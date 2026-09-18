@@ -1,4 +1,4 @@
-﻿const fs = require('node:fs/promises');
+const fs = require('node:fs/promises');
 const path = require('node:path');
 const {
   ActionRowBuilder,
@@ -81,13 +81,13 @@ const MAX_TRANSLATED_LINE_LENGTH = 550;
 const MAX_DESCRIPTION_CHUNK_LENGTH = 3800;
 const STATE_KEY = 'cs2_news_state';
 const TRANSLATION_ISSUE_LABELS = {
-  'empty-result': 'ures forditasi eredmeny',
-  'unchanged-result': 'a forditas valtozatlan maradt',
-  'no-words': 'nem jott vissza ertelmezheto szoveg',
-  'too-english': 'a szoveg tovabbra is angolos',
-  'english-heavy': 'a szoveg tul sok angol kifejezest tartalmaz',
-  'high-source-overlap': 'a forditas tul kozel maradt a forrasszoveghez',
-  'translation-failed': 'a forditas nem eleg megbizhato',
+  'empty-result': 'üres fordítási eredmény',
+  'unchanged-result': 'a fordítás változatlan maradt',
+  'no-words': 'nem jött vissza értelmezhető szöveg',
+  'too-english': 'a szöveg továbbra is angolos',
+  'english-heavy': 'a szöveg túl sok angol kifejezést tartalmaz',
+  'high-source-overlap': 'a fordítás túl közel maradt a forrásszöveghez',
+  'translation-failed': 'a fordítás nem elég megbízható',
 };
 const ANNOUNCEMENT_TYPE_PRIORITY = {
   regular: 0,
@@ -621,47 +621,6 @@ function buildContentFlowBlocks(content) {
   return flowBlocks;
 }
 
-function splitStructuredContent(text) {
-  if (!text) {
-    return { lead: '', bullets: [], paragraphs: [] };
-  }
-
-  const blocks = text.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean);
-  const bullets = [];
-  const paragraphs = [];
-
-  for (const block of blocks) {
-    const lines = block.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-    const blockBullets = [];
-    const blockText = [];
-
-    for (const line of lines) {
-      if (/^[.\-\*\u2022]\s+/.test(line)) {
-        blockBullets.push(line.replace(/^[.\-\*\u2022]+\s+/, '').trim());
-      } else {
-        blockText.push(line);
-      }
-    }
-
-    if (blockBullets.length) {
-      bullets.push(...blockBullets);
-    }
-
-    const paragraph = blockText.join(' ').trim();
-    if (paragraph && !isIgnoredHeading(paragraph)) {
-      paragraphs.push(paragraph);
-    }
-  }
-
-  const lead = paragraphs.shift() ?? '';
-
-  return {
-    lead,
-    bullets,
-    paragraphs,
-  };
-}
-
 function isBracketHeadingLine(value) {
   return /^\[\s*[^\]]+?\s*]$/.test(String(value || '').trim());
 }
@@ -914,80 +873,6 @@ function cleanSteamMarkup(text) {
   output = output.replace(/https?:\/\/\S+/gi, '');
   output = output.replace(/\n{3,}/g, '\n\n');
   return output.trim();
-}
-
-async function formatDescription(text) {
-  if (!text) {
-    return '';
-  }
-
-  const lines = text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  const formatted = [];
-  let lastWasHeading = false;
-
-  for (const line of lines) {
-    if (/\[\s*egyéb\s*]/i.test(line)) {
-      continue;
-    }
-
-    // strip common leading bullet markers (., -, \, •)
-    const lineNoBullet = line.replace(/^[.\-\\\u2022]+\s*/, '').trim();
-    // Emeljük ki a [CÍM] részeket külön headingként
-    const headings = [...lineNoBullet.matchAll(/\[\s*([^\]]+?)\s*]/g)];
-    let remaining = lineNoBullet;
-
-    for (const match of headings) {
-      const rawHeading = match[1]?.trim() ?? '';
-      if (!rawHeading) {
-        continue;
-      }
-      if (isIgnoredHeading(rawHeading)) {
-        remaining = remaining.replace(match[0], '').trim();
-        continue;
-      }
-      if (formatted.length && !lastWasHeading) {
-        formatted.push('');
-      }
-      formatted.push(`**${rawHeading}**`);
-      lastWasHeading = true;
-      remaining = remaining.replace(match[0], '').trim();
-    }
-
-    if (!remaining || isIgnoredHeading(remaining)) {
-      continue;
-    }
-
-    if (/^\[\s*EGYÉB\s*]$/i.test(remaining)) {
-      continue;
-    }
-
-    const cleanedLine = remaining
-      .replace(/^\[\s*[^\]]+?\s*]/, '')
-      .replace(/\s*[.\-]\s*$/, '')
-      // collapse repeated dots to a single dot instead of destructive regex
-      .replace(/\.{2,}/g, '.')
-      .replace(/\s{2,}/g, ' ')
-      // trim common quote characters
-      .replace(/^["'“”„]+/, '')
-      .replace(/["'“”„]+$/, '')
-      .replace(/^\\+/, '')
-      .replace(/\\+$/, '')
-      .trim();
-
-    if (cleanedLine === '.' || cleanedLine === '' || isIgnoredHeading(cleanedLine)) {
-      continue;
-    }
-
-    // use a visible bullet char
-    formatted.push(`• ${cleanedLine}`);
-    lastWasHeading = false;
-  }
-
-  return formatted.join('\n');
 }
 
 async function ensureDirectory(filePath) {
@@ -1449,28 +1334,28 @@ class Cs2NewsService {
   } = {}) {
     const issueBlock = translationIssues.length
       ? translationIssues.map((issue) => `• ${issue}`).join('\n')
-      : '• a forditas nem ment at a minosegi ellenorzesen';
+      : '• a fordítás nem ment át a minőségi ellenőrzésen';
 
     const embed = new EmbedBuilder()
       .setColor(0xe67e22)
-      .setTitle('CS2 frissites review szukseges')
+      .setTitle('CS2 frissítés review szükséges')
       .setDescription([
-        'Ez a hir kiment a publikus frissitesi csatornaba, de erdemes atnezni a forditast.',
+        'Ez a hír kiment a publikus frissítési csatornába, de érdemes átnézni a fordítást.',
         '',
         '**Okok**',
         issueBlock,
       ].join('\n'))
       .addFields(
         {
-          name: 'Eredeti cim',
+          name: 'Eredeti cím',
           value: this.truncate(item.title || '-', 1024),
         },
         {
-          name: 'Publikus cim',
+          name: 'Publikus cím',
           value: this.truncate(publicTitle || item.title || '-', 1024),
         },
         {
-          name: 'Publikus leiras',
+          name: 'Publikus leírás',
           value: this.truncate(attemptedDescription || '-', 1024),
         },
         {
@@ -1975,7 +1860,7 @@ class Cs2NewsService {
 
   async postNewsItem(item, channel, { updateState = true } = {}) {
     if (!channel?.isTextBased()) {
-      throw new Error('A megadott csatorna nem szoveges.');
+      throw new Error('A megadott csatorna nem szöveges.');
     }
 
     const payload = await this.buildMessagePayload(item);
@@ -1998,8 +1883,17 @@ class Cs2NewsService {
     if (payload.requiresReview && this.reviewChannelId) {
       reviewChannel = await this.ensureReviewChannel();
       if (reviewChannel && reviewChannel.id !== channel.id) {
-        await reviewChannel.send(payload.reviewPayload);
-        deliveryMode = 'public+review';
+        // A publikus uzenet mar sikeresen elment fentebb - egy review-csatorna kuldesi hiba
+        // itt nem szabad, hogy megakadalyozza a markItemAsSeen/saveState lefutasat lentebb,
+        // kulonben a kovetkezo poll ciklus ujra "uj"-nak latja es ujra kikuldi publikusan
+        // ugyanezt a mar publikalt hirt.
+        try {
+          await reviewChannel.send(payload.reviewPayload);
+          deliveryMode = 'public+review';
+        } catch (error) {
+          console.error(`Cs2NewsService: review csatorna kuldes sikertelen: ${error.message}`);
+          deliveryMode = 'public+review_failed';
+        }
       }
     }
 
@@ -2028,7 +1922,7 @@ class Cs2NewsService {
   async sendLatestNews({ channelId = null, updateState = true } = {}) {
     const item = await this.getLatestNewsItem();
     if (!item) {
-      throw new Error('Nem talaltam friss CS2 hirt.');
+      throw new Error('Nem találtam friss CS2 hírt.');
     }
 
     let channel = null;
