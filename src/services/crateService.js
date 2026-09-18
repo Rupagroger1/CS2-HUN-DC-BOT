@@ -136,7 +136,7 @@ class CrateService {
       this.lastRefreshAt = Date.now();
       return this.crates.size > 0;
     } catch (error) {
-      console.error(`CrateService: nem sikerÃ¼lt adatbÃ¡zisbÃ³l betÃ¶lteni a lÃ¡dÃ¡kat: ${error.message}`);
+      console.error(`CrateService: nem sikerült adatbázisból betölteni a ládákat: ${error.message}`);
       return false;
     }
   }
@@ -147,7 +147,7 @@ class CrateService {
       const parsed = JSON.parse(content);
       const crates = Array.isArray(parsed) ? parsed.map(normalizeCrate).filter(Boolean) : [];
       if (crates.length === 0) {
-        console.warn(`CrateService: ures vagy ervenytelen lada lista a fajlban: ${this.configPath}`);
+        console.warn(`CrateService: üres vagy érvénytelen láda lista a fájlban: ${this.configPath}`);
         return false;
       }
 
@@ -212,9 +212,9 @@ class CrateService {
       return true;
     } catch (error) {
       if (error.code === 'ENOENT') {
-        console.warn(`CrateService: nem talalhato a config fajl: ${this.configPath}`);
+        console.warn(`CrateService: nem található a config fájl: ${this.configPath}`);
       } else {
-        console.error(`CrateService: nem sikerÃ¼lt betÃ¶lteni a lÃ¡dÃ¡kat: ${error.message}`);
+        console.error(`CrateService: nem sikerült betölteni a ládákat: ${error.message}`);
       }
       return false;
     }

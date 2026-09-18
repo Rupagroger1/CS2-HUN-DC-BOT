@@ -134,7 +134,7 @@ async function applyRolePingTimeout(member, offenseCount, reason) {
   }
 
   try {
-    await member.timeout(ROLE_PING_MUTE_MS, 'Tul gyors csapattars-kereso spam.');
+    await member.timeout(ROLE_PING_MUTE_MS, 'Túl gyors csapattárs-kereső spam.');
     return { applied: true, dmSent, alreadyMuted: false };
   } catch {
     return { applied: false, dmSent, alreadyMuted: false };
