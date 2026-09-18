@@ -4,23 +4,16 @@
   MessageFlags,
   PermissionFlagsBits,
 } = require('discord.js');
-const VIP_LOBBY_ID = '1421874440358199317';
-const STATUS_FETCH_TIMEOUT_MS = 5000;
+const { withTimeout } = require('../services/asyncUtils');
 
-async function withTimeout(promise, timeoutMs) {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return promise;
-  }
-  let timeoutHandle;
-  const timeoutPromise = new Promise((resolve) => {
-    timeoutHandle = setTimeout(resolve, timeoutMs);
-  });
-  try {
-    return await Promise.race([promise, timeoutPromise]);
-  } finally {
-    clearTimeout(timeoutHandle);
-  }
+function parseSnowflake(rawValue) {
+  const trimmed = typeof rawValue === 'string' ? rawValue.trim() : '';
+  return /^\d{17,20}$/.test(trimmed) ? trimmed : null;
 }
+
+const DEFAULT_VIP_LOBBY_ID = '1421874440358199317';
+const VIP_LOBBY_ID = parseSnowflake(process.env.TEMP_VOICE_VIP_LOBBY_CHANNEL_ID) ?? DEFAULT_VIP_LOBBY_ID;
+const STATUS_FETCH_TIMEOUT_MS = 5000;
 
 function formatChannel(id) {
   return id ? `<#${id}>` : 'nincs beállítva';
@@ -300,11 +293,15 @@ module.exports = {
 
     if (subcommand === 'torol') {
       try {
+        const guildId = interaction.guild.id;
         const configs = manager.getConfigs();
         let removed = 0;
         for (const cfg of configs) {
           if (cfg.lobbyChannelId === VIP_LOBBY_ID) {
             continue; // VIP marad
+          }
+          if (cfg.guildId && cfg.guildId !== guildId) {
+            continue; // masik szerver konfiguracioja, ne nyuljunk hozza
           }
           manager.configs.delete(cfg.lobbyChannelId);
           removed += 1;

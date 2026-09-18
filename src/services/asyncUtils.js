@@ -17,7 +17,7 @@ function createTimeoutError(label, timeoutMs) {
   return error;
 }
 
-function withTimeout(input, timeoutMs = DEFAULT_ASYNC_TIMEOUT_MS, label = 'Muvelet') {
+function withTimeout(input, timeoutMs = DEFAULT_ASYNC_TIMEOUT_MS, label = 'Művelet') {
   const safeTimeoutMs = resolveTimeoutMs(timeoutMs);
   const promise = typeof input === 'function'
     ? Promise.resolve().then(input)
