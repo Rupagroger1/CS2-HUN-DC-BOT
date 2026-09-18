@@ -101,13 +101,13 @@ module.exports = {
         try {
           const comp = await reply.awaitMessageComponent({ filter, time: 60_000 });
           if (comp.componentType !== ComponentType.StringSelect) {
-            await comp.update({ content: 'Ervenytelen komponens.', embeds: [], components: [] });
+            await comp.update({ content: 'Érvénytelen komponens.', embeds: [], components: [] });
             return;
           }
 
           const selectedId = Number(comp.values?.[0]);
           if (!Number.isInteger(selectedId)) {
-            await comp.update({ content: 'Ervenytelen item ID.', embeds: [], components: [] });
+            await comp.update({ content: 'Érvénytelen item ID.', embeds: [], components: [] });
             return;
           }
 
@@ -132,10 +132,16 @@ module.exports = {
               components: [],
             });
           } catch (error) {
+            console.error(`Raktar eladas hiba (itemId=${selectedId}, userId=${interaction.user.id}):`, error);
+            // Ezt a masodik update-et is sajat catch-csel vedjuk: ha ez is elhasal, ne a kulso
+            // (idokorlat) ag fusson le - az felreveztetne a felhasznalot egy meg nem is
+            // idokapcsolatos hibanal, es elnyomna a fenti console.error-t a sellItem hibajarol.
             await comp.update({
               content: 'Hiba történt az eladás közben. Próbáld meg újra kicsit később.',
               embeds: [],
               components: [],
+            }).catch((updateError) => {
+              console.error('Raktar hiba-uzenet frissitese sikertelen:', updateError);
             });
           }
         } catch {
