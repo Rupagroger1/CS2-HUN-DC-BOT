@@ -1674,6 +1674,17 @@ const TEMP_VOICE_CATEGORY_ID = parseSnowflake(process.env.TEMP_VOICE_CATEGORY_ID
 const TEMP_VOICE_LOG_CHANNEL_ID = parseSnowflake(process.env.TEMP_VOICE_LOG_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_TEMP_VOICE_LOG_CHANNEL_ID);
 const TEMP_VOICE_JSON_MIRROR = (process.env.TEMP_VOICE_JSON_MIRROR ?? 'false').trim().toLowerCase() === 'true';
+const DEFAULT_TEMP_VOICE_VIP_LOBBY_ID = '1421874440358199317';
+const DEFAULT_TEMP_VOICE_VIP_CATEGORY_ID = '1402447093016166430';
+const TEMP_VOICE_VIP_LOBBY_CHANNEL_ID = parseSnowflake(process.env.TEMP_VOICE_VIP_LOBBY_CHANNEL_ID)
+  ?? parseSnowflake(DEFAULT_TEMP_VOICE_VIP_LOBBY_ID);
+const TEMP_VOICE_VIP_CATEGORY_ID = parseSnowflake(process.env.TEMP_VOICE_VIP_CATEGORY_ID)
+  ?? parseSnowflake(DEFAULT_TEMP_VOICE_VIP_CATEGORY_ID);
+const TEMP_VOICE_VIP_NAME_PREFIX = (process.env.TEMP_VOICE_VIP_NAME_PREFIX ?? 'VIP').trim() || 'VIP';
+const rawTempVoiceVipLimit = Number.parseInt(process.env.TEMP_VOICE_VIP_USER_LIMIT ?? '5', 10);
+const TEMP_VOICE_VIP_USER_LIMIT = Number.isFinite(rawTempVoiceVipLimit)
+  ? Math.max(1, Math.min(99, rawTempVoiceVipLimit))
+  : 5;
 const LEVEL_UP_CHANNEL_ID = parseSnowflake(process.env.LEVEL_UP_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_LEVEL_UP_CHANNEL_ID);
 const LOG_CHANNEL_ID = parseSnowflake(process.env.LOG_CHANNEL_ID)
@@ -3348,14 +3359,16 @@ const tempVoiceManager = new TempVoiceManager(client, {
   jsonMirrorEnabled: TEMP_VOICE_JSON_MIRROR,
   logChannelId: TEMP_VOICE_LOG_CHANNEL_ID,
 });
-tempVoiceManager.updateSettings({
-  lobbyChannelId: '1421874440358199317',
-  guildId: process.env.GUILD_ID ?? null,
-  categoryId: '1402447093016166430',
-  namePrefix: 'VIP',
-  userLimit: 5,
-  allowCustomization: true,
-});
+if (TEMP_VOICE_VIP_LOBBY_CHANNEL_ID) {
+  tempVoiceManager.updateSettings({
+    lobbyChannelId: TEMP_VOICE_VIP_LOBBY_CHANNEL_ID,
+    guildId: process.env.GUILD_ID ?? null,
+    categoryId: TEMP_VOICE_VIP_CATEGORY_ID,
+    namePrefix: TEMP_VOICE_VIP_NAME_PREFIX,
+    userLimit: TEMP_VOICE_VIP_USER_LIMIT,
+    allowCustomization: true,
+  });
+}
 client.tempVoiceManager = tempVoiceManager;
 const cs2NewsService = new Cs2NewsService(client, {
   channelId: process.env.CS2_NEWS_CHANNEL_ID ?? null,
