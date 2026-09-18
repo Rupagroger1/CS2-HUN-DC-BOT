@@ -1,0 +1,19 @@
+{
+  "roles": [
+    {
+      "key": "foadmin",
+      "name": "FőAdmin",
+      "id": "1209939456249962536"
+    },
+    {
+      "key": "admin",
+      "name": "Admin",
+      "id": "1112155595475271791"
+    },
+    {
+      "key": "probaidos_admin",
+      "name": "Próbaidős Admin",
+      "id": "1209941587090473000"
+    }
+  ]
+}

@@ -1,0 +1,837 @@
+﻿const {
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} = require('discord.js');
+const crypto = require('node:crypto');
+const {
+  createGiveaway,
+  setGiveawayMessage,
+  getGiveawayById,
+  getActiveGiveaways,
+  getDueGiveaways,
+  markGiveawayCompleted,
+  addEntry,
+  getEntryCount,
+  listEntries,
+} = require('./giveaways');
+
+const DEFAULT_POLL_INTERVAL_MS = 30_000;
+const DEFAULT_REFRESH_DELAY_MS = 4_000;
+const FAST_REFRESH_DELAY_MS = 500;
+const DEFAULT_JOIN_COOLDOWN_MS = 1_500;
+const DEFAULT_COOLDOWN_RETENTION_MS = 5 * 60 * 1000;
+const DEFAULT_TRANSIENT_POLL_WARN_COOLDOWN_MS = 15 * 60 * 1000;
+const DEFAULT_JOIN_RETRY_COUNT = 3;
+const DEFAULT_JOIN_RETRY_DELAY_MS = 400;
+const MAX_TIMEOUT_MS = 2_147_483_647;
+const DEFAULT_GIVEAWAY_LOG_CHANNEL_ID = '1112156294053376081';
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function parseSnowflake(rawValue) {
+  const trimmed = typeof rawValue === 'string' ? rawValue.trim() : '';
+  return /^\d{17,20}$/.test(trimmed) ? trimmed : null;
+}
+
+const GIVEAWAY_LOG_CHANNEL_ID = parseSnowflake(process.env.GIVEAWAY_LOG_CHANNEL_ID)
+  ?? parseSnowflake(process.env.LOG_CHANNEL_ID)
+  ?? DEFAULT_GIVEAWAY_LOG_CHANNEL_ID;
+const CONFIGURED_JOIN_RETRY_COUNT = Number.parseInt(process.env.GIVEAWAY_JOIN_RETRY_COUNT ?? '', 10);
+const CONFIGURED_JOIN_RETRY_DELAY_MS = Number.parseInt(process.env.GIVEAWAY_JOIN_RETRY_DELAY_MS ?? '', 10);
+
+function formatGiveawayLink(guildId, channelId, messageId) {
+  if (!guildId || !channelId || !messageId) {
+    return null;
+  }
+  return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
+}
+
+function joinMentions(ids, emptyFallback) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return emptyFallback;
+  }
+  const mentionText = ids.map((id) => `<@${id}>`).join(', ');
+  if (mentionText.length > 900) {
+    return `${ids.length} felhasználó`;
+  }
+  return mentionText;
+}
+
+function resolveImageExtension(contentType, imageUrl) {
+  const typeMatch = String(contentType ?? '').match(/image\/([a-z0-9.+-]+)/i);
+  let ext = typeMatch ? typeMatch[1].toLowerCase() : '';
+  if (ext === 'jpeg') {
+    ext = 'jpg';
+  } else if (ext === 'svg+xml') {
+    ext = 'svg';
+  }
+  ext = ext.replace(/[^a-z0-9]/g, '');
+  if (!ext) {
+    try {
+      const parsed = new URL(String(imageUrl ?? ''));
+      const fileName = parsed.pathname.split('/').pop() ?? '';
+      const urlMatch = fileName.match(/\.([a-z0-9]+)$/i);
+      if (urlMatch) {
+        ext = urlMatch[1].toLowerCase();
+      }
+    } catch {
+      ext = '';
+    }
+  }
+  return ext || 'png';
+}
+
+function isTransientDatabaseError(error) {
+  const code = String(error?.code ?? '').trim().toUpperCase();
+  if ([
+    'ECONNREFUSED',
+    'ECONNRESET',
+    'ETIMEDOUT',
+    'EPIPE',
+    'PROTOCOL_CONNECTION_LOST',
+    'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+    'PROTOCOL_ENQUEUE_AFTER_QUIT',
+    'PROTOCOL_SEQUENCE_TIMEOUT',
+    'ER_SERVER_SHUTDOWN',
+    'ER_CLIENT_INTERACTION_TIMEOUT',
+    'PROTOCOL_PACKETS_OUT_OF_ORDER',
+    'MYSQL_QUEUE_FULL',
+    'MYSQL_QUEUE_TIMEOUT',
+  ].includes(code)) {
+    return true;
+  }
+
+  const message = String(error?.message ?? '').toLowerCase();
+  return message.includes('connect econnrefused')
+    || message.includes('connection refused')
+    || message.includes('connection lost')
+    || message.includes('server shutdown')
+    || message.includes('client was disconnected by the server because of inactivity')
+    || message.includes('packets out of order')
+    || message.includes('timed out')
+    || message.includes('timeout')
+    || message.includes('várakozási sor');
+}
+
+class GiveawayManager {
+  constructor(client, options = {}) {
+    this.client = client;
+    this.pollIntervalMs = Number.isFinite(options.pollIntervalMs)
+      ? Math.max(10_000, Math.floor(options.pollIntervalMs))
+      : DEFAULT_POLL_INTERVAL_MS;
+    this.refreshDelayMs = Number.isFinite(options.refreshDelayMs)
+      ? Math.max(1000, Math.floor(options.refreshDelayMs))
+      : DEFAULT_REFRESH_DELAY_MS;
+    this.joinCooldownMs = Number.isFinite(options.joinCooldownMs)
+      ? Math.max(300, Math.floor(options.joinCooldownMs))
+      : DEFAULT_JOIN_COOLDOWN_MS;
+    this.cooldownRetentionMs = Number.isFinite(options.cooldownRetentionMs)
+      ? Math.max(10_000, Math.floor(options.cooldownRetentionMs))
+      : DEFAULT_COOLDOWN_RETENTION_MS;
+    this.transientPollWarnCooldownMs = Number.isFinite(options.transientPollWarnCooldownMs)
+      ? Math.max(30_000, Math.floor(options.transientPollWarnCooldownMs))
+      : DEFAULT_TRANSIENT_POLL_WARN_COOLDOWN_MS;
+    this.joinRetryCount = Number.isFinite(options.joinRetryCount)
+      ? Math.max(0, Math.floor(options.joinRetryCount))
+      : Number.isFinite(CONFIGURED_JOIN_RETRY_COUNT)
+        ? Math.max(0, CONFIGURED_JOIN_RETRY_COUNT)
+        : DEFAULT_JOIN_RETRY_COUNT;
+    this.joinRetryDelayMs = Number.isFinite(options.joinRetryDelayMs)
+      ? Math.max(100, Math.floor(options.joinRetryDelayMs))
+      : Number.isFinite(CONFIGURED_JOIN_RETRY_DELAY_MS)
+        ? Math.max(100, CONFIGURED_JOIN_RETRY_DELAY_MS)
+        : DEFAULT_JOIN_RETRY_DELAY_MS;
+
+    this.pollTimer = null;
+    this.giveawayLocks = new Map();
+    this.refreshTimers = new Map();
+    this.finishTimers = new Map();
+    this.userCooldowns = new Map();
+    this.entryCounts = new Map();
+    this.lastTransientPollWarnAt = 0;
+    this.suppressedTransientPollWarnings = 0;
+  }
+
+  async init() {
+    const active = await getActiveGiveaways();
+    for (const giveaway of active) {
+      const count = await getEntryCount(giveaway.id);
+      this.entryCounts.set(giveaway.id, count);
+      if (giveaway.status === 'active' && giveaway.message_id) {
+        this.scheduleRefresh(giveaway.id, this.refreshDelayMs);
+      }
+      if (giveaway.status === 'active') {
+        const endTime = Number(giveaway.end_time);
+        if (Number.isFinite(endTime)) {
+          this.scheduleCompletion(giveaway.id, endTime);
+        }
+      }
+    }
+
+    await this.processDueGiveaways().catch((error) => {
+      this.handlePollError(error, 'due check');
+    });
+
+    this.startPoller();
+  }
+
+  startPoller() {
+    if (this.pollTimer) {
+      return;
+    }
+
+    this.pollTimer = setInterval(() => {
+      this.processDueGiveaways().catch((error) => {
+        this.handlePollError(error, 'poll');
+      });
+    }, this.pollIntervalMs);
+
+    if (typeof this.pollTimer.unref === 'function') {
+      this.pollTimer.unref();
+    }
+  }
+
+  stopPoller() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  async processDueGiveaways() {
+    const due = await getDueGiveaways(Date.now());
+    this.notePollSuccess();
+    for (const giveaway of due) {
+      await this.finalizeGiveaway(giveaway.id).catch((error) => {
+        this.emitWarn(`giveaway: finalize failed (${giveaway.id}): ${error.message}`);
+      });
+    }
+
+    this.pruneCooldowns();
+  }
+
+  async create(options) {
+    return createGiveaway(options);
+  }
+
+  async publish(giveaway, channel) {
+    const entriesCount = 0;
+    const imageUrl = giveaway.image_url ?? giveaway.imageUrl ?? null;
+    const attachment = imageUrl ? await this.fetchImageAttachment(imageUrl, giveaway.id) : null;
+    const files = attachment ? [{ attachment: attachment.buffer, name: attachment.name }] : null;
+    const embed = this.buildEmbed(giveaway, {
+      entriesCount,
+      imageUrlOverride: attachment ? null : imageUrl,
+      suppressImage: Boolean(attachment),
+    });
+    const components = this.buildComponents(giveaway.id, false);
+
+    const message = await channel.send({
+      embeds: [embed],
+      components,
+      ...(files ? { files } : {}),
+    });
+
+    const persistedImageUrl = message.attachments.first()?.url ?? null;
+
+    const updated = await setGiveawayMessage(giveaway.id, {
+      channelId: channel.id,
+      messageId: message.id,
+      imageUrl: persistedImageUrl ?? null,
+    });
+
+    const messageLink = formatGiveawayLink(giveaway.guild_id, channel.id, message.id);
+    await this.logGiveawayEvent({
+      guildId: giveaway.guild_id,
+      title: 'Nyereményjáték indítva',
+      description: giveaway.description ?? null,
+      color: 0x22c55e,
+      fields: [
+        { name: 'ID', value: String(giveaway.id), inline: true },
+        { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
+        { name: 'Nyertesek száma', value: String(this.resolveWinnersCount(giveaway)), inline: true },
+        {
+          name: 'Lejár',
+          value: giveaway.end_time ? `<t:${Math.floor(giveaway.end_time / 1000)}:R>` : 'n/a',
+          inline: true,
+        },
+        { name: 'Csatorna', value: channel?.id ? `<#${channel.id}>` : '-', inline: true },
+        { name: 'Üzenet', value: messageLink ?? '-', inline: false },
+        { name: 'Szervezte', value: giveaway.created_by ? `<@${giveaway.created_by}>` : '-', inline: true },
+      ],
+    });
+
+    this.entryCounts.set(giveaway.id, entriesCount);
+    this.scheduleRefresh(giveaway.id, this.refreshDelayMs);
+    if (updated?.status === 'active' && Number.isFinite(Number(updated.end_time))) {
+      this.scheduleCompletion(updated.id, Number(updated.end_time));
+    } else if (Number.isFinite(Number(giveaway.end_time))) {
+      this.scheduleCompletion(giveaway.id, Number(giveaway.end_time));
+    }
+    return message;
+  }
+
+  buildEmbed(giveaway, {
+    entriesCount = 0,
+    winners = null,
+    imageUrlOverride = null,
+    suppressImage = false,
+  } = {}) {
+    const embed = new EmbedBuilder()
+      .setTitle('Nyereményjáték')
+      .setColor(0x5865f2)
+      .setDescription(giveaway.description || 'A részvételhez nyomd meg a gombot.')
+      .addFields(
+        { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
+        { name: 'Résztvevők', value: String(entriesCount), inline: true },
+        { name: 'Szervezte', value: giveaway.created_by ? `<@${giveaway.created_by}>` : '-', inline: true },
+      );
+
+    const winnersCount = this.resolveWinnersCount(giveaway);
+    if (winnersCount > 1) {
+      embed.addFields({ name: 'Nyertesek száma', value: String(winnersCount), inline: true });
+    }
+
+    if (giveaway.end_time) {
+      embed.addFields({
+        name: 'Lejár',
+        value: `<t:${Math.floor(giveaway.end_time / 1000)}:R>`,
+        inline: true,
+      });
+    }
+
+    if (giveaway.status === 'completed') {
+      const resolvedWinners = winners || this.parseWinnerIds(giveaway.winner_ids);
+      const winnerText = resolvedWinners.length
+        ? resolvedWinners.map((id) => `<@${id}>`).join('\n')
+        : 'Nem érkezett érvényes jelentkezés.';
+      embed.addFields({ name: 'Nyertes', value: winnerText, inline: false });
+      embed.setColor(0xfbbf24);
+    }
+
+    const imageUrl = suppressImage
+      ? null
+      : imageUrlOverride ?? giveaway.image_url ?? giveaway.imageUrl ?? null;
+    if (imageUrl) {
+      embed.setImage(imageUrl);
+    }
+
+    return embed;
+  }
+
+  buildComponents(giveawayId, disabled = false) {
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`giveaway:join:${giveawayId}`)
+        .setLabel('Jelentkezem')
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(Boolean(disabled)),
+    );
+    return [row];
+  }
+
+  async resolveGiveawayLogChannel(guildId) {
+    if (!guildId || !GIVEAWAY_LOG_CHANNEL_ID) {
+      return null;
+    }
+    const guild = this.client.guilds.cache.get(guildId)
+      ?? await this.client.guilds.fetch(guildId).catch(() => null);
+    if (!guild) {
+      return null;
+    }
+    const channel = guild.channels.cache.get(GIVEAWAY_LOG_CHANNEL_ID)
+      ?? await guild.channels.fetch(GIVEAWAY_LOG_CHANNEL_ID).catch(() => null);
+    return channel?.isTextBased() ? channel : null;
+  }
+
+  async logGiveawayEvent({ guildId, title, description = null, color = 0x94a3b8, fields = [] }) {
+    const channel = await this.resolveGiveawayLogChannel(guildId);
+    if (!channel) {
+      return;
+    }
+
+    const embed = new EmbedBuilder()
+      .setColor(color)
+      .setTitle(title)
+      .setTimestamp();
+    if (description) {
+      embed.setDescription(description);
+    }
+    const normalizedFields = Array.isArray(fields)
+      ? fields.filter((field) => field && field.name && field.value)
+      : [];
+    if (normalizedFields.length > 0) {
+      embed.addFields(...normalizedFields);
+    }
+
+    await channel.send({
+      embeds: [embed],
+      allowedMentions: { parse: [] },
+    }).catch(() => {});
+  }
+
+  async fetchImageAttachment(imageUrl, giveawayId) {
+    if (!imageUrl || typeof globalThis.fetch !== 'function') {
+      return null;
+    }
+
+    try {
+      const response = await globalThis.fetch(imageUrl);
+      if (!response.ok) {
+        return null;
+      }
+
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.startsWith('image/')) {
+        return null;
+      }
+
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (!buffer.length) {
+        return null;
+      }
+
+      const ext = resolveImageExtension(contentType, imageUrl);
+      const name = `giveaway-${giveawayId}.${ext}`;
+      return { buffer, name };
+    } catch (error) {
+      this.emitWarn(`giveaway: image fetch failed (${giveawayId}): ${error.message}`);
+      return null;
+    }
+  }
+
+  async handleButton(interaction) {
+    const giveawayId = this.parseGiveawayId(interaction.customId);
+    if (!giveawayId) {
+      await this.replyEphemeral(interaction, 'Ismeretlen nyereményjáték.');
+      return;
+    }
+
+    const acknowledged = await this.deferEphemeral(interaction);
+    if (!acknowledged) {
+      return;
+    }
+
+    const interactionMessage = interaction.message ?? null;
+    const cooldownKey = `${giveawayId}:${interaction.user.id}`;
+    const remaining = this.applyCooldown(cooldownKey, this.joinCooldownMs);
+    if (remaining > 0) {
+      const seconds = Math.max(1, Math.ceil(remaining / 1000));
+      await this.finishEphemeral(interaction, `Lassíts egy kicsit, próbáld újra ${seconds} mp múlva.`);
+      return;
+    }
+
+    try {
+      const result = await this.runJoinDatabaseTask(giveawayId, async () => {
+        const giveaway = await getGiveawayById(giveawayId);
+        if (!giveaway || giveaway.status !== 'active') {
+          return { status: 'inactive' };
+        }
+
+        if (interactionMessage?.id && interaction.channelId
+          && (giveaway.message_id !== interactionMessage.id || giveaway.channel_id !== interaction.channelId)) {
+          await setGiveawayMessage(giveawayId, {
+            channelId: interaction.channelId,
+            messageId: interactionMessage.id,
+          }).catch(() => {});
+          giveaway.message_id = interactionMessage.id;
+          giveaway.channel_id = interaction.channelId;
+        }
+
+        if (giveaway.end_time && giveaway.end_time <= Date.now()) {
+          return { status: 'expired' };
+        }
+
+        const insert = await addEntry(giveawayId, interaction.user.id);
+        let count = this.entryCounts.get(giveawayId);
+        let usedFallback = false;
+        if (!Number.isFinite(count)) {
+          count = await getEntryCount(giveawayId);
+          usedFallback = true;
+        } else if (insert.added) {
+          count += 1;
+        }
+        this.entryCounts.set(giveawayId, count);
+        return {
+          status: insert.added ? 'joined' : 'duplicate',
+          added: insert.added,
+          count,
+          usedFallback,
+        };
+      });
+
+      if (result.status === 'inactive') {
+        await this.finishEphemeral(interaction, 'Ez a nyereményjáték már nem aktív.');
+        return;
+      }
+
+      if (result.status === 'expired') {
+        await this.finishEphemeral(interaction, 'A nyereményjáték már lejárt.');
+        this.finalizeGiveaway(giveawayId).catch((error) => {
+          this.emitWarn(`giveaway: finalize failed after expired join (${giveawayId}): ${error.message}`);
+        });
+        return;
+      }
+
+      await this.finishEphemeral(
+        interaction,
+        result.status === 'joined'
+          ? 'Sikeresen jelentkeztél a nyereményjátékra!'
+          : 'Már jelentkeztél erre a nyereményjátékra.',
+      );
+
+      if (result.status === 'joined') {
+        this.scheduleRefresh(giveawayId, FAST_REFRESH_DELAY_MS);
+      } else if (result.usedFallback || !this.refreshTimers.has(giveawayId)) {
+        this.scheduleRefresh(giveawayId, this.refreshDelayMs);
+      }
+    } catch (error) {
+      this.emitWarn(`giveaway: join failed (${giveawayId}): ${error.message}`);
+      await this.finishEphemeral(interaction, 'Hiba történt, próbáld újra később.');
+    }
+  }
+
+  async refreshMessage(giveawayId) {
+    const giveaway = await getGiveawayById(giveawayId);
+    if (!giveaway || !giveaway.message_id) {
+      return;
+    }
+
+    const channel = await this.fetchChannel(giveaway.guild_id, giveaway.channel_id);
+    if (!channel) {
+      return;
+    }
+
+    const message = await channel.messages.fetch(giveaway.message_id).catch(() => null);
+    if (!message) {
+      return;
+    }
+
+    const entriesCount = await getEntryCount(giveawayId);
+    this.entryCounts.set(giveawayId, entriesCount);
+
+    const hasAttachment = message.attachments?.size > 0;
+    const embed = this.buildEmbed(giveaway, { entriesCount, suppressImage: hasAttachment });
+    const components = this.buildComponents(giveaway.id, giveaway.status !== 'active');
+
+    await message.edit({ embeds: [embed], components }).catch(() => {});
+  }
+
+  async finalizeGiveaway(giveawayId) {
+    return this.queueGiveawayTask(giveawayId, async () => {
+      this.clearCompletion(giveawayId);
+      const giveaway = await getGiveawayById(giveawayId);
+      if (!giveaway || giveaway.status !== 'active') {
+        return;
+      }
+
+      if (giveaway.end_time && giveaway.end_time > Date.now()) {
+        return;
+      }
+
+      const entries = await listEntries(giveawayId);
+      const winners = this.selectWinners(entries, this.resolveWinnersCount(giveaway));
+      const winnerIds = winners.map((entry) => entry.userId);
+
+      const update = await markGiveawayCompleted(giveawayId, {
+        completedAt: Date.now(),
+        winnerIds: winnerIds.length ? JSON.stringify(winnerIds) : null,
+      });
+
+      if (!update.changes) {
+        return;
+      }
+
+      this.entryCounts.set(giveawayId, entries.length);
+      this.clearRefresh(giveawayId);
+      await this.refreshMessage(giveawayId);
+
+      const messageLink = formatGiveawayLink(giveaway.guild_id, giveaway.channel_id, giveaway.message_id);
+      const winnerLogText = joinMentions(
+        winnerIds,
+        'senki (nincs érvényes jelentkezés)',
+      );
+      await this.logGiveawayEvent({
+        guildId: giveaway.guild_id,
+        title: 'Nyereményjáték lezárva',
+        color: 0xfbbf24,
+        fields: [
+          { name: 'ID', value: String(giveaway.id), inline: true },
+          { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
+          { name: 'Résztvevők', value: String(entries.length), inline: true },
+          { name: 'Nyertesek', value: winnerLogText, inline: false },
+          { name: 'Üzenet', value: messageLink ?? '-', inline: false },
+        ],
+      });
+
+      const channel = await this.fetchChannel(giveaway.guild_id, giveaway.channel_id);
+      if (!channel) {
+        return;
+      }
+
+      const winnerText = winnerIds.length
+        ? winnerIds.map((id) => `<@${id}>`).join(', ')
+        : 'senki (nincs érvényes jelentkezés)';
+      await channel.send({
+        content: `**A nyereményjáték véget ért! Nyertes:** ${winnerText}`,
+        allowedMentions: { users: winnerIds, roles: [], parse: [] },
+      }).catch(() => {});
+    });
+  }
+
+  selectWinners(entries, winnersCount = 1) {
+    if (!entries || entries.length === 0) {
+      return [];
+    }
+
+    const total = Math.max(1, Math.floor(winnersCount));
+    const pool = entries.map((entry) => entry.userId);
+    const shuffled = [...pool];
+
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = crypto.randomInt(i + 1);
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+
+    const count = Math.min(total, shuffled.length);
+    const winners = new Set(shuffled.slice(0, count));
+    return entries.filter((entry) => winners.has(entry.userId));
+  }
+
+  resolveWinnersCount(giveaway) {
+    const raw = giveaway?.winners_count ?? giveaway?.winnersCount ?? 1;
+    return Number.isFinite(raw) ? Math.max(1, Math.floor(raw)) : 1;
+  }
+
+  parseGiveawayId(customId) {
+    if (!customId || typeof customId !== 'string') {
+      return null;
+    }
+    const parts = customId.split(':');
+    if (parts.length < 3) {
+      return null;
+    }
+    const id = Number.parseInt(parts[2], 10);
+    return Number.isFinite(id) ? id : null;
+  }
+
+  parseWinnerIds(raw) {
+    if (!raw) {
+      return [];
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  scheduleRefresh(giveawayId, delayMs = this.refreshDelayMs) {
+    const existing = this.refreshTimers.get(giveawayId);
+    if (existing) {
+      clearTimeout(existing);
+      this.refreshTimers.delete(giveawayId);
+    }
+
+    const safeDelay = Number.isFinite(delayMs)
+      ? Math.max(0, Math.floor(delayMs))
+      : this.refreshDelayMs;
+    const timer = setTimeout(() => {
+      this.refreshTimers.delete(giveawayId);
+      this.refreshMessage(giveawayId).catch(() => {});
+    }, safeDelay);
+
+    this.refreshTimers.set(giveawayId, timer);
+  }
+
+  clearRefresh(giveawayId) {
+    const timer = this.refreshTimers.get(giveawayId);
+    if (timer) {
+      clearTimeout(timer);
+    }
+    this.refreshTimers.delete(giveawayId);
+  }
+
+  scheduleCompletion(giveawayId, endTime) {
+    if (!Number.isFinite(endTime)) {
+      return;
+    }
+
+    this.clearCompletion(giveawayId);
+    const remaining = endTime - Date.now();
+    if (remaining <= 0) {
+      this.finalizeGiveaway(giveawayId).catch((error) => {
+        this.emitWarn(`giveaway: finalize failed (${giveawayId}): ${error.message}`);
+      });
+      return;
+    }
+
+    const needsReschedule = remaining > MAX_TIMEOUT_MS;
+    const delay = Math.min(remaining, MAX_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      this.finishTimers.delete(giveawayId);
+      if (needsReschedule) {
+        this.scheduleCompletion(giveawayId, endTime);
+        return;
+      }
+      this.finalizeGiveaway(giveawayId).catch((error) => {
+        this.emitWarn(`giveaway: finalize failed (${giveawayId}): ${error.message}`);
+      });
+    }, delay);
+
+    this.finishTimers.set(giveawayId, timer);
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
+  }
+
+  clearCompletion(giveawayId) {
+    const timer = this.finishTimers.get(giveawayId);
+    if (timer) {
+      clearTimeout(timer);
+    }
+    this.finishTimers.delete(giveawayId);
+  }
+
+  async queueGiveawayTask(giveawayId, task) {
+    const key = String(giveawayId);
+    const previous = this.giveawayLocks.get(key) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(task);
+    let stored = null;
+
+    stored = next.finally(() => {
+      if (this.giveawayLocks.get(key) === stored) {
+        this.giveawayLocks.delete(key);
+      }
+    });
+    this.giveawayLocks.set(key, stored);
+
+    return next;
+  }
+
+  async runJoinDatabaseTask(giveawayId, task) {
+    let attempt = 0;
+    while (true) {
+      try {
+        return await this.queueGiveawayTask(giveawayId, task);
+      } catch (error) {
+        if (!isTransientDatabaseError(error) || attempt >= this.joinRetryCount) {
+          throw error;
+        }
+
+        attempt += 1;
+        const delayMs = this.joinRetryDelayMs * attempt;
+        this.emitWarn(`giveaway: join retry (${giveawayId}) ${attempt}/${this.joinRetryCount}: ${error.message}`);
+        await sleep(delayMs);
+      }
+    }
+  }
+
+  applyCooldown(key, cooldownMs) {
+    const now = Date.now();
+    const last = this.userCooldowns.get(key) ?? 0;
+    if (now - last < cooldownMs) {
+      return cooldownMs - (now - last);
+    }
+    this.userCooldowns.set(key, now);
+    return 0;
+  }
+
+  pruneCooldowns() {
+    const now = Date.now();
+    for (const [key, last] of this.userCooldowns.entries()) {
+      if (now - last > this.cooldownRetentionMs) {
+        this.userCooldowns.delete(key);
+      }
+    }
+  }
+
+  async fetchChannel(guildId, channelId) {
+    try {
+      const guild = this.client.guilds.cache.get(guildId)
+        ?? await this.client.guilds.fetch(guildId);
+      return guild.channels.cache.get(channelId)
+        ?? await guild.channels.fetch(channelId);
+    } catch (error) {
+      this.emitWarn(`giveaway: channel fetch failed (${channelId}): ${error.message}`);
+      return null;
+    }
+  }
+
+  async deferEphemeral(interaction) {
+    if (interaction.deferred || interaction.replied) {
+      return true;
+    }
+    try {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      return true;
+    } catch (error) {
+      this.emitWarn(`giveaway: interaction defer failed (${interaction?.customId ?? 'unknown'}): ${error.message}`);
+      return false;
+    }
+  }
+
+  async finishEphemeral(interaction, content) {
+    const payload = { content, flags: MessageFlags.Ephemeral };
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply({ content })
+        .catch(() => interaction.followUp(payload).catch(() => {}));
+      return;
+    }
+    await interaction.reply(payload).catch(() => {});
+  }
+
+  async replyEphemeral(interaction, content) {
+    const payload = { content, flags: MessageFlags.Ephemeral };
+    if (interaction.deferred) {
+      await interaction.editReply({ content })
+        .catch(() => interaction.followUp(payload).catch(() => {}));
+      return;
+    }
+    if (interaction.replied) {
+      await interaction.followUp(payload).catch(() => {});
+      return;
+    }
+    await interaction.reply(payload).catch(() => {});
+  }
+
+  emitWarn(message) {
+    if (this.client?.emit) {
+      this.client.emit('warn', message);
+    } else {
+      console.warn(message);
+    }
+  }
+
+  notePollSuccess() {
+    this.lastTransientPollWarnAt = 0;
+    this.suppressedTransientPollWarnings = 0;
+  }
+
+  handlePollError(error, phase = 'poll') {
+    if (!isTransientDatabaseError(error)) {
+      this.emitWarn(`giveaway: ${phase} error: ${error.message}`);
+      return;
+    }
+
+    const now = Date.now();
+    if (this.lastTransientPollWarnAt && (now - this.lastTransientPollWarnAt) < this.transientPollWarnCooldownMs) {
+      this.suppressedTransientPollWarnings += 1;
+      return;
+    }
+
+    const suppressed = this.suppressedTransientPollWarnings;
+    this.lastTransientPollWarnAt = now;
+    this.suppressedTransientPollWarnings = 0;
+    const suffix = suppressed > 0
+      ? ` (az előző figyelmeztetés óta ${suppressed} hasonló hiba el lett nyomva)`
+      : '';
+    this.emitWarn(`giveaway: átmeneti adatbázis-kapcsolati hiba a(z) ${phase} közben: ${error.message}${suffix}`);
+  }
+}
+
+module.exports = GiveawayManager;

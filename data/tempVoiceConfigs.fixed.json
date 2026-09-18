@@ -1,0 +1,62 @@
+[
+  {
+    "lobbyChannelId": "1421874440358199317",
+    "guildId": "1111997202513006613",
+    "categoryId": "1402447093016166430",
+    "allowCustomization": true,
+    "namePrefix": "VIP",
+    "userLimit": 5,
+    "cooldownMs": 3000,
+    "lobbyTimeoutMs": 0
+  },
+  {
+    "lobbyChannelId": "1439698685003956315",
+    "guildId": "1111997202513006613",
+    "categoryId": "1268189100813586432",
+    "allowCustomization": false,
+    "namePrefix": "Csapat",
+    "userLimit": 5,
+    "cooldownMs": 5000,
+    "lobbyTimeoutMs": 5000
+  },
+  {
+    "lobbyChannelId": "1439701216119754973",
+    "guildId": "1111997202513006613",
+    "categoryId": "1112061499800834108",
+    "allowCustomization": false,
+    "namePrefix": "Csapat",
+    "userLimit": 5,
+    "cooldownMs": 5000,
+    "lobbyTimeoutMs": 5000
+  },
+  {
+    "lobbyChannelId": "1439702513962975352",
+    "guildId": "1111997202513006613",
+    "categoryId": "1112061609620283512",
+    "allowCustomization": false,
+    "namePrefix": "Csapat",
+    "userLimit": 2,
+    "cooldownMs": 5000,
+    "lobbyTimeoutMs": 5000
+  },
+  {
+    "lobbyChannelId": "1439703421157638205",
+    "guildId": "1111997202513006613",
+    "categoryId": "1268262379204902929",
+    "allowCustomization": false,
+    "namePrefix": "Csapat",
+    "userLimit": 5,
+    "cooldownMs": 5000,
+    "lobbyTimeoutMs": 5000
+  },
+  {
+    "lobbyChannelId": "1439703443861274675",
+    "guildId": "1111997202513006613",
+    "categoryId": "1425924833023103036",
+    "allowCustomization": false,
+    "namePrefix": "Társalgó",
+    "userLimit": 0,
+    "cooldownMs": 5000,
+    "lobbyTimeoutMs": 5000
+  }
+]

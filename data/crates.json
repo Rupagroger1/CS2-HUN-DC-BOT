@@ -1,0 +1,940 @@
+[
+  {
+    "id": "danger-zone",
+    "name": "Danger Zone Case",
+    "price": 4000,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "MP9 | Modest Threat",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "Glock-18 | Oxide Blaze",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "Nova | Wood Fired",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "M4A4 | Magnesium",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "Sawed-Off | Black Sand",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "SG 553 | Danger Close",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "Tec-9 | Fubar",
+        "chance": 0.05,
+        "sellMin": 3950,
+        "sellMax": 4300,
+        "color": "blue"
+      },
+      {
+        "name": "G3SG1 | Scavenger",
+        "chance": 0.05,
+        "sellMin": 4100,
+        "sellMax": 4650,
+        "color": "purple"
+      },
+      {
+        "name": "Galil AR | Signal",
+        "chance": 0.05,
+        "sellMin": 4100,
+        "sellMax": 4650,
+        "color": "purple"
+      },
+      {
+        "name": "MAC-10 | Pipe Down",
+        "chance": 0.05,
+        "sellMin": 4100,
+        "sellMax": 4650,
+        "color": "purple"
+      },
+      {
+        "name": "P250 | Nevermore",
+        "chance": 0.05,
+        "sellMin": 4100,
+        "sellMax": 4650,
+        "color": "purple"
+      },
+      {
+        "name": "USP-S | Flashback",
+        "chance": 0.05,
+        "sellMin": 4100,
+        "sellMax": 4650,
+        "color": "purple"
+      },
+      {
+        "name": "UMP-45 | Momentum",
+        "chance": 0.05,
+        "sellMin": 4400,
+        "sellMax": 5300,
+        "color": "pink"
+      },
+      {
+        "name": "Desert Eagle | Mecha Industries",
+        "chance": 0.05,
+        "sellMin": 4400,
+        "sellMax": 5300,
+        "color": "pink"
+      },
+      {
+        "name": "MP5-SD | Phosphor",
+        "chance": 0.08,
+        "sellMin": 4400,
+        "sellMax": 5300,
+        "color": "pink"
+      },
+      {
+        "name": "AK-47 | Asiimov",
+        "chance": 0.05,
+        "sellMin": 5200,
+        "sellMax": 7400,
+        "color": "red"
+      },
+      {
+        "name": "AWP | Neo-Noir",
+        "chance": 0.025,
+        "sellMin": 5200,
+        "sellMax": 7400,
+        "color": "red"
+      },
+      {
+        "name": "* Talon Knife | Blue Steel",
+        "chance": 0.005,
+        "sellMin": 11200,
+        "sellMax": 19200,
+        "color": "gold"
+      }
+    ]
+  },
+  {
+    "id": "glove-case",
+    "name": "Glove Case",
+    "price": 6000,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "CZ75-Auto | Polymer",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "Glock-18 | Ironwork",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "MP7 | Cirrus",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "Galil AR | Black Sand",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "MP9 | Sand Scale",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "MAG-7 | Sonar",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "P2000 | Turf",
+        "chance": 0.05,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "Dual Berettas | Royal Consorts",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "G3SG1 | Stinger",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "M4A1-S | Flashback",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "Nova | Gila",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "USP-S | Cyrex",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "FAMAS | Mecha Industries",
+        "chance": 0.05,
+        "sellMin": 6600,
+        "sellMax": 7900,
+        "color": "pink"
+      },
+      {
+        "name": "P90 | Shallow Grave",
+        "chance": 0.05,
+        "sellMin": 6600,
+        "sellMax": 7900,
+        "color": "pink"
+      },
+      {
+        "name": "Sawed-Off | Wasteland Princess",
+        "chance": 0.08,
+        "sellMin": 6600,
+        "sellMax": 7900,
+        "color": "pink"
+      },
+      {
+        "name": "SSG 08 | Dragonfire",
+        "chance": 0.035,
+        "sellMin": 7800,
+        "sellMax": 11100,
+        "color": "red"
+      },
+      {
+        "name": "M4A4 | Buzz Kill",
+        "chance": 0.025,
+        "sellMin": 7800,
+        "sellMax": 11100,
+        "color": "red"
+      },
+      {
+        "name": "* Sport Gloves | Pandora's Box",
+        "chance": 0.005,
+        "sellMin": 16800,
+        "sellMax": 28800,
+        "color": "gold"
+      }
+    ]
+  },
+  {
+    "id": "spectrum-case",
+    "name": "Spectrum Case",
+    "price": 4500,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "AK-47 | Bloodsport",
+        "chance": 0.025,
+        "sellMin": 5850,
+        "sellMax": 8350,
+        "color": "red"
+      },
+      {
+        "name": "USP-S | Neo-Noir",
+        "chance": 0.025,
+        "sellMin": 5850,
+        "sellMax": 8350,
+        "color": "red"
+      },
+      {
+        "name": "M4A1-S | Decimator",
+        "chance": 0.05,
+        "sellMin": 4950,
+        "sellMax": 5950,
+        "color": "pink"
+      },
+      {
+        "name": "AWP | Fever Dream",
+        "chance": 0.05,
+        "sellMin": 4950,
+        "sellMax": 5950,
+        "color": "pink"
+      },
+      {
+        "name": "CZ75-Auto | Xiangliu",
+        "chance": 0.05,
+        "sellMin": 4950,
+        "sellMax": 5950,
+        "color": "pink"
+      },
+      {
+        "name": "MAC-10 | Last Dive",
+        "chance": 0.05,
+        "sellMin": 4650,
+        "sellMax": 5200,
+        "color": "purple"
+      },
+      {
+        "name": "UMP-45 | Scaffold",
+        "chance": 0.05,
+        "sellMin": 4650,
+        "sellMax": 5200,
+        "color": "purple"
+      },
+      {
+        "name": "XM1014 | Seasons",
+        "chance": 0.05,
+        "sellMin": 4650,
+        "sellMax": 5200,
+        "color": "purple"
+      },
+      {
+        "name": "Galil AR | Crimson Tsunami",
+        "chance": 0.05,
+        "sellMin": 4650,
+        "sellMax": 5200,
+        "color": "purple"
+      },
+      {
+        "name": "M249 | Emerald Poison Dart",
+        "chance": 0.05,
+        "sellMin": 4650,
+        "sellMax": 5200,
+        "color": "purple"
+      },
+      {
+        "name": "P250 | Ripple",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "SCAR-20 | Blueprint",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "Five-SeveN | Capillary",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "Desert Eagle | Oxide Blaze",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "MP7 | Akoben",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "PP-Bizon | Jungle Slipstream",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "Sawed-Off | Zander",
+        "chance": 0.05,
+        "sellMin": 4450,
+        "sellMax": 4850,
+        "color": "blue"
+      },
+      {
+        "name": "* Butterfly Knife | Marble Fade",
+        "chance": 0.005,
+        "sellMin": 12600,
+        "sellMax": 21600,
+        "color": "gold"
+      }
+    ]
+  },
+  {
+    "id": "revolution-case",
+    "name": "Revolution Case",
+    "price": 7000,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "AK-47 | Head Shot",
+        "chance": 0.025,
+        "sellMin": 9100,
+        "sellMax": 12950,
+        "color": "red"
+      },
+      {
+        "name": "M4A4 | Temukau",
+        "chance": 0.025,
+        "sellMin": 9100,
+        "sellMax": 12950,
+        "color": "red"
+      },
+      {
+        "name": "AWP | Duality",
+        "chance": 0.05,
+        "sellMin": 7700,
+        "sellMax": 9250,
+        "color": "pink"
+      },
+      {
+        "name": "P2000 | Wicked Sick",
+        "chance": 0.05,
+        "sellMin": 7700,
+        "sellMax": 9250,
+        "color": "pink"
+      },
+      {
+        "name": "UMP-45 | Wild Child",
+        "chance": 0.05,
+        "sellMin": 7700,
+        "sellMax": 9250,
+        "color": "pink"
+      },
+      {
+        "name": "Glock-18 | Umbral Rabbit",
+        "chance": 0.05,
+        "sellMin": 7200,
+        "sellMax": 8100,
+        "color": "purple"
+      },
+      {
+        "name": "M4A1-S | Emphorosaur-S",
+        "chance": 0.05,
+        "sellMin": 7200,
+        "sellMax": 8100,
+        "color": "purple"
+      },
+      {
+        "name": "MAC-10 | Sakkaku",
+        "chance": 0.05,
+        "sellMin": 7200,
+        "sellMax": 8100,
+        "color": "purple"
+      },
+      {
+        "name": "P90 | Neoqueen",
+        "chance": 0.05,
+        "sellMin": 7200,
+        "sellMax": 8100,
+        "color": "purple"
+      },
+      {
+        "name": "R8 Revolver | Banana Cannon",
+        "chance": 0.05,
+        "sellMin": 7200,
+        "sellMax": 8100,
+        "color": "purple"
+      },
+      {
+        "name": "MAG-7 | Insomnia",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "MP5-SD | Liquidation",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "MP9 | Featherweight",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "P250 | Re.built",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "SCAR-20 | Fragments",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "SG 553 | Cyberforce",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "Tec-9 | Rebel",
+        "chance": 0.04,
+        "sellMin": 6950,
+        "sellMax": 7550,
+        "color": "blue"
+      },
+      {
+        "name": "* Moto Gloves | Turtle",
+        "chance": 0.005,
+        "sellMin": 19600,
+        "sellMax": 33600,
+        "color": "gold"
+      }
+    ]
+  },
+  {
+    "id": "dreams-nightmares",
+    "name": "Dreams & Nightmares Case",
+    "price": 5500,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "AK-47 | Nightwish",
+        "chance": 0.025,
+        "sellMin": 7150,
+        "sellMax": 10200,
+        "color": "red"
+      },
+      {
+        "name": "MP9 | Starlight Protector",
+        "chance": 0.025,
+        "sellMin": 7150,
+        "sellMax": 10200,
+        "color": "red"
+      },
+      {
+        "name": "Dual Berettas | Melondrama",
+        "chance": 0.05,
+        "sellMin": 6050,
+        "sellMax": 7250,
+        "color": "pink"
+      },
+      {
+        "name": "FAMAS | Rapid Eye Movement",
+        "chance": 0.05,
+        "sellMin": 6050,
+        "sellMax": 7250,
+        "color": "pink"
+      },
+      {
+        "name": "MP7 | Abyssal Apparition",
+        "chance": 0.05,
+        "sellMin": 6050,
+        "sellMax": 7250,
+        "color": "pink"
+      },
+      {
+        "name": "M4A1-S | Night Terror",
+        "chance": 0.05,
+        "sellMin": 5650,
+        "sellMax": 6400,
+        "color": "purple"
+      },
+      {
+        "name": "USP-S | Ticket to Hell",
+        "chance": 0.05,
+        "sellMin": 5650,
+        "sellMax": 6400,
+        "color": "purple"
+      },
+      {
+        "name": "G3SG1 | Dream Glade",
+        "chance": 0.05,
+        "sellMin": 5650,
+        "sellMax": 6400,
+        "color": "purple"
+      },
+      {
+        "name": "PP-Bizon | Space Cat",
+        "chance": 0.05,
+        "sellMin": 5650,
+        "sellMax": 6400,
+        "color": "purple"
+      },
+      {
+        "name": "XM1014 | Zombie Offensive",
+        "chance": 0.05,
+        "sellMin": 5650,
+        "sellMax": 6400,
+        "color": "purple"
+      },
+      {
+        "name": "Five-SeveN | Scrawl",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "MAC-10 | Ensnared",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "Sawed-Off | Spirit Board",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "MP5-SD | Necro Jr.",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "P2000 | Lifted Spirits",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "MAG-7 | Foresight",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "SCAR-20 | Poultrygeist",
+        "chance": 0.04,
+        "sellMin": 5450,
+        "sellMax": 5950,
+        "color": "blue"
+      },
+      {
+        "name": "* Butterfly Knife | Gamma Doppler",
+        "chance": 0.005,
+        "sellMin": 15400,
+        "sellMax": 26400,
+        "color": "gold"
+      }
+    ]
+  },
+  {
+    "id": "recoil-case",
+    "name": "Recoil Case",
+    "price": 6000,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "USP-S | Printstream",
+        "chance": 0.025,
+        "sellMin": 7800,
+        "sellMax": 11100,
+        "color": "red"
+      },
+      {
+        "name": "AWP | Chromatic Aberration",
+        "chance": 0.025,
+        "sellMin": 7800,
+        "sellMax": 11100,
+        "color": "red"
+      },
+      {
+        "name": "AK-47 | Ice Coaled",
+        "chance": 0.05,
+        "sellMin": 6600,
+        "sellMax": 7900,
+        "color": "pink"
+      },
+      {
+        "name": "P250 | Visions",
+        "chance": 0.05,
+        "sellMin": 6600,
+        "sellMax": 7900,
+        "color": "pink"
+      },
+      {
+        "name": "Sawed-Off | Kiss Love",
+        "chance": 0.05,
+        "sellMin": 6600,
+        "sellMax": 7900,
+        "color": "pink"
+      },
+      {
+        "name": "Dual Berettas | Flora Carnivora",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "M249 | Downtown",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "P90 | Vent Rush",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "R8 Revolver | Crazy 8",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "SG 553 | Dragon Tech",
+        "chance": 0.05,
+        "sellMin": 6200,
+        "sellMax": 6950,
+        "color": "purple"
+      },
+      {
+        "name": "FAMAS | Meow 36",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "Galil AR | Destroyer",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "Glock-18 | Winterized",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "M4A4 | Poly Mag",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "MAC-10 | Monkeyflage",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "Negev | Drop Me",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "UMP-45 | Roadblock",
+        "chance": 0.04,
+        "sellMin": 5950,
+        "sellMax": 6500,
+        "color": "blue"
+      },
+      {
+        "name": "* Sport Gloves | Slingshot",
+        "chance": 0.005,
+        "sellMin": 16800,
+        "sellMax": 28800,
+        "color": "gold"
+      }
+    ]
+  },
+  {
+    "id": "clutch-case",
+    "name": "Clutch Case",
+    "price": 5000,
+    "enabled": true,
+    "loot": [
+      {
+        "name": "M4A4 | Neo-Noir",
+        "chance": 0.025,
+        "sellMin": 6500,
+        "sellMax": 9250,
+        "color": "red"
+      },
+      {
+        "name": "MP7 | Bloodsport",
+        "chance": 0.025,
+        "sellMin": 6500,
+        "sellMax": 9250,
+        "color": "red"
+      },
+      {
+        "name": "AWP | Mortis",
+        "chance": 0.05,
+        "sellMin": 5500,
+        "sellMax": 6600,
+        "color": "pink"
+      },
+      {
+        "name": "USP-S | Cortex",
+        "chance": 0.05,
+        "sellMin": 5500,
+        "sellMax": 6600,
+        "color": "pink"
+      },
+      {
+        "name": "AUG | Stymphalian",
+        "chance": 0.05,
+        "sellMin": 5500,
+        "sellMax": 6600,
+        "color": "pink"
+      },
+      {
+        "name": "Glock-18 | Moonrise",
+        "chance": 0.05,
+        "sellMin": 5150,
+        "sellMax": 5800,
+        "color": "purple"
+      },
+      {
+        "name": "MAG-7 | SWAG-7",
+        "chance": 0.05,
+        "sellMin": 5150,
+        "sellMax": 5800,
+        "color": "purple"
+      },
+      {
+        "name": "Negev | Lionfish",
+        "chance": 0.05,
+        "sellMin": 5150,
+        "sellMax": 5800,
+        "color": "purple"
+      },
+      {
+        "name": "Nova | Wild Six",
+        "chance": 0.05,
+        "sellMin": 5150,
+        "sellMax": 5800,
+        "color": "purple"
+      },
+      {
+        "name": "UMP-45 | Arctic Wolf",
+        "chance": 0.05,
+        "sellMin": 5150,
+        "sellMax": 5800,
+        "color": "purple"
+      },
+      {
+        "name": "Five-SeveN | Flame Test",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "MP9 | Black Sand",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "P2000 | Urban Hazard",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "PP-Bizon | Night Riot",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "R8 Revolver | Grip",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "SG 553 | Aloha",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "XM1014 | Oxide Blaze",
+        "chance": 0.04,
+        "sellMin": 4950,
+        "sellMax": 5400,
+        "color": "blue"
+      },
+      {
+        "name": "* Specialist Gloves | Fade",
+        "chance": 0.005,
+        "sellMin": 14000,
+        "sellMax": 24000,
+        "color": "gold"
+      }
+    ]
+  }
+]

@@ -1,0 +1,345 @@
+﻿const {
+  SlashCommandBuilder,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} = require('discord.js');
+const {
+  addCredits,
+  removeCredits,
+  getCreditBalance,
+} = require('../services/economy');
+
+const COINFLIP_PANEL_COLOR = 0x2563eb;
+const COINFLIP_SUCCESS_COLOR = 0x16a34a;
+const COINFLIP_ERROR_COLOR = 0xdc2626;
+const COINFLIP_WARNING_COLOR = 0xd97706;
+
+function formatNumber(value) {
+  return Number(value ?? 0).toLocaleString('hu-HU');
+}
+
+function calcMultiplier() {
+  const edgeBp = Number.parseInt(process.env.CASINO_EDGE_BP ?? '400', 10);
+  const edge = Number.isFinite(edgeBp) ? Math.max(0, edgeBp) / 10_000 : 0.04;
+  return Math.max(0, 1 - edge);
+}
+
+function buildSideButtons(id, disabled = false) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`cf:${id}:head`)
+      .setLabel('Fej')
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(disabled),
+    new ButtonBuilder()
+      .setCustomId(`cf:${id}:tail`)
+      .setLabel('Írás')
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(disabled),
+  );
+}
+
+function buildConfirmButtons(id, disabled = false) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`cf:${id}:start`)
+      .setLabel('Indítás')
+      .setStyle(ButtonStyle.Success)
+      .setDisabled(disabled),
+    new ButtonBuilder()
+      .setCustomId(`cf:${id}:cancel`)
+      .setLabel('Mégse')
+      .setStyle(ButtonStyle.Danger)
+      .setDisabled(disabled),
+  );
+}
+
+function buildCoinflipPanelEmbed({
+  stake,
+  balance,
+  choice = null,
+  description,
+  color = COINFLIP_PANEL_COLOR,
+  title = 'Coinflip',
+}) {
+  const choiceLabel = choice === 'head' ? 'Fej' : choice === 'tail' ? 'Írás' : null;
+  const embed = new EmbedBuilder()
+    .setTitle(title)
+    .setColor(color)
+    .setDescription(description)
+    .addFields(
+      { name: 'Tét', value: `**${formatNumber(stake)} kredit**`, inline: true },
+      { name: 'Egyenleg', value: `**${formatNumber(balance)} kredit**`, inline: true },
+    );
+
+  if (choiceLabel) {
+    embed.addFields(
+      { name: 'Választás', value: `**${choiceLabel}**`, inline: true },
+      { name: 'Következő lépés', value: 'Nyomd meg az **Indítás** gombot a feldobáshoz, vagy a **Mégse** gombot a kilépéshez.', inline: false },
+    );
+  } else {
+    embed.addFields({
+      name: 'Válassz oldalt',
+      value: 'Tedd meg a tippedet a **Fej** vagy az **Írás** gombbal. Ez indítja a kör következő lépését.',
+      inline: false,
+    });
+  }
+
+  return embed;
+}
+
+function buildOutcomeEmbed({
+  stake,
+  choice,
+  flipResult,
+  payout,
+  balanceAfter,
+}) {
+  const choiceLabel = choice === 'head' ? 'Fej' : 'Írás';
+  const flipLabel = flipResult === 'head' ? 'Fej' : 'Írás';
+  const win = payout > 0;
+
+  return new EmbedBuilder()
+    .setTitle(win ? 'Coinflip • Nyertél' : 'Coinflip • Vesztettél')
+    .setColor(win ? COINFLIP_SUCCESS_COLOR : COINFLIP_ERROR_COLOR)
+    .setDescription(
+      win
+        ? `A feldobás eredménye **${flipLabel}** lett. A tipped bejött, a nyereményed jóváírva.`
+        : `A feldobás eredménye **${flipLabel}** lett. Ezúttal nem a te tipped jött be.`,
+    )
+    .addFields(
+      { name: 'Tét', value: `**${formatNumber(stake)} kredit**`, inline: true },
+      { name: 'Választás', value: `**${choiceLabel}**`, inline: true },
+      { name: 'Eredmény', value: `**${flipLabel}**`, inline: true },
+      { name: 'Kifizetés', value: win ? `**${formatNumber(payout)} kredit**` : 'Nincs nyeremény', inline: true },
+      { name: 'Új egyenleg', value: `**${formatNumber(balanceAfter)} kredit**`, inline: true },
+    );
+}
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('coinflip')
+    .setDescription('Fej vagy írás szerverpénzért, interaktívan.')
+    .addIntegerOption((option) => option
+      .setName('kredit')
+      .setDescription('Tét összege kreditben.')
+      .setRequired(true)
+      .setMinValue(1)),
+
+  async execute(interaction) {
+    if (!interaction.guildId) {
+      await interaction.reply({
+        content: 'Ezt a parancsot csak szerveren használhatod.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const stake = interaction.options.getInteger('kredit', true);
+    const maxStakeEnv = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
+    const maxStake = Number.isFinite(maxStakeEnv) && maxStakeEnv > 0 ? maxStakeEnv : Infinity;
+    if (stake <= 0 || stake > maxStake) {
+      await interaction.reply({
+        content: `Érvénytelen tét. Minimum 1, maximum ${formatNumber(maxStake)} kredit.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const balance = await getCreditBalance(interaction.guildId, interaction.user.id);
+    if (balance < stake) {
+      await interaction.reply({
+        content: `Nincs elég egyenleged ehhez a téthez. Egyenleg: **${formatNumber(balance)}** kredit.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const sessionId = interaction.id;
+
+    const baseEmbed = buildCoinflipPanelEmbed({
+      stake,
+      balance,
+      description: '**Válassz oldalt**\nTedd meg a tippedet, majd indítsd el a feldobást.',
+    });
+
+    await interaction.reply({
+      embeds: [baseEmbed],
+    });
+
+    const message = await interaction.fetchReply();
+
+    await message.edit({
+      components: [buildSideButtons(sessionId)],
+    });
+
+    let choice = null;
+    let finished = false;
+
+    const collector = message.createMessageComponentCollector({
+      time: 45_000,
+      filter: (i) => i.user.id === interaction.user.id && i.customId.startsWith(`cf:${sessionId}:`),
+    });
+
+    const stopAll = async () => {
+      finished = true;
+      collector.stop();
+      await message.edit({ components: [] }).catch(() => {});
+    };
+
+    collector.on('collect', async (btn) => {
+      if (finished) {
+        await btn.reply({ content: 'A kör már lezárult.', flags: MessageFlags.Ephemeral }).catch(() => {});
+        return;
+      }
+
+      const [, , action] = btn.customId.split(':');
+
+      if (action === 'head' || action === 'tail') {
+        choice = action;
+        const updated = buildCoinflipPanelEmbed({
+          stake,
+          balance,
+          choice,
+          description: `**Kiválasztva: ${choice === 'head' ? 'Fej' : 'Írás'}**\nHa készen állsz, indítsd el a feldobást.`,
+          color: choice === 'head' ? COINFLIP_PANEL_COLOR : 0x4f46e5,
+        });
+        await btn.deferUpdate();
+        await message.edit({
+          embeds: [updated],
+          components: [buildConfirmButtons(sessionId)],
+        });
+        return;
+      }
+
+      if (action === 'cancel') {
+        await btn.deferUpdate();
+        await message.edit({
+          embeds: [
+            new EmbedBuilder()
+              .setTitle('Coinflip megszakítva')
+              .setColor(COINFLIP_WARNING_COLOR)
+              .setDescription('A kör megszakadt, nem történt levonás, a teljes egyenleged változatlan maradt.')
+              .addFields(
+                { name: 'Tét', value: `**${formatNumber(stake)} kredit**`, inline: true },
+                { name: 'Egyenleg', value: `**${formatNumber(balance)} kredit**`, inline: true },
+              ),
+          ],
+          components: [],
+        });
+        await stopAll();
+        return;
+      }
+
+      if (action === 'start') {
+        if (!choice) {
+          await btn.reply({ content: 'Előbb válassz oldalt (Fej/Írás).', flags: MessageFlags.Ephemeral }).catch(() => {});
+          return;
+        }
+
+        // újra ellenőrzés és tét levonás
+        const currentBalance = await getCreditBalance(interaction.guildId, interaction.user.id);
+        if (currentBalance < stake) {
+          await btn.deferUpdate();
+          await message.edit({
+            embeds: [
+              new EmbedBuilder()
+                .setTitle('Nincs elég egyenleg')
+                .setColor(COINFLIP_ERROR_COLOR)
+                .setDescription('A kör nem indítható el, mert a jelenlegi egyenleged már nem fedezi a tétet.')
+                .addFields(
+                  { name: 'Tét', value: `**${formatNumber(stake)} kredit**`, inline: true },
+                  { name: 'Aktuális egyenleg', value: `**${formatNumber(currentBalance)} kredit**`, inline: true },
+                ),
+            ],
+            components: [],
+          });
+          await stopAll();
+          return;
+        }
+
+        try {
+          await removeCredits(interaction.guildId, interaction.user.id, stake);
+        } catch (error) {
+          await btn.reply({
+            content: 'Nem sikerült levonni a tétet. Próbáld meg újra kicsit később.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => {});
+          await message.edit({
+            components: [],
+          }).catch(() => {});
+          await stopAll();
+          return;
+        }
+
+        await btn.deferUpdate();
+
+        // animáció
+        const steps = [
+          { text: '🪙 Feldobás...', delay: 600 },
+          { text: '🪙 Pörög...', delay: 600 },
+          { text: '🪙 Leesik...', delay: 600 },
+        ];
+        for (const step of steps) {
+          await message.edit({
+            embeds: [
+              buildCoinflipPanelEmbed({
+                stake,
+                balance,
+                choice,
+                description: `**Feldobás folyamatban**\n${step.text}`,
+                color: 0x1d4ed8,
+                title: 'Coinflip • Feldobás',
+              }),
+            ],
+            components: [],
+          });
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => setTimeout(resolve, step.delay));
+        }
+
+        const flipResult = Math.random() < 0.5 ? 'head' : 'tail';
+        const multiplier = calcMultiplier();
+        const payout = flipResult === choice ? Math.floor(stake * 2 * multiplier) : 0;
+        if (payout > 0) {
+          await addCredits(interaction.guildId, interaction.user.id, payout);
+        }
+        const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id);
+        const finalEmbed = buildOutcomeEmbed({
+          stake,
+          choice,
+          flipResult,
+          payout,
+          balanceAfter,
+        });
+
+        await message.edit({
+          embeds: [finalEmbed],
+          components: [],
+        });
+        await stopAll();
+      }
+    });
+
+    collector.on('end', async () => {
+      if (!finished) {
+        await message.edit({
+          embeds: [
+            new EmbedBuilder()
+              .setTitle('Coinflip lejárt')
+              .setColor(COINFLIP_WARNING_COLOR)
+              .setDescription('Nem történt választás időben, ezért a kör automatikusan lezárult.')
+              .addFields(
+                { name: 'Tét', value: `**${formatNumber(stake)} kredit**`, inline: true },
+                { name: 'Egyenleg', value: `**${formatNumber(balance)} kredit**`, inline: true },
+              ),
+          ],
+          components: [],
+        }).catch(() => {});
+      }
+    });
+  },
+};

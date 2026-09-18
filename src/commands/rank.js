@@ -1,0 +1,286 @@
+const {
+  SlashCommandBuilder,
+  AttachmentBuilder,
+  EmbedBuilder,
+  MessageFlags,
+} = require('discord.js');
+const {
+  XP_TYPES,
+  computeLevelFromXP,
+  getCombinedRankPosition,
+  getUserStats,
+} = require('../leveling');
+const { calculateProfileXP, computeProfileLevel } = require('../progression');
+const { generateRankCard } = require('../rankCard');
+const { withTimeout } = require('../services/asyncUtils');
+
+const RANK_CARD_CACHE_TTL_MS = Number.parseInt(process.env.RANK_CARD_CACHE_TTL_MS ?? '45000', 10);
+const RANK_CARD_CACHE_MAX = Number.parseInt(process.env.RANK_CARD_CACHE_MAX ?? '80', 10);
+const RANK_MEMBER_FETCH_TIMEOUT_MS = Number.parseInt(process.env.RANK_MEMBER_FETCH_TIMEOUT_MS ?? '12000', 10);
+const RANK_CARD_BUILD_TIMEOUT_MS = Number.parseInt(process.env.RANK_CARD_BUILD_TIMEOUT_MS ?? '20000', 10);
+const RANK_REPLY_TIMEOUT_MS = Number.parseInt(process.env.RANK_REPLY_TIMEOUT_MS ?? '10000', 10);
+const RANK_COMMAND_TIMEOUT_MS = Math.max(
+  35000,
+  RANK_MEMBER_FETCH_TIMEOUT_MS + RANK_CARD_BUILD_TIMEOUT_MS + 8000,
+);
+const rankCardCache = new Map();
+
+function getCacheKey(guildId, userId) {
+  return `${guildId}:${userId}`;
+}
+
+function getCachedCard(guildId, userId, textXP, voiceXP) {
+  const key = getCacheKey(guildId, userId);
+  const entry = rankCardCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    rankCardCache.delete(key);
+    return null;
+  }
+  if (entry.textXP !== textXP || entry.voiceXP !== voiceXP) {
+    return null;
+  }
+  return entry.buffer ?? null;
+}
+
+function setCachedCard(guildId, userId, textXP, voiceXP, buffer) {
+  if (!buffer || !Number.isFinite(RANK_CARD_CACHE_TTL_MS) || RANK_CARD_CACHE_TTL_MS <= 0) {
+    return;
+  }
+
+  const key = getCacheKey(guildId, userId);
+  rankCardCache.set(key, {
+    buffer,
+    textXP,
+    voiceXP,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + RANK_CARD_CACHE_TTL_MS,
+  });
+
+  const max = Number.isFinite(RANK_CARD_CACHE_MAX) ? Math.max(10, RANK_CARD_CACHE_MAX) : 80;
+  while (rankCardCache.size > max) {
+    const oldestKey = rankCardCache.keys().next().value;
+    if (!oldestKey) break;
+    rankCardCache.delete(oldestKey);
+  }
+}
+
+function pickShortestName(...candidates) {
+  const valid = candidates.filter(Boolean);
+  if (!valid.length) return '';
+  return valid.reduce((shortest, current) => {
+    const shortestLen = Array.from(shortest).length;
+    const currentLen = Array.from(current).length;
+    return currentLen < shortestLen ? current : shortest;
+  });
+}
+
+function formatNumber(value) {
+  return Number(value ?? 0).toLocaleString('hu-HU');
+}
+
+function buildRankFallbackEmbed({
+  targetUser,
+  displayName,
+  combinedRank,
+  profileXP,
+  profileLevel,
+  textXP,
+  textLevel,
+  voiceXP,
+  voiceLevel,
+  extraStats,
+}) {
+  return new EmbedBuilder()
+    .setColor(0x60a5fa)
+    .setTitle(`Rank - ${displayName}`)
+    .setThumbnail(targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }))
+    .addFields(
+      {
+        name: 'Profil',
+        value: `Szint **${formatNumber(profileLevel)}**\nXP **${formatNumber(profileXP)}**`,
+        inline: true,
+      },
+      {
+        name: 'Helyezes',
+        value: `**#${formatNumber(combinedRank)}**`,
+        inline: true,
+      },
+      {
+        name: 'Beszedido',
+        value: `**${formatNumber(extraStats.voiceMinutes ?? 0)} perc**`,
+        inline: true,
+      },
+      {
+        name: 'Szoveg XP',
+        value: `Szint **${formatNumber(textLevel.level)}**\n${formatNumber(textXP)} XP`,
+        inline: true,
+      },
+      {
+        name: 'Voice XP',
+        value: `Szint **${formatNumber(voiceLevel.level)}**\n${formatNumber(voiceXP)} XP`,
+        inline: true,
+      },
+      {
+        name: 'Uzenetek',
+        value: `**${formatNumber(extraStats.totalMessages ?? 0)}**`,
+        inline: true,
+      },
+    );
+}
+
+async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload, label) {
+  const attachment = new AttachmentBuilder(buffer, { name: 'rank.png' });
+  try {
+    await withTimeout(
+      () => interaction.editReply({ files: [attachment] }),
+      RANK_REPLY_TIMEOUT_MS,
+      label,
+    );
+  } catch (error) {
+    console.warn(`Rank kep kuldes fallbackra valt: ${error.message}`);
+    await interaction.editReply({
+      ...fallbackPayload,
+      attachments: [],
+    });
+  }
+}
+
+module.exports = {
+  timeoutMs: RANK_COMMAND_TIMEOUT_MS,
+  disableAutoPrivateReplyTransport: true,
+  preventConcurrentUsage: true,
+  busyMessage: 'A rangkártyád még készül. Várd meg, amíg befejeződik.',
+  data: new SlashCommandBuilder()
+    .setName('rank')
+    .setDescription('Megmutatja egy felhasználó rangkártyáját.')
+    .addUserOption((option) => option
+      .setName('tag')
+      .setDescription('Melyik felhasználó rangkártyáját néznéd meg?')
+      .setRequired(false)),
+
+  async execute(interaction) {
+    const targetUser = interaction.options.getUser('tag') ?? interaction.user;
+    const guild = interaction.guild;
+
+    if (!guild) {
+      await interaction.reply({
+        content: 'Ezt a parancsot csak szerveren használhatod.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    await interaction.deferReply();
+
+    try {
+      const stats = await getUserStats(guild.id, targetUser.id);
+      const textXP = stats.textXP ?? 0;
+      const voiceXP = stats.voiceXP ?? 0;
+
+      const resolvedMember = interaction.options.getMember('tag')
+        ?? (interaction.user?.id === targetUser.id ? interaction.member : null)
+        ?? guild.members.cache.get(targetUser.id)
+        ?? null;
+      const memberPromise = Promise.resolve(resolvedMember);
+      const combinedRankPromise = getCombinedRankPosition(guild.id, targetUser.id);
+      const [member, combinedRank] = await Promise.all([
+        memberPromise,
+        combinedRankPromise,
+      ]);
+
+      const displayName = pickShortestName(
+        member?.displayName,
+        targetUser.globalName,
+        targetUser.username,
+      ) || targetUser.username;
+
+      const guildIconUrl = guild.iconURL({ size: 256, extension: 'png' }) ?? null;
+      const profileXP = stats.profileXP ?? calculateProfileXP(textXP, voiceXP);
+      const profileLevel = computeProfileLevel(profileXP);
+      const textLevel = computeLevelFromXP(textXP, XP_TYPES.TEXT);
+      const voiceLevel = computeLevelFromXP(voiceXP, XP_TYPES.VOICE);
+
+      const extraStats = {
+        totalMessages: stats.totalMessages ?? 0,
+        voiceMinutes: Math.round((stats.voiceSeconds ?? 0) / 60),
+        joinDate: member?.joinedAt ? member.joinedAt.toISOString() : null,
+      };
+      const fallbackPayload = {
+        embeds: [
+          buildRankFallbackEmbed({
+            targetUser,
+            displayName,
+            combinedRank,
+            profileXP,
+            profileLevel: profileLevel.level,
+            textXP,
+            textLevel,
+            voiceXP,
+            voiceLevel,
+            extraStats,
+          }),
+        ],
+      };
+
+      const cached = getCachedCard(guild.id, targetUser.id, textXP, voiceXP);
+      if (cached) {
+        await replyWithRankCardOrFallback(
+          interaction,
+          cached,
+          fallbackPayload,
+          `Rank kep kuldes (${targetUser.id})`,
+        );
+        return;
+      }
+
+      const cardBuffer = await withTimeout(
+        () => generateRankCard({
+          username: displayName,
+          avatarUrl: targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }),
+          guildIconUrl,
+          overallRank: combinedRank,
+          profileStats: {
+            level: profileLevel.level,
+            xpIntoLevel: profileLevel.xpIntoLevel,
+            xpForNextLevel: profileLevel.xpForNextLevel,
+            totalXP: profileXP,
+          },
+          textStats: {
+            level: textLevel.level,
+            xpIntoLevel: textLevel.xpIntoLevel,
+            xpForNextLevel: textLevel.xpForNextLevel,
+            totalXP: textXP,
+            nextLevelTotalXP: textLevel.xpForNextLevel,
+            rank: combinedRank,
+          },
+          voiceStats: {
+            level: voiceLevel.level,
+            xpIntoLevel: voiceLevel.xpIntoLevel,
+            xpForNextLevel: voiceLevel.xpForNextLevel,
+            totalXP: voiceXP,
+            nextLevelTotalXP: voiceLevel.xpForNextLevel,
+            rank: combinedRank,
+          },
+          extraStats,
+        }),
+        RANK_CARD_BUILD_TIMEOUT_MS,
+        `Rangkártya generálása (${targetUser.id})`,
+      );
+
+      setCachedCard(guild.id, targetUser.id, textXP, voiceXP, cardBuffer);
+
+      await replyWithRankCardOrFallback(
+        interaction,
+        cardBuffer,
+        fallbackPayload,
+        `Rank kep kuldes (${targetUser.id})`,
+      );
+    } catch (error) {
+      console.error(`Rangkártya generálása sikertelen: ${error.message}`);
+      await interaction.editReply({
+        content: 'A rangkártya betöltése túl sokáig tartott, vagy hiba lépett fel. Próbáld meg kicsit később.',
+      });
+    }
+  },
+};

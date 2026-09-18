@@ -1,0 +1,282 @@
+{
+  "1113418190542864494": {
+    "name": "22",
+    "userLimit": 5,
+    "overwrites": [
+      {
+        "id": "1209941587090473000",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1209939456249962536",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112156948528382043",
+        "type": 0,
+        "connect": "deny",
+        "speak": "deny",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1111997202513006613",
+        "type": 0,
+        "connect": "deny",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1119268525236817942",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112155595475271791",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113267230549999666",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113478175293456465",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      }
+    ]
+  },
+  "542120267342675998": {
+    "name": "VIP 1",
+    "userLimit": 5,
+    "overwrites": [
+      {
+        "id": "1209941587090473000",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1209939456249962536",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112156948528382043",
+        "type": 0,
+        "connect": "deny",
+        "speak": "deny",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1111997202513006613",
+        "type": 0,
+        "connect": "deny",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1119268525236817942",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112155595475271791",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113267230549999666",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113478175293456465",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      }
+    ]
+  },
+  "770933576405090327": {
+    "name": "VIP 2",
+    "userLimit": 5,
+    "overwrites": [
+      {
+        "id": "1209941587090473000",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1209939456249962536",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112156948528382043",
+        "type": 0,
+        "connect": "deny",
+        "speak": "deny",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1111997202513006613",
+        "type": 0,
+        "connect": "deny",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1119268525236817942",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112155595475271791",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113267230549999666",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113478175293456465",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      }
+    ]
+  },
+  "1412528119645999246": {
+    "name": "VIP 3",
+    "userLimit": 5,
+    "overwrites": [
+      {
+        "id": "1209941587090473000",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1209939456249962536",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112156948528382043",
+        "type": 0,
+        "connect": "deny",
+        "speak": "deny",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1111997202513006613",
+        "type": 0,
+        "connect": "deny",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1119268525236817942",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1112155595475271791",
+        "type": 0,
+        "connect": "allow",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113267230549999666",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      },
+      {
+        "id": "1113478175293456465",
+        "type": 0,
+        "connect": "inherit",
+        "speak": "inherit",
+        "stream": "inherit",
+        "view": "inherit"
+      }
+    ]
+  }
+}

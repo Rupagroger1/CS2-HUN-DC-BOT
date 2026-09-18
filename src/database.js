@@ -1,0 +1,1857 @@
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const { calculateProfileXP, computeProfileLevel } = require('./progression');
+
+let dbInstance;
+let sqlDb;
+let persistTimer;
+let persistPromise;
+let sqliteDbPath;
+let mysqlModule;
+let mysqlPool;
+let mysqlInitPromise;
+const mysqlTransactionStorage = new AsyncLocalStorage();
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+const MYSQL_PORT_FALLBACK = 3306;
+const MYSQL_CONNECT_TIMEOUT_MS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_CONNECT_TIMEOUT_MS ?? '10000', 10);
+  return Number.isFinite(raw) ? Math.max(1000, raw) : 10000;
+})();
+const MYSQL_QUERY_TIMEOUT_MS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_QUERY_TIMEOUT_MS ?? '15000', 10);
+  return Number.isFinite(raw) ? Math.max(1000, raw) : 15000;
+})();
+const MYSQL_CONNECTION_LIMIT = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_CONNECTION_LIMIT ?? '5', 10);
+  return Number.isFinite(raw) ? Math.max(1, raw) : 5;
+})();
+const MYSQL_IDLE_TIMEOUT_MS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_IDLE_TIMEOUT_MS ?? '15000', 10);
+  return Number.isFinite(raw) ? Math.max(1000, raw) : 15000;
+})();
+const MYSQL_MAX_IDLE_CONNECTIONS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_MAX_IDLE_CONNECTIONS ?? '0', 10);
+  return Number.isFinite(raw) ? Math.min(MYSQL_CONNECTION_LIMIT, Math.max(0, raw)) : 0;
+})();
+const MYSQL_QUEUE_LIMIT = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_QUEUE_LIMIT ?? '25', 10);
+  return Number.isFinite(raw) ? Math.max(0, raw) : 25;
+})();
+const MYSQL_QUEUE_TIMEOUT_MS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_QUEUE_TIMEOUT_MS ?? '30000', 10);
+  return Number.isFinite(raw) ? Math.max(250, raw) : 30000;
+})();
+const MYSQL_TRANSACTION_TIMEOUT_MS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_TRANSACTION_TIMEOUT_MS ?? '60000', 10);
+  return Number.isFinite(raw) ? Math.max(5000, raw) : 60000;
+})();
+const databaseTelemetry = {
+  successfulQueries: 0,
+  failedQueries: 0,
+  lastQueryAt: null,
+  lastSuccessAt: null,
+  lastErrorAt: null,
+  lastQueryDurationMs: null,
+  lastError: null,
+  lastConnectAt: null,
+  lastConnectErrorAt: null,
+  lastConnectError: null,
+  activeMysqlOperations: 0,
+  queuedMysqlOperations: 0,
+  rejectedMysqlOperations: 0,
+  serverMaxConnections: null,
+  serverMaxUsedConnections: null,
+  serverThreadsConnectedAtProbe: null,
+  serverLimitsProbedAt: null,
+  accountMaxUserConnections: null,
+};
+const mysqlOperationQueue = [];
+
+function markConnectSuccess() {
+  databaseTelemetry.lastConnectAt = new Date().toISOString();
+  databaseTelemetry.lastConnectErrorAt = null;
+  databaseTelemetry.lastConnectError = null;
+}
+
+function markConnectError(error) {
+  databaseTelemetry.lastConnectErrorAt = new Date().toISOString();
+  databaseTelemetry.lastConnectError = error?.message ?? String(error ?? 'unknown');
+}
+
+function markQuerySuccess(startedAt) {
+  const now = Date.now();
+  databaseTelemetry.successfulQueries += 1;
+  databaseTelemetry.lastQueryAt = new Date(now).toISOString();
+  databaseTelemetry.lastSuccessAt = new Date(now).toISOString();
+  databaseTelemetry.lastQueryDurationMs = Math.max(0, now - startedAt);
+  databaseTelemetry.lastErrorAt = null;
+  databaseTelemetry.lastError = null;
+}
+
+function markQueryError(startedAt, error) {
+  const now = Date.now();
+  databaseTelemetry.failedQueries += 1;
+  databaseTelemetry.lastQueryAt = new Date(now).toISOString();
+  databaseTelemetry.lastErrorAt = new Date(now).toISOString();
+  databaseTelemetry.lastQueryDurationMs = Math.max(0, now - startedAt);
+  databaseTelemetry.lastError = error?.message ?? String(error ?? 'unknown');
+}
+
+function syncMysqlQueueTelemetry() {
+  databaseTelemetry.queuedMysqlOperations = mysqlOperationQueue.length;
+}
+
+function createMysqlQueueError(label) {
+  const error = new Error(`${label}: a MySQL várakozási sora megtelt.`);
+  error.code = 'MYSQL_QUEUE_FULL';
+  return error;
+}
+
+function createMysqlQueueTimeoutError(label) {
+  const error = new Error(`${label}: a MySQL-kapcsolatra várakozás időtúllépést ért el (${MYSQL_QUEUE_TIMEOUT_MS} ms).`);
+  error.code = 'MYSQL_QUEUE_TIMEOUT';
+  error.timeoutMs = MYSQL_QUEUE_TIMEOUT_MS;
+  return error;
+}
+
+function releaseMysqlOperationSlot() {
+  databaseTelemetry.activeMysqlOperations = Math.max(0, databaseTelemetry.activeMysqlOperations - 1);
+
+  const next = mysqlOperationQueue.shift();
+  syncMysqlQueueTelemetry();
+  if (!next) {
+    return;
+  }
+
+  if (next.timeoutHandle) {
+    clearTimeout(next.timeoutHandle);
+  }
+  databaseTelemetry.activeMysqlOperations += 1;
+  next.resolve(releaseMysqlOperationSlot);
+}
+
+function acquireMysqlOperationSlot(label = 'MySQL muvelet') {
+  if (databaseTelemetry.activeMysqlOperations < MYSQL_CONNECTION_LIMIT) {
+    databaseTelemetry.activeMysqlOperations += 1;
+    return Promise.resolve(releaseMysqlOperationSlot);
+  }
+
+  if (mysqlOperationQueue.length >= MYSQL_QUEUE_LIMIT) {
+    databaseTelemetry.rejectedMysqlOperations += 1;
+    return Promise.reject(createMysqlQueueError(label));
+  }
+
+  return new Promise((resolve, reject) => {
+    const entry = {
+      resolve,
+      reject,
+      timeoutHandle: null,
+    };
+    entry.timeoutHandle = setTimeout(() => {
+      const index = mysqlOperationQueue.indexOf(entry);
+      if (index !== -1) {
+        mysqlOperationQueue.splice(index, 1);
+        syncMysqlQueueTelemetry();
+      }
+      databaseTelemetry.rejectedMysqlOperations += 1;
+      reject(createMysqlQueueTimeoutError(label));
+    }, MYSQL_QUEUE_TIMEOUT_MS);
+    mysqlOperationQueue.push(entry);
+    syncMysqlQueueTelemetry();
+  });
+}
+
+function normalizeDatabaseProvider(rawValue) {
+  const value = String(rawValue ?? 'sqlite').trim().toLowerCase();
+  return value === 'mysql' ? 'mysql' : 'sqlite';
+}
+
+const DATABASE_PROVIDER = normalizeDatabaseProvider(process.env.DATABASE_PROVIDER);
+
+function normalizeParams(params) {
+  if (!params || !params.length) {
+    return [];
+  }
+  if (params.length === 1 && Array.isArray(params[0])) {
+    return params[0];
+  }
+  return params;
+}
+
+function resolveSqliteDatabasePath() {
+  return sqliteDbPath ?? path.join(PROJECT_ROOT, 'data', 'levels.sqlite');
+}
+
+function getMysqlConfig() {
+  const host = String(process.env.MYSQL_HOST ?? '').trim();
+  const port = Number.parseInt(process.env.MYSQL_PORT ?? String(MYSQL_PORT_FALLBACK), 10);
+  const database = String(process.env.MYSQL_DATABASE ?? '').trim();
+  const user = String(process.env.MYSQL_USER ?? '').trim();
+  const password = String(process.env.MYSQL_PASSWORD ?? '');
+
+  return {
+    host,
+    port: Number.isFinite(port) && port > 0 ? port : MYSQL_PORT_FALLBACK,
+    database,
+    user,
+    password,
+  };
+}
+
+function validateMysqlConfig() {
+  const config = getMysqlConfig();
+  const missing = [];
+
+  if (!config.host) {
+    missing.push('MYSQL_HOST');
+  }
+  if (!config.database) {
+    missing.push('MYSQL_DATABASE');
+  }
+  if (!config.user) {
+    missing.push('MYSQL_USER');
+  }
+
+  if (missing.length) {
+    throw new Error(`MySQL adatbazis beallitas hianyzik: ${missing.join(', ')}`);
+  }
+
+  return config;
+}
+
+function getDatabaseProvider() {
+  return DATABASE_PROVIDER;
+}
+
+function getDatabasePath() {
+  return DATABASE_PROVIDER === 'sqlite' ? resolveSqliteDatabasePath() : null;
+}
+
+function getDatabaseTarget() {
+  if (DATABASE_PROVIDER === 'sqlite') {
+    return resolveSqliteDatabasePath();
+  }
+
+  const config = getMysqlConfig();
+  const host = config.host || 'unset-host';
+  const database = config.database || 'unset-database';
+  return `mysql://${host}:${config.port}/${database}`;
+}
+
+function getTrackedDatabaseEntries() {
+  const filePath = getDatabasePath();
+  if (!filePath) {
+    return [];
+  }
+
+  return [
+    { label: 'xp_database', filePath },
+  ];
+}
+
+function getDatabaseRuntimeInfo() {
+  const telemetry = { ...databaseTelemetry };
+  if (DATABASE_PROVIDER === 'sqlite') {
+    return {
+      provider: 'sqlite',
+      target: getDatabaseTarget(),
+      path: resolveSqliteDatabasePath(),
+      telemetry,
+    };
+  }
+
+  const config = getMysqlConfig();
+  return {
+    provider: 'mysql',
+    target: getDatabaseTarget(),
+    host: config.host || null,
+    port: config.port,
+    database: config.database || null,
+    connectTimeoutMs: MYSQL_CONNECT_TIMEOUT_MS,
+    queryTimeoutMs: MYSQL_QUERY_TIMEOUT_MS,
+    connectionLimit: MYSQL_CONNECTION_LIMIT,
+    idleTimeoutMs: MYSQL_IDLE_TIMEOUT_MS,
+    maxIdleConnections: MYSQL_MAX_IDLE_CONNECTIONS,
+    queueLimit: MYSQL_QUEUE_LIMIT,
+    queueTimeoutMs: MYSQL_QUEUE_TIMEOUT_MS,
+    telemetry,
+  };
+}
+
+function normalizeStateKey(stateKey) {
+  const normalized = String(stateKey ?? '').trim();
+  if (!normalized) {
+    throw new Error('State key hianyzik.');
+  }
+  return normalized;
+}
+
+async function getJsonState(stateKey) {
+  const normalizedKey = normalizeStateKey(stateKey);
+  const db = await initDatabase();
+  const row = await db.get(
+    `
+      SELECT state_json AS stateJson
+      FROM app_state
+      WHERE state_key = ?
+    `,
+    normalizedKey,
+  );
+
+  if (!row?.stateJson) {
+    return null;
+  }
+
+  return JSON.parse(row.stateJson);
+}
+
+async function setJsonState(stateKey, value) {
+  const normalizedKey = normalizeStateKey(stateKey);
+  const db = await initDatabase();
+  await db.run(
+    `
+      INSERT INTO app_state (state_key, state_json, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(state_key) DO UPDATE SET
+        state_json = excluded.state_json,
+        updated_at = excluded.updated_at
+    `,
+    normalizedKey,
+    JSON.stringify(value ?? null),
+    Date.now(),
+  );
+}
+
+async function deleteJsonState(stateKey) {
+  const normalizedKey = normalizeStateKey(stateKey);
+  const db = await initDatabase();
+  await db.run(
+    `
+      DELETE FROM app_state
+      WHERE state_key = ?
+    `,
+    normalizedKey,
+  );
+}
+
+async function openSqliteDatabase(filePath) {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs({
+    locateFile: (file) => path.join(PROJECT_ROOT, 'node_modules', 'sql.js', 'dist', file),
+  });
+
+  let fileBuffer = null;
+  try {
+    fileBuffer = await fs.readFile(filePath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw error;
+    }
+  }
+
+  const database = fileBuffer ? new SQL.Database(new Uint8Array(fileBuffer)) : new SQL.Database();
+  return { SQL, database };
+}
+
+function schedulePersist() {
+  if (DATABASE_PROVIDER !== 'sqlite' || !sqliteDbPath || !sqlDb) {
+    return;
+  }
+  if (persistTimer) {
+    return;
+  }
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    void persistNow();
+  }, 250);
+}
+
+async function persistNow() {
+  if (DATABASE_PROVIDER !== 'sqlite' || !sqliteDbPath || !sqlDb) {
+    return Promise.resolve();
+  }
+
+  if (persistPromise) {
+    return persistPromise;
+  }
+
+  persistPromise = (async () => {
+    const data = sqlDb.export();
+    await fs.mkdir(path.dirname(sqliteDbPath), { recursive: true });
+    await fs.writeFile(sqliteDbPath, Buffer.from(data));
+  })().finally(() => {
+    persistPromise = null;
+  });
+
+  return persistPromise;
+}
+
+async function flushDatabase() {
+  if (DATABASE_PROVIDER !== 'sqlite') {
+    return Promise.resolve();
+  }
+
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  await persistNow();
+}
+
+function wrapSqliteDb(database) {
+  return {
+    async run(sql, ...params) {
+      const startedAt = Date.now();
+      const statementParams = normalizeParams(params);
+      try {
+        const stmt = database.prepare(sql);
+        stmt.bind(statementParams);
+        stmt.step();
+        stmt.free();
+        const changes = typeof database.getRowsModified === 'function' ? database.getRowsModified() : 0;
+        let lastID = null;
+        if (/^\s*insert/i.test(sql)) {
+          const row = database.exec('SELECT last_insert_rowid() AS id;');
+          if (row && row[0] && row[0].values && row[0].values[0]) {
+            lastID = row[0].values[0][0] ?? null;
+          }
+        }
+        markQuerySuccess(startedAt);
+        schedulePersist();
+        return { changes, lastID };
+      } catch (error) {
+        markQueryError(startedAt, error);
+        throw error;
+      }
+    },
+    async get(sql, ...params) {
+      const startedAt = Date.now();
+      const statementParams = normalizeParams(params);
+      try {
+        const stmt = database.prepare(sql);
+        stmt.bind(statementParams);
+        const row = stmt.step() ? stmt.getAsObject() : undefined;
+        stmt.free();
+        markQuerySuccess(startedAt);
+        return row;
+      } catch (error) {
+        markQueryError(startedAt, error);
+        throw error;
+      }
+    },
+    async all(sql, ...params) {
+      const startedAt = Date.now();
+      const statementParams = normalizeParams(params);
+      try {
+        const stmt = database.prepare(sql);
+        stmt.bind(statementParams);
+        const rows = [];
+        while (stmt.step()) {
+          rows.push(stmt.getAsObject());
+        }
+        stmt.free();
+        markQuerySuccess(startedAt);
+        return rows;
+      } catch (error) {
+        markQueryError(startedAt, error);
+        throw error;
+      }
+    },
+  };
+}
+
+const SQLITE_SCHEMA_STATEMENTS = [
+  'PRAGMA journal_mode = WAL;',
+  `
+    CREATE TABLE IF NOT EXISTS user_stats (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      text_xp INTEGER NOT NULL DEFAULT 0,
+      voice_xp INTEGER NOT NULL DEFAULT 0,
+      profile_xp INTEGER NOT NULL DEFAULT 0,
+      text_level INTEGER NOT NULL DEFAULT 0,
+      voice_level INTEGER NOT NULL DEFAULT 0,
+      profile_level INTEGER NOT NULL DEFAULT 0,
+      profile_level_notified INTEGER NOT NULL DEFAULT 0,
+      last_message_at INTEGER,
+      total_messages INTEGER NOT NULL DEFAULT 0,
+      voice_seconds INTEGER NOT NULL DEFAULT 0,
+      credit_balance INTEGER NOT NULL DEFAULT 0,
+      credit_lifetime_earned INTEGER NOT NULL DEFAULT 0,
+      credit_last_text_snapshot INTEGER,
+      credit_last_voice_snapshot INTEGER,
+      credit_last_payout_at INTEGER,
+      PRIMARY KEY (guild_id, user_id)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS user_channel_stats (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_count INTEGER NOT NULL DEFAULT 0,
+      last_message_at INTEGER,
+      PRIMARY KEY (guild_id, user_id, channel_id)
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_user_stats_guild_text_xp
+    ON user_stats (guild_id, text_xp DESC)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_user_stats_guild_voice_xp
+    ON user_stats (guild_id, voice_xp DESC)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_user_stats_guild_profile_xp
+    ON user_stats (guild_id, profile_xp DESC)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_user_channel_stats_guild_user_msg
+    ON user_channel_stats (guild_id, user_id, message_count DESC)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS giveaways (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT,
+      prize TEXT NOT NULL,
+      description TEXT,
+      image_url TEXT,
+      winners_count INTEGER NOT NULL,
+      end_time INTEGER NOT NULL,
+      created_by TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at INTEGER NOT NULL,
+      completed_at INTEGER,
+      winner_ids TEXT
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS giveaway_entries (
+      giveaway_id INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (giveaway_id, user_id),
+      FOREIGN KEY (giveaway_id) REFERENCES giveaways(id) ON DELETE CASCADE
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      ticket_number INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      subject TEXT,
+      metadata_json TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL,
+      closed_at INTEGER,
+      closed_by TEXT,
+      close_reason TEXT,
+      UNIQUE (guild_id, ticket_number)
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_tickets_guild_status
+    ON tickets (guild_id, status)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_tickets_channel
+    ON tickets (guild_id, channel_id)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS crate_defs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      loot_table TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS user_inventory (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      crate_id TEXT,
+      item_name TEXT NOT NULL,
+      rarity TEXT,
+      sell_value INTEGER NOT NULL,
+      sold_at INTEGER,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (crate_id) REFERENCES crate_defs(id) ON DELETE SET NULL
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_inventory_guild_user
+    ON user_inventory (guild_id, user_id, sold_at)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS casino_bets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      game TEXT NOT NULL,
+      stake INTEGER NOT NULL,
+      result TEXT,
+      payout INTEGER NOT NULL DEFAULT 0,
+      state TEXT NOT NULL,
+      metadata TEXT,
+      created_at INTEGER NOT NULL,
+      resolved_at INTEGER
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_casino_bets_guild_user
+    ON casino_bets (guild_id, user_id, created_at)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS credit_robbery_state (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      last_rob_at INTEGER,
+      last_robbed_at INTEGER,
+      PRIMARY KEY (guild_id, user_id)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS credit_transfer_daily_totals (
+      guild_id TEXT NOT NULL,
+      target_user_id TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      received_amount INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, target_user_id, day_key)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS temp_voice_configs (
+      lobby_channel_id TEXT PRIMARY KEY,
+      guild_id TEXT NOT NULL,
+      category_id TEXT,
+      name_prefix TEXT NOT NULL,
+      user_limit INTEGER NOT NULL,
+      cooldown_ms INTEGER NOT NULL,
+      lobby_timeout_ms INTEGER NOT NULL,
+      allow_customization INTEGER NOT NULL DEFAULT 0
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS temp_voice_owner_prefs (
+      owner_id TEXT PRIMARY KEY,
+      prefs_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS reaction_times (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      best_ms INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS credit_payout_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      run_at INTEGER NOT NULL,
+      pool_size INTEGER NOT NULL,
+      total_weight REAL NOT NULL,
+      distributed_amount INTEGER NOT NULL,
+      user_count INTEGER NOT NULL,
+      duration_ms INTEGER
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS shop_items (
+      guild_id TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      category_key TEXT NOT NULL,
+      category_label TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      item_type TEXT NOT NULL,
+      reward_config TEXT NOT NULL,
+      per_user_limit INTEGER,
+      stock_total INTEGER,
+      required_role_id TEXT,
+      required_profile_level INTEGER,
+      conflict_group TEXT,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, item_id)
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_shop_items_guild_category
+    ON shop_items (guild_id, enabled, category_key, sort_order, price)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS shop_purchases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      shop_item_id TEXT NOT NULL,
+      item_snapshot_json TEXT NOT NULL,
+      price_paid INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      reward_state_json TEXT,
+      fulfillment_error TEXT,
+      purchased_at INTEGER NOT NULL,
+      fulfilled_at INTEGER,
+      expires_at INTEGER,
+      refunded_at INTEGER
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_shop_purchases_user_status
+    ON shop_purchases (guild_id, user_id, status, purchased_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_shop_purchases_item_status
+    ON shop_purchases (guild_id, shop_item_id, status, purchased_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_shop_purchases_expiry
+    ON shop_purchases (status, expires_at)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS invite_stats (
+      guild_id TEXT NOT NULL,
+      inviter_id TEXT NOT NULL,
+      joins INTEGER NOT NULL DEFAULT 0,
+      leaves INTEGER NOT NULL DEFAULT 0,
+      fake INTEGER NOT NULL DEFAULT 0,
+      bonus INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (guild_id, inviter_id)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS invite_members (
+      guild_id TEXT NOT NULL,
+      member_id TEXT NOT NULL,
+      inviter_id TEXT NOT NULL,
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, member_id)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS invite_member_sources (
+      guild_id TEXT NOT NULL,
+      member_id TEXT NOT NULL,
+      source_type TEXT NOT NULL DEFAULT 'unknown',
+      source_label TEXT,
+      invite_code TEXT,
+      inviter_id TEXT,
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, member_id)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS app_state (
+      state_key TEXT PRIMARY KEY,
+      state_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS moderation_cases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      moderator_id TEXT NOT NULL,
+      action_type TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      evidence TEXT,
+      metadata_json TEXT,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER,
+      active INTEGER NOT NULL DEFAULT 1,
+      resolved_at INTEGER,
+      resolved_by TEXT,
+      resolution_note TEXT
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_user_created
+    ON moderation_cases (guild_id, user_id, created_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_action_active
+    ON moderation_cases (guild_id, action_type, active, expires_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_user_active_action_expiry
+    ON moderation_cases (guild_id, user_id, active, action_type, expires_at, created_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_active_action_expiry_user
+    ON moderation_cases (guild_id, active, action_type, expires_at, user_id, created_at)
+  `,
+];
+
+function mysqlEngineSuffix() {
+  return ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+}
+
+const MYSQL_SCHEMA_STATEMENTS = [
+  `
+    CREATE TABLE IF NOT EXISTS user_stats (
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      text_xp BIGINT NOT NULL DEFAULT 0,
+      voice_xp BIGINT NOT NULL DEFAULT 0,
+      profile_xp BIGINT NOT NULL DEFAULT 0,
+      text_level INT NOT NULL DEFAULT 0,
+      voice_level INT NOT NULL DEFAULT 0,
+      profile_level INT NOT NULL DEFAULT 0,
+      profile_level_notified INT NOT NULL DEFAULT 0,
+      last_message_at BIGINT NULL,
+      total_messages BIGINT NOT NULL DEFAULT 0,
+      voice_seconds BIGINT NOT NULL DEFAULT 0,
+      credit_balance BIGINT NOT NULL DEFAULT 0,
+      credit_lifetime_earned BIGINT NOT NULL DEFAULT 0,
+      credit_last_text_snapshot BIGINT NULL,
+      credit_last_voice_snapshot BIGINT NULL,
+      credit_last_payout_at BIGINT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS user_channel_stats (
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      message_count BIGINT NOT NULL DEFAULT 0,
+      last_message_at BIGINT NULL,
+      PRIMARY KEY (guild_id, user_id, channel_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS giveaways (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      message_id VARCHAR(32) NULL,
+      prize TEXT NOT NULL,
+      description TEXT NULL,
+      image_url TEXT NULL,
+      winners_count INT NOT NULL,
+      end_time BIGINT NOT NULL,
+      created_by VARCHAR(32) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending',
+      created_at BIGINT NOT NULL,
+      completed_at BIGINT NULL,
+      winner_ids LONGTEXT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS giveaway_entries (
+      giveaway_id BIGINT UNSIGNED NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      joined_at BIGINT NOT NULL,
+      PRIMARY KEY (giveaway_id, user_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS tickets (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      ticket_number INT NOT NULL,
+      category VARCHAR(100) NOT NULL,
+      subject TEXT NULL,
+      metadata_json LONGTEXT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'open',
+      created_at BIGINT NOT NULL,
+      closed_at BIGINT NULL,
+      closed_by VARCHAR(32) NULL,
+      close_reason TEXT NULL,
+      PRIMARY KEY (id),
+      UNIQUE KEY uniq_tickets_guild_ticket (guild_id, ticket_number)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS crate_defs (
+      id VARCHAR(64) NOT NULL,
+      name VARCHAR(255) NOT NULL,
+      price BIGINT NOT NULL,
+      loot_table LONGTEXT NOT NULL,
+      enabled TINYINT(1) NOT NULL DEFAULT 1,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS user_inventory (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      crate_id VARCHAR(64) NULL,
+      item_name VARCHAR(255) NOT NULL,
+      rarity VARCHAR(64) NULL,
+      sell_value BIGINT NOT NULL,
+      sold_at BIGINT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS casino_bets (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      game VARCHAR(64) NOT NULL,
+      stake BIGINT NOT NULL,
+      result VARCHAR(32) NULL,
+      payout BIGINT NOT NULL DEFAULT 0,
+      state VARCHAR(32) NOT NULL,
+      metadata LONGTEXT NULL,
+      created_at BIGINT NOT NULL,
+      resolved_at BIGINT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS credit_robbery_state (
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      last_rob_at BIGINT NULL,
+      last_robbed_at BIGINT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS credit_transfer_daily_totals (
+      guild_id VARCHAR(32) NOT NULL,
+      target_user_id VARCHAR(32) NOT NULL,
+      day_key VARCHAR(16) NOT NULL,
+      received_amount BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, target_user_id, day_key)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS temp_voice_configs (
+      lobby_channel_id VARCHAR(32) NOT NULL,
+      guild_id VARCHAR(32) NOT NULL,
+      category_id VARCHAR(32) NULL,
+      name_prefix VARCHAR(100) NOT NULL,
+      user_limit INT NOT NULL,
+      cooldown_ms BIGINT NOT NULL,
+      lobby_timeout_ms BIGINT NOT NULL,
+      allow_customization TINYINT(1) NOT NULL DEFAULT 0,
+      PRIMARY KEY (lobby_channel_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS temp_voice_owner_prefs (
+      owner_id VARCHAR(32) NOT NULL,
+      prefs_json LONGTEXT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (owner_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS reaction_times (
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      best_ms BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS credit_payout_runs (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      run_at BIGINT NOT NULL,
+      pool_size BIGINT NOT NULL,
+      total_weight DOUBLE NOT NULL,
+      distributed_amount BIGINT NOT NULL,
+      user_count INT NOT NULL,
+      duration_ms BIGINT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS shop_items (
+      guild_id VARCHAR(32) NOT NULL,
+      item_id VARCHAR(96) NOT NULL,
+      category_key VARCHAR(64) NOT NULL,
+      category_label VARCHAR(120) NOT NULL,
+      name VARCHAR(255) NOT NULL,
+      description TEXT NOT NULL,
+      price BIGINT NOT NULL,
+      item_type VARCHAR(64) NOT NULL,
+      reward_config LONGTEXT NOT NULL,
+      per_user_limit INT NULL,
+      stock_total INT NULL,
+      required_role_id VARCHAR(32) NULL,
+      required_profile_level INT NULL,
+      conflict_group VARCHAR(96) NULL,
+      enabled TINYINT(1) NOT NULL DEFAULT 1,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, item_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS shop_purchases (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      shop_item_id VARCHAR(96) NOT NULL,
+      item_snapshot_json LONGTEXT NOT NULL,
+      price_paid BIGINT NOT NULL,
+      status VARCHAR(48) NOT NULL,
+      reward_state_json LONGTEXT NULL,
+      fulfillment_error TEXT NULL,
+      purchased_at BIGINT NOT NULL,
+      fulfilled_at BIGINT NULL,
+      expires_at BIGINT NULL,
+      refunded_at BIGINT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS invite_stats (
+      guild_id VARCHAR(32) NOT NULL,
+      inviter_id VARCHAR(32) NOT NULL,
+      joins BIGINT NOT NULL DEFAULT 0,
+      leaves BIGINT NOT NULL DEFAULT 0,
+      fake BIGINT NOT NULL DEFAULT 0,
+      bonus BIGINT NOT NULL DEFAULT 0,
+      PRIMARY KEY (guild_id, inviter_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS invite_members (
+      guild_id VARCHAR(32) NOT NULL,
+      member_id VARCHAR(32) NOT NULL,
+      inviter_id VARCHAR(32) NOT NULL,
+      joined_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, member_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS invite_member_sources (
+      guild_id VARCHAR(32) NOT NULL,
+      member_id VARCHAR(32) NOT NULL,
+      source_type VARCHAR(32) NOT NULL DEFAULT 'unknown',
+      source_label TEXT NULL,
+      invite_code VARCHAR(64) NULL,
+      inviter_id VARCHAR(32) NULL,
+      joined_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, member_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS app_state (
+      state_key VARCHAR(128) NOT NULL,
+      state_json LONGTEXT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (state_key)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS moderation_cases (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      moderator_id VARCHAR(32) NOT NULL,
+      action_type VARCHAR(64) NOT NULL,
+      reason TEXT NOT NULL,
+      evidence TEXT NULL,
+      metadata_json LONGTEXT NULL,
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NULL,
+      active TINYINT(1) NOT NULL DEFAULT 1,
+      resolved_at BIGINT NULL,
+      resolved_by VARCHAR(32) NULL,
+      resolution_note TEXT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+];
+
+const MYSQL_INDEX_DEFINITIONS = [
+  { table: 'user_stats', name: 'idx_user_stats_guild_text_xp', definition: '(guild_id, text_xp)' },
+  { table: 'user_stats', name: 'idx_user_stats_guild_voice_xp', definition: '(guild_id, voice_xp)' },
+  { table: 'user_stats', name: 'idx_user_stats_guild_profile_xp', definition: '(guild_id, profile_xp)' },
+  { table: 'user_channel_stats', name: 'idx_user_channel_stats_guild_user_msg', definition: '(guild_id, user_id, message_count)' },
+  { table: 'tickets', name: 'idx_tickets_guild_status', definition: '(guild_id, status)' },
+  { table: 'tickets', name: 'idx_tickets_channel', definition: '(guild_id, channel_id)' },
+  { table: 'user_inventory', name: 'idx_inventory_guild_user', definition: '(guild_id, user_id, sold_at)' },
+  { table: 'casino_bets', name: 'idx_casino_bets_guild_user', definition: '(guild_id, user_id, created_at)' },
+  { table: 'shop_items', name: 'idx_shop_items_guild_category', definition: '(guild_id, enabled, category_key, sort_order, price)' },
+  { table: 'shop_purchases', name: 'idx_shop_purchases_user_status', definition: '(guild_id, user_id, status, purchased_at)' },
+  { table: 'shop_purchases', name: 'idx_shop_purchases_item_status', definition: '(guild_id, shop_item_id, status, purchased_at)' },
+  { table: 'shop_purchases', name: 'idx_shop_purchases_expiry', definition: '(status, expires_at)' },
+  { table: 'moderation_cases', name: 'idx_moderation_cases_guild_user_created', definition: '(guild_id, user_id, created_at)' },
+  { table: 'moderation_cases', name: 'idx_moderation_cases_guild_action_active', definition: '(guild_id, action_type, active, expires_at)' },
+  { table: 'moderation_cases', name: 'idx_moderation_cases_guild_user_active_action_expiry', definition: '(guild_id, user_id, active, action_type, expires_at, created_at)' },
+  { table: 'moderation_cases', name: 'idx_moderation_cases_guild_active_action_expiry_user', definition: '(guild_id, active, action_type, expires_at, user_id, created_at)' },
+];
+
+function stripIdentifierQuotes(value) {
+  return String(value ?? '').trim().replace(/^['"`]|['"`]$/g, '');
+}
+
+function quoteIdentifier(value) {
+  const normalized = String(value ?? '').replace(/`/g, '``');
+  return `\`${normalized}\``;
+}
+
+function parsePragmaTableInfo(sql) {
+  const match = String(sql ?? '').match(/^\s*PRAGMA\s+table_info\(([^)]+)\)\s*;?\s*$/i);
+  if (!match) {
+    return null;
+  }
+  return stripIdentifierQuotes(match[1]);
+}
+
+function isMysqlJournalPragma(sql) {
+  return /^\s*PRAGMA\s+journal_mode\s*=\s*WAL\s*;?\s*$/i.test(String(sql ?? ''));
+}
+
+function isMysqlBegin(sql) {
+  return /^\s*BEGIN(?:\s+(?:IMMEDIATE|TRANSACTION))?\s*;?\s*$/i.test(String(sql ?? ''));
+}
+
+function isMysqlCommit(sql) {
+  return /^\s*COMMIT\s*;?\s*$/i.test(String(sql ?? ''));
+}
+
+function isMysqlRollback(sql) {
+  return /^\s*ROLLBACK\s*;?\s*$/i.test(String(sql ?? ''));
+}
+
+function stripTrailingSemicolon(sql) {
+  return String(sql ?? '').replace(/;\s*$/, '');
+}
+
+function transformSqlForMysql(sql) {
+  let transformed = stripTrailingSemicolon(sql);
+
+  if (isMysqlJournalPragma(transformed)) {
+    return transformed;
+  }
+
+  transformed = transformed.replace(/\bINSERT\s+OR\s+IGNORE\s+INTO\b/i, 'INSERT IGNORE INTO');
+
+  if (/\bON\s+CONFLICT\s*\([^)]+\)\s*DO\s+NOTHING\b/i.test(transformed)) {
+    transformed = transformed.replace(/\bINSERT\s+INTO\b/i, 'INSERT IGNORE INTO');
+    transformed = transformed.replace(/\s+ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+NOTHING\b/i, '');
+    return transformed;
+  }
+
+  transformed = transformed.replace(
+    /\s+ON\s+CONFLICT\s*\(([^)]+)\)\s*DO\s+UPDATE\s+SET\s+([\s\S]+)$/i,
+    (_fullMatch, _conflictColumns, setClause) => {
+      const normalizedSetClause = String(setClause)
+        .trim()
+        .replace(/\bexcluded\.([a-zA-Z0-9_]+)\b/g, 'VALUES($1)');
+      return ` ON DUPLICATE KEY UPDATE ${normalizedSetClause}`;
+    },
+  );
+
+  return transformed;
+}
+
+function isReconnectableMysqlError(error) {
+  const code = String(error?.code ?? '').trim().toUpperCase();
+  if ([
+    'PROTOCOL_CONNECTION_LOST',
+    'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+    'ECONNRESET',
+    'EPIPE',
+    'ETIMEDOUT',
+    'ETIMEOUT',
+    'ECONNREFUSED',
+    'PROTOCOL_SEQUENCE_TIMEOUT',
+    'PROTOCOL_ENQUEUE_AFTER_QUIT',
+    'ER_SERVER_SHUTDOWN',
+    'ER_CLIENT_INTERACTION_TIMEOUT',
+    'PROTOCOL_PACKETS_OUT_OF_ORDER',
+  ].includes(code)) {
+    return true;
+  }
+
+  const message = String(error?.message ?? '').toLowerCase();
+  return message.includes('client was disconnected by the server because of inactivity')
+    || message.includes('packets out of order');
+}
+
+async function loadMysqlModule() {
+  if (!mysqlModule) {
+    mysqlModule = require('mysql2/promise');
+  }
+  return mysqlModule;
+}
+
+async function closeMysqlPool() {
+  if (!mysqlPool) {
+    return;
+  }
+
+  const poolToClose = mysqlPool;
+  mysqlPool = null;
+  await poolToClose.end().catch(() => {});
+}
+
+async function getMysqlPool() {
+  if (mysqlPool) {
+    return mysqlPool;
+  }
+
+  const config = validateMysqlConfig();
+  const mysql = await loadMysqlModule();
+  try {
+    mysqlPool = mysql.createPool({
+      host: config.host,
+      port: config.port,
+      user: config.user,
+      password: config.password,
+      database: config.database,
+      connectTimeout: MYSQL_CONNECT_TIMEOUT_MS,
+      waitForConnections: true,
+      connectionLimit: MYSQL_CONNECTION_LIMIT,
+      queueLimit: MYSQL_QUEUE_LIMIT,
+      // Avoid retaining sockets until the hosting provider closes them for inactivity.
+      maxIdle: MYSQL_MAX_IDLE_CONNECTIONS,
+      idleTimeout: MYSQL_IDLE_TIMEOUT_MS,
+      charset: 'utf8mb4',
+      supportBigNumbers: true,
+      bigNumberStrings: false,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 0,
+    });
+    markConnectSuccess();
+  } catch (error) {
+    markConnectError(error);
+    throw error;
+  }
+
+  return mysqlPool;
+}
+
+function getMysqlTransactionStore() {
+  const store = mysqlTransactionStorage.getStore();
+  return store && store.connection && !store.closed ? store : null;
+}
+
+// mysql2's connectTimeout only bounds the auth handshake, not the raw TCP
+// connect, so a network blip can make pool.getConnection() hang far longer
+// than configured. That would permanently pin one of the app-level MySQL
+// operation slots (see acquireMysqlOperationSlot), starving every other
+// query behind it. This wall-clock deadline guarantees the slot is always
+// released even if the underlying connect attempt never settles.
+const MYSQL_ACQUIRE_TIMEOUT_MS = MYSQL_CONNECT_TIMEOUT_MS + 5000;
+
+function createMysqlAcquireTimeoutError(label) {
+  const error = new Error(`${label}: MySQL-kapcsolat megszerzese tul sokaig tartott (${MYSQL_ACQUIRE_TIMEOUT_MS} ms).`);
+  error.code = 'MYSQL_ACQUIRE_TIMEOUT';
+  error.timeoutMs = MYSQL_ACQUIRE_TIMEOUT_MS;
+  return error;
+}
+
+async function acquireMysqlConnection(pool, label) {
+  let settled = false;
+  let timeoutHandle;
+
+  const connectionPromise = pool.getConnection().then((connection) => {
+    if (settled) {
+      // We already gave up on this attempt; don't leak the socket.
+      connection.destroy();
+      return undefined;
+    }
+    return connection;
+  });
+
+  try {
+    return await Promise.race([
+      connectionPromise,
+      new Promise((_resolve, reject) => {
+        timeoutHandle = setTimeout(() => {
+          reject(createMysqlAcquireTimeoutError(label));
+        }, MYSQL_ACQUIRE_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    settled = true;
+    clearTimeout(timeoutHandle);
+  }
+}
+
+async function runMysqlWithExecutor(label, callback) {
+  const activeTransaction = getMysqlTransactionStore();
+  if (activeTransaction?.connection) {
+    return callback(activeTransaction.connection);
+  }
+
+  const releaseSlot = await acquireMysqlOperationSlot(label);
+  let connection = null;
+  try {
+    const pool = await getMysqlPool();
+    connection = await acquireMysqlConnection(pool, label);
+    return await callback(connection);
+  } catch (error) {
+    if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
+      markConnectError(error);
+      await closeMysqlPool();
+    }
+    throw error;
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+    releaseSlot();
+  }
+}
+
+async function executeMysqlTableInfo(tableName, mode) {
+  const [rows] = await runMysqlWithExecutor(
+    `MySQL table info (${tableName})`,
+    (executor) => executor.query({
+      sql: `
+        SELECT
+          COLUMN_NAME AS name,
+          DATA_TYPE AS type,
+          COLUMN_DEFAULT AS dflt_value,
+          CASE WHEN IS_NULLABLE = 'NO' THEN 1 ELSE 0 END AS notnull,
+          CASE WHEN COLUMN_KEY = 'PRI' THEN 1 ELSE 0 END AS pk
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = ?
+        ORDER BY ORDINAL_POSITION ASC
+      `,
+      timeout: MYSQL_QUERY_TIMEOUT_MS,
+      values: [tableName],
+    }),
+  );
+
+  if (mode === 'get') {
+    return rows[0];
+  }
+
+  return rows;
+}
+
+async function handleMysqlTransactionControl(sql) {
+  if (isMysqlBegin(sql)) {
+    if (getMysqlTransactionStore()) {
+      throw new Error('Beágyazott MySQL-tranzakció nem támogatott.');
+    }
+
+    const releaseSlot = await acquireMysqlOperationSlot('MySQL-tranzakció');
+    const pool = await getMysqlPool();
+    let connection = null;
+    try {
+      connection = await acquireMysqlConnection(pool, 'MySQL-tranzakció');
+      await connection.beginTransaction();
+      mysqlTransactionStorage.enterWith({ connection, releaseSlot });
+      return { changes: 0, lastID: null };
+    } catch (error) {
+      if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
+        markConnectError(error);
+        await closeMysqlPool();
+      }
+      if (connection) {
+        connection.release();
+      }
+      releaseSlot();
+      throw error;
+    }
+  }
+
+  const store = getMysqlTransactionStore();
+  if (!store?.connection) {
+    return { changes: 0, lastID: null };
+  }
+
+  try {
+    if (isMysqlCommit(sql)) {
+      await store.connection.commit();
+    } else {
+      await store.connection.rollback();
+    }
+  } finally {
+    store.connection.release();
+    if (typeof store.releaseSlot === 'function') {
+      store.releaseSlot();
+    }
+    mysqlTransactionStorage.enterWith(null);
+  }
+
+  return { changes: 0, lastID: null };
+}
+
+async function executeMysqlQuery(sql, params, mode) {
+  const startedAt = Date.now();
+  const normalizedSql = stripTrailingSemicolon(sql);
+  const statementParams = normalizeParams(params);
+  const tableInfoTarget = parsePragmaTableInfo(normalizedSql);
+
+  if (tableInfoTarget) {
+    try {
+      const result = await executeMysqlTableInfo(tableInfoTarget, mode);
+      markQuerySuccess(startedAt);
+      return result;
+    } catch (error) {
+      markQueryError(startedAt, error);
+      throw error;
+    }
+  }
+
+  if (isMysqlJournalPragma(normalizedSql)) {
+    if (mode === 'all') {
+      return [];
+    }
+    if (mode === 'get') {
+      return undefined;
+    }
+    return { changes: 0, lastID: null };
+  }
+
+  if (isMysqlBegin(normalizedSql) || isMysqlCommit(normalizedSql) || isMysqlRollback(normalizedSql)) {
+    return handleMysqlTransactionControl(normalizedSql);
+  }
+
+  const transformedSql = transformSqlForMysql(normalizedSql);
+  const activeTransaction = getMysqlTransactionStore();
+  const runExecutor = async (executor) => executor.query({
+    sql: transformedSql,
+    timeout: MYSQL_QUERY_TIMEOUT_MS,
+    values: statementParams,
+  });
+
+  try {
+    const [rowsOrResult] = activeTransaction?.connection
+      ? await runExecutor(activeTransaction.connection)
+      : await runMysqlWithExecutor(`MySQL query (${mode})`, runExecutor);
+    markQuerySuccess(startedAt);
+
+    if (mode === 'run') {
+      return {
+        changes: rowsOrResult?.affectedRows ?? 0,
+        lastID: rowsOrResult?.insertId ?? null,
+      };
+    }
+
+    const rows = Array.isArray(rowsOrResult) ? rowsOrResult : [];
+    if (mode === 'get') {
+      return rows[0];
+    }
+    return rows;
+  } catch (error) {
+    if (!activeTransaction && isReconnectableMysqlError(error)) {
+      markConnectError(error);
+      await closeMysqlPool();
+      const [rowsOrResult] = await runMysqlWithExecutor(`MySQL query retry (${mode})`, runExecutor);
+      markQuerySuccess(startedAt);
+
+      if (mode === 'run') {
+        return {
+          changes: rowsOrResult?.affectedRows ?? 0,
+          lastID: rowsOrResult?.insertId ?? null,
+        };
+      }
+
+      const rows = Array.isArray(rowsOrResult) ? rowsOrResult : [];
+      if (mode === 'get') {
+        return rows[0];
+      }
+      return rows;
+    }
+
+    markQueryError(startedAt, error);
+    throw error;
+  }
+}
+
+function createMysqlWrapper() {
+  return {
+    run(sql, ...params) {
+      return executeMysqlQuery(sql, params, 'run');
+    },
+    get(sql, ...params) {
+      return executeMysqlQuery(sql, params, 'get');
+    },
+    all(sql, ...params) {
+      return executeMysqlQuery(sql, params, 'all');
+    },
+  };
+}
+
+async function ensureSqliteColumns(dbInstanceRef) {
+  const tempVoiceColumns = await dbInstanceRef.all('PRAGMA table_info(temp_voice_configs);');
+  const tempVoiceColumnNames = new Set(tempVoiceColumns.map((column) => column.name));
+  if (!tempVoiceColumnNames.has('allow_customization')) {
+    await dbInstanceRef.run('ALTER TABLE temp_voice_configs ADD COLUMN allow_customization INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  const ticketColumns = await dbInstanceRef.all('PRAGMA table_info(tickets);');
+  const ticketColumnNames = new Set(ticketColumns.map((column) => column.name));
+  if (!ticketColumnNames.has('close_reason')) {
+    await dbInstanceRef.run('ALTER TABLE tickets ADD COLUMN close_reason TEXT;');
+  }
+  if (!ticketColumnNames.has('metadata_json')) {
+    await dbInstanceRef.run('ALTER TABLE tickets ADD COLUMN metadata_json TEXT;');
+  }
+
+  const userStatColumns = await dbInstanceRef.all('PRAGMA table_info(user_stats);');
+  const userStatColumnNames = new Set(userStatColumns.map((column) => column.name));
+
+  if (!userStatColumnNames.has('total_messages')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN total_messages INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('voice_seconds')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN voice_seconds INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('profile_xp')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN profile_xp INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('profile_level')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN profile_level INTEGER NOT NULL DEFAULT 0;');
+  }
+  const profileLevelNotifiedAdded = !userStatColumnNames.has('profile_level_notified');
+  if (profileLevelNotifiedAdded) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN profile_level_notified INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('last_message_at')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN last_message_at INTEGER;');
+  }
+  if (!userStatColumnNames.has('credit_balance')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_balance INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('credit_lifetime_earned')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_lifetime_earned INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('credit_last_text_snapshot')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_last_text_snapshot INTEGER;');
+  }
+  if (!userStatColumnNames.has('credit_last_voice_snapshot')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_last_voice_snapshot INTEGER;');
+  }
+  if (!userStatColumnNames.has('credit_last_payout_at')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_last_payout_at INTEGER;');
+  }
+
+  await dbInstanceRef.run(`
+    UPDATE user_stats
+    SET credit_last_text_snapshot = text_xp,
+        credit_last_voice_snapshot = voice_xp
+    WHERE credit_last_text_snapshot IS NULL
+       OR credit_last_voice_snapshot IS NULL
+  `);
+
+  if (profileLevelNotifiedAdded) {
+    await dbInstanceRef.run(`
+      UPDATE user_stats
+      SET profile_level_notified = profile_level
+    `);
+  }
+
+  const giveawayColumns = await dbInstanceRef.all('PRAGMA table_info(giveaways);');
+  const giveawayColumnNames = new Set(giveawayColumns.map((column) => column.name));
+  if (!giveawayColumnNames.has('description')) {
+    await dbInstanceRef.run('ALTER TABLE giveaways ADD COLUMN description TEXT;');
+  }
+  if (!giveawayColumnNames.has('image_url')) {
+    await dbInstanceRef.run('ALTER TABLE giveaways ADD COLUMN image_url TEXT;');
+  }
+  if (!giveawayColumnNames.has('winner_ids')) {
+    await dbInstanceRef.run('ALTER TABLE giveaways ADD COLUMN winner_ids TEXT;');
+  }
+  if (!giveawayColumnNames.has('completed_at')) {
+    await dbInstanceRef.run('ALTER TABLE giveaways ADD COLUMN completed_at INTEGER;');
+  }
+
+  await dbInstanceRef.run(`
+    UPDATE giveaways
+    SET winners_count = 1
+    WHERE winners_count IS NULL OR winners_count < 1
+  `);
+}
+
+async function backfillProfileProgress(dbInstanceRef) {
+  const rows = await dbInstanceRef.all(`
+    SELECT guild_id AS guildId,
+           user_id AS userId,
+           text_xp AS textXP,
+           voice_xp AS voiceXP,
+           profile_xp AS profileXP,
+           profile_level AS profileLevel
+    FROM user_stats
+  `);
+
+  for (const row of rows ?? []) {
+    const nextProfileXp = calculateProfileXP(row.textXP, row.voiceXP);
+    const nextProfileLevel = computeProfileLevel(nextProfileXp).level;
+    const currentProfileXp = Number(row.profileXP ?? 0);
+    const currentProfileLevel = Number(row.profileLevel ?? 0);
+    if (currentProfileXp === nextProfileXp && currentProfileLevel === nextProfileLevel) {
+      continue;
+    }
+
+    await dbInstanceRef.run(
+      `
+        UPDATE user_stats
+        SET profile_xp = ?,
+            profile_level = ?,
+            profile_level_notified = CASE
+              WHEN COALESCE(profile_level_notified, 0) = ? THEN ?
+              WHEN COALESCE(profile_level_notified, 0) > ? THEN ?
+              ELSE COALESCE(profile_level_notified, 0)
+            END
+        WHERE guild_id = ? AND user_id = ?
+      `,
+      nextProfileXp,
+      nextProfileLevel,
+      currentProfileLevel,
+      nextProfileLevel,
+      nextProfileLevel,
+      nextProfileLevel,
+      row.guildId,
+      row.userId,
+    );
+  }
+}
+
+async function ensureMysqlColumn(dbInstanceRef, tableName, columnName, definition) {
+  const columns = await dbInstanceRef.all(`PRAGMA table_info(${tableName});`);
+  const existingNames = new Set(columns.map((column) => String(column.name ?? '').toLowerCase()));
+  if (!existingNames.has(String(columnName).toLowerCase())) {
+    await dbInstanceRef.run(`ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${definition}`);
+    return true;
+  }
+  return false;
+}
+
+async function ensureMysqlIndex(dbInstanceRef, tableName, indexName, definition) {
+  const rows = await dbInstanceRef.all(
+    `
+      SELECT INDEX_NAME AS indexName
+      FROM INFORMATION_SCHEMA.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = ?
+        AND INDEX_NAME = ?
+      LIMIT 1
+    `,
+    tableName,
+    indexName,
+  );
+
+  if (Array.isArray(rows) && rows.length > 0) {
+    return;
+  }
+
+  await dbInstanceRef.run(`CREATE INDEX ${quoteIdentifier(indexName)} ON ${quoteIdentifier(tableName)} ${definition}`);
+}
+
+async function ensureMysqlColumns(dbInstanceRef) {
+  await ensureMysqlColumn(dbInstanceRef, 'temp_voice_configs', 'allow_customization', 'allow_customization TINYINT(1) NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'tickets', 'close_reason', 'close_reason TEXT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'tickets', 'metadata_json', 'metadata_json LONGTEXT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'total_messages', 'total_messages BIGINT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'voice_seconds', 'voice_seconds BIGINT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'profile_xp', 'profile_xp BIGINT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'profile_level', 'profile_level INT NOT NULL DEFAULT 0');
+  const profileLevelNotifiedAdded = await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'profile_level_notified', 'profile_level_notified INT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'last_message_at', 'last_message_at BIGINT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_balance', 'credit_balance BIGINT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_lifetime_earned', 'credit_lifetime_earned BIGINT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_text_snapshot', 'credit_last_text_snapshot BIGINT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_voice_snapshot', 'credit_last_voice_snapshot BIGINT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_payout_at', 'credit_last_payout_at BIGINT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'description', 'description TEXT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'image_url', 'image_url TEXT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'winner_ids', 'winner_ids LONGTEXT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'completed_at', 'completed_at BIGINT NULL');
+
+  await dbInstanceRef.run(`
+    UPDATE user_stats
+    SET credit_last_text_snapshot = text_xp,
+        credit_last_voice_snapshot = voice_xp
+    WHERE credit_last_text_snapshot IS NULL
+       OR credit_last_voice_snapshot IS NULL
+  `);
+
+  if (profileLevelNotifiedAdded) {
+    await dbInstanceRef.run(`
+      UPDATE user_stats
+      SET profile_level_notified = profile_level
+    `);
+  }
+
+  await dbInstanceRef.run(`
+    UPDATE giveaways
+    SET winners_count = 1
+    WHERE winners_count IS NULL OR winners_count < 1
+  `);
+}
+
+async function ensureSqliteSchema(dbInstanceRef) {
+  for (const statement of SQLITE_SCHEMA_STATEMENTS) {
+    await dbInstanceRef.run(statement);
+  }
+
+  await ensureSqliteColumns(dbInstanceRef);
+  await backfillProfileProgress(dbInstanceRef);
+  await persistNow();
+}
+
+async function ensureMysqlSchema(dbInstanceRef) {
+  for (const statement of MYSQL_SCHEMA_STATEMENTS) {
+    await dbInstanceRef.run(statement);
+  }
+
+  await ensureMysqlColumns(dbInstanceRef);
+
+  for (const index of MYSQL_INDEX_DEFINITIONS) {
+    await ensureMysqlIndex(dbInstanceRef, index.table, index.name, index.definition);
+  }
+
+  await backfillProfileProgress(dbInstanceRef);
+}
+
+async function initSqliteDatabase() {
+  if (dbInstance) {
+    return dbInstance;
+  }
+
+  sqliteDbPath = resolveSqliteDatabasePath();
+  await fs.mkdir(path.dirname(sqliteDbPath), { recursive: true });
+
+  const { database } = await openSqliteDatabase(sqliteDbPath);
+  sqlDb = database;
+  dbInstance = wrapSqliteDb(database);
+  markConnectSuccess();
+
+  await ensureSqliteSchema(dbInstance);
+  return dbInstance;
+}
+
+// One-time diagnostic at startup: our own MYSQL_CONNECTION_LIMIT is an app-side guess at
+// what the hosting plan allows. If it's set far below what the server actually permits,
+// that's a real, fixable capacity bottleneck (not just a startup-burst timing issue) - this
+// makes the actual ceiling and current load visible without ever connecting to the DB from
+// outside the running bot process.
+async function probeMysqlServerLimits(pool) {
+  try {
+    const [[maxConnRow]] = await pool.query("SHOW VARIABLES LIKE 'max_connections'");
+    const [[maxUsedRow]] = await pool.query("SHOW STATUS LIKE 'Max_used_connections'");
+    const [[threadsRow]] = await pool.query("SHOW STATUS LIKE 'Threads_connected'");
+    const [[maxUserConnRow]] = await pool.query("SHOW VARIABLES LIKE 'max_user_connections'");
+
+    let accountMaxUserConnections = null;
+    try {
+      const [grantRows] = await pool.query('SHOW GRANTS FOR CURRENT_USER()');
+      for (const row of grantRows) {
+        const grantText = Object.values(row)[0];
+        const match = typeof grantText === 'string' && grantText.match(/MAX_USER_CONNECTIONS\s+(\d+)/i);
+        if (match) {
+          accountMaxUserConnections = Number.parseInt(match[1], 10);
+        }
+      }
+    } catch {
+      // SHOW GRANTS can be restricted on some shared hosts - not fatal, just skip it.
+    }
+
+    const serverMaxConnections = Number.parseInt(maxConnRow?.Value, 10);
+    const serverMaxUsedConnections = Number.parseInt(maxUsedRow?.Value, 10);
+    const serverThreadsConnected = Number.parseInt(threadsRow?.Value, 10);
+    const globalMaxUserConnections = Number.parseInt(maxUserConnRow?.Value, 10);
+
+    databaseTelemetry.serverMaxConnections = Number.isFinite(serverMaxConnections) ? serverMaxConnections : null;
+    databaseTelemetry.serverMaxUsedConnections = Number.isFinite(serverMaxUsedConnections) ? serverMaxUsedConnections : null;
+    databaseTelemetry.serverThreadsConnectedAtProbe = Number.isFinite(serverThreadsConnected) ? serverThreadsConnected : null;
+    databaseTelemetry.serverLimitsProbedAt = new Date().toISOString();
+    databaseTelemetry.accountMaxUserConnections = Number.isFinite(accountMaxUserConnections)
+      ? accountMaxUserConnections
+      : (Number.isFinite(globalMaxUserConnections) && globalMaxUserConnections > 0 ? globalMaxUserConnections : null);
+
+    console.log(
+      `MySQL szerver diagnosztika: max_connections=${databaseTelemetry.serverMaxConnections ?? 'n/a'}, `
+      + `max_used_connections=${databaseTelemetry.serverMaxUsedConnections ?? 'n/a'}, `
+      + `threads_connected (most)=${databaseTelemetry.serverThreadsConnectedAtProbe ?? 'n/a'}, `
+      + `fiok max_user_connections=${databaseTelemetry.accountMaxUserConnections ?? 'nincs korlatozva'}, `
+      + `sajat MYSQL_CONNECTION_LIMIT=${MYSQL_CONNECTION_LIMIT}.`,
+    );
+  } catch (error) {
+    // Purely informational - never let this block startup or the real connection check.
+    console.warn(`MySQL szerver diagnosztika sikertelen (nem kritikus): ${error.message}`);
+  }
+}
+
+async function initMysqlDatabase() {
+  if (dbInstance) {
+    return dbInstance;
+  }
+
+  const pool = await getMysqlPool();
+  try {
+    await pool.query('SELECT 1');
+    markConnectSuccess();
+  } catch (error) {
+    markConnectError(error);
+    throw error;
+  }
+
+  await probeMysqlServerLimits(pool);
+
+  dbInstance = createMysqlWrapper();
+  await ensureMysqlSchema(dbInstance);
+  return dbInstance;
+}
+
+async function initDatabase() {
+  if (dbInstance) {
+    return dbInstance;
+  }
+
+  if (DATABASE_PROVIDER === 'mysql') {
+    if (!mysqlInitPromise) {
+      mysqlInitPromise = initMysqlDatabase()
+        .catch(async (error) => {
+          dbInstance = null;
+          await closeMysqlPool();
+          throw error;
+        })
+        .finally(() => {
+          mysqlInitPromise = null;
+        });
+    }
+    return mysqlInitPromise;
+  }
+
+  return initSqliteDatabase();
+}
+
+module.exports = {
+  deleteJsonState,
+  flushDatabase,
+  getDatabasePath,
+  getDatabaseProvider,
+  getDatabaseRuntimeInfo,
+  getDatabaseTarget,
+  getJsonState,
+  getTrackedDatabaseEntries,
+  initDatabase,
+  setJsonState,
+};
