@@ -21,6 +21,19 @@ function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }
 
+// addCredits() can only realistically fail on a DB/infra error. Logs the failure instead of
+// silently swallowing it, so a lost payout after the stake was already debited is at least
+// visible in the logs (and callers can tell the player something went wrong).
+async function grantCredits(guildId, userId, amount, context) {
+  try {
+    await addCredits(guildId, userId, amount);
+    return true;
+  } catch (error) {
+    console.error(`Coinflip: nem sikerult jovairni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
+    return false;
+  }
+}
+
 function calcMultiplier() {
   const edgeBp = Number.parseInt(process.env.CASINO_EDGE_BP ?? '400', 10);
   const edge = Number.isFinite(edgeBp) ? Math.max(0, edgeBp) / 10_000 : 0.04;
@@ -190,12 +203,22 @@ module.exports = {
       await message.edit({ components: [] }).catch(() => {});
     };
 
+    let processingAction = false;
     collector.on('collect', async (btn) => {
       if (finished) {
         await btn.reply({ content: 'A kör már lezárult.', flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
       }
+      // Synchronous re-entrancy guard: without it, a fast double-click on "Indítás" could let
+      // two collect events both pass the checks below and both call removeCredits before
+      // either resolves, debiting the stake twice for one logical spin.
+      if (processingAction) {
+        await btn.reply({ content: 'Egy művelet már folyamatban van, várj egy pillanatot.', flags: MessageFlags.Ephemeral }).catch(() => {});
+        return;
+      }
+      processingAction = true;
 
+      try {
       const [, , action] = btn.customId.split(':');
 
       if (action === 'head' || action === 'tail') {
@@ -304,23 +327,34 @@ module.exports = {
         const flipResult = Math.random() < 0.5 ? 'head' : 'tail';
         const multiplier = calcMultiplier();
         const payout = flipResult === choice ? Math.floor(stake * 2 * multiplier) : 0;
+        let payoutFailed = false;
         if (payout > 0) {
-          await addCredits(interaction.guildId, interaction.user.id, payout);
+          payoutFailed = !(await grantCredits(interaction.guildId, interaction.user.id, payout, 'nyeremeny'));
         }
-        const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id);
+        const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id).catch(() => null);
         const finalEmbed = buildOutcomeEmbed({
           stake,
           choice,
           flipResult,
           payout,
-          balanceAfter,
+          balanceAfter: balanceAfter ?? balance,
         });
+        if (payoutFailed) {
+          finalEmbed.addFields({
+            name: '⚠️ Hiba',
+            value: 'A kifizetésnél hiba történt, kérlek jelezd egy adminnak!',
+            inline: false,
+          });
+        }
 
         await message.edit({
           embeds: [finalEmbed],
           components: [],
         });
         await stopAll();
+      }
+      } finally {
+        processingAction = false;
       }
     });
 
