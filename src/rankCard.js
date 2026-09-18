@@ -1,4 +1,4 @@
-﻿const canvasLib = require('@napi-rs/canvas');
+const canvasLib = require('@napi-rs/canvas');
 const { createCanvas, loadImage, GlobalFonts } = canvasLib;
 const fs = require('fs');
 const path = require('path');
@@ -182,7 +182,6 @@ const LAYOUT = {
     x: AVATAR_CENTER_X + 15,
     y: AVATAR_CENTER_Y + (RANK_CARD_AVATAR_VISUAL_SIZE / 2) + 14,
   },
-  guildBadge: null,
 };
 
 const CUSTOM_ASSETS_DIR = (() => {
@@ -1966,54 +1965,6 @@ function formatNumberWithDots(value) {
   return Math.round(value).toLocaleString('de-DE');
 }
 
-function renderGuildBadge(ctx, image) {
-  const layout = LAYOUT.guildBadge;
-  if (!layout) {
-    return;
-  }
-
-  const { centerX, centerY, diameter } = layout;
-  if (!diameter || diameter <= 0) {
-    return;
-  }
-  const radius = diameter / 2;
-
-  ctx.save();
-  ctx.translate(centerX, centerY);
-
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
-  ctx.shadowBlur = 20;
-  ctx.shadowOffsetY = 10;
-
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(12, 18, 36, 0.88)';
-  ctx.fill();
-
-  if (image) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, radius - 8, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(
-      image,
-      -(radius - 8),
-      -(radius - 8),
-      (radius - 8) * 2,
-      (radius - 8) * 2,
-    );
-    ctx.restore();
-  } else {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.font = buildFont(700, 26, HEADING_FONT_STACK);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('?', 0, 2);
-  }
-
-  ctx.restore();
-}
-
 function formatExtraStatsDuration(minutes) {
   if (!Number.isFinite(minutes) || minutes <= 0) {
     return '0p';
@@ -2400,10 +2351,6 @@ function finalizeCardCanvas(canvas) {
   applyRoundedMask(ctx, canvas.width, canvas.height, CARD_RADIUS);
   paintCardStroke(ctx, canvas.width, canvas.height, CARD_RADIUS);
 }
-
-function renderStatsPanelBackdrop() {}
-
-function renderAvatarBackdrop() {}
 
 function renderSectionDivider(ctx) {
   const dividerX = STATS_PANEL_X - 20;
