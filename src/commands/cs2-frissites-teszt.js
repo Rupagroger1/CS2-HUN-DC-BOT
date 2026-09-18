@@ -5,25 +5,10 @@ const {
 } = require('discord.js');
 const Cs2NewsService = require('../services/cs2NewsService');
 const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
+const { withTimeout } = require('../services/asyncUtils');
 
 const TEST_BATCH_LIMIT = 10;
 const TEST_ITEM_TIMEOUT_MS = 90 * 1000;
-
-function withTimeout(promise, timeoutMs, label) {
-  let timeoutHandle = null;
-  const timeoutPromise = new Promise((_, reject) => {
-    timeoutHandle = setTimeout(() => {
-      reject(new Error(`${label} timeout (${timeoutMs}ms)`));
-    }, timeoutMs);
-  });
-
-  return Promise.race([promise, timeoutPromise])
-    .finally(() => {
-      if (timeoutHandle) {
-        clearTimeout(timeoutHandle);
-      }
-    });
-}
 
 module.exports = {
   legacyAdmin: true,
