@@ -3,7 +3,9 @@
 const { runWithRetry, parseRetryAfterMs } = require('./networkRetry');
 
 const FACEIT_API_BASE_URL = 'https://open.faceit.com/data/v4';
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = Number.isFinite(Number.parseInt(process.env.FACEIT_REQUEST_TIMEOUT_MS ?? '8000', 10))
+  ? Math.max(1000, Number.parseInt(process.env.FACEIT_REQUEST_TIMEOUT_MS ?? '8000', 10))
+  : 8000;
 const REQUEST_MAX_ATTEMPTS = Number.isFinite(Number.parseInt(process.env.FACEIT_REQUEST_MAX_ATTEMPTS ?? '3', 10))
   ? Math.max(1, Math.min(6, Number.parseInt(process.env.FACEIT_REQUEST_MAX_ATTEMPTS ?? '3', 10)))
   : 3;
@@ -141,17 +143,6 @@ function parseNumberField(value) {
 function parsePercentField(value) {
   const parsed = parseNumberField(value);
   return parsed == null ? null : Math.max(0, Math.min(100, parsed));
-}
-
-function buildRecentResultString(results) {
-  if (!Array.isArray(results) || !results.length) {
-    return 'Nincs adat';
-  }
-
-  return results
-    .slice(-10)
-    .map((entry) => (entry === '1' || entry === 1 ? '?' : '?'))
-    .join(' ');
 }
 
 function extractBestMap(segments = []) {
