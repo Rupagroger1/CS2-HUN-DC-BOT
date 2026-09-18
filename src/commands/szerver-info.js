@@ -43,11 +43,11 @@ function countChannels(guild) {
 
 function formatVerificationLevel(level) {
   switch (level) {
-    case 0: return 'Nincs (gyors belepes)';
-    case 1: return 'Alacsony - e-mail szukseges';
-    case 2: return 'Kozepes';
-    case 3: return 'Magas - 10 perc elofeltetel';
-    case 4: return 'Nagyon magas - telefonszam szukseges';
+    case 0: return 'Nincs (gyors belépés)';
+    case 1: return 'Alacsony - e-mail szükséges';
+    case 2: return 'Közepes';
+    case 3: return 'Magas - 10 perc előfeltétel';
+    case 4: return 'Nagyon magas - telefonszám szükséges';
     default: return 'Ismeretlen';
   }
 }
@@ -58,7 +58,7 @@ function formatLocale(locale) {
     en: 'angol',
     en_US: 'angol (US)',
     en_GB: 'angol (UK)',
-    de: 'nemet',
+    de: 'német',
   };
   return map[locale] ?? locale ?? 'ismeretlen';
 }
@@ -72,7 +72,7 @@ function formatAfkTimeout(seconds) {
 async function resolveBanCount(guild) {
   const canReadBans = guild.members.me?.permissions?.has?.(PermissionFlagsBits.BanMembers) ?? false;
   if (!canReadBans) {
-    return 'nincs jogosultsag';
+    return 'nincs jogosultság';
   }
 
   if (guild.bans?.cache?.size > 0) {
@@ -85,20 +85,20 @@ async function resolveBanCount(guild) {
     `Szerver-info ban fetch (${guild.id})`,
   ).catch(() => null);
 
-  return bans ? formatNumber(bans.size) : 'nem elerheto';
+  return bans ? formatNumber(bans.size) : 'nem elérhető';
 }
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('szerver-info')
     .setNameLocalization('hu', 'szerver-info')
-    .setDescription('Szerver informaciok lekerese.'),
+    .setDescription('Szerver információk lekérése.'),
 
   async execute(interaction) {
     const guild = interaction.guild;
     if (!guild) {
       await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren hasznalhatod.',
+        content: 'Ezt a parancsot csak szerveren használhatod.',
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -120,67 +120,67 @@ module.exports = {
     const usefulInfo = [
       `Tulaj: ${ownerText}`,
       `AFK csatorna: ${afkChannel ? afkChannel.toString() : 'nincs'}`,
-      `AFK idozites: ${formatAfkTimeout(guild.afkTimeout)}`,
-      guild.description ? `Leiras: ${guild.description}` : null,
-    ].filter(Boolean).join('\n') || 'Nincs tovabbi adat.';
+      `AFK időzítés: ${formatAfkTimeout(guild.afkTimeout)}`,
+      guild.description ? `Leírás: ${guild.description}` : null,
+    ].filter(Boolean).join('\n') || 'Nincs további adat.';
 
     const embed = new EmbedBuilder()
       .setColor(0x5865f2)
-      .setTitle(`Szerver infok: ${guild.name}`)
+      .setTitle(`Szerver infók: ${guild.name}`)
       .addFields(
         {
           name: 'Alapadatok',
           value: [
             `Szerver ID: \`${guild.id}\``,
-            `Letrehozva: ${formatDate(guild.createdTimestamp)}`,
-            `Verifikacio: ${formatVerificationLevel(guild.verificationLevel)}`,
-            `Regio / nyelv: ${formatLocale(guild.preferredLocale)}`,
+            `Létrehozva: ${formatDate(guild.createdTimestamp)}`,
+            `Verifikáció: ${formatVerificationLevel(guild.verificationLevel)}`,
+            `Régió / nyelv: ${formatLocale(guild.preferredLocale)}`,
           ].join('\n'),
           inline: false,
         },
         {
-          name: 'Kozosseg',
+          name: 'Közösség',
           value: [
-            `Osszesen: **${formatNumber(approxMembers)}**`,
+            `Összesen: **${formatNumber(approxMembers)}**`,
             `Tagok: **${formatNumber(memberCount)}**`,
             `Kitiltva: ${banCount}`,
           ].join('\n'),
           inline: true,
         },
         {
-          name: 'Csatornak es rangok',
+          name: 'Csatornák és rangok',
           value: [
-            `Szoveg: ${formatNumber(text)}`,
+            `Szöveg: ${formatNumber(text)}`,
             `Hang: ${formatNumber(voice)}`,
-            `Kategoria: ${formatNumber(category)}`,
+            `Kategória: ${formatNumber(category)}`,
             `Szerepek: ${formatNumber(guild.roles.cache.size)}`,
           ].join('\n'),
           inline: true,
         },
         {
-          name: 'Nitro es biztonsag',
+          name: 'Nitro és biztonság',
           value: [
             `Boost szint: ${guild.premiumTier ?? 'N/A'}`,
-            `Boostok szama: ${formatNumber(guild.premiumSubscriptionCount ?? 0)}`,
+            `Boostok száma: ${formatNumber(guild.premiumSubscriptionCount ?? 0)}`,
           ].join('\n'),
           inline: true,
         },
         {
-          name: 'Reakciok',
+          name: 'Reakciók',
           value: [
-            `Emojik: ${formatNumber(emojisStatic)} (Animalt: ${formatNumber(emojisAnimated)})`,
+            `Emojik: ${formatNumber(emojisStatic)} (Animált: ${formatNumber(emojisAnimated)})`,
             `Sticker: ${formatNumber(guild.stickers.cache.size)}`,
           ].join('\n'),
           inline: false,
         },
         {
-          name: 'Hasznos infok',
+          name: 'Hasznos infók',
           value: usefulInfo,
           inline: false,
         },
       )
       .setFooter({
-        text: `Informaciot kerte: ${interaction.user.tag}`,
+        text: `Információt kérte: ${interaction.user.tag}`,
         iconURL: interaction.user.displayAvatarURL({ size: 64 }) ?? undefined,
       })
       .setTimestamp();
