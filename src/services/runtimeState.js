@@ -206,8 +206,8 @@ class RuntimeState {
         level: 'warn',
         category: 'process',
         message: previousSession.shutdownReason
-          ? `Az elozo session nem zart le tisztan a restart-keres utan: ${previousSession.shutdownReason}`
-          : 'Az elozo session nem zart le tisztan; kulso kill vagy varatlan kilepes tortenhetett.',
+          ? `Az előző session nem zárt le tisztán a restart-kérés után: ${previousSession.shutdownReason}`
+          : 'Az előző session nem zárt le tisztán; külső kill vagy váratlan kilépés történhetett.',
         details: {
           previousSessionId: previousSession.sessionId ?? null,
           previousPid: previousSession.pid ?? null,
@@ -383,7 +383,7 @@ class RuntimeState {
     if (this.state.currentSession) {
       this.state.currentSession.shutdownReason = this.lastRestart.reason;
     }
-    this.noteIssue('error', 'restart', `Ujrainditas kerve: ${this.lastRestart.reason}`, {
+    this.noteIssue('error', 'restart', `Újraindítás kérve: ${this.lastRestart.reason}`, {
       memory: memorySnapshot,
     }, {
       persist: false,

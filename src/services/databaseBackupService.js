@@ -172,7 +172,7 @@ class DatabaseBackupService {
       this.lastTableCounts = snapshot.tableCounts;
       this.lastBackupDurationMs = Date.now() - startedAt;
 
-      this.diagnosticReporter?.('info', 'database_backup', `Adatbazis backup kesz: ${fileName}`, {
+      this.diagnosticReporter?.('info', 'database_backup', `Adatbázis backup kész: ${fileName}`, {
         reason,
         path: fullPath,
         durationMs: this.lastBackupDurationMs,
@@ -188,7 +188,7 @@ class DatabaseBackupService {
     } catch (error) {
       this.lastBackupError = error?.message ?? String(error ?? 'unknown');
       this.lastBackupDurationMs = Date.now() - startedAt;
-      this.diagnosticReporter?.('error', 'database_backup', `Adatbazis backup hiba: ${this.lastBackupError}`, {
+      this.diagnosticReporter?.('error', 'database_backup', `Adatbázis backup hiba: ${this.lastBackupError}`, {
         reason,
         durationMs: this.lastBackupDurationMs,
       });

@@ -346,7 +346,7 @@ async function applyVoiceExperienceBatch(guildId, awards) {
       for (const entry of chunk) {
         const row = rowsByUserId.get(entry.userId);
         if (!row) {
-          throw new Error(`Voice XP batch: felhasznalo nem talalhato (${entry.userId}).`);
+          throw new Error(`Voice XP batch: felhasználó nem található (${entry.userId}).`);
         }
 
         const textXP = Number(row.textXP ?? 0);
