@@ -407,6 +407,35 @@ class TicketManager {
     this.supportRoleIds = new Set(rawSupportRoles.filter(Boolean));
     this.logChannelId = options.logChannelId ?? null;
     this.maxOpenTicketsPerUser = options.maxOpenTicketsPerUser ?? Number.POSITIVE_INFINITY;
+    // Serializes concurrent ticket-creation attempts per guild:user, so two near-simultaneous
+    // modal submissions (e.g. clicking two different category buttons back to back) can't both
+    // pass the open-ticket/limit check before either INSERT lands, which would otherwise create
+    // two open tickets for one user and bypass maxOpenTicketsPerUser.
+    this.ticketCreationLocks = new Map();
+  }
+
+  async runTicketCreationSerial(guildId, userId, task) {
+    const key = `${guildId}:${userId}`;
+    const previous = this.ticketCreationLocks.get(key) ?? Promise.resolve();
+    let releaseCurrent;
+    const current = new Promise((resolve) => {
+      releaseCurrent = resolve;
+    });
+    const queued = previous.finally(() => current);
+    this.ticketCreationLocks.set(key, queued);
+
+    await previous.catch(() => {});
+    try {
+      return await task();
+    } finally {
+      releaseCurrent();
+      setTimeout(() => {
+        const active = this.ticketCreationLocks.get(key);
+        if (active === queued) {
+          this.ticketCreationLocks.delete(key);
+        }
+      }, 0);
+    }
   }
 
   isTicketButton(customId) {
@@ -556,26 +585,32 @@ class TicketManager {
       }
 
       const requester = interaction.user;
-      const { openTicket, openCount } = await this.getCleanTicketState(guild, requester.id);
-      if (openTicket || openCount >= this.maxOpenTicketsPerUser) {
+      const fields = getCategoryFormFields(category);
+      const fieldValues = getFieldValueMap(fields, interaction);
+
+      const created = await this.runTicketCreationSerial(guild.id, requester.id, async () => {
+        const { openTicket, openCount } = await this.getCleanTicketState(guild, requester.id);
+        if (openTicket || openCount >= this.maxOpenTicketsPerUser) {
+          return { blocked: true, openTicket };
+        }
+
+        return this.createTicketChannel({
+          guild,
+          requester,
+          category,
+          fields,
+          fieldValues,
+        });
+      });
+
+      if (created?.blocked) {
         await interaction.editReply({
-          content: openTicket
-            ? `Már van egy nyitott ticketed: <#${openTicket.channel_id}>. Zárd le, mielőtt újat nyitsz.`
+          content: created.openTicket
+            ? `Már van egy nyitott ticketed: <#${created.openTicket.channel_id}>. Zárd le, mielőtt újat nyitsz.`
             : 'Elérted a maximális nyitott ticketek számát. Zárj le egyet, hogy újat nyithass.',
         });
         return;
       }
-
-      const fields = getCategoryFormFields(category);
-      const fieldValues = getFieldValueMap(fields, interaction);
-
-      const created = await this.createTicketChannel({
-        guild,
-        requester,
-        category,
-        fields,
-        fieldValues,
-      });
 
       if (!created) {
         await interaction.editReply({ content: 'Nem sikerült létrehozni a ticketet. Próbáld újra később.' });
@@ -659,29 +694,45 @@ class TicketManager {
         throw error;
       }
 
-      await this.updateChannelName(channel, record.ticketNumber, requester.username);
-
-      await this.sendTicketWelcomeMessage({
-        channel,
-        requester,
-        category,
-        fields,
-        fieldValues,
-        ticketNumber: record.ticketNumber,
+      // Innentől a csatorna és a DB rekord is létrejött - egy hiba a lenti, kevésbé kritikus
+      // lépésekben (névfrissítés/üdvözlő üzenet/log) nem szabad, hogy a teljes létrehozást
+      // sikertelennek jelezze: a felhasználó ekkor egy valóban létező, de "elárvult" nyitott
+      // ticketet kapna, ami blokkolná az újrapróbálkozást, miközben a bot hibát mutat neki.
+      // Minden lépést külön védünk, és a végén mindig a valós {channel, record} eredményt
+      // adjuk vissza.
+      await this.updateChannelName(channel, record.ticketNumber, requester.username).catch((error) => {
+        console.error(`Ticket csatornanev frissitese sikertelen (ticket #${record.ticketNumber}):`, error);
       });
 
-      await this.logTicketEvent('create', {
-        guild,
-        channel,
-        requester,
-        category,
-        subject,
-        details,
-        fields,
-        fieldValues,
-        ticketNumber: record.ticketNumber,
-        createdAt: record.createdAt,
-      });
+      try {
+        await this.sendTicketWelcomeMessage({
+          channel,
+          requester,
+          category,
+          fields,
+          fieldValues,
+          ticketNumber: record.ticketNumber,
+        });
+      } catch (error) {
+        console.error(`Ticket udvozlo uzenet kuldese sikertelen (ticket #${record.ticketNumber}):`, error);
+      }
+
+      try {
+        await this.logTicketEvent('create', {
+          guild,
+          channel,
+          requester,
+          category,
+          subject,
+          details,
+          fields,
+          fieldValues,
+          ticketNumber: record.ticketNumber,
+          createdAt: record.createdAt,
+        });
+      } catch (error) {
+        console.error(`Ticket letrehozas logolasa sikertelen (ticket #${record.ticketNumber}):`, error);
+      }
 
       return { channel, record };
     } catch (error) {
@@ -1006,7 +1057,9 @@ class TicketManager {
         parse: [],
         roles: this.supportRoleIds.size ? [...this.supportRoleIds] : [],
       },
-    }).catch(() => {});
+    }).catch((error) => {
+      console.error(`Ticket log esemeny kuldese sikertelen (${payload.ticketNumber ?? 'n/a'}):`, error);
+    });
   }
 
   async sendTicketTranscript({
@@ -1104,13 +1157,19 @@ class TicketManager {
     await logChannel.send({
       embeds: [summaryEmbed],
       allowedMentions: { parse: [] },
-    }).catch(() => {});
+    }).catch((error) => {
+      console.error(`Ticket transcript osszegzo kuldese sikertelen (${formatTicketId(ticketNumber)}):`, error);
+    });
 
     await logChannel.send({
       content: `Teljes ticket napló mellékletben • ${formatTicketId(ticketNumber)}`,
       files: [{ attachment: buffer, name: `SPOILER_${ticketTag}-log.txt` }],
       allowedMentions: { parse: [] },
-    }).catch(() => {});
+    }).catch((error) => {
+      // Ez a teljes ticket-beszelgetes archivuma - ha ez nem megy ki, a bizonyitek/naplo
+      // csendben, nyom nelkul elveszik. Mindenkeppen logoljuk.
+      console.error(`Ticket transcript melleklet kuldese sikertelen (${formatTicketId(ticketNumber)}):`, error);
+    });
   }
 }
 
