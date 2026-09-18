@@ -37,6 +37,23 @@ function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }
 
+function getSpinKey(guildId, userId) {
+  return `${guildId}:${userId}`;
+}
+
+// addCredits() can only realistically fail on a DB/infra error. Logs the failure instead of
+// silently swallowing it, so a lost payout after the stake was already debited is at least
+// visible in the logs.
+async function grantCredits(guildId, userId, amount, context) {
+  try {
+    await addCredits(guildId, userId, amount);
+    return true;
+  } catch (error) {
+    console.error(`Slot: nem sikerult jovairni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
+    return false;
+  }
+}
+
 function pickSymbol() {
   const total = SYMBOLS.reduce((sum, s) => sum + s.weight, 0);
   const roll = Math.random() * total;
@@ -180,13 +197,14 @@ module.exports = {
       stopping = true;
       spinning = false;
       if (timer) clearInterval(timer);
-      activeSpins.delete(interaction.user.id);
+      activeSpins.delete(getSpinKey(interaction.guildId, interaction.user.id));
 
       const grid = lastGrid ?? buildGrid();
       const { payout, wins } = evaluatePayout(grid, stake);
 
+      let payoutFailed = false;
       if (payout > 0) {
-        await addCredits(interaction.guildId, interaction.user.id, payout).catch(() => {});
+        payoutFailed = !(await grantCredits(interaction.guildId, interaction.user.id, payout, 'nyeremeny'));
       }
       const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id).catch(() => balance);
       const win = payout > 0;
@@ -199,6 +217,13 @@ module.exports = {
           { name: 'Kifizetés', value: win ? `**${formatNumber(payout)}** kredit` : 'Nincs kifizetés.', inline: true },
           { name: 'Új egyenleg', value: `${formatNumber(balanceAfter)} kredit`, inline: true },
         );
+      if (payoutFailed) {
+        finalEmbed.addFields({
+          name: '⚠️ Hiba',
+          value: 'A kifizetésnél hiba történt, kérlek jelezd egy adminnak!',
+          inline: false,
+        });
+      }
 
       await message.edit({
         embeds: [finalEmbed],
@@ -239,15 +264,22 @@ module.exports = {
         return;
       }
 
-      if (activeSpins.has(interaction.user.id)) {
+      const spinKey = getSpinKey(interaction.guildId, interaction.user.id);
+      if (activeSpins.has(spinKey)) {
         await btn.reply({ content: 'Egyszerre csak egy pörgetésed lehet.', flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
       }
+
+      // Reserve synchronously, before any await: otherwise a fast double-click on PÖRGETÉS
+      // could let two collect events both pass the guards above and both call removeCredits
+      // before either resolves, debiting the stake twice for one logical spin.
+      activeSpins.set(spinKey, true);
 
       await btn.deferUpdate().catch(() => {});
 
       const currentBalance = await getCreditBalance(interaction.guildId, interaction.user.id);
       if (currentBalance < stake) {
+        activeSpins.delete(spinKey);
         await btn.followUp({
           content: `Nincs elég egyenleged ehhez a téthez. Egyenleg: **${formatNumber(currentBalance)}** kredit.`,
           flags: MessageFlags.Ephemeral,
@@ -258,6 +290,7 @@ module.exports = {
       try {
         await removeCredits(interaction.guildId, interaction.user.id, stake);
       } catch (error) {
+        activeSpins.delete(spinKey);
         await btn.followUp({ content: error.message ?? 'Nem sikerült levonni a tétet.', flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
       }
@@ -265,7 +298,6 @@ module.exports = {
       spinning = true;
       ticks = 0;
       spinStartedAt = Date.now();
-      activeSpins.set(interaction.user.id, true);
       await message.edit({ components: [buildButtons(interaction.id, true)] }).catch(() => {});
 
       timer = setInterval(async () => {
@@ -299,7 +331,7 @@ module.exports = {
         await stopSpin('Időlimit: automatikus megállás.');
       }
       await message.edit({ components: [] }).catch(() => {});
-      activeSpins.delete(interaction.user.id);
+      activeSpins.delete(getSpinKey(interaction.guildId, interaction.user.id));
     });
   },
 };
