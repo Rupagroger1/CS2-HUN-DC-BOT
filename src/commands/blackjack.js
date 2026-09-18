@@ -26,14 +26,17 @@ function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }
 
-async function runLiveDealAnimation({
-  reply,
-  buildEmbed,
-  buildComponents,
-  playerLabel,
-  dealerLabel,
-}) {
-  return;
+// addCredits() can only realistically fail on a DB/infra error (no balance check on
+// credit), which used to be swallowed with .catch(() => {}) while the embed still told the
+// player they were paid. This logs the failure and lets callers show an honest message instead.
+async function grantCredits(guildId, userId, amount, context) {
+  try {
+    await addCredits(guildId, userId, amount);
+    return true;
+  } catch (error) {
+    console.error(`Blackjack: nem sikerult jovairni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
+    return false;
+  }
 }
 
 async function resolveDisplayName(guild, user) {
@@ -288,26 +291,6 @@ async function startSinglePlayer(interaction, stake) {
   });
   const reply = await interaction.fetchReply();
 
-  const buildDealEmbed = (description) => buildSingleEmbed({
-    title: 'Blackjack',
-    color: 0x1565c0,
-    stake: totalStake,
-    playerCards: placeholderCards,
-    dealerCards: placeholderCards,
-    hideDealer: true,
-    description,
-    playerValueLabel: '?',
-    dealerValueLabel: '?',
-  });
-  const buildDealComponents = (disabled) => [buildSingleControls({ canDouble: true, disabled })];
-  await runLiveDealAnimation({
-    reply,
-    buildEmbed: buildDealEmbed,
-    buildComponents: buildDealComponents,
-    playerLabel: 'Te',
-    dealerLabel: 'Bot',
-  });
-
   playerCards.push(drawCard(), drawCard());
   dealerCards.push(drawCard(), drawCard());
 
@@ -336,18 +319,19 @@ async function startSinglePlayer(interaction, stake) {
     collector.stop();
 
     let payout = 0;
+    let payoutFailed = false;
     if (result === 'win') {
       payout = Math.floor(totalStake * BLACKJACK_WIN_PAYOUT_MULTIPLIER);
-      await addCredits(interaction.guildId, userId, payout).catch(() => {});
+      payoutFailed = !(await grantCredits(interaction.guildId, userId, payout, 'single-player nyeremeny'));
     } else if (result === 'push') {
       payout = totalStake;
-      await addCredits(interaction.guildId, userId, payout).catch(() => {});
+      payoutFailed = !(await grantCredits(interaction.guildId, userId, payout, 'single-player push visszaterites'));
     }
 
     const style = outcomeStyle(result);
-    const payoutText = payout > 0
-      ? `**${formatNumber(payout)}** kredit`
-      : 'Nincs kifizetés';
+    const payoutText = payoutFailed
+      ? '⚠️ Hiba történt a jóváírásnál - jelezd egy adminnak!'
+      : (payout > 0 ? `**${formatNumber(payout)}** kredit` : 'Nincs kifizetés');
     const balanceAfter = await getCreditBalance(interaction.guildId, userId).catch(() => null);
     const balanceText = balanceAfter == null
       ? '-'
@@ -370,16 +354,26 @@ async function startSinglePlayer(interaction, stake) {
     });
   };
 
+  let processingAction = false;
   collector.on('collect', async (btn) => {
     if (ended) {
       await btn.reply({ content: 'A kör már lezárult.', flags: MessageFlags.Ephemeral }).catch(() => {});
       return;
     }
+    // Synchronous re-entrancy guard: a fast double-click can queue two 'collect' events for
+    // the same button before the first one's await chain (e.g. removeCredits for bj_double)
+    // resolves. Checking/setting this flag before any await closes that double-spend window.
+    if (processingAction) {
+      await btn.reply({ content: 'Egy művelet már folyamatban van, várj egy pillanatot.', flags: MessageFlags.Ephemeral }).catch(() => {});
+      return;
+    }
+    processingAction = true;
 
-    await btn.deferUpdate();
-    const action = btn.customId;
+    try {
+      await btn.deferUpdate();
+      const action = btn.customId;
 
-    if (action === 'bj_hit') {
+      if (action === 'bj_hit') {
       playerCards.push(drawCard());
       const value = handValue(playerCards);
       if (value > 21) {
@@ -491,6 +485,9 @@ async function startSinglePlayer(interaction, stake) {
       });
       await finish(result);
     }
+    } finally {
+      processingAction = false;
+    }
   });
 
   collector.on('end', async () => {
@@ -582,7 +579,7 @@ async function startPvp(interaction, stake, opponent) {
   let currentIndex = 0;
 
   const refundChallenger = async () => {
-    await addCredits(interaction.guildId, challenger.id, stake).catch(() => {});
+    await grantCredits(interaction.guildId, challenger.id, stake, 'pvp kihivas visszaterites');
   };
 
   const collector = reply.createMessageComponentCollector({
@@ -593,13 +590,16 @@ async function startPvp(interaction, stake, opponent) {
 
   const settlePvp = async (result) => {
     if (result.result === 'push') {
-      await addCredits(interaction.guildId, players[0].id, stake).catch(() => {});
-      await addCredits(interaction.guildId, players[1].id, stake).catch(() => {});
-      return;
+      const [firstOk, secondOk] = await Promise.all([
+        grantCredits(interaction.guildId, players[0].id, stake, 'pvp push visszaterites'),
+        grantCredits(interaction.guildId, players[1].id, stake, 'pvp push visszaterites'),
+      ]);
+      return firstOk && secondOk;
     }
     if (result.winner) {
-      await addCredits(interaction.guildId, result.winner.id, stake * 2).catch(() => {});
+      return grantCredits(interaction.guildId, result.winner.id, stake * 2, 'pvp nyeremeny');
     }
+    return true;
   };
 
   const finishPvp = async (result, statusText, colorOverride) => {
@@ -607,9 +607,12 @@ async function startPvp(interaction, stake, opponent) {
     ended = true;
     collector.stop();
 
-    await settlePvp(result);
+    const payoutOk = await settlePvp(result);
     const color = colorOverride
       ?? (result.result === 'push' ? 0xffc107 : 0x00c853);
+    const finalStatusText = payoutOk
+      ? statusText
+      : `${statusText}\n\n⚠️ Hiba történt a kifizetésnél, kérlek jelezd egy adminnak!`;
 
     await reply.edit({
       embeds: [
@@ -619,19 +622,29 @@ async function startPvp(interaction, stake, opponent) {
           stake,
           players,
           currentPlayerId: null,
-          statusText,
+          statusText: finalStatusText,
         }),
       ],
       components: [],
     });
   };
 
+  let processingAction = false;
   collector.on('collect', async (btn) => {
     if (ended) {
       await btn.reply({ content: 'A kör már lezárult.', flags: MessageFlags.Ephemeral }).catch(() => {});
       return;
     }
+    // Same synchronous re-entrancy guard as the single-player collector: without it, a fast
+    // double-click on "Elfogadom" (or hit/stand) could let two collect events both pass the
+    // `accepted`/state checks below and both call removeCredits before either resolves.
+    if (processingAction) {
+      await btn.reply({ content: 'Egy művelet már folyamatban van, várj egy pillanatot.', flags: MessageFlags.Ephemeral }).catch(() => {});
+      return;
+    }
+    processingAction = true;
 
+    try {
     if (!accepted) {
       if (btn.user.id !== opponent.id) {
         await btn.reply({ content: 'Csak a kihívott dönthet.', flags: MessageFlags.Ephemeral }).catch(() => {});
@@ -718,24 +731,6 @@ async function startPvp(interaction, stake, opponent) {
           ],
           components: [buildPvpControls({ hitId, standId, disabled: true })],
         });
-        const buildPvpDealEmbed = (description) => buildPvpEmbed({
-          title: 'Blackjack párbaj',
-          color: 0x1565c0,
-          stake,
-          players: dealPlayers,
-          currentPlayerId: players[currentIndex].id,
-          currentPlayerName: 'Kiosztás alatt',
-          statusText: description,
-          hideValues: true,
-        });
-        const buildPvpDealComponents = (disabled) => [buildPvpControls({ hitId, standId, disabled })];
-        await runLiveDealAnimation({
-          reply,
-          buildEmbed: buildPvpDealEmbed,
-          buildComponents: buildPvpDealComponents,
-          playerLabel: challengerName,
-          dealerLabel: opponentName,
-        });
 
         players[0].cards = [drawCard(), drawCard()];
         players[1].cards = [drawCard(), drawCard()];
@@ -818,6 +813,9 @@ async function startPvp(interaction, stake, opponent) {
       ],
       components: [buildPvpControls({ hitId, standId })],
     });
+    } finally {
+      processingAction = false;
+    }
   });
 
   collector.on('end', async () => {
