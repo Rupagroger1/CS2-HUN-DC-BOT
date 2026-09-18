@@ -27,7 +27,7 @@ function formatNumber(value) {
 
 function formatRelativeTimestamp(timestampMs) {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) {
-    return 'Meg nem volt kifizetes';
+    return 'Még nem volt kifizetés';
   }
 
   return `<t:${Math.floor(timestampMs / 1000)}:R>`;
@@ -97,22 +97,22 @@ function buildCreditFallbackEmbed(targetUser, stats, nextLevelReward, displayNam
         inline: true,
       },
       {
-        name: 'Kovetkezo jutalom',
+        name: 'Következő jutalom',
         value: `**${formatNumber(nextLevelReward)} kredit**`,
         inline: true,
       },
       {
-        name: 'Osszes uzenet',
+        name: 'Összes üzenet',
         value: `**${formatNumber(stats?.totalMessages ?? 0)}**`,
         inline: true,
       },
       {
-        name: 'Beszedido',
+        name: 'Beszédidő',
         value: `**${formatNumber(Math.round((stats?.voiceSeconds ?? 0) / 60))} perc**`,
         inline: true,
       },
       {
-        name: 'Utolso kifizetes',
+        name: 'Utolsó kifizetés',
         value: formatRelativeTimestamp(stats?.creditLastPayoutAt ?? null),
         inline: true,
       },

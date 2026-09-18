@@ -13,17 +13,17 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('felfuggesztes-felold')
     .setNameLocalization('hu', 'felfuggesztes-felold')
-    .setDescription('Felfuggesztett szerep kezi feloldasa egy tagnal.')
+    .setDescription('Felfüggesztett szerep kézi feloldása egy tagnál.')
     .setDMPermission(false)
     .addUserOption((option) => option
       .setName('tag')
-      .setDescription('Tag, akirol leveszed a felfuggesztest.')
+      .setDescription('Tag, akiről leveszed a felfüggesztést.')
       .setRequired(true)),
 
   async execute(interaction) {
     if (!interaction.guild) {
       await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren hasznalhatod.',
+        content: 'Ezt a parancsot csak szerveren használhatod.',
       });
       return;
     }
@@ -31,7 +31,7 @@ module.exports = {
     const hasAccess = await ensureRoleAccess(
       interaction,
       RENDSZERGAZDA_ROLE_IDS,
-      'Nincs jogosultsagod ehhez a parancshoz.',
+      'Nincs jogosultságod ehhez a parancshoz.',
     );
     if (!hasAccess) {
       return;
@@ -45,7 +45,7 @@ module.exports = {
       ?? await interaction.guild.members.fetch(targetUser.id).catch(() => null);
     if (!member) {
       await interaction.editReply({
-        content: 'A megadott tag nem talalhato a szerveren.',
+        content: 'A megadott tag nem található a szerveren.',
       });
       return;
     }
@@ -53,40 +53,40 @@ module.exports = {
     const role = await resolveSuspendedRole(interaction.guild);
     if (!role) {
       await interaction.editReply({
-        content: 'Nem talalom a Felfuggesztett szerepet. Ellenorizd a beallitast.',
+        content: 'Nem találom a Felfüggesztett szerepet. Ellenőrizd a beállítást.',
       });
       return;
     }
 
     if (!canBotManageRole(interaction.guild, role)) {
       await interaction.editReply({
-        content: 'A bot nem tudja kezelni a Felfuggesztett szerepet.',
+        content: 'A bot nem tudja kezelni a Felfüggesztett szerepet.',
       });
       return;
     }
 
     if (!member.roles.cache.has(role.id)) {
       await interaction.editReply({
-        content: 'A megadott tag nincs felfuggesztve.',
+        content: 'A megadott tag nincs felfüggesztve.',
       });
       return;
     }
 
     try {
-      await member.roles.remove(role, 'Felfuggesztett: kezi feloldas');
+      await member.roles.remove(role, 'Felfüggesztett: kézi feloldás');
       await assignApprovedRoles(member, {
         reason: 'Auto-assign role after manual suspension release',
         logger: (message) => console.warn(message),
       });
     } catch (error) {
       await interaction.editReply({
-        content: 'Nem sikerult feloldani a felfuggesztest. Probald meg kesobb.',
+        content: 'Nem sikerült feloldani a felfüggesztést. Próbáld meg később.',
       });
       return;
     }
 
     await interaction.editReply({
-      content: `Felfuggesztes feloldva: ${member.user.tag}. Az alap rangok kiosztasa is lefutott.`,
+      content: `Felfüggesztés feloldva: ${member.user.tag}. Az alap rangok kiosztása is lefutott.`,
     });
   },
 };
