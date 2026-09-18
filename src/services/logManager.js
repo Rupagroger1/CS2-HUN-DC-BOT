@@ -373,8 +373,16 @@ class LogManager {
     }
 
     const cached = this.channelCache.get(channelId);
-    if (cached && !cached.deleted) {
+    // discord.js v14 channel objects no longer expose a `.deleted` property (it's always
+    // undefined), so that check never actually evicted a stale cache entry after the channel
+    // was deleted in Discord - this pipeline would then keep failing silently forever. The
+    // client's own channel cache is authoritative: discord.js removes an entry from it on
+    // ChannelDelete, so checking membership there is the correct staleness check.
+    if (cached && this.client.channels.cache.has(channelId)) {
       return cached;
+    }
+    if (cached) {
+      this.channelCache.delete(channelId);
     }
 
     try {
@@ -409,6 +417,9 @@ class LogManager {
       allowedMentions: { parse: [] },
     }).catch((error) => {
       console.error(`Nem sikerült elküldeni a log üzenetet (${channelId}): ${error.message}`);
+      // Defense in depth: if the send failed (e.g. Unknown Channel, missing access), don't
+      // keep serving a possibly-stale cached channel object next time.
+      this.channelCache.delete(channelId);
     });
   }
 
