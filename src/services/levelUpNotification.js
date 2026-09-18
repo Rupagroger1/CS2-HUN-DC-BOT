@@ -84,11 +84,22 @@ async function resolveLevelUpChannel(guild, fallbackChannel) {
   return firstText ?? null;
 }
 
+function formatLevelUpRewardDescription(levelUpReward, rewardGranted) {
+  if (levelUpReward <= 0) {
+    return 'Gratulálunk az új szinthez!';
+  }
+  if (rewardGranted) {
+    return `Szintlépési jutalom jóváírva: **+${formatNumber(levelUpReward)} kredit**`;
+  }
+  return `⚠️ A szintlépési jutalom (**${formatNumber(levelUpReward)} kredit**) jóváírása sikertelen volt, kérlek jelezd egy adminnak!`;
+}
+
 function buildProfileLevelUpEmbed({
   displayName,
   avatarUrl,
   profileLevel,
   levelUpReward,
+  rewardGranted,
   balance,
   totalMessages,
   voiceMinutes,
@@ -100,7 +111,7 @@ function buildProfileLevelUpEmbed({
       iconURL: avatarUrl ?? undefined,
     })
     .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${getLevelUpTitleEmoji(profileLevel)}`)
-    .setDescription(`Szintlépési jutalom jóváírva: **+${formatNumber(levelUpReward)} kredit**`)
+    .setDescription(formatLevelUpRewardDescription(levelUpReward, rewardGranted))
     .addFields(
       { name: 'Kredit egyenleg', value: `${formatNumber(balance)} kredit`, inline: true },
       { name: 'Üzenetek összesen', value: formatNumber(totalMessages), inline: true },
@@ -112,6 +123,7 @@ function buildProfileLevelUpDmEmbed({
   guild,
   profileLevel,
   levelUpReward,
+  rewardGranted,
   balance,
 }) {
   const guildIconUrl = guild?.iconURL?.({ size: 128 }) ?? undefined;
@@ -123,7 +135,7 @@ function buildProfileLevelUpDmEmbed({
       iconURL: guildIconUrl,
     })
     .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${getLevelUpTitleEmoji(profileLevel)}`)
-    .setDescription(`Szintlépési jutalom jóváírva: **+${formatNumber(levelUpReward)} kredit**`)
+    .setDescription(formatLevelUpRewardDescription(levelUpReward, rewardGranted))
     .addFields(
       { name: 'Új egyenleg', value: `${formatNumber(balance)} kredit`, inline: true },
       { name: 'Szerver', value: guild?.name ?? 'Counter-Strike 2 Hungary', inline: true },
@@ -147,8 +159,14 @@ async function sendProfileLevelUpNotification({
   }
 
   const levelUpReward = calculateProfileLevelReward(safeProfileLevel);
+  let rewardGranted = levelUpReward <= 0;
   if (levelUpReward > 0) {
-    await addCredits(guild.id, user.id, levelUpReward).catch(() => null);
+    try {
+      await addCredits(guild.id, user.id, levelUpReward);
+      rewardGranted = true;
+    } catch (error) {
+      console.error(`levelUpNotification: nem sikerult jovairni ${levelUpReward} kreditet szintlepesi jutalomkent (guildId=${guild.id}, userId=${user.id}): ${error.message}`);
+    }
   }
 
   const stats = await getUserStats(guild.id, user.id).catch(() => null);
@@ -165,6 +183,7 @@ async function sendProfileLevelUpNotification({
     avatarUrl,
     profileLevel: safeProfileLevel,
     levelUpReward,
+    rewardGranted,
     balance,
     totalMessages,
     voiceMinutes,
@@ -181,6 +200,7 @@ async function sendProfileLevelUpNotification({
     guild,
     profileLevel: safeProfileLevel,
     levelUpReward,
+    rewardGranted,
     balance,
   });
 
