@@ -29,7 +29,7 @@ async function grantCredits(guildId, userId, amount, context) {
     await addCredits(guildId, userId, amount);
     return true;
   } catch (error) {
-    console.error(`Coinflip: nem sikerult jovairni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
+    console.error(`Coinflip: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
     return false;
   }
 }

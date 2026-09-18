@@ -214,7 +214,7 @@ function validateMysqlConfig() {
   }
 
   if (missing.length) {
-    throw new Error(`MySQL adatbazis beallitas hianyzik: ${missing.join(', ')}`);
+    throw new Error(`MySQL adatbázis beállítás hiányzik: ${missing.join(', ')}`);
   }
 
   return config;
@@ -282,7 +282,7 @@ function getDatabaseRuntimeInfo() {
 function normalizeStateKey(stateKey) {
   const normalized = String(stateKey ?? '').trim();
   if (!normalized) {
-    throw new Error('State key hianyzik.');
+    throw new Error('State key hiányzik.');
   }
   return normalized;
 }

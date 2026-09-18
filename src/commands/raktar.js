@@ -53,8 +53,8 @@ module.exports = {
       if (!items.length) {
         await interaction.editReply({
           content: totalCount
-            ? `Erre az oldalra nincs item (oldal: ${page}, osszesen: ${totalCount} db). Egyenleg: **${formatNumber(balance)}** kredit.`
-            : 'Nincs meg elerheto skined. Nyiss ladat a gyujteshez!',
+            ? `Erre az oldalra nincs item (oldal: ${page}, összesen: ${totalCount} db). Egyenleg: **${formatNumber(balance)}** kredit.`
+            : 'Nincs még elérhető skined. Nyiss ládát a gyűjtéshez!',
         });
         return;
       }
@@ -62,13 +62,13 @@ module.exports = {
       const totalPages = Math.max(1, Math.ceil(totalCount / limit));
       const lines = items.map((item) => {
         const created = Math.floor((item.createdAt ?? Date.now()) / 1000);
-        const crateTag = item.crateId ? ` • Lada: ${item.crateId}` : '';
+        const crateTag = item.crateId ? ` • Láda: ${item.crateId}` : '';
         return `ID ${item.id} - ${item.name}${crateTag} • ${formatNumber(item.sellValue)} kredit • Nyitva: <t:${created}:R>`;
       });
 
       const select = new StringSelectMenuBuilder()
         .setCustomId('raktar:sell')
-        .setPlaceholder('Valassz egy itemet eladashoz')
+        .setPlaceholder('Válassz egy itemet eladáshoz')
         .addOptions(items.map((item) => ({
           label: shorten(item.name),
           description: `ID ${item.id} • ${formatNumber(item.sellValue)} kredit`,
@@ -132,16 +132,16 @@ module.exports = {
               components: [],
             });
           } catch (error) {
-            console.error(`Raktar eladas hiba (itemId=${selectedId}, userId=${interaction.user.id}):`, error);
-            // Ezt a masodik update-et is sajat catch-csel vedjuk: ha ez is elhasal, ne a kulso
-            // (idokorlat) ag fusson le - az felreveztetne a felhasznalot egy meg nem is
-            // idokapcsolatos hibanal, es elnyomna a fenti console.error-t a sellItem hibajarol.
+            console.error(`Raktár eladás hiba (itemId=${selectedId}, userId=${interaction.user.id}):`, error);
+            // Ezt a második update-et is saját catch-csel védjük: ha ez is elhasal, ne a külső
+            // (időkorlát) ág fusson le - az félrevezetné a felhasználót egy meg nem is
+            // időkapcsolatos hibánál, és elnyomná a fenti console.error-t a sellItem hibájáról.
             await comp.update({
               content: 'Hiba történt az eladás közben. Próbáld meg újra kicsit később.',
               embeds: [],
               components: [],
             }).catch((updateError) => {
-              console.error('Raktar hiba-uzenet frissitese sikertelen:', updateError);
+              console.error('Raktár hiba-üzenet frissítése sikertelen:', updateError);
             });
           }
         } catch {

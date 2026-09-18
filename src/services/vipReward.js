@@ -68,12 +68,12 @@ async function ensureVipReward({ guild, userId, user = null, stats = null, fallb
   }
 
   const roleGranted = await member.roles.add(VIP_ROLE_ID).catch((error) => {
-    console.error(`vipReward: nem sikerult VIP szerepet adni (guildId=${guild.id}, userId=${userId}): ${error.message}`);
+    console.error(`vipReward: nem sikerült VIP szerepet adni (guildId=${guild.id}, userId=${userId}): ${error.message}`);
     return null;
   });
   if (!roleGranted) {
-    // Ne kuldjunk gratulacio uzenetet, ha a szerep kiosztasa ténylegesen nem sikerult
-    // (pl. hianyzo bot jogosultsag vagy szerep-hierarchia utkozes).
+    // Ne küldjünk gratuláció üzenetet, ha a szerep kiosztása ténylegesen nem sikerült
+    // (pl. hiányzó bot jogosultság vagy szerep-hierarchia ütközés).
     return false;
   }
 

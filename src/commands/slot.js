@@ -49,7 +49,7 @@ async function grantCredits(guildId, userId, amount, context) {
     await addCredits(guildId, userId, amount);
     return true;
   } catch (error) {
-    console.error(`Slot: nem sikerult jovairni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
+    console.error(`Slot: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
     return false;
   }
 }

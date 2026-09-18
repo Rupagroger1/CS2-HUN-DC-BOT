@@ -165,7 +165,7 @@ async function sendProfileLevelUpNotification({
       await addCredits(guild.id, user.id, levelUpReward);
       rewardGranted = true;
     } catch (error) {
-      console.error(`levelUpNotification: nem sikerult jovairni ${levelUpReward} kreditet szintlepesi jutalomkent (guildId=${guild.id}, userId=${user.id}): ${error.message}`);
+      console.error(`levelUpNotification: nem sikerült jóváírni ${levelUpReward} kreditet szintlépési jutalomként (guildId=${guild.id}, userId=${user.id}): ${error.message}`);
     }
   }
 

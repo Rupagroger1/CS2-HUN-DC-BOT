@@ -478,7 +478,7 @@ function getMemoryUsageSnapshot() {
 
 function formatMemoryUsageSnapshot(snapshot) {
   if (!snapshot) {
-    return 'memoria adat nem elerheto';
+    return 'memória adat nem elérhető';
   }
   return `RSS ${snapshot.rssMb}MB, heap ${snapshot.heapUsedMb}/${snapshot.heapTotalMb}MB, external ${snapshot.externalMb}MB, arrayBuffers ${snapshot.arrayBuffersMb}MB`;
 }
@@ -2082,7 +2082,7 @@ function describeReconnectCause(details = {}) {
       case 1006:
         return 'valoszinuleg halozati vagy hoszt oldali megszakadas';
       case 4007:
-        return 'ervenytelen sequence, session folytatas nem volt megbizhato';
+        return 'érvénytelen sequence, session folytatás nem volt megbízható';
       case 4008:
         return 'gateway rate limit miatt ujracsatlakozas';
       case 4009:
