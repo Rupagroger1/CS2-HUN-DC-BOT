@@ -2,7 +2,7 @@ const { PermissionFlagsBits } = require('discord.js');
 const { initDatabase } = require('../database');
 
 const VIP_ITEM_ID = 'vip-rang';
-const VIP_ROLE_ID = '1113267230549999666';
+const VIP_ROLE_ID = process.env.VIP_ROLE_ID ?? '1113267230549999666';
 const VIP_PRICE = 1_000_000;
 
 const PURCHASE_STATUS = Object.freeze({
@@ -43,7 +43,7 @@ function buildAvailability(status, reason) {
         canPurchase: true,
         status,
         icon: '✅',
-        label: 'Megveheto',
+        label: 'Megvehető',
         reason,
       };
     case 'insufficient_credits':
@@ -51,7 +51,7 @@ function buildAvailability(status, reason) {
         canPurchase: false,
         status,
         icon: '❌',
-        label: 'Nincs eleg kredited',
+        label: 'Nincs elég kredited',
         reason,
       };
     case 'already_owned':
@@ -59,7 +59,7 @@ function buildAvailability(status, reason) {
         canPurchase: false,
         status,
         icon: '⚠️',
-        label: 'Mar megvan',
+        label: 'Már megvan',
         reason,
       };
     case 'pending':
@@ -67,7 +67,7 @@ function buildAvailability(status, reason) {
         canPurchase: false,
         status,
         icon: '⚠️',
-        label: 'Vasarlas folyamatban',
+        label: 'Vásárlás folyamatban',
         reason,
       };
     default:
@@ -85,11 +85,11 @@ function buildVipSnapshot() {
   return {
     itemId: VIP_ITEM_ID,
     name: 'VIP rang',
-    description: 'Allando VIP szerep a szerveren kreditert.',
+    description: 'Állandó VIP szerep a szerveren kreditért.',
     price: VIP_PRICE,
-    type: 'Allando rang',
+    type: 'Állandó rang',
     roleId: VIP_ROLE_ID,
-    limitText: '1 alkalom / felhasznalo',
+    limitText: '1 alkalom / felhasználó',
   };
 }
 
@@ -133,7 +133,7 @@ class ShopService {
 
   async getCatalogForUser({ guild, member }) {
     if (!guild?.id || !member?.id) {
-      throw new ShopError('Hianyzik a guild vagy a member adat a shophoz.', 'missing_context');
+      throw new ShopError('Hiányzik a guild vagy a member adat a shophoz.', 'missing_context');
     }
 
     const db = await initDatabase();
@@ -185,7 +185,7 @@ class ShopService {
       balance,
       profileLevel,
       item,
-      motivationText: 'A kredit itt tenyleg elkoltheto: most 1.000.000 kreditert megveheted a VIP rangot.',
+      motivationText: 'A kredit itt tényleg elkölthető: most 1.000.000 kreditért megveheted a VIP rangot.',
     };
   }
 
@@ -217,11 +217,11 @@ class ShopService {
 
     const botMember = await this.resolveBotMember(guild);
     if (!botMember) {
-      return buildAvailability('unavailable', 'A bot tagsagat nem sikerult betolteni.');
+      return buildAvailability('unavailable', 'A bot tagságát nem sikerült betölteni.');
     }
 
     if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-      return buildAvailability('unavailable', 'A botnak nincs Manage Roles jogosultsaga.');
+      return buildAvailability('unavailable', 'A botnak nincs Manage Roles jogosultsága.');
     }
 
     if (role.position >= botMember.roles.highest.position) {
@@ -229,38 +229,38 @@ class ShopService {
     }
 
     if (member.roles.cache.has(VIP_ROLE_ID)) {
-      return buildAvailability('already_owned', 'Ez a VIP rang mar rajtad van.');
+      return buildAvailability('already_owned', 'Ez a VIP rang már rajtad van.');
     }
 
     if (purchaseRow?.status === PURCHASE_STATUS.PENDING) {
-      return buildAvailability('pending', 'Mar folyamatban van egy VIP vasarlasod.');
+      return buildAvailability('pending', 'Már folyamatban van egy VIP vásárlásod.');
     }
 
     if (purchaseRow?.status === PURCHASE_STATUS.COMPLETED) {
-      return buildAvailability('already_owned', 'Ezt a VIP rangot mar megvetted.');
+      return buildAvailability('already_owned', 'Ezt a VIP rangot már megvetted.');
     }
 
     if (balance < VIP_PRICE) {
       const missing = VIP_PRICE - balance;
       return buildAvailability(
         'insufficient_credits',
-        `Meg ${formatNumber(missing)} kredit hianyzik a VIP ranghoz.`,
+        `Még ${formatNumber(missing)} kredit hiányzik a VIP ranghoz.`,
       );
     }
 
-    return buildAvailability('available', 'Minden feltetel teljesult a VIP vasarlashoz.');
+    return buildAvailability('available', 'Minden feltétel teljesült a VIP vásárláshoz.');
   }
 
   async purchaseVip({ guild, member }) {
     const guildId = guild?.id;
     const userId = member?.id;
     if (!guildId || !userId) {
-      throw new ShopError('Hianyzik a guild vagy a member adat a vasarlashoz.', 'missing_context');
+      throw new ShopError('Hiányzik a guild vagy a member adat a vásárláshoz.', 'missing_context');
     }
 
     const lockKey = this.getPurchaseLockKey(guildId, userId);
     if (this.purchaseLocks.has(lockKey)) {
-      throw new ShopError('Mar folyamatban van egy VIP vasarlasod.', 'pending_purchase');
+      throw new ShopError('Már folyamatban van egy VIP vásárlásod.', 'pending_purchase');
     }
 
     this.purchaseLocks.add(lockKey);
@@ -269,18 +269,18 @@ class ShopService {
       const liveMember = guild.members.cache.get(userId)
         ?? await guild.members.fetch(userId).catch(() => null);
       if (!liveMember) {
-        throw new ShopError('Nem sikerult betolteni a tagsagodat a VIP vasarlashoz.', 'member_not_found');
+        throw new ShopError('Nem sikerült betölteni a tagságodat a VIP vásárláshoz.', 'member_not_found');
       }
 
       const role = guild.roles.cache.get(VIP_ROLE_ID)
         ?? await guild.roles.fetch(VIP_ROLE_ID).catch(() => null);
       if (!role) {
-        throw new ShopError('A VIP szerep nem talalhato a szerveren.', 'missing_role');
+        throw new ShopError('A VIP szerep nem található a szerveren.', 'missing_role');
       }
 
       const botMember = await this.resolveBotMember(guild);
       if (!botMember?.permissions?.has?.(PermissionFlagsBits.ManageRoles)) {
-        throw new ShopError('A botnak nincs Manage Roles jogosultsaga.', 'missing_manage_roles');
+        throw new ShopError('A botnak nincs Manage Roles jogosultsága.', 'missing_manage_roles');
       }
       if (role.position >= botMember.roles.highest.position) {
         throw new ShopError('A VIP szerep magasabban van, mint a bot legmagasabb szerepe.', 'role_hierarchy');
@@ -350,7 +350,7 @@ class ShopService {
         );
 
         if (!debitResult?.changes) {
-          throw new ShopError('Nincs eleg kredited a VIP ranghoz.', 'insufficient_credits');
+          throw new ShopError('Nincs elég kredited a VIP ranghoz.', 'insufficient_credits');
         }
 
         const now = Date.now();
@@ -393,21 +393,21 @@ class ShopService {
         if (error instanceof ShopError) {
           throw error;
         }
-        throw new ShopError(error.message ?? 'A VIP vasarlas elokeszitese sikertelen.', 'purchase_prepare_failed');
+        throw new ShopError(error.message ?? 'A VIP vásárlás előkészítése sikertelen.', 'purchase_prepare_failed');
       }
 
       try {
-        await liveMember.roles.add(role, `VIP shop vasarlas #${purchaseId ?? 'n/a'}`);
+        await liveMember.roles.add(role, `VIP shop vásárlás #${purchaseId ?? 'n/a'}`);
       } catch (error) {
         await this.refundFailedPurchase({
           guildId,
           userId,
           purchaseId,
           amount: VIP_PRICE,
-          errorMessage: error.message ?? 'A VIP szerep kiosztasa sikertelen.',
+          errorMessage: error.message ?? 'A VIP szerep kiosztása sikertelen.',
         });
         throw new ShopError(
-          'A VIP rang kiosztasa nem sikerult. A levont kreditet visszaadtam.',
+          'A VIP rang kiosztása nem sikerült. A levont kreditet visszaadtam.',
           'fulfillment_failed',
         );
       }
