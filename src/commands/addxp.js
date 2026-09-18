@@ -56,41 +56,49 @@ module.exports = {
     const amount = interaction.options.getInteger('mennyiseg', true);
     const typeInput = interaction.options.getString('tipus', true);
     const xpType = typeInput === XP_TYPES.VOICE ? XP_TYPES.VOICE : XP_TYPES.TEXT;
-    const statsBefore = await getUserStats(interaction.guildId, targetUser.id);
 
-    const result = await addExperience(interaction.guildId, targetUser.id, amount, xpType);
-    const statsAfter = await getUserStats(interaction.guildId, targetUser.id);
+    try {
+      const statsBefore = await getUserStats(interaction.guildId, targetUser.id);
 
-    if (result.profileLeveledUp) {
-      await sendProfileLevelUpNotification({
+      const result = await addExperience(interaction.guildId, targetUser.id, amount, xpType);
+      const statsAfter = await getUserStats(interaction.guildId, targetUser.id);
+
+      if (result.profileLeveledUp) {
+        await sendProfileLevelUpNotification({
+          guild: interaction.guild,
+          user: targetUser,
+          profileLevel: result.profileLevel,
+          fallbackChannel: interaction.channel,
+        });
+      }
+
+      await ensureVipReward({
         guild: interaction.guild,
+        userId: targetUser.id,
         user: targetUser,
-        profileLevel: result.profileLevel,
+        stats: statsAfter,
         fallbackChannel: interaction.channel,
       });
+
+      const typeLabel = xpType === XP_TYPES.VOICE ? 'hang' : 'szöveg';
+      const typeXpBefore = xpType === XP_TYPES.VOICE ? statsBefore.voiceXP : statsBefore.textXP;
+      const typeXpAfter = xpType === XP_TYPES.VOICE ? statsAfter.voiceXP : statsAfter.textXP;
+      const typeLevelBefore = xpType === XP_TYPES.VOICE ? statsBefore.voiceLevel : statsBefore.textLevel;
+      const typeLevelAfter = xpType === XP_TYPES.VOICE ? statsAfter.voiceLevel : statsAfter.textLevel;
+      await interaction.reply({
+        content: [
+          `✅ ${targetUser} kapott **${amount.toLocaleString('hu-HU')}** ${typeLabel} XP-t.`,
+          `${typeLabel[0].toUpperCase()}${typeLabel.slice(1)} XP: **${Number(typeXpBefore ?? 0).toLocaleString('hu-HU')}** -> **${Number(typeXpAfter ?? 0).toLocaleString('hu-HU')}**`,
+          `${typeLabel[0].toUpperCase()}${typeLabel.slice(1)} szint: **${Number(typeLevelBefore ?? 0).toLocaleString('hu-HU')}** -> **${Number(typeLevelAfter ?? 0).toLocaleString('hu-HU')}**`,
+          `Profil XP: **${Number(statsBefore.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileXP ?? 0).toLocaleString('hu-HU')}**`,
+          `Profil szint: **${Number(statsBefore.profileLevel ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileLevel ?? 0).toLocaleString('hu-HU')}**`,
+        ].join('\n'),
+      });
+    } catch (error) {
+      console.error(`addxp hiba (userId=${targetUser.id}): ${error.message}`);
+      await interaction.reply({
+        content: 'Hiba történt az XP hozzáadása közben. Próbáld meg újra kicsit később.',
+      }).catch(() => {});
     }
-
-    await ensureVipReward({
-      guild: interaction.guild,
-      userId: targetUser.id,
-      user: targetUser,
-      stats: statsAfter,
-      fallbackChannel: interaction.channel,
-    });
-
-    const typeLabel = xpType === XP_TYPES.VOICE ? 'hang' : 'szöveg';
-    const typeXpBefore = xpType === XP_TYPES.VOICE ? statsBefore.voiceXP : statsBefore.textXP;
-    const typeXpAfter = xpType === XP_TYPES.VOICE ? statsAfter.voiceXP : statsAfter.textXP;
-    const typeLevelBefore = xpType === XP_TYPES.VOICE ? statsBefore.voiceLevel : statsBefore.textLevel;
-    const typeLevelAfter = xpType === XP_TYPES.VOICE ? statsAfter.voiceLevel : statsAfter.textLevel;
-    await interaction.reply({
-      content: [
-        `✅ ${targetUser} kapott **${amount.toLocaleString('hu-HU')}** ${typeLabel} XP-t.`,
-        `${typeLabel[0].toUpperCase()}${typeLabel.slice(1)} XP: **${Number(typeXpBefore ?? 0).toLocaleString('hu-HU')}** -> **${Number(typeXpAfter ?? 0).toLocaleString('hu-HU')}**`,
-        `${typeLabel[0].toUpperCase()}${typeLabel.slice(1)} szint: **${Number(typeLevelBefore ?? 0).toLocaleString('hu-HU')}** -> **${Number(typeLevelAfter ?? 0).toLocaleString('hu-HU')}**`,
-        `Profil XP: **${Number(statsBefore.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileXP ?? 0).toLocaleString('hu-HU')}**`,
-        `Profil szint: **${Number(statsBefore.profileLevel ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileLevel ?? 0).toLocaleString('hu-HU')}**`,
-      ].join('\n'),
-    });
   },
 };

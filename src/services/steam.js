@@ -437,7 +437,7 @@ async function getCs2StatsBySteamId(rawSteamId) {
       }
       throw error;
     }),
-    fetchPlayerBans(steamId),
+    fetchPlayerBans(steamId).catch(() => null),
     fetchSteamLevel(steamId).catch(() => null),
     fetchOwnedGames(steamId).catch(() => null),
   ]);

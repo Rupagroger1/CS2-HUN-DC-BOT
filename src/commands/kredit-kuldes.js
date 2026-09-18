@@ -91,12 +91,13 @@ module.exports = {
       ].join('\n');
       await targetUser.send({ content: dmText }).catch(() => {});
     } catch (error) {
-      await interaction.editReply({
-        content: [
-          'Hiba történt a kreditküldés közben.',
-          'Próbáld meg újra kicsit később.',
-        ].join('\n'),
-      });
+      // transferCredits() már felhasználóbarát, magyar hibaüzenetekkel dob (pl. napi limit
+      // elérve, nincs elég kredit) - ezeket eddig eldobtuk egy generikus szöveg mögött, így
+      // a felhasználó sosem tudta meg, mi volt a tényleges ok.
+      const content = typeof error?.message === 'string' && error.message.trim()
+        ? error.message
+        : 'Hiba történt a kreditküldés közben. Próbáld meg újra kicsit később.';
+      await interaction.editReply({ content });
     }
   },
 };
