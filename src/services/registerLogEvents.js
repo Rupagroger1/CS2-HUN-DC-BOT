@@ -151,7 +151,7 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    memberRoleState.set(member.id, getRoleIdSet(member) ?? new Set());
+    memberRoleState.set(`${member.guild.id}:${member.id}`, getRoleIdSet(member) ?? new Set());
 
     if (INVITE_LOG_LOOKUP_DELAY_MS > 0) {
       await sleep(INVITE_LOG_LOOKUP_DELAY_MS);
@@ -182,7 +182,7 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    memberRoleState.delete(member.id);
+    memberRoleState.delete(`${member.guild.id}:${member.id}`);
 
     const inviteInfo = await fetchInviteInfo(member.guild.id, member.id).catch(() => null);
     const auditEntry = await resolveAuditLogEntry(member.guild, AuditLogEvent.MemberKick, member.id);
@@ -254,9 +254,10 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    const cachedRoles = memberRoleState.get(newMember.id);
+    const memberRoleStateKey = `${guild.id}:${newMember.id}`;
+    const cachedRoles = memberRoleState.get(memberRoleStateKey);
     const roleDiff = diffMemberRoles(oldMember, newMember, cachedRoles);
-    memberRoleState.set(newMember.id, roleDiff.currentRoles ?? new Set());
+    memberRoleState.set(memberRoleStateKey, roleDiff.currentRoles ?? new Set());
     if (roleDiff.added.length > 0) {
       logManager.log('roles', 'member_roles_granted', {
         guildId: guild.id,
