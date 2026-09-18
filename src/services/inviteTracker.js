@@ -236,13 +236,15 @@ class InviteTracker {
       return;
     }
 
-    const state = this.cloneState(this.getGuildState(invite.guild.id));
-    const snapshot = this.buildInviteSnapshot(invite);
-    if (snapshot?.code) {
-      state.invites.set(snapshot.code, snapshot);
-    }
-    state.updatedAt = Date.now();
-    this.cache.set(invite.guild.id, state);
+    await this.queueGuildTask(invite.guild.id, async () => {
+      const state = this.cloneState(this.getGuildState(invite.guild.id));
+      const snapshot = this.buildInviteSnapshot(invite);
+      if (snapshot?.code) {
+        state.invites.set(snapshot.code, snapshot);
+      }
+      state.updatedAt = Date.now();
+      this.cache.set(invite.guild.id, state);
+    });
   }
 
   rememberDeletedInvite(guildId, snapshot) {
@@ -282,14 +284,16 @@ class InviteTracker {
       return;
     }
 
-    const state = this.cloneState(this.getGuildState(invite.guild.id));
-    const cachedSnapshot = state.invites.get(invite.code) ?? this.buildInviteSnapshot(invite);
-    if (cachedSnapshot?.code) {
-      this.rememberDeletedInvite(invite.guild.id, cachedSnapshot);
-      state.invites.delete(cachedSnapshot.code);
-    }
-    state.updatedAt = Date.now();
-    this.cache.set(invite.guild.id, state);
+    await this.queueGuildTask(invite.guild.id, async () => {
+      const state = this.cloneState(this.getGuildState(invite.guild.id));
+      const cachedSnapshot = state.invites.get(invite.code) ?? this.buildInviteSnapshot(invite);
+      if (cachedSnapshot?.code) {
+        this.rememberDeletedInvite(invite.guild.id, cachedSnapshot);
+        state.invites.delete(cachedSnapshot.code);
+      }
+      state.updatedAt = Date.now();
+      this.cache.set(invite.guild.id, state);
+    });
   }
 
   async backfillFromInvites(guildId, invites) {
@@ -529,8 +533,14 @@ class InviteTracker {
     );
   }
 
-  async queueMemberJoin(member, task) {
-    const guildId = member?.guild?.id;
+  // Serializes any per-guild task (member-join lookups, invite create/delete cache updates)
+  // against this.cache mutations for that guild. handleInviteCreate/handleInviteDelete used to
+  // run outside this queue: each read-modify-wrote this.cache independently, so an invite
+  // create/delete landing while a member-join lookup's slow fetchGuildState() await was still
+  // in flight could get silently discarded when that lookup's own (now-stale) currentState was
+  // written back afterward. Routing every guild-cache mutation through one queue means each
+  // task always starts from the state the previous one actually left behind.
+  async queueGuildTask(guildId, task) {
     if (!guildId) {
       return null;
     }
@@ -549,6 +559,15 @@ class InviteTracker {
         this.memberQueues.delete(guildId);
       }
     }
+  }
+
+  async queueMemberJoin(member, task) {
+    const guildId = member?.guild?.id;
+    if (!guildId) {
+      return null;
+    }
+
+    return this.queueGuildTask(guildId, task);
   }
 
   getMemberLookupKey(guildId, memberId) {
