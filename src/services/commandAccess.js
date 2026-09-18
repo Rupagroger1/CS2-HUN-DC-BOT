@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { PermissionFlagsBits } = require('discord.js');
+const { MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
 
 const ADMIN_ROLE_CONFIG_PATH = path.join(__dirname, '..', '..', 'data', 'adminRoles.json');
@@ -239,7 +239,7 @@ function getStaffLevelLabel(level) {
 }
 
 async function sendPermissionError(interaction, errorMessage) {
-  const payload = { content: errorMessage };
+  const payload = { content: errorMessage, flags: MessageFlags.Ephemeral };
 
   if (!interaction?.replied && !interaction?.deferred) {
     await interaction.reply(payload).catch(() => {});
