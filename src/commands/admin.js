@@ -37,6 +37,7 @@ const { initDatabase } = require('../database');
 const { withTimeout } = require('../services/asyncUtils');
 const addXpCommand = require('./addxp');
 const resetXpCommand = require('./resetxp');
+const creditModCommand = require('./penzmod');
 const deleteMessagesCommand = require('./torles');
 const suspensionReleaseCommand = require('./felfuggesztes-felold');
 const ticketPanelCommand = require('./ticket-panel');
@@ -78,6 +79,7 @@ const ADMIN_SUBCOMMAND_LEVELS = Object.freeze({
   torles: STAFF_LEVELS.PROBAIDOS_ADMIN,
   addxp: STAFF_LEVELS.PROBAIDOS_ADMIN,
   resetxp: STAFF_LEVELS.PROBAIDOS_ADMIN,
+  kredit: STAFF_LEVELS.ADMIN,
   'felfuggesztes-felold': STAFF_LEVELS.ADMIN,
   'ticket-panel': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'ticket-torles': STAFF_LEVELS.PROBAIDOS_ADMIN,
@@ -95,6 +97,7 @@ const DELEGATED_ADMIN_SUBCOMMANDS = new Map([
   ['torles', deleteMessagesCommand],
   ['addxp', addXpCommand],
   ['resetxp', resetXpCommand],
+  ['kredit', creditModCommand],
   ['felfuggesztes-felold', suspensionReleaseCommand],
   ['ticket-panel', ticketPanelCommand],
   ['ticket-torles', ticketDeleteCommand],
@@ -933,6 +936,26 @@ module.exports = {
           { name: 'Hang', value: 'voice' },
           { name: 'Minden XP', value: 'all' },
         )))
+    .addSubcommand((subcommand) => subcommand
+      .setName('kredit')
+      .setDescription('Szerverpénz hozzáadása vagy levonása egy felhasználónál.')
+      .addUserOption((option) => option
+        .setName('cel')
+        .setDescription('A felhasználó, akin módosítasz.')
+        .setRequired(true))
+      .addStringOption((option) => option
+        .setName('muvelet')
+        .setDescription('Hozzáadás vagy levonás.')
+        .setRequired(true)
+        .addChoices(
+          { name: 'Hozzáadás', value: 'add' },
+          { name: 'Levonás', value: 'remove' },
+        ))
+      .addIntegerOption((option) => option
+        .setName('osszeg')
+        .setDescription('Összeg kreditben (pozitív egész).')
+        .setRequired(true)
+        .setMinValue(1)))
     .addSubcommand((subcommand) => subcommand
       .setName('felfuggesztes-felold')
       .setDescription('Felfüggesztett szerep kézi feloldása egy tagnál.')
