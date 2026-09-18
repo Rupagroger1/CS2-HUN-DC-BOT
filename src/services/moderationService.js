@@ -32,6 +32,36 @@ const ACTION_LABELS = {
   role_remove: 'Szerep elvéve',
 };
 
+// Serializes concurrent warn-creation calls per guild:user so two near-simultaneous warns
+// (two moderators, or a double-click) can't both read the same pre-insert warn count and
+// both get tagged with the same escalation tier - the second warn would then apply a weaker
+// timeout than it should. Same locking pattern as index.js's runInviteModerationSerial.
+const warnCreationLocks = new Map();
+
+async function runWarnCreationSerial(guildId, userId, task) {
+  const key = `${guildId}:${userId}`;
+  const previous = warnCreationLocks.get(key) ?? Promise.resolve();
+  let releaseCurrent;
+  const current = new Promise((resolve) => {
+    releaseCurrent = resolve;
+  });
+  const queued = previous.finally(() => current);
+  warnCreationLocks.set(key, queued);
+
+  await previous.catch(() => {});
+  try {
+    return await task();
+  } finally {
+    releaseCurrent();
+    setTimeout(() => {
+      const active = warnCreationLocks.get(key);
+      if (active === queued) {
+        warnCreationLocks.delete(key);
+      }
+    }, 0);
+  }
+}
+
 function serializeMetadata(value) {
   if (!value || typeof value !== 'object') {
     return null;
@@ -378,36 +408,38 @@ async function listGuildActiveWarns(guildId) {
 }
 
 async function createWarnCase({ guildId, userId, moderatorId, reason, evidence = null, metadata = null }) {
-  await expireModerationCases(guildId, userId, ['warn']);
-  const existingWarns = await getActiveWarns(guildId, userId);
-  const nextWarnCount = existingWarns.length + 1;
-  const policy = getWarnPolicyForCount(nextWarnCount);
-  const warnExpiresAfterMs = policy?.warnExpiresAfterMs ?? MONTH_MS;
+  return runWarnCreationSerial(guildId, userId, async () => {
+    await expireModerationCases(guildId, userId, ['warn']);
+    const existingWarns = await getActiveWarns(guildId, userId);
+    const nextWarnCount = existingWarns.length + 1;
+    const policy = getWarnPolicyForCount(nextWarnCount);
+    const warnExpiresAfterMs = policy?.warnExpiresAfterMs ?? MONTH_MS;
 
-  const warnCase = await createModerationCase({
-    guildId,
-    userId,
-    moderatorId,
-    actionType: 'warn',
-    reason,
-    evidence,
-    metadata: {
-      ...(metadata ?? {}),
-      warnCountAtIssue: nextWarnCount,
+    const warnCase = await createModerationCase({
+      guildId,
+      userId,
+      moderatorId,
+      actionType: 'warn',
+      reason,
+      evidence,
+      metadata: {
+        ...(metadata ?? {}),
+        warnCountAtIssue: nextWarnCount,
+        warnExpiresAfterMs,
+      },
+      expiresAt: Date.now() + warnExpiresAfterMs,
+      active: true,
+    });
+    const activeWarns = await getActiveWarns(guildId, userId);
+
+    return {
+      warnCase,
+      activeWarns,
+      warnCount: activeWarns.length,
+      policy: getWarnPolicyForCount(activeWarns.length),
       warnExpiresAfterMs,
-    },
-    expiresAt: Date.now() + warnExpiresAfterMs,
-    active: true,
+    };
   });
-  const activeWarns = await getActiveWarns(guildId, userId);
-
-  return {
-    warnCase,
-    activeWarns,
-    warnCount: activeWarns.length,
-    policy: getWarnPolicyForCount(activeWarns.length),
-    warnExpiresAfterMs,
-  };
 }
 
 async function clearWarnCase({ guildId, caseId, moderatorId, reason = 'Warn törölve' }) {
