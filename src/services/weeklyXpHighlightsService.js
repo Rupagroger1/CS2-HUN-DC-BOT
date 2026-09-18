@@ -10,7 +10,7 @@ const DEFAULT_DAY = 0;
 const DEFAULT_HOUR = 20;
 const DEFAULT_MINUTE = 0;
 const DEFAULT_LIMIT = 10;
-const IMAGE_FETCH_TIMEOUT_MS = Number.parseInt(process.env.WEEKLY_XP_HIGHLIGHTS_IMAGE_FETCH_TIMEOUT_MS ?? '10000', 10);
+const IMAGE_FETCH_TIMEOUT_MS = parseInteger(process.env.WEEKLY_XP_HIGHLIGHTS_IMAGE_FETCH_TIMEOUT_MS, 10000, { min: 1000 });
 const STATE_VERSION = 1;
 
 const IMAGE_WIDTH = 940;
@@ -327,7 +327,7 @@ async function renderWeeklyXpHighlightsImage({
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = `500 20px ${IMAGE_FONT}`;
-  ctx.fillText('Az elozo idoszak legaktivabb tagjai', headerX + 78, headerY + 54);
+  ctx.fillText('Az előző időszak legaktívabb tagjai', headerX + 78, headerY + 54);
 
   const rangeLabel = formatDateRange(startAt, endAt);
   const periodWidth = 220;
@@ -339,7 +339,7 @@ async function renderWeeklyXpHighlightsImage({
   fillRoundedRect(ctx, periodX, periodY, periodWidth, 50, 16, periodGradient, 'rgba(255,255,255,0.08)');
   ctx.fillStyle = '#dbeafe';
   ctx.font = `700 14px ${IMAGE_FONT}`;
-  ctx.fillText('IDOSZAK', periodX + 16, periodY + 10);
+  ctx.fillText('IDŐSZAK', periodX + 16, periodY + 10);
   ctx.fillStyle = '#f8fafc';
   ctx.font = `700 16px ${IMAGE_FONT}`;
   ctx.fillText(rangeLabel, periodX + 16, periodY + 27);
@@ -364,10 +364,10 @@ async function renderWeeklyXpHighlightsImage({
     ctx.fillStyle = '#f8fafc';
     ctx.font = `800 30px ${IMAGE_HEADING_FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText('Ezen a heten meg nem gyult ossze merheto XP novekedes.', IMAGE_WIDTH / 2, currentY + 54);
+    ctx.fillText('Ezen a héten még nem gyűlt össze mérhető XP növekedés.', IMAGE_WIDTH / 2, currentY + 54);
     ctx.fillStyle = '#94a3b8';
     ctx.font = `500 18px ${IMAGE_FONT}`;
-    ctx.fillText('A kovetkezo heti frissitesnel automatikusan jon az uj toplista.', IMAGE_WIDTH / 2, currentY + 98);
+    ctx.fillText('A következő heti frissítésnél automatikusan jön az új toplista.', IMAGE_WIDTH / 2, currentY + 98);
     return canvas.toBuffer('image/png');
   }
 
@@ -471,7 +471,7 @@ async function renderWeeklyXpHighlightsImage({
     ctx.fillStyle = '#94a3b8';
     ctx.font = `600 15px ${IMAGE_FONT}`;
     ctx.fillText(
-      `Aktualis szint: ${formatNumber(entry.currentLevel)} • Ossz XP: ${formatNumber(entry.currentXP)}`,
+      `Aktuális szint: ${formatNumber(entry.currentLevel)} • Össz XP: ${formatNumber(entry.currentXP)}`,
       textX,
       rowY + 52,
     );
@@ -623,7 +623,7 @@ class WeeklyXpHighlightsService {
       snapshotCapturedAt: snapshot.capturedAt,
       snapshotUsers: snapshot.users,
     });
-    console.log(`Heti XP toplista baseline rogzitve (${Object.keys(snapshot.users).length} felhasznalo).`);
+    console.log(`Heti XP toplista baseline rögzítve (${Object.keys(snapshot.users).length} felhasználó).`);
     return {
       ...state,
       snapshotCapturedAt: snapshot.capturedAt,
@@ -714,7 +714,15 @@ class WeeklyXpHighlightsService {
     const promise = loadRemoteImage(url)
       .catch(() => null)
       .then((image) => {
-        this.imageCache.set(url, image);
+        if (image) {
+          this.imageCache.set(url, image);
+        } else {
+          // Ne cachel-junk le egy sikertelen letoltest vegleg: egy atmeneti halozati hiba
+          // korabban orokre "ures" avatarkent jelent meg minden kesobbi heti toplistan,
+          // meg azutan is, hogy a kep ujra elerhetove valt. Sikertelen lekeres utan toroljuk
+          // a bejegyzest, hogy a kovetkezo hivas ujra probalkozzon.
+          this.imageCache.delete(url);
+        }
         return image;
       });
 
@@ -880,7 +888,7 @@ class WeeklyXpHighlightsService {
       lastReportMessageId: message.id,
     });
 
-    console.log(`Heti XP toplista kikuldve a(z) ${channel.id} csatornaba (${entries.length} sor).`);
+    console.log(`Heti XP toplista kiküldve a(z) ${channel.id} csatornába (${entries.length} sor).`);
     return {
       status: 'posted',
       slotKey,
