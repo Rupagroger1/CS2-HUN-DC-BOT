@@ -235,7 +235,7 @@ async function translateWithLibreTranslate(text) {
             });
 
             if (!result.ok) {
-              const requestError = new Error(`LibreTranslate valasz: ${result.status}`);
+              const requestError = new Error(`LibreTranslate válasz: ${result.status}`);
               requestError.status = result.status;
               requestError.retryAfterMs = parseRetryAfterMs(result.headers?.get('retry-after'));
               throw requestError;
@@ -318,7 +318,7 @@ async function translateWithMyMemory(text) {
             });
 
             if (!result.ok) {
-              const requestError = new Error(`MyMemory valasz: ${result.status}`);
+              const requestError = new Error(`MyMemory válasz: ${result.status}`);
               requestError.status = result.status;
               requestError.retryAfterMs = parseRetryAfterMs(result.headers?.get('retry-after'));
               throw requestError;
@@ -406,7 +406,7 @@ async function translateWithGoogleTranslate(text) {
             });
 
             if (!result.ok) {
-              const requestError = new Error(`Google Translate valasz: ${result.status}`);
+              const requestError = new Error(`Google Translate válasz: ${result.status}`);
               requestError.status = result.status;
               requestError.retryAfterMs = parseRetryAfterMs(result.headers?.get('retry-after'));
               throw requestError;
