@@ -432,11 +432,7 @@ module.exports = {
       }
 
       if (btn.customId.startsWith('loot:sell:')) {
-        const [, , idStr, ownerId] = btn.customId.split(':');
-        if (ownerId && ownerId !== interaction.user.id) {
-          await btn.reply({ content: 'Ez nem a te nyereményed.', flags: MessageFlags.Ephemeral }).catch(() => {});
-          return;
-        }
+        const [, , idStr] = btn.customId.split(':');
         const itemId = Number(idStr);
         if (!Number.isInteger(itemId)) {
           await btn.reply({ content: 'Érvénytelen tárgyazonosító.', flags: MessageFlags.Ephemeral }).catch(() => {});

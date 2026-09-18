@@ -178,7 +178,7 @@ module.exports = {
 
     const winnerText = winnerIds.length
       ? winnerIds.map((id) => `<@${id}>`).join(', ')
-      : 'senki (nincs ervenyes jelentkezes)';
+      : 'senki (nincs érvényes jelentkezés)';
     if (channel?.isTextBased?.()) {
       await channel.send({
         content: `**Újrasorsolás kész! Nyertes:** ${winnerText}`,
