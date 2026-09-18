@@ -41,10 +41,9 @@ const {
   XP_TYPES,
   addExperience,
   computeLevelFromXP,
-  getUserStats,
   recordMessageActivity,
   sanitizeVoiceProgressSinceGlobalReset,
-  updateLastMessageAt,
+  tryClaimTextXpCooldown,
 } = require('./leveling');
 const {
   flushDatabase,
@@ -3145,15 +3144,15 @@ async function handleTextMessage(message) {
     });
   }
 
-  const stats = await getUserStats(guildId, userId);
-  if (stats.lastMessageAt && now - stats.lastMessageAt < TEXT_COOLDOWN_MS) {
-    return;
-  }
-
   const minNormalizedLength = Number.isFinite(TEXT_MIN_NORMALIZED_LENGTH)
     ? Math.max(1, TEXT_MIN_NORMALIZED_LENGTH)
     : 8;
   if (normalizedContent.length < minNormalizedLength) {
+    return;
+  }
+
+  const cooldownClaimed = await tryClaimTextXpCooldown(guildId, userId, now, TEXT_COOLDOWN_MS);
+  if (!cooldownClaimed) {
     return;
   }
 
@@ -3162,7 +3161,6 @@ async function handleTextMessage(message) {
   const xpGain = Math.max(TEXT_XP_MIN, Math.round(baseXp * channelMultiplier));
 
   const result = await addExperience(guildId, userId, xpGain, XP_TYPES.TEXT);
-  await updateLastMessageAt(guildId, userId, now);
 
   if (result.profileLeveledUp) {
     await sendProfileLevelUpNotification({

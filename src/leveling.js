@@ -102,19 +102,30 @@ async function getUserStats(guildId, userId) {
   );
 }
 
-async function updateLastMessageAt(guildId, userId, timestampMs) {
+// Atomically claims the text-XP cooldown slot: the UPDATE only takes effect (changes > 0)
+// if no other concurrent message from the same user already claimed it first. This closes a
+// TOCTOU race where two messages arriving close together could both read the same stale
+// last_message_at via getUserStats() and both pass the cooldown check before either write lands.
+async function tryClaimTextXpCooldown(guildId, userId, timestampMs, cooldownMs) {
   const db = await initDatabase();
   await ensureUserRow(db, guildId, userId);
-  await db.run(
+  const safeCooldown = Number.isFinite(cooldownMs) ? Math.max(0, cooldownMs) : 0;
+
+  const result = await db.run(
     `
       UPDATE user_stats
       SET last_message_at = ?
       WHERE guild_id = ? AND user_id = ?
+        AND (last_message_at IS NULL OR ? - last_message_at >= ?)
     `,
     timestampMs,
     guildId,
     userId,
+    timestampMs,
+    safeCooldown,
   );
+
+  return (result?.changes ?? 0) > 0;
 }
 
 async function addExperience(guildId, userId, amount, type) {
@@ -994,7 +1005,7 @@ module.exports = {
   recordMessageActivity,
   recordVoiceActivity,
   setUserLevel,
-  updateLastMessageAt,
+  tryClaimTextXpCooldown,
   resetAllExperience,
   resetAllProgress,
   getGlobalProgressResetState,
