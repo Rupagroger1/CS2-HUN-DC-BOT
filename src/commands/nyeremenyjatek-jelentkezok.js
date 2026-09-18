@@ -120,6 +120,13 @@ module.exports = {
       return;
     }
 
+    if (interaction.guildId && giveaway.guild_id && giveaway.guild_id !== interaction.guildId) {
+      await interaction.reply({
+        content: 'Csak a jelenlegi szerveren lévő nyereményjáték kérhető le.',
+      });
+      return;
+    }
+
     await interaction.deferReply();
 
     const entries = await listEntries(giveaway.id);
