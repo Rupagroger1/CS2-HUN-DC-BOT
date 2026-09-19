@@ -15,10 +15,10 @@
   "type": "commonjs",
   "overrides": {
     "@discordjs/rest": {
-      "undici": "6.27.0"
+      "undici": "6.28.1"
     },
     "discord.js": {
-      "undici": "6.27.0"
+      "undici": "6.28.1"
     },
     "ws": "^8.21.0"
   },
