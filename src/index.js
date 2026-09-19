@@ -792,8 +792,6 @@ function startRuntimeWatchdog(clientInstance) {
   if (typeof watchdogTimer.unref === 'function') {
     watchdogTimer.unref();
   }
-
-  logStartupStatus('success', 'Watchdog aktiv');
 }
 
 function shouldRateLimitInteraction(interaction) {
@@ -2574,7 +2572,6 @@ databaseBackupService.start();
 if (!DATABASE_BACKUP_ENABLED) {
   databaseBackupService.stop();
 }
-logStartupStatus('start', 'Bot indulás...');
 startRuntimeWatchdog(client);
 if (RUNTIME_STATE_WRITE_FILE) {
   runtimeState = new RuntimeState(client, {
@@ -3420,7 +3417,6 @@ client.once(Events.ClientReady, async (readyClient) => {
     loginTimeoutHandle = null;
   }
   await runStartupStep('Adatbázis kapcsolat', () => initDatabase(), { timeoutMs: 20000, optional: false });
-  logStartupStatus('success', 'Adatbázis kapcsolat rendben');
   const startupSanity = await runStartupStep('Progress sanity check', () => sanitizeVoiceProgressSinceGlobalReset(process.env.GUILD_ID ?? ''), {
     timeoutMs: 20000,
     optional: true,
@@ -3435,13 +3431,10 @@ client.once(Events.ClientReady, async (readyClient) => {
       maxAwardableVoiceXp: startupSanity.maxAwardableVoiceXp,
     });
   }
-  const commandAccessState = await runStartupStep('Jogosultsági konfiguráció', () => initCommandAccess(), {
+  await runStartupStep('Jogosultsági konfiguráció', () => initCommandAccess(), {
     timeoutMs: 15000,
     optional: false,
   });
-  if (commandAccessState) {
-    logStartupStatus('success', 'Jogosultságok betöltve');
-  }
   startSuspensionSweep();
   await runStartupStep('Parancsmodulok betöltése', () => loadCommands(), { timeoutMs: 15000, optional: false });
   await enforceGuildRestriction(readyClient);
@@ -3450,7 +3443,6 @@ client.once(Events.ClientReady, async (readyClient) => {
     timeoutMs: 20000,
     optional: false,
   });
-  logStartupStatus('success', 'Slash parancsok betöltve');
   runStartupBackground('Invite tracker', () => inviteTracker.init());
   runStartupBackground('Temp voice', () => tempVoiceManager.init());
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
@@ -3482,7 +3474,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   } catch (error) {
     console.error(`Nem sikerült beállítani a bot státuszát: ${error.message}`);
   }
-  logStartupStatus('success', 'Bot készen áll');
+  logStartupStatus('success', `Bot készen áll (${readyClient.guilds.cache.size} szerver, ${client.commands.size} parancs)`);
   runStartupBackground('Rendszerfelügyeleti indulás-értesítés', async () => {
     const previousSessionSummary = await runtimeState?.getPreviousSessionSummary?.().catch(() => null) ?? null;
     await statusNotifier?.sendStartupNotice({
@@ -3917,7 +3909,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-logStartupStatus('start', 'Discord login elindult');
 loginTimeoutHandle = setTimeout(() => {
   if (client.isReady?.()) {
     return;
@@ -3939,9 +3930,6 @@ if (typeof loginTimeoutHandle.unref === 'function') {
 }
 
 client.login(process.env.DISCORD_TOKEN)
-  .then(() => {
-    logStartupStatus('success', 'Discord login sikeres');
-  })
   .catch((error) => {
     logStartupStatus('error', 'Discord login sikertelen', error?.message ?? String(error));
     runtimeState?.noteIssue('error', 'discord_login_failed', `Discord login failed: ${error?.message ?? error}`, {
