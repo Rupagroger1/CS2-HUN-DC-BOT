@@ -147,23 +147,38 @@ class RuntimeState {
       if (!parsed || typeof parsed !== 'object') {
         return buildInitialState();
       }
+
+      // buildState() (the function that produces the JSON actually written to disk) nests
+      // firstSeenAt/currentSession/history under a top-level `diagnostics` object, but this
+      // function used to read them as if they were top-level fields directly on `parsed` -
+      // they never matched, so every boot silently discarded all restart/session history and
+      // started from buildInitialState() again, even though the file on disk was perfectly
+      // intact. Read from where buildState() actually put them.
+      const persistedDiagnostics = (parsed.diagnostics && typeof parsed.diagnostics === 'object')
+        ? parsed.diagnostics
+        : parsed;
+      const persistedHistory = persistedDiagnostics.history ?? parsed.history ?? {};
+
       return {
         ...buildInitialState(),
         ...parsed,
+        firstSeenAt: persistedDiagnostics.firstSeenAt ?? null,
+        currentSession: persistedDiagnostics.currentSession ?? null,
+        lastRestart: parsed.lastRestart ?? null,
         history: {
           ...buildInitialState().history,
-          ...(parsed.history ?? {}),
+          ...persistedHistory,
           samples: {
             ...buildInitialState().history.samples,
-            ...(parsed.history?.samples ?? {}),
+            ...(persistedHistory.samples ?? {}),
           },
           counters: {
             ...buildEmptyCounters(),
-            ...(parsed.history?.counters ?? {}),
+            ...(persistedHistory.counters ?? {}),
           },
           peaks: {
             ...buildEmptyPeaks(),
-            ...(parsed.history?.peaks ?? {}),
+            ...(persistedHistory.peaks ?? {}),
           },
         },
       };
