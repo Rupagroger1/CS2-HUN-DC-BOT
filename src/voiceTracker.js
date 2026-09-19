@@ -27,6 +27,24 @@ class VoiceTracker {
       ? Math.max(5_000, Math.floor(options.channelResolveTtlMs))
       : DEFAULT_CHANNEL_RESOLVE_TTL_MS;
     this.channelResolveState = new Map();
+    // Every voice-state change (join/leave/mute/unmute) that ends a session's eligibility
+    // fires its own applyVoiceExperienceBatch() call - a full BEGIN..COMMIT transaction that
+    // holds a dedicated MySQL connection for its whole duration. A burst of state changes
+    // (e.g. a match starting/ending and many members joining/leaving at once) used to fire
+    // all of these concurrently, each grabbing its own connection slot from the shared pool -
+    // this is what was producing "MySQL-kapcsolatra varakozas idotullepest ert el" warnings
+    // and, under the watchdog's MySQL-queue-pressure restart policy, could escalate into a
+    // full self-restart. Routing every such transaction through this single FIFO queue makes
+    // them run one at a time instead of bursting, without changing what XP is awarded or when
+    // it's computed (prepareSessionProgress still runs eagerly; only the DB commit + the
+    // resulting session.lastTick update are deferred to their turn in the queue).
+    this.voiceXpTaskQueue = Promise.resolve();
+  }
+
+  queueVoiceXpTask(task) {
+    const next = this.voiceXpTaskQueue.catch(() => {}).then(task);
+    this.voiceXpTaskQueue = next.catch(() => {});
+    return next;
   }
 
   start() {
@@ -364,8 +382,10 @@ class VoiceTracker {
       return;
     }
 
-    const results = await applyVoiceExperienceBatch(award.guildId, [award]);
-    this.finishSessionProgress(award, results.get(award.userId));
+    await this.queueVoiceXpTask(async () => {
+      const results = await applyVoiceExperienceBatch(award.guildId, [award]);
+      this.finishSessionProgress(award, results.get(award.userId));
+    });
   }
 
   async processTick() {
@@ -383,10 +403,12 @@ class VoiceTracker {
     }
 
     for (const [guildId, awards] of awardsByGuild) {
-      const results = await applyVoiceExperienceBatch(guildId, awards);
-      for (const award of awards) {
-        this.finishSessionProgress(award, results.get(award.userId));
-      }
+      await this.queueVoiceXpTask(async () => {
+        const results = await applyVoiceExperienceBatch(guildId, awards);
+        for (const award of awards) {
+          this.finishSessionProgress(award, results.get(award.userId));
+        }
+      });
     }
   }
 }
