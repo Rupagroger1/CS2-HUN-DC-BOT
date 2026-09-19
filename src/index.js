@@ -3474,7 +3474,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   } catch (error) {
     console.error(`Nem sikerült beállítani a bot státuszát: ${error.message}`);
   }
-  logStartupStatus('success', `Bot készen áll (${readyClient.guilds.cache.size} szerver, ${client.commands.size} parancs)`);
+  logStartupStatus('success', 'Bot készen áll');
   runStartupBackground('Rendszerfelügyeleti indulás-értesítés', async () => {
     const previousSessionSummary = await runtimeState?.getPreviousSessionSummary?.().catch(() => null) ?? null;
     await statusNotifier?.sendStartupNotice({
