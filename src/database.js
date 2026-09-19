@@ -1830,13 +1830,9 @@ async function probeMysqlServerLimits(pool) {
       ? accountMaxUserConnections
       : (Number.isFinite(globalMaxUserConnections) && globalMaxUserConnections > 0 ? globalMaxUserConnections : null);
 
-    console.log(
-      `MySQL szerver diagnosztika: max_connections=${databaseTelemetry.serverMaxConnections ?? 'n/a'}, `
-      + `max_used_connections=${databaseTelemetry.serverMaxUsedConnections ?? 'n/a'}, `
-      + `threads_connected (most)=${databaseTelemetry.serverThreadsConnectedAtProbe ?? 'n/a'}, `
-      + `fiok max_user_connections=${databaseTelemetry.accountMaxUserConnections ?? 'nincs korlatozva'}, `
-      + `sajat MYSQL_CONNECTION_LIMIT=${MYSQL_CONNECTION_LIMIT}.`,
-    );
+    // Not printed to console - every boot triggered this line, purely informational and pure
+    // clutter for day-to-day startup. The numbers are still captured above and visible on demand
+    // via runtime-state.json (extra.database.telemetry) whenever anyone actually needs them.
   } catch (error) {
     // Purely informational - never let this block startup or the real connection check.
     console.warn(`MySQL szerver diagnosztika sikertelen (nem kritikus): ${error.message}`);
