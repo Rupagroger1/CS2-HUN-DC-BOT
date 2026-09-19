@@ -130,6 +130,14 @@ class RuntimeState {
     this.pendingIssues = [];
     this.pendingGatewayEvents = [];
     this.pendingRestart = null;
+    this.previousSessionSummary = null;
+  }
+
+  // Lets a fresh boot announce *why* the previous process ended (clean shutdown vs. a
+  // self-triggered restart vs. an unexpected kill), e.g. for a startup notice in Discord.
+  async getPreviousSessionSummary() {
+    await this.ensureInitialized();
+    return this.previousSessionSummary;
   }
 
   async loadStateFromDisk() {
@@ -182,6 +190,14 @@ class RuntimeState {
 
   async initializeInternal() {
     this.state = await this.loadStateFromDisk();
+    // this.lastRestart (read by buildState()) is a separate instance field from
+    // this.state.lastRestart (the persisted value loaded from disk above) - without this line,
+    // a restart reason recorded by noteRestart() just before the process exited was written to
+    // disk correctly, but the NEXT process instance never read it back, so lastRestart always
+    // reported null after every boot regardless of what actually happened before it.
+    if (this.state.lastRestart && !this.lastRestart) {
+      this.lastRestart = this.state.lastRestart;
+    }
 
     const now = Date.now();
     if (!this.state.firstSeenAt) {
@@ -189,32 +205,49 @@ class RuntimeState {
     }
 
     const previousSession = this.state.currentSession;
-    if (previousSession && !previousSession.endedAt) {
+    if (previousSession) {
+      // Record every previous session into history, not just unclean ones - a clean SIGTERM/
+      // SIGINT shutdown (which is what a normal panel "restart" sends) used to be silently
+      // discarded here, so history.sessions only ever accumulated crashes, making it look like
+      // there was no restart history at all even when restarts were happening regularly.
+      const wasClean = Boolean(previousSession.endedAt);
       const recoveredSession = {
         ...previousSession,
-        endedAt: toIsoDate(now),
-        endReason: previousSession.shutdownReason
-          ? `unexpected_exit_after_restart_request:${previousSession.shutdownReason}`
-          : 'unexpected_exit_or_external_restart',
-        recoveredOnStartupAt: toIsoDate(now),
+        endedAt: previousSession.endedAt ?? toIsoDate(now),
+        endReason: previousSession.endReason
+          ?? (previousSession.shutdownReason
+            ? `unexpected_exit_after_restart_request:${previousSession.shutdownReason}`
+            : 'unexpected_exit_or_external_restart'),
+        recoveredOnStartupAt: wasClean ? undefined : toIsoDate(now),
       };
       this.state.history.sessions.push(recoveredSession);
       this.state.history.sessions = truncateItems(this.state.history.sessions, this.maxSessions);
-      this.state.history.issues.push({
-        timestamp: now,
-        timestampIso: toIsoDate(now),
-        level: 'warn',
-        category: 'process',
-        message: previousSession.shutdownReason
-          ? `Az előző session nem zárt le tisztán a restart-kérés után: ${previousSession.shutdownReason}`
-          : 'Az előző session nem zárt le tisztán; külső kill vagy váratlan kilépés történhetett.',
-        details: {
-          previousSessionId: previousSession.sessionId ?? null,
-          previousPid: previousSession.pid ?? null,
-          previousStartedAt: previousSession.startedAt ?? null,
-        },
-      });
-      this.state.history.issues = truncateItems(this.state.history.issues, this.maxIssues);
+
+      this.previousSessionSummary = {
+        shutdownReason: previousSession.shutdownReason ?? null,
+        endReason: recoveredSession.endReason,
+        wasClean,
+        startedAt: previousSession.startedAt ?? null,
+        endedAt: recoveredSession.endedAt,
+      };
+
+      if (!wasClean) {
+        this.state.history.issues.push({
+          timestamp: now,
+          timestampIso: toIsoDate(now),
+          level: 'warn',
+          category: 'process',
+          message: previousSession.shutdownReason
+            ? `Az előző session nem zárt le tisztán a restart-kérés után: ${previousSession.shutdownReason}`
+            : 'Az előző session nem zárt le tisztán; külső kill vagy váratlan kilépés történhetett.',
+          details: {
+            previousSessionId: previousSession.sessionId ?? null,
+            previousPid: previousSession.pid ?? null,
+            previousStartedAt: previousSession.startedAt ?? null,
+          },
+        });
+        this.state.history.issues = truncateItems(this.state.history.issues, this.maxIssues);
+      }
     }
 
     this.state.currentSession = {

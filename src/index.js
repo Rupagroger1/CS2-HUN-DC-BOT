@@ -64,6 +64,7 @@ const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter
 const InviteTracker = require('./services/inviteTracker');
 const RestMonitor = require('./services/restMonitor');
 const RuntimeState = require('./services/runtimeState');
+const StatusNotifier = require('./services/statusNotifier');
 const DatabaseBackupService = require('./services/databaseBackupService');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -547,7 +548,7 @@ function logStartupStatus(level, message, details = null) {
   console.log(line);
 }
 
-function requestProcessRestart(reason) {
+function requestProcessRestart(reason, details = {}) {
   if (restartScheduled) {
     return;
   }
@@ -555,16 +556,30 @@ function requestProcessRestart(reason) {
   const snapshot = getMemoryUsageSnapshot();
   const memorySuffix = snapshot ? ` | ${formatMemoryUsageSnapshot(snapshot)}` : '';
   console.error(`Kritikus hiba, ujrainditas indul: ${reason}${memorySuffix}`);
+  if (details?.stack) {
+    console.error(details.stack);
+  }
   void runtimeState?.noteRestart(reason, snapshot);
 
-  void flushDatabase()
+  // Best-effort Discord notice + DB flush run in parallel, each internally time-bounded, so a
+  // slow/unreachable Discord API can't meaningfully delay the actual restart.
+  const notifyPromise = statusNotifier?.sendCrashNotice({
+    reason,
+    memorySnapshot: snapshot,
+    stack: details?.stack ?? null,
+    uptimeMs: process.uptime() * 1000,
+  }).catch(() => {}) ?? Promise.resolve();
+
+  const flushPromise = flushDatabase()
     .catch((error) => {
       console.error(`Adatbázis flush sikertelen újraindítás előtt: ${error.message}`);
-    })
+    });
+
+  void Promise.allSettled([notifyPromise, flushPromise])
     .finally(() => {
       setTimeout(() => {
         process.exit(1);
-      }, 1500);
+      }, 500);
     });
 }
 
@@ -1366,6 +1381,10 @@ function registerProcessGuards() {
     }, {
       counterKey: 'unhandledRejections',
     });
+    void statusNotifier?.sendUnhandledRejectionNotice({
+      message: reason instanceof Error ? reason.message : String(reason),
+      stack: reason instanceof Error ? reason.stack ?? null : null,
+    }).catch(() => {});
   });
 
   process.on('uncaughtException', (error) => {
@@ -1375,7 +1394,7 @@ function registerProcessGuards() {
     }, {
       counterKey: 'uncaughtExceptions',
     });
-    requestProcessRestart(`uncaughtException: ${error.message}`);
+    requestProcessRestart(`uncaughtException: ${error.message}`, { stack: error?.stack ?? null });
   });
 
   process.on('SIGTERM', () => {
@@ -1689,6 +1708,8 @@ const LEVEL_UP_CHANNEL_ID = parseSnowflake(process.env.LEVEL_UP_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_LEVEL_UP_CHANNEL_ID);
 const LOG_CHANNEL_ID = parseSnowflake(process.env.LOG_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_LOG_CHANNEL_ID);
+const BOT_STATUS_CHANNEL_ID = parseSnowflake(process.env.BOT_STATUS_CHANNEL_ID)
+  ?? LOG_CHANNEL_ID;
 const LOG_CATEGORY_CHANNELS = parseLogCategoryChannels(process.env.LOG_CATEGORY_CHANNELS);
 const ADMIN_COMMAND_LOG_CHANNEL_ID = parseSnowflake(process.env.ADMIN_COMMAND_LOG_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_ADMIN_COMMAND_LOG_CHANNEL_ID);
@@ -1934,6 +1955,7 @@ let lastMysqlRejectedOperations = 0;
 let restartScheduled = false;
 let loginTimeoutHandle = null;
 let runtimeState = null;
+let statusNotifier = null;
 const shardReconnectLogState = new Map();
 const shardDisconnectState = new Map();
 const benignShardReconnectState = new Map();
@@ -2410,6 +2432,8 @@ const client = new Client({
   partials: [Partials.Channel, Partials.Message, Partials.GuildMember, Partials.User],
   allowedMentions: { parse: [], users: [], roles: [], repliedUser: false },
 });
+
+statusNotifier = new StatusNotifier(client, { channelId: BOT_STATUS_CHANNEL_ID });
 
 client.on(Events.Error, (error) => {
   console.error(`Discord client error: ${error?.stack ?? error?.message ?? error}`);
@@ -3453,6 +3477,14 @@ client.once(Events.ClientReady, async (readyClient) => {
     console.error(`Nem sikerült beállítani a bot státuszát: ${error.message}`);
   }
   logStartupStatus('success', 'Bot készen áll');
+  runStartupBackground('Rendszerfelügyeleti indulás-értesítés', async () => {
+    const previousSessionSummary = await runtimeState?.getPreviousSessionSummary?.().catch(() => null) ?? null;
+    await statusNotifier?.sendStartupNotice({
+      guildCount: readyClient.guilds.cache.size,
+      commandCount: client.commands.size,
+      previousSessionSummary,
+    });
+  });
 });
 
 client.on(Events.GuildCreate, async (guild) => {
