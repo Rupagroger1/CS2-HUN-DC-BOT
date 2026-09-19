@@ -276,6 +276,7 @@ function getDatabaseRuntimeInfo() {
     queueLimit: MYSQL_QUEUE_LIMIT,
     queueTimeoutMs: MYSQL_QUEUE_TIMEOUT_MS,
     telemetry,
+    poolStats: getMysqlPoolStats(),
   };
 }
 
@@ -1197,6 +1198,42 @@ function isReconnectableMysqlError(error) {
     || message.includes('packets out of order');
 }
 
+// mysql2's own client-side query `timeout` option does NOT cancel the in-flight command on
+// the connection when it fires - it only rejects our promise early (see mysql2's
+// Query#_handleTimeoutError, which never touches Connection#_command/_commands). The
+// connection object still believes it's waiting for that command's response. If we then
+// release() this connection back to the pool as if it were idle, the next borrower's query
+// silently gets queued behind the still-pending "ghost" command instead of executing - it
+// won't run until the original slow query eventually answers, which can itself exceed that
+// borrower's timeout too, compounding into repeated queue-timeout warnings. Such a
+// connection must be destroy()ed (evicted, replaced by the pool) rather than released.
+function isConnectionStateUncertainError(error) {
+  return String(error?.code ?? '').trim().toUpperCase() === 'PROTOCOL_SEQUENCE_TIMEOUT';
+}
+
+function releaseOrDestroyMysqlConnection(connection, error) {
+  if (!connection) {
+    return;
+  }
+  if (isConnectionStateUncertainError(error)) {
+    connection.destroy();
+    return;
+  }
+  connection.release();
+}
+
+function getMysqlPoolStats() {
+  const corePool = mysqlPool?.pool;
+  if (!corePool) {
+    return null;
+  }
+  return {
+    allConnections: corePool._allConnections?.length ?? null,
+    freeConnections: corePool._freeConnections?.length ?? null,
+    connectionQueueLength: corePool._connectionQueue?.length ?? null,
+  };
+}
+
 async function loadMysqlModule() {
   if (!mysqlModule) {
     mysqlModule = require('mysql2/promise');
@@ -1306,20 +1343,20 @@ async function runMysqlWithExecutor(label, callback) {
 
   const releaseSlot = await acquireMysqlOperationSlot(label);
   let connection = null;
+  let settledError = null;
   try {
     const pool = await getMysqlPool();
     connection = await acquireMysqlConnection(pool, label);
     return await callback(connection);
   } catch (error) {
+    settledError = error;
     if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
       markConnectError(error);
       await closeMysqlPool();
     }
     throw error;
   } finally {
-    if (connection) {
-      connection.release();
-    }
+    releaseOrDestroyMysqlConnection(connection, settledError);
     releaseSlot();
   }
 }
@@ -1371,9 +1408,7 @@ async function handleMysqlTransactionControl(sql) {
         markConnectError(error);
         await closeMysqlPool();
       }
-      if (connection) {
-        connection.release();
-      }
+      releaseOrDestroyMysqlConnection(connection, error);
       releaseSlot();
       throw error;
     }
@@ -1461,7 +1496,16 @@ async function executeMysqlQuery(sql, params, mode) {
   } catch (error) {
     if (!activeTransaction && isReconnectableMysqlError(error)) {
       markConnectError(error);
-      await closeMysqlPool();
+      if (isConnectionStateUncertainError(error)) {
+        // Just a client-side query timeout on one connection (already destroy()ed by
+        // runMysqlWithExecutor's finally, not released back in a bad state) - the pool still
+        // has its other, unaffected connections, so a retry just needs a fresh replacement,
+        // not a full pool teardown. Tearing down the whole pool here would also abort every
+        // other operation concurrently using it for a problem that was actually local to one
+        // connection.
+      } else {
+        await closeMysqlPool();
+      }
       const [rowsOrResult] = await runMysqlWithExecutor(`MySQL query retry (${mode})`, runExecutor);
       markQuerySuccess(startedAt);
 

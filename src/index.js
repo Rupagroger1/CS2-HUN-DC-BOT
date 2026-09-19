@@ -661,6 +661,11 @@ function checkMysqlQueuePressure() {
       threshold: MYSQL_WATCHDOG_QUEUED_RESTART_THRESHOLD,
       active: telemetry.activeMysqlOperations ?? null,
       rejected,
+      // Our own app-level slot count vs. the mysql2 pool's *real* connection counts - if these
+      // ever diverge a lot (e.g. active/queued pinned at the limit while poolStats.allConnections
+      // is far below MYSQL_CONNECTION_LIMIT), that proves the pool itself has shrunk rather than
+      // genuine concurrent demand, which points back at connection handling, not capacity.
+      poolStats: info.poolStats ?? null,
     });
     requestProcessRestart(`mysql queue tul magas (${queued}/${MYSQL_WATCHDOG_QUEUED_RESTART_THRESHOLD})`);
     return;
@@ -673,6 +678,7 @@ function checkMysqlQueuePressure() {
       rejectedTotal: rejected,
       queued,
       active: telemetry.activeMysqlOperations ?? null,
+      poolStats: info.poolStats ?? null,
     });
     requestProcessRestart(`mysql queue elutasitas tul sok (${rejectedDelta}/${MYSQL_WATCHDOG_REJECTED_DELTA_RESTART_THRESHOLD})`);
   }

@@ -9,8 +9,15 @@ const { claimProfileLevelNotification, getUserStats } = require('../leveling');
 const { addCredits } = require('./economy');
 
 const DEFAULT_LEVEL_UP_CHANNEL_ID = '1393913569992638525';
-const LEVEL_UP_EMBED_COLOR = 0x10b981;
-const LEVEL_UP_TITLE_EMOJIS = ['🙌', '🎉', '🥳', '🤩', '👏', '💪', '💯'];
+const LEVEL_UP_FOOTER_TEXT = 'Szintlépési rendszer';
+
+const LEVEL_UP_TIERS = [
+  { minLevel: 50, color: 0xf59e0b, name: 'Legenda', emoji: '👑' },
+  { minLevel: 25, color: 0xeab308, name: 'Elit', emoji: '🏆' },
+  { minLevel: 10, color: 0x8b5cf6, name: 'Veterán', emoji: '🏅' },
+  { minLevel: 5, color: 0x3b82f6, name: 'Harcos', emoji: '🥈' },
+  { minLevel: 0, color: 0x10b981, name: 'Újonc', emoji: '🥉' },
+];
 
 function parseSnowflake(rawValue) {
   const trimmed = typeof rawValue === 'string' ? rawValue.trim() : '';
@@ -36,25 +43,9 @@ function formatMinutes(totalMinutes) {
   return `${formatNumber(minutes)} perc`;
 }
 
-function getLevelUpEmbedColor(profileLevel) {
-  if (profileLevel >= 50) {
-    return 0xf59e0b;
-  }
-  if (profileLevel >= 25) {
-    return 0xeab308;
-  }
-  if (profileLevel >= 10) {
-    return 0x8b5cf6;
-  }
-  if (profileLevel >= 5) {
-    return 0x3b82f6;
-  }
-  return LEVEL_UP_EMBED_COLOR;
-}
-
-function getLevelUpTitleEmoji(profileLevel) {
+function getLevelUpTier(profileLevel) {
   const normalizedLevel = Number.isFinite(profileLevel) ? Math.max(0, Math.floor(profileLevel)) : 0;
-  return LEVEL_UP_TITLE_EMOJIS[normalizedLevel % LEVEL_UP_TITLE_EMOJIS.length];
+  return LEVEL_UP_TIERS.find((tier) => normalizedLevel >= tier.minLevel) ?? LEVEL_UP_TIERS[LEVEL_UP_TIERS.length - 1];
 }
 
 async function resolveLevelUpChannel(guild, fallbackChannel) {
@@ -95,6 +86,7 @@ function formatLevelUpRewardDescription(levelUpReward, rewardGranted) {
 }
 
 function buildProfileLevelUpEmbed({
+  guild,
   displayName,
   avatarUrl,
   profileLevel,
@@ -104,42 +96,57 @@ function buildProfileLevelUpEmbed({
   totalMessages,
   voiceMinutes,
 }) {
+  const tier = getLevelUpTier(profileLevel);
+  const guildName = guild?.name ?? 'Counter-Strike 2 Hungary';
+  const guildIconUrl = guild?.iconURL?.({ size: 64 }) ?? undefined;
+
   return new EmbedBuilder()
-    .setColor(getLevelUpEmbedColor(profileLevel))
+    .setColor(tier.color)
     .setAuthor({
       name: displayName,
       iconURL: avatarUrl ?? undefined,
     })
-    .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${getLevelUpTitleEmoji(profileLevel)}`)
+    .setThumbnail(avatarUrl ?? null)
+    .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${tier.emoji}`)
     .setDescription(formatLevelUpRewardDescription(levelUpReward, rewardGranted))
     .addFields(
+      { name: 'Rang', value: tier.name, inline: true },
       { name: 'Kredit egyenleg', value: `${formatNumber(balance)} kredit`, inline: true },
       { name: 'Üzenetek összesen', value: formatNumber(totalMessages), inline: true },
       { name: 'Beszédidő összesen', value: formatMinutes(voiceMinutes), inline: true },
-    );
+    )
+    .setFooter({ text: `${guildName} • ${LEVEL_UP_FOOTER_TEXT}`, iconURL: guildIconUrl })
+    .setTimestamp();
 }
 
 function buildProfileLevelUpDmEmbed({
   guild,
+  avatarUrl,
   profileLevel,
   levelUpReward,
   rewardGranted,
   balance,
 }) {
+  const tier = getLevelUpTier(profileLevel);
+  const guildName = guild?.name ?? 'Counter-Strike 2 Hungary';
   const guildIconUrl = guild?.iconURL?.({ size: 128 }) ?? undefined;
 
   return new EmbedBuilder()
-    .setColor(getLevelUpEmbedColor(profileLevel))
+    .setColor(tier.color)
     .setAuthor({
-      name: guild?.name ?? 'Counter-Strike 2 Hungary',
+      name: guildName,
       iconURL: guildIconUrl,
     })
-    .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${getLevelUpTitleEmoji(profileLevel)}`)
+    .setThumbnail(avatarUrl ?? null)
+    .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${tier.emoji}`)
     .setDescription(formatLevelUpRewardDescription(levelUpReward, rewardGranted))
     .addFields(
+      { name: 'Rang', value: tier.name, inline: true },
       { name: 'Új egyenleg', value: `${formatNumber(balance)} kredit`, inline: true },
-      { name: 'Szerver', value: guild?.name ?? 'Counter-Strike 2 Hungary', inline: true },
-    );
+      { name: 'Szerver', value: guildName, inline: true },
+    )
+    .setFooter({ text: LEVEL_UP_FOOTER_TEXT, iconURL: guildIconUrl })
+    .setTimestamp();
 }
 
 async function sendProfileLevelUpNotification({
@@ -179,6 +186,7 @@ async function sendProfileLevelUpNotification({
   const channel = await resolveLevelUpChannel(guild, fallbackChannel);
 
   const embed = buildProfileLevelUpEmbed({
+    guild,
     displayName,
     avatarUrl,
     profileLevel: safeProfileLevel,
@@ -198,6 +206,7 @@ async function sendProfileLevelUpNotification({
 
   const dmEmbed = buildProfileLevelUpDmEmbed({
     guild,
+    avatarUrl,
     profileLevel: safeProfileLevel,
     levelUpReward,
     rewardGranted,
