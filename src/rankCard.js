@@ -3541,12 +3541,12 @@ async function generateRankCard({
       const trimmedCtx = trimmedCanvas.getContext('2d');
       trimmedCtx.drawImage(canvas, 0, -trimTop);
       finalizeCardCanvas(trimmedCanvas);
-      return trimmedCanvas.toBuffer('image/png');
+      return trimmedCanvas.encode('png');
     }
   }
 
   finalizeCardCanvas(canvas);
-  return canvas.toBuffer('image/png');
+  return canvas.encode('png');
 }
 
 async function generateCreditCard({
@@ -3940,11 +3940,11 @@ async function generateCreditCard({
     const croppedCtx = croppedCanvas.getContext('2d');
     croppedCtx.drawImage(canvas, 0, -offsetY);
     finalizeCardCanvas(croppedCanvas);
-    return croppedCanvas.toBuffer('image/png');
+    return croppedCanvas.encode('png');
   }
 
   finalizeCardCanvas(canvas);
-  return canvas.toBuffer('image/png');
+  return canvas.encode('png');
 }
 
 module.exports = {

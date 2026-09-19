@@ -368,7 +368,7 @@ async function renderWeeklyXpHighlightsImage({
     ctx.fillStyle = '#94a3b8';
     ctx.font = `500 18px ${IMAGE_FONT}`;
     ctx.fillText('A következő heti frissítésnél automatikusan jön az új toplista.', IMAGE_WIDTH / 2, currentY + 98);
-    return canvas.toBuffer('image/png');
+    return canvas.encode('png');
   }
 
   for (let index = 0; index < safeEntries.length; index += 1) {
@@ -479,7 +479,7 @@ async function renderWeeklyXpHighlightsImage({
     currentY += IMAGE_ROW_HEIGHT + IMAGE_ROW_GAP;
   }
 
-  return canvas.toBuffer('image/png');
+  return canvas.encode('png');
 }
 
 class WeeklyXpHighlightsService {

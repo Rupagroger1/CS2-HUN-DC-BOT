@@ -51,24 +51,20 @@ function computeLevelFromXP(totalXp) {
   };
 }
 
+// Single round trip instead of an INSERT..DO NOTHING followed by a separate backfill UPDATE.
+// On a genuinely new row this inserts the snapshot columns already at 0 (matching text_xp/
+// voice_xp's own DEFAULT 0, exactly what the old two-query path used to backfill them to). On
+// an existing row, DO UPDATE SET's COALESCE reads that row's own current text_xp/voice_xp,
+// identical to what the old second UPDATE did - this is called on every XP gain, so cutting it
+// from 2 DB round trips to 1 matters for command/message responsiveness.
 async function ensureUserRow(db, guildId, userId) {
   await db.run(
     `
-      INSERT INTO user_stats (guild_id, user_id)
-      VALUES (?, ?)
-      ON CONFLICT(guild_id, user_id) DO NOTHING
-    `,
-    guildId,
-    userId,
-  );
-
-  await db.run(
-    `
-      UPDATE user_stats
-      SET credit_last_text_snapshot = COALESCE(credit_last_text_snapshot, text_xp),
-          credit_last_voice_snapshot = COALESCE(credit_last_voice_snapshot, voice_xp)
-      WHERE guild_id = ? AND user_id = ?
-        AND (credit_last_text_snapshot IS NULL OR credit_last_voice_snapshot IS NULL)
+      INSERT INTO user_stats (guild_id, user_id, credit_last_text_snapshot, credit_last_voice_snapshot)
+      VALUES (?, ?, 0, 0)
+      ON CONFLICT(guild_id, user_id) DO UPDATE SET
+        credit_last_text_snapshot = COALESCE(credit_last_text_snapshot, text_xp),
+        credit_last_voice_snapshot = COALESCE(credit_last_voice_snapshot, voice_xp)
     `,
     guildId,
     userId,

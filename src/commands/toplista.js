@@ -1369,7 +1369,7 @@ async function renderToplistImage({
   }
 
   ctx.restore();
-  return canvas.toBuffer('image/png');
+  return canvas.encode('png');
 }
 
 function buildEmbedPage(page, entries, hasNext) {
