@@ -1451,6 +1451,21 @@ async function executeMysqlTableInfo(tableName, mode) {
   return rows;
 }
 
+// beginTransaction()/commit()/rollback() are just connection.query('START TRANSACTION'/'COMMIT'/
+// 'ROLLBACK') under the hood (see mysql2/lib/base/connection.js) - called with NO timeout option,
+// unlike every other query in this file. If one ever hangs (a poisoned connection from an earlier
+// in-transaction timeout with a still-pending "ghost" command ahead of it - see
+// isConnectionStateUncertainError's comment - or genuine server-side lock contention with no
+// server-side lock-wait timeout shorter than our patience), the awaiting call never settles, so
+// the surrounding try/finally never runs and the slot + connection leak forever. That matches
+// what the timeline diagnostics actually showed: activeMysqlOperations climbing to the ceiling
+// over ~30-45 minutes with zero 'queued'/'rejected' events recorded along the way - i.e. slots
+// being granted and never freed, not real contention. Issuing these as plain timed queries
+// instead of the untimed convenience methods bounds the wait like every other query here.
+function runMysqlTransactionControlCommand(connection, commandSql) {
+  return connection.query({ sql: commandSql, timeout: MYSQL_QUERY_TIMEOUT_MS });
+}
+
 async function handleMysqlTransactionControl(sql) {
   if (isMysqlBegin(sql)) {
     if (getMysqlTransactionStore()) {
@@ -1462,7 +1477,7 @@ async function handleMysqlTransactionControl(sql) {
     let connection = null;
     try {
       connection = await acquireMysqlConnection(pool, 'MySQL-tranzakció');
-      await connection.beginTransaction();
+      await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
       mysqlTransactionStorage.enterWith({ connection, releaseSlot });
       return { changes: 0, lastID: null };
     } catch (error) {
@@ -1481,14 +1496,14 @@ async function handleMysqlTransactionControl(sql) {
     return { changes: 0, lastID: null };
   }
 
+  let controlError = null;
   try {
-    if (isMysqlCommit(sql)) {
-      await store.connection.commit();
-    } else {
-      await store.connection.rollback();
-    }
+    await runMysqlTransactionControlCommand(store.connection, isMysqlCommit(sql) ? 'COMMIT' : 'ROLLBACK');
+  } catch (error) {
+    controlError = error;
+    throw error;
   } finally {
-    store.connection.release();
+    releaseOrDestroyMysqlConnection(store.connection, controlError);
     if (typeof store.releaseSlot === 'function') {
       store.releaseSlot();
     }
