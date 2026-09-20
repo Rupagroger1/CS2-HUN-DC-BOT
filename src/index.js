@@ -633,6 +633,39 @@ function noteCommandHealthEvent(type, details = {}) {
   }
 }
 
+// Independent of MYSQL_WATCHDOG_RESTART_ON_QUEUE_PRESSURE - this never restarts anything, it
+// just surfaces database.js's forced-expiry backstop (see forciblyExpiredOperations) as its own
+// visible warning the moment it happens, instead of only being discoverable by someone manually
+// pulling telemetry. Each occurrence is itself a diagnostic clue toward the still-unconfirmed
+// root cause, so it needs to be seen even on a run where pressure never gets high enough to
+// trigger a self-restart at all.
+function checkMysqlForcedExpiries() {
+  const info = getDatabaseRuntimeInfo();
+  if (info?.provider !== 'mysql') {
+    return;
+  }
+
+  const telemetry = info.telemetry ?? {};
+  const forciblyExpired = Number(telemetry.forciblyExpiredOperations ?? 0);
+  const delta = Math.max(0, forciblyExpired - lastMysqlForciblyExpiredOperations);
+  lastMysqlForciblyExpiredOperations = forciblyExpired;
+
+  if (delta <= 0) {
+    return;
+  }
+
+  const recentExpiries = (telemetry.recentMysqlEvents ?? [])
+    .filter((event) => event.event === 'forcibly_expired')
+    .slice(-delta);
+
+  runtimeState?.noteIssue('warn', 'mysql_operation_forcibly_expired', `${delta} MySQL muvelet(ek) kenyszeritve felszabaditva - beragadt allapotban voltak a normalis idokorlatokon tul.`, {
+    delta,
+    forciblyExpiredTotal: forciblyExpired,
+    recentExpiries,
+    poolStats: info.poolStats ?? null,
+  });
+}
+
 function checkMysqlQueuePressure() {
   if (!MYSQL_WATCHDOG_RESTART_ON_QUEUE_PRESSURE || restartScheduled) {
     return;
@@ -672,6 +705,7 @@ function checkMysqlQueuePressure() {
       recentMysqlEvents: telemetry.recentMysqlEvents ?? [],
       mysqlPoolRecreations: telemetry.mysqlPoolRecreations ?? 0,
       connectionsDestroyedOnTimeout: telemetry.connectionsDestroyedOnTimeout ?? 0,
+      forciblyExpiredOperations: telemetry.forciblyExpiredOperations ?? 0,
     });
     requestProcessRestart(`mysql queue tul magas (${queued}/${MYSQL_WATCHDOG_QUEUED_RESTART_THRESHOLD})`);
     return;
@@ -688,6 +722,7 @@ function checkMysqlQueuePressure() {
       recentMysqlEvents: telemetry.recentMysqlEvents ?? [],
       mysqlPoolRecreations: telemetry.mysqlPoolRecreations ?? 0,
       connectionsDestroyedOnTimeout: telemetry.connectionsDestroyedOnTimeout ?? 0,
+      forciblyExpiredOperations: telemetry.forciblyExpiredOperations ?? 0,
     });
     requestProcessRestart(`mysql queue elutasitas tul sok (${rejectedDelta}/${MYSQL_WATCHDOG_REJECTED_DELTA_RESTART_THRESHOLD})`);
   }
@@ -795,6 +830,7 @@ function startRuntimeWatchdog(clientInstance) {
       }
     }
 
+    checkMysqlForcedExpiries();
     checkMysqlQueuePressure();
   }, WATCHDOG_INTERVAL_MS);
 
@@ -1981,6 +2017,7 @@ let watchdogDisconnectedSince = null;
 let watchdogDisconnectWarnedAt = 0;
 let lastMemoryWarningAt = 0;
 let lastMysqlRejectedOperations = 0;
+let lastMysqlForciblyExpiredOperations = 0;
 let restartScheduled = false;
 let loginTimeoutHandle = null;
 let runtimeState = null;

@@ -73,10 +73,27 @@ const databaseTelemetry = {
   mysqlPoolRecreations: 0,
   connectionsDestroyedOnTimeout: 0,
   recentMysqlEvents: [],
+  // A confirmed root cause STILL hasn't been found after three targeted fixes (release-vs-
+  // destroy, MYSQL_MAX_IDLE_CONNECTIONS, timed BEGIN/COMMIT/ROLLBACK) each failed to stop the
+  // recurring pileup - activeMysqlOperations still climbs to the ceiling with none of those
+  // fixed mechanisms ever firing (mysqlPoolRecreations/connectionsDestroyedOnTimeout stay 0).
+  // Rather than guess a fourth blind fix, this is a backstop: every granted slot is now tracked
+  // individually with its own age, and anything still held far past what any legitimate
+  // operation could ever need gets forcibly reclaimed and loudly logged - this stops the
+  // self-restart cycle regardless of the exact mechanism, AND the forced-expiry log entries
+  // (label, age, whether it even had a connection yet) are themselves the next diagnostic clue.
+  forciblyExpiredOperations: 0,
 };
 const mysqlOperationQueue = [];
+const activeMysqlOperationRecords = new Map();
+let mysqlOperationRecordSeq = 0;
 const MYSQL_EVENT_TIMELINE_MAX = 60;
 const MYSQL_SLOW_CONNECT_WARN_MS = 1500;
+const MYSQL_STUCK_OPERATION_MS = (() => {
+  const raw = Number.parseInt(process.env.MYSQL_STUCK_OPERATION_MS ?? '90000', 10);
+  return Number.isFinite(raw) ? Math.max(30000, raw) : 90000;
+})();
+const MYSQL_STUCK_SWEEP_INTERVAL_MS = 20_000;
 
 function recordMysqlEvent(event, details = {}) {
   databaseTelemetry.recentMysqlEvents.push({
@@ -147,9 +164,31 @@ function createMysqlQueueTimeoutError(label) {
   return error;
 }
 
-function releaseMysqlOperationSlot() {
-  databaseTelemetry.activeMysqlOperations = Math.max(0, databaseTelemetry.activeMysqlOperations - 1);
+function createMysqlOperationRecord(label) {
+  const id = ++mysqlOperationRecordSeq;
+  activeMysqlOperationRecords.set(id, { id, label, startedAt: Date.now(), connection: null });
+  return id;
+}
 
+// The returned function is what every call site already treats as an opaque "releaseSlot"
+// callback - the .recordId tag riding along on it is only for attachMysqlOperationConnection()
+// and the stuck-operation sweep below, invisible to normal release() call sites.
+function bindMysqlOperationRelease(recordId) {
+  const release = () => releaseMysqlOperationRecord(recordId);
+  release.recordId = recordId;
+  return release;
+}
+
+// Called once a slot-holder actually obtains a real connection, so a forced expiry (below) has
+// something to destroy() instead of only being able to free the accounting.
+function attachMysqlOperationConnection(releaseSlot, connection) {
+  const record = activeMysqlOperationRecords.get(releaseSlot?.recordId);
+  if (record) {
+    record.connection = connection;
+  }
+}
+
+function promoteNextQueuedMysqlOperation() {
   const next = mysqlOperationQueue.shift();
   syncMysqlQueueTelemetry();
   if (!next) {
@@ -160,18 +199,76 @@ function releaseMysqlOperationSlot() {
     clearTimeout(next.timeoutHandle);
   }
   databaseTelemetry.activeMysqlOperations += 1;
+  const nextId = createMysqlOperationRecord(next.label);
   recordMysqlEvent('granted_after_wait', {
     label: next.label,
     waitedMs: Date.now() - next.queuedAt,
     ...currentMysqlLoadSnapshot(),
   });
-  next.resolve(releaseMysqlOperationSlot);
+  next.resolve(bindMysqlOperationRelease(nextId));
+}
+
+function releaseMysqlOperationRecord(recordId) {
+  // Idempotent: a forced expiry (sweepStuckMysqlOperations) may have already reclaimed this
+  // exact slot. If the original, very-late caller's own release still fires afterward, this
+  // must be a safe no-op rather than double-releasing a slot that's already been handed to
+  // someone else.
+  if (!activeMysqlOperationRecords.delete(recordId)) {
+    return;
+  }
+  databaseTelemetry.activeMysqlOperations = Math.max(0, databaseTelemetry.activeMysqlOperations - 1);
+  promoteNextQueuedMysqlOperation();
+}
+
+// Backstop for a leak whose exact mechanism is still unconfirmed: three targeted fixes at the
+// likely mechanisms (see the databaseTelemetry.forciblyExpiredOperations comment above) each
+// failed to stop activeMysqlOperations climbing to the ceiling over ~30-45 minutes. No single
+// legitimate operation can validly hold a slot this long - a non-transactional query is bounded
+// by MYSQL_ACQUIRE_TIMEOUT_MS + MYSQL_QUERY_TIMEOUT_MS (~30s total), and a transaction is meant
+// to respect MYSQL_TRANSACTION_TIMEOUT_MS (60s) even though nothing previously enforced that.
+// Anything older than that is proven-stuck, not just slow, so reclaiming it here can't cut off
+// real in-progress work - only work that our own timeouts should already have ended.
+function stuckMysqlOperationThreshold(label) {
+  return label === 'MySQL-tranzakció' ? MYSQL_TRANSACTION_TIMEOUT_MS : MYSQL_STUCK_OPERATION_MS;
+}
+
+function sweepStuckMysqlOperations() {
+  const now = Date.now();
+  for (const record of [...activeMysqlOperationRecords.values()]) {
+    const ageMs = now - record.startedAt;
+    if (ageMs < stuckMysqlOperationThreshold(record.label)) {
+      continue;
+    }
+
+    databaseTelemetry.forciblyExpiredOperations += 1;
+    recordMysqlEvent('forcibly_expired', {
+      label: record.label,
+      ageMs,
+      hadConnection: Boolean(record.connection),
+      ...currentMysqlLoadSnapshot(),
+    });
+
+    if (record.connection) {
+      try {
+        record.connection.destroy();
+      } catch {
+        // best effort - already in a last-resort cleanup path
+      }
+    }
+    releaseMysqlOperationRecord(record.id);
+  }
+}
+
+const mysqlStuckOperationSweepTimer = setInterval(sweepStuckMysqlOperations, MYSQL_STUCK_SWEEP_INTERVAL_MS);
+if (typeof mysqlStuckOperationSweepTimer.unref === 'function') {
+  mysqlStuckOperationSweepTimer.unref();
 }
 
 function acquireMysqlOperationSlot(label = 'MySQL muvelet') {
   if (databaseTelemetry.activeMysqlOperations < MYSQL_CONNECTION_LIMIT) {
     databaseTelemetry.activeMysqlOperations += 1;
-    return Promise.resolve(releaseMysqlOperationSlot);
+    const id = createMysqlOperationRecord(label);
+    return Promise.resolve(bindMysqlOperationRelease(id));
   }
 
   if (mysqlOperationQueue.length >= MYSQL_QUEUE_LIMIT) {
@@ -1416,6 +1513,7 @@ async function runMysqlWithExecutor(label, callback) {
   try {
     const pool = await getMysqlPool();
     connection = await acquireMysqlConnection(pool, label);
+    attachMysqlOperationConnection(releaseSlot, connection);
     return await callback(connection);
   } catch (error) {
     settledError = error;
@@ -1484,6 +1582,7 @@ async function handleMysqlTransactionControl(sql) {
     let connection = null;
     try {
       connection = await acquireMysqlConnection(pool, 'MySQL-tranzakció');
+      attachMysqlOperationConnection(releaseSlot, connection);
       await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
       mysqlTransactionStorage.enterWith({ connection, releaseSlot });
       return { changes: 0, lastID: null };
