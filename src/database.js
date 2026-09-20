@@ -1618,6 +1618,108 @@ function runMysqlTransactionControlCommand(connection, commandSql) {
   return connection.query({ sql: commandSql, timeout: MYSQL_QUERY_TIMEOUT_MS });
 }
 
+// THE ACTUAL ROOT CAUSE, confirmed by direct reproduction outside this codebase: every
+// transaction here was built on mysqlTransactionStorage.enterWith(), called from deep inside
+// handleMysqlTransactionControl's BEGIN branch - itself only reached via a separately AWAITED
+// "await db.run('BEGIN')" call from the application. AsyncLocalStorage's enterWith() only
+// affects "the remainder of the current synchronous execution and following asynchronous calls
+// FROM THAT POINT" - it does NOT retroactively reach a caller that is already suspended
+// awaiting the function that will eventually call it. A minimal, isolated reproduction (plain
+// enterWith() inside an awaited nested async function, checked immediately after in the
+// caller) confirmed the caller's continuation reliably reverts to whatever context was ambient
+// BEFORE the nested call - never the value enterWith() just set - on Node 22. This means every
+// "transaction" body's own queries, and its own COMMIT/ROLLBACK, were never actually seeing the
+// BEGIN'd connection: they silently ran on separate, auto-committed connections instead (this
+// is WHY no data corruption was ever observed - each query still succeeded on its own, just
+// non-atomically), while the original BEGIN'd connection sat untouched until forcibly reclaimed.
+// The fix is withMysqlTransaction() below, which uses AsyncLocalStorage.run() instead - .run()
+// correctly scopes its store to the ENTIRE dynamic extent of the callback passed to it
+// (proven by the same reproduction), because the callback runs *inside* the .run() call rather
+// than the caller being suspended on a separately-awaited call that sets the context too late.
+async function withMysqlTransaction(label, callback) {
+  if (getMysqlTransactionStore()) {
+    throw new Error('Beágyazott MySQL-tranzakció nem támogatott.');
+  }
+
+  const releaseSlot = await acquireMysqlOperationSlot(label);
+  const pool = await getMysqlPool();
+  let connection = null;
+  try {
+    connection = await acquireMysqlConnection(pool, label);
+    attachMysqlOperationConnection(releaseSlot, connection);
+    touchMysqlTransactionStep(releaseSlot.recordId, 'START TRANSACTION', 'start');
+    await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
+    touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
+  } catch (error) {
+    if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
+      markConnectError(error);
+      await closeMysqlPool(`acquire_timeout:${label}`);
+    }
+    releaseOrDestroyMysqlConnection(connection, error);
+    releaseSlot();
+    throw error;
+  }
+
+  const store = { connection, releaseSlot, poisoned: false };
+  openMysqlTransactions += 1;
+  let finalError = null;
+
+  try {
+    const result = await mysqlTransactionStorage.run(store, () => callback());
+    if (store.poisoned) {
+      throw Object.assign(
+        new Error('MySQL-tranzakció kapcsolata bizonytalan állapotú egy korábbi lekérdezés-időtúllépés miatt, kényszerített zárás.'),
+        { code: 'PROTOCOL_SEQUENCE_TIMEOUT' },
+      );
+    }
+    touchMysqlTransactionStep(releaseSlot.recordId, 'COMMIT', 'start');
+    await runMysqlTransactionControlCommand(connection, 'COMMIT');
+    touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
+    return result;
+  } catch (error) {
+    finalError = error;
+    if (!store.poisoned) {
+      try {
+        touchMysqlTransactionStep(releaseSlot.recordId, 'ROLLBACK', 'start');
+        await runMysqlTransactionControlCommand(connection, 'ROLLBACK');
+        touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
+      } catch {
+        // The rollback itself failing leaves the connection equally uncertain - destroy()
+        // below the same as any other poisoned case, but surface the ORIGINAL error, not this
+        // secondary one, to the caller.
+        store.poisoned = true;
+      }
+    }
+    throw error;
+  } finally {
+    releaseOrDestroyMysqlConnection(connection, store.poisoned ? { code: 'PROTOCOL_SEQUENCE_TIMEOUT' } : finalError);
+    releaseSlot();
+    openMysqlTransactions = Math.max(0, openMysqlTransactions - 1);
+  }
+}
+
+// Provider-agnostic entry point application code should use for anything that needs multiple
+// statements to commit or roll back together - see the withMysqlTransaction comment for why
+// the old "await db.run('BEGIN')" + later independent db.run() calls pattern never actually
+// worked for the MySQL provider. SQLite never had this problem (single in-memory handle, no
+// pooling/AsyncLocalStorage involved), so it keeps the simple sequential form.
+async function withTransaction(label, callback) {
+  if (DATABASE_PROVIDER === 'mysql') {
+    return withMysqlTransaction(label, callback);
+  }
+
+  const db = await initDatabase();
+  await db.run('BEGIN');
+  try {
+    const result = await callback();
+    await db.run('COMMIT');
+    return result;
+  } catch (error) {
+    await db.run('ROLLBACK').catch(() => {});
+    throw error;
+  }
+}
+
 async function handleMysqlTransactionControl(sql) {
   if (isMysqlBegin(sql)) {
     if (getMysqlTransactionStore()) {
@@ -2174,4 +2276,5 @@ module.exports = {
   getTrackedDatabaseEntries,
   initDatabase,
   setJsonState,
+  withTransaction,
 };

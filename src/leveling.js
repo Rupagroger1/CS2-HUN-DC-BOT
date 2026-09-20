@@ -1,4 +1,4 @@
-const { initDatabase, getJsonState, setJsonState } = require('./database');
+const { initDatabase, getJsonState, setJsonState, withTransaction } = require('./database');
 const { calculateProfileXP, computeProfileLevel } = require('./progression');
 
 const XP_TYPES = {
@@ -300,8 +300,7 @@ async function applyVoiceExperienceBatch(guildId, awards) {
   const db = await initDatabase();
   const results = new Map();
   const entries = [...normalizedAwards.values()];
-  await db.run('BEGIN');
-  try {
+  await withTransaction('Voice XP batch', async () => {
     for (let offset = 0; offset < entries.length; offset += VOICE_XP_BATCH_SIZE) {
       const chunk = entries.slice(offset, offset + VOICE_XP_BATCH_SIZE);
       const valuePlaceholders = chunk.map(() => '(?, ?, 0, 0)').join(', ');
@@ -414,11 +413,7 @@ async function applyVoiceExperienceBatch(guildId, awards) {
         results.set(update.userId, update.result);
       }
     }
-    await db.run('COMMIT');
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  });
 
   return results;
 }
@@ -932,8 +927,7 @@ async function sanitizeVoiceProgressSinceGlobalReset(guildId) {
   }
 
   const sanitizedUsers = [];
-  await db.run('BEGIN');
-  try {
+  await withTransaction('Voice progress sanitize', async () => {
     for (const row of candidates) {
       const nextProfileXp = calculateProfileXP(row.textXP ?? 0, 0);
       const nextProfileLevel = computeProfileLevel(nextProfileXp).level;
@@ -966,12 +960,7 @@ async function sanitizeVoiceProgressSinceGlobalReset(guildId) {
         nextProfileLevel,
       });
     }
-
-    await db.run('COMMIT');
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  });
 
   return {
     checked: true,
