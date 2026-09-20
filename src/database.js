@@ -65,8 +65,40 @@ const databaseTelemetry = {
   serverThreadsConnectedAtProbe: null,
   serverLimitsProbedAt: null,
   accountMaxUserConnections: null,
+  // Two rounds of fixes (release()->destroy() on timeout, then MYSQL_MAX_IDLE_CONNECTIONS 0->8)
+  // both failed to stop the recurring mysql_rejected_pressure_restart - the final-snapshot
+  // poolStats alone wasn't enough to tell WHY. These give a timeline building up TO a crash
+  // instead of just the last instant, and two counters for mechanisms that were only ever
+  // theorized about, never actually measured.
+  mysqlPoolRecreations: 0,
+  connectionsDestroyedOnTimeout: 0,
+  recentMysqlEvents: [],
 };
 const mysqlOperationQueue = [];
+const MYSQL_EVENT_TIMELINE_MAX = 60;
+const MYSQL_SLOW_CONNECT_WARN_MS = 1500;
+
+function recordMysqlEvent(event, details = {}) {
+  databaseTelemetry.recentMysqlEvents.push({
+    timestamp: new Date().toISOString(),
+    event,
+    ...details,
+  });
+  if (databaseTelemetry.recentMysqlEvents.length > MYSQL_EVENT_TIMELINE_MAX) {
+    databaseTelemetry.recentMysqlEvents.splice(
+      0,
+      databaseTelemetry.recentMysqlEvents.length - MYSQL_EVENT_TIMELINE_MAX,
+    );
+  }
+}
+
+function currentMysqlLoadSnapshot() {
+  return {
+    active: databaseTelemetry.activeMysqlOperations,
+    queued: databaseTelemetry.queuedMysqlOperations,
+    poolStats: getMysqlPoolStats(),
+  };
+}
 
 function markConnectSuccess() {
   databaseTelemetry.lastConnectAt = new Date().toISOString();
@@ -128,6 +160,11 @@ function releaseMysqlOperationSlot() {
     clearTimeout(next.timeoutHandle);
   }
   databaseTelemetry.activeMysqlOperations += 1;
+  recordMysqlEvent('granted_after_wait', {
+    label: next.label,
+    waitedMs: Date.now() - next.queuedAt,
+    ...currentMysqlLoadSnapshot(),
+  });
   next.resolve(releaseMysqlOperationSlot);
 }
 
@@ -139,14 +176,19 @@ function acquireMysqlOperationSlot(label = 'MySQL muvelet') {
 
   if (mysqlOperationQueue.length >= MYSQL_QUEUE_LIMIT) {
     databaseTelemetry.rejectedMysqlOperations += 1;
+    recordMysqlEvent('queue_full_rejected', { label, ...currentMysqlLoadSnapshot() });
     return Promise.reject(createMysqlQueueError(label));
   }
+
+  recordMysqlEvent('queued', { label, ...currentMysqlLoadSnapshot() });
 
   return new Promise((resolve, reject) => {
     const entry = {
       resolve,
       reject,
       timeoutHandle: null,
+      label,
+      queuedAt: Date.now(),
     };
     entry.timeoutHandle = setTimeout(() => {
       const index = mysqlOperationQueue.indexOf(entry);
@@ -155,6 +197,11 @@ function acquireMysqlOperationSlot(label = 'MySQL muvelet') {
         syncMysqlQueueTelemetry();
       }
       databaseTelemetry.rejectedMysqlOperations += 1;
+      recordMysqlEvent('rejected', {
+        label,
+        waitedMs: Date.now() - entry.queuedAt,
+        ...currentMysqlLoadSnapshot(),
+      });
       reject(createMysqlQueueTimeoutError(label));
     }, MYSQL_QUEUE_TIMEOUT_MS);
     mysqlOperationQueue.push(entry);
@@ -1216,6 +1263,8 @@ function releaseOrDestroyMysqlConnection(connection, error) {
     return;
   }
   if (isConnectionStateUncertainError(error)) {
+    databaseTelemetry.connectionsDestroyedOnTimeout += 1;
+    recordMysqlEvent('connection_destroyed_on_timeout', currentMysqlLoadSnapshot());
     connection.destroy();
     return;
   }
@@ -1241,13 +1290,16 @@ async function loadMysqlModule() {
   return mysqlModule;
 }
 
-async function closeMysqlPool() {
+async function closeMysqlPool(reason = 'unknown') {
   if (!mysqlPool) {
     return;
   }
 
   const poolToClose = mysqlPool;
+  const statsBeforeClose = getMysqlPoolStats();
   mysqlPool = null;
+  databaseTelemetry.mysqlPoolRecreations += 1;
+  recordMysqlEvent('pool_recreated', { reason, poolStatsBeforeClose: statsBeforeClose });
   await poolToClose.end().catch(() => {});
 }
 
@@ -1310,6 +1362,7 @@ function createMysqlAcquireTimeoutError(label) {
 async function acquireMysqlConnection(pool, label) {
   let settled = false;
   let timeoutHandle;
+  const startedAt = Date.now();
 
   const connectionPromise = pool.getConnection().then((connection) => {
     if (settled) {
@@ -1321,7 +1374,7 @@ async function acquireMysqlConnection(pool, label) {
   });
 
   try {
-    return await Promise.race([
+    const connection = await Promise.race([
       connectionPromise,
       new Promise((_resolve, reject) => {
         timeoutHandle = setTimeout(() => {
@@ -1329,6 +1382,15 @@ async function acquireMysqlConnection(pool, label) {
         }, MYSQL_ACQUIRE_TIMEOUT_MS);
       }),
     ]);
+    const acquireDurationMs = Date.now() - startedAt;
+    if (acquireDurationMs >= MYSQL_SLOW_CONNECT_WARN_MS) {
+      // Distinguishes "not enough real connections" from "real connections exist but take a
+      // long time to establish/reuse" - the poolStats snapshot alone never showed this, since
+      // by the time a rejection triggers a snapshot, a slow-but-eventually-successful connect
+      // has already finished and looks the same as a fast one.
+      recordMysqlEvent('slow_connection_acquire', { label, acquireDurationMs, ...currentMysqlLoadSnapshot() });
+    }
+    return connection;
   } finally {
     settled = true;
     clearTimeout(timeoutHandle);
@@ -1352,7 +1414,7 @@ async function runMysqlWithExecutor(label, callback) {
     settledError = error;
     if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
       markConnectError(error);
-      await closeMysqlPool();
+      await closeMysqlPool(`acquire_timeout:${label}`);
     }
     throw error;
   } finally {
@@ -1406,7 +1468,7 @@ async function handleMysqlTransactionControl(sql) {
     } catch (error) {
       if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
         markConnectError(error);
-        await closeMysqlPool();
+        await closeMysqlPool('acquire_timeout:MySQL-tranzakcio');
       }
       releaseOrDestroyMysqlConnection(connection, error);
       releaseSlot();
@@ -1504,7 +1566,7 @@ async function executeMysqlQuery(sql, params, mode) {
         // other operation concurrently using it for a problem that was actually local to one
         // connection.
       } else {
-        await closeMysqlPool();
+        await closeMysqlPool(`reconnectable_error:${error?.code ?? 'unknown'}`);
       }
       const [rowsOrResult] = await runMysqlWithExecutor(`MySQL query retry (${mode})`, runExecutor);
       markQuerySuccess(startedAt);
@@ -1870,7 +1932,7 @@ async function initDatabase() {
       mysqlInitPromise = initMysqlDatabase()
         .catch(async (error) => {
           dbInstance = null;
-          await closeMysqlPool();
+          await closeMysqlPool('init_failed');
           throw error;
         })
         .finally(() => {
