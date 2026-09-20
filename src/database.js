@@ -166,7 +166,18 @@ function createMysqlQueueTimeoutError(label) {
 
 function createMysqlOperationRecord(label) {
   const id = ++mysqlOperationRecordSeq;
-  activeMysqlOperationRecords.set(id, { id, label, startedAt: Date.now(), connection: null });
+  activeMysqlOperationRecords.set(id, {
+    id,
+    label,
+    startedAt: Date.now(),
+    connection: null,
+    // Populated by touchMysqlTransactionStep() for transaction-scoped operations only, so a
+    // forced expiry can tell "one query has been running the whole time" (a real hang) apart
+    // from "many queries each completed fine, the total just added up" (a slow batch).
+    currentStepSql: null,
+    currentStepStartedAt: null,
+    completedSteps: 0,
+  });
   return id;
 }
 
@@ -185,6 +196,26 @@ function attachMysqlOperationConnection(releaseSlot, connection) {
   const record = activeMysqlOperationRecords.get(releaseSlot?.recordId);
   if (record) {
     record.connection = connection;
+  }
+}
+
+// A transaction's tracked "age" only ever showed the whole BEGIN..COMMIT span - once it's
+// stuck, that alone can't distinguish "still on its very first query" (a genuine single-query
+// hang) from "already ran a dozen queries fine, just cumulatively over budget" (a slow batch,
+// not a hang). Called before/after every query that runs inside an active transaction so a
+// forced expiry can report exactly which of those it is.
+function touchMysqlTransactionStep(recordId, sqlSnippet, phase) {
+  const record = activeMysqlOperationRecords.get(recordId);
+  if (!record) {
+    return;
+  }
+  if (phase === 'start') {
+    record.currentStepSql = sqlSnippet;
+    record.currentStepStartedAt = Date.now();
+  } else {
+    record.completedSteps = (record.completedSteps ?? 0) + 1;
+    record.currentStepSql = null;
+    record.currentStepStartedAt = null;
   }
 }
 
@@ -245,6 +276,15 @@ function sweepStuckMysqlOperations() {
       label: record.label,
       ageMs,
       hadConnection: Boolean(record.connection),
+      // completedSteps>0 with currentStepSql set means several queries ran fine and only the
+      // LAST one is actually stuck (age of that one = now - currentStepStartedAt, much smaller
+      // than the full ageMs) - a real single-query hang. completedSteps==0 with the same
+      // currentStepSql held since near the start means the very first query never returned.
+      // currentStepSql===null with completedSteps>0 means every individual query completed and
+      // the cumulative total simply ran past the threshold - not a hang at all, a slow batch.
+      completedSteps: record.completedSteps,
+      currentStepSql: record.currentStepSql,
+      currentStepAgeMs: record.currentStepStartedAt ? now - record.currentStepStartedAt : null,
       ...currentMysqlLoadSnapshot(),
     });
 
@@ -1583,7 +1623,9 @@ async function handleMysqlTransactionControl(sql) {
     try {
       connection = await acquireMysqlConnection(pool, 'MySQL-tranzakció');
       attachMysqlOperationConnection(releaseSlot, connection);
+      touchMysqlTransactionStep(releaseSlot.recordId, 'START TRANSACTION', 'start');
       await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
+      touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
       mysqlTransactionStorage.enterWith({ connection, releaseSlot, poisoned: false });
       return { changes: 0, lastID: null };
     } catch (error) {
@@ -1621,7 +1663,10 @@ async function handleMysqlTransactionControl(sql) {
         { code: 'PROTOCOL_SEQUENCE_TIMEOUT' },
       );
     }
-    await runMysqlTransactionControlCommand(store.connection, isMysqlCommit(sql) ? 'COMMIT' : 'ROLLBACK');
+    const controlSql = isMysqlCommit(sql) ? 'COMMIT' : 'ROLLBACK';
+    touchMysqlTransactionStep(store.releaseSlot?.recordId, controlSql, 'start');
+    await runMysqlTransactionControlCommand(store.connection, controlSql);
+    touchMysqlTransactionStep(store.releaseSlot?.recordId, null, 'done');
   } catch (error) {
     controlError = error;
     throw error;
@@ -1676,9 +1721,15 @@ async function executeMysqlQuery(sql, params, mode) {
   });
 
   try {
-    const [rowsOrResult] = activeTransaction?.connection
-      ? await runExecutor(activeTransaction.connection)
-      : await runMysqlWithExecutor(`MySQL query (${mode})`, runExecutor);
+    let rowsOrResult;
+    if (activeTransaction?.connection) {
+      const recordId = activeTransaction.releaseSlot?.recordId;
+      touchMysqlTransactionStep(recordId, transformedSql.slice(0, 120), 'start');
+      [rowsOrResult] = await runExecutor(activeTransaction.connection);
+      touchMysqlTransactionStep(recordId, null, 'done');
+    } else {
+      [rowsOrResult] = await runMysqlWithExecutor(`MySQL query (${mode})`, runExecutor);
+    }
     markQuerySuccess(startedAt);
 
     if (mode === 'run') {
