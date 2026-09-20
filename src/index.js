@@ -666,6 +666,12 @@ function checkMysqlQueuePressure() {
       // is far below MYSQL_CONNECTION_LIMIT), that proves the pool itself has shrunk rather than
       // genuine concurrent demand, which points back at connection handling, not capacity.
       poolStats: info.poolStats ?? null,
+      // This whole in-memory timeline resets on the very next restart - persisting it into the
+      // issue itself (history.issues survives restarts) is the only way to still have it to
+      // look at afterward, instead of it vanishing the instant this crash's own restart happens.
+      recentMysqlEvents: telemetry.recentMysqlEvents ?? [],
+      mysqlPoolRecreations: telemetry.mysqlPoolRecreations ?? 0,
+      connectionsDestroyedOnTimeout: telemetry.connectionsDestroyedOnTimeout ?? 0,
     });
     requestProcessRestart(`mysql queue tul magas (${queued}/${MYSQL_WATCHDOG_QUEUED_RESTART_THRESHOLD})`);
     return;
@@ -679,6 +685,9 @@ function checkMysqlQueuePressure() {
       queued,
       active: telemetry.activeMysqlOperations ?? null,
       poolStats: info.poolStats ?? null,
+      recentMysqlEvents: telemetry.recentMysqlEvents ?? [],
+      mysqlPoolRecreations: telemetry.mysqlPoolRecreations ?? 0,
+      connectionsDestroyedOnTimeout: telemetry.connectionsDestroyedOnTimeout ?? 0,
     });
     requestProcessRestart(`mysql queue elutasitas tul sok (${rejectedDelta}/${MYSQL_WATCHDOG_REJECTED_DELTA_RESTART_THRESHOLD})`);
   }
@@ -1946,6 +1955,22 @@ const COMMAND_INPUT_MAX_LEN = Number.parseInt(process.env.COMMAND_INPUT_MAX_LEN 
 const COMMAND_INPUT_MAX_MARKS = Number.parseInt(process.env.COMMAND_INPUT_MAX_MARKS ?? '32', 10);
 
 const lastMessageContent = new Map();
+// A burst of rapid messages from the same user across many channels used to fire one
+// independent recordMessageActivity/tryClaimTextXpCooldown/addExperience sequence PER message,
+// all concurrently (handleTextMessage is fire-and-forget from the message handler) - all of
+// them hitting the SAME user_stats row. MySQL serializes concurrent writers to one row at the
+// row-lock level regardless of how many connections/slots we have, so a burst like this queues
+// up server-side and can cascade into the 15s/30s client timeouts seen as
+// "VoiceTracker tick error"/"message_xp_handler" warnings clustering together, independent of
+// pool size or connection reuse settings. Routing this through one FIFO queue (same pattern as
+// voiceTracker.js's queueVoiceXpTask) makes concurrent messages from any number of users process
+// one at a time instead of bursting against each other.
+let messageXpTaskQueue = Promise.resolve();
+function queueMessageXpTask(task) {
+  const next = messageXpTaskQueue.catch(() => {}).then(task);
+  messageXpTaskQueue = next.catch(() => {});
+  return next;
+}
 const suspensionTimers = new Map();
 let suspensionSweepHandle = null;
 let suspensionSweepRunning = false;
@@ -3174,7 +3199,6 @@ async function handleTextMessage(message) {
     lastMessageContent.delete(lastContentKey);
   }
 
-  await recordMessageActivity(guildId, userId, message.channelId, now);
   if (normalizedContent.length > 0) {
     lastMessageContent.set(lastContentKey, {
       content: normalizedContent,
@@ -3185,20 +3209,29 @@ async function handleTextMessage(message) {
   const minNormalizedLength = Number.isFinite(TEXT_MIN_NORMALIZED_LENGTH)
     ? Math.max(1, TEXT_MIN_NORMALIZED_LENGTH)
     : 8;
-  if (normalizedContent.length < minNormalizedLength) {
+
+  const result = await queueMessageXpTask(async () => {
+    await recordMessageActivity(guildId, userId, message.channelId, now);
+
+    if (normalizedContent.length < minNormalizedLength) {
+      return null;
+    }
+
+    const cooldownClaimed = await tryClaimTextXpCooldown(guildId, userId, now, TEXT_COOLDOWN_MS);
+    if (!cooldownClaimed) {
+      return null;
+    }
+
+    const baseXp = getRandomInt(TEXT_XP_MIN, TEXT_XP_MAX);
+    const channelMultiplier = getChannelMultiplier(TEXT_CHANNEL_MULTIPLIERS, message.channelId);
+    const xpGain = Math.max(TEXT_XP_MIN, Math.round(baseXp * channelMultiplier));
+
+    return addExperience(guildId, userId, xpGain, XP_TYPES.TEXT);
+  });
+
+  if (!result) {
     return;
   }
-
-  const cooldownClaimed = await tryClaimTextXpCooldown(guildId, userId, now, TEXT_COOLDOWN_MS);
-  if (!cooldownClaimed) {
-    return;
-  }
-
-  const baseXp = getRandomInt(TEXT_XP_MIN, TEXT_XP_MAX);
-  const channelMultiplier = getChannelMultiplier(TEXT_CHANNEL_MULTIPLIERS, message.channelId);
-  const xpGain = Math.max(TEXT_XP_MIN, Math.round(baseXp * channelMultiplier));
-
-  const result = await addExperience(guildId, userId, xpGain, XP_TYPES.TEXT);
 
   if (result.profileLeveledUp) {
     await sendProfileLevelUpNotification({
