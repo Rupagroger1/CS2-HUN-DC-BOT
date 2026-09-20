@@ -4001,5 +4001,6 @@ module.exports = {
   generateCreditCard,
   getThemeById,
   renderThemePreviewBuffer,
+  DEFAULT_THEME_ID: DEFAULT_BACKGROUND_THEME.id,
 };
 

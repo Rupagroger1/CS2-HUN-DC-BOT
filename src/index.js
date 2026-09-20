@@ -58,7 +58,6 @@ const TempVoiceManager = require('./tempVoiceManager');
 const Cs2NewsService = require('./services/cs2NewsService');
 const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
-const { ShopService } = require('./services/shopService');
 const { ensureVipReward } = require('./services/vipReward');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
 const InviteTracker = require('./services/inviteTracker');
@@ -1449,7 +1448,6 @@ function registerProcessGuards() {
   process.on('SIGTERM', () => {
     stopRuntimeWatchdog();
     databaseBackupService?.stop?.();
-    shopService?.stop?.();
     runtimeState?.stop('SIGTERM');
     void flushDatabase().catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
@@ -1459,7 +1457,6 @@ function registerProcessGuards() {
   process.on('SIGINT', () => {
     stopRuntimeWatchdog();
     databaseBackupService?.stop?.();
-    shopService?.stop?.();
     runtimeState?.stop('SIGINT');
     void flushDatabase().catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
@@ -1468,7 +1465,6 @@ function registerProcessGuards() {
 
   process.on('beforeExit', () => {
     databaseBackupService?.stop?.();
-    shopService?.stop?.();
     runtimeState?.stop('beforeExit');
     void flushDatabase().catch((error) => {
       console.error(`Adatbázis flush sikertelen kilépés előtt: ${error.message}`);
@@ -2700,10 +2696,6 @@ const crateService = new CrateService({
   configPath: CRATE_CONFIG_PATH,
 });
 client.crateService = crateService;
-const shopService = new ShopService({
-  client,
-});
-client.shopService = shopService;
 const creditAllocator = new CreditAllocator({
   guildId: process.env.GUILD_ID ?? null,
   poolPerHour: CREDIT_POOL_PER_HOUR,
@@ -3518,7 +3510,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
   runStartupBackground('CS2 hírolvasó', () => cs2NewsService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
-  runStartupBackground('Shop rendszer', () => shopService.init());
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
   if (DATABASE_BACKUP_ENABLED) {

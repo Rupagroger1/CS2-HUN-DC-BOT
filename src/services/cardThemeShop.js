@@ -1,5 +1,13 @@
 const { initDatabase } = require('../database');
-const { ShopError } = require('./shopService');
+
+class ShopError extends Error {
+  constructor(message, code = 'shop_error', details = null) {
+    super(message);
+    this.name = 'ShopError';
+    this.code = code;
+    this.details = details ?? null;
+  }
+}
 
 const ITEM_PREFIX = 'card-theme:';
 
