@@ -87,6 +87,9 @@ const databaseTelemetry = {
 const mysqlOperationQueue = [];
 const activeMysqlOperationRecords = new Map();
 let mysqlOperationRecordSeq = 0;
+// Purely a diagnostic tripwire for whether AsyncLocalStorage context is reaching COMMIT/ROLLBACK
+// calls at all - see the comment where this is read, in handleMysqlTransactionControl.
+let openMysqlTransactions = 0;
 const MYSQL_EVENT_TIMELINE_MAX = 60;
 const MYSQL_SLOW_CONNECT_WARN_MS = 1500;
 const MYSQL_STUCK_OPERATION_MS = (() => {
@@ -113,6 +116,7 @@ function currentMysqlLoadSnapshot() {
   return {
     active: databaseTelemetry.activeMysqlOperations,
     queued: databaseTelemetry.queuedMysqlOperations,
+    openMysqlTransactions,
     poolStats: getMysqlPoolStats(),
   };
 }
@@ -294,6 +298,9 @@ function sweepStuckMysqlOperations() {
       } catch {
         // best effort - already in a last-resort cleanup path
       }
+    }
+    if (record.label === 'MySQL-tranzakció') {
+      openMysqlTransactions = Math.max(0, openMysqlTransactions - 1);
     }
     releaseMysqlOperationRecord(record.id);
   }
@@ -1627,6 +1634,7 @@ async function handleMysqlTransactionControl(sql) {
       await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
       touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
       mysqlTransactionStorage.enterWith({ connection, releaseSlot, poisoned: false });
+      openMysqlTransactions += 1;
       return { changes: 0, lastID: null };
     } catch (error) {
       if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
@@ -1641,6 +1649,15 @@ async function handleMysqlTransactionControl(sql) {
 
   const store = getMysqlTransactionStore();
   if (!store?.connection) {
+    // If this fires while a transaction is genuinely still open elsewhere (openMysqlTransactions
+    // > 0), it proves AsyncLocalStorage's context isn't reaching this specific call - the
+    // BEGIN'd transaction becomes permanently invisible to its own COMMIT/ROLLBACK, which then
+    // silently no-ops here instead of ever releasing that transaction's slot+connection. That
+    // would explain the forced-expiry evidence directly: completedSteps stuck at 1 (only BEGIN
+    // ever touched that record) with nothing after it, forever, on every occurrence so far.
+    if (openMysqlTransactions > 0) {
+      recordMysqlEvent('commit_or_rollback_no_context', { sql, openMysqlTransactions });
+    }
     return { changes: 0, lastID: null };
   }
 
@@ -1676,6 +1693,7 @@ async function handleMysqlTransactionControl(sql) {
       store.releaseSlot();
     }
     mysqlTransactionStorage.enterWith(null);
+    openMysqlTransactions = Math.max(0, openMysqlTransactions - 1);
   }
 
   return { changes: 0, lastID: null };
