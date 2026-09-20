@@ -1584,7 +1584,7 @@ async function handleMysqlTransactionControl(sql) {
       connection = await acquireMysqlConnection(pool, 'MySQL-tranzakció');
       attachMysqlOperationConnection(releaseSlot, connection);
       await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
-      mysqlTransactionStorage.enterWith({ connection, releaseSlot });
+      mysqlTransactionStorage.enterWith({ connection, releaseSlot, poisoned: false });
       return { changes: 0, lastID: null };
     } catch (error) {
       if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
@@ -1604,6 +1604,23 @@ async function handleMysqlTransactionControl(sql) {
 
   let controlError = null;
   try {
+    if (store.poisoned) {
+      // An earlier query inside this same transaction already hit a client-side timeout on
+      // this connection - it left a "ghost" command mysql2 is still waiting on a real server
+      // response for (see isConnectionStateUncertainError). Issuing COMMIT/ROLLBACK now would
+      // just silently queue behind that ghost, and mysql2 only starts a queued command's OWN
+      // timeout once it's actually dispatched - not while waiting its turn - so even our timed
+      // runMysqlTransactionControlCommand() would inherit an effectively unbounded wait (this is
+      // exactly what the forced-expiry backstop was catching, consistently at ~60-76s: the
+      // ghost's real server response arriving late, then ROLLBACK's own 15s only starting after
+      // that). Destroying the connection directly is instant and just as correct either way:
+      // MySQL auto-rolls-back any uncommitted transaction the instant its connection drops, so a
+      // COMMIT request on a poisoned connection can never safely succeed anyway.
+      throw Object.assign(
+        new Error('MySQL-tranzakció kapcsolata bizonytalan állapotú egy korábbi lekérdezés-időtúllépés miatt, kényszerített zárás.'),
+        { code: 'PROTOCOL_SEQUENCE_TIMEOUT' },
+      );
+    }
     await runMysqlTransactionControlCommand(store.connection, isMysqlCommit(sql) ? 'COMMIT' : 'ROLLBACK');
   } catch (error) {
     controlError = error;
@@ -1677,6 +1694,13 @@ async function executeMysqlQuery(sql, params, mode) {
     }
     return rows;
   } catch (error) {
+    if (activeTransaction && isConnectionStateUncertainError(error)) {
+      // A query inside this transaction left a ghost command pending on the connection - mark
+      // the transaction so the eventual COMMIT/ROLLBACK (handleMysqlTransactionControl) knows to
+      // destroy the connection outright instead of trying a graceful command that would just
+      // silently queue behind the ghost with no effective timeout of its own.
+      activeTransaction.poisoned = true;
+    }
     if (!activeTransaction && isReconnectableMysqlError(error)) {
       markConnectError(error);
       if (isConnectionStateUncertainError(error)) {
