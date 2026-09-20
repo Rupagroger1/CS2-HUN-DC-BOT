@@ -530,6 +530,7 @@ const SQLITE_SCHEMA_STATEMENTS = [
       credit_last_text_snapshot INTEGER,
       credit_last_voice_snapshot INTEGER,
       credit_last_payout_at INTEGER,
+      equipped_card_theme_id TEXT,
       PRIMARY KEY (guild_id, user_id)
     )
   `,
@@ -554,6 +555,10 @@ const SQLITE_SCHEMA_STATEMENTS = [
   `
     CREATE INDEX IF NOT EXISTS idx_user_stats_guild_profile_xp
     ON user_stats (guild_id, profile_xp DESC)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_user_stats_guild_credit_balance
+    ON user_stats (guild_id, credit_balance DESC)
   `,
   `
     CREATE INDEX IF NOT EXISTS idx_user_channel_stats_guild_user_msg
@@ -873,6 +878,7 @@ const MYSQL_SCHEMA_STATEMENTS = [
       credit_last_text_snapshot BIGINT NULL,
       credit_last_voice_snapshot BIGINT NULL,
       credit_last_payout_at BIGINT NULL,
+      equipped_card_theme_id VARCHAR(96) NULL,
       PRIMARY KEY (guild_id, user_id)
     )${mysqlEngineSuffix()}
   `,
@@ -1141,6 +1147,7 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'user_stats', name: 'idx_user_stats_guild_text_xp', definition: '(guild_id, text_xp)' },
   { table: 'user_stats', name: 'idx_user_stats_guild_voice_xp', definition: '(guild_id, voice_xp)' },
   { table: 'user_stats', name: 'idx_user_stats_guild_profile_xp', definition: '(guild_id, profile_xp)' },
+  { table: 'user_stats', name: 'idx_user_stats_guild_credit_balance', definition: '(guild_id, credit_balance)' },
   { table: 'user_channel_stats', name: 'idx_user_channel_stats_guild_user_msg', definition: '(guild_id, user_id, message_count)' },
   { table: 'tickets', name: 'idx_tickets_guild_status', definition: '(guild_id, status)' },
   { table: 'tickets', name: 'idx_tickets_channel', definition: '(guild_id, channel_id)' },
@@ -1672,6 +1679,9 @@ async function ensureSqliteColumns(dbInstanceRef) {
   if (!userStatColumnNames.has('credit_last_payout_at')) {
     await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_last_payout_at INTEGER;');
   }
+  if (!userStatColumnNames.has('equipped_card_theme_id')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_card_theme_id TEXT;');
+  }
 
   await dbInstanceRef.run(`
     UPDATE user_stats
@@ -1800,6 +1810,7 @@ async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_text_snapshot', 'credit_last_text_snapshot BIGINT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_voice_snapshot', 'credit_last_voice_snapshot BIGINT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_payout_at', 'credit_last_payout_at BIGINT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_card_theme_id', 'equipped_card_theme_id VARCHAR(96) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'description', 'description TEXT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'image_url', 'image_url TEXT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'winner_ids', 'winner_ids LONGTEXT NULL');

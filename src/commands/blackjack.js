@@ -21,6 +21,12 @@ const BLACKJACK_WIN_PAYOUT_MULTIPLIER = (() => {
   const raw = Number.parseFloat(process.env.BLACKJACK_WIN_PAYOUT_MULTIPLIER ?? '2.05');
   return Number.isFinite(raw) ? Math.max(1, raw) : 2.05;
 })();
+// Klasszikus kaszinószabály: természetes blackjack (21 az első két lapból) 3:2 arányban fizet,
+// magasabb, mint egy sima nyerés - ezért külön szorzóval konfigurálható.
+const BLACKJACK_NATURAL_PAYOUT_MULTIPLIER = (() => {
+  const raw = Number.parseFloat(process.env.BLACKJACK_NATURAL_PAYOUT_MULTIPLIER ?? '2.5');
+  return Number.isFinite(raw) ? Math.max(1, raw) : 2.5;
+})();
 
 function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
@@ -51,23 +57,50 @@ async function resolveDisplayName(guild, user) {
   return member?.displayName ?? user.globalName ?? user.username ?? user.tag ?? `Felhasználó ${user.id}`;
 }
 
-function drawCard() {
-  const ranks = [
-    { label: 'A', value: 11 },
-    { label: '2', value: 2 },
-    { label: '3', value: 3 },
-    { label: '4', value: 4 },
-    { label: '5', value: 5 },
-    { label: '6', value: 6 },
-    { label: '7', value: 7 },
-    { label: '8', value: 8 },
-    { label: '9', value: 9 },
-    { label: '10', value: 10 },
-    { label: 'J', value: 10 },
-    { label: 'Q', value: 10 },
-    { label: 'K', value: 10 },
-  ];
-  return ranks[Math.floor(Math.random() * ranks.length)];
+const SUITS = ['♠', '♥', '♦', '♣'];
+const RANKS = [
+  { label: 'A', value: 11 },
+  { label: '2', value: 2 },
+  { label: '3', value: 3 },
+  { label: '4', value: 4 },
+  { label: '5', value: 5 },
+  { label: '6', value: 6 },
+  { label: '7', value: 7 },
+  { label: '8', value: 8 },
+  { label: '9', value: 9 },
+  { label: '10', value: 10 },
+  { label: 'J', value: 10 },
+  { label: 'Q', value: 10 },
+  { label: 'K', value: 10 },
+];
+
+function createShuffledDeck() {
+  const deck = [];
+  for (const suit of SUITS) {
+    for (const rank of RANKS) {
+      deck.push({ label: rank.label, value: rank.value, suit });
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+// Egy valódi, visszatevés nélküli 52 lapos pakli körönként/parti-nkénti, hogy ne lehessen pl.
+// négy királyt húzni egy kézben. 52 lap bőven elég egy körre (osztással együtt is), de az üres
+// pakli elleni védőháló miatt (ha mégis kifogyna) automatikusan újrakeveredik.
+function createShoe() {
+  let cards = createShuffledDeck();
+  return {
+    draw() {
+      if (cards.length === 0) {
+        cards = createShuffledDeck();
+      }
+      return cards.pop();
+    },
+  };
 }
 
 function handValue(cards) {
@@ -85,15 +118,16 @@ function handValue(cards) {
 }
 
 function renderCards(cards) {
-  return cards.map((card) => `[\`${card.label}\`]`).join(' ') || '-';
+  if (!cards.length) return '-';
+  return cards.map((card) => (card.label === '?' ? '`??`' : `\`${card.label}${card.suit ?? ''}\``)).join(' ');
 }
 
-function createPlaceholderCards(count = 2) {
-  return Array.from({ length: count }, () => ({ label: '?', value: 0 }));
+function isNatural(cards) {
+  return cards.length === 2 && handValue(cards) === 21;
 }
 
-function buildSingleControls({ canDouble, disabled = false }) {
-  return new ActionRowBuilder().addComponents(
+function buildSingleControls({ canDouble, canSplit = false, disabled = false }) {
+  const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('bj_hit')
       .setLabel('Húzok')
@@ -110,6 +144,16 @@ function buildSingleControls({ canDouble, disabled = false }) {
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(disabled || !canDouble),
   );
+  if (canSplit) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId('bj_split')
+        .setLabel('Osztok')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(disabled),
+    );
+  }
+  return row;
 }
 
 function buildPvpControls({ hitId, standId, disabled = false }) {
@@ -159,35 +203,46 @@ function buildSingleEmbed({
   title,
   color,
   stake,
+  stakeNote,
   payoutText,
   balanceText,
   playerCards,
+  playerHands,
   dealerCards,
   hideDealer,
-  description,
-  playerValueLabel,
-  dealerValueLabel,
 }) {
-  const playerValue = playerValueLabel ?? handValue(playerCards);
-  const dealerValue = hideDealer
-    ? (dealerValueLabel ?? 'rejtett')
-    : (dealerValueLabel ?? handValue(dealerCards));
+  const dealerValue = hideDealer ? 'rejtett' : handValue(dealerCards);
   const dealerDisplay = hideDealer
     ? [dealerCards[0], { label: '?', value: 0 }]
     : dealerCards;
 
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setTitle(title)
     .setColor(color)
-    .setDescription(description ?? null)
     .addFields(
-      { name: 'Tét', value: `${formatNumber(stake)} kredit`, inline: true },
+      { name: 'Tét', value: `${formatNumber(stake)} kredit${stakeNote ?? ''}`, inline: true },
       { name: 'Kifizetés', value: payoutText ?? 'A kör végén frissül', inline: true },
       { name: 'Új egyenleg', value: balanceText ?? 'A kör végén frissül', inline: true },
-      { name: `Te (${playerValue})`, value: renderCards(playerCards), inline: false },
-      { name: `Bot (${dealerValue})`, value: renderCards(dealerDisplay), inline: false },
-    )
+    );
+
+  if (playerHands && playerHands.length > 1) {
+    playerHands.forEach((hand, index) => {
+      const marker = hand.active ? ' ▶' : (hand.statusLabel ? ` — ${hand.statusLabel}` : '');
+      embed.addFields({
+        name: `${index + 1}. kéz (${handValue(hand.cards)})${marker}`,
+        value: renderCards(hand.cards),
+        inline: false,
+      });
+    });
+  } else {
+    embed.addFields({ name: `Te (${handValue(playerCards)})`, value: renderCards(playerCards), inline: false });
+  }
+
+  embed
+    .addFields({ name: `Bot (${dealerValue})`, value: renderCards(dealerDisplay), inline: false })
     .setFooter({ text: 'Blackjack – szerverpénzes játékmód' });
+
+  return embed;
 }
 
 function formatPvpPlayerLabel(player, hideValues = false) {
@@ -195,7 +250,14 @@ function formatPvpPlayerLabel(player, hideValues = false) {
     return `${formatPvpName(player)} (?)`;
   }
   const value = handValue(player.cards);
-  const status = player.busted ? `TÚL (${value})` : `${value}`;
+  let status;
+  if (player.busted) {
+    status = `TÚL (${value})`;
+  } else if (player.natural) {
+    status = `${value} – Blackjack!`;
+  } else {
+    status = `${value}`;
+  }
   return `${formatPvpName(player)} (${status})`;
 }
 
@@ -247,6 +309,13 @@ function determinePvpResult(players) {
   const firstValue = handValue(first.cards);
   const secondValue = handValue(second.cards);
   if (firstValue === secondValue) {
+    // Egy természetes blackjack (21 az első két lapból) megver egy később összerakott 21-et.
+    if (first.natural && !second.natural) {
+      return { result: 'win', winner: first, loser: second };
+    }
+    if (second.natural && !first.natural) {
+      return { result: 'win', winner: second, loser: first };
+    }
     return { result: 'push' };
   }
   return firstValue > secondValue
@@ -267,91 +336,179 @@ async function startSinglePlayer(interaction, stake) {
     return;
   }
 
-  const playerCards = [];
-  const dealerCards = [];
-  const placeholderCards = createPlaceholderCards(2);
-  let totalStake = stake;
+  const shoe = createShoe();
   let ended = false;
 
-  await interaction.reply({
-    embeds: [
-      buildSingleEmbed({
-        title: 'Blackjack',
-        color: 0x1565c0,
-        stake: totalStake,
-        playerCards: placeholderCards,
-        dealerCards: placeholderCards,
-        hideDealer: true,
-        description: 'Kártyák kiosztása...',
-        playerValueLabel: '?',
-        dealerValueLabel: '?',
-      }),
-    ],
-    components: [buildSingleControls({ canDouble: true, disabled: true })],
-  });
-  const reply = await interaction.fetchReply();
+  // A kártyák kiosztása tisztán szinkron (nincs benne DB-hívás), ezért még az első reply előtt
+  // megtörténhet - így rögtön a végleges lapokkal válaszolunk, nincs külön "kiosztás" villanás.
+  // A payout-tal járó DB hívásokat (grantCredits/getCreditBalance) csak az első reply UTÁN
+  // indítjuk el, hogy a Discord 3 másodperces interakció-visszaigazolási határidejét biztosan
+  // tartsuk (az csak az első reply-ra vonatkozik, a későbbi edit()-ekre nem).
+  const dealerCards = [shoe.draw(), shoe.draw()];
+  let hands = [{ cards: [shoe.draw(), shoe.draw()], stakeAmount: stake, busted: false, active: true }];
+  let activeHandIndex = 0;
 
-  playerCards.push(drawCard(), drawCard());
-  dealerCards.push(drawCard(), drawCard());
-
-  await reply.edit({
-    embeds: [
-      buildSingleEmbed({
-        title: 'Blackjack',
-        color: 0x1565c0,
-        stake: totalStake,
-        playerCards,
-        dealerCards,
-        hideDealer: true,
-      }),
-    ],
-    components: [buildSingleControls({ canDouble: true })],
+  const renderStateEmbed = ({ title, color, hideDealer, payoutText, balanceText }) => buildSingleEmbed({
+    title,
+    color,
+    stake: hands.length > 1 ? stake : hands[0].stakeAmount,
+    stakeNote: hands.length > 1 ? ' / kéz (2 kéz)' : '',
+    payoutText,
+    balanceText,
+    playerHands: hands.length > 1 ? hands : undefined,
+    playerCards: hands.length === 1 ? hands[0].cards : undefined,
+    dealerCards,
+    hideDealer,
   });
 
-  const collector = reply.createMessageComponentCollector({
-    time: SINGLEPLAYER_TIMEOUT_MS,
-    filter: (i) => i.user.id === userId && ['bj_hit', 'bj_stand', 'bj_double'].includes(i.customId),
-  });
+  // Vegasi "peek" szabály: ha az osztásból bárkinek természetes 21-e (blackjack) van, a kör
+  // azonnal lezárul - a játékos nem húzhat/duplázhat/oszthat egy már eldőlt kézre.
+  const playerNatural = isNatural(hands[0].cards);
+  const dealerNatural = isNatural(dealerCards);
 
-  const finish = async (result) => {
-    if (ended) return;
+  if (playerNatural || dealerNatural) {
     ended = true;
-    collector.stop();
+    const result = playerNatural && dealerNatural ? 'push' : playerNatural ? 'natural' : 'dealer-natural';
+    const style = result === 'natural'
+      ? { title: 'Blackjack! Természetes 21', color: 0x00c853 }
+      : result === 'push'
+        ? { title: 'Push - mindkettőtöknek természetes 21-e volt', color: 0xffc107 }
+        : { title: 'A bot természetes 21-et húzott', color: 0xef5350 };
+
+    await interaction.reply({
+      embeds: [renderStateEmbed({
+        title: style.title,
+        color: style.color,
+        hideDealer: false,
+        payoutText: 'A kör végén frissül',
+        balanceText: 'A kör végén frissül',
+      })],
+      components: [],
+    });
+    const reply = await interaction.fetchReply();
 
     let payout = 0;
     let payoutFailed = false;
-    if (result === 'win') {
-      payout = Math.floor(totalStake * BLACKJACK_WIN_PAYOUT_MULTIPLIER);
-      payoutFailed = !(await grantCredits(interaction.guildId, userId, payout, 'single-player nyeremeny'));
+    if (result === 'natural') {
+      payout = Math.floor(stake * BLACKJACK_NATURAL_PAYOUT_MULTIPLIER);
+      payoutFailed = !(await grantCredits(interaction.guildId, userId, payout, 'single-player natural blackjack'));
     } else if (result === 'push') {
-      payout = totalStake;
+      payout = stake;
       payoutFailed = !(await grantCredits(interaction.guildId, userId, payout, 'single-player push visszaterites'));
     }
 
-    const style = outcomeStyle(result);
     const payoutText = payoutFailed
       ? '⚠️ Hiba történt a jóváírásnál - jelezd egy adminnak!'
       : (payout > 0 ? `**${formatNumber(payout)}** kredit` : 'Nincs kifizetés');
     const balanceAfter = await getCreditBalance(interaction.guildId, userId).catch(() => null);
-    const balanceText = balanceAfter == null
-      ? '-'
-      : `${formatNumber(balanceAfter)} kredit`;
-
-    const embed = buildSingleEmbed({
-      title: style.title,
-      color: style.color,
-      stake: totalStake,
-      payoutText,
-      balanceText,
-      playerCards,
-      dealerCards,
-      hideDealer: false,
-    });
+    const balanceText = balanceAfter == null ? '-' : `${formatNumber(balanceAfter)} kredit`;
 
     await reply.edit({
-      embeds: [embed],
+      embeds: [renderStateEmbed({ title: style.title, color: style.color, hideDealer: false, payoutText, balanceText })],
       components: [],
     });
+    return;
+  }
+
+  const canSplit = hands[0].cards[0].value === hands[0].cards[1].value;
+
+  await interaction.reply({
+    embeds: [renderStateEmbed({ title: 'Blackjack', color: 0x1565c0, hideDealer: true })],
+    components: [buildSingleControls({ canDouble: true, canSplit })],
+  });
+  const reply = await interaction.fetchReply();
+
+  const collector = reply.createMessageComponentCollector({
+    time: SINGLEPLAYER_TIMEOUT_MS,
+    filter: (i) => i.user.id === userId && ['bj_hit', 'bj_stand', 'bj_double', 'bj_split'].includes(i.customId),
+  });
+
+  const runDealerAndSettle = async () => {
+    if (ended) return;
+    ended = true;
+    collector.stop();
+
+    if (hands.some((hand) => !hand.busted)) {
+      while (handValue(dealerCards) < 17) {
+        dealerCards.push(shoe.draw());
+      }
+    }
+
+    await reply.edit({
+      embeds: [renderStateEmbed({
+        title: 'Lejátszva',
+        color: 0x1565c0,
+        hideDealer: false,
+        payoutText: 'A kör végén frissül',
+        balanceText: 'A kör végén frissül',
+      })],
+      components: [],
+    });
+
+    const dealerValue = handValue(dealerCards);
+    let totalPayout = 0;
+    for (const hand of hands) {
+      const playerValue = handValue(hand.cards);
+      if (hand.busted) {
+        hand.result = 'bust';
+      } else if (dealerValue > 21 || playerValue > dealerValue) {
+        hand.result = 'win';
+      } else if (playerValue === dealerValue) {
+        hand.result = 'push';
+      } else {
+        hand.result = 'lose';
+      }
+      hand.payout = hand.result === 'win'
+        ? Math.floor(hand.stakeAmount * BLACKJACK_WIN_PAYOUT_MULTIPLIER)
+        : hand.result === 'push'
+          ? hand.stakeAmount
+          : 0;
+      hand.statusLabel = { win: 'Nyert', push: 'Push', lose: 'Vesztett', bust: 'Túllépte' }[hand.result];
+      hand.active = false;
+      totalPayout += hand.payout;
+    }
+
+    let payoutFailed = false;
+    if (totalPayout > 0) {
+      payoutFailed = !(await grantCredits(interaction.guildId, userId, totalPayout, 'single-player kifizetes'));
+    }
+
+    let title;
+    let color;
+    if (hands.length === 1) {
+      const style = outcomeStyle(hands[0].result);
+      title = style.title;
+      color = style.color;
+    } else {
+      const stakedTotal = hands.reduce((sum, hand) => sum + hand.stakeAmount, 0);
+      title = 'Lejátszva';
+      color = totalPayout > stakedTotal ? 0x00c853 : totalPayout === stakedTotal ? 0xffc107 : 0xef5350;
+    }
+
+    const payoutText = payoutFailed
+      ? '⚠️ Hiba történt a jóváírásnál - jelezd egy adminnak!'
+      : (totalPayout > 0 ? `**${formatNumber(totalPayout)}** kredit` : 'Nincs kifizetés');
+    const balanceAfter = await getCreditBalance(interaction.guildId, userId).catch(() => null);
+    const balanceText = balanceAfter == null ? '-' : `${formatNumber(balanceAfter)} kredit`;
+
+    await reply.edit({
+      embeds: [renderStateEmbed({ title, color, hideDealer: false, payoutText, balanceText })],
+      components: [],
+    });
+  };
+
+  const advanceHandOrFinish = async () => {
+    if (activeHandIndex < hands.length - 1) {
+      hands[activeHandIndex].active = false;
+      activeHandIndex += 1;
+      hands[activeHandIndex].active = true;
+      await reply.edit({
+        embeds: [renderStateEmbed({ title: 'Blackjack – osztott kéz', color: 0x1565c0, hideDealer: true })],
+        components: [buildSingleControls({ canDouble: false, canSplit: false })],
+      });
+      return;
+    }
+    await runDealerAndSettle();
   };
 
   let processingAction = false;
@@ -372,119 +529,81 @@ async function startSinglePlayer(interaction, stake) {
     try {
       await btn.deferUpdate();
       const action = btn.customId;
+      const activeHand = hands[activeHandIndex];
+
+      if (action === 'bj_split') {
+        const eligible = hands.length === 1
+          && activeHand.cards.length === 2
+          && activeHand.cards[0].value === activeHand.cards[1].value;
+        if (!eligible) {
+          return;
+        }
+        try {
+          await removeCredits(interaction.guildId, userId, stake);
+        } catch (error) {
+          await btn.followUp({
+            content: 'Nem sikerült levonni a második tétet az osztáshoz.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => {});
+          return;
+        }
+
+        const [cardA, cardB] = activeHand.cards;
+        hands = [
+          { cards: [cardA, shoe.draw()], stakeAmount: stake, busted: false, active: true },
+          { cards: [cardB, shoe.draw()], stakeAmount: stake, busted: false, active: false },
+        ];
+        activeHandIndex = 0;
+
+        await reply.edit({
+          embeds: [renderStateEmbed({ title: 'Blackjack – osztott kéz', color: 0x1565c0, hideDealer: true })],
+          components: [buildSingleControls({ canDouble: false, canSplit: false })],
+        });
+        return;
+      }
 
       if (action === 'bj_hit') {
-      playerCards.push(drawCard());
-      const value = handValue(playerCards);
-      if (value > 21) {
+        activeHand.cards.push(shoe.draw());
+        if (handValue(activeHand.cards) > 21) {
+          activeHand.busted = true;
+          await advanceHandOrFinish();
+          return;
+        }
+
         await reply.edit({
-          embeds: [
-            buildSingleEmbed({
-              title: 'Túllépted a 21-et!',
-              color: 0xef5350,
-              stake: totalStake,
-              playerCards,
-              dealerCards,
-              hideDealer: true,
-              payoutText: 'Nincs kifizetés',
-              balanceText: '-',
-            }),
-          ],
-          components: [],
+          embeds: [renderStateEmbed({ title: 'Blackjack', color: 0x1565c0, hideDealer: true })],
+          components: [buildSingleControls({ canDouble: false, canSplit: false })],
         });
-        await finish('bust');
         return;
       }
 
-      await reply.edit({
-        embeds: [
-          buildSingleEmbed({
-            title: 'Blackjack',
-            color: 0x1565c0,
-            stake: totalStake,
-            playerCards,
-            dealerCards,
-            hideDealer: true,
-            payoutText: 'A kör végén frissül',
-            balanceText: 'A kör végén frissül',
-          }),
-        ],
-        components: [buildSingleControls({ canDouble: false })],
-      });
-      return;
-    }
+      if (action === 'bj_double') {
+        if (hands.length > 1 || activeHand.cards.length !== 2) {
+          return;
+        }
+        try {
+          await removeCredits(interaction.guildId, userId, stake);
+          activeHand.stakeAmount += stake;
+        } catch (error) {
+          await btn.followUp({
+            content: 'Nem sikerült levonni a duplázáshoz szükséges tétet. Próbáld meg újra kicsit később.',
+            flags: MessageFlags.Ephemeral,
+          }).catch(() => {});
+          return;
+        }
 
-    if (action === 'bj_double') {
-      try {
-        await removeCredits(interaction.guildId, userId, stake);
-        totalStake += stake;
-      } catch (error) {
-        await btn.followUp({
-          content: 'Nem sikerült levonni a duplázáshoz szükséges tétet. Próbáld meg újra kicsit később.',
-          flags: MessageFlags.Ephemeral,
-        }).catch(() => {});
-        await reply.edit({
-          components: [],
-        }).catch(() => {});
-        ended = true;
-        collector.stop();
+        activeHand.cards.push(shoe.draw());
+        if (handValue(activeHand.cards) > 21) {
+          activeHand.busted = true;
+        }
+        // duplázás után automatikus megállás
+        await advanceHandOrFinish();
         return;
       }
 
-      playerCards.push(drawCard());
-      const playerValue = handValue(playerCards);
-      if (playerValue > 21) {
-        await reply.edit({
-          embeds: [
-            buildSingleEmbed({
-              title: 'Túllépted a 21-et! (Dupla tét)',
-              color: 0xef5350,
-              stake: totalStake,
-              playerCards,
-              dealerCards,
-              hideDealer: true,
-              payoutText: 'Nincs kifizetés',
-              balanceText: '-',
-            }),
-          ],
-          components: [],
-        });
-        await finish('bust');
-        return;
+      if (action === 'bj_stand') {
+        await advanceHandOrFinish();
       }
-      // duplázás után automatikus stand
-    }
-
-    if (action === 'bj_stand' || action === 'bj_double') {
-      while (handValue(dealerCards) < 17) {
-        dealerCards.push(drawCard());
-      }
-      const dealerValue = handValue(dealerCards);
-      const playerValue = handValue(playerCards);
-      let result = 'lose';
-      if (dealerValue > 21 || playerValue > dealerValue) {
-        result = 'win';
-      } else if (playerValue === dealerValue) {
-        result = 'push';
-      }
-
-      await reply.edit({
-        embeds: [
-          buildSingleEmbed({
-            title: 'Lejátszva',
-            color: 0x1565c0,
-            stake: totalStake,
-            playerCards,
-            dealerCards,
-            hideDealer: false,
-            payoutText: 'A kör végén frissül',
-            balanceText: 'A kör végén frissül',
-          }),
-        ],
-        components: [],
-      });
-      await finish(result);
-    }
     } finally {
       processingAction = false;
     }
@@ -577,6 +696,7 @@ async function startPvp(interaction, stake, opponent) {
   let ended = false;
   let players = null;
   let currentIndex = 0;
+  const shoe = createShoe();
 
   const refundChallenger = async () => {
     await grantCredits(interaction.guildId, challenger.id, stake, 'pvp kihivas visszaterites');
@@ -711,29 +831,29 @@ async function startPvp(interaction, stake, opponent) {
         accepted = true;
         currentIndex = 0;
 
-        const dealPlayers = players.map((player) => ({
-          ...player,
-          cards: createPlaceholderCards(2),
-        }));
+        // btn.deferUpdate() már megtörtént fentebb, tehát a Discord-interakció visszaigazolva
+        // van - innentől nyugodtan osztunk és rögtön a végleges lapokkal edit()-elünk, nincs
+        // szükség külön "kiosztás alatt" villanásra.
+        players[0].cards = [shoe.draw(), shoe.draw()];
+        players[1].cards = [shoe.draw(), shoe.draw()];
+        players[0].natural = isNatural(players[0].cards);
+        players[1].natural = isNatural(players[1].cards);
+        if (players[0].natural) players[0].stood = true;
+        if (players[1].natural) players[1].stood = true;
 
-        await reply.edit({
-          embeds: [
-            buildPvpEmbed({
-              title: 'Blackjack párbaj',
-              color: 0x1565c0,
-              stake,
-              players: dealPlayers,
-              currentPlayerId: players[currentIndex].id,
-              currentPlayerName: 'Kiosztás alatt',
-              statusText: 'Kártyák kiosztása...',
-              hideValues: true,
-            }),
-          ],
-          components: [buildPvpControls({ hitId, standId, disabled: true })],
-        });
+        // Ha mindkettőjüknek természetes 21-e (blackjack) van osztásból, a kör azonnal
+        // eldől; ha csak az egyiknek, ő automatikusan megáll és a másik játssza le a kezét.
+        if (players[0].stood && players[1].stood) {
+          const result = determinePvpResult(players);
+          const statusText = result.result === 'push'
+            ? 'Mindkettőtöknek természetes blackjackje volt - döntetlen, a tét visszajár.'
+            : `${formatPvpName(result.winner)} természetes blackjacket húzott!`;
+          await finishPvp(result, statusText);
+          return;
+        }
 
-        players[0].cards = [drawCard(), drawCard()];
-        players[1].cards = [drawCard(), drawCard()];
+        currentIndex = players[0].natural ? 1 : 0;
+        const naturalPlayer = players[0].natural ? players[0] : (players[1].natural ? players[1] : null);
 
         await reply.edit({
           embeds: [
@@ -744,6 +864,9 @@ async function startPvp(interaction, stake, opponent) {
               players,
               currentPlayerId: players[currentIndex].id,
               currentPlayerName: players[currentIndex].displayName,
+              statusText: naturalPlayer
+                ? `${formatPvpName(naturalPlayer)} természetes blackjacket húzott és rögtön megáll!`
+                : undefined,
             }),
           ],
           components: [buildPvpControls({ hitId, standId })],
@@ -772,7 +895,7 @@ async function startPvp(interaction, stake, opponent) {
     await btn.deferUpdate();
 
     if (btn.customId === hitId) {
-      currentPlayer.cards.push(drawCard());
+      currentPlayer.cards.push(shoe.draw());
       if (handValue(currentPlayer.cards) > 21) {
         currentPlayer.busted = true;
         currentPlayer.stood = true;

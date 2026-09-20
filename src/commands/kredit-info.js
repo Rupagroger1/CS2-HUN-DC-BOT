@@ -54,6 +54,7 @@ function getCachedCreditCard(guildId, userId, snapshot) {
     || entry.snapshot.nextLevelReward !== snapshot.nextLevelReward
     || entry.snapshot.displayName !== snapshot.displayName
     || entry.snapshot.avatarUrl !== snapshot.avatarUrl
+    || entry.snapshot.equippedCardThemeId !== snapshot.equippedCardThemeId
   ) {
     return null;
   }
@@ -206,6 +207,7 @@ module.exports = {
         nextLevelReward,
         displayName,
         avatarUrl,
+        equippedCardThemeId: stats?.equippedCardThemeId ?? null,
       };
       const fallbackPayload = {
         embeds: [buildCreditFallbackEmbed(targetUser, stats, nextLevelReward, displayName)],
@@ -232,6 +234,7 @@ module.exports = {
           totalMessages: snapshot.totalMessages,
           voiceSeconds: snapshot.voiceSeconds,
           profileLevel: snapshot.profileLevel,
+          equippedThemeId: snapshot.equippedCardThemeId,
         }),
         CREDIT_INFO_CARD_BUILD_TIMEOUT_MS,
         `Kreditkártya generálása (${targetUser.id})`,

@@ -4,17 +4,33 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  StringSelectMenuBuilder,
+  AttachmentBuilder,
   MessageFlags,
 } = require('discord.js');
 const { ShopError } = require('../services/shopService');
+const {
+  CARD_THEME_CATALOG,
+  getCardThemeShopState,
+  purchaseCardTheme,
+  equipCardTheme,
+} = require('../services/cardThemeShop');
+const { renderThemePreviewBuffer } = require('../rankCard');
 
 const VIEW_DETAILS = 'details';
 const VIEW_CONFIRM = 'confirm';
+const VIEW_THEME_CATALOG = 'theme_catalog';
+const VIEW_THEME_DETAILS = 'theme_details';
+const THEME_DEFAULT_OPTION_VALUE = '__default__';
 const COLLECTOR_TIMEOUT_MS = 4 * 60 * 1000;
 const SHOP_COLOR = 0x0f172a;
 const SUCCESS_COLOR = 0x16a34a;
 const WARNING_COLOR = 0xf59e0b;
 const ERROR_COLOR = 0xdc2626;
+
+function getThemeCatalogEntry(themeId) {
+  return CARD_THEME_CATALOG.find((entry) => entry.themeId === themeId) ?? null;
+}
 
 function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
@@ -205,6 +221,105 @@ function buildActionRow(snapshot, sessionId, state) {
       .setLabel('Frissítés')
       .setEmoji('🔄')
       .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId(`${sessionId}:themes`)
+      .setLabel('Rangkártya témák')
+      .setEmoji('🎨')
+      .setStyle(ButtonStyle.Secondary),
+  );
+}
+
+function buildThemeSelectRow(sessionId, themeShopState) {
+  const select = new StringSelectMenuBuilder()
+    .setCustomId(`${sessionId}:theme_select`)
+    .setPlaceholder('Válassz egy rangkártya-témát...')
+    .addOptions(
+      {
+        label: 'Alapértelmezett',
+        description: 'Vissza az eredeti (ingyenes) kinézetre',
+        value: THEME_DEFAULT_OPTION_VALUE,
+        emoji: '🔄',
+        default: !themeShopState.equippedThemeId,
+      },
+      ...themeShopState.catalog.map((entry) => ({
+        label: `${entry.emoji} ${entry.name}`,
+        description: `${entry.tierLabel} • ${formatNumber(entry.price)} kredit${entry.equipped ? ' • Felszerelve' : (entry.owned ? ' • Megvan' : '')}`,
+        value: entry.themeId,
+        default: entry.equipped,
+      })),
+    );
+
+  return new ActionRowBuilder().addComponents(select);
+}
+
+function buildThemeCatalogEmbed(guild, themeShopState, notice) {
+  const equippedEntry = themeShopState.equippedThemeId
+    ? getThemeCatalogEntry(themeShopState.equippedThemeId)
+    : null;
+
+  return new EmbedBuilder()
+    .setColor(SHOP_COLOR)
+    .setAuthor(buildGuildHeader(guild))
+    .setTitle('🎨 Rangkártya témák')
+    .setDescription('Válassz egy hátteret a /rank és /kredit-info kártyádhoz. A megvett témák megmaradnak, bármikor válthatsz köztük ingyen.')
+    .addFields(
+      {
+        name: 'Egyenleged',
+        value: `**${formatNumber(themeShopState.balance)}**\nkredit`,
+        inline: true,
+      },
+      {
+        name: 'Jelenlegi téma',
+        value: equippedEntry ? `${equippedEntry.emoji} ${equippedEntry.name}` : 'Alapértelmezett',
+        inline: true,
+      },
+      ...buildNoticeField(notice),
+    );
+}
+
+function buildThemeDetailsEmbed(guild, themeShopState, entry, notice) {
+  const statusText = entry.equipped
+    ? '⭐ Felszerelve'
+    : entry.owned
+      ? '✅ Megvan - felszerelhető'
+      : (entry.canAfford ? '✅ Megvehető' : '❌ Nincs elég kredited');
+
+  return new EmbedBuilder()
+    .setColor(SHOP_COLOR)
+    .setAuthor(buildGuildHeader(guild))
+    .setTitle(`${entry.emoji} ${entry.name}`)
+    .addFields(
+      { name: 'Tier', value: `${entry.emoji} ${entry.tierLabel}`, inline: true },
+      { name: 'Ár', value: `**${formatNumber(entry.price)}**\nkredit`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Állapot', value: statusText, inline: false },
+      ...buildNoticeField(notice),
+    )
+    .setImage('attachment://theme-preview.png')
+    .setFooter({ text: 'Vásárláskor a téma azonnal felszerelődik.' });
+}
+
+function buildThemeDetailsActionRow(sessionId, entry) {
+  const actionButton = new ButtonBuilder()
+    .setCustomId(`${sessionId}:theme_action`)
+    .setStyle(entry.equipped ? ButtonStyle.Secondary : ButtonStyle.Success)
+    .setDisabled(entry.equipped || (!entry.owned && !entry.canAfford));
+
+  if (entry.equipped) {
+    actionButton.setLabel('Felszerelve').setEmoji('⭐');
+  } else if (entry.owned) {
+    actionButton.setLabel('Felszerelés').setEmoji('🛡️');
+  } else {
+    actionButton.setLabel('Megvásárlás és felszerelés').setEmoji('🛒');
+  }
+
+  return new ActionRowBuilder().addComponents(
+    actionButton,
+    new ButtonBuilder()
+      .setCustomId(`${sessionId}:theme_back`)
+      .setLabel('Vissza a témákhoz')
+      .setEmoji('↩️')
+      .setStyle(ButtonStyle.Secondary),
   );
 }
 
@@ -216,6 +331,38 @@ function renderView(guild, snapshot, sessionId, state) {
   return {
     embeds: [embed],
     components: [buildActionRow(snapshot, sessionId, state)],
+    files: [],
+  };
+}
+
+function renderThemeCatalogView(guild, themeShopState, sessionId, state) {
+  const embed = buildThemeCatalogEmbed(guild, themeShopState, state.notice);
+  const backRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${sessionId}:theme_vip_back`)
+      .setLabel('Vissza a VIP ranghoz')
+      .setEmoji('↩️')
+      .setStyle(ButtonStyle.Secondary),
+  );
+
+  return {
+    embeds: [embed],
+    components: [buildThemeSelectRow(sessionId, themeShopState), backRow],
+    files: [],
+  };
+}
+
+async function renderThemeDetailsView(guild, themeShopState, entry, sessionId, state) {
+  const buffer = await renderThemePreviewBuffer(entry.themeId).catch(() => null);
+  const embed = buildThemeDetailsEmbed(guild, themeShopState, entry, state.notice);
+  if (!buffer) {
+    embed.setImage(null);
+  }
+
+  return {
+    embeds: [embed],
+    components: [buildThemeDetailsActionRow(sessionId, entry)],
+    files: buffer ? [new AttachmentBuilder(buffer, { name: 'theme-preview.png' })] : [],
   };
 }
 
@@ -362,6 +509,123 @@ module.exports = {
           });
 
           await interaction.editReply(renderView(interaction.guild, snapshot, sessionId, state));
+          return;
+        }
+
+        if (action === 'themes') {
+          state.notice = null;
+          state.view = VIEW_THEME_CATALOG;
+          const themeShopState = await getCardThemeShopState({
+            guildId: interaction.guildId,
+            userId: interaction.user.id,
+          });
+          await componentInteraction.update(renderThemeCatalogView(interaction.guild, themeShopState, sessionId, state));
+          return;
+        }
+
+        if (action === 'theme_vip_back') {
+          state.notice = null;
+          state.view = VIEW_DETAILS;
+          member = await resolveMember(interaction) ?? member;
+          snapshot = await shopService.getCatalogForUser({
+            guild: interaction.guild,
+            member,
+          });
+          await componentInteraction.update(renderView(interaction.guild, snapshot, sessionId, state));
+          return;
+        }
+
+        if (action === 'theme_select') {
+          const selectedValue = componentInteraction.values?.[0];
+          state.notice = null;
+
+          if (selectedValue === THEME_DEFAULT_OPTION_VALUE) {
+            await componentInteraction.deferUpdate();
+            await equipCardTheme({
+              guildId: interaction.guildId,
+              userId: interaction.user.id,
+              themeId: null,
+            });
+            state.notice = { icon: '✅', text: 'Visszaálltál az alapértelmezett kártya-kinézetre.' };
+            state.view = VIEW_THEME_CATALOG;
+            const themeShopState = await getCardThemeShopState({
+              guildId: interaction.guildId,
+              userId: interaction.user.id,
+            });
+            await interaction.editReply(renderThemeCatalogView(interaction.guild, themeShopState, sessionId, state));
+            return;
+          }
+
+          const entry = getThemeCatalogEntry(selectedValue);
+          if (!entry) {
+            await componentInteraction.reply({ content: 'Ismeretlen téma.', flags: MessageFlags.Ephemeral }).catch(() => {});
+            return;
+          }
+
+          state.selectedThemeId = selectedValue;
+          state.view = VIEW_THEME_DETAILS;
+          const themeShopState = await getCardThemeShopState({
+            guildId: interaction.guildId,
+            userId: interaction.user.id,
+          });
+          const liveEntry = themeShopState.catalog.find((item) => item.themeId === selectedValue) ?? entry;
+          await componentInteraction.update(
+            await renderThemeDetailsView(interaction.guild, themeShopState, liveEntry, sessionId, state),
+          );
+          return;
+        }
+
+        if (action === 'theme_back') {
+          state.notice = null;
+          state.view = VIEW_THEME_CATALOG;
+          const themeShopState = await getCardThemeShopState({
+            guildId: interaction.guildId,
+            userId: interaction.user.id,
+          });
+          await componentInteraction.update(renderThemeCatalogView(interaction.guild, themeShopState, sessionId, state));
+          return;
+        }
+
+        if (action === 'theme_action') {
+          await componentInteraction.deferUpdate();
+          const themeId = state.selectedThemeId;
+          const entry = getThemeCatalogEntry(themeId);
+          if (!entry) {
+            return;
+          }
+
+          try {
+            const beforeState = await getCardThemeShopState({
+              guildId: interaction.guildId,
+              userId: interaction.user.id,
+            });
+            const beforeEntry = beforeState.catalog.find((item) => item.themeId === themeId);
+
+            if (beforeEntry?.owned) {
+              await equipCardTheme({ guildId: interaction.guildId, userId: interaction.user.id, themeId });
+              state.notice = { icon: '✅', text: `Felszerelted: ${entry.emoji} ${entry.name}.` };
+            } else {
+              const result = await purchaseCardTheme({ guildId: interaction.guildId, userId: interaction.user.id, themeId });
+              state.notice = {
+                icon: '✅',
+                text: `Megvetted és felszerelted: ${entry.emoji} ${entry.name}. Új egyenleged: ${formatNumber(result.balanceAfter)} kredit.`,
+              };
+            }
+          } catch (error) {
+            const messageText = error instanceof ShopError
+              ? error.message
+              : (error?.message ?? 'Ismeretlen hiba.');
+            state.notice = { icon: '⚠️', text: messageText };
+          }
+
+          const themeShopState = await getCardThemeShopState({
+            guildId: interaction.guildId,
+            userId: interaction.user.id,
+          });
+          const liveEntry = themeShopState.catalog.find((item) => item.themeId === themeId) ?? entry;
+          await interaction.editReply(
+            await renderThemeDetailsView(interaction.guild, themeShopState, liveEntry, sessionId, state),
+          );
         }
       } catch (error) {
         const messageText = error instanceof ShopError

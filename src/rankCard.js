@@ -1754,6 +1754,13 @@ DYNAMIC_BACKGROUND_THEMES[0] = {
   },
 };
 
+// A megvásárolható kártyatémák a lenti kollapszus ELŐTT itt mentődnek el pillanatképként -
+// a kollapszus (DYNAMIC_BACKGROUND_THEMES.length = 0 stb.) szándékosan érintetlen marad
+// (lásd JELENTES.md), ez a regisztry csak megkerüli, nem törli/állítja vissza azt.
+const PURCHASABLE_THEME_REGISTRY = new Map(
+  [...DYNAMIC_BACKGROUND_THEMES, ...BACKGROUND_THEMES].map((theme) => [theme.id, theme]),
+);
+
 const MODERN_BACKGROUND_THEME = {
   id: 'cs2-holo',
   gradient: {
@@ -1876,6 +1883,7 @@ function getThemeById(themeId) {
   }
   return DYNAMIC_BACKGROUND_THEMES.find((theme) => theme.id === themeId)
     ?? BACKGROUND_THEMES.find((theme) => theme.id === themeId)
+    ?? PURCHASABLE_THEME_REGISTRY.get(themeId)
     ?? null;
 }
 
@@ -1897,6 +1905,45 @@ function pickBackgroundTheme(combinedLevel = 0) {
     Math.floor(combinedLevel / 2),
   );
   return DYNAMIC_BACKGROUND_THEMES[bucket] ?? DEFAULT_BACKGROUND_THEME;
+}
+
+// Ha a felhasználó megvásárolt és felszerelt egy kártyatémát, azt használjuk; egyébként a
+// meglévő (jelenleg mindenkinél azonos eredményt adó) pickBackgroundTheme a fallback - ez a
+// függvény sosem változtatja meg azok kinézetét, akik nem vásároltak semmit.
+function resolveCardTheme(equippedThemeId, fallbackLevel) {
+  if (equippedThemeId) {
+    const owned = getThemeById(equippedThemeId);
+    if (owned) {
+      return owned;
+    }
+  }
+  return pickBackgroundTheme(fallbackLevel);
+}
+
+// Kis, csak háttér+overlay renderelésű preview a shop katalógushoz - nincs benne avatar/szöveg,
+// ezért jóval olcsóbb, mint egy teljes generateRankCard/generateCreditCard hívás. A katalógus
+// kicsi (pár tucat téma), ezért egy egyszerű, folyamat-élettartamú memória-cache elég.
+const themePreviewCache = new Map();
+
+async function renderThemePreviewBuffer(themeId) {
+  if (themePreviewCache.has(themeId)) {
+    return themePreviewCache.get(themeId);
+  }
+
+  const theme = getThemeById(themeId);
+  if (!theme) {
+    return null;
+  }
+
+  const canvas = createCanvas(CARD_INLINE_SIZE, CARD_BLOCK_SIZE);
+  const ctx = canvas.getContext('2d');
+  applyBackgroundTheme(ctx, theme);
+  applyNoiseOverlay(ctx);
+  finalizeCardCanvas(canvas);
+
+  const buffer = await canvas.encode('png');
+  themePreviewCache.set(themeId, buffer);
+  return buffer;
 }
 
 function applyBaseGradient(ctx, gradientConfig = DEFAULT_BACKGROUND_GRADIENT) {
@@ -3098,6 +3145,7 @@ async function generateRankCard({
   textStats,
   voiceStats,
   extraStats = {},
+  equippedThemeId = null,
 }) {
   ensureFontsRegistered();
   const publicLevel = profileStats?.level ?? ((textStats?.level ?? 0) + (voiceStats?.level ?? 0));
@@ -3109,7 +3157,7 @@ async function generateRankCard({
   drawRoundedRect(ctx, 0, 0, CARD_INLINE_SIZE, CARD_BLOCK_SIZE, CARD_RADIUS);
   ctx.clip();
 
-  const selectedTheme = pickBackgroundTheme(publicLevel);
+  const selectedTheme = resolveCardTheme(equippedThemeId, publicLevel);
   applyBackgroundTheme(ctx, selectedTheme);
   applyNoiseOverlay(ctx);
   ctx.restore();
@@ -3558,6 +3606,7 @@ async function generateCreditCard({
   totalMessages = 0,
   voiceSeconds = 0,
   profileLevel = 0,
+  equippedThemeId = null,
 }) {
   ensureFontsRegistered();
 
@@ -3570,7 +3619,7 @@ async function generateCreditCard({
   drawRoundedRect(ctx, 0, 0, CARD_INLINE_SIZE, CARD_BLOCK_SIZE, CARD_RADIUS);
   ctx.clip();
 
-  const selectedTheme = pickBackgroundTheme(0);
+  const selectedTheme = resolveCardTheme(equippedThemeId, 0);
   const creditTheme = {
     ...selectedTheme,
     overlay: {
@@ -3950,5 +3999,7 @@ async function generateCreditCard({
 module.exports = {
   generateRankCard,
   generateCreditCard,
+  getThemeById,
+  renderThemePreviewBuffer,
 };
 

@@ -699,6 +699,43 @@ async function getCreditBalance(guildId, userId) {
   return getBalance(db, guildId, userId);
 }
 
+async function getCreditTopUsers(guildId, limit = 10, offset = 0) {
+  const db = await initDatabase();
+  return db.all(
+    `
+      SELECT user_id as userId,
+             credit_balance as creditBalance,
+             credit_lifetime_earned as creditLifetimeEarned
+      FROM user_stats
+      WHERE guild_id = ?
+      ORDER BY credit_balance DESC, user_id ASC
+      LIMIT ? OFFSET ?
+    `,
+    guildId,
+    limit,
+    offset,
+  );
+}
+
+async function getCreditRankPosition(guildId, userId) {
+  const db = await initDatabase();
+  await ensureUserRow(db, guildId, userId);
+  const currentBalance = await getBalance(db, guildId, userId);
+
+  const row = await db.get(
+    `
+      SELECT COUNT(*) + 1 AS rank_position
+      FROM user_stats
+      WHERE guild_id = ?
+        AND credit_balance > ?
+    `,
+    guildId,
+    currentBalance,
+  );
+
+  return row?.rank_position ?? 1;
+}
+
 async function addCredits(guildId, userId, amount) {
   const value = Math.max(0, Math.floor(amount));
   const db = await initDatabase();
@@ -905,6 +942,8 @@ module.exports = {
   playCoinflip,
   playBlackjack,
   getCreditBalance,
+  getCreditTopUsers,
+  getCreditRankPosition,
   addCredits,
   removeCredits,
   transferCredits,

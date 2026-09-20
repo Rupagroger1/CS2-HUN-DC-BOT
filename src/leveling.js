@@ -89,7 +89,8 @@ async function getUserStats(guildId, userId) {
              total_messages as totalMessages,
              voice_seconds as voiceSeconds,
              credit_balance as creditBalance,
-             credit_last_payout_at as creditLastPayoutAt
+             credit_last_payout_at as creditLastPayoutAt,
+             equipped_card_theme_id as equippedCardThemeId
       FROM user_stats
       WHERE guild_id = ? AND user_id = ?
     `,

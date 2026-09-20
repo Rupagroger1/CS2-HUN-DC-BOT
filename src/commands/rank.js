@@ -29,7 +29,7 @@ function getCacheKey(guildId, userId) {
   return `${guildId}:${userId}`;
 }
 
-function getCachedCard(guildId, userId, textXP, voiceXP) {
+function getCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId) {
   const key = getCacheKey(guildId, userId);
   const entry = rankCardCache.get(key);
   if (!entry) return null;
@@ -37,13 +37,13 @@ function getCachedCard(guildId, userId, textXP, voiceXP) {
     rankCardCache.delete(key);
     return null;
   }
-  if (entry.textXP !== textXP || entry.voiceXP !== voiceXP) {
+  if (entry.textXP !== textXP || entry.voiceXP !== voiceXP || entry.equippedThemeId !== equippedThemeId) {
     return null;
   }
   return entry.buffer ?? null;
 }
 
-function setCachedCard(guildId, userId, textXP, voiceXP, buffer) {
+function setCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, buffer) {
   if (!buffer || !Number.isFinite(RANK_CARD_CACHE_TTL_MS) || RANK_CARD_CACHE_TTL_MS <= 0) {
     return;
   }
@@ -53,6 +53,7 @@ function setCachedCard(guildId, userId, textXP, voiceXP, buffer) {
     buffer,
     textXP,
     voiceXP,
+    equippedThemeId,
     createdAt: Date.now(),
     expiresAt: Date.now() + RANK_CARD_CACHE_TTL_MS,
   });
@@ -177,6 +178,7 @@ module.exports = {
       const stats = await getUserStats(guild.id, targetUser.id);
       const textXP = stats.textXP ?? 0;
       const voiceXP = stats.voiceXP ?? 0;
+      const equippedThemeId = stats.equippedCardThemeId ?? null;
 
       const resolvedMember = interaction.options.getMember('tag')
         ?? (interaction.user?.id === targetUser.id ? interaction.member : null)
@@ -223,7 +225,7 @@ module.exports = {
         ],
       };
 
-      const cached = getCachedCard(guild.id, targetUser.id, textXP, voiceXP);
+      const cached = getCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId);
       if (cached) {
         await replyWithRankCardOrFallback(
           interaction,
@@ -263,12 +265,13 @@ module.exports = {
             rank: combinedRank,
           },
           extraStats,
+          equippedThemeId,
         }),
         RANK_CARD_BUILD_TIMEOUT_MS,
         `Rangkártya generálása (${targetUser.id})`,
       );
 
-      setCachedCard(guild.id, targetUser.id, textXP, voiceXP, cardBuffer);
+      setCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId, cardBuffer);
 
       await replyWithRankCardOrFallback(
         interaction,
