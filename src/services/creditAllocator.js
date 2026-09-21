@@ -1,4 +1,4 @@
-﻿const { initDatabase } = require('../database');
+﻿const { initDatabase, withTransaction } = require('../database');
 
 const CREDIT_PAYOUT_UPDATE_CHUNK_SIZE = 100;
 
@@ -228,9 +228,8 @@ class CreditAllocator {
     }
 
     const db = await initDatabase();
-    await db.run('BEGIN TRANSACTION');
     const runAt = Date.now();
-    try {
+    await withTransaction('CreditAllocator.allocate', async () => {
       for (const chunk of chunkItems(snapshot.items)) {
         await applyPayoutChunk(db, guildId, chunk, payouts, runAt);
       }
@@ -248,12 +247,7 @@ class CreditAllocator {
         snapshot.items.length,
         Date.now() - start,
       );
-
-      await db.run('COMMIT');
-    } catch (error) {
-      await db.run('ROLLBACK').catch(() => {});
-      throw error;
-    }
+    });
 
     return {
       success: true,

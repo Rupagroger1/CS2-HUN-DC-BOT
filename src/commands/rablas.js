@@ -7,7 +7,7 @@ const {
   ComponentType,
   MessageFlags,
 } = require('discord.js');
-const { initDatabase } = require('../database');
+const { initDatabase, withTransaction } = require('../database');
 const { getCreditBalance } = require('../services/economy');
 const { withTimeout } = require('../services/asyncUtils');
 
@@ -372,8 +372,7 @@ async function resolveRobberyOutcome({
   const db = await initDatabase();
   const resolvedAt = Date.now();
 
-  await db.run('BEGIN');
-  try {
+  await withTransaction('resolveRobberyOutcome', async () => {
     await ensureUserRow(db, guildId, attackerId);
     await ensureUserRow(db, guildId, targetId);
     await ensureRobberyRow(db, guildId, attackerId);
@@ -435,11 +434,7 @@ async function resolveRobberyOutcome({
 
     await setLastRobAt(db, guildId, attackerId, resolvedAt);
     await setLastRobbedAt(db, guildId, targetId, resolvedAt);
-    await db.run('COMMIT');
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  });
 
   const attackerBalance = await getCreditBalance(guildId, attackerId);
   return {

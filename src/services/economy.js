@@ -1,4 +1,4 @@
-﻿const { initDatabase } = require('../database');
+﻿const { initDatabase, withTransaction } = require('../database');
 
 const MAX_STAKE = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
 const EDGE_BP = Number.parseInt(process.env.CASINO_EDGE_BP ?? '400', 10); // basis points, 400 = 4%
@@ -195,8 +195,9 @@ async function openCrate({ guildId, userId, crate }) {
     throw new Error('Nem sikerült kiválasztani a nyereményt.');
   }
 
-  await db.run('BEGIN');
-  try {
+  let balance;
+  let insertResult;
+  await withTransaction('openCrate', async () => {
     await ensureUserRow(db, guildId, userId);
     const row = await db.get(
       `
@@ -207,7 +208,7 @@ async function openCrate({ guildId, userId, crate }) {
       guildId,
       userId,
     );
-    const balance = row?.balance ?? 0;
+    balance = row?.balance ?? 0;
     if (balance < crate.price) {
       throw new Error('Nincs elég szerverpénzed a ládanyitáshoz.');
     }
@@ -229,7 +230,7 @@ async function openCrate({ guildId, userId, crate }) {
     }
 
     const now = Date.now();
-    const insertResult = await db.run(
+    insertResult = await db.run(
       `
         INSERT INTO user_inventory (guild_id, user_id, crate_id, item_name, rarity, sell_value, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -242,20 +243,15 @@ async function openCrate({ guildId, userId, crate }) {
       prize.sellValue,
       now,
     );
+  });
 
-    await db.run('COMMIT');
-
-    const newBalance = balance - crate.price;
-    return {
-      balance: newBalance,
-      itemId: insertResult?.lastID ?? null,
-      item: prize,
-      crate,
-    };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  const newBalance = balance - crate.price;
+  return {
+    balance: newBalance,
+    itemId: insertResult?.lastID ?? null,
+    item: prize,
+    crate,
+  };
 }
 
 async function listInventory({
@@ -367,10 +363,10 @@ async function listInventoryForSale({
 
 async function sellItem({ guildId, userId, itemId }) {
   const db = await initDatabase();
-  await db.run('BEGIN');
-  try {
+  let item;
+  await withTransaction('sellItem', async () => {
     await ensureUserRow(db, guildId, userId);
-    const item = await db.get(
+    item = await db.get(
       `
         SELECT id, item_name as itemName, sell_value as sellValue, sold_at as soldAt
         FROM user_inventory
@@ -413,20 +409,17 @@ async function sellItem({ guildId, userId, itemId }) {
       guildId,
       userId,
     );
+  });
 
-    await db.run('COMMIT');
-    const balance = await getBalance(db, guildId, userId);
-    return { sellValue: item.sellValue, balance, itemName: item.itemName ?? 'Ismeretlen', itemId: item.id };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  const balance = await getBalance(db, guildId, userId);
+  return { sellValue: item.sellValue, balance, itemName: item.itemName ?? 'Ismeretlen', itemId: item.id };
 }
 
 async function sellAllItems({ guildId, userId }) {
   const db = await initDatabase();
-  await db.run('BEGIN');
-  try {
+  let itemCount;
+  let totalValue;
+  await withTransaction('sellAllItems', async () => {
     await ensureUserRow(db, guildId, userId);
     const totals = await db.get(
       `
@@ -438,8 +431,8 @@ async function sellAllItems({ guildId, userId }) {
       userId,
     );
 
-    const itemCount = totals?.count ?? 0;
-    const totalValue = totals?.totalValue ?? 0;
+    itemCount = totals?.count ?? 0;
+    totalValue = totals?.totalValue ?? 0;
     if (!itemCount || totalValue <= 0) {
       throw new Error('Nincs eladható item.');
     }
@@ -470,18 +463,14 @@ async function sellAllItems({ guildId, userId }) {
       guildId,
       userId,
     );
+  });
 
-    await db.run('COMMIT');
-    const balance = await getBalance(db, guildId, userId);
-    return {
-      soldCount: itemCount,
-      totalValue,
-      balance,
-    };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  const balance = await getBalance(db, guildId, userId);
+  return {
+    soldCount: itemCount,
+    totalValue,
+    balance,
+  };
 }
 
 function clampStake(rawStake) {
@@ -519,8 +508,7 @@ async function playCoinflip({ guildId, userId, stake }) {
   const payout = win ? Math.floor(normalizedStake * 2 * multiplier) : 0;
   const now = Date.now();
 
-  await db.run('BEGIN');
-  try {
+  await withTransaction('playCoinflip', async () => {
     await ensureUserRow(db, guildId, userId);
     await debitStake(db, guildId, userId, normalizedStake);
 
@@ -552,14 +540,10 @@ async function playCoinflip({ guildId, userId, stake }) {
       now,
       now,
     );
+  });
 
-    await db.run('COMMIT');
-    const balance = await getBalance(db, guildId, userId);
-    return { win, payout, stake: normalizedStake, balance };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  const balance = await getBalance(db, guildId, userId);
+  return { win, payout, stake: normalizedStake, balance };
 }
 
 function drawCard() {
@@ -634,8 +618,7 @@ async function playBlackjack({ guildId, userId, stake }) {
 
   const now = Date.now();
 
-  await db.run('BEGIN');
-  try {
+  await withTransaction('playBlackjack', async () => {
     await ensureUserRow(db, guildId, userId);
     await debitStake(db, guildId, userId, normalizedStake);
 
@@ -674,23 +657,19 @@ async function playBlackjack({ guildId, userId, stake }) {
       now,
       now,
     );
+  });
 
-    await db.run('COMMIT');
-    const balance = await getBalance(db, guildId, userId);
-    return {
-      result,
-      payout,
-      stake: normalizedStake,
-      balance,
-      playerCards,
-      dealerCards,
-      playerValue,
-      dealerValue,
-    };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  const balance = await getBalance(db, guildId, userId);
+  return {
+    result,
+    payout,
+    stake: normalizedStake,
+    balance,
+    playerCards,
+    dealerCards,
+    playerValue,
+    dealerValue,
+  };
 }
 
 async function getCreditBalance(guildId, userId) {
@@ -790,8 +769,7 @@ async function transferCredits(guildId, fromUserId, toUserId, amount) {
   const db = await initDatabase();
   const now = Date.now();
   const dayKey = getCreditTransferDayKey(now);
-  await db.run('BEGIN');
-  try {
+  await withTransaction('transferCredits', async () => {
     await ensureUserRow(db, guildId, fromUserId);
     await ensureUserRow(db, guildId, toUserId);
     await ensureCreditTransferDailyTotalRow(db, guildId, toUserId, dayKey, now);
@@ -845,24 +823,21 @@ async function transferCredits(guildId, fromUserId, toUserId, amount) {
       toUserId,
     );
 
-    await db.run('COMMIT');
-    const fromBalance = await getBalance(db, guildId, fromUserId);
-    const toBalance = await getBalance(db, guildId, toUserId);
-    const receivedToday = await getCreditTransferDailyReceived(db, guildId, toUserId, dayKey);
-    return {
-      amount: value,
-      fromBalance,
-      toBalance,
-      receivedToday,
-      remainingDailyLimit: Math.max(0, CREDIT_TRANSFER_DAILY_LIMIT - receivedToday),
-      dailyLimit: CREDIT_TRANSFER_DAILY_LIMIT,
-      dayKey,
-      timeZone: CREDIT_TRANSFER_DAY_KEY_TIMEZONE,
-    };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  });
+
+  const fromBalance = await getBalance(db, guildId, fromUserId);
+  const toBalance = await getBalance(db, guildId, toUserId);
+  const receivedToday = await getCreditTransferDailyReceived(db, guildId, toUserId, dayKey);
+  return {
+    amount: value,
+    fromBalance,
+    toBalance,
+    receivedToday,
+    remainingDailyLimit: Math.max(0, CREDIT_TRANSFER_DAILY_LIMIT - receivedToday),
+    dailyLimit: CREDIT_TRANSFER_DAILY_LIMIT,
+    dayKey,
+    timeZone: CREDIT_TRANSFER_DAY_KEY_TIMEZONE,
+  };
 }
 
 async function sellItemsBatch({ guildId, userId, itemIds }) {
@@ -875,14 +850,15 @@ async function sellItemsBatch({ guildId, userId, itemIds }) {
   }
 
   const db = await initDatabase();
-  await db.run('BEGIN');
-  try {
+  let rows;
+  let totalValue;
+  await withTransaction('sellItemsBatch', async () => {
     await ensureUserRow(db, guildId, userId);
 
     const placeholders = normalizedIds.map(() => '?').join(',');
     const params = [guildId, userId, ...normalizedIds];
 
-    const rows = await db.all(
+    rows = await db.all(
       `
         SELECT id, sell_value as sellValue
         FROM user_inventory
@@ -906,7 +882,7 @@ async function sellItemsBatch({ guildId, userId, itemIds }) {
       ...params,
     );
 
-    const totalValue = rows.reduce((sum, row) => sum + (Number(row.sellValue) || 0), 0);
+    totalValue = rows.reduce((sum, row) => sum + (Number(row.sellValue) || 0), 0);
 
     await db.run(
       `
@@ -918,18 +894,14 @@ async function sellItemsBatch({ guildId, userId, itemIds }) {
       guildId,
       userId,
     );
+  });
 
-    await db.run('COMMIT');
-    const balance = await getBalance(db, guildId, userId);
-    return {
-      soldCount: rows.length,
-      totalValue,
-      balance,
-    };
-  } catch (error) {
-    await db.run('ROLLBACK').catch(() => {});
-    throw error;
-  }
+  const balance = await getBalance(db, guildId, userId);
+  return {
+    soldCount: rows.length,
+    totalValue,
+    balance,
+  };
 }
 
 module.exports = {

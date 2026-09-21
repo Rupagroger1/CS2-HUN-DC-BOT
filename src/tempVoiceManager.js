@@ -12,7 +12,7 @@ const {
   PermissionFlagsBits,
   MessageFlags,
 } = require('discord.js');
-const { initDatabase } = require('./database');
+const { initDatabase, withTransaction } = require('./database');
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -427,28 +427,21 @@ class TempVoiceManager {
         return;
       }
 
-      await db.run('BEGIN');
-      await db.run('DELETE FROM temp_voice_owner_prefs');
-      for (const [entryOwnerId, prefs] of this.ownerPrefs.entries()) {
-        await db.run(
-          `
-            INSERT INTO temp_voice_owner_prefs (owner_id, prefs_json, updated_at)
-            VALUES (?, ?, ?)
-          `,
-          entryOwnerId,
-          JSON.stringify(prefs ?? {}),
-          Date.now(),
-        );
-      }
-      await db.run('COMMIT');
-    } catch (error) {
-      try {
-        if (db && !ownerId) {
-          await db.run('ROLLBACK');
+      await withTransaction('TempVoiceManager.saveOwnerPrefs', async () => {
+        await db.run('DELETE FROM temp_voice_owner_prefs');
+        for (const [entryOwnerId, prefs] of this.ownerPrefs.entries()) {
+          await db.run(
+            `
+              INSERT INTO temp_voice_owner_prefs (owner_id, prefs_json, updated_at)
+              VALUES (?, ?, ?)
+            `,
+            entryOwnerId,
+            JSON.stringify(prefs ?? {}),
+            Date.now(),
+          );
         }
-      } catch {
-        // ignore rollback errors
-      }
+      });
+    } catch (error) {
       this.emitWarn(`TempVoiceManager: nem sikerült adatbázisba menteni a felhasználói beállításokat (${error.message}).`);
     }
   }
@@ -553,45 +546,37 @@ class TempVoiceManager {
     if (this.lockedConfigs) {
       return;
     }
-    let db;
     try {
-      db = await this.getDatabase();
-      await db.run('BEGIN IMMEDIATE');
-      await db.run('DELETE FROM temp_voice_configs');
-      const configs = this.getConfigs();
-      for (const config of configs) {
-        await db.run(
-          `
-            INSERT INTO temp_voice_configs (
-              lobby_channel_id,
-              guild_id,
-              category_id,
-              name_prefix,
-              user_limit,
-              cooldown_ms,
-              lobby_timeout_ms,
-              allow_customization
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `,
-          config.lobbyChannelId,
-          config.guildId ?? null,
-          config.categoryId ?? null,
-          config.namePrefix,
-          config.userLimit,
-          config.cooldownMs,
-          config.lobbyTimeoutMs,
-          config.allowCustomization ? 1 : 0,
-        );
-      }
-      await db.run('COMMIT');
-    } catch (error) {
-      try {
-        if (db) {
-          await db.run('ROLLBACK');
+      const db = await this.getDatabase();
+      await withTransaction('TempVoiceManager.saveConfigs', async () => {
+        await db.run('DELETE FROM temp_voice_configs');
+        const configs = this.getConfigs();
+        for (const config of configs) {
+          await db.run(
+            `
+              INSERT INTO temp_voice_configs (
+                lobby_channel_id,
+                guild_id,
+                category_id,
+                name_prefix,
+                user_limit,
+                cooldown_ms,
+                lobby_timeout_ms,
+                allow_customization
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `,
+            config.lobbyChannelId,
+            config.guildId ?? null,
+            config.categoryId ?? null,
+            config.namePrefix,
+            config.userLimit,
+            config.cooldownMs,
+            config.lobbyTimeoutMs,
+            config.allowCustomization ? 1 : 0,
+          );
         }
-      } catch {
-        // ignore rollback errors
-      }
+      });
+    } catch (error) {
       this.emitWarn(`TempVoiceManager: nem sikerült adatbázisba menteni a temp voice beállításokat (${error.message}).`);
     }
   }
