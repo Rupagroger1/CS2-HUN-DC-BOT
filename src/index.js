@@ -1810,10 +1810,10 @@ const rawTempVoiceChannelFetchTtl = Number.parseInt(process.env.TEMP_VOICE_CHANN
 const TEMP_VOICE_CHANNEL_FETCH_TTL_MS = Number.isFinite(rawTempVoiceChannelFetchTtl)
   ? Math.max(0, rawTempVoiceChannelFetchTtl)
   : 300000;
-const rawTempVoiceEmptyCleanupDelay = Number.parseInt(process.env.TEMP_VOICE_EMPTY_CLEANUP_DELAY_MS ?? '1000', 10);
+const rawTempVoiceEmptyCleanupDelay = Number.parseInt(process.env.TEMP_VOICE_EMPTY_CLEANUP_DELAY_MS ?? '800', 10);
 const TEMP_VOICE_EMPTY_CLEANUP_DELAY_MS = Number.isFinite(rawTempVoiceEmptyCleanupDelay)
   ? Math.max(250, rawTempVoiceEmptyCleanupDelay)
-  : 1000;
+  : 800;
 const TEMP_VOICE_CONFIG_PATH = path.join(__dirname, '..', 'data', 'tempVoiceConfigs.json');
 const TEMP_VOICE_FIXED_CONFIG_PATH = path.join(__dirname, '..', 'data', 'tempVoiceConfigs.fixed.json');
 const TEMP_VOICE_OWNER_PREFS_PATH = path.join(__dirname, '..', 'data', 'tempVoiceOwnerPrefs.json');
