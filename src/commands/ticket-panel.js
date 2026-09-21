@@ -3,6 +3,7 @@
   ChannelType,
   PermissionsBitField,
 } = require('discord.js');
+const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
 
 module.exports = {
   legacyAdmin: true,
@@ -25,14 +26,12 @@ module.exports = {
       return;
     }
 
-    const hasPermission = interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild)
-      || interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator);
-    if (!hasPermission) {
-      await interaction.reply({
-        content: 'Ehhez a parancshoz “Manage Server” vagy adminisztrátori jogosultság szükséges.',
-      });
-      return;
-    }
+    const hasAccess = await ensureRoleAccess(
+      interaction,
+      ADMIN_ROLE_IDS,
+      'Ehhez a parancshoz a kijelölt admin rang szükséges.',
+    );
+    if (!hasAccess) return;
 
     const manager = interaction.client.ticketManager;
     if (!manager) {

@@ -2,9 +2,9 @@
   SlashCommandBuilder,
   ChannelType,
   MessageFlags,
-  PermissionFlagsBits,
 } = require('discord.js');
 const { withTimeout } = require('../services/asyncUtils');
+const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
 
 function parseSnowflake(rawValue) {
   const trimmed = typeof rawValue === 'string' ? rawValue.trim() : '';
@@ -37,7 +37,6 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('tempvoice')
     .setDescription('Ideiglenes hangszobák beállítása.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addSubcommand((sub) =>
       sub
         .setName('status')
@@ -102,15 +101,12 @@ module.exports = {
       return;
     }
 
-    const hasPermission = interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)
-      || interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
-    if (!hasPermission) {
-      await interaction.reply({
-        content: 'Ehhez a parancshoz “Manage Channels” vagy admin jogosultság kell.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
+    const hasAccess = await ensureRoleAccess(
+      interaction,
+      ADMIN_ROLE_IDS,
+      'Ehhez a parancshoz a kijelölt admin rang szükséges.',
+    );
+    if (!hasAccess) return;
 
     const manager = interaction.client.tempVoiceManager;
     if (!manager) {

@@ -67,7 +67,7 @@ const StatusNotifier = require('./services/statusNotifier');
 const DatabaseBackupService = require('./services/databaseBackupService');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
-const { initCommandAccess } = require('./services/commandAccess');
+const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 const { recordModerationAction } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
 const {
@@ -851,7 +851,8 @@ function shouldRateLimitInteraction(interaction) {
 
   const isAdmin = Boolean(
     interaction?.memberPermissions?.has?.(PermissionFlagsBits.Administrator)
-    || interaction?.member?.permissions?.has?.(PermissionFlagsBits.Administrator),
+    || interaction?.member?.permissions?.has?.(PermissionFlagsBits.Administrator)
+    || memberHasAnyRole(interaction?.member, ADMIN_ROLE_IDS),
   );
   if (isAdmin) {
     return false;
@@ -915,7 +916,8 @@ function getCommandRateLimitRemaining(interaction, commandName, command) {
 
   const isAdmin = Boolean(
     interaction?.memberPermissions?.has?.(PermissionFlagsBits.Administrator)
-    || interaction?.member?.permissions?.has?.(PermissionFlagsBits.Administrator),
+    || interaction?.member?.permissions?.has?.(PermissionFlagsBits.Administrator)
+    || memberHasAnyRole(interaction?.member, ADMIN_ROLE_IDS),
   );
   if (isAdmin) {
     return 0;
@@ -2848,7 +2850,8 @@ function isSpamFilterExempt(message) {
     return false;
   }
   if (member.permissions?.has(PermissionFlagsBits.Administrator)
-    || member.permissions?.has(PermissionFlagsBits.ManageMessages)) {
+    || member.permissions?.has(PermissionFlagsBits.ManageMessages)
+    || memberHasAnyRole(member, ADMIN_ROLE_IDS)) {
     return true;
   }
   if (SPAM_ALLOW_ROLE_IDS.size > 0

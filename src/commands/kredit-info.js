@@ -3,12 +3,12 @@ const {
   AttachmentBuilder,
   EmbedBuilder,
   MessageFlags,
-  PermissionFlagsBits,
 } = require('discord.js');
 const { getUserStats } = require('../leveling');
 const { calculateProfileLevelReward } = require('../progression');
 const { generateCreditCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
+const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
 
 const CREDIT_INFO_MEMBER_FETCH_TIMEOUT_MS = Number.parseInt(process.env.CREDIT_INFO_MEMBER_FETCH_TIMEOUT_MS ?? '12000', 10);
 const CREDIT_INFO_CARD_BUILD_TIMEOUT_MS = Number.parseInt(process.env.CREDIT_INFO_CARD_BUILD_TIMEOUT_MS ?? '20000', 10);
@@ -168,16 +168,12 @@ module.exports = {
       ?? null;
 
     if (!viewingSelf) {
-      const hasPermission = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
-        || interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
-
-      if (!hasPermission) {
-        await interaction.reply({
-          content: 'Más felhasználó kreditjét csak admin vagy Szerver kezelése jogosultsággal nézheted meg.',
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
+      const hasAccess = await ensureRoleAccess(
+        interaction,
+        ADMIN_ROLE_IDS,
+        'Más felhasználó kreditjét csak admin jogosultsággal nézheted meg.',
+      );
+      if (!hasAccess) return;
     }
 
     await interaction.deferReply();

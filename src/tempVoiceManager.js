@@ -13,6 +13,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { initDatabase, withTransaction } = require('./database');
+const { memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1698,7 +1699,8 @@ class TempVoiceManager {
       return false;
     }
     if (member.permissions?.has(PermissionFlagsBits.ManageChannels)
-      || member.permissions?.has(PermissionFlagsBits.Administrator)) {
+      || member.permissions?.has(PermissionFlagsBits.Administrator)
+      || memberHasAnyRole(member, ADMIN_ROLE_IDS)) {
       return true;
     }
     const ownerId = this.getChannelOwner(channel.id);
