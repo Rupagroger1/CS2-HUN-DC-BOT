@@ -69,7 +69,7 @@ const METRIC_SAMPLE_SIZE = 20;
 const MEMORY_PRESSURE_LIMIT_BYTES = 384 * 1024 * 1024;
 const MEMORY_WARNING_COOLDOWN_MS = 5 * 60 * 1000;
 const CHANNEL_FETCH_TTL_MS = 5 * 60 * 1000;
-const EMPTY_CHANNEL_CLEANUP_DELAY_MS = 2500;
+const EMPTY_CHANNEL_CLEANUP_DELAY_MS = 1000;
 
 class TempVoiceManager {
   constructor(client, options = {}) {

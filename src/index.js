@@ -1810,6 +1810,10 @@ const rawTempVoiceChannelFetchTtl = Number.parseInt(process.env.TEMP_VOICE_CHANN
 const TEMP_VOICE_CHANNEL_FETCH_TTL_MS = Number.isFinite(rawTempVoiceChannelFetchTtl)
   ? Math.max(0, rawTempVoiceChannelFetchTtl)
   : 300000;
+const rawTempVoiceEmptyCleanupDelay = Number.parseInt(process.env.TEMP_VOICE_EMPTY_CLEANUP_DELAY_MS ?? '1000', 10);
+const TEMP_VOICE_EMPTY_CLEANUP_DELAY_MS = Number.isFinite(rawTempVoiceEmptyCleanupDelay)
+  ? Math.max(250, rawTempVoiceEmptyCleanupDelay)
+  : 1000;
 const TEMP_VOICE_CONFIG_PATH = path.join(__dirname, '..', 'data', 'tempVoiceConfigs.json');
 const TEMP_VOICE_FIXED_CONFIG_PATH = path.join(__dirname, '..', 'data', 'tempVoiceConfigs.fixed.json');
 const TEMP_VOICE_OWNER_PREFS_PATH = path.join(__dirname, '..', 'data', 'tempVoiceOwnerPrefs.json');
@@ -3434,6 +3438,7 @@ const tempVoiceManager = new TempVoiceManager(client, {
   cooldownMs: TEMP_VOICE_COOLDOWN_MS,
   lobbyTimeoutMs: TEMP_VOICE_LOBBY_TIMEOUT_MS,
   channelFetchTtlMs: TEMP_VOICE_CHANNEL_FETCH_TTL_MS,
+  emptyChannelCleanupDelayMs: TEMP_VOICE_EMPTY_CLEANUP_DELAY_MS,
   memoryPressureLimitBytes: TEMP_VOICE_MEMORY_PRESSURE_BYTES,
   memoryRestartEnabled: TEMP_VOICE_RESTART_ON_MEMORY_PRESSURE,
   diagnosticReporter: (level, category, message, details) => {
