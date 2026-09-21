@@ -1757,6 +1757,13 @@ const LOG_CHANNEL_ID = parseSnowflake(process.env.LOG_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_LOG_CHANNEL_ID);
 const BOT_STATUS_CHANNEL_ID = parseSnowflake(process.env.BOT_STATUS_CHANNEL_ID)
   ?? LOG_CHANNEL_ID;
+// Off by request 2026-09-21, once the recurring MySQL restart loop was confirmed fixed - the
+// user wants to go back to checking the Cybrancee panel console directly instead of automated
+// Discord notices. StatusNotifier itself already no-ops cleanly when constructed without a
+// channelId (see its `enabled` flag), so this is a single, easily-reversible switch - flip back
+// to true (or just unset the var) in .env to restore startup/crash/unhandled-rejection notices,
+// no code change needed either way.
+const BOT_STATUS_NOTIFIER_ENABLED = (process.env.BOT_STATUS_NOTIFIER_ENABLED ?? 'false').trim().toLowerCase() === 'true';
 const LOG_CATEGORY_CHANNELS = parseLogCategoryChannels(process.env.LOG_CATEGORY_CHANNELS);
 const ADMIN_COMMAND_LOG_CHANNEL_ID = parseSnowflake(process.env.ADMIN_COMMAND_LOG_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_ADMIN_COMMAND_LOG_CHANNEL_ID);
@@ -2501,7 +2508,7 @@ const client = new Client({
   allowedMentions: { parse: [], users: [], roles: [], repliedUser: false },
 });
 
-statusNotifier = new StatusNotifier(client, { channelId: BOT_STATUS_CHANNEL_ID });
+statusNotifier = new StatusNotifier(client, { channelId: BOT_STATUS_NOTIFIER_ENABLED ? BOT_STATUS_CHANNEL_ID : null });
 
 client.on(Events.Error, (error) => {
   console.error(`Discord client error: ${error?.stack ?? error?.message ?? error}`);
