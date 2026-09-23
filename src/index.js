@@ -37,6 +37,7 @@ const VoiceTracker = require('./voiceTracker');
 const GiveawayManager = require('./giveawayManager');
 const TicketManager = require('./ticketManager');
 const lfgManager = require('./services/lfgManager');
+const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
 const {
   XP_TYPES,
   addExperience,
@@ -3267,7 +3268,9 @@ async function handleTextMessage(message) {
 
     const baseXp = getRandomInt(TEXT_XP_MIN, TEXT_XP_MAX);
     const channelMultiplier = getChannelMultiplier(TEXT_CHANNEL_MULTIPLIERS, message.channelId);
-    const xpGain = Math.max(TEXT_XP_MIN, Math.round(baseXp * channelMultiplier));
+    const boostEffect = await getActiveEffect(guildId, userId, EFFECT_TYPES.XP_BOOST);
+    const boostMultiplier = boostEffect ? 1 + boostEffect.magnitude : 1;
+    const xpGain = Math.max(TEXT_XP_MIN, Math.round(baseXp * channelMultiplier * boostMultiplier));
 
     return addExperience(guildId, userId, xpGain, XP_TYPES.TEXT);
   });

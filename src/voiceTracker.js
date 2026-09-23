@@ -3,6 +3,7 @@ const {
   XP_TYPES,
   applyVoiceExperienceBatch,
 } = require('./leveling');
+const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
 
 const DEFAULT_CHANNEL_RESOLVE_TTL_MS = 60_000;
 
@@ -333,7 +334,9 @@ class VoiceTracker {
     }
 
     const multiplier = voiceContext.multiplier;
-    const amount = Math.max(1, Math.round(minutesAwarded * this.xpPerMinute * multiplier));
+    const boostEffect = await getActiveEffect(session.guildId, session.userId, EFFECT_TYPES.XP_BOOST);
+    const boostMultiplier = boostEffect ? 1 + boostEffect.magnitude : 1;
+    const amount = Math.max(1, Math.round(minutesAwarded * this.xpPerMinute * multiplier * boostMultiplier));
 
     return {
       session,

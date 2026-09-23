@@ -1,4 +1,5 @@
 ﻿const { initDatabase, withTransaction } = require('../database');
+const { getActiveEffectMap, EFFECT_TYPES } = require('./activeEffects');
 
 const CREDIT_PAYOUT_UPDATE_CHUNK_SIZE = 100;
 
@@ -228,6 +229,25 @@ class CreditAllocator {
     }
 
     const db = await initDatabase();
+
+    // Kredit-booster (services/activeEffectShop.js) alkalmazasa a vegleges payouts terkepen,
+    // AZUTAN hogy a pool marad-ek szetosztasa (fentebb) mar lezajlott - igy a boost sose
+    // torzitja el, ki kapja a kerekitesi maradekot, csak a sajat vegso összeget noveli.
+    // A `distributed` innentol mar nem egyezik meg poolPerHour-ral, de tovabbra is pontosan
+    // annyi, amennyi tenyleg jovairasra kerul - ez az, amit a credit_payout_runs auditnak tudnia kell.
+    const creditBoosts = await getActiveEffectMap(db, guildId, EFFECT_TYPES.CREDIT_BOOST);
+    for (const [boostedUserId, magnitude] of creditBoosts) {
+      const baseShare = payouts.get(boostedUserId);
+      if (!Number.isFinite(baseShare) || baseShare <= 0) {
+        continue;
+      }
+      const boosted = Math.floor(baseShare * (1 + magnitude));
+      if (boosted > baseShare) {
+        distributed += boosted - baseShare;
+        payouts.set(boostedUserId, boosted);
+      }
+    }
+
     const runAt = Date.now();
     await withTransaction('CreditAllocator.allocate', async () => {
       for (const chunk of chunkItems(snapshot.items)) {

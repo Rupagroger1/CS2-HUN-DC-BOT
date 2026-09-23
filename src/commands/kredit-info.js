@@ -55,6 +55,9 @@ function getCachedCreditCard(guildId, userId, snapshot) {
     || entry.snapshot.displayName !== snapshot.displayName
     || entry.snapshot.avatarUrl !== snapshot.avatarUrl
     || entry.snapshot.equippedCardThemeId !== snapshot.equippedCardThemeId
+    || entry.snapshot.equippedAvatarFrameId !== snapshot.equippedAvatarFrameId
+    || entry.snapshot.equippedAvatarGlowId !== snapshot.equippedAvatarGlowId
+    || entry.snapshot.equippedAvatarCrownId !== snapshot.equippedAvatarCrownId
   ) {
     return null;
   }
@@ -204,6 +207,9 @@ module.exports = {
         displayName,
         avatarUrl,
         equippedCardThemeId: stats?.equippedCardThemeId ?? null,
+        equippedAvatarFrameId: stats?.equippedAvatarFrameId ?? null,
+        equippedAvatarGlowId: stats?.equippedAvatarGlowId ?? null,
+        equippedAvatarCrownId: stats?.equippedAvatarCrownId ?? null,
       };
       const fallbackPayload = {
         embeds: [buildCreditFallbackEmbed(targetUser, stats, nextLevelReward, displayName)],
@@ -231,6 +237,9 @@ module.exports = {
           voiceSeconds: snapshot.voiceSeconds,
           profileLevel: snapshot.profileLevel,
           equippedThemeId: snapshot.equippedCardThemeId,
+          equippedAvatarFrameId: snapshot.equippedAvatarFrameId,
+          equippedAvatarGlowId: snapshot.equippedAvatarGlowId,
+          equippedAvatarCrownId: snapshot.equippedAvatarCrownId,
         }),
         CREDIT_INFO_CARD_BUILD_TIMEOUT_MS,
         `Kreditkártya generálása (${targetUser.id})`,

@@ -13,11 +13,14 @@ const {
   isSteamConfigured,
   SteamServiceError,
 } = require('../services/steam');
+const {
+  getLinkedSteamId,
+  setLinkedSteamId,
+  removeLinkedSteamId,
+} = require('../services/steamLinkService');
 
 const FACEIT_COLOR = 0xfe8c22;
 const CS2_COLOR = 0x1b2838;
-const PLATFORM_FACEIT = 'faceit';
-const PLATFORM_CS2 = 'cs2';
 const COLOR_GOOD = 0x16a34a;
 const COLOR_WARN = 0xf59e0b;
 const COLOR_BAD = 0xdc2626;
@@ -185,39 +188,70 @@ function pickMoodColor(metrics, fallbackColor) {
   return fallbackColor;
 }
 
+async function fetchCombinedStats(steamInput) {
+  const cs2Stats = await getCs2StatsBySteamId(steamInput);
+
+  let faceitStats = null;
+  if (isFaceitConfigured()) {
+    try {
+      faceitStats = await getFaceitStatsBySteamId(steamInput);
+    } catch (error) {
+      const isMissingProfile = error instanceof FaceitServiceError && error.code === 'FACEIT_PLAYER_NOT_FOUND';
+      if (!isMissingProfile) {
+        console.error('FACEIT lekérés sikertelen (opcionális, a CS2 statisztika ettől még megjelenik):', error);
+      }
+    }
+  }
+
+  return { cs2Stats, faceitStats };
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('stat')
-    .setDescription('Lekéri egy játékos CS2 vagy FACEIT statisztikáját Steam ID vagy profil link alapján.')
-    .setDescriptionLocalization('hu', 'Lekéri egy játékos CS2 vagy FACEIT statisztikáját Steam ID vagy profil link alapján.')
+    .setDescription('Lekéri egy játékos CS2 és FACEIT statisztikáját - mentett fiók esetén ID nélkül is.')
+    .setDescriptionLocalization('hu', 'Lekéri egy játékos CS2 és FACEIT statisztikáját - mentett fiók esetén ID nélkül is.')
     .addStringOption((option) => option
       .setName('steam')
-      .setDescription('Steam64 ID / SteamID2 / SteamID3 vagy Steam profil link')
-      .setDescriptionLocalization('hu', 'Steam64 ID / SteamID2 / SteamID3 vagy Steam profil link')
-      .setRequired(true))
-    .addStringOption((option) => option
-      .setName('platform')
-      .setDescription('Melyik platform statisztikáját nézzük meg?')
-      .setDescriptionLocalization('hu', 'Melyik platform statisztikáját nézzük meg?')
-      .setRequired(true)
-      .addChoices(
-        { name: 'CS2', value: PLATFORM_CS2 },
-        { name: 'FACEIT', value: PLATFORM_FACEIT },
-      )),
+      .setDescription('Steam64 ID / SteamID2 / SteamID3 / profil link (üresen a mentett fiókodat használja)')
+      .setDescriptionLocalization('hu', 'Steam64 ID / SteamID2 / SteamID3 / profil link (üresen a mentett fiókodat használja)')
+      .setRequired(false))
+    .addUserOption((option) => option
+      .setName('felhasznalo')
+      .setDescription('Egy másik tag mentett Steam-fiókjának lekérése')
+      .setDescriptionLocalization('hu', 'Egy másik tag mentett Steam-fiókjának lekérése')
+      .setRequired(false))
+    .addBooleanOption((option) => option
+      .setName('mentes')
+      .setDescription('Mentsd el ezt a Steam azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni')
+      .setDescriptionLocalization('hu', 'Mentsd el ezt a Steam azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni')
+      .setRequired(false))
+    .addBooleanOption((option) => option
+      .setName('torles')
+      .setDescription('Töröld az elmentett Steam-összekapcsolásodat (más opciókat figyelmen kívül hagy)')
+      .setDescriptionLocalization('hu', 'Töröld az elmentett Steam-összekapcsolásodat (más opciókat figyelmen kívül hagy)')
+      .setRequired(false)),
 
   async execute(interaction) {
-    const steamInput = interaction.options.getString('steam', true);
-    const platform = interaction.options.getString('platform') ?? PLATFORM_FACEIT;
+    const torles = interaction.options.getBoolean('torles') ?? false;
 
-    if (platform === PLATFORM_FACEIT && !isFaceitConfigured()) {
+    if (torles) {
+      const removed = await removeLinkedSteamId(interaction.user.id);
       await interaction.reply({
-        content: 'A FACEIT statisztikákhoz nincs beállítva API kulcs. Állítsd be a FACEIT_API_KEY változót.',
+        content: removed
+          ? '🗑️ A Steam-összekapcsolásod törölve lett.'
+          : 'Nem volt elmentve Steam-fiókod.',
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
 
-    if (platform === PLATFORM_CS2 && !isSteamConfigured()) {
+    const steamInput = interaction.options.getString('steam');
+    const targetUser = interaction.options.getUser('felhasznalo');
+    const shouldSave = interaction.options.getBoolean('mentes') ?? false;
+    const targetsOtherUser = Boolean(targetUser) && targetUser.id !== interaction.user.id;
+
+    if (!isSteamConfigured()) {
       await interaction.reply({
         content: 'A CS2 statisztikákhoz nincs beállítva Steam Web API kulcs. Állítsd be a STEAM_WEB_API_KEY változót.',
         flags: MessageFlags.Ephemeral,
@@ -225,40 +259,60 @@ module.exports = {
       return;
     }
 
+    let resolvedSteamInput = steamInput;
+    let usingSavedLink = false;
+
+    if (!resolvedSteamInput) {
+      const lookupDiscordId = targetsOtherUser ? targetUser.id : interaction.user.id;
+      const saved = await getLinkedSteamId(lookupDiscordId);
+      if (!saved) {
+        const message = targetsOtherUser
+          ? `${targetUser} még nem kötött össze Steam-fiókot.`
+          : 'Nincs elmentve Steam-fiókod. Add meg a `steam` opciót, és állítsd a `mentes` opciót `True`-ra, hogy legközelebb ne kelljen újra megadnod.';
+        await interaction.reply({ content: message, flags: MessageFlags.Ephemeral });
+        return;
+      }
+      resolvedSteamInput = saved;
+      usingSavedLink = true;
+    }
+
     await interaction.deferReply();
 
     try {
-      if (platform === PLATFORM_CS2) {
-        const stats = await getCs2StatsBySteamId(steamInput);
-        const embed = buildCs2Embed(stats);
-        await interaction.editReply({ embeds: [embed] });
-      } else {
-        const stats = await getFaceitStatsBySteamId(steamInput);
-        const embed = buildFaceitEmbed(stats);
-        await interaction.editReply({ embeds: [embed] });
+      const { cs2Stats, faceitStats } = await fetchCombinedStats(resolvedSteamInput);
+
+      const noteParts = [];
+
+      if (shouldSave && targetsOtherUser) {
+        noteParts.push('ℹ️ A `mentés` csak a saját fiókodnál működik, ezért ezt nem mentettem el.');
+      } else if (shouldSave) {
+        try {
+          await setLinkedSteamId(interaction.user.id, cs2Stats.steamId);
+          noteParts.push('💾 Steam-fiók elmentve — legközelebb elég csak annyit írni: `/stat`.');
+        } catch (saveError) {
+          console.error('Nem sikerült elmenteni a Steam-összekapcsolást:', saveError);
+          noteParts.push('⚠️ A statisztikát megtaláltam, de a mentés nem sikerült. Próbáld újra.');
+        }
       }
+
+      if (usingSavedLink) {
+        noteParts.push(targetsOtherUser
+          ? `📌 ${targetUser} mentett Steam-fiókja alapján.`
+          : '📌 A mentett Steam-fiókod alapján.');
+      }
+
+      const embeds = [buildCs2Embed(cs2Stats)];
+      if (faceitStats) {
+        embeds.push(buildFaceitEmbed(faceitStats));
+      }
+
+      await interaction.editReply({
+        embeds,
+        ...(noteParts.length ? { content: noteParts.join('\n') } : {}),
+      });
     } catch (error) {
       let friendly = 'Nem sikerült lekérni a statisztikát. Próbáld meg később.';
-      if (error instanceof FaceitServiceError) {
-        switch (error.code) {
-          case 'STEAM_ID_INVALID':
-          case 'STEAM_ID_MISSING':
-          case 'FACEIT_ID_INVALID':
-          case 'FACEIT_ID_MISSING':
-          case 'FACEIT_API_KEY_MISSING':
-            friendly = error.message;
-            break;
-          case 'FACEIT_PLAYER_NOT_FOUND':
-            friendly = 'Ehhez a Steam ID-hoz nem találtam FACEIT profilt.';
-            break;
-          case 'FACEIT_TIMEOUT':
-            friendly = 'A FACEIT API nem válaszolt időben. Próbáld újra később.';
-            break;
-          default:
-            friendly = `FACEIT hiba: ${error.message}`;
-            break;
-        }
-      } else if (error instanceof SteamServiceError) {
+      if (error instanceof SteamServiceError) {
         switch (error.code) {
           case 'STEAM_API_KEY_MISSING':
             friendly = 'A CS2 statisztikákhoz nincs beállítva Steam API kulcs.';
@@ -456,6 +510,8 @@ function buildCs2Embed(stats) {
       `${CALENDAR_EMOJI} Fiók létrehozva: ${formatDateTime(stats.accountCreatedAt)}`,
       `${CLOCK_EMOJI} Játszott idő: ${formatPlaytime(totals.timePlayedSeconds)}`,
       `${MVP_EMOJI} MVP-k: ${formatPlainNumber(totals.mvps)}`,
+      `🎮 Lejátszott meccsek: ${formatPlainNumber(totals.matches)}`,
+      `🎯 Pontosság: ${formatPlainPercent(totals.accuracy, 1)}`,
     ].join('\n'),
     inline: false,
   });

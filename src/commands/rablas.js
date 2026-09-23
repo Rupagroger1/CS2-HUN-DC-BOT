@@ -9,7 +9,10 @@ const {
 } = require('discord.js');
 const { initDatabase, withTransaction } = require('../database');
 const { getCreditBalance } = require('../services/economy');
+const { getActiveEffect, EFFECT_TYPES } = require('../services/activeEffects');
 const { withTimeout } = require('../services/asyncUtils');
+
+const ROB_KIT_PENALTY_MULTIPLIER = Number.parseFloat(process.env.ROB_KIT_PENALTY_MULTIPLIER ?? '0.5');
 
 const ROB_COOLDOWN_MS = Number.parseInt(process.env.ROB_COOLDOWN_MS ?? '1800000', 10); // 30 perc
 const ROB_PROTECT_MS = Number.parseInt(process.env.ROB_PROTECT_MS ?? '3600000', 10); // 60 perc
@@ -563,6 +566,20 @@ module.exports = {
         }
       }
 
+      const targetShield = await getActiveEffect(interaction.guildId, target.id, EFFECT_TYPES.ROB_SHIELD);
+      if (targetShield) {
+        const remaining = targetShield.expiresAt - now;
+        await interaction.editReply({
+          content: `${target} egy Kevlár + Sisakkal védi magát. Próbáld újra **${formatDuration(Math.max(0, remaining))}** múlva.`,
+        });
+        cleanup();
+        return;
+      }
+
+      const attackerKit = await getActiveEffect(interaction.guildId, interaction.user.id, EFFECT_TYPES.ROB_KIT);
+      const effectiveMaxPercent = attackerKit ? maxPercent + attackerKit.magnitude : maxPercent;
+      const effectivePenaltyRate = attackerKit ? penaltyRate * ROB_KIT_PENALTY_MULTIPLIER : penaltyRate;
+
       const targetBalance = await getCreditBalance(interaction.guildId, target.id);
       if (targetBalance < minAmount) {
         await interaction.editReply({
@@ -572,7 +589,7 @@ module.exports = {
         return;
       }
 
-      const maxFromPercent = Math.floor(targetBalance * maxPercent);
+      const maxFromPercent = Math.floor(targetBalance * effectiveMaxPercent);
       const maxSteal = Math.min(maxAmount, maxFromPercent);
       if (maxSteal < minAmount) {
         await interaction.editReply({
@@ -594,7 +611,7 @@ module.exports = {
       const amount = requestedAmount
         ? requestedAmount
         : Math.floor(Math.random() * (maxSteal - minAmount + 1)) + minAmount;
-      const penalty = Math.max(1, Math.floor(amount * penaltyRate));
+      const penalty = Math.max(1, Math.floor(amount * effectivePenaltyRate));
       robberyAmount = amount;
       robberyPenalty = penalty;
       const attackerBalance = await getCreditBalance(interaction.guildId, interaction.user.id);

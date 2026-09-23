@@ -675,6 +675,12 @@ const SQLITE_SCHEMA_STATEMENTS = [
       credit_last_voice_snapshot INTEGER,
       credit_last_payout_at INTEGER,
       equipped_card_theme_id TEXT,
+      equipped_badge_id TEXT,
+      equipped_avatar_frame_id TEXT,
+      equipped_avatar_glow_id TEXT,
+      equipped_avatar_crown_id TEXT,
+      credit_daily_streak INTEGER NOT NULL DEFAULT 0,
+      credit_daily_last_claim_day TEXT,
       PRIMARY KEY (guild_id, user_id)
     )
   `,
@@ -703,6 +709,21 @@ const SQLITE_SCHEMA_STATEMENTS = [
   `
     CREATE INDEX IF NOT EXISTS idx_user_stats_guild_credit_balance
     ON user_stats (guild_id, credit_balance DESC)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS user_active_effects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      effect_type TEXT NOT NULL,
+      magnitude REAL NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_user_active_effects_lookup
+    ON user_active_effects (guild_id, user_id, effect_type)
   `,
   `
     CREATE INDEX IF NOT EXISTS idx_user_channel_stats_guild_user_msg
@@ -996,6 +1017,14 @@ const SQLITE_SCHEMA_STATEMENTS = [
     CREATE INDEX IF NOT EXISTS idx_moderation_cases_guild_active_action_expiry_user
     ON moderation_cases (guild_id, active, action_type, expires_at, user_id, created_at)
   `,
+  `
+    CREATE TABLE IF NOT EXISTS user_steam_links (
+      discord_id TEXT PRIMARY KEY,
+      steam_id64 TEXT NOT NULL,
+      linked_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  `,
 ];
 
 function mysqlEngineSuffix() {
@@ -1023,6 +1052,12 @@ const MYSQL_SCHEMA_STATEMENTS = [
       credit_last_voice_snapshot BIGINT NULL,
       credit_last_payout_at BIGINT NULL,
       equipped_card_theme_id VARCHAR(96) NULL,
+      equipped_badge_id VARCHAR(96) NULL,
+      equipped_avatar_frame_id VARCHAR(96) NULL,
+      equipped_avatar_glow_id VARCHAR(96) NULL,
+      equipped_avatar_crown_id VARCHAR(96) NULL,
+      credit_daily_streak BIGINT NOT NULL DEFAULT 0,
+      credit_daily_last_claim_day VARCHAR(16) NULL,
       PRIMARY KEY (guild_id, user_id)
     )${mysqlEngineSuffix()}
   `,
@@ -1130,6 +1165,18 @@ const MYSQL_SCHEMA_STATEMENTS = [
       last_rob_at BIGINT NULL,
       last_robbed_at BIGINT NULL,
       PRIMARY KEY (guild_id, user_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS user_active_effects (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      effect_type VARCHAR(48) NOT NULL,
+      magnitude DOUBLE NOT NULL DEFAULT 0,
+      expires_at BIGINT NOT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (id)
     )${mysqlEngineSuffix()}
   `,
   `
@@ -1285,6 +1332,15 @@ const MYSQL_SCHEMA_STATEMENTS = [
       PRIMARY KEY (id)
     )${mysqlEngineSuffix()}
   `,
+  `
+    CREATE TABLE IF NOT EXISTS user_steam_links (
+      discord_id VARCHAR(32) NOT NULL,
+      steam_id64 VARCHAR(20) NOT NULL,
+      linked_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (discord_id)
+    )${mysqlEngineSuffix()}
+  `,
 ];
 
 const MYSQL_INDEX_DEFINITIONS = [
@@ -1293,6 +1349,7 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'user_stats', name: 'idx_user_stats_guild_profile_xp', definition: '(guild_id, profile_xp)' },
   { table: 'user_stats', name: 'idx_user_stats_guild_credit_balance', definition: '(guild_id, credit_balance)' },
   { table: 'user_channel_stats', name: 'idx_user_channel_stats_guild_user_msg', definition: '(guild_id, user_id, message_count)' },
+  { table: 'user_active_effects', name: 'idx_user_active_effects_lookup', definition: '(guild_id, user_id, effect_type)' },
   { table: 'tickets', name: 'idx_tickets_guild_status', definition: '(guild_id, status)' },
   { table: 'tickets', name: 'idx_tickets_channel', definition: '(guild_id, channel_id)' },
   { table: 'user_inventory', name: 'idx_inventory_guild_user', definition: '(guild_id, user_id, sold_at)' },
@@ -1976,6 +2033,24 @@ async function ensureSqliteColumns(dbInstanceRef) {
   if (!userStatColumnNames.has('equipped_card_theme_id')) {
     await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_card_theme_id TEXT;');
   }
+  if (!userStatColumnNames.has('equipped_badge_id')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_badge_id TEXT;');
+  }
+  if (!userStatColumnNames.has('equipped_avatar_frame_id')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_avatar_frame_id TEXT;');
+  }
+  if (!userStatColumnNames.has('equipped_avatar_glow_id')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_avatar_glow_id TEXT;');
+  }
+  if (!userStatColumnNames.has('equipped_avatar_crown_id')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_avatar_crown_id TEXT;');
+  }
+  if (!userStatColumnNames.has('credit_daily_streak')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_daily_streak INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userStatColumnNames.has('credit_daily_last_claim_day')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_daily_last_claim_day TEXT;');
+  }
 
   await dbInstanceRef.run(`
     UPDATE user_stats
@@ -2105,6 +2180,12 @@ async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_voice_snapshot', 'credit_last_voice_snapshot BIGINT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_last_payout_at', 'credit_last_payout_at BIGINT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_card_theme_id', 'equipped_card_theme_id VARCHAR(96) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_badge_id', 'equipped_badge_id VARCHAR(96) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_frame_id', 'equipped_avatar_frame_id VARCHAR(96) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_glow_id', 'equipped_avatar_glow_id VARCHAR(96) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_crown_id', 'equipped_avatar_crown_id VARCHAR(96) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_daily_streak', 'credit_daily_streak BIGINT NOT NULL DEFAULT 0');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_daily_last_claim_day', 'credit_daily_last_claim_day VARCHAR(16) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'description', 'description TEXT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'image_url', 'image_url TEXT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'winner_ids', 'winner_ids LONGTEXT NULL');

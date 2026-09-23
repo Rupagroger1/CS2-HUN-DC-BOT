@@ -1887,6 +1887,171 @@ function getThemeById(themeId) {
     ?? null;
 }
 
+// Vizualis definicio a megvasarolhato avatar-diszekhez (lasd services/avatarDecoShop.js az
+// arazasert/katalogusert) - itt csak a megjelenites (szinek/gradiensek), az itemId-nak
+// egyeznie kell a ket helyen. Harom fuggetlen "slot": keret (frame), feny (glow), korona (crown).
+const AVATAR_FRAME_REGISTRY = new Map([
+  { frameId: 'bronz', colors: ['#c97b3d', '#8a5223'], glossColor: 'rgba(255, 214, 170, 0.35)' },
+  { frameId: 'ezust', colors: ['#e4e9f2', '#9aa5b8'], glossColor: 'rgba(255, 255, 255, 0.45)' },
+  { frameId: 'arany', colors: ['#ffe27a', '#c8901c'], glossColor: 'rgba(255, 244, 200, 0.45)' },
+  { frameId: 'gyemant', colors: ['#bff4ff', '#4fb8e0', '#a78bfa'], glossColor: 'rgba(220, 250, 255, 0.5)' },
+  { frameId: 'neon', colors: ['#ff5fae', '#7c5cff', '#5ef0ff', '#ffd75e'], glossColor: 'rgba(255, 255, 255, 0.4)' },
+].map((frame) => [frame.frameId, frame]));
+
+const AVATAR_GLOW_REGISTRY = new Map([
+  { glowId: 'kek', colorInner: 'rgba(96, 165, 250, 0.55)', colorMid: 'rgba(59, 130, 246, 0.22)' },
+  { glowId: 'lila', colorInner: 'rgba(167, 139, 250, 0.55)', colorMid: 'rgba(124, 58, 237, 0.22)' },
+  { glowId: 'piros', colorInner: 'rgba(248, 113, 113, 0.55)', colorMid: 'rgba(220, 38, 38, 0.22)' },
+  { glowId: 'arany', colorInner: 'rgba(251, 191, 36, 0.6)', colorMid: 'rgba(217, 119, 6, 0.25)' },
+].map((glow) => [glow.glowId, glow]));
+
+const AVATAR_CROWN_REGISTRY = new Map([
+  { crownId: 'korona', colorTop: '#fff3b0', colorBottom: '#d97706', gemColor: 'rgba(255,255,255,0.95)' },
+].map((crown) => [crown.crownId, crown]));
+
+function getAvatarFrameById(frameId) {
+  if (!frameId) return null;
+  return AVATAR_FRAME_REGISTRY.get(frameId) ?? null;
+}
+
+function getAvatarGlowById(glowId) {
+  if (!glowId) return null;
+  return AVATAR_GLOW_REGISTRY.get(glowId) ?? null;
+}
+
+function getAvatarCrownById(crownId) {
+  if (!crownId) return null;
+  return AVATAR_CROWN_REGISTRY.get(crownId) ?? null;
+}
+
+// Halo/aura az avatar mogott - a hivonak MAR a kor kozepere transzformalt (0,0) ctx-et kell
+// atadnia, MIELOTT magat az avatar kepet kirajzolja (hogy a feny valoban "mogotte" legyen).
+function drawAvatarGlowLayer(ctx, avatarRadius, glowId) {
+  const glow = getAvatarGlowById(glowId);
+  if (!glow) {
+    return;
+  }
+  ctx.save();
+  const outer = avatarRadius * 1.9;
+  const gradient = ctx.createRadialGradient(0, 0, avatarRadius * 0.65, 0, 0, outer);
+  gradient.addColorStop(0, glow.colorInner);
+  gradient.addColorStop(0.55, glow.colorMid);
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(0, 0, outer, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawAvatarFrameRing(ctx, avatarRadius, frameId) {
+  const frame = getAvatarFrameById(frameId);
+  if (!frame) {
+    return;
+  }
+  const ringWidth = Math.max(2.5, avatarRadius * 0.1);
+  const ringRadius = avatarRadius + ringWidth / 2 + 1;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+  ctx.shadowBlur = ringWidth * 1.4;
+  ctx.lineWidth = ringWidth;
+  if (frame.colors.length > 1) {
+    const gradient = ctx.createLinearGradient(-ringRadius, -ringRadius, ringRadius, ringRadius);
+    const step = 1 / (frame.colors.length - 1);
+    frame.colors.forEach((color, index) => gradient.addColorStop(index * step, color));
+    ctx.strokeStyle = gradient;
+  } else {
+    ctx.strokeStyle = frame.colors[0];
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.lineWidth = Math.max(1, ringWidth * 0.22);
+  ctx.strokeStyle = frame.glossColor ?? 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.arc(0, 0, ringRadius - ringWidth * 0.32, -Math.PI * 0.82, -Math.PI * 0.18);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAvatarCrown(ctx, avatarRadius, crownId) {
+  const crown = getAvatarCrownById(crownId);
+  if (!crown) {
+    return;
+  }
+
+  const width = avatarRadius * 0.62;
+  const height = avatarRadius * 0.4;
+
+  ctx.save();
+  ctx.translate(0, -avatarRadius - height * 0.32);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = height * 0.3;
+  ctx.shadowOffsetY = height * 0.12;
+
+  const gradient = ctx.createLinearGradient(0, -height * 0.55, 0, height * 0.35);
+  gradient.addColorStop(0, crown.colorTop);
+  gradient.addColorStop(1, crown.colorBottom);
+  ctx.fillStyle = gradient;
+
+  ctx.beginPath();
+  ctx.moveTo(-width / 2, height * 0.32);
+  ctx.lineTo(-width / 2, -height * 0.08);
+  ctx.lineTo(-width / 4, height * 0.06);
+  ctx.lineTo(-width / 6, -height * 0.58);
+  ctx.lineTo(0, height * 0.06);
+  ctx.lineTo(width / 6, -height * 0.58);
+  ctx.lineTo(width / 4, height * 0.06);
+  ctx.lineTo(width / 2, -height * 0.08);
+  ctx.lineTo(width / 2, height * 0.32);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.lineWidth = Math.max(1, avatarRadius * 0.02);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = crown.gemColor ?? 'rgba(255, 255, 255, 0.95)';
+  const gemRadius = Math.max(1.2, avatarRadius * 0.035);
+  [[-width / 6, -height * 0.32], [0, -height * 0.38], [width / 6, -height * 0.32]].forEach(([gx, gy]) => {
+    ctx.beginPath();
+    ctx.arc(gx, gy, gemRadius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+// Keret + korona az avatar ELE kerul (a hivonak MAR a kor kozepere transzformalt (0,0) ctx-et
+// kell atadnia, MIUTAN az avatar kep mar ki lett rajzolva).
+function drawAvatarFrameAndCrownLayer(ctx, avatarRadius, frameId, crownId) {
+  if (frameId) {
+    drawAvatarFrameRing(ctx, avatarRadius, frameId);
+  }
+  if (crownId) {
+    drawAvatarCrown(ctx, avatarRadius, crownId);
+  }
+}
+
+// Kényelmi wrapper olyan hivóknak (pl. toplista.js), akik nem transzformáltak mar az avatar
+// közepére - abszolút (centerX, centerY) koordinátát várnak, es maguk vegzik a translate-et.
+function drawAvatarDecorations(ctx, centerX, centerY, avatarRadius, decorations = {}, phase = 'front') {
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  if (phase === 'behind') {
+    drawAvatarGlowLayer(ctx, avatarRadius, decorations.glowId);
+  } else {
+    drawAvatarFrameAndCrownLayer(ctx, avatarRadius, decorations.frameId, decorations.crownId);
+  }
+  ctx.restore();
+}
+
 function pickBackgroundTheme(combinedLevel = 0) {
   if (FORCED_BACKGROUND_THEME_ID) {
     const forced = getThemeById(FORCED_BACKGROUND_THEME_ID);
@@ -1943,6 +2108,93 @@ async function renderThemePreviewBuffer(themeId) {
 
   const buffer = await canvas.encode('png');
   themePreviewCache.set(themeId, buffer);
+  return buffer;
+}
+
+// Kis, kulon canvasre rajzolt preview egy avatar-diszrol a shop katalogushoz - ugyanazokat a
+// draw*Layer fuggvenyeket hasznalja, amivel a diszek a valodi rangkartyara is kerulnek, igy a
+// preview pontosan azt mutatja, amit a felhasznalo a /rank kartyajan majd lat.
+const avatarDecoPreviewCache = new Map();
+
+function drawAvatarDecoPreviewFill(ctx, radius) {
+  const gradient = ctx.createLinearGradient(-radius, -radius, radius, radius);
+  gradient.addColorStop(0, '#3a4a6b');
+  gradient.addColorStop(1, '#1c2438');
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.restore();
+}
+
+function renderAvatarPreviewScene(decorations) {
+  const width = 320;
+  const height = 220;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#0a1220');
+  bg.addColorStop(1, '#151b2e');
+  ctx.fillStyle = bg;
+  drawRoundedRect(ctx, 0, 0, width, height, 20);
+  ctx.fill();
+
+  const centerX = width / 2;
+  const centerY = height / 2 - 6;
+  const avatarRadius = 58;
+
+  drawAvatarDecorations(ctx, centerX, centerY, avatarRadius, decorations, 'behind');
+
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  drawAvatarDecoPreviewFill(ctx, avatarRadius);
+  ctx.restore();
+
+  drawAvatarDecorations(ctx, centerX, centerY, avatarRadius, decorations, 'front');
+
+  return canvas;
+}
+
+async function renderAvatarDecoPreviewBuffer(slot, itemId) {
+  const cacheKey = `single:${slot}:${itemId}`;
+  if (avatarDecoPreviewCache.has(cacheKey)) {
+    return avatarDecoPreviewCache.get(cacheKey);
+  }
+
+  const isValidItem = (slot === 'frame' && getAvatarFrameById(itemId))
+    || (slot === 'glow' && getAvatarGlowById(itemId))
+    || (slot === 'crown' && getAvatarCrownById(itemId));
+  if (!isValidItem) {
+    return null;
+  }
+
+  const decorations = {
+    frameId: slot === 'frame' ? itemId : null,
+    glowId: slot === 'glow' ? itemId : null,
+    crownId: slot === 'crown' ? itemId : null,
+  };
+  const canvas = renderAvatarPreviewScene(decorations);
+  const buffer = await canvas.encode('png');
+  avatarDecoPreviewCache.set(cacheKey, buffer);
+  return buffer;
+}
+
+// Egyszerre mindharom felszerelt diszt mutato osszevont preview a shop katalogus-nezethez.
+async function renderAvatarDecoCombinedPreviewBuffer(frameId, glowId, crownId) {
+  if (!frameId && !glowId && !crownId) {
+    return null;
+  }
+  const cacheKey = `combo:${frameId ?? '-'}|${glowId ?? '-'}|${crownId ?? '-'}`;
+  if (avatarDecoPreviewCache.has(cacheKey)) {
+    return avatarDecoPreviewCache.get(cacheKey);
+  }
+
+  const canvas = renderAvatarPreviewScene({ frameId, glowId, crownId });
+  const buffer = await canvas.encode('png');
+  avatarDecoPreviewCache.set(cacheKey, buffer);
   return buffer;
 }
 
@@ -3146,6 +3398,9 @@ async function generateRankCard({
   voiceStats,
   extraStats = {},
   equippedThemeId = null,
+  equippedAvatarFrameId = null,
+  equippedAvatarGlowId = null,
+  equippedAvatarCrownId = null,
 }) {
   ensureFontsRegistered();
   const publicLevel = profileStats?.level ?? ((textStats?.level ?? 0) + (voiceStats?.level ?? 0));
@@ -3461,6 +3716,8 @@ async function generateRankCard({
   ctx.fill();
   ctx.restore();
 
+  drawAvatarGlowLayer(ctx, avatarRadius, equippedAvatarGlowId);
+
   if (avatarImage) {
     ctx.save();
     ctx.shadowColor = 'rgba(12, 18, 32, 0.85)';
@@ -3494,7 +3751,7 @@ async function generateRankCard({
     ctx.restore();
   }
 
-  // Nincs extra fénygyűrű az avatár körül
+  drawAvatarFrameAndCrownLayer(ctx, avatarRadius, equippedAvatarFrameId, equippedAvatarCrownId);
   ctx.restore();
 
   if (profileStats && Number.isFinite(profileStats.level)) {
@@ -3607,7 +3864,15 @@ async function generateCreditCard({
   voiceSeconds = 0,
   profileLevel = 0,
   equippedThemeId = null,
+  equippedAvatarFrameId = null,
+  equippedAvatarGlowId = null,
+  equippedAvatarCrownId = null,
 }) {
+  const avatarDecorations = {
+    frameId: equippedAvatarFrameId,
+    glowId: equippedAvatarGlowId,
+    crownId: equippedAvatarCrownId,
+  };
   ensureFontsRegistered();
 
   const CREDIT_CARD_HEIGHT = Math.round(CARD_BLOCK_SIZE * 0.9);
@@ -3796,6 +4061,8 @@ async function generateCreditCard({
     gradientEnd: 'rgba(24, 54, 102, 0.58)',
   });
 
+  drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, avatarDecorations, 'behind');
+
   ctx.save();
   ctx.translate(avatarCenterX, avatarCenterY);
   const spotlight = ctx.createRadialGradient(0, 0, avatarRadius * 0.35, 0, 0, avatarRadius * 2.25);
@@ -3837,21 +4104,25 @@ async function generateCreditCard({
   }
   ctx.restore();
 
-  ctx.save();
-  const avatarRing = ctx.createLinearGradient(
-    avatarCenterX - avatarRadius,
-    avatarCenterY - avatarRadius,
-    avatarCenterX + avatarRadius,
-    avatarCenterY + avatarRadius,
-  );
-  avatarRing.addColorStop(0, 'rgba(180, 234, 255, 0.92)');
-  avatarRing.addColorStop(1, 'rgba(136, 166, 255, 0.82)');
-  ctx.strokeStyle = avatarRing;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(avatarCenterX, avatarCenterY, avatarRadius + 1.5, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+  if (!equippedAvatarFrameId) {
+    ctx.save();
+    const avatarRing = ctx.createLinearGradient(
+      avatarCenterX - avatarRadius,
+      avatarCenterY - avatarRadius,
+      avatarCenterX + avatarRadius,
+      avatarCenterY + avatarRadius,
+    );
+    avatarRing.addColorStop(0, 'rgba(180, 234, 255, 0.92)');
+    avatarRing.addColorStop(1, 'rgba(136, 166, 255, 0.82)');
+    ctx.strokeStyle = avatarRing;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(avatarCenterX, avatarCenterY, avatarRadius + 1.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, avatarDecorations, 'front');
 
   const nameX = avatarCenterX + avatarRadius + 24;
   const textBlockOffsetY = 8;
@@ -4001,6 +4272,12 @@ module.exports = {
   generateCreditCard,
   getThemeById,
   renderThemePreviewBuffer,
+  getAvatarFrameById,
+  getAvatarGlowById,
+  getAvatarCrownById,
+  renderAvatarDecoPreviewBuffer,
+  renderAvatarDecoCombinedPreviewBuffer,
+  drawAvatarDecorations,
   DEFAULT_THEME_ID: DEFAULT_BACKGROUND_THEME.id,
 };
 

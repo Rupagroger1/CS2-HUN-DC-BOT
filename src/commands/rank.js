@@ -29,7 +29,7 @@ function getCacheKey(guildId, userId) {
   return `${guildId}:${userId}`;
 }
 
-function getCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId) {
+function getCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, avatarDecorations) {
   const key = getCacheKey(guildId, userId);
   const entry = rankCardCache.get(key);
   if (!entry) return null;
@@ -37,13 +37,20 @@ function getCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId) {
     rankCardCache.delete(key);
     return null;
   }
-  if (entry.textXP !== textXP || entry.voiceXP !== voiceXP || entry.equippedThemeId !== equippedThemeId) {
+  if (
+    entry.textXP !== textXP
+    || entry.voiceXP !== voiceXP
+    || entry.equippedThemeId !== equippedThemeId
+    || entry.equippedAvatarFrameId !== avatarDecorations.frameId
+    || entry.equippedAvatarGlowId !== avatarDecorations.glowId
+    || entry.equippedAvatarCrownId !== avatarDecorations.crownId
+  ) {
     return null;
   }
   return entry.buffer ?? null;
 }
 
-function setCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, buffer) {
+function setCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, avatarDecorations, buffer) {
   if (!buffer || !Number.isFinite(RANK_CARD_CACHE_TTL_MS) || RANK_CARD_CACHE_TTL_MS <= 0) {
     return;
   }
@@ -54,6 +61,9 @@ function setCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, buffer
     textXP,
     voiceXP,
     equippedThemeId,
+    equippedAvatarFrameId: avatarDecorations.frameId,
+    equippedAvatarGlowId: avatarDecorations.glowId,
+    equippedAvatarCrownId: avatarDecorations.crownId,
     createdAt: Date.now(),
     expiresAt: Date.now() + RANK_CARD_CACHE_TTL_MS,
   });
@@ -179,6 +189,11 @@ module.exports = {
       const textXP = stats.textXP ?? 0;
       const voiceXP = stats.voiceXP ?? 0;
       const equippedThemeId = stats.equippedCardThemeId ?? null;
+      const avatarDecorations = {
+        frameId: stats.equippedAvatarFrameId ?? null,
+        glowId: stats.equippedAvatarGlowId ?? null,
+        crownId: stats.equippedAvatarCrownId ?? null,
+      };
 
       const resolvedMember = interaction.options.getMember('tag')
         ?? (interaction.user?.id === targetUser.id ? interaction.member : null)
@@ -225,7 +240,7 @@ module.exports = {
         ],
       };
 
-      const cached = getCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId);
+      const cached = getCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId, avatarDecorations);
       if (cached) {
         await replyWithRankCardOrFallback(
           interaction,
@@ -266,12 +281,15 @@ module.exports = {
           },
           extraStats,
           equippedThemeId,
+          equippedAvatarFrameId: avatarDecorations.frameId,
+          equippedAvatarGlowId: avatarDecorations.glowId,
+          equippedAvatarCrownId: avatarDecorations.crownId,
         }),
         RANK_CARD_BUILD_TIMEOUT_MS,
         `Rangkártya generálása (${targetUser.id})`,
       );
 
-      setCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId, cardBuffer);
+      setCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId, avatarDecorations, cardBuffer);
 
       await replyWithRankCardOrFallback(
         interaction,

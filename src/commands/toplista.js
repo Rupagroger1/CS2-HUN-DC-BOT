@@ -16,6 +16,7 @@ const {
   getProfileRankPosition,
   getUserStats,
 } = require('../leveling');
+const { drawAvatarDecorations } = require('../rankCard');
 const { calculateProfileXP, computeProfileLevel } = require('../progression');
 const { fetchWithTimeout, withTimeout } = require('../services/asyncUtils');
 
@@ -747,8 +748,10 @@ function drawCapsule(ctx, x, y, width, height, colors, label, options = {}) {
   ctx.restore();
 }
 
-function drawAvatar(ctx, x, y, size, image, fallbackLabel, seed) {
+function drawAvatar(ctx, x, y, size, image, fallbackLabel, seed, decorations = null) {
   const radius = size / 2;
+  const centerX = x + radius;
+  const centerY = y + radius;
   const [from, to] = getAvatarPalette(seed);
   const gradient = ctx.createLinearGradient(x, y, x + size, y + size);
   gradient.addColorStop(0, from);
@@ -760,6 +763,10 @@ function drawAvatar(ctx, x, y, size, image, fallbackLabel, seed) {
   ctx.shadowOffsetY = 6;
   fillRoundedRect(ctx, x, y, size, size, radius, gradient, 'rgba(255,255,255,0.14)');
   ctx.restore();
+
+  if (decorations) {
+    drawAvatarDecorations(ctx, centerX, centerY, radius, decorations, 'behind');
+  }
 
   if (image) {
     ctx.save();
@@ -775,6 +782,10 @@ function drawAvatar(ctx, x, y, size, image, fallbackLabel, seed) {
     ctx.textBaseline = 'middle';
     ctx.fillText(getInitials(fallbackLabel), x + radius, y + radius + 1);
     ctx.restore();
+  }
+
+  if (decorations) {
+    drawAvatarDecorations(ctx, centerX, centerY, radius, decorations, 'front');
   }
 }
 
@@ -952,6 +963,11 @@ function drawFeaturedCard(ctx, entry, x, y, width, height, avatarImage) {
     avatarImage,
     entry.displayName,
     entry.userId,
+    {
+      frameId: entry.equippedAvatarFrameId ?? null,
+      glowId: entry.equippedAvatarGlowId ?? null,
+      crownId: entry.equippedAvatarCrownId ?? null,
+    },
   );
 
   ctx.save();
@@ -1061,7 +1077,11 @@ function drawListRow(ctx, entry, x, y, width, avatarImage) {
     },
   );
 
-  drawAvatar(ctx, avatarX, avatarY, avatarSize, avatarImage, entry.displayName, entry.userId);
+  drawAvatar(ctx, avatarX, avatarY, avatarSize, avatarImage, entry.displayName, entry.userId, {
+    frameId: entry.equippedAvatarFrameId ?? null,
+    glowId: entry.equippedAvatarGlowId ?? null,
+    crownId: entry.equippedAvatarCrownId ?? null,
+  });
 
   ctx.save();
   ctx.textAlign = 'left';
@@ -1171,6 +1191,11 @@ function drawSelfSummaryPanel(ctx, selfSummary, x, y, width, height, avatarImage
     avatarImage,
     selfSummary.displayName,
     selfSummary.userId,
+    {
+      frameId: selfSummary.equippedAvatarFrameId ?? null,
+      glowId: selfSummary.equippedAvatarGlowId ?? null,
+      crownId: selfSummary.equippedAvatarCrownId ?? null,
+    },
   );
 
   ctx.save();
@@ -1495,6 +1520,9 @@ async function buildSelfSummary(interaction, localCache) {
     voiceMinutes,
     displayName,
     avatarUrl,
+    equippedAvatarFrameId: stats?.equippedAvatarFrameId ?? null,
+    equippedAvatarGlowId: stats?.equippedAvatarGlowId ?? null,
+    equippedAvatarCrownId: stats?.equippedAvatarCrownId ?? null,
   };
 }
 

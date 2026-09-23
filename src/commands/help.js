@@ -1,6 +1,11 @@
 const {
   SlashCommandBuilder,
-  EmbedBuilder,
+  ContainerBuilder,
+  SectionBuilder,
+  TextDisplayBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  ThumbnailBuilder,
   ActionRowBuilder,
   StringSelectMenuBuilder,
   ButtonBuilder,
@@ -12,10 +17,11 @@ const {
 
 const HOME_KEY = 'home';
 const DEFAULT_COLOR = 0x111827;
-const MAX_FIELD_VALUE_LENGTH = 1024;
+const MAX_TEXT_BLOCK_LENGTH = 1800;
 const MAX_SELECT_OPTIONS = 25;
 const COMMANDS_PER_PAGE = 6;
 const COLLECTOR_TIMEOUT_MS = 4 * 60 * 1000;
+const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
 const CATEGORY_CONFIG = {
   home: {
@@ -27,19 +33,19 @@ const CATEGORY_CONFIG = {
   info: {
     emoji: '📡',
     title: 'Információ',
-    blurb: 'Alap infók és szerveres segédparancsok.',
+    blurb: 'Alapvető információk és szerverkezelési segédparancsok.',
     color: 0x2563eb,
   },
   xp: {
     emoji: '📈',
     title: 'Profil és Kredit',
-    blurb: 'Profil, toplista, meghívások, raktár, kredit.',
+    blurb: 'Profil, napi jutalom, toplisták, raktár, kredit.',
     color: 0x7c3aed,
   },
   cs2: {
     emoji: '🎯',
     title: 'CS2',
-    blurb: 'CS2 piac, statok és gyors lekérdezések.',
+    blurb: 'CS2 piaci árak, statisztikák és gyors lekérdezések.',
     color: 0x16a34a,
   },
   economy: {
@@ -57,7 +63,7 @@ const CATEGORY_CONFIG = {
   other: {
     emoji: '✨',
     title: 'Egyéb',
-    blurb: 'Minden más parancs egy helyen.',
+    blurb: 'Az egyéb kategóriába nem sorolt parancsok.',
     color: 0x475569,
   },
 };
@@ -83,15 +89,11 @@ const COMMAND_NAME_ALIASES = new Map([
 ]);
 
 const EXCLUDED_COMMANDS = new Set([
-  'granat-tippek',
-  'jatekos-ellenorzes',
-  'napi-tip',
   'addxp',
   'resetxp',
   'torles',
   'ticket-panel',
   'ticket-torles',
-  'tempvoice',
   'cs2-frissites-teszt',
   'felfuggesztes-felold',
   'nyeremenyjatek-uj',
@@ -105,11 +107,13 @@ const COMMAND_CATEGORY_OVERRIDES = new Map([
   ['szerver-info', 'info'],
   ['rank', 'xp'],
   ['toplista', 'xp'],
+  ['kredit-rangsor', 'xp'],
   ['invites', 'xp'],
   ['invites-top', 'xp'],
   ['avatar', 'xp'],
   ['kredit', 'xp'],
   ['kredit-kuldes', 'xp'],
+  ['napi', 'xp'],
   ['raktar', 'xp'],
   ['shop', 'xp'],
   ['inventar', 'xp'],
@@ -122,6 +126,7 @@ const COMMAND_CATEGORY_OVERRIDES = new Map([
   ['rablas', 'economy'],
   ['lada-nyitas', 'economy'],
   ['lootbox', 'economy'],
+  ['admin', 'admin'],
   ['penzmod', 'admin'],
   ['torles', 'admin'],
   ['ticket-panel', 'admin'],
@@ -161,7 +166,7 @@ function normalizeCommandLookup(value) {
     .trim()
     .replace(/^\//, '')
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[–—]+/g, '-')
     .replace(/[_\s]+/g, '-')
@@ -197,7 +202,10 @@ function buildUsage(command) {
   return `/${command.displayName} ${parts.join(' ')}`.trim();
 }
 
-function getPermissionLabel(rawPermissions) {
+function getPermissionLabel(rawPermissions, category) {
+  if (category === 'admin') {
+    return 'Admin';
+  }
   if (!rawPermissions) {
     return 'Mindenki';
   }
@@ -241,6 +249,33 @@ function collectOptionLines(options, prefix = '') {
     }
 
     lines.push(`${prefix}${name} - ${description} (${required})`);
+  }
+
+  return lines;
+}
+
+function buildSubcommandLines(options) {
+  const lines = [];
+  for (const option of options ?? []) {
+    if (!option) {
+      continue;
+    }
+
+    const name = option.name ?? 'parancs';
+
+    if (option.type === ApplicationCommandOptionType.SubcommandGroup || option.type === 2) {
+      for (const sub of option.options ?? []) {
+        const subName = sub?.name ?? 'parancs';
+        const subDescription = normalizeText(sub?.description, 'Nincs leírás.');
+        lines.push(`${name} ${subName} - ${subDescription}`);
+      }
+      continue;
+    }
+
+    if (option.type === ApplicationCommandOptionType.Subcommand || option.type === 1) {
+      const description = normalizeText(option.description, 'Nincs leírás.');
+      lines.push(`${name} - ${description}`);
+    }
   }
 
   return lines;
@@ -368,21 +403,44 @@ function syncState(commands, state) {
   return state;
 }
 
-function buildHomeEmbed(commands) {
+function getBotAvatarUrl(client) {
+  return client?.user?.displayAvatarURL?.({ size: 128 }) ?? client?.user?.displayAvatarURL?.() ?? FALLBACK_AVATAR_URL;
+}
+
+function buildHeaderSection(client, titleMarkdown, bodyText) {
+  const header = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(titleMarkdown),
+  );
+  if (bodyText) {
+    header.addTextDisplayComponents(new TextDisplayBuilder().setContent(bodyText));
+  }
+  header.setThumbnailAccessory(
+    new ThumbnailBuilder().setURL(getBotAvatarUrl(client)).setDescription('CS2 HUN'),
+  );
+  return header;
+}
+
+function smallSeparator() {
+  return new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small);
+}
+
+function buildHomeContainer(commands, sessionId, client) {
   const categories = getVisibleCategories(commands);
-  const quickStart = ['`/rank`', '`/shop`', '`/lada-nyitas`', '`/raktar`', '`/stat`'].join(' • ');
-  const embed = new EmbedBuilder()
-    .setColor(DEFAULT_COLOR)
-    .setTitle('CS2 HUN • Parancsközpont')
-    .setDescription([
-      '**Gyors help, felesleges zaj nélkül.**',
-      `Parancsok: **${commands.length}** • Kategóriák: **${categories.length}**`,
-    ].join('\n'))
-    .addFields({
-      name: 'Gyors indítás',
-      value: quickStart,
-      inline: false,
-    });
+  const quickStart = ['`/rank`', '`/napi`', '`/shop`', '`/lada-nyitas`', '`/raktar`', '`/stat`'].join(' • ');
+
+  const container = new ContainerBuilder().setAccentColor(DEFAULT_COLOR);
+
+  container.addSectionComponents(
+    buildHeaderSection(
+      client,
+      '## 🏠 Parancsközpont',
+      `**A szerver elérhető parancsainak áttekintése kategóriák szerint.**\nParancsok: **${commands.length}** • Kategóriák: **${categories.length}**`,
+    ),
+  );
+
+  container.addSeparatorComponents(smallSeparator());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🚀 Gyors indítás\n${quickStart}`));
+  container.addSeparatorComponents(smallSeparator());
 
   for (const categoryKey of categories) {
     const category = CATEGORY_CONFIG[categoryKey] ?? CATEGORY_CONFIG.other;
@@ -392,15 +450,27 @@ function buildHomeEmbed(commands) {
       .map((command) => `/${command.displayName}`)
       .join(' • ');
 
-    embed.addFields({
-      name: `${category.emoji} ${category.title}`,
-      value: `**${categoryCommands.length} parancs**\n${preview || 'Nincs kiemelt parancs.'}`,
-      inline: true,
-    });
+    const section = new SectionBuilder()
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `**${category.emoji} ${category.title}** • ${categoryCommands.length} parancs\n${preview || 'Nincs kiemelt parancs.'}`,
+        ),
+      )
+      .setButtonAccessory(
+        new ButtonBuilder()
+          .setCustomId(`${sessionId}:jumpcat:${categoryKey}`)
+          .setLabel('Megnyitás')
+          .setStyle(ButtonStyle.Secondary),
+      );
+    container.addSectionComponents(section);
   }
 
-  embed.setFooter({ text: 'Válassz blokkot lent, vagy használd a /help parancs mezőt.' });
-  return embed;
+  container.addSeparatorComponents(smallSeparator());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    '**🔎 Keresés**\nA `/help parancs:` mező kitöltésekor az automatikus kiegészítés felajánlja a keresett parancsot.',
+  ));
+
+  return container;
 }
 
 function buildCategoryList(entries, startIndex) {
@@ -413,68 +483,86 @@ function buildCategoryList(entries, startIndex) {
     .join('\n\n');
 }
 
-function buildCategoryEmbed(commands, state) {
+function buildCategoryContainer(commands, state, sessionId, client) {
   const category = CATEGORY_CONFIG[state.category] ?? CATEGORY_CONFIG.other;
   const allEntries = getCategoryCommands(commands, state.category);
   const { safePage, start, entries, pageCount } = getPageEntries(allEntries, state.page);
   const highlights = allEntries.slice(0, 5).map((entry) => `/${entry.displayName}`).join(' • ');
 
-  return new EmbedBuilder()
-    .setColor(category.color ?? DEFAULT_COLOR)
-    .setTitle(`${category.emoji} ${category.title}`)
-    .setDescription([
-      category.blurb,
-      `Oldal: **${safePage + 1}/${pageCount}** • Parancsok: **${allEntries.length}**`,
-    ].join('\n'))
-    .addFields(
-      { name: 'Parancslista', value: buildCategoryList(entries, start), inline: false },
-      { name: 'Kiemeltek', value: highlights || 'Nincs kiemelt parancs.', inline: false },
-    )
-    .setFooter({ text: 'Válassz parancsot lent, vagy lapozz a gombokkal.' });
+  const container = new ContainerBuilder().setAccentColor(category.color ?? DEFAULT_COLOR);
+
+  container.addSectionComponents(
+    buildHeaderSection(
+      client,
+      `## ${category.emoji} ${category.title}`,
+      `${category.blurb}\nOldal: **${safePage + 1}/${pageCount}** • Parancsok: **${allEntries.length}**`,
+    ),
+  );
+
+  container.addSeparatorComponents(smallSeparator());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(buildCategoryList(entries, start)));
+  container.addSeparatorComponents(smallSeparator());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    `-# Kiemeltek: ${highlights || 'Nincs kiemelt parancs.'}`,
+  ));
+
+  return container;
 }
 
-function buildCommandEmbed(commands, state) {
+function buildCommandContainer(commands, state, sessionId, client) {
   const category = CATEGORY_CONFIG[state.category] ?? CATEGORY_CONFIG.other;
   const categoryCommands = getCategoryCommands(commands, state.category);
   const commandIndex = categoryCommands.findIndex((command) => command.name === state.commandName);
   const command = categoryCommands[commandIndex];
   const usage = buildUsage(command);
-  const optionLines = collectOptionLines(command.options);
+  const usesSubcommands = hasSubcommands(command.options);
+  const detailLines = usesSubcommands ? buildSubcommandLines(command.options) : collectOptionLines(command.options);
+  const permissionLabel = getPermissionLabel(command.permissions, command.category);
   const related = categoryCommands
     .filter((entry) => entry.name !== command.name)
     .slice(0, 4)
     .map((entry) => `/${entry.displayName}`)
     .join(' • ');
 
-  const embed = new EmbedBuilder()
-    .setColor(category.color ?? DEFAULT_COLOR)
-    .setTitle(`${category.emoji} /${command.displayName}`)
-    .setDescription(truncateText(command.description, 180))
-    .addFields(
-      { name: 'Használat', value: `\`${truncateText(usage, 180)}\``, inline: false },
-      { name: 'Kategória', value: category.title, inline: true },
-      { name: 'Jogosultság', value: getPermissionLabel(command.permissions), inline: true },
-    )
-    .setFooter({ text: `${commandIndex + 1}/${categoryCommands.length} ebben a blokkban` });
+  const container = new ContainerBuilder().setAccentColor(category.color ?? DEFAULT_COLOR);
+
+  container.addSectionComponents(
+    buildHeaderSection(
+      client,
+      `## ${category.emoji} /${command.displayName}`,
+      truncateText(command.description, 300),
+    ),
+  );
+
+  container.addSeparatorComponents(smallSeparator());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    `**Használat**\n\`${truncateText(usage, 180)}\`\n**Kategória:** ${category.title} · **Jogosultság:** ${permissionLabel}`,
+  ));
 
   if (command.displayName !== command.name) {
-    embed.addFields({
-      name: 'Parancsnév',
-      value: `/${command.displayName} • alapnév: /${command.name}`,
-      inline: false,
-    });
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `**Parancsnév**\n/${command.displayName} • alapnév: /${command.name}`,
+    ));
   }
 
-  if (optionLines.length) {
-    const optionValue = truncateText(optionLines.map((line) => `• ${line}`).join('\n'), MAX_FIELD_VALUE_LENGTH);
-    embed.addFields({ name: `Opciók (${optionLines.length})`, value: optionValue, inline: false });
+  if (detailLines.length) {
+    container.addSeparatorComponents(smallSeparator());
+    const label = usesSubcommands ? `Al-parancsok (${detailLines.length})` : `Opciók (${detailLines.length})`;
+    const value = truncateText(detailLines.map((line) => `• ${line}`).join('\n'), MAX_TEXT_BLOCK_LENGTH);
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**${label}**\n${value}`));
   }
 
   if (related) {
-    embed.addFields({ name: 'Kapcsolódó', value: related, inline: false });
+    container.addSeparatorComponents(smallSeparator());
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Kapcsolódó: ${related}`));
   }
 
-  return embed;
+  container.addSeparatorComponents(smallSeparator());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    `-# ${commandIndex + 1}. / ${categoryCommands.length} parancs ebben a kategóriában`,
+  ));
+
+  return container;
 }
 
 function buildCategorySelect(commands, sessionId, activeKey) {
@@ -503,7 +591,7 @@ function buildCategorySelect(commands, sessionId, activeKey) {
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(`${sessionId}:category`)
-      .setPlaceholder(activeKey === HOME_KEY ? 'Blokk választás' : `Blokk: ${CATEGORY_CONFIG[activeKey]?.title ?? 'ismeretlen'}`)
+      .setPlaceholder(activeKey === HOME_KEY ? 'Kategória kiválasztása' : `Kategória: ${CATEGORY_CONFIG[activeKey]?.title ?? 'ismeretlen'}`)
       .addOptions(options),
   );
 }
@@ -573,31 +661,60 @@ function buildNavigationRow(commands, sessionId, state) {
       .setDisabled(!canNext),
     new ButtonBuilder()
       .setCustomId(`${sessionId}:nav:random`)
-      .setLabel('Random')
+      .setLabel('Véletlen')
       .setEmoji('🎲')
       .setStyle(ButtonStyle.Success)
       .setDisabled(commands.length === 0),
   );
 }
 
-function renderView(commands, sessionId, state) {
+function getViewHint(state) {
+  if (state.view === HOME_KEY) {
+    return 'Válassz kategóriát az alábbi listából, vagy add meg a parancs nevét a /help parancs mezőben.';
+  }
+  if (state.view === 'category') {
+    return 'Válassz parancsot az alábbi listából, vagy lapozz a gombokkal.';
+  }
+  return null;
+}
+
+function renderView(commands, sessionId, state, client, options = {}) {
+  const interactive = options.interactive !== false;
   syncState(commands, state);
 
-  const embed = state.view === 'command'
-    ? buildCommandEmbed(commands, state)
+  const container = state.view === 'command'
+    ? buildCommandContainer(commands, state, sessionId, client)
     : state.view === 'category'
-      ? buildCategoryEmbed(commands, state)
-      : buildHomeEmbed(commands);
+      ? buildCategoryContainer(commands, state, sessionId, client)
+      : buildHomeContainer(commands, sessionId, client);
 
-  const rows = [
-    buildCategorySelect(commands, sessionId, state.view === HOME_KEY ? HOME_KEY : state.category),
-    buildCommandSelect(commands, sessionId, state),
-    buildNavigationRow(commands, sessionId, state),
-  ].filter(Boolean);
+  container.addSeparatorComponents(smallSeparator());
+
+  if (interactive) {
+    container.addActionRowComponents(
+      buildCategorySelect(commands, sessionId, state.view === HOME_KEY ? HOME_KEY : state.category),
+    );
+
+    const commandSelect = buildCommandSelect(commands, sessionId, state);
+    if (commandSelect) {
+      container.addActionRowComponents(commandSelect);
+    }
+
+    container.addActionRowComponents(buildNavigationRow(commands, sessionId, state));
+
+    const hint = getViewHint(state);
+    if (hint) {
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${hint}`));
+    }
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '-# A munkamenet lejárt. A folytatáshoz indíts új /help parancsot.',
+    ));
+  }
 
   return {
-    embeds: [embed],
-    components: rows,
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }
 
@@ -630,10 +747,10 @@ function moveCommand(commands, state, direction) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('help')
-    .setDescription('Modern parancsközpont kategóriákkal és gyors navigációval.')
+    .setDescription('A szerver parancsainak áttekintése kategóriák szerint csoportosítva.')
     .addStringOption((option) => option
       .setName('parancs')
-      .setDescription('Ugrás egy konkrét parancsra, például: rank')
+      .setDescription('Ugrás egy adott parancsra, például: rank')
       .setAutocomplete(true)
       .setRequired(false)),
 
@@ -690,7 +807,7 @@ module.exports = {
       const match = findCommandByLookup(commands, requested);
       if (!match) {
         await interaction.reply({
-          content: 'Ismeretlen parancs. Tipp: használd a `/help parancs` mezőben az autocomplete-et.',
+          content: 'Ismeretlen parancs. A pontos névhez használd a `/help parancs` mező automatikus kiegészítését.',
           flags: MessageFlags.Ephemeral,
         });
         return;
@@ -702,8 +819,8 @@ module.exports = {
 
     const sessionId = `help:${interaction.id}`;
     await interaction.reply({
-      ...renderView(commands, sessionId, state),
-      flags: MessageFlags.Ephemeral,
+      ...renderView(commands, sessionId, state, interaction.client),
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
 
     const message = await interaction.fetchReply().catch(() => null);
@@ -739,7 +856,7 @@ module.exports = {
           state.page = 0;
         }
 
-        await componentInteraction.update(renderView(commands, sessionId, state));
+        await componentInteraction.update(renderView(commands, sessionId, state, interaction.client));
         return;
       }
 
@@ -757,7 +874,17 @@ module.exports = {
         state.view = 'command';
         state.category = match.category;
         state.commandName = match.name;
-        await componentInteraction.update(renderView(commands, sessionId, state));
+        await componentInteraction.update(renderView(commands, sessionId, state, interaction.client));
+        return;
+      }
+
+      if (componentInteraction.customId.startsWith(`${sessionId}:jumpcat:`)) {
+        const key = componentInteraction.customId.slice(`${sessionId}:jumpcat:`.length);
+        state.view = 'category';
+        state.category = key;
+        state.commandName = null;
+        state.page = 0;
+        await componentInteraction.update(renderView(commands, sessionId, state, interaction.client));
         return;
       }
 
@@ -789,11 +916,11 @@ module.exports = {
         }
       }
 
-      await componentInteraction.update(renderView(commands, sessionId, state));
+      await componentInteraction.update(renderView(commands, sessionId, state, interaction.client));
     });
 
     collector.on('end', async () => {
-      await message.edit({ components: [] }).catch(() => {});
+      await message.edit(renderView(commands, sessionId, state, interaction.client, { interactive: false })).catch(() => {});
     });
   },
 };
