@@ -384,11 +384,8 @@ class EsportsMatchService {
         .map((match) => ({ ...match, baseKey: matchBaseKey(match) }));
       const upcomingKeyed = withKeys(upcoming);
       const recentKeyed = withKeys(recent);
-      if (!this.startupReported) {
-        this.startupReported = true;
-        const nextCard = upcomingKeyed.find((match) => CARD_FORMATS.test(match.format ?? '') && match.startsAt > now);
-        console.log(`✅ E-sport meccsfigyelő elindult: ${upcomingKeyed.length} nagy meccs a Liquipedián${nextCard ? `, a következő kártya: ${teamName(nextCard.team1)} vs ${teamName(nextCard.team2)}` : ''}`);
-      }
+      // Sikeres indulásnál csendben maradunk (tiszta konzol); csak az első lekérés hibáját jelezzük azonnal.
+      this.startupReported = true;
 
       let changed = false;
       changed = (await this.updateCards(channel, upcomingKeyed, recentKeyed, now)) || changed;

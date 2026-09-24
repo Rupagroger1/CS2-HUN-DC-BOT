@@ -189,12 +189,10 @@ class GiveawayManager {
     for (let attempt = 1; ; attempt += 1) {
       try {
         const active = await getActiveGiveaways();
-        let restored = 0;
         for (const giveaway of active) {
           if (giveaway.status !== 'active') {
             continue;
           }
-          restored += 1;
           const endTime = Number(giveaway.end_time);
           if (Number.isFinite(endTime)) {
             this.scheduleCompletion(giveaway.id, endTime);
@@ -210,10 +208,6 @@ class GiveawayManager {
           if (count !== null) {
             this.entryCounts.set(giveaway.id, count);
           }
-        }
-
-        if (restored > 0) {
-          console.log(`Nyereményjáték-kezelő: ${restored} aktív nyereményjáték visszatöltve`);
         }
         return;
       } catch (error) {
@@ -321,82 +315,6 @@ class GiveawayManager {
       this.scheduleCompletion(giveaway.id, Number(giveaway.end_time));
     }
     return message;
-  }
-
-  // Egy futó nyereményjátékot új, friss üzenetbe tesz át (ugyanaz a gomb, kép és résztvevőszám), és
-  // a régit törli. Arra való, ha a régi üzenetet közzétették: annak szerkesztését a Discord erősen
-  // korlátozza, így a résztvevőszám csak nagy késéssel frissülne rajta.
-  async repostGiveaway(giveawayId, targetChannel = null, { deleteOld = true, movedBy = null } = {}) {
-    return this.queueGiveawayTask(giveawayId, async () => {
-      const giveaway = await getGiveawayById(giveawayId);
-      if (!giveaway) {
-        throw new Error('Nem található ilyen nyereményjáték.');
-      }
-      if (giveaway.status !== 'active') {
-        throw new Error('Csak aktív (még le nem zárult) nyereményjáték helyezhető át.');
-      }
-
-      const oldChannel = giveaway.channel_id ? await this.fetchChannel(giveaway.guild_id, giveaway.channel_id) : null;
-      const oldMessage = oldChannel && giveaway.message_id
-        ? await oldChannel.messages.fetch(giveaway.message_id).catch(() => null)
-        : null;
-      const channel = targetChannel ?? oldChannel;
-      if (!channel?.isTextBased?.()) {
-        throw new Error('A célcsatorna nem szöveges csatorna.');
-      }
-
-      // A képet a régi üzenet csatolmányából vesszük (friss, érvényes link), különben az eltárolt linkből.
-      const imageSource = oldMessage?.attachments?.first()?.url ?? giveaway.image_url ?? null;
-      const attachment = imageSource ? await this.fetchImageAttachment(imageSource, giveaway.id) : null;
-      const entriesCount = await getEntryCount(giveawayId);
-      this.entryCounts.set(giveawayId, entriesCount);
-
-      const embed = this.buildEmbed(giveaway, {
-        entriesCount,
-        imageUrlOverride: attachment ? null : (giveaway.image_url ?? null),
-        suppressImage: Boolean(attachment),
-      });
-      const message = await channel.send({
-        embeds: [embed],
-        components: this.buildComponents(giveaway.id, false),
-        ...(attachment ? { files: [{ attachment: attachment.buffer, name: attachment.name }] } : {}),
-      });
-
-      await setGiveawayMessage(giveawayId, {
-        channelId: channel.id,
-        messageId: message.id,
-        imageUrl: message.attachments.first()?.url ?? null,
-      });
-
-      let oldDeleted = false;
-      if (deleteOld && oldMessage && oldMessage.id !== message.id) {
-        oldDeleted = await oldMessage.delete().then(() => true).catch(() => false);
-      }
-
-      const newLink = formatGiveawayLink(giveaway.guild_id, channel.id, message.id);
-      await this.logGiveawayEvent({
-        guildId: giveaway.guild_id,
-        title: 'Nyereményjáték áthelyezve',
-        color: 0x60a5fa,
-        fields: [
-          { name: 'ID', value: String(giveaway.id), inline: true },
-          { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
-          { name: 'Résztvevők', value: String(entriesCount), inline: true },
-          { name: 'Új üzenet', value: newLink ?? '-', inline: false },
-          { name: 'Régi üzenet', value: oldMessage ? (oldDeleted ? 'törölve' : 'megmaradt') : 'nem volt', inline: true },
-          { name: 'Áthelyezte', value: movedBy ? `<@${movedBy}>` : '-', inline: true },
-        ],
-      });
-
-      return {
-        message,
-        channel,
-        entriesCount,
-        oldDeleted,
-        oldWasCrossposted: Boolean(oldMessage?.flags?.has?.(MessageFlags.Crossposted)),
-        link: newLink,
-      };
-    });
   }
 
   buildEmbed(giveaway, {
@@ -602,15 +520,11 @@ class GiveawayManager {
         return;
       }
 
-      // A résztvevőszámot azonnal megmutatjuk: a poszt frissítése a Discord korlátai miatt késhet.
-      const countLine = Number.isFinite(Number(result.count))
-        ? `\nJelenleg **${result.count}** jelentkező van.`
-        : '';
       await this.finishEphemeral(
         interaction,
         result.status === 'joined'
-          ? `Sikeresen jelentkeztél a nyereményjátékra! 🎉${countLine}`
-          : `Már jelentkeztél erre a nyereményjátékra.${countLine}`,
+          ? 'Sikeresen jelentkeztél a nyereményjátékra! 🎉'
+          : 'Már jelentkeztél erre a nyereményjátékra.',
       );
 
       if (result.status === 'joined') {

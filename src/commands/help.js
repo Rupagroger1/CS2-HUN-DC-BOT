@@ -87,7 +87,6 @@ const COMMAND_NAME_ALIASES = new Map([
   ['nyeremenyjatek-jelentkezok', 'admin'],
   ['cs2-frissites-teszt', 'admin'],
   ['esport-teszt', 'admin'],
-  ['nyeremenyjatek-athelyezes', 'admin'],
 ]);
 
 const EXCLUDED_COMMANDS = new Set([
@@ -98,7 +97,6 @@ const EXCLUDED_COMMANDS = new Set([
   'ticket-torles',
   'cs2-frissites-teszt',
   'esport-teszt',
-  'nyeremenyjatek-athelyezes',
   'felfuggesztes-felold',
   'nyeremenyjatek-uj',
   'nyeremenyjatek-ujrasorsol',

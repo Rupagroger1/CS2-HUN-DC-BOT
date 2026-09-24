@@ -111,7 +111,6 @@ class EsportsNewsService {
     }
     const botId = this.client.user?.id ?? null;
     const messages = await channel.messages.fetch({ limit: 50 });
-    let edited = 0;
     for (const message of messages.values()) {
       if (botId && message.author?.id !== botId) {
         continue;
@@ -133,13 +132,9 @@ class EsportsNewsService {
         ...(source.image?.url ? { image: { url: source.image.url } } : {}),
       };
       await message.edit({ embeds: [data] });
-      edited += 1;
     }
     this.state.legacyHeaderCleanupDone = true;
     await this.saveState();
-    if (edited > 0) {
-      console.log(`E-sport hírolvasó: ${edited} korábbi poszt fejléce és lábléce eltávolítva`);
-    }
   }
 
   stop() {
@@ -421,7 +416,6 @@ class EsportsNewsService {
       const { selected, toMarkOnly } = this.selectItemsToPublish(items);
       // A Major-tudás minden körben frissülhet, ezért mindig mentünk.
       let changed = true;
-      let postedCount = 0;
       toMarkOnly.forEach((guid) => this.markSeen(guid));
 
       if (selected.length > 0) {
@@ -436,7 +430,6 @@ class EsportsNewsService {
             await channel.send(payload);
             this.markSeen(item.guid);
             this.state.lastPostedAt = Date.now();
-            postedCount += 1;
             changed = true;
           } catch (error) {
             const failures = (this.sendFailures.get(item.guid) ?? 0) + 1;
@@ -457,7 +450,6 @@ class EsportsNewsService {
         // Első futás: a nem kiposztolt régebbi hírek is láttamozva lesznek.
         items.forEach((item) => this.markSeen(item.guid));
         this.state.initialized = true;
-        console.log(`✅ E-sport hírolvasó elindult: ${items.length} HLTV hír beolvasva, ${postedCount} friss hír kiküldve`);
       }
       if (changed) {
         await this.saveState();
