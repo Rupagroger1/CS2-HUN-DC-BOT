@@ -13,7 +13,9 @@ const {
   IMAGE_NAME_FONT,
   IMAGE_TEXT,
   IMAGE_MUTED,
+  drawRoundedRect,
   fillRoundedRect,
+  drawCirclePath,
   drawGlowText,
   formatNumber,
   normalizeDisplayName,
@@ -23,21 +25,27 @@ const {
   loadAvatarImage,
   drawCapsule,
   drawAvatar,
+  drawBrandHeader,
   drawAmbientBackground,
   getRankPalette,
 } = require('../services/leaderboardCard');
+const { fetchInviteLeaderboard } = require('../services/inviteLeaderboard');
+const { drawAvatarDecorations } = require('../rankCard');
 
 const RENDER_TIMEOUT_MS = Number.parseInt(process.env.INVITES_CARD_RENDER_TIMEOUT_MS ?? '12000', 10);
 const INVITES_FETCH_TIMEOUT_MS = Number.parseInt(process.env.INVITES_CARD_FETCH_TIMEOUT_MS ?? '8000', 10);
 
 const CARD_WIDTH = 900;
-const CARD_PADDING = 22;
+const CARD_PADDING = 24;
 const CARD_RADIUS = 26;
-const HEADER_HEIGHT = 66;
+const HEADER_HEIGHT = 52;
 const HERO_HEIGHT = 168;
-const STAT_ROW_HEIGHT = 74;
-const FOOTER_HEIGHT = 40;
-const SECTION_GAP = 16;
+const TILE_HEIGHT = 86;
+const RETENTION_HEIGHT = 62;
+const SECTION_GAP = 14;
+const PANEL_FILL = 'rgba(12, 21, 38, 0.72)';
+const PANEL_STROKE = 'rgba(180, 210, 255, 0.12)';
+const NET_COLOR = '#9fdcff';
 
 function normalizeName(value) {
   return normalizeDisplayName(value);
@@ -68,37 +76,43 @@ async function loadInviteHistory(guildId, inviterId) {
   };
 }
 
+// A /shopban vásárolt avatar-díszek (keret/fény/korona), hogy itt is ugyanúgy látszanak, mint
+// a /rank és /toplista kártyán. Csak olvasunk: nem hozunk létre user_stats sort.
+async function loadAvatarDecorations(guildId, userId) {
+  const db = await initDatabase();
+  const row = await db.get(
+    `
+      SELECT equipped_avatar_frame_id AS frameId,
+             equipped_avatar_glow_id AS glowId,
+             equipped_avatar_crown_id AS crownId
+      FROM user_stats
+      WHERE guild_id = ? AND user_id = ?
+    `,
+    guildId,
+    userId,
+  );
+  if (!row) return null;
+  return {
+    frameId: row.frameId ?? null,
+    glowId: row.glowId ?? null,
+    crownId: row.crownId ?? null,
+  };
+}
+
 // A rangsor és az aktív kód-adatok élő Discord API adatból (guild.invites.fetch) jönnek,
 // nem a saját DB-számlálóból, hogy a szám garantáltan valós idejű legyen — ha ez a hívás
 // bármi miatt (pl. hiányzó Manage Guild jog) elbukik, a kártya a DB-alapú join/leave
-// adatokkal még mindig működik, csak a rangsor/aktív kód rész marad ki.
+// adatokkal még mindig működik, csak a rangsor/aktív kód rész marad ki. A rangsor ugyanaz a
+// szűrt lista (csak valódi, szerveren lévő tagok), mint az /invites-top-é, így a két parancs egyezik.
 async function loadLiveInviteContext(guild, targetUserId) {
-  const invites = await withTimeout(
-    () => guild.invites.fetch(),
-    INVITES_FETCH_TIMEOUT_MS,
-    'Meghívók lekérése (élő)',
-  );
-
-  const usesByInviter = new Map();
-  const codesByInviter = new Map();
-
-  for (const invite of invites.values()) {
-    const inviterId = invite.inviter?.id;
-    if (!inviterId) continue;
-    usesByInviter.set(inviterId, (usesByInviter.get(inviterId) ?? 0) + (invite.uses ?? 0));
-    codesByInviter.set(inviterId, (codesByInviter.get(inviterId) ?? 0) + 1);
-  }
-
-  const ranked = [...usesByInviter.entries()]
-    .map(([inviterId, uses]) => ({ inviterId, uses, codes: codesByInviter.get(inviterId) ?? 0 }))
-    .sort((a, b) => (b.uses !== a.uses ? b.uses - a.uses : b.codes - a.codes));
-
-  const rankIndex = ranked.findIndex((entry) => entry.inviterId === targetUserId);
+  const { byInviter, ranked } = await fetchInviteLeaderboard(guild, { timeoutMs: INVITES_FETCH_TIMEOUT_MS });
+  const own = byInviter.get(targetUserId) ?? null;
+  const rankEntry = ranked.find((entry) => entry.userId === targetUserId) ?? null;
 
   return {
-    activeCodes: codesByInviter.get(targetUserId) ?? 0,
-    activeUses: usesByInviter.get(targetUserId) ?? 0,
-    rank: rankIndex >= 0 ? rankIndex + 1 : null,
+    activeCodes: own?.codes ?? 0,
+    activeUses: own?.uses ?? 0,
+    rank: rankEntry?.rank ?? null,
     totalInviters: ranked.length,
   };
 }
@@ -112,31 +126,74 @@ function formatGeneratedAt(date) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
-  // Az Intl néha keskeny, nem törhető szóközt ad vissza ( ) - canvas fontokban ez
+  // Az Intl néha keskeny, nem törhető szóközt ad vissza ( ) - canvas fontokban ez
   // gyakran üres/hiányzó glifként jelenik meg, ezért normál szóközre cseréljük.
-  return `${formatted.replace(/\s+/g, ' ')}-kor`;
+  return formatted.replace(/\s+/g, ' ');
 }
 
-function drawStatCapsule(ctx, x, y, width, height, { value, label, colors, textColor, mutedTextColor }) {
-  fillRoundedRect(ctx, x, y, width, height, 18, 'rgba(12, 21, 38, 0.66)', 'rgba(180, 210, 255, 0.10)');
+function formatPercent(ratio) {
+  return `${(ratio * 100).toLocaleString('hu-HU', { maximumFractionDigits: 1 })}%`;
+}
 
-  const accentBar = ctx.createLinearGradient(x, y, x, y + height);
-  accentBar.addColorStop(0, colors[0]);
-  accentBar.addColorStop(1, colors[1]);
-  fillRoundedRect(ctx, x, y + 10, 5, height - 20, 2.5, accentBar);
+function drawStatTile(ctx, x, y, width, height, { value, label, colors, tint }) {
+  const radius = 18;
+  fillRoundedRect(ctx, x, y, width, height, radius, 'rgba(12, 21, 38, 0.66)', 'rgba(180, 210, 255, 0.10)');
 
+  // A színes felső élt és a halvány színezést a doboz saját lekerekítésébe vágjuk,
+  // így a sarkoknál sem lóg ki semmi.
   ctx.save();
+  drawRoundedRect(ctx, x, y, width, height, radius);
+  ctx.clip();
+  const wash = ctx.createLinearGradient(x, y, x, y + height);
+  wash.addColorStop(0, tint);
+  wash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(x, y, width, height);
+  const edge = ctx.createLinearGradient(x, y, x + width, y);
+  edge.addColorStop(0, colors[0]);
+  edge.addColorStop(1, colors[1]);
+  ctx.fillStyle = edge;
+  ctx.fillRect(x, y, width, 3);
+  ctx.restore();
+
+  const innerX = x + 20;
+  ctx.save();
+  ctx.fillStyle = colors[1];
+  ctx.beginPath();
+  ctx.arc(innerX + 4, y + 27, 4, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
+  ctx.font = `700 13px ${IMAGE_FONT}`;
+  ctx.fillStyle = IMAGE_MUTED;
+  ctx.fillText(truncateToWidth(ctx, label, width - 56), innerX + 16, y + 27);
 
-  const valueFont = `800 26px ${IMAGE_HEADING_FONT}`;
-  ctx.font = valueFont;
-  ctx.fillStyle = textColor;
-  ctx.fillText(value, x + 24, y + height / 2 - 12);
+  const valueFit = fitTextToWidth(ctx, value, {
+    maxWidth: width - 40,
+    baseSize: 30,
+    minSize: 20,
+    weight: 800,
+    fontFamily: IMAGE_HEADING_FONT,
+  });
+  ctx.font = valueFit.font;
+  ctx.fillStyle = IMAGE_TEXT;
+  ctx.fillText(value, innerX, y + 60);
+  ctx.restore();
+}
 
-  ctx.font = `600 14px ${IMAGE_FONT}`;
-  ctx.fillStyle = mutedTextColor ?? IMAGE_MUTED;
-  ctx.fillText(label, x + 24, y + height / 2 + 14);
+function drawDefaultAvatarRing(ctx, centerX, centerY, radius, colors) {
+  const ringRadius = radius + 5;
+  const gradient = ctx.createLinearGradient(centerX - ringRadius, centerY - ringRadius, centerX + ringRadius, centerY + ringRadius);
+  gradient.addColorStop(0, colors[0]);
+  gradient.addColorStop(1, colors[1]);
+  ctx.save();
+  ctx.shadowColor = colors[1];
+  ctx.shadowBlur = 14;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = gradient;
+  drawCirclePath(ctx, centerX, centerY, ringRadius);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -146,6 +203,7 @@ async function renderInviteCard({
   targetName,
   targetAvatarUrl,
   targetUserId,
+  decorations,
   joins,
   leaves,
   net,
@@ -156,20 +214,14 @@ async function renderInviteCard({
   const cardHeight = CARD_PADDING * 2
     + HEADER_HEIGHT + SECTION_GAP
     + HERO_HEIGHT + SECTION_GAP
-    + STAT_ROW_HEIGHT + SECTION_GAP
-    + FOOTER_HEIGHT;
+    + TILE_HEIGHT + SECTION_GAP
+    + RETENTION_HEIGHT;
 
   const canvas = createCanvas(CARD_WIDTH, cardHeight);
   const ctx = canvas.getContext('2d');
 
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(CARD_RADIUS, 0);
-  ctx.arcTo(CARD_WIDTH, 0, CARD_WIDTH, cardHeight, CARD_RADIUS);
-  ctx.arcTo(CARD_WIDTH, cardHeight, 0, cardHeight, CARD_RADIUS);
-  ctx.arcTo(0, cardHeight, 0, 0, CARD_RADIUS);
-  ctx.arcTo(0, 0, CARD_WIDTH, 0, CARD_RADIUS);
-  ctx.closePath();
+  drawRoundedRect(ctx, 0, 0, CARD_WIDTH, cardHeight, CARD_RADIUS);
   ctx.clip();
 
   drawAmbientBackground(ctx, CARD_WIDTH, cardHeight);
@@ -179,63 +231,88 @@ async function renderInviteCard({
   ctx.fillStyle = ambientSpot;
   ctx.fillRect(0, 0, CARD_WIDTH, cardHeight);
 
-  let cursorY = CARD_PADDING;
   const contentX = CARD_PADDING;
+  const contentRight = contentX + contentWidth;
+  let cursorY = CARD_PADDING;
 
-  // --- Fejléc ---
-  drawGlowText(ctx, 'Meghívó statisztika', contentX, cursorY + HEADER_HEIGHT / 2, {
-    font: `800 30px ${IMAGE_HEADING_FONT}`,
-    fillStyle: IMAGE_TEXT,
-    shadowColor: 'rgba(6, 10, 26, 0.6)',
-    shadowOffsetX: 1,
-    shadowOffsetY: 2,
-    glowColor: 'rgba(120, 210, 255, 0.16)',
-    glowBlur: 2,
-    baseline: 'middle',
+  // --- Fejléc: szerver-ikon, cím, alatta egyszer a szerver neve; jobbra az időpont ---
+  const headerMidY = cursorY + HEADER_HEIGHT / 2;
+  const timestampFont = `600 14px ${IMAGE_FONT}`;
+  ctx.font = timestampFont;
+  const timestampWidth = generatedAtText ? ctx.measureText(generatedAtText).width : 0;
+
+  await drawBrandHeader(ctx, {
+    x: contentX,
+    midY: headerMidY,
+    iconUrl: guildIconUrl,
+    title: 'Meghívó statisztika',
+    subtitle: guildName,
+    titleSize: 24,
+    iconSize: 44,
+    maxTextWidth: contentWidth - 58 - timestampWidth - 24,
   });
 
-  if (guildName) {
+  if (generatedAtText) {
     ctx.save();
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 16px ${IMAGE_FONT}`;
+    ctx.font = timestampFont;
     ctx.fillStyle = IMAGE_MUTED;
-    ctx.fillText(
-      truncateToWidth(ctx, guildName, 320, { font: `700 16px ${IMAGE_FONT}` }),
-      contentX + contentWidth,
-      cursorY + HEADER_HEIGHT / 2,
-    );
+    ctx.fillText(generatedAtText, contentRight, headerMidY);
     ctx.restore();
   }
 
   cursorY += HEADER_HEIGHT + SECTION_GAP;
 
-  // --- Hero panel: avatar, név, rangsor, nettó meghívás ---
-  fillRoundedRect(ctx, contentX, cursorY, contentWidth, HERO_HEIGHT, 24, 'rgba(12, 21, 38, 0.72)', 'rgba(180, 210, 255, 0.12)');
-
-  const heroGloss = ctx.createLinearGradient(contentX, cursorY, contentX, cursorY + HERO_HEIGHT);
+  // --- Hero panel: avatar, név, helyezés | nettó meghívás ---
+  const heroTop = cursorY;
+  fillRoundedRect(ctx, contentX, heroTop, contentWidth, HERO_HEIGHT, 24, PANEL_FILL, PANEL_STROKE);
+  const heroGloss = ctx.createLinearGradient(contentX, heroTop, contentX, heroTop + HERO_HEIGHT);
   heroGloss.addColorStop(0, 'rgba(255,255,255,0.06)');
   heroGloss.addColorStop(0.4, 'rgba(255,255,255,0.02)');
   heroGloss.addColorStop(1, 'rgba(255,255,255,0)');
-  fillRoundedRect(ctx, contentX, cursorY, contentWidth, HERO_HEIGHT, 24, heroGloss);
+  fillRoundedRect(ctx, contentX, heroTop, contentWidth, HERO_HEIGHT, 24, heroGloss);
 
-  const avatarSize = 104;
-  const avatarX = contentX + 26;
-  const avatarY = cursorY + (HERO_HEIGHT - avatarSize) / 2;
+  const rank = liveContext?.rank ?? null;
+  const rankPalette = rank ? getRankPalette(rank) : null;
+  const ringColors = rank && rank <= 3 ? rankPalette.badge : ['#7dd3fc', '#6366f1'];
+
+  const avatarSize = 112;
+  const avatarRadius = avatarSize / 2;
+  const avatarX = contentX + 30;
+  const avatarY = heroTop + (HERO_HEIGHT - avatarSize) / 2;
+  const avatarCenterX = avatarX + avatarRadius;
+  const avatarCenterY = avatarY + avatarRadius;
   const avatarImage = await loadAvatarImage(targetAvatarUrl);
+
+  if (decorations?.glowId) {
+    drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, decorations, 'behind');
+  }
   drawAvatar(ctx, avatarX, avatarY, avatarSize, avatarImage, targetName, targetUserId);
+  // A megvásárolt keret átveszi az alap gyűrű helyét, a korona mindkettővel mehet.
+  if (!decorations?.frameId) {
+    drawDefaultAvatarRing(ctx, avatarCenterX, avatarCenterY, avatarRadius, ringColors);
+  }
+  if (decorations?.frameId || decorations?.crownId) {
+    drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, decorations, 'front');
+  }
 
-  const nameX = avatarX + avatarSize + 26;
-  const heroRightMargin = 32;
-  const heroStatBlockWidth = 280;
-  const nameMaxWidth = contentWidth - (nameX - contentX) - heroStatBlockWidth - 24;
+  const netBlockWidth = 240;
+  const dividerX = contentRight - netBlockWidth;
+  const nameX = avatarX + avatarSize + 30;
+  const nameMaxWidth = dividerX - 28 - nameX;
 
-  ctx.save();
-  ctx.textAlign = 'left';
-  const nameFont = `800 30px ${IMAGE_NAME_FONT}`;
-  const nameText = truncateToWidth(ctx, targetName, nameMaxWidth, { font: nameFont });
-  drawGlowText(ctx, nameText, nameX, cursorY + 46, {
-    font: nameFont,
+  // Hosszú névnél előbb kisebb betűvel próbáljuk kiférni, csak utána csonkítunk.
+  const nameFit = fitTextToWidth(ctx, targetName, {
+    maxWidth: nameMaxWidth,
+    baseSize: 32,
+    minSize: 24,
+    weight: 800,
+    fontFamily: IMAGE_NAME_FONT,
+  });
+  const nameText = truncateToWidth(ctx, targetName, nameMaxWidth, { font: nameFit.font });
+  drawGlowText(ctx, nameText, nameX, heroTop + 62, {
+    font: nameFit.font,
     fillStyle: IMAGE_TEXT,
     shadowColor: 'rgba(6, 10, 26, 0.5)',
     shadowOffsetX: 0.8,
@@ -245,102 +322,156 @@ async function renderInviteCard({
     align: 'left',
     baseline: 'middle',
   });
+
+  const rankRowY = heroTop + 94;
+  const rankRowMidY = rankRowY + 15;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  if (rank) {
+    const chipLabel = `#${rank}`;
+    ctx.font = `800 15px ${IMAGE_HEADING_FONT}`;
+    const chipWidth = Math.max(46, Math.round(ctx.measureText(chipLabel).width) + 28);
+    drawCapsule(ctx, nameX, rankRowY, chipWidth, 30, rankPalette.badge, chipLabel, {
+      color: '#08111f',
+      fontSize: 15,
+      weight: 800,
+      stroke: 'rgba(255,255,255,0.22)',
+    });
+    const rankText = `hely a ${formatNumber(liveContext.totalInviters)} meghívó tag közül`;
+    ctx.font = `600 15px ${IMAGE_FONT}`;
+    ctx.fillStyle = IMAGE_MUTED;
+    const rankTextX = nameX + chipWidth + 12;
+    ctx.fillText(truncateToWidth(ctx, rankText, nameMaxWidth - chipWidth - 12), rankTextX, rankRowMidY);
+  } else {
+    ctx.font = `600 15px ${IMAGE_FONT}`;
+    ctx.fillStyle = IMAGE_MUTED;
+    let note = 'A rangsor most nem érhető el';
+    if (liveContext) {
+      // Van kódja, mégsincs rangsorban: bot vagy már nem tagja a szervernek.
+      note = liveContext.activeCodes > 0 ? 'Nem szerepel a meghívó toplistán' : 'Jelenleg nincs aktív meghívó kódja';
+    }
+    ctx.fillText(truncateToWidth(ctx, note, nameMaxWidth), nameX, rankRowMidY);
+  }
   ctx.restore();
 
-  if (liveContext?.rank) {
-    const rankPalette = getRankPalette(liveContext.rank);
-    const rankLabel = `#${formatNumber(liveContext.rank)} a szerveren (${formatNumber(liveContext.totalInviters)} meghívóból)`;
-    ctx.font = '700 15px ' + IMAGE_HEADING_FONT;
-    const rankWidth = Math.min(nameMaxWidth, Math.round(ctx.measureText(rankLabel).width) + 32);
-    drawCapsule(ctx, nameX, cursorY + 68, rankWidth, 32, rankPalette.badge, rankLabel, {
-      color: '#08111f',
-      fontSize: 14,
-      stroke: 'rgba(255,255,255,0.16)',
-    });
-  } else {
-    ctx.save();
-    ctx.font = `600 14px ${IMAGE_FONT}`;
-    ctx.fillStyle = IMAGE_MUTED;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('Jelenleg nincs aktív meghívó kódja', nameX, cursorY + 84);
-    ctx.restore();
-  }
+  // Elválasztó a nettó blokk előtt: középen látszik, a végein elhalványul.
+  const divider = ctx.createLinearGradient(0, heroTop + 26, 0, heroTop + HERO_HEIGHT - 26);
+  divider.addColorStop(0, 'rgba(180, 210, 255, 0)');
+  divider.addColorStop(0.5, 'rgba(180, 210, 255, 0.22)');
+  divider.addColorStop(1, 'rgba(180, 210, 255, 0)');
+  ctx.fillStyle = divider;
+  ctx.fillRect(dividerX, heroTop + 26, 1, HERO_HEIGHT - 52);
 
-  const heroStatX = contentX + contentWidth - heroRightMargin;
-  ctx.save();
-  ctx.textAlign = 'right';
-  const netFont = `900 60px ${IMAGE_HEADING_FONT}`;
-  drawGlowText(ctx, formatNumber(net), heroStatX, cursorY + 62, {
-    font: netFont,
-    fillStyle: '#9fdcff',
+  const netCenterX = dividerX + netBlockWidth / 2;
+  const netText = formatNumber(net);
+  const netFit = fitTextToWidth(ctx, netText, {
+    maxWidth: netBlockWidth - 44,
+    baseSize: 62,
+    minSize: 34,
+    weight: 800,
+    fontFamily: IMAGE_HEADING_FONT,
+  });
+  drawGlowText(ctx, netText, netCenterX, heroTop + 70, {
+    font: netFit.font,
+    fillStyle: NET_COLOR,
     shadowColor: 'rgba(6, 10, 26, 0.55)',
     shadowOffsetX: 1,
     shadowOffsetY: 2,
     glowColor: 'rgba(159, 220, 255, 0.22)',
     glowBlur: 2.4,
-    align: 'right',
+    align: 'center',
     baseline: 'middle',
   });
-  ctx.font = `700 15px ${IMAGE_FONT}`;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 13px ${IMAGE_FONT}`;
+  ctx.letterSpacing = '1.5px';
   ctx.fillStyle = IMAGE_MUTED;
-  ctx.fillText('NETTÓ MEGHÍVÁS', heroStatX, cursorY + 100);
+  ctx.fillText('NETTÓ MEGHÍVÁS', netCenterX, heroTop + 118);
   ctx.restore();
 
   cursorY += HERO_HEIGHT + SECTION_GAP;
 
-  // --- Statisztika kapszulák: valós, DB / élő Discord adatból ---
-  const statGap = 16;
-  const statWidth = Math.floor((contentWidth - statGap * 2) / 3);
-
-  drawStatCapsule(ctx, contentX, cursorY, statWidth, STAT_ROW_HEIGHT, {
-    value: formatNumber(joins),
-    label: 'Csatlakozás',
-    colors: ['#86efac', '#16a34a'],
-    textColor: '#eafff0',
+  // --- Statisztika dobozok: DB (csatlakozás/kilépés) és élő Discord adat (kódok) ---
+  const tileGap = 14;
+  const tileWidth = Math.floor((contentWidth - tileGap * 3) / 4);
+  const tiles = [
+    {
+      label: 'Csatlakozás',
+      value: formatNumber(joins),
+      colors: ['#86efac', '#22c55e'],
+      tint: 'rgba(74, 222, 128, 0.09)',
+    },
+    {
+      label: 'Kilépés',
+      value: formatNumber(leaves),
+      colors: ['#fca5a5', '#ef4444'],
+      tint: 'rgba(248, 113, 113, 0.09)',
+    },
+    {
+      label: 'Aktív kód',
+      value: liveContext ? formatNumber(liveContext.activeCodes) : '—',
+      colors: ['#93c5fd', '#3b82f6'],
+      tint: 'rgba(96, 165, 250, 0.09)',
+    },
+    {
+      label: 'Kódhasználat',
+      value: liveContext ? formatNumber(liveContext.activeUses) : '—',
+      colors: ['#c4b5fd', '#8b5cf6'],
+      tint: 'rgba(167, 139, 250, 0.09)',
+    },
+  ];
+  tiles.forEach((tile, index) => {
+    // Az utolsó doboz a maradék pixelt is megkapja, hogy a jobb szél pontosan egy vonalban legyen.
+    const tileX = contentX + (tileWidth + tileGap) * index;
+    const width = index === tiles.length - 1 ? contentRight - tileX : tileWidth;
+    drawStatTile(ctx, tileX, cursorY, width, TILE_HEIGHT, tile);
   });
-  drawStatCapsule(ctx, contentX + statWidth + statGap, cursorY, statWidth, STAT_ROW_HEIGHT, {
-    value: formatNumber(leaves),
-    label: 'Kilépés',
-    colors: ['#fca5a5', '#dc2626'],
-    textColor: '#fff0ee',
-  });
-  const activeLabel = liveContext
-    ? `${formatNumber(liveContext.activeUses)} felhasználás`
-    : 'Nincs élő adat';
-  drawStatCapsule(ctx, contentX + (statWidth + statGap) * 2, cursorY, statWidth, STAT_ROW_HEIGHT, {
-    value: liveContext ? `${formatNumber(liveContext.activeCodes)} aktív kód` : '—',
-    label: activeLabel,
-    colors: ['#93c5fd', '#2563eb'],
-    textColor: '#eef6ff',
-  });
 
-  cursorY += STAT_ROW_HEIGHT + SECTION_GAP;
+  cursorY += TILE_HEIGHT + SECTION_GAP;
 
-  // --- Lábléc ---
-  const footerY = cursorY + FOOTER_HEIGHT / 2;
-  let footerX = contentX;
-  if (guildIconUrl) {
-    const guildIcon = await loadAvatarImage(guildIconUrl);
-    if (guildIcon) {
-      const iconSize = 22;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(footerX + iconSize / 2, footerY, iconSize / 2, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(guildIcon, footerX, footerY - iconSize / 2, iconSize, iconSize);
-      ctx.restore();
-      footerX += iconSize + 10;
-    }
-  }
+  // --- Megtartás: a meghívottak hány százaléka maradt a szerveren ---
+  fillRoundedRect(ctx, contentX, cursorY, contentWidth, RETENTION_HEIGHT, 18, 'rgba(12, 21, 38, 0.66)', 'rgba(180, 210, 255, 0.10)');
+  const retentionInnerX = contentX + 22;
+  const retentionInnerWidth = contentWidth - 44;
+  const retentionRatio = joins > 0 ? Math.max(0, Math.min(1, net / joins)) : null;
 
   ctx.save();
-  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = `600 14px ${IMAGE_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.font = `700 14px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
-  ctx.fillText(`${guildName ?? 'CS2 HUN Hungary'} • ${generatedAtText}`, footerX, footerY);
+  ctx.fillText(
+    retentionRatio === null ? 'Még nem érkezett tag a meghívóival' : 'Bent maradt a meghívottak közül',
+    retentionInnerX,
+    cursorY + 22,
+  );
+  ctx.textAlign = 'right';
+  ctx.font = `800 16px ${IMAGE_HEADING_FONT}`;
+  ctx.fillStyle = retentionRatio === null ? IMAGE_MUTED : '#86efac';
+  ctx.fillText(retentionRatio === null ? '—' : formatPercent(retentionRatio), retentionInnerX + retentionInnerWidth, cursorY + 22);
   ctx.restore();
+
+  const barY = cursorY + 38;
+  const barHeight = 10;
+  fillRoundedRect(
+    ctx,
+    retentionInnerX,
+    barY,
+    retentionInnerWidth,
+    barHeight,
+    barHeight / 2,
+    retentionRatio === null ? 'rgba(180, 210, 255, 0.10)' : 'rgba(248, 113, 113, 0.30)',
+  );
+  if (retentionRatio) {
+    const fillWidth = Math.max(barHeight, Math.round(retentionInnerWidth * retentionRatio));
+    const barGradient = ctx.createLinearGradient(retentionInnerX, 0, retentionInnerX + fillWidth, 0);
+    barGradient.addColorStop(0, '#22c55e');
+    barGradient.addColorStop(1, '#86efac');
+    fillRoundedRect(ctx, retentionInnerX, barY, fillWidth, barHeight, barHeight / 2, barGradient);
+  }
 
   ctx.restore();
   return canvas.encode('png');
@@ -356,7 +487,7 @@ function buildFallbackEmbed({
   if (liveContext) {
     lines.push(`🔗 ${formatNumber(liveContext.activeCodes)} aktív kód • ${formatNumber(liveContext.activeUses)} felhasználás`);
     if (liveContext.rank) {
-      lines.push(`🏆 #${formatNumber(liveContext.rank)} a szerveren (${formatNumber(liveContext.totalInviters)} meghívóból)`);
+      lines.push(`🏆 #${liveContext.rank} hely a ${formatNumber(liveContext.totalInviters)} meghívó tag közül`);
     }
   }
 
@@ -410,6 +541,9 @@ module.exports = {
       console.warn(`Meghívó élő adat lekérése sikertelen (${targetUser.id}): ${error.message}`);
     }
 
+    // A díszek csak kozmetikák: ha a lekérés elbukik, dísz nélkül rajzolunk.
+    const decorations = await loadAvatarDecorations(guild.id, targetUser.id).catch(() => null);
+
     const targetName = resolveDisplayName(member, targetUser);
     const targetAvatarUrl = member?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 256 })
       ?? targetUser.displayAvatarURL({ extension: 'png', forceStatic: true, size: 256 });
@@ -427,6 +561,7 @@ module.exports = {
           targetName,
           targetAvatarUrl,
           targetUserId: targetUser.id,
+          decorations,
           joins,
           leaves,
           net,

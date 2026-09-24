@@ -42,9 +42,8 @@ const STATS_PANEL_X = AVATAR_CENTER_X + AVATAR_SIZE / 2 + 28 + 50;
 const RANK_CARD_AVATAR_VISUAL_SIZE = AVATAR_SIZE - 24;
 const SECTION_ICON_X = STATS_PANEL_X + 25;
 const SECTION_LEVEL_X = SECTION_ICON_X + ICON_SIZE + 16;
-const BAR_LENGTH = 420;
-const XP_LABEL_MAX_WIDTH = 180;
-const XP_LABEL_MIN_FONT_SIZE = 11;
+const XP_LABEL_FONT_SIZE = 14;
+const LEVEL_COLUMN_SAMPLE_TEXT = 'SZINT 88';
 const SECTION_VERTICAL_SHIFT = 10;
 const TEXT_ROW_OFFSET = -6;
 const TEXT_SECTION_Y = AVATAR_CENTER_Y - 40 + SECTION_VERTICAL_SHIFT + TEXT_ROW_OFFSET;
@@ -71,7 +70,8 @@ const EXTRA_LONG_USERNAME_THRESHOLD = 24;
 const LONG_USERNAME_MAX_WIDTH_REDUCTION = 80;
 const USERNAME_BASE_FONT_SIZE = 26;
 const USERNAME_SAFE_MARGIN = 12;
-const USERNAME_MIN_SIZE_CLAMP = 9;
+// Ez alatt a név olvashatatlan; inkább „…”-val csonkítunk.
+const USERNAME_MIN_SIZE_CLAMP = 16;
 const USERNAME_MIN_SAFE_WIDTH = 180;
 const PRIMARY_FONT_STACK = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const HEADING_FONT_STACK = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
@@ -79,7 +79,7 @@ const LIGHT_FONT_STACK = '"DejaVu Sans", "Arial", sans-serif';
 
 const EXTRA_STATS_ROWS = [
   {
-    label: 'Üzenetek száma',
+    label: 'Üzenetek',
     valueKey: 'totalMessages',
   },
   {
@@ -144,11 +144,7 @@ const LAYOUT = {
       bar: {
         x: SECTION_LEVEL_X + 34,
         y: TEXT_SECTION_Y + 7 + CHAT_ICON_Y_OFFSET - PROGRESS_BLOCK_SIZE / 2,
-        length: BAR_LENGTH,
         padding: 18,
-      },
-      xpLabel: {
-        margin: 6,
       },
     },
     voice: {
@@ -170,11 +166,7 @@ const LAYOUT = {
       bar: {
         x: SECTION_LEVEL_X + 34,
         y: VOICE_SECTION_Y - PROGRESS_BLOCK_SIZE / 2,
-        length: BAR_LENGTH,
         padding: 18,
-      },
-      xpLabel: {
-        margin: 6,
       },
     },
   },
@@ -1978,17 +1970,26 @@ function drawAvatarFrameRing(ctx, avatarRadius, frameId) {
   ctx.restore();
 }
 
-function drawAvatarCrown(ctx, avatarRadius, crownId) {
+const AVATAR_CROWN_WIDTH_FACTOR = 0.62;
+const AVATAR_CROWN_HEIGHT_FACTOR = 0.4;
+
+// Milyen magasra nyúlik a korona teteje az avatar közepe fölé (eltolás nélkül) - a drawAvatarCrown
+// geometriájával egyezik: alap -r - 0.32h, csúcs további 0.58h.
+function getAvatarCrownTopExtent(avatarRadius) {
+  return avatarRadius + avatarRadius * AVATAR_CROWN_HEIGHT_FACTOR * 0.9;
+}
+
+function drawAvatarCrown(ctx, avatarRadius, crownId, { offsetY = 0 } = {}) {
   const crown = getAvatarCrownById(crownId);
   if (!crown) {
     return;
   }
 
-  const width = avatarRadius * 0.62;
-  const height = avatarRadius * 0.4;
+  const width = avatarRadius * AVATAR_CROWN_WIDTH_FACTOR;
+  const height = avatarRadius * AVATAR_CROWN_HEIGHT_FACTOR;
 
   ctx.save();
-  ctx.translate(0, -avatarRadius - height * 0.32);
+  ctx.translate(0, -avatarRadius - height * 0.32 + offsetY);
   ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
   ctx.shadowBlur = height * 0.3;
   ctx.shadowOffsetY = height * 0.12;
@@ -2030,12 +2031,12 @@ function drawAvatarCrown(ctx, avatarRadius, crownId) {
 
 // Keret + korona az avatar ELE kerul (a hivonak MAR a kor kozepere transzformalt (0,0) ctx-et
 // kell atadnia, MIUTAN az avatar kep mar ki lett rajzolva).
-function drawAvatarFrameAndCrownLayer(ctx, avatarRadius, frameId, crownId) {
+function drawAvatarFrameAndCrownLayer(ctx, avatarRadius, frameId, crownId, { crownOffsetY = 0 } = {}) {
   if (frameId) {
     drawAvatarFrameRing(ctx, avatarRadius, frameId);
   }
   if (crownId) {
-    drawAvatarCrown(ctx, avatarRadius, crownId);
+    drawAvatarCrown(ctx, avatarRadius, crownId, { offsetY: crownOffsetY });
   }
 }
 
@@ -2100,15 +2101,25 @@ async function renderThemePreviewBuffer(themeId) {
     return null;
   }
 
-  const canvas = createCanvas(CARD_INLINE_SIZE, CARD_BLOCK_SIZE);
-  const ctx = canvas.getContext('2d');
-  applyBackgroundTheme(ctx, theme);
-  applyNoiseOverlay(ctx);
-  finalizeCardCanvas(canvas);
-
-  const buffer = await canvas.encode('png');
+  // Üres háttér helyett egy teljes minta-rangkártya az adott témával, hogy a vásárló lássa,
+  // hogyan fog kinézni a saját /rank kártyája.
+  const buffer = await generateRankCard(buildThemePreviewSample(themeId));
   themePreviewCache.set(themeId, buffer);
   return buffer;
+}
+
+function buildThemePreviewSample(themeId) {
+  const level = (value, into, next) => ({ level: value, xpIntoLevel: into, xpForNextLevel: next, nextLevelTotalXP: next });
+  return {
+    username: 'Minta játékos',
+    avatarUrl: null,
+    overallRank: 7,
+    profileStats: { level: 45, xpIntoLevel: 1_840, xpForNextLevel: 4_000, totalXP: 250_000 },
+    textStats: { ...level(9, 96_000, 153_600), totalXP: 249_300, rank: 7 },
+    voiceStats: { ...level(6, 12_300, 19_200), totalXP: 31_200, rank: 7 },
+    extraStats: { totalMessages: 2_480, voiceMinutes: 36 * 60 + 20, joinDate: '2024-03-15T12:00:00.000Z' },
+    equippedThemeId: themeId,
+  };
 }
 
 // Kis, kulon canvasre rajzolt preview egy avatar-diszrol a shop katalogushoz - ugyanazokat a
@@ -2125,6 +2136,16 @@ function drawAvatarDecoPreviewFill(ctx, radius) {
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.closePath();
   ctx.fillStyle = gradient;
+  ctx.fill();
+
+  // Semleges avatar-sziluett (fej + váll), hogy a kör egyértelműen profilképnek látsszon.
+  ctx.clip();
+  ctx.fillStyle = 'rgba(203, 216, 240, 0.55)';
+  ctx.beginPath();
+  ctx.arc(0, -radius * 0.18, radius * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(0, radius * 0.78, radius * 0.66, radius * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -2250,28 +2271,37 @@ function normalizeDisplayText(text) {
   }
 }
 
+// A hu-HU alapból csak 5 jegytől tagol („1840”, de „12 040”); az 'always' egységesen tagol.
+const NUMBER_FORMAT = new Intl.NumberFormat('hu-HU', { useGrouping: 'always' });
+const COMPACT_NUMBER_FORMAT = new Intl.NumberFormat('hu-HU', { notation: 'compact', maximumFractionDigits: 1 });
+const COMPACT_NUMBER_THRESHOLD = 1_000_000;
+
 function formatNumber(value) {
   if (!Number.isFinite(value)) {
     return '0';
   }
-  return value.toLocaleString('hu-HU');
+  return NUMBER_FORMAT.format(value);
 }
 
-function formatNumberWithDots(value) {
+// Millió felett rövidítünk („355,8 Mrd”), különben az exponenciális szintgörbénél a
+// 12-15 jegyű XP-számok olvashatatlanok lennének a kártyán.
+function formatXpAmount(value) {
   if (!Number.isFinite(value)) {
     return '0';
   }
-  return Math.round(value).toLocaleString('de-DE');
+  return Math.abs(value) >= COMPACT_NUMBER_THRESHOLD
+    ? COMPACT_NUMBER_FORMAT.format(value)
+    : NUMBER_FORMAT.format(Math.round(value));
 }
 
 function formatExtraStatsDuration(minutes) {
   if (!Number.isFinite(minutes) || minutes <= 0) {
-    return '0p';
+    return '0 perc';
   }
 
   const totalMinutes = Math.max(0, Math.round(minutes));
   if (totalMinutes < 60) {
-    return `${formatNumber(totalMinutes)}p`;
+    return `${formatNumber(totalMinutes)} perc`;
   }
 
   const totalHours = Math.floor(totalMinutes / 60);
@@ -2279,18 +2309,18 @@ function formatExtraStatsDuration(minutes) {
 
   if (totalHours < 24) {
     if (remainingMinutes > 0) {
-      return `${formatNumber(totalHours)}ó ${formatNumber(remainingMinutes)}p`;
+      return `${formatNumber(totalHours)} óra ${formatNumber(remainingMinutes)} perc`;
     }
-    return `${formatNumber(totalHours)}ó`;
+    return `${formatNumber(totalHours)} óra`;
   }
 
   const days = Math.floor(totalHours / 24);
   const remainingHours = totalHours % 24;
 
   if (remainingHours > 0) {
-    return `${formatNumber(days)}n ${formatNumber(remainingHours)}ó`;
+    return `${formatNumber(days)} nap ${formatNumber(remainingHours)} óra`;
   }
-  return `${formatNumber(days)}n`;
+  return `${formatNumber(days)} nap`;
 }
 
 function formatExtraStatsJoinDate(isoString) {
@@ -2992,14 +3022,12 @@ function drawFrostBorder(ctx, border) {
 
 
 function formatTotalXpLabel(total, nextTotal) {
-  const currentValue = Number(total ?? 0);
-  const currentDisplay = Number.isFinite(currentValue) ? currentValue.toLocaleString('hu-HU') : '0';
+  const currentDisplay = formatXpAmount(Number(total ?? 0));
   const nextValue = Number(nextTotal ?? 0);
   if (!Number.isFinite(nextValue) || nextValue <= 0) {
     return `${currentDisplay}`;
   }
-  const maxDisplay = nextValue.toLocaleString('hu-HU');
-  return `${currentDisplay}/${maxDisplay}`;
+  return `${currentDisplay} / ${formatXpAmount(nextValue)}`;
 }
 
 
@@ -3183,41 +3211,15 @@ function renderSection(ctx, section, layout) {
     glowAlpha: 0.9,
   });
 
-  const xpConfig = layout.xpLabel ?? {};
-  const xpMargin = xpConfig.margin ?? 12;
-  const xpBaseFontSize = xpConfig.fontSize ?? 15;
-  const xpLabelMaxWidth = xpConfig.maxWidth ?? XP_LABEL_MAX_WIDTH;
-  const xpText = `${xpLabel} XP`;
-  let xpFontSize = xpBaseFontSize;
-  let xpTextWidth = 0;
-  ctx.save();
-  while (xpFontSize >= XP_LABEL_MIN_FONT_SIZE) {
-    ctx.font = buildFont(600, xpFontSize, LIGHT_FONT_STACK);
-    xpTextWidth = ctx.measureText(xpText).width;
-    if (xpTextWidth <= xpLabelMaxWidth || xpFontSize === XP_LABEL_MIN_FONT_SIZE) {
-      break;
-    }
-    xpFontSize -= 1;
-  }
-  ctx.restore();
-  const xpFont = buildFont(600, xpFontSize, LIGHT_FONT_STACK);
-
+  // A két sor sávja ugyanabban az oszlopban kezdődik (a szélesebb szintfelirat után) és ugyanott
+  // ér véget; az XP felirat a sáv fölé, jobbra kerül, így a sáv hossza nem függ a számoktól.
   const barConfig = layout.bar ?? {};
   const barPadding = barConfig.padding ?? 28;
-  const baseBarX = barConfig.x ?? (levelX + levelWidth + barPadding);
-  const barX = Math.max(baseBarX, levelX + levelWidth + barPadding);
+  const levelColumnWidth = Math.max(levelWidth, section.levelColumnWidth ?? 0);
+  const barX = Math.max(barConfig.x ?? 0, levelX + levelColumnWidth + barPadding);
   const barY = barConfig.y ?? (labelY - PROGRESS_BLOCK_SIZE / 2);
-  const xpRightBoundary = CARD_INLINE_SIZE - CARD_PADDING - 12;
-  const xpLimitX = xpRightBoundary - xpTextWidth;
-  const xpHasCustomX = Object.prototype.hasOwnProperty.call(xpConfig, 'x');
-  let barLength = barConfig.length ?? BAR_LENGTH;
-  if (!xpHasCustomX) {
-    const availableSpace = xpLimitX - (barX + xpMargin);
-    if (Number.isFinite(availableSpace)) {
-      barLength = Math.min(barLength, Math.max(0, availableSpace));
-    }
-  }
-  barLength = Math.max(0, barLength);
+  const barRight = CARD_INLINE_SIZE - CARD_PADDING - 12;
+  const barLength = Math.max(0, barRight - barX);
 
   drawProgressBar(
     ctx,
@@ -3229,20 +3231,15 @@ function renderSection(ctx, section, layout) {
     barColors,
   );
 
-  const xpXRaw = xpConfig.x ?? xpRightBoundary;
-  let xpX = xpXRaw;
-  let xpAlign = xpHasCustomX ? 'left' : 'right';
-  const xpY = xpConfig.y ?? levelY;
+  const xpText = `${xpLabel} XP`;
+  const xpX = barRight - 6;
+  const xpY = barY - XP_LABEL_VERTICAL_OFFSET;
   ctx.save();
   const xpLabelColor = iconColorConfig.label ?? withAlpha(barColors[0] ?? '#ffffff', 0.85);
   ctx.fillStyle = xpLabelColor;
-  ctx.font = xpFont;
-  const xpHasCustomAlign = Object.prototype.hasOwnProperty.call(xpConfig, 'align');
-  if (xpHasCustomAlign) {
-    xpAlign = xpConfig.align;
-  }
-  ctx.textAlign = xpAlign;
-  ctx.textBaseline = xpConfig.baseline ?? 'middle';
+  ctx.font = buildFont(600, XP_LABEL_FONT_SIZE, LIGHT_FONT_STACK);
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
   drawGlowText(ctx, xpText, xpX, xpY, {
     fillStyle: xpLabelColor,
     shadowColor: 'rgba(5, 10, 26, 0.5)',
@@ -3422,6 +3419,46 @@ async function generateRankCard({
     loadStaticImage(ICON_PATHS.voice),
     fetchImage(avatarUrl),
   ]);
+
+  // Az avatar mögötti fények a név ELŐTT kerülnek a vászonra: utólag rárajzolva
+  // áttetsző fátyolként halványították a nevet és a rangjelvényt.
+  const { centerX: avatarCenterX, centerY: avatarCenterY } = LAYOUT.avatar;
+  const avatarRadius = RANK_CARD_AVATAR_VISUAL_SIZE / 2;
+  ctx.save();
+  ctx.translate(avatarCenterX, avatarCenterY);
+
+  ctx.save();
+  const spotlight = ctx.createRadialGradient(0, 0, avatarRadius * 0.4, 0, 0, avatarRadius * 2.4);
+  spotlight.addColorStop(0, 'rgba(120, 210, 255, 0.28)');
+  spotlight.addColorStop(0.5, 'rgba(120, 150, 255, 0.18)');
+  spotlight.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = spotlight;
+  ctx.beginPath();
+  ctx.arc(0, 0, avatarRadius * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  const splashGradient = ctx.createRadialGradient(
+    -avatarRadius * 0.15,
+    avatarRadius * 0.15,
+    avatarRadius * 0.2,
+    -avatarRadius * 0.15,
+    avatarRadius * 0.15,
+    avatarRadius * 1.4,
+  );
+  splashGradient.addColorStop(0, 'rgba(140, 220, 255, 0.12)');
+  splashGradient.addColorStop(0.6, 'rgba(130, 140, 255, 0.08)');
+  splashGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = splashGradient;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, avatarRadius * 1.5, avatarRadius * 1.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  drawAvatarGlowLayer(ctx, avatarRadius, equippedAvatarGlowId);
+  ctx.restore();
+
   const nameLayout = LAYOUT.username;
   const rawRank = Number.isFinite(overallRank) ? overallRank : textStats?.rank;
   const rankValue = Number.isFinite(rawRank) ? Math.max(1, Math.floor(rawRank)) : null;
@@ -3432,17 +3469,19 @@ async function generateRankCard({
     ctx.save();
     const baseFontFamily = HEADING_FONT_STACK;
     const weight = 800;
+    // Helyezésnél nincs ezres tagolás: a „#1 240” úgy olvasható, mintha „#1” és „240” lenne.
     const rankText = rankValue ? `#${rankValue}` : null;
     const rankGap = 10;
-    const rankFontSize = 26;
+    const rankFontSize = 22;
     let rankTextWidth = 0;
     if (rankText) {
       ctx.font = buildFont(weight, rankFontSize, baseFontFamily);
       rankTextWidth = ctx.measureText(rankText).width;
     }
-    const appendEllipsis = (text) => (text.endsWith('.') ? text : `${text}.`);
-    const normalizedUsername = normalizeDisplayText(username ?? '');
-    let displayText = normalizedUsername.toUpperCase();
+    const appendEllipsis = (text) => `${text.trimEnd()}…`;
+    // A név az eredeti kis- és nagybetűivel jelenik meg (mint a toplistán): a csupa nagybetű
+    // ~20%-kal szélesebb, és torzítja az olyan neveket, mint a „lilszab”.
+    let displayText = normalizeDisplayText(username ?? '');
     const charCount = Array.from(displayText).length;
     const nameAlign = nameLayout.align ?? 'left';
     const resolvedBaseline = 'middle';
@@ -3533,8 +3572,7 @@ async function generateRankCard({
       }
 
       if (width > maxAllowedWidth) {
-        let truncated = appendEllipsis(fittedText);
-        let coreChars = Array.from(truncated.replace(/.$/u, ''));
+        const coreChars = Array.from(fittedText);
         while (coreChars.length > 1 && measureTextWidth(appendEllipsis(coreChars.join('')), fittedSize) > maxAllowedWidth) {
           coreChars.pop();
         }
@@ -3681,42 +3719,35 @@ async function generateRankCard({
     });
   }
 
-  const { centerX: avatarCenterX, centerY: avatarCenterY } = LAYOUT.avatar;
+  // A korona ne érjen bele a névbe: ha kell, lejjebb ül, rá a keretre.
+  let crownOffsetY = 0;
+  if (equippedAvatarCrownId && nameBounds) {
+    const crownTop = avatarCenterY - getAvatarCrownTopExtent(avatarRadius);
+    const nameBottom = nameBounds.y + nameBounds.fontSize * 0.4;
+    crownOffsetY = Math.min(avatarRadius * 0.24, Math.max(0, nameBottom + 6 - crownTop));
+  }
+
   ctx.save();
   ctx.translate(avatarCenterX, avatarCenterY);
 
-  const avatarRadius = RANK_CARD_AVATAR_VISUAL_SIZE / 2;
-
-  ctx.save();
-  const spotlight = ctx.createRadialGradient(0, 0, avatarRadius * 0.4, 0, 0, avatarRadius * 2.4);
-  spotlight.addColorStop(0, 'rgba(120, 210, 255, 0.28)');
-  spotlight.addColorStop(0.5, 'rgba(120, 150, 255, 0.18)');
-  spotlight.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = spotlight;
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius * 2.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  const splashGradient = ctx.createRadialGradient(
-    -avatarRadius * 0.15,
-    avatarRadius * 0.15,
-    avatarRadius * 0.2,
-    -avatarRadius * 0.15,
-    avatarRadius * 0.15,
-    avatarRadius * 1.4,
-  );
-  splashGradient.addColorStop(0, 'rgba(140, 220, 255, 0.12)');
-  splashGradient.addColorStop(0.6, 'rgba(130, 140, 255, 0.08)');
-  splashGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = splashGradient;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, avatarRadius * 1.5, avatarRadius * 1.05, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  drawAvatarGlowLayer(ctx, avatarRadius, equippedAvatarGlowId);
+  if (!avatarImage) {
+    // Ha az avatar letöltése elbukik, ne maradjon üres folt: monogram a kör közepén.
+    ctx.save();
+    const fallbackGradient = ctx.createLinearGradient(-avatarRadius, -avatarRadius, avatarRadius, avatarRadius);
+    fallbackGradient.addColorStop(0, '#67e8f9');
+    fallbackGradient.addColorStop(1, '#6366f1');
+    ctx.beginPath();
+    ctx.arc(0, 0, avatarRadius - 2, 0, Math.PI * 2);
+    ctx.fillStyle = fallbackGradient;
+    ctx.fill();
+    const initials = Array.from(normalizeDisplayText(username ?? '').trim()).slice(0, 2).join('').toUpperCase() || '?';
+    ctx.font = buildFont(800, Math.round(avatarRadius * 0.7), HEADING_FONT_STACK);
+    ctx.fillStyle = '#f8fbff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initials, 0, 2);
+    ctx.restore();
+  }
 
   if (avatarImage) {
     ctx.save();
@@ -3751,7 +3782,7 @@ async function generateRankCard({
     ctx.restore();
   }
 
-  drawAvatarFrameAndCrownLayer(ctx, avatarRadius, equippedAvatarFrameId, equippedAvatarCrownId);
+  drawAvatarFrameAndCrownLayer(ctx, avatarRadius, equippedAvatarFrameId, equippedAvatarCrownId, { crownOffsetY });
   ctx.restore();
 
   if (profileStats && Number.isFinite(profileStats.level)) {
@@ -3817,9 +3848,20 @@ async function generateRankCard({
     },
   };
 
+  // Közös szintoszlop: a két sáv egy vonalban kezdődik, akármilyen hosszú a „SZINT N” felirat.
+  ctx.save();
+  ctx.font = buildFont(700, 23);
+  const levelColumnWidth = Math.max(
+    ctx.measureText(LEVEL_COLUMN_SAMPLE_TEXT).width,
+    ctx.measureText(`SZINT ${textStats.level}`).width,
+    ctx.measureText(`SZINT ${voiceStats.level}`).width,
+  );
+  ctx.restore();
+
   renderSection(ctx, {
     title: '',
     level: textStats.level,
+    levelColumnWidth,
     xpLabel: formatTotalXpLabel(textStats.xpIntoLevel, textStats.nextLevelTotalXP),
     progress: textStats.xpForNextLevel > 0 ? textStats.xpIntoLevel / textStats.xpForNextLevel : 1,
     colors: textSectionColors,
@@ -3830,6 +3872,7 @@ async function generateRankCard({
   renderSection(ctx, {
     title: '',
     level: voiceStats.level,
+    levelColumnWidth,
     xpLabel: formatTotalXpLabel(voiceStats.xpIntoLevel, voiceStats.nextLevelTotalXP),
     progress: voiceStats.xpForNextLevel > 0 ? voiceStats.xpIntoLevel / voiceStats.xpForNextLevel : 1,
     colors: voiceSectionColors,
@@ -4130,7 +4173,7 @@ async function generateCreditCard({
   const textRegionRight = leftCardX + leftCardWidth - 28;
   const textRegionWidth = Math.max(110, textRegionRight - nameX);
   const nameMaxWidth = Math.max(150, textRegionWidth);
-  const fittedName = fitTextToWidth(String(username ?? '').toUpperCase(), {
+  const fittedName = fitTextToWidth(normalizeDisplayText(username ?? ''), {
     maxWidth: nameMaxWidth,
     baseSize: 28,
     minSize: 16,
@@ -4161,17 +4204,18 @@ async function generateCreditCard({
     gradientColors: ['rgba(120, 210, 255, 0.85)', 'rgba(160, 120, 255, 0.9)'],
   });
 
-  const balanceLabelY = balancePanelY + 18;
-  const balanceText = `${formatNumberWithDots(balance)} kredit`;
+  // Felirat fent, összeg alatta, köztük és alul is rendes térköz (korábban szinte összeértek).
+  const balanceLabelY = balancePanelY + 11;
+  const balanceText = `${formatNumber(Math.round(Number(balance) || 0))} kredit`;
   const fittedBalance = fitTextToWidth(balanceText, {
     maxWidth: balancePanelWidth - 42,
-    baseSize: 32,
+    baseSize: 30,
     minSize: 18,
     weight: 800,
     stack: HEADING_FONT_STACK,
   });
   ctx.save();
-  ctx.font = buildFont(700, 18, PRIMARY_FONT_STACK);
+  ctx.font = buildFont(700, 15, PRIMARY_FONT_STACK);
   ctx.fillStyle = 'rgba(235, 248, 255, 0.98)';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
@@ -4187,7 +4231,7 @@ async function generateCreditCard({
   });
   ctx.font = buildFont(800, fittedBalance.fontSize, HEADING_FONT_STACK);
   ctx.textBaseline = 'middle';
-  drawGlowText(ctx, fittedBalance.text, balancePanelX + 18, balancePanelY + 50, {
+  drawGlowText(ctx, fittedBalance.text, balancePanelX + 18, balancePanelY + 46, {
     fillStyle: 'rgba(255, 255, 255, 0.98)',
     shadowColor: 'rgba(6, 10, 26, 0.7)',
     shadowOffsetX: 1,

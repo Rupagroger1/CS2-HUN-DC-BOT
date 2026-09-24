@@ -73,6 +73,7 @@ const { sendProfileLevelUpNotification } = require('./services/levelUpNotificati
 const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 const { recordModerationAction } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
+const { ensureMemberDirectory } = require('./services/memberDirectory');
 const {
   assignApprovedRoles,
   canBotManageRole,
@@ -3545,6 +3546,11 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('E-sport hírolvasó', () => esportsNewsService.init());
   runStartupBackground('E-sport meccsek', () => esportsMatchService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
+  // A rangsorok (toplista, kredit rangsor, /rank helyezés) teljes taglistával szűrnek; előre betöltjük,
+  // hogy az első parancs ne várjon rá.
+  runStartupBackground('Taglista', () => ensureMemberDirectory(
+    readyClient.guilds.cache.get(process.env.GUILD_ID ?? '') ?? readyClient.guilds.cache.first(),
+  ));
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
   if (DATABASE_BACKUP_ENABLED) {

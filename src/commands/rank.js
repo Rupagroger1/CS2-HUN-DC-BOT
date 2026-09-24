@@ -13,6 +13,20 @@ const {
 const { calculateProfileXP, computeProfileLevel } = require('../progression');
 const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
+const { getMemberProfileRankPosition } = require('../services/memberRankings');
+
+// A helyezés ugyanabból a tagokra szűrt rangsorból jön, mint a /toplista-é, így a kettő egyezik.
+// Ha a szűrt rangsor épp nem érhető el gyorsan (pl. első taglista-lekérés), marad a nyers SQL-helyezés.
+const RANK_POSITION_TIMEOUT_MS = 4000;
+
+async function resolveRankPosition(guild, userId) {
+  const memberRank = await withTimeout(
+    () => getMemberProfileRankPosition(guild, userId),
+    RANK_POSITION_TIMEOUT_MS,
+    `Rangsor-helyezés (${userId})`,
+  ).catch(() => null);
+  return memberRank ?? getCombinedRankPosition(guild.id, userId);
+}
 
 const RANK_CARD_CACHE_TTL_MS = Number.parseInt(process.env.RANK_CARD_CACHE_TTL_MS ?? '45000', 10);
 const RANK_CARD_CACHE_MAX = Number.parseInt(process.env.RANK_CARD_CACHE_MAX ?? '80', 10);
@@ -200,7 +214,7 @@ module.exports = {
         ?? guild.members.cache.get(targetUser.id)
         ?? null;
       const memberPromise = Promise.resolve(resolvedMember);
-      const combinedRankPromise = getCombinedRankPosition(guild.id, targetUser.id);
+      const combinedRankPromise = resolveRankPosition(guild, targetUser.id);
       const [member, combinedRank] = await Promise.all([
         memberPromise,
         combinedRankPromise,

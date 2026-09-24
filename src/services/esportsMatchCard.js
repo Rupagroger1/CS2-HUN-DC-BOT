@@ -144,7 +144,39 @@ function drawInitials(ctx, cx, cy, size, label) {
   ctx.restore();
 }
 
-function drawTeam(ctx, team, logo, cx, { dimmed = false, highlight = null } = {}) {
+const TEAM_NAME_MAX_WIDTH = 400;
+const TEAM_NAME_BASE_SIZE = 36;
+const TEAM_NAME_MIN_SIZE = 26;
+
+function largestFittingSize(ctx, text, maxWidth, baseSize, minSize) {
+  for (let size = baseSize; size >= minSize; size -= 1) {
+    ctx.font = `700 ${size}px ${TEXT_FONT}`;
+    if (ctx.measureText(text).width <= maxWidth) {
+      return size;
+    }
+  }
+  return null;
+}
+
+// A két csapatnév azonos méretben jelenik meg. Ha a teljes név a minimális méretben sem fér ki,
+// a rövid nevet írjuk ki, és csak végső esetben vágunk „…”-val.
+function resolveTeamLabels(ctx, teams) {
+  const picks = teams.map((team) => {
+    const options = [team?.fullName, team?.shortName].filter(Boolean);
+    for (const text of options) {
+      const size = largestFittingSize(ctx, text, TEAM_NAME_MAX_WIDTH, TEAM_NAME_BASE_SIZE, TEAM_NAME_MIN_SIZE);
+      if (size) {
+        return { text, size };
+      }
+    }
+    const fallback = options[options.length - 1] ?? 'TBD';
+    return { text: fitText(ctx, fallback, TEAM_NAME_MAX_WIDTH, TEAM_NAME_MIN_SIZE, 700), size: TEAM_NAME_MIN_SIZE };
+  });
+  const sharedSize = Math.min(...picks.map((pick) => pick.size));
+  return picks.map((pick) => ({ text: pick.text, size: sharedSize }));
+}
+
+function drawTeam(ctx, team, logo, cx, { dimmed = false, highlight = null, label } = {}) {
   const logoSize = 170;
   const logoCy = 190;
   ctx.save();
@@ -162,11 +194,11 @@ function drawTeam(ctx, team, logo, cx, { dimmed = false, highlight = null } = {}
   } else {
     drawInitials(ctx, cx, logoCy, logoSize, team?.shortName);
   }
-  const name = fitText(ctx, team?.fullName ?? 'TBD', 400, 36, 700);
+  ctx.font = `700 ${label.size}px ${TEXT_FONT}`;
   ctx.fillStyle = highlight ?? '#f8fafc';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(name, cx, 338);
+  ctx.fillText(label.text, cx, 338);
   ctx.restore();
 }
 
@@ -207,8 +239,9 @@ async function renderMatchBanner(match, status = 'upcoming') {
   const finished = status === 'finished';
   const winner1 = finished && match.team1?.winner;
   const winner2 = finished && match.team2?.winner;
-  drawTeam(ctx, match.team1, logo1, 250, { dimmed: finished && winner2, highlight: winner1 ? style.accent : null });
-  drawTeam(ctx, match.team2, logo2, WIDTH - 250, { dimmed: finished && winner1, highlight: winner2 ? style.accent : null });
+  const [label1, label2] = resolveTeamLabels(ctx, [match.team1, match.team2]);
+  drawTeam(ctx, match.team1, logo1, 250, { dimmed: finished && winner2, highlight: winner1 ? style.accent : null, label: label1 });
+  drawTeam(ctx, match.team2, logo2, WIDTH - 250, { dimmed: finished && winner1, highlight: winner2 ? style.accent : null, label: label2 });
 
   // Közép: VS, vagy élő / végleges állás.
   const cx = WIDTH / 2;
