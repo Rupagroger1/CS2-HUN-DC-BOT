@@ -71,6 +71,7 @@ class RestMonitor {
 
     this.lastRateLimit = null;
     this.lastInvalidWarning = null;
+    this.paths429 = new Map();
 
     this.onResponse = this.onResponse.bind(this);
     this.onRateLimited = this.onRateLimited.bind(this);
@@ -161,10 +162,49 @@ class RestMonitor {
     }
   }
 
+  // Diagnosztika: melyik konkrét üzenet/csatorna kap 429-et. (A discord.js a váratlan 429-eknél nem küld
+  // 'rateLimited' eseményt, csak csendben újrapróbál, így e nélkül nem látszana, mi okozza őket.)
+  record429(request, response, method) {
+    const pathValue = String(request?.path || request?.route || 'unknown').split('?')[0];
+    const channelId = (pathValue.match(/\/channels\/(\d{17,20})/) ?? [])[1] ?? null;
+    const channel = channelId ? this.client?.channels?.cache?.get(channelId) : null;
+    const header = (name) => {
+      try {
+        return response?.headers?.get?.(name) ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const key = `${method} ${pathValue}`;
+    const messageId = (pathValue.match(/\/messages\/(\d{17,20})/) ?? [])[1] ?? null;
+    const cachedMessage = messageId ? channel?.messages?.cache?.get(messageId) : null;
+    const entry = this.paths429.get(key) ?? {
+      method,
+      path: pathValue,
+      channelName: channel?.name ?? null,
+      channelType: channel?.type ?? null,
+      messageFlags: cachedMessage?.flags?.toArray?.() ?? null,
+      count: 0,
+      firstAt: Date.now(),
+    };
+    entry.count += 1;
+    entry.lastAt = Date.now();
+    entry.retryAfter = header('retry-after');
+    entry.scope = header('x-ratelimit-scope');
+    entry.bucket = header('x-ratelimit-bucket');
+    this.paths429.set(key, entry);
+    if (entry.count === 1 || entry.count % 500 === 0) {
+      this.appendLog({ type: 'status_429', timestamp: Date.now(), ...entry });
+    }
+  }
+
   onResponse(request, response) {
     const method = String(request?.method || 'GET').toUpperCase();
     const route = normalizeRoute(request?.route, request?.path);
     const status = Number(response?.status) || 0;
+    if (status === 429) {
+      this.record429(request, response, method);
+    }
 
     const payload = {
       timestamp: Date.now(),
@@ -266,6 +306,7 @@ class RestMonitor {
       window: this.buildSnapshot(this.window),
       lastRateLimit: this.lastRateLimit,
       lastInvalidWarning: this.lastInvalidWarning,
+      top429Paths: [...this.paths429.values()].sort((a, b) => b.count - a.count).slice(0, 5),
       logPath: this.writeFile ? this.logPath : null,
     };
   }

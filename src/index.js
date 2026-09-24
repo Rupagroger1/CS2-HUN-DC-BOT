@@ -57,6 +57,8 @@ const {
 } = require('./database');
 const TempVoiceManager = require('./tempVoiceManager');
 const Cs2NewsService = require('./services/cs2NewsService');
+const EsportsNewsService = require('./services/esportsNewsService');
+const EsportsMatchService = require('./services/esportsMatchService');
 const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
@@ -3490,6 +3492,19 @@ const cs2NewsService = new Cs2NewsService(client, {
   embedColor: parseEmbedColor(process.env.CS2_NEWS_EMBED_COLOR),
 });
 client.cs2NewsService = cs2NewsService;
+const esportsNewsService = new EsportsNewsService(client, {
+  enabled: (process.env.ESPORTS_NEWS_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
+  channelId: process.env.ESPORTS_NEWS_CHANNEL_ID ?? null,
+  pollIntervalMs: Number.parseInt(process.env.ESPORTS_NEWS_POLL_INTERVAL_MS ?? '600000', 10),
+  includeInterviews: (process.env.ESPORTS_NEWS_INCLUDE_INTERVIEWS ?? 'false').trim().toLowerCase() === 'true',
+});
+client.esportsNewsService = esportsNewsService;
+const esportsMatchService = new EsportsMatchService(client, {
+  enabled: (process.env.ESPORTS_MATCHES_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
+  channelId: process.env.ESPORTS_NEWS_CHANNEL_ID ?? null,
+  pollIntervalMs: Number.parseInt(process.env.ESPORTS_MATCHES_POLL_INTERVAL_MS ?? '300000', 10),
+});
+client.esportsMatchService = esportsMatchService;
 
 client.once(Events.ClientReady, async (readyClient) => {
   if (loginTimeoutHandle) {
@@ -3527,6 +3542,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Temp voice', () => tempVoiceManager.init());
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
   runStartupBackground('CS2 hírolvasó', () => cs2NewsService.init());
+  runStartupBackground('E-sport hírolvasó', () => esportsNewsService.init());
+  runStartupBackground('E-sport meccsek', () => esportsMatchService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());

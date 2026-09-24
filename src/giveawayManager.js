@@ -4,6 +4,7 @@
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
+  Routes,
 } = require('discord.js');
 const crypto = require('node:crypto');
 const {
@@ -20,12 +21,22 @@ const {
 
 const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_REFRESH_DELAY_MS = 4_000;
-const FAST_REFRESH_DELAY_MS = 500;
+// Az egyszerre érkező jelentkezések egyetlen szerkesztésbe kerülnek.
+const FAST_REFRESH_DELAY_MS = 300;
+// A poszt szerkesztése: egy közzétett (crossposted) üzenet szerkesztését a Discord hosszan 429-cel
+// utasítja el, amit a discord.js a végtelenségig újrapróbálna. Ezért egy próbát legfeljebb ennyi ideig
+// engedünk, utána szünet, és a következő próba már a friss résztvevőszámmal megy.
+const DEFAULT_EDIT_ATTEMPT_TIMEOUT_MS = 25_000;
+const DEFAULT_EDIT_RETRY_PAUSE_MS = 35_000;
+const EDIT_MIN_GAP_MS = 1_200;
+const MAX_FAILED_EDIT_ROUNDS = 400;
 const DEFAULT_JOIN_COOLDOWN_MS = 1_500;
 const DEFAULT_COOLDOWN_RETENTION_MS = 5 * 60 * 1000;
 const DEFAULT_TRANSIENT_POLL_WARN_COOLDOWN_MS = 15 * 60 * 1000;
 const DEFAULT_JOIN_RETRY_COUNT = 3;
 const DEFAULT_JOIN_RETRY_DELAY_MS = 400;
+const INIT_LOAD_MAX_ATTEMPTS = 5;
+const INIT_LOAD_RETRY_DELAY_MS = 3_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const DEFAULT_GIVEAWAY_LOG_CHANNEL_ID = '1112156294053376081';
 
@@ -145,9 +156,17 @@ class GiveawayManager {
         ? Math.max(100, CONFIGURED_JOIN_RETRY_DELAY_MS)
         : DEFAULT_JOIN_RETRY_DELAY_MS;
 
+    this.editAttemptTimeoutMs = Number.isFinite(options.editAttemptTimeoutMs)
+      ? Math.max(50, Math.floor(options.editAttemptTimeoutMs))
+      : DEFAULT_EDIT_ATTEMPT_TIMEOUT_MS;
+    this.editRetryPauseMs = Number.isFinite(options.editRetryPauseMs)
+      ? Math.max(50, Math.floor(options.editRetryPauseMs))
+      : DEFAULT_EDIT_RETRY_PAUSE_MS;
+
     this.pollTimer = null;
     this.giveawayLocks = new Map();
     this.refreshTimers = new Map();
+    this.refreshLoops = new Map();
     this.finishTimers = new Map();
     this.userCooldowns = new Map();
     this.entryCounts = new Map();
@@ -156,26 +175,56 @@ class GiveawayManager {
   }
 
   async init() {
-    const active = await getActiveGiveaways();
-    for (const giveaway of active) {
-      const count = await getEntryCount(giveaway.id);
-      this.entryCounts.set(giveaway.id, count);
-      if (giveaway.status === 'active' && giveaway.message_id) {
-        this.scheduleRefresh(giveaway.id, this.refreshDelayMs);
-      }
-      if (giveaway.status === 'active') {
-        const endTime = Number(giveaway.end_time);
-        if (Number.isFinite(endTime)) {
-          this.scheduleCompletion(giveaway.id, endTime);
-        }
-      }
-    }
+    // A 30 mp-es ellenőrzés indul elsőként. Ha a kezdeti betöltés adatbázis-hibára fut,
+    // a lejárt nyereményjátékokat ez akkor is lezárja, így a sorsolás nem maradhat el.
+    this.startPoller();
+    await this.restoreActiveGiveaways();
 
     await this.processDueGiveaways().catch((error) => {
       this.handlePollError(error, 'due check');
     });
+  }
 
-    this.startPoller();
+  async restoreActiveGiveaways() {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const active = await getActiveGiveaways();
+        let restored = 0;
+        for (const giveaway of active) {
+          if (giveaway.status !== 'active') {
+            continue;
+          }
+          restored += 1;
+          const endTime = Number(giveaway.end_time);
+          if (Number.isFinite(endTime)) {
+            this.scheduleCompletion(giveaway.id, endTime);
+          }
+          if (giveaway.message_id) {
+            this.scheduleRefresh(giveaway.id, this.refreshDelayMs);
+          }
+        }
+
+        // A résztvevőszám csak gyorsítótár: ha a lekérés elbukik, a gombkezelő később maga számolja újra.
+        for (const giveaway of active) {
+          const count = await getEntryCount(giveaway.id).catch(() => null);
+          if (count !== null) {
+            this.entryCounts.set(giveaway.id, count);
+          }
+        }
+
+        if (restored > 0) {
+          console.log(`Nyereményjáték-kezelő: ${restored} aktív nyereményjáték visszatöltve`);
+        }
+        return;
+      } catch (error) {
+        if (!isTransientDatabaseError(error) || attempt >= INIT_LOAD_MAX_ATTEMPTS) {
+          throw error;
+        }
+        const delayMs = INIT_LOAD_RETRY_DELAY_MS * attempt;
+        this.emitWarn(`giveaway: az aktív nyereményjátékok betöltése sikertelen (${attempt}/${INIT_LOAD_MAX_ATTEMPTS}), újra ${delayMs} ms múlva: ${error.message}`);
+        await sleep(delayMs);
+      }
+    }
   }
 
   startPoller() {
@@ -272,6 +321,82 @@ class GiveawayManager {
       this.scheduleCompletion(giveaway.id, Number(giveaway.end_time));
     }
     return message;
+  }
+
+  // Egy futó nyereményjátékot új, friss üzenetbe tesz át (ugyanaz a gomb, kép és résztvevőszám), és
+  // a régit törli. Arra való, ha a régi üzenetet közzétették: annak szerkesztését a Discord erősen
+  // korlátozza, így a résztvevőszám csak nagy késéssel frissülne rajta.
+  async repostGiveaway(giveawayId, targetChannel = null, { deleteOld = true, movedBy = null } = {}) {
+    return this.queueGiveawayTask(giveawayId, async () => {
+      const giveaway = await getGiveawayById(giveawayId);
+      if (!giveaway) {
+        throw new Error('Nem található ilyen nyereményjáték.');
+      }
+      if (giveaway.status !== 'active') {
+        throw new Error('Csak aktív (még le nem zárult) nyereményjáték helyezhető át.');
+      }
+
+      const oldChannel = giveaway.channel_id ? await this.fetchChannel(giveaway.guild_id, giveaway.channel_id) : null;
+      const oldMessage = oldChannel && giveaway.message_id
+        ? await oldChannel.messages.fetch(giveaway.message_id).catch(() => null)
+        : null;
+      const channel = targetChannel ?? oldChannel;
+      if (!channel?.isTextBased?.()) {
+        throw new Error('A célcsatorna nem szöveges csatorna.');
+      }
+
+      // A képet a régi üzenet csatolmányából vesszük (friss, érvényes link), különben az eltárolt linkből.
+      const imageSource = oldMessage?.attachments?.first()?.url ?? giveaway.image_url ?? null;
+      const attachment = imageSource ? await this.fetchImageAttachment(imageSource, giveaway.id) : null;
+      const entriesCount = await getEntryCount(giveawayId);
+      this.entryCounts.set(giveawayId, entriesCount);
+
+      const embed = this.buildEmbed(giveaway, {
+        entriesCount,
+        imageUrlOverride: attachment ? null : (giveaway.image_url ?? null),
+        suppressImage: Boolean(attachment),
+      });
+      const message = await channel.send({
+        embeds: [embed],
+        components: this.buildComponents(giveaway.id, false),
+        ...(attachment ? { files: [{ attachment: attachment.buffer, name: attachment.name }] } : {}),
+      });
+
+      await setGiveawayMessage(giveawayId, {
+        channelId: channel.id,
+        messageId: message.id,
+        imageUrl: message.attachments.first()?.url ?? null,
+      });
+
+      let oldDeleted = false;
+      if (deleteOld && oldMessage && oldMessage.id !== message.id) {
+        oldDeleted = await oldMessage.delete().then(() => true).catch(() => false);
+      }
+
+      const newLink = formatGiveawayLink(giveaway.guild_id, channel.id, message.id);
+      await this.logGiveawayEvent({
+        guildId: giveaway.guild_id,
+        title: 'Nyereményjáték áthelyezve',
+        color: 0x60a5fa,
+        fields: [
+          { name: 'ID', value: String(giveaway.id), inline: true },
+          { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
+          { name: 'Résztvevők', value: String(entriesCount), inline: true },
+          { name: 'Új üzenet', value: newLink ?? '-', inline: false },
+          { name: 'Régi üzenet', value: oldMessage ? (oldDeleted ? 'törölve' : 'megmaradt') : 'nem volt', inline: true },
+          { name: 'Áthelyezte', value: movedBy ? `<@${movedBy}>` : '-', inline: true },
+        ],
+      });
+
+      return {
+        message,
+        channel,
+        entriesCount,
+        oldDeleted,
+        oldWasCrossposted: Boolean(oldMessage?.flags?.has?.(MessageFlags.Crossposted)),
+        link: newLink,
+      };
+    });
   }
 
   buildEmbed(giveaway, {
@@ -431,8 +556,9 @@ class GiveawayManager {
           return { status: 'inactive' };
         }
 
-        if (interactionMessage?.id && interaction.channelId
-          && (giveaway.message_id !== interactionMessage.id || giveaway.channel_id !== interaction.channelId)) {
+        // Csak akkor kötjük a nyereményjátékot a kattintott üzenethez, ha még nincs üzenete. (Áthelyezés után
+        // egy régi, közzétett példányra kattintás ne kösse vissza a lassan szerkeszthető üzenetre.)
+        if (!giveaway.message_id && interactionMessage?.id && interaction.channelId) {
           await setGiveawayMessage(giveawayId, {
             channelId: interaction.channelId,
             messageId: interactionMessage.id,
@@ -476,16 +602,20 @@ class GiveawayManager {
         return;
       }
 
+      // A résztvevőszámot azonnal megmutatjuk: a poszt frissítése a Discord korlátai miatt késhet.
+      const countLine = Number.isFinite(Number(result.count))
+        ? `\nJelenleg **${result.count}** jelentkező van.`
+        : '';
       await this.finishEphemeral(
         interaction,
         result.status === 'joined'
-          ? 'Sikeresen jelentkeztél a nyereményjátékra!'
-          : 'Már jelentkeztél erre a nyereményjátékra.',
+          ? `Sikeresen jelentkeztél a nyereményjátékra! 🎉${countLine}`
+          : `Már jelentkeztél erre a nyereményjátékra.${countLine}`,
       );
 
       if (result.status === 'joined') {
         this.scheduleRefresh(giveawayId, FAST_REFRESH_DELAY_MS);
-      } else if (result.usedFallback || !this.refreshTimers.has(giveawayId)) {
+      } else if (result.usedFallback) {
         this.scheduleRefresh(giveawayId, this.refreshDelayMs);
       }
     } catch (error) {
@@ -494,20 +624,21 @@ class GiveawayManager {
     }
   }
 
+  // A posztot mindig a friss adatbázis-állapotból építi újra. Visszatérés: 'ok' | 'rate_limited' | 'gone' | 'error'.
   async refreshMessage(giveawayId) {
     const giveaway = await getGiveawayById(giveawayId);
     if (!giveaway || !giveaway.message_id) {
-      return;
+      return 'gone';
     }
 
     const channel = await this.fetchChannel(giveaway.guild_id, giveaway.channel_id);
     if (!channel) {
-      return;
+      return 'gone';
     }
 
     const message = await channel.messages.fetch(giveaway.message_id).catch(() => null);
     if (!message) {
-      return;
+      return 'gone';
     }
 
     const entriesCount = await getEntryCount(giveawayId);
@@ -517,7 +648,67 @@ class GiveawayManager {
     const embed = this.buildEmbed(giveaway, { entriesCount, suppressImage: hasAttachment });
     const components = this.buildComponents(giveaway.id, giveaway.status !== 'active');
 
-    await message.edit({ embeds: [embed], components }).catch(() => {});
+    return this.editMessageBounded(channel.id, message.id, { embeds: [embed], components });
+  }
+
+  // Időkorlátos szerkesztés: a discord.js 429 esetén magától újrapróbál, de legfeljebb eddig.
+  async editMessageBounded(channelId, messageId, { embeds, components }) {
+    const signal = AbortSignal.timeout(this.editAttemptTimeoutMs);
+    try {
+      await this.client.rest.patch(Routes.channelMessage(channelId, messageId), {
+        body: {
+          embeds: embeds.map((embed) => (typeof embed.toJSON === 'function' ? embed.toJSON() : embed)),
+          components: components.map((row) => (typeof row.toJSON === 'function' ? row.toJSON() : row)),
+        },
+        signal,
+      });
+      return 'ok';
+    } catch (error) {
+      if (signal.aborted) {
+        return 'rate_limited';
+      }
+      if (error?.code === 10008 || error?.code === 10003) {
+        return 'gone';
+      }
+      this.emitWarn(`giveaway: a poszt frissítése sikertelen (${messageId}): ${error.message}`);
+      return 'error';
+    }
+  }
+
+  // Egy nyereményjátékra egyszerre csak egy frissítés fut. Ha közben új jelentkezés jön, a futó kör után
+  // még egy frissítés megy ki, mindig a legfrissebb számmal (nem épül sor a Discord felé).
+  async runRefreshLoop(giveawayId) {
+    const current = this.refreshLoops.get(giveawayId);
+    if (current) {
+      current.dirty = true;
+      return;
+    }
+    const loop = { dirty: true };
+    this.refreshLoops.set(giveawayId, loop);
+    let failedRounds = 0;
+    try {
+      while (loop.dirty) {
+        loop.dirty = false;
+        const outcome = await this.refreshMessage(giveawayId).catch((error) => {
+          this.emitWarn(`giveaway: frissítési hiba (${giveawayId}): ${error.message}`);
+          return 'error';
+        });
+        if (outcome === 'rate_limited') {
+          failedRounds += 1;
+          if (failedRounds >= MAX_FAILED_EDIT_ROUNDS) {
+            this.emitWarn(`giveaway: a poszt frissítését a Discord tartósan elutasítja (${giveawayId}), feladva.`);
+            break;
+          }
+          loop.dirty = true;
+          await sleep(this.editRetryPauseMs);
+        } else if (loop.dirty) {
+          failedRounds = 0;
+          await sleep(EDIT_MIN_GAP_MS);
+        }
+      }
+    } finally {
+      this.refreshLoops.delete(giveawayId);
+    }
   }
 
   async finalizeGiveaway(giveawayId) {
@@ -547,7 +738,22 @@ class GiveawayManager {
 
       this.entryCounts.set(giveawayId, entries.length);
       this.clearRefresh(giveawayId);
-      await this.refreshMessage(giveawayId);
+
+      // A nyertest azonnal kihirdetjük. A poszt frissítése (gomb letiltása, nyertes kiírása) a háttérben
+      // fut: egy közzétett üzenet szerkesztését a Discord percekig is visszatarthatja, erre nem várunk.
+      const announceChannel = await this.fetchChannel(giveaway.guild_id, giveaway.channel_id);
+      if (announceChannel) {
+        const announcedWinners = winnerIds.length
+          ? winnerIds.map((id) => `<@${id}>`).join(', ')
+          : 'senki (nincs érvényes jelentkezés)';
+        await announceChannel.send({
+          content: `**A nyereményjáték véget ért! Nyertes:** ${announcedWinners}`,
+          allowedMentions: { users: winnerIds, roles: [], parse: [] },
+        }).catch((error) => {
+          this.emitWarn(`giveaway: nyertes kihirdetése sikertelen (${giveawayId}): ${error.message}`);
+        });
+      }
+      this.scheduleRefresh(giveawayId, 0);
 
       const messageLink = formatGiveawayLink(giveaway.guild_id, giveaway.channel_id, giveaway.message_id);
       const winnerLogText = joinMentions(
@@ -566,19 +772,6 @@ class GiveawayManager {
           { name: 'Üzenet', value: messageLink ?? '-', inline: false },
         ],
       });
-
-      const channel = await this.fetchChannel(giveaway.guild_id, giveaway.channel_id);
-      if (!channel) {
-        return;
-      }
-
-      const winnerText = winnerIds.length
-        ? winnerIds.map((id) => `<@${id}>`).join(', ')
-        : 'senki (nincs érvényes jelentkezés)';
-      await channel.send({
-        content: `**A nyereményjáték véget ért! Nyertes:** ${winnerText}`,
-        allowedMentions: { users: winnerIds, roles: [], parse: [] },
-      }).catch(() => {});
     });
   }
 
@@ -631,27 +824,39 @@ class GiveawayManager {
   }
 
   scheduleRefresh(giveawayId, delayMs = this.refreshDelayMs) {
-    const existing = this.refreshTimers.get(giveawayId);
-    if (existing) {
-      clearTimeout(existing);
-      this.refreshTimers.delete(giveawayId);
+    // Ha épp fut egy frissítés, csak megjelöljük, hogy utána még egy kell.
+    const loop = this.refreshLoops.get(giveawayId);
+    if (loop) {
+      loop.dirty = true;
+      return;
     }
 
     const safeDelay = Number.isFinite(delayMs)
       ? Math.max(0, Math.floor(delayMs))
       : this.refreshDelayMs;
+    const dueAt = Date.now() + safeDelay;
+    const existing = this.refreshTimers.get(giveawayId);
+    if (existing) {
+      // A már ütemezett frissítést nem toljuk ki (sűrű jelentkezésnél különben sosem futna le),
+      // csak előbbre hozzuk, ha a mostani kérés sürgősebb.
+      if (existing.dueAt <= dueAt) {
+        return;
+      }
+      clearTimeout(existing.timer);
+    }
+
     const timer = setTimeout(() => {
       this.refreshTimers.delete(giveawayId);
-      this.refreshMessage(giveawayId).catch(() => {});
+      this.runRefreshLoop(giveawayId).catch(() => {});
     }, safeDelay);
 
-    this.refreshTimers.set(giveawayId, timer);
+    this.refreshTimers.set(giveawayId, { timer, dueAt });
   }
 
   clearRefresh(giveawayId) {
-    const timer = this.refreshTimers.get(giveawayId);
-    if (timer) {
-      clearTimeout(timer);
+    const entry = this.refreshTimers.get(giveawayId);
+    if (entry) {
+      clearTimeout(entry.timer);
     }
     this.refreshTimers.delete(giveawayId);
   }

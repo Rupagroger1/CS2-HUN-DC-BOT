@@ -143,8 +143,9 @@ module.exports = {
     });
 
     const manager = interaction.client?.giveawayManager;
-    if (manager?.refreshMessage) {
-      await manager.refreshMessage(giveaway.id).catch(() => {});
+    // A poszt frissítése a háttérben: egy közzétett üzenet szerkesztése percekig is tarthat.
+    if (manager?.scheduleRefresh) {
+      manager.scheduleRefresh(giveaway.id, 0);
     }
 
     const logWinnerText = winnerIds.length

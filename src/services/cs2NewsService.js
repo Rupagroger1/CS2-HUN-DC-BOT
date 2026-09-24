@@ -8,7 +8,7 @@ const {
 } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
 const { translateToHungarianDetailed } = require('./translate');
-const { runWithRetry, parseRetryAfterMs } = require('./networkRetry');
+const { runWithRetry, parseRetryAfterMs, defaultShouldRetry } = require('./networkRetry');
 
 const STEAM_APP_ID = 730;
 const DEFAULT_NEWS_CHANNEL_ID = '1442123484271607879';
@@ -25,6 +25,12 @@ const NEWS_RETRY_BASE_DELAY_MS = Number.isFinite(Number.parseInt(process.env.CS2
 const NEWS_RETRY_MAX_DELAY_MS = Number.isFinite(Number.parseInt(process.env.CS2_NEWS_RETRY_MAX_DELAY_MS ?? '12000', 10))
   ? Math.max(500, Number.parseInt(process.env.CS2_NEWS_RETRY_MAX_DELAY_MS ?? '12000', 10))
   : 12000;
+// A Steam API időnként néhány percre 502-t vagy időtúllépést ad. Egy ilyen kimaradás ártalmatlan,
+// mert az első sikeres lekérés pótolja a kimaradt híreket. Ezért a múló hibát csak akkor írjuk ki,
+// ha egymás után ennyi lekérés bukik el (15 perces lekérésnél ez kb. fél óra kimaradás).
+const NEWS_FAILURE_WARN_THRESHOLD = 3;
+// Tartós kimaradásnál legfeljebb ilyen időközönként ismételjük meg a figyelmeztetést.
+const NEWS_FAILURE_REWARN_MS = 3 * 60 * 60 * 1000;
 const MAX_DESCRIPTION_LENGTH = 3800;
 const STATE_FILE = path.join(__dirname, '..', '..', 'data', 'cs2NewsState.json');
 const LEGACY_STATE_FILE = path.join(__dirname, '..', 'data', 'cs2NewsState.json');
@@ -880,6 +886,22 @@ async function ensureDirectory(filePath) {
   await fs.mkdir(dir, { recursive: true });
 }
 
+function isTransientNewsFetchError(error) {
+  const status = Number(error?.status ?? 0);
+  if (status === 429 || status >= 500) {
+    return true;
+  }
+  if (error?.code === 'STEAM_NEWS_TIMEOUT') {
+    return true;
+  }
+  // Hálózati hibák (pl. "fetch failed" ECONNRESET vagy DNS okkal): ezek is múló hibák,
+  // korábban mégsem próbáltuk újra őket.
+  if (error?.name === 'TypeError' && /fetch failed/i.test(String(error?.message ?? ''))) {
+    return true;
+  }
+  return defaultShouldRetry(error);
+}
+
 class Cs2NewsService {
   constructor(client, options = {}) {
     this.client = client;
@@ -909,6 +931,8 @@ class Cs2NewsService {
     this.recentPublishedGids = [];
     this.timer = null;
     this.isRunning = false;
+    this.consecutiveFetchFailures = 0;
+    this.fetchFailureWarnedAt = 0;
   }
 
   async init() {
@@ -1160,18 +1184,8 @@ class Cs2NewsService {
         maxAttempts: NEWS_REQUEST_MAX_ATTEMPTS,
         baseDelayMs: NEWS_RETRY_BASE_DELAY_MS,
         maxDelayMs: NEWS_RETRY_MAX_DELAY_MS,
-        shouldRetry: (error) => {
-          const status = Number(error?.status ?? 0);
-          if (status === 429 || status >= 500) {
-            return true;
-          }
-          return error?.code === 'STEAM_NEWS_TIMEOUT' || error?.name === 'AbortError';
-        },
-        onRetry: ({ attempt, maxAttempts, delayMs, error }) => {
-          const nextAttempt = Math.min(maxAttempts, attempt + 1);
-          const status = Number(error?.status ?? 0) || 'n/a';
-          console.warn(`CS2News retry: ${nextAttempt}/${maxAttempts} ${delayMs}ms mulva (status: ${status})`);
-        },
+        // Az egyes újrapróbálásokat nem írjuk ki; ha a lekérés tartósan elbukik, a poll() összesítve jelez.
+        shouldRetry: (error) => isTransientNewsFetchError(error),
       },
     );
 
@@ -1989,10 +2003,53 @@ class Cs2NewsService {
     return { items: sorted, channel };
   }
 
+  noteFetchFailure(error) {
+    this.consecutiveFetchFailures += 1;
+    const failures = this.consecutiveFetchFailures;
+    const now = Date.now();
+    // Múló Steam-hiba (502, időtúllépés, hálózati hiba) csak tartós kimaradásnál kerül a konzolba,
+    // a nem múló hiba (pl. 403/404 vagy hibás válasz) viszont azonnal.
+    const transient = isTransientNewsFetchError(error);
+    if (transient && failures < NEWS_FAILURE_WARN_THRESHOLD) {
+      return;
+    }
+    if (this.fetchFailureWarnedAt && now - this.fetchFailureWarnedAt < NEWS_FAILURE_REWARN_MS) {
+      return;
+    }
+
+    this.fetchFailureWarnedAt = now;
+    if (!transient) {
+      console.error(`CS2NewsService poll hiba: ${error.message}`);
+      return;
+    }
+    console.warn(
+      `CS2NewsService: a Steam hírek lekérése egymás után ${failures} alkalommal sikertelen (utolsó hiba: ${error.message}). `
+      + 'A bot tovább próbálkozik, a kimaradt híreket az első sikeres lekérés pótolja.',
+    );
+  }
+
+  noteFetchSuccess() {
+    const failures = this.consecutiveFetchFailures;
+    const wasReported = this.fetchFailureWarnedAt > 0;
+    this.consecutiveFetchFailures = 0;
+    this.fetchFailureWarnedAt = 0;
+    if (wasReported) {
+      console.log(`CS2NewsService: a Steam hírek lekérése újra működik (${failures} sikertelen lekérés után).`);
+    }
+  }
+
   async poll() {
     this.isRunning = true;
     try {
-      const items = await this.fetchNewsItems(this.pollFetchCount);
+      let items;
+      try {
+        items = await this.fetchNewsItems(this.pollFetchCount);
+      } catch (error) {
+        this.noteFetchFailure(error);
+        return;
+      }
+      this.noteFetchSuccess();
+
       const newItems = this.selectNewItems(items);
 
       if (!newItems.length) {

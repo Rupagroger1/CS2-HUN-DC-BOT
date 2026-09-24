@@ -46,6 +46,8 @@ const giveawayCreateCommand = require('./nyeremenyjatek-uj');
 const giveawayRerollCommand = require('./nyeremenyjatek-ujrasorsol');
 const giveawayEntriesCommand = require('./nyeremenyjatek-jelentkezok');
 const cs2NewsTestCommand = require('./cs2-frissites-teszt');
+const esportsNewsTestCommand = require('./esport-teszt');
+const giveawayMoveCommand = require('./nyeremenyjatek-athelyezes');
 
 const MODERATION_EMBED_COLOR = 0xef4444;
 const INFO_EMBED_COLOR = 0x3b82f6;
@@ -87,6 +89,8 @@ const ADMIN_SUBCOMMAND_LEVELS = Object.freeze({
   'nyeremenyjatek-ujrasorsol': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'nyeremenyjatek-jelentkezok': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'cs2-frissites-teszt': STAFF_LEVELS.PROBAIDOS_ADMIN,
+  'esport-teszt': STAFF_LEVELS.PROBAIDOS_ADMIN,
+  'nyeremenyjatek-athelyezes': STAFF_LEVELS.PROBAIDOS_ADMIN,
   timeout: STAFF_LEVELS.PROBAIDOS_ADMIN,
   'timeout-felold': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'warn-torles': STAFF_LEVELS.ADMIN,
@@ -105,6 +109,8 @@ const DELEGATED_ADMIN_SUBCOMMANDS = new Map([
   ['nyeremenyjatek-ujrasorsol', giveawayRerollCommand],
   ['nyeremenyjatek-jelentkezok', giveawayEntriesCommand],
   ['cs2-frissites-teszt', cs2NewsTestCommand],
+  ['esport-teszt', esportsNewsTestCommand],
+  ['nyeremenyjatek-athelyezes', giveawayMoveCommand],
 ]);
 
 function truncate(value, maxLength = 120) {
@@ -1036,6 +1042,26 @@ module.exports = {
         .setDescription('Nyereményjáték üzenet linkje.')
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
+      .setName('nyeremenyjatek-athelyezes')
+      .setDescription('Futó nyereményjáték áthelyezése új üzenetbe (pl. ha a posztot közzétették).')
+      .addIntegerOption((option) => option
+        .setName('azonosito')
+        .setDescription('Nyereményjáték azonosító (ID).')
+        .setRequired(false))
+      .addStringOption((option) => option
+        .setName('uzenet_link')
+        .setDescription('A mostani nyereményjáték üzenet linkje.')
+        .setRequired(false))
+      .addChannelOption((option) => option
+        .setName('csatorna')
+        .setDescription('Hova kerüljön az új üzenet. Alapból ugyanabba a csatornába.')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setRequired(false))
+      .addBooleanOption((option) => option
+        .setName('regi_torlese')
+        .setDescription('A régi üzenet törlése (alapból igen).')
+        .setRequired(false)))
+    .addSubcommand((subcommand) => subcommand
       .setName('cs2-frissites-teszt')
       .setDescription('Admin tesztküldés a CS2 frissítés hírszolgáltatóhoz.')
       .addChannelOption((option) => option
@@ -1046,6 +1072,23 @@ module.exports = {
       .addChannelOption((option) => option
         .setName('review_csatorna')
         .setDescription('Felülírja a review célcsatornát ehhez a teszthez.')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setRequired(false)))
+    .addSubcommand((subcommand) => subcommand
+      .setName('esport-teszt')
+      .setDescription('E-sport hírek előnézete (alapból csak te látod).')
+      .addStringOption((option) => option
+        .setName('forras')
+        .setDescription('Milyen hírekből készüljön az előnézet.')
+        .addChoices(
+          { name: 'Major-minta (2025-ös Budapest Major valódi hírei)', value: 'major' },
+          { name: 'Friss HLTV-hírek', value: 'friss' },
+          { name: 'Meccskártyák (Liquipedia élő adatai)', value: 'meccsek' },
+        )
+        .setRequired(false))
+      .addChannelOption((option) => option
+        .setName('csatorna')
+        .setDescription('Ha megadod, ide küldi ki nyilvánosan. Alapból csak te látod.')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setRequired(false))),
 

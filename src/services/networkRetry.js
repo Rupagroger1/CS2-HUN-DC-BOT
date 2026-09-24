@@ -135,5 +135,6 @@ module.exports = {
   runWithRetry,
   parseRetryAfterMs,
   computeBackoffMs,
+  defaultShouldRetry,
   sleep,
 };
