@@ -1,51 +1,33 @@
-const {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-} = require('discord.js');
-const { calculateProfileLevelReward } = require('../progression');
+// Profilszint-lépés: jutalom jóváírása + értesítés a #szintlépés csatornában, a szint súlya szerint.
+// - a kezdő szintek (LEVEL_UP_SILENT_BELOW alatt) csendesek: csak a kredit íródik jóvá;
+// - normál szint: karcsú képkártya (jutalom, helyezés, haladás a következő mérföldkőig), a tag pingjével;
+// - mérföldkő (minden PROFILE_LEVEL_MILESTONE_EVERY. szint): képkártya.
+// Privát üzenetet (DM) nem küldünk: a ping értesít, és minden egy helyen marad.
+const { AttachmentBuilder } = require('discord.js');
+const { calculateProfileLevelReward, PROFILE_LEVEL_MILESTONE_EVERY } = require('../progression');
 const { claimProfileLevelNotification, getUserStats } = require('../leveling');
 const { addCredits } = require('./economy');
+const { withTimeout } = require('./asyncUtils');
+const { formatNumber, pickCompactDisplayName, loadAvatarImage } = require('./leaderboardCard');
+const { getMemberProfileRankPosition } = require('./memberRankings');
+const { renderLevelUpCard, renderLevelUpMilestoneCard } = require('./levelUpCard');
 
 const DEFAULT_LEVEL_UP_CHANNEL_ID = '1393913569992638525';
-const LEVEL_UP_FOOTER_TEXT = 'Szintlépési rendszer';
-
-const LEVEL_UP_TIERS = [
-  { minLevel: 50, color: 0xf59e0b, name: 'Legenda', emoji: '👑' },
-  { minLevel: 25, color: 0xeab308, name: 'Elit', emoji: '🏆' },
-  { minLevel: 10, color: 0x8b5cf6, name: 'Veterán', emoji: '🏅' },
-  { minLevel: 5, color: 0x3b82f6, name: 'Harcos', emoji: '🥈' },
-  { minLevel: 0, color: 0x10b981, name: 'Újonc', emoji: '🥉' },
-];
+const SILENT_BELOW_LEVEL = (() => {
+  const raw = Number.parseInt(process.env.LEVEL_UP_SILENT_BELOW ?? '5', 10);
+  return Number.isFinite(raw) ? Math.max(1, raw) : 5;
+})();
+const MILESTONE_EVERY = PROFILE_LEVEL_MILESTONE_EVERY > 0 ? PROFILE_LEVEL_MILESTONE_EVERY : 5;
+const STEP_TIMEOUT_MS = 4000;
+const RENDER_TIMEOUT_MS = 12000;
 
 function parseSnowflake(rawValue) {
   const trimmed = typeof rawValue === 'string' ? rawValue.trim() : '';
   return /^\d{17,20}$/.test(trimmed) ? trimmed : null;
 }
 
-function formatNumber(value) {
-  return Number(value ?? 0).toLocaleString('hu-HU');
-}
-
-function formatMinutes(totalMinutes) {
-  const total = Math.max(0, Math.floor(totalMinutes));
-  const days = Math.floor(total / (60 * 24));
-  const hours = Math.floor((total % (60 * 24)) / 60);
-  const minutes = total % 60;
-
-  if (days > 0) {
-    return `${formatNumber(days)} nap${hours ? ` ${formatNumber(hours)} óra` : ''}`;
-  }
-  if (hours > 0) {
-    return `${formatNumber(hours)} óra${minutes ? ` ${formatNumber(minutes)} perc` : ''}`;
-  }
-  return `${formatNumber(minutes)} perc`;
-}
-
-function getLevelUpTier(profileLevel) {
-  const normalizedLevel = Number.isFinite(profileLevel) ? Math.max(0, Math.floor(profileLevel)) : 0;
-  return LEVEL_UP_TIERS.find((tier) => normalizedLevel >= tier.minLevel) ?? LEVEL_UP_TIERS[LEVEL_UP_TIERS.length - 1];
+function isMilestoneLevel(level) {
+  return level > 0 && level % MILESTONE_EVERY === 0;
 }
 
 async function resolveLevelUpChannel(guild, fallbackChannel) {
@@ -75,78 +57,83 @@ async function resolveLevelUpChannel(guild, fallbackChannel) {
   return firstText ?? null;
 }
 
-function formatLevelUpRewardDescription(levelUpReward, rewardGranted) {
-  if (levelUpReward <= 0) {
-    return 'Gratulálunk az új szinthez!';
-  }
-  if (rewardGranted) {
-    return `Szintlépési jutalom jóváírva: **+${formatNumber(levelUpReward)} kredit**`;
-  }
-  return `⚠️ A szintlépési jutalom (**${formatNumber(levelUpReward)} kredit**) jóváírása sikertelen volt, kérlek jelezd egy adminnak!`;
+function rewardText(levelUpReward, rewardGranted) {
+  if (levelUpReward <= 0) return null;
+  return rewardGranted
+    ? `+${formatNumber(levelUpReward)} kredit`
+    : `⚠️ a ${formatNumber(levelUpReward)} kredites jutalom jóváírása nem sikerült, jelezd egy adminnak`;
 }
 
-function buildProfileLevelUpEmbed({
-  guild,
-  displayName,
-  avatarUrl,
-  profileLevel,
-  levelUpReward,
-  rewardGranted,
-  balance,
-  totalMessages,
-  voiceMinutes,
-}) {
-  const tier = getLevelUpTier(profileLevel);
-  const guildName = guild?.name ?? 'Counter-Strike 2 Hungary';
-  const guildIconUrl = guild?.iconURL?.({ size: 64 }) ?? undefined;
-
-  return new EmbedBuilder()
-    .setColor(tier.color)
-    .setAuthor({
-      name: displayName,
-      iconURL: avatarUrl ?? undefined,
-    })
-    .setThumbnail(avatarUrl ?? null)
-    .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${tier.emoji}`)
-    .setDescription(formatLevelUpRewardDescription(levelUpReward, rewardGranted))
-    .addFields(
-      { name: 'Rang', value: tier.name, inline: true },
-      { name: 'Kredit egyenleg', value: `${formatNumber(balance)} kredit`, inline: true },
-      { name: 'Üzenetek összesen', value: formatNumber(totalMessages), inline: true },
-      { name: 'Beszédidő összesen', value: formatMinutes(voiceMinutes), inline: true },
-    )
-    .setFooter({ text: `${guildName} • ${LEVEL_UP_FOOTER_TEXT}`, iconURL: guildIconUrl })
-    .setTimestamp();
+// Tartalék, ha a kártya nem készül el: egy sor, a tag pingjével.
+function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rankPosition }) {
+  const parts = [`🎉 <@${userId}> elérte a **${formatNumber(level)}. szintet**!`];
+  const reward = rewardText(levelUpReward, rewardGranted);
+  if (reward) parts.push(reward);
+  if (rankPosition) parts.push(`#${rankPosition} a toplistán`);
+  return {
+    content: parts.join(' · '),
+    allowedMentions: { users: [userId], roles: [], parse: [] },
+  };
 }
 
-function buildProfileLevelUpDmEmbed({
-  guild,
-  avatarUrl,
-  profileLevel,
-  levelUpReward,
-  rewardGranted,
-  balance,
+// Képkártya: normál szintnél karcsú kártya a mérföldkő-haladással, mérföldkőnél a nagy kártya.
+// A szöveg csak gratulál és pingel, a részletek a kártyán vannak.
+async function buildCardMessage({
+  user, member, level, levelUpReward, rewardGranted, rankPosition, stats,
 }) {
-  const tier = getLevelUpTier(profileLevel);
-  const guildName = guild?.name ?? 'Counter-Strike 2 Hungary';
-  const guildIconUrl = guild?.iconURL?.({ size: 128 }) ?? undefined;
+  const displayName = pickCompactDisplayName(member?.displayName, user.globalName, user.username)
+    || user.username
+    || 'Ismeretlen';
+  const avatarUrl = member?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 256 })
+    ?? user.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 256 })
+    ?? null;
+  const avatarImage = await loadAvatarImage(avatarUrl, STEP_TIMEOUT_MS);
+  const milestone = isMilestoneLevel(level);
+  const blockStart = milestone ? level : Math.floor(level / MILESTONE_EVERY) * MILESTONE_EVERY;
+  const nextMilestone = blockStart + MILESTONE_EVERY;
+  const rewardStat = {
+    label: 'Jutalom',
+    value: levelUpReward > 0 ? (rewardGranted ? `+${formatNumber(levelUpReward)} kredit` : 'jóváírás sikertelen') : '–',
+  };
+  const rankStat = { label: 'Helyezés', value: rankPosition ? `#${rankPosition}` : '–' };
+  const cardInput = {
+    level,
+    displayName,
+    userId: user.id,
+    avatarImage,
+    decorations: stats
+      ? {
+        frameId: stats.equippedAvatarFrameId ?? null,
+        glowId: stats.equippedAvatarGlowId ?? null,
+        crownId: stats.equippedAvatarCrownId ?? null,
+      }
+      : null,
+  };
 
-  return new EmbedBuilder()
-    .setColor(tier.color)
-    .setAuthor({
-      name: guildName,
-      iconURL: guildIconUrl,
-    })
-    .setThumbnail(avatarUrl ?? null)
-    .setTitle(`Szint ${formatNumber(profileLevel)} elérve! ${tier.emoji}`)
-    .setDescription(formatLevelUpRewardDescription(levelUpReward, rewardGranted))
-    .addFields(
-      { name: 'Rang', value: tier.name, inline: true },
-      { name: 'Új egyenleg', value: `${formatNumber(balance)} kredit`, inline: true },
-      { name: 'Szerver', value: guildName, inline: true },
-    )
-    .setFooter({ text: LEVEL_UP_FOOTER_TEXT, iconURL: guildIconUrl })
-    .setTimestamp();
+  const image = await withTimeout(
+    () => (milestone
+      ? renderLevelUpMilestoneCard({
+        ...cardInput,
+        stats: [rewardStat, rankStat, { label: 'Következő cél', value: `${formatNumber(nextMilestone)}. szint` }],
+      })
+      : renderLevelUpCard({
+        ...cardInput,
+        stats: [rewardStat, rankStat],
+        track: { level, blockStart, milestone: nextMilestone },
+      })),
+    RENDER_TIMEOUT_MS,
+    `Szintlépés-kártya (${user.id})`,
+  );
+
+  const lines = [milestone ? `🏆 Gratulálunk, <@${user.id}>!` : `🎉 <@${user.id}> szintet lépett!`];
+  if (levelUpReward > 0 && !rewardGranted) {
+    lines.push(rewardText(levelUpReward, false));
+  }
+  return {
+    content: lines.join('\n'),
+    files: [new AttachmentBuilder(image, { name: `szint-${level}.png` })],
+    allowedMentions: { users: [user.id], roles: [], parse: [] },
+  };
 }
 
 async function sendProfileLevelUpNotification({
@@ -176,63 +163,51 @@ async function sendProfileLevelUpNotification({
     }
   }
 
-  const stats = await getUserStats(guild.id, user.id).catch(() => null);
-  const member = guild.members?.cache?.get(user.id) ?? null;
-  const displayName = member?.displayName ?? user.globalName ?? user.username ?? `Felhasználó ${user.id}`;
-  const avatarUrl = user.displayAvatarURL?.({ size: 128, extension: 'png' }) ?? null;
-  const balance = Number.isFinite(stats?.creditBalance) ? stats.creditBalance : levelUpReward;
-  const totalMessages = Number.isFinite(stats?.totalMessages) ? stats.totalMessages : 0;
-  const voiceMinutes = Number.isFinite(stats?.voiceSeconds) ? Math.round(stats.voiceSeconds / 60) : 0;
+  // Kezdő szint: nincs üzenet, hacsak a jutalom nem bukott el (azt jelezni kell).
+  if (safeProfileLevel < SILENT_BELOW_LEVEL && rewardGranted) {
+    return true;
+  }
+
   const channel = await resolveLevelUpChannel(guild, fallbackChannel);
+  if (!channel) {
+    return true;
+  }
 
-  const embed = buildProfileLevelUpEmbed({
-    guild,
-    displayName,
-    avatarUrl,
-    profileLevel: safeProfileLevel,
+  const member = guild.members?.cache?.get(user.id) ?? null;
+  const rankPosition = await withTimeout(
+    () => getMemberProfileRankPosition(guild, user.id),
+    STEP_TIMEOUT_MS,
+    `Szintlépés helyezés (${user.id})`,
+  ).catch(() => null);
+  const compact = buildCompactMessage({
+    userId: user.id,
+    level: safeProfileLevel,
     levelUpReward,
     rewardGranted,
-    balance,
-    totalMessages,
-    voiceMinutes,
+    rankPosition,
   });
 
-  const sentMessage = channel
-    ? await channel.send({
-      embeds: [embed],
-      allowedMentions: { parse: [] },
-    }).catch(() => null)
-    : null;
-
-  const dmEmbed = buildProfileLevelUpDmEmbed({
-    guild,
-    avatarUrl,
-    profileLevel: safeProfileLevel,
+  const stats = await getUserStats(guild.id, user.id).catch(() => null);
+  const payload = await buildCardMessage({
+    user,
+    member,
+    level: safeProfileLevel,
     levelUpReward,
     rewardGranted,
-    balance,
+    rankPosition,
+    stats,
+  }).catch((error) => {
+    console.warn(`Szintlépés-kártya renderelése sikertelen, egysoros üzenet megy helyette: ${error.message}`);
+    return compact;
   });
 
-  const components = sentMessage?.url
-    ? [
-      new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setStyle(ButtonStyle.Link)
-          .setURL(sentMessage.url)
-          .setLabel('Szintlépés megnyitása'),
-      ),
-    ]
-    : [];
-
-  await user.send({
-    embeds: [dmEmbed],
-    components,
-  }).catch(() => {});
-
+  await channel.send(payload).catch(() => null);
   return true;
 }
 
 module.exports = {
   sendProfileLevelUpNotification,
   resolveLevelUpChannel,
+  isMilestoneLevel,
+  SILENT_BELOW_LEVEL,
 };

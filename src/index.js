@@ -69,6 +69,8 @@ const RuntimeState = require('./services/runtimeState');
 const StatusNotifier = require('./services/statusNotifier');
 const DatabaseBackupService = require('./services/databaseBackupService');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
+const { ActivityStatsService } = require('./services/activityStats');
+const { SelfRolesService } = require('./services/selfRoles');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 const { recordModerationAction } = require('./services/moderationService');
@@ -1455,7 +1457,9 @@ function registerProcessGuards() {
     stopRuntimeWatchdog();
     databaseBackupService?.stop?.();
     runtimeState?.stop('SIGTERM');
-    void flushDatabase().catch((error) => {
+    activityStats.stop();
+    // Előbb a még nem mentett aktivitás-adatok, utána az adatbázis-flush.
+    void activityStats.flush().catch(() => {}).then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
     });
   });
@@ -1464,7 +1468,8 @@ function registerProcessGuards() {
     stopRuntimeWatchdog();
     databaseBackupService?.stop?.();
     runtimeState?.stop('SIGINT');
-    void flushDatabase().catch((error) => {
+    activityStats.stop();
+    void activityStats.flush().catch(() => {}).then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
   });
@@ -2734,6 +2739,16 @@ const weeklyXpHighlightsService = new WeeklyXpHighlightsService(client, {
   limit: process.env.WEEKLY_XP_HIGHLIGHTS_LIMIT ?? '10',
 });
 client.weeklyXpHighlightsService = weeklyXpHighlightsService;
+const activityStats = new ActivityStatsService(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  afkChannelIds: AFK_CHANNEL_IDS,
+});
+client.activityStats = activityStats;
+const selfRoles = new SelfRolesService(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  channelId: process.env.SELF_ROLES_CHANNEL_ID || undefined,
+});
+client.selfRoles = selfRoles;
 const inviteTracker = new InviteTracker(client);
 client.inviteTracker = inviteTracker;
 
@@ -3553,6 +3568,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   ));
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
+  runStartupBackground('Aktivitás-statisztika', () => activityStats.init());
+  runStartupBackground('Rangválasztó', () => selfRoles.init());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }
@@ -3636,6 +3653,9 @@ client.on(Events.MessageCreate, async (message) => {
     }
   }
 
+  // A spam- és meghívó-szűrőn átjutott üzenetek számítanak aktivitásnak.
+  activityStats.recordMessage(message);
+
   const redirected = await handleTeammateSearchMessage(message);
   if (redirected) {
     return;
@@ -3664,6 +3684,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
   try {
     if (!member || !member.guild || member.user?.bot) return;
 
+    activityStats.recordMemberJoin(member);
     await inviteTracker.handleMemberAdd(member).catch(() => {});
 
     const accountAgeMs = getAccountAgeMs(member);
@@ -3737,6 +3758,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
 client.on(Events.GuildMemberRemove, async (member) => {
   try {
     if (!member || !member.guild || member.user?.bot) return;
+    activityStats.recordMemberLeave(member);
     await inviteTracker.handleMemberRemove(member).catch(() => {});
   } catch (err) {
     console.error('GuildMemberRemove invite tracker hiba:', err);
@@ -3744,6 +3766,11 @@ client.on(Events.GuildMemberRemove, async (member) => {
 });
 
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+  try {
+    activityStats.handleVoiceStateUpdate(oldState, newState);
+  } catch (error) {
+    console.warn(`Aktivitás-statisztika voice hiba: ${error.message}`);
+  }
   voiceTracker.handleVoiceStateUpdate(oldState, newState).catch((error) => {
     console.error(`Voice tracker error: ${error.message}`);
     runtimeState?.noteIssue('error', 'voice_tracker', `Voice tracker error: ${error.message}`, {
@@ -3788,6 +3815,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.isRepliable?.()) {
         await sendInteractionPayload(interaction, payload);
       }
+      return;
+    }
+
+    if (interaction.isMessageComponent() && selfRoles.isSelfRoleInteraction(interaction)) {
+      await selfRoles.handleInteraction(interaction).catch((error) => {
+        if (!isIgnorableInteractionError(error)) {
+          console.error(`Rangválasztó hiba: ${error.message}`);
+        }
+      });
       return;
     }
 
@@ -3905,6 +3941,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
+    activityStats.recordCommand(interaction);
     const commandStartedAt = Date.now();
     const concurrencyKey = getConcurrentCommandExecutionKey(interaction, interaction.commandName, command);
     if (concurrencyKey) {

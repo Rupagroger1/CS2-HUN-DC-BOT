@@ -204,9 +204,9 @@ function drawTeam(ctx, team, logo, cx, { dimmed = false, highlight = null, label
 
 function drawChip(ctx, text, cx, cy, color) {
   ctx.save();
-  ctx.font = `700 22px ${TEXT_FONT}`;
-  const w = ctx.measureText(text).width + 36;
-  roundedRect(ctx, cx - w / 2, cy - 19, w, 38, 19);
+  ctx.font = `700 28px ${TEXT_FONT}`;
+  const w = ctx.measureText(text).width + 44;
+  roundedRect(ctx, cx - w / 2, cy - 23, w, 46, 23);
   ctx.fillStyle = color;
   ctx.fill();
   ctx.fillStyle = '#ffffff';
@@ -228,11 +228,11 @@ async function renderMatchBanner(match, status = 'upcoming') {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(fitText(ctx, match.tournament.name, 900, 28, 600), WIDTH / 2, 52);
+  ctx.fillText(fitText(ctx, match.tournament.name, 1000, 40, 700), WIDTH / 2, 60);
   const sub = [match.tournament.stage, match.format].filter(Boolean).join('  •  ');
   if (sub) {
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(fitText(ctx, sub, 800, 20, 400), WIDTH / 2, 84);
+    ctx.fillText(fitText(ctx, sub, 900, 28, 600), WIDTH / 2, 100);
   }
 
   const [logo1, logo2] = await Promise.all([loadLogo(match.team1?.logoUrl), loadLogo(match.team2?.logoUrl)]);

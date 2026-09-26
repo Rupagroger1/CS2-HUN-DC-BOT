@@ -107,6 +107,7 @@ const COMMAND_CATEGORY_OVERRIDES = new Map([
   ['help', 'info'],
   ['ping', 'info'],
   ['szerver-info', 'info'],
+  ['aktivitas', 'info'],
   ['rank', 'xp'],
   ['toplista', 'xp'],
   ['kredit-rangsor', 'xp'],

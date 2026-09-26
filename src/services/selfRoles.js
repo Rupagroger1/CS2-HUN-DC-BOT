@@ -1,0 +1,404 @@
+// Önkiszolgáló rangválasztó a #rangok csatornában.
+//
+// Forrás: a szerver Discord-bevezetője (Onboarding) – az ott beállított kérdések és rangok, így ha az
+// adminok ott módosítanak, a panel is követi. A csatornában egy állandó panel van (fejléckép, kategóriák,
+// „Rangjaim beállítása” gomb); a gomb egy csak a tag által látható szerkesztőt nyit, amelyben minden
+// kategória menüje a jelenlegi rangjaira van állítva, és minden változás azonnal életbe lép.
+// Biztonság: csak kezelhető, veszélyes jogosultság nélküli rangot ad/vesz el a bot.
+const crypto = require('node:crypto');
+const {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  MessageFlags,
+  PermissionFlagsBits,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  StringSelectMenuBuilder,
+  TextDisplayBuilder,
+} = require('discord.js');
+const { getJsonState, setJsonState } = require('../database');
+const { loadAvatarImage } = require('./leaderboardCard');
+const { renderSelfRolesBanner } = require('./selfRolesBanner');
+
+const PREFIX = 'selfroles:';
+const OPEN_ID = `${PREFIX}open`;
+const SET_PREFIX = `${PREFIX}set:`;
+const DEFAULT_CHANNEL_ID = '1553214697665208391';
+const ACCENT_COLOR = 0x3b89e0;
+const CONFIG_TTL_MS = 10 * 60 * 1000;
+const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const PANEL_VERSION = 2;
+const AUDIT_REASON = 'Rangválasztó (#rangok)';
+
+// Ezekkel a jogokkal rendelkező rangot soha nem ad ki a bot, akkor sem, ha a bevezetőben szerepel.
+const DANGEROUS_PERMISSIONS = [
+  PermissionFlagsBits.Administrator,
+  PermissionFlagsBits.ManageGuild,
+  PermissionFlagsBits.ManageRoles,
+  PermissionFlagsBits.ManageChannels,
+  PermissionFlagsBits.ManageWebhooks,
+  PermissionFlagsBits.ManageMessages,
+  PermissionFlagsBits.ManageThreads,
+  PermissionFlagsBits.ManageNicknames,
+  PermissionFlagsBits.ManageEvents,
+  PermissionFlagsBits.ManageGuildExpressions,
+  PermissionFlagsBits.BanMembers,
+  PermissionFlagsBits.KickMembers,
+  PermissionFlagsBits.ModerateMembers,
+  PermissionFlagsBits.MentionEveryone,
+  PermissionFlagsBits.ViewAuditLog,
+  PermissionFlagsBits.MoveMembers,
+  PermissionFlagsBits.MuteMembers,
+  PermissionFlagsBits.DeafenMembers,
+];
+
+// Megjelenítés a bevezető kérdései szerint (a kérdés-szöveg helyett rövid, egységes címek).
+const CATEGORY_STYLE = {
+  '1113155020473499680': { label: 'Játékmódok', icon: 'CS2' },
+  '1160574685218607168': { label: 'Premier-értékelés', icon: 'Premier4', summary: '1 000-től 35 000-ig' },
+  '1116691539171758192': { label: 'Versengő rang', icon: 'rank_globalelite' },
+  '1116691539419201670': { label: 'Szárnysegéd rang', icon: 'wingman' },
+  '1268259939063955629': { label: 'Faceit-szint', icon: 'faceit' },
+  '1209935436152315976': { label: 'Prime státusz', icon: 'yes' },
+  '1489338432563056794': { label: 'CS2-frissítések', unicodeIcon: '🔔', summary: 'ping minden új CS2-frissítésnél' },
+};
+// Fejléckép: rang-létra (emoji-nevek a bevezetőből).
+const LADDER_EMOJIS = ['rank_silver1', 'goldnova1', 'rank_legendaryeagle', 'rank_globalelite'];
+
+function cleanText(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').replace(/\s+([?!.,])/g, '$1').trim();
+}
+
+// „1,000-4,999” -> „1 000 – 4 999”: egységes, magyar számformátum a menükben.
+function prettifyLabel(value) {
+  return cleanText(value)
+    .replace(/(\d),(\d{3})/g, '$1 $2')
+    .replace(/(\d)\s*-\s*(\d)/g, '$1 – $2');
+}
+
+function emojiMarkdown(emoji) {
+  if (!emoji) return '';
+  if (emoji.id) return `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`;
+  return emoji.name ?? '';
+}
+
+function isAssignableRole(guild, role) {
+  const botTop = guild.members.me?.roles?.highest?.position ?? 0;
+  return Boolean(role)
+    && role.id !== guild.id
+    && !role.managed
+    && role.position < botTop
+    && !DANGEROUS_PERMISSIONS.some((permission) => role.permissions.has(permission));
+}
+
+// A bevezetőben hivatkozott emoji csak akkor használható, ha még létezik a szerveren.
+function resolveEmoji(guild, rawEmoji) {
+  if (!rawEmoji) return null;
+  if (rawEmoji.id) {
+    const existing = guild.emojis.cache.get(rawEmoji.id);
+    return existing ? { id: existing.id, name: existing.name, animated: Boolean(existing.animated) } : null;
+  }
+  return rawEmoji.name ? { name: rawEmoji.name } : null;
+}
+
+function findEmojiByName(guild, name) {
+  const emoji = guild.emojis.cache.find((item) => item.name === name);
+  return emoji ? { id: emoji.id, name: emoji.name, animated: Boolean(emoji.animated) } : null;
+}
+
+function describeCategory(category) {
+  if (category.summary) return category.summary;
+  const labels = category.options.map((option) => option.label);
+  if (!category.single || labels.length <= 2) return labels.join(category.single ? ' / ' : ', ');
+  return `${labels[0]} – ${labels[labels.length - 1]}`;
+}
+
+class SelfRolesService {
+  constructor(client, options = {}) {
+    this.client = client;
+    this.guildId = options.guildId ?? null;
+    this.channelId = options.channelId ?? DEFAULT_CHANNEL_ID;
+    this.cache = null;
+    this.userQueues = new Map();
+    this.panelTimer = null;
+    this.panelInflight = null;
+  }
+
+  isSelfRoleInteraction(interaction) {
+    return typeof interaction?.customId === 'string' && interaction.customId.startsWith(PREFIX);
+  }
+
+  async init() {
+    if (!this.guildId || !this.channelId) return;
+    await this.ensurePanel();
+    this.panelTimer = setInterval(() => {
+      this.ensurePanel().catch((error) => console.warn(`Rangválasztó panel frissítése sikertelen: ${error.message}`));
+    }, PANEL_CHECK_INTERVAL_MS);
+    this.panelTimer.unref?.();
+  }
+
+  stop() {
+    if (this.panelTimer) clearInterval(this.panelTimer);
+    this.panelTimer = null;
+  }
+
+  async getCategories(guild, { force = false } = {}) {
+    if (!force && this.cache && Date.now() - this.cache.at < CONFIG_TTL_MS) {
+      return this.cache.categories;
+    }
+    const onboarding = await this.client.rest.get(`/guilds/${guild.id}/onboarding`);
+    const categories = [];
+    for (const prompt of onboarding?.prompts ?? []) {
+      const style = CATEGORY_STYLE[prompt.id] ?? {};
+      const options = [];
+      for (const option of prompt.options ?? []) {
+        const roles = (option.role_ids ?? []).map((id) => guild.roles.cache.get(id)).filter(Boolean);
+        const assignable = roles.filter((role) => isAssignableRole(guild, role));
+        if (!assignable.length || assignable.length !== roles.length) continue;
+        const title = cleanText(option.title);
+        options.push({
+          id: option.id,
+          // Az „Igen/Nem” válasz a menüben a rang nevével érthetőbb (pl. Prime / Non-prime).
+          label: prettifyLabel(/^(igen|nem)$/i.test(title) ? roles[0].name : title).slice(0, 100),
+          emoji: resolveEmoji(guild, option.emoji),
+          roleIds: assignable.map((role) => role.id),
+        });
+      }
+      if (!options.length || options.length > 25) continue;
+      const iconEmoji = style.icon ? findEmojiByName(guild, style.icon) : null;
+      const category = {
+        id: prompt.id,
+        label: style.label ?? cleanText(prompt.title),
+        icon: iconEmoji ? emojiMarkdown(iconEmoji) : (style.unicodeIcon ?? emojiMarkdown(options[0].emoji)),
+        single: Boolean(prompt.single_select),
+        summary: style.summary ?? null,
+        options,
+        roleIds: [...new Set(options.flatMap((option) => option.roleIds))],
+      };
+      category.description = describeCategory(category);
+      categories.push(category);
+    }
+    this.cache = { at: Date.now(), categories };
+    return categories;
+  }
+
+  // --- Személyes szerkesztő (csak a tag látja) ---
+
+  selectedOptionIds(member, category) {
+    const selected = category.options
+      .filter((option) => option.roleIds.every((roleId) => member.roles.cache.has(roleId)))
+      .map((option) => option.id);
+    return category.single ? selected.slice(0, 1) : selected;
+  }
+
+  buildEditor(member, categories, status = null) {
+    const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
+    const allRoleIds = categories.flatMap((category) => category.roleIds);
+    const current = allRoleIds.filter((roleId, index) => member.roles.cache.has(roleId) && allRoleIds.indexOf(roleId) === index);
+    const header = ['## Rangjaid'];
+    if (status) header.push(status);
+    header.push(current.length
+      ? `Jelenleg: ${current.map((roleId) => `<@&${roleId}>`).join(' ')}`
+      : 'Még nincs választott rangod. Kezdd a játékmódokkal!');
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(header.join('\n')));
+    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+
+    for (const category of categories) {
+      const selected = new Set(this.selectedOptionIds(member, category));
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `${category.icon ? `${category.icon} ` : ''}**${category.label}**\n-# ${category.single ? 'Egy választható' : 'Több is választható'}`,
+      ));
+      const select = new StringSelectMenuBuilder()
+        .setCustomId(`${SET_PREFIX}${category.id}`)
+        .setPlaceholder(category.single ? 'Nincs kiválasztva' : 'Válassz akár többet is')
+        .setMinValues(0)
+        .setMaxValues(category.single ? 1 : category.options.length)
+        .addOptions(category.options.map((option) => ({
+          label: option.label,
+          value: option.id,
+          default: selected.has(option.id),
+          ...(option.emoji ? { emoji: option.emoji } : {}),
+        })));
+      container.addActionRowComponents(new ActionRowBuilder().addComponents(select));
+    }
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '-# A változás azonnal életbe lép. Egy menüből mindent kivéve a rang törlődik.',
+    ));
+    return {
+      components: [container],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+    };
+  }
+
+  async applyCategory(member, category, optionIds) {
+    const wanted = new Set(category.options
+      .filter((option) => optionIds.includes(option.id))
+      .slice(0, category.single ? 1 : undefined)
+      .flatMap((option) => option.roleIds));
+    const toAdd = [...wanted].filter((roleId) => !member.roles.cache.has(roleId));
+    const toRemove = category.roleIds.filter((roleId) => !wanted.has(roleId) && member.roles.cache.has(roleId));
+    // Minden rangot a mentés pillanatában újra ellenőrzünk (a bevezető cache-e közben változhatott).
+    const safe = (roleId) => isAssignableRole(member.guild, member.guild.roles.cache.get(roleId));
+    const removable = toRemove.filter(safe);
+    const addable = toAdd.filter(safe);
+    if (removable.length) await member.roles.remove(removable, AUDIT_REASON);
+    if (addable.length) await member.roles.add(addable, AUDIT_REASON);
+    const chosen = category.options.filter((option) => option.roleIds.some((roleId) => wanted.has(roleId)));
+    return chosen.map((option) => option.label);
+  }
+
+  // Egy tag változtatásai sorban futnak, így a gyors egymás utáni kattintások nem akadnak össze.
+  queueForUser(userId, task) {
+    const previous = this.userQueues.get(userId) ?? Promise.resolve();
+    const next = previous.then(task);
+    // A sorban tartott ág sosem utasít el (a hibát a hívó kapja meg a `next`-en), így nincs kezeletlen elutasítás.
+    const tracked = next.catch(() => {}).then(() => {
+      if (this.userQueues.get(userId) === tracked) this.userQueues.delete(userId);
+    });
+    this.userQueues.set(userId, tracked);
+    return next;
+  }
+
+  async handleInteraction(interaction) {
+    if (!this.isSelfRoleInteraction(interaction)) return false;
+    const guild = interaction.guild;
+    if (!guild || guild.id !== this.guildId) {
+      await interaction.reply({ content: 'Ez a rangválasztó csak a szerveren használható.', flags: MessageFlags.Ephemeral }).catch(() => {});
+      return true;
+    }
+    const member = interaction.member?.roles?.cache
+      ? interaction.member
+      : await guild.members.fetch(interaction.user.id).catch(() => null);
+    if (!member) {
+      await interaction.reply({ content: 'Nem találom a tagságodat, próbáld újra.', flags: MessageFlags.Ephemeral }).catch(() => {});
+      return true;
+    }
+
+    if (interaction.isButton() && interaction.customId === OPEN_ID) {
+      // A kategóriák 10 percig cache-ben vannak, így a válasz bőven belefér a 3 mp-be.
+      const categories = await this.getCategories(guild);
+      await interaction.reply(this.buildEditor(member, categories));
+      return true;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith(SET_PREFIX)) {
+      await interaction.deferUpdate();
+      const categoryId = interaction.customId.slice(SET_PREFIX.length);
+      await this.queueForUser(member.id, async () => {
+        const categories = await this.getCategories(guild);
+        const category = categories.find((item) => item.id === categoryId);
+        let status;
+        if (!category) {
+          status = '⚠️ Ez a kategória közben megszűnt, a lista frissült.';
+        } else {
+          try {
+            const chosen = await this.applyCategory(member, category, interaction.values);
+            status = chosen.length
+              ? `✅ **${category.label}:** ${chosen.join(', ')}`
+              : `✅ **${category.label}** törölve.`;
+          } catch (error) {
+            console.warn(`Rangválasztó mentés sikertelen (${member.id}, ${category.id}): ${error.message}`);
+            status = '⚠️ Nem sikerült menteni, próbáld újra egy kicsit később.';
+          }
+        }
+        const payload = this.buildEditor(member, categories, status);
+        await interaction.editReply({ components: payload.components, allowedMentions: payload.allowedMentions });
+      });
+      return true;
+    }
+
+    await interaction.reply({ content: 'Ez a menü elavult, nyisd meg újra a #rangok csatornában.', flags: MessageFlags.Ephemeral }).catch(() => {});
+    return true;
+  }
+
+  // --- Állandó panel a csatornában ---
+
+  buildPanelModel(guild, categories) {
+    return {
+      version: PANEL_VERSION,
+      lines: categories.map((category) => `${category.icon ? `${category.icon} ` : ''}**${category.label}** · ${category.description}`),
+      ladder: LADDER_EMOJIS.map((name) => findEmojiByName(guild, name)?.id ?? null),
+    };
+  }
+
+  async renderBanner(model) {
+    const ladder = await Promise.all(model.ladder.map((id) => (
+      id ? loadAvatarImage(`https://cdn.discordapp.com/emojis/${id}.png?size=256`, 8000) : null
+    )));
+    return renderSelfRolesBanner({ ladder });
+  }
+
+  buildPanelPayload(model) {
+    const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
+    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL('attachment://rangok.png').setDescription('Rangválasztó'),
+    ));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      'Állítsd be, mit játszol és milyen rangod van: így a csapattárs-keresésnél és a profilodon is látszik, hol tartasz.',
+    ));
+    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(model.lines.join('\n')));
+    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(OPEN_ID)
+        .setStyle(ButtonStyle.Primary)
+        .setLabel('Rangjaim beállítása')
+        .setEmoji('⚙️'),
+    ));
+    return container;
+  }
+
+  async ensurePanel({ force = false } = {}) {
+    if (this.panelInflight) return this.panelInflight;
+    this.panelInflight = this.ensurePanelInternal({ force }).finally(() => {
+      this.panelInflight = null;
+    });
+    return this.panelInflight;
+  }
+
+  async ensurePanelInternal({ force }) {
+    const guild = this.client.guilds.cache.get(this.guildId);
+    if (!guild) return { status: 'missing_guild' };
+    const channel = guild.channels.cache.get(this.channelId) ?? await guild.channels.fetch(this.channelId).catch(() => null);
+    if (!channel?.isTextBased?.()) return { status: 'missing_channel' };
+
+    const categories = await this.getCategories(guild, { force: true });
+    if (!categories.length) return { status: 'no_categories' };
+    const model = this.buildPanelModel(guild, categories);
+    const hash = crypto.createHash('sha1').update(JSON.stringify(model)).digest('hex');
+    const stateKey = `self_roles_panel:${guild.id}`;
+    const state = await getJsonState(stateKey).catch(() => null);
+
+    let message = null;
+    if (state?.messageId && state.channelId === channel.id) {
+      message = await channel.messages.fetch(state.messageId).catch(() => null);
+      if (message && state.hash === hash && !force) return { status: 'unchanged', messageId: message.id };
+    }
+
+    const banner = await this.renderBanner(model);
+    const payload = {
+      components: [this.buildPanelPayload(model)],
+      files: [new AttachmentBuilder(banner, { name: 'rangok.png' })],
+      allowedMentions: { parse: [] },
+    };
+    if (message) {
+      await message.edit({ ...payload, attachments: [] });
+    } else {
+      message = await channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 });
+    }
+    await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, hash, updatedAt: Date.now() });
+    return { status: 'posted', messageId: message.id };
+  }
+}
+
+module.exports = {
+  SelfRolesService,
+  SELF_ROLES_PREFIX: PREFIX,
+};

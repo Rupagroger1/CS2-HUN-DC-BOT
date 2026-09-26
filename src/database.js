@@ -46,6 +46,15 @@ const MYSQL_TRANSACTION_TIMEOUT_MS = (() => {
   const raw = Number.parseInt(process.env.MYSQL_TRANSACTION_TIMEOUT_MS ?? '60000', 10);
   return Number.isFinite(raw) ? Math.max(5000, raw) : 60000;
 })();
+// Titkosított MySQL-kapcsolat. 'verify' (alapértelmezett): TLS + a szerver saját CA-jának rögzítése;
+// 'require': TLS ellenőrzés nélkül; 'off': titkosítatlan (csak vészhelyzetre, ha a szerver nem tud TLS-t).
+const MYSQL_SSL_MODE = (() => {
+  const raw = String(process.env.MYSQL_SSL_MODE ?? 'verify').trim().toLowerCase();
+  return ['verify', 'require', 'off'].includes(raw) ? raw : 'verify';
+})();
+const MYSQL_SSL_CA_PATH = path.resolve(PROJECT_ROOT, process.env.MYSQL_SSL_CA_PATH ?? path.join('data', 'mysql-ca.pem'));
+let mysqlSslResolution = null;
+let mysqlTlsState = MYSQL_SSL_MODE === 'off' ? 'off' : 'pending';
 const databaseTelemetry = {
   successfulQueries: 0,
   failedQueries: 0,
@@ -459,6 +468,7 @@ function getDatabaseRuntimeInfo() {
     host: config.host || null,
     port: config.port,
     database: config.database || null,
+    tls: mysqlTlsState,
     connectTimeoutMs: MYSQL_CONNECT_TIMEOUT_MS,
     queryTimeoutMs: MYSQL_QUERY_TIMEOUT_MS,
     connectionLimit: MYSQL_CONNECTION_LIMIT,
@@ -1511,6 +1521,70 @@ async function closeMysqlPool(reason = 'unknown') {
   await poolToClose.end().catch(() => {});
 }
 
+function isMysqlCertificateError(error) {
+  const text = `${error?.code ?? ''} ${error?.message ?? ''}`;
+  return /HANDSHAKE_SSL_ERROR|certificate|self[- ]signed|CERT_/i.test(text);
+}
+
+// Egyszer, az első pool előtt dönti el a TLS-beállítást. A MySQL automatikus tanúsítványa nem
+// tartalmazza a gépnevet, ezért a névellenőrzés helyett a szerver saját CA-ját rögzítjük: csak az ezzel
+// aláírt tanúsítványt fogadjuk el. Ha a tárhely újragenerálná a tanúsítványt, a bot nem áll le, hanem
+// titkosítva, de ellenőrzés nélkül csatlakozik, és ezt figyelmeztetésként jelzi.
+function resolveMysqlSslOptions(mysql, config) {
+  if (!mysqlSslResolution) {
+    mysqlSslResolution = decideMysqlSslOptions(mysql, config).catch((error) => {
+      mysqlSslResolution = null;
+      throw error;
+    });
+  }
+  return mysqlSslResolution;
+}
+
+async function decideMysqlSslOptions(mysql, config) {
+  if (MYSQL_SSL_MODE === 'off') {
+    mysqlTlsState = 'off';
+    return null;
+  }
+  const encryptOnly = { rejectUnauthorized: false };
+  if (MYSQL_SSL_MODE === 'require') {
+    mysqlTlsState = 'encrypted';
+    return encryptOnly;
+  }
+
+  const ca = await fs.readFile(MYSQL_SSL_CA_PATH, 'utf8').catch(() => null);
+  if (!ca) {
+    console.warn(`MySQL TLS: nincs meg a CA-fájl (${MYSQL_SSL_CA_PATH}), titkosítva, de ellenőrzés nélkül csatlakozom.`);
+    mysqlTlsState = 'encrypted_unverified';
+    return encryptOnly;
+  }
+
+  const verified = { ca, rejectUnauthorized: true, checkServerIdentity: () => undefined };
+  let probe = null;
+  try {
+    probe = await mysql.createConnection({
+      host: config.host,
+      port: config.port,
+      user: config.user,
+      password: config.password,
+      database: config.database,
+      connectTimeout: MYSQL_CONNECT_TIMEOUT_MS,
+      ssl: verified,
+    });
+    mysqlTlsState = 'verified';
+    return verified;
+  } catch (error) {
+    if (!isMysqlCertificateError(error)) {
+      throw error;
+    }
+    console.warn(`MySQL TLS: a szerver tanúsítványa nem a rögzített CA-hoz tartozik (${error.message}); titkosítva, de ellenőrzés nélkül csatlakozom. Frissíteni kell a ${path.basename(MYSQL_SSL_CA_PATH)} fájlt.`);
+    recordMysqlEvent('tls_verify_fallback', { message: error.message });
+    mysqlTlsState = 'encrypted_unverified';
+    return encryptOnly;
+  } finally {
+    await probe?.end().catch(() => {});
+  }
+}
+
 async function getMysqlPool() {
   if (mysqlPool) {
     return mysqlPool;
@@ -1518,8 +1592,14 @@ async function getMysqlPool() {
 
   const config = validateMysqlConfig();
   const mysql = await loadMysqlModule();
+  const ssl = await resolveMysqlSslOptions(mysql, config);
+  // A TLS-döntés alatt egy párhuzamos hívás már létrehozhatta a poolt.
+  if (mysqlPool) {
+    return mysqlPool;
+  }
   try {
     mysqlPool = mysql.createPool({
+      ...(ssl ? { ssl } : {}),
       host: config.host,
       port: config.port,
       user: config.user,

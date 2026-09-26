@@ -142,7 +142,7 @@ async function loadRemoteImage(url) {
   return loadImage(buffer);
 }
 
-// Rövid, egy címkébe férő időszak: „2026. 09. 13. – 09. 20.” (évváltásnál mindkét év kiíródik).
+// Rövid, egy címkébe férő időszak: „09. 13. – 09. 20.” (évváltásnál mindkét dátum évvel).
 function formatDateRange(startAt, endAt) {
   const start = new Date(startAt);
   const end = new Date(endAt);
@@ -152,14 +152,14 @@ function formatDateRange(startAt, endAt) {
   const short = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', month: '2-digit', day: '2-digit' });
   const sameYear = full.format(start).slice(0, 4) === full.format(end).slice(0, 4);
   const clean = (text) => text.replace(/\s+/g, ' ');
-  return `${clean(full.format(start))} – ${clean(sameYear ? short.format(end) : full.format(end))}`;
+  return sameYear
+    ? `${clean(short.format(start))} – ${clean(short.format(end))}`
+    : `${clean(full.format(start))} – ${clean(full.format(end))}`;
 }
 
 // Ugyanaz a rangsor-kártya, mint a /toplista-é (leaderboardCard.renderRankedListCard): két oszlop,
 // dobogós kiemelés, a jobb oldalon a heti XP-növekedés.
 async function renderWeeklyXpHighlightsImage({
-  guildName,
-  guildIconImage = null,
   startAt,
   endAt,
   entries,
@@ -167,25 +167,21 @@ async function renderWeeklyXpHighlightsImage({
   const safeEntries = Array.isArray(entries) ? entries.slice(0, DEFAULT_LIMIT) : [];
   return renderRankedListCard({
     title: 'Heti XP toplista',
-    subtitle: [guildName, 'a hét legaktívabb tagjai'].filter(Boolean).join(' · '),
-    iconImage: guildIconImage,
+    unitLabel: 'XP a héten',
     pillLabel: formatDateRange(startAt, endAt),
     entries: safeEntries.map((entry, index) => {
-      const levelGain = Math.max(0, Number(entry.levelGain) || 0);
-      const level = `${formatNumber(Math.max(0, Number(entry.currentLevel) || 0))}. szint`;
       return {
         rank: index + 1,
         userId: entry.userId,
         name: entry.displayName,
         avatarImage: entry.avatarImage ?? null,
         avatarUrl: null,
-        subText: levelGain > 0 ? `${level} · +${formatNumber(levelGain)} szint a héten` : level,
+        subText: `${formatNumber(Math.max(0, Number(entry.currentLevel) || 0))}. szint`,
         valueText: `+${formatCompactNumber(Math.max(0, Number(entry.xpGain) || 0))}`,
-        valueLabel: 'XP a héten',
       };
     }),
     emptyText: 'Ezen a héten még nem gyűlt össze mérhető XP-növekedés.',
-    emptyHint: 'A következő heti összesítőben automatikusan megjelenik az új toplista.',
+    emptyHint: 'A következő összesítő automatikusan érkezik.',
   });
 }
 
@@ -564,15 +560,7 @@ class WeeklyXpHighlightsService {
 
     const snapshot = await this.captureSnapshot();
     const entries = await this.buildHighlightEntries(guild, state.snapshotUsers, snapshot.rows);
-    const guildIconUrl = guild.iconURL({
-      extension: 'png',
-      forceStatic: true,
-      size: 128,
-    });
-    const guildIconImage = await this.getCachedImage(guildIconUrl);
     const imageBuffer = await renderWeeklyXpHighlightsImage({
-      guildName: guild.name,
-      guildIconImage,
       startAt: state.snapshotCapturedAt,
       endAt: snapshot.capturedAt,
       entries,

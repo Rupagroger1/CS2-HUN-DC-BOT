@@ -91,16 +91,13 @@ function buildEmbedFallbackPage(page, totalPages, entries, hasNext) {
 }
 
 function toCardEntry(entry) {
-  const lifetime = Number(entry.creditLifetimeEarned) || 0;
   return {
     rank: entry.rank,
     userId: entry.userId,
     name: entry.displayName,
     avatarUrl: entry.avatarUrl,
-    // Az alcímben elég a kerekített érték; a pontos egyenleg jobbra, nagyban látszik.
-    subText: lifetime > 0 ? `Összes szerzett: ${formatCompactNumber(lifetime)}` : null,
-    valueText: formatCredit(entry.creditBalance),
-    valueLabel: 'kredit',
+    // A kártyán millió fölött rövidítünk („99,5 M”), különben a nagy egyenleg kiszorítaná a nevet.
+    valueText: formatCompactNumber(entry.creditBalance),
   };
 }
 
@@ -126,8 +123,7 @@ async function buildPage(interaction, requestedPage) {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
           title: 'Kredit rangsor',
-          subtitle: [guild.name, 'egyenleg szerint'].filter(Boolean).join(' · '),
-          iconUrl: guild.iconURL({ extension: 'png', forceStatic: true, size: 128 }),
+          unitLabel: 'kredit',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),

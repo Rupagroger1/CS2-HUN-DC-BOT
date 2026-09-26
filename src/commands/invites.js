@@ -25,7 +25,6 @@ const {
   loadAvatarImage,
   drawCapsule,
   drawAvatar,
-  drawBrandHeader,
   drawAmbientBackground,
   getRankPalette,
 } = require('../services/leaderboardCard');
@@ -35,14 +34,15 @@ const { drawAvatarDecorations } = require('../rankCard');
 const RENDER_TIMEOUT_MS = Number.parseInt(process.env.INVITES_CARD_RENDER_TIMEOUT_MS ?? '12000', 10);
 const INVITES_FETCH_TIMEOUT_MS = Number.parseInt(process.env.INVITES_CARD_FETCH_TIMEOUT_MS ?? '8000', 10);
 
-const CARD_WIDTH = 900;
-const CARD_PADDING = 24;
+// A Discord kb. 550 px szélesen mutatja a képet, ezért 1100 px széles (pontosan fele) és nagy betűs.
+const CARD_WIDTH = 1100;
+const CARD_PADDING = 28;
 const CARD_RADIUS = 26;
-const HEADER_HEIGHT = 52;
-const HERO_HEIGHT = 168;
-const TILE_HEIGHT = 86;
-const RETENTION_HEIGHT = 62;
-const SECTION_GAP = 14;
+const HEADER_HEIGHT = 70;
+const HERO_HEIGHT = 214;
+const TILE_HEIGHT = 124;
+const RETENTION_HEIGHT = 98;
+const SECTION_GAP = 16;
 const PANEL_FILL = 'rgba(12, 21, 38, 0.72)';
 const PANEL_STROKE = 'rgba(180, 210, 255, 0.12)';
 const NET_COLOR = '#9fdcff';
@@ -117,20 +117,6 @@ async function loadLiveInviteContext(guild, targetUserId) {
   };
 }
 
-function formatGeneratedAt(date) {
-  const formatted = new Intl.DateTimeFormat('hu-HU', {
-    timeZone: 'Europe/Budapest',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
-  // Az Intl néha keskeny, nem törhető szóközt ad vissza ( ) - canvas fontokban ez
-  // gyakran üres/hiányzó glifként jelenik meg, ezért normál szóközre cseréljük.
-  return formatted.replace(/\s+/g, ' ');
-}
-
 function formatPercent(ratio) {
   return `${(ratio * 100).toLocaleString('hu-HU', { maximumFractionDigits: 1 })}%`;
 }
@@ -156,29 +142,29 @@ function drawStatTile(ctx, x, y, width, height, { value, label, colors, tint }) 
   ctx.fillRect(x, y, width, 3);
   ctx.restore();
 
-  const innerX = x + 20;
+  const innerX = x + 22;
   ctx.save();
   ctx.fillStyle = colors[1];
   ctx.beginPath();
-  ctx.arc(innerX + 4, y + 27, 4, 0, Math.PI * 2);
+  ctx.arc(innerX + 6, y + 36, 6, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 13px ${IMAGE_FONT}`;
+  ctx.font = `700 24px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
-  ctx.fillText(truncateToWidth(ctx, label, width - 56), innerX + 16, y + 27);
+  ctx.fillText(truncateToWidth(ctx, label, width - 62), innerX + 20, y + 36);
 
   const valueFit = fitTextToWidth(ctx, value, {
-    maxWidth: width - 40,
-    baseSize: 30,
-    minSize: 20,
+    maxWidth: width - 44,
+    baseSize: 46,
+    minSize: 30,
     weight: 800,
     fontFamily: IMAGE_HEADING_FONT,
   });
   ctx.font = valueFit.font;
   ctx.fillStyle = IMAGE_TEXT;
-  ctx.fillText(value, innerX, y + 60);
+  ctx.fillText(value, innerX, y + 86);
   ctx.restore();
 }
 
@@ -198,8 +184,6 @@ function drawDefaultAvatarRing(ctx, centerX, centerY, radius, colors) {
 }
 
 async function renderInviteCard({
-  guildName,
-  guildIconUrl,
   targetName,
   targetAvatarUrl,
   targetUserId,
@@ -208,7 +192,6 @@ async function renderInviteCard({
   leaves,
   net,
   liveContext,
-  generatedAtText,
 }) {
   const contentWidth = CARD_WIDTH - CARD_PADDING * 2;
   const cardHeight = CARD_PADDING * 2
@@ -235,32 +218,19 @@ async function renderInviteCard({
   const contentRight = contentX + contentWidth;
   let cursorY = CARD_PADDING;
 
-  // --- Fejléc: szerver-ikon, cím, alatta egyszer a szerver neve; jobbra az időpont ---
+  // --- Fejléc: csak a cím, nagyban, középen (a szerver saját magát nem kell kiírni) ---
   const headerMidY = cursorY + HEADER_HEIGHT / 2;
-  const timestampFont = `600 14px ${IMAGE_FONT}`;
-  ctx.font = timestampFont;
-  const timestampWidth = generatedAtText ? ctx.measureText(generatedAtText).width : 0;
-
-  await drawBrandHeader(ctx, {
-    x: contentX,
-    midY: headerMidY,
-    iconUrl: guildIconUrl,
-    title: 'Meghívó statisztika',
-    subtitle: guildName,
-    titleSize: 24,
-    iconSize: 44,
-    maxTextWidth: contentWidth - 58 - timestampWidth - 24,
+  drawGlowText(ctx, 'Meghívó statisztika', CARD_WIDTH / 2, headerMidY + 2, {
+    font: `800 48px ${IMAGE_HEADING_FONT}`,
+    fillStyle: IMAGE_TEXT,
+    shadowColor: 'rgba(6, 10, 26, 0.6)',
+    shadowOffsetX: 1,
+    shadowOffsetY: 3,
+    glowColor: 'rgba(120, 210, 255, 0.16)',
+    glowBlur: 2,
+    align: 'center',
+    baseline: 'middle',
   });
-
-  if (generatedAtText) {
-    ctx.save();
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.font = timestampFont;
-    ctx.fillStyle = IMAGE_MUTED;
-    ctx.fillText(generatedAtText, contentRight, headerMidY);
-    ctx.restore();
-  }
 
   cursorY += HEADER_HEIGHT + SECTION_GAP;
 
@@ -277,9 +247,9 @@ async function renderInviteCard({
   const rankPalette = rank ? getRankPalette(rank) : null;
   const ringColors = rank && rank <= 3 ? rankPalette.badge : ['#7dd3fc', '#6366f1'];
 
-  const avatarSize = 112;
+  const avatarSize = 150;
   const avatarRadius = avatarSize / 2;
-  const avatarX = contentX + 30;
+  const avatarX = contentX + 32;
   const avatarY = heroTop + (HERO_HEIGHT - avatarSize) / 2;
   const avatarCenterX = avatarX + avatarRadius;
   const avatarCenterY = avatarY + avatarRadius;
@@ -297,21 +267,21 @@ async function renderInviteCard({
     drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, decorations, 'front');
   }
 
-  const netBlockWidth = 240;
+  const netBlockWidth = 300;
   const dividerX = contentRight - netBlockWidth;
-  const nameX = avatarX + avatarSize + 30;
+  const nameX = avatarX + avatarSize + 34;
   const nameMaxWidth = dividerX - 28 - nameX;
 
   // Hosszú névnél előbb kisebb betűvel próbáljuk kiférni, csak utána csonkítunk.
   const nameFit = fitTextToWidth(ctx, targetName, {
     maxWidth: nameMaxWidth,
-    baseSize: 32,
-    minSize: 24,
+    baseSize: 44,
+    minSize: 32,
     weight: 800,
     fontFamily: IMAGE_NAME_FONT,
   });
   const nameText = truncateToWidth(ctx, targetName, nameMaxWidth, { font: nameFit.font });
-  drawGlowText(ctx, nameText, nameX, heroTop + 62, {
+  drawGlowText(ctx, nameText, nameX, heroTop + 80, {
     font: nameFit.font,
     fillStyle: IMAGE_TEXT,
     shadowColor: 'rgba(6, 10, 26, 0.5)',
@@ -323,28 +293,28 @@ async function renderInviteCard({
     baseline: 'middle',
   });
 
-  const rankRowY = heroTop + 94;
-  const rankRowMidY = rankRowY + 15;
+  const rankRowY = heroTop + 120;
+  const rankRowMidY = rankRowY + 22;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   if (rank) {
     const chipLabel = `#${rank}`;
-    ctx.font = `800 15px ${IMAGE_HEADING_FONT}`;
-    const chipWidth = Math.max(46, Math.round(ctx.measureText(chipLabel).width) + 28);
-    drawCapsule(ctx, nameX, rankRowY, chipWidth, 30, rankPalette.badge, chipLabel, {
+    ctx.font = `800 26px ${IMAGE_HEADING_FONT}`;
+    const chipWidth = Math.max(70, Math.round(ctx.measureText(chipLabel).width) + 36);
+    drawCapsule(ctx, nameX, rankRowY, chipWidth, 44, rankPalette.badge, chipLabel, {
       color: '#08111f',
-      fontSize: 15,
+      fontSize: 26,
       weight: 800,
       stroke: 'rgba(255,255,255,0.22)',
     });
-    const rankText = `hely a ${formatNumber(liveContext.totalInviters)} meghívó tag közül`;
-    ctx.font = `600 15px ${IMAGE_FONT}`;
+    const rankText = `hely a ${formatNumber(liveContext.totalInviters)} meghívó közül`;
+    ctx.font = `600 26px ${IMAGE_FONT}`;
     ctx.fillStyle = IMAGE_MUTED;
-    const rankTextX = nameX + chipWidth + 12;
-    ctx.fillText(truncateToWidth(ctx, rankText, nameMaxWidth - chipWidth - 12), rankTextX, rankRowMidY);
+    const rankTextX = nameX + chipWidth + 14;
+    ctx.fillText(truncateToWidth(ctx, rankText, nameMaxWidth - chipWidth - 14), rankTextX, rankRowMidY);
   } else {
-    ctx.font = `600 15px ${IMAGE_FONT}`;
+    ctx.font = `600 26px ${IMAGE_FONT}`;
     ctx.fillStyle = IMAGE_MUTED;
     let note = 'A rangsor most nem érhető el';
     if (liveContext) {
@@ -366,13 +336,13 @@ async function renderInviteCard({
   const netCenterX = dividerX + netBlockWidth / 2;
   const netText = formatNumber(net);
   const netFit = fitTextToWidth(ctx, netText, {
-    maxWidth: netBlockWidth - 44,
-    baseSize: 62,
-    minSize: 34,
+    maxWidth: netBlockWidth - 48,
+    baseSize: 88,
+    minSize: 48,
     weight: 800,
     fontFamily: IMAGE_HEADING_FONT,
   });
-  drawGlowText(ctx, netText, netCenterX, heroTop + 70, {
+  drawGlowText(ctx, netText, netCenterX, heroTop + 92, {
     font: netFit.font,
     fillStyle: NET_COLOR,
     shadowColor: 'rgba(6, 10, 26, 0.55)',
@@ -386,10 +356,10 @@ async function renderInviteCard({
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 13px ${IMAGE_FONT}`;
-  ctx.letterSpacing = '1.5px';
+  ctx.font = `700 22px ${IMAGE_FONT}`;
+  ctx.letterSpacing = '2px';
   ctx.fillStyle = IMAGE_MUTED;
-  ctx.fillText('NETTÓ MEGHÍVÁS', netCenterX, heroTop + 118);
+  ctx.fillText('NETTÓ MEGHÍVÁS', netCenterX, heroTop + 158);
   ctx.restore();
 
   cursorY += HERO_HEIGHT + SECTION_GAP;
@@ -434,28 +404,28 @@ async function renderInviteCard({
 
   // --- Megtartás: a meghívottak hány százaléka maradt a szerveren ---
   fillRoundedRect(ctx, contentX, cursorY, contentWidth, RETENTION_HEIGHT, 18, 'rgba(12, 21, 38, 0.66)', 'rgba(180, 210, 255, 0.10)');
-  const retentionInnerX = contentX + 22;
-  const retentionInnerWidth = contentWidth - 44;
+  const retentionInnerX = contentX + 24;
+  const retentionInnerWidth = contentWidth - 48;
   const retentionRatio = joins > 0 ? Math.max(0, Math.min(1, net / joins)) : null;
 
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.font = `700 14px ${IMAGE_FONT}`;
+  ctx.font = `700 26px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
   ctx.fillText(
     retentionRatio === null ? 'Még nem érkezett tag a meghívóival' : 'Bent maradt a meghívottak közül',
     retentionInnerX,
-    cursorY + 22,
+    cursorY + 34,
   );
   ctx.textAlign = 'right';
-  ctx.font = `800 16px ${IMAGE_HEADING_FONT}`;
+  ctx.font = `800 30px ${IMAGE_HEADING_FONT}`;
   ctx.fillStyle = retentionRatio === null ? IMAGE_MUTED : '#86efac';
-  ctx.fillText(retentionRatio === null ? '—' : formatPercent(retentionRatio), retentionInnerX + retentionInnerWidth, cursorY + 22);
+  ctx.fillText(retentionRatio === null ? '—' : formatPercent(retentionRatio), retentionInnerX + retentionInnerWidth, cursorY + 34);
   ctx.restore();
 
-  const barY = cursorY + 38;
-  const barHeight = 10;
+  const barY = cursorY + 62;
+  const barHeight = 16;
   fillRoundedRect(
     ctx,
     retentionInnerX,
@@ -556,8 +526,6 @@ module.exports = {
     try {
       const imageBuffer = await withTimeout(
         () => renderInviteCard({
-          guildName: guild.name,
-          guildIconUrl,
           targetName,
           targetAvatarUrl,
           targetUserId: targetUser.id,
@@ -566,7 +534,6 @@ module.exports = {
           leaves,
           net,
           liveContext,
-          generatedAtText: formatGeneratedAt(new Date()),
         }),
         RENDER_TIMEOUT_MS,
         'Meghívó kártya render',

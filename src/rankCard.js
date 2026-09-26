@@ -42,36 +42,38 @@ const STATS_PANEL_X = AVATAR_CENTER_X + AVATAR_SIZE / 2 + 28 + 50;
 const RANK_CARD_AVATAR_VISUAL_SIZE = AVATAR_SIZE - 24;
 const SECTION_ICON_X = STATS_PANEL_X + 25;
 const SECTION_LEVEL_X = SECTION_ICON_X + ICON_SIZE + 16;
-const XP_LABEL_FONT_SIZE = 14;
+// A Discord ~55%-ra kicsinyíti a kártyát: 21 px a képen ≈ 11–12 px a képernyőn.
+const XP_LABEL_FONT_SIZE = 21;
+const LEVEL_FONT_SIZE = 28;
 const LEVEL_COLUMN_SAMPLE_TEXT = 'SZINT 88';
 const SECTION_VERTICAL_SHIFT = 10;
 const TEXT_ROW_OFFSET = -6;
 const TEXT_SECTION_Y = AVATAR_CENTER_Y - 40 + SECTION_VERTICAL_SHIFT + TEXT_ROW_OFFSET;
 const CHAT_ICON_Y_OFFSET = 5;
 const VOICE_SECTION_Y = AVATAR_CENTER_Y + 40 + SECTION_VERTICAL_SHIFT;
-const XP_LABEL_VERTICAL_OFFSET = 12;
+const XP_LABEL_VERTICAL_OFFSET = 17;
 const NAME_TOP_MARGIN = 20;
 const USERNAME_Y = CARD_PADDING + 63;
 const TOP_TRIM = Math.max(0, USERNAME_Y - NAME_TOP_MARGIN);
 const EXTRA_STATS_CHIP_SHRINK = 6;
 const EXTRA_STATS_CHIP_MIN_SPAN = Math.max(110, 190 - EXTRA_STATS_CHIP_SHRINK);
 const EXTRA_STATS_CHIP_MAX_SPAN = 320;
-const EXTRA_STATS_CHIP_BASE_BLOCK_SIZE = Math.max(16, 36 - EXTRA_STATS_CHIP_SHRINK);
+const EXTRA_STATS_CHIP_BASE_BLOCK_SIZE = 42;
 const EXTRA_STATS_CHIP_GROWTH = 1;
 const EXTRA_STATS_CHIP_BLOCK_SIZE = EXTRA_STATS_CHIP_BASE_BLOCK_SIZE + EXTRA_STATS_CHIP_GROWTH;
 const EXTRA_STATS_CHIP_RADIUS = EXTRA_STATS_CHIP_BLOCK_SIZE / 2;
-const EXTRA_STATS_CHIP_PADDING = Math.max(8, 18 - EXTRA_STATS_CHIP_SHRINK / 2);
-const EXTRA_STATS_LABEL_FONT_SIZE_BASE = Math.max(12, 16 - EXTRA_STATS_CHIP_SHRINK / 3);
-const EXTRA_STATS_VALUE_FONT_SIZE_BASE = Math.max(14, 20 - EXTRA_STATS_CHIP_SHRINK / 2);
+const EXTRA_STATS_CHIP_PADDING = 16;
+const EXTRA_STATS_LABEL_FONT_SIZE_BASE = 20;
+const EXTRA_STATS_VALUE_FONT_SIZE_BASE = 24;
 const EXTRA_STATS_CHIP_GAP = 16;
 const EXTRA_STATS_ADDITIONAL_OFFSET = 4;
 const MAX_USERNAME_CHARACTERS = 16;
 const EXTRA_LONG_USERNAME_THRESHOLD = 24;
 const LONG_USERNAME_MAX_WIDTH_REDUCTION = 80;
-const USERNAME_BASE_FONT_SIZE = 26;
+const USERNAME_BASE_FONT_SIZE = 32;
 const USERNAME_SAFE_MARGIN = 12;
-// Ez alatt a név olvashatatlan; inkább „…”-val csonkítunk.
-const USERNAME_MIN_SIZE_CLAMP = 16;
+// Ez alatt a név Discord-méretben (~55%) olvashatatlan; inkább „…”-val csonkítunk.
+const USERNAME_MIN_SIZE_CLAMP = 24;
 const USERNAME_MIN_SAFE_WIDTH = 180;
 const PRIMARY_FONT_STACK = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const HEADING_FONT_STACK = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
@@ -85,10 +87,6 @@ const EXTRA_STATS_ROWS = [
   {
     label: 'Beszédidő',
     valueKey: 'voiceSummary',
-  },
-  {
-    label: 'Csatlakozott',
-    valueKey: 'joinDate',
   },
 ];
 
@@ -3195,7 +3193,7 @@ function renderSection(ctx, section, layout) {
   const levelGap = layout.levelGap ?? 14;
   const levelText = `SZINT ${level}`;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = buildFont(700, 23);
+  ctx.font = buildFont(700, LEVEL_FONT_SIZE);
   const levelWidth = ctx.measureText(levelText).width;
   const levelX = levelConfig.x ?? (labelX + titleWidth + levelGap);
   const levelY = levelConfig.y ?? labelY;
@@ -3789,14 +3787,14 @@ async function generateRankCard({
     const profileBadgeLayout = LAYOUT.profileBadge ?? {};
     drawRankBadge(
       ctx,
-      `PROFIL SZINT: ${formatNumber(profileStats.level)}`,
+      `PROFIL: ${formatNumber(profileStats.level)}`,
       profileBadgeLayout.x ?? (CARD_INLINE_SIZE / 2),
       profileBadgeLayout.y ?? (USERNAME_Y + 64),
       {
-        fontSize: 14,
-        paddingX: 14,
-        paddingY: 6,
-        radius: 13,
+        fontSize: 20,
+        paddingX: 16,
+        paddingY: 7,
+        radius: 17,
         gradientColors: ['rgba(78, 168, 255, 0.88)', 'rgba(137, 106, 255, 0.92)'],
         borderColor: 'rgba(186, 223, 255, 0.34)',
         borderWidth: 1.2,
@@ -3850,7 +3848,7 @@ async function generateRankCard({
 
   // Közös szintoszlop: a két sáv egy vonalban kezdődik, akármilyen hosszú a „SZINT N” felirat.
   ctx.save();
-  ctx.font = buildFont(700, 23);
+  ctx.font = buildFont(700, LEVEL_FONT_SIZE);
   const levelColumnWidth = Math.max(
     ctx.measureText(LEVEL_COLUMN_SAMPLE_TEXT).width,
     ctx.measureText(`SZINT ${textStats.level}`).width,
@@ -4066,7 +4064,7 @@ async function generateCreditCard({
     const fit = fitTextToWidth(value, {
       maxWidth: valueMaxWidth,
       baseSize: valueSize,
-      minSize: 15,
+      minSize: 22,
       weight: 800,
       stack: HEADING_FONT_STACK,
     });
@@ -4074,9 +4072,17 @@ async function generateCreditCard({
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = buildFont(600, 15, PRIMARY_FONT_STACK);
-    ctx.fillStyle = 'rgba(215, 232, 255, 0.82)';
-    ctx.fillText(label, labelX, labelY);
+    // A felirat a csempe szélességéhez igazodik (hosszabb címkénél kicsit kisebb betű, végül „…”).
+    const labelFit = fitTextToWidth(label, {
+      maxWidth: valueMaxWidth,
+      baseSize: 22,
+      minSize: 18,
+      weight: 600,
+      stack: PRIMARY_FONT_STACK,
+    });
+    ctx.font = buildFont(600, labelFit.fontSize, PRIMARY_FONT_STACK);
+    ctx.fillStyle = 'rgba(215, 232, 255, 0.86)';
+    ctx.fillText(labelFit.text, labelX, labelY);
 
     ctx.font = buildFont(800, fit.fontSize, HEADING_FONT_STACK);
     drawGlowText(ctx, fit.text, valueX, y + height - 26, {
@@ -4197,15 +4203,15 @@ async function generateCreditCard({
   ctx.restore();
 
   drawRankBadge(ctx, `SZINT ${formatNumber(profileLevel)}`, nameX, leftCardY + 40 + textBlockOffsetY, {
-    fontSize: 16,
-    paddingX: 12,
+    fontSize: 20,
+    paddingX: 14,
     paddingY: 7,
-    radius: 12,
+    radius: 15,
     gradientColors: ['rgba(120, 210, 255, 0.85)', 'rgba(160, 120, 255, 0.9)'],
   });
 
   // Felirat fent, összeg alatta, köztük és alul is rendes térköz (korábban szinte összeértek).
-  const balanceLabelY = balancePanelY + 11;
+  const balanceLabelY = balancePanelY + 7;
   const balanceText = `${formatNumber(Math.round(Number(balance) || 0))} kredit`;
   const fittedBalance = fitTextToWidth(balanceText, {
     maxWidth: balancePanelWidth - 42,
@@ -4215,7 +4221,7 @@ async function generateCreditCard({
     stack: HEADING_FONT_STACK,
   });
   ctx.save();
-  ctx.font = buildFont(700, 15, PRIMARY_FONT_STACK);
+  ctx.font = buildFont(700, 21, PRIMARY_FONT_STACK);
   ctx.fillStyle = 'rgba(235, 248, 255, 0.98)';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
@@ -4231,7 +4237,7 @@ async function generateCreditCard({
   });
   ctx.font = buildFont(800, fittedBalance.fontSize, HEADING_FONT_STACK);
   ctx.textBaseline = 'middle';
-  drawGlowText(ctx, fittedBalance.text, balancePanelX + 18, balancePanelY + 46, {
+  drawGlowText(ctx, fittedBalance.text, balancePanelX + 18, balancePanelY + 49, {
     fillStyle: 'rgba(255, 255, 255, 0.98)',
     shadowColor: 'rgba(6, 10, 26, 0.7)',
     shadowOffsetX: 1,

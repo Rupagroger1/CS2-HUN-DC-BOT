@@ -113,14 +113,14 @@ function toCardEntries(entries) {
     userId: entry.userId,
     name: entry.compactName ?? entry.displayName,
     avatarUrl: entry.avatarUrl,
-    subText: `${formatNumber(entry.joins)} belépés · ${formatNumber(entry.leaves)} kilépés`,
+    // A kártyán csak a lényeg fér el olvashatóan; a belépés/kilépés bontás a /invites kártyán látszik.
+    subText: `${formatNumber(Math.max(0, entry.joins - entry.leaves))} maradt`,
     valueText: formatNumber(entry.uses),
-    valueLabel: `kódhasználat · ${formatNumber(entry.inviteCount)} kód`,
   }));
 }
 
 async function buildPage({
-  entries, page, guildName, guildIconUrl,
+  entries, page,
 }) {
   const embedFallback = buildEmbedPage({ entries, page });
   const safePage = embedFallback.page;
@@ -132,8 +132,7 @@ async function buildPage({
     const imageBuffer = await withTimeout(
       () => renderRankedListCard({
         title: 'Meghívó toplista',
-        subtitle: [guildName, `${formatNumber(entries.length)} meghívó tag`].filter(Boolean).join(' · '),
-        iconUrl: guildIconUrl,
+        unitLabel: 'kódhasználat',
         pillLabel: `Oldal ${formatNumber(safePage)}/${formatNumber(totalPages)}`,
         entries: toCardEntries(slice),
       }),
@@ -243,12 +242,10 @@ module.exports = {
       return;
     }
 
-    const guildName = interaction.guild.name;
-    const guildIconUrl = interaction.guild.iconURL({ extension: 'png', forceStatic: true, size: 128 });
     let page = Math.max(1, interaction.options.getInteger('oldal') ?? 1);
 
     const initial = await buildPage({
-      entries, page, guildName, guildIconUrl,
+      entries, page,
     });
     page = initial.page;
 
@@ -282,7 +279,7 @@ module.exports = {
         await button.deferUpdate().catch(() => {});
 
         const nextPage = await buildPage({
-          entries, page, guildName, guildIconUrl,
+          entries, page,
         });
         page = nextPage.page;
 

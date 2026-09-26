@@ -266,7 +266,12 @@ async function loadAvatarImage(url, timeoutMs = 10000) {
   const promise = fetchImage(url, timeoutMs)
     .catch(() => null)
     .then((image) => {
-      avatarCache.set(url, image);
+      // Sikertelen letöltést nem jegyzünk meg, különben egy átmeneti hiba után a kép sosem jelenne meg.
+      if (image) {
+        avatarCache.set(url, image);
+      } else {
+        avatarCache.delete(url);
+      }
       return image;
     });
 
@@ -362,78 +367,6 @@ function drawAvatar(ctx, x, y, size, image, fallbackLabel, seed) {
     ctx.fillText(getInitials(fallbackLabel), x + radius, y + radius + 1);
     ctx.restore();
   }
-}
-
-// Közös kártyafejléc (/invites, /invites-top): kerek szerver-ikon, cím, alatta egyszer a szerver
-// neve. Visszaadja, meddig ér a szöveg bal oldali blokkja, hogy a hívó jobbra mellé rajzolhasson.
-async function drawBrandHeader(ctx, {
-  x,
-  midY,
-  iconUrl = null,
-  iconImage = null,
-  title,
-  subtitle = null,
-  titleSize = 24,
-  iconSize = 44,
-  maxTextWidth = Number.POSITIVE_INFINITY,
-}) {
-  let textX = x;
-  const icon = iconImage ?? (iconUrl ? await loadAvatarImage(iconUrl) : null);
-  if (icon) {
-    const iconCenterX = x + iconSize / 2;
-    ctx.save();
-    ctx.shadowColor = 'rgba(5, 10, 20, 0.5)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 3;
-    drawCirclePath(ctx, iconCenterX, midY, iconSize / 2);
-    ctx.fillStyle = '#0f1b30';
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    drawCirclePath(ctx, iconCenterX, midY, iconSize / 2);
-    ctx.clip();
-    ctx.drawImage(icon, x, midY - iconSize / 2, iconSize, iconSize);
-    ctx.restore();
-    ctx.save();
-    drawCirclePath(ctx, iconCenterX, midY, iconSize / 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
-    textX += iconSize + 14;
-  }
-
-  const titleFont = `800 ${titleSize}px ${IMAGE_HEADING_FONT}`;
-  const subtitleSize = Math.round(titleSize * 0.6);
-  const subtitleFont = `600 ${subtitleSize}px ${IMAGE_FONT}`;
-  const titleY = subtitle ? midY - Math.round(titleSize * 0.46) : midY;
-  const titleText = truncateToWidth(ctx, title, maxTextWidth, { font: titleFont });
-  drawGlowText(ctx, titleText, textX, titleY, {
-    font: titleFont,
-    fillStyle: IMAGE_TEXT,
-    shadowColor: 'rgba(6, 10, 26, 0.6)',
-    shadowOffsetX: 1,
-    shadowOffsetY: 2,
-    glowColor: 'rgba(120, 210, 255, 0.16)',
-    glowBlur: 2,
-    baseline: 'middle',
-  });
-  ctx.font = titleFont;
-  let textRight = textX + ctx.measureText(titleText).width;
-
-  if (subtitle) {
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = subtitleFont;
-    ctx.fillStyle = IMAGE_MUTED;
-    const subtitleText = truncateToWidth(ctx, subtitle, maxTextWidth);
-    ctx.fillText(subtitleText, textX, midY + Math.round(titleSize * 0.62));
-    textRight = Math.max(textRight, textX + ctx.measureText(subtitleText).width);
-    ctx.restore();
-  }
-
-  return { textX, textRight };
 }
 
 function drawAmbientBackground(ctx, width, height) {
@@ -538,18 +471,23 @@ function getRankPalette(rank) {
 }
 
 // --- Közös rangsor-kártya (toplista, kredit rangsor, heti XP, meghívó toplista) ---------------
+// A Discord a képet kb. 550 px szélesre kicsinyíti, ezért a kártya 1100 px széles (pontosan fele),
+// legfeljebb ~700 px magas, és minden felirat legalább 22 px-es (a képernyőn ~11 px).
 
-const LIST_IMAGE_WIDTH = 1280;
-const LIST_PADDING = 24;
+const LIST_IMAGE_WIDTH = 1100;
+const LIST_PADDING = 28;
 const LIST_OUTER_RADIUS = 26;
-const LIST_HEADER_HEIGHT = 64;
-const LIST_HEADER_GAP = 18;
-const LIST_ROW_HEIGHT = 96;
+const LIST_HEADER_HEIGHT = 84;
+const LIST_HEADER_GAP = 16;
+const LIST_ROW_HEIGHT = 98;
 const LIST_ROW_GAP = 12;
 const LIST_COLUMN_GAP = 18;
 const LIST_ROW_RADIUS = 20;
-const LIST_EMPTY_HEIGHT = 150;
-const RANK_CHIP_FONT = `800 17px ${IMAGE_HEADING_FONT}`;
+const LIST_EMPTY_HEIGHT = 220;
+const LIST_AVATAR_SIZE = 60;
+const RANK_CHIP_FONT = `800 26px ${IMAGE_HEADING_FONT}`;
+const HEADER_PILL_FONT = `700 24px ${IMAGE_FONT}`;
+const HEADER_PILL_HEIGHT = 46;
 
 // A számokat millió felett rövidítjük („355,8 Mrd”), különben egy sorba nem férnek ki olvashatóan.
 const COMPACT_NUMBER_FORMAT = new Intl.NumberFormat('hu-HU', { notation: 'compact', maximumFractionDigits: 1 });
@@ -564,16 +502,16 @@ function formatCompactNumber(value) {
 function measureRankChipWidth(ctx, ranks) {
   ctx.font = RANK_CHIP_FONT;
   const widest = Math.max(0, ...ranks.map((rank) => ctx.measureText(`#${rank}`).width));
-  return Math.max(58, Math.round(widest) + 26);
+  return Math.max(64, Math.round(widest) + 26);
 }
 
 function drawRankChip(ctx, x, midY, rank, podiumPalette, width) {
   const label = `#${rank}`;
-  const height = 36;
+  const height = 42;
   if (podiumPalette) {
     drawCapsule(ctx, x, midY - height / 2, width, height, podiumPalette.badge, label, {
       color: '#08111f',
-      fontSize: 17,
+      fontSize: 26,
       weight: 800,
       stroke: 'rgba(255,255,255,0.22)',
     });
@@ -586,7 +524,7 @@ function drawRankChip(ctx, x, midY, rank, podiumPalette, width) {
   ctx.fillStyle = '#cfe0ff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + width / 2, midY + 0.5);
+  ctx.fillText(label, x + width / 2, midY + 1);
   ctx.restore();
 }
 
@@ -594,8 +532,8 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   const podiumPalette = entry.rank <= 3 ? getRankPalette(entry.rank) : null;
   const midY = y + LIST_ROW_HEIGHT / 2;
   const hasSub = Boolean(entry.subText);
-  const topLineY = hasSub ? y + 37 : midY;
-  const bottomLineY = y + 65;
+  const topLineY = hasSub ? y + 36 : midY;
+  const bottomLineY = y + 70;
 
   ctx.save();
   ctx.shadowColor = 'rgba(6, 10, 26, 0.22)';
@@ -629,18 +567,18 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
     ctx.save();
     drawRoundedRect(ctx, x + 0.75, y + 0.75, width - 1.5, LIST_ROW_HEIGHT - 1.5, LIST_ROW_RADIUS);
     ctx.strokeStyle = rowStroke;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
   }
 
-  const chipX = x + 20;
+  const chipX = x + 16;
   drawRankChip(ctx, chipX, midY, entry.rank, podiumPalette, chipWidth);
 
   // Avatar: a vásárolt fény mögé, a keret/korona elé kerül; keret nélkül a dobogósok érem-gyűrűt kapnak.
-  const avatarSize = 56;
+  const avatarSize = LIST_AVATAR_SIZE;
   const avatarRadius = avatarSize / 2;
-  const avatarX = chipX + chipWidth + 18;
+  const avatarX = chipX + chipWidth + 14;
   const avatarY = midY - avatarRadius;
   const avatarCenterX = avatarX + avatarRadius;
   const decorations = entry.decorations ?? null;
@@ -654,9 +592,9 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
     ring.addColorStop(0, podiumPalette.badge[0]);
     ring.addColorStop(1, podiumPalette.badge[1]);
     ctx.save();
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.strokeStyle = ring;
-    drawCirclePath(ctx, avatarCenterX, midY, avatarRadius + 3.5);
+    drawCirclePath(ctx, avatarCenterX, midY, avatarRadius + 4);
     ctx.stroke();
     ctx.restore();
   }
@@ -664,16 +602,16 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
     require('../rankCard').drawAvatarDecorations(ctx, avatarCenterX, midY, avatarRadius, decorations, 'front');
   }
 
-  // Jobb oldali blokk: a rangsor alapja nagyban, alatta kis címkével, hogy mit jelent.
-  const rightX = x + width - 24;
-  const valueFont = `800 24px ${IMAGE_HEADING_FONT}`;
-  const labelFont = `600 13px ${IMAGE_FONT}`;
+  // Jobb oldali érték nagyban; ha van soronként eltérő címke, alatta kisebben.
+  const rightX = x + width - 18;
+  const valueFont = `800 32px ${IMAGE_HEADING_FONT}`;
+  const labelFont = `600 22px ${IMAGE_FONT}`;
   ctx.font = valueFont;
   const valueWidth = ctx.measureText(entry.valueText).width;
   ctx.font = labelFont;
   const labelWidth = entry.valueLabel ? ctx.measureText(entry.valueLabel).width : 0;
   const rightBlockWidth = Math.max(valueWidth, labelWidth);
-  const valueY = entry.valueLabel ? y + 37 : midY;
+  const valueY = entry.valueLabel ? y + 36 : midY;
 
   drawGlowText(ctx, entry.valueText, rightX, valueY, {
     font: valueFont,
@@ -695,12 +633,12 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   }
 
   // Név és alcím: annyi helyet kapnak, amennyi a jobb blokk előtt marad; előbb kisebb betű, aztán „…”.
-  const textX = avatarX + avatarSize + 18;
-  const textMaxWidth = Math.max(80, rightX - rightBlockWidth - 24 - textX);
+  const textX = avatarX + avatarSize + 14;
+  const textMaxWidth = Math.max(80, rightX - rightBlockWidth - 16 - textX);
   const nameFit = fitTextToWidth(ctx, entry.name, {
     maxWidth: textMaxWidth,
-    baseSize: 22,
-    minSize: 18,
+    baseSize: 30,
+    minSize: 25,
     weight: 800,
     fontFamily: IMAGE_NAME_FONT,
   });
@@ -711,15 +649,13 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
     shadowColor: 'rgba(6, 10, 26, 0.42)',
     shadowOffsetX: 0.8,
     shadowOffsetY: 1.5,
-    glowColor: 'rgba(120, 210, 255, 0.12)',
-    glowBlur: 1.5,
     align: 'left',
     baseline: 'middle',
   });
 
   if (hasSub) {
     ctx.save();
-    ctx.font = `600 14px ${IMAGE_FONT}`;
+    ctx.font = `600 22px ${IMAGE_FONT}`;
     ctx.fillStyle = IMAGE_MUTED;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -728,14 +664,63 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   }
 }
 
-// Egységes rangsor-kártya: fejléc (szerver-ikon, cím, alcím, jobbra címke) + két oszlopos sorlista
-// (4 bejegyzésig egy oszlop). Bejegyzés: { rank, userId, name, avatarUrl, avatarImage?, decorations?,
-// subText?, valueText, valueLabel?, valueColor? }. Üres listánál az emptyText jelenik meg.
+function drawHeaderPill(ctx, label, x, midY, align = 'left') {
+  ctx.save();
+  ctx.font = HEADER_PILL_FONT;
+  const width = Math.round(ctx.measureText(label).width) + 36;
+  const pillX = align === 'right' ? x - width : x;
+  fillRoundedRect(ctx, pillX, midY - HEADER_PILL_HEIGHT / 2, width, HEADER_PILL_HEIGHT, HEADER_PILL_HEIGHT / 2, 'rgba(12, 21, 38, 0.66)', 'rgba(180, 210, 255, 0.22)');
+  ctx.fillStyle = IMAGE_TEXT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, pillX + width / 2, midY + 1);
+  ctx.restore();
+  return { x: pillX, width };
+}
+
+// Közös kártyafejléc: középen nagy cím, balra és jobbra egy-egy opcionális címke. A cím kisebb betűre
+// vált (majd „…”), ha a címkék mellett nem férne el.
+function drawCardHeader(ctx, {
+  title,
+  leftLabel = null,
+  rightLabel = null,
+  contentX,
+  contentWidth,
+  midY,
+  baseSize = 52,
+  minSize = 36,
+}) {
+  const contentRight = contentX + contentWidth;
+  const left = leftLabel ? drawHeaderPill(ctx, leftLabel, contentX, midY, 'left') : { width: 0 };
+  const right = rightLabel ? drawHeaderPill(ctx, rightLabel, contentRight, midY, 'right') : { width: 0 };
+  const sideSpace = Math.max(left.width, right.width) + 20;
+  const maxWidth = contentWidth - sideSpace * 2;
+  const titleFit = fitTextToWidth(ctx, title, {
+    maxWidth,
+    baseSize,
+    minSize,
+    weight: 800,
+    fontFamily: IMAGE_HEADING_FONT,
+  });
+  drawGlowText(ctx, truncateToWidth(ctx, title, maxWidth, { font: titleFit.font }), contentX + contentWidth / 2, midY + 2, {
+    font: titleFit.font,
+    fillStyle: IMAGE_TEXT,
+    shadowColor: 'rgba(6, 10, 26, 0.6)',
+    shadowOffsetX: 1,
+    shadowOffsetY: 3,
+    glowColor: 'rgba(120, 210, 255, 0.16)',
+    glowBlur: 2,
+    align: 'center',
+    baseline: 'middle',
+  });
+}
+
+// Egységes rangsor-kártya: középen nagy cím, balra a mérték (pl. „profil XP”), jobbra az oldalszám,
+// alatta két oszlopos sorlista (4 bejegyzésig egy oszlop). Bejegyzés: { rank, userId, name, avatarUrl,
+// avatarImage?, decorations?, subText?, valueText, valueLabel?, valueColor? }.
 async function renderRankedListCard({
   title,
-  subtitle = null,
-  iconUrl = null,
-  iconImage = null,
+  unitLabel = null,
   pillLabel = null,
   entries = [],
   emptyText = 'Még nincs megjeleníthető adat.',
@@ -762,41 +747,21 @@ async function renderRankedListCard({
   ctx.clip();
 
   drawAmbientBackground(ctx, LIST_IMAGE_WIDTH, imageHeight);
-  const ambientSpot = ctx.createRadialGradient(LIST_IMAGE_WIDTH * 0.22, imageHeight * 0.12, 30, LIST_IMAGE_WIDTH * 0.22, imageHeight * 0.12, 260);
+  const ambientSpot = ctx.createRadialGradient(LIST_IMAGE_WIDTH / 2, 40, 30, LIST_IMAGE_WIDTH / 2, 40, 360);
   ambientSpot.addColorStop(0, 'rgba(111, 216, 255, 0.10)');
   ambientSpot.addColorStop(1, 'rgba(111, 216, 255, 0)');
   ctx.fillStyle = ambientSpot;
   ctx.fillRect(0, 0, LIST_IMAGE_WIDTH, imageHeight);
 
-  // --- Fejléc ---
+  // --- Fejléc: balra mérték, középen cím, jobbra oldalszám ---
   const headerMidY = LIST_PADDING + LIST_HEADER_HEIGHT / 2;
-  const pillFont = `700 16px ${IMAGE_FONT}`;
-  const pillHeight = 38;
-  let pillX = contentRight;
-  if (pillLabel) {
-    ctx.font = pillFont;
-    const pillWidth = Math.round(ctx.measureText(pillLabel).width) + 36;
-    pillX = contentRight - pillWidth;
-    fillRoundedRect(ctx, pillX, headerMidY - pillHeight / 2, pillWidth, pillHeight, pillHeight / 2, 'rgba(12, 21, 38, 0.66)', 'rgba(180, 210, 255, 0.20)');
-    ctx.save();
-    ctx.font = pillFont;
-    ctx.fillStyle = IMAGE_TEXT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pillLabel, pillX + pillWidth / 2, headerMidY + 0.5);
-    ctx.restore();
-  }
-
-  await drawBrandHeader(ctx, {
-    x: contentX,
-    midY: headerMidY,
-    iconUrl,
-    iconImage,
+  drawCardHeader(ctx, {
     title,
-    subtitle,
-    titleSize: 30,
-    iconSize: 56,
-    maxTextWidth: pillX - contentX - 70 - 24,
+    leftLabel: unitLabel,
+    rightLabel: pillLabel,
+    contentX,
+    contentWidth,
+    midY: headerMidY,
   });
 
   const listTop = LIST_PADDING + LIST_HEADER_HEIGHT + LIST_HEADER_GAP;
@@ -809,18 +774,18 @@ async function renderRankedListCard({
     const emptyMid = listTop + LIST_EMPTY_HEIGHT / 2;
     const emptyFit = fitTextToWidth(ctx, emptyText, {
       maxWidth: contentWidth - 80,
-      baseSize: 24,
-      minSize: 16,
+      baseSize: 34,
+      minSize: 26,
       weight: 800,
       fontFamily: IMAGE_HEADING_FONT,
     });
     ctx.font = emptyFit.font;
     ctx.fillStyle = IMAGE_TEXT;
-    ctx.fillText(truncateToWidth(ctx, emptyText, contentWidth - 80), contentX + contentWidth / 2, emptyHint ? emptyMid - 14 : emptyMid);
+    ctx.fillText(truncateToWidth(ctx, emptyText, contentWidth - 80), contentX + contentWidth / 2, emptyHint ? emptyMid - 22 : emptyMid);
     if (emptyHint) {
-      ctx.font = `600 15px ${IMAGE_FONT}`;
+      ctx.font = `600 24px ${IMAGE_FONT}`;
       ctx.fillStyle = IMAGE_MUTED;
-      ctx.fillText(truncateToWidth(ctx, emptyHint, contentWidth - 80), contentX + contentWidth / 2, emptyMid + 20);
+      ctx.fillText(truncateToWidth(ctx, emptyHint, contentWidth - 80), contentX + contentWidth / 2, emptyMid + 28);
     }
     ctx.restore();
     ctx.restore();
@@ -876,8 +841,8 @@ module.exports = {
   loadAvatarImage,
   drawCapsule,
   drawAvatar,
-  drawBrandHeader,
   drawAmbientBackground,
+  drawCardHeader,
   renderRankedListCard,
   formatCompactNumber,
   getAvatarPalette,

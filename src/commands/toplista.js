@@ -119,7 +119,6 @@ function toCardEntry(entry) {
     },
     subText: `${formatNumber(entry.profileLevel)}. szint`,
     valueText: formatCompactNumber(entry.profileXP),
-    valueLabel: 'profil XP',
   };
 }
 
@@ -151,8 +150,7 @@ async function buildPage(interaction, requestedPage) {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
           title: 'Toplista',
-          subtitle: [guild.name, 'profil XP rangsor'].filter(Boolean).join(' · '),
-          iconUrl: guild.iconURL({ extension: 'png', forceStatic: true, size: 128 }),
+          unitLabel: 'profil XP',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),
