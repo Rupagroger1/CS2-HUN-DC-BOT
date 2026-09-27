@@ -40,7 +40,7 @@ const VIEW_CATALOG = 'catalog';
 const VIEW_DETAILS = 'details';
 const DEFAULT_OPTION_VALUE = '__default__';
 const COLLECTOR_TIMEOUT_MS = 4 * 60 * 1000;
-const SHOP_COLOR = 0x0f172a;
+const SHOP_COLOR = 0xde9b35;
 const PREVIEW_FILENAME = 'shop-preview.png';
 
 const CATEGORIES = [
@@ -140,11 +140,10 @@ function buildCategoryNavRow(sessionId) {
 function buildHomeEmbed(guild, balance, notice) {
   return new EmbedBuilder()
     .setColor(SHOP_COLOR)
-    .setAuthor(buildGuildHeader(guild))
-    .setTitle('🛒 CS2 HUN Bolt')
-    .setDescription('Válassz kategóriát. Kreditet a /napi paranccsal és aktivitással (üzenet, hangcsatorna) gyűjthetsz.')
+    .setTitle('CS2 HUN Bolt')
+    .setDescription('Válassz kategóriát. Kreditet a /napi paranccsal és aktivitással gyűjthetsz.')
     .addFields(
-      { name: 'Egyenleged', value: `**${formatNumber(balance)}**\nkredit`, inline: false },
+      { name: 'Egyenleged', value: `**${formatNumber(balance)}**`, inline: false },
       ...CATEGORIES.map((category) => ({
         name: `${category.emoji} ${category.label}`,
         value: category.blurb,
@@ -186,7 +185,7 @@ function buildThemesCatalogEmbed(guild, themeShopState, notice) {
     .setTitle('🎨 Rangkártya témák')
     .setDescription('Válassz egyedi hátteret a /rank és a /kredit kártyádhoz. A megvett témák megmaradnak – bármikor ingyen válthatsz köztük.')
     .addFields(
-      { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**`, inline: true },
       { name: 'Jelenlegi téma', value: equippedEntry ? `${equippedEntry.emoji} ${equippedEntry.name}` : 'Alapértelmezett', inline: true },
       ...buildNoticeField(notice),
     )
@@ -207,8 +206,8 @@ function buildThemesDetailsEmbed(guild, themeShopState, entry, notice) {
     .setTitle(`${entry.emoji} ${entry.name}`)
     .addFields(
       { name: 'Tier', value: `${entry.emoji} ${entry.tierLabel}`, inline: true },
-      { name: 'Ár', value: `**${formatNumber(entry.price)}**\nkredit`, inline: true },
-      { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Ár', value: `**${formatNumber(entry.price)}**`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**`, inline: true },
       { name: 'Állapot', value: statusText, inline: false },
       ...buildNoticeField(notice),
     )
@@ -303,7 +302,7 @@ function buildEffectsCatalogEmbed(guild, effectShopState, notice) {
     .setTitle('⚡ Boosterek & felszerelés')
     .setDescription('Ideiglenes hatások: XP- és kreditgyorsítók, illetve /rablás elleni/érdekű felszerelés. Újravásárlás felülírja a még aktív hatást, nem halmozódik.')
     .addFields(
-      { name: 'Egyenleged', value: `**${formatNumber(effectShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(effectShopState.balance)}**`, inline: true },
       { name: 'Aktív hatásaid', value: activeLines.length ? activeLines.join('\n') : 'Nincs aktív hatásod.', inline: false },
       ...buildNoticeField(notice),
     );
@@ -323,8 +322,8 @@ function buildEffectsDetailsEmbed(guild, effectShopState, entry, notice) {
     .addFields(
       { name: 'Hatás', value: describeEffectMagnitude(entry), inline: true },
       { name: 'Időtartam', value: formatEffectDuration(entry.durationMs), inline: true },
-      { name: 'Ár', value: `**${formatNumber(entry.price)}**\nkredit`, inline: true },
-      { name: 'Egyenleged', value: `**${formatNumber(effectShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Ár', value: `**${formatNumber(entry.price)}**`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(effectShopState.balance)}**`, inline: true },
       { name: 'Állapot', value: statusText, inline: false },
       ...buildNoticeField(notice),
     );
@@ -388,7 +387,7 @@ function buildAvatarCatalogEmbed(guild, avatarShopState, notice) {
     .setTitle('🖼️ Avatar-díszek')
     .setDescription('Keret, fény és korona az avatárod köré a /rank és a /toplista kártyáján – mindhárom egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
     .addFields(
-      { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**`, inline: true },
       {
         name: 'Felszerelve',
         value: [
@@ -417,8 +416,8 @@ function buildAvatarDetailsEmbed(guild, avatarShopState, entry, notice) {
     .setTitle(`${AVATAR_SLOT_EMOJI[entry.slot]} ${entry.name}`)
     .addFields(
       { name: 'Kategória', value: `${AVATAR_SLOT_EMOJI[entry.slot]} ${entry.slotLabel}`, inline: true },
-      { name: 'Ár', value: `**${formatNumber(entry.price)}**\nkredit`, inline: true },
-      { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**\nkredit`, inline: true },
+      { name: 'Ár', value: `**${formatNumber(entry.price)}**`, inline: true },
+      { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**`, inline: true },
       { name: 'Állapot', value: statusText, inline: false },
       ...buildNoticeField(notice),
     )

@@ -80,7 +80,7 @@ function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rank
   const reward = rewardText(levelUpReward, rewardGranted);
   if (reward) parts.push(reward);
   if (rankPosition) parts.push(`#${rankPosition} a toplistán`);
-  if (newLevelRole) parts.push(`új rang: <@&${newLevelRole.id}>`);
+  if (newLevelRole) parts.push(`új rang: <@&${newLevelRole.role.id}> ${newLevelRole.level}`);
   return {
     content: parts.join(' · '),
     allowedMentions: { users: [userId], roles: [], parse: [] },
@@ -139,7 +139,8 @@ async function buildCardMessage({
 
   const lines = [milestone ? `🏆 Gratulálunk, <@${user.id}>!` : `🎉 <@${user.id}> szintet lépett!`];
   if (newLevelRole) {
-    lines.push(`Új rangod: <@&${newLevelRole.id}>`);
+    // Minden SZINT-rang neve „SZINT”, a szintet az ikon mutatja, az említés viszont ikon nélkül jelenik meg.
+    lines.push(`Új rangod: <@&${newLevelRole.role.id}> ${newLevelRole.level}`);
   }
   if (levelUpReward > 0 && !rewardGranted) {
     lines.push(rewardText(levelUpReward, false));

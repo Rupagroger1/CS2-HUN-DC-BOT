@@ -1,6 +1,7 @@
-// SZINT-rangok: a profilszint alapján minden tag a legmagasabb elért „SZINT N” rangot viseli (a szerveren
+// SZINT-rangok: a profilszint alapján minden tag a legmagasabb elért SZINT-rangot viseli (a szerveren
 // 5-ösével vannak), a korábbiakat elveszíti. A rangokat az adminok hozzák létre és színezik; jogot nem adnak,
-// csak a név színét. A bot név szerint ismeri fel őket, így átsorolás vagy újraszínezés után sincs teendő.
+// csak a név színét. 2026-09-27 óta mindegyik neve egyszerűen „SZINT”, a szintet a rangikon mutatja, ezért a
+// bot rang-ID alapján ismeri fel őket (LEVEL_ROLE_IDS); egy új, „SZINT N” nevű rangot név alapján is felismer.
 //
 // Mikor igazodik a rang:
 // - szintlépéskor (levelUpNotification), a mérföldkő-kártya ki is írja az új rangot;
@@ -12,20 +13,40 @@ const { getAllProfileProgress, getProfileLevel } = require('../leveling');
 const { ensureMemberDirectory } = require('./memberDirectory');
 const { isAssignableRole } = require('./selfRoles');
 
+const LEVEL_ROLE_IDS = new Map([
+  ['1553751563649155093', 5],
+  ['1553751702216249364', 10],
+  ['1553751620121133137', 15],
+  ['1553751785175257199', 20],
+  ['1553751874287566878', 25],
+  ['1553751911956746240', 30],
+  ['1553751951861096589', 35],
+  ['1553752627295289354', 40],
+  ['1553751831828766850', 45],
+  ['1553753477639831704', 50],
+]);
 const LEVEL_ROLE_NAME = /^SZINT\s+(\d{1,3})$/i;
 const AUDIT_REASON = 'Profilszint-rang';
 const SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-function isLevelRoleName(name) {
-  return LEVEL_ROLE_NAME.test(String(name ?? ''));
+function levelOfRole(role) {
+  if (!role) return null;
+  if (LEVEL_ROLE_IDS.has(role.id)) return LEVEL_ROLE_IDS.get(role.id);
+  const match = LEVEL_ROLE_NAME.exec(String(role.name ?? ''));
+  return match ? Number(match[1]) : null;
+}
+
+// A rangnapló szűrőjéhez: törölt rangnál is működik, ha az ID ismert.
+function isLevelRoleId(guild, roleId) {
+  return LEVEL_ROLE_IDS.has(roleId) || levelOfRole(guild?.roles?.cache?.get(roleId)) !== null;
 }
 
 // A kiosztható SZINT-rangok szint szerint növekvő sorrendben. Veszélyes jogú vagy a bot fölötti rangot nem
 // ad ki (ugyanaz a szűrő, mint a rangválasztónál).
 function getLevelRoles(guild) {
   return guild.roles.cache
-    .filter((role) => LEVEL_ROLE_NAME.test(role.name) && isAssignableRole(guild, role))
-    .map((role) => ({ level: Number(LEVEL_ROLE_NAME.exec(role.name)[1]), role }))
+    .filter((role) => levelOfRole(role) !== null && isAssignableRole(guild, role))
+    .map((role) => ({ level: levelOfRole(role), role }))
     .sort((a, b) => a.level - b.level);
 }
 
@@ -42,7 +63,8 @@ function isInSync(member, levelRoles, target) {
   return target ? held.length === 1 && held[0].role.id === target.role.id : held.length === 0;
 }
 
-// A tag SZINT-rangjainak igazítása. Visszaadja az újonnan felkerült rangot (vagy null-t).
+// A tag SZINT-rangjainak igazítása. Visszaadja az újonnan felkerült rangot és a szintjét ({ level, role }),
+// vagy null-t.
 async function syncMemberLevelRole(member, profileLevel, levelRoles = getLevelRoles(member.guild)) {
   if (!member || member.user?.bot || !levelRoles.length) return null;
   const target = targetLevelRole(levelRoles, Math.max(0, Number(profileLevel) || 0));
@@ -54,7 +76,7 @@ async function syncMemberLevelRole(member, profileLevel, levelRoles = getLevelRo
   if (toRemove.length) await member.roles.remove(toRemove, AUDIT_REASON);
   if (target && !member.roles.cache.has(target.role.id)) {
     await member.roles.add(target.role, AUDIT_REASON);
-    return target.role;
+    return target;
   }
   return null;
 }
@@ -123,7 +145,7 @@ async function initLevelRoles(client, guildId) {
 module.exports = {
   getLevelRoles,
   initLevelRoles,
-  isLevelRoleName,
+  isLevelRoleId,
   restoreMemberLevelRole,
   syncAllLevelRoles,
   syncMemberLevelRole,

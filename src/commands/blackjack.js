@@ -13,6 +13,7 @@ const {
 } = require('../services/economy');
 
 const SINGLEPLAYER_TIMEOUT_MS = 45_000;
+const FINAL_STATE_VERIFY_DELAY_MS = 4_000;
 const PVP_TIMEOUT_MS = 120_000;
 const PVP_IDLE_TIMEOUT_MS = 45_000;
 const BLACKJACK_COMMAND_TIMEOUT_MS = Math.max(55_000, PVP_IDLE_TIMEOUT_MS + 10_000);
@@ -43,6 +44,42 @@ async function grantCredits(guildId, userId, amount, context) {
     console.error(`Blackjack: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
     return false;
   }
+}
+
+function embedSignature(embed) {
+  const data = embed?.data ?? embed;
+  return JSON.stringify([data?.title ?? null, (data?.fields ?? []).map((field) => field.value)]);
+}
+
+// A kör végeredménye a legfontosabb szerkesztés: ha elveszik, a játékos a félkész állapotot
+// látja, pedig a kreditet már megkapta (2026-09-27-én 25 körből 3-szor fordult elő, hiba
+// nélkül). Ezért hibánál újrapróbáljuk, és pár másodperc múlva visszaolvassuk az üzenetet:
+// ha nem a végeredmény látszik, újra kiírjuk.
+async function publishFinalState(message, payload) {
+  try {
+    await message.edit(payload);
+  } catch (error) {
+    console.warn(`Blackjack: a végeredmény kiírása nem sikerült (${message.id}), újrapróbálom: ${error.message}`);
+    try {
+      await message.edit(payload);
+    } catch (retryError) {
+      console.error(`Blackjack: a végeredményt nem sikerült kiírni (${message.id}): ${retryError.message}`);
+      return;
+    }
+  }
+
+  const expected = embedSignature(payload.embeds?.[0]);
+  const timer = setTimeout(async () => {
+    const current = await message.channel?.messages.fetch({ message: message.id, force: true }).catch(() => null);
+    if (!current || embedSignature(current.embeds?.[0]) === expected) {
+      return;
+    }
+    console.warn(`Blackjack: a végeredmény helyett "${current.embeds?.[0]?.title ?? '?'}" látszik (${message.id}), újra kiírom.`);
+    await message.edit(payload).catch((error) => {
+      console.error(`Blackjack: a végeredmény újbóli kiírása nem sikerült (${message.id}): ${error.message}`);
+    });
+  }, FINAL_STATE_VERIFY_DELAY_MS);
+  timer.unref?.();
 }
 
 async function resolveDisplayName(guild, user) {
@@ -238,9 +275,7 @@ function buildSingleEmbed({
     embed.addFields({ name: `Te (${handValue(playerCards)})`, value: renderCards(playerCards), inline: false });
   }
 
-  embed
-    .addFields({ name: `Bot (${dealerValue})`, value: renderCards(dealerDisplay), inline: false })
-    .setFooter({ text: 'Blackjack – szerverpénzes játékmód' });
+  embed.addFields({ name: `Bot (${dealerValue})`, value: renderCards(dealerDisplay), inline: false });
 
   return embed;
 }
@@ -403,7 +438,7 @@ async function startSinglePlayer(interaction, stake) {
     const balanceAfter = await getCreditBalance(interaction.guildId, userId).catch(() => null);
     const balanceText = balanceAfter == null ? '-' : `${formatNumber(balanceAfter)} kredit`;
 
-    await reply.edit({
+    await publishFinalState(reply, {
       embeds: [renderStateEmbed({ title: style.title, color: style.color, hideDealer: false, payoutText, balanceText })],
       components: [],
     });
@@ -434,17 +469,8 @@ async function startSinglePlayer(interaction, stake) {
       }
     }
 
-    await reply.edit({
-      embeds: [renderStateEmbed({
-        title: 'Lejátszva',
-        color: 0x1565c0,
-        hideDealer: false,
-        payoutText: 'A kör végén frissül',
-        balanceText: 'A kör végén frissül',
-      })],
-      components: [],
-    });
-
+    // Nincs köztes „A kör végén frissül” szerkesztés: a jóváírás pár tized másodperc, és a
+    // két gyors egymás utáni szerkesztésből a köztes néha a végeredmény helyén ragadt.
     const dealerValue = handValue(dealerCards);
     let totalPayout = 0;
     for (const hand of hands) {
@@ -491,7 +517,7 @@ async function startSinglePlayer(interaction, stake) {
     const balanceAfter = await getCreditBalance(interaction.guildId, userId).catch(() => null);
     const balanceText = balanceAfter == null ? '-' : `${formatNumber(balanceAfter)} kredit`;
 
-    await reply.edit({
+    await publishFinalState(reply, {
       embeds: [renderStateEmbed({ title, color, hideDealer: false, payoutText, balanceText })],
       components: [],
     });

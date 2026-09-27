@@ -6,7 +6,7 @@
   PermissionsBitField,
 } = require('discord.js');
 const { initDatabase } = require('../database');
-const { isLevelRoleName } = require('./levelRoles');
+const { isLevelRoleId } = require('./levelRoles');
 
 const MAX_AUDIT_AGE_MS = 15_000;
 const AUDIT_FETCH_COOLDOWN_MS = Number.isFinite(Number.parseInt(process.env.AUDIT_LOG_FETCH_COOLDOWN_MS ?? '2000', 10))
@@ -261,7 +261,7 @@ function registerLogEvents(client, logManager, options = {}) {
     memberRoleState.set(memberRoleStateKey, roleDiff.currentRoles ?? new Set());
     // Az automatikus SZINT-rangok (levelRoles.js) változása nem kerül a naplóba: a profilszintből kiolvasható,
     // a visszamenőleges kiosztás pedig több száz bejegyzéssel árasztaná el a log-csatornát.
-    const loggable = (roleId) => !isLevelRoleName(guild.roles.cache.get(roleId)?.name);
+    const loggable = (roleId) => !isLevelRoleId(guild, roleId);
     const addedRoles = roleDiff.added.filter(loggable);
     const removedRoles = roleDiff.removed.filter(loggable);
     if (addedRoles.length > 0) {
