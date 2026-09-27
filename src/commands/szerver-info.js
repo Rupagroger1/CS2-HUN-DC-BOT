@@ -344,8 +344,8 @@ function buildFallbackEmbeds(data, info) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('szerver-info')
-    .setNameLocalization('hu', 'szerver-info')
-    .setDescription('A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és szerepek.'),
+    .setNameLocalization('hu', 'szerver-infó')
+    .setDescription('A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és rangok.'),
 
   // Párhuzamos lekérések (≤6 mp) + kép (≤15 mp).
   timeoutMs: 30_000,

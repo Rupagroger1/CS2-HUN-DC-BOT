@@ -41,7 +41,6 @@ const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
 const {
   XP_TYPES,
   addExperience,
-  computeLevelFromXP,
   recordMessageActivity,
   sanitizeVoiceProgressSinceGlobalReset,
   tryClaimTextXpCooldown,
@@ -71,6 +70,7 @@ const DatabaseBackupService = require('./services/databaseBackupService');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { ActivityStatsService } = require('./services/activityStats');
 const { SelfRolesService } = require('./services/selfRoles');
+const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 const { recordModerationAction } = require('./services/moderationService');
@@ -3303,6 +3303,7 @@ async function handleTextMessage(message) {
       user: message.author,
       profileLevel: result.profileLevel,
       fallbackChannel: message.channel,
+      source: result.leveledUp ? { type: XP_TYPES.TEXT, level: result.newLevel } : null,
     });
     await ensureVipReward({
       guild: message.guild,
@@ -3339,7 +3340,7 @@ function loadCommands() {
 
 async function registerSlashCommands() {
   const commands = client.commands.map((command) => {
-    const json = command.data.toJSON();
+    const json = withHungarianNames(command.data.toJSON());
     // Alapértelmezés: csak guilden használhatók (DM-ben ne jelenjenek meg)
     if (json.dm_permission === undefined) {
       json.dm_permission = false;
@@ -3440,7 +3441,7 @@ const voiceTracker = new VoiceTracker(client, {
   groupBonusThree: Number.parseFloat(process.env.VOICE_GROUP_BONUS_THREE ?? '0.1'),
   groupBonusFourPlus: Number.parseFloat(process.env.VOICE_GROUP_BONUS_FOUR_PLUS ?? '0.2'),
   onXpAward: async () => {},
-  onLevelUp: async ({ guildId, userId, profileLevel }) => {
+  onLevelUp: async ({ guildId, userId, profileLevel, type, newLevel }) => {
     const guild = client.guilds.cache.get(guildId) ?? await client.guilds.fetch(guildId).catch(() => null);
     const user = await client.users.fetch(userId).catch(() => null);
     if (!guild || !user) {
@@ -3451,6 +3452,7 @@ const voiceTracker = new VoiceTracker(client, {
       user,
       profileLevel,
       fallbackChannel: null,
+      source: { type, level: newLevel },
     });
     await ensureVipReward({
       guild,

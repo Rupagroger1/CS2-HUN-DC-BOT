@@ -69,6 +69,7 @@ module.exports = {
           user: targetUser,
           profileLevel: result.profileLevel,
           fallbackChannel: interaction.channel,
+          source: result.leveledUp ? { type: xpType, level: result.newLevel } : null,
         });
       }
 
@@ -90,7 +91,7 @@ module.exports = {
           `✅ ${targetUser} kapott **${amount.toLocaleString('hu-HU')}** ${typeLabel} XP-t.`,
           `${typeLabel[0].toUpperCase()}${typeLabel.slice(1)} XP: **${Number(typeXpBefore ?? 0).toLocaleString('hu-HU')}** -> **${Number(typeXpAfter ?? 0).toLocaleString('hu-HU')}**`,
           `${typeLabel[0].toUpperCase()}${typeLabel.slice(1)} szint: **${Number(typeLevelBefore ?? 0).toLocaleString('hu-HU')}** -> **${Number(typeLevelAfter ?? 0).toLocaleString('hu-HU')}**`,
-          `Profil XP: **${Number(statsBefore.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileXP ?? 0).toLocaleString('hu-HU')}**`,
+          `Összes XP: **${Number(statsBefore.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileXP ?? 0).toLocaleString('hu-HU')}**`,
           `Profil szint: **${Number(statsBefore.profileLevel ?? 0).toLocaleString('hu-HU')}** -> **${Number(statsAfter.profileLevel ?? 0).toLocaleString('hu-HU')}**`,
         ].join('\n'),
       });

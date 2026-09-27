@@ -133,10 +133,11 @@ function evaluatePayout(grid, totalBet) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('slot')
-    .setDescription('3x3 klasszikus nyerőgép kreditért.')
+    .setNameLocalization('hu', 'nyerőgép')
+    .setDescription('Klasszikus 3×3-as nyerőgép kreditért.')
     .addIntegerOption((option) => option
       .setName('kredit')
-      .setDescription('Tét összege kreditben.')
+      .setDescription('A tét összege kreditben.')
       .setRequired(true)
       .setMinValue(1)),
 

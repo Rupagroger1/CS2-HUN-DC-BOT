@@ -17,7 +17,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('kredit-kuldes')
     .setNameLocalization('hu', 'kredit-küldés')
-    .setDescription('Kredit küldése másik felhasználónak, napi fogadási limittel.')
+    .setDescription('Kredit küldése egy másik felhasználónak, napi fogadási limittel.')
     .addUserOption((option) => option
       .setName('tag')
       .setDescription('Kinek szeretnél kreditet küldeni?')

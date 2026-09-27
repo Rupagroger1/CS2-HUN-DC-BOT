@@ -1,4 +1,4 @@
-﻿const {
+const {
   SlashCommandBuilder,
 } = require('discord.js');
 const {
@@ -61,14 +61,14 @@ module.exports = {
           `✅ Minden XP nullázva ${targetUser.tag} felhasználónál.`,
           `Szöveg XP: **${Number(before.textXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.textXP ?? 0).toLocaleString('hu-HU')}**`,
           `Hang XP: **${Number(before.voiceXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.voiceXP ?? 0).toLocaleString('hu-HU')}**`,
-          `Profil XP: **${Number(before.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.profileXP ?? 0).toLocaleString('hu-HU')}**`,
+          `Összes XP: **${Number(before.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.profileXP ?? 0).toLocaleString('hu-HU')}**`,
           `Profil szint: **${Number(before.profileLevel ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.profileLevel ?? 0).toLocaleString('hu-HU')}**`,
         ].join('\n')
         : [
           `✅ ${xpType === XP_TYPES.TEXT ? 'Szöveg' : 'Hang'} XP nullázva ${targetUser.tag} felhasználónál.`,
           `${xpType === XP_TYPES.TEXT ? 'Szöveg' : 'Hang'} XP: **${Number((xpType === XP_TYPES.TEXT ? before.textXP : before.voiceXP) ?? 0).toLocaleString('hu-HU')}** -> **${Number((xpType === XP_TYPES.TEXT ? updated.textXP : updated.voiceXP) ?? 0).toLocaleString('hu-HU')}**`,
           `${xpType === XP_TYPES.TEXT ? 'Szöveg' : 'Hang'} szint: **${Number((xpType === XP_TYPES.TEXT ? before.textLevel : before.voiceLevel) ?? 0).toLocaleString('hu-HU')}** -> **${Number((xpType === XP_TYPES.TEXT ? updated.textLevel : updated.voiceLevel) ?? 0).toLocaleString('hu-HU')}**`,
-          `Profil XP: **${Number(before.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.profileXP ?? 0).toLocaleString('hu-HU')}**`,
+          `Összes XP: **${Number(before.profileXP ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.profileXP ?? 0).toLocaleString('hu-HU')}**`,
           `Profil szint: **${Number(before.profileLevel ?? 0).toLocaleString('hu-HU')}** -> **${Number(updated.profileLevel ?? 0).toLocaleString('hu-HU')}**`,
         ].join('\n'),
     });

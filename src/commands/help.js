@@ -176,6 +176,11 @@ function normalizeCommandLookup(value) {
     .replace(/-+/g, '-');
 }
 
+// Alparancs vagy opció magyar neve (ha van), különben a belső neve.
+function localizedName(entry) {
+  return entry?.name_localizations?.hu ?? entry?.name;
+}
+
 function resolveCanonicalCommandName(commandName) {
   return COMMAND_NAME_ALIASES.get(commandName) ?? commandName;
 }
@@ -201,7 +206,7 @@ function buildUsage(command) {
   if (hasSubcommands(options)) {
     return `/${command.displayName} <parancs>`;
   }
-  const parts = options.map((option) => (option.required ? `<${option.name}>` : `[${option.name}]`));
+  const parts = options.map((option) => (option.required ? `<${localizedName(option)}>` : `[${localizedName(option)}]`));
   return `/${command.displayName} ${parts.join(' ')}`.trim();
 }
 
@@ -235,7 +240,7 @@ function collectOptionLines(options, prefix = '') {
       continue;
     }
 
-    const name = option.name ?? 'opció';
+    const name = localizedName(option) ?? 'opció';
     const description = normalizeText(option.description, 'Nincs leírás.');
     const required = option.required ? 'kötelező' : 'opcionális';
 
@@ -264,11 +269,11 @@ function buildSubcommandLines(options) {
       continue;
     }
 
-    const name = option.name ?? 'parancs';
+    const name = localizedName(option) ?? 'parancs';
 
     if (option.type === ApplicationCommandOptionType.SubcommandGroup || option.type === 2) {
       for (const sub of option.options ?? []) {
-        const subName = sub?.name ?? 'parancs';
+        const subName = localizedName(sub) ?? 'parancs';
         const subDescription = normalizeText(sub?.description, 'Nincs leírás.');
         lines.push(`${name} ${subName} - ${subDescription}`);
       }
@@ -429,7 +434,7 @@ function smallSeparator() {
 
 function buildHomeContainer(commands, sessionId, client) {
   const categories = getVisibleCategories(commands);
-  const quickStart = ['`/rank`', '`/napi`', '`/shop`', '`/lada-nyitas`', '`/raktar`', '`/stat`'].join(' • ');
+  const quickStart = ['`/rank`', '`/napi`', '`/bolt`', '`/láda-nyitás`', '`/raktár`', '`/stat`'].join(' • ');
 
   const container = new ContainerBuilder().setAccentColor(DEFAULT_COLOR);
 
@@ -542,11 +547,6 @@ function buildCommandContainer(commands, state, sessionId, client) {
     `**Használat**\n\`${truncateText(usage, 180)}\`\n**Kategória:** ${category.title} · **Jogosultság:** ${permissionLabel}`,
   ));
 
-  if (command.displayName !== command.name) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `**Parancsnév**\n/${command.displayName} • alapnév: /${command.name}`,
-    ));
-  }
 
   if (detailLines.length) {
     container.addSeparatorComponents(smallSeparator());

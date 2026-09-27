@@ -7,7 +7,6 @@ const {
   ButtonStyle,
   AttachmentBuilder,
 } = require('discord.js');
-const { computeProfileLevel } = require('../progression');
 const { withTimeout } = require('../services/asyncUtils');
 const {
   formatNumber,
@@ -65,7 +64,7 @@ function formatEntries(entries) {
 
   for (const entry of entries) {
     const name = entry.displayName.replace(/`/g, '\'');
-    const line = `**#${entry.rank}** ${name} | ${formatCompactNumber(entry.profileXP)} XP | ${formatNumber(entry.profileLevel)}. szint`;
+    const line = `**#${entry.rank}** ${name} | ${formatNumber(entry.profileLevel)}. szint | ${formatCompactNumber(entry.profileXP)} XP`;
     const separatorLength = lines.length ? 1 : 0;
     const nextLength = currentLength + separatorLength + line.length;
     if (nextLength > MAX_FIELD_VALUE_LENGTH) break;
@@ -97,7 +96,7 @@ function buildEmbedPage(page, totalPages, entries, hasNext) {
     .setColor('#60A5FA')
     .setTitle(`Toplista - Oldal ${page}/${totalPages}`)
     .setDescription(formatEntries(entries))
-    .setFooter({ text: 'Profil XP rangsor' });
+    .setFooter({ text: 'Profilszint szerinti rangsor (egyenlőségnél az összes XP dönt)' });
 
   return {
     page,
@@ -117,8 +116,8 @@ function toCardEntry(entry) {
       glowId: entry.equippedAvatarGlowId ?? null,
       crownId: entry.equippedAvatarCrownId ?? null,
     },
-    subText: `${formatNumber(entry.profileLevel)}. szint`,
-    valueText: formatCompactNumber(entry.profileXP),
+    subText: `${formatCompactNumber(entry.profileXP)} XP`,
+    valueText: formatNumber(entry.profileLevel),
   };
 }
 
@@ -134,11 +133,10 @@ async function buildPage(interaction, requestedPage) {
   const hasNext = page < totalPages;
 
   const entries = await Promise.all(slice.map(async (row) => {
-    const profileXP = Math.max(0, Number(row.profileXP) || 0);
     return {
       ...row,
-      profileXP,
-      profileLevel: computeProfileLevel(profileXP).level,
+      profileXP: Math.max(0, Number(row.profileXP) || 0),
+      profileLevel: Math.max(0, Number(row.profileLevel) || 0),
       ...(await resolveIdentity(guild, row.userId)),
     };
   }));
@@ -150,7 +148,7 @@ async function buildPage(interaction, requestedPage) {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
           title: 'Toplista',
-          unitLabel: 'profil XP',
+          unitLabel: 'profilszint',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),
@@ -231,7 +229,7 @@ module.exports = {
   busyMessage: 'A toplistád még készül. Várd meg, amíg befejeződik.',
   data: new SlashCommandBuilder()
     .setName('toplista')
-    .setDescription('Profil toplista lapozható nézettel.')
+    .setDescription('Profilszint szerinti toplista, lapozható.')
     .addIntegerOption((option) => option
       .setName('oldal')
       .setDescription('Hanyadik oldal jelenjen meg?')

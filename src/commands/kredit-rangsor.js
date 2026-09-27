@@ -198,11 +198,10 @@ module.exports = {
   busyMessage: 'A kredit rangsor még készül. Várd meg, amíg befejeződik.',
   data: new SlashCommandBuilder()
     .setName('kredit-rangsor')
-    .setDescription('Szerver kredit-ranglista egyenleg szerint, lapozható.')
-    .setDescriptionLocalization('hu', 'Szerver kredit-ranglista egyenleg szerint, lapozható.')
+    .setDescription('A szerver kreditranglistája egyenleg szerint, lapozható.')
     .addIntegerOption((option) => option
       .setName('oldal')
-      .setDescription('Kezdő oldal (1...)')
+      .setDescription('Melyik oldallal kezdjen? (1-től)')
       .setMinValue(1)
       .setRequired(false)),
 

@@ -5,12 +5,10 @@ const {
   MessageFlags,
 } = require('discord.js');
 const {
-  XP_TYPES,
-  computeLevelFromXP,
   getCombinedRankPosition,
   getUserStats,
 } = require('../leveling');
-const { calculateProfileXP, computeProfileLevel } = require('../progression');
+const { computeProfileProgress } = require('../progression');
 const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { getMemberProfileRankPosition } = require('../services/memberRankings');
@@ -123,31 +121,31 @@ function buildRankFallbackEmbed({
     .addFields(
       {
         name: 'Profil',
-        value: `Szint **${formatNumber(profileLevel)}**\nXP **${formatNumber(profileXP)}**`,
+        value: `Szint **${formatNumber(profileLevel)}** (${formatNumber(textLevel.level)} + ${formatNumber(voiceLevel.level)})\n${formatNumber(profileXP)} XP`,
         inline: true,
       },
       {
-        name: 'Helyezes',
+        name: 'Helyezés',
         value: `**#${formatNumber(combinedRank)}**`,
         inline: true,
       },
       {
-        name: 'Beszedido',
+        name: 'Beszédidő',
         value: `**${formatNumber(extraStats.voiceMinutes ?? 0)} perc**`,
         inline: true,
       },
       {
-        name: 'Szoveg XP',
+        name: 'Chat',
         value: `Szint **${formatNumber(textLevel.level)}**\n${formatNumber(textXP)} XP`,
         inline: true,
       },
       {
-        name: 'Voice XP',
+        name: 'Hang',
         value: `Szint **${formatNumber(voiceLevel.level)}**\n${formatNumber(voiceXP)} XP`,
         inline: true,
       },
       {
-        name: 'Uzenetek',
+        name: 'Üzenetek',
         value: `**${formatNumber(extraStats.totalMessages ?? 0)}**`,
         inline: true,
       },
@@ -227,10 +225,11 @@ module.exports = {
       ) || targetUser.username;
 
       const guildIconUrl = guild.iconURL({ size: 256, extension: 'png' }) ?? null;
-      const profileXP = stats.profileXP ?? calculateProfileXP(textXP, voiceXP);
-      const profileLevel = computeProfileLevel(profileXP);
-      const textLevel = computeLevelFromXP(textXP, XP_TYPES.TEXT);
-      const voiceLevel = computeLevelFromXP(voiceXP, XP_TYPES.VOICE);
+      // Profilszint = chatszint + hangszint, a kártyán a három szám mindig összeadódik.
+      const progress = computeProfileProgress(textXP, voiceXP);
+      const profileXP = progress.profileXP;
+      const textLevel = progress.text;
+      const voiceLevel = progress.voice;
 
       const extraStats = {
         totalMessages: stats.totalMessages ?? 0,
@@ -244,7 +243,7 @@ module.exports = {
             displayName,
             combinedRank,
             profileXP,
-            profileLevel: profileLevel.level,
+            profileLevel: progress.level,
             textXP,
             textLevel,
             voiceXP,
@@ -272,9 +271,7 @@ module.exports = {
           guildIconUrl,
           overallRank: combinedRank,
           profileStats: {
-            level: profileLevel.level,
-            xpIntoLevel: profileLevel.xpIntoLevel,
-            xpForNextLevel: profileLevel.xpForNextLevel,
+            level: progress.level,
             totalXP: profileXP,
           },
           textStats: {

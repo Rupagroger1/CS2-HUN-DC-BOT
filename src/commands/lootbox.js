@@ -241,11 +241,11 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('lada-nyitas')
     .setNameLocalization('hu', 'láda-nyitás')
-    .setDescription('Kinyit egy ládát szerverpénzért cserébe.')
+    .setDescription('Kinyit egy ládát kreditért.')
     .addStringOption((option) => option
       .setName('lada')
       .setNameLocalization('hu', 'láda')
-      .setDescription('Láda azonosítója.')
+      .setDescription('Melyik ládát nyitod ki?')
       .setRequired(false)
       .setAutocomplete(true)),
   rateLimitMs: 4500,

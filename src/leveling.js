@@ -1,12 +1,11 @@
 const { initDatabase, getJsonState, setJsonState, withTransaction } = require('./database');
-const { calculateProfileXP, computeProfileLevel } = require('./progression');
+const { computeLevel, computeProfileProgress } = require('./progression');
 
 const XP_TYPES = {
   TEXT: 'text',
   VOICE: 'voice',
 };
 
-const XP_BASE_REQUIREMENT = Math.max(1, Number.parseInt(process.env.XP_BASE_REQUIREMENT ?? '300', 10));
 const VOICE_XP_PER_MINUTE = Number.isFinite(Number.parseInt(process.env.VOICE_XP_PER_MINUTE ?? '4', 10))
   ? Math.max(1, Number.parseInt(process.env.VOICE_XP_PER_MINUTE ?? '4', 10))
   : 4;
@@ -22,33 +21,9 @@ const GLOBAL_RESET_SANITY_GRACE_SECONDS = Number.isFinite(Number.parseInt(proces
   : 600;
 const VOICE_XP_BATCH_SIZE = 75;
 
-function nextLevelCost(level) {
-  return XP_BASE_REQUIREMENT * (2 ** level);
-}
-
+// Chat- vagy hangszint az adott XP-ből (a görbe a progression.js-ben).
 function computeLevelFromXP(totalXp) {
-  let level = 0;
-  let remainingXp = Math.max(0, Number(totalXp ?? 0));
-  let cost = nextLevelCost(level);
-
-  while (remainingXp >= cost) {
-    remainingXp -= cost;
-    level += 1;
-    cost = nextLevelCost(level);
-  }
-
-  const xpIntoLevel = remainingXp;
-  const xpForNextLevel = cost;
-  const totalForCurrentLevel = Math.max(0, Number(totalXp ?? 0)) - xpIntoLevel;
-  const totalForNextLevel = totalForCurrentLevel + xpForNextLevel;
-
-  return {
-    level,
-    xpIntoLevel,
-    xpForNextLevel,
-    totalForCurrentLevel,
-    totalForNextLevel,
-  };
+  return computeLevel(totalXp);
 }
 
 // Single round trip instead of an INSERT..DO NOTHING followed by a separate backfill UPDATE.
@@ -137,8 +112,8 @@ async function addExperience(guildId, userId, amount, type) {
   if (safeAmount <= 0) {
     const existing = await getUserStats(guildId, userId);
     const currentXp = type === XP_TYPES.TEXT ? existing.textXP ?? 0 : existing.voiceXP ?? 0;
-    const currentLevelData = computeLevelFromXP(currentXp);
-    const currentProfileData = computeProfileLevel(existing.profileXP ?? calculateProfileXP(existing.textXP, existing.voiceXP));
+    const progress = computeProfileProgress(existing.textXP, existing.voiceXP);
+    const currentLevelData = type === XP_TYPES.TEXT ? progress.text : progress.voice;
     return {
       leveledUp: false,
       newLevel: currentLevelData.level,
@@ -146,12 +121,10 @@ async function addExperience(guildId, userId, amount, type) {
       totalXP: currentXp,
       xpIntoLevel: currentLevelData.xpIntoLevel,
       xpForNextLevel: currentLevelData.xpForNextLevel,
-      profileXP: existing.profileXP ?? 0,
-      profileLevel: currentProfileData.level,
+      profileXP: progress.profileXP,
+      profileLevel: progress.level,
       profileLeveledUp: false,
       profileLevelsGained: 0,
-      profileXpIntoLevel: currentProfileData.xpIntoLevel,
-      profileXpForNextLevel: currentProfileData.xpForNextLevel,
     };
   }
 
@@ -159,7 +132,6 @@ async function addExperience(guildId, userId, amount, type) {
   await ensureUserRow(db, guildId, userId);
 
   const columnXp = type === XP_TYPES.TEXT ? 'text_xp' : 'voice_xp';
-  const columnLevel = type === XP_TYPES.TEXT ? 'text_level' : 'voice_level';
 
   await db.run(
     `
@@ -188,29 +160,31 @@ async function addExperience(guildId, userId, amount, type) {
   );
 
   const currentXp = type === XP_TYPES.TEXT ? updated.textXP : updated.voiceXP;
-  const levelData = computeLevelFromXP(currentXp);
+  const progress = computeProfileProgress(updated.textXP, updated.voiceXP);
+  const levelData = type === XP_TYPES.TEXT ? progress.text : progress.voice;
   const nextTypeLevel = levelData.level;
   const previousTypeLevel = type === XP_TYPES.TEXT ? updated.textLevel ?? 0 : updated.voiceLevel ?? 0;
   const levelsGained = nextTypeLevel - previousTypeLevel;
   const leveledUp = levelsGained > 0;
 
-  const profileXP = calculateProfileXP(updated.textXP, updated.voiceXP);
-  const profileLevelData = computeProfileLevel(profileXP);
   const previousProfileLevel = updated.profileLevel ?? 0;
-  const profileLevelsGained = profileLevelData.level - previousProfileLevel;
+  const profileLevelsGained = progress.level - previousProfileLevel;
   const profileLeveledUp = profileLevelsGained > 0;
 
+  // Mindkét részszint íródik, így egy régi, elavult oszlop sem ragadhat be.
   await db.run(
     `
       UPDATE user_stats
-      SET ${columnLevel} = ?,
+      SET text_level = ?,
+          voice_level = ?,
           profile_xp = ?,
           profile_level = ?
       WHERE guild_id = ? AND user_id = ?
     `,
-    nextTypeLevel,
-    profileXP,
-    profileLevelData.level,
+    progress.text.level,
+    progress.voice.level,
+    progress.profileXP,
+    progress.level,
     guildId,
     userId,
   );
@@ -222,12 +196,10 @@ async function addExperience(guildId, userId, amount, type) {
     totalXP: currentXp,
     xpIntoLevel: levelData.xpIntoLevel,
     xpForNextLevel: levelData.xpForNextLevel,
-    profileXP,
-    profileLevel: profileLevelData.level,
+    profileXP: progress.profileXP,
+    profileLevel: progress.level,
     profileLeveledUp,
     profileLevelsGained,
-    profileXpIntoLevel: profileLevelData.xpIntoLevel,
-    profileXpForNextLevel: profileLevelData.xpForNextLevel,
   };
 }
 
@@ -351,18 +323,18 @@ async function applyVoiceExperienceBatch(guildId, awards) {
         const textXP = Number(row.textXP ?? 0);
         const previousVoiceXP = Number(row.voiceXP ?? 0);
         const nextVoiceXP = previousVoiceXP + entry.amount;
-        const levelData = computeLevelFromXP(nextVoiceXP);
+        const progress = computeProfileProgress(textXP, nextVoiceXP);
+        const levelData = progress.voice;
         const previousVoiceLevel = Number(row.voiceLevel ?? 0);
-        const profileXP = calculateProfileXP(textXP, nextVoiceXP);
-        const profileLevelData = computeProfileLevel(profileXP);
         const previousProfileLevel = Number(row.profileLevel ?? 0);
         updates.push({
           userId: entry.userId,
           voiceXP: nextVoiceXP,
           voiceSeconds: entry.seconds,
+          textLevel: progress.text.level,
           voiceLevel: levelData.level,
-          profileXP,
-          profileLevel: profileLevelData.level,
+          profileXP: progress.profileXP,
+          profileLevel: progress.level,
           creditLastTextSnapshot: Number.isFinite(Number(row.creditLastTextSnapshot))
             ? Number(row.creditLastTextSnapshot)
             : textXP,
@@ -376,12 +348,10 @@ async function applyVoiceExperienceBatch(guildId, awards) {
             totalXP: nextVoiceXP,
             xpIntoLevel: levelData.xpIntoLevel,
             xpForNextLevel: levelData.xpForNextLevel,
-            profileXP,
-            profileLevel: profileLevelData.level,
-            profileLeveledUp: profileLevelData.level > previousProfileLevel,
-            profileLevelsGained: profileLevelData.level - previousProfileLevel,
-            profileXpIntoLevel: profileLevelData.xpIntoLevel,
-            profileXpForNextLevel: profileLevelData.xpForNextLevel,
+            profileXP: progress.profileXP,
+            profileLevel: progress.level,
+            profileLeveledUp: progress.level > previousProfileLevel,
+            profileLevelsGained: progress.level - previousProfileLevel,
           },
         });
       }
@@ -393,6 +363,7 @@ async function applyVoiceExperienceBatch(guildId, awards) {
           UPDATE user_stats
           SET voice_xp = CASE user_id ${caseParts} ELSE voice_xp END,
               voice_seconds = voice_seconds + CASE user_id ${caseParts} ELSE 0 END,
+              text_level = CASE user_id ${caseParts} ELSE text_level END,
               voice_level = CASE user_id ${caseParts} ELSE voice_level END,
               profile_xp = CASE user_id ${caseParts} ELSE profile_xp END,
               profile_level = CASE user_id ${caseParts} ELSE profile_level END,
@@ -403,6 +374,7 @@ async function applyVoiceExperienceBatch(guildId, awards) {
         `,
         ...caseParams('voiceXP'),
         ...caseParams('voiceSeconds'),
+        ...caseParams('textLevel'),
         ...caseParams('voiceLevel'),
         ...caseParams('profileXP'),
         ...caseParams('profileLevel'),
@@ -508,7 +480,7 @@ async function getProfileTopUsers(guildId, limit = 10, offset = 0) {
              equipped_avatar_crown_id as equippedAvatarCrownId
       FROM user_stats
       WHERE guild_id = ?
-      ORDER BY profile_xp DESC
+      ORDER BY profile_level DESC, profile_xp DESC, user_id ASC
       LIMIT ?
       OFFSET ?
     `,
@@ -531,7 +503,7 @@ async function getAllProfileProgress(guildId) {
           COALESCE(profile_xp, 0) > 0
           OR COALESCE(profile_level, 0) > 0
         )
-      ORDER BY profile_xp DESC, profile_level DESC, user_id ASC
+      ORDER BY profile_level DESC, profile_xp DESC, user_id ASC
     `,
     guildId,
   );
@@ -578,7 +550,8 @@ async function getCombinedRankPosition(guildId, userId) {
 
   const current = await db.get(
     `
-      SELECT COALESCE(profile_xp, 0) as xp
+      SELECT COALESCE(profile_level, 0) as level,
+             COALESCE(profile_xp, 0) as xp
       FROM user_stats
       WHERE guild_id = ? AND user_id = ?
     `,
@@ -586,16 +559,23 @@ async function getCombinedRankPosition(guildId, userId) {
     userId,
   );
 
+  const currentLevel = current?.level ?? 0;
   const currentXp = current?.xp ?? 0;
 
+  // Ugyanaz a sorrend, mint a toplistán: előbb a profilszint, egyenlőségnél az összes XP.
   const row = await db.get(
     `
       SELECT COUNT(*) + 1 AS rank_position
       FROM user_stats
       WHERE guild_id = ?
-        AND COALESCE(profile_xp, 0) > ?
+        AND (
+          COALESCE(profile_level, 0) > ?
+          OR (COALESCE(profile_level, 0) = ? AND COALESCE(profile_xp, 0) > ?)
+        )
     `,
     guildId,
+    currentLevel,
+    currentLevel,
     currentXp,
   );
 
@@ -620,12 +600,14 @@ async function recalculateProfileProgress(guildId, userId) {
     userId,
   );
 
-  const profileXP = calculateProfileXP(row?.textXP ?? 0, row?.voiceXP ?? 0);
-  const profileLevel = computeProfileLevel(profileXP).level;
+  const progress = computeProfileProgress(row?.textXP ?? 0, row?.voiceXP ?? 0);
+  const profileLevel = progress.level;
   await db.run(
     `
       UPDATE user_stats
-      SET profile_xp = ?,
+      SET text_level = ?,
+          voice_level = ?,
+          profile_xp = ?,
           profile_level = ?,
           profile_level_notified = CASE
             WHEN COALESCE(profile_level_notified, 0) > ? THEN ?
@@ -633,7 +615,9 @@ async function recalculateProfileProgress(guildId, userId) {
           END
       WHERE guild_id = ? AND user_id = ?
     `,
-    profileXP,
+    progress.text.level,
+    progress.voice.level,
+    progress.profileXP,
     profileLevel,
     profileLevel,
     profileLevel,
@@ -935,8 +919,9 @@ async function sanitizeVoiceProgressSinceGlobalReset(guildId) {
   const sanitizedUsers = [];
   await withTransaction('Voice progress sanitize', async () => {
     for (const row of candidates) {
-      const nextProfileXp = calculateProfileXP(row.textXP ?? 0, 0);
-      const nextProfileLevel = computeProfileLevel(nextProfileXp).level;
+      const nextProgress = computeProfileProgress(row.textXP ?? 0, 0);
+      const nextProfileXp = nextProgress.profileXP;
+      const nextProfileLevel = nextProgress.level;
       await db.run(
         `
           UPDATE user_stats

@@ -4,6 +4,7 @@ const {
   AttachmentBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  escapeMarkdown,
 } = require('discord.js');
 const { withTimeout } = require('../services/asyncUtils');
 const {
@@ -82,18 +83,20 @@ function formatDelta(value, suffix) {
   return `${arrow} **${formatSigned(value, suffix)}**`;
 }
 
-// A kép alatti szöveges rész: toplisták (kattintható nevek és csatornák, pingelés nélkül), a változás
-// az összehasonlító időszakhoz képest, és a mérésről szóló megjegyzés. Szövegként mindig olvasható.
+// A kép alatti szöveges rész: toplisták, a változás az összehasonlító időszakhoz képest, és a mérésről
+// szóló megjegyzés. A tagok nevét szövegként írjuk ki: embedben a <@id> csak akkor lesz név, ha a néző
+// kliense épp ismeri az adott tagot, különben nyers azonosító marad. A csatorna-hivatkozás mindig feloldódik.
 function buildDetailsEmbed(summary, { chatters, voiceUsers, channels }) {
-  const listText = (rows, format, mention) => (rows.length
-    ? rows.map((row, index) => `**${index + 1}.** ${mention(row.id)} — ${format(row.value)}`).join('\n')
+  const listText = (rows, format, label) => (rows.length
+    ? rows.map((row, index) => `**${index + 1}.** ${label(row)} — ${format(row.value)}`).join('\n')
     : 'Még nincs adat.');
+  const userLabel = (row) => `**${escapeMarkdown(row.name)}**`;
   const embed = new EmbedBuilder()
     .setColor(0x3b89e0)
     .addFields(
-      { name: '💬 Legtöbbet írók', value: listText(chatters, formatNumber, (id) => `<@${id}>`), inline: true },
-      { name: '🎙️ Legtöbbet voice-ban', value: listText(voiceUsers, formatDuration, (id) => `<@${id}>`), inline: true },
-      { name: '#️⃣ Legaktívabb csatornák', value: listText(channels, formatNumber, (id) => `<#${id}>`), inline: true },
+      { name: '💬 Legtöbbet írók', value: listText(chatters, formatNumber, userLabel), inline: true },
+      { name: '🎙️ Legtöbbet voice-ban', value: listText(voiceUsers, formatDuration, userLabel), inline: true },
+      { name: '#️⃣ Legaktívabb csatornák', value: listText(channels, formatNumber, (row) => `<#${row.id}>`), inline: true },
     );
 
   const deltas = summary.deltas;

@@ -344,7 +344,7 @@ function buildWarnServerOverviewEmbed(guild, activeWarns, groupedWarns, memberMa
       },
     )
     .setFooter({
-      text: 'A teljes TXT export opcionális: /admin warnok-szerver txt_export:igen',
+      text: 'A teljes TXT-export opcionális: /admin warnok-szerver txt-export: True',
     });
 }
 
@@ -788,7 +788,7 @@ module.exports = {
     .setDMPermission(false)
     .addSubcommand((subcommand) => subcommand
       .setName('warn')
-      .setDescription('Warn rögzítése és automatikus timeout ellenőrzése.')
+      .setDescription('Figyelmeztetés (warn) rögzítése, automatikus timeout-ellenőrzéssel.')
       .addUserOption((option) => option
         .setName('tag')
         .setDescription('A figyelmeztetett tag.')
@@ -800,7 +800,8 @@ module.exports = {
         .setMaxLength(MAX_REASON_LENGTH))
       .addStringOption((option) => option
         .setName('bizonyitek')
-        .setDescription('Opcionális rövid hivatkozás vagy bizonyíték leírás.')
+        .setNameLocalization('hu', 'bizonyíték')
+        .setDescription('Opcionális: rövid hivatkozás vagy a bizonyíték leírása.')
         .setRequired(false)
         .setMaxLength(MAX_EVIDENCE_LENGTH)))
     .addSubcommand((subcommand) => subcommand
@@ -815,13 +816,16 @@ module.exports = {
       .setDescription('Az összes aktív warn listázása a teljes szerveren.')
       .addBooleanOption((option) => option
         .setName('txt_export')
-        .setDescription('Küldje csatolmányként a teljes TXT exportot is?')
+        .setNameLocalization('hu', 'txt-export')
+        .setDescription('Csatolmányként a teljes TXT-exportot is küldje?')
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
       .setName('warn-torles')
+      .setNameLocalization('hu', 'warn-törlés')
       .setDescription('Korábban kiosztott warn lezárása azonosító alapján.')
       .addIntegerOption((option) => option
         .setName('azonosito')
+        .setNameLocalization('hu', 'azonosító')
         .setDescription('A warn azonosítója.')
         .setRequired(true)
         .setMinValue(1))
@@ -850,6 +854,7 @@ module.exports = {
         .setMaxLength(MAX_REASON_LENGTH)))
     .addSubcommand((subcommand) => subcommand
       .setName('timeout-felold')
+      .setNameLocalization('hu', 'timeout-feloldás')
       .setDescription('Aktív timeout kézi feloldása.')
       .addUserOption((option) => option
         .setName('tag')
@@ -857,11 +862,12 @@ module.exports = {
         .setRequired(true))
       .addStringOption((option) => option
         .setName('indok')
-        .setDescription('Feloldási indok.')
+        .setDescription('A feloldás indoka.')
         .setRequired(false)
         .setMaxLength(MAX_REASON_LENGTH)))
     .addSubcommand((subcommand) => subcommand
       .setName('kirugas')
+      .setNameLocalization('hu', 'kirúgás')
       .setDescription('Tag kirúgása a szerverről.')
       .addUserOption((option) => option
         .setName('tag')
@@ -869,11 +875,12 @@ module.exports = {
         .setRequired(true))
       .addStringOption((option) => option
         .setName('indok')
-        .setDescription('Kirúgás indoka.')
+        .setDescription('A kirúgás indoka.')
         .setRequired(true)
         .setMaxLength(MAX_REASON_LENGTH)))
     .addSubcommand((subcommand) => subcommand
       .setName('kitiltas')
+      .setNameLocalization('hu', 'kitiltás')
       .setDescription('Tag végleges kitiltása a szerverről.')
       .addUserOption((option) => option
         .setName('tag')
@@ -881,43 +888,50 @@ module.exports = {
         .setRequired(true))
       .addStringOption((option) => option
         .setName('indok')
-        .setDescription('Kitiltás indoka.')
+        .setDescription('A kitiltás indoka.')
         .setRequired(true)
         .setMaxLength(MAX_REASON_LENGTH)))
     .addSubcommand((subcommand) => subcommand
       .setName('taginfo')
-      .setDescription('Admin összefoglaló egy tagról.')
+      .setNameLocalization('hu', 'taginfó')
+      .setDescription('Adminisztrátori összefoglaló egy tagról.')
       .addUserOption((option) => option
         .setName('tag')
         .setDescription('A vizsgált tag.')
         .setRequired(true)))
     .addSubcommand((subcommand) => subcommand
       .setName('szabalyzat')
-      .setDescription('A warn rendszer jelenlegi timeout lépcsői.'))
+      .setNameLocalization('hu', 'szabályzat')
+      .setDescription('A warnrendszer jelenlegi timeout-lépcsői.'))
     .addSubcommand((subcommand) => subcommand
       .setName('torles')
+      .setNameLocalization('hu', 'törlés')
       .setDescription('Üzenetek törlése a csatornában.')
       .addIntegerOption((option) => option
         .setName('mennyiseg')
-        .setDescription('Hány üzenetet töröljünk? (max 100)')
+        .setNameLocalization('hu', 'mennyiség')
+        .setDescription('Hány üzenetet töröljünk? (max. 100)')
         .setRequired(true)
         .setMinValue(1)
         .setMaxValue(100)))
     .addSubcommand((subcommand) => subcommand
       .setName('addxp')
-      .setDescription('Staff parancs XP hozzáadásához.')
+      .setNameLocalization('hu', 'xp-adás')
+      .setDescription('XP hozzáadása egy felhasználónak.')
       .addUserOption((option) => option
         .setName('tag')
         .setDescription('A felhasználó, akinek XP-t adnál.')
         .setRequired(true))
       .addIntegerOption((option) => option
         .setName('mennyiseg')
+        .setNameLocalization('hu', 'mennyiség')
         .setDescription('Mennyit adjunk hozzá?')
         .setRequired(true)
         .setMinValue(1))
       .addStringOption((option) => option
         .setName('tipus')
-        .setDescription('Szöveg vagy hang XP?')
+        .setNameLocalization('hu', 'típus')
+        .setDescription('Szöveg- vagy hang-XP?')
         .setRequired(true)
         .addChoices(
           { name: 'Szöveg', value: 'text' },
@@ -925,13 +939,15 @@ module.exports = {
         )))
     .addSubcommand((subcommand) => subcommand
       .setName('resetxp')
-      .setDescription('Staff parancs az XP nullázásához.')
+      .setNameLocalization('hu', 'xp-nullázás')
+      .setDescription('Egy felhasználó XP-jének nullázása.')
       .addUserOption((option) => option
         .setName('tag')
         .setDescription('Akinek nulláznád az XP-jét.')
         .setRequired(true))
       .addStringOption((option) => option
         .setName('tipus')
+        .setNameLocalization('hu', 'típus')
         .setDescription('Mit nullázzunk?')
         .setRequired(true)
         .addChoices(
@@ -944,10 +960,12 @@ module.exports = {
       .setDescription('Szerverpénz hozzáadása vagy levonása egy felhasználónál.')
       .addUserOption((option) => option
         .setName('cel')
-        .setDescription('A felhasználó, akin módosítasz.')
+        .setNameLocalization('hu', 'cél')
+        .setDescription('A felhasználó, akinél módosítasz.')
         .setRequired(true))
       .addStringOption((option) => option
         .setName('muvelet')
+        .setNameLocalization('hu', 'művelet')
         .setDescription('Hozzáadás vagy levonás.')
         .setRequired(true)
         .addChoices(
@@ -956,61 +974,69 @@ module.exports = {
         ))
       .addIntegerOption((option) => option
         .setName('osszeg')
+        .setNameLocalization('hu', 'összeg')
         .setDescription('Összeg kreditben (pozitív egész).')
         .setRequired(true)
         .setMinValue(1)))
     .addSubcommand((subcommand) => subcommand
       .setName('felfuggesztes-felold')
-      .setDescription('Felfüggesztett szerep kézi feloldása egy tagnál.')
+      .setNameLocalization('hu', 'felfüggesztés-feloldás')
+      .setDescription('A felfüggesztés kézi feloldása egy tagnál.')
       .addUserOption((option) => option
         .setName('tag')
-        .setDescription('Tag, akiről leveszed a felfüggesztést.')
+        .setDescription('A tag, akiről leveszed a felfüggesztést.')
         .setRequired(true)))
     .addSubcommand((subcommand) => subcommand
       .setName('ticket-panel')
-      .setDescription('Fejlett, modern ticket-panel kihelyezése.')
+      .setDescription('Ticketnyitó panel kihelyezése egy csatornába.')
       .addChannelOption((option) => option
         .setName('csatorna')
-        .setDescription('Melyik csatornába küldjük a panelt? (alapértelmezetten az aktuális)')
+        .setDescription('Melyik csatornába küldjük a panelt? (alapból az aktuális)')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
       .setName('ticket-torles')
-      .setDescription('Ticket csatorna törlése slash parancsból, opcionális indokkal.')
+      .setNameLocalization('hu', 'ticket-törlés')
+      .setDescription('Egy ticketcsatorna törlése, opcionális indokkal.')
       .addChannelOption((option) => option
         .setName('csatorna')
-        .setDescription('Melyik ticketet töröljük? (alapértelmezés: aktuális csatorna)')
+        .setDescription('Melyik ticketet töröljük? (alapból az aktuális csatorna)')
         .addChannelTypes(ChannelType.GuildText)
         .setRequired(false))
       .addStringOption((option) => option
         .setName('ok')
-        .setDescription('Törlés indoka')
+        .setDescription('A törlés indoka.')
         .setRequired(false)
         .setMaxLength(500)))
     .addSubcommand((subcommand) => subcommand
       .setName('nyeremenyjatek-uj')
+      .setNameLocalization('hu', 'nyereményjáték-indítás')
       .setDescription('Új nyereményjáték indítása a szerveren.')
       .addStringOption((option) => option
         .setName('nyeremeny')
+        .setNameLocalization('hu', 'nyeremény')
         .setDescription('Mit lehet nyerni?')
         .setRequired(true)
         .setMaxLength(120))
       .addStringOption((option) => option
         .setName('idotartam')
-        .setDescription('Időtartam pl.: 2d4h, 30m, 90s')
+        .setNameLocalization('hu', 'időtartam')
+        .setDescription('Időtartam, pl. 2d4h, 30m, 90s')
         .setRequired(true))
       .addIntegerOption((option) => option
         .setName('nyertesek')
-        .setDescription('Nyertesek száma (1-10).')
+        .setDescription('A nyertesek száma (1–10).')
         .setMinValue(1)
         .setMaxValue(10))
       .addStringOption((option) => option
         .setName('leiras')
-        .setDescription('Rövid leírás vagy feltételek')
+        .setNameLocalization('hu', 'leírás')
+        .setDescription('Rövid leírás vagy feltételek.')
         .setMaxLength(500))
       .addAttachmentOption((option) => option
         .setName('kep')
-        .setDescription('Kép csatolása a nyereményhez')
+        .setNameLocalization('hu', 'kép')
+        .setDescription('Kép a nyereményhez.')
         .setRequired(false))
       .addChannelOption((option) => option
         .setName('csatorna')
@@ -1018,45 +1044,55 @@ module.exports = {
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
     .addSubcommand((subcommand) => subcommand
       .setName('nyeremenyjatek-ujrasorsol')
-      .setDescription('Nyereményjáték újrasorsolása azonosító vagy üzenet link alapján.')
+      .setNameLocalization('hu', 'nyereményjáték-újrasorsolás')
+      .setDescription('Nyereményjáték újrasorsolása azonosító vagy üzenetlink alapján.')
       .addIntegerOption((option) => option
         .setName('azonosito')
-        .setDescription('Nyereményjáték azonosító (ID).')
+        .setNameLocalization('hu', 'azonosító')
+        .setDescription('A nyereményjáték azonosítója (ID).')
         .setRequired(false))
       .addStringOption((option) => option
         .setName('uzenet_link')
-        .setDescription('Nyereményjáték üzenet linkje.')
+        .setNameLocalization('hu', 'üzenet-link')
+        .setDescription('A nyereményjáték üzenetének linkje.')
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
       .setName('nyeremenyjatek-jelentkezok')
+      .setNameLocalization('hu', 'nyereményjáték-jelentkezők')
       .setDescription('Egy nyereményjáték összes jelentkezőjének listázása.')
       .addIntegerOption((option) => option
         .setName('azonosito')
-        .setDescription('Nyereményjáték azonosító (ID).')
+        .setNameLocalization('hu', 'azonosító')
+        .setDescription('A nyereményjáték azonosítója (ID).')
         .setRequired(false))
       .addStringOption((option) => option
         .setName('uzenet_link')
-        .setDescription('Nyereményjáték üzenet linkje.')
+        .setNameLocalization('hu', 'üzenet-link')
+        .setDescription('A nyereményjáték üzenetének linkje.')
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
       .setName('cs2-frissites-teszt')
-      .setDescription('Admin tesztküldés a CS2 frissítés hírszolgáltatóhoz.')
+      .setNameLocalization('hu', 'cs2-frissítés-teszt')
+      .setDescription('Tesztküldés a CS2-frissítések hírszolgáltatásához.')
       .addChannelOption((option) => option
         .setName('csatorna')
-        .setDescription('Publikus teszt célcsatorna. Alapból az aktuális csatorna.')
+        .setDescription('A nyilvános teszt célcsatornája (alapból az aktuális).')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setRequired(false))
       .addChannelOption((option) => option
         .setName('review_csatorna')
-        .setDescription('Felülírja a review célcsatornát ehhez a teszthez.')
+        .setNameLocalization('hu', 'ellenőrző-csatorna')
+        .setDescription('Ehhez a teszthez felülírja az ellenőrző (review) csatornát.')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
       .setName('esport-teszt')
-      .setDescription('E-sport hírek előnézete (alapból csak te látod).')
+      .setNameLocalization('hu', 'e-sport-teszt')
+      .setDescription('E-sport-hírek előnézete (alapból csak te látod).')
       .addStringOption((option) => option
         .setName('forras')
-        .setDescription('Milyen hírekből készüljön az előnézet.')
+        .setNameLocalization('hu', 'forrás')
+        .setDescription('Milyen hírekből készüljön az előnézet?')
         .addChoices(
           { name: 'Major-minta (2025-ös Budapest Major valódi hírei)', value: 'major' },
           { name: 'Friss HLTV-hírek', value: 'friss' },

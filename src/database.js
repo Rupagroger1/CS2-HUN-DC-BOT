@@ -1,7 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { AsyncLocalStorage } = require('node:async_hooks');
-const { calculateProfileXP, computeProfileLevel } = require('./progression');
+const { computeLevel, computeProfileProgress, sanitizeXp } = require('./progression');
 
 let dbInstance;
 let sqlDb;
@@ -2169,47 +2169,164 @@ async function ensureSqliteColumns(dbInstanceRef) {
   `);
 }
 
+// A szintrendszer modellje. 2 (2026-09-27): profilszint = chatszint + hangszint, mindkettő a
+// 250 + 75·szint + 25·szint² görbén, profil-XP = chat-XP + hang-XP. Előtte (1): profil-XP =
+// chat-XP + 0,8 × hang-XP egy közös görbén, a chat- és hangszint pedig duplázódó görbén.
+const PROGRESSION_MODEL_STATE_KEY = 'progression_model';
+const PROGRESSION_MODEL_VERSION = 2;
+const LEGACY_PROFILE_VOICE_WEIGHT = 0.8;
+const PROFILE_BACKFILL_BATCH_SIZE = 200;
+
+async function readJsonStateWith(dbInstanceRef, stateKey) {
+  const row = await dbInstanceRef.get(
+    `
+      SELECT state_json AS stateJson
+      FROM app_state
+      WHERE state_key = ?
+    `,
+    stateKey,
+  );
+  return row?.stateJson ? JSON.parse(row.stateJson) : null;
+}
+
+async function writeJsonStateWith(dbInstanceRef, stateKey, value) {
+  await dbInstanceRef.run(
+    `
+      INSERT INTO app_state (state_key, state_json, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(state_key) DO UPDATE SET
+        state_json = excluded.state_json,
+        updated_at = excluded.updated_at
+    `,
+    stateKey,
+    JSON.stringify(value ?? null),
+    Date.now(),
+  );
+}
+
+// A heti XP-toplista alapállapota a régi profil-XP-ben van. Átálláskor minden tagnál a régi és az
+// új érték különbségével eltoljuk, így a heti növekedés nem ugrik meg (különben a hang-XP 20%-a
+// „heti szerzésként” jelenne meg). A progressionModel jelző miatt egy alapállapotot csak egyszer tolunk el.
+async function rebaseWeeklyHighlightsBaseline(dbInstanceRef, rows) {
+  const rowsByGuild = new Map();
+  for (const row of rows) {
+    if (!rowsByGuild.has(row.guildId)) rowsByGuild.set(row.guildId, new Map());
+    rowsByGuild.get(row.guildId).set(String(row.userId), row);
+  }
+
+  for (const [guildId, guildRows] of rowsByGuild) {
+    const stateKey = `weekly_xp_highlights:${guildId}`;
+    const state = await readJsonStateWith(dbInstanceRef, stateKey);
+    const users = state?.snapshotUsers;
+    if (!users || typeof users !== 'object' || state.progressionModel === PROGRESSION_MODEL_VERSION) {
+      continue;
+    }
+
+    for (const [userId, entry] of Object.entries(users)) {
+      const row = guildRows.get(userId);
+      if (!row || !entry) continue;
+      const textXp = sanitizeXp(row.textXP);
+      const voiceXp = sanitizeXp(row.voiceXP);
+      const legacyXp = textXp + Math.floor(voiceXp * LEGACY_PROFILE_VOICE_WEIGHT);
+      const legacyLevel = computeLevel(legacyXp).level;
+      const progress = computeProfileProgress(textXp, voiceXp);
+      users[userId] = {
+        profileXP: Math.max(0, Number(entry.profileXP ?? 0) + (progress.profileXP - legacyXp)),
+        profileLevel: Math.max(0, Number(entry.profileLevel ?? 0) + (progress.level - legacyLevel)),
+      };
+    }
+
+    await writeJsonStateWith(dbInstanceRef, stateKey, { ...state, snapshotUsers: users, progressionModel: PROGRESSION_MODEL_VERSION });
+  }
+}
+
+// Minden induláskor az XP-ből újraszámolja a chat-, hang- és profilszintet. Modellváltáskor (egyszer)
+// a szintugrásért nem jár kredit és értesítés: a profile_level_notified felhúzódik az új szintre, és
+// a már kifizetett szint akkor sem csökken, ha a kerekítés miatt valakinek 1 szinttel kevesebb lett.
 async function backfillProfileProgress(dbInstanceRef) {
-  const rows = await dbInstanceRef.all(`
+  const modelState = await readJsonStateWith(dbInstanceRef, PROGRESSION_MODEL_STATE_KEY).catch(() => null);
+  const migrating = Number(modelState?.version) !== PROGRESSION_MODEL_VERSION;
+
+  const rows = (await dbInstanceRef.all(`
     SELECT guild_id AS guildId,
            user_id AS userId,
            text_xp AS textXP,
            voice_xp AS voiceXP,
+           text_level AS textLevel,
+           voice_level AS voiceLevel,
            profile_xp AS profileXP,
-           profile_level AS profileLevel
+           profile_level AS profileLevel,
+           profile_level_notified AS profileLevelNotified
     FROM user_stats
-  `);
+  `)) ?? [];
 
-  for (const row of rows ?? []) {
-    const nextProfileXp = calculateProfileXP(row.textXP, row.voiceXP);
-    const nextProfileLevel = computeProfileLevel(nextProfileXp).level;
-    const currentProfileXp = Number(row.profileXP ?? 0);
-    const currentProfileLevel = Number(row.profileLevel ?? 0);
-    if (currentProfileXp === nextProfileXp && currentProfileLevel === nextProfileLevel) {
+  const updatesByGuild = new Map();
+  for (const row of rows) {
+    const progress = computeProfileProgress(row.textXP, row.voiceXP);
+    const storedLevel = Number(row.profileLevel ?? 0);
+    if (
+      Number(row.textLevel ?? 0) === progress.text.level
+      && Number(row.voiceLevel ?? 0) === progress.voice.level
+      && Number(row.profileXP ?? 0) === progress.profileXP
+      && storedLevel === progress.level
+    ) {
       continue;
     }
 
-    await dbInstanceRef.run(
-      `
-        UPDATE user_stats
-        SET profile_xp = ?,
-            profile_level = ?,
-            profile_level_notified = CASE
-              WHEN COALESCE(profile_level_notified, 0) = ? THEN ?
-              WHEN COALESCE(profile_level_notified, 0) > ? THEN ?
-              ELSE COALESCE(profile_level_notified, 0)
-            END
-        WHERE guild_id = ? AND user_id = ?
-      `,
-      nextProfileXp,
-      nextProfileLevel,
-      currentProfileLevel,
-      nextProfileLevel,
-      nextProfileLevel,
-      nextProfileLevel,
-      row.guildId,
-      row.userId,
-    );
+    const notified = Number(row.profileLevelNotified ?? 0);
+    let nextNotified = notified;
+    if (migrating) {
+      if (notified >= storedLevel) nextNotified = Math.max(notified, progress.level);
+    } else if (notified === storedLevel || notified > progress.level) {
+      nextNotified = progress.level;
+    }
+
+    if (!updatesByGuild.has(row.guildId)) updatesByGuild.set(row.guildId, []);
+    updatesByGuild.get(row.guildId).push({
+      userId: row.userId,
+      textLevel: progress.text.level,
+      voiceLevel: progress.voice.level,
+      profileXP: progress.profileXP,
+      profileLevel: progress.level,
+      notified: nextNotified,
+    });
+  }
+
+  for (const [guildId, updates] of updatesByGuild) {
+    for (let offset = 0; offset < updates.length; offset += PROFILE_BACKFILL_BATCH_SIZE) {
+      const chunk = updates.slice(offset, offset + PROFILE_BACKFILL_BATCH_SIZE);
+      const caseParts = chunk.map(() => 'WHEN ? THEN ?').join(' ');
+      const caseParams = (key) => chunk.flatMap((update) => [update.userId, update[key]]);
+      const idPlaceholders = chunk.map(() => '?').join(', ');
+      await dbInstanceRef.run(
+        `
+          UPDATE user_stats
+          SET text_level = CASE user_id ${caseParts} ELSE text_level END,
+              voice_level = CASE user_id ${caseParts} ELSE voice_level END,
+              profile_xp = CASE user_id ${caseParts} ELSE profile_xp END,
+              profile_level = CASE user_id ${caseParts} ELSE profile_level END,
+              profile_level_notified = CASE user_id ${caseParts} ELSE profile_level_notified END
+          WHERE guild_id = ?
+            AND user_id IN (${idPlaceholders})
+        `,
+        ...caseParams('textLevel'),
+        ...caseParams('voiceLevel'),
+        ...caseParams('profileXP'),
+        ...caseParams('profileLevel'),
+        ...caseParams('notified'),
+        guildId,
+        ...chunk.map((update) => update.userId),
+      );
+    }
+  }
+
+  if (migrating) {
+    await rebaseWeeklyHighlightsBaseline(dbInstanceRef, rows);
+    await writeJsonStateWith(dbInstanceRef, PROGRESSION_MODEL_STATE_KEY, {
+      version: PROGRESSION_MODEL_VERSION,
+      migratedAt: Date.now(),
+      rowsUpdated: [...updatesByGuild.values()].reduce((sum, updates) => sum + updates.length, 0),
+    });
   }
 }
 

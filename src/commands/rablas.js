@@ -453,13 +453,15 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('rablas')
     .setNameLocalization('hu', 'rablás')
-    .setDescription('Kredit rablás rövid széfnyitó mini-játékkal.')
+    .setDescription('Kreditrablás egy rövid széfnyitó minijátékkal.')
     .addUserOption((option) => option
       .setName('cel')
+      .setNameLocalization('hu', 'cél')
       .setDescription('Kit szeretnél kirabolni?')
       .setRequired(true))
     .addIntegerOption((option) => option
       .setName('osszeg')
+      .setNameLocalization('hu', 'összeg')
       .setDescription('Megcélzott összeg (opcionális).')
       .setRequired(false)
       .setMinValue(1)),

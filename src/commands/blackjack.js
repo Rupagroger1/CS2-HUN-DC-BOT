@@ -980,7 +980,7 @@ module.exports = {
   busyMessage: 'A blackjack köröd előkészítése még fut. Várd meg, amíg befejeződik.',
   data: new SlashCommandBuilder()
     .setName('blackjack')
-    .setDescription('Interaktív blackjack parti szerverpénzzel.')
+    .setDescription('Interaktív blackjack kreditért, a bot vagy egy játékos ellen.')
     .addUserOption((option) => option
       .setName('ellenfel')
       .setNameLocalization('hu', 'ellenfél')
@@ -988,7 +988,7 @@ module.exports = {
       .setRequired(true))
     .addIntegerOption((option) => option
       .setName('kredit')
-      .setDescription('Tét összege kreditben.')
+      .setDescription('A tét összege kreditben.')
       .setRequired(true)
       .setMinValue(1)),
 

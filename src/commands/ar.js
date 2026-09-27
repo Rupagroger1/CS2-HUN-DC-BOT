@@ -236,7 +236,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('ar')
     .setNameLocalization('hu', 'ár')
-    .setDescription('Lekéri egy CS2 skin aktuális Steam Marketplace árát.')
+    .setDescription('Lekéri egy CS2-skin aktuális árát a Steam piacáról.')
     .addStringOption((option) => option
       .setName('skin')
       .setDescription('Írd be a skin nevét vagy annak egy részletét.')

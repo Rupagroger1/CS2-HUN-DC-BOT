@@ -1,4 +1,4 @@
-// Tagokra szűrt rangsorok (profil XP, kredit): a teljes adatbázis-sorrendből kiszűrjük a már nem
+// Tagokra szűrt rangsorok (profilszint, kredit): a teljes adatbázis-sorrendből kiszűrjük a már nem
 // szerveren lévő (kilépett, törölt fiókú) felhasználókat és a botokat, és ebből számoljuk a
 // helyezést. Így a lapozás nem ugrik és nem ismétel, a /rank „#N” pedig egyezik a /toplistával.
 // Rövid ideig cache-eljük, hogy a lapozás egy konzisztens pillanatképen menjen.

@@ -96,7 +96,7 @@ function getAvatarDecoCatalogEntry(compositeId) {
 
 function buildGuildHeader(guild) {
   return {
-    name: 'CS2 HUN • Shop',
+    name: 'CS2 HUN • Bolt',
     iconURL: guild?.iconURL?.({ size: 256 }) ?? undefined,
   };
 }
@@ -141,7 +141,7 @@ function buildHomeEmbed(guild, balance, notice) {
   return new EmbedBuilder()
     .setColor(SHOP_COLOR)
     .setAuthor(buildGuildHeader(guild))
-    .setTitle('🛒 CS2 HUN Shop')
+    .setTitle('🛒 CS2 HUN Bolt')
     .setDescription('Válassz kategóriát. Kreditet a /napi paranccsal és aktivitással (üzenet, hangcsatorna) gyűjthetsz.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(balance)}**\nkredit`, inline: false },
@@ -184,7 +184,7 @@ function buildThemesCatalogEmbed(guild, themeShopState, notice) {
     .setColor(SHOP_COLOR)
     .setAuthor(buildGuildHeader(guild))
     .setTitle('🎨 Rangkártya témák')
-    .setDescription('Válassz egyedi hátteret a /rank és /kredit-info kártyádhoz. A megvett témák megmaradnak - bármikor ingyen válthatsz köztük.')
+    .setDescription('Válassz egyedi hátteret a /rank és a /kredit kártyádhoz. A megvett témák megmaradnak – bármikor ingyen válthatsz köztük.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**\nkredit`, inline: true },
       { name: 'Jelenlegi téma', value: equippedEntry ? `${equippedEntry.emoji} ${equippedEntry.name}` : 'Alapértelmezett', inline: true },
@@ -386,7 +386,7 @@ function buildAvatarCatalogEmbed(guild, avatarShopState, notice) {
     .setColor(SHOP_COLOR)
     .setAuthor(buildGuildHeader(guild))
     .setTitle('🖼️ Avatar-díszek')
-    .setDescription('Keret, fény és korona az avatarod köré a /rank kártyán és a /toplista-n - mindhárom egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
+    .setDescription('Keret, fény és korona az avatárod köré a /rank és a /toplista kártyáján – mindhárom egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**\nkredit`, inline: true },
       {
@@ -521,14 +521,15 @@ async function renderCategoryDetails(category, guild, categoryState, entry, sess
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('shop')
-    .setDescription('Rangkártya témák, boosterek és avatar-díszek vásárlása kreditért.'),
+    .setNameLocalization('hu', 'bolt')
+    .setDescription('Rangkártya-témák, boosterek és avatárdíszek vásárlása kreditért.'),
 
   rateLimitMs: 2500,
 
   async execute(interaction) {
     if (!interaction.guildId || !interaction.guild) {
       await interaction.reply({
-        content: 'A /shop csak szerveren használható.',
+        content: 'A /bolt csak szerveren használható.',
       });
       return;
     }
@@ -561,7 +562,7 @@ module.exports = {
     collector.on('collect', async (componentInteraction) => {
       if (componentInteraction.user.id !== interaction.user.id) {
         await componentInteraction.reply({
-          content: 'Ezt a shop panelt csak a parancs indítója használhatja.',
+          content: 'Ezt a boltpanelt csak a parancs indítója használhatja.',
           flags: MessageFlags.Ephemeral,
         }).catch(() => {});
         return;
@@ -692,7 +693,7 @@ module.exports = {
           await interaction.editReply(await renderCategoryDetails(category, interaction.guild, categoryState, liveEntry, sessionId, state.notice));
         }
       } catch (error) {
-        const messageText = error?.message ?? 'Ismeretlen shophiba.';
+        const messageText = error?.message ?? 'Ismeretlen bolthiba.';
         state.notice = { icon: '⚠️', text: messageText };
 
         // Ha a componentInteraction meg nincs elismerve (ack), akkor egy sima ephemeral valasz

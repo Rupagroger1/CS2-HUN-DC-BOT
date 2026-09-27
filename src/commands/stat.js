@@ -209,27 +209,25 @@ async function fetchCombinedStats(steamInput) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('stat')
-    .setDescription('Lekéri egy játékos CS2 és FACEIT statisztikáját - mentett fiók esetén ID nélkül is.')
-    .setDescriptionLocalization('hu', 'Lekéri egy játékos CS2 és FACEIT statisztikáját - mentett fiók esetén ID nélkül is.')
+    .setDescription('Lekéri egy játékos CS2- és FACEIT-statisztikáját – mentett fióknál ID nélkül is.')
     .addStringOption((option) => option
       .setName('steam')
-      .setDescription('Steam64 ID / SteamID2 / SteamID3 / profil link (üresen a mentett fiókodat használja)')
-      .setDescriptionLocalization('hu', 'Steam64 ID / SteamID2 / SteamID3 / profil link (üresen a mentett fiókodat használja)')
+      .setDescription('Steam64 ID / SteamID2 / SteamID3 / profillink (üresen a mentett fiókodat használja)')
       .setRequired(false))
     .addUserOption((option) => option
       .setName('felhasznalo')
-      .setDescription('Egy másik tag mentett Steam-fiókjának lekérése')
-      .setDescriptionLocalization('hu', 'Egy másik tag mentett Steam-fiókjának lekérése')
+      .setNameLocalization('hu', 'felhasználó')
+      .setDescription('Egy másik tag mentett Steam-fiókjának lekérése.')
       .setRequired(false))
     .addBooleanOption((option) => option
       .setName('mentes')
-      .setDescription('Mentsd el ezt a Steam azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni')
-      .setDescriptionLocalization('hu', 'Mentsd el ezt a Steam azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni')
+      .setNameLocalization('hu', 'mentés')
+      .setDescription('Mentsd el ezt a Steam-azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni.')
       .setRequired(false))
     .addBooleanOption((option) => option
       .setName('torles')
-      .setDescription('Töröld az elmentett Steam-összekapcsolásodat (más opciókat figyelmen kívül hagy)')
-      .setDescriptionLocalization('hu', 'Töröld az elmentett Steam-összekapcsolásodat (más opciókat figyelmen kívül hagy)')
+      .setNameLocalization('hu', 'törlés')
+      .setDescription('Töröld az elmentett Steam-összekapcsolásodat (a többi opciót figyelmen kívül hagyja).')
       .setRequired(false)),
 
   async execute(interaction) {

@@ -6,6 +6,8 @@
 // kategória menüje a jelenlegi rangjaira van állítva, és minden változás azonnal életbe lép.
 // Biztonság: csak kezelhető, veszélyes jogosultság nélküli rangot ad/vesz el a bot.
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -22,8 +24,6 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
-const { loadAvatarImage } = require('./leaderboardCard');
-const { renderSelfRolesBanner } = require('./selfRolesBanner');
 
 const PREFIX = 'selfroles:';
 const OPEN_ID = `${PREFIX}open`;
@@ -32,8 +32,10 @@ const DEFAULT_CHANNEL_ID = '1553214697665208391';
 const ACCENT_COLOR = 0x3b89e0;
 const CONFIG_TTL_MS = 10 * 60 * 1000;
 const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const PANEL_VERSION = 2;
+const PANEL_VERSION = 4;
 const AUDIT_REASON = 'Rangválasztó (#rangok)';
+// Előre renderelt fejléckép (scripts/render-selfroles-banner.js): a szerveren nem rajzolunk vektorgrafikát.
+const BANNER_PATH = path.join(__dirname, '..', '..', 'assets', 'selfroles-banner.png');
 
 // Ezekkel a jogokkal rendelkező rangot soha nem ad ki a bot, akkor sem, ha a bevezetőben szerepel.
 const DANGEROUS_PERMISSIONS = [
@@ -65,10 +67,8 @@ const CATEGORY_STYLE = {
   '1116691539419201670': { label: 'Szárnysegéd rang', icon: 'wingman' },
   '1268259939063955629': { label: 'Faceit-szint', icon: 'faceit' },
   '1209935436152315976': { label: 'Prime státusz', icon: 'yes' },
-  '1489338432563056794': { label: 'CS2-frissítések', unicodeIcon: '🔔', summary: 'ping minden új CS2-frissítésnél' },
+  '1489338432563056794': { label: 'CS2-frissítések', unicodeIcon: '🔔', summary: 'Ping minden új CS2-frissítésnél' },
 };
-// Fejléckép: rang-létra (emoji-nevek a bevezetőből).
-const LADDER_EMOJIS = ['rank_silver1', 'goldnova1', 'rank_legendaryeagle', 'rank_globalelite'];
 
 function cleanText(value) {
   return String(value ?? '').replace(/\s+/g, ' ').replace(/\s+([?!.,])/g, '$1').trim();
@@ -319,19 +319,14 @@ class SelfRolesService {
 
   // --- Állandó panel a csatornában ---
 
-  buildPanelModel(guild, categories) {
+  buildPanelModel(categories, banner) {
     return {
       version: PANEL_VERSION,
-      lines: categories.map((category) => `${category.icon ? `${category.icon} ` : ''}**${category.label}** · ${category.description}`),
-      ladder: LADDER_EMOJIS.map((name) => findEmojiByName(guild, name)?.id ?? null),
+      // A kép hash-e is a modell része: ha újrageneráljuk a bannert, a panel magától frissül.
+      banner: crypto.createHash('sha1').update(banner).digest('hex'),
+      // Kategóriánként külön szövegblokk (cím + halvány leírás): a blokkok közti térköz miatt nem zsúfolt.
+      entries: categories.map((category) => `${category.icon ? `${category.icon} ` : ''}**${category.label}**\n-# ${category.description}`),
     };
-  }
-
-  async renderBanner(model) {
-    const ladder = await Promise.all(model.ladder.map((id) => (
-      id ? loadAvatarImage(`https://cdn.discordapp.com/emojis/${id}.png?size=256`, 8000) : null
-    )));
-    return renderSelfRolesBanner({ ladder });
   }
 
   buildPanelPayload(model) {
@@ -342,9 +337,9 @@ class SelfRolesService {
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       'Állítsd be, mit játszol és milyen rangod van: így a csapattárs-keresésnél és a profilodon is látszik, hol tartasz.',
     ));
-    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(model.lines.join('\n')));
-    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large));
+    container.addTextDisplayComponents(model.entries.map((entry) => new TextDisplayBuilder().setContent(entry)));
+    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large));
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(OPEN_ID)
@@ -371,7 +366,8 @@ class SelfRolesService {
 
     const categories = await this.getCategories(guild, { force: true });
     if (!categories.length) return { status: 'no_categories' };
-    const model = this.buildPanelModel(guild, categories);
+    const banner = fs.readFileSync(BANNER_PATH);
+    const model = this.buildPanelModel(categories, banner);
     const hash = crypto.createHash('sha1').update(JSON.stringify(model)).digest('hex');
     const stateKey = `self_roles_panel:${guild.id}`;
     const state = await getJsonState(stateKey).catch(() => null);
@@ -382,7 +378,6 @@ class SelfRolesService {
       if (message && state.hash === hash && !force) return { status: 'unchanged', messageId: message.id };
     }
 
-    const banner = await this.renderBanner(model);
     const payload = {
       components: [this.buildPanelPayload(model)],
       files: [new AttachmentBuilder(banner, { name: 'rangok.png' })],
@@ -394,6 +389,11 @@ class SelfRolesService {
       message = await channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 });
     }
     await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, hash, updatedAt: Date.now() });
+    // Ha a panel másik csatornába költözött, a régi példány ne maradjon ott működő gombbal.
+    if (state?.messageId && state.channelId && state.channelId !== channel.id) {
+      const oldChannel = guild.channels.cache.get(state.channelId);
+      await oldChannel?.messages?.delete(state.messageId).catch(() => {});
+    }
     return { status: 'posted', messageId: message.id };
   }
 }

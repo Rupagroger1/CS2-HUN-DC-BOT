@@ -30,6 +30,11 @@ const ACCENTS = {
   violet: { from: '#c7ddff', to: '#7c6fe0', glow: 'rgba(140, 120, 255, 0.22)', pillText: '#0b1020' },
 };
 const MILESTONE_GOLD = { stroke: 'rgba(255, 214, 110, 0.75)', fill: 'rgba(255, 214, 110, 0.12)' };
+// A profilszint a chat- és a hangszint összege: a kártya megmutatja, melyik lépett (a /rank sorainak színeivel).
+const SOURCE_STYLES = {
+  text: { label: 'CHAT', accent: '#7fe3ff' },
+  voice: { label: 'HANG', accent: '#ffa3e3' },
+};
 
 function startCard(width, height) {
   const canvas = createCanvas(width, height);
@@ -86,6 +91,25 @@ function drawAccentPill(ctx, x, midY, label, accent) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x + width / 2, midY + 1);
+  ctx.restore();
+  return width;
+}
+
+// Üveg-címke: „HANG · SZINT 32” – a lépő részszint a kiemelő címke mellett.
+function drawSourcePill(ctx, x, midY, source) {
+  const style = SOURCE_STYLES[source?.type];
+  if (!style || !Number.isFinite(source.level)) return;
+  ctx.save();
+  ctx.font = `800 22px ${IMAGE_FONT}`;
+  const tail = ` · SZINT ${formatNumber(source.level)}`;
+  const headWidth = ctx.measureText(style.label).width;
+  const width = Math.round(headWidth + ctx.measureText(tail).width) + 36;
+  fillRoundedRect(ctx, x, midY - 20, width, 40, 20, 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.22)');
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = style.accent;
+  ctx.fillText(style.label, x + 18, midY + 1);
+  ctx.fillStyle = '#f6f9ff';
+  ctx.fillText(tail, x + 18 + headWidth, midY + 1);
   ctx.restore();
 }
 
@@ -176,6 +200,7 @@ async function renderLevelUpCard({
   decorations = null,
   stats,
   track,
+  source = null,
 }) {
   const height = 300;
   const { canvas, ctx } = startCard(WIDTH, height);
@@ -200,7 +225,8 @@ async function renderLevelUpCard({
 
   const textX = avatarCx + avatarSize / 2 + 40;
   const textWidth = columnX - 30 - textX;
-  drawAccentPill(ctx, textX, 56, 'SZINTLÉPÉS', accent);
+  const pillWidth = drawAccentPill(ctx, textX, 56, 'SZINTLÉPÉS', accent);
+  drawSourcePill(ctx, textX + pillWidth + 12, 56, source);
   drawLevelTitle(ctx, level, textX, 122, 62);
   drawName(ctx, displayName, textX, 180, textWidth, { baseSize: 34, minSize: 26 });
   drawMilestoneTrack(ctx, textX, 226, textWidth, track, accent);
@@ -216,6 +242,7 @@ async function renderLevelUpMilestoneCard({
   avatarImage = null,
   decorations = null,
   stats,
+  source = null,
 }) {
   const height = 400;
   const { canvas, ctx } = startCard(WIDTH, height);
@@ -241,7 +268,8 @@ async function renderLevelUpMilestoneCard({
 
   const textX = avatarCx + avatarSize / 2 + 48;
   const textMaxWidth = WIDTH - PADDING - textX;
-  drawAccentPill(ctx, textX, 64, 'MÉRFÖLDKŐ', accent);
+  const pillWidth = drawAccentPill(ctx, textX, 64, 'MÉRFÖLDKŐ', accent);
+  drawSourcePill(ctx, textX + pillWidth + 12, 64, source);
   drawLevelTitle(ctx, level, textX, 138, 74);
   drawName(ctx, displayName, textX, 204, textMaxWidth, { baseSize: 38, minSize: 28 });
 

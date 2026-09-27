@@ -76,7 +76,7 @@ function buildCoinflipPanelEmbed({
   choice = null,
   description,
   color = COINFLIP_PANEL_COLOR,
-  title = 'Coinflip',
+  title = 'Fej vagy írás',
 }) {
   const choiceLabel = choice === 'head' ? 'Fej' : choice === 'tail' ? 'Írás' : null;
   const embed = new EmbedBuilder()
@@ -116,7 +116,7 @@ function buildOutcomeEmbed({
   const win = payout > 0;
 
   return new EmbedBuilder()
-    .setTitle(win ? 'Coinflip • Nyertél' : 'Coinflip • Vesztettél')
+    .setTitle(win ? 'Fej vagy írás • Nyertél' : 'Fej vagy írás • Vesztettél')
     .setColor(win ? COINFLIP_SUCCESS_COLOR : COINFLIP_ERROR_COLOR)
     .setDescription(
       win
@@ -135,10 +135,11 @@ function buildOutcomeEmbed({
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('coinflip')
+    .setNameLocalization('hu', 'fej-vagy-írás')
     .setDescription('Fej vagy írás szerverpénzért, interaktívan.')
     .addIntegerOption((option) => option
       .setName('kredit')
-      .setDescription('Tét összege kreditben.')
+      .setDescription('A tét összege kreditben.')
       .setRequired(true)
       .setMinValue(1)),
 
@@ -243,7 +244,7 @@ module.exports = {
         await message.edit({
           embeds: [
             new EmbedBuilder()
-              .setTitle('Coinflip megszakítva')
+              .setTitle('Fej vagy írás megszakítva')
               .setColor(COINFLIP_WARNING_COLOR)
               .setDescription('A kör megszakadt, nem történt levonás, a teljes egyenleged változatlan maradt.')
               .addFields(
@@ -315,7 +316,7 @@ module.exports = {
                 choice,
                 description: `**Feldobás folyamatban**\n${step.text}`,
                 color: 0x1d4ed8,
-                title: 'Coinflip • Feldobás',
+                title: 'Fej vagy írás • Feldobás',
               }),
             ],
             components: [],
@@ -363,7 +364,7 @@ module.exports = {
         await message.edit({
           embeds: [
             new EmbedBuilder()
-              .setTitle('Coinflip lejárt')
+              .setTitle('Fej vagy írás lejárt')
               .setColor(COINFLIP_WARNING_COLOR)
               .setDescription('Nem történt választás időben, ezért a kör automatikusan lezárult.')
               .addFields(

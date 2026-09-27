@@ -148,7 +148,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('kredit')
     .setNameLocalization('hu', 'kredit')
-    .setDescription('Kreditáttekintés magadnak vagy adminnak másokról.')
+    .setDescription('Kreditáttekintés magadról (adminoknak másokról is).')
     .addUserOption((option) => option
       .setName('tag')
       .setDescription('Ha megadod, az ő adatait mutatja.')

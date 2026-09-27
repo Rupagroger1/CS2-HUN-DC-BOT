@@ -172,11 +172,11 @@ function toMessagePayload(pageData, options = {}) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('invites-top')
-    .setDescription('Szerver meghívó toplista használatok szerint, lapozható.')
-    .setDescriptionLocalization('hu', 'Szerver meghívó toplista használatok szerint, lapozható.')
+    .setNameLocalization('hu', 'meghívó-toplista')
+    .setDescription('A legtöbb meghívást hozó tagok toplistája, lapozható.')
     .addIntegerOption((option) => option
       .setName('oldal')
-      .setDescription('Kezdő oldal (1...)')
+      .setDescription('Melyik oldallal kezdjen? (1-től)')
       .setMinValue(1)
       .setRequired(false)),
 

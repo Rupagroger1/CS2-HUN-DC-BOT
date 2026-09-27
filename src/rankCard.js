@@ -12,10 +12,6 @@ const REMOTE_IMAGE_CACHE_TTL_MS = Number.parseInt(process.env.REMOTE_IMAGE_CACHE
 const REMOTE_IMAGE_CACHE_MAX = Number.parseInt(process.env.REMOTE_IMAGE_CACHE_MAX ?? '200', 10);
 
 const AVATAR_SIZE = 144;
-const ICON_SIZE = 65;
-const TEXT_ICON_SIZE = ICON_SIZE - 10;
-const VOICE_ICON_SIZE = ICON_SIZE - 10;
-const PROGRESS_BLOCK_SIZE = 24;
 const HOLO_GRID_CONFIG = {
   columns: 12,
   rows: 8,
@@ -39,140 +35,18 @@ const AVATAR_CENTER_Y = CARD_PADDING + AVATAR_SIZE / 2 + AVATAR_VERTICAL_SHIFT;
 const CARD_BOTTOM_MARGIN = 25;
 const CARD_BLOCK_SIZE = CARD_PADDING + AVATAR_SIZE + CARD_BOTTOM_MARGIN + AVATAR_VERTICAL_SHIFT;
 const STATS_PANEL_X = AVATAR_CENTER_X + AVATAR_SIZE / 2 + 28 + 50;
-const RANK_CARD_AVATAR_VISUAL_SIZE = AVATAR_SIZE - 24;
-const SECTION_ICON_X = STATS_PANEL_X + 25;
-const SECTION_LEVEL_X = SECTION_ICON_X + ICON_SIZE + 16;
-// A Discord ~55%-ra kicsinyíti a kártyát: 21 px a képen ≈ 11–12 px a képernyőn.
-const XP_LABEL_FONT_SIZE = 21;
-const LEVEL_FONT_SIZE = 28;
-const LEVEL_COLUMN_SAMPLE_TEXT = 'SZINT 88';
 const SECTION_VERTICAL_SHIFT = 10;
 const TEXT_ROW_OFFSET = -6;
 const TEXT_SECTION_Y = AVATAR_CENTER_Y - 40 + SECTION_VERTICAL_SHIFT + TEXT_ROW_OFFSET;
-const CHAT_ICON_Y_OFFSET = 5;
 const VOICE_SECTION_Y = AVATAR_CENTER_Y + 40 + SECTION_VERTICAL_SHIFT;
-const XP_LABEL_VERTICAL_OFFSET = 17;
 const NAME_TOP_MARGIN = 20;
 const USERNAME_Y = CARD_PADDING + 63;
 const TOP_TRIM = Math.max(0, USERNAME_Y - NAME_TOP_MARGIN);
-const EXTRA_STATS_CHIP_SHRINK = 6;
-const EXTRA_STATS_CHIP_MIN_SPAN = Math.max(110, 190 - EXTRA_STATS_CHIP_SHRINK);
 const EXTRA_STATS_CHIP_MAX_SPAN = 320;
-const EXTRA_STATS_CHIP_BASE_BLOCK_SIZE = 42;
-const EXTRA_STATS_CHIP_GROWTH = 1;
-const EXTRA_STATS_CHIP_BLOCK_SIZE = EXTRA_STATS_CHIP_BASE_BLOCK_SIZE + EXTRA_STATS_CHIP_GROWTH;
-const EXTRA_STATS_CHIP_RADIUS = EXTRA_STATS_CHIP_BLOCK_SIZE / 2;
-const EXTRA_STATS_CHIP_PADDING = 16;
-const EXTRA_STATS_LABEL_FONT_SIZE_BASE = 20;
-const EXTRA_STATS_VALUE_FONT_SIZE_BASE = 24;
-const EXTRA_STATS_CHIP_GAP = 16;
 const EXTRA_STATS_ADDITIONAL_OFFSET = 4;
-const MAX_USERNAME_CHARACTERS = 16;
-const EXTRA_LONG_USERNAME_THRESHOLD = 24;
-const LONG_USERNAME_MAX_WIDTH_REDUCTION = 80;
-const USERNAME_BASE_FONT_SIZE = 32;
-const USERNAME_SAFE_MARGIN = 12;
-// Ez alatt a név Discord-méretben (~55%) olvashatatlan; inkább „…”-val csonkítunk.
-const USERNAME_MIN_SIZE_CLAMP = 24;
-const USERNAME_MIN_SAFE_WIDTH = 180;
 const PRIMARY_FONT_STACK = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const HEADING_FONT_STACK = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
-const LIGHT_FONT_STACK = '"DejaVu Sans", "Arial", sans-serif';
 
-const EXTRA_STATS_ROWS = [
-  {
-    label: 'Üzenetek',
-    valueKey: 'totalMessages',
-  },
-  {
-    label: 'Beszédidő',
-    valueKey: 'voiceSummary',
-  },
-];
-
-const EXTRA_STATS_PANEL_Y = USERNAME_Y - EXTRA_STATS_CHIP_BLOCK_SIZE / 2;
-const EXTRA_STATS_VERTICAL_OFFSET = 18;
-
-// A kártya elrendezése itt szabható testre: minden koordináta külön mozgatható.
-const LAYOUT = {
-  avatar: {
-    centerX: AVATAR_CENTER_X + 15,
-    centerY: AVATAR_CENTER_Y - 8,
-  },
-  username: {
-    x: AVATAR_CENTER_X + 20,
-    y: USERNAME_Y,
-    align: 'center',
-    baseline: 'top',
-  },
-  extraStats: {
-    anchor: {
-      y: EXTRA_STATS_PANEL_Y,
-      offset: EXTRA_STATS_VERTICAL_OFFSET,
-      offsetX: -6,
-    },
-    chip: {
-      minSpan: EXTRA_STATS_CHIP_MIN_SPAN,
-      blockSize: EXTRA_STATS_CHIP_BLOCK_SIZE,
-      radius: EXTRA_STATS_CHIP_RADIUS,
-      padding: EXTRA_STATS_CHIP_PADDING,
-      extraSpan: 4,
-      valueGap: 8,
-    },
-    chipGap: EXTRA_STATS_CHIP_GAP,
-    rows: EXTRA_STATS_ROWS,
-  },
-  sections: {
-    text: {
-      icon: { x: SECTION_ICON_X - 15, y: TEXT_SECTION_Y + 7 + CHAT_ICON_Y_OFFSET },
-      title: {
-        x: SECTION_LEVEL_X - 50,
-        y: TEXT_SECTION_Y - 14 + CHAT_ICON_Y_OFFSET,
-        baseline: 'middle',
-        align: 'left',
-        fontSize: 14,
-      },
-      level: {
-        x: SECTION_LEVEL_X - 50,
-        y: TEXT_SECTION_Y + 7 + CHAT_ICON_Y_OFFSET,
-        baseline: 'middle',
-        align: 'left',
-      },
-      levelGap: 14,
-      bar: {
-        x: SECTION_LEVEL_X + 34,
-        y: TEXT_SECTION_Y + 7 + CHAT_ICON_Y_OFFSET - PROGRESS_BLOCK_SIZE / 2,
-        padding: 18,
-      },
-    },
-    voice: {
-      icon: { x: SECTION_ICON_X - 12, y: VOICE_SECTION_Y },
-      title: {
-        x: SECTION_LEVEL_X - 50,
-        y: VOICE_SECTION_Y - 18,
-        baseline: 'middle',
-        align: 'left',
-        fontSize: 14,
-      },
-      level: {
-        x: SECTION_LEVEL_X - 50,
-        y: VOICE_SECTION_Y,
-        baseline: 'middle',
-        align: 'left',
-      },
-      levelGap: 14,
-      bar: {
-        x: SECTION_LEVEL_X + 34,
-        y: VOICE_SECTION_Y - PROGRESS_BLOCK_SIZE / 2,
-        padding: 18,
-      },
-    },
-  },
-  profileBadge: {
-    x: AVATAR_CENTER_X + 15,
-    y: AVATAR_CENTER_Y + (RANK_CARD_AVATAR_VISUAL_SIZE / 2) + 14,
-  },
-};
 
 const CUSTOM_ASSETS_DIR = (() => {
   const envDir = process.env.RANK_CARD_ASSETS_DIR ?? process.env.ASSETS_DIR ?? null;
@@ -213,12 +87,6 @@ const FONT_CANDIDATES = [
     optional: true,
   },
 ];
-
-const ICON_PATHS = {
-  text: path.join(ICON_DIR, 'message.png'),
-  voice: path.join(ICON_DIR, 'voice.png'),
-  levelUp: path.join(ICON_DIR, 'level-up.png'),
-};
 
 const iconCache = new Map();
 const remoteImageCache = new Map();
@@ -478,28 +346,6 @@ function drawGlowText(ctx, text, x, y, options = {}) {
   ctx.restore();
 }
 
-const CHIP_TEXT_SHADOW_LAYERS = [
-  { offsetX: 0.8, offsetY: 1.1, alpha: 0.38 },
-  { offsetX: -0.5, offsetY: 0.9, alpha: 0.22 },
-];
-
-function drawChipText(ctx, text, x, y, font, color) {
-  if (!text) {
-    return;
-  }
-  ctx.save();
-  ctx.font = font;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  CHIP_TEXT_SHADOW_LAYERS.forEach((layer) => {
-    ctx.fillStyle = `rgba(5, 8, 20, ${layer.alpha})`;
-    ctx.fillText(text, x + layer.offsetX, y + layer.offsetY);
-  });
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
-  ctx.restore();
-}
-
 function drawRankBadge(ctx, text, x, y, options = {}) {
   if (!ctx || !text) {
     return;
@@ -571,58 +417,6 @@ function drawRankBadge(ctx, text, x, y, options = {}) {
     glowAlpha: 0.85,
   });
   ctx.restore();
-}
-
-function clampColorChannel(value) {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
-  return Math.max(0, Math.min(255, Math.round(value)));
-}
-
-function parseColorChannels(color) {
-  if (!color || typeof color !== 'string') {
-    return { r: 255, g: 255, b: 255 };
-  }
-  const trimmed = color.trim();
-  const hexMatch = trimmed.match(/^#([\da-f]{3}|[\da-f]{6})$/i);
-  if (hexMatch) {
-    const hex = hexMatch[1];
-    const normalized = hex.length === 3 ? hex.split('').map((ch) => ch + ch).join('') : hex;
-    const intVal = parseInt(normalized, 16);
-    const r = (intVal >> 16) & 0xff;
-    const g = (intVal >> 8) & 0xff;
-    const b = intVal & 0xff;
-    return { r, g, b };
-  }
-
-  const rgbMatch = trimmed.match(/^rgba?\(([^)]+)\)$/i);
-  if (rgbMatch) {
-    const parts = rgbMatch[1].split(',').map((part) => part.trim());
-    const [rawR, rawG, rawB] = parts;
-    return {
-      r: clampColorChannel(Number(rawR)),
-      g: clampColorChannel(Number(rawG)),
-      b: clampColorChannel(Number(rawB)),
-    };
-  }
-
-  return { r: 255, g: 255, b: 255 };
-}
-
-function mixColors(colorA, colorB, amount = 0.5, alpha = 1) {
-  const ratio = Math.max(0, Math.min(1, amount ?? 0.5));
-  const a = parseColorChannels(colorA);
-  const b = parseColorChannels(colorB);
-  const r = clampColorChannel(a.r + (b.r - a.r) * ratio);
-  const g = clampColorChannel(a.g + (b.g - a.g) * ratio);
-  const bChannel = clampColorChannel(a.b + (b.b - a.b) * ratio);
-  const resolvedAlpha = Math.max(0, Math.min(1, alpha ?? 1));
-  return `rgba(${r}, ${g}, ${bChannel}, ${resolvedAlpha})`;
-}
-
-function lightenColor(color, amount = 0.3, alpha = 1) {
-  return mixColors(color, '#ffffff', amount, alpha);
 }
 
 function deepClone(value) {
@@ -1971,12 +1765,6 @@ function drawAvatarFrameRing(ctx, avatarRadius, frameId) {
 const AVATAR_CROWN_WIDTH_FACTOR = 0.62;
 const AVATAR_CROWN_HEIGHT_FACTOR = 0.4;
 
-// Milyen magasra nyúlik a korona teteje az avatar közepe fölé (eltolás nélkül) - a drawAvatarCrown
-// geometriájával egyezik: alap -r - 0.32h, csúcs további 0.58h.
-function getAvatarCrownTopExtent(avatarRadius) {
-  return avatarRadius + avatarRadius * AVATAR_CROWN_HEIGHT_FACTOR * 0.9;
-}
-
 function drawAvatarCrown(ctx, avatarRadius, crownId, { offsetY = 0 } = {}) {
   const crown = getAvatarCrownById(crownId);
   if (!crown) {
@@ -2112,10 +1900,11 @@ function buildThemePreviewSample(themeId) {
     username: 'Minta játékos',
     avatarUrl: null,
     overallRank: 7,
-    profileStats: { level: 45, xpIntoLevel: 1_840, xpForNextLevel: 4_000, totalXP: 250_000 },
-    textStats: { ...level(9, 96_000, 153_600), totalXP: 249_300, rank: 7 },
-    voiceStats: { ...level(6, 12_300, 19_200), totalXP: 31_200, rank: 7 },
-    extraStats: { totalMessages: 2_480, voiceMinutes: 36 * 60 + 20, joinDate: '2024-03-15T12:00:00.000Z' },
+    // Profilszint = chatszint + hangszint (18 + 27 = 45), az XP-k a valódi görbéből.
+    profileStats: { level: 45, totalXP: 267_200 },
+    textStats: { ...level(18, 6_200, 9_700), totalXP: 66_800, rank: 7 },
+    voiceStats: { ...level(27, 12_300, 20_500), totalXP: 200_400, rank: 7 },
+    extraStats: { totalMessages: 6_070, voiceMinutes: 50_100, joinDate: '2024-03-15T12:00:00.000Z' },
     equippedThemeId: themeId,
   };
 }
@@ -2319,310 +2108,6 @@ function formatExtraStatsDuration(minutes) {
     return `${formatNumber(days)} nap ${formatNumber(remainingHours)} óra`;
   }
   return `${formatNumber(days)} nap`;
-}
-
-function formatExtraStatsJoinDate(isoString) {
-  if (!isoString) {
-    return 'Ismeretlen';
-  }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return 'Ismeretlen';
-  }
-  return date.toLocaleDateString('hu-HU', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-}
-
-function estimateExtraStatsRowSpan(ctx, stats = {}, options = {}) {
-  const layout = LAYOUT.extraStats;
-  const rows = layout?.rows ?? [];
-  if (!rows.length || !ctx) {
-    return 0;
-  }
-
-  const chipConfig = layout.chip ?? {};
-  const chipScale = Number.isFinite(options.chipScale) ? Math.max(0.72, Math.min(1.1, options.chipScale)) : 1;
-  const chipBlockSize = (chipConfig.blockSize ?? EXTRA_STATS_CHIP_BLOCK_SIZE) * chipScale;
-  const basePadding = (chipConfig.padding ?? EXTRA_STATS_CHIP_PADDING) * chipScale;
-  const extraSpan = (chipConfig.extraSpan ?? 4) * chipScale;
-  const valueGapDefault = (chipConfig.valueGap ?? 10) * chipScale;
-  const chipGap = (layout.chipGap ?? EXTRA_STATS_CHIP_GAP) * chipScale;
-
-  const baseChipSize = EXTRA_STATS_CHIP_BASE_BLOCK_SIZE || chipBlockSize;
-  const chipTextScale = baseChipSize > 0 ? Math.max(0.75, chipBlockSize / baseChipSize) : 1;
-  const labelFontSize = Math.max(11, EXTRA_STATS_LABEL_FONT_SIZE_BASE * chipTextScale);
-  const valueFontSize = Math.max(13, EXTRA_STATS_VALUE_FONT_SIZE_BASE * chipTextScale);
-  const labelFont = buildFont(600, labelFontSize);
-  const valueFont = buildFont(700, valueFontSize);
-  const compactJoinChip = options.compactJoinChip === true;
-  const forceSingleRow = options.forceSingleRow === true;
-  const joinFontScale = compactJoinChip ? 0.85 : 1;
-  const joinPaddingScale = compactJoinChip ? 0.7 : 1;
-  const joinValueGapScale = compactJoinChip ? 0.8 : 1;
-  const joinExtraSpanScale = compactJoinChip ? 0.7 : 1;
-  const singleRowScale = forceSingleRow ? 0.86 : 1;
-  const effectiveChipGap = forceSingleRow ? Math.max(6, chipGap * 0.62) : chipGap;
-
-  let totalSpan = 0;
-  rows.forEach((row, index) => {
-    const labelSuffix = row.labelSuffix ?? ':';
-    const labelText = `${row.label ?? ''}${labelSuffix}`;
-
-    let valueText = '-';
-    switch (row.valueKey) {
-      case 'totalMessages':
-        valueText = formatNumber(stats.totalMessages ?? 0);
-        break;
-      case 'voiceSummary':
-        valueText = formatExtraStatsDuration(stats.voiceMinutes ?? 0);
-        break;
-      case 'joinDate':
-        valueText = formatExtraStatsJoinDate(stats.joinDate);
-        break;
-      default:
-        if (row.valueKey && row.valueKey in stats) {
-          valueText = String(stats[row.valueKey]);
-        }
-    }
-
-    const rowPadding = row.padding ?? basePadding;
-    const valueGap = row.valueGap ?? valueGapDefault;
-    const rowExtraSpan = row.extraSpan ?? extraSpan;
-
-    const isJoinRow = row.valueKey === 'joinDate' && compactJoinChip;
-    const labelFontUse = isJoinRow ? buildFont(600, Math.max(10, labelFontSize * joinFontScale)) : labelFont;
-    const valueFontUse = isJoinRow ? buildFont(700, Math.max(11, valueFontSize * joinFontScale)) : valueFont;
-
-    const basePaddingResolved = isJoinRow ? rowPadding * joinPaddingScale : rowPadding;
-    const baseValueGapResolved = isJoinRow ? valueGap * joinValueGapScale : valueGap;
-    const baseExtraSpanResolved = isJoinRow ? rowExtraSpan * joinExtraSpanScale : rowExtraSpan;
-
-    const appliedPadding = basePaddingResolved * singleRowScale;
-    const appliedValueGap = baseValueGapResolved * singleRowScale;
-    const appliedExtraSpan = baseExtraSpanResolved * singleRowScale;
-
-    ctx.font = labelFontUse;
-    const labelSpan = ctx.measureText(labelText).width;
-    ctx.font = valueFontUse;
-    const valueSpan = ctx.measureText(valueText).width;
-
-    const chipSpan = appliedPadding * 2 + labelSpan + appliedValueGap + valueSpan + appliedExtraSpan;
-    totalSpan += chipSpan;
-    if (index) {
-      totalSpan += effectiveChipGap;
-    }
-  });
-
-  return totalSpan;
-}
-
-function renderExtraStats(ctx, stats = {}, options = {}) {
-  const layout = LAYOUT.extraStats;
-  const rows = layout?.rows ?? [];
-  if (!rows.length) {
-    return;
-  }
-
-  const chipConfig = layout.chip ?? {};
-  const chipScale = Number.isFinite(options.chipScale) ? Math.max(0.72, Math.min(1.1, options.chipScale)) : 1;
-  const chipBlockSize = (chipConfig.blockSize ?? EXTRA_STATS_CHIP_BLOCK_SIZE) * chipScale;
-  const chipRadius = (chipConfig.radius ?? EXTRA_STATS_CHIP_RADIUS) * chipScale;
-  const basePadding = (chipConfig.padding ?? EXTRA_STATS_CHIP_PADDING) * chipScale;
-  const minSpan = (chipConfig.minSpan ?? EXTRA_STATS_CHIP_MIN_SPAN) * chipScale;
-  const extraSpan = (chipConfig.extraSpan ?? 4) * chipScale;
-  const valueGapDefault = (chipConfig.valueGap ?? 10) * chipScale;
-  const chipGap = (layout.chipGap ?? EXTRA_STATS_CHIP_GAP) * chipScale;
-
-  const baseChipSize = EXTRA_STATS_CHIP_BASE_BLOCK_SIZE || chipBlockSize;
-  const chipTextScale = baseChipSize > 0 ? Math.max(0.75, chipBlockSize / baseChipSize) : 1;
-  const labelFontSize = Math.max(11, EXTRA_STATS_LABEL_FONT_SIZE_BASE * chipTextScale);
-  const valueFontSize = Math.max(13, EXTRA_STATS_VALUE_FONT_SIZE_BASE * chipTextScale);
-  const labelFont = buildFont(600, labelFontSize);
-  const valueFont = buildFont(700, valueFontSize);
-  const compactJoinChip = options.compactJoinChip === true;
-  const forceSingleRow = options.forceSingleRow === true;
-  const joinFontScale = compactJoinChip ? 0.85 : 1;
-  const joinPaddingScale = compactJoinChip ? 0.7 : 1;
-  const joinValueGapScale = compactJoinChip ? 0.8 : 1;
-  const joinExtraSpanScale = compactJoinChip ? 0.7 : 1;
-  const joinMinSpanScale = compactJoinChip ? 0.75 : 1;
-
-  const metrics = rows.map((row) => {
-    const labelSuffix = row.labelSuffix ?? ':';
-    const labelText = `${row.label ?? ''}${labelSuffix}`;
-
-    let valueText = '-';
-    switch (row.valueKey) {
-      case 'totalMessages':
-        valueText = formatNumber(stats.totalMessages ?? 0);
-        break;
-      case 'voiceSummary':
-        valueText = formatExtraStatsDuration(stats.voiceMinutes ?? 0);
-        break;
-      case 'joinDate':
-        valueText = formatExtraStatsJoinDate(stats.joinDate);
-        break;
-      default:
-        if (row.valueKey && row.valueKey in stats) {
-          valueText = String(stats[row.valueKey]);
-        }
-    }
-
-    const rowPadding = row.padding ?? basePadding;
-    const valueGap = row.valueGap ?? valueGapDefault;
-    const rowExtraSpan = row.extraSpan ?? extraSpan;
-    const rowMinSpan = row.minSpan ?? minSpan;
-
-    const isJoinRow = row.valueKey === 'joinDate' && compactJoinChip;
-    const labelFontUse = isJoinRow ? buildFont(600, Math.max(10, labelFontSize * joinFontScale)) : labelFont;
-    const valueFontUse = isJoinRow ? buildFont(700, Math.max(11, valueFontSize * joinFontScale)) : valueFont;
-
-    const basePaddingResolved = isJoinRow ? rowPadding * joinPaddingScale : rowPadding;
-    const baseValueGapResolved = isJoinRow ? valueGap * joinValueGapScale : valueGap;
-    const baseExtraSpanResolved = isJoinRow ? rowExtraSpan * joinExtraSpanScale : rowExtraSpan;
-    const baseMinSpanResolved = isJoinRow ? Math.max(110, rowMinSpan * joinMinSpanScale) : rowMinSpan;
-
-    const singleRowScale = forceSingleRow ? 0.86 : 1;
-    const appliedPadding = basePaddingResolved * singleRowScale;
-    const appliedValueGap = baseValueGapResolved * singleRowScale;
-    const appliedExtraSpan = baseExtraSpanResolved * singleRowScale;
-    const appliedMinSpan = Math.max(90, baseMinSpanResolved * singleRowScale);
-
-    ctx.font = labelFontUse;
-    const labelSpan = ctx.measureText(labelText).width;
-    ctx.font = valueFontUse;
-    const valueSpan = ctx.measureText(valueText).width;
-
-    const computedSpan = appliedPadding * 2 + labelSpan + appliedValueGap + valueSpan + appliedExtraSpan;
-    const chipSpan = computedSpan;
-    const minChipSpan = computedSpan;
-
-    return {
-      row,
-      labelText,
-      valueText,
-      labelSpan,
-      valueSpan,
-      chipSpan,
-      minChipSpan,
-      padding: appliedPadding,
-      valueGap: appliedValueGap,
-      labelFontUse,
-      valueFontUse,
-    };
-  });
-
-  const anchorGuardX = Number.isFinite(options.minStartX) ? options.minStartX : CARD_PADDING;
-  const maxRowSpanOffsetGuard = Math.min(anchorGuardX, CARD_PADDING + 160);
-  const availableSpan = CARD_INLINE_SIZE - CARD_PADDING - anchorGuardX;
-  const maxRowSpan = Math.max(
-    chipBlockSize,
-    Math.min(CARD_INLINE_SIZE - CARD_PADDING - maxRowSpanOffsetGuard, availableSpan),
-  );
-  const minAnchorX = anchorGuardX;
-  const effectiveChipGap = forceSingleRow ? Math.max(6, chipGap * 0.62) : chipGap;
-  const chipRowSpacing = chipBlockSize + effectiveChipGap;
-  const anchorOffsetX = layout.anchor?.offsetX ?? 0;
-  const anchorYBase = (layout.anchor?.y ?? CARD_PADDING) + (layout.anchor?.offset ?? 0);
-
-  // Automatikusan többsorosra törjük a chipeket, ha nem férnek ki egy sorban.
-  const rowsLayout = [];
-  let currentRow = { metrics: [], span: 0 };
-  metrics.forEach((metric) => {
-    const spanWithGap = metric.chipSpan + (currentRow.metrics.length ? effectiveChipGap : 0);
-    if (currentRow.metrics.length && currentRow.span + spanWithGap > maxRowSpan) {
-      rowsLayout.push(currentRow);
-      currentRow = { metrics: [], span: 0 };
-    }
-    currentRow.metrics.push(metric);
-    currentRow.span += spanWithGap;
-  });
-  if (currentRow.metrics.length) {
-    rowsLayout.push(currentRow);
-  }
-
-  if (forceSingleRow && rowsLayout.length > 1) {
-    const totalSpan = metrics.reduce(
-      (sum, metric, idx) => sum + metric.chipSpan + (idx ? effectiveChipGap : 0),
-      0,
-    );
-    const available = Math.max(chipBlockSize * rows.length, maxRowSpan);
-    const squeeze = Math.max(0.7, Math.min(1, available / totalSpan));
-    const squeezedMetrics = metrics.map((metric) => {
-      const scaledPadding = metric.padding * squeeze;
-      const scaledGap = metric.valueGap * squeeze;
-      const scaledSpan = Math.max(metric.minChipSpan, metric.chipSpan * squeeze);
-      return {
-        ...metric,
-        padding: scaledPadding,
-        valueGap: scaledGap,
-        chipSpan: scaledSpan,
-      };
-    });
-    const squeezedSpan = squeezedMetrics.reduce(
-      (sum, metric, idx) => sum + metric.chipSpan + (idx ? effectiveChipGap : 0),
-      0,
-    );
-    rowsLayout.length = 0;
-    rowsLayout.push({ metrics: squeezedMetrics, span: squeezedSpan });
-  }
-
-  rowsLayout.forEach((rowLayout, rowIndex) => {
-    const rowSpan = rowLayout.span;
-    const anchorBaseX = layout.anchor?.x
-      ?? Math.max(CARD_PADDING, CARD_INLINE_SIZE - CARD_PADDING - rowSpan);
-    const maxAnchorX = CARD_INLINE_SIZE - CARD_PADDING - rowSpan;
-    const rowAnchorX = Math.min(
-      Math.max(anchorBaseX + anchorOffsetX, minAnchorX),
-      Math.max(minAnchorX, maxAnchorX),
-    );
-    const rowY = anchorYBase + rowIndex * chipRowSpacing;
-
-    let cursorX = rowAnchorX;
-
-    rowLayout.metrics.forEach((metric) => {
-      const {
-      row, labelText, valueText, labelSpan, chipSpan, padding, valueGap, labelFontUse, valueFontUse,
-    } = metric;
-    const baseX = row.x ?? cursorX;
-    const baseY = row.y ?? rowY;
-    const textBaseline = baseY + chipBlockSize / 2;
-    const labelX = baseX + padding;
-
-      ctx.save();
-      ctx.shadowColor = 'rgba(12, 18, 36, 0.5)';
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 8;
-      const chipGradient = ctx.createLinearGradient(baseX, baseY, baseX + chipSpan, baseY + chipBlockSize);
-      chipGradient.addColorStop(0, 'rgba(80, 128, 230, 0.42)');
-      chipGradient.addColorStop(1, 'rgba(148, 74, 188, 0.36)');
-      ctx.fillStyle = chipGradient;
-      drawRoundedRect(ctx, baseX, baseY, chipSpan, chipBlockSize, chipRadius);
-      ctx.fill();
-
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      const highlight = ctx.createLinearGradient(baseX, baseY, baseX, baseY + chipBlockSize);
-      highlight.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-      highlight.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
-      ctx.fillStyle = highlight;
-      drawRoundedRect(ctx, baseX, baseY, chipSpan, chipBlockSize, chipRadius);
-      ctx.fill();
-
-    const valueX = row.valueX ?? (labelX + labelSpan + valueGap);
-    drawChipText(ctx, labelText, labelX, textBaseline, labelFontUse ?? labelFont, 'rgba(248, 251, 255, 0.95)');
-    drawChipText(ctx, valueText, valueX, textBaseline, valueFontUse ?? valueFont, 'rgba(255, 255, 255, 0.99)');
-
-      ctx.restore();
-
-      if (row.x == null) {
-        cursorX += chipSpan + effectiveChipGap;
-      }
-    });
-  });
 }
 
 function drawRoundedRect(ctx, x, y, rectInlineSize, rectBlockSize, radius) {
@@ -3029,226 +2514,7 @@ function formatTotalXpLabel(total, nextTotal) {
 }
 
 
-function drawProgressBar(ctx, x, y, barLength, barBlockSize, progress, colors) {
-  const clamped = Math.max(0, Math.min(progress, 1));
-  const radius = barBlockSize / 2;
-  const resolvedColors = Array.isArray(colors) && colors.length ? colors : ['#3fd2ff', '#1380ff'];
 
-  ctx.save();
-  const trackGradient = ctx.createLinearGradient(x, y, x, y + barBlockSize);
-  trackGradient.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
-  trackGradient.addColorStop(0.5, 'rgba(30, 48, 82, 0.35)');
-  trackGradient.addColorStop(1, 'rgba(6, 10, 26, 0.5)');
-  drawRoundedRect(ctx, x, y, barLength, barBlockSize, radius);
-  ctx.fillStyle = trackGradient;
-  ctx.fill();
-
-  ctx.save();
-  drawRoundedRect(ctx, x, y, barLength, barBlockSize, radius);
-  ctx.clip();
-  const innerHighlight = ctx.createLinearGradient(x, y, x, y + barBlockSize);
-  innerHighlight.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-  innerHighlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
-  innerHighlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = innerHighlight;
-  ctx.fillRect(x, y, barLength, barBlockSize * 0.55);
-  ctx.restore();
-
-  const trackStroke = ctx.createLinearGradient(x, y, x + barLength, y);
-  trackStroke.addColorStop(0, 'rgba(140, 210, 255, 0.35)');
-  trackStroke.addColorStop(0.5, 'rgba(120, 150, 255, 0.2)');
-  trackStroke.addColorStop(1, 'rgba(20, 28, 48, 0.6)');
-  ctx.strokeStyle = trackStroke;
-  ctx.lineWidth = 1.4;
-  drawRoundedRect(ctx, x + 0.7, y + 0.7, barLength - 1.4, barBlockSize - 1.4, radius - 0.7);
-  ctx.stroke();
-  ctx.restore();
-
-  if (clamped <= 0) {
-    return;
-  }
-
-  const filledLength = Math.max(barBlockSize * 0.5, barLength * clamped);
-  const startColor = resolvedColors[0] ?? '#6fe3ff';
-  const endColor = resolvedColors[1] ?? startColor;
-  const midColor = mixColors(startColor, endColor, 0.5, 0.55);
-  const fillGradient = ctx.createLinearGradient(x, y, x + barLength, y);
-  fillGradient.addColorStop(0, startColor);
-  fillGradient.addColorStop(0.55, midColor);
-  fillGradient.addColorStop(1, endColor);
-
-  ctx.save();
-  ctx.shadowColor = withAlpha(lightenColor(endColor, 0.4, 0.9), 0.85);
-  ctx.shadowBlur = barBlockSize * (1.4 + clamped * 0.8);
-  drawRoundedRect(ctx, x, y, filledLength, barBlockSize, radius);
-  ctx.fillStyle = fillGradient;
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  drawRoundedRect(ctx, x, y, filledLength, barBlockSize, radius);
-  ctx.clip();
-  const glassSheen = ctx.createLinearGradient(x, y, x, y + barBlockSize);
-  glassSheen.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
-  glassSheen.addColorStop(0.4, 'rgba(255, 255, 255, 0.18)');
-  glassSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = glassSheen;
-  ctx.fillRect(x, y, filledLength, barBlockSize);
-  ctx.restore();
-
-  const tipCenterX = x + filledLength - radius * 0.3;
-  const orbRadius = Math.max(6, barBlockSize * 0.55);
-  const tipGlow = ctx.createRadialGradient(
-    tipCenterX,
-    y + barBlockSize / 2,
-    orbRadius * 0.15,
-    tipCenterX,
-    y + barBlockSize / 2,
-    orbRadius * 1.2,
-  );
-  tipGlow.addColorStop(0, lightenColor(endColor, 0.55, 0.95));
-  tipGlow.addColorStop(0.45, withAlpha(endColor, 0.5));
-  tipGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.save();
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = tipGlow;
-  ctx.beginPath();
-  ctx.arc(tipCenterX, y + barBlockSize / 2, orbRadius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-}
-
-
-
-function renderSection(ctx, section, layout) {
-  const {
-    title,
-    level,
-    xpLabel,
-    progress,
-    colors,
-    icon,
-  } = section;
-
-  if (!layout) {
-    throw new Error('Hiányzó szekció layout konfiguráció.');
-  }
-
-  const colorConfigRaw = colors ?? {};
-  const barColors = Array.isArray(colorConfigRaw)
-    ? colorConfigRaw
-    : colorConfigRaw.bar ?? ['#3fd2ff', '#1380ff'];
-  const iconColorConfig = Array.isArray(colorConfigRaw)
-    ? {
-      glow: barColors[1] ?? '#1380ff',
-      topColor: 'rgba(24, 34, 66, 0.95)',
-      bottomColor: 'rgba(10, 16, 36, 0.95)',
-      ring: barColors[0] ?? '#3fd2ff',
-      highlight: 'rgba(255, 255, 255, 0.26)',
-    }
-    : {
-      glow: colorConfigRaw.icon?.glow ?? barColors[1] ?? '#1380ff',
-      topColor: colorConfigRaw.icon?.topColor ?? 'rgba(24, 34, 66, 0.95)',
-      bottomColor: colorConfigRaw.icon?.bottomColor ?? 'rgba(10, 16, 36, 0.95)',
-      ring: colorConfigRaw.icon?.ring ?? barColors[0] ?? '#3fd2ff',
-      highlight: colorConfigRaw.icon?.highlight ?? 'rgba(255, 255, 255, 0.26)',
-      label: colorConfigRaw.icon?.label,
-    };
-
-  if (icon && layout.icon) {
-    const centerX = layout.icon.x;
-    const centerY = layout.icon.y;
-    const iconSize = section.iconSize ?? ICON_SIZE;
-
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(
-      icon,
-      centerX - iconSize / 2,
-      centerY - iconSize / 2,
-      iconSize,
-      iconSize,
-    );
-    ctx.restore();
-  }
-
-  const labelConfig = layout.title ?? {};
-  const iconSize = section.iconSize ?? ICON_SIZE;
-  const labelX = labelConfig.x ?? (layout.icon ? layout.icon.x + iconSize * 0.7 : 0);
-  const labelY = labelConfig.y ?? (layout.icon ? layout.icon.y : 0);
-  const labelFontSize = labelConfig.fontSize ?? 20;
-
-  ctx.fillStyle = labelConfig.color ?? 'rgba(240, 247, 255, 0.76)';
-  ctx.font = buildFont(600, labelFontSize);
-  ctx.textBaseline = labelConfig.baseline ?? 'middle';
-  ctx.textAlign = labelConfig.align ?? 'left';
-  const titleWidth = title ? ctx.measureText(title).width : 0;
-  if (title) {
-    ctx.fillText(title, labelX, labelY);
-  }
-
-  const levelConfig = layout.level ?? {};
-  const levelGap = layout.levelGap ?? 14;
-  const levelText = `SZINT ${level}`;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = buildFont(700, LEVEL_FONT_SIZE);
-  const levelWidth = ctx.measureText(levelText).width;
-  const levelX = levelConfig.x ?? (labelX + titleWidth + levelGap);
-  const levelY = levelConfig.y ?? labelY;
-  ctx.textBaseline = levelConfig.baseline ?? (labelConfig.baseline ?? 'middle');
-  ctx.textAlign = levelConfig.align ?? 'left';
-  drawGlowText(ctx, levelText, levelX, levelY, {
-    fillStyle: 'rgba(255, 255, 255, 0.94)',
-    shadowColor: 'rgba(6, 10, 26, 0.55)',
-    shadowOffsetX: 0.9,
-    shadowOffsetY: 1.8,
-    glowColor: withAlpha(barColors[0] ?? '#ffffff', 0.45),
-    glowBlur: 1.8,
-    glowAlpha: 0.9,
-  });
-
-  // A két sor sávja ugyanabban az oszlopban kezdődik (a szélesebb szintfelirat után) és ugyanott
-  // ér véget; az XP felirat a sáv fölé, jobbra kerül, így a sáv hossza nem függ a számoktól.
-  const barConfig = layout.bar ?? {};
-  const barPadding = barConfig.padding ?? 28;
-  const levelColumnWidth = Math.max(levelWidth, section.levelColumnWidth ?? 0);
-  const barX = Math.max(barConfig.x ?? 0, levelX + levelColumnWidth + barPadding);
-  const barY = barConfig.y ?? (labelY - PROGRESS_BLOCK_SIZE / 2);
-  const barRight = CARD_INLINE_SIZE - CARD_PADDING - 12;
-  const barLength = Math.max(0, barRight - barX);
-
-  drawProgressBar(
-    ctx,
-    barX,
-    barY,
-    barLength,
-    PROGRESS_BLOCK_SIZE,
-    progress,
-    barColors,
-  );
-
-  const xpText = `${xpLabel} XP`;
-  const xpX = barRight - 6;
-  const xpY = barY - XP_LABEL_VERTICAL_OFFSET;
-  ctx.save();
-  const xpLabelColor = iconColorConfig.label ?? withAlpha(barColors[0] ?? '#ffffff', 0.85);
-  ctx.fillStyle = xpLabelColor;
-  ctx.font = buildFont(600, XP_LABEL_FONT_SIZE, LIGHT_FONT_STACK);
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, xpText, xpX, xpY, {
-    fillStyle: xpLabelColor,
-    shadowColor: 'rgba(5, 10, 26, 0.5)',
-    shadowOffsetX: 0.7,
-    shadowOffsetY: 1.4,
-    glowColor: withAlpha(barColors[0] ?? xpLabelColor, 0.35),
-    glowBlur: 1.2,
-    glowAlpha: 0.85,
-  });
-  ctx.restore();
-}
 
 function drawSparkle(ctx, x, y, size = 6, color = 'rgba(255, 255, 255, 0.8)') {
   if (!ctx) {
@@ -3383,6 +2649,310 @@ function applyNoiseOverlay(ctx) {
   ctx.restore();
 }
 
+// --- /rank kártya ---
+// Egységes rács: körben azonos belső margó, bal oldalt az avatar függőlegesen középen, jobbra fent a név és a
+// profilszint, a jobb felső sarokban a helyezés, alatta a két szintsor. Egy szintsor: balra a kerek ikon (a
+// felirat és a sáv együtteséhez függőlegesen középre igazítva), mellette felül a felirat a szekció saját
+// statisztikájával, alatta a sáv; a felirat és a sáv bal széle egy vonalban. A helyezés, az XP-feliratok és a
+// sávok vége egy közös jobb élen. 1100 px széles, így a Discord kb. 50%-ra kicsinyíti.
+const RANK_CARD = {
+  width: 1100,
+  height: 370,
+  padding: 40,
+  avatarCenterX: 150,
+  avatarRadius: 98,
+  contentX: 300,
+  nameBaseline: 84,
+  nameMaxSize: 42,
+  nameMinSize: 28,
+  nameRankGap: 32,
+  pillTop: 104,
+  pillHeight: 38,
+  rankLabelBaseline: 69,
+  rankValueBaseline: 114,
+  rankValueSize: 46,
+  // A szintsorok feliratának függőleges közepe; a sáv teteje ennyivel lejjebb van.
+  sectionLabelCenters: [196, 286],
+  barOffset: 24,
+  barHeight: 16,
+  iconRadius: 30,
+  iconGap: 18,
+  // A felirat XP-szöveg felőli vége és az XP-szöveg közti legkisebb hely.
+  labelXpGap: 20,
+};
+const RANK_CARD_RIGHT = RANK_CARD.width - RANK_CARD.padding;
+const RANK_SECTION_STYLES = {
+  text: { label: 'CHAT', colors: ['#5ee7ff', '#3b82f6'], accent: '#7fe3ff' },
+  voice: { label: 'HANG', colors: ['#ff8ad8', '#a855f7'], accent: '#ffa3e3' },
+};
+const RANK_SECTION_ICONS = {
+  text: path.join(ICON_DIR, 'rank-chat.png'),
+  voice: path.join(ICON_DIR, 'rank-voice.png'),
+};
+
+// A témák az eredeti 1000 px-es kártyára készültek, abszolút koordinátákkal: egyenletes nagyítással, középre
+// igazítva rajzoljuk őket a nagyobb vászonra (vektorosan, torzítás nélkül). Utána enyhe, egyenletes sötétítés,
+// hogy a szöveg minden témán olvasható legyen.
+function drawRankCardBackground(ctx, theme) {
+  const scale = Math.max(RANK_CARD.width / CARD_INLINE_SIZE, RANK_CARD.height / CARD_BLOCK_SIZE);
+  ctx.save();
+  ctx.translate(
+    (RANK_CARD.width - CARD_INLINE_SIZE * scale) / 2,
+    (RANK_CARD.height - CARD_BLOCK_SIZE * scale) / 2,
+  );
+  ctx.scale(scale, scale);
+  applyBackgroundTheme(ctx, theme);
+  applyNoiseOverlay(ctx);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(6, 10, 22, 0.22)';
+  ctx.fillRect(0, 0, RANK_CARD.width, RANK_CARD.height);
+}
+
+// A megadott szélességbe illeszti a szöveget: előbb kisebb betűméret, végül „…”.
+function fitRankText(ctx, text, weight, maxSize, minSize, maxWidth) {
+  let size = maxSize;
+  ctx.font = buildFont(weight, size, HEADING_FONT_STACK);
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 1;
+    ctx.font = buildFont(weight, size, HEADING_FONT_STACK);
+  }
+  if (ctx.measureText(text).width <= maxWidth) {
+    return { text, size };
+  }
+  const chars = Array.from(text);
+  while (chars.length > 1 && ctx.measureText(`${chars.join('').trimEnd()}…`).width > maxWidth) {
+    chars.pop();
+  }
+  return { text: `${chars.join('').trimEnd()}…`, size };
+}
+
+// Helyezés a jobb felső sarokban: halvány „RANG” címke, alatta nagy, fehér érték (ezres tagolás nélkül: a
+// „#1 240” úgy olvasható, mintha „#1” és „240” lenne). Visszaadja a blokk bal szélét: a név eddig terjedhet.
+function drawRankPosition(ctx, rankValue) {
+  if (!rankValue) {
+    return RANK_CARD_RIGHT;
+  }
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  ctx.font = buildFont(700, 22, HEADING_FONT_STACK);
+  ctx.fillStyle = 'rgba(214, 226, 255, 0.62)';
+  ctx.fillText('RANG', RANK_CARD_RIGHT, RANK_CARD.rankLabelBaseline);
+  const labelWidth = ctx.measureText('RANG').width;
+  const value = `#${rankValue}`;
+  ctx.font = buildFont(700, RANK_CARD.rankValueSize, HEADING_FONT_STACK);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(value, RANK_CARD_RIGHT, RANK_CARD.rankValueBaseline);
+  const valueWidth = ctx.measureText(value).width;
+  ctx.restore();
+  return RANK_CARD_RIGHT - Math.max(labelWidth, valueWidth);
+}
+
+// Lekerekített, üveghatású jelvény a név alatt.
+function drawRankPill(ctx, x, text) {
+  const { pillTop: top, pillHeight: height } = RANK_CARD;
+  ctx.save();
+  ctx.font = buildFont(700, 22, HEADING_FONT_STACK);
+  const width = ctx.measureText(text).width + 32;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  drawRoundedRect(ctx, x, top, width, height, height / 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + width / 2, top + height / 2 + 1);
+  ctx.restore();
+}
+
+// Szintsáv: halvány sín, rajta a kitöltés a szekció színátmenetével és finom felső csillanással. Alacsony
+// kitöltésnél is legalább egy kerek „pirula”, külön fénygömb nélkül.
+function drawRankBar(ctx, x, y, width, height, progress, colors) {
+  const radius = height / 2;
+  fillRoundedRect(ctx, x, y, width, height, radius, 'rgba(255, 255, 255, 0.10)');
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  drawRoundedRect(ctx, x + 0.5, y + 0.5, width - 1, height - 1, radius);
+  ctx.stroke();
+  ctx.restore();
+
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
+  if (clamped <= 0) {
+    return;
+  }
+  const fillWidth = Math.max(height, width * clamped);
+  const gradient = ctx.createLinearGradient(x, 0, x + fillWidth, 0);
+  gradient.addColorStop(0, colors[0]);
+  gradient.addColorStop(1, colors[1]);
+  ctx.save();
+  ctx.shadowColor = withAlpha(colors[1], 0.55);
+  ctx.shadowBlur = 12;
+  fillRoundedRect(ctx, x, y, fillWidth, height, radius, gradient);
+  ctx.restore();
+
+  ctx.save();
+  drawRoundedRect(ctx, x, y, fillWidth, height, radius);
+  ctx.clip();
+  const gloss = ctx.createLinearGradient(0, y, 0, y + height);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+  gloss.addColorStop(0.5, 'rgba(255, 255, 255, 0.04)');
+  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(x, y, fillWidth, height);
+  ctx.restore();
+}
+
+// Egy szintsor: balra kerek ikon a szekció színében, a felirat és a sáv együtteséhez függőlegesen középre
+// igazítva; mellette felül „CHAT · SZINT 5 · 7 üzenet”, jobbra az XP, alatta a sáv (a felirattal egy vonalból
+// indul). A statisztika kisebb és halványabb; ha nem fér el az XP előtt, előbb kisebb betűvel, végül „…”-tal
+// rövidül.
+function drawRankSection(ctx, labelY, style, icon, stats, detail) {
+  const { contentX, iconRadius, iconGap, barOffset, barHeight, labelXpGap } = RANK_CARD;
+  // A felirat kb. 12 px-re nyúlik a közepe fölé; a csoport a felirat tetejétől a sáv aljáig tart.
+  const iconCenterX = contentX + iconRadius;
+  const iconCenterY = (labelY - 12 + labelY + barOffset + barHeight) / 2;
+  const textX = contentX + iconRadius * 2 + iconGap;
+
+  ctx.save();
+  ctx.shadowColor = withAlpha(style.colors[1], 0.5);
+  ctx.shadowBlur = 16;
+  const badge = ctx.createLinearGradient(
+    contentX,
+    iconCenterY - iconRadius,
+    contentX + iconRadius * 2,
+    iconCenterY + iconRadius,
+  );
+  badge.addColorStop(0, style.colors[0]);
+  badge.addColorStop(1, style.colors[1]);
+  ctx.fillStyle = badge;
+  ctx.beginPath();
+  ctx.arc(iconCenterX, iconCenterY, iconRadius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  if (icon) {
+    const glyph = iconRadius * 2 * 0.55;
+    ctx.drawImage(icon, iconCenterX - glyph / 2, iconCenterY - glyph / 2, glyph, glyph);
+  }
+
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+
+  ctx.textAlign = 'right';
+  ctx.font = buildFont(700, 22, HEADING_FONT_STACK);
+  ctx.fillStyle = 'rgba(226, 234, 255, 0.82)';
+  const xpText = `${formatTotalXpLabel(stats.xpIntoLevel, stats.nextLevelTotalXP ?? stats.xpForNextLevel)} XP`;
+  ctx.fillText(xpText, RANK_CARD_RIGHT, labelY);
+  const detailRight = RANK_CARD_RIGHT - ctx.measureText(xpText).width - labelXpGap;
+
+  ctx.textAlign = 'left';
+  const separator = ' · ';
+  let x = textX;
+  ctx.font = buildFont(700, 22, HEADING_FONT_STACK);
+  ctx.fillStyle = style.accent;
+  ctx.fillText(style.label, x, labelY);
+  x += ctx.measureText(style.label).width;
+  ctx.fillStyle = 'rgba(214, 226, 255, 0.55)';
+  ctx.fillText(separator, x, labelY);
+  x += ctx.measureText(separator).width;
+  ctx.font = buildFont(700, 24, HEADING_FONT_STACK);
+  ctx.fillStyle = '#ffffff';
+  const levelText = `SZINT ${formatNumber(stats.level ?? 0)}`;
+  ctx.fillText(levelText, x, labelY);
+  x += ctx.measureText(levelText).width;
+
+  if (detail) {
+    ctx.font = buildFont(400, 22, HEADING_FONT_STACK);
+    const separatorWidth = ctx.measureText(separator).width;
+    const available = detailRight - x - separatorWidth;
+    if (available >= 40) {
+      const fitted = fitRankText(ctx, detail, 400, 22, 18, available);
+      ctx.fillStyle = 'rgba(214, 226, 255, 0.55)';
+      ctx.fillText(separator, x, labelY);
+      ctx.font = buildFont(400, fitted.size, HEADING_FONT_STACK);
+      ctx.fillStyle = 'rgba(214, 226, 255, 0.66)';
+      ctx.fillText(fitted.text, x + separatorWidth, labelY);
+    }
+  }
+  ctx.restore();
+
+  const progress = stats.xpForNextLevel > 0 ? stats.xpIntoLevel / stats.xpForNextLevel : 1;
+  drawRankBar(ctx, textX, labelY + barOffset, RANK_CARD_RIGHT - textX, barHeight, progress, style.colors);
+}
+
+// Avatar: fény (shopos dísz) mögötte, kör alakú kép (vagy monogram), jól látható keret. Ha van megvásárolt
+// keret, az kerül rá az alapértelmezett helyett; a korona a keret tetején ül.
+function drawRankAvatar(ctx, avatarImage, username, decorations) {
+  const { avatarCenterX: centerX, avatarRadius: radius, height } = RANK_CARD;
+  const centerY = height / 2;
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  drawAvatarGlowLayer(ctx, radius, decorations.glowId);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#0b1020';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.clip();
+  if (avatarImage) {
+    ctx.drawImage(avatarImage, -radius, -radius, radius * 2, radius * 2);
+  } else {
+    // Ha az avatar letöltése elbukik, ne maradjon üres folt: monogram a kör közepén.
+    const fallback = ctx.createLinearGradient(-radius, -radius, radius, radius);
+    fallback.addColorStop(0, '#67e8f9');
+    fallback.addColorStop(1, '#6366f1');
+    ctx.fillStyle = fallback;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    const initials = Array.from(normalizeDisplayText(username ?? '').trim()).slice(0, 2).join('').toUpperCase() || '?';
+    ctx.font = buildFont(800, Math.round(radius * 0.7), HEADING_FONT_STACK);
+    ctx.fillStyle = '#f8fbff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initials, 0, 2);
+  }
+  ctx.restore();
+
+  if (!decorations.frameId) {
+    const ringWidth = 6;
+    const ringRadius = radius + ringWidth / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 10;
+    const ring = ctx.createLinearGradient(-ringRadius, -ringRadius, ringRadius, ringRadius);
+    ring.addColorStop(0, '#a5f0ff');
+    ring.addColorStop(1, '#b89cff');
+    ctx.strokeStyle = ring;
+    ctx.lineWidth = ringWidth;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  drawAvatarFrameAndCrownLayer(ctx, radius, decorations.frameId, decorations.crownId);
+  ctx.restore();
+}
+
 async function generateRankCard({
   username,
   avatarUrl,
@@ -3399,497 +2969,66 @@ async function generateRankCard({
 }) {
   ensureFontsRegistered();
   const publicLevel = profileStats?.level ?? ((textStats?.level ?? 0) + (voiceStats?.level ?? 0));
-
-  const canvas = createCanvas(CARD_INLINE_SIZE, CARD_BLOCK_SIZE);
+  const canvas = createCanvas(RANK_CARD.width, RANK_CARD.height);
   const ctx = canvas.getContext('2d');
 
-  ctx.save();
-  drawRoundedRect(ctx, 0, 0, CARD_INLINE_SIZE, CARD_BLOCK_SIZE, CARD_RADIUS);
-  ctx.clip();
-
-  const selectedTheme = resolveCardTheme(equippedThemeId, publicLevel);
-  applyBackgroundTheme(ctx, selectedTheme);
-  applyNoiseOverlay(ctx);
-  ctx.restore();
+  drawRankCardBackground(ctx, resolveCardTheme(equippedThemeId, publicLevel));
 
   const [textIcon, voiceIcon, avatarImage] = await Promise.all([
-    loadStaticImage(ICON_PATHS.text),
-    loadStaticImage(ICON_PATHS.voice),
+    loadStaticImage(RANK_SECTION_ICONS.text),
+    loadStaticImage(RANK_SECTION_ICONS.voice),
     fetchImage(avatarUrl),
   ]);
 
-  // Az avatar mögötti fények a név ELŐTT kerülnek a vászonra: utólag rárajzolva
-  // áttetsző fátyolként halványították a nevet és a rangjelvényt.
-  const { centerX: avatarCenterX, centerY: avatarCenterY } = LAYOUT.avatar;
-  const avatarRadius = RANK_CARD_AVATAR_VISUAL_SIZE / 2;
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-
-  ctx.save();
-  const spotlight = ctx.createRadialGradient(0, 0, avatarRadius * 0.4, 0, 0, avatarRadius * 2.4);
-  spotlight.addColorStop(0, 'rgba(120, 210, 255, 0.28)');
-  spotlight.addColorStop(0.5, 'rgba(120, 150, 255, 0.18)');
-  spotlight.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = spotlight;
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius * 2.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  const splashGradient = ctx.createRadialGradient(
-    -avatarRadius * 0.15,
-    avatarRadius * 0.15,
-    avatarRadius * 0.2,
-    -avatarRadius * 0.15,
-    avatarRadius * 0.15,
-    avatarRadius * 1.4,
-  );
-  splashGradient.addColorStop(0, 'rgba(140, 220, 255, 0.12)');
-  splashGradient.addColorStop(0.6, 'rgba(130, 140, 255, 0.08)');
-  splashGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = splashGradient;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, avatarRadius * 1.5, avatarRadius * 1.05, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  drawAvatarGlowLayer(ctx, avatarRadius, equippedAvatarGlowId);
-  ctx.restore();
-
-  const nameLayout = LAYOUT.username;
-  const rawRank = Number.isFinite(overallRank) ? overallRank : textStats?.rank;
-  const rankValue = Number.isFinite(rawRank) ? Math.max(1, Math.floor(rawRank)) : null;
-  let rankLayout = null;
-  let drawnNameTop = nameLayout?.y ?? 0;
-  let nameBounds = null;
-  if (nameLayout) {
-    ctx.save();
-    const baseFontFamily = HEADING_FONT_STACK;
-    const weight = 800;
-    // Helyezésnél nincs ezres tagolás: a „#1 240” úgy olvasható, mintha „#1” és „240” lenne.
-    const rankText = rankValue ? `#${rankValue}` : null;
-    const rankGap = 10;
-    const rankFontSize = 22;
-    let rankTextWidth = 0;
-    if (rankText) {
-      ctx.font = buildFont(weight, rankFontSize, baseFontFamily);
-      rankTextWidth = ctx.measureText(rankText).width;
-    }
-    const appendEllipsis = (text) => `${text.trimEnd()}…`;
-    // A név az eredeti kis- és nagybetűivel jelenik meg (mint a toplistán): a csupa nagybetű
-    // ~20%-kal szélesebb, és torzítja az olyan neveket, mint a „lilszab”.
-    let displayText = normalizeDisplayText(username ?? '');
-    const charCount = Array.from(displayText).length;
-    const nameAlign = nameLayout.align ?? 'left';
-    const resolvedBaseline = 'middle';
-    const safeNameX = Number.isFinite(nameLayout.x) ? nameLayout.x : CARD_PADDING;
-    const isLongName = charCount > MAX_USERNAME_CHARACTERS;
-    const isExtraLongName = charCount > EXTRA_LONG_USERNAME_THRESHOLD;
-    const longNamePenalty = isLongName ? 3 : 0;
-    const extraLongPenalty = isExtraLongName ? 2 : 0;
-    const baseMaxWidth = 380;
-    const maxWidthReduction = isExtraLongName
-      ? Math.min(LONG_USERNAME_MAX_WIDTH_REDUCTION, (charCount - EXTRA_LONG_USERNAME_THRESHOLD) * 6)
-      : 0;
-    const maxNameWidthLimit = isExtraLongName ? 260 : (isLongName ? 320 : 360);
-    const baseWidthLimit = Math.min(baseMaxWidth - maxWidthReduction, maxNameWidthLimit);
-    const safeLeftMargin = CARD_PADDING + USERNAME_SAFE_MARGIN;
-    const safeCenterWidth = nameAlign === 'center'
-      ? Math.max(USERNAME_MIN_SAFE_WIDTH, (Math.max(70, safeNameX - safeLeftMargin)) * 2)
-      : Number.POSITIVE_INFINITY;
-    let maxWidth = Math.min(baseWidthLimit, safeCenterWidth);
-    let nameRightLimit = CARD_INLINE_SIZE - CARD_PADDING;
-    const extraStatsSpan = estimateExtraStatsRowSpan(ctx, extraStats, {
-      chipScale: 1,
-      compactJoinChip: false,
-      forceSingleRow: false,
-    });
-    if (Number.isFinite(extraStatsSpan) && extraStatsSpan > 0) {
-      const nameChipGap = 16;
-      const chipStartX = Math.max(CARD_PADDING, CARD_INLINE_SIZE - CARD_PADDING - extraStatsSpan);
-      const chipRightLimit = chipStartX - nameChipGap;
-      if (Number.isFinite(chipRightLimit)) {
-        nameRightLimit = Math.min(nameRightLimit, chipRightLimit);
-      }
-      let maxWidthByChips = Number.POSITIVE_INFINITY;
-      if (nameAlign === 'center') {
-        maxWidthByChips = (nameRightLimit - safeNameX) * 2;
-      } else if (nameAlign === 'left') {
-        maxWidthByChips = nameRightLimit - safeNameX;
-      }
-      if (Number.isFinite(maxWidthByChips)) {
-        maxWidth = Math.min(maxWidth, Math.max(0, maxWidthByChips));
-      }
-    }
-    const minFontSizeBase = 15;
-    const minFontSize = Math.max(
-      USERNAME_MIN_SIZE_CLAMP,
-      minFontSizeBase - longNamePenalty - extraLongPenalty,
-    );
-    let fontSize = Math.max(minFontSize, USERNAME_BASE_FONT_SIZE - longNamePenalty - extraLongPenalty);
-
-    if (charCount > MAX_USERNAME_CHARACTERS) {
-      fontSize = Math.max(minFontSize, fontSize - 1);
-    }
-
-    if (isExtraLongName) {
-      const overflow = charCount - EXTRA_LONG_USERNAME_THRESHOLD;
-      const additionalShrink = Math.ceil(overflow / 2);
-      fontSize = Math.max(minFontSize, fontSize - additionalShrink);
-    }
-
-    const measureTextWidth = (text, size) => {
-      ctx.font = `${weight} ${size}px ${baseFontFamily}`;
-      return ctx.measureText(text).width;
-    };
-
-    const fitNameToWidth = (text, size, maxAllowedWidth) => {
-      let fittedText = text;
-      let fittedSize = size;
-      let width = measureTextWidth(fittedText, fittedSize);
-
-      while (fittedSize > minFontSize && width > maxAllowedWidth) {
-        fittedSize -= 1;
-        width = measureTextWidth(fittedText, fittedSize);
-      }
-
-      if (fittedSize < minFontSize) {
-        fittedSize = minFontSize;
-      }
-
-      if (width > maxAllowedWidth) {
-        const scaledSize = Math.max(
-          minFontSize,
-          Math.floor(fittedSize * (maxAllowedWidth / width)),
-        );
-        if (scaledSize < fittedSize) {
-          fittedSize = scaledSize;
-          width = measureTextWidth(fittedText, fittedSize);
-        }
-      }
-
-      if (width > maxAllowedWidth) {
-        const coreChars = Array.from(fittedText);
-        while (coreChars.length > 1 && measureTextWidth(appendEllipsis(coreChars.join('')), fittedSize) > maxAllowedWidth) {
-          coreChars.pop();
-        }
-        fittedText = appendEllipsis(coreChars.join(''));
-        width = measureTextWidth(fittedText, fittedSize);
-      }
-
-      return { text: fittedText, fontSize: fittedSize, width };
-    };
-
-    let fitResult = fitNameToWidth(displayText, fontSize, maxWidth);
-    displayText = fitResult.text;
-    fontSize = fitResult.fontSize;
-    let measuredWidth = fitResult.width;
-    let measuredNameWidth = measuredWidth;
-    const anchorConfig = LAYOUT.extraStats;
-    const anchor = anchorConfig?.anchor;
-    let resolvedNameY = nameLayout.y ?? 0;
-    if (anchor) {
-      const chipBlockSize = anchorConfig?.chip?.blockSize ?? EXTRA_STATS_CHIP_BLOCK_SIZE;
-      const chipsTop = (anchor.y ?? 0) + (anchor.offset ?? 0);
-      const chipsCenter = chipsTop + chipBlockSize / 2;
-      if (Number.isFinite(chipsCenter)) {
-        resolvedNameY = chipsCenter;
-      }
-    }
-    if (!Number.isFinite(resolvedNameY)) {
-      resolvedNameY = nameLayout.y ?? 0;
-    }
-    const nameY = resolvedNameY;
-    const baseNameX = nameLayout.x ?? 0;
-    let nameX = baseNameX;
-    let nameLeft = baseNameX;
-    let nameRight = baseNameX;
-    if (nameAlign === 'center') {
-      nameLeft = baseNameX - measuredNameWidth / 2;
-      nameRight = baseNameX + measuredNameWidth / 2;
-    } else if (nameAlign === 'right') {
-      nameLeft = baseNameX - measuredNameWidth;
-      nameRight = baseNameX;
-    } else {
-      nameRight = baseNameX + measuredNameWidth;
-    }
-
-    if (rankText && Number.isFinite(nameRightLimit)) {
-      const minRankX = CARD_PADDING + 6;
-      const desiredRankX = nameLeft - rankGap - rankTextWidth;
-      if (desiredRankX < minRankX) {
-        const availableWidthAfterShift = nameRightLimit - minRankX - rankGap - rankTextWidth;
-        if (availableWidthAfterShift > 0 && measuredWidth > availableWidthAfterShift) {
-          fitResult = fitNameToWidth(displayText, fontSize, availableWidthAfterShift);
-          displayText = fitResult.text;
-          fontSize = fitResult.fontSize;
-          measuredWidth = fitResult.width;
-        }
-      }
-    }
-
-    measuredNameWidth = measuredWidth;
-    nameLeft = baseNameX;
-    nameRight = baseNameX;
-    if (nameAlign === 'center') {
-      nameLeft = baseNameX - measuredNameWidth / 2;
-      nameRight = baseNameX + measuredNameWidth / 2;
-    } else if (nameAlign === 'right') {
-      nameLeft = baseNameX - measuredNameWidth;
-      nameRight = baseNameX;
-    } else {
-      nameRight = baseNameX + measuredNameWidth;
-    }
-
-    if (rankText) {
-      const minRankX = CARD_PADDING + 6;
-      const desiredRankX = nameLeft - rankGap - rankTextWidth;
-      if (desiredRankX < minRankX) {
-        const shift = minRankX - desiredRankX;
-        nameX += shift;
-        nameLeft += shift;
-        nameRight += shift;
-      }
-    }
-
-    const baseFont = `${weight} ${fontSize}px ${baseFontFamily}`;
-    ctx.font = baseFont;
-    ctx.textAlign = nameAlign;
-    ctx.textBaseline = resolvedBaseline;
-
-    drawGlowText(ctx, displayText, nameX, nameY, {
-      fillStyle: 'rgba(255, 255, 255, 0.95)',
-      shadowColor: 'rgba(6, 10, 26, 0.7)',
-      shadowOffsetX: 1.3,
-      shadowOffsetY: 2.6,
-      glowColor: 'rgba(173, 214, 255, 0.38)',
-      glowBlur: 2.6,
-      glowAlpha: 1,
-    });
-
-    const gradient = ctx.createRadialGradient(
-      nameX,
-      nameY - fontSize * 0.4,
-      fontSize * 0.1,
-      nameX,
-      nameY,
-      fontSize,
-    );
-    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
-    gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)');
-    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = gradient;
-    ctx.font = `${weight} ${fontSize * 1.04}px ${baseFontFamily}`;
-    ctx.fillText(displayText, nameX, nameY);
-
-    nameBounds = {
-      left: nameLeft,
-      right: nameRight,
-      width: measuredNameWidth,
-      fontSize,
-      y: nameY,
-    };
-    if (rankText) {
-      const rankX = nameLeft - rankGap - rankTextWidth;
-      rankLayout = {
-        text: rankText,
-        x: Math.max(CARD_PADDING + 6, rankX),
-        y: nameY,
-        fontSize: rankFontSize,
-        baseline: resolvedBaseline,
-        width: rankTextWidth,
-      };
-    }
-    ctx.restore();
-
-    drawnNameTop = nameY - fontSize / 2;
-  }
-
-  if (rankLayout) {
-    drawRankBadge(ctx, rankLayout.text, rankLayout.x + (rankLayout.width ?? 0), rankLayout.y, {
-      fontSize: rankLayout.fontSize,
-      paddingX: 10,
-      paddingY: 6,
-      radius: 10,
-      gradientColors: ['rgba(120, 210, 255, 0.85)', 'rgba(160, 120, 255, 0.9)'],
-      align: 'right',
-    });
-  }
-
-  // A korona ne érjen bele a névbe: ha kell, lejjebb ül, rá a keretre.
-  let crownOffsetY = 0;
-  if (equippedAvatarCrownId && nameBounds) {
-    const crownTop = avatarCenterY - getAvatarCrownTopExtent(avatarRadius);
-    const nameBottom = nameBounds.y + nameBounds.fontSize * 0.4;
-    crownOffsetY = Math.min(avatarRadius * 0.24, Math.max(0, nameBottom + 6 - crownTop));
-  }
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-
-  if (!avatarImage) {
-    // Ha az avatar letöltése elbukik, ne maradjon üres folt: monogram a kör közepén.
-    ctx.save();
-    const fallbackGradient = ctx.createLinearGradient(-avatarRadius, -avatarRadius, avatarRadius, avatarRadius);
-    fallbackGradient.addColorStop(0, '#67e8f9');
-    fallbackGradient.addColorStop(1, '#6366f1');
-    ctx.beginPath();
-    ctx.arc(0, 0, avatarRadius - 2, 0, Math.PI * 2);
-    ctx.fillStyle = fallbackGradient;
-    ctx.fill();
-    const initials = Array.from(normalizeDisplayText(username ?? '').trim()).slice(0, 2).join('').toUpperCase() || '?';
-    ctx.font = buildFont(800, Math.round(avatarRadius * 0.7), HEADING_FONT_STACK);
-    ctx.fillStyle = '#f8fbff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(initials, 0, 2);
-    ctx.restore();
-  }
-
-  if (avatarImage) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(12, 18, 32, 0.85)';
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 8;
-    const glowGradient = ctx.createRadialGradient(0, 0, avatarRadius * 0.6, 0, 0, avatarRadius * 1.15);
-    glowGradient.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
-    glowGradient.addColorStop(0.65, 'rgba(90, 140, 255, 0.12)');
-    glowGradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.beginPath();
-    ctx.arc(0, 0, avatarRadius, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.fillStyle = glowGradient;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, 0, avatarRadius - 2, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.shadowColor = 'rgba(12, 18, 32, 0.85)';
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 8;
-    ctx.clip();
-    ctx.drawImage(
-      avatarImage,
-      -avatarRadius,
-      -avatarRadius,
-      avatarRadius * 2,
-      avatarRadius * 2,
-    );
-    ctx.restore();
-  }
-
-  drawAvatarFrameAndCrownLayer(ctx, avatarRadius, equippedAvatarFrameId, equippedAvatarCrownId, { crownOffsetY });
-  ctx.restore();
-
-  if (profileStats && Number.isFinite(profileStats.level)) {
-    const profileBadgeLayout = LAYOUT.profileBadge ?? {};
-    drawRankBadge(
-      ctx,
-      `PROFIL: ${formatNumber(profileStats.level)}`,
-      profileBadgeLayout.x ?? (CARD_INLINE_SIZE / 2),
-      profileBadgeLayout.y ?? (USERNAME_Y + 64),
-      {
-        fontSize: 20,
-        paddingX: 16,
-        paddingY: 7,
-        radius: 17,
-        gradientColors: ['rgba(78, 168, 255, 0.88)', 'rgba(137, 106, 255, 0.92)'],
-        borderColor: 'rgba(186, 223, 255, 0.34)',
-        borderWidth: 1.2,
-        shadowColor: 'rgba(12, 18, 40, 0.42)',
-        shadowBlur: 10,
-        shadowOffsetY: 3,
-        glossTopAlpha: 0.22,
-        glossMidAlpha: 0.08,
-        textFillStyle: 'rgba(242, 248, 255, 0.98)',
-        textGlowColor: 'rgba(150, 216, 255, 0.48)',
-        align: 'center',
-      },
-    );
-  }
-
-  const hasLongName = (nameBounds?.width ?? 0) > 320;
-  const longVoiceMinutes = (extraStats.voiceMinutes ?? 0) >= 24 * 60;
-  const compactJoinChip = false;
-  renderExtraStats(ctx, extraStats, {
-    minStartX: CARD_PADDING,
-    compactJoinChip,
-    forceSingleRow: false,
-    chipScale: 1,
+  drawRankAvatar(ctx, avatarImage, username, {
+    frameId: equippedAvatarFrameId,
+    glowId: equippedAvatarGlowId,
+    crownId: equippedAvatarCrownId,
   });
 
-  const textSectionColors = {
-    // Hangolva a chat ikon lila árnyalataihoz
-    bar: ['#6df1ff', '#4a8bff'],
-    icon: {
-      glow: '#7fe8ff',
-      topColor: 'rgba(95, 180, 255, 0.96)',
-      bottomColor: 'rgba(40, 90, 170, 0.96)',
-      ring: '#c9f3ff',
-      highlight: 'rgba(255, 255, 255, 0.38)',
-      label: 'rgba(245, 236, 255, 0.96)',
-    },
-  };
+  const rankValue = Number.isFinite(overallRank) ? Math.max(1, Math.floor(overallRank)) : null;
+  const rankLeft = drawRankPosition(ctx, rankValue);
 
-  const voiceSectionColors = {
-    // Élénkebb, izgalmasabb hang sáv színek
-    bar: ['#ff9ad6', '#a85bff'],
-    icon: {
-      glow: '#ff9ad6',
-      topColor: 'rgba(255, 170, 220, 0.96)',
-      bottomColor: 'rgba(140, 90, 200, 0.96)',
-      ring: '#ffd0ee',
-      highlight: 'rgba(255, 255, 255, 0.4)',
-      label: 'rgba(230, 242, 255, 0.97)',
-    },
-  };
-
-  // Közös szintoszlop: a két sáv egy vonalban kezdődik, akármilyen hosszú a „SZINT N” felirat.
-  ctx.save();
-  ctx.font = buildFont(700, LEVEL_FONT_SIZE);
-  const levelColumnWidth = Math.max(
-    ctx.measureText(LEVEL_COLUMN_SAMPLE_TEXT).width,
-    ctx.measureText(`SZINT ${textStats.level}`).width,
-    ctx.measureText(`SZINT ${voiceStats.level}`).width,
+  // A név az eredeti kis- és nagybetűivel jelenik meg (mint a toplistán), a helyezésig terjedhet.
+  const name = fitRankText(
+    ctx,
+    normalizeDisplayText(username ?? ''),
+    700,
+    RANK_CARD.nameMaxSize,
+    RANK_CARD.nameMinSize,
+    rankLeft - RANK_CARD.nameRankGap - RANK_CARD.contentX,
   );
+  ctx.save();
+  ctx.font = buildFont(700, name.size, HEADING_FONT_STACK);
+  ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(name.text, RANK_CARD.contentX, RANK_CARD.nameBaseline);
   ctx.restore();
 
-  renderSection(ctx, {
-    title: '',
-    level: textStats.level,
-    levelColumnWidth,
-    xpLabel: formatTotalXpLabel(textStats.xpIntoLevel, textStats.nextLevelTotalXP),
-    progress: textStats.xpForNextLevel > 0 ? textStats.xpIntoLevel / textStats.xpForNextLevel : 1,
-    colors: textSectionColors,
-    icon: textIcon,
-    iconSize: TEXT_ICON_SIZE,
-  }, LAYOUT.sections.text);
-
-  renderSection(ctx, {
-    title: '',
-    level: voiceStats.level,
-    levelColumnWidth,
-    xpLabel: formatTotalXpLabel(voiceStats.xpIntoLevel, voiceStats.nextLevelTotalXP),
-    progress: voiceStats.xpForNextLevel > 0 ? voiceStats.xpIntoLevel / voiceStats.xpForNextLevel : 1,
-    colors: voiceSectionColors,
-    icon: voiceIcon,
-    iconSize: VOICE_ICON_SIZE,
-  }, LAYOUT.sections.voice);
-
-  const referenceTop = drawnNameTop ?? (LAYOUT.username?.y ?? 0);
-  const trimTop = Math.max(0, referenceTop - NAME_TOP_MARGIN);
-  if (trimTop > 0 && trimTop < canvas.height) {
-    const trimmedHeight = canvas.height - trimTop;
-    if (trimmedHeight > 0) {
-      const trimmedCanvas = createCanvas(canvas.width, trimmedHeight);
-      const trimmedCtx = trimmedCanvas.getContext('2d');
-      trimmedCtx.drawImage(canvas, 0, -trimTop);
-      finalizeCardCanvas(trimmedCanvas);
-      return trimmedCanvas.encode('png');
-    }
+  if (Number.isFinite(profileStats?.level)) {
+    drawRankPill(ctx, RANK_CARD.contentX, `PROFIL  ·  SZINT ${formatNumber(profileStats.level)}`);
   }
+
+  const [textLabelY, voiceLabelY] = RANK_CARD.sectionLabelCenters;
+  drawRankSection(
+    ctx,
+    textLabelY,
+    RANK_SECTION_STYLES.text,
+    textIcon,
+    textStats ?? {},
+    `${formatNumber(extraStats.totalMessages ?? 0)} üzenet`,
+  );
+  drawRankSection(
+    ctx,
+    voiceLabelY,
+    RANK_SECTION_STYLES.voice,
+    voiceIcon,
+    voiceStats ?? {},
+    formatExtraStatsDuration(extraStats.voiceMinutes ?? 0),
+  );
 
   finalizeCardCanvas(canvas);
   return canvas.encode('png');

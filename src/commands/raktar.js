@@ -18,11 +18,10 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('raktar')
     .setNameLocalization('hu', 'raktár')
-    .setDescription('Virtuális raktár: meglévő skinek listája és eladás.')
-    .setDescriptionLocalization('hu', 'Virtuális raktár: meglévő skinek listája és eladás.')
+    .setDescription('Virtuális raktár: a skinjeid listája és eladása.')
     .addIntegerOption((option) => option
       .setName('oldal')
-      .setDescription('Oldal (1...)')
+      .setDescription('Hanyadik oldal? (1-től)')
       .setMinValue(1)
       .setRequired(false)),
 

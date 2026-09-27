@@ -479,10 +479,12 @@ function buildFallbackEmbed({
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('invites')
-    .setDescription('Meghívó statisztika összefoglaló (join/leave/aktív kód/rangsor).')
+    .setNameLocalization('hu', 'meghívók')
+    .setDescription('Meghívóstatisztika: belépések, kilépések, aktív kódok, helyezés.')
     .addUserOption((option) =>
       option
         .setName('felhasznalo')
+        .setNameLocalization('hu', 'felhasználó')
         .setDescription('Hagyd üresen, ha a saját meghívóidat néznéd.')
         .setRequired(false)),
 

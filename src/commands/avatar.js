@@ -34,10 +34,12 @@ function buildAvatarEmbed(targetUser, requester) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('avatar')
+    .setNameLocalization('hu', 'avatár')
     .setDescription('Megmutatja egy felhasználó profilképét/avatárját.')
     .addUserOption((option) =>
       option
         .setName('felhasznalo')
+        .setNameLocalization('hu', 'felhasználó')
         .setDescription('Kinek az avatárját nézed meg? Ha üres, a sajátod.')
         .setRequired(false)),
 

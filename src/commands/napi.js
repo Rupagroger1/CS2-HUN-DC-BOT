@@ -12,7 +12,7 @@ module.exports = {
   rateLimitMs: 2500,
   data: new SlashCommandBuilder()
     .setName('napi')
-    .setDescription('Napi kredit jutalom felvétele - minél több egymást követő napon jössz, annál nagyobb az összeg.'),
+    .setDescription('Napi kreditjutalom – minél több egymást követő napon jössz, annál nagyobb az összeg.'),
 
   async execute(interaction) {
     if (!interaction.guildId) {
