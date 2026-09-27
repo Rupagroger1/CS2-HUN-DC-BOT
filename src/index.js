@@ -72,6 +72,7 @@ const { ActivityStatsService } = require('./services/activityStats');
 const { SelfRolesService } = require('./services/selfRoles');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
+const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
 const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 const { recordModerationAction } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
@@ -3572,6 +3573,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
   runStartupBackground('Aktivitás-statisztika', () => activityStats.init());
   runStartupBackground('Rangválasztó', () => selfRoles.init());
+  runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }
@@ -3701,6 +3703,10 @@ client.on(Events.GuildMemberAdd, async (member) => {
       } catch (err) {
         console.warn('Auto-assign roles error:', err);
       }
+      // Visszalépő tag: a megmaradt profilszintje szerinti SZINT-rangot visszakapja.
+      await restoreMemberLevelRole(member).catch((err) => {
+        console.warn(`SZINT-rang visszaadása sikertelen (${member.id}): ${err.message}`);
+      });
       return;
     }
 

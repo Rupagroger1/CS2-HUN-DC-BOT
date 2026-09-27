@@ -123,7 +123,6 @@ async function buildPage(interaction, requestedPage) {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
           title: 'Kredit rangsor',
-          unitLabel: 'kredit',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),

@@ -8,6 +8,7 @@ const {
   resetUserProgress,
 } = require('../leveling');
 const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
+const { syncMemberLevelRole } = require('../services/levelRoles');
 
 module.exports = {
   legacyAdmin: true,
@@ -54,6 +55,14 @@ module.exports = {
     const updated = resetAll
       ? await resetUserProgress(interaction.guild.id, targetUser.id)
       : (await resetExperience(interaction.guild.id, targetUser.id, xpType), await getUserStats(interaction.guild.id, targetUser.id));
+
+    // A SZINT-rang a csökkent profilszinthez igazodik.
+    const member = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
+    if (member) {
+      await syncMemberLevelRole(member, updated?.profileLevel ?? 0).catch((error) => {
+        console.warn(`SZINT-rang frissítése sikertelen (${targetUser.id}): ${error.message}`);
+      });
+    }
 
     await interaction.editReply({
       content: resetAll

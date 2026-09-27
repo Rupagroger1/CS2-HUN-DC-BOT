@@ -132,7 +132,6 @@ async function buildPage({
     const imageBuffer = await withTimeout(
       () => renderRankedListCard({
         title: 'Meghívó toplista',
-        unitLabel: 'kódhasználat',
         pillLabel: `Oldal ${formatNumber(safePage)}/${formatNumber(totalPages)}`,
         entries: toCardEntries(slice),
       }),

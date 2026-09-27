@@ -29,13 +29,23 @@ const PREFIX = 'selfroles:';
 const OPEN_ID = `${PREFIX}open`;
 const SET_PREFIX = `${PREFIX}set:`;
 const DEFAULT_CHANNEL_ID = '1553214697665208391';
-const ACCENT_COLOR = 0x3b89e0;
+// Tűznarancs, mint a banner bal, lángos oldala, amely mellett a csík fut.
+const ACCENT_COLOR = 0xf26b1d;
 const CONFIG_TTL_MS = 10 * 60 * 1000;
 const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const PANEL_VERSION = 4;
+const PANEL_VERSION = 5;
 const AUDIT_REASON = 'Rangválasztó (#rangok)';
 // Előre renderelt fejléckép (scripts/render-selfroles-banner.js): a szerveren nem rajzolunk vektorgrafikát.
 const BANNER_PATH = path.join(__dirname, '..', '..', 'assets', 'selfroles-banner.png');
+// Saját kategória-ikonok (scripts/render-selfroles-icons.js). A bot a saját (alkalmazás-) emojijai közé tölti
+// fel őket, így a szerver emojihelyeiből nem vesznek el. A név a kép hash-ét is tartalmazza: ha egy ikont
+// újrarajzolunk, új emoji kerül fel, a régi változat pedig törlődik.
+const EMOJI_DIR = path.join(__dirname, '..', '..', 'assets', 'emojis');
+const APP_EMOJI_PREFIX = 'rangok_';
+const APP_ICONS = {
+  prime: 'rangok-prime.png',
+  frissitesek: 'rangok-frissitesek.png',
+};
 
 // Ezekkel a jogokkal rendelkező rangot soha nem ad ki a bot, akkor sem, ha a bevezetőben szerepel.
 const DANGEROUS_PERMISSIONS = [
@@ -59,15 +69,16 @@ const DANGEROUS_PERMISSIONS = [
   PermissionFlagsBits.DeafenMembers,
 ];
 
-// Megjelenítés a bevezető kérdései szerint (a kérdés-szöveg helyett rövid, egységes címek).
+// Megjelenítés a bevezető kérdései szerint (a kérdés-szöveg helyett rövid, egységes címek). Az ikon sorrendje:
+// a bot saját emojija (appIcon), a szerver emojija (icon), végül Unicode (unicodeIcon).
 const CATEGORY_STYLE = {
   '1113155020473499680': { label: 'Játékmódok', icon: 'CS2' },
   '1160574685218607168': { label: 'Premier-értékelés', icon: 'Premier4', summary: '1 000-től 35 000-ig' },
   '1116691539171758192': { label: 'Versengő rang', icon: 'rank_globalelite' },
   '1116691539419201670': { label: 'Szárnysegéd rang', icon: 'wingman' },
   '1268259939063955629': { label: 'Faceit-szint', icon: 'faceit' },
-  '1209935436152315976': { label: 'Prime státusz', icon: 'yes' },
-  '1489338432563056794': { label: 'CS2-frissítések', unicodeIcon: '🔔', summary: 'Ping minden új CS2-frissítésnél' },
+  '1209935436152315976': { label: 'Prime státusz', appIcon: 'prime', icon: 'yes' },
+  '1489338432563056794': { label: 'CS2-frissítések', appIcon: 'frissitesek', unicodeIcon: '🔔', summary: 'Ping minden új CS2-frissítésnél' },
 };
 
 function cleanText(value) {
@@ -127,6 +138,7 @@ class SelfRolesService {
     this.userQueues = new Map();
     this.panelTimer = null;
     this.panelInflight = null;
+    this.appEmojis = new Map();
   }
 
   isSelfRoleInteraction(interaction) {
@@ -135,6 +147,8 @@ class SelfRolesService {
 
   async init() {
     if (!this.guildId || !this.channelId) return;
+    // Ha az ikonok feltöltése nem sikerül, a panel a szerver emojijaival így is kimegy.
+    await this.ensureAppEmojis().catch((error) => console.warn(`Rangválasztó ikonok feltöltése sikertelen: ${error.message}`));
     await this.ensurePanel();
     this.panelTimer = setInterval(() => {
       this.ensurePanel().catch((error) => console.warn(`Rangválasztó panel frissítése sikertelen: ${error.message}`));
@@ -145,6 +159,25 @@ class SelfRolesService {
   stop() {
     if (this.panelTimer) clearInterval(this.panelTimer);
     this.panelTimer = null;
+  }
+
+  async ensureAppEmojis() {
+    const manager = this.client.application?.emojis;
+    if (!manager) return;
+    const existing = await manager.fetch();
+    const wantedNames = new Set();
+    for (const [key, file] of Object.entries(APP_ICONS)) {
+      const image = fs.readFileSync(path.join(EMOJI_DIR, file));
+      const name = `${APP_EMOJI_PREFIX}${key}_${crypto.createHash('sha1').update(image).digest('hex').slice(0, 8)}`;
+      wantedNames.add(name);
+      const emoji = existing.find((item) => item.name === name) ?? await manager.create({ attachment: image, name });
+      this.appEmojis.set(key, { id: emoji.id, name: emoji.name, animated: false });
+    }
+    for (const emoji of existing.values()) {
+      if (emoji.name?.startsWith(APP_EMOJI_PREFIX) && !wantedNames.has(emoji.name)) {
+        await emoji.delete().catch(() => {});
+      }
+    }
   }
 
   async getCategories(guild, { force = false } = {}) {
@@ -170,7 +203,8 @@ class SelfRolesService {
         });
       }
       if (!options.length || options.length > 25) continue;
-      const iconEmoji = style.icon ? findEmojiByName(guild, style.icon) : null;
+      const iconEmoji = (style.appIcon ? this.appEmojis.get(style.appIcon) : null)
+        ?? (style.icon ? findEmojiByName(guild, style.icon) : null);
       const category = {
         id: prompt.id,
         label: style.label ?? cleanText(prompt.title),
@@ -343,9 +377,8 @@ class SelfRolesService {
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(OPEN_ID)
-        .setStyle(ButtonStyle.Primary)
-        .setLabel('Rangjaim beállítása')
-        .setEmoji('⚙️'),
+        .setStyle(ButtonStyle.Success)
+        .setLabel('Rangjaim beállítása'),
     ));
     return container;
   }
@@ -378,19 +411,17 @@ class SelfRolesService {
       if (message && state.hash === hash && !force) return { status: 'unchanged', messageId: message.id };
     }
 
-    const payload = {
+    // Változáskor új panel megy ki, és a régi törlődik: szerkesztéskor a Discord „(módosítva)” jelölést tenne
+    // alá. Előbb küldünk, utána törlünk, így hiba esetén sem marad panel nélkül a csatorna. Ez a csatornaváltást
+    // is lefedi: a régi példány ott sem marad működő gombbal.
+    message = await channel.send({
       components: [this.buildPanelPayload(model)],
       files: [new AttachmentBuilder(banner, { name: 'rangok.png' })],
       allowedMentions: { parse: [] },
-    };
-    if (message) {
-      await message.edit({ ...payload, attachments: [] });
-    } else {
-      message = await channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 });
-    }
+      flags: MessageFlags.IsComponentsV2,
+    });
     await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, hash, updatedAt: Date.now() });
-    // Ha a panel másik csatornába költözött, a régi példány ne maradjon ott működő gombbal.
-    if (state?.messageId && state.channelId && state.channelId !== channel.id) {
+    if (state?.messageId && state.channelId) {
       const oldChannel = guild.channels.cache.get(state.channelId);
       await oldChannel?.messages?.delete(state.messageId).catch(() => {});
     }
@@ -401,4 +432,5 @@ class SelfRolesService {
 module.exports = {
   SelfRolesService,
   SELF_ROLES_PREFIX: PREFIX,
+  isAssignableRole,
 };

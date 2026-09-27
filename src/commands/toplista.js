@@ -148,7 +148,6 @@ async function buildPage(interaction, requestedPage) {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
           title: 'Toplista',
-          unitLabel: 'profilszint',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),

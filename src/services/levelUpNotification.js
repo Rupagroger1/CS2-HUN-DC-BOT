@@ -12,6 +12,7 @@ const { withTimeout } = require('./asyncUtils');
 const { formatNumber, pickCompactDisplayName, loadAvatarImage } = require('./leaderboardCard');
 const { getMemberProfileRankPosition } = require('./memberRankings');
 const { renderLevelUpCard, renderLevelUpMilestoneCard } = require('./levelUpCard');
+const { syncMemberLevelRole } = require('./levelRoles');
 
 const DEFAULT_LEVEL_UP_CHANNEL_ID = '1393913569992638525';
 const SILENT_BELOW_LEVEL = (() => {
@@ -73,12 +74,13 @@ function normalizeSource(source) {
 }
 
 // Tartalék, ha a kártya nem készül el: egy sor, a tag pingjével.
-function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rankPosition, source }) {
+function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rankPosition, source, newLevelRole }) {
   const parts = [`🎉 <@${userId}> elérte a **${formatNumber(level)}. szintet**!`];
   if (source) parts.push(`${source.type === 'voice' ? 'hangszint' : 'chatszint'} ${formatNumber(source.level)}`);
   const reward = rewardText(levelUpReward, rewardGranted);
   if (reward) parts.push(reward);
   if (rankPosition) parts.push(`#${rankPosition} a toplistán`);
+  if (newLevelRole) parts.push(`új rang: <@&${newLevelRole.id}>`);
   return {
     content: parts.join(' · '),
     allowedMentions: { users: [userId], roles: [], parse: [] },
@@ -86,9 +88,9 @@ function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rank
 }
 
 // Képkártya: normál szintnél karcsú kártya a mérföldkő-haladással, mérföldkőnél a nagy kártya.
-// A szöveg csak gratulál és pingel, a részletek a kártyán vannak.
+// A szöveg gratulál, pingel, és kiírja az új SZINT-rangot (a rang-említés nem pingel); a részletek a kártyán vannak.
 async function buildCardMessage({
-  user, member, level, levelUpReward, rewardGranted, rankPosition, stats, source,
+  user, member, level, levelUpReward, rewardGranted, rankPosition, stats, source, newLevelRole,
 }) {
   const displayName = pickCompactDisplayName(member?.displayName, user.globalName, user.username)
     || user.username
@@ -136,6 +138,9 @@ async function buildCardMessage({
   );
 
   const lines = [milestone ? `🏆 Gratulálunk, <@${user.id}>!` : `🎉 <@${user.id}> szintet lépett!`];
+  if (newLevelRole) {
+    lines.push(`Új rangod: <@&${newLevelRole.id}>`);
+  }
   if (levelUpReward > 0 && !rewardGranted) {
     lines.push(rewardText(levelUpReward, false));
   }
@@ -175,6 +180,17 @@ async function sendProfileLevelUpNotification({
     }
   }
 
+  // A SZINT-rang a csendes kezdő szinteken is igazodik; ha új rang került fel, az üzenet kiírja.
+  const member = guild.members?.cache?.get(user.id)
+    ?? (await guild.members?.fetch?.(user.id).catch(() => null))
+    ?? null;
+  const newLevelRole = member
+    ? await syncMemberLevelRole(member, safeProfileLevel).catch((error) => {
+      console.warn(`SZINT-rang frissítése sikertelen (${user.id}): ${error.message}`);
+      return null;
+    })
+    : null;
+
   // Kezdő szint: nincs üzenet, hacsak a jutalom nem bukott el (azt jelezni kell).
   if (safeProfileLevel < SILENT_BELOW_LEVEL && rewardGranted) {
     return true;
@@ -185,7 +201,6 @@ async function sendProfileLevelUpNotification({
     return true;
   }
 
-  const member = guild.members?.cache?.get(user.id) ?? null;
   const rankPosition = await withTimeout(
     () => getMemberProfileRankPosition(guild, user.id),
     STEP_TIMEOUT_MS,
@@ -198,6 +213,7 @@ async function sendProfileLevelUpNotification({
     rewardGranted,
     rankPosition,
     source: safeSource,
+    newLevelRole,
   });
 
   const stats = await getUserStats(guild.id, user.id).catch(() => null);
@@ -210,6 +226,7 @@ async function sendProfileLevelUpNotification({
     rankPosition,
     stats,
     source: safeSource,
+    newLevelRole,
   }).catch((error) => {
     console.warn(`Szintlépés-kártya renderelése sikertelen, egysoros üzenet megy helyette: ${error.message}`);
     return compact;

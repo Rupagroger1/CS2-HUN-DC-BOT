@@ -167,7 +167,6 @@ async function renderWeeklyXpHighlightsImage({
   const safeEntries = Array.isArray(entries) ? entries.slice(0, DEFAULT_LIMIT) : [];
   return renderRankedListCard({
     title: 'Heti XP toplista',
-    unitLabel: 'XP a héten',
     pillLabel: formatDateRange(startAt, endAt),
     entries: safeEntries.map((entry, index) => {
       return {
@@ -518,6 +517,31 @@ class WeeklyXpHighlightsService {
     }));
   }
 
+  // A heti kártya a kiindulópont óta gyűjtött XP-ből; az állapotot nem írja.
+  async buildReport(guild, state) {
+    const snapshot = await this.captureSnapshot();
+    const entries = await this.buildHighlightEntries(guild, state.snapshotUsers, snapshot.rows);
+    const imageBuffer = await renderWeeklyXpHighlightsImage({
+      startAt: state.snapshotCapturedAt,
+      endAt: snapshot.capturedAt,
+      entries,
+    });
+    return { snapshot, entries, imageBuffer };
+  }
+
+  // Előnézet (/admin heti-xp-teszt): ugyanaz a kártya a mostani állásból, de a heti kiindulópontot és
+  // az utolsó poszt adatait nem írja, így az éles heti összesítőt nem befolyásolja.
+  async renderPreview() {
+    const guild = await this.resolveGuild();
+    const state = await this.getState();
+    if (!guild || !state.snapshotCapturedAt) {
+      return null;
+    }
+
+    const { entries, imageBuffer } = await this.buildReport(guild, state);
+    return { imageBuffer, entryCount: entries.length };
+  }
+
   async tick(options = {}) {
     if (!this.enabled || !this.guildId || !this.channelId) {
       return { status: 'disabled' };
@@ -558,13 +582,7 @@ class WeeklyXpHighlightsService {
       }
     }
 
-    const snapshot = await this.captureSnapshot();
-    const entries = await this.buildHighlightEntries(guild, state.snapshotUsers, snapshot.rows);
-    const imageBuffer = await renderWeeklyXpHighlightsImage({
-      startAt: state.snapshotCapturedAt,
-      endAt: snapshot.capturedAt,
-      entries,
-    });
+    const { snapshot, entries, imageBuffer } = await this.buildReport(guild, state);
     const fileName = `heti-xp-top10-${buildSlotKey(new Date(snapshot.capturedAt))}.png`;
     const attachment = new AttachmentBuilder(imageBuffer, { name: fileName });
     const message = await channel.send({

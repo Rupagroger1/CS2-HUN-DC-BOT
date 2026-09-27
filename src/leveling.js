@@ -509,6 +509,17 @@ async function getAllProfileProgress(guildId) {
   );
 }
 
+// Csak olvas: a getUserStats-szel ellentétben nem hoz létre üres sort (pl. egy most belépő tagnak).
+async function getProfileLevel(guildId, userId) {
+  const db = await initDatabase();
+  const row = await db.get(
+    'SELECT profile_level as profileLevel FROM user_stats WHERE guild_id = ? AND user_id = ?',
+    guildId,
+    userId,
+  );
+  return Math.max(0, Number(row?.profileLevel ?? 0) || 0);
+}
+
 async function getUserRankPosition(guildId, userId, type) {
   if (!Object.values(XP_TYPES).includes(type)) {
     throw new Error(`Unsupported XP type: ${type}`);
@@ -968,6 +979,7 @@ module.exports = {
   addExperience,
   applyVoiceExperienceBatch,
   getAllProfileProgress,
+  getProfileLevel,
   computeLevelFromXP,
   getProfileTopUsers,
   getProfileRankPosition,

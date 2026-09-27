@@ -6,6 +6,7 @@
   PermissionsBitField,
 } = require('discord.js');
 const { initDatabase } = require('../database');
+const { isLevelRoleName } = require('./levelRoles');
 
 const MAX_AUDIT_AGE_MS = 15_000;
 const AUDIT_FETCH_COOLDOWN_MS = Number.isFinite(Number.parseInt(process.env.AUDIT_LOG_FETCH_COOLDOWN_MS ?? '2000', 10))
@@ -258,20 +259,25 @@ function registerLogEvents(client, logManager, options = {}) {
     const cachedRoles = memberRoleState.get(memberRoleStateKey);
     const roleDiff = diffMemberRoles(oldMember, newMember, cachedRoles);
     memberRoleState.set(memberRoleStateKey, roleDiff.currentRoles ?? new Set());
-    if (roleDiff.added.length > 0) {
+    // Az automatikus SZINT-rangok (levelRoles.js) változása nem kerül a naplóba: a profilszintből kiolvasható,
+    // a visszamenőleges kiosztás pedig több száz bejegyzéssel árasztaná el a log-csatornát.
+    const loggable = (roleId) => !isLevelRoleName(guild.roles.cache.get(roleId)?.name);
+    const addedRoles = roleDiff.added.filter(loggable);
+    const removedRoles = roleDiff.removed.filter(loggable);
+    if (addedRoles.length > 0) {
       logManager.log('roles', 'member_roles_granted', {
         guildId: guild.id,
         userId: newMember.id,
-        metadata: { addedRoles: roleDiff.added },
+        metadata: { addedRoles },
       }).catch((error) => {
         console.error(`Log (member_roles_granted) hiba: ${error.message}`);
       });
     }
-    if (roleDiff.removed.length > 0) {
+    if (removedRoles.length > 0) {
       logManager.log('roles', 'member_roles_removed', {
         guildId: guild.id,
         userId: newMember.id,
-        metadata: { removedRoles: roleDiff.removed },
+        metadata: { removedRoles },
       }).catch((error) => {
         console.error(`Log (member_roles_removed) hiba: ${error.message}`);
       });

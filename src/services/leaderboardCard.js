@@ -664,6 +664,17 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   }
 }
 
+// Az a y, ahová 'middle' alapvonallal rajzolva a szöveg tényleges tintája (ékezettől a g/p száráig)
+// pont midY köré esik; a betűtípus 'middle'-je az em-dobozt középre igazítja, nem a látható betűket.
+function inkMiddleY(ctx, text, font, midY) {
+  ctx.save();
+  ctx.font = font;
+  ctx.textBaseline = 'middle';
+  const metrics = ctx.measureText(text);
+  ctx.restore();
+  return midY + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+}
+
 function drawHeaderPill(ctx, label, x, midY, align = 'left') {
   ctx.save();
   ctx.font = HEADER_PILL_FONT;
@@ -673,13 +684,13 @@ function drawHeaderPill(ctx, label, x, midY, align = 'left') {
   ctx.fillStyle = IMAGE_TEXT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, pillX + width / 2, midY + 1);
+  ctx.fillText(label, pillX + width / 2, inkMiddleY(ctx, label, HEADER_PILL_FONT, midY));
   ctx.restore();
   return { x: pillX, width };
 }
 
 // Közös kártyafejléc: középen nagy cím, balra és jobbra egy-egy opcionális címke. A cím kisebb betűre
-// vált (majd „…”), ha a címkék mellett nem férne el.
+// vált (majd „…”), ha a címkék mellett nem férne el. A cím és a címkék látható szövege egy középvonalon ül.
 function drawCardHeader(ctx, {
   title,
   leftLabel = null,
@@ -702,7 +713,8 @@ function drawCardHeader(ctx, {
     weight: 800,
     fontFamily: IMAGE_HEADING_FONT,
   });
-  drawGlowText(ctx, truncateToWidth(ctx, title, maxWidth, { font: titleFit.font }), contentX + contentWidth / 2, midY + 2, {
+  const titleText = truncateToWidth(ctx, title, maxWidth, { font: titleFit.font });
+  drawGlowText(ctx, titleText, contentX + contentWidth / 2, inkMiddleY(ctx, titleText, titleFit.font, midY), {
     font: titleFit.font,
     fillStyle: IMAGE_TEXT,
     shadowColor: 'rgba(6, 10, 26, 0.6)',
@@ -715,12 +727,11 @@ function drawCardHeader(ctx, {
   });
 }
 
-// Egységes rangsor-kártya: középen nagy cím, balra a mérték (pl. „profil XP”), jobbra az oldalszám,
+// Egységes rangsor-kártya: középen nagy cím, jobbra az oldalszám (vagy időszak),
 // alatta két oszlopos sorlista (4 bejegyzésig egy oszlop). Bejegyzés: { rank, userId, name, avatarUrl,
 // avatarImage?, decorations?, subText?, valueText, valueLabel?, valueColor? }.
 async function renderRankedListCard({
   title,
-  unitLabel = null,
   pillLabel = null,
   entries = [],
   emptyText = 'Még nincs megjeleníthető adat.',
@@ -753,11 +764,10 @@ async function renderRankedListCard({
   ctx.fillStyle = ambientSpot;
   ctx.fillRect(0, 0, LIST_IMAGE_WIDTH, imageHeight);
 
-  // --- Fejléc: balra mérték, középen cím, jobbra oldalszám ---
+  // --- Fejléc: középen cím, jobbra oldalszám ---
   const headerMidY = LIST_PADDING + LIST_HEADER_HEIGHT / 2;
   drawCardHeader(ctx, {
     title,
-    leftLabel: unitLabel,
     rightLabel: pillLabel,
     contentX,
     contentWidth,
