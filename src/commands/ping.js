@@ -21,16 +21,21 @@ const CPU_LIMIT_CANDIDATES = [
 
 const STATUS_TITLE = 'Ping eredmények';
 
-function selectColor(ping) {
-  if (ping <= 80) return 0x16a34a;
-  if (ping <= 150) return 0xf59e0b;
-  return 0xdc2626;
-}
+// Európából a Discord (USA) felé ~100 ms WS-ping és ~200-300 ms oda-vissza idő a normális,
+// ezért a két mérésnek külön határa van: eddig jó, eddig közepes, fölötte rossz.
+const WS_THRESHOLDS = { good: 150, mid: 300 };
+const ROUNDTRIP_THRESHOLDS = { good: 400, mid: 800 };
 
-function statusEmoji(ping) {
-  if (ping <= 80) return '<:pinggood:1445144090357530835>';
-  if (ping <= 150) return '<:pingmid:1445143557240393880>';
-  return '<:pingbad:1445142701526745201>';
+const LATENCY_LEVELS = {
+  good: { rank: 0, color: 0x16a34a, emoji: '<:pinggood:1445144090357530835>' },
+  mid: { rank: 1, color: 0xf59e0b, emoji: '<:pingmid:1445143557240393880>' },
+  bad: { rank: 2, color: 0xdc2626, emoji: '<:pingbad:1445142701526745201>' },
+};
+
+function rateLatency(ms, thresholds) {
+  if (ms <= thresholds.good) return LATENCY_LEVELS.good;
+  if (ms <= thresholds.mid) return LATENCY_LEVELS.mid;
+  return LATENCY_LEVELS.bad;
 }
 
 function formatLatency(ms) {
@@ -223,7 +228,15 @@ module.exports = {
     const messageRoundtrip = reply
       ? reply.createdTimestamp - interaction.createdTimestamp
       : Math.max(0, Math.round(performance.now() - start));
-    const gatewayPing = Math.max(0, Math.round(interaction.client.ws.ping ?? 0));
+    // Újraindítás után az első heartbeat-ig (~40 mp) a WS-ping még -1, ezt nem írjuk ki 0 ms-nak.
+    const rawGatewayPing = interaction.client.ws.ping;
+    const gatewayPing = Number.isFinite(rawGatewayPing) && rawGatewayPing >= 0 ? Math.round(rawGatewayPing) : null;
+    const gatewayLevel = gatewayPing === null ? null : rateLatency(gatewayPing, WS_THRESHOLDS);
+    const roundtripLevel = rateLatency(messageRoundtrip, ROUNDTRIP_THRESHOLDS);
+    const overallLevel = gatewayLevel && gatewayLevel.rank > roundtripLevel.rank ? gatewayLevel : roundtripLevel;
+    const gatewayLine = gatewayLevel
+      ? `${gatewayLevel.emoji} Élő kapcsolat (WS): \`${formatLatency(gatewayPing)}\``
+      : '⏳ Élő kapcsolat (WS): `mérés alatt`';
     const rssBytes = process.memoryUsage().rss;
     const runtimeResources = await readRuntimeResourceSnapshot();
     const resourceLines = [
@@ -232,14 +245,14 @@ module.exports = {
     ].join('\n');
 
     const embed = new EmbedBuilder()
-      .setColor(selectColor(gatewayPing))
+      .setColor(overallLevel.color)
       .setTitle(STATUS_TITLE)
       .addFields(
         {
           name: 'Válaszidők:',
           value: [
-            `${statusEmoji(gatewayPing)} Élő kapcsolat (WS): \`${formatLatency(gatewayPing)}\``,
-            `${statusEmoji(messageRoundtrip)} Üzenet oda-vissza: \`${formatLatency(messageRoundtrip)}\``,
+            gatewayLine,
+            `${roundtripLevel.emoji} Üzenet oda-vissza: \`${formatLatency(messageRoundtrip)}\``,
           ].join('\n'),
           inline: true,
         },

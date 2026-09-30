@@ -80,7 +80,7 @@ function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rank
   const reward = rewardText(levelUpReward, rewardGranted);
   if (reward) parts.push(reward);
   if (rankPosition) parts.push(`#${rankPosition} a toplistán`);
-  if (newLevelRole) parts.push(`új rang: <@&${newLevelRole.role.id}> ${newLevelRole.level}`);
+  if (newLevelRole) parts.push(`új rang: **SZINT ${newLevelRole.level}**`);
   return {
     content: parts.join(' · '),
     allowedMentions: { users: [userId], roles: [], parse: [] },
@@ -88,7 +88,7 @@ function buildCompactMessage({ userId, level, levelUpReward, rewardGranted, rank
 }
 
 // Képkártya: normál szintnél karcsú kártya a mérföldkő-haladással, mérföldkőnél a nagy kártya.
-// A szöveg gratulál, pingel, és kiírja az új SZINT-rangot (a rang-említés nem pingel); a részletek a kártyán vannak.
+// A szöveg gratulál, pingel, és kiírja az új SZINT-rangot; a részletek a kártyán vannak.
 async function buildCardMessage({
   user, member, level, levelUpReward, rewardGranted, rankPosition, stats, source, newLevelRole,
 }) {
@@ -139,8 +139,8 @@ async function buildCardMessage({
 
   const lines = [milestone ? `🏆 Gratulálunk, <@${user.id}>!` : `🎉 <@${user.id}> szintet lépett!`];
   if (newLevelRole) {
-    // Minden SZINT-rang neve „SZINT”, a szintet az ikon mutatja, az említés viszont ikon nélkül jelenik meg.
-    lines.push(`Új rangod: <@&${newLevelRole.role.id}> ${newLevelRole.level}`);
+    // Sima kiemelt szöveg, nem rang-említés: a kék rangcímke pingnek látszik mindenkinek, akin rajta van a rang.
+    lines.push(`Új rangod: **SZINT ${newLevelRole.level}**`);
   }
   if (levelUpReward > 0 && !rewardGranted) {
     lines.push(rewardText(levelUpReward, false));

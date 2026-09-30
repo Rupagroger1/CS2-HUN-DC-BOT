@@ -3102,15 +3102,16 @@ async function runSuspensionSweep() {
   }
 
   const role = await resolveSuspendedRole(guild);
-  if (!role || role.members.size === 0) {
+  if (!role || !canBotManageRole(guild, role)) {
     return;
   }
 
-  if (!canBotManageRole(guild, role)) {
+  // A role.members a cache-ből jön; a teljes taglistát a memberDirectory tartja (saját lekérés helyett,
+  // mert a Discord guildenként 30 mp-enként csak egy teljes taglista-kérést enged).
+  await ensureMemberDirectory(guild);
+  if (role.members.size === 0) {
     return;
   }
-
-  await guild.members.fetch().catch(() => null);
 
   const now = Date.now();
   const eligibleMembers = role.members.filter((member) => (
