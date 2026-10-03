@@ -60,7 +60,8 @@ async function createTicketRecord({
         createdAt: now,
       };
     } catch (error) {
-      if (error.message?.includes('UNIQUE')) {
+      // SQLite: „UNIQUE constraint failed”, MySQL: ER_DUP_ENTRY („Duplicate entry”).
+      if (error.code === 'ER_DUP_ENTRY' || /UNIQUE|Duplicate entry/i.test(error.message ?? '')) {
         // Parallel insert; retry with the next number.
         await new Promise((resolve) => setTimeout(resolve, 25));
         continue;
@@ -152,9 +153,39 @@ async function closeTicketRecord({
   };
 }
 
+// A következő ticketszám előre: a csatorna így rögtön a végleges nevét kapja (átnevezés nélkül).
+async function peekNextTicketNumber(guildId) {
+  const db = await getDb();
+  return getNextTicketNumber(db, guildId);
+}
+
+// Egy staff-tag átveszi a nyitott ticketet; ha már más átvette, nem írja felül.
+async function claimTicketRecord({ guildId, channelId, userId }) {
+  const db = await getDb();
+  const now = Date.now();
+  const result = await db.run(
+    `
+      UPDATE tickets
+      SET claimed_by = ?,
+          claimed_at = ?
+      WHERE guild_id = ?
+        AND channel_id = ?
+        AND status = 'open'
+        AND claimed_by IS NULL
+    `,
+    userId,
+    now,
+    guildId,
+    channelId,
+  );
+  return { claimedAt: now, changes: result?.changes ?? 0 };
+}
+
 module.exports = {
   createTicketRecord,
   closeTicketRecord,
+  claimTicketRecord,
+  peekNextTicketNumber,
   getTicketByChannel,
   getOpenTicketByUser,
   countOpenTicketsForUser,

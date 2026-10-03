@@ -1,4 +1,5 @@
 ﻿require('dotenv').config();
+const crypto = require('node:crypto');
 
 if (typeof globalThis.fetch !== 'function') {
   let cachedFetch = null;
@@ -52,6 +53,7 @@ const {
   getJsonState,
   getTrackedDatabaseEntries,
   initDatabase,
+  isDatabaseUnavailableError,
   setJsonState,
 } = require('./database');
 const TempVoiceManager = require('./tempVoiceManager');
@@ -69,6 +71,7 @@ const StatusNotifier = require('./services/statusNotifier');
 const DatabaseBackupService = require('./services/databaseBackupService');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { ActivityStatsService } = require('./services/activityStats');
+const { CommandUsageLog } = require('./services/commandUsageLog');
 const { SelfRolesService } = require('./services/selfRoles');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -949,12 +952,22 @@ function getCommandRateLimitRemaining(interaction, commandName, command) {
   return 0;
 }
 
-function getCommandExecutionTimeoutMs(command) {
-  const override = Number.isFinite(command?.timeoutMs) ? Math.floor(command.timeoutMs) : null;
+function getCommandExecutionTimeoutMs(command, interaction = null) {
+  // Egy parancs (pl. az /admin egy hosszú előnézete) az adott interakcióhoz saját időkorlátot adhat.
+  const resolved = typeof command?.resolveTimeoutMs === 'function' ? command.resolveTimeoutMs(interaction) : null;
+  const override = Number.isFinite(resolved)
+    ? Math.floor(resolved)
+    : (Number.isFinite(command?.timeoutMs) ? Math.floor(command.timeoutMs) : null);
   if (override !== null) {
     return Math.max(5000, override);
   }
   return COMMAND_EXECUTION_TIMEOUT_MS;
+}
+
+// A várhatóan hosszú (deferelt) parancsok ne számítsanak "lassúnak": se konzolsor, se önvédelmi restart.
+function getSlowCommandWarnMs(command, interaction = null) {
+  const resolved = typeof command?.resolveSlowWarnMs === 'function' ? command.resolveSlowWarnMs(interaction) : null;
+  return Number.isFinite(resolved) ? Math.max(SLOW_COMMAND_WARN_MS, resolved) : SLOW_COMMAND_WARN_MS;
 }
 
 const COMMAND_INTERACTION_CONTROL = Symbol('commandInteractionControl');
@@ -1429,6 +1442,12 @@ function releaseActiveCommandExecution(key, token) {
   }
 }
 
+// Leállításkor a memóriában gyűlt aktivitás- és parancsnapló-adatok mentése; egyik hibája sem
+// akaszthatja meg a másikat vagy az utána következő adatbázis-flusht.
+function flushPendingStats() {
+  return Promise.allSettled([activityStats.flush(), commandUsageLog.flush()]);
+}
+
 function registerProcessGuards() {
   process.on('unhandledRejection', (reason) => {
     const message = reason instanceof Error ? reason.stack ?? reason.message : String(reason);
@@ -1459,8 +1478,9 @@ function registerProcessGuards() {
     databaseBackupService?.stop?.();
     runtimeState?.stop('SIGTERM');
     activityStats.stop();
-    // Előbb a még nem mentett aktivitás-adatok, utána az adatbázis-flush.
-    void activityStats.flush().catch(() => {}).then(() => flushDatabase()).catch((error) => {
+    commandUsageLog.stop();
+    // Előbb a még nem mentett aktivitás- és parancsnapló-adatok, utána az adatbázis-flush.
+    void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
     });
   });
@@ -1470,7 +1490,8 @@ function registerProcessGuards() {
     databaseBackupService?.stop?.();
     runtimeState?.stop('SIGINT');
     activityStats.stop();
-    void activityStats.flush().catch(() => {}).then(() => flushDatabase()).catch((error) => {
+    commandUsageLog.stop();
+    void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
   });
@@ -1539,24 +1560,6 @@ function parseLogCategoryChannels(rawValue) {
     console.warn(`Nem sikerült értelmezni a LOG_CATEGORY_CHANNELS értéket: ${error.message}`);
     return new Map();
   }
-}
-
-function parseEmbedColor(rawValue) {
-  if (!rawValue) {
-    return undefined;
-  }
-  const trimmed = rawValue.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  let normalized = trimmed;
-  if (normalized.startsWith('#')) {
-    normalized = normalized.slice(1);
-  } else if (normalized.toLowerCase().startsWith('0x')) {
-    normalized = normalized.slice(2);
-  }
-  const parsed = Number.parseInt(normalized, 16);
-  return Number.isNaN(parsed) ? undefined : parsed;
 }
 
 function parseKeywordList(rawValue) {
@@ -2699,6 +2702,9 @@ if (RUNTIME_STATE_WRITE_FILE) {
 const giveawayManager = new GiveawayManager(client);
 client.giveawayManager = giveawayManager;
 const ticketManager = new TicketManager(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  // A panel a ticketnyitó csatornába kerül (ugyanoda mutat az üdvözlő üzenet linkje is).
+  panelChannelId: parseSnowflake(process.env.TICKET_PANEL_CHANNEL_ID) ?? WELCOME_TICKET_CHANNEL_ID ?? undefined,
   categoryId: process.env.TICKET_CATEGORY_ID ?? null,
   supportRoleIds: SUPPORT_ROLE_IDS,
   // Ticket napló kizárólag ebbe a csatornába megy (kérés szerint fix ID)
@@ -2745,6 +2751,8 @@ const activityStats = new ActivityStatsService(client, {
   afkChannelIds: AFK_CHANNEL_IDS,
 });
 client.activityStats = activityStats;
+const commandUsageLog = new CommandUsageLog();
+client.commandUsageLog = commandUsageLog;
 const selfRoles = new SelfRolesService(client, {
   guildId: process.env.GUILD_ID ?? null,
   channelId: process.env.SELF_ROLES_CHANNEL_ID || undefined,
@@ -3305,7 +3313,6 @@ async function handleTextMessage(message) {
       user: message.author,
       profileLevel: result.profileLevel,
       fallbackChannel: message.channel,
-      source: result.leveledUp ? { type: XP_TYPES.TEXT, level: result.newLevel } : null,
     });
     await ensureVipReward({
       guild: message.guild,
@@ -3382,20 +3389,33 @@ async function registerSlashCommands() {
     throw new Error('GUILD_ID nincs konfigurálva, és lenne guild szintű parancsregisztráció.');
   }
 
+  if (missingGlobals.length) {
+    console.warn(`Ismeretlen GLOBAL_COMMAND_NAMES: ${missingGlobals.join(', ')}`);
+  }
+
+  // Csak akkor küldjük újra a teljes parancslistát, ha változott: a Discord megőrzi a regisztrált parancsokat,
+  // a felesleges tömeges felülírás pedig lassú (sok parancs × 32 nyelvi változat).
+  const stateKey = `slash_commands:${client.application.id}`;
+  const hash = crypto.createHash('sha1')
+    .update(JSON.stringify({ guildId: guildId ?? null, globalEnabled: REGISTER_GLOBAL_COMMANDS, guildCommands, globalCommands }))
+    .digest('hex');
+  const previous = await getJsonState(stateKey).catch(() => null);
+  if (previous?.hash === hash) {
+    return;
+  }
+
   if (guildId) {
     await client.application.commands.set(guildCommands, guildId);
   }
 
   if (REGISTER_GLOBAL_COMMANDS) {
-    if (missingGlobals.length) {
-      console.warn(`Ismeretlen GLOBAL_COMMAND_NAMES: ${missingGlobals.join(', ')}`);
-    }
     await client.application.commands.set(globalCommands);
   } else {
     // Globális regisztráció letiltva: töröljük az esetleg korábban létrehozott globális parancsokat, hogy ne duplikáljanak.
     await client.application.commands.set([]);
   }
 
+  await setJsonState(stateKey, { hash, registeredAt: Date.now() });
 }
 
 function isAllowedGuildId(guildId) {
@@ -3443,7 +3463,7 @@ const voiceTracker = new VoiceTracker(client, {
   groupBonusThree: Number.parseFloat(process.env.VOICE_GROUP_BONUS_THREE ?? '0.1'),
   groupBonusFourPlus: Number.parseFloat(process.env.VOICE_GROUP_BONUS_FOUR_PLUS ?? '0.2'),
   onXpAward: async () => {},
-  onLevelUp: async ({ guildId, userId, profileLevel, type, newLevel }) => {
+  onLevelUp: async ({ guildId, userId, profileLevel }) => {
     const guild = client.guilds.cache.get(guildId) ?? await client.guilds.fetch(guildId).catch(() => null);
     const user = await client.users.fetch(userId).catch(() => null);
     if (!guild || !user) {
@@ -3454,7 +3474,6 @@ const voiceTracker = new VoiceTracker(client, {
       user,
       profileLevel,
       fallbackChannel: null,
-      source: { type, level: newLevel },
     });
     await ensureVipReward({
       guild,
@@ -3502,14 +3521,10 @@ client.tempVoiceManager = tempVoiceManager;
 const cs2NewsService = new Cs2NewsService(client, {
   channelId: process.env.CS2_NEWS_CHANNEL_ID ?? null,
   reviewChannelId: process.env.CS2_NEWS_LOG_CHANNEL_ID ?? process.env.LOG_CHANNEL_ID ?? null,
-  pollIntervalMs: Number.parseInt(process.env.CS2_NEWS_POLL_INTERVAL_MS ?? '900000', 10),
+  pollIntervalMs: Number.parseInt(process.env.CS2_NEWS_POLL_INTERVAL_MS ?? '300000', 10),
   statePath: path.join(__dirname, '..', 'data', 'cs2NewsState.json'),
   legacyStatePath: path.join(__dirname, 'data', 'cs2NewsState.json'),
   persistStateToDisk: CS2_NEWS_STATE_WRITE_FILE,
-  authorName: process.env.CS2_NEWS_AUTHOR_NAME ?? undefined,
-  authorIcon: process.env.CS2_NEWS_AUTHOR_ICON ?? undefined,
-  footerText: process.env.CS2_NEWS_FOOTER_TEXT ?? undefined,
-  embedColor: parseEmbedColor(process.env.CS2_NEWS_EMBED_COLOR),
 });
 client.cs2NewsService = cs2NewsService;
 const esportsNewsService = new EsportsNewsService(client, {
@@ -3554,10 +3569,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   await runStartupStep('Parancsmodulok betöltése', () => loadCommands(), { timeoutMs: 15000, optional: false });
   await enforceGuildRestriction(readyClient);
   voiceTracker.start();
-  await runStartupStep('Slash parancsok betöltése', () => registerSlashCommands(), {
-    timeoutMs: 20000,
-    optional: false,
-  });
+  // A regisztráció a háttérben fut: a Discord lassú válasza nem akaszthatja meg a szolgáltatások indulását,
+  // a korábban regisztrált parancsok közben is működnek.
+  runStartupBackground('Slash parancsok', () => registerSlashCommands());
   runStartupBackground('Invite tracker', () => inviteTracker.init());
   runStartupBackground('Temp voice', () => tempVoiceManager.init());
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
@@ -3573,7 +3587,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
   runStartupBackground('Aktivitás-statisztika', () => activityStats.init());
+  runStartupBackground('Parancsnapló', () => commandUsageLog.init());
   runStartupBackground('Rangválasztó', () => selfRoles.init());
+  runStartupBackground('Ticketpanel', () => ticketManager.init());
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
@@ -3667,6 +3683,10 @@ client.on(Events.MessageCreate, async (message) => {
   }
 
   handleTextMessage(message).catch((error) => {
+    // Adatbázis-kiesésnél az adatbázis-modul egyszer, összesítve jelez; üzenetenként nem írunk.
+    if (isDatabaseUnavailableError(error)) {
+      return;
+    }
     console.error(`Failed to handle message XP: ${error.message}`);
     runtimeState?.noteIssue('error', 'message_xp_handler', `Failed to handle message XP: ${error.message}`, {
       stack: error?.stack ?? null,
@@ -3847,6 +3867,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
 
+      if (cs2NewsService.isNewsButton(interaction.customId)) {
+        await cs2NewsService.handleButton(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`CS2 hír gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
       if (interaction.customId?.startsWith('giveaway:join:')) {
         await giveawayManager.handleButton(interaction).catch((error) => {
           console.error(`Giveaway button hiba: ${error.message}`);
@@ -3964,6 +3993,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
 
+    commandUsageLog.record(interaction);
     const executionToken = Symbol(`command:${interaction.commandName}:${interaction.id}`);
     if (concurrencyKey) {
       activeCommandExecutions.set(concurrencyKey, {
@@ -3986,12 +4016,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
       await withTimeout(
         commandExecution,
-        getCommandExecutionTimeoutMs(command),
+        getCommandExecutionTimeoutMs(command, interaction),
         `Command ${interaction.commandName}`,
       );
 
       const durationMs = Date.now() - commandStartedAt;
-      if (durationMs >= SLOW_COMMAND_WARN_MS) {
+      if (durationMs >= getSlowCommandWarnMs(command, interaction)) {
         const message = `Lassu parancs vegrehajtas: ${interaction.commandName} (${durationMs}ms)`;
         console.warn(message);
         runtimeState?.noteIssue('warn', 'slow_command', message, {

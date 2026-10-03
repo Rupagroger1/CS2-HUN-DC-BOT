@@ -1,203 +1,122 @@
 const {
   SlashCommandBuilder,
-  ChannelType,
-  PermissionFlagsBits,
+  MessageFlags,
 } = require('discord.js');
-const Cs2NewsService = require('../services/cs2NewsService');
-const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
-const { withTimeout } = require('../services/asyncUtils');
+const { kindStyle, measurePayload } = require('../services/cs2NewsRenderer');
 
-const TEST_BATCH_LIMIT = 10;
-const TEST_ITEM_TIMEOUT_MS = 90 * 1000;
+const LIST_LIMIT = 10;
+const DATE_FORMAT = new Intl.DateTimeFormat('hu-HU', {
+  timeZone: 'Europe/Budapest',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function statusLabel(group) {
+  if (group.posted) {
+    return '✅ kiment';
+  }
+  return group.processed ? '▫️ feldolgozva' : '🆕 új';
+}
+
+function describeGroup(group, index) {
+  const style = kindStyle(group.kind);
+  const title = group.kind === 'update' ? `${group.primary.title} + jegyzet` : group.primary.title;
+  return `\`${String(index + 1).padStart(2, ' ')}.\` ${style.emoji} ${DATE_FORMAT.format(group.date)} · **${title}** · ${statusLabel(group)}`;
+}
 
 module.exports = {
   legacyAdmin: true,
+  // A Claude-fordítás egy nagy frissítésnél akár 1-2 perc is lehet (a válasz deferelt, a token 15 percig él).
+  timeoutMs: 5 * 60 * 1000,
+  slowWarnMs: 5 * 60 * 1000,
   data: new SlashCommandBuilder()
     .setName('cs2-frissites-teszt')
-    .setNameLocalization('hu', 'cs2-frissítés-teszt')
-    .setDescription('Admin tesztküldés a CS2 frissítés hírszolgáltatóhoz.')
-    .setDescriptionLocalization('hu', 'Admin tesztküldés a CS2 frissítés hírszolgáltatóhoz.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addChannelOption((option) => option
-      .setName('csatorna')
-      .setDescription('Publikus teszt célcsatorna. Alapból az aktuális csatorna.')
-      .setDescriptionLocalization('hu', 'Publikus teszt célcsatorna. Alapból az aktuális csatorna.')
-      .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-      .setRequired(false))
-    .addChannelOption((option) => option
-      .setName('review_csatorna')
-      .setNameLocalization('hu', 'review-csatorna')
-      .setDescription('Felülírja a review célcsatornát ehhez a teszthez.')
-      .setDescriptionLocalization('hu', 'Felülírja a review célcsatornát ehhez a teszthez.')
-      .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-      .setRequired(false)),
+    .setDescription('A CS2-frissítések hírszolgáltatás előnézete és kézi kiküldése.'),
 
   async execute(interaction) {
-    if (!interaction.guild) {
-      await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren használhatod.',
-      });
+    const service = interaction.client.cs2NewsService;
+    if (!service) {
+      await interaction.reply({ content: 'A CS2 hírszolgáltató nincs inicializálva.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const position = interaction.options.getInteger('sorszam') ?? 1;
+    const targetChannel = interaction.options.getChannel('csatorna');
+    const publishLive = interaction.options.getBoolean('eles') === true;
+    if (targetChannel && !targetChannel.isTextBased()) {
+      await interaction.reply({ content: 'Csak szöveges csatornába lehet küldeni.', flags: MessageFlags.Ephemeral });
       return;
     }
 
-    const hasAccess = await ensureRoleAccess(
-      interaction,
-      ADMIN_ROLE_IDS,
-      'Ehhez a parancshoz a kijelölt admin rang szükséges.',
-    );
-    if (!hasAccess) {
-      return;
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const baseService = interaction.client.cs2NewsService;
-    if (!baseService) {
-      await interaction.reply({
-        content: 'A CS2 hírszolgáltató nincs inicializálva.',
-      });
-      return;
-    }
-
-    const targetChannel = interaction.options.getChannel('csatorna') ?? interaction.channel;
-    const reviewOverride = interaction.options.getChannel('review_csatorna');
-
-    if (!targetChannel?.isTextBased()) {
-      await interaction.reply({
-        content: 'A tesztet csak szöveges csatornába lehet küldeni.',
-      });
-      return;
-    }
-
-    if (reviewOverride && !reviewOverride.isTextBased()) {
-      await interaction.reply({
-        content: 'A review célcsatornának szöveges csatornának kell lennie.',
-      });
-      return;
-    }
-
-    await interaction.deferReply();
-
+    let groups;
     try {
-      const testService = new Cs2NewsService(interaction.client, {
-        channelId: targetChannel.id,
-        reviewChannelId: reviewOverride?.id ?? baseService.reviewChannelId,
-        pollIntervalMs: baseService.pollIntervalMs,
-        statePath: baseService.statePath,
-        authorName: baseService.authorName,
-        authorIcon: baseService.authorIcon,
-        footerText: baseService.footerText,
-        embedColor: baseService.embedColor,
-      });
-
-      await interaction.editReply({
-        content: [
-          'CS2 frissítés batch teszt előkészítés alatt.',
-          `Publikus tesztcsatorna: ${targetChannel}`,
-          `Review csatorna: ${testService.reviewChannelId ? `<#${testService.reviewChannelId}>` : 'nincs beállítva'}`,
-          'Hivatalos CS2 hírek lekérése folyamatban...',
-        ].join('\n'),
-      });
-
-      const fetchedItems = await testService.fetchNewsItems(TEST_BATCH_LIMIT * 4);
-      const latestFirst = fetchedItems
-        .filter((item) => String(item?.announcementType || '') === 'regular')
-        .slice(0, TEST_BATCH_LIMIT);
-      const items = latestFirst.sort((a, b) => a.date - b.date);
-      if (!items.length) {
-        throw new Error('Nem találtam rendszeres CS2 frissítést a tesztküldéshez.');
-      }
-
-      const configuredReview = testService.reviewChannelId ? `<#${testService.reviewChannelId}>` : 'nincs beállítva';
-      let deliveredCount = 0;
-      let publicCount = 0;
-      let reviewCount = 0;
-      let skippedCount = 0;
-      const deliveredItems = [];
-      const skippedItems = [];
-
-      await interaction.editReply({
-        content: [
-          'CS2 frissítés batch teszt elindult.',
-          `Várható küldés: **${items.length}** hír`,
-          `Publikus tesztcsatorna: ${targetChannel}`,
-          `Review csatorna: ${configuredReview}`,
-          'Ez több perc is lehet, a státusz automatikusan frissül.',
-        ].join('\n'),
-      });
-
-      for (const item of items) {
-        await interaction.editReply({
-          content: [
-            'CS2 frissítés batch teszt fut...',
-            `Állapot: **${deliveredCount}/${items.length}**`,
-            `Feldolgozás alatt: **${item.title || 'Ismeretlen cím'}**`,
-            `Publikus küldés: **${publicCount}**`,
-            `Review küldés: **${reviewCount}**`,
-            `Kihagyott hír: **${skippedCount}**`,
-            `Publikus tesztcsatorna: ${targetChannel}`,
-            `Review csatorna: ${configuredReview}`,
-          ].join('\n'),
-        });
-
-        try {
-          const delivery = await withTimeout(
-            testService.postNewsItem(item, targetChannel, { updateState: false }),
-            TEST_ITEM_TIMEOUT_MS,
-            item.title || 'ismeretlen hír',
-          );
-          deliveredCount += 1;
-          publicCount += 1;
-          deliveredItems.push(item);
-          if (delivery.deliveryMode === 'public+review') {
-            reviewCount += 1;
-          }
-        } catch (error) {
-          skippedCount += 1;
-          skippedItems.push({
-            title: item.title || 'Ismeretlen cím',
-            reason: error?.message || 'ismeretlen hiba',
-          });
-        }
-
-        await interaction.editReply({
-          content: [
-            'CS2 frissítés batch teszt fut...',
-            `Állapot: **${deliveredCount + skippedCount}/${items.length}**`,
-            `Utolsó feldolgozott hír: **${item.title || 'Ismeretlen cím'}**`,
-            `Publikus küldés: **${publicCount}**`,
-            `Review küldés: **${reviewCount}**`,
-            `Kihagyott hír: **${skippedCount}**`,
-            `Publikus tesztcsatorna: ${targetChannel}`,
-            `Review csatorna: ${configuredReview}`,
-          ].join('\n'),
-        });
-      }
-
-      const deliveredChannel = targetChannel?.toString?.() ?? 'ismeretlen csatorna';
-      const newestDeliveredItem = deliveredItems[deliveredItems.length - 1] ?? null;
-      const oldestDeliveredItem = deliveredItems[0] ?? null;
-      const lastSkippedItem = skippedItems[skippedItems.length - 1] ?? null;
-
-      await interaction.editReply({
-        content: [
-          'CS2 frissítés batch teszt lefutott.',
-          `Kiküldött hírek száma: **${deliveredCount}**`,
-          `Publikus küldés: **${publicCount}**`,
-          `Review küldés: **${reviewCount}**`,
-          `Kihagyott hír: **${skippedCount}**`,
-          `Kiküldve ide: ${deliveredChannel}`,
-          `Publikus tesztcsatorna: ${targetChannel}`,
-          `Review csatorna: ${configuredReview}`,
-          oldestDeliveredItem ? `Legrégebbi ténylegesen kiküldött hír: **${oldestDeliveredItem.title || 'Ismeretlen cím'}**` : null,
-          newestDeliveredItem ? `Legfrissebb ténylegesen kiküldött hír: **${newestDeliveredItem.title || 'Ismeretlen cím'}**` : null,
-          lastSkippedItem ? `Utolsó kihagyott hír: **${lastSkippedItem.title}**` : null,
-          lastSkippedItem ? `Kihagyás oka: ${lastSkippedItem.reason}` : null,
-          'Az állapotfájl nem frissült, ez csak tesztküldés volt.',
-        ].filter(Boolean).join('\n'),
-      });
+      groups = await service.listRecentGroups(LIST_LIMIT);
     } catch (error) {
-      await interaction.editReply({
-        content: `Nem sikerült lefuttatni a CS2 frissítés tesztet: ${error.message}`,
-      });
+      await interaction.editReply({ content: `Nem sikerült lekérni a Steam-posztokat: ${error.message}` });
+      return;
     }
+    const group = groups[position - 1];
+    if (!group) {
+      await interaction.editReply({ content: `Nincs ${position}. poszt (a lista ${groups.length} elemű).` });
+      return;
+    }
+
+    const header = [
+      `**CS2-frissítések** · fordító: ${service.translatorStatus()}`,
+      'A legutóbbi hivatalos posztok:',
+      ...groups.map(describeGroup),
+      '',
+    ];
+
+    if (publishLive) {
+      await interaction.editReply({ content: [...header, `⏳ A(z) **${position}.** poszt kiküldése a hírcsatornába (fordítás folyamatban)…`].join('\n') });
+      try {
+        const { messages, prepared } = await service.publishGroupManually(group);
+        await interaction.editReply({
+          content: [...header, `✅ Kiküldve: ${messages[0].url} (${messages.length} üzenet, fordító: ${prepared.translation.provider}).`].join('\n'),
+        });
+      } catch (error) {
+        await interaction.editReply({ content: [...header, `❌ A kiküldés nem sikerült: ${error.message}`].join('\n') });
+      }
+      return;
+    }
+
+    await interaction.editReply({ content: [...header, `⏳ A(z) **${position}.** poszt előnézete készül (a fordítás pár másodperc, Claude-dal akár egy perc)…`].join('\n') });
+
+    let preview;
+    try {
+      preview = await service.renderGroupPreview(group);
+    } catch (error) {
+      await interaction.editReply({ content: [...header, `❌ Az előnézet nem sikerült: ${error.message}`].join('\n') });
+      return;
+    }
+
+    const { prepared, payloads } = preview;
+    const sizes = payloads.map((payload) => measurePayload(payload));
+    const translationNote = [
+      `fordító: ${prepared.translation.provider === 'claude' ? 'Claude' : 'Google gépi fordítás'}`,
+      prepared.translation.claudeError ? `Claude-hiba: ${prepared.translation.claudeError}` : null,
+      ...prepared.translation.issues,
+    ].filter(Boolean).join(' · ');
+
+    for (const payload of payloads) {
+      if (targetChannel) {
+        await targetChannel.send(payload);
+      } else {
+        await interaction.followUp({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
+      }
+    }
+
+    await interaction.editReply({
+      content: [
+        ...header,
+        `👁️ A(z) **${position}.** poszt előnézete ${targetChannel ? `kiküldve ide: ${targetChannel} (ping és közzététel nélkül)` : 'lent látható, csak te látod'}.`,
+        `-# ${payloads.length} üzenet (${sizes.map((size) => `${size.text} karakter, ${size.components} komponens`).join(' + ')}) · ${translationNote}`,
+        '-# Másik posztot a `sorszam` opcióval nézhetsz meg; az `eles` opció a hírcsatornába küldi (pinggel, közzététellel).',
+      ].join('\n'),
+    });
   },
 };

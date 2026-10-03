@@ -1,18 +1,39 @@
-﻿const {
+// Ticketrendszer.
+// - Panel a ticketnyitó csatornában: V2 panel fejlécképpel, kategóriánként egy sor „Megnyitás” gombbal.
+//   A bot tartja karban (indításkor és 6 óránként): ha a tartalma változik vagy eltűnik, újat küld, a régit törli.
+// - Nyitás: kategóriánként rövid űrlap, utána privát csatorna (a nyitó + a staff), benne a nyitókártya az
+//   űrlap válaszaival, „Lezárás” és „Átveszem” gombbal.
+// - Lezárás megerősítéssel (a staff indokot is adhat): a csatorna lezárul, pár másodperc múlva törlődik, a
+//   napló-csatornába összegző és a teljes átirat kerül.
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  EmbedBuilder,
+  ContainerBuilder,
+  FileBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
   ModalBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
   TextInputBuilder,
   TextInputStyle,
 } = require('discord.js');
+const { getJsonState, setJsonState } = require('./database');
 const {
   createTicketRecord,
   closeTicketRecord,
+  claimTicketRecord,
+  peekNextTicketNumber,
   getTicketByChannel,
   getOpenTicketByUser,
   countOpenTicketsForUser,
@@ -22,370 +43,203 @@ const DEFAULT_CATEGORIES = [
   {
     id: 'general',
     label: 'Általános kérdés',
-    shortLabel: 'Kérdés',
     emoji: '❔',
-    buttonStyle: ButtonStyle.Primary,
-    description: 'Segítség, információ, technikai gond vagy közösségi kérdés a szerverrel kapcsolatban.',
-    panelHint: 'Kattintás után egy rövid űrlap indul, ahol leírhatod a problémát és a fontos részleteket.',
+    accent: 0x3b82f6,
+    description: 'Segítség, információ vagy technikai gond a szerverrel kapcsolatban.',
+    hint: 'Ha képernyőkép segít, küldd el ide. A staff ebben a csatornában válaszol.',
     formFields: [
       {
         key: 'topic',
-        label: 'Mi a kérdés röviden?',
-        placeholder: 'Pl.: nem működik a rang kiosztás',
+        label: 'Miben segíthetünk?',
+        placeholder: 'Pl.: nem kaptam meg a rangomat',
         style: 'short',
-        required: true,
+        maxLength: 100,
       },
       {
         key: 'details',
-        label: 'Írd le a helyzetet részletesen',
-        placeholder: 'Mi történt, mikor jelentkezett, mit próbáltál már?',
+        label: 'Írd le részletesen',
+        placeholder: 'Mi történt, mikor, és mit próbáltál már?',
         style: 'paragraph',
-        required: true,
+        maxLength: 1000,
       },
     ],
+    summaryLabels: { topic: 'Téma', details: 'Részletek' },
     primaryFieldKey: 'topic',
-    welcomeMessage: {
-      description: [
-        'A ticketed megnyílt, a staff ebben a csatornában fog válaszolni.',
-        'Ha közben új információd van, írd meg ide egy új üzenetben.',
-      ],
-      fields: [
-        { name: 'Téma', key: 'topic' },
-        { name: 'Részletek', key: 'details' },
-      ],
-      nextSteps: 'Ha képernyőkép vagy hibalink segít, küldd el ebbe a ticketbe.',
-    },
   },
   {
     id: 'cheater-report',
     label: 'Játékos jelentése',
     emoji: '🚨',
-    shortLabel: 'Jelentés',
-    buttonStyle: ButtonStyle.Danger,
-    description: 'Csalás, szabálysértés, provokáció vagy más játékosi ügy bejelentése.',
-    panelHint: 'Jelentéshez bizonyíték kell. A ticket után rögtön add meg a játékost, a történteket és a bizonyítékot.',
+    accent: 0xef4444,
+    description: 'Csalás, szabálysértés vagy provokáció bejelentése, bizonyítékkal.',
+    hint: 'További bizonyítékot (videót, képet, üzenetlinket) ide tölthetsz fel.',
     formFields: [
       {
         key: 'reportedPlayer',
-        label: 'Kit szeretnél jelenteni?',
-        placeholder: 'Felhasználónév, Discord ID vagy profil link',
+        label: 'Kit jelentesz?',
+        placeholder: 'Discord-név, ID vagy Steam-profil link',
         style: 'short',
-        required: true,
+        maxLength: 100,
       },
       {
         key: 'incident',
-        label: 'Mi történt pontosan?',
-        placeholder: 'Röviden írd le a szabálysértést, időpontot és helyszínt',
+        label: 'Mi történt?',
+        placeholder: 'Röviden: mi, mikor és hol történt (meccs, csatorna)',
         style: 'paragraph',
-        required: true,
+        maxLength: 1000,
       },
       {
         key: 'evidence',
-        label: 'Bizonyíték / link / clip',
-        placeholder: 'YouTube, Streamable, Discord üzenet link vagy rövid megjegyzés',
+        label: 'Bizonyíték',
+        placeholder: 'Videó, képernyőkép vagy üzenetlink',
         style: 'paragraph',
-        required: true,
+        maxLength: 500,
       },
     ],
+    summaryLabels: { reportedPlayer: 'Jelentett játékos', incident: 'Mi történt', evidence: 'Bizonyíték' },
     primaryFieldKey: 'reportedPlayer',
-    welcomeMessage: {
-      description: [
-        'A jelentésed megérkezett, az adminok itt fogják átnézni.',
-        'Ha van további bizonyíték, képernyőkép vagy videó, küldd be ebbe a ticketbe.',
-      ],
-      fields: [
-        { name: 'Bejelentett játékos', key: 'reportedPlayer' },
-        { name: 'Esemény leírása', key: 'incident' },
-        { name: 'Bizonyíték', key: 'evidence' },
-      ],
-      nextSteps: 'A vizsgálat sebessége a beküldött bizonyíték minőségétől és a staff elérhetőségétől függ.',
-    },
   },
   {
     id: 'partnership',
-    label: 'Partnerség / együttműködés',
+    label: 'Partnerség',
     emoji: '🤝',
-    shortLabel: 'Partnerség',
-    buttonStyle: ButtonStyle.Success,
-    description: 'Szponzoráció, közös projekt, médiaajánlat vagy üzleti megkeresés.',
-    panelHint: 'A kattintás után rögtön megadhatod a brandet, az ajánlat lényegét és az elérhetőséget.',
+    accent: 0x22c55e,
+    description: 'Szponzoráció, közös projekt vagy médiaajánlat.',
+    hint: 'Ajánlati anyagot vagy médiakitet ide csatolhatsz.',
     formFields: [
       {
         key: 'brand',
-        label: 'Melyik brand / csapat / projekt keres?',
-        placeholder: 'Cégnév, szervernév vagy projekt neve',
+        label: 'Ki keres minket?',
+        placeholder: 'Cég, csapat, szerver vagy projekt neve',
         style: 'short',
-        required: true,
+        maxLength: 100,
       },
       {
         key: 'proposal',
-        label: 'Mi az ajánlat vagy együttműködés lényege?',
-        placeholder: 'Rövid projektleírás, cél, várható megjelenés',
+        label: 'Mi az ajánlat lényege?',
+        placeholder: 'Cél, tartalom, várható megjelenés',
         style: 'paragraph',
-        required: true,
+        maxLength: 1000,
       },
       {
         key: 'contact',
-        label: 'Kapcsolattartó és elérhetőség',
-        placeholder: 'Név, Discord, e-mail vagy más közvetlen elérhetőség',
-        style: 'paragraph',
-        required: true,
+        label: 'Elérhetőség',
+        placeholder: 'Discord, e-mail vagy weboldal',
+        style: 'short',
+        maxLength: 200,
       },
     ],
+    summaryLabels: { brand: 'Ki keres', proposal: 'Ajánlat', contact: 'Elérhetőség' },
     primaryFieldKey: 'brand',
-    welcomeMessage: {
-      description: [
-        'Az együttműködési megkeresésed rögzítve lett.',
-        'A vezetőség ebben a ticketben fog visszajelezni, ha szükség lesz további részletekre.',
-      ],
-      fields: [
-        { name: 'Brand / projekt', key: 'brand' },
-        { name: 'Ajánlat', key: 'proposal' },
-        { name: 'Kapcsolat', key: 'contact' },
-      ],
-      nextSteps: 'Ha van médiaanyag, referencia vagy ajánlati csomag, küldd be ide csatolmányként.',
-    },
   },
 ];
 
-const CREATE_MODAL_PREFIX = 'ticket:modal:create:';
+const PREFIX = 'ticket:';
+const CREATE_PREFIX = `${PREFIX}create:`;
+const CLOSE_ID = `${PREFIX}close`;
+const CLOSE_CONFIRM_ID = `${PREFIX}close:confirm`;
+const CLOSE_CANCEL_ID = `${PREFIX}close:cancel`;
+const CLAIM_ID = `${PREFIX}claim`;
+// A régi nyitókártyák „Lezárás” gombja: ugyanúgy a megerősítő lépéshez visz.
+const LEGACY_DELETE_ID = `${PREFIX}delete`;
+const CREATE_MODAL_PREFIX = `${PREFIX}modal:create:`;
+const CLOSE_MODAL_ID = `${PREFIX}modal:close`;
+
+const DEFAULT_PANEL_CHANNEL_ID = '1420889443518251068';
+// A panel a banner kék (CT) oldalának színét kapja; a rangválasztó a narancs (T) oldalét.
+const PANEL_ACCENT = 0x3d8bfd;
+const PANEL_VERSION = 1;
+const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const PANEL_INTRO = 'Kérdésed van, jelentenél valakit, vagy együttműködést ajánlanál? Válaszd ki a témát, töltsd ki a rövid űrlapot, és nyílik egy privát csatorna, amelyet csak te és a staff láttok.';
+const PANEL_FOOTER = 'Egy ügyre egy ticketet nyiss · Egyszerre egy nyitott ticketed lehet · A válaszidő a staff elérhetőségétől függ';
+// Előre renderelt fejléckép (scripts/render-banner.js ticket).
+const BANNER_PATH = path.join(__dirname, '..', 'assets', 'ticket-banner.png');
+const CLOSED_ACCENT = 0x64748b;
+const CLOSE_DELETE_DELAY_MS = 8000;
 const MAX_MODAL_TITLE_LENGTH = 45;
-const MAX_INPUT_LABEL_LENGTH = 45;
-const MAX_INPUT_PLACEHOLDER_LENGTH = 100;
-const MAX_PANEL_HINT_LENGTH = 180;
-const MAX_TICKET_DETAIL_LINES = 4;
-const MAX_TICKET_DETAIL_LINE_LENGTH = 140;
-const HU_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('hu-HU', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
+const MAX_CARD_VALUE_LENGTH = 1000;
+const MAX_LOG_VALUE_LENGTH = 300;
+const MAX_TRANSCRIPT_BATCHES = 10;
+
+const TIME_FORMATTER = new Intl.DateTimeFormat('hu-HU', {
+  timeZone: 'Europe/Budapest',
   hour: '2-digit',
   minute: '2-digit',
 });
+const DATE_FORMATTER = new Intl.DateTimeFormat('hu-HU', {
+  timeZone: 'Europe/Budapest',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
-function clampText(value, maxLength, fallback = '') {
-  const text = typeof value === 'string' && value.trim() ? value : fallback;
-  if (!text) {
-    return '';
-  }
-  if (!Number.isFinite(maxLength) || maxLength < 1) {
-    return text;
-  }
-  if (text.length <= maxLength) {
-    return text;
-  }
-  const safeLength = Math.max(1, maxLength - 3);
-  return `${text.slice(0, safeLength)}...`;
-}
-
-function truncate(input, maxLength = 1000) {
-  return clampText(typeof input === 'string' ? input : String(input ?? ''), maxLength, '');
-}
-
-function normalizeInputStyle(style) {
-  return String(style).toLowerCase() === 'paragraph'
-    ? TextInputStyle.Paragraph
-    : TextInputStyle.Short;
+function truncate(value, maxLength) {
+  const text = String(value ?? '');
+  return text.length <= maxLength ? text : `${text.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
 }
 
 function formatTicketId(ticketNumber) {
   return `#${String(ticketNumber ?? '????').padStart(4, '0')}`;
 }
 
-function normalizeTimestamp(timestampMs) {
+function toUnixSeconds(timestampMs) {
   const value = Number(timestampMs);
-  return Number.isFinite(value) && value > 0 ? value : null;
+  return Number.isFinite(value) && value > 0 ? Math.floor(value / 1000) : null;
 }
 
-function formatHumanDateTime(timestampMs) {
-  const normalized = normalizeTimestamp(timestampMs);
-  return normalized ? HU_DATE_TIME_FORMATTER.format(new Date(normalized)) : 'Ismeretlen';
+function formatDateTime(timestampMs) {
+  const date = new Date(Number(timestampMs) || Date.now());
+  return `${DATE_FORMATTER.format(date)} ${TIME_FORMATTER.format(date)}`;
 }
 
-function formatRelativeAge(timestampMs) {
-  const normalized = normalizeTimestamp(timestampMs);
-  if (!normalized) {
-    return 'Ismeretlen időpont';
-  }
-
-  const diff = Math.max(0, Date.now() - normalized);
-  const minute = 60 * 1000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
-  const month = 30 * day;
-
-  if (diff < minute) return 'épp most';
-  if (diff < hour) return `${Math.max(1, Math.round(diff / minute))} perce`;
-  if (diff < day) return `${Math.max(1, Math.round(diff / hour))} órája`;
-  if (diff < month) return `${Math.max(1, Math.round(diff / day))} napja`;
-  return `${Math.max(1, Math.round(diff / month))} hónapja`;
-}
-
-function formatTimelineValue(timestampMs) {
-  const normalized = normalizeTimestamp(timestampMs);
-  if (!normalized) {
-    return 'Ismeretlen';
-  }
-  return `${formatHumanDateTime(normalized)}\n${formatRelativeAge(normalized)}`;
-}
-
-function formatDurationParts(durationMs) {
-  const normalized = Number(durationMs);
-  if (!Number.isFinite(normalized) || normalized <= 0) {
-    return [];
-  }
-
-  const units = [
-    { ms: 24 * 60 * 60 * 1000, label: 'nap' },
-    { ms: 60 * 60 * 1000, label: 'óra' },
-    { ms: 60 * 1000, label: 'perc' },
-  ];
-
-  let remaining = normalized;
+function formatDuration(durationMs) {
+  const minutes = Math.max(1, Math.round(Number(durationMs) / 60000) || 1);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
   const parts = [];
-
-  for (const unit of units) {
-    const count = Math.floor(remaining / unit.ms);
-    if (count > 0 || (parts.length === 0 && unit.label === 'perc')) {
-      parts.push(`${Math.max(count, parts.length === 0 && unit.label === 'perc' ? 1 : count)} ${unit.label}`);
-      remaining -= count * unit.ms;
-    }
-    if (parts.length >= 2) {
-      break;
-    }
-  }
-
-  return parts;
+  if (days) parts.push(`${days} nap`);
+  if (hours) parts.push(`${hours} óra`);
+  if (rest && parts.length < 2) parts.push(`${rest} perc`);
+  return parts.slice(0, 2).join(' ');
 }
 
-function formatDurationHuman(durationMs) {
-  const parts = formatDurationParts(durationMs);
-  return parts.length ? parts.join(' ') : 'kevesebb mint 1 perc';
-}
-
-function formatTicketUserValue(userId) {
-  if (!userId) {
-    return 'Ismeretlen';
-  }
-  return `<@${userId}>\nAzonosító: \`${userId}\``;
-}
-
-function sanitizeTicketFieldValue(value) {
-  const normalized = String(value ?? '')
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
+// Űrlapválasz: a sortöréseket megtartjuk (legfeljebb egy üres sorral), a széleket levágjuk.
+function cleanFieldValue(value) {
+  return String(value ?? '')
+    .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(' • ');
-  return normalized || 'Nincs megadva';
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
-function buildTicketDetailSummary(fields, fieldValues, primaryFieldKey) {
-  const lines = [];
-  let hiddenCount = 0;
-
-  for (const field of fields ?? []) {
-    if (field.key === primaryFieldKey) {
-      continue;
-    }
-
-    const value = sanitizeTicketFieldValue(fieldValues?.[field.key]);
-    if (!value || value === 'Nincs megadva') {
-      continue;
-    }
-
-    if (lines.length >= MAX_TICKET_DETAIL_LINES) {
-      hiddenCount += 1;
-      continue;
-    }
-
-    lines.push(`• ${field.label}: ${truncate(value, MAX_TICKET_DETAIL_LINE_LENGTH)}`);
-  }
-
-  if (hiddenCount > 0) {
-    lines.push(`• +${hiddenCount} további mező`);
-  }
-
-  return lines.length > 0
-    ? truncate(lines.join('\n'), 1024)
-    : 'Nincs további adat.';
+// Idézetblokk: minden sor „> ” előtaggal, így a válasz vizuálisan elválik a címkétől.
+function quote(value, maxLength) {
+  return truncate(value, maxLength)
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n');
 }
 
-function getCategoryFormFields(category) {
-  if (Array.isArray(category?.formFields) && category.formFields.length > 0) {
-    return category.formFields.slice(0, 5).map((field, index) => ({
-      key: typeof field?.key === 'string' && field.key.trim() ? field.key.trim() : `field_${index + 1}`,
-      label: clampText(field?.label, MAX_INPUT_LABEL_LENGTH, `Mező ${index + 1}`),
-      placeholder: clampText(field?.placeholder, MAX_INPUT_PLACEHOLDER_LENGTH, ''),
-      style: normalizeInputStyle(field?.style),
-      required: field?.required !== false,
-      summary: field?.summary !== false,
-    }));
-  }
-
-  const subject = category?.formFields?.subject ?? {};
-  const details = category?.formFields?.details ?? {};
-  return [
-    {
-      key: 'subject',
-      label: clampText(subject.label, MAX_INPUT_LABEL_LENGTH, 'Tárgy'),
-      placeholder: clampText(subject.placeholder, MAX_INPUT_PLACEHOLDER_LENGTH, 'Röviden foglald össze a témát'),
-      style: TextInputStyle.Short,
-      required: true,
-      summary: true,
-    },
-    {
-      key: 'details',
-      label: clampText(details.label, MAX_INPUT_LABEL_LENGTH, 'Részletek'),
-      placeholder: clampText(details.placeholder, MAX_INPUT_PLACEHOLDER_LENGTH, 'Írj minden fontos részletet'),
-      style: TextInputStyle.Paragraph,
-      required: false,
-      summary: true,
-    },
-  ];
+function channelSlug(username) {
+  return String(username ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 12);
 }
 
-function getFieldValueMap(fields, interaction) {
-  const values = {};
-  for (const field of fields) {
-    const rawValue = interaction.fields.getTextInputValue(`ticket_${field.key}`)?.trim();
-    values[field.key] = rawValue || 'Nincs megadva';
-  }
-  return values;
-}
-
-function getPrimaryTicketValue(category, fieldValues, fields) {
-  const preferredKey = category?.primaryFieldKey;
-  if (preferredKey && fieldValues[preferredKey]) {
-    return fieldValues[preferredKey];
-  }
-
-  const firstField = fields.find((field) => field.summary !== false);
-  return firstField ? fieldValues[firstField.key] ?? 'Nincs megadva' : 'Nincs megadva';
-}
-
-function buildTicketMetadata({ requester, category, fields, fieldValues }) {
-  return {
-    requesterTag: requester?.tag ?? requester?.username ?? null,
-    categoryLabel: category?.label ?? null,
-    fieldEntries: (fields ?? []).map((field) => ({
-      key: field.key,
-      label: field.label,
-      value: sanitizeTicketFieldValue(fieldValues?.[field.key]),
-    })),
-  };
+function buildChannelName(category, ticketNumber, username) {
+  const slug = channelSlug(username);
+  return `${category?.emoji ?? '🎫'}┃${String(ticketNumber).padStart(4, '0')}${slug ? `-${slug}` : ''}`;
 }
 
 function parseTicketMetadata(rawValue) {
-  if (!rawValue) {
-    return null;
-  }
-
-  if (typeof rawValue === 'object') {
-    return rawValue;
-  }
-
+  if (!rawValue) return null;
+  if (typeof rawValue === 'object') return rawValue;
   try {
     return JSON.parse(rawValue);
   } catch {
@@ -393,9 +247,19 @@ function parseTicketMetadata(rawValue) {
   }
 }
 
+function text(content) {
+  return new TextDisplayBuilder().setContent(content);
+}
+
+function separator(size = SeparatorSpacingSize.Small) {
+  return new SeparatorBuilder().setSpacing(size);
+}
+
 class TicketManager {
   constructor(client, options = {}) {
     this.client = client;
+    this.guildId = options.guildId ?? null;
+    this.panelChannelId = options.panelChannelId ?? DEFAULT_PANEL_CHANNEL_ID;
     this.categories = options.categories ?? DEFAULT_CATEGORIES;
     this.categoryMap = new Map(this.categories.map((category) => [category.id, category]));
     this.categoryId = options.categoryId ?? null;
@@ -407,11 +271,197 @@ class TicketManager {
     this.supportRoleIds = new Set(rawSupportRoles.filter(Boolean));
     this.logChannelId = options.logChannelId ?? null;
     this.maxOpenTicketsPerUser = options.maxOpenTicketsPerUser ?? Number.POSITIVE_INFINITY;
-    // Serializes concurrent ticket-creation attempts per guild:user, so two near-simultaneous
-    // modal submissions (e.g. clicking two different category buttons back to back) can't both
-    // pass the open-ticket/limit check before either INSERT lands, which would otherwise create
-    // two open tickets for one user and bypass maxOpenTicketsPerUser.
+    // Tagonként sorba állítja a nyitásokat, hogy két szinte egyszerre elküldött űrlap ne tudjon mindkettő
+    // átjutni a nyitott-ticket ellenőrzésen, mielőtt bármelyik bekerül az adatbázisba.
     this.ticketCreationLocks = new Map();
+    this.panelTimer = null;
+    this.panelInflight = null;
+  }
+
+  isTicketButton(customId) {
+    return typeof customId === 'string' && customId.startsWith(PREFIX) && !customId.startsWith(`${PREFIX}modal:`);
+  }
+
+  isTicketModal(customId) {
+    return typeof customId === 'string' && customId.startsWith(`${PREFIX}modal:`);
+  }
+
+  async resolveGuildChannel(guild, channelId) {
+    if (!guild || !channelId) return null;
+    return guild.channels.cache.get(channelId)
+      ?? await guild.channels.fetch(channelId).catch(() => null);
+  }
+
+  isStaff(interaction) {
+    const hasSupportRole = interaction.member?.roles?.cache?.some?.((role) => this.supportRoleIds.has(role.id));
+    return Boolean(
+      hasSupportRole
+      || interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+      || interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels),
+    );
+  }
+
+  // --- Panel ---
+
+  async init() {
+    if (!this.guildId || !this.panelChannelId) return;
+    await this.ensurePanel();
+    this.panelTimer = setInterval(() => {
+      this.ensurePanel().catch((error) => console.warn(`Ticketpanel frissítése sikertelen: ${error.message}`));
+    }, PANEL_CHECK_INTERVAL_MS);
+    this.panelTimer.unref?.();
+  }
+
+  stop() {
+    if (this.panelTimer) clearInterval(this.panelTimer);
+    this.panelTimer = null;
+  }
+
+  buildPanelModel(banner) {
+    return {
+      version: PANEL_VERSION,
+      banner: crypto.createHash('sha1').update(banner).digest('hex'),
+      intro: PANEL_INTRO,
+      footer: PANEL_FOOTER,
+      categories: this.categories.map((category) => ({
+        id: category.id,
+        emoji: category.emoji,
+        label: category.label,
+        description: category.description,
+      })),
+    };
+  }
+
+  buildPanelPayload(model) {
+    const container = new ContainerBuilder().setAccentColor(PANEL_ACCENT);
+    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL('attachment://ticket.png').setDescription('Ticketnyitás'),
+    ));
+    container.addTextDisplayComponents(text(model.intro));
+    container.addSeparatorComponents(separator(SeparatorSpacingSize.Large));
+    for (const category of model.categories) {
+      container.addSectionComponents(new SectionBuilder()
+        .addTextDisplayComponents(text(`${category.emoji} **${category.label}**\n-# ${category.description}`))
+        .setButtonAccessory(new ButtonBuilder()
+          .setCustomId(`${CREATE_PREFIX}${category.id}`)
+          .setStyle(ButtonStyle.Primary)
+          .setLabel('Megnyitás')));
+    }
+    container.addSeparatorComponents(separator(SeparatorSpacingSize.Large));
+    container.addTextDisplayComponents(text(`-# ${model.footer}`));
+    return container;
+  }
+
+  async ensurePanel({ force = false } = {}) {
+    if (this.panelInflight) return this.panelInflight;
+    this.panelInflight = this.ensurePanelInternal({ force }).finally(() => {
+      this.panelInflight = null;
+    });
+    return this.panelInflight;
+  }
+
+  async ensurePanelInternal({ force }) {
+    const guild = this.client.guilds.cache.get(this.guildId);
+    if (!guild) return { status: 'missing_guild' };
+    const channel = await this.resolveGuildChannel(guild, this.panelChannelId);
+    if (!channel?.isTextBased?.()) return { status: 'missing_channel' };
+
+    const banner = fs.readFileSync(BANNER_PATH);
+    const model = this.buildPanelModel(banner);
+    const hash = crypto.createHash('sha1').update(JSON.stringify(model)).digest('hex');
+    const stateKey = `ticket_panel:${guild.id}`;
+    const state = await getJsonState(stateKey).catch(() => null);
+
+    if (state?.messageId && state.channelId === channel.id && state.hash === hash && !force) {
+      const existing = await channel.messages.fetch(state.messageId).catch(() => null);
+      if (existing) return { status: 'unchanged', messageId: existing.id };
+    }
+
+    // Előbb az új panel megy ki, utána törlődik a régi (szerkesztéskor „(módosítva)” jelölés maradna rajta).
+    const message = await channel.send({
+      components: [this.buildPanelPayload(model)],
+      files: [new AttachmentBuilder(banner, { name: 'ticket.png' })],
+      allowedMentions: { parse: [] },
+      flags: MessageFlags.IsComponentsV2,
+    });
+    await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, hash, updatedAt: Date.now() });
+    if (state?.messageId && state.channelId) {
+      const oldChannel = guild.channels.cache.get(state.channelId);
+      await oldChannel?.messages?.delete(state.messageId).catch(() => {});
+    }
+    await this.deleteLegacyPanels(channel, message.id);
+    return { status: 'posted', messageId: message.id };
+  }
+
+  // A bot korábbi (kézzel kihelyezett) ticketpaneljei ugyanebben a csatornában.
+  async deleteLegacyPanels(channel, keepId) {
+    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!recent) return;
+    for (const message of recent.values()) {
+      if (message.id === keepId || message.author?.id !== this.client.user?.id) continue;
+      const components = JSON.stringify(message.components?.map((component) => component.toJSON?.() ?? component) ?? []);
+      if (components.includes(`"custom_id":"${CREATE_PREFIX}`)) {
+        await message.delete().catch(() => {});
+      }
+    }
+  }
+
+  // --- Interakciók ---
+
+  async handleButton(interaction) {
+    const { customId } = interaction;
+    if (customId.startsWith(CREATE_PREFIX)) {
+      await this.presentCreateModal(interaction, customId.slice(CREATE_PREFIX.length));
+      return;
+    }
+    if (customId === CLOSE_ID || customId === LEGACY_DELETE_ID) {
+      await this.handleCloseRequest(interaction);
+      return;
+    }
+    if (customId === CLOSE_CONFIRM_ID) {
+      await this.handleCloseConfirm(interaction);
+      return;
+    }
+    if (customId === CLOSE_CANCEL_ID) {
+      await interaction.update({ content: 'Rendben, a ticket nyitva marad.', components: [] }).catch(() => {});
+      return;
+    }
+    if (customId === CLAIM_ID) {
+      await this.handleClaim(interaction);
+    }
+  }
+
+  async handleModal(interaction) {
+    const { customId } = interaction;
+    if (customId.startsWith(CREATE_MODAL_PREFIX)) {
+      await this.handleCreateModal(interaction);
+      return;
+    }
+    if (customId === CLOSE_MODAL_ID) {
+      await this.handleCloseModal(interaction);
+    }
+  }
+
+  async presentCreateModal(interaction, categoryId) {
+    const category = this.categoryMap.get(categoryId);
+    if (!category) {
+      await interaction.reply({ content: 'Ismeretlen ticketkategória, próbáld újra.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+
+    const modal = new ModalBuilder()
+      .setCustomId(`${CREATE_MODAL_PREFIX}${category.id}`)
+      .setTitle(truncate(`${category.emoji} ${category.label}`, MAX_MODAL_TITLE_LENGTH));
+    modal.addComponents(...category.formFields.map((field) => new ActionRowBuilder().addComponents(
+      new TextInputBuilder()
+        .setCustomId(`ticket_${field.key}`)
+        .setLabel(field.label)
+        .setPlaceholder(field.placeholder)
+        .setStyle(field.style === 'paragraph' ? TextInputStyle.Paragraph : TextInputStyle.Short)
+        .setMaxLength(field.maxLength)
+        .setRequired(field.required !== false),
+    )));
+    await interaction.showModal(modal);
   }
 
   async runTicketCreationSerial(guildId, userId, task) {
@@ -430,250 +480,83 @@ class TicketManager {
     } finally {
       releaseCurrent();
       setTimeout(() => {
-        const active = this.ticketCreationLocks.get(key);
-        if (active === queued) {
-          this.ticketCreationLocks.delete(key);
-        }
+        if (this.ticketCreationLocks.get(key) === queued) this.ticketCreationLocks.delete(key);
       }, 0);
     }
   }
 
-  isTicketButton(customId) {
-    return typeof customId === 'string'
-      && (customId.startsWith('ticket:create:') || customId === 'ticket:delete');
-  }
-
-  isTicketModal(customId) {
-    return typeof customId === 'string'
-      && customId.startsWith(CREATE_MODAL_PREFIX);
-  }
-
-  async resolveGuildChannel(guild, channelId) {
-    if (!guild || !channelId) return null;
-    return guild.channels.cache.get(channelId)
-      ?? await guild.channels.fetch(channelId).catch(() => null);
-  }
-
-  buildPanelEmbed(guild) {
-    const categoryFields = this.categories.map((category) => ({
-      name: `${category.emoji ?? '🎫'} ${category.label}`,
-      value: category.description,
-      inline: false,
-    }));
-
-    return new EmbedBuilder()
-      .setColor(0x2563eb)
-      .setAuthor({
-        name: 'Counter-Strike 2 Hungary – Ticketrendszer',
-        iconURL: guild?.iconURL?.({ size: 128 }) ?? undefined,
-      })
-      .setTitle('Ticket nyitás')
-      .setDescription([
-        'Válaszd ki a megfelelő kategóriát, majd töltsd ki a rövid űrlapot.',
-        'A ticket ezután automatikusan létrejön, és a staff ott fog válaszolni.',
-      ].join('\n'))
-      .addFields(
-        ...categoryFields,
-        {
-          name: 'Fontos',
-          value: [
-            '• Egy problémára egy ticketet nyiss.',
-            '• Játékos jelentéshez bizonyíték szükséges.',
-            '• A válaszidő a staff elérhetőségétől függ.',
-          ].join('\n'),
-          inline: false,
-        },
-      )
-  }
-
-  buildPanelComponents() {
-    const rows = [];
-    const buttons = this.categories.map((category) => new ButtonBuilder()
-      .setCustomId(`ticket:create:${category.id}`)
-      .setStyle(category.buttonStyle ?? ButtonStyle.Primary)
-      .setLabel(category.shortLabel ?? category.label)
-      .setEmoji(category.emoji ?? undefined));
-
-    for (let i = 0; i < buttons.length; i += 5) {
-      rows.push(new ActionRowBuilder().addComponents(buttons.slice(i, i + 5)));
-    }
-
-    return rows;
-  }
-
-  async deployPanel({ channel, executor }) {
-    if (!channel?.isTextBased()) {
-      throw new Error('A jegypanelt csak szöveges csatornába lehet küldeni.');
-    }
-
-    const embed = this.buildPanelEmbed(channel.guild);
-    const components = this.buildPanelComponents();
-
-    await channel.send({ embeds: [embed], components });
-    return { channelId: channel.id, createdBy: executor?.id ?? null };
-  }
-
-  async handleButton(interaction) {
-    const { customId } = interaction;
-
-    if (customId === 'ticket:delete') {
-      await this.handleDeleteButton(interaction);
-      return;
-    }
-
-    if (customId.startsWith('ticket:create:')) {
-      const categoryId = customId.split(':')[2];
-      await this.presentCreateModal(interaction, categoryId);
-    }
-  }
-
-  async presentCreateModal(interaction, categoryId) {
-    const category = this.categoryMap.get(categoryId);
-    if (!category) {
-      await interaction.reply({
-        content: 'Ismeretlen ticket kategória. Kérlek próbáld újra.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
-    const fields = getCategoryFormFields(category);
-    const modalTitle = clampText(
-      `${category.emoji ?? '🎟️'} ${category.label}`,
-      MAX_MODAL_TITLE_LENGTH,
-      'Ticket nyitása',
-    );
-
-    const modal = new ModalBuilder()
-      .setCustomId(`${CREATE_MODAL_PREFIX}${categoryId}`)
-      .setTitle(modalTitle);
-
-    modal.addComponents(
-      ...fields.map((field) => new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId(`ticket_${field.key}`)
-          .setLabel(field.label)
-          .setPlaceholder(field.placeholder)
-          .setStyle(field.style)
-          .setRequired(field.required),
-      )),
-    );
-
-    await interaction.showModal(modal);
-  }
-
-  async handleModal(interaction) {
-    const { customId } = interaction;
-    if (!this.isTicketModal(customId)) return;
-
+  async handleCreateModal(interaction) {
     try {
-      if (!interaction.deferred && !interaction.replied) {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      }
-
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const guild = interaction.guild;
-      if (!guild) {
-        await interaction.editReply({ content: 'Csak szerveren működik.' });
-        return;
-      }
-
-      const categoryId = customId.replace(CREATE_MODAL_PREFIX, '');
-      const category = this.categoryMap.get(categoryId);
-      if (!category) {
-        await interaction.editReply({ content: 'Ismeretlen kategória.' });
+      const category = this.categoryMap.get(interaction.customId.slice(CREATE_MODAL_PREFIX.length));
+      if (!guild || !category) {
+        await interaction.editReply({ content: 'Ez az űrlap elavult, nyisd meg újra a panelről.' });
         return;
       }
 
       const requester = interaction.user;
-      const fields = getCategoryFormFields(category);
-      const fieldValues = getFieldValueMap(fields, interaction);
+      const fieldEntries = category.formFields.map((field) => ({
+        key: field.key,
+        label: category.summaryLabels?.[field.key] ?? field.label,
+        value: cleanFieldValue(interaction.fields.getTextInputValue(`ticket_${field.key}`)),
+      }));
 
       const created = await this.runTicketCreationSerial(guild.id, requester.id, async () => {
         const { openTicket, openCount } = await this.getCleanTicketState(guild, requester.id);
         if (openTicket || openCount >= this.maxOpenTicketsPerUser) {
           return { blocked: true, openTicket };
         }
-
-        return this.createTicketChannel({
-          guild,
-          requester,
-          category,
-          fields,
-          fieldValues,
-        });
+        return this.createTicketChannel({ guild, requester, category, fieldEntries });
       });
 
       if (created?.blocked) {
         await interaction.editReply({
           content: created.openTicket
-            ? `Már van egy nyitott ticketed: <#${created.openTicket.channel_id}>. Zárd le, mielőtt újat nyitsz.`
-            : 'Elérted a maximális nyitott ticketek számát. Zárj le egyet, hogy újat nyithass.',
+            ? `Már van egy nyitott ticketed: <#${created.openTicket.channel_id}>. Ha az ügy lezárult, zárd le, és nyithatsz újat.`
+            : 'Elérted a nyitott ticketek maximális számát.',
         });
         return;
       }
-
       if (!created) {
-        await interaction.editReply({ content: 'Nem sikerült létrehozni a ticketet. Próbáld újra később.' });
+        await interaction.editReply({ content: 'Nem sikerült létrehozni a ticketet, próbáld újra pár perc múlva.' });
         return;
       }
-
-      await interaction.editReply({
-        content: `Ticket létrehozva: <#${created.channel.id}>`,
-      });
+      await interaction.editReply({ content: `A ticketed elkészült: <#${created.channel.id}>` });
     } catch (error) {
-      console.error('Ticket modal hiba:', error);
+      console.error(`Ticket létrehozása sikertelen: ${error.message}`);
+      const payload = { content: 'Hiba történt a ticket létrehozásakor, próbáld újra pár perc múlva.' };
       if (interaction.deferred || interaction.replied) {
-        await interaction.editReply({
-          content: 'Hiba történt a ticket létrehozásakor. Próbáld újra később.',
-        }).catch(() => {});
+        await interaction.editReply(payload).catch(() => {});
       } else {
-        await interaction.reply({
-          content: 'Hiba történt a ticket létrehozásakor. Próbáld újra később.',
-          flags: MessageFlags.Ephemeral,
-        }).catch(() => {});
+        await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     }
   }
 
-  async createTicketChannel({ guild, requester, category, fields, fieldValues }) {
+  async createTicketChannel({ guild, requester, category, fieldEntries }) {
     try {
-      const subject = getPrimaryTicketValue(category, fieldValues, fields);
-      const details = fields
-        .map((field) => `${field.label}: ${fieldValues[field.key]}`)
-        .join('\n');
-      const parent = this.categoryId
-        ? await this.resolveGuildChannel(guild, this.categoryId)
-        : null;
-      const botMember = guild.members.me
-        ?? await guild.members.fetch(guild.client.user.id).catch(() => null);
+      const primary = fieldEntries.find((entry) => entry.key === category.primaryFieldKey) ?? fieldEntries[0];
+      const parent = this.categoryId ? await this.resolveGuildChannel(guild, this.categoryId) : null;
+      const botId = guild.members.me?.id ?? this.client.user?.id;
+      const memberAccess = [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+      ];
+      const expectedNumber = await peekNextTicketNumber(guild.id).catch(() => null);
 
       const channel = await guild.channels.create({
-        name: `ticket-${requester.username.slice(0, 16).toLowerCase()}`,
+        name: buildChannelName(category, expectedNumber ?? 0, requester.username),
         type: ChannelType.GuildText,
         parent: parent?.type === ChannelType.GuildCategory ? parent.id : undefined,
         permissionOverwrites: [
-          {
-            id: guild.roles.everyone.id,
-            deny: [PermissionFlagsBits.ViewChannel],
-          },
-          ...(botMember ? [{
-            id: botMember.id,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.EmbedLinks,
-              PermissionFlagsBits.AttachFiles,
-            ],
-          }] : []),
-          {
-            id: requester.id,
-            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
-          },
-          ...[...this.supportRoleIds].map((roleId) => ({
-            id: roleId,
-            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
-          })),
+          { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+          ...(botId ? [{ id: botId, allow: [...memberAccess, PermissionFlagsBits.ManageChannels] }] : []),
+          { id: requester.id, allow: memberAccess },
+          ...[...this.supportRoleIds].map((roleId) => ({ id: roleId, allow: memberAccess })),
         ],
       });
 
@@ -684,492 +567,395 @@ class TicketManager {
           userId: requester.id,
           channelId: channel.id,
           category: category.id,
-          subject,
-          metadata: buildTicketMetadata({ requester, category, fields, fieldValues }),
+          subject: primary?.value ?? null,
+          metadata: {
+            requesterTag: requester.tag ?? requester.username ?? null,
+            categoryLabel: category.label,
+            fieldEntries,
+          },
         });
       } catch (error) {
-        if (channel?.deletable) {
-          await channel.delete('Ticket létrehozása meghiúsult (adatbázis hiba)').catch(() => {});
-        }
+        await channel.delete('Ticket létrehozása meghiúsult (adatbázishiba)').catch(() => {});
         throw error;
       }
 
-      // Innentől a csatorna és a DB rekord is létrejött - egy hiba a lenti, kevésbé kritikus
-      // lépésekben (névfrissítés/üdvözlő üzenet/log) nem szabad, hogy a teljes létrehozást
-      // sikertelennek jelezze: a felhasználó ekkor egy valóban létező, de "elárvult" nyitott
-      // ticketet kapna, ami blokkolná az újrapróbálkozást, miközben a bot hibát mutat neki.
-      // Minden lépést külön védünk, és a végén mindig a valós {channel, record} eredményt
-      // adjuk vissza.
-      await this.updateChannelName(channel, record.ticketNumber, requester.username).catch((error) => {
-        console.error(`Ticket csatornanev frissitese sikertelen (ticket #${record.ticketNumber}):`, error);
-      });
-
-      try {
-        await this.sendTicketWelcomeMessage({
-          channel,
-          requester,
-          category,
-          fields,
-          fieldValues,
-          ticketNumber: record.ticketNumber,
-        });
-      } catch (error) {
-        console.error(`Ticket udvozlo uzenet kuldese sikertelen (ticket #${record.ticketNumber}):`, error);
+      // Innentől a csatorna és a rekord is létezik: a további lépések hibája nem teheti sikertelenné a nyitást,
+      // különben a tag egy valóban létező, de általa nem látott ticketet kapna, ami blokkolná az újrapróbálást.
+      if (record.ticketNumber !== expectedNumber) {
+        await channel.setName(buildChannelName(category, record.ticketNumber, requester.username)).catch(() => {});
       }
-
-      try {
-        await this.logTicketEvent('create', {
-          guild,
-          channel,
-          requester,
-          category,
-          subject,
-          details,
-          fields,
-          fieldValues,
-          ticketNumber: record.ticketNumber,
-          createdAt: record.createdAt,
-        });
-      } catch (error) {
-        console.error(`Ticket letrehozas logolasa sikertelen (ticket #${record.ticketNumber}):`, error);
-      }
+      const ticket = {
+        ticket_number: record.ticketNumber,
+        user_id: requester.id,
+        category: category.id,
+        created_at: record.createdAt,
+        claimed_by: null,
+      };
+      await channel.send({
+        components: this.buildTicketCard(ticket, fieldEntries),
+        allowedMentions: { users: [requester.id], roles: [], parse: [] },
+        flags: MessageFlags.IsComponentsV2,
+      }).catch((error) => console.error(`Ticket nyitókártya küldése sikertelen (${formatTicketId(record.ticketNumber)}): ${error.message}`));
+      await this.logTicketOpened({ guild, channel, ticket, category, fieldEntries })
+        .catch((error) => console.error(`Ticket nyitás naplózása sikertelen (${formatTicketId(record.ticketNumber)}): ${error.message}`));
 
       return { channel, record };
     } catch (error) {
-      console.error('Ticket csatorna létrehozási hiba:', error);
+      console.error(`Ticket csatorna létrehozása sikertelen: ${error.message}`);
       return null;
     }
   }
 
-  async updateChannelName(channel, ticketNumber, username) {
-    const suffix = username
-      ? `-${username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6)}`
-      : '';
-    const padded = String(ticketNumber).padStart(4, '0');
-    const targetName = `ticket-${padded}${suffix}`;
+  // A ticket csatornájának nyitókártyája: kategória, szám, nyitó, időpont, kezelő, az űrlap válaszai és a gombok.
+  buildTicketCard(ticket, fieldEntries) {
+    const category = this.categoryMap.get(ticket.category);
+    const openedAt = toUnixSeconds(ticket.created_at);
+    const meta = [
+      formatTicketId(ticket.ticket_number),
+      `<@${ticket.user_id}>`,
+      openedAt ? `<t:${openedAt}:f>` : null,
+    ].filter(Boolean).join(' · ');
 
-    if (channel.name !== targetName) {
-      await channel.setName(targetName).catch(() => {});
+    const container = new ContainerBuilder().setAccentColor(category?.accent ?? PANEL_ACCENT);
+    container.addTextDisplayComponents(text(`## ${category?.emoji ?? '🎫'} ${category?.label ?? 'Ticket'}\n-# ${meta}`));
+    if (ticket.claimed_by) {
+      container.addTextDisplayComponents(text(`✋ Kezeli: <@${ticket.claimed_by}>`));
     }
+    container.addSeparatorComponents(separator());
+    const answered = (fieldEntries ?? []).filter((entry) => entry.value && entry.value !== 'Nincs megadva');
+    container.addTextDisplayComponents(answered.length
+      ? answered.map((entry) => text(`**${entry.label}**\n${quote(entry.value, MAX_CARD_VALUE_LENGTH)}`))
+      : [text('-# Az űrlap nem tartalmazott részleteket.')]);
+    container.addSeparatorComponents(separator());
+    if (category?.hint) container.addTextDisplayComponents(text(`-# ${category.hint}`));
+
+    const buttons = [
+      new ButtonBuilder().setCustomId(CLOSE_ID).setStyle(ButtonStyle.Danger).setLabel('Lezárás').setEmoji('🔒'),
+    ];
+    if (!ticket.claimed_by) {
+      buttons.push(new ButtonBuilder().setCustomId(CLAIM_ID).setStyle(ButtonStyle.Secondary).setLabel('Átveszem').setEmoji('✋'));
+    }
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
+    return [container];
   }
 
-  async sendTicketWelcomeMessage({
-    channel,
-    requester,
-    category,
-    fields,
-    fieldValues,
-    ticketNumber,
-  }) {
-    const welcome = category.welcomeMessage ?? {};
-    const descriptionLines = Array.isArray(welcome.description) && welcome.description.length > 0
-      ? welcome.description
-      : [
-        'Köszönjük, hogy kitöltötted a ticket űrlapot!',
-        'A csapat itt fog reagálni, addig is bátran ossz meg minden kiegészítő információt vagy bizonyítékot.',
-      ];
-
-    const fieldsConfig = Array.isArray(welcome.fields) && welcome.fields.length > 0
-      ? welcome.fields
-      : [
-        { name: 'Összefoglaló', key: category.primaryFieldKey ?? fields[0]?.key ?? 'subject' },
-        { name: 'Kategória', value: category.label },
-      ];
-
-    const embed = new EmbedBuilder()
-      .setColor(0x38bdf8)
-      .setTitle(`${category.emoji ?? '🎫'} ${category.label} • #${String(ticketNumber).padStart(4, '0')}`)
-      .setDescription(descriptionLines.join('\n'))
-      .addFields(
-        ...fieldsConfig.map((field) => ({
-          name: field.name,
-          value: truncate(field.value ?? fieldValues?.[field.key] ?? 'N/A', 1024),
-        })),
-      );
-
-    if (welcome.nextSteps) {
-      embed.addFields({
-        name: 'Következő lépés',
-        value: welcome.nextSteps,
-      });
+  async handleClaim(interaction) {
+    if (!interaction.guild) return;
+    if (!this.isStaff(interaction)) {
+      await interaction.reply({ content: 'A ticketet csak a staff veheti át.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const { guild, channelId, user } = interaction;
+    const result = await claimTicketRecord({ guildId: guild.id, channelId, userId: user.id });
+    const ticket = await getTicketByChannel(guild.id, channelId);
+    if (!result.changes) {
+      const reason = !ticket
+        ? 'Ehhez a csatornához nem tartozik ticket.'
+        : ticket.status !== 'open'
+          ? 'Ez a ticket már lezárult.'
+          : `Ezt a ticketet már <@${ticket.claimed_by}> kezeli.`;
+      await interaction.reply({ content: reason, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      return;
     }
 
-    embed.setTimestamp();
+    const metadata = parseTicketMetadata(ticket.metadata_json);
+    await interaction.update({
+      components: this.buildTicketCard(ticket, metadata?.fieldEntries),
+      allowedMentions: { parse: [] },
+    }).catch(() => {});
+    const staffName = interaction.member?.displayName ?? user.globalName ?? user.username;
+    await interaction.channel?.send({
+      content: `<@${ticket.user_id}>, **${staffName}** átvette az ügyedet, hamarosan válaszol.`,
+      allowedMentions: { users: [ticket.user_id], parse: [] },
+    }).catch(() => {});
+  }
 
-    const closeRow = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId('ticket:delete')
-        .setLabel('Lezárás')
-        .setStyle(ButtonStyle.Danger)
-        .setEmoji('🔒'),
-    );
-
-    await channel.send({
-      content: `<@${requester.id}>`,
-      embeds: [embed],
-      components: [closeRow],
-      allowedMentions: {
-        users: [requester.id],
-        roles: [],
-        parse: [],
-      },
+  async handleCloseRequest(interaction) {
+    const guild = interaction.guild;
+    if (!guild) return;
+    const ticket = await getTicketByChannel(guild.id, interaction.channelId);
+    const isOwner = ticket?.user_id === interaction.user.id;
+    if (!isOwner && !this.isStaff(interaction)) {
+      await interaction.reply({ content: 'Ezt a ticketet csak a nyitója vagy a staff zárhatja le.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    if (ticket && ticket.status !== 'open') {
+      await interaction.reply({ content: 'Ez a ticket már lezárult, a csatorna hamarosan törlődik.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    await interaction.reply({
+      content: 'Biztosan lezárod a ticketet? A csatorna pár másodperc múlva törlődik, a beszélgetés átirata a staffhoz kerül.',
+      components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(CLOSE_CONFIRM_ID).setStyle(ButtonStyle.Danger).setLabel('Lezárás'),
+        new ButtonBuilder().setCustomId(CLOSE_CANCEL_ID).setStyle(ButtonStyle.Secondary).setLabel('Mégse'),
+      )],
+      flags: MessageFlags.Ephemeral,
     });
   }
 
-  async handleDeleteButton(interaction) {
-    const guild = interaction.guild;
-    if (!guild) {
-      await interaction.reply({ content: 'Csak szerveren működik.', flags: MessageFlags.Ephemeral });
+  // A staff indokot is adhat (a naplóba kerül); a nyitó egy kattintással zár.
+  async handleCloseConfirm(interaction) {
+    if (this.isStaff(interaction)) {
+      await interaction.showModal(new ModalBuilder()
+        .setCustomId(CLOSE_MODAL_ID)
+        .setTitle('Ticket lezárása')
+        .addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder()
+          .setCustomId('ticket_close_reason')
+          .setLabel('Indok (nem kötelező)')
+          .setPlaceholder('Pl.: megoldva, a jelentett játékos kitiltva')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(500)
+          .setRequired(false))));
       return;
     }
+    await interaction.update({ content: 'A ticket lezárása folyamatban…', components: [] }).catch(() => {});
+    await this.finishClose(interaction, 'A nyitó lezárta.');
+  }
 
-    const hasSupportRole = interaction.member?.roles?.cache?.some((role) => this.supportRoleIds.has(role.id));
-    const hasAdminPerm = Boolean(
-      interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
-      || interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels),
-    );
-    const ticket = await getTicketByChannel(guild.id, interaction.channelId);
-    const isOwner = ticket ? ticket.user_id === interaction.user.id : false;
-
-    if (!isOwner && !hasSupportRole && !hasAdminPerm) {
-      await interaction.reply({
-        content: 'Ehhez a gombhoz nincs jogosultságod.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
-    if (!interaction.deferred && !interaction.replied) {
+  async handleCloseModal(interaction) {
+    const reason = cleanFieldValue(interaction.fields.getTextInputValue('ticket_close_reason')) || null;
+    if (interaction.isFromMessage?.()) {
+      await interaction.update({ content: 'A ticket lezárása folyamatban…', components: [] }).catch(() => {});
+    } else {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
     }
-
-    if (!ticket) {
-      const channel = interaction.channel;
-      const canDelete = Boolean(channel?.deletable);
-      if (canDelete) {
-        await channel.delete('Ticket törlése (nincs DB rekord)').catch(() => {});
-        await interaction.editReply({ content: 'Ticket lezárva, csatorna törölve.' }).catch(() => {});
-      } else {
-        await interaction.editReply({
-          content: 'Nem találtam ticket rekordot, és nincs jogosultságom törölni a csatornát.',
-        }).catch(() => {});
-      }
-      return;
-    }
-
-    const result = await this.closeTicket({
-      guild,
-      channelId: interaction.channelId,
-      closedBy: interaction.user,
-      reason: 'Törlés gomb megnyomva',
-      suppressChannelNotice: true,
-    });
-
-    if (!result.success && result.code !== 'already_closed') {
-      await interaction.editReply({
-        content: result.message ?? 'Nem találtam ticketet ehhez a csatornához.',
-      });
-      return;
-    }
-
-    const channel = result.channel ?? interaction.channel;
-    const canDelete = Boolean(channel?.deletable);
-    const deleted = Boolean(result.deleted);
-    await interaction.editReply({
-      content: deleted
-        ? 'Ticket lezárva, a csatorna törölve.'
-        : canDelete
-          ? 'Ticket lezárva, csatorna törlése folyamatban.'
-          : 'Ticket lezárva, de nincs jogosultságom törölni a csatornát.',
-    });
+    await this.finishClose(interaction, reason);
   }
 
-  async closeTicket({
-    guild,
-    channelId,
-    closedBy,
-    reason,
-    suppressChannelNotice = false,
-    deleteChannel = true,
-  }) {
-    const ticket = await getTicketByChannel(guild.id, channelId);
-    if (!ticket) {
-      return { success: false, code: 'not_found', message: 'Nem találtam ticketet ehhez a csatornához.', ticket: null };
-    }
-
-    const channel = guild.channels.cache.get(channelId)
-      ?? await guild.channels.fetch(channelId).catch(() => null);
-
-    if (ticket.status !== 'open') {
-      const alreadyResult = {
-        success: false,
-        code: 'already_closed',
-        message: 'Ez a ticket már lezárult.',
-        ticket,
-        channel,
-      };
-      if (deleteChannel && channel?.deletable) {
-        await channel.delete('Ticket törlése (már lezárva)').catch(() => {});
-        return { ...alreadyResult, deleted: true };
-      }
-      return { ...alreadyResult, deleted: false };
-    }
-
-    const updateResult = await closeTicketRecord({
-      guildId: guild.id,
-      channelId,
-      closedBy: closedBy?.id,
+  async finishClose(interaction, reason) {
+    const result = await this.closeTicket({
+      guild: interaction.guild,
+      channelId: interaction.channelId,
+      closedBy: interaction.user,
       reason,
     });
+    if (!result.success && result.code !== 'already_closed') {
+      await interaction.editReply({ content: result.message ?? 'Nem sikerült lezárni a ticketet.' }).catch(() => {});
+    }
+  }
 
+  // --- Lezárás ---
+
+  async closeTicket({ guild, channelId, closedBy, reason = null, deleteDelayMs = CLOSE_DELETE_DELAY_MS }) {
+    const ticket = await getTicketByChannel(guild.id, channelId);
+    const channel = await this.resolveGuildChannel(guild, channelId);
+    if (!ticket) {
+      return { success: false, code: 'not_found', message: 'Ehhez a csatornához nem tartozik ticket.', ticket: null, channel };
+    }
+    if (ticket.status !== 'open') {
+      if (channel?.deletable) await channel.delete('Ticket törlése (már lezárva)').catch(() => {});
+      return { success: false, code: 'already_closed', message: 'Ez a ticket már lezárult.', ticket, channel, deleted: Boolean(channel?.deletable) };
+    }
+
+    const updateResult = await closeTicketRecord({ guildId: guild.id, channelId, closedBy: closedBy?.id, reason });
     if (!updateResult.changes) {
       return { success: false, code: 'already_closed', message: 'Ez a ticket már lezárult.', ticket, channel };
     }
+    const closed = { ...ticket, status: 'closed', closed_at: updateResult.closedAt, closed_by: closedBy?.id ?? null, close_reason: reason };
 
+    const deleteAt = Date.now() + deleteDelayMs;
     if (channel) {
-      await this.lockChannel(channel, ticket.user_id);
-    }
-
-    if (!suppressChannelNotice && channel) {
-      const embed = new EmbedBuilder()
-        .setColor(0xf97316)
-        .setTitle('🔒 Ticket lezárva')
-        .addFields(
-          { name: 'Ticket', value: `#${String(ticket.ticket_number).padStart(4, '0')}` },
-          { name: 'Lezárta', value: closedBy ? `<@${closedBy.id}>` : 'Ismeretlen' },
-          { name: 'Indok', value: reason || 'Nincs megadva.' },
-        )
-        .setTimestamp();
-      await channel.send({ embeds: [embed] }).catch(() => {});
-    }
-
-    // Lezáráskor teljes napló és összegző megy a log csatornába
-    if (channel) {
-      await this.sendTicketTranscript({
-        guild,
-        channel,
-        ticketNumber: ticket.ticket_number,
-        requesterId: ticket.user_id,
-        closedById: closedBy?.id ?? null,
-        ticket,
-        closedAt: updateResult.closedAt,
-      });
-    }
-
-    let deleted = false;
-    if (deleteChannel && channel?.deletable) {
-      await channel.delete('Ticket törlése').catch(() => {});
-      deleted = true;
-    }
-
-    return { success: true, code: 'closed', ticket, channel, deleted };
-  }
-
-  async lockChannel(channel, requesterId) {
-    const overwrites = channel.permissionOverwrites.cache.get(requesterId);
-    if (overwrites) {
-      await channel.permissionOverwrites.edit(requesterId, {
-        SendMessages: false,
-        AttachFiles: false,
+      await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: false, AttachFiles: false }).catch(() => {});
+      const lines = [
+        '### 🔒 Ticket lezárva',
+        closedBy ? `Lezárta: <@${closedBy.id}>` : null,
+        reason ? `Indok: ${truncate(reason, 500)}` : null,
+        `-# A csatorna <t:${Math.ceil(deleteAt / 1000)}:R> törlődik.`,
+      ].filter(Boolean);
+      await channel.send({
+        components: [new ContainerBuilder().setAccentColor(CLOSED_ACCENT).addTextDisplayComponents(text(lines.join('\n')))],
+        allowedMentions: { parse: [] },
+        flags: MessageFlags.IsComponentsV2,
       }).catch(() => {});
+      await this.logTicketClosed({ guild, channel, ticket: closed })
+        .catch((error) => console.error(`Ticket lezárás naplózása sikertelen (${formatTicketId(ticket.ticket_number)}): ${error.message}`));
     }
+
+    if (channel?.deletable) {
+      const wait = Math.max(0, deleteAt - Date.now());
+      setTimeout(() => {
+        channel.delete('Ticket lezárva').catch(() => {});
+      }, wait);
+    }
+    return { success: true, code: 'closed', ticket: closed, channel, deleted: false, deleteAt };
   }
 
   async getCleanTicketState(guild, userId) {
-    if (!guild) {
-      return { openTicket: null, openCount: 0 };
-    }
+    if (!guild) return { openTicket: null, openCount: 0 };
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const [openTicket, openCount] = await Promise.all([
         getOpenTicketByUser(guild.id, userId),
         countOpenTicketsForUser(guild.id, userId),
       ]);
-
-      if (!openTicket || openCount === 0) {
-        return { openTicket: null, openCount: 0 };
-      }
+      if (!openTicket || openCount === 0) return { openTicket: null, openCount: 0 };
 
       const channel = await this.resolveGuildChannel(guild, openTicket.channel_id);
-      if (channel) {
-        return { openTicket, openCount };
-      }
+      if (channel) return { openTicket, openCount };
 
+      // A csatornát kézzel törölték: a rekordot lezárjuk, hogy ne blokkolja az új ticketet.
       await closeTicketRecord({
         guildId: guild.id,
         channelId: openTicket.channel_id,
         closedBy: this.client.user?.id,
-        reason: 'Automatikus lezárás: a ticket csatornája hiányzik (manuális törlés?).',
+        reason: 'Automatikus lezárás: a ticket csatornája hiányzik.',
       }).catch(() => {});
     }
 
-    console.warn(`TicketManager: nem sikerült megtisztítani a nyitott ticketeket ${userId} felhasználóhoz (${guild.id}).`);
+    console.warn(`Ticketrendszer: nem sikerült rendezni ${userId} nyitott ticketjeit (${guild.id}).`);
     return { openTicket: null, openCount: 0 };
   }
 
-  async logTicketEvent(type, payload) {
-    if (!this.logChannelId) return;
+  // --- Napló ---
 
-    if (type !== 'create') {
-      return; // csak nyitáskor logolunk; lezáráskor a transcript megy
+  async resolveLogChannel(guild) {
+    const channel = await this.resolveGuildChannel(guild, this.logChannelId);
+    return channel?.isTextBased?.() ? channel : null;
+  }
+
+  async logTicketOpened({ guild, channel, ticket, category, fieldEntries }) {
+    const logChannel = await this.resolveLogChannel(guild);
+    if (!logChannel) return;
+
+    const openedAt = toUnixSeconds(ticket.created_at);
+    const container = new ContainerBuilder().setAccentColor(category.accent ?? PANEL_ACCENT);
+    container.addTextDisplayComponents(text([
+      `### ${category.emoji} Új ticket · ${formatTicketId(ticket.ticket_number)}`,
+      `${category.label} · <#${channel.id}> · nyitotta <@${ticket.user_id}>`,
+    ].join('\n')));
+    const answered = fieldEntries.filter((entry) => entry.value);
+    if (answered.length) {
+      container.addSeparatorComponents(separator());
+      container.addTextDisplayComponents(answered.map((entry) => text(`**${entry.label}**\n${quote(entry.value, MAX_LOG_VALUE_LENGTH)}`)));
     }
+    if (openedAt) container.addTextDisplayComponents(text(`-# <t:${openedAt}:f>`));
 
-    const guild = payload.guild ?? this.client.guilds.cache.get(payload.guildId);
-    if (!guild) return;
-
-    const logChannel = guild.channels.cache.get(this.logChannelId)
-      ?? await guild.channels.fetch(this.logChannelId).catch(() => null);
-    if (!logChannel?.isTextBased()) return;
-
-    const openedAt = normalizeTimestamp(payload.createdAt) ?? Date.now();
-    const summaryValue = getPrimaryTicketValue(payload.category, payload.fieldValues ?? {}, payload.fields ?? []);
-    const compactDetails = buildTicketDetailSummary(
-      payload.fields ?? [],
-      payload.fieldValues ?? {},
-      payload.category?.primaryFieldKey,
-    );
-    const embed = new EmbedBuilder()
-      .setColor(0x22c55e)
-      .setAuthor({
-        name: 'Counter-Strike 2 Hungary – Ticketnapló',
-        iconURL: guild.iconURL?.({ size: 128 }) ?? undefined,
-      })
-      .setTitle('Ticket megnyitva')
-      .setDescription('Új ügy érkezett a ticket rendszerből.')
-      .addFields(
-        { name: 'Ticket ID', value: formatTicketId(payload.ticketNumber), inline: true },
-        { name: 'Kategória', value: payload.category.label, inline: true },
-        { name: 'Csatorna', value: `<#${payload.channel.id}>`, inline: true },
-        { name: 'Nyitó tag', value: formatTicketUserValue(payload.requester.id), inline: true },
-        { name: 'Nyitás ideje', value: formatTimelineValue(openedAt), inline: true },
-        { name: 'Tárgy', value: truncate(sanitizeTicketFieldValue(summaryValue), 1024), inline: false },
-        { name: 'Űrlap összegzés', value: compactDetails, inline: false },
-      );
-
-    const roleMentions = this.supportRoleIds.size
-      ? [...this.supportRoleIds].map((id) => `<@&${id}>`).join(' ')
-      : null;
-
+    // A staff-rangok pingje a kártya fölött (V2 üzenetben nincs külön szövegmező).
+    const components = [];
+    if (this.supportRoleIds.size) {
+      components.push(text([...this.supportRoleIds].map((id) => `<@&${id}>`).join(' ')));
+    }
+    components.push(container);
     await logChannel.send({
-      content: roleMentions ?? undefined,
-      embeds: [embed],
-      allowedMentions: {
-        parse: [],
-        roles: this.supportRoleIds.size ? [...this.supportRoleIds] : [],
-      },
-    }).catch((error) => {
-      console.error(`Ticket log esemeny kuldese sikertelen (${payload.ticketNumber ?? 'n/a'}):`, error);
+      components,
+      allowedMentions: { parse: [], roles: [...this.supportRoleIds] },
+      flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  async sendTicketTranscript({
-    guild,
-    channel,
-    ticketNumber,
-    requesterId = null,
-    closedById = null,
-    ticket = null,
-    closedAt = null,
-  }) {
-    if (!this.logChannelId || !channel?.isTextBased()) return;
+  async logTicketClosed({ guild, channel, ticket }) {
+    const logChannel = await this.resolveLogChannel(guild);
+    if (!logChannel) return;
 
-    const logChannel = guild.channels.cache.get(this.logChannelId)
-      ?? await guild.channels.fetch(this.logChannelId).catch(() => null);
-    if (!logChannel?.isTextBased()) return;
+    const category = this.categoryMap.get(ticket.category);
+    const transcript = await this.buildTranscript({ channel, ticket, category });
+    const fileName = `ticket-${String(ticket.ticket_number).padStart(4, '0')}.txt`;
+    const openedAt = toUnixSeconds(ticket.created_at);
+    const closedAt = toUnixSeconds(ticket.closed_at);
 
-    const lines = [];
-    const ticketMetadata = parseTicketMetadata(ticket?.metadata_json);
-    const openerName = ticketMetadata?.requesterTag ?? requesterId ?? 'ismeretlen';
-    const openerFields = Array.isArray(ticketMetadata?.fieldEntries)
-      ? ticketMetadata.fieldEntries.filter((entry) => entry?.value && entry.value !== 'Nincs megadva')
-      : [];
-    const openedAt = normalizeTimestamp(ticket?.created_at);
+    const people = [`Nyitotta <@${ticket.user_id}>`];
+    if (ticket.claimed_by) people.push(`kezelte <@${ticket.claimed_by}>`);
+    if (ticket.closed_by) people.push(`lezárta <@${ticket.closed_by}>`);
+    const stats = [
+      `Időtartam: ${formatDuration(Number(ticket.closed_at) - Number(ticket.created_at))}`,
+      `${transcript.messageCount} üzenet`,
+    ];
+    const lines = [
+      `### 🔒 Lezárt ticket · ${formatTicketId(ticket.ticket_number)}`,
+      `${category?.emoji ?? '🎫'} ${category?.label ?? ticket.category} · ${people.join(', ')}`,
+      stats.join(' · '),
+      ticket.close_reason ? `Indok: ${truncate(ticket.close_reason, 500)}` : null,
+      openedAt && closedAt ? `-# Megnyitva <t:${openedAt}:f> · lezárva <t:${closedAt}:f>` : null,
+    ].filter(Boolean);
 
-    if (openerFields.length > 0) {
-      const ts = new Date(openedAt || Date.now()).toISOString();
-      lines.push(`[${ts}] ${openerName}: [Ticket nyitó űrlap]`);
-      for (const field of openerFields) {
-        lines.push(`[${ts}] ${openerName}: ${field.label}: ${field.value}`);
-      }
-      lines.push(`[${ts}] ----`);
-    }
+    const container = new ContainerBuilder().setAccentColor(CLOSED_ACCENT);
+    container.addTextDisplayComponents(text(lines.join('\n')));
+    container.addFileComponents(new FileBuilder().setURL(`attachment://${fileName}`));
+    await logChannel.send({
+      components: [container],
+      files: [new AttachmentBuilder(Buffer.from(transcript.text, 'utf8'), { name: fileName })],
+      allowedMentions: { parse: [] },
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
 
+  // Olvasható átirat: fejléc a ticket adataival, az űrlap válaszai, majd az üzenetek magyar idővel
+  // (dátum csak napváltáskor), a többsoros üzenetek behúzva, a csatolmányok linkjével.
+  async buildTranscript({ channel, ticket, category }) {
+    const messages = [];
     let before;
-    let messageCount = 0;
-    for (let i = 0; i < 10; i += 1) { // max ~1000 üzenet
-      const batch = await channel.messages.fetch({ limit: 100, before }).catch(() => null);
-      if (!batch || batch.size === 0) break;
-      const sorted = [...batch.values()].sort((a, b) => a.createdTimestamp - b.createdTimestamp);
-      for (const msg of sorted) {
-        const ts = new Date(msg.createdTimestamp || Date.now()).toISOString();
-        const author = msg.member?.displayName ?? msg.author?.tag ?? msg.author?.id ?? 'ismeretlen';
-        const content = (msg.content ?? '').replace(/\s+/g, ' ').trim();
-        const attachments = [...msg.attachments.values()].map((a) => a.url);
-        const parts = [];
-        if (content) parts.push(content);
-        if (attachments.length) parts.push(attachments.join(' '));
-        const lineBody = parts.join(' | ') || '(nincs szöveg, csak csatolmány)';
-        lines.push(`[${ts}] ${author}: ${lineBody}`);
-        messageCount += 1;
+    for (let batch = 0; batch < MAX_TRANSCRIPT_BATCHES; batch += 1) {
+      const page = await channel.messages.fetch({ limit: 100, before }).catch(() => null);
+      if (!page?.size) break;
+      messages.push(...page.values());
+      before = page.last()?.id;
+      if (page.size < 100) break;
+    }
+    messages.sort((a, b) => a.createdTimestamp - b.createdTimestamp || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+
+    const metadata = parseTicketMetadata(ticket.metadata_json);
+    const names = new Map();
+    const nameOf = (userId, fallback) => names.get(userId) ?? fallback ?? userId ?? 'ismeretlen';
+    for (const message of messages) {
+      if (message.author) names.set(message.author.id, message.member?.displayName ?? message.author.globalName ?? message.author.username);
+      for (const user of message.mentions?.users?.values?.() ?? []) {
+        if (!names.has(user.id)) names.set(user.id, user.globalName ?? user.username);
       }
-      before = sorted[0]?.id;
-      if (!before) break;
+    }
+    // Az említések az átiratban névvel szerepelnek, nem nyers azonosítóval.
+    const guild = channel.guild;
+    const readable = (content) => content
+      .replace(/<@!?(\d+)>/g, (match, id) => `@${nameOf(id)}`)
+      .replace(/<@&(\d+)>/g, (match, id) => `@${guild?.roles?.cache?.get(id)?.name ?? 'rang'}`)
+      .replace(/<#(\d+)>/g, (match, id) => `#${guild?.channels?.cache?.get(id)?.name ?? 'csatorna'}`);
+
+    const header = [
+      `Ticket ${formatTicketId(ticket.ticket_number)} · ${category?.label ?? ticket.category}`,
+      `Nyitotta:  ${nameOf(ticket.user_id, metadata?.requesterTag)} (${ticket.user_id})`,
+      `Megnyitva: ${formatDateTime(ticket.created_at)}`,
+      `Lezárva:   ${formatDateTime(ticket.closed_at)}${ticket.closed_by ? ` · ${nameOf(ticket.closed_by)}` : ''}`,
+      ticket.claimed_by ? `Kezelte:   ${nameOf(ticket.claimed_by)}` : null,
+      ticket.close_reason ? `Indok:     ${ticket.close_reason}` : null,
+    ].filter(Boolean);
+
+    const body = [];
+    const fieldEntries = (metadata?.fieldEntries ?? []).filter((entry) => entry?.value && entry.value !== 'Nincs megadva');
+    if (fieldEntries.length) {
+      body.push('Űrlap', '');
+      for (const entry of fieldEntries) {
+        body.push(`${entry.label}:`, ...String(entry.value).split('\n').map((line) => `  ${line}`), '');
+      }
+      body.push('─'.repeat(48), '');
     }
 
-    const transcriptText = lines.join('\n') || 'Nincs üzenet a ticketben.';
-    const ticketTag = `ticket-${String(ticketNumber ?? '????').padStart(4, '0')}`;
-    const buffer = Buffer.from(transcriptText, 'utf8');
+    let lastDay = null;
+    let messageCount = 0;
+    for (const message of messages) {
+      // A bot saját üzenetei (kártyák, értesítések) nem részei a beszélgetésnek; a lényegük a fejlécben van.
+      if (message.author?.id === this.client.user?.id) continue;
+      const content = readable((message.content ?? '').trim());
+      const attachments = [...message.attachments.values()].map((attachment) => attachment.url);
+      if (!content && !attachments.length) continue;
 
-    const resolvedClosedAt = normalizeTimestamp(closedAt) ?? Date.now();
-    const durationMs = openedAt ? Math.max(0, resolvedClosedAt - openedAt) : null;
-    const categoryLabel = ticket?.category ? this.categoryMap.get(ticket.category)?.label ?? ticket.category : 'Ismeretlen';
-    const subject = ticket?.subject ?? 'Nincs megadva';
-
-    const summaryEmbed = new EmbedBuilder()
-      .setColor(0xf59e0b)
-      .setAuthor({
-        name: 'Counter-Strike 2 Hungary – Ticketnapló',
-        iconURL: guild.iconURL?.({ size: 128 }) ?? undefined,
-      })
-      .setTitle('Ticket lezárva')
-      .setDescription('A ticket lezárult, a teljes napló külön mellékletben érhető el.')
-      .addFields(
-        { name: 'Ticket ID', value: formatTicketId(ticketNumber), inline: true },
-        { name: 'Kategória', value: categoryLabel, inline: true },
-        { name: 'Üzenetek', value: String(messageCount), inline: true },
-      );
-
-    if (requesterId) {
-      summaryEmbed.addFields({ name: 'Nyitotta', value: formatTicketUserValue(requesterId), inline: true });
+      const day = DATE_FORMATTER.format(new Date(message.createdTimestamp));
+      if (day !== lastDay) {
+        body.push(`— ${day} —`);
+        lastDay = day;
+      }
+      const time = TIME_FORMATTER.format(new Date(message.createdTimestamp));
+      const author = nameOf(message.author?.id, message.author?.username);
+      const [first = '', ...rest] = content.split('\n');
+      body.push(`[${time}] ${author}: ${first}`.trimEnd());
+      for (const line of rest) body.push(`        ${line}`);
+      for (const url of attachments) body.push(`        📎 ${url}`);
+      messageCount += 1;
     }
-    if (closedById) {
-      summaryEmbed.addFields({ name: 'Lezárta', value: formatTicketUserValue(closedById), inline: true });
-    }
-    if (openedAt) {
-      summaryEmbed.addFields({ name: 'Nyitva', value: formatTimelineValue(openedAt), inline: true });
-    }
-    summaryEmbed.addFields({ name: 'Lezárva', value: formatTimelineValue(resolvedClosedAt), inline: true });
-    if (durationMs) {
-      summaryEmbed.addFields({ name: 'Időtartam', value: formatDurationHuman(durationMs), inline: true });
-    }
-    summaryEmbed.addFields({ name: 'Tárgy', value: truncate(sanitizeTicketFieldValue(subject), 1024), inline: false });
+    if (!messageCount) body.push('(A ticketben nem volt üzenet.)');
 
-    await logChannel.send({
-      embeds: [summaryEmbed],
-      allowedMentions: { parse: [] },
-    }).catch((error) => {
-      console.error(`Ticket transcript osszegzo kuldese sikertelen (${formatTicketId(ticketNumber)}):`, error);
-    });
-
-    await logChannel.send({
-      content: `Teljes ticket napló mellékletben • ${formatTicketId(ticketNumber)}`,
-      files: [{ attachment: buffer, name: `SPOILER_${ticketTag}-log.txt` }],
-      allowedMentions: { parse: [] },
-    }).catch((error) => {
-      // Ez a teljes ticket-beszelgetes archivuma - ha ez nem megy ki, a bizonyitek/naplo
-      // csendben, nyom nelkul elveszik. Mindenkeppen logoljuk.
-      console.error(`Ticket transcript melleklet kuldese sikertelen (${formatTicketId(ticketNumber)}):`, error);
-    });
+    return {
+      text: [...header, '═'.repeat(48), '', ...body].join('\n'),
+      messageCount,
+    };
   }
 }
 

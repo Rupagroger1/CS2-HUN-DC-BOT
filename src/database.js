@@ -130,15 +130,111 @@ function currentMysqlLoadSnapshot() {
   };
 }
 
+// Rövid adatbázis-kiesés (pl. a tárhely MySQL-szerverének újraindulása) ne töltse tele a konzolt: a kapcsolati
+// hibákat itt összesítjük. Csak ha a kiesés DB_OUTAGE_WARN_AFTER_MS-nál tovább tart, írunk egy figyelmeztetést,
+// és akkor a helyreállásról is egy sort. A szolgáltatások ilyen hibánál nem írnak (isDatabaseUnavailableError).
+const DB_OUTAGE_WARN_AFTER_MS = 3 * 60 * 1000;
+const DB_OUTAGE_REWARN_MS = 30 * 60 * 1000;
+const DATABASE_UNAVAILABLE_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EPIPE',
+  'PROTOCOL_CONNECTION_LOST',
+  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+  'ER_SERVER_SHUTDOWN',
+  'ER_CON_COUNT_ERROR',
+  'MYSQL_ACQUIRE_TIMEOUT',
+]);
+const databaseOutage = {
+  startedAt: 0,
+  failures: 0,
+  lastError: null,
+  warnedAt: 0,
+};
+
+function isDatabaseUnavailableError(error) {
+  if (DATABASE_UNAVAILABLE_CODES.has(String(error?.code ?? '').trim().toUpperCase())) {
+    return true;
+  }
+  return /connect (?:econnrefused|etimedout)|connection lost|server shutdown|getaddrinfo|ehostunreach|enetunreach/i
+    .test(String(error?.message ?? ''));
+}
+
+function formatOutageDuration(ms) {
+  const minutes = Math.round(ms / 60000);
+  return minutes >= 1 ? `${minutes} perc` : `${Math.max(1, Math.round(ms / 1000))} mp`;
+}
+
+function noteDatabaseUnavailable(error) {
+  if (!isDatabaseUnavailableError(error)) {
+    return;
+  }
+  const now = Date.now();
+  if (!databaseOutage.startedAt) {
+    databaseOutage.startedAt = now;
+    databaseOutage.failures = 0;
+    databaseOutage.warnedAt = 0;
+  }
+  databaseOutage.failures += 1;
+  databaseOutage.lastError = error?.message ?? String(error ?? 'unknown');
+  databaseTelemetry.outage = {
+    active: true,
+    startedAt: new Date(databaseOutage.startedAt).toISOString(),
+    failures: databaseOutage.failures,
+    lastError: databaseOutage.lastError,
+  };
+  const duration = now - databaseOutage.startedAt;
+  if (duration < DB_OUTAGE_WARN_AFTER_MS || (databaseOutage.warnedAt && now - databaseOutage.warnedAt < DB_OUTAGE_REWARN_MS)) {
+    return;
+  }
+  databaseOutage.warnedAt = now;
+  console.warn(
+    `Adatbázis: a MySQL-szerver ${formatOutageDuration(duration)} óta nem érhető el `
+    + `(${databaseOutage.failures} sikertelen művelet, utolsó hiba: ${databaseOutage.lastError}). `
+    + 'A bot tovább próbálkozik, a menthető adatok a memóriában várnak.',
+  );
+}
+
+function noteDatabaseAvailable() {
+  if (!databaseOutage.startedAt) {
+    return;
+  }
+  const endedAt = Date.now();
+  const durationMs = endedAt - databaseOutage.startedAt;
+  if (databaseOutage.warnedAt) {
+    console.log(`Adatbázis: a MySQL-kapcsolat helyreállt (${formatOutageDuration(durationMs)} kiesés után).`);
+  }
+  databaseTelemetry.outagesThisSession = (databaseTelemetry.outagesThisSession ?? 0) + 1;
+  databaseTelemetry.lastOutage = {
+    startedAt: new Date(databaseOutage.startedAt).toISOString(),
+    endedAt: new Date(endedAt).toISOString(),
+    durationMs,
+    failures: databaseOutage.failures,
+    lastError: databaseOutage.lastError,
+  };
+  databaseTelemetry.outage = null;
+  databaseOutage.startedAt = 0;
+  databaseOutage.failures = 0;
+  databaseOutage.lastError = null;
+  databaseOutage.warnedAt = 0;
+}
+
 function markConnectSuccess() {
   databaseTelemetry.lastConnectAt = new Date().toISOString();
   databaseTelemetry.lastConnectErrorAt = null;
   databaseTelemetry.lastConnectError = null;
+  noteDatabaseAvailable();
 }
 
 function markConnectError(error) {
   databaseTelemetry.lastConnectErrorAt = new Date().toISOString();
   databaseTelemetry.lastConnectError = error?.message ?? String(error ?? 'unknown');
+  noteDatabaseUnavailable(error);
 }
 
 function markQuerySuccess(startedAt) {
@@ -149,6 +245,7 @@ function markQuerySuccess(startedAt) {
   databaseTelemetry.lastQueryDurationMs = Math.max(0, now - startedAt);
   databaseTelemetry.lastErrorAt = null;
   databaseTelemetry.lastError = null;
+  noteDatabaseAvailable();
 }
 
 function markQueryError(startedAt, error) {
@@ -158,6 +255,7 @@ function markQueryError(startedAt, error) {
   databaseTelemetry.lastErrorAt = new Date(now).toISOString();
   databaseTelemetry.lastQueryDurationMs = Math.max(0, now - startedAt);
   databaseTelemetry.lastError = error?.message ?? String(error ?? 'unknown');
+  noteDatabaseUnavailable(error);
 }
 
 function syncMysqlQueueTelemetry() {
@@ -1035,6 +1133,24 @@ const SQLITE_SCHEMA_STATEMENTS = [
       updated_at INTEGER NOT NULL
     )
   `,
+  `
+    CREATE TABLE IF NOT EXISTS command_usage (
+      interaction_id TEXT PRIMARY KEY,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      command_name TEXT NOT NULL,
+      subcommand TEXT,
+      used_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_command_usage_guild_used
+    ON command_usage (guild_id, used_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_command_usage_guild_command_used
+    ON command_usage (guild_id, command_name, used_at)
+  `,
 ];
 
 function mysqlEngineSuffix() {
@@ -1351,6 +1467,17 @@ const MYSQL_SCHEMA_STATEMENTS = [
       PRIMARY KEY (discord_id)
     )${mysqlEngineSuffix()}
   `,
+  `
+    CREATE TABLE IF NOT EXISTS command_usage (
+      interaction_id VARCHAR(32) NOT NULL,
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      command_name VARCHAR(64) NOT NULL,
+      subcommand VARCHAR(64) NULL,
+      used_at BIGINT NOT NULL,
+      PRIMARY KEY (interaction_id)
+    )${mysqlEngineSuffix()}
+  `,
 ];
 
 const MYSQL_INDEX_DEFINITIONS = [
@@ -1372,6 +1499,8 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'moderation_cases', name: 'idx_moderation_cases_guild_action_active', definition: '(guild_id, action_type, active, expires_at)' },
   { table: 'moderation_cases', name: 'idx_moderation_cases_guild_user_active_action_expiry', definition: '(guild_id, user_id, active, action_type, expires_at, created_at)' },
   { table: 'moderation_cases', name: 'idx_moderation_cases_guild_active_action_expiry_user', definition: '(guild_id, active, action_type, expires_at, user_id, created_at)' },
+  { table: 'command_usage', name: 'idx_command_usage_guild_used', definition: '(guild_id, used_at)' },
+  { table: 'command_usage', name: 'idx_command_usage_guild_command_used', definition: '(guild_id, command_name, used_at)' },
 ];
 
 function stripIdentifierQuotes(value) {
@@ -2072,6 +2201,12 @@ async function ensureSqliteColumns(dbInstanceRef) {
   if (!ticketColumnNames.has('metadata_json')) {
     await dbInstanceRef.run('ALTER TABLE tickets ADD COLUMN metadata_json TEXT;');
   }
+  if (!ticketColumnNames.has('claimed_by')) {
+    await dbInstanceRef.run('ALTER TABLE tickets ADD COLUMN claimed_by TEXT;');
+  }
+  if (!ticketColumnNames.has('claimed_at')) {
+    await dbInstanceRef.run('ALTER TABLE tickets ADD COLUMN claimed_at INTEGER;');
+  }
 
   const userStatColumns = await dbInstanceRef.all('PRAGMA table_info(user_stats);');
   const userStatColumnNames = new Set(userStatColumns.map((column) => column.name));
@@ -2365,6 +2500,8 @@ async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'temp_voice_configs', 'allow_customization', 'allow_customization TINYINT(1) NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'tickets', 'close_reason', 'close_reason TEXT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'tickets', 'metadata_json', 'metadata_json LONGTEXT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'tickets', 'claimed_by', 'claimed_by VARCHAR(32) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'tickets', 'claimed_at', 'claimed_at BIGINT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'total_messages', 'total_messages BIGINT NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'voice_seconds', 'voice_seconds BIGINT NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'profile_xp', 'profile_xp BIGINT NOT NULL DEFAULT 0');
@@ -2544,6 +2681,7 @@ async function initDatabase() {
 }
 
 module.exports = {
+  isDatabaseUnavailableError,
   deleteJsonState,
   flushDatabase,
   getDatabasePath,

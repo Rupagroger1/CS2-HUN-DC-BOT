@@ -1,889 +1,170 @@
+// A Valve hivatalos CS2-posztjainak figyelése és magyar nyelvű kiküldése a #cs2-frissítések csatornába.
+//
+// Posztfajták (a Steam közösségi bejelentésekből):
+// - "update": nagy frissítés – egy bemutató blogposzt és a vele (5 percen belül) érkező frissítési jegyzet
+//   egy kártyán: bevezető, szakaszok képekkel, majd "Változások".
+// - "patch": önálló frissítési jegyzet ("Counter-Strike 2 Update").
+// - "news": minden más hivatalos poszt (Major, kapszula, Armory, esemény).
+// A párosításhoz a magányos posztot pár percig érleljük, hogy a párja is megjelenhessen.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
+  ChannelType,
+  ContainerBuilder,
+  MessageFlags,
+  OverwriteType,
+  PermissionFlagsBits,
+  Routes,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThreadAutoArchiveDuration,
 } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
-const { translateToHungarianDetailed } = require('./translate');
 const { runWithRetry, parseRetryAfterMs, defaultShouldRetry } = require('./networkRetry');
+const { STAFF_LEVELS, ensureMinimumStaffLevel } = require('./commandAccess');
+const {
+  STEAM_APP_ID,
+  announcementGidFromUrl,
+  blocksPlainText,
+  canonicalPostUrl,
+  communityAnnouncementUrl,
+  countListItems,
+  parseSteamPost,
+} = require('./cs2NewsParser');
+const { applyTranslations, buildSegments, isClaudeConfigured, translatePost } = require('./cs2NewsTranslator');
+const { kindStyle, renderPost } = require('./cs2NewsRenderer');
 
-const STEAM_APP_ID = 730;
 const DEFAULT_NEWS_CHANNEL_ID = '1442123484271607879';
-const DEFAULT_POLL_INTERVAL_MS = 15 * 60 * 1000;
-const NEWS_REQUEST_TIMEOUT_MS = Number.isFinite(Number.parseInt(process.env.CS2_NEWS_REQUEST_TIMEOUT_MS ?? '10000', 10))
-  ? Math.max(1000, Number.parseInt(process.env.CS2_NEWS_REQUEST_TIMEOUT_MS ?? '10000', 10))
-  : 10000;
-const NEWS_REQUEST_MAX_ATTEMPTS = Number.isFinite(Number.parseInt(process.env.CS2_NEWS_REQUEST_MAX_ATTEMPTS ?? '3', 10))
-  ? Math.max(1, Math.min(6, Number.parseInt(process.env.CS2_NEWS_REQUEST_MAX_ATTEMPTS ?? '3', 10)))
-  : 3;
-const NEWS_RETRY_BASE_DELAY_MS = Number.isFinite(Number.parseInt(process.env.CS2_NEWS_RETRY_BASE_DELAY_MS ?? '700', 10))
-  ? Math.max(100, Number.parseInt(process.env.CS2_NEWS_RETRY_BASE_DELAY_MS ?? '700', 10))
-  : 700;
-const NEWS_RETRY_MAX_DELAY_MS = Number.isFinite(Number.parseInt(process.env.CS2_NEWS_RETRY_MAX_DELAY_MS ?? '12000', 10))
-  ? Math.max(500, Number.parseInt(process.env.CS2_NEWS_RETRY_MAX_DELAY_MS ?? '12000', 10))
-  : 12000;
-// A Steam API időnként néhány percre 502-t vagy időtúllépést ad. Egy ilyen kimaradás ártalmatlan,
-// mert az első sikeres lekérés pótolja a kimaradt híreket. Ezért a múló hibát csak akkor írjuk ki,
-// ha egymás után ennyi lekérés bukik el (15 perces lekérésnél ez kb. fél óra kimaradás).
-const NEWS_FAILURE_WARN_THRESHOLD = 3;
-// Tartós kimaradásnál legfeljebb ilyen időközönként ismételjük meg a figyelmeztetést.
+const DEFAULT_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const DEFAULT_NEWS_PING_ROLE_ID = String(process.env.CS2_NEWS_PING_ROLE_ID || '1489337852444541090').trim() || null;
+const CROSSPOST_ENABLED = String(process.env.CS2_NEWS_CROSSPOST ?? 'true').trim().toLowerCase() !== 'false';
+
+function readIntEnv(name, fallback, min, max = Number.MAX_SAFE_INTEGER) {
+  const value = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+}
+
+const NEWS_REQUEST_TIMEOUT_MS = readIntEnv('CS2_NEWS_REQUEST_TIMEOUT_MS', 10_000, 1000);
+const NEWS_REQUEST_MAX_ATTEMPTS = readIntEnv('CS2_NEWS_REQUEST_MAX_ATTEMPTS', 3, 1, 6);
+const NEWS_RETRY_BASE_DELAY_MS = readIntEnv('CS2_NEWS_RETRY_BASE_DELAY_MS', 700, 100);
+const NEWS_RETRY_MAX_DELAY_MS = readIntEnv('CS2_NEWS_RETRY_MAX_DELAY_MS', 12_000, 500);
+const POLL_FETCH_COUNT = readIntEnv('CS2_NEWS_POLL_FETCH_COUNT', 30, 10, 100);
+
+// A Steam API időnként néhány percre 502-t vagy időtúllépést ad. Egy ilyen kimaradás ártalmatlan, mert az
+// első sikeres lekérés pótolja a kimaradt posztokat, ezért csak kb. fél óra folyamatos hiba után szólunk.
+const NEWS_FAILURE_WARN_AFTER_MS = 30 * 60 * 1000;
 const NEWS_FAILURE_REWARN_MS = 3 * 60 * 60 * 1000;
-const MAX_DESCRIPTION_LENGTH = 3800;
+
+// A Valve a blogposztot és a hozzá tartozó jegyzetet legfeljebb ~1,5 perc eltéréssel teszi ki (2025-26: max 83 mp).
+const PAIR_WINDOW_MS = 5 * 60 * 1000;
+// A párja nélküli posztot ennyi ideig érleljük, hogy az esetleges párja is megjelenhessen a Steam API-ban.
+const SETTLE_MS = 6 * 60 * 1000;
+// Ennél régebbi posztot sosem küldünk ki (pl. elveszett állapot vagy hosszú leállás után).
+const MAX_POST_AGE_MS = 48 * 60 * 60 * 1000;
+const MAX_PUBLISH_ATTEMPTS = 3;
+const MAX_PROCESSED_GIDS = 300;
+const MAX_POST_RECORDS = 30;
+const DISCORD_REQUEST_TIMEOUT_MS = 25_000;
+
+const STATE_KEY = 'cs2_news_state';
 const STATE_FILE = path.join(__dirname, '..', '..', 'data', 'cs2NewsState.json');
 const LEGACY_STATE_FILE = path.join(__dirname, '..', 'data', 'cs2NewsState.json');
-const STEAM_CLAN_IMAGE_BASE = 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/clans';
-const DEFAULT_AUTHOR_NAME = 'Counter-Strike 2 Hungary';
-const DEFAULT_AUTHOR_ICON = 'https://cdn.steamstatic.com/steam/apps/730/header.jpg';
-const DEFAULT_FOOTER_TEXT = 'Forrás: Steam';
-const DEFAULT_EMBED_COLOR = 0xf8b400;
-const DEFAULT_FALLBACK_NEWS_HOST = 'https://store.steampowered.com';
-const DEFAULT_NEWS_PING_ROLE_ID = String(process.env.CS2_NEWS_PING_ROLE_ID || '1489337852444541090').trim() || null;
+const BUTTON_PREFIX = 'cs2news:';
+const REVIEW_ACCENT = 0xe67e22;
+
 const OFFICIAL_FEED_NAMES = new Set(['steam_community_announcements']);
 const OFFICIAL_FEED_LABELS = new Set(['community announcements']);
-const OFFICIAL_DIRECT_UPDATE_TITLE_PATTERNS = [
+const DIRECT_UPDATE_TITLE_PATTERNS = [
   /\bcounter-strike 2 update\b/i,
   /\bcounter-strike 2 pre-release update\b/i,
   /\bcs2 workshop update\b/i,
   /\brelease notes\b/i,
   /\bpatch notes\b/i,
 ];
-const REGULAR_UPDATE_PAIR_WINDOW_MS = 10 * 60 * 1000;
-const ANNOUNCEMENT_TYPE_PRESENTATION = {
-  regular: {
-    label: 'Rendszeres frissítés',
-    color: 0xf59e0b,
-    emphasized: true,
-  },
-  small: {
-    label: 'Kisebb frissítés / Frissítésjegyzék',
-    color: 0x4f7cff,
-    emphasized: false,
-  },
-  official: {
-    label: 'Hivatalos CS2 hír / esemény',
-    color: 0x16a34a,
-    emphasized: false,
-  },
-};
-const MAX_TRANSLATED_BODY_LENGTH_BY_TYPE = {
-  small: 3200,
-  regular: 1600,
-  official: 1400,
-};
-const DEFAULT_POLL_FETCH_COUNT = Number.isFinite(Number.parseInt(process.env.CS2_NEWS_POLL_FETCH_COUNT ?? '30', 10))
-  ? Math.max(10, Math.min(80, Number.parseInt(process.env.CS2_NEWS_POLL_FETCH_COUNT ?? '30', 10)))
-  : 30;
-const MAX_TRACKED_GIDS_PER_TIMESTAMP = 25;
-const MAX_RECENT_PUBLISHED_GIDS = 250;
-const MAX_TRANSLATED_LINES_BY_TYPE = {
-  small: 12,
-  regular: 6,
-  official: 5,
-};
-const MAX_TRANSLATED_LINE_LENGTH = 550;
-const MAX_DESCRIPTION_CHUNK_LENGTH = 3800;
-const STATE_KEY = 'cs2_news_state';
-const TRANSLATION_ISSUE_LABELS = {
-  'empty-result': 'üres fordítási eredmény',
-  'unchanged-result': 'a fordítás változatlan maradt',
-  'no-words': 'nem jött vissza értelmezhető szöveg',
-  'too-english': 'a szöveg továbbra is angolos',
-  'english-heavy': 'a szöveg túl sok angol kifejezést tartalmaz',
-  'high-source-overlap': 'a fordítás túl közel maradt a forrásszöveghez',
-  'translation-failed': 'a fordítás nem elég megbízható',
-};
-const ANNOUNCEMENT_TYPE_PRIORITY = {
-  regular: 0,
-  small: 1,
-  official: 2,
+const PATCH_TITLES = [
+  [/pre-release update/i, 'Counter-Strike 2 előzetes frissítés'],
+  [/workshop update/i, 'CS2 Workshop-frissítés'],
+];
+const POST_TYPE_LABELS = {
+  update: 'Nagy frissítés: a bemutató blogposzt és a hozzá tartozó frissítési jegyzet',
+  patch: 'Frissítési jegyzet (patch notes)',
+  news: 'Hivatalos CS2-hír',
 };
 
-function isIgnoredHeading(value) {
-  if (!value) {
-    return false;
-  }
-  const normalized = value
-    .replace(/[\s.:_\-\[\]()]+/g, '')
-    .toUpperCase();
-  return normalized === 'EGYEB' || normalized === 'EGYÉB' || normalized === 'VEGYES';
-}
-
-function resolveSteamAssetUrl(rawValue) {
-  if (rawValue == null) {
-    return null;
-  }
-  return String(rawValue).replace(/\{STEAM_CLAN_IMAGE\}/gi, STEAM_CLAN_IMAGE_BASE);
-}
-
-function sanitizeUrl(rawValue, { fallbackGid = null } = {}) {
-  if (!rawValue && fallbackGid) {
-    return `${DEFAULT_FALLBACK_NEWS_HOST}/news/app/${STEAM_APP_ID}/view/${fallbackGid}`;
-  }
-  if (!rawValue) {
-    return null;
-  }
-
-  try {
-    const url = new URL(rawValue);
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      return url.toString();
-    }
-  } catch (_) {
-    // ignore
-  }
-
-  if (fallbackGid) {
-    return `${DEFAULT_FALLBACK_NEWS_HOST}/news/app/${STEAM_APP_ID}/view/${fallbackGid}`;
-  }
-  return null;
-}
-
-function normalizeNewsText(value) {
+function normalizeText(value) {
   return String(value || '').trim().toLowerCase();
 }
 
 function isOfficialSteamAnnouncement(item) {
-  const feedName = normalizeNewsText(item?.feedname);
-  const feedLabel = normalizeNewsText(item?.feedlabel);
-  const url = normalizeNewsText(item?.url);
-
-  return OFFICIAL_FEED_NAMES.has(feedName)
-    || OFFICIAL_FEED_LABELS.has(feedLabel)
-    || url.includes('/steam_community_announcements/');
-}
-
-function isOfficialCs2UpdateItem(item) {
-  if (!isOfficialSteamAnnouncement(item)) {
-    return false;
-  }
-
-  return true;
+  return OFFICIAL_FEED_NAMES.has(normalizeText(item?.feedname))
+    || OFFICIAL_FEED_LABELS.has(normalizeText(item?.feedlabel))
+    || normalizeText(item?.url).includes('/steam_community_announcements/');
 }
 
 function isDirectUpdateTitle(title) {
-  const text = String(title || '');
-  return OFFICIAL_DIRECT_UPDATE_TITLE_PATTERNS.some((pattern) => pattern.test(text));
+  return DIRECT_UPDATE_TITLE_PATTERNS.some((pattern) => pattern.test(String(title || '')));
 }
 
-function classifyOfficialAnnouncement(item, officialItems = []) {
-  if (isDirectUpdateTitle(item?.title)) {
-    return 'small';
-  }
-
-  const hasNearbyDirectUpdate = officialItems.some((candidate) => (
-    candidate?.gid !== item?.gid
-    && isDirectUpdateTitle(candidate?.title)
-    && Math.abs(Number(candidate?.date ?? 0) - Number(item?.date ?? 0)) <= REGULAR_UPDATE_PAIR_WINDOW_MS
-  ));
-
-  if (hasNearbyDirectUpdate) {
-    return 'regular';
-  }
-
-  return 'official';
-}
-
-function getAnnouncementPresentation(announcementType) {
-  return ANNOUNCEMENT_TYPE_PRESENTATION[announcementType] ?? ANNOUNCEMENT_TYPE_PRESENTATION.official;
-}
-
-function getExcerptLimitForAnnouncementType(announcementType) {
-  return MAX_TRANSLATED_BODY_LENGTH_BY_TYPE[announcementType] ?? MAX_TRANSLATED_BODY_LENGTH_BY_TYPE.official;
-}
-
-function getMaxLinesForAnnouncementType(announcementType) {
-  return MAX_TRANSLATED_LINES_BY_TYPE[announcementType] ?? MAX_TRANSLATED_LINES_BY_TYPE.official;
-}
-
-function describeTranslationIssue(reason) {
-  return TRANSLATION_ISSUE_LABELS[reason] ?? reason ?? 'ismeretlen ok';
-}
-
-function normalizeTrackedGids(rawGids, fallbackGid = null) {
-  const values = Array.isArray(rawGids) ? rawGids : [];
-  const normalized = values
-    .map((value) => String(value ?? '').trim())
-    .filter(Boolean);
-
-  if (fallbackGid != null) {
-    const fallback = String(fallbackGid).trim();
-    if (fallback) {
-      normalized.push(fallback);
-    }
-  }
-
-  return [...new Set(normalized)].slice(-MAX_TRACKED_GIDS_PER_TIMESTAMP);
-}
-
-function normalizeRecentPublishedGids(rawGids) {
-  const values = Array.isArray(rawGids) ? rawGids : [];
-  return [...new Set(
-    values
-      .map((value) => String(value ?? '').trim())
-      .filter(Boolean),
-  )].slice(-MAX_RECENT_PUBLISHED_GIDS);
-}
-
-function getAnnouncementPriority(announcementType) {
-  return ANNOUNCEMENT_TYPE_PRIORITY[String(announcementType || 'official')] ?? ANNOUNCEMENT_TYPE_PRIORITY.official;
-}
-
-function shouldPublishAnnouncementType(announcementType) {
-  return String(announcementType || '') === 'regular';
-}
-
-function isStructuralOnlyBlock(block) {
-  const stripped = String(block || '')
-    .replace(/\[(?:\/?(?:p|list|carousel|h[1-6])|\/\*|\*)]/gi, '')
-    .replace(/<\/?(?:p|ul|ol|li|h[1-6])[^>]*>/gi, '')
-    .trim();
-  return !stripped;
-}
-
-function splitRawContentBlocks(content) {
-  const normalized = String(content || '')
-    .replace(/\r\n/g, '\n')
-    .replace(/(\[\/p]|\[\/h[1-6]]|\[\/\*]|<\/p>|<\/h[1-6]>|<\/li>)/gi, '$1\n\n')
-    .replace(/(\[\*]|<h[1-6][^>]*>|<p[^>]*>|<li[^>]*>)/gi, '\n\n$1')
-    .replace(/\n{3,}/g, '\n\n');
-
-  return normalized
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter((block) => block && !isStructuralOnlyBlock(block));
-}
-
-function parseTagAttributes(rawAttributes) {
-  const attributes = {};
-  const pattern = /([a-zA-Z0-9:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  let match = pattern.exec(String(rawAttributes || ''));
-  while (match) {
-    const key = String(match[1] || '').trim().toLowerCase();
-    const value = match[2] ?? match[3] ?? '';
-    if (key) {
-      attributes[key] = value;
-    }
-    match = pattern.exec(String(rawAttributes || ''));
-  }
-  return attributes;
-}
-
-function extractYoutubeId(value) {
-  const rawValue = String(value || '').trim();
-  if (!rawValue) {
-    return null;
-  }
-
-  const directMatch = rawValue.match(/^[a-zA-Z0-9_-]{6,}$/);
-  if (directMatch) {
-    return directMatch[0];
-  }
-
-  const patterns = [
-    /youtube\.com\/watch\?v=([a-zA-Z0-9_-]{6,})/i,
-    /youtube\.com\/embed\/([a-zA-Z0-9_-]{6,})/i,
-    /youtube-nocookie\.com\/embed\/([a-zA-Z0-9_-]{6,})/i,
-    /youtu\.be\/([a-zA-Z0-9_-]{6,})/i,
-  ];
-
-  for (const pattern of patterns) {
-    const match = rawValue.match(pattern);
-    if (match?.[1]) {
-      return match[1];
-    }
-  }
-
-  return null;
-}
-
-function isDirectDiscordVideoUrl(value) {
-  return /\.(mp4|webm|mov)(?:$|[?#])/i.test(String(value || '').trim());
-}
-
-function createImageMedia(url, index) {
-  const imageUrl = resolveSteamAssetUrl(url);
-  if (!imageUrl) {
-    return null;
-  }
-  return {
-    kind: 'image',
-    index,
-    imageUrl,
-    videoUrl: null,
-    directVideoUrl: null,
-    directSendable: false,
-  };
-}
-
-function createVideoMedia({ index, posterUrl = null, videoUrl = null, directVideoUrl = null }) {
-  const resolvedPosterUrl = resolveSteamAssetUrl(posterUrl);
-  const resolvedVideoUrl = resolveSteamAssetUrl(videoUrl);
-  const resolvedDirectVideoUrl = resolveSteamAssetUrl(directVideoUrl || videoUrl);
-  const directSendable = isDirectDiscordVideoUrl(resolvedDirectVideoUrl);
-
-  return {
-    kind: 'video',
-    index,
-    imageUrl: resolvedPosterUrl || null,
-    videoUrl: resolvedVideoUrl || resolvedDirectVideoUrl || null,
-    directVideoUrl: directSendable ? resolvedDirectVideoUrl : null,
-    directSendable,
-  };
-}
-
-function createYoutubeMedia({ index, youtubeId = null, fallbackUrl = null }) {
-  const resolvedYoutubeId = extractYoutubeId(youtubeId || fallbackUrl);
-  const watchUrl = resolvedYoutubeId
-    ? `https://www.youtube.com/watch?v=${resolvedYoutubeId}`
-    : resolveSteamAssetUrl(fallbackUrl);
-  const thumbnailUrl = resolvedYoutubeId
-    ? `https://i.ytimg.com/vi/${resolvedYoutubeId}/hqdefault.jpg`
-    : null;
-
-  if (!watchUrl) {
-    return null;
-  }
-
-  return {
-    kind: 'video',
-    index,
-    imageUrl: thumbnailUrl,
-    videoUrl: watchUrl,
-    directVideoUrl: null,
-    directSendable: false,
-  };
-}
-
-function resolveFirstMediaFromBlock(block) {
-  const rawBlock = String(block || '');
-  if (!rawBlock) {
-    return null;
-  }
-
-  const videoMatch = /\[video([^\]]*)]/i.exec(rawBlock);
-  const imageMatch = /\[img\](.*?)\[\/img]/i.exec(rawBlock);
-  const previewYoutubeMatch = /\[previewyoutube=([^;\]]+)(?:;[^\]]*)?]/i.exec(rawBlock);
-  const bbYoutubeMatch = /\[youtube](.*?)\[\/youtube]/i.exec(rawBlock);
-  const htmlVideoMatch = /<video([^>]*)>([\s\S]*?)<\/video>/i.exec(rawBlock);
-  const htmlImageMatch = /<img[^>]*src="([^"]+)"[^>]*>/i.exec(rawBlock);
-  const iframeMatch = /<iframe([^>]*)>([\s\S]*?)<\/iframe>/i.exec(rawBlock);
-
-  const candidates = [];
-
-  if (videoMatch) {
-    const attrs = parseTagAttributes(videoMatch[1]);
-    const media = createVideoMedia({
-      index: rawBlock.indexOf(videoMatch[0]),
-      posterUrl: attrs.poster,
-      videoUrl: attrs.mp4 || attrs.webm || null,
-      directVideoUrl: attrs.mp4 || attrs.webm || null,
+async function fetchSteamWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), NEWS_REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      ...options,
+      headers: { 'User-Agent': 'CS2-HUN-DC-BOT/1.0', ...(options.headers ?? {}) },
+      signal: controller.signal,
     });
-    if (media) {
-      candidates.push(media);
-    }
+  } finally {
+    clearTimeout(timeout);
   }
-
-  if (imageMatch) {
-    const media = createImageMedia(imageMatch[1], rawBlock.indexOf(imageMatch[0]));
-    if (media) {
-      candidates.push(media);
-    }
-  }
-
-  if (previewYoutubeMatch) {
-    const media = createYoutubeMedia({
-      index: rawBlock.indexOf(previewYoutubeMatch[0]),
-      youtubeId: previewYoutubeMatch[1],
-    });
-    if (media) {
-      candidates.push(media);
-    }
-  }
-
-  if (bbYoutubeMatch) {
-    const media = createYoutubeMedia({
-      index: rawBlock.indexOf(bbYoutubeMatch[0]),
-      fallbackUrl: bbYoutubeMatch[1],
-    });
-    if (media) {
-      candidates.push(media);
-    }
-  }
-
-  if (htmlVideoMatch) {
-    const videoAttrs = parseTagAttributes(htmlVideoMatch[1]);
-    const sourceMatch = /<source([^>]*)>/i.exec(htmlVideoMatch[2] || '');
-    const sourceAttrs = sourceMatch ? parseTagAttributes(sourceMatch[1]) : {};
-    const media = createVideoMedia({
-      index: rawBlock.indexOf(htmlVideoMatch[0]),
-      posterUrl: videoAttrs.poster,
-      videoUrl: videoAttrs.src || sourceAttrs.src || null,
-      directVideoUrl: videoAttrs.src || sourceAttrs.src || null,
-    });
-    if (media) {
-      candidates.push(media);
-    }
-  }
-
-  if (htmlImageMatch) {
-    const media = createImageMedia(htmlImageMatch[1], rawBlock.indexOf(htmlImageMatch[0]));
-    if (media) {
-      candidates.push(media);
-    }
-  }
-
-  if (iframeMatch) {
-    const iframeAttrs = parseTagAttributes(iframeMatch[1]);
-    const media = createYoutubeMedia({
-      index: rawBlock.indexOf(iframeMatch[0]),
-      fallbackUrl: iframeAttrs.src,
-    }) || createVideoMedia({
-      index: rawBlock.indexOf(iframeMatch[0]),
-      videoUrl: iframeAttrs.src,
-      directVideoUrl: null,
-    });
-    if (media) {
-      candidates.push(media);
-    }
-  }
-
-  if (candidates.length > 0) {
-    candidates.sort((left, right) => left.index - right.index);
-    return candidates[0];
-  }
-  return null;
 }
 
-function extractSectionTitleFromBlock(block) {
-  const rawBlock = String(block || '').trim();
-  if (!rawBlock) {
-    return null;
-  }
-
-  const htmlHeadingMatch = rawBlock.match(/^\s*<h([1-6])[^>]*>([\s\S]*?)<\/h\1>\s*/i);
-  if (htmlHeadingMatch) {
-    const title = cleanSteamMarkup(htmlHeadingMatch[2])
-      .replace(/\n+/g, ' ')
-      .trim();
-    return title || null;
-  }
-
-  const bbCodeHeadingMatch = rawBlock.match(/^\s*\[(h[1-6])\]([\s\S]*?)\[\/\1\]\s*/i);
-  if (bbCodeHeadingMatch) {
-    const title = cleanSteamMarkup(bbCodeHeadingMatch[2])
-      .replace(/\n+/g, ' ')
-      .trim();
-    return title || null;
-  }
-
-  const lines = rawBlock.split('\n').map((line) => line.trim()).filter(Boolean);
-  const firstLine = lines[0] ?? '';
-  if (isBracketHeadingLine(firstLine)) {
-    const rawHeading = firstLine.slice(1, -1).trim();
-    if (!rawHeading || isStructuralTagName(rawHeading)) {
+// A poszt saját linkjének átirányításait követi (legfeljebb 3 lépés), amíg a bejelentés oldalához nem ér.
+async function followToAnnouncementGid(url) {
+  let next = url;
+  for (let hop = 0; next && hop < 3; hop += 1) {
+    const announcementGid = announcementGidFromUrl(next);
+    if (announcementGid) {
+      return announcementGid;
+    }
+    try {
+      const response = await fetchSteamWithTimeout(next, { redirect: 'manual' });
+      await response.body?.cancel?.().catch(() => {});
+      const location = response.headers.get('location');
+      next = location ? new URL(location, next).toString() : null;
+    } catch {
       return null;
     }
-    return rawHeading || null;
   }
-
-  return null;
+  return announcementGidFromUrl(next);
 }
 
-function removeLeadingSectionTitleFromBlock(block) {
-  let output = String(block || '');
-  output = output.replace(/^\s*<h([1-6])[^>]*>[\s\S]*?<\/h\1>\s*/i, '');
-  output = output.replace(/^\s*\[(h[1-6])\][\s\S]*?\[\/\1\]\s*/i, '');
-
-  const lines = output.split('\n');
-  const firstNonEmptyIndex = lines.findIndex((line) => line.trim());
-  if (firstNonEmptyIndex >= 0 && isBracketHeadingLine(lines[firstNonEmptyIndex].trim())) {
-    const rawHeading = lines[firstNonEmptyIndex].trim().slice(1, -1).trim();
-    if (rawHeading && !isStructuralTagName(rawHeading)) {
-      lines.splice(firstNonEmptyIndex, 1);
-      output = lines.join('\n');
+// A bejelentéshez tartozó esemény azonosítója a store esemény-API-jából (ugyanezt hívja a hírnézet is).
+async function fetchEventGid(announcementGid) {
+  try {
+    const response = await fetchSteamWithTimeout(
+      `https://store.steampowered.com/events/ajaxgetpartnerevent?appid=${STEAM_APP_ID}&announcement_gid=${announcementGid}`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!response.ok) {
+      await response.body?.cancel?.().catch(() => {});
+      return null;
     }
+    const json = await response.json();
+    const eventGid = String(json?.event?.gid ?? '');
+    const matches = String(json?.event?.announcement_body?.gid ?? '') === announcementGid;
+    return json?.success === 1 && matches && /^\d{6,25}$/.test(eventGid) ? eventGid : null;
+  } catch {
+    return null;
   }
-
-  return output.trim();
 }
 
-function extractMedia(content) {
-  if (!content) {
-    return {};
-  }
-
-  const normalizedContent = String(content || '').replace(/\r\n/g, '\n');
-  const blocks = splitRawContentBlocks(normalizedContent);
-  const mediaItems = blocks
-    .map((block) => resolveFirstMediaFromBlock(block))
-    .filter(Boolean);
-  const firstMedia = mediaItems[0] || null;
-  const images = mediaItems
-    .map((media) => media.imageUrl)
-    .filter(Boolean);
-
-  return {
-    imageUrl: firstMedia?.imageUrl || null,
-    videoUrl: firstMedia?.videoUrl || null,
-    directVideoUrl: firstMedia?.directVideoUrl || null,
-    directSendable: Boolean(firstMedia?.directSendable),
-    images,
-    mediaItems,
-  };
-}
-
-function buildContentFlowBlocks(content) {
-  const blocks = splitRawContentBlocks(content);
-  if (!blocks.length) {
-    return [];
-  }
-
-  const flowBlocks = [];
-  let pendingTitle = null;
-
-  const pushTextItems = (items, title = null) => {
-    if (!Array.isArray(items) || items.length === 0) {
-      return;
-    }
-
-    const lastBlock = flowBlocks[flowBlocks.length - 1];
-    if (lastBlock && lastBlock.kind === 'text' && !title && !lastBlock.media) {
-      lastBlock.items.push(...items);
-      return;
-    }
-
-    flowBlocks.push({
-      kind: 'text',
-      title: title || null,
-      items: [...items],
-      media: null,
-    });
-  };
-
-  const pushMediaBlock = (media, title = null) => {
-    if (!media) {
-      return;
-    }
-    flowBlocks.push({
-      kind: 'media',
-      title: title || null,
-      items: [],
-      media,
-    });
-  };
-
-  for (const block of blocks) {
-    const sectionTitle = extractSectionTitleFromBlock(block);
-    const contentWithoutTitle = removeLeadingSectionTitleFromBlock(block);
-    const items = parseStructuredLines(cleanSteamMarkup(contentWithoutTitle));
-    const media = resolveFirstMediaFromBlock(block);
-    if (sectionTitle) {
-      if (pendingTitle) {
-        flowBlocks.push({
-          kind: 'text',
-          title: pendingTitle,
-          items: [],
-          media: null,
-        });
-      }
-      pendingTitle = sectionTitle;
-    }
-
-    if (items.length > 0) {
-      if (media) {
-        flowBlocks.push({
-          kind: 'text',
-          title: pendingTitle || null,
-          items: [...items],
-          media,
-        });
-      } else {
-        pushTextItems(items, pendingTitle);
-      }
-      pendingTitle = null;
-    } else if (media) {
-      const lastBlock = flowBlocks[flowBlocks.length - 1];
-      if (lastBlock && lastBlock.kind === 'text' && !lastBlock.media) {
-        lastBlock.media = media;
-      } else {
-        pushMediaBlock(media, pendingTitle);
-      }
-      pendingTitle = null;
-    }
-  }
-
-  if (pendingTitle) {
-    flowBlocks.push({
-      kind: 'text',
-      title: pendingTitle,
-      items: [],
-      media: null,
-    });
-  }
-
-  return flowBlocks;
-}
-
-function isBracketHeadingLine(value) {
-  return /^\[\s*[^\]]+?\s*]$/.test(String(value || '').trim());
-}
-
-function isStructuralTagName(value) {
-  const normalized = String(value || '').trim().toLowerCase();
-  return [
-    'p',
-    '/p',
-    'list',
-    '/list',
-    'carousel',
-    '/carousel',
-    '*',
-    '/*',
-    'img',
-    '/img',
-    'video',
-    '/video',
-    'youtube',
-    '/youtube',
-    'previewyoutube',
-    '/previewyoutube',
-  ].includes(normalized);
-}
-
-function parseStructuredLines(text) {
-  if (!text) {
-    return [];
-  }
-
-  const items = [];
-  const lines = String(text)
-    .split('\n')
-    .map((line) => line.trim());
-
-  for (const line of lines) {
-    if (!line) {
-      continue;
-    }
-
-    if (isBracketHeadingLine(line)) {
-      const heading = line.trim();
-      const rawHeading = heading.slice(1, -1).trim();
-      if (!rawHeading || isIgnoredHeading(rawHeading) || isStructuralTagName(rawHeading)) {
-        continue;
-      }
-      items.push({ type: 'heading', text: heading });
-      continue;
-    }
-
-    if (/^[.\-\*\u2022]\s+/.test(line)) {
-      const bullet = line.replace(/^[.\-\*\u2022]+\s+/, '').trim();
-      if (bullet) {
-        items.push({ type: 'bullet', text: bullet });
-      }
-      continue;
-    }
-
-    const lastItem = items[items.length - 1];
-    if (lastItem?.type === 'paragraph') {
-      lastItem.text = `${lastItem.text} ${line}`.trim();
-    } else {
-      items.push({ type: 'paragraph', text: line });
-    }
-  }
-
-  return items;
-}
-
-function limitStructuredLines(items, announcementType) {
-  const maxLines = getMaxLinesForAnnouncementType(announcementType);
-  const limited = [];
-  let consumedLines = 0;
-  let truncated = false;
-
-  for (const item of items) {
-    if (item.type === 'heading') {
-      limited.push(item);
-      continue;
-    }
-
-    if (consumedLines >= maxLines) {
-      truncated = true;
-      break;
-    }
-
-    const text = String(item.text || '').trim();
-    if (!text) {
-      continue;
-    }
-
-    const normalizedText = text.length > MAX_TRANSLATED_LINE_LENGTH
-      ? `${text.slice(0, MAX_TRANSLATED_LINE_LENGTH - 1).trimEnd()}…`
-      : text;
-
-    limited.push({
-      ...item,
-      text: normalizedText,
-    });
-    consumedLines += 1;
-  }
-
-  if (!truncated) {
-    const originalContentItems = items.filter((item) => item.type !== 'heading').length;
-    truncated = originalContentItems > consumedLines;
-  }
-
-  return {
-    items: limited,
-    truncated,
-  };
-}
-
-function mergeRenderableBlocks(blocks) {
-  const merged = [];
-
-  for (const block of Array.isArray(blocks) ? blocks : []) {
-    if (!block) {
-      continue;
-    }
-
-    const normalizedBlock = {
-      kind: block.kind || 'text',
-      title: block.title ?? null,
-      description: String(block.description || '').trim(),
-      media: block.media || null,
-    };
-
-    const current = merged[merged.length - 1];
-    if (!current) {
-      merged.push(normalizedBlock);
-      continue;
-    }
-
-    const hasNewSectionTitle = Boolean(normalizedBlock.title);
-    const canAttachMediaToCurrent = !hasNewSectionTitle && normalizedBlock.media && !current.media;
-    const canAppendDescriptionToCurrent = !hasNewSectionTitle && normalizedBlock.description;
-
-    if (canAppendDescriptionToCurrent || canAttachMediaToCurrent) {
-      if (canAppendDescriptionToCurrent) {
-        current.description = current.description
-          ? `${current.description}\n\n${normalizedBlock.description}`
-          : normalizedBlock.description;
-      }
-      if (canAttachMediaToCurrent) {
-        current.media = normalizedBlock.media;
-      } else if (normalizedBlock.media && current.media) {
-        merged.push(normalizedBlock);
-      }
-      continue;
-    }
-
-    merged.push(normalizedBlock);
-  }
-
-  return merged.filter((block) => block.title || block.description || block.media);
-}
-
-function isStandaloneHeadingText(value) {
-  const text = String(value || '').trim();
-  if (!text || text.length > 80) {
-    return false;
-  }
-  if (/[.!?]/.test(text)) {
-    return false;
-  }
-  return true;
-}
-
-function stripDiacritics(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '');
-}
-
-function normalizeDisplayComparisonText(value) {
-  return stripDiacritics(value)
-    .toLowerCase()
-    .replace(/\bfrissitesek\b/g, 'frissites')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function isRedundantTitle(title, authorName) {
-  const normalizedTitle = normalizeDisplayComparisonText(title);
-  const normalizedAuthor = normalizeDisplayComparisonText(authorName);
-
-  if (!normalizedTitle) {
-    return true;
-  }
-
-  if (!normalizedAuthor) {
-    return false;
-  }
-
-  return normalizedTitle === normalizedAuthor
-    || normalizedAuthor.includes(normalizedTitle)
-    || normalizedTitle.includes(normalizedAuthor);
-}
-
-function cleanSteamMarkup(text) {
-  if (!text) {
-    return '';
-  }
-
-  let output = text;
-  output = output.replace(/\r\n/g, '\n');
-  output = output.replace(/<br\s*\/?>/gi, '\n');
-  output = output.replace(/<\/p>/gi, '\n\n');
-  output = output.replace(/<p[^>]*>/gi, '');
-  output = output.replace(/<\/li>/gi, '\n');
-  output = output.replace(/<li[^>]*>/gi, '• ');
-  output = output.replace(/<\/?(ul|ol)[^>]*>/gi, '');
-  output = output.replace(/<img[^>]*>/gi, '');
-  output = output.replace(/<video[\s\S]*?<\/video>/gi, '');
-  output = output.replace(/<iframe[\s\S]*?<\/iframe>/gi, '');
-  output = output.replace(/<source[^>]*>/gi, '');
-  output = output.replace(/\[\/?(b|i|list|u|h\d|\/li|code|quote)\]/gi, '');
-  output = output.replace(/\[\/?p]/gi, '\n\n');
-  output = output.replace(/\[img\].*?\[\/img]/gi, '');
-  output = output.replace(/\[\/?list\]/gi, '');
-  output = output.replace(/\[\/?carousel\]/gi, '\n');
-  // [*] -> bullet character
-  output = output.replace(/\[\*\]/g, '• ');
-  output = output.replace(/\[video[^\]]*](.*?)\[\/video]/gsi, '');
-  output = output.replace(/\[previewyoutube=[^\]]*](.*?)\[\/previewyoutube]/gsi, '');
-  output = output.replace(/\[youtube](.*?)\[\/youtube]/gsi, '');
-  output = resolveSteamAssetUrl(output);
-  output = output.replace(/\[url=(.+?)](.*?)\[\/url]/gi, (_, url, label) => {
-    if (!url) {
-      return label;
-    }
-    return `${label} (${url})`;
-  });
-  output = output.replace(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, url, label) => {
-    if (!url) {
-      return label;
-    }
-    return `${label} (${url})`;
-  });
-  output = output.replace(/\[\/?url]/gi, '');
-  output = output.replace(/<\/?h[1-6][^>]*>/gi, '');
-  output = output.replace(/\[\/]/g, '');
-  output = output.replace(/\[\/\*]/g, '');
-  output = output.replace(/<[^>]+>/g, '');
-  output = output.replace(/\\+/g, '');
-  // Távolítsuk el a sima URL-eket
-  output = output.replace(/https?:\/\/\S+/gi, '');
-  output = output.replace(/\n{3,}/g, '\n\n');
-  return output.trim();
-}
-
-async function ensureDirectory(filePath) {
-  const dir = path.dirname(filePath);
-  await fs.mkdir(dir, { recursive: true });
+function patchTitleFor(title) {
+  return PATCH_TITLES.find(([pattern]) => pattern.test(String(title || '')))?.[1] ?? 'Counter-Strike 2 frissítés';
 }
 
 function isTransientNewsFetchError(error) {
@@ -894,12 +175,47 @@ function isTransientNewsFetchError(error) {
   if (error?.code === 'STEAM_NEWS_TIMEOUT') {
     return true;
   }
-  // Hálózati hibák (pl. "fetch failed" ECONNRESET vagy DNS okkal): ezek is múló hibák,
-  // korábban mégsem próbáltuk újra őket.
   if (error?.name === 'TypeError' && /fetch failed/i.test(String(error?.message ?? ''))) {
     return true;
   }
   return defaultShouldRetry(error);
+}
+
+// A posztokból kiküldendő csoportok: blogposzt + 5 percen belüli jegyzet párban, a többi önállóan.
+function buildPostGroups(items) {
+  const sorted = [...items].sort((a, b) => a.date - b.date);
+  const notes = sorted.filter((item) => isDirectUpdateTitle(item.title));
+  const others = sorted.filter((item) => !isDirectUpdateTitle(item.title));
+  const pairedNotes = new Set();
+  const groups = [];
+
+  for (const item of others) {
+    const partner = notes
+      .filter((candidate) => !pairedNotes.has(candidate.gid) && Math.abs(candidate.date - item.date) <= PAIR_WINDOW_MS)
+      .sort((a, b) => Math.abs(a.date - item.date) - Math.abs(b.date - item.date))[0];
+    if (partner) {
+      pairedNotes.add(partner.gid);
+    }
+    groups.push({ kind: partner ? 'update' : 'news', primary: item, notes: partner ?? null });
+  }
+  for (const item of notes) {
+    if (!pairedNotes.has(item.gid)) {
+      groups.push({ kind: 'patch', primary: item, notes: null });
+    }
+  }
+
+  return groups
+    .map((group) => ({
+      ...group,
+      key: group.primary.gid,
+      gids: [group.primary.gid, group.notes?.gid].filter(Boolean),
+      date: Math.max(group.primary.date, group.notes?.date ?? 0),
+    }))
+    .sort((a, b) => a.date - b.date);
+}
+
+function sendBoundedRequest(client, method, route, options = {}) {
+  return client.rest[method](route, { ...options, signal: AbortSignal.timeout(DISCORD_REQUEST_TIMEOUT_MS) });
 }
 
 class Cs2NewsService {
@@ -913,26 +229,21 @@ class Cs2NewsService {
     this.statePath = options.statePath || STATE_FILE;
     this.legacyStatePath = options.legacyStatePath || LEGACY_STATE_FILE;
     this.stateKey = options.stateKey || STATE_KEY;
-    this.preferDatabaseState = options.preferDatabaseState !== false;
     this.persistStateToDisk = options.persistStateToDisk === true;
-    this.authorName = (options.authorName || DEFAULT_AUTHOR_NAME).trim();
-    this.authorIcon = options.authorIcon || DEFAULT_AUTHOR_ICON;
-    this.footerText = (options.footerText || DEFAULT_FOOTER_TEXT).trim();
-    this.embedColor = Number.isFinite(options.embedColor)
-      ? options.embedColor
-      : DEFAULT_EMBED_COLOR;
     this.newsPingRoleId = options.newsPingRoleId ?? DEFAULT_NEWS_PING_ROLE_ID;
-    this.pollFetchCount = Number.isFinite(options.pollFetchCount)
-      ? Math.max(10, Math.min(80, Number(options.pollFetchCount)))
-      : DEFAULT_POLL_FETCH_COUNT;
+    this.crosspostEnabled = options.crosspost ?? CROSSPOST_ENABLED;
+
     this.latestTimestamp = null;
-    this.latestGid = null;
-    this.latestGids = [];
-    this.recentPublishedGids = [];
+    this.processedGids = [];
+    this.posts = {};
     this.timer = null;
     this.isRunning = false;
     this.consecutiveFetchFailures = 0;
+    this.firstFetchFailureAt = 0;
     this.fetchFailureWarnedAt = 0;
+    this.publishFailures = new Map();
+    this.crosspostChain = Promise.resolve();
+    this.originalPostUrls = new Map(); // News API gid -> az eredeti poszt store-linkje
   }
 
   async init() {
@@ -940,7 +251,6 @@ class Cs2NewsService {
       console.warn('CS2NewsService: nincs beállított csatorna ID.');
       return;
     }
-
     await this.loadState();
     await this.poll();
   }
@@ -957,11 +267,9 @@ class Cs2NewsService {
     if (!this.isRunning) {
       return;
     }
-
     if (this.timer) {
       clearTimeout(this.timer);
     }
-
     this.timer = setTimeout(() => {
       this.poll().catch((error) => {
         console.error(`CS2NewsService poll hiba: ${error.message}`);
@@ -969,102 +277,31 @@ class Cs2NewsService {
     }, this.pollIntervalMs);
   }
 
-  normalizeStateSnapshot(rawState) {
-    if (!rawState || typeof rawState !== 'object') {
-      return {
-        latestTimestamp: null,
-        latestGid: null,
-        latestGids: [],
-        recentPublishedGids: [],
-      };
-    }
-
-    const latestTimestamp = Number(rawState.latestTimestamp) || null;
-    const latestGids = latestTimestamp
-      ? normalizeTrackedGids(rawState.latestGids, rawState.latestGid)
-      : [];
-
-    return {
-      latestTimestamp,
-      latestGid: latestGids[latestGids.length - 1] ?? null,
-      latestGids,
-      recentPublishedGids: normalizeRecentPublishedGids(rawState.recentPublishedGids),
-    };
-  }
+  // --- Állapot ---
 
   applyStateSnapshot(rawState) {
-    const normalized = this.normalizeStateSnapshot(rawState);
-    this.latestTimestamp = normalized.latestTimestamp;
-    this.latestGid = normalized.latestGid;
-    this.latestGids = normalized.latestGids;
-    this.recentPublishedGids = normalized.recentPublishedGids;
+    const state = rawState && typeof rawState === 'object' ? rawState : {};
+    this.latestTimestamp = Number(state.latestTimestamp) || null;
+    // A régi állapot "recentPublishedGids" listája ugyanaz, mint a feldolgozott posztoké (kiküldött vagy kihagyott).
+    this.processedGids = [...new Set(
+      (Array.isArray(state.recentPublishedGids) ? state.recentPublishedGids : [])
+        .map((gid) => String(gid ?? '').trim())
+        .filter(Boolean),
+    )].slice(-MAX_PROCESSED_GIDS);
+    this.posts = state.posts && typeof state.posts === 'object' ? { ...state.posts } : {};
   }
 
   buildStateSnapshot() {
     return {
+      version: 2,
       latestTimestamp: this.latestTimestamp,
-      latestGid: this.latestGid,
-      latestGids: [...this.latestGids],
-      recentPublishedGids: [...this.recentPublishedGids],
+      recentPublishedGids: [...this.processedGids],
+      posts: this.posts,
     };
   }
 
-  markItemAsSeen(item) {
-    if (!item) {
-      return;
-    }
-
-    const itemDate = Number(item.date) || null;
-    const itemGid = String(item.gid ?? '').trim() || null;
-    if (!itemDate) {
-      return;
-    }
-
-    if (itemGid) {
-      this.recentPublishedGids = normalizeRecentPublishedGids([...this.recentPublishedGids, itemGid]);
-    }
-
-    if (!this.latestTimestamp || itemDate > this.latestTimestamp) {
-      this.latestTimestamp = itemDate;
-      this.latestGids = normalizeTrackedGids(itemGid ? [itemGid] : [], itemGid);
-      this.latestGid = this.latestGids[this.latestGids.length - 1] ?? itemGid;
-      return;
-    }
-
-    if (itemDate === this.latestTimestamp) {
-      this.latestGids = normalizeTrackedGids([...this.latestGids, itemGid], itemGid ?? this.latestGid);
-      this.latestGid = this.latestGids[this.latestGids.length - 1] ?? this.latestGid;
-    }
-  }
-
-  markMostRecentItemsAsSeen(items) {
-    if (!Array.isArray(items) || items.length === 0) {
-      this.latestTimestamp = null;
-      this.latestGid = null;
-      this.latestGids = [];
-      this.recentPublishedGids = [];
-      return;
-    }
-
-    const mostRecentTimestamp = items.reduce((latest, current) => (
-      current.date > latest ? current.date : latest
-    ), Number(items[0]?.date ?? 0) || 0);
-
-    const latestItems = items
-      .filter((item) => Number(item?.date ?? 0) === mostRecentTimestamp)
-      .sort((left, right) => String(left?.gid ?? '').localeCompare(String(right?.gid ?? '')));
-
-    this.latestTimestamp = mostRecentTimestamp || null;
-    this.latestGids = normalizeTrackedGids(
-      latestItems.map((item) => item?.gid),
-      latestItems[latestItems.length - 1]?.gid ?? null,
-    );
-    this.latestGid = this.latestGids[this.latestGids.length - 1] ?? null;
-    this.recentPublishedGids = normalizeRecentPublishedGids(items.map((item) => item?.gid));
-  }
-
   async loadState() {
-    if (this.preferDatabaseState && this.stateKey) {
+    if (this.stateKey) {
       try {
         const parsed = await getJsonState(this.stateKey);
         if (parsed && typeof parsed === 'object') {
@@ -1076,52 +313,23 @@ class Cs2NewsService {
       }
     }
 
-    const readStateFromFile = async (filePath, label) => {
+    for (const filePath of [this.statePath, this.legacyStatePath].filter(Boolean)) {
       try {
-        const raw = await fs.readFile(filePath, 'utf8');
-        return JSON.parse(raw);
+        const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        this.applyStateSnapshot(parsed);
+        await this.saveState();
+        return;
       } catch (error) {
         if (error.code !== 'ENOENT') {
-          console.warn(`CS2NewsService ${label} betöltési hiba: ${error.message}`);
-        }
-        return null;
-      }
-    };
-
-    let parsed = await readStateFromFile(this.statePath, 'state');
-
-    if (!parsed && this.legacyStatePath) {
-      const currentPath = path.resolve(this.statePath);
-      const legacyPath = path.resolve(this.legacyStatePath);
-      if (currentPath !== legacyPath) {
-        parsed = await readStateFromFile(this.legacyStatePath, 'legacy state');
-        if (parsed && this.persistStateToDisk) {
-          try {
-            await ensureDirectory(this.statePath);
-            await fs.writeFile(this.statePath, JSON.stringify(parsed), 'utf8');
-          } catch (error) {
-            console.warn(`CS2NewsService state migrációs mentési hiba: ${error.message}`);
-          }
+          console.warn(`CS2NewsService state fájl betöltési hiba (${filePath}): ${error.message}`);
         }
       }
     }
-
-    if (parsed && typeof parsed === 'object') {
-      this.applyStateSnapshot(parsed);
-      if (this.stateKey) {
-        await setJsonState(this.stateKey, this.buildStateSnapshot()).catch((error) => {
-          console.warn(`CS2NewsService state seed adatbázis hiba: ${error.message}`);
-        });
-      }
-      return;
-    }
-
     this.applyStateSnapshot(null);
   }
 
   async saveState() {
     const state = this.buildStateSnapshot();
-
     if (this.stateKey) {
       try {
         await setJsonState(this.stateKey, state);
@@ -1129,45 +337,62 @@ class Cs2NewsService {
         console.warn(`CS2NewsService state adatbázis mentési hiba: ${error.message}`);
       }
     }
-
     if (!this.persistStateToDisk) {
       return;
     }
-
-    const payload = JSON.stringify(state);
-
     try {
-      await ensureDirectory(this.statePath);
-      await fs.writeFile(this.statePath, payload, 'utf8');
+      await fs.mkdir(path.dirname(this.statePath), { recursive: true });
+      await fs.writeFile(this.statePath, JSON.stringify(state), 'utf8');
     } catch (error) {
       console.warn(`CS2NewsService state mentési hiba: ${error.message}`);
     }
   }
 
-  async fetchNewsItems(count = DEFAULT_POLL_FETCH_COUNT) {
-    const requestedCount = Math.max(1, Math.min(80, Number(count) || DEFAULT_POLL_FETCH_COUNT));
-    const apiCount = Math.max(30, Math.min(100, requestedCount * 4));
-    const url = `https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${STEAM_APP_ID}&count=${apiCount}&maxlength=0`;
+  isProcessed(gid) {
+    return this.processedGids.includes(String(gid));
+  }
+
+  markProcessed(items) {
+    for (const item of items.filter(Boolean)) {
+      const gid = String(item.gid ?? '').trim();
+      if (gid && !this.processedGids.includes(gid)) {
+        this.processedGids.push(gid);
+      }
+      if (!this.latestTimestamp || item.date > this.latestTimestamp) {
+        this.latestTimestamp = item.date;
+      }
+    }
+    this.processedGids = this.processedGids.slice(-MAX_PROCESSED_GIDS);
+  }
+
+  recordPost(key, record) {
+    this.posts[key] = record;
+    const keys = Object.keys(this.posts).sort((a, b) => (this.posts[a].postedAt ?? 0) - (this.posts[b].postedAt ?? 0));
+    for (const old of keys.slice(0, Math.max(0, keys.length - MAX_POST_RECORDS))) {
+      delete this.posts[old];
+    }
+  }
+
+  // --- Steam ---
+
+  async fetchNewsItems(count = POLL_FETCH_COUNT) {
+    const apiCount = Math.max(10, Math.min(100, Number(count) || POLL_FETCH_COUNT));
+    const url = `https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${STEAM_APP_ID}&count=${apiCount}&maxlength=0&feeds=steam_community_announcements`;
     const response = await runWithRetry(
       async () => {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), NEWS_REQUEST_TIMEOUT_MS);
         try {
           const result = await fetch(url, {
-            headers: {
-              'User-Agent': 'CS2-HUN-DC-BOT/1.0',
-              Accept: 'application/json',
-            },
+            headers: { 'User-Agent': 'CS2-HUN-DC-BOT/1.0', Accept: 'application/json' },
             signal: controller.signal,
           });
-
           if (!result.ok) {
             const requestError = new Error(`Steam hírek lekérése sikertelen: ${result.status}`);
             requestError.status = result.status;
             requestError.retryAfterMs = parseRetryAfterMs(result.headers?.get('retry-after'));
             throw requestError;
           }
-
           return result;
         } catch (error) {
           if (error?.name === 'AbortError') {
@@ -1184,7 +409,6 @@ class Cs2NewsService {
         maxAttempts: NEWS_REQUEST_MAX_ATTEMPTS,
         baseDelayMs: NEWS_RETRY_BASE_DELAY_MS,
         maxDelayMs: NEWS_RETRY_MAX_DELAY_MS,
-        // Az egyes újrapróbálásokat nem írjuk ki; ha a lekérés tartósan elbukik, a poll() összesítve jelez.
         shouldRetry: (error) => isTransientNewsFetchError(error),
       },
     );
@@ -1194,115 +418,347 @@ class Cs2NewsService {
     if (!Array.isArray(items)) {
       return [];
     }
-
-    const mappedItems = items.map((item) => ({
-      gid: item.gid,
-      title: item.title,
-      url: item.url,
-      date: item.date ? item.date * 1000 : Date.now(),
-      contents: item.contents,
-      author: item.author ?? 'Steam',
-      feedname: item.feedname ?? '',
-      feedlabel: item.feedlabel ?? '',
-      isExternalUrl: Boolean(item.is_external_url),
-    }));
-
-    const officialItems = mappedItems
-      .filter((item) => isOfficialCs2UpdateItem(item));
-
-    const classifiedItems = officialItems
+    return items
       .map((item) => ({
-        ...item,
-        announcementType: classifyOfficialAnnouncement(item, officialItems),
-      }));
-
-    return classifiedItems
-      .sort((left, right) => {
-        const timeDiff = Number(right?.date ?? 0) - Number(left?.date ?? 0);
-        if (timeDiff !== 0) {
-          return timeDiff;
-        }
-        const priorityDiff = getAnnouncementPriority(left?.announcementType) - getAnnouncementPriority(right?.announcementType);
-        if (priorityDiff !== 0) {
-          return priorityDiff;
-        }
-        return String(right?.gid ?? '').localeCompare(String(left?.gid ?? ''));
-      })
-      .slice(0, requestedCount);
+        gid: String(item.gid ?? '').trim(),
+        title: String(item.title || '').trim(),
+        url: item.url,
+        date: item.date ? item.date * 1000 : Date.now(),
+        contents: item.contents ?? '',
+        feedname: item.feedname ?? '',
+        feedlabel: item.feedlabel ?? '',
+      }))
+      .filter((item) => item.gid && isOfficialSteamAnnouncement(item));
   }
 
-  selectNewItems(items) {
-    if (!items.length) {
-      return [];
+  // Az eredeti poszt linkje a store hírnézetébe, ami csak az esemény azonosítójával tölt be (lásd
+  // canonicalPostUrl). A poszt saját linkje (…/externalpost/…/<gid>) a bejelentés oldalára irányít át: abból
+  // jön a bejelentés azonosítója, ahhoz pedig a store esemény-API-ja adja meg az eseményét. Ha az esemény
+  // nem kérhető le, a közösségi bejelentés-oldal, végső esetben a Steam saját linkje marad; ezek
+  // böngészőben mindig a jó posztra visznek.
+  async resolveOriginalPostUrl(item) {
+    const fallback = /^https:\/\//i.test(String(item?.url ?? '')) ? item.url : null;
+    if (!item?.gid) {
+      return fallback;
+    }
+    const cached = this.originalPostUrls.get(item.gid);
+    if (cached) {
+      return cached;
     }
 
-    if (!this.latestTimestamp) {
-      this.markMostRecentItemsAsSeen(items);
-      this.saveState().catch(() => {});
-      return [];
+    const announcementGid = await followToAnnouncementGid(fallback);
+    if (!announcementGid) {
+      return fallback;
     }
+    const eventGid = await fetchEventGid(announcementGid);
+    if (!eventGid) {
+      return communityAnnouncementUrl(announcementGid);
+    }
+    const url = canonicalPostUrl(eventGid);
+    this.originalPostUrls.set(item.gid, url);
+    if (this.originalPostUrls.size > MAX_PROCESSED_GIDS) {
+      this.originalPostUrls.delete(this.originalPostUrls.keys().next().value);
+    }
+    return url;
+  }
 
-    if (this.latestGids.length <= 1) {
-      const sameTimestampItems = items.filter((item) => item.date === this.latestTimestamp);
-      if (sameTimestampItems.length > this.latestGids.length) {
-        this.latestGids = normalizeTrackedGids(
-          sameTimestampItems.map((item) => item.gid),
-          this.latestGid,
-        );
-        this.latestGid = this.latestGids[this.latestGids.length - 1] ?? this.latestGid;
-        this.saveState().catch(() => {});
+  noteFetchFailure(error) {
+    const now = Date.now();
+    this.consecutiveFetchFailures += 1;
+    if (!this.firstFetchFailureAt) {
+      this.firstFetchFailureAt = now;
+    }
+    const transient = isTransientNewsFetchError(error);
+    if (transient && now - this.firstFetchFailureAt < NEWS_FAILURE_WARN_AFTER_MS) {
+      return;
+    }
+    if (this.fetchFailureWarnedAt && now - this.fetchFailureWarnedAt < NEWS_FAILURE_REWARN_MS) {
+      return;
+    }
+    this.fetchFailureWarnedAt = now;
+    if (!transient) {
+      console.error(`CS2NewsService poll hiba: ${error.message}`);
+      return;
+    }
+    console.warn(
+      `CS2NewsService: a Steam hírek lekérése egymás után ${this.consecutiveFetchFailures} alkalommal sikertelen (utolsó hiba: ${error.message}). `
+      + 'A bot tovább próbálkozik, a kimaradt posztokat az első sikeres lekérés pótolja.',
+    );
+  }
+
+  noteFetchSuccess() {
+    const failures = this.consecutiveFetchFailures;
+    const wasReported = this.fetchFailureWarnedAt > 0;
+    this.consecutiveFetchFailures = 0;
+    this.firstFetchFailureAt = 0;
+    this.fetchFailureWarnedAt = 0;
+    if (wasReported) {
+      console.log(`CS2NewsService: a Steam hírek lekérése újra működik (${failures} sikertelen lekérés után).`);
+    }
+  }
+
+  // --- Lekérdezés ---
+
+  async poll() {
+    this.isRunning = true;
+    try {
+      let items;
+      try {
+        items = await this.fetchNewsItems();
+      } catch (error) {
+        this.noteFetchFailure(error);
+        return;
+      }
+      this.noteFetchSuccess();
+      if (!items.length) {
+        return;
+      }
+
+      // Legelső indulás (nincs állapot): a mostani posztok "már látottak", csak az ezutániak mennek ki.
+      if (!this.processedGids.length && !this.latestTimestamp) {
+        this.markProcessed(items);
+        await this.saveState();
+        return;
+      }
+
+      const now = Date.now();
+      const pending = buildPostGroups(items).filter((group) => group.gids.some((gid) => !this.isProcessed(gid)));
+      if (!pending.length) {
+        return;
+      }
+
+      let channel = null;
+      let changed = false;
+      for (const group of pending) {
+        const settled = group.kind === 'update' || now - group.date >= SETTLE_MS;
+        if (!settled) {
+          continue;
+        }
+        if (now - group.date > MAX_POST_AGE_MS) {
+          this.markProcessed([group.primary, group.notes]);
+          changed = true;
+          continue;
+        }
+        channel = channel ?? await this.ensureChannel();
+        if (!channel) {
+          console.warn('CS2NewsService: nem található a beállított hírcsatorna.');
+          break;
+        }
+        try {
+          await this.publishGroup(group, channel, { live: true });
+          this.publishFailures.delete(group.key);
+          this.markProcessed([group.primary, group.notes]);
+          changed = true;
+        } catch (error) {
+          const attempts = (this.publishFailures.get(group.key) ?? 0) + 1;
+          this.publishFailures.set(group.key, attempts);
+          if (attempts >= MAX_PUBLISH_ATTEMPTS) {
+            console.error(`CS2NewsService: a(z) "${group.primary.title}" posztot ${attempts} próbálkozás után sem sikerült kiküldeni, kihagyom: ${error.message}`);
+            this.publishFailures.delete(group.key);
+            this.markProcessed([group.primary, group.notes]);
+            changed = true;
+            continue;
+          }
+          console.error(`CS2NewsService: nem sikerült kiküldeni a(z) "${group.primary.title}" posztot (${attempts}/${MAX_PUBLISH_ATTEMPTS}), a következő körben újra próbálom: ${error.message}`);
+          break;
+        }
+      }
+      if (changed) {
+        await this.saveState();
+      }
+    } catch (error) {
+      console.error(`CS2NewsService poll hiba: ${error.message}`);
+    } finally {
+      this.scheduleNext();
+    }
+  }
+
+  // --- Poszt összeállítása ---
+
+  // A csoportból a ténylegesen kiküldendő rész: ha a pár egyik fele már korábban kiment, csak a másik.
+  resolveGroupParts(group) {
+    if (group.kind === 'update') {
+      if (this.isProcessed(group.primary.gid) && !this.isProcessed(group.notes.gid)) {
+        return { kind: 'patch', blogItem: null, notesItem: group.notes, linkedBlog: group.primary };
+      }
+      return {
+        kind: 'update',
+        blogItem: group.primary,
+        notesItem: this.isProcessed(group.notes.gid) ? null : group.notes,
+        linkedNotes: group.notes,
+      };
+    }
+    if (group.kind === 'patch') {
+      return { kind: 'patch', blogItem: null, notesItem: group.primary };
+    }
+    return { kind: 'news', blogItem: group.primary, notesItem: null };
+  }
+
+  async preparePost(group, { useCache = true, parts = null } = {}) {
+    const resolved = parts ?? this.resolveGroupParts(group);
+    const { kind, blogItem, notesItem } = resolved;
+
+    let bodyBlocks = [];
+    let changeBlocks = [];
+    let hero = null;
+    if (kind === 'patch') {
+      bodyBlocks = parseSteamPost(notesItem.contents).blocks;
+    } else {
+      bodyBlocks = parseSteamPost(blogItem.contents).blocks;
+      // A bevezető (első címsor előtti) első képe/videója a kártya fejlécképe lesz.
+      const heroIndex = bodyBlocks.findIndex((block) => block.type === 'media' || block.type === 'heading' || block.type === 'category');
+      if (heroIndex >= 0 && bodyBlocks[heroIndex].type === 'media') {
+        hero = bodyBlocks[heroIndex].media;
+        bodyBlocks = bodyBlocks.filter((_, index) => index !== heroIndex);
+      }
+      if (notesItem) {
+        changeBlocks = parseSteamPost(notesItem.contents).blocks;
       }
     }
 
-    const seenGids = new Set(this.latestGids.map((gid) => String(gid)));
-    const recentlyPublishedGids = new Set(this.recentPublishedGids.map((gid) => String(gid)));
-    const emittedGids = new Set();
-    const newItems = items
-      .filter((item) => {
-        const gid = String(item.gid ?? '').trim();
-        if (!gid || recentlyPublishedGids.has(gid) || emittedGids.has(gid)) {
-          return false;
-        }
+    const sourceTitle = kind === 'patch' ? patchTitleFor(notesItem.title) : blogItem.title;
+    const segments = buildSegments([...bodyBlocks, ...changeBlocks]);
+    const translation = await translatePost({
+      title: sourceTitle,
+      translateTitle: kind !== 'patch',
+      postTypeLabel: POST_TYPE_LABELS[kind],
+      segments,
+    }, { useCache });
 
-        if (!this.latestTimestamp) {
-          emittedGids.add(gid);
-          return true;
-        }
-        if (item.date > this.latestTimestamp) {
-          emittedGids.add(gid);
-          return true;
-        }
-        if (item.date === this.latestTimestamp && !seenGids.has(gid)) {
-          emittedGids.add(gid);
-          return true;
-        }
-        return false;
-      })
-      .sort((a, b) => {
-        const timeDiff = a.date - b.date;
-        if (timeDiff !== 0) {
-          return timeDiff;
-        }
-        const priorityDiff = getAnnouncementPriority(a.announcementType) - getAnnouncementPriority(b.announcementType);
-        if (priorityDiff !== 0) {
-          return priorityDiff;
-        }
-        return String(a?.gid ?? '').localeCompare(String(b?.gid ?? ''));
+    const allBlocks = [...bodyBlocks, ...changeBlocks];
+    const showSummary = translation.summary.length >= 2 && (kind === 'patch'
+      ? countListItems(allBlocks) >= 10
+      : blocksPlainText(allBlocks).length >= 1200);
+
+    const primaryItem = blogItem ?? notesItem;
+    const links = [];
+    if (kind === 'patch') {
+      links.push({ label: 'Eredeti angol jegyzet', url: await this.resolveOriginalPostUrl(notesItem) });
+      if (resolved.linkedBlog) {
+        links.push({ label: 'A frissítés bemutatója', url: await this.resolveOriginalPostUrl(resolved.linkedBlog) });
+      }
+    } else {
+      links.push({ label: 'Eredeti angol poszt', url: await this.resolveOriginalPostUrl(blogItem) });
+      if (kind === 'update' && resolved.linkedNotes) {
+        links.push({ label: 'Eredeti frissítési jegyzet', url: await this.resolveOriginalPostUrl(resolved.linkedNotes) });
+      }
+    }
+
+    return {
+      kind,
+      parts: {
+        kind,
+        blogGid: blogItem?.gid ?? null,
+        notesGid: notesItem?.gid ?? null,
+        linkedBlogGid: resolved.linkedBlog?.gid ?? null,
+        linkedNotesGid: resolved.linkedNotes?.gid ?? null,
+      },
+      translation,
+      post: {
+        kind,
+        title: translation.title || sourceTitle,
+        date: primaryItem.date,
+        hero,
+        summary: showSummary ? translation.summary : [],
+        bodyBlocks: applyTranslations(bodyBlocks, translation.texts),
+        changeBlocks: applyTranslations(changeBlocks, translation.texts),
+        links,
+      },
+    };
+  }
+
+  // --- Kiküldés ---
+
+  async publishGroup(group, channel, { live = true, parts = null } = {}) {
+    const prepared = await this.preparePost(group, { parts });
+    const payloads = renderPost(prepared.post, { pingRoleId: live ? this.newsPingRoleId : null });
+    // A nyilvántartás kulcsa a ténylegesen kiküldött rész (egy pár két fele külön is kimehet).
+    const recordKey = prepared.parts.blogGid ?? prepared.parts.notesGid;
+
+    const sent = [];
+    try {
+      for (const payload of payloads) {
+        sent.push(await channel.send(payload));
+      }
+    } catch (error) {
+      // Félig kiment poszt ne maradjon a csatornában: a következő kör az egészet újraküldi.
+      for (const message of sent) {
+        await message.delete().catch(() => {});
+      }
+      throw error;
+    }
+
+    if (live) {
+      this.queueCrosspost(channel, sent);
+      this.startDiscussionThread(sent[0], prepared.post.title).catch(() => {});
+      this.recordPost(recordKey, {
+        channelId: channel.id,
+        messageIds: sent.map((message) => message.id),
+        kind: prepared.kind,
+        title: prepared.post.title,
+        parts: prepared.parts,
+        provider: prepared.translation.provider,
+        postedAt: Date.now(),
       });
+      await this.sendReviewIfNeeded(recordKey, prepared, sent).catch((error) => {
+        console.warn(`CS2NewsService: az ellenőrző üzenet küldése sikertelen: ${error.message}`);
+      });
+    }
+    return { messages: sent, prepared };
+  }
 
-    return newItems;
+  // Hírcsatornában a posztot közzé is tesszük, hogy a csatornát követő szerverekre is eljusson.
+  // Sorban, időkorláttal: a közzététel óránként csatornánként 10-re korlátozott, nem akaszthatja meg a botot.
+  queueCrosspost(channel, messages) {
+    if (!this.crosspostEnabled || channel?.type !== ChannelType.GuildAnnouncement) {
+      return;
+    }
+    this.crosspostChain = this.crosspostChain.then(async () => {
+      for (const message of messages) {
+        try {
+          await sendBoundedRequest(this.client, 'post', Routes.channelMessageCrosspost(channel.id, message.id));
+        } catch (error) {
+          console.warn(`CS2NewsService: a poszt közzététele a követő szerverek felé nem sikerült: ${error.message}`);
+          return;
+        }
+      }
+    });
+  }
+
+  // Beszélgetés-szál csak akkor nyílik, ha a tagok írhatnak is bele (most a csatorna ezt tiltja).
+  canMembersPostInThreads(channel) {
+    const guild = channel?.guild;
+    if (!guild) {
+      return false;
+    }
+    if (channel.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.SendMessagesInThreads)) {
+      return true;
+    }
+    return channel.permissionOverwrites?.cache?.some((overwrite) => overwrite.type === OverwriteType.Role
+      && overwrite.id !== guild.id
+      && overwrite.allow.has(PermissionFlagsBits.SendMessagesInThreads)) ?? false;
+  }
+
+  async startDiscussionThread(message, title) {
+    if (!message?.channel || !this.canMembersPostInThreads(message.channel)) {
+      return;
+    }
+    await message.startThread({
+      name: `💬 ${title}`.slice(0, 100),
+      autoArchiveDuration: ThreadAutoArchiveDuration.ThreeDays,
+    }).catch((error) => {
+      console.warn(`CS2NewsService: a beszélgetés-szál nem nyitható meg: ${error.message}`);
+    });
   }
 
   async resolveTextChannel(channelId) {
     if (!channelId) {
       return null;
     }
-
     const cached = this.client.channels.cache.get(channelId);
     if (cached?.isTextBased()) {
       return cached;
     }
-
     try {
       const fetched = await this.client.channels.fetch(channelId);
       return fetched?.isTextBased() ? fetched : null;
@@ -1316,780 +772,218 @@ class Cs2NewsService {
     return this.resolveTextChannel(this.channelId);
   }
 
-  async ensureReviewChannel() {
-    return this.resolveTextChannel(this.reviewChannelId);
+  // --- Ellenőrzés (log-csatorna) ---
+
+  reviewReasons(prepared) {
+    const { translation } = prepared;
+    const reasons = [];
+    if (translation.claudeError) {
+      reasons.push(`A Claude-fordítás nem sikerült (${translation.claudeError}), ezért Google gépi fordítás ment ki.`);
+    }
+    reasons.push(...translation.issues);
+    return reasons;
   }
 
-  truncate(text, length) {
-    if (!text) {
-      return '';
-    }
-    if (text.length <= length) {
-      return text;
-    }
-    return `${text.slice(0, length - 1).trim()}.`;
-  }
-
-  collectTranslationIssues(results = []) {
-    return [...new Set(
-      results
-        .filter((result) => result && result.ok === false)
-        .map((result) => describeTranslationIssue(result.reason)),
-    )];
-  }
-
-  buildReviewPayload(item, {
-    translationIssues = [],
-    publicTitle = '',
-    attemptedDescription = '',
-    excerpt = '',
-    url = null,
-    media = {},
-  } = {}) {
-    const issueBlock = translationIssues.length
-      ? translationIssues.map((issue) => `• ${issue}`).join('\n')
-      : '• a fordítás nem ment át a minőségi ellenőrzésen';
-
-    const embed = new EmbedBuilder()
-      .setColor(0xe67e22)
-      .setTitle('CS2 frissítés review szükséges')
-      .setDescription([
-        'Ez a hír kiment a publikus frissítési csatornába, de érdemes átnézni a fordítást.',
-        '',
-        '**Okok**',
-        issueBlock,
-      ].join('\n'))
-      .addFields(
-        {
-          name: 'Eredeti cím',
-          value: this.truncate(item.title || '-', 1024),
-        },
-        {
-          name: 'Publikus cím',
-          value: this.truncate(publicTitle || item.title || '-', 1024),
-        },
-        {
-          name: 'Publikus leírás',
-          value: this.truncate(attemptedDescription || '-', 1024),
-        },
-        {
-          name: 'Eredeti kivonat',
-          value: this.truncate(excerpt || cleanSteamMarkup(item.contents), 1024),
-        },
-      )
-      .setTimestamp(item.date);
-
-    if (url) {
-      embed.setURL(url);
-    }
-
-    if (this.authorName) {
-      embed.setAuthor({
-        name: `${this.authorName} review`,
-        iconURL: this.authorIcon ?? undefined,
-      });
-    }
-
-    if (this.footerText) {
-      embed.setFooter({
-        text: this.footerText,
-        iconURL: this.authorIcon ?? undefined,
-      });
-    }
-
-    const imageUrl = sanitizeUrl(media.imageUrl, {});
-    if (imageUrl) {
-      embed.setImage(imageUrl);
-    }
-
-    return {
-      embeds: [embed],
-      components: this.buildButtons(url, media),
-    };
-  }
-
-  buildEmbed({
-    originalTitle,
-    sectionTitle = null,
-    description,
-    url,
-    date,
-    imageUrl,
-    announcementType = 'official',
-    includeTitle = true,
-    includeBranding = true,
-    includeTimestamp = true,
-  }) {
-    const announcementPresentation = getAnnouncementPresentation(announcementType);
-    const embed = new EmbedBuilder()
-      .setColor(announcementPresentation.color ?? this.embedColor);
-
-    if (description) {
-      embed.setDescription(description);
-    }
-
-    if (includeTimestamp) {
-      embed.setTimestamp(date);
-    }
-
-    if (includeTitle) {
-      const resolvedTitle = sectionTitle || originalTitle || 'Counter-Strike 2 Update';
-      if (!isRedundantTitle(resolvedTitle, this.authorName)) {
-        embed.setTitle(resolvedTitle);
-      }
-    }
-
-    if (url) {
-      embed.setURL(url);
-    }
-
-    if (includeBranding && this.authorName) {
-      embed.setAuthor({
-        name: this.authorName,
-        iconURL: this.authorIcon ?? undefined,
-      });
-    }
-
-    if (includeBranding && this.footerText) {
-      embed.setFooter({
-        text: this.footerText,
-      });
-    }
-
-    if (includeBranding && this.authorIcon) {
-      embed.setThumbnail(this.authorIcon);
-    }
-
-    if (imageUrl) {
-      embed.setImage(imageUrl);
-    }
-
-    return embed;
-  }
-
-  async renderStructuredItems(items) {
-    const translatedResults = [];
-    const renderedLines = [];
-    let lastRenderedType = null;
-
-    for (const itemLine of items) {
-      if (itemLine.type === 'heading') {
-        if (renderedLines.length && lastRenderedType !== 'heading' && renderedLines[renderedLines.length - 1] !== '') {
-          renderedLines.push('');
-        }
-        renderedLines.push(`**${itemLine.text}**`);
-        lastRenderedType = 'heading';
-        continue;
-      }
-
-      if (itemLine.type === 'paragraph' && isStandaloneHeadingText(itemLine.text)) {
-        if (renderedLines.length && renderedLines[renderedLines.length - 1] !== '') {
-          renderedLines.push('');
-        }
-        renderedLines.push(`**${itemLine.text}**`);
-        lastRenderedType = 'heading';
-        continue;
-      }
-
-      const translated = await translateToHungarianDetailed(itemLine.text, { allowSourceFallback: false });
-      translatedResults.push(translated);
-
-      const translatedText = String(translated.text || '').trim();
-      const fallbackText = String(itemLine.text || '').trim();
-      const finalText = translated.ok && translatedText
-        ? translatedText
-        : fallbackText;
-      if (!finalText) {
-        continue;
-      }
-
-      if (itemLine.type === 'paragraph') {
-        if (renderedLines.length && renderedLines[renderedLines.length - 1] !== '') {
-          renderedLines.push('');
-        }
-        renderedLines.push(finalText);
-        lastRenderedType = 'paragraph';
-        continue;
-      }
-
-      renderedLines.push(`• ${finalText}`);
-      lastRenderedType = 'bullet';
-    }
-
-    let description = renderedLines.join('\n');
-    description = description
-      .replace(/^\.\s*$/gm, '')
-      .replace(/^.\s*$/gm, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-
-    if (!description) {
-      const fallbackLines = items.map((itemLine) => {
-        if (itemLine.type === 'heading') {
-          return `**${itemLine.text}**`;
-        }
-        if (itemLine.type === 'paragraph' && isStandaloneHeadingText(itemLine.text)) {
-          return `**${itemLine.text}**`;
-        }
-        if (itemLine.type === 'bullet') {
-          return `• ${itemLine.text}`;
-        }
-        return itemLine.text;
-      }).filter(Boolean);
-      description = fallbackLines.join('\n').trim();
-    }
-
-    return {
-      description,
-      translationIssues: this.collectTranslationIssues(translatedResults),
-    };
-  }
-
-  splitDescriptionIntoChunks(text, maxLength = MAX_DESCRIPTION_CHUNK_LENGTH) {
-    const normalized = String(text || '').trim();
-    if (!normalized) {
-      return [];
-    }
-
-    const paragraphs = normalized
-      .split(/\n{2,}/)
-      .map((part) => part.trim())
-      .filter(Boolean);
-
-    const chunks = [];
-    let current = '';
-
-    const pushChunk = () => {
-      const prepared = current.trim();
-      if (prepared) {
-        chunks.push(prepared);
-      }
-      current = '';
-    };
-
-    const appendBlock = (block) => {
-      if (!block) {
-        return;
-      }
-      const candidate = current ? `${current}\n\n${block}` : block;
-      if (candidate.length <= maxLength) {
-        current = candidate;
-        return;
-      }
-
-      if (current) {
-        pushChunk();
-      }
-
-      if (block.length <= maxLength) {
-        current = block;
-        return;
-      }
-
-      const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
-      for (const line of lines) {
-        if (line.length <= maxLength) {
-          const lineCandidate = current ? `${current}\n${line}` : line;
-          if (lineCandidate.length <= maxLength) {
-            current = lineCandidate;
-          } else {
-            pushChunk();
-            current = line;
-          }
-          continue;
-        }
-
-        let remaining = line;
-        while (remaining.length > maxLength) {
-          const slice = remaining.slice(0, maxLength);
-          const cutAt = Math.max(slice.lastIndexOf(' '), slice.lastIndexOf('•'), slice.lastIndexOf('-'));
-          const splitIndex = cutAt > maxLength * 0.6 ? cutAt : maxLength;
-          const part = remaining.slice(0, splitIndex).trim();
-          if (part) {
-            if (current) {
-              pushChunk();
-            }
-            chunks.push(part);
-          }
-          remaining = remaining.slice(splitIndex).trim();
-        }
-
-        if (remaining) {
-          current = remaining;
-        }
-      }
-    };
-
-    for (const paragraph of paragraphs) {
-      appendBlock(paragraph);
-    }
-    pushChunk();
-
-    return chunks;
-  }
-
-  buildPublicMessagePayloads({
-    originalTitle,
-    url,
-    date,
-    announcementType,
-    blocks = [],
-    media = {},
-  }) {
-    const payloads = [];
-    const normalizedBlocks = Array.isArray(blocks) && blocks.length > 0
-      ? blocks
-      : [{
-        kind: 'media',
-        title: null,
-        description: '',
-        media: media.imageUrl || media.videoUrl
-          ? {
-            kind: media.videoUrl ? 'video' : 'image',
-            imageUrl: media.imageUrl ? sanitizeUrl(media.imageUrl, {}) : null,
-            videoUrl: media.videoUrl ? sanitizeUrl(media.videoUrl, {}) : null,
-            directVideoUrl: media.directVideoUrl ? sanitizeUrl(media.directVideoUrl, {}) : null,
-            directSendable: Boolean(media.directSendable),
-          }
-          : null,
-      }];
-
-    let isFirstPayload = true;
-    for (const block of normalizedBlocks) {
-      const blockMedia = block.media
-        ? {
-          ...block.media,
-          imageUrl: block.media.imageUrl ? sanitizeUrl(block.media.imageUrl, {}) : null,
-          videoUrl: block.media.videoUrl ? sanitizeUrl(block.media.videoUrl, {}) : null,
-          directVideoUrl: block.media.directVideoUrl ? sanitizeUrl(block.media.directVideoUrl, {}) : null,
-        }
-        : null;
-      const imageUrl = blockMedia?.imageUrl || null;
-      const descriptionChunks = block.description
-        ? this.splitDescriptionIntoChunks(block.description)
-        : [];
-
-      if (!descriptionChunks.length && !imageUrl && !blockMedia?.directVideoUrl) {
-        continue;
-      }
-
-      const effectiveChunks = descriptionChunks.length > 0 ? descriptionChunks : [null];
-      effectiveChunks.forEach((chunk, index) => {
-        const resolvedTitle = index === 0
-          ? (block.title ?? (isFirstPayload ? originalTitle : null))
-          : null;
-        const embed = this.buildEmbed({
-          originalTitle,
-          sectionTitle: resolvedTitle,
-          description: chunk,
-          url,
-          date,
-          announcementType,
-          imageUrl: index === 0 ? imageUrl : null,
-          includeTitle: Boolean(index === 0 && resolvedTitle),
-          includeBranding: isFirstPayload,
-          includeTimestamp: isFirstPayload,
-        });
-
-        payloads.push({
-          content: undefined,
-          embeds: [embed],
-          components: [],
-          __media: index === 0 ? blockMedia : null,
-        });
-        isFirstPayload = false;
-      });
-    }
-
-    if (payloads.length > 0) {
-      const lastPayloadIndex = payloads.length - 1;
-      return payloads.map((payload, index) => {
-        const nextPayload = {
-          content: payload.content,
-          embeds: payload.embeds,
-          components: this.buildButtons(url, payload.__media, {
-            includeArticleButton: index === lastPayloadIndex,
-            includeVideoButton: Boolean(payload.__media?.videoUrl || payload.__media?.directVideoUrl),
-          }),
-        };
-        return nextPayload;
-      });
-    }
-
-    return [{
-        embeds: [this.buildEmbed({
-          originalTitle,
-          sectionTitle: originalTitle,
-          description: null,
-          url,
-          date,
-          announcementType,
-          imageUrl: media.imageUrl ? sanitizeUrl(media.imageUrl, {}) : null,
-        })],
-        components: this.buildButtons(url, media, {
-          includeArticleButton: true,
-          includeVideoButton: Boolean(media.videoUrl || media.directVideoUrl),
-        }),
-      }];
-  }
-
-  buildButtons(url, media = {}, { includeArticleButton = true, includeVideoButton = true } = {}) {
-    const normalizedMedia = media || {};
-    const articleUrl = sanitizeUrl(url, {});
-    const videoUrl = sanitizeUrl(normalizedMedia.videoUrl || normalizedMedia.directVideoUrl || null, {});
-
-    if ((!includeArticleButton || !articleUrl) && (!includeVideoButton || !videoUrl)) {
-      return [];
-    }
-
-    const buttons = [];
-    if (includeArticleButton && articleUrl) {
-      buttons.push(
-        new ButtonBuilder()
-          .setLabel('Részletek a teljes frissítésről')
-          .setStyle(ButtonStyle.Link)
-          .setURL(articleUrl),
-      );
-    }
-
-    if (includeVideoButton && videoUrl) {
-      buttons.push(
-        new ButtonBuilder()
-          .setLabel('Videó megtekintése')
-          .setStyle(ButtonStyle.Link)
-          .setURL(videoUrl),
-      );
-    }
-
-    const row = new ActionRowBuilder().addComponents(buttons);
-
-    return [row];
-  }
-
-  async buildMessagePayload(item) {
-    const media = extractMedia(item.contents);
-    const announcementType = String(item?.announcementType || 'official');
-    const cleanedBody = cleanSteamMarkup(item.contents);
-    const excerpt = this.truncate(cleanedBody, Math.min(MAX_DESCRIPTION_LENGTH, getExcerptLimitForAnnouncementType(announcementType)));
-    const baseBlocks = shouldPublishAnnouncementType(announcementType)
-      ? buildContentFlowBlocks(item.contents)
-      : [{
-        kind: 'text',
-        title: null,
-        items: limitStructuredLines(parseStructuredLines(excerpt), announcementType).items,
-        media: media.imageUrl || media.videoUrl
-          ? {
-            kind: media.videoUrl ? 'video' : 'image',
-            imageUrl: media.imageUrl,
-            videoUrl: media.videoUrl,
-            directVideoUrl: media.directVideoUrl,
-            directSendable: media.directSendable,
-          }
-          : null,
-      }];
-
-    const renderedBlocks = [];
-    const translationIssues = [];
-    for (const block of baseBlocks) {
-      let description = '';
-      if (block.kind === 'text') {
-        const rendered = await this.renderStructuredItems(block.items ?? []);
-        description = rendered.description;
-        translationIssues.push(...rendered.translationIssues);
-      }
-
-      if (!description && !block.media && !block.title) {
-        continue;
-      }
-
-      renderedBlocks.push({
-        kind: block.kind,
-        title: block.title ?? null,
-        description,
-        media: block.media
-          ? {
-            kind: block.media.kind,
-            imageUrl: block.media.imageUrl ? sanitizeUrl(block.media.imageUrl, {}) : null,
-            videoUrl: block.media.videoUrl ? sanitizeUrl(block.media.videoUrl, {}) : null,
-            directVideoUrl: block.media.directVideoUrl ? sanitizeUrl(block.media.directVideoUrl, {}) : null,
-            directSendable: Boolean(block.media.directSendable),
-          }
-          : null,
-      });
-    }
-
-    if (!renderedBlocks.length) {
-      renderedBlocks.push({
-        kind: 'text',
-        title: null,
-        description: excerpt || 'Részletek a gombon keresztül nyithatók meg.',
-        media: media.imageUrl || media.videoUrl
-          ? {
-            kind: media.videoUrl ? 'video' : 'image',
-            imageUrl: media.imageUrl ? sanitizeUrl(media.imageUrl, {}) : null,
-            videoUrl: media.videoUrl ? sanitizeUrl(media.videoUrl, {}) : null,
-            directVideoUrl: media.directVideoUrl ? sanitizeUrl(media.directVideoUrl, {}) : null,
-            directSendable: Boolean(media.directSendable),
-          }
-          : null,
-      });
-    }
-
-    const logicalBlocks = mergeRenderableBlocks(renderedBlocks);
-
-    const attemptedDescription = logicalBlocks
-      .map((block) => block.description)
-      .filter(Boolean)
-      .join('\n\n');
-    const requiresReview = translationIssues.length > 0;
-
-    const mainUrl = sanitizeUrl(item.url, { fallbackGid: item.gid });
-    const videoUrl = sanitizeUrl(media.videoUrl, {});
-
-    const publicPayloads = this.buildPublicMessagePayloads({
-      originalTitle: item.title || 'Counter-Strike 2 Update',
-      url: mainUrl,
-      date: item.date,
-      announcementType,
-      blocks: logicalBlocks,
-      media: { ...media, videoUrl },
-    });
-
-    return {
-      payloads: publicPayloads,
-      requiresReview,
-      reviewPayload: requiresReview
-        ? this.buildReviewPayload(item, {
-          translationIssues,
-          publicTitle: item.title,
-          attemptedDescription,
-          excerpt,
-          url: mainUrl,
-          media: { ...media, videoUrl, imageUrl: sanitizeUrl(media.imageUrl, {}) },
-        })
-        : null,
-      translationIssues,
-    };
-  }
-
-  async postNewsItem(item, channel, { updateState = true } = {}) {
-    if (!channel?.isTextBased()) {
-      throw new Error('A megadott csatorna nem szöveges.');
-    }
-
-    const payload = await this.buildMessagePayload(item);
-    for (const [index, messagePayload] of payload.payloads.entries()) {
-      const outgoingPayload = { ...messagePayload };
-      if (index === 0 && this.newsPingRoleId) {
-        outgoingPayload.content = `<@&${this.newsPingRoleId}>`;
-        outgoingPayload.allowedMentions = {
-          parse: [],
-          users: [],
-          roles: [this.newsPingRoleId],
-          repliedUser: false,
-        };
-      }
-      await channel.send(outgoingPayload);
-    }
-
-    let reviewChannel = null;
-    let deliveryMode = 'public';
-    if (payload.requiresReview && this.reviewChannelId) {
-      reviewChannel = await this.ensureReviewChannel();
-      if (reviewChannel && reviewChannel.id !== channel.id) {
-        // A publikus uzenet mar sikeresen elment fentebb - egy review-csatorna kuldesi hiba
-        // itt nem szabad, hogy megakadalyozza a markItemAsSeen/saveState lefutasat lentebb,
-        // kulonben a kovetkezo poll ciklus ujra "uj"-nak latja es ujra kikuldi publikusan
-        // ugyanezt a mar publikalt hirt.
-        try {
-          await reviewChannel.send(payload.reviewPayload);
-          deliveryMode = 'public+review';
-        } catch (error) {
-          console.error(`Cs2NewsService: review csatorna kuldes sikertelen: ${error.message}`);
-          deliveryMode = 'public+review_failed';
-        }
-      }
-    }
-
-    if (updateState) {
-      this.markItemAsSeen(item);
-      await this.saveState();
-    }
-
-    return {
-      channel,
-      reviewChannel,
-      deliveryMode,
-      translationIssues: payload.translationIssues,
-    };
-  }
-
-  async getLatestNewsItem() {
-    const items = await this.fetchNewsItems(10);
-    const publishableItems = items.filter((item) => shouldPublishAnnouncementType(item.announcementType));
-    if (!publishableItems.length) {
-      return null;
-    }
-    return publishableItems[0];
-  }
-
-  async sendLatestNews({ channelId = null, updateState = true } = {}) {
-    const item = await this.getLatestNewsItem();
-    if (!item) {
-      throw new Error('Nem találtam friss CS2 hírt.');
-    }
-
-    let channel = null;
-    if (channelId) {
-      channel = this.client.channels.cache.get(channelId);
-      if (!channel) {
-        channel = await this.client.channels.fetch(channelId).catch(() => null);
-      }
-    } else {
-      channel = await this.ensureChannel();
-    }
-
-    if (!channel) {
-      throw new Error('Nem sikerült megtalálni a cél csatornát.');
-    }
-
-    const delivery = await this.postNewsItem(item, channel, { updateState });
-    return { item, channel: delivery.channel, deliveryMode: delivery.deliveryMode };
-  }
-
-  async sendLatestNewsBatch({ limit = 10, channelId = null, updateState = true } = {}) {
-    const items = await this.fetchNewsItems(limit);
-    const latestFirst = items
-      .filter((item) => shouldPublishAnnouncementType(item.announcementType))
-      .slice(0, limit);
-    const sorted = latestFirst.sort((a, b) => {
-      const timeDiff = a.date - b.date;
-      if (timeDiff !== 0) {
-        return timeDiff;
-      }
-      const priorityDiff = getAnnouncementPriority(a.announcementType) - getAnnouncementPriority(b.announcementType);
-      if (priorityDiff !== 0) {
-        return priorityDiff;
-      }
-      return String(a?.gid ?? '').localeCompare(String(b?.gid ?? ''));
-    });
-    if (!sorted.length) {
-      throw new Error('Nem találtam friss CS2 hírt.');
-    }
-
-    let channel = null;
-    if (channelId) {
-      channel = this.client.channels.cache.get(channelId);
-      if (!channel) {
-        channel = await this.client.channels.fetch(channelId).catch(() => null);
-      }
-    } else {
-      channel = await this.ensureChannel();
-    }
-
-    if (!channel) {
-      throw new Error('Nem sikerült megtalálni a cél csatornát.');
-    }
-
-    for (const item of sorted) {
-      await this.postNewsItem(item, channel, { updateState: false });
-    }
-
-    if (updateState) {
-      this.markMostRecentItemsAsSeen(sorted);
-      await this.saveState();
-    }
-
-    return { items: sorted, channel };
-  }
-
-  noteFetchFailure(error) {
-    this.consecutiveFetchFailures += 1;
-    const failures = this.consecutiveFetchFailures;
-    const now = Date.now();
-    // Múló Steam-hiba (502, időtúllépés, hálózati hiba) csak tartós kimaradásnál kerül a konzolba,
-    // a nem múló hiba (pl. 403/404 vagy hibás válasz) viszont azonnal.
-    const transient = isTransientNewsFetchError(error);
-    if (transient && failures < NEWS_FAILURE_WARN_THRESHOLD) {
+  async sendReviewIfNeeded(recordKey, prepared, messages) {
+    const reasons = this.reviewReasons(prepared);
+    if (!reasons.length || !this.reviewChannelId) {
       return;
     }
-    if (this.fetchFailureWarnedAt && now - this.fetchFailureWarnedAt < NEWS_FAILURE_REWARN_MS) {
+    const reviewChannel = await this.resolveTextChannel(this.reviewChannelId);
+    if (!reviewChannel || reviewChannel.id === messages[0]?.channelId) {
+      return;
+    }
+    const style = kindStyle(prepared.kind);
+    const container = new ContainerBuilder().setAccentColor(REVIEW_ACCENT);
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
+      '### ⚠️ CS2-hír: érdemes átnézni a fordítást',
+      `**${prepared.post.title}** · ${style.label}`,
+      ...reasons.map((reason) => `- ${reason}`),
+      `-# [Ugrás a poszthoz](${messages[0].url})`,
+    ].join('\n')));
+    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`${BUTTON_PREFIX}retranslate:${recordKey}`).setStyle(ButtonStyle.Primary).setEmoji('🔄').setLabel('Újrafordítás'),
+      new ButtonBuilder().setCustomId(`${BUTTON_PREFIX}delete:${recordKey}`).setStyle(ButtonStyle.Danger).setEmoji('🗑️').setLabel('Poszt törlése'),
+    ));
+    await reviewChannel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+  }
+
+  // --- Admin gombok ---
+
+  isNewsButton(customId) {
+    return typeof customId === 'string' && customId.startsWith(BUTTON_PREFIX);
+  }
+
+  async handleButton(interaction) {
+    const [, action, key] = interaction.customId.split(':');
+    const allowed = await ensureMinimumStaffLevel(interaction, STAFF_LEVELS.PROBAIDOS_ADMIN, 'Ehhez a művelethez admin jogosultság kell.');
+    if (!allowed) {
       return;
     }
 
-    this.fetchFailureWarnedAt = now;
-    if (!transient) {
-      console.error(`CS2NewsService poll hiba: ${error.message}`);
+    if (action === 'delete') {
+      const record = this.posts[key];
+      await interaction.reply({
+        content: record
+          ? `Biztosan törlöd a(z) **${record.title}** posztot a hírcsatornából${record.messageIds.length > 1 ? ` (${record.messageIds.length} üzenet)` : ''}? A követő szerverekről is eltűnik.`
+          : 'Ehhez a poszthoz már nincs nyilvántartott üzenet (lehet, hogy már törölték).',
+        components: record ? [new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setCustomId(`${BUTTON_PREFIX}delete-confirm:${key}`).setStyle(ButtonStyle.Danger).setLabel('Igen, törlöm'),
+        )] : [],
+        flags: MessageFlags.Ephemeral,
+      });
       return;
     }
-    console.warn(
-      `CS2NewsService: a Steam hírek lekérése egymás után ${failures} alkalommal sikertelen (utolsó hiba: ${error.message}). `
-      + 'A bot tovább próbálkozik, a kimaradt híreket az első sikeres lekérés pótolja.',
-    );
-  }
 
-  noteFetchSuccess() {
-    const failures = this.consecutiveFetchFailures;
-    const wasReported = this.fetchFailureWarnedAt > 0;
-    this.consecutiveFetchFailures = 0;
-    this.fetchFailureWarnedAt = 0;
-    if (wasReported) {
-      console.log(`CS2NewsService: a Steam hírek lekérése újra működik (${failures} sikertelen lekérés után).`);
+    if (action === 'delete-confirm') {
+      await interaction.update({ content: 'Törlés folyamatban…', components: [] });
+      const deleted = await this.deletePost(key);
+      await interaction.editReply({ content: deleted ? '🗑️ A poszt törölve.' : 'A posztot nem találtam (lehet, hogy már törölték).' });
+      return;
     }
-  }
 
-  async poll() {
-    this.isRunning = true;
-    try {
-      let items;
+    if (action === 'retranslate') {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       try {
-        items = await this.fetchNewsItems(this.pollFetchCount);
+        const result = await this.retranslatePost(key);
+        await interaction.editReply({ content: result });
       } catch (error) {
-        this.noteFetchFailure(error);
-        return;
+        await interaction.editReply({ content: `Az újrafordítás nem sikerült: ${error.message}` });
       }
-      this.noteFetchSuccess();
-
-      const newItems = this.selectNewItems(items);
-
-      if (!newItems.length) {
-        return;
-      }
-
-      const channel = await this.ensureChannel();
-      if (!channel) {
-        console.warn('CS2NewsService: nem található a beállított hírcsatorna.');
-        return;
-      }
-
-      const processedItems = [];
-      for (const item of newItems) {
-        if (!shouldPublishAnnouncementType(item.announcementType)) {
-          processedItems.push(item);
-          continue;
-        }
-
-        try {
-          await this.postNewsItem(item, channel, { updateState: false });
-          processedItems.push(item);
-        } catch (error) {
-          console.error(`CS2NewsService: nem sikerült hírt küldeni: ${error.message}`);
-          break;
-        }
-      }
-
-      if (processedItems.length > 0) {
-        for (const item of processedItems) {
-          this.markItemAsSeen(item);
-        }
-        await this.saveState();
-      }
-    } catch (error) {
-      console.error(`CS2NewsService poll hiba: ${error.message}`);
-    } finally {
-      this.scheduleNext();
     }
+  }
+
+  async deletePost(key) {
+    const record = this.posts[key];
+    if (!record) {
+      return false;
+    }
+    for (const messageId of record.messageIds) {
+      await sendBoundedRequest(this.client, 'delete', Routes.channelMessage(record.channelId, messageId)).catch(() => {});
+    }
+    delete this.posts[key];
+    await this.saveState();
+    return true;
+  }
+
+  async findItemsByGid(gids) {
+    const wanted = gids.filter(Boolean);
+    const items = await this.fetchNewsItems(100);
+    return new Map(items.filter((item) => wanted.includes(item.gid)).map((item) => [item.gid, item]));
+  }
+
+  async retranslatePost(key) {
+    const record = this.posts[key];
+    if (!record?.parts) {
+      throw new Error('ehhez a poszthoz nincs nyilvántartott üzenet');
+    }
+    const { parts } = record;
+    const byGid = await this.findItemsByGid([parts.blogGid, parts.notesGid, parts.linkedBlogGid, parts.linkedNotesGid]);
+    const resolved = {
+      kind: parts.kind,
+      blogItem: parts.blogGid ? byGid.get(parts.blogGid) : null,
+      notesItem: parts.notesGid ? byGid.get(parts.notesGid) : null,
+      linkedBlog: parts.linkedBlogGid ? byGid.get(parts.linkedBlogGid) : null,
+      linkedNotes: parts.linkedNotesGid ? byGid.get(parts.linkedNotesGid) : null,
+    };
+    if ((parts.blogGid && !resolved.blogItem) || (parts.notesGid && !resolved.notesItem)) {
+      throw new Error('az eredeti poszt már nem érhető el a Steam hírfolyamában');
+    }
+
+    const prepared = await this.preparePost({ key }, { useCache: false, parts: resolved });
+    const payloads = renderPost(prepared.post, { pingRoleId: this.newsPingRoleId });
+    const providerLabel = prepared.translation.provider === 'claude' ? 'Claude' : 'Google gépi fordítás';
+
+    if (payloads.length === record.messageIds.length) {
+      for (const [index, payload] of payloads.entries()) {
+        await sendBoundedRequest(this.client, 'patch', Routes.channelMessage(record.channelId, record.messageIds[index]), {
+          body: {
+            components: payload.components.map((component) => component.toJSON()),
+            flags: MessageFlags.IsComponentsV2,
+            allowed_mentions: { parse: [] },
+          },
+        });
+      }
+      this.recordPost(key, { ...record, title: prepared.post.title, provider: prepared.translation.provider, retranslatedAt: Date.now() });
+      await this.saveState();
+      return `🔄 Újrafordítva (${providerLabel}), a poszt frissült.${prepared.translation.claudeError ? `\nA Claude-hiba: ${prepared.translation.claudeError}` : ''}`;
+    }
+
+    // Más lett az üzenetek száma: a régit töröljük, az újat ping nélkül tesszük ki.
+    const channel = await this.resolveTextChannel(record.channelId);
+    if (!channel) {
+      throw new Error('a hírcsatorna nem érhető el');
+    }
+    for (const messageId of record.messageIds) {
+      await sendBoundedRequest(this.client, 'delete', Routes.channelMessage(record.channelId, messageId)).catch(() => {});
+    }
+    const sent = [];
+    for (const payload of renderPost(prepared.post, { pingRoleId: null })) {
+      sent.push(await channel.send(payload));
+    }
+    this.queueCrosspost(channel, sent);
+    this.recordPost(key, {
+      ...record,
+      messageIds: sent.map((message) => message.id),
+      title: prepared.post.title,
+      provider: prepared.translation.provider,
+      retranslatedAt: Date.now(),
+    });
+    await this.saveState();
+    return `🔄 Újrafordítva (${providerLabel}). A poszt hossza megváltozott, ezért újra kiküldtem (ping nélkül).`;
+  }
+
+  // --- Admin előnézet (/admin cs2-frissites-teszt) ---
+
+  async listRecentGroups(limit = 10) {
+    const items = await this.fetchNewsItems(60);
+    return buildPostGroups(items)
+      .sort((a, b) => b.date - a.date)
+      .slice(0, limit)
+      .map((group) => ({
+        ...group,
+        posted: group.gids.some((gid) => this.posts[gid]),
+        processed: group.gids.every((gid) => this.isProcessed(gid)),
+      }));
+  }
+
+  // A csoport teljes tartalma (a feldolgozottságtól függetlenül) – előnézethez és kézi kiküldéshez.
+  fullGroupParts(group) {
+    if (group.kind === 'update') {
+      return { kind: 'update', blogItem: group.primary, notesItem: group.notes, linkedNotes: group.notes };
+    }
+    return group.kind === 'patch'
+      ? { kind: 'patch', blogItem: null, notesItem: group.primary }
+      : { kind: 'news', blogItem: group.primary, notesItem: null };
+  }
+
+  async renderGroupPreview(group) {
+    const prepared = await this.preparePost(group, { parts: this.fullGroupParts(group) });
+    return { prepared, payloads: renderPost(prepared.post, { pingRoleId: null }) };
+  }
+
+  // Élesítés kézzel: egy kimaradt poszt kiküldése a hírcsatornába pinggel, közzététellel, mintha most jött volna.
+  async publishGroupManually(group) {
+    if (group.gids.some((gid) => this.posts[gid])) {
+      throw new Error('ez a poszt már kiment a hírcsatornába');
+    }
+    const channel = await this.ensureChannel();
+    if (!channel) {
+      throw new Error('a hírcsatorna nem érhető el');
+    }
+    const result = await this.publishGroup(group, channel, { live: true, parts: this.fullGroupParts(group) });
+    this.markProcessed([group.primary, group.notes]);
+    await this.saveState();
+    return result;
+  }
+
+  translatorStatus() {
+    return isClaudeConfigured() ? 'Claude' : 'Google gépi fordítás (nincs ANTHROPIC_API_KEY)';
   }
 }
+
+Cs2NewsService.buildPostGroups = buildPostGroups;
+Cs2NewsService.isDirectUpdateTitle = isDirectUpdateTitle;
 
 module.exports = Cs2NewsService;

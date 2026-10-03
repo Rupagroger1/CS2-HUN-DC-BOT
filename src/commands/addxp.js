@@ -69,7 +69,6 @@ module.exports = {
           user: targetUser,
           profileLevel: result.profileLevel,
           fallbackChannel: interaction.channel,
-          source: result.leveledUp ? { type: xpType, level: result.newLevel } : null,
         });
       }
 

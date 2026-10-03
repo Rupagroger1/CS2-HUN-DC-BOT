@@ -1,6 +1,6 @@
 const { AttachmentBuilder } = require('discord.js');
 const { loadImage } = require('@napi-rs/canvas');
-const { initDatabase, getJsonState, setJsonState } = require('../database');
+const { initDatabase, getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
 const { getAllProfileProgress } = require('../leveling');
 const { fetchWithTimeout } = require('./asyncUtils');
 const { formatNumber, formatCompactNumber, renderRankedListCard } = require('./leaderboardCard');
@@ -246,7 +246,10 @@ class WeeklyXpHighlightsService {
     try {
       return await this.tick(options);
     } catch (error) {
-      console.error(`WeeklyXpHighlightsService hiba: ${error.message}`);
+      // Adatbázis-kiesésnél a következő (5 perces) kör pótolja; a kiesést az adatbázis-modul jelzi.
+      if (!isDatabaseUnavailableError(error)) {
+        console.error(`WeeklyXpHighlightsService hiba: ${error.message}`);
+      }
       return null;
     } finally {
       this.running = false;

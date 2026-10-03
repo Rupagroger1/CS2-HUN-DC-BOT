@@ -783,8 +783,16 @@ async function applyMemberTimeout(member, durationMs, reason, options = {}) {
   };
 }
 
+function getDelegatedSubcommand(interaction) {
+  const subcommand = interaction?.options?.getSubcommand?.(false);
+  return subcommand ? DELEGATED_ADMIN_SUBCOMMANDS.get(subcommand) ?? null : null;
+}
+
 module.exports = {
   timeoutMs: ADMIN_COMMAND_TIMEOUT_MS,
+  // A hosszú előnézetek (CS2-fordítás, Liquipedia-meccskártyák) saját időkorlátot és "lassú" határt adnak.
+  resolveTimeoutMs: (interaction) => getDelegatedSubcommand(interaction)?.timeoutMs ?? ADMIN_COMMAND_TIMEOUT_MS,
+  resolveSlowWarnMs: (interaction) => getDelegatedSubcommand(interaction)?.slowWarnMs ?? null,
   data: new SlashCommandBuilder()
     .setName('admin')
     .setDescription('Központi admin és moderációs parancsok.')
@@ -1076,17 +1084,23 @@ module.exports = {
     .addSubcommand((subcommand) => subcommand
       .setName('cs2-frissites-teszt')
       .setNameLocalization('hu', 'cs2-frissítés-teszt')
-      .setDescription('Tesztküldés a CS2-frissítések hírszolgáltatásához.')
-      .addChannelOption((option) => option
-        .setName('csatorna')
-        .setDescription('A nyilvános teszt célcsatornája (alapból az aktuális).')
-        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+      .setDescription('CS2-frissítés előnézete (alapból csak te látod), kimaradt poszt kézi kiküldése.')
+      .addIntegerOption((option) => option
+        .setName('sorszam')
+        .setNameLocalization('hu', 'sorszám')
+        .setDescription('Hányadik legutóbbi Steam-poszt legyen (1 = a legfrissebb).')
+        .setMinValue(1)
+        .setMaxValue(10)
         .setRequired(false))
       .addChannelOption((option) => option
-        .setName('review_csatorna')
-        .setNameLocalization('hu', 'ellenőrző-csatorna')
-        .setDescription('Ehhez a teszthez felülírja az ellenőrző (review) csatornát.')
+        .setName('csatorna')
+        .setDescription('Ha megadod, ide küldi ki az előnézetet (ping nélkül). Alapból csak te látod.')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setRequired(false))
+      .addBooleanOption((option) => option
+        .setName('eles')
+        .setNameLocalization('hu', 'éles')
+        .setDescription('Kiküldés élesben a hírcsatornába (pinggel, közzététellel), pl. egy kimaradt poszthoz.')
         .setRequired(false)))
     .addSubcommand((subcommand) => subcommand
       .setName('esport-teszt')

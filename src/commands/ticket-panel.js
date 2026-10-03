@@ -1,28 +1,21 @@
-﻿const {
+const {
   SlashCommandBuilder,
-  ChannelType,
+  MessageFlags,
   PermissionsBitField,
 } = require('discord.js');
 const { ensureRoleAccess, ADMIN_ROLE_IDS } = require('../services/commandAccess');
 
+// A ticketpanelt a bot magától tartja karban a ticketnyitó csatornában; ez a parancs azonnal újraküldi.
 module.exports = {
   legacyAdmin: true,
   data: new SlashCommandBuilder()
     .setName('ticket-panel')
-    .setDescription('Fejlett, modern ticket-panel kihelyezése.')
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
-    .addChannelOption((option) => option
-      .setName('csatorna')
-      .setDescription('Melyik csatornába küldjük a panelt? (alapértelmezetten az aktuális)')
-      .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-      .setRequired(false)),
+    .setDescription('A ticketpanel újraküldése a ticketnyitó csatornába.')
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
 
   async execute(interaction) {
-    const guild = interaction.guild;
-    if (!guild) {
-      await interaction.reply({
-        content: 'Csak szerveren használható.',
-      });
+    if (!interaction.guild) {
+      await interaction.reply({ content: 'Csak szerveren használható.', flags: MessageFlags.Ephemeral });
       return;
     }
 
@@ -35,28 +28,19 @@ module.exports = {
 
     const manager = interaction.client.ticketManager;
     if (!manager) {
-      await interaction.reply({
-        content: 'A ticket rendszer nincs inicializálva.',
-      });
+      await interaction.reply({ content: 'A ticketrendszer nem aktív.', flags: MessageFlags.Ephemeral });
       return;
     }
 
-    const targetChannel = interaction.options.getChannel('csatorna') ?? interaction.channel;
-
-    if (!targetChannel?.isTextBased()) {
-      await interaction.reply({
-        content: 'A ticket panelt csak szöveges csatornába küldheted.',
-      });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const result = await manager.ensurePanel({ force: true }).catch((error) => ({ status: 'error', error }));
+    if (result.status !== 'posted') {
+      const reason = result.status === 'missing_channel'
+        ? 'nem találom a ticketnyitó csatornát'
+        : result.error?.message ?? result.status;
+      await interaction.editReply({ content: `Nem sikerült újraküldeni a panelt: ${reason}.` });
       return;
     }
-
-    await manager.deployPanel({
-      channel: targetChannel,
-      executor: interaction.user,
-    });
-
-    await interaction.reply({
-      content: `✅ Ticket panel publikálva itt: ${targetChannel}`,
-    });
+    await interaction.editReply({ content: `A ticketpanel újraküldve: <#${manager.panelChannelId}>` });
   },
 };

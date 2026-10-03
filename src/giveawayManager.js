@@ -18,6 +18,7 @@ const {
   getEntryCount,
   listEntries,
 } = require('./giveaways');
+const { isDatabaseUnavailableError } = require('./database');
 
 const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_REFRESH_DELAY_MS = 4_000;
@@ -934,6 +935,10 @@ class GiveawayManager {
   handlePollError(error, phase = 'poll') {
     if (!isTransientDatabaseError(error)) {
       this.emitWarn(`giveaway: ${phase} error: ${error.message}`);
+      return;
+    }
+    // A MySQL-szerver kiesését az adatbázis-modul jelzi összesítve; a következő lekérdezés úgyis újrapróbálja.
+    if (isDatabaseUnavailableError(error)) {
       return;
     }
 

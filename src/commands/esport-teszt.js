@@ -105,6 +105,9 @@ async function classifyFreshItems(preview, liveService) {
 
 module.exports = {
   legacyAdmin: true,
+  // A meccskártya-előnézet a Liquipedia 30 mp-es korlátja miatt kb. egy perc (a válasz deferelt).
+  timeoutMs: 3 * 60 * 1000,
+  slowWarnMs: 3 * 60 * 1000,
   data: new SlashCommandBuilder()
     .setName('esport-teszt')
     .setDescription('E-sport hírek előnézete: Major-minta vagy friss HLTV-hírek.'),

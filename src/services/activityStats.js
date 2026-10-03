@@ -6,7 +6,7 @@
 // legfeljebb az utolsó percet veszítheti el, és a MySQL-t sem terheli eseményenkénti írás.
 // A voice-létszámot percenként mintavételezzük (ebből jön a voice-idő), a csúcsot pedig minden
 // voice-állapotváltozásnál is frissítjük, hogy egy rövid csúcs se csússzon ki két minta között.
-const { initDatabase, getJsonState, setJsonState } = require('../database');
+const { initDatabase, getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
 
 const TIME_ZONE = 'Europe/Budapest';
 const STATE_VERSION = 1;
@@ -261,7 +261,10 @@ class ActivityStatsService {
     this.sampleTimer = setInterval(() => this.sampleVoice(), VOICE_SAMPLE_INTERVAL_MS);
     this.flushTimer = setInterval(() => {
       this.flush().catch((error) => {
-        console.warn(`Aktivitás-statisztika mentése sikertelen: ${error.message}`);
+        // Adatbázis-kiesésnél az adat a memóriában marad és a következő körben mentődik; azt az adatbázis-modul jelzi.
+        if (!isDatabaseUnavailableError(error)) {
+          console.warn(`Aktivitás-statisztika mentése sikertelen: ${error.message}`);
+        }
       });
     }, FLUSH_INTERVAL_MS);
     this.cleanupTimer = setInterval(() => {

@@ -17,14 +17,22 @@ const LEVEL_QUADRATIC_COST = (() => {
   return Number.isFinite(raw) ? Math.max(0, raw) : 25;
 })();
 
+// Szintlépési jutalom: 500 + 75·szint + 2,5·szint² kredit, mérföldkőnél ennek háromszorosa.
+// A szintek ára négyzetesen nő, ezért a jutalom is: egy normál szintlépés nagyjából egy /napi-t ér,
+// egy mérföldkő egy bolti tárgyat (10. szint 4 500, 30. szint 15 000, 50. szint 31 500).
 const PROFILE_LEVEL_REWARD_BASE = (() => {
-  const raw = Number.parseInt(process.env.PROFILE_LEVEL_REWARD_BASE ?? '300', 10);
-  return Number.isFinite(raw) ? Math.max(0, raw) : 300;
+  const raw = Number.parseInt(process.env.PROFILE_LEVEL_REWARD_BASE ?? '500', 10);
+  return Number.isFinite(raw) ? Math.max(0, raw) : 500;
 })();
 
 const PROFILE_LEVEL_REWARD_STEP = (() => {
-  const raw = Number.parseInt(process.env.PROFILE_LEVEL_REWARD_STEP ?? '60', 10);
-  return Number.isFinite(raw) ? Math.max(0, raw) : 60;
+  const raw = Number.parseInt(process.env.PROFILE_LEVEL_REWARD_STEP ?? '75', 10);
+  return Number.isFinite(raw) ? Math.max(0, raw) : 75;
+})();
+
+const PROFILE_LEVEL_REWARD_QUADRATIC = (() => {
+  const raw = Number.parseFloat(process.env.PROFILE_LEVEL_REWARD_QUADRATIC ?? '2.5');
+  return Number.isFinite(raw) ? Math.max(0, raw) : 2.5;
 })();
 
 const PROFILE_LEVEL_MILESTONE_EVERY = (() => {
@@ -32,21 +40,9 @@ const PROFILE_LEVEL_MILESTONE_EVERY = (() => {
   return Number.isFinite(raw) ? Math.max(0, raw) : 5;
 })();
 
-const PROFILE_LEVEL_MILESTONE_BASE = (() => {
-  const raw = Number.parseInt(process.env.PROFILE_LEVEL_MILESTONE_BASE ?? '1200', 10);
-  return Number.isFinite(raw) ? Math.max(0, raw) : 1200;
-})();
-
-const PROFILE_LEVEL_MILESTONE_STEP = (() => {
-  const raw = Number.parseInt(process.env.PROFILE_LEVEL_MILESTONE_STEP ?? '100', 10);
-  return Number.isFinite(raw) ? Math.max(0, raw) : 100;
-})();
-
-// A profilszint két részszint összege, így kb. kétszer olyan gyakran jön szintlépés, mint amikor
-// egyetlen közös XP-görbén lépett: a jutalom ezért a képlet fele, hogy ne legyen kreditinfláció.
-const PROFILE_LEVEL_REWARD_SCALE = (() => {
-  const raw = Number.parseFloat(process.env.PROFILE_LEVEL_REWARD_SCALE ?? '0.5');
-  return Number.isFinite(raw) ? Math.max(0, raw) : 0.5;
+const PROFILE_LEVEL_MILESTONE_MULTIPLIER = (() => {
+  const raw = Number.parseFloat(process.env.PROFILE_LEVEL_MILESTONE_MULTIPLIER ?? '3');
+  return Number.isFinite(raw) ? Math.max(1, raw) : 3;
 })();
 
 function sanitizeXp(value) {
@@ -109,19 +105,21 @@ function computeProfileProgress(textXP, voiceXP) {
 
 function calculateProfileLevelReward(level) {
   const safeLevel = Number.isFinite(level) ? Math.max(0, Math.floor(level)) : 0;
-  let reward = PROFILE_LEVEL_REWARD_BASE + (safeLevel * PROFILE_LEVEL_REWARD_STEP);
+  let reward = PROFILE_LEVEL_REWARD_BASE
+    + (safeLevel * PROFILE_LEVEL_REWARD_STEP)
+    + (safeLevel * safeLevel * PROFILE_LEVEL_REWARD_QUADRATIC);
   if (PROFILE_LEVEL_MILESTONE_EVERY > 0 && safeLevel > 0 && safeLevel % PROFILE_LEVEL_MILESTONE_EVERY === 0) {
-    reward += PROFILE_LEVEL_MILESTONE_BASE + (safeLevel * PROFILE_LEVEL_MILESTONE_STEP);
+    reward *= PROFILE_LEVEL_MILESTONE_MULTIPLIER;
   }
-  return Math.max(0, Math.round((reward * PROFILE_LEVEL_REWARD_SCALE) / 10) * 10);
+  return Math.max(0, Math.round(reward / 10) * 10);
 }
 
 module.exports = {
   PROFILE_LEVEL_REWARD_BASE,
   PROFILE_LEVEL_REWARD_STEP,
+  PROFILE_LEVEL_REWARD_QUADRATIC,
   PROFILE_LEVEL_MILESTONE_EVERY,
-  PROFILE_LEVEL_MILESTONE_BASE,
-  PROFILE_LEVEL_MILESTONE_STEP,
+  PROFILE_LEVEL_MILESTONE_MULTIPLIER,
   sanitizeXp,
   nextLevelCost,
   computeLevel,

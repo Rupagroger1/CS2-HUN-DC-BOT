@@ -58,6 +58,19 @@ function targetLevelRole(levelRoles, profileLevel) {
   return target;
 }
 
+// A kártyák kiemelőszínéhez: { level, color } a rang színével (#rrggbb), színtelen rangnál color null.
+function toLevelTier(entry) {
+  if (!entry) return null;
+  const color = entry.role?.colors?.primaryColor ?? entry.role?.color ?? 0;
+  return { level: entry.level, color: color ? `#${color.toString(16).padStart(6, '0')}` : null };
+}
+
+// A profilszinthez tartozó (legmagasabb elért) SZINT-rang, vagy null, ha még nincs.
+function getLevelTier(guild, profileLevel) {
+  if (!guild) return null;
+  return toLevelTier(targetLevelRole(getLevelRoles(guild), Math.max(0, Number(profileLevel) || 0)));
+}
+
 function isInSync(member, levelRoles, target) {
   const held = levelRoles.filter(({ role }) => member.roles.cache.has(role.id));
   return target ? held.length === 1 && held[0].role.id === target.role.id : held.length === 0;
@@ -144,6 +157,8 @@ async function initLevelRoles(client, guildId) {
 
 module.exports = {
   getLevelRoles,
+  getLevelTier,
+  toLevelTier,
   initLevelRoles,
   isLevelRoleId,
   restoreMemberLevelRole,

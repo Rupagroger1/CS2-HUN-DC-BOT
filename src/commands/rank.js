@@ -12,6 +12,7 @@ const { computeProfileProgress } = require('../progression');
 const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { getMemberProfileRankPosition } = require('../services/memberRankings');
+const { getLevelTier } = require('../services/levelRoles');
 
 // A helyezés ugyanabból a tagokra szűrt rangsorból jön, mint a /toplista-é, így a kettő egyezik.
 // Ha a szűrt rangsor épp nem érhető el gyorsan (pl. első taglista-lekérés), marad a nyers SQL-helyezés.
@@ -224,7 +225,6 @@ module.exports = {
         targetUser.username,
       ) || targetUser.username;
 
-      const guildIconUrl = guild.iconURL({ size: 256, extension: 'png' }) ?? null;
       // Profilszint = chatszint + hangszint, a kártyán a három szám mindig összeadódik.
       const progress = computeProfileProgress(textXP, voiceXP);
       const profileXP = progress.profileXP;
@@ -267,8 +267,8 @@ module.exports = {
       const cardBuffer = await withTimeout(
         () => generateRankCard({
           username: displayName,
+          userId: targetUser.id,
           avatarUrl: targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }),
-          guildIconUrl,
           overallRank: combinedRank,
           profileStats: {
             level: progress.level,
@@ -291,6 +291,8 @@ module.exports = {
             rank: combinedRank,
           },
           extraStats,
+          // A kiemelőszín a SZINT-rang színe, mint a szintlépés-kártyán.
+          levelTier: getLevelTier(guild, progress.level),
           equippedThemeId,
           equippedAvatarFrameId: avatarDecorations.frameId,
           equippedAvatarGlowId: avatarDecorations.glowId,

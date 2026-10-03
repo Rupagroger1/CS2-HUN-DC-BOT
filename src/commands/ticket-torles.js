@@ -1,6 +1,7 @@
-﻿const {
+const {
   SlashCommandBuilder,
   ChannelType,
+  MessageFlags,
   PermissionFlagsBits,
 } = require('discord.js');
 const { ADMIN_ROLE_IDS, ensureRoleAccess } = require('../services/commandAccess');
@@ -10,7 +11,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('ticket-torles')
     .setNameLocalization('hu', 'ticket-törlés')
-    .setDescription('Ticket csatorna törlése slash parancsból, opcionális indokkal.')
+    .setDescription('Ticket lezárása és csatornájának törlése, opcionális indokkal.')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addChannelOption((option) => option
       .setName('csatorna')
@@ -26,9 +27,7 @@ module.exports = {
   async execute(interaction) {
     const guild = interaction.guild;
     if (!guild) {
-      await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren használhatod.',
-      });
+      await interaction.reply({ content: 'Ezt a parancsot csak szerveren használhatod.', flags: MessageFlags.Ephemeral });
       return;
     }
 
@@ -41,46 +40,36 @@ module.exports = {
 
     const manager = interaction.client.ticketManager;
     if (!manager) {
-      await interaction.reply({
-        content: 'A ticket rendszer nem aktív.',
-      });
+      await interaction.reply({ content: 'A ticketrendszer nem aktív.', flags: MessageFlags.Ephemeral });
       return;
     }
 
     const targetChannel = interaction.options.getChannel('csatorna') ?? interaction.channel;
     if (!targetChannel?.isTextBased()) {
-      await interaction.reply({
-        content: 'Csak szöveges ticket csatornát adhatsz meg törléshez.',
-      });
+      await interaction.reply({ content: 'Csak szöveges ticketcsatornát adhatsz meg.', flags: MessageFlags.Ephemeral });
       return;
     }
 
-    const reason = interaction.options.getString('ok') ?? 'Nincs megadva.';
-
+    const reason = interaction.options.getString('ok')?.trim() || null;
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const result = await manager.closeTicket({
       guild,
       channelId: targetChannel.id,
       closedBy: interaction.user,
       reason,
-      suppressChannelNotice: true,
     });
 
     if (!result.success && result.code !== 'already_closed') {
-      await interaction.reply({
-        content: result.message ?? 'Nem találtam ticketet ehhez a csatornához, így nem tudom törölni.',
-      });
+      await interaction.editReply({ content: result.message ?? 'Ehhez a csatornához nem tartozik ticket.' });
       return;
     }
 
-    const canDeleteChannel = Boolean(targetChannel?.deletable);
-    const deleted = Boolean(result.deleted);
-
-    await interaction.reply({
-      content: deleted
-        ? `✅ Ticket lezárva, csatorna törölve: ${targetChannel}`
-        : canDeleteChannel
-          ? `✅ Ticket lezárva, csatorna törlése folyamatban: ${targetChannel}`
-          : 'Ticket lezárva, de nincs jogosultságom törölni ezt a csatornát.',
+    await interaction.editReply({
+      content: !targetChannel.deletable
+        ? 'A ticket lezárva, de a csatornát nincs jogom törölni.'
+        : result.code === 'already_closed'
+          ? 'A ticket már le volt zárva, a csatorna törölve.'
+          : 'A ticket lezárva, a csatorna pár másodperc múlva törlődik.',
     });
   },
 };

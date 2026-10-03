@@ -4,6 +4,7 @@ const {
   applyVoiceExperienceBatch,
 } = require('./leveling');
 const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
+const { isDatabaseUnavailableError } = require('./database');
 
 const DEFAULT_CHANNEL_RESOLVE_TTL_MS = 60_000;
 
@@ -199,7 +200,10 @@ class VoiceTracker {
     try {
       await this.processTick();
     } catch (error) {
-      this.client.emit('warn', `VoiceTracker tick error: ${error.message}`);
+      // A MySQL-szerver kiesését az adatbázis-modul jelzi összesítve.
+      if (!isDatabaseUnavailableError(error)) {
+        this.client.emit('warn', `VoiceTracker tick error: ${error.message}`);
+      }
     } finally {
       this.tickRunning = false;
     }

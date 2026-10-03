@@ -5,7 +5,8 @@
 // „Rangjaim beállítása” gomb); a gomb egy csak a tag által látható szerkesztőt nyit, amelyben minden
 // kategória menüje a jelenlegi rangjaira van állítva, és minden változás azonnal életbe lép.
 // Biztonság: csak kezelhető, veszélyes jogosultság nélküli rangot ad/vesz el a bot.
-// A panel fölötti szabályzat-üzeneteket is a bot küldi (rulesMessages.js); a sorrendet ez a modul tartja.
+// A panel egyben a szabályzat is: egyetlen üzenet, felül a CS2-logó és a szabályzat szövege (rulesMessages.js),
+// alatta a rangválasztó fejléce, kategóriái és gombja.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,7 +26,7 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
-const { loadRules, postRules } = require('./rulesMessages');
+const { loadRules } = require('./rulesMessages');
 
 const PREFIX = 'selfroles:';
 const OPEN_ID = `${PREFIX}open`;
@@ -38,7 +39,7 @@ const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PANEL_VERSION = 5;
 const AUDIT_REASON = 'Rangválasztó';
 const PANEL_INTRO = 'Állítsd be, mit játszol és milyen rangod van: így könnyebben találsz csapattársat, és a profilodon is látszik, hol tartasz.';
-// Előre renderelt fejléckép (scripts/render-selfroles-banner.js): a szerveren nem rajzolunk vektorgrafikát.
+// Előre renderelt fejléckép (scripts/render-banner.js rangvalaszto): a szerveren nem rajzolunk vektorgrafikát.
 const BANNER_PATH = path.join(__dirname, '..', '..', 'assets', 'selfroles-banner.png');
 // Saját kategória-ikonok (scripts/render-selfroles-icons.js). A bot a saját (alkalmazás-) emojijai közé tölti
 // fel őket, így a szerver emojihelyeiből nem vesznek el. A név a kép hash-ét is tartalmazza: ha egy ikont
@@ -71,6 +72,9 @@ const DANGEROUS_PERMISSIONS = [
   PermissionFlagsBits.MuteMembers,
   PermissionFlagsBits.DeafenMembers,
 ];
+
+// A panel és a szerkesztő kategóriacímei ikon nélkül, letisztultan jelennek meg; true esetén újra elöl az ikon.
+const SHOW_CATEGORY_ICONS = false;
 
 // Megjelenítés a bevezető kérdései szerint (a kérdés-szöveg helyett rövid, egységes címek). Az ikon sorrendje:
 // a bot saját emojija (appIcon), a szerver emojija (icon), végül Unicode (unicodeIcon).
@@ -123,6 +127,10 @@ function resolveEmoji(guild, rawEmoji) {
 function findEmojiByName(guild, name) {
   const emoji = guild.emojis.cache.find((item) => item.name === name);
   return emoji ? { id: emoji.id, name: emoji.name, animated: Boolean(emoji.animated) } : null;
+}
+
+function iconPrefix(category) {
+  return SHOW_CATEGORY_ICONS && category.icon ? `${category.icon} ` : '';
 }
 
 function describeCategory(category) {
@@ -248,7 +256,7 @@ class SelfRolesService {
     for (const category of categories) {
       const selected = new Set(this.selectedOptionIds(member, category));
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-        `${category.icon ? `${category.icon} ` : ''}**${category.label}**\n-# ${category.single ? 'Egy választható' : 'Több is választható'}`,
+        `${iconPrefix(category)}**${category.label}**\n-# ${category.single ? 'Egy választható' : 'Több is választható'}`,
       ));
       const select = new StringSelectMenuBuilder()
         .setCustomId(`${SET_PREFIX}${category.id}`)
@@ -356,20 +364,29 @@ class SelfRolesService {
 
   // --- Állandó panel a csatornában ---
 
-  buildPanelModel(categories, banner) {
+  buildPanelModel(categories, banner, rules = null) {
     return {
       version: PANEL_VERSION,
+      // A szabályzat (logó + szöveg) is a modell része: ha átírjuk, az egész panel újra kimegy.
+      rules: rules ? { logo: crypto.createHash('sha1').update(rules.logo).digest('hex'), text: rules.text } : null,
       // A kép hash-e is a modell része: ha újrageneráljuk a bannert, a panel magától frissül.
       banner: crypto.createHash('sha1').update(banner).digest('hex'),
       // A szöveg is: ha átírjuk, a panel szintén magától frissül.
       intro: PANEL_INTRO,
-      // Kategóriánként külön szövegblokk (cím + halvány leírás): a blokkok közti térköz miatt nem zsúfolt.
-      entries: categories.map((category) => `${category.icon ? `${category.icon} ` : ''}**${category.label}**\n-# ${category.description}`),
+      // Kategóriánként külön szövegblokk: nagybetűs címsor (mint a banner alcíme) és alatta halvány leírás.
+      entries: categories.map((category) => `### ${iconPrefix(category)}${category.label.toLocaleUpperCase('hu-HU')}\n-# ${category.description}`),
     };
   }
 
   buildPanelPayload(model) {
     const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
+    if (model.rules) {
+      container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder().setURL('attachment://szabalyzat.png').setDescription('Counter-Strike 2'),
+      ));
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(model.rules.text));
+      container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large));
+    }
     container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
       new MediaGalleryItemBuilder().setURL('attachment://rangok.png').setDescription('Rangválasztó'),
     ));
@@ -394,32 +411,16 @@ class SelfRolesService {
     return this.panelInflight;
   }
 
-  // A szabályzat-üzenetek (logó + szöveg) a panel fölött: ha hiányoznak vagy a tartalmuk változott, újak mennek
-  // ki, és csak utána törlődnek a régiek. Az új szabályzat így a régi panel alá kerül; a panelt a hívó küldi újra.
-  async ensureRules(guild, channel) {
+  // A korábbi, külön szabályzat-üzenetek (logó + szöveg) törlése: a szabályzat már a panel része.
+  async retireRulesMessages(guild) {
     const stateKey = `rules_messages:${guild.id}`;
     const state = await getJsonState(stateKey).catch(() => null);
-    let rules = null;
-    try {
-      rules = loadRules();
-    } catch (error) {
-      console.warn(`Szabályzat betöltése sikertelen: ${error.message}`);
+    if (!state?.messageIds?.length) return;
+    const channel = guild.channels.cache.get(state.channelId);
+    for (const id of state.messageIds) {
+      await channel?.messages?.delete(id).catch(() => {});
     }
-
-    let currentIds = null;
-    if (state?.channelId === channel.id && state.messageIds?.length) {
-      const found = await Promise.all(state.messageIds.map((id) => channel.messages.fetch(id).catch(() => null)));
-      if (found.every(Boolean)) currentIds = state.messageIds;
-    }
-    if (!rules || (currentIds && state.hash === rules.hash)) return currentIds;
-
-    const messageIds = await postRules(channel, rules);
-    await setJsonState(stateKey, { channelId: channel.id, messageIds, hash: rules.hash, updatedAt: Date.now() });
-    const oldChannel = state?.channelId ? guild.channels.cache.get(state.channelId) : null;
-    for (const id of state?.messageIds ?? []) {
-      await oldChannel?.messages?.delete(id).catch(() => {});
-    }
-    return messageIds;
+    await setJsonState(stateKey, { channelId: state.channelId, messageIds: [], retiredAt: Date.now() });
   }
 
   async ensurePanelInternal({ force }) {
@@ -431,19 +432,25 @@ class SelfRolesService {
     const categories = await this.getCategories(guild, { force: true });
     if (!categories.length) return { status: 'no_categories' };
     const banner = fs.readFileSync(BANNER_PATH);
-    const model = this.buildPanelModel(categories, banner);
+    let rules = null;
+    try {
+      rules = loadRules();
+    } catch (error) {
+      // Hibás szabályzatfájl esetén a rangválasztó akkor is kimegy, csak a szabályzat nélkül.
+      console.warn(`Szabályzat betöltése sikertelen: ${error.message}`);
+    }
+    const model = this.buildPanelModel(categories, banner, rules);
     const hash = crypto.createHash('sha1').update(JSON.stringify(model)).digest('hex');
     const stateKey = `self_roles_panel:${guild.id}`;
     const state = await getJsonState(stateKey).catch(() => null);
-    const rulesIds = await this.ensureRules(guild, channel);
-    const lastRulesId = rulesIds?.at(-1) ?? null;
 
     let message = null;
     if (state?.messageId && state.channelId === channel.id) {
       message = await channel.messages.fetch(state.messageId).catch(() => null);
-      // A snowflake-azonosító időrendes: a panelnek a szabályzat utáni (nagyobb azonosítójú) üzenetnek kell lennie.
-      const belowRules = !lastRulesId || (message && BigInt(message.id) > BigInt(lastRulesId));
-      if (message && state.hash === hash && belowRules && !force) return { status: 'unchanged', messageId: message.id };
+      if (message && state.hash === hash && !force) {
+        await this.retireRulesMessages(guild);
+        return { status: 'unchanged', messageId: message.id };
+      }
     }
 
     // Változáskor új panel megy ki, és a régi törlődik: szerkesztéskor a Discord „(módosítva)” jelölést tenne
@@ -451,7 +458,10 @@ class SelfRolesService {
     // is lefedi: a régi példány ott sem marad működő gombbal.
     message = await channel.send({
       components: [this.buildPanelPayload(model)],
-      files: [new AttachmentBuilder(banner, { name: 'rangok.png' })],
+      files: [
+        ...(rules ? [new AttachmentBuilder(rules.logo, { name: 'szabalyzat.png' })] : []),
+        new AttachmentBuilder(banner, { name: 'rangok.png' }),
+      ],
       allowedMentions: { parse: [] },
       flags: MessageFlags.IsComponentsV2,
     });
@@ -460,6 +470,7 @@ class SelfRolesService {
       const oldChannel = guild.channels.cache.get(state.channelId);
       await oldChannel?.messages?.delete(state.messageId).catch(() => {});
     }
+    await this.retireRulesMessages(guild);
     return { status: 'posted', messageId: message.id };
   }
 }
