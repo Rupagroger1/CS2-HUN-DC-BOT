@@ -1651,7 +1651,8 @@ function getThemeById(themeId) {
 
 // Vizualis definicio a megvasarolhato avatar-diszekhez (lasd services/avatarDecoShop.js az
 // arazasert/katalogusert) - itt csak a megjelenites (szinek/gradiensek), az itemId-nak
-// egyeznie kell a ket helyen. Harom fuggetlen "slot": keret (frame), feny (glow), korona (crown).
+// egyeznie kell a ket helyen. Ket fuggetlen "slot": keret (frame) es feny (glow). (A korona 2026-10-03
+// ota nincs: a tulajdonos keresere kikerult a boltbol es a kartyakrol.)
 const AVATAR_FRAME_REGISTRY = new Map([
   { frameId: 'bronz', colors: ['#c97b3d', '#8a5223'], glossColor: 'rgba(255, 214, 170, 0.35)' },
   { frameId: 'ezust', colors: ['#e4e9f2', '#9aa5b8'], glossColor: 'rgba(255, 255, 255, 0.45)' },
@@ -1667,10 +1668,6 @@ const AVATAR_GLOW_REGISTRY = new Map([
   { glowId: 'arany', colorInner: 'rgba(251, 191, 36, 0.6)', colorMid: 'rgba(217, 119, 6, 0.25)' },
 ].map((glow) => [glow.glowId, glow]));
 
-const AVATAR_CROWN_REGISTRY = new Map([
-  { crownId: 'korona', colorTop: '#fff3b0', colorBottom: '#d97706', gemColor: 'rgba(255,255,255,0.95)' },
-].map((crown) => [crown.crownId, crown]));
-
 function getAvatarFrameById(frameId) {
   if (!frameId) return null;
   return AVATAR_FRAME_REGISTRY.get(frameId) ?? null;
@@ -1679,11 +1676,6 @@ function getAvatarFrameById(frameId) {
 function getAvatarGlowById(glowId) {
   if (!glowId) return null;
   return AVATAR_GLOW_REGISTRY.get(glowId) ?? null;
-}
-
-function getAvatarCrownById(crownId) {
-  if (!crownId) return null;
-  return AVATAR_CROWN_REGISTRY.get(crownId) ?? null;
 }
 
 // Halo/aura az avatar mogott - a hivonak MAR a kor kozepere transzformalt (0,0) ctx-et kell
@@ -1740,79 +1732,17 @@ function drawAvatarFrameRing(ctx, avatarRadius, frameId) {
   ctx.restore();
 }
 
-const AVATAR_CROWN_WIDTH_FACTOR = 0.62;
-const AVATAR_CROWN_HEIGHT_FACTOR = 0.4;
-
-function drawAvatarCrown(ctx, avatarRadius, crownId, { offsetY = 0 } = {}) {
-  const crown = getAvatarCrownById(crownId);
-  if (!crown) {
-    return;
-  }
-
-  const width = avatarRadius * AVATAR_CROWN_WIDTH_FACTOR;
-  const height = avatarRadius * AVATAR_CROWN_HEIGHT_FACTOR;
-
-  ctx.save();
-  ctx.translate(0, -avatarRadius - height * 0.32 + offsetY);
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-  ctx.shadowBlur = height * 0.3;
-  ctx.shadowOffsetY = height * 0.12;
-
-  const gradient = ctx.createLinearGradient(0, -height * 0.55, 0, height * 0.35);
-  gradient.addColorStop(0, crown.colorTop);
-  gradient.addColorStop(1, crown.colorBottom);
-  ctx.fillStyle = gradient;
-
-  ctx.beginPath();
-  ctx.moveTo(-width / 2, height * 0.32);
-  ctx.lineTo(-width / 2, -height * 0.08);
-  ctx.lineTo(-width / 4, height * 0.06);
-  ctx.lineTo(-width / 6, -height * 0.58);
-  ctx.lineTo(0, height * 0.06);
-  ctx.lineTo(width / 6, -height * 0.58);
-  ctx.lineTo(width / 4, height * 0.06);
-  ctx.lineTo(width / 2, -height * 0.08);
-  ctx.lineTo(width / 2, height * 0.32);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.lineWidth = Math.max(1, avatarRadius * 0.02);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
-  ctx.fillStyle = crown.gemColor ?? 'rgba(255, 255, 255, 0.95)';
-  const gemRadius = Math.max(1.2, avatarRadius * 0.035);
-  [[-width / 6, -height * 0.32], [0, -height * 0.38], [width / 6, -height * 0.32]].forEach(([gx, gy]) => {
-    ctx.beginPath();
-    ctx.arc(gx, gy, gemRadius, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  ctx.restore();
-}
-
-// Keret + korona az avatar ELE kerul (a hivonak MAR a kor kozepere transzformalt (0,0) ctx-et
-// kell atadnia, MIUTAN az avatar kep mar ki lett rajzolva).
-function drawAvatarFrameAndCrownLayer(ctx, avatarRadius, frameId, crownId, { crownOffsetY = 0 } = {}) {
-  if (frameId) {
-    drawAvatarFrameRing(ctx, avatarRadius, frameId);
-  }
-  if (crownId) {
-    drawAvatarCrown(ctx, avatarRadius, crownId, { offsetY: crownOffsetY });
-  }
-}
 
 // Kényelmi wrapper olyan hivóknak (pl. toplista.js), akik nem transzformáltak mar az avatar
 // közepére - abszolút (centerX, centerY) koordinátát várnak, es maguk vegzik a translate-et.
 function drawAvatarDecorations(ctx, centerX, centerY, avatarRadius, decorations = {}, phase = 'front') {
   ctx.save();
   ctx.translate(centerX, centerY);
+  // A fény az avatar MÖGÉ, a keret az avatar ELÉ kerül.
   if (phase === 'behind') {
     drawAvatarGlowLayer(ctx, avatarRadius, decorations.glowId);
   } else {
-    drawAvatarFrameAndCrownLayer(ctx, avatarRadius, decorations.frameId, decorations.crownId);
+    drawAvatarFrameRing(ctx, avatarRadius, decorations.frameId);
   }
   ctx.restore();
 }
@@ -1951,8 +1881,7 @@ async function renderAvatarDecoPreviewBuffer(slot, itemId) {
   }
 
   const isValidItem = (slot === 'frame' && getAvatarFrameById(itemId))
-    || (slot === 'glow' && getAvatarGlowById(itemId))
-    || (slot === 'crown' && getAvatarCrownById(itemId));
+    || (slot === 'glow' && getAvatarGlowById(itemId));
   if (!isValidItem) {
     return null;
   }
@@ -1960,7 +1889,6 @@ async function renderAvatarDecoPreviewBuffer(slot, itemId) {
   const decorations = {
     frameId: slot === 'frame' ? itemId : null,
     glowId: slot === 'glow' ? itemId : null,
-    crownId: slot === 'crown' ? itemId : null,
   };
   const canvas = renderAvatarPreviewScene(decorations);
   const buffer = await canvas.encode('png');
@@ -1968,17 +1896,17 @@ async function renderAvatarDecoPreviewBuffer(slot, itemId) {
   return buffer;
 }
 
-// Egyszerre mindharom felszerelt diszt mutato osszevont preview a shop katalogus-nezethez.
-async function renderAvatarDecoCombinedPreviewBuffer(frameId, glowId, crownId) {
-  if (!frameId && !glowId && !crownId) {
+// A felszerelt diszeket (keret + feny) egyutt mutato osszevont preview a shop katalogus-nezethez.
+async function renderAvatarDecoCombinedPreviewBuffer(frameId, glowId) {
+  if (!frameId && !glowId) {
     return null;
   }
-  const cacheKey = `combo:${frameId ?? '-'}|${glowId ?? '-'}|${crownId ?? '-'}`;
+  const cacheKey = `combo:${frameId ?? '-'}|${glowId ?? '-'}`;
   if (avatarDecoPreviewCache.has(cacheKey)) {
     return avatarDecoPreviewCache.get(cacheKey);
   }
 
-  const canvas = renderAvatarPreviewScene({ frameId, glowId, crownId });
+  const canvas = renderAvatarPreviewScene({ frameId, glowId });
   const buffer = await canvas.encode('png');
   avatarDecoPreviewCache.set(cacheKey, buffer);
   return buffer;
@@ -2757,7 +2685,6 @@ async function generateRankCard({
   equippedThemeId = null,
   equippedAvatarFrameId = null,
   equippedAvatarGlowId = null,
-  equippedAvatarCrownId = null,
 }) {
   ensureFontsRegistered();
   ensureDisplayFont();
@@ -2782,7 +2709,6 @@ async function generateRankCard({
     decorations: {
       frameId: equippedAvatarFrameId,
       glowId: equippedAvatarGlowId,
-      crownId: equippedAvatarCrownId,
     },
     ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
   });
@@ -2820,12 +2746,10 @@ async function generateCreditCard({
   equippedThemeId = null,
   equippedAvatarFrameId = null,
   equippedAvatarGlowId = null,
-  equippedAvatarCrownId = null,
 }) {
   const avatarDecorations = {
     frameId: equippedAvatarFrameId,
     glowId: equippedAvatarGlowId,
-    crownId: equippedAvatarCrownId,
   };
   ensureFontsRegistered();
 
@@ -3237,7 +3161,6 @@ module.exports = {
   renderThemePreviewBuffer,
   getAvatarFrameById,
   getAvatarGlowById,
-  getAvatarCrownById,
   renderAvatarDecoPreviewBuffer,
   renderAvatarDecoCombinedPreviewBuffer,
   drawAvatarDecorations,

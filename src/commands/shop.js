@@ -33,7 +33,7 @@ const {
   renderAvatarDecoCombinedPreviewBuffer,
 } = require('../rankCard');
 
-const AVATAR_SLOT_EMOJI = { frame: '🖼️', glow: '✨', crown: '👑' };
+const AVATAR_SLOT_EMOJI = { frame: '🖼️', glow: '✨' };
 
 const VIEW_HOME = 'home';
 const VIEW_CATALOG = 'catalog';
@@ -45,8 +45,8 @@ const PREVIEW_FILENAME = 'shop-preview.png';
 
 const CATEGORIES = [
   { key: 'themes', emoji: '🎨', label: 'Rangkártya témák', blurb: 'Egyedi háttér a /rank kártyádhoz - örökre megmarad.' },
+  { key: 'avatar', emoji: '🖼️', label: 'Avatar-díszek', blurb: 'Keret és fény az avatarod köré - a kettőt egyszerre is viselheted.' },
   { key: 'effects', emoji: '⚡', label: 'Boosterek & felszerelés', blurb: 'Ideiglenes XP-, kredit- és rablás-bónuszok.' },
-  { key: 'avatar', emoji: '🖼️', label: 'Avatar-díszek', blurb: 'Keret, fény és korona az avatarod köré - egyszerre többet is viselhetsz.' },
 ];
 
 function formatNumber(value) {
@@ -124,7 +124,7 @@ async function buildAvatarDecoPreviewAttachment(slot, itemId) {
 }
 
 async function buildAvatarDecoCombinedPreviewAttachment(equipped) {
-  const buffer = await renderAvatarDecoCombinedPreviewBuffer(equipped.frame, equipped.glow, equipped.crown).catch(() => null);
+  const buffer = await renderAvatarDecoCombinedPreviewBuffer(equipped.frame, equipped.glow).catch(() => null);
   return buffer ? new AttachmentBuilder(buffer, { name: PREVIEW_FILENAME }) : null;
 }
 
@@ -379,13 +379,12 @@ async function renderEffectsDetailsView(guild, effectShopState, entry, sessionId
 function buildAvatarCatalogEmbed(guild, avatarShopState, notice) {
   const frameEntry = avatarShopState.equipped.frame ? getAvatarDecoCatalogEntry(`frame:${avatarShopState.equipped.frame}`) : null;
   const glowEntry = avatarShopState.equipped.glow ? getAvatarDecoCatalogEntry(`glow:${avatarShopState.equipped.glow}`) : null;
-  const crownEntry = avatarShopState.equipped.crown ? getAvatarDecoCatalogEntry(`crown:${avatarShopState.equipped.crown}`) : null;
 
   return new EmbedBuilder()
     .setColor(SHOP_COLOR)
     .setAuthor(buildGuildHeader(guild))
     .setTitle('🖼️ Avatar-díszek')
-    .setDescription('Keret, fény és korona az avatárod köré a /rank és a /toplista kártyáján – mindhárom egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
+    .setDescription('Keret és fény az avatárod köré a /rank és a /toplista kártyáján – a kettő egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**`, inline: true },
       {
@@ -393,7 +392,6 @@ function buildAvatarCatalogEmbed(guild, avatarShopState, notice) {
         value: [
           `${AVATAR_SLOT_EMOJI.frame} Keret: ${frameEntry ? frameEntry.name : 'Nincs'}`,
           `${AVATAR_SLOT_EMOJI.glow} Fény: ${glowEntry ? glowEntry.name : 'Nincs'}`,
-          `${AVATAR_SLOT_EMOJI.crown} Korona: ${crownEntry ? crownEntry.name : 'Nincs'}`,
         ].join('\n'),
         inline: true,
       },

@@ -12,12 +12,13 @@ class ShopError extends Error {
 const ITEM_PREFIX = 'avatar-deco:';
 
 // A megjelenites (szinek/gradiensek) a rankCard.js AVATAR_*_REGISTRY-ejeben el - ez a katalogus
-// csak az arazas/bolti szoveg, az itemId-nak egyeznie kell a ket helyen. Harom fuggetlen slot,
+// csak az arazas/bolti szoveg, az itemId-nak egyeznie kell a ket helyen. Ket fuggetlen slot,
 // mindegyik kulon oszlopban van tarolva/felszerelve (user_stats.equipped_avatar_*_id).
+// A korona-slot 2026-10-03-an megszunt (a tulajdonos keresere); az equipped_avatar_crown_id oszlop
+// a semaban maradt, de semmi nem olvassa.
 const SLOT_COLUMNS = {
   frame: 'equipped_avatar_frame_id',
   glow: 'equipped_avatar_glow_id',
-  crown: 'equipped_avatar_crown_id',
 };
 
 const CATALOG = [
@@ -30,13 +31,11 @@ const CATALOG = [
   { slot: 'glow', itemId: 'lila', name: 'Lila fény', price: 15_000 },
   { slot: 'glow', itemId: 'piros', name: 'Piros fény', price: 15_000 },
   { slot: 'glow', itemId: 'arany', name: 'Arany fény', price: 80_000 },
-  { slot: 'crown', itemId: 'korona', name: 'Korona', price: 150_000 },
 ];
 
 const SLOT_LABELS = {
   frame: 'Keret',
   glow: 'Fény',
-  crown: 'Korona',
 };
 
 const purchaseLocks = new Set();
@@ -92,8 +91,7 @@ async function getAvatarDecoShopState({ guildId, userId }) {
     `
       SELECT credit_balance as balance,
              equipped_avatar_frame_id as equippedFrameId,
-             equipped_avatar_glow_id as equippedGlowId,
-             equipped_avatar_crown_id as equippedCrownId
+             equipped_avatar_glow_id as equippedGlowId
       FROM user_stats
       WHERE guild_id = ? AND user_id = ?
     `,
@@ -105,7 +103,6 @@ async function getAvatarDecoShopState({ guildId, userId }) {
   const equipped = {
     frame: accountRow?.equippedFrameId ?? null,
     glow: accountRow?.equippedGlowId ?? null,
-    crown: accountRow?.equippedCrownId ?? null,
   };
 
   const ownedBySlot = {};

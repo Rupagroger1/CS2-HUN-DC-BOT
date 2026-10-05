@@ -114,7 +114,6 @@ function toCardEntry(entry) {
     decorations: {
       frameId: entry.equippedAvatarFrameId ?? null,
       glowId: entry.equippedAvatarGlowId ?? null,
-      crownId: entry.equippedAvatarCrownId ?? null,
     },
     subText: `${formatCompactNumber(entry.profileXP)} XP`,
     valueText: formatNumber(entry.profileLevel),

@@ -14,7 +14,7 @@ Az új rendszer fő elemei:
 Az összes moderációs esemény a `moderation_cases` táblába kerül.
 
 Az `/admin` parancsok használata külön moderációs logként is megjelenik, így visszanézhető, melyik admin melyik alparancsot futtatta és kin.
-Az admin parancslog külön csatornára irányítható az `ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással.
+Az admin parancslog alapból a közös naplócsatornába (`LOG_CHANNEL_ID`) megy; külön csatornára az `ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással irányítható.
 
 ## Warn logika
 

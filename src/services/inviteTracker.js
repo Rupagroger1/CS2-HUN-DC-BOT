@@ -3,6 +3,7 @@ const { initDatabase } = require('../database');
 const DEFAULT_FETCH_COOLDOWN_MS = 1500;
 const DEFAULT_RECENT_DELETE_WINDOW_MS = 15000;
 const DEFAULT_DISBOARD_BOT_ID = '302050872383242240';
+const DEPARTED_SOURCE_TTL_MS = 60_000;
 
 function parseIdList(rawValue) {
   if (!rawValue) {
@@ -61,6 +62,7 @@ class InviteTracker {
     this.recentDeletedInvites = new Map(); // guildId -> Map(code -> { snapshot, deletedAt })
     this.memberQueues = new Map(); // guildId -> Promise
     this.memberSourceLookups = new Map(); // guildId:memberId -> Promise
+    this.departedSources = new Map(); // guildId:memberId -> { at, source }
     this.cooldownMs = Math.max(
       500,
       parsePositiveInt(process.env.INVITE_TRACKER_COOLDOWN_MS, DEFAULT_FETCH_COOLDOWN_MS),
@@ -662,6 +664,41 @@ class InviteTracker {
     return this.trackMemberSourceLookup(member.guild.id, member.id, lookupPromise);
   }
 
+  // A kilépési napló ebből olvas, ha a forrás sorát már töröltük, mire odaér.
+  rememberDepartedSource(guildId, memberId, row) {
+    const now = Date.now();
+    for (const [key, entry] of this.departedSources) {
+      if (now - entry.at > DEPARTED_SOURCE_TTL_MS) this.departedSources.delete(key);
+    }
+    this.departedSources.set(`${guildId}:${memberId}`, {
+      at: now,
+      source: {
+        sourceType: row.sourceType ?? null,
+        inviteCode: row.inviteCode ?? null,
+        inviterId: row.inviterId ?? null,
+      },
+    });
+  }
+
+  getDepartedSource(guildId, memberId) {
+    const entry = this.departedSources.get(`${guildId}:${memberId}`);
+    return entry && Date.now() - entry.at <= DEPARTED_SOURCE_TTL_MS ? entry.source : null;
+  }
+
+  // Egy meghívó összes élő kódjának használata (ugyanaz a szám, amit a /invites mutat).
+  getInviterUses(guildId, inviterId) {
+    const invites = this.cache.get(guildId)?.invites;
+    if (!invites || !inviterId) return null;
+    let uses = 0;
+    let found = false;
+    for (const snapshot of invites.values()) {
+      if (snapshot.inviterId !== inviterId) continue;
+      uses += toSafeInt(snapshot.uses);
+      found = true;
+    }
+    return found ? uses : null;
+  }
+
   async handleMemberRemove(member) {
     const guild = member.guild;
     if (!guild) {
@@ -672,6 +709,7 @@ class InviteTracker {
     const sourceRow = await db.get(
       `
         SELECT source_type AS sourceType,
+               invite_code AS inviteCode,
                inviter_id AS inviterId
         FROM invite_member_sources
         WHERE guild_id = ? AND member_id = ?
@@ -679,6 +717,9 @@ class InviteTracker {
       guild.id,
       member.id,
     );
+    if (sourceRow) {
+      this.rememberDepartedSource(guild.id, member.id, sourceRow);
+    }
 
     let inviterId = sourceRow?.inviterId ?? null;
     let shouldCountLeave = sourceRow?.sourceType === 'normal' && Boolean(inviterId);

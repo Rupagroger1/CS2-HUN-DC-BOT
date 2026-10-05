@@ -17,9 +17,10 @@ const LEVEL_QUADRATIC_COST = (() => {
   return Number.isFinite(raw) ? Math.max(0, raw) : 25;
 })();
 
-// Szintlépési jutalom: 500 + 75·szint + 2,5·szint² kredit, mérföldkőnél ennek háromszorosa.
-// A szintek ára négyzetesen nő, ezért a jutalom is: egy normál szintlépés nagyjából egy /napi-t ér,
-// egy mérföldkő egy bolti tárgyat (10. szint 4 500, 30. szint 15 000, 50. szint 31 500).
+// Szintlépési jutalom: 500 + 75·szint + 2,5·szint² kredit (tízesre kerekítve). Mérföldkőnél (a SZINT-rangot adó
+// szinteken) ennek háromszorosa, majd 2026-10-03 óta ennek is a kétszerese: a SZINT-rang jutalma pontosan a
+// korábbi duplája (5. szint 5 620, 10. szint 9 000, 30. szint 30 000, 50. szint 63 000).
+// A szintek ára négyzetesen nő, ezért a jutalom is: egy normál szintlépés nagyjából egy /napi-t ér.
 const PROFILE_LEVEL_REWARD_BASE = (() => {
   const raw = Number.parseInt(process.env.PROFILE_LEVEL_REWARD_BASE ?? '500', 10);
   return Number.isFinite(raw) ? Math.max(0, raw) : 500;
@@ -43,6 +44,12 @@ const PROFILE_LEVEL_MILESTONE_EVERY = (() => {
 const PROFILE_LEVEL_MILESTONE_MULTIPLIER = (() => {
   const raw = Number.parseFloat(process.env.PROFILE_LEVEL_MILESTONE_MULTIPLIER ?? '3');
   return Number.isFinite(raw) ? Math.max(1, raw) : 3;
+})();
+
+// A kerekített mérföldkő-jutalom szorzója (egész, hogy az összeg tízesre kerek maradjon).
+const PROFILE_LEVEL_MILESTONE_BONUS = (() => {
+  const raw = Number.parseInt(process.env.PROFILE_LEVEL_MILESTONE_BONUS ?? '2', 10);
+  return Number.isFinite(raw) ? Math.max(1, raw) : 2;
 })();
 
 function sanitizeXp(value) {
@@ -105,13 +112,15 @@ function computeProfileProgress(textXP, voiceXP) {
 
 function calculateProfileLevelReward(level) {
   const safeLevel = Number.isFinite(level) ? Math.max(0, Math.floor(level)) : 0;
+  const isMilestone = PROFILE_LEVEL_MILESTONE_EVERY > 0 && safeLevel > 0 && safeLevel % PROFILE_LEVEL_MILESTONE_EVERY === 0;
   let reward = PROFILE_LEVEL_REWARD_BASE
     + (safeLevel * PROFILE_LEVEL_REWARD_STEP)
     + (safeLevel * safeLevel * PROFILE_LEVEL_REWARD_QUADRATIC);
-  if (PROFILE_LEVEL_MILESTONE_EVERY > 0 && safeLevel > 0 && safeLevel % PROFILE_LEVEL_MILESTONE_EVERY === 0) {
+  if (isMilestone) {
     reward *= PROFILE_LEVEL_MILESTONE_MULTIPLIER;
   }
-  return Math.max(0, Math.round(reward / 10) * 10);
+  const rounded = Math.max(0, Math.round(reward / 10) * 10);
+  return isMilestone ? rounded * PROFILE_LEVEL_MILESTONE_BONUS : rounded;
 }
 
 module.exports = {
@@ -120,6 +129,7 @@ module.exports = {
   PROFILE_LEVEL_REWARD_QUADRATIC,
   PROFILE_LEVEL_MILESTONE_EVERY,
   PROFILE_LEVEL_MILESTONE_MULTIPLIER,
+  PROFILE_LEVEL_MILESTONE_BONUS,
   sanitizeXp,
   nextLevelCost,
   computeLevel,

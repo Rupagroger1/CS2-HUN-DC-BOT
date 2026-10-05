@@ -1151,6 +1151,19 @@ const SQLITE_SCHEMA_STATEMENTS = [
     CREATE INDEX IF NOT EXISTS idx_command_usage_guild_command_used
     ON command_usage (guild_id, command_name, used_at)
   `,
+  `
+    CREATE TABLE IF NOT EXISTS member_lifecycle (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      join_count INTEGER NOT NULL DEFAULT 0,
+      leave_count INTEGER NOT NULL DEFAULT 0,
+      first_joined_at INTEGER,
+      last_joined_at INTEGER,
+      last_left_at INTEGER,
+      last_departure TEXT,
+      PRIMARY KEY (guild_id, user_id)
+    )
+  `,
 ];
 
 function mysqlEngineSuffix() {
@@ -1476,6 +1489,19 @@ const MYSQL_SCHEMA_STATEMENTS = [
       subcommand VARCHAR(64) NULL,
       used_at BIGINT NOT NULL,
       PRIMARY KEY (interaction_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS member_lifecycle (
+      guild_id VARCHAR(32) NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      join_count INT NOT NULL DEFAULT 0,
+      leave_count INT NOT NULL DEFAULT 0,
+      first_joined_at BIGINT NULL,
+      last_joined_at BIGINT NULL,
+      last_left_at BIGINT NULL,
+      last_departure VARCHAR(16) NULL,
+      PRIMARY KEY (guild_id, user_id)
     )${mysqlEngineSuffix()}
   `,
 ];

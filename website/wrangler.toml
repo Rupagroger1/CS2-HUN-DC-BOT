@@ -1,0 +1,11 @@
+# Cloudflare Pages projekt: https://cs2hun.pages.dev
+# Telepítés a website mappából: `npm run deploy` (wrangler pages deploy). Helyi próba: `npm run dev`.
+# A SYNC_TOKEN titok nincs itt: `npx wrangler pages secret put SYNC_TOKEN` (ugyanaz, mint a bot WEBSITE_SYNC_TOKEN-je).
+name = "cs2hun"
+compatibility_date = "2025-09-01"
+pages_build_output_dir = "./public"
+
+# A bot pillanatképe (taglétszám, online, toplista) – a „snapshot” kulcs alatt.
+[[kv_namespaces]]
+binding = "SITE_DATA"
+id = "9a6745c35d1e4cc6b8fef15bd21cd0b5"

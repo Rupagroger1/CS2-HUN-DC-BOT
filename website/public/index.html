@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CS2 Hungary – magyar Counter-Strike 2 közösség</title>
+  <meta name="description" content="A magyar Counter-Strike 2 közösség Discordon: csapattárs-keresés Premierhez, Faceithez és Szárnysegédhez, CS2-hírek magyarul, szintrendszer és nyereményjátékok.">
+  <meta name="theme-color" content="#07080d">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://cs2hun.pages.dev/">
+  <link rel="icon" type="image/png" href="/img/favicon-64.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/img/hero-1600.webp" as="image" type="image/webp" imagesrcset="/img/hero-1600.webp 1600w, /img/hero.webp 3072w" imagesizes="100vw">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CS2 Hungary">
+  <meta property="og:locale" content="hu_HU">
+  <meta property="og:url" content="https://cs2hun.pages.dev/">
+  <meta property="og:title" content="CS2 Hungary – magyar Counter-Strike 2 közösség">
+  <meta property="og:description" content="Csapattársak, CS2-hírek magyarul, szintek és nyereményjátékok. Csatlakozz a Discordon!">
+  <meta property="og:image" content="https://cs2hun.pages.dev/img/og.jpg">
+  <meta property="og:image:width" content="1536">
+  <meta property="og:image:height" content="600">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <!-- Ikonok egy helyen (Lucide, ISC licenc; Discord-logó: Simple Icons, CC0). -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+    <symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="#top" aria-label="CS2 Hungary – az oldal teteje">
+        <img class="brand__logo" src="/img/logo-96.png" alt="" width="36" height="36">
+        <span class="brand__name">CS2 <span>Hungary</span></span>
+      </a>
+      <nav class="nav" aria-label="Fő navigáció">
+        <a href="#rolunk">Rólunk</a>
+        <a href="#toplista">Toplista</a>
+        <a href="#szabalyzat">Szabályzat</a>
+      </nav>
+      <a class="btn btn--discord btn--small" href="/discord" rel="noopener">
+        <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+        Csatlakozás
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <picture class="hero__art">
+        <img src="/img/hero-1600.webp" srcset="/img/hero-1600.webp 1600w, /img/hero.webp 3072w" sizes="100vw" alt="" width="1600" height="625" fetchpriority="high">
+      </picture>
+      <div class="hero__shade"></div>
+      <div class="hero__content">
+        <p class="kicker">Magyar Counter-Strike 2 közösség</p>
+        <h1 class="hero__title" id="hero-title">CS2 Hungary</h1>
+        <p class="hero__words" aria-label="Csapattársak, hírek, nyeremények">
+          <span class="w-red">Csapattársak</span><i>·</i><span class="w-white">Hírek</span><i>·</i><span class="w-green">Nyeremények</span>
+        </p>
+        <p class="hero__lead">Találj csapattársat bármikor, olvasd a CS2-frissítéseket magyarul, és gyűjts szintet minden üzenettel és hangcsatornában töltött perccel.</p>
+        <div class="hero__actions">
+          <a class="btn btn--discord" href="/discord" rel="noopener">
+            <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+            Csatlakozás a Discordhoz
+          </a>
+          <a class="btn btn--ghost" href="#toplista">
+            Toplista
+            <svg class="icon"><use href="#i-arrow"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="live" aria-label="Élő adatok">
+      <div class="live__panel">
+        <div class="stat">
+          <span class="stat__value" data-stat="members">–</span>
+          <span class="stat__label">tag</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" data-stat="online">–</span>
+          <span class="stat__label">online most</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" data-stat="voiceNow">–</span>
+          <span class="stat__label">hangcsatornában</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" data-stat="messagesToday">–</span>
+          <span class="stat__label">üzenet ma</span>
+        </div>
+      </div>
+      <p class="live__status" data-live-status hidden>
+        <span class="live__dot"></span><span data-live-text></span>
+      </p>
+    </section>
+
+    <section class="section" id="rolunk" aria-labelledby="rolunk-title">
+      <div class="section__head">
+        <p class="kicker">Rólunk</p>
+        <h2 class="section__title" id="rolunk-title">Mit találsz nálunk?</h2>
+      </div>
+      <div class="features">
+        <article class="feature">
+          <svg class="icon feature__icon"><use href="#i-users"/></svg>
+          <h3>Csapattárs-keresés</h3>
+          <p>Külön csatornák Premierhez, Versengőhöz, Szárnysegédhez és Faceithez, hogy mindig legyen kivel játszani.</p>
+        </article>
+        <article class="feature">
+          <svg class="icon feature__icon"><use href="#i-trophy"/></svg>
+          <h3>Szintek és SZINT-rangok</h3>
+          <p>Minden üzenet és hangcsatornás perc számít. Minden 5. szinten új SZINT-rang és kiemelt kreditjutalom vár.</p>
+        </article>
+        <article class="feature">
+          <svg class="icon feature__icon"><use href="#i-newspaper"/></svg>
+          <h3>CS2-hírek magyarul</h3>
+          <p>A Valve frissítései lefordítva, ahogy megjelennek, mellettük e-sport hírek a HLTV-ről.</p>
+        </article>
+        <article class="feature">
+          <svg class="icon feature__icon"><use href="#i-headphones"/></svg>
+          <h3>Saját hangszoba</h3>
+          <p>Ideiglenes hangcsatorna egy kattintással: te döntöd el, ki jöhet be, és milyen legyen a hangminőség.</p>
+        </article>
+        <article class="feature">
+          <svg class="icon feature__icon"><use href="#i-coins"/></svg>
+          <h3>Kreditek és bolt</h3>
+          <p>Kredit jár az aktivitásért és a napi jutalomért; költsd kártyatémákra, boosterekre és avatar-díszekre.</p>
+        </article>
+        <article class="feature">
+          <svg class="icon feature__icon"><use href="#i-gift"/></svg>
+          <h3>Nyereményjátékok</h3>
+          <p>Rendszeres sorsolások a közösség tagjainak – egy gombnyomással lehet jelentkezni.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="milestone" aria-labelledby="milestone-title" data-milestone hidden>
+      <div class="milestone__inner">
+        <div class="milestone__text">
+          <p class="kicker">Következő mérföldkő</p>
+          <h2 class="milestone__title" id="milestone-title"><span data-milestone-target></span> tag</h2>
+          <p class="milestone__sub" data-milestone-sub></p>
+        </div>
+        <div class="milestone__bar" role="progressbar" aria-labelledby="milestone-title" aria-valuemin="0" aria-valuemax="100" data-milestone-bar>
+          <span data-milestone-fill></span>
+        </div>
+        <div class="invite">
+          <span class="invite__label">Hívd meg a barátaidat:</span>
+          <code class="invite__link">cs2hun.pages.dev/discord</code>
+          <button class="btn btn--ghost btn--small" type="button" data-copy="https://cs2hun.pages.dev/discord">
+            <svg class="icon" data-copy-icon><use href="#i-copy"/></svg>
+            <span data-copy-label>Másolás</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="toplista" aria-labelledby="toplista-title">
+      <div class="section__head">
+        <p class="kicker">Toplista</p>
+        <h2 class="section__title" id="toplista-title">A legaktívabb tagok</h2>
+        <p class="section__sub">Profilszint szerint – a chat és a hangcsatorna együtt számít.</p>
+      </div>
+      <div class="board" data-board>
+        <p class="board__empty" data-board-empty>A toplista hamarosan megjelenik.</p>
+      </div>
+      <p class="board__note">Az adatok 5 percenként frissülnek. Ha nem szeretnél szerepelni a weboldalon, nyiss ticketet a Discordon.</p>
+    </section>
+
+    <section class="section" id="szabalyzat" aria-labelledby="szabalyzat-title">
+      <div class="section__head">
+        <p class="kicker">Szabályzat</p>
+        <h2 class="section__title" id="szabalyzat-title">Szabályok röviden</h2>
+        <p class="section__sub">Ugyanaz, mint a Discordon. A szabályzat ismeretének hiánya nem mentesít a következmények alól.</p>
+      </div>
+      <div class="rules">
+        <details class="rules__group" open>
+          <summary>Általános szabályzat <svg class="icon"><use href="#i-chevron"/></svg></summary>
+          <ol>
+            <li>Tilos bármilyen csalás használata vagy annak népszerűsítése (wallhack, aim, script).</li>
+            <li>Tilos több fiók (multiaccount) használata a szerveren való jelenlét növelésére.</li>
+            <li>Tilos politikai, etnikai, pornográf vagy erősen zavaró tartalmak megosztása.</li>
+            <li>Tilos mindenféle diszkrimináció: nyelvi, nemi, vallási vagy etnikai alapon.</li>
+            <li>Tilos a durva, obszcén, trágár vagy gyűlöletkeltő kifejezések használata.</li>
+            <li>Tilos más felhasználók privát adatainak közzététele vagy felhasználása.</li>
+            <li>Törekedj arra, hogy a tartalmakat mindig a megfelelő csatornába küldd.</li>
+            <li>Tilos a hirdetés vagy bármilyen promóció, privát üzenet formájában is.</li>
+            <li>Tilos a floodolás, spamelés, túlzott tagek vagy emotek használata.</li>
+            <li>Tilos a provokáció, személyeskedés, viták mesterséges szítása.</li>
+            <li>Tilos másokat privátban zaklatni, kéretlen tartalmat küldeni.</li>
+            <li>Tilos az adminok félrevezetése, provokálása vagy lejáratása.</li>
+            <li>Tilos visszaélni bármilyen ranggal vagy jogosultsággal.</li>
+          </ol>
+        </details>
+        <details class="rules__group">
+          <summary>Hangszobákra vonatkozó szabályok <svg class="icon"><use href="#i-chevron"/></svg></summary>
+          <ol>
+            <li>Zenelejátszók (bot vagy Spotify) használata csak megbeszélés alapján történhet.</li>
+            <li>Soundboard használata csak akkor megengedett, ha az másokat nem zavar.</li>
+            <li>Tilos a hangtorzítók vagy más zavaró külső programok használata.</li>
+            <li>Tilos a hangcsatornákból való szándékos ki-be lépegetés.</li>
+            <li>Ne tartózkodj aktív hangcsatornában, ha nem vagy jelen.</li>
+          </ol>
+        </details>
+        <p class="rules__terms">Tartsd be a <a href="https://discord.com/terms" rel="noopener" target="_blank">Discord</a> és a <a href="https://store.steampowered.com/online_conduct/" rel="noopener" target="_blank">Steam</a> szolgáltatási feltételeit is.</p>
+      </div>
+    </section>
+
+    <section class="cta" aria-labelledby="cta-title">
+      <h2 class="cta__title" id="cta-title">Gyere játszani velünk!</h2>
+      <a class="btn btn--discord" href="/discord" rel="noopener">
+        <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+        Csatlakozás a Discordhoz
+      </a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Független, rajongói közösség. A Counter-Strike 2 és a kapcsolódó grafikák a Valve Corporation védjegyei; a közösség nem áll kapcsolatban a Valve-val.</p>
+  </footer>
+</body>
+</html>

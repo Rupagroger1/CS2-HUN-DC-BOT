@@ -1,5 +1,6 @@
-// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto> [kimenet.png]`
-// Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe.
+// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <preset> [kimenet.png]`
+// Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe. A web-* presetek
+// a weboldal képeit írják (website/public/img), a kiterjesztés szerinti formátumban (png/webp/jpg).
 //
 // Fejlesztői gépen futtatandó, nem a szerveren: a képösszeállítás nehéz (pixelenkénti kivágás, elmosások), a
 // statikus képnek pedig amúgy sincs változó tartalma. A kimenet determinisztikus (rögzített véletlenmag).
@@ -17,6 +18,7 @@ const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 
 const ASSET_DIR = path.join(__dirname, '..', 'assets');
 const KEY_ART_PATH = path.join(ASSET_DIR, 'branding', 'cs2', 'cs2-kulcsgrafika.jpg');
+const WEB_IMG_DIR = path.join(__dirname, '..', 'website', 'public', 'img');
 const FONT = 'Saira Condensed';
 const W = 1536;
 const H = 600;
@@ -35,13 +37,35 @@ const PRESETS = {
     words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'],
     output: 'selfroles-banner.png',
   },
+  // A 6.000 tagos bejelentés (scripts/announce-6000.js) fejléce: csak a szám és egy pipa, alcím nélkül.
+  bejelentes: {
+    title: '6.000',
+    words: [],
+    check: true,
+    titleSize: 250,
+    output: 'announce-6000-banner.png',
+  },
+  // A weboldal hero-háttere felirat nélkül (a cím ott valódi szöveg), mobilra kisebb változattal is.
+  'web-hero': {
+    title: null,
+    words: [],
+    output: path.join(WEB_IMG_DIR, 'hero.webp'),
+    smallerWidths: [1600],
+  },
+  // Megosztási előnézet (og:image): ezt mutatja a Discord/Facebook, ha valaki elküldi a weboldal linkjét.
+  'web-og': {
+    title: 'CS2 HUNGARY',
+    words: ['CSAPATTÁRSAK', 'HÍREK', 'NYEREMÉNYEK'],
+    output: path.join(WEB_IMG_DIR, 'og.jpg'),
+    width: 1536,
+  },
 };
 const PRESET = PRESETS[process.argv[2]];
 if (!PRESET) {
   console.error(`Használat: node scripts/render-banner.js <${Object.keys(PRESETS).join('|')}> [kimenet.png]`);
   process.exit(1);
 }
-const OUTPUT_PATH = process.argv[3] ? path.resolve(process.argv[3]) : path.join(ASSET_DIR, PRESET.output);
+const OUTPUT_PATH = process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(ASSET_DIR, PRESET.output);
 
 const LAYOUT = {
   // Az ügynökök a kulcsgrafika jobb oldali kivágásából, a banner jobb szélére igazítva.
@@ -60,6 +84,8 @@ const LAYOUT = {
 };
 // A zászló színei, sötét háttéren jól olvasható árnyalatban.
 const FLAG_WORD_COLORS = ['#ff4d5e', '#ffffff', '#3fd06f'];
+// A cím utáni pipa méretei a cím nagybetű-magasságának arányában.
+const CHECK = { gap: 0.3, width: 1.15, stroke: 0.24 };
 
 // Elmosás és árnyék mérete: ezekre a transzformáció nem hat, ezért a felbontással szorozzuk.
 const px = (value) => value * SCALE;
@@ -388,12 +414,69 @@ function drawSubtitle(ctx, words, x, baseline, width, size) {
   ctx.restore();
 }
 
+// Zöld pipa a cím után, a cím dőlésével és magasságával, saját zöld fénnyel (mint egy „kész” jelzés).
+function drawCheck(ctx, x, baseline, height) {
+  const { skew } = LAYOUT;
+  const width = height * CHECK.width;
+  const stroke = height * CHECK.stroke;
+  const top = baseline - height;
+  const [check, cctx] = layer();
+  cctx.save();
+  cctx.translate(x, 0);
+  cctx.transform(1, 0, -skew, 1, skew * baseline, 0);
+  cctx.lineWidth = stroke;
+  cctx.lineCap = 'round';
+  cctx.lineJoin = 'round';
+  cctx.strokeStyle = linear(cctx, 0, top, 0, baseline, [[0, '#9dffc0'], [0.5, '#3fd06f'], [1, '#1f9e50']]);
+  cctx.beginPath();
+  cctx.moveTo(stroke / 2, top + height * 0.56);
+  cctx.lineTo(width * 0.38, baseline - stroke / 2);
+  cctx.lineTo(width - stroke / 2, top + stroke / 2);
+  cctx.stroke();
+  cctx.restore();
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.95)';
+  ctx.shadowBlur = px(34);
+  ctx.shadowOffsetY = px(12);
+  put(ctx, check);
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.filter = blur(28);
+  ctx.globalAlpha = 0.7;
+  put(ctx, recolor(check, '#3fd06f'));
+  ctx.filter = blur(10);
+  ctx.globalAlpha = 0.45;
+  put(ctx, check);
+  ctx.restore();
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.9)';
+  ctx.shadowBlur = px(3);
+  put(ctx, check);
+  ctx.restore();
+}
+
 function drawTextBlock(ctx) {
-  let size = LAYOUT.titleSize;
-  while (measure(saira(size), PRESET.title, '2px').width > LAYOUT.titleMaxWidth && size > 60) size -= 2;
+  if (!PRESET.title) return;
+  const words = PRESET.words ?? [];
+  // A cím (és az utána álló pipa) együtt fér bele a megengedett szélességbe.
+  const blockWidth = (fontSize) => {
+    const metrics = measure(saira(fontSize), PRESET.title, '2px');
+    return metrics.width + (PRESET.check ? metrics.actualBoundingBoxAscent * (CHECK.gap + CHECK.width) : 0);
+  };
+  let size = PRESET.titleSize ?? LAYOUT.titleSize;
+  while (blockWidth(size) > LAYOUT.titleMaxWidth && size > 60) size -= 2;
   const titleMetrics = measure(saira(size), PRESET.title, '2px');
-  const subtitleCap = measure(saira(LAYOUT.subtitleSize), 'K', '0px').actualBoundingBoxAscent;
   const titleCap = titleMetrics.actualBoundingBoxAscent;
+  if (!words.length) {
+    // Alcím nélkül a cím egymagában kerül függőlegesen középre.
+    const baseline = H / 2 + titleCap / 2;
+    drawTitle(ctx, PRESET.title, LAYOUT.titleX, baseline, size);
+    if (PRESET.check) drawCheck(ctx, LAYOUT.titleX + titleMetrics.width + titleCap * CHECK.gap, baseline, titleCap);
+    return;
+  }
+  const subtitleCap = measure(saira(LAYOUT.subtitleSize), 'K', '0px').actualBoundingBoxAscent;
   // Cím és alcím egy blokkban, függőlegesen középen.
   const baselineTitle = H / 2 - (titleCap + LAYOUT.gap + subtitleCap) / 2 + titleCap;
   const baselineSubtitle = baselineTitle + LAYOUT.gap + subtitleCap;
@@ -414,13 +497,42 @@ async function renderBanner() {
   fill(ctx, radial(ctx, W / 2, H / 2, 950, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.6)']]));
   drawGrain(ctx);
   drawTextBlock(ctx);
+  return canvas;
+}
+
+// Kicsinyítés a megadott szélességre (arányosan), jó minőségű simítással.
+function resized(source, width) {
+  if (width >= source.width) return source;
+  const height = Math.round(source.height * width / source.width);
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
+// A kiterjesztés dönti el a formátumot; a webes képek veszteséges tömörítést kapnak.
+function encode(canvas, file) {
+  const ext = path.extname(file).toLowerCase();
+  if (ext === '.webp') return canvas.encode('webp', 82);
+  if (ext === '.jpg' || ext === '.jpeg') return canvas.encode('jpeg', 86);
   return canvas.encode('png');
 }
 
+async function writeImage(canvas, file) {
+  const data = await encode(canvas, file);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, data);
+  console.log(`Kész: ${path.relative(process.cwd(), file)} (${canvas.width}×${canvas.height}, ${Math.round(data.length / 1024)} KB)`);
+}
+
 renderBanner()
-  .then((png) => {
-    fs.writeFileSync(OUTPUT_PATH, png);
-    console.log(`Kész: ${path.relative(process.cwd(), OUTPUT_PATH)} (${Math.round(png.length / 1024)} KB)`);
+  .then(async (canvas) => {
+    await writeImage(resized(canvas, PRESET.width ?? canvas.width), OUTPUT_PATH);
+    for (const width of PRESET.smallerWidths ?? []) {
+      const ext = path.extname(OUTPUT_PATH);
+      await writeImage(resized(canvas, width), OUTPUT_PATH.slice(0, -ext.length) + `-${width}` + ext);
+    }
   })
   .catch((error) => {
     console.error(`A banner renderelése sikertelen: ${error.message}`);

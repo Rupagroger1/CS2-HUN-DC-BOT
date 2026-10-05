@@ -1,0 +1,12 @@
+{
+  "name": "cs2hun-website",
+  "private": true,
+  "description": "A Counter-Strike 2 Hungary Discord-szerver weboldala (Cloudflare Pages).",
+  "scripts": {
+    "dev": "wrangler pages dev",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

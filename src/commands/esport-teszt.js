@@ -4,76 +4,6 @@ const {
 } = require('discord.js');
 const EsportsNewsService = require('../services/esportsNewsService');
 const samples = require('../services/esportsNewsSamples.json');
-const { fetchMatches, matchBaseKey } = require('../services/esportsMatchSource');
-const {
-  buildCardPayload,
-  buildSchedulePayload,
-  hungarianDateLabel,
-  isBigMatch,
-  toScheduleEntry,
-} = require('../services/esportsMatchService');
-
-// Meccskártya-előnézet: a következő nagy Bo3/Bo5 meccs kártyája, a legutóbbi lejátszott nagy meccs
-// végeredmény-kártyája, és a következő 24 óra menetrendje. (A Liquipedia 30 mp-es korlátja miatt lassú.)
-async function buildMatchPreviews() {
-  const now = Date.now();
-  const sTier = (await fetchMatches('upcoming', { tiers: '1' })).map((match) => ({ ...match, tier: 1 }));
-  const aTier = (await fetchMatches('upcoming', { tiers: '2' })).map((match) => ({ ...match, tier: 2 }));
-  const upcoming = [...sTier, ...aTier]
-    .filter((match) => match.team1 && match.team2 && isBigMatch(match))
-    .sort((a, b) => a.startsAt - b.startsAt);
-  // A lejátszott meccseknél a szint nem ismert, ezért itt csak az élcsapatos meccsek számítanak.
-  const recent = (await fetchMatches('recent', { tiers: '1,2' }))
-    .filter((match) => match.finished && match.team1 && match.team2 && isBigMatch({ ...match, tier: 2 }));
-
-  const previews = [];
-  const nextCard = upcoming.find((match) => /^Bo[35]$/i.test(match.format ?? '') && match.startsAt > now);
-  if (nextCard) {
-    previews.push({ label: 'Közelgő meccs kártyája (1 órával kezdés előtt megy ki)', payload: await buildCardPayload(nextCard, 'upcoming') });
-  }
-  const liveMatch = upcoming.find((match) => match.startsAt <= now && !match.finished);
-  if (liveMatch) {
-    previews.push({ label: 'Élő meccs (a kártya kezdéskor így frissül)', payload: await buildCardPayload(liveMatch, 'live') });
-  }
-  if (recent[0]) {
-    previews.push({ label: 'Végeredmény (a meccs végén így frissül)', payload: await buildCardPayload(recent[0], 'finished') });
-  }
-  const windowEnd = now + 24 * 60 * 60 * 1000;
-  const entries = upcoming.filter((match) => match.startsAt <= windowEnd).map((match) => toScheduleEntry(match, now));
-  if (entries.length) {
-    const schedule = { dateLabel: hungarianDateLabel(now), entries, pendingCount: 0 };
-    previews.push({ label: 'Napi menetrend (minden nap 10:00-kor megy ki)', payload: buildSchedulePayload(schedule) });
-  }
-  return { previews, keys: upcoming.map(matchBaseKey) };
-}
-
-async function runMatchPreview(interaction, targetChannel) {
-  await interaction.editReply({
-    content: '**Meccskártyák előnézete** — a Liquipedia élő adataiból. A lekérés kb. egy percig tart (a Liquipedia 30 mp-enként enged egy kérést).',
-  });
-  let result;
-  try {
-    result = await buildMatchPreviews();
-  } catch (error) {
-    await interaction.editReply({ content: `Nem sikerült lekérni a meccseket a Liquipediáról: ${error.message}` });
-    return;
-  }
-  if (!result.previews.length) {
-    await interaction.editReply({ content: 'Most nincs olyan nagy meccs a Liquipedián, amiből előnézet készülhetne.' });
-    return;
-  }
-  for (const preview of result.previews) {
-    const payload = { ...preview.payload, content: `-# ${preview.label}` };
-    if (targetChannel) {
-      await targetChannel.send(payload);
-    } else {
-      await interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral });
-    }
-  }
-  await interaction.editReply({
-    content: `**Meccskártyák előnézete** — ${result.previews.length} minta ${targetChannel ? `kiküldve ide: ${targetChannel}` : '(csak te látod őket)'}.`,
-  });
-}
 
 const MAX_FRESH_ITEMS = 5;
 
@@ -105,7 +35,7 @@ async function classifyFreshItems(preview, liveService) {
 
 module.exports = {
   legacyAdmin: true,
-  // A meccskártya-előnézet a Liquipedia 30 mp-es korlátja miatt kb. egy perc (a válasz deferelt).
+  // A hírek fordítása élőben készül, ez több poszt esetén eltarthat egy darabig (a válasz deferelt).
   timeoutMs: 3 * 60 * 1000,
   slowWarnMs: 3 * 60 * 1000,
   data: new SlashCommandBuilder()
@@ -121,11 +51,6 @@ module.exports = {
     }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-    if (source === 'meccsek') {
-      await runMatchPreview(interaction, targetChannel);
-      return;
-    }
 
     const liveService = interaction.client.esportsNewsService ?? null;
     const preview = new EsportsNewsService(interaction.client, {

@@ -34,6 +34,7 @@ const {
 } = require('discord.js');
 const LogManager = require('./services/logManager');
 const registerLogEvents = require('./services/registerLogEvents');
+const { buildMemberLogMessage } = require('./services/memberLogCard');
 const VoiceTracker = require('./voiceTracker');
 const GiveawayManager = require('./giveawayManager');
 const TicketManager = require('./ticketManager');
@@ -59,7 +60,6 @@ const {
 const TempVoiceManager = require('./tempVoiceManager');
 const Cs2NewsService = require('./services/cs2NewsService');
 const EsportsNewsService = require('./services/esportsNewsService');
-const EsportsMatchService = require('./services/esportsMatchService');
 const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
@@ -72,7 +72,9 @@ const DatabaseBackupService = require('./services/databaseBackupService');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { ActivityStatsService } = require('./services/activityStats');
 const { CommandUsageLog } = require('./services/commandUsageLog');
+const { SecurityGuard } = require('./services/securityGuard');
 const { SelfRolesService } = require('./services/selfRoles');
+const { WebsiteSyncService } = require('./services/websiteSync');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
@@ -1479,6 +1481,7 @@ function registerProcessGuards() {
     runtimeState?.stop('SIGTERM');
     activityStats.stop();
     commandUsageLog.stop();
+    websiteSync.stop();
     // Előbb a még nem mentett aktivitás- és parancsnapló-adatok, utána az adatbázis-flush.
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
@@ -1491,6 +1494,7 @@ function registerProcessGuards() {
     runtimeState?.stop('SIGINT');
     activityStats.stop();
     commandUsageLog.stop();
+    websiteSync.stop();
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
@@ -1741,7 +1745,6 @@ const DEFAULT_TEMP_VOICE_LOBBY_ID = '1419250834319085629';
 const DEFAULT_TEMP_VOICE_CATEGORY_ID = '1112061609620283512';
 const DEFAULT_TEMP_VOICE_LOG_CHANNEL_ID = '1112156294053376081';
 const DEFAULT_LOG_CHANNEL_ID = '1112156294053376081';
-const DEFAULT_ADMIN_COMMAND_LOG_CHANNEL_ID = '1261317933271879741';
 const DEFAULT_TICKET_LOG_CHANNEL_ID = '1427727162290475008';
 const TICKET_LOG_CHANNEL_ID = parseSnowflake(process.env.TICKET_LOG_CHANNEL_ID)
   ?? parseSnowflake(DEFAULT_TICKET_LOG_CHANNEL_ID);
@@ -1777,9 +1780,10 @@ const BOT_STATUS_CHANNEL_ID = parseSnowflake(process.env.BOT_STATUS_CHANNEL_ID)
 // to true (or just unset the var) in .env to restore startup/crash/unhandled-rejection notices,
 // no code change needed either way.
 const BOT_STATUS_NOTIFIER_ENABLED = (process.env.BOT_STATUS_NOTIFIER_ENABLED ?? 'false').trim().toLowerCase() === 'true';
+// Minden napló a LOG_CHANNEL_ID-be megy (2026-10-04 óta egy csatorna); kategóriánként csak .env-ben
+// irányítható máshova (LOG_CATEGORY_CHANNELS, ADMIN_COMMAND_LOG_CHANNEL_ID).
 const LOG_CATEGORY_CHANNELS = parseLogCategoryChannels(process.env.LOG_CATEGORY_CHANNELS);
-const ADMIN_COMMAND_LOG_CHANNEL_ID = parseSnowflake(process.env.ADMIN_COMMAND_LOG_CHANNEL_ID)
-  ?? parseSnowflake(DEFAULT_ADMIN_COMMAND_LOG_CHANNEL_ID);
+const ADMIN_COMMAND_LOG_CHANNEL_ID = parseSnowflake(process.env.ADMIN_COMMAND_LOG_CHANNEL_ID);
 const EFFECTIVE_LOG_CATEGORY_CHANNELS = new Map(LOG_CATEGORY_CHANNELS);
 if (ADMIN_COMMAND_LOG_CHANNEL_ID) {
   EFFECTIVE_LOG_CATEGORY_CHANNELS.set('admin', [ADMIN_COMMAND_LOG_CHANNEL_ID]);
@@ -2721,6 +2725,11 @@ client.logManager = logManager;
 registerLogEvents(client, logManager, {
   guildId: process.env.GUILD_ID ?? null,
 });
+// Csalók, feltört fiókok és NSFW elleni védelem; a riasztások gombjai az InteractionCreate-ben.
+const securityGuard = new SecurityGuard(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  isExempt: (message) => isSpamFilterExempt(message),
+});
 const crateService = new CrateService({
   configPath: CRATE_CONFIG_PATH,
 });
@@ -2758,6 +2767,16 @@ const selfRoles = new SelfRolesService(client, {
   channelId: process.env.SELF_ROLES_CHANNEL_ID || undefined,
 });
 client.selfRoles = selfRoles;
+// A weboldal (cs2hun.pages.dev) élő számai és toplistája: néhány percenként feltöltött pillanatkép.
+const websiteSync = new WebsiteSyncService(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  url: process.env.WEBSITE_SYNC_URL,
+  token: process.env.WEBSITE_SYNC_TOKEN,
+  intervalMs: process.env.WEBSITE_SYNC_INTERVAL_MS,
+  afkChannelIds: AFK_CHANNEL_IDS,
+  hiddenUserIds: process.env.WEBSITE_HIDDEN_USER_IDS,
+  runtimeState,
+});
 const inviteTracker = new InviteTracker(client);
 client.inviteTracker = inviteTracker;
 
@@ -3534,12 +3553,6 @@ const esportsNewsService = new EsportsNewsService(client, {
   includeInterviews: (process.env.ESPORTS_NEWS_INCLUDE_INTERVIEWS ?? 'false').trim().toLowerCase() === 'true',
 });
 client.esportsNewsService = esportsNewsService;
-const esportsMatchService = new EsportsMatchService(client, {
-  enabled: (process.env.ESPORTS_MATCHES_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
-  channelId: process.env.ESPORTS_NEWS_CHANNEL_ID ?? null,
-  pollIntervalMs: Number.parseInt(process.env.ESPORTS_MATCHES_POLL_INTERVAL_MS ?? '300000', 10),
-});
-client.esportsMatchService = esportsMatchService;
 
 client.once(Events.ClientReady, async (readyClient) => {
   if (loginTimeoutHandle) {
@@ -3569,6 +3582,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   await runStartupStep('Parancsmodulok betöltése', () => loadCommands(), { timeoutMs: 15000, optional: false });
   await enforceGuildRestriction(readyClient);
   voiceTracker.start();
+  securityGuard.start();
   // A regisztráció a háttérben fut: a Discord lassú válasza nem akaszthatja meg a szolgáltatások indulását,
   // a korábban regisztrált parancsok közben is működnek.
   runStartupBackground('Slash parancsok', () => registerSlashCommands());
@@ -3577,7 +3591,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
   runStartupBackground('CS2 hírolvasó', () => cs2NewsService.init());
   runStartupBackground('E-sport hírolvasó', () => esportsNewsService.init());
-  runStartupBackground('E-sport meccsek', () => esportsMatchService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
   // A rangsorok (toplista, kredit rangsor, /rank helyezés) teljes taglistával szűrnek; előre betöltjük,
   // hogy az első parancs ne várjon rá.
@@ -3591,6 +3604,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Rangválasztó', () => selfRoles.init());
   runStartupBackground('Ticketpanel', () => ticketManager.init());
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
+  runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }
@@ -3640,9 +3654,13 @@ client.on(Events.MessageCreate, async (message) => {
     return;
   }
 
-  const spamDecision = shouldDeleteSpamMessage(message);
-  if (spamDecision) {
-    await message.delete().catch(() => {});
+  // A biztonsági őr dönt a régi spamszűrő ítéletéről is (törlés + napló, ismétlésnél némítás).
+  const guardResult = await securityGuard.inspectMessage(message, { legacyReason: shouldDeleteSpamMessage(message) })
+    .catch((error) => {
+      console.error(`Biztonsági őr hiba: ${error.message}`);
+      return { handled: false };
+    });
+  if (guardResult.handled) {
     return;
   }
 
@@ -3651,6 +3669,7 @@ client.on(Events.MessageCreate, async (message) => {
   if (inviteMatch?.[1]) {
     const shouldIgnoreInvite = await shouldIgnoreDiscordInviteModeration(inviteMatch[1], message.guild.id);
     if (!shouldIgnoreInvite) {
+      logManager.noteBotDeletion(message.id, 'meghívószűrő: más Discord-szerver meghívója');
       await message.delete().catch(() => {});
       try {
         await handleDiscordInviteViolation(message, inviteMatch[1]);
@@ -3694,6 +3713,15 @@ client.on(Events.MessageCreate, async (message) => {
       guildId: message.guild?.id ?? null,
       userId: message.author?.id ?? null,
     });
+  });
+});
+
+client.on(Events.MessageUpdate, (oldMessage, newMessage) => {
+  if (!newMessage?.guild || !isAllowedGuildId(newMessage.guild.id)) {
+    return;
+  }
+  securityGuard.inspectMessageUpdate(oldMessage, newMessage).catch((error) => {
+    console.error(`Biztonsági őr hiba (szerkesztés): ${error.message}`);
   });
 });
 
@@ -3770,11 +3798,23 @@ client.on(Events.GuildMemberAdd, async (member) => {
         return;
       }
       const logChannel = await client.channels.fetch(logChannelId).catch(() => null);
-      const ageDays = accountAgeMs / (24 * 60 * 60 * 1000);
-      if (logChannel && logChannel.isTextBased && logChannel.send) {
-        await logChannel.send(
-          `🔒 Felhasználó felfüggesztve: ${member.user.tag} (${member.id}) - account age: ${ageDays.toFixed(2)} nap. Szerep: ${role.name}`
-        );
+      const createdTimestamp = member.user?.createdTimestamp ?? null;
+      const card = buildMemberLogMessage({
+        action: 'member_quarantine',
+        timestamp: new Date().toISOString(),
+        userId: member.id,
+        metadata: {
+          username: member.user?.username ?? null,
+          globalName: member.user?.globalName ?? null,
+          nickname: member.nickname ?? null,
+          avatarUrl: member.displayAvatarURL({ size: 128 }),
+          accountCreatedAt: createdTimestamp ? new Date(createdTimestamp).toISOString() : null,
+          roleId: role.id,
+          quarantineUntil: createdTimestamp ? new Date(createdTimestamp + ACCOUNT_MIN_AGE_MS).toISOString() : null,
+        },
+      });
+      if (card && logChannel?.isTextBased?.()) {
+        await logChannel.send(card);
       }
     } catch (err) {
       console.warn('Felfüggesztés logolása sikertelen:', err.message);
@@ -3857,6 +3897,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
+      if (securityGuard.isGuardButton(interaction.customId)) {
+        await securityGuard.handleButton(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Biztonsági riasztás gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
       if (ticketManager.isTicketButton(interaction.customId)) {
         await ticketManager.handleButton(interaction).catch((error) => {
           if (error?.message?.includes('Unknown Message')) {

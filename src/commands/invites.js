@@ -76,15 +76,14 @@ async function loadInviteHistory(guildId, inviterId) {
   };
 }
 
-// A /shopban vásárolt avatar-díszek (keret/fény/korona), hogy itt is ugyanúgy látszanak, mint
+// A /boltban vásárolt avatar-díszek (keret/fény), hogy itt is ugyanúgy látszanak, mint
 // a /rank és /toplista kártyán. Csak olvasunk: nem hozunk létre user_stats sort.
 async function loadAvatarDecorations(guildId, userId) {
   const db = await initDatabase();
   const row = await db.get(
     `
       SELECT equipped_avatar_frame_id AS frameId,
-             equipped_avatar_glow_id AS glowId,
-             equipped_avatar_crown_id AS crownId
+             equipped_avatar_glow_id AS glowId
       FROM user_stats
       WHERE guild_id = ? AND user_id = ?
     `,
@@ -95,7 +94,6 @@ async function loadAvatarDecorations(guildId, userId) {
   return {
     frameId: row.frameId ?? null,
     glowId: row.glowId ?? null,
-    crownId: row.crownId ?? null,
   };
 }
 
@@ -259,12 +257,11 @@ async function renderInviteCard({
     drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, decorations, 'behind');
   }
   drawAvatar(ctx, avatarX, avatarY, avatarSize, avatarImage, targetName, targetUserId);
-  // A megvásárolt keret átveszi az alap gyűrű helyét, a korona mindkettővel mehet.
-  if (!decorations?.frameId) {
-    drawDefaultAvatarRing(ctx, avatarCenterX, avatarCenterY, avatarRadius, ringColors);
-  }
-  if (decorations?.frameId || decorations?.crownId) {
+  // A megvásárolt keret átveszi az alap gyűrű helyét.
+  if (decorations?.frameId) {
     drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, decorations, 'front');
+  } else {
+    drawDefaultAvatarRing(ctx, avatarCenterX, avatarCenterY, avatarRadius, ringColors);
   }
 
   const netBlockWidth = 300;
@@ -479,7 +476,6 @@ function buildFallbackEmbed({
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('invites')
-    .setNameLocalization('hu', 'meghívók')
     .setDescription('Meghívóstatisztika: belépések, kilépések, aktív kódok, helyezés.')
     .addUserOption((option) =>
       option

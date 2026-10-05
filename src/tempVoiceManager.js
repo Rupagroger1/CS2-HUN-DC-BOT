@@ -15,6 +15,8 @@ const {
 const { initDatabase, withTransaction } = require('./database');
 const { memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 
+const TEMP_VOICE_LOG_EVENTS = String(process.env.TEMP_VOICE_LOG_EVENTS ?? 'false').trim().toLowerCase() === 'true';
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -2457,7 +2459,8 @@ class TempVoiceManager {
   }
 
   async logStructuredEvent(action, payload = {}) {
-    if (!action || !this.client?.logManager) {
+    // Alapból ki: moderációs szempontból nem fontos, és ez volt a napló legnagyobb zajforrása.
+    if (!action || !this.client?.logManager || !TEMP_VOICE_LOG_EVENTS) {
       return;
     }
     await this.client.logManager.log('voice', action, payload).catch((error) => {

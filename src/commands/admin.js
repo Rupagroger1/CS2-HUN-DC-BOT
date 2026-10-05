@@ -738,14 +738,29 @@ async function notifyMember(member, lines) {
   }
 }
 
+// Ezekről nem kell admin-bejegyzés: a betekintések nem változtatnak semmin, a timeout/kirúgás/kitiltás pedig
+// a saját naplókártyáján jelenik meg (a moderátorral, lásd noteModerator).
+const UNLOGGED_SUBCOMMANDS = new Set([
+  'szabalyzat', 'warnok', 'warnok-szerver', 'taginfo', 'timeout', 'timeout-felold', 'kirugas', 'kitiltas',
+]);
+
+// A bot hajtja végre, de a naplóban a parancsot kiadó moderátor látszódjon végrehajtóként.
+function noteModerator(interaction, targetId) {
+  interaction?.client?.logManager?.noteModeratorAction?.(targetId, interaction.user.id);
+}
+
 async function logAdminCommand(interaction, subcommand, options = {}) {
-  if (!interaction?.client?.logManager) {
+  if (!interaction?.client?.logManager || UNLOGGED_SUBCOMMANDS.has(subcommand)) {
     return;
   }
 
+  const target = options.targetId ? interaction.guild?.members?.cache?.get(options.targetId) : null;
   const metadata = {
     command: '/admin',
     subcommand,
+    userTag: target?.displayName ?? null,
+    username: target?.user?.username ?? null,
+    avatarUrl: target?.displayAvatarURL?.({ size: 128 }) ?? null,
     ...(options.metadata ?? {}),
   };
 
@@ -790,7 +805,7 @@ function getDelegatedSubcommand(interaction) {
 
 module.exports = {
   timeoutMs: ADMIN_COMMAND_TIMEOUT_MS,
-  // A hosszú előnézetek (CS2-fordítás, Liquipedia-meccskártyák) saját időkorlátot és "lassú" határt adnak.
+  // A hosszú előnézetek (CS2- és e-sport-fordítás) saját időkorlátot és "lassú" határt adnak.
   resolveTimeoutMs: (interaction) => getDelegatedSubcommand(interaction)?.timeoutMs ?? ADMIN_COMMAND_TIMEOUT_MS,
   resolveSlowWarnMs: (interaction) => getDelegatedSubcommand(interaction)?.slowWarnMs ?? null,
   data: new SlashCommandBuilder()
@@ -1113,7 +1128,6 @@ module.exports = {
         .addChoices(
           { name: 'Major-minta (2025-ös Budapest Major valódi hírei)', value: 'major' },
           { name: 'Friss HLTV-hírek', value: 'friss' },
-          { name: 'Meccskártyák (Liquipedia élő adatai)', value: 'meccsek' },
         )
         .setRequired(false))
       .addChannelOption((option) => option
@@ -1175,6 +1189,7 @@ module.exports = {
 
       const reason = sanitizeReason(interaction.options.getString('indok', true), 'Warn');
       const evidence = sanitizeEvidence(interaction.options.getString('bizonyitek'));
+      noteModerator(interaction, member.id);
       const warnResult = await createWarnCase({
         guildId: interaction.guildId,
         userId: member.id,
@@ -1478,6 +1493,7 @@ module.exports = {
       const durationMinutes = interaction.options.getInteger('percek', true);
       const durationMs = durationMinutes * 60000;
       const reason = sanitizeReason(interaction.options.getString('indok', true), 'Kézi timeout');
+      noteModerator(interaction, member.id);
       const timeoutResult = await applyMemberTimeout(member, durationMs, reason, { respectLongerExisting: false });
 
       await createTimeoutCase({
@@ -1544,6 +1560,7 @@ module.exports = {
         return;
       }
 
+      noteModerator(interaction, member.id);
       await member.timeout(null, reason);
       await clearTimeoutCases({
         guildId: interaction.guildId,
@@ -1594,6 +1611,7 @@ module.exports = {
 
       const userId = member.id;
       const userTag = member.user.tag;
+      noteModerator(interaction, userId);
       await member.kick(reason);
       await recordModerationAction({
         guildId: interaction.guildId,
@@ -1651,6 +1669,7 @@ module.exports = {
 
       const userId = member.id;
       const userTag = member.user.tag;
+      noteModerator(interaction, userId);
       await member.ban({ reason, deleteMessageSeconds: 0 });
 
       await Promise.all([

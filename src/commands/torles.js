@@ -97,6 +97,9 @@ module.exports = {
       }
 
       let deletedCount = 0;
+      // A naplóba üzenetenkénti bejegyzés helyett egy összesítő kerül (lent).
+      const logManager = interaction.client.logManager;
+      logManager?.noteBotDeletion?.([...recent, ...old].map((msg) => msg.id), null, { silent: true });
 
       if (recent.length) {
         const deleted = await channel.bulkDelete(recent, true);
@@ -110,6 +113,20 @@ module.exports = {
         } catch {
           // Régi üzenet törlése sikertelen, lépjünk tovább.
         }
+      }
+
+      if (deletedCount > 0) {
+        logManager?.log('messages', 'message_purge', {
+          guildId: guild.id,
+          channelId: channel.id,
+          executorId: interaction.user.id,
+          count: deletedCount,
+          metadata: {
+            userTag: interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username,
+            username: interaction.user.username,
+            avatarUrl: interaction.user.displayAvatarURL({ size: 128 }),
+          },
+        }).catch(() => {});
       }
 
       await interaction.editReply({

@@ -575,7 +575,7 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   const chipX = x + 16;
   drawRankChip(ctx, chipX, midY, entry.rank, podiumPalette, chipWidth);
 
-  // Avatar: a vásárolt fény mögé, a keret/korona elé kerül; keret nélkül a dobogósok érem-gyűrűt kapnak.
+  // Avatar: a vásárolt fény mögé, a keret elé kerül; keret nélkül a dobogósok érem-gyűrűt kapnak.
   const avatarSize = LIST_AVATAR_SIZE;
   const avatarRadius = avatarSize / 2;
   const avatarX = chipX + chipWidth + 14;
@@ -598,7 +598,7 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
     ctx.stroke();
     ctx.restore();
   }
-  if (decorations?.frameId || decorations?.crownId) {
+  if (decorations?.frameId) {
     require('../rankCard').drawAvatarDecorations(ctx, avatarCenterX, midY, avatarRadius, decorations, 'front');
   }
 

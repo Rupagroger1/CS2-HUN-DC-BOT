@@ -5,17 +5,16 @@
   PermissionFlagsBits,
   PermissionsBitField,
 } = require('discord.js');
-const { initDatabase } = require('../database');
 const { isLevelRoleId } = require('./levelRoles');
+const registerMemberLogEvents = require('./memberLogEvents');
 
 const MAX_AUDIT_AGE_MS = 15_000;
 const AUDIT_FETCH_COOLDOWN_MS = Number.isFinite(Number.parseInt(process.env.AUDIT_LOG_FETCH_COOLDOWN_MS ?? '2000', 10))
   ? Math.max(500, Number.parseInt(process.env.AUDIT_LOG_FETCH_COOLDOWN_MS ?? '2000', 10))
   : 2000;
-const INVITE_LOG_LOOKUP_DELAY_MS = Number.isFinite(Number.parseInt(process.env.INVITE_LOG_LOOKUP_DELAY_MS ?? '1200', 10))
-  ? Math.max(0, Number.parseInt(process.env.INVITE_LOG_LOOKUP_DELAY_MS ?? '1200', 10))
-  : 1200;
 const MESSAGE_EDIT_DEDUP_WINDOW_MS = 4000;
+const AUDIT_SETTLE_MS = 1200;
+const ONBOARDING_GRACE_MS = 2 * 60 * 1000;
 const memberRoleState = new Map();
 const auditFetchCache = new Map(); // key -> { fetchedAt, entries, pending }
 const recentMessageEditFingerprints = new Map();
@@ -62,6 +61,21 @@ function registerLogEvents(client, logManager, options = {}) {
     || isTempVoiceRelatedChannel(newState?.channel)
   );
 
+  const send = (category, action, payload) => {
+    logManager.log(category, action, payload).catch((error) => {
+      console.error(`Log (${action}) hiba: ${error.message}`);
+    });
+  };
+
+  // A Discord az audit-bejegyzést a gateway-esemény után kicsivel rögzíti, ezért várunk egy keveset.
+  const settledAuditEntry = async (guild, action, targetId) => {
+    const since = Date.now();
+    await sleep(AUDIT_SETTLE_MS);
+    return resolveAuditLogEntry(guild, action, targetId, { since });
+  };
+
+  const isBot = (userId) => Boolean(userId) && userId === client.user?.id;
+
   client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
     const resolvedNew = newMessage.partial
       ? await newMessage.fetch().catch(() => newMessage)
@@ -71,7 +85,7 @@ function registerLogEvents(client, logManager, options = {}) {
       : oldMessage;
 
     const guild = resolvedNew.guild ?? resolvedOld.guild;
-    if (!shouldHandleGuild(guild) || resolvedNew.author?.bot) {
+    if (!shouldHandleGuild(guild) || resolvedNew.author?.bot || resolvedNew.webhookId) {
       return;
     }
 
@@ -92,6 +106,7 @@ function registerLogEvents(client, logManager, options = {}) {
       messageId: resolvedNew.id,
       userId: resolvedNew.author?.id,
       metadata: {
+        ...identityOf(resolvedNew.member, resolvedNew.author),
         oldContent,
         newContent,
         oldAttachments: serializeAttachments(resolvedOld.attachments),
@@ -102,150 +117,99 @@ function registerLogEvents(client, logManager, options = {}) {
     });
   });
 
-  client.on(Events.MessageDelete, async (message) => {
-    const resolved = message.partial
-      ? await message.fetch().catch(() => message)
-      : message;
-    if (!shouldHandleGuild(resolved.guild)) {
+  client.on(Events.MessageDelete, (message) => {
+    if (!shouldHandleGuild(message.guild)) {
+      return;
+    }
+    // A bot által törölt üzenetnél (szűrők) a kártya a törlés okát is mutatja; a /törlés összesítőt ír.
+    const botDeletion = logManager.takeBotDeletion(message.id);
+    if (botDeletion?.silent || message.author?.bot || message.webhookId) {
+      return;
+    }
+    const content = message.content ?? null;
+    const attachments = serializeAttachments(message.attachments);
+    // Régi, a bot által nem látott üzenet: se szerző, se tartalom - nincs mit naplózni.
+    if (!message.author || (!content && attachments.length === 0 && !botDeletion)) {
       return;
     }
 
-    logManager.log('messages', 'message_delete', {
-      guildId: resolved.guild?.id ?? null,
-      channelId: resolved.channelId ?? null,
-      messageId: resolved.id ?? null,
-      userId: resolved.author?.id ?? null,
+    send('messages', 'message_delete', {
+      guildId: message.guildId,
+      channelId: message.channelId,
+      messageId: message.id,
+      userId: message.author.id,
       metadata: {
-        hadContent: Boolean(resolved.content),
-        content: resolved.content ?? null,
-        attachments: serializeAttachments(resolved.attachments),
-        partial: resolved.partial ?? false,
+        ...identityOf(message.member, message.author),
+        content,
+        attachments,
+        createdAt: message.createdTimestamp ? new Date(message.createdTimestamp).toISOString() : null,
+        botReason: botDeletion?.reason ?? null,
       },
-    }).catch((error) => {
-      console.error(`Log (message_delete) hiba: ${error.message}`);
     });
   });
 
   client.on(Events.MessageBulkDelete, async (messages, channel) => {
-    const sample = messages.first();
-    const guild = (channel?.guild) ?? sample?.guild ?? null;
+    const guild = channel?.guild ?? messages.first()?.guild ?? null;
     if (!shouldHandleGuild(guild)) {
       return;
     }
+    const noted = [...messages.keys()].map((id) => logManager.takeBotDeletion(id));
+    if (noted.some((value) => value?.silent)) {
+      return;
+    }
 
-    logManager.log('messages', 'message_bulk_delete', {
-      guildId: guild?.id ?? null,
-      channelId: channel?.id ?? sample?.channelId ?? null,
+    const audit = await settledAuditEntry(guild, AuditLogEvent.MessageBulkDelete, channel?.id);
+    const attributed = logManager.attributeExecutor(audit?.executorId, null);
+    send('messages', 'message_bulk_delete', {
+      guildId: guild.id,
+      channelId: channel?.id ?? messages.first()?.channelId ?? null,
       count: messages.size,
-      metadata: {
-        earliestId: messages.lastKey() ?? null,
-        latestId: messages.firstKey() ?? null,
-        partialCount: [...messages.values()].filter((msg) => msg.partial).length,
-      },
-    }).catch((error) => {
-      console.error(`Log (message_bulk_delete) hiba: ${error.message}`);
+      executorId: attributed.executorId ?? undefined,
+      metadata: { automated: attributed.automated },
     });
   });
 
-  client.on(Events.GuildMemberAdd, async (member) => {
+  client.on(Events.GuildMemberAdd, (member) => {
     if (!shouldHandleGuild(member.guild) || member.user?.bot) {
       return;
     }
-
     memberRoleState.set(`${member.guild.id}:${member.id}`, getRoleIdSet(member) ?? new Set());
-
-    if (INVITE_LOG_LOOKUP_DELAY_MS > 0) {
-      await sleep(INVITE_LOG_LOOKUP_DELAY_MS);
-    }
-    const inviteInfo = await fetchInviteInfoWithRetry(client, member.guild.id, member.id).catch(() => null);
-
-    logManager.log('members', 'member_join', {
-      guildId: member.guild.id,
-      userId: member.id,
-      metadata: {
-        tag: member.user?.tag ?? null,
-        accountCreatedAt: member.user?.createdAt?.toISOString() ?? null,
-        joinedAt: member.joinedAt?.toISOString() ?? null,
-        memberCount: member.guild?.memberCount ?? null,
-        joinSourceType: inviteInfo?.sourceType ?? null,
-        joinSourceLabel: inviteInfo?.sourceLabel ?? null,
-        inviteCode: inviteInfo?.inviteCode ?? null,
-        inviterId: inviteInfo?.inviterId ?? null,
-        inviterJoins: inviteInfo?.inviterJoins ?? null,
-      },
-    }).catch((error) => {
-      console.error(`Log (member_join) hiba: ${error.message}`);
-    });
   });
 
-  client.on(Events.GuildMemberRemove, async (member) => {
-    if (!shouldHandleGuild(member.guild) || member.user?.bot) {
+  client.on(Events.GuildMemberRemove, (member) => {
+    if (!shouldHandleGuild(member.guild)) {
       return;
     }
-
     memberRoleState.delete(`${member.guild.id}:${member.id}`);
-
-    const inviteInfo = await fetchInviteInfo(member.guild.id, member.id).catch(() => null);
-    const auditEntry = await resolveAuditLogEntry(member.guild, AuditLogEvent.MemberKick, member.id);
-    const action = auditEntry ? 'member_kick' : 'member_leave';
-    const category = auditEntry ? 'moderation' : 'members';
-
-    logManager.log(category, action, {
-      guildId: member.guild.id,
-      userId: member.id,
-      executorId: auditEntry?.executorId ?? undefined,
-      reason: auditEntry?.reason ?? undefined,
-      metadata: {
-        tag: member.user?.tag ?? null,
-        joinedAt: member.joinedAt?.toISOString() ?? null,
-        accountCreatedAt: member.user?.createdAt?.toISOString() ?? null,
-        memberCount: member.guild?.memberCount ?? null,
-        joinSourceType: inviteInfo?.sourceType ?? null,
-        joinSourceLabel: inviteInfo?.sourceLabel ?? null,
-        inviteCode: inviteInfo?.inviteCode ?? null,
-        inviterId: inviteInfo?.inviterId ?? null,
-        inviterJoins: inviteInfo?.inviterJoins ?? null,
-      },
-    }).catch((error) => {
-      console.error(`Log (${action}) hiba: ${error.message}`);
-    });
   });
 
-  client.on(Events.GuildBanAdd, async (ban) => {
-    if (!shouldHandleGuild(ban.guild)) {
-      return;
-    }
-
-    const auditEntry = await resolveAuditLogEntry(ban.guild, AuditLogEvent.MemberBanAdd, ban.user.id);
-    logManager.log('moderation', 'member_ban', {
-      guildId: ban.guild.id,
-      userId: ban.user.id,
-      executorId: auditEntry?.executorId ?? undefined,
-      reason: auditEntry?.reason ?? ban.reason ?? undefined,
-      metadata: {
-        tag: ban.user.tag,
-      },
-    }).catch((error) => {
-      console.error(`Log (member_ban) hiba: ${error.message}`);
-    });
+  // Be- és kilépési napló (külön modul, saját kártyával). Az index.js tag-eseménykezelői előtt kell
+  // feliratkoznia: a kilépő tag meghívó-forrását az invite tracker ott törli.
+  registerMemberLogEvents(client, logManager, {
+    shouldHandleGuild,
+    resolveAuditLogEntry,
   });
+
+  // A kitiltást a memberLogEvents naplózza (tagnál a távozási kártyán, nem tagnál külön kártyán).
 
   client.on(Events.GuildBanRemove, async (ban) => {
     if (!shouldHandleGuild(ban.guild)) {
       return;
     }
 
-    const auditEntry = await resolveAuditLogEntry(ban.guild, AuditLogEvent.MemberBanRemove, ban.user.id);
-    logManager.log('moderation', 'member_unban', {
+    const audit = await settledAuditEntry(ban.guild, AuditLogEvent.MemberBanRemove, ban.user.id);
+    const attributed = logManager.attributeExecutor(audit?.executorId, ban.user.id);
+    send('moderation', 'member_unban', {
       guildId: ban.guild.id,
       userId: ban.user.id,
-      executorId: auditEntry?.executorId ?? undefined,
-      reason: auditEntry?.reason ?? ban.reason ?? undefined,
+      executorId: attributed.executorId ?? undefined,
+      reason: audit?.reason ?? undefined,
       metadata: {
-        tag: ban.user.tag,
+        tag: ban.user.globalName ?? ban.user.username ?? null,
+        username: ban.user.username ?? null,
+        avatarUrl: ban.user.displayAvatarURL?.({ size: 128 }) ?? null,
+        automated: attributed.automated,
       },
-    }).catch((error) => {
-      console.error(`Log (member_unban) hiba: ${error.message}`);
     });
   });
 
@@ -259,41 +223,49 @@ function registerLogEvents(client, logManager, options = {}) {
     const cachedRoles = memberRoleState.get(memberRoleStateKey);
     const roleDiff = diffMemberRoles(oldMember, newMember, cachedRoles);
     memberRoleState.set(memberRoleStateKey, roleDiff.currentRoles ?? new Set());
-    // Az automatikus SZINT-rangok (levelRoles.js) változása nem kerül a naplóba: a profilszintből kiolvasható,
-    // a visszamenőleges kiosztás pedig több száz bejegyzéssel árasztaná el a log-csatornát.
-    const loggable = (roleId) => !isLevelRoleId(guild, roleId);
+    // Az automatikus SZINT-rangok (levelRoles.js) és a Discord által kezelt rangok (booster, integrációk)
+    // változása nem kerül a naplóba.
+    const loggable = (roleId) => !isLevelRoleId(guild, roleId) && !guild.roles.cache.get(roleId)?.managed;
     const addedRoles = roleDiff.added.filter(loggable);
     const removedRoles = roleDiff.removed.filter(loggable);
-    if (addedRoles.length > 0) {
-      logManager.log('roles', 'member_roles_granted', {
-        guildId: guild.id,
-        userId: newMember.id,
-        metadata: { addedRoles },
-      }).catch((error) => {
-        console.error(`Log (member_roles_granted) hiba: ${error.message}`);
-      });
-    }
-    if (removedRoles.length > 0) {
-      logManager.log('roles', 'member_roles_removed', {
-        guildId: guild.id,
-        userId: newMember.id,
-        metadata: { removedRoles },
-      }).catch((error) => {
-        console.error(`Log (member_roles_removed) hiba: ${error.message}`);
-      });
+    const timeoutChange = diffTimeout(oldMember, newMember);
+
+    if (addedRoles.length > 0 || removedRoles.length > 0) {
+      // Csak a kézi rangváltozás fontos: a bot saját kiosztásai (rangválasztó, belépéskori rangok, jutalmak),
+      // a tag saját választása és a belépéskori Discord-onboarding kimarad.
+      const audit = await settledAuditEntry(guild, AuditLogEvent.MemberRoleUpdate, newMember.id);
+      const executorId = audit?.executorId ?? null;
+      const moderatorId = isBot(executorId) ? logManager.peekModeratorAction(newMember.id) : null;
+      const recentlyJoined = Date.now() - (newMember.joinedTimestamp ?? 0) < ONBOARDING_GRACE_MS;
+      const skip = (isBot(executorId) && !moderatorId)
+        || executorId === newMember.id
+        || (!executorId && recentlyJoined);
+      if (!skip) {
+        const base = {
+          guildId: guild.id,
+          userId: newMember.id,
+          executorId: (moderatorId ?? executorId) ?? undefined,
+          reason: audit?.reason ?? undefined,
+        };
+        const identity = identityOf(newMember);
+        if (addedRoles.length > 0) send('roles', 'member_roles_granted', { ...base, metadata: { ...identity, addedRoles } });
+        if (removedRoles.length > 0) send('roles', 'member_roles_removed', { ...base, metadata: { ...identity, removedRoles } });
+      }
     }
 
-    const timeoutChange = diffTimeout(oldMember, newMember);
     if (timeoutChange) {
-      const auditEntry = await resolveAuditLogEntry(guild, AuditLogEvent.MemberUpdate, newMember.id);
-      logManager.log('moderation', timeoutChange.active ? 'member_timeout_add' : 'member_timeout_remove', {
+      const audit = await settledAuditEntry(guild, AuditLogEvent.MemberUpdate, newMember.id);
+      // A figyelmeztetés automatikus timeoutja a figyelmeztetés kártyáján már szerepel.
+      if (/^Automatikus timeout \(\d+ aktív warn\)/.test(audit?.reason ?? '')) {
+        return;
+      }
+      const attributed = logManager.attributeExecutor(audit?.executorId, newMember.id);
+      send('moderation', timeoutChange.active ? 'member_timeout_add' : 'member_timeout_remove', {
         guildId: guild.id,
         userId: newMember.id,
-        executorId: auditEntry?.executorId ?? undefined,
-        reason: auditEntry?.reason ?? undefined,
-        metadata: timeoutChange,
-      }).catch((error) => {
-        console.error(`Log (member_timeout) hiba: ${error.message}`);
+        executorId: attributed.executorId ?? undefined,
+        reason: audit?.reason ?? undefined,
+        metadata: { ...identityOf(newMember), ...timeoutChange, automated: attributed.automated },
       });
     }
   });
@@ -303,15 +275,13 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    const auditEntry = await resolveAuditLogEntry(role.guild, AuditLogEvent.RoleCreate, role.id);
-    logManager.log('roles', 'role_create', {
+    const auditEntry = await settledAuditEntry(role.guild, AuditLogEvent.RoleCreate, role.id);
+    send('roles', 'role_create', {
       guildId: role.guild.id,
       roleId: role.id,
       executorId: auditEntry?.executorId ?? undefined,
       reason: auditEntry?.reason ?? undefined,
       metadata: serializeRole(role),
-    }).catch((error) => {
-      console.error(`Log (role_create) hiba: ${error.message}`);
     });
   });
 
@@ -328,16 +298,14 @@ function registerLogEvents(client, logManager, options = {}) {
     const permissionsChanged = Boolean(diff.permissions);
     const category = permissionsChanged ? 'permissions' : 'roles';
     const action = permissionsChanged ? 'role_permissions_update' : 'role_update';
-    const auditEntry = await resolveAuditLogEntry(newRole.guild, AuditLogEvent.RoleUpdate, newRole.id);
+    const auditEntry = await settledAuditEntry(newRole.guild, AuditLogEvent.RoleUpdate, newRole.id);
 
-    logManager.log(category, action, {
+    send(category, action, {
       guildId: newRole.guild.id,
       roleId: newRole.id,
       executorId: auditEntry?.executorId ?? undefined,
       reason: auditEntry?.reason ?? undefined,
       metadata: diff,
-    }).catch((error) => {
-      console.error(`Log (${action}) hiba: ${error.message}`);
     });
   });
 
@@ -346,38 +314,32 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    const auditEntry = await resolveAuditLogEntry(role.guild, AuditLogEvent.RoleDelete, role.id);
-    logManager.log('roles', 'role_delete', {
+    const auditEntry = await settledAuditEntry(role.guild, AuditLogEvent.RoleDelete, role.id);
+    send('roles', 'role_delete', {
       guildId: role.guild.id,
       roleId: role.id,
       executorId: auditEntry?.executorId ?? undefined,
       reason: auditEntry?.reason ?? undefined,
       metadata: serializeRole(role),
-    }).catch((error) => {
-      console.error(`Log (role_delete) hiba: ${error.message}`);
     });
   });
 
+  // A bot saját csatornaműveletei (ticketcsatornák, ideiglenes szobák) nem kerülnek a naplóba.
   client.on(Events.ChannelCreate, async (channel) => {
     if (!shouldHandleChannel(channel, targetGuildId)) {
       return;
     }
-    const auditEntry = channel.guild
-      ? await resolveAuditLogEntry(channel.guild, AuditLogEvent.ChannelCreate, channel.id)
-      : null;
-
-    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry)) {
+    const auditEntry = await settledAuditEntry(channel.guild, AuditLogEvent.ChannelCreate, channel.id);
+    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry) || isBot(auditEntry?.executorId)) {
       return;
     }
 
-    logManager.log('channels', 'channel_create', {
+    send('channels', 'channel_create', {
       guildId: channel.guild?.id ?? null,
       channelId: channel.id,
       executorId: auditEntry?.executorId ?? undefined,
       reason: auditEntry?.reason ?? undefined,
       metadata: serializeChannel(channel),
-    }).catch((error) => {
-      console.error(`Log (channel_create) hiba: ${error.message}`);
     });
   });
 
@@ -394,15 +356,22 @@ function registerLogEvents(client, logManager, options = {}) {
 
     const category = permissionDiffs.length > 0 ? 'permissions' : 'channels';
     const action = permissionDiffs.length > 0 ? 'channel_permissions_update' : 'channel_update';
-    const auditEntry = newChannel.guild
-      ? await resolveAuditLogEntry(newChannel.guild, AuditLogEvent.ChannelUpdate, newChannel.id)
-      : null;
+    // A jogosultság-változás külön audit típus; a módosító ott van, ha a csatorna adatai nem változtak.
+    const since = Date.now();
+    await sleep(AUDIT_SETTLE_MS);
+    const lookup = (type) => resolveAuditLogEntry(newChannel.guild, type, newChannel.id, { since });
+    const auditEntry = await lookup(AuditLogEvent.ChannelUpdate)
+      ?? (permissionDiffs.length > 0
+        ? await lookup(AuditLogEvent.ChannelOverwriteUpdate)
+          ?? await lookup(AuditLogEvent.ChannelOverwriteCreate)
+          ?? await lookup(AuditLogEvent.ChannelOverwriteDelete)
+        : null);
 
-    if (shouldSuppressTempVoiceChannelLog(newChannel, auditEntry)) {
+    if (shouldSuppressTempVoiceChannelLog(newChannel, auditEntry) || isBot(auditEntry?.executorId)) {
       return;
     }
 
-    logManager.log(category, action, {
+    send(category, action, {
       guildId: newChannel.guild?.id ?? null,
       channelId: newChannel.id,
       executorId: auditEntry?.executorId ?? undefined,
@@ -411,8 +380,6 @@ function registerLogEvents(client, logManager, options = {}) {
         changes: diff,
         permissionOverwrites: permissionDiffs.slice(0, 10),
       },
-    }).catch((error) => {
-      console.error(`Log (${action}) hiba: ${error.message}`);
     });
   });
 
@@ -421,24 +388,37 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    const auditEntry = channel.guild
-      ? await resolveAuditLogEntry(channel.guild, AuditLogEvent.ChannelDelete, channel.id)
-      : null;
-
-    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry)) {
+    const auditEntry = await settledAuditEntry(channel.guild, AuditLogEvent.ChannelDelete, channel.id);
+    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry) || isBot(auditEntry?.executorId)) {
       return;
     }
 
-    logManager.log('channels', 'channel_delete', {
+    send('channels', 'channel_delete', {
       guildId: channel.guild?.id ?? null,
       channelId: channel.id,
       executorId: auditEntry?.executorId ?? undefined,
       reason: auditEntry?.reason ?? undefined,
       metadata: serializeChannel(channel),
-    }).catch((error) => {
-      console.error(`Log (channel_delete) hiba: ${error.message}`);
     });
   });
+
+  // Szerveres némítás/süketítés: csak csatlakozott állapotban, valódi (true/false) változásnál. Belépéskor a
+  // korábbi állapot ismeretlen (null), ezt régen "feloldásnak" naplózta (napi ~240 téves bejegyzés).
+  const logVoiceModeration = async (member, guild, action, active, channelId) => {
+    const audit = await settledAuditEntry(guild, AuditLogEvent.MemberUpdate, member.id);
+    const attributed = logManager.attributeExecutor(audit?.executorId, member.id);
+    send('moderation', action, {
+      guildId: guild.id,
+      userId: member.id,
+      executorId: attributed.executorId ?? undefined,
+      metadata: {
+        ...identityOf(member),
+        [action === 'voice_server_mute' ? 'muted' : 'deaf']: active,
+        channelId,
+        automated: attributed.automated,
+      },
+    });
+  };
 
   client.on(Events.VoiceStateUpdate, (oldState, newState) => {
     const guild = newState.guild ?? oldState.guild;
@@ -453,92 +433,43 @@ function registerLogEvents(client, logManager, options = {}) {
 
     const suppressTempVoiceMovementLogs = shouldSuppressTempVoiceVoiceLog(oldState, newState);
 
+    const identity = identityOf(member);
     if (!suppressTempVoiceMovementLogs && !oldState.channelId && newState.channelId) {
-      logManager.log('voice', 'voice_join', {
+      send('voice', 'voice_join', {
         guildId: guild.id,
         userId: member.id,
         channelId: newState.channelId,
-        metadata: {
-          channelName: newState.channel?.name ?? null,
-        },
-      }).catch((error) => {
-        console.error(`Log (voice_join) hiba: ${error.message}`);
+        metadata: { ...identity, channelName: newState.channel?.name ?? null },
       });
     } else if (!suppressTempVoiceMovementLogs && oldState.channelId && !newState.channelId) {
-      logManager.log('voice', 'voice_leave', {
+      send('voice', 'voice_leave', {
         guildId: guild.id,
         userId: member.id,
         channelId: oldState.channelId,
-        metadata: {
-          channelName: oldState.channel?.name ?? null,
-        },
-      }).catch((error) => {
-        console.error(`Log (voice_leave) hiba: ${error.message}`);
+        metadata: { ...identity, channelName: oldState.channel?.name ?? null },
       });
     } else if (!suppressTempVoiceMovementLogs && oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
-      logManager.log('voice', 'voice_move', {
+      send('voice', 'voice_move', {
         guildId: guild.id,
         userId: member.id,
         channelId: newState.channelId,
         metadata: {
+          ...identity,
           fromChannelId: oldState.channelId,
           toChannelId: newState.channelId,
           fromChannelName: oldState.channel?.name ?? null,
           toChannelName: newState.channel?.name ?? null,
         },
-      }).catch((error) => {
-        console.error(`Log (voice_move) hiba: ${error.message}`);
       });
     }
 
-    if (oldState.serverMute !== newState.serverMute) {
-      logManager.log('moderation', 'voice_server_mute', {
-        guildId: guild.id,
-        userId: member.id,
-        metadata: {
-          muted: newState.serverMute,
-          channelId: newState.channelId ?? oldState.channelId,
-        },
-      }).catch((error) => {
-        console.error(`Log (voice_server_mute) hiba: ${error.message}`);
-      });
+    const stayedConnected = Boolean(oldState.channelId && newState.channelId);
+    const changed = (before, after) => typeof before === 'boolean' && typeof after === 'boolean' && before !== after;
+    if (stayedConnected && changed(oldState.serverMute, newState.serverMute)) {
+      logVoiceModeration(member, guild, 'voice_server_mute', newState.serverMute, newState.channelId).catch(() => {});
     }
-
-    if (oldState.serverDeaf !== newState.serverDeaf) {
-      logManager.log('moderation', 'voice_server_deaf', {
-        guildId: guild.id,
-        userId: member.id,
-        metadata: {
-          deaf: newState.serverDeaf,
-          channelId: newState.channelId ?? oldState.channelId,
-        },
-      }).catch((error) => {
-        console.error(`Log (voice_server_deaf) hiba: ${error.message}`);
-      });
-    }
-  });
-
-  client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
-    if (!shouldHandleGuild(guild) || !entry) {
-      return;
-    }
-
-    if (entry.action === AuditLogEvent.MemberUpdate && entry.reason && /warn/i.test(entry.reason)) {
-      logManager.log('moderation', 'member_warn', {
-        guildId: guild.id,
-        executorId: entry.executorId ?? undefined,
-        targetId: entry.targetId ?? undefined,
-        reason: entry.reason,
-        metadata: {
-          changes: entry.changes?.map((change) => ({
-            key: change.key,
-            old: change.old ?? null,
-            new: change.new ?? null,
-          })) ?? [],
-        },
-      }).catch((error) => {
-        console.error(`Log (member_warn) hiba: ${error.message}`);
-      });
+    if (stayedConnected && changed(oldState.serverDeaf, newState.serverDeaf)) {
+      logVoiceModeration(member, guild, 'voice_server_deaf', newState.serverDeaf, newState.channelId).catch(() => {});
     }
   });
 }
@@ -782,13 +713,13 @@ function formatOverwrite(overwrite) {
   };
 }
 
-async function resolveAuditLogEntry(guild, action, targetId) {
+async function resolveAuditLogEntry(guild, action, targetId, { since = 0 } = {}) {
   if (!guild || !guild.members?.me?.permissions?.has(PermissionFlagsBits.ViewAuditLog)) {
     return null;
   }
 
   try {
-    const entries = await fetchAuditEntriesCached(guild, action);
+    const entries = await fetchAuditEntriesCached(guild, action, since);
     const now = Date.now();
     return entries.find((entry) => {
       if (targetId && entry.targetId !== targetId) {
@@ -833,42 +764,38 @@ function shouldSuppressDuplicateMessageEdit(oldMessage, newMessage, oldContent, 
   return false;
 }
 
-async function fetchAuditEntriesCached(guild, action) {
+// Rövid ideig gyorsítótárazott audit-lekérés. A minStartedAt-nál korábban indított lekérés eredménye nem
+// használható: az abban az időpontban történt esemény bejegyzése még nem lehet benne (pl. két tag egymás után
+// pár másodpercen belül kap rangot).
+async function fetchAuditEntriesCached(guild, action, minStartedAt = 0) {
   const key = `${guild.id}:${action}`;
   const now = Date.now();
   const state = auditFetchCache.get(key);
 
-  if (state?.pending) {
+  if (state?.pending && state.startedAt >= minStartedAt) {
     return state.pending;
   }
 
-  if (state?.entries && now - state.fetchedAt < AUDIT_FETCH_COOLDOWN_MS) {
+  if (state?.entries && !state.pending && now - state.startedAt < AUDIT_FETCH_COOLDOWN_MS && state.startedAt >= minStartedAt) {
     return state.entries;
   }
 
-  const pending = guild.fetchAuditLogs({ limit: 5, type: action })
-    .then((logs) => {
-      const entries = [...logs.entries.values()];
-      auditFetchCache.set(key, {
-        fetchedAt: Date.now(),
-        entries,
-        pending: null,
-      });
-      return entries;
-    })
+  const startedAt = now;
+  const pending = guild.fetchAuditLogs({ limit: 10, type: action })
+    .then((logs) => [...logs.entries.values()])
     .catch((error) => {
       console.error(`Audit log lekérés sikertelen (${action}): ${error.message}`);
-      const fallbackEntries = state?.entries ?? [];
-      auditFetchCache.set(key, {
-        fetchedAt: Date.now(),
-        entries: fallbackEntries,
-        pending: null,
-      });
-      return fallbackEntries;
+      return state?.entries ?? [];
+    })
+    .then((entries) => {
+      if (auditFetchCache.get(key)?.pending === pending) {
+        auditFetchCache.set(key, { startedAt, entries, pending: null });
+      }
+      return entries;
     });
 
   auditFetchCache.set(key, {
-    fetchedAt: state?.fetchedAt ?? 0,
+    startedAt,
     entries: state?.entries ?? [],
     pending,
   });
@@ -877,6 +804,22 @@ async function fetchAuditEntriesCached(guild, action) {
 }
 
 module.exports = registerLogEvents;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Név és avatar az esemény pillanatában: a kártya akkor is helyes, ha a tag azóta kilépett vagy nincs gyorsítótárban.
+function identityOf(member, user = member?.user) {
+  if (!member && !user) {
+    return {};
+  }
+  return {
+    userTag: member?.displayName ?? user?.globalName ?? user?.username ?? null,
+    username: user?.username ?? null,
+    avatarUrl: member?.displayAvatarURL?.({ size: 128 }) ?? user?.displayAvatarURL?.({ size: 128 }) ?? null,
+  };
+}
 
 function getRoleIdSet(member) {
   if (!member?.roles?.cache) {
@@ -888,99 +831,3 @@ function getRoleIdSet(member) {
     return new Set(member.roles.cache.map((role) => role.id));
   }
 }
-
-function sleep(ms) {
-  if (!Number.isFinite(ms) || ms <= 0) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function fetchInviteInfo(guildId, memberId) {
-  if (!guildId || !memberId) {
-    return null;
-  }
-  const db = await initDatabase();
-  const sourceRow = await db.get(
-    `
-      SELECT source_type AS sourceType,
-             source_label AS sourceLabel,
-             invite_code AS inviteCode,
-             inviter_id AS inviterId
-      FROM invite_member_sources
-      WHERE guild_id = ? AND member_id = ?
-    `,
-    guildId,
-    memberId,
-  );
-
-  const legacyInviteRow = !sourceRow?.inviterId
-    ? await db.get(
-      `
-        SELECT inviter_id as inviterId
-        FROM invite_members
-        WHERE guild_id = ? AND member_id = ?
-      `,
-      guildId,
-      memberId,
-    )
-    : null;
-
-  const inviterId = sourceRow?.inviterId ?? legacyInviteRow?.inviterId ?? null;
-  const sourceType = sourceRow?.sourceType ?? (inviterId ? 'normal' : null);
-  const sourceLabel = sourceRow?.sourceLabel ?? null;
-  const inviteCode = sourceRow?.inviteCode ?? null;
-
-  if (!sourceType && !inviterId && !inviteCode) {
-    return null;
-  }
-
-  const stats = inviterId
-    ? await db.get(
-    `
-        SELECT joins, leaves, fake, bonus
-        FROM invite_stats
-        WHERE guild_id = ? AND inviter_id = ?
-      `,
-      guildId,
-      inviterId,
-    )
-    : null;
-
-  return {
-    sourceType,
-    sourceLabel,
-    inviteCode,
-    inviterId,
-    inviterJoins: Number.isFinite(stats?.joins) ? stats.joins : null,
-    inviterLeaves: Number.isFinite(stats?.leaves) ? stats.leaves : null,
-    inviterBonus: Number.isFinite(stats?.bonus) ? stats.bonus : null,
-    inviterFake: Number.isFinite(stats?.fake) ? stats.fake : null,
-  };
-}
-
-async function fetchInviteInfoWithRetry(client, guildId, memberId, attempts = 6, retryDelayMs = 500) {
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const inviteInfo = await fetchInviteInfo(guildId, memberId);
-    if (inviteInfo) {
-      return inviteInfo;
-    }
-
-    if (attempt === 0) {
-      const tracked = await client?.inviteTracker?.waitForMemberSource?.(guildId, memberId, 7000);
-      if (tracked) {
-        const refreshed = await fetchInviteInfo(guildId, memberId);
-        if (refreshed) {
-          return refreshed;
-        }
-      }
-    }
-
-    if (attempt < attempts - 1) {
-      await sleep(retryDelayMs);
-    }
-  }
-
-  return null;
-}
-

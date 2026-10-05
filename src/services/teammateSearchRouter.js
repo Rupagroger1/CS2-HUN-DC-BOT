@@ -22,12 +22,14 @@ const WRONG_SEARCH_TIMEOUT_THRESHOLD = 3;
 const rolePingCooldown = new Map(); // `${guildId}:${roleId}:${userId}` -> timestamp
 const wrongSearchViolations = new Map(); // `${guildId}:${userId}` -> number[]
 
-function scheduleDelete(messageLike, delayMs) {
+function scheduleDelete(messageLike, delayMs, logReason = null) {
   if (!messageLike) {
     return;
   }
 
   setTimeout(() => {
+    // A naplóban a törölt üzenet mellett a törlés oka is látszik.
+    if (logReason) messageLike.client?.logManager?.noteBotDeletion?.(messageLike.id, logReason);
     messageLike.delete().catch(() => {});
   }, delayMs);
 }
@@ -184,7 +186,7 @@ async function handleTeammateSearchMessage(message) {
         .filter((entry) => entry.remaining > 0);
 
       if (blocked.length > 0) {
-        scheduleDelete(message, MESSAGE_DELETE_MS);
+        scheduleDelete(message, MESSAGE_DELETE_MS, 'csapattárs-kereső: túl gyakori rang-ping');
 
         const maxRemaining = Math.max(...blocked.map((entry) => entry.remaining));
         const waitText = formatRemainingMs(maxRemaining);
@@ -221,7 +223,7 @@ async function handleTeammateSearchMessage(message) {
       return false;
     }
 
-    scheduleDelete(message, MESSAGE_DELETE_MS);
+    scheduleDelete(message, MESSAGE_DELETE_MS, 'csapattárs-kereső: rossz csatorna');
 
     const escalation = await handleTimeoutEscalation(
       message,

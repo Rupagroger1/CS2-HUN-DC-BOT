@@ -105,7 +105,7 @@ function drawGlow(ctx, cx, cy, radius, color, alpha, width, height) {
   ctx.fillRect(0, 0, width, height);
 }
 
-// Avatar: vásárolt fény mögé, keret/korona elé; dísz nélkül a rang színű gyűrű.
+// Avatar: vásárolt fény mögé, keret elé; keret nélkül a rang színű gyűrű.
 function drawDecoratedAvatar(ctx, cx, cy, size, {
   avatarImage, displayName, userId, decorations, accent,
 }) {
@@ -124,7 +124,7 @@ function drawDecoratedAvatar(ctx, cx, cy, size, {
     ctx.stroke();
     ctx.restore();
   }
-  if (decorations?.frameId || decorations?.crownId) {
+  if (decorations?.frameId) {
     require('../rankCard').drawAvatarDecorations(ctx, cx, cy, radius, decorations, 'front');
   }
 }

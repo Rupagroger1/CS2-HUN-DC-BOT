@@ -125,7 +125,6 @@ async function buildCardMessage({
       ? {
         frameId: stats.equippedAvatarFrameId ?? null,
         glowId: stats.equippedAvatarGlowId ?? null,
-        crownId: stats.equippedAvatarCrownId ?? null,
       }
       : null,
   };

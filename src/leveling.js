@@ -67,8 +67,7 @@ async function getUserStats(guildId, userId) {
              credit_last_payout_at as creditLastPayoutAt,
              equipped_card_theme_id as equippedCardThemeId,
              equipped_avatar_frame_id as equippedAvatarFrameId,
-             equipped_avatar_glow_id as equippedAvatarGlowId,
-             equipped_avatar_crown_id as equippedAvatarCrownId
+             equipped_avatar_glow_id as equippedAvatarGlowId
       FROM user_stats
       WHERE guild_id = ? AND user_id = ?
     `,
@@ -476,8 +475,7 @@ async function getProfileTopUsers(guildId, limit = 10, offset = 0) {
              total_messages as totalMessages,
              voice_seconds as voiceSeconds,
              equipped_avatar_frame_id as equippedAvatarFrameId,
-             equipped_avatar_glow_id as equippedAvatarGlowId,
-             equipped_avatar_crown_id as equippedAvatarCrownId
+             equipped_avatar_glow_id as equippedAvatarGlowId
       FROM user_stats
       WHERE guild_id = ?
       ORDER BY profile_level DESC, profile_xp DESC, user_id ASC
