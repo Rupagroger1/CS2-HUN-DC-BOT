@@ -754,6 +754,25 @@ async function removeCredits(guildId, userId, amount) {
   return getBalance(db, guildId, userId);
 }
 
+// Admin-korrekció: az egyenleg pontos értékre állítása. Visszaadja a korábbi és az új egyenleget.
+async function setCredits(guildId, userId, amount) {
+  const value = Math.max(0, Math.floor(Number(amount) || 0));
+  const db = await initDatabase();
+  await ensureUserRow(db, guildId, userId);
+  const before = await getBalance(db, guildId, userId);
+  await db.run(
+    `
+      UPDATE user_stats
+      SET credit_balance = ?
+      WHERE guild_id = ? AND user_id = ?
+    `,
+    value,
+    guildId,
+    userId,
+  );
+  return { before, after: await getBalance(db, guildId, userId) };
+}
+
 async function transferCredits(guildId, fromUserId, toUserId, amount) {
   const value = Math.max(0, Math.floor(amount));
   if (!guildId || !fromUserId || !toUserId) {
@@ -918,5 +937,6 @@ module.exports = {
   getCreditRankPosition,
   addCredits,
   removeCredits,
+  setCredits,
   transferCredits,
 };

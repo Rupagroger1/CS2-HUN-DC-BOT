@@ -4,7 +4,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 const MONTH_MS = 30 * DAY_MS;
-const MAX_TIMEOUT_MS = 14 * DAY_MS;
+// A Discord legfeljebb 28 napos timeoutot enged.
+const MAX_TIMEOUT_MS = 28 * DAY_MS;
 const MAX_WARN_EXPIRY_MS = 6 * MONTH_MS;
 const MAX_WARN_EXPIRY_DAYS = Math.floor(MAX_WARN_EXPIRY_MS / DAY_MS);
 const WARN_POLICY = [
@@ -26,6 +27,7 @@ const ACTION_LABELS = {
   timeout_remove: 'Timeout feloldva',
   kick: 'Tag kirúgva',
   ban: 'Tag kitiltva',
+  unban: 'Kitiltás feloldva',
   note: 'Admin jegyzet',
   nickname: 'Nicknév módosítva',
   role_add: 'Szerep hozzáadva',
@@ -576,6 +578,80 @@ async function recordModerationAction({
   });
 }
 
+// Egy tag teljes ügyelőzménye lapozva (a lejárt és lezárt ügyekkel együtt), a legújabb elöl.
+async function listMemberCasesPage(guildId, userId, { limit = 8, offset = 0 } = {}) {
+  const db = await initDatabase();
+  const safeLimit = Math.max(1, Math.min(25, Math.floor(Number(limit) || 8)));
+  const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+  const [rows, totalRow] = await Promise.all([
+    db.all(
+      `
+        SELECT
+          id,
+          guild_id AS guildId,
+          user_id AS userId,
+          moderator_id AS moderatorId,
+          action_type AS actionType,
+          reason,
+          evidence,
+          metadata_json AS metadataJson,
+          created_at AS createdAt,
+          expires_at AS expiresAt,
+          active,
+          resolved_at AS resolvedAt,
+          resolved_by AS resolvedBy,
+          resolution_note AS resolutionNote
+        FROM moderation_cases
+        WHERE guild_id = ? AND user_id = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT ? OFFSET ?
+      `,
+      guildId,
+      userId,
+      safeLimit,
+      safeOffset,
+    ),
+    db.get(
+      'SELECT COUNT(*) AS total FROM moderation_cases WHERE guild_id = ? AND user_id = ?',
+      guildId,
+      userId,
+    ),
+  ]);
+
+  return {
+    cases: rows.map((row) => normalizeCaseRow(row)),
+    total: Number(totalRow?.total ?? 0),
+  };
+}
+
+// Ügyek száma típusonként, pl. { warn: 4, timeout: 2, note: 1 }.
+async function countMemberCasesByType(guildId, userId) {
+  const db = await initDatabase();
+  const rows = await db.all(
+    `
+      SELECT action_type AS actionType, COUNT(*) AS total
+      FROM moderation_cases
+      WHERE guild_id = ? AND user_id = ?
+      GROUP BY action_type
+    `,
+    guildId,
+    userId,
+  );
+  return Object.fromEntries(rows.map((row) => [row.actionType, Number(row.total ?? 0)]));
+}
+
+async function addModerationNote({ guildId, userId, moderatorId, text, metadata = null }) {
+  return createModerationCase({
+    guildId,
+    userId,
+    moderatorId,
+    actionType: 'note',
+    reason: text,
+    metadata,
+    active: false,
+  });
+}
+
 async function getMemberModerationOverview(guildId, userId, options = {}) {
   const [activeWarns, activeTimeout, recentCases] = await Promise.all([
     getActiveWarns(guildId, userId),
@@ -599,7 +675,9 @@ async function getMemberModerationOverview(guildId, userId, options = {}) {
 module.exports = {
   MAX_TIMEOUT_MS,
   MAX_WARN_EXPIRY_DAYS,
+  addModerationNote,
   closeActiveCases,
+  countMemberCasesByType,
   clearTimeoutCases,
   clearWarnCase,
   createTimeoutCase,
@@ -614,5 +692,7 @@ module.exports = {
   getModerationCaseById,
   getWarnPolicyForCount,
   listGuildActiveWarns,
+  listMemberCasesPage,
+  listModerationCases,
   recordModerationAction,
 };

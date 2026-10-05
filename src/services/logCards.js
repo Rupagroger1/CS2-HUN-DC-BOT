@@ -96,7 +96,21 @@ const CHANNEL_TYPE_LABELS = {
 const ADMIN_SUBCOMMAND_TITLES = {
   warn: '⚠️ Figyelmeztetés',
   'warn-torles': '♻️ Figyelmeztetés törölve',
+  jegyzet: '📝 Moderátori jegyzet',
+  kredit: '💰 Kredit módosítva',
+  'xp hozzaadas': '✨ XP hozzáadva',
+  'xp elvetel': '➖ XP elvéve',
+  'xp nullazas': '🔄 XP nullázva',
+  'felfuggesztes-felold': '🔓 Felfüggesztés feloldva',
 };
+
+const XP_TYPE_LABELS = { text: 'chat', voice: 'hang', all: 'minden' };
+
+function changeText(before, after) {
+  const from = toCount(before);
+  const to = toCount(after);
+  return from === to ? formatNumber(to) : `${formatNumber(from)} → ${formatNumber(to)}`;
+}
 
 function permissionLabel(flag) {
   return PERMISSION_LABELS[flag] ?? flag;
@@ -570,11 +584,52 @@ function adminCard(entry, context) {
       ],
     };
   }
+  if (subcommand === 'jegyzet') {
+    return {
+      color: COLORS.general,
+      title,
+      subject,
+      details: [line('Moderátor', moderator), quote(entry.reason, 900)],
+    };
+  }
+  if (subcommand === 'kredit') {
+    return {
+      color: COLORS.general,
+      title,
+      subject,
+      details: [
+        line('Moderátor', moderator),
+        line('Művelet', [plainText(meta.operation), meta.amount !== undefined ? `${formatNumber(meta.amount)} kredit` : null].filter(Boolean).join(' · ')),
+        line('Egyenleg', changeText(meta.balanceBefore, meta.balanceAfter)),
+        line('Indok', plainText(entry.reason)),
+      ],
+    };
+  }
+  if (subcommand.startsWith('xp ')) {
+    const types = meta.xpType === 'all' ? ['text', 'voice'] : [meta.xpType === 'voice' ? 'voice' : 'text'];
+    return {
+      color: subcommand === 'xp hozzaadas' ? COLORS.general : COLORS.roleRemove,
+      title,
+      subject,
+      details: [
+        line('Moderátor', moderator),
+        line('Típus', [XP_TYPE_LABELS[meta.xpType] ?? null, meta.amount ? `${formatNumber(meta.amount)} XP` : null].filter(Boolean).join(' · ')),
+        ...types.map((type) => line(type === 'voice' ? 'Hang-XP' : 'Chat-XP', type === 'voice'
+          ? changeText(meta.voiceXpBefore, meta.voiceXpAfter)
+          : changeText(meta.textXpBefore, meta.textXpAfter))),
+        line('Profilszint', changeText(meta.profileLevelBefore, meta.profileLevelAfter)),
+        line('Indok', plainText(entry.reason)),
+      ],
+    };
+  }
+  if (subcommand === 'felfuggesztes-felold') {
+    return { color: COLORS.lifted, title, subject, details: [line('Moderátor', moderator)] };
+  }
   return {
     color: COLORS.general,
     title,
     subject,
-    details: [line('Moderátor', moderator), line('Indok', plainText(entry.reason)), ...describeExtra(meta, ['command', 'subcommand', 'userTag', 'moderatorTag'])],
+    details: [line('Moderátor', moderator), line('Indok', plainText(entry.reason)), ...describeExtra(meta, ['command', 'subcommand', 'userTag', 'moderatorTag', 'username', 'avatarUrl'])],
   };
 }
 

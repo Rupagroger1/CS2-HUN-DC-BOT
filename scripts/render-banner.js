@@ -1,6 +1,5 @@
-// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <preset> [kimenet.png]`
-// Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe. A web-* presetek
-// a weboldal képeit írják (website/public/img), a kiterjesztés szerinti formátumban (png/webp/jpg).
+// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|bejelentes> [kimenet.png]`
+// Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren: a képösszeállítás nehéz (pixelenkénti kivágás, elmosások), a
 // statikus képnek pedig amúgy sincs változó tartalma. A kimenet determinisztikus (rögzített véletlenmag).
@@ -18,7 +17,6 @@ const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 
 const ASSET_DIR = path.join(__dirname, '..', 'assets');
 const KEY_ART_PATH = path.join(ASSET_DIR, 'branding', 'cs2', 'cs2-kulcsgrafika.jpg');
-const WEB_IMG_DIR = path.join(__dirname, '..', 'website', 'public', 'img');
 const FONT = 'Saira Condensed';
 const W = 1536;
 const H = 600;
@@ -45,27 +43,13 @@ const PRESETS = {
     titleSize: 250,
     output: 'announce-6000-banner.png',
   },
-  // A weboldal hero-háttere felirat nélkül (a cím ott valódi szöveg), mobilra kisebb változattal is.
-  'web-hero': {
-    title: null,
-    words: [],
-    output: path.join(WEB_IMG_DIR, 'hero.webp'),
-    smallerWidths: [1600],
-  },
-  // Megosztási előnézet (og:image): ezt mutatja a Discord/Facebook, ha valaki elküldi a weboldal linkjét.
-  'web-og': {
-    title: 'CS2 HUNGARY',
-    words: ['CSAPATTÁRSAK', 'HÍREK', 'NYEREMÉNYEK'],
-    output: path.join(WEB_IMG_DIR, 'og.jpg'),
-    width: 1536,
-  },
 };
 const PRESET = PRESETS[process.argv[2]];
 if (!PRESET) {
   console.error(`Használat: node scripts/render-banner.js <${Object.keys(PRESETS).join('|')}> [kimenet.png]`);
   process.exit(1);
 }
-const OUTPUT_PATH = process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(ASSET_DIR, PRESET.output);
+const OUTPUT_PATH = process.argv[3] ? path.resolve(process.argv[3]) : path.join(ASSET_DIR, PRESET.output);
 
 const LAYOUT = {
   // Az ügynökök a kulcsgrafika jobb oldali kivágásából, a banner jobb szélére igazítva.
@@ -458,7 +442,6 @@ function drawCheck(ctx, x, baseline, height) {
 }
 
 function drawTextBlock(ctx) {
-  if (!PRESET.title) return;
   const words = PRESET.words ?? [];
   // A cím (és az utána álló pipa) együtt fér bele a megengedett szélességbe.
   const blockWidth = (fontSize) => {
@@ -497,42 +480,13 @@ async function renderBanner() {
   fill(ctx, radial(ctx, W / 2, H / 2, 950, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.6)']]));
   drawGrain(ctx);
   drawTextBlock(ctx);
-  return canvas;
-}
-
-// Kicsinyítés a megadott szélességre (arányosan), jó minőségű simítással.
-function resized(source, width) {
-  if (width >= source.width) return source;
-  const height = Math.round(source.height * width / source.width);
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, 0, 0, width, height);
-  return canvas;
-}
-
-// A kiterjesztés dönti el a formátumot; a webes képek veszteséges tömörítést kapnak.
-function encode(canvas, file) {
-  const ext = path.extname(file).toLowerCase();
-  if (ext === '.webp') return canvas.encode('webp', 82);
-  if (ext === '.jpg' || ext === '.jpeg') return canvas.encode('jpeg', 86);
   return canvas.encode('png');
 }
 
-async function writeImage(canvas, file) {
-  const data = await encode(canvas, file);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, data);
-  console.log(`Kész: ${path.relative(process.cwd(), file)} (${canvas.width}×${canvas.height}, ${Math.round(data.length / 1024)} KB)`);
-}
-
 renderBanner()
-  .then(async (canvas) => {
-    await writeImage(resized(canvas, PRESET.width ?? canvas.width), OUTPUT_PATH);
-    for (const width of PRESET.smallerWidths ?? []) {
-      const ext = path.extname(OUTPUT_PATH);
-      await writeImage(resized(canvas, width), OUTPUT_PATH.slice(0, -ext.length) + `-${width}` + ext);
-    }
+  .then((png) => {
+    fs.writeFileSync(OUTPUT_PATH, png);
+    console.log(`Kész: ${path.relative(process.cwd(), OUTPUT_PATH)} (${Math.round(png.length / 1024)} KB)`);
   })
   .catch((error) => {
     console.error(`A banner renderelése sikertelen: ${error.message}`);

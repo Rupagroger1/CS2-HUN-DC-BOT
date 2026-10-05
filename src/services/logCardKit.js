@@ -146,6 +146,7 @@ function renderCard({ color, title, subject = null, details = [], flags = [], ev
 }
 
 module.exports = {
+  buildHeader,
   defaultAvatarUrl,
   formatAgeAdjective,
   formatNumber,

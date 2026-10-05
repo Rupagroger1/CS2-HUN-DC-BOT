@@ -5,7 +5,7 @@
 //
 // Mikor igazodik a rang:
 // - szintlépéskor (levelUpNotification), a mérföldkő-kártya ki is írja az új rangot;
-// - admin XP-nullázás után (resetxp), hogy a rang visszaváltson;
+// - admin XP-korrekció után (/admin xp elvétel | nullázás), hogy a rang visszaváltson;
 // - visszalépéskor (GuildMemberAdd), a megmaradt profilszint szerint;
 // - induláskor és 6 óránként teljes egyeztetés: ez a visszamenőleges kiosztás is, és csendes (nincs ping,
 //   nincs kártya); API-hívás csak az eltérő tagoknál történik.

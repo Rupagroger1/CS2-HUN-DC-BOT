@@ -1,105 +1,82 @@
-# Admin és Moderációs Rendszer
+# Admin és moderációs rendszer
 
-## Áttekintés
+Minden admin funkció egyetlen `/admin` parancs alatt van. A parancsot csak a staff látja (Discord-oldalon a
+„Tagok moderálása” jog kell hozzá, ez mindhárom staff-rangnak megvan), a bot pedig ezen felül a saját
+admin-szintjeit is ellenőrzi.
 
-Az adminisztratív rész mostantól egy központi `/admin` slash parancs köré épül.
+- Minden válasz **csak a parancsot kiadó moderátornak** látszik, egységes kártyán (Components V2).
+- Minden moderátori lépés a **#log** csatornába is bekerül, a moderátor nevével.
+- A szankciókról (figyelmeztetés, timeout, kirúgás, kitiltás) a tag **DM-et** kap, a fellebbezés módjával.
+- Minden ügy a `moderation_cases` táblába kerül, így a tag teljes előzménye visszakereshető.
 
-Az új rendszer fő elemei:
+A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás), a logika a `src/admin/` mappában.
 
-- lejáró warnok
-- warn alapú automatikus timeout lépcsők
-- admin előzmények adatbázisban
-- tagkezelő admin műveletek egy helyen
+## Alparancsok
 
-Az összes moderációs esemény a `moderation_cases` táblába kerül.
+| Alparancs | Mit csinál | Szint |
+|---|---|---|
+| `warn` | Figyelmeztetés; a lépcső szerinti következményt (timeout, kitiltás) a bot magától alkalmazza. Indok-javaslatok a szabályzatból. | Próbaidős |
+| `warn-törlés` | Aktív figyelmeztetés törlése; az azonosítót név/indok alapján kínálja fel. | Admin |
+| `warnok` | Egy tag aktív figyelmeztetései, a listából törölhetők. | Próbaidős (törlés: Admin) |
+| `warnok-szerver` | Az összes aktív figyelmeztetés tagonként, lapozva, TXT-exporttal. | Próbaidős |
+| `timeout` | Timeout 1 perctől 28 napig; az időtartam szabadon írható (10p, 2ó, 1n, 1ó30p, 1 hét). | Próbaidős |
+| `timeout-feloldás` | Aktív timeout levétele. | Próbaidős |
+| `kirúgás` | Kirúgás (Discord-oldalon a Kirúgás jog is kell). | Próbaidős* |
+| `kitiltás` | Végleges kitiltás, opcionális üzenettörléssel; azonosítóval szerveren kívüli felhasználó is. | Admin |
+| `kitiltás-feloldás` | Kitiltás feloldása a kitiltottak listájából. | Admin |
+| `taginfó` | Moderátori panel (lásd lent). Kilépett vagy kitiltott felhasználóra is működik. | Próbaidős |
+| `jegyzet` | Belső jegyzet egy tagról (a tag nem látja). | Próbaidős |
+| `szabályzat` | A figyelmeztetési lépcsők. | Próbaidős |
+| `törlés` | 1–500 üzenet törlése; szűrhető tagra, botokra, emberekre, linkekre, fájlokra, szövegre. | Próbaidős |
+| `felfüggesztés-feloldás` | A Felfüggesztett rang levétele és az alaprangok kiosztása. | Admin |
+| `kredit` | Kredit hozzáadása, levonása vagy pontos beállítása, indokkal. | Admin |
+| `xp hozzáadás / elvétel / nullázás` | XP-korrekciók; a SZINT-rang igazodik, a nullázás megerősítést kér. | Próbaidős |
+| `csatorna lassítás / zárolás / feloldás` | Slowmode; zárolásnál a tagok nem írhatnak, a staff igen, feloldáskor minden jog pontosan visszaáll. | Próbaidős |
+| `ticket panel / lezárás` | Ticketpanel újraküldése, ticket lezárása. | Próbaidős |
+| `nyereményjáték indítás / befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. | Próbaidős |
+| `teszt cs2-frissítés / heti-xp / e-sport` | Előnézetek, alapból csak a moderátor látja. | Próbaidős |
 
-Az `/admin` parancsok használata külön moderációs logként is megjelenik, így visszanézhető, melyik admin melyik alparancsot futtatta és kin.
-Az admin parancslog alapból a közös naplócsatornába (`LOG_CHANNEL_ID`) megy; külön csatornára az `ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással irányítható.
+\* A próbaidős adminoknak Discord-oldalon nincs Kirúgás joguk, ezért náluk a kártya ezt jelzi.
 
-## Warn logika
+A szinteket a `src/admin/access.js` táblája adja meg. A Discord-oldali jogot (Timeout adása, Kirúgás, Kitiltás,
+Csatornák kezelése) a művelet külön is ellenőrzi, és a rangsort is: senki nem moderálhat a sajátjával egyenlő
+vagy magasabb rangú tagot, a tulajdonost vagy a botot.
 
-- Minden warn automatikusan lejár `WARN_EXPIRE_DAYS` nap után.
-- A bot csak az aktív, még nem lejárt warnokat számolja.
-- Warn kiosztásakor a rendszer megnézi az aktuális aktív warn számot, és ha elér egy küszöböt, automatikus timeoutot is adhat.
+## Taginfó-panel
 
-Alapértelmezett szabályzat:
+A `/admin taginfó` egy kártyán mutatja a tag állapotát (timeout, felfüggesztés, kitiltás, friss fiók), a fiók- és
+csatlakozási adatokat, a rangokat, a moderációs összesítőt (aktív figyelmeztetések, a következő lépcső, az ügyek
+száma típusonként, a legutóbbi ügyek és jegyzet) és az aktivitást (szint, üzenetek, hangidő, kredit, ticketek).
 
-- 2 warn -> 1 óra timeout
-- 3 warn -> 1 nap timeout
-- 4 warn -> 3 nap timeout
-- 5 warn -> 7 nap timeout
-- 6 warn -> 14 nap timeout
-- 7 warn -> 28 nap timeout
+Alatta gombok: **Figyelmeztetés, Timeout / Timeout feloldása, Kirúgás, Kitiltás / Kitiltás feloldása, Jegyzet,
+Előzmények, Figyelmeztetések, Frissítés.** A gombok űrlapot nyitnak (indok, időtartam, üzenettörlés), a lépés után a
+panel frissül és felül mutatja az eredményt. Amihez a moderátornak nincs szintje, az a gomb ki van szürkítve.
 
-Ha a tagon már van egy hosszabb aktív timeout, a warn rendszer azt nem rövidíti le.
+## Figyelmeztetési lépcsők
 
-## Admin parancsok
+A következmény mindig az új figyelmeztetés utáni aktív figyelmeztetések számától függ:
 
-A központi parancs: `/admin`
+| Aktív | Következmény | A figyelmeztetés lejár |
+|---|---|---|
+| 1 | nincs | 1 hónap |
+| 2 | 1 óra timeout | 1 hónap |
+| 3 | 6 óra timeout | 2 hónap |
+| 4 | 1 nap timeout | 3 hónap |
+| 5 | 3 nap timeout | 3 hónap |
+| 6 | 7 nap timeout | 3 hónap |
+| 7 | 10 nap timeout | 4 hónap |
+| 8 | 14 nap timeout | 5 hónap |
+| 9 | végleges kitiltás | 6 hónap |
 
-Elérhető alparancsok:
+Ha a tagon már fut egy hosszabb timeout, a lépcső nem rövidíti le. A táblázat a
+`src/services/moderationService.js` `WARN_POLICY` tömbjében van.
 
-- `warn`
-- `warnok`
-- `warn-torles`
-- `timeout`
-- `timeout-felold`
-- `kirugas`
-- `taginfo`
-- `szabalyzat`
+## Napló
 
-`/admin taginfo` most már egy kibővített admin nézetet ad, benne például:
+- figyelmeztetés, figyelmeztetés-törlés, jegyzet, kredit, XP, felfüggesztés-feloldás: saját admin-naplókártya;
+- timeout, kirúgás, kitiltás, feloldások: a Discord-eseményből készülő kártya, végrehajtóként a moderátorral;
+- üzenettörlés: egy összesítő bejegyzés; nyereményjáték: a nyereményjáték-napló;
+- csatornazárolás és lassítás: a csatornamódosítás kártyája, az indokban a moderátor nevével.
 
-- aktív warnok és timeout
-- utolsó admin események
-- profil / szöveg / hang szint
-- összes üzenet és voice idő
-- kredit egyenleg
-- top aktív csatorna
-- ticket statisztika
-- szerepek, csatlakozási és fiókadatok
-
-## Jogosultságok
-
-A parancs továbbra is a meglévő `commandAccess` rendszerre támaszkodik.
-
-Admin szintek:
-
-- `Próbaidős Admin`
-- `Admin`
-- `FőAdmin`
-
-Alparancs jogosultsági mátrix:
-
-- `Próbaidős Admin`: `warn`, `warnok`, `taginfo`, `szabalyzat`, `timeout`, `timeout-felold`, `kirugas`
-- `Admin`: minden próbaidős admin jog + `warn-torles`
-
-Emellett az egyes műveletekhez a Discord oldali jogok is kellenek:
-
-- timeout: `Moderate Members`
-- kick: `Kick Members`
-
-A szerephierarchiát a parancs minden kritikus művelet előtt ellenőrzi:
-
-- az admin nem kezelhet saját vagy nála magasabb rangú tagot
-- a bot sem kezelhet nála magasabb rangú tagot vagy szerepet
-
-## Konfiguráció
-
-`.env` / `.env.example`:
-
-- `WARN_EXPIRE_DAYS`
-- `WARN_TIMEOUT_POLICY`
-
-Példa:
-
-```env
-WARN_EXPIRE_DAYS=30
-WARN_TIMEOUT_POLICY=2:1h,3:1d,4:3d,5:7d,6:14d,7:28d
-```
-
-Az időtartam utótagjai:
-
-- `m` = perc
-- `h` = óra
-- `d` = nap
+Alapból minden a közös naplócsatornába (`LOG_CHANNEL_ID`) megy; az admin-bejegyzések külön csatornába is
+irányíthatók az `ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással.

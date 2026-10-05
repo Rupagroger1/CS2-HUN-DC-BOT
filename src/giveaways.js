@@ -165,6 +165,46 @@ async function updateGiveawayWinners(id, { winnerIds = null, completedAt = null 
   return getGiveawayById(id);
 }
 
+// Azonnali lezáráshoz: a lejárat a mostani időpontra kerül, a sorsolást a manager végzi.
+async function setGiveawayEndTime(id, endTime) {
+  const db = await initDatabase();
+  const result = await db.run(
+    `
+      UPDATE giveaways
+      SET end_time = ?
+      WHERE id = ?
+        AND status = 'active'
+    `,
+    endTime,
+    id,
+  );
+  return { changes: result?.changes ?? 0 };
+}
+
+// A legutóbbi nyereményjátékok a jelentkezők számával (az admin parancsok automatikus kiegészítéséhez).
+async function listRecentGiveaways(guildId, limit = 25) {
+  const db = await initDatabase();
+  const safeLimit = Math.max(1, Math.min(25, Math.floor(Number(limit) || 25)));
+  return db.all(
+    `
+      SELECT g.id,
+             g.prize,
+             g.status,
+             g.end_time,
+             g.winners_count,
+             g.channel_id,
+             g.message_id,
+             (SELECT COUNT(*) FROM giveaway_entries e WHERE e.giveaway_id = g.id) AS entry_count
+      FROM giveaways g
+      WHERE g.guild_id = ?
+      ORDER BY g.id DESC
+      LIMIT ?
+    `,
+    guildId,
+    safeLimit,
+  );
+}
+
 async function addEntry(giveawayId, userId) {
   const db = await initDatabase();
   const now = Date.now();
@@ -230,6 +270,8 @@ module.exports = {
   getDueGiveaways,
   markGiveawayCompleted,
   updateGiveawayWinners,
+  setGiveawayEndTime,
+  listRecentGiveaways,
   addEntry,
   getEntryCount,
   listEntries,

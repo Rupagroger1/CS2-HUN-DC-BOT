@@ -532,7 +532,7 @@ class WeeklyXpHighlightsService {
     return { snapshot, entries, imageBuffer };
   }
 
-  // Előnézet (/admin heti-xp-teszt): ugyanaz a kártya a mostani állásból, de a heti kiindulópontot és
+  // Előnézet (/admin teszt heti-xp): ugyanaz a kártya a mostani állásból, de a heti kiindulópontot és
   // az utolsó poszt adatait nem írja, így az éles heti összesítőt nem befolyásolja.
   async renderPreview() {
     const guild = await this.resolveGuild();

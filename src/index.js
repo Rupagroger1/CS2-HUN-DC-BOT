@@ -3896,6 +3896,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
+    // Az /admin válaszain lévő gombok, menük és űrlapok (taginfó-panel, lapozás, megerősítés).
+    const adminCommand = client.commands.get('admin');
+    if ((interaction.isMessageComponent() || interaction.isModalSubmit())
+      && adminCommand?.isAdminComponent?.(interaction.customId)) {
+      await adminCommand.handleComponent(interaction).catch((error) => {
+        if (!isIgnorableInteractionError(error)) {
+          console.error(`Admin panel hiba: ${error.message}`);
+        }
+      });
+      return;
+    }
+
     if (interaction.isButton()) {
       if (securityGuard.isGuardButton(interaction.customId)) {
         await securityGuard.handleButton(interaction).catch((error) => {

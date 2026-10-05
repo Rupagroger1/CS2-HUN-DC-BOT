@@ -934,7 +934,7 @@ class Cs2NewsService {
     return `🔄 Újrafordítva (${providerLabel}). A poszt hossza megváltozott, ezért újra kiküldtem (ping nélkül).`;
   }
 
-  // --- Admin előnézet (/admin cs2-frissites-teszt) ---
+  // --- Admin előnézet (/admin teszt cs2-frissítés) ---
 
   async listRecentGroups(limit = 10) {
     const items = await this.fetchNewsItems(60);

@@ -75,6 +75,7 @@ const COMMAND_NAME_ALIASES = new Map([
   ['inventory', 'raktar'],
   ['lootbox', 'lada-nyitas'],
   ['kredit-info', 'kredit'],
+  // A korábbi önálló admin parancsok nevére keresve is az /admin jön fel.
   ['penzmod', 'admin'],
   ['torles', 'admin'],
   ['ticket-panel', 'admin'],
@@ -91,19 +92,7 @@ const COMMAND_NAME_ALIASES = new Map([
   ['meghivok', 'invites'],
 ]);
 
-const EXCLUDED_COMMANDS = new Set([
-  'addxp',
-  'resetxp',
-  'torles',
-  'ticket-panel',
-  'ticket-torles',
-  'cs2-frissites-teszt',
-  'esport-teszt',
-  'felfuggesztes-felold',
-  'nyeremenyjatek-uj',
-  'nyeremenyjatek-ujrasorsol',
-  'nyeremenyjatek-jelentkezok',
-]);
+const EXCLUDED_COMMANDS = new Set();
 
 const COMMAND_CATEGORY_OVERRIDES = new Map([
   ['help', 'info'],
@@ -132,17 +121,6 @@ const COMMAND_CATEGORY_OVERRIDES = new Map([
   ['lada-nyitas', 'economy'],
   ['lootbox', 'economy'],
   ['admin', 'admin'],
-  ['penzmod', 'admin'],
-  ['torles', 'admin'],
-  ['ticket-panel', 'admin'],
-  ['ticket-torles', 'admin'],
-  ['felfuggesztes-felold', 'admin'],
-  ['resetxp', 'admin'],
-  ['addxp', 'admin'],
-  ['nyeremenyjatek-uj', 'admin'],
-  ['nyeremenyjatek-ujrasorsol', 'admin'],
-  ['nyeremenyjatek-jelentkezok', 'admin'],
-  ['kitiltas', 'admin'],
 ]);
 
 function normalizeText(value, fallback = '') {
@@ -273,12 +251,11 @@ function buildSubcommandLines(options) {
 
     const name = localizedName(option) ?? 'parancs';
 
+    // Csoportonként egy sor (pl. "xp: hozzáadás · elvétel · nullázás"), hogy a hosszú lista ne vágódjon le.
     if (option.type === ApplicationCommandOptionType.SubcommandGroup || option.type === 2) {
-      for (const sub of option.options ?? []) {
-        const subName = localizedName(sub) ?? 'parancs';
-        const subDescription = normalizeText(sub?.description, 'Nincs leírás.');
-        lines.push(`${name} ${subName} - ${subDescription}`);
-      }
+      const subNames = (option.options ?? []).map((sub) => localizedName(sub) ?? 'parancs');
+      const groupDescription = normalizeText(option.description, '');
+      lines.push(`${name}: ${subNames.join(' · ')}${groupDescription ? ` - ${groupDescription}` : ''}`);
       continue;
     }
 

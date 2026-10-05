@@ -712,6 +712,38 @@ async function resetExperience(guildId, userId, type) {
   return { xpColumn: columnXp };
 }
 
+// Admin-korrekció: XP elvétele (legfeljebb a meglévőig). A kreditelosztó pillanatképe ugyanennyivel csökken,
+// így az utolsó kiosztás óta szerzett aktivitás megmarad, és a következő kiosztás sem akad el.
+async function removeExperience(guildId, userId, amount, type) {
+  if (!Object.values(XP_TYPES).includes(type)) {
+    throw new Error(`Unsupported XP type: ${type}`);
+  }
+
+  const safeAmount = Math.max(0, Math.floor(Number(amount ?? 0)));
+  const db = await initDatabase();
+  await ensureUserRow(db, guildId, userId);
+  const columnXp = type === XP_TYPES.TEXT ? 'text_xp' : 'voice_xp';
+  const columnSnapshot = type === XP_TYPES.TEXT ? 'credit_last_text_snapshot' : 'credit_last_voice_snapshot';
+
+  await db.run(
+    `
+      UPDATE user_stats
+      SET ${columnXp} = CASE WHEN ${columnXp} > ? THEN ${columnXp} - ? ELSE 0 END,
+          ${columnSnapshot} = CASE WHEN COALESCE(${columnSnapshot}, 0) > ? THEN ${columnSnapshot} - ? ELSE 0 END
+      WHERE guild_id = ? AND user_id = ?
+    `,
+    safeAmount,
+    safeAmount,
+    safeAmount,
+    safeAmount,
+    guildId,
+    userId,
+  );
+
+  await recalculateProfileProgress(guildId, userId);
+  return getUserStats(guildId, userId);
+}
+
 async function resetUserProgress(guildId, userId) {
   const db = await initDatabase();
   await ensureUserRow(db, guildId, userId);
@@ -987,6 +1019,7 @@ module.exports = {
   getUserStats,
   claimProfileLevelNotification,
   getMostActiveTextChannel,
+  removeExperience,
   resetExperience,
   resetUserProgress,
   recordMessageActivity,
