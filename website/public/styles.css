@@ -1815,32 +1815,53 @@ a {
     height: 62px;
   }
 
+  /* Mobilon felül plakátszerű jelenet (a két ügynök lángban és energiában), a logó a jelenet aljára úszik,
+     alatta a szöveg. */
   .hero {
-    min-height: 100svh;
+    --scene-h: min(62svh, 560px);
+    min-height: auto;
     justify-content: flex-start;
-    padding: 108px 0 40px;
+    padding: 0 0 40px;
+  }
+
+  .hero__scene {
+    inset: 0 0 auto;
+    height: var(--scene-h);
+    overflow: hidden;
   }
 
   .hero__bg {
-    object-position: 50% 30%;
+    object-position: 50% 45%;
   }
 
   .hero__agent--t {
-    height: 50%;
+    height: 80%;
     right: auto;
-    left: -22vw;
+    left: -16vw;
   }
 
   .hero__agent--ct {
-    height: 43%;
+    height: 70%;
     left: auto;
-    right: -20vw;
+    right: -15vw;
+  }
+
+  .hero__content {
+    padding-top: calc(var(--scene-h) - 150px);
+  }
+
+  .brand__name {
+    font-size: 21px;
+    white-space: nowrap;
+  }
+
+  .topbar .btn--small {
+    padding: 0 14px;
+    font-size: 14px;
   }
 
   .hero__shade {
-    background:
-      radial-gradient(80% 40% at 50% 34%, rgba(14, 9, 30, 0.6), rgba(14, 9, 30, 0) 100%),
-      linear-gradient(180deg, rgba(18, 12, 36, 0.5) 0%, rgba(18, 12, 36, 0) 20%, rgba(18, 12, 36, 0) 60%, var(--bg) 100%);
+    background: linear-gradient(180deg, rgba(18, 12, 36, 0.4) 0%, rgba(18, 12, 36, 0) 22%, rgba(18, 12, 36, 0) 58%, var(--bg) 100%);
   }
 
   .hero__logo {
@@ -1858,8 +1879,7 @@ a {
   }
 
   .stats {
-    margin-top: auto;
-    margin-bottom: 0;
+    margin-top: 48px;
   }
 
   .stat {

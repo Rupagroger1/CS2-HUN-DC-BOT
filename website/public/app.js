@@ -39,6 +39,16 @@
     return typeof value === 'number' && Number.isFinite(value);
   }
 
+  // Névelő egy szám elé: „az”, ha a kiolvasása magánhangzóval kezdődik (öt…, ötven…, ötszáz…, egy, ezer…),
+  // különben „a”. Az első számjegy és az első hármas csoport hossza dönt: 5 915 → „az”, 6 000 → „a”,
+  // 1 427 → „az” (ezer…), 15 000 → „a” (tizenöt…).
+  function huArticle(value) {
+    const digits = String(Math.round(Math.abs(value)));
+    const lead = Number(digits[0]);
+    const leadGroupLength = digits.length % 3 || 3;
+    return lead === 5 || (lead === 1 && leadGroupLength === 1) ? 'az' : 'a';
+  }
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -177,8 +187,8 @@
     const target = (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP;
     const missing = target - members;
     const percent = Math.min(100, (members / target) * 100);
-    $$('[data-milestone-target]').forEach((node) => {
-      node.textContent = formatNumber(target);
+    $$('[data-target-phrase]').forEach((node) => {
+      node.textContent = `${huArticle(target)} ${formatNumber(target)}`;
     });
     const missingNode = $('[data-milestone-missing]');
     const bar = $('[data-milestone-bar]');
@@ -212,9 +222,9 @@
     for (const node of $$('[data-stat]')) {
       countTo(node, stats[node.dataset.stat]);
     }
-    for (const node of $$('[data-stat-inline]')) {
-      const value = stats[node.dataset.statInline];
-      if (isFiniteNumber(value)) node.textContent = formatNumber(value);
+    const phrase = $('[data-members-phrase]');
+    if (phrase && isFiniteNumber(stats.members)) {
+      phrase.replaceChildren(document.createTextNode(`${huArticle(stats.members)} `), el('b', '', formatNumber(stats.members)));
     }
     renderLive(data?.generatedAt);
     renderMilestone(stats.members);
@@ -320,14 +330,16 @@
       });
     }
 
-    // Görgetéskor a jelenet lassabban, a szöveg gyorsabban mozdul és elhalványul.
+    // Görgetéskor a jelenet lassabban mozdul; széles kijelzőn a szöveg is lemarad és elhalványul. Mobilon a szöveg
+    // a jelenet alatt van, ott olvasás közben nem tűnhet el.
+    const wide = window.matchMedia('(min-width: 761px)');
     let scrollFrame = null;
     const onScroll = () => {
       scrollFrame = null;
       const offset = Math.min(window.scrollY, hero.offsetHeight);
       scene.style.transform = `translate3d(0, ${offset * 0.3}px, 0)`;
-      content.style.transform = `translate3d(0, ${offset * 0.18}px, 0)`;
-      content.style.opacity = String(Math.max(0, 1 - offset / (hero.offsetHeight * 0.7)));
+      content.style.transform = wide.matches ? `translate3d(0, ${offset * 0.18}px, 0)` : '';
+      content.style.opacity = wide.matches ? String(Math.max(0, 1 - offset / (hero.offsetHeight * 0.7))) : '';
     };
     window.addEventListener('scroll', () => {
       scrollFrame ??= requestAnimationFrame(onScroll);
@@ -371,10 +383,11 @@
       return c;
     }
 
+    // Apró, éles részecskék (nem elmosott „bokeh” pöttyök): a parázs pislákol, a szikra rövid fénycsík.
     const KINDS = {
-      ember: { colors: ['#ffb347', '#ff7a18', '#ffd27f', '#ff5a1f'], speed: [40, 110], size: [2, 5], life: [2.5, 5], sway: 30 },
-      spark: { colors: ['#7fd4ff', '#4fa8ff', '#d6f0ff', '#a78bfa'], speed: [70, 160], size: [1.5, 4], life: [1.2, 2.8], sway: 70 },
-      mote: { colors: ['#ff6ad5', '#c792ff'], speed: [15, 35], size: [1.5, 3.5], life: [4, 7], sway: 18 },
+      ember: { colors: ['#ffb347', '#ff7a18', '#ffd27f', '#ff5a1f'], speed: [40, 110], size: [1.1, 2.6], life: [2.5, 5], sway: 30 },
+      spark: { colors: ['#7fd4ff', '#4fa8ff', '#d6f0ff', '#a78bfa'], speed: [90, 190], size: [1, 2.2], life: [1, 2.4], sway: 70 },
+      mote: { colors: ['#ff6ad5', '#c792ff'], speed: [15, 35], size: [1, 2], life: [4, 7], sway: 18 },
     };
     const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -483,12 +496,23 @@
         const t = p.age / p.life;
         // Parázs: lassú, kígyózó emelkedés; szikra: gyors, cikázó.
         const sway = Math.sin(p.phase + p.age * (p.kind === 'spark' ? 9 : 2.2)) * p.sway;
-        p.x += (p.vx + sway) * dt;
+        const vx = p.vx + sway;
+        p.x += vx * dt;
         p.y += p.vy * dt;
         const fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-        const twinkle = p.kind === 'ember' ? 0.75 + 0.25 * Math.sin(p.age * 18 + p.phase) : 1;
+        const twinkle = p.kind === 'ember' ? 0.65 + 0.35 * Math.sin(p.age * 18 + p.phase) : 1;
         ctx.globalAlpha = Math.max(0, fade * twinkle);
-        const s = p.size * 6;
+        if (p.kind === 'spark') {
+          // Csík a mozgás irányában (az elmúlt ~50 ms útja), a fején kis fénypont.
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.size;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - vx * 0.05, p.y - p.vy * 0.05);
+          ctx.stroke();
+        }
+        const s = p.size * 3.6;
         ctx.drawImage(sprite(p.color), p.x - s / 2, p.y - s / 2, s, s);
       }
       ctx.globalAlpha = 1;
