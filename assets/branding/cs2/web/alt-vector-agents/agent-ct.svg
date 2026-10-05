@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 900" width="700" height="900">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f4468"/>
+      <stop offset=".55" stop-color="#16213a"/>
+      <stop offset="1" stop-color="#090d18"/>
+    </linearGradient>
+    <linearGradient id="carrier" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b303b"/>
+      <stop offset="1" stop-color="#0d1017"/>
+    </linearGradient>
+    <linearGradient id="pouch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a414f"/>
+      <stop offset="1" stop-color="#171b24"/>
+    </linearGradient>
+    <linearGradient id="strapc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1a1e27"/>
+      <stop offset=".5" stop-color="#363d4b"/>
+      <stop offset="1" stop-color="#1a1e27"/>
+    </linearGradient>
+    <linearGradient id="helmet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a5366"/>
+      <stop offset=".5" stop-color="#232937"/>
+      <stop offset="1" stop-color="#0d1017"/>
+    </linearGradient>
+    <linearGradient id="gaiter" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2f3b"/>
+      <stop offset="1" stop-color="#0c0e14"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c3a5c"/>
+      <stop offset=".6" stop-color="#081322"/>
+      <stop offset="1" stop-color="#0f3a66"/>
+    </linearGradient>
+    <linearGradient id="poly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a505c"/>
+      <stop offset="1" stop-color="#14161c"/>
+    </linearGradient>
+    <linearGradient id="glove" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a414e"/>
+      <stop offset="1" stop-color="#12151b"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e34553"/><stop offset="1" stop-color="#8e1f2b"/></linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf6ec"/><stop offset="1" stop-color="#b9b2a4"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb77c"/><stop offset="1" stop-color="#1b6b45"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4fc3ff"/>
+      <stop offset=".35" stop-color="#2f8bff" stop-opacity=".5"/>
+      <stop offset=".7" stop-color="#2f8bff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="eyeglow"><stop offset="0" stop-color="#e6fbff"/><stop offset=".4" stop-color="#46c8ff"/><stop offset="1" stop-color="#1f7bff" stop-opacity="0"/></radialGradient>
+    <pattern id="molle" width="22" height="16" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="16" height="4" rx="2" fill="#0a0c11" opacity=".75"/>
+      <rect x="3" y="9" width="16" height="2" rx="1" fill="#454d5c" opacity=".5"/>
+    </pattern>
+    <pattern id="mesh" width="12" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(0)">
+      <path d="M0 5 L3 0 L9 0 L12 5 L9 10 L3 10 Z" fill="none" stroke="#5a6478" stroke-width="1.1" opacity=".5"/>
+    </pattern>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="bodyclip"><path d="M20 900 L40 700 C60 600 150 540 270 515 L330 500 L430 500 L520 520 C610 545 665 610 680 700 L700 900 Z"/></clipPath>
+    <clipPath id="gaiterclip"><path d="M244 336 L456 336 C458 400 420 446 350 450 C280 446 242 400 244 336 Z"/></clipPath>
+  </defs>
+
+  <g transform="rotate(-3 350 600)">
+    <!-- törzs -->
+    <path d="M20 900 L40 700 C60 600 150 540 270 515 L330 500 L430 500 L520 520 C610 545 665 610 680 700 L700 900 Z" fill="url(#body)"/>
+    <g clip-path="url(#bodyclip)">
+      <path d="M118 600 C146 700 138 800 118 900" stroke="#080b13" stroke-width="10" fill="none" opacity=".6"/>
+      <path d="M582 600 C560 700 572 800 592 900" stroke="#080b13" stroke-width="10" fill="none" opacity=".6"/>
+      <path d="M60 640 C90 600 150 570 220 550" stroke="#6a86b8" stroke-width="5" fill="none" opacity=".4"/>
+      <!-- vállpánt -->
+      <path d="M226 512 L296 512 L304 690 L242 690 Z" fill="url(#strapc)"/>
+      <path d="M404 512 L474 512 L458 690 L396 690 Z" fill="url(#strapc)"/>
+      <path d="M262 518 L272 690 M438 518 L428 690" stroke="#4fa8ff" stroke-width="2" stroke-dasharray="7 6" fill="none" opacity=".7"/>
+      <!-- sisakos-golyóálló mellény -->
+      <path d="M214 560 C270 540 430 540 486 560 L500 780 C440 806 260 806 200 780 Z" fill="url(#carrier)" stroke="#07090d" stroke-width="3"/>
+      <path d="M214 560 C270 540 430 540 486 560 L500 780 C440 806 260 806 200 780 Z" fill="url(#molle)"/>
+      <g fill="url(#pouch)" stroke="#07090d" stroke-width="2.5">
+        <rect x="236" y="620" width="58" height="92" rx="9"/><rect x="321" y="620" width="58" height="92" rx="9"/><rect x="406" y="620" width="58" height="92" rx="9"/>
+      </g>
+      <g fill="#555e70"><rect x="248" y="610" width="34" height="14" rx="3"/><rect x="333" y="610" width="34" height="14" rx="3"/><rect x="418" y="610" width="34" height="14" rx="3"/></g>
+      <g stroke="#7d899f" stroke-width="2.5" opacity=".7"><path d="M246 666 L284 666 M331 666 L369 666 M416 666 L454 666"/></g>
+      <rect x="254" y="726" width="192" height="44" rx="8" fill="#10131a" stroke="#07090d" stroke-width="2.5"/>
+      <!-- rádió a vállon -->
+      <rect x="506" y="536" width="44" height="86" rx="8" fill="url(#pouch)" stroke="#07090d" stroke-width="3" transform="rotate(8 528 580)"/>
+      <rect x="518" y="548" width="20" height="14" rx="3" fill="#46c8ff" opacity=".85" transform="rotate(8 528 580)"/>
+      <path d="M544 546 L568 392" stroke="#0a0c11" stroke-width="5" stroke-linecap="round"/>
+      <!-- zászlós karfolt -->
+      <g transform="translate(78 640) rotate(-18)">
+        <rect width="70" height="22" fill="url(#red)"/><rect y="22" width="70" height="22" fill="url(#white)"/><rect y="44" width="70" height="22" fill="url(#green)"/>
+        <rect width="70" height="66" fill="none" stroke="#0a0d14" stroke-width="3"/>
+      </g>
+    </g>
+
+    <!-- nyak -->
+    <path d="M286 424 L414 424 L444 540 L256 540 Z" fill="#161a24"/>
+    <path d="M250 500 C300 530 400 530 450 500 L458 552 C400 580 300 580 242 552 Z" fill="url(#gaiter)" stroke="#07090d" stroke-width="2.5"/>
+    <path d="M254 526 C300 554 400 554 446 526" stroke="#4fa8ff" stroke-width="2" fill="none" opacity=".5"/>
+
+    <!-- arcmaszk (nyakvédő) -->
+    <path d="M244 330 L456 330 C458 400 420 446 350 450 C280 446 242 400 244 330 Z" fill="url(#gaiter)"/>
+    <g clip-path="url(#gaiterclip)">
+      <rect x="240" y="330" width="220" height="130" fill="url(#mesh)"/>
+      <path d="M312 394 L388 394 M318 408 L382 408 M324 422 L376 422" stroke="#06080c" stroke-width="5" stroke-linecap="round"/>
+      <path d="M244 336 C262 430 304 450 350 450 C300 410 268 386 244 336Z" fill="#000" opacity=".28"/>
+    </g>
+
+    <!-- sisak -->
+    <path d="M232 276 C226 176 288 132 350 132 C412 132 474 176 468 276 L468 330 C420 348 280 348 232 330 Z" fill="url(#helmet)"/>
+    <path d="M254 200 C280 160 316 142 350 142" stroke="#9ab0d8" stroke-width="5" fill="none" opacity=".4" stroke-linecap="round"/>
+    <!-- sisaksín és oldalsó sínek -->
+    <g fill="#10131a" stroke="#05070a" stroke-width="2">
+      <path d="M226 236 L246 232 L252 292 L232 296 Z"/><path d="M474 236 L454 232 L448 292 L468 296 Z"/>
+    </g>
+    <g stroke="#6b788f" stroke-width="2" opacity=".7"><path d="M232 246 L246 244 M233 258 L247 256 M234 270 L248 268 M234 282 L248 280"/><path d="M468 246 L454 244 M467 258 L453 256 M466 270 L452 268 M466 282 L452 280"/></g>
+    <!-- éjjellátó-tartó -->
+    <path d="M318 118 L382 118 L392 168 L308 168 Z" fill="#161a23" stroke="#05070a" stroke-width="3"/>
+    <rect x="334" y="128" width="32" height="26" rx="6" fill="#0a0c11" stroke="#4a5266" stroke-width="2"/>
+    <circle cx="350" cy="141" r="8" fill="#0e2a3e"/><circle cx="347" cy="138" r="3" fill="#7fe0ff" opacity=".9"/>
+    <rect x="394" y="136" width="10" height="6" rx="2" fill="#46c8ff"/>
+    <!-- sisakhuzat-varrások -->
+    <g stroke="#0a0d13" stroke-width="2.4" fill="none" opacity=".7"><path d="M350 170 C348 220 340 270 332 330"/><path d="M350 170 C352 220 360 270 368 330"/><path d="M282 192 C284 240 292 290 304 330"/><path d="M418 192 C416 240 408 290 396 330"/></g>
+    <!-- fültok / headset -->
+    <g fill="#1b202b" stroke="#05070a" stroke-width="3">
+      <rect x="214" y="282" width="40" height="76" rx="14"/><rect x="446" y="282" width="40" height="76" rx="14"/>
+    </g>
+    <g fill="#2f3747"><rect x="220" y="292" width="26" height="54" rx="9"/><rect x="454" y="292" width="26" height="54" rx="9"/></g>
+    <path d="M236 282 C240 220 460 220 464 282" stroke="#10131a" stroke-width="9" fill="none"/>
+
+    <!-- védőszemüveg -->
+    <path d="M236 296 C280 308 420 308 464 296 L464 334 C420 348 280 348 236 334 Z" fill="#090b10"/>
+    <ellipse cx="318" cy="322" rx="30" ry="15" fill="url(#eyeglow)" filter="url(#soft)"/>
+    <ellipse cx="384" cy="322" rx="30" ry="15" fill="url(#eyeglow)" filter="url(#soft)"/>
+    <ellipse cx="318" cy="322" rx="13" ry="7" fill="#eafcff"/>
+    <ellipse cx="384" cy="322" rx="13" ry="7" fill="#eafcff"/>
+    <rect x="262" y="298" width="176" height="50" rx="22" fill="url(#lens)" fill-opacity=".6" stroke="#05060a" stroke-width="6"/>
+    <path d="M280 305 L330 305 L298 342 L280 342 Z" fill="#fff" opacity=".12"/>
+    <path d="M344 305 L360 305 L336 342 L322 342 Z" fill="#fff" opacity=".08"/>
+    <path d="M262 346 C300 352 400 352 438 346" stroke="#4fa8ff" stroke-width="2.5" fill="none" opacity=".8"/>
+
+    <!-- M4-típusú puska átlósan -->
+    <g transform="translate(60 888) rotate(-37)">
+      <path d="M0 -8 L96 -18 L100 30 L6 44 Z" fill="url(#poly)" stroke="#07080c" stroke-width="3"/>
+      <rect x="-14" y="-12" width="18" height="54" rx="5" fill="#1a1c22" stroke="#07080c" stroke-width="3"/>
+      <path d="M96 -26 L330 -26 L330 14 L96 18 Z" fill="url(#poly)" stroke="#07080c" stroke-width="3"/>
+      <path d="M104 -18 L322 -18" stroke="#8f98a8" stroke-width="2.5" opacity=".5"/>
+      <path d="M100 18 L330 14 L330 36 L110 42 Z" fill="#14161c" stroke="#07080c" stroke-width="3"/>
+      <rect x="128" y="-44" width="146" height="20" rx="4" fill="#1b1e26" stroke="#07080c" stroke-width="3"/>
+      <g stroke="#07080c" stroke-width="2.5"><path d="M140 -44 L140 -24 M154 -44 L154 -24 M168 -44 L168 -24 M182 -44 L182 -24 M196 -44 L196 -24 M210 -44 L210 -24 M224 -44 L224 -24 M238 -44 L238 -24 M252 -44 L252 -24"/></g>
+      <rect x="196" y="-80" width="64" height="36" rx="8" fill="#101319" stroke="#07080c" stroke-width="3"/>
+      <circle cx="248" cy="-62" r="9" fill="#1a2430"/><circle cx="248" cy="-62" r="4.5" fill="#ff4a4a"/>
+      <path d="M150 18 L176 18 L184 84 L158 88 Z" fill="url(#poly)" stroke="#07080c" stroke-width="3"/>
+      <path d="M232 38 L276 38 L284 118 L242 122 Z" fill="url(#poly)" stroke="#07080c" stroke-width="3"/>
+      <path d="M240 56 L276 54 M242 74 L280 72 M244 92 L282 90" stroke="#848d9e" stroke-width="2" opacity=".5"/>
+      <path d="M330 -26 L470 -26 L470 14 L330 18 Z" fill="#161921" stroke="#07080c" stroke-width="3"/>
+      <path d="M340 -18 L462 -18" stroke="#8f98a8" stroke-width="2.5" opacity=".4"/>
+      <rect x="330" y="-36" width="140" height="10" rx="3" fill="#2a2e38" stroke="#07080c" stroke-width="2"/>
+      <path d="M392 14 L416 14 L420 66 L396 68 Z" fill="url(#poly)" stroke="#07080c" stroke-width="3"/>
+      <rect x="470" y="-16" width="200" height="12" rx="3" fill="#20232b" stroke="#07080c" stroke-width="3"/>
+      <rect x="640" y="-24" width="62" height="28" rx="5" fill="#101319" stroke="#07080c" stroke-width="3"/>
+      <path d="M654 -24 L654 4 M666 -24 L666 4 M678 -24 L678 4 M690 -24 L690 4" stroke="#05060a" stroke-width="2.5"/>
+      <path d="M664 -16 L670 -34 L678 -34 L680 -16 Z" fill="#14161c" stroke="#07080c" stroke-width="2"/>
+      <!-- kezek -->
+      <path d="M404 -14 C424 -42 470 -42 486 -10 C494 16 474 32 440 30 C410 28 392 8 404 -14 Z" fill="url(#glove)" stroke="#07080c" stroke-width="3"/>
+      <path d="M422 -26 L428 18 M442 -30 L446 22 M462 -28 L464 20" stroke="#07080c" stroke-width="2.5" opacity=".7"/>
+      <path d="M144 28 C126 54 136 100 174 106 C206 108 216 80 202 50 C190 28 164 14 144 28 Z" fill="url(#glove)" stroke="#07080c" stroke-width="3"/>
+    </g>
+
+    <!-- szélfény: a külső (bal) élen a jég fénye -->
+    <g fill="none" stroke="url(#rim)" stroke-linecap="round">
+      <path d="M232 300 C224 190 286 132 350 130" stroke-width="7" filter="url(#soft)" opacity=".9"/>
+      <path d="M22 880 L42 704 C62 606 150 548 270 520" stroke-width="9" filter="url(#soft)" opacity=".85"/>
+      <path d="M232 300 C224 190 286 132 350 130" stroke-width="3"/>
+      <path d="M22 880 L42 704 C62 606 150 548 270 520" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

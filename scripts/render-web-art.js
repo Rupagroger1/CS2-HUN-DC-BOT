@@ -1,19 +1,22 @@
-// A weboldal (website/) hero-képeinek előállítása: `node scripts/render-web-art.js`
+// A weboldal (website/) hero-képeinek előállítása: `node scripts/render-web-art.js [og]`
+// Az „og” argumentummal csak a megosztási kép (og.jpg) íródik ki, a hero rétegei nem.
 // Fejlesztői gépen futtatandó, nem a szerveren. Forrásai az assets/branding/cs2/web mappában vannak
-// (scripts/prepare-web-agents.py készíti a hivatalos CS2 Steam-képernyőképekből), a logó az
-// assets/rules/szabalyzat-logo.png. A kimenet determinisztikus (rögzített véletlenmagok).
+// (scripts/prepare-web-agents.py készíti a hivatalos CS2 Steam-képernyőképekből). A kimenet determinisztikus
+// (rögzített véletlenmagok).
 //
 // „Tűz kontra energia”: tükrözött Inferno-fal két rácsos ablakkal, lila köd középen, balra valódi tűz (a robbanás
-// lángjai színkulccsal kiemelve), jobbra ugyanez kékre forgatva villámokkal és fénycsíkokkal. Az ügynökök és a
-// logó külön rétegek, hogy az oldalon térhatással (parallax) mozoghassanak; a megosztási kép mindent egyben mutat.
+// lángjai színkulccsal kiemelve), jobbra ugyanez kékre forgatva villámokkal és fénycsíkokkal. Az ügynökök külön
+// rétegek, hogy az oldalon térhatással (parallax) mozoghassanak; a megosztási kép mindent egyben mutat, középen a
+// „COUNTER-STRIKE 2 HUNGARY” felirattal.
 const path = require('node:path');
 const fs = require('node:fs');
-const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'assets', 'branding', 'cs2', 'web');
-const LOGO_PATH = path.join(ROOT, 'assets', 'rules', 'szabalyzat-logo.png');
 const OUT = path.join(ROOT, 'website', 'public', 'img');
+const FONT = 'Saira Condensed';
+const ONLY = process.argv[2] ?? null;
 
 const W = 2560;
 const H = 1280;
@@ -403,15 +406,6 @@ async function renderAgent(file, { flip, light, side }) {
   return out;
 }
 
-async function renderLogo(width) {
-  const logo = await loadImage(fs.readFileSync(LOGO_PATH));
-  const height = Math.round(logo.height * width / logo.width);
-  const [c, ctx] = canvas(width, height);
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(logo, 0, 0, width, height);
-  return c;
-}
-
 function resized(source, width) {
   const height = Math.round(source.height * width / source.width);
   const [c, ctx] = canvas(width, height);
@@ -421,14 +415,71 @@ function resized(source, width) {
 }
 
 async function save(c, name, quality = 82) {
+  if (ONLY && !name.startsWith(ONLY)) return;
   const ext = path.extname(name);
   const data = ext === '.jpg' ? await c.encode('jpeg', quality) : ext === '.png' ? await c.encode('png') : await c.encode('webp', quality);
   fs.writeFileSync(path.join(OUT, name), data);
   console.log(`Kész: ${name} (${c.width}×${c.height}, ${Math.round(data.length / 1024)} KB)`);
 }
 
-// Megosztási előnézet (og:image, 1200×630): háttér, két ügynök, középen a logó.
-function renderOg(bg, agentT, agentCt, logo) {
+// Dőlt Saira-sor függőleges színátmenettel, alatta sötét „kiemelt” árnyékkal és mély vetett árnyékkal.
+function drawSkewedLine(ctx, text, cx, baseline, size, stops) {
+  const skew = 0.16;
+  ctx.save();
+  ctx.font = `900 ${size}px "${FONT}"`;
+  ctx.textAlign = 'center';
+  ctx.translate(cx, baseline);
+  ctx.transform(1, 0, -skew, 1, 0, 0);
+  const ascent = ctx.measureText(text).actualBoundingBoxAscent;
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = 'rgba(70,8,48,0.95)';
+  ctx.fillText(text, 0, 5);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = linear(ctx, 0, -ascent, 0, 0, stops);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
+// A „COUNTER-STRIKE 2 HUNGARY” felirat: felül tűz-, alul energiaszínben, alatta a zászló színeivel egy ferde sáv.
+function drawOgWordmark(ctx, cx, cy, maxWidth) {
+  const fit = (text, size) => {
+    let s = size;
+    for (; s > 30; s -= 2) {
+      ctx.font = `900 ${s}px "${FONT}"`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+    }
+    ctx.font = `900 ${s}px "${FONT}"`;
+    return { size: s, width: ctx.measureText(text).width, cap: ctx.measureText(text).actualBoundingBoxAscent };
+  };
+  const top = fit('COUNTER-STRIKE 2', 100);
+  const bottom = fit('HUNGARY', 168);
+  const gap = 16;
+  const barGap = 18;
+  const barHeight = 9;
+  const total = top.cap + gap + bottom.cap + barGap + barHeight;
+  const topBaseline = cy - total / 2 + top.cap;
+  const bottomBaseline = topBaseline + gap + bottom.cap;
+  drawSkewedLine(ctx, 'COUNTER-STRIKE 2', cx, topBaseline, top.size, [[0, '#fff1c4'], [0.24, '#ffc35a'], [0.55, '#ff7a18'], [1, '#ff2d75']]);
+  drawSkewedLine(ctx, 'HUNGARY', cx, bottomBaseline, bottom.size, [[0, '#e8f9ff'], [0.26, '#67e8f9'], [0.56, '#38bdf8'], [1, '#3b82f6']]);
+
+  const barWidth = Math.max(top.width, bottom.width);
+  const barTop = bottomBaseline + barGap;
+  ctx.save();
+  ctx.translate(cx - barWidth / 2, barTop);
+  ctx.transform(1, 0, -0.16, 1, 0, 0);
+  ctx.shadowColor = 'rgba(255,255,255,0.35)';
+  ctx.shadowBlur = 18;
+  ['#ff4d5e', '#ffffff', '#3fd06f'].forEach((color, index) => {
+    ctx.fillStyle = color;
+    ctx.fillRect((barWidth / 3) * index, 0, barWidth / 3 + 0.5, barHeight);
+  });
+  ctx.restore();
+}
+
+// Megosztási előnézet (og:image, 1200×630): háttér, két ügynök, középen a felirat.
+function renderOg(bg, agentT, agentCt) {
   const ow = 1200;
   const oh = 630;
   const [og, ctx] = canvas(ow, oh);
@@ -442,18 +493,15 @@ function renderOg(bg, agentT, agentCt, logo) {
   };
   place(agentT, true);
   place(agentCt, false);
-  const lw = 620;
-  const lh = logo.height * lw / logo.width;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.85)';
-  ctx.shadowBlur = 40;
-  ctx.drawImage(logo, (ow - lw) / 2, (oh - lh) / 2 - 20, lw, lh);
-  ctx.restore();
+  // A felirat mögött sötétebb ellipszis, hogy az ügynökök előtt is olvasható maradjon.
+  paint(ctx, radial(ctx, ow / 2, oh / 2, 380, [[0, 'rgba(12,8,24,0.55)'], [1, 'rgba(12,8,24,0)']]));
+  drawOgWordmark(ctx, ow / 2, oh / 2 - 6, 600);
   return og;
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  GlobalFonts.registerFromPath(path.join(ROOT, 'assets', 'fonts', 'SairaCondensed-Black.ttf'), FONT);
   const fire = await keyedFire();
   const bg = await renderBackground(fire);
   await save(bg, 'hero-bg.webp', 80);
@@ -464,9 +512,7 @@ function renderOg(bg, agentT, agentCt, logo) {
   await save(agentT, 'agent-t.webp', 84);
   await save(agentCt, 'agent-ct.webp', 84);
 
-  const logo = await renderLogo(1400);
-  await save(logo, 'logo-cs2.webp', 84);
-  await save(renderOg(bg, agentT, agentCt, logo), 'og.jpg', 86);
+  await save(renderOg(bg, agentT, agentCt), 'og.jpg', 86);
 })().catch((error) => {
   console.error(`A weboldal-képek renderelése sikertelen: ${error.message}`);
   process.exitCode = 1;

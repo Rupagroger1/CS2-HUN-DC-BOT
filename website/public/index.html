@@ -12,8 +12,6 @@
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/img/logo-cs2.webp" as="image" type="image/webp" fetchpriority="high">
-  <link rel="preload" href="/img/hero-bg-1280.webp" as="image" type="image/webp" imagesrcset="/img/hero-bg-1280.webp 1280w, /img/hero-bg.webp 2560w" imagesizes="100vw">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Counter-Strike 2 Hungary">
@@ -28,6 +26,7 @@
 
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/gl.js" defer></script>
 </head>
 <body>
   <!-- Ikonok egy helyen (Lucide, ISC licenc; Discord-logó: Simple Icons, CC0). -->
@@ -47,6 +46,9 @@
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </svg>
 
+  <div class="progress" aria-hidden="true"><span data-progress></span></div>
+  <div class="cursor-glow" aria-hidden="true" data-cursor></div>
+
   <header class="topbar">
     <div class="topbar__inner">
       <a class="brand" href="#top" aria-label="Counter-Strike 2 Hungary – az oldal teteje">
@@ -55,6 +57,7 @@
       </a>
       <nav class="nav" aria-label="Fő navigáció">
         <a href="#miert">Miért itt?</a>
+        <a href="#modok">Módok</a>
         <a href="#toplista">Toplista</a>
         <a href="#szabalyzat">Szabályzat</a>
       </nav>
@@ -66,25 +69,52 @@
   </header>
 
   <main id="top">
-    <section class="hero" aria-labelledby="hero-title" data-hero>
+    <section class="hero" aria-labelledby="hero-title" data-hero data-gl-host>
+      <!-- Belépő jelenet: a hivatalos kulcsgrafika (a két karakter együtt), majd a CT balra, a T jobbra szétnyílik, és a háttér
+           tűz/energia jelenetre vált. A „stage” 16:9-es, a kép arányában kitölti a képernyőt. -->
       <div class="hero__scene" aria-hidden="true">
-        <div class="layer layer--bg" data-depth="0.15">
-          <img class="hero__bg" src="/img/hero-bg-1280.webp" srcset="/img/hero-bg-1280.webp 1280w, /img/hero-bg.webp 2560w" sizes="100vw" alt="" width="1280" height="640" fetchpriority="high">
+        <div class="stage">
+          <img class="stage__plate" src="/img/hero/plate.webp" alt="" width="2000" height="1125" fetchpriority="high">
         </div>
-        <div class="hero__glow hero__glow--fire"></div>
-        <div class="hero__glow hero__glow--energy"></div>
+
+        <div class="dark" data-dark>
+          <div class="hero__fallback"></div>
+          <div class="layer layer--bg" data-depth="0.1">
+            <canvas class="hero__gl" data-gl="hero" data-gl-delay="1.7"></canvas>
+          </div>
+          <div class="layer layer--city" data-depth="0.18">
+            <img class="hero__skyline" src="/img/budapest.svg" alt="" width="2000" height="520">
+          </div>
+        </div>
+
+        <div class="stage stage--chars">
+          <div class="stage__crack"></div>
+          <div class="char char--t">
+            <img class="char__img" src="/img/hero/t.webp" alt="" width="916" height="1968">
+            <span class="char__eyes char__eyes--t"></span>
+          </div>
+          <div class="char char--ct">
+            <img class="char__img" src="/img/hero/ct.webp" alt="" width="1644" height="1972" fetchpriority="high">
+            <span class="char__eyes char__eyes--ct"></span>
+          </div>
+          <div class="stage__ring"></div>
+        </div>
+
         <div class="hero__flash"></div>
-        <div class="layer layer--agents" data-depth="0.45">
-          <img class="hero__agent hero__agent--t" src="/img/agent-t.webp" alt="" width="1020" height="1520">
-          <img class="hero__agent hero__agent--ct" src="/img/agent-ct.webp" alt="" width="930" height="1280">
-        </div>
         <canvas class="hero__fx" data-fx></canvas>
         <div class="hero__shade"></div>
       </div>
 
       <div class="hero__content">
-        <h1 class="hero__logo" id="hero-title" data-depth="-0.2">
-          <img src="/img/logo-cs2.webp" alt="Counter-Strike 2 Hungary" width="1400" height="329">
+        <h1 class="hero__logo" id="hero-title" data-depth="-0.2" aria-label="Counter-Strike 2 Hungary">
+          <span class="wordmark" aria-hidden="true">
+            <span class="wordmark__title"><span class="wordmark__word">Counter-Strike</span> <span class="wordmark__two">2</span></span>
+            <span class="wordmark__tag">
+              <span class="wordmark__line wordmark__line--l"></span>
+              <span class="wordmark__hun">Hungary</span>
+              <span class="wordmark__line wordmark__line--r"></span>
+            </span>
+          </span>
         </h1>
         <p class="hero__tagline">Itt mindig megvan <span class="text-fire">az ötödik.</span></p>
         <p class="hero__sub">
@@ -96,7 +126,6 @@
             <span class="rotator__word">Versengőhöz</span>
           </span>
           percek alatt.
-          <span class="hero__sub-line">Csatlakozz <span data-members-phrase>a <b>közel 6 000</b></span> tagú magyar CS2-közösséghez.</span>
         </p>
         <div class="hero__actions">
           <a class="btn btn--discord btn--big" href="/discord" rel="noopener">
@@ -143,7 +172,7 @@
     <section class="section" id="miert" aria-labelledby="miert-title">
       <div class="orb orb--violet"></div>
       <div class="orb orb--orange"></div>
-      <header class="section__head" data-reveal>
+      <header class="section__head" data-reveal data-n="01">
         <p class="kicker">Miért itt?</p>
         <h2 class="section__title" id="miert-title">Több, mint <span class="text-fire">csapatkeresés</span></h2>
         <p class="section__sub">Minden, ami egy jó CS2-estéhez kell – egy helyen.</p>
@@ -196,6 +225,53 @@
       </div>
     </section>
 
+    <section class="section" id="modok" aria-labelledby="modok-title">
+      <div class="orb orb--orange"></div>
+      <header class="section__head" data-reveal data-n="02">
+        <p class="kicker">Módok</p>
+        <h2 class="section__title" id="modok-title">Bármelyik módhoz <span class="text-energy">találsz társat</span></h2>
+        <p class="section__sub">Válaszd ki, mire van kedved: a bot kiírja a keresést, a többiek egy gombbal jelentkeznek.</p>
+      </header>
+      <div class="modes" data-modes data-reveal>
+        <article class="mode is-active" tabindex="0" data-hue="fire">
+          <span class="mode__index">01</span>
+          <span class="mode__tag" aria-hidden="true">5v5</span>
+          <h3 class="mode__name">Premier</h3>
+          <div class="mode__more">
+            <p>Rangsorolt 5v5 meccsek saját CS Ratinggel. Keress olyan társakat, akiknek hasonló a szintjük, és mássatok fel együtt.</p>
+            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+          </div>
+        </article>
+        <article class="mode" tabindex="0" data-hue="violet">
+          <span class="mode__index">02</span>
+          <span class="mode__tag" aria-hidden="true">5v5</span>
+          <h3 class="mode__name">Faceit</h3>
+          <div class="mode__more">
+            <p>Külön platform, saját szintekkel és komolyabb, kiegyenlítettebb meccsekkel. Itt is megvan az ötödik.</p>
+            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+          </div>
+        </article>
+        <article class="mode" tabindex="0" data-hue="ice">
+          <span class="mode__index">03</span>
+          <span class="mode__tag" aria-hidden="true">2v2</span>
+          <h3 class="mode__name">Szárnysegéd</h3>
+          <div class="mode__more">
+            <p>Kettesben játszod: neked csak egyetlen társ kell, és percek alatt meg is van. Gyors meccsek, nagy tét.</p>
+            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Társat keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+          </div>
+        </article>
+        <article class="mode" tabindex="0" data-hue="gold">
+          <span class="mode__index">04</span>
+          <span class="mode__tag" aria-hidden="true">5v5</span>
+          <h3 class="mode__name">Versengő</h3>
+          <div class="mode__more">
+            <p>A klasszikus 5v5 rangokkal. Szólj, milyen rangon vagy, és a bot összehozza a csapatot.</p>
+            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="milestone" aria-labelledby="milestone-title" data-milestone hidden>
       <div class="milestone__inner" data-reveal>
         <p class="kicker kicker--light">Úton <span data-target-phrase>a 6 000</span> felé</p>
@@ -216,7 +292,7 @@
 
     <section class="section" id="toplista" aria-labelledby="toplista-title">
       <div class="orb orb--blue"></div>
-      <header class="section__head" data-reveal>
+      <header class="section__head" data-reveal data-n="03">
         <p class="kicker">Toplista</p>
         <h2 class="section__title" id="toplista-title">A szerver <span class="text-energy">legaktívabbjai</span></h2>
         <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve. Lépj szintet, és kerülj fel te is!</p>
@@ -229,7 +305,7 @@
 
     <section class="section" id="szabalyzat" aria-labelledby="szabalyzat-title">
       <div class="orb orb--pink"></div>
-      <header class="section__head" data-reveal>
+      <header class="section__head" data-reveal data-n="04">
         <p class="kicker">Szabályzat</p>
         <h2 class="section__title" id="szabalyzat-title">Fair play, <span class="text-fire">mindenhol.</span></h2>
         <p class="section__sub">Röviden: ne csalj, ne spamelj, tiszteld a többieket. A teljes szabályzat:</p>
@@ -267,9 +343,9 @@
       </div>
     </section>
 
-    <section class="finale" aria-labelledby="finale-title">
+    <section class="finale" aria-labelledby="finale-title" data-gl-host>
       <div class="finale__art" aria-hidden="true">
-        <img src="/img/hero-bg-1280.webp" alt="" loading="lazy" width="1280" height="640">
+        <canvas class="finale__gl" data-gl="finale"></canvas>
       </div>
       <div class="finale__content" data-reveal>
         <h2 class="finale__title" id="finale-title">Már csak <span class="text-fire">te hiányzol.</span></h2>
@@ -285,10 +361,15 @@
   <footer class="footer">
     <nav class="footer__links" aria-label="Lábléc">
       <a href="/discord" rel="noopener">Discord</a>
+      <a href="#modok">Módok</a>
       <a href="#toplista">Toplista</a>
       <a href="#szabalyzat">Szabályzat</a>
     </nav>
     <p>Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
   </footer>
+
+  <button class="motion-toggle" type="button" data-motion-toggle hidden title="A rendszered csökkentett mozgást kér: a rázkódás és a felvillanások ki vannak kapcsolva. Ezzel az összes animációt le lehet állítani.">
+    <span data-motion-label>Animációk kikapcsolása</span>
+  </button>
 </body>
 </html>

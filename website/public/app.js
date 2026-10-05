@@ -1,7 +1,8 @@
 // A bot 5 percenként feltölti a szerver pillanatképét (/api/stats); ebből jönnek az élő számok, a mérföldkő és a
 // toplista. Mellette az oldal mozgásai: térhatás, parázs- és szikraeffekt villámokkal, forgó szó, beúszó elemek,
-// dönthető kártyák. A tagok nevei mindig textContent-ként kerülnek be. „Csökkentett mozgás” beállításnál az
-// effektek nem indulnak.
+// dönthető kártyák. A tagok nevei mindig textContent-ként kerülnek be. Az animációk alapból
+// mindenkinél futnak; „csökkentett mozgás” rendszerbeállításnál a rázkódás és a teljes képernyős felvillanás kimarad,
+// és egy gombbal (bal alul) az összes animáció kikapcsolható; a választás megmarad.
 (() => {
   'use strict';
 
@@ -10,7 +11,22 @@
   const STALE_AFTER_MS = 15 * 60_000;
   const MILESTONE_STEP = 1000;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MOTION_KEY = 'cs2hun-motion';
+  const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let motionChoice = null;
+  try {
+    // Csak a böngészőmunkamenetre szól: egy véletlen kattintás ne kapcsolja ki végleg az animációkat (új látogatáskor újra futnak).
+    motionChoice = sessionStorage.getItem(MOTION_KEY);
+    localStorage.removeItem(MOTION_KEY); // a korábbi, tartósan elmentett választás törlése
+  } catch {
+    // Tiltott tárhely: marad az alapértelmezett (bekapcsolt) mozgás.
+  }
+  const motionOn = motionChoice !== 'off';
+  const reducedMotion = !motionOn;
+  // Rendszer szinten csökkentett mozgást kérőknél nincs képernyőrázás és teljes képernyős felvillanás.
+  const calm = systemReduced;
+  // A CSS ebből tudja, hogy a mozgás ki van-e kapcsolva (a látogató a gombbal kapcsolhatja).
+  document.documentElement.dataset.motion = motionOn ? 'on' : 'off';
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -364,6 +380,24 @@
     let bolt = null;
     const particles = [];
 
+    // Lövöldözés: a T mesterlövész ritkán, nagyot lő; a CT rövid sorozatokat. A torkolat helyét az ügynök képéből
+    // számoljuk (a kép arányai: fx, fy), így a parallax és a lebegés közben is a csőnél villan.
+    const scene = $('.hero__scene', hero);
+    const AGENTS = { t: $('.hero__agent--t', hero), ct: $('.hero__agent--ct', hero) };
+    const GUNS = {
+      // A torkolat helye és a cső iránya a saját SVG-rajzokból számolva (a CT tükrözve áll, ezért fx = 1 - 0.867).
+      t: { fx: 0.907, fy: 0.468, angle: (-40 * Math.PI) / 180, color: '#ffc36b', glow: '#ff7a18', power: 1 },
+      ct: { fx: 0.133, fy: 0.493, angle: (-140 * Math.PI) / 180, color: '#bfe6ff', glow: '#4fa8ff', power: 0.6 },
+    };
+    const flashes = [];
+    const tracers = [];
+    const sparks = [];
+    let nextTShot = 3600;
+    let nextCtBurst = 5400;
+    let ctShotsLeft = 0;
+    let ctShotGap = 0;
+    let shake = 0;
+
     // Előre rajzolt, elmosott fénypöttyök színenként (gyorsabb, mint képkockánként árnyékot számolni).
     const sprites = new Map();
     function sprite(color) {
@@ -472,6 +506,175 @@
       ctx.restore();
     }
 
+    function fire(key) {
+      const gun = GUNS[key];
+      const agent = AGENTS[key];
+      if (!agent) return;
+      const a = agent.getBoundingClientRect();
+      const c = canvas.getBoundingClientRect();
+      const x = a.left - c.left + a.width * gun.fx;
+      const y = a.top - c.top + a.height * gun.fy;
+      // Ha a cső kilóg a képből (keskeny kijelző), nincs mit villantani.
+      if (x < -40 || x > width + 40 || y < -40 || y > height + 40) return;
+      const dx = Math.cos(gun.angle);
+      const dy = Math.sin(gun.angle);
+      flashes.push({
+        x, y, gun, age: 0, duration: 0.1,
+        spikes: Array.from({ length: 6 }, () => ({ angle: gun.angle + rand(-0.9, 0.9), length: rand(40, 110) * gun.power + 26 })),
+      });
+      tracers.push({ x0: x, y0: y, dx, dy, gun, travelled: 0, hit: false, dist: Math.min(width * 0.3, 440) * rand(0.8, 1.1) });
+      if (!calm) shake = Math.max(shake, 7 * gun.power);
+      window.dispatchEvent(new CustomEvent('cs2:shot', { detail: { x: c.left + x, y: c.top + y, side: key === 't' ? -1 : 1, power: gun.power } }));
+      if (key === 'ct') {
+        // Kidobott hüvely a závár tájáról.
+        sparks.push({
+          kind: 'casing', x: a.left - c.left + a.width * 0.69, y: a.top - c.top + a.height * 0.8,
+          vx: rand(70, 150), vy: rand(-240, -140), g: 760, age: 0, life: rand(0.5, 0.8), color: '#e8c166',
+        });
+      }
+    }
+
+    function impact(tracer) {
+      const x = tracer.x0 + tracer.dx * tracer.dist;
+      const y = tracer.y0 + tracer.dy * tracer.dist;
+      flashes.push({ x, y, gun: tracer.gun, hit: true, age: 0, duration: 0.16 });
+      const back = Math.atan2(-tracer.dy, -tracer.dx);
+      for (let i = 0; i < 12; i += 1) {
+        const angle = back + rand(-1.1, 1.1);
+        const speed = rand(160, 460);
+        sparks.push({
+          kind: 'spark', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, g: 520,
+          age: 0, life: rand(0.25, 0.55), color: i % 3 ? tracer.gun.color : '#ffffff',
+        });
+      }
+    }
+
+    // Lövések időzítése, rezgés és minden lövéssel kapcsolatos rajz. A canvas itt még „lighter” módban van.
+    function updateShooting(dt) {
+      nextTShot -= dt * 1000;
+      if (nextTShot <= 0) {
+        fire('t');
+        nextTShot = rand(6500, 10500);
+      }
+      if (ctShotsLeft > 0) {
+        ctShotGap -= dt * 1000;
+        if (ctShotGap <= 0) {
+          fire('ct');
+          ctShotsLeft -= 1;
+          ctShotGap = rand(80, 115);
+        }
+      } else {
+        nextCtBurst -= dt * 1000;
+        if (nextCtBurst <= 0) {
+          ctShotsLeft = Math.floor(rand(3, 6));
+          ctShotGap = 0;
+          nextCtBurst = rand(5000, 9000);
+        }
+      }
+
+      if (shake > 0.2) {
+        scene.style.translate = `${rand(-shake, shake).toFixed(1)}px ${rand(-shake, shake).toFixed(1)}px`;
+        shake *= 1e-5 ** dt;
+      } else if (shake !== 0) {
+        shake = 0;
+        scene.style.translate = '';
+      }
+
+      ctx.lineCap = 'round';
+      for (let i = tracers.length - 1; i >= 0; i -= 1) {
+        const t = tracers[i];
+        t.travelled += 2600 * dt;
+        const head = Math.min(t.travelled, t.dist);
+        const tail = Math.max(0, t.travelled - 170);
+        if (!t.hit && t.travelled >= t.dist) {
+          t.hit = true;
+          impact(t);
+        }
+        if (tail >= t.dist) {
+          tracers.splice(i, 1);
+          continue;
+        }
+        const hx = t.x0 + t.dx * head;
+        const hy = t.y0 + t.dy * head;
+        const tx = t.x0 + t.dx * Math.min(tail, head);
+        const ty = t.y0 + t.dy * Math.min(tail, head);
+        const gradient = ctx.createLinearGradient(tx, ty, hx, hy);
+        gradient.addColorStop(0, 'rgba(255,255,255,0)');
+        gradient.addColorStop(1, t.gun.color);
+        ctx.strokeStyle = gradient;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      for (let i = flashes.length - 1; i >= 0; i -= 1) {
+        const f = flashes[i];
+        f.age += dt;
+        const t = f.age / f.duration;
+        if (t >= 1) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const alpha = 1 - t;
+        if (f.hit) {
+          const size = 60 + 70 * t;
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.drawImage(sprite(f.gun.glow), f.x - size / 2, f.y - size / 2, size, size);
+          ctx.drawImage(sprite('#ffffff'), f.x - size / 5, f.y - size / 5, size / 2.5, size / 2.5);
+          continue;
+        }
+        // Torkolattűz: nagy lágy fény, éles csillag a cső irányában és fehér mag.
+        const glow = 300 * f.gun.power + 120;
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.drawImage(sprite(f.gun.glow), f.x - glow / 2, f.y - glow / 2, glow, glow);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#fff4cf';
+        for (const spike of f.spikes) {
+          const length = spike.length * (1 - t * 0.4);
+          const nx = Math.cos(spike.angle + Math.PI / 2) * 5;
+          const ny = Math.sin(spike.angle + Math.PI / 2) * 5;
+          ctx.beginPath();
+          ctx.moveTo(f.x + nx, f.y + ny);
+          ctx.lineTo(f.x + Math.cos(spike.angle) * length, f.y + Math.sin(spike.angle) * length);
+          ctx.lineTo(f.x - nx, f.y - ny);
+          ctx.fill();
+        }
+        const core = 100 * (1 - t * 0.5) * (0.6 + f.gun.power * 0.4);
+        ctx.drawImage(sprite('#ffffff'), f.x - core / 2, f.y - core / 2, core, core);
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i -= 1) {
+        const p = sparks[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        p.vy += p.g * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+        if (p.kind === 'casing') {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - 1.5, p.y - 2.5, 3, 5);
+        } else {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
     function frame(now) {
       if (!running) return;
       const dt = Math.min(0.05, (now - last) / 1000 || 0);
@@ -517,13 +720,18 @@
       }
       ctx.globalAlpha = 1;
 
+      updateShooting(dt);
+
       nextBolt -= dt * 1000;
       if (!bolt && nextBolt <= 0) {
         bolt = makeBolt();
         nextBolt = rand(3500, 8000);
-        flash.classList.remove('is-on');
-        void flash.offsetWidth;
-        flash.classList.add('is-on');
+        window.dispatchEvent(new Event('cs2:bolt'));
+        if (!calm) {
+          flash.classList.remove('is-on');
+          void flash.offsetWidth;
+          flash.classList.add('is-on');
+        }
       }
       if (bolt) {
         bolt.age += dt;
@@ -650,8 +858,118 @@
     window.addEventListener('scroll', update, { passive: true });
   }
 
+  // Módok: a panelek közül mindig egy nyitott; rámutatásra, fókuszra vagy koppintásra vált. Amíg a látogató nem nyúl
+  // hozzá, magától is lépked a következőre.
+  function setupModes() {
+    const root = $('[data-modes]');
+    if (!root) return;
+    const panels = $$('.mode', root);
+    let index = 0;
+    let touched = false;
+    let timer = null;
+    const open = (next) => {
+      index = next;
+      panels.forEach((panel, i) => panel.classList.toggle('is-active', i === next));
+    };
+    panels.forEach((panel, i) => {
+      const take = () => {
+        touched = true;
+        clearInterval(timer);
+        open(i);
+      };
+      panel.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') take();
+      });
+      panel.addEventListener('focus', take);
+      panel.addEventListener('click', take);
+    });
+    if (reducedMotion) return;
+    let inView = false;
+    new IntersectionObserver((entries) => {
+      inView = entries[0].isIntersecting;
+    }).observe(root);
+    timer = setInterval(() => {
+      if (!touched && inView && document.visibilityState === 'visible') open((index + 1) % panels.length);
+    }, 4200);
+  }
+
+  // Vékony előrehaladás-sáv az oldal tetején.
+  function setupProgress() {
+    const bar = $('[data-progress]');
+    if (!bar) return;
+    const update = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.setProperty('--p', max > 0 ? String(Math.min(1, window.scrollY / max)) : '0');
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+  }
+
+  // Mutatót követő, színváltó fény (tűz a bal, energia a jobb oldalon) – csak egérrel.
+  function setupCursorGlow() {
+    const glow = $('[data-cursor]');
+    if (!glow || !finePointer || reducedMotion) return;
+    let x = 0;
+    let y = 0;
+    let tx = 0;
+    let ty = 0;
+    let frame = null;
+    const tick = () => {
+      x += (tx - x) * 0.14;
+      y += (ty - y) * 0.14;
+      glow.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.5 ? requestAnimationFrame(tick) : null;
+    };
+    window.addEventListener('pointermove', (event) => {
+      tx = event.clientX;
+      ty = event.clientY;
+      glow.classList.add('is-on');
+      glow.style.setProperty('--glow', tx < window.innerWidth / 2 ? 'rgba(255, 130, 50, 0.16)' : 'rgba(70, 150, 255, 0.17)');
+      frame ??= requestAnimationFrame(tick);
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => glow.classList.remove('is-on'));
+  }
+
+  // Mágneses gombok: a nagy gombok finoman a mutató felé húzódnak.
+  function setupMagnet() {
+    if (!finePointer || reducedMotion) return;
+    for (const button of $$('.btn--big')) {
+      button.addEventListener('pointermove', (event) => {
+        const rect = button.getBoundingClientRect();
+        const dx = (event.clientX - (rect.left + rect.width / 2)) / rect.width;
+        const dy = (event.clientY - (rect.top + rect.height / 2)) / rect.height;
+        button.style.translate = `${(dx * 12).toFixed(1)}px ${(dy * 8).toFixed(1)}px`;
+      });
+      button.addEventListener('pointerleave', () => {
+        button.style.translate = '';
+      });
+    }
+  }
+
+  // Csökkentett mozgást kérő rendszeren a gomb megmutatja, hogy az animációk miért állnak, és bekapcsolja őket.
+  function setupMotionToggle() {
+    const button = $('[data-motion-toggle]');
+    if (!button || !systemReduced) return;
+    button.hidden = false;
+    $('[data-motion-label]', button).textContent = motionOn ? 'Animációk kikapcsolása' : 'Animációk bekapcsolása';
+    button.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem(MOTION_KEY, motionOn ? 'off' : 'on');
+      } catch {
+        return;
+      }
+      window.location.reload();
+    });
+  }
+
   setupTicker();
   setupTopbar();
+  setupMotionToggle();
+  setupModes();
+  setupProgress();
+  setupCursorGlow();
+  setupMagnet();
   setupReveal();
   setupParallax();
   setupEffects();
