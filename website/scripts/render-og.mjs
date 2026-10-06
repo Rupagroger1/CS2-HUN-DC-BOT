@@ -66,7 +66,7 @@ try {
   await page.mouse.move(1130, 330, { steps: 8 }); // a zseblámpa a lövésnyomokra világít
   await new Promise((r) => setTimeout(r, 1200));
   await page.addStyleTag({
-    content: '.topbar,.hud,.crosshair,.hero__actions,.chip{display:none!important}.hero__inner{translate:0 30px!important}',
+    content: '.topbar,.hud,.crosshair,.hero__actions{display:none!important}.hero__inner{translate:0 30px!important}',
   });
   await new Promise((r) => setTimeout(r, 700));
   await page.screenshot({ path: output, type: 'jpeg', quality: 88 });

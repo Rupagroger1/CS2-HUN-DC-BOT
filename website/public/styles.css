@@ -478,51 +478,6 @@ body::after {
   pointer-events: auto;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 18px;
-  margin: 0 0 clamp(14px, 2.4svh, 26px);
-  padding: 8px 16px 8px 12px;
-  font: 600 14px/1 var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #ffd98a;
-  background: rgba(255, 180, 31, 0.09);
-  border: 1px solid rgba(255, 180, 31, 0.34);
-  animation: rise 0.8s var(--ease) 0.35s both;
-}
-
-.live-dot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 10px var(--green);
-}
-
-.live-dot::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1.5px solid var(--green);
-  animation: ping 2s ease-out infinite;
-}
-
-@keyframes ping {
-  0% {
-    transform: scale(0.5);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.7);
-    opacity: 0;
-  }
-}
-
 .hero__title {
   margin: 0;
   display: grid;
@@ -1115,11 +1070,6 @@ body::after {
 
   .hud__stat b {
     font-size: 24px;
-  }
-
-  .chip {
-    letter-spacing: 0.1em;
-    font-size: 12px;
   }
 }
 
