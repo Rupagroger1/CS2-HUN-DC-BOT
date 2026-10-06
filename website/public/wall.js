@@ -43,7 +43,7 @@
 
   // --- Állapot --------------------------------------------------------------------------------------
   const light = { x: 0, y: 0, tx: 0, ty: 0, pointerAt: -1e9, px: -1, py: -1, inside: false };
-  const weapon = { mag: MAG_SIZE, reloadUntil: 0, holding: false, nextShot: 0, patternIndex: 0, patternAnchor: null, lastShot: -1e9, spread: 0 };
+  const weapon = { mag: MAG_SIZE, reloadUntil: 0, holding: false, nextShot: 0, patternIndex: 0, lastShot: -1e9, spread: 0 };
   // A torkolattűz fénye: egy lövés felvillantja, de sorozatnál nem „strobózik” (a fényérzékeny látogatók miatt kicsi a hullámzás).
   const flash = { value: 0, lightOn: 0 };
   const shakeLast = { x: 0, y: 0 };
@@ -722,7 +722,10 @@
     }
   }
 
+  const debugHits = new URLSearchParams(location.search).has('debug') ? [] : null;
+
   function fireAt(cssX, cssY, { silent = false } = {}) {
+    if (debugHits) debugHits.push({ x: Math.round(cssX), y: Math.round(cssY), px: Math.round(light.px), py: Math.round(light.py) });
     hitLetters(cssX, cssY);
     const [wx, wy] = cssToWall(cssX, cssY);
     stampHole(wx, wy, rand(23, 28), rand(0.9, 1.0));
@@ -745,16 +748,15 @@
       emitAmmo();
       return;
     }
+    // Minden lövés oda megy, ahol a kurzor éppen van (a célkereszt követi az egeret). A visszarúgás ráadódik: a
+    // sorozat az AK szórásképe szerint kúszik felfelé, de az egér lehúzásával ez ellensúlyozható, mint a játékban.
     const sinceLast = (now - weapon.lastShot) / 1000;
-    if (sinceLast > 0.45 || !weapon.patternAnchor) {
-      weapon.patternIndex = 0;
-      weapon.patternAnchor = [light.px, light.py];
-    }
+    if (sinceLast > 0.45) weapon.patternIndex = 0;
     const kick = AK_PATTERN[Math.min(weapon.patternIndex, AK_PATTERN.length - 1)];
     const k = cssPerWall();
     const spread = 2 + weapon.spread * 7;
-    const x = weapon.patternAnchor[0] + kick[0] * k * 0.9 + rand(-spread, spread);
-    const y = weapon.patternAnchor[1] + kick[1] * k * 0.9 + rand(-spread, spread);
+    const x = light.px + kick[0] * k * 0.9 + rand(-spread, spread);
+    const y = light.py + kick[1] * k * 0.9 + rand(-spread, spread);
     weapon.patternIndex += 1;
     weapon.mag -= 1;
     fireAt(clamp(x, 4, W - 4), clamp(y, 4, H - 4));
@@ -769,7 +771,6 @@
   function refillCheck() {
     if (weapon.mag <= 0 && now >= weapon.reloadUntil) {
       weapon.mag = MAG_SIZE;
-      weapon.patternAnchor = null;
       emitAmmo();
     }
   }
@@ -1198,7 +1199,7 @@
     }
 
     if (new URLSearchParams(location.search).has('debug')) {
-      window.__wall = { fireAt, resize, get state() { return { W, H, cover, scale, glReady, frameEma, impacts: impacts.length }; } };
+      window.__wall = { fireAt, resize, get hits() { return debugHits; }, get state() { return { W, H, cover, scale, glReady, frameEma, impacts: impacts.length }; } };
     }
   }
 
