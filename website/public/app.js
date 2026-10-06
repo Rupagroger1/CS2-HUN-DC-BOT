@@ -285,6 +285,25 @@
     update();
   }
 
+  // A logó a főoldal tiszta címére (/) visz: a főoldalon belül újratöltés nélkül simán felgörget a tetejére,
+  // és a címsorból is eltűnik az esetleges #horgony (pl. /#modok).
+  function setupBrandLinks() {
+    const onHome = location.pathname === '/' || location.pathname === '/index.html';
+    if (!onHome) return;
+    for (const link of $$('a.brand')) {
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+        try {
+          history.replaceState(null, '', `/${location.search}`);
+        } catch {
+          // Korlátozott környezet: a görgetés így is megtörtént.
+        }
+      });
+    }
+  }
+
   // A hero tartalma görgetésre finoman elúszik és elhalványul.
   function setupHeroScroll() {
     const hero = $('[data-hero]');
@@ -810,6 +829,7 @@
     setupAmmo();
     setupRotator();
     setupTopbar();
+    setupBrandLinks();
     setupHeroScroll();
     setupMagnet();
     setupNavSpy();
