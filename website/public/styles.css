@@ -625,12 +625,13 @@ body::after {
   animation: rise 0.9s var(--ease) 1.65s both;
 }
 
+/* A doboz a mondat szövegével azonos alapvonalon ül (ezért nincs overflow: hidden – az az alapvonalat a doboz aljára
+   tenné –, a kicsúszó szavakat clip-path takarja el). */
 .rotator {
   position: relative;
   display: inline-grid;
-  vertical-align: bottom;
-  overflow: hidden;
-  height: 1.4em;
+  vertical-align: baseline;
+  clip-path: inset(-0.08em -0.1em -0.16em -0.1em);
   margin-inline: 0.12em;
   padding-inline: 0.02em;
   transition: width 0.55s var(--ease);
@@ -640,7 +641,7 @@ body::after {
   grid-area: 1 / 1;
   justify-self: start;
   color: var(--amber);
-  font-weight: 800;
+  font-weight: 700;
   transform: translateY(110%);
   opacity: 0;
   transition: transform 0.6s var(--ease), opacity 0.45s;
