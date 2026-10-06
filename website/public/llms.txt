@@ -6,6 +6,7 @@ Röviden:
 - Platform: Discord-szerver. Nyelv: magyar.
 - Csatlakozás: https://cs2hun.hu/discord (ingyenes).
 - TikTok: https://www.tiktok.com/@cs2hungary
+- Szerverlistázók: https://discord.me/cs2hun és https://disboard.org/server/1111997202513006613
 - Független, rajongói közösség; nem áll kapcsolatban a Valve Corporationnel.
 
 ## Fő oldalak
