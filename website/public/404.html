@@ -5,18 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nincs ilyen oldal – CS2 Hungary</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#07090c">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
+  <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/sections.css">
 </head>
 <body>
   <main class="notfound">
-    <img src="/img/logo-96.png" alt="" width="72" height="72">
-    <p class="kicker">404</p>
-    <h1 class="section__title">Ez az oldal nincs meg</h1>
+    <p class="notfound__code" aria-hidden="true">404</p>
+    <p class="kicker kicker--center">Nincs ilyen oldal</p>
+    <h1 class="notfound__title">Ez a lövés elment mellette</h1>
     <p class="section__sub">Lehet, hogy elírtad a címet, vagy a link már nem él.</p>
-    <a class="btn btn--ghost" href="/">Vissza a főoldalra</a>
+    <a class="btn btn--primary btn--lg" href="/">Vissza a főoldalra</a>
   </main>
 </body>
 </html>

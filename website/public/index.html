@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Counter-Strike 2 Hungary – itt mindig megvan az ötödik</title>
   <meta name="description" content="A magyar CS2-közösség Discordon: csapattárs Premierhez, Faceithez, Szárnysegédhez és Versengőhöz percek alatt, CS2-frissítések magyarul, szintek, kreditek és nyereményjátékok.">
-  <meta name="theme-color" content="#120c24">
+  <meta name="theme-color" content="#07090c">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://cs2hun.hu/">
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
@@ -19,16 +19,18 @@
   <meta property="og:url" content="https://cs2hun.hu/">
   <meta property="og:title" content="Counter-Strike 2 Hungary – itt mindig megvan az ötödik">
   <meta property="og:description" content="Csapattárs Premierhez, Faceithez, Szárnysegédhez percek alatt. Csatlakozz a magyar CS2-közösséghez a Discordon!">
-  <meta property="og:image" content="https://cs2hun.hu/img/og-2.jpg">
+  <meta property="og:image" content="https://cs2hun.hu/img/og-3.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Counter-Strike 2 Hungary – a CT és a T ügynök, középen a felirat">
   <meta name="twitter:card" content="summary_large_image">
 
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Counter-Strike 2 Hungary","url":"https://cs2hun.hu/","logo":"https://cs2hun.hu/img/logo-96.png","sameAs":["https://discord.gg/counter-strike-2-hungary-1111997202513006613"]}</script>
+  <script src="/boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/sections.css">
   <script src="/app.js" defer></script>
-  <script src="/gl.js" defer></script>
+  <script src="/wall.js" defer></script>
 </head>
 <body>
   <!-- Ikonok egy helyen (Lucide, ISC licenc; Discord-logó: Simple Icons, CC0). -->
@@ -46,16 +48,22 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 2.2 2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.6l1.3-6.7-5-4.7 6.8-.8z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+    <!-- Katonai sziluett (saját rajz): sisak, védőszemüveg, váll. -->
+    <symbol id="s-operator" viewBox="0 0 64 80">
+      <path d="M32 3C21 3 13.5 10.5 13.5 21v5.5c-.9.8-1.5 2-1.5 3.3 0 1.6.9 3 2.2 3.8l.9 4.6c.6 3.1 3 5.6 6 6.5l2.6 4.6c.4.7 1.1 1.2 2 1.2h12.6c.9 0 1.6-.5 2-1.2l2.6-4.6c3-.9 5.4-3.4 6-6.5l.9-4.6c1.3-.8 2.2-2.2 2.2-3.8 0-1.3-.6-2.5-1.5-3.3V21C50.5 10.5 43 3 32 3z"/>
+      <path d="M4 80V66.5c0-9.5 6.8-15.6 17-18.5l11 8 11-8c10.2 2.9 17 9 17 18.5V80z"/>
+      <path class="visor" d="M19.5 20.5h25a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-25A2.5 2.5 0 0 1 17 29v-6a2.5 2.5 0 0 1 2.5-2.5z"/>
+    </symbol>
   </svg>
 
-  <div class="progress" aria-hidden="true"><span data-progress></span></div>
-  <div class="cursor-glow" aria-hidden="true" data-cursor></div>
-
-  <header class="topbar">
+  <header class="topbar" data-topbar>
     <div class="topbar__inner">
       <a class="brand" href="#top" aria-label="Counter-Strike 2 Hungary – az oldal teteje">
-        <img class="brand__logo" src="/img/logo-96.png" alt="" width="38" height="38">
-        <span class="brand__name">CS2 <span>Hungary</span></span>
+        <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
+        <span class="brand__name">CS2 <b>Hungary</b></span>
       </a>
       <nav class="nav" aria-label="Fő navigáció">
         <a href="#miert">Miért itt?</a>
@@ -63,315 +71,460 @@
         <a href="#toplista">Toplista</a>
         <a href="#szabalyzat">Szabályzat</a>
       </nav>
-      <a class="btn btn--discord btn--small" href="/discord" rel="noopener">
+      <a class="btn btn--primary btn--sm" href="/discord" rel="noopener">
         <svg class="icon icon--fill"><use href="#i-discord"/></svg>
         Csatlakozom
       </a>
     </div>
+    <span class="topbar__progress" data-progress aria-hidden="true"></span>
   </header>
 
   <main id="top">
-    <section class="hero" aria-labelledby="hero-title" data-hero data-gl-host>
-      <!-- Belépő jelenet: a hivatalos kulcsgrafika (a két karakter együtt), majd a CT balra, a T jobbra szétnyílik, és a háttér
-           tűz/energia jelenetre vált. A „stage” 16:9-es, a kép arányában kitölti a képernyőt. -->
-      <div class="hero__scene" aria-hidden="true">
-        <div class="stage">
-          <img class="stage__plate" src="/img/hero/plate.webp" alt="" width="2000" height="1125" fetchpriority="high">
-        </div>
-
-        <div class="dark" data-dark>
-          <div class="hero__fallback"></div>
-          <div class="layer layer--bg" data-depth="0.1">
-            <canvas class="hero__gl" data-gl="hero" data-gl-delay="1.7"></canvas>
-          </div>
-          <div class="layer layer--city" data-depth="0.18">
-            <img class="hero__skyline" src="/img/budapest.svg" alt="" width="2000" height="520">
-          </div>
-        </div>
-
-        <div class="stage stage--chars">
-          <div class="stage__crack"></div>
-          <div class="char char--t">
-            <img class="char__img" src="/img/hero/t.webp" alt="" width="916" height="1968">
-            <span class="char__eyes char__eyes--t"></span>
-          </div>
-          <div class="char char--ct">
-            <img class="char__img" src="/img/hero/ct.webp" alt="" width="1644" height="1972" fetchpriority="high">
-            <span class="char__eyes char__eyes--ct"></span>
-          </div>
-          <div class="stage__ring"></div>
-        </div>
-
-        <div class="hero__flash"></div>
-        <canvas class="hero__fx" data-fx></canvas>
+    <section class="hero" aria-labelledby="hero-title" data-hero data-wall-host>
+      <div class="hero__wall" aria-hidden="true">
+        <div class="hero__fallback"></div>
+        <canvas class="wall__gl" data-wall></canvas>
+        <canvas class="wall__fx" data-wall-fx></canvas>
         <div class="hero__shade"></div>
       </div>
+      <div class="crosshair" data-crosshair aria-hidden="true"><i></i><i></i><i></i><i></i><u></u></div>
 
-      <div class="hero__content">
-        <h1 class="hero__logo" id="hero-title" data-depth="-0.2" aria-label="Counter-Strike 2 Hungary">
-          <span class="wordmark" aria-hidden="true">
-            <span class="wordmark__title"><span class="wordmark__word">Counter-Strike</span> <span class="wordmark__two">2</span></span>
-            <span class="wordmark__tag">
-              <span class="wordmark__line wordmark__line--l"></span>
-              <span class="wordmark__hun">Hungary</span>
-              <span class="wordmark__line wordmark__line--r"></span>
+      <div class="hero__inner">
+        <div class="hero__copy">
+          <p class="chip"><span class="live-dot"></span>Magyar CS2-közösség a Discordon</p>
+
+          <h1 class="hero__title" id="hero-title" aria-label="Counter-Strike 2 Hungary">
+            <span class="hero__eyebrow" aria-hidden="true">Counter-Strike <b>2</b></span>
+            <span class="hero__big" aria-hidden="true"><span>H</span><span>U</span><span>N</span><span>G</span><span>A</span><span>R</span><span>Y</span></span>
+          </h1>
+
+          <p class="hero__tagline">
+            <span>Itt mindig megvan az ötödik.</span>
+            <svg class="tally" viewBox="0 0 64 30" aria-hidden="true">
+              <path d="M6 3v24"/><path d="M19 3v24"/><path d="M32 3v24"/><path d="M45 3v24"/><path class="tally__five" d="M0 22 58 6"/>
+            </svg>
+          </p>
+
+          <p class="hero__sub">
+            Csapattárs
+            <span class="rotator" data-rotator aria-live="polite">
+              <span class="rotator__word is-active">Premierhez</span>
+              <span class="rotator__word">Faceithez</span>
+              <span class="rotator__word">Szárnysegédhez</span>
+              <span class="rotator__word">Versengőhöz</span>
             </span>
-          </span>
-        </h1>
-        <p class="hero__tagline">Itt mindig megvan <span class="text-fire">az ötödik.</span></p>
-        <p class="hero__sub">
-          Csapattárs
-          <span class="rotator" data-rotator aria-live="polite">
-            <span class="rotator__word is-active">Premierhez</span>
-            <span class="rotator__word">Faceithez</span>
-            <span class="rotator__word">Szárnysegédhez</span>
-            <span class="rotator__word">Versengőhöz</span>
-          </span>
-          percek alatt.
-        </p>
-        <div class="hero__actions">
-          <a class="btn btn--discord btn--big" href="/discord" rel="noopener">
-            <svg class="icon icon--fill"><use href="#i-discord"/></svg>
-            Csatlakozom a szerverhez
-          </a>
-          <a class="btn btn--ghost btn--big" href="#miert">
-            Mit kapok?
-            <svg class="icon"><use href="#i-arrow"/></svg>
-          </a>
+            percek alatt.
+          </p>
+
+          <div class="hero__actions">
+            <a class="btn btn--primary btn--lg" href="/discord" rel="noopener">
+              <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+              Csatlakozom a szerverhez
+            </a>
+            <a class="btn btn--ghost btn--lg" href="#miert">
+              Mit kapok?
+              <svg class="icon"><use href="#i-arrow"/></svg>
+            </a>
+          </div>
         </div>
       </div>
 
-      <div class="stats" aria-label="Élő adatok">
-        <span class="stats__live" data-live hidden><span class="live-dot"></span>Élő</span>
-        <div class="stat">
-          <span class="stat__value" data-stat="members">–</span>
-          <span class="stat__label">tag a szerveren</span>
+      <div class="hud" data-hud>
+        <div class="hud__left">
+          <div class="radar" data-radar aria-hidden="true">
+            <span class="radar__sweep"></span>
+          </div>
+          <div class="hud__stats" aria-label="Élő adatok">
+            <div class="hud__stat">
+              <svg class="icon"><use href="#i-users"/></svg>
+              <b data-stat="members">–</b>
+              <span>tag a szerveren</span>
+            </div>
+            <div class="hud__stat">
+              <svg class="icon"><use href="#i-signal"/></svg>
+              <b data-stat="online">–</b>
+              <span>online most</span>
+            </div>
+            <div class="hud__stat">
+              <svg class="icon"><use href="#i-headphones"/></svg>
+              <b data-stat="voiceNow">–</b>
+              <span>hangcsatornában</span>
+            </div>
+          </div>
         </div>
-        <div class="stat">
-          <span class="stat__value" data-stat="online">–</span>
-          <span class="stat__label">online most</span>
-        </div>
-        <div class="stat">
-          <span class="stat__value" data-stat="voiceNow">–</span>
-          <span class="stat__label">hangcsatornában most</span>
+        <div class="hud__right" data-no-fire>
+          <p class="hud__hint"><span class="hint--mouse">Kattints a falra, és lőj!</span><span class="hint--touch">Koppints a falra, és lőj!</span></p>
+          <div class="ammo" data-ammo>
+            <b data-ammo-mag>30</b><span class="ammo__sep">/</span><span class="ammo__res">∞</span>
+            <em class="ammo__reload">Töltés…</em>
+          </div>
         </div>
       </div>
     </section>
 
-    <div class="ticker" aria-hidden="true">
-      <div class="ticker__band ticker__band--back">
-        <div class="ticker__track" data-ticker>
-          <span>Premier</span><span>Faceit</span><span>Szárnysegéd</span><span>Versengő</span><span>CS2-hírek magyarul</span><span>SZINT-rangok</span><span>Saját hangszobák</span><span>Nyereményjátékok</span>
-        </div>
+    <!-- Két, egymást keresztező szalag: a módok és a szolgáltatások végtelenítve. -->
+    <div class="tape" aria-hidden="true">
+      <div class="tape__band tape__band--a">
+        <div class="tape__track" data-tape><span>Premier</span><span>Faceit</span><span>Szárnysegéd</span><span>Versengő</span><span>CS2-hírek magyarul</span><span>SZINT-rangok</span><span>Saját hangszobák</span><span>Nyereményjátékok</span></div>
       </div>
-      <div class="ticker__band ticker__band--front">
-        <div class="ticker__track" data-ticker>
-          <span>Premier</span><span>Faceit</span><span>Szárnysegéd</span><span>Versengő</span><span>CS2-hírek magyarul</span><span>SZINT-rangok</span><span>Saját hangszobák</span><span>Nyereményjátékok</span>
-        </div>
+      <div class="tape__band tape__band--b">
+        <div class="tape__track" data-tape><span>Itt mindig megvan az ötödik</span><span>Magyar CS2-közösség</span><span>Csapattárs percek alatt</span><span>Védett szerver</span><span>Toplista</span><span>Kredit és bolt</span></div>
       </div>
     </div>
 
     <section class="section" id="miert" aria-labelledby="miert-title">
-      <div class="orb orb--violet"></div>
-      <div class="orb orb--orange"></div>
-      <header class="section__head" data-reveal data-n="01">
-        <p class="kicker">Miért itt?</p>
-        <h2 class="section__title" id="miert-title">Több, mint <span class="text-fire">csapatkeresés</span></h2>
-        <p class="section__sub">Minden, ami egy jó CS2-estéhez kell – egy helyen.</p>
-      </header>
+      <div class="container">
+        <header class="section__head" data-reveal data-n="01">
+          <p class="kicker">Miért itt?</p>
+          <h2 class="section__title" id="miert-title" data-split>Több, mint <span class="text-amber">csapatkeresés</span></h2>
+          <p class="section__sub">Minden, ami egy jó CS2-estéhez kell – egy helyen.</p>
+        </header>
 
-      <div class="bento">
-        <article class="card card--wide" data-reveal data-tilt>
-          <div class="card__body">
-            <span class="card__icon"><svg class="icon"><use href="#i-users"/></svg></span>
-            <h3>Csapat percek alatt</h3>
-            <p>Válaszd ki a módot, add meg, hány ember kell és milyen rang – a bot kiírja, a többiek egy gombbal jelentkeznek. Utána nyiss saját hangszobát a csapatnak.</p>
-          </div>
-          <div class="lfg" aria-hidden="true">
-            <div class="lfg__head"><span class="lfg__mode">Premier</span> csapattárs keresés</div>
-            <dl class="lfg__rows">
-              <div><dt>Még kell</dt><dd>2 játékos</dd></div>
-              <div><dt>Rang</dt><dd>15 000+</dd></div>
-              <div><dt>Megjegyzés</dt><dd>este 8-tól, mikrofon kell</dd></div>
-            </dl>
-            <span class="lfg__btn">Csatlakozom</span>
-          </div>
-        </article>
-        <article class="card" data-reveal data-tilt>
-          <span class="card__icon"><svg class="icon"><use href="#i-trophy"/></svg></span>
-          <h3>Szintek és SZINT-rangok</h3>
-          <p>Minden üzenet és hangban töltött perc XP. Minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.</p>
-        </article>
-        <article class="card" data-reveal data-tilt>
-          <span class="card__icon"><svg class="icon"><use href="#i-newspaper"/></svg></span>
-          <h3>CS2-frissítések magyarul</h3>
-          <p>Új patch jött? Pár percen belül magyarul is olvashatod nálunk.</p>
-        </article>
-        <article class="card" data-reveal data-tilt>
-          <span class="card__icon"><svg class="icon"><use href="#i-coins"/></svg></span>
-          <h3>Kredit, bolt, minijátékok</h3>
-          <p>Napi jutalom, blackjack, nyerőgép, rablás – a krediteket kártyatémákra és boosterekre is elköltheted.</p>
-        </article>
-        <article class="card" data-reveal data-tilt>
-          <span class="card__icon"><svg class="icon"><use href="#i-gift"/></svg></span>
-          <h3>Nyereményjátékok</h3>
-          <p>Rendszeres sorsolások a tagoknak. Egy gombnyomás, és már benne is vagy.</p>
-        </article>
-        <article class="card card--full" data-reveal data-tilt>
-          <span class="card__icon"><svg class="icon"><use href="#i-shield"/></svg></span>
-          <div>
-            <h3>Védett szerver</h3>
-            <p>Adathalász linkek és feltört fiókok ellen automatikus védelem, a háttérben aktív moderátorokkal.</p>
-          </div>
-        </article>
+        <div class="bento">
+          <article class="panel tile tile--lfg" data-reveal data-spot data-scene>
+            <div class="scene scene--lfg" aria-hidden="true">
+              <div class="lfg">
+                <div class="lfg__head"><b>Premier</b><span>csapattárs keresés</span><em>5v5</em></div>
+                <div class="lfg__slots">
+                  <span class="slot is-on"><svg class="slot__ico"><use href="#s-operator"/></svg></span>
+                  <span class="slot is-on"><svg class="slot__ico"><use href="#s-operator"/></svg></span>
+                  <span class="slot slot--a"><svg class="slot__ico"><use href="#s-operator"/></svg></span>
+                  <span class="slot slot--b"><svg class="slot__ico"><use href="#s-operator"/></svg></span>
+                  <span class="slot slot--c"><svg class="slot__ico"><use href="#s-operator"/></svg></span>
+                </div>
+                <dl class="lfg__rows">
+                  <div><dt>Még kell</dt><dd class="need"><span>3 játékos</span><span>2 játékos</span><span>1 játékos</span><span class="need__done">Megvan az ötödik!</span></dd></div>
+                  <div><dt>Rang</dt><dd>15 000+</dd></div>
+                  <div><dt>Megjegyzés</dt><dd>este 8-tól, mikrofon kell</dd></div>
+                </dl>
+                <div class="lfg__foot">
+                  <span class="lfg__btn">Csatlakozom</span>
+                  <span class="lfg__room"><svg class="icon"><use href="#i-headphones"/></svg>Saját hangszoba kész</span>
+                </div>
+              </div>
+            </div>
+            <div class="tile__text">
+              <span class="tile__icon"><svg class="icon"><use href="#i-users"/></svg></span>
+              <h3>Csapat percek alatt</h3>
+              <p>Válaszd ki a módot, add meg, hány ember kell és milyen rang – a bot kiírja, a többiek egy gombbal jelentkeznek. Utána nyiss saját hangszobát a csapatnak.</p>
+            </div>
+          </article>
+
+          <article class="panel tile tile--xp" data-reveal data-spot data-scene>
+            <div class="scene scene--xp" aria-hidden="true">
+              <svg class="xp__ring" viewBox="0 0 120 120">
+                <circle class="xp__track" cx="60" cy="60" r="50"/>
+                <circle class="xp__fill" cx="60" cy="60" r="50" pathLength="100"/>
+              </svg>
+              <div class="xp__num"><small>SZINT</small><b class="xp__a">24</b><b class="xp__b">25</b></div>
+              <span class="xp__chip">Új SZINT-rang</span>
+              <span class="xp__plus xp__plus--1">+ XP</span>
+              <span class="xp__plus xp__plus--2">+ XP</span>
+              <span class="xp__plus xp__plus--3">+ XP</span>
+            </div>
+            <div class="tile__text">
+              <span class="tile__icon"><svg class="icon"><use href="#i-trophy"/></svg></span>
+              <h3>Szintek és SZINT-rangok</h3>
+              <p>Minden üzenet és hangban töltött perc XP. Minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.</p>
+            </div>
+          </article>
+
+          <article class="panel tile tile--patch" data-reveal data-spot data-scene>
+            <div class="scene scene--patch" aria-hidden="true">
+              <div class="patch">
+                <div class="patch__bar"><b>CS2</b><span>frissítés</span><em>példa</em></div>
+                <p class="patch__en">Fixed an issue where grenade trajectories could render incorrectly.</p>
+                <p class="patch__hu"><span>Javítva: a gránátok röppályája néha rosszul jelent meg.</span></p>
+                <div class="patch__stamp"><svg class="icon"><use href="#i-check"/></svg>Magyarul, pár percen belül</div>
+              </div>
+            </div>
+            <div class="tile__text">
+              <span class="tile__icon"><svg class="icon"><use href="#i-newspaper"/></svg></span>
+              <h3>CS2-frissítések magyarul</h3>
+              <p>Új patch jött? Pár percen belül magyarul is olvashatod nálunk.</p>
+            </div>
+          </article>
+
+          <article class="panel tile tile--coins" data-reveal data-spot data-scene>
+            <div class="scene scene--coins" aria-hidden="true">
+              <div class="reels">
+                <span class="reel"><b class="strip"><i>2</i><i>9</i><i>4</i><i>7</i><i>2</i></b></span>
+                <span class="reel"><b class="strip"><i>5</i><i>1</i><i>8</i><i>7</i><i>5</i></b></span>
+                <span class="reel"><b class="strip"><i>3</i><i>6</i><i>0</i><i>7</i><i>3</i></b></span>
+              </div>
+              <div class="wallet"><span class="coin"></span><b data-loop-count="1250">1 250</b><small>kredit</small></div>
+            </div>
+            <div class="tile__text">
+              <span class="tile__icon"><svg class="icon"><use href="#i-coins"/></svg></span>
+              <h3>Kredit, bolt, minijátékok</h3>
+              <p>Napi jutalom, blackjack, nyerőgép, rablás – a krediteket kártyatémákra és boosterekre is elköltheted.</p>
+            </div>
+          </article>
+
+          <article class="panel tile tile--gift" data-reveal data-spot data-scene>
+            <div class="scene scene--gift" aria-hidden="true">
+              <svg class="gift" viewBox="0 0 120 110">
+                <g class="gift__lid"><rect x="14" y="30" width="92" height="22" rx="3"/><rect x="54" y="30" width="12" height="22" class="gift__ribbon"/><path d="M60 30c-6-14-26-18-26-6 0 8 14 7 26 6zM60 30c6-14 26-18 26-6 0 8-14 7-26 6z" class="gift__bow"/></g>
+                <rect class="gift__box" x="20" y="52" width="80" height="50" rx="3"/><rect x="54" y="52" width="12" height="50" class="gift__ribbon"/>
+              </svg>
+              <i class="conf c1"></i><i class="conf c2"></i><i class="conf c3"></i><i class="conf c4"></i><i class="conf c5"></i><i class="conf c6"></i><i class="conf c7"></i><i class="conf c8"></i><i class="conf c9"></i><i class="conf c10"></i>
+              <span class="gift__ticket">Nyertes: sorsolva ✓</span>
+            </div>
+            <div class="tile__text">
+              <span class="tile__icon"><svg class="icon"><use href="#i-gift"/></svg></span>
+              <h3>Nyereményjátékok</h3>
+              <p>Rendszeres sorsolások a tagoknak. Egy gombnyomás, és már benne is vagy.</p>
+            </div>
+          </article>
+
+          <article class="panel tile tile--shield" data-reveal data-spot data-scene>
+            <div class="scene scene--shield" aria-hidden="true">
+              <div class="msg">
+                <span class="msg__av"></span>
+                <div class="msg__body"><b>ingyen-nitro</b><p>Szia! Vedd át az ajándékot:</p><u>disc0rd-gift.xyz/claim</u></div>
+                <span class="msg__scan"></span>
+              </div>
+              <div class="stamp"><svg class="icon"><use href="#i-shield"/></svg>Blokkolva</div>
+            </div>
+            <div class="tile__text">
+              <span class="tile__icon"><svg class="icon"><use href="#i-shield"/></svg></span>
+              <h3>Védett szerver</h3>
+              <p>Adathalász linkek és feltört fiókok ellen automatikus védelem, a háttérben aktív moderátorokkal.</p>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 
-    <section class="section" id="modok" aria-labelledby="modok-title">
-      <div class="orb orb--orange"></div>
-      <header class="section__head" data-reveal data-n="02">
-        <p class="kicker">Módok</p>
-        <h2 class="section__title" id="modok-title">Bármelyik módhoz <span class="text-energy">találsz társat</span></h2>
-        <p class="section__sub">Válaszd ki, mire van kedved: a bot kiírja a keresést, a többiek egy gombbal jelentkeznek.</p>
-      </header>
-      <div class="modes" data-modes data-reveal>
-        <article class="mode is-active" tabindex="0" data-hue="fire">
-          <span class="mode__index">01</span>
-          <span class="mode__tag" aria-hidden="true">5v5</span>
-          <h3 class="mode__name">Premier</h3>
-          <div class="mode__more">
-            <p>Rangsorolt 5v5 meccsek saját CS Ratinggel. Keress olyan társakat, akiknek hasonló a szintjük, és mássatok fel együtt.</p>
-            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+    <section class="section section--modes" id="modok" aria-labelledby="modok-title" data-modes-section>
+      <div class="container">
+        <header class="section__head" data-reveal data-n="02">
+          <p class="kicker">Módok</p>
+          <h2 class="section__title" id="modok-title" data-split>Bármelyik módhoz <span class="text-blue">találsz társat</span></h2>
+          <p class="section__sub">Válaszd ki, mire van kedved: a bot kiírja a keresést, a többiek egy gombbal jelentkeznek.</p>
+        </header>
+
+        <div class="modes" data-modes data-reveal>
+          <div class="modes__list" role="tablist" aria-label="Játékmódok">
+            <button class="mode-tab is-active" type="button" role="tab" id="tab-premier" aria-selected="true" aria-controls="mode-premier" data-mode="premier">
+              <span class="mode-tab__n">01</span><span class="mode-tab__name">Premier</span><span class="mode-tab__tag">5v5</span><span class="mode-tab__bar"></span>
+            </button>
+            <button class="mode-tab" type="button" role="tab" id="tab-faceit" aria-selected="false" aria-controls="mode-faceit" tabindex="-1" data-mode="faceit">
+              <span class="mode-tab__n">02</span><span class="mode-tab__name">Faceit</span><span class="mode-tab__tag">5v5</span><span class="mode-tab__bar"></span>
+            </button>
+            <button class="mode-tab" type="button" role="tab" id="tab-wingman" aria-selected="false" aria-controls="mode-wingman" tabindex="-1" data-mode="wingman">
+              <span class="mode-tab__n">03</span><span class="mode-tab__name">Szárnysegéd</span><span class="mode-tab__tag">2v2</span><span class="mode-tab__bar"></span>
+            </button>
+            <button class="mode-tab" type="button" role="tab" id="tab-comp" aria-selected="false" aria-controls="mode-comp" tabindex="-1" data-mode="comp">
+              <span class="mode-tab__n">04</span><span class="mode-tab__name">Versengő</span><span class="mode-tab__tag">5v5</span><span class="mode-tab__bar"></span>
+            </button>
           </div>
-        </article>
-        <article class="mode" tabindex="0" data-hue="violet">
-          <span class="mode__index">02</span>
-          <span class="mode__tag" aria-hidden="true">5v5</span>
-          <h3 class="mode__name">Faceit</h3>
-          <div class="mode__more">
-            <p>Külön platform, saját szintekkel és komolyabb, kiegyenlítettebb meccsekkel. Itt is megvan az ötödik.</p>
-            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+
+          <div class="modes__stage panel">
+            <article class="mode-panel is-active" role="tabpanel" id="mode-premier" aria-labelledby="tab-premier" data-mode="premier">
+              <div class="mode-panel__art" aria-hidden="true">
+                <span class="mode-panel__big">5v5</span>
+                <div class="rating" data-rating>
+                  <span class="rating__label">CS Rating</span>
+                  <span class="rating__chip"><b data-rating-value>15 420</b></span>
+                  <span class="rating__tiers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                </div>
+              </div>
+              <div class="mode-panel__body">
+                <h3>Premier</h3>
+                <p>Rangsorolt 5v5 meccsek saját CS Ratinggel. Keress olyan társakat, akiknek hasonló a szintjük, és mássatok fel együtt.</p>
+                <a class="btn btn--primary" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+              </div>
+            </article>
+
+            <article class="mode-panel" role="tabpanel" id="mode-faceit" aria-labelledby="tab-faceit" data-mode="faceit" hidden>
+              <div class="mode-panel__art" aria-hidden="true">
+                <span class="mode-panel__big">5v5</span>
+                <div class="fl" data-faceit>
+                  <svg class="fl__ring" viewBox="0 0 120 120"><circle class="fl__track" cx="60" cy="60" r="52"/><circle class="fl__fill" cx="60" cy="60" r="52" pathLength="100"/></svg>
+                  <b class="fl__lvl" data-faceit-level>7</b>
+                  <span class="fl__elo"><i data-faceit-elo>1 640</i> ELO</span>
+                </div>
+              </div>
+              <div class="mode-panel__body">
+                <h3>Faceit</h3>
+                <p>Külön platform, saját szintekkel és komolyabb, kiegyenlítettebb meccsekkel. Itt is megvan az ötödik.</p>
+                <a class="btn btn--primary" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+              </div>
+            </article>
+
+            <article class="mode-panel" role="tabpanel" id="mode-wingman" aria-labelledby="tab-wingman" data-mode="wingman" hidden>
+              <div class="mode-panel__art" aria-hidden="true">
+                <span class="mode-panel__big">2v2</span>
+                <div class="wm">
+                  <svg class="wm__svg" viewBox="0 0 200 120">
+                    <circle class="wm__site" cx="168" cy="28" r="15"><animate attributeName="r" values="13;19;13" dur="2.4s" repeatCount="indefinite"/></circle>
+                    <text class="wm__a" x="168" y="33">A</text>
+                    <path id="wm-p1" class="wm__path" d="M18 100C58 100 68 52 108 50S154 36 158 32"/>
+                    <path id="wm-p2" class="wm__path wm__path--b" d="M30 108C70 110 98 92 122 74S150 44 158 34"/>
+                    <circle r="5.5" fill="#ffb41f"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#wm-p1"/></animateMotion></circle>
+                    <circle r="5.5" fill="#4cb8ff"><animateMotion dur="5s" begin="0.5s" repeatCount="indefinite"><mpath href="#wm-p2"/></animateMotion></circle>
+                  </svg>
+                </div>
+              </div>
+              <div class="mode-panel__body">
+                <h3>Szárnysegéd</h3>
+                <p>Kettesben játszod: neked csak egyetlen társ kell, és percek alatt meg is van. Gyors meccsek, nagy tét.</p>
+                <a class="btn btn--primary" href="/discord" rel="noopener">Társat keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+              </div>
+            </article>
+
+            <article class="mode-panel" role="tabpanel" id="mode-comp" aria-labelledby="tab-comp" data-mode="comp" hidden>
+              <div class="mode-panel__art" aria-hidden="true">
+                <span class="mode-panel__big">5v5</span>
+                <ol class="ladder">
+                  <li><i></i>Silver</li>
+                  <li><i></i>Gold Nova</li>
+                  <li><i></i>Master Guardian</li>
+                  <li><i></i>Legendary Eagle</li>
+                  <li><i></i>Supreme</li>
+                  <li><i></i>Global Elite</li>
+                </ol>
+              </div>
+              <div class="mode-panel__body">
+                <h3>Versengő</h3>
+                <p>A klasszikus 5v5 rangokkal. Szólj, milyen rangon vagy, és a bot összehozza a csapatot.</p>
+                <a class="btn btn--primary" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
+              </div>
+            </article>
           </div>
-        </article>
-        <article class="mode" tabindex="0" data-hue="ice">
-          <span class="mode__index">03</span>
-          <span class="mode__tag" aria-hidden="true">2v2</span>
-          <h3 class="mode__name">Szárnysegéd</h3>
-          <div class="mode__more">
-            <p>Kettesben játszod: neked csak egyetlen társ kell, és percek alatt meg is van. Gyors meccsek, nagy tét.</p>
-            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Társat keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
-          </div>
-        </article>
-        <article class="mode" tabindex="0" data-hue="gold">
-          <span class="mode__index">04</span>
-          <span class="mode__tag" aria-hidden="true">5v5</span>
-          <h3 class="mode__name">Versengő</h3>
-          <div class="mode__more">
-            <p>A klasszikus 5v5 rangokkal. Szólj, milyen rangon vagy, és a bot összehozza a csapatot.</p>
-            <a class="btn btn--light btn--small" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
-          </div>
-        </article>
+        </div>
       </div>
     </section>
 
     <section class="milestone" aria-labelledby="milestone-title" data-milestone hidden>
-      <div class="milestone__inner" data-reveal>
-        <p class="kicker kicker--light">Úton <span data-target-phrase>a 6 000</span> felé</p>
-        <h2 class="milestone__title" id="milestone-title">Még <span data-milestone-missing>–</span> tag</h2>
-        <p class="milestone__sub">…és meglesz <span data-target-phrase>a 6 000</span>. Hozd a haverokat is!</p>
-        <div class="milestone__bar" role="progressbar" aria-label="Haladás a következő mérföldkő felé" aria-valuemin="0" aria-valuemax="100" data-milestone-bar>
-          <span data-milestone-fill></span>
+      <div class="container milestone__inner" data-reveal>
+        <div class="milestone__txt">
+          <p class="kicker">Úton <span data-target-phrase>a 6 000</span> felé</p>
+          <h2 class="milestone__title" id="milestone-title">Még <b data-milestone-missing>–</b> tag</h2>
+          <p class="milestone__sub">…és meglesz <span data-target-phrase>a 6 000</span>. Hozd a haverokat is!</p>
+          <div class="invite">
+            <code class="invite__link">cs2hun.hu/discord</code>
+            <button class="btn btn--ghost btn--sm" type="button" data-copy="https://cs2hun.hu/discord">
+              <svg class="icon" data-copy-icon><use href="#i-copy"/></svg>
+              <span data-copy-label>Link másolása</span>
+            </button>
+          </div>
         </div>
-        <div class="invite">
-          <code class="invite__link">cs2hun.hu/discord</code>
-          <button class="btn btn--light btn--small" type="button" data-copy="https://cs2hun.hu/discord">
-            <svg class="icon" data-copy-icon><use href="#i-copy"/></svg>
-            <span data-copy-label>Link másolása</span>
-          </button>
+        <div class="milestone__meter">
+          <div class="segbar" role="progressbar" aria-label="Haladás a következő mérföldkő felé" aria-valuemin="0" aria-valuemax="100" data-milestone-bar></div>
+          <div class="segbar__legend"><span data-milestone-now>–</span><span data-milestone-percent>0%</span><span data-milestone-goal>–</span></div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="toplista" aria-labelledby="toplista-title">
-      <div class="orb orb--blue"></div>
-      <header class="section__head" data-reveal data-n="03">
-        <p class="kicker">Toplista</p>
-        <h2 class="section__title" id="toplista-title">A szerver <span class="text-energy">legaktívabbjai</span></h2>
-        <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve. Lépj szintet, és kerülj fel te is!</p>
-      </header>
-      <div class="board" data-board>
-        <p class="board__empty" data-board-empty>A toplista hamarosan megjelenik.</p>
-      </div>
-      <p class="board__note">Nem szeretnél szerepelni a weboldalon? Szólj egy ticketben a Discordon.</p>
-    </section>
+    <section class="section section--board" id="toplista" aria-labelledby="toplista-title">
+      <div class="container">
+        <header class="section__head" data-reveal data-n="03">
+          <p class="kicker">Toplista</p>
+          <h2 class="section__title" id="toplista-title" data-split>A szerver <span class="text-amber">legaktívabbjai</span></h2>
+          <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve. Lépj szintet, és kerülj fel te is!</p>
+        </header>
 
-    <section class="section" id="szabalyzat" aria-labelledby="szabalyzat-title">
-      <div class="orb orb--pink"></div>
-      <header class="section__head" data-reveal data-n="04">
-        <p class="kicker">Szabályzat</p>
-        <h2 class="section__title" id="szabalyzat-title">Fair play, <span class="text-fire">mindenhol.</span></h2>
-        <p class="section__sub">Röviden: ne csalj, ne spamelj, tiszteld a többieket. A teljes szabályzat:</p>
-      </header>
-      <div class="rules" data-reveal>
-        <details class="rules__group" open>
-          <summary>Általános szabályzat <svg class="icon"><use href="#i-chevron"/></svg></summary>
-          <ol>
-            <li>Tilos bármilyen csalás használata vagy annak népszerűsítése (wallhack, aim, script).</li>
-            <li>Tilos több fiók (multiaccount) használata a szerveren való jelenlét növelésére.</li>
-            <li>Tilos politikai, etnikai, pornográf vagy erősen zavaró tartalmak megosztása.</li>
-            <li>Tilos mindenféle diszkrimináció: nyelvi, nemi, vallási vagy etnikai alapon.</li>
-            <li>Tilos a durva, obszcén, trágár vagy gyűlöletkeltő kifejezések használata.</li>
-            <li>Tilos más felhasználók privát adatainak közzététele vagy felhasználása.</li>
-            <li>Törekedj arra, hogy a tartalmakat mindig a megfelelő csatornába küldd.</li>
-            <li>Tilos a hirdetés vagy bármilyen promóció, privát üzenet formájában is.</li>
-            <li>Tilos a floodolás, spamelés, túlzott tagek vagy emotek használata.</li>
-            <li>Tilos a provokáció, személyeskedés, viták mesterséges szítása.</li>
-            <li>Tilos másokat privátban zaklatni, kéretlen tartalmat küldeni.</li>
-            <li>Tilos az adminok félrevezetése, provokálása vagy lejáratása.</li>
-            <li>Tilos visszaélni bármilyen ranggal vagy jogosultsággal.</li>
-          </ol>
-        </details>
-        <details class="rules__group">
-          <summary>Hangszobákra vonatkozó szabályok <svg class="icon"><use href="#i-chevron"/></svg></summary>
-          <ol>
-            <li>Zenelejátszók (bot vagy Spotify) használata csak megbeszélés alapján történhet.</li>
-            <li>Soundboard használata csak akkor megengedett, ha az másokat nem zavar.</li>
-            <li>Tilos a hangtorzítók vagy más zavaró külső programok használata.</li>
-            <li>Tilos a hangcsatornákból való szándékos ki-be lépegetés.</li>
-            <li>Ne tartózkodj aktív hangcsatornában, ha nem vagy jelen.</li>
-          </ol>
-        </details>
-        <p class="rules__terms">A szabályzat ismeretének hiánya nem mentesít a következmények alól. Tartsd be a <a href="https://discord.com/terms" rel="noopener" target="_blank">Discord</a> és a <a href="https://store.steampowered.com/online_conduct/" rel="noopener" target="_blank">Steam</a> feltételeit is.</p>
+        <div class="board panel" data-board data-reveal>
+          <div class="board__head" aria-hidden="true">
+            <span>Hely</span><span>Játékos</span><span class="c-msg">Üzenet</span><span class="c-voice">Hang</span><span class="c-level">Szint</span>
+          </div>
+          <div class="board__rows" data-board-rows>
+            <p class="board__empty" data-board-empty>A toplista hamarosan megjelenik.</p>
+          </div>
+        </div>
+        <p class="board__note">Nem szeretnél szerepelni a weboldalon? Szólj egy ticketben a Discordon.</p>
       </div>
     </section>
 
-    <section class="finale" aria-labelledby="finale-title" data-gl-host>
-      <div class="finale__art" aria-hidden="true">
-        <canvas class="finale__gl" data-gl="finale"></canvas>
+    <section class="section section--rules" id="szabalyzat" aria-labelledby="szabalyzat-title">
+      <div class="container rules-wrap">
+        <header class="section__head" data-reveal data-n="04">
+          <p class="kicker">Szabályzat</p>
+          <h2 class="section__title" id="szabalyzat-title" data-split>Fair play, <span class="text-amber">mindenhol.</span></h2>
+          <p class="section__sub">Röviden: ne csalj, ne spamelj, tiszteld a többieket. A teljes szabályzat:</p>
+        </header>
+        <div class="rules" data-reveal>
+          <details class="rules__group panel" open>
+            <summary>Általános szabályzat <svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <ol>
+              <li>Tilos bármilyen csalás használata vagy annak népszerűsítése (wallhack, aim, script).</li>
+              <li>Tilos több fiók (multiaccount) használata a szerveren való jelenlét növelésére.</li>
+              <li>Tilos politikai, etnikai, pornográf vagy erősen zavaró tartalmak megosztása.</li>
+              <li>Tilos mindenféle diszkrimináció: nyelvi, nemi, vallási vagy etnikai alapon.</li>
+              <li>Tilos a durva, obszcén, trágár vagy gyűlöletkeltő kifejezések használata.</li>
+              <li>Tilos más felhasználók privát adatainak közzététele vagy felhasználása.</li>
+              <li>Törekedj arra, hogy a tartalmakat mindig a megfelelő csatornába küldd.</li>
+              <li>Tilos a hirdetés vagy bármilyen promóció, privát üzenet formájában is.</li>
+              <li>Tilos a floodolás, spamelés, túlzott tagek vagy emotek használata.</li>
+              <li>Tilos a provokáció, személyeskedés, viták mesterséges szítása.</li>
+              <li>Tilos másokat privátban zaklatni, kéretlen tartalmat küldeni.</li>
+              <li>Tilos az adminok félrevezetése, provokálása vagy lejáratása.</li>
+              <li>Tilos visszaélni bármilyen ranggal vagy jogosultsággal.</li>
+            </ol>
+          </details>
+          <details class="rules__group panel">
+            <summary>Hangszobákra vonatkozó szabályok <svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <ol>
+              <li>Zenelejátszók (bot vagy Spotify) használata csak megbeszélés alapján történhet.</li>
+              <li>Soundboard használata csak akkor megengedett, ha az másokat nem zavar.</li>
+              <li>Tilos a hangtorzítók vagy más zavaró külső programok használata.</li>
+              <li>Tilos a hangcsatornákból való szándékos ki-be lépegetés.</li>
+              <li>Ne tartózkodj aktív hangcsatornában, ha nem vagy jelen.</li>
+            </ol>
+          </details>
+          <p class="rules__terms">A szabályzat ismeretének hiánya nem mentesít a következmények alól. Tartsd be a <a href="https://discord.com/terms" rel="noopener" target="_blank">Discord</a> és a <a href="https://store.steampowered.com/online_conduct/" rel="noopener" target="_blank">Steam</a> feltételeit is.</p>
+        </div>
       </div>
-      <div class="finale__content" data-reveal>
-        <h2 class="finale__title" id="finale-title">Már csak <span class="text-fire">te hiányzol.</span></h2>
-        <p class="finale__sub">Lépj be, és még ma megvan a csapatod.</p>
-        <a class="btn btn--discord btn--big" href="/discord" rel="noopener">
-          <svg class="icon icon--fill"><use href="#i-discord"/></svg>
-          Csatlakozom a szerverhez
-        </a>
+    </section>
+
+    <section class="finale" aria-labelledby="finale-title" data-finale>
+      <canvas class="finale__confetti" data-confetti aria-hidden="true"></canvas>
+      <div class="container finale__inner">
+        <p class="kicker kicker--center">Itt mindig megvan az ötödik</p>
+        <h2 class="finale__title" id="finale-title" data-reveal>Már csak <span class="text-amber">te hiányzol.</span></h2>
+        <div class="team" data-reveal>
+          <span class="member" aria-hidden="true"><svg><use href="#s-operator"/></svg><em>#1</em></span>
+          <span class="member" aria-hidden="true"><svg><use href="#s-operator"/></svg><em>#2</em></span>
+          <span class="member" aria-hidden="true"><svg><use href="#s-operator"/></svg><em>#3</em></span>
+          <span class="member" aria-hidden="true"><svg><use href="#s-operator"/></svg><em>#4</em></span>
+          <span class="you-wrap">
+            <a class="member member--you" href="/discord" rel="noopener" aria-label="Te leszel az ötödik – csatlakozom a szerverhez" data-join>
+              <svg class="member__ghost"><use href="#s-operator"/></svg>
+              <svg class="member__join icon icon--fill"><use href="#i-discord"/></svg>
+              <em>Te</em>
+            </a>
+          </span>
+        </div>
+        <p class="finale__sub" data-reveal>Lépj be, és még ma megvan a csapatod.</p>
+        <div data-reveal>
+          <a class="btn btn--primary btn--xl" href="/discord" rel="noopener">
+            <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+            Csatlakozom a szerverhez
+          </a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <nav class="footer__links" aria-label="Lábléc">
-      <a href="/discord" rel="noopener">Discord</a>
-      <a href="#modok">Módok</a>
-      <a href="#toplista">Toplista</a>
-      <a href="#szabalyzat">Szabályzat</a>
-    </nav>
-    <p>Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
+    <div class="container footer__inner">
+      <a class="brand" href="#top" aria-label="Vissza az oldal tetejére">
+        <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
+        <span class="brand__name">CS2 <b>Hungary</b></span>
+      </a>
+      <nav class="footer__links" aria-label="Lábléc">
+        <a href="/discord" rel="noopener">Discord</a>
+        <a href="#modok">Módok</a>
+        <a href="#toplista">Toplista</a>
+        <a href="#szabalyzat">Szabályzat</a>
+      </nav>
+      <button class="motion-toggle" type="button" data-motion-toggle aria-pressed="false">
+        <span data-motion-label>Animációk kikapcsolása</span>
+      </button>
+    </div>
+    <p class="footer__legal container">Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
   </footer>
-
-  <button class="motion-toggle" type="button" data-motion-toggle hidden title="A rendszered csökkentett mozgást kér: a rázkódás és a felvillanások ki vannak kapcsolva. Ezzel az összes animációt le lehet állítani.">
-    <span data-motion-label>Animációk kikapcsolása</span>
-  </button>
 </body>
 </html>
