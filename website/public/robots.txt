@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://cs2hun.pages.dev/sitemap.xml
+Sitemap: https://cs2hun.hu/sitemap.xml
