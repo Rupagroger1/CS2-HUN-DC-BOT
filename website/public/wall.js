@@ -257,18 +257,18 @@
       float shiny = 0.22 + 0.9 * pt.a;
 
       // --- fények ---
-      vec3 col = alb * uAmb * vec3(0.060, 0.074, 0.105) * (0.65 + 0.7 * (1.0 - su.y));
+      vec3 col = alb * uAmb * vec3(0.078, 0.094, 0.128) * (0.65 + 0.7 * (1.0 - su.y));
       vec3 spec = vec3(0.0);
 
       // zseblámpa
       vec3 Lv = vec3(uLight - p, 205.0);
       float d = length(Lv);
       vec3 Ld = Lv / d;
-      float att = 1.0 / (1.0 + d * d / (440.0 * 440.0));
-      att *= att * 1.35;
+      float att = 1.0 / (1.0 + d * d / (500.0 * 500.0));
+      att *= att * 1.4;
       float diff = max(dot(N, Ld), 0.0);
       vec3 lc = vec3(1.0, 0.93, 0.80);
-      col += alb * lc * diff * att * uLightOn * 2.6;
+      col += alb * lc * diff * att * uLightOn * 3.1;
       float sp = pow(max(dot(N, normalize(Ld + vec3(0.0, 0.0, 1.0))), 0.0), 36.0);
       spec += lc * sp * att * uLightOn * shiny * 0.9;
 
