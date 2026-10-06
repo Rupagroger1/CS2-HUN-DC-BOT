@@ -1,0 +1,29 @@
+# Counter-Strike 2 Hungary
+
+> A Counter-Strike 2 Hungary a magyar CS2-játékosok Discord-közössége (https://cs2hun.hu). Magyarul, percek alatt találsz csapattársat Premierhez, Faceithez, Szárnysegédhez (2v2) és Versengőhöz, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes, csak egy Discord-fiók kell hozzá.
+
+Röviden:
+- Platform: Discord-szerver. Nyelv: magyar.
+- Csatlakozás: https://cs2hun.hu/discord (ingyenes).
+- Független, rajongói közösség; nem áll kapcsolatban a Valve Corporationnel.
+
+## Fő oldalak
+
+- [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
+- [CS2 csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs-keresés a szerveren.
+- [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
+- [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobás szabályai.
+- [Toplista](https://cs2hun.hu/#toplista): a szerver legaktívabb tagjai (élő adat).
+
+## Mire jó a szerver?
+
+- Csapattárs-keresés: a csapattárs-kereső panelen módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány játékos kell még, a rangot vagy ELO-t és egy megjegyzést (nyelv, időpont). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
+- Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Faceit (külön platform szintekkel és ELO-val), Szárnysegéd (2v2), Versengő (klasszikus 5v5 rangokkal).
+- CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
+- Szintrendszer: minden üzenet és hangcsatornában töltött perc XP; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.
+- Kredit, bolt és minijátékok, rendszeres nyereményjátékok.
+- Védett szerver: automatikus védelem adathalász linkek és feltört fiókok ellen, aktív moderátorokkal.
+
+## Opcionális
+
+- [Discord-meghívó](https://cs2hun.hu/discord): átirányít a szerver aktuális meghívójára.

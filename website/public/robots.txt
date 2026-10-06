@@ -1,4 +1,22 @@
+# Counter-Strike 2 Hungary – a keresők és az AI-asszisztensek szívesen látottak.
 User-agent: *
+Allow: /
+Disallow: /api/
+
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: Google-Extended
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
 Allow: /
 Disallow: /api/
 

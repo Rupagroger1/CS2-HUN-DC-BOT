@@ -2220,6 +2220,347 @@
   border-color: var(--amber);
 }
 
+/* ---------------------------------------------------------------------------------------------------
+   Rólunk, GYIK, szöveges link
+   --------------------------------------------------------------------------------------------------- */
+
+.textlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 3px;
+  font: 600 17px/1.3 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+  border-bottom: 1px solid rgba(255, 180, 31, 0.35);
+  transition: gap 0.3s var(--ease), border-color 0.3s, color 0.3s;
+}
+
+.textlink:hover {
+  gap: 16px;
+  color: #ffd25a;
+  border-color: var(--amber);
+}
+
+.textlink .icon {
+  width: 1em;
+  height: 1em;
+}
+
+.section--about {
+  padding-bottom: clamp(24px, 4vw, 56px);
+}
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 80px);
+  align-items: center;
+}
+
+.about__lead {
+  max-width: 60ch;
+  margin: clamp(16px, 2vw, 26px) 0 0;
+  color: #d3dae6;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.65;
+}
+
+.about__more {
+  margin: 24px 0 0;
+}
+
+.about__facts {
+  margin: 0;
+  padding: 6px 0;
+}
+
+.about__facts > div {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 26px;
+  border-top: 1px solid var(--line);
+}
+
+.about__facts > div:first-child {
+  border-top: 0;
+}
+
+.about__facts dt {
+  font: 600 14px/1.7 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.about__facts dd {
+  margin: 0;
+  color: #dfe5f0;
+}
+
+.modes__guide {
+  margin: 28px 0 0;
+}
+
+.faq {
+  display: grid;
+  gap: 12px;
+}
+
+.faq__item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 26px;
+  font: 900 clamp(20px, 1.8vw, 26px)/1.1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq__item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq__item > summary .icon {
+  flex: none;
+  color: var(--amber);
+  transition: transform 0.35s var(--ease);
+}
+
+.faq__item[open] > summary .icon {
+  transform: rotate(180deg);
+}
+
+.faq__item > p {
+  margin: 0;
+  padding: 0 26px 22px;
+  color: #c4cddb;
+  animation: rules-open 0.5s var(--ease);
+}
+
+.faq__item > p .textlink {
+  margin-left: 6px;
+  font-size: 15px;
+}
+
+.faq__item > summary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -6px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Útmutató-oldal (csapattars-keresese)
+   --------------------------------------------------------------------------------------------------- */
+
+.doc {
+  padding: calc(var(--nav-h) + clamp(36px, 6vw, 90px)) 0 clamp(70px, 9vw, 130px);
+  background: radial-gradient(ellipse 60% 40% at 80% 0%, rgba(255, 180, 31, 0.08), transparent 70%);
+}
+
+.doc__inner {
+  max-width: calc(940px + var(--gutter) * 2);
+}
+
+.doc__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 22px;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.doc__crumbs a {
+  color: var(--mute);
+  transition: color 0.25s;
+}
+
+.doc__crumbs a:hover {
+  color: var(--amber);
+}
+
+.doc h1 {
+  margin: 0;
+  font: 900 clamp(42px, 6.4vw, 92px)/0.94 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, #fff 0%, #ffe9b8 55%, #ffb41f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.doc__lead {
+  max-width: 64ch;
+  margin: 24px 0 0;
+  color: #d3dae6;
+  font-size: clamp(17px, 1.6vw, 21px);
+  line-height: 1.65;
+}
+
+.doc h2 {
+  margin: clamp(44px, 6vw, 72px) 0 14px;
+  font: 900 clamp(28px, 3.4vw, 46px)/1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.doc p,
+.doc li {
+  color: #c4cddb;
+}
+
+.doc__table-wrap {
+  margin: 22px 0 0;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.doc table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+}
+
+.doc th,
+.doc td {
+  padding: 16px 20px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.doc tr:last-child > th,
+.doc tr:last-child > td {
+  border-bottom: 0;
+}
+
+.doc thead th {
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.doc tbody th {
+  white-space: nowrap;
+  font: 900 24px/1.1 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.doc td:nth-child(2) {
+  font: 600 18px/1.4 var(--display);
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  white-space: nowrap;
+}
+
+.doc .steps {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.doc .steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.doc .steps li::before {
+  content: counter(step, decimal-leading-zero);
+  font: 900 32px/1 var(--display);
+  color: var(--amber);
+}
+
+.doc .steps strong {
+  color: #fff;
+}
+
+.doc .tips {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc .tips li {
+  position: relative;
+  padding-left: 30px;
+}
+
+.doc .tips li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0.62em;
+  width: 8px;
+  height: 8px;
+  background: var(--amber);
+  transform: rotate(45deg);
+}
+
+.doc .tips strong {
+  color: #fff;
+}
+
+.doc .steps .textlink {
+  text-transform: none;
+  letter-spacing: 0.03em;
+}
+
+.doc__more {
+  margin: clamp(36px, 5vw, 56px) 0 0;
+}
+
+.doc__more .textlink {
+  font-size: 16px;
+}
+
+.doc__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  margin-top: clamp(36px, 5vw, 56px);
+  padding: clamp(24px, 3vw, 36px);
+}
+
+.doc__cta div {
+  display: grid;
+  gap: 4px;
+}
+
+.doc__cta strong {
+  font: 900 clamp(26px, 2.8vw, 36px)/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.doc__cta span {
+  color: var(--mute);
+}
+
 /* 404 */
 .notfound {
   position: relative;
@@ -2271,6 +2612,7 @@
   .tile--coins,
   .tile--gift { grid-column: span 6; }
   .tile--gift { grid-column: span 12; }
+  .about { grid-template-columns: 1fr; }
   .modes { grid-template-columns: 1fr; }
   .modes__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mode-tab {
@@ -2291,6 +2633,23 @@
     padding: 0 18px;
     font-size: 21px;
   }
+
+  .doc table { min-width: 0; }
+  .doc thead { position: absolute; left: -9999px; }
+  .doc tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .doc tbody tr:last-child { border-bottom: 0; }
+  .doc tbody th,
+  .doc tbody td { padding: 0; border: 0; }
+  .doc tbody td:last-child { grid-column: 1 / -1; }
+  .about__facts > div { grid-template-columns: 1fr; gap: 4px; padding: 14px 20px; }
+  .doc__cta .btn { width: 100%; }
+  .doc .steps li { grid-template-columns: 44px minmax(0, 1fr); padding: 16px; }
 
   .tile--patch,
   .tile--coins { grid-column: span 12; }
