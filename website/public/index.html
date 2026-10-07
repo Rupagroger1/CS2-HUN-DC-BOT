@@ -145,6 +145,7 @@
   <script src="/wall.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- Ikonok egy helyen (Lucide, ISC licenc; Discord-logó: Simple Icons, CC0). -->
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></symbol>
@@ -173,7 +174,7 @@
 
   <header class="topbar" data-topbar>
     <div class="topbar__inner">
-      <a class="brand" href="/" aria-label="Counter-Strike 2 Hungary – az oldal teteje">
+      <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
         <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
         <span class="brand__name">CS2 <b>Hungary</b></span>
       </a>
@@ -205,7 +206,8 @@
 
       <div class="hero__inner">
         <div class="hero__copy">
-          <h1 class="hero__title" id="hero-title" aria-label="Counter-Strike 2 Hungary">
+          <h1 class="hero__title" id="hero-title">
+            <span class="sr-only">Counter-Strike 2 Hungary</span>
             <span class="hero__eyebrow" aria-hidden="true">Counter-Strike <b>2</b></span>
             <span class="hero__big" aria-hidden="true"><span>H</span><span>U</span><span>N</span><span>G</span><span>A</span><span>R</span><span>Y</span></span>
           </h1>
@@ -219,7 +221,7 @@
 
           <p class="hero__sub">
             Csapattárs
-            <span class="rotator" data-rotator aria-live="polite">
+            <span class="rotator" data-rotator>
               <span class="rotator__word is-active">Premierhez</span>
               <span class="rotator__word">Faceithez</span>
               <span class="rotator__word">Szárnysegédhez</span>
@@ -246,7 +248,7 @@
           <div class="radar" data-radar aria-hidden="true">
             <span class="radar__sweep"></span>
           </div>
-          <div class="hud__stats" aria-label="Élő adatok">
+          <div class="hud__stats" role="group" aria-label="Élő adatok">
             <div class="hud__stat">
               <svg class="icon"><use href="#i-users"/></svg>
               <b data-stat="members">–</b>
@@ -450,7 +452,7 @@
           </div>
 
           <div class="modes__stage panel">
-            <article class="mode-panel is-active" role="tabpanel" id="mode-premier" aria-labelledby="tab-premier" data-mode="premier">
+            <div class="mode-panel is-active" role="tabpanel" id="mode-premier" aria-labelledby="tab-premier" data-mode="premier">
               <div class="mode-panel__art" aria-hidden="true">
                 <span class="mode-panel__big">5v5</span>
                 <div class="rating" data-rating>
@@ -464,9 +466,9 @@
                 <p>Rangsorolt 5v5 meccsek saját CS Ratinggel. Keress olyan társakat, akiknek hasonló a szintjük, és mássatok fel együtt.</p>
                 <a class="btn btn--primary" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
               </div>
-            </article>
+            </div>
 
-            <article class="mode-panel" role="tabpanel" id="mode-faceit" aria-labelledby="tab-faceit" data-mode="faceit" hidden>
+            <div class="mode-panel" role="tabpanel" id="mode-faceit" aria-labelledby="tab-faceit" data-mode="faceit" hidden>
               <div class="mode-panel__art" aria-hidden="true">
                 <span class="mode-panel__big">5v5</span>
                 <div class="fl" data-faceit>
@@ -480,9 +482,9 @@
                 <p>Külön platform, saját szintekkel és komolyabb, kiegyenlítettebb meccsekkel. Itt is megvan az ötödik.</p>
                 <a class="btn btn--primary" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
               </div>
-            </article>
+            </div>
 
-            <article class="mode-panel" role="tabpanel" id="mode-wingman" aria-labelledby="tab-wingman" data-mode="wingman" hidden>
+            <div class="mode-panel" role="tabpanel" id="mode-wingman" aria-labelledby="tab-wingman" data-mode="wingman" hidden>
               <div class="mode-panel__art" aria-hidden="true">
                 <span class="mode-panel__big">2v2</span>
                 <div class="wm">
@@ -501,9 +503,9 @@
                 <p>Kettesben játszod: neked csak egyetlen társ kell, és percek alatt meg is van. Gyors meccsek, nagy tét.</p>
                 <a class="btn btn--primary" href="/discord" rel="noopener">Társat keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
               </div>
-            </article>
+            </div>
 
-            <article class="mode-panel" role="tabpanel" id="mode-comp" aria-labelledby="tab-comp" data-mode="comp" hidden>
+            <div class="mode-panel" role="tabpanel" id="mode-comp" aria-labelledby="tab-comp" data-mode="comp" hidden>
               <div class="mode-panel__art" aria-hidden="true">
                 <span class="mode-panel__big">5v5</span>
                 <ol class="ladder">
@@ -520,7 +522,7 @@
                 <p>A klasszikus 5v5 rangokkal. Szólj, milyen rangon vagy, és a bot összehozza a csapatot.</p>
                 <a class="btn btn--primary" href="/discord" rel="noopener">Csapatot keresek <svg class="icon"><use href="#i-arrow"/></svg></a>
               </div>
-            </article>
+            </div>
           </div>
         </div>
         <p class="modes__guide"><a class="textlink" href="/csapattars-keresese">Melyik módhoz milyen csapattársat érdemes keresni? Útmutató <svg class="icon"><use href="#i-arrow"/></svg></a></p>
@@ -779,7 +781,7 @@
 
   <footer class="footer">
     <div class="container footer__inner">
-      <a class="brand" href="/" aria-label="Vissza az oldal tetejére">
+      <a class="brand" href="/" aria-label="CS2 Hungary – vissza a főoldal tetejére">
         <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
         <span class="brand__name">CS2 <b>Hungary</b></span>
       </a>
@@ -797,7 +799,7 @@
         <span data-motion-label>Animációk kikapcsolása</span>
       </button>
     </div>
-    <p class="footer__legal container">Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
+    <p class="footer__legal container">Az oldal nem használ sütiket, és nem követi a látogatókat; a toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
   </footer>
 </body>
 </html>

@@ -8,3 +8,5 @@ data/runtime-state.json
 docs/tmp-*.png
 npm-debug.log*
 *.log
+.claude/settings.local.json
+

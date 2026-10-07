@@ -309,28 +309,47 @@
       gl_FragColor = vec4(col, 1.0);
     }`;
 
+  // A shaderek fordítását nem várjuk meg azonnal: a fordítás a háttérben fut (KHR_parallel_shader_compile, ahol van), és
+  // csak akkor kérdezzük le az eredményt (finishProgram), amikor kész – így a lassú fordítás nem fagyasztja le az oldalt.
+  let parallelCompile = null;
+
   function compile(type, src) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, src);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      const log = gl.getShaderInfoLog(shader);
-      gl.deleteShader(shader);
-      throw new Error(log || 'shader');
-    }
     return shader;
   }
 
   function program(vs, fs, uniforms) {
     const p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    const shaders = [compile(gl.VERTEX_SHADER, vs), compile(gl.FRAGMENT_SHADER, fs)];
+    for (const shader of shaders) gl.attachShader(p, shader);
     gl.bindAttribLocation(p, 0, 'aPos');
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
-    const u = {};
-    for (const name of uniforms) u[name] = gl.getUniformLocation(p, name);
-    return { p, u };
+    return { p, shaders, uniforms, u: {} };
+  }
+
+  // A fordítás lezárása: hiba esetén kivétel (a hívó a 2D-s tartalékra vált), siker esetén a uniform-helyek lekérdezése.
+  function finishProgram(entry) {
+    if (!gl.getProgramParameter(entry.p, gl.LINK_STATUS)) {
+      const logs = entry.shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean).join(' | ');
+      throw new Error(logs || gl.getProgramInfoLog(entry.p) || 'link');
+    }
+    for (const name of entry.uniforms) entry.u[name] = gl.getUniformLocation(entry.p, name);
+  }
+
+  // Megvárja, hogy az összes shader leforduljon (legfeljebb 4 mp-ig), a fő szál blokkolása nélkül.
+  function waitForCompile() {
+    if (!parallelCompile) return Promise.resolve();
+    const started = performance.now();
+    return new Promise((resolve) => {
+      const tick = () => {
+        const done = Object.values(prog).every((entry) => gl.getProgramParameter(entry.p, parallelCompile.COMPLETION_STATUS_KHR));
+        if (done || performance.now() - started > 4000) resolve();
+        else requestAnimationFrame(tick);
+      };
+      tick();
+    });
   }
 
   function makeTexture(w, h, { repeat = false, mips = false, source = null } = {}) {
@@ -1095,6 +1114,23 @@
       const r = host.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
+    // Érintésnél a lövés csak rövid tartás után indul, és ha az ujj elmozdul (görgetés), el sem kezdődik: így a hero-n át való
+    // görgetés nem lövöldözik. Egy rövid koppintás egy lövést ad.
+    const HOLD_MS = 170;
+    const MOVE_SLOP = 10;
+    let touchTimer = 0;
+    let touchOrigin = null;
+    const startFiring = () => {
+      weapon.holding = true;
+      weapon.nextShot = performance.now();
+      host.classList.add('has-fired');
+    };
+    const cancelTouch = () => {
+      clearTimeout(touchTimer);
+      touchTimer = 0;
+      touchOrigin = null;
+    };
+
     host.addEventListener('pointermove', (e) => {
       const [x, y] = toLocal(e);
       light.px = x;
@@ -1105,11 +1141,13 @@
       light.inside = true;
       const over = isInteractive(e.target);
       host.classList.toggle('is-aiming', e.pointerType === 'mouse' && !over);
+      if (touchOrigin && Math.hypot(x - touchOrigin[0], y - touchOrigin[1]) > MOVE_SLOP) cancelTouch();
     });
     host.addEventListener('pointerleave', () => {
       light.inside = false;
       host.classList.remove('is-aiming');
       weapon.holding = false;
+      cancelTouch();
     });
     host.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || isInteractive(e.target) || motionOff) return;
@@ -1119,24 +1157,46 @@
       light.tx = x;
       light.ty = y;
       light.pointerAt = performance.now();
-      weapon.holding = true;
-      weapon.nextShot = performance.now();
       host.classList.toggle('is-aiming', e.pointerType === 'mouse');
-      host.classList.add('has-fired');
+      if (e.pointerType === 'touch') {
+        cancelTouch();
+        touchOrigin = [x, y];
+        touchTimer = setTimeout(() => { touchTimer = 0; startFiring(); }, HOLD_MS);
+        return;
+      }
+      startFiring();
     });
-    const release = () => { weapon.holding = false; };
+    const release = () => {
+      // Koppintás (a tartás letelte előtt felengedve, mozgás nélkül): egyetlen lövés.
+      if (touchTimer && touchOrigin) {
+        cancelTouch();
+        light.pointerAt = performance.now();
+        shootAtPointer();
+        host.classList.add('has-fired');
+      }
+      weapon.holding = false;
+    };
+    const abort = () => { cancelTouch(); weapon.holding = false; };
     window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('blur', release);
+    window.addEventListener('pointercancel', abort);
+    window.addEventListener('blur', abort);
     // Érintésnél a hosszú nyomás ne nyisson helyi menüt.
     host.addEventListener('contextmenu', (e) => { if (!isInteractive(e.target)) e.preventDefault(); });
   }
 
   // --- Indítás ---------------------------------------------------------------------------------------
-  function initGL() {
+  // Hibakereső időmérés (csak ?debug címmel): melyik indítási lépés mennyi ideig tart.
+  const laps = [];
+  const lap = (name) => { if (debugHits) laps.push([name, Math.round(performance.now())]); };
+
+  // 1. szakasz: környezet, geometria, shaderek elküldése fordításra (nem várunk rájuk).
+  function initGLStart() {
+    lap('initGL start');
     gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    lap('getContext');
     if (!gl) return false;
     try {
+      parallelCompile = gl.getExtension('KHR_parallel_shader_compile');
       quadBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -1148,6 +1208,19 @@
       prog.stamp = program(VERT_STAMP, FRAG_STAMP, ['uRect', 'uWall', 'uSeed', 'uPower']);
       prog.fade = program(VERT_FULL, FRAG_FADE, []);
       prog.wall = program(VERT_FULL, FRAG_WALL, ['uNoise', 'uDecal', 'uPaint', 'uCover', 'uTime', 'uStep', 'uLight', 'uLightOn', 'uAmb', 'uFlash', 'uMuzzle', 'uImp', 'uAspect']);
+      lap('programs submitted');
+    } catch (error) {
+      gl = null;
+      return false;
+    }
+    return true;
+  }
+
+  // 2. szakasz (a fordítás után): shaderek lezárása, textúrák, a zaj kirajzolása, a festett réteg feltöltése.
+  function initGLFinish() {
+    try {
+      Object.values(prog).forEach(finishProgram);
+      lap('programs linked');
 
       tex.noise = makeTexture(NOISE_SIZE, NOISE_SIZE, { repeat: true, mips: true });
       fbo.noise = makeTarget(tex.noise);
@@ -1163,6 +1236,7 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindTexture(gl.TEXTURE_2D, tex.noise);
       gl.generateMipmap(gl.TEXTURE_2D);
+      lap('noise drawn');
 
       // a lyuk-textúra kezdetben üres
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.decal);
@@ -1171,7 +1245,10 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-      tex.paint = makeTexture(WALL_W, WALL_H, { source: makePaint() });
+      const paintCanvas = makePaint();
+      lap('makePaint (2D)');
+      tex.paint = makeTexture(WALL_W, WALL_H, { source: paintCanvas });
+      lap('paint upload');
       gl.colorMask(true, true, true, false);
     } catch (error) {
       gl = null;
@@ -1181,18 +1258,26 @@
     return true;
   }
 
+  async function setupGL() {
+    if (!initGLStart()) return false;
+    await waitForCompile();
+    return initGLFinish();
+  }
   function useFallback() {
     glReady = false;
     canvas.hidden = true;
     host.classList.add('no-gl');
   }
 
-  function boot() {
+  async function boot() {
     // Gyengébb készüléken (kevés memória/mag) eleve kisebb felbontásról indulunk, utána úgyis hangolódik.
     const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
     scale = weak ? 0.7 : 1;
-    if (!initGL()) useFallback();
+    lap('boot start');
+    if (!(await setupGL())) useFallback();
+    lap('GL ready');
     resize();
+    lap('resize');
     setupInput();
 
     canvas.addEventListener('webglcontextlost', (e) => {
@@ -1206,13 +1291,12 @@
       prog = {};
       tex = {};
       fbo = {};
-      if (initGL()) {
+      setupGL().then((ok) => {
+        if (!ok) { useFallback(); return; }
         resize();
         if (motionOff) instantHoles();
         start();
-      } else {
-        useFallback();
-      }
+      });
     });
 
     new ResizeObserver(() => resize()).observe(host);
@@ -1237,9 +1321,12 @@
     }
 
     if (new URLSearchParams(location.search).has('debug')) {
-      window.__wall = { fireAt, resize, get hits() { return debugHits; }, get state() { return { W, H, cover, scale, glReady, frameEma, impacts: impacts.length }; } };
+      window.__wall = { fireAt, resize, laps, get hits() { return debugHits; }, get state() { return { W, H, cover, scale, glReady, frameEma, impacts: impacts.length }; } };
     }
   }
 
-  boot();
+  // Az indítás a lap első megjelenése után történik, hogy a WebGL-környezet létrehozása ne késleltesse a szöveg megjelenését.
+  const afterPaint = () => requestAnimationFrame(() => setTimeout(boot, 0));
+  if (document.readyState === 'complete') afterPaint();
+  else window.addEventListener('load', afterPaint, { once: true });
 })();

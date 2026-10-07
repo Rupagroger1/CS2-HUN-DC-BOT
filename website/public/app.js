@@ -21,8 +21,9 @@
   // --- Formázás ---------------------------------------------------------------------------------------
 
   // Szóközös ezres tagolás minden számnál (a hu-HU formázó a 4 jegyű számokat nem tagolja).
+  // Törhetetlen szóközzel (U+00A0), hogy a szám sosem szakad két sorba („5 / 914”).
   function formatNumber(value) {
-    return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
   function formatDuration(seconds) {
@@ -586,12 +587,12 @@
     return img;
   }
 
+  // Ikon + szám; a szó („üzenet”, „hangcsatornában”) képernyőolvasónak szól, a látható felirat a címkében (title) van.
   function metricNode(icon, text, label, className) {
     const node = el('span', className);
     if (text === null) return node;
     node.title = label;
-    node.setAttribute('aria-label', label);
-    node.append(iconNode(icon), el('b', '', text));
+    node.append(iconNode(icon), el('b', '', text), el('span', 'sr-only', label.slice(text.length)));
     return node;
   }
 
@@ -681,7 +682,16 @@
     $('[data-milestone-goal]').textContent = formatNumber(target);
     const on = Math.max(1, Math.round((percent / 100) * SEGMENTS));
     const wasHidden = section.hidden;
+    // A szekció az adatok megérkezésekor jelenik meg. Ha a látogató már lejjebb görgetett (vagy #horgonnyal érkezett), a
+    // megjelenő blokk ne tolja el az olvasott tartalmat: a görgetést a blokk magasságával kiigazítjuk.
+    const reference = section.nextElementSibling;
+    const refBefore = wasHidden && reference ? reference.getBoundingClientRect().top : null;
     section.hidden = false;
+    if (refBefore !== null) {
+      const shift = reference.getBoundingClientRect().top - refBefore;
+      // Csak akkor, ha az olvasott tartalom (a következő szekció) a beszúrás alatt van, a látótér tetején vagy fölötte.
+      if (shift > 0 && refBefore <= 120) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
     const apply = () => {
       countTo($('[data-milestone-missing]'), missing);
       $$('i', bar).forEach((seg, i) => seg.classList.toggle('is-on', i < on));
@@ -953,28 +963,25 @@
   // --- Indítás -----------------------------------------------------------------------------------------
 
   function init() {
-    setupReveal();
-    setupAmmo();
-    setupRotator();
-    setupTopbar();
-    setupBrandLinks();
-    setupHeroScroll();
-    setupMagnet();
-    setupNavSpy();
-    setupTape();
-    setupTapeSpeed();
-    setupScenes();
-    setupSpotlight();
-    setupModes();
-    setupCopy();
-    setupFinale();
-    setupMotionToggle();
-    setupBotChat();
-    setupSeason();
+    // Hibakereső időmérés (csak ?debug címmel): melyik indítási lépés mennyi ideig tart.
+    const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
+    const steps = [
+      ['reveal', setupReveal], ['ammo', setupAmmo], ['rotator', setupRotator], ['topbar', setupTopbar],
+      ['brand', setupBrandLinks], ['heroScroll', setupHeroScroll], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
+      ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
+      ['modes', setupModes], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
+      ['botChat', setupBotChat], ['season', setupSeason],
+    ];
+    for (const [name, step] of steps) {
+      const started = performance.now();
+      step();
+      if (timings) timings.push([name, Math.round((performance.now() - started) * 10) / 10]);
+    }
+    if (timings) window.__initTimes = timings;
+    root.dataset.ready = '1';
     load();
     setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
   }
-
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 

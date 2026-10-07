@@ -11,6 +11,8 @@
   } catch {
     // Tiltott tárhely: marad az alapértelmezett (bekapcsolt) mozgás.
   }
+  // Biztonsági háló: ha a főszkript (app.js) valamiért nem indul el, a beúszásra váró elemek ne maradjanak láthatatlanok.
+  setTimeout(() => { if (!root.dataset.ready) root.classList.add('no-app'); }, 4500);
   root.dataset.motion = choice === 'off' ? 'off' : 'on';
   root.dataset.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off';
 
