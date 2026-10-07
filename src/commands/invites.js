@@ -461,7 +461,7 @@ function buildFallbackEmbed({
   return new EmbedBuilder()
     .setColor(0x2b88ff)
     .setAuthor({
-      name: targetUser.tag,
+      name: targetUser.globalName ?? targetUser.username,
       iconURL: targetUser.displayAvatarURL({ size: 256 }) ?? undefined,
     })
     .setThumbnail(targetUser.displayAvatarURL({ size: 256 }))
