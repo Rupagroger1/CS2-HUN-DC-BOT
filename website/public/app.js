@@ -570,7 +570,9 @@
   function avatarNode(entry) {
     const url = typeof entry.avatarUrl === 'string' && entry.avatarUrl.startsWith(AVATAR_ORIGIN) ? entry.avatarUrl : null;
     const monogram = () => {
-      const fallback = el('span', 'avatar monogram', (entry.name || '?').trim().charAt(0).toUpperCase() || '?');
+      // Az első valódi karakter (kódpont): az emojit nem vágjuk ketté, mint a charAt(0).
+      const first = Array.from((entry.name || '').trim())[0] ?? '?';
+      const fallback = el('span', 'avatar monogram', first.toUpperCase());
       fallback.setAttribute('aria-hidden', 'true');
       return fallback;
     };
