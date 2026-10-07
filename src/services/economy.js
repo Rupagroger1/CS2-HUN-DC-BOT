@@ -254,15 +254,24 @@ async function openCrate({ guildId, userId, crate }) {
   };
 }
 
+// Fehérlistás rendezések: az ORDER BY-ba csak ezek a fix szövegek kerülhetnek.
+const INVENTORY_ORDERINGS = {
+  newest: 'id DESC',
+  expensive: 'sell_value DESC, id DESC',
+  cheap: 'sell_value ASC, id DESC',
+};
+
 async function listInventory({
   guildId,
   userId,
   limit = 10,
   offset = 0,
   crateId = null,
+  orderBy = 'newest',
 }) {
   const db = await initDatabase();
   await ensureUserRow(db, guildId, userId);
+  const orderClause = INVENTORY_ORDERINGS[orderBy] ?? INVENTORY_ORDERINGS.newest;
   const hasCrateFilter = typeof crateId === 'string' && crateId.trim().length > 0;
   const whereCrate = hasCrateFilter ? 'AND crate_id = ?' : '';
   const filterParams = hasCrateFilter ? [crateId.trim()] : [];
@@ -282,7 +291,7 @@ async function listInventory({
       SELECT id, crate_id as crateId, item_name as name, rarity, sell_value as sellValue, created_at as createdAt
       FROM user_inventory
       WHERE guild_id = ? AND user_id = ? AND sold_at IS NULL ${whereCrate}
-      ORDER BY id DESC
+      ORDER BY ${orderClause}
       LIMIT ?
       OFFSET ?
     `,
