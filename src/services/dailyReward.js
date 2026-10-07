@@ -41,6 +41,28 @@ function getDayKey(timestampMs = Date.now()) {
   return DAY_KEY_FORMATTER.format(new Date(timestampMs));
 }
 
+// A következő "nap" kezdete (a beállított időzónában, ms): ekkor lehet újra felvenni a jutalmat.
+function getNextResetAt(nowMs = Date.now()) {
+  const todayKey = getDayKey(nowMs);
+  const coarseStepMs = 30 * 60 * 1000;
+  let low = nowMs;
+  let high = nowMs + coarseStepMs;
+  // Max. ~50 óra előre keresünk (nyári/téli időszámítás-váltáskor is bőven elég).
+  for (let i = 0; i < 100 && getDayKey(high) === todayKey; i += 1) {
+    low = high;
+    high += coarseStepMs;
+  }
+  while (high - low > 1000) {
+    const mid = Math.floor((low + high) / 2);
+    if (getDayKey(mid) === todayKey) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return high;
+}
+
 function dayKeyToUtcDate(dayKey) {
   const [year, month, day] = dayKey.split('-').map((part) => Number.parseInt(part, 10));
   return new Date(Date.UTC(year, month - 1, day));
@@ -98,6 +120,9 @@ async function getDailyRewardPreview({ guildId, userId }) {
     currentStreak,
     nextStreak,
     nextReward: computeReward(nextStreak),
+    // Ha ma már felvette, a holnapi jutalom a következő sorozat-érték alapján számolódik.
+    tomorrowReward: computeReward(alreadyClaimedToday ? currentStreak + 1 : nextStreak + 1),
+    nextResetAt: getNextResetAt(),
     todayKey,
   };
 }
@@ -169,6 +194,8 @@ async function claimDailyReward({ guildId, userId }) {
       reward,
       streak: nextStreak,
       balanceAfter: Number(balanceRow?.balance ?? 0),
+      tomorrowReward: computeReward(nextStreak + 1),
+      nextResetAt: getNextResetAt(),
     };
   });
 
@@ -178,6 +205,7 @@ async function claimDailyReward({ guildId, userId }) {
 module.exports = {
   getDailyRewardPreview,
   claimDailyReward,
+  getNextResetAt,
   CREDIT_DAILY_BASE,
   CREDIT_DAILY_STREAK_BONUS,
   CREDIT_DAILY_STREAK_CAP_DAYS,

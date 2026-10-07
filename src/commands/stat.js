@@ -1,6 +1,9 @@
-﻿const {
+const {
   SlashCommandBuilder,
   EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   MessageFlags,
 } = require('discord.js');
 const {
@@ -19,6 +22,7 @@ const {
   removeLinkedSteamId,
 } = require('../services/steamLinkService');
 
+const TAB_TIMEOUT_MS = 5 * 60_000;
 const FACEIT_COLOR = 0xfe8c22;
 const CS2_COLOR = 0x1b2838;
 const COLOR_GOOD = 0x16a34a;
@@ -299,15 +303,75 @@ module.exports = {
           : '📌 A mentett Steam-fiókod alapján.');
       }
 
-      const embeds = [buildCs2Embed(cs2Stats)];
-      if (faceitStats) {
-        embeds.push(buildFaceitEmbed(faceitStats));
+      const cs2Embed = buildCs2Embed(cs2Stats);
+      const faceitEmbed = faceitStats ? buildFaceitEmbed(faceitStats) : null;
+      const linkButtons = [];
+      if (cs2Stats.profileUrl) {
+        linkButtons.push(new ButtonBuilder()
+          .setLabel('Steam-profil')
+          .setStyle(ButtonStyle.Link)
+          .setURL(cs2Stats.profileUrl));
+      }
+      if (faceitStats?.nickname) {
+        linkButtons.push(new ButtonBuilder()
+          .setLabel('FACEIT-profil')
+          .setStyle(ButtonStyle.Link)
+          .setURL(`https://www.faceit.com/en/players/${encodeURIComponent(faceitStats.nickname)}`));
       }
 
-      await interaction.editReply({
-        embeds,
-        ...(noteParts.length ? { content: noteParts.join('\n') } : {}),
-      });
+      // Egyszerre csak egy lap látszik (CS2 / FACEIT), a két gomb váltogat köztük; így nem
+      // egy hosszú, két embedes fal jelenik meg.
+      const buildPayload = (activeTab) => {
+        const components = [];
+        const tabRow = new ActionRowBuilder();
+        if (faceitEmbed) {
+          tabRow.addComponents(
+            new ButtonBuilder()
+              .setCustomId('stat:tab:cs2')
+              .setLabel('CS2')
+              .setStyle(activeTab === 'cs2' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+              .setDisabled(activeTab === 'cs2'),
+            new ButtonBuilder()
+              .setCustomId('stat:tab:faceit')
+              .setLabel('FACEIT')
+              .setStyle(activeTab === 'faceit' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+              .setDisabled(activeTab === 'faceit'),
+          );
+        }
+        if (linkButtons.length) {
+          tabRow.addComponents(...linkButtons);
+        }
+        if (tabRow.components.length) {
+          components.push(tabRow);
+        }
+        return {
+          embeds: [activeTab === 'faceit' && faceitEmbed ? faceitEmbed : cs2Embed],
+          components,
+          ...(noteParts.length ? { content: noteParts.join('\n') } : {}),
+        };
+      };
+
+      const message = await interaction.editReply(buildPayload('cs2'));
+
+      if (faceitEmbed && message?.createMessageComponentCollector) {
+        let currentTab = 'cs2';
+        const collector = message.createMessageComponentCollector({
+          filter: (component) => component.customId.startsWith('stat:tab:'),
+          time: TAB_TIMEOUT_MS,
+        });
+        collector.on('collect', async (component) => {
+          currentTab = component.customId === 'stat:tab:faceit' ? 'faceit' : 'cs2';
+          await component.update(buildPayload(currentTab)).catch(() => {});
+        });
+        collector.on('end', async () => {
+          // A váltógombok lejárnak, a profil-linkek maradnak.
+          const finalPayload = buildPayload(currentTab);
+          finalPayload.components = linkButtons.length
+            ? [new ActionRowBuilder().addComponents(...linkButtons)]
+            : [];
+          await interaction.editReply(finalPayload).catch(() => {});
+        });
+      }
     } catch (error) {
       let friendly = 'Nem sikerült lekérni a statisztikát. Próbáld meg később.';
       if (error instanceof SteamServiceError) {

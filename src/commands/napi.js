@@ -8,6 +8,18 @@ function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }
 
+// A sorozat előrehaladása a maximumig (pl. ▰▰▰▰▱▱▱▱▱▱ 4/10 sávban, 20 napos határnál).
+function buildStreakBar(streak) {
+  const segments = 10;
+  const cap = Math.max(1, CREDIT_DAILY_STREAK_CAP_DAYS);
+  const filled = Math.min(segments, Math.max(0, Math.round((Math.min(streak, cap) / cap) * segments)));
+  return `${'▰'.repeat(filled)}${'▱'.repeat(segments - filled)}`;
+}
+
+function unixSeconds(ms) {
+  return Math.floor(Number(ms) / 1000);
+}
+
 module.exports = {
   rateLimitMs: 2500,
   data: new SlashCommandBuilder()
@@ -35,8 +47,14 @@ module.exports = {
         .setTitle('🎁 Napi jutalom felvéve')
         .setDescription(`Megkaptad a mai jutalmadat: **${formatNumber(result.reward)}** kredit.`)
         .addFields(
-          { name: 'Sorozat', value: `**${formatNumber(result.streak)}** nap${streakCapped ? ' (max)' : ''}`, inline: true },
+          {
+            name: 'Sorozat',
+            value: `${buildStreakBar(result.streak)}\n**${formatNumber(result.streak)}** nap${streakCapped ? ' (max)' : `, a maximum ${formatNumber(CREDIT_DAILY_STREAK_CAP_DAYS)} nap`}`,
+            inline: false,
+          },
           { name: 'Új egyenleged', value: `**${formatNumber(result.balanceAfter)}** kredit`, inline: true },
+          { name: 'Holnapi jutalom', value: `**${formatNumber(result.tomorrowReward)}** kredit`, inline: true },
+          { name: 'Újra felveheted', value: `<t:${unixSeconds(result.nextResetAt)}:R>`, inline: true },
         )
         .setFooter({ text: 'Gyere vissza holnap, hogy ne szakadjon meg a sorozatod!' });
 
@@ -44,13 +62,24 @@ module.exports = {
     } catch (error) {
       if (error.code === 'ALREADY_CLAIMED') {
         const preview = await getDailyRewardPreview({ guildId, userId }).catch(() => null);
+        const streak = Number(preview?.currentStreak ?? 0);
         const embed = new EmbedBuilder()
           .setColor(DAILY_ALREADY_COLOR)
           .setTitle('⏳ Ma már jártál itt')
           .setDescription(error.message)
           .addFields(
-            { name: 'Jelenlegi sorozat', value: `**${formatNumber(preview?.currentStreak ?? 0)}** nap`, inline: true },
+            {
+              name: 'Jelenlegi sorozat',
+              value: `${buildStreakBar(streak)}\n**${formatNumber(streak)}** nap`,
+              inline: false,
+            },
             { name: 'Egyenleged', value: `**${formatNumber(preview?.balance ?? 0)}** kredit`, inline: true },
+            ...(preview?.nextResetAt
+              ? [
+                { name: 'Következő jutalom', value: `**${formatNumber(preview.tomorrowReward)}** kredit`, inline: true },
+                { name: 'Felveheted', value: `<t:${unixSeconds(preview.nextResetAt)}:R>`, inline: true },
+              ]
+              : []),
           );
         await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
         return;
