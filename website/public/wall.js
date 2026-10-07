@@ -570,6 +570,39 @@
     }
   }
 
+  // Karácsonyi hóesés (csak az évszakos módban): a pelyhek a zseblámpa fényében erősebben csillognak.
+  const snowing = root.dataset.season === 'xmas';
+  const flakes = [];
+
+  function initFlakes() {
+    flakes.length = 0;
+    if (!snowing) return;
+    const count = W < 700 ? 44 : 96;
+    for (let i = 0; i < count; i += 1) {
+      const r = rand(0.8, 2.7);
+      flakes.push({ x: Math.random() * W, y: Math.random() * H, r, vy: 16 + r * 15 + rand(0, 14), sway: rand(8, 26), ph: Math.random() * 6.28 });
+    }
+  }
+
+  function drawSnow(dt, t) {
+    const fall = calm ? 0.55 : 1;
+    for (const f of flakes) {
+      f.y += f.vy * dt * fall;
+      f.x += Math.sin(t * 0.7 + f.ph) * f.sway * dt;
+      if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+      if (f.x < -6) f.x = W + 6;
+      if (f.x > W + 6) f.x = -6;
+      const dx = f.x - light.x;
+      const dy = f.y - light.y;
+      const near = 1 / (1 + (dx * dx + dy * dy) / (260 * 260));
+      const a = Math.min(0.95, 0.24 + f.r * 0.1 + near * 0.55 * flash.lightOn);
+      fx.fillStyle = `rgba(232,242,255,${a})`;
+      fx.beginPath();
+      fx.arc(f.x, f.y, f.r, 0, 6.283);
+      fx.fill();
+    }
+  }
+
   function spawnSparks(x, y, count) {
     for (let i = 0; i < count; i += 1) {
       const a = rand(-Math.PI * 1.0, Math.PI * 0.15) + (Math.random() < 0.3 ? Math.PI : 0);
@@ -615,6 +648,8 @@
       fx.fillStyle = gr;
       fx.fillRect(0, 0, W, H);
     }
+
+    if (snowing) drawSnow(dt, t);
 
     // por a levegőben: a fényben felizzik
     for (const m of motes) {
@@ -727,6 +762,8 @@
   function fireAt(cssX, cssY, { silent = false } = {}) {
     if (debugHits) debugHits.push({ x: Math.round(cssX), y: Math.round(cssY), px: Math.round(light.px), py: Math.round(light.py) });
     hitLetters(cssX, cssY);
+    // A találat helye (a hero-hoz képest) – az évszakos díszek (égősor) ebből tudják, mit lőttek le.
+    window.dispatchEvent(new CustomEvent('cs2:hit', { detail: { x: cssX, y: cssY } }));
     const [wx, wy] = cssToWall(cssX, cssY);
     stampHole(wx, wy, rand(23, 28), rand(0.9, 1.0));
     addImpactLight(wx, wy);
@@ -854,6 +891,7 @@
     muzzleCss.x = W * 1.03;
     muzzleCss.y = H * 1.05;
     initMotes();
+    initFlakes();
     if (holes2d) {
       holes2d.width = W;
       holes2d.height = H;

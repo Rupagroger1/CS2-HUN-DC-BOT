@@ -1,4 +1,5 @@
-// Azonnal fut (nem halasztott), hogy a beúszó elemek ne villanjanak fel betöltéskor: jelzi, hogy van JS, és beállítja a mozgás-módot.
+// Azonnal fut (nem halasztott), hogy a beúszó elemek ne villanjanak fel betöltéskor: jelzi, hogy van JS, beállítja a mozgás-módot,
+// és bekapcsolja az évszakos (karácsonyi) díszítést, ha épp annak az ideje van.
 (() => {
   const root = document.documentElement;
   root.classList.add('js');
@@ -12,4 +13,12 @@
   }
   root.dataset.motion = choice === 'off' ? 'off' : 'on';
   root.dataset.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off';
+
+  // Karácsonyi hangulat: december 1-től január 6-ig automatikusan. Kipróbálni bármikor lehet a ?xmas címmel, kikapcsolni a ?xmas=0-val.
+  const now = new Date();
+  let xmas = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+  const flag = new URLSearchParams(location.search).get('xmas');
+  if (flag === '' || flag === '1') xmas = true;
+  if (flag === '0') xmas = false;
+  if (xmas) root.dataset.season = 'xmas';
 })();

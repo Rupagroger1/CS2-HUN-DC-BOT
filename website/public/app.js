@@ -822,6 +822,89 @@
     }
   }
 
+  // --- Évszakos díszítés (karácsony) ---------------------------------------------------------------------
+  // A boot.js állítja be a html[data-season="xmas"] jelzőt (dec. 1. – jan. 6., vagy a ?xmas címmel). A hó a wall.js-ben esik,
+  // a sapkák és a színek a season.css-ben vannak; itt az égősor, a feliratok és a lelőhető izzók készülnek.
+
+  function setupSeason() {
+    if (root.dataset.season !== 'xmas') return;
+
+    const kicker = $('.finale .kicker');
+    if (kicker) kicker.textContent = 'Boldog karácsonyt – itt mindig megvan az ötödik';
+    const legal = $('.footer__legal');
+    if (legal) legal.before(el('p', 'footer__season container', 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!'));
+
+    const hero = $('[data-hero]');
+    if (!hero) return;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const garland = el('div', 'garland');
+    garland.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'garland__wire');
+    const wire = document.createElementNS(SVG_NS, 'path');
+    svg.append(wire);
+    garland.append(svg);
+    hero.append(garland);
+
+    let bulbs = [];
+    let builtFor = 0;
+
+    const build = () => {
+      const width = hero.clientWidth;
+      if (!width || width === builtFor) return;
+      builtFor = width;
+      for (const bulb of bulbs) clearTimeout(bulb.timer);
+      bulbs = [];
+      $$('.bulb', garland).forEach((node) => node.remove());
+      const swags = Math.max(2, Math.round(width / 300));
+      const step = width / swags;
+      const sag = Math.min(34, step * 0.13);
+      const perSwag = Math.max(3, Math.round(step / 58));
+      let path = '';
+      let index = 0;
+      for (let s = 0; s < swags; s += 1) {
+        const x0 = s * step;
+        const x1 = (s + 1) * step;
+        path += `M${(x0 - 2).toFixed(1)} 2Q${((x0 + x1) / 2).toFixed(1)} ${(2 + sag * 2).toFixed(1)} ${(x1 + 2).toFixed(1)} 2`;
+        for (let i = 0; i < perSwag; i += 1) {
+          const t = (i + 0.5) / perSwag;
+          const x = x0 + (x1 - x0) * t;
+          const y = 2 + 4 * sag * t * (1 - t);
+          const node = el('i', `bulb c${index % 4}`);
+          node.style.left = `${x.toFixed(1)}px`;
+          node.style.top = `${(y + 2).toFixed(1)}px`;
+          node.style.setProperty('--d', `${(-((index * 0.83) % 3.4)).toFixed(2)}s`);
+          node.style.setProperty('--t', `${(2.8 + (index % 5) * 0.45).toFixed(2)}s`);
+          garland.append(node);
+          bulbs.push({ node, x, y: y + 11, timer: 0 });
+          index += 1;
+        }
+      }
+      wire.setAttribute('d', path);
+      svg.setAttribute('width', String(width));
+      svg.setAttribute('height', String(Math.ceil(sag + 6)));
+      svg.setAttribute('viewBox', `0 0 ${width} ${Math.ceil(sag + 6)}`);
+    };
+
+    build();
+    new ResizeObserver(build).observe(hero);
+
+    // Ha egy lövés eltalál egy izzót, az kidurran és elalszik, pár másodperc múlva újra kigyullad.
+    window.addEventListener('cs2:hit', (event) => {
+      const { x, y } = event.detail;
+      const top = garland.offsetTop;
+      for (const bulb of bulbs) {
+        if (bulb.node.classList.contains('is-broken')) continue;
+        const dx = bulb.x - x;
+        const dy = top + bulb.y - y;
+        if (dx * dx + dy * dy > 22 * 22) continue;
+        bulb.node.classList.add('is-pop', 'is-broken');
+        setTimeout(() => bulb.node.classList.remove('is-pop'), 460);
+        bulb.timer = setTimeout(() => bulb.node.classList.remove('is-broken'), 7000);
+      }
+    });
+  }
+
   // --- Indítás -----------------------------------------------------------------------------------------
 
   function init() {
@@ -841,6 +924,7 @@
     setupCopy();
     setupFinale();
     setupMotionToggle();
+    setupSeason();
     load();
     setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
   }
