@@ -822,6 +822,51 @@
     }
   }
 
+  // --- A bot bemutatója: a csevegőablakban a parancsok begépelődnek, és a bot válaszol ---------------------------
+
+  function setupBotChat() {
+    const chat = $('[data-chat]');
+    if (!chat) return;
+    const scenes = $$('.chat__reply', chat);
+    const typed = $('[data-chat-typed]', chat);
+    if (!scenes.length || !typed) return;
+    const show = (index) => scenes.forEach((scene, i) => scene.classList.toggle('is-shown', i === index));
+    // Kikapcsolt mozgásnál (és JS nélkül) az első válasz áll, nincs váltakozás.
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      show(0);
+      typed.textContent = scenes[0].dataset.cmd ?? '';
+      return;
+    }
+
+    let run = 0;
+    let index = 0;
+    // Igaz, ha a várakozás végén ugyanaz a futás van érvényben (különben megszakadt: a lap elhagyta a képernyőt).
+    const wait = (ms, id) => new Promise((resolve) => setTimeout(() => resolve(id === run), ms));
+
+    async function loop(id) {
+      while (id === run) {
+        const scene = scenes[index];
+        show(-1);
+        typed.textContent = '';
+        if (!(await wait(450, id))) return;
+        for (const char of scene.dataset.cmd ?? '') {
+          typed.textContent += char;
+          if (!(await wait(90, id))) return;
+        }
+        if (!(await wait(420, id))) return;
+        typed.textContent = '';
+        show(index);
+        if (!(await wait(5400, id))) return;
+        index = (index + 1) % scenes.length;
+      }
+    }
+
+    new IntersectionObserver((items) => {
+      run += 1;
+      if (items.some((item) => item.isIntersecting)) loop(run);
+    }, { threshold: 0.35 }).observe(chat);
+  }
+
   // --- Évszakos díszítés (karácsony) ---------------------------------------------------------------------
   // A boot.js állítja be a html[data-season="xmas"] jelzőt (dec. 1. – jan. 6., vagy a ?xmas címmel). A hó a wall.js-ben esik,
   // a sapkák és a színek a season.css-ben vannak; itt az égősor, a feliratok és a lelőhető izzók készülnek.
@@ -924,6 +969,7 @@
     setupCopy();
     setupFinale();
     setupMotionToggle();
+    setupBotChat();
     setupSeason();
     load();
     setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);

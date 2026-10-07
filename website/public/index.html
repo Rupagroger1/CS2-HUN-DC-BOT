@@ -123,6 +123,11 @@
           },
           {
             "@type": "Question",
+            "name": "Van saját Discord-bot a szerveren?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Igen, a CS2 HUN a szerver saját botja, kizárólag a Counter-Strike 2 Hungary közösségnek készült. Tőle jön a csapattárs-kereső, a szintek és rangok, a kreditrendszer és a minijátékok (blackjack, nyerőgép), a CS2-statisztika, a CS2-hírek magyarul, a nyereményjátékok és a szerver védelme. A parancsait a / jellel kezdve találod meg, a /help pedig kilistázza őket." }
+          },
+          {
+            "@type": "Question",
             "name": "Hogyan csatlakozhatok?",
             "acceptedAnswer": { "@type": "Answer", "text": "Kattints a „Csatlakozom a szerverhez” gombra, vagy nyisd meg a cs2hun.hu/discord linket, és fogadd el a Discord-meghívót." }
           }
@@ -134,6 +139,7 @@
   <script src="/boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/sections.css">
+  <link rel="stylesheet" href="/bot.css">
   <link rel="stylesheet" href="/season.css">
   <script src="/app.js" defer></script>
   <script src="/wall.js" defer></script>
@@ -174,6 +180,7 @@
       <nav class="nav" aria-label="Fő navigáció">
         <a href="#miert">Miért itt?</a>
         <a href="#modok">Módok</a>
+        <a href="#bot">A bot</a>
         <a href="#toplista">Toplista</a>
         <a href="#szabalyzat">Szabályzat</a>
         <a href="#gyik">GYIK</a>
@@ -290,6 +297,7 @@
           <div><dt>Nyelv</dt><dd>magyar</dd></div>
           <div><dt>Játékmódok</dt><dd>Premier, Faceit, Szárnysegéd (2v2), Versengő</dd></div>
           <div><dt>Mire jó?</dt><dd>csapattárs-keresés, CS2-hírek magyarul, szintek, nyereményjátékok</dd></div>
+          <div><dt>Saját bot</dt><dd>CS2 HUN (csapatkereső, szintek, kredit, játékok, CS2-statisztika)</dd></div>
           <div><dt>Csatlakozás</dt><dd>ingyenes, Discord-fiókkal</dd></div>
         </dl>
       </div>
@@ -519,6 +527,94 @@
       </div>
     </section>
 
+    <section class="section section--bot" id="bot" aria-labelledby="bot-title">
+      <div class="container">
+        <header class="section__head" data-reveal data-n="03">
+          <p class="kicker">A bot</p>
+          <h2 class="section__title" id="bot-title" data-split>Ismerd meg a <span class="text-blue">CS2 HUN botot</span></h2>
+        </header>
+
+        <div class="bot">
+          <div class="bot__text" data-reveal>
+            <p class="bot__lead">A szerver saját botja: csapatot keres, szintet és rangot oszt, kreditet számol, magyarul hírt ad a CS2-ről, és vigyáz a szerverre. Kizárólag a Counter-Strike 2 Hungary közösségnek készült.</p>
+
+            <div class="cmdgroups">
+              <div class="cmdgroup">
+                <h3>Rang és szint</h3>
+                <ul class="cmds"><li>/rank</li><li>/toplista</li><li>/aktivitás</li><li>/invites</li></ul>
+              </div>
+              <div class="cmdgroup">
+                <h3>Kredit és játékok</h3>
+                <ul class="cmds"><li>/kredit</li><li>/napi</li><li>/bolt</li><li>/blackjack</li><li>/nyerőgép</li><li>/rablás</li><li>/fej-vagy-írás</li><li>/láda-nyitás</li></ul>
+              </div>
+              <div class="cmdgroup">
+                <h3>CS2</h3>
+                <ul class="cmds"><li>/stat</li><li>/ár</li><li>/raktár</li></ul>
+              </div>
+              <div class="cmdgroup">
+                <h3>Szerver</h3>
+                <ul class="cmds"><li>/szerver-infó</li><li>/avatár</li><li>/help</li><li>/ping</li></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="chat panel" data-chat data-reveal aria-hidden="true">
+            <div class="chat__bar"><span class="chat__hash">#</span><b>bot-parancsok</b><em>példa</em></div>
+            <div class="chat__feed">
+              <article class="chat__reply is-shown" data-cmd="/rank">
+                <p class="chat__used"><b>Játékos</b> használta a <u>/rank</u> parancsot</p>
+                <div class="msg2">
+                  <img class="msg2__av" src="/img/logo-96.png" alt="" width="40" height="40">
+                  <div class="msg2__body">
+                    <p class="msg2__name"><b>CS2 HUN</b><span class="msg2__app">APP</span><time>ma 20:14</time></p>
+                    <div class="rankcard">
+                      <span class="rankcard__av">J</span>
+                      <div class="rankcard__main">
+                        <b>Játékos</b>
+                        <div class="rankcard__bar"><i></i></div>
+                        <small>1 840 / 2 560 XP a 25. szintig</small>
+                      </div>
+                      <div class="rankcard__lvl"><small>SZINT</small><b>24</b></div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="chat__reply" data-cmd="/nyerőgép">
+                <p class="chat__used"><b>Játékos</b> használta a <u>/nyerőgép</u> parancsot</p>
+                <div class="msg2">
+                  <img class="msg2__av" src="/img/logo-96.png" alt="" width="40" height="40">
+                  <div class="msg2__body">
+                    <p class="msg2__name"><b>CS2 HUN</b><span class="msg2__app">APP</span><time>ma 20:16</time></p>
+                    <div class="slotcard">
+                      <div class="slotcard__reels"><span>★</span><span>7</span><span>◆</span><span>7</span><span>7</span><span>7</span><span>◆</span><span>★</span><span>7</span></div>
+                      <p class="slotcard__win"><b>Nyertél!</b> +1 250 kredit</p>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="chat__reply" data-cmd="/toplista">
+                <p class="chat__used"><b>Játékos</b> használta a <u>/toplista</u> parancsot</p>
+                <div class="msg2">
+                  <img class="msg2__av" src="/img/logo-96.png" alt="" width="40" height="40">
+                  <div class="msg2__body">
+                    <p class="msg2__name"><b>CS2 HUN</b><span class="msg2__app">APP</span><time>ma 20:19</time></p>
+                    <ol class="topcard">
+                      <li><b>1</b><span>Zsolt</span><em>SZINT 41</em></li>
+                      <li><b>2</b><span>Anna</span><em>SZINT 38</em></li>
+                      <li><b>3</b><span>Bence</span><em>SZINT 34</em></li>
+                    </ol>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div class="chat__input"><span class="chat__typed" data-chat-typed>/rank</span><i class="chat__caret"></i></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="milestone" aria-labelledby="milestone-title" data-milestone hidden>
       <div class="container milestone__inner" data-reveal>
         <div class="milestone__txt">
@@ -542,7 +638,7 @@
 
     <section class="section section--board" id="toplista" aria-labelledby="toplista-title">
       <div class="container">
-        <header class="section__head" data-reveal data-n="03">
+        <header class="section__head" data-reveal data-n="04">
           <p class="kicker">Toplista</p>
           <h2 class="section__title" id="toplista-title" data-split>A szerver <span class="text-amber">legaktívabbjai</span></h2>
           <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve. Lépj szintet, és kerülj fel te is!</p>
@@ -562,7 +658,7 @@
 
     <section class="section section--rules" id="szabalyzat" aria-labelledby="szabalyzat-title">
       <div class="container rules-wrap">
-        <header class="section__head" data-reveal data-n="04">
+        <header class="section__head" data-reveal data-n="05">
           <p class="kicker">Szabályzat</p>
           <h2 class="section__title" id="szabalyzat-title" data-split>Fair play, <span class="text-amber">mindenhol.</span></h2>
         </header>
@@ -602,7 +698,7 @@
 
     <section class="section section--faq" id="gyik" aria-labelledby="gyik-title">
       <div class="container rules-wrap">
-        <header class="section__head" data-reveal data-n="05">
+        <header class="section__head" data-reveal data-n="06">
           <p class="kicker">GYIK</p>
           <h2 class="section__title" id="gyik-title" data-split>Gyakori <span class="text-amber">kérdések</span></h2>
           <p class="section__sub">Minden, amit a magyar CS2 Discord-közösségről és a csapattárs-keresésről tudni érdemes.</p>
@@ -639,6 +735,10 @@
           <details class="faq__item panel">
             <summary>Hogyan védett a szerver? <svg class="icon"><use href="#i-chevron"/></svg></summary>
             <p>Automatikus védelem működik az adathalász linkek és a feltört fiókok ellen, a háttérben pedig aktív moderátorok dolgoznak.</p>
+          </details>
+          <details class="faq__item panel">
+            <summary>Van saját Discord-bot a szerveren? <svg class="icon"><use href="#i-chevron"/></svg></summary>
+            <p>Igen, a CS2 HUN a szerver saját botja, kizárólag a Counter-Strike 2 Hungary közösségnek készült. Tőle jön a csapattárs-kereső, a szintek és rangok, a kreditrendszer és a minijátékok (blackjack, nyerőgép), a CS2-statisztika, a CS2-hírek magyarul, a nyereményjátékok és a szerver védelme. A parancsait a / jellel kezdve találod meg, a /help pedig kilistázza őket.</p>
           </details>
           <details class="faq__item panel">
             <summary>Hogyan csatlakozhatok? <svg class="icon"><use href="#i-chevron"/></svg></summary>
@@ -686,6 +786,7 @@
       <nav class="footer__links" aria-label="Lábléc">
         <a href="/discord" rel="noopener">Discord</a>
         <a href="#modok">Módok</a>
+        <a href="#bot">A bot</a>
         <a href="#toplista">Toplista</a>
         <a href="#szabalyzat">Szabályzat</a>
         <a href="#gyik">GYIK</a>

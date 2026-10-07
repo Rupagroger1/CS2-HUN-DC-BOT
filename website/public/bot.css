@@ -1,0 +1,445 @@
+/* „A bot” szekció: bemutatkozás, parancsok témák szerint, és egy Discord-szerű csevegőablak, amiben a parancsok maguktól
+   begépelődnek és a bot válaszol (példaadatokkal). A kártyák HTML/CSS-ből készülnek, nincs bennük kép. */
+
+.bot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(26px, 4vw, 64px);
+  align-items: start;
+}
+
+.bot__lead {
+  margin: 0;
+  max-width: 54ch;
+  color: #d3dae6;
+  font-size: clamp(17px, 1.5vw, 20px);
+  line-height: 1.65;
+}
+
+.cmdgroups {
+  display: grid;
+  gap: 20px;
+  margin-top: clamp(24px, 3vw, 36px);
+}
+
+.cmdgroup h3 {
+  margin: 0 0 10px;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.cmds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmds li {
+  padding: 7px 12px;
+  font: 600 17px/1 var(--display);
+  letter-spacing: 0.04em;
+  color: #e6ebf5;
+  background: rgba(88, 101, 242, 0.14);
+  border: 1px solid rgba(124, 136, 255, 0.34);
+  transition: background-color 0.25s, border-color 0.25s, transform 0.25s var(--ease);
+}
+
+.cmds li:hover {
+  background: rgba(88, 101, 242, 0.3);
+  border-color: rgba(160, 170, 255, 0.8);
+  transform: translateY(-2px);
+}
+
+/* --- Csevegőablak ---------------------------------------------------------------------------------------- */
+
+.chat {
+  --cut: 18px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+}
+
+.chat > * {
+  position: relative;
+  z-index: 0;
+}
+
+.chat__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  font: 600 16px/1 var(--display);
+  letter-spacing: 0.08em;
+  color: var(--mute);
+  border-bottom: 1px solid var(--line);
+}
+
+.chat__hash {
+  color: var(--dim);
+  font-size: 22px;
+}
+
+.chat__bar b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.chat__bar em {
+  margin-left: auto;
+  padding: 3px 9px;
+  font-style: normal;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+  border: 1px solid var(--line-2);
+}
+
+.chat__feed {
+  display: grid;
+  padding: 18px 20px 12px;
+  min-height: 250px;
+}
+
+.chat__reply {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.chat__reply.is-shown {
+  visibility: visible;
+  animation: reply-in 0.55s var(--ease) both;
+}
+
+@keyframes reply-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.chat__reply.is-shown {
+  opacity: 1;
+}
+
+.chat__used {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 12px 50px;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+
+.chat__used b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.chat__used u {
+  color: #8fa0ff;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.msg2 {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.msg2__av {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+}
+
+.msg2__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.msg2__name b {
+  color: #fff;
+  font-weight: 700;
+}
+
+.msg2__name time {
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+.msg2__app {
+  padding: 2px 6px;
+  font: 700 11px/1.3 var(--body);
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: #5865f2;
+  border-radius: 3px;
+}
+
+/* A bot „válaszai” */
+
+.rankcard,
+.slotcard,
+.topcard {
+  border-left: 4px solid var(--amber);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 0 6px 6px 0;
+}
+
+.rankcard {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.rankcard__av {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  font: 900 26px/1 var(--display);
+  color: var(--amber);
+  background: rgba(255, 180, 31, 0.14);
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.rankcard__main b {
+  display: block;
+  margin-bottom: 8px;
+  font: 600 20px/1 var(--body);
+  color: #fff;
+}
+
+.rankcard__bar {
+  height: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+.rankcard__bar i {
+  display: block;
+  width: 72%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber-deep), var(--amber));
+  border-radius: 4px;
+  transform-origin: 0 50%;
+}
+
+.is-shown .rankcard__bar i {
+  animation: bar-grow 1.1s var(--ease) 0.2s both;
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.rankcard__main small {
+  display: block;
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.rankcard__lvl {
+  display: grid;
+  justify-items: end;
+  line-height: 1;
+}
+
+.rankcard__lvl small {
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.2em;
+  color: var(--mute);
+}
+
+.rankcard__lvl b {
+  font: 900 46px/1 var(--display);
+  color: #fff;
+  text-shadow: 0 0 20px rgba(255, 180, 31, 0.5);
+}
+
+.slotcard {
+  padding: 16px 18px;
+}
+
+.slotcard__reels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: min(100%, 240px);
+}
+
+.slotcard__reels span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.15;
+  font: 900 34px/1 var(--display);
+  color: #e8edf5;
+  background: #0d121a;
+  border: 1px solid var(--line-2);
+}
+
+.slotcard__reels span:nth-child(n + 4):nth-child(-n + 6) {
+  color: var(--amber);
+  border-color: var(--amber);
+  box-shadow: 0 0 18px rgba(255, 170, 30, 0.35);
+}
+
+.is-shown .slotcard__reels span:nth-child(n + 4):nth-child(-n + 6) {
+  animation: slot-win 0.9s ease-out 0.5s both;
+}
+
+@keyframes slot-win {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.12);
+    box-shadow: 0 0 34px rgba(255, 170, 30, 0.8);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.slotcard__win {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: #dfe5f0;
+}
+
+.slotcard__win b {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.topcard {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+
+.topcard li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+}
+
+.topcard li:first-child {
+  background: linear-gradient(90deg, rgba(255, 180, 31, 0.16), transparent 80%);
+}
+
+.topcard b {
+  font: 900 24px/1 var(--display);
+  color: var(--mute);
+}
+
+.topcard li:first-child b {
+  color: #ffd25a;
+}
+
+.topcard span {
+  font: 600 16px/1.2 var(--body);
+  color: #fff;
+}
+
+.topcard em {
+  font: 600 15px/1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  color: var(--mute);
+}
+
+.chat__input {
+  display: flex;
+  align-items: center;
+  margin: 4px 16px 16px;
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: 16px;
+  color: #e6ebf5;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+
+.chat__typed {
+  font-weight: 600;
+}
+
+.chat__caret {
+  width: 2px;
+  height: 20px;
+  margin-left: 2px;
+  background: var(--amber);
+  animation: caret-blink 1s steps(2, start) infinite;
+}
+
+@keyframes caret-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+html[data-motion="off"] .chat__caret {
+  display: none;
+}
+
+@media (max-width: 1060px) {
+  .bot {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .chat__feed {
+    padding: 14px 14px 8px;
+    min-height: 236px;
+  }
+
+  .chat__used {
+    margin-left: 0;
+  }
+
+  .rankcard {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .rankcard__av {
+    width: 46px;
+    height: 46px;
+    font-size: 22px;
+  }
+
+  .rankcard__lvl b {
+    font-size: 38px;
+  }
+}
