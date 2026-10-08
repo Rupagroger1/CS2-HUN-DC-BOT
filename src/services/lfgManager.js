@@ -2,8 +2,9 @@
 //
 // Hogyan használják a tagok: bárhol kiadják a `/csapattárs keresés` parancsot (vagy a panel gombját), kitöltenek egy
 // űrlapot (hány társ kell, a rangjuk, kiket várnak, mikor, megjegyzés), és a bot kiírja a keresést a mód csatornájába.
-// A hirdetés követi a jelentkezőket (létszámsáv, névsor rangokkal), a „Csatlakozom / Kilépek / Kezelés / Lezárom”
-// gombok működnek, és ha megvan a csapat, a bot privát (csak a csapattagoknak belépős) hangszobát nyit.
+// A hirdetés (lfgCard.js: Components V2 kártya) követi a jelentkezőket (létszámsáv, névsor rangokkal), a „Csatlakozom /
+// Kilépek / Kezelés” gombok működnek (a lezárás, szerkesztés stb. a Kezelés privát panelén), és ha megvan a csapat, a
+// bot privát (csak a csapattagoknak belépős) hangszobát nyit.
 //
 // Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, a
 // „hasonló rang” tartományba eső rangokat pingeli (nem az egész módot), és a jelentkezőnél figyelmeztet, ha a
@@ -45,9 +46,25 @@ const {
   resolveWhen,
 } = require('./lfgTime');
 const { MAX_NOTE_LENGTH, sanitizeNote } = require('./lfgText');
-
-const PREFIX = 'lfg2:';
-const LEGACY_PREFIX = 'lfg:';
+const {
+  CLOSE_REASONS,
+  LEGACY_PREFIX,
+  MODES,
+  PREFIX,
+  STATUS,
+  STATUS_COLORS,
+  clip,
+  isActive,
+  joinerCount,
+  memberRankText,
+  messageUrlFor,
+  rangeText,
+  roomUrlFor,
+  slotBar,
+  stillNeeded,
+  whenText: describeWhen,
+} = require('./lfgModes');
+const { buildAdCard, buildPanelCard } = require('./lfgCard');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
@@ -65,65 +82,6 @@ const REJOIN_COOLDOWN_MS = MINUTE_MS;
 const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
 const MAX_BUMPS = 3;
 
-const STATUS = Object.freeze({
-  OPEN: 'open',
-  FULL: 'full',
-  CLOSED: 'closed',
-  EXPIRED: 'expired',
-  REPLACED: 'replaced',
-});
-
-const CLOSE_REASONS = {
-  owner: 'A kereső lezárta a keresést.',
-  staff: 'Moderátor lezárta a keresést.',
-  expired: 'A keresés lejárt.',
-  replaced: 'A kereső új keresést indított.',
-  owner_left: 'A kereső elhagyta a szervert.',
-  message_deleted: 'A hirdetés törlődött.',
-};
-
-const MODES = {
-  premier: {
-    label: 'Premier',
-    emoji: '<:Premier:1470112246456652088>',
-    channelId: '1112063360679293018',
-    teamSize: 5,
-    color: 0xd4a72c,
-    blurb: 'Rangsorolt 5v5, CS Ratinggel.',
-  },
-  versengo: {
-    label: 'Versengő',
-    emoji: '<:CS2:1444731345006755860>',
-    channelId: '1268164921795809352',
-    teamSize: 5,
-    color: 0x4f8ef7,
-    blurb: 'Klasszikus 5v5 rangokkal.',
-  },
-  szarnyseged: {
-    label: 'Szárnysegéd',
-    emoji: '<:wingman:1470119816105824352>',
-    channelId: '1268165013596672023',
-    teamSize: 2,
-    color: 0xa06cd5,
-    blurb: '2v2, elég egyetlen társ.',
-  },
-  faceit: {
-    label: 'Faceit',
-    emoji: '<:faceit:1470112700163035300>',
-    channelId: '1268262074597773372',
-    teamSize: 5,
-    color: 0xff5500,
-    blurb: 'Külön platform, szintekkel és ELO-val.',
-  },
-};
-
-const STATUS_COLORS = {
-  [STATUS.FULL]: 0x22c55e,
-  [STATUS.CLOSED]: 0x64748b,
-  [STATUS.EXPIRED]: 0x64748b,
-  [STATUS.REPLACED]: 0x64748b,
-};
-
 const SCOPE_LABELS = {
   similar: 'Hasonló rangúakat',
   any: 'Bármilyen rangot',
@@ -136,13 +94,13 @@ function ephemeral(content, extra = {}) {
   return { content, flags: MessageFlags.Ephemeral, ...extra };
 }
 
-function clip(text, max) {
-  const value = String(text ?? '');
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
-}
-
 function logError(scope, error) {
   console.error(`Csapatkereső: ${scope}: ${error?.message ?? error}`);
+}
+
+// A Discord a kérés tartalmát utasította el (400 / „Invalid Form Body”), nem jogosultság vagy hiányzó csatorna miatt.
+function isRejectedContent(error) {
+  return error?.status === 400 || error?.code === 50035;
 }
 
 function parseState(raw) {
@@ -204,43 +162,11 @@ function toPost(row) {
   };
 }
 
-function joinerCount(post) {
-  return post.members.filter((member) => member.id !== post.ownerId).length;
-}
-
-function stillNeeded(post) {
-  return Math.max(0, post.wanted - joinerCount(post));
-}
-
-function isActive(post) {
-  return post.status === STATUS.OPEN || post.status === STATUS.FULL;
-}
-
-function memberRankText(member) {
-  if (!member.rankLabel) return 'nincs megadott rang';
-  return `${member.rankEmoji ? `${member.rankEmoji} ` : ''}${member.rankLabel}`;
-}
-
-function slotBar(post) {
-  const filled = Math.max(0, Math.min(post.teamSize, post.teamSize - post.wanted + joinerCount(post)));
-  return `${'🟩'.repeat(filled)}${'⬛'.repeat(post.teamSize - filled)}  **${filled}/${post.teamSize}**`;
-}
-
 function formatDuration(ms) {
   const totalSeconds = Math.max(1, Math.ceil(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return minutes > 0 ? `${minutes} perc ${seconds} mp` : `${seconds} mp`;
-}
-
-function roomUrlFor(post) {
-  return post.roomChannelId && !post.roomDeletedAt
-    ? `https://discord.com/channels/${post.guildId}/${post.roomChannelId}`
-    : null;
-}
-
-function messageUrlFor(post) {
-  return post.messageId ? `https://discord.com/channels/${post.guildId}/${post.channelId}/${post.messageId}` : null;
 }
 
 class LfgManager {
@@ -416,32 +342,16 @@ class LfgManager {
   // --- Megjelenítés ---
 
   buildPanelPayload() {
-    const embed = new EmbedBuilder()
-      .setTitle('Csapattárs kereső')
-      .setColor(0x22c55e)
-      .setDescription([
-        'Válaszd ki a játékmódot, töltsd ki az űrlapot, és a bot kiírja a keresést a mód csatornájába, **a rangodnak megfelelő tagok értesítésével**.',
-        'Aki jelentkezik, felkerül a hirdetésre. Ha megvan a csapat, a bot **privát hangszobát** nyit nektek.',
-        'Parancsból is indíthatsz keresést, bárhol: `/csapattárs keresés`. A nyitott keresések: `/csapattárs lista`.',
-      ].join('\n\n'))
-      .addFields(Object.values(MODES).map((mode) => ({
-        name: `${mode.emoji} ${mode.label}`,
-        value: mode.blurb,
-        inline: true,
-      })))
-      .setFooter({ text: 'A rangodat a Rangjaim beállításánál adhatod meg, a bot ebből tölti ki az űrlapot.' });
-
-    const row = new ActionRowBuilder().addComponents(
-      ...Object.entries(MODES).map(([key, mode]) => new ButtonBuilder()
-        .setCustomId(`${PREFIX}start:${key}`)
-        .setLabel(mode.label)
-        .setEmoji(mode.emoji)
-        .setStyle(ButtonStyle.Primary)),
-    );
-    return { embeds: [embed], components: [row] };
+    return buildPanelCard();
   }
 
+  // Az új hirdetések Components V2 kártyák (meta.ui = 'v2'); a korábban kiírt, embedes hirdetések embedesek maradnak
+  // (egy üzenet nem alakítható át egyikből a másikba), így a már kint lévők is frissíthetők.
   buildPostPayload(post) {
+    return post.meta?.ui === 'v2' ? buildAdCard(post) : this.buildLegacyPostPayload(post);
+  }
+
+  buildLegacyPostPayload(post) {
     const mode = MODES[post.mode];
     const joined = joinerCount(post);
     const need = stillNeeded(post);
@@ -474,15 +384,7 @@ class LfgManager {
     embed.addFields({ name: 'Névsor', value: clip(rosterLines.join('\n'), 1000), inline: false });
 
     if (meta.range) {
-      const rangeText = meta.range.label ?? 'Bármilyen rang';
-      const emojis = !meta.range.isEverything && meta.range.scope !== 'any'
-        ? [meta.range.firstEmoji, meta.range.lastEmoji].filter(Boolean)
-        : [];
-      embed.addFields({
-        name: 'Keresett rang',
-        value: `${emojis.length ? `${emojis.join(' ')} ` : ''}${rangeText}`,
-        inline: true,
-      });
+      embed.addFields({ name: 'Keresett rang', value: rangeText(post), inline: true });
     }
 
     embed.addFields({ name: 'Mikor', value: this.whenText(post), inline: true });
@@ -525,12 +427,7 @@ class LfgManager {
   }
 
   whenText(post) {
-    const startsAt = post.meta?.startsAt;
-    if (startsAt && post.meta?.whenKind === 'at') {
-      const seconds = Math.floor(startsAt / 1000);
-      return `<t:${seconds}:t> · <t:${seconds}:R>`;
-    }
-    return post.whenLabel ?? 'Megbeszéljük';
+    return describeWhen(post);
   }
 
   // --- Panel ---
@@ -555,8 +452,8 @@ class LfgManager {
     if (!channel?.isTextBased?.()) return { status: 'missing_channel' };
 
     const payload = this.buildPanelPayload();
-    const hash = JSON.stringify(payload.embeds.map((embed) => embed.toJSON()))
-      + JSON.stringify(payload.components.map((row) => row.toJSON()));
+    const hash = JSON.stringify((payload.embeds ?? []).map((embed) => embed.toJSON()))
+      + JSON.stringify(payload.components.map((component) => component.toJSON()));
 
     if (!force && state?.messageId && state.channelId === channel.id && state.hash === hash) {
       const existing = await channel.messages.fetch(state.messageId).catch(() => null);
@@ -968,6 +865,7 @@ class LfgManager {
       ownerAvatar: interaction.user.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null,
       ownerRankRoleId: rankEntry?.roleIds?.[0] ?? null,
       ownerName: clip(member?.displayName ?? interaction.user.globalName ?? interaction.user.username, 80),
+      ui: 'v2',
     };
 
     const insert = await db.run(
@@ -997,14 +895,26 @@ class LfgManager {
     }
 
     const pings = this.computePings(guild, modeData, range);
+    post.meta.pinged = pings.allowed;
+    // A kártyában említett tagok (kereső, jelentkezők) nem kapnak pinget: csak a megadott rangok.
+    const allowedMentions = { parse: [], roles: pings.allowed };
     try {
-      const message = await channel.send({
-        content: pings.allowed.length ? pings.allowed.map((id) => `<@&${id}>`).join(' ') : undefined,
-        ...this.buildPostPayload(post),
-        allowedMentions: { users: [interaction.user.id], roles: pings.allowed },
-      });
+      let message;
+      try {
+        message = await channel.send({ ...this.buildPostPayload(post), allowedMentions });
+      } catch (error) {
+        // Ha a Discord magát az új kártyát utasítja el (érvénytelen tartalom), a hirdetés a régi, embedes kinézettel
+        // még kiírható; a többi hibánál (jogosultság, hiányzó csatorna) ez sem segítene.
+        if (post.meta.ui !== 'v2' || !isRejectedContent(error)) throw error;
+        logError(`a kártya kinézetét a Discord elutasította (#${post.id}), tartalék: embedes hirdetés`, error);
+        post.meta.ui = null;
+        message = await channel.send({
+          ...this.buildPostPayload(post),
+          content: pings.allowed.length ? pings.allowed.map((id) => `<@&${id}>`).join(' ') : undefined,
+          allowedMentions,
+        });
+      }
       post.messageId = message.id;
-      post.meta.pinged = pings.allowed;
       await this.savePost(post);
       const stamp = Date.now();
       for (const roleId of pings.allowed) this.lastPing.set(roleId, stamp);
@@ -1196,7 +1106,7 @@ class LfgManager {
     const outcome = await this.withUserLock(interaction.user.id, () => this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (post.ownerId === interaction.user.id) return { error: 'Te vagy a kereső, a hirdetést a Lezárom gombbal zárhatod le.', post };
+      if (post.ownerId === interaction.user.id) return { error: 'Te vagy a kereső, a hirdetést a **Kezelés** gombnál zárhatod le.', post };
       if (!post.members.some((member) => member.id === interaction.user.id)) return { error: 'Nem jelentkeztél erre a keresésre.', post };
 
       post.members = post.members.filter((member) => member.id !== interaction.user.id);
@@ -1584,7 +1494,8 @@ class LfgManager {
     if (!post.messageId) return;
     const channel = this.client.channels.cache.get(post.channelId) ?? await this.client.channels.fetch(post.channelId).catch(() => null);
     const message = await channel?.messages?.fetch(post.messageId).catch(() => null);
-    await message?.edit(this.buildPostPayload(post)).catch((error) => logError(`a hirdetés frissítése sikertelen (#${post.id})`, error));
+    await message?.edit({ ...this.buildPostPayload(post), allowedMentions: { parse: [] } })
+      .catch((error) => logError(`a hirdetés frissítése sikertelen (#${post.id})`, error));
   }
 
   // --- Hangszoba ---
