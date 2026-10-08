@@ -38,7 +38,7 @@ const { buildMemberLogMessage } = require('./services/memberLogCard');
 const VoiceTracker = require('./voiceTracker');
 const GiveawayManager = require('./giveawayManager');
 const TicketManager = require('./ticketManager');
-const lfgManager = require('./services/lfgManager');
+const LfgManager = require('./services/lfgManager');
 const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
 const {
   XP_TYPES,
@@ -1482,6 +1482,7 @@ function registerProcessGuards() {
     activityStats.stop();
     commandUsageLog.stop();
     websiteSync.stop();
+    lfgManager.stop();
     // Előbb a még nem mentett aktivitás- és parancsnapló-adatok, utána az adatbázis-flush.
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
@@ -1495,6 +1496,7 @@ function registerProcessGuards() {
     activityStats.stop();
     commandUsageLog.stop();
     websiteSync.stop();
+    lfgManager.stop();
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
@@ -2716,6 +2718,8 @@ const ticketManager = new TicketManager(client, {
   maxOpenTicketsPerUser: resolvedMaxOpenTickets,
 });
 client.ticketManager = ticketManager;
+const lfgManager = new LfgManager(client, { guildId: process.env.GUILD_ID ?? null });
+client.lfgManager = lfgManager;
 const logManager = new LogManager(client, {
   guildId: process.env.GUILD_ID ?? null,
   defaultChannelIds: LOG_CHANNEL_ID ? [LOG_CHANNEL_ID] : [],
@@ -3603,6 +3607,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Parancsnapló', () => commandUsageLog.init());
   runStartupBackground('Rangválasztó', () => selfRoles.init());
   runStartupBackground('Ticketpanel', () => ticketManager.init());
+  runStartupBackground('Csapatkereső', () => lfgManager.init());
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   if (DATABASE_BACKUP_ENABLED) {
@@ -3887,6 +3892,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
+    if ((interaction.isMessageComponent() || interaction.isModalSubmit()) && lfgManager.isLfgInteraction(interaction)) {
+      await lfgManager.handleInteraction(interaction).catch((error) => {
+        if (!isIgnorableInteractionError(error)) {
+          console.error(`Csapatkereső hiba: ${error.message}`);
+          if (interaction.isRepliable?.() && !interaction.replied && !interaction.deferred) {
+            interaction.reply({ content: 'Hiba történt. Próbáld meg újra kicsit később.', flags: MessageFlags.Ephemeral }).catch(() => {});
+          }
+        }
+      });
+      return;
+    }
+
     if (interaction.isMessageComponent() && selfRoles.isSelfRoleInteraction(interaction)) {
       await selfRoles.handleInteraction(interaction).catch((error) => {
         if (!isIgnorableInteractionError(error)) {
@@ -3946,9 +3963,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
         });
         return;
       }
-      if (await lfgManager.handleButton(interaction)) {
-        return;
-      }
       return;
     }
 
@@ -3957,15 +3971,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (handled) {
       return;
     }
-    if (await lfgManager.handleSelectMenu(interaction)) {
-      return;
-    }
   } else if (interaction.isStringSelectMenu()) {
     const handled = await tempVoiceManager.handleControlInteraction(interaction);
     if (handled) {
-      return;
-    }
-    if (await lfgManager.handleSelectMenu(interaction)) {
       return;
     }
   }
@@ -3993,9 +4001,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isModalSubmit()) {
       const handled = await tempVoiceManager.handleControlInteraction(interaction);
       if (handled) {
-        return;
-      }
-      if (await lfgManager.handleModal(interaction)) {
         return;
       }
       if (ticketManager.isTicketModal(interaction.customId)) {

@@ -1164,6 +1164,38 @@ const SQLITE_SCHEMA_STATEMENTS = [
       PRIMARY KEY (guild_id, user_id)
     )
   `,
+  `
+    CREATE TABLE IF NOT EXISTS lfg_posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT,
+      owner_id TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      team_size INTEGER NOT NULL,
+      missing INTEGER NOT NULL,
+      members_json TEXT NOT NULL,
+      rank_text TEXT,
+      rank_role_id TEXT,
+      when_label TEXT,
+      note TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      closed_at INTEGER,
+      room_channel_id TEXT,
+      room_created_at INTEGER,
+      room_deleted_at INTEGER
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_lfg_posts_owner_status
+    ON lfg_posts (guild_id, owner_id, status)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_lfg_posts_status_expiry
+    ON lfg_posts (status, expires_at)
+  `,
 ];
 
 function mysqlEngineSuffix() {
@@ -1504,6 +1536,31 @@ const MYSQL_SCHEMA_STATEMENTS = [
       PRIMARY KEY (guild_id, user_id)
     )${mysqlEngineSuffix()}
   `,
+  `
+    CREATE TABLE IF NOT EXISTS lfg_posts (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      message_id VARCHAR(32) NULL,
+      owner_id VARCHAR(32) NOT NULL,
+      mode VARCHAR(32) NOT NULL,
+      team_size INT NOT NULL,
+      missing INT NOT NULL,
+      members_json TEXT NOT NULL,
+      rank_text VARCHAR(255) NULL,
+      rank_role_id VARCHAR(32) NULL,
+      when_label VARCHAR(100) NULL,
+      note TEXT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'open',
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      closed_at BIGINT NULL,
+      room_channel_id VARCHAR(32) NULL,
+      room_created_at BIGINT NULL,
+      room_deleted_at BIGINT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
 ];
 
 const MYSQL_INDEX_DEFINITIONS = [
@@ -1527,6 +1584,8 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'moderation_cases', name: 'idx_moderation_cases_guild_active_action_expiry_user', definition: '(guild_id, active, action_type, expires_at, user_id, created_at)' },
   { table: 'command_usage', name: 'idx_command_usage_guild_used', definition: '(guild_id, used_at)' },
   { table: 'command_usage', name: 'idx_command_usage_guild_command_used', definition: '(guild_id, command_name, used_at)' },
+  { table: 'lfg_posts', name: 'idx_lfg_posts_owner_status', definition: '(guild_id, owner_id, status)' },
+  { table: 'lfg_posts', name: 'idx_lfg_posts_status_expiry', definition: '(status, expires_at)' },
 ];
 
 function stripIdentifierQuotes(value) {
