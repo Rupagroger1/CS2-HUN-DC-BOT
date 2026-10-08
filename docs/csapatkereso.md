@@ -53,8 +53,16 @@ módosítanak, a csapatkereső is követi (10 percen belül).
 * Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli); új keresés 2 percenként indítható.
 * Egy játékos egyszerre egy keresésben szerepelhet (kereső vagy jelentkező).
 * A „hány társat keresel” alapján telik be a hirdetés (a keresővel együtt lévő haverokat nem kell jelentkeztetni).
-* Betelés után **privát hangszoba** nyílik (csak a csapattagoknak belépős, a hirdetés csatornájának kategóriájában); a kereső
-  korábban is nyithat (Kezelés, 🔊); a később csatlakozók automatikusan engedélyt kapnak. Az üres szoba 3 perc után törlődik.
+* Betelés után **privát hangszoba** `Csapat · <kereső>` néven nyílik (csak a csapattagoknak belépős, a hirdetés csatornájának
+  kategóriájában, a csapat létszámának megfelelő limittel); a kereső korábban is nyithat (Kezelés, 🔊); a később csatlakozók
+  automatikusan engedélyt kapnak.
+* **A hangszoba élettartama** (a bot percenként ellenőriz):
+  * Ha még **senki nem lépett be**, a szoba **15 percig** vár. Időpontra szerveződött csapatnál az **időpont után** számít a
+    15 perc (legfeljebb 12 órával a szoba létrehozása után). Utána a szoba törlődik, a hirdetésről eltűnik a hivatkozás.
+  * Amíg valaki **bent van**, a szoba marad (nincs felső korlát).
+  * Ha **mindenki kilépett** belőle, a szoba **3–4 perc múlva** törlődik (a türelmi idő egy gyors újracsatlakozást kibír).
+  * Törölt szobát a kereső a **Kezelés → Hangszoba nyitása** gombbal újra megnyithat (a csapat tagjai kapnak belépési jogot).
+  * Ha a szobát kézzel törlik, a bot ezt rögzíti, és eltávolítja a hivatkozást a hirdetésről.
 * A megjegyzésben nem lehet link/meghívó (a hirdetést a bot teszi ki, így a spamszűrő nem látná); az említések semlegesítve vannak.
 * Timeout alatt és felfüggesztett fiókkal nem használható.
 * A hirdetés alapból 20 percig él (időponttal: az időpont után 45 percig, „ma este” / „később”: 3 óráig), +1 órával

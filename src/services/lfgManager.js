@@ -73,6 +73,11 @@ const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
 const PING_COOLDOWN_MS = 5 * MINUTE_MS;
 const MAX_LIFETIME_MS = 18 * HOUR_MS;
 const EXTEND_STEP_MS = HOUR_MS;
+// Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
+// időpont után számítva, legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS-ig); a már használt szoba, amikor mindenki kilépett belőle,
+// ennyi türelmi idő (+ egy takarítási kör) után törlődik, hogy egy gyors újracsatlakozás ne nyissa újra a kérdést.
+const ROOM_UNUSED_MS = 15 * MINUTE_MS;
+const ROOM_UNUSED_SCHEDULED_MAX_MS = 12 * HOUR_MS;
 const ROOM_EMPTY_GRACE_MS = 3 * MINUTE_MS;
 const KEEP_FINISHED_POSTS_MS = 45 * 24 * HOUR_MS;
 const VERIFY_MESSAGE_EVERY_MS = 10 * MINUTE_MS;
@@ -175,6 +180,27 @@ function toPost(row) {
     roomCreatedAt: row.room_created_at != null ? Number(row.room_created_at) : null,
     roomDeletedAt: row.room_deleted_at != null ? Number(row.room_deleted_at) : null,
   };
+}
+
+// Meddig vár a még üresen álló szoba: a létrehozástól számított ROOM_UNUSED_MS; ha a csapat időpontra szerveződött, az
+// időpont utáni ROOM_UNUSED_MS (de legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS a létrehozástól).
+function roomUnusedDeadline(post) {
+  const created = Number(post.roomCreatedAt ?? 0);
+  let deadline = created + ROOM_UNUSED_MS;
+  const startsAt = Number(post.meta?.startsAt ?? 0);
+  if (post.meta?.whenKind === 'at' && startsAt) {
+    deadline = Math.max(deadline, Math.min(startsAt + ROOM_UNUSED_MS, created + ROOM_UNUSED_SCHEDULED_MAX_MS));
+  }
+  return deadline;
+}
+
+// A csapatnak szóló rövid magyarázat a szoba élettartamáról.
+function roomRuleNote(post) {
+  const startsAt = Number(post.meta?.startsAt ?? 0);
+  const unused = post.meta?.whenKind === 'at' && startsAt && startsAt > Date.now()
+    ? `Ha a megbeszélt időpont (<t:${Math.floor(startsAt / 1000)}:t>) után 15 percen belül senki nem lép be, a szoba törlődik`
+    : 'Ha 15 percen belül senki nem lép be, a szoba törlődik';
+  return `-# 🔊 ${unused}; ha mindenki kilép belőle, 3 perc múlva törlődik. A **Kezelés** gombbal újra megnyitható.`;
 }
 
 function formatDuration(ms) {
@@ -1182,7 +1208,7 @@ class LfgManager {
     const mentions = post.members.map((member) => `<@${member.id}>`).join(' ');
     const roomText = room ? ` Hangszoba: <#${room.id}>` : '';
     const payload = {
-      content: `🎉 **Megvan a csapat!** ${mentions}.${roomText}`,
+      content: `🎉 **Megvan a csapat!** ${mentions}.${roomText}${room ? `\n${roomRuleNote(post)}` : ''}`,
       allowedMentions: { users: post.members.map((member) => member.id) },
     };
     const channel = this.client.channels.cache.get(post.channelId) ?? interaction.channel;
@@ -1508,7 +1534,7 @@ class LfgManager {
     await this.answer(
       interaction,
       outcome.post,
-      outcome.error ?? `🔊 ${outcome.existed ? 'A hangszoba' : 'A privát hangszoba elkészült'}: ${outcome.url}\nA csapattagok léphetnek be; aki később csatlakozik, automatikusan engedélyt kap.`,
+      outcome.error ?? `🔊 ${outcome.existed ? 'A hangszoba' : 'A privát hangszoba elkészült'}: ${outcome.url}\nA csapattagok léphetnek be; aki később csatlakozik, automatikusan engedélyt kap.\n${roomRuleNote(outcome.post)}`,
     );
   }
 
@@ -1591,6 +1617,7 @@ class LfgManager {
     post.roomChannelId = room.id;
     post.roomCreatedAt = Date.now();
     post.roomDeletedAt = null;
+    post.meta.roomLastActiveAt = null;
     return room;
   }
 
@@ -1748,9 +1775,25 @@ class LfgManager {
       await markDeleted();
       return;
     }
-    const age = Date.now() - (post.roomCreatedAt ?? 0);
-    if (room.members?.size === 0 && age >= ROOM_EMPTY_GRACE_MS) {
-      await room.delete('Csapattárs-kereső: a hangszoba kiürült').catch(() => {});
+
+    const now = Date.now();
+    if ((room.members?.size ?? 0) > 0) {
+      // Használatban van: megjegyezzük, mikor láttuk utoljára bent embert (innen számít a kiürülés utáni türelmi idő).
+      await this.withPostLock(post.id, async () => {
+        const current = await this.getPost(post.id);
+        if (!current || current.roomChannelId !== post.roomChannelId || current.roomDeletedAt) return;
+        current.meta.roomLastActiveAt = now;
+        await this.savePost(current);
+      });
+      return;
+    }
+
+    const lastActive = Number(post.meta?.roomLastActiveAt ?? 0);
+    const due = lastActive
+      ? now - lastActive >= ROOM_EMPTY_GRACE_MS + this.sweepIntervalMs
+      : now >= roomUnusedDeadline(post);
+    if (due) {
+      await room.delete(lastActive ? 'Csapattárs-kereső: a hangszoba kiürült' : 'Csapattárs-kereső: senki nem lépett be a hangszobába').catch(() => {});
       await markDeleted();
     }
   }
