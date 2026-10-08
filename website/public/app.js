@@ -7,7 +7,8 @@
 
   const REFRESH_MS = 60_000;
   const STALE_AFTER_MS = 15 * 60_000; // ennél régebbi adatnál nem „élő” a szám (pl. a bot épp újraindul)
-  const MILESTONE_STEP = 1000;
+  const MILESTONE_STEP = 500;
+  const MILESTONE_MIN_TARGET = 6500;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
   const MOTION_KEY = 'cs2hun-motion';
 
@@ -670,7 +671,8 @@
   function renderMilestone(members) {
     const section = $('[data-milestone]');
     if (!section || !isFiniteNumber(members) || members <= 0) return;
-    const target = (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP;
+    // A weboldalt a 6 000. tag után közlik, ezért a legkisebb cél a 6 500; fölötte a következő 500-as lépcső.
+    const target = Math.max(MILESTONE_MIN_TARGET, (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP);
     const missing = target - members;
     const percent = Math.min(100, (members / target) * 100);
     $$('[data-target-phrase]').forEach((node) => {
