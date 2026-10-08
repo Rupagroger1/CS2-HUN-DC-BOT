@@ -1,6 +1,6 @@
 # Counter-Strike 2 Hungary
 
-> A Counter-Strike 2 Hungary a magyar CS2-játékosok Discord-közössége (https://cs2hun.hu). Magyarul, percek alatt találsz csapattársat Premierhez, Faceithez, Szárnysegédhez (2v2) és Versengőhöz, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes, csak egy Discord-fiók kell hozzá.
+> A Counter-Strike 2 Hungary – Magyarország egyik legnagyobb CS2-közössége a Discordon (https://cs2hun.hu), több mint 5 900 taggal. Magyarul, percek alatt találsz csapattársat Premierhez, Faceithez, Szárnysegédhez (2v2) és Versengőhöz, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes, csak egy Discord-fiók kell hozzá.
 
 Röviden:
 - Platform: Discord-szerver. Nyelv: magyar.
