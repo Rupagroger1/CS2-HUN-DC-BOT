@@ -64,6 +64,7 @@ const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
+const { rolePingLedger } = require('./services/rolePingLedger');
 const InviteTracker = require('./services/inviteTracker');
 const RestMonitor = require('./services/restMonitor');
 const RuntimeState = require('./services/runtimeState');
@@ -1444,10 +1445,10 @@ function releaseActiveCommandExecution(key, token) {
   }
 }
 
-// Leállításkor a memóriában gyűlt aktivitás- és parancsnapló-adatok mentése; egyik hibája sem
+// Leállításkor a memóriában gyűlt aktivitás-, parancsnapló- és rang-ping adatok mentése; egyik hibája sem
 // akaszthatja meg a másikat vagy az utána következő adatbázis-flusht.
 function flushPendingStats() {
-  return Promise.allSettled([activityStats.flush(), commandUsageLog.flush()]);
+  return Promise.allSettled([activityStats.flush(), commandUsageLog.flush(), rolePingLedger.flush()]);
 }
 
 function registerProcessGuards() {

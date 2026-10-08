@@ -65,10 +65,13 @@ const {
   whenText: describeWhen,
 } = require('./lfgModes');
 const { buildAdCard, buildPanelCard } = require('./lfgCard');
+const { rolePingLedger } = require('./rolePingLedger');
+const { applyRoleMentionLock, parseLockMode } = require('./lfgRoleLock');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
-const PING_COOLDOWN_MS = 5 * MINUTE_MS;
+const ROLE_LOCK_FIRST_RUN_MS = 20 * 1000;
+const ROLE_LOCK_INTERVAL_MS = 30 * MINUTE_MS;
 const MAX_LIFETIME_MS = 18 * HOUR_MS;
 const EXTEND_STEP_MS = HOUR_MS;
 const ROOM_EMPTY_GRACE_MS = 3 * MINUTE_MS;
@@ -181,7 +184,9 @@ class LfgManager {
     this.sweeping = false;
     this.postLocks = new Map();
     this.userLocks = new Map();
-    this.lastPing = new Map(); // rangazonosító -> utolsó pingelés ideje
+    // A rangok pingelési nyilvántartása közös a kézi ping szűrővel (teammateSearchRouter), így a kettő tud egymásról.
+    this.pingLedger = options.pingLedger ?? rolePingLedger;
+    this.roleLockTimers = [];
     this.lastVerified = new Map(); // hirdetés-azonosító -> utolsó ellenőrzés
     this.configCache = new Map();
     this.panelInflight = null;
@@ -195,8 +200,10 @@ class LfgManager {
       console.warn(`Csapatkereső: a discord.js (${discordVersion}) nem támogatja az űrlap-menüket (LabelBuilder), az űrlap nem fog megnyílni. Frissítsd a discord.js-t (^14.26.4).`);
     }
     this.registerListeners();
+    await this.pingLedger.ensureLoaded();
     const guild = this.primaryGuild();
     if (guild) this.ranks.get(guild).catch(() => {});
+    this.startRoleLock();
     await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
     this.sweepTimer = setInterval(() => {
       this.sweep().catch((error) => logError('takarítás sikertelen', error));
@@ -208,8 +215,60 @@ class LfgManager {
   stop() {
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     this.sweepTimer = null;
+    for (const timer of this.roleLockTimers) {
+      clearTimeout(timer);
+      clearInterval(timer);
+    }
+    this.roleLockTimers = [];
     for (const [event, handler] of this.listeners) this.client.off?.(event, handler);
     this.listeners = [];
+  }
+
+  // --- Rangok útvonala és a ping-zár ---
+
+  // Mely rangok tartoznak a csapatkeresőhöz (a játékmódok rangjai és a rangsávok szerepkörei), és melyik csatornákban
+  // pingelhetők: a játékmód beállított csatornájában. A kézi ping szűrő (teammateSearchRouter) ebből dolgozik.
+  // Rangazonosító -> { roleId, modeKeys: Set, channelIds: Set }.
+  async roleRouting(guild) {
+    const directory = await this.ranks.get(guild, { waitMs: 500 });
+    const routing = new Map();
+    for (const modeKey of Object.keys(MODES)) {
+      const data = directory.modes?.[modeKey];
+      if (!data) continue;
+      const channelId = await this.channelIdFor(guild.id, modeKey);
+      const roleIds = [data.modeRoleId, ...data.ladder.flatMap((entry) => entry.roleIds)].filter(Boolean);
+      for (const roleId of roleIds) {
+        const entry = routing.get(roleId) ?? { roleId, modeKeys: new Set(), channelIds: new Set() };
+        entry.modeKeys.add(modeKey);
+        entry.channelIds.add(channelId);
+        routing.set(roleId, entry);
+      }
+    }
+    return routing;
+  }
+
+  // Az LFG_ROLE_MENTION_LOCK=1 beállításnál a bot nem említhetővé teszi a csapatkereső rangjait, így a tagok kézzel nem
+  // tudják pingelni őket (nincs értesítés, amit a törlés már nem hívhatna vissza); a bot a saját hirdetéseivel továbbra is
+  // pingel. „unlock”: visszaállítja az említhetőséget. Alapból ki van kapcsolva.
+  startRoleLock() {
+    if (parseLockMode(process.env.LFG_ROLE_MENTION_LOCK) === 'off' || this.roleLockTimers.length) return;
+    const run = () => this.maintainRoleLock().catch((error) => logError('a ping-zár karbantartása sikertelen', error));
+    const first = setTimeout(run, ROLE_LOCK_FIRST_RUN_MS);
+    const repeat = setInterval(run, ROLE_LOCK_INTERVAL_MS);
+    first.unref?.();
+    repeat.unref?.();
+    this.roleLockTimers.push(first, repeat);
+  }
+
+  async maintainRoleLock() {
+    const mode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
+    const guild = this.primaryGuild();
+    if (mode === 'off' || !guild) return;
+    await guild.roles.fetch().catch(() => null);
+    const routing = await this.roleRouting(guild);
+    const result = await applyRoleMentionLock({ guild, roleIds: [...routing.keys()], mode });
+    if (result.failed) console.warn(`Csapatkereső: a ping-zár ${result.failed} rangnál nem sikerült (jogosultság vagy rangsorrend).`);
+    if (result.skippedReason) console.warn(`Csapatkereső: a ping-zár kimaradt: ${result.skippedReason}`);
   }
 
   registerListeners() {
@@ -916,8 +975,7 @@ class LfgManager {
       }
       post.messageId = message.id;
       await this.savePost(post);
-      const stamp = Date.now();
-      for (const roleId of pings.allowed) this.lastPing.set(roleId, stamp);
+      if (pings.allowed.length) this.pingLedger.markPinged(pings.allowed);
     } catch (error) {
       logError('a hirdetés kiírása sikertelen', error);
       post.status = STATUS.CLOSED;
@@ -973,7 +1031,6 @@ class LfgManager {
     const botPermissions = guild.members?.me?.permissions;
     const allowed = [];
     const suppressed = [];
-    const now = Date.now();
     for (const roleId of roleIds) {
       const role = guild.roles.cache.get(roleId);
       if (!role) continue;
@@ -981,9 +1038,9 @@ class LfgManager {
         suppressed.push({ roleId, reason: 'unpingable' });
         continue;
       }
-      const sinceLast = now - (this.lastPing.get(roleId) ?? 0);
-      if (sinceLast < PING_COOLDOWN_MS) {
-        suppressed.push({ roleId, reason: 'cooldown', remaining: PING_COOLDOWN_MS - sinceLast });
+      const remaining = this.pingLedger.roleCooldownRemaining(roleId);
+      if (remaining > 0) {
+        suppressed.push({ roleId, reason: 'cooldown', remaining });
         continue;
       }
       allowed.push(roleId);
@@ -1435,7 +1492,7 @@ class LfgManager {
       if (!sent && !(await channel?.send(payload).then(() => true).catch(() => false))) {
         return { error: 'Az értesítést nem sikerült kiküldeni.', post };
       }
-      for (const roleId of pings.allowed) this.lastPing.set(roleId, now);
+      this.pingLedger.markPinged(pings.allowed);
       post.meta.lastBumpAt = now;
       post.meta.bumps = Number(post.meta.bumps ?? 0) + 1;
       await this.savePost(post);
@@ -1892,6 +1949,17 @@ class LfgManager {
     if (!permissions?.has?.(PermissionFlagsBits.ManageChannels)) problems.push('A bot nem hozhat létre hangszobát (hiányzik a Csatornák kezelése jog).');
     if (!permissions?.has?.(PermissionFlagsBits.ManageRoles)) problems.push('Privát hangszobához a „Szerepkörök kezelése” jog kell; nélküle a hangszoba nyilvános lesz.');
     lines.push(`Hangszoba kategóriája: ${config.voiceCategoryId ? `<#${config.voiceCategoryId}>` : 'a keresések csatornájának kategóriája'}`);
+
+    const lockMode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
+    const routing = await this.roleRouting(guild);
+    const stillMentionable = [...routing.keys()].filter((roleId) => guild.roles.cache.get(roleId)?.mentionable).length;
+    if (lockMode === 'lock') {
+      lines.push(stillMentionable
+        ? `Ping-zár: be, de ${stillMentionable} rang még említhető (a karbantartás 30 percenként fut)`
+        : 'Ping-zár: be (a csapatkereső rangjait csak a bot pingeli)');
+    } else {
+      lines.push(`Ping-zár: ki (${stillMentionable} rang pingelhető kézzel; a szűrő korlátozza: rangonként 30 perc/tag, 5 perc/bárki, csatornához kötve)`);
+    }
     return { lines, problems };
   }
 }
