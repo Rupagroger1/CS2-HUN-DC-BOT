@@ -1,0 +1,48 @@
+name: Deploy to Cybrancee
+
+# Az audit agba kerulo valtozasok automatikusan felkerulnek a Cybrancee szerverre,
+# a bot pedig ujraindul. Kezzel is inditható (Actions -> Run workflow), "full" bepipalasaval
+# az osszes src/ fajl ujra feltoltodik.
+on:
+  push:
+    branches: [audit]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Minden src/ fajl feltoltese (nem csak a valtozasok)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-cybrancee
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Hibas (nem forduló) kod nem kerulhet fel a szerverre.
+      - name: Szintaxis-ellenorzes
+        run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Feltoltes es ujrainditas
+        env:
+          PANEL_URL: https://panel.cybrancee.com
+          SERVER_ID: ba9c897c
+          PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          FULL: ${{ inputs.full }}
+        run: .github/scripts/deploy-cybrancee.sh
