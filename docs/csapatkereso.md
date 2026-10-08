@@ -32,10 +32,14 @@ A rangok a szerver **Onboarding**-jából jönnek (Premier-értékelés, Verseng
 ahonnan a rangválasztó is. A bot felismeri a rangodat a rangjaid alapján, és előre kitölti az űrlapot. Ha a bevezetőben
 módosítanak, a csapatkereső is követi (10 percen belül).
 
-* **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang. A hirdetés **csak a tartomány rangjait
-  pingeli**, nem az egész módot. Ha a kereső nem ad meg rangot, vagy „bármilyen rangot” vár, a mód rangját pingeli.
-* **Ping-védelem:** ugyanazt a rangot 5 percen belül nem pingeli kétszer (több egyidejű keresés sem spamel); a kereső megkapja,
-  melyik rang miért maradt értesítés nélkül.
+* **Értesítés:** a hirdetés **mindig a játékmód rangját pingeli elsőként** (@Premier, @Versengő, @Szárnysegéd, @Faceit), mellé
+  rang szerinti keresésnél **legfeljebb két rangot**: a kereső rangját és a keresett tartományból a hozzá legközelebbit
+  (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját a bot nem ismeri, csak a játékmód rangja kap értesítést.
+* **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang; ez a „keresett rang” és a jelentkezők
+  rangellenőrzésének tartománya.
+* **Ping-védelem:** ugyanazt a *rangot* 5 percen belül nem pingeli kétszer (ilyenkor a következő legközelebbi jön helyette; több
+  egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
+  értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
 * **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a valódi szint és ELO látszik a
   hirdetésen (✅ Ellenőrzött), és az felülírja a megadottat.
