@@ -4,17 +4,17 @@
 //   - A rangot a játékmódja csatornájában lehet pingelni (a csatornákat a csapatkereső beállításából vesszük).
 //   - Ugyanazt a rangot egy tag 30 percenként pingelheti; bárki 5 percenként (a bot hirdetésével közösen).
 //   - Egy üzenetben legfeljebb 3 csapatkereső rangot lehet pingelni.
-//   - A szabályszegő üzenet törlődik és figyelmeztetés jön; 3 szabályszegés az ablakon belül: timeout.
+//   - A szabályszegő üzenet azonnal törlődik, a figyelmeztetést a tag privátban kapja (zárt DM esetén rövid ideig a csatornában);
+//     3 szabályszegés az ablakon belül: timeout.
 //   - A moderátorokra (admin szintek) a szabályok nem vonatkoznak.
 // A rangok szándékosan mindenkinek pingelhetők, ezért a szabályszegő ping értesítése a törlés előtt kimegy: a szűrő
 // visszatartó erő (törlés, figyelmeztetés, ismétlésnél timeout), az első ping értesítését nem hívhatja vissza.
-const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { PermissionFlagsBits } = require('discord.js');
 const { rolePingLedger } = require('./rolePingLedger');
 const { fallbackRoleRouting } = require('./lfgRouting');
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
-const { span, timeoutNotice, toCardPayload, toPlainPayload, violationNotice } = require('./teammateSearchNotices');
+const { timeoutNotice, toCardPayload, toPlainPayload, violationNotice } = require('./teammateSearchNotices');
 
-const MESSAGE_DELETE_MS = 10000;
 const NOTICE_DELETE_MS = 20000;
 const STRIKE_THRESHOLD = 3;
 const MAX_ROLES_PER_MESSAGE = 3;
@@ -33,20 +33,25 @@ const DELETE_REASONS = {
 };
 
 const TIMEOUT_REASONS = {
-  wrong_channel: 'a csapatkereső rangjait ismételten nem a megfelelő csatornában pingelted.',
-  too_many: 'a csapatkereső rangjait ismételten a megengedettnél gyakrabban pingelted.',
-  personal: 'a csapatkereső rangjait ismételten a megengedettnél gyakrabban pingelted.',
-  shared: 'a csapatkereső rangjait ismételten a megengedettnél gyakrabban pingelted.',
+  wrong_channel: 'a csapatkereső rangjait ismételten nem a megfelelő csatornában pingelted',
+  too_many: 'a csapatkereső rangjait ismételten a megengedettnél gyakrabban pingelted',
+  personal: 'a csapatkereső rangjait ismételten a megengedettnél gyakrabban pingelted',
+  shared: 'a csapatkereső rangjait ismételten a megengedettnél gyakrabban pingelted',
 };
 
-function scheduleDelete(messageLike, delayMs, logReason = null) {
+// A szabályszegő üzenet azonnal törlődik: az értesítés a törlés előtt úgyis kimegy, a késleltetés csak a csatornát szemetelné.
+async function removeMessage(message, logReason) {
+  // A naplóban a törölt üzenet mellett a törlés oka is látszik.
+  message.client?.logManager?.noteBotDeletion?.(message.id, logReason);
+  await message.delete().catch(() => {});
+}
+
+function scheduleDelete(messageLike, delayMs) {
   if (!messageLike) {
     return;
   }
 
   setTimeout(() => {
-    // A naplóban a törölt üzenet mellett a törlés oka is látszik.
-    if (logReason) messageLike.client?.logManager?.noteBotDeletion?.(messageLike.id, logReason);
     messageLike.delete().catch(() => {});
   }, delayMs).unref?.();
 }
@@ -124,7 +129,7 @@ function judge(message, targets, ledger) {
   return null;
 }
 
-// Ideiglenes figyelmeztetés a csatornában: kártya, és ha a Discord elutasítja, ugyanaz sima szövegként.
+// Tartalék: rövid ideig látszó kártya a csatornában (ha a Discord elutasítja a kártyát, ugyanaz sima szövegként).
 async function sendTemporaryNotice(channel, notice, authorId) {
   const reply = await channel.send(toCardPayload(notice, authorId))
     .catch(() => channel.send(toPlainPayload(notice, authorId)).catch(() => null));
@@ -134,39 +139,48 @@ async function sendTemporaryNotice(channel, notice, authorId) {
   return reply;
 }
 
-async function sendTimeoutDm(member, reason, offenseCount) {
-  if (!member?.user) {
+// Privát üzenet a tagnak. Igaz, ha kiment; zárt DM-nél (50007) hamis, mert ott a sima szöveg sem menne ki.
+async function sendPrivateNotice(user, notice) {
+  if (typeof user?.send !== 'function') {
     return false;
   }
-
-  const guildName = member.guild?.name ?? 'a szerveren';
-  const duration = span(ROLE_PING_MUTE_MS);
-  const title = `${duration.adjective[0].toUpperCase()}${duration.adjective.slice(1)} timeout a csapatkereső szabályainak megszegése miatt`;
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle(title)
-    .setDescription([
-      `A(z) **${guildName}** szerveren ideiglenesen némítva lettél.`,
-      '',
-      `**Indok:** ${reason}`,
-    ].join('\n'))
-    .addFields(
-      { name: 'Időtartam', value: duration.noun, inline: true },
-      { name: 'Szabályszegések', value: `${offenseCount} / ${STRIKE_THRESHOLD}`, inline: true },
-      { name: 'Helyes eljárás', value: 'A rangot a játékmódja csatornájában pingeld, vagy használd a `/csapattárs keresés` parancsot (bárhonnan működik). A szabályok ismételt megszegése további intézkedést vonhat maga után.', inline: false },
-    );
-
   try {
-    await member.send({ embeds: [embed] });
+    await user.send(toCardPayload(notice, user.id));
+    return true;
+  } catch (error) {
+    if (error?.code === 50007) {
+      return false;
+    }
+  }
+  try {
+    await user.send(toPlainPayload(notice, user.id));
     return true;
   } catch {
     return false;
   }
 }
 
-// Némítás. A privát üzenet csak sikeres némítás után megy ki, hogy sose állítson valótlant.
-async function applyTimeout(member, guild, offenseCount, reason, now) {
-  const none = { applied: false, alreadyMuted: false, dmSent: false };
+// A figyelmeztetés először privátban megy; ha nem sikerül, a csatornában jelenik meg rövid ideig.
+async function deliver(message, quote, makeNotice) {
+  const guild = message.guild;
+  const ctx = {
+    guildId: guild.id,
+    guildName: guild.name,
+    channelId: message.channelId,
+    quote,
+    roleName: (id) => guild.roles?.cache?.get(id)?.name,
+    channelName: (id) => guild.channels?.cache?.get(id)?.name,
+  };
+  if (await sendPrivateNotice(message.author, makeNotice('dm', ctx))) {
+    return 'dm';
+  }
+  await sendTemporaryNotice(message.channel, makeNotice('channel', ctx), message.author.id);
+  return 'channel';
+}
+
+// Némítás. Az értesítés csak sikeres némítás után megy ki, hogy sose állítson valótlant.
+async function applyTimeout(member, guild, now) {
+  const none = { applied: false, alreadyMuted: false };
   if (!member?.user) {
     return none;
   }
@@ -193,26 +207,33 @@ async function applyTimeout(member, guild, offenseCount, reason, now) {
     return none;
   }
 
-  return { applied: true, alreadyMuted: false, dmSent: await sendTimeoutDm(member, reason, offenseCount) };
+  return { applied: true, alreadyMuted: false };
 }
 
 async function enforce(message, member, verdict, ledger) {
   const authorId = message.author.id;
-  scheduleDelete(message, MESSAGE_DELETE_MS, DELETE_REASONS[verdict.kind]);
+  const quote = message.cleanContent ?? message.content ?? '';
+  await removeMessage(message, DELETE_REASONS[verdict.kind]);
 
   const strike = ledger.recordStrike(authorId, { soft: verdict.soft });
   let timeout = null;
   if (!strike.soft && strike.count >= STRIKE_THRESHOLD) {
-    timeout = await applyTimeout(member, message.guild, strike.count, TIMEOUT_REASONS[verdict.kind], ledger.now());
+    timeout = await applyTimeout(member, message.guild, ledger.now());
     // A számláló csak akkor nullázódik, ha a tag tényleg némítva van; sikertelen némításnál marad, hogy a következő
     // szabályszegésnél újra próbálkozzon.
     if (timeout.applied || timeout.alreadyMuted) ledger.clearStrikes(authorId);
   }
 
-  const notice = timeout?.applied
-    ? timeoutNotice({ authorId, dmSent: timeout.dmSent, config: NOTICE_CONFIG })
-    : violationNotice({ authorId, verdict, strike, now: ledger.now(), config: NOTICE_CONFIG });
-  await sendTemporaryNotice(message.channel, notice, authorId);
+  const now = ledger.now();
+  if (timeout?.applied) {
+    await deliver(message, quote, (delivery, ctx) => timeoutNotice({
+      authorId, now, config: NOTICE_CONFIG, reason: TIMEOUT_REASONS[verdict.kind], delivery, ctx,
+    }));
+  } else {
+    await deliver(message, quote, (delivery, ctx) => violationNotice({
+      authorId, verdict, strike, now, config: NOTICE_CONFIG, delivery, ctx,
+    }));
+  }
   return true;
 }
 
