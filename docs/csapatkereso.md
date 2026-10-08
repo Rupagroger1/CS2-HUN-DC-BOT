@@ -57,13 +57,14 @@ A játékmódok és a rangsávok szerepkörei (pl. @Premier, @10,000-14,999, @Si
 | Eset | Mit csinál a bot |
 | --- | --- |
 | A rangot a játékmódja csatornájában pingeli (a csatornákat a `/csapatkereso csatorna` állítja; szálban is jó) | Átengedi. |
-| Ugyanazt a rangot 30 percen belül újra pingeli | 10 mp múlva törli az üzenetet, figyelmeztet. Szabályszegés. |
-| Rossz csatornában pingeli | 10 mp múlva törli, megmondja a helyes csatornát (és hogy a `/csapattárs keresés` bárhonnan működik). Szabályszegés; a várakozás **nem** indul el, a helyes csatornában azonnal pingelhet. |
+| Ugyanazt a rangot 30 percen belül újra pingeli | Azonnal törli az üzenetet, privátban figyelmeztet. Szabályszegés. |
+| Rossz csatornában pingeli | Azonnal törli, privátban megmondja a helyes csatornát (és hogy a `/csapattárs keresés` bárhonnan működik). Szabályszegés; a várakozás **nem** indul el, a helyes csatornában azonnal pingelhet. |
 | Egy üzenetben 3-nál több rangot pingel | Törlés, figyelmeztetés. Szabályszegés. |
 | Más épp most pingelte a rangot (5 percen belül, a bot hirdetése is számít) | Törlés, a hátralévő idővel. Az első ilyen még nem szabályszegés, az ismétlés már az. |
-| 3 szabályszegés 30 percen belül | Timeout (alapból 1 óra: `ROLE_PING_MUTE_MS`) és privát üzenet. A privát üzenet csak sikeres némítás után megy ki. |
+| 3 szabályszegés 30 percen belül | Timeout (alapból 1 óra: `ROLE_PING_MUTE_MS`). Az értesítés csak sikeres némítás után megy ki. |
 
-* A figyelmeztetés egységes kártya (`teammateSearchNotices.js`): cím, az üzenet törlésének közlése, **Indok**, érintett **Rang**, **Engedélyezett csatorna** / **Újra pingelhető** (élő időbélyeggel), **Helyes eljárás**, alul a szabályszegés-számláló (●●○). A kártya színe a súlyt jelzi: szürke az első enyhe eset, sárga az 1., narancs a 2. szabályszegés, piros a timeout. 20 mp után eltűnik.
+* **A figyelmeztetést a tag privátban kapja** (a csatorna tiszta marad, nincs nyilvános megszégyenítés). A privát kártya a kiszolgáló nevét, a csatorna linkjét és a törölt üzenet szövegét is tartalmazza, hogy át tudja másolni a megfelelő csatornába. Ha a tag DM-je zárt, a kártya 20 mp-ig a csatornában jelenik meg (a tag említésével, a szöveg idézése nélkül).
+* A kártya (`teammateSearchNotices.js`): cím, **Indok**, érintett **Rang**, **Engedélyezett csatorna** / **Újra pingelhető** (élő időbélyeggel), **Helyes eljárás**, alul a szabályszegés-számláló (●●○). A színe a súlyt jelzi: szürke az első enyhe eset, sárga az 1., narancs a 2. szabályszegés, piros a timeout.
 * A moderátorokra (Próbaidős Admin és följebb) a szabályok nem vonatkoznak, de a pingjük számít a közös 5 perces várakozásban.
 * A nyilvántartás (várakozások, szabályszegések) az `app_state`-ben is él (`role_ping_ledger`), újraindítás után sem nullázódik.
 * A rangok **szándékosan mindenkinek pingelhetők** (ez a lényegük), ezért a szabályszegő ping értesítése a törlés előtt kimegy.
