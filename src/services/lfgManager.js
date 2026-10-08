@@ -69,7 +69,7 @@ const {
 const { buildAdCard, buildPanelCard } = require('./lfgCard');
 const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
 const { buildRoleRouting } = require('./lfgRouting');
-const { applyRoleMentionLock, parseLockMode } = require('./lfgRoleLock');
+const { applyRoleMentionLock, parseLockMode, roleEditMode } = require('./lfgRoleLock');
 const { describeAutoModRule, syncAutoModRule } = require('./lfgAutoMod');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
@@ -278,8 +278,10 @@ class LfgManager {
     return buildRoleRouting(directory, (modeKey) => config.channels?.[modeKey] || MODES[modeKey].channelId);
   }
 
-  // Ping-zár (lfgRoleLock.js): a játékmódok és a rangok nem említhetők, csak a hirdetés pingeli őket. Induláskor kicsivel
-  // később, majd 30 percenként ellenőrzi (az új rangokat és az esetleg visszakapcsolt említhetőséget is rendbe teszi).
+  // Ping-zár (lfgRoleLock.js) és AutoMod-szabály (lfgAutoMod.js): a játékmódok és a rangok csak a `/csapattárs` paranccsal
+  // pingelhetők. Puha módban (alapállapot) a rangok pingelhetők maradnak, a próbálkozást az AutoMod blokkolja és figyelmeztet;
+  // zárolt módban nem is említhetők. Induláskor kicsivel később, majd 30 percenként ellenőrzi (az új rangokat és az esetleg
+  // átállított említhetőséget is rendbe teszi).
   startRoleLock() {
     if (parseLockMode(process.env.LFG_ROLE_MENTION_LOCK) === 'off' || this.roleLockTimers.length) return;
     const run = () => this.maintainRoleLock().catch((error) => logError('a ping-zár karbantartása sikertelen', error));
@@ -298,15 +300,15 @@ class LfgManager {
     try {
       await guild.roles.fetch().catch(() => null);
       const routing = await this.roleRouting(guild);
-      // Előbb az AutoMod-szabály (azonnal védi a begépelt „@Premier”-t), utána a lassabb, rangonkénti zárolás.
-      const roleNames = [...routing.values()]
-        .sort((a, b) => Number(b.primary) - Number(a.primary))
+      // Előbb az AutoMod-szabály (azonnal véd), utána a lassabb, rangonkénti említhetőség-átállítás.
+      const modeNames = [...routing.values()]
+        .filter((entry) => entry.primary)
         .map((entry) => guild.roles.cache.get(entry.roleId)?.name)
         .filter(Boolean);
-      const rule = await syncAutoModRule({ guild, roleNames, mode });
+      const rule = await syncAutoModRule({ guild, roleNames: modeNames, roleIds: [...routing.keys()], mode });
       if (rule.action === 'failed' || rule.action === 'skipped') console.warn(`Csapatkereső: az AutoMod-szabály nem frissült: ${rule.reason}`);
-      if (rule.dropped) console.warn(`Csapatkereső: az AutoMod-szabályba ${rule.dropped} rangnév már nem fért bele.`);
-      const result = await applyRoleMentionLock({ guild, roleIds: [...routing.keys()], mode });
+      if (rule.dropped) console.warn(`Csapatkereső: az AutoMod-szabályba ${rule.dropped} tétel már nem fért bele.`);
+      const result = await applyRoleMentionLock({ guild, roleIds: [...routing.keys()], mode: roleEditMode(mode) });
       if (result.failed) console.warn(`Csapatkereső: a ping-zár ${result.failed} rangnál nem sikerült (jogosultság vagy rangsorrend).`);
       if (result.skippedReason) console.warn(`Csapatkereső: a ping-zár kimaradt: ${result.skippedReason}`);
     } finally {
@@ -2149,11 +2151,17 @@ class LfgManager {
     const lockMode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
     const routing = await this.roleRouting(guild);
     const stillMentionable = [...routing.keys()].filter((roleId) => guild.roles.cache.get(roleId)?.mentionable).length;
-    if (lockMode === 'lock') {
-      lines.push(stillMentionable
-        ? `Ping-zár: be, de ${stillMentionable} rang még említhető (a karbantartás 30 percenként fut)`
-        : `Ping-zár: be (${routing.size} rangot csak a \`/csapattárs\` hirdetése pingel)`);
-      if (!permissions?.has?.(PermissionFlagsBits.MentionEveryone)) problems.push('Ping-zár mellett a botnak „Mindenki és minden rang említése” jog (vagy Administrator) kell, különben a hirdetések sem pingelnek.');
+    if (lockMode === 'lock' || lockMode === 'soft') {
+      if (lockMode === 'lock') {
+        lines.push(stillMentionable
+          ? `Ping-zár: be, de ${stillMentionable} rang még említhető (a karbantartás 30 percenként fut)`
+          : `Ping-zár: be (${routing.size} rangot csak a \`/csapattárs\` hirdetése pingel)`);
+        if (!permissions?.has?.(PermissionFlagsBits.MentionEveryone)) problems.push('Ping-zár mellett a botnak „Mindenki és minden rang említése” jog (vagy Administrator) kell, különben a hirdetések sem pingelnek.');
+      } else {
+        lines.push(stillMentionable === routing.size
+          ? `Ping-zár: puha mód (${routing.size} rang pingelhető; a próbálkozást az AutoMod blokkolja, és a \`/csapattárs\` parancsra figyelmeztet)`
+          : `Ping-zár: puha mód, de ${routing.size - stillMentionable} rang még nem pingelhető (a karbantartás 30 percenként fut)`);
+      }
       const autoMod = await describeAutoModRule(guild);
       lines.push(`AutoMod-szabály (a begépelt @rang blokkolása küldés előtt): ${autoMod.enabled ? `be (${autoMod.patterns} minta)` : (autoMod.exists ? 'ki' : 'nincs')}`);
       if (!autoMod.enabled && !autoMod.unknown) problems.push('Az AutoMod-szabály nincs bekapcsolva (a bot a következő karbantartáskor létrehozza; „Szerver kezelése” jog kell hozzá).');

@@ -1,13 +1,14 @@
-// A csapatkereső rangjainak pingelését a Discord AutoMod-ja blokkolja KÜLDÉS ELŐTT.
+// A csapatkereső rangjainak pingelését a Discord AutoMod-ja blokkolja KÜLDÉS ELŐTT: a begépelt „@Premier” és a kiválasztott
+// (<@&azonosító>) rangemlítést is, így az értesítés ki sem megy, a tag pedig megkapja a figyelmeztetést.
 //
 // Miért AutoMod: a botok sima üzenetre nem küldhetnek „csak te látod” üzenetet (ilyen csak parancsra vagy gombra adott
 // válasz lehet). Az AutoMod blokkoló üzenete viszont pontosan ez: a tag a szobában, közvetlenül küldés közben látja, csak ő,
 // és az üzenet el sem megy, így törölni sem kell. A szűrő (teammateSearchRouter.js) tartalék marad arra, amit az AutoMod nem fog meg.
 //
-// Egy szabályt kezelünk (név alapján), a bot tartja rendben: a védett rangok nevei (a 4 játékmód és a rangsávok) „@Név” mintaként,
-// kis- és nagybetűre és az ékezetek hiányára/keverésére érzéketlenül. A moderátor-szerepkörök mentesek (az Administrator /
-// Szerver kezelése joggal bírókra az AutoMod amúgy sem vonatkozik). Az LFG_ROLE_MENTION_LOCK mód követi a ping-zárat:
-// zárolva: a szabály létrejön és frissül; unlock: a szabály törlődik; off: nem nyúl semmihez.
+// Egy szabályt kezelünk (név alapján), a bot tartja rendben. A minták: a játékmódok nevei „@Név” alakban (kis- és nagybetűre és az
+// ékezetek hiányára/keverésére érzéketlenül), valamint az összes védett rang nyers említése (<@&azonosító>). A moderátor-szerepkörök
+// mentesek (az Administrator / Szerver kezelése joggal bírókra az AutoMod amúgy sem vonatkozik). Az LFG_ROLE_MENTION_LOCK mód
+// követi a ping-zárat (lfgRoleLock.js): soft és lock: a szabály létrejön és frissül; unlock: a szabály törlődik; off: nem nyúl semmihez.
 const { AutoModerationActionType, AutoModerationRuleEventType, AutoModerationRuleTriggerType, PermissionFlagsBits } = require('discord.js');
 const commandAccess = require('./commandAccess');
 
@@ -45,46 +46,58 @@ function namePattern(name) {
 
 // A „@Név” minták: a név előtt nem lehet betű/szám (a „valaki@premier.hu” ne találjon), utána sem (a „@Premierleague” se).
 // A Rust regex nem ismer lookaroundot, ezért a határ „fogyasztó” csoport; a felismeréshez ez elég.
-const PREFIX = '(?i)(?:^|[^\\p{L}\\p{N}_])@(?:';
-const SUFFIX = ')(?:$|[^\\p{L}\\p{N}])';
+const NAME_PREFIX = '(?i)(?:^|[^\\p{L}\\p{N}_])@(?:';
+const NAME_SUFFIX = ')(?:$|[^\\p{L}\\p{N}])';
+// A nyers rangemlítés: <@&azonosító>.
+const ID_PREFIX = '<@&(?:';
+const ID_SUFFIX = ')>';
 
-// `names`: fontossági sorrendben (a játékmódok elöl). Visszaadja a mintákat és azt, hány név nem fért bele.
-function buildPatterns(names) {
-  const alternatives = [];
+// A váltakozó részeket mintákba csomagolja (egy minta legfeljebb 260 karakter). Visszaadja a mintákat darabszámmal és a kimaradtakat.
+function pack(alternatives, prefix, suffix) {
+  const base = prefix.length + suffix.length;
+  const chunks = [];
+  let current = [];
+  let size = base;
+  let dropped = 0;
+  const flush = () => {
+    if (current.length) chunks.push({ pattern: `${prefix}${current.join('|')}${suffix}`, count: current.length });
+    current = [];
+    size = base;
+  };
+  for (const alternative of alternatives) {
+    if (base + alternative.length > MAX_PATTERN_LENGTH) {
+      dropped += 1;
+      continue;
+    }
+    if (current.length && size + 1 + alternative.length > MAX_PATTERN_LENGTH) flush();
+    size += alternative.length + (current.length ? 1 : 0);
+    current.push(alternative);
+  }
+  flush();
+  return { chunks, dropped };
+}
+
+// `names`: a begépelhető „@Név” minták nevei (a játékmódok), `roleIds`: a védett rangok azonosítói (nyers említés).
+// A nevek mintái vannak elöl; ha a 10 minta nem elég, a végéről marad ki. Visszaadja a mintákat és a kimaradt tételek számát.
+function buildPatterns(names, roleIds = []) {
+  const nameAlternatives = [];
   const seen = new Set();
   for (const name of names) {
     const pattern = namePattern(name);
     const key = fold(String(name).trim()).toLowerCase();
     if (pattern && !seen.has(key)) {
       seen.add(key);
-      alternatives.push(pattern);
+      nameAlternatives.push(pattern);
     }
   }
+  const idAlternatives = [...new Set(roleIds.map(String).filter((id) => /^\d+$/.test(id)))];
 
-  const base = PREFIX.length + SUFFIX.length;
-  const patterns = [];
-  let current = [];
-  let size = base;
-  let dropped = 0;
-  for (const alternative of alternatives) {
-    if (base + alternative.length > MAX_PATTERN_LENGTH) {
-      dropped += 1;
-      continue;
-    }
-    if (current.length && size + 1 + alternative.length > MAX_PATTERN_LENGTH) {
-      patterns.push(`${PREFIX}${current.join('|')}${SUFFIX}`);
-      current = [];
-      size = base;
-    }
-    if (patterns.length >= MAX_PATTERNS) {
-      dropped += 1;
-      continue;
-    }
-    size += alternative.length + (current.length ? 1 : 0);
-    current.push(alternative);
-  }
-  if (current.length) patterns.push(`${PREFIX}${current.join('|')}${SUFFIX}`);
-  return { patterns, dropped };
+  const named = pack(nameAlternatives, NAME_PREFIX, NAME_SUFFIX);
+  const ids = pack(idAlternatives, ID_PREFIX, ID_SUFFIX);
+  const chunks = [...named.chunks, ...ids.chunks];
+  const kept = chunks.slice(0, MAX_PATTERNS);
+  const dropped = named.dropped + ids.dropped + chunks.slice(MAX_PATTERNS).reduce((sum, chunk) => sum + chunk.count, 0);
+  return { patterns: kept.map((chunk) => chunk.pattern), dropped };
 }
 
 // A moderátor-szerepkörök (a bot saját jogosultsági szintjei), amelyek mentesek a szabály alól.
@@ -118,7 +131,7 @@ function isUpToDate(rule, desired) {
 
 // Rendben tartja a szabályt. Visszaad: { action, dropped }.
 //   action: 'created' | 'updated' | 'unchanged' | 'deleted' | 'none' | 'skipped' | 'failed'
-async function syncAutoModRule({ guild, roleNames, mode }) {
+async function syncAutoModRule({ guild, roleNames, roleIds = [], mode }) {
   if (mode === 'off') return { action: 'none', dropped: 0 };
 
   const permissions = guild.members?.me?.permissions;
@@ -136,15 +149,15 @@ async function syncAutoModRule({ guild, roleNames, mode }) {
       return { action: 'deleted', dropped: 0 };
     }
 
-    const { patterns, dropped } = buildPatterns(roleNames);
-    if (!patterns.length) return { action: 'skipped', dropped, reason: 'nincs védett rangnév' };
+    const { patterns, dropped } = buildPatterns(roleNames, roleIds);
+    if (!patterns.length) return { action: 'skipped', dropped, reason: 'nincs védett rang' };
     const desired = { patterns, exemptRoles: staffRoleIds(guild) };
     const options = {
       triggerMetadata: { regexPatterns: patterns },
       actions: [{ type: AutoModerationActionType.BlockMessage, metadata: { customMessage: BLOCK_MESSAGE } }],
       enabled: true,
       exemptRoles: desired.exemptRoles,
-      reason: 'Csapatkereső: a rangokat csak a /csapattárs hirdetése pingeli.',
+      reason: 'Csapatkereső: a rangokat csak a /csapattárs paranccsal lehet pingelni.',
     };
 
     if (!existing) {
