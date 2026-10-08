@@ -7,8 +7,9 @@
 // bot privát (csak a csapattagoknak belépős) hangszobát nyit.
 //
 // Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, a
-// „hasonló rang” tartományba eső rangokat pingeli (nem az egész módot), és a jelentkezőnél figyelmeztet, ha a
-// rangja kívül esik a keresett tartományon.
+// játékmód rangját (@Premier stb.) mindig elsőként pingeli, mellé a „hasonló rang” tartományból legfeljebb két rangot
+// (a kereső rangját és a hozzá legközelebbit), és a jelentkezőnél figyelmeztet, ha a rangja kívül esik a keresett
+// tartományon.
 //
 // Tárolás: minden hirdetés az `lfg_posts` táblában él (újraindítás-biztos). A tag-lista és a hirdetés részletei
 // (rangtartomány, pingek, időpont) a `members_json` oszlopban egy JSON-objektumként vannak (v2 formátum); a régi,
@@ -81,6 +82,8 @@ const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
 const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
 const MAX_BUMPS = 3;
+// Egy keresés a játékmód rangja mellett legfeljebb ennyi (rang szerinti) rangot pingel.
+const MAX_RANK_PINGS = 2;
 
 const SCOPE_LABELS = {
   similar: 'Hasonló rangúakat',
@@ -894,7 +897,7 @@ class LfgManager {
       return;
     }
 
-    const pings = this.computePings(guild, modeData, range);
+    const pings = this.computePings(guild, modeData, range, rankEntry?.key ?? null);
     post.meta.pinged = pings.allowed;
     // A kártyában említett tagok (kereső, jelentkezők) nem kapnak pinget: csak a megadott rangok.
     const allowedMentions = { parse: [], roles: pings.allowed };
@@ -953,28 +956,37 @@ class LfgManager {
     return lines.join('\n');
   }
 
-  // Mely rangokat pingeljük: a keresett tartomány rangjait (ha van rang szerinti tartomány), különben a mód rangját.
-  // Egy rangot egy időszakon belül csak egyszer pingelünk, így több egyidejű keresés sem spamel.
-  computePings(guild, modeData, range) {
-    const rankRoles = range && range.scope !== 'any' && !range.isEverything ? [...new Set(range.roleIds)] : [];
-    const modeRoles = [modeData.modeRoleId].filter(Boolean);
-    const primary = this.evaluateRoles(guild, rankRoles.length ? rankRoles : modeRoles);
+  // Kiket értesítünk: elsőként mindig a játékmód rangját (@Premier, @Versengő stb.), mellé – ha a keresés rang szerinti
+  // (hasonló / ugyanaz a rang) – legfeljebb MAX_RANK_PINGS rangot: a kereső rangját és a keresett tartományból a hozzá
+  // legközelebbit (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját nem ismerjük, csak a
+  // játékmód rangja kap értesítést. A rangokra egy időszakon belül csak egyszer pingelünk (a várakozó vagy nem említhető
+  // rang helyett a következő legközelebbi jön), így több egyidejű keresés sem spamel; a játékmód rangja mindig kap pinget.
+  computePings(guild, modeData, range, ownerRankKey) {
+    const mode = this.evaluateRoles(guild, [modeData?.modeRoleId].filter(Boolean), Infinity, { ignoreCooldown: true });
 
-    // Ha a rangok egyike sem pingelhető (nem említhető szerepkörök), a mód rangja még jó tartalék.
-    // Várakozás (cooldown) miatt szándékosan nem pingelünk tovább.
-    if (rankRoles.length && !primary.allowed.length && !primary.suppressed.some((item) => item.reason === 'cooldown')) {
-      const fallback = this.evaluateRoles(guild, modeRoles);
-      return { allowed: fallback.allowed, suppressed: [...primary.suppressed, ...fallback.suppressed] };
-    }
-    return primary;
+    const ladder = modeData?.ladder ?? [];
+    const ownerPosition = ladder.findIndex((entry) => entry.key === ownerRankKey);
+    const rankScoped = range && range.scope !== 'any' && !range.isEverything;
+    if (!rankScoped || ownerPosition < 0) return mode;
+
+    const inRange = new Set(range.keys ?? []);
+    const roleIds = ladder
+      .map((entry, position) => ({ entry, position }))
+      .filter(({ entry }) => inRange.has(entry.key))
+      .sort((a, b) => Math.abs(a.position - ownerPosition) - Math.abs(b.position - ownerPosition) || b.position - a.position)
+      .flatMap(({ entry }) => entry.roleIds)
+      .filter((roleId) => !mode.allowed.includes(roleId));
+    const ranks = this.evaluateRoles(guild, [...new Set(roleIds)], MAX_RANK_PINGS);
+    return { allowed: [...mode.allowed, ...ranks.allowed], suppressed: [...mode.suppressed, ...ranks.suppressed] };
   }
 
-  evaluateRoles(guild, roleIds) {
+  evaluateRoles(guild, roleIds, limit = Infinity, { ignoreCooldown = false } = {}) {
     const botPermissions = guild.members?.me?.permissions;
     const allowed = [];
     const suppressed = [];
     const now = Date.now();
     for (const roleId of roleIds) {
+      if (allowed.length >= limit) break;
       const role = guild.roles.cache.get(roleId);
       if (!role) continue;
       if (!(role.mentionable || botPermissions?.has?.(PermissionFlagsBits.MentionEveryone))) {
@@ -982,7 +994,7 @@ class LfgManager {
         continue;
       }
       const sinceLast = now - (this.lastPing.get(roleId) ?? 0);
-      if (sinceLast < PING_COOLDOWN_MS) {
+      if (!ignoreCooldown && sinceLast < PING_COOLDOWN_MS) {
         suppressed.push({ roleId, reason: 'cooldown', remaining: PING_COOLDOWN_MS - sinceLast });
         continue;
       }
@@ -1408,13 +1420,19 @@ class LfgManager {
       if (post.meta.lastBumpAt && sinceLast < BUMP_COOLDOWN_MS) {
         return { error: `Újra értesíteni ${formatDuration(BUMP_COOLDOWN_MS - sinceLast)} múlva lehet.`, post };
       }
+      // A játékmód rangja mindig kap pinget, ezért közvetlenül egy értesítés után (kiírás vagy előző újra értesítés) nem megy.
+      const sinceNotified = now - Math.max(post.createdAt, Number(post.meta.lastBumpAt ?? 0));
+      if (sinceNotified < PING_COOLDOWN_MS) {
+        return { error: `A rangok nemrég értesítést kaptak, ${formatDuration(PING_COOLDOWN_MS - sinceNotified)} múlva próbáld újra.`, post };
+      }
       if (Number(post.meta.bumps ?? 0) >= MAX_BUMPS) {
         return { error: `Ennél többször nem lehet újra értesíteni (legfeljebb ${MAX_BUMPS}×). Indíts új keresést, ha szükséges.`, post };
       }
 
       const guild = interaction.guild;
       const directory = await this.ranks.get(guild);
-      const pings = this.computePings(guild, directory.modes[post.mode], post.meta.range);
+      const ownerRankKey = post.members.find((member) => member.id === post.ownerId)?.rankKey ?? null;
+      const pings = this.computePings(guild, directory.modes[post.mode], post.meta.range, ownerRankKey);
       if (!pings.allowed.length) {
         const wait = pings.suppressed.find((item) => item.reason === 'cooldown');
         return {
@@ -1881,10 +1899,14 @@ class LfgManager {
         }
       }
       const rolesWithRank = data.ladder.filter((entry) => entry.roleIds.length).length;
+      const canMentionAll = botMember?.permissions?.has?.(PermissionFlagsBits.MentionEveryone);
       const modeRole = guild.roles.cache.get(data.modeRoleId);
-      const pingable = modeRole && (modeRole.mentionable || botMember?.permissions?.has?.(PermissionFlagsBits.MentionEveryone));
       if (!modeRole) problems.push(`${mode.label}: a mód rangja nem található.`);
-      else if (!pingable) problems.push(`${mode.label}: a mód rangját a bot nem pingelheti (nem említhető).`);
+      else if (!modeRole.mentionable && !canMentionAll) problems.push(`${mode.label}: a mód rangját a bot nem pingelheti (nem említhető).`);
+      const unpingable = canMentionAll ? [] : data.ladder
+        .flatMap((entry) => entry.roleIds)
+        .filter((roleId) => { const role = guild.roles.cache.get(roleId); return role && !role.mentionable; });
+      if (unpingable.length) problems.push(`${mode.label}: ${unpingable.length} rang szerepköre nem említhető, ezekre a bot nem tud pingelni (állítsd „Bárki megemlítheti” értékre, vagy adj a botnak „Mindenki és minden rang említése” jogot).`);
       lines.push(`${mode.emoji} **${mode.label}**: ${channelText} · ${data.ladder.length} rang (${rolesWithRank} szerepkörrel) · ${data.fromOnboarding ? 'bevezetőből' : 'tartalék'}`);
     }
 
