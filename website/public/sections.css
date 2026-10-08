@@ -2289,6 +2289,10 @@ html.no-app .team .member {
   line-height: 1.65;
 }
 
+.about__lead--next {
+  margin-top: 16px;
+}
+
 .about__lead .about__num {
   color: #fff;
   font-weight: 700;
