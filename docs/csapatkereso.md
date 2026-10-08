@@ -1,0 +1,58 @@
+# Csapatkereső
+
+A tagok `/csapattárs keresés` paranccsal (vagy a panel gombjaival) keresnek csapattársat Premierhez, Versengőhöz,
+Szárnysegédhez és Faceithez. A parancs **bárhol használható**, a hirdetést a bot a mód csatornájába írja ki.
+
+## Játékosoknak
+
+| Parancs | Mit csinál |
+| --- | --- |
+| `/csapattárs keresés mód:…` | Űrlap: hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés. |
+| `/csapattárs lista [mód] [nekem]` | A nyitott keresések; a `nekem` kapcsoló csak a rangodnak megfelelőket mutatja. A listából közvetlenül jelentkezhetsz. |
+| `/csapattárs saját` | A saját keresésed kezelése: szerkesztés, hangszoba, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás. |
+
+A hirdetésen: **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / moderátornak), **Lezárom**.
+
+### Rangok
+A rangok a szerver **Onboarding**-jából jönnek (Premier-értékelés, Versengő rang, Szárnysegéd rang, Faceit-szint), ugyanonnan,
+ahonnan a rangválasztó is. A bot felismeri a rangodat a rangjaid alapján, és előre kitölti az űrlapot. Ha a bevezetőben
+módosítanak, a csapatkereső is követi (10 percen belül).
+
+* **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang. A hirdetés **csak a tartomány rangjait
+  pingeli**, nem az egész módot. Ha a kereső nem ad meg rangot, vagy „bármilyen rangot” vár, a mód rangját pingeli.
+* **Ping-védelem:** ugyanazt a rangot 5 percen belül nem pingeli kétszer (több egyidejű keresés sem spamel); a kereső megkapja,
+  melyik rang miért maradt értesítés nélkül.
+* **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
+* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a valódi szint és ELO látszik a
+  hirdetésen (✅ Ellenőrzött), és az felülírja a megadottat.
+
+### Szabályok
+* Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli); új keresés 2 percenként indítható.
+* Egy játékos egyszerre egy keresésben szerepelhet (kereső vagy jelentkező).
+* A „hány társat keresel” alapján telik be a hirdetés (a keresővel együtt lévő haverokat nem kell jelentkeztetni).
+* Betelés után **privát hangszoba** nyílik (csak a csapattagoknak belépős, a hirdetés csatornájának kategóriájában); a kereső
+  korábban is nyithat (Kezelés, 🔊); a később csatlakozók automatikusan engedélyt kapnak. Az üres szoba 3 perc után törlődik.
+* A megjegyzésben nem lehet link/meghívó (a hirdetést a bot teszi ki, így a spamszűrő nem látná); az említések semlegesítve vannak.
+* Timeout alatt és felfüggesztett fiókkal nem használható.
+* A hirdetés alapból 20 percig él (időponttal: az időpont után 45 percig, „ma este” / „később”: 3 óráig), +1 órával
+  meghosszabbítható, legfeljebb 18 órára. Újra értesítés: 20 percenként, legfeljebb 3×.
+* Aki kilép a szerverről, lekerül a hirdetésről; ha a kereső lép ki, a hirdetés lezárul.
+
+## Moderátoroknak: `/csapatkereso`
+
+| Alparancs | Mit csinál |
+| --- | --- |
+| `panel [csatorna]` | Kiteszi a csapatkereső panelt (a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja. |
+| `csatorna mód [csatorna]` | Egy mód keresési csatornája (csatorna nélkül az alapértelmezett). Akár mind a négy mód mehet ugyanabba a csatornába. |
+| `hangszoba [kategória]` | A privát hangszobák kategóriája (nélküle a hirdetés csatornájának kategóriája). |
+| `állapot` | Ellenőrzés: csatornák, rangok forrása, jogosultságok (írás, hangszoba-létrehozás, rangok említése). |
+| `statisztika [napok]` | Hány keresés indult, hányból lett csapat, mennyi idő alatt. |
+| `lezárás azonosító` | Egy nyitott keresés lezárása (az azonosító a hirdetés láblécében: „Keresés #12”). |
+
+## Működés és tárolás
+* Kód: `src/services/lfgManager.js` (működés), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés);
+  parancsok: `src/commands/csapattars.js`, `csapatkereso.js`.
+* A hirdetések az `lfg_posts` táblában élnek, így újraindítás után is helyesen járnak le; a lezárt sorok 45 napig maradnak (statisztika).
+* A beállítások (csatornák, hangszoba-kategória) az `app_state`-ben vannak (`lfg_config:<szerver>`).
+* A bot csak akkor működik hibátlanul, ha írhat a keresési csatornákba, hozhat létre csatornát és (privát szobához) kezelhet
+  szerepköröket, a rangok pedig említhetők, vagy a botnak van „Mindenki és minden rang említése” joga. Ezt az `állapot` ellenőrzi.

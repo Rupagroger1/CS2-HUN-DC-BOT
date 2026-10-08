@@ -114,6 +114,8 @@ const COMMAND_CATEGORY_OVERRIDES = new Map([
   ['inventory', 'xp'],
   ['ar', 'cs2'],
   ['stat', 'cs2'],
+  ['csapattars', 'cs2'],
+  ['csapatkereso', 'admin'],
   ['blackjack', 'economy'],
   ['coinflip', 'economy'],
   ['slot', 'economy'],
