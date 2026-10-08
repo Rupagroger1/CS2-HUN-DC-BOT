@@ -165,9 +165,10 @@
     for (const node of $$('[data-stat]')) {
       countTo(node, stats[node.dataset.stat]);
     }
-    // A bemutatkozó szövegben a taglétszám lefelé kerekítve („több mint 5 900”): mindig igaz marad, és az adattal együtt frissül.
+    // A bemutatkozó szövegben a taglétszám lefelé kerekítve („több mint 6 000”). A weboldalt a 6 000. tag után közlik,
+    // ezért 6 000 alá nem megy; fölötte az adattal együtt frissül (6 100, 6 200, …).
     if (isFiniteNumber(stats.members) && stats.members >= 100) {
-      const rounded = Math.floor(stats.members / 100) * 100;
+      const rounded = Math.max(6000, Math.floor(stats.members / 100) * 100);
       $$('[data-members-round]').forEach((node) => { node.textContent = `több mint ${formatNumber(rounded)}`; });
     }
     renderRadar(stats.online);
