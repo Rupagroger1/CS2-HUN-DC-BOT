@@ -145,7 +145,7 @@ function buildAdCard(post) {
   return { components, flags: MessageFlags.IsComponentsV2 };
 }
 
-// A panel: módonként egy sor és egy gomb, rövid magyarázattal.
+// A panel: módonként egy sor és egy gomb, rövid magyarázattal, alatta a nyitott keresések és a saját keresés gombja.
 function buildPanelCard() {
   const container = new ContainerBuilder().setAccentColor(PANEL_ACCENT);
   container.addTextDisplayComponents(text([
@@ -166,8 +166,12 @@ function buildPanelCard() {
       .setButtonAccessory(new ButtonBuilder().setCustomId(`${PREFIX}start:${key}`).setLabel('Keresek').setStyle(ButtonStyle.Primary)));
   }
   container.addSeparatorComponents(divider());
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`${PREFIX}list`).setLabel('Nyitott keresések').setEmoji('📋').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`${PREFIX}mine`).setLabel('A keresésem').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
+  ));
   container.addTextDisplayComponents(text(
-    '-# Parancsból is: `/csapattárs keresés` · Nyitott keresések: `/csapattárs lista` · A rangodat a Rangjaim beállításánál add meg, a bot ebből tölti ki az űrlapot.',
+    '-# Parancsból is, bárhol a szerveren: `/csapattárs` · A rangodat a Rangjaim beállításánál add meg, a bot ebből tölti ki az űrlapot.',
   ));
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }

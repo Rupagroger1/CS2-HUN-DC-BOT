@@ -1,15 +1,20 @@
 # Csapatkereső
 
-A tagok `/csapattárs keresés` paranccsal (vagy a panel gombjaival) keresnek csapattársat Premierhez, Versengőhöz,
+A tagok a `/csapattárs` paranccsal (vagy a panel gombjaival) keresnek csapattársat Premierhez, Versengőhöz,
 Szárnysegédhez és Faceithez. A parancs **bárhol használható**, a hirdetést a bot a mód csatornájába írja ki.
+Egyetlen parancs van: a többi funkció a parancs gombos menüjében érhető el.
 
 ## Játékosoknak
 
 | Parancs | Mit csinál |
 | --- | --- |
-| `/csapattárs keresés mód:…` | Űrlap: hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés. |
-| `/csapattárs lista [mód] [nekem]` | A nyitott keresések; a `nekem` kapcsoló csak a rangodnak megfelelőket mutatja. A listából közvetlenül jelentkezhetsz. |
-| `/csapattárs saját` | A saját keresésed kezelése: szerkesztés, hangszoba, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás. |
+| `/csapattárs` | Privát menü: a négy módhoz egy-egy gomb az új keresés indításához, **Nyitott keresések** (lista), **A keresésem** (kezelés). A menü megmutatja, módonként hány nyitott keresés van, és a saját keresésed állapotát. |
+| `/csapattárs mód:…` | Gyorsút: rögtön az űrlap nyílik meg (hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés). |
+
+* **Nyitott keresések:** a lista játékmódra szűrhető, a „Csak a rangomnak megfelelők” kapcsolóval pedig csak a rangodnak való keresések
+  látszanak. A listából közvetlenül jelentkezhetsz.
+* **A keresésem:** a saját keresés kezelése (szerkesztés, hangszoba, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás).
+* A panelen ugyanezek a gombok megvannak (a lista és a saját keresés privát üzenetben nyílik meg).
 
 ### A hirdetés kártyája
 Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint a ticket- és hírkártyák):
@@ -58,14 +63,18 @@ módosítanak, a csapatkereső is követi (10 percen belül).
 
 ## Moderátoroknak: `/csapatkereso`
 
-| Alparancs | Mit csinál |
+Egyetlen parancs van, a **művelet** választja ki, mit csináljon (a többi mező a művelet kiegészítő adata, nem kötelező):
+
+| Művelet | Mit csinál |
 | --- | --- |
-| `panel [csatorna]` | Kiteszi a csapatkereső panelt (rövid útmutató és módonként egy „Keresek” gomb; a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja: ha a kinézete változik, induláskor magától kicseréli. |
-| `csatorna mód [csatorna]` | Egy mód keresési csatornája (csatorna nélkül az alapértelmezett). Akár mind a négy mód mehet ugyanabba a csatornába. |
-| `hangszoba [kategória]` | A privát hangszobák kategóriája (nélküle a hirdetés csatornájának kategóriája). |
+| `panel` (+ `csatorna`) | Kiteszi a csapatkereső panelt (rövid útmutató, módonként egy „Keresek” gomb, nyitott keresések, saját keresés; a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja: ha a kinézete változik, induláskor magától kicseréli. |
+| `csatorna` (+ `mód`, `csatorna`) | Egy mód keresési csatornája (csatorna nélkül az alapértelmezett). Akár mind a négy mód mehet ugyanabba a csatornába. |
+| `hangszoba` (+ `kategória`) | A privát hangszobák kategóriája (nélküle a hirdetés csatornájának kategóriája). |
 | `állapot` | Ellenőrzés: csatornák, rangok forrása, jogosultságok (írás, hangszoba-létrehozás, rangok említése). |
-| `statisztika [napok]` | Hány keresés indult, hányból lett csapat, mennyi idő alatt. |
-| `lezárás azonosító` | Egy nyitott keresés lezárása (az azonosító a hirdetés láblécében: „Keresés #12”). |
+| `statisztika` (+ `napok`) | Hány keresés indult, hányból lett csapat, mennyi idő alatt. |
+| `lezárás` (+ `azonosító`) | Egy nyitott keresés lezárása (az azonosító a hirdetés láblécében: „Keresés #12”). |
+
+A jogosultság műveletenként állítható (`csapatkereso panel`, `csapatkereso allapot` stb.).
 
 ## Működés és tárolás
 * Kód: `src/services/lfgManager.js` (működés), `lfgCard.js` (a hirdetés és a panel kártyája), `lfgModes.js` (módok, állapotok,
