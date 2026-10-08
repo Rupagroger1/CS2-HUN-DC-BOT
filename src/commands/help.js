@@ -22,6 +22,8 @@ const MAX_SELECT_OPTIONS = 25;
 const COMMANDS_PER_PAGE = 6;
 const COLLECTOR_TIMEOUT_MS = 4 * 60 * 1000;
 const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
+// A parancsok részletes leírása a weboldalon van (website/data/commands.json); a horgony a parancs ékezet nélküli neve.
+const WEBSITE_COMMANDS_URL = 'https://cs2hun.hu/parancsok';
 
 const CATEGORY_CONFIG = {
   home: {
@@ -411,6 +413,27 @@ function smallSeparator() {
   return new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small);
 }
 
+function getWebsiteCommandUrl(command) {
+  const slug = String(command?.displayName ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-');
+  return slug ? `${WEBSITE_COMMANDS_URL}#${slug}` : WEBSITE_COMMANDS_URL;
+}
+
+// Szöveg + „Megnyitás” link-gomb a weboldal parancsoldalára (vagy egy konkrét parancs horgonyára).
+function buildWebsiteSection(text, url, label = 'Megnyitás') {
+  return new SectionBuilder()
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(text))
+    .setButtonAccessory(
+      new ButtonBuilder()
+        .setStyle(ButtonStyle.Link)
+        .setURL(url)
+        .setLabel(label),
+    );
+}
+
 function buildHomeContainer(commands, sessionId, client) {
   const categories = getVisibleCategories(commands);
   const quickStart = ['`/rank`', '`/napi`', '`/bolt`', '`/láda-nyitás`', '`/raktár`', '`/stat`'].join(' • ');
@@ -453,6 +476,11 @@ function buildHomeContainer(commands, sessionId, client) {
   }
 
   container.addSeparatorComponents(smallSeparator());
+  container.addSectionComponents(buildWebsiteSection(
+    '**🌐 Részletes leírás a weboldalon**\nHasználat, példák, szabályok és árak minden parancshoz.',
+    WEBSITE_COMMANDS_URL,
+  ));
+  container.addSeparatorComponents(smallSeparator());
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     '**🔎 Keresés**\nA `/help parancs:` mező kitöltésekor az automatikus kiegészítés felajánlja a keresett parancsot.',
   ));
@@ -491,6 +519,11 @@ function buildCategoryContainer(commands, state, sessionId, client) {
   container.addSeparatorComponents(smallSeparator());
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     `-# Kiemeltek: ${highlights || 'Nincs kiemelt parancs.'}`,
+  ));
+  container.addSeparatorComponents(smallSeparator());
+  container.addSectionComponents(buildWebsiteSection(
+    '**🌐 Az összes parancs részletesen a weboldalon**',
+    WEBSITE_COMMANDS_URL,
   ));
 
   return container;
@@ -533,6 +566,13 @@ function buildCommandContainer(commands, state, sessionId, client) {
     const value = truncateText(detailLines.map((line) => `• ${line}`).join('\n'), MAX_TEXT_BLOCK_LENGTH);
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**${label}**\n${value}`));
   }
+
+  container.addSeparatorComponents(smallSeparator());
+  container.addSectionComponents(buildWebsiteSection(
+    '**🌐 Részletes leírás**\nHasználat, példák és szabályok a weboldalon.',
+    getWebsiteCommandUrl(command),
+    'Megnyitás',
+  ));
 
   if (related) {
     container.addSeparatorComponents(smallSeparator());
