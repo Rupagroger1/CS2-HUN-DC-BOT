@@ -11,6 +11,8 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`) – ettől nem villan fel a tartalom betöltéskor |
 | `public/styles.css` | alapok, topbar, gombok, hero, HUD |
 | `public/sections.css` | a többi szekció, a kártyák mini-jelenetei, a 404 és a „mozgás kikapcsolva” szabályok |
+| `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
+| `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/app.js` | élő adatok, beúszások, módválasztó, toplista, mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
 | `public/wall.js` | a hero „fala”: WebGL-es, valós időben megvilágított beton + lövésnyomok + szikrák (2D tartalékkal) |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/discord` (átirányítás a meghívóra) |
@@ -28,7 +30,26 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 
 ## További fájlok és megoldások
 
-- `bot.css` + `app.js` (`setupBotChat`): az „A bot” szekció; a csevegő példaadatokkal készült, a parancsok listája a bot valódi (magyar nevű) parancsait tükrözi – új parancsnál itt, az `llms.txt`-ben és a GYIK-ban is frissíteni kell.
+- `bot.css` + `app.js` (`setupBotChat`): az „A bot” szekció; a csevegő példaadatokkal készült. A parancs-chipek a `/parancsok#horgony` oldalra linkelnek (a horgony a parancs ékezet nélküli neve, pl. `#nyerogep`).
+
+## A parancsok oldala (`/parancsok`)
+
+A bot parancsai két forrásból épülnek oldallá, a `public/parancsok.html` **generált fájl**:
+
+- `data/registry.json` – a bot valódi parancsai (nevek, magyar nevek, opciók, típusok). A `node scripts/sync-registry.cjs` állítja elő a `src/commands` fájlokból, ugyanúgy, ahogy az `index.js` betölti őket.
+- `data/commands.json` – a kézzel írt leírások: összefoglaló, részletek, opciók szövege, példák, szabályok, árak. A kulcs a parancs belső (ékezet nélküli) neve, pl. `slot`; a megjelenő név a registryből jön.
+
+Új vagy módosított parancs után:
+
+```
+node scripts/sync-registry.cjs   # a bot parancsainak pillanatképe
+# data/commands.json: leírás hozzáadása / módosítása (új parancsnál kötelező)
+node scripts/build-commands.mjs  # az oldal előállítása + ellenőrzés
+```
+
+A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leírt opció nem létezik, egy al-parancs hiányzik, vagy ha a főoldal chipjei, az `llms.txt` vagy a `sitemap.xml` nem tud az új parancsról (`--check`: csak ellenőriz). Az `/admin` al-parancsai közül az `ignoreSubcommands` listán lévők (belső/előkészületben lévő eszközök) nem kerülnek ki az oldalra. Ha a bot számai változnak (napi jutalom, árak, limitek), a `commands.json` szövegeit is át kell írni – az éles értékek a panel `.env`-jében és a `src/services` fájlokban vannak.
+
+A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad az oldal megfelelő horgonyához (`https://cs2hun.hu/parancsok#<ékezet nélküli név>`), ezért a horgonyok neve nem változhat meg.
 - `season.css` + `boot.js`: évszakos díszítés (karácsony: dec. 1. – jan. 6., vagy `?xmas`; kikapcsolás: `?xmas=0`). Új évszakhoz a `boot.js` dátumlogikáját és egy új `html[data-season="…"]` blokkot kell bővíteni.
 - `functions/_middleware.js`: a `cs2hun.pages.dev` és a `www.cs2hun.hu` átirányít a `cs2hun.hu`-ra (az `/api/` kivétel, mert a bot oda tölt fel).
 - `_redirects`: a Google Search Console igazolófájlja átirányítás nélkül, a pontos `.html` címen (a Pages egyébként 308-cal levágná a `.html`-t) – ne töröld.

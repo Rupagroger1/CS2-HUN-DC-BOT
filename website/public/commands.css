@@ -1,0 +1,805 @@
+/* A /parancsok oldal: a bot összes parancsa kártyákon, kereshető és kategóriákra szűrhető. A tartalom JS nélkül is teljes;
+   a keresősáv csak akkor jelenik meg, ha a szkript fut (html.js). */
+
+.cmdpage {
+  padding: calc(var(--nav-h) + clamp(36px, 6vw, 90px)) 0 clamp(70px, 9vw, 130px);
+  background: radial-gradient(ellipse 60% 40% at 80% 0%, rgba(255, 180, 31, 0.08), transparent 70%);
+}
+
+.cmdpage__inner {
+  max-width: calc(1080px + var(--gutter) * 2);
+}
+
+.cmdpage [hidden] {
+  display: none !important;
+}
+
+.cmdpage h1 {
+  margin: 0;
+  font: 900 clamp(42px, 6.4vw, 92px)/0.94 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, #fff 0%, #ffe9b8 55%, #ffb41f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cmdpage__lead {
+  max-width: 66ch;
+  margin: 24px 0 0;
+  color: #d3dae6;
+  font-size: clamp(17px, 1.6vw, 21px);
+  line-height: 1.65;
+}
+
+.cmdpage code {
+  padding: 0.08em 0.42em;
+  font: 600 0.9em/1.4 ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  color: #e6ebf5;
+  background: rgba(88, 101, 242, 0.16);
+  border: 1px solid rgba(124, 136, 255, 0.32);
+  overflow-wrap: anywhere;
+}
+
+.cmdpage a.cmdref {
+  text-decoration: none;
+}
+
+.cmdpage a.cmdref:hover code {
+  background: rgba(88, 101, 242, 0.34);
+  border-color: rgba(160, 170, 255, 0.8);
+}
+
+.cmdpage a.textlink--inline {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  border-bottom: 1px solid rgba(255, 180, 31, 0.45);
+}
+
+/* --- Három lépés ------------------------------------------------------------------------------------------- */
+
+.cmdsteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: clamp(26px, 3.4vw, 40px) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.cmdsteps li {
+  counter-increment: step;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 20px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.cmdsteps li::before {
+  content: counter(step, decimal-leading-zero);
+  font: 900 34px/1 var(--display);
+  color: var(--amber);
+}
+
+.cmdsteps strong {
+  font: 700 23px/1.1 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.cmdsteps span {
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.legend {
+  padding: 1px 7px;
+  font-style: normal;
+  font-weight: 600;
+  color: #fff;
+}
+
+.legend--req {
+  border: 1px solid rgba(255, 180, 31, 0.7);
+  background: rgba(255, 180, 31, 0.1);
+}
+
+.legend--opt {
+  border: 1px dashed rgba(154, 165, 184, 0.7);
+}
+
+/* --- Kereső és szűrők (csak JS-sel) --------------------------------------------------------------------------- */
+
+html:not(.js) .cmdtools {
+  display: none;
+}
+
+.cmdtools {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 20;
+  margin: clamp(26px, 3.4vw, 40px) calc(var(--gutter) * -1) 0;
+  padding: 14px var(--gutter);
+  background: rgba(7, 9, 12, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+
+.cmdtools__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.cmdsearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 300px;
+  max-width: 440px;
+}
+
+.cmdsearch__icon {
+  position: absolute;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.cmdsearch input {
+  width: 100%;
+  padding: 13px 46px 13px 44px;
+  font: 500 16px/1.2 var(--body);
+  color: #fff;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cmdsearch input::placeholder {
+  color: var(--dim);
+}
+
+.cmdsearch input:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.cmdsearch input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cmdsearch kbd {
+  position: absolute;
+  right: 12px;
+  padding: 3px 9px;
+  font: 600 15px/1 var(--display);
+  color: var(--dim);
+  border: 1px solid var(--line-2);
+  pointer-events: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 14px;
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  background: transparent;
+  border: 1px solid var(--line-2);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+
+.chip span {
+  color: var(--dim);
+  font-size: 0.92em;
+}
+
+.chip:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.chip.is-active {
+  color: #fff;
+  background: rgba(255, 180, 31, 0.14);
+  border-color: var(--amber);
+}
+
+.cmdtools__status {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.cmdtools__status:empty {
+  display: none;
+}
+
+/* --- Áttekintő lista --------------------------------------------------------------------------------------------- */
+
+.cmdindex__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(24px, 4vw, 56px);
+  margin-top: clamp(30px, 4vw, 48px);
+}
+
+.cmdindex__title {
+  margin: 0 0 10px;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.cmdchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmdchips a {
+  display: block;
+  padding: 7px 12px;
+  font: 600 17px/1 var(--display);
+  letter-spacing: 0.04em;
+  color: #e6ebf5;
+  background: rgba(88, 101, 242, 0.14);
+  border: 1px solid rgba(124, 136, 255, 0.34);
+  transition: background-color 0.25s, border-color 0.25s, transform 0.25s var(--ease);
+}
+
+.cmdchips a:hover {
+  background: rgba(88, 101, 242, 0.3);
+  border-color: rgba(160, 170, 255, 0.8);
+  transform: translateY(-2px);
+}
+
+.cmdchips a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* --- Kategóriák és kártyák ----------------------------------------------------------------------------------------- */
+
+.cmdsec {
+  margin-top: clamp(48px, 6vw, 84px);
+}
+
+.cmdsec__head h2,
+.cmdgood h2 {
+  margin: 0;
+  font: 900 clamp(30px, 4vw, 54px)/1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.cmdsec__head p {
+  max-width: 62ch;
+  margin: 10px 0 0;
+  color: var(--mute);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.cmdsec__list {
+  display: grid;
+  gap: 22px;
+  margin-top: 26px;
+}
+
+.cmd {
+  --cut: 16px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: clamp(22px, 3vw, 34px);
+  scroll-margin-top: calc(var(--nav-h) + 150px);
+}
+
+.cmd > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.cmd:target {
+  background: var(--amber);
+}
+
+.cmd__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.cmd__name {
+  margin: 0;
+  font: 900 clamp(34px, 4.2vw, 54px)/1 var(--display);
+  letter-spacing: 0.01em;
+}
+
+.cmd__name a {
+  color: #fff;
+}
+
+.cmd__name a span {
+  margin-right: 2px;
+  color: var(--amber);
+}
+
+.cmd__name a::after {
+  content: "#";
+  margin-left: 0.4em;
+  font-size: 0.6em;
+  color: var(--dim);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.cmd__name a:hover::after,
+.cmd__name a:focus-visible::after,
+.cmd:target .cmd__name a::after {
+  opacity: 1;
+}
+
+.cmd__badge {
+  padding: 6px 10px;
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--green);
+  background: rgba(52, 210, 123, 0.08);
+  border: 1px solid rgba(52, 210, 123, 0.4);
+}
+
+.cmd__badge--staff {
+  color: #ff8a98;
+  background: rgba(255, 64, 87, 0.08);
+  border-color: rgba(255, 64, 87, 0.45);
+}
+
+.cmd__sum {
+  max-width: 68ch;
+  color: #e3e9f4;
+  font-size: clamp(17px, 1.5vw, 19px);
+  line-height: 1.55;
+}
+
+.cmd p {
+  max-width: 72ch;
+  color: #c4cddb;
+  line-height: 1.7;
+}
+
+.cmd__label {
+  margin-top: 8px;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+/* --- Használat: a Discord beviteli sorának mása --------------------------------------------------------------------- */
+
+.usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 14px 16px;
+  background: #0a0d12;
+  border: 1px solid var(--line);
+}
+
+.usage__cmd {
+  padding-right: 4px;
+  font: 700 22px/1.2 var(--display);
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.arg {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-right: 6px;
+  padding: 5px 10px;
+  font: 600 17px/1.1 var(--display);
+  letter-spacing: 0.03em;
+}
+
+.arg i {
+  font-style: normal;
+  color: #fff;
+}
+
+.arg em {
+  font-style: normal;
+  font-size: 0.86em;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.arg--req {
+  background: rgba(255, 180, 31, 0.1);
+  border: 1px solid rgba(255, 180, 31, 0.7);
+}
+
+.arg--opt {
+  border: 1px dashed rgba(154, 165, 184, 0.7);
+}
+
+/* --- Opciók --------------------------------------------------------------------------------------------------------- */
+
+.opts {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--line);
+}
+
+.opt {
+  display: grid;
+  grid-template-columns: minmax(170px, 230px) minmax(0, 1fr);
+  gap: 8px 22px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.opt:last-child {
+  border-bottom: 0;
+}
+
+.opt dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.opt__name {
+  font: 700 21px/1.1 var(--display);
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.opt__tag {
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.opt__tag--req {
+  color: var(--amber);
+}
+
+.opt__tag--opt {
+  color: var(--dim);
+}
+
+.opt__type {
+  flex-basis: 100%;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.opt dd {
+  margin: 0;
+  color: #c4cddb;
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.opt__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* --- Példák és megjegyzések ---------------------------------------------------------------------------------------- */
+
+.examples {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.examples li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  color: var(--mute);
+}
+
+.examples code {
+  font-size: 0.95em;
+}
+
+.cmd__notes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmd__notes li {
+  position: relative;
+  padding-left: 28px;
+  color: #c4cddb;
+  line-height: 1.65;
+}
+
+.cmd__notes li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0.62em;
+  width: 8px;
+  height: 8px;
+  background: var(--amber);
+  transform: rotate(45deg);
+}
+
+.cmd__notes strong {
+  color: #fff;
+}
+
+/* --- Táblázatok ------------------------------------------------------------------------------------------------------ */
+
+.ctable-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: rgba(8, 11, 16, 0.6);
+}
+
+.ctable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ctable th,
+.ctable td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.ctable tr:last-child > th,
+.ctable tr:last-child > td {
+  border-bottom: 0;
+}
+
+.ctable thead th {
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.ctable tbody th {
+  font: 700 18px/1.3 var(--display);
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+
+.ctable td {
+  color: #c4cddb;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.ctable--subs tbody th {
+  min-width: 280px;
+}
+
+.ctable--subs .subcmd {
+  display: inline-block;
+  margin: 0 0 6px;
+}
+
+.ctable--subs .arg {
+  margin: 4px 6px 0 0;
+  padding: 3px 8px;
+  font-size: 15px;
+}
+
+.cmd__more summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  font: 600 16px/1.2 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  list-style: none;
+}
+
+.cmd__more summary::-webkit-details-marker {
+  display: none;
+}
+
+.cmd__more summary::before {
+  content: "+";
+  width: 1em;
+  font-size: 1.3em;
+  line-height: 0.9;
+  text-align: center;
+}
+
+.cmd__more[open] summary::before {
+  content: "\2212";
+}
+
+.cmd__more summary span {
+  color: var(--dim);
+}
+
+.cmd__more summary:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.cmd__more .ctable-wrap {
+  margin-top: 10px;
+}
+
+/* --- Alsó részek ---------------------------------------------------------------------------------------------------- */
+
+.cmdempty {
+  margin-top: 40px;
+  padding: 24px;
+  color: var(--mute);
+  text-align: center;
+  border: 1px dashed var(--line-2);
+}
+
+.cmdgood {
+  margin-top: clamp(48px, 6vw, 84px);
+}
+
+.cmdgood .cmd__notes {
+  margin-top: 18px;
+}
+
+.cmdpage .doc__cta {
+  margin-top: clamp(40px, 5vw, 64px);
+}
+
+@media (max-width: 860px) {
+  .cmdsteps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmdindex__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opt__type {
+    flex-basis: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Mobilon a szűrők egy sorban görgethetők, hogy a rögzített sáv alacsony maradjon. */
+  .cmdtools {
+    padding-block: 10px;
+  }
+
+  .cmdsearch {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    width: 100%;
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 2px var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip {
+    flex: 0 0 auto;
+  }
+
+  .cmd {
+    scroll-margin-top: calc(var(--nav-h) + 130px);
+  }
+
+  .ctable {
+    min-width: 0;
+  }
+
+  .ctable thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .ctable tr {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ctable tr:last-child {
+    border-bottom: 0;
+  }
+
+  .ctable th,
+  .ctable td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ctable--subs tbody th {
+    min-width: 0;
+  }
+}
+
+@media (hover: none) {
+  .cmdsearch kbd {
+    display: none;
+  }
+}

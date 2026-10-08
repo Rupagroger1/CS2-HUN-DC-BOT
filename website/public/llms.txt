@@ -14,6 +14,7 @@ Röviden:
 
 - [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
 - [CS2 csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs-keresés a szerveren.
+- [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul: mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
 - [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
 - [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobás szabályai.
 - [A bot](https://cs2hun.hu/#bot): a szerver saját botjának (CS2 HUN) bemutatója és parancsai.
@@ -26,7 +27,7 @@ Röviden:
 - CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
 - Szintrendszer: minden üzenet és hangcsatornában töltött perc XP; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.
 - Kredit, bolt és minijátékok, rendszeres nyereményjátékok.
-- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás (kredit és játékok); /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help kilistázza az összeset.
+- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites, /meghívó-toplista (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás, /kredit-küldés, /kredit-rangsor (kredit és játékok); /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A moderátorok az /admin paranccsal dolgoznak. A /help kilistázza az összeset, részletes leírásuk (használat, példák, szabályok, árak) a https://cs2hun.hu/parancsok oldalon van.
 - Védett szerver: automatikus védelem adathalász linkek és feltört fiókok ellen, aktív moderátorokkal.
 
 ## Opcionális
