@@ -63,6 +63,7 @@ A játékmódok és a rangsávok szerepkörei (pl. @Premier, @10,000-14,999, @Si
 | Más épp most pingelte a rangot (5 percen belül, a bot hirdetése is számít) | Törlés, a hátralévő idővel. Az első ilyen még nem szabályszegés, az ismétlés már az. |
 | 3 szabályszegés 30 percen belül | Timeout (alapból 1 óra: `ROLE_PING_MUTE_MS`) és privát üzenet. A privát üzenet csak sikeres némítás után megy ki. |
 
+* A figyelmeztetés egységes kártya (`teammateSearchNotices.js`): cím, az üzenet törlésének közlése, **Indok**, érintett **Rang**, **Engedélyezett csatorna** / **Újra pingelhető** (élő időbélyeggel), **Helyes eljárás**, alul a szabályszegés-számláló (●●○). A kártya színe a súlyt jelzi: szürke az első enyhe eset, sárga az 1., narancs a 2. szabályszegés, piros a timeout. 20 mp után eltűnik.
 * A moderátorokra (Próbaidős Admin és följebb) a szabályok nem vonatkoznak, de a pingjük számít a közös 5 perces várakozásban.
 * A nyilvántartás (várakozások, szabályszegések) az `app_state`-ben is él (`role_ping_ledger`), újraindítás után sem nullázódik.
 * A rangok **szándékosan mindenkinek pingelhetők** (ez a lényegük), ezért a szabályszegő ping értesítése a törlés előtt kimegy.
