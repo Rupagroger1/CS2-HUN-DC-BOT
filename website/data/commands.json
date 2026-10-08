@@ -778,7 +778,7 @@
       "examples": [
         {
           "cmd": "/help",
-          "text": "Ennek az oldalnak a linkje, pár népszerű paranccsal."
+          "text": "Ennek az oldalnak a linkje."
         },
         {
           "cmd": "/help parancs:rank",
@@ -786,7 +786,7 @@
         }
       ],
       "notes": [
-        "A válasz csak neked látszik, nem zavarja a csatornát."
+        "A válasz mindenkinek látszik a csatornában, így a linket másoknak is megmutathatod."
       ]
     },
     "ping": {

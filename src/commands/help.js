@@ -18,7 +18,6 @@ const {
 const WEBSITE_COMMANDS_URL = 'https://cs2hun.hu/parancsok';
 const ACCENT_COLOR = 0xffb41f;
 const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
-const POPULAR_COMMANDS = ['rank', 'napi', 'bolt', 'lada-nyitas', 'raktar', 'stat'];
 
 // Moderátori parancsok: ezek szándékosan nincsenek a weboldalon, nekik nincs link.
 const STAFF_COMMANDS = new Set(['admin', 'csapatkereso']);
@@ -181,23 +180,13 @@ function separator() {
   return new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small);
 }
 
-function buildOverviewPayload(commands, client) {
-  const popular = POPULAR_COMMANDS
-    .map((name) => commands.find((command) => command.name === name))
-    .filter(Boolean)
-    .map((command) => `\`/${command.displayName}\``)
-    .join(' • ');
-
+function buildOverviewPayload(client) {
   const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
   container.addSectionComponents(buildHeader(
     client,
     '## 📖 A bot parancsai a weboldalon',
     'Minden parancs használata, példák, szabályok és árak egy helyen: kereshető és kategóriákra bontott.',
   ));
-  if (popular) {
-    container.addSeparatorComponents(separator());
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Népszerű parancsok**\n${popular}`));
-  }
   container.addSeparatorComponents(separator());
   container.addActionRowComponents(buildLinkRow('Összes parancs megnyitása', WEBSITE_COMMANDS_URL));
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
@@ -280,16 +269,17 @@ module.exports = {
         });
         return;
       }
+      // A válasz nyilvános, így a link másoknak is megmutatható; csak a hibaüzenet marad privát.
       await interaction.reply({
         components: [buildCommandPayload(match, interaction.client)],
-        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        flags: MessageFlags.IsComponentsV2,
       });
       return;
     }
 
     await interaction.reply({
-      components: [buildOverviewPayload(commands, interaction.client)],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      components: [buildOverviewPayload(interaction.client)],
+      flags: MessageFlags.IsComponentsV2,
     });
   },
 };
