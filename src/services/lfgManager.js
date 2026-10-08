@@ -67,10 +67,11 @@ const {
   whenText: describeWhen,
 } = require('./lfgModes');
 const { buildAdCard, buildPanelCard } = require('./lfgCard');
+const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
+const { buildRoleRouting } = require('./lfgRouting');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
-const PING_COOLDOWN_MS = 5 * MINUTE_MS;
 const MAX_LIFETIME_MS = 18 * HOUR_MS;
 const EXTEND_STEP_MS = HOUR_MS;
 // Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
@@ -222,7 +223,8 @@ class LfgManager {
     this.sweeping = false;
     this.postLocks = new Map();
     this.userLocks = new Map();
-    this.lastPing = new Map(); // rangazonosító -> utolsó pingelés ideje
+    // A rangok pingelési nyilvántartása közös a kézi ping szűrővel (teammateSearchRouter), így a kettő tud egymásról.
+    this.pingLedger = options.pingLedger ?? rolePingLedger;
     this.lastVerified = new Map(); // hirdetés-azonosító -> utolsó ellenőrzés
     this.configCache = new Map();
     this.panelInflight = null;
@@ -236,6 +238,7 @@ class LfgManager {
       console.warn(`Csapatkereső: a discord.js (${discordVersion}) nem támogatja az űrlap-menüket (LabelBuilder), az űrlap nem fog megnyílni. Frissítsd a discord.js-t (^14.26.4).`);
     }
     this.registerListeners();
+    await this.pingLedger.ensureLoaded();
     const guild = this.primaryGuild();
     if (guild) this.ranks.get(guild).catch(() => {});
     await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
@@ -251,6 +254,16 @@ class LfgManager {
     this.sweepTimer = null;
     for (const [event, handler] of this.listeners) this.client.off?.(event, handler);
     this.listeners = [];
+  }
+
+  // --- Rangok útvonala ---
+
+  // Mely rangok tartoznak a csapatkeresőhöz, és melyik csatornában pingelhetők (a játékmód beállított csatornájában).
+  // A kézi ping szűrő (teammateSearchRouter) ebből dolgozik; az összeállítás az lfgRouting.js-ben van.
+  async roleRouting(guild) {
+    const directory = await this.ranks.get(guild, { waitMs: 500 });
+    const config = await this.getConfig(guild.id);
+    return buildRoleRouting(directory, (modeKey) => config.channels?.[modeKey] || MODES[modeKey].channelId);
   }
 
   registerListeners() {
@@ -970,8 +983,7 @@ class LfgManager {
       }
       post.messageId = message.id;
       await this.savePost(post);
-      const stamp = Date.now();
-      for (const roleId of pings.allowed) this.lastPing.set(roleId, stamp);
+      if (pings.allowed.length) this.pingLedger.markPinged(pings.allowed);
     } catch (error) {
       logError('a hirdetés kiírása sikertelen', error);
       post.status = STATUS.CLOSED;
@@ -1035,7 +1047,6 @@ class LfgManager {
     const botPermissions = guild.members?.me?.permissions;
     const allowed = [];
     const suppressed = [];
-    const now = Date.now();
     for (const roleId of roleIds) {
       if (allowed.length >= limit) break;
       const role = guild.roles.cache.get(roleId);
@@ -1044,9 +1055,9 @@ class LfgManager {
         suppressed.push({ roleId, reason: 'unpingable' });
         continue;
       }
-      const sinceLast = now - (this.lastPing.get(roleId) ?? 0);
-      if (!ignoreCooldown && sinceLast < PING_COOLDOWN_MS) {
-        suppressed.push({ roleId, reason: 'cooldown', remaining: PING_COOLDOWN_MS - sinceLast });
+      const remaining = ignoreCooldown ? 0 : this.pingLedger.roleCooldownRemaining(roleId);
+      if (remaining > 0) {
+        suppressed.push({ roleId, reason: 'cooldown', remaining });
         continue;
       }
       allowed.push(roleId);
@@ -1473,8 +1484,8 @@ class LfgManager {
       }
       // A játékmód rangja mindig kap pinget, ezért közvetlenül egy értesítés után (kiírás vagy előző újra értesítés) nem megy.
       const sinceNotified = now - Math.max(post.createdAt, Number(post.meta.lastBumpAt ?? 0));
-      if (sinceNotified < PING_COOLDOWN_MS) {
-        return { error: `A rangok nemrég értesítést kaptak, ${formatDuration(PING_COOLDOWN_MS - sinceNotified)} múlva próbáld újra.`, post };
+      if (sinceNotified < ROLE_PING_COOLDOWN_MS) {
+        return { error: `A rangok nemrég értesítést kaptak, ${formatDuration(ROLE_PING_COOLDOWN_MS - sinceNotified)} múlva próbáld újra.`, post };
       }
       if (Number(post.meta.bumps ?? 0) >= MAX_BUMPS) {
         return { error: `Ennél többször nem lehet újra értesíteni (legfeljebb ${MAX_BUMPS}×). Indíts új keresést, ha szükséges.`, post };
@@ -1504,7 +1515,7 @@ class LfgManager {
       if (!sent && !(await channel?.send(payload).then(() => true).catch(() => false))) {
         return { error: 'Az értesítést nem sikerült kiküldeni.', post };
       }
-      for (const roleId of pings.allowed) this.lastPing.set(roleId, now);
+      this.pingLedger.markPinged(pings.allowed);
       post.meta.lastBumpAt = now;
       post.meta.bumps = Number(post.meta.bumps ?? 0) + 1;
       await this.savePost(post);

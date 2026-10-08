@@ -44,10 +44,29 @@ módosítanak, a csapatkereső is követi (10 percen belül).
   rangellenőrzésének tartománya.
 * **Ping-védelem:** ugyanazt a *rangot* 5 percen belül nem pingeli kétszer (ilyenkor a következő legközelebbi jön helyette; több
   egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
-  értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
+  értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el. A kézi pingek (lásd lent) is
+  beleszámítanak: a rangokhoz a hirdetés és a kézi ping közös nyilvántartást használ.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
 * **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a valódi szint és ELO látszik a
   hirdetésen (✅ Ellenőrzött), és az felülírja a megadottat.
+
+### Kézi ping (valaki maga írja be a rangot)
+A játékmódok és a rangsávok szerepkörei (pl. @Premier, @10,000-14,999, @Silver II) alapból mindenkinek pingelhetők, ezért a bot figyeli
+őket (`teammateSearchRouter.js`):
+
+| Eset | Mit csinál a bot |
+| --- | --- |
+| A rangot a játékmódja csatornájában pingeli (a csatornákat a `/csapatkereso csatorna` állítja; szálban is jó) | Átengedi. |
+| Ugyanazt a rangot 30 percen belül újra pingeli | 10 mp múlva törli az üzenetet, figyelmeztet. Szabályszegés. |
+| Rossz csatornában pingeli | 10 mp múlva törli, megmondja a helyes csatornát (és hogy a `/csapattárs keresés` bárhonnan működik). Szabályszegés; a várakozás **nem** indul el, a helyes csatornában azonnal pingelhet. |
+| Egy üzenetben 3-nál több rangot pingel | Törlés, figyelmeztetés. Szabályszegés. |
+| Más épp most pingelte a rangot (5 percen belül, a bot hirdetése is számít) | Törlés, a hátralévő idővel. Az első ilyen még nem szabályszegés, az ismétlés már az. |
+| 3 szabályszegés 30 percen belül | Timeout (alapból 1 óra: `ROLE_PING_MUTE_MS`) és privát üzenet. A privát üzenet csak sikeres némítás után megy ki. |
+
+* A moderátorokra (Próbaidős Admin és följebb) a szabályok nem vonatkoznak, de a pingjük számít a közös 5 perces várakozásban.
+* A nyilvántartás (várakozások, szabályszegések) az `app_state`-ben is él (`role_ping_ledger`), újraindítás után sem nullázódik.
+* A rangok **szándékosan mindenkinek pingelhetők** (ez a lényegük), ezért a szabályszegő ping értesítése a törlés előtt kimegy.
+  A szűrő visszatartó erő: törlés, figyelmeztetés, ismétlésnél timeout; az első ping értesítését nem hívhatja vissza.
 
 ### Szabályok
 * Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli); új keresés 2 percenként indítható.
@@ -85,7 +104,8 @@ Egyetlen parancs van, a **művelet** választja ki, mit csináljon (a többi mez
 A jogosultság műveletenként állítható (`csapatkereso panel`, `csapatkereso allapot` stb.).
 
 ## Működés és tárolás
-* Kód: `src/services/lfgManager.js` (működés), `lfgCard.js` (a hirdetés és a panel kártyája), `lfgModes.js` (módok, állapotok,
+* Kód: `src/services/lfgManager.js` (működés), `rolePingLedger.js` (rang-pingek közös nyilvántartása), `teammateSearchRouter.js`
+  (kézi ping szűrő), `lfgCard.js` (a hirdetés és a panel kártyája), `lfgModes.js` (módok, állapotok,
   közös segédek), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés);
   parancsok: `src/commands/csapattars.js`, `csapatkereso.js`.
 * A hirdetések az `lfg_posts` táblában élnek, így újraindítás után is helyesen járnak le; a lezárt sorok 45 napig maradnak (statisztika).
