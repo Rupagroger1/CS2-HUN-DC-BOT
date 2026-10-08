@@ -1,18 +1,19 @@
-// A csapatkereső rangjainak (játékmódok és rangsávok szerepkörei) kézi pingelését figyeli.
+// A csapatkereső rangjainak (játékmódok és rangsávok szerepkörei) kézi pingelését figyeli. TARTALÉK az AutoMod mellett.
 //
-// A rangok nem említhetők (lfgRoleLock.js): kézzel nem pingelhetők, csak a `/csapattárs` hirdetése pingeli őket.
-// Aki mégis megpróbálja (a rangot szövegként begépeli, vagy – ha a zár ki van kapcsolva – ténylegesen megpingeli):
-//   - az üzenete azonnal törlődik;
-//   - privátban emlékeztetőt kap a `/csapattárs` parancsról (zárt DM esetén rövid ideig a csatornában);
+// A rangok nem említhetők (lfgRoleLock.js), a begépelt „@Premier” szöveget pedig az AutoMod-szabály blokkolja küldés előtt
+// (lfgAutoMod.js: a tag a szobában, csak ő látja a rövid tájékoztatást, és az üzenet el sem megy). Ami mégis átjut (a szabály
+// nem fogja meg, vagy ki van kapcsolva), azt ez a szűrő kapja el:
+//   - az üzenet azonnal törlődik;
+//   - rövid emlékeztető kártya jelenik meg a szobában a tag említésével, 15 mp után eltűnik (itt „csak ő látja” nem megoldható);
 //   - büntetés nincs: se szabályszegés-számláló, se timeout.
-// Az üzenet minden esetben törlődik, az emlékeztető viszont felhasználónként percenként egyszer megy ki (nincs DM-áradat).
-// A moderátorokra (admin szintek) nem vonatkozik.
+// Az üzenet minden esetben törlődik, az emlékeztető viszont felhasználónként percenként egyszer megy ki. A moderátorokra
+// (admin szintek) nem vonatkozik.
 const { fallbackRoleRouting } = require('./lfgRouting');
 const { MODES } = require('./lfgModes');
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
 const { reminderNotice, toCardPayload, toPlainPayload } = require('./teammateSearchNotices');
 
-const NOTICE_DELETE_MS = 20000;
+const NOTICE_DELETE_MS = 15000;
 const REMINDER_COOLDOWN_MS = 60 * 1000;
 const MATCHER_CACHE_MS = 60 * 1000;
 const MIN_ROLE_NAME_LENGTH = 3;
@@ -137,7 +138,7 @@ function isStaff(member) {
   return Boolean(member) && resolveMemberStaffLevel(member) >= STAFF_LEVELS.PROBAIDOS_ADMIN;
 }
 
-// Tartalék: rövid ideig látszó kártya a csatornában (ha a Discord elutasítja a kártyát, ugyanaz sima szövegként).
+// Rövid ideig látszó kártya a szobában (ha a Discord elutasítja a kártyát, ugyanaz sima szövegként).
 async function sendTemporaryNotice(channel, notice, authorId) {
   const reply = await channel.send(toCardPayload(notice, authorId))
     .catch(() => channel.send(toPlainPayload(notice, authorId)).catch(() => null));
@@ -147,48 +148,8 @@ async function sendTemporaryNotice(channel, notice, authorId) {
   return reply;
 }
 
-// Privát üzenet a tagnak. Igaz, ha kiment; zárt DM-nél (50007) hamis, mert ott a sima szöveg sem menne ki.
-async function sendPrivateNotice(user, notice) {
-  if (typeof user?.send !== 'function') {
-    return false;
-  }
-  try {
-    await user.send(toCardPayload(notice, user.id));
-    return true;
-  } catch (error) {
-    if (error?.code === 50007) {
-      return false;
-    }
-  }
-  try {
-    await user.send(toPlainPayload(notice, user.id));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// Az emlékeztető először privátban megy; ha nem sikerül, a csatornában jelenik meg rövid ideig.
-async function deliver(message, quote, makeNotice) {
-  const guild = message.guild;
-  const ctx = {
-    guildId: guild.id,
-    guildName: guild.name,
-    channelId: message.channelId,
-    quote,
-    roleName: (id) => guild.roles?.cache?.get(id)?.name,
-    channelName: (id) => guild.channels?.cache?.get(id)?.name,
-  };
-  if (await sendPrivateNotice(message.author, makeNotice('dm', ctx))) {
-    return 'dm';
-  }
-  await sendTemporaryNotice(message.channel, makeNotice('channel', ctx), message.author.id);
-  return 'channel';
-}
-
 async function enforce(message, routing, roleIds, limiter) {
   const authorId = message.author.id;
-  const quote = message.cleanContent ?? message.content ?? '';
   await removeMessage(message, DELETE_REASON);
   if (!limiter.take(authorId)) {
     return true;
@@ -197,7 +158,7 @@ async function enforce(message, routing, roleIds, limiter) {
   const modeLabels = [...new Set(roleIds.flatMap((id) => [...(routing.get(id)?.modeKeys ?? [])]))]
     .map((key) => MODES[key]?.label)
     .filter(Boolean);
-  await deliver(message, quote, (delivery, ctx) => reminderNotice({ authorId, roleIds, modeLabels, delivery, ctx }));
+  await sendTemporaryNotice(message.channel, reminderNotice({ authorId, modeLabels }), authorId);
   return true;
 }
 
