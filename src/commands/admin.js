@@ -316,18 +316,6 @@ const data = new SlashCommandBuilder()
         .setDescription('Melyik ticketet? (alapból ezt)')
         .addChannelTypes(ChannelType.GuildText))
       .addStringOption((option) => option.setName('indok').setDescription('A lezárás indoka.').setMaxLength(500))))
-  // --- Csapatkereső ---
-  .addSubcommandGroup((group) => group
-    .setName('csapatkereso')
-    .setNameLocalization('hu', 'csapatkereső')
-    .setDescription('Csapattárs-kereső.')
-    .addSubcommand((sub) => sub
-      .setName('panel')
-      .setDescription('A csapatkereső panel kitétele (a régi panel és az előző példány törlődik).')
-      .addChannelOption((option) => option
-        .setName('csatorna')
-        .setDescription('Melyik csatornába kerüljön? (alapból ide, ahol a parancsot adod)')
-        .addChannelTypes(ChannelType.GuildText))))
   // --- Nyereményjáték ---
   .addSubcommandGroup((group) => group
     .setName('nyeremenyjatek')
