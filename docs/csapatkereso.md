@@ -1,15 +1,20 @@
 # Csapatkereső
 
-A tagok `/csapattárs keresés` paranccsal (vagy a panel gombjaival) keresnek csapattársat Premierhez, Versengőhöz,
+A tagok a `/csapattárs` paranccsal (vagy a panel gombjaival) keresnek csapattársat Premierhez, Versengőhöz,
 Szárnysegédhez és Faceithez. A parancs **bárhol használható**, a hirdetést a bot a mód csatornájába írja ki.
+Egyetlen parancs van: a többi funkció a parancs gombos menüjében érhető el.
 
 ## Játékosoknak
 
 | Parancs | Mit csinál |
 | --- | --- |
-| `/csapattárs keresés mód:…` | Űrlap: hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés. |
-| `/csapattárs lista [mód] [nekem]` | A nyitott keresések; a `nekem` kapcsoló csak a rangodnak megfelelőket mutatja. A listából közvetlenül jelentkezhetsz. |
-| `/csapattárs saját` | A saját keresésed kezelése: szerkesztés, hangszoba, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás. |
+| `/csapattárs` | Privát menü: a négy módhoz egy-egy gomb az új keresés indításához, **Nyitott keresések** (lista), **A keresésem** (kezelés). A menü megmutatja, módonként hány nyitott keresés van, és a saját keresésed állapotát. |
+| `/csapattárs mód:…` | Gyorsút: rögtön az űrlap nyílik meg (hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés). |
+
+* **Nyitott keresések:** a lista játékmódra szűrhető, a „Csak a rangomnak megfelelők” kapcsolóval pedig csak a rangodnak való keresések
+  látszanak. A listából közvetlenül jelentkezhetsz.
+* **A keresésem:** a saját keresés kezelése (szerkesztés, hangszoba, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás).
+* A panelen ugyanezek a gombok megvannak (a lista és a saját keresés privát üzenetben nyílik meg).
 
 ### A hirdetés kártyája
 Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint a ticket- és hírkártyák):
@@ -32,10 +37,15 @@ A rangok a szerver **Onboarding**-jából jönnek (Premier-értékelés, Verseng
 ahonnan a rangválasztó is. A bot felismeri a rangodat a rangjaid alapján, és előre kitölti az űrlapot. Ha a bevezetőben
 módosítanak, a csapatkereső is követi (10 percen belül).
 
-* **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang. A hirdetés **csak a tartomány rangjait
-  pingeli**, nem az egész módot. Ha a kereső nem ad meg rangot, vagy „bármilyen rangot” vár, a mód rangját pingeli.
-* **Ping-védelem:** ugyanazt a rangot 5 percen belül nem pingeli kétszer (több egyidejű keresés sem spamel); a kereső megkapja,
-  melyik rang miért maradt értesítés nélkül. A kézi pingek is beleszámítanak (lásd lent), a kettő közös nyilvántartást használ.
+* **Értesítés:** a hirdetés **mindig a játékmód rangját pingeli elsőként** (@Premier, @Versengő, @Szárnysegéd, @Faceit), mellé
+  rang szerinti keresésnél **legfeljebb két rangot**: a kereső rangját és a keresett tartományból a hozzá legközelebbit
+  (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját a bot nem ismeri, csak a játékmód rangja kap értesítést.
+* **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang; ez a „keresett rang” és a jelentkezők
+  rangellenőrzésének tartománya.
+* **Ping-védelem:** ugyanazt a *rangot* 5 percen belül nem pingeli kétszer (ilyenkor a következő legközelebbi jön helyette; több
+  egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
+  értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el. A kézi pingek (lásd lent) is
+  beleszámítanak: a rangokhoz a hirdetés és a kézi ping közös nyilvántartást használ.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
 * **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a valódi szint és ELO látszik a
   hirdetésen (✅ Ellenőrzött), és az felülírja a megadottat.
@@ -72,14 +82,18 @@ A játékmódok és a rangsávok szerepkörei (pl. @Premier, @10,000-14,999, @Si
 
 ## Moderátoroknak: `/csapatkereso`
 
-| Alparancs | Mit csinál |
+Egyetlen parancs van, a **művelet** választja ki, mit csináljon (a többi mező a művelet kiegészítő adata, nem kötelező):
+
+| Művelet | Mit csinál |
 | --- | --- |
-| `panel [csatorna]` | Kiteszi a csapatkereső panelt (rövid útmutató és módonként egy „Keresek” gomb; a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja: ha a kinézete változik, induláskor magától kicseréli. |
-| `csatorna mód [csatorna]` | Egy mód keresési csatornája (csatorna nélkül az alapértelmezett). Akár mind a négy mód mehet ugyanabba a csatornába. |
-| `hangszoba [kategória]` | A privát hangszobák kategóriája (nélküle a hirdetés csatornájának kategóriája). |
+| `panel` (+ `csatorna`) | Kiteszi a csapatkereső panelt (rövid útmutató, módonként egy „Keresek” gomb, nyitott keresések, saját keresés; a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja: ha a kinézete változik, induláskor magától kicseréli. |
+| `csatorna` (+ `mód`, `csatorna`) | Egy mód keresési csatornája (csatorna nélkül az alapértelmezett). Akár mind a négy mód mehet ugyanabba a csatornába. |
+| `hangszoba` (+ `kategória`) | A privát hangszobák kategóriája (nélküle a hirdetés csatornájának kategóriája). |
 | `állapot` | Ellenőrzés: csatornák, rangok forrása, jogosultságok (írás, hangszoba-létrehozás, rangok említése). |
-| `statisztika [napok]` | Hány keresés indult, hányból lett csapat, mennyi idő alatt. |
-| `lezárás azonosító` | Egy nyitott keresés lezárása (az azonosító a hirdetés láblécében: „Keresés #12”). |
+| `statisztika` (+ `napok`) | Hány keresés indult, hányból lett csapat, mennyi idő alatt. |
+| `lezárás` (+ `azonosító`) | Egy nyitott keresés lezárása (az azonosító a hirdetés láblécében: „Keresés #12”). |
+
+A jogosultság műveletenként állítható (`csapatkereso panel`, `csapatkereso allapot` stb.).
 
 ## Működés és tárolás
 * Kód: `src/services/lfgManager.js` (működés), `rolePingLedger.js` (rang-pingek közös nyilvántartása), `teammateSearchRouter.js`

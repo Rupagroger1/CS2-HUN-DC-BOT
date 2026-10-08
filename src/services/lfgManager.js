@@ -1,14 +1,16 @@
 // Csapattárs-kereső.
 //
-// Hogyan használják a tagok: bárhol kiadják a `/csapattárs keresés` parancsot (vagy a panel gombját), kitöltenek egy
-// űrlapot (hány társ kell, a rangjuk, kiket várnak, mikor, megjegyzés), és a bot kiírja a keresést a mód csatornájába.
+// Hogyan használják a tagok: bárhol kiadják a `/csapattárs` parancsot (gombos menü: új keresés, nyitott keresések, a saját
+// keresés; vagy a panel gombjait), kitöltenek egy űrlapot (hány társ kell, a rangjuk, kiket várnak, mikor, megjegyzés),
+// és a bot kiírja a keresést a mód csatornájába.
 // A hirdetés (lfgCard.js: Components V2 kártya) követi a jelentkezőket (létszámsáv, névsor rangokkal), a „Csatlakozom /
 // Kilépek / Kezelés” gombok működnek (a lezárás, szerkesztés stb. a Kezelés privát panelén), és ha megvan a csapat, a
 // bot privát (csak a csapattagoknak belépős) hangszobát nyit.
 //
 // Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, a
-// „hasonló rang” tartományba eső rangokat pingeli (nem az egész módot), és a jelentkezőnél figyelmeztet, ha a
-// rangja kívül esik a keresett tartományon.
+// játékmód rangját (@Premier stb.) mindig elsőként pingeli, mellé a „hasonló rang” tartományból legfeljebb két rangot
+// (a kereső rangját és a hozzá legközelebbit), és a jelentkezőnél figyelmeztet, ha a rangja kívül esik a keresett
+// tartományon.
 //
 // Tárolás: minden hirdetés az `lfg_posts` táblában él (újraindítás-biztos). A tag-lista és a hirdetés részletei
 // (rangtartomány, pingek, időpont) a `members_json` oszlopban egy JSON-objektumként vannak (v2 formátum); a régi,
@@ -65,7 +67,8 @@ const {
   whenText: describeWhen,
 } = require('./lfgModes');
 const { buildAdCard, buildPanelCard } = require('./lfgCard');
-const { rolePingLedger } = require('./rolePingLedger');
+const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
+const { buildRoleRouting } = require('./lfgRouting');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
@@ -81,6 +84,8 @@ const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
 const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
 const MAX_BUMPS = 3;
+// Egy keresés a játékmód rangja mellett legfeljebb ennyi (rang szerinti) rangot pingel.
+const MAX_RANK_PINGS = 2;
 
 const SCOPE_LABELS = {
   similar: 'Hasonló rangúakat',
@@ -96,6 +101,17 @@ function ephemeral(content, extra = {}) {
 
 function logError(scope, error) {
   console.error(`Csapatkereső: ${scope}: ${error?.message ?? error}`);
+}
+
+// A lista szűrőjének állapota a gombok azonosítójában: „mód.0/1” (a mód kulcsa vagy „all”, majd hogy csak a rangnak
+// megfelelők látszanak-e).
+function listStateArg({ mode, onlyCompatible }) {
+  return `${mode ?? 'all'}.${onlyCompatible ? 1 : 0}`;
+}
+
+function parseListState(arg) {
+  const [modeRaw, flag] = String(arg ?? '').split('.');
+  return { mode: Object.hasOwn(MODES, modeRaw) ? modeRaw : null, onlyCompatible: flag === '1' };
 }
 
 // A Discord a kérés tartalmát utasította el (400 / „Invalid Form Body”), nem jogosultság vagy hiányzó csatorna miatt.
@@ -216,25 +232,12 @@ class LfgManager {
 
   // --- Rangok útvonala ---
 
-  // Mely rangok tartoznak a csapatkeresőhöz (a játékmódok rangjai és a rangsávok szerepkörei), és melyik csatornákban
-  // pingelhetők: a játékmód beállított csatornájában. A kézi ping szűrő (teammateSearchRouter) ebből dolgozik.
-  // Rangazonosító -> { roleId, modeKeys: Set, channelIds: Set }.
+  // Mely rangok tartoznak a csapatkeresőhöz, és melyik csatornában pingelhetők (a játékmód beállított csatornájában).
+  // A kézi ping szűrő (teammateSearchRouter) ebből dolgozik; az összeállítás az lfgRouting.js-ben van.
   async roleRouting(guild) {
     const directory = await this.ranks.get(guild, { waitMs: 500 });
-    const routing = new Map();
-    for (const modeKey of Object.keys(MODES)) {
-      const data = directory.modes?.[modeKey];
-      if (!data) continue;
-      const channelId = await this.channelIdFor(guild.id, modeKey);
-      const roleIds = [data.modeRoleId, ...data.ladder.flatMap((entry) => entry.roleIds)].filter(Boolean);
-      for (const roleId of roleIds) {
-        const entry = routing.get(roleId) ?? { roleId, modeKeys: new Set(), channelIds: new Set() };
-        entry.modeKeys.add(modeKey);
-        entry.channelIds.add(channelId);
-        routing.set(roleId, entry);
-      }
-    }
-    return routing;
+    const config = await this.getConfig(guild.id);
+    return buildRoleRouting(directory, (modeKey) => config.channels?.[modeKey] || MODES[modeKey].channelId);
   }
 
   registerListeners() {
@@ -521,7 +524,7 @@ class LfgManager {
     const { customId } = interaction;
     if (!customId.startsWith(PREFIX)) {
       // A régi rendszer kitett panelje: a gombok már nem működnek.
-      await interaction.reply(ephemeral('Ez a csapatkereső panel elavult. Használd a `/csapattárs keresés` parancsot, vagy kérd meg az adminokat, hogy tegyék ki újra a panelt.'));
+      await interaction.reply(ephemeral('Ez a csapatkereső panel elavult. Használd a `/csapattárs` parancsot, vagy kérd meg az adminokat, hogy tegyék ki újra a panelt.'));
       return true;
     }
 
@@ -542,9 +545,22 @@ class LfgManager {
       await this.kick(interaction, postId, String(interaction.values?.[0] ?? ''));
       return true;
     }
+    if (action === 'lfmode' && interaction.isStringSelectMenu?.()) {
+      const picked = String(interaction.values?.[0] ?? '');
+      await this.showList(interaction, { mode: Object.hasOwn(MODES, picked) ? picked : null, onlyCompatible: arg === '1' });
+      return true;
+    }
 
     switch (action) {
       case 'start': await this.startSearch(interaction, arg); break;
+      case 'hub': await this.showHub(interaction); break;
+      case 'list': await this.showList(interaction, { mode: null, onlyCompatible: false }); break;
+      case 'lfcompat': {
+        const state = parseListState(arg);
+        await this.showList(interaction, { mode: state.mode, onlyCompatible: !state.onlyCompatible });
+        break;
+      }
+      case 'mine': await this.showMine(interaction); break;
       case 'join': await this.join(interaction, postId); break;
       case 'joinok': await this.join(interaction, postId, { force: true }); break;
       case 'leave': await this.leave(interaction, postId); break;
@@ -627,7 +643,7 @@ class LfgManager {
     const own = (await this.activePostsOf(guild.id, interaction.user.id)).find((post) => post.ownerId === interaction.user.id);
     if (own && joinerCount(own) > 0) {
       await interaction.reply(ephemeral(
-        `Már van egy aktív keresésed jelentkezőkkel (#${own.id}). Zárd le a \`/csapattárs saját\` paranccsal, mielőtt újat indítasz.`,
+        `Már van egy aktív keresésed jelentkezőkkel (#${own.id}). Előbb zárd le a hirdetés **Kezelés** gombjával (vagy a \`/csapattárs\` menü „A keresésem” gombjával).`,
       ));
       return;
     }
@@ -851,7 +867,7 @@ class LfgManager {
       const active = await this.activePostsOf(guild.id, interaction.user.id);
       const own = active.find((post) => post.ownerId === interaction.user.id);
       if (own && joinerCount(own) > 0) {
-        return { error: `Már van egy aktív keresésed jelentkezőkkel (#${own.id}). Zárd le a \`/csapattárs saját\` paranccsal, mielőtt újat indítasz.` };
+        return { error: `Már van egy aktív keresésed jelentkezőkkel (#${own.id}). Előbb zárd le a hirdetés **Kezelés** gombjával (vagy a \`/csapattárs\` menü „A keresésem” gombjával).` };
       }
       const joinedElsewhere = active.find((post) => post.ownerId !== interaction.user.id);
       if (joinedElsewhere) {
@@ -919,7 +935,7 @@ class LfgManager {
       return;
     }
 
-    const pings = this.computePings(guild, modeData, range);
+    const pings = this.computePings(guild, modeData, range, rankEntry?.key ?? null);
     post.meta.pinged = pings.allowed;
     // A kártyában említett tagok (kereső, jelentkezők) nem kapnak pinget: csak a megadott rangok.
     const allowedMentions = { parse: [], roles: pings.allowed };
@@ -977,34 +993,43 @@ class LfgManager {
     return lines.join('\n');
   }
 
-  // Mely rangokat pingeljük: a keresett tartomány rangjait (ha van rang szerinti tartomány), különben a mód rangját.
-  // Egy rangot egy időszakon belül csak egyszer pingelünk, így több egyidejű keresés sem spamel.
-  computePings(guild, modeData, range) {
-    const rankRoles = range && range.scope !== 'any' && !range.isEverything ? [...new Set(range.roleIds)] : [];
-    const modeRoles = [modeData.modeRoleId].filter(Boolean);
-    const primary = this.evaluateRoles(guild, rankRoles.length ? rankRoles : modeRoles);
+  // Kiket értesítünk: elsőként mindig a játékmód rangját (@Premier, @Versengő stb.), mellé – ha a keresés rang szerinti
+  // (hasonló / ugyanaz a rang) – legfeljebb MAX_RANK_PINGS rangot: a kereső rangját és a keresett tartományból a hozzá
+  // legközelebbit (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját nem ismerjük, csak a
+  // játékmód rangja kap értesítést. A rangokra egy időszakon belül csak egyszer pingelünk (a várakozó vagy nem említhető
+  // rang helyett a következő legközelebbi jön), így több egyidejű keresés sem spamel; a játékmód rangja mindig kap pinget.
+  computePings(guild, modeData, range, ownerRankKey) {
+    const mode = this.evaluateRoles(guild, [modeData?.modeRoleId].filter(Boolean), Infinity, { ignoreCooldown: true });
 
-    // Ha a rangok egyike sem pingelhető (nem említhető szerepkörök), a mód rangja még jó tartalék.
-    // Várakozás (cooldown) miatt szándékosan nem pingelünk tovább.
-    if (rankRoles.length && !primary.allowed.length && !primary.suppressed.some((item) => item.reason === 'cooldown')) {
-      const fallback = this.evaluateRoles(guild, modeRoles);
-      return { allowed: fallback.allowed, suppressed: [...primary.suppressed, ...fallback.suppressed] };
-    }
-    return primary;
+    const ladder = modeData?.ladder ?? [];
+    const ownerPosition = ladder.findIndex((entry) => entry.key === ownerRankKey);
+    const rankScoped = range && range.scope !== 'any' && !range.isEverything;
+    if (!rankScoped || ownerPosition < 0) return mode;
+
+    const inRange = new Set(range.keys ?? []);
+    const roleIds = ladder
+      .map((entry, position) => ({ entry, position }))
+      .filter(({ entry }) => inRange.has(entry.key))
+      .sort((a, b) => Math.abs(a.position - ownerPosition) - Math.abs(b.position - ownerPosition) || b.position - a.position)
+      .flatMap(({ entry }) => entry.roleIds)
+      .filter((roleId) => !mode.allowed.includes(roleId));
+    const ranks = this.evaluateRoles(guild, [...new Set(roleIds)], MAX_RANK_PINGS);
+    return { allowed: [...mode.allowed, ...ranks.allowed], suppressed: [...mode.suppressed, ...ranks.suppressed] };
   }
 
-  evaluateRoles(guild, roleIds) {
+  evaluateRoles(guild, roleIds, limit = Infinity, { ignoreCooldown = false } = {}) {
     const botPermissions = guild.members?.me?.permissions;
     const allowed = [];
     const suppressed = [];
     for (const roleId of roleIds) {
+      if (allowed.length >= limit) break;
       const role = guild.roles.cache.get(roleId);
       if (!role) continue;
       if (!(role.mentionable || botPermissions?.has?.(PermissionFlagsBits.MentionEveryone))) {
         suppressed.push({ roleId, reason: 'unpingable' });
         continue;
       }
-      const remaining = this.pingLedger.roleCooldownRemaining(roleId);
+      const remaining = ignoreCooldown ? 0 : this.pingLedger.roleCooldownRemaining(roleId);
       if (remaining > 0) {
         suppressed.push({ roleId, reason: 'cooldown', remaining });
         continue;
@@ -1055,7 +1080,7 @@ class LfgManager {
       if (other) {
         return {
           error: other.ownerId === user.id
-            ? `Van egy saját aktív keresésed (#${other.id}). Zárd le a \`/csapattárs saját\` paranccsal, mielőtt másikra jelentkezel.`
+            ? `Van egy saját aktív keresésed (#${other.id}). Előbb zárd le a hirdetés **Kezelés** gombjával (vagy a \`/csapattárs\` menü „A keresésem” gombjával), mielőtt másikra jelentkezel.`
             : `Már jelentkeztél egy másik keresésre (#${other.id}). Lépj ki belőle a Kilépek gombbal, mielőtt másikra jelentkezel.`,
           post,
         };
@@ -1431,13 +1456,19 @@ class LfgManager {
       if (post.meta.lastBumpAt && sinceLast < BUMP_COOLDOWN_MS) {
         return { error: `Újra értesíteni ${formatDuration(BUMP_COOLDOWN_MS - sinceLast)} múlva lehet.`, post };
       }
+      // A játékmód rangja mindig kap pinget, ezért közvetlenül egy értesítés után (kiírás vagy előző újra értesítés) nem megy.
+      const sinceNotified = now - Math.max(post.createdAt, Number(post.meta.lastBumpAt ?? 0));
+      if (sinceNotified < ROLE_PING_COOLDOWN_MS) {
+        return { error: `A rangok nemrég értesítést kaptak, ${formatDuration(ROLE_PING_COOLDOWN_MS - sinceNotified)} múlva próbáld újra.`, post };
+      }
       if (Number(post.meta.bumps ?? 0) >= MAX_BUMPS) {
         return { error: `Ennél többször nem lehet újra értesíteni (legfeljebb ${MAX_BUMPS}×). Indíts új keresést, ha szükséges.`, post };
       }
 
       const guild = interaction.guild;
       const directory = await this.ranks.get(guild);
-      const pings = this.computePings(guild, directory.modes[post.mode], post.meta.range);
+      const ownerRankKey = post.members.find((member) => member.id === post.ownerId)?.rankKey ?? null;
+      const pings = this.computePings(guild, directory.modes[post.mode], post.meta.range, ownerRankKey);
       if (!pings.allowed.length) {
         const wait = pings.suppressed.find((item) => item.reason === 'cooldown');
         return {
@@ -1546,12 +1577,11 @@ class LfgManager {
         return existing;
       }
     }
-    const mode = MODES[post.mode];
     const config = await this.getConfig(guild.id);
     const adChannel = this.client.channels.cache.get(post.channelId);
     const owner = guild.members?.cache?.get(post.ownerId);
     const baseOptions = {
-      name: clip(`🎮 ${mode.label} · ${owner?.displayName ?? post.meta?.ownerName ?? 'csapat'}`, 100),
+      name: clip(`Csapat · ${owner?.displayName ?? post.meta?.ownerName ?? post.ownerId}`, 100),
       type: ChannelType.GuildVoice,
       parent: config.voiceCategoryId ?? adChannel?.parentId ?? undefined,
       userLimit: post.teamSize,
@@ -1747,11 +1777,111 @@ class LfgManager {
     return !rank || isRankInRange(range, rank);
   }
 
-  async showList(interaction, { mode = null, onlyCompatible = false } = {}) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  // Igaz, ha a gombot egy privát (ephemeral) üzeneten nyomták meg (menü, lista, saját keresés): ilyenkor a nézet ennek az
+  // üzenetnek a helyén cserélődik, nem keletkezik új üzenet.
+  isOnPrivateMessage(interaction) {
+    return interaction.isMessageComponent?.() === true
+      && interaction.message?.flags?.has?.(MessageFlags.Ephemeral) === true;
+  }
+
+  // Egy privát nézet megnyitása: privát üzenetről indulva annak a cseréje, egyébként (parancs, nyilvános panel) új
+  // privát válasz. A nézetet utána az interaction.editReply() adja.
+  async openPrivateView(interaction) {
+    if (this.isOnPrivateMessage(interaction)) await interaction.deferUpdate();
+    else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  }
+
+  backButton() {
+    return new ButtonBuilder().setCustomId(`${PREFIX}hub`).setLabel('Vissza a menübe').setEmoji('⬅️').setStyle(ButtonStyle.Secondary);
+  }
+
+  // A főmenü (/csapattárs): módonként egy gomb a keresés indításához, a nyitott keresések és a saját keresés.
+  async showHub(interaction) {
+    await this.openPrivateView(interaction);
     const guild = interaction.guild;
     if (!guild) {
-      await interaction.editReply({ content: 'Ezt csak a szerveren használhatod.' });
+      await interaction.editReply({ content: 'Ezt csak a szerveren használhatod.', embeds: [], components: [] });
+      return;
+    }
+    await interaction.editReply({ content: '', ...(await this.buildHubPayload(guild, interaction.user.id)) });
+  }
+
+  async buildHubPayload(guild, userId) {
+    const posts = await this.listPosts(guild.id, { statuses: [STATUS.OPEN, STATUS.FULL], limit: 100 });
+    const open = posts.filter((post) => post.status === STATUS.OPEN);
+    const mine = posts.filter((post) => post.members.some((member) => member.id === userId));
+    const own = mine.find((post) => post.ownerId === userId && post.status === STATUS.OPEN)
+      ?? mine.find((post) => post.ownerId === userId);
+    const joined = own ? null : mine.find((post) => post.status === STATUS.OPEN);
+
+    const modeLines = Object.entries(MODES).map(([key, mode]) => {
+      const count = open.filter((post) => post.mode === key).length;
+      return `${mode.emoji} **${mode.label}** · ${count ? `${count} nyitott` : 'nincs nyitott'} · ${mode.blurb}`;
+    });
+    const embed = new EmbedBuilder()
+      .setColor(0x22c55e)
+      .setTitle('🎮 Csapattárs kereső')
+      .setDescription([
+        'Válaszd ki, melyik játékmódhoz keresel csapattársat. A bot kiírja a keresést, és **a rangodnak megfelelő tagokat értesíti**.',
+        '',
+        ...modeLines,
+      ].join('\n'))
+      .setFooter({ text: 'A rangodat a Rangjaim beállításánál add meg, a bot ebből tölti ki az űrlapot.' });
+
+    const link = (post) => (messageUrlFor(post) ? ` · [ugrás](${messageUrlFor(post)})` : '');
+    if (own) {
+      const state = own.status === STATUS.OPEN
+        ? `még ${stillNeeded(own)} játékos kell · lejár <t:${Math.floor(own.expiresAt / 1000)}:R>`
+        : 'megvan a csapat';
+      embed.addFields({ name: 'A keresésed', value: `${MODES[own.mode].emoji} **${MODES[own.mode].label}** · #${own.id} · ${state}${link(own)}` });
+    } else if (joined) {
+      embed.addFields({
+        name: 'Jelentkeztél',
+        value: `${MODES[joined.mode].emoji} **${MODES[joined.mode].label}** · #${joined.id} · <@${joined.ownerId}> keresésére${link(joined)}`,
+      });
+    }
+
+    const modeRow = new ActionRowBuilder().addComponents(
+      ...Object.entries(MODES).map(([key, mode]) => new ButtonBuilder()
+        .setCustomId(`${PREFIX}start:${key}`)
+        .setLabel(mode.label)
+        .setEmoji(mode.emoji)
+        .setStyle(ButtonStyle.Primary)),
+    );
+    const viewRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`${PREFIX}list`).setLabel(`Nyitott keresések (${open.length})`).setEmoji('📋').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`${PREFIX}mine`).setLabel('A keresésem').setEmoji('⚙️').setStyle(ButtonStyle.Secondary).setDisabled(!own && !joined),
+    );
+    return { embeds: [embed], components: [modeRow, viewRow] };
+  }
+
+  // A lista szűrői: játékmód-választó és a „csak a rangomnak megfelelők” kapcsoló (+ vissza a menübe).
+  buildListControls({ mode, onlyCompatible }) {
+    const filter = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId(`${PREFIX}lfmode:${onlyCompatible ? 1 : 0}`)
+        .setPlaceholder('Szűrés játékmódra')
+        .addOptions(
+          { label: 'Minden játékmód', value: 'all', default: !mode },
+          ...Object.entries(MODES).map(([key, item]) => ({ label: item.label, value: key, default: mode === key })),
+        ),
+    );
+    const buttons = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${PREFIX}lfcompat:${listStateArg({ mode, onlyCompatible })}`)
+        .setLabel(onlyCompatible ? 'Mind mutatása' : 'Csak a rangomnak megfelelők')
+        .setEmoji(onlyCompatible ? '📋' : '🎯')
+        .setStyle(onlyCompatible ? ButtonStyle.Success : ButtonStyle.Secondary),
+      this.backButton(),
+    );
+    return [filter, buttons];
+  }
+
+  async showList(interaction, { mode = null, onlyCompatible = false } = {}) {
+    await this.openPrivateView(interaction);
+    const guild = interaction.guild;
+    if (!guild) {
+      await interaction.editReply({ content: 'Ezt csak a szerveren használhatod.', embeds: [], components: [] });
       return;
     }
     const member = interaction.member?.roles?.cache ? interaction.member : await guild.members.fetch(interaction.user.id).catch(() => null);
@@ -1769,12 +1899,13 @@ class LfgManager {
     const embed = new EmbedBuilder()
       .setColor(0x22c55e)
       .setTitle(`Aktív csapatkeresések${mode ? ` · ${MODES[mode].label}` : ''}${onlyCompatible ? ' · neked való' : ''}`);
+    const controls = this.buildListControls({ mode, onlyCompatible });
 
     if (!posts.length) {
       embed.setDescription(onlyCompatible
-        ? 'Most nincs a rangodnak megfelelő nyitott keresés. Indíts egyet: `/csapattárs keresés`.'
-        : 'Most nincs nyitott keresés. Légy te az első: `/csapattárs keresés`.');
-      await interaction.editReply({ embeds: [embed] });
+        ? 'Most nincs a rangodnak megfelelő nyitott keresés. Indíts egyet a `/csapattárs` menüjében.'
+        : 'Most nincs nyitott keresés. Légy te az első: indíts egyet a `/csapattárs` menüjében.');
+      await interaction.editReply({ content: '', embeds: [embed], components: controls });
       return;
     }
 
@@ -1789,7 +1920,7 @@ class LfgManager {
     embed.setFooter({ text: 'A listából közvetlenül is jelentkezhetsz.' });
 
     const joinable = posts.filter((post) => post.ownerId !== interaction.user.id).slice(0, 25);
-    const components = joinable.length
+    const pickRows = joinable.length
       ? [new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
           .setCustomId(`${PREFIX}pick`)
@@ -1801,33 +1932,37 @@ class LfgManager {
           }))),
       )]
       : [];
-    await interaction.editReply({ embeds: [embed], components });
+    await interaction.editReply({ content: '', embeds: [embed], components: [...pickRows, ...controls] });
   }
 
   async showMine(interaction) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await this.openPrivateView(interaction);
     const guild = interaction.guild;
     if (!guild) {
-      await interaction.editReply({ content: 'Ezt csak a szerveren használhatod.' });
+      await interaction.editReply({ content: 'Ezt csak a szerveren használhatod.', embeds: [], components: [] });
       return;
     }
+    const back = new ActionRowBuilder().addComponents(this.backButton());
     const posts = await this.listPosts(guild.id, { statuses: [STATUS.OPEN, STATUS.FULL], limit: 100 });
     const mine = posts.filter((post) => post.members.some((member) => member.id === interaction.user.id));
     const ownPost = mine.find((post) => post.ownerId === interaction.user.id && post.status === STATUS.OPEN)
       ?? mine.find((post) => post.ownerId === interaction.user.id);
 
     if (ownPost) {
-      await interaction.editReply(this.buildManagePayload(ownPost));
+      const payload = this.buildManagePayload(ownPost);
+      await interaction.editReply({ content: '', ...payload, components: [...payload.components, back] });
       return;
     }
     const joined = mine.find((post) => post.status === STATUS.OPEN);
     if (joined) {
       await interaction.editReply({
         content: `Jelenleg a(z) #${joined.id} keresésen vagy jelentkezőként (${MODES[joined.mode].label}): ${messageUrlFor(joined) ?? ''}\nKilépni a hirdetés **Kilépek** gombjával tudsz.`,
+        embeds: [],
+        components: [back],
       });
       return;
     }
-    await interaction.editReply({ content: 'Nincs aktív keresésed. Indíts egyet: `/csapattárs keresés`.' });
+    await interaction.editReply({ content: 'Nincs aktív keresésed. Indíts egyet a `/csapattárs` menüjében.', embeds: [], components: [back] });
   }
 
   async getStats(guildId, days) {
@@ -1904,10 +2039,14 @@ class LfgManager {
         }
       }
       const rolesWithRank = data.ladder.filter((entry) => entry.roleIds.length).length;
+      const canMentionAll = botMember?.permissions?.has?.(PermissionFlagsBits.MentionEveryone);
       const modeRole = guild.roles.cache.get(data.modeRoleId);
-      const pingable = modeRole && (modeRole.mentionable || botMember?.permissions?.has?.(PermissionFlagsBits.MentionEveryone));
       if (!modeRole) problems.push(`${mode.label}: a mód rangja nem található.`);
-      else if (!pingable) problems.push(`${mode.label}: a mód rangját a bot nem pingelheti (nem említhető).`);
+      else if (!modeRole.mentionable && !canMentionAll) problems.push(`${mode.label}: a mód rangját a bot nem pingelheti (nem említhető).`);
+      const unpingable = canMentionAll ? [] : data.ladder
+        .flatMap((entry) => entry.roleIds)
+        .filter((roleId) => { const role = guild.roles.cache.get(roleId); return role && !role.mentionable; });
+      if (unpingable.length) problems.push(`${mode.label}: ${unpingable.length} rang szerepköre nem említhető, ezekre a bot nem tud pingelni (állítsd „Bárki megemlítheti” értékre, vagy adj a botnak „Mindenki és minden rang említése” jogot).`);
       lines.push(`${mode.emoji} **${mode.label}**: ${channelText} · ${data.ladder.length} rang (${rolesWithRank} szerepkörrel) · ${data.fromOnboarding ? 'bevezetőből' : 'tartalék'}`);
     }
 

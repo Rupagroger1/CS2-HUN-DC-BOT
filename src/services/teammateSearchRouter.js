@@ -10,6 +10,7 @@
 // visszatartó erő (törlés, figyelmeztetés, ismétlésnél timeout), az első ping értesítését nem hívhatja vissza.
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { rolePingLedger } = require('./rolePingLedger');
+const { fallbackRoleRouting } = require('./lfgRouting');
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
 
 const MESSAGE_DELETE_MS = 10000;
@@ -60,6 +61,25 @@ function describeMute(ms) {
   const minutes = Math.max(1, Math.round(ms / 60000));
   if (minutes % 60 === 0) return { adjective: `${minutes / 60} órás`, noun: `${minutes / 60} óra` };
   return { adjective: `${minutes} perces`, noun: `${minutes} perc` };
+}
+
+let warnedFallbackRouting = false;
+
+// A csapatkereső adja meg, mely rangok mely csatornában pingelhetők. Ha ez nem érhető el (pl. régebbi verzió fut mellette),
+// a szűrő nem áll le csendben: a beégetett játékmód-rangokkal és az alapértelmezett csatornákkal tovább véd.
+async function resolveRouting(message) {
+  const manager = message.client?.lfgManager;
+  if (typeof manager?.roleRouting === 'function') {
+    try {
+      return await manager.roleRouting(message.guild);
+    } catch (error) {
+      console.warn(`Csapattárs-kereső szűrő: a rang-útvonal lekérdezése sikertelen: ${error.message}`);
+    }
+  } else if (!warnedFallbackRouting) {
+    warnedFallbackRouting = true;
+    console.warn('Csapattárs-kereső szűrő: a csapatkereső nem ad rang-útvonalat (régebbi verzió?), tartalék rangokkal védek.');
+  }
+  return fallbackRoleRouting();
 }
 
 function isStaff(member) {
@@ -244,10 +264,7 @@ async function handleTeammateSearchMessage(message, { ledger = rolePingLedger } 
       return false;
     }
 
-    const routing = await message.client?.lfgManager?.roleRouting?.(message.guild);
-    if (!routing) {
-      return false;
-    }
+    const routing = await resolveRouting(message);
     const targets = [...pinged.keys()].map((roleId) => routing.get(roleId)).filter(Boolean);
     if (targets.length === 0) {
       return false;
