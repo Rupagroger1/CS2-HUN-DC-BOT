@@ -1072,14 +1072,14 @@
     {
       "name": "help",
       "hu": "help",
-      "description": "A szerver parancsainak áttekintése kategóriák szerint csoportosítva.",
+      "description": "A bot parancsai részletesen a weboldalon: használat, példák, szabályok.",
       "staffOnly": false,
       "options": [
         {
           "name": "parancs",
           "hu": "parancs",
           "type": "string",
-          "description": "Ugrás egy adott parancsra, például: rank",
+          "description": "Ugrás egy adott parancs leírására, például: rank",
           "required": false,
           "autocomplete": true
         }

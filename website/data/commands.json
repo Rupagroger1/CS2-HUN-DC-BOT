@@ -768,25 +768,25 @@
     },
     "help": {
       "category": "szerver",
-      "summary": "A bot súgója a Discordon belül: a parancsok kategóriák szerint, részletekkel.",
+      "summary": "Ide, erre az oldalra irányít: a parancsok részletes leírásához.",
       "details": [
-        "A súgó interaktív: kategóriát és parancsot választhatsz a menükből, lapozhatsz a gombokkal. Minden parancsnál van egy gomb, amely az ezen az oldalon lévő részletes leíráshoz visz."
+        "A `/help` nem külön súgót mutat, hanem egy gombbal ide vezet, ahol minden parancs használata, példája és szabálya le van írva. Ha megadsz egy parancsot, közvetlenül annak a kártyájára ugrik."
       ],
       "options": {
-        "parancs": "Egyből egy parancsra ugrik. Kezdd el írni a nevét, a Discord felkínálja a találatokat."
+        "parancs": "Egyből egy parancs leírására ugrik. Kezdd el írni a nevét, a Discord felkínálja a találatokat."
       },
       "examples": [
         {
           "cmd": "/help",
-          "text": "A súgó főoldala."
+          "text": "Ennek az oldalnak a linkje, pár népszerű paranccsal."
         },
         {
           "cmd": "/help parancs:rank",
-          "text": "Egyből a `/rank` leírása."
+          "text": "Egyből a `/rank` leírására visz."
         }
       ],
       "notes": [
-        "A súgó csak neked látszik, és pár perc után lejár."
+        "A válasz csak neked látszik, nem zavarja a csatornát."
       ]
     },
     "ping": {
