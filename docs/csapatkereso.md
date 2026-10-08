@@ -50,29 +50,35 @@ módosítanak, a csapatkereső is követi (10 percen belül).
   hirdetésen (✅ Ellenőrzött), és az felülírja a megadottat.
 
 ### Rangok pingelése: csak a `/csapattárs` paranccsal
-A játékmódok (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsávok szerepkörei **nem említhetők**: a tagok kézzel nem
-tudják pingelni őket (a Discord az említés-választóban sem mutatja őket). A rangokat csak a `/csapattárs` hirdetése pingeli,
-így mindenki ugyanazon az úton keres csapattársat, és nincs spam vagy rossz csatornába írt ping.
+A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsávok szerepköreit csak a `/csapattárs` hirdetése pingeli,
+így mindenki ugyanazon az úton keres csapattársat, és nincs spam vagy rossz csatornába írt ping. Aki kézzel próbálkozik, az
+**figyelmeztetést** kap, **büntetést nem**. A rendszer három rétegből áll:
 
-* **Ping-zár** (`lfgRoleLock.js`): a bot induláskor és 30 percenként nem említhetővé teszi a csapatkereső rangjait (az új rangokat
-  és az esetleg visszakapcsolt említhetőséget is rendbe teszi). A hirdetések ettől függetlenül pingelnek, mert a botnak
-  Administrator joga van (a moderátorok közül a Mindenki-említés joggal bírók is pingelhetnek).
-* **AutoMod-szabály** (`lfgAutoMod.js`): aki begépeli, hogy `@Premier`, annak a Discord **küldés előtt** blokkolja az üzenetet, és
-  a szobában, közvetlenül küldés közben, **csak ő** látja a rövid tájékoztatást („A játékmódokat és a rangokat csak a /csapattárs
-  paranccsal pingelheted…”). Az üzenet el sem megy, így törölni sem kell. (A botok sima üzenetre nem küldhetnek „csak te látod”
-  üzenetet, az AutoMod blokkoló üzenete az egyetlen beépített mód erre.) A szabályt a bot tartja rendben a ping-zárral együtt
-  (név: „Csapatkereső: rangok pingelése (a bot kezeli)”): a minta a rangok nevei, kis- és nagybetűre és az ékezetek
-  hiányára/keverésére érzéketlenül; a moderátor-szerepkörök mentesek. Kézzel ne szerkeszd, a bot felülírja.
+* **AutoMod-szabály** (`lfgAutoMod.js`): aki begépeli, hogy `@Premier`, vagy kiválasztja a rangot az említés-listából, annak a
+  Discord **küldés előtt** blokkolja az üzenetet, és a szobában, közvetlenül küldés közben, **csak ő** látja a rövid tájékoztatást
+  („A játékmódokat és a rangokat csak a /csapattárs paranccsal pingelheted…”). Az üzenet el sem megy, így értesítés sem, és törölni
+  sem kell. (A botok sima üzenetre nem küldhetnek „csak te látod” üzenetet, az AutoMod blokkoló üzenete az egyetlen beépített mód
+  erre.) A szabályt a bot tartja rendben (név: „Csapatkereső: rangok pingelése (a bot kezeli)”): a minta a játékmódok nevei
+  (kis- és nagybetűre és az ékezetek hiányára/keverésére érzéketlenül) és az összes védett rang nyers említése (`<@&azonosító>`);
+  a moderátor-szerepkörök mentesek. Kézzel ne szerkeszd, a bot felülírja.
 * **Tartalék szűrő** (`teammateSearchRouter.js`): ha valami mégis átjut (az AutoMod nem fogja meg, vagy ki van kapcsolva), az üzenet
   **azonnal törlődik**, és rövid emlékeztető kártya jelenik meg a szobában a tag említésével (15 mp után eltűnik; itt a „csak ő
-  látja” nem megoldható). **Büntetés nincs**: se szabályszegés-számláló, se timeout. Az emlékeztető felhasználónként percenként
-  egyszer megy ki. A moderátorokra (Próbaidős Admin és följebb) nem vonatkozik. A szűrő a nyers említést (`<@&id>`), a ténylegesen
-  megpingelt rangot és a szövegként begépelt `@Nevet` ismeri fel (a `valaki@premier.hu` vagy a `@Premierleague` nem találat).
+  látja” nem megoldható). Az emlékeztető felhasználónként percenként egyszer megy ki. A moderátorokra (Próbaidős Admin és följebb)
+  nem vonatkozik. A szűrő a nyers említést (`<@&id>`), a ténylegesen megpingelt rangot és a szövegként begépelt `@Nevet` ismeri fel
+  (a `valaki@premier.hu` vagy a `@Premierleague` nem találat). Ha a rang már megpingelte a tagokat (a szűrő nem előzi meg), az
+  értesítés kimegy, de a próbálkozó így is megkapja a figyelmeztetést.
+* **Ping-zár** (`lfgRoleLock.js`): a rangok említhetőségét állítja. **Puha módban (alapállapot)** a rangok pingelhetők maradnak,
+  hogy a tagok kiválaszthassák őket, megpróbálhassák a pinget, és így megkapják a figyelmeztetést (ha a rangot nem is lehetne
+  kiválasztani, a tagok meg sem próbálnák, és sosem tanulnák meg a parancsot). **Zárolt módban** a rangok nem említhetők (az
+  említés-listában sem látszanak), a hirdetések viszont tovább pingelnek, mert a botnak Administrator joga van.
+
 * A nyilvántartás (`rolePingLedger.js`) csak a hirdetések rangonkénti 5 perces védelmét tartja számon (`app_state`, `role_ping_ledger`).
-* **Kapcsoló:** `LFG_ROLE_MENTION_LOCK` a panel `.env` fájljában. Üresen vagy `1`-en a zár és az AutoMod-szabály be van kapcsolva
-  (alapállapot); `0` / `off`: a bot nem módosít semmit (a rangok újra mindenkinek pingelhetők, a tartalék szűrő ilyenkor is töröl és
-  emlékeztet); `unlock`: a bot visszaállítja az említhetőséget az összes csapatkereső rangon, és törli az AutoMod-szabályt.
-  Módosítás után a bot újraindítása kell. Az `/csapatkereso állapot` mutatja a zár és a szabály állapotát.
+* **Kapcsoló:** `LFG_ROLE_MENTION_LOCK` a panel `.env` fájljában (módosítás után a bot újraindítása kell):
+  * üres vagy `soft`: puha mód (alapállapot): a rangok pingelhetők, AutoMod-szabály él;
+  * `1` / `lock`: a rangok nem említhetők, AutoMod-szabály él (ha a tagok már ismerik a parancsot);
+  * `0` / `off`: a bot nem módosít semmit (a rangok és az AutoMod-szabály úgy maradnak, ahogy vannak; a tartalék szűrő ilyenkor is töröl és emlékeztet);
+  * `unlock`: a rangok pingelhetők, és a bot törli az AutoMod-szabályt.
+  Az `/csapatkereso állapot` mutatja a mód, a rangok és a szabály állapotát.
 
 ### Szabályok
 * Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli); új keresés 2 percenként indítható.
