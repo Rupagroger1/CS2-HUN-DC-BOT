@@ -29,8 +29,18 @@ function statsLine(bucket) {
   ].join(' · ');
 }
 
-// A csapatkereső moderátori parancsa: panel, csatornák, hangszoba-kategória, állapotellenőrzés, statisztika.
-// A játékosoknak szóló parancs a /csapattárs.
+// A csapatkereső moderátori parancsa: egyetlen parancs, a `művelet` választja ki, mit tegyen (panel, csatornák,
+// hangszoba-kategória, állapotellenőrzés, statisztika, lezárás). A többi mező a műveletek kiegészítő adata.
+// A játékosoknak szóló parancs a /csapattárs. A jogosultság műveletenként állítható (access: `csapatkereso <művelet>`).
+const ACTION_CHOICES = [
+  { name: 'Állapot ellenőrzése', value: 'allapot' },
+  { name: 'Statisztika (napok)', value: 'statisztika' },
+  { name: 'Panel kitétele (csatorna)', value: 'panel' },
+  { name: 'Mód csatornájának beállítása (mód, csatorna)', value: 'csatorna' },
+  { name: 'Hangszoba-kategória beállítása (kategória)', value: 'hangszoba' },
+  { name: 'Keresés lezárása (azonosító)', value: 'lezaras' },
+];
+
 module.exports = {
   rateLimitMs: 2000,
   data: new SlashCommandBuilder()
@@ -38,56 +48,35 @@ module.exports = {
     .setNameLocalization('hu', 'csapatkereső')
     .setDescription('Csapatkereső beállítások és statisztika (moderátoroknak).')
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-    .addSubcommand((sub) => sub
-      .setName('panel')
-      .setDescription('A csapatkereső panel kitétele (az előző panel törlődik, a bot karbantartja).')
-      .addChannelOption((option) => option
-        .setName('csatorna')
-        .setDescription('Melyik csatornába kerüljön? (alapból ide, ahol a parancsot adod)')
-        .addChannelTypes(ChannelType.GuildText)))
-    .addSubcommand((sub) => sub
+    .addStringOption((option) => option
+      .setName('muvelet')
+      .setNameLocalization('hu', 'művelet')
+      .setDescription('Mit szeretnél csinálni?')
+      .setRequired(true)
+      .addChoices(...ACTION_CHOICES))
+    .addChannelOption((option) => option
       .setName('csatorna')
-      .setDescription('Egy mód keresési csatornájának beállítása (csatorna nélkül az alapértelmezett).')
-      .addStringOption((option) => option
-        .setName('mod')
-        .setNameLocalization('hu', 'mód')
-        .setDescription('Melyik mód?')
-        .setRequired(true)
-        .addChoices(...MODE_CHOICES))
-      .addChannelOption((option) => option
-        .setName('csatorna')
-        .setDescription('Ide kerülnek ennek a módnak a keresései.')
-        .addChannelTypes(ChannelType.GuildText)))
-    .addSubcommand((sub) => sub
-      .setName('hangszoba')
-      .setDescription('A csapat-hangszobák kategóriája (kategória nélkül a keresések csatornájának kategóriája).')
-      .addChannelOption((option) => option
-        .setName('kategoria')
-        .setNameLocalization('hu', 'kategória')
-        .setDescription('Ide nyílnak a privát hangszobák.')
-        .addChannelTypes(ChannelType.GuildCategory)))
-    .addSubcommand((sub) => sub
-      .setName('allapot')
-      .setNameLocalization('hu', 'állapot')
-      .setDescription('A csapatkereső ellenőrzése: csatornák, rangok, jogosultságok.'))
-    .addSubcommand((sub) => sub
-      .setName('statisztika')
-      .setNameLocalization('hu', 'statisztika')
-      .setDescription('Mennyit használják a csapatkeresőt, és mennyi keresésből lesz csapat.')
-      .addIntegerOption((option) => option
-        .setName('napok')
-        .setDescription('Hány napra visszamenőleg? (alapból 7)')
-        .addChoices({ name: '7 nap', value: 7 }, { name: '14 nap', value: 14 }, { name: '30 nap', value: 30 })))
-    .addSubcommand((sub) => sub
-      .setName('lezaras')
-      .setNameLocalization('hu', 'lezárás')
-      .setDescription('Egy nyitott keresés lezárása az azonosítója alapján.')
-      .addIntegerOption((option) => option
-        .setName('azonosito')
-        .setNameLocalization('hu', 'azonosító')
-        .setDescription('A keresés száma (a hirdetés láblécében: Keresés #12).')
-        .setRequired(true)
-        .setMinValue(1))),
+      .setDescription('Panelhez / mód csatornájához: melyik csatorna? (üresen: ez / az alapértelmezett)')
+      .addChannelTypes(ChannelType.GuildText))
+    .addStringOption((option) => option
+      .setName('mod')
+      .setNameLocalization('hu', 'mód')
+      .setDescription('Csatorna-beállításhoz: melyik játékmód?')
+      .addChoices(...MODE_CHOICES))
+    .addChannelOption((option) => option
+      .setName('kategoria')
+      .setNameLocalization('hu', 'kategória')
+      .setDescription('Hangszobához: ide nyílnak a privát hangszobák (üresen: a keresés csatornájának kategóriája).')
+      .addChannelTypes(ChannelType.GuildCategory))
+    .addIntegerOption((option) => option
+      .setName('napok')
+      .setDescription('Statisztikához: hány napra visszamenőleg? (alapból 7)')
+      .addChoices({ name: '7 nap', value: 7 }, { name: '14 nap', value: 14 }, { name: '30 nap', value: 30 }))
+    .addIntegerOption((option) => option
+      .setName('azonosito')
+      .setNameLocalization('hu', 'azonosító')
+      .setDescription('Lezáráshoz: a keresés száma (a hirdetés láblécében: Keresés #12).')
+      .setMinValue(1)),
 
   async execute(interaction) {
     const manager = interaction.client.lfgManager;
@@ -100,8 +89,8 @@ module.exports = {
       return;
     }
 
-    const sub = interaction.options.getSubcommand();
-    const denial = access.denialText(interaction.member, `csapatkereso ${sub}`);
+    const action = interaction.options.getString('muvelet', true);
+    const denial = access.denialText(interaction.member, `csapatkereso ${action}`);
     if (denial) {
       await interaction.reply({ content: denial, flags: MessageFlags.Ephemeral });
       return;
@@ -110,7 +99,7 @@ module.exports = {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const guild = interaction.guild;
 
-    if (sub === 'panel') {
+    if (action === 'panel') {
       const channel = interaction.options.getChannel('csatorna') ?? interaction.channel;
       if (!channel?.isTextBased?.()) {
         await interaction.editReply({ content: 'Csak szöveges csatornát adhatsz meg.' });
@@ -127,8 +116,12 @@ module.exports = {
       return;
     }
 
-    if (sub === 'csatorna') {
-      const modeKey = interaction.options.getString('mod', true);
+    if (action === 'csatorna') {
+      const modeKey = interaction.options.getString('mod');
+      if (!modeKey || !MODES[modeKey]) {
+        await interaction.editReply({ content: 'Add meg, melyik játékmód csatornáját állítod (**mód**), és hogy melyik csatorna legyen (**csatorna**; üresen az alapértelmezett).' });
+        return;
+      }
       const channel = interaction.options.getChannel('csatorna');
       await manager.updateConfig(guild.id, { channels: { [modeKey]: channel?.id ?? null } });
       await interaction.editReply({
@@ -139,7 +132,7 @@ module.exports = {
       return;
     }
 
-    if (sub === 'hangszoba') {
+    if (action === 'hangszoba') {
       const category = interaction.options.getChannel('kategoria');
       await manager.updateConfig(guild.id, { voiceCategoryId: category?.id ?? null });
       await interaction.editReply({
@@ -150,7 +143,7 @@ module.exports = {
       return;
     }
 
-    if (sub === 'allapot') {
+    if (action === 'allapot') {
       const report = await manager.healthReport(guild);
       const embed = new EmbedBuilder()
         .setColor(report.problems.length ? 0xf59e0b : 0x22c55e)
@@ -164,7 +157,7 @@ module.exports = {
       return;
     }
 
-    if (sub === 'statisztika') {
+    if (action === 'statisztika') {
       const days = interaction.options.getInteger('napok') ?? 7;
       const stats = await manager.getStats(guild.id, days);
       const embed = new EmbedBuilder()
@@ -180,8 +173,12 @@ module.exports = {
       return;
     }
 
-    if (sub === 'lezaras') {
-      const id = interaction.options.getInteger('azonosito', true);
+    if (action === 'lezaras') {
+      const id = interaction.options.getInteger('azonosito');
+      if (!id) {
+        await interaction.editReply({ content: 'Add meg a lezárandó keresés számát (**azonosító**; a hirdetés láblécében: Keresés #12).' });
+        return;
+      }
       const result = await manager.staffClose(guild.id, id, interaction.user.id);
       await interaction.editReply({ content: result.error ? `❌ ${result.error}` : `✅ A(z) #${id} keresést lezártam.` });
     }
