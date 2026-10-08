@@ -1566,12 +1566,11 @@ class LfgManager {
         return existing;
       }
     }
-    const mode = MODES[post.mode];
     const config = await this.getConfig(guild.id);
     const adChannel = this.client.channels.cache.get(post.channelId);
     const owner = guild.members?.cache?.get(post.ownerId);
     const baseOptions = {
-      name: clip(`🎮 ${mode.label} · ${owner?.displayName ?? post.meta?.ownerName ?? 'csapat'}`, 100),
+      name: clip(`Csapat · ${owner?.displayName ?? post.meta?.ownerName ?? post.ownerId}`, 100),
       type: ChannelType.GuildVoice,
       parent: config.voiceCategoryId ?? adChannel?.parentId ?? undefined,
       userLimit: post.teamSize,
