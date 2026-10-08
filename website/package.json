@@ -7,7 +7,9 @@
     "deploy": "wrangler pages deploy",
     "commands:sync": "node scripts/sync-registry.cjs",
     "commands:build": "node scripts/build-commands.mjs",
-    "commands:check": "node scripts/build-commands.mjs --check"
+    "commands:check": "node scripts/build-commands.mjs --check",
+    "stamp": "node scripts/stamp-assets.mjs",
+    "predeploy": "node scripts/stamp-assets.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

@@ -69,4 +69,5 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   Hibakereséshez a `/?debug` címen elérhető a `window.__wall`.
 - **Megosztási kép**: minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkét is át kell írni:
   `cd website && npm i --no-save puppeteer-core && node scripts/render-og.mjs img/og-4.jpg`.
+- **Gyorsítótár és ujjlenyomatok**: a Cloudflare Pages a JS/CSS fájlokat alapból 4 órára gyorsítótárazza, a HTML-t viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`.
 - **Telepítés**: `npm run deploy` (élesre a `main` ágból: `wrangler pages deploy --branch main --project-name cs2hun`).

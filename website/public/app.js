@@ -887,6 +887,32 @@
     }, { threshold: 0.35 }).observe(chat);
   }
 
+  // --- #Horgony a betöltés alatt ---------------------------------------------------------------------------
+  // Ha a lapot #horgonnyal nyitják (pl. /#szabalyzat), a böngésző a betöltéskor a helyére görget, de az élő adatok (a
+  // toplista sorai, a mérföldkő-blokk) utána érkeznek, és lejjebb tolják a célt. A cél a betöltés első pár másodpercében
+  // a helyén marad; a guard azonnal leáll, ha a látogató görget, kattint vagy billentyűt nyom.
+  function setupHashGuard() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id ? document.getElementById(id) : null;
+    if (!target || typeof ResizeObserver === 'undefined') return;
+    // Ahol a böngésző a célt megállítja: a gyökér scroll-padding-top-ja (a felső sáv alatt) + a cél scroll-margin-top-ja.
+    const margin = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange'];
+    let observer = null;
+    const stop = () => {
+      observer?.disconnect();
+      for (const type of inputs) window.removeEventListener(type, stop, true);
+    };
+    const realign = () => {
+      const delta = target.getBoundingClientRect().top - margin;
+      if (Math.abs(delta) > 2) window.scrollBy({ top: delta, behavior: 'instant' });
+    };
+    for (const type of inputs) window.addEventListener(type, stop, { capture: true, passive: true });
+    observer = new ResizeObserver(realign);
+    observer.observe(document.body);
+    setTimeout(stop, 4000);
+  }
+
   // --- Évszakos díszítés (karácsony) ---------------------------------------------------------------------
   // A boot.js állítja be a html[data-season="xmas"] jelzőt (dec. 1. – jan. 6., vagy a ?xmas címmel). A hó a wall.js-ben esik,
   // a sapkák és a színek a season.css-ben vannak; itt az égősor, a feliratok és a lelőhető izzók készülnek.
@@ -977,7 +1003,7 @@
     // Hibakereső időmérés (csak ?debug címmel): melyik indítási lépés mennyi ideig tart.
     const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
     const steps = [
-      ['reveal', setupReveal], ['ammo', setupAmmo], ['rotator', setupRotator], ['topbar', setupTopbar],
+      ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['ammo', setupAmmo], ['rotator', setupRotator], ['topbar', setupTopbar],
       ['brand', setupBrandLinks], ['heroScroll', setupHeroScroll], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],

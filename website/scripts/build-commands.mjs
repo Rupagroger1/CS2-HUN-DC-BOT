@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stampHtml } from './stamp-assets.mjs';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(site, file), 'utf8');
@@ -412,6 +413,6 @@ if (errors.length) {
 if (checkOnly) {
   console.log(`Rendben: ${shown.length} parancs (${hidden.size} rejtett), a főoldal, az llms.txt és a sitemap naprakész.`);
 } else {
-  fs.writeFileSync(path.join(site, 'public/parancsok.html'), html);
+  fs.writeFileSync(path.join(site, 'public/parancsok.html'), stampHtml(html));
   console.log(`public/parancsok.html kész: ${shown.length} parancs, ${(html.length / 1024).toFixed(0)} kB.`);
 }
