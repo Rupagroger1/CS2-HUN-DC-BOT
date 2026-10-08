@@ -300,6 +300,12 @@ function registerLogEvents(client, logManager, options = {}) {
     const action = permissionsChanged ? 'role_permissions_update' : 'role_update';
     const auditEntry = await settledAuditEntry(newRole.guild, AuditLogEvent.RoleUpdate, newRole.id);
 
+    // A csapatkereső ping-zárát a bot maga tartja karban (lfgRoleLock.js): az 50+ azonos módosítás csak zaj lenne a naplóban
+    // (a Discord saját naplójában természetesen megvan).
+    if (isBot(auditEntry?.executorId) && Object.keys(diff).join() === 'mentionable') {
+      return;
+    }
+
     send(category, action, {
       guildId: newRole.guild.id,
       roleId: newRole.id,

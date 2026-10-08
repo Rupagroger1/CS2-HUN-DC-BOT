@@ -69,9 +69,12 @@ const {
 const { buildAdCard, buildPanelCard } = require('./lfgCard');
 const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
 const { buildRoleRouting } = require('./lfgRouting');
+const { applyRoleMentionLock, parseLockMode } = require('./lfgRoleLock');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
+const ROLE_LOCK_FIRST_RUN_MS = 20 * 1000;
+const ROLE_LOCK_INTERVAL_MS = 30 * MINUTE_MS;
 const MAX_LIFETIME_MS = 18 * HOUR_MS;
 const EXTEND_STEP_MS = HOUR_MS;
 // Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
@@ -225,6 +228,8 @@ class LfgManager {
     this.userLocks = new Map();
     // A rangok pingelési nyilvántartása közös a kézi ping szűrővel (teammateSearchRouter), így a kettő tud egymásról.
     this.pingLedger = options.pingLedger ?? rolePingLedger;
+    this.roleLockTimers = [];
+    this.roleLockRunning = false;
     this.lastVerified = new Map(); // hirdetés-azonosító -> utolsó ellenőrzés
     this.configCache = new Map();
     this.panelInflight = null;
@@ -241,6 +246,7 @@ class LfgManager {
     await this.pingLedger.ensureLoaded();
     const guild = this.primaryGuild();
     if (guild) this.ranks.get(guild).catch(() => {});
+    this.startRoleLock();
     await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
     this.sweepTimer = setInterval(() => {
       this.sweep().catch((error) => logError('takarítás sikertelen', error));
@@ -252,6 +258,11 @@ class LfgManager {
   stop() {
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     this.sweepTimer = null;
+    for (const timer of this.roleLockTimers) {
+      clearTimeout(timer);
+      clearInterval(timer);
+    }
+    this.roleLockTimers = [];
     for (const [event, handler] of this.listeners) this.client.off?.(event, handler);
     this.listeners = [];
   }
@@ -264,6 +275,34 @@ class LfgManager {
     const directory = await this.ranks.get(guild, { waitMs: 500 });
     const config = await this.getConfig(guild.id);
     return buildRoleRouting(directory, (modeKey) => config.channels?.[modeKey] || MODES[modeKey].channelId);
+  }
+
+  // Ping-zár (lfgRoleLock.js): a játékmódok és a rangok nem említhetők, csak a hirdetés pingeli őket. Induláskor kicsivel
+  // később, majd 30 percenként ellenőrzi (az új rangokat és az esetleg visszakapcsolt említhetőséget is rendbe teszi).
+  startRoleLock() {
+    if (parseLockMode(process.env.LFG_ROLE_MENTION_LOCK) === 'off' || this.roleLockTimers.length) return;
+    const run = () => this.maintainRoleLock().catch((error) => logError('a ping-zár karbantartása sikertelen', error));
+    const first = setTimeout(run, ROLE_LOCK_FIRST_RUN_MS);
+    const repeat = setInterval(run, ROLE_LOCK_INTERVAL_MS);
+    first.unref?.();
+    repeat.unref?.();
+    this.roleLockTimers.push(first, repeat);
+  }
+
+  async maintainRoleLock() {
+    const mode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
+    const guild = this.primaryGuild();
+    if (mode === 'off' || !guild || this.roleLockRunning) return;
+    this.roleLockRunning = true;
+    try {
+      await guild.roles.fetch().catch(() => null);
+      const routing = await this.roleRouting(guild);
+      const result = await applyRoleMentionLock({ guild, roleIds: [...routing.keys()], mode });
+      if (result.failed) console.warn(`Csapatkereső: a ping-zár ${result.failed} rangnál nem sikerült (jogosultság vagy rangsorrend).`);
+      if (result.skippedReason) console.warn(`Csapatkereső: a ping-zár kimaradt: ${result.skippedReason}`);
+    } finally {
+      this.roleLockRunning = false;
+    }
   }
 
   registerListeners() {
@@ -2097,6 +2136,18 @@ class LfgManager {
     if (!permissions?.has?.(PermissionFlagsBits.ManageChannels)) problems.push('A bot nem hozhat létre hangszobát (hiányzik a Csatornák kezelése jog).');
     if (!permissions?.has?.(PermissionFlagsBits.ManageRoles)) problems.push('Privát hangszobához a „Szerepkörök kezelése” jog kell; nélküle a hangszoba nyilvános lesz.');
     lines.push(`Hangszoba kategóriája: ${config.voiceCategoryId ? `<#${config.voiceCategoryId}>` : 'a keresések csatornájának kategóriája'}`);
+
+    const lockMode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
+    const routing = await this.roleRouting(guild);
+    const stillMentionable = [...routing.keys()].filter((roleId) => guild.roles.cache.get(roleId)?.mentionable).length;
+    if (lockMode === 'lock') {
+      lines.push(stillMentionable
+        ? `Ping-zár: be, de ${stillMentionable} rang még említhető (a karbantartás 30 percenként fut)`
+        : `Ping-zár: be (${routing.size} rangot csak a \`/csapattárs\` hirdetése pingel)`);
+      if (!permissions?.has?.(PermissionFlagsBits.MentionEveryone)) problems.push('Ping-zár mellett a botnak „Mindenki és minden rang említése” jog (vagy Administrator) kell, különben a hirdetések sem pingelnek.');
+    } else {
+      lines.push(`Ping-zár: ${lockMode === 'unlock' ? 'feloldás folyamatban' : 'ki'} (${stillMentionable} rang pingelhető kézzel)`);
+    }
     return { lines, problems };
   }
 }
