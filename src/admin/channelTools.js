@@ -359,6 +359,28 @@ async function ticketPanel(interaction, res) {
   }));
 }
 
+// --- /admin csapatkereso ---
+
+async function lfgPanel(interaction, res) {
+  const manager = interaction.client.lfgManager;
+  if (!manager) actions.fail('A csapatkereső nem fut.');
+  const channel = interaction.options.getChannel('csatorna') ?? interaction.channel;
+  if (!channel?.isTextBased?.()) actions.fail('Csak szöveges csatornát adhatsz meg.');
+  await res.loading('Csapatkereső panel kitétele…');
+  const result = await manager.ensurePanel({ force: true, channelId: channel.id }).catch((error) => ({ status: 'error', error }));
+  if (result.status !== 'posted') {
+    actions.fail(`A panelt nem sikerült kitenni: ${result.error?.message ?? result.status}`);
+  }
+  await res.show(ui.card({
+    color: ui.COLORS.success,
+    title: '🎮 Csapatkereső panel kitéve',
+    sections: [[
+      ui.line('Csatorna', `<#${channel.id}>`),
+      '-# A korábbi panel (a régi rendszeré is) törlődött. A bot a panelt ezután is magától karbantartja.',
+    ]],
+  }));
+}
+
 async function ticketClose(interaction, res) {
   const manager = interaction.client.ticketManager;
   if (!manager) actions.fail('A ticketrendszer nem fut.');
@@ -390,5 +412,6 @@ module.exports = {
     'csatorna feloldas': unlock,
     'ticket panel': ticketPanel,
     'ticket lezaras': ticketClose,
+    'csapatkereso panel': lfgPanel,
   },
 };
