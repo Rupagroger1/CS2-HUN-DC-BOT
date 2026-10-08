@@ -891,8 +891,9 @@
   function setupSeason() {
     if (root.dataset.season !== 'xmas') return;
 
-    const kicker = $('.finale .kicker');
-    if (kicker) kicker.textContent = 'Boldog karácsonyt – itt mindig megvan az ötödik';
+    // A finálé felett csak az évszakban jelenik meg egy rövid üdvözlet (egyébként nincs felirat a cím felett).
+    const finaleTitle = $('#finale-title');
+    if (finaleTitle) finaleTitle.before(el('p', 'kicker kicker--center', 'Boldog karácsonyt!'));
     const legal = $('.footer__legal');
     if (legal) legal.before(el('p', 'footer__season container', 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!'));
 
