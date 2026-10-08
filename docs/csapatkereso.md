@@ -11,7 +11,21 @@ Szárnysegédhez és Faceithez. A parancs **bárhol használható**, a hirdetés
 | `/csapattárs lista [mód] [nekem]` | A nyitott keresések; a `nekem` kapcsoló csak a rangodnak megfelelőket mutatja. A listából közvetlenül jelentkezhetsz. |
 | `/csapattárs saját` | A saját keresésed kezelése: szerkesztés, hangszoba, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás. |
 
-A hirdetésen: **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / moderátornak), **Lezárom**.
+### A hirdetés kártyája
+Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint a ticket- és hírkártyák):
+
+* **Fejléc:** a mód és „még N játékos kell”, a kereső (egyszer, a rangjával) és a megjegyzés idézetként; jobbra a kereső avatarja.
+* **Részletek:** keresett rang (a tartomány két végének emojijával), mikor (időponttal a pontos idő és a visszaszámlálás),
+  Faceit-ellenőrzés, hangszoba.
+* **Csapat:** létszámsáv (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők rangokkal; a keresővel lévő haverok külön sorban.
+* **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / moderátornak). A lezárás, a szerkesztés, a hangszoba,
+  a +1 óra, az újra értesítés és a jelentkező eltávolítása a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
+* **Értesítés:** a kártya fölött egy 🔔 sor említi a keresett rangokat, de csak amíg a keresés nyitott; a kártya frissítései
+  (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
+* **Állapotok:** nyitott (a mód színe), kész (zöld, hangszoba-link gombbal), lezárt / lejárt / lecserélt (szürke, gombok nélkül).
+
+A frissítés előtt kiírt, embedes hirdetések a lejáratukig a régi kinézettel (és gombokkal, köztük a **Lezárom**mal) működnek tovább:
+egy már elküldött üzenet nem alakítható át az új kártyává.
 
 ### Rangok
 A rangok a szerver **Onboarding**-jából jönnek (Premier-értékelés, Versengő rang, Szárnysegéd rang, Faceit-szint), ugyanonnan,
@@ -42,7 +56,7 @@ módosítanak, a csapatkereső is követi (10 percen belül).
 
 | Alparancs | Mit csinál |
 | --- | --- |
-| `panel [csatorna]` | Kiteszi a csapatkereső panelt (a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja. |
+| `panel [csatorna]` | Kiteszi a csapatkereső panelt (rövid útmutató és módonként egy „Keresek” gomb; a régi rendszer paneljét és az előző példányt törli). Nem kötelező: a `/csapattárs` parancs panel nélkül is működik. A bot a panelt karbantartja: ha a kinézete változik, induláskor magától kicseréli. |
 | `csatorna mód [csatorna]` | Egy mód keresési csatornája (csatorna nélkül az alapértelmezett). Akár mind a négy mód mehet ugyanabba a csatornába. |
 | `hangszoba [kategória]` | A privát hangszobák kategóriája (nélküle a hirdetés csatornájának kategóriája). |
 | `állapot` | Ellenőrzés: csatornák, rangok forrása, jogosultságok (írás, hangszoba-létrehozás, rangok említése). |
@@ -50,7 +64,8 @@ módosítanak, a csapatkereső is követi (10 percen belül).
 | `lezárás azonosító` | Egy nyitott keresés lezárása (az azonosító a hirdetés láblécében: „Keresés #12”). |
 
 ## Működés és tárolás
-* Kód: `src/services/lfgManager.js` (működés), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés);
+* Kód: `src/services/lfgManager.js` (működés), `lfgCard.js` (a hirdetés és a panel kártyája), `lfgModes.js` (módok, állapotok,
+  közös segédek), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés);
   parancsok: `src/commands/csapattars.js`, `csapatkereso.js`.
 * A hirdetések az `lfg_posts` táblában élnek, így újraindítás után is helyesen járnak le; a lezárt sorok 45 napig maradnak (statisztika).
 * A beállítások (csatornák, hangszoba-kategória) az `app_state`-ben vannak (`lfg_config:<szerver>`).
