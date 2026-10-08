@@ -567,12 +567,15 @@ function buildCommandContainer(commands, state, sessionId, client) {
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**${label}**\n${value}`));
   }
 
-  container.addSeparatorComponents(smallSeparator());
-  container.addSectionComponents(buildWebsiteSection(
-    '**🌐 Részletes leírás**\nHasználat, példák és szabályok a weboldalon.',
-    getWebsiteCommandUrl(command),
-    'Megnyitás',
-  ));
+  // A moderátori (admin) parancsok szándékosan nincsenek kint a weboldalon, nekik nincs link.
+  if (command.category !== 'admin') {
+    container.addSeparatorComponents(smallSeparator());
+    container.addSectionComponents(buildWebsiteSection(
+      '**🌐 Részletes leírás**\nHasználat, példák és szabályok a weboldalon.',
+      getWebsiteCommandUrl(command),
+      'Megnyitás',
+    ));
+  }
 
   if (related) {
     container.addSeparatorComponents(smallSeparator());

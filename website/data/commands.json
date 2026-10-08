@@ -20,11 +20,6 @@
       "id": "szerver",
       "title": "Szerver és súgó",
       "blurb": "Szerverinfó, avatárok, súgó és gyors ellenőrzések."
-    },
-    {
-      "id": "mod",
-      "title": "Moderátoroknak",
-      "blurb": "Ezeket csak a moderátorok és az adminok látják és használhatják."
     }
   ],
   "commands": {
@@ -806,48 +801,9 @@
           "text": "A bot válaszideje."
         }
       ]
-    },
-    "admin": {
-      "category": "mod",
-      "summary": "Moderáció és szerverkezelés: figyelmeztetés, némítás, kitiltás, üzenettörlés és még sok más.",
-      "details": [
-        "Az `/admin` a moderátorok közös belépési pontja. Egy parancs, sok al-parancs: az al-parancsokat a Discord a parancs beírása után felkínálja. A válaszok általában csak a moderátornak látszanak.",
-        "A figyelmeztetések lépcsőzetesek: a bot a gyűjtött figyelmeztetések számától függően magától alkalmazza a következményeket."
-      ],
-      "subcommands": [
-        "warn",
-        "warn-torles",
-        "warnok",
-        "warnok-szerver",
-        "timeout",
-        "timeout-felold",
-        "kirugas",
-        "kitiltas",
-        "kitiltas-felold",
-        "taginfo",
-        "jegyzet",
-        "szabalyzat",
-        "torles",
-        "felfuggesztes-felold",
-        "kredit",
-        "xp",
-        "csatorna",
-        "ticket",
-        "nyeremenyjatek"
-      ],
-      "examples": [
-        {
-          "cmd": "/admin warn tag:@Valaki indok:Szabályszegés",
-          "text": "Figyelmeztetés kiadása."
-        }
-      ],
-      "notes": [
-        "Moderátori jogosultság nélkül a parancs nem jelenik meg a listádban."
-      ]
     }
   },
-  "ignoreSubcommands": [
-    "bejelentes-6000",
-    "teszt"
+  "hiddenCommands": [
+    "admin"
   ]
 }

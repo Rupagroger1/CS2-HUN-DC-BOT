@@ -26,9 +26,12 @@ const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const fold = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const slugOf = (command) => fold(command.hu).replace(/[^a-z0-9-]+/g, '-');
 
-const byName = new Map(registry.map((command) => [command.name, command]));
+// A rejtett parancsok (pl. a moderátori /admin) szándékosan nem szerepelnek az oldalon.
+const hidden = new Set(docs.hiddenCommands ?? []);
+const shown = registry.filter((command) => !hidden.has(command.name));
+const byName = new Map(shown.map((command) => [command.name, command]));
 const bySlashName = new Map();
-for (const command of registry) {
+for (const command of shown) {
   bySlashName.set(`/${command.hu}`, command);
   bySlashName.set(`/${command.name}`, command);
 }
@@ -160,7 +163,7 @@ function cardHtml(key, doc, command) {
 
 // --- ellenőrzések -------------------------------------------------------------------------------------
 const slugs = new Map();
-for (const command of registry) {
+for (const command of shown) {
   const slug = slugOf(command);
   if (slugs.has(slug)) errors.push(`Azonos horgony: ${slug}`);
   slugs.set(slug, command);
@@ -175,7 +178,7 @@ for (const [key, doc] of Object.entries(docs.commands)) {
   if (!doc.summary) errors.push(`${key}: hiányzik a summary`);
 }
 
-const memberCommands = registry.filter((command) => docs.commands[command.name]?.category !== 'mod');
+const memberCommands = shown;
 const home = read('public/index.html');
 const llms = read('public/llms.txt');
 const sitemap = read('public/sitemap.xml');
@@ -213,7 +216,7 @@ const index = categoriesInUse.map((category) => {
   return `<div class="cmdindex__group" data-cat-section="${category.id}"><p class="cmdindex__title">${esc(category.title)}</p><ul class="cmdchips">${keys.map((key) => `<li><a href="#${slugOf(byName.get(key))}">/${esc(byName.get(key).hu)}</a></li>`).join('')}</ul></div>`;
 }).join('\n          ');
 
-const chips = [`<button class="chip is-active" type="button" data-filter="all" aria-pressed="true">Mind <span>${registry.length}</span></button>`]
+const chips = [`<button class="chip is-active" type="button" data-filter="all" aria-pressed="true">Mind <span>${shown.length}</span></button>`]
   .concat(categoriesInUse.map((category) => {
     const count = Object.values(docs.commands).filter((doc) => doc.category === category.id).length;
     return `<button class="chip" type="button" data-filter="${category.id}" aria-pressed="false">${esc(category.title)} <span>${count}</span></button>`;
@@ -407,8 +410,8 @@ if (errors.length) {
   process.exit(1);
 }
 if (checkOnly) {
-  console.log(`Rendben: ${registry.length} parancs, a főoldal, az llms.txt és a sitemap naprakész.`);
+  console.log(`Rendben: ${shown.length} parancs (${hidden.size} rejtett), a főoldal, az llms.txt és a sitemap naprakész.`);
 } else {
   fs.writeFileSync(path.join(site, 'public/parancsok.html'), html);
-  console.log(`public/parancsok.html kész: ${registry.length} parancs, ${(html.length / 1024).toFixed(0)} kB.`);
+  console.log(`public/parancsok.html kész: ${shown.length} parancs, ${(html.length / 1024).toFixed(0)} kB.`);
 }
