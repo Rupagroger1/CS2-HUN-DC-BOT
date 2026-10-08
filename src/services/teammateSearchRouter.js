@@ -6,7 +6,8 @@
 //   - Egy üzenetben legfeljebb 3 csapatkereső rangot lehet pingelni.
 //   - A szabályszegő üzenet törlődik és figyelmeztetés jön; 3 szabályszegés az ablakon belül: timeout.
 //   - A moderátorokra (admin szintek) a szabályok nem vonatkoznak.
-// A ping értesítése a törlés előtt kimegy; ezt csak az előzi meg, ha a rangok nem említhetők (lfgRoleLock.js).
+// A rangok szándékosan mindenkinek pingelhetők, ezért a szabályszegő ping értesítése a törlés előtt kimegy: a szűrő
+// visszatartó erő (törlés, figyelmeztetés, ismétlésnél timeout), az első ping értesítését nem hívhatja vissza.
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { rolePingLedger } = require('./rolePingLedger');
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');

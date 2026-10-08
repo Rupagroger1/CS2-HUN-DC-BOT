@@ -55,9 +55,8 @@ A játékmódok és a rangsávok szerepkörei (pl. @Premier, @10,000-14,999, @Si
 
 * A moderátorokra (Próbaidős Admin és följebb) a szabályok nem vonatkoznak, de a pingjük számít a közös 5 perces várakozásban.
 * A nyilvántartás (várakozások, szabályszegések) az `app_state`-ben is él (`role_ping_ledger`), újraindítás után sem nullázódik.
-* A ping értesítése a törlés előtt kimegy. Ezt az **LFG_ROLE_MENTION_LOCK=1** környezeti beállítás előzi meg: a bot a csapatkereső
-  rangjait nem említhetővé teszi (csak a bot hirdetése, a moderátorok és a Mindenki-említés joggal bírók pingelhetik). `unlock`
-  visszaállítja, üresen/`0`-n a bot nem módosít semmit. A zárolás 30 percenként ellenőrződik (új rang is bekerül), az `állapot` mutatja.
+* A rangok **szándékosan mindenkinek pingelhetők** (ez a lényegük), ezért a szabályszegő ping értesítése a törlés előtt kimegy.
+  A szűrő visszatartó erő: törlés, figyelmeztetés, ismétlésnél timeout; az első ping értesítését nem hívhatja vissza.
 
 ### Szabályok
 * Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli); új keresés 2 percenként indítható.
@@ -84,7 +83,7 @@ A játékmódok és a rangsávok szerepkörei (pl. @Premier, @10,000-14,999, @Si
 
 ## Működés és tárolás
 * Kód: `src/services/lfgManager.js` (működés), `rolePingLedger.js` (rang-pingek közös nyilvántartása), `teammateSearchRouter.js`
-  (kézi ping szűrő), `lfgRoleLock.js` (ping-zár), `lfgCard.js` (a hirdetés és a panel kártyája), `lfgModes.js` (módok, állapotok,
+  (kézi ping szűrő), `lfgCard.js` (a hirdetés és a panel kártyája), `lfgModes.js` (módok, állapotok,
   közös segédek), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés);
   parancsok: `src/commands/csapattars.js`, `csapatkereso.js`.
 * A hirdetések az `lfg_posts` táblában élnek, így újraindítás után is helyesen járnak le; a lezárt sorok 45 napig maradnak (statisztika).
