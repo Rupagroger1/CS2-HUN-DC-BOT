@@ -20,6 +20,8 @@ class LogManager {
     this.defaultChannelIds = this.prepareIdList(options.defaultChannelIds);
     this.categoryChannelIds = this.prepareCategoryMap(options.categoryChannelIds);
     this.channelCache = new Map();
+    // Tartós archívum (adatbázis): a bejegyzések akkor is megmaradnak, ha a napló csatornát vagy üzeneteit kitörlik.
+    this.archive = options.archive ?? null;
     this.queue = [];
     this.ready = false;
     this.botDeletions = new Map(); // messageId -> { reason, silent, at }
@@ -133,6 +135,13 @@ class LogManager {
       return;
     }
 
+    // Az archívum a csatorna-kézbesítéstől függetlenül ír: hiba itt sem akaszthatja meg a naplózást.
+    try {
+      this.archive?.record(entry);
+    } catch (error) {
+      console.error(`Naplóarchívum hiba: ${error.message}`);
+    }
+
     if (!this.ready) {
       this.queue.push(entry);
       return;
@@ -241,6 +250,17 @@ class LogManager {
     for (const channelId of channelIds) {
       await this.sendToChannel(channelId, payload);
     }
+  }
+
+  // A napló valamelyik kategóriájának célcsatornája-e (a törlésüket riasztással jelezzük).
+  isLogChannelId(channelId) {
+    const id = String(channelId ?? '');
+    if (!id) return false;
+    if (this.defaultChannelIds.includes(id)) return true;
+    for (const ids of this.categoryChannelIds.values()) {
+      if (ids.includes(id)) return true;
+    }
+    return false;
   }
 
   getChannelIds(category) {

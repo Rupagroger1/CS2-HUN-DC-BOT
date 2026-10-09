@@ -96,3 +96,30 @@ A biztonsági őr (`src/services/securityGuard.js`) és a régi spamszűrő a k�
 **Beállítások (`.env`, mind elhagyható):** `SECURITY_STAFF_CHECKS`, `SECURITY_BOT_MESSAGE_CHECKS`, `SPAM_DOMAINS` (lásd `.env.example`).
 
 **Ismert korlát:** a bot nem tud olyan címet felismerni, amely se nem utánzó, se nem szerepel az adathalász-listán (teljesen új, ártatlan nevű domain); erre a médiazár (az első 24 órában nincs link) és a több csatornás azonos üzenet felismerése nyújt védelmet.
+
+## Tartós napló (naplóarchívum és üzenet-pillanatképek)
+
+A Discordban látható napló (naplócsatornák) kitörölhető: egy támadó először a naplót takarítja el. Ezért a bot a naplót az **adatbázisban** is megőrzi.
+
+**Naplóarchívum (`audit_log_archive`)**
+- A naplócsatornákba küldött **minden** bejegyzés (tag-, rang-, csatorna-, moderációs és egyéb esemény) az adatbázisba is bekerül: idő, kategória, művelet, érintett tag, végrehajtó, csatorna, indok és a teljes bejegyzés.
+- Hozzáfűzős tábla: a bot csak ír bele, kitörölni csak a megőrzési idő (alapból **180 nap**) lejárta után törli a régi bejegyzéseket.
+- A keresés a kódban kész (`AuditLogArchive.search`), parancsot még nem kapott; az archívum az adatbázis-mentésnek nem része (saját megőrzése van), az adatbázisból közvetlenül olvasható.
+
+**Üzenet-pillanatképek (`message_snapshots`)**
+- A **nyilvános csatornákban** (amit a @everyone lát) írt üzenetek utolsó ismert tartalma **14 napig** az adatbázisban van. Ticketek, privát csatornák, privát szálak, botok és webhookok üzenete **nem** kerül bele.
+- Ennek köszönhetően a naplóban az olyan üzenet szerkesztése / törlése is látszik, amit a bot nem látott (újraindítás előtt írták): eddig az ilyen szerkesztés és törlés kimaradt a naplóból. Törlés után a pillanatkép is törlődik.
+
+**Napló-csatorna törlése:** ha a napló valamelyik csatornáját törlik, a bot jelzi a biztonsági csatornában (vagy ha az a törölt, másik csatornában) FőAdmin-pinggel, és privát üzenetet küld a szerver tulajdonosának.
+
+**A bot saját műveletei:** a bot rendszeres csatornaműveletei (ideiglenes hangszoba, ticket, csapatszoba) továbbra sem kerülnek a naplóba, de a bot **minden más** csatornaműveletét naplózza (kiszivárgott token használatának nyoma). Ha a bot a saját fiókjával szokatlanul sok rangot töröl (3), webhookot hoz létre (3), vagy tagot tilt ki / rúg ki (10) egy perc alatt, riasztás megy a biztonsági csatornába FőAdmin-pinggel (token-visszaállítás tanáccsal). A raid-riasztás kirúgás / kitiltás gombja előre jelzi a tömeges műveletet, arra nem riaszt.
+
+**Beállítások (`.env`, mind elhagyható):** `AUDIT_LOG_ARCHIVE_ENABLED`, `AUDIT_LOG_ARCHIVE_DAYS`, `MESSAGE_SNAPSHOTS_ENABLED`, `MESSAGE_SNAPSHOT_DAYS`, `SECURITY_NUKE_BOT_ROLE_DELETES`, `SECURITY_NUKE_BOT_WEBHOOKS`, `SECURITY_NUKE_BOT_BANS`, `SECURITY_NUKE_BOT_KICKS`.
+
+## Adatbázis-mentés
+
+- A mentés **alapból be van kapcsolva** (6 óránként, 12 mentés megőrzése, `data/backups/database`). Kikapcsolni csak a kifejezett `DATABASE_BACKUP_ENABLED=false` (vagy `0` / `off` / `no` / `nem`) tudja.
+- A mentési listára felkerültek a korábban kimaradt táblák: **moderációs ügyek** (figyelmeztetések, timeoutok, kitiltások), tagok be-/kilépési adatai, Steam-összekötések, csapatkereső hirdetések, aktív hatások és a napi átutalási összegek.
+- Ha egy tábla nem olvasható, a mentés a többi táblával elkészül (a kihagyott tábla látszik az állapotban), nem hibázik el egészében.
+- **Mentés-ellenőrzés:** ha a mentés ki van kapcsolva, hibázik, 24 órája (vagy a mentési időköz kétszerese) nem készült friss mentés, vagy tábla maradt ki, riasztás megy a biztonsági csatornába (ugyanarról 12 óránként legfeljebb egy; a súlyosaknál FőAdmin-ping).
+- **Fontos:** a mentés ugyanazon a tárhelyen készül, mint a bot; szerver-szintű meghibásodás ellen időnként érdemes a `data/backups/database` mappát másik helyre letölteni.

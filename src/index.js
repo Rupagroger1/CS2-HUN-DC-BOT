@@ -21,6 +21,7 @@ const {
   ApplicationCommandOptionType,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   Client,
   Collection,
   EmbedBuilder,
@@ -83,12 +84,14 @@ const { CommandUsageLog } = require('./services/commandUsageLog');
 const { SecurityGuard } = require('./services/securityGuard');
 const { RaidGuard } = require('./services/raidGuard');
 const { NukeGuard } = require('./services/nukeGuard');
+const { AuditLogArchive, MessageSnapshots } = require('./services/auditArchive');
+const { BackupHealthMonitor } = require('./services/backupHealth');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
-const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
+const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS, FOADMIN_ROLE_IDS } = require('./services/commandAccess');
 const { moderationEvents, recordModerationAction } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
 const { ensureMemberDirectory } = require('./services/memberDirectory');
@@ -1461,6 +1464,16 @@ function flushPendingStats() {
   return Promise.allSettled([activityStats.flush(), commandUsageLog.flush(), rolePingLedger.flush()]);
 }
 
+// Leállás előtt: a még ki nem írt naplóarchívum, üzenet-pillanatkép és védelmi állapot mentése.
+function flushPendingLogData() {
+  return Promise.allSettled([
+    raidGuard.persist(),
+    nukeGuard.persist(),
+    auditArchive.stop(),
+    messageSnapshots.stop(),
+  ]);
+}
+
 function registerProcessGuards() {
   process.on('unhandledRejection', (reason) => {
     const message = reason instanceof Error ? reason.stack ?? reason.message : String(reason);
@@ -1496,9 +1509,9 @@ function registerProcessGuards() {
     lfgManager.stop();
     raidGuard.stop();
     nukeGuard.stop();
-    void raidGuard.persist().catch(() => {});
-    // Előbb a még nem mentett aktivitás- és parancsnapló-adatok, utána az adatbázis-flush.
-    void flushPendingStats().then(() => flushDatabase()).catch((error) => {
+    backupHealth.stop();
+    // Előbb a még nem mentett védelmi állapot, napló- és aktivitás-adatok, utána az adatbázis-flush.
+    void flushPendingLogData().then(() => flushPendingStats()).then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
     });
   });
@@ -1513,8 +1526,8 @@ function registerProcessGuards() {
     lfgManager.stop();
     raidGuard.stop();
     nukeGuard.stop();
-    void raidGuard.persist().catch(() => {});
-    void flushPendingStats().then(() => flushDatabase()).catch((error) => {
+    backupHealth.stop();
+    void flushPendingLogData().then(() => flushPendingStats()).then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
   });
@@ -1905,7 +1918,8 @@ const rawRestMonitorMaxBackups = Number.parseInt(process.env.REST_MONITOR_MAX_BA
 const REST_MONITOR_MAX_BACKUPS = Number.isFinite(rawRestMonitorMaxBackups)
   ? Math.max(1, Math.min(10, rawRestMonitorMaxBackups))
   : 3;
-const DATABASE_BACKUP_ENABLED = (process.env.DATABASE_BACKUP_ENABLED ?? 'false').trim().toLowerCase() !== 'false';
+// Alapból BE van kapcsolva; csak a kifejezett nem-érték (false / 0 / off / no / nem) kapcsolja ki.
+const DATABASE_BACKUP_ENABLED = !['false', '0', 'off', 'no', 'nem'].includes(String(process.env.DATABASE_BACKUP_ENABLED ?? '').trim().toLowerCase());
 const rawDatabaseBackupIntervalMs = Number.parseInt(process.env.DATABASE_BACKUP_INTERVAL_MS ?? '21600000', 10);
 const DATABASE_BACKUP_INTERVAL_MS = Number.isFinite(rawDatabaseBackupIntervalMs)
   ? Math.max(15 * 60 * 1000, rawDatabaseBackupIntervalMs)
@@ -2086,8 +2100,6 @@ let commandRateLimitLastSweep = 0;
 const inviteModerationLocks = new Map(); // guildId:userId -> Promise
 const discordInviteLookupCache = new Map(); // inviteCode -> { guildId, expiresAt }
 const INVITE_MODERATION_STATE_PREFIX = 'invite_moderation';
-const DATA_BACKUP_INTERVAL_MIN = Number.parseInt(process.env.DATA_BACKUP_INTERVAL_MIN ?? '360', 10);
-const DATA_BACKUP_KEEP = Number.parseInt(process.env.DATA_BACKUP_KEEP ?? '48', 10);
 const RULES_CHANNEL_ID = parseSnowflake(process.env.RULES_CHANNEL_ID);
 const WELCOME_TICKET_CHANNEL_ID = parseSnowflake(process.env.WELCOME_TICKET_CHANNEL_ID);
 const WELCOME_ROLES_CHANNEL_ID = parseSnowflake(process.env.WELCOME_ROLES_CHANNEL_ID);
@@ -2745,14 +2757,77 @@ const lfgManager = new LfgManager(client, {
   getAlertChannelId: () => securityGuard.alertChannelId,
 });
 client.lfgManager = lfgManager;
+// Az üzenet nyilvános csatornában (a @everyone látja) született-e: privát csatornák, ticketek és privát szálak üzenetéről nem
+// készül pillanatkép.
+function isPubliclyViewableMessage(message) {
+  let channel = message?.channel ?? null;
+  const everyone = message?.guild?.roles?.everyone ?? null;
+  if (!channel || !everyone) return false;
+  if (channel.isThread?.()) {
+    if (channel.type === ChannelType.PrivateThread) return false;
+    channel = channel.parent ?? null;
+  }
+  if (!channel?.permissionsFor) return false;
+  return Boolean(channel.permissionsFor(everyone)?.has(PermissionFlagsBits.ViewChannel));
+}
+
+// A napló valamelyik csatornáját törölték: a naplózás ezzel megszűnik (a támadó nyomai eltűnhetnek), ezért a biztonsági
+// csatornában (vagy ha az a törölt, egy másik csatornában) és a szerver tulajdonosának privátban is jelzünk.
+async function handleLogChannelDeleted({ channel, guild, executorId, reason }) {
+  const resolvedGuild = guild ?? channel?.guild ?? null;
+  if (!resolvedGuild || !isAllowedGuildId(resolvedGuild.id)) return;
+  const roles = [...FOADMIN_ROLE_IDS];
+  const executor = executorId ? `<@${executorId}>` : 'ismeretlen (az auditnapló nem mutatta)';
+  const embed = new EmbedBuilder()
+    .setColor(0xef4444)
+    .setTitle('🚨 Napló-csatorna törölve')
+    .setDescription([
+      `A(z) **#${channel?.name ?? channel?.id}** napló-csatornát törölték, ezért a bejegyzései már nem kerülnek oda.`,
+      'Ha nem te voltál, azonnal nézd meg a szerver auditnaplóját és a jogosultságokat, mert a törlés a nyomok eltüntetésére utalhat.',
+      'A naplóbejegyzések a bot adatbázisában (naplóarchívum) megmaradnak.',
+    ].join('\n'))
+    .addFields(
+      { name: 'Törölte', value: executor, inline: true },
+      { name: 'Indok', value: reason ? String(reason).slice(0, 300) : '–', inline: true },
+    )
+    .setTimestamp(new Date());
+  const payload = {
+    content: `🚨 **Napló-csatorna törölve** ${roles.map((id) => `<@&${id}>`).join(' ')}`.trim(),
+    embeds: [embed],
+    allowedMentions: { parse: [], roles },
+  };
+  const candidates = [securityGuard.alertChannelId, ...logManager.defaultChannelIds, ...[...logManager.categoryChannelIds.values()].flat(), resolvedGuild.systemChannelId]
+    .filter((id) => id && id !== channel?.id);
+  let delivered = false;
+  for (const id of [...new Set(candidates)]) {
+    const target = client.channels.cache.get(id) ?? await client.channels.fetch(id).catch(() => null);
+    if (target?.isTextBased?.() && await target.send(payload).then(() => true).catch(() => false)) {
+      delivered = true;
+      break;
+    }
+  }
+  const owner = await resolvedGuild.fetchOwner().catch(() => null);
+  await owner?.send({ embeds: [embed] }).then(() => { delivered = true; }).catch(() => {});
+  if (!delivered) console.warn(`Napló-csatorna törölve (${channel?.id}), de a jelzés sehová sem ment ki.`);
+}
+
+// Tartós napló: minden naplóbejegyzés az adatbázisba is kerül (a Discord-csatorna törlése nem viszi el), a nyilvános csatornák
+// üzenetei pedig rövid ideig pillanatképként, hogy a gyorsítótárban nem lévő üzenet szerkesztése / törlése is naplózható legyen.
+const auditArchive = new AuditLogArchive();
+const messageSnapshots = new MessageSnapshots({ isCapturable: isPubliclyViewableMessage });
+client.auditArchive = auditArchive;
+client.messageSnapshots = messageSnapshots;
 const logManager = new LogManager(client, {
   guildId: process.env.GUILD_ID ?? null,
   defaultChannelIds: LOG_CHANNEL_ID ? [LOG_CHANNEL_ID] : [],
   categoryChannelIds: EFFECTIVE_LOG_CATEGORY_CHANNELS,
+  archive: auditArchive,
 });
 client.logManager = logManager;
 registerLogEvents(client, logManager, {
   guildId: process.env.GUILD_ID ?? null,
+  messageSnapshots,
+  onLogChannelDeleted: (details) => handleLogChannelDeleted(details),
 });
 // Csalók, feltört fiókok és NSFW elleni védelem; a riasztások gombjai az InteractionCreate-ben.
 const securityGuard = new SecurityGuard(client, {
@@ -2779,6 +2854,12 @@ const nukeGuard = new NukeGuard(client, {
   setState: setJsonState,
 });
 client.nukeGuard = nukeGuard;
+// Az adatbázis-mentés állapotának figyelése: kikapcsolt / hibás / régi mentésnél riasztás a biztonsági csatornában.
+const backupHealth = new BackupHealthMonitor({
+  client,
+  service: databaseBackupService,
+  alertChannelId: securityGuard.alertChannelId,
+});
 moderationEvents.on('case', (event) => {
   nukeGuard.noteModerationCase(event).catch((error) => console.warn(`Anti-nuke (moderátori aktivitás) hiba: ${error.message}`));
 });
@@ -3590,6 +3671,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   voiceTracker.start();
   securityGuard.start();
   runStartupBackground('Anti-nuke', () => nukeGuard.init());
+  backupHealth.start();
+  auditArchive.start();
+  messageSnapshots.start();
   runStartupBackground('Raid-védelem', async () => {
     await raidGuard.init();
     await reconcileMissedJoins();
@@ -3712,6 +3796,7 @@ client.on(Events.MessageCreate, async (message) => {
     await leaveIfNotAllowed(message.guild, 'message-create');
     return;
   }
+  messageSnapshots.record(message);
 
   // A biztonsági őr dönt a régi spamszűrő ítéletéről is (törlés + napló, ismétlésnél némítás).
   const guardResult = await securityGuard.inspectMessage(message, { legacyReason: shouldDeleteSpamMessage(message) })
