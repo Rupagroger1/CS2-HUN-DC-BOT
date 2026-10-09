@@ -27,7 +27,17 @@ const DEFAULT_BACKUP_TABLES = [
   'invite_members',
   'invite_member_sources',
   'app_state',
+  // Korábban kimaradtak: a moderációs ügyek (figyelmeztetések, timeoutok, kitiltások) elvesztése a legsúlyosabb.
+  'moderation_cases',
+  'member_lifecycle',
+  'user_steam_links',
+  'lfg_posts',
+  'user_active_effects',
+  'credit_transfer_daily_totals',
 ];
+// Nincs a listában (szándékosan): command_usage (elemzési napló), audit_log_archive (tartós napló, saját megőrzéssel) és
+// message_snapshots (rövid életű pillanatképek).
+
 
 function formatTimestampForFile(date = new Date()) {
   const pad = (value) => String(value).padStart(2, '0');
@@ -68,6 +78,8 @@ class DatabaseBackupService {
     this.lastBackupError = null;
     this.lastBackupDurationMs = null;
     this.lastTableCounts = null;
+    this.lastSkippedTables = [];
+    this.startedAt = Date.now();
   }
 
   getStatus() {
@@ -83,6 +95,8 @@ class DatabaseBackupService {
       lastBackupError: this.lastBackupError,
       lastBackupDurationMs: this.lastBackupDurationMs,
       lastTableCounts: this.lastTableCounts,
+      lastSkippedTables: this.lastSkippedTables,
+      startedAt: this.startedAt,
     };
   }
 
@@ -90,11 +104,20 @@ class DatabaseBackupService {
     const db = await initDatabase();
     const tables = {};
     const tableCounts = {};
+    const skippedTables = [];
 
     for (const tableName of this.tables) {
-      const rows = await db.all(`SELECT * FROM ${tableName}`);
-      tables[tableName] = rows;
-      tableCounts[tableName] = Array.isArray(rows) ? rows.length : 0;
+      // Egy hiányzó / olvashatatlan tábla ne vigye el az egész mentést: kihagyjuk, és a hiba látszik az állapotban.
+      try {
+        const rows = await db.all(`SELECT * FROM ${tableName}`);
+        tables[tableName] = rows;
+        tableCounts[tableName] = Array.isArray(rows) ? rows.length : 0;
+      } catch (error) {
+        skippedTables.push({ table: tableName, error: String(error?.message ?? error).slice(0, 200) });
+      }
+    }
+    if (!Object.keys(tables).length) {
+      throw new Error(`Egyetlen tábla sem volt olvasható (${skippedTables[0]?.error ?? 'ismeretlen hiba'})`);
     }
 
     return {
@@ -103,6 +126,7 @@ class DatabaseBackupService {
       provider: getDatabaseProvider(),
       target: getDatabaseTarget(),
       tableCounts,
+      skippedTables,
       tables,
     };
   }
@@ -170,6 +194,7 @@ class DatabaseBackupService {
       this.lastBackupReason = reason;
       this.lastBackupError = null;
       this.lastTableCounts = snapshot.tableCounts;
+      this.lastSkippedTables = snapshot.skippedTables;
       this.lastBackupDurationMs = Date.now() - startedAt;
 
       this.diagnosticReporter?.('info', 'database_backup', `Adatbázis backup kész: ${fileName}`, {
@@ -177,6 +202,7 @@ class DatabaseBackupService {
         path: fullPath,
         durationMs: this.lastBackupDurationMs,
         tableCounts: snapshot.tableCounts,
+        skippedTables: snapshot.skippedTables,
       });
 
       return {
@@ -184,6 +210,7 @@ class DatabaseBackupService {
         path: fullPath,
         durationMs: this.lastBackupDurationMs,
         tableCounts: snapshot.tableCounts,
+        skippedTables: snapshot.skippedTables,
       };
     } catch (error) {
       this.lastBackupError = error?.message ?? String(error ?? 'unknown');

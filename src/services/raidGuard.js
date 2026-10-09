@@ -443,6 +443,8 @@ class RaidGuard {
       await interaction.deferUpdate().catch(() => {});
       let done = 0;
       let failed = 0;
+      // A tömeges kirúgás / kitiltás moderátori döntés: az anti-nuke ne riasszon a bot saját műveleteire.
+      this.client.nukeGuard?.expectBotBulk?.(verb);
       for (const userId of this.heldIds()) {
         const reason = `Raid-mód: ${verb === 'kick' ? 'kirúgva' : 'kitiltva'} (${interaction.user.tag})`;
         this.client.logManager?.noteModeratorAction?.(userId, moderatorId);

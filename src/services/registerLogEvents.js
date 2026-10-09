@@ -25,6 +25,9 @@ function registerLogEvents(client, logManager, options = {}) {
   }
 
   const targetGuildId = options.guildId ?? null;
+  // Üzenet-pillanatképek (a gyorsítótárban nem lévő üzenet szerkesztéséhez / törléséhez) és a napló csatorna törlésének jelzése.
+  const snapshots = options.messageSnapshots ?? null;
+  const onLogChannelDeleted = typeof options.onLogChannelDeleted === 'function' ? options.onLogChannelDeleted : null;
 
   const shouldHandleGuild = (guild) => {
     if (!guild) {
@@ -76,7 +79,21 @@ function registerLogEvents(client, logManager, options = {}) {
 
   const isBot = (userId) => Boolean(userId) && userId === client.user?.id;
 
+  // A bot saját, rendszeresen ismétlődő csatornaműveletei (ideiglenes hangszoba, ticket, csapatkereső szoba): ezekből naponta
+  // sok van, a naplóba nem kerülnek. A bot minden más csatornaműveletét (pl. egy kiszivárgott token használatát) naplózzuk.
+  const isRoutineBotChannel = (channel, auditEntry) => {
+    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry)) return true;
+    if (/^Csapattárs-kereső/i.test(String(auditEntry?.reason ?? ''))) return true;
+    const name = String(channel?.name ?? '');
+    if (name.startsWith('Csapat · ')) return true;
+    const ticketCategoryId = client.ticketManager?.categoryId ?? null;
+    if (ticketCategoryId && channel?.parentId === ticketCategoryId) return true;
+    return /┃\d{4}/.test(name);
+  };
+
   client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
+    // A gyorsítótárban nem lévő (pl. újraindítás előtt írt) üzenet „régi” tartalmát a Discord nem adja vissza: azt a pillanatkép adja.
+    const snapshot = oldMessage.partial && snapshots ? await snapshots.get(newMessage.id ?? oldMessage.id) : null;
     const resolvedNew = newMessage.partial
       ? await newMessage.fetch().catch(() => newMessage)
       : newMessage;
@@ -89,9 +106,11 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    const oldContent = resolvedOld.content ?? null;
+    const oldContent = snapshot ? snapshot.content : (resolvedOld.content ?? null);
     const newContent = resolvedNew.content ?? null;
-    const attachmentsChanged = (resolvedOld.attachments?.size ?? 0) !== (resolvedNew.attachments?.size ?? 0);
+    const oldAttachments = snapshot ? snapshot.attachments : serializeAttachments(resolvedOld.attachments);
+    const newAttachments = serializeAttachments(resolvedNew.attachments);
+    const attachmentsChanged = oldAttachments.length !== newAttachments.length;
     if (!attachmentsChanged && oldContent === newContent) {
       return;
     }
@@ -99,6 +118,7 @@ function registerLogEvents(client, logManager, options = {}) {
     if (shouldSuppressDuplicateMessageEdit(resolvedOld, resolvedNew, oldContent, newContent)) {
       return;
     }
+    snapshots?.record(resolvedNew);
 
     logManager.log('messages', 'message_edit', {
       guildId: guild.id,
@@ -109,27 +129,44 @@ function registerLogEvents(client, logManager, options = {}) {
         ...identityOf(resolvedNew.member, resolvedNew.author),
         oldContent,
         newContent,
-        oldAttachments: serializeAttachments(resolvedOld.attachments),
-        newAttachments: serializeAttachments(resolvedNew.attachments),
+        oldAttachments,
+        newAttachments,
       },
     }).catch((error) => {
       console.error(`Log (message_edit) hiba: ${error.message}`);
     });
   });
 
-  client.on(Events.MessageDelete, (message) => {
+  client.on(Events.MessageDelete, async (message) => {
     if (!shouldHandleGuild(message.guild)) {
       return;
     }
     // A bot által törölt üzenetnél (szűrők) a kártya a törlés okát is mutatja; a /törlés összesítőt ír.
     const botDeletion = logManager.takeBotDeletion(message.id);
     if (botDeletion?.silent || message.author?.bot || message.webhookId) {
+      snapshots?.remove(message.id);
       return;
     }
-    const content = message.content ?? null;
-    const attachments = serializeAttachments(message.attachments);
+    let content = message.content ?? null;
+    let attachments = serializeAttachments(message.attachments);
+    let author = message.author ?? null;
+    let member = message.member ?? null;
+    let createdTimestamp = message.createdTimestamp ?? null;
+    // A bot által nem látott (gyorsítótárban nem lévő) üzenetnél a szerzőt és a szöveget a pillanatkép adja, ha van.
+    if (!author && snapshots) {
+      const snapshot = await snapshots.get(message.id);
+      if (snapshot) {
+        author = client.users.cache.get(snapshot.authorId) ?? await client.users.fetch(snapshot.authorId).catch(() => null);
+        member = message.guild?.members?.cache?.get(snapshot.authorId) ?? null;
+        content = snapshot.content;
+        attachments = snapshot.attachments;
+        createdTimestamp = snapshot.createdAt;
+        if (!author) author = { id: snapshot.authorId };
+      }
+    }
+    snapshots?.remove(message.id);
     // Régi, a bot által nem látott üzenet: se szerző, se tartalom - nincs mit naplózni.
-    if (!message.author || (!content && attachments.length === 0 && !botDeletion)) {
+    if (!author || (!content && attachments.length === 0 && !botDeletion)) {
       return;
     }
 
@@ -137,12 +174,12 @@ function registerLogEvents(client, logManager, options = {}) {
       guildId: message.guildId,
       channelId: message.channelId,
       messageId: message.id,
-      userId: message.author.id,
+      userId: author.id,
       metadata: {
-        ...identityOf(message.member, message.author),
+        ...identityOf(member, author),
         content,
         attachments,
-        createdAt: message.createdTimestamp ? new Date(message.createdTimestamp).toISOString() : null,
+        createdAt: createdTimestamp ? new Date(createdTimestamp).toISOString() : null,
         botReason: botDeletion?.reason ?? null,
       },
     });
@@ -330,13 +367,14 @@ function registerLogEvents(client, logManager, options = {}) {
     });
   });
 
-  // A bot saját csatornaműveletei (ticketcsatornák, ideiglenes szobák) nem kerülnek a naplóba.
+  // A bot rendszeres csatornaműveletei (ticketcsatornák, ideiglenes szobák, csapatkereső szobák) nem kerülnek a naplóba, minden más
+  // botművelet igen (lásd isRoutineBotChannel).
   client.on(Events.ChannelCreate, async (channel) => {
     if (!shouldHandleChannel(channel, targetGuildId)) {
       return;
     }
     const auditEntry = await settledAuditEntry(channel.guild, AuditLogEvent.ChannelCreate, channel.id);
-    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry) || isBot(auditEntry?.executorId)) {
+    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry) || (isBot(auditEntry?.executorId) && isRoutineBotChannel(channel, auditEntry))) {
       return;
     }
 
@@ -373,7 +411,7 @@ function registerLogEvents(client, logManager, options = {}) {
           ?? await lookup(AuditLogEvent.ChannelOverwriteDelete)
         : null);
 
-    if (shouldSuppressTempVoiceChannelLog(newChannel, auditEntry) || isBot(auditEntry?.executorId)) {
+    if (shouldSuppressTempVoiceChannelLog(newChannel, auditEntry) || (isBot(auditEntry?.executorId) && isRoutineBotChannel(newChannel, auditEntry))) {
       return;
     }
 
@@ -395,7 +433,12 @@ function registerLogEvents(client, logManager, options = {}) {
     }
 
     const auditEntry = await settledAuditEntry(channel.guild, AuditLogEvent.ChannelDelete, channel.id);
-    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry) || isBot(auditEntry?.executorId)) {
+    // Ha a napló valamelyik csatornáját törölték, a naplózás megszűnik: erről külön, más helyen is értesítünk.
+    if (onLogChannelDeleted && logManager.isLogChannelId?.(channel.id)) {
+      Promise.resolve(onLogChannelDeleted({ channel, guild: channel.guild, executorId: auditEntry?.executorId ?? null, reason: auditEntry?.reason ?? null }))
+        .catch((error) => console.error(`Napló-csatorna törlésének jelzése sikertelen: ${error.message}`));
+    }
+    if (shouldSuppressTempVoiceChannelLog(channel, auditEntry) || (isBot(auditEntry?.executorId) && isRoutineBotChannel(channel, auditEntry))) {
       return;
     }
 

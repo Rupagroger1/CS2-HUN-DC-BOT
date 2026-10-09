@@ -8,7 +8,9 @@
 //    leveszi a veszélyes jogú rangjait (a rangok a gombbal visszaadhatók), az embert időkorlátra teszi, a rombolást végző
 //    idegen botot pedig kirúgja, ha a jogát nem lehet elvenni. Idegen botnál a tömeges kitiltás / kirúgás csak riasztás
 //    (a raid-ellenes botok éppen ezt csinálják).
-// A bot saját műveleteit nem számolja.
+// A bot saját műveleteit a fenti küszöbökkel nem számolja, de a szokatlanul sok rang-törlést / webhook-létrehozást / kitiltást /
+// kirúgást (a bot tokenjének kiszivárgására utalhat) magasabb küszöbbel jelzi: ilyenkor csak riasztás megy, a botot nem lehet
+// visszafogni. A raid-riasztás kirúgás / kitiltás gombja előre jelzi a tömeges műveletet (expectBotBulk), arra nem riaszt.
 const crypto = require('crypto');
 const {
   ActionRowBuilder,
@@ -69,6 +71,14 @@ const COUNTED = {
   channel_create: { action: AuditLogEvent.ChannelCreate, label: 'csatorna létrehozása', limit: envInt('SECURITY_NUKE_CHANNEL_CREATES', 10, 3), destructive: true },
   role_create: { action: AuditLogEvent.RoleCreate, label: 'rang létrehozása', limit: envInt('SECURITY_NUKE_ROLE_CREATES', 10, 3), destructive: true },
 };
+// A bot saját fiókjával végzett művelet küszöbei (ugyanabban az ablakban). Magasabbak, mert a bot maga is moderál.
+const BOT_LIMITS = {
+  role_delete: envInt('SECURITY_NUKE_BOT_ROLE_DELETES', 3, 2),
+  webhook_create: envInt('SECURITY_NUKE_BOT_WEBHOOKS', 3, 2),
+  ban: envInt('SECURITY_NUKE_BOT_BANS', 10, 3),
+  kick: envInt('SECURITY_NUKE_BOT_KICKS', 10, 3),
+};
+const EXPECTED_BULK_MS = 3 * MINUTE_MS;
 const KIND_BY_ACTION = new Map(Object.entries(COUNTED).map(([kind, def]) => [def.action, kind]));
 
 const DANGEROUS_PERMISSIONS = [
@@ -130,6 +140,8 @@ class NukeGuard {
     this.modActions = new Map(); // moderatorId -> [{ at, type, userId, reason }]
     this.anomalyUntil = new Map(); // moderatorId -> szünet vége
     this.muted = new Map(); // executorId -> a riasztás-szünet vége („tervezett volt”)
+    this.botCounters = new Map(); // művelet-fajta -> [{ at, label }] (a bot saját műveletei)
+    this.expectedBulk = new Map(); // művelet-fajta -> eddig várt a bot tömeges művelete (raid-gomb)
     this.incidents = new Map(); // id -> incidens
     this.pendingBans = new Map(); // targetId -> jóváhagyásra váró kitiltás
     this.timer = null;
@@ -187,6 +199,11 @@ class NukeGuard {
     for (const [key, until] of this.tripUntil) if (now >= until) this.tripUntil.delete(key);
     for (const [key, until] of this.anomalyUntil) if (now >= until) this.anomalyUntil.delete(key);
     for (const [key, until] of this.muted) if (now >= until) this.muted.delete(key);
+    for (const [key, list] of this.botCounters) {
+      const fresh = list.filter((item) => now - item.at <= WINDOW_MS);
+      if (fresh.length) this.botCounters.set(key, fresh); else this.botCounters.delete(key);
+    }
+    for (const [key, until] of this.expectedBulk) if (now >= until) this.expectedBulk.delete(key);
     for (const [key, list] of this.modActions) {
       const fresh = list.filter((item) => now - item.at <= STAFF_WINDOW_MS);
       if (fresh.length) this.modActions.set(key, fresh); else this.modActions.delete(key);
@@ -210,9 +227,13 @@ class NukeGuard {
   async handleAuditEntry(entry, guild) {
     if (!ENABLED || !entry || !this.isOurGuild(guild)) return;
     const executorId = entry.executorId ?? entry.executor?.id ?? null;
-    if (!executorId || executorId === this.client.user?.id) return;
+    if (!executorId) return;
 
     const kind = KIND_BY_ACTION.get(entry.action);
+    if (executorId === this.client.user?.id) {
+      if (kind && BOT_LIMITS[kind]) await this.countBotAction(entry, guild, executorId, kind);
+      return;
+    }
     if (kind) {
       await this.countAction(entry, guild, executorId, kind);
       return;
@@ -261,6 +282,39 @@ class NukeGuard {
       incident.contained = true;
     }
     await this.openIncident(guild, incident, info);
+  }
+
+  // A moderátor által indított tömeges bot-művelet (pl. a raid-riasztás „Fogvatartottak kirúgása” gombja): erre nem riasztunk.
+  expectBotBulk(kind, ms = EXPECTED_BULK_MS) {
+    this.expectedBulk.set(kind, this.now() + ms);
+  }
+
+  async countBotAction(entry, guild, botId, kind) {
+    const now = this.now();
+    if (now < (this.expectedBulk.get(kind) ?? 0)) return;
+    const list = (this.botCounters.get(kind) ?? []).filter((item) => now - item.at <= WINDOW_MS);
+    list.push({ at: now, label: describeEntryTarget(entry, kind) });
+    this.botCounters.set(kind, list);
+    if (list.length < BOT_LIMITS[kind]) return;
+    const key = `${botId}:${kind}`;
+    if (this.isMuted(botId) || now < (this.tripUntil.get(key) ?? 0)) return;
+    this.tripUntil.set(key, now + TRIP_COOLDOWN_MS);
+    const info = await this.classifyExecutor(guild, botId);
+    await this.openIncident(guild, {
+      id: newIncidentId(),
+      kind,
+      label: COUNTED[kind].label,
+      executorId: botId,
+      at: now,
+      count: list.length,
+      samples: list.slice(-MAX_SAMPLES).map((item) => item.label),
+      detail: '**Ezt a bot saját fiókja hajtotta végre.** Ha nem te indítottad (pl. nem a raid-gombbal), a bot tokenje kiszivároghatott: a Discord Developer Portalon azonnal állítsd vissza (Reset Token), és szólj a tárhely-kezelőnek az új token beállításához.',
+      protected: true,
+      botSelf: true,
+      bot: true,
+      removedRoleIds: [],
+      failures: [],
+    }, info);
   }
 
   async onBotAdded(entry, guild, executorId) {
@@ -475,6 +529,10 @@ class NukeGuard {
     const id = incident.id;
     const button = (action, label, emoji, style) => new ButtonBuilder().setCustomId(`${BUTTON_PREFIX}${action}:${id}`).setLabel(label).setEmoji(emoji).setStyle(style);
     const rows = [];
+    if (incident.botSelf) {
+      rows.push(new ActionRowBuilder().addComponents(button('ok', 'Én indítottam, rendben', '✅', ButtonStyle.Success)));
+      return rows;
+    }
     if (incident.kind === 'bot_add') {
       rows.push(new ActionRowBuilder().addComponents(
         button('kickbot', 'Bot kirúgása', '👢', ButtonStyle.Danger),
@@ -519,7 +577,9 @@ class NukeGuard {
     }
     if (incident.detail) lines.push(incident.detail);
 
-    if (incident.protected) {
+    if (incident.botSelf) {
+      lines.push('A bot saját fiókja nem fogható vissza, ezért ez **csak riasztás**.');
+    } else if (incident.protected) {
       lines.push('A végrehajtó védett (tulajdonos / FőAdmin), ezért a bot **nem fogta vissza**, csak jelez. Ha nem te voltál, a gombokkal azonnal lehet dönteni.');
     } else if (incident.contained) {
       const done = [];
