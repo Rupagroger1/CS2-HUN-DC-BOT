@@ -1,0 +1,302 @@
+/* A „Biztonság” oldal (/biztonsag): alapelvek-sáv, védelmi rétegek kártyái, támadás-útvonal, adatkezelési táblázat.
+   A közös oldalvázat a sections.css „.doc” szabályai adják; itt csak a biztonsági oldal sajátosságai vannak. */
+
+.sec__inner {
+  max-width: calc(1180px + var(--gutter) * 2);
+}
+
+.sec .doc__lead {
+  max-width: 70ch;
+}
+
+.sec h2 + p,
+.sec .sec-note,
+.sec .doc__more,
+.sec .tips {
+  max-width: 76ch;
+}
+
+/* Alapelvek-sáv ------------------------------------------------------------------------------------ */
+
+.sec-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: clamp(32px, 4vw, 52px) 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.sec-pillar {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 22px 22px 24px;
+  background: linear-gradient(180deg, rgba(255, 180, 31, 0.05), transparent 70%), var(--panel);
+}
+
+.sec-pillar__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 8px;
+  color: var(--amber);
+  background: rgba(255, 180, 31, 0.1);
+  border: 1px solid rgba(255, 180, 31, 0.32);
+}
+
+.sec-pillar strong {
+  font: 900 24px/1.05 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.sec-pillar span:last-child {
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* Védelmi rétegek ---------------------------------------------------------------------------------- */
+
+.sec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 22px);
+  margin-top: 26px;
+}
+
+.sec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px 26px 24px;
+}
+
+.sec-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  color: var(--amber);
+  background: rgba(255, 180, 31, 0.1);
+  border: 1px solid rgba(255, 180, 31, 0.32);
+}
+
+.sec-card__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.sec-card h3 {
+  margin: 0;
+  font: 900 clamp(24px, 2.1vw, 30px)/1.02 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.sec-card p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.sec-card__tag {
+  margin-top: auto;
+  padding-top: 14px;
+  font: 600 13px/1.3 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+/* Egy támadás útja --------------------------------------------------------------------------------- */
+
+.sec-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 22px);
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sec-flow__step {
+  position: relative;
+  padding: 26px 24px 28px;
+}
+
+.sec-flow__step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 44px;
+  right: calc(clamp(14px, 1.6vw, 22px) / -2 - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--amber);
+  transform: rotate(45deg);
+}
+
+.sec-flow__n {
+  display: block;
+  margin-bottom: 8px;
+  font: 900 56px/1 var(--display);
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 180, 31, 0.75);
+}
+
+.sec-flow h3 {
+  margin: 0 0 8px;
+  font: 900 clamp(22px, 1.9vw, 27px)/1.05 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.sec-flow p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+/* Adatkezelési táblázat ---------------------------------------------------------------------------- */
+
+.sec .sec-table {
+  min-width: 720px;
+}
+
+.sec .sec-table tbody th {
+  width: 24%;
+  white-space: normal;
+  font-size: 20px;
+}
+
+.sec .sec-table td:nth-child(2) {
+  font: inherit;
+  letter-spacing: normal;
+  color: #c4cddb;
+  white-space: normal;
+}
+
+.sec .sec-table td:last-child {
+  color: #dfe5ef;
+}
+
+.sec-note {
+  margin: 20px 0 0;
+  padding: 14px 18px;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.6;
+  border-left: 3px solid var(--amber);
+  background: rgba(255, 180, 31, 0.05);
+}
+
+.sec-note--final {
+  margin-top: clamp(30px, 4vw, 44px);
+}
+
+/* Az egymás melletti kártyák címei (egy- és kétsoros) ugyanonnan kezdjék a szöveget. */
+@media (min-width: 1081px) {
+  .sec-card h3 {
+    min-height: 2.04em;
+  }
+}
+
+/* Reszponzív --------------------------------------------------------------------------------------- */
+
+@media (max-width: 1080px) {
+  .sec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sec-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sec-flow__step:nth-child(2)::after {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .sec-pillars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .sec-pillars,
+  .sec-grid,
+  .sec-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sec-flow__step::after {
+    display: none;
+  }
+
+  .sec-card {
+    padding: 24px 22px 22px;
+  }
+
+  /* Az adatkezelési táblázat telefonon kártyákká alakul (nincs vízszintes görgetés). */
+  .sec .sec-table {
+    min-width: 0;
+  }
+
+  .sec .sec-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sec .sec-table,
+  .sec .sec-table tbody,
+  .sec .sec-table tr,
+  .sec .sec-table th,
+  .sec .sec-table td {
+    display: block;
+    width: auto;
+  }
+
+  .sec .sec-table tr {
+    padding: 16px 18px 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sec .sec-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .sec .sec-table th,
+  .sec .sec-table td {
+    padding: 0 0 10px;
+    border: 0;
+  }
+
+  .sec .sec-table tbody th {
+    font-size: 21px;
+  }
+
+  .sec .sec-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font: 600 12px/1.2 var(--display);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+}

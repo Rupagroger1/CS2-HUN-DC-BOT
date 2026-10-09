@@ -1010,6 +1010,95 @@ html.no-app .team .member {
   max-width: 44ch;
 }
 
+.tile--shield .tile__text p.tile__more {
+  margin-top: 16px;
+}
+
+/* A védelem elemei: az intró és a jelenet alatt, a kártya teljes szélességében. */
+.tile--shield .shield-list {
+  order: 3;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--line);
+  border-top: 1px solid var(--line);
+}
+
+.shield-list li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 20px clamp(20px, 2vw, 28px);
+  background: var(--panel);
+}
+
+.shield-list__ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  color: var(--amber);
+  background: rgba(255, 180, 31, 0.1);
+  border: 1px solid rgba(255, 180, 31, 0.32);
+}
+
+.shield-list__ico .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.shield-list strong {
+  display: block;
+  font: 600 18px/1.2 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.shield-list li > div > span {
+  display: block;
+  margin-top: 4px;
+  color: var(--mute);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.tile--shield .shield-note {
+  order: 4;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 16px clamp(20px, 2vw, 28px) 20px;
+  color: var(--dim);
+  font-size: 14.5px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 1000px) {
+  .tile--shield .shield-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .tile--shield .shield-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A GYIK-válaszban a link folyó szövegben áll: nem nagybetűs, nem szétszedett betűközű. */
+.faq__item p .textlink {
+  display: inline;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: inherit;
+}
+
 .msg {
   position: relative;
   display: flex;
