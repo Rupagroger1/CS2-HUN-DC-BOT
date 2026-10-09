@@ -10,7 +10,7 @@ Alapelvek:
     futtatójának `::parancs::` sorai ellen is véd).
   * Átírni vagy hozzáadni csak a `.env.example` fájlban felsorolt, nem titkos, nem védett kulcsot lehet, biztonságos alakú értékre;
     törölni az ismeretlen (pl. régi, már nem használt) nem titkos kulcsot is lehet, de annak értéke sosem íródik ki.
-  * Ha a fájl nem szokványos (CR-only sorvég, NUL, HTML, nem lezárt idézőjel, beállítás előtt álló BOM), vagy a kulcs kétszer szerepel / többsoros
+  * Ha a fájl nem szokványos (CR-only sorvég, NUL, HTML, nem lezárt idézőjel), vagy a kulcs kétszer szerepel / többsoros
     értékű, nem módosít semmit.
   * A módosítás sorszinten történik: a célsoron kívül minden sor bájtra pontosan megmarad (a sorvégek soronként, a fájlvégi
     sortörés hiánya is; egyetlen kivétel: ha egy záró sortörés nélküli CRLF fájl utolsó sorát töröljük, az új utolsó sor végén
@@ -175,7 +175,7 @@ def parse(text):
 
 def decode(raw):
     """(szöveg BOM nélkül, volt-e BOM, hiba) - a szokatlan tartalmat (nem UTF-8, NUL, CR-only sorvég) elutasítja.
-    Az elején álló BOM (Windowsos szerkesztők teszik oda) megengedett, íráskor megmarad."""
+    Az elején álló BOM (Windowsos szerkesztők teszik oda) megengedett, íráskor megmarad; a dotenv is figyelmen kívül hagyja."""
     if len(raw) > MAX_FILE_BYTES:
         return None, False, 'Az .env szokatlanul nagy, nem nyúlok hozzá.'
     try:
@@ -193,7 +193,7 @@ def decode(raw):
     return text, bom, None
 
 
-def check_text(text, bom=False):
+def check_text(text):
     if re.search(r'<\s*(html|!doctype|head|body)\b', text[:4096], re.IGNORECASE):
         return 'A szerver nem .env fájlt adott vissza (HTML-oldalnak tűnik), nem nyúlok hozzá.'
     entries = parse(text)
@@ -203,8 +203,6 @@ def check_text(text, bom=False):
         return 'Az .env-ben lezáratlan idézőjel van, nem nyúlok hozzá.'
     if not any(entry.key in ANCHOR_KEYS for entry in entries):
         return 'Az .env-ben nincs DISCORD_TOKEN vagy GUILD_ID, ez nem a bot beállításfájlja, nem nyúlok hozzá.'
-    if bom and entries[0].first == 0:
-        return 'Az .env első sora BOM jellel kezdődő beállítás (a dotenv a BOM-ot a kulcs nevébe olvassa), nem nyúlok hozzá. A panel szerkesztőjében mentsd újra BOM nélkül.'
     return None
 
 
@@ -213,7 +211,7 @@ def load(path):
         raw = handle.read()
     text, bom, error = decode(raw)
     if error is None:
-        error = check_text(text, bom)
+        error = check_text(text)
     return text, error, bom
 
 
@@ -368,7 +366,7 @@ def command_edit(orig_path, new_path, msg_path):
         message = '%s: törölve (régi érték: `%s`)' % (key, old_shown)
 
     new_text = join_lines(new_lines, new_trailing)
-    problem = check_text(new_text, bom)
+    problem = check_text(new_text)
     if problem:
         return refuse('A módosítás után az .env nem maradna érvényes, ezért nem írok. (%s)' % problem.rstrip('.'))
     # Belső ellenőrzés: a megadott kulcson kívül minden sor változatlan, a kulcs értéke pontosan a kívánt.
