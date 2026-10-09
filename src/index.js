@@ -74,6 +74,7 @@ const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService'
 const { ActivityStatsService } = require('./services/activityStats');
 const { CommandUsageLog } = require('./services/commandUsageLog');
 const { SecurityGuard } = require('./services/securityGuard');
+const { RaidGuard } = require('./services/raidGuard');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
 const { withHungarianNames } = require('./services/commandLocales');
@@ -84,6 +85,7 @@ const { recordModerationAction } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
 const { ensureMemberDirectory } = require('./services/memberDirectory');
 const {
+  APPROVED_ROLE_IDS,
   assignApprovedRoles,
   canBotManageRole,
   resolveSuspendedRole,
@@ -1484,6 +1486,8 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     lfgManager.stop();
+    raidGuard.stop();
+    void raidGuard.persist().catch(() => {});
     // Előbb a még nem mentett aktivitás- és parancsnapló-adatok, utána az adatbázis-flush.
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
@@ -1498,6 +1502,8 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     lfgManager.stop();
+    raidGuard.stop();
+    void raidGuard.persist().catch(() => {});
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
@@ -2738,6 +2744,17 @@ const securityGuard = new SecurityGuard(client, {
   guildId: process.env.GUILD_ID ?? null,
   isExempt: (message) => isSpamFilterExempt(message),
 });
+// Tömeges belépés (raid) észlelése: raid-módban az új belépők ideiglenes fogva tartása; a riasztás gombjai az InteractionCreate-ben.
+const raidGuard = new RaidGuard(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  alertChannelId: securityGuard.alertChannelId,
+  getState: getJsonState,
+  setState: setJsonState,
+  resolveSuspendedRole,
+  assignApprovedRoles,
+  approvedRoleIds: APPROVED_ROLE_IDS,
+  onReleased: (member) => restoreMemberLevelRole(member),
+});
 const crateService = new CrateService({
   configPath: CRATE_CONFIG_PATH,
 });
@@ -3071,7 +3088,7 @@ function scheduleSuspensionRelease(member, role, accountAgeMs = null) {
   const ageMs = Number.isFinite(accountAgeMs) ? accountAgeMs : getAccountAgeMs(member);
   const remainingMs = ACCOUNT_MIN_AGE_MS - ageMs;
   if (remainingMs <= 0) {
-    if (member.roles.cache.has(role.id)) {
+    if (member.roles.cache.has(role.id) && !raidGuard.isHeld(member.id)) {
       member.roles.remove(role, 'Felfüggesztett: automatikus feloldás')
         .then(() => assignApprovedRoles(member, {
           reason: 'Auto-assign role after suspension release',
@@ -3103,7 +3120,7 @@ function scheduleSuspensionRelease(member, role, accountAgeMs = null) {
       return;
     }
 
-    if (getAccountAgeMs(fresh) < ACCOUNT_MIN_AGE_MS) {
+    if (getAccountAgeMs(fresh) < ACCOUNT_MIN_AGE_MS || raidGuard.isHeld(fresh.id)) {
       return;
     }
 
@@ -3149,8 +3166,9 @@ async function runSuspensionSweep() {
   }
 
   const now = Date.now();
+  // A raid-módban fogva tartottakat a raid-védelem engedi el (a fiókkor szerinti feloldás nem érvényes rájuk).
   const eligibleMembers = role.members.filter((member) => (
-    now - member.user.createdAt.getTime() >= ACCOUNT_MIN_AGE_MS
+    now - member.user.createdAt.getTime() >= ACCOUNT_MIN_AGE_MS && !raidGuard.isHeld(member.id)
   ));
 
   for (const member of eligibleMembers.values()) {
@@ -3591,6 +3609,10 @@ client.once(Events.ClientReady, async (readyClient) => {
   await enforceGuildRestriction(readyClient);
   voiceTracker.start();
   securityGuard.start();
+  runStartupBackground('Raid-védelem', async () => {
+    await raidGuard.init();
+    await reconcileMissedJoins();
+  });
   // A regisztráció a háttérben fut: a Discord lassú válasza nem akaszthatja meg a szolgáltatások indulását,
   // a korábban regisztrált parancsok közben is működnek.
   runStartupBackground('Slash parancsok', () => registerSlashCommands());
@@ -3742,94 +3764,149 @@ client.on(Events.InviteDelete, async (invite) => {
   await inviteTracker.handleInviteDelete(invite).catch(() => {});
 });
 
+// Az alaprang kiosztása. Raid-módban a tag nem kapja meg, hanem fogva kerül (a raid-védelem engedi el).
+async function grantMemberAccess(member) {
+  if (raidGuard.isRaidMode()) {
+    await raidGuard.holdMember(member);
+    return;
+  }
+  try {
+    await assignApprovedRoles(member, {
+      reason: 'Auto-assign role on join',
+      logger: (message) => console.warn(message),
+    });
+  } catch (err) {
+    console.warn('Auto-assign roles error:', err);
+  }
+  // Visszalépő tag: a megmaradt profilszintje szerinti SZINT-rangot visszakapja.
+  await restoreMemberLevelRole(member).catch((err) => {
+    console.warn(`SZINT-rang visszaadása sikertelen (${member.id}): ${err.message}`);
+  });
+}
+
+// Új tag rangjai: friss fiók → Felfüggesztett; szabályzat-elfogadásra (Membership Screening) váró tag → az elfogadás után
+// (GuildMemberUpdate); raid-módban → fogva tartás; különben az alaprang. A karantén hibáját a moderátorok is látják.
+async function admitNewMember(member) {
+  const accountAgeMs = getAccountAgeMs(member);
+  const isTooNew = accountAgeMs < ACCOUNT_MIN_AGE_MS;
+
+  if (!isTooNew) {
+    if (member.pending) {
+      return;
+    }
+    await grantMemberAccess(member);
+    return;
+  }
+
+  const botMember = member.guild.members.me;
+  if (!botMember || !botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    console.warn('Botnak nincs ManageRoles joga, nem tudom kiosztani a Felfüggesztett szerepet.');
+    await raidGuard.reportFailure('a botnak nincs Szerepkörök kezelése joga (a friss fiók nem kapja meg a Felfüggesztett rangot)', member);
+    return;
+  }
+
+  const role = await resolveSuspendedRole(member.guild);
+  if (!role) {
+    console.warn('Felfüggesztett szerep nem elérhető, kilép a korlátozás folyamata.');
+    await raidGuard.reportFailure('a Felfüggesztett rang nem található (a friss fiók nem kap korlátozást)', member);
+    return;
+  }
+
+  if (role.position >= botMember.roles.highest.position) {
+    console.warn('A Felfüggesztett szerep magasabban van, mint a bot szerepe; nem tudom kiosztani.');
+    await raidGuard.reportFailure('a Felfüggesztett rang a bot rangja fölött van (a friss fiók nem kap korlátozást)', member);
+    return;
+  }
+
+  if (!member.roles.cache.has(role.id)) {
+    await member.roles.add(role, 'Felfüggesztett: túl friss Discord-fiók').catch(async (err) => {
+      console.warn(`Failed to assign suspended role to ${member.id}: ${err?.message ?? err}`);
+      await raidGuard.reportFailure(`a Felfüggesztett rang kiosztása sikertelen (${err?.message ?? err})`, member);
+    });
+  }
+
+  scheduleSuspensionRelease(member, role, accountAgeMs);
+
+  try {
+    await member.send(
+      `Szia! A fiókod kevesebb mint ${ACCOUNT_MIN_AGE_DAYS} napos, ezért biztonsági okból ideiglenesen felfüggesztett szerepet kaptál. Ha szeretnéd feloldatni vagy úgy érzed, tévedés történt, írj egy adminnak vagy nyiss ticketet.`
+    );
+  } catch {
+    // DM kuldese sikertelen lehet - nem kritikus
+  }
+
+  try {
+    const logChannelId = QUARANTINE_LOG_CHANNEL_ID?.trim();
+    if (!logChannelId) {
+      return;
+    }
+    const logChannel = await client.channels.fetch(logChannelId).catch(() => null);
+    const createdTimestamp = member.user?.createdTimestamp ?? null;
+    const card = buildMemberLogMessage({
+      action: 'member_quarantine',
+      timestamp: new Date().toISOString(),
+      userId: member.id,
+      metadata: {
+        username: member.user?.username ?? null,
+        globalName: member.user?.globalName ?? null,
+        nickname: member.nickname ?? null,
+        avatarUrl: member.displayAvatarURL({ size: 128 }),
+        accountCreatedAt: createdTimestamp ? new Date(createdTimestamp).toISOString() : null,
+        roleId: role.id,
+        quarantineUntil: createdTimestamp ? new Date(createdTimestamp + ACCOUNT_MIN_AGE_MS).toISOString() : null,
+      },
+    });
+    if (card && logChannel?.isTextBased?.()) {
+      await logChannel.send(card);
+    }
+  } catch (err) {
+    console.warn('Felfüggesztés logolása sikertelen:', err.message);
+  }
+}
+
+// A leállás alatt (az előző futás utolsó élet-jele óta) belépett tagok utólag végigmennek a belépési folyamaton.
+async function reconcileMissedJoins() {
+  const since = raidGuard.missedSince();
+  if (!since) return;
+  const guild = client.guilds.cache.get(process.env.GUILD_ID ?? '');
+  if (!guild) return;
+  await ensureMemberDirectory(guild);
+  const suspendedRole = await resolveSuspendedRole(guild);
+  let handled = 0;
+  for (const member of guild.members.cache.values()) {
+    if (member.user?.bot || (member.joinedTimestamp ?? 0) <= since || raidGuard.isHeld(member.id)) continue;
+    const alreadyHandled = APPROVED_ROLE_IDS.some((roleId) => member.roles.cache.has(roleId))
+      || (suspendedRole && member.roles.cache.has(suspendedRole.id));
+    if (alreadyHandled) continue;
+    await admitNewMember(member).catch((error) => console.warn(`Kimaradt belépő feldolgozása sikertelen (${member.id}): ${error.message}`));
+    handled += 1;
+  }
+  if (handled) console.warn(`Raid-védelem: ${handled} leállás alatt belépett tag utólag feldolgozva.`);
+}
+
 client.on(Events.GuildMemberAdd, async (member) => {
   try {
-    if (!member || !member.guild || member.user?.bot) return;
+    if (!member || !member.guild || member.user?.bot || !isAllowedGuildId(member.guild.id)) return;
 
     activityStats.recordMemberJoin(member);
     await inviteTracker.handleMemberAdd(member).catch(() => {});
-
-    const accountAgeMs = getAccountAgeMs(member);
-    const isTooNew = accountAgeMs < ACCOUNT_MIN_AGE_MS;
-
-    if (!isTooNew) {
-      try {
-        await assignApprovedRoles(member, {
-          reason: 'Auto-assign role on join',
-          logger: (message) => console.warn(message),
-        });
-      } catch (err) {
-        console.warn('Auto-assign roles error:', err);
-      }
-      // Visszalépő tag: a megmaradt profilszintje szerinti SZINT-rangot visszakapja.
-      await restoreMemberLevelRole(member).catch((err) => {
-        console.warn(`SZINT-rang visszaadása sikertelen (${member.id}): ${err.message}`);
-      });
-      return;
-    }
-
-    const botMember = member.guild.members.me;
-    if (!botMember || !botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-      console.warn('Botnak nincs ManageRoles joga, nem tudom kiosztani a Felfüggesztett szerepet.');
-      return;
-    }
-
-    const role = await resolveSuspendedRole(member.guild);
-    if (!role) {
-      console.warn('Felfüggesztett szerep nem elérhető, kilép a korlátozás folyamata.');
-      return;
-    }
-
-    if (role.position >= botMember.roles.highest.position) {
-      console.warn('A Felfüggesztett szerep magasabban van, mint a bot szerepe; nem tudom kiosztani.');
-      return;
-    }
-
-    if (!member.roles.cache.has(role.id)) {
-      await member.roles.add(role, 'Felfüggesztett: túl friss Discord-fiók').catch((err) => {
-        console.warn(`Failed to assign suspended role to ${member.id}: ${err?.message ?? err}`);
-      });
-    }
-
-    scheduleSuspensionRelease(member, role, accountAgeMs);
-
-    try {
-      await member.send(
-        `Szia! A fiókod kevesebb mint ${ACCOUNT_MIN_AGE_DAYS} napos, ezért biztonsági okból ideiglenesen felfüggesztett szerepet kaptál. Ha szeretnéd feloldatni vagy úgy érzed, tévedés történt, írj egy adminnak vagy nyiss ticketet.`
-      );
-    } catch {
-      // DM kuldese sikertelen lehet - nem kritikus
-    }
-
-    try {
-      const logChannelId = QUARANTINE_LOG_CHANNEL_ID?.trim();
-      if (!logChannelId) {
-        return;
-      }
-      const logChannel = await client.channels.fetch(logChannelId).catch(() => null);
-      const createdTimestamp = member.user?.createdTimestamp ?? null;
-      const card = buildMemberLogMessage({
-        action: 'member_quarantine',
-        timestamp: new Date().toISOString(),
-        userId: member.id,
-        metadata: {
-          username: member.user?.username ?? null,
-          globalName: member.user?.globalName ?? null,
-          nickname: member.nickname ?? null,
-          avatarUrl: member.displayAvatarURL({ size: 128 }),
-          accountCreatedAt: createdTimestamp ? new Date(createdTimestamp).toISOString() : null,
-          roleId: role.id,
-          quarantineUntil: createdTimestamp ? new Date(createdTimestamp + ACCOUNT_MIN_AGE_MS).toISOString() : null,
-        },
-      });
-      if (card && logChannel?.isTextBased?.()) {
-        await logChannel.send(card);
-      }
-    } catch (err) {
-      console.warn('Felfüggesztés logolása sikertelen:', err.message);
-    }
+    await raidGuard.noteJoin(member).catch((err) => console.warn(`Raid-védelem hiba (belépő számolása): ${err.message}`));
+    await admitNewMember(member);
   } catch (err) {
     console.error('GuildMemberAdd suspension hiba:', err);
+  }
+});
+
+// Szabályzat-elfogadás (Membership Screening): az elfogadás után kapja meg az alaprangot a tag.
+client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
+  try {
+    if (!newMember?.guild || newMember.user?.bot || !isAllowedGuildId(newMember.guild.id)) return;
+    if (oldMember?.partial || oldMember?.pending !== true || newMember.pending !== false) return;
+    // A friss fiók a belépéskor már megkapta a Felfüggesztett rangot, azt az időzítő / sweep engedi el.
+    if (getAccountAgeMs(newMember) < ACCOUNT_MIN_AGE_MS) return;
+    await grantMemberAccess(newMember);
+  } catch (err) {
+    console.error('GuildMemberUpdate (szabályzat-elfogadás) hiba:', err);
   }
 });
 
@@ -3930,6 +4007,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
+      if (raidGuard.isRaidButton(interaction.customId)) {
+        await raidGuard.handleButton(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Raid-riasztás gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
       if (securityGuard.isGuardButton(interaction.customId)) {
         await securityGuard.handleButton(interaction).catch((error) => {
           if (!isIgnorableInteractionError(error)) {
