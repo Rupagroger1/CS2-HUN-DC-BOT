@@ -1,4 +1,4 @@
-// Az adatbázis-mentés ellenőrzése: ha ki van kapcsolva, hibázik, vagy régóta nem készült friss mentés, a moderátorok a
+// Az adatbázis-mentés ellenőrzése: ha ki van kapcsolva, hibázik, vagy régóta nem készült friss mentés, az adminisztrátorok a
 // biztonsági csatornában riasztást kapnak (ugyanarról a problémáról 12 óránként legfeljebb egyet). A mentés hallgatólagos
 // hibája eddig csak a konzolon látszott, ezért akár hetekig észrevétlen maradhatott.
 const { EmbedBuilder } = require('discord.js');

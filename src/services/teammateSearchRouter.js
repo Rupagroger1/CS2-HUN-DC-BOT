@@ -6,8 +6,8 @@
 //   - az üzenet azonnal törlődik;
 //   - rövid emlékeztető kártya jelenik meg a szobában a tag említésével, 15 mp után eltűnik (itt „csak ő látja” nem megoldható);
 //   - büntetés nincs: se szabályszegés-számláló, se timeout.
-// Az üzenet minden esetben törlődik, az emlékeztető viszont felhasználónként percenként egyszer megy ki. A moderátorokra
-// (admin szintek) nem vonatkozik.
+// Az üzenet minden esetben törlődik, az emlékeztető viszont felhasználónként percenként egyszer megy ki. Az adminisztrátorokra
+// (Próbaidős Admin és fölötte) nem vonatkozik.
 const { fallbackRoleRouting } = require('./lfgRouting');
 const { MODES } = require('./lfgModes');
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');

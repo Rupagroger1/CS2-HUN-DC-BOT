@@ -32,7 +32,7 @@ const FILTER_LABELS = {
 };
 
 function auditReason(interaction, text) {
-  return ui.clip(`${text} · moderátor: ${interaction.user.username}`, 500);
+  return ui.clip(`${text} · adminisztrátor: ${interaction.user.username}`, 500);
 }
 
 function targetChannel(interaction) {
@@ -44,7 +44,7 @@ const PERMISSION_LABELS = new Map([
   [PermissionFlagsBits.ManageChannels, 'Csatornák kezelése'],
 ]);
 
-// A moderátortól elég az "Üzenetek kezelése" (mindhárom staff-rangnak megvan, a többit az admin-szint dönti el);
+// Az adminisztrátortól elég az "Üzenetek kezelése" (mindhárom adminisztrátori rangnak megvan, a többit az admin-szint dönti el);
 // a módosítást a bot végzi, ezért neki kell a csatornához szükséges jog.
 function requireChannelPermission(interaction, channel, botPermission = PermissionFlagsBits.ManageMessages) {
   if (!channel.permissionsFor(interaction.member)?.has(PermissionFlagsBits.ManageMessages)) {
@@ -233,7 +233,7 @@ async function lock(interaction, res) {
 
   const guild = interaction.guild;
   // Akiknek a zárolás elveszi az írási jogot: @everyone és minden rang, amelyiknek itt kifejezetten
-  // engedélyezett az írás (a staff-rangok kivételével, ők külön engedélyt kapnak).
+  // engedélyezett az írás (az adminisztrátori rangok kivételével, ők külön engedélyt kapnak).
   const staffRoleIds = new Set([...ADMIN_ROLE_IDS].filter((id) => guild.roles.cache.has(id)));
   const silenced = [guild.id, ...channel.permissionOverwrites.cache
     .filter((overwrite) => overwrite.type === 0 && overwrite.id !== guild.id && !staffRoleIds.has(overwrite.id)
@@ -265,7 +265,7 @@ async function lock(interaction, res) {
     ...ui.card({
       color: ui.COLORS.sanction,
       title: '🔒 A csatorna ideiglenesen zárolva',
-      sections: [[reason ? `**Indok:** ${ui.plainText(reason, 300)}` : 'A moderátorok hamarosan újranyitják.']],
+      sections: [[reason ? `**Indok:** ${ui.plainText(reason, 300)}` : 'Az adminisztrátorok hamarosan újranyitják.']],
     }),
     flags: MessageFlags.IsComponentsV2,
   }).catch(() => null);
@@ -282,7 +282,7 @@ async function lock(interaction, res) {
       ui.line('Indok', ui.plainText(reason, 300) ?? 'nincs megadva'),
       ui.line('Írási jog elvéve', `@everyone${silenced.length > 1 ? ` + ${silenced.length - 1} rang` : ''}`),
     ]],
-    footer: 'A staff írhat tovább · a feloldás (/admin csatorna feloldás) minden jogot pontosan visszaállít · naplózva',
+    footer: 'Az adminisztrátorok írhatnak tovább · a feloldás (/admin csatorna feloldás) minden jogot pontosan visszaállít · naplózva',
   }));
 }
 

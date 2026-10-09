@@ -23,7 +23,7 @@ const { STAFF_LEVELS, resolveMemberStaffLevel } = require('../services/commandAc
 const { formatDuration } = require('./duration');
 const { clip, relative, fullDate } = require('./ui');
 
-// A moderátori lépések magja. A slash-alparancsok és a taginfó-panel gombjai is ezt hívják, így a jogosultság-
+// Az adminisztrátori lépések magja. A slash-alparancsok és a taginfó-panel gombjai is ezt hívják, így a jogosultság-
 // és rangsor-ellenőrzés, a tagnak küldött értesítés, az ügynyilvántartás és a naplózás mindenhol ugyanaz.
 
 const PERMISSION_LABELS = new Map([
@@ -53,7 +53,7 @@ function fail(message) {
   throw new ActionError(message);
 }
 
-// A naplóban a parancsot kiadó moderátor látszódjon végrehajtóként, ne a bot.
+// A naplóban a parancsot kiadó adminisztrátor látszódjon végrehajtóként, ne a bot.
 function noteModerator(client, targetId, moderatorId) {
   client?.logManager?.noteModeratorAction?.(targetId, moderatorId);
 }
@@ -121,7 +121,7 @@ function appealHint(client) {
   const channelId = client?.ticketManager?.panelChannelId;
   return channelId
     ? `Ha szerinted tévedés történt, nyiss ticketet itt: <#${channelId}>`
-    : 'Ha szerinted tévedés történt, keresd a moderátorokat ticketben.';
+    : 'Ha szerinted tévedés történt, keresd az adminisztrátorokat ticketben.';
 }
 
 async function sendDm(user, payload) {
@@ -173,7 +173,7 @@ async function applyDiscordTimeout(member, requestedMs, reason, { keepLonger = f
   return { changed: true, untilMs: updated?.communicationDisabledUntilTimestamp ?? now + durationMs };
 }
 
-// Önálló automatikus kitiltást (9. figyelmeztetés) csak admin vagy magasabb szintű moderátor válthat ki.
+// Önálló automatikus kitiltást (9. figyelmeztetés) csak admin vagy annál magasabb szintű adminisztrátor válthat ki.
 function canIssueAutomaticBan(actor) {
   return resolveMemberStaffLevel(actor) >= STAFF_LEVELS.ADMIN;
 }
@@ -226,7 +226,7 @@ async function issueWarn({ guild, actor, targetMember, reason, evidence = null }
       consequence.error = error.userFacing ? error.message : clip(error.message, 160);
     }
   } else if (policy?.actionType === 'ban' && !canIssueAutomaticBan(actor)) {
-    // Alacsonyabb szintű moderátor (Próbaidős Admin) figyelmeztetése nem tilthat ki önállóan: a legerősebb timeout
+    // Próbaidős Admin (vagy alacsonyabb szint) figyelmeztetése nem tilthat ki önállóan: a legerősebb timeout
     // marad, a kitiltást admin hagyja jóvá a biztonsági csatornában.
     const holdPolicy = getWarnPolicyForCount(Math.max(1, policy.minimumWarns - 1));
     const holdReason = `Automatikus timeout (${result.warnCount} aktív figyelmeztetés, a kitiltás jóváhagyásra vár): ${reason}`;

@@ -6,7 +6,7 @@
 // és az üzenet el sem megy, így törölni sem kell. A szűrő (teammateSearchRouter.js) tartalék marad arra, amit az AutoMod nem fog meg.
 //
 // Egy szabályt kezelünk (név alapján), a bot tartja rendben. A minták: a játékmódok nevei „@Név” alakban (kis- és nagybetűre és az
-// ékezetek hiányára/keverésére érzéketlenül), valamint az összes védett rang nyers említése (<@&azonosító>). A moderátor-szerepkörök
+// ékezetek hiányára/keverésére érzéketlenül), valamint az összes védett rang nyers említése (<@&azonosító>). Az adminisztrátori szerepkörök
 // mentesek (az Administrator / Szerver kezelése joggal bírókra az AutoMod amúgy sem vonatkozik). Az LFG_ROLE_MENTION_LOCK mód
 // követi a ping-zárat (lfgRoleLock.js): soft és lock: a szabály létrejön és frissül; unlock: a szabály törlődik; off: nem nyúl semmihez.
 const { AutoModerationActionType, AutoModerationRuleEventType, AutoModerationRuleTriggerType, PermissionFlagsBits } = require('discord.js');
@@ -100,7 +100,7 @@ function buildPatterns(names, roleIds = []) {
   return { patterns: kept.map((chunk) => chunk.pattern), dropped };
 }
 
-// A moderátor-szerepkörök (a bot saját jogosultsági szintjei), amelyek mentesek a szabály alól.
+// Az adminisztrátori szerepkörök (a bot saját jogosultsági szintjei), amelyek mentesek a szabály alól.
 function staffRoleIds(guild) {
   const sets = [
     commandAccess.STAFF_ROLE_IDS,

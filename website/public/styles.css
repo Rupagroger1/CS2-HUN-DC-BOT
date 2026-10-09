@@ -326,6 +326,49 @@ body::after {
   transform: scaleX(1);
 }
 
+/* Hét menüpont mellett keskenyebb asztali nézeten kisebb a rés, hogy a „Csatlakozom” gomb is elférjen. */
+@media (max-width: 1180px) {
+  .nav {
+    gap: 0;
+  }
+
+  .nav a {
+    padding: 10px 8px;
+    font-size: 15px;
+    letter-spacing: 0.09em;
+    white-space: nowrap;
+  }
+
+  .nav a::after {
+    left: 8px;
+    right: 8px;
+  }
+
+  .brand__name {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1060px) {
+  .nav a {
+    padding: 10px 6px;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+  }
+
+  .nav a::after {
+    left: 6px;
+    right: 6px;
+  }
+}
+
+/* Ennél keskenyebb nézeten a hét menüpont már nem fér el a márka és a gomb mellett: itt is a lábléc menüje marad. */
+@media (max-width: 960px) {
+  .nav {
+    display: none;
+  }
+}
+
 @keyframes bar-in {
   from {
     opacity: 0;

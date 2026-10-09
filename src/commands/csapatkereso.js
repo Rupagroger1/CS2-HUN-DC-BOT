@@ -29,7 +29,7 @@ function statsLine(bucket) {
   ].join(' · ');
 }
 
-// A csapatkereső moderátori parancsa: egyetlen parancs, a `művelet` választja ki, mit tegyen (panel, csatornák,
+// A csapatkereső adminisztrátori parancsa: egyetlen parancs, a `művelet` választja ki, mit tegyen (panel, csatornák,
 // hangszoba-kategória, állapotellenőrzés, statisztika, lezárás). A többi mező a műveletek kiegészítő adata.
 // A játékosoknak szóló parancs a /csapattárs. A jogosultság műveletenként állítható (access: `csapatkereso <művelet>`).
 const ACTION_CHOICES = [
@@ -46,7 +46,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('csapatkereso')
     .setNameLocalization('hu', 'csapatkereső')
-    .setDescription('Csapatkereső beállítások és statisztika (moderátoroknak).')
+    .setDescription('Csapatkereső beállítások és statisztika (adminisztrátoroknak).')
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addStringOption((option) => option
       .setName('muvelet')

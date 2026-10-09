@@ -15,9 +15,9 @@ const progressTools = require('../admin/progressTools');
 const giveawayTools = require('../admin/giveawayTools');
 const previewTools = require('../admin/previewTools');
 
-// A központi admin parancs. Minden válasz csak a parancsot kiadó moderátornak látszik (V2-kártya), a lépések
+// A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
-// útválasztás. A parancs alapból csak a "Tagok moderálása" joggal rendelkezőknek látszik (mindhárom staff-rang).
+// útválasztás. A parancs alapból csak a "Tagok moderálása" joggal rendelkezőknek látszik (mindhárom adminisztrátori rang).
 
 const HANDLERS = {
   ...moderation.handlers,
@@ -78,7 +78,7 @@ const SLOWMODE_CHOICES = [
 
 const data = new SlashCommandBuilder()
   .setName('admin')
-  .setDescription('Moderáció és szerverkezelés (csak a staff látja).')
+  .setDescription('Moderáció és szerverkezelés (csak az adminisztrátorok látják).')
   .setDMPermission(false)
   .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
   // --- Moderáció ---
@@ -165,11 +165,11 @@ const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub
     .setName('taginfo')
     .setNameLocalization('hu', 'taginfó')
-    .setDescription('Moderátori panel egy tagról: adatok, előzmények, gyorsgombok.')
+    .setDescription('Adminisztrátori panel egy tagról: adatok, előzmények, gyorsgombok.')
     .addUserOption(userOption('A vizsgált tag (kilépett vagy kitiltott felhasználó is lehet).')))
   .addSubcommand((sub) => sub
     .setName('jegyzet')
-    .setDescription('Belső moderátori jegyzet egy tagról (a tag nem látja).')
+    .setDescription('Belső adminisztrátori jegyzet egy tagról (a tag nem látja).')
     .addUserOption(userOption('Kiről szól a jegyzet?'))
     .addStringOption((option) => option
       .setName('szoveg')
@@ -286,7 +286,7 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('zarolas')
       .setNameLocalization('hu', 'zárolás')
-      .setDescription('Csatorna zárolása: a tagok nem írhatnak, a staff igen. Feloldáskor minden jog visszaáll.')
+      .setDescription('Csatorna zárolása: a tagok nem írhatnak, az adminisztrátorok igen. Feloldáskor minden jog visszaáll.')
       .addChannelOption((option) => option
         .setName('csatorna')
         .setDescription('Melyik csatornát? (alapból ezt)')
@@ -378,7 +378,7 @@ async function execute(interaction) {
   const handler = HANDLERS[key];
   const res = ui.createResponder(interaction);
   const denial = resolveMemberStaffLevel(interaction.member) === STAFF_LEVELS.NONE
-    ? 'Ez a parancs csak a staff számára érhető el.'
+    ? 'Ez a parancs csak adminisztrátorok számára érhető el.'
     : access.denialText(interaction.member, key);
   if (denial) {
     await res.show(ui.errorCard(denial, '⛔ Nincs jogosultságod'));
@@ -423,7 +423,7 @@ function isAdminComponent(customId) {
 async function handleComponent(interaction) {
   if (!interaction.inGuild() || !interaction.guild) return;
   if (resolveMemberStaffLevel(interaction.member) === STAFF_LEVELS.NONE) {
-    await interaction.reply({ ...ui.errorCard('Ez csak a staff számára érhető el.', '⛔ Nincs jogosultságod'), flags: ui.V2_EPHEMERAL }).catch(() => {});
+    await interaction.reply({ ...ui.errorCard('Ez csak adminisztrátorok számára érhető el.', '⛔ Nincs jogosultságod'), flags: ui.V2_EPHEMERAL }).catch(() => {});
     return;
   }
   const kind = interaction.customId.split(':')[1];
@@ -449,7 +449,7 @@ module.exports = {
   autocomplete,
   isAdminComponent,
   handleComponent,
-  // Az /admin maga intézi a válaszok láthatóságát (mind csak a moderátornak szól), ezért a közös
+  // Az /admin maga intézi a válaszok láthatóságát (mind csak az adminisztrátornak szól), ezért a közös
   // "hibaüzenet legyen privát" átirányítás itt nem kell.
   disablePrivateErrorTransport: true,
   timeoutMs: DEFAULT_TIMEOUT_MS,

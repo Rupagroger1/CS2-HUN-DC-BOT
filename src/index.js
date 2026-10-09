@@ -2848,7 +2848,7 @@ const raidGuard = new RaidGuard(client, {
   approvedRoleIds: APPROVED_ROLE_IDS,
   onReleased: (member) => restoreMemberLevelRole(member),
 });
-// Anti-nuke: tömeges törlés / kitiltás, idegen bot, admin-jog kiosztás észlelése az auditnaplóból, szokatlan moderátori aktivitás,
+// Anti-nuke: tömeges törlés / kitiltás, idegen bot, admin-jog kiosztás észlelése az auditnaplóból, szokatlan adminisztrátori aktivitás,
 // és a 9. figyelmeztetés utáni kitiltás jóváhagyása (az /admin warn hívja a client.nukeGuard-on keresztül).
 const nukeGuard = new NukeGuard(client, {
   guildId: process.env.GUILD_ID ?? null,
@@ -2864,7 +2864,7 @@ const backupHealth = new BackupHealthMonitor({
   alertChannelId: securityGuard.alertChannelId,
 });
 moderationEvents.on('case', (event) => {
-  nukeGuard.noteModerationCase(event).catch((error) => console.warn(`Anti-nuke (moderátori aktivitás) hiba: ${error.message}`));
+  nukeGuard.noteModerationCase(event).catch((error) => console.warn(`Anti-nuke (adminisztrátori aktivitás) hiba: ${error.message}`));
 });
 const crateService = new CrateService({
   configPath: CRATE_CONFIG_PATH,
@@ -3891,7 +3891,7 @@ async function grantMemberAccess(member) {
 }
 
 // Új tag rangjai: friss fiók → Felfüggesztett; szabályzat-elfogadásra (Membership Screening) váró tag → az elfogadás után
-// (GuildMemberUpdate); raid-módban → fogva tartás; különben az alaprang. A karantén hibáját a moderátorok is látják.
+// (GuildMemberUpdate); raid-módban → fogva tartás; különben az alaprang. A karantén hibáját az adminisztrátorok is látják.
 async function admitNewMember(member) {
   const accountAgeMs = getAccountAgeMs(member);
   const isTooNew = accountAgeMs < ACCOUNT_MIN_AGE_MS;

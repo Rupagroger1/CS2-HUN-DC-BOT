@@ -277,7 +277,7 @@ async function releaseSuspension(interaction, res) {
   if (!canBotManageRole(interaction.guild, role)) actions.fail('A bot nem tudja kezelni a Felfüggesztett rangot (rangsor).');
   if (!member.roles.cache.has(role.id)) actions.fail('Ez a tag nincs felfüggesztve.');
 
-  await member.roles.remove(role, `Felfüggesztés kézi feloldása · moderátor: ${interaction.user.username}`);
+  await member.roles.remove(role, `Felfüggesztés kézi feloldása · adminisztrátor: ${interaction.user.username}`);
   const assigned = await assignApprovedRoles(member, {
     reason: 'Alaprangok a felfüggesztés kézi feloldása után',
     logger: (message) => console.warn(message),
