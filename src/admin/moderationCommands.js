@@ -252,7 +252,7 @@ async function note(interaction, res) {
     title: '📝 Jegyzet mentve',
     subject: ui.subjectOf(user, interaction.guild.members.cache.get(user.id)),
     sections: [[reasonQuote(text)]],
-    footer: `Ügy #${saved?.id ?? '?'} · csak a moderátorok látják · naplózva`,
+    footer: `Ügy #${saved?.id ?? '?'} · csak az adminisztrátorok látják · naplózva`,
     rows: [panelButton(user.id)],
   }));
 }

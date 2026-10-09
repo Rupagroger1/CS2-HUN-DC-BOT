@@ -1,9 +1,9 @@
 // Ticketrendszer.
 // - Panel a ticketnyitó csatornában: V2 panel fejlécképpel, kategóriánként egy sor „Megnyitás” gombbal.
 //   A bot tartja karban (indításkor és 6 óránként): ha a tartalma változik vagy eltűnik, újat küld, a régit törli.
-// - Nyitás: kategóriánként rövid űrlap, utána privát csatorna (a nyitó + a staff), benne a nyitókártya az
+// - Nyitás: kategóriánként rövid űrlap, utána privát csatorna (a nyitó + az adminisztrátorok), benne a nyitókártya az
 //   űrlap válaszaival, „Lezárás” és „Átveszem” gombbal.
-// - Lezárás megerősítéssel (a staff indokot is adhat): a csatorna lezárul, pár másodperc múlva törlődik, a
+// - Lezárás megerősítéssel (az adminisztrátor indokot is adhat): a csatorna lezárul, pár másodperc múlva törlődik, a
 //   napló-csatornába összegző és a teljes átirat kerül.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -46,7 +46,7 @@ const DEFAULT_CATEGORIES = [
     emoji: '❔',
     accent: 0x3b82f6,
     description: 'Segítség, információ vagy technikai gond a szerverrel kapcsolatban.',
-    hint: 'Ha képernyőkép segít, küldd el ide. A staff ebben a csatornában válaszol.',
+    hint: 'Ha képernyőkép segít, küldd el ide. Az adminisztrátorok ebben a csatornában válaszolnak.',
     formFields: [
       {
         key: 'topic',
@@ -150,8 +150,8 @@ const DEFAULT_PANEL_CHANNEL_ID = '1420889443518251068';
 const PANEL_ACCENT = 0x3d8bfd;
 const PANEL_VERSION = 1;
 const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const PANEL_INTRO = 'Kérdésed van, jelentenél valakit, vagy együttműködést ajánlanál? Válaszd ki a témát, töltsd ki a rövid űrlapot, és nyílik egy privát csatorna, amelyet csak te és a staff láttok.';
-const PANEL_FOOTER = 'Egy ügyre egy ticketet nyiss · Egyszerre egy nyitott ticketed lehet · A válaszidő a staff elérhetőségétől függ';
+const PANEL_INTRO = 'Kérdésed van, jelentenél valakit, vagy együttműködést ajánlanál? Válaszd ki a témát, töltsd ki a rövid űrlapot, és nyílik egy privát csatorna, amelyet csak te és az adminisztrátorok láttok.';
+const PANEL_FOOTER = 'Egy ügyre egy ticketet nyiss · Egyszerre egy nyitott ticketed lehet · A válaszidő az adminisztrátorok elérhetőségétől függ';
 // Előre renderelt fejléckép (scripts/render-banner.js ticket).
 const BANNER_PATH = path.join(__dirname, '..', 'assets', 'ticket-banner.png');
 const CLOSED_ACCENT = 0x64748b;
@@ -642,7 +642,7 @@ class TicketManager {
   async handleClaim(interaction) {
     if (!interaction.guild) return;
     if (!this.isStaff(interaction)) {
-      await interaction.reply({ content: 'A ticketet csak a staff veheti át.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: 'A ticketet csak adminisztrátor veheti át.', flags: MessageFlags.Ephemeral });
       return;
     }
     const { guild, channelId, user } = interaction;
@@ -676,7 +676,7 @@ class TicketManager {
     const ticket = await getTicketByChannel(guild.id, interaction.channelId);
     const isOwner = ticket?.user_id === interaction.user.id;
     if (!isOwner && !this.isStaff(interaction)) {
-      await interaction.reply({ content: 'Ezt a ticketet csak a nyitója vagy a staff zárhatja le.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: 'Ezt a ticketet csak a nyitója vagy egy adminisztrátor zárhatja le.', flags: MessageFlags.Ephemeral });
       return;
     }
     if (ticket && ticket.status !== 'open') {
@@ -684,7 +684,7 @@ class TicketManager {
       return;
     }
     await interaction.reply({
-      content: 'Biztosan lezárod a ticketet? A csatorna pár másodperc múlva törlődik, a beszélgetés átirata a staffhoz kerül.',
+      content: 'Biztosan lezárod a ticketet? A csatorna pár másodperc múlva törlődik, a beszélgetés átirata az adminisztrátorokhoz kerül.',
       components: [new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(CLOSE_CONFIRM_ID).setStyle(ButtonStyle.Danger).setLabel('Lezárás'),
         new ButtonBuilder().setCustomId(CLOSE_CANCEL_ID).setStyle(ButtonStyle.Secondary).setLabel('Mégse'),
@@ -693,7 +693,7 @@ class TicketManager {
     });
   }
 
-  // A staff indokot is adhat (a naplóba kerül); a nyitó egy kattintással zár.
+  // Az adminisztrátor indokot is adhat (a naplóba kerül); a nyitó egy kattintással zár.
   async handleCloseConfirm(interaction) {
     if (this.isStaff(interaction)) {
       await interaction.showModal(new ModalBuilder()
@@ -830,7 +830,7 @@ class TicketManager {
     }
     if (openedAt) container.addTextDisplayComponents(text(`-# <t:${openedAt}:f>`));
 
-    // A staff-rangok pingje a kártya fölött (V2 üzenetben nincs külön szövegmező).
+    // Az adminisztrátori rangok pingje a kártya fölött (V2 üzenetben nincs külön szövegmező).
     const components = [];
     if (this.supportRoleIds.size) {
       components.push(text([...this.supportRoleIds].map((id) => `<@&${id}>`).join(' ')));

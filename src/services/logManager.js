@@ -90,8 +90,8 @@ class LogManager {
     return value;
   }
 
-  // Moderátor kérésére a bot hajt végre valamit (pl. /admin kirúgás, riasztás gombja): az audit log a botot
-  // mutatja végrehajtónak, a naplóban viszont a moderátornak kell látszania.
+  // Adminisztrátor kérésére a bot hajt végre valamit (pl. /admin kirúgás, riasztás gombja): az audit log a botot
+  // mutatja végrehajtónak, a naplóban viszont az adminisztrátornak kell látszania.
   noteModeratorAction(targetId, moderatorId) {
     const now = Date.now();
     for (const [id, value] of this.moderatorActions) {
@@ -107,7 +107,7 @@ class LogManager {
     return value && Date.now() - value.at <= MODERATOR_ACTION_TTL_MS ? value.moderatorId : null;
   }
 
-  // Ha a bot hajtotta végre: a kérő moderátor, különben "automatikus" jelölés.
+  // Ha a bot hajtotta végre: a kérő adminisztrátor, különben "automatikus" jelölés.
   attributeExecutor(executorId, targetId) {
     const botId = this.client?.user?.id ?? null;
     if (!executorId || executorId !== botId) {

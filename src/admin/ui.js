@@ -15,7 +15,7 @@ const { buildHeader, defaultAvatarUrl, formatNumber, plainText, stamp, userLink 
 const { isDatabaseUnavailableError } = require('../database');
 
 // Az /admin válaszai ugyanabban a kártyastílusban készülnek, mint a #log bejegyzései (Components V2), és
-// mindig csak a parancsot kiadó moderátor látja őket. A moderátori lépések a naplóba külön is bekerülnek.
+// mindig csak a parancsot kiadó adminisztrátor látja őket. Az adminisztrátori lépések a naplóba külön is bekerülnek.
 
 const COLORS = {
   success: 0x22c55e,
@@ -89,7 +89,7 @@ function loadingCard(text = 'Folyamatban…') {
   return card({ color: COLORS.pending, title: `⏳ ${text}` });
 }
 
-// Egységes válaszküldés: az első válasz V2 + csak a moderátornak látható, utána ugyanazt az üzenetet szerkeszti.
+// Egységes válaszküldés: az első válasz V2 + csak az adminisztrátornak látható, utána ugyanazt az üzenetet szerkeszti.
 // (A deferReply helyett egy "folyamatban" kártya megy ki elsőként, így a V2 jelző már az első pillanattól megvan.)
 function createResponder(interaction) {
   return {

@@ -225,7 +225,7 @@ class LfgManager {
     this.ranks = options.rankDirectory ?? new LfgRankDirectory(client);
     this.sweepIntervalMs = options.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
     this.verifyFaceit = options.verifyFaceit ?? defaultVerifyFaceit;
-    // A moderátori riasztás csatornája (pl. ha a privát hangszoba nem hozható létre): a hívó adja meg.
+    // Az adminisztrátori riasztás csatornája (pl. ha a privát hangszoba nem hozható létre): a hívó adja meg.
     this.getAlertChannelId = options.getAlertChannelId ?? (() => null);
     this.lastRoomAlertAt = 0;
     this.sweepTimer = null;
@@ -1221,7 +1221,7 @@ class LfgManager {
     if (becameFull) {
       await this.answer(interaction, post, room
         ? `🎉 Megvan a csapat! A privát hangszoba: <#${room.id}>${rankNote}`
-        : `🎉 Megvan a csapat! (A privát hangszobát most nem sikerült létrehozni, a moderátorok értesítve vannak. Addig egyeztessetek privátban.)${rankNote}`);
+        : `🎉 Megvan a csapat! (A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. Addig egyeztessetek privátban.)${rankNote}`);
       await this.announceFull(interaction, post, room);
       return;
     }
@@ -1282,7 +1282,7 @@ class LfgManager {
     if (!sent) await channel?.send(payload).catch(() => {});
   }
 
-  // --- Kezelés (kereső / moderátor) ---
+  // --- Kezelés (kereső / adminisztrátor) ---
 
   isStaff(interaction) {
     const permissions = interaction.memberPermissions;
@@ -1298,7 +1298,7 @@ class LfgManager {
     const outcome = await this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy moderátor) zárhatja le.', post };
+      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) zárhatja le.', post };
       // Jelentkezőkkel már nem lezárunk egyetlen kattintásra (elütés ellen).
       if (!confirmed && joinerCount(post) > 0) return { confirm: true, post };
       const byOwner = post.ownerId === interaction.user.id;
@@ -1328,7 +1328,7 @@ class LfgManager {
       return;
     }
     if (!this.canManage(interaction, post)) {
-      await interaction.reply(ephemeral('A keresést csak a kereső (vagy egy moderátor) kezelheti.'));
+      await interaction.reply(ephemeral('A keresést csak a kereső (vagy egy adminisztrátor) kezelheti.'));
       return;
     }
     await interaction.reply({ ...this.buildManagePayload(post), flags: MessageFlags.Ephemeral });
@@ -1380,7 +1380,7 @@ class LfgManager {
       return;
     }
     if (!this.canManage(interaction, post)) {
-      await interaction.reply(ephemeral('A keresést csak a kereső (vagy egy moderátor) szerkesztheti.'));
+      await interaction.reply(ephemeral('A keresést csak a kereső (vagy egy adminisztrátor) szerkesztheti.'));
       return;
     }
 
@@ -1436,7 +1436,7 @@ class LfgManager {
     const outcome = await this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.' };
-      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy moderátor) szerkesztheti.' };
+      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) szerkesztheti.' };
 
       const wantedRaw = post.teamSize - 1 > 1 ? Number(this.readSelect(interaction, 'wanted')[0]) : post.wanted;
       if (Number.isInteger(wantedRaw)) post.wanted = Math.max(1, Math.min(post.teamSize - 1, wantedRaw));
@@ -1481,7 +1481,7 @@ class LfgManager {
     const outcome = await this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy moderátor) hosszabbíthatja.', post };
+      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) hosszabbíthatja.', post };
       const limit = post.createdAt + MAX_LIFETIME_MS;
       if (post.expiresAt >= limit) return { error: `Ennél tovább nem hosszabbítható (legfeljebb ${MAX_LIFETIME_MS / HOUR_MS} óra).`, post };
       post.expiresAt = Math.min(Math.max(post.expiresAt, Date.now()) + EXTEND_STEP_MS, limit);
@@ -1496,13 +1496,13 @@ class LfgManager {
     );
   }
 
-  // A kereső (vagy moderátor) eltávolít egy jelentkezőt; az illető ugyanerre a keresésre nem jelentkezhet újra.
+  // A kereső (vagy adminisztrátor) eltávolít egy jelentkezőt; az illető ugyanerre a keresésre nem jelentkezhet újra.
   async kick(interaction, postId, memberId) {
     await interaction.deferUpdate().catch(() => {});
     const outcome = await this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (!this.canManage(interaction, post)) return { error: 'Jelentkezőt csak a kereső (vagy egy moderátor) távolíthat el.', post };
+      if (!this.canManage(interaction, post)) return { error: 'Jelentkezőt csak a kereső (vagy egy adminisztrátor) távolíthat el.', post };
       if (memberId === post.ownerId || !post.members.some((member) => member.id === memberId)) {
         return { error: 'Ez a tag nincs a jelentkezők között.', post };
       }
@@ -1530,7 +1530,7 @@ class LfgManager {
     const outcome = await this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (!this.canManage(interaction, post)) return { error: 'Újra értesíteni csak a kereső (vagy egy moderátor) tud.', post };
+      if (!this.canManage(interaction, post)) return { error: 'Újra értesíteni csak a kereső (vagy egy adminisztrátor) tud.', post };
       const now = Date.now();
       const sinceLast = now - Number(post.meta.lastBumpAt ?? 0);
       if (post.meta.lastBumpAt && sinceLast < BUMP_COOLDOWN_MS) {
@@ -1587,7 +1587,7 @@ class LfgManager {
     const outcome = await this.withPostLock(postId, async () => {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || !isActive(post)) return { error: 'Ez a keresés már lezárult.', post };
-      if (!this.canManage(interaction, post)) return { error: 'A hangszobát csak a kereső (vagy egy moderátor) nyithatja.', post };
+      if (!this.canManage(interaction, post)) return { error: 'A hangszobát csak a kereső (vagy egy adminisztrátor) nyithatja.', post };
       const existing = roomUrlFor(post);
       if (existing) return { post, url: existing, existed: true };
       const room = await this.ensureRoom(post, interaction.guild);
@@ -1668,7 +1668,7 @@ class LfgManager {
       reason: `Csapattárs-kereső #${post.id}`,
     };
     // A szoba csak privátként nyílhat: ha a jogosultságokkal nem hozható létre, NEM hozunk nyilvános tartalék-szobát (a tagok
-    // privátot várnak, egy bárki által beléphető szoba idegeneket engedne a csapat beszélgetésébe). A moderátorok értesülnek.
+    // privátot várnak, egy bárki által beléphető szoba idegeneket engedne a csapat beszélgetésébe). Az adminisztrátorok értesülnek.
     let room;
     try {
       room = await guild.channels.create({ ...baseOptions, permissionOverwrites: this.roomPermissions(post, guild) });
@@ -1699,7 +1699,7 @@ class LfgManager {
     return Array.isArray(deny) && deny.includes(PermissionFlagsBits.Connect);
   }
 
-  // A privát hangszoba nem nyílt meg: konzol + riasztás a moderátoroknak (15 percenként egyszer), hogy a hiba ne maradjon észrevétlen.
+  // A privát hangszoba nem nyílt meg: konzol + riasztás az adminisztrátoroknak (15 percenként egyszer), hogy a hiba ne maradjon észrevétlen.
   async reportRoomFailure(post, detail) {
     logError(`hangszoba létrehozása sikertelen (#${post.id})`, new Error(detail));
     const now = Date.now();
@@ -2138,7 +2138,7 @@ class LfgManager {
     return { total: finish(total), byMode: Object.fromEntries(Object.entries(byMode).map(([key, bucket]) => [key, finish(bucket)])) };
   }
 
-  // Moderátor: egy keresés lezárása azonosító alapján.
+  // Adminisztrátor: egy keresés lezárása azonosító alapján.
   async staffClose(guildId, postId, staffUserId) {
     return this.withPostLock(postId, async () => {
       const post = await this.getPost(postId);
@@ -2149,7 +2149,7 @@ class LfgManager {
     });
   }
 
-  // Moderátor: a csapatkereső állapota (beállítások, rangok, jogosultságok): hibakereséshez.
+  // Adminisztrátor: a csapatkereső állapota (beállítások, rangok, jogosultságok): hibakereséshez.
   async healthReport(guild) {
     const lines = [];
     const problems = [];

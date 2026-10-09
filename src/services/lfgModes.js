@@ -14,7 +14,7 @@ const STATUS = Object.freeze({
 
 const CLOSE_REASONS = {
   owner: 'A kereső lezárta a keresést.',
-  staff: 'Moderátor lezárta a keresést.',
+  staff: 'Adminisztrátor lezárta a keresést.',
   expired: 'A keresés lejárt.',
   replaced: 'A kereső új keresést indított.',
   owner_left: 'A kereső elhagyta a szervert.',

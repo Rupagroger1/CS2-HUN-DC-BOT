@@ -159,7 +159,7 @@ async function peekNextTicketNumber(guildId) {
   return getNextTicketNumber(db, guildId);
 }
 
-// Egy staff-tag átveszi a nyitott ticketet; ha már más átvette, nem írja felül.
+// Egy adminisztrátor átveszi a nyitott ticketet; ha már más átvette, nem írja felül.
 async function claimTicketRecord({ guildId, channelId, userId }) {
   const db = await getDb();
   const now = Date.now();

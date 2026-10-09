@@ -38,7 +38,7 @@ function subjectOf(entry) {
   };
 }
 
-// A bot által végrehajtott, de moderátor által kért műveletnél a moderátor neve áll itt (memberLogEvents).
+// A bot által végrehajtott, de adminisztrátor által kért műveletnél az adminisztrátor neve áll itt (memberLogEvents).
 function describeExecutor(entry) {
   const meta = entry.metadata ?? {};
   if (meta.automated) return '🤖 automatikus (bot)';

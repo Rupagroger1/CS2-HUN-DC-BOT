@@ -1,7 +1,7 @@
 const { EventEmitter } = require('events');
 const { initDatabase } = require('../database');
 
-// Minden létrehozott moderációs ügyről értesít ('case'): a biztonsági őr ebből ismeri fel a szokatlan moderátori aktivitást.
+// Minden létrehozott moderációs ügyről értesít ('case'): a biztonsági őr ebből ismeri fel a szokatlan adminisztrátori aktivitást.
 const moderationEvents = new EventEmitter();
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -96,7 +96,7 @@ const CHANNEL_TYPE_LABELS = {
 const ADMIN_SUBCOMMAND_TITLES = {
   warn: '⚠️ Figyelmeztetés',
   'warn-torles': '♻️ Figyelmeztetés törölve',
-  jegyzet: '📝 Moderátori jegyzet',
+  jegyzet: '📝 Adminisztrátori jegyzet',
   kredit: '💰 Kredit módosítva',
   'xp hozzaadas': '✨ XP hozzáadva',
   'xp elvetel': '➖ XP elvéve',
@@ -563,7 +563,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Indok', plainText(entry.reason) ?? 'nincs megadva'),
         line('Bizonyíték', plainText(meta.evidence, 200)),
         line('Aktív figyelmeztetések', [formatNumber(meta.activeWarnCount ?? 0), expiresAt ? `ez lejár ${stamp(expiresAt, 'R')}` : null].filter(Boolean).join(' · ')),
@@ -577,7 +577,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Indok', plainText(entry.reason)),
         line('Ügy', meta.warnCaseId ? `#${meta.warnCaseId}` : null),
         line('Maradt aktív', formatNumber(meta.remainingWarnCount ?? 0)),
@@ -589,7 +589,7 @@ function adminCard(entry, context) {
       color: COLORS.general,
       title,
       subject,
-      details: [line('Moderátor', moderator), quote(entry.reason, 900)],
+      details: [line('Adminisztrátor', moderator), quote(entry.reason, 900)],
     };
   }
   if (subcommand === 'kredit') {
@@ -598,7 +598,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Művelet', [plainText(meta.operation), meta.amount !== undefined ? `${formatNumber(meta.amount)} kredit` : null].filter(Boolean).join(' · ')),
         line('Egyenleg', changeText(meta.balanceBefore, meta.balanceAfter)),
         line('Indok', plainText(entry.reason)),
@@ -612,7 +612,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Típus', [XP_TYPE_LABELS[meta.xpType] ?? null, meta.amount ? `${formatNumber(meta.amount)} XP` : null].filter(Boolean).join(' · ')),
         ...types.map((type) => line(type === 'voice' ? 'Hang-XP' : 'Chat-XP', type === 'voice'
           ? changeText(meta.voiceXpBefore, meta.voiceXpAfter)
@@ -623,13 +623,13 @@ function adminCard(entry, context) {
     };
   }
   if (subcommand === 'felfuggesztes-felold') {
-    return { color: COLORS.lifted, title, subject, details: [line('Moderátor', moderator)] };
+    return { color: COLORS.lifted, title, subject, details: [line('Adminisztrátor', moderator)] };
   }
   return {
     color: COLORS.general,
     title,
     subject,
-    details: [line('Moderátor', moderator), line('Indok', plainText(entry.reason)), ...describeExtra(meta, ['command', 'subcommand', 'userTag', 'moderatorTag', 'username', 'avatarUrl'])],
+    details: [line('Adminisztrátor', moderator), line('Indok', plainText(entry.reason)), ...describeExtra(meta, ['command', 'subcommand', 'userTag', 'moderatorTag', 'username', 'avatarUrl'])],
   };
 }
 

@@ -5,7 +5,7 @@ const samples = require('../services/esportsNewsSamples.json');
 const actions = require('./actions');
 const ui = require('./ui');
 
-// /admin teszt …: a hírszolgáltatások és a heti összesítő előnézete. Alapból csak a moderátor látja,
+// /admin teszt …: a hírszolgáltatások és a heti összesítő előnézete. Alapból csak az adminisztrátor látja,
 // a "csatorna" opcióval kiküldhető (ping és közzététel nélkül), a CS2-hírnél az "éles" a hírcsatornába küld.
 
 const CS2_LIST_LIMIT = 10;
