@@ -2719,7 +2719,10 @@ const ticketManager = new TicketManager(client, {
   maxOpenTicketsPerUser: resolvedMaxOpenTickets,
 });
 client.ticketManager = ticketManager;
-const lfgManager = new LfgManager(client, { guildId: process.env.GUILD_ID ?? null });
+const lfgManager = new LfgManager(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  getAlertChannelId: () => securityGuard.alertChannelId,
+});
 client.lfgManager = lfgManager;
 const logManager = new LogManager(client, {
   guildId: process.env.GUILD_ID ?? null,

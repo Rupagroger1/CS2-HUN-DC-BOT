@@ -46,8 +46,10 @@ módosítanak, a csapatkereső is követi (10 percen belül).
   egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
   értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
-* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a valódi szint és ELO látszik a
-  hirdetésen (✅ Ellenőrzött), és az felülírja a megadottat.
+* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a hirdetésen „🔗 Steam-fiók szerint:
+  Faceit X. szint · ELO (nem igazolt)” sor látszik. A Steam-összekötés önbevallás (a bot nem tudja ellenőrizni, kié a fiók), ezért
+  ez csak tájékoztató adat: nem „ellenőrzött”, és nem írja felül a megadott rangot. Ugyanazt a Steam-fiókot egyszerre csak egy
+  Discord-fiók kötheti össze.
 
 ### Rangok pingelése: csak a `/csapattárs` paranccsal
 A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsávok szerepköreit csak a `/csapattárs` hirdetése pingeli,
@@ -87,6 +89,8 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
 * Betelés után **privát hangszoba** `Csapat · <kereső>` néven nyílik (csak a csapattagoknak belépős, a hirdetés csatornájának
   kategóriájában, a csapat létszámának megfelelő limittel); a kereső korábban is nyithat (Kezelés, 🔊); a később csatlakozók
   automatikusan engedélyt kapnak.
+* Ha a privát szoba nem hozható létre (pl. hiányzó bot-jog), a bot **nem** nyit nyilvános szobát: a csapat értesítést kap, a moderátorok
+  riasztást, a kereső pedig a Kezelés → Hangszoba nyitása gombbal újra próbálhatja.
 * **A hangszoba élettartama** (a bot percenként ellenőriz):
   * Ha még **senki nem lépett be**, a szoba **15 percig** vár. Időpontra szerveződött csapatnál az **időpont után** számít a
     15 perc (legfeljebb 12 órával a szoba létrehozása után). Utána a szoba törlődik, a hirdetésről eltűnik a hivatkozás.
@@ -124,3 +128,8 @@ A jogosultság műveletenként állítható (`csapatkereso panel`, `csapatkereso
 * A beállítások (csatornák, hangszoba-kategória) az `app_state`-ben vannak (`lfg_config:<szerver>`).
 * A bot csak akkor működik hibátlanul, ha írhat a keresési csatornákba, hozhat létre csatornát és (privát szobához) kezelhet
   szerepköröket, a rangok pedig említhetők, vagy a botnak van „Mindenki és minden rang említése” joga. Ezt az `állapot` ellenőrzi.
+
+## A `/stat` és a Steam-összekötés adatvédelme
+* A mentett Steam-fiókot (`/stat steam:… mentés:Igen`) mások **alapból nem kérhetik le**. A tag a `/stat megosztás:Igen` paranccsal
+  engedélyezheti, hogy `/stat felhasználó:@tag` működjön rá (ilyenkor a Steam-profilja és az azonosítója látszik); `megosztás:Nem` visszavonja.
+* A mentés törlése (`/stat törlés:Igen`) a megosztást is kikapcsolja.
