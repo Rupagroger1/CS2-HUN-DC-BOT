@@ -5,7 +5,7 @@ törölnek). A szabályokat a `scripts/automod-baseline.js` tartja egy helyen: s
 (előtte mentést készít), visszaellenőrzi, és újrafuttatva nem módosít semmit. A Discord Szerverbeállítások → Biztonsági beállítás oldalán is
 látszanak és kezelhetők, de a kézi módosítást a következő `--apply` felülírja (a kézzel hozzáadott **mentes csatornákat és rangokat** megtartja).
 
-Az AutoMod **nem hat** az Administrator / Szerver kezelése joggal bírókra (Tulajdonos) és a botokra. A moderátor-szerepkörök (FőAdmin, Admin,
+Az AutoMod **nem hat** az Administrator / Szerver kezelése joggal bírókra (Tulajdonos) és a botokra. Az adminisztrátori szerepkörök (FőAdmin, Admin,
 Próbaidős Admin) minden szabály alól **mentesek**. Ezért az AutoMod működését csak sima tagfiókkal lehet kipróbálni.
 
 | Szabály | Mit csinál | Akció |
@@ -42,6 +42,6 @@ szárazfutás és `--apply`. A korlátokat (kulcsszavanként 60 karakter, regexe
 legfeljebb 6 kulcsszó-szabály) a szkript futás előtt ellenőrzi.
 
 ## Amit az AutoMod nem tud, ezért a Discord beállításaiban érdemes rendben tartani
-* **Ellenőrzési szint** (jelenleg: közepes) és **kötelező kétlépcsős azonosítás a moderátoroknak** (be van kapcsolva).
+* **Ellenőrzési szint** (jelenleg: közepes) és **kötelező kétlépcsős azonosítás az adminisztrátoroknak** (be van kapcsolva).
 * **Biztonsági riasztás-csatorna** (be van állítva: config szoba).
 * Vészhelyzetben a Discord **„Incidens-műveletek”** (meghívók / privát üzenetek ideiglenes szüneteltetése) a Biztonsági beállítás oldalon érhető el.

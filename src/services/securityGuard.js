@@ -3,12 +3,12 @@
 // 1. Médiazár: a frissen belépett tagok (alapból az első 24 órában, a SZINT 5 alattiak) nem küldhetnek képet, GIF-et,
 //    fájlt vagy linket. A bot törli, és egy magától eltűnő üzenetben elmondja, mikortól lehet.
 // 2. Feltört fiók: ha valaki ugyanazt az üzenetet rövid időn belül több csatornába is elküldi, a bot mindet törli,
-//    némítja a fiókot, és riasztja a moderátorokat.
+//    némítja a fiókot, és riasztja az adminisztrátorokat.
 // 3. Adathalász-linkek: két frissülő nyilvános lista, és a Steam-, Discord- és FACEIT-utánzó címek felismerése.
 // 4. A régi kulcsszavas/linkes szűrő (index.js) döntései is naplózódnak; aki ismétel, rövid némítást kap.
 // 5. MI-képellenőrzés (csak ha van ANTHROPIC_API_KEY): az új tagok képeit és GIF-jeit a Claude osztályozza.
 //
-// A komoly esetekről riasztás megy a moderátori csatornába, Némítás feloldása / Kirúgás / Kitiltás gombokkal; az
+// A komoly esetekről riasztás megy az adminisztrátori csatornába, Némítás feloldása / Kirúgás / Kitiltás gombokkal; az
 // apróbb esetek (médiazár, egyszeri spamtörlés) csak a naplócsatornába kerülnek. A konzolra csak valódi hiba megy.
 const { domainToUnicode } = require('node:url');
 const {
@@ -61,7 +61,7 @@ function parseSnowflake(value) {
 }
 
 const ENABLED = envBool('SECURITY_GUARD_ENABLED', true);
-// A staff-tagok nem esnek a szűrők alá, de a feltört moderátori fiók védelme miatt az adathalász-linket és a több csatornába
+// Az adminisztrátorok nem esnek a szűrők alá, de a feltört adminisztrátori fiók védelme miatt az adathalász-linket és a több csatornába
 // küldött azonos üzenetet náluk is megfogjuk (törlés + riasztás).
 const STAFF_CHECKS = envBool('SECURITY_STAFF_CHECKS', true);
 // A webhookok és idegen botok üzenetét (nem a saját botunkét) csak az adathalász-linkekre nézzük át.
@@ -382,7 +382,7 @@ class SecurityGuard {
     this.notices = new Map(); // userId -> utolsó médiazár-figyelmeztetés ideje
     this.actioned = new Map(); // userId -> eddig az időpontig minden további üzenetét töröljük (feltört fiók)
     this.claimed = new Map(); // üzenet-azonosító -> eddig lefoglalt (egy üzenetre csak egyszer lépünk, a létrehozás és az embed-frissítés versenyénél)
-    this.alertCooldown = new Map(); // staff / bot-forrás -> eddig nem küldünk új riasztást (ping-áradat ellen)
+    this.alertCooldown = new Map(); // adminisztrátor / bot-forrás -> eddig nem küldünk új riasztást (ping-áradat ellen)
     this.ai = { client: null, loadFailed: false, disabledUntil: 0, calls: [], perUser: new Map(), cache: new Map(), lastWarnAt: 0 };
     this.timers = [];
   }
@@ -498,14 +498,14 @@ class SecurityGuard {
     return true;
   }
 
-  // A staff nem esik a szűrők alá, de a feltört moderátori fiók okozza a legnagyobb kárt: az adathalász-linket és a több
+  // Az adminisztrátor nem esik a szűrők alá, de a feltört adminisztrátori fiók okozza a legnagyobb kárt: az adathalász-linket és a több
   // csatornába küldött azonos üzenetet itt is megfogjuk (törlés + riasztás a FőAdminoknak; a több csatornás küldésnél némítás,
-  // ha a bot meg tudja tenni). Egyetlen adathalász-link miatt a staff-tagot nem némítjuk (lehet, hogy jelenti a linket).
+  // ha a bot meg tudja tenni). Egyetlen adathalász-link miatt az adminisztrátort nem némítjuk (lehet, hogy jelenti a linket).
   async inspectStaffMessage(message, { isEdit = false } = {}) {
     const phishingHit = this.findPhishing(message);
     if (phishingHit) {
       await this.handleScam(message, {
-        title: 'Staff-fiók: adathalász link',
+        title: 'Adminisztrátori fiók: adathalász link',
         reason: phishingHit.brand
           ? `${phishingHit.brand}-utánzó cím: ${phishingHit.host}`
           : `ismert adathalász-cím: ${phishingHit.host}`,
@@ -516,7 +516,7 @@ class SecurityGuard {
     }
     if (!isEdit) {
       const duplicate = this.trackDuplicate(message);
-      // A moderátor jogosan küldhet ki egy közleményt több csatornába: csak az idegen (nem megbízható) címre mutató linket gyanúsítjuk.
+      // Az adminisztrátor jogosan küldhet ki egy közleményt több csatornába: csak az idegen (nem megbízható) címre mutató linket gyanúsítjuk.
       if (duplicate?.kind === 'cross' && this.hasUnsafeLink(message)) {
         await this.handleHackedAccount(message, duplicate, { staff: true });
         return { handled: true };
@@ -664,18 +664,18 @@ class SecurityGuard {
     const text = collectMessageText(message) || message.content;
     await this.deleteMessage(message, `biztonsági őr: ${title.toLowerCase()} (${reason})`);
     if (staff) {
-      // Egy feltört staff-fiók tucatnyi üzenete ne jelentsen tucatnyi FőAdmin-pinget: az első riasztás után a többit csak törli.
+      // Egy feltört adminisztrátori fiók tucatnyi üzenete ne jelentsen tucatnyi FőAdmin-pinget: az első riasztás után a többit csak törli.
       if (!this.shouldAlert(`staff:${message.author.id}`)) return;
-      // Staff-fióknál csak törlés és riasztás: a FőAdminok eldöntik, feltört-e a fiók (a gombokkal azonnal lépni is tudnak).
+      // Adminisztrátori fióknál csak törlés és riasztás: a FőAdminok eldöntik, feltört-e a fiók (a gombokkal azonnal lépni is tudnak).
       await this.sendAlert({
         title,
         user: message.author,
         member,
         color: COLORS.alert,
         fields: [
-          { name: 'Ok', value: `${reason}. Ha nem a staff-tag küldte tudatosan, a fiókja feltört lehet.` },
+          { name: 'Ok', value: `${reason}. Ha nem az adminisztrátor küldte tudatosan, a fiókja feltört lehet.` },
           { name: 'Csatorna', value: `<#${message.channelId}>`, inline: true },
-          { name: 'Intézkedés', value: 'Törölve (staff-tagot nem némítunk automatikusan)', inline: true },
+          { name: 'Intézkedés', value: 'Törölve (adminisztrátort nem némítunk automatikusan)', inline: true },
           { name: 'Üzenet', value: quoteBlock(text) },
         ],
         actions: true,
@@ -725,14 +725,14 @@ class SecurityGuard {
     const muted = staff ? false : await this.timeoutMember(member, durationMs, `${reason} – biztonsági őr`, isCross ? 'hacked' : 'flood');
     if (muted && isCross) await this.dmCompromisedNotice(member, 'ugyanazt az üzenetet több csatornába');
     await this.sendAlert({
-      title: staff ? 'Staff-fiók: feltört fiók gyanúja' : (isCross ? 'Feltört fiók gyanúja' : 'Üzenet-áradat'),
+      title: staff ? 'Adminisztrátori fiók: feltört fiók gyanúja' : (isCross ? 'Feltört fiók gyanúja' : 'Üzenet-áradat'),
       user: message.author,
       member,
       color: isCross ? COLORS.alert : COLORS.warn,
       pingStaff: staff,
       fields: [
         { name: 'Ok', value: isCross ? `Ugyanaz az üzenet ${duplicate.channelCount} csatornába, ${Math.round(DUPLICATE_WINDOW_MS / 1000)} másodpercen belül.` : `${duplicate.entries.length} egyforma üzenet fél percen belül.` },
-        { name: 'Intézkedés', value: `${deleted} üzenet törölve${muted ? ` · némítva ${formatDuration(durationMs)}` : (staff ? ' (staff-tagot nem némítunk automatikusan)' : ' (némítás nem sikerült)')}`, inline: true },
+        { name: 'Intézkedés', value: `${deleted} üzenet törölve${muted ? ` · némítva ${formatDuration(durationMs)}` : (staff ? ' (adminisztrátort nem némítunk automatikusan)' : ' (némítás nem sikerült)')}`, inline: true },
         { name: 'Üzenet', value: quoteBlock(collectMessageText(message) || [...message.attachments.values()].map((file) => file.name).join(', ')) },
       ],
       actions: true,
@@ -922,7 +922,7 @@ class SecurityGuard {
       }
       if (verdict.verdict === 'safe') continue;
 
-      // Ha közben már törölték (pl. moderátor), nem büntetünk.
+      // Ha közben már törölték (pl. adminisztrátor), nem büntetünk.
       const stillThere = await message.channel.messages.fetch(message.id).catch(() => null);
       if (!stillThere) return;
       const label = AI_VERDICT_LABELS[verdict.verdict] ?? verdict.verdict;
@@ -980,7 +980,7 @@ class SecurityGuard {
         ...fields.map((field) => ({ ...field, value: truncate(field.value, 1024) })),
       )
       .setTimestamp(new Date());
-    // Súlyos esetnél (staff-fiók, webhook) a FőAdminok is értesülnek; a többi riasztás csak a csatornában látszik.
+    // Súlyos esetnél (adminisztrátori fiók, webhook) a FőAdminok is értesülnek; a többi riasztás csak a csatornában látszik.
     const staffRoles = pingStaff ? [...FOADMIN_ROLE_IDS] : [];
     const label = user?.bot ? `**${escapeMarkdown(user.username ?? 'bot')}**` : `<@${user.id}>`;
     await channel.send({
@@ -1011,7 +1011,7 @@ class SecurityGuard {
     const allowed = await ensureMinimumStaffLevel(
       interaction,
       needsBan ? STAFF_LEVELS.ADMIN : STAFF_LEVELS.PROBAIDOS_ADMIN,
-      needsBan ? 'A kitiltáshoz admin jogosultság kell.' : 'Ehhez a művelethez moderátori jogosultság kell.',
+      needsBan ? 'A kitiltáshoz admin jogosultság kell.' : 'Ehhez a művelethez adminisztrátori jogosultság kell.',
     );
     if (!allowed) return;
     const requiredPermission = {
@@ -1048,7 +1048,7 @@ class SecurityGuard {
     const guild = interaction.guild;
     const member = await guild.members.fetch(userId).catch(() => null);
     const moderatorId = interaction.user.id;
-    // A naplóban a gombot megnyomó moderátor látszik végrehajtóként, nem a bot.
+    // A naplóban a gombot megnyomó adminisztrátor látszik végrehajtóként, nem a bot.
     this.client.logManager?.noteModeratorAction?.(userId, moderatorId);
     let result;
 
@@ -1109,7 +1109,7 @@ class SecurityGuard {
     if (!original) return;
     const embed = EmbedBuilder.from(original)
       .setColor(COLORS.resolved)
-      .addFields({ name: 'Moderátori döntés', value: `${label} · <@${moderatorId}> · <t:${Math.floor(Date.now() / 1000)}:R>` });
+      .addFields({ name: 'Adminisztrátori döntés', value: `${label} · <@${moderatorId}> · <t:${Math.floor(Date.now() / 1000)}:R>` });
     await alertMessage.edit({ embeds: [embed], components: [], allowedMentions: { parse: [] } }).catch(() => {});
   }
 }

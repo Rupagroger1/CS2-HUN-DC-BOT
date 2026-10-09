@@ -1,5 +1,5 @@
 // Indok-javaslatok a szerver szabályzatából (assets/rules/szabalyzat.md). Az autocomplete csak segít:
-// a moderátor bármilyen saját szöveget is beírhat.
+// az adminisztrátor bármilyen saját szöveget is beírhat.
 const RULE_REASONS = [
   'Szabályzat 1. pont: csalás használata vagy népszerűsítése',
   'Szabályzat 2. pont: több fiók (multiaccount) használata',

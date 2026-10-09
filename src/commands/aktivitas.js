@@ -58,7 +58,7 @@ async function resolveUserRows(guild, items, directoryReady) {
   return rows.filter(Boolean).slice(0, TOP_LIMIT);
 }
 
-// Csak az átlagos tagok számára is látható csatornák kerülnek a kártyára, hogy staff- és
+// Csak az átlagos tagok számára is látható csatornák kerülnek a kártyára, hogy adminisztrátori és
 // ticket-csatornák neve ne szivárogjon ki. (Az összesítésben minden üzenet benne van.)
 function isPublicChannel(guild, channel) {
   const audienceRoles = [guild.roles.everyone, ...APPROVED_ROLE_IDS.map((id) => guild.roles.cache.get(id))]

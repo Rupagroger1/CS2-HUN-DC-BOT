@@ -97,7 +97,7 @@ async function buildExport(guild) {
     const { name, present } = await displayName(guild, group.userId);
     lines.push(`${name} (${group.userId})${present ? '' : ' – nincs a szerveren'} – ${group.warns.length} aktív`);
     for (const warnCase of group.warns) {
-      lines.push(`  #${warnCase.id} | kiadva: ${isoDate(warnCase.createdAt)} | lejár: ${isoDate(warnCase.expiresAt)} | moderátor: ${warnCase.moderatorId}`);
+      lines.push(`  #${warnCase.id} | kiadva: ${isoDate(warnCase.createdAt)} | lejár: ${isoDate(warnCase.expiresAt)} | adminisztrátor: ${warnCase.moderatorId}`);
       lines.push(`    indok: ${String(warnCase.reason ?? '').replace(/\s+/g, ' ')}`);
       if (warnCase.evidence) lines.push(`    bizonyíték: ${String(warnCase.evidence).replace(/\s+/g, ' ')}`);
     }

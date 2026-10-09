@@ -1,10 +1,10 @@
 // Anti-nuke: a szerver szétverésének (csatornák / rangok tömeges törlése, tömeges kitiltás, idegen bot, admin-jog
-// kiosztása) észlelése a Discord auditnaplója alapján, a moderátori tevékenység szokatlan megugrásának jelzése, és a
-// 9. figyelmeztetés utáni automatikus kitiltás jóváhagyáshoz kötése, ha azt alacsonyabb szintű moderátor váltotta ki.
+// kiosztása) észlelése a Discord auditnaplója alapján, az adminisztrátori tevékenység szokatlan megugrásának jelzése, és a
+// 9. figyelmeztetés utáni automatikus kitiltás jóváhagyáshoz kötése, ha azt Próbaidős Admin (vagy alacsonyabb szint) váltotta ki.
 //
 // Az auditnapló-bejegyzéseket végrehajtónként számolja (alapból 60 másodperces ablakban). Ha egy küszöböt átlépnek:
 //  - a tulajdonos és a FőAdmin / Discord-adminisztrátor tagok esetén csak riasztás megy (FőAdmin-pinggel, gombokkal);
-//  - mindenki másnál (alacsonyabb moderátor, jogosultságot kapott tag, idegen bot) a bot azonnal visszafogja a végrehajtót:
+//  - mindenki másnál (Admin vagy Próbaidős Admin, jogosultságot kapott tag, idegen bot) a bot azonnal visszafogja a végrehajtót:
 //    leveszi a veszélyes jogú rangjait (a rangok a gombbal visszaadhatók), az embert időkorlátra teszi, a rombolást végző
 //    idegen botot pedig kirúgja, ha a jogát nem lehet elvenni. Idegen botnál a tömeges kitiltás / kirúgás csak riasztás
 //    (a raid-ellenes botok éppen ezt csinálják).
@@ -284,7 +284,7 @@ class NukeGuard {
     await this.openIncident(guild, incident, info);
   }
 
-  // A moderátor által indított tömeges bot-művelet (pl. a raid-riasztás „Fogvatartottak kirúgása” gombja): erre nem riasztunk.
+  // Az adminisztrátor által indított tömeges bot-művelet (pl. a raid-riasztás „Fogvatartottak kirúgása” gombja): erre nem riasztunk.
   expectBotBulk(kind, ms = EXPECTED_BULK_MS) {
     this.expectedBulk.set(kind, this.now() + ms);
   }
@@ -560,7 +560,7 @@ class NukeGuard {
 
   describeExecutor(incident, info) {
     const tag = info?.user?.tag ?? info?.user?.username ?? null;
-    const kind = info?.owner ? 'szerver tulajdonosa' : info?.bot ? 'bot' : info?.level >= STAFF_LEVELS.FOADMIN ? 'FőAdmin / Discord-adminisztrátor' : info?.level >= STAFF_LEVELS.PROBAIDOS_ADMIN ? 'moderátor' : 'tag';
+    const kind = info?.owner ? 'szerver tulajdonosa' : info?.bot ? 'bot' : info?.level >= STAFF_LEVELS.FOADMIN ? 'FőAdmin / Discord-adminisztrátor' : info?.level >= STAFF_LEVELS.PROBAIDOS_ADMIN ? 'Admin / Próbaidős Admin' : 'tag';
     return `<@${incident.executorId}>${tag ? ` (${escapeMarkdown(tag)})` : ''} · ${kind}`;
   }
 
@@ -571,7 +571,7 @@ class NukeGuard {
     } else if (incident.kind === 'bot_add') {
       lines.push('**Új bot került a szerverre.**');
     } else if (incident.kind === 'staff_anomaly') {
-      lines.push(`**Szokatlanul sok moderátori művelet** ${formatMinutes(STAFF_WINDOW_MS)} alatt.`);
+      lines.push(`**Szokatlanul sok adminisztrátori művelet** ${formatMinutes(STAFF_WINDOW_MS)} alatt.`);
     } else {
       lines.push(`**${incident.count}** × ${incident.label} ${Math.round(WINDOW_MS / 1000)} másodperc alatt.`);
     }
@@ -594,7 +594,7 @@ class NukeGuard {
 
     const embed = new EmbedBuilder()
       .setColor(COLORS.alert)
-      .setTitle(`🚨 ${incident.kind === 'staff_anomaly' ? 'Szokatlan moderátori aktivitás' : incident.kind === 'bot_add' ? 'Új bot a szerveren' : incident.kind === 'admin_grant' ? 'Adminisztrátor jog kiosztva' : 'Anti-nuke riasztás'}`)
+      .setTitle(`🚨 ${incident.kind === 'staff_anomaly' ? 'Szokatlan adminisztrátori aktivitás' : incident.kind === 'bot_add' ? 'Új bot a szerveren' : incident.kind === 'admin_grant' ? 'Adminisztrátor jog kiosztva' : 'Anti-nuke riasztás'}`)
       .setDescription(lines.join('\n'))
       .addFields({ name: 'Végrehajtó', value: this.describeExecutor(incident, info) });
     if (incident.samples?.length) embed.addFields({ name: 'Érintettek', value: clip(incident.samples.join('\n'), 1000) });
@@ -622,9 +622,9 @@ class NukeGuard {
     return incident;
   }
 
-  // --- Moderátori tevékenység ---
+  // --- Adminisztrátori tevékenység ---
 
-  // A moderációs ügyek (figyelmeztetés, timeout, kitiltás, kirúgás) számolása moderátoronként.
+  // A moderációs ügyek (figyelmeztetés, timeout, kitiltás, kirúgás) számolása adminisztrátoronként.
   async noteModerationCase({ guildId = null, moderatorId, userId = null, actionType, reason = null, metadata = null } = {}) {
     if (!STAFF_ANOMALY_ENABLED || !ENABLED || !moderatorId || moderatorId === this.client.user?.id) return;
     if (this.guildId && guildId && guildId !== this.guildId) return;
@@ -648,7 +648,7 @@ class NukeGuard {
     await this.openIncident(guild, {
       id: newIncidentId(),
       kind: 'staff_anomaly',
-      label: 'szokatlan moderátori aktivitás',
+      label: 'szokatlan adminisztrátori aktivitás',
       executorId: moderatorId,
       at: now,
       count: list.length,
@@ -663,7 +663,7 @@ class NukeGuard {
 
   // --- A 9. figyelmeztetés utáni kitiltás jóváhagyása ---
 
-  // Alacsonyabb szintű moderátor (Próbaidős Admin) által kiváltott automatikus kitiltás nem megy végbe, amíg admin nem hagyja jóvá.
+  // Próbaidős Admin (vagy alacsonyabb szint) által kiváltott automatikus kitiltás nem megy végbe, amíg admin nem hagyja jóvá.
   async requestBanApproval({ guild, targetMember, actor, reason, warnCount, warnCaseId = null }) {
     const targetId = targetMember?.id;
     if (!targetId) return { ok: false, reason: 'no-target' };
@@ -908,7 +908,7 @@ class NukeGuard {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
     const banReason = `Automatikus kitiltás (${pending.warnCount} aktív figyelmeztetés), jóváhagyta: ${interaction.user.tag}: ${pending.reason}`;
     const user = await this.client.users.fetch(targetId).catch(() => null);
-    await user?.send?.(`Szia! A(z) **${guild.name}** szerveren felhalmozott figyelmeztetéseid (${pending.warnCount} aktív) miatt véglegesen kitiltottak. Ha szerinted tévedés történt, keresd a moderátorokat a szerver fenntartóin keresztül.`).catch(() => {});
+    await user?.send?.(`Szia! A(z) **${guild.name}** szerveren felhalmozott figyelmeztetéseid (${pending.warnCount} aktív) miatt véglegesen kitiltottak. Ha szerinted tévedés történt, keresd az adminisztrátorokat a szerver fenntartóin keresztül.`).catch(() => {});
     this.client.logManager?.noteModeratorAction?.(targetId, moderatorId);
     const banned = await guild.bans.create(targetId, { reason: banReason, deleteMessageSeconds: 0 }).then(() => true).catch(() => false);
     if (!banned) {

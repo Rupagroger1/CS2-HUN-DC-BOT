@@ -7,7 +7,7 @@
 //                       mutat rövid tájékoztatást a `/csapattárs` parancsról (lfgAutoMod.js); ami átjut, azt a szűrő törli;
 //   lock                a rangok nem említhetők (a tagok az említés-listában sem látják őket): a legerősebb védelem, de
 //                       a tagok nem is próbálkoznak, ezért nem kapják meg a figyelmeztetést. A bot Administrator joggal
-//                       nem említhető rangot is tud pingelni, ahogy a moderátorok is (Mindenki-említés jog).
+//                       nem említhető rangot is tud pingelni, ahogy az adminisztrátorok is (Mindenki-említés jog).
 //
 // Az LFG_ROLE_MENTION_LOCK környezeti változó vezérli:
 //   (üres), soft    puha mód (alapállapot): a bot induláskor és 30 percenként pingelhetővé teszi a rangokat + AutoMod-szabály;

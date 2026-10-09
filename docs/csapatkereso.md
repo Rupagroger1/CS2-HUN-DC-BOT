@@ -23,7 +23,7 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
 * **Részletek:** keresett rang (a tartomány két végének emojijával), mikor (időponttal a pontos idő és a visszaszámlálás),
   Faceit-ellenőrzés, hangszoba.
 * **Csapat:** létszámsáv (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők rangokkal; a keresővel lévő haverok külön sorban.
-* **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / moderátornak). A lezárás, a szerkesztés, a hangszoba,
+* **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / adminisztrátornak). A lezárás, a szerkesztés, a hangszoba,
   a +1 óra, az újra értesítés és a jelentkező eltávolítása a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
 * **Értesítés:** a kártya fölött egy 🔔 sor említi a keresett rangokat, de csak amíg a keresés nyitott; a kártya frissítései
   (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
@@ -62,10 +62,10 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
   sem kell. (A botok sima üzenetre nem küldhetnek „csak te látod” üzenetet, az AutoMod blokkoló üzenete az egyetlen beépített mód
   erre.) A szabályt a bot tartja rendben (név: „Csapatkereső: rangok pingelése (a bot kezeli)”): a minta a játékmódok nevei
   (kis- és nagybetűre és az ékezetek hiányára/keverésére érzéketlenül) és az összes védett rang nyers említése (`<@&azonosító>`);
-  a moderátor-szerepkörök mentesek. Kézzel ne szerkeszd, a bot felülírja.
+  az adminisztrátori szerepkörök mentesek. Kézzel ne szerkeszd, a bot felülírja.
 * **Tartalék szűrő** (`teammateSearchRouter.js`): ha valami mégis átjut (az AutoMod nem fogja meg, vagy ki van kapcsolva), az üzenet
   **azonnal törlődik**, és rövid emlékeztető kártya jelenik meg a szobában a tag említésével (15 mp után eltűnik; itt a „csak ő
-  látja” nem megoldható). Az emlékeztető felhasználónként percenként egyszer megy ki. A moderátorokra (Próbaidős Admin és följebb)
+  látja” nem megoldható). Az emlékeztető felhasználónként percenként egyszer megy ki. Az adminisztrátorokra (Próbaidős Admin és följebb)
   nem vonatkozik. A szűrő a nyers említést (`<@&id>`), a ténylegesen megpingelt rangot és a szövegként begépelt `@Nevet` ismeri fel
   (a `valaki@premier.hu` vagy a `@Premierleague` nem találat). Ha a rang már megpingelte a tagokat (a szűrő nem előzi meg), az
   értesítés kimegy, de a próbálkozó így is megkapja a figyelmeztetést.
@@ -89,7 +89,7 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
 * Betelés után **privát hangszoba** `Csapat · <kereső>` néven nyílik (csak a csapattagoknak belépős, a hirdetés csatornájának
   kategóriájában, a csapat létszámának megfelelő limittel); a kereső korábban is nyithat (Kezelés, 🔊); a később csatlakozók
   automatikusan engedélyt kapnak.
-* Ha a privát szoba nem hozható létre (pl. hiányzó bot-jog), a bot **nem** nyit nyilvános szobát: a csapat értesítést kap, a moderátorok
+* Ha a privát szoba nem hozható létre (pl. hiányzó bot-jog), a bot **nem** nyit nyilvános szobát: a csapat értesítést kap, az adminisztrátorok
   riasztást, a kereső pedig a Kezelés → Hangszoba nyitása gombbal újra próbálhatja.
 * **A hangszoba élettartama** (a bot percenként ellenőriz):
   * Ha még **senki nem lépett be**, a szoba **15 percig** vár. Időpontra szerveződött csapatnál az **időpont után** számít a
@@ -104,7 +104,7 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
   meghosszabbítható, legfeljebb 18 órára. Újra értesítés: 20 percenként, legfeljebb 3×.
 * Aki kilép a szerverről, lekerül a hirdetésről; ha a kereső lép ki, a hirdetés lezárul.
 
-## Moderátoroknak: `/csapatkereso`
+## Adminisztrátoroknak: `/csapatkereso`
 
 Egyetlen parancs van, a **művelet** választja ki, mit csináljon (a többi mező a művelet kiegészítő adata, nem kötelező):
 

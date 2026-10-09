@@ -271,7 +271,7 @@ function buildDetailsEmbed(info) {
   ];
   const securityLines = [
     `**Ellenőrzés:** ${(VERIFICATION_LABELS[guild.verificationLevel] ?? 'ismeretlen').toLowerCase()}`,
-    `**Moderátori 2FA:** ${guild.mfaLevel ? 'kötelező' : 'nem kötelező'}`,
+    `**Adminisztrátori 2FA:** ${guild.mfaLevel ? 'kötelező' : 'nem kötelező'}`,
     `**Tartalomszűrő:** ${(CONTENT_FILTER_LABELS[guild.explicitContentFilter] ?? 'ismeretlen').toLowerCase()}`,
     `**AutoMod:** ${autoModValue}`,
     `**Szabályzat-elfogadás:** ${info.features.has('MEMBER_VERIFICATION_GATE_ENABLED') ? 'kötelező' : 'nincs'}`,

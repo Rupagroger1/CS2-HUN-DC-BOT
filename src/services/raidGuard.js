@@ -2,8 +2,8 @@
 //
 // Észlelés: ha rövid időn belül sok tag lép be (alapból 8 belépő 60 másodperc alatt, vagy 5 friss, 30 napnál fiatalabb
 // fiók), a bot raid-módba kapcsol. Raid-módban minden új belépő a Felfüggesztett rangot kapja (az alaprang helyett), a
-// riasztás megy a moderátorok csatornájába (FőAdmin-említéssel), és a közvetlenül a roham előtt belépők is fogságba kerülnek.
-// A fogva tartottak a raid-mód vége után HOLD_MINUTES perccel automatikusan megkapják az alaprangot, hacsak egy moderátor
+// riasztás megy az adminisztrátorok csatornájába (FőAdmin-említéssel), és a közvetlenül a roham előtt belépők is fogságba kerülnek.
+// A fogva tartottak a raid-mód vége után HOLD_MINUTES perccel automatikusan megkapják az alaprangot, hacsak egy admin
 // előbb ki nem rúgja / ki nem tiltja őket. A riasztás gombjai: raid-mód vége (mindenki feloldva), meghívások szüneteltetése
 // (Discord incidens-művelet), a fogva tartottak kirúgása / kitiltása (megerősítéssel).
 //
@@ -347,7 +347,7 @@ class RaidGuard {
     }).catch(() => {});
   }
 
-  // A karantén nem alkalmazható: ne csak a konzolra kerüljön, hanem a moderátorok is lássák (10 percenként ugyanarról egyszer).
+  // A karantén nem alkalmazható: ne csak a konzolra kerüljön, hanem az adminisztrátorok is lássák (10 percenként ugyanarról egyszer).
   async reportFailure(reason, member) {
     const now = this.now();
     if (now - (this.lastFailureAlertAt.get(reason) ?? 0) < FAILURE_ALERT_COOLDOWN_MS) return;
@@ -385,7 +385,7 @@ class RaidGuard {
     const allowed = await ensureMinimumStaffLevel(
       interaction,
       needsAdmin ? STAFF_LEVELS.ADMIN : STAFF_LEVELS.PROBAIDOS_ADMIN,
-      needsAdmin ? 'Ehhez admin jogosultság kell.' : 'Ehhez a művelethez moderátori jogosultság kell.',
+      needsAdmin ? 'Ehhez admin jogosultság kell.' : 'Ehhez a művelethez adminisztrátori jogosultság kell.',
     );
     if (!allowed) return;
     const guild = interaction.guild;
@@ -443,7 +443,7 @@ class RaidGuard {
       await interaction.deferUpdate().catch(() => {});
       let done = 0;
       let failed = 0;
-      // A tömeges kirúgás / kitiltás moderátori döntés: az anti-nuke ne riasszon a bot saját műveleteire.
+      // A tömeges kirúgás / kitiltás adminisztrátori döntés: az anti-nuke ne riasszon a bot saját műveleteire.
       this.client.nukeGuard?.expectBotBulk?.(verb);
       for (const userId of this.heldIds()) {
         const reason = `Raid-mód: ${verb === 'kick' ? 'kirúgva' : 'kitiltva'} (${interaction.user.tag})`;
@@ -468,7 +468,7 @@ class RaidGuard {
     if (!original) return;
     const embed = EmbedBuilder.from(original)
       .setColor(COLORS.resolved)
-      .addFields({ name: 'Moderátori döntés', value: `${label} · <@${moderatorId}> · <t:${Math.floor(this.now() / 1000)}:R>` });
+      .addFields({ name: 'Adminisztrátori döntés', value: `${label} · <@${moderatorId}> · <t:${Math.floor(this.now() / 1000)}:R>` });
     await alertMessage.edit({ embeds: [embed], components: [], allowedMentions: { parse: [] } }).catch(() => {});
   }
 }
