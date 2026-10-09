@@ -75,7 +75,7 @@ function detailLines(post) {
   const range = rangeText(post);
   if (range) lines.push(`🎯 **Keresett rang:** ${range}`);
   lines.push(`🕒 **Mikor:** ${whenText(post)}`);
-  if (meta.verified) lines.push(`✅ **Ellenőrzött:** Faceit ${meta.verified.level}. szint · ${meta.verified.elo} ELO`);
+  if (meta.verified) lines.push(`🔗 **Steam-fiók szerint:** Faceit ${meta.verified.level}. szint · ${meta.verified.elo} ELO *(nem igazolt)*`);
   return lines;
 }
 

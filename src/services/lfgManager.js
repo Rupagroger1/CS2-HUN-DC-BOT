@@ -48,6 +48,7 @@ const {
   resolveWhen,
 } = require('./lfgTime');
 const { MAX_NOTE_LENGTH, sanitizeNote } = require('./lfgText');
+const { FOADMIN_ROLE_IDS } = require('./commandAccess');
 const {
   CLOSE_REASONS,
   LEGACY_PREFIX,
@@ -95,6 +96,7 @@ const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
 const MAX_BUMPS = 3;
 // Egy keresés a játékmód rangja mellett legfeljebb ennyi (rang szerinti) rangot pingel.
 const MAX_RANK_PINGS = 2;
+const ROOM_ALERT_COOLDOWN_MS = 15 * MINUTE_MS;
 
 const SCOPE_LABELS = {
   similar: 'Hasonló rangúakat',
@@ -223,6 +225,9 @@ class LfgManager {
     this.ranks = options.rankDirectory ?? new LfgRankDirectory(client);
     this.sweepIntervalMs = options.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
     this.verifyFaceit = options.verifyFaceit ?? defaultVerifyFaceit;
+    // A moderátori riasztás csatornája (pl. ha a privát hangszoba nem hozható létre): a hívó adja meg.
+    this.getAlertChannelId = options.getAlertChannelId ?? (() => null);
+    this.lastRoomAlertAt = 0;
     this.sweepTimer = null;
     this.sweeping = false;
     this.postLocks = new Map();
@@ -494,8 +499,8 @@ class LfgManager {
     embed.addFields({ name: 'Mikor', value: this.whenText(post), inline: true });
     if (meta.verified) {
       embed.addFields({
-        name: 'Ellenőrzött',
-        value: `✅ Faceit: ${meta.verified.level}. szint · ${meta.verified.elo} ELO`,
+        name: 'Steam-fiók szerint',
+        value: `🔗 Faceit: ${meta.verified.level}. szint · ${meta.verified.elo} ELO (nem igazolt)`,
         inline: true,
       });
     }
@@ -893,11 +898,10 @@ class LfgManager {
     let rankEntry = findEntryByKey(ladder, this.readSelect(interaction, 'rank')[0]);
     let verified = null;
     if (modeKey === 'faceit') {
+      // A mentett Steam-fiók alapján kapott Faceit-szint csak tájékoztató adat: a Steam-összekötés önbevallás (nincs
+      // tulajdonjog-igazolás), ezért „nem igazolt” jelzéssel kerül a hirdetésre, és nem írja felül a megadott rangot.
       verified = await this.resolveVerifiedFaceit(interaction.user.id);
-      const verifiedEntry = verified ? findEntryByNumber(ladder, verified.level) : null;
-      // Az ellenőrzött Faceit-szint felülírja a megadottat: nem lehet hamis szintet kiírni.
-      if (verifiedEntry) rankEntry = verifiedEntry;
-      if (!verifiedEntry) verified = null;
+      if (verified && !findEntryByNumber(ladder, verified.level)) verified = null;
     }
 
     const range = computeRange(modeKey, ladder, rankEntry?.index ?? null, scopeChoice);
@@ -1217,7 +1221,7 @@ class LfgManager {
     if (becameFull) {
       await this.answer(interaction, post, room
         ? `🎉 Megvan a csapat! A privát hangszoba: <#${room.id}>${rankNote}`
-        : `🎉 Megvan a csapat! (A hangszobát nem sikerült létrehozni, egyeztessetek privátban.)${rankNote}`);
+        : `🎉 Megvan a csapat! (A privát hangszobát most nem sikerült létrehozni, a moderátorok értesítve vannak. Addig egyeztessetek privátban.)${rankNote}`);
       await this.announceFull(interaction, post, room);
       return;
     }
@@ -1663,23 +1667,62 @@ class LfgManager {
       userLimit: post.teamSize,
       reason: `Csapattárs-kereső #${post.id}`,
     };
-    let room = null;
+    // A szoba csak privátként nyílhat: ha a jogosultságokkal nem hozható létre, NEM hozunk nyilvános tartalék-szobát (a tagok
+    // privátot várnak, egy bárki által beléphető szoba idegeneket engedne a csapat beszélgetésébe). A moderátorok értesülnek.
+    let room;
     try {
       room = await guild.channels.create({ ...baseOptions, permissionOverwrites: this.roomPermissions(post, guild) });
     } catch (error) {
-      logError(`privát hangszoba létrehozása sikertelen (#${post.id}), nyilvános próbálkozás`, error);
-      // Ha a jogosultságok beállítása nem megy, még mindig jobb egy nyilvános szoba, mint a semmi.
-      room = await guild.channels.create(baseOptions).catch((fallbackError) => {
-        logError(`hangszoba létrehozása sikertelen (#${post.id})`, fallbackError);
-        return null;
-      });
+      await this.reportRoomFailure(post, `a privát szoba nem hozható létre: ${error?.message ?? error}`);
+      return null;
     }
     if (!room) return null;
+    // Létrehozás után ellenőrizzük, hogy tényleg privát-e (az @everyone nem léphet be); ha nem, a szoba törlődik.
+    if (!this.isRoomPrivate(room, guild)) {
+      await room.delete('Csapattárs-kereső: a szoba nem lett privát').catch(() => {});
+      await this.reportRoomFailure(post, 'a létrehozott szoba nem privát (az @everyone beléphetne), ezért törölve lett');
+      return null;
+    }
     post.roomChannelId = room.id;
     post.roomCreatedAt = Date.now();
     post.roomDeletedAt = null;
     post.meta.roomLastActiveAt = null;
     return room;
+  }
+
+  // Az @everyone-től meg van tagadva a belépés a szobába?
+  isRoomPrivate(room, guild) {
+    const overwrite = room?.permissionOverwrites?.cache?.get?.(guild.roles.everyone.id);
+    const deny = overwrite?.deny;
+    if (!deny) return false;
+    if (typeof deny.has === 'function') return deny.has(PermissionFlagsBits.Connect);
+    return Array.isArray(deny) && deny.includes(PermissionFlagsBits.Connect);
+  }
+
+  // A privát hangszoba nem nyílt meg: konzol + riasztás a moderátoroknak (15 percenként egyszer), hogy a hiba ne maradjon észrevétlen.
+  async reportRoomFailure(post, detail) {
+    logError(`hangszoba létrehozása sikertelen (#${post.id})`, new Error(detail));
+    const now = Date.now();
+    if (now - this.lastRoomAlertAt < ROOM_ALERT_COOLDOWN_MS) return;
+    this.lastRoomAlertAt = now;
+    const channelId = this.getAlertChannelId?.();
+    if (!channelId) return;
+    const channel = this.client.channels.cache.get(channelId) ?? await this.client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.send) return;
+    const roles = [...FOADMIN_ROLE_IDS];
+    await channel.send({
+      content: `⚠️ **Csapatkereső: nem nyílt hangszoba** ${roles.map((id) => `<@&${id}>`).join(' ')}`.trim(),
+      embeds: [new EmbedBuilder()
+        .setColor(0xf59e0b)
+        .setTitle('A csapat privát hangszobája nem jött létre')
+        .setDescription([
+          `Keresés: #${post.id} (${MODES[post.mode]?.label ?? post.mode}) · kereső: <@${post.ownerId}>`,
+          `Ok: ${detail}`,
+          'Nyilvános szobát a bot szándékosan nem nyit. Javítsd a bot jogait (Csatornák kezelése, Szerepkörök kezelése), majd a kereső a **Kezelés → Hangszoba nyitása** gombbal újra megpróbálhatja.',
+        ].join('\n'))
+        .setTimestamp(new Date(now))],
+      allowedMentions: { parse: [], roles },
+    }).catch(() => {});
   }
 
   // A hangszoba jogai követik a csapat tagjait (jelentkezéskor engedély, kilépéskor törlés).
@@ -2145,7 +2188,7 @@ class LfgManager {
 
     const permissions = botMember?.permissions;
     if (!permissions?.has?.(PermissionFlagsBits.ManageChannels)) problems.push('A bot nem hozhat létre hangszobát (hiányzik a Csatornák kezelése jog).');
-    if (!permissions?.has?.(PermissionFlagsBits.ManageRoles)) problems.push('Privát hangszobához a „Szerepkörök kezelése” jog kell; nélküle a hangszoba nyilvános lesz.');
+    if (!permissions?.has?.(PermissionFlagsBits.ManageRoles)) problems.push('Privát hangszobához a „Szerepkörök kezelése” jog kell; nélküle nem nyílik hangszoba (nyilvános szobát a bot nem hoz létre).');
     lines.push(`Hangszoba kategóriája: ${config.voiceCategoryId ? `<#${config.voiceCategoryId}>` : 'a keresések csatornájának kategóriája'}`);
 
     const lockMode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
