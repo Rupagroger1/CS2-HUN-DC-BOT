@@ -75,13 +75,14 @@ const { ActivityStatsService } = require('./services/activityStats');
 const { CommandUsageLog } = require('./services/commandUsageLog');
 const { SecurityGuard } = require('./services/securityGuard');
 const { RaidGuard } = require('./services/raidGuard');
+const { NukeGuard } = require('./services/nukeGuard');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
 const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
-const { recordModerationAction } = require('./services/moderationService');
+const { moderationEvents, recordModerationAction } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
 const { ensureMemberDirectory } = require('./services/memberDirectory');
 const {
@@ -1487,6 +1488,7 @@ function registerProcessGuards() {
     websiteSync.stop();
     lfgManager.stop();
     raidGuard.stop();
+    nukeGuard.stop();
     void raidGuard.persist().catch(() => {});
     // Előbb a még nem mentett aktivitás- és parancsnapló-adatok, utána az adatbázis-flush.
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
@@ -1503,6 +1505,7 @@ function registerProcessGuards() {
     websiteSync.stop();
     lfgManager.stop();
     raidGuard.stop();
+    nukeGuard.stop();
     void raidGuard.persist().catch(() => {});
     void flushPendingStats().then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
@@ -2755,6 +2758,18 @@ const raidGuard = new RaidGuard(client, {
   approvedRoleIds: APPROVED_ROLE_IDS,
   onReleased: (member) => restoreMemberLevelRole(member),
 });
+// Anti-nuke: tömeges törlés / kitiltás, idegen bot, admin-jog kiosztás észlelése az auditnaplóból, szokatlan moderátori aktivitás,
+// és a 9. figyelmeztetés utáni kitiltás jóváhagyása (az /admin warn hívja a client.nukeGuard-on keresztül).
+const nukeGuard = new NukeGuard(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  alertChannelId: securityGuard.alertChannelId,
+  getState: getJsonState,
+  setState: setJsonState,
+});
+client.nukeGuard = nukeGuard;
+moderationEvents.on('case', (event) => {
+  nukeGuard.noteModerationCase(event).catch((error) => console.warn(`Anti-nuke (moderátori aktivitás) hiba: ${error.message}`));
+});
 const crateService = new CrateService({
   configPath: CRATE_CONFIG_PATH,
 });
@@ -3609,6 +3624,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   await enforceGuildRestriction(readyClient);
   voiceTracker.start();
   securityGuard.start();
+  runStartupBackground('Anti-nuke', () => nukeGuard.init());
   runStartupBackground('Raid-védelem', async () => {
     await raidGuard.init();
     await reconcileMissedJoins();
@@ -3910,6 +3926,10 @@ client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
   }
 });
 
+client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
+  nukeGuard.handleAuditEntry(entry, guild).catch((error) => console.warn(`Anti-nuke hiba: ${error.message}`));
+});
+
 client.on(Events.GuildMemberRemove, async (member) => {
   try {
     if (!member || !member.guild || member.user?.bot) return;
@@ -4007,6 +4027,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
+      if (nukeGuard.isNukeButton(interaction.customId)) {
+        await nukeGuard.handleButton(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Anti-nuke gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
       if (raidGuard.isRaidButton(interaction.customId)) {
         await raidGuard.handleButton(interaction).catch((error) => {
           if (!isIgnorableInteractionError(error)) {

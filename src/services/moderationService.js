@@ -1,4 +1,8 @@
+const { EventEmitter } = require('events');
 const { initDatabase } = require('../database');
+
+// Minden létrehozott moderációs ügyről értesít ('case'): a biztonsági őr ebből ismeri fel a szokatlan moderátori aktivitást.
+const moderationEvents = new EventEmitter();
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -212,7 +216,13 @@ async function createModerationCase({
     active ? 1 : 0,
   );
 
-  return getModerationCaseById(guildId, result.lastID);
+  const created = await getModerationCaseById(guildId, result.lastID);
+  try {
+    moderationEvents.emit('case', { guildId, userId, moderatorId, actionType, reason, metadata, caseId: result.lastID });
+  } catch (error) {
+    console.warn(`Moderációs esemény figyelő hiba: ${error.message}`);
+  }
+  return created;
 }
 
 async function getModerationCaseById(guildId, caseId) {
@@ -694,5 +704,6 @@ module.exports = {
   listGuildActiveWarns,
   listMemberCasesPage,
   listModerationCases,
+  moderationEvents,
   recordModerationAction,
 };

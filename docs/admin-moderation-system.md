@@ -71,6 +71,10 @@ A következmény mindig az új figyelmeztetés utáni aktív figyelmeztetések s
 Ha a tagon már fut egy hosszabb timeout, a lépcső nem rövidíti le. A táblázat a
 `src/services/moderationService.js` `WARN_POLICY` tömbjében van.
 
+**A 9. figyelmeztetés kitiltása:** ha a figyelmeztetést Próbaidős Admin adta ki, a kitiltás nem megy végbe azonnal. A tag
+addig a 8. lépcső szerinti timeoutot kapja, a kitiltást pedig egy admin hagyja jóvá a biztonsági csatornában
+(részletek: `docs/biztonsagi-vedelem.md`). Admin vagy magasabb szint esetén a kitiltás automatikus.
+
 ## Napló
 
 - figyelmeztetés, figyelmeztetés-törlés, jegyzet, kredit, XP, felfüggesztés-feloldás: saját admin-naplókártya;

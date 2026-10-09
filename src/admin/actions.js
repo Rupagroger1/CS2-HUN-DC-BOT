@@ -19,6 +19,7 @@ const {
   getWarnPolicyForCount,
   recordModerationAction,
 } = require('../services/moderationService');
+const { STAFF_LEVELS, resolveMemberStaffLevel } = require('../services/commandAccess');
 const { formatDuration } = require('./duration');
 const { clip, relative, fullDate } = require('./ui');
 
@@ -172,6 +173,11 @@ async function applyDiscordTimeout(member, requestedMs, reason, { keepLonger = f
   return { changed: true, untilMs: updated?.communicationDisabledUntilTimestamp ?? now + durationMs };
 }
 
+// Önálló automatikus kitiltást (9. figyelmeztetés) csak admin vagy magasabb szintű moderátor válthat ki.
+function canIssueAutomaticBan(actor) {
+  return resolveMemberStaffLevel(actor) >= STAFF_LEVELS.ADMIN;
+}
+
 async function issueWarn({ guild, actor, targetMember, reason, evidence = null }) {
   const client = guild.client;
   requireModeratable({ guild, actor, targetId: targetMember?.id, targetMember });
@@ -219,6 +225,43 @@ async function issueWarn({ guild, actor, targetMember, reason, evidence = null }
       consequence.kind = 'failed';
       consequence.error = error.userFacing ? error.message : clip(error.message, 160);
     }
+  } else if (policy?.actionType === 'ban' && !canIssueAutomaticBan(actor)) {
+    // Alacsonyabb szintű moderátor (Próbaidős Admin) figyelmeztetése nem tilthat ki önállóan: a legerősebb timeout
+    // marad, a kitiltást admin hagyja jóvá a biztonsági csatornában.
+    const holdPolicy = getWarnPolicyForCount(Math.max(1, policy.minimumWarns - 1));
+    const holdReason = `Automatikus timeout (${result.warnCount} aktív figyelmeztetés, a kitiltás jóváhagyásra vár): ${reason}`;
+    try {
+      if (holdPolicy?.actionType === 'timeout' && holdPolicy.durationMs) {
+        requirePermission({ guild, actorPermissions: null, permission: PermissionFlagsBits.ModerateMembers });
+        const applied = await applyDiscordTimeout(targetMember, holdPolicy.durationMs, holdReason, { keepLonger: true });
+        if (applied.changed) {
+          await createTimeoutCase({
+            guildId: guild.id,
+            userId: targetMember.id,
+            moderatorId: actor.id,
+            reason: holdReason,
+            durationMs: holdPolicy.durationMs,
+            metadata: { source: 'warn_policy', warnCaseId: result.warnCase.id, warnCount: result.warnCount },
+          });
+        }
+        consequence.untilMs = applied.untilMs;
+        consequence.durationMs = holdPolicy.durationMs;
+      }
+      const approval = await client.nukeGuard?.requestBanApproval?.({
+        guild,
+        targetMember,
+        actor,
+        reason,
+        warnCount: result.warnCount,
+        warnCaseId: result.warnCase.id,
+      });
+      if (!approval?.ok) fail('a jóváhagyási kérést nem sikerült elküldeni az adminoknak (nézd meg a biztonsági csatornát és szólj egy adminnak)');
+      consequence.kind = 'ban_pending';
+      dmLines.push(`**Következmény:** a felhalmozott figyelmeztetések miatt kitiltás jár, amit egy adminnak jóvá kell hagynia. Addig${consequence.durationMs ? ` ${formatDuration(consequence.durationMs)} timeouton vagy` : ' várakozol'}.`);
+    } catch (error) {
+      consequence.kind = 'failed';
+      consequence.error = error.userFacing ? error.message : clip(error.message, 160);
+    }
   } else if (policy?.actionType === 'ban') {
     const banReason = `Automatikus kitiltás (${result.warnCount} aktív figyelmeztetés): ${reason}`;
     try {
@@ -250,7 +293,7 @@ async function issueWarn({ guild, actor, targetMember, reason, evidence = null }
   }
 
   const nextPolicy = getWarnPolicyForCount(result.warnCount + 1);
-  if (consequence.kind !== 'ban') {
+  if (consequence.kind !== 'ban' && consequence.kind !== 'ban_pending') {
     dmLines.push(`**A következő figyelmeztetésnél:** ${consequenceLabel(nextPolicy)}`);
   }
   const dmSent = consequence.dmSent ?? await sendDm(targetMember.user, dmCard(guild, {
@@ -265,6 +308,7 @@ async function issueWarn({ guild, actor, targetMember, reason, evidence = null }
     timeout: `Automatikus timeout: ${formatDuration(consequence.durationMs)}, lejár ${relative(consequence.untilMs)}`,
     kept: `Már volt hosszabb timeout, az maradt (lejár ${relative(consequence.untilMs)}).`,
     ban: 'Automatikus végleges kitiltás végrehajtva.',
+    ban_pending: `A kitiltás admin jóváhagyására vár (jóváhagyási kérés a biztonsági csatornában)${consequence.durationMs ? `, addig ${formatDuration(consequence.durationMs)} timeout` : ''}.`,
     failed: `Az automatikus következmény nem sikerült: ${consequence.error}`,
   }[consequence.kind];
 
