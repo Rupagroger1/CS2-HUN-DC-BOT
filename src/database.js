@@ -2719,7 +2719,7 @@ async function ensureMysqlColumns(dbInstanceRef) {
 
 async function ensureSqliteSchema(dbInstanceRef) {
   for (const statement of SQLITE_SCHEMA_STATEMENTS) {
-    await dbInstanceRef.run(statement);
+    await runSchemaStatement(dbInstanceRef, statement);
   }
 
   await ensureSqliteColumns(dbInstanceRef);
@@ -2727,15 +2727,33 @@ async function ensureSqliteSchema(dbInstanceRef) {
   await persistNow();
 }
 
+// A tartós napló és az üzenet-pillanatképek táblái kiegészítők: ha a létrehozásuk valamiért nem sikerül, a bot ettől még elindul
+// (a két szolgáltatás adatbázis-hibánál magától kihagyja az írást), nem áll le az egész.
+const OPTIONAL_SCHEMA_TABLES = ['audit_log_archive', 'message_snapshots'];
+
+async function runSchemaStatement(dbInstanceRef, statement) {
+  try {
+    await dbInstanceRef.run(statement);
+  } catch (error) {
+    if (!OPTIONAL_SCHEMA_TABLES.some((table) => String(statement).includes(table))) throw error;
+    console.warn(`Opcionális tábla / index létrehozása sikertelen: ${error.message}`);
+  }
+}
+
 async function ensureMysqlSchema(dbInstanceRef) {
   for (const statement of MYSQL_SCHEMA_STATEMENTS) {
-    await dbInstanceRef.run(statement);
+    await runSchemaStatement(dbInstanceRef, statement);
   }
 
   await ensureMysqlColumns(dbInstanceRef);
 
   for (const index of MYSQL_INDEX_DEFINITIONS) {
-    await ensureMysqlIndex(dbInstanceRef, index.table, index.name, index.definition);
+    try {
+      await ensureMysqlIndex(dbInstanceRef, index.table, index.name, index.definition);
+    } catch (error) {
+      if (!OPTIONAL_SCHEMA_TABLES.includes(index.table)) throw error;
+      console.warn(`Opcionális index létrehozása sikertelen (${index.name}): ${error.message}`);
+    }
   }
 
   await backfillProfileProgress(dbInstanceRef);
