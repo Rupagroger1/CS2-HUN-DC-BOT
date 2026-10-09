@@ -49,7 +49,7 @@ class BackupHealthMonitor {
       issues.push({
         key: 'disabled',
         title: 'Az adatbázis-mentés ki van kapcsolva',
-        text: 'A bot semmilyen mentést nem készít (`DATABASE_BACKUP_ENABLED`). Ha az adatbázis megsérül vagy adat vész el, nincs mihez visszatérni. Kapcsold be a szerver `.env` fájljában, majd indítsd újra a botot.',
+        text: 'A bot semmilyen mentést nem készít (`DATABASE_BACKUP_DISABLED=true` van beállítva). Ha az adatbázis megsérül vagy adat vész el, nincs mihez visszatérni. Töröld ezt a sort a szerver `.env` fájljából, majd indítsd újra a botot.',
         ping: true,
       });
       return issues;
