@@ -39,6 +39,14 @@ const DEFAULT_BACKUP_TABLES = [
 // message_snapshots (rövid életű pillanatképek).
 
 
+// A mentés csak a kifejezett DATABASE_BACKUP_DISABLED=true (vagy 1 / yes / on / igen) értékkel kapcsolható ki. A korábbi
+// DATABASE_BACKUP_ENABLED beállítást szándékosan nem olvassuk: a régi mintafájl `false` értéke sok szerveren ottmaradt, és
+// csendben mentés nélkül hagyta az adatbázist.
+function isBackupEnabledFromEnv(env = process.env) {
+  const disabled = String(env.DATABASE_BACKUP_DISABLED ?? '').trim().toLowerCase();
+  return !['true', '1', 'yes', 'on', 'igen'].includes(disabled);
+}
+
 function formatTimestampForFile(date = new Date()) {
   const pad = (value) => String(value).padStart(2, '0');
   return [
@@ -253,3 +261,4 @@ class DatabaseBackupService {
 }
 
 module.exports = DatabaseBackupService;
+module.exports.isBackupEnabledFromEnv = isBackupEnabledFromEnv;
