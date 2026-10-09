@@ -29,7 +29,7 @@ Ha rövid idő alatt szokatlanul sokan lépnek be, a bot **raid-módba** kapcsol
 
 Ha a Discord-szerveren be van kapcsolva a **Szabályzat-ellenőrzés** (Membership Screening: Szerverbeállítások → Közösség → Szabályzat-ellenőrzés), a tag az **elfogadás után** kapja meg az alaprangot, nem a belépéskor. Aki nem fogadja el, nem kap rangot.
 
-- A 30 napnál fiatalabb fiók a belépéskor azonnal megkapja a Felfüggesztett rangot (a szabályzat elfogadása ezt nem oldja fel).
+- Az `ACCOUNT_MIN_AGE_DAYS` értékénél (alapból 7 napnál) fiatalabb fiók a belépéskor azonnal megkapja a Felfüggesztett rangot (a szabályzat elfogadása ezt nem oldja fel).
 - Ha a szabályzat-ellenőrzés ki van kapcsolva, a belépés ugyanúgy működik, mint eddig.
 
 ## Anti-nuke (a szerver szétverése ellen)
