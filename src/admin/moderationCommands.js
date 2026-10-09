@@ -45,7 +45,7 @@ async function warn(interaction, res) {
   const reason = readReason(interaction);
   const evidence = interaction.options.getString('bizonyitek')?.trim().slice(0, 1000) || null;
   const result = await actions.issueWarn({ guild: interaction.guild, actor: interaction.member, targetMember: member, reason, evidence });
-  const sanctioned = result.consequence.kind === 'timeout' || result.consequence.kind === 'ban';
+  const sanctioned = ['timeout', 'ban', 'ban_pending'].includes(result.consequence.kind);
   await res.show(ui.card({
     color: result.consequence.kind === 'failed' ? ui.COLORS.error : (sanctioned ? ui.COLORS.sanction : ui.COLORS.warn),
     title: '⚠️ Figyelmeztetés rögzítve',
@@ -55,7 +55,7 @@ async function warn(interaction, res) {
       [
         ui.line('Aktív figyelmeztetések', `${result.warnCount} · ez lejár ${ui.relative(result.warnCase.expiresAt)}`),
         ui.line('Következmény', result.consequence.kind === 'none' ? 'nincs (ennél a lépcsőnél még nem jár)' : result.autoResult),
-        result.consequence.kind === 'ban' ? null : ui.line('Következő figyelmeztetésnél', actions.consequenceLabel(result.nextPolicy)),
+        ['ban', 'ban_pending'].includes(result.consequence.kind) ? null : ui.line('Következő figyelmeztetésnél', actions.consequenceLabel(result.nextPolicy)),
       ],
     ],
     footer: `Ügy #${result.warnCase.id} · ${dmText(result.dmSent)} · naplózva`,
