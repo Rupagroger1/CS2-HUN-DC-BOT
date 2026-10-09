@@ -1,0 +1,69 @@
+name: Env config (Cybrancee)
+
+# A Cybrancee szerveren lévő .env beállításainak megnézése és kulcsonkénti módosítása, kézzel indítva
+# (Actions -> "Env config (Cybrancee)" -> Run workflow, az audit ágat választva).
+#
+#   list   - kilistázza a beállításokat; a titkos értékeket (token, jelszó, API-kulcs...) elrejti
+#   set    - egy beállítás átírása / hozzáadása (key + value)
+#   unset  - egy beállítás törlése (key)
+#
+# Csak a .env.example fájlban felsorolt, nem titkos, nem védett beállítást módosít, egyszerű (betű / szám / szóköz / pont / vessző /
+# kettőspont / per-jel / kötőjel / aláhúzás) értékre. Titkos jellegű kulcsot (token, jelszó, API-kulcs, webhook, adatbázis-hozzáférés) és védett
+# kulcsot nem módosít: azokat a Cybrancee panelen kell beállítani. TITKOT SOHA NE ÍRJ A "value" MEZŐBE: a megadott érték a futás
+# adatai között akkor is látszik és eltárolódik, ha a szkript elutasítja.
+# Módosítás előtt mentést készít (.env.bak-...), utána visszaolvassa és ellenőrzi; hiba esetén visszaállítja az eredetit.
+# A részletek: docs/deploy-cybrancee.md
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Művelet'
+        type: choice
+        options: [list, set, unset]
+        default: list
+      key:
+        description: 'Beállítás neve (set / unset), pl. TEXT_XP_MIN'
+        type: string
+        required: false
+      value:
+        description: 'Új érték (csak set). NE írj ide titkot: a futás adataiban látszik'
+        type: string
+        required: false
+      restart:
+        description: 'A bot újraindítása a módosítás után'
+        type: boolean
+        default: false
+
+concurrency:
+  group: env-config-cybrancee
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  env-config:
+    # Csak az audit ágról fut (véletlenül más ágról indítva nem csinál semmit).
+    if: github.ref == 'refs/heads/audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/scripts
+            .env.example
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # A bemenetek csak környezeti változón át jutnak a szkriptbe (nem a parancssorba), így nem lehet bennük parancsot átcsempészni.
+      - name: .env kezelése
+        env:
+          PANEL_URL: https://panel.cybrancee.com
+          SERVER_ID: ba9c897c
+          PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
+          ACTION: ${{ inputs.action }}
+          KEY: ${{ inputs.key }}
+          VALUE: ${{ inputs.value }}
+          RESTART: ${{ inputs.restart }}
+        run: bash .github/scripts/env-config-cybrancee.sh
