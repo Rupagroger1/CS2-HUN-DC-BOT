@@ -119,7 +119,7 @@
           {
             "@type": "Question",
             "name": "Hogyan védett a szerver?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Automatikus védelem működik az adathalász linkek és a feltört fiókok ellen, a háttérben pedig aktív moderátorok dolgoznak." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Többrétegű, automatikus védelem működik az adathalász linkek, a feltört fiókok, a tömeges belépések és a szerver elleni támadások ellen, a háttérben pedig a szerver adminisztrátorai felügyelnek. Az adminisztrátori lépések naplózottak, az adatkezelés átlátható. Részletek a Biztonság oldalon." }
           },
           {
             "@type": "Question",
@@ -184,6 +184,7 @@
         <a href="#bot">A bot</a>
         <a href="#toplista">Toplista</a>
         <a href="#szabalyzat">Szabályzat</a>
+        <a href="/biztonsag">Biztonság</a>
         <a href="#gyik">GYIK</a>
       </nav>
       <a class="btn btn--primary btn--sm" href="/discord" rel="noopener">
@@ -421,8 +422,21 @@
             <div class="tile__text">
               <span class="tile__icon"><svg class="icon"><use href="#i-shield"/></svg></span>
               <h3>Védett szerver</h3>
-              <p>Adathalász linkek és feltört fiókok ellen automatikus védelem, a háttérben aktív moderátorokkal.</p>
+              <p>Többrétegű, automatikus védelem és emberi felügyelet óvja a közösséget: a belépéstől az adminisztrátori döntésekig a lényeges lépéseket figyeljük és naplózzuk.</p>
+              <p class="tile__more"><a class="textlink" href="/biztonsag">Teljes biztonsági áttekintés <svg class="icon"><use href="#i-arrow"/></svg></a></p>
             </div>
+            <ul class="shield-list" aria-label="A védelem elemei">
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Adathalász- és csalásvédelem</strong><span>Hamis és megtévesztő linkek felismerése, törlés és adminisztrátori riasztás.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Feltört fiókok felismerése</strong><span>A szórt üzenetek törlése, a fiók ideiglenes korlátozása, a tulajdonos értesítése.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Új tagok védelme</strong><span>A friss fiókok és az újonnan érkezők eleinte korlátozást kapnak.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Raid-védelem</strong><span>Tömeges belépésnél automatikus védekező üzemmód és riasztás.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Védelem a szerver szerkezete ellen</strong><span>A tömeges törlést, az idegen botokat és a jogosulatlan jogkiosztást észleli, riaszt, és a gyanús végrehajtó jogait korlátozza.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Jóváhagyás a legsúlyosabb lépéseknél</strong><span>A Próbaidős Admin figyelmeztetéséből járó végleges kitiltáshoz Admin jóváhagyás kell.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Részletes napló</strong><span>A bejegyzések a Discordon kívül, az adatbázisban is megmaradnak, a naplócsatorna törlése riasztást vált ki.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Biztonságos csapatkeresés</strong><span>Zárt hangszoba, az igazolatlan adat jelölése, a Steam-profil csak engedéllyel látható.</span></div></li>
+              <li><span class="shield-list__ico"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>Adatmentés</strong><span>Rendszeres, automatikus mentés, amelynek működését óránként ellenőrizzük.</span></div></li>
+            </ul>
+            <p class="shield-note">Egyetlen rendszer sem tökéletes, ezért az automatikus védelem mellett a szerver adminisztrátorai is felügyelik a közösséget.</p>
           </article>
         </div>
       </div>
@@ -736,7 +750,7 @@
           </details>
           <details class="faq__item panel">
             <summary>Hogyan védett a szerver? <svg class="icon"><use href="#i-chevron"/></svg></summary>
-            <p>Automatikus védelem működik az adathalász linkek és a feltört fiókok ellen, a háttérben pedig aktív moderátorok dolgoznak.</p>
+            <p>Többrétegű, automatikus védelem működik az adathalász linkek, a feltört fiókok, a tömeges belépések és a szerver elleni támadások ellen, a háttérben pedig a szerver adminisztrátorai felügyelnek. Az adminisztrátori lépések naplózottak, az adatkezelés átlátható. Részletek a <a class="textlink" href="/biztonsag">Biztonság</a> oldalon.</p>
           </details>
           <details class="faq__item panel">
             <summary>Van saját Discord-bot a szerveren? <svg class="icon"><use href="#i-chevron"/></svg></summary>
@@ -791,6 +805,7 @@
         <a href="#bot">A bot</a>
         <a href="#toplista">Toplista</a>
         <a href="#szabalyzat">Szabályzat</a>
+        <a href="/biztonsag">Biztonság</a>
         <a href="#gyik">GYIK</a>
         <a href="/csapattars-keresese">Csapattárs-keresés útmutató</a>
         <a href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank">TikTok</a>
