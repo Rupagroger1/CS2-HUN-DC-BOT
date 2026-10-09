@@ -64,6 +64,13 @@ const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
+const {
+  attachmentCount,
+  collectMessageText,
+  extractInviteCodes,
+  extractUrls,
+  hostnameOf: getHostname,
+} = require('./services/messageContent');
 const { rolePingLedger } = require('./services/rolePingLedger');
 const InviteTracker = require('./services/inviteTracker');
 const RestMonitor = require('./services/restMonitor');
@@ -1816,10 +1823,16 @@ const SPAM_KEYWORDS = parseKeywordList(
   process.env.SPAM_KEYWORDS
     ?? 'crypto,withdraw,deposit,rebate,airdrop,bonus,claim,usdt,btc,eth,stake,casino',
 );
-const SPAM_DOMAINS = parseKeywordList(
-  process.env.SPAM_DOMAINS
-    ?? 'bit.ly,cutt.ly,tinyurl.com,shorturl.at,t.me,discord.gift,steamcommmunity.com',
-);
+// Mindig tiltott címek: a Discord-meghívót elrejtő átirányítók (a meghívó-szűrőt kerülnék ki), függetlenül a SPAM_DOMAINS értékétől.
+const ALWAYS_BLOCKED_DOMAINS = ['dsc.gg', 'discord.me', 'discord.link', 'invite.gg'];
+const SPAM_DOMAINS = [...new Set([
+  ...parseKeywordList(
+    process.env.SPAM_DOMAINS
+      ?? 'bit.ly,bitly.com,cutt.ly,tinyurl.com,shorturl.at,shorturl.gg,t.me,discord.gift,steamcommmunity.com,is.gd,rb.gy,ow.ly,rebrand.ly,tiny.cc,v.gd,clck.ru,s.id,t.ly,adf.ly,bit.do,x.gd,ouo.io',
+  ),
+  ...ALWAYS_BLOCKED_DOMAINS,
+])];
+const SPAM_KEYWORD_PATTERNS = SPAM_KEYWORDS.map((keyword) => new RegExp(`(?<![\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu'));
 const SPAM_ALLOW_ROLE_IDS = new Set(parseIdList(process.env.SPAM_ALLOW_ROLE_IDS));
 const SPAM_ALLOW_CHANNEL_IDS = new Set(parseIdList(process.env.SPAM_ALLOW_CHANNEL_IDS));
 const SPAM_BLOCK_IMAGE_ONLY = (process.env.SPAM_BLOCK_IMAGE_ONLY ?? 'false').trim().toLowerCase() === 'true';
@@ -2073,7 +2086,6 @@ let commandRateLimitLastSweep = 0;
 const inviteModerationLocks = new Map(); // guildId:userId -> Promise
 const discordInviteLookupCache = new Map(); // inviteCode -> { guildId, expiresAt }
 const INVITE_MODERATION_STATE_PREFIX = 'invite_moderation';
-const DISCORD_INVITE_REGEX = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]+)/gi;
 const DATA_BACKUP_INTERVAL_MIN = Number.parseInt(process.env.DATA_BACKUP_INTERVAL_MIN ?? '360', 10);
 const DATA_BACKUP_KEEP = Number.parseInt(process.env.DATA_BACKUP_KEEP ?? '48', 10);
 const RULES_CHANNEL_ID = parseSnowflake(process.env.RULES_CHANNEL_ID);
@@ -2880,52 +2892,6 @@ function formatMinutes(totalMinutes) {
   return `${formatNumber(minutes)} perc`;
 }
 
-function collectMessageText(message) {
-  const parts = [];
-  if (message?.content) {
-    parts.push(message.content);
-  }
-
-  for (const embed of message?.embeds ?? []) {
-    if (embed.title) parts.push(embed.title);
-    if (embed.description) parts.push(embed.description);
-    if (embed.url) parts.push(embed.url);
-    if (embed.author?.name) parts.push(embed.author.name);
-    if (embed.footer?.text) parts.push(embed.footer.text);
-    if (Array.isArray(embed.fields)) {
-      for (const field of embed.fields) {
-        if (field?.name) parts.push(field.name);
-        if (field?.value) parts.push(field.value);
-      }
-    }
-  }
-
-  return parts.join(' ');
-}
-
-function extractUrls(text) {
-  if (!text) {
-    return [];
-  }
-  const matches = text.match(/https?:\/\/[^\s<>()]+/gi);
-  if (!matches) {
-    return [];
-  }
-  return matches.map((raw) => raw.replace(/[),.]+$/, ''));
-}
-
-function getHostname(rawUrl) {
-  if (!rawUrl) {
-    return null;
-  }
-  try {
-    const url = new URL(rawUrl);
-    return url.hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return null;
-  }
-}
-
 function isBlockedDomain(hostname) {
   if (!hostname) {
     return false;
@@ -2977,11 +2943,10 @@ function shouldDeleteSpamMessage(message) {
     return 'blocked-domain';
   }
 
-  const hasKeyword = SPAM_KEYWORDS.length
-    ? SPAM_KEYWORDS.some((keyword) => lower.includes(keyword))
-    : false;
+  // Szó eleji illesztés: az „eth” a „Seth” / „Kenneth” névben nem találat, az „ethereum” / „claims” viszont az.
+  const hasKeyword = SPAM_KEYWORD_PATTERNS.some((pattern) => pattern.test(lower));
   const hasPromoSignal = urls.length > 0
-    || (message.attachments?.size ?? 0) > 0
+    || attachmentCount(message) > 0
     || (message.embeds?.length ?? 0) > 0;
   if (hasKeyword && hasPromoSignal) {
     return 'keyword-promo';
@@ -3692,8 +3657,55 @@ client.on(Events.GuildCreate, async (guild) => {
   }
 });
 
+// Idegen Discord-szerver meghívója: törlés és lépcsős szankció (figyelmeztetés, kirúgás, kitiltás). Az üzenet összes
+// meghívó-kódját megnézi (egy engedélyezett meghívó mellé elbújtatott idegen is megfogja), a továbbított üzenetekét is.
+// true, ha az üzenetet kezelte (törölte).
+async function moderateDiscordInvites(message) {
+  // Legfeljebb 5 kódot oldunk fel (minden kód egy API-hívás): egy tucat meghívót tartalmazó üzenet így sem terheli a botot.
+  // Ennél több meghívó egy üzenetben nem jogos (a hatodik mögé idegen szervert lehetne elrejteni), ezért az már szabálysértés.
+  const inviteCodes = extractInviteCodes(collectMessageText(message));
+  const checkedCodes = inviteCodes.slice(0, 5);
+  if (inviteCodes.length > 5) checkedCodes.push(inviteCodes[5]);
+  for (const [index, inviteCode] of checkedCodes.entries()) {
+    const shouldIgnoreInvite = index < 5 && await shouldIgnoreDiscordInviteModeration(inviteCode, message.guild.id);
+    if (shouldIgnoreInvite) continue;
+
+    logManager.noteBotDeletion(message.id, 'meghívószűrő: más Discord-szerver meghívója');
+    await message.delete().catch(() => {});
+    try {
+      await handleDiscordInviteViolation(message, inviteCode);
+    } catch (error) {
+      const details = {
+        stack: error?.stack ?? null,
+        guildId: message.guild?.id ?? null,
+        channelId: message.channelId ?? null,
+        userId: message.author?.id ?? null,
+        inviteCode,
+      };
+      if (isMissingPermissionsError(error)) {
+        console.warn(`Discord invite moderációs figyelmeztetés: ${error.message}`);
+        runtimeState?.noteIssue('warn', 'discord_invite_moderation_permissions', `Discord invite moderációs figyelmeztetés: ${error.message}`, details);
+      } else {
+        console.error(`Discord invite moderációs hiba: ${error.message}`);
+        runtimeState?.noteIssue('error', 'discord_invite_moderation', `Discord invite moderációs hiba: ${error.message}`, details);
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 client.on(Events.MessageCreate, async (message) => {
-  if (!message || !message.guild || message.author?.bot) {
+  if (!message || !message.guild) {
+    return;
+  }
+  if (message.author?.bot) {
+    // Webhookok és idegen botok üzenete: csak az adathalász-linkeket nézi át a biztonsági őr (a saját botunkét nem).
+    if (isAllowedGuildId(message.guild.id)) {
+      await securityGuard.inspectBotMessage(message).catch((error) => {
+        console.error(`Biztonsági őr hiba (bot-üzenet): ${error.message}`);
+      });
+    }
     return;
   }
   if (!isAllowedGuildId(message.guild.id)) {
@@ -3711,33 +3723,8 @@ client.on(Events.MessageCreate, async (message) => {
     return;
   }
 
-  DISCORD_INVITE_REGEX.lastIndex = 0;
-  const inviteMatch = DISCORD_INVITE_REGEX.exec(message.content ?? '');
-  if (inviteMatch?.[1]) {
-    const shouldIgnoreInvite = await shouldIgnoreDiscordInviteModeration(inviteMatch[1], message.guild.id);
-    if (!shouldIgnoreInvite) {
-      logManager.noteBotDeletion(message.id, 'meghívószűrő: más Discord-szerver meghívója');
-      await message.delete().catch(() => {});
-      try {
-        await handleDiscordInviteViolation(message, inviteMatch[1]);
-      } catch (error) {
-        const details = {
-          stack: error?.stack ?? null,
-          guildId: message.guild?.id ?? null,
-          channelId: message.channelId ?? null,
-          userId: message.author?.id ?? null,
-          inviteCode: inviteMatch[1],
-        };
-        if (isMissingPermissionsError(error)) {
-          console.warn(`Discord invite moderációs figyelmeztetés: ${error.message}`);
-          runtimeState?.noteIssue('warn', 'discord_invite_moderation_permissions', `Discord invite moderációs figyelmeztetés: ${error.message}`, details);
-        } else {
-          console.error(`Discord invite moderációs hiba: ${error.message}`);
-          runtimeState?.noteIssue('error', 'discord_invite_moderation', `Discord invite moderációs hiba: ${error.message}`, details);
-        }
-      }
-      return;
-    }
+  if (await moderateDiscordInvites(message)) {
+    return;
   }
 
   // A spam- és meghívó-szűrőn átjutott üzenetek számítanak aktivitásnak.
@@ -3763,11 +3750,26 @@ client.on(Events.MessageCreate, async (message) => {
   });
 });
 
+// Szerkesztett üzenet: ugyanazon a szűrőláncon megy át, mint az új (az utólag beírt meghívó, link vagy kulcsszó sem
+// kerülheti ki), a késve érkező link-előnézet (embed) is.
+async function handleEditedMessage(oldMessage, newMessage) {
+  const contentChanged = oldMessage?.partial || (oldMessage?.content ?? '') !== (newMessage.content ?? '');
+  // A régi kulcsszó-szűrő csak az utólag átírt szövegre fut: a késve érkező link-előnézet (embed) szövege nem a taggé.
+  const legacyReason = contentChanged && !newMessage.partial && !newMessage.author?.bot ? shouldDeleteSpamMessage(newMessage) : null;
+  const guardResult = await securityGuard.inspectMessageUpdate(oldMessage, newMessage, { legacyReason });
+  if (guardResult?.handled || newMessage.partial || newMessage.author?.bot || !newMessage.member) {
+    return;
+  }
+  if (contentChanged) {
+    await moderateDiscordInvites(newMessage);
+  }
+}
+
 client.on(Events.MessageUpdate, (oldMessage, newMessage) => {
   if (!newMessage?.guild || !isAllowedGuildId(newMessage.guild.id)) {
     return;
   }
-  securityGuard.inspectMessageUpdate(oldMessage, newMessage).catch((error) => {
+  handleEditedMessage(oldMessage, newMessage).catch((error) => {
     console.error(`Biztonsági őr hiba (szerkesztés): ${error.message}`);
   });
 });

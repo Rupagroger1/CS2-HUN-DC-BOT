@@ -75,3 +75,24 @@ Mostantól, ha a figyelmeztetést **Próbaidős Admin** (vagy alacsonyabb szint)
 - elvetésnél a tag nincs kitiltva, a timeout marad; jóváhagyásnál a kitiltás végrehajtódik, az aktív ügyek lezárulnak, és a jóváhagyó neve bekerül az ügyek közé.
 
 Admin vagy magasabb szint esetén minden marad a régi (automatikus kitiltás).
+
+## Üzenetszűrők (adathalász-, spam- és meghívó-védelem)
+
+A biztonsági őr (`src/services/securityGuard.js`) és a régi spamszűrő a közös `src/services/messageContent.js` segítségével nézi át az üzeneteket.
+
+**Mit lát az őr?**
+- A linkeket séma nélkül is (`pelda.ru/gift`, `www.pelda.ru`, szó közepén álló `https://` is), a böngésző által másképp értelmezett alakokat is (`https://steamcommunity.com(@evil.ru`, zárójel, port, Unicode-pont, fordított perjel).
+- Az üzenet minden szöveges részét: tartalom, **továbbított üzenet**, **szavazás** (kérdés és válaszok), **link-gombok** és az új típusú (Components V2) botüzenetek szövegét.
+- **Szerkesztést**: az utólag átírt üzenet ugyanazon a szűrőn megy át, mint az új; a késve érkező link-előnézet is (az előnézet leírása viszont **nem** büntet: azt harmadik fél írta, így csak a link címe számít).
+- **Webhookok és idegen botok** üzenetét (az adathalász-linkeket törli, és riaszt, de csak az első riasztás pingel), a saját botunkét nem.
+- **Staff-tagok** üzenetét is: adathalász-link esetén törlés + riasztás FőAdmin-pinggel (némítás nélkül); ugyanaz az idegen linkes üzenet több csatornában szintén (a link nélküli közlemény nem akad el). A kapcsoló: `SECURITY_STAFF_CHECKS`.
+- **Utánzó címeket**: márka-hasonmás (`steamcommunlty`, `dıscord-nitro`), márka-aldomain (`discord.com.evil.ru`, `discord.evil.ru`), csaló szavak (`gift`, `nitro`, `claim`, `verify`...), gyenge végződéssel (`.me`, `.co`) és útvonal nélkül is.
+- A **Discord-meghívókat** minden alakjukban és mindet (nem csak az elsőt). Öt feletti meghívó egy üzenetben már szabálysértés.
+
+**Téves találatok ellen:** a hétköznapi szöveg nem link: `Szia.Top`, `peti.gg` (Discord-név), `zoli.gg@gmail.com`, kód-részlet (`java.net`), fájlnév (`setup.zip`). Szavakkal egyező végződésnél (`.gg`, `.top`, `.pro`, `.live`...) a séma és útvonal nélküli cím csak kötőjellel vagy számjeggyel (`discord-nitro.top`) számít linknek; az utánzó / listás címeket az adathalász-ellenőrzés ettől függetlenül megtalálja. A kulcsszó-szűrő szó elejére illeszt (a `Seth` név nem találat az `eth` kulcsszóra).
+
+**Alapból tiltott rövidítők:** a `SPAM_DOMAINS` alapértéke bővült (`bit.ly`, `bitly.com`, `shorturl.gg`, `s.id`, `t.ly`, `adf.ly`, `bit.do`, `x.gd`, `ouo.io`...), a Discord-meghívót elrejtő átirányítók (`dsc.gg`, `discord.me`, `discord.link`, `invite.gg`) mindig tiltottak.
+
+**Beállítások (`.env`, mind elhagyható):** `SECURITY_STAFF_CHECKS`, `SECURITY_BOT_MESSAGE_CHECKS`, `SPAM_DOMAINS` (lásd `.env.example`).
+
+**Ismert korlát:** a bot nem tud olyan címet felismerni, amely se nem utánzó, se nem szerepel az adathalász-listán (teljesen új, ártatlan nevű domain); erre a médiazár (az első 24 órában nincs link) és a több csatornás azonos üzenet felismerése nyújt védelmet.
