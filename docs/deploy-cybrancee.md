@@ -30,3 +30,42 @@ Ettol kezdve minden `audit` agba kerulo valtozas magatol feltoltodik.
 - Ha a kulcs lejar vagy kiszivarog, a panelen told, hozz letre ujat, es frissitsd a secretet.
 - A Cybrancee panel IP-szuressel vagy bot-vedelemmel megakadalyozhatja az API-hivasokat;
   ilyenkor a futas 403-mal hibazik, a `Feltoltes es ujrainditas` lepesben.
+
+## Az `.env` megnézése és módosítása (Env config)
+
+A szerveren lévő `.env` beállításait kézzel indítható lépéssel lehet megnézni és egyenként módosítani, a panel megnyitása nélkül
+(`.github/workflows/env-config-cybrancee.yml`, ugyanazt a `PANEL_API_KEY` secretet használja, mint a telepítés).
+
+**Indítás:** repo → Actions → **Env config (Cybrancee)** → Run workflow (az `audit` ágat választva):
+
+| Művelet | Mit csinál |
+| --- | --- |
+| `list` | Kilistázza a beállításokat. Értéket csak akkor mutat, ha a kulcs szerepel a `.env.example` fájlban, nem titkos nevű, és az érték egyszerű (betű, szám, szóköz, pont, vessző, kettőspont, per-jel, kötőjel, aláhúzás) és nem titokszerű. **Minden mást elrejt**, és csak azt írja ki, hogy elrejtve, meg a hosszát. |
+| `set` | Egy beállítás átírása vagy hozzáadása (`key` + `value`). |
+| `unset` | Egy beállítás törlése (`key`). |
+
+A `restart` bepipálásával a bot a módosítás után újraindul (a beállítások csak újraindításkor lépnek életbe); ez akkor is megtörténik, ha nem volt mit módosítani
+(pl. egy korábbi, sikertelen újraindítás megismétlésére). A lépés ~10 másodpercenként legfeljebb egy percig várja, hogy a szerver `running` állapotú legyen,
+különben piros lesz a futás. Ez nem bizonyítja, hogy a bot stabilan fut: a módosítás után nézd meg a Discordon vagy a panel konzolján. Ha az újraindítás nem sikerül,
+az `.env` a módosított értéken marad (az eredeti a mentésben van, a hibaüzenet kiírja a nevét): futtasd újra a műveletet a régi értékkel, vagy másold vissza a mentést a panelen.
+
+**Mit lehet módosítani:** átírni vagy hozzáadni csak a `.env.example` fájlban felsorolt (akár kikommentezett) beállítást lehet, új beállítást előbb abba kell felvenni.
+Törölni (`unset`) az ismeretlen, nem titkos kulcsot is lehet (pl. egy régi, már nem használt beállítást), de annak az értéke sosem íródik ki.
+A védelmi kapcsolók (`SECURITY_*`, `ACCOUNT_MIN_AGE_DAYS`, `DATABASE_BACKUP_DISABLED`...) és a rang-/csatornaazonosítók szándékosan átírhatók, mert ez az eszköz fő célja; az értéket a szkript nem vizsgálja (a nyoma a futás összefoglalójában és a mentésben marad). Nem módosítható és nem törölhető:
+- titkos jellegű kulcs (pl. `DISCORD_TOKEN`, `MYSQL_*`, `*_API_KEY`, `*_TOKEN`, `*_PASSWORD`, `*_PWD`, `*_PIN`, `*_JWT`, `*WEBHOOK*`, `*_URL`);
+- védett kulcs: `GUILD_ID`, `APPLICATION_ID`, `CLIENT_ID`, `DATABASE_PROVIDER`, `RESTRICT_GUILD_ID`;
+- útvonal-jellegű kulcs (`*_PATH`, `*_DIR`, `*_FILE`): rossz érték fontos fájlokat vihetne el.
+
+Ezeket a Cybrancee panelen kell beállítani. Az érték is csak egyszerű, nem titokszerű lehet (legfeljebb 200 karakter, nem lehet benne idézőjel,
+`#`, `=`, `$`, `@`, `!`, fordított perjel, sortörés), és ha a jelenlegi érték titokszerű, azt sem írja felül, nem törli.
+
+**Biztonsági szabályok:**
+- **Titkot soha ne írj a `value` mezőbe**: a GitHub a megadott értéket a lépés fejlécében, a futás adatai között akkor is megőrzi, ha a szkript elutasítja. A szkript saját kimenete és az összefoglaló viszont nem tartalmaz titkot, mert csak a fenti biztonságos alakú értékek íródnak ki.
+- Az `.env`-et sosem írja felül egészében: csak a megadott sort cseréli (vagy adja hozzá / törli), a többi sor bájtra pontosan marad (a sorvégek soronként, a záró sortörés hiánya is; a módosított sor `export` előtagja megmarad, a sor végén álló megjegyzése viszont elvész). Egyetlen kivétel: ha egy záró sortörés nélküli CRLF fájl utolsó sora törlődik, az új utolsó sor végén egy CR maradhat (a dotenv-nek ez nem számít). Ha a kulcs kétszer szerepel, vagy többsoros értékű, nem nyúl hozzá.
+- Ha az `.env` szokatlan (HTML-oldal, üres, nem UTF-8, NUL vagy BOM jel, magányos CR sorvég, lezáratlan idézőjel, nincs benne `DISCORD_TOKEN`/`GUILD_ID`), semmit nem csinál, és hibát jelez.
+- Módosítás előtt mentést készít a szerver gyökerébe (`.env.bak-ÉÉÉÉHHNN-ÓÓPPMM`, az utolsó 5-öt tartja meg, a mentést visszaolvasva ellenőrzi), a mentés után, az írás előtt újra beolvassa a fájlt (ha közben megváltozott, megáll; a pár másodperces ablakot a panel API nem teszi teljesen kizárhatóvá, ezért egyszerre csak egy szerkesztés legyen folyamatban), és írás után visszaolvassa. Az írás ellenőrzéséig bármilyen hibánál vagy megszakításnál visszaállítja az eredetit, és a visszaállítás sikerét is ellenőrzi. Ha az sem sikerül, piros hibában kiírja, melyik `.env.bak-…` fájlt kell a panelen `.env` néven visszamásolni.
+- A `.env.bak-…` mentések a **teljes `.env`-et tartalmazzák, titkokkal együtt** (a szerveren, nem a GitHubon). Token-csere után a régi mentéseket érdemes a panelen törölni.
+- Csak az `audit` ágról fut. Ez balesetvédelem, nem hozzáférési határ: a munkafolyamatot bárki elindíthatja, akinek írási joga van a repóhoz. Ha ennél erősebb védelem kell, a `PANEL_API_KEY`-t GitHub Environmentbe lehet tenni, `audit` ágra korlátozva és kötelező jóváhagyóval.
+- Egyszerre egy módosítást indíts, és utána nézd meg az eredményt (a telepítés külön sorban fut, nem várja be ezt).
+
+Az eredmény (a beállítások listája, a módosítás régi → új értéke) a futás összefoglalójában is látszik.
