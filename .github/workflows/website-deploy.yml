@@ -1,0 +1,63 @@
+name: Deploy website (Cloudflare Pages)
+
+# A weboldal (website/ mappa) feltöltése a Cloudflare Pages "cs2hun" projektbe (cs2hun.hu).
+# Az audit ágba kerülő weboldal-változások automatikusan élesre kerülnek; kézzel is indítható
+# (Actions -> "Deploy website (Cloudflare Pages)" -> Run workflow, az audit ágat választva).
+#
+# Kell hozzá két GitHub-secret (Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN   - Cloudflare API-kulcs "Cloudflare Pages: Edit" joggal
+#   CLOUDFLARE_ACCOUNT_ID  - a Cloudflare-fiók azonosítója
+# A részletek: docs/deploy-cybrancee.md (Weboldal közzététele szakasz)
+on:
+  push:
+    branches: [audit]
+    paths:
+      - 'website/**'
+  workflow_dispatch:
+
+concurrency:
+  group: website-deploy-cloudflare
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Csak az audit ágról megy élesre (véletlenül más ágról indítva nem csinál semmit).
+    if: github.ref == 'refs/heads/audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Hozzáférés ellenőrzése
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Hiányzik a CLOUDFLARE_API_TOKEN vagy a CLOUDFLARE_ACCOUNT_ID secret. Állítsd be a GitHubon (Settings -> Secrets and variables -> Actions), a leírás: docs/deploy-cybrancee.md."
+            exit 1
+          fi
+
+      # Hibás oldal (érvénytelen JSON-LD, beágyazott stílus/script, törött hivatkozás) nem kerülhet élesre.
+      - name: Weboldal-ellenőrzés
+        run: node .github/scripts/website-check.mjs website
+
+      - name: Függőségek (wrangler)
+        working-directory: website
+        run: npm ci --no-audit --no-fund
+
+      - name: Feltöltés a Cloudflare Pages-re
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy --branch main --project-name cs2hun

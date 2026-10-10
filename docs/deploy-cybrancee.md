@@ -69,3 +69,26 @@ Ezeket a Cybrancee panelen kell beállítani. Az érték is csak egyszerű, nem 
 - Egyszerre egy módosítást indíts, és utána nézd meg az eredményt (a telepítés külön sorban fut, nem várja be ezt).
 
 Az eredmény (a beállítások listája, a módosítás régi → új értéke) a futás összefoglalójában is látszik.
+
+## A weboldal közzététele (Cloudflare Pages)
+
+A `website/` mappa változásai (cs2hun.hu) az `audit` ágba kerülés után **automatikusan élesre mennek**
+(`.github/workflows/website-deploy.yml`, Cloudflare Pages `cs2hun` projekt, a bot telepítésétől függetlenül). Kézzel is indítható:
+Actions → **Deploy website (Cloudflare Pages)** → Run workflow (az `audit` ágat választva).
+
+**Egyszeri beállítás (a tulajdonos végzi, a kulcsot senkinek nem kell megmutatni):**
+1. Cloudflare (dash.cloudflare.com) → jobb felül a profil → **My Profile → API Tokens → Create Token → Create Custom Token**.
+   Jogosultság: **Account → Cloudflare Pages → Edit**, a fiók: a saját fiókod. Create Token, a kulcsot másold ki (csak egyszer látszik).
+2. A fiók azonosítója: Cloudflare → **Workers & Pages → Overview**, jobb oldalt az **Account ID** (vagy a böngésző címsorában a `dash.cloudflare.com/` utáni hosszú szám-betű sor).
+3. GitHub → a repó → **Settings → Secrets and variables → Actions → New repository secret**, kétszer:
+   - név: `CLOUDFLARE_API_TOKEN`, érték: a kimásolt kulcs
+   - név: `CLOUDFLARE_ACCOUNT_ID`, érték: az Account ID
+
+**Mit csinál egy futás:**
+- Ha a két secret valamelyike hiányzik, érthető hibaüzenettel megáll (semmi nem kerül fel).
+- Feltöltés előtt ellenőrzi a weboldalt (`.github/scripts/website-check.mjs`): érvényes-e minden JSON-LD, nincs-e beágyazott stílus vagy script (a szigorú CSP letiltaná), léteznek-e a helyi hivatkozások. Hibás oldal nem kerül élesre.
+- Majd `wrangler pages deploy --branch main --project-name cs2hun`: ugyanaz, mint a kézi `npm run deploy` a `website` mappából (a `functions/` mappa, vagyis az élő `/api/stats` is felmegy).
+
+**Visszaállítás, ha egy változat rossz lett:** Cloudflare → Workers & Pages → `cs2hun` → **Deployments** → a korábbi, jó változat mellett **Rollback to this deployment** (azonnali, nem kell hozzá kód).
+
+**Figyelem az első közzétételnél:** az `audit` ág weboldala az eddig közzé nem tett korábbi változásokat is tartalmazza (a „A bot” szekció, a nyerőgép-frissítés, a Biztonság oldal), ezek az első futással együtt kerülnek fel.
