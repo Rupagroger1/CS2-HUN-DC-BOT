@@ -409,20 +409,26 @@ function memberUpdateCard(entry, context) {
   }
 }
 
+// Ideiglenes szoba: a csatorna a kártya után hamar törlődik (a megemlítés "ismeretlen"-nek látszana), ezért csak a név.
+function voiceChannelLabel(id, name, temp) {
+  if (temp && name) return `**${escapeMarkdown(name)}**`;
+  return channelLabel(id, name);
+}
+
 function voiceCard(entry, context) {
   const meta = entry.metadata ?? {};
   const subject = subjectFor(entry.userId, context, meta);
   switch (entry.action) {
     case 'voice_join':
-      return { color: COLORS.voice, title: '🎤 Belépett hangcsatornába', subject, details: [line('Csatorna', channelLabel(entry.channelId, meta.channelName))] };
+      return { color: COLORS.voice, title: '🎤 Belépett hangcsatornába', subject, details: [line('Csatorna', voiceChannelLabel(entry.channelId, meta.channelName, meta.temp))] };
     case 'voice_leave':
-      return { color: COLORS.voice, title: '🎤 Kilépett a hangcsatornából', subject, details: [line('Csatorna', channelLabel(entry.channelId, meta.channelName))] };
+      return { color: COLORS.voice, title: '🎤 Kilépett a hangcsatornából', subject, details: [line('Csatorna', voiceChannelLabel(entry.channelId, meta.channelName, meta.temp))] };
     case 'voice_move':
       return {
         color: COLORS.voice,
         title: '🎤 Hangcsatornát váltott',
         subject,
-        details: [line('Csatorna', `${channelLabel(meta.fromChannelId, meta.fromChannelName)} → ${channelLabel(meta.toChannelId ?? entry.channelId, meta.toChannelName)}`)],
+        details: [line('Csatorna', `${voiceChannelLabel(meta.fromChannelId, meta.fromChannelName, meta.fromTemp)} → ${voiceChannelLabel(meta.toChannelId ?? entry.channelId, meta.toChannelName, meta.toTemp)}`)],
       };
     case 'voice_server_mute':
     case 'voice_server_deaf': {
@@ -448,7 +454,7 @@ function voiceCard(entry, context) {
         title: closed ? '🔈 Ideiglenes szoba bezárva' : '🔊 Ideiglenes szoba megnyitva',
         subject: subjectFor(entry.userId ?? meta.ownerId, context, meta),
         details: [
-          line('Szoba', [closed ? null : channelLabel(entry.channelId), meta.channelName ? `**${escapeMarkdown(meta.channelName)}**` : null].filter(Boolean).join(' · ')),
+          line('Szoba', voiceChannelLabel(entry.channelId, meta.channelName, true)),
           closed && Number.isFinite(meta.lifetimeMs) ? line('Nyitva volt', formatSpan(meta.lifetimeMs)) : null,
         ],
       };

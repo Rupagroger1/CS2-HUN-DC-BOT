@@ -57,12 +57,15 @@ function registerLogEvents(client, logManager, options = {}) {
     isTempVoiceRelatedChannel(channel) || isTempVoiceAuditReason(auditEntry?.reason)
   );
 
-  const shouldSuppressTempVoiceVoiceLog = (oldState, newState) => (
-    isTempVoiceRelatedChannelId(oldState?.channelId)
-    || isTempVoiceRelatedChannelId(newState?.channelId)
-    || isTempVoiceRelatedChannel(oldState?.channel)
-    || isTempVoiceRelatedChannel(newState?.channel)
+  const isLobbyChannelId = (channelId) => Boolean(
+    channelId
+      && client.tempVoiceManager
+      && typeof client.tempVoiceManager.isLobbyChannelId === 'function'
+      && client.tempVoiceManager.isLobbyChannelId(channelId),
   );
+
+  // Ideiglenes szoba (a lobby nem): ezek hamar törlődnek, ezért a kártya a csatorna nevét írja, nem megemlítést.
+  const isTempRoomId = (channelId) => isTempVoiceRelatedChannelId(channelId) && !isLobbyChannelId(channelId);
 
   const send = (category, action, payload) => {
     logManager.log(category, action, payload).catch((error) => {
@@ -469,6 +472,21 @@ function registerLogEvents(client, logManager, options = {}) {
     });
   };
 
+  const NO_VOICE_CHANNEL = Object.freeze({ id: null, name: null, temp: false });
+  const lobbyOrigins = new Map(); // guildId:userId -> { id, name, temp, at }: a csatorna, ahonnan a lobbyba léptek
+  const LOBBY_ORIGIN_TTL_MS = 60 * 60 * 1000;
+
+  const pruneLobbyOrigins = () => {
+    const now = Date.now();
+    for (const [key, value] of lobbyOrigins) {
+      if (now - value.at > LOBBY_ORIGIN_TTL_MS) lobbyOrigins.delete(key);
+    }
+  };
+
+  const voiceEndpoint = (state) => (state?.channelId
+    ? { id: state.channelId, name: state.channel?.name ?? null, temp: isTempRoomId(state.channelId) }
+    : NO_VOICE_CHANNEL);
+
   client.on(Events.VoiceStateUpdate, (oldState, newState) => {
     const guild = newState.guild ?? oldState.guild;
     if (!shouldHandleGuild(guild)) {
@@ -480,36 +498,59 @@ function registerLogEvents(client, logManager, options = {}) {
       return;
     }
 
-    const suppressTempVoiceMovementLogs = shouldSuppressTempVoiceVoiceLog(oldState, newState);
-
     const identity = identityOf(member);
-    if (!suppressTempVoiceMovementLogs && !oldState.channelId && newState.channelId) {
-      send('voice', 'voice_join', {
-        guildId: guild.id,
-        userId: member.id,
-        channelId: newState.channelId,
-        metadata: { ...identity, channelName: newState.channel?.name ?? null },
-      });
-    } else if (!suppressTempVoiceMovementLogs && oldState.channelId && !newState.channelId) {
-      send('voice', 'voice_leave', {
-        guildId: guild.id,
-        userId: member.id,
-        channelId: oldState.channelId,
-        metadata: { ...identity, channelName: oldState.channel?.name ?? null },
-      });
-    } else if (!suppressTempVoiceMovementLogs && oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
-      send('voice', 'voice_move', {
-        guildId: guild.id,
-        userId: member.id,
-        channelId: newState.channelId,
-        metadata: {
-          ...identity,
-          fromChannelId: oldState.channelId,
-          toChannelId: newState.channelId,
-          fromChannelName: oldState.channel?.name ?? null,
-          toChannelName: newState.channel?.name ?? null,
-        },
-      });
+    const from = voiceEndpoint(oldState);
+    const to = voiceEndpoint(newState);
+    // A lobby csak átmenet (a bot a belépőt rögtön a saját szobájába teszi), ezért nincs róla külön kártya: a tag
+    // lobby előtti csatornáját megjegyezzük, és a lobbyból kilépést onnan számítjuk (így a "Csapat 2 → Csapat 5"
+    // váltás és a lobbyból való lecsatlakozás is a valódi csatornát mutatja).
+    let origin = from;
+    let target = to;
+    if (from.id !== to.id) {
+      const key = `${guild.id}:${member.id}`;
+      if (isLobbyChannelId(to.id)) {
+        if (!isLobbyChannelId(from.id)) {
+          pruneLobbyOrigins();
+          lobbyOrigins.set(key, { ...from, at: Date.now() });
+        }
+        target = null;
+      } else if (isLobbyChannelId(from.id)) {
+        origin = lobbyOrigins.get(key) ?? NO_VOICE_CHANNEL;
+        lobbyOrigins.delete(key);
+      }
+    }
+
+    if (target && origin.id !== target.id) {
+      if (!origin.id) {
+        send('voice', 'voice_join', {
+          guildId: guild.id,
+          userId: member.id,
+          channelId: target.id,
+          metadata: { ...identity, channelName: target.name, temp: target.temp },
+        });
+      } else if (!target.id) {
+        send('voice', 'voice_leave', {
+          guildId: guild.id,
+          userId: member.id,
+          channelId: origin.id,
+          metadata: { ...identity, channelName: origin.name, temp: origin.temp },
+        });
+      } else {
+        send('voice', 'voice_move', {
+          guildId: guild.id,
+          userId: member.id,
+          channelId: target.id,
+          metadata: {
+            ...identity,
+            fromChannelId: origin.id,
+            toChannelId: target.id,
+            fromChannelName: origin.name,
+            toChannelName: target.name,
+            fromTemp: origin.temp,
+            toTemp: target.temp,
+          },
+        });
+      }
     }
 
     const stayedConnected = Boolean(oldState.channelId && newState.channelId);
