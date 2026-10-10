@@ -247,8 +247,21 @@ class LogManager {
       return;
     }
 
+    let delivered = false;
     for (const channelId of channelIds) {
-      await this.sendToChannel(channelId, payload);
+      if (await this.sendToChannel(channelId, payload)) {
+        delivered = true;
+      }
+    }
+
+    // Ha a kategória külön csatornába megy, de az nem elérhető (törölték, elveszett a hozzáférés), a bejegyzés
+    // ne vesszen el: a közös naplócsatornába kerül.
+    if (!delivered && this.categoryChannelIds.has(entry.category)) {
+      for (const channelId of this.defaultChannelIds) {
+        if (!channelIds.includes(channelId)) {
+          await this.sendToChannel(channelId, payload);
+        }
+      }
     }
   }
 
@@ -308,17 +321,19 @@ class LogManager {
     return null;
   }
 
+  // true, ha a bejegyzés kikerült a csatornába.
   async sendToChannel(channelId, payload) {
     const channel = await this.resolveChannel(channelId);
     if (!channel || !channel.isTextBased()) {
-      return;
+      return false;
     }
 
-    await channel.send(payload).catch((error) => {
+    return channel.send(payload).then(() => true).catch((error) => {
       console.error(`Nem sikerült elküldeni a log üzenetet (${channelId}): ${error.message}`);
       // Defense in depth: if the send failed (e.g. Unknown Channel, missing access), don't
       // keep serving a possibly-stale cached channel object next time.
       this.channelCache.delete(channelId);
+      return false;
     });
   }
 
