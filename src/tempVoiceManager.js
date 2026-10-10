@@ -250,6 +250,17 @@ class TempVoiceManager {
     return this.configs.has(channelId);
   }
 
+  // Készül-e napló-kártya a szobák megnyitásáról / bezárásáról (TEMP_VOICE_LOG_EVENTS).
+  get logsRoomEvents() {
+    return TEMP_VOICE_LOG_EVENTS;
+  }
+
+  // A szoba tulajdonosa úgy, ahogy a bezárási kártya is mutatja (channelState / activeChannels, majd a nyilvántartás).
+  getRoomOwnerId(channelId) {
+    const tracked = this.channelState.get(channelId) ?? this.activeChannels.get(channelId);
+    return tracked?.ownerId ?? this.getChannelOwner(channelId) ?? null;
+  }
+
   isTempVoiceRelatedChannelId(channelId) {
     if (!channelId) {
       return false;
