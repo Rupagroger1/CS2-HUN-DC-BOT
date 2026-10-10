@@ -472,7 +472,7 @@ function registerLogEvents(client, logManager, options = {}) {
     });
   };
 
-  const NO_VOICE_CHANNEL = Object.freeze({ id: null, name: null, temp: false });
+  const NO_VOICE_CHANNEL = Object.freeze({ id: null, name: null, temp: false, closedWithRoom: false });
   const lobbyOrigins = new Map(); // guildId:userId -> { id, name, temp, at }: a csatorna, ahonnan a lobbyba léptek
   const LOBBY_ORIGIN_TTL_MS = 60 * 60 * 1000;
 
@@ -483,8 +483,45 @@ function registerLogEvents(client, logManager, options = {}) {
     }
   };
 
-  const voiceEndpoint = (state) => (state?.channelId
-    ? { id: state.channelId, name: state.channel?.name ?? null, temp: isTempRoomId(state.channelId) }
+  const humanCount = (channel) => {
+    const members = channel?.members;
+    if (!members || typeof members.values !== 'function') {
+      return null;
+    }
+    let count = 0;
+    for (const channelMember of members.values()) {
+      if (!channelMember?.user?.bot) count += 1;
+    }
+    return count;
+  };
+
+  // Új vagy újrahasznosított (addig üres) ideiglenes szobába a lobbyból a bot teszi a tagot, és a szoba megnyitásáról
+  // külön kártya készül: az már mutatja a belépést, egy "Belépett" kártya duplikálná. A tag ilyenkor egyedül van a szobában.
+  const arrivalCoveredByRoomCard = (state) => Boolean(
+    client.tempVoiceManager?.logsRoomEvents !== false
+      && state?.channelId
+      && isTempRoomId(state.channelId)
+      && humanCount(state.channel) === 1,
+  );
+
+  // A szoba tulajdonosa kilép utolsóként: a szoba üresen törlődik, és a bezárás kártyája (tulajdonossal, nyitvatartással)
+  // már mutatja a kilépést, egy "Kilépett" kártya duplikálná.
+  const departureCoveredByRoomCard = (state, member) => Boolean(
+    client.tempVoiceManager?.logsRoomEvents !== false
+      && state?.channelId
+      && isTempRoomId(state.channelId)
+      && humanCount(state.channel) === 0
+      && typeof client.tempVoiceManager.getRoomOwnerId === 'function'
+      && client.tempVoiceManager.getRoomOwnerId(state.channelId) === member?.id,
+  );
+
+  const voiceEndpoint = (state, member = null) => (state?.channelId
+    ? {
+      id: state.channelId,
+      name: state.channel?.name ?? null,
+      temp: isTempRoomId(state.channelId),
+      closedWithRoom: member ? departureCoveredByRoomCard(state, member) : false,
+    }
     : NO_VOICE_CHANNEL);
 
   client.on(Events.VoiceStateUpdate, (oldState, newState) => {
@@ -499,7 +536,7 @@ function registerLogEvents(client, logManager, options = {}) {
     }
 
     const identity = identityOf(member);
-    const from = voiceEndpoint(oldState);
+    const from = voiceEndpoint(oldState, member);
     const to = voiceEndpoint(newState);
     // A lobby csak átmenet (a bot a belépőt rögtön a saját szobájába teszi), ezért nincs róla külön kártya: a tag
     // lobby előtti csatornáját megjegyezzük, és a lobbyból kilépést onnan számítjuk (így a "Csapat 2 → Csapat 5"
@@ -517,6 +554,10 @@ function registerLogEvents(client, logManager, options = {}) {
       } else if (isLobbyChannelId(from.id)) {
         origin = lobbyOrigins.get(key) ?? NO_VOICE_CHANNEL;
         lobbyOrigins.delete(key);
+        if (arrivalCoveredByRoomCard(newState)) {
+          // Csak a korábbi csatornából való kilépés marad (ha volt); ugyanabba a szobába visszatérésről nincs kártya.
+          target = origin.id && origin.id !== to.id ? NO_VOICE_CHANNEL : null;
+        }
       }
     }
 
@@ -529,12 +570,14 @@ function registerLogEvents(client, logManager, options = {}) {
           metadata: { ...identity, channelName: target.name, temp: target.temp },
         });
       } else if (!target.id) {
-        send('voice', 'voice_leave', {
-          guildId: guild.id,
-          userId: member.id,
-          channelId: origin.id,
-          metadata: { ...identity, channelName: origin.name, temp: origin.temp },
-        });
+        if (!origin.closedWithRoom) {
+          send('voice', 'voice_leave', {
+            guildId: guild.id,
+            userId: member.id,
+            channelId: origin.id,
+            metadata: { ...identity, channelName: origin.name, temp: origin.temp },
+          });
+        }
       } else {
         send('voice', 'voice_move', {
           guildId: guild.id,
