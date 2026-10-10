@@ -1812,11 +1812,19 @@ const BOT_STATUS_CHANNEL_ID = parseSnowflake(process.env.BOT_STATUS_CHANNEL_ID)
 // to true (or just unset the var) in .env to restore startup/crash/unhandled-rejection notices,
 // no code change needed either way.
 const BOT_STATUS_NOTIFIER_ENABLED = (process.env.BOT_STATUS_NOTIFIER_ENABLED ?? 'false').trim().toLowerCase() === 'true';
-// Minden napló a LOG_CHANNEL_ID-be megy (2026-10-04 óta egy csatorna); kategóriánként csak .env-ben
-// irányítható máshova (LOG_CATEGORY_CHANNELS, ADMIN_COMMAND_LOG_CHANNEL_ID).
+// A naplók a LOG_CHANNEL_ID-be mennek, kivéve a szerverre való be- és kilépés (members kategória): az a
+// #be-ki csatornába kerül (MEMBER_LOG_CHANNEL_ID). Más kategória csak .env-ben irányítható máshova
+// (LOG_CATEGORY_CHANNELS, ADMIN_COMMAND_LOG_CHANNEL_ID); ha a célcsatorna nem elérhető, a bejegyzés a
+// LOG_CHANNEL_ID-be kerül (logManager.dispatch).
+const DEFAULT_MEMBER_LOG_CHANNEL_ID = '1558473769767542854';
+const MEMBER_LOG_CHANNEL_ID = parseSnowflake(process.env.MEMBER_LOG_CHANNEL_ID)
+  ?? parseSnowflake(DEFAULT_MEMBER_LOG_CHANNEL_ID);
 const LOG_CATEGORY_CHANNELS = parseLogCategoryChannels(process.env.LOG_CATEGORY_CHANNELS);
 const ADMIN_COMMAND_LOG_CHANNEL_ID = parseSnowflake(process.env.ADMIN_COMMAND_LOG_CHANNEL_ID);
 const EFFECTIVE_LOG_CATEGORY_CHANNELS = new Map(LOG_CATEGORY_CHANNELS);
+if (MEMBER_LOG_CHANNEL_ID && !EFFECTIVE_LOG_CATEGORY_CHANNELS.has('members')) {
+  EFFECTIVE_LOG_CATEGORY_CHANNELS.set('members', [MEMBER_LOG_CHANNEL_ID]);
+}
 if (ADMIN_COMMAND_LOG_CHANNEL_ID) {
   EFFECTIVE_LOG_CATEGORY_CHANNELS.set('admin', [ADMIN_COMMAND_LOG_CHANNEL_ID]);
 }

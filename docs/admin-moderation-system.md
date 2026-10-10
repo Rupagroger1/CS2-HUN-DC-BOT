@@ -82,5 +82,7 @@ addig a 8. lépcső szerinti timeoutot kapja, a kitiltást pedig egy admin hagyj
 - üzenettörlés: egy összesítő bejegyzés; nyereményjáték: a nyereményjáték-napló;
 - csatornazárolás és lassítás: a csatornamódosítás kártyája, az indokban az adminisztrátor nevével.
 
-Alapból minden a közös naplócsatornába (`LOG_CHANNEL_ID`) megy; az admin-bejegyzések külön csatornába is
-irányíthatók az `ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással.
+Alapból minden a közös naplócsatornába (`LOG_CHANNEL_ID`) megy, kivéve a szerverre való be- és kilépést:
+az a #be-ki csatornába (`MEMBER_LOG_CHANNEL_ID`). Az admin-bejegyzések külön csatornába is irányíthatók az
+`ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással. Ha egy külön csatorna nem elérhető, a bejegyzés a közös
+naplócsatornába kerül.
