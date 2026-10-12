@@ -1,13 +1,18 @@
-// A régi cs2hun.pages.dev cím a végleges tartományra (cs2hun.hu) irányít át, így nincs két azonos oldal a keresőkben.
-// Kivétel az /api/ útvonal: a bot ide tölti fel a pillanatképet (WEBSITE_SYNC_URL), ezt nem szabad átirányítani.
+// Átirányítások a végleges címre (https://cs2hun.hu), hogy ne legyen több azonos oldal a keresőkben:
+//  - a régi cs2hun.pages.dev cím → cs2hun.hu (kivétel az /api/ útvonal: a bot ide tölti fel a pillanatképet, ezt nem szabad átirányítani);
+//  - a www.cs2hun.hu → cs2hun.hu.
 // Az előnézeti címek (pl. valami.cs2hun.pages.dev) nem érintettek.
-const OLD_HOST = 'cs2hun.pages.dev';
-const NEW_HOST = 'cs2hun.hu';
+const FINAL_HOST = 'cs2hun.hu';
+const REDIRECTED_HOSTS = {
+  'cs2hun.pages.dev': (pathname) => !pathname.startsWith('/api/'),
+  'www.cs2hun.hu': () => true,
+};
 
 export async function onRequest({ request, next }) {
   const url = new URL(request.url);
-  if (url.hostname === OLD_HOST && !url.pathname.startsWith('/api/')) {
-    url.hostname = NEW_HOST;
+  const applies = REDIRECTED_HOSTS[url.hostname];
+  if (applies?.(url.pathname)) {
+    url.hostname = FINAL_HOST;
     url.port = '';
     return Response.redirect(url.toString(), 301);
   }

@@ -7,7 +7,8 @@
 
   const REFRESH_MS = 60_000;
   const STALE_AFTER_MS = 15 * 60_000; // ennél régebbi adatnál nem „élő” a szám (pl. a bot épp újraindul)
-  const MILESTONE_STEP = 1000;
+  const MILESTONE_STEP = 500;
+  const MILESTONE_MIN_TARGET = 6500;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
   const MOTION_KEY = 'cs2hun-motion';
 
@@ -164,6 +165,12 @@
     const stats = data?.stats ?? {};
     for (const node of $$('[data-stat]')) {
       countTo(node, stats[node.dataset.stat]);
+    }
+    // A bemutatkozó szövegben a taglétszám lefelé kerekítve („több mint 6 000”). A weboldalt a 6 000. tag után közlik,
+    // ezért 6 000 alá nem megy; fölötte az adattal együtt frissül (6 100, 6 200, …).
+    if (isFiniteNumber(stats.members) && stats.members >= 100) {
+      const rounded = Math.max(6000, Math.floor(stats.members / 100) * 100);
+      $$('[data-members-round]').forEach((node) => { node.textContent = `több mint ${formatNumber(rounded)}`; });
     }
     renderRadar(stats.online);
   }
@@ -570,7 +577,9 @@
   function avatarNode(entry) {
     const url = typeof entry.avatarUrl === 'string' && entry.avatarUrl.startsWith(AVATAR_ORIGIN) ? entry.avatarUrl : null;
     const monogram = () => {
-      const fallback = el('span', 'avatar monogram', (entry.name || '?').trim().charAt(0).toUpperCase() || '?');
+      // Az első valódi karakter (kódpont): az emojit nem vágjuk ketté, mint a charAt(0).
+      const first = Array.from((entry.name || '').trim())[0] ?? '?';
+      const fallback = el('span', 'avatar monogram', first.toUpperCase());
       fallback.setAttribute('aria-hidden', 'true');
       return fallback;
     };
@@ -662,7 +671,8 @@
   function renderMilestone(members) {
     const section = $('[data-milestone]');
     if (!section || !isFiniteNumber(members) || members <= 0) return;
-    const target = (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP;
+    // A weboldalt a 6 000. tag után közlik, ezért a legkisebb cél a 6 500; fölötte a következő 500-as lépcső.
+    const target = Math.max(MILESTONE_MIN_TARGET, (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP);
     const missing = target - members;
     const percent = Math.min(100, (members / target) * 100);
     $$('[data-target-phrase]').forEach((node) => {
@@ -877,6 +887,32 @@
     }, { threshold: 0.35 }).observe(chat);
   }
 
+  // --- #Horgony a betöltés alatt ---------------------------------------------------------------------------
+  // Ha a lapot #horgonnyal nyitják (pl. /#szabalyzat), a böngésző a betöltéskor a helyére görget, de az élő adatok (a
+  // toplista sorai, a mérföldkő-blokk) utána érkeznek, és lejjebb tolják a célt. A cél a betöltés első pár másodpercében
+  // a helyén marad; a guard azonnal leáll, ha a látogató görget, kattint vagy billentyűt nyom.
+  function setupHashGuard() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id ? document.getElementById(id) : null;
+    if (!target || typeof ResizeObserver === 'undefined') return;
+    // Ahol a böngésző a célt megállítja: a gyökér scroll-padding-top-ja (a felső sáv alatt) + a cél scroll-margin-top-ja.
+    const margin = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange'];
+    let observer = null;
+    const stop = () => {
+      observer?.disconnect();
+      for (const type of inputs) window.removeEventListener(type, stop, true);
+    };
+    const realign = () => {
+      const delta = target.getBoundingClientRect().top - margin;
+      if (Math.abs(delta) > 2) window.scrollBy({ top: delta, behavior: 'instant' });
+    };
+    for (const type of inputs) window.addEventListener(type, stop, { capture: true, passive: true });
+    observer = new ResizeObserver(realign);
+    observer.observe(document.body);
+    setTimeout(stop, 4000);
+  }
+
   // --- Évszakos díszítés (karácsony) ---------------------------------------------------------------------
   // A boot.js állítja be a html[data-season="xmas"] jelzőt (dec. 1. – jan. 6., vagy a ?xmas címmel). A hó a wall.js-ben esik,
   // a sapkák és a színek a season.css-ben vannak; itt az égősor, a feliratok és a lelőhető izzók készülnek.
@@ -884,8 +920,9 @@
   function setupSeason() {
     if (root.dataset.season !== 'xmas') return;
 
-    const kicker = $('.finale .kicker');
-    if (kicker) kicker.textContent = 'Boldog karácsonyt – itt mindig megvan az ötödik';
+    // A finálé felett csak az évszakban jelenik meg egy rövid üdvözlet (egyébként nincs felirat a cím felett).
+    const finaleTitle = $('#finale-title');
+    if (finaleTitle) finaleTitle.before(el('p', 'kicker kicker--center', 'Boldog karácsonyt!'));
     const legal = $('.footer__legal');
     if (legal) legal.before(el('p', 'footer__season container', 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!'));
 
@@ -966,7 +1003,7 @@
     // Hibakereső időmérés (csak ?debug címmel): melyik indítási lépés mennyi ideig tart.
     const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
     const steps = [
-      ['reveal', setupReveal], ['ammo', setupAmmo], ['rotator', setupRotator], ['topbar', setupTopbar],
+      ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['ammo', setupAmmo], ['rotator', setupRotator], ['topbar', setupTopbar],
       ['brand', setupBrandLinks], ['heroScroll', setupHeroScroll], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],

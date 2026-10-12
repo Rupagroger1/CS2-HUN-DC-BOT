@@ -1,0 +1,101 @@
+// A /parancsok oldal keresője és kategóriaszűrője. A tartalom a szkript nélkül is teljes; ez csak szűr és rendez.
+(() => {
+  'use strict';
+
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
+  const fold = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function init() {
+    const input = $('[data-search-input]');
+    const status = $('[data-status]');
+    const empty = $('[data-empty]');
+    const chips = $$('[data-filter]');
+    const cards = $$('[data-card]');
+    if (!input || !cards.length) return;
+
+    const sections = $$('.cmdsec');
+    const indexGroups = $$('.cmdindex__group');
+    const indexLinks = $$('.cmdindex a');
+    let filter = 'all';
+
+    function apply() {
+      // A / jel a Discord-parancsok előtagja; a keresésnél nem számít.
+      const terms = fold(input.value).replace(/\//g, ' ').split(/\s+/).filter(Boolean);
+      let visible = 0;
+      for (const card of cards) {
+        const inCategory = filter === 'all' || card.dataset.cat === filter;
+        const haystack = card.dataset.search ?? '';
+        const show = inCategory && terms.every((term) => haystack.includes(term));
+        card.hidden = !show;
+        if (show) visible += 1;
+      }
+      for (const section of sections) section.hidden = !$$('[data-card]', section).some((card) => !card.hidden);
+      for (const link of indexLinks) {
+        const target = document.getElementById(link.getAttribute('href').slice(1));
+        link.parentElement.hidden = Boolean(target?.hidden);
+      }
+      for (const group of indexGroups) group.hidden = !$$('li', group).some((item) => !item.hidden);
+
+      const filtering = terms.length > 0 || filter !== 'all';
+      if (empty) empty.hidden = visible > 0;
+      if (status) status.textContent = filtering ? (visible ? `${visible} találat` : 'Nincs találat') : '';
+    }
+
+    function setFilter(value) {
+      filter = value;
+      for (const chip of chips) {
+        const active = chip.dataset.filter === value;
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      }
+      apply();
+    }
+
+    function clearFilters() {
+      input.value = '';
+      setFilter('all');
+    }
+
+    input.addEventListener('input', apply);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && input.value) {
+        event.preventDefault();
+        input.value = '';
+        apply();
+      }
+    });
+    for (const chip of chips) chip.addEventListener('click', () => setFilter(chip.dataset.filter));
+
+    // „/” = ugrás a keresőbe (mint a Discordon a parancsok kezdete); gépelés közben nem avatkozik be.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    });
+
+    // Ha egy horgonnyal (#rank) érkezik valaki, a szűrők ne rejtsék el a célkártyát.
+    function revealHash() {
+      const id = decodeURIComponent(location.hash.slice(1));
+      const target = id ? document.getElementById(id) : null;
+      if (target?.hidden || target?.closest('[hidden]')) {
+        clearFilters();
+        target.scrollIntoView({ block: 'start' });
+      }
+    }
+    window.addEventListener('hashchange', revealHash);
+
+    const query = new URLSearchParams(location.search).get('q');
+    if (query) {
+      input.value = query.slice(0, 60);
+      apply();
+    }
+    revealHash();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
