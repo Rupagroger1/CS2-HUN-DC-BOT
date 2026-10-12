@@ -1,4 +1,4 @@
-// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|bejelentes> [kimenet.png]`
+// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|szabalyzat|bejelentes> [kimenet.png]`
 // Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren: a képösszeállítás nehéz (pixelenkénti kivágás, elmosások), a
@@ -34,6 +34,12 @@ const PRESETS = {
     title: 'RANGVÁLASZTÓ',
     words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'],
     output: 'selfroles-banner.png',
+  },
+  // A #szabályzat panel fejléce (src/services/rulesMessages.js).
+  szabalyzat: {
+    title: 'SZABÁLYZAT',
+    words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'],
+    output: path.join('rules', 'szabalyzat-banner.png'),
   },
   // A 6.000 tagos bejelentés (scripts/announce-6000.js) fejléce: csak a szám és egy pipa, alcím nélkül.
   bejelentes: {

@@ -367,8 +367,8 @@ class SelfRolesService {
   buildPanelModel(categories, banner, rules = null) {
     return {
       version: PANEL_VERSION,
-      // A szabályzat (logó + szöveg) is a modell része: ha átírjuk, az egész panel újra kimegy.
-      rules: rules ? { logo: crypto.createHash('sha1').update(rules.logo).digest('hex'), text: rules.text } : null,
+      // A szabályzat (fejléckép + szöveg) is a modell része: ha átírjuk, az egész panel újra kimegy.
+      rules: rules ? { banner: crypto.createHash('sha1').update(rules.banner).digest('hex'), text: rules.text } : null,
       // A kép hash-e is a modell része: ha újrageneráljuk a bannert, a panel magától frissül.
       banner: crypto.createHash('sha1').update(banner).digest('hex'),
       // A szöveg is: ha átírjuk, a panel szintén magától frissül.
@@ -382,7 +382,7 @@ class SelfRolesService {
     const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
     if (model.rules) {
       container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-        new MediaGalleryItemBuilder().setURL('attachment://szabalyzat.png').setDescription('Counter-Strike 2'),
+        new MediaGalleryItemBuilder().setURL('attachment://szabalyzat.png').setDescription('Szabályzat'),
       ));
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(model.rules.text));
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large));
@@ -459,7 +459,7 @@ class SelfRolesService {
     message = await channel.send({
       components: [this.buildPanelPayload(model)],
       files: [
-        ...(rules ? [new AttachmentBuilder(rules.logo, { name: 'szabalyzat.png' })] : []),
+        ...(rules ? [new AttachmentBuilder(rules.banner, { name: 'szabalyzat.png' })] : []),
         new AttachmentBuilder(banner, { name: 'rangok.png' }),
       ],
       allowedMentions: { parse: [] },
