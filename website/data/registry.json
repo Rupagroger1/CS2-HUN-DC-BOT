@@ -1070,6 +1070,39 @@
       ]
     },
     {
+      "name": "csapattars",
+      "hu": "csapattárs",
+      "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez és Faceithez.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "mod",
+          "hu": "mód",
+          "type": "string",
+          "description": "Ha megadod, rögtön az űrlap nyílik meg. Nélküle a menü jelenik meg.",
+          "required": false,
+          "choices": [
+            {
+              "name": "Premier",
+              "value": "premier"
+            },
+            {
+              "name": "Versengő",
+              "value": "versengo"
+            },
+            {
+              "name": "Szárnysegéd",
+              "value": "szarnyseged"
+            },
+            {
+              "name": "Faceit",
+              "value": "faceit"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "help",
       "hu": "help",
       "description": "A bot parancsai részletesen a weboldalon: használat, példák, szabályok.",
