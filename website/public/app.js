@@ -266,21 +266,28 @@
     const bar = $('[data-topbar]');
     const progress = $('[data-progress]');
     const heads = $$('.section__head[data-n]');
+    const lastPar = new WeakMap();
     let ticking = false;
     const update = () => {
       ticking = false;
+      // Előbb olvasunk, utána írunk: így képkockánként legfeljebb egy kényszerített elrendezés lesz (nem szekciónként egy).
       const y = window.scrollY;
-      bar?.classList.toggle('is-scrolled', y > 24);
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      progress?.style.setProperty('--p', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
+      const vh = window.innerHeight;
+      const max = document.documentElement.scrollHeight - vh;
+      const pars = [];
       if (!reduced) {
-        const vh = window.innerHeight;
         for (const head of heads) {
           const rect = head.getBoundingClientRect();
           if (rect.bottom < -200 || rect.top > vh + 200) continue;
-          const par = Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - vh / 2) / vh));
-          head.style.setProperty('--par', par.toFixed(3));
+          pars.push([head, Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - vh / 2) / vh)).toFixed(3)]);
         }
+      }
+      bar?.classList.toggle('is-scrolled', y > 24);
+      progress?.style.setProperty('--p', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
+      for (const [head, value] of pars) {
+        if (lastPar.get(head) === value) continue;
+        lastPar.set(head, value);
+        head.style.setProperty('--par', value);
       }
     };
     window.addEventListener('scroll', () => {
@@ -312,15 +319,26 @@
     }
   }
 
-  // A hero tartalma görgetésre finoman elúszik és elhalványul.
+  // A hero tartalma görgetésre finoman elúszik és elhalványul. A két tulajdonságot közvetlenül a megfelelő elemen állítjuk
+  // (nem egy öröklődő CSS-változóval a teljes hero-n), így görgetéskor nem kell újraszámolni a hero összes elemének stílusát.
   function setupHeroScroll() {
     const hero = $('[data-hero]');
-    if (!hero || reduced) return;
+    const inner = hero?.querySelector('.hero__inner');
+    if (!hero || !inner || reduced) return;
+    let height = hero.offsetHeight;
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { height = hero.offsetHeight; }).observe(hero);
     let ticking = false;
+    let last = -1;
     const update = () => {
       ticking = false;
-      const p = Math.max(0, Math.min(1, window.scrollY / Math.max(1, hero.offsetHeight * 0.8)));
-      hero.style.setProperty('--hp', p.toFixed(3));
+      const p = Math.max(0, Math.min(1, window.scrollY / Math.max(1, height * 0.8)));
+      const key = Math.round(p * 1000);
+      if (key === last) return;
+      last = key;
+      inner.style.translate = `0 ${(p * 70).toFixed(2)}px`;
+      inner.style.opacity = Math.max(0, 1 - p * 1.2).toFixed(3);
+      const garland = hero.querySelector('.garland');
+      if (garland) garland.style.opacity = Math.max(0, 1 - p * 1.4).toFixed(3);
     };
     window.addEventListener('scroll', () => {
       if (!ticking) {
@@ -345,7 +363,8 @@
     }
   }
 
-  // A szalag a görgetés sebességével felgyorsul, majd lassan visszaáll.
+  // A szalag a görgetés sebességével felgyorsul, majd lassan visszaáll. Az animáció-objektumokat görgetési sorozatonként
+  // egyszer kérjük le (a getAnimations() stílusfrissítést kényszerít, képkockánként hívva az egész oldalt újraszámoltatná).
   function setupTapeSpeed() {
     const tracks = $$('.tape__track');
     if (!tracks.length || reduced || typeof tracks[0].getAnimations !== 'function') return;
@@ -353,8 +372,12 @@
     let rate = 1;
     let target = 1;
     let frame = 0;
+    let animations = null;
+    let applied = 1;
     const apply = () => {
-      for (const track of tracks) for (const animation of track.getAnimations()) animation.updatePlaybackRate(rate);
+      if (!animations) animations = tracks.flatMap((track) => track.getAnimations());
+      for (const animation of animations) animation.updatePlaybackRate(rate);
+      applied = rate;
     };
     const step = () => {
       rate += (target - rate) * 0.14;
@@ -363,10 +386,11 @@
         rate = 1;
         target = 1;
         apply();
+        animations = null;
         frame = 0;
         return;
       }
-      apply();
+      if (Math.abs(rate - applied) > 0.01) apply();
       frame = requestAnimationFrame(step);
     };
     window.addEventListener('scroll', () => {
