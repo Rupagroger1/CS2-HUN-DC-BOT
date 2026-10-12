@@ -1,17 +1,20 @@
-// A csapatkereső nyilvános kártyái Components V2 formában (ugyanaz a megjelenés, mint a ticket- és hírkártyáknál): a hirdetés és a
-// panel. Csak megjelenítés: a működés az lfgManager.js-ben van, a privát nézetek (menü, lista, kezelés) az lfgViews.js-ben.
+// A csapatkereső nyilvános kártyája Components V2 formában (ugyanaz a megjelenés, mint a ticket- és hírkártyáknál): a hirdetés.
+// Csak megjelenítés: a működés az lfgManager.js-ben van, a privát nézetek (kezelés, megerősítések) az lfgViews.js-ben.
 //
 // A hirdetés felépítése (nyitott állapotban):
 //   [ping-sor: a keresett rangok]            (csak amíg nyitott)
 //   ┃ ## Mód · még N játékos kell     [kereső avatarja]
-//   ┃ 👑 kereső · rang
+//   ┃ kereső · rang
 //   ┃ > megjegyzés
 //   ┃ ────────
-//   ┃ 🎯 Keresett rang · 🕒 Mikor · 🔗 Steam · 🔊 Hangszoba (ahol a kereső épp ül)
+//   ┃ Keresett rang · Mikor · Steam · Hangszoba (ahol a kereső épp ül)
 //   ┃ ────────
 //   ┃ Csapat · 🟩🟩🟩🟩⬛ 4/5, a jelentkezők rangokkal
 //   ┃ -# Keresés #12 · lejár …
 //   ┃ [Csatlakozom] [Kilépek] [Kezelés]
+//
+// Díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak az informatív ikonok maradnak: a mód és a rangok egyedi
+// emojija, a létszámsáv és a ping-sor 🔔-je.
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -39,12 +42,9 @@ const {
   stillNeeded,
   whenText,
 } = require('./lfgModes');
-const { modeButtons } = require('./lfgViews');
-
-const PANEL_ACCENT = 0x22c55e;
 
 const HEADLINES = {
-  [STATUS.FULL]: 'megvan a csapat! ✅',
+  [STATUS.FULL]: 'megvan a csapat!',
   [STATUS.CLOSED]: 'lezárva',
   [STATUS.EXPIRED]: 'lejárt',
   [STATUS.REPLACED]: 'lecserélve',
@@ -62,10 +62,10 @@ function divider() {
 function teamBlock(post) {
   const lines = [`**Csapat** · ${slotBar(post)}`];
   for (const member of post.members.filter((item) => item.id !== post.ownerId)) {
-    lines.push(`▪️ <@${member.id}> · ${memberRankText(member)}`);
+    lines.push(`<@${member.id}> · ${memberRankText(member)}`);
   }
   const friends = Math.max(0, post.teamSize - post.wanted - 1);
-  if (friends > 0) lines.push(`👥 +${friends} fő már a keresővel van`);
+  if (friends > 0) lines.push(`+${friends} fő már a keresővel van`);
   if (post.status === STATUS.OPEN && joinerCount(post) === 0) lines.push('-# Még senki nem jelentkezett.');
   return lines.join('\n');
 }
@@ -80,11 +80,11 @@ function detailLines(post) {
   const meta = post.meta ?? {};
   const lines = [];
   const range = rangeText(post);
-  if (range) lines.push(`🎯 **Keresett rang:** ${range}`);
-  lines.push(`🕒 **Mikor:** ${whenText(post)}`);
-  if (meta.verified) lines.push(`🔗 **Steam-fiók szerint:** Faceit ${meta.verified.level}. szint · ${meta.verified.elo} ELO *(nem igazolt)*`);
+  if (range) lines.push(`**Keresett rang:** ${range}`);
+  lines.push(`**Mikor:** ${whenText(post)}`);
+  if (meta.verified) lines.push(`**Steam-fiók szerint:** Faceit ${meta.verified.level}. szint · ${meta.verified.elo} ELO *(nem igazolt)*`);
   const room = voiceRoomId(post);
-  if (room) lines.push(`🔊 **Hangszoba:** <#${room}>`);
+  if (room) lines.push(`**Hangszoba:** <#${room}>`);
   return lines;
 }
 
@@ -101,7 +101,7 @@ function buildAdCard(post, { withAvatar = true } = {}) {
   const headline = open ? `még ${stillNeeded(post)} játékos kell` : (HEADLINES[post.status] ?? '');
   const headerLines = [
     `## ${mode.emoji} ${mode.label} · ${headline}`,
-    `👑 <@${post.ownerId}> · ${memberRankText(owner)}`,
+    `<@${post.ownerId}> · ${memberRankText(owner)}`,
   ];
   if ((open || full) && post.note) headerLines.push(`> ${post.note}`);
 
@@ -124,7 +124,7 @@ function buildAdCard(post, { withAvatar = true } = {}) {
     container.addSeparatorComponents(divider());
     container.addTextDisplayComponents(text(teamBlock(post)));
   }
-  if (full && roomUrl) container.addTextDisplayComponents(text(`🔊 **Hangszoba:** <#${post.roomChannelId}>`));
+  if (full && roomUrl) container.addTextDisplayComponents(text(`**Hangszoba:** <#${post.roomChannelId}>`));
 
   container.addSeparatorComponents(divider());
   const footer = open
@@ -136,11 +136,14 @@ function buildAdCard(post, { withAvatar = true } = {}) {
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId(`${PREFIX}leave:${post.id}`).setLabel('Kilépek').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
     ));
-  } else if (full && roomUrl) {
+  } else if (full) {
+    // Kész csapatnál: hangszoba-link; ha nincs (nem jött létre vagy már törlődött), a Kezelés gomb (a kereső ott nyithat újat).
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setLabel('Belépés a hangszobába').setEmoji('🔊').setStyle(ButtonStyle.Link).setURL(roomUrl),
+      roomUrl
+        ? new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl)
+        : new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
     ));
   }
 
@@ -153,21 +156,4 @@ function buildAdCard(post, { withAvatar = true } = {}) {
   return { components, flags: MessageFlags.IsComponentsV2 };
 }
 
-// A panel: rövid bevezető, módonként egy gomb, alatta a nyitott keresések és a saját keresés.
-function buildPanelCard() {
-  const container = new ContainerBuilder().setAccentColor(PANEL_ACCENT);
-  container.addTextDisplayComponents(text([
-    '## 🎮 Csapatkereső',
-    'Találj csapattársat percek alatt: válaszd ki a játékmódot, a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.',
-  ].join('\n')));
-  container.addActionRowComponents(modeButtons());
-  container.addSeparatorComponents(divider());
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`${PREFIX}list`).setLabel('Nyitott keresések').setEmoji('📋').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`${PREFIX}mine`).setLabel('A keresésem').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
-  ));
-  container.addTextDisplayComponents(text('-# Parancsból is, bárhol: `/csapattárs` · Ha megvan a csapat, a bot privát hangszobát nyit nektek.'));
-  return { components: [container], flags: MessageFlags.IsComponentsV2 };
-}
-
-module.exports = { buildAdCard, buildPanelCard, voiceRoomId };
+module.exports = { buildAdCard, voiceRoomId };

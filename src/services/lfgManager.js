@@ -1,13 +1,13 @@
 // Csapattárs-kereső.
 //
-// Hogyan használják a tagok: bárhol kiadják a `/csapattárs` parancsot (gombos menü: új keresés, nyitott keresések, a saját
-// keresés; vagy a panel gombjait), kitöltenek egy űrlapot (hány társ kell, a rangjuk, kiket várnak, mikor, megjegyzés),
-// és a bot kiírja a keresést a mód csatornájába.
+// Hogyan használják a tagok: bárhol kiadják a `/csapattárs mód:…` parancsot (a mód kötelező), kitöltenek egy űrlapot (hány társ
+// kell, a rangjuk, kiket várnak, mikor, megjegyzés), és a bot kiírja a keresést a mód csatornájába. Menü, lista vagy kitett panel
+// nincs: minden a hirdetés gombjain történik.
 // A hirdetés (lfgCard.js: Components V2 kártya) követi a jelentkezőket (létszámsáv, névsor rangokkal) és azt a hangszobát,
 // ahol a kereső épp ül; a „Csatlakozom / Kilépek / Kezelés” gombok működnek (a lezárás, szerkesztés stb. a Kezelés privát
 // panelén), és ha megvan a csapat, a bot privát (csak a csapattagoknak belépős) hangszobát nyit. Ha a kereső ekkor már egy
 // csapat-szobában ül (ideiglenes „Csapat N” szoba a mód kategóriájában), a csapat oda hívódik, nem nyílik új szoba.
-// A privát nézetek (menü, lista, kezelés) az lfgViews.js-ben vannak.
+// A privát nézetek (kezelés, megerősítések) az lfgViews.js-ben vannak.
 //
 // Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, a
 // játékmód rangját (@Premier stb.) mindig elsőként pingeli, mellé a „hasonló rang” tartományból legfeljebb két rangot
@@ -33,7 +33,6 @@ const { version: discordVersion } = require('discord.js');
 const { initDatabase, getJsonState, isDatabaseUnavailableError, setJsonState } = require('../database');
 const { resolveSuspendedRole } = require('./accountQuarantine');
 const {
-  MODE_KEYS,
   LfgRankDirectory,
   computeRange,
   detectRank,
@@ -61,18 +60,13 @@ const {
   roomUrlFor,
   stillNeeded,
 } = require('./lfgModes');
-const { buildAdCard, buildPanelCard } = require('./lfgCard');
+const { buildAdCard } = require('./lfgCard');
 const {
   MAX_LIST_ENTRIES,
-  backRow,
   buildCloseConfirmView,
   buildCreatedView,
-  buildHubView,
   buildJoinConfirmView,
-  buildJoinedView,
-  buildListView,
   buildManageView,
-  parseListState,
   plainName,
 } = require('./lfgViews');
 const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
@@ -110,6 +104,8 @@ const ROOM_ALERT_COOLDOWN_MS = 15 * MINUTE_MS;
 // Egy elakadt hirdetés-frissítést a takarítás (percenként) ennyiszer próbál újra, utána feladja.
 const MAX_EDIT_RETRIES = 5;
 const TIMED_OUT = Symbol('timed-out');
+// A megszűnt menü, lista és kitett panel gombjai és menüi (lásd route()).
+const RETIRED_ACTIONS = new Set(['start', 'hub', 'list', 'lfmode', 'lfcompat', 'mine', 'panel', 'pick']);
 
 const SCOPE_LABELS = {
   similar: 'Hasonló rangút',
@@ -231,6 +227,12 @@ function roomRuleNote(post) {
   return `-# 🔊 ${unused}; ha mindenki kilép belőle, 3 perc múlva törlődik.`;
 }
 
+// A keresés azonosítója a hirdetésre mutató linkkel (ha a hirdetés ki van írva): a tag innen éri el a Kezelés / Kilépek gombot.
+function adRef(post) {
+  const url = messageUrlFor(post);
+  return url ? `[#${post.id}](${url})` : `#${post.id}`;
+}
+
 function formatDuration(ms) {
   const totalSeconds = Math.max(1, Math.ceil(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
@@ -260,7 +262,6 @@ class LfgManager {
     this.roleLockRunning = false;
     this.lastVerified = new Map(); // hirdetés-azonosító -> utolsó ellenőrzés
     this.configCache = new Map();
-    this.panelInflight = null;
     this.listeners = [];
     // A nyitott keresések keresői (tagazonosító -> hirdetés-azonosító): a hangcsatorna-váltásokat így lehet adatbázis nélkül
     // szűrni. Minden mentésnél és a takarításkor frissül.
@@ -287,7 +288,7 @@ class LfgManager {
       this.sweep().catch((error) => logError('takarítás sikertelen', error));
     }, this.sweepIntervalMs);
     this.sweepTimer.unref?.();
-    await this.ensurePanel().catch((error) => logError('panel ellenőrzése sikertelen', error));
+    await this.removeLegacyPanel().catch((error) => logError('a régi panel törlése sikertelen', error));
   }
 
   stop() {
@@ -485,77 +486,28 @@ class LfgManager {
 
   // --- Megjelenítés ---
 
-  buildPanelPayload() {
-    return buildPanelCard();
-  }
-
   buildPostPayload(post, options) {
     return buildAdCard(post, options);
   }
 
-  // --- Panel ---
+  // --- A megszűnt panel ---
 
-  // A panel opcionális, magától nem kerül ki: csak a már kitett panelt tartja karban (ha a kinézete változik, induláskor
-  // kicseréli; ha valaki kézzel törölte, a bot ezt kérésnek veszi, és nem teszi ki újra). Kitenni a menü adminisztrátori
-  // gombjával lehet (`force`).
-  async ensurePanel({ force = false, channelId = null } = {}) {
-    if (this.panelInflight) return this.panelInflight;
-    this.panelInflight = this.ensurePanelInternal({ force, channelId }).finally(() => {
-      this.panelInflight = null;
-    });
-    return this.panelInflight;
-  }
-
-  async ensurePanelInternal({ force, channelId }) {
+  // Kitett panel már nincs: ha egy korábbi verzió kitett egyet (az állapot a `lfg_panel:<szerver>` kulcson van), induláskor
+  // törli az üzenetet, és az állapotot üresre állítja, így a törlés egyszer fut le. A gombjai már nem működnének.
+  async removeLegacyPanel() {
     const guild = this.primaryGuild();
     if (!guild) return { status: 'missing_guild' };
     const stateKey = `lfg_panel:${guild.id}`;
     const state = await getJsonState(stateKey).catch(() => null);
+    if (!state?.messageId || !state.channelId) return { status: 'no_panel' };
 
-    const targetId = channelId ?? state?.channelId ?? null;
-    if (!targetId) return { status: 'no_channel' };
-    const channel = guild.channels.cache.get(targetId) ?? await guild.channels.fetch(targetId).catch(() => null);
-    if (!channel?.isTextBased?.()) return { status: 'missing_channel' };
-
-    const payload = this.buildPanelPayload();
-    const hash = JSON.stringify(payload.components.map((component) => component.toJSON()));
-
-    if (!force) {
-      if (!state?.messageId || state.channelId !== channel.id) return { status: 'no_panel' };
-      const existing = await channel.messages.fetch(state.messageId).catch((error) => error);
-      if (existing instanceof Error) {
-        if (Number(existing.code) === 10008) {
-          await setJsonState(stateKey, { ...state, messageId: null, removedAt: Date.now() }).catch(() => {});
-          return { status: 'removed' };
-        }
-        return { status: 'unreachable' };
-      }
-      if (state.hash === hash) return { status: 'unchanged', messageId: existing.id };
+    const channel = guild.channels.cache.get(state.channelId) ?? await guild.channels.fetch(state.channelId).catch(() => null);
+    if (channel?.messages) {
+      const deleted = await channel.messages.delete(state.messageId).then(() => true).catch((error) => Number(error?.code) === 10008);
+      if (!deleted) return { status: 'unreachable' };
     }
-
-    // Előbb az új panel megy ki, utána törlődik a régi (így nincs „módosítva” jelölés, és sosem marad panel nélkül).
-    const message = await channel.send({ ...payload, allowedMentions: { parse: [] } });
-    await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, hash, updatedAt: Date.now() });
-
-    if (state?.messageId && state.channelId) {
-      const oldChannel = guild.channels.cache.get(state.channelId);
-      await oldChannel?.messages?.delete(state.messageId).catch(() => {});
-    }
-    await this.deleteLegacyPanels(channel, message.id);
-    return { status: 'posted', messageId: message.id, channelId: channel.id };
-  }
-
-  // A korábbi (régi rendszerű) panelek ugyanebben a csatornában.
-  async deleteLegacyPanels(channel, keepId) {
-    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    if (!recent) return;
-    for (const message of recent.values()) {
-      if (message.id === keepId || message.author?.id !== this.client.user?.id) continue;
-      const serialized = JSON.stringify(message.components?.map((component) => component.toJSON?.() ?? component) ?? []);
-      if (serialized.includes(`"custom_id":"${LEGACY_PREFIX}start:`)) {
-        await message.delete().catch(() => {});
-      }
-    }
+    await setJsonState(stateKey, { channelId: null, messageId: null, removedAt: Date.now() });
+    return { status: 'removed' };
   }
 
   // --- Interakciók ---
@@ -607,31 +559,19 @@ class LfgManager {
       return;
     }
 
-    if (action === 'pick' && interaction.isStringSelectMenu?.()) {
-      await this.join(interaction, Number(interaction.values?.[0]));
+    // A megszűnt menü, lista és panel régi üzenetein még lehetnek gombok: azok érthető választ kapnak.
+    if (RETIRED_ACTIONS.has(action)) {
+      await interaction.reply(ephemeral('Ez a gomb már nem használható. Új kereséshez írd be: `/csapattárs`, és válaszd ki a játékmódot.'));
       return;
     }
+
     if (action === 'kick' && interaction.isStringSelectMenu?.()) {
       await this.kick(interaction, postId, String(interaction.values?.[0] ?? ''));
       return;
     }
-    if (action === 'lfmode' && interaction.isStringSelectMenu?.()) {
-      const picked = String(interaction.values?.[0] ?? '');
-      await this.showList(interaction, { mode: Object.hasOwn(MODES, picked) ? picked : null, onlyCompatible: arg === '1' });
-      return;
-    }
 
     switch (action) {
-      case 'start': await this.startSearch(interaction, arg); break;
-      case 'hub': await this.showHub(interaction); break;
-      case 'list': await this.showList(interaction, { mode: null, onlyCompatible: false }); break;
-      case 'lfcompat': {
-        const state = parseListState(arg);
-        await this.showList(interaction, { mode: state.mode, onlyCompatible: !state.onlyCompatible });
-        break;
-      }
-      case 'mine': await this.showMine(interaction); break;
-      case 'panel': await this.placePanel(interaction); break;
+      case 'cancel': await this.cancelJoin(interaction); break;
       case 'join': await this.join(interaction, postId); break;
       case 'joinok': await this.join(interaction, postId, { force: true }); break;
       case 'leave': await this.leave(interaction, postId); break;
@@ -646,7 +586,7 @@ class LfgManager {
     }
   }
 
-  // Igaz, ha a gombot egy privát (ephemeral) üzeneten nyomták meg (menü, lista, kezelőpanel): ilyenkor a nézet ennek az
+  // Igaz, ha a gombot egy privát (ephemeral) üzeneten nyomták meg (kezelőpanel, megerősítés): ilyenkor a nézet ennek az
   // üzenetnek a helyén cserélődik, nem keletkezik új üzenet.
   isOnPrivateMessage(interaction) {
     const fromMessage = interaction.isMessageComponent?.() === true || interaction.isFromMessage?.() === true;
@@ -665,8 +605,7 @@ class LfgManager {
     interaction.__lfgAck = 'reply';
   }
 
-  // Privát nézet megnyitása: privát üzenetről indulva annak a cseréje, egyébként (parancs, nyilvános hirdetés vagy panel) új
-  // privát üzenet.
+  // Privát nézet megnyitása: privát üzenetről indulva annak a cseréje, egyébként (űrlap, nyilvános hirdetés) új privát üzenet.
   async openPrivateView(interaction) {
     if (this.isOnPrivateMessage(interaction)) await this.ackUpdate(interaction);
     else await this.ackReply(interaction);
@@ -681,8 +620,6 @@ class LfgManager {
       return;
     }
     if (interaction.__lfgAck === 'update' && this.isOnPrivateMessage(interaction) && interaction.message?.id !== post?.messageId) {
-      // Zsákutca-mentesség: a csak szöveges válasz mellé vissza-gomb kerül.
-      if (!body.components.length) body.components = [backRow()];
       await interaction.editReply(body);
       return;
     }
@@ -725,11 +662,11 @@ class LfgManager {
     }
     const own = active.find((post) => post.ownerId === userId) ?? null;
     if (own && joinerCount(own) > 0) {
-      return { error: `Már van egy aktív keresésed jelentkezőkkel (#${own.id}). Előbb zárd le a **Kezelés** gombbal (vagy a \`/csapattárs\` menü „A keresésem” gombjával).` };
+      return { error: `Már van egy aktív keresésed jelentkezőkkel (${adRef(own)}). Előbb zárd le a hirdetés **Kezelés** gombjával.` };
     }
     const joinedElsewhere = active.find((post) => post.ownerId !== userId);
     if (joinedElsewhere) {
-      return { error: `Már jelentkeztél egy keresésre (#${joinedElsewhere.id}). Lépj ki belőle, mielőtt újat indítasz.` };
+      return { error: `Már jelentkeztél egy keresésre (${adRef(joinedElsewhere)}). Lépj ki belőle a hirdetés **Kilépek** gombjával, mielőtt újat indítasz.` };
     }
     return { replace: own };
   }
@@ -899,7 +836,7 @@ class LfgManager {
       await interaction.reply(ephemeral('Ismeretlen játékmód.'));
       return;
     }
-    // Ha az űrlap a menüről nyílt, a menü a helyén cserélődik az eredményre; egyébként új privát válasz.
+    // Az űrlap a parancsból nyílt, ezért az eredmény új privát válasz.
     await this.openPrivateView(interaction);
 
     const member = await this.memberOf(interaction);
@@ -1169,8 +1106,8 @@ class LfgManager {
       if (other) {
         return {
           error: other.ownerId === user.id
-            ? `Van egy saját aktív keresésed (#${other.id}). Előbb zárd le a **Kezelés** gombbal (vagy a \`/csapattárs\` menü „A keresésem” gombjával), mielőtt másikra jelentkezel.`
-            : `Már jelentkeztél egy másik keresésre (#${other.id}). Lépj ki belőle a Kilépek gombbal, mielőtt másikra jelentkezel.`,
+            ? `Van egy saját aktív keresésed (${adRef(other)}). Előbb zárd le a hirdetés **Kezelés** gombjával, mielőtt másikra jelentkezel.`
+            : `Már jelentkeztél egy másik keresésre (${adRef(other)}). Lépj ki belőle a **Kilépek** gombbal, mielőtt másikra jelentkezel.`,
           post,
         };
       }
@@ -1222,7 +1159,7 @@ class LfgManager {
       await this.present(interaction, {
         content: room
           ? `🎉 Megvan a csapat! A hangszoba: <#${room.id}>${rankNote}`
-          : `🎉 Megvan a csapat! A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. A kereső a \`/csapattárs\` menü „A keresésem” gombjával újra megpróbálhatja, addig egyeztessetek privátban.${rankNote}`,
+          : `🎉 Megvan a csapat! A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. A kereső a hirdetés **Kezelés** gombjával újra megpróbálhatja, addig egyeztessetek privátban.${rankNote}`,
       }, { post });
       await this.announceFull(interaction, post, room);
       return;
@@ -1595,20 +1532,10 @@ class LfgManager {
     );
   }
 
-  // Adminisztrátor: a csapatkereső panelének kitétele abba a csatornába, ahol a menüt megnyitotta.
-  async placePanel(interaction) {
+  // A „Mégse” a rangra figyelmeztető jelentkezés-megerősítésen: a privát üzenet rövid visszajelzésre vált.
+  async cancelJoin(interaction) {
     await this.ackUpdate(interaction);
-    if (!this.isStaffMember(interaction)) {
-      await this.present(interaction, { content: 'Ehhez adminisztrátori jog kell.' });
-      return;
-    }
-    const channelId = interaction.channelId;
-    const result = await this.ensurePanel({ force: true, channelId }).catch((error) => ({ status: 'error', error }));
-    await this.present(interaction, {
-      content: result.status === 'posted'
-        ? `✅ A panel kikerült ide: <#${channelId}>. A korábbi panelt töröltem, a bot ezután karbantartja (ha kézzel törlöd, nem teszi ki újra).`
-        : `⚠️ A panelt nem sikerült kitenni: ${result.error?.message ?? result.status}`,
-    });
+    await this.present(interaction, { content: 'Rendben, nem jelentkeztél.' });
   }
 
   // --- Állapotváltások ---
@@ -1825,7 +1752,7 @@ class LfgManager {
         .setDescription([
           `Keresés: #${post.id} (${MODES[post.mode]?.label ?? post.mode}) · kereső: <@${post.ownerId}>`,
           `Ok: ${detail}`,
-          'Nyilvános szobát a bot szándékosan nem nyit. Javítsd a bot jogait (Csatornák kezelése, Szerepkörök kezelése), majd a kereső a `/csapattárs` menü „A keresésem” gombjával újra megpróbálhatja.',
+          'Nyilvános szobát a bot szándékosan nem nyit. Javítsd a bot jogait (Csatornák kezelése, Szerepkörök kezelése), majd a kereső a hirdetés Kezelés gombjával újra megpróbálhatja.',
         ].join('\n'))
         .setTimestamp(new Date(now))],
       allowedMentions: { parse: [], roles },
@@ -2037,103 +1964,6 @@ class LfgManager {
       await room.delete(lastActive ? 'Csapattárs-kereső: a hangszoba kiürült' : 'Csapattárs-kereső: senki nem lépett be a hangszobába').catch(() => {});
       await markDeleted();
     }
-  }
-
-  // --- Menü, lista, saját keresés ---
-
-  async compatibleWith(guild, member, post) {
-    const range = post.meta?.range;
-    if (!range || range.scope === 'any' || range.isEverything) return true;
-    const directory = await this.ranks.get(guild);
-    const rank = member ? detectRank(member, directory.modes[post.mode].ladder) : null;
-    // Ha nincs rangja ebben a módban, nem zárjuk ki: a lista szűrése nem „tilt”.
-    return !rank || isRankInRange(range, rank);
-  }
-
-  // A főmenü (/csapattárs): módonként egy gomb a keresés indításához, a nyitott keresések és a saját keresés.
-  async showHub(interaction) {
-    await this.openPrivateView(interaction);
-    const guild = interaction.guild;
-    if (!guild) {
-      await this.present(interaction, { content: 'Ezt csak a szerveren használhatod.' });
-      return;
-    }
-    const userId = interaction.user.id;
-    const posts = await this.listPosts(guild.id, { statuses: [STATUS.OPEN, STATUS.FULL], limit: 100 });
-    const open = posts.filter((post) => post.status === STATUS.OPEN);
-    const mine = posts.filter((post) => post.members.some((member) => member.id === userId));
-    const own = mine.find((post) => post.ownerId === userId && post.status === STATUS.OPEN)
-      ?? mine.find((post) => post.ownerId === userId)
-      ?? null;
-    const joined = own ? null : (mine.find((post) => post.status === STATUS.OPEN) ?? null);
-
-    const openByMode = Object.fromEntries(Object.keys(MODES).map((key) => [key, open.filter((post) => post.mode === key).length]));
-    await this.present(interaction, buildHubView({
-      openByMode,
-      openTotal: open.length,
-      own,
-      joined,
-      tip: await this.rankTip(guild, await this.memberOf(interaction)),
-      staff: this.isStaffMember(interaction),
-    }));
-  }
-
-  // Rövid segítség a menüben annak, aki egyik módhoz sem állított be rangot (az űrlap ilyenkor nem tud előre kitölteni).
-  async rankTip(guild, member) {
-    if (!member) return null;
-    const directory = await this.ranks.get(guild);
-    const hasRank = MODE_KEYS.some((key) => detectRank(member, directory.modes[key]?.ladder ?? []));
-    if (hasRank) return null;
-    return `💡 A rangodat ${this.rankSetupHint()} add meg: így az űrlap előre kitöltődik.`;
-  }
-
-  async showList(interaction, { mode = null, onlyCompatible = false } = {}) {
-    await this.openPrivateView(interaction);
-    const guild = interaction.guild;
-    if (!guild) {
-      await this.present(interaction, { content: 'Ezt csak a szerveren használhatod.' });
-      return;
-    }
-    const member = await this.memberOf(interaction);
-
-    let posts = await this.listPosts(guild.id, { statuses: [STATUS.OPEN], mode, limit: 50 });
-    if (onlyCompatible) {
-      const filtered = [];
-      for (const post of posts) {
-        if (post.ownerId !== interaction.user.id && await this.compatibleWith(guild, member, post)) filtered.push(post);
-      }
-      posts = filtered;
-    }
-    await this.present(interaction, buildListView({
-      posts: posts.slice(0, MAX_LIST_ENTRIES),
-      mode,
-      onlyCompatible,
-      viewerId: interaction.user.id,
-    }));
-  }
-
-  async showMine(interaction) {
-    await this.openPrivateView(interaction);
-    const guild = interaction.guild;
-    if (!guild) {
-      await this.present(interaction, { content: 'Ezt csak a szerveren használhatod.' });
-      return;
-    }
-    const posts = await this.listPosts(guild.id, { statuses: [STATUS.OPEN, STATUS.FULL], limit: 100 });
-    const mine = posts.filter((post) => post.members.some((member) => member.id === interaction.user.id));
-    const ownPost = mine.find((post) => post.ownerId === interaction.user.id && post.status === STATUS.OPEN)
-      ?? mine.find((post) => post.ownerId === interaction.user.id);
-
-    if (ownPost) {
-      await this.present(interaction, buildManageView(ownPost, { bumps: this.bumpState(ownPost) }), { post: ownPost });
-      return;
-    }
-    const joined = mine.find((post) => post.status === STATUS.OPEN);
-    if (joined) {
-      await this.present(interaction, buildJoinedView(joined), { post: joined });
-      return;
-    }
-    await this.present(interaction, { content: 'Nincs aktív keresésed. Indíts egyet a menüben.' });
   }
 }
 

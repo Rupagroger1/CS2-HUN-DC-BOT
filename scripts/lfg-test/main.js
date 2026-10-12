@@ -33,8 +33,7 @@ const voiceRooms = (world) => [...world.guild.channels.cache.values()].filter((c
 
 async function postSearch(env, member, { mode = 'Premier', overrides = {} } = {}) {
   const session = new Session(env, member);
-  await session.command();
-  await session.click(mode);
+  await session.start(mode);
   await session.submitModal(overrides);
   return session;
 }
@@ -55,19 +54,25 @@ const noTrouble = (world, label = '') => {
 
 (async () => {
   // ---------- ALAP ----------
-  await section('A1 hub és űrlap', async () => {
+  await section('A1 a parancs: a mód kötelező, az űrlap rögtön megnyílik', async () => {
     const { env, make, world } = await fresh();
-    const owner = make('Owner');
-    const s = new Session(env, owner);
-    await s.command();
-    check('a hub megnyílt, 4 mód + lista gomb', s.view.controls().filter((c) => c.kind === 'button').length === 5, JSON.stringify(s.view.controls().map((c) => c.label)));
-    check('nincs "A keresésem" gomb keresés nélkül', !s.view.controls().some((c) => c.label === 'A keresésem'));
-    check('nincs admin-gomb sima tagnak', !s.view.controls().some((c) => /Panel/.test(c.label)));
-    check('nincs rang-tipp, ha van rangja', !/💡/.test(s.view.text()));
-    const noRank = world.addMember('Rangtalan');
-    const ns = new Session(env, noRank);
-    await ns.command();
-    check('rang nélkülinek van tipp', /💡/.test(ns.view.text()), ns.view.text());
+    const data = env.commandModule.data.toJSON();
+    const option = data.options?.[0];
+    check('egyetlen mező van, a mód, és kötelező', data.options?.length === 1 && option.name === 'mod' && option.required === true, JSON.stringify(data.options));
+    check('a mód 4 választható érték', JSON.stringify(option.choices.map((c) => c.value)) === JSON.stringify(['premier', 'versengo', 'szarnyseged', 'faceit']), JSON.stringify(option.choices));
+    check('a mező magyar neve „mód”', option.name_localizations?.hu === 'mód', JSON.stringify(option.name_localizations));
+    check('a leírás rövid és érthető', option.description.length <= 100 && /játékmód/.test(option.description), option.description);
+    const s = new Session(env, make('Owner'));
+    await s.start('Premier');
+    check('mód megadásakor rögtön az űrlap nyílik meg', Boolean(s.lastModal) && !s.view, JSON.stringify(s.lastModal?.title));
+    // Elavult (gyorsítótárazott) parancs-leírásnál mód nélkül is érkezhet: nincs menü vagy panel, csak rövid segítség.
+    const bare = new Session(env, make('Mód nélkül'));
+    await bare.command({});
+    check('mód nélkül nincs menü, csak segítség', !bare.lastModal && /Válaszd ki a játékmódot/.test(bare.view?.text() ?? '') && bare.view.controls().length === 0, bare.view?.text());
+    const wrong = new Session(env, make('Hibás'));
+    await wrong.command({ mod: 'valami' });
+    check('ismeretlen mód sem nyit semmit', !wrong.lastModal && /Válaszd ki a játékmódot/.test(wrong.view?.text() ?? ''), wrong.view?.text());
+    check('nem került ki semmi a csatornákra', Object.values(env.channels).every((ch) => publicOf(ch).length === 0));
     noTrouble(world);
   });
 
@@ -81,9 +86,7 @@ const noTrouble = (world, label = '') => {
     // Kezelés a létrehozás-nézetről (helyben frissül)
     await s.click('Kezelés');
     check('a kezelőpanel a helyén nyílt meg', /Keresés #/.test(s.view.text()) && s.view.controls().some((c) => c.label === 'Lezárás'), s.view.text());
-    check('van vissza-gomb', s.view.controls().some((c) => c.label === 'Menü'));
-    await s.click('Menü');
-    check('a menü visszajött', /Csapatkereső/.test(s.view.text()) && /A keresésed/.test(s.view.text()), s.view.text());
+    check('a menü megszűnt: nincs „Menü” gomb a kezelőpanelen', !s.view.controls().some((c) => c.label === 'Menü' || /hub/.test(c.customId ?? '')), JSON.stringify(s.view.controls().map((c) => c.label)));
     await new Session(env, a).click('Csatlakozom', ad);
     check('1 jelentkező után még 1 kell', /még 1 játékos kell/.test(ad.text()), ad.text());
     noTrouble(world);
@@ -109,8 +112,7 @@ const noTrouble = (world, label = '') => {
     const { env, make, world, manager, channels } = await fresh();
     const owner = make('Owner');
     const s = new Session(env, owner);
-    await s.command();
-    await s.click('Premier');
+    await s.start('Premier');
     const modal = s.lastModal;
     const one = new Session(env, owner); one.view = s.view; one.lastModal = modal;
     const two = new Session(env, owner); two.view = s.view; two.lastModal = modal;
@@ -224,10 +226,10 @@ const noTrouble = (world, label = '') => {
     await postSearch(env, owner, { overrides: { wanted: ['2'] } });
     const adA = adOf(channels.premier);
     const s2 = new Session(env, owner);
-    await s2.command(); await s2.click('Versengő');
+    await s2.start('Versengő');
     check('2 percen belül új keresés blokkolva (űrlap nélkül)', !s2.lastModal && /múlva/.test(s2.view?.text() ?? ''), s2.view?.text());
     world.advance(3 * 60 * 1000);
-    await s2.command(); await s2.click('Versengő');
+    await s2.start('Versengő');
     check('3 perc után az űrlap megnyílik', Boolean(s2.lastModal), s2.view?.text());
     await s2.submitModal({ wanted: ['2'] });
     const open = await manager.listPosts(world.guild.id, { statuses: ['open'] });
@@ -237,7 +239,7 @@ const noTrouble = (world, label = '') => {
     const adB = adOf(channels.versengo);
     await new Session(env, joiner).click('Csatlakozom', adB);
     const js = new Session(env, joiner);
-    await js.command(); await js.click('Premier');
+    await js.start('Premier');
     check('jelentkező nem indíthat újat (űrlap sem nyílik)', !js.lastModal && /Már jelentkeztél/.test(js.view?.text() ?? ''), js.view?.text());
   });
 
@@ -245,7 +247,7 @@ const noTrouble = (world, label = '') => {
     const { env, make, world, channels } = await fresh();
     const owner = make('Owner', 'Szárnysegéd Silver'); const a = make('A', 'Szárnysegéd Gold Nova');
     const s = new Session(env, owner);
-    await s.command(); await s.click('Szárnysegéd');
+    await s.start('Szárnysegéd');
     check('nincs "hány társat" mező', !s.lastModal.components.some((c) => /Hány társat/.test(c.label)));
     await s.submitModal({});
     const ad = adOf(channels.szarnyseged);
@@ -289,14 +291,13 @@ const noTrouble = (world, label = '') => {
     };
     manager.getDb = () => slow(900);
     const s = new Session(env, owner);
-    await s.command();
     const started = Date.now();
-    await s.click('Premier');
+    await s.start('Premier');
     const took = Date.now() - started;
     check(`900 ms/lekérdezés mellett az űrlap 2,9 mp-en belül megnyílik (${took} ms)`, Boolean(s.lastModal) && world.slow.length === 0, JSON.stringify(world.slow));
     manager.getDb = () => slow(4000);
     const s2 = new Session(env, owner);
-    await s2.command().catch(() => {});
+    await s2.start('Premier').catch(() => {});
     manager.getDb = realGetDb;
   });
 
@@ -304,7 +305,7 @@ const noTrouble = (world, label = '') => {
     const { env, make, world, manager } = await fresh();
     const owner = make('Owner');
     const s = new Session(env, owner);
-    await s.command(); await s.click('Premier');
+    await s.start('Premier');
     const realGetDb = manager.getDb;
     let calls = 0;
     manager.getDb = async () => { calls += 1; if (calls >= 2) throw new Error('adatbázis szakadás'); return realGetDb(); };
@@ -336,17 +337,17 @@ const noTrouble = (world, label = '') => {
     const owner = make('Owner');
     channels.premier.sendFailure = Object.assign(new Error('Missing Permissions'), { code: 50013 });
     const s = new Session(env, owner);
-    await s.command(); await s.click('Premier'); await s.submitModal({ wanted: ['2'] });
+    await s.start('Premier'); await s.submitModal({ wanted: ['2'] });
     check('érthető hibaüzenet', /nem sikerült kiírni|Jelezd/.test(s.view?.text() ?? ''), s.view?.text());
     const open = await manager.listPosts(world.guild.id, { statuses: ['open', 'closed'] });
     check('a ki nem írt keresés nem marad az adatbázisban', open.length === 0, `${open.length}`);
     channels.premier.sendFailure = null;
-    await s.command(); await s.click('Premier');
+    await s.start('Premier');
     check('nincs felesleges 2 perces várakozás a sikertelen kiírás után', Boolean(s.lastModal), s.view?.text());
     world.console.length = 0;
   });
 
-  await section('E16 hangszoba létrehozási hiba, újrapróbálás a menüből', async () => {
+  await section('E16 hangszoba létrehozási hiba, újrapróbálás a hirdetés Kezelés gombjával', async () => {
     const { env, make, world, channels, alertRoom } = await fresh();
     const owner = make('Owner'); const a = make('A');
     await postSearch(env, owner, { overrides: { wanted: ['1'] } });
@@ -355,19 +356,20 @@ const noTrouble = (world, label = '') => {
     const as = new Session(env, a);
     await as.click('Csatlakozom', ad);
     world.channelCreateFailure = null;
-    check('a csapat kész, a hiba érthetően jelezve', /Megvan a csapat/.test(as.view?.text() ?? '') && /nem sikerült/.test(as.view?.text() ?? '') && /A keresésem/.test(as.view?.text() ?? ''), as.view?.text());
+    check('a csapat kész, a hiba érthetően jelezve', /Megvan a csapat/.test(as.view?.text() ?? '') && /nem sikerült/.test(as.view?.text() ?? '') && /Kezelés/.test(as.view?.text() ?? ''), as.view?.text());
+    check('az üzenet nem említi a megszűnt menüt', !/menü|A keresésem/i.test(as.view?.text() ?? ''), as.view?.text());
     check('riasztás ment az adminoknak', publicOf(alertRoom).length === 1, `${publicOf(alertRoom).length}`);
-    check('a kész hirdetésen nincs felesleges gomb', ad.controls().length === 0, JSON.stringify(ad.controls().map((c) => c.label)));
+    check('a kész hirdetésen szoba nélkül csak a Kezelés gomb van', ad.controls().length === 1 && ad.controls()[0].label === 'Kezelés', JSON.stringify(ad.controls().map((c) => c.label)));
+    const other = new Session(env, a);
+    await other.click('Kezelés', ad);
+    check('a jelentkező nem kezelheti a hirdetést', /csak a kereső/i.test(other.view?.text() ?? '') && !other.view.controls().some((c) => /Hangszoba/.test(c.label)), other.view?.text());
     const os = new Session(env, owner);
-    await os.command();
-    check('a menüben látszik a kész csapat', /megvan a csapat/.test(os.view.text()), os.view.text());
-    await os.click('A keresésem');
+    await os.click('Kezelés', ad);
     const roomBtn = os.view.controls().find((x) => /Hangszoba nyitása/.test(x.label));
-    check('a „A keresésem” nézeten van „Hangszoba nyitása”', Boolean(roomBtn), os.view.text());
-    world.world = null;
+    check('a kezelőpanelen van „Hangszoba nyitása”', Boolean(roomBtn), os.view.text());
     await os.click('Hangszoba nyitása');
     check('a hangszoba újranyílt', voiceRooms(world).length === 1 && /elkészült/.test(os.view.text()), os.view.text());
-    check('a hirdetés megkapta a szoba-linket', ad.controls().some((c) => /hangszob/i.test(c.label)), ad.text());
+    check('a hirdetés megkapta a szoba-linket (a Kezelés gomb helyén)', ad.controls().length === 1 && /hangszob/i.test(ad.controls()[0].label) && ad.controls()[0].url, JSON.stringify(ad.controls()));
     world.console.length = 0;
   });
 
@@ -407,36 +409,91 @@ const noTrouble = (world, label = '') => {
     check('eltávolított nem jelentkezhet újra', /eltávolított/.test(as.view?.text() ?? ''));
   });
 
-  await section('E20 lista és szűrők', async () => {
-    const { env, make, world } = await fresh();
-    const specs = [['K1', 'Premier', 'Premier 10k'], ['K2', 'Versengő', 'Versengő Gold Nova'], ['K3', 'Faceit', 'Faceit 5']];
-    for (const [name, mode, rank] of specs) {
-      const m = make(name, rank);
-      await postSearch(env, m, { mode, overrides: { wanted: ['2'] } });
-      world.advance(3 * 60 * 1000);
+  await section('E20 megszűnt menü, lista és panel: a régi gombok érthető választ kapnak', async () => {
+    const { env, make, world, manager, configRoom } = await fresh();
+    const member = make('Tag');
+    const message = { channel: env.channels.premier };
+    const retired = [
+      ['gomb', 'lfg2:start:premier'], ['gomb', 'lfg2:hub'], ['gomb', 'lfg2:list'], ['gomb', 'lfg2:mine'], ['gomb', 'lfg2:panel'],
+      ['gomb', 'lfg2:lfcompat:all.0'], ['gomb', 'lfg2:lfcompat:premier.1'],
+    ];
+    for (const [kind, customId] of retired) {
+      const interaction = world.fakeComponent(member.user, message, { kind, customId });
+      await manager.handleInteraction(interaction);
+      const answer = JSON.stringify(interaction.responses);
+      check(`${customId}: érthető válasz, nem hiba`, /már nem használható/.test(answer) && /csapattárs/.test(answer), answer);
     }
-    const viewer = make('Néző', 'Premier 10k');
-    const vs = new Session(env, viewer);
-    await vs.command();
-    check('a menüben látszik a darabszám', /\(3\)/.test(vs.view.controls().map((c) => c.label).join(' ')) && /Nyitott keresések: .*Premier \*\*1\*\*/.test(vs.view.text()), vs.view.text());
-    await vs.click('Nyitott keresések');
-    const first = vs.view;
-    log(first.text());
-    check('3 keresés a listán', (first.text().match(/└/g) || []).length === 3);
-    check('nincs nyers említés a listában (<@id>)', !/<@\d+>/.test(first.text()), (first.text().match(/<@\d+>/g) || []).join(','));
-    check('a keresők nevei olvashatók', /K1/.test(first.text()) && /K2/.test(first.text()) && /K3/.test(first.text()));
-    await vs.select('Szűrés játékmódra', ['premier'], first);
-    check('szűrés módra (a lista a helyén frissül)', vs.view === first && first.text().includes('Premier') && !first.text().includes('Faceit'), first.text());
-    await vs.click('Csak a rangomnak megfelelők', first);
-    check('rang szerinti szűrés nem hibázik', vs.view === first && world.console.length === 0, world.console.join(' | '));
-    await vs.click('Menü', first);
-    check('vissza a menübe', /Csatonakereső|Csapatkereső/.test(first.text()));
-    // jelentkezés a listából
-    await vs.click('Nyitott keresések');
-    const list = vs.view;
-    const pick = list.controls().find((c) => c.kind === 'select' && /Csatlakozás/.test(c.label));
-    await vs.select(pick.label, [pick.options[0].value], list);
-    check('listából jelentkezés: a nézet a helyén eredményt mutat + vissza-gombot', /Csatlakoztál/.test(list.text()) && list.controls().some((c) => c.label === 'Menü'), list.text());
+    for (const customId of ['lfg2:pick', 'lfg2:lfmode:0']) {
+      const interaction = world.fakeComponent(member.user, message, { kind: 'select', customId }, ['premier']);
+      await manager.handleInteraction(interaction);
+      check(`${customId} (menü): érthető válasz`, /már nem használható/.test(JSON.stringify(interaction.responses)), JSON.stringify(interaction.responses));
+    }
+    check('semmi nem került ki a csatornákra', Object.values(env.channels).every((ch) => publicOf(ch).length === 0) && publicOf(configRoom).length === 0);
+    check('a hamisított panel-gomb a tagnak sem tesz ki panelt', publicOf(env.channels.premier).length === 0);
+    noTrouble(world);
+  });
+
+  await section('E21 a régi kitett panel egyszer törlődik induláskor', async () => {
+    const { env, world, manager, configRoom } = await fresh();
+    const { getJsonState, setJsonState } = require(src('database.js'));
+    const stateKey = `lfg_panel:${world.guild.id}`;
+    const panel = await configRoom.send({ content: 'régi panel', components: [] });
+    await setJsonState(stateKey, { channelId: configRoom.id, messageId: panel.id, hash: 'x', updatedAt: Date.now() });
+    const first = await manager.removeLegacyPanel();
+    check('a régi panel törlődött', first.status === 'removed' && publicOf(configRoom).length === 0, JSON.stringify(first));
+    const state = await getJsonState(stateKey);
+    check('az állapot kiürült', !state.messageId && !state.channelId && Boolean(state.removedAt), JSON.stringify(state));
+    const second = await manager.removeLegacyPanel();
+    check('másodszor már nincs mit törölni', second.status === 'no_panel', JSON.stringify(second));
+    // kézzel már törölt panel: az állapot attól még kiürül
+    const gone = await configRoom.send({ content: 'régi panel 2', components: [] });
+    await setJsonState(stateKey, { channelId: configRoom.id, messageId: gone.id, hash: 'x', updatedAt: Date.now() });
+    await gone.delete();
+    const third = await manager.removeLegacyPanel();
+    check('a kézzel törölt panel állapota is kiürül', third.status === 'removed', JSON.stringify(third));
+    // eltűnt csatorna
+    await setJsonState(stateKey, { channelId: '123456789012345678', messageId: '223456789012345678', hash: 'x', updatedAt: Date.now() });
+    const fourth = await manager.removeLegacyPanel();
+    check('eltűnt csatornánál sem akad el', fourth.status === 'removed', JSON.stringify(fourth));
+    // az init sem akad el, ha nincs panel
+    const none = await manager.removeLegacyPanel();
+    check('panel nélkül nincs teendő', none.status === 'no_panel', JSON.stringify(none));
+    noTrouble(world);
+  });
+
+  await section('E23 korlát-üzenetek: a hirdetés linkjével, menü említése nélkül', async () => {
+    const { env, make, world, channels } = await fresh();
+    const owner = make('Owner'); const joiner = make('J');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    await new Session(env, joiner).click('Csatlakozom', ad);
+    // a kereső új keresést indítana, de már vannak jelentkezői
+    world.advance(3 * 60 * 1000);
+    const os = new Session(env, owner);
+    await os.start('Versengő');
+    const ownMsg = os.view?.text() ?? '';
+    check('jelentkezős saját keresésnél a Kezelés gombra utal, linkkel', !os.lastModal && /Kezelés/.test(ownMsg) && /\]\(https:\/\/discord\.com\/channels\//.test(`${os.view?.content ?? ''}${ownMsg}`) && !/menü|A keresésem/i.test(ownMsg), `${os.view?.content}|${ownMsg}`);
+    // a jelentkező másik keresést indítana
+    const js = new Session(env, joiner);
+    await js.start('Premier');
+    const joinedMsg = `${js.view?.content ?? ''}${js.view?.text() ?? ''}`;
+    check('jelentkezőnél a Kilépek gombra utal, linkkel', !js.lastModal && /Kilépek/.test(joinedMsg) && /\]\(https:\/\/discord\.com\/channels\//.test(joinedMsg) && !/menü/i.test(joinedMsg), joinedMsg);
+    noTrouble(world);
+  });
+
+  await section('E24 „Mégse” a rangra figyelmeztető jelentkezésnél', async () => {
+    const { env, make, world, channels } = await fresh();
+    const owner = make('Owner', 'Premier 10k'); const far = make('Messzi', 'Premier 25k');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    const fs = new Session(env, far);
+    await fs.click('Csatlakozom', ad);
+    check('rangeltérésnél megerősítést kér', /Biztosan jelentkezel/.test(fs.view.text()) && fs.view.controls().some((c) => c.label === 'Mégse'), fs.view.text());
+    check('a „Mégse” nem a megszűnt menüre mutat', !fs.view.controls().some((c) => /hub/.test(c.customId ?? '')), JSON.stringify(fs.view.controls()));
+    const confirmView = fs.view;
+    await fs.click('Mégse');
+    check('a „Mégse” a helyén lezárja a kérdést, nem jelentkezik', fs.view === confirmView && /nem jelentkeztél/.test(confirmView.text()) && confirmView.controls().length === 0, confirmView.text());
+    check('a hirdetésen nem jelent meg a tag', !ad.text().includes(far.id), ad.text());
     noTrouble(world);
   });
 
@@ -591,7 +648,7 @@ const noTrouble = (world, label = '') => {
     const room = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 2 });
     world.moveToVoice(owner, room);
     const s = new Session(env, owner);
-    await s.command(); await s.click('Szárnysegéd'); await s.submitModal({});
+    await s.start('Szárnysegéd'); await s.submitModal({});
     const ad = adOf(channels.szarnyseged);
     const base = voiceRooms(world).length;
     await new Session(env, a).click('Csatlakozom', ad);
@@ -599,40 +656,21 @@ const noTrouble = (world, label = '') => {
   });
 
   // ---------- PANEL / ADMIN ----------
-  await section('P1 panel: adminisztrátori gomb a menüben, a panel működik', async () => {
-    const { env, make, world, manager, configRoom } = await fresh();
+  await section('P1 panel nincs: az adminisztrátor a hirdetés Kezelés gombján zárhat, panelt nem tehet ki', async () => {
+    const { env, make, world, manager, channels, configRoom } = await fresh();
+    const owner = make('Owner');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
     const staff = world.addMember('Admin', { staff: true });
     const ss = new Session(env, staff);
-    await ss.command({}, configRoom);
-    const panelBtn = ss.view.controls().find((c) => /Panel kitétele/.test(c.label));
-    check('az adminisztrátor lát panel-gombot', Boolean(panelBtn), JSON.stringify(ss.view.controls().map((c) => c.label)));
-    const member = make('Tag');
-    const ms = new Session(env, member);
-    await ms.command({}, configRoom);
-    check('a sima tag nem lát panel-gombot', !ms.view.controls().some((c) => /Panel/.test(c.label)));
-    // a tag nem tudja kényszeríteni a gomb azonosítójával sem
-    const forged = world.fakeComponent(member.user, ms.view, { kind: 'button', customId: 'lfg2:panel' });
+    await ss.click('Kezelés', ad);
+    check('a kezelőpanelen nincs panel-gomb', !ss.view.controls().some((c) => /Panel|kitétel/i.test(c.label)), JSON.stringify(ss.view.controls().map((c) => c.label)));
+    await ss.click('Lezárás');
+    check('az adminisztrátor lezárhatja a keresést', /lezárva|lezárta/i.test(ad.text()), ad.text());
+    // a menüből régen elérhető panel-kitétel azonosítója az adminisztrátornál sem tesz ki semmit
+    const forged = world.fakeComponent(staff.user, { channel: configRoom }, { kind: 'button', customId: 'lfg2:panel' });
     await manager.handleInteraction(forged);
-    check('hamisított panel-gomb a tagnak nem tesz ki panelt', publicOf(configRoom).length === 0, `${publicOf(configRoom).length}`);
-    await ss.click(panelBtn.label);
-    const panels = publicOf(configRoom);
-    check('a panel kikerült az aktuális csatornába', panels.length === 1 && panels[0].v2, `${panels.length}`);
-    console.log(panels[0].text());
-    check('a visszajelzés érthető', /A panel kikerült/.test(ss.view.text()), ss.view.text());
-    // a panel gombjai működnek
-    const ps = new Session(env, make('Panelező'));
-    await ps.click('Premier', panels[0]);
-    check('a panel „Premier” gombja űrlapot nyit', Boolean(ps.lastModal), ps.view?.text());
-    await ps.click('Nyitott keresések', panels[0]);
-    check('a panel „Nyitott keresések” gombja listát ad', /Nyitott keresések/.test(ps.view.text()), ps.view.text());
-    // újraindítás: nem változott a panel -> nem kerül ki újra; kézzel törölve -> nem kerül ki újra
-    const status1 = await manager.ensurePanel();
-    check('változatlan panelt nem rak ki újra', status1.status === 'unchanged', JSON.stringify(status1));
-    await panels[0].delete();
-    const status2 = await manager.ensurePanel();
-    check('a kézzel törölt panelt nem rakja vissza', status2.status === 'removed' && publicOf(configRoom).length === 0, JSON.stringify(status2));
-    const status3 = await manager.ensurePanel();
-    check('törlés után sem rak ki magától panelt', status3.status === 'no_panel' && publicOf(configRoom).length === 0, JSON.stringify(status3));
+    check('hamisított panel-gomb az adminisztrátornál sem tesz ki panelt', publicOf(configRoom).length === 0 && /már nem használható/.test(JSON.stringify(forged.responses)), JSON.stringify(forged.responses));
     noTrouble(world);
   });
 

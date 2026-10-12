@@ -110,8 +110,7 @@ async function main() {
       const session = randomSession();
       const [modeLabel] = pick(modes);
       await act(label, async () => {
-        await session.command();
-        const interaction = await session.click(modeLabel);
+        const interaction = await session.start(modeLabel);
         const problem = interaction && answered(interaction);
         if (problem && !session.lastModal) note(`[${step} ${label}] ${problem}`);
         if (session.lastModal) {
@@ -137,14 +136,14 @@ async function main() {
       const list = ads();
       if (list.length) {
         const ad = pick(list);
-        const ownerId = (ad.text().match(/👑 <@(\d+)>/) || [])[1];
+        const ownerId = (ad.text().match(/<@(\d+)>/) || [])[1];
         const session = chance(0.85) ? sessions.get(ownerId) ?? randomSession() : (chance(0.5) ? sessions.get(staff.id) : randomSession());
         await act(label, async () => {
           const opened = await session.click('Kezelés', ad);
           const p = answered(opened); if (p) note(`[${step} ${label}] ${p}`);
           const view = session.view;
           for (let k = 0; k < 3 && view; k += 1) {
-            const buttons = view.controls().filter((c) => !c.disabled && c.customId && c.customId !== 'lfg2:hub');
+            const buttons = view.controls().filter((c) => !c.disabled && c.customId);
             if (!buttons.length) break;
             const choice = pick(buttons);
             if (choice.kind === 'select') {
@@ -178,7 +177,7 @@ async function main() {
       const list = ads();
       if (list.length) {
         const ad = pick(list);
-        const ownerId = (ad.text().match(/👑 <@(\d+)>/) || [])[1];
+        const ownerId = (ad.text().match(/<@(\d+)>/) || [])[1];
         const fighters = [randomSession(), randomSession(), randomSession()];
         const tasks = fighters.map((session) => act(label, async () => {
           const interaction = await session.click(chance(0.85) ? 'Csatlakozom' : 'Kilépek', ad);
@@ -188,7 +187,7 @@ async function main() {
         if (owner && chance(0.5)) tasks.push(act(label, async () => { await owner.click('Kezelés', ad); const v = owner.view; const b = v?.controls().find((c) => /Lezárás|\+1 óra/.test(c.label) && !c.disabled); if (b) await owner.click(b.label, v); }));
         // két keresés indítása egyszerre ugyanattól
         const starter = randomSession();
-        tasks.push(act(label, async () => { await starter.command(); await starter.click('Premier'); if (starter.lastModal) await starter.submitModal({ wanted: ['2'] }); }));
+        tasks.push(act(label, async () => { await starter.start('Premier'); if (starter.lastModal) await starter.submitModal({ wanted: ['2'] }); }));
         await Promise.all(tasks);
       }
     } else if (roll < 0.93) {
@@ -201,19 +200,15 @@ async function main() {
       const member = pick(members);
       if (world.guild.members.cache.has(member.id)) { world.removeMember(member); await sleep(30); }
     } else {
-      label = 'menü / lista'; counters.other += 1;
+      label = 'elavult gomb'; counters.other += 1;
       const session = randomSession();
       await act(label, async () => {
-        await session.command();
-        const listed = await session.click('Nyitott keresések');
-        const p = answered(listed); if (p) note(`[${step} ${label}] ${p}`);
-        const filter = session.view.controls().find((c) => c.kind === 'select' && /Szűrés/.test(c.label));
-        if (filter) await session.select(filter.label, [pick(['all', 'premier', 'versengo', 'faceit'])], session.view);
-        const pickJoin = session.view.controls().find((c) => c.kind === 'select' && /Csatlakozás/.test(c.label));
-        if (pickJoin && chance(0.5)) {
-          const interaction = await session.select(pickJoin.label, [pick(pickJoin.options).value], session.view);
-          const q = answered(interaction); if (q) note(`[${step} ${label}] ${q}`);
-        }
+        // a megszűnt menü/lista/panel régi üzeneteinek gombjai: mindig érthető választ kell kapniuk
+        const customId = pick(['lfg2:hub', 'lfg2:list', 'lfg2:mine', 'lfg2:panel', 'lfg2:start:premier', 'lfg2:lfcompat:all.0']);
+        const interaction = world.fakeComponent(session.user, { channel: session.channel }, { kind: 'button', customId });
+        await session.dispatch(interaction);
+        const p = answered(interaction); if (p) note(`[${step} ${label}] ${p}`);
+        if (!/már nem használható/.test(JSON.stringify(interaction.responses))) note(`[${step} ${label}] ${customId}: nincs „már nem használható” válasz`);
       });
     }
     // néha két művelet egyszerre (verseny)

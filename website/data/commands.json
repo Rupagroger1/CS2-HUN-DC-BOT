@@ -806,20 +806,20 @@
       "category": "cs2",
       "summary": "Csapattársat keresel Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez: a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.",
       "details": [
-        "A parancs egy privát menüt nyit: négy gombbal indíthatsz keresést a játékmódhoz, megnézheted a nyitott kereséseket, és kezelheted a sajátodat. Az űrlapon megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A bot kiírja a hirdetést a játékmód csatornájába, és a játékmód rangját, mellé a rangodhoz hasonló rangokat említi.",
-        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapat-szobádba hívja a többieket, ha már abban ülsz)."
+        "A parancsban ki kell választanod a játékmódot (Premier, Versengő, Szárnysegéd vagy Faceit), és rögtön megnyílik az űrlap: megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A bot kiírja a hirdetést a játékmód csatornájába, és a játékmód rangját, mellé a rangodhoz hasonló rangokat említi.",
+        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. A keresésedet (szerkesztés, meghosszabbítás, lezárás) a hirdetés Kezelés gombján intézheted, a jelentkezők a Kilépek gombbal léphetnek ki. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapat-szobádba hívja a többieket, ha már abban ülsz)."
       ],
       "options": {
-        "mod": "Ha megadod a játékmódot, rögtön az űrlap nyílik meg. Nélküle a menü jelenik meg, ahonnan a módot is kiválaszthatod."
+        "mod": "A játékmód, amelyikhez csapattársat keresel (kötelező). Kiválasztás után rögtön megnyílik az űrlap."
       },
       "examples": [
         {
-          "cmd": "/csapattárs",
-          "text": "A menü: új keresés, nyitott keresések, a saját keresésed."
+          "cmd": "/csapattárs mód:Premier",
+          "text": "Premier-keresés: rögtön megnyílik az űrlap."
         },
         {
-          "cmd": "/csapattárs mód:Premier",
-          "text": "Rögtön a Premier-keresés űrlapja."
+          "cmd": "/csapattárs mód:Szárnysegéd",
+          "text": "Szárnysegéd-keresés (2 fős csapat, egyetlen társ kell)."
         }
       ],
       "notes": [

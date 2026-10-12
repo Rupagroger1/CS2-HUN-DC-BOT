@@ -23,7 +23,7 @@ Röviden:
 
 ## Mire jó a szerver?
 
-- Csapattárs-keresés: a csapattárs-kereső panelen módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány játékos kell még, a rangot vagy ELO-t és egy megjegyzést (nyelv, időpont). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
+- Csapattárs-keresés: a /csapattárs parancsban kötelezően módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány játékos kell még, a rangot vagy ELO-t és egy megjegyzést (nyelv, időpont). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
 - Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Versengő (klasszikus 5v5 rangokkal), Szárnysegéd (2v2), Faceit (külön platform szintekkel és ELO-val).
 - CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
 - Szintrendszer: minden üzenet és hangcsatornában töltött perc XP; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.

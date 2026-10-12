@@ -10,8 +10,8 @@ node scripts/lfg-test/run-all.js
 
 | Fájl | Mit próbál |
 | --- | --- |
-| `main.js` | élő út (menü, űrlap, hirdetés, jelentkezés, kezelés), szélsőséges esetek (egyidejű kattintások, lejárat, hibák, lassú adatbázis), hangszoba-követés, panel |
-| `stress.js` | méret- és szélsőérték-ellenőrzés (hosszú nevek, tele lista, 25-nél több rang, elakadt frissítés) |
+| `main.js` | élő út (a `/csapattárs` kötelező módja, űrlap, hirdetés, jelentkezés, kezelés), szélsőséges esetek (egyidejű kattintások, lejárat, hibák, lassú adatbázis), hangszoba-követés, a megszűnt menü/lista/panel régi gombjai és a régi panel törlése |
+| `stress.js` | méret- és szélsőérték-ellenőrzés (hosszú nevek, sok egyidejű hirdetés, 25-nél több rang, elakadt frissítés) |
 | `router.js` | a kézi rang-ping szűrője és az AutoMod-minták |
 | `soak.js` | véletlenszerű terhelés (`SEED=3 STEPS=500`): sok tag véletlen műveletei közben az invariánsok ellenőrzése |
 | `preview.js` | az összes nézet szövege egyben (szövegek áttekintéséhez) |
