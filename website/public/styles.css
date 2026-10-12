@@ -224,7 +224,7 @@ body::after {
   height: var(--nav-h);
   display: flex;
   align-items: center;
-  transition: background-color 0.35s, border-color 0.35s, backdrop-filter 0.35s;
+  transition: background-color 0.35s, border-color 0.35s;
   border-bottom: 1px solid transparent;
   animation: bar-in 0.9s var(--ease) 0.15s both;
 }
@@ -559,6 +559,7 @@ body::after {
   pointer-events: none;
   translate: 0 calc(var(--hp, 0) * 70px);
   opacity: calc(1 - var(--hp, 0) * 1.2);
+  will-change: translate, opacity;
 }
 
 .hero__copy {

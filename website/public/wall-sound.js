@@ -1,10 +1,13 @@
-// Lövéshangok a főoldal falához. Nincs hangfájl: minden hang a böngészőben készül (Web Audio, szintézis) az első kattintáskor,
-// így semmi nem terheli a letöltést, és a CSP-vel sem akad össze. A böngésző csak felhasználói művelet után enged hangot, ezért
-// a bevezető (automatikus) sorozat néma; az első kattintás a falra kapcsolja be a hangot. A HUD-ban egy gomb némítja.
+// Lövéshangok a főoldal falához. Nincs hangfájl: minden hang a böngészőben készül (Web Audio, szintézis), így semmi nem terheli
+// a letöltést, és a CSP-vel sem akad össze. A hangokat az oldal betöltése után, szabad időben, apró szeletekben állítjuk elő
+// (AudioBuffer, még hangmotor nélkül), így az első kattintáskor már csak a hangmotor indítása marad hátra. A böngésző csak
+// felhasználói művelet után enged hangot, ezért a bevezető (automatikus) sorozat néma; az első kattintás a falra kapcsolja be
+// a hangot. A HUD-ban egy gomb némítja.
 (() => {
   'use strict';
 
   const KEY = 'cs2hun-sound';
+  const SR = 44100; // a hangokat fix mintavétellel készítjük, a hangmotor szükség szerint átmintavételezi
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const toggle = document.querySelector('[data-sound-toggle]');
 
@@ -20,8 +23,8 @@
 
   let ctx = null;
   let master = null;
-  let bank = null;
   let voices = 0;
+  const bank = { shots: [], impacts: [] };
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -39,27 +42,26 @@
     };
   }
 
-  function make(context, seconds, fill) {
-    const sr = context.sampleRate;
-    const n = Math.max(1, Math.floor(sr * seconds));
-    const buffer = context.createBuffer(1, n, sr);
+  function make(seconds, fill) {
+    const n = Math.max(1, Math.floor(SR * seconds));
+    const buffer = new AudioBuffer({ numberOfChannels: 1, length: n, sampleRate: SR });
     const data = buffer.getChannelData(0);
-    fill(data, n, sr);
+    fill(data, n, SR);
     // normalizálás és 15 ms-os lecsengetés, hogy ne legyen kattanás a végén
     let peak = 0;
     for (let i = 0; i < n; i += 1) peak = Math.max(peak, Math.abs(data[i]));
     const k = peak > 0 ? 0.92 / peak : 1;
-    const fade = Math.floor(sr * 0.015);
+    const fade = Math.floor(SR * 0.015);
     for (let i = 0; i < n; i += 1) data[i] *= k * (i > n - fade ? (n - i) / fade : 1);
     return buffer;
   }
 
   // AK-szerű lövés: éles csattanás, „harapós” középtartomány, mély dörrenés, rövid teremvisszhang.
-  function shotBuffer(context, seed) {
+  function shotBuffer(seed) {
     const r = rng(seed);
     const f0 = 150 + r() * 30;
     const boomDecay = 12 + r() * 4;
-    return make(context, 0.62, (d, n, sr) => {
+    return make(0.62, (d, n, sr) => {
       let lp1 = 0;
       let lp2 = 0;
       let phase = 0;
@@ -80,10 +82,10 @@
   }
 
   // Becsapódás a betonfalba: apró csattanás, tompa puffanás és pár lepattanó törmelék.
-  function impactBuffer(context, seed) {
+  function impactBuffer(seed) {
     const r = rng(seed);
     const clicks = [[0.012 + r() * 0.01, 0.5], [0.04 + r() * 0.03, 0.35], [0.085 + r() * 0.04, 0.25]];
-    return make(context, 0.22, (d, n, sr) => {
+    return make(0.22, (d, n, sr) => {
       let prev = 0;
       let lp = 0;
       let phase = 0;
@@ -103,9 +105,9 @@
   }
 
   // Rövid fémes kattanás (tárcsere, závár, üres kattanás, találatjelző): zajlöket + lecsengő hang.
-  function clackBuffer(context, { freq, cutoff, seconds, decay, tone = 1, noise = 1 }) {
+  function clackBuffer({ freq, cutoff, seconds, decay, tone = 1, noise = 1 }) {
     const r = rng(Math.floor(freq * 7 + cutoff));
-    return make(context, seconds, (d, n, sr) => {
+    return make(seconds, (d, n, sr) => {
       let lp = 0;
       let phase = 0;
       for (let i = 0; i < n; i += 1) {
@@ -117,25 +119,56 @@
     });
   }
 
-  function buildBank(context) {
-    return {
-      shots: [11, 23, 37].map((seed) => shotBuffer(context, seed)),
-      impacts: [5, 17, 29].map((seed) => impactBuffer(context, seed)),
-      empty: clackBuffer(context, { freq: 760, cutoff: 3200, seconds: 0.06, decay: 90, tone: 0.5 }),
-      hit: clackBuffer(context, { freq: 1900, cutoff: 6000, seconds: 0.12, decay: 45, tone: 1, noise: 0.35 }),
-      magOut: clackBuffer(context, { freq: 430, cutoff: 2600, seconds: 0.12, decay: 55, tone: 0.8 }),
-      magIn: clackBuffer(context, { freq: 300, cutoff: 1800, seconds: 0.16, decay: 38, tone: 1.1 }),
-      bolt: clackBuffer(context, { freq: 920, cutoff: 3800, seconds: 0.14, decay: 70, tone: 0.9 }),
+  // Egyenként, szabad időben készülnek el (egy-egy szelet pár ms), nehogy a főszálon bármi is megakadjon.
+  const jobs = [
+    () => { bank.shots.push(shotBuffer(11)); },
+    () => { bank.impacts.push(impactBuffer(5)); },
+    () => { bank.shots.push(shotBuffer(23)); },
+    () => { bank.impacts.push(impactBuffer(17)); },
+    () => { bank.empty = clackBuffer({ freq: 760, cutoff: 3200, seconds: 0.06, decay: 90, tone: 0.5 }); },
+    () => { bank.hit = clackBuffer({ freq: 1900, cutoff: 6000, seconds: 0.12, decay: 45, tone: 1, noise: 0.35 }); },
+    () => { bank.shots.push(shotBuffer(37)); },
+    () => { bank.impacts.push(impactBuffer(29)); },
+    () => { bank.magOut = clackBuffer({ freq: 430, cutoff: 2600, seconds: 0.12, decay: 55, tone: 0.8 }); },
+    () => { bank.magIn = clackBuffer({ freq: 300, cutoff: 1800, seconds: 0.16, decay: 38, tone: 1.1 }); },
+    () => { bank.bolt = clackBuffer({ freq: 920, cutoff: 3800, seconds: 0.14, decay: 70, tone: 0.9 }); },
+  ];
+  let nextJob = 0;
+  let warming = false;
+  const idle = window.requestIdleCallback ? (cb) => window.requestIdleCallback(cb, { timeout: 1500 }) : (cb) => setTimeout(cb, 40);
+
+  function warm() {
+    if (warming || nextJob >= jobs.length || typeof AudioBuffer !== 'function') return;
+    warming = true;
+    const slice = () => {
+      if (nextJob >= jobs.length) { warming = false; return; }
+      jobs[nextJob]();
+      nextJob += 1;
+      warming = false;
+      if (nextJob < jobs.length) {
+        warming = true;
+        idle(slice);
+      }
     };
+    idle(slice);
+  }
+
+  // Ha a kattintás hamarabb jön, mint hogy minden elkészült volna, a maradékot azonnal pótoljuk.
+  function finishWarmup() {
+    while (nextJob < jobs.length && typeof AudioBuffer === 'function') {
+      jobs[nextJob]();
+      nextJob += 1;
+    }
   }
 
   // --- Lejátszás ---------------------------------------------------------------------------------------
   function ready() {
-    return enabled && ctx && bank && ctx.state === 'running';
+    // A frissen létrehozott hangmotor állapota egy pillanatig még suspended lehet: a beütemezett hangok ilyenkor is megszólalnak.
+    return enabled && ctx && ctx.state !== 'closed' && bank.shots.length > 0 && bank.impacts.length > 0;
   }
 
   function play(buffer, { gain = 1, rate = 1, pan = 0, when = 0 } = {}) {
-    if (!ready() || voices > 28) return;
+    if (!buffer || !ready() || voices > 28) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
@@ -155,15 +188,18 @@
     source.start(ctx.currentTime + when);
   }
 
+  // Igaz, ha ez a hívás hozta létre a hangmotort (az első kattintásnál ~100 ms-ba kerül).
   function unlock() {
-    if (!enabled || !AudioCtx) return;
+    if (!enabled || !AudioCtx) return false;
+    let created = false;
     if (!ctx) {
       try {
         ctx = new AudioCtx({ latencyHint: 'interactive' });
       } catch {
         ctx = null;
-        return;
+        return false;
       }
+      created = true;
       master = ctx.createGain();
       master.gain.value = 0.5;
       const limiter = ctx.createDynamicsCompressor();
@@ -174,9 +210,10 @@
       limiter.release.value = 0.14;
       master.connect(limiter);
       limiter.connect(ctx.destination);
-      bank = buildBank(ctx);
+      finishWarmup();
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return created;
   }
 
   const api = {
@@ -218,6 +255,7 @@
     }
     paint();
     if (enabled) {
+      warm();
       unlock();
       // A bekapcsolás visszajelzése: egy halk kattanás (a kattintás felhasználói művelet, ezért szólhat).
       setTimeout(() => api.empty(), 60);
@@ -230,4 +268,9 @@
     if (document.hidden) ctx.suspend().catch(() => {});
     else if (enabled) ctx.resume().catch(() => {});
   });
+
+  // A hangok előállítása a betöltés után, szabad időben indul (csak ha a hang be van kapcsolva).
+  const startWarmup = () => { if (enabled) setTimeout(warm, 2500); };
+  if (document.readyState === 'complete') startWarmup();
+  else window.addEventListener('load', startWarmup, { once: true });
 })();

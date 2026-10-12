@@ -15,7 +15,9 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/app.js` | élő adatok, beúszások, módválasztó, toplista, mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
-| `public/wall.js` | a hero „fala”: WebGL-es, valós időben megvilágított beton + lövésnyomok + szikrák (2D tartalékkal) |
+| `public/wall.js` | a hero „fala” – vezérlő a főszálon: bevitel, tár és szórás, a bevezető AK-sorozat, a címbetűk találata, az éles célkereszt, a hangok bekötése |
+| `public/wall-render.js` | a fal rajzolása: WebGL-es, valós időben megvilágított beton + lövésnyomok + szikrák (2D tartalékkal). Egy **Workerben** fut (OffscreenCanvas), így a görgetés és a szöveganimációk sosem várnak rá; ha a böngésző nem tudja, ugyanez a fájl a főszálon fut |
+| `public/wall-sound.js` | lövéshangok: nincs hangfájl, a hangok a böngészőben készülnek (Web Audio), szabad időben, apró szeletekben |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/discord` (átirányítás a meghívóra) |
 | `scripts/render-og.mjs` | a megosztási kép (`img/og-*.jpg`) előállítása a hero képernyőképéből |
 
@@ -66,9 +68,19 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
 - **Mozgás**: az animációk alapból futnak mindenkinél. A láblécben lévő gomb az összes animációt kikapcsolja
   (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál a villogás és a rázkódás kimarad
   (`data-calm="on"`), a torkolattűz nem villan, a zseblámpa simán kapcsol be.
-- **A fal** (`wall.js`): a 1920×1080-as „világ”-ból vág ki egy cover darabot. Teljesítményre hangolja magát (renderfelbontás
-  0,5–1 között), az oldalról elgörgetve vagy rejtett lapnál leáll. WebGL nélkül 2D-s fal marad ugyanazokkal a lövésekkel.
-  Hibakereséshez a `/?debug` címen elérhető a `window.__wall`.
+- **A fal** (`wall.js` + `wall-render.js`): a 1920×1080-as „világ”-ból vág ki egy cover darabot. A rajzolás egy Workerben fut
+  (a `wall.js` átadja neki a vásznakat, és üzenetekben küldi az egér helyét és a lövéseket); a WebGL-környezet létrehozása és a
+  shaderek fordítása így nem fagyasztja a főszálat. Teljesítményre hangolja magát (renderfelbontás 0,5–1 között), az oldalról
+  elgörgetve vagy rejtett lapnál leáll. Ha a Worker nem indul (régi böngésző, nincs WebGL a Workerben), a `wall-render.js`
+  ugyanúgy a főszálon fut, WebGL nélkül pedig 2D-s fal marad ugyanazokkal a lövésekkel. A Worker URL-je a `wall-render.js`
+  script-címke (ujjlenyomatos) `src`-je, így a gyorsítótár-bélyeg a Workerre is érvényes.
+- **Célkereszt** (`wall.js`): egy apró 2D vászon, eszközképpontra igazítva (élesen rajzol 100%-os, 125%-os, 200%-os skálázáson is),
+  a helyét közvetlenül az egéresemény állítja `transform`-mal (nem a rajzolóciklus), lövéskor szétnyílik, címbetű-találatnál
+  találatjelzőt (hitmarker) kap.
+- **Lövéshang** (`wall-sound.js`): az első kattintás (felhasználói művelet) kapcsolja be, a bevezető sorozat néma. Egérrel alapból
+  be van kapcsolva, érintőképernyőn ki; a HUD-beli gomb némítja, a választást a `localStorage` (`cs2hun-sound`) őrzi.
+- Hibakereséshez a `/?debug` címen elérhető a `window.__wall`; `&worker=0` a főszálas tartalékot kényszeríti ki, `&pin` rögzíti a
+  renderfelbontást (mérésekhez).
 - **Megosztási kép**: minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkét is át kell írni:
   `cd website && npm i --no-save puppeteer-core && node scripts/render-og.mjs img/og-4.jpg`.
 - **Gyorsítótár és ujjlenyomatok**: a Cloudflare Pages a JS/CSS fájlokat alapból 4 órára gyorsítótárazza, a HTML-t viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`.

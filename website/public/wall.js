@@ -350,15 +350,16 @@
     weapon.spread = Math.min(1, weapon.spread + 0.35);
     weapon.lastShot = now;
     ensureLoop();
+    return clamp((cssX / W - 0.5) * 1.1, -0.7, 0.7);
   }
 
   function shootAtPointer() {
     now = performance.now();
-    if (now < weapon.reloadUntil) return;
+    if (now < weapon.reloadUntil) return null;
     if (weapon.mag <= 0) {
       weapon.reloadUntil = now + 1500;
       emitAmmo();
-      return;
+      return null;
     }
     // Minden lövés oda megy, ahol a kurzor éppen van (a célkereszt követi az egeret). A visszarúgás ráadódik: a
     // sorozat az AK szórásképe szerint kúszik felfelé, de az egér lehúzásával ez ellensúlyozható, mint a játékban.
@@ -371,7 +372,7 @@
     const y = light.py + kick[1] * k * 0.9 + rand(-spread, spread);
     weapon.patternIndex += 1;
     weapon.mag -= 1;
-    fireAt(clamp(x, 4, W - 4), clamp(y, 4, H - 4));
+    const pan = fireAt(clamp(x, 4, W - 4), clamp(y, 4, H - 4));
     emitAmmo();
     if (weapon.mag <= 0) {
       weapon.reloadUntil = now + 1500;
@@ -379,6 +380,7 @@
       sound()?.reload();
       emitAmmo();
     }
+    return pan;
   }
 
   function refillCheck() {
@@ -479,17 +481,25 @@
       const [x, y] = toLocal(e);
       aim(x, y);
       host.classList.toggle('is-aiming', e.pointerType === 'mouse');
-      // Az első kattintás (felhasználói művelet) kapcsolja be a hangot: addig a böngésző nem engedi.
-      sound()?.unlock();
       now = performance.now();
-      if (weapon.mag <= 0 || now < weapon.reloadUntil) sound()?.empty();
+      const dry = weapon.mag <= 0 || now < weapon.reloadUntil;
       if (e.pointerType === 'touch') {
+        sound()?.unlock();
+        if (dry) sound()?.empty();
         cancelTouch();
         touchOrigin = [x, y];
         touchTimer = setTimeout(() => { touchTimer = 0; startFiring(); }, HOLD_MS);
         return;
       }
       startFiring();
+      // Az első golyó azonnal kimegy, még a hangmotor indítása előtt: a fal külön szálon rajzol, így a hangmotor első
+      // indítása (~100 ms) nem késlelteti a lövést; a legelső lövés hangja ilyenkor egy kicsit később szólal meg.
+      const pan = shootAtPointer();
+      weapon.nextShot = performance.now() + FIRE_INTERVAL * 1000;
+      // Az első kattintás (felhasználói művelet) kapcsolja be a hangot: addig a böngésző nem engedi.
+      const created = sound()?.unlock();
+      if (created && pan !== null) sound()?.shot(pan);
+      if (dry) sound()?.empty();
     });
     const release = () => {
       // Koppintás (a tartás letelte előtt felengedve, mozgás nélkül): egyetlen lövés.
