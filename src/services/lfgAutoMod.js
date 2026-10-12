@@ -177,23 +177,10 @@ async function syncAutoModRule({ guild, roleNames, roleIds = [], mode }) {
   }
 }
 
-// Az `állapot` jelentéshez: létezik-e a szabály, be van-e kapcsolva, hány mintával.
-async function describeAutoModRule(guild) {
-  try {
-    const rules = await guild.autoModerationRules.fetch();
-    const rule = rules.find((item) => item.name === RULE_NAME);
-    if (!rule) return { exists: false, enabled: false, patterns: 0 };
-    return { exists: true, enabled: rule.enabled === true, patterns: rule.triggerMetadata?.regexPatterns?.length ?? 0 };
-  } catch {
-    return { exists: false, enabled: false, patterns: 0, unknown: true };
-  }
-}
-
 module.exports = {
   BLOCK_MESSAGE,
   RULE_NAME,
   buildPatterns,
-  describeAutoModRule,
   namePattern,
   staffRoleIds,
   syncAutoModRule,
