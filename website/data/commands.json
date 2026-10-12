@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-08",
+  "updated": "2026-10-12",
   "categories": [
     {
       "id": "rang",
@@ -800,6 +800,33 @@
           "cmd": "/ping",
           "text": "A bot válaszideje."
         }
+      ]
+    },
+    "csapattars": {
+      "category": "cs2",
+      "summary": "Csapattársat keresel Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez: a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.",
+      "details": [
+        "A parancs egy privát menüt nyit: négy gombbal indíthatsz keresést a játékmódhoz, megnézheted a nyitott kereséseket, és kezelheted a sajátodat. Az űrlapon megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A bot kiírja a hirdetést a játékmód csatornájába, és a játékmód rangját, mellé a rangodhoz hasonló rangokat említi.",
+        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapat-szobádba hívja a többieket, ha már abban ülsz)."
+      ],
+      "options": {
+        "mod": "Ha megadod a játékmódot, rögtön az űrlap nyílik meg. Nélküle a menü jelenik meg, ahonnan a módot is kiválaszthatod."
+      },
+      "examples": [
+        {
+          "cmd": "/csapattárs",
+          "text": "A menü: új keresés, nyitott keresések, a saját keresésed."
+        },
+        {
+          "cmd": "/csapattárs mód:Premier",
+          "text": "Rögtön a Premier-keresés űrlapja."
+        }
+      ],
+      "notes": [
+        "Egyszerre egy keresésed lehet (a jelentkező nélküli régit az új lecseréli), új keresést 2 percenként indíthatsz.",
+        "A hirdetés alapból 20 percig él, a Kezelés gombbal +1 órával hosszabbítható (legfeljebb 18 óráig), és újra értesítheted a rangokat (20 percenként, legfeljebb háromszor).",
+        "A játékmódok és a rangok csak ezzel a paranccsal pingelhetők: kézzel begépelve a Discord blokkolja az üzenetet.",
+        "A megjegyzésben nem lehet link vagy meghívó."
       ]
     }
   },
