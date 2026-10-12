@@ -12,7 +12,6 @@ const {
   listInventory,
   sellItem,
   sellItemsBatch,
-  sellAllItems,
 } = require('../services/economy');
 
 const PAGE_SIZE = 10;
@@ -293,36 +292,35 @@ module.exports = {
         } else if (customId === 'raktar:ask-page' || customId === 'raktar:ask-all') {
           const kind = customId === 'raktar:ask-page' ? 'page' : 'all';
           const data = await loadPage(interaction, state);
-          await interaction.editReply(buildConfirmView(kind, data, state, interaction));
-        } else if (customId === 'raktar:cancel') {
-          await showList();
-        } else if (customId === 'raktar:confirm:page') {
-          const data = await loadPage(interaction, state);
-          const result = await sellItemsBatch({
-            guildId: interaction.guildId,
-            userId: interaction.user.id,
-            itemIds: data.items.map((item) => item.id),
-          });
-          await showList(`💰 Eladva **${formatNumber(result.soldCount)}** item → **+${formatNumber(result.totalValue)}** kredit`);
-        } else if (customId === 'raktar:confirm:all') {
-          let result;
-          if (state.crateId) {
-            const data = await listInventory({
+          // A megerősítés pontosan a most megmutatott tárgyakra szól: ami közben érkezik (pl. egy
+          // ládanyitásból), azt az eladás nem viheti el.
+          const items = kind === 'page'
+            ? data.items
+            : (await listInventory({
               guildId: interaction.guildId,
               userId: interaction.user.id,
-              limit: 1000,
+              limit: Math.max(1, data.totalCount),
               offset: 0,
               crateId: state.crateId,
-            });
-            result = await sellItemsBatch({
+            })).items;
+          state.pendingSale = { kind, itemIds: items.map((item) => item.id) };
+          await interaction.editReply(buildConfirmView(kind, data, state, interaction));
+        } else if (customId === 'raktar:cancel') {
+          state.pendingSale = null;
+          await showList();
+        } else if (customId === 'raktar:confirm:page' || customId === 'raktar:confirm:all') {
+          const pending = state.pendingSale;
+          state.pendingSale = null;
+          if (!pending || customId !== `raktar:confirm:${pending.kind}` || !pending.itemIds.length) {
+            await showList();
+          } else {
+            const result = await sellItemsBatch({
               guildId: interaction.guildId,
               userId: interaction.user.id,
-              itemIds: data.items.map((item) => item.id),
+              itemIds: pending.itemIds,
             });
-          } else {
-            result = await sellAllItems({ guildId: interaction.guildId, userId: interaction.user.id });
+            await showList(`💰 Eladva **${formatNumber(result.soldCount)}** item → **+${formatNumber(result.totalValue)}** kredit`);
           }
-          await showList(`💰 Eladva **${formatNumber(result.soldCount)}** item → **+${formatNumber(result.totalValue)}** kredit`);
         }
       } catch (error) {
         console.error(`Raktár művelet hiba (userId=${interaction.user.id}):`, error);

@@ -192,6 +192,8 @@ module.exports = {
 
     let choice = null;
     let finished = false;
+    // A tét levonása után a kör mindenképp végigmegy (a lejárat sem szakíthatja félbe).
+    let roundStarted = false;
 
     const collector = message.createMessageComponentCollector({
       time: 45_000,
@@ -264,10 +266,13 @@ module.exports = {
           return;
         }
 
+        // A gombnyomást azonnal visszaigazoljuk: lassú adatbázis mellett a Discord 3 másodperces
+        // határideje különben lejárhatna, miközben a tét már levonódott.
+        await btn.deferUpdate();
+
         // újra ellenőrzés és tét levonás
         const currentBalance = await getCreditBalance(interaction.guildId, interaction.user.id);
         if (currentBalance < stake) {
-          await btn.deferUpdate();
           await message.edit({
             embeds: [
               new EmbedBuilder()
@@ -288,7 +293,7 @@ module.exports = {
         try {
           await removeCredits(interaction.guildId, interaction.user.id, stake);
         } catch (error) {
-          await btn.reply({
+          await btn.followUp({
             content: 'Nem sikerült levonni a tétet. Próbáld meg újra kicsit később.',
             flags: MessageFlags.Ephemeral,
           }).catch(() => {});
@@ -298,8 +303,18 @@ module.exports = {
           await stopAll();
           return;
         }
+        roundStarted = true;
 
-        await btn.deferUpdate();
+        // A dobás és a kifizetés rögtön a levonás után történik, az animáció már csak megjelenítés:
+        // így egy közbeni Discord-hiba vagy egy törölt üzenet nem viheti el a tétet vagy a nyereményt.
+        const flipResult = Math.random() < 0.5 ? 'head' : 'tail';
+        const multiplier = calcMultiplier();
+        const payout = flipResult === choice ? Math.floor(stake * 2 * multiplier) : 0;
+        let payoutFailed = false;
+        if (payout > 0) {
+          payoutFailed = !(await grantCredits(interaction.guildId, interaction.user.id, payout, 'nyeremeny'));
+        }
+        const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id).catch(() => null);
 
         // animáció
         const steps = [
@@ -320,19 +335,11 @@ module.exports = {
               }),
             ],
             components: [],
-          });
+          }).catch(() => {});
           // eslint-disable-next-line no-await-in-loop
           await new Promise((resolve) => setTimeout(resolve, step.delay));
         }
 
-        const flipResult = Math.random() < 0.5 ? 'head' : 'tail';
-        const multiplier = calcMultiplier();
-        const payout = flipResult === choice ? Math.floor(stake * 2 * multiplier) : 0;
-        let payoutFailed = false;
-        if (payout > 0) {
-          payoutFailed = !(await grantCredits(interaction.guildId, interaction.user.id, payout, 'nyeremeny'));
-        }
-        const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id).catch(() => null);
         const finalEmbed = buildOutcomeEmbed({
           stake,
           choice,
@@ -351,16 +358,20 @@ module.exports = {
         await message.edit({
           embeds: [finalEmbed],
           components: [],
+        }).catch((error) => {
+          console.error(`Coinflip: a végeredményt nem sikerült kiírni (${message.id}): ${error.message}`);
         });
         await stopAll();
       }
+      } catch (error) {
+        console.error(`Coinflip: a gombkezelés hibázott (${error.message})`);
       } finally {
         processingAction = false;
       }
     });
 
     collector.on('end', async () => {
-      if (!finished) {
+      if (!finished && !roundStarted) {
         await message.edit({
           embeds: [
             new EmbedBuilder()

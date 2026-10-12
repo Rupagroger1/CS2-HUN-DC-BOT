@@ -184,7 +184,15 @@ module.exports = {
       time: CONFIRM_TIMEOUT_MS,
     });
 
+    // A `max: 1` csak akkor véd, ha a két kattintás külön érkezik: ha a bot épp foglalt volt, és a két
+    // gombnyomás egyszerre ér be, mindkettő átjutna. Ez a jelző minden várakozás előtt lezárja a kört.
+    let handled = false;
     collector.on('collect', async (component) => {
+      if (handled) {
+        await component.deferUpdate().catch(() => {});
+        return;
+      }
+      handled = true;
       await component.deferUpdate().catch(() => {});
 
       if (component.customId !== 'kredit-kuldes:confirm') {

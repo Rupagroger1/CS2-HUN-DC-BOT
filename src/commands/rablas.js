@@ -512,6 +512,9 @@ module.exports = {
     let collector = null;
     let message = null;
     let resolved = false;
+    // A kimenetel (hiba vagy kész kód) már eldőlt, csak a lezárás fut még: a további gombnyomások
+    // és a lejárat ezt már nem írhatják felül.
+    let decided = false;
     let robberyAmount = amountInput ?? 0;
     let robberyPenalty = 0;
 
@@ -779,22 +782,33 @@ module.exports = {
           return;
         }
 
-        const [, , pressedKey] = buttonInteraction.customId.split(':');
-        const expectedKey = sequence[progress];
-        const nextProgress = progress + 1;
-
-        await buttonInteraction.deferUpdate().catch(() => {});
-
-        if (pressedKey !== expectedKey) {
-          await finishSession({
-            success: false,
-            progressValue: progress,
-            reasonText: `Rossz gombot nyomtál a(z) **${progress + 1}.** lépésnél.`,
-          });
+        if (decided) {
+          await buttonInteraction.deferUpdate().catch(() => {});
           return;
         }
 
-        progress = nextProgress;
+        // A lépést még minden várakozás előtt elszámoljuk: egy gyorsan, jó sorrendben nyomott következő
+        // gomb így már a frissített haladáshoz mérődik (különben rossz gombnak számítana).
+        const [, , pressedKey] = buttonInteraction.customId.split(':');
+        const step = progress;
+        const correct = pressedKey === sequence[step];
+        if (correct) {
+          progress = step + 1;
+        }
+        if (!correct || progress >= stepCount) {
+          decided = true;
+        }
+
+        await buttonInteraction.deferUpdate().catch(() => {});
+
+        if (!correct) {
+          await finishSession({
+            success: false,
+            progressValue: step,
+            reasonText: `Rossz gombot nyomtál a(z) **${step + 1}.** lépésnél.`,
+          });
+          return;
+        }
 
         if (progress >= stepCount) {
           await finishSession({
@@ -802,6 +816,10 @@ module.exports = {
             progressValue: progress,
             reasonText: null,
           });
+          return;
+        }
+
+        if (decided) {
           return;
         }
 
@@ -826,7 +844,7 @@ module.exports = {
       });
 
       collector.on('end', (_collected, reason) => {
-        if (resolved || reason === 'cleanup') {
+        if (resolved || decided || reason === 'cleanup') {
           return;
         }
 

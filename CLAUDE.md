@@ -5,6 +5,8 @@
   Az elkészült és kipróbált módosítást a PR-ral együtt az `audit` ágba magad merge-eled.
 - Az `audit` ágba sosem push-olsz közvetlenül, mindig PR-on keresztül.
 - Merge előtt: `node --check` minden módosított .js fájlon, és a parancsot kamu adatokkal próbáld ki.
+- Pénzt mozgató parancs (kaszinó, kredit, rablás, láda, raktár, napi) módosításakor a kamu adatos próba:
+  `node scripts/economy-test/run-all.js` (lásd `docs/gazdasagi-tesztek.md`); új esethez új próba is kell.
 - A `data/` mappát és az `.env` fájlt nem írod felül.
 - Előbb rákérdezel: adatbázis-séma módosításnál, adatok törlésénél, a package.json módosításánál,
   és ha a Cybrancee szerver vagy a GitHub secretek beállítását érinti a változtatás.

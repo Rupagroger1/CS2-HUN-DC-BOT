@@ -1,0 +1,57 @@
+# Gazdasági próbák
+
+A pénzt mozgató parancsok automatikus próbái a `scripts/economy-test/` mappában vannak. A **valódi** parancsokat és
+a **valódi** gazdasági SQL-t futtatják, egy kamu Discord-szerveren, memóriában futó adatbázissal és virtuális órával.
+Discord-token, éles adatbázis vagy internet nem kell hozzájuk, és a `data/` mappába sem írnak.
+
+```
+npm ci                                   # ha még nincs node_modules
+node scripts/economy-test/run-all.js     # minden próba (kb. 5 másodperc)
+node scripts/economy-test/blackjack.js   # egy parancs próbái, részletes PASS/FAIL listával
+```
+
+A GitHub Actions **Tesztek** munkafolyamata minden, az `audit` ágba nyitott PR-on lefuttatja őket. Ha egy próba hibás,
+a PR piros lesz, még mielőtt a módosítás élesbe kerülne.
+
+## Mit ellenőriznek
+
+| Fájl | Parancs | Főbb esetek |
+| --- | --- | --- |
+| `coinflip.js` | `/fej-vagy-írás` | 60 kör pontos elszámolása, dupla kattintás, Mégse, lejárat, idegen kattintás, kifizetési hiba, Discord-hiba és törölt üzenet dobás közben, lassú adatbázis |
+| `blackjack.js` | `/blackjack` | 120 kör a bot ellen (osztással, duplázással, természetes 21-gyel), dupla kattintás, maximális tét, lejárat (automatikus megállás), utolsó pillanatban nyomott gomb, lassú adatbázis, kifizetési hiba; párbaj: 40 játék pénzmegmaradása, elutasítás, lejárat, fedezethiány |
+| `slot.js` | `/nyerőgép` | 80 pörgetés pontos elszámolása, dupla kattintás, tét felezése/duplázása, két gép egyszerre, az első kép nem küldhető el, kifizetési hiba újrapróbálással, törölt üzenet, rajzolási hiba, tétlenség |
+| `transfer.js` | `/kredit-küldés` | azonnali és megerősítéses küldés, dupla kattintás, fedezethiány, napi fogadási limit és éjféli újraindulás, két megerősítés egyszerre, adatbázis-hiba, 80 véletlen küldés pénzmegmaradása |
+| `daily.js` | `/napi` | 25 napos sorozat (a 20 napos maximummal és a téli óraátállítással), kihagyott nap, budapesti éjfél, két kérés egyszerre, lassú adatbázis |
+| `rob.js` | `/rablás` | siker, rossz gomb, lejárat, gyors hibátlan bevitel, várakozási idők, érvénytelen esetek, párhuzamos rablások, közben elköltött pénz, védőfelszerelés, adatbázis-hiba |
+| `lootbox.js` | `/láda-nyitás`, `/raktár` | nyitás, eladás (dupla kattintással is), megtartás, fedezethiány, 25 nyitás elszámolása; raktár: eladás menüből, oldal és „összes” eladása megerősítéssel, Mégsem |
+
+Minden szakasz végén a próba azt is ellenőrzi, hogy:
+* a Discord minden kérést elfogadott volna (üzenethossz, gombok, embed-korlátok, 3 másodperces válaszidő);
+* nem maradt kezeletlen hiba vagy váratlan konzol-hiba;
+* senki egyenlege nem lett negatív.
+
+## Hogyan működik
+
+* **`harness.js`**: a környezet. A `data/levels.sqlite` helyett mindig üres, memóriás adatbázissal indul. A tranzakciókat
+  egymás után futtatja, ahogy az élő MySQL sorzárai is tennék. Adatbázis-késleltetést és -hibát is tud szimulálni
+  (`env.db.latencyMs`, `env.db.fail(...)`).
+* **`fakes.js`**: a kamu Discord: tagok, csatornák, üzenetek, gombok, lenyíló menük, gombgyűjtők (collector) és
+  interakciók, a Discord szabályaival. Discord-késleltetést és -hibát is tud szimulálni (`world.api.latencyMs`,
+  `world.failApi(...)`), és egy üzenet „törölhető” egy adminisztrátor nevében (`message.markDeleted()`).
+* **`clock.js`**: virtuális óra. A 45 másodperces vagy 30 perces időkorlátok azonnal letelnek, és minden futás
+  ugyanúgy zajlik (a véletlen is rögzített magértékből jön).
+
+Új próba: a meglévő fájlok mintájára (`section(...)`, `check(...)`), majd a fájl felvétele a `run-all.js` listájába.
+
+## Az első futáskor talált és javított hibák (2026. október)
+
+| Parancs | Hiba | Javítás |
+| --- | --- | --- |
+| `/fej-vagy-írás` | Ha a dobás animációja közben egy Discord-szerkesztés hibázott, vagy valaki törölte az üzenetet, a tét levonódott, de dobás és kifizetés nem történt. Lassú adatbázisnál a gombnyomás visszaigazolása lekéste a 3 másodpercet. | A gombnyomás azonnal visszaigazolódik, a dobás és a kifizetés rögtön a levonás után történik, az animáció már csak megjelenítés. |
+| `/blackjack` | A 45 másodperces lejáratkor a tét szó nélkül elveszett (félkész kártya maradt). Az utolsó pillanatban megnyomott Megállok/Duplázok nem zárta le a kört. | Lejáratkor a bot a játékos helyett megáll és lezárja a kört („Lejárt az idő…”), a lejárat megvárja a folyamatban lévő gombnyomást. |
+| `/blackjack` | Lassú adatbázisnál a tét levonódott, de a kör üzenete nem ment ki (lejárt a 3 másodperc), és a tét elveszett. | Ha a kör (vagy a párbaj-kihívás) üzenete nem küldhető el, a tét visszajár. |
+| `/blackjack` | Nem volt maximális tét (a weboldal szerint 1–25 000). | Ugyanaz a `CASINO_MAX_STAKE` korlát, mint a többi kaszinójátéknál. |
+| `/blackjack` | Fedezethiánynál „próbáld újra később” üzenet; egy játék közbeni Discord-hiba kezeletlen hibát okozott. | Érthető „Nincs elég egyenleged” üzenet; a gombkezelő hibái naplózva. |
+| `/kredit-küldés` | Ha a bot épp foglalt volt, és a Küldés gomb két lenyomása egyszerre ért be, a pénz kétszer ment át. | A megerősítés csak egyszer dolgozható fel. |
+| `/rablás` | Gyors, de hibátlan bevitelnél (a Discord válasza előtt nyomott következő gomb) a bot rossz gombnak vette, és a tag lebukott. | A lépés még a Discord-válasz előtt elszámolódik. |
+| `/raktár` | Az „Összes eladása” / „Oldal eladása” megerősítése után a bot újra lekérdezte a tárgyakat, így egy közben érkezett (pl. ládából nyert) tárgyat is eladhatott. | Pontosan a megerősítéskor mutatott tárgyak kelnek el. |
