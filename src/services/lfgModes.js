@@ -28,7 +28,6 @@ const MODES = {
     channelId: '1112063360679293018',
     teamSize: 5,
     color: 0xd4a72c,
-    blurb: 'Rangsorolt 5v5, CS Ratinggel.',
   },
   versengo: {
     label: 'Versengő',
@@ -36,7 +35,6 @@ const MODES = {
     channelId: '1268164921795809352',
     teamSize: 5,
     color: 0x4f8ef7,
-    blurb: 'Klasszikus 5v5 rangokkal.',
   },
   szarnyseged: {
     label: 'Szárnysegéd',
@@ -44,7 +42,6 @@ const MODES = {
     channelId: '1268165013596672023',
     teamSize: 2,
     color: 0xa06cd5,
-    blurb: '2v2, elég egyetlen társ.',
   },
   faceit: {
     label: 'Faceit',
@@ -52,7 +49,6 @@ const MODES = {
     channelId: '1268262074597773372',
     teamSize: 5,
     color: 0xff5500,
-    blurb: 'Külön platform, szintekkel és ELO-val.',
   },
 };
 

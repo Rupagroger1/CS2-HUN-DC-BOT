@@ -1,5 +1,5 @@
-// A csapatkereső kártyái Components V2 formában (ugyanaz a megjelenés, mint a ticket- és hírkártyáknál): a hirdetés és a
-// panel. Csak megjelenítés: a működés az lfgManager.js-ben van.
+// A csapatkereső nyilvános kártyái Components V2 formában (ugyanaz a megjelenés, mint a ticket- és hírkártyáknál): a hirdetés és a
+// panel. Csak megjelenítés: a működés az lfgManager.js-ben van, a privát nézetek (menü, lista, kezelés) az lfgViews.js-ben.
 //
 // A hirdetés felépítése (nyitott állapotban):
 //   [ping-sor: a keresett rangok]            (csak amíg nyitott)
@@ -7,7 +7,7 @@
 //   ┃ 👑 kereső · rang
 //   ┃ > megjegyzés
 //   ┃ ────────
-//   ┃ 🎯 Keresett rang · 🕒 Mikor · ✅ Ellenőrzött · 🔊 Hangszoba
+//   ┃ 🎯 Keresett rang · 🕒 Mikor · 🔗 Steam · 🔊 Hangszoba (ahol a kereső épp ül)
 //   ┃ ────────
 //   ┃ Csapat · 🟩🟩🟩🟩⬛ 4/5, a jelentkezők rangokkal
 //   ┃ -# Keresés #12 · lejár …
@@ -39,6 +39,7 @@ const {
   stillNeeded,
   whenText,
 } = require('./lfgModes');
+const { modeButtons } = require('./lfgViews');
 
 const PANEL_ACCENT = 0x22c55e;
 
@@ -69,6 +70,12 @@ function teamBlock(post) {
   return lines.join('\n');
 }
 
+// A hangszoba, ahol a csapat (vagy a kereső) megtalálható: a csapat szobája, nyitott keresésnél a kereső pillanatnyi szobája.
+function voiceRoomId(post) {
+  if (post.roomChannelId && !post.roomDeletedAt) return post.roomChannelId;
+  return post.status === STATUS.OPEN ? (post.meta?.ownerRoomId ?? null) : null;
+}
+
 function detailLines(post) {
   const meta = post.meta ?? {};
   const lines = [];
@@ -76,11 +83,14 @@ function detailLines(post) {
   if (range) lines.push(`🎯 **Keresett rang:** ${range}`);
   lines.push(`🕒 **Mikor:** ${whenText(post)}`);
   if (meta.verified) lines.push(`🔗 **Steam-fiók szerint:** Faceit ${meta.verified.level}. szint · ${meta.verified.elo} ELO *(nem igazolt)*`);
+  const room = voiceRoomId(post);
+  if (room) lines.push(`🔊 **Hangszoba:** <#${room}>`);
   return lines;
 }
 
-// A hirdetés kártyája. Visszaad: { components, flags } (küldéshez és szerkesztéshez is).
-function buildAdCard(post) {
+// A hirdetés kártyája. Visszaad: { components, flags } (küldéshez és szerkesztéshez is). A `withAvatar: false` a kereső
+// avatarja nélküli változat (tartalék, ha a Discord a bélyegképet nem fogadná el).
+function buildAdCard(post, { withAvatar = true } = {}) {
   const mode = MODES[post.mode];
   const meta = post.meta ?? {};
   const open = post.status === STATUS.OPEN;
@@ -97,7 +107,7 @@ function buildAdCard(post) {
 
   const container = new ContainerBuilder().setAccentColor(open ? mode.color : (STATUS_COLORS[post.status] ?? STATUS_COLORS[STATUS.CLOSED]));
 
-  if (meta.ownerAvatar) {
+  if (meta.ownerAvatar && withAvatar) {
     container.addSectionComponents(new SectionBuilder()
       .addTextDisplayComponents(text(headerLines.join('\n')))
       .setThumbnailAccessory(new ThumbnailBuilder().setURL(meta.ownerAvatar).setDescription(clip(meta.ownerName ?? 'A kereső', 100))));
@@ -107,9 +117,7 @@ function buildAdCard(post) {
 
   if (open) {
     container.addSeparatorComponents(divider());
-    const details = detailLines(post);
-    if (roomUrl) details.push(`🔊 **Hangszoba:** <#${post.roomChannelId}>`);
-    container.addTextDisplayComponents(text(details.join('\n')));
+    container.addTextDisplayComponents(text(detailLines(post).join('\n')));
   }
 
   if (open || full || joinerCount(post) > 0) {
@@ -145,35 +153,21 @@ function buildAdCard(post) {
   return { components, flags: MessageFlags.IsComponentsV2 };
 }
 
-// A panel: módonként egy sor és egy gomb, rövid magyarázattal, alatta a nyitott keresések és a saját keresés gombja.
+// A panel: rövid bevezető, módonként egy gomb, alatta a nyitott keresések és a saját keresés.
 function buildPanelCard() {
   const container = new ContainerBuilder().setAccentColor(PANEL_ACCENT);
   container.addTextDisplayComponents(text([
-    '## 🎮 Csapattárs kereső',
-    'Találj csapattársat percek alatt Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez.',
+    '## 🎮 Csapatkereső',
+    'Találj csapattársat percek alatt: válaszd ki a játékmódot, a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.',
   ].join('\n')));
-  container.addSeparatorComponents(divider());
-  container.addTextDisplayComponents(text([
-    '**Hogyan működik?**',
-    '1️⃣ Válaszd ki a módot, és töltsd ki az űrlapot (hány társ kell, a rangod, mikor).',
-    '2️⃣ A bot kiírja a keresést, és **a hasonló rangú tagokat értesíti**.',
-    '3️⃣ Aki jelentkezik, felkerül a hirdetésre. Ha megvan a csapat, a bot **privát hangszobát** nyit nektek.',
-  ].join('\n')));
-  container.addSeparatorComponents(divider());
-  for (const [key, mode] of Object.entries(MODES)) {
-    container.addSectionComponents(new SectionBuilder()
-      .addTextDisplayComponents(text(`${mode.emoji} **${mode.label}**\n-# ${mode.blurb}`))
-      .setButtonAccessory(new ButtonBuilder().setCustomId(`${PREFIX}start:${key}`).setLabel('Keresek').setStyle(ButtonStyle.Primary)));
-  }
+  container.addActionRowComponents(modeButtons());
   container.addSeparatorComponents(divider());
   container.addActionRowComponents(new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`${PREFIX}list`).setLabel('Nyitott keresések').setEmoji('📋').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`${PREFIX}mine`).setLabel('A keresésem').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
   ));
-  container.addTextDisplayComponents(text(
-    '-# Parancsból is, bárhol a szerveren: `/csapattárs` · A rangodat a Rangjaim beállításánál add meg, a bot ebből tölti ki az űrlapot.',
-  ));
+  container.addTextDisplayComponents(text('-# Parancsból is, bárhol: `/csapattárs` · Ha megvan a csapat, a bot privát hangszobát nyit nektek.'));
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
-module.exports = { buildAdCard, buildPanelCard };
+module.exports = { buildAdCard, buildPanelCard, voiceRoomId };
