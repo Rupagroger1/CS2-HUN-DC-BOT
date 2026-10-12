@@ -38,8 +38,7 @@ const LONG_NOTE = `${'Mikrofon kell, jó hangulat, nem toxic, kb. 2 óra játék
   // Versengő űrlap: 36 rang -> a menüben legfeljebb 25
   const owner = make(LONG_NAME, 'Versengő Gold Nova');
   const s = new Session(env, owner);
-  await s.command();
-  await s.click('Versengő');
+  await s.start('Versengő');
   const rankSelect = s.lastModal.components.find((c) => c.component.custom_id === 'rank').component;
   check('az űrlap rangmenüje legfeljebb 25 opciós és érvényes', rankSelect.options.length <= 25 && world.problems.length === 0, `${rankSelect.options.length} opció; ${world.problems.join(' | ')}`);
   await s.submitModal({ wanted: ['4'], note: LONG_NOTE });
@@ -58,7 +57,7 @@ const LONG_NOTE = `${'Mikrofon kell, jó hangulat, nem toxic, kb. 2 óra játék
   await kickView.click('Kezelés', ad);
   check('a kezelőpanel hosszú nevekkel is érvényes', world.problems.length === 0 && kickView.view.controls().some((c) => c.kind === 'select'), world.problems.join(' | '));
 
-  // Tele lista: 15 nyitott keresés, hosszú nevekkel
+  // Sok nyitott keresés egyszerre, hosszú nevekkel
   await resetDb();
   const env2 = env;
   const modes = ['Premier', 'Versengő', 'Szárnysegéd', 'Faceit'];
@@ -67,27 +66,18 @@ const LONG_NOTE = `${'Mikrofon kell, jó hangulat, nem toxic, kb. 2 óra játék
     const mode = modes[i % 4];
     const m = make(`${LONG_NAME}${i}`, rankOf[mode]);
     const ss = new Session(env2, m);
-    await ss.command();
-    await ss.click(mode);
+    await ss.start(mode);
     await ss.submitModal(mode === 'Szárnysegéd' ? {} : { wanted: ['3'] });
     world.advance(3 * 60 * 1000);
   }
-  const viewer = make('Néző', 'Premier 10k');
-  const vs = new Session(env2, viewer);
-  await vs.command();
-  await vs.click('Nyitott keresések');
-  const text = vs.view.text();
-  const description = vs.view.embeds[0].description;
-  check(`a lista leírása a korlát alatt (${description.length} karakter)`, description.length <= 4096, `${description.length}`);
-  check('a lista nem érvénytelen', world.problems.length === 0, world.problems.join(' | '));
-  check('a lista jelzi, ha nem fér ki minden keresés', /nem fér ide/.test(vs.view.embeds[0].footer?.text ?? '') || description.split('└').length - 1 >= 15, vs.view.embeds[0].footer?.text);
-  log(`a listán ${description.split('└').length - 1} keresés látszik; lábléc: ${vs.view.embeds[0].footer?.text}`);
+  const openNow = await manager.listPosts(world.guild.id, { statuses: ['open'], limit: 100 });
+  check(`mind a 18 hosszú nevű hirdetés kint van (${openNow.length})`, openNow.length === 18, `${openNow.length}`);
+  check('a sok hirdetés nem okoz érvénytelen tartalmat', world.problems.length === 0, world.problems.join(' | '));
 
   // Rang nélküli tag + Faceit-ellenőrzés
   const noRank = world.addMember('Rangtalan');
   const ns = new Session(env2, noRank);
-  await ns.command();
-  await ns.click('Faceit');
+  await ns.start('Faceit');
   check('rang nélkül az űrlap érvényes', Boolean(ns.lastModal) && world.problems.length === 0, world.problems.join(' | '));
   await ns.submitModal({ wanted: ['2'] });
   check('rang nélküli keresés kint van, a tipp megjelenik', /💡/.test(ns.view.text()), ns.view.text());
@@ -96,7 +86,7 @@ const LONG_NOTE = `${'Mikrofon kell, jó hangulat, nem toxic, kb. 2 óra játék
   const owner3 = make('Szerkeszto', 'Premier 10k');
   world.advance(3 * 60 * 1000);
   const o3 = new Session(env2, owner3);
-  await o3.command(); await o3.click('Premier'); await o3.submitModal({ wanted: ['3'] });
+  await o3.start('Premier'); await o3.submitModal({ wanted: ['3'] });
   const ad3 = adOf(channels.premier);
   const joiner = make('Jelentkezo', 'Premier 10k');
   const realEdit = ad3.edit.bind(ad3);

@@ -26,6 +26,8 @@ const MODE_CHANNEL_IDS = {
   faceit: '1268262074597773372',
 };
 
+const MODE_KEY_BY_LABEL = { Premier: 'premier', Versengő: 'versengo', Szárnysegéd: 'szarnyseged', Faceit: 'faceit' };
+
 function src(relative) { return path.join(SRC_ROOT, 'src', relative); }
 
 // Realisztikus Onboarding-adatok (a rangok és a hozzájuk tartozó szerepkörök).
@@ -184,6 +186,12 @@ class Session {
     }
     this.captureView(interaction);
     return interaction;
+  }
+
+  // `/csapattárs mód:<mód>`: a mód kötelező, az űrlap rögtön megnyílik (vagy privát üzenet jön, ha a korlátok miatt nem indulhat).
+  async start(modeLabel, channel = null) {
+    const key = MODE_KEY_BY_LABEL[modeLabel] ?? modeLabel;
+    return this.command({ mod: key }, channel);
   }
 
   findControl(message, matcher) {

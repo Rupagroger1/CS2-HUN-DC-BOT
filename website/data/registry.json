@@ -1079,8 +1079,8 @@
           "name": "mod",
           "hu": "mód",
           "type": "string",
-          "description": "Ha megadod, rögtön az űrlap nyílik meg. Nélküle a menü jelenik meg.",
-          "required": false,
+          "description": "Melyik játékmódhoz keresel csapattársat?",
+          "required": true,
           "choices": [
             {
               "name": "Premier",
