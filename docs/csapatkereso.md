@@ -72,7 +72,7 @@ meg (a rangválasztó csatornájában, a „Rangjaim beállítása” gombbal).
   egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
   értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
-* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a hirdetésen „🔗 Steam-fiók szerint:
+* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a hirdetésen „Steam-fiók szerint:
   Faceit X. szint · ELO (nem igazolt)” sor látszik. A Steam-összekötés önbevallás (a bot nem tudja ellenőrizni, kié a fiók), ezért
   ez csak tájékoztató adat: nem „ellenőrzött”, és nem írja felül a megadott rangot. Ugyanazt a Steam-fiókot egyszerre csak egy
   Discord-fiók kötheti össze.

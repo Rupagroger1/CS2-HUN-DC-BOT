@@ -137,7 +137,7 @@ async function main() {
       const list = ads();
       if (list.length) {
         const ad = pick(list);
-        const ownerId = (ad.text().match(/👑 <@(\d+)>/) || [])[1];
+        const ownerId = (ad.text().match(/<@(\d+)>/) || [])[1];
         const session = chance(0.85) ? sessions.get(ownerId) ?? randomSession() : (chance(0.5) ? sessions.get(staff.id) : randomSession());
         await act(label, async () => {
           const opened = await session.click('Kezelés', ad);
@@ -178,7 +178,7 @@ async function main() {
       const list = ads();
       if (list.length) {
         const ad = pick(list);
-        const ownerId = (ad.text().match(/👑 <@(\d+)>/) || [])[1];
+        const ownerId = (ad.text().match(/<@(\d+)>/) || [])[1];
         const fighters = [randomSession(), randomSession(), randomSession()];
         const tasks = fighters.map((session) => act(label, async () => {
           const interaction = await session.click(chance(0.85) ? 'Csatlakozom' : 'Kilépek', ad);
