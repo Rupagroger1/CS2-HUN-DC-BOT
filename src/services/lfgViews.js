@@ -70,13 +70,13 @@ function modeButtons() {
 // `openByMode`: módonként a nyitott keresések száma; `own`: a tag saját (nyitott vagy kész) keresése; `joined`: a keresés,
 // amelyre jelentkezett; `tip`: rövid segítség (pl. a rang beállítása); `staff`: adminisztrátornak megjelenik a panel gombja.
 function buildHubView({ openByMode, openTotal, own = null, joined = null, tip = null, staff = false }) {
+  const active = Object.entries(MODES).filter(([key]) => (openByMode[key] ?? 0) > 0);
   const lines = [
     'Melyik játékmódhoz keresel csapattársat? A bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.',
     '',
-    ...Object.entries(MODES).map(([key, mode]) => {
-      const count = openByMode[key] ?? 0;
-      return `${mode.emoji} **${mode.label}** · ${count ? `${count} nyitott keresés` : 'nincs nyitott keresés'}`;
-    }),
+    active.length
+      ? `Nyitott keresések: ${active.map(([key, mode]) => `${mode.emoji} ${mode.label} **${openByMode[key]}**`).join(' · ')}`
+      : 'Most nincs nyitott keresés.',
   ];
   if (tip) lines.push('', tip);
 

@@ -418,7 +418,7 @@ const noTrouble = (world, label = '') => {
     const viewer = make('Néző', 'Premier 10k');
     const vs = new Session(env, viewer);
     await vs.command();
-    check('a menüben látszik a darabszám', /\(3\)/.test(vs.view.controls().map((c) => c.label).join(' ')) && /1 nyitott keresés/.test(vs.view.text()), vs.view.text());
+    check('a menüben látszik a darabszám', /\(3\)/.test(vs.view.controls().map((c) => c.label).join(' ')) && /Nyitott keresések: .*Premier \*\*1\*\*/.test(vs.view.text()), vs.view.text());
     await vs.click('Nyitott keresések');
     const first = vs.view;
     log(first.text());
