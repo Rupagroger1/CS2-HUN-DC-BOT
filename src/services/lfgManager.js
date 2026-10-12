@@ -107,6 +107,8 @@ const MAX_BUMPS = 3;
 // Egy keresés a játékmód rangja mellett legfeljebb ennyi (rang szerinti) rangot pingel.
 const MAX_RANK_PINGS = 2;
 const ROOM_ALERT_COOLDOWN_MS = 15 * MINUTE_MS;
+// Egy elakadt hirdetés-frissítést a takarítás (percenként) ennyiszer próbál újra, utána feladja.
+const MAX_EDIT_RETRIES = 5;
 const TIMED_OUT = Symbol('timed-out');
 
 const SCOPE_LABELS = {
@@ -264,8 +266,9 @@ class LfgManager {
     // szűrni. Minden mentésnél és a takarításkor frissül.
     this.openOwners = new Map();
     this.roomRefreshTimers = new Map();
-    // Azok a hirdetések, amelyek frissítését a Discord nem fogadta el (pl. átmeneti hiba): a takarítás újra megpróbálja.
-    this.pendingEdits = new Set();
+    // Azok a hirdetések, amelyek frissítését a Discord nem fogadta el (pl. átmeneti hiba): hirdetés-azonosító -> a sikertelen
+    // próbák száma. A takarítás újra megpróbálja, legfeljebb MAX_EDIT_RETRIES alkalommal.
+    this.pendingEdits = new Map();
   }
 
   // --- Életciklus ---
@@ -1644,8 +1647,10 @@ class LfgManager {
       return true;
     } catch (error) {
       if (Number(error?.code) === 10008) return true;
-      this.pendingEdits.add(post.id);
-      logError(`a hirdetés frissítése sikertelen (#${post.id})`, error);
+      const attempts = (this.pendingEdits.get(post.id) ?? 0) + 1;
+      this.pendingEdits.set(post.id, attempts);
+      // Csak az első kudarcot naplózzuk, a további újrapróbálkozások ne töltsék a konzolt.
+      if (attempts === 1) logError(`a hirdetés frissítése sikertelen (#${post.id})`, error);
       return false;
     }
   }
@@ -1975,7 +1980,11 @@ class LfgManager {
 
   // Az elakadt hirdetés-frissítések újrapróbálása.
   async retryPendingEdits() {
-    for (const postId of [...this.pendingEdits]) {
+    for (const [postId, attempts] of [...this.pendingEdits]) {
+      if (attempts > MAX_EDIT_RETRIES) {
+        this.pendingEdits.delete(postId);
+        continue;
+      }
       await this.withPostLock(postId, async () => {
         const post = await this.getPost(postId);
         if (!post) {
