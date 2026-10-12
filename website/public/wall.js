@@ -1258,10 +1258,16 @@
     return true;
   }
 
+  // A szakaszok között átadjuk a vezérlést a böngészőnek, hogy a nehéz lépések ne egyetlen hosszú feladatban fussanak.
+  const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
+
   async function setupGL() {
     if (!initGLStart()) return false;
+    await yieldToMain();
     await waitForCompile();
-    return initGLFinish();
+    const ok = initGLFinish();
+    await yieldToMain();
+    return ok;
   }
   function useFallback() {
     glReady = false;

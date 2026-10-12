@@ -12,6 +12,8 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`) – ettől nem villan fel a tartalom betöltéskor |
 | `public/styles.css` | alapok, topbar, gombok, hero, HUD |
 | `public/sections.css` | a többi szekció, a kártyák mini-jelenetei, a 404 és a „mozgás kikapcsolva” szabályok |
+| `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
+| `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/app.js` | élő adatok, beúszások, módválasztó, toplista, mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
 | `public/wall.js` | a hero „fala”: WebGL-es, valós időben megvilágított beton + lövésnyomok + szikrák (2D tartalékkal) |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/discord` (átirányítás a meghívóra) |
@@ -28,6 +30,35 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
   `{ host, key, keyLocation, urlList }` – a Bing (és rajta keresztül a ChatGPT-keresés) hamarabb értesül.
 - Cloudflare: az „AI Crawl Control” / „Block AI bots” beállítás ne tiltsa az AI-crawlereket, különben az AI-k nem látják az oldalt.
 
+## További fájlok és megoldások
+
+- `bot.css` + `app.js` (`setupBotChat`): az „A bot” szekció; a csevegő példaadatokkal készült. A parancs-chipek a `/parancsok#horgony` oldalra linkelnek (a horgony a parancs ékezet nélküli neve, pl. `#nyerogep`).
+
+## A parancsok oldala (`/parancsok`)
+
+A bot parancsai két forrásból épülnek oldallá, a `public/parancsok.html` **generált fájl**:
+
+- `data/registry.json` – a bot valódi parancsai (nevek, magyar nevek, opciók, típusok). A `node scripts/sync-registry.cjs` állítja elő a `src/commands` fájlokból, ugyanúgy, ahogy az `index.js` betölti őket.
+- `data/commands.json` – a kézzel írt leírások: összefoglaló, részletek, opciók szövege, példák, szabályok, árak. A kulcs a parancs belső (ékezet nélküli) neve, pl. `slot`; a megjelenő név a registryből jön.
+
+Új vagy módosított parancs után:
+
+```
+node scripts/sync-registry.cjs   # a bot parancsainak pillanatképe
+# data/commands.json: leírás hozzáadása / módosítása (új parancsnál kötelező)
+node scripts/build-commands.mjs  # az oldal előállítása + ellenőrzés
+```
+
+A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leírt opció nem létezik, egy al-parancs hiányzik, vagy ha a főoldal chipjei, az `llms.txt` vagy a `sitemap.xml` nem tud az új parancsról (`--check`: csak ellenőriz). A `hiddenCommands` listán lévő parancsok (most: a moderátori `/admin`) szándékosan nem szerepelnek az oldalon, és leírást sem kell hozzájuk írni. Ha a bot számai változnak (napi jutalom, árak, limitek), a `commands.json` szövegeit is át kell írni – az éles értékek a panel `.env`-jében és a `src/services` fájlokban vannak.
+
+A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad az oldal megfelelő horgonyához (`https://cs2hun.hu/parancsok#<ékezet nélküli név>`), ezért a horgonyok neve nem változhat meg.
+- `season.css` + `boot.js`: évszakos díszítés (karácsony: dec. 1. – jan. 6., vagy `?xmas`; kikapcsolás: `?xmas=0`). Új évszakhoz a `boot.js` dátumlogikáját és egy új `html[data-season="…"]` blokkot kell bővíteni.
+- `functions/_middleware.js`: a `cs2hun.pages.dev` és a `www.cs2hun.hu` átirányít a `cs2hun.hu`-ra (az `/api/` kivétel, mert a bot oda tölt fel).
+- `_redirects`: a Google Search Console igazolófájlja átirányítás nélkül, a pontos `.html` címen (a Pages egyébként 308-cal levágná a `.html`-t) – ne töröld.
+- `?debug`: a `window.__wall` (lövések, indítási időmérés) és a `window.__initTimes` (az app.js lépései) érhető el hibakereséshez.
+- Kipróbált, de **nem használt**: `content-visibility: auto` a képernyőn kívüli szekciókon – gyorsabb betöltést ad, de a menüből és a `#horgonnyal` való ugrás pontatlan lett tőle.
+- Érintés: a lövés csak rövid tartás után indul, és ha az ujj elmozdul (görgetés), el sem kezd; koppintás = 1 lövés.
+
 ## Tudnivalók
 
 - **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum.
@@ -40,4 +71,5 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
   Hibakereséshez a `/?debug` címen elérhető a `window.__wall`.
 - **Megosztási kép**: minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkét is át kell írni:
   `cd website && npm i --no-save puppeteer-core && node scripts/render-og.mjs img/og-4.jpg`.
+- **Gyorsítótár és ujjlenyomatok**: a Cloudflare Pages a JS/CSS fájlokat alapból 4 órára gyorsítótárazza, a HTML-t viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`.
 - **Telepítés**: az `audit` ágba kerülő `website/**` változás automatikusan élesre megy (`.github/workflows/website-deploy.yml`, feltöltés előtt a `.github/scripts/website-check.mjs` ellenőrzi az oldalt; a leírás: `docs/deploy-cybrancee.md`). Kézzel: Actions → *Deploy website (Cloudflare Pages)* → Run workflow, vagy a `website` mappából `npm run deploy` (`wrangler pages deploy --branch main --project-name cs2hun`). Visszaállítás: Cloudflare → Workers & Pages → `cs2hun` → Deployments → *Rollback to this deployment*.

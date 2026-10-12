@@ -542,6 +542,16 @@ body::after {
     linear-gradient(180deg, rgba(5, 7, 10, 0.78) 0%, transparent 20%);
 }
 
+/* Nagy monitoron a tartalom középen áll: a bal oldali árnyékolás is ehhez igazodik (a szélső sáv világosabb, a fal látszik). */
+@media (min-width: 1700px) {
+  .hero__shade {
+    background:
+      linear-gradient(90deg, rgba(5, 7, 10, 0.46) 0%, rgba(5, 7, 10, 0.84) calc(50% - 660px), rgba(5, 7, 10, 0.6) calc(50% - 180px), rgba(5, 7, 10, 0.08) calc(50% + 200px), transparent calc(50% + 560px)),
+      linear-gradient(0deg, rgba(5, 7, 10, 0.95) 0%, rgba(5, 7, 10, 0.4) 16%, transparent 34%),
+      linear-gradient(180deg, rgba(5, 7, 10, 0.78) 0%, transparent 20%);
+  }
+}
+
 .hero__inner {
   width: 100%;
   max-width: calc(var(--container) + var(--gutter) * 2);
