@@ -39,8 +39,22 @@
   list-style: none;
 }
 
-.cmds li {
+.cmds a {
+  display: block;
   padding: 7px 12px;
+  color: inherit;
+}
+
+.cmds a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.bot__more {
+  margin: clamp(22px, 3vw, 32px) 0 0;
+}
+
+.cmds li {
   font: 600 17px/1 var(--display);
   letter-spacing: 0.04em;
   color: #e6ebf5;

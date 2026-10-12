@@ -1,0 +1,809 @@
+{
+  "updated": "2026-10-08",
+  "categories": [
+    {
+      "id": "rang",
+      "title": "Rang és szint",
+      "blurb": "Szintek, toplisták és meghívók: kövesd, hol tartasz a közösségben."
+    },
+    {
+      "id": "kredit",
+      "title": "Kredit és játékok",
+      "blurb": "A szerver saját pénze: gyűjtsd, költsd el a boltban, nyiss ládát, vagy kockáztass a játékokban."
+    },
+    {
+      "id": "cs2",
+      "title": "CS2",
+      "blurb": "Statisztikák, skinárak és a ládákból gyűjtött skinjeid."
+    },
+    {
+      "id": "szerver",
+      "title": "Szerver és súgó",
+      "blurb": "Szerverinfó, avatárok, súgó és gyors ellenőrzések."
+    }
+  ],
+  "commands": {
+    "rank": {
+      "category": "rang",
+      "summary": "Megmutatja a rangkártyádat: a szintedet, az XP-det és azt, hogy hányadik vagy a szerveren.",
+      "details": [
+        "A rangkártya egy kép a profilszintedről, egy sávval a következő szintig hátralévő XP-ről és a helyezéseddel. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
+        "A kártya kinézetét te alakíthatod: a `/bolt`-ban témákat és avatar-díszeket vehetsz hozzá."
+      ],
+      "options": {
+        "tag": "Egy másik tag rangkártyáját nézheted meg vele. Ha üresen hagyod, a sajátod jelenik meg."
+      },
+      "examples": [
+        {
+          "cmd": "/rank",
+          "text": "A saját rangkártyád."
+        },
+        {
+          "cmd": "/rank tag:@Barátod",
+          "text": "Egy barátod kártyája."
+        }
+      ],
+      "notes": [
+        "Szintlépéskor kreditet kapsz, minden 5. szintnél nagyobbat.",
+        "A szinted alapján a SZINT rangot is automatikusan megkapod."
+      ]
+    },
+    "toplista": {
+      "category": "rang",
+      "summary": "A szerver legaktívabb tagjai profilszint szerint, lapozható listában.",
+      "details": [
+        "Oldalanként 10 tag látszik a szintjével, a legmagasabbal kezdve. A lapozó gombokkal léphetsz tovább."
+      ],
+      "options": {
+        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva). Ha üresen hagyod, az elsővel."
+      },
+      "examples": [
+        {
+          "cmd": "/toplista",
+          "text": "A lista első oldala."
+        },
+        {
+          "cmd": "/toplista oldal:3",
+          "text": "A harmadik oldaltól."
+        }
+      ],
+      "notes": [
+        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal."
+      ]
+    },
+    "aktivitas": {
+      "category": "rang",
+      "summary": "Mennyit beszélgetett és hangozott a közösség? Napi, heti és havi összesítő kártya.",
+      "details": [
+        "A kártya az üzenetek számát, a hangszobák csúcslétszámát és a hangban töltött időt mutatja, valamint az időszak legaktívabb tagjait."
+      ],
+      "options": {
+        "idoszak": "Ma (alapértelmezett), Tegnap, Elmúlt 7 nap vagy Elmúlt 30 nap."
+      },
+      "examples": [
+        {
+          "cmd": "/aktivitás",
+          "text": "A mai nap összesítője."
+        },
+        {
+          "cmd": "/aktivitás időszak:Elmúlt 7 nap",
+          "text": "A hét eseményei."
+        }
+      ]
+    },
+    "invites": {
+      "category": "rang",
+      "summary": "Személyes meghívókártya: hány tagot hoztál a szerverre, és közülük mennyien maradtak.",
+      "details": [
+        "A kártya mutatja a meghívóiddal érkezett belépéseket és kilépéseket, az aktív meghívókódjaidat, a helyezésedet a meghívók között, és azt, hogy az érkezők mekkora része maradt itt."
+      ],
+      "options": {
+        "felhasznalo": "Egy másik tag meghívóstatisztikája. Ha üresen hagyod, a tiéd jelenik meg."
+      },
+      "examples": [
+        {
+          "cmd": "/invites",
+          "text": "A saját meghívókártyád."
+        },
+        {
+          "cmd": "/invites felhasználó:@Barátod",
+          "text": "Egy barátod statisztikája."
+        }
+      ]
+    },
+    "invites-top": {
+      "category": "rang",
+      "summary": "Kik hozták a legtöbb új tagot a szerverre? Lapozható toplista.",
+      "details": [
+        "A rangsorban a botok, a törölt fiókok és a már kilépett tagok nem szerepelnek, így csak a jelenlegi közösség tagjai látszanak."
+      ],
+      "options": {
+        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva)."
+      },
+      "examples": [
+        {
+          "cmd": "/meghívó-toplista",
+          "text": "A lista első oldala."
+        }
+      ]
+    },
+    "kredit": {
+      "category": "kredit",
+      "summary": "A kreditkártyád: egyenleg, profilszint, a következő szintlépés jutalma és az aktivitásod.",
+      "details": [
+        "A kredit a szerver saját pénze. Gyűjthetsz belőle a `/napi` jutalommal, az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban."
+      ],
+      "options": {
+        "tag": "Másik tag kreditkártyája. Ezt csak a moderátorok használhatják."
+      },
+      "examples": [
+        {
+          "cmd": "/kredit",
+          "text": "A saját egyenleged és statisztikád."
+        }
+      ],
+      "notes": [
+        "Óránként a szerver egy kredit-keretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
+      ]
+    },
+    "kredit-rangsor": {
+      "category": "kredit",
+      "summary": "A szerver kreditranglistája: kinek mennyi kreditje van.",
+      "details": [
+        "Egyenleg szerinti, lapozható lista a leggazdagabb tagokról."
+      ],
+      "options": {
+        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva)."
+      },
+      "examples": [
+        {
+          "cmd": "/kredit-rangsor",
+          "text": "A lista első oldala."
+        }
+      ]
+    },
+    "kredit-kuldes": {
+      "category": "kredit",
+      "summary": "Kredit küldése egy másik tagnak.",
+      "details": [
+        "Egy mozdulattal átutalhatsz kreditet egy barátodnak. A bot megmutatja az új egyenlegedet és azt is, mennyit fogadott a címzett aznap."
+      ],
+      "options": {
+        "tag": "Kinek küldöd a kreditet.",
+        "osszeg": "Az összeg kreditben, pozitív egész szám."
+      },
+      "examples": [
+        {
+          "cmd": "/kredit-küldés tag:@Barátod összeg:5000",
+          "text": "5 000 kredit a barátodnak."
+        }
+      ],
+      "notes": [
+        "Egy tag naponta legfeljebb 50 000 kreditet fogadhat el. A számláló éjfélkor (magyar idő szerint) nullázódik; ha a címzett betelt, a bot megmondja, mennyi fér még.",
+        "Magadnak és botoknak nem küldhetsz kreditet.",
+        "A címzett privát üzenetben értesítést kap, ha engedélyezi a közvetlen üzeneteket."
+      ]
+    },
+    "napi": {
+      "category": "kredit",
+      "summary": "Napi kreditjutalom: minél több egymást követő napon jössz, annál nagyobb az összeg.",
+      "details": [
+        "Naponta egyszer veheted fel. Az első napon 2 000 kredit jár, és minden további egymást követő nappal 150-nel több, a 20. naptól pedig a maximum, 4 850 kredit."
+      ],
+      "examples": [
+        {
+          "cmd": "/napi",
+          "text": "A mai jutalmad felvétele."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Sorozat és jutalom",
+          "head": [
+            "Egymást követő nap",
+            "Jutalom"
+          ],
+          "rows": [
+            [
+              "1. nap",
+              "2 000 kredit"
+            ],
+            [
+              "2. nap",
+              "2 150 kredit"
+            ],
+            [
+              "5. nap",
+              "2 600 kredit"
+            ],
+            [
+              "10. nap",
+              "3 350 kredit"
+            ],
+            [
+              "15. nap",
+              "4 100 kredit"
+            ],
+            [
+              "20. nap és utána",
+              "4 850 kredit"
+            ]
+          ]
+        }
+      ],
+      "notes": [
+        "A nap éjfélkor vált, magyar idő szerint.",
+        "Ha kihagysz egy napot, a sorozatod újraindul az elsőtől.",
+        "A válasz csak neked látszik, nem zavarja a csatornát."
+      ]
+    },
+    "shop": {
+      "category": "kredit",
+      "summary": "Rangkártya-témák, avatar-díszek és ideiglenes boosterek kreditért.",
+      "details": [
+        "A `/bolt` egy interaktív menü: kategóriát választasz, böngészed a tételeket előnézettel, és egy gombbal megveszed őket.",
+        "A témákat és az avatar-díszeket egyszer kell megvenned, utána bármikor felveheted őket. A boosterek időre szólnak, és a lejáratukig működnek."
+      ],
+      "examples": [
+        {
+          "cmd": "/bolt",
+          "text": "Megnyitja a boltot."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Boosterek és felszerelés",
+          "head": [
+            "Tétel",
+            "Ár",
+            "Hatás",
+            "Időtartam"
+          ],
+          "rows": [
+            [
+              "Adrenalin-injekció",
+              "1 500",
+              "+50% szöveges és hang XP",
+              "1 óra"
+            ],
+            [
+              "Taktikai Adrenalin",
+              "3 500",
+              "+100% (dupla) szöveges és hang XP",
+              "2 óra"
+            ],
+            [
+              "Szponzori szerződés",
+              "2 500",
+              "+25% az óránkénti kreditedből",
+              "6 óra"
+            ],
+            [
+              "Főszponzori szerződés",
+              "5 000",
+              "+50% az óránkénti kreditedből",
+              "3 óra"
+            ],
+            [
+              "Kevlár + Sisak",
+              "2 000",
+              "Védettség a `/rablás` ellen",
+              "90 perc"
+            ],
+            [
+              "Zeus x27",
+              "1 800",
+              "Nagyobb zsákmány és felezett büntetés a `/rablás`-nál",
+              "45 perc"
+            ]
+          ],
+          "open": true
+        },
+        {
+          "title": "Rangkártya-témák",
+          "head": [
+            "Téma",
+            "Ár (kredit)"
+          ],
+          "rows": [
+            [
+              "Halvány Azúr",
+              "6 000"
+            ],
+            [
+              "Óceánkék",
+              "10 000"
+            ],
+            [
+              "Mélytenger",
+              "15 000"
+            ],
+            [
+              "Alkonylila",
+              "25 000"
+            ],
+            [
+              "Ametiszt",
+              "35 000"
+            ],
+            [
+              "Neonlila",
+              "50 000"
+            ],
+            [
+              "Pink Impulzus",
+              "70 000"
+            ],
+            [
+              "Bíborfény",
+              "95 000"
+            ],
+            [
+              "Vörös Pulzus",
+              "130 000"
+            ],
+            [
+              "Tűzvörös",
+              "175 000"
+            ],
+            [
+              "Legendás Zsarátnok",
+              "300 000"
+            ]
+          ]
+        },
+        {
+          "title": "Avatar-díszek",
+          "head": [
+            "Dísz",
+            "Típus",
+            "Ár (kredit)"
+          ],
+          "rows": [
+            [
+              "Bronz keret",
+              "Keret",
+              "5 000"
+            ],
+            [
+              "Ezüst keret",
+              "Keret",
+              "20 000"
+            ],
+            [
+              "Arany keret",
+              "Keret",
+              "60 000"
+            ],
+            [
+              "Gyémánt keret",
+              "Keret",
+              "120 000"
+            ],
+            [
+              "Neon keret",
+              "Keret",
+              "200 000"
+            ],
+            [
+              "Kék fény",
+              "Fény",
+              "15 000"
+            ],
+            [
+              "Lila fény",
+              "Fény",
+              "15 000"
+            ],
+            [
+              "Piros fény",
+              "Fény",
+              "15 000"
+            ],
+            [
+              "Arany fény",
+              "Fény",
+              "80 000"
+            ]
+          ]
+        }
+      ],
+      "notes": [
+        "Egy keretet és egy fényt egyszerre is viselhetsz.",
+        "Az avatar-díszek a rangkártyádon és a többi kártyán is megjelennek."
+      ]
+    },
+    "lada-nyitas": {
+      "category": "kredit",
+      "summary": "Kinyit egy CS2-ládát kreditért, és megnyerheted a benne lévő skint.",
+      "details": [
+        "Válaszd ki a ládát, a bot levonja az árát, és egy rövid animáció után kiderül, mit húztál. A skint rögtön eladhatod kreditért, vagy a raktáradban hagyhatod."
+      ],
+      "options": {
+        "lada": "A kinyitandó láda. Kezdd el írni a nevét, a Discord felkínálja a listát."
+      },
+      "examples": [
+        {
+          "cmd": "/láda-nyitás láda:Clutch Case",
+          "text": "Kinyitja a Clutch Case-t."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Ládák",
+          "head": [
+            "Láda",
+            "Ár (kredit)"
+          ],
+          "rows": [
+            [
+              "Danger Zone Case",
+              "4 000"
+            ],
+            [
+              "Spectrum Case",
+              "4 500"
+            ],
+            [
+              "Clutch Case",
+              "5 000"
+            ],
+            [
+              "Dreams & Nightmares Case",
+              "5 500"
+            ],
+            [
+              "Glove Case",
+              "6 000"
+            ],
+            [
+              "Recoil Case",
+              "6 000"
+            ],
+            [
+              "Revolution Case",
+              "7 000"
+            ]
+          ]
+        }
+      ],
+      "notes": [
+        "A skinek ritkaság szerint esnek: kék, lila, rózsaszín és piros, nagyon ritkán pedig arany (kés vagy kesztyű).",
+        "Az eladási érték a ritkaságtól függ: a gyakoribb skinek nagyjából a láda árát hozzák vissza, a ritkábbak és az aranyak sokkal többet.",
+        "Az eladatlan skinjeid a `/raktár`-ban várnak."
+      ]
+    },
+    "blackjack": {
+      "category": "kredit",
+      "summary": "Interaktív blackjack kreditért, a bot vagy egy másik tag ellen.",
+      "details": [
+        "A cél, hogy a lapjaid összege közelebb legyen a 21-hez, mint az osztóé, anélkül hogy túllépnéd. A képes lapok értéke 10, az ász 1 vagy 11. Valódi, megkevert paklival játszunk."
+      ],
+      "options": {
+        "ellenfel": "Az ellenfél. A bot ellen válaszd a CS2 HUN botot; ha egy tagot jelölsz meg, kihívást kap, amit elfogadhat vagy elutasíthat.",
+        "kredit": "A tét kreditben, 1 és 25 000 között."
+      },
+      "examples": [
+        {
+          "cmd": "/blackjack ellenfél:@CS2 HUN kredit:1000",
+          "text": "1 000 kredit tét a bot ellen."
+        },
+        {
+          "cmd": "/blackjack ellenfél:@Barátod kredit:500",
+          "text": "Kihívás egy barátodnak."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Kifizetések a bot ellen",
+          "head": [
+            "Eredmény",
+            "Kifizetés"
+          ],
+          "rows": [
+            [
+              "Természetes blackjack (21 az első két lapból)",
+              "A tét 2,5-szerese"
+            ],
+            [
+              "Győzelem",
+              "A tét 2,05-szöröse"
+            ],
+            [
+              "Döntetlen",
+              "A tét visszajár"
+            ],
+            [
+              "Vesztés vagy túllépés",
+              "A tét elvész"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "Gombok: **Húzok** (új lap), **Megállok**, **Duplázok** (duplázod a tétet, és még egy lapot kapsz) és **Osztok** (két egyforma értékű lapot két kézre bonthatsz).",
+        "Az osztó 17-ig húz.",
+        "Ha túl sokáig nem lépsz, a kör automatikusan lezárul."
+      ]
+    },
+    "slot": {
+      "category": "kredit",
+      "summary": "Klasszikus 3×3-as nyerőgép 5 nyerővonallal, kreditért.",
+      "details": [
+        "Három henger, három sor, öt nyerővonal: a három sor és a két átló. A tét egyenlően oszlik meg a vonalak között. Egy vonal nyer, ha három egyforma szimbólum van rajta, vagy ha a bal oldali két mező egyforma (ez a nyeremény fele). A vonalak nyereményei összeadódnak.",
+        "A pörgetés után a gombokkal újra pörgethetsz: **Pörgetés**, **½ tét**, **2× tét**, **Kifizetések** (a nyerőtáblát mutatja) és **Kész**."
+      ],
+      "options": {
+        "kredit": "A tét kreditben, 1 és 25 000 között."
+      },
+      "examples": [
+        {
+          "cmd": "/nyerőgép kredit:500",
+          "text": "500 kredit tét."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Nyerőtábla (a teljes tét többszöröse vonalanként)",
+          "head": [
+            "Szimbólum",
+            "3 egyforma",
+            "2 egyforma (bal oldalt)"
+          ],
+          "rows": [
+            [
+              "🍒 Cseresznye, 🍋 Citrom, 🍊 Narancs",
+              "×1",
+              "×0,5"
+            ],
+            [
+              "🍇 Szőlő",
+              "×2",
+              "×1"
+            ],
+            [
+              "🍉 Dinnye",
+              "×4",
+              "×2"
+            ],
+            [
+              "7️⃣ Hetes",
+              "×10",
+              "×5"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "A nyeremény azonnal jóváíródik, még az animáció előtt.",
+        "Két perc tétlenség után a játék lezárul."
+      ]
+    },
+    "coinflip": {
+      "category": "kredit",
+      "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",
+      "details": [
+        "Add meg a tétet, válaszd a Fej vagy az Írás gombot, és indítsd el a dobást. Ha eltalálod, megkapod a nyereményt; ha nem, a tét elvész. A Mégse gombbal indulás előtt bármikor visszaléphetsz, ilyenkor semmi nem vonódik le."
+      ],
+      "options": {
+        "kredit": "A tét kreditben, 1 és 25 000 között."
+      },
+      "examples": [
+        {
+          "cmd": "/fej-vagy-írás kredit:1000",
+          "text": "1 000 kredit tét."
+        }
+      ],
+      "notes": [
+        "Nyerés esetén a tét 1,92-szeresét kapod meg."
+      ]
+    },
+    "rablas": {
+      "category": "kredit",
+      "summary": "Kreditrablás egy rövid széfnyitó minijátékkal. Kockázatos, de megéri.",
+      "details": [
+        "Kiválasztasz egy célpontot, a bot pedig megmutat egy gombsorrendet, a széfkódot. Memorizáld, mert hamar eltűnik, majd nyomd vissza ugyanabban a sorrendben. Ha sikerül, a zsákmány a tied; az első rossz gomb vagy az időlimit viszont lebuktat, és büntetést fizetsz."
+      ],
+      "options": {
+        "cel": "Kit szeretnél kirabolni.",
+        "osszeg": "A megcélzott zsákmány. Ha üresen hagyod, a bot véletlenszerűen választ a megengedett sávban."
+      },
+      "examples": [
+        {
+          "cmd": "/rablás cél:@Barátod",
+          "text": "Véletlen összegű zsákmány."
+        },
+        {
+          "cmd": "/rablás cél:@Barátod összeg:2000",
+          "text": "Célzott zsákmány."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Szabályok számokban",
+          "head": [
+            "Szabály",
+            "Érték"
+          ],
+          "rows": [
+            [
+              "Zsákmány",
+              "100 és 15 000 kredit között, de legfeljebb a célpont egyenlegének 10%-a"
+            ],
+            [
+              "Lebukás büntetése",
+              "A tervezett zsákmány fele"
+            ],
+            [
+              "Széfkód hossza",
+              "3, 4 vagy 5 lépés (a zsákmány nagyságától függ)"
+            ],
+            [
+              "Várakozás két rablás között",
+              "30 perc"
+            ],
+            [
+              "A kirabolt védettsége",
+              "60 perc a rablás után"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "A rablás indításához legalább a büntetés összegének meg kell lennie az egyenlegeden.",
+        "Botot és magadat nem rabolhatod ki.",
+        "A `/bolt`-ban kapható **Kevlár + Sisak** 90 percre védetté tesz, a **Zeus x27** pedig 45 percre növeli a zsákmány-limitet, és felezi a bukási büntetést."
+      ]
+    },
+    "stat": {
+      "category": "cs2",
+      "summary": "Lekéri egy játékos CS2- és FACEIT-statisztikáját. Mentett fióknál azonosító nélkül is.",
+      "details": [
+        "A parancs a Steam-fiókból megmutatja a K/D-t, a győzelmi arányt, a killeket, a headshot-arányt, a játszott időt és a VAC- vagy játéktiltásokat. Ha a játékosnak FACEIT-fiókja is van, az ELO-ja, szintje és az utolsó 10 meccse külön kártyán megjelenik."
+      ],
+      "options": {
+        "steam": "Steam64 ID, SteamID2, SteamID3 vagy profillink. Ha üresen hagyod, a mentett fiókodat használja.",
+        "felhasznalo": "Egy másik tag mentett Steam-fiókjának statisztikája.",
+        "mentes": "Igen: elmenti a megadott Steam-azonosítót, így legközelebb elég a `/stat`.",
+        "torles": "Igen: törli a mentett Steam-összekapcsolásodat (a többi opciót ilyenkor figyelmen kívül hagyja)."
+      },
+      "examples": [
+        {
+          "cmd": "/stat steam:https://steamcommunity.com/id/neved mentés:Igen",
+          "text": "Lekérdezi és elmenti a fiókodat."
+        },
+        {
+          "cmd": "/stat",
+          "text": "A mentett fiókod statisztikája."
+        },
+        {
+          "cmd": "/stat felhasználó:@Barátod",
+          "text": "Egy barátod mentett fiókja alapján."
+        }
+      ],
+      "notes": [
+        "A statisztikákhoz a Steam-profilod játékadatainak nyilvánosnak kell lenniük, különben a bot nem éri el őket.",
+        "Az azonosítót csak az első alkalommal kell megadnod, ha elmented."
+      ]
+    },
+    "ar": {
+      "category": "cs2",
+      "summary": "Lekéri egy CS2-skin aktuális árát a Steam Közösségi Piacáról.",
+      "details": [
+        "Elég a skin nevének egy része is. A bot megkeresi a legjobb találatot, és megmutatja a legalacsonyabb árat, a medián árat és a napi forgalmat euróban."
+      ],
+      "options": {
+        "skin": "A skin neve vagy annak egy része, például: AK-47 Redline."
+      },
+      "examples": [
+        {
+          "cmd": "/ár skin:AK-47 Redline",
+          "text": "Az AK-47 Redline ára."
+        },
+        {
+          "cmd": "/ár skin:Butterfly Knife Fade",
+          "text": "Egy ritkább skin ára."
+        }
+      ],
+      "notes": [
+        "Az árakat a Steam adja, ezért ha a Steam lassú vagy korlátoz, előfordulhat, hogy egy kicsit várni kell. Az eredmények pár percig gyorsítótárban vannak.",
+        "Ha a név nem pontos, a bot a leghasonlóbb találatot mutatja; pontosabb névvel pontosabb az eredmény."
+      ]
+    },
+    "raktar": {
+      "category": "cs2",
+      "summary": "Virtuális raktár: a ládákból nyert skinjeid listája és eladása.",
+      "details": [
+        "Itt találod azokat a skineket, amelyeket a `/láda-nyitás`-ból megtartottál. A listából kiválasztod a skint, és eladod kreditért."
+      ],
+      "options": {
+        "oldal": "Hanyadik oldal jelenjen meg (1-től számolva). Oldalanként 25 tárgy látszik."
+      },
+      "examples": [
+        {
+          "cmd": "/raktár",
+          "text": "A raktárad első oldala."
+        }
+      ],
+      "notes": [
+        "A raktár csak neked látszik.",
+        "A menü 60 másodperc után bezárul; ilyenkor futtasd újra a parancsot."
+      ]
+    },
+    "szerver-info": {
+      "category": "szerver",
+      "summary": "A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és rangok.",
+      "details": [
+        "Egy képes kártya a közösség pillanatnyi állapotáról: hányan vannak a szerveren és online, hányan beszélgetnek épp hangszobában, mennyi üzenet íródott ma, milyen a boostolás és a biztonsági beállítás."
+      ],
+      "examples": [
+        {
+          "cmd": "/szerver-infó",
+          "text": "A szerver adatlapja."
+        }
+      ]
+    },
+    "avatar": {
+      "category": "szerver",
+      "summary": "Megmutatja egy tag profilképét nagyban.",
+      "details": [
+        "Hasznos, ha egy avatárt közelebbről szeretnél megnézni."
+      ],
+      "options": {
+        "felhasznalo": "Kinek az avatárját nézed. Ha üresen hagyod, a sajátodat látod."
+      },
+      "examples": [
+        {
+          "cmd": "/avatár",
+          "text": "A saját avatárod."
+        },
+        {
+          "cmd": "/avatár felhasználó:@Barátod",
+          "text": "Egy barátod avatárja."
+        }
+      ]
+    },
+    "help": {
+      "category": "szerver",
+      "summary": "Ide, erre az oldalra irányít: a parancsok részletes leírásához.",
+      "details": [
+        "A `/help` nem külön súgót mutat, hanem egy gombbal ide vezet, ahol minden parancs használata, példája és szabálya le van írva. Ha megadsz egy parancsot, közvetlenül annak a kártyájára ugrik."
+      ],
+      "options": {
+        "parancs": "Egyből egy parancs leírására ugrik. Kezdd el írni a nevét, a Discord felkínálja a találatokat."
+      },
+      "examples": [
+        {
+          "cmd": "/help",
+          "text": "Ennek az oldalnak a linkje."
+        },
+        {
+          "cmd": "/help parancs:rank",
+          "text": "Egyből a `/rank` leírására visz."
+        }
+      ],
+      "notes": [
+        "A válasz mindenkinek látszik a csatornában, így a linket másoknak is megmutathatod."
+      ]
+    },
+    "ping": {
+      "category": "szerver",
+      "summary": "Megmutatja, milyen gyorsan reagál a bot.",
+      "details": [
+        "Gyors ellenőrzés: ha a bot nem válaszol vagy lassúnak tűnik, a `/ping` megmutatja a válaszidőt és a Discord-kapcsolat állapotát."
+      ],
+      "examples": [
+        {
+          "cmd": "/ping",
+          "text": "A bot válaszideje."
+        }
+      ]
+    }
+  },
+  "hiddenCommands": [
+    "admin"
+  ]
+}
