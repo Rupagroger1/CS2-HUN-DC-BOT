@@ -24,11 +24,12 @@ Röviden:
 ## Mire jó a szerver?
 
 - Csapattárs-keresés: a /csapattárs parancsban kötelezően módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány játékos kell még, a rangot vagy ELO-t és egy megjegyzést (nyelv, időpont). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
+- 10 fős meccs (PUG): a /pug paranccsal lobbyt nyitsz, a többiek a „Csatlakozom” gombbal állnak be. 10 főnél a bot két kiegyensúlyozott csapatot rak össze (Faceit ELO vagy a rang alapján), a két kapitány felváltva tilt a pályákból, és mindkét csapat saját, privát hangszobát kap.
 - Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Versengő (klasszikus 5v5 rangokkal), Szárnysegéd (2v2), Faceit (külön platform szintekkel és ELO-val).
 - CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
 - Szintrendszer: minden üzenet és hangcsatornában töltött perc XP; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.
 - Kredit, bolt és minijátékok, rendszeres nyereményjátékok.
-- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites, /meghívó-toplista (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás, /kredit-küldés, /kredit-rangsor (kredit és játékok); /csapattárs, /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help kilistázza az összeset, részletes leírásuk (használat, példák, szabályok, árak) a https://cs2hun.hu/parancsok oldalon van.
+- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites, /meghívó-toplista (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás, /kredit-küldés, /kredit-rangsor (kredit és játékok); /csapattárs, /pug, /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help kilistázza az összeset, részletes leírásuk (használat, példák, szabályok, árak) a https://cs2hun.hu/parancsok oldalon van.
 - Védett szerver: többrétegű, automatikus védelem adathalász linkek, feltört fiókok, tömeges belépések és a szerver elleni támadások ellen, aktív adminisztrátorokkal, naplózott intézkedésekkel és átlátható adatkezeléssel (részletek: https://cs2hun.hu/biztonsag).
 
 ## Opcionális

@@ -722,10 +722,11 @@ async function main() {
   ])), 5000);
   await step('/napi', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'napi')), 5000);
   await step('/help', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'help')), 5000);
+  await step('/pug', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'pug')), 5000);
   await step('gyors kattintássorozat', async () => {
     for (let i = 0; i < 10; i += 1) client.emit(djs.Events.InteractionCreate, makeButton(regular, `proba:gomb:${i}`));
   }, 5000);
-  for (const customId of ['ticket:open', 'raid:release', 'nuke:planned:1', 'giveaway:join:1', 'selfrole:premier', 'lfg:join:1']) {
+  for (const customId of ['ticket:open', 'raid:release', 'nuke:planned:1', 'giveaway:join:1', 'selfrole:premier', 'lfg:join:1', 'pug:join:1']) {
     // eslint-disable-next-line no-await-in-loop
     await step(`gomb ${customId}`, () => client.emit(djs.Events.InteractionCreate, makeButton(veteran, customId)), 3000);
   }

@@ -264,7 +264,15 @@ async function boot({ seed = 1, start = Date.UTC(2026, 9, 12, 10, 0, 0) } = {}) 
 function createRunner(env) {
   const results = [];
   let allowedConsole = [];
+  let finished = false;
   const log = (text) => env.print(text);
+  // Ha egy várakozás elakad (pl. a virtuális órára váró ígéret, amit már senki nem teker), a Node üres eseménysorral, 0-s
+  // kóddal kilépne, és a próba sikeresnek látszana. Ilyenkor hibával lépünk ki.
+  process.on('beforeExit', () => {
+    if (finished) return;
+    log('FAIL  a próba idő előtt leállt: egy várakozás elakadt (a finish() nem futott le)');
+    process.exitCode = 3;
+  });
 
   function check(name, condition, detail = '') {
     results.push({ name, ok: Boolean(condition) });
@@ -309,6 +317,7 @@ function createRunner(env) {
   }
 
   function finish() {
+    finished = true;
     if (dataWrites.length) check('a próba nem írt a data/ mappába', false, dataWrites.join(' | '));
     const failed = results.filter((result) => !result.ok);
     log(`\n${results.length - failed.length}/${results.length} rendben`);

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-12",
+  "updated": "2026-10-13",
   "categories": [
     {
       "id": "rang",
@@ -827,6 +827,29 @@
         "A hirdetés alapból 20 percig él, a Kezelés gombbal +1 órával hosszabbítható (legfeljebb 18 óráig), és újra értesítheted a rangokat (20 percenként, legfeljebb háromszor).",
         "A játékmódok és a rangok csak ezzel a paranccsal pingelhetők: kézzel begépelve a Discord blokkolja az üzenetet.",
         "A megjegyzésben nem lehet link vagy meghívó."
+      ]
+    },
+    "pug": {
+      "category": "cs2",
+      "summary": "10 fős meccs (PUG): a bot két kiegyensúlyozott csapatot rak össze, a kapitányok felváltva tiltanak a pályákból, és mindkét csapat saját hangszobát kap.",
+      "details": [
+        "A parancs kitesz egy lobby-kártyát a csatornába. A többiek a Csatlakozom gombbal állnak be, a Kilépek gombbal léphetnek ki. Ha összejön a 10 fő, a bot két 5 fős csapatot rak össze úgy, hogy az erejük a lehető legközelebb legyen egymáshoz.",
+        "Az erőt a bot a valódi Faceit ELO-dból számolja, ha összekötötted a Steam-fiókodat. Ha nem, a rangválasztóban beállított rangodból becsül (Faceit-szint, Premier-sáv, Versengő, majd Szárnysegéd rang), rang nélkül pedig alapértékkel számol. Beálláskor privátban megírja, mivel számol.",
+        "Mindkét csapat kapitánya a csapat legerősebb játékosa. A kapitányok a kártya gombjaival felváltva tiltanak a pályákból, amíg egy marad: az lesz a meccs pályája. Az erősebb csapat kezd, így a döntő, utolsó tiltás a gyengébbé.",
+        "A csapatok saját, privát hangszobát kapnak (csak a csapat tagjai léphetnek be), és a bot átrakja oda a hangban ülő játékosokat. A meccs után a kapitányok vagy a szervező a Meccs vége gombbal zárják le, ekkor a bot törli a hangszobákat."
+      ],
+      "examples": [
+        {
+          "cmd": "/pug",
+          "text": "Új 10 fős lobby: a kártya kikerül a csatornába, a többiek a Csatlakozom gombbal állnak be."
+        }
+      ],
+      "notes": [
+        "Egyszerre egy lobbyban lehetsz, és új lobbyt 2 percenként indíthatsz. Egyszerre legfeljebb 3 lobby gyűjthet játékosokat.",
+        "A lobby 60 perc után lejár, ha addig nem telik meg (minden új beállás újraindítja az időt).",
+        "Egy tiltásra 40 másodperce van a kapitánynak, utána a bot tilt helyette véletlenszerűen.",
+        "Ha a csapatok hangszobái 15 percig üresek, vagy 4 óra eltelt, a meccs magától lezárul.",
+        "A lobbyt a szervező vagy egy adminisztrátor a Lezárás gombbal bármikor lezárhatja."
       ]
     }
   },
