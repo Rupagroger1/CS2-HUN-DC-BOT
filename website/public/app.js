@@ -236,13 +236,17 @@
   // --- Forgó szó ----------------------------------------------------------------------------------------
 
   function setupRotator() {
-    const rotator = $('[data-rotator]');
-    if (!rotator) return;
-    const words = $$('.rotator__word', rotator);
-    if (words.length < 2) return;
+    const chip = $('[data-rotator]');
+    if (!chip) return;
+    const words = $$('.modechip__word', chip);
+    const segments = $$('.modechip__bar i', chip);
+    const box = $('.modechip__words', chip);
+    const num = $('[data-rotator-n]', chip);
+    const tag = $('[data-rotator-tag]', chip);
+    if (words.length < 2 || !box) return;
     let index = 0;
-    // A doboz a látható szó szélességére áll be, így a „percek alatt” sima mozgással követi, nem ugrál.
-    const fit = () => { rotator.style.width = `${words[index].offsetWidth + 2}px`; };
+    // A címke a látható szó szélességére áll be (átmenettel), a mondat többi része nem mozdul.
+    const fit = () => { box.style.width = `${words[index].offsetWidth}px`; };
     const next = () => {
       const current = words[index];
       index = (index + 1) % words.length;
@@ -251,13 +255,28 @@
       current.classList.add('is-leaving');
       upcoming.classList.remove('is-leaving');
       upcoming.classList.add('is-active');
+      if (num) num.textContent = upcoming.dataset.n;
+      if (tag) tag.textContent = upcoming.dataset.tag;
+      segments.forEach((segment, i) => {
+        segment.classList.toggle('is-active', i === index);
+        segment.classList.toggle('is-past', i < index);
+      });
       fit();
-      setTimeout(() => current.classList.remove('is-leaving'), 700);
+      setTimeout(() => current.classList.remove('is-leaving'), 600);
     };
+    // Az ütemet a CSS adja: az aktív szakasz feltöltődése (chip-fill) után jön a következő mód. Kikapcsolt mozgásnál nincs
+    // animáció, így a címke áll; ráállva az animáció megáll, így a látogató azt a módot választja, amit lát.
+    chip.addEventListener('animationend', (event) => {
+      if (event.animationName !== 'chip-fill') return;
+      chip.classList.add('is-cycling');
+      next();
+    });
+    chip.addEventListener('click', () => {
+      $(`.mode-tab[data-mode="${words[index].dataset.mode}"]`)?.click();
+    });
     fit();
     document.fonts?.ready.then(fit);
     window.addEventListener('resize', fit);
-    if (!reduced) setInterval(next, 2600);
   }
 
   // --- Felső sáv, szekció-követés, parallax --------------------------------------------------------------
