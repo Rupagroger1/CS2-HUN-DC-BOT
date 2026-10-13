@@ -29,10 +29,13 @@ const rec = (...entry) => trace.push(entry);
 const realLog = console.log.bind(console);
 const realWriteFileSync = fs.writeFileSync;
 
+// Egységesítés: a gyökér-útvonal helyett <GYOKER>, és a hibaverem sorai (a JSON-ba ágyazottak is) nélkül, mert azok
+// fájl- és sorszámot tartalmaznak, ami egy kód-áthelyezéstől természetesen megváltozik.
 function norm(text) {
   return String(text)
     .split(ROOT).join('<GYOKER>')
     .split(path.resolve(__dirname, '..', '..')).join('<GYOKER>')
+    .replace(/\\n\s*at [^\\"]*/g, '')
     .split('\n')
     .filter((line) => !/^\s+at /.test(line))
     .join('\n');
@@ -815,6 +818,13 @@ async function main() {
       await clock.advance(25_000);
     }
   }, 30_000);
+
+  // A bot saját folyamat-szintű kezelői (a próba saját figyelője nélkül hívva).
+  const botListeners = (event) => process.listeners(event).slice(processBefore[event]);
+  await step('kezeletlen elutasítás', () => { for (const listener of botListeners('unhandledRejection')) listener(new Error('próba: kezeletlen elutasítás'), Promise.resolve()); }, 5000);
+  await step('el nem kapott kivétel', () => { for (const listener of botListeners('uncaughtException')) listener(new Error('próba: el nem kapott kivétel'), 'uncaughtException'); }, 5000);
+  await step('SIGINT', () => { for (const listener of botListeners('SIGINT')) listener('SIGINT'); }, 5000);
+  await step('beforeExit', () => { for (const listener of botListeners('beforeExit')) listener(0); }, 5000);
 
   // Leállítás
   await step('SIGTERM', () => { process.emit('SIGTERM', 'SIGTERM'); }, 15_000);
