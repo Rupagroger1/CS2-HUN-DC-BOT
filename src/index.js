@@ -35,6 +35,7 @@ const VoiceTracker = require('./voiceTracker');
 const GiveawayManager = require('./giveawayManager');
 const TicketManager = require('./ticketManager');
 const LfgManager = require('./services/lfgManager');
+const PugManager = require('./services/pugManager');
 const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
 const {
   XP_TYPES,
@@ -657,6 +658,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     lfgManager.stop();
+    pugManager.stop();
     raidGuard.stop();
     nukeGuard.stop();
     backupHealth.stop();
@@ -674,6 +676,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     lfgManager.stop();
+    pugManager.stop();
     raidGuard.stop();
     nukeGuard.stop();
     backupHealth.stop();
@@ -1180,6 +1183,12 @@ const lfgManager = new LfgManager(client, {
   getAlertChannelId: () => securityGuard.alertChannelId,
 });
 client.lfgManager = lfgManager;
+const pugManager = new PugManager(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  rankDirectory: lfgManager.ranks,
+  getAlertChannelId: () => securityGuard.alertChannelId,
+});
+client.pugManager = pugManager;
 // Az üzenet nyilvános csatornában (a @everyone látja) született-e: privát csatornák, ticketek és privát szálak üzenetéről nem
 // készül pillanatkép.
 function isPubliclyViewableMessage(message) {
@@ -1835,6 +1844,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Rangválasztó', () => selfRoles.init());
   runStartupBackground('Ticketpanel', () => ticketManager.init());
   runStartupBackground('Csapatkereső', () => lfgManager.init());
+  runStartupBackground('PUG', () => pugManager.init());
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   if (DATABASE_BACKUP_ENABLED) {
@@ -2223,6 +2233,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
           if (interaction.isRepliable?.() && !interaction.replied && !interaction.deferred) {
             interaction.reply({ content: 'Hiba történt. Próbáld meg újra kicsit később.', flags: MessageFlags.Ephemeral }).catch(() => {});
           }
+        }
+      });
+      return;
+    }
+
+    if (interaction.isMessageComponent() && pugManager.isPugInteraction(interaction)) {
+      await pugManager.handleInteraction(interaction).catch((error) => {
+        if (!isIgnorableInteractionError(error)) {
+          console.error(`PUG hiba: ${error.message}`);
         }
       });
       return;

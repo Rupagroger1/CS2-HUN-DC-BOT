@@ -32,6 +32,8 @@ const DEFAULT_BACKUP_TABLES = [
   'member_lifecycle',
   'user_steam_links',
   'lfg_posts',
+  'pug_lobbies',
+  'pug_players',
   'user_active_effects',
   'credit_transfer_daily_totals',
 ];

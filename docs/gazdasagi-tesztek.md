@@ -30,6 +30,10 @@ Minden szakasz végén a próba azt is ellenőrzi, hogy:
 * nem maradt kezeletlen hiba vagy váratlan konzol-hiba;
 * senki egyenlege nem lett negatív.
 
+Ha egy próba egy elakadt várakozás miatt idő előtt leállna (a Node ilyenkor csendben, sikeres kóddal lépne ki), a keret ezt
+hibaként jelzi (`FAIL a próba idő előtt leállt`, 3-as kilépési kód), így a CI sem mutathat zöldet egy félbemaradt próbára.
+A 10 fős sorbaállás (`/pug`) próbája ugyanezt a keretet használja: `scripts/pug-test/` (lásd `pug.md`).
+
 ## Hogyan működik
 
 * **`harness.js`**: a környezet. A `data/levels.sqlite` helyett mindig üres, memóriás adatbázissal indul. A tranzakciókat

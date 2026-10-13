@@ -3,7 +3,7 @@
     {
       "name": "admin",
       "hu": "admin",
-      "description": "Moderáció és szerverkezelés (csak a staff látja).",
+      "description": "Moderáció és szerverkezelés (csak az adminisztrátorok látják).",
       "staffOnly": true,
       "options": [
         {
@@ -242,7 +242,7 @@
           "name": "taginfo",
           "hu": "taginfó",
           "type": "subcommand",
-          "description": "Moderátori panel egy tagról: adatok, előzmények, gyorsgombok.",
+          "description": "Adminisztrátori panel egy tagról: adatok, előzmények, gyorsgombok.",
           "required": false,
           "options": [
             {
@@ -258,7 +258,7 @@
           "name": "jegyzet",
           "hu": "jegyzet",
           "type": "subcommand",
-          "description": "Belső moderátori jegyzet egy tagról (a tag nem látja).",
+          "description": "Belső adminisztrátori jegyzet egy tagról (a tag nem látja).",
           "required": false,
           "options": [
             {
@@ -414,29 +414,6 @@
               "hu": "indok",
               "type": "string",
               "description": "Miért? (a naplóba kerül)",
-              "required": false
-            }
-          ]
-        },
-        {
-          "name": "bejelentes-6000",
-          "hu": "bejelentés-6000",
-          "type": "subcommand",
-          "description": "A 6.000 tagos bejelentés: előnézet, vagy kiküldés a megadott csatornába (megerősítés után).",
-          "required": false,
-          "options": [
-            {
-              "name": "csatorna",
-              "hu": "csatorna",
-              "type": "channel",
-              "description": "Ide küldi ki, megerősítés után. Ha üresen hagyod, csak te látod (előnézet).",
-              "required": false
-            },
-            {
-              "name": "ping",
-              "hu": "ping",
-              "type": "boolean",
-              "description": "@everyone értesítés a kártya fölött (alapból nincs).",
               "required": false
             }
           ]
@@ -684,7 +661,7 @@
               "name": "zarolas",
               "hu": "zárolás",
               "type": "subcommand",
-              "description": "Csatorna zárolása: a tagok nem írhatnak, a staff igen. Feloldáskor minden jog visszaáll.",
+              "description": "Csatorna zárolása: a tagok nem írhatnak, az adminisztrátorok igen. Feloldáskor minden jog visszaáll.",
               "required": false,
               "options": [
                 {
@@ -1011,22 +988,73 @@
           "hu": "skin",
           "type": "string",
           "description": "Írd be a skin nevét vagy annak egy részletét.",
-          "required": true
+          "required": true,
+          "autocomplete": true
+        },
+        {
+          "name": "kopas",
+          "hu": "kopás",
+          "type": "string",
+          "description": "Kopottság (ha a névben nem szerepel).",
+          "required": false,
+          "choices": [
+            {
+              "name": "Factory New",
+              "value": "Factory New"
+            },
+            {
+              "name": "Minimal Wear",
+              "value": "Minimal Wear"
+            },
+            {
+              "name": "Field-Tested",
+              "value": "Field-Tested"
+            },
+            {
+              "name": "Well-Worn",
+              "value": "Well-Worn"
+            },
+            {
+              "name": "Battle-Scarred",
+              "value": "Battle-Scarred"
+            }
+          ]
         }
       ]
     },
     {
       "name": "avatar",
       "hu": "avatár",
-      "description": "Megmutatja egy felhasználó profilképét/avatárját.",
+      "description": "Megmutatja egy felhasználó profilképét, szerver-profilképét vagy hátterét.",
       "staffOnly": false,
       "options": [
         {
           "name": "felhasznalo",
           "hu": "felhasználó",
           "type": "user",
-          "description": "Kinek az avatárját nézed meg? Ha üres, a sajátod.",
+          "description": "Kinek a képét nézed meg? Ha üres, a sajátodét.",
           "required": false
+        },
+        {
+          "name": "tipus",
+          "hu": "típus",
+          "type": "string",
+          "description": "Melyik képet kéred? (alapból a profilkép)",
+          "required": false,
+          "choices": [
+            {
+              "name": "Profilkép",
+              "value": "avatar"
+            },
+            {
+              "name": "Szerveren beállított profilkép",
+              "value": "server"
+            },
+            {
+              "name": "Profilháttér (banner)",
+              "value": "banner"
+            }
+          ]
         }
       ]
     },
@@ -1184,6 +1212,13 @@
           "description": "Az összeg kreditben (pozitív egész).",
           "required": true,
           "min": 1
+        },
+        {
+          "name": "megjegyzes",
+          "hu": "megjegyzés",
+          "type": "string",
+          "description": "Rövid üzenet a címzettnek (nem kötelező).",
+          "required": false
         }
       ]
     },
@@ -1234,6 +1269,13 @@
       "options": []
     },
     {
+      "name": "pug",
+      "hu": "pug",
+      "description": "10 fős meccs: kiegyensúlyozott csapatok, pályatiltás, saját hangszobák.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
       "name": "rablas",
       "hu": "rablás",
       "description": "Kreditrablás egy rövid széfnyitó minijátékkal.",
@@ -1259,16 +1301,45 @@
     {
       "name": "raktar",
       "hu": "raktár",
-      "description": "Virtuális raktár: a skinjeid listája és eladása.",
+      "description": "Virtuális raktár: a skinjeid böngészése, szűrése és eladása.",
       "staffOnly": false,
       "options": [
         {
           "name": "oldal",
           "hu": "oldal",
           "type": "integer",
-          "description": "Hanyadik oldal? (1-től)",
+          "description": "Hanyadik oldaltól induljon? (1-től)",
           "required": false,
           "min": 1
+        },
+        {
+          "name": "lada",
+          "hu": "láda",
+          "type": "string",
+          "description": "Csak az ebből a ládából származó itemek.",
+          "required": false,
+          "autocomplete": true
+        },
+        {
+          "name": "rendezes",
+          "hu": "rendezés",
+          "type": "string",
+          "description": "A lista sorrendje (alapból a legújabb elöl).",
+          "required": false,
+          "choices": [
+            {
+              "name": "Legújabb elöl",
+              "value": "newest"
+            },
+            {
+              "name": "Legdrágább elöl",
+              "value": "expensive"
+            },
+            {
+              "name": "Legolcsóbb elöl",
+              "value": "cheap"
+            }
+          ]
         }
       ]
     },
@@ -1327,7 +1398,7 @@
           "name": "felhasznalo",
           "hu": "felhasználó",
           "type": "user",
-          "description": "Egy másik tag mentett Steam-fiókjának lekérése.",
+          "description": "Egy másik tag mentett Steam-fiókja (csak ha ő engedélyezte a megosztást).",
           "required": false
         },
         {
@@ -1335,6 +1406,13 @@
           "hu": "mentés",
           "type": "boolean",
           "description": "Mentsd el ezt a Steam-azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni.",
+          "required": false
+        },
+        {
+          "name": "megosztas",
+          "hu": "megosztás",
+          "type": "boolean",
+          "description": "Engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókodat? (alapból nem)",
           "required": false
         },
         {
