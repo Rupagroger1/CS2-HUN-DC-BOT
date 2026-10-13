@@ -1,11 +1,11 @@
 # Admin és moderációs rendszer
 
-Minden admin funkció egyetlen `/admin` parancs alatt van. A parancsot csak a staff látja (Discord-oldalon a
-„Tagok moderálása” jog kell hozzá, ez mindhárom staff-rangnak megvan), a bot pedig ezen felül a saját
+Minden admin funkció egyetlen `/admin` parancs alatt van. A parancsot csak az adminisztrátorok látják (Discord-oldalon a
+„Tagok moderálása” jog kell hozzá, ez mindhárom adminisztrátori rangnak megvan), a bot pedig ezen felül a saját
 admin-szintjeit is ellenőrzi.
 
-- Minden válasz **csak a parancsot kiadó moderátornak** látszik, egységes kártyán (Components V2).
-- Minden moderátori lépés a **#log** csatornába is bekerül, a moderátor nevével.
+- Minden válasz **csak a parancsot kiadó adminisztrátornak** látszik, egységes kártyán (Components V2).
+- Minden adminisztrátori lépés a **#log** csatornába is bekerül, az adminisztrátor nevével.
 - A szankciókról (figyelmeztetés, timeout, kirúgás, kitiltás) a tag **DM-et** kap, a fellebbezés módjával.
 - Minden ügy a `moderation_cases` táblába kerül, így a tag teljes előzménye visszakereshető.
 
@@ -24,17 +24,17 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 | `kirúgás` | Kirúgás (Discord-oldalon a Kirúgás jog is kell). | Próbaidős* |
 | `kitiltás` | Végleges kitiltás, opcionális üzenettörléssel; azonosítóval szerveren kívüli felhasználó is. | Admin |
 | `kitiltás-feloldás` | Kitiltás feloldása a kitiltottak listájából. | Admin |
-| `taginfó` | Moderátori panel (lásd lent). Kilépett vagy kitiltott felhasználóra is működik. | Próbaidős |
+| `taginfó` | Adminisztrátori panel (lásd lent). Kilépett vagy kitiltott felhasználóra is működik. | Próbaidős |
 | `jegyzet` | Belső jegyzet egy tagról (a tag nem látja). | Próbaidős |
 | `szabályzat` | A figyelmeztetési lépcsők. | Próbaidős |
 | `törlés` | 1–500 üzenet törlése; szűrhető tagra, botokra, emberekre, linkekre, fájlokra, szövegre. | Próbaidős |
 | `felfüggesztés-feloldás` | A Felfüggesztett rang levétele és az alaprangok kiosztása. | Admin |
 | `kredit` | Kredit hozzáadása, levonása vagy pontos beállítása, indokkal. | Admin |
 | `xp hozzáadás / elvétel / nullázás` | XP-korrekciók; a SZINT-rang igazodik, a nullázás megerősítést kér. | Próbaidős |
-| `csatorna lassítás / zárolás / feloldás` | Slowmode; zárolásnál a tagok nem írhatnak, a staff igen, feloldáskor minden jog pontosan visszaáll. | Próbaidős |
+| `csatorna lassítás / zárolás / feloldás` | Slowmode; zárolásnál a tagok nem írhatnak, az adminisztrátorok igen, feloldáskor minden jog pontosan visszaáll. | Próbaidős |
 | `ticket panel / lezárás` | Ticketpanel újraküldése, ticket lezárása. | Próbaidős |
 | `nyereményjáték indítás / befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. | Próbaidős |
-| `teszt cs2-frissítés / heti-xp / e-sport` | Előnézetek, alapból csak a moderátor látja. | Próbaidős |
+| `teszt cs2-frissítés / heti-xp / e-sport` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
 
 \* A próbaidős adminoknak Discord-oldalon nincs Kirúgás joguk, ezért náluk a kártya ezt jelzi.
 
@@ -50,7 +50,7 @@ száma típusonként, a legutóbbi ügyek és jegyzet) és az aktivitást (szint
 
 Alatta gombok: **Figyelmeztetés, Timeout / Timeout feloldása, Kirúgás, Kitiltás / Kitiltás feloldása, Jegyzet,
 Előzmények, Figyelmeztetések, Frissítés.** A gombok űrlapot nyitnak (indok, időtartam, üzenettörlés), a lépés után a
-panel frissül és felül mutatja az eredményt. Amihez a moderátornak nincs szintje, az a gomb ki van szürkítve.
+panel frissül és felül mutatja az eredményt. Amihez az adminisztrátornak nincs szintje, az a gomb ki van szürkítve.
 
 ## Figyelmeztetési lépcsők
 
@@ -71,12 +71,19 @@ A következmény mindig az új figyelmeztetés utáni aktív figyelmeztetések s
 Ha a tagon már fut egy hosszabb timeout, a lépcső nem rövidíti le. A táblázat a
 `src/services/moderationService.js` `WARN_POLICY` tömbjében van.
 
+**A 9. figyelmeztetés kitiltása:** ha a figyelmeztetést Próbaidős Admin adta ki, a kitiltás nem megy végbe azonnal. A tag
+addig a 8. lépcső szerinti timeoutot kapja, a kitiltást pedig egy admin hagyja jóvá a biztonsági csatornában
+(részletek: `docs/biztonsagi-vedelem.md`). Admin vagy magasabb szint esetén a kitiltás automatikus.
+
 ## Napló
 
 - figyelmeztetés, figyelmeztetés-törlés, jegyzet, kredit, XP, felfüggesztés-feloldás: saját admin-naplókártya;
-- timeout, kirúgás, kitiltás, feloldások: a Discord-eseményből készülő kártya, végrehajtóként a moderátorral;
+- timeout, kirúgás, kitiltás, feloldások: a Discord-eseményből készülő kártya, végrehajtóként az adminisztrátorral;
 - üzenettörlés: egy összesítő bejegyzés; nyereményjáték: a nyereményjáték-napló;
-- csatornazárolás és lassítás: a csatornamódosítás kártyája, az indokban a moderátor nevével.
+- csatornazárolás és lassítás: a csatornamódosítás kártyája, az indokban az adminisztrátor nevével.
 
-Alapból minden a közös naplócsatornába (`LOG_CHANNEL_ID`) megy; az admin-bejegyzések külön csatornába is
-irányíthatók az `ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással.
+Alapból minden a közös naplócsatornába (`LOG_CHANNEL_ID`) megy, kivéve a be- és kilépéseket: a szerverre való
+be-/kilépés, a hangcsatornák ki-be lépegetése és az ideiglenes szobák megnyitása/bezárása a #be-ki csatornába
+(`MEMBER_LOG_CHANNEL_ID`). Az admin-bejegyzések külön csatornába is irányíthatók az
+`ADMIN_COMMAND_LOG_CHANNEL_ID` beállítással. Ha egy külön csatorna nem elérhető, a bejegyzés a közös
+naplócsatornába kerül.

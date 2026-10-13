@@ -1,495 +1,1990 @@
+// Csapattárs-kereső.
+//
+// Hogyan használják a tagok: bárhol kiadják a `/csapattárs mód:…` parancsot (a mód kötelező), kitöltenek egy űrlapot (hány társ
+// kell, a rangjuk, kiket várnak, mikor, megjegyzés), és a bot kiírja a keresést a mód csatornájába. Menü, lista vagy kitett panel
+// nincs: minden a hirdetés gombjain történik.
+// A hirdetés (lfgCard.js: Components V2 kártya) követi a jelentkezőket (létszámsáv, névsor rangokkal) és azt a hangszobát,
+// ahol a kereső épp ül; a „Csatlakozom / Kilépek / Kezelés” gombok működnek (a lezárás, szerkesztés stb. a Kezelés privát
+// panelén), és ha megvan a csapat, a bot privát (csak a csapattagoknak belépős) hangszobát nyit. Ha a kereső ekkor már egy
+// csapat-szobában ül (ideiglenes „Csapat N” szoba a mód kategóriájában), a csapat oda hívódik, nem nyílik új szoba.
+// A privát nézetek (kezelés, megerősítések) az lfgViews.js-ben vannak.
+//
+// Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, a
+// játékmód rangját (@Premier stb.) mindig elsőként pingeli, mellé a „hasonló rang” tartományból legfeljebb két rangot
+// (a kereső rangját és a hozzá legközelebbit), és a jelentkezőnél figyelmeztet, ha a rangja kívül esik a keresett
+// tartományon.
+//
+// Tárolás: minden hirdetés az `lfg_posts` táblában él (újraindítás-biztos). A tag-lista és a hirdetés részletei
+// (rangtartomány, pingek, időpont, a kereső szobája) a `members_json` oszlopban egy JSON-objektumként vannak (v2 formátum);
+// a régi, egyszerű azonosító-tömb formátumot is érti. A csatornák felülírása az app_state-ben (lfg_config) marad.
 const {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  StringSelectMenuBuilder,
   ChannelType,
   EmbedBuilder,
+  Events,
+  LabelBuilder,
+  MessageFlags,
   ModalBuilder,
+  PermissionFlagsBits,
+  StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
-  MessageFlags,
 } = require('discord.js');
+const { version: discordVersion } = require('discord.js');
+const { initDatabase, getJsonState, isDatabaseUnavailableError, setJsonState } = require('../database');
+const { resolveSuspendedRole } = require('./accountQuarantine');
+const {
+  LfgRankDirectory,
+  computeRange,
+  detectRank,
+  findEntryByKey,
+  findEntryByNumber,
+  isRankInRange,
+} = require('./lfgRanks');
+const {
+  HOUR_MS,
+  MINUTE_MS,
+  buildWhenOptions,
+  resolveWhen,
+} = require('./lfgTime');
+const { MAX_NOTE_LENGTH, sanitizeNote } = require('./lfgText');
+const { FOADMIN_ROLE_IDS, STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
+const {
+  LEGACY_PREFIX,
+  MODES,
+  PREFIX,
+  STATUS,
+  clip,
+  isActive,
+  joinerCount,
+  messageUrlFor,
+  roomUrlFor,
+  stillNeeded,
+} = require('./lfgModes');
+const { buildAdCard } = require('./lfgCard');
+const {
+  MAX_LIST_ENTRIES,
+  buildCloseConfirmView,
+  buildCreatedView,
+  buildJoinConfirmView,
+  buildManageView,
+  plainName,
+} = require('./lfgViews');
+const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
+const { buildRoleRouting } = require('./lfgRouting');
+const { applyRoleMentionLock, parseLockMode, roleEditMode } = require('./lfgRoleLock');
+const { syncAutoModRule } = require('./lfgAutoMod');
 
-const LFG_MODES = {
-  premier: {
-    label: 'Premier',
-    emoji: '<:Premier:1470112246456652088>',
-    channelId: '1112063360679293018',
-    roleId: '1113153371721957397',
-  },
-  versengo: {
-    label: 'Versengő',
-    emoji: '<:CS2:1444731345006755860>',
-    channelId: '1268164921795809352',
-    roleId: '1392158515346280459',
-  },
-  szarnyseged: {
-    label: 'Szárnysegéd',
-    emoji: '<:wingman:1470119816105824352>',
-    channelId: '1268165013596672023',
-    roleId: '1392158592286855301',
-  },
-  faceit: {
-    label: 'Faceit',
-    emoji: '<:faceit:1470112700163035300>',
-    channelId: '1268262074597773372',
-    roleId: '1392158697333194833',
-  },
+const SWEEP_INTERVAL_MS = MINUTE_MS;
+const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
+const ROLE_LOCK_FIRST_RUN_MS = 20 * 1000;
+const ROLE_LOCK_INTERVAL_MS = 30 * MINUTE_MS;
+const MAX_LIFETIME_MS = 18 * HOUR_MS;
+const EXTEND_STEP_MS = HOUR_MS;
+// Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
+// időpont után számítva, legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS-ig); a már használt szoba, amikor mindenki kilépett belőle,
+// ennyi türelmi idő (+ egy takarítási kör) után törlődik, hogy egy gyors újracsatlakozás ne nyissa újra a kérdést.
+const ROOM_UNUSED_MS = 15 * MINUTE_MS;
+const ROOM_UNUSED_SCHEDULED_MAX_MS = 12 * HOUR_MS;
+const ROOM_EMPTY_GRACE_MS = 3 * MINUTE_MS;
+const KEEP_FINISHED_POSTS_MS = 45 * 24 * HOUR_MS;
+const VERIFY_MESSAGE_EVERY_MS = 10 * MINUTE_MS;
+const FACEIT_LOOKUP_TIMEOUT_MS = 2500;
+// Az űrlap megnyitása előtti ellenőrzésre ennyit várunk (az űrlapnak 3 másodpercen belül meg kell nyílnia).
+const PRECHECK_TIMEOUT_MS = 1500;
+// A kereső szobaváltásait ennyi idő után követi a hirdetés (az „➕ létrehozás” csatornán átmenő ugrás ne villogjon).
+const OWNER_ROOM_DEBOUNCE_MS = 3000;
+const CONFIG_CACHE_MS = 30 * 1000;
+const NOTICE_DELETE_MS = 20 * 1000;
+const REJOIN_COOLDOWN_MS = MINUTE_MS;
+const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
+const MAX_BUMPS = 3;
+// Egy keresés a játékmód rangja mellett legfeljebb ennyi (rang szerinti) rangot pingel.
+const MAX_RANK_PINGS = 2;
+const ROOM_ALERT_COOLDOWN_MS = 15 * MINUTE_MS;
+// Egy elakadt hirdetés-frissítést a takarítás (percenként) ennyiszer próbál újra, utána feladja.
+const MAX_EDIT_RETRIES = 5;
+const TIMED_OUT = Symbol('timed-out');
+// A megszűnt menü, lista és kitett panel gombjai és menüi (lásd route()).
+const RETIRED_ACTIONS = new Set(['start', 'hub', 'list', 'lfmode', 'lfcompat', 'mine', 'panel', 'pick']);
+
+const SCOPE_LABELS = {
+  similar: 'Hasonló rangút',
+  any: 'Bármilyet',
+  same: 'Pontosan ugyanolyat',
 };
 
-const PANEL_ID_PREFIX = 'lfg:start:';
-const MODAL_ID_PREFIX = 'lfg:modal:';
-const RANK_SELECT_PREFIX = 'lfg:rankselect:';
-const JOIN_ID_PREFIX = 'lfg:join:';
-const LFG_EXPIRE_MS = 20 * 60 * 1000;
-const LFG_ROLE_FETCH_COOLDOWN_MS = Number.isFinite(Number.parseInt(process.env.LFG_ROLE_FETCH_COOLDOWN_MS ?? '120000', 10))
-  ? Math.max(1000, Number.parseInt(process.env.LFG_ROLE_FETCH_COOLDOWN_MS ?? '120000', 10))
-  : 120000;
-const LFG_CHANNEL_CACHE_TTL_MS = Number.isFinite(Number.parseInt(process.env.LFG_CHANNEL_CACHE_TTL_MS ?? '300000', 10))
-  ? Math.max(5000, Number.parseInt(process.env.LFG_CHANNEL_CACHE_TTL_MS ?? '300000', 10))
-  : 300000;
+// --- Segédek ---
 
-const roleFetchStateByGuild = new Map(); // guildId -> { fetchedAt, pending }
-const channelFetchStateById = new Map(); // channelId -> { channel, fetchedAt, pending }
-
-const RANK_CHOICES = [
-  {
-    label: 'Premier: 1,000-4,999',
-    value: 'premier_1_4',
-    text: 'Premier 1,000-4,999',
-    roleId: '1150393142042960042',
-  },
-  {
-    label: 'Premier: 5,000-9,999',
-    value: 'premier_5_9',
-    text: 'Premier 5,000-9,999',
-    roleId: '1150394065649668128',
-  },
-  {
-    label: 'Premier: 10,000-14,999',
-    value: 'premier_10_14',
-    text: 'Premier 10,000-14,999',
-    roleId: '1150394213494698044',
-  },
-  {
-    label: 'Premier: 15,000-19,999',
-    value: 'premier_15_19',
-    text: 'Premier 15,000-19,999',
-    roleId: '1150394592638795898',
-  },
-  {
-    label: 'Premier: 20,000-24,999',
-    value: 'premier_20_24',
-    text: 'Premier 20,000-24,999',
-    roleId: '1150394663958741122',
-  },
-  {
-    label: 'Premier: 25,000-29,999',
-    value: 'premier_25_29',
-    text: 'Premier 25,000-29,999',
-    roleId: '1150395181187739690',
-  },
-  {
-    label: 'Premier: 30,000-35,000',
-    value: 'premier_30_35',
-    text: 'Premier 30,000-35,000',
-    roleId: '1150394847149170749',
-  },
-];
-
-function buildPanelEmbed() {
-  return new EmbedBuilder()
-    .setTitle('Csapattárs kereső')
-    .setColor(0x22c55e)
-    .setDescription(
-      'Válaszd ki a játékmódot, töltsd ki röviden a részleteket, és a bot a megfelelő csatornába küldi a keresést.',
-    )
-    .addFields(
-      { name: 'Premier', value: 'Gyors keresés Premier módhoz.', inline: true },
-      { name: 'Versengő', value: 'MM / ranked csapattárs keresés.', inline: true },
-      { name: 'Szárnysegéd', value: 'Wingman csapattárs keresés.', inline: true },
-      { name: 'Faceit', value: 'Faceit csapattárs keresés.', inline: true },
-    );
+function ephemeral(content, extra = {}) {
+  return { content, flags: MessageFlags.Ephemeral, ...extra };
 }
 
-function buildPanelButtons() {
-  return [
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`${PANEL_ID_PREFIX}premier`)
-        .setLabel('Premier')
-        .setEmoji('<:Premier:1470112246456652088>')
-        .setStyle(ButtonStyle.Primary),
-      new ButtonBuilder()
-        .setCustomId(`${PANEL_ID_PREFIX}versengo`)
-        .setLabel('Versengő')
-        .setEmoji('<:CS2:1444731345006755860>')
-        .setStyle(ButtonStyle.Primary),
-      new ButtonBuilder()
-        .setCustomId(`${PANEL_ID_PREFIX}szarnyseged`)
-        .setLabel('Szárnysegéd')
-        .setEmoji('<:wingman:1470119816105824352>')
-        .setStyle(ButtonStyle.Primary),
-      new ButtonBuilder()
-        .setCustomId(`${PANEL_ID_PREFIX}faceit`)
-        .setLabel('Faceit')
-        .setEmoji('<:faceit:1470112700163035300>')
-        .setStyle(ButtonStyle.Primary),
-    ),
-  ];
+function logError(scope, error) {
+  console.error(`Csapatkereső: ${scope}: ${error?.message ?? error}`);
 }
 
-function buildModalId(mode, userId, roleId = 'none') {
-  return `${MODAL_ID_PREFIX}${mode}:${userId}:${roleId}:${Date.now().toString(36)}`;
+// Az interakció már nem válaszolható (lejárt a 3 másodperc / a token): ilyenkor nincs mit tenni, és nem is hiba.
+function isStaleInteraction(error) {
+  const code = Number(error?.code ?? error?.rawError?.code ?? 0);
+  if (code === 10062 || code === 40060) return true;
+  const message = String(error?.message ?? '').toLowerCase();
+  return message.includes('unknown interaction') || message.includes('already been acknowledged') || message.includes('invalid webhook token');
 }
 
-function buildModal(modeKey, prefillRank = null) {
-  const mode = LFG_MODES[modeKey];
-  const modal = new ModalBuilder()
-    .setCustomId(buildModalId(modeKey, 'user', 'none'))
-    .setTitle(`Csapattárs keresés – ${mode?.label ?? 'LFG'}`);
-
-  const playersInput = new TextInputBuilder()
-    .setCustomId('lfg_players')
-    .setLabel('Hány játékos kell még? (pl. 2)')
-    .setStyle(TextInputStyle.Short)
-    .setRequired(false);
-
-  const eloInput = new TextInputBuilder()
-    .setCustomId('lfg_rank')
-    .setLabel('ELO / rang (pl. 3000+, MG2)')
-    .setStyle(TextInputStyle.Short)
-    .setRequired(false);
-  if (prefillRank) {
-    eloInput.setValue(prefillRank);
-  }
-
-  const noteInput = new TextInputBuilder()
-    .setCustomId('lfg_note')
-    .setLabel('Megjegyzés (nyelv, időpont, extra)')
-    .setStyle(TextInputStyle.Paragraph)
-    .setRequired(false);
-
-  modal.addComponents(
-    new ActionRowBuilder().addComponents(playersInput),
-    new ActionRowBuilder().addComponents(eloInput),
-    new ActionRowBuilder().addComponents(noteInput),
-  );
-
-  return modal;
+// A Discord a kérés tartalmát utasította el (400 / „Invalid Form Body”), nem jogosultság vagy hiányzó csatorna miatt.
+function isRejectedContent(error) {
+  return error?.status === 400 || error?.code === 50035;
 }
 
-function buildRankSelectRow(modeKey, guild) {
-  const choices = RANK_CHOICES.map((choice, index) => {
-    const role = choice.roleId ? guild?.roles?.cache?.get(choice.roleId) : null;
-    return {
-      choice,
-      index,
-      roleName: role?.name ?? null,
-      position: role?.position ?? -1,
-    };
-  }).sort((a, b) => (b.position - a.position) || (a.index - b.index));
-
-  return new ActionRowBuilder().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId(`${RANK_SELECT_PREFIX}${modeKey}`)
-      .setPlaceholder('Válassz rangot / ELO-t (opcionális)')
-      .addOptions(
-        choices.map(({ choice, roleName }) => {
-          const label = roleName ? `@${roleName}` : choice.label;
-          return {
-            label,
-            value: choice.value,
-          };
-        }),
-      ),
-  );
-}
-
-function buildJoinRow(authorId, disabled = false) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`${JOIN_ID_PREFIX}${authorId}`)
-      .setLabel('Csatlakozom')
-      .setStyle(ButtonStyle.Success)
-      .setDisabled(disabled),
-  );
-}
-
-async function ensureGuildRolesCached(guild) {
-  if (!guild?.id || !guild.roles?.fetch) {
-    return;
-  }
-
-  const now = Date.now();
-  const state = roleFetchStateByGuild.get(guild.id);
-  if (state?.pending) {
-    await state.pending;
-    return;
-  }
-
-  if (state && now - state.fetchedAt < LFG_ROLE_FETCH_COOLDOWN_MS) {
-    return;
-  }
-
-  const pending = guild.roles.fetch()
-    .then(() => {
-      roleFetchStateByGuild.set(guild.id, {
-        fetchedAt: Date.now(),
-        pending: null,
-      });
-    })
-    .catch(() => {
-      roleFetchStateByGuild.set(guild.id, {
-        fetchedAt: Date.now(),
-        pending: null,
-      });
-    });
-
-  roleFetchStateByGuild.set(guild.id, {
-    fetchedAt: state?.fetchedAt ?? 0,
-    pending,
+// Egy feladat eredménye, de legfeljebb `ms` ideig várunk rá (TIMED_OUT, ha lassú). A feladat hibája is TIMED_OUT-ot ad.
+function raceTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(TIMED_OUT), ms);
+    timer.unref?.();
   });
-
-  await pending;
+  return Promise.race([Promise.resolve(promise).catch(() => TIMED_OUT), timeout]).finally(() => clearTimeout(timer));
 }
 
-async function fetchChannelCached(client, channelId) {
-  if (!client || !channelId) {
+function parseState(raw) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw ?? '[]');
+  } catch {
+    parsed = [];
+  }
+  // Régi (v1) formátum: egyszerű azonosító-tömb.
+  if (Array.isArray(parsed)) {
+    return { members: parsed.map((id) => ({ id: String(id) })), meta: {} };
+  }
+  const members = (Array.isArray(parsed?.members) ? parsed.members : [])
+    .filter((member) => member && member.id)
+    .map((member) => ({
+      id: String(member.id),
+      rankKey: member.rankKey ?? null,
+      rankLabel: member.rankLabel ?? null,
+      rankEmoji: member.rankEmoji ?? null,
+      rankIndex: Number.isInteger(member.rankIndex) ? member.rankIndex : null,
+      joinedAt: Number(member.joinedAt) || null,
+      name: member.name ?? null,
+    }));
+  const meta = parsed?.meta && typeof parsed.meta === 'object' ? parsed.meta : {};
+  return { members, meta };
+}
+
+function serializeState(post) {
+  return JSON.stringify({ v: 2, members: post.members, meta: post.meta });
+}
+
+function toPost(row) {
+  if (!row) return null;
+  const { members, meta } = parseState(row.members_json);
+  const ownerId = String(row.owner_id);
+  if (!members.some((member) => member.id === ownerId)) members.unshift({ id: ownerId });
+  return {
+    id: Number(row.id),
+    guildId: String(row.guild_id),
+    channelId: String(row.channel_id),
+    messageId: row.message_id ? String(row.message_id) : null,
+    ownerId,
+    mode: String(row.mode),
+    teamSize: Number(row.team_size),
+    wanted: Number(row.missing),
+    members,
+    meta,
+    rankText: row.rank_text ?? null,
+    whenLabel: row.when_label ?? null,
+    note: row.note ?? null,
+    status: String(row.status),
+    createdAt: Number(row.created_at),
+    expiresAt: Number(row.expires_at),
+    closedAt: row.closed_at != null ? Number(row.closed_at) : null,
+    roomChannelId: row.room_channel_id ? String(row.room_channel_id) : null,
+    roomCreatedAt: row.room_created_at != null ? Number(row.room_created_at) : null,
+    roomDeletedAt: row.room_deleted_at != null ? Number(row.room_deleted_at) : null,
+  };
+}
+
+// Meddig vár a még üresen álló szoba: a létrehozástól számított ROOM_UNUSED_MS; ha a csapat időpontra szerveződött, az
+// időpont utáni ROOM_UNUSED_MS (de legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS a létrehozástól).
+function roomUnusedDeadline(post) {
+  const created = Number(post.roomCreatedAt ?? 0);
+  let deadline = created + ROOM_UNUSED_MS;
+  const startsAt = Number(post.meta?.startsAt ?? 0);
+  if (post.meta?.whenKind === 'at' && startsAt) {
+    deadline = Math.max(deadline, Math.min(startsAt + ROOM_UNUSED_MS, created + ROOM_UNUSED_SCHEDULED_MAX_MS));
+  }
+  return deadline;
+}
+
+// A csapatnak szóló rövid magyarázat a szoba élettartamáról (a kereső saját szobájára nem vonatkozik: azt a bot nem kezeli).
+function roomRuleNote(post) {
+  if (post.meta?.roomShared) return '';
+  const startsAt = Number(post.meta?.startsAt ?? 0);
+  const unused = post.meta?.whenKind === 'at' && startsAt && startsAt > Date.now()
+    ? `Ha a megbeszélt időpont (<t:${Math.floor(startsAt / 1000)}:t>) után 15 percen belül senki nem lép be, a szoba törlődik`
+    : 'Ha 15 percen belül senki nem lép be, a szoba törlődik';
+  return `-# 🔊 ${unused}; ha mindenki kilép belőle, 3 perc múlva törlődik.`;
+}
+
+// A keresés azonosítója a hirdetésre mutató linkkel (ha a hirdetés ki van írva): a tag innen éri el a Kezelés / Kilépek gombot.
+function adRef(post) {
+  const url = messageUrlFor(post);
+  return url ? `[#${post.id}](${url})` : `#${post.id}`;
+}
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(1, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes > 0 ? `${minutes} perc ${seconds} mp` : `${seconds} mp`;
+}
+
+class LfgManager {
+  constructor(client, options = {}) {
+    this.client = client;
+    this.guildId = options.guildId ?? null;
+    this.getDb = options.getDb ?? initDatabase;
+    this.ranks = options.rankDirectory ?? new LfgRankDirectory(client);
+    this.sweepIntervalMs = options.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
+    this.roomDebounceMs = options.roomDebounceMs ?? OWNER_ROOM_DEBOUNCE_MS;
+    this.verifyFaceit = options.verifyFaceit ?? defaultVerifyFaceit;
+    // Az adminisztrátori riasztás csatornája (pl. ha a privát hangszoba nem hozható létre): a hívó adja meg.
+    this.getAlertChannelId = options.getAlertChannelId ?? (() => null);
+    this.lastRoomAlertAt = 0;
+    this.sweepTimer = null;
+    this.sweeping = false;
+    this.postLocks = new Map();
+    this.userLocks = new Map();
+    // A rangok pingelési nyilvántartása közös a kézi ping szűrővel (teammateSearchRouter), így a kettő tud egymásról.
+    this.pingLedger = options.pingLedger ?? rolePingLedger;
+    this.roleLockTimers = [];
+    this.roleLockRunning = false;
+    this.lastVerified = new Map(); // hirdetés-azonosító -> utolsó ellenőrzés
+    this.configCache = new Map();
+    this.listeners = [];
+    // A nyitott keresések keresői (tagazonosító -> hirdetés-azonosító): a hangcsatorna-váltásokat így lehet adatbázis nélkül
+    // szűrni. Minden mentésnél és a takarításkor frissül.
+    this.openOwners = new Map();
+    this.roomRefreshTimers = new Map();
+    // Azok a hirdetések, amelyek frissítését a Discord nem fogadta el (pl. átmeneti hiba): hirdetés-azonosító -> a sikertelen
+    // próbák száma. A takarítás újra megpróbálja, legfeljebb MAX_EDIT_RETRIES alkalommal.
+    this.pendingEdits = new Map();
+  }
+
+  // --- Életciklus ---
+
+  async init() {
+    if (typeof LabelBuilder !== 'function') {
+      console.warn(`Csapatkereső: a discord.js (${discordVersion}) nem támogatja az űrlap-menüket (LabelBuilder), az űrlap nem fog megnyílni. Frissítsd a discord.js-t (^14.26.4).`);
+    }
+    this.registerListeners();
+    await this.pingLedger.ensureLoaded();
+    const guild = this.primaryGuild();
+    if (guild) this.ranks.get(guild).catch(() => {});
+    this.startRoleLock();
+    await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
+    this.sweepTimer = setInterval(() => {
+      this.sweep().catch((error) => logError('takarítás sikertelen', error));
+    }, this.sweepIntervalMs);
+    this.sweepTimer.unref?.();
+    await this.removeLegacyPanel().catch((error) => logError('a régi panel törlése sikertelen', error));
+  }
+
+  stop() {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
+    for (const timer of this.roleLockTimers) {
+      clearTimeout(timer);
+      clearInterval(timer);
+    }
+    this.roleLockTimers = [];
+    for (const timer of this.roomRefreshTimers.values()) clearTimeout(timer);
+    this.roomRefreshTimers.clear();
+    for (const [event, handler] of this.listeners) this.client.off?.(event, handler);
+    this.listeners = [];
+  }
+
+  // --- Rangok útvonala ---
+
+  // Mely rangok tartoznak a csapatkeresőhöz, és melyik csatornában pingelhetők (a játékmód beállított csatornájában).
+  // A kézi ping szűrő (teammateSearchRouter) ebből dolgozik; az összeállítás az lfgRouting.js-ben van.
+  async roleRouting(guild) {
+    const directory = await this.ranks.get(guild, { waitMs: 500 });
+    const config = await this.getConfig(guild.id);
+    return buildRoleRouting(directory, (modeKey) => config.channels?.[modeKey] || MODES[modeKey].channelId);
+  }
+
+  // Ping-zár (lfgRoleLock.js) és AutoMod-szabály (lfgAutoMod.js): a játékmódok és a rangok csak a `/csapattárs` paranccsal
+  // pingelhetők. Puha módban (alapállapot) a rangok pingelhetők maradnak, a próbálkozást az AutoMod blokkolja és figyelmeztet;
+  // zárolt módban nem is említhetők. Induláskor kicsivel később, majd 30 percenként ellenőrzi (az új rangokat és az esetleg
+  // átállított említhetőséget is rendbe teszi).
+  startRoleLock() {
+    if (parseLockMode(process.env.LFG_ROLE_MENTION_LOCK) === 'off' || this.roleLockTimers.length) return;
+    const run = () => this.maintainRoleLock().catch((error) => logError('a ping-zár karbantartása sikertelen', error));
+    const first = setTimeout(run, ROLE_LOCK_FIRST_RUN_MS);
+    const repeat = setInterval(run, ROLE_LOCK_INTERVAL_MS);
+    first.unref?.();
+    repeat.unref?.();
+    this.roleLockTimers.push(first, repeat);
+  }
+
+  async maintainRoleLock() {
+    const mode = parseLockMode(process.env.LFG_ROLE_MENTION_LOCK);
+    const guild = this.primaryGuild();
+    if (mode === 'off' || !guild || this.roleLockRunning) return;
+    this.roleLockRunning = true;
+    try {
+      await guild.roles.fetch().catch(() => null);
+      const routing = await this.roleRouting(guild);
+      // Előbb az AutoMod-szabály (azonnal véd), utána a lassabb, rangonkénti említhetőség-átállítás.
+      const modeNames = [...routing.values()]
+        .filter((entry) => entry.primary)
+        .map((entry) => guild.roles.cache.get(entry.roleId)?.name)
+        .filter(Boolean);
+      const rule = await syncAutoModRule({ guild, roleNames: modeNames, roleIds: [...routing.keys()], mode });
+      if (rule.action === 'failed' || rule.action === 'skipped') console.warn(`Csapatkereső: az AutoMod-szabály nem frissült: ${rule.reason}`);
+      if (rule.dropped) console.warn(`Csapatkereső: az AutoMod-szabályba ${rule.dropped} tétel már nem fért bele.`);
+      const result = await applyRoleMentionLock({ guild, roleIds: [...routing.keys()], mode: roleEditMode(mode) });
+      if (result.failed) console.warn(`Csapatkereső: a ping-zár ${result.failed} rangnál nem sikerült (jogosultság vagy rangsorrend).`);
+      if (result.skippedReason) console.warn(`Csapatkereső: a ping-zár kimaradt: ${result.skippedReason}`);
+    } finally {
+      this.roleLockRunning = false;
+    }
+  }
+
+  registerListeners() {
+    if (typeof this.client.on !== 'function' || this.listeners.length) return;
+    const on = (event, handler) => {
+      this.client.on(event, handler);
+      this.listeners.push([event, handler]);
+    };
+    on(Events.MessageDelete, (message) => this.handleMessageDelete(message).catch((error) => logError('törölt hirdetés kezelése', error)));
+    on(Events.GuildMemberRemove, (member) => this.handleMemberRemove(member).catch((error) => logError('kilépő tag kezelése', error)));
+    on(Events.ChannelDelete, (channel) => this.handleChannelDelete(channel).catch((error) => logError('törölt hangszoba kezelése', error)));
+    on(Events.VoiceStateUpdate, (oldState, newState) => {
+      try {
+        this.handleVoiceStateUpdate(oldState, newState);
+      } catch (error) {
+        logError('hangcsatorna-váltás kezelése', error);
+      }
+    });
+  }
+
+  primaryGuild() {
+    return this.client.guilds.cache.get(this.guildId ?? '') ?? this.client.guilds.cache.first?.() ?? null;
+  }
+
+  // --- Beállítások (a keresések csatornái, a privát hangszobák kategóriája) ---
+
+  // Az alapértelmezett csatornákat (lfgModes.js) az app_state `lfg_config:<szerver>` kulcsa felülírhatja.
+  async getConfig(guildId) {
+    const cached = this.configCache.get(guildId);
+    if (cached && Date.now() - cached.at < CONFIG_CACHE_MS) return cached.value;
+    const stored = await getJsonState(`lfg_config:${guildId}`).catch(() => null);
+    const value = {
+      channels: { ...(stored?.channels ?? {}) },
+      voiceCategoryId: stored?.voiceCategoryId ?? null,
+    };
+    this.configCache.set(guildId, { value, at: Date.now() });
+    return value;
+  }
+
+  async channelIdFor(guildId, modeKey) {
+    const config = await this.getConfig(guildId);
+    return config.channels?.[modeKey] || MODES[modeKey].channelId;
+  }
+
+  // --- Adatbázis ---
+
+  async getPost(postId) {
+    if (!Number.isInteger(postId)) return null;
+    const db = await this.getDb();
+    return toPost(await db.get('SELECT * FROM lfg_posts WHERE id = ?', postId));
+  }
+
+  // Csak az adott szerver hirdetését adja vissza (a gombok azonosítója szerverfüggetlen).
+  async getPostIn(guildId, postId) {
+    const post = await this.getPost(postId);
+    return post && (!guildId || post.guildId === String(guildId)) ? post : null;
+  }
+
+  async savePost(post) {
+    const db = await this.getDb();
+    await db.run(
+      `UPDATE lfg_posts
+       SET message_id = ?, missing = ?, members_json = ?, rank_text = ?, rank_role_id = ?, when_label = ?,
+           note = ?, status = ?, expires_at = ?, closed_at = ?,
+           room_channel_id = ?, room_created_at = ?, room_deleted_at = ?
+       WHERE id = ?`,
+      post.messageId,
+      post.wanted,
+      serializeState(post),
+      post.rankText,
+      post.meta?.ownerRankRoleId ?? null,
+      post.whenLabel,
+      post.note,
+      post.status,
+      post.expiresAt,
+      post.closedAt,
+      post.roomChannelId,
+      post.roomCreatedAt,
+      post.roomDeletedAt,
+      post.id,
+    );
+    this.indexPost(post);
+  }
+
+  // A nyitott keresések keresőinek nyilvántartása (a hangcsatorna-váltások szűrésére).
+  indexPost(post) {
+    if (post.status === STATUS.OPEN) this.openOwners.set(post.ownerId, post.id);
+    else if (this.openOwners.get(post.ownerId) === post.id) this.openOwners.delete(post.ownerId);
+  }
+
+  async listPosts(guildId, { statuses = [STATUS.OPEN], mode = null, limit = MAX_LIST_ENTRIES } = {}) {
+    const db = await this.getDb();
+    const placeholders = statuses.map(() => '?').join(', ');
+    const params = [guildId, ...statuses];
+    let modeClause = '';
+    if (mode) {
+      modeClause = ' AND mode = ?';
+      params.push(mode);
+    }
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || MAX_LIST_ENTRIES));
+    const rows = await db.all(
+      `SELECT * FROM lfg_posts WHERE guild_id = ? AND status IN (${placeholders})${modeClause}
+       ORDER BY created_at DESC LIMIT ${safeLimit}`,
+      ...params,
+    );
+    return rows.map(toPost);
+  }
+
+  async activePostsOf(guildId, userId) {
+    const posts = await this.listPosts(guildId, { statuses: [STATUS.OPEN], limit: 100 });
+    return posts.filter((post) => post.members.some((member) => member.id === userId));
+  }
+
+  async withLock(map, key, task) {
+    const previous = map.get(key) ?? Promise.resolve();
+    const run = previous.catch(() => {}).then(task);
+    const tail = run.catch(() => {});
+    map.set(key, tail);
+    try {
+      return await run;
+    } finally {
+      if (map.get(key) === tail) map.delete(key);
+    }
+  }
+
+  withPostLock(postId, task) {
+    return this.withLock(this.postLocks, postId, task);
+  }
+
+  withUserLock(userId, task) {
+    return this.withLock(this.userLocks, userId, task);
+  }
+
+  // --- Megjelenítés ---
+
+  buildPostPayload(post, options) {
+    return buildAdCard(post, options);
+  }
+
+  // --- A megszűnt panel ---
+
+  // Kitett panel már nincs: ha egy korábbi verzió kitett egyet (az állapot a `lfg_panel:<szerver>` kulcson van), induláskor
+  // törli az üzenetet, és az állapotot üresre állítja, így a törlés egyszer fut le. A gombjai már nem működnének.
+  async removeLegacyPanel() {
+    const guild = this.primaryGuild();
+    if (!guild) return { status: 'missing_guild' };
+    const stateKey = `lfg_panel:${guild.id}`;
+    const state = await getJsonState(stateKey).catch(() => null);
+    if (!state?.messageId || !state.channelId) return { status: 'no_panel' };
+
+    const channel = guild.channels.cache.get(state.channelId) ?? await guild.channels.fetch(state.channelId).catch(() => null);
+    if (channel?.messages) {
+      const deleted = await channel.messages.delete(state.messageId).then(() => true).catch((error) => Number(error?.code) === 10008);
+      if (!deleted) return { status: 'unreachable' };
+    }
+    await setJsonState(stateKey, { channelId: null, messageId: null, removedAt: Date.now() });
+    return { status: 'removed' };
+  }
+
+  // --- Interakciók ---
+
+  isLfgInteraction(interaction) {
+    const customId = interaction?.customId;
+    return typeof customId === 'string' && (customId.startsWith(PREFIX) || customId.startsWith(LEGACY_PREFIX));
+  }
+
+  // Minden kattintás és űrlap ide fut be. Garantált, hogy a tag választ kap: váratlan hiba esetén is érthető üzenetet.
+  async handleInteraction(interaction) {
+    try {
+      await this.route(interaction);
+    } catch (error) {
+      if (isStaleInteraction(error)) return true;
+      logError(`„${interaction.customId ?? 'ismeretlen'}” sikertelen`, error);
+      await this.failSoftly(interaction, error);
+    }
+    return true;
+  }
+
+  async failSoftly(interaction, error) {
+    const content = isDatabaseUnavailableError(error)
+      ? 'Az adatbázis most nem érhető el. Próbáld újra egy perc múlva.'
+      : 'Valami félresikerült, a kérésedet nem tudtam teljesíteni. Próbáld újra, és ha ismétlődik, jelezd az adminisztrátoroknak.';
+    try {
+      if (interaction.__lfgAck === 'reply') await interaction.editReply({ content, embeds: [], components: [] });
+      else if (interaction.deferred || interaction.replied) await interaction.followUp(ephemeral(content));
+      else await interaction.reply(ephemeral(content));
+    } catch (inner) {
+      if (!isStaleInteraction(inner)) logError('a hibaüzenet küldése sikertelen', inner);
+    }
+  }
+
+  async route(interaction) {
+    const { customId } = interaction;
+    if (!customId.startsWith(PREFIX)) {
+      // A régi rendszer kitett panelje: a gombok már nem működnek.
+      await interaction.reply(ephemeral('Ez a gomb elavult. Használd a `/csapattárs` parancsot.'));
+      return;
+    }
+
+    const [action, arg] = customId.slice(PREFIX.length).split(':');
+    const postId = Number(arg);
+
+    if (interaction.isModalSubmit?.()) {
+      if (action === 'form') await this.submitForm(interaction, arg);
+      else if (action === 'editform') await this.submitEdit(interaction, postId);
+      return;
+    }
+
+    // A megszűnt menü, lista és panel régi üzenetein még lehetnek gombok: azok érthető választ kapnak.
+    if (RETIRED_ACTIONS.has(action)) {
+      await interaction.reply(ephemeral('Ez a gomb már nem használható. Új kereséshez írd be: `/csapattárs`, és válaszd ki a játékmódot.'));
+      return;
+    }
+
+    if (action === 'kick' && interaction.isStringSelectMenu?.()) {
+      await this.kick(interaction, postId, String(interaction.values?.[0] ?? ''));
+      return;
+    }
+
+    switch (action) {
+      case 'cancel': await this.cancelJoin(interaction); break;
+      case 'join': await this.join(interaction, postId); break;
+      case 'joinok': await this.join(interaction, postId, { force: true }); break;
+      case 'leave': await this.leave(interaction, postId); break;
+      case 'close': await this.close(interaction, postId); break;
+      case 'closeok': await this.close(interaction, postId, { confirmed: true }); break;
+      case 'manage': await this.manage(interaction, postId); break;
+      case 'edit': await this.openEdit(interaction, postId); break;
+      case 'room': await this.openRoom(interaction, postId); break;
+      case 'extend': await this.extend(interaction, postId); break;
+      case 'bump': await this.bump(interaction, postId); break;
+      default: await interaction.reply(ephemeral('Ismeretlen művelet.')); break;
+    }
+  }
+
+  // Igaz, ha a gombot egy privát (ephemeral) üzeneten nyomták meg (kezelőpanel, megerősítés): ilyenkor a nézet ennek az
+  // üzenetnek a helyén cserélődik, nem keletkezik új üzenet.
+  isOnPrivateMessage(interaction) {
+    const fromMessage = interaction.isMessageComponent?.() === true || interaction.isFromMessage?.() === true;
+    return fromMessage && interaction.message?.flags?.has?.(MessageFlags.Ephemeral) === true;
+  }
+
+  // Az interakció nyugtázása. Hibánál (lejárt a 3 másodperc) kivétel: a műveletet ilyenkor nem hajtjuk végre, hogy a tag ne
+  // egy „nem sikerült” jelzés mögött kapjon mégis jelentkezést vagy lezárást.
+  async ackUpdate(interaction) {
+    await interaction.deferUpdate();
+    interaction.__lfgAck = 'update';
+  }
+
+  async ackReply(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    interaction.__lfgAck = 'reply';
+  }
+
+  // Privát nézet megnyitása: privát üzenetről indulva annak a cseréje, egyébként (űrlap, nyilvános hirdetés) új privát üzenet.
+  async openPrivateView(interaction) {
+    if (this.isOnPrivateMessage(interaction)) await this.ackUpdate(interaction);
+    else await this.ackReply(interaction);
+  }
+
+  // A nézet kiküldése a nyugtázás módja szerint: új privát üzenet (deferReply), a privát üzenet cseréje a helyén (deferUpdate
+  // privát üzeneten), vagy új privát üzenet a nyilvános hirdetésen történt kattintás után. A nyilvános hirdetést soha nem cseréli.
+  async present(interaction, payload, { post = null } = {}) {
+    const body = { content: '', embeds: [], components: [], ...payload };
+    if (interaction.__lfgAck === 'reply') {
+      await interaction.editReply(body);
+      return;
+    }
+    if (interaction.__lfgAck === 'update' && this.isOnPrivateMessage(interaction) && interaction.message?.id !== post?.messageId) {
+      await interaction.editReply(body);
+      return;
+    }
+    const fresh = { ...body, flags: MessageFlags.Ephemeral };
+    if (!fresh.content) delete fresh.content;
+    if (interaction.deferred || interaction.replied) await interaction.followUp(fresh);
+    else await interaction.reply(fresh);
+  }
+
+  async memberOf(interaction) {
+    if (interaction.member?.roles?.cache) return interaction.member;
+    return interaction.guild?.members?.fetch?.(interaction.user.id).catch(() => null) ?? null;
+  }
+
+  async checkEligibility(member, guild) {
+    if (!member) return 'Nem találom a tagságodat, próbáld újra.';
+    const timeoutUntil = Number(member.communicationDisabledUntilTimestamp ?? 0);
+    if (timeoutUntil > Date.now()) return 'Timeout alatt nem használhatod a csapatkeresőt.';
+    const suspended = await resolveSuspendedRole(guild).catch(() => null);
+    if (suspended && member.roles?.cache?.has(suspended.id)) {
+      return 'A fiókod felfüggesztett állapotban van, ezért a csapatkereső most nem használható. Nyiss ticketet, ha ez tévedés.';
+    }
     return null;
   }
 
-  const now = Date.now();
-  const cached = client.channels?.cache?.get(channelId) ?? null;
-  if (cached) {
-    channelFetchStateById.set(channelId, {
-      channel: cached,
-      fetchedAt: now,
-      pending: null,
+  // --- Új keresés ---
+
+  // Új keresés korlátai: várakozás az előző létrehozása után, jelentkezővel rendelkező aktív keresés, másik keresésre való
+  // jelentkezés. Visszaad: { error } vagy { replace } (a jelentkező nélküli régi keresés, amelyet az új lecserél).
+  async searchLimitFor(guildId, userId) {
+    const db = await this.getDb();
+    const [recent, active] = await Promise.all([
+      db.get('SELECT MAX(created_at) AS last_created FROM lfg_posts WHERE guild_id = ? AND owner_id = ?', guildId, userId),
+      this.activePostsOf(guildId, userId),
+    ]);
+    const now = Date.now();
+    const lastCreated = Number(recent?.last_created ?? 0);
+    if (lastCreated && now - lastCreated < NEW_SEARCH_COOLDOWN_MS) {
+      return { error: `Új keresést ${formatDuration(NEW_SEARCH_COOLDOWN_MS - (now - lastCreated))} múlva indíthatsz. (Ez védi a csatornát a spamtől.)` };
+    }
+    const own = active.find((post) => post.ownerId === userId) ?? null;
+    if (own && joinerCount(own) > 0) {
+      return { error: `Már van egy aktív keresésed jelentkezőkkel (${adRef(own)}). Előbb zárd le a hirdetés **Kezelés** gombjával.` };
+    }
+    const joinedElsewhere = active.find((post) => post.ownerId !== userId);
+    if (joinedElsewhere) {
+      return { error: `Már jelentkeztél egy keresésre (${adRef(joinedElsewhere)}). Lépj ki belőle a hirdetés **Kilépek** gombjával, mielőtt újat indítasz.` };
+    }
+    return { replace: own };
+  }
+
+  async startSearch(interaction, modeKey) {
+    const mode = MODES[modeKey];
+    const guild = interaction.guild;
+    if (!mode || !guild) {
+      await interaction.reply(ephemeral(mode ? 'Ezt csak a szerveren használhatod.' : 'Ismeretlen játékmód.'));
+      return;
+    }
+
+    const member = await this.memberOf(interaction);
+    const blocked = await this.checkEligibility(member, guild);
+    if (blocked) {
+      await interaction.reply(ephemeral(blocked));
+      return;
+    }
+
+    // A korlátokat az űrlap beküldésekor is ellenőrizzük; itt csak azért, hogy a tag ne töltsön ki feleslegesen űrlapot. Az
+    // űrlapnak 3 másodpercen belül meg kell nyílnia, ezért lassú adatbázisnál nem várunk az ellenőrzésre.
+    const [limit, directory] = await Promise.all([
+      raceTimeout(this.searchLimitFor(guild.id, interaction.user.id), PRECHECK_TIMEOUT_MS),
+      this.ranks.get(guild),
+    ]);
+    if (limit !== TIMED_OUT && limit.error) {
+      await interaction.reply(ephemeral(limit.error));
+      return;
+    }
+    await this.showModalSafely(interaction, () => this.buildModal(modeKey, member, directory));
+  }
+
+  // Az űrlap megnyitása: ha a Discord elutasítja (pl. érvénytelen űrlap-tartalom), a felhasználó érthető üzenetet kap, a
+  // hiba pedig a naplóba kerül (az interakció ilyenkor még megválaszolatlan, így a válasz elmehet).
+  async showModalSafely(interaction, buildModal) {
+    try {
+      await interaction.showModal(buildModal());
+    } catch (error) {
+      if (isStaleInteraction(error)) return;
+      logError('az űrlap megnyitása sikertelen', error);
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply(ephemeral('Az űrlapot most nem sikerült megnyitni. Próbáld meg újra, és ha így is hibás, jelezd az adminisztrátoroknak.')).catch(() => {});
+      }
+    }
+  }
+
+  buildModal(modeKey, member, directory) {
+    const mode = MODES[modeKey];
+    const ladder = directory.modes[modeKey].ladder.slice(0, 25);
+    const detected = member ? detectRank(member, ladder) : null;
+
+    const modal = new ModalBuilder()
+      .setCustomId(`${PREFIX}form:${modeKey}`)
+      .setTitle(`Csapatkeresés · ${mode.label}`);
+
+    const maxWanted = mode.teamSize - 1;
+    if (maxWanted > 1) {
+      modal.addLabelComponents(new LabelBuilder()
+        .setLabel('Hány társat keresel?')
+        .setDescription('Rajtad kívül hány játékos hiányzik a csapatból.')
+        .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+          .setCustomId('wanted')
+          .setPlaceholder('Válassz')
+          .setRequired(true)
+          .addOptions(Array.from({ length: maxWanted }, (_, index) => ({
+            label: `${index + 1} játékos`,
+            value: String(index + 1),
+            ...(index + 1 === maxWanted ? { description: 'Egyedül kezdenél.' } : {}),
+          })))));
+    }
+
+    modal.addLabelComponents(new LabelBuilder()
+      .setLabel(modeKey === 'premier' ? 'A te CS Ratinged' : 'A te rangod')
+      .setDescription(detected
+        ? 'A rangjaid alapján előre kitöltve, átírhatod.'
+        : 'Nincs rangod beállítva ehhez a módhoz: válassz, vagy hagyd üresen.')
+      .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+        .setCustomId('rank')
+        .setPlaceholder('Nem adom meg')
+        .setMinValues(0)
+        .setRequired(false)
+        .addOptions(ladder.map((entry) => ({
+          label: clip(entry.label, 100),
+          value: entry.key,
+          default: detected?.key === entry.key,
+          ...(entry.emojiObject ? { emoji: entry.emojiObject } : {}),
+        })))));
+
+    const similar = detected ? computeRange(modeKey, ladder, detected.index, 'similar') : null;
+    modal.addLabelComponents(new LabelBuilder()
+      .setLabel('Milyen rangú társat keresel?')
+      .setDescription('Ez alapján értesítjük a megfelelő rangú tagokat.')
+      .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+        .setCustomId('scope')
+        .setPlaceholder('Válassz')
+        .setRequired(true)
+        .addOptions([
+          {
+            label: SCOPE_LABELS.similar,
+            value: 'similar',
+            description: clip(similar && !similar.isEverything ? similar.label : 'Add meg a rangod a pontos tartományhoz.', 100),
+            default: Boolean(detected),
+          },
+          {
+            label: SCOPE_LABELS.same,
+            value: 'same',
+            description: clip(detected ? detected.label : 'Add meg a rangod.', 100),
+          },
+          {
+            label: SCOPE_LABELS.any,
+            value: 'any',
+            description: 'Nincs rangkorlát, a mód összes tagját értesítjük.',
+            default: !detected,
+          },
+        ])));
+
+    modal.addLabelComponents(new LabelBuilder()
+      .setLabel('Mikor játszanátok?')
+      .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+        .setCustomId('when')
+        .setPlaceholder('Válassz')
+        .setRequired(true)
+        .addOptions(buildWhenOptions(Date.now()).map((option, index) => ({
+          label: option.label,
+          value: option.value,
+          description: option.description,
+          default: index === 0,
+        })))));
+
+    modal.addLabelComponents(new LabelBuilder()
+      .setLabel('Megjegyzés')
+      .setDescription('Nem kötelező. Pl. mikrofon, nyelv, hangulat. Linket nem tehetsz bele.')
+      .setTextInputComponent(new TextInputBuilder()
+        .setCustomId('note')
+        .setStyle(TextInputStyle.Paragraph)
+        .setRequired(false)
+        .setMaxLength(MAX_NOTE_LENGTH)));
+    return modal;
+  }
+
+  readSelect(interaction, id) {
+    try {
+      return interaction.fields.getStringSelectValues(id) ?? [];
+    } catch {
+      return [];
+    }
+  }
+
+  async resolveVerifiedFaceit(userId) {
+    try {
+      return await Promise.race([
+        this.verifyFaceit(userId),
+        new Promise((resolve) => {
+          const timer = setTimeout(() => resolve(null), FACEIT_LOOKUP_TIMEOUT_MS);
+          timer.unref?.();
+        }),
+      ]);
+    } catch {
+      return null;
+    }
+  }
+
+  async submitForm(interaction, modeKey) {
+    const mode = MODES[modeKey];
+    const guild = interaction.guild;
+    if (!mode || !guild) {
+      await interaction.reply(ephemeral('Ismeretlen játékmód.'));
+      return;
+    }
+    // Az űrlap a parancsból nyílt, ezért az eredmény új privát válasz.
+    await this.openPrivateView(interaction);
+
+    const member = await this.memberOf(interaction);
+    const blocked = await this.checkEligibility(member, guild);
+    if (blocked) {
+      await this.present(interaction, { content: blocked });
+      return;
+    }
+
+    const noteResult = sanitizeNote(interaction.fields.getTextInputValue('note'));
+    if (!noteResult.ok) {
+      await this.present(interaction, { content: 'A megjegyzésben nem lehet link vagy meghívó. Kérlek írd át, és indítsd újra a keresést.' });
+      return;
+    }
+
+    const directory = await this.ranks.get(guild);
+    const modeData = directory.modes[modeKey];
+    const ladder = modeData.ladder;
+
+    const wantedRaw = mode.teamSize - 1 > 1 ? Number(this.readSelect(interaction, 'wanted')[0]) : 1;
+    const wanted = Number.isInteger(wantedRaw) ? Math.max(1, Math.min(mode.teamSize - 1, wantedRaw)) : 1;
+    const scopeChoice = this.readSelect(interaction, 'scope')[0] ?? 'similar';
+    const when = resolveWhen(this.readSelect(interaction, 'when')[0] ?? 'now', Date.now());
+
+    const rankEntry = findEntryByKey(ladder, this.readSelect(interaction, 'rank')[0]);
+    let verified = null;
+    if (modeKey === 'faceit') {
+      // A mentett Steam-fiók alapján kapott Faceit-szint csak tájékoztató adat: a Steam-összekötés önbevallás (nincs
+      // tulajdonjog-igazolás), ezért „nem igazolt” jelzéssel kerül a hirdetésre, és nem írja felül a megadott rangot.
+      verified = await this.resolveVerifiedFaceit(interaction.user.id);
+      if (verified && !findEntryByNumber(ladder, verified.level)) verified = null;
+    }
+
+    const range = computeRange(modeKey, ladder, rankEntry?.index ?? null, scopeChoice);
+
+    const channel = await this.resolveModeChannel(guild, modeKey);
+    if (!channel) {
+      await this.present(interaction, { content: 'Nem található a keresések csatornája. Kérlek jelezd az adminisztrátoroknak.' });
+      return;
+    }
+    const memberPermissions = member ? channel.permissionsFor?.(member) : null;
+    if (memberPermissions && !memberPermissions.has(PermissionFlagsBits.ViewChannel)) {
+      await this.present(interaction, { content: `Nem látod a(z) <#${channel.id}> csatornát, ezért nem írhatsz oda keresést.` });
+      return;
+    }
+    const botMember = guild.members.me;
+    const botPermissions = channel.permissionsFor?.(botMember);
+    if (botPermissions && !botPermissions.has([
+      PermissionFlagsBits.ViewChannel,
+      PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.EmbedLinks,
+    ])) {
+      logError('a bot nem írhat a csatornába', new Error(`#${channel.id}`));
+      await this.present(interaction, { content: 'A bot most nem tud írni a keresések csatornájába. Kérlek jelezd az adminisztrátoroknak.' });
+      return;
+    }
+
+    const meta = {
+      scope: range.scope,
+      range: {
+        scope: range.scope,
+        isEverything: range.isEverything,
+        keys: range.keys,
+        roleIds: range.roleIds,
+        label: range.label,
+        firstEmoji: range.firstEmoji,
+        lastEmoji: range.lastEmoji,
+      },
+      startsAt: when.startsAt,
+      whenKind: when.kind,
+      verified: verified ? { kind: 'faceit', level: verified.level, elo: verified.elo } : null,
+      ownerAvatar: interaction.user.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null,
+      ownerRankRoleId: rankEntry?.roleIds?.[0] ?? null,
+      ownerName: clip(member?.displayName ?? interaction.user.globalName ?? interaction.user.username, 80),
+      ownerRoomId: this.currentOwnerRoomId(guild, interaction.user.id, channel),
+      ui: 'v2',
+    };
+
+    // A létrehozás egyetlen zárolt lépés: két egyidejű beküldés (dupla kattintás) nem hozhat létre két hirdetést.
+    const outcome = await this.withUserLock(interaction.user.id, () => this.createPost({
+      guild, channel, interaction, mode, modeKey, modeData, range, rankEntry, wanted, when, noteText: noteResult.text, meta,
+    }));
+    if (outcome.error) {
+      await this.present(interaction, { content: outcome.error });
+      return;
+    }
+
+    const notes = [];
+    if (!rankEntry) {
+      notes.push(`💡 Add meg a rangodat ${this.rankSetupHint()}: így a bot a hozzád hasonló rangúaknak tud szólni, és az űrlap is előre kitöltődik.`);
+    }
+    if (outcome.post.meta.ownerRoomId) {
+      notes.push(`🔊 A hirdetésen látszik, hol találnak meg: <#${outcome.post.meta.ownerRoomId}>. Ha másik szobába lépsz, frissül.`);
+    } else {
+      notes.push('💡 Ha belépsz egy hangszobába, a hirdetésen megjelenik, hol találnak meg.');
+    }
+    await this.present(interaction, buildCreatedView({
+      post: outcome.post,
+      pings: outcome.pings,
+      replaced: outcome.replaced,
+      notes,
+      formatWait: formatDuration,
+    }), { post: outcome.post });
+  }
+
+  // A keresés létrehozása (a felhasználó zárolásában fut). Visszaad: { post, pings, replaced } vagy { error }.
+  async createPost({ guild, channel, interaction, mode, modeKey, modeData, range, rankEntry, wanted, when, noteText, meta }) {
+    const limit = await this.searchLimitFor(guild.id, interaction.user.id);
+    if (limit.error) return { error: limit.error };
+
+    const db = await this.getDb();
+    const now = Date.now();
+    const insert = await db.run(
+      `INSERT INTO lfg_posts
+         (guild_id, channel_id, owner_id, mode, team_size, missing, members_json, rank_text, rank_role_id,
+          when_label, note, status, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      guild.id,
+      channel.id,
+      interaction.user.id,
+      modeKey,
+      mode.teamSize,
+      wanted,
+      JSON.stringify({
+        v: 2,
+        members: [{
+          id: interaction.user.id,
+          name: meta.ownerName,
+          ...(rankEntry ? { rankKey: rankEntry.key, rankLabel: rankEntry.label, rankEmoji: rankEntry.emoji ?? null, rankIndex: rankEntry.index } : {}),
+          joinedAt: now,
+        }],
+        meta,
+      }),
+      rankEntry?.label ?? null,
+      rankEntry?.roleIds?.[0] ?? null,
+      when.label,
+      noteText,
+      STATUS.OPEN,
+      now,
+      Math.min(when.expiresAt, now + MAX_LIFETIME_MS),
+    );
+    const post = await this.getPost(Number(insert?.lastID));
+    if (!post) return { error: 'A keresést nem sikerült elmenteni. Próbáld meg újra kicsit később.' };
+
+    const pings = this.computePings(guild, modeData, range, rankEntry?.key ?? null);
+    post.meta.pinged = pings.allowed;
+    // A kártyában említett tagok (kereső, jelentkezők) nem kapnak pinget: csak a megadott rangok.
+    const allowedMentions = { parse: [], roles: pings.allowed };
+    let message = null;
+    try {
+      try {
+        message = await channel.send({ ...this.buildPostPayload(post), allowedMentions });
+      } catch (error) {
+        // Ha a Discord magát az új kártyát utasítja el (pl. a kereső avatarjának címe miatt), a hirdetés avatar nélkül még
+        // kiírható; a többi hibánál (jogosultság, hiányzó csatorna) ez sem segítene.
+        if (!isRejectedContent(error)) throw error;
+        logError(`a kártya kinézetét a Discord elutasította (#${post.id}), tartalék: avatar nélküli kártya`, error);
+        message = await channel.send({ ...this.buildPostPayload(post, { withAvatar: false }), allowedMentions });
+      }
+      post.messageId = message.id;
+      await this.savePost(post);
+    } catch (error) {
+      logError('a hirdetés kiírása sikertelen', error);
+      // A ki nem írt (vagy el nem mentett) keresés nem marad meg: adatbázis-sor nélküli hirdetés gombjai nem működnének, és az
+      // új keresés várakozási ideje sem mehet el rá.
+      await message?.delete?.().catch(() => {});
+      await db.run('DELETE FROM lfg_posts WHERE id = ?', post.id).catch(() => {});
+      return { error: 'A hirdetést nem sikerült kiírni. Jelezd az adminisztrátoroknak.' };
+    }
+    if (pings.allowed.length) this.pingLedger.markPinged(pings.allowed);
+
+    // A régi (jelentkező nélküli) keresés csak az új sikeres kiírása után cserélődik le, így hiba esetén nem vész el.
+    if (limit.replace) await this.finish(limit.replace.id, STATUS.REPLACED, { reason: 'replaced' }).catch(() => {});
+    return { post, pings, replaced: limit.replace };
+  }
+
+  // Hol állítható be a rang: a rangválasztó csatornája, ha ismert.
+  rankSetupHint() {
+    const channelId = this.client.selfRoles?.channelId;
+    return channelId ? `a <#${channelId}> csatornán, a „Rangjaim beállítása” gombbal` : 'a rangválasztónál';
+  }
+
+  // Kiket értesítünk: elsőként mindig a játékmód rangját (@Premier, @Versengő stb.), mellé – ha a keresés rang szerinti
+  // (hasonló / ugyanaz a rang) – legfeljebb MAX_RANK_PINGS rangot: a kereső rangját és a keresett tartományból a hozzá
+  // legközelebbit (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját nem ismerjük, csak a
+  // játékmód rangja kap értesítést. A rangokra egy időszakon belül csak egyszer pingelünk (a várakozó vagy nem említhető
+  // rang helyett a következő legközelebbi jön), így több egyidejű keresés sem spamel; a játékmód rangja mindig kap pinget.
+  computePings(guild, modeData, range, ownerRankKey) {
+    const mode = this.evaluateRoles(guild, [modeData?.modeRoleId].filter(Boolean), Infinity, { ignoreCooldown: true });
+
+    const ladder = modeData?.ladder ?? [];
+    const ownerPosition = ladder.findIndex((entry) => entry.key === ownerRankKey);
+    const rankScoped = range && range.scope !== 'any' && !range.isEverything;
+    if (!rankScoped || ownerPosition < 0) return mode;
+
+    const inRange = new Set(range.keys ?? []);
+    const roleIds = ladder
+      .map((entry, position) => ({ entry, position }))
+      .filter(({ entry }) => inRange.has(entry.key))
+      .sort((a, b) => Math.abs(a.position - ownerPosition) - Math.abs(b.position - ownerPosition) || b.position - a.position)
+      .flatMap(({ entry }) => entry.roleIds)
+      .filter((roleId) => !mode.allowed.includes(roleId));
+    const ranks = this.evaluateRoles(guild, [...new Set(roleIds)], MAX_RANK_PINGS);
+    return { allowed: [...mode.allowed, ...ranks.allowed], suppressed: [...mode.suppressed, ...ranks.suppressed] };
+  }
+
+  evaluateRoles(guild, roleIds, limit = Infinity, { ignoreCooldown = false } = {}) {
+    const botPermissions = guild.members?.me?.permissions;
+    const allowed = [];
+    const suppressed = [];
+    for (const roleId of roleIds) {
+      if (allowed.length >= limit) break;
+      const role = guild.roles.cache.get(roleId);
+      if (!role) continue;
+      if (!(role.mentionable || botPermissions?.has?.(PermissionFlagsBits.MentionEveryone))) {
+        suppressed.push({ roleId, reason: 'unpingable' });
+        continue;
+      }
+      const remaining = ignoreCooldown ? 0 : this.pingLedger.roleCooldownRemaining(roleId);
+      if (remaining > 0) {
+        suppressed.push({ roleId, reason: 'cooldown', remaining });
+        continue;
+      }
+      allowed.push(roleId);
+    }
+    return { allowed, suppressed };
+  }
+
+  async resolveModeChannel(guild, modeKey) {
+    const channelId = await this.channelIdFor(guild.id, modeKey);
+    const channel = guild.channels.cache.get(channelId)
+      ?? await guild.channels.fetch(channelId).catch(() => null)
+      ?? await this.client.channels.fetch(channelId).catch(() => null);
+    if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) return null;
+    return channel;
+  }
+
+  // --- Jelentkezés / kilépés ---
+
+  async join(interaction, postId, { force = false } = {}) {
+    await this.ackUpdate(interaction);
+    const guild = interaction.guild;
+    const user = interaction.user;
+
+    const outcome = await this.withUserLock(user.id, () => this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post) return { error: 'Ez a keresés már nem elérhető.' };
+      if (post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+      if (Date.now() >= post.expiresAt) {
+        await this.finishLocked(post, STATUS.EXPIRED, { reason: 'expired' });
+        return { error: 'Ez a keresés lejárt.', post };
+      }
+      if (post.ownerId === user.id) return { error: 'Te vagy a kereső.', post };
+      if (post.members.some((member) => member.id === user.id)) return { error: 'Már jelentkeztél erre a keresésre.', post };
+      if (post.meta.removed?.includes(user.id)) return { error: 'A kereső eltávolított ebből a keresésből.', post };
+      const leftAgo = Date.now() - Number(post.meta.leftAt?.[user.id] ?? 0);
+      if (leftAgo < REJOIN_COOLDOWN_MS) {
+        return { error: `Nemrég léptél ki ebből a keresésből, ${formatDuration(REJOIN_COOLDOWN_MS - leftAgo)} múlva jelentkezhetsz újra.`, post };
+      }
+
+      const member = await this.memberOf(interaction);
+      const blocked = await this.checkEligibility(member, guild);
+      if (blocked) return { error: blocked, post };
+
+      const active = await this.activePostsOf(guild.id, user.id);
+      const other = active.find((item) => item.id !== post.id);
+      if (other) {
+        return {
+          error: other.ownerId === user.id
+            ? `Van egy saját aktív keresésed (${adRef(other)}). Előbb zárd le a hirdetés **Kezelés** gombjával, mielőtt másikra jelentkezel.`
+            : `Már jelentkeztél egy másik keresésre (${adRef(other)}). Lépj ki belőle a **Kilépek** gombbal, mielőtt másikra jelentkezel.`,
+          post,
+        };
+      }
+
+      const directory = await this.ranks.get(guild);
+      const ladder = directory.modes[post.mode].ladder;
+      const rank = member ? detectRank(member, ladder) : null;
+      const range = post.meta?.range;
+      if (!force && rank && range && !isRankInRange(range, rank)) {
+        return { confirm: true, post, rank };
+      }
+
+      post.members.push({
+        id: user.id,
+        name: clip(member?.displayName ?? user.globalName ?? user.username, 40),
+        rankKey: rank?.key ?? null,
+        rankLabel: rank?.label ?? null,
+        rankEmoji: rank?.emoji ?? null,
+        rankIndex: rank?.index ?? null,
+        joinedAt: Date.now(),
+      });
+
+      let room = null;
+      const becameFull = joinerCount(post) >= post.wanted;
+      if (becameFull) {
+        post.status = STATUS.FULL;
+        post.closedAt = Date.now();
+        room = await this.ensureRoom(post, guild);
+      } else if (post.roomChannelId && !post.roomDeletedAt) {
+        await this.syncRoomPermissions(post, guild);
+      }
+      await this.savePost(post);
+      await this.editPostMessage(post);
+      return { post, becameFull, room, rank };
+    }));
+
+    if (outcome.error) {
+      await this.present(interaction, { content: outcome.error }, { post: outcome.post });
+      return;
+    }
+    if (outcome.confirm) {
+      await this.present(interaction, buildJoinConfirmView(outcome.post, outcome.post.meta.range, outcome.rank), { post: outcome.post });
+      return;
+    }
+
+    const { post, becameFull, room, rank } = outcome;
+    const rankNote = rank ? '' : `\n💡 Nincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
+    if (becameFull) {
+      await this.present(interaction, {
+        content: room
+          ? `🎉 Megvan a csapat! A hangszoba: <#${room.id}>${rankNote}`
+          : `🎉 Megvan a csapat! A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. A kereső a hirdetés **Kezelés** gombjával újra megpróbálhatja, addig egyeztessetek privátban.${rankNote}`,
+      }, { post });
+      await this.announceFull(interaction, post, room);
+      return;
+    }
+    const roomHint = post.meta.ownerRoomId ? `\n🔊 A kereső itt vár: <#${post.meta.ownerRoomId}>` : '';
+    await this.present(interaction, {
+      content: `✅ Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${rankNote}`,
+    }, { post });
+    await this.notifyOwner(interaction, post, rank);
+  }
+
+  async leave(interaction, postId) {
+    await this.ackUpdate(interaction);
+    const outcome = await this.withUserLock(interaction.user.id, () => this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+      if (post.ownerId === interaction.user.id) return { error: 'Te vagy a kereső, a hirdetést a **Kezelés** gombnál zárhatod le.', post };
+      if (!post.members.some((member) => member.id === interaction.user.id)) return { error: 'Nem jelentkeztél erre a keresésre.', post };
+
+      post.members = post.members.filter((member) => member.id !== interaction.user.id);
+      post.meta.leftAt = { ...(post.meta.leftAt ?? {}), [interaction.user.id]: Date.now() };
+      if (post.roomChannelId && !post.roomDeletedAt) await this.syncRoomPermissions(post, interaction.guild);
+      await this.savePost(post);
+      await this.editPostMessage(post);
+      return { post };
+    }));
+    await this.present(interaction, { content: outcome.error ?? 'Kiléptél a keresésből.' }, { post: outcome.post });
+  }
+
+  async notifyOwner(interaction, post, rank) {
+    const link = messageUrlFor(post) ?? '';
+    const text = [
+      `<@${interaction.user.id}> csatlakozott a keresésedhez (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}).`,
+      rank ? `Rangja: ${rank.emoji ? `${rank.emoji} ` : ''}${rank.label}` : 'Nincs megadott rangja.',
+      link,
+    ].filter(Boolean).join('\n');
+    const owner = this.client.users.cache.get(post.ownerId) ?? await this.client.users.fetch(post.ownerId).catch(() => null);
+    const sent = await owner?.send({ content: text }).then(() => true).catch(() => false);
+    if (!sent) {
+      // Ha a kereső tiltja a privát üzeneteket, a csatornában szólunk neki (rövid ideig látszik).
+      const notice = await interaction.channel?.send({
+        content: `<@${post.ownerId}> ${interaction.user.username} csatlakozott a keresésedhez (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}).`,
+        allowedMentions: { users: [post.ownerId] },
+      }).catch(() => null);
+      if (notice) {
+        const timer = setTimeout(() => notice.delete().catch(() => {}), NOTICE_DELETE_MS);
+        timer.unref?.();
+      }
+    }
+  }
+
+  async announceFull(interaction, post, room) {
+    const mentions = post.members.map((member) => `<@${member.id}>`).join(' ');
+    const roomText = room ? ` Hangszoba: <#${room.id}>` : '';
+    const ruleNote = room ? roomRuleNote(post) : '';
+    const payload = {
+      content: `🎉 **Megvan a csapat!** ${mentions}.${roomText}${ruleNote ? `\n${ruleNote}` : ''}`,
+      allowedMentions: { users: post.members.map((member) => member.id) },
+    };
+    const channel = this.client.channels.cache.get(post.channelId) ?? interaction.channel;
+    const original = post.messageId ? await channel?.messages?.fetch(post.messageId).catch(() => null) : null;
+    const sent = original?.reply ? await original.reply(payload).then(() => true).catch(() => false) : false;
+    if (!sent) await channel?.send(payload).catch(() => {});
+  }
+
+  // --- Kezelés (kereső / adminisztrátor) ---
+
+  isStaff(interaction) {
+    const permissions = interaction.memberPermissions;
+    return Boolean(permissions?.has?.(PermissionFlagsBits.ManageMessages) || permissions?.has?.(PermissionFlagsBits.ModerateMembers));
+  }
+
+  // Adminisztrátor a bot szintjei szerint (Próbaidős Admin és följebb) vagy a Discord jogai szerint.
+  isStaffMember(interaction) {
+    return this.isStaff(interaction)
+      || (interaction.member ? resolveMemberStaffLevel(interaction.member) >= STAFF_LEVELS.PROBAIDOS_ADMIN : false);
+  }
+
+  canManage(interaction, post) {
+    return post.ownerId === interaction.user.id || this.isStaffMember(interaction);
+  }
+
+  // A csapat tagjai (a kereső és a jelentkezők) és az adminisztrátorok.
+  isTeamMember(interaction, post) {
+    return post.members.some((member) => member.id === interaction.user.id) || this.isStaffMember(interaction);
+  }
+
+  bumpState(post) {
+    return { used: Number(post.meta?.bumps ?? 0), max: MAX_BUMPS };
+  }
+
+  // A kezelőpanel újrarajzolása a művelet eredményével (a panel a helyén frissül). Ha a keresés közben lezárult, a panel helyett
+  // az eredmény látszik.
+  async presentManage(interaction, postId, notice) {
+    const post = await this.getPost(postId);
+    if (post && isActive(post)) {
+      await this.present(interaction, buildManageView(post, { notice, bumps: this.bumpState(post) }), { post });
+    } else {
+      await this.present(interaction, { content: notice }, { post });
+    }
+  }
+
+  async close(interaction, postId, { confirmed = false } = {}) {
+    await this.ackUpdate(interaction);
+    const outcome = await this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) zárhatja le.', post };
+      // Jelentkezőkkel már nem lezárunk egyetlen kattintásra (elütés ellen).
+      if (!confirmed && joinerCount(post) > 0) return { confirm: true, post };
+      const byOwner = post.ownerId === interaction.user.id;
+      await this.finishLocked(post, STATUS.CLOSED, { reason: byOwner ? 'owner' : 'staff', byUserId: interaction.user.id });
+      return { post };
     });
-    return cached;
+    if (outcome.confirm) {
+      await this.present(interaction, buildCloseConfirmView(outcome.post, joinerCount(outcome.post)), { post: outcome.post });
+      return;
+    }
+    await this.present(interaction, { content: outcome.error ?? '✅ A keresést lezártam.' }, { post: outcome.post });
   }
 
-  const state = channelFetchStateById.get(channelId);
-  if (state?.pending) {
-    return state.pending;
+  async manage(interaction, postId) {
+    await this.openPrivateView(interaction);
+    const post = await this.getPostIn(interaction.guildId, postId);
+    if (!post || !isActive(post)) {
+      await this.present(interaction, { content: 'Ez a keresés már lezárult.' }, { post });
+      return;
+    }
+    if (!this.canManage(interaction, post)) {
+      await this.present(interaction, { content: 'A keresést csak a kereső (vagy egy adminisztrátor) kezelheti.' }, { post });
+      return;
+    }
+    await this.present(interaction, buildManageView(post, { bumps: this.bumpState(post) }), { post });
   }
 
-  if (state?.channel && now - state.fetchedAt < LFG_CHANNEL_CACHE_TTL_MS) {
-    return state.channel;
+  async openEdit(interaction, postId) {
+    const post = await this.getPostIn(interaction.guildId, postId);
+    if (!post || post.status !== STATUS.OPEN) {
+      await interaction.reply(ephemeral('Ez a keresés már lezárult.'));
+      return;
+    }
+    if (!this.canManage(interaction, post)) {
+      await interaction.reply(ephemeral('A keresést csak a kereső (vagy egy adminisztrátor) szerkesztheti.'));
+      return;
+    }
+
+    const modal = new ModalBuilder()
+      .setCustomId(`${PREFIX}editform:${post.id}`)
+      .setTitle(`Keresés #${post.id} szerkesztése`);
+    const maxWanted = post.teamSize - 1;
+    if (maxWanted > 1) {
+      modal.addLabelComponents(new LabelBuilder()
+        .setLabel('Hány társat keresel?')
+        .setDescription('Rajtad kívül hány játékos kell összesen (a már jelentkezőket is beleértve).')
+        .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+          .setCustomId('wanted')
+          .setRequired(true)
+          .addOptions(Array.from({ length: maxWanted }, (_, index) => ({
+            label: `${index + 1} játékos`,
+            value: String(index + 1),
+            default: index + 1 === post.wanted,
+          })))));
+    }
+    modal.addLabelComponents(new LabelBuilder()
+      .setLabel('Mikor játszanátok?')
+      .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+        .setCustomId('when')
+        .setRequired(true)
+        .addOptions(buildWhenOptions(Date.now(), { includeKeep: true }).map((option, index) => ({
+          label: option.label,
+          value: option.value,
+          description: option.description,
+          default: index === 0,
+        })))));
+    const noteInput = new TextInputBuilder()
+      .setCustomId('note')
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(false)
+      .setMaxLength(MAX_NOTE_LENGTH);
+    if (post.note) noteInput.setValue(post.note);
+    modal.addLabelComponents(new LabelBuilder()
+      .setLabel('Megjegyzés')
+      .setDescription('Nem kötelező. Linket nem tehetsz bele.')
+      .setTextInputComponent(noteInput));
+    await this.showModalSafely(interaction, () => modal);
   }
 
-  const pending = client.channels.fetch(channelId)
-    .then((channel) => {
-      const resolved = channel ?? null;
-      channelFetchStateById.set(channelId, {
-        channel: resolved,
-        fetchedAt: Date.now(),
-        pending: null,
-      });
-      return resolved;
-    })
-    .catch(() => {
-      channelFetchStateById.set(channelId, {
-        channel: state?.channel ?? null,
-        fetchedAt: Date.now(),
-        pending: null,
-      });
-      return state?.channel ?? null;
+  async submitEdit(interaction, postId) {
+    // A szerkesztő űrlap a kezelőpanelről nyílik: a panel a helyén frissül.
+    await this.openPrivateView(interaction);
+
+    const noteResult = sanitizeNote(interaction.fields.getTextInputValue('note'));
+    if (!noteResult.ok) {
+      await this.presentManage(interaction, postId, '⚠️ A megjegyzésben nem lehet link vagy meghívó, ezért nem mentettem.');
+      return;
+    }
+
+    const outcome = await this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.' };
+      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) szerkesztheti.' };
+
+      const wantedRaw = post.teamSize - 1 > 1 ? Number(this.readSelect(interaction, 'wanted')[0]) : post.wanted;
+      if (Number.isInteger(wantedRaw)) post.wanted = Math.max(1, Math.min(post.teamSize - 1, wantedRaw));
+      post.note = noteResult.text;
+
+      const whenValue = this.readSelect(interaction, 'when')[0] ?? 'keep';
+      if (whenValue !== 'keep') {
+        const when = resolveWhen(whenValue, Date.now());
+        post.whenLabel = when.label;
+        post.meta.startsAt = when.startsAt;
+        post.meta.whenKind = when.kind;
+        post.expiresAt = Math.min(when.expiresAt, post.createdAt + MAX_LIFETIME_MS);
+      }
+
+      let room = null;
+      let becameFull = false;
+      if (joinerCount(post) >= post.wanted) {
+        becameFull = true;
+        post.status = STATUS.FULL;
+        post.closedAt = Date.now();
+        room = await this.ensureRoom(post, interaction.guild);
+      }
+      await this.savePost(post);
+      await this.editPostMessage(post);
+      return { post, becameFull, room };
     });
 
-  channelFetchStateById.set(channelId, {
-    channel: state?.channel ?? null,
-    fetchedAt: state?.fetchedAt ?? 0,
-    pending,
-  });
+    if (outcome.error) {
+      await this.present(interaction, { content: outcome.error });
+      return;
+    }
+    if (outcome.becameFull) {
+      await this.present(interaction, { content: '✅ Mentve. Mivel már annyian vagytok, ahányan kellettek, a csapat kész.' });
+      await this.announceFull(interaction, outcome.post, outcome.room);
+      return;
+    }
+    await this.presentManage(interaction, postId, '✅ Mentve, a hirdetés frissült.');
+  }
 
-  return pending;
-}
+  async extend(interaction, postId) {
+    await this.ackUpdate(interaction);
+    const outcome = await this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+      if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) hosszabbíthatja.', post };
+      const limit = post.createdAt + MAX_LIFETIME_MS;
+      if (post.expiresAt >= limit) return { error: `Ennél tovább nem hosszabbítható (legfeljebb ${MAX_LIFETIME_MS / HOUR_MS} óra).`, post };
+      post.expiresAt = Math.min(Math.max(post.expiresAt, Date.now()) + EXTEND_STEP_MS, limit);
+      await this.savePost(post);
+      await this.editPostMessage(post);
+      return { post };
+    });
+    await this.presentManage(
+      interaction,
+      postId,
+      outcome.error ? `⚠️ ${outcome.error}` : `✅ Meghosszabbítva: a keresés most <t:${Math.floor(outcome.post.expiresAt / 1000)}:R> jár le.`,
+    );
+  }
 
-async function deployPanel({ channel }) {
-  const embed = buildPanelEmbed();
-  const components = buildPanelButtons();
-  const message = await channel.send({ embeds: [embed], components });
-  return message;
-}
+  // A kereső (vagy adminisztrátor) eltávolít egy jelentkezőt; az illető ugyanerre a keresésre nem jelentkezhet újra.
+  async kick(interaction, postId, memberId) {
+    await this.ackUpdate(interaction);
+    const outcome = await this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+      if (!this.canManage(interaction, post)) return { error: 'Jelentkezőt csak a kereső (vagy egy adminisztrátor) távolíthat el.', post };
+      const removed = post.members.find((member) => member.id === memberId);
+      if (memberId === post.ownerId || !removed) {
+        return { error: 'Ez a tag nincs a jelentkezők között.', post };
+      }
+      post.members = post.members.filter((member) => member.id !== memberId);
+      post.meta.removed = [...new Set([...(post.meta.removed ?? []), memberId])];
+      if (post.roomChannelId && !post.roomDeletedAt) await this.syncRoomPermissions(post, interaction.guild);
+      await this.savePost(post);
+      await this.editPostMessage(post);
+      return { post, name: plainName(removed.name, 'A jelentkező') };
+    });
+    await this.presentManage(
+      interaction,
+      postId,
+      outcome.error ? `⚠️ ${outcome.error}` : `✅ ${outcome.name} eltávolítva a keresésből.`,
+    );
+  }
 
-function getModeFromCustomId(customId, prefix) {
-  if (!customId?.startsWith(prefix)) return null;
-  return customId.slice(prefix.length);
-}
+  // Újra értesítés: ugyanazokat a rangokat pingeli, ha a keresés nem halad. Korlátozva: 20 perc a két értesítés között,
+  // legfeljebb 3 alkalom, és a rangonkénti ping-védelem is érvényes.
+  async bump(interaction, postId) {
+    await this.ackUpdate(interaction);
+    const outcome = await this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+      if (!this.canManage(interaction, post)) return { error: 'Újra értesíteni csak a kereső (vagy egy adminisztrátor) tud.', post };
+      const now = Date.now();
+      const sinceLast = now - Number(post.meta.lastBumpAt ?? 0);
+      if (post.meta.lastBumpAt && sinceLast < BUMP_COOLDOWN_MS) {
+        return { error: `Újra értesíteni ${formatDuration(BUMP_COOLDOWN_MS - sinceLast)} múlva lehet.`, post };
+      }
+      // A játékmód rangja mindig kap pinget, ezért közvetlenül egy értesítés után (kiírás vagy előző újra értesítés) nem megy.
+      const sinceNotified = now - Math.max(post.createdAt, Number(post.meta.lastBumpAt ?? 0));
+      if (sinceNotified < ROLE_PING_COOLDOWN_MS) {
+        return { error: `A rangok nemrég értesítést kaptak, ${formatDuration(ROLE_PING_COOLDOWN_MS - sinceNotified)} múlva próbáld újra.`, post };
+      }
+      if (Number(post.meta.bumps ?? 0) >= MAX_BUMPS) {
+        return { error: `Ennél többször nem lehet újra értesíteni (legfeljebb ${MAX_BUMPS}×). Indíts új keresést, ha szükséges.`, post };
+      }
 
-async function handleButton(interaction) {
-  if (interaction.customId?.startsWith(JOIN_ID_PREFIX)) {
-    const authorId = interaction.customId.slice(JOIN_ID_PREFIX.length);
-    if (authorId === interaction.user.id) {
-      await interaction.reply({
-        content: 'Te vagy a kereső.',
-        flags: MessageFlags.Ephemeral,
-      });
+      const guild = interaction.guild;
+      const directory = await this.ranks.get(guild);
+      const ownerRankKey = post.members.find((member) => member.id === post.ownerId)?.rankKey ?? null;
+      const pings = this.computePings(guild, directory.modes[post.mode], post.meta.range, ownerRankKey);
+      if (!pings.allowed.length) {
+        const wait = pings.suppressed.find((item) => item.reason === 'cooldown');
+        return {
+          error: wait
+            ? `A rangok nemrég értesítést kaptak, ${formatDuration(wait.remaining)} múlva próbáld újra.`
+            : 'Most egyetlen rang sem értesíthető. Jelezd az adminisztrátoroknak.',
+          post,
+        };
+      }
+
+      const channel = this.client.channels.cache.get(post.channelId) ?? await this.client.channels.fetch(post.channelId).catch(() => null);
+      const original = post.messageId ? await channel?.messages?.fetch(post.messageId).catch(() => null) : null;
+      const payload = {
+        content: `🔔 ${pings.allowed.map((id) => `<@&${id}>`).join(' ')} · **${MODES[post.mode].label}**: még **${stillNeeded(post)}** játékos kell! ${messageUrlFor(post) ?? ''}`.trim(),
+        allowedMentions: { roles: pings.allowed },
+      };
+      const sent = original?.reply ? await original.reply(payload).then(() => true).catch(() => false) : false;
+      if (!sent && !(await channel?.send(payload).then(() => true).catch(() => false))) {
+        return { error: 'Az értesítést nem sikerült kiküldeni.', post };
+      }
+      this.pingLedger.markPinged(pings.allowed);
+      post.meta.lastBumpAt = now;
+      post.meta.bumps = Number(post.meta.bumps ?? 0) + 1;
+      await this.savePost(post);
+      return { post, roles: pings.allowed };
+    });
+    await this.presentManage(
+      interaction,
+      postId,
+      outcome.error ? `⚠️ ${outcome.error}` : `🔔 Újra értesítve: ${outcome.roles.map((id) => `<@&${id}>`).join(' ')}`,
+    );
+  }
+
+  // Hangszoba nyitása a kész csapatnak (ha a szoba nem jött létre, vagy már törlődött). A csapat tagjai és az adminisztrátorok
+  // nyithatják. Ha a kereső épp egy csapat-szobában ül, a csapat oda hívódik; egyébként privát szoba nyílik.
+  async openRoom(interaction, postId) {
+    await this.ackUpdate(interaction);
+    const outcome = await this.withPostLock(postId, async () => {
+      const post = await this.getPostIn(interaction.guildId, postId);
+      if (!post || !isActive(post)) return { error: 'Ez a keresés már lezárult.', post };
+      if (!this.isTeamMember(interaction, post)) return { error: 'A hangszobát csak a csapat tagjai (vagy egy adminisztrátor) nyithatják.', post };
+      const existing = roomUrlFor(post);
+      if (existing) return { post, url: existing, existed: true };
+      const room = await this.ensureRoom(post, interaction.guild);
+      if (!room) return { error: 'A hangszobát nem sikerült létrehozni. Jelezd az adminisztrátoroknak.', post };
+      await this.savePost(post);
+      await this.editPostMessage(post);
+      return { post, url: roomUrlFor(post), room };
+    });
+    if (outcome.error) {
+      await this.presentManage(interaction, postId, `⚠️ ${outcome.error}`);
+      return;
+    }
+    const note = roomRuleNote(outcome.post);
+    await this.presentManage(
+      interaction,
+      postId,
+      `🔊 ${outcome.existed ? 'A hangszoba' : 'A hangszoba elkészült'}: ${outcome.url}${note ? `\n${note}` : ''}`,
+    );
+  }
+
+  // A „Mégse” a rangra figyelmeztető jelentkezés-megerősítésen: a privát üzenet rövid visszajelzésre vált.
+  async cancelJoin(interaction) {
+    await this.ackUpdate(interaction);
+    await this.present(interaction, { content: 'Rendben, nem jelentkeztél.' });
+  }
+
+  // --- Állapotváltások ---
+
+  // Zárolt környezetben hívandó: új állapot mentése és a kiírt üzenet frissítése.
+  async finishLocked(post, status, { reason = null, byUserId = null } = {}) {
+    post.status = status;
+    post.closedAt = Date.now();
+    post.meta.closeReason = reason;
+    if (byUserId) post.meta.closedBy = byUserId;
+    await this.savePost(post);
+    await this.editPostMessage(post);
+  }
+
+  async finish(postId, status, details = {}) {
+    return this.withPostLock(postId, async () => {
+      const post = await this.getPost(postId);
+      if (!post || post.status !== STATUS.OPEN) return null;
+      await this.finishLocked(post, status, details);
+      return post;
+    });
+  }
+
+  // A kiírt hirdetés frissítése. Ha a Discord átmenetileg nem fogadja el, a takarítás később újra megpróbálja, így a hirdetés
+  // nem marad tartósan elavult. Visszaad: igaz, ha nincs teendő vagy a frissítés sikerült.
+  async editPostMessage(post) {
+    if (!post.messageId) return true;
+    const channel = this.client.channels.cache.get(post.channelId) ?? await this.client.channels.fetch(post.channelId).catch(() => null);
+    const message = await channel?.messages?.fetch(post.messageId).catch(() => null);
+    if (!message) return true; // törölt hirdetés: nincs mit frissíteni (a törlést külön kezeljük)
+    // A Components V2 jelző utólag nem tehető egy régi (embedes) üzenetre: ezeket nem szerkesztjük.
+    if (message.flags?.has && !message.flags.has(MessageFlags.IsComponentsV2)) return true;
+    try {
+      await message.edit({ ...this.buildPostPayload(post), allowedMentions: { parse: [] } });
+      this.pendingEdits.delete(post.id);
       return true;
+    } catch (error) {
+      if (Number(error?.code) === 10008) return true;
+      const attempts = (this.pendingEdits.get(post.id) ?? 0) + 1;
+      this.pendingEdits.set(post.id, attempts);
+      // Csak az első kudarcot naplózzuk, a további újrapróbálkozások ne töltsék a konzolt.
+      if (attempts === 1) logError(`a hirdetés frissítése sikertelen (#${post.id})`, error);
+      return false;
     }
+  }
 
-    await interaction.reply({
-      content: '✅ A csatlakozási kérés elküldve a keresőnek.',
-      flags: MessageFlags.Ephemeral,
+  // --- A kereső hangszobája ---
+
+  // A tag pillanatnyi hangcsatornája (null, ha nincs hangcsatornában).
+  ownerVoiceChannel(guild, userId) {
+    const member = guild.members?.cache?.get(userId);
+    return member?.voice?.channel ?? guild.voiceStates?.cache?.get(userId)?.channel ?? null;
+  }
+
+  // Olyan hangcsatorna, amelybe a tagok is beléphetnek, így a hirdetésen érdemes mutatni: nem a „létrehozás” és nem az
+  // AFK-csatorna, és vagy nyilvános (a @everyone látja és beléphet), vagy a mód kategóriájában lévő, nem zárt ideiglenes
+  // csapat-szoba (az ugyanannak a közönségnek szól, mint a mód csatornái, akkor is, ha a hozzáférés rangokhoz kötött).
+  shareableVoiceChannel(guild, channel, adChannel) {
+    if (!channel || channel.type !== ChannelType.GuildVoice) return null;
+    if (guild.afkChannelId && channel.id === guild.afkChannelId) return null;
+    const tempVoice = this.client.tempVoiceManager;
+    if (tempVoice?.isLobbyChannelId?.(channel.id)) return null;
+    const everyone = guild.roles.everyone;
+    if (channel.permissionsFor?.(everyone)?.has?.([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect]) === true) return channel;
+    const lockedForEveryone = channel.permissionOverwrites?.cache?.get(everyone.id)?.deny?.has?.(PermissionFlagsBits.Connect) === true;
+    const inModeCategory = Boolean(adChannel?.parentId) && channel.parentId === adChannel.parentId;
+    return tempVoice?.isManagedChannel?.(channel) === true && !lockedForEveryone && inModeCategory ? channel : null;
+  }
+
+  // A hirdetésen mutatott hangcsatorna azonosítója a keresőhöz (vagy null). `adChannel`: a hirdetés csatornája.
+  currentOwnerRoomId(guild, userId, adChannel) {
+    return this.shareableVoiceChannel(guild, this.ownerVoiceChannel(guild, userId), adChannel)?.id ?? null;
+  }
+
+  // A kereső szobaváltását a hirdetés követi (a kereső belép egy hangszobába, átlép, kilép). Gyorsan váltakozó eseményeket
+  // összevon, és a nem keresőket azonnal kiszűri (adatbázis nélkül).
+  handleVoiceStateUpdate(oldState, newState) {
+    if (oldState?.channelId === newState?.channelId) return;
+    const userId = newState?.id ?? oldState?.id;
+    const postId = userId ? this.openOwners.get(userId) : null;
+    if (postId) this.scheduleRoomRefresh(postId);
+  }
+
+  scheduleRoomRefresh(postId) {
+    clearTimeout(this.roomRefreshTimers.get(postId));
+    const timer = setTimeout(() => {
+      this.roomRefreshTimers.delete(postId);
+      this.refreshOwnerRoom(postId).catch((error) => logError('a kereső szobájának frissítése sikertelen', error));
+    }, this.roomDebounceMs);
+    timer.unref?.();
+    this.roomRefreshTimers.set(postId, timer);
+  }
+
+  async refreshOwnerRoom(postId) {
+    await this.withPostLock(postId, async () => {
+      const post = await this.getPost(postId);
+      if (!post || post.status !== STATUS.OPEN) return;
+      const guild = this.client.guilds.cache.get(post.guildId);
+      if (!guild) return;
+      const adChannel = guild.channels.cache.get(post.channelId) ?? this.client.channels.cache.get(post.channelId);
+      const roomId = this.currentOwnerRoomId(guild, post.ownerId, adChannel);
+      if ((post.meta.ownerRoomId ?? null) === roomId) return;
+      post.meta.ownerRoomId = roomId;
+      await this.savePost(post);
+      await this.editPostMessage(post);
     });
+  }
 
-    const jumpLink = interaction.message?.url ?? 'A keresés linkje nem elérhető.';
-    const dmText = `<@${interaction.user.id}> csatlakozna a keresésedhez.\n${jumpLink}`;
-    const author = interaction.client.users.cache.get(authorId)
-      ?? await interaction.client.users.fetch(authorId).catch(() => null);
-    const dmSent = await author?.send({ content: dmText }).then(() => true).catch(() => false);
-    if (!dmSent) {
-      await interaction.channel?.send({
-        content: `<@${authorId}> ${interaction.user.username} csatlakozna a keresésedhez.`,
-        allowedMentions: { users: [authorId] },
-      }).catch(() => {});
+  // --- Hangszoba ---
+
+  roomPermissions(post, guild) {
+    const allow = [
+      PermissionFlagsBits.ViewChannel,
+      PermissionFlagsBits.Connect,
+      PermissionFlagsBits.Speak,
+      PermissionFlagsBits.Stream,
+      PermissionFlagsBits.UseVAD,
+    ];
+    return [
+      { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.Connect] },
+      ...post.members.map((member) => ({ id: member.id, allow })),
+    ];
+  }
+
+  // Ha a kereső épp egy ideiglenes csapat-szobában ül (a mód csatornájának kategóriájában, a csapat belefér), a csapat oda
+  // hívódik: ők már ott vannak együtt, új szobát nem nyitunk. A szoba nem a botté (nem védjük és nem töröljük).
+  adoptOwnerRoom(post, guild) {
+    const adChannel = this.client.channels.cache.get(post.channelId) ?? guild.channels.cache.get(post.channelId);
+    const channel = this.shareableVoiceChannel(guild, this.ownerVoiceChannel(guild, post.ownerId), adChannel);
+    const tempVoice = this.client.tempVoiceManager;
+    if (!channel || !tempVoice?.isManagedChannel?.(channel)) return null;
+    if (!adChannel?.parentId || channel.parentId !== adChannel.parentId) return null;
+    const limit = Number(channel.userLimit ?? 0);
+    if (limit > 0 && limit < post.teamSize) return null;
+    post.roomChannelId = channel.id;
+    post.roomCreatedAt = Date.now();
+    post.roomDeletedAt = null;
+    post.meta.roomShared = true;
+    post.meta.roomLastActiveAt = null;
+    return channel;
+  }
+
+  async ensureRoom(post, guild) {
+    if (post.roomChannelId && !post.roomDeletedAt) {
+      const existing = guild.channels.cache.get(post.roomChannelId) ?? await guild.channels.fetch(post.roomChannelId).catch(() => null);
+      if (existing) {
+        // A szoba már megvan: az új tagok is kapjanak belépési jogot (a kereső saját szobájánál nincs mit beállítani).
+        await this.syncRoomPermissions(post, guild);
+        return existing;
+      }
     }
-    return true;
+    const adopted = this.adoptOwnerRoom(post, guild);
+    if (adopted) return adopted;
+
+    const config = await this.getConfig(guild.id);
+    const adChannel = this.client.channels.cache.get(post.channelId);
+    const owner = guild.members?.cache?.get(post.ownerId);
+    const baseOptions = {
+      name: clip(`Csapat · ${owner?.displayName ?? post.meta?.ownerName ?? post.ownerId}`, 100),
+      type: ChannelType.GuildVoice,
+      parent: config.voiceCategoryId ?? adChannel?.parentId ?? undefined,
+      userLimit: post.teamSize,
+      reason: `Csapattárs-kereső #${post.id}`,
+    };
+    // A szoba csak privátként nyílhat: ha a jogosultságokkal nem hozható létre, NEM hozunk nyilvános tartalék-szobát (a tagok
+    // privátot várnak, egy bárki által beléphető szoba idegeneket engedne a csapat beszélgetésébe). Az adminisztrátorok értesülnek.
+    let room;
+    try {
+      room = await guild.channels.create({ ...baseOptions, permissionOverwrites: this.roomPermissions(post, guild) });
+    } catch (error) {
+      await this.reportRoomFailure(post, `a privát szoba nem hozható létre: ${error?.message ?? error}`);
+      return null;
+    }
+    if (!room) return null;
+    // Létrehozás után ellenőrizzük, hogy tényleg privát-e (az @everyone nem léphet be); ha nem, a szoba törlődik.
+    if (!this.isRoomPrivate(room, guild)) {
+      await room.delete('Csapattárs-kereső: a szoba nem lett privát').catch(() => {});
+      await this.reportRoomFailure(post, 'a létrehozott szoba nem privát (az @everyone beléphetne), ezért törölve lett');
+      return null;
+    }
+    post.roomChannelId = room.id;
+    post.roomCreatedAt = Date.now();
+    post.roomDeletedAt = null;
+    post.meta.roomShared = false;
+    post.meta.roomLastActiveAt = null;
+    return room;
   }
 
-  if (!interaction.customId?.startsWith(PANEL_ID_PREFIX)) {
-    return false;
+  // Az @everyone-től meg van tagadva a belépés a szobába?
+  isRoomPrivate(room, guild) {
+    const overwrite = room?.permissionOverwrites?.cache?.get?.(guild.roles.everyone.id);
+    const deny = overwrite?.deny;
+    if (!deny) return false;
+    if (typeof deny.has === 'function') return deny.has(PermissionFlagsBits.Connect);
+    return Array.isArray(deny) && deny.includes(PermissionFlagsBits.Connect);
   }
 
-  const modeKey = getModeFromCustomId(interaction.customId, PANEL_ID_PREFIX);
-  const mode = LFG_MODES[modeKey];
-  if (!mode) {
-    await interaction.reply({
-      content: 'Ismeretlen játékmód.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  if (modeKey === 'premier') {
-    await ensureGuildRolesCached(interaction.guild);
-    await interaction.reply({
-      content: 'Válassz rangot / ELO-t. (A mezőt később szerkesztheted is.)',
-      components: [buildRankSelectRow(modeKey, interaction.guild)],
-      flags: MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  const modal = buildModal(modeKey);
-  modal.setCustomId(buildModalId(modeKey, interaction.user.id, 'none'));
-  await interaction.showModal(modal);
-  return true;
-}
-
-async function handleSelectMenu(interaction) {
-  if (!interaction.customId?.startsWith(RANK_SELECT_PREFIX)) {
-    return false;
-  }
-
-  await ensureGuildRolesCached(interaction.guild);
-  const modeKey = interaction.customId.slice(RANK_SELECT_PREFIX.length);
-  const selected = interaction.values?.[0];
-  const choice = RANK_CHOICES.find((item) => item.value === selected);
-  const rankRoleId = choice?.roleId || null;
-  const roleName = rankRoleId ? interaction.guild?.roles?.cache?.get(rankRoleId)?.name : null;
-  const prefillRank = roleName || choice?.text || '';
-
-  const modal = buildModal(modeKey, prefillRank);
-  modal.setCustomId(buildModalId(modeKey, interaction.user.id, rankRoleId || 'none'));
-  await interaction.showModal(modal);
-  return true;
-}
-
-async function handleModal(interaction) {
-  if (!interaction.customId?.startsWith(MODAL_ID_PREFIX)) {
-    return false;
-  }
-
-  const modalParts = interaction.customId
-    .slice(MODAL_ID_PREFIX.length)
-    .split(':');
-  const modeKey = modalParts[0];
-  const userId = modalParts[1];
-  const rankRoleId = modalParts[2] && modalParts[2] !== 'none' ? modalParts[2] : null;
-  if (userId && userId !== interaction.user.id) {
-    await interaction.reply({
-      content: 'Ez az űrlap nem a tiéd.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  const mode = LFG_MODES[modeKey];
-  if (!mode) {
-    await interaction.reply({
-      content: 'Ismeretlen játékmód.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  const players = interaction.fields.getTextInputValue('lfg_players')?.trim() || 'Nincs megadva';
-  const rank = interaction.fields.getTextInputValue('lfg_rank')?.trim() || 'Nincs megadva';
-  const note = interaction.fields.getTextInputValue('lfg_note')?.trim() || 'Nincs megadva';
-  const timestamp = Math.floor(Date.now() / 1000);
-
-  const rankRoleMention = rankRoleId ? `<@&${rankRoleId}>` : '';
-  const rankValue = rankRoleMention ? `${rankRoleMention}\n${rank}` : rank;
-
-  const channel = await fetchChannelCached(interaction.client, mode.channelId);
-  if (!channel || channel.type !== ChannelType.GuildText) {
-    await interaction.reply({
-      content: 'Nem található a célcsatorna. Kérlek jelezd az adminoknak.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  const embed = new EmbedBuilder()
-    .setColor(0x1565c0)
-    .setTitle(`${mode.emoji} ${mode.label} csapattárs keresés`)
-    .setDescription(`Kereső: <@${interaction.user.id}>`)
-    .addFields(
-      { name: 'Hiányzó játékosok', value: players, inline: true },
-      { name: 'ELO / rang', value: rankValue, inline: true },
-      { name: 'Idő', value: `<t:${timestamp}:R>`, inline: true },
-      { name: 'Megjegyzés', value: note, inline: false },
-    )
-    .setFooter({ text: 'Írj a keresőnek, ha csatlakoznál.' });
-
-  const roleIds = [mode.roleId, rankRoleId].filter(Boolean);
-  const uniqueRoleIds = [...new Set(roleIds)];
-  const roleMention = uniqueRoleIds.length
-    ? uniqueRoleIds.map((id) => `<@&${id}>`).join(' ')
-    : '';
-  const message = await channel.send({
-    content: roleMention || undefined,
-    embeds: [embed],
-    components: [buildJoinRow(interaction.user.id, false)],
-    allowedMentions: {
-      users: [interaction.user.id],
-      roles: uniqueRoleIds,
-    },
-  });
-
-  await interaction.reply({
-    content: `✅ Csapattárs keresés elküldve ide: <#${mode.channelId}>`,
-    flags: MessageFlags.Ephemeral,
-  });
-
-  setTimeout(async () => {
-    const expiredEmbed = EmbedBuilder.from(embed).setFooter({ text: 'A keresés lejárt.' });
-    await message.edit({
-      embeds: [expiredEmbed],
-      components: [buildJoinRow(interaction.user.id, true)],
+  // A privát hangszoba nem nyílt meg: konzol + riasztás az adminisztrátoroknak (15 percenként egyszer), hogy a hiba ne maradjon észrevétlen.
+  async reportRoomFailure(post, detail) {
+    logError(`hangszoba létrehozása sikertelen (#${post.id})`, new Error(detail));
+    const now = Date.now();
+    if (now - this.lastRoomAlertAt < ROOM_ALERT_COOLDOWN_MS) return;
+    this.lastRoomAlertAt = now;
+    const channelId = this.getAlertChannelId?.();
+    if (!channelId) return;
+    const channel = this.client.channels.cache.get(channelId) ?? await this.client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.send) return;
+    const roles = [...FOADMIN_ROLE_IDS];
+    await channel.send({
+      content: `⚠️ **Csapatkereső: nem nyílt hangszoba** ${roles.map((id) => `<@&${id}>`).join(' ')}`.trim(),
+      embeds: [new EmbedBuilder()
+        .setColor(0xf59e0b)
+        .setTitle('A csapat privát hangszobája nem jött létre')
+        .setDescription([
+          `Keresés: #${post.id} (${MODES[post.mode]?.label ?? post.mode}) · kereső: <@${post.ownerId}>`,
+          `Ok: ${detail}`,
+          'Nyilvános szobát a bot szándékosan nem nyit. Javítsd a bot jogait (Csatornák kezelése, Szerepkörök kezelése), majd a kereső a hirdetés Kezelés gombjával újra megpróbálhatja.',
+        ].join('\n'))
+        .setTimestamp(new Date(now))],
+      allowedMentions: { parse: [], roles },
     }).catch(() => {});
-  }, LFG_EXPIRE_MS);
+  }
 
-  return true;
+  // A hangszoba jogai követik a csapat tagjait (jelentkezéskor engedély, kilépéskor törlés). A kereső saját (ideiglenes)
+  // szobájának jogaihoz nem nyúlunk.
+  async syncRoomPermissions(post, guild) {
+    if (post.meta?.roomShared) return;
+    const room = guild.channels.cache.get(post.roomChannelId) ?? await guild.channels.fetch(post.roomChannelId).catch(() => null);
+    if (!room?.permissionOverwrites) return;
+    const memberIds = new Set(post.members.map((member) => member.id));
+    const allowed = { ViewChannel: true, Connect: true, Speak: true, Stream: true, UseVAD: true };
+    for (const id of memberIds) {
+      await room.permissionOverwrites.edit(id, allowed).catch((error) => logError(`hangszoba-jog beállítása sikertelen (#${post.id})`, error));
+    }
+    for (const overwrite of room.permissionOverwrites.cache?.values?.() ?? []) {
+      if (overwrite.type === 1 && !memberIds.has(overwrite.id)) {
+        await room.permissionOverwrites.delete(overwrite.id).catch(() => {});
+      }
+    }
+  }
+
+  // --- Esemény-kezelők ---
+
+  async handleMessageDelete(message) {
+    if (!message?.id) return;
+    const db = await this.getDb();
+    const row = await db.get('SELECT id FROM lfg_posts WHERE message_id = ? AND status = ?', String(message.id), STATUS.OPEN);
+    if (!row) return;
+    await this.withPostLock(Number(row.id), async () => {
+      const post = await this.getPost(Number(row.id));
+      if (!post || post.status !== STATUS.OPEN) return;
+      post.status = STATUS.CLOSED;
+      post.closedAt = Date.now();
+      post.meta.closeReason = 'message_deleted';
+      await this.savePost(post);
+    });
+  }
+
+  async handleMemberRemove(member) {
+    if (!member?.id || !member.guild) return;
+    const posts = await this.activePostsOf(member.guild.id, member.id);
+    for (const candidate of posts) {
+      await this.withPostLock(candidate.id, async () => {
+        const post = await this.getPost(candidate.id);
+        if (!post || post.status !== STATUS.OPEN) return;
+        if (post.ownerId === member.id) {
+          await this.finishLocked(post, STATUS.CLOSED, { reason: 'owner_left' });
+          return;
+        }
+        post.members = post.members.filter((item) => item.id !== member.id);
+        await this.savePost(post);
+        await this.editPostMessage(post);
+        const owner = this.client.users.cache.get(post.ownerId) ?? await this.client.users.fetch(post.ownerId).catch(() => null);
+        await owner?.send({ content: `${member.user?.username ?? 'Egy jelentkező'} elhagyta a szervert, ezért lekerült a keresésedről (#${post.id}).` }).catch(() => {});
+      });
+    }
+  }
+
+  async handleChannelDelete(channel) {
+    if (!channel?.id || channel.type !== ChannelType.GuildVoice) return;
+    const db = await this.getDb();
+    const row = await db.get('SELECT id FROM lfg_posts WHERE room_channel_id = ? AND room_deleted_at IS NULL', String(channel.id));
+    if (!row) return;
+    await this.withPostLock(Number(row.id), async () => {
+      const post = await this.getPost(Number(row.id));
+      if (!post) return;
+      post.roomDeletedAt = Date.now();
+      await this.savePost(post);
+      await this.editPostMessage(post);
+    });
+  }
+
+  // --- Időzített takarítás ---
+
+  async sweep() {
+    if (this.sweeping) return;
+    this.sweeping = true;
+    try {
+      const db = await this.getDb();
+      const now = Date.now();
+
+      const due = await db.all('SELECT id FROM lfg_posts WHERE status = ? AND expires_at <= ?', STATUS.OPEN, now);
+      for (const row of due) {
+        await this.finish(Number(row.id), STATUS.EXPIRED, { reason: 'expired' }).catch((error) => {
+          logError(`a lejárt hirdetés lezárása sikertelen (#${row.id})`, error);
+        });
+      }
+
+      const rooms = await db.all('SELECT * FROM lfg_posts WHERE room_channel_id IS NOT NULL AND room_deleted_at IS NULL');
+      for (const row of rooms) {
+        await this.sweepRoom(toPost(row)).catch((error) => logError(`a hangszoba takarítása sikertelen (#${row.id})`, error));
+      }
+
+      await this.verifyOpenMessages();
+      await this.retryPendingEdits();
+
+      await db.run(
+        `DELETE FROM lfg_posts
+         WHERE status <> ? AND closed_at IS NOT NULL AND closed_at < ?
+           AND (room_channel_id IS NULL OR room_deleted_at IS NOT NULL)`,
+        STATUS.OPEN,
+        now - KEEP_FINISHED_POSTS_MS,
+      );
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
+  // A nyitott hirdetések üzenetének létezése (ritkán, hogy a kézzel törölt hirdetés ne maradjon „nyitva”). Közben a keresők
+  // nyilvántartását is újraépíti.
+  async verifyOpenMessages() {
+    const db = await this.getDb();
+    const rows = await db.all('SELECT * FROM lfg_posts WHERE status = ?', STATUS.OPEN);
+    this.openOwners = new Map(rows.map((row) => [String(row.owner_id), Number(row.id)]));
+    const now = Date.now();
+    let checked = 0;
+    for (const row of rows) {
+      const post = toPost(row);
+      // A kereső szobája eltérhet a hirdetésen láthatótól (kihagyott esemény, újraindítás, a deploy előtt kiírt hirdetés): rendbe tesszük.
+      const guild = this.client.guilds.cache.get(post.guildId);
+      if (guild && this.currentOwnerRoomId(guild, post.ownerId, this.client.channels.cache.get(post.channelId)) !== (post.meta.ownerRoomId ?? null)) {
+        this.scheduleRoomRefresh(post.id);
+      }
+      if (!post.messageId || checked >= 10) continue;
+      if (now - (this.lastVerified.get(post.id) ?? 0) < VERIFY_MESSAGE_EVERY_MS) continue;
+      this.lastVerified.set(post.id, now);
+      checked += 1;
+      const channel = this.client.channels.cache.get(post.channelId) ?? await this.client.channels.fetch(post.channelId).catch(() => null);
+      if (!channel?.messages) continue;
+      try {
+        await channel.messages.fetch(post.messageId);
+      } catch (error) {
+        if (Number(error?.code) === 10008) {
+          await this.withPostLock(post.id, async () => {
+            const current = await this.getPost(post.id);
+            if (!current || current.status !== STATUS.OPEN) return;
+            current.status = STATUS.CLOSED;
+            current.closedAt = Date.now();
+            current.meta.closeReason = 'message_deleted';
+            await this.savePost(current);
+          });
+        }
+      }
+    }
+    for (const id of [...this.lastVerified.keys()]) {
+      if (!rows.some((row) => Number(row.id) === id)) this.lastVerified.delete(id);
+    }
+  }
+
+  // Az elakadt hirdetés-frissítések újrapróbálása.
+  async retryPendingEdits() {
+    for (const [postId, attempts] of [...this.pendingEdits]) {
+      if (attempts > MAX_EDIT_RETRIES) {
+        this.pendingEdits.delete(postId);
+        continue;
+      }
+      await this.withPostLock(postId, async () => {
+        const post = await this.getPost(postId);
+        if (!post) {
+          this.pendingEdits.delete(postId);
+          return;
+        }
+        await this.editPostMessage(post);
+      }).catch((error) => logError(`a hirdetés újrafrissítése sikertelen (#${postId})`, error));
+    }
+  }
+
+  async sweepRoom(post) {
+    const guild = this.client.guilds.cache.get(post.guildId);
+    if (!guild) return;
+    const room = guild.channels.cache.get(post.roomChannelId) ?? await guild.channels.fetch(post.roomChannelId).catch(() => null);
+    const markDeleted = async () => {
+      await this.withPostLock(post.id, async () => {
+        const current = await this.getPost(post.id);
+        if (!current) return;
+        current.roomDeletedAt = Date.now();
+        await this.savePost(current);
+        await this.editPostMessage(current);
+      });
+    };
+
+    if (!room) {
+      await markDeleted();
+      return;
+    }
+    // A kereső saját (ideiglenes) szobáját nem a bot kezeli: a törlésről a szobák kezelője (temp voice) gondoskodik.
+    if (post.meta?.roomShared) return;
+
+    const now = Date.now();
+    if ((room.members?.size ?? 0) > 0) {
+      // Használatban van: megjegyezzük, mikor láttuk utoljára bent embert (innen számít a kiürülés utáni türelmi idő).
+      await this.withPostLock(post.id, async () => {
+        const current = await this.getPost(post.id);
+        if (!current || current.roomChannelId !== post.roomChannelId || current.roomDeletedAt) return;
+        current.meta.roomLastActiveAt = now;
+        await this.savePost(current);
+      });
+      return;
+    }
+
+    const lastActive = Number(post.meta?.roomLastActiveAt ?? 0);
+    const due = lastActive
+      ? now - lastActive >= ROOM_EMPTY_GRACE_MS + this.sweepIntervalMs
+      : now >= roomUnusedDeadline(post);
+    if (due) {
+      await room.delete(lastActive ? 'Csapattárs-kereső: a hangszoba kiürült' : 'Csapattárs-kereső: senki nem lépett be a hangszobába').catch(() => {});
+      await markDeleted();
+    }
+  }
 }
 
-module.exports = {
-  deployPanel,
-  handleButton,
-  handleSelectMenu,
-  handleModal,
-};
+// Alapértelmezett Faceit-ellenőrzés: ha a tag összekötötte a Steam-fiókját, és a FACEIT API be van állítva,
+// a valódi szintet és ELO-t adja vissza. Bármilyen hiba esetén null (a keresés ettől még kimegy).
+async function defaultVerifyFaceit(userId) {
+  try {
+    const { getFaceitStatsBySteamId, isFaceitConfigured } = require('./faceit');
+    if (!isFaceitConfigured()) return null;
+    const { getLinkedSteamId } = require('./steamLinkService');
+    const steamId = await getLinkedSteamId(userId);
+    if (!steamId) return null;
+    const stats = await getFaceitStatsBySteamId(steamId);
+    const level = Number(stats?.skillLevel);
+    if (!Number.isInteger(level) || level < 1 || level > 10) return null;
+    return { level, elo: stats.faceitElo != null ? Number(stats.faceitElo).toLocaleString('hu-HU') : '?' };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = LfgManager;
+module.exports.MODES = MODES;
+module.exports.STATUS = STATUS;

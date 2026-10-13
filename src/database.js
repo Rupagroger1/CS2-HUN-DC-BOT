@@ -1164,6 +1164,124 @@ const SQLITE_SCHEMA_STATEMENTS = [
       PRIMARY KEY (guild_id, user_id)
     )
   `,
+  `
+    CREATE TABLE IF NOT EXISTS lfg_posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT,
+      owner_id TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      team_size INTEGER NOT NULL,
+      missing INTEGER NOT NULL,
+      members_json TEXT NOT NULL,
+      rank_text TEXT,
+      rank_role_id TEXT,
+      when_label TEXT,
+      note TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      closed_at INTEGER,
+      room_channel_id TEXT,
+      room_created_at INTEGER,
+      room_deleted_at INTEGER
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_lfg_posts_owner_status
+    ON lfg_posts (guild_id, owner_id, status)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_lfg_posts_status_expiry
+    ON lfg_posts (status, expires_at)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS pug_lobbies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT,
+      creator_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      state_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      closed_at INTEGER
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_pug_lobbies_status_expiry
+    ON pug_lobbies (status, expires_at)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS pug_players (
+      lobby_id INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      guild_id TEXT NOT NULL,
+      display_name TEXT,
+      rating INTEGER NOT NULL,
+      rating_source TEXT NOT NULL,
+      rating_label TEXT,
+      team TEXT,
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (lobby_id, user_id)
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_pug_players_guild_user
+    ON pug_players (guild_id, user_id)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS audit_log_archive (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      action TEXT NOT NULL,
+      user_id TEXT,
+      target_id TEXT,
+      executor_id TEXT,
+      channel_id TEXT,
+      message_id TEXT,
+      role_id TEXT,
+      reason TEXT,
+      entry_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_audit_log_archive_guild_created
+    ON audit_log_archive (guild_id, created_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_audit_log_archive_guild_user
+    ON audit_log_archive (guild_id, user_id, created_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_audit_log_archive_guild_executor
+    ON audit_log_archive (guild_id, executor_id, created_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_audit_log_archive_guild_action
+    ON audit_log_archive (guild_id, action, created_at)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS message_snapshots (
+      message_id TEXT PRIMARY KEY,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      content TEXT,
+      attachments_json TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_message_snapshots_updated
+    ON message_snapshots (updated_at)
+  `,
 ];
 
 function mysqlEngineSuffix() {
@@ -1504,6 +1622,92 @@ const MYSQL_SCHEMA_STATEMENTS = [
       PRIMARY KEY (guild_id, user_id)
     )${mysqlEngineSuffix()}
   `,
+  `
+    CREATE TABLE IF NOT EXISTS lfg_posts (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      message_id VARCHAR(32) NULL,
+      owner_id VARCHAR(32) NOT NULL,
+      mode VARCHAR(32) NOT NULL,
+      team_size INT NOT NULL,
+      missing INT NOT NULL,
+      members_json TEXT NOT NULL,
+      rank_text VARCHAR(255) NULL,
+      rank_role_id VARCHAR(32) NULL,
+      when_label VARCHAR(100) NULL,
+      note TEXT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'open',
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      closed_at BIGINT NULL,
+      room_channel_id VARCHAR(32) NULL,
+      room_created_at BIGINT NULL,
+      room_deleted_at BIGINT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS pug_lobbies (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      message_id VARCHAR(32) NULL,
+      creator_id VARCHAR(32) NOT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'open',
+      state_json TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      closed_at BIGINT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS pug_players (
+      lobby_id BIGINT UNSIGNED NOT NULL,
+      user_id VARCHAR(32) NOT NULL,
+      guild_id VARCHAR(32) NOT NULL,
+      display_name VARCHAR(100) NULL,
+      rating INT NOT NULL,
+      rating_source VARCHAR(16) NOT NULL,
+      rating_label VARCHAR(100) NULL,
+      team VARCHAR(1) NULL,
+      joined_at BIGINT NOT NULL,
+      PRIMARY KEY (lobby_id, user_id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS audit_log_archive (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      category VARCHAR(64) NOT NULL,
+      action VARCHAR(96) NOT NULL,
+      user_id VARCHAR(32) NULL,
+      target_id VARCHAR(32) NULL,
+      executor_id VARCHAR(32) NULL,
+      channel_id VARCHAR(32) NULL,
+      message_id VARCHAR(32) NULL,
+      role_id VARCHAR(32) NULL,
+      reason TEXT NULL,
+      entry_json MEDIUMTEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS message_snapshots (
+      message_id VARCHAR(32) NOT NULL,
+      guild_id VARCHAR(32) NOT NULL,
+      channel_id VARCHAR(32) NOT NULL,
+      author_id VARCHAR(32) NOT NULL,
+      content TEXT NULL,
+      attachments_json TEXT NULL,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (message_id)
+    )${mysqlEngineSuffix()}
+  `,
 ];
 
 const MYSQL_INDEX_DEFINITIONS = [
@@ -1527,6 +1731,15 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'moderation_cases', name: 'idx_moderation_cases_guild_active_action_expiry_user', definition: '(guild_id, active, action_type, expires_at, user_id, created_at)' },
   { table: 'command_usage', name: 'idx_command_usage_guild_used', definition: '(guild_id, used_at)' },
   { table: 'command_usage', name: 'idx_command_usage_guild_command_used', definition: '(guild_id, command_name, used_at)' },
+  { table: 'lfg_posts', name: 'idx_lfg_posts_owner_status', definition: '(guild_id, owner_id, status)' },
+  { table: 'lfg_posts', name: 'idx_lfg_posts_status_expiry', definition: '(status, expires_at)' },
+  { table: 'pug_lobbies', name: 'idx_pug_lobbies_status_expiry', definition: '(status, expires_at)' },
+  { table: 'pug_players', name: 'idx_pug_players_guild_user', definition: '(guild_id, user_id)' },
+  { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_created', definition: '(guild_id, created_at)' },
+  { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_user', definition: '(guild_id, user_id, created_at)' },
+  { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_executor', definition: '(guild_id, executor_id, created_at)' },
+  { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_action', definition: '(guild_id, action, created_at)' },
+  { table: 'message_snapshots', name: 'idx_message_snapshots_updated', definition: '(updated_at)' },
 ];
 
 function stripIdentifierQuotes(value) {
@@ -2575,7 +2788,7 @@ async function ensureMysqlColumns(dbInstanceRef) {
 
 async function ensureSqliteSchema(dbInstanceRef) {
   for (const statement of SQLITE_SCHEMA_STATEMENTS) {
-    await dbInstanceRef.run(statement);
+    await runSchemaStatement(dbInstanceRef, statement);
   }
 
   await ensureSqliteColumns(dbInstanceRef);
@@ -2583,15 +2796,33 @@ async function ensureSqliteSchema(dbInstanceRef) {
   await persistNow();
 }
 
+// A tartós napló és az üzenet-pillanatképek táblái kiegészítők: ha a létrehozásuk valamiért nem sikerül, a bot ettől még elindul
+// (a két szolgáltatás adatbázis-hibánál magától kihagyja az írást), nem áll le az egész.
+const OPTIONAL_SCHEMA_TABLES = ['audit_log_archive', 'message_snapshots'];
+
+async function runSchemaStatement(dbInstanceRef, statement) {
+  try {
+    await dbInstanceRef.run(statement);
+  } catch (error) {
+    if (!OPTIONAL_SCHEMA_TABLES.some((table) => String(statement).includes(table))) throw error;
+    console.warn(`Opcionális tábla / index létrehozása sikertelen: ${error.message}`);
+  }
+}
+
 async function ensureMysqlSchema(dbInstanceRef) {
   for (const statement of MYSQL_SCHEMA_STATEMENTS) {
-    await dbInstanceRef.run(statement);
+    await runSchemaStatement(dbInstanceRef, statement);
   }
 
   await ensureMysqlColumns(dbInstanceRef);
 
   for (const index of MYSQL_INDEX_DEFINITIONS) {
-    await ensureMysqlIndex(dbInstanceRef, index.table, index.name, index.definition);
+    try {
+      await ensureMysqlIndex(dbInstanceRef, index.table, index.name, index.definition);
+    } catch (error) {
+      if (!OPTIONAL_SCHEMA_TABLES.includes(index.table)) throw error;
+      console.warn(`Opcionális index létrehozása sikertelen (${index.name}): ${error.message}`);
+    }
   }
 
   await backfillProfileProgress(dbInstanceRef);

@@ -3,12 +3,12 @@
 // 1. Médiazár: a frissen belépett tagok (alapból az első 24 órában, a SZINT 5 alattiak) nem küldhetnek képet, GIF-et,
 //    fájlt vagy linket. A bot törli, és egy magától eltűnő üzenetben elmondja, mikortól lehet.
 // 2. Feltört fiók: ha valaki ugyanazt az üzenetet rövid időn belül több csatornába is elküldi, a bot mindet törli,
-//    némítja a fiókot, és riasztja a moderátorokat.
+//    némítja a fiókot, és riasztja az adminisztrátorokat.
 // 3. Adathalász-linkek: két frissülő nyilvános lista, és a Steam-, Discord- és FACEIT-utánzó címek felismerése.
-// 4. A régi kulcsszavas/linkes szűrő (index.js) döntései is naplózódnak; aki ismétel, rövid némítást kap.
+// 4. A régi kulcsszavas/linkes szűrő (spamFilter.js) döntései is naplózódnak; aki ismétel, rövid némítást kap.
 // 5. MI-képellenőrzés (csak ha van ANTHROPIC_API_KEY): az új tagok képeit és GIF-jeit a Claude osztályozza.
 //
-// A komoly esetekről riasztás megy a moderátori csatornába, Némítás feloldása / Kirúgás / Kitiltás gombokkal; az
+// A komoly esetekről riasztás megy az adminisztrátori csatornába, Némítás feloldása / Kirúgás / Kitiltás gombokkal; az
 // apróbb esetek (médiazár, egyszeri spamtörlés) csak a naplócsatornába kerülnek. A konzolra csak valódi hiba megy.
 const { domainToUnicode } = require('node:url');
 const {
@@ -21,7 +21,14 @@ const {
   escapeMarkdown,
 } = require('discord.js');
 const { getProfileLevel } = require('../leveling');
-const { STAFF_LEVELS, ensureMinimumStaffLevel } = require('./commandAccess');
+const { FOADMIN_ROLE_IDS, STAFF_LEVELS, ensureMinimumStaffLevel } = require('./commandAccess');
+const {
+  collectMessageText,
+  extractHostCandidates,
+  extractUrls,
+  hasMediaOrLink,
+  hostnameOf,
+} = require('./messageContent');
 const {
   clearTimeoutCases,
   closeActiveCases,
@@ -54,6 +61,11 @@ function parseSnowflake(value) {
 }
 
 const ENABLED = envBool('SECURITY_GUARD_ENABLED', true);
+// Az adminisztrátorok nem esnek a szűrők alá, de a feltört adminisztrátori fiók védelme miatt az adathalász-linket és a több csatornába
+// küldött azonos üzenetet náluk is megfogjuk (törlés + riasztás).
+const STAFF_CHECKS = envBool('SECURITY_STAFF_CHECKS', true);
+// A webhookok és idegen botok üzenetét (nem a saját botunkét) csak az adathalász-linkekre nézzük át.
+const BOT_MESSAGE_CHECKS = envBool('SECURITY_BOT_MESSAGE_CHECKS', true);
 // A szerver Discord-beállításaiban megadott biztonsági riasztás-csatorna (config szoba); oda mennek az AutoMod-riasztások is.
 const DEFAULT_ALERT_CHANNEL_ID = '1112092321673121792';
 const MEDIA_LOCK_MS = envInt('SECURITY_MEDIA_LOCK_HOURS', 24) * HOUR_MS;
@@ -70,6 +82,8 @@ const FLOOD_COUNT = 5;
 const NOTICE_COOLDOWN_MS = 10 * MINUTE_MS;
 const NOTICE_LIFETIME_MS = 15 * 1000;
 const ACTIONED_GRACE_MS = 2 * MINUTE_MS;
+const CLAIM_MS = 2 * MINUTE_MS;
+const STAFF_ALERT_COOLDOWN_MS = 10 * MINUTE_MS;
 
 const PHISHING_LIST_URLS = envList('SECURITY_PHISHING_LIST_URLS', [
   'https://phish.sinking.yachts/v2/all',
@@ -110,7 +124,10 @@ const PROTECTED_BRANDS = [
   { label: 'discordapp', hosts: ['discordapp.com', 'discordapp.net'], distance: 1 },
   { label: 'faceit', hosts: ['faceit.com'], distance: 1 },
 ];
-const SCAM_WORDS = ['gift', 'nitro', 'free', 'promo', 'airdrop', 'claim', 'drop', 'reward', 'bonus', 'trade', 'giveaway', 'skins', 'case'];
+const SCAM_WORDS = ['gift', 'nitro', 'free', 'promo', 'airdrop', 'claim', 'drop', 'reward', 'bonus', 'trade', 'giveaway', 'skins', 'case',
+  'verify', 'verification', 'login', 'signin', 'support', 'security', 'staff', 'partner', 'hypesquad', 'moderator', 'academy', 'auth', 'appeal', 'prize', 'winner'];
+// Törvényes, márkanevet aldomainként használó címek (a „discord.valami.hu” szabály ne találjon rájuk).
+const BRAND_SUBDOMAIN_ALLOW = ['js.org', 'fandom.com', 'bots.gg'];
 const SECOND_LEVEL_SUFFIXES = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac']);
 
 // Gyakori betű-utánzatok (cirill, görög, számjegyek) latin megfelelője.
@@ -130,13 +147,36 @@ function normalizeLabel(label) {
   return value.replace(/[^a-z]/g, '');
 }
 
+// Mint a normalizeLabel, de a nem leképezhető, nem ASCII betűt (ı, ɪ, ø, ł...) nem eldobja, hanem „?” joker lesz belőle, így egy
+// ismeretlen hasonmás-betű nem rövidíti meg a címkét és nem viszi ki a hasonlósági határból.
+function normalizeLabelWild(label) {
+  let value = String(label ?? '').toLowerCase();
+  if (value.startsWith('xn--')) value = domainToUnicode(value) || value;
+  value = value.normalize('NFKD').replace(/[̀-ͯ]/g, '');
+  value = value.replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/cl/g, 'd');
+  value = [...value].map((char) => CONFUSABLES[char] ?? char).join('');
+  return value.replace(/[^\x00-\x7f]/gu, '?').replace(/[^a-z?]/g, '');
+}
+
+// A címkét normalizáljuk (cl → d, l → i...), ezért a csaló szavakat is ugyanígy: különben a „claim” és a „login” sosem találna.
+const SCAM_WORDS_NORM = SCAM_WORDS.map((word) => normalizeLabel(word));
+
+function wildIncludes(label, needle) {
+  for (let i = 0; i + needle.length <= label.length; i += 1) {
+    let ok = true;
+    for (let j = 0; j < needle.length && ok; j += 1) ok = label[i + j] === needle[j] || label[i + j] === '?';
+    if (ok) return true;
+  }
+  return false;
+}
+
 function damerauLevenshtein(a, b) {
   const rows = a.length + 1;
   const cols = b.length + 1;
   const d = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (__, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i < rows; i += 1) {
     for (let j = 1; j < cols; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const cost = a[i - 1] === b[j - 1] || a[i - 1] === '?' ? 0 : 1;
       d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
@@ -163,9 +203,9 @@ function registrableLabel(host) {
 // Steam-, Discord- vagy FACEIT-utánzó cím? Visszaadja az utánzott márkát, vagy null-t.
 function detectLookalike(host) {
   if (!host || hostMatches(host, SAFE_HOSTS)) return null;
-  const label = normalizeLabel(registrableLabel(host));
-  const allLabels = host.split('.').map(normalizeLabel);
-  const hasScamWord = SCAM_WORDS.some((word) => label.includes(word));
+  const label = normalizeLabelWild(registrableLabel(host));
+  const allLabels = host.split('.').map(normalizeLabelWild);
+  const hasScamWord = SCAM_WORDS_NORM.some((word) => wildIncludes(label, word));
   for (const brand of PROTECTED_BRANDS) {
     if (hostMatches(host, brand.hosts)) return null;
     if (label === brand.label) return brand.label;
@@ -173,58 +213,64 @@ function detectLookalike(host) {
       && damerauLevenshtein(label, brand.label) <= brand.distance) {
       return brand.label;
     }
-    if (label.includes(brand.label) && (brand.anyLabel || hasScamWord)) return brand.label;
+    if (wildIncludes(label, brand.label) && (brand.anyLabel || hasScamWord)) return brand.label;
+    // discord.com.valami.ru, steamcommunity.com.valami.ru: a valódi cím egy idegen domain előtagjaként.
+    if (brand.hosts.some((brandHost) => host.startsWith(`${brandHost}.`) || host.includes(`.${brandHost}.`))) return brand.label;
     // steamcommunity.com.valami.ru: a márkanév aldomainként egy idegen domain előtt.
     if (brand.anyLabel && allLabels.slice(0, -2).includes(brand.label)) return brand.label;
+    // discord.valami.ru, faceit.valami.ru, nitro.discord.valami.ru: a márkanév aldomainként (a nem „anyLabel” márkáknál is).
+    if (!brand.anyLabel && allLabels.slice(0, -2).includes(brand.label) && !hostMatches(host, BRAND_SUBDOMAIN_ALLOW)) return brand.label;
   }
   return null;
 }
 
-function extractUrls(text) {
-  return (String(text ?? '').match(/https?:\/\/[^\s<>()]+/gi) ?? []).map((raw) => raw.replace(/[),.]+$/, ''));
-}
-
-function hostnameOf(rawUrl) {
-  try {
-    return new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
-  } catch {
-    return null;
+// Ugyanannak az üzenetnek a "lenyomata" a feltört-fiók felismeréshez: kisbetűs szöveg említések nélkül (a továbbított
+// üzenet és a szavazás szövegével) + csatolmányok. A késve érkező link-előnézet (embed) nem része: a példányoknál eltérhet.
+function messageParts(message) {
+  const parts = [message.content ?? ''];
+  for (const snapshot of message.messageSnapshots?.values?.() ?? []) parts.push(snapshot?.content ?? '');
+  if (message.poll) {
+    parts.push(message.poll.question?.text ?? '');
+    for (const answer of message.poll.answers?.values?.() ?? []) parts.push(answer?.text ?? '');
   }
+  return parts;
 }
 
-function messageText(message) {
-  const parts = [message?.content ?? ''];
-  for (const embed of message?.embeds ?? []) {
-    parts.push(embed.url ?? '', embed.title ?? '', embed.description ?? '');
-  }
-  return parts.join(' ');
-}
-
-const DISCORD_INVITE_RE = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/[\w-]+/gi;
-
-// Kép, GIF, fájl vagy link van az üzenetben? (A Discord-meghívókat a meghívó-szűrő kezeli, azokat itt nem nézzük.)
-function hasMedia(message) {
-  if ((message.attachments?.size ?? 0) > 0) return true;
-  const withoutInvites = String(message.content ?? '').replace(DISCORD_INVITE_RE, '');
-  return /https?:\/\//i.test(withoutInvites);
-}
-
-// Ugyanannak az üzenetnek a "lenyomata" a feltört-fiók felismeréshez: kisbetűs szöveg említések nélkül + csatolmányok.
+// Ujjlenyomat: Unicode-normalizálás, minden láthatatlan / kombináló / írásjel / emoji / szóköz kiesik, a linkből csak az állomásnév
+// marad (a lekérdezés és az útvonal csatornánként változtatható), így az 1 karakteres eltérés nem játssza ki.
 function duplicateKey(message) {
-  const text = String(message.content ?? '')
+  const text = messageParts(message).join(' ')
+    .normalize('NFKC')
     .toLowerCase()
     .replace(/<[@#][!&]?\d+>/g, '')
-    .replace(/[​-‏⁠﻿]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const files = [...(message.attachments?.values() ?? [])].map((file) => `${file.name}:${file.size}`).join('|');
-  if (!files && text.length < 12 && !/https?:\/\//.test(text)) return null;
+    .replace(/(?:https?|ftp):\/\/[^\s<]+/giu, (url) => ` \uE000${hostnameOf(url) ?? ''}\uE000 `)
+    .replace(/[\p{Cf}\p{M}\p{Cc}ㅤᅟᅠ⠀᠎]/gu, '')
+    .replace(/[^\p{L}\p{N}\uE000]+/gu, '');
+  const files = [message, ...(message.messageSnapshots?.values?.() ?? [])]
+    .flatMap((item) => [...(item?.attachments?.values?.() ?? [])])
+    .map((file) => `${file.name}:${file.size}`)
+    .join('|');
+  if (!files && text.length < 12 && !extractUrls(text).length) return null;
   return `${text}#${files}`;
+}
+
+// Második kulcs: ugyanaz az idegen (nem biztonságos) állomásnév-készlet, bármi legyen a szöveg körülötte.
+function duplicateLinkKey(message) {
+  const hosts = new Set();
+  for (const host of extractHostCandidates(collectMessageText(message))) {
+    if (host && !hostMatches(host, SAFE_HOSTS)) hosts.add(host);
+  }
+  return hosts.size ? `L:${[...hosts].sort().join(',')}` : null;
 }
 
 // A riasztásban a linkek ne legyenek kattinthatók (hxxp://pelda[.]com).
 function defang(text) {
   return String(text ?? '').replace(/\bhttps?:\/\/([^\s/]+)/gi, (match, host) => `hxxp://${host.replace(/\./g, '[.]')}`);
+}
+
+// Az embedek tartalmának lenyomata: ebből látszik, ha egy szerkesztésnél csak a link-előnézet érkezett meg.
+function embedSignature(message) {
+  return (message?.embeds ?? []).map((embed) => `${embed.url ?? ''}|${embed.title ?? ''}|${embed.description ?? ''}`).join('\n');
 }
 
 function truncate(text, max) {
@@ -335,6 +381,8 @@ class SecurityGuard {
     this.strikes = new Map(); // `${kind}:${userId}` -> [timestamp]
     this.notices = new Map(); // userId -> utolsó médiazár-figyelmeztetés ideje
     this.actioned = new Map(); // userId -> eddig az időpontig minden további üzenetét töröljük (feltört fiók)
+    this.claimed = new Map(); // üzenet-azonosító -> eddig lefoglalt (egy üzenetre csak egyszer lépünk, a létrehozás és az embed-frissítés versenyénél)
+    this.alertCooldown = new Map(); // adminisztrátor / bot-forrás -> eddig nem küldünk új riasztást (ping-áradat ellen)
     this.ai = { client: null, loadFailed: false, disabledUntil: 0, calls: [], perUser: new Map(), cache: new Map(), lastWarnAt: 0 };
     this.timers = [];
   }
@@ -361,6 +409,8 @@ class SecurityGuard {
     }
     for (const [userId, at] of this.notices) if (now - at > NOTICE_COOLDOWN_MS) this.notices.delete(userId);
     for (const [userId, until] of this.actioned) if (now > until) this.actioned.delete(userId);
+    for (const [id, until] of this.claimed) if (now > until) this.claimed.delete(id);
+    for (const [key, until] of this.alertCooldown) if (now > until) this.alertCooldown.delete(key);
     for (const [key, entry] of this.ai.cache) if (now - entry.at > AI_VERDICT_CACHE_MS) this.ai.cache.delete(key);
     this.ai.calls = this.ai.calls.filter((at) => now - at <= HOUR_MS);
     for (const [userId, stamps] of this.ai.perUser) {
@@ -380,10 +430,10 @@ class SecurityGuard {
   }
 
   // Új üzenet ellenőrzése. Ha a bot törölte (és nem kell tovább feldolgozni), { handled: true }.
-  async inspectMessage(message, { legacyReason = null, isEdit = false } = {}) {
+  async inspectMessage(message, { legacyReason = null, isEdit = false, skipAi = false } = {}) {
     if (!ENABLED || !message?.guild || message.author?.bot || !message.member) return { handled: false };
     if (this.guildId && message.guild.id !== this.guildId) return { handled: false };
-    if (this.isExempt(message)) return { handled: false };
+    if (this.isExempt(message)) return STAFF_CHECKS ? this.inspectStaffMessage(message, { isEdit }) : { handled: false };
 
     const userId = message.author.id;
     // Egy már lefogott (feltört) fiók további üzenetei azonnal törlődnek, új riasztás nélkül.
@@ -417,37 +467,121 @@ class SecurityGuard {
       return { handled: true };
     }
 
-    if (hasMedia(message)) {
+    if (hasMediaOrLink(message)) {
       const unlockAt = await this.mediaLockUntil(message.member);
       if (unlockAt) {
         await this.handleMediaLock(message, unlockAt);
         return { handled: true };
       }
-      if (await this.isAiCandidate(message.member)) {
+      if (!skipAi && await this.isAiCandidate(message.member)) {
         this.scheduleAiCheck(message);
       }
     }
     return { handled: false };
   }
 
-  // Szerkesztett üzenet: utólag beírt link, illetve a késve megérkező link-előnézet (GIF) ellenőrzése.
-  async inspectMessageUpdate(oldMessage, newMessage) {
-    if (!ENABLED || !newMessage || newMessage.partial || !newMessage.guild || newMessage.author?.bot) return;
+  // Egy üzenetre csak egyszer lépünk (a létrehozás és a késve érkező embed-frissítés párhuzamosan is lefuthat).
+  claimMessage(message) {
+    const id = message?.id;
+    if (!id) return true;
+    const now = Date.now();
+    if ((this.claimed.get(id) ?? 0) > now) return false;
+    this.claimed.set(id, now + CLAIM_MS);
+    return true;
+  }
+
+  // Staff / bot-forrásonként az első riasztás pingel, a következők STAFF_ALERT_COOLDOWN_MS-ig csak törölnek.
+  shouldAlert(key) {
+    const now = Date.now();
+    if ((this.alertCooldown.get(key) ?? 0) > now) return false;
+    this.alertCooldown.set(key, now + STAFF_ALERT_COOLDOWN_MS);
+    return true;
+  }
+
+  // Az adminisztrátor nem esik a szűrők alá, de a feltört adminisztrátori fiók okozza a legnagyobb kárt: az adathalász-linket és a több
+  // csatornába küldött azonos üzenetet itt is megfogjuk (törlés + riasztás a FőAdminoknak; a több csatornás küldésnél némítás,
+  // ha a bot meg tudja tenni). Egyetlen adathalász-link miatt az adminisztrátort nem némítjuk (lehet, hogy jelenti a linket).
+  async inspectStaffMessage(message, { isEdit = false } = {}) {
+    const phishingHit = this.findPhishing(message);
+    if (phishingHit) {
+      await this.handleScam(message, {
+        title: 'Adminisztrátori fiók: adathalász link',
+        reason: phishingHit.brand
+          ? `${phishingHit.brand}-utánzó cím: ${phishingHit.host}`
+          : `ismert adathalász-cím: ${phishingHit.host}`,
+        moderationReason: 'Adathalász link (biztonsági őr)',
+        staff: true,
+      });
+      return { handled: true };
+    }
+    if (!isEdit) {
+      const duplicate = this.trackDuplicate(message);
+      // Az adminisztrátor jogosan küldhet ki egy közleményt több csatornába: csak az idegen (nem megbízható) címre mutató linket gyanúsítjuk.
+      if (duplicate?.kind === 'cross' && this.hasUnsafeLink(message)) {
+        await this.handleHackedAccount(message, duplicate, { staff: true });
+        return { handled: true };
+      }
+    }
+    return { handled: false };
+  }
+
+  // Webhookok és idegen botok üzenete (a saját botunké és a rendszerüzenetek nem): csak az adathalász-linkeket nézzük át, mert
+  // egy feltört webhook vagy bot ugyanúgy terjeszthet átverést. Törlés + riasztás; némítani nem lehet.
+  async inspectBotMessage(message) {
+    if (!ENABLED || !BOT_MESSAGE_CHECKS || !message?.guild || !message.author || message.partial) return { handled: false };
+    if (this.guildId && message.guild.id !== this.guildId) return { handled: false };
+    if (message.author.id === this.client.user?.id || message.system) return { handled: false };
+    const hit = this.findPhishing(message);
+    if (!hit) return { handled: false };
+    if (!this.claimMessage(message)) return { handled: true };
+    const source = message.webhookId ? 'webhook' : 'bot';
+    const reason = hit.brand ? `${hit.brand}-utánzó cím: ${hit.host}` : `ismert adathalász-cím: ${hit.host}`;
+    await this.deleteMessage(message, `biztonsági őr: adathalász link (${source}, ${hit.host})`);
+    // Egy támadó webhook / bot tucatnyi üzenetre sem küld tucatnyi pinget: az első riasztás után a többit csak törli.
+    if (!this.shouldAlert(`bot:${message.webhookId ?? message.author.id}`)) return { handled: true };
+    await this.sendAlert({
+      title: source === 'webhook' ? 'Webhook: adathalász link' : 'Bot: adathalász link',
+      user: message.author,
+      member: null,
+      color: COLORS.alert,
+      fields: [
+        { name: 'Ok', value: reason },
+        { name: 'Csatorna', value: `<#${message.channelId}>`, inline: true },
+        { name: 'Intézkedés', value: 'Törölve (a webhook / bot nem némítható; vizsgáld meg, kinek a kulcsa lehet kiszivárogva)', inline: true },
+        { name: 'Üzenet', value: quoteBlock(collectMessageText(message)) },
+      ],
+      actions: false,
+      pingStaff: true,
+    });
+    return { handled: true };
+  }
+
+  // Szerkesztett üzenet: az utólag beírt (vagy a későn érkező link-előnézettel megjelenő) tartalom ugyanazon a szűrőn megy át,
+  // mint az új üzenet (a régi szűrő ítéletét a hívó adja meg). Visszaad: { handled }.
+  async inspectMessageUpdate(oldMessage, newMessage, { legacyReason = null } = {}) {
+    if (!ENABLED || !newMessage || newMessage.partial || !newMessage.guild) return { handled: false };
+    if (newMessage.author?.bot) return this.inspectBotMessage(newMessage);
     const contentChanged = oldMessage?.partial || (oldMessage?.content ?? '') !== (newMessage.content ?? '');
-    if (contentChanged) {
-      const result = await this.inspectMessage(newMessage, { isEdit: true });
-      if (result.handled) return;
+    const embedsChanged = embedSignature(oldMessage) !== embedSignature(newMessage);
+    if (contentChanged || embedsChanged) {
+      // A késve érkező előnézet képeit az alábbi embedsOnly ellenőrzés nézi, itt nem ütemezünk második MI-hívást.
+      const result = await this.inspectMessage(newMessage, { legacyReason, isEdit: true, skipAi: !contentChanged });
+      if (result.handled) return result;
     }
     const embedsArrived = (oldMessage?.embeds?.length ?? 0) === 0 && (newMessage.embeds?.length ?? 0) > 0;
     if (embedsArrived && newMessage.member && !this.isExempt(newMessage) && await this.isAiCandidate(newMessage.member)) {
       this.scheduleAiCheck(newMessage, { embedsOnly: true });
     }
+    return { handled: false };
+  }
+
+  hasUnsafeLink(message) {
+    return extractHostCandidates(collectMessageText(message)).some((host) => host && !hostMatches(host, SAFE_HOSTS));
   }
 
   findPhishing(message) {
-    for (const url of extractUrls(messageText(message))) {
-      const host = hostnameOf(url);
-      if (!host || hostMatches(host, SAFE_HOSTS)) continue;
+    for (const host of extractHostCandidates(collectMessageText(message))) {
+      if (!host || host.length > 253 || hostMatches(host, SAFE_HOSTS)) continue;
       const brand = detectLookalike(host);
       if (brand) return { host, brand };
       if (this.phishing.has(host)) return { host, brand: null };
@@ -457,15 +591,16 @@ class SecurityGuard {
 
   trackDuplicate(message) {
     const key = duplicateKey(message);
-    if (!key) return null;
+    const linkKey = duplicateLinkKey(message);
+    if (!key && !linkKey) return null;
     const now = Date.now();
     const userId = message.author.id;
     const entries = (this.recent.get(userId) ?? []).filter((entry) => now - entry.at <= DUPLICATE_WINDOW_MS);
-    entries.push({ key, channelId: message.channelId, messageId: message.id, at: now });
+    entries.push({ key, linkKey, channelId: message.channelId, messageId: message.id, at: now });
     if (entries.length > 30) entries.splice(0, entries.length - 30);
     this.recent.set(userId, entries);
 
-    const same = entries.filter((entry) => entry.key === key);
+    const same = entries.filter((entry) => (key && entry.key === key) || (linkKey && entry.linkKey === linkKey));
     const channels = new Set(same.map((entry) => entry.channelId));
     if (channels.size >= DUPLICATE_CHANNELS) return { kind: 'cross', entries: same, channelCount: channels.size };
     const flood = same.filter((entry) => now - entry.at <= FLOOD_WINDOW_MS);
@@ -523,9 +658,31 @@ class SecurityGuard {
     await message.delete().catch(() => {});
   }
 
-  async handleScam(message, { title, reason, moderationReason }) {
+  async handleScam(message, { title, reason, moderationReason, staff = false }) {
     const member = message.member;
+    if (!this.claimMessage(message)) return;
+    const text = collectMessageText(message) || message.content;
     await this.deleteMessage(message, `biztonsági őr: ${title.toLowerCase()} (${reason})`);
+    if (staff) {
+      // Egy feltört adminisztrátori fiók tucatnyi üzenete ne jelentsen tucatnyi FőAdmin-pinget: az első riasztás után a többit csak törli.
+      if (!this.shouldAlert(`staff:${message.author.id}`)) return;
+      // Adminisztrátori fióknál csak törlés és riasztás: a FőAdminok eldöntik, feltört-e a fiók (a gombokkal azonnal lépni is tudnak).
+      await this.sendAlert({
+        title,
+        user: message.author,
+        member,
+        color: COLORS.alert,
+        fields: [
+          { name: 'Ok', value: `${reason}. Ha nem az adminisztrátor küldte tudatosan, a fiókja feltört lehet.` },
+          { name: 'Csatorna', value: `<#${message.channelId}>`, inline: true },
+          { name: 'Intézkedés', value: 'Törölve (adminisztrátort nem némítunk automatikusan)', inline: true },
+          { name: 'Üzenet', value: quoteBlock(text) },
+        ],
+        actions: true,
+        pingStaff: true,
+      });
+      return;
+    }
     this.actioned.set(message.author.id, Date.now() + ACTIONED_GRACE_MS);
     const muted = await this.timeoutMember(member, SCAM_TIMEOUT_MS, moderationReason, 'scam');
     if (muted) await this.dmCompromisedNotice(member, 'gyanús linket');
@@ -538,15 +695,16 @@ class SecurityGuard {
         { name: 'Ok', value: reason },
         { name: 'Csatorna', value: `<#${message.channelId}>`, inline: true },
         { name: 'Intézkedés', value: muted ? `Törölve · némítva ${formatDuration(SCAM_TIMEOUT_MS)}` : 'Törölve (némítás nem sikerült)', inline: true },
-        { name: 'Üzenet', value: quoteBlock(message.content) },
+        { name: 'Üzenet', value: quoteBlock(text) },
       ],
       actions: true,
     });
   }
 
-  async handleHackedAccount(message, duplicate) {
+  async handleHackedAccount(message, duplicate, { staff = false } = {}) {
     const member = message.member;
     const userId = message.author.id;
+    if (!this.claimMessage(message)) return;
     this.actioned.set(userId, Date.now() + ACTIONED_GRACE_MS);
     this.recent.delete(userId);
     let deleted = 0;
@@ -563,23 +721,26 @@ class SecurityGuard {
     }
     const durationMs = isCross ? SCAM_TIMEOUT_MS : STRIKE_TIMEOUT_MS;
     const reason = isCross ? 'Ugyanaz az üzenet több csatornába (feltört fiók gyanúja)' : 'Ismételt, egyforma üzenetek (flood)';
-    const muted = await this.timeoutMember(member, durationMs, `${reason} – biztonsági őr`, isCross ? 'hacked' : 'flood');
+    // Staff-tagot nem némítunk automatikusan (a FőAdminok döntenek a riasztás gombjaival).
+    const muted = staff ? false : await this.timeoutMember(member, durationMs, `${reason} – biztonsági őr`, isCross ? 'hacked' : 'flood');
     if (muted && isCross) await this.dmCompromisedNotice(member, 'ugyanazt az üzenetet több csatornába');
     await this.sendAlert({
-      title: isCross ? 'Feltört fiók gyanúja' : 'Üzenet-áradat',
+      title: staff ? 'Adminisztrátori fiók: feltört fiók gyanúja' : (isCross ? 'Feltört fiók gyanúja' : 'Üzenet-áradat'),
       user: message.author,
       member,
       color: isCross ? COLORS.alert : COLORS.warn,
+      pingStaff: staff,
       fields: [
         { name: 'Ok', value: isCross ? `Ugyanaz az üzenet ${duplicate.channelCount} csatornába, ${Math.round(DUPLICATE_WINDOW_MS / 1000)} másodpercen belül.` : `${duplicate.entries.length} egyforma üzenet fél percen belül.` },
-        { name: 'Intézkedés', value: `${deleted} üzenet törölve${muted ? ` · némítva ${formatDuration(durationMs)}` : ' (némítás nem sikerült)'}`, inline: true },
-        { name: 'Üzenet', value: quoteBlock(message.content || [...message.attachments.values()].map((file) => file.name).join(', ')) },
+        { name: 'Intézkedés', value: `${deleted} üzenet törölve${muted ? ` · némítva ${formatDuration(durationMs)}` : (staff ? ' (adminisztrátort nem némítunk automatikusan)' : ' (némítás nem sikerült)')}`, inline: true },
+        { name: 'Üzenet', value: quoteBlock(collectMessageText(message) || [...message.attachments.values()].map((file) => file.name).join(', ')) },
       ],
       actions: true,
     });
   }
 
   async handleLegacySpam(message, legacyReason) {
+    if (!this.claimMessage(message)) return;
     const labels = { 'blocked-domain': 'tiltott link', 'keyword-promo': 'csalásra utaló kulcsszó linkkel vagy képpel', 'image-only': 'szöveg nélküli kép' };
     await this.deleteMessage(message, `spamszűrő: ${labels[legacyReason] ?? legacyReason}`);
     const strikes = this.addStrike('spam', message.author.id);
@@ -594,7 +755,7 @@ class SecurityGuard {
         fields: [
           { name: 'Ok', value: `${SPAM_STRIKES} törölt üzenet ${Math.round(STRIKE_WINDOW_MS / MINUTE_MS)} percen belül (${labels[legacyReason] ?? legacyReason}).` },
           { name: 'Intézkedés', value: muted ? `Törölve · némítva ${formatDuration(STRIKE_TIMEOUT_MS)}` : 'Törölve (némítás nem sikerült)', inline: true },
-          { name: 'Utolsó üzenet', value: quoteBlock(message.content) },
+          { name: 'Utolsó üzenet', value: quoteBlock(collectMessageText(message) || message.content) },
         ],
         actions: true,
       });
@@ -604,6 +765,7 @@ class SecurityGuard {
 
   async handleMediaLock(message, unlockAt) {
     const userId = message.author.id;
+    if (!this.claimMessage(message)) return;
     await this.deleteMessage(message, `médiazár (friss tag, kép/link csak <t:${Math.floor(unlockAt / 1000)}:R> után)`);
     const strikes = this.addStrike('media', userId);
     if (strikes >= MEDIA_LOCK_STRIKES) {
@@ -760,7 +922,7 @@ class SecurityGuard {
       }
       if (verdict.verdict === 'safe') continue;
 
-      // Ha közben már törölték (pl. moderátor), nem büntetünk.
+      // Ha közben már törölték (pl. adminisztrátor), nem büntetünk.
       const stillThere = await message.channel.messages.fetch(message.id).catch(() => null);
       if (!stillThere) return;
       const label = AI_VERDICT_LABELS[verdict.verdict] ?? verdict.verdict;
@@ -800,7 +962,7 @@ class SecurityGuard {
     );
   }
 
-  async sendAlert({ title, user, member, color, fields, actions }) {
+  async sendAlert({ title, user, member, color, fields, actions, pingStaff = false }) {
     const channel = await this.resolveChannel(this.alertChannelId);
     if (!channel) return;
     const joinedAt = member?.joinedTimestamp;
@@ -818,11 +980,14 @@ class SecurityGuard {
         ...fields.map((field) => ({ ...field, value: truncate(field.value, 1024) })),
       )
       .setTimestamp(new Date());
+    // Súlyos esetnél (adminisztrátori fiók, webhook) a FőAdminok is értesülnek; a többi riasztás csak a csatornában látszik.
+    const staffRoles = pingStaff ? [...FOADMIN_ROLE_IDS] : [];
+    const label = user?.bot ? `**${escapeMarkdown(user.username ?? 'bot')}**` : `<@${user.id}>`;
     await channel.send({
-      content: `🛡️ **Biztonsági riasztás** · <@${user.id}>`,
+      content: `🛡️ **Biztonsági riasztás** · ${label}${staffRoles.length ? ` ${staffRoles.map((id) => `<@&${id}>`).join(' ')}` : ''}`,
       embeds: [embed],
       components: actions ? [this.buildActionRow(user.id)] : [],
-      allowedMentions: { parse: [] },
+      allowedMentions: { parse: [], roles: staffRoles },
     }).catch(() => {});
   }
 
@@ -846,7 +1011,7 @@ class SecurityGuard {
     const allowed = await ensureMinimumStaffLevel(
       interaction,
       needsBan ? STAFF_LEVELS.ADMIN : STAFF_LEVELS.PROBAIDOS_ADMIN,
-      needsBan ? 'A kitiltáshoz admin jogosultság kell.' : 'Ehhez a művelethez moderátori jogosultság kell.',
+      needsBan ? 'A kitiltáshoz admin jogosultság kell.' : 'Ehhez a művelethez adminisztrátori jogosultság kell.',
     );
     if (!allowed) return;
     const requiredPermission = {
@@ -883,7 +1048,7 @@ class SecurityGuard {
     const guild = interaction.guild;
     const member = await guild.members.fetch(userId).catch(() => null);
     const moderatorId = interaction.user.id;
-    // A naplóban a gombot megnyomó moderátor látszik végrehajtóként, nem a bot.
+    // A naplóban a gombot megnyomó adminisztrátor látszik végrehajtóként, nem a bot.
     this.client.logManager?.noteModeratorAction?.(userId, moderatorId);
     let result;
 
@@ -944,7 +1109,7 @@ class SecurityGuard {
     if (!original) return;
     const embed = EmbedBuilder.from(original)
       .setColor(COLORS.resolved)
-      .addFields({ name: 'Moderátori döntés', value: `${label} · <@${moderatorId}> · <t:${Math.floor(Date.now() / 1000)}:R>` });
+      .addFields({ name: 'Adminisztrátori döntés', value: `${label} · <@${moderatorId}> · <t:${Math.floor(Date.now() / 1000)}:R>` });
     await alertMessage.edit({ embeds: [embed], components: [], allowedMentions: { parse: [] } }).catch(() => {});
   }
 }
@@ -954,7 +1119,7 @@ module.exports = {
   // Teszteléshez.
   detectLookalike,
   duplicateKey,
-  hasMedia,
+  hasMedia: hasMediaOrLink,
   defang,
   normalizeLabel,
 };

@@ -96,7 +96,7 @@ const CHANNEL_TYPE_LABELS = {
 const ADMIN_SUBCOMMAND_TITLES = {
   warn: '⚠️ Figyelmeztetés',
   'warn-torles': '♻️ Figyelmeztetés törölve',
-  jegyzet: '📝 Moderátori jegyzet',
+  jegyzet: '📝 Adminisztrátori jegyzet',
   kredit: '💰 Kredit módosítva',
   'xp hozzaadas': '✨ XP hozzáadva',
   'xp elvetel': '➖ XP elvéve',
@@ -409,20 +409,26 @@ function memberUpdateCard(entry, context) {
   }
 }
 
+// Ideiglenes szoba: a csatorna a kártya után hamar törlődik (a megemlítés "ismeretlen"-nek látszana), ezért csak a név.
+function voiceChannelLabel(id, name, temp) {
+  if (temp && name) return `**${escapeMarkdown(name)}**`;
+  return channelLabel(id, name);
+}
+
 function voiceCard(entry, context) {
   const meta = entry.metadata ?? {};
   const subject = subjectFor(entry.userId, context, meta);
   switch (entry.action) {
     case 'voice_join':
-      return { color: COLORS.voice, title: '🎤 Belépett hangcsatornába', subject, details: [line('Csatorna', channelLabel(entry.channelId, meta.channelName))] };
+      return { color: COLORS.voice, title: '🎤 Belépett hangcsatornába', subject, details: [line('Csatorna', voiceChannelLabel(entry.channelId, meta.channelName, meta.temp))] };
     case 'voice_leave':
-      return { color: COLORS.voice, title: '🎤 Kilépett a hangcsatornából', subject, details: [line('Csatorna', channelLabel(entry.channelId, meta.channelName))] };
+      return { color: COLORS.voice, title: '🎤 Kilépett a hangcsatornából', subject, details: [line('Csatorna', voiceChannelLabel(entry.channelId, meta.channelName, meta.temp))] };
     case 'voice_move':
       return {
         color: COLORS.voice,
         title: '🎤 Hangcsatornát váltott',
         subject,
-        details: [line('Csatorna', `${channelLabel(meta.fromChannelId, meta.fromChannelName)} → ${channelLabel(meta.toChannelId ?? entry.channelId, meta.toChannelName)}`)],
+        details: [line('Csatorna', `${voiceChannelLabel(meta.fromChannelId, meta.fromChannelName, meta.fromTemp)} → ${voiceChannelLabel(meta.toChannelId ?? entry.channelId, meta.toChannelName, meta.toTemp)}`)],
       };
     case 'voice_server_mute':
     case 'voice_server_deaf': {
@@ -448,7 +454,7 @@ function voiceCard(entry, context) {
         title: closed ? '🔈 Ideiglenes szoba bezárva' : '🔊 Ideiglenes szoba megnyitva',
         subject: subjectFor(entry.userId ?? meta.ownerId, context, meta),
         details: [
-          line('Szoba', [closed ? null : channelLabel(entry.channelId), meta.channelName ? `**${escapeMarkdown(meta.channelName)}**` : null].filter(Boolean).join(' · ')),
+          line('Szoba', voiceChannelLabel(entry.channelId, meta.channelName, true)),
           closed && Number.isFinite(meta.lifetimeMs) ? line('Nyitva volt', formatSpan(meta.lifetimeMs)) : null,
         ],
       };
@@ -563,7 +569,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Indok', plainText(entry.reason) ?? 'nincs megadva'),
         line('Bizonyíték', plainText(meta.evidence, 200)),
         line('Aktív figyelmeztetések', [formatNumber(meta.activeWarnCount ?? 0), expiresAt ? `ez lejár ${stamp(expiresAt, 'R')}` : null].filter(Boolean).join(' · ')),
@@ -577,7 +583,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Indok', plainText(entry.reason)),
         line('Ügy', meta.warnCaseId ? `#${meta.warnCaseId}` : null),
         line('Maradt aktív', formatNumber(meta.remainingWarnCount ?? 0)),
@@ -589,7 +595,7 @@ function adminCard(entry, context) {
       color: COLORS.general,
       title,
       subject,
-      details: [line('Moderátor', moderator), quote(entry.reason, 900)],
+      details: [line('Adminisztrátor', moderator), quote(entry.reason, 900)],
     };
   }
   if (subcommand === 'kredit') {
@@ -598,7 +604,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Művelet', [plainText(meta.operation), meta.amount !== undefined ? `${formatNumber(meta.amount)} kredit` : null].filter(Boolean).join(' · ')),
         line('Egyenleg', changeText(meta.balanceBefore, meta.balanceAfter)),
         line('Indok', plainText(entry.reason)),
@@ -612,7 +618,7 @@ function adminCard(entry, context) {
       title,
       subject,
       details: [
-        line('Moderátor', moderator),
+        line('Adminisztrátor', moderator),
         line('Típus', [XP_TYPE_LABELS[meta.xpType] ?? null, meta.amount ? `${formatNumber(meta.amount)} XP` : null].filter(Boolean).join(' · ')),
         ...types.map((type) => line(type === 'voice' ? 'Hang-XP' : 'Chat-XP', type === 'voice'
           ? changeText(meta.voiceXpBefore, meta.voiceXpAfter)
@@ -623,13 +629,13 @@ function adminCard(entry, context) {
     };
   }
   if (subcommand === 'felfuggesztes-felold') {
-    return { color: COLORS.lifted, title, subject, details: [line('Moderátor', moderator)] };
+    return { color: COLORS.lifted, title, subject, details: [line('Adminisztrátor', moderator)] };
   }
   return {
     color: COLORS.general,
     title,
     subject,
-    details: [line('Moderátor', moderator), line('Indok', plainText(entry.reason)), ...describeExtra(meta, ['command', 'subcommand', 'userTag', 'moderatorTag', 'username', 'avatarUrl'])],
+    details: [line('Adminisztrátor', moderator), line('Indok', plainText(entry.reason)), ...describeExtra(meta, ['command', 'subcommand', 'userTag', 'moderatorTag', 'username', 'avatarUrl'])],
   };
 }
 

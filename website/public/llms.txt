@@ -1,6 +1,6 @@
 # Counter-Strike 2 Hungary
 
-> A Counter-Strike 2 Hungary a magyar CS2-játékosok Discord-közössége (https://cs2hun.hu). Magyarul, percek alatt találsz csapattársat Premierhez, Faceithez, Szárnysegédhez (2v2) és Versengőhöz, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes, csak egy Discord-fiók kell hozzá.
+> A Counter-Strike 2 Hungary – az egyik legnagyobb magyar CS2-közösség a Discordon (https://cs2hun.hu), több mint 6 000 taggal. Magyarul, percek alatt találsz csapattársat Premierhez, Versengőhöz, Szárnysegédhez (2v2) és Faceithez, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes, csak egy Discord-fiók kell hozzá.
 
 Röviden:
 - Platform: Discord-szerver. Nyelv: magyar.
@@ -14,6 +14,8 @@ Röviden:
 
 - [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
 - [CS2 csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs-keresés a szerveren.
+- [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, védelem a szerver szerkezete ellen, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
+- [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul: mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
 - [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
 - [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobás szabályai.
 - [A bot](https://cs2hun.hu/#bot): a szerver saját botjának (CS2 HUN) bemutatója és parancsai.
@@ -21,13 +23,14 @@ Röviden:
 
 ## Mire jó a szerver?
 
-- Csapattárs-keresés: a csapattárs-kereső panelen módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány játékos kell még, a rangot vagy ELO-t és egy megjegyzést (nyelv, időpont). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
-- Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Faceit (külön platform szintekkel és ELO-val), Szárnysegéd (2v2), Versengő (klasszikus 5v5 rangokkal).
+- Csapattárs-keresés: a /csapattárs parancsban kötelezően módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány játékos kell még, a rangot vagy ELO-t és egy megjegyzést (nyelv, időpont). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
+- 10 fős meccs (PUG): a /pug paranccsal lobbyt nyitsz, a többiek a „Csatlakozom” gombbal állnak be. 10 főnél a bot két kiegyensúlyozott csapatot rak össze (Faceit ELO vagy a rang alapján), a két kapitány felváltva tilt a pályákból, és mindkét csapat saját, privát hangszobát kap.
+- Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Versengő (klasszikus 5v5 rangokkal), Szárnysegéd (2v2), Faceit (külön platform szintekkel és ELO-val).
 - CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
 - Szintrendszer: minden üzenet és hangcsatornában töltött perc XP; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.
 - Kredit, bolt és minijátékok, rendszeres nyereményjátékok.
-- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás (kredit és játékok); /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help kilistázza az összeset.
-- Védett szerver: automatikus védelem adathalász linkek és feltört fiókok ellen, aktív moderátorokkal.
+- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites, /meghívó-toplista (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás, /kredit-küldés, /kredit-rangsor (kredit és játékok); /csapattárs, /pug, /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help kilistázza az összeset, részletes leírásuk (használat, példák, szabályok, árak) a https://cs2hun.hu/parancsok oldalon van.
+- Védett szerver: többrétegű, automatikus védelem adathalász linkek, feltört fiókok, tömeges belépések és a szerver elleni támadások ellen, aktív adminisztrátorokkal, naplózott intézkedésekkel és átlátható adatkezeléssel (részletek: https://cs2hun.hu/biztonsag).
 
 ## Opcionális
 

@@ -1,6 +1,9 @@
 const {
   SlashCommandBuilder,
   EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   MessageFlags,
 } = require('discord.js');
 const { runWithRetry, parseRetryAfterMs, sleep } = require('../services/networkRetry');
@@ -44,6 +47,7 @@ let requestChain = Promise.resolve();
 let lastRequestAt = 0;
 
 function scheduleMarketRequest(taskFn) {
+  pendingMarketRequests += 1;
   const run = requestChain.then(async () => {
     if (MIN_REQUEST_INTERVAL_MS > 0) {
       const wait = Math.max(0, lastRequestAt + MIN_REQUEST_INTERVAL_MS - Date.now());
@@ -55,6 +59,7 @@ function scheduleMarketRequest(taskFn) {
     return taskFn();
   });
   requestChain = run.catch(() => {});
+  run.then(() => { pendingMarketRequests -= 1; }, () => { pendingMarketRequests -= 1; });
   return run;
 }
 
@@ -150,24 +155,61 @@ function buildImageUrl(iconPath) {
   return `${STEAM_IMAGE_BASE}${iconPath}`;
 }
 
+const WEAR_CHOICES = [
+  { name: 'Factory New', value: 'Factory New' },
+  { name: 'Minimal Wear', value: 'Minimal Wear' },
+  { name: 'Field-Tested', value: 'Field-Tested' },
+  { name: 'Well-Worn', value: 'Well-Worn' },
+  { name: 'Battle-Scarred', value: 'Battle-Scarred' },
+];
+const AUTOCOMPLETE_MIN_LENGTH = 4;
+const AUTOCOMPLETE_BUDGET_MS = 2200;
+// Az autocomplete minden betűleütésnél lefut, ezért csak akkor hívjuk a Steamet, ha éppen
+// nincs másik piactér-kérés a sorban; különben csak a gyorsítótárból (korábbi találatokból) válaszolunk.
+let pendingMarketRequests = 0;
+const knownSkinNames = new Set();
+
+function tokenize(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[|()™★]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+// A keresőkifejezés szavai alapján pontoz: "ak-47 redline field-tested" is megtalálja az
+// "AK-47 | Redline (Field-Tested)" tételt. A StatTrak/Souvenir változat csak kérésre nyer.
 function pickBestResult(results = [], query) {
   if (!Array.isArray(results) || !results.length) {
     return null;
   }
 
   const normalizedQuery = query.toLowerCase();
-
   const exact = results.find((entry) => entry?.hash_name?.toLowerCase() === normalizedQuery);
   if (exact) {
     return exact;
   }
 
-  const contains = results.find((entry) => entry?.hash_name?.toLowerCase().includes(normalizedQuery));
-  if (contains) {
-    return contains;
+  const queryTokens = tokenize(query);
+  const wantsSpecial = queryTokens.some((token) => token.startsWith('stattrak') || token === 'souvenir');
+  let best = null;
+  let bestScore = -Infinity;
+
+  for (const entry of results) {
+    const nameTokens = tokenize(entry?.hash_name);
+    if (!nameTokens.length) continue;
+    const matched = queryTokens.filter((token) => nameTokens.some((nameToken) => nameToken.includes(token))).length;
+    const isSpecial = nameTokens.some((token) => token.startsWith('stattrak') || token === 'souvenir');
+    const score = (matched * 10)
+      - (nameTokens.length - matched)
+      - (isSpecial && !wantsSpecial ? 15 : 0);
+    if (score > bestScore) {
+      best = entry;
+      bestScore = score;
+    }
   }
 
-  return results[0];
+  return best ?? results[0];
 }
 
 async function performMarketSearch(query) {
@@ -192,6 +234,11 @@ async function searchMarket(query) {
 
   const results = await performMarketSearch(query);
   writeCache(searchCache, cacheKey, results, SEARCH_CACHE_TTL_MS);
+  for (const entry of results) {
+    if (entry?.hash_name && knownSkinNames.size < 5000) {
+      knownSkinNames.add(entry.hash_name);
+    }
+  }
   return results;
 }
 
@@ -240,11 +287,52 @@ module.exports = {
     .addStringOption((option) => option
       .setName('skin')
       .setDescription('Írd be a skin nevét vagy annak egy részletét.')
-      .setRequired(true)),
+      .setAutocomplete(true)
+      .setRequired(true))
+    .addStringOption((option) => option
+      .setName('kopas')
+      .setNameLocalization('hu', 'kopás')
+      .setDescription('Kopottság (ha a névben nem szerepel).')
+      .addChoices(...WEAR_CHOICES)
+      .setRequired(false)),
+
+  async autocomplete(interaction) {
+    const typed = String(interaction.options.getFocused() ?? '').trim();
+    if (typed.length < 2) {
+      await interaction.respond([]);
+      return;
+    }
+
+    const typedTokens = tokenize(typed);
+    const fromKnown = () => [...knownSkinNames]
+      .filter((name) => {
+        const nameTokens = tokenize(name);
+        return typedTokens.every((token) => nameTokens.some((nameToken) => nameToken.includes(token)));
+      })
+      .slice(0, 25);
+
+    let names = fromKnown();
+    if (names.length < 5 && typed.length >= AUTOCOMPLETE_MIN_LENGTH && pendingMarketRequests === 0) {
+      try {
+        await Promise.race([
+          searchMarket(typed),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('autocomplete timeout')), AUTOCOMPLETE_BUDGET_MS)),
+        ]);
+        names = fromKnown();
+      } catch {
+        // Lassú vagy limitált Steam: a már ismert találatokkal válaszolunk.
+      }
+    }
+
+    await interaction.respond(names.map((name) => ({ name: name.slice(0, 100), value: name.slice(0, 100) })));
+  },
 
   async execute(interaction) {
-    const userQuery = interaction.options.getString('skin', true).trim();
-    if (!userQuery) {
+    const rawQuery = interaction.options.getString('skin', true).trim();
+    const wear = interaction.options.getString('kopas');
+    // Ha a név már tartalmaz kopást (zárójeles hash-név), a külön választás nem írja felül.
+    const userQuery = wear && !/\(.+\)\s*$/.test(rawQuery) ? `${rawQuery} ${wear}` : rawQuery;
+    if (!rawQuery) {
       await interaction.reply({
         content: 'Adj meg egy érvényes skin nevet!',
         flags: MessageFlags.Ephemeral,
@@ -317,12 +405,20 @@ module.exports = {
     const medianPrice = sanitizePrice(priceData.median_price);
     const volume = priceData.volume ? priceData.volume.toString() : 'Nem elérhető';
     const hashName = marketMatch?.hash_name ?? listingName;
+    const listingUrl = `${MARKET_LISTING_URL}${encodeURIComponent(hashName)}`;
+    const itemType = marketMatch?.asset_description?.type ?? null;
+    const nameColor = /^[0-9a-f]{6}$/i.test(marketMatch?.asset_description?.name_color ?? '')
+      ? Number.parseInt(marketMatch.asset_description.name_color, 16)
+      : 0x1b2838;
+    const listingCount = Number(marketMatch?.sell_listings);
 
     const embed = new EmbedBuilder()
-      .setColor(0x1b2838)
+      .setColor(nameColor)
       .setTitle(listingName)
-      .setURL(`${MARKET_LISTING_URL}${encodeURIComponent(hashName)}`)
-      .setDescription('Aktuális árak a Steam Community Market adatai alapján.')
+      .setURL(listingUrl)
+      .setDescription(itemType
+        ? `${itemType}\nAktuális árak a Steam Community Market adatai alapján.`
+        : 'Aktuális árak a Steam Community Market adatai alapján.')
       .addFields(
         { name: 'Legalacsonyabb ár', value: lowestPrice, inline: true },
         { name: 'Medián ár', value: medianPrice, inline: true },
@@ -335,12 +431,19 @@ module.exports = {
       })
       .setTimestamp(new Date());
 
+    if (Number.isFinite(listingCount) && listingCount > 0) {
+      embed.addFields({ name: 'Aktív ajánlat', value: listingCount.toLocaleString('hu-HU'), inline: true });
+    }
+
     if (imageUrl) {
       embed.setThumbnail(imageUrl);
     }
 
     await interaction.editReply({
       embeds: [embed],
+      components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setLabel('Megnyitás a piacon').setStyle(ButtonStyle.Link).setURL(listingUrl),
+      )],
     });
   },
 };

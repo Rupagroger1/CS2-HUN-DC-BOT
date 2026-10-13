@@ -1,256 +1,200 @@
-const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+// A csapatkereső rangjainak (játékmódok és rangsávok szerepkörei) kézi pingelését figyeli. TARTALÉK az AutoMod mellett.
+//
+// A rangok nem említhetők (lfgRoleLock.js), a begépelt „@Premier” szöveget pedig az AutoMod-szabály blokkolja küldés előtt
+// (lfgAutoMod.js: a tag a szobában, csak ő látja a rövid tájékoztatást, és az üzenet el sem megy). Ami mégis átjut (a szabály
+// nem fogja meg, vagy ki van kapcsolva), azt ez a szűrő kapja el:
+//   - az üzenet azonnal törlődik;
+//   - rövid emlékeztető kártya jelenik meg a szobában a tag említésével, 15 mp után eltűnik (itt „csak ő látja” nem megoldható);
+//   - büntetés nincs: se szabályszegés-számláló, se timeout.
+// Az üzenet minden esetben törlődik, az emlékeztető viszont felhasználónként percenként egyszer megy ki. Az adminisztrátorokra
+// (Próbaidős Admin és fölötte) nem vonatkozik.
+const { fallbackRoleRouting } = require('./lfgRouting');
+const { MODES } = require('./lfgModes');
+const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
+const { reminderNotice, toCardPayload, toPlainPayload } = require('./teammateSearchNotices');
 
-const ROLE_CHANNEL_MAP = new Map([
-  ['1113153371721957397', '1112063360679293018'], // Premier
-  ['1392158515346280459', '1268164921795809352'], // Versengo
-  ['1392158592286855301', '1268165013596672023'], // Szarnyseged
-  ['1392158697333194833', '1268262074597773372'], // Faceit
-]);
+const NOTICE_DELETE_MS = 15000;
+const REMINDER_COOLDOWN_MS = 60 * 1000;
+const MATCHER_CACHE_MS = 60 * 1000;
+const MIN_ROLE_NAME_LENGTH = 3;
+const DELETE_REASON = 'csapatkereső: rang- vagy játékmód-ping (csak a /csapattárs paranccsal)';
+const RAW_ROLE_MENTION = /<@&(\d+)>/g;
 
-const MESSAGE_DELETE_MS = 10000;
-const NOTICE_DELETE_MS = 10000;
-const ALERT_EMOJI = '<:alert1:1459858014873063484>';
-const ROLE_PING_COOLDOWN_MS = 30 * 60 * 1000;
-const ROLE_PING_MUTE_MS = Number.isFinite(Number.parseInt(process.env.ROLE_PING_MUTE_MS ?? '3600000', 10))
-  ? Math.max(60_000, Number.parseInt(process.env.ROLE_PING_MUTE_MS ?? '3600000', 10))
-  : 60 * 60 * 1000;
-const ROLE_PING_WARN_WINDOW_MS = Number.isFinite(Number.parseInt(process.env.ROLE_PING_WARN_WINDOW_MS ?? `${ROLE_PING_COOLDOWN_MS}`, 10))
-  ? Math.max(60_000, Number.parseInt(process.env.ROLE_PING_WARN_WINDOW_MS ?? `${ROLE_PING_COOLDOWN_MS}`, 10))
-  : ROLE_PING_COOLDOWN_MS;
-const WRONG_SEARCH_TIMEOUT_THRESHOLD = 3;
+// Felhasználónként percenként egy emlékeztető (a törlés minden üzenetnél megtörténik).
+class ReminderLimiter {
+  constructor({ now = Date.now, cooldownMs = REMINDER_COOLDOWN_MS } = {}) {
+    this.now = now;
+    this.cooldownMs = cooldownMs;
+    this.last = new Map(); // tagazonosító -> az utolsó emlékeztető ideje
+  }
 
-const rolePingCooldown = new Map(); // `${guildId}:${roleId}:${userId}` -> timestamp
-const wrongSearchViolations = new Map(); // `${guildId}:${userId}` -> number[]
+  // Igaz, ha most kell emlékeztetőt küldeni (és rögzíti).
+  take(userId) {
+    const now = this.now();
+    if (this.last.size > 500) {
+      for (const [id, at] of this.last) if (now - at >= this.cooldownMs) this.last.delete(id);
+    }
+    if (now - (this.last.get(userId) ?? 0) < this.cooldownMs) return false;
+    this.last.set(userId, now);
+    return true;
+  }
+}
 
-function scheduleDelete(messageLike, delayMs, logReason = null) {
+const reminderLimiter = new ReminderLimiter();
+
+// Ékezet- és kisbetű-független összevetéshez: „@szarnysegéd” ugyanaz, mint „@Szárnysegéd”.
+function fold(text) {
+  return String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// A védett rangok felismerése egy üzenetben: a nyers említés (<@&id>), a ténylegesen megpingelt rang és a szövegként
+// begépelt „@Név” (a zárolt rangok nem jelennek meg a tagoknak az említés-választóban, ezért a tagok általában ezt írják).
+function buildMatcher(guild, routing) {
+  const ids = new Set(routing.keys());
+  const byName = new Map();
+  for (const id of ids) {
+    const name = guild.roles?.cache?.get(id)?.name;
+    if (name && name.length >= MIN_ROLE_NAME_LENGTH) byName.set(fold(name), id);
+  }
+  // A hosszabb név előbb, hogy a „Level 10” ne „Level 1”-ként találjon.
+  const names = [...byName.keys()].sort((a, b) => b.length - a.length);
+  const pattern = names.length
+    ? new RegExp(`(?<![\\p{L}\\p{N}_<])@(${names.map(escapeRegex).join('|')})(?![\\p{L}\\p{N}])`, 'gu')
+    : null;
+  return { ids, byName, pattern };
+}
+
+const matcherCache = new Map(); // szerverazonosító -> { at, size, matcher }
+
+function matcherFor(guild, routing) {
+  const cached = matcherCache.get(guild.id);
+  const now = Date.now();
+  if (cached && now - cached.at < MATCHER_CACHE_MS && cached.size === routing.size) return cached.matcher;
+  const matcher = buildMatcher(guild, routing);
+  matcherCache.set(guild.id, { at: now, size: routing.size, matcher });
+  return matcher;
+}
+
+function findRoleIds(message, matcher) {
+  const found = new Set();
+  for (const id of message.mentions?.roles?.keys?.() ?? []) {
+    if (matcher.ids.has(id)) found.add(id);
+  }
+  const content = message.content ?? '';
+  for (const match of content.matchAll(RAW_ROLE_MENTION)) {
+    if (matcher.ids.has(match[1])) found.add(match[1]);
+  }
+  if (matcher.pattern) {
+    for (const match of fold(content).matchAll(matcher.pattern)) {
+      const id = matcher.byName.get(match[1]);
+      if (id) found.add(id);
+    }
+  }
+  return [...found];
+}
+
+// A szabályszegő üzenet azonnal törlődik: ha a rang még említhető, az értesítés a törlés előtt úgyis kimegy, a késleltetés
+// csak a csatornát szemetelné.
+async function removeMessage(message, logReason) {
+  // A naplóban a törölt üzenet mellett a törlés oka is látszik.
+  message.client?.logManager?.noteBotDeletion?.(message.id, logReason);
+  await message.delete().catch(() => {});
+}
+
+function scheduleDelete(messageLike, delayMs) {
   if (!messageLike) {
     return;
   }
 
   setTimeout(() => {
-    // A naplóban a törölt üzenet mellett a törlés oka is látszik.
-    if (logReason) messageLike.client?.logManager?.noteBotDeletion?.(messageLike.id, logReason);
     messageLike.delete().catch(() => {});
-  }, delayMs);
+  }, delayMs).unref?.();
 }
 
-function getRolePingRemainingMs(guildId, roleId, userId) {
-  const key = `${guildId}:${roleId}:${userId}`;
-  const last = rolePingCooldown.get(key) ?? 0;
-  const diff = Date.now() - last;
-  if (diff >= ROLE_PING_COOLDOWN_MS) {
-    return 0;
+let warnedFallbackRouting = false;
+
+// A csapatkereső adja meg, mely szerepkörök tartoznak hozzá. Ha ez nem érhető el (pl. régebbi verzió fut mellette), a szűrő
+// nem áll le csendben: a beégetett játékmód-rangokkal tovább véd.
+async function resolveRouting(message) {
+  const manager = message.client?.lfgManager;
+  if (typeof manager?.roleRouting === 'function') {
+    try {
+      return await manager.roleRouting(message.guild);
+    } catch (error) {
+      console.warn(`Csapatkereső szűrő: a rang-útvonal lekérdezése sikertelen: ${error.message}`);
+    }
+  } else if (!warnedFallbackRouting) {
+    warnedFallbackRouting = true;
+    console.warn('Csapatkereső szűrő: a csapatkereső nem ad rang-útvonalat (régebbi verzió?), tartalék rangokkal védek.');
   }
-  return ROLE_PING_COOLDOWN_MS - diff;
+  return fallbackRoleRouting();
 }
 
-function formatRemainingMs(ms) {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}p ${seconds}mp`;
+function isStaff(member) {
+  return Boolean(member) && resolveMemberStaffLevel(member) >= STAFF_LEVELS.PROBAIDOS_ADMIN;
 }
 
-function markRolePing(guildId, roleIds, userId) {
-  const now = Date.now();
-  for (const roleId of roleIds) {
-    rolePingCooldown.set(`${guildId}:${roleId}:${userId}`, now);
-  }
-}
-
-function recordWrongSearchViolation(guildId, userId) {
-  const key = `${guildId}:${userId}`;
-  const now = Date.now();
-  const existing = wrongSearchViolations.get(key) ?? [];
-  const recent = existing.filter((timestamp) => now - timestamp < ROLE_PING_WARN_WINDOW_MS);
-  recent.push(now);
-  wrongSearchViolations.set(key, recent);
-  return recent.length;
-}
-
-function clearWrongSearchViolations(guildId, userId) {
-  wrongSearchViolations.delete(`${guildId}:${userId}`);
-}
-
-function buildRedirectMessage(authorId, targetChannelIds) {
-  const channelMentions = targetChannelIds.map((id) => `<#${id}>`).join(', ');
-  if (targetChannelIds.length === 1) {
-    return `**<@${authorId}>, használd a megfelelő csatornát a csapattárs keresésre: ${channelMentions}.**`;
-  }
-
-  return `**<@${authorId}>, több keresési módot jelöltél. Kérlek válassz egyet, és a megfelelő csatornába írj: ${channelMentions}.**`;
-}
-
-async function sendTemporaryNotice(channel, payload) {
-  const reply = await channel.send(payload).catch(() => null);
+// Rövid ideig látszó kártya a szobában (ha a Discord elutasítja a kártyát, ugyanaz sima szövegként).
+async function sendTemporaryNotice(channel, notice, authorId) {
+  const reply = await channel.send(toCardPayload(notice, authorId))
+    .catch(() => channel.send(toPlainPayload(notice, authorId)).catch(() => null));
   if (reply) {
     scheduleDelete(reply, NOTICE_DELETE_MS);
   }
   return reply;
 }
 
-async function sendTimeoutDm(member, reason, offenseCount) {
-  if (!member?.user) {
-    return false;
-  }
-
-  const guildName = member.guild?.name ?? 'a szerveren';
-  const embed = new EmbedBuilder()
-    .setColor(0xef4444)
-    .setTitle('1 órás timeout a csapattárs-kereső spam miatt')
-    .setDescription([
-      `A(z) **${guildName}** szerveren ideiglenesen némítva lettél.`,
-      '',
-      `**Indok:** ${reason}`,
-    ].join('\n'))
-    .addFields(
-      { name: 'Időtartam', value: '1 óra', inline: true },
-      { name: 'Szabályszegések', value: `${offenseCount} / ${WRONG_SEARCH_TIMEOUT_THRESHOLD}`, inline: true },
-      { name: 'Helyes használat', value: 'A megfelelő csapattárs-kereső csatornában írj, és ne spameld a rangokat.', inline: false },
-    );
-
-  try {
-    await member.send({ embeds: [embed] });
+async function enforce(message, routing, roleIds, limiter) {
+  const authorId = message.author.id;
+  await removeMessage(message, DELETE_REASON);
+  if (!limiter.take(authorId)) {
     return true;
-  } catch {
-    return false;
   }
+
+  const modeLabels = [...new Set(roleIds.flatMap((id) => [...(routing.get(id)?.modeKeys ?? [])]))]
+    .map((key) => MODES[key]?.label)
+    .filter(Boolean);
+  await sendTemporaryNotice(message.channel, reminderNotice({ authorId, modeLabels }), authorId);
+  return true;
 }
 
-async function applyRolePingTimeout(member, offenseCount, reason) {
-  if (!member?.guild || !member?.user) {
-    return { applied: false, dmSent: false, alreadyMuted: false };
-  }
-
-  const botMember = member.guild.members.me ?? await member.guild.members.fetch(member.guild.client.user.id).catch(() => null);
-  if (!botMember?.permissions?.has?.(PermissionFlagsBits.ModerateMembers)) {
-    return { applied: false, dmSent: false, alreadyMuted: false };
-  }
-
-  const now = Date.now();
-  const alreadyMuted = Number.isFinite(member.communicationDisabledUntilTimestamp)
-    && member.communicationDisabledUntilTimestamp > now;
-  const dmSent = await sendTimeoutDm(member, reason, offenseCount);
-  if (alreadyMuted) {
-    return { applied: false, dmSent, alreadyMuted: true };
-  }
-
-  try {
-    await member.timeout(ROLE_PING_MUTE_MS, 'Túl gyors csapattárs-kereső spam.');
-    return { applied: true, dmSent, alreadyMuted: false };
-  } catch {
-    return { applied: false, dmSent, alreadyMuted: false };
-  }
-}
-
-async function handleTimeoutEscalation(message, reason) {
-  const offenseCount = recordWrongSearchViolation(message.guild.id, message.author.id);
-  if (offenseCount < WRONG_SEARCH_TIMEOUT_THRESHOLD) {
-    return { offenseCount, timedOut: false, dmSent: false, alreadyMuted: false };
-  }
-
-  const member = message.member ?? await message.guild.members.fetch(message.author.id).catch(() => null);
-  const result = await applyRolePingTimeout(member, offenseCount, reason);
-  clearWrongSearchViolations(message.guild.id, message.author.id);
-  return {
-    offenseCount,
-    timedOut: result.applied,
-    dmSent: result.dmSent,
-    alreadyMuted: result.alreadyMuted,
-  };
-}
-
-function buildWarningSuffix(offenseCount) {
-  const remaining = Math.max(0, WRONG_SEARCH_TIMEOUT_THRESHOLD - offenseCount);
-  if (remaining <= 0) {
-    return 'A következő lépés már timeout.';
-  }
-  if (remaining === 1) {
-    return 'Még 1 ilyen szabályszegés, és 1 órás timeout jár.';
-  }
-  return `Még ${remaining} szabályszegés után 1 órás timeout jár.`;
-}
-
-async function handleTeammateSearchMessage(message) {
+async function handleTeammateSearchMessage(message, { limiter = reminderLimiter } = {}) {
   try {
     if (!message?.guild || message.author?.bot) {
       return false;
     }
 
-    const wrongTargets = new Set();
-    const mentionedRoles = message.mentions?.roles?.filter((role) => ROLE_CHANNEL_MAP.has(role.id));
-    if (mentionedRoles && mentionedRoles.size > 0) {
-      const roleIds = [...mentionedRoles.keys()];
-      const blocked = roleIds
-        .map((roleId) => ({ roleId, remaining: getRolePingRemainingMs(message.guild.id, roleId, message.author.id) }))
-        .filter((entry) => entry.remaining > 0);
-
-      if (blocked.length > 0) {
-        scheduleDelete(message, MESSAGE_DELETE_MS, 'csapattárs-kereső: túl gyakori rang-ping');
-
-        const maxRemaining = Math.max(...blocked.map((entry) => entry.remaining));
-        const waitText = formatRemainingMs(maxRemaining);
-        const escalation = await handleTimeoutEscalation(
-          message,
-          'Többször, túl gyorsan pingelted a csapattárs-kereső rangokat.',
-        );
-
-        if (escalation.timedOut || escalation.alreadyMuted) {
-          await sendTemporaryNotice(message.channel, {
-            content: `${ALERT_EMOJI} **<@${message.author.id}>, a 3. szabályszegés után 1 órás timeoutot kaptál a csapattárs-kereső spam miatt.${escalation.dmSent ? ' Részletek privát üzenetben.' : ''}**`,
-            allowedMentions: { users: [message.author.id], roles: [] },
-          });
-          return true;
-        }
-
-        await sendTemporaryNotice(message.channel, {
-          content: `${ALERT_EMOJI} **<@${message.author.id}>, várj még ${waitText} mielőtt újra megpingelnéd ezt a rangot. ${buildWarningSuffix(escalation.offenseCount)}**`,
-          allowedMentions: { users: [message.author.id], roles: [] },
-        });
-        return true;
-      }
-
-      markRolePing(message.guild.id, roleIds, message.author.id);
-      for (const role of mentionedRoles.values()) {
-        const targetChannelId = ROLE_CHANNEL_MAP.get(role.id);
-        if (targetChannelId && message.channel.id !== targetChannelId) {
-          wrongTargets.add(targetChannelId);
-        }
-      }
-    }
-
-    if (wrongTargets.size === 0) {
+    // A legtöbb üzenetben nincs rang-említés (<@&id> vagy @Név): ezek a gyors kilépés után nem terhelik a szűrőt.
+    if (!(message.content ?? '').includes('@') && !(message.mentions?.roles?.size > 0)) {
       return false;
     }
 
-    scheduleDelete(message, MESSAGE_DELETE_MS, 'csapattárs-kereső: rossz csatorna');
-
-    const escalation = await handleTimeoutEscalation(
-      message,
-      'Többször rossz csatornában használtad a csapattárs-kereső rangokat.',
-    );
-
-    if (escalation.timedOut || escalation.alreadyMuted) {
-      await sendTemporaryNotice(message.channel, {
-        content: `${ALERT_EMOJI} **<@${message.author.id}>, a 3. rossz csapattárs-kereső üzenet után 1 órás timeoutot kaptál.${escalation.dmSent ? ' Részletek privát üzenetben.' : ''}**`,
-        allowedMentions: { users: [message.author.id], roles: [] },
-      });
-      return true;
+    const routing = await resolveRouting(message);
+    const roleIds = findRoleIds(message, matcherFor(message.guild, routing));
+    if (roleIds.length === 0) {
+      return false;
     }
 
-    const replyContent = buildRedirectMessage(message.author.id, [...wrongTargets]);
-    await sendTemporaryNotice(message.channel, {
-      content: `${ALERT_EMOJI} ${replyContent} ${buildWarningSuffix(escalation.offenseCount)}`,
-      allowedMentions: { users: [message.author.id], roles: [] },
-    });
+    const member = message.member ?? await message.guild.members.fetch(message.author.id).catch(() => null);
+    if (isStaff(member)) {
+      return false;
+    }
 
-    return true;
+    return await enforce(message, routing, roleIds, limiter);
   } catch (error) {
-    console.warn(`Teammate search redirect failed: ${error.message}`);
+    console.warn(`Csapatkereső szűrő: a feldolgozás sikertelen: ${error.message}`);
     return false;
   }
 }
 
 module.exports = {
+  ReminderLimiter,
+  buildMatcher,
+  findRoleIds,
   handleTeammateSearchMessage,
+  isStaff,
 };

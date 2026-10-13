@@ -1,0 +1,152 @@
+# Csapatkereső
+
+A tagok a `/csapattárs` paranccsal keresnek csapattársat Premierhez, Versengőhöz, Szárnysegédhez és Faceithez. A parancs
+**bárhol használható**, a hirdetést a bot a mód csatornájába írja ki. Egyetlen parancs van, menü, lista vagy kitett panel nincs:
+a keresés indítása a parancs, a többi (jelentkezés, kilépés, kezelés) a hirdetés gombjain történik. Adminisztrátori parancs nincs.
+
+## Játékosoknak
+
+| Parancs | Mit csinál |
+| --- | --- |
+| `/csapattárs mód:…` | A **mód kötelező** (Premier, Versengő, Szárnysegéd, Faceit), és rögtön megnyílik az űrlap: hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés. |
+
+* **A keresés kezelése:** a hirdetés **Kezelés** gombján (csak a keresőnek és az adminisztrátoroknak) privát panel nyílik:
+  szerkesztés, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás. A kezelőpanel a helyén frissül minden művelet után, így nem
+  kell újra megnyitni. A jelentkezők a hirdetés **Kilépek** gombjával lépnek ki.
+* **Korlátok:** ha a tagnak már van keresése jelentkezőkkel, vagy már jelentkezett egy másikra, a parancs rövid üzenetben mondja meg,
+  mit tegyen (Kezelés / Kilépek gomb), és a hirdetésre mutató linket is adja.
+* **Elavult gombok:** a korábbi menü, lista és panel régi üzenetein maradt gombok érthető választ kapnak („Ez a gomb már nem
+  használható…”), és a bot induláskor egyszer törli a korábban kitett panelt.
+* A sikertelen műveletek is érthető üzenetet adnak (nincs „gondolkodik” állapotban elakadó kérés).
+
+### A hirdetés kártyája
+Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint a ticket- és hírkártyák):
+
+* **Fejléc:** a mód és „még N játékos kell”, a kereső (egyszer, a rangjával) és a megjegyzés idézetként; jobbra a kereső avatarja.
+* **Részletek:** keresett rang (a tartomány két végének emojijával), mikor (időponttal a pontos idő és a visszaszámlálás),
+  Faceit-ellenőrzés, hangszoba.
+* **Hangszoba:** ahol a kereső épp ül (lásd lent), kattintásra belép.
+* **Csapat:** létszámsáv (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők rangokkal; a keresővel lévő haverok külön sorban.
+* **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / adminisztrátornak). A lezárás, a szerkesztés, a +1 óra,
+  az újra értesítés és a jelentkező eltávolítása a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
+* **Értesítés:** a kártya fölött egy 🔔 sor említi a keresett rangokat, de csak amíg a keresés nyitott; a kártya frissítései
+  (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
+* **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal),
+  lezárt / lejárt / lecserélt (szürke, gombok nélkül).
+* **Ikonok:** díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak a mód és a rangok egyedi emojija, a
+  létszámsáv és a ping-sor 🔔-je látszik.
+* Ha a Discord átmenetileg nem fogadja el egy hirdetés frissítését, a takarítás (percenként) újra megpróbálja, így a hirdetés nem
+  marad tartósan elavult.
+
+### Hangszobák
+* **Ahol a kereső ül:** ha a kereső egy hangcsatornában van, a hirdetésen megjelenik a **Hangszoba** sor, így a jelentkezők egy
+  kattintással odamennek. A hirdetés követi a kereső szobaváltásait (belép, átlép, kilép), a változást 3 másodperc után veszi át.
+  Csak olyan szoba jelenik meg, amelybe mások is beléphetnek: a nyilvános szoba, vagy a mód kategóriájában lévő, nem zárt ideiglenes
+  csapat-szoba (ez akkor is, ha a hozzáférés rangokhoz kötött); az „➕ létrehozás” csatorna, az AFK-csatorna, a zárt és a privát szobák
+  nem. A létrehozás után a kereső visszajelzést kap, ha a szobája látszik, illetve tippet, ha nem ül hangcsatornában.
+* **Betelés után:**
+  * ha a kereső egy ideiglenes csapat-szobában ül (a mód csatornájának kategóriájában, és a csapat belefér a létszámkorlátba), a
+    csapat **oda hívódik**, új szoba nem nyílik (a szobát nem a bot kezeli: nem védi és nem törli);
+  * különben **privát hangszoba** nyílik `Csapat · <kereső>` néven (csak a csapattagoknak belépős, a hirdetés csatornájának
+    kategóriájában, a csapat létszámának megfelelő limittel); a később csatlakozók automatikusan engedélyt kapnak.
+* Ha a privát szoba nem hozható létre (pl. hiányzó bot-jog), a bot **nem** nyit nyilvános szobát: a csapat értesítést kap, az
+  adminisztrátorok riasztást, a kereső pedig a hirdetés **Kezelés → Hangszoba nyitása** gombjával újra próbálhatja.
+* **A privát hangszoba élettartama** (a bot percenként ellenőriz):
+  * Ha még **senki nem lépett be**, a szoba **15 percig** vár. Időpontra szerveződött csapatnál az **időpont után** számít a
+    15 perc (legfeljebb 12 órával a szoba létrehozása után). Utána a szoba törlődik, a hirdetésről eltűnik a hivatkozás.
+  * Amíg valaki **bent van**, a szoba marad (nincs felső korlát).
+  * Ha **mindenki kilépett** belőle, a szoba **3–4 perc múlva** törlődik (a türelmi idő egy gyors újracsatlakozást kibír).
+  * Törölt szobát a kereső a hirdetés **Kezelés → Hangszoba nyitása** gombjával újra megnyithat (a csapat tagjai kapnak belépési jogot).
+  * Ha a szobát kézzel törlik, a bot ezt rögzíti, és eltávolítja a hivatkozást a hirdetésről.
+
+### Rangok
+A rangok a szerver **Onboarding**-jából jönnek (Premier-értékelés, Versengő rang, Szárnysegéd rang, Faceit-szint), ugyanonnan,
+ahonnan a rangválasztó is. A bot felismeri a rangodat a rangjaid alapján, és előre kitölti az űrlapot. Ha a bevezetőben
+módosítanak, a csapatkereső is követi (10 percen belül). Aki az adott módhoz nem állított be rangot, a keresése létrehozása után tippet kap, hol teheti
+meg (a rangválasztó csatornájában, a „Rangjaim beállítása” gombbal).
+
+* **Értesítés:** a hirdetés **mindig a játékmód rangját pingeli elsőként** (@Premier, @Versengő, @Szárnysegéd, @Faceit), mellé
+  rang szerinti keresésnél **legfeljebb két rangot**: a kereső rangját és a keresett tartományból a hozzá legközelebbit
+  (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját a bot nem ismeri, csak a játékmód rangja kap értesítést.
+* **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang; ez a „keresett rang” és a jelentkezők
+  rangellenőrzésének tartománya.
+* **Ping-védelem:** ugyanazt a *rangot* 5 percen belül nem pingeli kétszer (ilyenkor a következő legközelebbi jön helyette; több
+  egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
+  értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
+* **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
+* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a hirdetésen „Steam-fiók szerint:
+  Faceit X. szint · ELO (nem igazolt)” sor látszik. A Steam-összekötés önbevallás (a bot nem tudja ellenőrizni, kié a fiók), ezért
+  ez csak tájékoztató adat: nem „ellenőrzött”, és nem írja felül a megadott rangot. Ugyanazt a Steam-fiókot egyszerre csak egy
+  Discord-fiók kötheti össze.
+
+### Rangok pingelése: csak a `/csapattárs` paranccsal
+A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsávok szerepköreit csak a `/csapattárs` hirdetése pingeli,
+így mindenki ugyanazon az úton keres csapattársat, és nincs spam vagy rossz csatornába írt ping. Aki kézzel próbálkozik, az
+**figyelmeztetést** kap, **büntetést nem**. A rendszer három rétegből áll:
+
+* **AutoMod-szabály** (`lfgAutoMod.js`): aki begépeli, hogy `@Premier`, vagy kiválasztja a rangot az említés-listából, annak a
+  Discord **küldés előtt** blokkolja az üzenetet, és a szobában, közvetlenül küldés közben, **csak ő** látja a rövid tájékoztatást
+  („A játékmódokat és a rangokat csak a /csapattárs paranccsal pingelheted…”). Az üzenet el sem megy, így értesítés sem, és törölni
+  sem kell. (A botok sima üzenetre nem küldhetnek „csak te látod” üzenetet, az AutoMod blokkoló üzenete az egyetlen beépített mód
+  erre.) A szabályt a bot tartja rendben (név: „Csapatkereső: rangok pingelése (a bot kezeli)”): a minta a játékmódok nevei
+  (kis- és nagybetűre és az ékezetek hiányára/keverésére érzéketlenül) és az összes védett rang nyers említése (`<@&azonosító>`);
+  az adminisztrátori szerepkörök mentesek. Kézzel ne szerkeszd, a bot felülírja.
+* **Tartalék szűrő** (`teammateSearchRouter.js`): ha valami mégis átjut (az AutoMod nem fogja meg, vagy ki van kapcsolva), az üzenet
+  **azonnal törlődik**, és rövid emlékeztető kártya jelenik meg a szobában a tag említésével (15 mp után eltűnik; itt a „csak ő
+  látja” nem megoldható). Az emlékeztető felhasználónként percenként egyszer megy ki. Az adminisztrátorokra (Próbaidős Admin és följebb)
+  nem vonatkozik. A szűrő a nyers említést (`<@&id>`), a ténylegesen megpingelt rangot és a szövegként begépelt `@Nevet` ismeri fel
+  (a `valaki@premier.hu` vagy a `@Premierleague` nem találat). Ha a rang már megpingelte a tagokat (a szűrő nem előzi meg), az
+  értesítés kimegy, de a próbálkozó így is megkapja a figyelmeztetést.
+* **Ping-zár** (`lfgRoleLock.js`): a rangok említhetőségét állítja. **Puha módban (alapállapot)** a rangok pingelhetők maradnak,
+  hogy a tagok kiválaszthassák őket, megpróbálhassák a pinget, és így megkapják a figyelmeztetést (ha a rangot nem is lehetne
+  kiválasztani, a tagok meg sem próbálnák, és sosem tanulnák meg a parancsot). **Zárolt módban** a rangok nem említhetők (az
+  említés-listában sem látszanak), a hirdetések viszont tovább pingelnek, mert a botnak Administrator joga van.
+
+* A nyilvántartás (`rolePingLedger.js`) csak a hirdetések rangonkénti 5 perces védelmét tartja számon (`app_state`, `role_ping_ledger`).
+* **Kapcsoló:** `LFG_ROLE_MENTION_LOCK` a panel `.env` fájljában (módosítás után a bot újraindítása kell):
+  * üres vagy `soft`: puha mód (alapállapot): a rangok pingelhetők, AutoMod-szabály él;
+  * `1` / `lock`: a rangok nem említhetők, AutoMod-szabály él (ha a tagok már ismerik a parancsot);
+  * `0` / `off`: a bot nem módosít semmit (a rangok és az AutoMod-szabály úgy maradnak, ahogy vannak; a tartalék szűrő ilyenkor is töröl és emlékeztet);
+  * `unlock`: a rangok pingelhetők, és a bot törli az AutoMod-szabályt.
+
+### Szabályok
+* Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli, de csak az új sikeres kiírása után); új keresés 2 percenként indítható
+  (a sikertelenül kiírt keresés nem számít bele). A létrehozás zárolt lépés, így a dupla kattintás sem hoz létre két hirdetést.
+* Egy játékos egyszerre egy keresésben szerepelhet (kereső vagy jelentkező).
+* A „hány társat keresel” alapján telik be a hirdetés (a keresővel együtt lévő haverokat nem kell jelentkeztetni).
+* A megjegyzésben nem lehet link/meghívó (a hirdetést a bot teszi ki, így a spamszűrő nem látná); az említések semlegesítve vannak.
+* Timeout alatt és felfüggesztett fiókkal nem használható.
+* A hirdetés alapból 20 percig él (időponttal: az időpont után 45 percig, „ma este” / „később”: 3 óráig), +1 órával
+  meghosszabbítható, legfeljebb 18 órára. Újra értesítés: 20 percenként, legfeljebb 3×.
+* Aki kilép a szerverről, lekerül a hirdetésről; ha a kereső lép ki, a hirdetés lezárul.
+
+## Adminisztrátoroknak
+
+Külön admin-parancs nincs. Ami kell:
+
+* **Keresés lezárása:** az adminisztrátor a hirdetés **Kezelés** gombjával bármelyik keresést kezelheti és lezárhatja (a
+  moderációs jogosultsága alapján).
+* **Panel:** kitett panel nincs, és kitenni sem lehet (a keresés a `/csapattárs mód:…` paranccsal indul). Ha egy korábbi verzió
+  kitett egyet, a bot induláskor egyszer törli (`lfg_panel:<szerver>` állapot).
+* **Csatornák és hangszoba-kategória:** a módok keresési csatornái az `lfgModes.js`-ben vannak; az `app_state` `lfg_config:<szerver>`
+  kulcsa (`channels` módonként, `voiceCategoryId`) felülírhatja őket. A privát szobák alapból a hirdetés csatornájának kategóriájába nyílnak.
+* **Hibák:** ha a privát hangszoba nem hozható létre, a bot riasztást küld az adminisztrátoroknak, a konzolba pedig csak valódi
+  hiba kerül (a bot jogai: csatornák és szerepkörök kezelése, írás a keresési csatornákba, említés).
+
+## Működés és tárolás
+* Kód: `src/services/lfgManager.js` (működés), `lfgViews.js` (privát nézetek: kezelés, megerősítések), `lfgCard.js` (a hirdetés
+  kártyája), `rolePingLedger.js` (a hirdetések rangonkénti ping-védelme), `lfgRoleLock.js` (ping-zár), `lfgAutoMod.js` (AutoMod-szabály),
+  `teammateSearchRouter.js` és `teammateSearchNotices.js` (tartalék szűrő és emlékeztető), `lfgModes.js` (módok, állapotok, közös
+  segédek), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés); parancs: `src/commands/csapattars.js`.
+* A hirdetések az `lfg_posts` táblában élnek, így újraindítás után is helyesen járnak le; a lezárt sorok 45 napig maradnak. A hirdetés
+  részletei (rangtartomány, pingek, időpont, a kereső szobája) a `members_json` oszlopban vannak, ezért az új adatokhoz nem kell
+  sémamódosítás.
+* **Próbák:** a rendszer helyi próbakörnyezete a `scripts/lfg-test/` mappában van (`node scripts/lfg-test/run-all.js`): hamis szerver, valódi
+  kód és SQL, a Discord korlátainak ellenőrzésével; minden csapatkereső-módosítás előtt érdemes lefuttatni.
+* A bot csak akkor működik hibátlanul, ha írhat a keresési csatornákba, hozhat létre csatornát és (privát szobához) kezelhet
+  szerepköröket, a rangok pedig említhetők, vagy a botnak van „Mindenki és minden rang említése” joga.
+
+## A `/stat` és a Steam-összekötés adatvédelme
+* A mentett Steam-fiókot (`/stat steam:… mentés:Igen`) mások **alapból nem kérhetik le**. A tag a `/stat megosztás:Igen` paranccsal
+  engedélyezheti, hogy `/stat felhasználó:@tag` működjön rá (ilyenkor a Steam-profilja és az azonosítója látszik); `megosztás:Nem` visszavonja.
+* A mentés törlése (`/stat törlés:Igen`) a megosztást is kikapcsolja.

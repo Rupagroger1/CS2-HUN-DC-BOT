@@ -1,6 +1,9 @@
-﻿const {
+const {
   SlashCommandBuilder,
   EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   MessageFlags,
 } = require('discord.js');
 const {
@@ -14,11 +17,15 @@ const {
   SteamServiceError,
 } = require('../services/steam');
 const {
+  SteamLinkConflictError,
   getLinkedSteamId,
+  isLinkShared,
+  setLinkShared,
   setLinkedSteamId,
   removeLinkedSteamId,
 } = require('../services/steamLinkService');
 
+const TAB_TIMEOUT_MS = 5 * 60_000;
 const FACEIT_COLOR = 0xfe8c22;
 const CS2_COLOR = 0x1b2838;
 const COLOR_GOOD = 0x16a34a;
@@ -217,12 +224,17 @@ module.exports = {
     .addUserOption((option) => option
       .setName('felhasznalo')
       .setNameLocalization('hu', 'felhasználó')
-      .setDescription('Egy másik tag mentett Steam-fiókjának lekérése.')
+      .setDescription('Egy másik tag mentett Steam-fiókja (csak ha ő engedélyezte a megosztást).')
       .setRequired(false))
     .addBooleanOption((option) => option
       .setName('mentes')
       .setNameLocalization('hu', 'mentés')
       .setDescription('Mentsd el ezt a Steam-azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni.')
+      .setRequired(false))
+    .addBooleanOption((option) => option
+      .setName('megosztas')
+      .setNameLocalization('hu', 'megosztás')
+      .setDescription('Engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókodat? (alapból nem)')
       .setRequired(false))
     .addBooleanOption((option) => option
       .setName('torles')
@@ -247,7 +259,35 @@ module.exports = {
     const steamInput = interaction.options.getString('steam');
     const targetUser = interaction.options.getUser('felhasznalo');
     const shouldSave = interaction.options.getBoolean('mentes') ?? false;
+    const shareOption = interaction.options.getBoolean('megosztas');
     const targetsOtherUser = Boolean(targetUser) && targetUser.id !== interaction.user.id;
+
+    // Csak a megosztás beállítása (a mentett fiókodra): nincs lekérés.
+    if (shareOption !== null && !steamInput && !targetsOtherUser) {
+      const saved = await getLinkedSteamId(interaction.user.id);
+      if (!saved) {
+        await interaction.reply({ content: 'Előbb mentened kell egy Steam-fiókot: `/stat steam:<azonosító> mentés:Igen`.', flags: MessageFlags.Ephemeral });
+        return;
+      }
+      await setLinkShared(interaction.user.id, shareOption);
+      await interaction.reply({
+        content: shareOption
+          ? '🔓 Mostantól más tagok is lekérhetik a mentett Steam-fiókod statisztikáját a `/stat felhasználó:@te` paranccsal (a Steam-profilod linkje és az azonosítód is látszik nekik). Kikapcsolás: `/stat megosztás:Nem`.'
+          : '🔒 Mások mostantól nem kérhetik le a mentett Steam-fiókodat.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    // Más tag fiókja csak az ő engedélyével kérhető le (a Discord-fiók és a Steam-profil összekötése személyes adat).
+    if (targetsOtherUser && !steamInput && !(await isLinkShared(targetUser.id))) {
+      await interaction.reply({
+        content: `${targetUser} nem engedélyezte, hogy mások lekérjék a Steam-statisztikáját. (Ő a \`/stat megosztás:Igen\` paranccsal engedélyezheti.)`,
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
+      });
+      return;
+    }
 
     if (!isSteamConfigured()) {
       await interaction.reply({
@@ -286,10 +326,15 @@ module.exports = {
       } else if (shouldSave) {
         try {
           await setLinkedSteamId(interaction.user.id, cs2Stats.steamId);
-          noteParts.push('💾 Steam-fiók elmentve — legközelebb elég csak annyit írni: `/stat`.');
+          if (shareOption !== null) await setLinkShared(interaction.user.id, shareOption);
+          noteParts.push('💾 Steam-fiók elmentve — legközelebb elég csak annyit írni: `/stat`. Mások alapból nem kérhetik le (engedélyezés: `/stat megosztás:Igen`).');
         } catch (saveError) {
-          console.error('Nem sikerült elmenteni a Steam-összekapcsolást:', saveError);
-          noteParts.push('⚠️ A statisztikát megtaláltam, de a mentés nem sikerült. Próbáld újra.');
+          if (saveError instanceof SteamLinkConflictError) {
+            noteParts.push('⚠️ Ezt a Steam-fiókot már egy másik tag összekötötte, ezért nem mentettem el. Ha a tiéd, nyiss ticketet.');
+          } else {
+            console.error('Nem sikerült elmenteni a Steam-összekapcsolást:', saveError);
+            noteParts.push('⚠️ A statisztikát megtaláltam, de a mentés nem sikerült. Próbáld újra.');
+          }
         }
       }
 
@@ -299,15 +344,75 @@ module.exports = {
           : '📌 A mentett Steam-fiókod alapján.');
       }
 
-      const embeds = [buildCs2Embed(cs2Stats)];
-      if (faceitStats) {
-        embeds.push(buildFaceitEmbed(faceitStats));
+      const cs2Embed = buildCs2Embed(cs2Stats);
+      const faceitEmbed = faceitStats ? buildFaceitEmbed(faceitStats) : null;
+      const linkButtons = [];
+      if (cs2Stats.profileUrl) {
+        linkButtons.push(new ButtonBuilder()
+          .setLabel('Steam-profil')
+          .setStyle(ButtonStyle.Link)
+          .setURL(cs2Stats.profileUrl));
+      }
+      if (faceitStats?.nickname) {
+        linkButtons.push(new ButtonBuilder()
+          .setLabel('FACEIT-profil')
+          .setStyle(ButtonStyle.Link)
+          .setURL(`https://www.faceit.com/en/players/${encodeURIComponent(faceitStats.nickname)}`));
       }
 
-      await interaction.editReply({
-        embeds,
-        ...(noteParts.length ? { content: noteParts.join('\n') } : {}),
-      });
+      // Egyszerre csak egy lap látszik (CS2 / FACEIT), a két gomb váltogat köztük; így nem
+      // egy hosszú, két embedes fal jelenik meg.
+      const buildPayload = (activeTab) => {
+        const components = [];
+        const tabRow = new ActionRowBuilder();
+        if (faceitEmbed) {
+          tabRow.addComponents(
+            new ButtonBuilder()
+              .setCustomId('stat:tab:cs2')
+              .setLabel('CS2')
+              .setStyle(activeTab === 'cs2' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+              .setDisabled(activeTab === 'cs2'),
+            new ButtonBuilder()
+              .setCustomId('stat:tab:faceit')
+              .setLabel('FACEIT')
+              .setStyle(activeTab === 'faceit' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+              .setDisabled(activeTab === 'faceit'),
+          );
+        }
+        if (linkButtons.length) {
+          tabRow.addComponents(...linkButtons);
+        }
+        if (tabRow.components.length) {
+          components.push(tabRow);
+        }
+        return {
+          embeds: [activeTab === 'faceit' && faceitEmbed ? faceitEmbed : cs2Embed],
+          components,
+          ...(noteParts.length ? { content: noteParts.join('\n') } : {}),
+        };
+      };
+
+      const message = await interaction.editReply(buildPayload('cs2'));
+
+      if (faceitEmbed && message?.createMessageComponentCollector) {
+        let currentTab = 'cs2';
+        const collector = message.createMessageComponentCollector({
+          filter: (component) => component.customId.startsWith('stat:tab:'),
+          time: TAB_TIMEOUT_MS,
+        });
+        collector.on('collect', async (component) => {
+          currentTab = component.customId === 'stat:tab:faceit' ? 'faceit' : 'cs2';
+          await component.update(buildPayload(currentTab)).catch(() => {});
+        });
+        collector.on('end', async () => {
+          // A váltógombok lejárnak, a profil-linkek maradnak.
+          const finalPayload = buildPayload(currentTab);
+          finalPayload.components = linkButtons.length
+            ? [new ActionRowBuilder().addComponents(...linkButtons)]
+            : [];
+          await interaction.editReply(finalPayload).catch(() => {});
+        });
+      }
     } catch (error) {
       let friendly = 'Nem sikerült lekérni a statisztikát. Próbáld meg később.';
       if (error instanceof SteamServiceError) {

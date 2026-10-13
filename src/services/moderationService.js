@@ -1,4 +1,8 @@
+const { EventEmitter } = require('events');
 const { initDatabase } = require('../database');
+
+// Minden létrehozott moderációs ügyről értesít ('case'): a biztonsági őr ebből ismeri fel a szokatlan adminisztrátori aktivitást.
+const moderationEvents = new EventEmitter();
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -37,7 +41,7 @@ const ACTION_LABELS = {
 // Serializes concurrent warn-creation calls per guild:user so two near-simultaneous warns
 // (two moderators, or a double-click) can't both read the same pre-insert warn count and
 // both get tagged with the same escalation tier - the second warn would then apply a weaker
-// timeout than it should. Same locking pattern as index.js's runInviteModerationSerial.
+// timeout than it should. Same locking pattern as inviteModeration.js's runInviteModerationSerial.
 const warnCreationLocks = new Map();
 
 async function runWarnCreationSerial(guildId, userId, task) {
@@ -212,7 +216,13 @@ async function createModerationCase({
     active ? 1 : 0,
   );
 
-  return getModerationCaseById(guildId, result.lastID);
+  const created = await getModerationCaseById(guildId, result.lastID);
+  try {
+    moderationEvents.emit('case', { guildId, userId, moderatorId, actionType, reason, metadata, caseId: result.lastID });
+  } catch (error) {
+    console.warn(`Moderációs esemény figyelő hiba: ${error.message}`);
+  }
+  return created;
 }
 
 async function getModerationCaseById(guildId, caseId) {
@@ -694,5 +704,6 @@ module.exports = {
   listGuildActiveWarns,
   listMemberCasesPage,
   listModerationCases,
+  moderationEvents,
   recordModerationAction,
 };

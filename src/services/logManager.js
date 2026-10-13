@@ -20,6 +20,8 @@ class LogManager {
     this.defaultChannelIds = this.prepareIdList(options.defaultChannelIds);
     this.categoryChannelIds = this.prepareCategoryMap(options.categoryChannelIds);
     this.channelCache = new Map();
+    // Tartós archívum (adatbázis): a bejegyzések akkor is megmaradnak, ha a napló csatornát vagy üzeneteit kitörlik.
+    this.archive = options.archive ?? null;
     this.queue = [];
     this.ready = false;
     this.botDeletions = new Map(); // messageId -> { reason, silent, at }
@@ -88,8 +90,8 @@ class LogManager {
     return value;
   }
 
-  // Moderátor kérésére a bot hajt végre valamit (pl. /admin kirúgás, riasztás gombja): az audit log a botot
-  // mutatja végrehajtónak, a naplóban viszont a moderátornak kell látszania.
+  // Adminisztrátor kérésére a bot hajt végre valamit (pl. /admin kirúgás, riasztás gombja): az audit log a botot
+  // mutatja végrehajtónak, a naplóban viszont az adminisztrátornak kell látszania.
   noteModeratorAction(targetId, moderatorId) {
     const now = Date.now();
     for (const [id, value] of this.moderatorActions) {
@@ -105,7 +107,7 @@ class LogManager {
     return value && Date.now() - value.at <= MODERATOR_ACTION_TTL_MS ? value.moderatorId : null;
   }
 
-  // Ha a bot hajtotta végre: a kérő moderátor, különben "automatikus" jelölés.
+  // Ha a bot hajtotta végre: a kérő adminisztrátor, különben "automatikus" jelölés.
   attributeExecutor(executorId, targetId) {
     const botId = this.client?.user?.id ?? null;
     if (!executorId || executorId !== botId) {
@@ -131,6 +133,13 @@ class LogManager {
     const entry = this.buildEntry(normalizedCategory, action, payload);
     if (!entry) {
       return;
+    }
+
+    // Az archívum a csatorna-kézbesítéstől függetlenül ír: hiba itt sem akaszthatja meg a naplózást.
+    try {
+      this.archive?.record(entry);
+    } catch (error) {
+      console.error(`Naplóarchívum hiba: ${error.message}`);
     }
 
     if (!this.ready) {
@@ -238,9 +247,33 @@ class LogManager {
       return;
     }
 
+    let delivered = false;
     for (const channelId of channelIds) {
-      await this.sendToChannel(channelId, payload);
+      if (await this.sendToChannel(channelId, payload)) {
+        delivered = true;
+      }
     }
+
+    // Ha a kategória külön csatornába megy, de az nem elérhető (törölték, elveszett a hozzáférés), a bejegyzés
+    // ne vesszen el: a közös naplócsatornába kerül.
+    if (!delivered && this.categoryChannelIds.has(entry.category)) {
+      for (const channelId of this.defaultChannelIds) {
+        if (!channelIds.includes(channelId)) {
+          await this.sendToChannel(channelId, payload);
+        }
+      }
+    }
+  }
+
+  // A napló valamelyik kategóriájának célcsatornája-e (a törlésüket riasztással jelezzük).
+  isLogChannelId(channelId) {
+    const id = String(channelId ?? '');
+    if (!id) return false;
+    if (this.defaultChannelIds.includes(id)) return true;
+    for (const ids of this.categoryChannelIds.values()) {
+      if (ids.includes(id)) return true;
+    }
+    return false;
   }
 
   getChannelIds(category) {
@@ -288,17 +321,19 @@ class LogManager {
     return null;
   }
 
+  // true, ha a bejegyzés kikerült a csatornába.
   async sendToChannel(channelId, payload) {
     const channel = await this.resolveChannel(channelId);
     if (!channel || !channel.isTextBased()) {
-      return;
+      return false;
     }
 
-    await channel.send(payload).catch((error) => {
+    return channel.send(payload).then(() => true).catch((error) => {
       console.error(`Nem sikerült elküldeni a log üzenetet (${channelId}): ${error.message}`);
       // Defense in depth: if the send failed (e.g. Unknown Channel, missing access), don't
       // keep serving a possibly-stale cached channel object next time.
       this.channelCache.delete(channelId);
+      return false;
     });
   }
 

@@ -33,6 +33,20 @@ function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }
 
+// Ugyanaz a kaszinó-tétkorlát, mint a fej vagy írásnál és a nyerőgépnél (CASINO_MAX_STAKE).
+function getMaxStake() {
+  const parsed = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : Infinity;
+}
+
+// Ha a tét nem vonható le: fedezethiánynál az egyenleget is megmutatjuk, különben átmeneti hibát jelzünk.
+async function describeDebitFailure(guildId, userId, stake) {
+  const balance = await getCreditBalance(guildId, userId).catch(() => null);
+  return balance !== null && balance < stake
+    ? `Nincs elég egyenleged ehhez a téthez. Egyenleg: **${formatNumber(balance)}** kredit.`
+    : 'Nem sikerült levonni a tétet. Próbáld meg újra kicsit később.';
+}
+
 // addCredits() can only realistically fail on a DB/infra error (no balance check on
 // credit), which used to be swallowed with .catch(() => {}) while the embed still told the
 // player they were paid. This logs the failure and lets callers show an honest message instead.
@@ -365,11 +379,25 @@ async function startSinglePlayer(interaction, stake) {
     await removeCredits(interaction.guildId, userId, stake);
   } catch (error) {
     await interaction.reply({
-      content: 'Nem sikerült levonni a tétet. Próbáld meg újra kicsit később.',
+      content: await describeDebitFailure(interaction.guildId, userId, stake),
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
+
+  // A tét már levonódott: ha a kör üzenete nem küldhető el (pl. egy lassú adatbázis miatt lejárt a
+  // Discord 3 másodperces határideje), a tét visszajár, nem tűnik el szó nélkül.
+  const sendRoundMessage = async (payload) => {
+    try {
+      await interaction.reply(payload);
+      return await interaction.fetchReply();
+    } catch (error) {
+      console.error(`Blackjack: a kör üzenete nem küldhető el, a tét visszajár (userId=${userId}): ${error.message}`);
+      await interaction.deleteReply().catch(() => {});
+      await grantCredits(interaction.guildId, userId, stake, 'single-player visszaterites');
+      return null;
+    }
+  };
 
   const shoe = createShoe();
   let ended = false;
@@ -410,7 +438,7 @@ async function startSinglePlayer(interaction, stake) {
         ? { title: 'Push - mindkettőtöknek természetes 21-e volt', color: 0xffc107 }
         : { title: 'A bot természetes 21-et húzott', color: 0xef5350 };
 
-    await interaction.reply({
+    const reply = await sendRoundMessage({
       embeds: [renderStateEmbed({
         title: style.title,
         color: style.color,
@@ -420,7 +448,7 @@ async function startSinglePlayer(interaction, stake) {
       })],
       components: [],
     });
-    const reply = await interaction.fetchReply();
+    if (!reply) return;
 
     let payout = 0;
     let payoutFailed = false;
@@ -447,18 +475,18 @@ async function startSinglePlayer(interaction, stake) {
 
   const canSplit = hands[0].cards[0].value === hands[0].cards[1].value;
 
-  await interaction.reply({
+  const reply = await sendRoundMessage({
     embeds: [renderStateEmbed({ title: 'Blackjack', color: 0x1565c0, hideDealer: true })],
     components: [buildSingleControls({ canDouble: true, canSplit })],
   });
-  const reply = await interaction.fetchReply();
+  if (!reply) return;
 
   const collector = reply.createMessageComponentCollector({
     time: SINGLEPLAYER_TIMEOUT_MS,
     filter: (i) => i.user.id === userId && ['bj_hit', 'bj_stand', 'bj_double', 'bj_split'].includes(i.customId),
   });
 
-  const runDealerAndSettle = async () => {
+  const runDealerAndSettle = async ({ timedOut = false } = {}) => {
     if (ended) return;
     ended = true;
     collector.stop();
@@ -517,8 +545,12 @@ async function startSinglePlayer(interaction, stake) {
     const balanceAfter = await getCreditBalance(interaction.guildId, userId).catch(() => null);
     const balanceText = balanceAfter == null ? '-' : `${formatNumber(balanceAfter)} kredit`;
 
+    const finalEmbed = renderStateEmbed({ title, color, hideDealer: false, payoutText, balanceText });
+    if (timedOut) {
+      finalEmbed.setDescription('⏱️ Lejárt az idő, ezért a bot helyetted megállt.');
+    }
     await publishFinalState(reply, {
-      embeds: [renderStateEmbed({ title, color, hideDealer: false, payoutText, balanceText })],
+      embeds: [finalEmbed],
       components: [],
     });
   };
@@ -538,6 +570,9 @@ async function startSinglePlayer(interaction, stake) {
   };
 
   let processingAction = false;
+  // A futó gombnyomás feldolgozása: a lejárat ezt megvárja, hogy pl. egy duplázás tétje ne maradjon ki
+  // a kör elszámolásából.
+  let pendingAction = Promise.resolve();
   collector.on('collect', async (btn) => {
     if (ended) {
       await btn.reply({ content: 'A kör már lezárult.', flags: MessageFlags.Ephemeral }).catch(() => {});
@@ -551,6 +586,8 @@ async function startSinglePlayer(interaction, stake) {
       return;
     }
     processingAction = true;
+    let actionDone;
+    pendingAction = new Promise((resolve) => { actionDone = resolve; });
 
     try {
       await btn.deferUpdate();
@@ -630,15 +667,19 @@ async function startSinglePlayer(interaction, stake) {
       if (action === 'bj_stand') {
         await advanceHandOrFinish();
       }
+    } catch (error) {
+      console.error(`Blackjack: a gombkezelés hibázott (userId=${userId}): ${error.message}`);
     } finally {
       processingAction = false;
+      actionDone();
     }
   });
 
   collector.on('end', async () => {
+    await pendingAction;
     if (!ended) {
-      ended = true;
-      await reply.edit({ components: [] }).catch(() => {});
+      // Lejárt az idő: a bot a játékos helyett megáll és lezárja a kört, így a tét nem tűnik el szó nélkül.
+      await runDealerAndSettle({ timedOut: true });
     }
   });
 }
@@ -665,7 +706,7 @@ async function startPvp(interaction, stake, opponent) {
     await removeCredits(interaction.guildId, challenger.id, stake);
   } catch (error) {
     await interaction.reply({
-      content: 'Nem sikerült levonni a tétet. Próbáld meg újra kicsit később.',
+      content: await describeDebitFailure(interaction.guildId, challenger.id, stake),
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -688,13 +729,21 @@ async function startPvp(interaction, stake, opponent) {
     )
     .setFooter({ text: 'Kihívás elfogadásához nyomd meg az Elfogadom gombot.' });
 
-  await interaction.reply({
-    embeds: [challengeEmbed],
-    components: [buildChallengeControls({ acceptId, declineId })],
-    allowedMentions: { users: [opponent.id], roles: [], parse: [] },
-  });
-
-  const reply = await interaction.fetchReply();
+  // A kihívó tétje már levonódott: ha a kihívás nem küldhető el, visszajár.
+  let reply;
+  try {
+    await interaction.reply({
+      embeds: [challengeEmbed],
+      components: [buildChallengeControls({ acceptId, declineId })],
+      allowedMentions: { users: [opponent.id], roles: [], parse: [] },
+    });
+    reply = await interaction.fetchReply();
+  } catch (error) {
+    console.error(`Blackjack: a kihívás nem küldhető el, a tét visszajár (userId=${challenger.id}): ${error.message}`);
+    await interaction.deleteReply().catch(() => {});
+    await grantCredits(interaction.guildId, challenger.id, stake, 'pvp kihivas visszaterites');
+    return;
+  }
   const challengeLink = interaction.guildId
     ? `https://discord.com/channels/${interaction.guildId}/${reply.channelId}/${reply.id}`
     : null;
@@ -776,6 +825,8 @@ async function startPvp(interaction, stake, opponent) {
   };
 
   let processingAction = false;
+  // A futó gombnyomás feldolgozása: a lejárat ezt megvárja (pl. egy épp elfogadott kihívás tétjét).
+  let pendingAction = Promise.resolve();
   collector.on('collect', async (btn) => {
     if (ended) {
       await btn.reply({ content: 'A kör már lezárult.', flags: MessageFlags.Ephemeral }).catch(() => {});
@@ -789,6 +840,8 @@ async function startPvp(interaction, stake, opponent) {
       return;
     }
     processingAction = true;
+    let actionDone;
+    pendingAction = new Promise((resolve) => { actionDone = resolve; });
 
     try {
     if (!accepted) {
@@ -821,10 +874,16 @@ async function startPvp(interaction, stake, opponent) {
         } catch (error) {
           await refundChallenger();
           await btn.followUp({
-            content: 'Nem sikerült levonni a kihíváshoz szükséges tétet. Próbáld meg újra kicsit később.',
+            content: await describeDebitFailure(interaction.guildId, opponent.id, stake),
             flags: MessageFlags.Ephemeral,
           }).catch(() => {});
           await reply.edit({
+            embeds: [
+              new EmbedBuilder()
+                .setTitle('Kihívás meghiúsult')
+                .setColor(0xef5350)
+                .setDescription(`${opponent} tétjét nem sikerült levonni, ezért a párbaj nem indult el. A kihívó tétje visszajárt.`),
+            ],
             components: [],
           }).catch(() => {});
           ended = true;
@@ -962,12 +1021,16 @@ async function startPvp(interaction, stake, opponent) {
       ],
       components: [buildPvpControls({ hitId, standId })],
     });
+    } catch (error) {
+      console.error(`Blackjack: a párbaj gombkezelése hibázott (${error.message})`);
     } finally {
       processingAction = false;
+      actionDone();
     }
   });
 
   collector.on('end', async () => {
+    await pendingAction;
     if (ended) {
       return;
     }
@@ -1030,6 +1093,15 @@ module.exports = {
     const opponent = interaction.options.getUser('ellenfel', true);
     const stake = interaction.options.getInteger('kredit', true);
     const botUserId = interaction.client.user?.id ?? null;
+
+    const maxStake = getMaxStake();
+    if (stake <= 0 || stake > maxStake) {
+      await interaction.reply({
+        content: `Érvénytelen tét. Minimum 1, maximum ${formatNumber(maxStake)} kredit.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
 
     if (opponent.id === botUserId) {
       await startSinglePlayer(interaction, stake);

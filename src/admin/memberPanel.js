@@ -23,7 +23,7 @@ const access = require('./access');
 const ui = require('./ui');
 const { TIMEOUT_PRESETS, formatDuration, parseDuration } = require('./duration');
 
-// A /admin taginfó moderátori panelje: egy tag minden fontos adata egy kártyán, alatta gombokkal
+// A /admin taginfó adminisztrátori panelje: egy tag minden fontos adata egy kártyán, alatta gombokkal
 // (figyelmeztetés, timeout, kirúgás, kitiltás, jegyzet, előzmények). A gombok űrlapot nyitnak, a lépés után a
 // panel frissül és felül mutatja az eredményt. Ugyanitt a figyelmeztetések nézet és a lapozható ügyelőzmény.
 
@@ -405,7 +405,7 @@ function buildModal(action, user, extra = null) {
     case 'note':
       return modal.setTitle(ui.clip(`Jegyzet: ${name}`, 45)).addLabelComponents(labeled(
         'Jegyzet',
-        'Csak a moderátorok látják (taginfó, előzmények, napló).',
+        'Csak az adminisztrátorok látják (taginfó, előzmények, napló).',
         textInput('note', { max: 1000 }),
       ));
     case 'warnremove':

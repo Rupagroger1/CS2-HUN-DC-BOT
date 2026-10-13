@@ -1,0 +1,1451 @@
+{
+  "commands": [
+    {
+      "name": "admin",
+      "hu": "admin",
+      "description": "Moderáció és szerverkezelés (csak az adminisztrátorok látják).",
+      "staffOnly": true,
+      "options": [
+        {
+          "name": "warn",
+          "hu": "warn",
+          "type": "subcommand",
+          "description": "Figyelmeztetés kiadása; a lépcsőzetes következményt a bot magától alkalmazza.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A figyelmeztetett tag.",
+              "required": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért kapja? Választhatsz a szabályzatból, vagy írj sajátot.",
+              "required": true,
+              "autocomplete": true
+            },
+            {
+              "name": "bizonyitek",
+              "hu": "bizonyíték",
+              "type": "string",
+              "description": "Nem kötelező: üzenetlink vagy rövid leírás.",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "warn-torles",
+          "hu": "warn-törlés",
+          "type": "subcommand",
+          "description": "Egy aktív figyelmeztetés törlése.",
+          "required": false,
+          "options": [
+            {
+              "name": "azonosito",
+              "hu": "azonosító",
+              "type": "integer",
+              "description": "Kezdj el gépelni (név, indok vagy szám), és válassz a listából.",
+              "required": true,
+              "min": 1,
+              "autocomplete": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért törlöd?",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "warnok",
+          "hu": "warnok",
+          "type": "subcommand",
+          "description": "Egy tag aktív figyelmeztetései, törlési lehetőséggel.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A vizsgált tag.",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "warnok-szerver",
+          "hu": "warnok-szerver",
+          "type": "subcommand",
+          "description": "A szerver összes aktív figyelmeztetése tagonként, lapozva, TXT-exporttal.",
+          "required": false,
+          "options": []
+        },
+        {
+          "name": "timeout",
+          "hu": "timeout",
+          "type": "subcommand",
+          "description": "Timeout (némítás) beállítása, legfeljebb 28 napra.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A némítandó tag.",
+              "required": true
+            },
+            {
+              "name": "idotartam",
+              "hu": "időtartam",
+              "type": "string",
+              "description": "Pl. 10p, 2ó, 1n, 1ó30p, 1 hét – vagy válassz a listából.",
+              "required": true,
+              "autocomplete": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért kapja? Választhatsz a szabályzatból, vagy írj sajátot.",
+              "required": true,
+              "autocomplete": true
+            }
+          ]
+        },
+        {
+          "name": "timeout-felold",
+          "hu": "timeout-feloldás",
+          "type": "subcommand",
+          "description": "Aktív timeout feloldása.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A tag, akiről lekerül a timeout.",
+              "required": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért oldod fel?",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "kirugas",
+          "hu": "kirúgás",
+          "type": "subcommand",
+          "description": "Tag kirúgása (meghívóval visszaléphet).",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A kirúgandó tag.",
+              "required": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért? Választhatsz a szabályzatból, vagy írj sajátot.",
+              "required": true,
+              "autocomplete": true
+            }
+          ]
+        },
+        {
+          "name": "kitiltas",
+          "hu": "kitiltás",
+          "type": "subcommand",
+          "description": "Végleges kitiltás; azonosítóval olyan is kitiltható, aki nincs a szerveren.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A kitiltandó tag (vagy a Discord-azonosítója).",
+              "required": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért? Választhatsz a szabályzatból, vagy írj sajátot.",
+              "required": true,
+              "autocomplete": true
+            },
+            {
+              "name": "uzenetek",
+              "hu": "üzenetek",
+              "type": "integer",
+              "description": "Törölje a korábbi üzeneteit? (alapból nem)",
+              "required": false,
+              "choices": [
+                {
+                  "name": "Ne töröljön",
+                  "value": 0
+                },
+                {
+                  "name": "Az elmúlt 1 óra üzenetei",
+                  "value": 3600
+                },
+                {
+                  "name": "Az elmúlt 24 óra üzenetei",
+                  "value": 86400
+                },
+                {
+                  "name": "Az elmúlt 7 nap üzenetei",
+                  "value": 604800
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "kitiltas-felold",
+          "hu": "kitiltás-feloldás",
+          "type": "subcommand",
+          "description": "Kitiltás feloldása.",
+          "required": false,
+          "options": [
+            {
+              "name": "felhasznalo",
+              "hu": "felhasználó",
+              "type": "string",
+              "description": "Kezdd el gépelni a nevét vagy az azonosítóját, és válassz a kitiltottak közül.",
+              "required": true,
+              "autocomplete": true
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért oldod fel?",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "taginfo",
+          "hu": "taginfó",
+          "type": "subcommand",
+          "description": "Adminisztrátori panel egy tagról: adatok, előzmények, gyorsgombok.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A vizsgált tag (kilépett vagy kitiltott felhasználó is lehet).",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "jegyzet",
+          "hu": "jegyzet",
+          "type": "subcommand",
+          "description": "Belső adminisztrátori jegyzet egy tagról (a tag nem látja).",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "Kiről szól a jegyzet?",
+              "required": true
+            },
+            {
+              "name": "szoveg",
+              "hu": "szöveg",
+              "type": "string",
+              "description": "A jegyzet szövege.",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "szabalyzat",
+          "hu": "szabályzat",
+          "type": "subcommand",
+          "description": "A figyelmeztetési lépcsők és következményeik.",
+          "required": false,
+          "options": []
+        },
+        {
+          "name": "torles",
+          "hu": "törlés",
+          "type": "subcommand",
+          "description": "Üzenetek törlése, szűrési lehetőséggel (tag, botok, linkek, fájlok, szöveg).",
+          "required": false,
+          "options": [
+            {
+              "name": "mennyiseg",
+              "hu": "mennyiség",
+              "type": "integer",
+              "description": "Hány üzenetet töröljön? (1–500)",
+              "required": true,
+              "min": 1,
+              "max": 500
+            },
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "Csak ennek a tagnak az üzeneteit.",
+              "required": false
+            },
+            {
+              "name": "szuro",
+              "hu": "szűrő",
+              "type": "string",
+              "description": "Milyen üzeneteket töröljön?",
+              "required": false,
+              "choices": [
+                {
+                  "name": "Csak botok üzeneteit",
+                  "value": "botok"
+                },
+                {
+                  "name": "Csak tagok (nem botok) üzeneteit",
+                  "value": "emberek"
+                },
+                {
+                  "name": "Csak a linket tartalmazókat",
+                  "value": "linkek"
+                },
+                {
+                  "name": "Csak a képet vagy fájlt tartalmazókat",
+                  "value": "csatolmanyok"
+                }
+              ]
+            },
+            {
+              "name": "tartalmaz",
+              "hu": "tartalmaz",
+              "type": "string",
+              "description": "Csak az ezt a szöveget tartalmazó üzeneteket.",
+              "required": false
+            },
+            {
+              "name": "csatorna",
+              "hu": "csatorna",
+              "type": "channel",
+              "description": "Melyik csatornában? (alapból ebben)",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "felfuggesztes-felold",
+          "hu": "felfüggesztés-feloldás",
+          "type": "subcommand",
+          "description": "A Felfüggesztett rang levétele és az alaprangok kiosztása.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "A felfüggesztett tag.",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "subcommand",
+          "description": "Kreditegyenleg módosítása: hozzáadás, levonás vagy pontos beállítás.",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "Akinek az egyenlegét módosítod.",
+              "required": true
+            },
+            {
+              "name": "muvelet",
+              "hu": "művelet",
+              "type": "string",
+              "description": "Mit csináljon?",
+              "required": true,
+              "choices": [
+                {
+                  "name": "Hozzáadás",
+                  "value": "hozzaadas"
+                },
+                {
+                  "name": "Levonás",
+                  "value": "levonas"
+                },
+                {
+                  "name": "Beállítás pontos értékre",
+                  "value": "beallitas"
+                }
+              ]
+            },
+            {
+              "name": "osszeg",
+              "hu": "összeg",
+              "type": "integer",
+              "description": "Az összeg kreditben.",
+              "required": true,
+              "min": 0,
+              "max": 100000000
+            },
+            {
+              "name": "indok",
+              "hu": "indok",
+              "type": "string",
+              "description": "Miért? (a naplóba kerül)",
+              "required": false
+            }
+          ]
+        },
+        {
+          "name": "xp",
+          "hu": "xp",
+          "type": "group",
+          "description": "XP-korrekciók.",
+          "required": false,
+          "options": [
+            {
+              "name": "hozzaadas",
+              "hu": "hozzáadás",
+              "type": "subcommand",
+              "description": "XP hozzáadása (a szintlépés-értesítő és a SZINT-rang is frissül).",
+              "required": false,
+              "options": [
+                {
+                  "name": "tag",
+                  "hu": "tag",
+                  "type": "user",
+                  "description": "Aki kapja.",
+                  "required": true
+                },
+                {
+                  "name": "mennyiseg",
+                  "hu": "mennyiség",
+                  "type": "integer",
+                  "description": "Mennyi XP?",
+                  "required": true,
+                  "min": 1,
+                  "max": 10000000
+                },
+                {
+                  "name": "tipus",
+                  "hu": "típus",
+                  "type": "string",
+                  "description": "Chat- vagy hang-XP?",
+                  "required": true,
+                  "choices": [
+                    {
+                      "name": "Chat (szöveg)",
+                      "value": "text"
+                    },
+                    {
+                      "name": "Hang",
+                      "value": "voice"
+                    }
+                  ]
+                },
+                {
+                  "name": "indok",
+                  "hu": "indok",
+                  "type": "string",
+                  "description": "Miért? (a naplóba kerül)",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "elvetel",
+              "hu": "elvétel",
+              "type": "subcommand",
+              "description": "XP elvétele (legfeljebb a meglévőig); a SZINT-rang is igazodik.",
+              "required": false,
+              "options": [
+                {
+                  "name": "tag",
+                  "hu": "tag",
+                  "type": "user",
+                  "description": "Akitől elveszed.",
+                  "required": true
+                },
+                {
+                  "name": "mennyiseg",
+                  "hu": "mennyiség",
+                  "type": "integer",
+                  "description": "Mennyi XP?",
+                  "required": true,
+                  "min": 1,
+                  "max": 10000000
+                },
+                {
+                  "name": "tipus",
+                  "hu": "típus",
+                  "type": "string",
+                  "description": "Chat- vagy hang-XP?",
+                  "required": true,
+                  "choices": [
+                    {
+                      "name": "Chat (szöveg)",
+                      "value": "text"
+                    },
+                    {
+                      "name": "Hang",
+                      "value": "voice"
+                    }
+                  ]
+                },
+                {
+                  "name": "indok",
+                  "hu": "indok",
+                  "type": "string",
+                  "description": "Miért? (a naplóba kerül)",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "nullazas",
+              "hu": "nullázás",
+              "type": "subcommand",
+              "description": "XP nullázása (megerősítés után).",
+              "required": false,
+              "options": [
+                {
+                  "name": "tag",
+                  "hu": "tag",
+                  "type": "user",
+                  "description": "Akinek nullázod.",
+                  "required": true
+                },
+                {
+                  "name": "tipus",
+                  "hu": "típus",
+                  "type": "string",
+                  "description": "Mit nullázzon?",
+                  "required": true,
+                  "choices": [
+                    {
+                      "name": "Chat-XP",
+                      "value": "text"
+                    },
+                    {
+                      "name": "Hang-XP",
+                      "value": "voice"
+                    },
+                    {
+                      "name": "Minden (teljes profil)",
+                      "value": "all"
+                    }
+                  ]
+                },
+                {
+                  "name": "indok",
+                  "hu": "indok",
+                  "type": "string",
+                  "description": "Miért? (a naplóba kerül)",
+                  "required": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "csatorna",
+          "hu": "csatorna",
+          "type": "group",
+          "description": "Csatornaeszközök.",
+          "required": false,
+          "options": [
+            {
+              "name": "lassitas",
+              "hu": "lassítás",
+              "type": "subcommand",
+              "description": "Lassítás (slowmode) beállítása vagy kikapcsolása.",
+              "required": false,
+              "options": [
+                {
+                  "name": "ido",
+                  "hu": "idő",
+                  "type": "integer",
+                  "description": "Ennyi idő teljen el két üzenet között.",
+                  "required": true,
+                  "choices": [
+                    {
+                      "name": "Kikapcsolva",
+                      "value": 0
+                    },
+                    {
+                      "name": "5 másodperc",
+                      "value": 5
+                    },
+                    {
+                      "name": "10 másodperc",
+                      "value": 10
+                    },
+                    {
+                      "name": "15 másodperc",
+                      "value": 15
+                    },
+                    {
+                      "name": "30 másodperc",
+                      "value": 30
+                    },
+                    {
+                      "name": "1 perc",
+                      "value": 60
+                    },
+                    {
+                      "name": "2 perc",
+                      "value": 120
+                    },
+                    {
+                      "name": "5 perc",
+                      "value": 300
+                    },
+                    {
+                      "name": "10 perc",
+                      "value": 600
+                    },
+                    {
+                      "name": "15 perc",
+                      "value": 900
+                    },
+                    {
+                      "name": "30 perc",
+                      "value": 1800
+                    },
+                    {
+                      "name": "1 óra",
+                      "value": 3600
+                    },
+                    {
+                      "name": "2 óra",
+                      "value": 7200
+                    },
+                    {
+                      "name": "6 óra",
+                      "value": 21600
+                    }
+                  ]
+                },
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Melyik csatornában? (alapból ebben)",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "zarolas",
+              "hu": "zárolás",
+              "type": "subcommand",
+              "description": "Csatorna zárolása: a tagok nem írhatnak, az adminisztrátorok igen. Feloldáskor minden jog visszaáll.",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Melyik csatornát? (alapból ezt)",
+                  "required": false
+                },
+                {
+                  "name": "indok",
+                  "hu": "indok",
+                  "type": "string",
+                  "description": "A csatornában is megjelenik.",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "feloldas",
+              "hu": "feloldás",
+              "type": "subcommand",
+              "description": "Zárolt csatorna feloldása, a korábbi jogok pontos visszaállításával.",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Melyik csatornát? (alapból ezt)",
+                  "required": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ticket",
+          "hu": "ticket",
+          "type": "group",
+          "description": "Ticketrendszer.",
+          "required": false,
+          "options": [
+            {
+              "name": "panel",
+              "hu": "panel",
+              "type": "subcommand",
+              "description": "A ticketnyitó panel azonnali újraküldése.",
+              "required": false,
+              "options": []
+            },
+            {
+              "name": "lezaras",
+              "hu": "lezárás",
+              "type": "subcommand",
+              "description": "Ticket lezárása és a csatorna törlése (napló + átirat a #log-ba).",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Melyik ticketet? (alapból ezt)",
+                  "required": false
+                },
+                {
+                  "name": "indok",
+                  "hu": "indok",
+                  "type": "string",
+                  "description": "A lezárás indoka.",
+                  "required": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nyeremenyjatek",
+          "hu": "nyereményjáték",
+          "type": "group",
+          "description": "Nyereményjátékok.",
+          "required": false,
+          "options": [
+            {
+              "name": "inditas",
+              "hu": "indítás",
+              "type": "subcommand",
+              "description": "Új nyereményjáték indítása.",
+              "required": false,
+              "options": [
+                {
+                  "name": "nyeremeny",
+                  "hu": "nyeremény",
+                  "type": "string",
+                  "description": "Mit lehet nyerni?",
+                  "required": true
+                },
+                {
+                  "name": "idotartam",
+                  "hu": "időtartam",
+                  "type": "string",
+                  "description": "Pl. 1n, 2n4ó, 30p, 1 hét – vagy válassz a listából.",
+                  "required": true,
+                  "autocomplete": true
+                },
+                {
+                  "name": "nyertesek",
+                  "hu": "nyertesek",
+                  "type": "integer",
+                  "description": "A nyertesek száma (1–10, alapból 1).",
+                  "required": false,
+                  "min": 1,
+                  "max": 10
+                },
+                {
+                  "name": "leiras",
+                  "hu": "leírás",
+                  "type": "string",
+                  "description": "Rövid leírás vagy feltételek.",
+                  "required": false
+                },
+                {
+                  "name": "kep",
+                  "hu": "kép",
+                  "type": "attachment",
+                  "description": "Kép a nyereményről.",
+                  "required": false
+                },
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Hova kerüljön? (alapból ide)",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "befejezes",
+              "hu": "befejezés",
+              "type": "subcommand",
+              "description": "Futó nyereményjáték azonnali lezárása és sorsolása.",
+              "required": false,
+              "options": [
+                {
+                  "name": "nyeremenyjatek",
+                  "hu": "nyereményjáték",
+                  "type": "string",
+                  "description": "Válassz a listából, vagy írd be az azonosítót / az üzenet linkjét.",
+                  "required": true,
+                  "autocomplete": true
+                }
+              ]
+            },
+            {
+              "name": "ujrasorsolas",
+              "hu": "újrasorsolás",
+              "type": "subcommand",
+              "description": "Új nyertes sorsolása egy lezárult nyereményjátékon (a korábbi nyertes kimarad).",
+              "required": false,
+              "options": [
+                {
+                  "name": "nyeremenyjatek",
+                  "hu": "nyereményjáték",
+                  "type": "string",
+                  "description": "Válassz a listából, vagy írd be az azonosítót / az üzenet linkjét.",
+                  "required": true,
+                  "autocomplete": true
+                }
+              ]
+            },
+            {
+              "name": "jelentkezok",
+              "hu": "jelentkezők",
+              "type": "subcommand",
+              "description": "A jelentkezők listája (a teljes lista TXT-ben).",
+              "required": false,
+              "options": [
+                {
+                  "name": "nyeremenyjatek",
+                  "hu": "nyereményjáték",
+                  "type": "string",
+                  "description": "Válassz a listából, vagy írd be az azonosítót / az üzenet linkjét.",
+                  "required": true,
+                  "autocomplete": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "teszt",
+          "hu": "teszt",
+          "type": "group",
+          "description": "Előnézetek (alapból csak te látod).",
+          "required": false,
+          "options": [
+            {
+              "name": "cs2-frissites",
+              "hu": "cs2-frissítés",
+              "type": "subcommand",
+              "description": "CS2-frissítés előnézete, vagy egy kimaradt poszt kézi kiküldése.",
+              "required": false,
+              "options": [
+                {
+                  "name": "sorszam",
+                  "hu": "sorszám",
+                  "type": "integer",
+                  "description": "Hányadik legutóbbi Steam-poszt (1 = a legfrissebb).",
+                  "required": false,
+                  "min": 1,
+                  "max": 10
+                },
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki (ping nélkül). Alapból csak te látod.",
+                  "required": false
+                },
+                {
+                  "name": "eles",
+                  "hu": "éles",
+                  "type": "boolean",
+                  "description": "Kiküldés élesben a hírcsatornába (pinggel, közzététellel).",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "heti-xp",
+              "hu": "heti-xp",
+              "type": "subcommand",
+              "description": "A heti XP toplista előnézete a mostani állásból.",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki. Alapból csak te látod.",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "esport",
+              "hu": "e-sport",
+              "type": "subcommand",
+              "description": "E-sport-hírek előnézete.",
+              "required": false,
+              "options": [
+                {
+                  "name": "forras",
+                  "hu": "forrás",
+                  "type": "string",
+                  "description": "Milyen hírekből?",
+                  "required": false,
+                  "choices": [
+                    {
+                      "name": "Major-minta (2025-ös Budapest Major)",
+                      "value": "major"
+                    },
+                    {
+                      "name": "Friss HLTV-hírek",
+                      "value": "friss"
+                    }
+                  ]
+                },
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki. Alapból csak te látod.",
+                  "required": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "aktivitas",
+      "hu": "aktivitás",
+      "description": "Szerveraktivitás: üzenetek, voice-csúcs, voice-idő és toplisták napi vagy heti bontásban.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "idoszak",
+          "hu": "időszak",
+          "type": "string",
+          "description": "Melyik időszakot mutassa? (alapból: ma)",
+          "required": false,
+          "choices": [
+            {
+              "name": "Ma",
+              "value": "ma"
+            },
+            {
+              "name": "Tegnap",
+              "value": "tegnap"
+            },
+            {
+              "name": "Elmúlt 7 nap",
+              "value": "7nap"
+            },
+            {
+              "name": "Elmúlt 30 nap",
+              "value": "30nap"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ar",
+      "hu": "ár",
+      "description": "Lekéri egy CS2-skin aktuális árát a Steam piacáról.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "skin",
+          "hu": "skin",
+          "type": "string",
+          "description": "Írd be a skin nevét vagy annak egy részletét.",
+          "required": true,
+          "autocomplete": true
+        },
+        {
+          "name": "kopas",
+          "hu": "kopás",
+          "type": "string",
+          "description": "Kopottság (ha a névben nem szerepel).",
+          "required": false,
+          "choices": [
+            {
+              "name": "Factory New",
+              "value": "Factory New"
+            },
+            {
+              "name": "Minimal Wear",
+              "value": "Minimal Wear"
+            },
+            {
+              "name": "Field-Tested",
+              "value": "Field-Tested"
+            },
+            {
+              "name": "Well-Worn",
+              "value": "Well-Worn"
+            },
+            {
+              "name": "Battle-Scarred",
+              "value": "Battle-Scarred"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "avatar",
+      "hu": "avatár",
+      "description": "Megmutatja egy felhasználó profilképét, szerver-profilképét vagy hátterét.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "felhasznalo",
+          "hu": "felhasználó",
+          "type": "user",
+          "description": "Kinek a képét nézed meg? Ha üres, a sajátodét.",
+          "required": false
+        },
+        {
+          "name": "tipus",
+          "hu": "típus",
+          "type": "string",
+          "description": "Melyik képet kéred? (alapból a profilkép)",
+          "required": false,
+          "choices": [
+            {
+              "name": "Profilkép",
+              "value": "avatar"
+            },
+            {
+              "name": "Szerveren beállított profilkép",
+              "value": "server"
+            },
+            {
+              "name": "Profilháttér (banner)",
+              "value": "banner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "blackjack",
+      "hu": "blackjack",
+      "description": "Interaktív blackjack kreditért, a bot vagy egy játékos ellen.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "ellenfel",
+          "hu": "ellenfél",
+          "type": "user",
+          "description": "Add meg az ellenfelet. Bot ellen: válaszd a CS2 HUN botot.",
+          "required": true
+        },
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét összege kreditben.",
+          "required": true,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "coinflip",
+      "hu": "fej-vagy-írás",
+      "description": "Fej vagy írás szerverpénzért, interaktívan.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét összege kreditben.",
+          "required": true,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "csapattars",
+      "hu": "csapattárs",
+      "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez és Faceithez.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "mod",
+          "hu": "mód",
+          "type": "string",
+          "description": "Melyik játékmódhoz keresel csapattársat?",
+          "required": true,
+          "choices": [
+            {
+              "name": "Premier",
+              "value": "premier"
+            },
+            {
+              "name": "Versengő",
+              "value": "versengo"
+            },
+            {
+              "name": "Szárnysegéd",
+              "value": "szarnyseged"
+            },
+            {
+              "name": "Faceit",
+              "value": "faceit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "help",
+      "hu": "help",
+      "description": "A bot parancsai részletesen a weboldalon: használat, példák, szabályok.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "parancs",
+          "hu": "parancs",
+          "type": "string",
+          "description": "Ugrás egy adott parancs leírására, például: rank",
+          "required": false,
+          "autocomplete": true
+        }
+      ]
+    },
+    {
+      "name": "invites",
+      "hu": "invites",
+      "description": "Meghívóstatisztika: belépések, kilépések, aktív kódok, helyezés.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "felhasznalo",
+          "hu": "felhasználó",
+          "type": "user",
+          "description": "Hagyd üresen, ha a saját meghívóidat néznéd.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "invites-top",
+      "hu": "meghívó-toplista",
+      "description": "A legtöbb meghívást hozó tagok toplistája, lapozható.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "oldal",
+          "hu": "oldal",
+          "type": "integer",
+          "description": "Melyik oldallal kezdjen? (1-től)",
+          "required": false,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "kredit",
+      "hu": "kredit",
+      "description": "Kreditáttekintés magadról (adminoknak másokról is).",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Ha megadod, az ő adatait mutatja.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "kredit-kuldes",
+      "hu": "kredit-küldés",
+      "description": "Kredit küldése egy másik felhasználónak, napi fogadási limittel.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Kinek szeretnél kreditet küldeni?",
+          "required": true
+        },
+        {
+          "name": "osszeg",
+          "hu": "összeg",
+          "type": "integer",
+          "description": "Az összeg kreditben (pozitív egész).",
+          "required": true,
+          "min": 1
+        },
+        {
+          "name": "megjegyzes",
+          "hu": "megjegyzés",
+          "type": "string",
+          "description": "Rövid üzenet a címzettnek (nem kötelező).",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "kredit-rangsor",
+      "hu": "kredit-rangsor",
+      "description": "A szerver kreditranglistája egyenleg szerint, lapozható.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "oldal",
+          "hu": "oldal",
+          "type": "integer",
+          "description": "Melyik oldallal kezdjen? (1-től)",
+          "required": false,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "lada-nyitas",
+      "hu": "láda-nyitás",
+      "description": "Kinyit egy ládát kreditért.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "lada",
+          "hu": "láda",
+          "type": "string",
+          "description": "Melyik ládát nyitod ki?",
+          "required": false,
+          "autocomplete": true
+        }
+      ]
+    },
+    {
+      "name": "napi",
+      "hu": "napi",
+      "description": "Napi kreditjutalom – minél több egymást követő napon jössz, annál nagyobb az összeg.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
+      "name": "ping",
+      "hu": "ping",
+      "description": "Megmutatja, milyen gyorsan reagál a bot.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
+      "name": "pug",
+      "hu": "pug",
+      "description": "10 fős meccs: kiegyensúlyozott csapatok, pályatiltás, saját hangszobák.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
+      "name": "rablas",
+      "hu": "rablás",
+      "description": "Kreditrablás egy rövid széfnyitó minijátékkal.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "cel",
+          "hu": "cél",
+          "type": "user",
+          "description": "Kit szeretnél kirabolni?",
+          "required": true
+        },
+        {
+          "name": "osszeg",
+          "hu": "összeg",
+          "type": "integer",
+          "description": "Megcélzott összeg (opcionális).",
+          "required": false,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "raktar",
+      "hu": "raktár",
+      "description": "Virtuális raktár: a skinjeid böngészése, szűrése és eladása.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "oldal",
+          "hu": "oldal",
+          "type": "integer",
+          "description": "Hanyadik oldaltól induljon? (1-től)",
+          "required": false,
+          "min": 1
+        },
+        {
+          "name": "lada",
+          "hu": "láda",
+          "type": "string",
+          "description": "Csak az ebből a ládából származó itemek.",
+          "required": false,
+          "autocomplete": true
+        },
+        {
+          "name": "rendezes",
+          "hu": "rendezés",
+          "type": "string",
+          "description": "A lista sorrendje (alapból a legújabb elöl).",
+          "required": false,
+          "choices": [
+            {
+              "name": "Legújabb elöl",
+              "value": "newest"
+            },
+            {
+              "name": "Legdrágább elöl",
+              "value": "expensive"
+            },
+            {
+              "name": "Legolcsóbb elöl",
+              "value": "cheap"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rank",
+      "hu": "rank",
+      "description": "Megmutatja egy felhasználó rangkártyáját.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Melyik felhasználó rangkártyáját néznéd meg?",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "shop",
+      "hu": "bolt",
+      "description": "Rangkártya-témák, boosterek és avatárdíszek vásárlása kreditért.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
+      "name": "slot",
+      "hu": "nyerőgép",
+      "description": "Klasszikus 3×3-as nyerőgép 5 nyerővonallal, kreditért.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét összege kreditben.",
+          "required": true,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "stat",
+      "hu": "stat",
+      "description": "Lekéri egy játékos CS2- és FACEIT-statisztikáját – mentett fióknál ID nélkül is.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "steam",
+          "hu": "steam",
+          "type": "string",
+          "description": "Steam64 ID / SteamID2 / SteamID3 / profillink (üresen a mentett fiókodat használja)",
+          "required": false
+        },
+        {
+          "name": "felhasznalo",
+          "hu": "felhasználó",
+          "type": "user",
+          "description": "Egy másik tag mentett Steam-fiókja (csak ha ő engedélyezte a megosztást).",
+          "required": false
+        },
+        {
+          "name": "mentes",
+          "hu": "mentés",
+          "type": "boolean",
+          "description": "Mentsd el ezt a Steam-azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni.",
+          "required": false
+        },
+        {
+          "name": "megosztas",
+          "hu": "megosztás",
+          "type": "boolean",
+          "description": "Engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókodat? (alapból nem)",
+          "required": false
+        },
+        {
+          "name": "torles",
+          "hu": "törlés",
+          "type": "boolean",
+          "description": "Töröld az elmentett Steam-összekapcsolásodat (a többi opciót figyelmen kívül hagyja).",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "szerver-info",
+      "hu": "szerver-infó",
+      "description": "A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és rangok.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
+      "name": "toplista",
+      "hu": "toplista",
+      "description": "Profilszint szerinti toplista, lapozható.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "oldal",
+          "hu": "oldal",
+          "type": "integer",
+          "description": "Hanyadik oldal jelenjen meg?",
+          "required": false,
+          "min": 1
+        }
+      ]
+    }
+  ]
+}
