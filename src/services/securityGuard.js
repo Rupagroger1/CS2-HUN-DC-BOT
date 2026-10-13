@@ -5,7 +5,7 @@
 // 2. Feltört fiók: ha valaki ugyanazt az üzenetet rövid időn belül több csatornába is elküldi, a bot mindet törli,
 //    némítja a fiókot, és riasztja az adminisztrátorokat.
 // 3. Adathalász-linkek: két frissülő nyilvános lista, és a Steam-, Discord- és FACEIT-utánzó címek felismerése.
-// 4. A régi kulcsszavas/linkes szűrő (index.js) döntései is naplózódnak; aki ismétel, rövid némítást kap.
+// 4. A régi kulcsszavas/linkes szűrő (spamFilter.js) döntései is naplózódnak; aki ismétel, rövid némítást kap.
 // 5. MI-képellenőrzés (csak ha van ANTHROPIC_API_KEY): az új tagok képeit és GIF-jeit a Claude osztályozza.
 //
 // A komoly esetekről riasztás megy az adminisztrátori csatornába, Némítás feloldása / Kirúgás / Kitiltás gombokkal; az
