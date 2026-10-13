@@ -137,11 +137,11 @@
   }
   </script>
   <script src="/boot.js?v=d532818fcc"></script>
-  <link rel="stylesheet" href="/styles.css?v=3edecc5896">
+  <link rel="stylesheet" href="/styles.css?v=f3a7b6700b">
   <link rel="stylesheet" href="/sections.css?v=7e448297a8">
   <link rel="stylesheet" href="/bot.css?v=9c5584c3fd">
   <link rel="stylesheet" href="/season.css?v=6f9bf8f08f">
-  <script src="/app.js?v=eb620da026" defer></script>
+  <script src="/app.js?v=fd262da6bb" defer></script>
   <script src="/wall-render.js?v=243607781b" defer></script>
   <script src="/wall-sound.js?v=8921e59278" defer></script>
   <script src="/wall.js?v=886da2fea9" defer></script>
@@ -225,14 +225,18 @@
           </p>
 
           <p class="hero__sub">
-            Csapattárs
-            <span class="rotator" data-rotator>
-              <span class="rotator__word is-active">Premierhez</span>
-              <span class="rotator__word">Versengőhöz</span>
-              <span class="rotator__word">Szárnysegédhez</span>
-              <span class="rotator__word">Faceithez</span>
-            </span>
-            percek alatt.
+            <span>Csapattárs percek alatt</span>
+            <a class="modechip" href="#modok" data-rotator aria-label="Játékmódok: Premier, Versengő, Szárnysegéd, Faceit">
+              <span class="modechip__n" data-rotator-n>01</span>
+              <span class="modechip__words">
+                <span class="modechip__word is-active" data-mode="premier" data-n="01" data-tag="5v5">Premier</span>
+                <span class="modechip__word" data-mode="comp" data-n="02" data-tag="5v5">Versengő</span>
+                <span class="modechip__word" data-mode="wingman" data-n="03" data-tag="2v2">Szárnysegéd</span>
+                <span class="modechip__word" data-mode="faceit" data-n="04" data-tag="5v5">Faceit</span>
+              </span>
+              <span class="modechip__tag" data-rotator-tag>5v5</span>
+              <span class="modechip__bar" aria-hidden="true"><i class="is-active"></i><i></i><i></i><i></i></span>
+            </a>
           </p>
 
           <div class="hero__actions">
