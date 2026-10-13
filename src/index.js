@@ -215,6 +215,7 @@ const {
   getConcurrentCommandExecutionKey,
   validateCommandInput,
 } = require('./services/commandLimits');
+const { getCommandChannelError } = require('./services/commandChannels');
 const {
   isSpamFilterExempt,
   shouldDeleteSpamMessage,
@@ -2385,6 +2386,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
         content: 'Ismeretlen parancs.',
         flags: MessageFlags.Ephemeral,
       });
+      return;
+    }
+
+    const channelError = getCommandChannelError(interaction);
+    if (channelError) {
+      await sendInteractionPayload(interaction, { content: channelError, flags: MessageFlags.Ephemeral });
       return;
     }
 
