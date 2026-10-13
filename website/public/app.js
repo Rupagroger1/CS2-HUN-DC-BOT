@@ -1,5 +1,5 @@
-// A weboldal működése: élő adatok a botról (/api/stats), a HUD, a forgó szó, a beúszások, a módválasztó és az apró
-// animációk. A tagok nevei mindig textContent-ként kerülnek be. Az animációk alapból mindenkinél futnak; a „csökkentett
+// A weboldal működése: élő adatok a botról (/api/stats), a hero mozgása (mélység, módválasztó), a beúszások, a
+// módválasztó és az apró animációk. A tagok nevei mindig textContent-ként kerülnek be. Az animációk alapból mindenkinél futnak; a „csökkentett
 // mozgás” rendszerbeállításnál a villogás és a rázkódás kimarad, a láblécben pedig egy gombbal az összes animáció
 // kikapcsolható (a választás a böngészőmunkamenetre szól). A mozgás-módot a boot.js állítja be a html elemen.
 (() => {
@@ -172,7 +172,6 @@
       const rounded = Math.max(6000, Math.floor(stats.members / 100) * 100);
       $$('[data-members-round]').forEach((node) => { node.textContent = `több mint ${formatNumber(rounded)}`; });
     }
-    renderRadar(stats.online);
   }
 
   function render(data) {
@@ -193,90 +192,6 @@
     } catch {
       // Hálózati hiba: marad a korábbi állapot, a következő körben újra próbáljuk.
     }
-  }
-
-  // --- HUD: radar, tár ---------------------------------------------------------------------------------
-
-  // A radaron annyi pont villan, ahány tagot „látunk” (arányosan, legfeljebb 28), a söprés fényénél.
-  function renderRadar(online) {
-    const radar = $('[data-radar]');
-    if (!radar) return;
-    const count = isFiniteNumber(online) ? Math.max(6, Math.min(28, Math.round(online / 45))) : 12;
-    if (Number(radar.dataset.count) === count) return;
-    radar.dataset.count = String(count);
-    $$('.radar__blip', radar).forEach((node) => node.remove());
-    let seed = 1337;
-    const rnd = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    for (let i = 0; i < count; i += 1) {
-      const angle = rnd() * Math.PI * 2;
-      const radius = 0.14 + Math.sqrt(rnd()) * 0.78;
-      const blip = el('i', 'radar__blip');
-      blip.style.left = `${50 + Math.sin(angle) * radius * 50}%`;
-      blip.style.top = `${50 - Math.cos(angle) * radius * 50}%`;
-      blip.style.animationDelay = `${((angle / (Math.PI * 2)) * 4).toFixed(3)}s`;
-      radar.append(blip);
-    }
-  }
-
-  function setupAmmo() {
-    const ammo = $('[data-ammo]');
-    const mag = $('[data-ammo-mag]');
-    if (!ammo || !mag) return;
-    window.addEventListener('cs2:ammo', (event) => {
-      const { mag: value, reloading } = event.detail;
-      mag.textContent = String(value).padStart(2, '0');
-      ammo.classList.toggle('is-low', value > 0 && value <= 8);
-      ammo.classList.toggle('is-reloading', Boolean(reloading) || value === 0);
-    });
-  }
-
-  // --- Forgó szó ----------------------------------------------------------------------------------------
-
-  function setupRotator() {
-    const chip = $('[data-rotator]');
-    if (!chip) return;
-    const words = $$('.modechip__word', chip);
-    const segments = $$('.modechip__bar i', chip);
-    const box = $('.modechip__words', chip);
-    const num = $('[data-rotator-n]', chip);
-    const tag = $('[data-rotator-tag]', chip);
-    if (words.length < 2 || !box) return;
-    let index = 0;
-    // A címke a látható szó szélességére áll be (átmenettel), a mondat többi része nem mozdul.
-    const fit = () => { box.style.width = `${words[index].offsetWidth}px`; };
-    const next = () => {
-      const current = words[index];
-      index = (index + 1) % words.length;
-      const upcoming = words[index];
-      current.classList.remove('is-active');
-      current.classList.add('is-leaving');
-      upcoming.classList.remove('is-leaving');
-      upcoming.classList.add('is-active');
-      if (num) num.textContent = upcoming.dataset.n;
-      if (tag) tag.textContent = upcoming.dataset.tag;
-      segments.forEach((segment, i) => {
-        segment.classList.toggle('is-active', i === index);
-        segment.classList.toggle('is-past', i < index);
-      });
-      fit();
-      setTimeout(() => current.classList.remove('is-leaving'), 600);
-    };
-    // Az ütemet a CSS adja: az aktív szakasz feltöltődése (chip-fill) után jön a következő mód. Kikapcsolt mozgásnál nincs
-    // animáció, így a címke áll; ráállva az animáció megáll, így a látogató azt a módot választja, amit lát.
-    chip.addEventListener('animationend', (event) => {
-      if (event.animationName !== 'chip-fill') return;
-      chip.classList.add('is-cycling');
-      next();
-    });
-    chip.addEventListener('click', () => {
-      $(`.mode-tab[data-mode="${words[index].dataset.mode}"]`)?.click();
-    });
-    fit();
-    document.fonts?.ready.then(fit);
-    window.addEventListener('resize', fit);
   }
 
   // --- Felső sáv, szekció-követés, parallax --------------------------------------------------------------
@@ -338,34 +253,161 @@
     }
   }
 
-  // A hero tartalma görgetésre finoman elúszik és elhalványul. A két tulajdonságot közvetlenül a megfelelő elemen állítjuk
-  // (nem egy öröklődő CSS-változóval a teljes hero-n), így görgetéskor nem kell újraszámolni a hero összes elemének stílusát.
-  function setupHeroScroll() {
+  // A hero rétegei: görgetésre a szöveg finoman elúszik és elhalványul, a két ügynök kifelé húzódik, a vízjel lassabban
+  // mozog (parallaxis). Egérrel a rétegek eltérő mélységben követik a kurzort: az ügynökök (elöl) a kurzorral szemben, a
+  // vízjel (hátul) vele együtt mozdul. A mozgás simított (rAF), és csak akkor fut, ha van mit mozgatni. A tulajdonságokat
+  // közvetlenül az elemeken állítjuk (nem öröklődő változóval), így görgetéskor nem számolódik újra a hero minden eleme.
+  function setupHero() {
     const hero = $('[data-hero]');
-    const inner = hero?.querySelector('.hero__inner');
-    if (!hero || !inner || reduced) return;
+    if (!hero || reduced) return;
+    const copy = $('[data-hero-copy]', hero);
+    const mark = $('[data-hero-mark]', hero);
+    const [agentT, agentCT] = $$('[data-agent]', hero);
+    const depth = !calm && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     let height = hero.offsetHeight;
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { height = hero.offsetHeight; }).observe(hero);
-    let ticking = false;
-    let last = -1;
-    const update = () => {
-      ticking = false;
-      const p = Math.max(0, Math.min(1, window.scrollY / Math.max(1, height * 0.8)));
-      const key = Math.round(p * 1000);
-      if (key === last) return;
-      last = key;
-      inner.style.translate = `0 ${(p * 70).toFixed(2)}px`;
-      inner.style.opacity = Math.max(0, 1 - p * 1.2).toFixed(3);
+    let scroll = 0;
+    let px = 0;
+    let py = 0;
+    let tx = 0;
+    let ty = 0;
+    let frame = 0;
+    const render = () => {
+      frame = 0;
+      px += (tx - px) * 0.09;
+      py += (ty - py) * 0.09;
+      if (Math.abs(tx - px) < 0.001) px = tx;
+      if (Math.abs(ty - py) < 0.001) py = ty;
+      const p = scroll;
+      if (copy) {
+        copy.style.translate = `0 ${(p * 50).toFixed(1)}px`;
+        copy.style.opacity = Math.max(0, 1 - p * 1.1).toFixed(3);
+      }
+      if (!calm) {
+        if (mark) mark.style.translate = `${(px * 12).toFixed(2)}px ${(py * 6 + p * 90).toFixed(2)}px`;
+        if (agentT) agentT.style.translate = `${(px * -18 - p * 70).toFixed(2)}px ${(py * -8 + p * 24).toFixed(2)}px`;
+        if (agentCT) agentCT.style.translate = `${(px * -18 + p * 70).toFixed(2)}px ${(py * -8 + p * 24).toFixed(2)}px`;
+      }
       const garland = hero.querySelector('.garland');
       if (garland) garland.style.opacity = Math.max(0, 1 - p * 1.4).toFixed(3);
+      if (px !== tx || py !== ty) frame = requestAnimationFrame(render);
     };
-    window.addEventListener('scroll', () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
+    const kick = () => { if (!frame) frame = requestAnimationFrame(render); };
+    const onScroll = () => {
+      scroll = Math.max(0, Math.min(1, window.scrollY / Math.max(1, height * 0.8)));
+      kick();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    if (depth) {
+      hero.addEventListener('pointermove', (event) => {
+        if (window.scrollY > height) return;
+        const rect = hero.getBoundingClientRect();
+        tx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        ty = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+        kick();
+      }, { passive: true });
+      hero.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
+    }
+    onScroll();
+  }
+
+  // A hero módválasztója: a kijelölés a választott mód alá csúszik, alatta egy rövid leírás cserélődik. Magától lapoz
+  // (a kijelölés alján telő sáv végén jön a következő), ráállva megáll és az épp mutatott módot jelöli; kattintásra a
+  // Módok szekcióhoz visz, ott ugyanez a mód nyílik meg. Csak akkor lapoz, ha a hero látszik.
+  function setupModePick() {
+    const pick = $('[data-modepick]');
+    if (!pick) return;
+    const list = $('.modepick__list', pick);
+    const thumb = $('.modepick__thumb', pick);
+    const items = $$('.modepick__item', pick);
+    const note = $('[data-modepick-note]', pick);
+    if (!list || !thumb || items.length < 2) return;
+    let index = Math.max(0, items.findIndex((item) => item.classList.contains('is-active')));
+    let noteTimer = 0;
+    let hovering = false;
+    let inView = true;
+    let started = false;
+
+    const place = () => {
+      const item = items[index];
+      thumb.style.setProperty('--x', `${item.offsetLeft}px`);
+      thumb.style.setProperty('--y', `${item.offsetTop}px`);
+      thumb.style.setProperty('--w', `${item.offsetWidth}px`);
+      thumb.style.setProperty('--h', `${item.offsetHeight}px`);
+    };
+
+    // A telő sáv animációját újraindítjuk (osztály le, újrarajzolás, osztály vissza).
+    const restartFill = () => {
+      pick.classList.remove('is-cycling');
+      if (reduced || !started) return;
+      void thumb.offsetWidth;
+      pick.classList.add('is-cycling');
+    };
+
+    const syncPause = () => pick.classList.toggle('is-paused', hovering || !inView);
+
+    const select = (next, { restart = true } = {}) => {
+      const previous = index;
+      index = (next + items.length) % items.length;
+      items.forEach((item, i) => {
+        const on = i === index;
+        item.classList.toggle('is-active', on);
+        if (on) item.setAttribute('aria-current', 'true');
+        else item.removeAttribute('aria-current');
+      });
+      place();
+      if (note && previous !== index) {
+        clearTimeout(noteTimer);
+        const text = items[index].dataset.note ?? '';
+        if (reduced) note.textContent = text;
+        else {
+          note.classList.add('is-swapping');
+          noteTimer = setTimeout(() => {
+            note.textContent = text;
+            note.classList.remove('is-swapping');
+          }, 200);
+        }
       }
-    }, { passive: true });
-    update();
+      if (restart) restartFill();
+    };
+
+    items.forEach((item, i) => {
+      item.addEventListener('pointerenter', () => {
+        if (i !== index) select(i);
+      });
+      item.addEventListener('focus', () => {
+        if (i !== index) select(i);
+      });
+      item.addEventListener('click', () => {
+        $(`.mode-tab[data-mode="${item.dataset.mode}"]`)?.click();
+      });
+    });
+    list.addEventListener('pointerenter', () => { hovering = true; syncPause(); });
+    list.addEventListener('pointerleave', () => { hovering = false; syncPause(); });
+    list.addEventListener('focusin', () => { hovering = true; syncPause(); });
+    list.addEventListener('focusout', () => { hovering = false; syncPause(); });
+
+    pick.addEventListener('animationend', (event) => {
+      if (event.animationName === 'modepick-fill') select(index + 1);
+    });
+
+    place();
+    pick.classList.add('is-ready');
+    document.fonts?.ready.then(place);
+    window.addEventListener('resize', place);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        inView = entries.some((entry) => entry.isIntersecting);
+        syncPause();
+      }).observe(pick);
+    }
+    // Az első kör a hero beúszása után indul.
+    if (!reduced) {
+      setTimeout(() => {
+        started = true;
+        restartFill();
+      }, 1700);
+    }
   }
 
   // A mágneses gombok kicsit a kurzor felé húzódnak.
@@ -957,8 +999,8 @@
   }
 
   // --- Évszakos díszítés (karácsony) ---------------------------------------------------------------------
-  // A boot.js állítja be a html[data-season="xmas"] jelzőt (dec. 1. – jan. 6., vagy a ?xmas címmel). A hó a wall.js-ben esik,
-  // a sapkák és a színek a season.css-ben vannak; itt az égősor, a feliratok és a lelőhető izzók készülnek.
+  // A boot.js állítja be a html[data-season="xmas"] jelzőt (dec. 1. – jan. 6., vagy a ?xmas címmel). A sapkák és a színek
+  // a season.css-ben vannak; itt az égősor és a feliratok készülnek.
 
   function setupSeason() {
     if (root.dataset.season !== 'xmas') return;
@@ -1023,21 +1065,6 @@
 
     build();
     new ResizeObserver(build).observe(hero);
-
-    // Ha egy lövés eltalál egy izzót, az kidurran és elalszik, pár másodperc múlva újra kigyullad.
-    window.addEventListener('cs2:hit', (event) => {
-      const { x, y } = event.detail;
-      const top = garland.offsetTop;
-      for (const bulb of bulbs) {
-        if (bulb.node.classList.contains('is-broken')) continue;
-        const dx = bulb.x - x;
-        const dy = top + bulb.y - y;
-        if (dx * dx + dy * dy > 22 * 22) continue;
-        bulb.node.classList.add('is-pop', 'is-broken');
-        setTimeout(() => bulb.node.classList.remove('is-pop'), 460);
-        bulb.timer = setTimeout(() => bulb.node.classList.remove('is-broken'), 7000);
-      }
-    });
   }
 
   // --- Indítás -----------------------------------------------------------------------------------------
@@ -1046,8 +1073,8 @@
     // Hibakereső időmérés (csak ?debug címmel): melyik indítási lépés mennyi ideig tart.
     const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
     const steps = [
-      ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['ammo', setupAmmo], ['rotator', setupRotator], ['topbar', setupTopbar],
-      ['brand', setupBrandLinks], ['heroScroll', setupHeroScroll], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
+      ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
+      ['brand', setupBrandLinks], ['hero', setupHero], ['modePick', setupModePick], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],

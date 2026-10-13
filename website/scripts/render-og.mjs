@@ -1,5 +1,5 @@
-// A weboldal megosztási képe (og:image, 1200×630): a főoldal hero-jelenetéről készült képernyőkép, a felső sáv, a HUD
-// és a gombok nélkül. Fejlesztői gépen futtatandó, nem a szerveren.
+// A weboldal megosztási képe (og:image, 1200×630): a főoldal hero-jelenetéről (T vs CT) készült képernyőkép, a felső
+// sáv, az élő számok és a módválasztó nélkül. Fejlesztői gépen futtatandó, nem a szerveren.
 //
 //   cd website && npm i --no-save puppeteer-core     (egyszer)
 //   node scripts/render-og.mjs [kimenet.jpg]
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
-const output = path.resolve(process.argv[2] ?? path.join(publicDir, 'img', 'og-3.jpg'));
+const output = path.resolve(process.argv[2] ?? path.join(publicDir, 'img', 'og-4.jpg'));
 const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 let puppeteer;
@@ -30,7 +30,7 @@ const types = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
 };
 
-// Minimális statikus szerver (a /api/stats üres, így a HUD számai nem kellenek a képhez).
+// Minimális statikus szerver (a /api/stats üres, így az élő számok nem kellenek a képhez).
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/api/stats') {
@@ -62,11 +62,10 @@ try {
   // 1600×840 CSS-képpont, 0,75-ös skálával: a kimenet pontosan 1200×630.
   await page.setViewport({ width: 1600, height: 840, deviceScaleFactor: 0.75 });
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' });
-  await new Promise((r) => setTimeout(r, 6500)); // lefut a bevezető, kirajzolódik a lövéssorozat
-  await page.mouse.move(1130, 330, { steps: 8 }); // a zseblámpa a lövésnyomokra világít
-  await new Promise((r) => setTimeout(r, 1200));
+  await new Promise((r) => setTimeout(r, 3500)); // lefut a bevezető (vízjel, szlogen, strigula, ügynökök)
   await page.addStyleTag({
-    content: '.topbar,.hud,.crosshair,.hero__actions{display:none!important}.hero__inner{translate:0 30px!important}',
+    content: '.topbar,.hero__live,.modepick,.hero__stats{display:none!important}.hero{padding-top:56px!important}'
+      + '.agent__img{height:600px!important}.hero__copy{padding-bottom:150px!important}',
   });
   await new Promise((r) => setTimeout(r, 700));
   await page.screenshot({ path: output, type: 'jpeg', quality: 88 });

@@ -254,8 +254,8 @@ const html = `<!doctype html>
   <title>${esc(TITLE)} | CS2 Hungary</title>
   <meta name="description" content="${esc(DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#07090c">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#f6f4ef">
+  <meta name="color-scheme" content="light">
   <link rel="canonical" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="hu" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="x-default" href="${ORIGIN}${PAGE_PATH}">
@@ -270,14 +270,14 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-3.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-4.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-3.jpg">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-4.jpg">
 
   <script type="application/ld+json">
 ${JSON.stringify(jsonLd, null, 2)}
@@ -309,7 +309,7 @@ ${JSON.stringify(jsonLd, null, 2)}
         <a href="/biztonsag">Biztonság</a>
         <a href="/#gyik">GYIK</a>
       </nav>
-      <a class="btn btn--primary btn--sm" href="/discord" rel="noopener">
+      <a class="btn btn--dark btn--sm" href="/discord" rel="noopener">
         <svg class="icon icon--fill"><use href="#i-discord"/></svg>
         Csatlakozom
       </a>
