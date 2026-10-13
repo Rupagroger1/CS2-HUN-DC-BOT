@@ -1,7 +1,7 @@
 name: Tesztek
 
-# A gazdasági parancsok próbái (kamu Discord, memóriás adatbázis, virtuális óra) minden, az audit ágba
-# nyitott PR-on lefutnak: ha valamelyik pénzt mozgató parancs elromlik, a PR piros lesz, még az élesítés előtt.
+# A gazdasági parancsok próbái és az indítási próba (kamu Discord, memóriás adatbázis, virtuális óra) minden, az audit
+# ágba nyitott PR-on lefutnak: ha egy pénzt mozgató parancs elromlik, vagy a bot nem indul el, a PR piros lesz.
 # Titkot nem használ, a Cybrancee szerverhez és az éles adatbázishoz nem nyúl.
 # Kézzel is indítható (Actions -> Tesztek -> Run workflow).
 on:
@@ -34,3 +34,6 @@ jobs:
 
       - name: Gazdasági próbák
         run: node scripts/economy-test/run-all.js
+
+      - name: Indítási próba (a bot betöltődik és végigfut egy eseménysoron)
+        run: node scripts/boot-test/boot.js
