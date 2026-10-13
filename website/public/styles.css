@@ -1052,11 +1052,11 @@ html[data-motion="off"] .sound-toggle {
   color: var(--red);
 }
 
+/* A „Töltés…” a szám fölött, a tipp helyén áll: a szám bal oldalán a hangkapcsoló van. */
 .ammo__reload {
   position: absolute;
-  right: calc(100% + 16px);
-  top: 50%;
-  translate: 0 -50%;
+  right: 0;
+  bottom: calc(100% + 6px);
   white-space: nowrap;
   font: 600 14px/1 var(--display);
   font-style: normal;
@@ -1073,6 +1073,12 @@ html[data-motion="off"] .sound-toggle {
 
 .ammo.is-reloading .ammo__reload {
   opacity: 1;
+}
+
+/* A bevezető sorozat végén még látszik a tipp: töltés közben átadja a helyét a feliratnak. */
+.hud__right:has(.ammo.is-reloading) .hud__hint {
+  opacity: 0;
+  transition-duration: 0.2s;
 }
 
 /* ---------------------------------------------------------------------------------------------------
