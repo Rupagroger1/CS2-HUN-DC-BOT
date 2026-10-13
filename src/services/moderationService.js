@@ -41,7 +41,7 @@ const ACTION_LABELS = {
 // Serializes concurrent warn-creation calls per guild:user so two near-simultaneous warns
 // (two moderators, or a double-click) can't both read the same pre-insert warn count and
 // both get tagged with the same escalation tier - the second warn would then apply a weaker
-// timeout than it should. Same locking pattern as index.js's runInviteModerationSerial.
+// timeout than it should. Same locking pattern as inviteModeration.js's runInviteModerationSerial.
 const warnCreationLocks = new Map();
 
 async function runWarnCreationSerial(guildId, userId, task) {

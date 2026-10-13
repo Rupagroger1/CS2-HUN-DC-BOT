@@ -15,12 +15,7 @@ if (typeof globalThis.fetch !== 'function') {
 }
 const path = require('node:path');
 const fs = require('node:fs');
-const fsp = require('node:fs/promises');
 const {
-  ActionRowBuilder,
-  ApplicationCommandOptionType,
-  ButtonBuilder,
-  ButtonStyle,
   ChannelType,
   Client,
   Collection,
@@ -31,7 +26,7 @@ const {
   Partials,
   ActivityType,
   Status,
-  PermissionFlagsBits, // added
+  PermissionFlagsBits,
 } = require('discord.js');
 const LogManager = require('./services/logManager');
 const registerLogEvents = require('./services/registerLogEvents');
@@ -51,7 +46,6 @@ const {
 const {
   flushDatabase,
   getDatabaseRuntimeInfo,
-  getDatabaseTarget,
   getJsonState,
   getTrackedDatabaseEntries,
   initDatabase,
@@ -66,11 +60,8 @@ const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
 const {
-  attachmentCount,
   collectMessageText,
   extractInviteCodes,
-  extractUrls,
-  hostnameOf: getHostname,
 } = require('./services/messageContent');
 const { rolePingLedger } = require('./services/rolePingLedger');
 const InviteTracker = require('./services/inviteTracker');
@@ -91,8 +82,8 @@ const { WebsiteSyncService } = require('./services/websiteSync');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
-const { initCommandAccess, memberHasAnyRole, ADMIN_ROLE_IDS, FOADMIN_ROLE_IDS } = require('./services/commandAccess');
-const { moderationEvents, recordModerationAction } = require('./services/moderationService');
+const { initCommandAccess, FOADMIN_ROLE_IDS } = require('./services/commandAccess');
+const { moderationEvents } = require('./services/moderationService');
 const { withTimeout } = require('./services/asyncUtils');
 const { ensureMemberDirectory } = require('./services/memberDirectory');
 const {
@@ -151,7 +142,6 @@ const {
   TEMP_VOICE_VIP_CATEGORY_ID,
   TEMP_VOICE_VIP_NAME_PREFIX,
   TEMP_VOICE_VIP_USER_LIMIT,
-  LEVEL_UP_CHANNEL_ID,
   LOG_CHANNEL_ID,
   BOT_STATUS_CHANNEL_ID,
   BOT_STATUS_NOTIFIER_ENABLED,
@@ -205,10 +195,7 @@ const {
   TEMP_VOICE_RESTART_ON_MEMORY_PRESSURE,
   LOGIN_READY_TIMEOUT_MS,
   LOGIN_TIMEOUT_RESTART,
-  RULES_CHANNEL_ID,
   WELCOME_TICKET_CHANNEL_ID,
-  WELCOME_ROLES_CHANNEL_ID,
-  WELCOME_EMBED_COLOR,
   BOT_ACTIVITY_NAME,
   REGISTER_GLOBAL_COMMANDS,
   GLOBAL_COMMAND_NAMES,
@@ -1359,149 +1346,6 @@ function getChannelMultiplier(channelMultipliers, channelId) {
   return channelMultipliers.get(channelId) ?? 1;
 }
 
-function getChannelLink(guildId, channelId) {
-  if (!guildId || !channelId) {
-    return null;
-  }
-  return `https://discord.com/channels/${guildId}/${channelId}`;
-}
-
-function getChannelsAndRolesUrl(guildId) {
-  if (!guildId) {
-    return null;
-  }
-  return `https://discord.com/channels/${guildId}/customize-community`;
-}
-
-function formatNumber(value) {
-  return Number(value ?? 0).toLocaleString('hu-HU');
-}
-
-function estimateMessageCount(textGain) {
-  const safeMin = Number.isFinite(TEXT_XP_MIN) && TEXT_XP_MIN > 0 ? TEXT_XP_MIN : 1;
-  const safeMax = Number.isFinite(TEXT_XP_MAX) && TEXT_XP_MAX > 0 ? TEXT_XP_MAX : safeMin;
-  const avg = (safeMin + safeMax) / 2;
-  const gain = Number(textGain ?? 0);
-  if (!Number.isFinite(gain) || gain <= 0) {
-    return 0;
-  }
-  return Math.max(0, Math.round(gain / avg));
-}
-
-function estimateVoiceMinutes(voiceGain) {
-  const perMinute = Number.isFinite(VOICE_XP_PER_MINUTE) && VOICE_XP_PER_MINUTE > 0
-    ? VOICE_XP_PER_MINUTE
-    : 1;
-  const gain = Number(voiceGain ?? 0);
-  if (!Number.isFinite(gain) || gain <= 0) {
-    return 0;
-  }
-  return Math.max(0, Math.round(gain / perMinute));
-}
-
-function formatMinutes(totalMinutes) {
-  const total = Math.max(0, Math.floor(totalMinutes));
-  const hours = Math.floor(total / 60);
-  const minutes = total % 60;
-  if (hours > 0) {
-    return `${formatNumber(hours)} óra${minutes ? ` ${formatNumber(minutes)} perc` : ''}`;
-  }
-  return `${formatNumber(minutes)} perc`;
-}
-
-function buildWelcomeEmbed(member) {
-  if (!member?.guild) {
-    return null;
-  }
-
-  const channelsAndRolesUrl = getChannelsAndRolesUrl(member.guild.id);
-  const rulesFieldValue = RULES_CHANNEL_ID
-    ? `Kérjük, olvasd el: <#${RULES_CHANNEL_ID}>`
-    : 'Kérjük, olvasd el a szerver szabályzatát. Házirend nélküli játék nincs!';
-
-  const ticketFieldValue = WELCOME_TICKET_CHANNEL_ID
-    ? `Ha segítség kell, nyiss ticketet itt: <#${WELCOME_TICKET_CHANNEL_ID}>`
-    : 'Ha segítségre van szükséged, nyiss ticketet a szerveren a Ticket panelen.';
-
-  const rolesChannelLink = WELCOME_ROLES_CHANNEL_ID
-    ? getChannelLink(member.guild.id, WELCOME_ROLES_CHANNEL_ID)
-    : null;
-  const preferredRolesLink = channelsAndRolesUrl ?? rolesChannelLink;
-
-  const rolesFieldValue = preferredRolesLink
-    ? channelsAndRolesUrl
-      ? `Állítsd be a csatornáidat és rangjaidat itt: [Csatornák és rangok](${preferredRolesLink})`
-      : `Állítsd be a csatornáidat és rangjaidat a szerver csatornájában: [Csatornák & rangok szoba](${preferredRolesLink})`
-    : 'Állítsd be a csatornákat és a rangokat a kijelölt szerver csatornában.';
-
-  const embed = new EmbedBuilder()
-    .setColor(WELCOME_EMBED_COLOR)
-    .setTitle(`👋 Szia ${member.displayName ?? member.user.username}!`)
-    .setDescription(`Üdvözlünk a ${member.guild.name} szerverén!`)
-    .addFields(
-      { name: '1️⃣ Olvasd el a szabályzatot', value: rulesFieldValue },
-      { name: '2️⃣ Nyiss ticketet, ha segítség kell', value: ticketFieldValue },
-      { name: '3️⃣ Személyre szabás', value: rolesFieldValue },
-    )
-    .setFooter({
-      text: 'Jó játékot és kellemes időtöltést kívánunk!',
-      iconURL: member.guild.iconURL({ size: 64 }) ?? undefined,
-    })
-    .setTimestamp();
-
-  const avatarUrl = member.user.displayAvatarURL({ size: 256 }) ?? null;
-  if (avatarUrl) {
-    embed.setThumbnail(avatarUrl);
-  }
-
-  return embed;
-}
-
-function buildWelcomeComponents(guildId) {
-  const buttons = [];
-
-  const rulesLink = getChannelLink(guildId, RULES_CHANNEL_ID);
-  if (rulesLink) {
-    buttons.push(
-      new ButtonBuilder()
-        .setLabel('Szabályzat')
-        .setEmoji('📜')
-        .setStyle(ButtonStyle.Link)
-        .setURL(rulesLink),
-    );
-  }
-
-  const ticketLink = getChannelLink(guildId, WELCOME_TICKET_CHANNEL_ID);
-  if (ticketLink) {
-    buttons.push(
-      new ButtonBuilder()
-        .setLabel('Ticket')
-        .setEmoji('🎫')
-        .setStyle(ButtonStyle.Link)
-        .setURL(ticketLink),
-    );
-  }
-
-  const channelsAndRolesLink = getChannelsAndRolesUrl(guildId);
-  const rolesLink = channelsAndRolesLink
-    ?? (WELCOME_ROLES_CHANNEL_ID ? getChannelLink(guildId, WELCOME_ROLES_CHANNEL_ID) : null);
-  if (rolesLink) {
-    buttons.push(
-      new ButtonBuilder()
-        .setLabel('Csatornák & rangok')
-        .setEmoji('🎛️')
-        .setStyle(ButtonStyle.Link)
-        .setURL(rolesLink),
-    );
-  }
-
-  if (buttons.length === 0) {
-    return [];
-  }
-
-  return [new ActionRowBuilder().addComponents(buttons)];
-}
-
 function getAccountAgeMs(member) {
   const createdAt = member?.user?.createdAt;
   if (!createdAt) {
@@ -1635,83 +1479,6 @@ function startSuspensionSweep() {
   if (typeof suspensionSweepHandle.unref === 'function') {
     suspensionSweepHandle.unref();
   }
-}
-
-async function resolveLevelUpChannel(guild, fallbackChannel) {
-  if (!guild) {
-    return null;
-  }
-
-  const configuredId = LEVEL_UP_CHANNEL_ID;
-  if (configuredId) {
-    const existing = guild.channels.cache.get(configuredId)
-      ?? (await guild.channels.fetch(configuredId).catch(() => null));
-    if (existing?.isTextBased()) {
-      return existing;
-    }
-  }
-
-  if (fallbackChannel?.isTextBased()) {
-    return fallbackChannel;
-  }
-
-  const systemChannel = guild.systemChannel ?? guild.publicUpdatesChannel;
-  if (systemChannel?.isTextBased()) {
-    return systemChannel;
-  }
-
-  const firstText = guild.channels.cache.find((channel) => channel.isTextBased());
-  return firstText ?? null;
-}
-
-async function sendLevelUpNotification({
-  guild,
-  user,
-  type,
-  newLevel,
-  xpForNextLevel,
-  fallbackChannel,
-}) {
-  if (!guild || !user) {
-    return;
-  }
-
-  const channel = await resolveLevelUpChannel(guild, fallbackChannel);
-  if (!channel) {
-    return;
-  }
-
-  const isVoice = type === XP_TYPES.VOICE;
-  const typeLabel = isVoice ? "hang" : "szöveg";
-  const content = `🎉 Gratulálok ${user}, **${typeLabel}** szintet léptél! Szinted: **${newLevel}**`;
-  const mention = user?.toString?.() ?? `<@${user.id}>`;
-  const member = guild.members?.cache?.get(user.id) ?? null;
-  const displayName = member?.displayName ?? user.globalName ?? user.username ?? mention;
-  const description = `## ${content.replace(mention, displayName)}`;
-
-  const embed = new EmbedBuilder()
-    .setColor(0x00c853)
-    .setDescription(description);
-
-  await channel.send({
-    content: mention,
-    embeds: [embed],
-    allowedMentions: { users: [user.id], roles: [], parse: [] },
-  });
-}
-
-async function sendLevelUpNotificationV2({
-  guild,
-  user,
-  profileLevel,
-  fallbackChannel,
-}) {
-  return sendProfileLevelUpNotification({
-    guild,
-    user,
-    profileLevel,
-    fallbackChannel,
-  });
 }
 
 async function handleTextMessage(message) {
