@@ -3,6 +3,7 @@ const { createCanvas, loadImage, GlobalFonts } = canvasLib;
 const fs = require('fs');
 const path = require('path');
 const { fetchWithTimeout } = require('./services/asyncUtils');
+const { normalizeAccentColor, isReadableAccentColor } = require('./services/cardAccent');
 // A /rank kártya a szintlépés-kártya vázára épül.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
@@ -2672,10 +2673,12 @@ function drawRankSection(ctx, x, labelY, width, levelOffset, label, stats, accen
   }
 }
 
-async function generateRankCard({
+// A /rank kártya kirajzolása egy kész vászonra (LEVEL_CARD_WIDTH × RANK_CARD.height). Nincs benne letöltés vagy
+// fájlművelet: a weboldal rangkártya-szerkesztője ugyanezt a függvényt futtatja a böngészőben az élő előnézethez.
+function drawRankCard(ctx, {
   username,
   userId = null,
-  avatarUrl,
+  avatarImage = null,
   overallRank,
   profileStats,
   textStats,
@@ -2685,17 +2688,14 @@ async function generateRankCard({
   equippedThemeId = null,
   equippedAvatarFrameId = null,
   equippedAvatarGlowId = null,
+  accentColor = null,
 }) {
-  ensureFontsRegistered();
-  ensureDisplayFont();
   const level = profileStats?.level ?? ((textStats?.level ?? 0) + (voiceStats?.level ?? 0));
-  const accent = levelTier?.color || DEFAULT_ACCENT;
+  const customAccent = isReadableAccentColor(accentColor) ? normalizeAccentColor(accentColor) : null;
+  const accent = customAccent || levelTier?.color || DEFAULT_ACCENT;
   const displayName = normalizeDisplayText(username ?? '');
   const theme = equippedThemeId ? getThemeById(equippedThemeId) : null;
-  const avatarImage = await fetchImage(avatarUrl);
 
-  const canvas = createCanvas(LEVEL_CARD_WIDTH, RANK_CARD.height);
-  const ctx = canvas.getContext('2d');
   ctx.save();
   drawRoundedRect(ctx, 0, 0, LEVEL_CARD_WIDTH, RANK_CARD.height, CARD_RADIUS);
   ctx.clip();
@@ -2731,6 +2731,14 @@ async function generateRankCard({
   drawRankSection(ctx, textX, voiceLabelY, textWidth, levelOffset, 'HANG', voiceStats ?? {}, accent);
 
   ctx.restore();
+}
+
+async function generateRankCard({ avatarUrl, ...options }) {
+  ensureFontsRegistered();
+  ensureDisplayFont();
+  const avatarImage = await fetchImage(avatarUrl);
+  const canvas = createCanvas(LEVEL_CARD_WIDTH, RANK_CARD.height);
+  drawRankCard(canvas.getContext('2d'), { ...options, avatarImage });
   return canvas.encode('png');
 }
 
@@ -3156,6 +3164,12 @@ async function generateCreditCard({
 
 module.exports = {
   generateRankCard,
+  drawRankCard,
+  drawThemeBackground,
+  normalizeAccentColor,
+  isReadableAccentColor,
+  RANK_CARD_HEIGHT: RANK_CARD.height,
+  RANK_CARD_WIDTH: LEVEL_CARD_WIDTH,
   generateCreditCard,
   getThemeById,
   renderThemePreviewBuffer,

@@ -9,3 +9,12 @@ pages_build_output_dir = "./public"
 [[kv_namespaces]]
 binding = "SITE_DATA"
 id = "9a6745c35d1e4cc6b8fef15bd21cd0b5"
+
+# A rangkártya-szerkesztő (/kartya) munkamenetei és mentési kérései. D1, mert azonnal (erősen) konzisztens: a bot
+# a mentést rögtön látja (a KV akár egy percig is a régi értéket adhatná). Séma: migrations/; alkalmazás:
+# npx wrangler d1 migrations apply cs2hun-card --remote (helyi próbához: --local).
+[[d1_databases]]
+binding = "CARD_DB"
+database_name = "cs2hun-card"
+database_id = "06acbdcd-8da3-47aa-bf0b-7c8921626bf8"
+migrations_dir = "migrations"

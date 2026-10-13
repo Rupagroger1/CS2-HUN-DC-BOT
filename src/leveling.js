@@ -67,7 +67,8 @@ async function getUserStats(guildId, userId) {
              credit_last_payout_at as creditLastPayoutAt,
              equipped_card_theme_id as equippedCardThemeId,
              equipped_avatar_frame_id as equippedAvatarFrameId,
-             equipped_avatar_glow_id as equippedAvatarGlowId
+             equipped_avatar_glow_id as equippedAvatarGlowId,
+             card_accent_color as cardAccentColor
       FROM user_stats
       WHERE guild_id = ? AND user_id = ?
     `,
