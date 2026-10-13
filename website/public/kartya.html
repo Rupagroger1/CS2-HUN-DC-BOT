@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rangkártya-szerkesztő | CS2 Hungary</title>
+  <meta name="description" content="A CS2 Hungary rangkártyád szerkesztése: háttér, keret, fény és saját kiemelőszín, élő előnézettel.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#07090c">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/png" href="/img/favicon-64.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/dejavu-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/dejavu-sans-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/card-saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/boot.js?v=d532818fcc"></script>
+  <link rel="stylesheet" href="/styles.css?v=f3a7b6700b">
+  <link rel="stylesheet" href="/sections.css?v=7e448297a8">
+  <link rel="stylesheet" href="/kartya.css?v=334cb77238">
+  <link rel="stylesheet" href="/season.css?v=6f9bf8f08f">
+  <script src="/app.js?v=fd262da6bb" defer></script>
+  <script src="/card-renderer.js?v=19815a8951" defer></script>
+  <script src="/kartya.js?v=ed58b704e1" defer></script>
+</head>
+<body>
+  <a class="skip" href="#top">Ugrás a tartalomra</a>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  </svg>
+
+  <header class="topbar is-scrolled" data-topbar>
+    <div class="topbar__inner">
+      <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
+        <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
+        <span class="brand__name">CS2 <b>Hungary</b></span>
+      </a>
+      <nav class="nav" aria-label="Fő navigáció">
+        <a href="/#miert">Miért itt?</a>
+        <a href="/#modok">Módok</a>
+        <a href="/#bot">A bot</a>
+        <a href="/#toplista">Toplista</a>
+        <a href="/#szabalyzat">Szabályzat</a>
+        <a href="/biztonsag">Biztonság</a>
+        <a href="/#gyik">GYIK</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="/discord" rel="noopener">
+        <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+        Csatlakozom
+      </a>
+    </div>
+    <span class="topbar__progress" data-progress aria-hidden="true"></span>
+  </header>
+
+  <main class="doc editor" id="top" data-editor>
+    <div class="container editor__inner">
+      <nav class="doc__crumbs" aria-label="Morzsamenü">
+        <a href="/">Counter-Strike 2 Hungary</a><span aria-hidden="true">/</span><span>Rangkártya-szerkesztő</span>
+      </nav>
+
+      <div class="editor__head">
+        <h1>Rangkártya&shy;-szerkesztő</h1>
+        <div class="editor__meta" data-view="ready" hidden>
+          <div class="editor__user">
+            <img class="editor__avatar" data-user-avatar alt="" width="40" height="40">
+            <span data-user-name></span>
+          </div>
+          <div class="editor__balance">
+            <span>Egyenleged</span>
+            <b data-balance>–</b>
+          </div>
+          <div class="editor__timer" data-timer>
+            <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
+            <span data-timer-text></span>
+          </div>
+        </div>
+      </div>
+
+      <section class="editor__notice panel" data-view="loading">
+        <p class="editor__loading">A szerkesztő betöltődik…</p>
+      </section>
+
+      <section class="editor__notice panel" data-view="missing" hidden>
+        <h2>Nyisd meg Discordról</h2>
+        <p>A rangkártyádat a Discordon kapott személyes linkkel szerkesztheted. Írd be a <b>/rank</b> parancsot a <b>#bot-parancsok</b> szobában, és nyomd meg a kártya alatti <b>Rangkártya szerkesztése</b> gombot. A bot rejtett üzenetben küldi a linket, ami 15 percig érvényes.</p>
+        <a class="btn btn--primary" href="/discord" rel="noopener">
+          <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+          Discord megnyitása
+        </a>
+      </section>
+
+      <section class="editor__notice panel" data-view="expired" hidden>
+        <h2>Lejárt a link</h2>
+        <p>A szerkesztő linkje 15 percig érvényes, és egy újabb gombnyomás után a régi már nem működik. Nyomd meg újra a <b>Rangkártya szerkesztése</b> gombot a <b>/rank</b> kártyád alatt, és a friss linkkel folytathatod.</p>
+        <a class="btn btn--primary" href="/discord" rel="noopener">
+          <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+          Vissza a Discordra
+        </a>
+      </section>
+
+      <section class="editor__notice panel" data-view="error" hidden>
+        <h2>A szerkesztő most nem érhető el</h2>
+        <p data-error-text>Próbáld újra pár perc múlva. Ha a hiba nem múlik el, szólj egy adminisztrátornak a Discordon.</p>
+      </section>
+
+      <div class="editor__grid" data-view="ready" hidden>
+        <div class="editor__main">
+          <section class="editor__preview panel" aria-labelledby="preview-title">
+            <div class="editor__section-head">
+              <h2 id="preview-title">Élő előnézet</h2>
+              <span>Pontosan így jelenik meg a /rank kártyádon.</span>
+            </div>
+            <canvas class="editor__card" data-preview width="1100" height="350" role="img" aria-label="A rangkártyád előnézete"></canvas>
+            <p class="editor__hint" data-preview-note>Az előnézetet ugyanaz a rajzoló készíti, mint a bot képét.</p>
+          </section>
+
+          <section class="editor__cart panel" aria-labelledby="cart-title">
+            <div class="editor__cart-items">
+              <h2 id="cart-title">Kosár</h2>
+              <ul class="editor__cart-list" data-cart></ul>
+              <p class="editor__hint" data-cart-empty>Csak megvett elemeket használsz, nincs mit fizetni.</p>
+            </div>
+            <dl class="editor__totals">
+              <div><dt>Fizetendő</dt><dd data-total>0 kredit</dd></div>
+              <div><dt>Egyenleg utána</dt><dd data-after>–</dd></div>
+            </dl>
+            <div class="editor__actions">
+              <button class="btn btn--ghost btn--sm" type="button" data-reset>Visszaállítás</button>
+              <button class="btn btn--primary" type="button" data-save disabled>Nincs változás</button>
+            </div>
+            <p class="editor__status" data-status role="status" aria-live="polite"></p>
+          </section>
+        </div>
+
+        <section class="editor__options panel" aria-label="Beállítások">
+          <div class="editor__tabs" role="tablist" aria-label="Beállítások">
+            <button class="editor__tab" type="button" role="tab" id="tab-hatter" aria-controls="pane-hatter" aria-selected="true" data-tab="hatter">Háttér</button>
+            <button class="editor__tab" type="button" role="tab" id="tab-avatar" aria-controls="pane-avatar" aria-selected="false" tabindex="-1" data-tab="avatar">Avatar</button>
+            <button class="editor__tab" type="button" role="tab" id="tab-szin" aria-controls="pane-szin" aria-selected="false" tabindex="-1" data-tab="szin">Szín</button>
+          </div>
+
+          <div class="editor__pane" role="tabpanel" id="pane-hatter" aria-labelledby="tab-hatter" data-pane="hatter">
+            <p class="editor__hint">Válassz hátteret: az előnézet azonnal mutatja. Amit még nem vettél meg, a kosárba kerül.</p>
+            <div class="editor__tiles" data-themes></div>
+          </div>
+
+          <div class="editor__pane" role="tabpanel" id="pane-avatar" aria-labelledby="tab-avatar" data-pane="avatar" hidden>
+            <h3 class="editor__group">Keret</h3>
+            <div class="editor__tiles editor__tiles--round" data-frames></div>
+            <h3 class="editor__group">Fény</h3>
+            <div class="editor__tiles editor__tiles--round" data-glows></div>
+          </div>
+
+          <div class="editor__pane" role="tabpanel" id="pane-szin" aria-labelledby="tab-szin" data-pane="szin" hidden>
+            <p class="editor__hint" data-accent-note></p>
+            <div class="editor__swatches" data-accents></div>
+            <div class="editor__custom">
+              <label class="editor__custom-label" for="accent-picker">Saját szín</label>
+              <input class="editor__picker" id="accent-picker" type="color" value="#ffb41f" data-accent-picker>
+              <input class="editor__hex" type="text" inputmode="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Szín hexakódja" data-accent-hex>
+            </div>
+            <p class="editor__warn" data-accent-warn hidden>Ez a szín túl sötét, nem látszana a kártyán. Válassz világosabbat.</p>
+          </div>
+        </section>
+      </div>
+
+      <p class="editor__fine" data-view="ready" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+        <span>A link csak a tiéd, ne add tovább. A vásárlást a bot végzi el, ugyanúgy, mint a /boltban: az árat és az egyenlegedet ő ellenőrzi, a weboldal nem fér hozzá a kreditjeidhez.</span>
+      </p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
+        <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
+        <span class="brand__name">CS2 <b>Hungary</b></span>
+      </a>
+      <nav class="footer__links" aria-label="Lábléc">
+        <a href="/discord" rel="noopener">Discord</a>
+        <a href="/#modok">Módok</a>
+        <a href="/parancsok">Parancsok</a>
+        <a href="/#toplista">Toplista</a>
+        <a href="/#szabalyzat">Szabályzat</a>
+        <a href="/biztonsag">Biztonság</a>
+        <a href="/#gyik">GYIK</a>
+        <a href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank">TikTok</a>
+      </nav>
+      <button class="motion-toggle" type="button" data-motion-toggle aria-pressed="false">
+        <span data-motion-label>Animációk kikapcsolása</span>
+      </button>
+    </div>
+    <p class="footer__legal container">Az oldal nem használ sütiket, és nem követi a látogatókat. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
+  </footer>
+</body>
+</html>

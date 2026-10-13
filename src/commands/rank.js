@@ -42,7 +42,20 @@ function getCacheKey(guildId, userId) {
   return `${guildId}:${userId}`;
 }
 
-function getCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, avatarDecorations) {
+// A gyorsítótárazott kép csak akkor használható, ha az XP és a kártya kinézete (téma, keret, fény, kiemelőszín)
+// azóta nem változott.
+function cardSignature(stats) {
+  return [
+    stats.textXP ?? 0,
+    stats.voiceXP ?? 0,
+    stats.equippedCardThemeId ?? '',
+    stats.equippedAvatarFrameId ?? '',
+    stats.equippedAvatarGlowId ?? '',
+    stats.cardAccentColor ?? '',
+  ].join('|');
+}
+
+function getCachedCard(guildId, userId, signature) {
   const key = getCacheKey(guildId, userId);
   const entry = rankCardCache.get(key);
   if (!entry) return null;
@@ -50,19 +63,13 @@ function getCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, avatar
     rankCardCache.delete(key);
     return null;
   }
-  if (
-    entry.textXP !== textXP
-    || entry.voiceXP !== voiceXP
-    || entry.equippedThemeId !== equippedThemeId
-    || entry.equippedAvatarFrameId !== avatarDecorations.frameId
-    || entry.equippedAvatarGlowId !== avatarDecorations.glowId
-  ) {
+  if (entry.signature !== signature) {
     return null;
   }
   return entry.buffer ?? null;
 }
 
-function setCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, avatarDecorations, buffer) {
+function setCachedCard(guildId, userId, signature, buffer) {
   if (!buffer || !Number.isFinite(RANK_CARD_CACHE_TTL_MS) || RANK_CARD_CACHE_TTL_MS <= 0) {
     return;
   }
@@ -70,11 +77,7 @@ function setCachedCard(guildId, userId, textXP, voiceXP, equippedThemeId, avatar
   const key = getCacheKey(guildId, userId);
   rankCardCache.set(key, {
     buffer,
-    textXP,
-    voiceXP,
-    equippedThemeId,
-    equippedAvatarFrameId: avatarDecorations.frameId,
-    equippedAvatarGlowId: avatarDecorations.glowId,
+    signature,
     createdAt: Date.now(),
     expiresAt: Date.now() + RANK_CARD_CACHE_TTL_MS,
   });
@@ -153,9 +156,12 @@ function buildRankFallbackEmbed({
 
 async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload, label) {
   const attachment = new AttachmentBuilder(buffer, { name: 'rank.png' });
+  // A kártya alatt a weboldalas szerkesztő gombja (ha be van állítva); bárki megnyomhatja, a sajátját szerkeszti.
+  const editorRow = interaction.client?.cardEditor?.buildOpenRow?.() ?? null;
+  const components = editorRow ? [editorRow] : [];
   try {
     await withTimeout(
-      () => interaction.editReply({ files: [attachment] }),
+      () => interaction.editReply({ files: [attachment], components }),
       RANK_REPLY_TIMEOUT_MS,
       label,
     );
@@ -164,8 +170,81 @@ async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload,
     await interaction.editReply({
       ...fallbackPayload,
       attachments: [],
+      components,
     });
   }
+}
+
+// A rangkártya összes adata egy taghoz: a /rank és a weboldalas szerkesztő (élő előnézet) is ebből dolgozik, így a
+// kettő ugyanazt a kártyát mutatja. A cardOptions a rankCard.js drawRankCard/generateRankCard bemenete (kép nélkül).
+async function collectRankCardData(guild, targetUser, resolvedMember = null) {
+  const [stats, member, combinedRank] = await Promise.all([
+    getUserStats(guild.id, targetUser.id),
+    Promise.resolve(resolvedMember ?? guild.members.cache.get(targetUser.id) ?? null),
+    resolveRankPosition(guild, targetUser.id),
+  ]);
+  const textXP = stats.textXP ?? 0;
+  const voiceXP = stats.voiceXP ?? 0;
+
+  const displayName = pickShortestName(
+    member?.displayName,
+    targetUser.globalName,
+    targetUser.username,
+  ) || targetUser.username;
+
+  // Profilszint = chatszint + hangszint, a kártyán a három szám mindig összeadódik.
+  const progress = computeProfileProgress(textXP, voiceXP);
+  const textLevel = progress.text;
+  const voiceLevel = progress.voice;
+
+  const extraStats = {
+    totalMessages: stats.totalMessages ?? 0,
+    voiceMinutes: Math.round((stats.voiceSeconds ?? 0) / 60),
+    joinDate: member?.joinedAt ? member.joinedAt.toISOString() : null,
+  };
+  const tier = getLevelTier(guild, progress.level);
+
+  return {
+    stats,
+    displayName,
+    combinedRank,
+    progress,
+    extraStats,
+    signature: cardSignature(stats),
+    avatarUrl: targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }),
+    cardOptions: {
+      username: displayName,
+      userId: targetUser.id,
+      overallRank: combinedRank,
+      profileStats: {
+        level: progress.level,
+        totalXP: progress.profileXP,
+      },
+      textStats: {
+        level: textLevel.level,
+        xpIntoLevel: textLevel.xpIntoLevel,
+        xpForNextLevel: textLevel.xpForNextLevel,
+        totalXP: textXP,
+        nextLevelTotalXP: textLevel.xpForNextLevel,
+        rank: combinedRank,
+      },
+      voiceStats: {
+        level: voiceLevel.level,
+        xpIntoLevel: voiceLevel.xpIntoLevel,
+        xpForNextLevel: voiceLevel.xpForNextLevel,
+        totalXP: voiceXP,
+        nextLevelTotalXP: voiceLevel.xpForNextLevel,
+        rank: combinedRank,
+      },
+      extraStats,
+      // A kiemelőszín a SZINT-rang színe, mint a szintlépés-kártyán (ha a tag nem választott sajátot).
+      levelTier: tier ? { color: tier.color ?? null } : null,
+      equippedThemeId: stats.equippedCardThemeId ?? null,
+      equippedAvatarFrameId: stats.equippedAvatarFrameId ?? null,
+      equippedAvatarGlowId: stats.equippedAvatarGlowId ?? null,
+      accentColor: stats.cardAccentColor ?? null,
+    },
+  };
 }
 
 module.exports = {
@@ -173,6 +252,8 @@ module.exports = {
   disableAutoPrivateReplyTransport: true,
   preventConcurrentUsage: true,
   busyMessage: 'A rangkártyád még készül. Várd meg, amíg befejeződik.',
+  // A weboldalas rangkártya-szerkesztő (cardEditorRelay.js) is ezzel gyűjti az előnézet adatait.
+  collectRankCardData,
   data: new SlashCommandBuilder()
     .setName('rank')
     .setDescription('Megmutatja egy felhasználó rangkártyáját.')
@@ -196,61 +277,31 @@ module.exports = {
     await interaction.deferReply();
 
     try {
-      const stats = await getUserStats(guild.id, targetUser.id);
-      const textXP = stats.textXP ?? 0;
-      const voiceXP = stats.voiceXP ?? 0;
-      const equippedThemeId = stats.equippedCardThemeId ?? null;
-      const avatarDecorations = {
-        frameId: stats.equippedAvatarFrameId ?? null,
-        glowId: stats.equippedAvatarGlowId ?? null,
-      };
-
       const resolvedMember = interaction.options.getMember('tag')
         ?? (interaction.user?.id === targetUser.id ? interaction.member : null)
         ?? guild.members.cache.get(targetUser.id)
         ?? null;
-      const memberPromise = Promise.resolve(resolvedMember);
-      const combinedRankPromise = resolveRankPosition(guild, targetUser.id);
-      const [member, combinedRank] = await Promise.all([
-        memberPromise,
-        combinedRankPromise,
-      ]);
+      const card = await collectRankCardData(guild, targetUser, resolvedMember);
+      const { progress } = card;
 
-      const displayName = pickShortestName(
-        member?.displayName,
-        targetUser.globalName,
-        targetUser.username,
-      ) || targetUser.username;
-
-      // Profilszint = chatszint + hangszint, a kártyán a három szám mindig összeadódik.
-      const progress = computeProfileProgress(textXP, voiceXP);
-      const profileXP = progress.profileXP;
-      const textLevel = progress.text;
-      const voiceLevel = progress.voice;
-
-      const extraStats = {
-        totalMessages: stats.totalMessages ?? 0,
-        voiceMinutes: Math.round((stats.voiceSeconds ?? 0) / 60),
-        joinDate: member?.joinedAt ? member.joinedAt.toISOString() : null,
-      };
       const fallbackPayload = {
         embeds: [
           buildRankFallbackEmbed({
             targetUser,
-            displayName,
-            combinedRank,
-            profileXP,
+            displayName: card.displayName,
+            combinedRank: card.combinedRank,
+            profileXP: progress.profileXP,
             profileLevel: progress.level,
-            textXP,
-            textLevel,
-            voiceXP,
-            voiceLevel,
-            extraStats,
+            textXP: card.stats.textXP ?? 0,
+            textLevel: progress.text,
+            voiceXP: card.stats.voiceXP ?? 0,
+            voiceLevel: progress.voice,
+            extraStats: card.extraStats,
           }),
         ],
       };
 
-      const cached = getCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId, avatarDecorations);
+      const cached = getCachedCard(guild.id, targetUser.id, card.signature);
       if (cached) {
         await replyWithRankCardOrFallback(
           interaction,
@@ -262,43 +313,12 @@ module.exports = {
       }
 
       const cardBuffer = await withTimeout(
-        () => generateRankCard({
-          username: displayName,
-          userId: targetUser.id,
-          avatarUrl: targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }),
-          overallRank: combinedRank,
-          profileStats: {
-            level: progress.level,
-            totalXP: profileXP,
-          },
-          textStats: {
-            level: textLevel.level,
-            xpIntoLevel: textLevel.xpIntoLevel,
-            xpForNextLevel: textLevel.xpForNextLevel,
-            totalXP: textXP,
-            nextLevelTotalXP: textLevel.xpForNextLevel,
-            rank: combinedRank,
-          },
-          voiceStats: {
-            level: voiceLevel.level,
-            xpIntoLevel: voiceLevel.xpIntoLevel,
-            xpForNextLevel: voiceLevel.xpForNextLevel,
-            totalXP: voiceXP,
-            nextLevelTotalXP: voiceLevel.xpForNextLevel,
-            rank: combinedRank,
-          },
-          extraStats,
-          // A kiemelőszín a SZINT-rang színe, mint a szintlépés-kártyán.
-          levelTier: getLevelTier(guild, progress.level),
-          equippedThemeId,
-          equippedAvatarFrameId: avatarDecorations.frameId,
-          equippedAvatarGlowId: avatarDecorations.glowId,
-        }),
+        () => generateRankCard({ ...card.cardOptions, avatarUrl: card.avatarUrl }),
         RANK_CARD_BUILD_TIMEOUT_MS,
         `Rangkártya generálása (${targetUser.id})`,
       );
 
-      setCachedCard(guild.id, targetUser.id, textXP, voiceXP, equippedThemeId, avatarDecorations, cardBuffer);
+      setCachedCard(guild.id, targetUser.id, card.signature, cardBuffer);
 
       await replyWithRankCardOrFallback(
         interaction,

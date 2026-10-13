@@ -24,6 +24,7 @@ a PR piros lesz, még mielőtt a módosítás élesbe kerülne.
 | `daily.js` | `/napi` | 25 napos sorozat (a 20 napos maximummal és a téli óraátállítással), kihagyott nap, budapesti éjfél, két kérés egyszerre, lassú adatbázis |
 | `rob.js` | `/rablás` | siker, rossz gomb, lejárat, gyors hibátlan bevitel, várakozási idők, érvénytelen esetek, párhuzamos rablások, közben elköltött pénz, védőfelszerelés, adatbázis-hiba |
 | `lootbox.js` | `/láda-nyitás`, `/raktár` | nyitás, eladás (dupla kattintással is), megtartás, fedezethiány, 25 nyitás elszámolása; raktár: eladás menüből, oldal és „összes” eladása megerősítéssel, Mégsem |
+| `card-editor.js` | weboldalas rangkártya-szerkesztő | téma + keret + fény egy mentésben, ismételt mentés (nem fizet újra), váltás és alapra állítás, fedezethiány, saját kiemelőszín (egyszeri feloldás, túl sötét / hibás szín), ismeretlen elemek, a /boltban vett elem, két mentés egyszerre, adatbázis-hiba, a weboldal felől érkező mentés feldolgozása elakadt visszaküldéssel |
 
 Minden szakasz végén a próba azt is ellenőrzi, hogy:
 * a Discord minden kérést elfogadott volna (üzenethossz, gombok, embed-korlátok, 3 másodperces válaszidő);

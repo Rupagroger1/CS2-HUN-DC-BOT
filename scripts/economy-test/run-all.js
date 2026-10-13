@@ -16,6 +16,7 @@ const FILES = [
   ['daily.js', '/napi'],
   ['rob.js', '/rablás'],
   ['lootbox.js', '/láda-nyitás és /raktár'],
+  ['card-editor.js', 'weboldalas rangkártya-szerkesztő'],
 ];
 
 let failed = 0;
