@@ -78,15 +78,16 @@
 .editor__user,
 .editor__balance,
 .editor__timer {
-  --cut: 10px;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 52px;
   padding: 6px 16px;
-  background: linear-gradient(90deg, rgba(8, 10, 14, 0.86), rgba(16, 21, 28, 0.86));
+  background: #fff;
+  border: 1px solid var(--line);
   border-left: 3px solid var(--line-2);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
 }
 
 .editor__avatar {
@@ -136,7 +137,7 @@
 }
 
 .editor__timer.is-low {
-  color: #ffd3d9;
+  color: var(--red);
   border-left-color: var(--red);
 }
 
@@ -153,7 +154,7 @@
 .editor__notice p {
   max-width: 64ch;
   margin: 0 0 22px;
-  color: #d3dae6;
+  color: var(--text-2);
   line-height: 1.65;
 }
 
@@ -232,15 +233,16 @@
   width: 100%;
   height: auto;
   aspect-ratio: 1100 / 350;
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 18px 30px rgba(20, 23, 42, 0.3));
 }
 
 .editor__tabs {
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: rgba(0, 0, 0, 0.35);
+  background: #f1eee7;
   border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
 .editor__tab {
@@ -248,6 +250,7 @@
   min-height: 44px;
   padding: 0 12px;
   border: 0;
+  border-radius: 9px;
   background: transparent;
   color: var(--mute);
   font: 900 18px/1 var(--display);
@@ -262,8 +265,8 @@
 }
 
 .editor__tab[aria-selected="true"] {
-  background: linear-gradient(180deg, rgba(255, 180, 31, 0.18), rgba(255, 180, 31, 0.05));
-  color: #fff;
+  background: #fff;
+  color: var(--text);
   box-shadow: inset 0 -3px 0 var(--amber);
 }
 
@@ -308,7 +311,8 @@
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.025);
+  border-radius: 12px;
+  background: #fff;
   color: var(--text);
   text-align: left;
   font: inherit;
@@ -317,14 +321,14 @@
 }
 
 .editor__tile:hover {
-  border-color: rgba(255, 180, 31, 0.6);
-  background: rgba(255, 180, 31, 0.05);
+  border-color: rgba(200, 56, 10, 0.55);
+  background: rgba(200, 56, 10, 0.04);
   transform: translateY(-2px);
 }
 
 .editor__tile[aria-pressed="true"] {
   border-color: var(--amber);
-  background: rgba(255, 180, 31, 0.09);
+  background: rgba(200, 56, 10, 0.07);
   box-shadow: inset 0 0 0 1px var(--amber);
 }
 
@@ -338,6 +342,7 @@
   width: 100%;
   height: auto;
   aspect-ratio: 280 / 90;
+  border-radius: 6px;
   background: var(--panel);
 }
 
@@ -384,7 +389,8 @@
   min-height: 44px;
   padding: 8px 4px;
   border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.025);
+  border-radius: 12px;
+  background: #fff;
   color: var(--text);
   font: 600 13px/1.2 var(--body);
   cursor: pointer;
@@ -393,7 +399,7 @@
 
 .editor__swatch:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 180, 31, 0.6);
+  border-color: rgba(200, 56, 10, 0.55);
 }
 
 .editor__swatch[aria-pressed="true"] {
@@ -405,7 +411,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px -2px currentColor;
+  box-shadow: 0 0 0 2px rgba(20, 23, 42, 0.18), 0 0 14px -2px currentColor;
 }
 
 .editor__custom {
@@ -428,7 +434,8 @@
   height: 44px;
   padding: 2px;
   border: 1px solid var(--line-2);
-  background: transparent;
+  border-radius: 10px;
+  background: #fff;
   cursor: pointer;
 }
 
@@ -437,7 +444,8 @@
   height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-2);
-  background: rgba(0, 0, 0, 0.35);
+  border-radius: 10px;
+  background: #fff;
   color: var(--text);
   font: 600 16px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
   text-transform: lowercase;
@@ -447,8 +455,9 @@
   margin: 0;
   padding: 10px 14px;
   border-left: 3px solid var(--red);
-  background: rgba(255, 64, 87, 0.08);
-  color: #ffd3d9;
+  background: rgba(200, 30, 58, 0.06);
+  border-radius: 0 10px 10px 0;
+  color: var(--red);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -550,21 +559,24 @@
 .editor__status.is-ok {
   padding: 12px 16px;
   border-left: 3px solid var(--green);
-  background: rgba(52, 210, 123, 0.08);
-  color: #c9f5dc;
+  background: rgba(24, 128, 74, 0.07);
+  border-radius: 0 10px 10px 0;
+  color: var(--green);
 }
 
 .editor__status.is-error {
   padding: 12px 16px;
   border-left: 3px solid var(--red);
-  background: rgba(255, 64, 87, 0.08);
-  color: #ffd3d9;
+  background: rgba(200, 30, 58, 0.06);
+  border-radius: 0 10px 10px 0;
+  color: var(--red);
 }
 
 .editor__status.is-busy {
   padding: 12px 16px;
   border-left: 3px solid var(--amber);
-  background: rgba(255, 180, 31, 0.07);
+  background: rgba(200, 56, 10, 0.06);
+  border-radius: 0 10px 10px 0;
   color: var(--text);
 }
 

@@ -11,7 +11,7 @@
 .bot__lead {
   margin: 0;
   max-width: 54ch;
-  color: #d3dae6;
+  color: var(--text-2);
   font-size: clamp(17px, 1.5vw, 20px);
   line-height: 1.65;
 }
@@ -43,6 +43,7 @@
   display: block;
   padding: 7px 12px;
   color: inherit;
+  border-radius: 8px;
 }
 
 .cmds a:focus-visible {
@@ -57,22 +58,36 @@
 .cmds li {
   font: 600 17px/1 var(--display);
   letter-spacing: 0.04em;
-  color: #e6ebf5;
-  background: rgba(88, 101, 242, 0.14);
-  border: 1px solid rgba(124, 136, 255, 0.34);
-  transition: background-color 0.25s, border-color 0.25s, transform 0.25s var(--ease);
+  color: #3c45a5;
+  background: rgba(88, 101, 242, 0.08);
+  border: 1px solid rgba(88, 101, 242, 0.28);
+  border-radius: 8px;
+  transition: background-color 0.25s, border-color 0.25s, transform 0.25s var(--ease), box-shadow 0.25s;
 }
 
 .cmds li:hover {
-  background: rgba(88, 101, 242, 0.3);
-  border-color: rgba(160, 170, 255, 0.8);
+  background: rgba(88, 101, 242, 0.15);
+  border-color: rgba(88, 101, 242, 0.6);
+  box-shadow: 0 8px 18px -12px rgba(88, 101, 242, 0.7);
   transform: translateY(-2px);
 }
 
 /* --- Csevegőablak ---------------------------------------------------------------------------------------- */
 
+/* A csevegőablak egy sötét (Discord-szerű) képernyő a világos oldalon: saját színeivel. */
 .chat {
-  --cut: 18px;
+  --panel: #313338;
+  --panel-2: #2b2d31;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.16);
+  --text: #f2f3f5;
+  --mute: #b5bac1;
+  --dim: #949ba4;
+  --amber: #ffb02e;
+  --amber-deep: #d9821a;
+  --green: #3ba55d;
+  color: var(--text);
+  box-shadow: 0 30px 60px -34px rgba(20, 23, 42, 0.7);
   display: grid;
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
