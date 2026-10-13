@@ -28,7 +28,7 @@
       "summary": "Megmutatja a rangkártyádat: a szintedet, az XP-det és azt, hogy hányadik vagy a szerveren.",
       "details": [
         "A rangkártya egy kép a profilszintedről, egy sávval a következő szintig hátralévő XP-ről és a helyezéseddel. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
-        "A kártya kinézetét te alakíthatod: a `/bolt`-ban témákat és avatar-díszeket vehetsz hozzá."
+        "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombbal a weboldalon, élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt (a bot egy személyes, 15 percig érvényes linket küld). A témákat és az avatar-díszeket a `/bolt`-ban is megveheted."
       ],
       "options": {
         "tag": "Egy másik tag rangkártyáját nézheted meg vele. Ha üresen hagyod, a sajátod jelenik meg."

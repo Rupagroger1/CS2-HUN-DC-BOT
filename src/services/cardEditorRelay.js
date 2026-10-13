@@ -1,0 +1,255 @@
+// Rangkártya-szerkesztő: a Discord és a weboldal (cs2hun.hu/kartya) összekötése.
+//
+// 1. A „Rangkártya szerkesztése” gomb (/rank, /bolt) egy személyes munkamenetet nyit: a bot feltölti a weboldalra
+//    (/api/card/session) a tag kártyájának adatait, az egyenlegét, a tulajdonát és a katalógust, és rejtett üzenetben
+//    elküldi a linket (…/kartya#<azonosító>). A link 15 percig él, csak ehhez a taghoz tartozik, és egy újabb gombnyomás
+//    érvényteleníti az előzőt.
+// 2. A weboldal a mentést (a kívánt állapotot) a saját adatbázisába (D1) teszi. A bot ezt kérdezi le (/api/card/poll):
+//    amíg van nyitott munkamenet, 1,5 másodpercenként, egyébként percenként. A feldolgozás után az eredményt és az új
+//    állapotot visszaküldi (/api/card/result).
+// Az adatbázis így most sem kerül ki a netre: a weboldal csak kérést küld, a kreditet a bot vonja le (cardEditor.js).
+// Ugyanaz a titok védi, mint a weboldal-szinkront (WEBSITE_SYNC_TOKEN), és ugyanarra a címre megy (WEBSITE_SYNC_URL).
+const crypto = require('node:crypto');
+const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} = require('discord.js');
+const {
+  CardEditorError,
+  getCardEditorCatalog,
+  getCardEditorState,
+  applyCardEditorSelection,
+} = require('./cardEditor');
+const { isDatabaseUnavailableError } = require('../database');
+
+const OPEN_BUTTON_ID = 'card-editor:open';
+const SESSION_TTL_MS = 15 * 60_000;
+const FAST_POLL_MS = 1500;
+const SLOW_POLL_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 10_000;
+const OPEN_COOLDOWN_MS = 5000;
+const WARN_AFTER_FAILURES = 5;
+const USER_AGENT = 'CS2HUN-Bot (card-editor)';
+
+function originOf(url) {
+  try {
+    const parsed = new URL(String(url ?? '').trim());
+    return parsed.protocol === 'https:' ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+class CardEditorRelay {
+  constructor(client, options = {}) {
+    this.client = client;
+    this.guildId = options.guildId ?? null;
+    this.apiOrigin = originOf(options.syncUrl);
+    this.token = String(options.token ?? '').trim();
+    this.editorUrl = String(options.editorUrl || 'https://cs2hun.hu/kartya').trim();
+    // A rangkártya adatai a /rank parancsból (ugyanaz a kép készül a weboldalon is).
+    this.collectCardData = options.collectCardData ?? null;
+    this.runtimeState = options.runtimeState ?? null;
+    this.timer = null;
+    this.polling = false;
+    this.fastUntil = 0;
+    this.inflight = new Set();
+    this.lastOpen = new Map();
+    this.failures = 0;
+    this.warned = false;
+  }
+
+  get enabled() {
+    return Boolean(this.guildId && this.apiOrigin && this.token && /^https:\/\//.test(this.editorUrl));
+  }
+
+  init() {
+    if (!this.enabled || this.timer) return;
+    this.schedule(SLOW_POLL_MS);
+  }
+
+  stop() {
+    clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  // A /rank és a /bolt ezt a sort teszi az üzenet alá (ha a szerkesztő be van állítva).
+  buildOpenRow() {
+    if (!this.enabled) return null;
+    return new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(OPEN_BUTTON_ID)
+        .setLabel('Rangkártya szerkesztése')
+        .setStyle(ButtonStyle.Secondary),
+    );
+  }
+
+  isOpenButton(customId) {
+    return customId === OPEN_BUTTON_ID;
+  }
+
+  async handleButton(interaction) {
+    if (!this.enabled || !interaction.guild || interaction.guild.id !== this.guildId) {
+      await interaction.reply({ content: 'A rangkártya-szerkesztő most nem érhető el.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const userId = interaction.user.id;
+    const last = this.lastOpen.get(userId) ?? 0;
+    if (Date.now() - last < OPEN_COOLDOWN_MS) {
+      await interaction.reply({ content: 'Az előbb már kaptál linket. Várj pár másodpercet, és próbáld újra.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    this.lastOpen.set(userId, Date.now());
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const url = await this.openSession(interaction);
+      await interaction.editReply({
+        content: [
+          '**Rangkártya-szerkesztő**',
+          'A link csak a tiéd, és 15 percig érvényes. Ne add tovább: aki megnyitja, a te kreditedből vásárolhat.',
+          'Mentés után a /rank azonnal az új kártyádat mutatja.',
+        ].join('\n'),
+        components: [
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Szerkesztő megnyitása').setURL(url),
+          ),
+        ],
+      });
+    } catch (error) {
+      this.lastOpen.delete(userId);
+      if (!isDatabaseUnavailableError(error)) {
+        console.warn(`Rangkártya-szerkesztő: a munkamenet nem nyitható meg: ${error.message}`);
+      }
+      await interaction.editReply({ content: 'A szerkesztő most nem érhető el. Próbáld újra pár perc múlva.' });
+    }
+  }
+
+  async openSession(interaction) {
+    const { guild, user } = interaction;
+    const member = interaction.member ?? guild.members.cache.get(user.id) ?? null;
+    const [card, state] = await Promise.all([
+      this.collectCardData(guild, user, member),
+      getCardEditorState({ guildId: guild.id, userId: user.id }),
+    ]);
+    const sid = crypto.randomBytes(32).toString('base64url');
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    await this.request('/api/card/session', {
+      sid,
+      userId: user.id,
+      expiresAt,
+      state,
+      profile: {
+        avatarUrl: card.avatarUrl,
+        card: card.cardOptions,
+      },
+      catalog: getCardEditorCatalog(),
+    });
+    this.fastUntil = Math.max(this.fastUntil, expiresAt);
+    this.schedule(FAST_POLL_MS);
+    return `${this.editorUrl}#${sid}`;
+  }
+
+  schedule(delayMs) {
+    if (!this.enabled) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.poll(), delayMs);
+    this.timer.unref?.();
+  }
+
+  async poll() {
+    if (this.polling) return;
+    this.polling = true;
+    let active = 0;
+    try {
+      const response = await this.request('/api/card/poll', {});
+      active = Number(response?.active ?? 0);
+      const orders = Array.isArray(response?.orders) ? response.orders : [];
+      for (const order of orders) {
+        // eslint-disable-next-line no-await-in-loop
+        await this.processOrder(order);
+      }
+      this.noteSuccess();
+    } catch (error) {
+      this.noteFailure(error);
+    } finally {
+      this.polling = false;
+      const fast = active > 0 || Date.now() < this.fastUntil;
+      this.schedule(fast ? FAST_POLL_MS : SLOW_POLL_MS);
+    }
+  }
+
+  async processOrder(order) {
+    const orderId = String(order?.orderId ?? '');
+    const userId = String(order?.userId ?? '');
+    if (!orderId || !/^\d{5,25}$/.test(userId) || this.inflight.has(orderId)) return;
+    this.inflight.add(orderId);
+    try {
+      let result;
+      try {
+        const applied = await applyCardEditorSelection({ guildId: this.guildId, userId, selection: order.selection });
+        result = {
+          ok: true,
+          message: applied.bought.length
+            ? `Kész: megvetted (${applied.bought.join(', ')}), és már a kártyádon van.`
+            : 'Kész: a kártyád frissült.',
+          state: applied.state,
+        };
+      } catch (error) {
+        if (!(error instanceof CardEditorError) && !isDatabaseUnavailableError(error)) {
+          console.warn(`Rangkártya-szerkesztő: a mentés nem sikerült (${userId}): ${error.message}`);
+        }
+        result = {
+          ok: false,
+          message: error instanceof CardEditorError ? error.message : 'A mentés most nem sikerült. Próbáld újra kicsit később.',
+          state: await getCardEditorState({ guildId: this.guildId, userId }).catch(() => null),
+        };
+      }
+      await this.request('/api/card/result', { orderId, ...result });
+    } finally {
+      this.inflight.delete(orderId);
+    }
+  }
+
+  async request(path, body) {
+    const response = await fetch(`${this.apiOrigin}${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        'content-type': 'application/json',
+        'user-agent': USER_AGENT,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw new Error(`HTTP ${response.status}${text ? ` – ${text.slice(0, 200)}` : ''}`);
+    }
+    return response.json().catch(() => null);
+  }
+
+  noteSuccess() {
+    if (this.warned) {
+      console.warn(`Rangkártya-szerkesztő: a weboldal újra elérhető ${this.failures} sikertelen próbálkozás után.`);
+    }
+    this.failures = 0;
+    this.warned = false;
+  }
+
+  noteFailure(error) {
+    this.failures += 1;
+    if (this.failures < WARN_AFTER_FAILURES || this.warned) return;
+    this.warned = true;
+    const message = `Rangkártya-szerkesztő: a weboldal nem érhető el (${this.failures}× egymás után): ${error.message}`;
+    console.warn(message);
+    this.runtimeState?.noteIssue?.('warn', 'card_editor', message, { stack: error?.stack ?? null });
+  }
+}
+
+module.exports = {
+  CardEditorRelay,
+  OPEN_BUTTON_ID,
+};

@@ -787,6 +787,7 @@ const SQLITE_SCHEMA_STATEMENTS = [
       equipped_avatar_frame_id TEXT,
       equipped_avatar_glow_id TEXT,
       equipped_avatar_crown_id TEXT,
+      card_accent_color TEXT,
       credit_daily_streak INTEGER NOT NULL DEFAULT 0,
       credit_daily_last_claim_day TEXT,
       PRIMARY KEY (guild_id, user_id)
@@ -1313,6 +1314,7 @@ const MYSQL_SCHEMA_STATEMENTS = [
       equipped_avatar_frame_id VARCHAR(96) NULL,
       equipped_avatar_glow_id VARCHAR(96) NULL,
       equipped_avatar_crown_id VARCHAR(96) NULL,
+      card_accent_color VARCHAR(7) NULL,
       credit_daily_streak BIGINT NOT NULL DEFAULT 0,
       credit_daily_last_claim_day VARCHAR(16) NULL,
       PRIMARY KEY (guild_id, user_id)
@@ -2499,6 +2501,10 @@ async function ensureSqliteColumns(dbInstanceRef) {
   if (!userStatColumnNames.has('equipped_avatar_crown_id')) {
     await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_avatar_crown_id TEXT;');
   }
+  // A rangkártya saját kiemelőszíne (#rrggbb); üres = a SZINT-rang színe.
+  if (!userStatColumnNames.has('card_accent_color')) {
+    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN card_accent_color TEXT;');
+  }
   if (!userStatColumnNames.has('credit_daily_streak')) {
     await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN credit_daily_streak INTEGER NOT NULL DEFAULT 0;');
   }
@@ -2757,6 +2763,7 @@ async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_frame_id', 'equipped_avatar_frame_id VARCHAR(96) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_glow_id', 'equipped_avatar_glow_id VARCHAR(96) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_crown_id', 'equipped_avatar_crown_id VARCHAR(96) NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'card_accent_color', 'card_accent_color VARCHAR(7) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_daily_streak', 'credit_daily_streak BIGINT NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_daily_last_claim_day', 'credit_daily_last_claim_day VARCHAR(16) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'giveaways', 'description', 'description TEXT NULL');

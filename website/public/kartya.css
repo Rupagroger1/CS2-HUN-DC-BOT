@@ -1,0 +1,644 @@
+/* Rangkártya-szerkesztő (/kartya). A kártya előnézetét a bot saját rajzolója készíti (card-renderer.js), ezért itt
+   ugyanazok a betűk kellenek, mint a bot szerverén: DejaVu Sans és a Saira Condensed Black. A „Noto Sans” is a
+   DejaVura mutat: a bot szerverén nincs Noto, ott a nevek DejaVuval íródnak, így a böngésző sem választhat mást. */
+
+@font-face {
+  font-family: "DejaVu Sans";
+  src: url("/fonts/dejavu-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "DejaVu Sans";
+  src: url("/fonts/dejavu-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  src: url("/fonts/dejavu-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  src: url("/fonts/dejavu-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Saira Condensed Black";
+  src: url("/fonts/card-saira-condensed-black.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+.editor__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.editor [hidden] {
+  display: none !important;
+}
+
+.editor .doc__crumbs {
+  margin-bottom: 0;
+}
+
+.editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+}
+
+.editor__head h1 {
+  font-size: clamp(40px, 6vw, 84px);
+}
+
+.editor__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.editor__user,
+.editor__balance,
+.editor__timer {
+  --cut: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 16px;
+  background: linear-gradient(90deg, rgba(8, 10, 14, 0.86), rgba(16, 21, 28, 0.86));
+  border-left: 3px solid var(--line-2);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+
+.editor__avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--panel-2);
+}
+
+.editor__user span {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.editor__balance {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border-left-color: var(--amber);
+}
+
+.editor__balance span {
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.editor__balance b {
+  font: 900 26px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--amber);
+}
+
+.editor__timer {
+  font: 600 15px/1.2 var(--body);
+  color: var(--mute);
+}
+
+.editor__timer .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.editor__timer.is-low {
+  color: #ffd3d9;
+  border-left-color: var(--red);
+}
+
+.editor__notice {
+  padding: clamp(24px, 4vw, 40px);
+}
+
+.editor__notice h2 {
+  margin: 0 0 12px;
+  font: 900 clamp(26px, 3vw, 38px)/1.05 var(--display);
+  text-transform: uppercase;
+}
+
+.editor__notice p {
+  max-width: 64ch;
+  margin: 0 0 22px;
+  color: #d3dae6;
+  line-height: 1.65;
+}
+
+.editor__loading {
+  margin: 0 !important;
+  font: 600 18px/1.4 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.editor__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.editor__preview,
+.editor__options,
+.editor__cart {
+  padding: clamp(18px, 2.4vw, 28px);
+}
+
+/* Széles képernyőn a bal oszlop (előnézet + kosár a mentéssel) görgetéskor is látszik, jobbra a beállítások.
+   Keskenyen egymás alatt: felül a ragadós, kisebb előnézet, alatta a beállítások, legalul a kosár. */
+.editor__main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  position: sticky;
+  top: calc(var(--nav-h) + 12px);
+}
+
+.editor__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.editor__options {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.editor__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.editor__section-head h2,
+.editor__cart h2 {
+  margin: 0;
+  font: 900 clamp(24px, 2.4vw, 32px)/1 var(--display);
+  text-transform: uppercase;
+}
+
+.editor__section-head span,
+.editor__hint {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--mute);
+}
+
+.editor__card {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1100 / 350;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+}
+
+.editor__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line);
+}
+
+.editor__tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font: 900 18px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.editor__tab:hover {
+  color: var(--text);
+}
+
+.editor__tab[aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(255, 180, 31, 0.18), rgba(255, 180, 31, 0.05));
+  color: #fff;
+  box-shadow: inset 0 -3px 0 var(--amber);
+}
+
+.editor__tab:focus-visible,
+.editor__tile:focus-visible,
+.editor__swatch:focus-visible,
+.editor__picker:focus-visible,
+.editor__hex:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.editor__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor__group {
+  margin: 6px 0 0;
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.editor__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+}
+
+.editor__tiles--round {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+.editor__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.16s ease-out;
+}
+
+.editor__tile:hover {
+  border-color: rgba(255, 180, 31, 0.6);
+  background: rgba(255, 180, 31, 0.05);
+  transform: translateY(-2px);
+}
+
+.editor__tile[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: rgba(255, 180, 31, 0.09);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+
+.editor__tiles--round .editor__tile {
+  align-items: center;
+  text-align: center;
+}
+
+.editor__thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 280 / 90;
+  background: var(--panel);
+}
+
+.editor__tiles--round .editor__thumb {
+  width: 64px;
+  aspect-ratio: 1;
+  background: transparent;
+}
+
+.editor__tile-name {
+  overflow: hidden;
+  font: 600 14px/1.25 var(--body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.editor__tile-price {
+  font: 700 13px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.editor__tile-price.is-owned {
+  color: var(--mute);
+}
+
+.editor__tile-price.is-worn {
+  color: var(--green);
+}
+
+.editor__swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+}
+
+.editor__swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text);
+  font: 600 13px/1.2 var(--body);
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.16s ease-out;
+}
+
+.editor__swatch:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 180, 31, 0.6);
+}
+
+.editor__swatch[aria-pressed="true"] {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+
+.editor__dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px -2px currentColor;
+}
+
+.editor__custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.editor__custom-label {
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.editor__picker {
+  width: 56px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.editor__hex {
+  width: 9ch;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font: 600 16px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  text-transform: lowercase;
+}
+
+.editor__warn {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--red);
+  background: rgba(255, 64, 87, 0.08);
+  color: #ffd3d9;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.editor__cart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 32px;
+}
+
+.editor__cart-items {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor__cart-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor__cart-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 600;
+}
+
+.editor__cart-list li b {
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.editor__totals {
+  flex: 0 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.editor__totals div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.editor__totals dt {
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.editor__totals dd {
+  margin: 0;
+  font: 900 24px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.editor__totals div:first-child dd {
+  color: var(--amber);
+}
+
+.editor__totals dd.is-short {
+  color: var(--red);
+}
+
+.editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.editor__actions .btn[disabled] {
+  cursor: not-allowed;
+  filter: grayscale(0.7) brightness(0.7);
+  transform: none;
+}
+
+.editor__status {
+  flex: 1 1 100%;
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.editor__status:empty {
+  display: none;
+}
+
+.editor__status.is-ok {
+  padding: 12px 16px;
+  border-left: 3px solid var(--green);
+  background: rgba(52, 210, 123, 0.08);
+  color: #c9f5dc;
+}
+
+.editor__status.is-error {
+  padding: 12px 16px;
+  border-left: 3px solid var(--red);
+  background: rgba(255, 64, 87, 0.08);
+  color: #ffd3d9;
+}
+
+.editor__status.is-busy {
+  padding: 12px 16px;
+  border-left: 3px solid var(--amber);
+  background: rgba(255, 180, 31, 0.07);
+  color: var(--text);
+}
+
+.editor__fine {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 80ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mute);
+}
+
+.editor__fine .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--amber);
+}
+
+/* Egymás alatt (a két oszlop nem fér el): a ragadós előnézet csak a kártya, legfeljebb a képernyő harmadáig. */
+@media (max-width: 1040px) {
+  .editor__main {
+    display: contents;
+  }
+
+  .editor__preview {
+    flex: 1 1 100%;
+    position: sticky;
+    top: calc(var(--nav-h) + 6px);
+    z-index: 3;
+    gap: 0;
+    padding: 10px;
+  }
+
+  .editor__options {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .editor__cart {
+    order: 3;
+    flex: 1 1 100%;
+  }
+
+  .editor__preview .editor__section-head,
+  .editor__preview .editor__hint {
+    display: none;
+  }
+
+  .editor__card {
+    width: auto;
+    max-width: 100%;
+    max-height: 30vh;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .editor__meta {
+    width: 100%;
+  }
+
+  .editor__balance {
+    flex: 1 1 auto;
+  }
+
+  .editor__actions {
+    width: 100%;
+  }
+
+  .editor__actions .btn {
+    flex: 1 1 auto;
+  }
+}

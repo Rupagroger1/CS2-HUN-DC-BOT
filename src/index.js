@@ -80,6 +80,7 @@ const { AuditLogArchive, MessageSnapshots } = require('./services/auditArchive')
 const { BackupHealthMonitor } = require('./services/backupHealth');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
+const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
@@ -658,6 +659,7 @@ function registerProcessGuards() {
     activityStats.stop();
     commandUsageLog.stop();
     websiteSync.stop();
+    cardEditor.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -676,6 +678,7 @@ function registerProcessGuards() {
     activityStats.stop();
     commandUsageLog.stop();
     websiteSync.stop();
+    cardEditor.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -1343,6 +1346,16 @@ const websiteSync = new WebsiteSyncService(client, {
   hiddenUserIds: process.env.WEBSITE_HIDDEN_USER_IDS,
   runtimeState,
 });
+// A weboldalas rangkártya-szerkesztő (cs2hun.hu/kartya): ugyanaz a cím és titok, mint a weboldal-szinkroné.
+const cardEditor = new CardEditorRelay(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  syncUrl: process.env.WEBSITE_SYNC_URL,
+  token: process.env.WEBSITE_SYNC_TOKEN,
+  editorUrl: process.env.CARD_EDITOR_URL,
+  collectCardData: (guild, user, member) => require('./commands/rank').collectRankCardData(guild, user, member),
+  runtimeState,
+});
+client.cardEditor = cardEditor;
 const inviteTracker = new InviteTracker(client);
 client.inviteTracker = inviteTracker;
 
@@ -1848,6 +1861,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('PUG', () => pugManager.init());
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
+  runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }
@@ -2270,6 +2284,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
+      if (cardEditor.isOpenButton(interaction.customId)) {
+        await cardEditor.handleButton(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Rangkártya-szerkesztő gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
       if (nukeGuard.isNukeButton(interaction.customId)) {
         await nukeGuard.handleButton(interaction).catch((error) => {
           if (!isIgnorableInteractionError(error)) {

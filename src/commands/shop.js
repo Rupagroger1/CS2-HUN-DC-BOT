@@ -32,6 +32,7 @@ const {
   renderAvatarDecoPreviewBuffer,
   renderAvatarDecoCombinedPreviewBuffer,
 } = require('../rankCard');
+const { OPEN_BUTTON_ID: CARD_EDITOR_BUTTON_ID } = require('../services/cardEditorRelay');
 
 const AVATAR_SLOT_EMOJI = { frame: '🖼️', glow: '✨' };
 
@@ -128,11 +129,19 @@ async function buildAvatarDecoCombinedPreviewAttachment(equipped) {
   return buffer ? new AttachmentBuilder(buffer, { name: PREVIEW_FILENAME }) : null;
 }
 
-function buildCategoryNavRow(sessionId) {
-  return new ActionRowBuilder().addComponents(
+// A rangkártya-témák és a profildíszek nézetében a weboldalas szerkesztő gombja is itt van (a globális
+// gombkezelő nyitja meg; a boltpanel gyűjtője a saját munkamenetén kívüli gombokat figyelmen kívül hagyja).
+function buildCategoryNavRow(sessionId, guild = null) {
+  const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`${sessionId}:refresh`).setLabel('Frissítés').setEmoji('🔄').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`${sessionId}:home`).setLabel('Főmenü').setEmoji('🏠').setStyle(ButtonStyle.Secondary),
   );
+  if (guild?.client?.cardEditor?.enabled) {
+    row.addComponents(
+      new ButtonBuilder().setCustomId(CARD_EDITOR_BUTTON_ID).setLabel('Szerkesztés a weboldalon').setStyle(ButtonStyle.Secondary),
+    );
+  }
+  return row;
 }
 
 // --- Home ---
@@ -215,7 +224,7 @@ function buildThemesDetailsEmbed(guild, themeShopState, entry, notice) {
     .setFooter({ text: 'Vásárláskor a téma azonnal felszerelődik.' });
 }
 
-function buildThemesCatalogComponents(sessionId, themeShopState) {
+function buildThemesCatalogComponents(sessionId, themeShopState, guild = null) {
   const select = new StringSelectMenuBuilder()
     .setCustomId(`${sessionId}:select`)
     .setPlaceholder('Válassz egy rangkártya-témát...')
@@ -235,7 +244,7 @@ function buildThemesCatalogComponents(sessionId, themeShopState) {
       })),
     );
 
-  return [new ActionRowBuilder().addComponents(select), buildCategoryNavRow(sessionId)];
+  return [new ActionRowBuilder().addComponents(select), buildCategoryNavRow(sessionId, guild)];
 }
 
 function buildThemesDetailsComponents(sessionId, entry) {
@@ -268,7 +277,7 @@ async function renderThemesCatalogView(guild, themeShopState, sessionId, notice)
 
   return {
     embeds: [embed],
-    components: buildThemesCatalogComponents(sessionId, themeShopState),
+    components: buildThemesCatalogComponents(sessionId, themeShopState, guild),
     files: attachment ? [attachment] : [],
   };
 }
@@ -423,7 +432,7 @@ function buildAvatarDetailsEmbed(guild, avatarShopState, entry, notice) {
     .setFooter({ text: 'Vásárláskor a dísz azonnal felszerelődik - a többi diszed megmarad.' });
 }
 
-function buildAvatarCatalogComponents(sessionId, avatarShopState) {
+function buildAvatarCatalogComponents(sessionId, avatarShopState, guild = null) {
   const select = new StringSelectMenuBuilder()
     .setCustomId(`${sessionId}:select`)
     .setPlaceholder('Válassz egy avatar-díszt...')
@@ -435,7 +444,7 @@ function buildAvatarCatalogComponents(sessionId, avatarShopState) {
       })),
     );
 
-  return [new ActionRowBuilder().addComponents(select), buildCategoryNavRow(sessionId)];
+  return [new ActionRowBuilder().addComponents(select), buildCategoryNavRow(sessionId, guild)];
 }
 
 function buildAvatarDetailsComponents(sessionId, entry) {
@@ -466,7 +475,7 @@ async function renderAvatarCatalogView(guild, avatarShopState, sessionId, notice
 
   return {
     embeds: [embed],
-    components: buildAvatarCatalogComponents(sessionId, avatarShopState),
+    components: buildAvatarCatalogComponents(sessionId, avatarShopState, guild),
     files: attachment ? [attachment] : [],
   };
 }
