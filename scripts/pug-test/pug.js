@@ -578,6 +578,147 @@ const PREMIER = {
     await confirm(users[0], cardOf(current), 'Lezárás', 'Igen, lezárom');
   });
 
+  await section('PG19 csoportos törlés (adminisztrátori takarítás) is lezárja a gyűjtő lobbyt', async () => {
+    const [owner] = players(1, 'Csoportos');
+    await create(owner);
+    const lobby = await lobbyOf(owner);
+    cardOf(lobby).markDeleted();
+    const { Collection } = require('discord.js');
+    world.client.emit('messageDeleteBulk', new Collection([[lobby.messageId, { id: lobby.messageId }], ['123', { id: '123' }]]));
+    await env.advance(1000);
+    check('a lobby lezárult, a szervező újra szabad', (await manager.getLobby(lobby.id)).status === 'cancelled' && !(await lobbyOf(owner)));
+  });
+
+  await section('PG20 a leállás alatt törölt kártya induláskor kiderül', async () => {
+    const users = players(10, 'Offline');
+    const lobby = await fullLobby(users);
+    const [lonely] = players(1, 'OfflineGyujto');
+    await create(lonely);
+    const open = await lobbyOf(lonely);
+    manager.stop();
+    // A bot nem fut: a törlésről nem jön esemény.
+    cardOf(lobby).markDeleted();
+    cardOf(open).markDeleted();
+    manager = new PugManager(world.client, managerOptions());
+    world.client.pugManager = manager;
+    await manager.init();
+    await env.advance(2000);
+    const current = await manager.getLobby(lobby.id);
+    check('a tiltás alatti lobby kártyája újra kikerült', current.status === 'veto' && current.messageId !== lobby.messageId && cardOf(current), current.messageId);
+    check('a gyűjtő lobby lezárult (nem marad gomb nélkül)', (await manager.getLobby(open.id)).status === 'cancelled' && !(await lobbyOf(lonely)));
+    await confirm(users[0], cardOf(current), 'Lezárás', 'Igen, lezárom');
+  });
+
+  await section('PG21 sikertelen szobatörlés: a takarítás újra megpróbálja', async () => {
+    expectConsole(/PUG: a hangszoba törlése sikertelen/);
+    const users = players(10, 'Torlo');
+    const lobby = await fullLobby(users);
+    const roomA = world.guild.channels.cache.get(lobby.state.rooms.A);
+    const roomB = world.guild.channels.cache.get(lobby.state.rooms.B);
+    world.failApi('deleteChannel', { times: 1, match: ({ channel }) => channel.id === roomA.id });
+    await confirm(users[0], cardOf(lobby), 'Lezárás', 'Igen, lezárom');
+    let closed = await manager.getLobby(lobby.id);
+    check('a lobby lezárult, az egyik szoba törlése elakadt', closed.status === 'cancelled' && !roomA.deleted && roomB.deleted && closed.state.roomsPending?.length === 1, JSON.stringify(closed.state.roomsPending));
+    await env.advance(61 * 1000);
+    closed = await manager.getLobby(lobby.id);
+    check('a takarítás törölte a maradék szobát', roomA.deleted && !closed.state.roomsPending && closed.state.roomsDeletedAt);
+  });
+
+  await section('PG22 ha a szobák mentése nem sikerül: nem marad árva szoba, és a játékosok értesülnek', async () => {
+    expectConsole(/PUG: a hangszobák mentése sikertelen/);
+    const users = players(10, 'Arva');
+    await create(users[0]);
+    const lobby = await lobbyOf(users[0]);
+    for (const user of users.slice(1, 9)) {
+      // eslint-disable-next-line no-await-in-loop
+      await join(user, lobby);
+    }
+    const before = world.createdRooms.length;
+    const original = manager.saveLobby.bind(manager);
+    let failed = false;
+    manager.saveLobby = async (item) => {
+      if (!failed && item.status === 'veto' && item.state.roomsCreatedAt) {
+        failed = true;
+        throw Object.assign(new Error('Connection lost: The server closed the connection.'), { code: 'PROTOCOL_CONNECTION_LOST' });
+      }
+      return original(item);
+    };
+    const last = await join(users[9], lobby);
+    manager.saveLobby = original;
+    const rooms = world.createdRooms.slice(before);
+    check('a létrehozott szobák törlődtek (nincs árva szoba)', failed && rooms.length === 2 && rooms.every((room) => room.deleted));
+    check('a 10. beálló sikeres választ kap', /Megvan a 10 fő/.test(lastText(last)), lastText(last));
+    check('a csatornában szól a 10 játékosnak', world.channel.messages.cache.some((m) => m.content.includes(`Megvan a 10 fő a PUG #${lobby.id}`)));
+    const current = await manager.getLobby(lobby.id);
+    check('a tiltás megy tovább hangszoba nélkül', current.status === 'veto' && !current.state.rooms?.A);
+    await confirm(users[0], cardOf(current), 'Lezárás', 'Igen, lezárom');
+  });
+
+  await section('PG23 szálban indított PUG: a szobák a csatorna kategóriájába kerülnek', async () => {
+    const text = world.addPugChannel('pug-chat');
+    const thread = world.addPugThread('esti meccs', text);
+    const users = players(10, 'Szal');
+    await create(users[0], thread);
+    const lobby = await lobbyOf(users[0]);
+    check('a kártya a szálban van', Boolean(cardOf(lobby, thread)));
+    for (const user of users.slice(1)) {
+      // eslint-disable-next-line no-await-in-loop
+      await join(user, lobby, thread);
+    }
+    const current = await manager.getLobby(lobby.id);
+    const rooms = [current.state.rooms.A, current.state.rooms.B].map((id) => world.guild.channels.cache.get(id));
+    check('a szobák a szöveges csatorna kategóriájában (nem a szál alatt)', rooms.every((room) => room && room.parentId === text.parentId), rooms.map((r) => r?.parentId).join(', '));
+    await confirm(users[0], cardOf(current, thread), 'Lezárás', 'Igen, lezárom');
+  });
+
+  await section('PG24 páros számú pálya: a döntő tiltás akkor is a gyengébb csapaté', async () => {
+    const savedPool = manager.mapPool;
+    manager.mapPool = ['Mirage', 'Inferno', 'Nuke', 'Ancient'];
+    // Páratlan összeg (2001 ELO): a két csapat ereje nem lehet egyenlő, így a sorrend nem véletlen.
+    const users = players(10, 'Paros', { ranks: ['p7', 'p6', 'p5', 'p4', 'p3', 'p3', 'p2', 'p2', 'p1', 'p1'], faceitElos: [2001] });
+    const lobby = await fullLobby(users);
+    manager.mapPool = savedPool;
+    for (let i = 0; i < 3; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await banNext(lobby);
+    }
+    const current = await manager.getLobby(lobby.id);
+    const sum = (team) => current.players.filter((p) => p.team === team).reduce((a, p) => a + p.rating, 0);
+    const weaker = sum('A') < sum('B') ? 'A' : 'B';
+    check('3 tiltás után meccs', current.status === 'live' && current.state.bans.length === 3);
+    check('az utolsó tiltás a gyengébb csapaté', sum('A') !== sum('B') && current.state.bans[2].team === weaker, `${sum('A')} / ${sum('B')}: ${current.state.bans.map((b) => b.team).join('')}`);
+    await confirm(users[0], cardOf(current), 'Meccs vége', 'Igen, vége');
+  });
+
+  await section('PG25 a kilépő szervező átadja a szervezést', async () => {
+    const [owner, second, third] = players(3, 'Atado');
+    await create(owner);
+    const lobby = await lobbyOf(owner);
+    await join(second, lobby);
+    await join(third, lobby);
+    const out = world.pugClick(manager, owner, cardOf(lobby), 'Kilépek');
+    await settle(out);
+    const current = await manager.getLobby(lobby.id);
+    check('a legrégebben bent lévő lett a szervező', current.creatorId === second.id && cardOf(current).text().includes(`<@${second.id}> 10 fős meccset szervez`));
+    const former = await confirm(owner, cardOf(current), 'Lezárás', 'Igen, lezárom');
+    check('a kilépett szervező már nem zárhatja le', /szervező vagy egy adminisztrátor/.test(former.prompt?.text() ?? '') && (await manager.getLobby(lobby.id)).status === 'open');
+    await confirm(second, cardOf(current), 'Lezárás', 'Igen, lezárom');
+    check('az új szervező lezárhatja', (await manager.getLobby(lobby.id)).status === 'cancelled');
+  });
+
+  await section('PG26 leállítás után nem indul új időzítő', async () => {
+    const users = players(10, 'Leallitott');
+    const lobby = await fullLobby(users);
+    manager.stop();
+    const { interaction } = await banNext(lobby);
+    check('a leállított példány nem indít tiltási időzítőt', manager.vetoTimers.size === 0 && !interaction.privateTexts().length);
+    manager = new PugManager(world.client, managerOptions());
+    world.client.pugManager = manager;
+    await manager.init();
+    check('az új példány átveszi a tiltást', manager.vetoTimers.size === 1);
+    await confirm(users[0], cardOf(await manager.getLobby(lobby.id)), 'Lezárás', 'Igen, lezárom');
+  });
+
   manager.stop();
   finish();
 })();

@@ -2,7 +2,7 @@
 // rangok), hangszobák létrehozása és törlése jogosultság-felülírásokkal, a tagok hangállapota (és áthelyezése), a kártya
 // szerkesztése azonosító alapján (channel.messages.edit), a privát üzenetek jelzői (message.flags.has), és a PUG-gombok
 // megnyomása úgy, ahogy az index.js továbbítja őket a pugManagernek.
-const { ChannelType, Collection, MessageFlags, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
+const { ChannelType, Collection, MessageFlags, OverwriteType, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { DiscordLikeError, FakeInteraction, FakeMessage, nextId } = require('../economy-test/fakes.js');
 
 // A valódi discord.js üzenet jelzője BitField (has() metódussal); a gazdasági próbák kamu üzenete csak számot ad.
@@ -113,9 +113,14 @@ function extendWorld(world) {
       // Olyan eset, amikor a Discord létrehozza a szobát, de a felülírások nélkül (a bot nem állíthatja be őket).
     } else {
       for (const overwrite of options.permissionOverwrites ?? []) {
+        // A discord.js típus nélkül a gyorsítótárban keresi a tagot / szerepkört, és újraindítás után ez hibát dobhat.
+        if (overwrite.type !== OverwriteType.Member && overwrite.type !== OverwriteType.Role) {
+          world.problem(`Jogosultság-felülírás típus nélkül: ${overwrite.id}`);
+        }
         const bits = (list) => (list ?? []).reduce((acc, bit) => acc | BigInt(bit), 0n);
         room.permissionOverwrites.cache.set(overwrite.id, {
           id: overwrite.id,
+          type: overwrite.type,
           allow: new PermissionsBitField(bits(overwrite.allow)),
           deny: new PermissionsBitField(bits(overwrite.deny)),
         });
@@ -129,6 +134,14 @@ function extendWorld(world) {
   };
 
   world.addPugChannel = (name) => extendChannel(world, world.addChannel(name), { parentId: '1100000000000000778' });
+
+  // Szál egy szöveges csatornában: a szülője a csatorna (nem kategória), a kategória a csatorna szülője.
+  world.addPugThread = (name, parentChannel) => {
+    const thread = extendChannel(world, world.addChannel(name), { parentId: parentChannel.id });
+    thread.isThread = () => true;
+    thread.parent = parentChannel;
+    return thread;
+  };
 
   // Tag a megadott szerepkörökkel (pl. Premier-sáv), opcionálisan adminisztrátori jogokkal.
   world.addPugMember = (username, { roleIds = [], staff = false } = {}) => {

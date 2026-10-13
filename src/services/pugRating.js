@@ -2,7 +2,8 @@
 // a pugManager.js-től külön is kipróbálhatók legyenek.
 //
 // Közös skála: Faceit ELO. A forrás sorrendje:
-//   1. a tag összekötött Steam-fiókjához tartozó, valódi Faceit ELO (a FACEIT API-ból),
+//   1. a tag összekötött Steam-fiókjához tartozó Faceit ELO (a FACEIT API-ból; a fiókot a tag maga adja meg a /stat paranccsal,
+//      ezért a címke „összekötött fiók”, nem „ellenőrzött”),
 //   2. a rangválasztóban beállított Faceit-szint (a szint ELO-sávjának közepe),
 //   3. a Premier-sáv (a sáv közepe, Faceit ELO-ra átszámolva),
 //   4. a Versengő, majd a Szárnysegéd rang (a rangosztályban elfoglalt helye szerint),
@@ -94,15 +95,15 @@ function estimateFromRanks(member, directory) {
   return null;
 }
 
-// A végleges érték: valódi Faceit ELO (ha van), különben a rangok szerinti becslés, különben az alapérték.
+// A végleges érték: az összekötött fiók Faceit ELO-ja (ha van), különben a rangok szerinti becslés, különben az alapérték.
 function resolveRating({ faceit = null, member = null, directory = null } = {}) {
   const elo = Number(faceit?.elo);
   if (Number.isFinite(elo) && elo > 0) {
-    return { rating: clampRating(elo), source: 'faceit', label: `Faceit ${formatRating(elo)} ELO ✔` };
+    return { rating: clampRating(elo), source: 'faceit', label: `Faceit ${formatRating(elo)} ELO (összekötött fiók)` };
   }
   const level = Number(faceit?.level);
   if (Number.isInteger(level) && level >= 1 && level <= 10) {
-    return { rating: FACEIT_LEVEL_ELO[level], source: 'faceit', label: `Faceit ${level}. szint ✔` };
+    return { rating: FACEIT_LEVEL_ELO[level], source: 'faceit', label: `Faceit ${level}. szint (összekötött fiók)` };
   }
   return estimateFromRanks(member, directory) ?? { rating: DEFAULT_RATING, source: 'default', label: 'nincs megadott rang' };
 }

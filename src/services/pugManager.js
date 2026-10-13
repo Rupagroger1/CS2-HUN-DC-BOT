@@ -20,6 +20,7 @@ const {
   EmbedBuilder,
   Events,
   MessageFlags,
+  OverwriteType,
   PermissionFlagsBits,
 } = require('discord.js');
 const { initDatabase, isDatabaseUnavailableError, withTransaction } = require('../database');
@@ -50,6 +51,7 @@ const CREATE_COOLDOWN_MS = 2 * MINUTE_MS;
 const MAX_OPEN_LOBBIES = 3;
 const FACEIT_LOOKUP_TIMEOUT_MS = 2000;
 const ROOM_ALERT_COOLDOWN_MS = 15 * MINUTE_MS;
+const ROOM_DELETE_RETRY_MS = 24 * 60 * MINUTE_MS;
 const TEAM_SIZE = LOBBY_SIZE / 2;
 // A pályák alapból a CS2 Active Duty pályái (2026. júliustól: a Cache váltotta az Overpasst). A PUG_MAP_POOL változóval
 // felülírható, vesszővel elválasztva (2–10 pálya), pl. PUG_MAP_POOL=Ancient,Anubis,Dust II,Inferno,Mirage,Nuke,Train
@@ -165,14 +167,17 @@ class PugManager {
     this.staleCards = new Set();
     this.listeners = [];
     this.lastRoomAlertAt = 0;
+    this.stopped = false;
   }
 
   // --- Életciklus ---
 
   async init() {
+    this.stopped = false;
     this.registerListeners();
-    // Az indulási takarítás folytatja a félbemaradt tiltásokat (újraindítás után), és lezárja a közben lejárt lobbykat.
-    await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
+    // Az indulási takarítás folytatja a félbemaradt tiltásokat (újraindítás után), lezárja a közben lejárt lobbykat, és minden
+    // aktív kártyát egyszer frissít (a leállás előtt elmaradt frissítés, vagy a leállás alatt törölt kártya így kiderül).
+    await this.sweep({ refreshCards: true }).catch((error) => logError('indulási takarítás sikertelen', error));
     this.sweepTimer = setInterval(() => {
       this.sweep().catch((error) => logError('takarítás sikertelen', error));
     }, this.sweepIntervalMs);
@@ -180,6 +185,8 @@ class PugManager {
   }
 
   stop() {
+    // Leállítás után (SIGTERM / SIGINT) a még futó műveletek nem indítanak új időzítőt, és a takarítás sem fut.
+    this.stopped = true;
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     this.sweepTimer = null;
     for (const timer of this.vetoTimers.values()) clearTimeout(timer);
@@ -195,6 +202,12 @@ class PugManager {
       this.listeners.push([event, handler]);
     };
     on(Events.MessageDelete, (message) => this.handleMessageDelete(message).catch((error) => logError('törölt kártya kezelése', error)));
+    // Csoportos törlés (pl. az adminisztrátori takarítás) is törölheti a kártyát: erről csak ez az esemény szól.
+    on(Events.MessageBulkDelete, (messages) => {
+      for (const message of messages?.values?.() ?? []) {
+        this.handleMessageDelete(message).catch((error) => logError('törölt kártya kezelése', error));
+      }
+    });
     on(Events.GuildMemberRemove, (member) => this.handleMemberRemove(member).catch((error) => logError('kilépő tag kezelése', error)));
   }
 
@@ -220,9 +233,10 @@ class PugManager {
     lobby.updatedAt = Date.now();
     await db.run(
       `UPDATE pug_lobbies
-       SET message_id = ?, status = ?, state_json = ?, updated_at = ?, expires_at = ?, closed_at = ?
+       SET message_id = ?, creator_id = ?, status = ?, state_json = ?, updated_at = ?, expires_at = ?, closed_at = ?
        WHERE id = ?`,
       lobby.messageId,
+      lobby.creatorId,
       lobby.status,
       JSON.stringify(lobby.state),
       lobby.updatedAt,
@@ -527,9 +541,9 @@ class PugManager {
     const base = `A csapatbeosztásnál ezzel számolok: **${player.label}** (≈${player.rating.toLocaleString('hu-HU')}).`;
     if (player.source === 'faceit') return base;
     if (player.source === 'default') {
-      return `${base}\n💡 Nincs beállított rangod: állítsd be a rangválasztóban, vagy kösd össze a Steam-fiókodat a pontos Faceit ELO-hoz.`;
+      return `${base}\n💡 Nincs beállított rangod: állítsd be a rangválasztóban, vagy kösd össze a Steam-fiókodat (\`/stat steam:… mentés:True\`) a Faceit ELO-dhoz.`;
     }
-    return `${base}\n💡 Ez becslés a rangod alapján. Ha összekötöd a Steam-fiókodat, a bot a valódi Faceit ELO-dat használja.`;
+    return `${base}\n💡 Ez becslés a rangod alapján. Ha összekötöd a Steam-fiókodat (\`/stat steam:… mentés:True\`), a bot a Faceit ELO-dat használja.`;
   }
 
   // --- Beállás, kilépés ---
@@ -622,7 +636,8 @@ class PugManager {
     await this.respond(interaction, { content: outcome.error ?? `Kiléptél a PUG #${lobbyId} lobbyból.` });
   }
 
-  // Egy játékos eltávolítása a nyitott lobbyból (a zár alatt). Ha senki sem marad, a lobby lezárul.
+  // Egy játékos eltávolítása a nyitott lobbyból (a zár alatt). Ha senki sem marad, a lobby lezárul. Ha a szervező lép ki, a
+  // szervezést (és vele a lezárás jogát) a legrégebben bent lévő játékos veszi át: a kilépett szervező már nem zárhatja le.
   async removePlayerLocked(lobby, userId) {
     const db = await this.getDb();
     await db.run('DELETE FROM pug_players WHERE lobby_id = ? AND user_id = ?', lobby.id, userId);
@@ -630,6 +645,10 @@ class PugManager {
     if (!lobby.players.length) {
       await this.finishLocked(lobby, STATUS.CANCELLED, { reason: 'empty_lobby' });
       return;
+    }
+    if (lobby.creatorId === userId) {
+      lobby.creatorId = lobby.players[0].userId;
+      lobby.state.creatorName = lobby.players[0].name;
     }
     await this.saveLobby(lobby);
     await this.editCard(lobby);
@@ -646,10 +665,16 @@ class PugManager {
     for (const player of lobby.players) player.team = teamOf.get(player.userId);
     const captainA = pickCaptain(split.A);
     const captainB = pickCaptain(split.B);
-    // Az erősebb csapat kezd, így az utolsó (döntő) tiltás a gyengébbé.
+    // Az utolsó (döntő) tiltás mindig a gyengébb csapaté: páratlan számú pályánál (páros számú tiltás) az erősebb kezd,
+    // páros számú pályánál a gyengébb. Egyenlő erőnél véletlen.
     let firstBan;
-    if (split.sumA === split.sumB) firstBan = this.random() < 0.5 ? 'A' : 'B';
-    else firstBan = split.sumA > split.sumB ? 'A' : 'B';
+    if (split.sumA === split.sumB) {
+      firstBan = this.random() < 0.5 ? 'A' : 'B';
+    } else {
+      const stronger = split.sumA > split.sumB ? 'A' : 'B';
+      const weaker = stronger === 'A' ? 'B' : 'A';
+      firstBan = (lobby.state.mapPool ?? []).length % 2 === 1 ? stronger : weaker;
+    }
     const now = Date.now();
     lobby.status = STATUS.VETO;
     Object.assign(lobby.state, {
@@ -669,8 +694,21 @@ class PugManager {
       }
       await this.saveLobby(lobby);
     });
-    if (await this.createRooms(lobby, guild)) await this.saveLobby(lobby);
-    else await this.saveLobby(lobby).catch((error) => logError(`a hangszoba-hiba mentése sikertelen (#${lobby.id})`, error));
+    // A csapatok már mentve vannak: innen minden hiba csak naplózódik, hogy a 10 játékos értesítése és az átrakás ne maradjon el.
+    const roomsCreated = await this.createRooms(lobby, guild);
+    try {
+      await this.saveLobby(lobby);
+    } catch (error) {
+      logError(`a hangszobák mentése sikertelen (#${lobby.id})`, error);
+      // Az el nem mentett szobákról a bot később nem tudna: inkább most töröljük őket (a meccs hangszoba nélkül megy tovább).
+      if (roomsCreated) {
+        await this.deleteRooms(lobby);
+        lobby.state.rooms = {};
+        lobby.state.roomsCreatedAt = null;
+        lobby.state.roomsDeletedAt = null;
+        lobby.state.roomError = 'a hangszobák nem menthetők';
+      }
+    }
     await this.editCard(lobby);
     this.scheduleVeto(lobby);
   }
@@ -726,7 +764,7 @@ class PugManager {
     const existing = this.vetoTimers.get(lobby.id);
     if (existing) clearTimeout(existing);
     this.vetoTimers.delete(lobby.id);
-    if (lobby.status !== STATUS.VETO || !lobby.state.turnDeadline) return;
+    if (this.stopped || lobby.status !== STATUS.VETO || !lobby.state.turnDeadline) return;
     const delay = Math.max(0, Number(lobby.state.turnDeadline) - Date.now()) + 250;
     const timer = setTimeout(() => {
       this.vetoTimers.delete(lobby.id);
@@ -838,7 +876,15 @@ class PugManager {
       this.staleCards.delete(lobby.id);
       return true;
     } catch (error) {
-      if (Number(error?.code) === 10008) return true; // törölt kártya: a törlést külön kezeljük
+      if (Number(error?.code) === 10008) {
+        // A kártyát törölték, de erről nem jött esemény (pl. a bot épp nem futott): ugyanúgy kezeljük, mint a törlést. A
+        // kezelés a lobby zárját kéri, ezért nem várjuk meg (a hívó épp a zár alatt lehet).
+        const messageId = lobby.messageId;
+        setImmediate(() => {
+          this.handleMessageDelete({ id: messageId }).catch((inner) => logError('törölt kártya kezelése', inner));
+        });
+        return true;
+      }
       if (!this.staleCards.has(lobby.id)) logError(`a kártya frissítése sikertelen (#${lobby.id})`, error);
       this.staleCards.add(lobby.id);
       return false;
@@ -881,9 +927,10 @@ class PugManager {
       PermissionFlagsBits.Stream,
       PermissionFlagsBits.UseVAD,
     ];
+    // A típus megadásával a discord.js nem keresi a tagot a gyorsítótárban (újraindítás után még hiányozhat onnan).
     return [
-      { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.Connect] },
-      ...lobby.players.filter((player) => player.team === team).map((player) => ({ id: player.userId, allow })),
+      { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [PermissionFlagsBits.Connect] },
+      ...lobby.players.filter((player) => player.team === team).map((player) => ({ id: player.userId, type: OverwriteType.Member, allow })),
     ];
   }
 
@@ -899,7 +946,9 @@ class PugManager {
   // ha a privát szoba nem jön létre, a meccs hangszoba nélkül megy tovább, és az adminisztrátorok értesülnek.
   async createRooms(lobby, guild) {
     const cardChannel = this.client.channels.cache.get(lobby.channelId) ?? guild.channels.cache.get(lobby.channelId);
-    const parent = this.voiceCategoryId ?? cardChannel?.parentId ?? undefined;
+    // Szálban (vagy fórum-bejegyzésben) a szál szülője szöveges csatorna, nem kategória: annak a kategóriája kell.
+    const base = cardChannel?.isThread?.() ? cardChannel.parent : cardChannel;
+    const parent = this.voiceCategoryId ?? base?.parentId ?? undefined;
     const created = [];
     try {
       for (const team of ['A', 'B']) {
@@ -941,16 +990,44 @@ class PugManager {
     }));
   }
 
+  // A csapatok hangszobáinak törlése. Amit most nem sikerült törölni (Discord-hiba, a szerver épp nem elérhető), az a
+  // `roomsPending` listán marad, és a takarítás újra megpróbálja; a már nem létező szoba töröltnek számít. Igaz, ha nem maradt szoba.
   async deleteRooms(lobby) {
-    const rooms = lobby.state.rooms ?? {};
-    const ids = Object.values(rooms).filter(Boolean);
-    if (!ids.length || lobby.state.roomsDeletedAt) return;
+    if (lobby.state.roomsDeletedAt) return true;
+    const ids = lobby.state.roomsPending ?? Object.values(lobby.state.rooms ?? {}).filter(Boolean);
+    if (!ids.length) return true;
     const guild = this.client.guilds.cache.get(lobby.guildId);
+    const left = [];
     for (const id of ids) {
-      const channel = guild?.channels?.cache?.get(id) ?? await guild?.channels?.fetch?.(id).catch(() => null);
-      if (channel) await channel.delete(`PUG #${lobby.id} vége`).catch((error) => logError(`a hangszoba törlése sikertelen (#${lobby.id})`, error));
+      if (!guild) {
+        left.push(id);
+        continue;
+      }
+      let channel = guild.channels.cache.get(id) ?? null;
+      if (!channel) {
+        try {
+          channel = await guild.channels.fetch(id);
+        } catch (error) {
+          if (Number(error?.code) !== 10003) left.push(id);
+          continue;
+        }
+      }
+      if (!channel) continue;
+      try {
+        await channel.delete(`PUG #${lobby.id} vége`);
+      } catch (error) {
+        if (Number(error?.code) === 10003) continue;
+        left.push(id);
+        logError(`a hangszoba törlése sikertelen (#${lobby.id})`, error);
+      }
     }
+    if (left.length) {
+      lobby.state.roomsPending = left;
+      return false;
+    }
+    delete lobby.state.roomsPending;
     lobby.state.roomsDeletedAt = Date.now();
+    return true;
   }
 
   async roomsOccupied(lobby, guild) {
@@ -1037,14 +1114,31 @@ class PugManager {
 
   // --- Időzített takarítás ---
 
-  async sweep() {
-    if (this.sweeping) return;
+  async sweep({ refreshCards = false } = {}) {
+    if (this.sweeping || this.stopped) return;
     this.sweeping = true;
     try {
       const db = await this.getDb();
       const rows = await db.all('SELECT id FROM pug_lobbies WHERE status IN (?, ?, ?)', ...ACTIVE_STATUSES);
       for (const row of rows) {
-        await this.sweepLobby(Number(row.id)).catch((error) => logError(`a lobby takarítása sikertelen (#${row.id})`, error));
+        await this.sweepLobby(Number(row.id), { refreshCard: refreshCards }).catch((error) => logError(`a lobby takarítása sikertelen (#${row.id})`, error));
+      }
+      // Lezárt lobbyk hangszobái, amelyeket a lezáráskor nem sikerült törölni (legfeljebb egy napig próbálkozunk).
+      const pending = await db.all(
+        'SELECT id FROM pug_lobbies WHERE status IN (?, ?, ?) AND closed_at >= ? AND state_json LIKE ?',
+        STATUS.FINISHED,
+        STATUS.CANCELLED,
+        STATUS.EXPIRED,
+        Date.now() - ROOM_DELETE_RETRY_MS,
+        '%"roomsPending"%',
+      );
+      for (const row of pending) {
+        await this.withLobbyLock(Number(row.id), async () => {
+          const lobby = await this.getLobby(Number(row.id));
+          if (!lobby?.state.roomsPending || ACTIVE_STATUSES.includes(lobby.status)) return;
+          await this.deleteRooms(lobby);
+          await this.saveLobby(lobby);
+        }).catch((error) => logError(`a hangszobák törlésének újrapróbálása sikertelen (#${row.id})`, error));
       }
       // Lezárt lobby el nem fogadott kártyája: még egyszer megpróbáljuk a végleges állapotot kitenni, utána feladjuk.
       const activeIds = new Set(rows.map((row) => Number(row.id)));
@@ -1058,7 +1152,7 @@ class PugManager {
     }
   }
 
-  async sweepLobby(lobbyId) {
+  async sweepLobby(lobbyId, { refreshCard = false } = {}) {
     let live = null;
     let formed = null;
     await this.withLobbyLock(lobbyId, async () => {
@@ -1073,7 +1167,7 @@ class PugManager {
           formed = { lobby, guild };
         } else if (now >= lobby.expiresAt) {
           await this.finishLocked(lobby, STATUS.EXPIRED, { reason: 'expired' });
-        } else if (this.staleCards.has(lobby.id)) {
+        } else if (refreshCard || this.staleCards.has(lobby.id)) {
           await this.editCard(lobby);
         }
         return;
@@ -1091,7 +1185,7 @@ class PugManager {
           this.scheduleVeto(lobby);
         }
       }
-      if (this.staleCards.has(lobby.id)) await this.editCard(lobby);
+      if (refreshCard || this.staleCards.has(lobby.id)) await this.editCard(lobby);
       // Üres hangszobák: ha a csapatok 15 percig egyik szobában sincsenek, a meccs véget ért.
       if (!guild || !lobby.state.roomsCreatedAt || lobby.state.roomsDeletedAt) return;
       if (await this.roomsOccupied(lobby, guild)) {
