@@ -93,6 +93,8 @@ const FACEIT_LOOKUP_TIMEOUT_MS = 2500;
 const PRECHECK_TIMEOUT_MS = 1500;
 // A kereső szobaváltásait ennyi idő után követi a hirdetés (az „➕ létrehozás” csatornán átmenő ugrás ne villogjon).
 const OWNER_ROOM_DEBOUNCE_MS = 3000;
+// A jelentkező átrakására a kereső hangszobájába legfeljebb ennyit várunk (utána a link marad).
+const MOVE_TIMEOUT_MS = 4000;
 const CONFIG_CACHE_MS = 30 * 1000;
 const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
@@ -1156,19 +1158,55 @@ class LfgManager {
     const { post, becameFull, room, rank } = outcome;
     const rankNote = rank ? '' : `\n💡 Nincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
     if (becameFull) {
+      // A csapat a kereső szobájába hívódott (nem nyílt új szoba): a jelentkező oda kerül, ahol a kereső ül.
+      const moved = room && post.meta.roomShared ? await this.moveJoinerToRoom(guild, user.id, room) : null;
+      const roomText = room && moved ? this.roomMoveText(moved, room) : room ? `A hangszoba: <#${room.id}>` : null;
       await this.present(interaction, {
-        content: room
-          ? `🎉 Megvan a csapat! A hangszoba: <#${room.id}>${rankNote}`
+        content: roomText
+          ? `🎉 Megvan a csapat! ${roomText}${rankNote}`
           : `🎉 Megvan a csapat! A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. A kereső a hirdetés **Kezelés** gombjával újra megpróbálhatja, addig egyeztessetek privátban.${rankNote}`,
       }, { post });
       await this.announceFull(interaction, post, room);
       return;
     }
-    const roomHint = post.meta.ownerRoomId ? `\n🔊 A kereső itt vár: <#${post.meta.ownerRoomId}>` : '';
+    // A kereső szobája most (élőben, nem a hirdetés esetleg néhány másodperccel későbbi állapota szerint).
+    const adChannel = guild.channels.cache.get(post.channelId) ?? this.client.channels.cache.get(post.channelId);
+    const ownerRoom = this.shareableVoiceChannel(guild, this.ownerVoiceChannel(guild, post.ownerId), adChannel);
+    const moved = ownerRoom ? await this.moveJoinerToRoom(guild, user.id, ownerRoom) : null;
+    const roomHint = ownerRoom ? `\n🔊 ${this.roomMoveText(moved, ownerRoom)}` : '';
     await this.present(interaction, {
       content: `✅ Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${rankNote}`,
     }, { post });
     await this.notifyOwner(interaction, post, rank);
+  }
+
+  // A jelentkező átrakása abba a hangszobába, ahol a kereső ül. A Discord csak hangcsatornában ülő tagot enged áthelyezni:
+  // aki nincs hangban, azt a bot nem tudja behúzni, ő a szoba linkjét kapja. Csak a hirdetésen is mutatott (nyilvános vagy
+  // nem zárt csapat-) szobába, illetve a csapat szobájába rakunk át; a tele szobába nem. Az eredmény:
+  // 'moved' | 'already' | 'not_in_voice' | 'full' | 'failed'.
+  async moveJoinerToRoom(guild, userId, room) {
+    const member = guild.members?.cache?.get(userId) ?? await guild.members?.fetch?.(userId).catch(() => null);
+    const currentId = member?.voice?.channelId ?? null;
+    if (!currentId || typeof member.voice.setChannel !== 'function') return 'not_in_voice';
+    if (currentId === room.id) return 'already';
+    const limit = Number(room.userLimit ?? 0);
+    if (limit > 0 && (room.members?.size ?? 0) >= limit) return 'full';
+    const result = await raceTimeout(
+      member.voice.setChannel(room.id, 'Csapattárs-kereső: csatlakozott a kereséshez').then(() => true),
+      MOVE_TIMEOUT_MS,
+    );
+    return result === true ? 'moved' : 'failed';
+  }
+
+  roomMoveText(moved, room) {
+    switch (moved) {
+      case 'moved': return `Átraktalak a kereső hangszobájába: <#${room.id}>`;
+      case 'already': return `Már a kereső hangszobájában vagy: <#${room.id}>`;
+      case 'full': return `A kereső itt vár: <#${room.id}> (a szoba most tele van, ezért nem raktalak át).`;
+      case 'failed': return `A kereső itt vár: <#${room.id}> (most nem sikerült átrakni, lépj be kézzel).`;
+      // A Discord nem enged hangcsatornán kívüli tagot behúzni: a link egy koppintással beléptet.
+      default: return `A kereső itt vár: <#${room.id}> – koppints rá a belépéshez. (Ha csatlakozáskor már ülsz egy hangcsatornában, a bot magától átrak.)`;
+    }
   }
 
   async leave(interaction, postId) {
