@@ -655,6 +655,130 @@ const noTrouble = (world, label = '') => {
     check('a csapat a kereső szobájába hívódik', voiceRooms(world).length === base && ad.text().includes(`<#${room.id}>`), ad.text());
   });
 
+  await section('V7 csatlakozáskor a jelentkezőt a bot átrakja a kereső hangszobájába', async () => {
+    const { env, make, world, channels } = await fresh();
+    const { DiscordLikeError } = require('./fakes.js');
+    const owner = make('Owner');
+    const lounge = world.addVoiceChannel({ name: 'Társalgó 1', parentId: PARENT });
+    const waiting = world.addVoiceChannel({ name: 'Váró', parentId: PARENT });
+    world.moveToVoice(owner, lounge);
+    await postSearch(env, owner, { overrides: { wanted: ['4'] } });
+    const ad = adOf(channels.premier);
+    const moves = () => world.events.filter((e) => e.type === 'move');
+
+    const inVoice = make('Hangban');
+    world.moveToVoice(inVoice, waiting);
+    const s1 = new Session(env, inVoice);
+    await s1.click('Csatlakozom', ad);
+    check('a hangban ülő jelentkező a kereső szobájába került', inVoice.voice.channelId === lounge.id && moves().length === 1, `${inVoice.voice.channelId} / ${moves().length}`);
+    check('a jelentkező látja, hova került', /Átraktalak a kereső hangszobájába/.test(s1.view.text()) && s1.view.text().includes(`<#${lounge.id}>`), s1.view.text());
+
+    const outside = make('Hangon kívül');
+    const s2 = new Session(env, outside);
+    await s2.click('Csatlakozom', ad);
+    check('aki nincs hangban, azt nem húzza be (a Discord nem engedi), linket kap', outside.voice.channelId === null && moves().length === 1
+      && s2.view.text().includes(`<#${lounge.id}>`) && /koppints rá/.test(s2.view.text()), s2.view.text());
+
+    const denied = make('Jog nélkül');
+    world.moveToVoice(denied, waiting);
+    world.moveFailure = new DiscordLikeError('Missing Permissions', 50013);
+    const s4 = new Session(env, denied);
+    await s4.click('Csatlakozom', ad);
+    world.moveFailure = null;
+    check('ha az átrakás nem sikerül, a jelentkezés akkor is megvan, és linket kap', denied.voice.channelId === waiting.id && ad.text().includes(denied.id)
+      && /nem sikerült átrakni/.test(s4.view.text()), s4.view.text());
+    noTrouble(world);
+  });
+
+  await section('V8 átrakás: már bent ül, friss szoba, tele szoba, zárt szoba', async () => {
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const already = make('Már bent');
+      const lounge = world.addVoiceChannel({ name: 'Társalgó 1', parentId: PARENT });
+      world.moveToVoice(owner, lounge); world.moveToVoice(already, lounge);
+      await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+      const s = new Session(env, already);
+      await s.click('Csatlakozom', adOf(channels.premier));
+      check('aki már a szobában ül, azt nem mozgatja', !world.events.some((e) => e.type === 'move') && /Már a kereső hangszobájában vagy/.test(s.view.text()), s.view.text());
+      noTrouble(world, 'már bent: ');
+    }
+    {
+      // A kereső épp átült egy másik szobába (a hirdetés még a régit mutathatja): a jelentkező oda kerül, ahol most van.
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      const room1 = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 5 });
+      const room2 = world.addVoiceChannel({ name: 'Csapat 2', parentId: PARENT, managed: true, userLimit: 5 });
+      const waiting = world.addVoiceChannel({ name: 'Váró', parentId: PARENT });
+      world.moveToVoice(owner, room1);
+      await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+      const ad = adOf(channels.premier);
+      world.moveToVoice(a, waiting);
+      world.moveToVoice(owner, room2);
+      await new Session(env, a).click('Csatlakozom', ad);
+      check('a jelentkező a kereső mostani szobájába került', a.voice.channelId === room2.id, a.voice.channelId);
+      noTrouble(world, 'friss szoba: ');
+    }
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const friend = make('Haver'); const a = make('A');
+      const small = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 2 });
+      const waiting = world.addVoiceChannel({ name: 'Váró', parentId: PARENT });
+      world.moveToVoice(owner, small); world.moveToVoice(friend, small);
+      await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+      const ad = adOf(channels.premier);
+      world.moveToVoice(a, waiting);
+      const s = new Session(env, a);
+      await s.click('Csatlakozom', ad);
+      check('a tele szobába nem rakja át', a.voice.channelId === waiting.id && /tele van/.test(s.view.text()), s.view.text());
+      noTrouble(world, 'tele szoba: ');
+    }
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      const locked = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 5 });
+      await locked.permissionOverwrites.edit(world.guild.roles.everyone.id, { Connect: false });
+      const waiting = world.addVoiceChannel({ name: 'Váró', parentId: PARENT });
+      world.moveToVoice(owner, locked);
+      await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+      const ad = adOf(channels.premier);
+      world.moveToVoice(a, waiting);
+      const s = new Session(env, a);
+      await s.click('Csatlakozom', ad);
+      check('a kereső lezárt szobájába nem rakja át (és nem is mutatja)', a.voice.channelId === waiting.id && !s.view.text().includes(`<#${locked.id}>`), s.view.text());
+      noTrouble(world, 'zárt szoba: ');
+    }
+  });
+
+  await section('V9 kész csapat: a kereső szobájába átrak, új privát szobába nem', async () => {
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      const room = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 5 });
+      const waiting = world.addVoiceChannel({ name: 'Váró', parentId: PARENT });
+      world.moveToVoice(owner, room); world.moveToVoice(a, waiting);
+      await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+      const s = new Session(env, a);
+      await s.click('Csatlakozom', adOf(channels.premier));
+      check('a csapat a kereső szobájában: a jelentkező átkerült', a.voice.channelId === room.id && /Megvan a csapat! Átraktalak/.test(s.view.text()), s.view.text());
+      noTrouble(world, 'kereső szobája: ');
+    }
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      const elsewhere = world.addVoiceChannel({ name: 'Társalgó', parentId: PARENT });
+      const waiting = world.addVoiceChannel({ name: 'Váró', parentId: PARENT });
+      world.moveToVoice(owner, elsewhere); world.moveToVoice(a, waiting);
+      await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+      const before = voiceRooms(world).length;
+      const s = new Session(env, a);
+      await s.click('Csatlakozom', adOf(channels.premier));
+      const privateRoom = voiceRooms(world).slice(before)[0];
+      check('új privát szoba nyílt, a jelentkezőt nem rakja át (a kereső nincs benne)', privateRoom && a.voice.channelId === waiting.id
+        && s.view.text().includes(`A hangszoba: <#${privateRoom.id}>`), s.view.text());
+      noTrouble(world, 'privát szoba: ');
+    }
+  });
+
   // ---------- PANEL / ADMIN ----------
   await section('P1 panel nincs: az adminisztrátor a hirdetés Kezelés gombján zárhat, panelt nem tehet ki', async () => {
     const { env, make, world, manager, channels, configRoom } = await fresh();
