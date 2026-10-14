@@ -352,12 +352,12 @@
   background: transparent;
 }
 
+/* A hosszabb nevek (pl. „Legendás Zsarátnok”) két sorba törnek, nem vágódnak le. */
 .editor__tile-name {
-  overflow: hidden;
-  font: 600 14px/1.25 var(--body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 100%;
+  font: 600 14px/1.25 var(--body);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .editor__tile-price {

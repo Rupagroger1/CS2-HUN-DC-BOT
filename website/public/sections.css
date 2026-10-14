@@ -1894,8 +1894,9 @@ html.no-app .team .member {
 
 .board-row__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-width: 0;
 }
 
@@ -1928,6 +1929,22 @@ html.no-app .team .member {
 .mvp .icon {
   width: 13px;
   height: 13px;
+}
+
+/* Keskeny telefonon az MVP-jelvényből csak a csillag látszik (a felirat a felolvasóknak megmarad), hogy a név elférjen. */
+@media (max-width: 420px) {
+  .mvp {
+    padding: 3px 5px;
+  }
+
+  .mvp__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .metric {
@@ -2785,7 +2802,7 @@ html.no-app .team .member {
     width: 100%;
     height: 62px;
     padding: 0 18px;
-    font-size: 21px;
+    font-size: clamp(16px, calc(6.5vw - 5px), 21px);
   }
 
   .doc table { min-width: 0; }
@@ -2801,7 +2818,8 @@ html.no-app .team .member {
   .doc tbody th,
   .doc tbody td { padding: 0; border: 0; }
   .doc tbody td:last-child { grid-column: 1 / -1; }
-  .doc__cta .btn { width: 100%; }
+  .doc__cta { padding: 22px 16px; }
+  .doc__cta .btn { width: 100%; padding: 0 14px; font-size: clamp(15px, calc(6.5vw - 7px), 21px); }
   .doc .steps li { grid-template-columns: 44px minmax(0, 1fr); padding: 16px; }
 
   .tile--patch,
@@ -2810,6 +2828,8 @@ html.no-app .team .member {
   .tile--shield .scene { order: 0; border-left: 0; border-bottom: 1px solid var(--line); min-height: 210px; }
   .tile--shield .tile__text { order: 1; padding: 22px 26px 30px; }
   .modes__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Két oszlopban a leghosszabb név („Szárnysegéd”) is elférjen a fülön. */
+  .mode-tab__name { font-size: clamp(18px, calc(9vw - 10px), 26px); }
   .mode-panel { grid-template-columns: minmax(0, 1fr); }
   .rating__chip { padding-inline: 22px; }
   .mode-panel__art { min-height: 250px; border-right: 0; border-bottom: 1px solid var(--line); }

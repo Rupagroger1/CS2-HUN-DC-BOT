@@ -727,7 +727,7 @@
     top.append(el('span', 'board-row__name', entry.name));
     if (entry.rank === 1) {
       const mvp = el('span', 'mvp');
-      mvp.append(iconNode('i-star'), document.createTextNode('MVP'));
+      mvp.append(iconNode('i-star'), el('span', 'mvp__text', 'MVP'));
       top.append(mvp);
     }
     who.append(top);

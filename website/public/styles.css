@@ -1149,8 +1149,10 @@ html.js:not(.has-live) .hero__live {
     width: 100%;
   }
 
-  .btn--lg {
-    font-size: 21px;
+  /* A nagy gombok felirata a képernyő szélességéhez igazodik, hogy keskeny telefonon se lógjon ki a gombból. */
+  .btn--lg,
+  .hero__actions .btn--lg {
+    font-size: clamp(16px, calc(6.5vw - 5px), 21px);
     padding: 0 20px;
   }
 
@@ -1190,7 +1192,6 @@ html.js:not(.has-live) .hero__live {
 
   .btn--lg,
   .hero__actions .btn--lg {
-    font-size: 18px;
     padding: 0 12px;
     gap: 8px;
   }
