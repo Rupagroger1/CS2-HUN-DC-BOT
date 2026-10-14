@@ -79,7 +79,8 @@
   }
 
   function readSid() {
-    const fromHash = decodeURIComponent(location.hash.slice(1));
+    // Az azonosító csak [A-Za-z0-9_-] lehet, ezért dekódolni sem kell (egy hibás %-os horgony így nem dob hibát).
+    const fromHash = location.hash.slice(1);
     if (SID_PATTERN.test(fromHash)) {
       storeSid(fromHash);
       history.replaceState(null, '', location.pathname + location.search);
@@ -113,11 +114,24 @@
     return { status: response.status, body };
   }
 
-  function expire() {
+  // Ha mentés közben jár le a link, a bot a mentést még feldolgozhatja: ezt a lejárt nézet ki is mondja.
+  function expire({ duringSave = false } = {}) {
     storeSid(null);
     clearInterval(timerHandle);
+    if (duringSave) {
+      const note = $('[data-view="expired"] p');
+      if (note) {
+        note.textContent = 'A link lejárt, miközben a mentésed feldolgozás alatt volt. Pár perc múlva nézd meg a /rank kártyádat: '
+          + 'ha a mentés lefutott, már az új kártyád látszik. Új szerkesztéshez nyomd meg újra a Rangkártya szerkesztése gombot.';
+      }
+    }
     show('expired');
   }
+
+  // Ha a tag ugyanabba a fülbe illeszt be egy friss linket, csak a horgony változik: újratöltve az új link érvényes.
+  window.addEventListener('hashchange', () => {
+    if (SID_PATTERN.test(location.hash.slice(1))) location.reload();
+  });
 
   // --- Állapot -------------------------------------------------------------------------------------------
 
@@ -440,7 +454,7 @@
       if (!body?.ok) {
         const messages = {
           pending: 'Egy előző mentésed még folyamatban van. Várj pár másodpercet.',
-          too_many: 'Ebben a munkamenetben már nagyon sokszor mentettél. Nyiss új linket Discordon.',
+          too_many: 'Ebben a munkamenetben már nagyon sokszor mentettél. Kérj új linket a Discordon a Rangkártya szerkesztése gombbal.',
         };
         setStatus(messages[body?.error] ?? 'A mentés most nem sikerült. Próbáld újra.', 'error');
         return;
@@ -473,7 +487,7 @@
       // eslint-disable-next-line no-await-in-loop
       const { status, body } = await api('/api/card/session').catch(() => ({ status: 0, body: null }));
       if (status === 404) {
-        expire();
+        expire({ duringSave: true });
         return null;
       }
       if (body?.ok && body.order?.orderId === orderId && body.order.status !== 'pending') {

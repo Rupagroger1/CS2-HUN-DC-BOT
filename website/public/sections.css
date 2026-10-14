@@ -1352,6 +1352,17 @@ html.no-app .team .member {
   animation: mode-progress 6s linear forwards;
 }
 
+/* Amíg a látogató a szekcióban olvas (egér alatt) vagy billentyűvel benne jár, a lapozás szünetel. */
+@media (hover: hover) {
+  .modes.is-inview:not(.is-paused):hover .mode-tab.is-active .mode-tab__bar {
+    animation-play-state: paused;
+  }
+}
+
+.modes.is-inview:not(.is-paused):focus-within .mode-tab.is-active .mode-tab__bar {
+  animation-play-state: paused;
+}
+
 .modes.is-paused .mode-tab.is-active .mode-tab__bar {
   transform: scaleX(1);
 }
@@ -2843,9 +2854,9 @@ html[data-motion="off"] *::after {
 }
 
 /* Fontos: a „translate: none” (nem „0 0”), különben a gradiensszöveg (background-clip: text) nem festődik. */
-html[data-motion="off"] .js [data-reveal],
+html.js[data-motion="off"] [data-reveal],
 html[data-motion="off"] .w__i,
-html[data-motion="off"] .js .team .member {
+html.js[data-motion="off"] .team .member {
   opacity: 1 !important;
   translate: none !important;
   transform: none !important;

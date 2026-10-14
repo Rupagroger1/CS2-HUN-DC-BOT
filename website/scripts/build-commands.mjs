@@ -38,6 +38,7 @@ for (const command of shown) {
 }
 
 // Rövid, biztonságos szövegformázás: `kód` (egy ismert parancs neve hivatkozás lesz), **félkövér**, [szöveg](cím).
+// Az ezres tagolás szóköze törhetetlen lesz, hogy egy szám („50 000”) ne szakadjon két sorba.
 function inline(text) {
   const stash = [];
   let out = esc(text).replace(/`([^`]+)`/g, (_, code) => {
@@ -54,6 +55,7 @@ function inline(text) {
       const external = /^https?:/.test(href);
       return `<a class="textlink textlink--inline" href="${href}"${external ? ' rel="noopener" target="_blank"' : ''}>${label}</a>`;
     });
+  out = out.replace(/(\d) (?=\d{3}(?!\d))/g, '$1&nbsp;');
   return out.replace(/\u0000(\d+)\u0000/g, (_, index) => stash[Number(index)]);
 }
 
@@ -239,7 +241,7 @@ const jsonLd = {
       '@type': 'BreadcrumbList', '@id': `${ORIGIN}${PAGE_PATH}#breadcrumb`,
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Counter-Strike 2 Hungary', item: `${ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'Bot parancsok', item: `${ORIGIN}${PAGE_PATH}` },
+        { '@type': 'ListItem', position: 2, name: 'A bot parancsai', item: `${ORIGIN}${PAGE_PATH}` },
       ],
     },
     { '@type': 'ItemList', '@id': `${ORIGIN}${PAGE_PATH}#parancsok`, name: 'A CS2 HUN Discord-bot parancsai', numberOfItems: itemList.length, itemListElement: itemList },
@@ -324,12 +326,12 @@ ${JSON.stringify(jsonLd, null, 2)}
       </nav>
 
       <h1>A CS2 HUN bot parancsai</h1>
-      <p class="cmdpage__lead">A bot összes parancsa egy helyen: mit csinál, hogyan kell használni, és mire érdemes figyelni. A parancsok a Counter-Strike 2 Hungary Discord-szerveren működnek: kezdj egy <code>/</code> jellel, és a Discord felkínálja őket.</p>
+      <p class="cmdpage__lead">A bot összes parancsa egy helyen: mit csinál, hogyan kell használni, és mire érdemes figyelni. A parancsok a Counter-Strike 2 Hungary Discord-szerveren működnek: írj be egy <code>/</code> jelet, és a Discord felkínálja őket.</p>
 
       <ol class="cmdsteps" aria-label="Így használd a parancsokat">
-        <li><strong>Írj egy <code>/</code> jelet.</strong><span>Bármelyik csatornában. A Discord kilistázza a parancsokat, a CS2 HUN bot parancsai a logójával jelennek meg.</span></li>
-        <li><strong>Válaszd ki a parancsot.</strong><span>Kezdd el begépelni a nevét, és kattints a listából vagy nyomj Entert.</span></li>
-        <li><strong>Töltsd ki a mezőket.</strong><span>A <em class="legend legend--req">sárga</em> mezők kötelezők, a <em class="legend legend--opt">szürke szaggatottak</em> elhagyhatók. Küldd el, és a bot válaszol.</span></li>
+        <li><strong>Írj egy <code>/</code> jelet.</strong><span>A #bot-parancsok csatornában (a /csapattárs és a /help bárhol működik, a /pug a csapatkereső csatornákban is). A Discord kilistázza a parancsokat, a CS2 HUN bot parancsai a logójával jelennek meg.</span></li>
+        <li><strong>Válaszd ki a parancsot.</strong><span>Kezdd el begépelni a nevét, majd válaszd ki a listából, vagy nyomj Entert.</span></li>
+        <li><strong>Töltsd ki a mezőket.</strong><span>A <em class="legend legend--req">sárga</em> mezők kötelezők, a <em class="legend legend--opt">szürke, szaggatott keretesek</em> elhagyhatók. Küldd el, és a bot válaszol.</span></li>
       </ol>
 
       <div class="cmdtools" data-tools>
@@ -361,9 +363,9 @@ ${JSON.stringify(jsonLd, null, 2)}
         <h2 id="jo-tudni">Jó tudni</h2>
         <ul class="cmd__notes">
           <li><strong>Csak a szerveren működnek.</strong> A parancsok privát üzenetben nem érhetők el.</li>
-          <li><strong>Két parancs között pár másodperc a várakozás.</strong> Ha túl gyorsan küldöd őket, a bot szól, hogy várj egy kicsit.</li>
-          <li><strong>Nem találsz egy parancsot?</strong> Írd be a Discordon a <code>/help</code> parancsot, vagy kérdezz az adminoktól.</li>
-          <li><strong>A bot soha nem kér jelszót, tokent vagy bankkártya-adatot.</strong> Ne add meg senkinek, akárki is kéri.</li>
+          <li><strong>Ugyanazt a parancsot pár másodpercenként használhatod.</strong> Ha túl gyorsan ismétled, a bot megírja, hány másodpercet kell még várnod.</li>
+          <li><strong>Nem találsz egy parancsot?</strong> Használd a fenti keresőt, vagy kérdezz az adminoktól a Discordon.</li>
+          <li><strong>A bot soha nem kéri a jelszavadat, a tokenedet vagy a bankkártyád adatait.</strong> Ne add meg senkinek, akárki is kéri.</li>
         </ul>
       </section>
 
@@ -396,11 +398,11 @@ ${JSON.stringify(jsonLd, null, 2)}
         <a href="/#gyik">GYIK</a>
         <a href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank">TikTok</a>
       </nav>
-      <button class="motion-toggle" type="button" data-motion-toggle aria-pressed="false">
+      <button class="motion-toggle" type="button" data-motion-toggle>
         <span data-motion-label>Animációk kikapcsolása</span>
       </button>
     </div>
-    <p class="footer__legal container">Az oldal nem használ sütiket, és nem követi a látogatókat. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-val.</p>
+    <p class="footer__legal container">Az oldal nem használ sütiket, és nem követi a látogatókat. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
   </footer>
 </body>
 </html>

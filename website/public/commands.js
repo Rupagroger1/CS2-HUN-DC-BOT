@@ -79,7 +79,12 @@
 
     // Ha egy horgonnyal (#rank) érkezik valaki, a szűrők ne rejtsék el a célkártyát.
     function revealHash() {
-      const id = decodeURIComponent(location.hash.slice(1));
+      let id = '';
+      try {
+        id = decodeURIComponent(location.hash.slice(1));
+      } catch {
+        return; // hibás %-kódolású horgony: nincs ilyen cél
+      }
       const target = id ? document.getElementById(id) : null;
       if (target?.hidden || target?.closest('[hidden]')) {
         clearFilters();

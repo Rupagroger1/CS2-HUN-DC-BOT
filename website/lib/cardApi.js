@@ -52,11 +52,14 @@ export function isUserId(value) {
   return typeof value === 'string' && USER_ID_PATTERN.test(value);
 }
 
+// A méretkorlát bájtban számít, és a bejelentett hossz alapján már a beolvasás előtt érvényesül.
 export async function readJson(request, maxBytes) {
-  const text = await request.text();
-  if (text.length > maxBytes) return { error: 'too_large' };
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) return { error: 'too_large' };
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > maxBytes) return { error: 'too_large' };
   try {
-    return { data: JSON.parse(text) };
+    return { data: JSON.parse(new TextDecoder().decode(bytes)) };
   } catch {
     return { error: 'invalid_json' };
   }

@@ -691,6 +691,11 @@ html[data-motion="off"] .hero__squads {
   animation: rise 0.8s var(--ease) 0.15s both;
 }
 
+/* Élő adat nélkül (még nem érkezett meg, hibás, vagy a bot régóta nem küldött frissítést) a jelzés helye üresen marad. */
+html.js:not(.has-live) .hero__live {
+  visibility: hidden;
+}
+
 .hero__live b {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
