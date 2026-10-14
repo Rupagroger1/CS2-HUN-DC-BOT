@@ -27,7 +27,7 @@ const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const fold = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const slugOf = (command) => fold(command.hu).replace(/[^a-z0-9-]+/g, '-');
 
-// A rejtett parancsok (pl. a moderátori /admin) szándékosan nem szerepelnek az oldalon.
+// A rejtett parancsok (pl. az adminoknak szóló /admin) szándékosan nem szerepelnek az oldalon.
 const hidden = new Set(docs.hiddenCommands ?? []);
 const shown = registry.filter((command) => !hidden.has(command.name));
 const byName = new Map(shown.map((command) => [command.name, command]));
@@ -145,7 +145,7 @@ function cardHtml(key, doc, command) {
   ].join(' ')).replace(/[`*[\]()]/g, '');
 
   const parts = [
-    `<header class="cmd__head"><h3 class="cmd__name" id="${slug}-nev"><a href="#${slug}" aria-label="Közvetlen link a /${esc(command.hu)} parancshoz"><span>/</span>${esc(command.hu)}</a></h3><span class="cmd__badge${staff ? ' cmd__badge--staff' : ''}">${staff ? 'Moderátoroknak' : 'Mindenki'}</span></header>`,
+    `<header class="cmd__head"><h3 class="cmd__name" id="${slug}-nev"><a href="#${slug}" aria-label="Közvetlen link a /${esc(command.hu)} parancshoz"><span>/</span>${esc(command.hu)}</a></h3><span class="cmd__badge${staff ? ' cmd__badge--staff' : ''}">${staff ? 'Adminoknak' : 'Mindenki'}</span></header>`,
     `<p class="cmd__sum">${inline(doc.summary)}</p>`,
     usage,
     ...(doc.details ?? []).map((paragraph) => `<p>${inline(paragraph)}</p>`),
@@ -362,7 +362,7 @@ ${JSON.stringify(jsonLd, null, 2)}
         <ul class="cmd__notes">
           <li><strong>Csak a szerveren működnek.</strong> A parancsok privát üzenetben nem érhetők el.</li>
           <li><strong>Két parancs között pár másodperc a várakozás.</strong> Ha túl gyorsan küldöd őket, a bot szól, hogy várj egy kicsit.</li>
-          <li><strong>Nem találsz egy parancsot?</strong> Írd be a Discordon a <code>/help</code> parancsot, vagy kérdezz a moderátoroktól.</li>
+          <li><strong>Nem találsz egy parancsot?</strong> Írd be a Discordon a <code>/help</code> parancsot, vagy kérdezz az adminoktól.</li>
           <li><strong>A bot soha nem kér jelszót, tokent vagy bankkártya-adatot.</strong> Ne add meg senkinek, akárki is kéri.</li>
         </ul>
       </section>

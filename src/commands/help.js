@@ -19,7 +19,7 @@ const WEBSITE_COMMANDS_URL = 'https://cs2hun.hu/parancsok';
 const ACCENT_COLOR = 0xffb41f;
 const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
-// Moderátori parancsok: ezek szándékosan nincsenek a weboldalon, nekik nincs link.
+// Adminoknak szóló parancsok: ezek szándékosan nincsenek a weboldalon, nekik nincs link.
 const STAFF_COMMANDS = new Set(['admin', 'csapatkereso']);
 
 const COMMAND_NAME_ALIASES = new Map([
@@ -209,7 +209,7 @@ function buildCommandPayload(command, client) {
   container.addSeparatorComponents(separator());
   if (command.staffOnly) {
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      '-# Moderátori parancs, csak a staff használhatja, ezért nincs a weboldalon.',
+      '-# Admin parancs, csak az adminok használhatják, ezért nincs a weboldalon.',
     ));
   } else {
     container.addActionRowComponents(buildLinkRow('Részletes leírás a weboldalon', getWebsiteCommandUrl(command)));
