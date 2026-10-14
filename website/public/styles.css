@@ -515,6 +515,27 @@ body::after {
   will-change: translate;
 }
 
+/* Élő háttér (hero-squads.js): sodródó pontok, időnként egy ötfős csapat áll össze. A vízjel fölött, a szöveg és az
+   ügynökök alatt; a hero beúszása után halványan jelenik meg. */
+.hero__squads {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.4s var(--ease);
+}
+
+.hero__squads.is-on {
+  opacity: 1;
+}
+
+html[data-motion="off"] .hero__squads {
+  display: none;
+}
+
 .hero__mark span {
   display: inline-block;
   animation: mark-in 1.2s var(--ease) both;
