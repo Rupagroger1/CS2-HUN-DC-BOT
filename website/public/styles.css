@@ -723,7 +723,8 @@ body::after {
 .hero__slogan {
   display: grid;
   justify-items: center;
-  font: 900 clamp(54px, 6.4vw, 100px)/0.9 var(--display);
+  font: 900 clamp(54px, 6.4vw, 100px)/0.92 var(--display);
+  letter-spacing: 0.012em;
   text-transform: uppercase;
   color: var(--text);
 }
@@ -1089,8 +1090,18 @@ body::after {
     margin-top: 16px;
   }
 
+  /* Telefonon a vízjel a nagy cím mögé kerül (nem a kis feliratok mögé), és halványabb, hogy ne olvadjon bele a szövegbe. */
   .hero__mark {
+    top: calc(var(--nav-h) + 128px);
     font-size: 30vw;
+    color: #efebe2;
+  }
+
+  /* A sűrített, vastag betűk kis méretben összefolynak: telefonon több levegő a betűk és a sorok között. */
+  .hero__slogan {
+    font-size: clamp(44px, 13vw, 58px);
+    line-height: 1;
+    letter-spacing: 0.04em;
   }
 
   .agent__img {
