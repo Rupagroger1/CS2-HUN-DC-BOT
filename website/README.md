@@ -105,7 +105,7 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   előzményeiben megtalálható.
 - **A hero háttere** (`hero-squads.js`, egy `<canvas>` a vízjel fölött, minden más mögött): halvány pontok (játékosok) sodródnak,
   időnként négyen összeállnak, odaér az ötödik, és a csapat egy pillanatra az oldala színére vált (bal fele T = tűz, jobb fele
-  CT = jég) egy „5/5” jelzéssel, aztán szétszélednek. A csapat csak szabad helyen áll össze: a menüsor, a szövegek (a betűk körül),
+  CT = jég) egy „5/5” jelzéssel, aztán szétszélednek. A csapat csak a hero látható részén, szabad helyen áll össze: a menüsor, a szövegek (a betűk körül),
   a gombok, a módválasztó, az ügynökök kirajzolt képe és a számok téglalapjait elkerüli; ha nincs hely, kimarad. A pontok száma
   az élő online-számot követi (keretek között). Csak akkor rajzol, ha a hero látszik és a lap előtérben van; a lábléc
   gombjával kikapcsolt mozgásnál és `prefers-reduced-motion` mellett el sem indul. `?debug`: `window.__squads` (pontok, csapat).

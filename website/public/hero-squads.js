@@ -104,17 +104,20 @@
       return rects;
     };
 
-    // A csapat helye: véletlen pont a hero egyik felén, ahol a csapat (a „5/5” jelzéssel együtt) nem takar semmit.
-    // A bal oldali csapat T (tűz), a jobb oldali CT (jég). Ha nincs szabad hely, most kimarad.
+    // A csapat helye: véletlen pont a hero éppen látható részén, az egyik felén, ahol a csapat (a „5/5” jelzéssel
+    // együtt) nem takar semmit. A bal oldali csapat T (tűz), a jobb oldali CT (jég). Ha nincs szabad hely, most kimarad.
     const pickRally = (radius) => {
       const blocked = obstacles();
+      const view = hero.getBoundingClientRect();
+      const top = Math.max(0, -view.top);
+      const bottom = Math.min(height, window.innerHeight - view.top);
       const pad = narrow.matches ? 8 : 22;
       const side = Math.random() < 0.5 ? 't' : 'ct';
       for (let tries = 0; tries < 60; tries += 1) {
         const x = side === 't' ? rand(0.03, 0.5) * width : rand(0.5, 0.97) * width;
-        const y = rand(0, 0.92) * height;
+        const y = rand(top, bottom);
         const box = { left: x - radius - pad, right: x + radius + pad, top: y - radius - 26, bottom: y + radius + pad };
-        if (box.left < 6 || box.right > width - 6) continue;
+        if (box.left < 6 || box.right > width - 6 || box.top < top + 6 || box.bottom > bottom - 6) continue;
         if (blocked.some((r) => box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top)) continue;
         return { x, y, side };
       }
