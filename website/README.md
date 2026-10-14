@@ -15,6 +15,7 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/app.js` | élő adatok, beúszások, a hero mozgása (mélységi parallaxis, görgetés) és módválasztója, a Módok szekció, toplista, mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
+| `public/hero-squads.js` | a hero háttér-animációja: összeálló ötfős csapatok (lásd lent, *A hero*) |
 | `public/img/agent-t*.webp`, `agent-ct*.webp` | a hero két ügynöke (átlátszó hátterű kivágás, 2×-es élesítéssel; a `-420` változat telefonra) |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/discord` (átirányítás a meghívóra) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
@@ -102,6 +103,12 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   szöveg elhalványul, az ügynökök kifelé húzódnak. A `setupModePick` a módválasztó kijelölését csúsztatja, magától lapoz
   (ráállva megáll), kattintásra a Módok szekcióban ugyanazt a módot nyitja meg. A korábbi lőhető betonfal (`wall*.js`) a git
   előzményeiben megtalálható.
+- **A hero háttere** (`hero-squads.js`, egy `<canvas>` a vízjel fölött, minden más mögött): halvány pontok (játékosok) sodródnak,
+  időnként négyen összeállnak, odaér az ötödik, és a csapat egy pillanatra az oldala színére vált (bal fele T = tűz, jobb fele
+  CT = jég) egy „5/5” jelzéssel, aztán szétszélednek. A csapat csak szabad helyen áll össze: a menüsor, a szövegek (a betűk körül),
+  a gombok, a módválasztó, az ügynökök kirajzolt képe és a számok téglalapjait elkerüli; ha nincs hely, kimarad. A pontok száma
+  az élő online-számot követi (keretek között). Csak akkor rajzol, ha a hero látszik és a lap előtérben van; a lábléc
+  gombjával kikapcsolt mozgásnál és `prefers-reduced-motion` mellett el sem indul. `?debug`: `window.__squads` (pontok, csapat).
 - **Megosztási kép**: minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkét is át kell írni:
   `cd website && npm i --no-save puppeteer-core && node scripts/render-og.mjs public/img/og-5.jpg` (most az `og-4.jpg` van használatban).
 - **Gyorsítótár és ujjlenyomatok**: a Cloudflare Pages a JS/CSS fájlokat alapból 4 órára gyorsítótárazza, a HTML-t viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`.
