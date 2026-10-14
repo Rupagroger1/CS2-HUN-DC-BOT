@@ -2762,6 +2762,14 @@ html.no-app .team .member {
 }
 
 @media (max-width: 760px) {
+  /* Telefonon a nagy címekben több levegő a betűk és a sorok között (a sűrített betűk kis méretben összefolynak). */
+  .section__title,
+  .milestone__title,
+  .finale__title {
+    letter-spacing: 0.03em;
+    line-height: 0.98;
+  }
+
   .btn--xl {
     width: 100%;
     height: 62px;
