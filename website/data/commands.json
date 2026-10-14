@@ -134,7 +134,7 @@
         "A kredit a szerver saját pénze. Gyűjthetsz belőle a `/napi` jutalommal, az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban."
       ],
       "options": {
-        "tag": "Másik tag kreditkártyája. Ezt csak a moderátorok használhatják."
+        "tag": "Másik tag kreditkártyája. Ezt csak az adminok használhatják."
       },
       "examples": [
         {

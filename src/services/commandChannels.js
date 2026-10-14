@@ -1,7 +1,7 @@
 // Parancs-szobák: a játékok, a kredit/bolt és a statisztika-kártyák csak a #bot-parancsok szobában futnak, hogy ne
 // teljenek meg velük a beszélgetős és a csapatkereső szobák. A /help, a /csapattárs (a hirdetése úgyis a mód szobájába
 // kerül) és az /admin bárhol működik; a /pug lobbikártyája abba a szobába kerül, ahol elindították, ezért az a
-// csapatkereső szobákban is mehet. A moderátorok (Próbaidős Admintól felfelé) mindenhol használhatnak mindent.
+// csapatkereső szobákban is mehet. Az adminok (Próbaidős Admintól felfelé) mindenhol használhatnak mindent.
 // Rossz szobában csak a parancs kiadója kap egy rövid útbaigazítást, és a próbálkozás nem számít bele a várakozási időbe.
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
 const { MODES } = require('./lfgModes');
