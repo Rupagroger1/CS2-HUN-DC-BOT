@@ -599,10 +599,24 @@
   color: var(--amber);
 }
 
+/* Keskeny telefonon a tájékoztató panelek gombja is elférjen. */
+@media (max-width: 420px) {
+  .editor__notice .btn {
+    max-width: 100%;
+    padding: 0 14px;
+    font-size: clamp(15px, calc(6.5vw - 7px), 21px);
+  }
+}
+
 /* Egymás alatt (a két oszlop nem fér el): a ragadós előnézet csak a kártya, legfeljebb a képernyő harmadáig. */
 @media (max-width: 1040px) {
   .editor__main {
     display: contents;
+  }
+
+  /* A ragadós előnézet alá ne kerüljön a billentyűvel fókuszált csempe. */
+  html:has(.editor__preview) {
+    scroll-padding-top: calc(var(--nav-h) + 6px + 30vh + 32px);
   }
 
   .editor__preview {

@@ -14,6 +14,20 @@
     const cards = $$('[data-card]');
     if (!input || !cards.length) return;
 
+    // A ragadós kereső-sáv alá ne kerüljön a billentyűvel fókuszált vagy horgonnyal megnyitott elem: a görgetési térköz a
+    // felső sáv és a kereső-sáv mért magassága (a kártyák saját, becsült scroll-margin-ja helyett).
+    const tools = $('[data-tools]');
+    if (tools && typeof ResizeObserver === 'function') {
+      const root = document.documentElement;
+      const pad = () => {
+        const nav = parseFloat(getComputedStyle(root).getPropertyValue('--nav-h')) || 72;
+        root.style.scrollPaddingTop = `${Math.round(nav + tools.offsetHeight + 12)}px`;
+      };
+      for (const card of cards) card.style.scrollMarginTop = '0px';
+      pad();
+      new ResizeObserver(pad).observe(tools);
+    }
+
     const sections = $$('.cmdsec');
     const indexGroups = $$('.cmdindex__group');
     const indexLinks = $$('.cmdindex a');

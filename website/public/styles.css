@@ -53,10 +53,12 @@
   --amber-2: #e0561f;
   --amber-deep: #9e2c07;
   --ember: #8f5200;
+  /* Kis méretű tűzszínű szövegekhez (címkék): a világos, tónusos hátereken is legalább 4,5:1 a kontraszt. */
+  --amber-ink: #b0300a;
   --blue: #0a62c9;
   --blue-deep: #1d4fd8;
   --red: #c81e3a;
-  --green: #18804a;
+  --green: #146b3c;
   --hu-red: #cd2a3e;
   --hu-white: #ffffff;
   --hu-green: #436f4d;

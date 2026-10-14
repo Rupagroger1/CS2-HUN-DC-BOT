@@ -17,7 +17,7 @@ const checkOnly = process.argv.includes('--check');
 const ORIGIN = 'https://cs2hun.hu';
 const PAGE_PATH = '/parancsok';
 const TITLE = 'A CS2 HUN bot összes parancsa magyarul';
-const DESCRIPTION = 'A CS2 HUN Discord-bot összes parancsa magyarul: /rank, /napi, /bolt, /blackjack, /nyerőgép, /stat és még sok más. Használat, példák, szabályok és árak egy helyen.';
+const DESCRIPTION = 'A CS2 HUN Discord-bot összes parancsa magyarul: /rank, /napi, /bolt, /blackjack, /nyerőgép, /stat és a többi – használat, példák, szabályok és árak.';
 
 const errors = [];
 const warnings = [];
@@ -147,7 +147,7 @@ function cardHtml(key, doc, command) {
   ].join(' ')).replace(/[`*[\]()]/g, '');
 
   const parts = [
-    `<header class="cmd__head"><h3 class="cmd__name" id="${slug}-nev"><a href="#${slug}" aria-label="Közvetlen link a /${esc(command.hu)} parancshoz"><span>/</span>${esc(command.hu)}</a></h3><span class="cmd__badge${staff ? ' cmd__badge--staff' : ''}">${staff ? 'Adminoknak' : 'Mindenki'}</span></header>`,
+    `<header class="cmd__head"><h3 class="cmd__name" id="${slug}-nev"><a href="#${slug}" title="Közvetlen link ehhez a parancshoz"><span>/</span>${esc(command.hu)}</a></h3><span class="cmd__badge${staff ? ' cmd__badge--staff' : ''}">${staff ? 'Adminoknak' : 'Mindenki'}</span></header>`,
     `<p class="cmd__sum">${inline(doc.summary)}</p>`,
     usage,
     ...(doc.details ?? []).map((paragraph) => `<p>${inline(paragraph)}</p>`),
@@ -241,7 +241,8 @@ const jsonLd = {
       '@type': 'BreadcrumbList', '@id': `${ORIGIN}${PAGE_PATH}#breadcrumb`,
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Counter-Strike 2 Hungary', item: `${ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'A bot parancsai', item: `${ORIGIN}${PAGE_PATH}` },
+        { '@type': 'ListItem', position: 2, name: 'A bot', item: `${ORIGIN}/#bot` },
+        { '@type': 'ListItem', position: 3, name: 'Parancsok', item: `${ORIGIN}${PAGE_PATH}` },
       ],
     },
     { '@type': 'ItemList', '@id': `${ORIGIN}${PAGE_PATH}#parancsok`, name: 'A CS2 HUN Discord-bot parancsai', numberOfItems: itemList.length, itemListElement: itemList },
@@ -276,10 +277,12 @@ const html = `<!doctype html>
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Counter-Strike 2 Hungary – egy T és egy CT ügynök, köztük a felirat: „Itt mindig megvan az ötödik”">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
   <meta name="twitter:image" content="${ORIGIN}/img/og-4.jpg">
+  <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – egy T és egy CT ügynök, köztük a felirat: „Itt mindig megvan az ötödik”">
 
   <script type="application/ld+json">
 ${JSON.stringify(jsonLd, null, 2)}

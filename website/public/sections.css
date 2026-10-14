@@ -112,7 +112,7 @@
   font: 600 clamp(15px, 1.3vw, 19px)/1 var(--display);
   letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: var(--amber);
+  color: var(--amber-ink);
 }
 
 .kicker::before {
@@ -1783,7 +1783,7 @@ html.no-app .team .member {
 }
 
 .segbar__legend span:nth-child(2) {
-  color: var(--amber);
+  color: var(--amber-ink);
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -2229,7 +2229,7 @@ html.no-app .team .member {
   bottom: 8px;
   font: 600 clamp(11px, 1.2vw, 15px)/1 var(--display);
   font-style: normal;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.1em;
   color: rgba(158, 44, 7, 0.75);
 }
 
@@ -2284,7 +2284,7 @@ html.no-app .team .member {
 }
 
 .member--you em {
-  color: inherit;
+  color: var(--amber-ink);
 }
 
 .member__join {
