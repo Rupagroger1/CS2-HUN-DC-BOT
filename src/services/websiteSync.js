@@ -2,8 +2,9 @@
 // /api/push), ahonnan az oldal az élő számokat és a toplistát mutatja. Az adatbázis így nem kerül ki a netre:
 // a weboldal csak ezt a kis JSON-t látja. Amíg a WEBSITE_SYNC_URL és a WEBSITE_SYNC_TOKEN nincs megadva, nem fut.
 //
-// Csendes: egy-egy elakadt feltöltés nem ír a konzolra, csak WARN_AFTER_FAILURES egymás utáni hiba után egy
-// figyelmeztetést, és ha utána helyreáll, arról egy sort.
+// Induláskor egy sorban kiírja, be van-e kapcsolva (és ha nincs, melyik beállítás hiányzik), az első feltöltés hibáját
+// pedig azonnal. Utána csendes: egy-egy elakadt feltöltés nem ír a konzolra, csak WARN_AFTER_FAILURES egymás utáni hiba
+// után egy figyelmeztetést, és ha utána helyreáll, arról egy sort. A titkot (tokent) sosem írja ki.
 const { getMemberProfileRanking } = require('./memberRankings');
 const { withTimeout } = require('./asyncUtils');
 const { isDatabaseUnavailableError } = require('../database');
@@ -44,6 +45,7 @@ class WebsiteSyncService {
     this.inflight = null;
     this.failures = 0;
     this.warned = false;
+    this.everSucceeded = false;
     this.lastStepError = null;
     // Ha a rangsor egyszer nem tölthető be (pl. adatbázis-kiesés), az előzőt küldjük tovább.
     this.lastTopLevels = [];
@@ -54,9 +56,25 @@ class WebsiteSyncService {
   }
 
   init() {
-    if (!this.enabled || this.timer || this.firstRunTimer) {
+    if (this.timer || this.firstRunTimer) {
       return;
     }
+    if (!this.enabled) {
+      const missing = [];
+      if (!this.guildId) missing.push('GUILD_ID');
+      if (!this.url) missing.push('WEBSITE_SYNC_URL');
+      else if (!/^https:\/\//.test(this.url)) missing.push('WEBSITE_SYNC_URL (nem https:// kezdetű)');
+      if (!this.token) missing.push('WEBSITE_SYNC_TOKEN');
+      console.warn(`Weboldal-szinkron: kikapcsolva, hiányzik: ${missing.join(', ')}. A weboldal élő számai így nem frissülnek.`);
+      return;
+    }
+    let host = this.url;
+    try {
+      host = new URL(this.url).host;
+    } catch {
+      // A cím formája a feltöltésnél derül ki (hibaüzenettel).
+    }
+    console.log(`Weboldal-szinkron: bekapcsolva (${host}, ${Math.round(this.intervalMs / 60_000)} percenként).`);
     this.firstRunTimer = setTimeout(() => {
       this.firstRunTimer = null;
       void this.runOnce();
@@ -201,10 +219,14 @@ class WebsiteSyncService {
     }
     this.failures = 0;
     this.warned = false;
+    this.everSucceeded = true;
   }
 
   noteFailure(error) {
     this.failures += 1;
+    if (!this.everSucceeded && this.failures === 1) {
+      console.warn(`Weboldal-szinkron: az első feltöltés sikertelen: ${error.message}`);
+    }
     if (this.failures < WARN_AFTER_FAILURES || this.warned) {
       return;
     }
