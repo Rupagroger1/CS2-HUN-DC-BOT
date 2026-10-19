@@ -39,7 +39,6 @@ const COMMAND_NAME_ALIASES = new Map([
   ['nyeremenyjatek-ujrasorsol', 'admin'],
   ['nyeremenyjatek-jelentkezok', 'admin'],
   ['cs2-frissites-teszt', 'admin'],
-  ['esport-teszt', 'admin'],
   // 2026-10-03 óta újra /invites; a korábbi magyar nevével is megtalálható.
   ['meghivok', 'invites'],
 ]);

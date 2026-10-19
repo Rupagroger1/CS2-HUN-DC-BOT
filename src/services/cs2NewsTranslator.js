@@ -3,7 +3,7 @@
 // szakaszonként a Google-fordító (translate.js) megy, a tulajdonnevek és a formázás védelmével.
 const crypto = require('node:crypto');
 const { translateToHungarianDetailed } = require('./translate');
-const { restoreNames } = require('./esportsNewsText');
+const { restoreNames } = require('./translatedNames');
 
 const CLAUDE_MODEL = (process.env.CS2_NEWS_TRANSLATE_MODEL || 'claude-opus-5-5').trim();
 const CLAUDE_EFFORT = (process.env.CS2_NEWS_TRANSLATE_EFFORT || 'medium').trim();
