@@ -906,39 +906,6 @@
                   "required": false
                 }
               ]
-            },
-            {
-              "name": "esport",
-              "hu": "e-sport",
-              "type": "subcommand",
-              "description": "E-sport-hírek előnézete.",
-              "required": false,
-              "options": [
-                {
-                  "name": "forras",
-                  "hu": "forrás",
-                  "type": "string",
-                  "description": "Milyen hírekből?",
-                  "required": false,
-                  "choices": [
-                    {
-                      "name": "Major-minta (2025-ös Budapest Major)",
-                      "value": "major"
-                    },
-                    {
-                      "name": "Friss HLTV-hírek",
-                      "value": "friss"
-                    }
-                  ]
-                },
-                {
-                  "name": "csatorna",
-                  "hu": "csatorna",
-                  "type": "channel",
-                  "description": "Ha megadod, ide küldi ki. Alapból csak te látod.",
-                  "required": false
-                }
-              ]
             }
           ]
         }

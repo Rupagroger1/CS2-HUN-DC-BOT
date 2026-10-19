@@ -34,7 +34,7 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 | `csatorna lassítás / zárolás / feloldás` | Slowmode; zárolásnál a tagok nem írhatnak, az adminisztrátorok igen, feloldáskor minden jog pontosan visszaáll. | Próbaidős |
 | `ticket panel / lezárás` | Ticketpanel újraküldése, ticket lezárása. | Próbaidős |
 | `nyereményjáték indítás / befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. | Próbaidős |
-| `teszt cs2-frissítés / heti-xp / e-sport` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
+| `teszt cs2-frissítés / heti-xp` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
 
 \* A próbaidős adminoknak Discord-oldalon nincs Kirúgás joguk, ezért náluk a kártya ezt jelzi.
 

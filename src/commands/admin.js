@@ -360,13 +360,6 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('heti-xp')
       .setDescription('A heti XP toplista előnézete a mostani állásból.')
-      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki. Alapból csak te látod.')))
-    .addSubcommand((sub) => sub
-      .setName('esport')
-      .setNameLocalization('hu', 'e-sport')
-      .setDescription('E-sport-hírek előnézete.')
-      .addStringOption((option) => option.setName('forras').setNameLocalization('hu', 'forrás').setDescription('Milyen hírekből?')
-        .addChoices({ name: 'Major-minta (2025-ös Budapest Major)', value: 'major' }, { name: 'Friss HLTV-hírek', value: 'friss' }))
       .addChannelOption(textChannelOption('Ha megadod, ide küldi ki. Alapból csak te látod.'))));
 
 async function execute(interaction) {

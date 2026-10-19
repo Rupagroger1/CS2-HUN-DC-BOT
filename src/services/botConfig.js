@@ -231,18 +231,6 @@ for (const category of ['members', 'voice']) {
 if (ADMIN_COMMAND_LOG_CHANNEL_ID) {
   EFFECTIVE_LOG_CATEGORY_CHANNELS.set('admin', [ADMIN_COMMAND_LOG_CHANNEL_ID]);
 }
-const DEFAULT_MAJOR_MATCH_CHANNEL_ID = '1442116836962467921';
-const rawMajorMatchLimit = Number.parseInt(process.env.MAJOR_MATCH_LIMIT ?? '20', 10);
-const MAJOR_MATCH_LIMIT = Number.isFinite(rawMajorMatchLimit)
-  ? Math.max(5, Math.min(30, rawMajorMatchLimit))
-  : 20;
-const rawMajorMatchPoll = Number.parseInt(process.env.MAJOR_MATCH_POLL_INTERVAL_MS ?? '60000', 10);
-const MAJOR_MATCH_POLL_INTERVAL_MS = Number.isFinite(rawMajorMatchPoll)
-  ? Math.max(30000, rawMajorMatchPoll)
-  : 60000;
-const MAJOR_MATCH_CHANNEL_ID = parseSnowflake(process.env.MAJOR_MATCH_CHANNEL_ID)
-  ?? parseSnowflake(DEFAULT_MAJOR_MATCH_CHANNEL_ID);
-const MAJOR_MATCH_KEYWORDS = parseKeywordList(process.env.MAJOR_MATCH_KEYWORDS);
 const SPAM_KEYWORDS = parseKeywordList(
   process.env.SPAM_KEYWORDS
     ?? 'crypto,withdraw,deposit,rebate,airdrop,bonus,claim,usdt,btc,eth,stake,casino',

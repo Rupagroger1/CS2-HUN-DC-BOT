@@ -55,7 +55,6 @@ const {
 } = require('./database');
 const TempVoiceManager = require('./tempVoiceManager');
 const Cs2NewsService = require('./services/cs2NewsService');
-const EsportsNewsService = require('./services/esportsNewsService');
 const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
@@ -1792,13 +1791,6 @@ const cs2NewsService = new Cs2NewsService(client, {
   persistStateToDisk: CS2_NEWS_STATE_WRITE_FILE,
 });
 client.cs2NewsService = cs2NewsService;
-const esportsNewsService = new EsportsNewsService(client, {
-  enabled: (process.env.ESPORTS_NEWS_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
-  channelId: process.env.ESPORTS_NEWS_CHANNEL_ID ?? null,
-  pollIntervalMs: Number.parseInt(process.env.ESPORTS_NEWS_POLL_INTERVAL_MS ?? '600000', 10),
-  includeInterviews: (process.env.ESPORTS_NEWS_INCLUDE_INTERVIEWS ?? 'false').trim().toLowerCase() === 'true',
-});
-client.esportsNewsService = esportsNewsService;
 
 client.once(Events.ClientReady, async (readyClient) => {
   if (loginTimeoutHandle) {
@@ -1844,7 +1836,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Temp voice', () => tempVoiceManager.init());
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
   runStartupBackground('CS2 hírolvasó', () => cs2NewsService.init());
-  runStartupBackground('E-sport hírolvasó', () => esportsNewsService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
   // A rangsorok (toplista, kredit rangsor, /rank helyezés) teljes taglistával szűrnek; előre betöltjük,
   // hogy az első parancs ne várjon rá.

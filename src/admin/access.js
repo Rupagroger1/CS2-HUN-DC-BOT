@@ -42,7 +42,6 @@ const LEVELS = Object.freeze({
   'nyeremenyjatek jelentkezok': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt cs2-frissites': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt heti-xp': STAFF_LEVELS.PROBAIDOS_ADMIN,
-  'teszt esport': STAFF_LEVELS.PROBAIDOS_ADMIN,
 });
 
 function requiredLevel(key) {

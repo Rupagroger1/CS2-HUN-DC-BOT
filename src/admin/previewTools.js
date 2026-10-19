@@ -1,7 +1,5 @@
 const { AttachmentBuilder, MessageFlags } = require('discord.js');
 const { kindStyle, measurePayload } = require('../services/cs2NewsRenderer');
-const EsportsNewsService = require('../services/esportsNewsService');
-const samples = require('../services/esportsNewsSamples.json');
 const actions = require('./actions');
 const ui = require('./ui');
 
@@ -9,7 +7,6 @@ const ui = require('./ui');
 // a "csatorna" opcióval kiküldhető (ping és közzététel nélkül), a CS2-hírnél az "éles" a hírcsatornába küld.
 
 const CS2_LIST_LIMIT = 10;
-const MAX_FRESH_ESPORTS_ITEMS = 5;
 const DATE_FORMAT = new Intl.DateTimeFormat('hu-HU', {
   timeZone: 'Europe/Budapest',
   month: 'short',
@@ -115,82 +112,13 @@ async function weeklyXp(interaction, res) {
   }));
 }
 
-// --- E-sport ---
-
-// Major-minta: a 2025-ös StarLadder Budapest Major valódi HLTV-hírei időrendben. A bot ugyanúgy "tanul"
-// belőlük (Major-város, résztvevő csapatok), mint élesben, és a kiemelt hírekről mutat előnézetet.
-function classifyMajorSamples(preview) {
-  const showcase = new Set(samples.showcase);
-  const timeline = [...samples.timeline].sort((a, b) => a.publishedAt - b.publishedAt);
-  const entries = [];
-  for (const item of timeline) {
-    preview.learnMajors([item], item.publishedAt);
-    const [entry] = preview.classifyItems([item], item.publishedAt);
-    if (showcase.has(item.guid)) entries.push(entry);
-  }
-  return entries;
-}
-
-async function classifyFreshItems(preview, liveService) {
-  // A futó szolgáltatás Major-tudásának másolatával dolgozunk, hogy az előnézet ne írja az éles állapotot.
-  preview.state = JSON.parse(JSON.stringify(liveService?.state ?? { initialized: true, seenGuids: [] }));
-  const items = await preview.fetchFeed();
-  preview.learnMajors(items);
-  return preview.classifyItems(items)
-    .filter((entry) => !entry.classification.skip)
-    .slice(-MAX_FRESH_ESPORTS_ITEMS);
-}
-
-async function esports(interaction, res) {
-  const source = interaction.options.getString('forras') ?? 'major';
-  const channel = previewChannel(interaction);
-  await res.loading('E-sport hírek előkészítése…');
-
-  const liveService = interaction.client.esportsNewsService ?? null;
-  const preview = new EsportsNewsService(interaction.client, {
-    enabled: false,
-    includeInterviews: liveService?.includeInterviews === true,
-  });
-  const entries = source === 'friss' ? await classifyFreshItems(preview, liveService) : classifyMajorSamples(preview);
-  if (!entries.length) actions.fail('Nincs olyan hír, amit a bot most kiküldene.');
-
-  const sourceLabel = source === 'friss' ? 'a HLTV mostani hírfolyamából' : 'valódi HLTV-hírek a 2025-ös Budapest Majorról';
-  await res.show(ui.card({ color: ui.COLORS.pending, title: `⏳ ${entries.length} hír fordítása…`, intro: sourceLabel }));
-
-  const failed = [];
-  for (const { item, classification } of entries) {
-    try {
-      const payload = await preview.buildPayload(item, classification);
-      if (channel) await channel.send(payload);
-      else await interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral });
-    } catch (error) {
-      failed.push(`${ui.plainText(item.title, 80)}: ${ui.plainText(error.message, 120)}`);
-    }
-  }
-
-  await res.show(ui.card({
-    color: failed.length ? ui.COLORS.warn : ui.COLORS.info,
-    title: '🏆 E-sport hírek előnézete',
-    intro: sourceLabel,
-    sections: [
-      [
-        ui.line('Megjelent', `${entries.length - failed.length}/${entries.length} hír`),
-        ui.line('Hol', channel ? `kiküldve ide: <#${channel.id}>` : 'lent, csak te látod'),
-      ],
-      failed.length ? ['**Nem sikerült:**', ...failed] : [],
-    ],
-  }));
-}
-
 module.exports = {
   handlers: {
     'teszt cs2-frissites': cs2Update,
     'teszt heti-xp': weeklyXp,
-    'teszt esport': esports,
   },
   // A fordítás akár percekig is tarthat.
   timeouts: {
     'teszt cs2-frissites': 5 * 60 * 1000,
-    'teszt esport': 3 * 60 * 1000,
   },
 };
