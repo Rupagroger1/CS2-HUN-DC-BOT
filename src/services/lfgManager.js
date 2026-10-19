@@ -95,6 +95,14 @@ const PRECHECK_TIMEOUT_MS = 1500;
 const OWNER_ROOM_DEBOUNCE_MS = 3000;
 // A jelentkező átrakására a kereső hangszobájába legfeljebb ennyit várunk (utána a link marad).
 const MOVE_TIMEOUT_MS = 4000;
+// A lezárt hirdetések kártyájának elrendezése. Ha változik, induláskor a bot egyszer, lassan (kártyánként várakozva) az új
+// elrendezésre frissíti a korábban lezárt hirdetéseket is (legfeljebb a legutóbbi ARCHIVE_REFRESH_LIMIT darabot).
+const CARD_LAYOUT_VERSION = 2;
+const ARCHIVE_REFRESH_LIMIT = 300;
+const ARCHIVE_REFRESH_START_MS = 2 * MINUTE_MS;
+const ARCHIVE_REFRESH_DELAY_MS = 1500;
+// A parancs belső neve: a kártyán ezzel lesz kattintható a /csapattárs (</csapattars:azonosító>).
+const COMMAND_NAME = 'csapattars';
 const CONFIG_CACHE_MS = 30 * 1000;
 const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
@@ -272,6 +280,12 @@ class LfgManager {
     // Azok a hirdetések, amelyek frissítését a Discord nem fogadta el (pl. átmeneti hiba): hirdetés-azonosító -> a sikertelen
     // próbák száma. A takarítás újra megpróbálja, legfeljebb MAX_EDIT_RETRIES alkalommal.
     this.pendingEdits = new Map();
+    // A /csapattárs parancs azonosítója (a kártyán kattintható parancs-említéshez). Induláskor lekérjük, és minden
+    // /csapattárs használatkor frissül.
+    this.commandId = options.commandId ?? null;
+    this.archiveRefreshDelayMs = options.archiveRefreshDelayMs ?? ARCHIVE_REFRESH_DELAY_MS;
+    this.archiveRefreshStartMs = options.archiveRefreshStartMs ?? ARCHIVE_REFRESH_START_MS;
+    this.stopped = false;
   }
 
   // --- Életciklus ---
@@ -280,6 +294,7 @@ class LfgManager {
     if (typeof LabelBuilder !== 'function') {
       console.warn(`Csapatkereső: a discord.js (${discordVersion}) nem támogatja az űrlap-menüket (LabelBuilder), az űrlap nem fog megnyílni. Frissítsd a discord.js-t (^14.26.4).`);
     }
+    this.stopped = false;
     this.registerListeners();
     await this.pingLedger.ensureLoaded();
     const guild = this.primaryGuild();
@@ -291,9 +306,17 @@ class LfgManager {
     }, this.sweepIntervalMs);
     this.sweepTimer.unref?.();
     await this.removeLegacyPanel().catch((error) => logError('a régi panel törlése sikertelen', error));
+    await this.resolveCommandId().catch(() => {});
+    // A korábban lezárt hirdetések frissítése az új kártyára (egyszer, kicsivel az indulás után, a háttérben).
+    const refresh = setTimeout(() => {
+      this.refreshArchivedCards().catch((error) => logError('a lezárt hirdetések frissítése sikertelen', error));
+    }, this.archiveRefreshStartMs);
+    refresh.unref?.();
+    this.roleLockTimers.push(refresh);
   }
 
   stop() {
+    this.stopped = true;
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     this.sweepTimer = null;
     for (const timer of this.roleLockTimers) {
@@ -488,8 +511,58 @@ class LfgManager {
 
   // --- Megjelenítés ---
 
-  buildPostPayload(post, options) {
-    return buildAdCard(post, options);
+  buildPostPayload(post, options = {}) {
+    return buildAdCard(post, { commandMention: this.commandMention(), ...options });
+  }
+
+  // A /csapattárs említése a kártyán: kattintható, ha ismerjük a parancs azonosítóját, különben sima szöveg.
+  commandMention() {
+    return this.commandId ? `</${COMMAND_NAME}:${this.commandId}>` : '`/csapattárs`';
+  }
+
+  // A parancs azonosítója: a szerver (vagy a globális) parancsai közül. A regisztrálás csak változáskor fut, így a gyorsítótár
+  // üres lehet: ilyenkor egyszer lekérjük.
+  async resolveCommandId() {
+    const find = (commands) => commands?.find?.((command) => command.name === COMMAND_NAME)?.id ?? null;
+    const guild = this.primaryGuild();
+    const id = find(guild?.commands?.cache) ?? find(this.client.application?.commands?.cache)
+      ?? find(await guild?.commands?.fetch?.().catch(() => null))
+      ?? find(await this.client.application?.commands?.fetch?.().catch(() => null));
+    if (id) this.commandId = String(id);
+    return this.commandId;
+  }
+
+  // A korábban lezárt hirdetések kártyájának frissítése az új elrendezésre. Egyszer fut elrendezés-változásonként (az állapot
+  // az app_state `lfg_card_layout` kulcsán), kártyánként várakozva, hogy a Discord korlátait ne terhelje; leállításkor megáll,
+  // és a következő induláskor elölről kezdi (a szerkesztés megismételhető).
+  async refreshArchivedCards() {
+    const stateKey = 'lfg_card_layout';
+    const state = await getJsonState(stateKey).catch(() => null);
+    if (Number(state?.version) === CARD_LAYOUT_VERSION) return { status: 'up_to_date', processed: 0 };
+    const db = await this.getDb();
+    const rows = await db.all(
+      `SELECT id FROM lfg_posts WHERE status <> ? AND message_id IS NOT NULL ORDER BY id DESC LIMIT ${ARCHIVE_REFRESH_LIMIT}`,
+      STATUS.OPEN,
+    );
+    let processed = 0;
+    for (const row of rows) {
+      if (this.stopped) return { status: 'stopped', processed };
+      await this.withPostLock(Number(row.id), async () => {
+        const post = await this.getPost(Number(row.id));
+        if (!post || post.status === STATUS.OPEN) return;
+        await this.editPostMessage(post);
+        processed += 1;
+      }).catch((error) => logError(`a lezárt hirdetés frissítése sikertelen (#${row.id})`, error));
+      if (this.archiveRefreshDelayMs > 0) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, this.archiveRefreshDelayMs);
+          timer.unref?.();
+        });
+      }
+    }
+    if (this.stopped) return { status: 'stopped', processed };
+    await setJsonState(stateKey, { version: CARD_LAYOUT_VERSION, refreshedAt: Date.now(), processed });
+    return { status: 'done', processed };
   }
 
   // --- A megszűnt panel ---
@@ -674,6 +747,7 @@ class LfgManager {
   }
 
   async startSearch(interaction, modeKey) {
+    if (interaction.commandId && interaction.commandName === COMMAND_NAME) this.commandId = String(interaction.commandId);
     const mode = MODES[modeKey];
     const guild = interaction.guild;
     if (!mode || !guild) {

@@ -33,6 +33,17 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
   (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
 * **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal),
   lezárt / lejárt / lecserélt (szürke, gombok nélkül).
+* **Archívum (lezárás után):** a kártya megmutatja, mit kerestek és kik voltak benne, hogy aki visszagörget, lássa, hogy a
+  parancs működik:
+  * a megjegyzés és a keresett rang megmarad;
+  * a jelentkezők rangjukkal, és (lejárt / lezárt keresésnél) a közben kilépők is (legfeljebb 5 név, a többi számmal; a kereső
+    által eltávolítottak nem);
+  * a lábléc: mi történt és mennyi ideig volt kint („A keresés lejárt · 27 percig volt kint”), kész csapatnál, mennyi idő alatt
+    állt össze („4 perc alatt összeállt a csapat”);
+  * alul egy kattintható meghívó: „Te is csapattársat keresel? Használd: /csapattárs” (a parancs-említés egy koppintással
+    elindítja a parancsot; az azonosítót a bot induláskor lekéri, és minden /csapattárs használatkor frissíti).
+  * Elrendezés-váltáskor (`CARD_LAYOUT_VERSION`) a bot induláskor egyszer, lassan (kártyánként 1,5 másodpercet várva) a korábban
+    lezárt hirdetéseket is az új kártyára frissíti (a legutóbbi 300-at; az állapot az app_state `lfg_card_layout` kulcsán).
 * **Ikonok:** díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak a mód és a rangok egyedi emojija, a
   létszámsáv és a ping-sor 🔔-je látszik.
 * Ha a Discord átmenetileg nem fogadja el egy hirdetés frissítését, a takarítás (percenként) újra megpróbálja, így a hirdetés nem

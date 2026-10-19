@@ -13,6 +13,10 @@
 //   ┃ -# Keresés #12 · lejár …
 //   ┃ [Csatlakozom] [Kilépek] [Kezelés]
 //
+// Lezárás után (kész csapat, lejárt / lezárt / lecserélt keresés) a kártya archívum: aki visszagörget, lássa, mit kerestek, kik
+// csatlakoztak (és kik léptek ki közben), mennyi idő alatt állt össze a csapat, és egy kattintható /csapattárs hívja a
+// következő keresőt. A kész csapat kártyáján: „N perc alatt összeállt a csapat”.
+//
 // Díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak az informatív ikonok maradnak: a mód és a rangok egyedi
 // emojija, a létszámsáv és a ping-sor 🔔-je.
 const {
@@ -58,7 +62,33 @@ function divider() {
   return new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true);
 }
 
-// A csapat: létszámsáv, a jelentkezők rangokkal, a keresővel lévő haverok.
+const MAX_LEFT_SHOWN = 5;
+
+// Időtartam magyarul („3 perc”, „1 óra 5 perc”); egy percen belül null.
+function durationText(ms) {
+  const minutes = Math.round(Math.max(0, Number(ms) || 0) / 60000);
+  if (minutes < 1) return null;
+  if (minutes < 60) return `${minutes} perc`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} óra ${rest} perc` : `${hours} óra`;
+}
+
+// A keresés ideje a kiírástól a lezárásig (vagy null, ha nem ismert).
+function lifetimeMs(post) {
+  const created = Number(post.createdAt);
+  const closed = Number(post.closedAt);
+  return Number.isFinite(created) && created > 0 && Number.isFinite(closed) && closed >= created ? closed - created : null;
+}
+
+// Akik jelentkeztek, de a lezárás előtt kiléptek (a kereső által eltávolítottak és a visszatértek nem).
+function leftJoiners(post) {
+  const present = new Set(post.members.map((member) => member.id));
+  const removed = new Set(post.meta?.removed ?? []);
+  return Object.keys(post.meta?.leftAt ?? {}).filter((id) => id !== post.ownerId && !present.has(id) && !removed.has(id));
+}
+
+// A csapat: létszámsáv, a jelentkezők rangokkal, a keresővel lévő haverok; lezárt keresésnél a közben kilépők is.
 function teamBlock(post) {
   const lines = [`**Csapat** · ${slotBar(post)}`];
   for (const member of post.members.filter((item) => item.id !== post.ownerId)) {
@@ -67,7 +97,33 @@ function teamBlock(post) {
   const friends = Math.max(0, post.teamSize - post.wanted - 1);
   if (friends > 0) lines.push(`+${friends} fő már a keresővel van`);
   if (post.status === STATUS.OPEN && joinerCount(post) === 0) lines.push('-# Még senki nem jelentkezett.');
+  if (isEnded(post)) {
+    const left = leftJoiners(post);
+    if (left.length) {
+      const shown = left.slice(0, MAX_LEFT_SHOWN).map((id) => `<@${id}>`).join(', ');
+      const more = left.length > MAX_LEFT_SHOWN ? ` és még ${left.length - MAX_LEFT_SHOWN} fő` : '';
+      lines.push(`-# Közben jelentkezett, de kilépett: ${shown}${more}`);
+    }
+  }
   return lines.join('\n');
+}
+
+// Lezárt (nem nyitott és nem kész) keresés: lejárt, lezárt, lecserélt.
+function isEnded(post) {
+  return post.status !== STATUS.OPEN && post.status !== STATUS.FULL;
+}
+
+// A lezárt kártya lábléce: mi történt és mennyi ideig volt kint; kész csapatnál, mennyi idő alatt állt össze.
+function closedFooter(post) {
+  const duration = durationText(lifetimeMs(post));
+  if (post.status === STATUS.FULL) {
+    if (lifetimeMs(post) === null) return `Keresés #${post.id}`;
+    return `Keresés #${post.id} · ${duration ? `${duration} alatt` : 'egy percen belül'} összeállt a csapat`;
+  }
+  const reason = (CLOSE_REASONS[post.meta?.closeReason] ?? 'Lezárva.').replace(/\.$/, '');
+  // „35 perc” -> „35 percig”, „2 óra” -> „2 óráig”.
+  const until = duration ? duration.replace(/óra$/, 'órá').concat('ig') : null;
+  return `Keresés #${post.id} · ${reason}${until ? ` · ${until} volt kint` : ''}`;
 }
 
 // A hangszoba, ahol a csapat (vagy a kereső) megtalálható: a csapat szobája, nyitott keresésnél a kereső pillanatnyi szobája.
@@ -89,8 +145,9 @@ function detailLines(post) {
 }
 
 // A hirdetés kártyája. Visszaad: { components, flags } (küldéshez és szerkesztéshez is). A `withAvatar: false` a kereső
-// avatarja nélküli változat (tartalék, ha a Discord a bélyegképet nem fogadná el).
-function buildAdCard(post, { withAvatar = true } = {}) {
+// avatarja nélküli változat (tartalék, ha a Discord a bélyegképet nem fogadná el). A `commandMention` a /csapattárs parancs
+// említése (kattintható `</csapattars:azonosító>`, ha a bot ismeri az azonosítót).
+function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`' } = {}) {
   const mode = MODES[post.mode];
   const meta = post.meta ?? {};
   const open = post.status === STATUS.OPEN;
@@ -103,7 +160,7 @@ function buildAdCard(post, { withAvatar = true } = {}) {
     `## ${mode.emoji} ${mode.label} · ${headline}`,
     `<@${post.ownerId}> · ${memberRankText(owner)}`,
   ];
-  if ((open || full) && post.note) headerLines.push(`> ${post.note}`);
+  if (post.note) headerLines.push(`> ${post.note}`);
 
   const container = new ContainerBuilder().setAccentColor(open ? mode.color : (STATUS_COLORS[post.status] ?? STATUS_COLORS[STATUS.CLOSED]));
 
@@ -118,19 +175,23 @@ function buildAdCard(post, { withAvatar = true } = {}) {
   if (open) {
     container.addSeparatorComponents(divider());
     container.addTextDisplayComponents(text(detailLines(post).join('\n')));
+  } else if (!full && rangeText(post)) {
+    // Az archívumban is látszik, kiket vártak.
+    container.addSeparatorComponents(divider());
+    container.addTextDisplayComponents(text(`**Keresett rang:** ${rangeText(post)}`));
   }
 
-  if (open || full || joinerCount(post) > 0) {
+  if (open || full || joinerCount(post) > 0 || (isEnded(post) && leftJoiners(post).length > 0)) {
     container.addSeparatorComponents(divider());
     container.addTextDisplayComponents(text(teamBlock(post)));
   }
   if (full && roomUrl) container.addTextDisplayComponents(text(`**Hangszoba:** <#${post.roomChannelId}>`));
 
   container.addSeparatorComponents(divider());
-  const footer = open
-    ? `Keresés #${post.id} · lejár <t:${Math.floor(post.expiresAt / 1000)}:R>`
-    : `Keresés #${post.id}${full ? '' : ` · ${CLOSE_REASONS[meta.closeReason] ?? 'lezárva'}`}`;
-  container.addTextDisplayComponents(text(`-# ${footer}`));
+  const footer = open ? `Keresés #${post.id} · lejár <t:${Math.floor(post.expiresAt / 1000)}:R>` : closedFooter(post);
+  // A lezárt kártya a következő keresőt is hívja: a parancs-említés egy kattintással elindítja a /csapattárs parancsot.
+  const invite = open ? '' : `\n-# Te is csapattársat keresel? Használd: ${commandMention}`;
+  container.addTextDisplayComponents(text(`-# ${footer}${invite}`));
 
   if (open) {
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
@@ -156,4 +217,4 @@ function buildAdCard(post, { withAvatar = true } = {}) {
   return { components, flags: MessageFlags.IsComponentsV2 };
 }
 
-module.exports = { buildAdCard, voiceRoomId };
+module.exports = { buildAdCard, durationText, leftJoiners, voiceRoomId };

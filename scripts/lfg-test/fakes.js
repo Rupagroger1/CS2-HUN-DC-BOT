@@ -623,6 +623,9 @@ class World {
 
   fakeCommand(user, channel, options = {}) {
     const interaction = new FakeInteraction(this, user, { channel, kind: 'command' });
+    // A Discord a parancs azonosítóját és nevét is elküldi (a kártyán ebből lesz kattintható a /csapattárs).
+    interaction.commandName = 'csapattars';
+    interaction.commandId = this.commandId ?? '1400000000000000777';
     interaction.options = {
       getString: (name) => options[name] ?? null,
       getInteger: (name) => options[name] ?? null,

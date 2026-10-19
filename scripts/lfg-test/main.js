@@ -779,6 +779,133 @@ const noTrouble = (world, label = '') => {
     }
   });
 
+  // ---------- LEZÁRT KÁRTYA (ARCHÍVUM) ----------
+  await section('L1 lejárt keresés: a kártyán maradnak a jelentkezők, a közben kilépők és a meghívó', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner'); const a = make('A'); const b = make('B'); const c = make('C');
+    await postSearch(env, owner, { overrides: { wanted: ['3'], note: 'Esti meccs, mikrofon kell' } });
+    const ad = adOf(channels.premier);
+    await new Session(env, a).click('Csatlakozom', ad);
+    const bs = new Session(env, b);
+    await bs.click('Csatlakozom', ad);
+    await bs.click('Kilépek', ad);
+    world.advance(5 * 60 * 1000);
+    await new Session(env, c).click('Csatlakozom', ad);
+    world.advance(21 * 60 * 1000);
+    await manager.sweep();
+    const t = ad.text();
+    check('lejártnak látszik', /lejárt/.test(t), t);
+    check('a jelentkezők rangjukkal a kártyán maradnak', t.includes(`<@${a.id}>`) && t.includes(`<@${c.id}>`) && /Csapat/.test(t) && /4\/5/.test(t), t);
+    check('a közben kilépő is látszik', t.includes(`Közben jelentkezett, de kilépett: <@${b.id}>`), t);
+    check('a megjegyzés és a keresett rang is megmarad', /Esti meccs, mikrofon kell/.test(t) && /Keresett rang/.test(t), t);
+    check('mennyi ideig volt kint', /A keresés lejárt · \d+ percig volt kint/.test(t), t);
+    check('kattintható /csapattárs meghívó (a parancs azonosítójával)', t.includes('Te is csapattársat keresel? Használd: </csapattars:1400000000000000777>'), t);
+    check('a lejárt kártyán nincs gomb', ad.controls().length === 0);
+    noTrouble(world);
+  });
+
+  await section('L2 jelentkező nélküli és lezárt kártya, kész csapat ideje', async () => {
+    {
+      const { env, make, world, manager, channels } = await fresh();
+      const owner = make('Owner');
+      await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+      const ad = adOf(channels.premier);
+      world.advance(21 * 60 * 1000);
+      await manager.sweep();
+      const t = ad.text();
+      check('jelentkező nélkül: nincs üres csapat-blokk, de látszik, kiket vártak, és ott a meghívó', !/\*\*Csapat\*\*/.test(t)
+        && /Keresett rang/.test(t) && /Használd: <\/csapattars:/.test(t), t);
+      noTrouble(world, 'jelentkező nélkül: ');
+    }
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      const s = await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+      const ad = adOf(channels.premier);
+      await new Session(env, a).click('Csatlakozom', ad);
+      await s.click('Kezelés', ad);
+      await s.click('Lezárás');
+      await s.click('Igen, lezárom');
+      const t = ad.text();
+      check('a kereső által lezárt kártyán is ott a jelentkező és az ok', t.includes(`<@${a.id}>`) && /A kereső lezárta a keresést/.test(t), t);
+      noTrouble(world, 'lezárt: ');
+    }
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+      const ad = adOf(channels.premier);
+      world.advance(4 * 60 * 1000);
+      await new Session(env, a).click('Csatlakozom', ad);
+      const t = ad.text();
+      check('kész csapat: „4 perc alatt összeállt a csapat” + meghívó', /Keresés #\d+ · 4 perc alatt összeállt a csapat/.test(t) && /Használd: <\/csapattars:/.test(t), t);
+      noTrouble(world, 'kész: ');
+    }
+    {
+      const { env, make, world, channels } = await fresh();
+      const owner = make('Owner'); const a = make('A');
+      await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+      await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+      check('egy percen belül összeállt csapat', /egy percen belül összeállt a csapat/.test(adOf(channels.premier).text()), adOf(channels.premier).text());
+    }
+  });
+
+  await section('L3 sok kilépő: a lista rövid marad', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner');
+    await postSearch(env, owner, { overrides: { wanted: ['4'] } });
+    const ad = adOf(channels.premier);
+    const leavers = Array.from({ length: 8 }, (_, i) => make(`Kilépő${i}`));
+    for (const member of leavers) {
+      const ms = new Session(env, member);
+      await ms.click('Csatlakozom', ad);
+      await ms.click('Kilépek', ad);
+    }
+    world.advance(21 * 60 * 1000);
+    await manager.sweep();
+    const t = ad.text();
+    const shown = leavers.filter((member) => t.includes(`<@${member.id}>`)).length;
+    check('legfeljebb 5 kilépő név, a többi számmal', shown === 5 && /és még 3 fő/.test(t), `${shown} / ${t}`);
+    noTrouble(world);
+  });
+
+  await section('L4 parancs-azonosító és a régi kártyák egyszeri frissítése', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const { Collection } = require('discord.js');
+    manager.commandId = null;
+    check('azonosító nélkül sima szöveg a meghívó', manager.commandMention() === '`/csapattárs`');
+    world.guild.commands = { cache: new Collection(), fetch: async () => new Collection([['1499', { id: '1499', name: 'csapattars' }]]) };
+    await manager.resolveCommandId();
+    check('az azonosítót a szerver parancsaiból lekéri', manager.commandMention() === '</csapattars:1499>', manager.commandMention());
+
+    // Lezárt hirdetések a korábbi (régi) kártyával: a frissítés az újra cseréli őket, a nyitottat nem bántja.
+    const owner = make('Owner'); const a = make('A'); const other = make('Másik');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const closedAd = adOf(channels.premier);
+    await new Session(env, a).click('Csatlakozom', closedAd);
+    world.advance(21 * 60 * 1000);
+    await manager.sweep();
+    await postSearch(env, other, { mode: 'Versengő', overrides: { wanted: ['2'] } });
+    const openAd = adOf(channels.versengo);
+    manager.commandId = '1555';
+    const { setJsonState, getJsonState } = require(src('database.js'));
+    await setJsonState('lfg_card_layout', { version: 1 });
+    manager.archiveRefreshDelayMs = 0;
+    const edits = (message) => world.events.filter((e) => e.type === 'edit' && e.messageId === message.id).length;
+    const before = { closed: edits(closedAd), open: edits(openAd) };
+    const first = await manager.refreshArchivedCards();
+    check('a lezárt kártya frissült (az új azonosítóval)', first.status === 'done' && edits(closedAd) === before.closed + 1 && closedAd.text().includes('</csapattars:1555>'), JSON.stringify(first));
+    check('a nyitott hirdetéshez nem nyúlt', edits(openAd) === before.open);
+    check('megjegyezte, hogy kész', Number((await getJsonState('lfg_card_layout'))?.version) >= 2);
+    const second = await manager.refreshArchivedCards();
+    check('másodszor nem fut le', second.status === 'up_to_date' && edits(closedAd) === before.closed + 1, JSON.stringify(second));
+    await setJsonState('lfg_card_layout', { version: 1 });
+    manager.stop();
+    const stopped = await manager.refreshArchivedCards();
+    check('leállítás után nem szerkeszt', stopped.status === 'stopped' && edits(closedAd) === before.closed + 1, JSON.stringify(stopped));
+    noTrouble(world);
+  });
+
   // ---------- PANEL / ADMIN ----------
   await section('P1 panel nincs: az adminisztrátor a hirdetés Kezelés gombján zárhat, panelt nem tehet ki', async () => {
     const { env, make, world, manager, channels, configRoom } = await fresh();
