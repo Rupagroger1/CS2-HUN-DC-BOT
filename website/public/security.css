@@ -293,6 +293,7 @@
   }
 
   .sec .sec-table tbody th {
+    width: auto;
     font-size: 21px;
   }
 

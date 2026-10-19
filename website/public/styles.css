@@ -53,10 +53,12 @@
   --amber-2: #e0561f;
   --amber-deep: #9e2c07;
   --ember: #8f5200;
+  /* Kis méretű tűzszínű szövegekhez (címkék): a világos, tónusos hátereken is legalább 4,5:1 a kontraszt. */
+  --amber-ink: #b0300a;
   --blue: #0a62c9;
   --blue-deep: #1d4fd8;
   --red: #c81e3a;
-  --green: #18804a;
+  --green: #146b3c;
   --hu-red: #cd2a3e;
   --hu-white: #ffffff;
   --hu-green: #436f4d;
@@ -691,6 +693,11 @@ html[data-motion="off"] .hero__squads {
   animation: rise 0.8s var(--ease) 0.15s both;
 }
 
+/* Élő adat nélkül (még nem érkezett meg, hibás, vagy a bot régóta nem küldött frissítést) a jelzés helye üresen marad. */
+html.js:not(.has-live) .hero__live {
+  visibility: hidden;
+}
+
 .hero__live b {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1144,8 +1151,10 @@ html[data-motion="off"] .hero__squads {
     width: 100%;
   }
 
-  .btn--lg {
-    font-size: 21px;
+  /* A nagy gombok felirata a képernyő szélességéhez igazodik, hogy keskeny telefonon se lógjon ki a gombból. */
+  .btn--lg,
+  .hero__actions .btn--lg {
+    font-size: clamp(16px, calc(6.5vw - 5px), 21px);
     padding: 0 20px;
   }
 
@@ -1185,7 +1194,6 @@ html[data-motion="off"] .hero__squads {
 
   .btn--lg,
   .hero__actions .btn--lg {
-    font-size: 18px;
     padding: 0 12px;
     gap: 8px;
   }

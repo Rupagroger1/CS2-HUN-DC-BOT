@@ -8,7 +8,6 @@
   const REFRESH_MS = 60_000;
   const STALE_AFTER_MS = 15 * 60_000; // ennél régebbi adatnál nem „élő” a szám (pl. a bot épp újraindul)
   const MILESTONE_STEP = 500;
-  const MILESTONE_MIN_TARGET = 6500;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
   const MOTION_KEY = 'cs2hun-motion';
 
@@ -159,19 +158,26 @@
 
   // --- Adatok -----------------------------------------------------------------------------------------
 
-  let lastGeneratedAt = null;
+  let lastKey = null;
 
   function renderStats(data) {
     const stats = data?.stats ?? {};
     for (const node of $$('[data-stat]')) {
       countTo(node, stats[node.dataset.stat]);
     }
-    // A bemutatkozó szövegben a taglétszám lefelé kerekítve („több mint 6 000”). A weboldalt a 6 000. tag után közlik,
-    // ezért 6 000 alá nem megy; fölötte az adattal együtt frissül (6 100, 6 200, …).
+    // A hero „N játékos online most” jelzése csak friss, valós számmal látszik (nem „– játékos online most”).
+    root.classList.toggle('has-live', isFiniteNumber(stats.online));
+    // A bemutatkozó szövegben a taglétszám kerekítve, de mindig igazat mondva: a következő ezres előtt „közel 6 000”,
+    // egyébként lefelé kerekítve „több mint 6 100” (pontosan 6 100 tagnál is „több mint 6 000”).
     if (isFiniteNumber(stats.members) && stats.members >= 100) {
-      const rounded = Math.max(6000, Math.floor(stats.members / 100) * 100);
-      $$('[data-members-round]').forEach((node) => { node.textContent = `több mint ${formatNumber(rounded)}`; });
+      $$('[data-members-round]').forEach((node) => { node.textContent = membersPhrase(stats.members); });
     }
+  }
+
+  function membersPhrase(members) {
+    const nextThousand = Math.ceil(members / 1000) * 1000;
+    if (nextThousand > members && nextThousand - members <= 250) return `közel ${formatNumber(nextThousand)}`;
+    return `több mint ${formatNumber(Math.floor((members - 1) / 100) * 100)}`;
   }
 
   function render(data) {
@@ -186,9 +192,15 @@
       if (!response.ok) return;
       const data = await response.json();
       if (!data || data.empty) return;
-      if (data.generatedAt === lastGeneratedAt) return;
-      lastGeneratedAt = data.generatedAt;
-      render(data);
+      // Ha a bot régóta nem küldött friss adatot (leállt, újraindul), az „online most” és a hangcsatorna száma nem
+      // jelenik meg élőként; a taglétszám és a toplista régi adatból is igaz marad. A kort a szerver órájával mérjük.
+      const generatedAt = typeof data.generatedAt === 'number' ? data.generatedAt : Date.parse(data.generatedAt);
+      const serverNow = Date.parse(response.headers.get('date') ?? '') || Date.now();
+      const stale = Number.isFinite(generatedAt) && serverNow - generatedAt > STALE_AFTER_MS;
+      const key = `${data.generatedAt}|${stale}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      render(stale ? { ...data, stats: { ...data.stats, online: null, voiceNow: null } } : data);
     } catch {
       // Hálózati hiba: marad a korábbi állapot, a következő körben újra próbáljuk.
     }
@@ -244,6 +256,12 @@
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
         window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+        // A fókusz is a lap elejére kerül, különben a következő Tab visszaugrana a láblécbe.
+        const main = document.getElementById('top');
+        if (main) {
+          main.setAttribute('tabindex', '-1');
+          main.focus({ preventScroll: true });
+        }
         try {
           history.replaceState(null, '', `/${location.search}`);
         } catch {
@@ -662,8 +680,12 @@
   function avatarNode(entry) {
     const url = typeof entry.avatarUrl === 'string' && entry.avatarUrl.startsWith(AVATAR_ORIGIN) ? entry.avatarUrl : null;
     const monogram = () => {
-      // Az első valódi karakter (kódpont): az emojit nem vágjuk ketté, mint a charAt(0).
-      const first = Array.from((entry.name || '').trim())[0] ?? '?';
+      // Az első látható karakter: a láthatatlan és formázó jeleket (pl. U+200B, U+202E) kihagyjuk, az emojit pedig nem vágjuk
+      // ketté (a zászlókat és az összetett emojikat sem, ahol a böngésző tud karakterfürtöt bontani).
+      const clean = (entry.name || '').replace(/[\p{Cf}\p{Z}\p{M}]/gu, '');
+      const first = (typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter('hu', { granularity: 'grapheme' }).segment(clean)[Symbol.iterator]().next().value?.segment
+        : Array.from(clean)[0]) ?? '?';
       const fallback = el('span', 'avatar monogram', first.toUpperCase());
       fallback.setAttribute('aria-hidden', 'true');
       return fallback;
@@ -705,7 +727,7 @@
     top.append(el('span', 'board-row__name', entry.name));
     if (entry.rank === 1) {
       const mvp = el('span', 'mvp');
-      mvp.append(iconNode('i-star'), document.createTextNode('MVP'));
+      mvp.append(iconNode('i-star'), el('span', 'mvp__text', 'MVP'));
       top.append(mvp);
     }
     who.append(top);
@@ -736,6 +758,8 @@
     return row;
   }
 
+  let boardKey = '';
+
   function renderBoard(list) {
     const rowsHost = $('[data-board-rows]');
     if (!rowsHost) return;
@@ -743,21 +767,30 @@
       .filter((entry) => entry && typeof entry.name === 'string' && isFiniteNumber(entry.rank) && isFiniteNumber(entry.level))
       .slice(0, 10);
     if (!entries.length) return;
+    // A bot 5 percenként küld adatot; ha a toplista nem változott, nem építjük újra (különben a sorok újra beúsznának).
+    const key = JSON.stringify(entries.map((e) => [e.rank, e.name, e.level, e.messages, e.voiceSeconds, e.avatarUrl]));
+    if (key === boardKey) return;
+    const firstRender = boardKey === '';
+    boardKey = key;
     const maxLevel = Math.max(...entries.map((entry) => entry.level), 1);
     const rows = entries.map((entry, index) => renderRow(entry, index, maxLevel));
     rowsHost.replaceChildren(...rows);
-    observeReveal(rows);
+    if (firstRender) observeReveal(rows);
+    else rows.forEach((row) => row.classList.add('is-visible'));
   }
 
   // --- Mérföldkő ------------------------------------------------------------------------------------------
 
   const SEGMENTS = 40;
+  let milestoneLatest = null;
+  let milestoneShown = false;
+  let milestoneScheduled = false;
 
   function renderMilestone(members) {
     const section = $('[data-milestone]');
     if (!section || !isFiniteNumber(members) || members <= 0) return;
-    // A weboldalt a 6 000. tag után közlik, ezért a legkisebb cél a 6 500; fölötte a következő 500-as lépcső.
-    const target = Math.max(MILESTONE_MIN_TARGET, (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP);
+    // A cél a következő 500-as lépcső (5 982 tagnál a 6 000).
+    const target = (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP;
     const missing = target - members;
     const percent = Math.min(100, (members / target) * 100);
     $$('[data-target-phrase]').forEach((node) => {
@@ -787,12 +820,18 @@
       // Csak akkor, ha az olvasott tartalom (a következő szekció) a beszúrás alatt van, a látótér tetején vagy fölötte.
       if (shift > 0 && refBefore <= 120) window.scrollBy({ top: shift, behavior: 'instant' });
     }
+    // A sáv csak odagörgetéskor töltődik fel; addig érkezhet frissebb adat is, ezért mindig a legutóbbit rajzoljuk ki.
+    milestoneLatest = { missing, on };
     const apply = () => {
-      countTo($('[data-milestone-missing]'), missing);
-      $$('i', bar).forEach((seg, i) => seg.classList.toggle('is-on', i < on));
+      milestoneShown = true;
+      countTo($('[data-milestone-missing]'), milestoneLatest.missing);
+      $$('i', bar).forEach((seg, i) => seg.classList.toggle('is-on', i < milestoneLatest.on));
     };
-    if (wasHidden) onceVisible(section, apply, 0.35);
-    else apply();
+    if (milestoneShown) apply();
+    else if (!milestoneScheduled) {
+      milestoneScheduled = true;
+      onceVisible(section, apply, 0.35);
+    }
   }
 
   // --- Meghívó másolása -------------------------------------------------------------------------------------
@@ -908,7 +947,6 @@
     const button = $('[data-motion-toggle]');
     if (!button) return;
     const label = $('[data-motion-label]', button);
-    button.setAttribute('aria-pressed', String(reduced));
     if (label) label.textContent = reduced ? 'Animációk bekapcsolása' : 'Animációk kikapcsolása';
     button.addEventListener('click', () => {
       try {
@@ -977,7 +1015,12 @@
   // toplista sorai, a mérföldkő-blokk) utána érkeznek, és lejjebb tolják a célt. A cél a betöltés első pár másodpercében
   // a helyén marad; a guard azonnal leáll, ha a látogató görget, kattint vagy billentyűt nyom.
   function setupHashGuard() {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id = '';
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return; // hibás %-kódolású horgony (pl. /#100%): nincs ilyen cél
+    }
     const target = id ? document.getElementById(id) : null;
     if (!target || typeof ResizeObserver === 'undefined') return;
     // Ahol a böngésző a célt megállítja: a gyökér scroll-padding-top-ja (a felső sáv alatt) + a cél scroll-margin-top-ja.
@@ -1081,16 +1124,23 @@
     ];
     for (const [name, step] of steps) {
       const started = performance.now();
-      step();
+      // Egy hibás lépés ne vigye magával a többit (és a tartalom se maradjon láthatatlan).
+      try {
+        step();
+      } catch (error) {
+        console.error(`app.js: ${name}`, error);
+      }
       if (timings) timings.push([name, Math.round((performance.now() - started) * 10) / 10]);
     }
     if (timings) window.__initTimes = timings;
     root.dataset.ready = '1';
-    load();
-    setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+    // Élő adat csak ott kell, ahol van mit kirajzolni (a főoldalon); visszatéréskor azonnal frissül.
+    if ($('[data-stat], [data-board-rows], [data-milestone], [data-members-round]')) {
+      load();
+      setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-
-  void STALE_AFTER_MS;
 })();

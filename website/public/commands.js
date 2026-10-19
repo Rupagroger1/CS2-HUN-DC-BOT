@@ -14,6 +14,20 @@
     const cards = $$('[data-card]');
     if (!input || !cards.length) return;
 
+    // A ragadós kereső-sáv alá ne kerüljön a billentyűvel fókuszált vagy horgonnyal megnyitott elem: a görgetési térköz a
+    // felső sáv és a kereső-sáv mért magassága (a kártyák saját, becsült scroll-margin-ja helyett).
+    const tools = $('[data-tools]');
+    if (tools && typeof ResizeObserver === 'function') {
+      const root = document.documentElement;
+      const pad = () => {
+        const nav = parseFloat(getComputedStyle(root).getPropertyValue('--nav-h')) || 72;
+        root.style.scrollPaddingTop = `${Math.round(nav + tools.offsetHeight + 12)}px`;
+      };
+      for (const card of cards) card.style.scrollMarginTop = '0px';
+      pad();
+      new ResizeObserver(pad).observe(tools);
+    }
+
     const sections = $$('.cmdsec');
     const indexGroups = $$('.cmdindex__group');
     const indexLinks = $$('.cmdindex a');
@@ -79,7 +93,12 @@
 
     // Ha egy horgonnyal (#rank) érkezik valaki, a szűrők ne rejtsék el a célkártyát.
     function revealHash() {
-      const id = decodeURIComponent(location.hash.slice(1));
+      let id = '';
+      try {
+        id = decodeURIComponent(location.hash.slice(1));
+      } catch {
+        return; // hibás %-kódolású horgony: nincs ilyen cél
+      }
       const target = id ? document.getElementById(id) : null;
       if (target?.hidden || target?.closest('[hidden]')) {
         clearFilters();

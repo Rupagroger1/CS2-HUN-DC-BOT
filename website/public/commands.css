@@ -269,7 +269,7 @@ html:not(.js) .cmdtools {
   font: 600 14px/1 var(--display);
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--amber);
+  color: var(--amber-ink);
 }
 
 .cmdchips {
@@ -422,7 +422,7 @@ html:not(.js) .cmdtools {
   font: 600 14px/1 var(--display);
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: var(--amber);
+  color: var(--amber-ink);
 }
 
 /* --- Használat: a Discord beviteli sorának mása --------------------------------------------------------------------- */

@@ -16,5 +16,13 @@ export async function onRequest({ request, next }) {
     url.port = '';
     return Response.redirect(url.toString(), 301);
   }
-  return next();
+  const response = await next();
+  // A _headers fájl a Functions válaszaira (/api/…) nem vonatkozik: ezeket a fejléceket itt tesszük rájuk.
+  if (url.pathname.startsWith('/api/')) {
+    const res = new Response(response.body, response);
+    res.headers.set('X-Content-Type-Options', 'nosniff');
+    res.headers.set('X-Robots-Tag', 'noindex');
+    return res;
+  }
+  return response;
 }

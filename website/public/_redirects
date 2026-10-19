@@ -1,2 +1,4 @@
 # Google Search Console verification file: served at the exact .html URL, without a redirect.
 /googlec605b000efbfd399.html /gsc-verification.txt 200
+# A böngészők és a keresők a /favicon.ico címet is kérik.
+/favicon.ico /img/favicon-64.png 200

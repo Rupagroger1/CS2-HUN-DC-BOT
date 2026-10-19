@@ -14,7 +14,7 @@
     {
       "id": "cs2",
       "title": "CS2",
-      "blurb": "Statisztikák, skinárak és a ládákból gyűjtött skinjeid."
+      "blurb": "Csapatkeresés, PUG-meccsek, statisztikák, skinárak és a ládákból gyűjtött skinjeid."
     },
     {
       "id": "szerver",
@@ -28,7 +28,7 @@
       "summary": "Megmutatja a rangkártyádat: a szintedet, az XP-det és azt, hogy hányadik vagy a szerveren.",
       "details": [
         "A rangkártya egy kép a profilszintedről, egy sávval a következő szintig hátralévő XP-ről és a helyezéseddel. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
-        "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombbal a weboldalon, élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt (a bot egy személyes, 15 percig érvényes linket küld). A témákat és az avatar-díszeket a `/bolt`-ban is megveheted."
+        "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombra a bot egy személyes, 15 percig érvényes linket küld, amellyel a weboldalon élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt. A témákat és az avatárdíszeket a `/bolt`-ban is megveheted."
       ],
       "options": {
         "tag": "Egy másik tag rangkártyáját nézheted meg vele. Ha üresen hagyod, a sajátod jelenik meg."
@@ -45,7 +45,7 @@
       ],
       "notes": [
         "Szintlépéskor kreditet kapsz, minden 5. szintnél nagyobbat.",
-        "A szinted alapján a SZINT rangot is automatikusan megkapod."
+        "A szinted alapján a SZINT-rangot is automatikusan megkapod."
       ]
     },
     "toplista": {
@@ -73,7 +73,7 @@
     },
     "aktivitas": {
       "category": "rang",
-      "summary": "Mennyit beszélgetett és hangozott a közösség? Napi, heti és havi összesítő kártya.",
+      "summary": "Mennyit beszélgetett a közösség írásban és hangban? Napi, heti és havi összesítő kártya.",
       "details": [
         "A kártya az üzenetek számát, a hangszobák csúcslétszámát és a hangban töltött időt mutatja, valamint az időszak legaktívabb tagjait."
       ],
@@ -143,7 +143,7 @@
         }
       ],
       "notes": [
-        "Óránként a szerver egy kredit-keretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
+        "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
       ]
     },
     "kredit-rangsor": {
@@ -170,7 +170,8 @@
       ],
       "options": {
         "tag": "Kinek küldöd a kreditet.",
-        "osszeg": "Az összeg kreditben, pozitív egész szám."
+        "osszeg": "Az összeg kreditben, pozitív egész szám.",
+        "megjegyzes": "Rövid üzenet a címzettnek."
       },
       "examples": [
         {
@@ -179,7 +180,7 @@
         }
       ],
       "notes": [
-        "Egy tag naponta legfeljebb 50 000 kreditet fogadhat el. A számláló éjfélkor (magyar idő szerint) nullázódik; ha a címzett betelt, a bot megmondja, mennyi fér még.",
+        "Egy tag naponta legfeljebb 50 000 kreditet fogadhat el. A számláló éjfélkor (magyar idő szerint) nullázódik; ha a címzett napi kerete betelt, a bot megmondja, mennyi fér még.",
         "Magadnak és botoknak nem küldhetsz kreditet.",
         "A címzett privát üzenetben értesítést kap, ha engedélyezi a közvetlen üzeneteket."
       ]
@@ -239,10 +240,10 @@
     },
     "shop": {
       "category": "kredit",
-      "summary": "Rangkártya-témák, avatar-díszek és ideiglenes boosterek kreditért.",
+      "summary": "Rangkártya-témák, avatárdíszek és ideiglenes boosterek kreditért.",
       "details": [
         "A `/bolt` egy interaktív menü: kategóriát választasz, böngészed a tételeket előnézettel, és egy gombbal megveszed őket.",
-        "A témákat és az avatar-díszeket egyszer kell megvenned, utána bármikor felveheted őket. A boosterek időre szólnak, és a lejáratukig működnek."
+        "A témákat és az avatárdíszeket egyszer kell megvenned, utána bármikor felveheted őket. A boosterek időre szólnak, és a lejáratukig működnek."
       ],
       "examples": [
         {
@@ -353,7 +354,7 @@
           ]
         },
         {
-          "title": "Avatar-díszek",
+          "title": "Avatárdíszek",
           "head": [
             "Dísz",
             "Típus",
@@ -410,7 +411,7 @@
       ],
       "notes": [
         "Egy keretet és egy fényt egyszerre is viselhetsz.",
-        "Az avatar-díszek a rangkártyádon és a többi kártyán is megjelennek."
+        "Az avatárdíszek a rangkártyádon és a többi kártyán is megjelennek."
       ]
     },
     "lada-nyitas": {
@@ -514,7 +515,7 @@
               "A tét visszajár"
             ],
             [
-              "Vesztés vagy túllépés",
+              "Vereség vagy túllépés",
               "A tét elvész"
             ]
           ],
@@ -604,7 +605,7 @@
       "category": "kredit",
       "summary": "Kreditrablás egy rövid széfnyitó minijátékkal. Kockázatos, de megéri.",
       "details": [
-        "Kiválasztasz egy célpontot, a bot pedig megmutat egy gombsorrendet, a széfkódot. Memorizáld, mert hamar eltűnik, majd nyomd vissza ugyanabban a sorrendben. Ha sikerül, a zsákmány a tied; az első rossz gomb vagy az időlimit viszont lebuktat, és büntetést fizetsz."
+        "Kiválasztasz egy célpontot, a bot pedig megmutat egy gombsorrendet, a széfkódot. Jegyezd meg, mert hamar eltűnik, majd nyomd meg a gombokat ugyanabban a sorrendben. Ha sikerül, a zsákmány a tied; az első rossz gomb vagy az idő lejárta viszont lebuktat, és büntetést fizetsz."
       ],
       "options": {
         "cel": "Kit szeretnél kirabolni.",
@@ -645,7 +646,7 @@
               "30 perc"
             ],
             [
-              "A kirabolt védettsége",
+              "A kirabolt tag védettsége",
               "60 perc a rablás után"
             ]
           ],
@@ -655,20 +656,21 @@
       "notes": [
         "A rablás indításához legalább a büntetés összegének meg kell lennie az egyenlegeden.",
         "Botot és magadat nem rabolhatod ki.",
-        "A `/bolt`-ban kapható **Kevlár + Sisak** 90 percre védetté tesz, a **Zeus x27** pedig 45 percre növeli a zsákmány-limitet, és felezi a bukási büntetést."
+        "A `/bolt`-ban kapható **Kevlár + Sisak** 90 percre védetté tesz, a **Zeus x27** pedig 45 percre megemeli a zsákmány felső határát, és felezi a lebukási büntetést."
       ]
     },
     "stat": {
       "category": "cs2",
-      "summary": "Lekéri egy játékos CS2- és FACEIT-statisztikáját. Mentett fióknál azonosító nélkül is.",
+      "summary": "Lekéri egy játékos CS2- és Faceit-statisztikáját. Mentett fióknál azonosító nélkül is.",
       "details": [
-        "A parancs a Steam-fiókból megmutatja a K/D-t, a győzelmi arányt, a killeket, a headshot-arányt, a játszott időt és a VAC- vagy játéktiltásokat. Ha a játékosnak FACEIT-fiókja is van, az ELO-ja, szintje és az utolsó 10 meccse külön kártyán megjelenik."
+        "A parancs a Steam-fiókból megmutatja a K/D-t, a győzelmi arányt, a killeket, a fejlövésarányt (HS%), a játszott időt és a VAC- vagy játéktiltásokat. Ha a játékosnak Faceit-fiókja is van, az ELO-ja, szintje és az utolsó 10 meccse külön kártyán megjelenik."
       ],
       "options": {
         "steam": "Steam64 ID, SteamID2, SteamID3 vagy profillink. Ha üresen hagyod, a mentett fiókodat használja.",
-        "felhasznalo": "Egy másik tag mentett Steam-fiókjának statisztikája.",
+        "felhasznalo": "Egy másik tag mentett Steam-fiókjának statisztikája (csak ha ő engedélyezte a megosztást).",
         "mentes": "Igen: elmenti a megadott Steam-azonosítót, így legközelebb elég a `/stat`.",
-        "torles": "Igen: törli a mentett Steam-összekapcsolásodat (a többi opciót ilyenkor figyelmen kívül hagyja)."
+        "megosztas": "Igen: engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókod statisztikáját. Alapból nem engedélyezett.",
+        "torles": "Igen: törli a mentett Steam-összekötésedet (a többi opciót ilyenkor figyelmen kívül hagyja)."
       },
       "examples": [
         {
@@ -696,7 +698,8 @@
         "Elég a skin nevének egy része is. A bot megkeresi a legjobb találatot, és megmutatja a legalacsonyabb árat, a medián árat és a napi forgalmat euróban."
       ],
       "options": {
-        "skin": "A skin neve vagy annak egy része, például: AK-47 Redline."
+        "skin": "A skin neve vagy annak egy része, például AK-47 Redline.",
+        "kopas": "A kopottság (például Factory New), ha a névben nem szerepel."
       },
       "examples": [
         {
@@ -720,7 +723,9 @@
         "Itt találod azokat a skineket, amelyeket a `/láda-nyitás`-ból megtartottál. A listából kiválasztod a skint, és eladod kreditért."
       ],
       "options": {
-        "oldal": "Hanyadik oldal jelenjen meg (1-től számolva). Oldalanként 25 tárgy látszik."
+        "oldal": "Hányadik oldal jelenjen meg (1-től számolva). Oldalanként 25 tárgy látszik.",
+        "lada": "Csak az ebből a ládából származó skinek jelennek meg.",
+        "rendezes": "A lista sorrendje: legújabb, legdrágább vagy legolcsóbb elöl. Alapból a legújabb van elöl."
       },
       "examples": [
         {
@@ -748,12 +753,13 @@
     },
     "avatar": {
       "category": "szerver",
-      "summary": "Megmutatja egy tag profilképét nagyban.",
+      "summary": "Megmutatja egy tag profilképét, szerveres profilképét vagy profilhátterét nagy méretben.",
       "details": [
         "Hasznos, ha egy avatárt közelebbről szeretnél megnézni."
       ],
       "options": {
-        "felhasznalo": "Kinek az avatárját nézed. Ha üresen hagyod, a sajátodat látod."
+        "felhasznalo": "Kinek az avatárját nézed. Ha üresen hagyod, a sajátodat látod.",
+        "tipus": "Melyik képet mutassa: a profilképet (alapértelmezett), a szerveren beállított profilképet vagy a profilhátteret."
       },
       "examples": [
         {
@@ -768,7 +774,7 @@
     },
     "help": {
       "category": "szerver",
-      "summary": "Ide, erre az oldalra irányít: a parancsok részletes leírásához.",
+      "summary": "Erre az oldalra irányít, ahol minden parancs részletes leírását megtalálod.",
       "details": [
         "A `/help` nem külön súgót mutat, hanem egy gombbal ide vezet, ahol minden parancs használata, példája és szabálya le van írva. Ha megadsz egy parancsot, közvetlenül annak a kártyájára ugrik."
       ],
@@ -806,8 +812,8 @@
       "category": "cs2",
       "summary": "Csapattársat keresel Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez: a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.",
       "details": [
-        "A parancsban ki kell választanod a játékmódot (Premier, Versengő, Szárnysegéd vagy Faceit), és rögtön megnyílik az űrlap: megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A bot kiírja a hirdetést a játékmód csatornájába, és a játékmód rangját, mellé a rangodhoz hasonló rangokat említi.",
-        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. A keresésedet (szerkesztés, meghosszabbítás, lezárás) a hirdetés Kezelés gombján intézheted, a jelentkezők a Kilépek gombbal léphetnek ki. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz; aki hangcsatornában ülve csatlakozik, azt a bot rögtön átrakja hozzád. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapat-szobádba hívja a többieket, ha már abban ülsz)."
+        "A parancsban ki kell választanod a játékmódot (Premier, Versengő, Szárnysegéd vagy Faceit), és rögtön megnyílik az űrlap: megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A bot kiírja a hirdetést a játékmód csatornájába, és megemlíti a játékmód rangját, valamint a tiédhez hasonló rangokat.",
+        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. A keresésedet (szerkesztés, meghosszabbítás, lezárás) a hirdetés Kezelés gombján intézheted, a jelentkezők a Kilépek gombbal léphetnek ki. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz; aki hangcsatornában ülve csatlakozik, azt a bot rögtön átrakja hozzád. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapatszobádba hívja a többieket, ha már abban ülsz)."
       ],
       "options": {
         "mod": "A játékmód, amelyikhez csapattársat keresel (kötelező). Kiválasztás után rögtön megnyílik az űrlap."
@@ -833,8 +839,8 @@
       "category": "cs2",
       "summary": "10 fős meccs (PUG): a bot két kiegyensúlyozott csapatot rak össze, a kapitányok felváltva tiltanak a pályákból, és mindkét csapat saját hangszobát kap.",
       "details": [
-        "A parancs kitesz egy lobby-kártyát a csatornába. A többiek a Csatlakozom gombbal állnak be, a Kilépek gombbal léphetnek ki. Ha összejön a 10 fő, a bot két 5 fős csapatot rak össze úgy, hogy az erejük a lehető legközelebb legyen egymáshoz.",
-        "Az erőt a bot a Faceit ELO-dból számolja, ha a `/stat` paranccsal összekötötted a Steam-fiókodat. Ha nem, a rangválasztóban beállított rangodból becsül (Faceit-szint, Premier-sáv, Versengő, majd Szárnysegéd rang), rang nélkül pedig alapértékkel számol. Beálláskor privátban megírja, mivel számol.",
+        "A parancs kitesz egy lobbykártyát a csatornába. A többiek a Csatlakozom gombbal állnak be, a Kilépek gombbal léphetnek ki. Ha összejön a 10 fő, a bot két 5 fős csapatot rak össze úgy, hogy az erejük a lehető legközelebb legyen egymáshoz.",
+        "Az erőt a bot a Faceit ELO-dból számolja, ha a `/stat` paranccsal összekötötted a Steam-fiókodat. Ha nem, a rangválasztóban beállított rangodból becsül (Faceit-szint, Premier-sáv, Versengő-rang, majd Szárnysegéd-rang), rang nélkül pedig alapértékkel számol. Beálláskor privátban megírja, mivel számol.",
         "Mindkét csapat kapitánya a csapat legerősebb játékosa. A kapitányok a kártya gombjaival felváltva tiltanak a pályákból, amíg egy marad: az lesz a meccs pályája. Az erősebb csapat kezd, így a döntő, utolsó tiltás a gyengébbé.",
         "A csapatok saját, privát hangszobát kapnak (csak a csapat tagjai léphetnek be), és a bot átrakja oda a hangban ülő játékosokat. A meccs után a kapitányok vagy a szervező a Meccs vége gombbal zárják le, ekkor a bot törli a hangszobákat."
       ],
@@ -849,7 +855,7 @@
         "A lobby 60 perc után lejár, ha addig nem telik meg (minden új beállás újraindítja az időt).",
         "Egy tiltásra 40 másodperce van a kapitánynak, utána a bot tilt helyette véletlenszerűen.",
         "Ha a csapatok hangszobái 15 percig üresek, vagy 4 óra eltelt, a meccs magától lezárul.",
-        "A lobbyt a szervező vagy egy adminisztrátor a Lezárás gombbal bármikor lezárhatja."
+        "A lobbyt a szervező vagy egy admin a Lezárás gombbal bármikor lezárhatja."
       ]
     }
   },
