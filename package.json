@@ -1,16 +1,14 @@
 {
   "name": "cs2-hun-dc-bot",
   "version": "1.0.0",
-  "description": "",
+  "description": "A CS2 HUN Discord-szerver botja: szintrendszer, kredit és játékok, csapatkereső, PUG, naplózás és védelem.",
+  "private": true,
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "pm2:start": "npx pm2 start ecosystem.config.js",
-    "pm2:restart": "npx pm2 restart cs2-hun-dc-bot",
-    "pm2:logs": "npx pm2 logs cs2-hun-dc-bot"
+    "test": "node scripts/economy-test/run-all.js && node scripts/pug-test/pug.js && node scripts/lfg-test/run-all.js && node scripts/boot-test/boot.js",
+    "test:osszevetes": "node scripts/boot-test/compare.js"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
   "type": "commonjs",
   "overrides": {
@@ -25,11 +23,9 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "@napi-rs/canvas": "^0.1.100",
-    "cheerio": "^1.2.0",
     "discord.js": "^14.26.4",
     "dotenv": "^16.6.1",
     "mysql2": "^3.22.6",
-    "node-fetch": "^3.3.2",
     "sql.js": "^1.14.1"
   }
 }

@@ -21,11 +21,6 @@ const GLOBAL_RESET_SANITY_GRACE_SECONDS = Number.isFinite(Number.parseInt(proces
   : 600;
 const VOICE_XP_BATCH_SIZE = 75;
 
-// Chat- vagy hangszint az adott XP-ből (a görbe a progression.js-ben).
-function computeLevelFromXP(totalXp) {
-  return computeLevel(totalXp);
-}
-
 // Single round trip instead of an INSERT..DO NOTHING followed by a separate backfill UPDATE.
 // On a genuinely new row this inserts the snapshot columns already at 0 (matching text_xp/
 // voice_xp's own DEFAULT 0, exactly what the old two-query path used to backfill them to). On
@@ -232,26 +227,6 @@ async function recordMessageActivity(guildId, userId, channelId, timestampMs) {
   );
 }
 
-async function recordVoiceActivity(guildId, userId, seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) {
-    return;
-  }
-
-  const db = await initDatabase();
-  await ensureUserRow(db, guildId, userId);
-
-  await db.run(
-    `
-      UPDATE user_stats
-      SET voice_seconds = voice_seconds + ?
-      WHERE guild_id = ? AND user_id = ?
-    `,
-    Math.round(seconds),
-    guildId,
-    userId,
-  );
-}
-
 async function applyVoiceExperienceBatch(guildId, awards) {
   const normalizedAwards = new Map();
   for (const award of awards ?? []) {
@@ -413,57 +388,6 @@ async function getMostActiveTextChannel(guildId, userId) {
   return row ?? null;
 }
 
-async function setUserLevel(guildId, userId, level, type) {
-  if (!Object.values(XP_TYPES).includes(type)) {
-    throw new Error(`Unsupported XP type: ${type}`);
-  }
-
-  const db = await initDatabase();
-  await ensureUserRow(db, guildId, userId);
-  const columnLevel = type === XP_TYPES.TEXT ? 'text_level' : 'voice_level';
-
-  await db.run(
-    `
-      UPDATE user_stats
-      SET ${columnLevel} = ?
-      WHERE guild_id = ? AND user_id = ?
-    `,
-    level,
-    guildId,
-    userId,
-  );
-}
-
-async function getTopUsers(guildId, type, limit = 10, offset = 0) {
-  if (!Object.values(XP_TYPES).includes(type)) {
-    throw new Error(`Unsupported XP type: ${type}`);
-  }
-
-  const db = await initDatabase();
-  const columnXp = type === XP_TYPES.TEXT ? 'text_xp' : 'voice_xp';
-  const columnLevel = type === XP_TYPES.TEXT ? 'text_level' : 'voice_level';
-  const extraColumns = type === XP_TYPES.TEXT
-    ? 'total_messages AS totalMessages'
-    : 'voice_seconds AS voiceSeconds';
-
-  return db.all(
-    `
-      SELECT user_id as userId,
-             ${columnXp} as xp,
-             ${columnLevel} as level,
-             ${extraColumns}
-      FROM user_stats
-      WHERE guild_id = ?
-      ORDER BY ${columnXp} DESC
-      LIMIT ?
-      OFFSET ?
-    `,
-    guildId,
-    limit,
-    offset,
-  );
-}
-
 async function getProfileTopUsers(guildId, limit = 10, offset = 0) {
   const db = await initDatabase();
   return db.all(
@@ -519,41 +443,6 @@ async function getProfileLevel(guildId, userId) {
   return Math.max(0, Number(row?.profileLevel ?? 0) || 0);
 }
 
-async function getUserRankPosition(guildId, userId, type) {
-  if (!Object.values(XP_TYPES).includes(type)) {
-    throw new Error(`Unsupported XP type: ${type}`);
-  }
-
-  const db = await initDatabase();
-  await ensureUserRow(db, guildId, userId);
-
-  const columnXp = type === XP_TYPES.TEXT ? 'text_xp' : 'voice_xp';
-  const current = await db.get(
-    `
-      SELECT ${columnXp} as xp
-      FROM user_stats
-      WHERE guild_id = ? AND user_id = ?
-    `,
-    guildId,
-    userId,
-  );
-
-  const currentXp = current?.xp ?? 0;
-
-  const row = await db.get(
-    `
-      SELECT COUNT(*) + 1 AS rank_position
-      FROM user_stats
-      WHERE guild_id = ?
-        AND ${columnXp} > ?
-    `,
-    guildId,
-    currentXp,
-  );
-
-  return row?.rank_position ?? 1;
-}
-
 async function getCombinedRankPosition(guildId, userId) {
   const db = await initDatabase();
   await ensureUserRow(db, guildId, userId);
@@ -590,10 +479,6 @@ async function getCombinedRankPosition(guildId, userId) {
   );
 
   return row?.rank_position ?? 1;
-}
-
-async function getProfileRankPosition(guildId, userId) {
-  return getCombinedRankPosition(guildId, userId);
 }
 
 async function recalculateProfileProgress(guildId, userId) {
@@ -782,128 +667,6 @@ async function resetUserProgress(guildId, userId) {
   return getUserStats(guildId, userId);
 }
 
-async function resetAllExperience(guildId) {
-  const db = await initDatabase();
-
-  const userStatsResult = await db.run(
-    `
-      UPDATE user_stats
-      SET text_xp = 0,
-          voice_xp = 0,
-          profile_xp = 0,
-          text_level = 0,
-          voice_level = 0,
-          profile_level = 0,
-          profile_level_notified = 0,
-          total_messages = 0,
-          voice_seconds = 0,
-          last_message_at = NULL,
-          credit_last_text_snapshot = 0,
-          credit_last_voice_snapshot = 0,
-          credit_last_payout_at = NULL
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  const channelStatsResult = await db.run(
-    `
-      DELETE FROM user_channel_stats
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  return {
-    usersReset: userStatsResult?.changes ?? 0,
-    channelStatsCleared: channelStatsResult?.changes ?? 0,
-  };
-}
-
-async function resetAllProgress(guildId) {
-  const db = await initDatabase();
-  const now = Date.now();
-  const userStatsResult = await db.run(
-    `
-      UPDATE user_stats
-      SET text_xp = 0,
-          voice_xp = 0,
-          profile_xp = 0,
-          text_level = 0,
-          voice_level = 0,
-          profile_level = 0,
-          profile_level_notified = 0,
-          total_messages = 0,
-          voice_seconds = 0,
-          last_message_at = NULL,
-          credit_balance = 0,
-          credit_lifetime_earned = 0,
-          credit_last_text_snapshot = 0,
-          credit_last_voice_snapshot = 0,
-          credit_last_payout_at = NULL
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  const channelStatsResult = await db.run(
-    `
-      DELETE FROM user_channel_stats
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  const inventoryResult = await db.run(
-    `
-      DELETE FROM user_inventory
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  const casinoBetsResult = await db.run(
-    `
-      DELETE FROM casino_bets
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  const robberyStateResult = await db.run(
-    `
-      DELETE FROM credit_robbery_state
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  const payoutRunsResult = await db.run(
-    `
-      DELETE FROM credit_payout_runs
-      WHERE guild_id = ?
-    `,
-    guildId,
-  );
-
-  await setJsonState(GLOBAL_PROGRESS_RESET_STATE_KEY, {
-    guildId,
-    resetAt: now,
-    resetAtIso: new Date(now).toISOString(),
-    version: 1,
-  });
-
-  return {
-    resetAt: now,
-    usersReset: userStatsResult?.changes ?? 0,
-    channelStatsCleared: channelStatsResult?.changes ?? 0,
-    inventoryCleared: inventoryResult?.changes ?? 0,
-    casinoBetsCleared: casinoBetsResult?.changes ?? 0,
-    robberyStateCleared: robberyStateResult?.changes ?? 0,
-    payoutRunsCleared: payoutRunsResult?.changes ?? 0,
-  };
-}
-
 async function getGlobalProgressResetState() {
   return getJsonState(GLOBAL_PROGRESS_RESET_STATE_KEY);
 }
@@ -1011,11 +774,7 @@ module.exports = {
   applyVoiceExperienceBatch,
   getAllProfileProgress,
   getProfileLevel,
-  computeLevelFromXP,
   getProfileTopUsers,
-  getProfileRankPosition,
-  getTopUsers,
-  getUserRankPosition,
   getCombinedRankPosition,
   getUserStats,
   claimProfileLevelNotification,
@@ -1024,11 +783,7 @@ module.exports = {
   resetExperience,
   resetUserProgress,
   recordMessageActivity,
-  recordVoiceActivity,
-  setUserLevel,
   tryClaimTextXpCooldown,
-  resetAllExperience,
-  resetAllProgress,
   getGlobalProgressResetState,
   sanitizeVoiceProgressSinceGlobalReset,
 };

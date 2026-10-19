@@ -24,20 +24,6 @@ const WARN_POLICY = [
   { minimumWarns: 9, warnExpiresAfterMs: 6 * MONTH_MS, actionType: 'ban' },
 ];
 
-const ACTION_LABELS = {
-  warn: 'Warn kiadva',
-  warn_clear: 'Warn törölve',
-  timeout: 'Timeout beállítva',
-  timeout_remove: 'Timeout feloldva',
-  kick: 'Tag kirúgva',
-  ban: 'Tag kitiltva',
-  unban: 'Kitiltás feloldva',
-  note: 'Admin jegyzet',
-  nickname: 'Nicknév módosítva',
-  role_add: 'Szerep hozzáadva',
-  role_remove: 'Szerep elvéve',
-};
-
 // Serializes concurrent warn-creation calls per guild:user so two near-simultaneous warns
 // (two moderators, or a double-click) can't both read the same pre-insert warn count and
 // both get tagged with the same escalation tier - the second warn would then apply a weaker
@@ -125,10 +111,6 @@ function getWarnPolicyForCount(warnCount) {
     }
   }
   return match;
-}
-
-function getActionLabel(actionType) {
-  return ACTION_LABELS[actionType] ?? actionType;
 }
 
 function formatDurationHuman(durationMs) {
@@ -695,7 +677,6 @@ module.exports = {
   describeWarnPolicy,
   expireModerationCases,
   formatDurationHuman,
-  getActionLabel,
   getActiveTimeoutCase,
   getActiveWarns,
   getMemberModerationOverview,

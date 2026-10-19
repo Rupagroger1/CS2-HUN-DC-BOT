@@ -32,10 +32,6 @@ const TOTAL_WEIGHT = SYMBOLS.reduce((sum, symbol) => sum + symbol.weight, 0);
 const BIG_WIN_MULTIPLE = 4;
 const JACKPOT_MULTIPLE = 10;
 
-function getSymbol(key) {
-  return SYMBOLS.find((symbol) => symbol.key === key) ?? SYMBOLS[0];
-}
-
 function pickSymbol() {
   let roll = crypto.randomInt(TOTAL_WEIGHT);
   for (const symbol of SYMBOLS) {
@@ -120,7 +116,6 @@ module.exports = {
   COLUMNS,
   BIG_WIN_MULTIPLE,
   JACKPOT_MULTIPLE,
-  getSymbol,
   rollGrid,
   evaluateGrid,
   spin,

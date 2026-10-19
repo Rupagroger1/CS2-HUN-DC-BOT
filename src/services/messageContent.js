@@ -40,8 +40,6 @@ const BARE_URL_RE = new RegExp(
 );
 
 // A link végén a Markdown-lezárók és az írásjelek nem a cím részei (**https://pelda.ru**, ||pelda.ru||, `pelda.ru`).
-const TRAILING_NOISE_RE = /[\s)\]}>.,;:!?'"*_~|`\\]+$/u;
-
 const NOISE_CHARS = new Set(')]}>.,;:!?\'"*_~|`\\');
 function cleanTrailing(raw) {
   const value = String(raw ?? '');

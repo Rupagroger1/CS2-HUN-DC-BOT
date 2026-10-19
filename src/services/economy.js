@@ -310,66 +310,6 @@ async function listInventory({
   };
 }
 
-async function listInventoryForSale({
-  guildId,
-  userId,
-  limit = 25,
-  crateId = null,
-  minValue = null,
-  maxValue = null,
-}) {
-  const db = await initDatabase();
-  await ensureUserRow(db, guildId, userId);
-
-  const clauses = ['guild_id = ?', 'user_id = ?', 'sold_at IS NULL'];
-  const params = [guildId, userId];
-
-  if (typeof crateId === 'string' && crateId.trim().length > 0) {
-    clauses.push('crate_id = ?');
-    params.push(crateId.trim());
-  }
-  if (Number.isFinite(minValue)) {
-    clauses.push('sell_value >= ?');
-    params.push(Math.max(0, Math.floor(minValue)));
-  }
-  if (Number.isFinite(maxValue)) {
-    clauses.push('sell_value <= ?');
-    params.push(Math.max(0, Math.floor(maxValue)));
-  }
-
-  const where = clauses.join(' AND ');
-
-  const totals = await db.get(
-    `
-      SELECT COUNT(*) AS totalCount, COALESCE(SUM(sell_value), 0) AS totalValue
-      FROM user_inventory
-      WHERE ${where}
-    `,
-    ...params,
-  );
-
-  const rows = await db.all(
-    `
-      SELECT id, crate_id as crateId, item_name as name, rarity, sell_value as sellValue, created_at as createdAt
-      FROM user_inventory
-      WHERE ${where}
-      ORDER BY sell_value DESC, id DESC
-      LIMIT ?
-    `,
-    ...params,
-    limit,
-  );
-
-  const balance = await getBalance(db, guildId, userId);
-
-  return {
-    items: rows ?? [],
-    balance,
-    totalCount: totals?.totalCount ?? 0,
-    totalValue: totals?.totalValue ?? 0,
-  };
-}
-
 async function sellItem({ guildId, userId, itemId }) {
   const db = await initDatabase();
   let item;
@@ -705,25 +645,6 @@ async function getCreditTopUsers(guildId, limit = 10, offset = 0) {
   );
 }
 
-async function getCreditRankPosition(guildId, userId) {
-  const db = await initDatabase();
-  await ensureUserRow(db, guildId, userId);
-  const currentBalance = await getBalance(db, guildId, userId);
-
-  const row = await db.get(
-    `
-      SELECT COUNT(*) + 1 AS rank_position
-      FROM user_stats
-      WHERE guild_id = ?
-        AND credit_balance > ?
-    `,
-    guildId,
-    currentBalance,
-  );
-
-  return row?.rank_position ?? 1;
-}
-
 async function addCredits(guildId, userId, amount) {
   const value = Math.max(0, Math.floor(amount));
   const db = await initDatabase();
@@ -935,7 +856,6 @@ async function sellItemsBatch({ guildId, userId, itemIds }) {
 module.exports = {
   openCrate,
   listInventory,
-  listInventoryForSale,
   sellItem,
   sellItemsBatch,
   sellAllItems,
@@ -943,7 +863,6 @@ module.exports = {
   playBlackjack,
   getCreditBalance,
   getCreditTopUsers,
-  getCreditRankPosition,
   addCredits,
   removeCredits,
   setCredits,

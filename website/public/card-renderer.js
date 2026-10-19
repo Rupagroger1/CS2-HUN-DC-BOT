@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/leaderboardCard.js) a böngészőben. Forrás-ujjlenyomat: 5927ea9c42fb
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/leaderboardCard.js) a böngészőben. Forrás-ujjlenyomat: 3d19fe0556bd
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -46,21 +46,9 @@ const SCANLINE_CONFIG = {
   color: 'rgba(255, 255, 255, 0.2)',
 };
 
-const AVATAR_CENTER_X = CARD_PADDING + AVATAR_SIZE / 2;
 const AVATAR_VERTICAL_SHIFT = 104;
-const AVATAR_CENTER_Y = CARD_PADDING + AVATAR_SIZE / 2 + AVATAR_VERTICAL_SHIFT;
 const CARD_BOTTOM_MARGIN = 25;
 const CARD_BLOCK_SIZE = CARD_PADDING + AVATAR_SIZE + CARD_BOTTOM_MARGIN + AVATAR_VERTICAL_SHIFT;
-const STATS_PANEL_X = AVATAR_CENTER_X + AVATAR_SIZE / 2 + 28 + 50;
-const SECTION_VERTICAL_SHIFT = 10;
-const TEXT_ROW_OFFSET = -6;
-const TEXT_SECTION_Y = AVATAR_CENTER_Y - 40 + SECTION_VERTICAL_SHIFT + TEXT_ROW_OFFSET;
-const VOICE_SECTION_Y = AVATAR_CENTER_Y + 40 + SECTION_VERTICAL_SHIFT;
-const NAME_TOP_MARGIN = 20;
-const USERNAME_Y = CARD_PADDING + 63;
-const TOP_TRIM = Math.max(0, USERNAME_Y - NAME_TOP_MARGIN);
-const EXTRA_STATS_CHIP_MAX_SPAN = 320;
-const EXTRA_STATS_ADDITIONAL_OFFSET = 4;
 const PRIMARY_FONT_STACK = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const HEADING_FONT_STACK = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
 
@@ -1522,9 +1510,9 @@ DYNAMIC_BACKGROUND_THEMES[0] = {
   },
 };
 
-// A megvásárolható kártyatémák a lenti kollapszus ELŐTT itt mentődnek el pillanatképként -
-// a kollapszus (DYNAMIC_BACKGROUND_THEMES.length = 0 stb.) szándékosan érintetlen marad
-// (lásd JELENTES.md), ez a regisztry csak megkerüli, nem törli/állítja vissza azt.
+// A megvásárolható kártyatémák a lenti kollapszus ELŐTT itt mentődnek el pillanatképként. A kollapszus
+// (DYNAMIC_BACKGROUND_THEMES.length = 0 stb.) a régi, szint szerint váltakozó háttereket kapcsolja ki: alapból mindenki
+// a modern témát kapja, a többi téma csak a boltban megvéve jelenik meg. Ez a regisztry csak megkerüli, nem állítja vissza.
 const PURCHASABLE_THEME_REGISTRY = new Map(
   [...DYNAMIC_BACKGROUND_THEMES, ...BACKGROUND_THEMES].map((theme) => [theme.id, theme]),
 );
@@ -2076,36 +2064,6 @@ function finalizeCardCanvas(canvas) {
   paintCardStroke(ctx, canvas.width, canvas.height, CARD_RADIUS);
 }
 
-function renderSectionDivider(ctx) {
-  const dividerX = STATS_PANEL_X - 20;
-  const dividerWidth = CARD_INLINE_SIZE - dividerX - CARD_PADDING - 20;
-  const dividerY = (TEXT_SECTION_Y + VOICE_SECTION_Y) / 2;
-
-  ctx.save();
-  const dividerGradient = ctx.createLinearGradient(dividerX, dividerY, dividerX + dividerWidth, dividerY);
-  dividerGradient.addColorStop(0, 'rgba(86, 227, 255, 0.5)');
-  dividerGradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.3)');
-  dividerGradient.addColorStop(1, 'rgba(255, 145, 198, 0.5)');
-  ctx.strokeStyle = dividerGradient;
-  ctx.lineWidth = 2;
-  ctx.setLineDash([18, 14]);
-  ctx.lineDashOffset = -6;
-  ctx.beginPath();
-  ctx.moveTo(dividerX, dividerY);
-  ctx.lineTo(dividerX + dividerWidth, dividerY);
-  ctx.stroke();
-
-  ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-  ctx.beginPath();
-  ctx.arc(dividerX, dividerY, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(dividerX + dividerWidth, dividerY, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
 function paintBackgroundOverlays(ctx, config = DEFAULT_BACKGROUND_THEME.overlay) {
   if (!ctx) {
     return;
@@ -2427,29 +2385,6 @@ function formatTotalXpLabel(total, nextTotal) {
 
 
 
-
-function drawSparkle(ctx, x, y, size = 6, color = 'rgba(255, 255, 255, 0.8)') {
-  if (!ctx) {
-    return;
-  }
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1, size * 0.12);
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 1.2;
-  ctx.beginPath();
-  ctx.moveTo(x - size, y);
-  ctx.lineTo(x + size, y);
-  ctx.moveTo(x, y - size);
-  ctx.lineTo(x, y + size);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, y, size * 0.35, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.restore();
-}
 
 function drawHoloGrid(ctx, config = HOLO_GRID_CONFIG) {
   if (!ctx) {
@@ -3183,7 +3118,6 @@ module.exports = {
   renderAvatarDecoPreviewBuffer,
   renderAvatarDecoCombinedPreviewBuffer,
   drawAvatarDecorations,
-  DEFAULT_THEME_ID: DEFAULT_BACKGROUND_THEME.id,
 };
 
 
@@ -3738,37 +3672,6 @@ const NUMBER_FORMAT = new Intl.NumberFormat('hu-HU', { useGrouping: 'always' });
 function formatNumber(value) {
   if (!Number.isFinite(value)) return '0';
   return NUMBER_FORMAT.format(value);
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function lerp(start, end, t) {
-  return start + ((end - start) * t);
-}
-
-function hslaColor(h, s, l, a = 1) {
-  return `hsla(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}% / ${a})`;
-}
-
-function getPageBadgeStyle(page) {
-  const t = clamp((page - 1) / 8, 0, 1);
-  const startHue = lerp(220, 242, t);
-  const endHue = lerp(206, 266, t);
-  const topColor = hslaColor(startHue, lerp(86, 82, t), lerp(62, 56, t), 0.98);
-  const bottomColor = hslaColor(endHue, lerp(90, 84, t), lerp(67, 60, t), 0.94);
-  const stroke = hslaColor(lerp(206, 236, t), lerp(96, 86, t), lerp(88, 76, t), 0.2);
-  const shadowColor = hslaColor(lerp(208, 258, t), lerp(92, 84, t), lerp(62, 56, t), lerp(0.38, 0.28, t));
-  const textColor = t < 0.08 ? '#f8fdff' : '#eef4ff';
-
-  return {
-    colors: [topColor, bottomColor],
-    stroke,
-    shadowColor,
-    textColor,
-    shadowBlur: t < 0.08 ? 24 : 20,
-  };
 }
 
 function normalizeDisplayName(value) {
@@ -4500,10 +4403,6 @@ module.exports = {
   drawCirclePath,
   drawGlowText,
   formatNumber,
-  clamp,
-  lerp,
-  hslaColor,
-  getPageBadgeStyle,
   normalizeDisplayName,
   sanitizeDisplayCandidate,
   pickDisplayName,
@@ -4575,7 +4474,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "5927ea9c42fb",
+    version: "3d19fe0556bd",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,
