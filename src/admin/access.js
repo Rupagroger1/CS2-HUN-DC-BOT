@@ -37,6 +37,8 @@ const LEVELS = Object.freeze({
   'teszt cs2-frissites': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt heti-xp': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt esport': STAFF_LEVELS.PROBAIDOS_ADMIN,
+  // Az egész szervernek szóló bejelentés.
+  'bejelentes-6000': STAFF_LEVELS.FOADMIN,
 });
 
 function requiredLevel(key) {

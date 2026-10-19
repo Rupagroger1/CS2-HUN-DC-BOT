@@ -3547,7 +3547,7 @@ const cs2NewsService = new Cs2NewsService(client, {
 });
 client.cs2NewsService = cs2NewsService;
 const esportsNewsService = new EsportsNewsService(client, {
-  enabled: (process.env.ESPORTS_NEWS_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
+  enabled: (process.env.ESPORTS_NEWS_ENABLED ?? 'false').trim().toLowerCase() === 'true',
   channelId: process.env.ESPORTS_NEWS_CHANNEL_ID ?? null,
   pollIntervalMs: Number.parseInt(process.env.ESPORTS_NEWS_POLL_INTERVAL_MS ?? '600000', 10),
   includeInterviews: (process.env.ESPORTS_NEWS_INCLUDE_INTERVIEWS ?? 'false').trim().toLowerCase() === 'true',

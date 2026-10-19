@@ -92,6 +92,10 @@ class EsportsNewsService {
     if (!this.enabled || !this.channelId) {
       return;
     }
+    const channel = await this.ensureChannel();
+    if (!channel) {
+      return;
+    }
     await this.loadState();
     await this.cleanupLegacyPosts().catch((error) => {
       console.warn(`EsportsNewsService: a régi posztok frissítése sikertelen: ${error.message}`);
@@ -421,7 +425,6 @@ class EsportsNewsService {
       if (selected.length > 0) {
         const channel = await this.ensureChannel();
         if (!channel) {
-          console.warn(`EsportsNewsService: nem található az e-sport csatorna (${this.channelId}).`);
           return;
         }
         for (const { item, classification } of selected) {

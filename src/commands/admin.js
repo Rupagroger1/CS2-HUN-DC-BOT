@@ -14,6 +14,7 @@ const channelTools = require('../admin/channelTools');
 const progressTools = require('../admin/progressTools');
 const giveawayTools = require('../admin/giveawayTools');
 const previewTools = require('../admin/previewTools');
+const announcementTools = require('../admin/announcementTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó moderátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -25,11 +26,13 @@ const HANDLERS = {
   ...progressTools.handlers,
   ...giveawayTools.handlers,
   ...previewTools.handlers,
+  ...announcementTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
 const LONG_TIMEOUTS = {
   ...previewTools.timeouts,
+  ...announcementTools.timeouts,
   torles: 2 * 60 * 1000,
   'csatorna zarolas': 60 * 1000,
   'csatorna feloldas': 60 * 1000,
@@ -240,6 +243,14 @@ const data = new SlashCommandBuilder()
       .setMinValue(0)
       .setMaxValue(100_000_000))
     .addStringOption(reasonOption(false, 'Miért? (a naplóba kerül)')))
+  .addSubcommand((sub) => sub
+    .setName('bejelentes-6000')
+    .setNameLocalization('hu', 'bejelentés-6000')
+    .setDescription('A 6.000 tagos bejelentés: előnézet, vagy kiküldés a megadott csatornába (megerősítés után).')
+    .addChannelOption(textChannelOption('Ide küldi ki, megerősítés után. Ha üresen hagyod, csak te látod (előnézet).'))
+    .addBooleanOption((option) => option
+      .setName('ping')
+      .setDescription('@everyone értesítés a kártya fölött (alapból nincs).')))
   // --- XP ---
   .addSubcommandGroup((group) => group
     .setName('xp')
@@ -430,6 +441,7 @@ async function handleComponent(interaction) {
   try {
     if (kind === 'ws' || kind === 'wsx') await warnBoard.handleComponent(interaction);
     else if (kind === 'cf') await progressTools.handleConfirmation(interaction);
+    else if (kind === 'ann') await announcementTools.handleConfirmation(interaction);
     else await memberPanel.handleComponent(interaction);
   } catch (error) {
     if (isIgnorable(error)) return;

@@ -102,6 +102,7 @@ const ADMIN_SUBCOMMAND_TITLES = {
   'xp elvetel': '➖ XP elvéve',
   'xp nullazas': '🔄 XP nullázva',
   'felfuggesztes-felold': '🔓 Felfüggesztés feloldva',
+  'bejelentes-6000': '📣 6.000 tagos bejelentés kiküldve',
 };
 
 const XP_TYPE_LABELS = { text: 'chat', voice: 'hang', all: 'minden' };
@@ -624,6 +625,19 @@ function adminCard(entry, context) {
   }
   if (subcommand === 'felfuggesztes-felold') {
     return { color: COLORS.lifted, title, subject, details: [line('Moderátor', moderator)] };
+  }
+  if (subcommand === 'bejelentes-6000') {
+    return {
+      color: COLORS.general,
+      title,
+      subject,
+      details: [
+        line('Moderátor', moderator),
+        line('Csatorna', channelLabel(meta.channelId)),
+        line('Üzenet', meta.messageUrl ? `[ugrás](${meta.messageUrl})` : null),
+        line('Ping', meta.ping ? '@everyone' : 'nincs'),
+      ],
+    };
   }
   return {
     color: COLORS.general,
