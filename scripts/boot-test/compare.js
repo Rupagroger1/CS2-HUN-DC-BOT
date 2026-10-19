@@ -67,7 +67,8 @@ function main() {
     git('worktree', 'add', '--detach', worktree, baseSha);
   }
   const link = path.join(worktree, 'node_modules');
-  if (!fs.existsSync(link)) fs.symlinkSync(path.join(REPO, 'node_modules'), link, 'dir');
+  // Windowson a sima mappa-link rendszergazdai jogot kér, a csatolás (junction) nem.
+  if (!fs.existsSync(link)) fs.symlinkSync(path.join(REPO, 'node_modules'), link, process.platform === 'win32' ? 'junction' : 'dir');
 
   let problems = [];
   try {
@@ -82,6 +83,8 @@ function main() {
       problems = compare(base, head, 'alap', 'most');
     }
   } finally {
+    // Előbb csak a linket bontjuk le, hogy a munkapéldány törlése véletlenül se nyúljon át a valódi node_modules-ba.
+    try { fs.unlinkSync(link); } catch { /* nincs link, vagy már lebontva */ }
     try { git('worktree', 'remove', '--force', worktree); } catch { /* a munkapéldány eltávolítása nem kritikus */ }
   }
 

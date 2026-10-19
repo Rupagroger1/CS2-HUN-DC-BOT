@@ -130,11 +130,28 @@ function currentMysqlLoadSnapshot() {
   };
 }
 
-// Rövid adatbázis-kiesés (pl. a tárhely MySQL-szerverének újraindulása) ne töltse tele a konzolt: a kapcsolati
-// hibákat itt összesítjük. Csak ha a kiesés DB_OUTAGE_WARN_AFTER_MS-nál tovább tart, írunk egy figyelmeztetést,
-// és akkor a helyreállásról is egy sort. A szolgáltatások ilyen hibánál nem írnak (isDatabaseUnavailableError).
+// Rövid adatbázis-kiesés (pl. a tárhely MySQL-szerverének újraindulása) ne töltse tele a konzolt: a hibákat itt
+// összesítjük. Csak ha a kiesés DB_OUTAGE_WARN_AFTER_MS-nál tovább tart, írunk egy figyelmeztetést, és akkor a
+// helyreállásról is egy sort. A szolgáltatások ilyen hibánál nem írnak (isDatabaseUnavailableError).
+//
+// Kétféle kiesés van:
+// - elérhetetlen: a szerver nem fogad kapcsolatot (DATABASE_UNAVAILABLE_CODES);
+// - akadozik: a kapcsolat él, de a lekérdezések nem kapnak időben választ, vagy betelt a szerver tárhelye
+//   (DATABASE_DEGRADED_CODES). Ilyenkor az olvasások néha még sikerülnek, ezért egy sikeres lekérdezés még nem jelenti
+//   a helyreállást: csak ha DB_DEGRADED_QUIET_MS ideig nem jött újabb ilyen hiba.
+// A betelt tárhely (2026-10-19-én így állt le minden írás) azonnal, külön üzenettel jelez, mert azt csak a
+// tárhelyszolgáltató tudja megoldani.
 const DB_OUTAGE_WARN_AFTER_MS = 3 * 60 * 1000;
 const DB_OUTAGE_REWARN_MS = 30 * 60 * 1000;
+const DB_DEGRADED_QUIET_MS = 2 * 60 * 1000;
+const DATABASE_STORAGE_FULL_CODES = new Set(['ER_RECORD_FILE_FULL', 'ER_DISK_FULL']);
+const DATABASE_STORAGE_FULL_ERRNOS = new Set([1114, 1021]);
+const DATABASE_DEGRADED_CODES = new Set([
+  'PROTOCOL_SEQUENCE_TIMEOUT', // mysql2: „Query inactivity timeout”, a lekérdezés nem kapott időben választ
+  'MYSQL_QUEUE_TIMEOUT', // a műveletek túl sokáig vártak szabad kapcsolatra (a lassú szerver miatt torlódnak)
+  'MYSQL_QUEUE_FULL',
+  ...DATABASE_STORAGE_FULL_CODES,
+]);
 const DATABASE_UNAVAILABLE_CODES = new Set([
   'ECONNREFUSED',
   'ECONNRESET',
@@ -155,19 +172,56 @@ const databaseOutage = {
   failures: 0,
   lastError: null,
   warnedAt: 0,
+  lastFailureAt: 0,
+  degraded: false,
+  storageFull: false,
 };
 
+function errorCode(error) {
+  return String(error?.code ?? '').trim().toUpperCase();
+}
+
+function isDatabaseStorageFullError(error) {
+  return DATABASE_STORAGE_FULL_CODES.has(errorCode(error)) || DATABASE_STORAGE_FULL_ERRNOS.has(Number(error?.errno));
+}
+
+function isDatabaseDegradedError(error) {
+  return DATABASE_DEGRADED_CODES.has(errorCode(error)) || isDatabaseStorageFullError(error);
+}
+
+// Igaz, ha a hiba az adatbázis kieséséből vagy akadozásából jön (nem a kérés hibája): ilyenkor a szolgáltatások nem
+// írnak külön hibát, mert ezt a modul összesítve jelzi, a felhasználó pedig „próbáld újra később” választ kap.
 function isDatabaseUnavailableError(error) {
-  if (DATABASE_UNAVAILABLE_CODES.has(String(error?.code ?? '').trim().toUpperCase())) {
+  if (DATABASE_UNAVAILABLE_CODES.has(errorCode(error)) || isDatabaseDegradedError(error)) {
     return true;
   }
   return /connect (?:econnrefused|etimedout)|connection lost|server shutdown|getaddrinfo|ehostunreach|enetunreach/i
     .test(String(error?.message ?? ''));
 }
 
+// Igaz, amíg egy adatbázis-kiesés vagy -akadozás tart (pl. egy saját időkorlát ilyenkor szintén ebből fakad).
+function isDatabaseOutageActive() {
+  return Boolean(databaseOutage.startedAt);
+}
+
 function formatOutageDuration(ms) {
   const minutes = Math.round(ms / 60000);
   return minutes >= 1 ? `${minutes} perc` : `${Math.max(1, Math.round(ms / 1000))} mp`;
+}
+
+function describeDatabaseOutage(duration) {
+  const details = `(${databaseOutage.failures} sikertelen művelet, utolsó hiba: ${databaseOutage.lastError})`;
+  if (databaseOutage.storageFull) {
+    return 'Adatbázis: betelt a MySQL-szerver tárhelye, ezért az írások nem sikerülnek '
+      + `${details}. Ezt csak a tárhelyszolgáltató (Cybrancee) tudja megoldani: szólj az ügyfélszolgálatnak. `
+      + 'A bot tovább próbálkozik, a menthető adatok a memóriában várnak.';
+  }
+  if (databaseOutage.degraded) {
+    return `Adatbázis: a MySQL-szerver ${formatOutageDuration(duration)} óta akadozik, a lekérdezések nem kapnak időben `
+      + `választ ${details}. A bot tovább próbálkozik, a menthető adatok a memóriában várnak.`;
+  }
+  return `Adatbázis: a MySQL-szerver ${formatOutageDuration(duration)} óta nem érhető el ${details}. `
+    + 'A bot tovább próbálkozik, a menthető adatok a memóriában várnak.';
 }
 
 function noteDatabaseUnavailable(error) {
@@ -179,29 +233,38 @@ function noteDatabaseUnavailable(error) {
     databaseOutage.startedAt = now;
     databaseOutage.failures = 0;
     databaseOutage.warnedAt = 0;
+    databaseOutage.degraded = false;
+    databaseOutage.storageFull = false;
   }
   databaseOutage.failures += 1;
+  databaseOutage.lastFailureAt = now;
   databaseOutage.lastError = error?.message ?? String(error ?? 'unknown');
+  const firstStorageFull = isDatabaseStorageFullError(error) && !databaseOutage.storageFull;
+  if (isDatabaseDegradedError(error)) databaseOutage.degraded = true;
+  if (firstStorageFull) databaseOutage.storageFull = true;
   databaseTelemetry.outage = {
     active: true,
     startedAt: new Date(databaseOutage.startedAt).toISOString(),
     failures: databaseOutage.failures,
     lastError: databaseOutage.lastError,
+    kind: databaseOutage.storageFull ? 'storage_full' : (databaseOutage.degraded ? 'degraded' : 'unreachable'),
   };
   const duration = now - databaseOutage.startedAt;
-  if (duration < DB_OUTAGE_WARN_AFTER_MS || (databaseOutage.warnedAt && now - databaseOutage.warnedAt < DB_OUTAGE_REWARN_MS)) {
+  const recentlyWarned = databaseOutage.warnedAt && now - databaseOutage.warnedAt < DB_OUTAGE_REWARN_MS;
+  // A betelt tárhely egyértelmű és sürgős: azonnal szólunk; minden mást csak tartós kiesésnél.
+  if (!firstStorageFull && (duration < DB_OUTAGE_WARN_AFTER_MS || recentlyWarned)) {
     return;
   }
   databaseOutage.warnedAt = now;
-  console.warn(
-    `Adatbázis: a MySQL-szerver ${formatOutageDuration(duration)} óta nem érhető el `
-    + `(${databaseOutage.failures} sikertelen művelet, utolsó hiba: ${databaseOutage.lastError}). `
-    + 'A bot tovább próbálkozik, a menthető adatok a memóriában várnak.',
-  );
+  console.warn(describeDatabaseOutage(duration));
 }
 
 function noteDatabaseAvailable() {
   if (!databaseOutage.startedAt) {
+    return;
+  }
+  // Akadozásnál az egyes sikeres lekérdezések még nem jelentik a helyreállást (lásd fent).
+  if (databaseOutage.degraded && Date.now() - databaseOutage.lastFailureAt < DB_DEGRADED_QUIET_MS) {
     return;
   }
   const endedAt = Date.now();
@@ -216,12 +279,16 @@ function noteDatabaseAvailable() {
     durationMs,
     failures: databaseOutage.failures,
     lastError: databaseOutage.lastError,
+    kind: databaseOutage.storageFull ? 'storage_full' : (databaseOutage.degraded ? 'degraded' : 'unreachable'),
   };
   databaseTelemetry.outage = null;
   databaseOutage.startedAt = 0;
   databaseOutage.failures = 0;
   databaseOutage.lastError = null;
   databaseOutage.warnedAt = 0;
+  databaseOutage.lastFailureAt = 0;
+  databaseOutage.degraded = false;
+  databaseOutage.storageFull = false;
 }
 
 function markConnectSuccess() {
@@ -2946,6 +3013,7 @@ async function initDatabase() {
 
 module.exports = {
   isDatabaseUnavailableError,
+  isDatabaseOutageActive,
   deleteJsonState,
   flushDatabase,
   getDatabasePath,

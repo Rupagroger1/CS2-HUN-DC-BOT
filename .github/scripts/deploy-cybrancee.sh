@@ -1,28 +1,42 @@
 #!/usr/bin/env bash
-# A megvaltozott forrasfajlokat feltolti a Cybrancee (Pterodactyl) szerverre a panel API-n at,
-# majd ujrainditja a botot. Csak a src/ mappat es a package.json / package-lock.json fajlokat
-# erinti: a data/ mappa (kredit-allapot, mentesek) es az .env sosem kerul felulirasra.
+# A bot kódjának karbantartása a Cybrancee (Pterodactyl) szerveren, a panel API-n át. A szerver src/ mappája mindig
+# pontosan a GitHub audit ágát tükrözze: ez az egyetlen út, amin kód a szerverre kerülhet.
 #
-# Bemenet (kornyezeti valtozok):
-#   PANEL_URL, SERVER_ID, PANEL_API_KEY   - a panel cime, a szerver azonositoja, a kliens API-kulcs
-#   BEFORE, AFTER                         - a korabbi es az uj commit (push esemeny)
-#   FULL=true                             - minden src/ fajl feltoltese (elso telepites / ujraszinkron)
-#   DRY_RUN=true                          - csak kiirja, mit tenne, nem hiv API-t
+# Két mód:
+#   MODE=deploy (alap) - telepítés: a megváltozott src/ és package*.json fájlok feltöltése, a szerver src/ mappájának
+#                        egyeztetése (eltérő vagy hiányzó fájl újra fel, idegen fájl le), telepítési jegyzék
+#                        (deploy-manifest.json), újraindítás, végül ellenőrzés, hogy a bot tényleg elindult-e.
+#   MODE=check         - csak az egyeztetés, újraindítás nélkül (az ütemezett ellenőrzés futtatja). Ha eltérést talált és
+#                        kijavított, a futás piros lesz, hogy a tulajdonos értesítést kapjon: valaki a GitHubot megkerülve
+#                        módosította a szerver fájljait.
+#
+# A data/ mappa és az .env sosem kerül felülírásra; a src/data/ régi állapotfájlokat sem törli.
+#
+# Bemenet (környezeti változók):
+#   PANEL_URL, SERVER_ID, PANEL_API_KEY   - a panel címe, a szerver azonosítója, a kliens API-kulcs (GitHub secret)
+#   BEFORE, AFTER                         - a korábbi és az új commit (push esemény)
+#   FULL=true                             - minden src/ fájl feltöltése (újraszinkron)
+#   DRY_RUN=true                          - csak kiírja, mit tenne, nem hív API-t
 set -euo pipefail
 
-: "${PANEL_URL:?PANEL_URL hianyzik}"
-: "${SERVER_ID:?SERVER_ID hianyzik}"
+: "${PANEL_URL:?PANEL_URL hiányzik}"
+: "${SERVER_ID:?SERVER_ID hiányzik}"
 : "${AFTER:=HEAD}"
+MODE="${MODE:-deploy}"
 FULL="${FULL:-false}"
 DRY_RUN="${DRY_RUN:-false}"
 
 if [[ "$DRY_RUN" != "true" && -z "${PANEL_API_KEY:-}" ]]; then
-  echo "::error::A PANEL_API_KEY secret nincs beallitva (GitHub repo -> Settings -> Secrets and variables -> Actions)."
+  echo "::error::A PANEL_API_KEY secret nincs beállítva (GitHub repo -> Settings -> Secrets and variables -> Actions)."
   exit 1
 fi
 
 API="${PANEL_URL%/}/api/client/servers/${SERVER_ID}"
 WATCHED=(src package.json package-lock.json)
+# Ezek az indítási hibák azt jelentik, hogy a bot nem indult el rendesen (a többi hiba csak figyelmeztetés).
+FATAL_ISSUES='["startup_step","deploy_integrity","discord_login_failed","discord_client_error","uncaught_exception","restart"]'
+
+summary() { echo "$*" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
 
 api() {
   # api METHOD URL [curl args...]
@@ -30,26 +44,198 @@ api() {
   shift 2
   curl -fsS --retry 3 --retry-all-errors --retry-delay 2 --max-time 60 \
     -X "$method" \
-    -H "Authorization: Bearer ${PANEL_API_KEY}" \
+    -H "Authorization: Bearer ${PANEL_API_KEY:-}" \
     -H "Accept: Application/vnd.pterodactyl.v1+json" \
     "$@" "$url"
 }
 
-# --- Mi valtozott? ----------------------------------------------------------
+uri() { jq -rn --arg p "$1" '$p|@uri'; }
+
+upload() {
+  local path="$1"
+  echo "Feltöltés: $path"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  api POST "${API}/files/write?file=$(uri "/$path")" -H "Content-Type: text/plain" --data-binary "@${path}" > /dev/null
+}
+
+delete_remote() {
+  (( $# == 0 )) && return 0
+  echo "Törlés a szerverről: $*"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  local payload
+  payload="$(printf '%s\n' "$@" | jq -R . | jq -sc '{root: "/", files: .}')"
+  api POST "${API}/files/delete" -H "Content-Type: application/json" -d "$payload" > /dev/null
+}
+
+# A szerver egy mappájának fájljai (rekurzívan), soronként "útvonal<TAB>méret".
+list_remote() {
+  local dir="$1" json kind name size
+  json="$(api GET "${API}/files/list?directory=$(uri "$dir")")"
+  while IFS=$'\t' read -r kind name size; do
+    [[ -z "$name" ]] && continue
+    case "$kind" in
+      d) list_remote "${dir%/}/${name}" ;;
+      f) printf '%s\t%s\n' "${dir#/}/${name}" "$size" ;;
+    esac
+  done < <(jq -r '.data[].attributes | select((.is_symlink // false) | not)
+    | [(if .is_file then "f" else "d" end), .name, (.size | tostring)] | @tsv' <<<"$json")
+}
+
+# A szerver src/ mappájának egyeztetése az AFTER committal: a hiányzó vagy eltérő méretű fájl újra felkerül, az idegen
+# fájl (ami a GitHubon nincs) lekerül. A javított fájlok számát a RECONCILED változóba teszi.
+RECONCILED=0
+reconcile() {
+  local path size
+  local -A want=() have=()
+  local -a to_upload=() to_delete=()
+  while IFS=$'\t' read -r path size; do want["$path"]="$size"; done \
+    < <(git ls-tree -r -l "$AFTER" -- src | awk -F'\t' '{ n = split($1, a, " "); print $2 "\t" a[n] }')
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: a szerver src/ mappájának egyeztetése kimarad (${#want[@]} fájl a GitHubon)."
+    return 0
+  fi
+  while IFS=$'\t' read -r path size; do have["$path"]="$size"; done < <(list_remote /src)
+
+  for path in "${!want[@]}"; do
+    [[ "${have[$path]:-}" == "${want[$path]}" ]] || to_upload+=("$path")
+  done
+  for path in "${!have[@]}"; do
+    [[ -n "${want[$path]+x}" || "$path" == src/data/* ]] || to_delete+=("$path")
+  done
+
+  if (( ${#to_upload[@]} == 0 && ${#to_delete[@]} == 0 )); then
+    echo "A szerver src/ mappája egyezik a GitHubbal (${#want[@]} fájl)."
+    return 0
+  fi
+
+  echo "::warning::A szerver src/ mappája eltért a GitHubtól: ${#to_upload[@]} eltérő vagy hiányzó, ${#to_delete[@]} idegen fájl. Javítás..."
+  summary "- ⚠️ A szerver fájljai eltértek a GitHubtól, javítva:"
+  local sorted
+  if (( ${#to_upload[@]} > 0 )); then
+    mapfile -t sorted < <(printf '%s\n' "${to_upload[@]}" | sort)
+    summary "  - újra feltöltve: ${sorted[*]}"
+    for path in "${sorted[@]}"; do upload "$path"; done
+  fi
+  if (( ${#to_delete[@]} > 0 )); then
+    mapfile -t sorted < <(printf '%s\n' "${to_delete[@]}" | sort)
+    summary "  - törölve (a GitHubon nincs ilyen): ${sorted[*]}"
+    delete_remote "${sorted[@]}"
+  fi
+  RECONCILED=$(( ${#to_upload[@]} + ${#to_delete[@]} ))
+}
+
+# A telepítési jegyzék: a commit és minden src/ fájl SHA-256 ujjlenyomata. A bot induláskor ehhez méri a fájljait
+# (src/services/deployIntegrity.js).
+write_manifest() {
+  local manifest
+  manifest="$(mktemp)"
+  git ls-tree -r -z --name-only "$AFTER" -- src | xargs -0 sha256sum \
+    | jq -Rn --arg commit "$(git rev-parse "$AFTER")" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      '{commit: $commit, deployedAt: $at,
+        files: ([inputs | capture("^(?<h>[0-9a-f]{64}) [ *](?<p>.+)$") | {(.p): .h}] | add // {})}' > "$manifest"
+  echo "Telepítési jegyzék: $(jq '.files | length' "$manifest") fájl, commit $(git rev-parse --short "$AFTER")."
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  api POST "${API}/files/write?file=$(uri /deploy-manifest.json)" -H "Content-Type: text/plain" \
+    --data-binary "@${manifest}" > /dev/null
+}
+
+# A bot futási állapota (data/runtime-state.json); üres, ha nem olvasható.
+read_runtime_state() {
+  api GET "${API}/files/contents?file=$(uri /data/runtime-state.json)" 2>/dev/null || true
+}
+
+session_id() { jq -r '.diagnostics.currentSession.sessionId // empty' 2>/dev/null <<<"$1" || true; }
+
+# Az újraindítás utáni ellenőrzés: a bot a data/runtime-state.json-ba írja az állapotát. Megvárjuk, hogy az új munkamenet
+# (új azonosító) készen álljon és betöltse a parancsokat; a friss indítási hibákat kiírjuk, a végzeteseknél a futás
+# piros lesz.
+verify_startup() {
+  local previous_session="$1" timeout="${VERIFY_TIMEOUT_SECONDS:-240}"
+  local deadline=$((SECONDS + timeout)) state current started ready commands problems fatal seen_state=false
+  while (( SECONDS < deadline )); do
+    sleep 10
+    state="$(read_runtime_state)"
+    [[ -n "$state" ]] && seen_state=true
+    current="$(session_id "$state")"
+    # Még a régi munkamenet állapota (az új folyamat még nem írt).
+    [[ -n "$current" && "$current" != "$previous_session" ]] || continue
+    started="$(jq -r '.diagnostics.currentSession.startedAt // ""' <<<"$state")"
+    # Indulási idő nélkül a korábbi munkamenetek hibáit sem tudnánk kiszűrni: megvárjuk a következő írást.
+    [[ -n "$started" ]] || continue
+
+    problems="$(jq -r --arg since "$started" '[.diagnostics.history.issues[]?
+      | select(.level == "error" and .timestampIso >= $since) | "\(.category): \(.message)"] | .[]' <<<"$state")"
+    fatal="$(jq -r --arg since "$started" --argjson fatal "$FATAL_ISSUES" '[.diagnostics.history.issues[]?
+      | select(.level == "error" and .timestampIso >= $since and (.category as $c | $fatal | index($c)))] | length' <<<"$state")"
+    if [[ -n "$problems" ]]; then
+      while IFS= read -r line; do echo "::warning::Indítás közbeni hiba: $line"; done <<<"$problems"
+    fi
+    if (( ${fatal:-0} > 0 )); then
+      echo "::error::A bot nem indult el rendesen (lásd a fenti hibákat és a panel konzolját)."
+      summary "- ❌ A bot nem indult el rendesen: $(head -n 1 <<<"$problems")"
+      return 1
+    fi
+
+    ready="$(jq -r '.client.ready // false' <<<"$state")"
+    commands="$(jq -r '.client.commandCount // 0' <<<"$state")"
+    if [[ "$ready" == "true" ]] && (( ${commands:-0} > 0 )); then
+      echo "A bot elindult: kész, ${commands} parancs betöltve."
+      summary "- ✅ A bot elindult (${commands} parancs betöltve)."
+      return 0
+    fi
+  done
+  if [[ "$seen_state" != "true" ]]; then
+    echo "::error::A data/runtime-state.json nem olvasható (RUNTIME_STATE_WRITE_FILE=false?), így nem ellenőrizhető az indulás. Nézd meg a panel konzolját."
+  fi
+  echo "::error::A bot ${timeout} másodperc alatt nem jelezte, hogy elindult. Nézd meg a panel konzolját."
+  summary "- ❌ A bot ${timeout} mp alatt nem jelezte, hogy elindult."
+  return 1
+}
+
+# Ha az egyeztetés eltérést talált, a futás végül piros lesz (a GitHub e-mailt küld róla): a javítás megtörtént, de
+# valaki vagy valami a GitHubot megkerülve módosította a szerver fájljait, és erről a tulajdonosnak tudnia kell.
+report_drift() {
+  echo "::error::A szerver fájljai eltértek a GitHubtól (${RECONCILED} fájl), kijavítva. Valaki vagy valami a GitHubot megkerülve módosította a szervert (a fájlok listája az összefoglalóban)."
+  exit 1
+}
+
+# --- Ütemezett ellenőrzés -----------------------------------------------------
+if [[ "$MODE" == "check" ]]; then
+  summary "### A szerver fájljainak ellenőrzése"
+  reconcile
+  if (( RECONCILED > 0 )); then
+    write_manifest
+    summary "- A javított fájlok a következő újraindításkor lépnek életbe."
+    report_drift
+  fi
+  summary "- ✅ A szerver src/ mappája egyezik a GitHubbal."
+  exit 0
+fi
+
+# --- Mi változott? ------------------------------------------------------------
 changes="$(mktemp)"
 if [[ "$FULL" == "true" || -z "${BEFORE:-}" || "${BEFORE}" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-  echo "Teljes szinkron: minden src/ fajl feltoltese."
+  echo "Teljes szinkron: minden src/ fájl feltöltése."
   git ls-tree -r --name-only "$AFTER" -- "${WATCHED[@]}" | sed 's/^/A\t/' > "$changes"
 else
   git diff --name-status --no-renames "$BEFORE" "$AFTER" -- "${WATCHED[@]}" > "$changes"
 fi
 
+summary "### Cybrancee telepítés"
+
 if [[ ! -s "$changes" ]]; then
-  echo "Nincs feltoltendo valtozas (src/ vagy package*.json), a bot nem indul ujra."
+  echo "Nincs feltöltendő változás (src/ vagy package*.json), a bot nem indul újra."
+  # A szerver fájljait ilyenkor is egyeztetjük (újraindítás nélkül).
+  reconcile
+  summary "- Nem volt feltöltendő változás, a bot nem indult újra."
+  if (( RECONCILED > 0 )); then
+    write_manifest
+    report_drift
+  fi
   exit 0
 fi
 
-echo "Valtozasok:"
+echo "Változások:"
 cat "$changes"
 
 uploaded=0
@@ -59,48 +245,35 @@ package_changed=false
 while IFS=$'\t' read -r status path; do
   [[ -z "$path" ]] && continue
   [[ "$path" == package.json || "$path" == package-lock.json ]] && package_changed=true
-
   if [[ "$status" == D* ]]; then
     deleted_files+=("$path")
     continue
   fi
-
-  echo "Feltoltes: $path"
-  if [[ "$DRY_RUN" != "true" ]]; then
-    encoded="$(jq -rn --arg p "/$path" '$p|@uri')"
-    api POST "${API}/files/write?file=${encoded}" \
-      -H "Content-Type: text/plain" --data-binary "@${path}" > /dev/null
-  fi
+  upload "$path"
   uploaded=$((uploaded + 1))
 done < "$changes"
 
-if (( ${#deleted_files[@]} > 0 )); then
-  echo "Torles a szerverrol: ${deleted_files[*]}"
-  if [[ "$DRY_RUN" != "true" ]]; then
-    payload="$(printf '%s\n' "${deleted_files[@]}" | jq -R . | jq -sc '{root: "/", files: .}')"
-    api POST "${API}/files/delete" -H "Content-Type: application/json" -d "$payload" > /dev/null
-  fi
-fi
+delete_remote "${deleted_files[@]}"
+reconcile
+write_manifest
 
 if [[ "$package_changed" == "true" ]]; then
-  echo "::warning::A package.json / package-lock.json megvaltozott. A szerveren az NPM INSTALL kapcsolo (Startup oldal) kikapcsolt, ezert az uj csomagok nem telepulnek: kapcsold be az NPM INSTALL-t, kulonben a bot hianyzo modul miatt leallhat."
+  echo "::warning::A package.json / package-lock.json megváltozott. A szerveren az NPM INSTALL kapcsoló (Startup oldal) kikapcsolt, ezért az új csomagok nem települnek: ha új csomag került be, kapcsold be az NPM INSTALL-t, különben a bot hiányzó modul miatt leállhat."
 fi
 
-# --- Ujrainditas ------------------------------------------------------------
+summary "- Feltöltött fájlok: **${uploaded}**"
+summary "- Törölt fájlok: **${#deleted_files[@]}**"
+
+# --- Újraindítás és ellenőrzés --------------------------------------------------
 if [[ "$DRY_RUN" == "true" ]]; then
-  echo "DRY_RUN: ${uploaded} fajl feltoltese, majd ujrainditas."
+  echo "DRY_RUN: ${uploaded} fájl feltöltése, majd újraindítás és ellenőrzés."
   exit 0
 fi
 
-echo "Bot ujrainditasa..."
+previous_session="$(session_id "$(read_runtime_state)")"
+echo "Bot újraindítása..."
 api POST "${API}/power" -H "Content-Type: application/json" -d '{"signal":"restart"}' > /dev/null
-
-sleep "${RESTART_WAIT_SECONDS:-25}"
-state="$(api GET "${API}/resources" | jq -r '.attributes.current_state // "ismeretlen"')" || state="ismeretlen"
-echo "Szerver allapota: ${state}"
-{
-  echo "### Cybrancee telepites"
-  echo "- Feltoltott fajlok: **${uploaded}**"
-  echo "- Torolt fajlok: **${#deleted_files[@]}**"
-  echo "- Szerver allapota az ujrainditas utan: **${state}**"
-} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+verify_startup "$previous_session"
+if (( RECONCILED > 0 )); then
+  report_drift
+fi

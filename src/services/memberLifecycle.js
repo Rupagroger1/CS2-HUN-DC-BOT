@@ -1,4 +1,4 @@
-const { initDatabase, isDatabaseUnavailableError } = require('../database');
+const { initDatabase, isDatabaseOutageActive, isDatabaseUnavailableError } = require('../database');
 const { withTimeout } = require('./asyncUtils');
 
 // A be-/kilépési napló adatforrásai. Minden lekérdezés opcionális kiegészítés: hiba vagy lassú adatbázis
@@ -10,6 +10,8 @@ const lastWarnAt = new Map();
 
 function warnThrottled(key, error) {
   if (isDatabaseUnavailableError(error)) return;
+  // A saját 5 mp-es időkorlátunk akadozó adatbázisnál is lejár: azt az adatbázis-modul már összesítve jelzi.
+  if (error?.code === 'ASYNC_OPERATION_TIMEOUT' && isDatabaseOutageActive()) return;
   const now = Date.now();
   if (now - (lastWarnAt.get(key) ?? 0) < WARN_THROTTLE_MS) return;
   lastWarnAt.set(key, now);

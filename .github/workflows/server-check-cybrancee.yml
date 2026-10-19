@@ -1,0 +1,36 @@
+name: Szerver-ellenőrzés (Cybrancee)
+
+# 6 óránként összeveti a Cybrancee szerveren lévő src/ mappát a GitHub audit ágával. Ha valaki vagy valami a GitHubot
+# megkerülve módosította a szerver fájljait (2026-10-19-én egy régi helyi másolat került így fel), a munkafolyamat
+# visszaállítja a GitHubon lévő változatot (újraindítás nélkül, a következő indításkor lép életbe), és piros lesz,
+# hogy a tulajdonos e-mailt kapjon róla. Kézzel is indítható (Actions -> Szerver-ellenőrzés -> Run workflow).
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+# Ugyanabban a sorban fut, mint a telepítés, így a kettő sosem fut egyszerre.
+concurrency:
+  group: deploy-cybrancee
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit
+          persist-credentials: false
+
+      - name: A szerver fájljainak egyeztetése a GitHubbal
+        env:
+          PANEL_URL: https://panel.cybrancee.com
+          SERVER_ID: ba9c897c
+          PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
+          MODE: check
+        run: .github/scripts/deploy-cybrancee.sh

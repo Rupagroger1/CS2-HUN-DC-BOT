@@ -130,6 +130,8 @@ function ephemeral(content, extra = {}) {
 }
 
 function logError(scope, error) {
+  // Adatbázis-kiesésnél (pl. a percenkénti takarításnál) az adatbázis-modul egyszer, összesítve jelez.
+  if (isDatabaseUnavailableError(error)) return;
   console.error(`Csapatkereső: ${scope}: ${error?.message ?? error}`);
 }
 

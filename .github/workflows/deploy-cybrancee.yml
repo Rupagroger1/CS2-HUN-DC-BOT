@@ -1,8 +1,9 @@
 name: Deploy to Cybrancee
 
-# Az audit agba kerulo valtozasok automatikusan felkerulnek a Cybrancee szerverre,
-# a bot pedig ujraindul. Kezzel is inditható (Actions -> Run workflow), "full" bepipalasaval
-# az osszes src/ fajl ujra feltoltodik.
+# Az audit ágba kerülő változások automatikusan felkerülnek a Cybrancee szerverre, és a bot újraindul. Közben a szerver
+# src/ mappáját is egyezteti a GitHubbal (eltérő fájl újra fel, idegen fájl le), az újraindítás után pedig megvárja, hogy
+# a bot tényleg elinduljon: ha nem, a futás piros lesz. Kézzel is indítható (Actions -> Run workflow), "full"
+# bepipálásával az összes src/ fájl újra feltöltődik. Részletek: docs/deploy-cybrancee.md
 on:
   push:
     branches: [audit]
@@ -23,7 +24,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:

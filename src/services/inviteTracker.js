@@ -586,11 +586,15 @@ class InviteTracker {
     }
 
     this.memberSourceLookups.set(key, promise);
-    promise.finally(() => {
-      if (this.memberSourceLookups.get(key) === promise) {
-        this.memberSourceLookups.delete(key);
-      }
-    });
+    // A finally() új láncot ad: ha a keresés hibával zárul (pl. lassú adatbázis), ez a lánc is hibás lenne, és mivel senki
+    // nem várja meg, „Unhandled rejection” lenne belőle. A hibát a hívó kezeli (a visszaadott promise-on), itt csak takarítunk.
+    promise
+      .finally(() => {
+        if (this.memberSourceLookups.get(key) === promise) {
+          this.memberSourceLookups.delete(key);
+        }
+      })
+      .catch(() => {});
     return promise;
   }
 
