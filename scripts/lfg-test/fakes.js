@@ -237,7 +237,7 @@ class FakeMember {
     this.roles = { cache: new Collection(roleIds.map((id) => [id, world.guild.roles.cache.get(id)])) };
     this.communicationDisabledUntilTimestamp = null;
     this.permissions = new PermissionsBitField(0n);
-    this.voice = { channelId: null, channel: null };
+    this.voice = world.voiceStateFor(this, null);
   }
 }
 
@@ -483,6 +483,8 @@ class World {
     this.deniedView = new Map();
     this.maxFirstResponseMs = 2900;
     this.channelCreateFailure = null;
+    // Ha meg van adva, a tagok áthelyezése (voice.setChannel) ezzel a hibával tér vissza (pl. hiányzó jog).
+    this.moveFailure = null;
     this.guild = new FakeGuild(this);
     this.client = new FakeClient(this);
     this.client.guilds.cache.set(this.guild.id, this.guild);
@@ -572,12 +574,32 @@ class World {
     return room;
   }
 
+  // A tag hangállapota, a discord.js-hez hasonlóan áthelyezéssel (setChannel): a Discord csak hangcsatornában ülő tagot enged
+  // áthelyezni, és csak létező hangcsatornába.
+  voiceStateFor(member, channel) {
+    const world = this;
+    return {
+      channelId: channel?.id ?? null,
+      channel: channel ?? null,
+      async setChannel(target, reason) {
+        if (world.moveFailure) throw world.moveFailure;
+        const id = typeof target === 'string' ? target : target?.id;
+        const room = world.guild.channels.cache.get(id);
+        if (!room || room.type !== ChannelType.GuildVoice) throw new DiscordLikeError('Unknown Channel', 10003);
+        if (!member.voice.channelId) throw new DiscordLikeError('Target user is not connected to voice.', 40032);
+        world.events.push({ type: 'move', memberId: member.id, channelId: id, reason });
+        world.moveToVoice(member, room);
+        return member;
+      },
+    };
+  }
+
   // A tag belép egy hangcsatornába / átlép / kilép (null), és a hangállapot-esemény is kimegy.
   moveToVoice(member, channel) {
     const oldChannelId = member.voice.channelId;
     const oldChannel = member.voice.channel;
     oldChannel?.members?.delete(member.id);
-    member.voice = { channelId: channel?.id ?? null, channel: channel ?? null };
+    member.voice = this.voiceStateFor(member, channel);
     channel?.members?.set(member.id, member);
     this.client.emit('voiceStateUpdate',
       { id: member.id, channelId: oldChannelId, guild: this.guild },

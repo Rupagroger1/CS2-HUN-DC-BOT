@@ -44,6 +44,13 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
   Csak olyan szoba jelenik meg, amelybe mások is beléphetnek: a nyilvános szoba, vagy a mód kategóriájában lévő, nem zárt ideiglenes
   csapat-szoba (ez akkor is, ha a hozzáférés rangokhoz kötött); az „➕ létrehozás” csatorna, az AFK-csatorna, a zárt és a privát szobák
   nem. A létrehozás után a kereső visszajelzést kap, ha a szobája látszik, illetve tippet, ha nem ül hangcsatornában.
+* **Átrakás csatlakozáskor:** ha a jelentkező a **Csatlakozom** gomb megnyomásakor már ül egy hangcsatornában, a bot átrakja
+  abba a szobába, ahol a kereső épp van (a pillanatnyi szobába, akkor is, ha a hirdetés még a 3 másodperces késleltetés miatt a
+  régit mutatja). Csak a hirdetésen is mutatható szobába rak át (lásd fent: a zárt vagy privát szobába nem), és a tele szobába
+  sem (ha a létszámkorlát betelt). Aki nem ül hangcsatornában, azt a Discord nem engedi behúzni: ő a szoba linkjét kapja, egy
+  koppintással belép. Ha az átrakás nem sikerül (pl. hiányzó jog), a jelentkezés ettől még megvan, és a jelentkező a linket kapja.
+  Betelésnél ugyanez: ha a csapat a kereső szobájába hívódik, a jelentkező oda kerül; új privát szoba nyitásakor nem rak át senkit
+  (a kereső sincs benne), ott a link marad.
 * **Betelés után:**
   * ha a kereső egy ideiglenes csapat-szobában ül (a mód csatornájának kategóriájában, és a csapat belefér a létszámkorlátba), a
     csapat **oda hívódik**, új szoba nem nyílik (a szobát nem a bot kezeli: nem védi és nem törli);

@@ -813,7 +813,7 @@
       "summary": "Csapattársat keresel Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez: a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.",
       "details": [
         "A parancsban ki kell választanod a játékmódot (Premier, Versengő, Szárnysegéd vagy Faceit), és rögtön megnyílik az űrlap: megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A bot kiírja a hirdetést a játékmód csatornájába, és megemlíti a játékmód rangját, valamint a tiédhez hasonló rangokat.",
-        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. A keresésedet (szerkesztés, meghosszabbítás, lezárás) a hirdetés Kezelés gombján intézheted, a jelentkezők a Kilépek gombbal léphetnek ki. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapatszobádba hívja a többieket, ha már abban ülsz)."
+        "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. A keresésedet (szerkesztés, meghosszabbítás, lezárás) a hirdetés Kezelés gombján intézheted, a jelentkezők a Kilépek gombbal léphetnek ki. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz; aki hangcsatornában ülve csatlakozik, azt a bot rögtön átrakja hozzád. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapatszobádba hívja a többieket, ha már abban ülsz)."
       ],
       "options": {
         "mod": "A játékmód, amelyikhez csapattársat keresel (kötelező). Kiválasztás után rögtön megnyílik az űrlap."
