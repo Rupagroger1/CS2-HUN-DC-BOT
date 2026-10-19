@@ -1,4 +1,6 @@
 ﻿require('dotenv').config();
+// Elsőként: egyeznek-e a szerver fájljai a GitHubról telepített változattal (lásd services/deployIntegrity.js).
+const deployIntegrity = require('./services/deployIntegrity').reportDeployIntegrity();
 const crypto = require('node:crypto');
 
 if (typeof globalThis.fetch !== 'function') {
@@ -1163,9 +1165,18 @@ if (RUNTIME_STATE_WRITE_FILE) {
         memoryPressureMb: Math.round(TEMP_VOICE_MEMORY_PRESSURE_BYTES / (1024 * 1024)),
         restartOnMemoryPressure: TEMP_VOICE_RESTART_ON_MEMORY_PRESSURE,
       },
+      deployIntegrity,
     }),
   });
   runtimeState.start();
+  if (deployIntegrity.status === 'mismatch') {
+    runtimeState.noteIssue('error', 'deploy_integrity', 'A szerver fájljai nem egyeznek a GitHubról telepített változattal.', {
+      commit: deployIntegrity.commit,
+      changed: deployIntegrity.changed,
+      missing: deployIntegrity.missing,
+      extra: deployIntegrity.extra,
+    });
+  }
 }
 
 const giveawayManager = new GiveawayManager(client);

@@ -58,6 +58,8 @@ const TEAM_SIZE = LOBBY_SIZE / 2;
 const DEFAULT_MAP_POOL = ['Ancient', 'Anubis', 'Cache', 'Dust II', 'Inferno', 'Mirage', 'Nuke'];
 
 function logError(scope, error) {
+  // Adatbázis-kiesésnél (pl. a rendszeres takarításnál) az adatbázis-modul egyszer, összesítve jelez.
+  if (isDatabaseUnavailableError(error)) return;
   console.error(`PUG: ${scope}: ${error?.message ?? error}`);
 }
 

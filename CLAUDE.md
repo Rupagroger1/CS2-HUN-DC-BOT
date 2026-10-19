@@ -4,6 +4,11 @@
 - Amit a tulajdonos kér, abban mindig biztos: a módosítást nem kell külön jóváhagyatni.
   Az elkészült és kipróbált módosítást a PR-ral együtt az `audit` ágba magad merge-eled.
 - Az `audit` ágba sosem push-olsz közvetlenül, mindig PR-on keresztül.
+- A szerverre (Cybrancee) kód **csak** az `audit` ágon át, a „Deploy to Cybrancee” munkafolyamattal kerülhet.
+  Sosem töltesz fel fájlt közvetlenül (panel API, SFTP, fájlkezelő), és sosem egy helyi mappából:
+  2026-10-19-én egy régi helyi másolat így került fel, és a bot nem indult el. Ha a szerver gyanús,
+  futtasd a munkafolyamatot `full` bepipálásával (lásd `docs/deploy-cybrancee.md`).
+- Új munkát mindig a friss `origin/audit`-ról kezdesz (saját ágon), nem egy régi helyi ágról.
 - Merge előtt: `node --check` minden módosított .js fájlon, és a parancsot kamu adatokkal próbáld ki.
 - Pénzt mozgató parancs (kaszinó, kredit, rablás, láda, raktár, napi) módosításakor a kamu adatos próba:
   `node scripts/economy-test/run-all.js` (lásd `docs/gazdasagi-tesztek.md`); új esethez új próba is kell.

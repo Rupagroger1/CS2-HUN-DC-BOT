@@ -1,35 +1,59 @@
-# Automatikus telepites a Cybrancee szerverre
+# Telepítés a Cybrancee szerverre
 
-Minden alkalommal, amikor egy valtozas bekerul az `audit` agba, a GitHub Actions
-(`.github/workflows/deploy-cybrancee.yml`) automatikusan:
+## Az egyetlen út: GitHub → `audit` ág → automatikus telepítés
 
-1. szintaxis-ellenorzest futtat a `src/` mappan (hibas kod nem kerul fel a szerverre),
-2. a megvaltozott fajlokat feltolti a Cybrancee panel API-jan at,
-3. ujrainditja a botot.
+A bot kódja **csak** így kerülhet a szerverre: a változás PR-ral bekerül az `audit` ágba, és a GitHub Actions
+(`.github/workflows/deploy-cybrancee.yml`) magától felteszi. Fájlt kézzel (panel fájlkezelő, SFTP) vagy egy gépen lévő
+mappából feltölteni **tilos**: 2026-10-19-én egy régi helyi másolat így került fel, és a bot a következő újraindításkor
+nem indult el. Az alábbi védelmek ezt most már maguktól észreveszik és kijavítják.
 
-Csak a `src/` mappa es a `package.json` / `package-lock.json` erintett. A `data/` mappa
-(kredit-allapot, mentesek) es az `.env` **soha nem** kerul felulirasra.
+Csak a `src/` mappa és a `package.json` / `package-lock.json` érintett. A `data/` mappa (kredit-állapot, mentések) és az
+`.env` **soha nem** kerül felülírásra.
 
-## Egyszeri beallitas
+## Mit csinál egy telepítés
 
-1. **API-kulcs a panelen:** panel.cybrancee.com -> Account -> API Credentials -> Create.
-   Az "Allowed IPs" mezot hagyd uresen (a GitHub futtatok IP-je valtozik). Masold ki a kulcsot.
-2. **Secret a GitHubon:** a repo -> Settings -> Secrets and variables -> Actions ->
-   New repository secret. Nev: `PANEL_API_KEY`, ertek: a kulcs.
-3. **Elso teljes feltoltes:** a repo -> Actions -> "Deploy to Cybrancee" -> Run workflow,
-   az `audit` agat valasztva, a `full` kapcsolot bepipalva.
+1. **Szintaxis-ellenőrzés** a `src/` mappán: hibás kód nem kerül fel.
+2. **Feltöltés:** a megváltozott fájlok fel, a GitHubról törölt fájlok le.
+3. **Egyeztetés:** a szerver teljes `src/` mappáját összeveti a GitHubbal. Ami eltér vagy hiányzik, újra felkerül, ami a
+   GitHubon nincs (idegen fájl), lekerül. (A `src/data/` régi állapotfájljaihoz nem nyúl.)
+4. **Telepítési jegyzék:** a szerver gyökerébe kerül egy `deploy-manifest.json` – benne a commit és minden `src/` fájl
+   ujjlenyomata. A bot induláskor ehhez méri a fájljait (lásd lent).
+5. **Újraindítás és ellenőrzés:** megvárja (legfeljebb 4 percig), hogy a bot tényleg elinduljon és betöltse a parancsokat.
+   Ha indítási hiba van, vagy nem indul el, a futás **piros** lesz, és a GitHub e-mailt küld róla.
 
-Ettol kezdve minden `audit` agba kerulo valtozas magatol feltoltodik.
+Ha egy változás csak a weboldalt érinti, a bot nem indul újra, de az egyeztetés (3–4.) akkor is lefut.
 
-## Hasznos tudnivalok
+## Ütemezett szerver-ellenőrzés
 
-- A munkafolyamat eredmenye (feltoltott fajlok, a szerver allapota) az Actions futas
-  osszefoglalojaban latszik.
-- Ha a `package.json` megvaltozik, a futas figyelmeztet: ilyenkor a panel Startup oldalan
-  kapcsold be az **NPM INSTALL** kapcsolot, hogy az uj csomagok telepuljenek.
-- Ha a kulcs lejar vagy kiszivarog, a panelen told, hozz letre ujat, es frissitsd a secretet.
-- A Cybrancee panel IP-szuressel vagy bot-vedelemmel megakadalyozhatja az API-hivasokat;
-  ilyenkor a futas 403-mal hibazik, a `Feltoltes es ujrainditas` lepesben.
+A **Szerver-ellenőrzés (Cybrancee)** munkafolyamat (`.github/workflows/server-check-cybrancee.yml`) 6 óránként
+lefuttatja az egyeztetést, újraindítás nélkül. Ha eltérést talál, kijavítja (a következő indításkor lép életbe), és
+**piros** lesz: ez azt jelenti, hogy valaki vagy valami a GitHubot megkerülve módosította a szerver fájljait. A futás
+összefoglalója név szerint felsorolja a fájlokat. Kézzel is indítható: Actions → Szerver-ellenőrzés → Run workflow.
+
+## A bot induláskori fájl-ellenőrzése
+
+A bot indításkor elsőként összeveti a fájljait a telepítési jegyzékkel (`src/services/deployIntegrity.js`):
+
+- `✅ A szerver fájljai egyeznek a GitHubról telepített változattal (…)` – minden rendben.
+- `⚠️ FIGYELEM: a szerver fájljai nem egyeznek…` – felsorolja az eltérő, hiányzó és idegen fájlokat. **Teendő:**
+  GitHub → Actions → **Deploy to Cybrancee** → Run workflow, az `audit` ágat választva, a `full` kapcsolót bepipálva.
+
+## Egyszeri beállítás
+
+1. **API-kulcs a panelen:** panel.cybrancee.com → Account → API Credentials → Create.
+   Az „Allowed IPs” mezőt hagyd üresen (a GitHub futtatóinak IP-je változik). Másold ki a kulcsot.
+2. **Secret a GitHubon:** a repó → Settings → Secrets and variables → Actions → New repository secret.
+   Név: `PANEL_API_KEY`, érték: a kulcs.
+3. **Első teljes feltöltés:** a repó → Actions → „Deploy to Cybrancee” → Run workflow, az `audit` ágat választva,
+   a `full` kapcsolót bepipálva.
+
+## Hasznos tudnivalók
+
+- Egy futás eredménye (feltöltött és törölt fájlok, az egyeztetés, az indulás) az Actions futás összefoglalójában látszik.
+- Ha a `package.json` megváltozik, a futás figyelmeztet: ha **új** csomag került be, a panel Startup oldalán kapcsold be
+  az **NPM INSTALL** kapcsolót, hogy települjön.
+- Ha a kulcs lejár vagy kiszivárog, a panelen töröld, hozz létre újat, és frissítsd a secretet.
+- A Cybrancee panel IP-szűréssel vagy bot-védelemmel megakadályozhatja az API-hívásokat; ilyenkor a futás 403-mal hibázik.
 
 ## Az `.env` megnézése és módosítása (Env config)
 

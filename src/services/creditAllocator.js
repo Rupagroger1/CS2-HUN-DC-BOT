@@ -1,4 +1,4 @@
-﻿const { initDatabase, withTransaction } = require('../database');
+﻿const { initDatabase, isDatabaseUnavailableError, withTransaction } = require('../database');
 const { getActiveEffectMap, EFFECT_TYPES } = require('./activeEffects');
 
 const CREDIT_PAYOUT_UPDATE_CHUNK_SIZE = 100;
@@ -117,7 +117,10 @@ class CreditAllocator {
     try {
       await this.allocate();
     } catch (error) {
-      console.error(`CreditAllocator hiba: ${error.message}`);
+      // Adatbázis-kiesésnél az adatbázis-modul egyszer, összesítve jelez; a következő körben újra próbáljuk.
+      if (!isDatabaseUnavailableError(error)) {
+        console.error(`CreditAllocator hiba: ${error.message}`);
+      }
     } finally {
       this.running = false;
     }
