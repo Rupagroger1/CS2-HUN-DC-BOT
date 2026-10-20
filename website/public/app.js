@@ -1051,8 +1051,8 @@
     // A finálé felett csak az évszakban jelenik meg egy rövid üdvözlet (egyébként nincs felirat a cím felett).
     const finaleTitle = $('#finale-title');
     if (finaleTitle) finaleTitle.before(el('p', 'kicker kicker--center', 'Boldog karácsonyt!'));
-    const legal = $('.footer__legal');
-    if (legal) legal.before(el('p', 'footer__season container', 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!'));
+    const footerBottom = $('.footer__bottom');
+    if (footerBottom) footerBottom.before(el('p', 'footer__season', 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!'));
 
     const hero = $('[data-hero]');
     if (!hero) return;

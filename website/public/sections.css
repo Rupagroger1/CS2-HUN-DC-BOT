@@ -2340,29 +2340,60 @@ html.no-app .team .member {
 .footer {
   border-top: 1px solid var(--line);
   background: var(--bg-2);
-  padding: 36px 0 44px;
+  padding: 36px 0 40px;
 }
 
-.footer__inner {
+/* Felső sor: logó balra, a közösségi ikonok jobbra. */
+.footer__top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 20px 32px;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.footer__social {
+  display: flex;
+  gap: 10px;
+}
+
+/* Csak ikon: a nevét az aria-label (felolvasó) és a title (egérrel ráállva) adja. */
+.social {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--mute);
+  transition: color 0.25s, background-color 0.25s, border-color 0.25s, transform 0.25s var(--ease);
+}
+
+.social .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.social:hover,
+.social:focus-visible {
+  color: #fff;
+  background: var(--text);
+  border-color: var(--text);
+  transform: translateY(-2px);
 }
 
 .footer__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 22px;
-  margin-right: auto;
+  gap: 4px 26px;
+  margin-top: 20px;
 }
 
 .footer__links a {
   display: inline-flex;
   align-items: center;
   min-height: 36px; /* kényelmes érintési felület (legalább 24 px kell) */
-  font: 600 16px/1 var(--display);
-  letter-spacing: 0.16em;
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute);
   transition: color 0.25s;
@@ -2372,15 +2403,31 @@ html.no-app .team .member {
   color: var(--amber);
 }
 
+.footer__links a[aria-current="page"] {
+  color: var(--text);
+}
+
+/* Alsó sáv vonallal elválasztva: jogi szöveg és az animációkapcsoló. */
+.footer__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-2);
+}
+
 .footer__legal {
-  margin-top: 26px;
+  max-width: 860px;
   color: var(--dim);
   font-size: 13px;
 }
 
 .motion-toggle {
-  padding: 10px 16px;
-  font: 600 14px/1 var(--display);
+  flex: none;
+  padding: 8px 14px;
+  font: 600 12px/1 var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute);
@@ -2853,8 +2900,8 @@ html.no-app .team .member {
   .lvl b { font-size: 22px; }
   .lvl b small { display: none; }
   .team { gap: 8px; }
-  .footer__inner { flex-direction: column; align-items: flex-start; }
-  .footer__links { margin-right: 0; }
+  .footer__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .footer__bottom { flex-direction: column; align-items: flex-start; }
 }
 
 @media (min-width: 761px) {
