@@ -34,7 +34,7 @@ lefuttatja az egyeztetést, újraindítás nélkül. Ha eltérést talál, kijav
 
 A bot indításkor elsőként összeveti a fájljait a telepítési jegyzékkel (`src/services/deployIntegrity.js`):
 
-- `✅ A szerver fájljai egyeznek a GitHubról telepített változattal (…)` – minden rendben.
+- Ha minden rendben, a konzolra nem ír semmit (az eredmény a `data/runtime-state.json`-ba kerül, a telepítés onnan ellenőrzi).
 - `⚠️ FIGYELEM: a szerver fájljai nem egyeznek…` – felsorolja az eltérő, hiányzó és idegen fájlokat. **Teendő:**
   GitHub → Actions → **Deploy to Cybrancee** → Run workflow, az `audit` ágat választva, a `full` kapcsolót bepipálva.
 

@@ -118,7 +118,7 @@ A Discordban látható napló (naplócsatornák) kitörölhető: egy támadó el
 
 ## Adatbázis-mentés
 
-- A mentés **alapból be van kapcsolva** (6 óránként, 12 mentés megőrzése, `data/backups/database`). Kikapcsolni csak a kifejezett `DATABASE_BACKUP_DISABLED=true` (vagy `1` / `yes` / `on` / `igen`) tudja. A régi `DATABASE_BACKUP_ENABLED` beállítást a bot már **nem olvassa** (a régi mintafájl `false` értéke sok szerveren ottmaradt, és csendben mentés nélkül hagyta az adatbázist); ha a `.env`-ben még ott van, a bot indulásakor egy figyelmeztetést ír a konzolra.
+- A mentés **alapból be van kapcsolva** (6 óránként, 12 mentés megőrzése, `data/backups/database`). Kikapcsolni csak a kifejezett `DATABASE_BACKUP_DISABLED=true` (vagy `1` / `yes` / `on` / `igen`) tudja. A régi `DATABASE_BACKUP_ENABLED` beállítást a bot már **nem olvassa** (a régi mintafájl `false` értéke sok szerveren ottmaradt, és csendben mentés nélkül hagyta az adatbázist); ha a `.env`-ben még ott van, egyszerűen nincs hatása (a konzolra sem ír miatta).
 - A mentési listára felkerültek a korábban kimaradt táblák: **moderációs ügyek** (figyelmeztetések, timeoutok, kitiltások), tagok be-/kilépési adatai, Steam-összekötések, csapatkereső hirdetések, aktív hatások és a napi átutalási összegek.
 - Ha egy tábla nem olvasható, a mentés a többi táblával elkészül (a kihagyott tábla látszik az állapotban), nem hibázik el egészében.
 - **Mentés-ellenőrzés:** ha a mentés ki van kapcsolva, hibázik, 24 órája (vagy a mentési időköz kétszerese) nem készült friss mentés, vagy tábla maradt ki, riasztás megy a biztonsági csatornába (ugyanarról 12 óránként legfeljebb egy; a súlyosaknál FőAdmin-ping).

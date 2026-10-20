@@ -67,7 +67,9 @@ function isIgnorableDirectMessageFailure(error) {
 }
 
 const HEALTH_SWEEP_INTERVAL_MS = 45000;
-const SLOW_OPERATION_THRESHOLD_MS = 4000;
+// A néhány másodperces Discord-válasz (főleg induláskor, amikor sok kérés megy egyszerre) nem hiba, ezért csak a tényleg
+// elakadt (15 mp feletti) létrehozás/törlés kerül a konzolra.
+const SLOW_OPERATION_THRESHOLD_MS = 15000;
 const METRIC_SAMPLE_SIZE = 20;
 const MEMORY_PRESSURE_LIMIT_BYTES = 384 * 1024 * 1024;
 const MEMORY_WARNING_COOLDOWN_MS = 5 * 60 * 1000;
@@ -2433,7 +2435,11 @@ class TempVoiceManager {
         this.emitWarn(`${baseMessage}, hiba: ${reason}`);
       }
     } else if (durationMs >= this.slowOperationThresholdMs) {
-      this.emitWarn(`${baseMessage}, lassú művelet.`);
+      const what = type === 'delete' ? 'törlése' : 'létrehozása';
+      this.emitWarn(
+        `Ideiglenes hangszoba ${what} ${Math.round(durationMs / 1000)} mp-ig tartott, a Discord lassan válaszolt `
+        + `(csatorna: ${context.channelId ?? 'n/a'}, tag: ${context.memberId ?? 'n/a'}).`,
+      );
     } else {
       this.emitDebug(baseMessage);
     }
