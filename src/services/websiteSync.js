@@ -68,13 +68,7 @@ class WebsiteSyncService {
       console.warn(`Weboldal-szinkron: kikapcsolva, hiányzik: ${missing.join(', ')}. A weboldal élő számai így nem frissülnek.`);
       return;
     }
-    let host = this.url;
-    try {
-      host = new URL(this.url).host;
-    } catch {
-      // A cím formája a feltöltésnél derül ki (hibaüzenettel).
-    }
-    console.log(`Weboldal-szinkron: bekapcsolva (${host}, ${Math.round(this.intervalMs / 60_000)} percenként).`);
+    // Bekapcsolt állapotban csendes: csak a hiba (első sikertelen feltöltés, sorozatos hiba) kerül a konzolra.
     this.firstRunTimer = setTimeout(() => {
       this.firstRunTimer = null;
       void this.runOnce();

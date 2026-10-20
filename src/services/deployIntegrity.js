@@ -79,7 +79,8 @@ function formatList(label, items) {
   return `${label}: ${shown}${rest}`;
 }
 
-// Kiírja az eredményt a konzolra, és visszaadja (a runtime-state is megkapja, így a telepítés utáni ellenőrzés is látja).
+// Csak a hibát írja ki a konzolra (a tulajdonos tiszta konzolt kér); az eredményt visszaadja, a runtime-state is megkapja,
+// így a telepítés utáni ellenőrzés az „ok” állapotot is látja.
 function reportDeployIntegrity(options = {}) {
   const log = options.logger ?? console;
   let result;
@@ -90,9 +91,7 @@ function reportDeployIntegrity(options = {}) {
   }
 
   const shortCommit = result.commit ? result.commit.slice(0, 7) : 'ismeretlen';
-  if (result.status === 'ok') {
-    log.log(`✅ A szerver fájljai egyeznek a GitHubról telepített változattal (${shortCommit}, ${result.fileCount} fájl).`);
-  } else if (result.status === 'mismatch') {
+  if (result.status === 'mismatch') {
     const details = [
       formatList('eltér', result.changed),
       formatList('hiányzik', result.missing),

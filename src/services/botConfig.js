@@ -307,11 +307,9 @@ const rawRestMonitorMaxBackups = Number.parseInt(process.env.REST_MONITOR_MAX_BA
 const REST_MONITOR_MAX_BACKUPS = Number.isFinite(rawRestMonitorMaxBackups)
   ? Math.max(1, Math.min(10, rawRestMonitorMaxBackups))
   : 3;
-// Mindig BE van kapcsolva; csak a kifejezett DATABASE_BACKUP_DISABLED=true kapcsolja ki (a régi DATABASE_BACKUP_ENABLED-et nem olvassuk).
+// Mindig BE van kapcsolva; csak a kifejezett DATABASE_BACKUP_DISABLED=true kapcsolja ki. A régi DATABASE_BACKUP_ENABLED-et
+// nem olvassuk, és szólni sem szólunk miatta (tiszta konzol): ha a .env-ben maradt, egyszerűen nincs hatása.
 const DATABASE_BACKUP_ENABLED = DatabaseBackupService.isBackupEnabledFromEnv(process.env);
-if (/^(false|0|off|no|nem)$/i.test(String(process.env.DATABASE_BACKUP_ENABLED ?? '').trim())) {
-  console.warn('A DATABASE_BACKUP_ENABLED beállítás már nem használt, az adatbázis-mentés be van kapcsolva. Kikapcsolni csak a DATABASE_BACKUP_DISABLED=true tudja.');
-}
 const rawDatabaseBackupIntervalMs = Number.parseInt(process.env.DATABASE_BACKUP_INTERVAL_MS ?? '21600000', 10);
 const DATABASE_BACKUP_INTERVAL_MS = Number.isFinite(rawDatabaseBackupIntervalMs)
   ? Math.max(15 * 60 * 1000, rawDatabaseBackupIntervalMs)
