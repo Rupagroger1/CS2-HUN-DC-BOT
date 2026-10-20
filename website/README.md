@@ -61,7 +61,7 @@ előnézettel, és a hiányzó elemeket a kreditjükből megveszik.
 
 ## További fájlok és megoldások
 
-- `bot.css` + `app.js` (`setupBotChat`): az „A bot” szekció; a csevegő példaadatokkal készült. A parancs-chipek a `/parancsok#horgony` oldalra linkelnek (a horgony a parancs ékezet nélküli neve, pl. `#nyerogep`).
+- `bot.css` + `app.js` (`setupBotChat`): a „Bot” szekció; a csevegő példaadatokkal készült. A parancs-chipek a `/parancsok#horgony` oldalra linkelnek (a horgony a parancs ékezet nélküli neve, pl. `#nyerogep`).
 
 ## A parancsok oldala (`/parancsok`)
 
