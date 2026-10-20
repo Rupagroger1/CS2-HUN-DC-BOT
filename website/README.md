@@ -20,7 +20,7 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/discord` (átirányítás a meghívóra) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
-| `scripts/render-og.mjs` | a megosztási kép (`img/og-*.jpg`) előállítása a hero képernyőképéből |
+| `scripts/render-og.mjs` + `scripts/og-card.html` | a megosztási kép (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva, élesen kicsinyítve |
 
 ## Rangkártya-szerkesztő (`/kartya`)
 
@@ -109,7 +109,11 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   a gombok, a módválasztó, az ügynökök kirajzolt képe és a számok téglalapjait elkerüli; ha nincs hely, kimarad. A pontok száma
   az élő online-számot követi (keretek között). Csak akkor rajzol, ha a hero látszik és a lap előtérben van; a lábléc
   gombjával kikapcsolt mozgásnál és `prefers-reduced-motion` mellett el sem indul. `?debug`: `window.__squads` (pontok, csapat).
-- **Megosztási kép**: minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkét is át kell írni:
-  `cd website && npm i --no-save puppeteer-core && node scripts/render-og.mjs public/img/og-5.jpg` (most az `og-4.jpg` van használatban).
+- **Megosztási kép és szöveg** (amit a Discord, a Messenger stb. a link mellé tesz): a kép a `scripts/og-card.html` sablon, a szöveg
+  az `index.html` `og:description` / `twitter:description` címkéje. A Discord kb. 400 px szélesen mutatja a képet, ezért a sablonban
+  csak nagy elemek legyenek (a korábbi, hero-képernyőképes változat apró szövegei és gombjai kicsiben pixelesnek látszottak).
+  Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkéket is át kell írni (`index.html`,
+  `biztonsag.html`, `csapattars-keresese.html`, `scripts/build-commands.mjs`, majd `node scripts/build-commands.mjs`):
+  `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs public/img/og-6.jpg` (most az `og-5.jpg` van használatban).
 - **Gyorsítótár és ujjlenyomatok**: a JS/CSS fájlok a `_headers` szerint egy évig (`immutable`) gyorsítótárazódnak, a HTML viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`.
 - **Telepítés**: az `audit` ágba kerülő `website/**` változás automatikusan élesre megy (`.github/workflows/website-deploy.yml`, feltöltés előtt a `.github/scripts/website-check.mjs` ellenőrzi az oldalt; a leírás: `docs/deploy-cybrancee.md`). Kézzel: Actions → *Deploy website (Cloudflare Pages)* → Run workflow, vagy a `website` mappából `npm run deploy` (`wrangler pages deploy --branch main --project-name cs2hun`). Visszaállítás: Cloudflare → Workers & Pages → `cs2hun` → Deployments → *Rollback to this deployment*.
