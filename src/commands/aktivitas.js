@@ -28,7 +28,7 @@ const RENDER_TIMEOUT_MS = Number.parseInt(process.env.ACTIVITY_RENDER_TIMEOUT_MS
 const USER_FETCH_TIMEOUT_MS = 4000;
 const DIRECTORY_TIMEOUT_MS = 4000;
 
-// Név és avatar a toplistákhoz; kilépett tagok és botok kimaradnak (mint a többi rangsornál).
+// Név a toplistákhoz; kilépett tagok és botok kimaradnak (mint a többi rangsornál).
 // A jelölteket párhuzamosan oldjuk fel, így a cache-ben nem lévők lekérése is legfeljebb egy időkorlát.
 async function resolveUserRows(guild, items, directoryReady) {
   const candidates = items
@@ -49,16 +49,13 @@ async function resolveUserRows(guild, items, directoryReady) {
       id: item.id,
       name: pickCompactDisplayName(member?.displayName, user?.globalName, user?.username)
         || formatFallbackUserLabel(item.id),
-      avatarUrl: member?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 64 })
-        ?? user?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 64 })
-        ?? null,
       value: item.value,
     };
   }));
   return rows.filter(Boolean).slice(0, TOP_LIMIT);
 }
 
-// Csak az átlagos tagok számára is látható csatornák kerülnek a kártyára, hogy adminisztrátori és
+// Csak az átlagos tagok számára is látható csatornák kerülnek a képre, hogy adminisztrátori és
 // ticket-csatornák neve ne szivárogjon ki. (Az összesítésben minden üzenet benne van.)
 function isPublicChannel(guild, channel) {
   const audienceRoles = [guild.roles.everyone, ...APPROVED_ROLE_IDS.map((id) => guild.roles.cache.get(id))]
@@ -83,20 +80,23 @@ function formatDelta(value, suffix) {
   return `${arrow} **${formatSigned(value, suffix)}**`;
 }
 
-// A kép alatti szöveges rész: toplisták, a változás az összehasonlító időszakhoz képest, és a mérésről
-// szóló megjegyzés. A tagok nevét szövegként írjuk ki: embedben a <@id> csak akkor lesz név, ha a néző
-// kliense épp ismeri az adott tagot, különben nyers azonosító marad. A csatorna-hivatkozás mindig feloldódik.
-function buildDetailsEmbed(summary, { chatters, voiceUsers, channels }) {
+// Tartalék, ha a kép nem készül el: ugyanazok az adatok szövegként, egyetlen embedben. A tagok nevét
+// szövegként írjuk ki: embedben a <@id> csak akkor lesz név, ha a néző kliense épp ismeri az adott tagot.
+function buildFallbackEmbed(summary, { chatters, voiceUsers, channels }) {
   const listText = (rows, format, label) => (rows.length
     ? rows.map((row, index) => `**${index + 1}.** ${label(row)} — ${format(row.value)}`).join('\n')
     : 'Még nincs adat.');
   const userLabel = (row) => `**${escapeMarkdown(row.name)}**`;
   const embed = new EmbedBuilder()
+    .setTitle(`Aktivitás · ${summary.period.label}`)
     .setColor(0x3b89e0)
     .addFields(
-      { name: '💬 Legtöbbet írók', value: listText(chatters, formatNumber, userLabel), inline: true },
-      { name: '🎙️ Legtöbbet voice-ban', value: listText(voiceUsers, formatDuration, userLabel), inline: true },
-      { name: '#️⃣ Legaktívabb csatornák', value: listText(channels, formatNumber, (row) => `<#${row.id}>`), inline: true },
+      { name: 'Üzenetek', value: `${formatNumber(summary.messages)} (${formatNumber(summary.chatters)} író)`, inline: true },
+      { name: 'Voice-csúcs', value: `${formatNumber(summary.peak.count)} fő`, inline: true },
+      { name: 'Voice-idő', value: `${formatDuration(summary.voiceMinutes)} (${formatNumber(summary.voiceUsers)} tag)`, inline: true },
+      { name: 'Legtöbbet írók', value: listText(chatters, formatNumber, userLabel), inline: true },
+      { name: 'Legtöbbet voice-ban', value: listText(voiceUsers, formatDuration, userLabel), inline: true },
+      { name: 'Legaktívabb csatornák', value: listText(channels, formatNumber, (row) => `<#${row.id}>`), inline: true },
     );
 
   const deltas = summary.deltas;
@@ -108,29 +108,16 @@ function buildDetailsEmbed(summary, { chatters, voiceUsers, channels }) {
     ].filter(([, text]) => text).map(([label, text]) => `${label} ${text}`);
     if (parts.length) {
       const basis = summary.compareLabel.charAt(0).toUpperCase() + summary.compareLabel.slice(1);
-      embed.setDescription(`📈 ${basis}:\n${parts.join(' · ')}`);
+      embed.setDescription(`${basis}:\n${parts.join(' · ')}`);
     }
   }
 
-  const footer = [`${formatNumber(summary.commands)} parancshasználat`];
+  const footer = [`${formatNumber(summary.joins)} új tag, ${formatNumber(summary.leaves)} kilépett`, `${formatNumber(summary.commands)} parancshasználat`];
   if (summary.partialCoverage && Number.isFinite(summary.trackingStartedAt)) {
     footer.push(`mérés kezdete: ${formatShortDate(summary.trackingStartedAt)} ${formatTime(summary.trackingStartedAt)}`);
   }
   embed.setFooter({ text: footer.join(' · ') });
   return embed;
-}
-
-// Ha a kép nem készül el: a fő számok is szövegként, a részletek fölött.
-function buildFallbackEmbeds(summary, rows) {
-  const overview = new EmbedBuilder()
-    .setTitle(`Aktivitás · ${summary.period.label}`)
-    .setColor(0x3b89e0)
-    .addFields(
-      { name: 'Üzenetek', value: `${formatNumber(summary.messages)} (${formatNumber(summary.chatters)} író)`, inline: true },
-      { name: 'Voice-csúcs', value: `${formatNumber(summary.peak.count)} fő`, inline: true },
-      { name: 'Voice-idő', value: `${formatDuration(summary.voiceMinutes)} (${formatNumber(summary.voiceUsers)} tag)`, inline: true },
-    );
-  return [overview, buildDetailsEmbed(summary, rows)];
 }
 
 module.exports = {
@@ -191,21 +178,23 @@ module.exports = {
     ]);
     const channels = resolveChannelRows(guild, summary.topChannels);
 
+    // Csak a kép megy ki: minden adat rajta van (a mellé írt szöveget úgysem olvasta senki).
     const rows = { chatters, voiceUsers, channels };
+    let image;
     try {
-      const image = await withTimeout(
-        () => renderActivityCard({ summary }),
+      image = await withTimeout(
+        () => renderActivityCard({ summary, rows }),
         RENDER_TIMEOUT_MS,
         'Aktivitás kártya render',
       );
-      await interaction.editReply({
-        files: [new AttachmentBuilder(image, { name: `aktivitas-${summary.period.key}.png` })],
-        embeds: [buildDetailsEmbed(summary, rows)],
-        allowedMentions: { parse: [] },
-      });
     } catch (error) {
       console.error(`Aktivitás kártya renderelése sikertelen: ${error.message}`);
-      await interaction.editReply({ embeds: buildFallbackEmbeds(summary, rows), allowedMentions: { parse: [] } });
+      await interaction.editReply({ embeds: [buildFallbackEmbed(summary, rows)], allowedMentions: { parse: [] } });
+      return;
     }
+    await interaction.editReply({
+      files: [new AttachmentBuilder(image, { name: `aktivitas-${summary.period.key}.png` })],
+      allowedMentions: { parse: [] },
+    });
   },
 };

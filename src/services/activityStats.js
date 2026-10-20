@@ -581,14 +581,17 @@ function summarizeActivity({
       messages: bucket.m,
       voice: bucket.vp,
       future: period.includesToday && hour > currentHour,
+      // A még tartó óra (vagy több napnál a mai nap) értéke még nőhet.
+      partial: period.includesToday && hour === currentHour,
       untracked: endedBeforeTracking(firstDayStart + (hour + 1) * 3_600_000),
     }))
-    : days.map((record) => ({
+    : days.map((record, index) => ({
       key: record.day,
       day: record.day,
       messages: record.hours.reduce((sum, bucket) => sum + bucket.m, 0),
       voice: record.peak.count,
       future: false,
+      partial: period.includesToday && index === days.length - 1,
       untracked: endedBeforeTracking(dayStartTimestamp(shiftDayKey(record.day, 1))),
     }));
 
