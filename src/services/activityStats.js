@@ -192,10 +192,6 @@ function mergeDayRecord(target, delta) {
   return target;
 }
 
-function cloneDayRecord(record) {
-  return mergeDayRecord(createDayRecord(record.day), record);
-}
-
 function buildDayStateKey(guildId, dayKey) {
   return `${DAY_KEY_PREFIX}:${guildId}:${dayKey}`;
 }
@@ -643,7 +639,6 @@ module.exports = {
   summarizeActivity,
   TIME_ZONE,
   createDayRecord,
-  cloneDayRecord,
   mergeDayRecord,
   normalizeDayRecord,
   getZonedParts,

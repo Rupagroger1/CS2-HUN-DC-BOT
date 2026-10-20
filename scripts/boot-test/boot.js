@@ -31,11 +31,22 @@ const realWriteFileSync = fs.writeFileSync;
 
 // Egységesítés: a gyökér-útvonal helyett <GYOKER>, és a hibaverem sorai (a JSON-ba ágyazottak is) nélkül, mert azok
 // fájl- és sorszámot tartalmaznak, ami egy kód-áthelyezéstől természetesen megváltozik.
+// Windowson a JSON-ba írt útvonalban a \ duplán (\\) szerepel, és a meghajtó betűjele hol nagy, hol kis betű (E: / e:):
+// ezeket is egységesíteni kell, különben két, más mappában futó változat összevetése csak az útvonal miatt eltérne.
+const jsonEscaped = (dir) => JSON.stringify(dir).slice(1, -1);
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ROOT_RE = new RegExp(
+  [...new Set([ROOT, path.resolve(__dirname, '..', '..')])]
+    .flatMap((dir) => [jsonEscaped(dir), dir])
+    .map(escapeRegExp)
+    .join('|'),
+  process.platform === 'win32' ? 'gi' : 'g',
+);
 function norm(text) {
   return String(text)
-    .split(ROOT).join('<GYOKER>')
-    .split(path.resolve(__dirname, '..', '..')).join('<GYOKER>')
-    .replace(/\\n\s*at [^\\"]*/g, '')
+    .replace(ROOT_RE, '<GYOKER>')
+    // A JSON-ba ágyazott veremsor („\n    at …”) a Windowsos útvonal \\ párjain is átível.
+    .replace(/\\n\s*at (?:[^\\"]|\\\\)*/g, '')
     .split('\n')
     .filter((line) => !/^\s+at /.test(line))
     .join('\n');

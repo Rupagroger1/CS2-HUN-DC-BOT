@@ -18,7 +18,6 @@ const PAGE_SIZE = 10;
 const IDLE_TIMEOUT_MS = 120_000;
 const MAX_SESSION_MS = 14 * 60_000;
 const EMBED_COLOR = 0x4b69ff;
-const SUCCESS_COLOR = 0x22c55e;
 const WARN_COLOR = 0xf59e0b;
 
 const ORDER_LABELS = {

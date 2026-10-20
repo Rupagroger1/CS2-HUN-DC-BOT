@@ -250,17 +250,6 @@ async function listEntries(giveawayId) {
   );
 }
 
-async function removeAllEntries(giveawayId) {
-  const db = await initDatabase();
-  await db.run(
-    `
-      DELETE FROM giveaway_entries
-      WHERE giveaway_id = ?
-    `,
-    giveawayId,
-  );
-}
-
 module.exports = {
   createGiveaway,
   setGiveawayMessage,
@@ -275,5 +264,4 @@ module.exports = {
   addEntry,
   getEntryCount,
   listEntries,
-  removeAllEntries,
 };

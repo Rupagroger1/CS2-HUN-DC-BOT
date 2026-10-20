@@ -124,12 +124,6 @@ function formatBanStatus(flag) {
   return flag ? STATUS_OK : STATUS_FAIL;
 }
 
-function formatEconomyBan(status) {
-  if (!status) return 'N/A';
-  const normalized = String(status).toLowerCase();
-  return normalized !== 'none' && normalized !== 'n/a' ? STATUS_OK : STATUS_FAIL;
-}
-
 function isEconomyBanned(status) {
   if (!status) return null;
   const normalized = String(status).toLowerCase();

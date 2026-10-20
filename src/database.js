@@ -690,18 +690,6 @@ async function setJsonState(stateKey, value) {
   );
 }
 
-async function deleteJsonState(stateKey) {
-  const normalizedKey = normalizeStateKey(stateKey);
-  const db = await initDatabase();
-  await db.run(
-    `
-      DELETE FROM app_state
-      WHERE state_key = ?
-    `,
-    normalizedKey,
-  );
-}
-
 async function openSqliteDatabase(filePath) {
   const initSqlJs = require('sql.js');
   const SQL = await initSqlJs({
@@ -3014,7 +3002,6 @@ async function initDatabase() {
 module.exports = {
   isDatabaseUnavailableError,
   isDatabaseOutageActive,
-  deleteJsonState,
   flushDatabase,
   getDatabasePath,
   getDatabaseProvider,

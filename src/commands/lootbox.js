@@ -47,15 +47,6 @@ const rarityColors = {
   gold: '#d6b400',
 };
 
-const rarityEmojis = {
-  blue: '🔹',
-  purple: '🟣',
-  pink: '🌸',
-  red: '🔴',
-  gold: '⭐',
-  default: '▫️',
-};
-
 function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }

@@ -570,15 +570,9 @@ async function translateToHungarianDetailed(text, options = {}) {
   });
 }
 
-async function translateToHungarian(text) {
-  const result = await translateToHungarianDetailed(text, { allowSourceFallback: true });
-  return result.text;
-}
-
 module.exports = {
   applyGlossary,
   assessHungarianTranslation,
   chunkText,
-  translateToHungarian,
   translateToHungarianDetailed,
 };

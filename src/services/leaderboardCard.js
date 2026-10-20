@@ -74,37 +74,6 @@ function formatNumber(value) {
   return NUMBER_FORMAT.format(value);
 }
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function lerp(start, end, t) {
-  return start + ((end - start) * t);
-}
-
-function hslaColor(h, s, l, a = 1) {
-  return `hsla(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}% / ${a})`;
-}
-
-function getPageBadgeStyle(page) {
-  const t = clamp((page - 1) / 8, 0, 1);
-  const startHue = lerp(220, 242, t);
-  const endHue = lerp(206, 266, t);
-  const topColor = hslaColor(startHue, lerp(86, 82, t), lerp(62, 56, t), 0.98);
-  const bottomColor = hslaColor(endHue, lerp(90, 84, t), lerp(67, 60, t), 0.94);
-  const stroke = hslaColor(lerp(206, 236, t), lerp(96, 86, t), lerp(88, 76, t), 0.2);
-  const shadowColor = hslaColor(lerp(208, 258, t), lerp(92, 84, t), lerp(62, 56, t), lerp(0.38, 0.28, t));
-  const textColor = t < 0.08 ? '#f8fdff' : '#eef4ff';
-
-  return {
-    colors: [topColor, bottomColor],
-    stroke,
-    shadowColor,
-    textColor,
-    shadowBlur: t < 0.08 ? 24 : 20,
-  };
-}
-
 function normalizeDisplayName(value) {
   if (!value) return '';
   return String(value)
@@ -834,10 +803,6 @@ module.exports = {
   drawCirclePath,
   drawGlowText,
   formatNumber,
-  clamp,
-  lerp,
-  hslaColor,
-  getPageBadgeStyle,
   normalizeDisplayName,
   sanitizeDisplayCandidate,
   pickDisplayName,

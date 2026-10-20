@@ -68,12 +68,6 @@ async function getOwnedThemeIdSet(db, guildId, userId) {
   return new Set((rows ?? []).map((row) => row.shopItemId.slice(ITEM_PREFIX.length)));
 }
 
-async function listOwnedThemeIds({ guildId, userId }) {
-  const db = await initDatabase();
-  const owned = await getOwnedThemeIdSet(db, guildId, userId);
-  return [...owned];
-}
-
 async function getCardThemeShopState({ guildId, userId }) {
   const db = await initDatabase();
   await ensureUserRow(db, guildId, userId);
@@ -280,6 +274,5 @@ module.exports = {
   getCardThemeShopState,
   purchaseCardTheme,
   equipCardTheme,
-  listOwnedThemeIds,
   ShopError,
 };

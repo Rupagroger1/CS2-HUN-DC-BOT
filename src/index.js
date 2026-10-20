@@ -2,19 +2,6 @@
 // Elsőként: egyeznek-e a szerver fájljai a GitHubról telepített változattal (lásd services/deployIntegrity.js).
 const deployIntegrity = require('./services/deployIntegrity').reportDeployIntegrity();
 const crypto = require('node:crypto');
-
-if (typeof globalThis.fetch !== 'function') {
-  let cachedFetch = null;
-  globalThis.fetch = (...args) => {
-    if (cachedFetch) {
-      return cachedFetch(...args);
-    }
-    return import('node-fetch').then((module) => {
-      cachedFetch = module.default;
-      return cachedFetch(...args);
-    });
-  };
-}
 const path = require('node:path');
 const fs = require('node:fs');
 const {
