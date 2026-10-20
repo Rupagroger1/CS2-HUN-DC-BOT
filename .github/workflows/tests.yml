@@ -45,6 +45,9 @@ jobs:
       - name: Indítási próba (a bot betöltődik és végigfut egy eseménysoron)
         run: node scripts/boot-test/boot.js
 
+      - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
+        run: node scripts/website-test/weekly.js
+
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)

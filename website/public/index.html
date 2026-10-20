@@ -140,10 +140,10 @@
   </script>
   <script src="/boot.js?v=38a6346bce"></script>
   <link rel="stylesheet" href="/styles.css?v=1fcce2e30d">
-  <link rel="stylesheet" href="/sections.css?v=085f6eca07">
+  <link rel="stylesheet" href="/sections.css?v=55f66a412e">
   <link rel="stylesheet" href="/bot.css?v=e8cd431ed5">
   <link rel="stylesheet" href="/season.css?v=6d16e20a7c">
-  <script src="/app.js?v=2f00a95a7b" defer></script>
+  <script src="/app.js?v=50478af9a3" defer></script>
   <script src="/hero-squads.js?v=18c02170a9" defer></script>
 </head>
 <body>
@@ -645,12 +645,21 @@
         <header class="section__head" data-reveal data-n="04">
           <p class="kicker">Toplista</p>
           <h2 class="section__title" id="toplista-title" data-split>A szerver <span class="text-amber">legaktívabbjai</span></h2>
-          <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve. Lépj szintet, és kerülj fel te is!</p>
+          <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve – összesítve és heti bontásban is. Lépj szintet, és kerülj fel te is!</p>
         </header>
 
-        <div class="board panel" data-board data-reveal>
+        <div class="board-bar" id="heti-toplista" data-board-bar>
+          <div class="board-tabs" role="tablist" aria-label="Toplista időszaka" data-board-tabs hidden>
+            <button class="board-tab" type="button" role="tab" id="board-tab-all" aria-selected="true" aria-controls="board-panel" data-board-view="all">Összesített</button>
+            <button class="board-tab" type="button" role="tab" id="board-tab-week" aria-selected="false" aria-controls="board-panel" tabindex="-1" data-board-view="week"><span class="live-dot" aria-hidden="true"></span>Ez a hét</button>
+            <button class="board-tab" type="button" role="tab" id="board-tab-last" aria-selected="false" aria-controls="board-panel" tabindex="-1" data-board-view="last" hidden>Múlt hét</button>
+          </div>
+          <p class="board-bar__period" data-board-period hidden></p>
+        </div>
+
+        <div class="board panel" id="board-panel" data-board data-reveal>
           <div class="board__head" aria-hidden="true">
-            <span>Hely</span><span>Játékos</span><span class="c-msg">Üzenet</span><span class="c-voice">Hang</span><span class="c-level">Szint</span>
+            <span>Hely</span><span>Játékos</span><span class="c-msg">Üzenet</span><span class="c-voice">Hang</span><span class="c-level" data-board-metric>Szint</span>
           </div>
           <div class="board__rows" data-board-rows>
             <p class="board__empty" data-board-empty>A toplista hamarosan megjelenik.</p>
