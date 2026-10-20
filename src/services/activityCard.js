@@ -1,44 +1,111 @@
-// A /aktivitas kártyája: középen cím, balra az időszak, jobbra a dátum; négy mutató-csempe és két
-// oszlopdiagram (üzenetek, voice-létszám). A Discord kb. 550 px szélesen mutatja, ezért 1100 px széles
-// és nagy betűs; a toplisták és a változások szövegként (embedben) kerülnek a kép alá.
-const { createCanvas } = require('@napi-rs/canvas');
-const {
-  IMAGE_FONT,
-  IMAGE_TEXT,
-  drawRoundedRect,
-  fillRoundedRect,
-  drawAmbientBackground,
-  drawCardHeader,
-  formatNumber,
-} = require('./leaderboardCard');
+// A /aktivitás kártyája: egyetlen kép, minden adattal (a parancs nem ír mellé szöveget).
+// Felülről lefelé: fejléc (cím, időszak, dátum) · négy fő mutató a változással · két oszlopdiagram
+// (üzenetek, voice-csúcs) · három top 5-ös lista · lábjegyzet. Lapos, sötét felület, vékony vonalak,
+// Inter betű; 1100 px széles, hogy a Discord kb. 50%-os nézetében is olvasható legyen.
+const path = require('path');
+const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+const { drawRoundedRect, fillRoundedRect, truncateToWidth, formatNumber } = require('./leaderboardCard');
 const { TIME_ZONE, dayKeyWeekday } = require('./activityStats');
-const {
-  TILE_HEIGHT,
-  formatSigned,
-  drawPanel,
-  drawPanelTitle,
-  drawMutedText,
-  drawChatIcon,
-  drawMicIcon,
-  drawClockIcon,
-  drawMembersIcon,
-  drawTile,
-} = require('./cardWidgets');
+const { formatSigned } = require('./cardWidgets');
 
 const WIDTH = 1100;
-const PADDING = 28;
-const HEADER_HEIGHT = 84;
-const GAP = 16;
-const CHART_HEIGHT = 300;
+const PAD = 24;
+const GAP = 12;
+const HEADER_HEIGHT = 44;
+const KPI_HEIGHT = 128;
+const CHART_HEIGHT = 212;
+const LIST_HEIGHT = 204;
+const FOOTER_HEIGHT = 36;
+const OUTER_RADIUS = 24;
+const PANEL_RADIUS = 16;
+const LIST_LIMIT = 5;
 
-// Diagram-színek (validálva a sötét panel-felületen: világosság-sáv, színtévesztő-elkülönülés, kontraszt).
-const MESSAGE_COLOR = '#3b89e0';
-const VOICE_COLOR = '#c4861f';
-const MEMBER_COLOR = '#7c6fe0';
-const GRID_COLOR = 'rgba(180, 205, 255, 0.09)';
-const BASELINE_COLOR = 'rgba(180, 205, 255, 0.24)';
+const COLORS = {
+  backgroundTop: '#0e1524',
+  backgroundBottom: '#0a0f19',
+  panel: '#121b2b',
+  panelStroke: 'rgba(160, 185, 230, 0.10)',
+  divider: 'rgba(160, 185, 230, 0.10)',
+  grid: 'rgba(160, 185, 230, 0.08)',
+  baseline: 'rgba(160, 185, 230, 0.24)',
+  noData: 'rgba(160, 185, 230, 0.06)',
+  text: '#eaf0fa',
+  secondary: '#a7b4ca',
+  muted: '#8290a8',
+  up: '#4ade80',
+  down: '#f87171',
+  // Diagram-színek, validálva a panel színén (#121b2b): világosság-sáv, színtévesztő-elkülönülés, kontraszt.
+  message: '#3b89e0',
+  voice: '#c4861f',
+};
 
-const WEEKDAY_SHORT = ['V', 'H', 'K', 'Sze', 'Cs', 'P', 'Szo'];
+// Az Inter változtatható betű: a vastagságot a „wght” tengely adja, a ctx.font súlya csak a
+// tartalék betűknek (DejaVu) szól. Ha az Inter nem tölthető be, a DejaVu rajzol.
+const INTER_PATH = path.join(__dirname, '..', '..', 'assets', 'fonts', 'Inter-Regular.ttf');
+const FONT_STACK = '"Inter", "DejaVu Sans", "Noto Sans", sans-serif';
+const CAP_HEIGHT = 0.727;
+let fontReady = null;
+
+function ensureFont() {
+  if (fontReady === null) {
+    try {
+      fontReady = GlobalFonts.has('Inter') || Boolean(GlobalFonts.registerFromPath(INTER_PATH, 'Inter'));
+    } catch {
+      fontReady = false;
+    }
+  }
+  return fontReady;
+}
+
+function setFont(ctx, size, weight) {
+  ctx.fontVariationSettings = `"wght" ${weight}`;
+  ctx.font = `${weight >= 600 ? 'bold' : 'normal'} ${size}px ${FONT_STACK}`;
+}
+
+function measureText(ctx, text, size, weight) {
+  ctx.save();
+  setFont(ctx, size, weight);
+  const width = ctx.measureText(text).width;
+  ctx.restore();
+  return width;
+}
+
+// Alapvonalra igazított szöveg; a visszatérési érték a kirajzolt szélesség.
+function drawText(ctx, text, x, baseline, {
+  size = 22,
+  weight = 500,
+  color = COLORS.text,
+  align = 'left',
+  maxWidth = null,
+} = {}) {
+  if (!text) return 0;
+  ctx.save();
+  setFont(ctx, size, weight);
+  const content = maxWidth ? truncateToWidth(ctx, String(text), maxWidth) : String(text);
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(content, x, baseline);
+  const width = ctx.measureText(content).width;
+  ctx.restore();
+  return width;
+}
+
+// Az a betűméret (maxSize és minSize között), amellyel a szöveg kifér; utána „…” vág.
+function fitSize(ctx, text, maxWidth, maxSize, minSize, weight) {
+  let size = maxSize;
+  while (size > minSize && measureText(ctx, text, size, weight) > maxWidth) {
+    size -= 1;
+  }
+  return size;
+}
+
+// Függőlegesen középre: a nagybetűk magasságát igazítjuk a középvonalhoz.
+function centeredBaseline(midY, size) {
+  return Math.round(midY + (size * CAP_HEIGHT) / 2);
+}
+
+// --- Formázás ---
 
 const TIME_FORMAT = new Intl.DateTimeFormat('hu-HU', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit' });
 const SHORT_DATE_FORMAT = new Intl.DateTimeFormat('hu-HU', { timeZone: TIME_ZONE, month: 'short', day: 'numeric' });
@@ -52,7 +119,7 @@ function formatShortDate(timestamp) {
 }
 
 // Napkulcsból rövid dátum: „2026-09-26” -> „09. 26.”
-function parseDayKeyLabel(dayKey) {
+function dayLabel(dayKey) {
   return `${dayKey.slice(5, 7)}. ${dayKey.slice(8, 10)}.`;
 }
 
@@ -66,18 +133,26 @@ function formatDuration(totalMinutes) {
   return `${hours} óra ${rest} perc`;
 }
 
-// Csempébe rövidebb forma: egy óra fölött egész órára kerekítve („87 óra”), alatta percben.
+// Fő mutatóhoz: egy óra fölött egész órára kerekítve („87 óra”), alatta percben.
 function formatDurationShort(totalMinutes) {
   const minutes = Math.max(0, Math.round(Number(totalMinutes) || 0));
   return minutes < 60 ? `${minutes} perc` : `${formatNumber(Math.round(minutes / 60))} óra`;
 }
 
-// „Szép” tengelyosztás: 1-2-5 lépcsők, legfeljebb ~4 rács-sor; egész értékekhez legalább 1-es lépés.
-function niceTicks(maxValue, targetCount = 4) {
+// Listába: 10 óra alatt óra + perc („3 óra 20 perc”), fölötte egész óra („95 óra”), hogy a név is elférjen.
+function formatListDuration(totalMinutes) {
+  const minutes = Math.max(0, Math.round(Number(totalMinutes) || 0));
+  if (minutes < 600) return formatDuration(minutes);
+  return `${formatNumber(Math.round(minutes / 60))} óra`;
+}
+
+// „Szép” tengelyosztás: 1-2-5 lépcsők (25-től felfelé 2,5 is), kb. 3 rács-sor; mindig egész lépés.
+function niceTicks(maxValue, targetCount = 3) {
   if (!(maxValue > 0)) return [0];
   const rawStep = maxValue / targetCount;
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
-  const step = Math.max(1, [1, 2, 5, 10].map((factor) => factor * magnitude).find((candidate) => candidate >= rawStep));
+  const factors = magnitude >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10];
+  const step = Math.max(1, factors.map((factor) => factor * magnitude).find((candidate) => candidate >= rawStep));
   const ticks = [];
   for (let value = 0; value < maxValue + step; value += step) {
     ticks.push(value);
@@ -86,143 +161,109 @@ function niceTicks(maxValue, targetCount = 4) {
   return ticks;
 }
 
-// --- Oszlopdiagram ---
+// A csatornanév eleji díszítése (emoji, „┃”, „|”) le, és a betűkészletben nem szereplő emojik ki.
+function cleanChannelName(name) {
+  const raw = String(name ?? '');
+  const cleaned = raw
+    .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/[^\p{L}\p{N}]+$/u, '')
+    .trim();
+  return cleaned || raw;
+}
 
-function drawBarChart(ctx, x, y, width, height, chart) {
-  drawPanel(ctx, x, y, width, height);
-  drawPanelTitle(ctx, chart.title, x + 24, y + 40, 26);
+// --- Alapelemek ---
 
-  const plotLeft = x + 78;
-  const plotRight = x + width - 24;
-  const plotTop = y + 90;
-  const plotBottom = y + height - 50;
-  const plotHeight = plotBottom - plotTop;
-  const points = chart.points;
-  const maxValue = Math.max(0, ...points.map((point) => (point.future ? 0 : point.value)));
-  const ticks = niceTicks(maxValue);
-  const scaleMax = ticks[ticks.length - 1] || 1;
+function drawBackground(ctx, width, height) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, COLORS.backgroundTop);
+  gradient.addColorStop(1, COLORS.backgroundBottom);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+}
 
-  // Rács és tengelyfeliratok (a 0-s alapvonal kicsit erősebb).
-  ticks.forEach((tick) => {
-    const tickY = Math.round(plotBottom - (tick / scaleMax) * plotHeight) + 0.5;
-    ctx.save();
-    ctx.strokeStyle = tick === 0 ? BASELINE_COLOR : GRID_COLOR;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(plotLeft, tickY);
-    ctx.lineTo(plotRight, tickY);
-    ctx.stroke();
-    ctx.restore();
-    drawMutedText(ctx, formatNumber(tick), plotLeft - 14, tickY, { align: 'right', size: 22 });
-  });
+function drawPanel(ctx, x, y, width, height) {
+  fillRoundedRect(ctx, x + 0.5, y + 0.5, width - 1, height - 1, PANEL_RADIUS, COLORS.panel, COLORS.panelStroke);
+}
 
-  const slot = (plotRight - plotLeft) / points.length;
-  const barWidth = Math.max(5, Math.min(28, Math.floor(slot * 0.64)));
+function drawVerticalDivider(ctx, x, top, bottom) {
+  ctx.save();
+  ctx.strokeStyle = COLORS.divider;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(Math.round(x) + 0.5, top);
+  ctx.lineTo(Math.round(x) + 0.5, bottom);
+  ctx.stroke();
+  ctx.restore();
+}
 
-  // A mérés előtti szakasz halvány sávot kap (mindig az elején van), hogy ne nullának látsszon.
-  const untrackedCount = points.findIndex((point) => !point.untracked);
-  const untrackedSlots = untrackedCount < 0 ? points.length : untrackedCount;
-  if (untrackedSlots > 0) {
-    const bandWidth = slot * untrackedSlots;
-    fillRoundedRect(ctx, plotLeft + 2, plotTop - 8, bandWidth - 4, plotHeight + 8, 8, 'rgba(148, 163, 184, 0.07)');
-    ctx.save();
-    ctx.font = `600 22px ${IMAGE_FONT}`;
-    const bandLabel = 'nincs adat';
-    if (ctx.measureText(bandLabel).width + 16 <= bandWidth) {
-      drawMutedText(ctx, bandLabel, plotLeft + bandWidth / 2, plotTop + plotHeight / 2, { align: 'center', size: 22 });
-    }
-    ctx.restore();
-  }
-
-  let maxIndex = -1;
-  points.forEach((point, index) => {
-    if (!point.future && point.value > 0 && (maxIndex < 0 || point.value > points[maxIndex].value)) {
-      maxIndex = index;
-    }
-  });
-
-  points.forEach((point, index) => {
-    const centerX = plotLeft + slot * (index + 0.5);
-    if (point.label) {
-      drawMutedText(ctx, point.label, centerX, plotBottom + 28, { align: 'center', size: 22 });
-    }
-    if (point.future || !(point.value > 0)) return;
-    const barHeight = Math.max(3, (point.value / scaleMax) * plotHeight);
-    const barX = Math.round(centerX - barWidth / 2);
-    const barTop = plotBottom - barHeight;
-    const radius = Math.min(5, barHeight / 2, barWidth / 2);
-    // Lekerekített adat-vég, szögletes alap.
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(barX, plotBottom);
-    ctx.lineTo(barX, barTop + radius);
-    ctx.quadraticCurveTo(barX, barTop, barX + radius, barTop);
-    ctx.lineTo(barX + barWidth - radius, barTop);
-    ctx.quadraticCurveTo(barX + barWidth, barTop, barX + barWidth, barTop + radius);
-    ctx.lineTo(barX + barWidth, plotBottom);
-    ctx.closePath();
-    ctx.fillStyle = chart.color;
-    ctx.globalAlpha = index === maxIndex ? 1 : 0.78;
-    ctx.fill();
-    ctx.restore();
-  });
-
-  if (maxIndex >= 0) {
-    // Csak a legnagyobb érték kap feliratot: az olvasható, a többit a tengely hordozza.
-    const point = points[maxIndex];
-    const centerX = plotLeft + slot * (maxIndex + 0.5);
-    const barTop = plotBottom - Math.max(3, (point.value / scaleMax) * plotHeight);
-    ctx.save();
-    ctx.font = `800 24px ${IMAGE_FONT}`;
-    const label = chart.formatValue(point.value);
-    const labelWidth = ctx.measureText(label).width;
-    const labelX = Math.min(plotRight - labelWidth / 2, Math.max(plotLeft + labelWidth / 2, centerX));
-    ctx.fillStyle = IMAGE_TEXT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText(label, labelX, barTop - 10);
-    ctx.restore();
+// Kis háromszög a változás irányával (a betűkészlettől függetlenül rajzolva).
+function drawTriangle(ctx, x, midY, size, direction, color) {
+  ctx.save();
+  ctx.beginPath();
+  if (direction > 0) {
+    ctx.moveTo(x, midY + size / 2);
+    ctx.lineTo(x + size / 2, midY - size / 2);
+    ctx.lineTo(x + size, midY + size / 2);
   } else {
-    drawMutedText(ctx, chart.emptyText, (plotLeft + plotRight) / 2, plotTop + plotHeight / 2 - 8, {
-      align: 'center',
-      size: 24,
-      maxWidth: plotRight - plotLeft - 20,
-    });
+    ctx.moveTo(x, midY - size / 2);
+    ctx.lineTo(x + size / 2, midY + size / 2);
+    ctx.lineTo(x + size, midY - size / 2);
   }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
 }
 
-// --- Összeállítás ---
-
-function buildChartPoints(summary, pick) {
-  const count = summary.series.length;
-  return summary.series.map((point, index) => {
-    let label = '';
-    if (point.hour !== undefined) {
-      label = point.hour % 6 === 0 ? `${String(point.hour).padStart(2, '0')}:00` : '';
-    } else if (count <= 7) {
-      label = WEEKDAY_SHORT[dayKeyWeekday(point.day)];
-    } else if ((count - 1 - index) % 7 === 0) {
-      // Szóköz nélkül („09.05.”), hogy hetenként elférjenek egymás mellett.
-      label = `${point.day.slice(5, 7)}.${point.day.slice(8, 10)}.`;
-    }
-    return { label, value: pick(point), future: point.future, untracked: Boolean(point.untracked) };
-  });
+// Jobbra igazított változás-jelzés: „▲ 12%” zölden, „▼ 8%” pirosan, „±0%” szürkén.
+function drawDelta(ctx, rightX, baseline, delta, size = 22) {
+  if (!delta) return 0;
+  const color = delta.direction > 0 ? COLORS.up : delta.direction < 0 ? COLORS.down : COLORS.secondary;
+  const textWidth = drawText(ctx, delta.text, rightX, baseline, { size, weight: 700, color, align: 'right' });
+  if (!delta.direction) return textWidth;
+  const triangle = Math.round(size * 0.52);
+  const midY = baseline - (size * CAP_HEIGHT) / 2;
+  drawTriangle(ctx, rightX - textWidth - 8 - triangle, midY, triangle, delta.direction, color);
+  return textWidth + 8 + triangle;
 }
 
-// Jobb felső címke: a dátum (ma az aktuális időponttal), több napnál a tartomány.
+function toDelta(value, suffix) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null;
+  const direction = Math.sign(value);
+  const text = direction ? `${formatNumber(Math.abs(value))}${suffix}` : `±0${suffix}`;
+  return { direction, text };
+}
+
+// --- Fejléc ---
+
+function drawHeader(ctx, summary, x, y, width) {
+  const baseline = centeredBaseline(y + HEADER_HEIGHT / 2, 36);
+  drawText(ctx, 'Aktivitás', x + 4, baseline, { size: 36, weight: 800 });
+
+  const right = x + width - 4;
+  const dateText = buildDateLabel(summary);
+  const dateWidth = drawText(ctx, dateText, right, baseline, { size: 24, weight: 500, color: COLORS.secondary, align: 'right' });
+  const separatorX = right - dateWidth - 16;
+  drawText(ctx, '·', separatorX, baseline, { size: 24, weight: 700, color: COLORS.muted, align: 'right' });
+  drawText(ctx, summary.period.label, separatorX - 22, baseline, { size: 24, weight: 700, align: 'right' });
+}
+
+// A dátum (ma az aktuális időponttal), több napnál a tartomány.
 function buildDateLabel(summary) {
   const { period } = summary;
   const firstDay = period.dayKeys[0];
   const lastDay = period.dayKeys[period.dayKeys.length - 1];
   if (firstDay === lastDay) {
-    return period.includesToday
-      ? `${parseDayKeyLabel(firstDay)} ${formatTime(summary.generatedAt)}`
-      : parseDayKeyLabel(firstDay);
+    return period.includesToday ? `${dayLabel(firstDay)} ${formatTime(summary.generatedAt)}` : dayLabel(firstDay);
   }
-  return `${parseDayKeyLabel(firstDay)} – ${parseDayKeyLabel(lastDay)}`;
+  return `${dayLabel(firstDay)} – ${dayLabel(lastDay)}`;
 }
 
-function buildTiles(summary) {
+// --- Fő mutatók ---
+
+function buildKpis(summary) {
+  const deltas = summary.deltas ?? {};
   let peakSub = 'még senki';
   if (summary.peak.count > 0 && summary.peak.at) {
     peakSub = summary.period.dayKeys.length === 1
@@ -233,83 +274,430 @@ function buildTiles(summary) {
     {
       label: 'Üzenetek',
       value: formatNumber(summary.messages),
-      sub: summary.chatters ? `${formatNumber(summary.chatters)} aktív író` : 'még nincs',
-      color: MESSAGE_COLOR,
-      icon: drawChatIcon,
+      sub: summary.chatters ? `${formatNumber(summary.chatters)} aktív író` : 'még senki',
+      delta: toDelta(deltas.messagesPercent, '%'),
     },
     {
       label: 'Voice-csúcs',
       value: `${formatNumber(summary.peak.count)} fő`,
       sub: peakSub,
-      color: VOICE_COLOR,
-      icon: drawMicIcon,
+      delta: toDelta(deltas.peakDiff, ' fő'),
     },
     {
       label: 'Voice-idő',
       value: formatDurationShort(summary.voiceMinutes),
       sub: summary.voiceUsers ? `${formatNumber(summary.voiceUsers)} tag volt bent` : 'még senki',
-      color: VOICE_COLOR,
-      icon: drawClockIcon,
+      delta: toDelta(deltas.voiceMinutesPercent, '%'),
     },
     {
       label: 'Új tagok',
       value: formatSigned(summary.joins).replace('±0', '0'),
       sub: `${formatNumber(summary.leaves)} kilépett`,
-      color: MEMBER_COLOR,
-      icon: drawMembersIcon,
+      delta: null,
     },
   ];
 }
 
-async function renderActivityCard({ summary }) {
-  const height = PADDING + HEADER_HEIGHT + GAP + TILE_HEIGHT + GAP + CHART_HEIGHT + PADDING;
+function drawKpiRow(ctx, kpis, x, y, width) {
+  drawPanel(ctx, x, y, width, KPI_HEIGHT);
+  const cellWidth = width / kpis.length;
+  kpis.forEach((kpi, index) => {
+    const cellX = x + index * cellWidth;
+    if (index > 0) drawVerticalDivider(ctx, cellX, y + 20, y + KPI_HEIGHT - 20);
+    const left = cellX + 24;
+    const right = cellX + cellWidth - 18;
+    const innerWidth = right - left;
+
+    const labelBaseline = y + 36;
+    const deltaWidth = kpi.delta ? measureText(ctx, kpi.delta.text, 22, 700) + (kpi.delta.direction ? 19 : 0) + 10 : 0;
+    drawText(ctx, kpi.label, left, labelBaseline, {
+      size: 22,
+      weight: 600,
+      color: COLORS.secondary,
+      maxWidth: innerWidth - deltaWidth,
+    });
+    drawDelta(ctx, right, labelBaseline, kpi.delta);
+
+    const valueSize = fitSize(ctx, kpi.value, innerWidth, 46, 32, 750);
+    drawText(ctx, kpi.value, left - 1, y + 83, { size: valueSize, weight: 750, maxWidth: innerWidth });
+    drawText(ctx, kpi.sub, left, y + 110, { size: 22, weight: 500, color: COLORS.muted, maxWidth: innerWidth });
+  });
+}
+
+// --- Oszlopdiagram ---
+
+const MONTH_SHORT_FORMAT = new Intl.DateTimeFormat('hu-HU', { timeZone: 'UTC', month: 'short' });
+
+// Napkulcsból tengelyfelirat, a hónap csak hónapváltáskor: „22.”, „29.”, „okt. 6.”, „13.”, „20.”. Így hetente
+// kifér, és a legutolsó (a mai nap) sem lóg ki a szélén. Ha nincs hónapváltás, az első felirat kapja a hónapot.
+function axisDayLabel(dayKey, previousDayKey, endDayKey) {
+  const day = Number(dayKey.slice(8, 10));
+  const month = dayKey.slice(0, 7);
+  const showMonth = previousDayKey ? previousDayKey.slice(0, 7) !== month : endDayKey?.slice(0, 7) === month;
+  if (!showMonth) return `${day}.`;
+  return `${MONTH_SHORT_FORMAT.format(new Date(`${dayKey}T12:00:00Z`))} ${day}.`;
+}
+
+// Feliratjelöltek: óránként 6 óránként, 7 napnál a hét napja, hosszabb időszaknál hetente a mai naptól
+// visszafelé (dateDay: a felirat a kirajzoláskor kapja meg a hónapot, lásd layoutAxisLabels).
+function buildChartPoints(summary, pick) {
+  const count = summary.series.length;
+  return summary.series.map((point, index) => {
+    let label = '';
+    let dateDay = null;
+    if (point.hour !== undefined) {
+      label = point.hour % 6 === 0 ? `${point.hour}:00` : '';
+    } else if (count <= 7) {
+      label = WEEKDAY_SHORT[dayKeyWeekday(point.day)];
+    } else if ((count - 1 - index) % 7 === 0) {
+      dateDay = point.day;
+    }
+    return {
+      label,
+      dateDay,
+      value: pick(point),
+      future: Boolean(point.future),
+      untracked: Boolean(point.untracked),
+      partial: Boolean(point.partial),
+    };
+  });
+}
+
+const WEEKDAY_SHORT = ['V', 'H', 'K', 'Sze', 'Cs', 'P', 'Szo'];
+const AXIS_LABEL_GAP = 14;
+
+// Az x-tengely feliratai balról jobbra; ütközésnél a korábbi marad ki, így a legutolsó (a mai) mindig
+// látszik. A dátumoknál a hónap a kirajzolt feliratok közti hónapváltásra kerül (lásd axisDayLabel).
+function layoutAxisLabels(ctx, points, plotLeft, plotRight, slot) {
+  const endDay = [...points].reverse().find((point) => point.dateDay)?.dateDay ?? null;
+  const placed = [];
+  points.forEach((point, index) => {
+    if (!point.label && !point.dateDay) return;
+    for (;;) {
+      const before = placed[placed.length - 1];
+      const text = point.dateDay ? axisDayLabel(point.dateDay, before?.day ?? null, endDay) : point.label;
+      const width = measureText(ctx, text, 22, 500);
+      const centerX = plotLeft + slot * (index + 0.5);
+      const x = Math.min(plotRight - width / 2, Math.max(plotLeft + width / 2, centerX));
+      if (before && x - width / 2 < before.right + AXIS_LABEL_GAP) {
+        placed.pop();
+        continue;
+      }
+      placed.push({ text, x, right: x + width / 2, day: point.dateDay });
+      return;
+    }
+  });
+  return placed;
+}
+
+// A teljes (mért, lezárt) napok átlaga; a mai, még tartó nap és a mérés előtti napok kimaradnak.
+function averageOfCompleteDays(points) {
+  const complete = points.filter((point) => !point.untracked && !point.future && !point.partial);
+  if (!complete.length) return null;
+  return complete.reduce((sum, point) => sum + point.value, 0) / complete.length;
+}
+
+function drawBarPath(ctx, x, bottom, width, height, radius) {
+  const top = bottom - height;
+  const r = Math.min(radius, height, width / 2);
+  ctx.beginPath();
+  ctx.moveTo(x, bottom);
+  ctx.lineTo(x, top + r);
+  ctx.quadraticCurveTo(x, top, x + r, top);
+  ctx.lineTo(x + width - r, top);
+  ctx.quadraticCurveTo(x + width, top, x + width, top + r);
+  ctx.lineTo(x + width, bottom);
+  ctx.closePath();
+}
+
+function drawNoDataBand(ctx, x, top, width, height) {
+  ctx.save();
+  drawRoundedRect(ctx, x, top, width, height, 6);
+  ctx.clip();
+  ctx.fillStyle = COLORS.noData;
+  ctx.fillRect(x, top, width, height);
+  ctx.strokeStyle = 'rgba(160, 185, 230, 0.07)';
+  ctx.lineWidth = 1.5;
+  for (let offset = -height; offset < width; offset += 12) {
+    ctx.beginPath();
+    ctx.moveTo(x + offset, top + height);
+    ctx.lineTo(x + offset + height, top);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBarChart(ctx, x, y, width, height, chart) {
+  drawPanel(ctx, x, y, width, height);
+  const titleBaseline = y + 40;
+  drawText(ctx, chart.title, x + 24, titleBaseline, { size: 24, weight: 700 });
+  if (chart.note) {
+    drawText(ctx, chart.note, x + width - 22, titleBaseline, { size: 22, weight: 500, color: COLORS.secondary, align: 'right' });
+  }
+
+  const points = chart.points;
+  const values = points.filter((point) => !point.future && !point.untracked).map((point) => point.value);
+  const maxValue = Math.max(0, ...values);
+  // A legnagyobb oszlop fölött maradjon hely a feliratának.
+  const ticks = niceTicks(maxValue * 1.12);
+  const scaleMax = ticks[ticks.length - 1] || 1;
+  const tickLabels = ticks.map((tick) => formatNumber(tick));
+  const axisWidth = Math.max(...tickLabels.map((label) => measureText(ctx, label, 22, 500)));
+
+  const plotLeft = x + 24 + axisWidth + 14;
+  const plotRight = x + width - 22;
+  const plotTop = y + 62;
+  const plotBottom = y + height - 44;
+  const plotHeight = plotBottom - plotTop;
+
+  ticks.forEach((tick, index) => {
+    const tickY = Math.round(plotBottom - (tick / scaleMax) * plotHeight) + 0.5;
+    ctx.save();
+    ctx.strokeStyle = tick === 0 ? COLORS.baseline : COLORS.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, tickY);
+    ctx.lineTo(plotRight, tickY);
+    ctx.stroke();
+    ctx.restore();
+    drawText(ctx, tickLabels[index], plotLeft - 14, centeredBaseline(tickY, 22), {
+      size: 22,
+      weight: 500,
+      color: COLORS.muted,
+      align: 'right',
+    });
+  });
+
+  const slot = (plotRight - plotLeft) / points.length;
+  const barWidth = Math.max(4, Math.min(26, Math.floor(slot * 0.62)));
+
+  // A mérés előtti szakasz (mindig az elején) sraffozott sávot kap, hogy ne nullának látsszon.
+  const firstTracked = points.findIndex((point) => !point.untracked);
+  const untrackedSlots = firstTracked < 0 ? points.length : firstTracked;
+  if (untrackedSlots > 0) {
+    const bandWidth = slot * untrackedSlots;
+    drawNoDataBand(ctx, plotLeft + 1, plotTop, bandWidth - 2, plotHeight);
+    const label = 'nincs adat';
+    if (measureText(ctx, label, 22, 500) + 16 <= bandWidth) {
+      drawText(ctx, label, plotLeft + bandWidth / 2, centeredBaseline(plotTop + plotHeight / 2, 22), {
+        size: 22,
+        weight: 500,
+        color: COLORS.muted,
+        align: 'center',
+      });
+    }
+  }
+
+  let maxIndex = -1;
+  points.forEach((point, index) => {
+    if (point.future || point.untracked || !(point.value > 0)) return;
+    if (maxIndex < 0 || point.value > points[maxIndex].value) maxIndex = index;
+  });
+
+  for (const label of layoutAxisLabels(ctx, points, plotLeft, plotRight, slot)) {
+    drawText(ctx, label.text, label.x, plotBottom + 30, { size: 22, weight: 500, color: COLORS.muted, align: 'center' });
+  }
+
+  points.forEach((point, index) => {
+    const centerX = plotLeft + slot * (index + 0.5);
+    if (point.future || point.untracked || !(point.value > 0)) return;
+    const barHeight = Math.max(3, (point.value / scaleMax) * plotHeight);
+    ctx.save();
+    drawBarPath(ctx, Math.round(centerX - barWidth / 2), plotBottom, barWidth, barHeight, 4);
+    ctx.fillStyle = chart.color;
+    // A még tartó nap (vagy óra) halványabb: az értéke még nőhet.
+    ctx.globalAlpha = point.partial ? 0.42 : 1;
+    ctx.fill();
+    ctx.restore();
+  });
+
+  if (maxIndex >= 0) {
+    // Csak a legnagyobb érték kap feliratot; a többit a tengely hordozza.
+    const point = points[maxIndex];
+    const centerX = plotLeft + slot * (maxIndex + 0.5);
+    const barTop = plotBottom - Math.max(3, (point.value / scaleMax) * plotHeight);
+    const label = chart.formatValue(point.value);
+    const labelWidth = measureText(ctx, label, 22, 700);
+    const labelX = Math.min(plotRight - labelWidth / 2, Math.max(plotLeft + labelWidth / 2, centerX));
+    drawText(ctx, label, labelX, Math.round(barTop - 9), { size: 22, weight: 700, align: 'center' });
+  } else {
+    drawText(ctx, chart.emptyText, (plotLeft + plotRight) / 2, centeredBaseline(plotTop + plotHeight / 2, 24), {
+      size: 24,
+      weight: 500,
+      color: COLORS.secondary,
+      align: 'center',
+      maxWidth: plotRight - plotLeft - 20,
+    });
+  }
+}
+
+// --- Toplisták ---
+
+function drawList(ctx, x, y, width, list) {
+  const left = x + 24;
+  const right = x + width - 22;
+  drawText(ctx, list.title, left, y + 40, { size: 24, weight: 700, maxWidth: right - left });
+
+  const rows = list.rows.slice(0, LIST_LIMIT);
+  if (!rows.length) {
+    drawText(ctx, 'Még nincs adat.', left, y + 96, { size: 22, weight: 500, color: COLORS.muted });
+    return;
+  }
+
+  const rowTop = y + 52;
+  const rowPitch = 28;
+  const rowHeight = 25;
+  const maxValue = Math.max(...rows.map((row) => row.value), 1);
+  const rankWidth = measureText(ctx, `${rows.length}.`, 22, 600);
+  const nameX = left + rankWidth + 14;
+  const barLeft = nameX - 8;
+  const barMaxWidth = right + 6 - barLeft;
+
+  rows.forEach((row, index) => {
+    const top = Math.round(rowTop + index * rowPitch);
+    const baseline = centeredBaseline(top + rowHeight / 2, 22);
+    // Halvány sáv a név mögött: a hossza az elsőhöz viszonyított érték.
+    const barWidth = Math.max(10, (barMaxWidth * row.value) / maxValue);
+    fillRoundedRect(ctx, barLeft, top, barWidth, rowHeight, 5, list.barColor);
+
+    drawText(ctx, `${index + 1}.`, left + rankWidth, baseline, { size: 22, weight: 600, color: COLORS.muted, align: 'right' });
+    const valueText = list.formatValue(row.value);
+    const valueWidth = drawText(ctx, valueText, right, baseline, { size: 22, weight: 700, align: 'right' });
+    const nameMax = right - valueWidth - 14 - nameX;
+    if (list.prefix) {
+      const prefixWidth = drawText(ctx, list.prefix, nameX, baseline, { size: 22, weight: 600, color: COLORS.muted });
+      drawText(ctx, row.name, nameX + prefixWidth + 2, baseline, { size: 22, weight: 600, maxWidth: nameMax - prefixWidth - 2 });
+    } else {
+      drawText(ctx, row.name, nameX, baseline, { size: 22, weight: 600, maxWidth: nameMax });
+    }
+  });
+}
+
+// Oszlopszélességek: mindegyik megkapja a saját értékoszlopának helyét, a maradék egyenlően oszlik el
+// a nevek között (így pl. a „9 óra 47 perc” mellett sem vágódik le a név).
+function listColumnWidths(ctx, lists, width) {
+  const needs = lists.map((list) => {
+    const rows = list.rows.slice(0, LIST_LIMIT);
+    const valueWidth = Math.max(0, ...rows.map((row) => measureText(ctx, list.formatValue(row.value), 22, 700)));
+    const rankWidth = measureText(ctx, `${Math.max(1, rows.length)}.`, 22, 600);
+    return 24 + rankWidth + 14 + valueWidth + 14 + 22;
+  });
+  const free = Math.max(0, width - needs.reduce((sum, need) => sum + need, 0));
+  return needs.map((need) => need + free / lists.length);
+}
+
+function drawLists(ctx, lists, x, y, width) {
+  drawPanel(ctx, x, y, width, LIST_HEIGHT);
+  const widths = listColumnWidths(ctx, lists, width);
+  let columnX = x;
+  lists.forEach((list, index) => {
+    if (index > 0) drawVerticalDivider(ctx, columnX, y + 20, y + LIST_HEIGHT - 20);
+    drawList(ctx, columnX, y, widths[index], list);
+    columnX += widths[index];
+  });
+}
+
+// --- Lábjegyzet ---
+
+function buildFooterNote(summary) {
+  if (summary.deltas && [summary.deltas.messagesPercent, summary.deltas.peakDiff, summary.deltas.voiceMinutesPercent]
+    .some((value) => Number.isFinite(value))) {
+    return summary.compareLabel.charAt(0).toUpperCase() + summary.compareLabel.slice(1);
+  }
+  if (summary.partialCoverage && Number.isFinite(summary.trackingStartedAt)) {
+    return `A mérés ${formatShortDate(summary.trackingStartedAt)} ${formatTime(summary.trackingStartedAt)}-kor indult, az előtte lévő napokról nincs adat`;
+  }
+  return '';
+}
+
+function drawFooter(ctx, summary, x, y, width) {
+  const baseline = centeredBaseline(y + FOOTER_HEIGHT / 2, 22);
+  const commandsText = `${formatNumber(summary.commands)} parancshasználat`;
+  const commandsWidth = drawText(ctx, commandsText, x + width - 4, baseline, {
+    size: 22,
+    weight: 500,
+    color: COLORS.muted,
+    align: 'right',
+  });
+  const note = buildFooterNote(summary);
+  if (note) {
+    drawText(ctx, note, x + 4, baseline, { size: 22, weight: 500, color: COLORS.muted, maxWidth: width - commandsWidth - 40 });
+  }
+}
+
+// --- Összeállítás ---
+
+// rows: { chatters, voiceUsers, channels } – a parancs oldja fel a neveket ({ name, value }).
+async function renderActivityCard({ summary, rows = {} }) {
+  ensureFont();
+  const height = PAD + HEADER_HEIGHT + GAP + KPI_HEIGHT + GAP + CHART_HEIGHT + GAP + LIST_HEIGHT + FOOTER_HEIGHT + PAD / 2;
   const canvas = createCanvas(WIDTH, height);
   const ctx = canvas.getContext('2d');
-  const contentX = PADDING;
-  const contentWidth = WIDTH - PADDING * 2;
-  const contentRight = contentX + contentWidth;
+  const contentX = PAD;
+  const contentWidth = WIDTH - PAD * 2;
 
   ctx.save();
-  drawRoundedRect(ctx, 0, 0, WIDTH, height, 26);
+  drawRoundedRect(ctx, 0, 0, WIDTH, height, OUTER_RADIUS);
   ctx.clip();
-  drawAmbientBackground(ctx, WIDTH, height);
+  drawBackground(ctx, WIDTH, height);
 
-  drawCardHeader(ctx, {
-    title: 'Aktivitás',
-    leftLabel: summary.period.label,
-    rightLabel: buildDateLabel(summary),
-    contentX,
-    contentWidth,
-    midY: PADDING + HEADER_HEIGHT / 2,
-  });
+  let cursorY = PAD;
+  drawHeader(ctx, summary, contentX, cursorY, contentWidth);
+  cursorY += HEADER_HEIGHT + GAP;
 
-  const tiles = buildTiles(summary);
-  const tileY = PADDING + HEADER_HEIGHT + GAP;
-  const tileWidth = Math.floor((contentWidth - GAP * 3) / 4);
-  tiles.forEach((tile, index) => {
-    const tileX = contentX + index * (tileWidth + GAP);
-    drawTile(ctx, tileX, tileY, index === tiles.length - 1 ? contentRight - tileX : tileWidth, tile);
-  });
+  drawKpiRow(ctx, buildKpis(summary), contentX, cursorY, contentWidth);
+  cursorY += KPI_HEIGHT + GAP;
 
   // Két külön diagram, közös tengely nélkül (a két mennyiség skálája össze sem vethető).
   const single = summary.period.dayKeys.length === 1;
-  const chartY = tileY + TILE_HEIGHT + GAP;
+  const messagePoints = buildChartPoints(summary, (point) => point.messages);
+  const voicePoints = buildChartPoints(summary, (point) => point.voice);
+  const messageAverage = single ? null : averageOfCompleteDays(messagePoints);
+  const voiceAverage = single ? null : averageOfCompleteDays(voicePoints);
   const chartWidth = Math.floor((contentWidth - GAP) / 2);
-  drawBarChart(ctx, contentX, chartY, chartWidth, CHART_HEIGHT, {
+  drawBarChart(ctx, contentX, cursorY, chartWidth, CHART_HEIGHT, {
     title: single ? 'Üzenetek óránként' : 'Üzenetek naponta',
-    color: MESSAGE_COLOR,
-    points: buildChartPoints(summary, (point) => point.messages),
+    note: messageAverage === null ? null : `átlag ${formatNumber(Math.round(messageAverage))}/nap`,
+    color: COLORS.message,
+    points: messagePoints,
     formatValue: (value) => formatNumber(value),
     emptyText: 'Még nincs üzenet.',
   });
   const secondX = contentX + chartWidth + GAP;
-  drawBarChart(ctx, secondX, chartY, contentRight - secondX, CHART_HEIGHT, {
+  drawBarChart(ctx, secondX, cursorY, contentX + contentWidth - secondX, CHART_HEIGHT, {
     title: single ? 'Voice-ban egyszerre' : 'Voice-csúcs naponta',
-    color: VOICE_COLOR,
-    points: buildChartPoints(summary, (point) => point.voice),
+    note: voiceAverage === null ? null : `átlag ${formatNumber(Math.round(voiceAverage))} fő`,
+    color: COLORS.voice,
+    points: voicePoints,
     formatValue: (value) => `${formatNumber(value)} fő`,
     emptyText: 'Még senki nem volt bent.',
   });
+  cursorY += CHART_HEIGHT + GAP;
+
+  drawLists(ctx, [
+    {
+      title: 'Legtöbbet írók',
+      rows: rows.chatters ?? [],
+      formatValue: (value) => formatNumber(value),
+      barColor: 'rgba(59, 137, 224, 0.17)',
+    },
+    {
+      title: 'Legtöbbet voice-ban',
+      rows: rows.voiceUsers ?? [],
+      formatValue: formatListDuration,
+      barColor: 'rgba(196, 134, 31, 0.17)',
+    },
+    {
+      title: 'Legaktívabb csatornák',
+      rows: (rows.channels ?? []).map((row) => ({ ...row, name: cleanChannelName(row.name) })),
+      formatValue: (value) => formatNumber(value),
+      barColor: 'rgba(59, 137, 224, 0.17)',
+      prefix: '#',
+    },
+  ], contentX, cursorY, contentWidth);
+  cursorY += LIST_HEIGHT;
+
+  drawFooter(ctx, summary, contentX, cursorY, contentWidth);
 
   ctx.restore();
   return canvas.encode('png');
@@ -318,8 +706,10 @@ async function renderActivityCard({ summary }) {
 module.exports = {
   renderActivityCard,
   formatDuration,
+  formatListDuration,
   formatShortDate,
   formatTime,
   formatSigned,
   niceTicks,
+  cleanChannelName,
 };
