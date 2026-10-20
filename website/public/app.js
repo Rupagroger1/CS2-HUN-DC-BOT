@@ -59,10 +59,11 @@
 
   const easeOut = (t) => 1 - (1 - t) ** 4;
 
-  // Szám animálása a megadott értékről a célra; visszaadja a leállító függvényt.
-  function tween(from, to, duration, apply) {
+  // Szám animálása a megadott értékről a célra; visszaadja a leállító függvényt. A done a végén fut le (leállításkor nem).
+  function tween(from, to, duration, apply, done) {
     if (reduced || from === to) {
       apply(to);
+      done?.();
       return () => {};
     }
     let frame = 0;
@@ -71,21 +72,56 @@
       const t = Math.min(1, (now - start) / duration);
       apply(from + (to - from) * easeOut(t));
       if (t < 1) frame = requestAnimationFrame(step);
+      else done?.();
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }
 
-  // Számláló-animáció egy elemen: az előző értéktől az újig (első alkalommal nulláról).
-  function countTo(node, value, duration) {
+  // Egy szám a megadott érték szélességét foglalja el, bármi áll is benne. Kell, ha a szám sortördelődő szövegben áll:
+  // a mérföldkő nagy címében széles képernyőn a „Még 95 tag” még egy sorba fért, a „Még 232” után a „tag” már a második
+  // sorba került, így a szekció számolás közben 100 px-t nőtt, és a sáv meg az alatta lévő tartalom ugrott.
+  // em-ben, hogy ablakméretezéskor a betűmérettel együtt változzon.
+  function holdWidth(node, value) {
+    releaseWidth(node);
+    const shown = node.textContent;
+    node.textContent = formatNumber(value);
+    const width = node.getBoundingClientRect().width;
+    const fontSize = parseFloat(getComputedStyle(node).fontSize);
+    node.textContent = shown;
+    if (!(width > 0 && fontSize > 0)) return;
+    node.style.display = 'inline-block';
+    node.style.width = `${width / fontSize}em`;
+  }
+
+  function releaseWidth(node) {
+    node.style.width = '';
+    node.style.display = '';
+  }
+
+  const countStops = new WeakMap();
+
+  // Számláló-animáció egy elemen: az előző értéktől az újig (első alkalommal nulláról). Egy újabb érték leállítja a még
+  // futó számolást (különben a régi a végén visszaírhatná a saját, elavult célértékét).
+  // keepWidth: számolás közben a szám végig a végső értéke szélességét foglalja el (lásd holdWidth).
+  function countTo(node, value, { keepWidth = false } = {}) {
+    countStops.get(node)?.();
+    if (keepWidth) releaseWidth(node);
     if (!isFiniteNumber(value)) {
       node.textContent = '–';
       return;
     }
     const from = Number(node.dataset.value ?? 0);
     node.dataset.value = String(value);
-    tween(from, value, duration ?? (from === 0 ? 1600 : 700), (v) => {
+    if (keepWidth) holdWidth(node, value);
+    const stop = tween(from, value, from === 0 ? 1600 : 700, (v) => {
       node.textContent = formatNumber(v);
+    }, () => {
+      if (keepWidth) releaseWidth(node);
+    });
+    countStops.set(node, () => {
+      stop();
+      if (keepWidth) releaseWidth(node);
     });
   }
 
@@ -815,6 +851,15 @@
     const reference = section.nextElementSibling;
     const refBefore = wasHidden && reference ? reference.getBoundingClientRect().top : null;
     section.hidden = false;
+    // Amíg a számlálás el nem indul, a helyén álló „–” is a végső szám helyét foglalja el: a cím már most úgy törik, ahogy a
+    // végén, így a számlálás indulásakor sem ugrik. A betűtípus betöltődése után újramérjük (más betűvel más a szélesség).
+    const missingNode = $('[data-milestone-missing]');
+    if (!milestoneShown) {
+      holdWidth(missingNode, missing);
+      document.fonts?.ready.then(() => {
+        if (!milestoneShown) holdWidth(missingNode, milestoneLatest.missing);
+      });
+    }
     if (refBefore !== null) {
       const shift = reference.getBoundingClientRect().top - refBefore;
       // Csak akkor, ha az olvasott tartalom (a következő szekció) a beszúrás alatt van, a látótér tetején vagy fölötte.
@@ -824,7 +869,7 @@
     milestoneLatest = { missing, on };
     const apply = () => {
       milestoneShown = true;
-      countTo($('[data-milestone-missing]'), milestoneLatest.missing);
+      countTo(missingNode, milestoneLatest.missing, { keepWidth: true });
       $$('i', bar).forEach((seg, i) => seg.classList.toggle('is-on', i < milestoneLatest.on));
     };
     if (milestoneShown) apply();
