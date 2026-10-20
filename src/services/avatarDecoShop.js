@@ -14,8 +14,7 @@ const ITEM_PREFIX = 'avatar-deco:';
 // A megjelenites (szinek/gradiensek) a rankCard.js AVATAR_*_REGISTRY-ejeben el - ez a katalogus
 // csak az arazas/bolti szoveg, az itemId-nak egyeznie kell a ket helyen. Ket fuggetlen slot,
 // mindegyik kulon oszlopban van tarolva/felszerelve (user_stats.equipped_avatar_*_id).
-// A korona-slot 2026-10-03-an megszunt (a tulajdonos keresere); az equipped_avatar_crown_id oszlop
-// a semaban maradt, de semmi nem olvassa.
+// A korona-slot 2026-10-03-an megszunt (a tulajdonos keresere); az oszlopa 2026-10-20-an a semabol is kikerult.
 const SLOT_COLUMNS = {
   frame: 'equipped_avatar_frame_id',
   glow: 'equipped_avatar_glow_id',

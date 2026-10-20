@@ -841,7 +841,6 @@ const SQLITE_SCHEMA_STATEMENTS = [
       equipped_badge_id TEXT,
       equipped_avatar_frame_id TEXT,
       equipped_avatar_glow_id TEXT,
-      equipped_avatar_crown_id TEXT,
       card_accent_color TEXT,
       credit_daily_streak INTEGER NOT NULL DEFAULT 0,
       credit_daily_last_claim_day TEXT,
@@ -975,25 +974,6 @@ const SQLITE_SCHEMA_STATEMENTS = [
     ON user_inventory (guild_id, user_id, sold_at)
   `,
   `
-    CREATE TABLE IF NOT EXISTS casino_bets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      guild_id TEXT NOT NULL,
-      user_id TEXT NOT NULL,
-      game TEXT NOT NULL,
-      stake INTEGER NOT NULL,
-      result TEXT,
-      payout INTEGER NOT NULL DEFAULT 0,
-      state TEXT NOT NULL,
-      metadata TEXT,
-      created_at INTEGER NOT NULL,
-      resolved_at INTEGER
-    )
-  `,
-  `
-    CREATE INDEX IF NOT EXISTS idx_casino_bets_guild_user
-    ON casino_bets (guild_id, user_id, created_at)
-  `,
-  `
     CREATE TABLE IF NOT EXISTS credit_robbery_state (
       guild_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
@@ -1032,15 +1012,6 @@ const SQLITE_SCHEMA_STATEMENTS = [
     )
   `,
   `
-    CREATE TABLE IF NOT EXISTS reaction_times (
-      guild_id TEXT NOT NULL,
-      user_id TEXT NOT NULL,
-      best_ms INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      PRIMARY KEY (guild_id, user_id)
-    )
-  `,
-  `
     CREATE TABLE IF NOT EXISTS credit_payout_runs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       guild_id TEXT NOT NULL,
@@ -1051,33 +1022,6 @@ const SQLITE_SCHEMA_STATEMENTS = [
       user_count INTEGER NOT NULL,
       duration_ms INTEGER
     )
-  `,
-  `
-    CREATE TABLE IF NOT EXISTS shop_items (
-      guild_id TEXT NOT NULL,
-      item_id TEXT NOT NULL,
-      category_key TEXT NOT NULL,
-      category_label TEXT NOT NULL,
-      name TEXT NOT NULL,
-      description TEXT NOT NULL,
-      price INTEGER NOT NULL,
-      item_type TEXT NOT NULL,
-      reward_config TEXT NOT NULL,
-      per_user_limit INTEGER,
-      stock_total INTEGER,
-      required_role_id TEXT,
-      required_profile_level INTEGER,
-      conflict_group TEXT,
-      enabled INTEGER NOT NULL DEFAULT 1,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      PRIMARY KEY (guild_id, item_id)
-    )
-  `,
-  `
-    CREATE INDEX IF NOT EXISTS idx_shop_items_guild_category
-    ON shop_items (guild_id, enabled, category_key, sort_order, price)
   `,
   `
     CREATE TABLE IF NOT EXISTS shop_purchases (
@@ -1368,7 +1312,6 @@ const MYSQL_SCHEMA_STATEMENTS = [
       equipped_badge_id VARCHAR(96) NULL,
       equipped_avatar_frame_id VARCHAR(96) NULL,
       equipped_avatar_glow_id VARCHAR(96) NULL,
-      equipped_avatar_crown_id VARCHAR(96) NULL,
       card_accent_color VARCHAR(7) NULL,
       credit_daily_streak BIGINT NOT NULL DEFAULT 0,
       credit_daily_last_claim_day VARCHAR(16) NULL,
@@ -1457,22 +1400,6 @@ const MYSQL_SCHEMA_STATEMENTS = [
     )${mysqlEngineSuffix()}
   `,
   `
-    CREATE TABLE IF NOT EXISTS casino_bets (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      guild_id VARCHAR(32) NOT NULL,
-      user_id VARCHAR(32) NOT NULL,
-      game VARCHAR(64) NOT NULL,
-      stake BIGINT NOT NULL,
-      result VARCHAR(32) NULL,
-      payout BIGINT NOT NULL DEFAULT 0,
-      state VARCHAR(32) NOT NULL,
-      metadata LONGTEXT NULL,
-      created_at BIGINT NOT NULL,
-      resolved_at BIGINT NULL,
-      PRIMARY KEY (id)
-    )${mysqlEngineSuffix()}
-  `,
-  `
     CREATE TABLE IF NOT EXISTS credit_robbery_state (
       guild_id VARCHAR(32) NOT NULL,
       user_id VARCHAR(32) NOT NULL,
@@ -1525,15 +1452,6 @@ const MYSQL_SCHEMA_STATEMENTS = [
     )${mysqlEngineSuffix()}
   `,
   `
-    CREATE TABLE IF NOT EXISTS reaction_times (
-      guild_id VARCHAR(32) NOT NULL,
-      user_id VARCHAR(32) NOT NULL,
-      best_ms BIGINT NOT NULL,
-      updated_at BIGINT NOT NULL,
-      PRIMARY KEY (guild_id, user_id)
-    )${mysqlEngineSuffix()}
-  `,
-  `
     CREATE TABLE IF NOT EXISTS credit_payout_runs (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       guild_id VARCHAR(32) NOT NULL,
@@ -1544,29 +1462,6 @@ const MYSQL_SCHEMA_STATEMENTS = [
       user_count INT NOT NULL,
       duration_ms BIGINT NULL,
       PRIMARY KEY (id)
-    )${mysqlEngineSuffix()}
-  `,
-  `
-    CREATE TABLE IF NOT EXISTS shop_items (
-      guild_id VARCHAR(32) NOT NULL,
-      item_id VARCHAR(96) NOT NULL,
-      category_key VARCHAR(64) NOT NULL,
-      category_label VARCHAR(120) NOT NULL,
-      name VARCHAR(255) NOT NULL,
-      description TEXT NOT NULL,
-      price BIGINT NOT NULL,
-      item_type VARCHAR(64) NOT NULL,
-      reward_config LONGTEXT NOT NULL,
-      per_user_limit INT NULL,
-      stock_total INT NULL,
-      required_role_id VARCHAR(32) NULL,
-      required_profile_level INT NULL,
-      conflict_group VARCHAR(96) NULL,
-      enabled TINYINT(1) NOT NULL DEFAULT 1,
-      sort_order INT NOT NULL DEFAULT 0,
-      created_at BIGINT NOT NULL,
-      updated_at BIGINT NOT NULL,
-      PRIMARY KEY (guild_id, item_id)
     )${mysqlEngineSuffix()}
   `,
   `
@@ -1777,8 +1672,6 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'tickets', name: 'idx_tickets_guild_status', definition: '(guild_id, status)' },
   { table: 'tickets', name: 'idx_tickets_channel', definition: '(guild_id, channel_id)' },
   { table: 'user_inventory', name: 'idx_inventory_guild_user', definition: '(guild_id, user_id, sold_at)' },
-  { table: 'casino_bets', name: 'idx_casino_bets_guild_user', definition: '(guild_id, user_id, created_at)' },
-  { table: 'shop_items', name: 'idx_shop_items_guild_category', definition: '(guild_id, enabled, category_key, sort_order, price)' },
   { table: 'shop_purchases', name: 'idx_shop_purchases_user_status', definition: '(guild_id, user_id, status, purchased_at)' },
   { table: 'shop_purchases', name: 'idx_shop_purchases_item_status', definition: '(guild_id, shop_item_id, status, purchased_at)' },
   { table: 'shop_purchases', name: 'idx_shop_purchases_expiry', definition: '(status, expires_at)' },
@@ -2553,9 +2446,6 @@ async function ensureSqliteColumns(dbInstanceRef) {
   if (!userStatColumnNames.has('equipped_avatar_glow_id')) {
     await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_avatar_glow_id TEXT;');
   }
-  if (!userStatColumnNames.has('equipped_avatar_crown_id')) {
-    await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN equipped_avatar_crown_id TEXT;');
-  }
   // A rangkártya saját kiemelőszíne (#rrggbb); üres = a SZINT-rang színe.
   if (!userStatColumnNames.has('card_accent_color')) {
     await dbInstanceRef.run('ALTER TABLE user_stats ADD COLUMN card_accent_color TEXT;');
@@ -2817,7 +2707,6 @@ async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_badge_id', 'equipped_badge_id VARCHAR(96) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_frame_id', 'equipped_avatar_frame_id VARCHAR(96) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_glow_id', 'equipped_avatar_glow_id VARCHAR(96) NULL');
-  await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'equipped_avatar_crown_id', 'equipped_avatar_crown_id VARCHAR(96) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'card_accent_color', 'card_accent_color VARCHAR(7) NULL');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_daily_streak', 'credit_daily_streak BIGINT NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'user_stats', 'credit_daily_last_claim_day', 'credit_daily_last_claim_day VARCHAR(16) NULL');
@@ -2855,6 +2744,7 @@ async function ensureSqliteSchema(dbInstanceRef) {
 
   await ensureSqliteColumns(dbInstanceRef);
   await backfillProfileProgress(dbInstanceRef);
+  await dropRetiredSchema(dbInstanceRef);
   await persistNow();
 }
 
@@ -2868,6 +2758,46 @@ async function runSchemaStatement(dbInstanceRef, statement) {
   } catch (error) {
     if (!OPTIONAL_SCHEMA_TABLES.some((table) => String(statement).includes(table))) throw error;
     console.warn(`Opcionális tábla / index létrehozása sikertelen: ${error.message}`);
+  }
+}
+
+// Egyszeri takarítás (2026-10-20, a tulajdonos kérésére): a semmire sem használt táblák, a megszűnt korona-dísz oszlopa és
+// (teszt)vásárlása, valamint a megszüntetett e-sport rendszer állapota. Egyszer fut le (a jelzője az app_state-ben van); ha valami
+// nem sikerül, a bot ettől elindul, és a következő induláskor újra megpróbálja.
+const RETIRED_SCHEMA_CLEANUP_KEY = 'retired_schema_cleanup';
+const RETIRED_SCHEMA_CLEANUP_VERSION = 1;
+const RETIRED_TABLES = ['casino_bets', 'reaction_times', 'shop_items'];
+const RETIRED_USER_STATS_COLUMNS = ['equipped_avatar_crown_id'];
+const RETIRED_APP_STATE_KEYS = ['esports_match_state', 'esports_news_state'];
+const RETIRED_SHOP_ITEM_PREFIX = 'avatar-deco:crown:';
+
+async function dropRetiredSchema(dbInstanceRef) {
+  try {
+    const done = await readJsonStateWith(dbInstanceRef, RETIRED_SCHEMA_CLEANUP_KEY).catch(() => null);
+    if (Number(done?.version) >= RETIRED_SCHEMA_CLEANUP_VERSION) {
+      return;
+    }
+    for (const table of RETIRED_TABLES) {
+      await dbInstanceRef.run(`DROP TABLE IF EXISTS ${quoteIdentifier(table)}`);
+    }
+    const columns = await dbInstanceRef.all('PRAGMA table_info(user_stats);');
+    const existing = new Set(columns.map((column) => String(column.name ?? '').toLowerCase()));
+    for (const column of RETIRED_USER_STATS_COLUMNS) {
+      if (existing.has(column)) {
+        await dbInstanceRef.run(`ALTER TABLE ${quoteIdentifier('user_stats')} DROP COLUMN ${quoteIdentifier(column)}`);
+      }
+    }
+    await dbInstanceRef.run(
+      `DELETE FROM app_state WHERE state_key IN (${RETIRED_APP_STATE_KEYS.map(() => '?').join(', ')})`,
+      ...RETIRED_APP_STATE_KEYS,
+    );
+    await dbInstanceRef.run('DELETE FROM shop_purchases WHERE shop_item_id LIKE ?', `${RETIRED_SHOP_ITEM_PREFIX}%`);
+    await writeJsonStateWith(dbInstanceRef, RETIRED_SCHEMA_CLEANUP_KEY, {
+      version: RETIRED_SCHEMA_CLEANUP_VERSION,
+      at: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.warn(`Adatbázis-takarítás (régi táblák, korona-oszlop) sikertelen, a következő induláskor újra megpróbálom: ${error.message}`);
   }
 }
 
@@ -2888,6 +2818,7 @@ async function ensureMysqlSchema(dbInstanceRef) {
   }
 
   await backfillProfileProgress(dbInstanceRef);
+  await dropRetiredSchema(dbInstanceRef);
 }
 
 async function initSqliteDatabase() {
