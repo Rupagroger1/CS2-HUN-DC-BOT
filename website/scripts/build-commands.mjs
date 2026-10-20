@@ -241,7 +241,7 @@ const jsonLd = {
       '@type': 'BreadcrumbList', '@id': `${ORIGIN}${PAGE_PATH}#breadcrumb`,
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Counter-Strike 2 Hungary', item: `${ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'A bot', item: `${ORIGIN}/#bot` },
+        { '@type': 'ListItem', position: 2, name: 'Bot', item: `${ORIGIN}/#bot` },
         { '@type': 'ListItem', position: 3, name: 'Parancsok', item: `${ORIGIN}${PAGE_PATH}` },
       ],
     },
@@ -308,7 +308,7 @@ ${JSON.stringify(jsonLd, null, 2)}
       <nav class="nav" aria-label="Fő navigáció">
         <a href="/#miert">Miért itt?</a>
         <a href="/#modok">Módok</a>
-        <a href="/#bot">A bot</a>
+        <a href="/#bot">Bot</a>
         <a href="/#toplista">Toplista</a>
         <a href="/#szabalyzat">Szabályzat</a>
         <a href="/biztonsag">Biztonság</a>
@@ -325,7 +325,7 @@ ${JSON.stringify(jsonLd, null, 2)}
   <main class="cmdpage" id="top">
     <div class="container cmdpage__inner">
       <nav class="doc__crumbs" aria-label="Morzsamenü">
-        <a href="/">Counter-Strike 2 Hungary</a><span aria-hidden="true">/</span><a href="/#bot">A bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
+        <a href="/">Counter-Strike 2 Hungary</a><span aria-hidden="true">/</span><a href="/#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
       </nav>
 
       <h1>A CS2 HUN bot parancsai</h1>
@@ -403,7 +403,7 @@ ${JSON.stringify(jsonLd, null, 2)}
       </div>
       <nav class="footer__links" aria-label="Lábléc">
         <a href="/#modok">Módok</a>
-        <a href="/#bot">A bot</a>
+        <a href="/#bot">Bot</a>
         <a href="${PAGE_PATH}" aria-current="page">Parancsok</a>
         <a href="/#toplista">Toplista</a>
         <a href="/#szabalyzat">Szabályzat</a>
