@@ -219,7 +219,7 @@
   function render(data) {
     renderStats(data);
     renderMilestone(data?.stats?.members);
-    renderBoard(data?.topLevels);
+    renderBoard(data?.topLevels, data?.weekly);
   }
 
   async function load() {
@@ -748,7 +748,9 @@
     return node;
   }
 
-  function renderRow(entry, index, maxLevel) {
+  // Egy sor. Az összesített nézetben a szint, a heti nézetekben a heti XP áll a jobb oldalon; a sáv a legjobbhoz mért.
+  function renderRow(entry, index, max, view) {
+    const weekly = view !== 'all';
     const row = el('div', `board-row board-row--${entry.rank}`);
     row.setAttribute('data-reveal', '');
     row.style.setProperty('--d', `${index * 0.06}s`);
@@ -763,7 +765,7 @@
     top.append(el('span', 'board-row__name', entry.name));
     if (entry.rank === 1) {
       const mvp = el('span', 'mvp');
-      mvp.append(iconNode('i-star'), el('span', 'mvp__text', 'MVP'));
+      mvp.append(iconNode('i-star'), el('span', 'mvp__text', view === 'last' ? 'Győztes' : 'MVP'));
       top.append(mvp);
     }
     who.append(top);
@@ -784,35 +786,176 @@
       metricNode('i-headphones', voice, `${voice} hangcsatornában`, 'metric c-voice'),
     );
 
-    const level = el('div', 'lvl c-level');
+    const value = weekly ? entry.xp : entry.level;
+    const level = el('div', weekly ? 'lvl lvl--xp c-level' : 'lvl c-level');
     const number = el('b');
-    number.append(el('small', '', 'SZINT'), document.createTextNode(String(entry.level)));
+    if (weekly) number.append(document.createTextNode(`+${formatNumber(entry.xp)}`), el('small', '', 'XP'));
+    else number.append(el('small', '', 'SZINT'), document.createTextNode(String(entry.level)));
     const bar = el('i');
-    bar.style.setProperty('--w', `${Math.max(6, (entry.level / maxLevel) * 100).toFixed(1)}%`);
+    bar.style.setProperty('--w', `${Math.max(6, (value / max) * 100).toFixed(1)}%`);
     level.append(number, bar);
     row.append(level);
     return row;
   }
 
+  // --- Toplista: összesített, ez a hét, múlt hét ----------------------------------------------------------
+  // A heti listát a bot a hét eleje (hétfő 00:00, magyar idő) óta szerzett XP szerint küldi. A fülek csak akkor jelennek
+  // meg, ha a bot már küld heti adatot. A #heti-toplista címmel a heti nézet nyílik meg (eseményekhez megosztható link).
+
+  const WEEK_HASH = '#heti-toplista';
+  const BOARD_TIME_ZONE = 'Europe/Budapest';
+  const boardDay = new Intl.DateTimeFormat('hu-HU', { timeZone: BOARD_TIME_ZONE, month: 'short', day: 'numeric' });
+  const boardMoment = new Intl.DateTimeFormat('hu-HU', {
+    timeZone: BOARD_TIME_ZONE, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+  const boardData = { all: [], week: null, last: null };
+  let boardView = location.hash === WEEK_HASH ? 'week' : 'all';
   let boardKey = '';
 
-  function renderBoard(list) {
+  function validEntry(entry, field) {
+    return entry && typeof entry.name === 'string' && isFiniteNumber(entry.rank) && isFiniteNumber(entry[field]);
+  }
+
+  function parsePeriod(period) {
+    if (!period || !isFiniteNumber(period.start) || !isFiniteNumber(period.end) || !Array.isArray(period.top)) return null;
+    return {
+      start: period.start,
+      end: period.end,
+      measuredFrom: isFiniteNumber(period.measuredFrom) ? period.measuredFrom : period.start,
+      top: period.top.filter((entry) => validEntry(entry, 'xp')).slice(0, 10),
+    };
+  }
+
+  function renderBoard(list, weekly) {
+    const all = (Array.isArray(list) ? list : []).filter((entry) => validEntry(entry, 'level')).slice(0, 10);
+    if (all.length) boardData.all = all;
+    const week = parsePeriod(weekly);
+    if (week) {
+      boardData.week = week;
+      boardData.last = parsePeriod(weekly.lastWeek);
+    }
+    syncBoardTabs();
+    drawBoard(false);
+    renderBoardPeriod();
+  }
+
+  function boardTabs() {
+    return $$('[data-board-view]').filter((tab) => !tab.hidden);
+  }
+
+  // A fülek láthatósága és kijelölése az adatok szerint (a „Múlt hét” csak lezárt hét után látszik).
+  function syncBoardTabs() {
+    const tabs = $('[data-board-tabs]');
+    const board = $('[data-board]');
+    if (!tabs || !board) return;
+    const enabled = Boolean(boardData.week);
+    tabs.hidden = !enabled;
+    $('[data-board-bar]')?.classList.toggle('is-ready', enabled);
+    $('[data-board-view="last"]').hidden = !boardData.last;
+    if (boardView !== 'all' && !boardData[boardView]) boardView = 'all';
+    for (const tab of $$('[data-board-view]')) {
+      const selected = tab.dataset.boardView === boardView;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    if (enabled) {
+      board.setAttribute('role', 'tabpanel');
+      board.setAttribute('aria-labelledby', `board-tab-${boardView}`);
+      board.tabIndex = 0;
+    }
+  }
+
+  // A kiválasztott nézet sorai. Ha a lista nem változott, nem építjük újra (különben a sorok újra beúsznának);
+  // fülváltáskor (animate) viszont az új sorok beúsznak.
+  function drawBoard(animate) {
     const rowsHost = $('[data-board-rows]');
     if (!rowsHost) return;
-    const entries = (Array.isArray(list) ? list : [])
-      .filter((entry) => entry && typeof entry.name === 'string' && isFiniteNumber(entry.rank) && isFiniteNumber(entry.level))
-      .slice(0, 10);
-    if (!entries.length) return;
-    // A bot 5 percenként küld adatot; ha a toplista nem változott, nem építjük újra (különben a sorok újra beúsznának).
-    const key = JSON.stringify(entries.map((e) => [e.rank, e.name, e.level, e.messages, e.voiceSeconds, e.avatarUrl]));
+    const view = boardView;
+    const weekly = view !== 'all';
+    const entries = weekly ? boardData[view]?.top ?? [] : boardData.all;
+    if (!weekly && !entries.length) return;
+    const key = JSON.stringify([view, entries.map((e) => [e.rank, e.name, e.level, e.xp, e.messages, e.voiceSeconds, e.avatarUrl])]);
     if (key === boardKey) return;
     const firstRender = boardKey === '';
     boardKey = key;
-    const maxLevel = Math.max(...entries.map((entry) => entry.level), 1);
-    const rows = entries.map((entry, index) => renderRow(entry, index, maxLevel));
+    $('[data-board]').classList.toggle('board--xp', weekly);
+    const metric = $('[data-board-metric]');
+    if (metric) metric.textContent = weekly ? 'Heti XP' : 'Szint';
+    if (!entries.length) {
+      rowsHost.replaceChildren(el('p', 'board__empty', view === 'last' ? 'A múlt héten senki nem szerzett XP-t.' : 'Ezen a héten még senki nem szerzett XP-t.'));
+      return;
+    }
+    const max = Math.max(...entries.map((entry) => (weekly ? entry.xp : entry.level)), 1);
+    const rows = entries.map((entry, index) => renderRow(entry, index, max, view));
     rowsHost.replaceChildren(...rows);
     if (firstRender) observeReveal(rows);
-    else rows.forEach((row) => row.classList.add('is-visible'));
+    else if (animate && !reduced) {
+      void rowsHost.offsetWidth; // a kiinduló (beúszás előtti) állapot rögzítése, hogy legyen átmenet
+      rows.forEach((row) => row.classList.add('is-visible'));
+    } else rows.forEach((row) => row.classList.add('is-visible'));
+  }
+
+  function formatRemaining(ms) {
+    const minutes = Math.max(1, Math.ceil(ms / 60_000));
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+    if (days >= 1) return hours % 24 ? `${days} nap ${hours % 24} óra` : `${days} nap`;
+    if (hours >= 1) return minutes % 60 ? `${hours} óra ${minutes % 60} perc` : `${hours} óra`;
+    return `${minutes} perc`;
+  }
+
+  // Az időszak sora a fülek mellett: „okt. 19. – okt. 25. · zárás 4 nap 6 óra múlva” / „… · végeredmény”.
+  function renderBoardPeriod() {
+    const node = $('[data-board-period]');
+    if (!node) return;
+    const period = boardView === 'all' ? null : boardData[boardView];
+    node.hidden = !period;
+    if (!period) return;
+    const parts = [`${boardDay.format(period.start)} – ${boardDay.format(period.end - 1)}`];
+    // Az első héten (vagy hosszabb szünet után) a mérés a hét közben indult: ezt jelezzük.
+    if (period.measuredFrom - period.start > 60_000) parts.push(`a mérés ${boardMoment.format(period.measuredFrom)}-kor indult`);
+    const left = period.end - Date.now();
+    if (boardView === 'last') parts.push('végeredmény');
+    else if (left > 0) parts.push(`zárás ${formatRemaining(left)} múlva`);
+    else parts.push('a hét lezárult, az új hamarosan indul');
+    node.textContent = parts.join(' · ');
+  }
+
+  function selectBoardView(view, { focus = false } = {}) {
+    if (view === boardView || (view !== 'all' && !boardData[view])) return;
+    boardView = view;
+    syncBoardTabs();
+    drawBoard(true);
+    renderBoardPeriod();
+    if (focus) $(`[data-board-view="${view}"]`)?.focus();
+    // A heti nézet címe megosztható; a görgetési helyzet nem változik.
+    if (view === 'week' && location.hash !== WEEK_HASH) history.replaceState(null, '', WEEK_HASH);
+    else if (view !== 'week' && location.hash === WEEK_HASH) history.replaceState(null, '', '#toplista');
+  }
+
+  function setupBoardTabs() {
+    const tabs = $('[data-board-tabs]');
+    if (!tabs) return;
+    tabs.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-board-view]');
+      if (tab) selectBoardView(tab.dataset.boardView);
+    });
+    // Nyilakkal a fülek között (a kijelölés a fókusszal együtt mozog), Home/End az elsőre/utolsóra.
+    tabs.addEventListener('keydown', (event) => {
+      const list = boardTabs();
+      const current = list.indexOf(document.activeElement);
+      if (current < 0) return;
+      const moves = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: list.length - 1 };
+      if (!(event.key in moves)) return;
+      event.preventDefault();
+      const next = list[(moves[event.key] + list.length) % list.length];
+      selectBoardView(next.dataset.boardView, { focus: true });
+    });
+    window.addEventListener('hashchange', () => {
+      if (location.hash === WEEK_HASH) selectBoardView('week');
+    });
+    // A hátralévő idő akkor is frissüljön, ha közben nem jön új adat.
+    setInterval(() => { if (!document.hidden) renderBoardPeriod(); }, 30_000);
   }
 
   // --- Mérföldkő ------------------------------------------------------------------------------------------
@@ -1164,7 +1307,7 @@
       ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
       ['brand', setupBrandLinks], ['hero', setupHero], ['modePick', setupModePick], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
-      ['modes', setupModes], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
+      ['modes', setupModes], ['board', setupBoardTabs], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],
     ];
     for (const [name, step] of steps) {

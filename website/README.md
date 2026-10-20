@@ -14,13 +14,30 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/sections.css` | a többi szekció, a kártyák mini-jelenetei, a 404 és a „mozgás kikapcsolva” szabályok |
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
-| `public/app.js` | élő adatok, beúszások, a hero mozgása (mélységi parallaxis, görgetés) és módválasztója, a Módok szekció, toplista, mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
+| `public/app.js` | élő adatok, beúszások, a hero mozgása (mélységi parallaxis, görgetés) és módválasztója, a Módok szekció, toplista (összesített és heti fülek), mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
 | `public/hero-squads.js` | a hero háttér-animációja: összeálló ötfős csapatok (lásd lent, *A hero*) |
 | `public/img/agent-t*.webp`, `agent-ct*.webp` | a hero két ügynöke (átlátszó hátterű kivágás, 2×-es élesítéssel; a `-420` változat telefonra) |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/discord` (átirányítás a meghívóra) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
 | `scripts/render-og.mjs` + `scripts/og-card.html` | a megosztási kép (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva, élesen kicsinyítve |
+
+## Heti toplista (`#heti-toplista`)
+
+A toplista fölött három fül van: **Összesített** (szint szerint, mint a `/toplista`), **Ez a hét** és **Múlt hét**. A heti
+lista a hét eleje (hétfő 00:00, magyar idő) óta szerzett XP szerint rendez, mellette a heti üzenetek és a heti hangidő látszik.
+A `https://cs2hun.hu/#heti-toplista` cím egyből a heti nézetet nyitja meg (eseményekhez megosztható).
+
+- **Az adat** a bot pillanatképének `weekly` mezője: `{ start, end, measuredFrom, top: [...], lastWeek }` (a sorokban
+  `rank`, `name`, `avatarUrl`, `xp`, `messages`, `voiceSeconds`). A bot oldala: `src/services/weeklyBoard.js` – a hét elején
+  elmenti mindenki állását, a heti érték a mostani és az akkori különbsége; hétváltáskor a lezárt hét végeredménye lesz a
+  „Múlt hét”. Hétfő 00:00 után 5 mp-cel a bot soron kívül is feltölt.
+- **Miért XP?** Abban már benne vannak a szerzés szabályai (üzenetek közti várakozás, a némítva/egyedül töltött hangidő nem
+  számít), így üzenetspammel nem lehet előrejutni. Az üzenet- és hangszám ugyanaz a számláló, mint az összesítettben.
+- Az első héten (és ha a mérés egy hétnél tovább szünetelt) a mérés a hét közben indul; ezt az időszak sora jelzi
+  („a mérés … indult”). A rejtett tagok (`WEBSITE_HIDDEN_USER_IDS`) itt is név és kép nélkül szerepelnek.
+- Amíg a bot nem küld heti adatot, a fülek nem látszanak, és az oldal a korábbi, összesített toplistát mutatja.
+- **Próba**: `node scripts/website-test/weekly.js` (a „Tesztek” munkafolyamat is futtatja).
 
 ## Rangkártya-szerkesztő (`/kartya`)
 

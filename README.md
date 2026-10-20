@@ -117,7 +117,8 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 **CS2-hírek** – `services/cs2NewsService.js` (figyelés és kiküldés), `cs2NewsParser.js`, `cs2NewsRenderer.js`,
 `cs2NewsTranslator.js`, `translate.js`, `translatedNames.js`, valamint a `cs2NewsGlossary.json` szószedet.
 
-**Weboldal** – `services/websiteSync.js` (a weboldal élő számai), `cardEditorRelay.js` (rangkártya-szerkesztő).
+**Weboldal** – `services/websiteSync.js` (a weboldal élő számai), `weeklyBoard.js` (a weboldal heti toplistája),
+`cardEditorRelay.js` (rangkártya-szerkesztő).
 
 **Működés és felügyelet**
 - `services/commandAccess.js` (ki mit használhat), `commandChannels.js` (parancs-szobák), `commandLimits.js` (túl gyors
@@ -136,6 +137,7 @@ adatbázis, és semmit nem módosítanak a szerveren.
 ```
 npm test                    # minden próba: gazdasági, PUG, csapatkereső, indítási
 npm run test:osszevetes     # a bot ugyanúgy viselkedik-e, mint az éles változat (átalakítás után)
+node scripts/website-test/weekly.js   # a weboldal heti toplistája (hétváltás, nullázás, feltöltés)
 ```
 
 A GitHub minden PR-nál magától lefuttatja őket. Leírások: [docs/gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md),

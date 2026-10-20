@@ -19,7 +19,7 @@ Röviden:
 - [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
 - [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobákra vonatkozó szabályai.
 - [A bot](https://cs2hun.hu/#bot): a szerver saját botjának (CS2 HUN) bemutatója és parancsai.
-- [Toplista](https://cs2hun.hu/#toplista): a szerver legaktívabb tagjai (élő adat).
+- [Toplista](https://cs2hun.hu/#toplista): a szerver legaktívabb tagjai összesítve és ezen a héten (élő adat); a heti lista közvetlenül: https://cs2hun.hu/#heti-toplista
 
 ## Mire jó a szerver?
 

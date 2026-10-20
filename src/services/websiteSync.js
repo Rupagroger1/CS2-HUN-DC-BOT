@@ -5,7 +5,12 @@
 // Induláskor egy sorban kiírja, be van-e kapcsolva (és ha nincs, melyik beállítás hiányzik), az első feltöltés hibáját
 // pedig azonnal. Utána csendes: egy-egy elakadt feltöltés nem ír a konzolra, csak WARN_AFTER_FAILURES egymás utáni hiba
 // után egy figyelmeztetést, és ha utána helyreáll, arról egy sort. A titkot (tokent) sosem írja ki.
+//
+// A heti toplista (weboldal: „Ez a hét”, „Múlt hét”) a weeklyBoard.js-ből jön; hétfő 00:00-kor (budapesti idő) egy
+// soron kívüli feltöltés is fut, hogy a lezárt hét végeredménye a vasárnap éjféli állás legyen.
 const { getMemberProfileRanking } = require('./memberRankings');
+const { filterRealMembers } = require('./memberDirectory');
+const { WeeklyBoard, weekKeyOf, weekBounds } = require('./weeklyBoard');
 const { withTimeout } = require('./asyncUtils');
 const { isDatabaseUnavailableError } = require('../database');
 
@@ -17,6 +22,8 @@ const TOP_LIMIT = 10;
 const STEP_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 const WARN_AFTER_FAILURES = 3;
+// A hétváltás utáni feltöltés ennyivel éjfél után fut (biztosan már az új héten).
+const WEEK_TURN_DELAY_MS = 5_000;
 const HIDDEN_NAME = 'Rejtett tag';
 const USER_AGENT = 'CS2HUN-Bot (website-sync)';
 
@@ -42,6 +49,7 @@ class WebsiteSyncService {
     this.runtimeState = options.runtimeState ?? null;
     this.timer = null;
     this.firstRunTimer = null;
+    this.weekTimer = null;
     this.inflight = null;
     this.failures = 0;
     this.warned = false;
@@ -49,6 +57,8 @@ class WebsiteSyncService {
     this.lastStepError = null;
     // Ha a rangsor egyszer nem tölthető be (pl. adatbázis-kiesés), az előzőt küldjük tovább.
     this.lastTopLevels = [];
+    this.weeklyBoard = options.weeklyBoard ?? new WeeklyBoard({ guildId: this.guildId });
+    this.lastWeekly = null;
   }
 
   get enabled() {
@@ -76,13 +86,30 @@ class WebsiteSyncService {
       this.timer.unref?.();
     }, FIRST_RUN_DELAY_MS);
     this.firstRunTimer.unref?.();
+    this.scheduleWeekTurn();
   }
 
   stop() {
     clearTimeout(this.firstRunTimer);
     clearInterval(this.timer);
+    clearTimeout(this.weekTimer);
     this.firstRunTimer = null;
     this.timer = null;
+    this.weekTimer = null;
+  }
+
+  // Soron kívüli feltöltés a hét végén (hétfő 00:00 után), utána a következő hétre újra beállítja magát.
+  // Ha épp fut egy feltöltés (még a régi héttel), utána indul.
+  scheduleWeekTurn() {
+    clearTimeout(this.weekTimer);
+    const now = Date.now();
+    const delay = Math.max(WEEK_TURN_DELAY_MS, weekBounds(weekKeyOf(now)).end - now + WEEK_TURN_DELAY_MS);
+    this.weekTimer = setTimeout(() => {
+      this.weekTimer = null;
+      void Promise.resolve(this.inflight).finally(() => this.runOnce());
+      this.scheduleWeekTurn();
+    }, delay);
+    this.weekTimer.unref?.();
   }
 
   runOnce() {
@@ -124,16 +151,20 @@ class WebsiteSyncService {
 
   async buildSnapshot(guild) {
     this.lastStepError = null;
-    const [online, messagesToday, topLevels] = await Promise.all([
+    const [online, messagesToday, topLevels, weekly] = await Promise.all([
       this.step('online létszám', async () => {
         const fetched = await guild.client.guilds.fetch({ guild: guild.id, force: true, withCounts: true });
         return toCount(fetched?.approximatePresenceCount);
       }),
       this.step('mai üzenetek', async () => toCount((await this.client.activityStats?.getSummary('ma'))?.messages)),
       this.step('toplista', () => this.buildTopLevels(guild), null),
+      this.step('heti toplista', () => this.buildWeekly(guild), null),
     ]);
     if (topLevels) {
       this.lastTopLevels = topLevels;
+    }
+    if (weekly) {
+      this.lastWeekly = weekly;
     }
     return {
       v: 1,
@@ -149,6 +180,7 @@ class WebsiteSyncService {
         messagesToday,
       },
       topLevels: this.lastTopLevels,
+      weekly: this.lastWeekly,
     };
   }
 
@@ -168,26 +200,54 @@ class WebsiteSyncService {
   async buildTopLevels(guild) {
     const ranking = await getMemberProfileRanking(guild);
     const top = ranking.slice(0, TOP_LIMIT);
-    return Promise.all(top.map(async (row) => {
-      const base = {
-        rank: row.rank,
-        level: toCount(row.profileLevel) ?? 0,
-        messages: toCount(row.totalMessages),
-        voiceSeconds: toCount(row.voiceSeconds),
-      };
-      if (this.hiddenUserIds.has(row.userId)) {
-        return { ...base, name: HIDDEN_NAME, avatarUrl: null };
-      }
-      const member = guild.members.cache.get(row.userId)
-        ?? await guild.members.fetch(row.userId).catch(() => null);
-      const user = member?.user ?? await this.client.users.fetch(row.userId).catch(() => null);
-      const size = row.rank <= 3 ? 256 : 128;
-      return {
-        ...base,
-        name: member?.displayName ?? user?.globalName ?? user?.username ?? 'Ismeretlen tag',
-        avatarUrl: (member ?? user)?.displayAvatarURL?.({ extension: 'webp', size }) ?? null,
-      };
-    }));
+    return Promise.all(top.map(async (row) => ({
+      rank: row.rank,
+      level: toCount(row.profileLevel) ?? 0,
+      messages: toCount(row.totalMessages),
+      voiceSeconds: toCount(row.voiceSeconds),
+      ...await this.describeMember(guild, row.userId, row.rank),
+    })));
+  }
+
+  // A heti toplista: az e heti és (ha van) a múlt heti első TOP_LIMIT tag, ugyanúgy szűrve és névvel, mint fent.
+  async buildWeekly(guild) {
+    const week = await this.weeklyBoard.getStandings();
+    const [top, lastTop] = await Promise.all([
+      this.describeWeekly(guild, week.entries),
+      week.lastWeek ? this.describeWeekly(guild, week.lastWeek.entries) : null,
+    ]);
+    const period = ({ start, end, measuredFrom }) => ({ start, end, measuredFrom });
+    return {
+      ...period(week),
+      top,
+      lastWeek: week.lastWeek ? { ...period(week.lastWeek), top: lastTop } : null,
+    };
+  }
+
+  async describeWeekly(guild, entries) {
+    const members = (await filterRealMembers(guild, entries)).slice(0, TOP_LIMIT);
+    return Promise.all(members.map(async (entry, index) => ({
+      rank: index + 1,
+      xp: entry.xp,
+      messages: entry.messages,
+      voiceSeconds: entry.voiceSeconds,
+      ...await this.describeMember(guild, entry.userId, index + 1),
+    })));
+  }
+
+  // Név és kép egy sorhoz. Aki kérte, hogy ne szerepeljen a weboldalon, név és kép nélkül jelenik meg.
+  async describeMember(guild, userId, rank) {
+    if (this.hiddenUserIds.has(userId)) {
+      return { name: HIDDEN_NAME, avatarUrl: null };
+    }
+    const member = guild.members.cache.get(userId)
+      ?? await guild.members.fetch(userId).catch(() => null);
+    const user = member?.user ?? await this.client.users.fetch(userId).catch(() => null);
+    const size = rank <= 3 ? 256 : 128;
+    return {
+      name: member?.displayName ?? user?.globalName ?? user?.username ?? 'Ismeretlen tag',
+      avatarUrl: (member ?? user)?.displayAvatarURL?.({ extension: 'webp', size }) ?? null,
+    };
   }
 
   async push(snapshot) {
