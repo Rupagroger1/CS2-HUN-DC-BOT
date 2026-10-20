@@ -47,7 +47,8 @@ jobs:
             exit 1
           fi
 
-      # Hibás oldal (érvénytelen JSON-LD, beágyazott stílus/script, törött hivatkozás) nem kerülhet élesre.
+      # Hibás oldal (érvénytelen JSON-LD, beágyazott stílus/script, törött hivatkozás, elavult ?v= ujjlenyomat) nem kerülhet élesre.
+      # Itt nincs `npm run deploy`, így a predeploy-lépés (stamp-assets.mjs) sem fut: az ujjlenyomatokat a commitnak kell tartalmaznia.
       - name: Weboldal-ellenőrzés
         run: node .github/scripts/website-check.mjs website
 

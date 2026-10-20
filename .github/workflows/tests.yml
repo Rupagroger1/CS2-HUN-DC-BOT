@@ -46,3 +46,8 @@ jobs:
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)
         run: node website/scripts/build-card-renderer.mjs --check
+
+      # Ugyanaz az ellenőrzés, mint a weboldal deploy-a előtt (JSON-LD, CSP, hivatkozások, ?v= ujjlenyomatok), csak már a
+      # PR-on: ha egy CSS/JS fájl változik, de a HTML-ek ujjlenyomata nem, a PR piros (javítás: cd website && node scripts/stamp-assets.mjs).
+      - name: Weboldal-ellenőrzés
+        run: node .github/scripts/website-check.mjs website

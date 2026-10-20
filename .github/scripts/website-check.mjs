@@ -2,9 +2,11 @@
 //   * minden JSON-LD blokk érvényes JSON
 //   * nincs beágyazott stílus / script (a szigorú CSP miatt tiltott): style="...", <style>, <script> src nélkül (a JSON-LD kivétel)
 //   * minden helyi hivatkozás (href / src) létező fájlra, oldalra vagy függvényre mutat
+//   * a CSS/JS hivatkozások ?v= ujjlenyomata naprakész (ugyanaz, mint a website/scripts/stamp-assets.mjs --check)
 // Használat: node .github/scripts/website-check.mjs [website-mappa]   (alapból: website)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = process.argv[2] || 'website';
 const publicDir = join(root, 'public');
@@ -75,6 +77,16 @@ for (const file of listHtml(publicDir)) {
   }
 }
 
+// A JS/CSS a _headers szerint egy évig "immutable": elavult ujjlenyomattal a látogató böngészője a régi fájlt tartaná meg.
+const stamp = await import(pathToFileURL(resolve(root, 'scripts', 'stamp-assets.mjs')).href);
+let staleStamps = [];
+try {
+  staleStamps = stamp.staleHtmlFiles();
+} catch (error) {
+  problems.push(`ujjlenyomat-ellenőrzés: ${error.message}`);
+}
+for (const name of staleStamps) problems.push(`public/${name}: elavult vagy hiányzó ?v= ujjlenyomat egy CSS/JS hivatkozásban`);
+
 for (const required of ['index.html', 'biztonsag.html', '_headers']) {
   if (!existsSync(join(publicDir, required))) problems.push(`hiányzó kötelező fájl: public/${required}`);
 }
@@ -82,6 +94,7 @@ for (const required of ['index.html', 'biztonsag.html', '_headers']) {
 if (problems.length) {
   console.error(`A weboldal-ellenőrzés ${problems.length} hibát talált:`);
   for (const problem of problems) console.error(`  - ${problem}`);
+  if (staleStamps.length) console.error(`Az ujjlenyomatok javítása: ${stamp.FIX_HINT}.`);
   process.exit(1);
 }
-console.log('A weboldal-ellenőrzés rendben: JSON-LD érvényes, nincs beágyazott stílus/script, a helyi hivatkozások léteznek.');
+console.log('A weboldal-ellenőrzés rendben: JSON-LD érvényes, nincs beágyazott stílus/script, a helyi hivatkozások léteznek, az ujjlenyomatok naprakészek.');

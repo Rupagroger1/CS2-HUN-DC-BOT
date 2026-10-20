@@ -110,8 +110,10 @@ Actions → **Deploy website (Cloudflare Pages)** → Run workflow (az `audit` �
 
 **Mit csinál egy futás:**
 - Ha a két secret valamelyike hiányzik, érthető hibaüzenettel megáll (semmi nem kerül fel).
-- Feltöltés előtt ellenőrzi a weboldalt (`.github/scripts/website-check.mjs`): érvényes-e minden JSON-LD, nincs-e beágyazott stílus vagy script (a szigorú CSP letiltaná), léteznek-e a helyi hivatkozások. Hibás oldal nem kerül élesre.
-- Majd `wrangler pages deploy --branch main --project-name cs2hun`: ugyanaz, mint a kézi `npm run deploy` a `website` mappából (a `functions/` mappa, vagyis az élő `/api/stats` is felmegy).
+- Feltöltés előtt ellenőrzi a weboldalt (`.github/scripts/website-check.mjs`): érvényes-e minden JSON-LD, nincs-e beágyazott stílus vagy script (a szigorú CSP letiltaná), léteznek-e a helyi hivatkozások, és naprakész-e a CSS/JS hivatkozások `?v=` ujjlenyomata. Hibás oldal nem kerül élesre.
+  Elavult ujjlenyomatnál (egy CSS/JS fájl változott, a HTML-ek nem) a javítás: `cd website && node scripts/stamp-assets.mjs`, majd commit.
+  Ugyanez az ellenőrzés a PR-okon is lefut (Tesztek → „Weboldal-ellenőrzés”), így a hiba már merge előtt kiderül.
+- Majd `wrangler pages deploy --branch main --project-name cs2hun`: ugyanaz, mint a kézi `npm run deploy` a `website` mappából (a `functions/` mappa, vagyis az élő `/api/stats` is felmegy), csak az ujjlenyomatokat nem írja át, hanem a fenti ellenőrzés megköveteli, hogy a commit már naprakészen tartalmazza őket.
 
 **Visszaállítás, ha egy változat rossz lett:** Cloudflare → Workers & Pages → `cs2hun` → **Deployments** → a korábbi, jó változat mellett **Rollback to this deployment** (azonnali, nem kell hozzá kód).
 

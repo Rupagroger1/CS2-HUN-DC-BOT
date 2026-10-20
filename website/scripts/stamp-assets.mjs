@@ -4,6 +4,7 @@
 // módosított fájl új címet kap, így egy sima újratöltés is elég.
 //   node scripts/stamp-assets.mjs           átírja a public/*.html fájlokat
 //   node scripts/stamp-assets.mjs --check   csak ellenőriz (hiba esetén 1-es kilépési kód)
+// A weboldal feltöltése előtt a .github/scripts/website-check.mjs is ezzel ellenőriz: elavult ujjlenyomattal nincs deploy.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +13,12 @@ import { fileURLToPath } from 'node:url';
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const REFERENCE = /\b(href|src)="(\/[A-Za-z0-9._-]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"/g;
 
+export const FIX_HINT = 'futtasd: cd website && node scripts/stamp-assets.mjs, majd commitold az átírt HTML-fájlokat';
+
 export function fingerprint(file) {
-  return crypto.createHash('sha1').update(fs.readFileSync(path.join(publicDir, file))).digest('hex').slice(0, 10);
+  // A sorvégek nem számítanak: egy Windowsos (CRLF) munkapéldányban számolt ujjlenyomat is egyezzen a GitHubon (LF) számolttal.
+  const content = fs.readFileSync(path.join(publicDir, file), 'utf8').replace(/\r\n/g, '\n');
+  return crypto.createHash('sha1').update(content).digest('hex').slice(0, 10);
 }
 
 export function stampHtml(html) {
@@ -23,21 +28,30 @@ export function stampHtml(html) {
   });
 }
 
+// Azok a public/*.html fájlok, amelyekben valamelyik ?v= ujjlenyomat hiányzik, vagy már nem a hivatkozott fájl mostani tartalmáé.
+export function staleHtmlFiles() {
+  return fs.readdirSync(publicDir).filter((name) => {
+    if (!name.endsWith('.html')) return false;
+    const html = fs.readFileSync(path.join(publicDir, name), 'utf8');
+    return stampHtml(html) !== html;
+  });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const check = process.argv.includes('--check');
-  let stale = 0;
-  for (const name of fs.readdirSync(publicDir).filter((file) => file.endsWith('.html'))) {
-    const file = path.join(publicDir, name);
-    const before = fs.readFileSync(file, 'utf8');
-    const after = stampHtml(before);
-    if (before === after) continue;
-    stale += 1;
-    if (check) console.error(`Elavult ujjlenyomat: ${name}`);
-    else {
-      fs.writeFileSync(file, after);
+  const stale = staleHtmlFiles();
+  if (process.argv.includes('--check')) {
+    for (const name of stale) console.error(`Elavult ujjlenyomat: ${name}`);
+    if (stale.length) {
+      console.error(`Javítás: ${FIX_HINT}.`);
+      process.exit(1);
+    }
+    console.log('Az ujjlenyomatok naprakészek.');
+  } else {
+    for (const name of stale) {
+      const file = path.join(publicDir, name);
+      fs.writeFileSync(file, stampHtml(fs.readFileSync(file, 'utf8')));
       console.log(`Átírva: ${name}`);
     }
+    console.log(stale.length ? 'Kész.' : 'Nincs mit átírni, minden naprakész.');
   }
-  if (check && stale) process.exit(1);
-  console.log(check ? 'Az ujjlenyomatok naprakészek.' : stale ? 'Kész.' : 'Nincs mit átírni, minden naprakész.');
 }
