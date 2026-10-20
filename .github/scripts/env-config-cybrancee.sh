@@ -6,7 +6,7 @@
 # Három művelet (ACTION):
 #   list   - kilistázza a beállításokat; a titkos és nem szokványos értékeket SOHA nem írja ki, csak azt, hogy elrejtve, és a hosszát.
 #   set    - egyetlen beállítás (KEY=VALUE) átírása vagy hozzáadása, a többi sorhoz nem nyúl.
-#   unset  - egyetlen beállítás törlése.
+#   unset  - egy vagy több beállítás törlése (KEY-ben vesszővel elválasztva; egy mentés, egy írás, mind vagy egyik sem).
 #
 # Biztonsági elvek:
 #   * Csak a .env.example-ben felsorolt, nem titkos, nem védett kulcs módosítható, biztonságos alakú értékre (a részletek: env_config.py).

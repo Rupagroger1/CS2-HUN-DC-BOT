@@ -66,7 +66,9 @@ A szerveren lévő `.env` beállításait kézzel indítható lépéssel lehet m
 | --- | --- |
 | `list` | Kilistázza a beállításokat. Értéket csak akkor mutat, ha a kulcs szerepel a `.env.example` fájlban, nem titkos nevű, és az érték egyszerű (betű, szám, szóköz, pont, vessző, kettőspont, per-jel, kötőjel, aláhúzás) és nem titokszerű. **Minden mást elrejt**, és csak azt írja ki, hogy elrejtve, meg a hosszát. |
 | `set` | Egy beállítás átírása vagy hozzáadása (`key` + `value`). |
-| `unset` | Egy beállítás törlése (`key`). |
+| `unset` | Egy vagy több beállítás törlése (`key`; több kulcs vesszővel elválasztva, pl. `ROB_MIN_AMOUNT,ROB_MAX_AMOUNT`). Több kulcsnál egy mentés és egy írás készül, és ha bármelyik kulcs nem törölhető, egyiket sem törli. |
+
+A `dry_run` (próbafutás) bepipálásával a futás csak kiírja, mit módosítana: az `.env`-hez nem nyúl, és a botot sem indítja újra.
 
 A `restart` bepipálásával a bot a módosítás után újraindul (a beállítások csak újraindításkor lépnek életbe); ez akkor is megtörténik, ha nem volt mit módosítani
 (pl. egy korábbi, sikertelen újraindítás megismétlésére; a `restart` csak `set` / `unset` mellett hat, `list` mellett nem). Utána a telepítőhöz hasonlóan
