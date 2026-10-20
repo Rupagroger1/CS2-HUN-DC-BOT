@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A Cybrancee szerveren lévő `.env` feldolgozása: ellenőrzés, listázás, egyetlen kulcs átírása / törlése.
+"""A Cybrancee szerveren lévő `.env` feldolgozása: ellenőrzés, listázás, egy kulcs átírása, egy vagy több kulcs törlése.
 
 Csak a letöltött fájllal dolgozik, hálózatot nem használ (a letöltést, mentést és feltöltést az env-config-cybrancee.sh végzi).
 
@@ -19,7 +19,8 @@ Alapelvek:
 Használat:
   env_config.py check ORIG
   env_config.py list ORIG
-  env_config.py edit ORIG NEW MSGFILE      (környezeti változók: ACTION=set|unset, KEY, VALUE)
+  env_config.py edit ORIG NEW MSGFILE      (környezeti változók: ACTION=set|unset, KEY, VALUE; unset-nél a KEY több kulcs is lehet,
+                                           vesszővel / szóközzel elválasztva: ha bármelyik nem törölhető, egyiket sem törli)
 
 Kilépési kód: 0 = sikeres (edit: a NEW fájl elkészült), 10 = nincs teendő, 1 = elutasítva / hiba.
 """
@@ -33,6 +34,7 @@ EXIT_NOOP = 10
 
 MAX_FILE_BYTES = 512 * 1024
 MAX_VALUE_LENGTH = 200
+MAX_UNSET_KEYS = 200
 
 # Titkos kulcsnevek (kis- és nagybetű mindegy). A MYSQL_ előtag az egész adatbázis-hozzáférést lefedi.
 SECRET_KEY_RE = re.compile(
@@ -310,12 +312,96 @@ def validate_value(value):
     return None
 
 
+def split_key_list(raw):
+    """Az unset KEY mezője több kulcsot is tartalmazhat (vessző, pontosvessző, szóköz vagy sortörés választja el)."""
+    keys = []
+    for item in re.split(r'[\s,;]+', raw or ''):
+        if item and item not in keys:
+            keys.append(item)
+    return keys
+
+
+def command_unset_many(orig_path, new_path, msg_path, keys):
+    """Több kulcs törlése egyetlen lépésben (egy mentés, egy írás). Ha bármelyik kulcs nem törölhető, egyiket sem törli."""
+    if len(keys) > MAX_UNSET_KEYS:
+        return refuse('Egyszerre legfeljebb %d kulcs törölhető (most %d).' % (MAX_UNSET_KEYS, len(keys)))
+    known = load_known_keys()
+    problems = []
+    for key in keys:
+        error = validate_key(key, known, allow_unknown=True)
+        if error:
+            # A név csak akkor kerül a kimenetbe, ha szabályos kulcsnév (a kimenetbe nem kerülhet tetszőleges szöveg).
+            name = key if KEY_SHAPE_RE.fullmatch(key) else '(érvénytelen név)'
+            problems.append('%s: %s' % (name, error))
+    text, error, bom = load(orig_path)
+    if error:
+        return refuse(error)
+    lines, trailing_newline = split_lines(text)
+    entries = parse(text)
+    targets = set(keys)
+    removed = []
+    missing = []
+    for key in keys:
+        matches = [entry for entry in entries if entry.key == key]
+        if not matches:
+            missing.append(key)
+            continue
+        if len(matches) > 1:
+            problems.append('%s: többször szerepel az .env-ben, ezt a panelen rendezd.' % key)
+            continue
+        match = matches[0]
+        if match.multiline or match.odd:
+            problems.append('%s: többsoros vagy nem szokványos alakú érték, ezen az úton nem törlöm.' % key)
+            continue
+        if value_is_secret(match.value):
+            problems.append('%s: a jelenlegi értéke titokszerű, ezen az úton nem törlöm.' % key)
+            continue
+        removed.append(match)
+    if problems:
+        for problem in problems:
+            print('::error::' + problem)
+        return refuse('%d kulcs nem törölhető (lásd fent), ezért egyiket sem törlöm. Vedd ki őket a listából, és futtasd újra.' % len(problems))
+    if not removed:
+        return finish(msg_path, 'A megadott kulcsok egyike sincs az .env-ben. Nincs teendő.', EXIT_NOOP)
+
+    drop = set()
+    for match in removed:
+        drop.update(range(match.first, match.last + 1))
+    new_lines = [line for index, line in enumerate(lines) if index not in drop]
+    new_text = join_lines(new_lines, trailing_newline)
+    problem = check_text(new_text)
+    if problem:
+        return refuse('A módosítás után az .env nem maradna érvényes, ezért nem írok. (%s)' % problem.rstrip('.'))
+    # Belső ellenőrzés: a megadott kulcsokon kívül minden beállítás változatlan, a megadott kulcsok egyike sem maradt meg,
+    # és pontosan annyi sor tűnt el, amennyit a törölt beállítások elfoglaltak.
+    after = parse(new_text)
+    kept_before = [(e.key, e.value) for e in entries if e.key not in targets]
+    kept_after = [(e.key, e.value) for e in after if e.key not in targets]
+    if (kept_before != kept_after or any(e.key in targets for e in after)
+            or len(new_lines) != len(lines) - len(drop)):
+        return refuse('Belső ellenőrzés sikertelen: a módosítás a megadott kulcsokon kívül mást is érintene. Nem írok.')
+
+    removed.sort(key=lambda entry: entry.first)
+    parts = ['%d beállítás törölve:' % len(removed)]
+    for match in removed:
+        parts.append('- %s (régi érték: `%s`)' % (match.key, render_value(match.key, match.value, known=known)[0]))
+    if missing:
+        parts.append('- Nem volt az .env-ben (nincs teendő): %s' % ', '.join(missing))
+    with open(new_path, 'wb') as handle:
+        handle.write((('﻿' if bom else '') + new_text).encode('utf-8'))
+    return finish(msg_path, '\n'.join(parts), EXIT_OK)
+
+
 def command_edit(orig_path, new_path, msg_path):
     action = os.environ.get('ACTION', '')
     key = os.environ.get('KEY', '')
     value = os.environ.get('VALUE', '')
     if action not in ('set', 'unset'):
         return refuse('Ismeretlen művelet (list / set / unset).')
+    if action == 'unset':
+        keys = split_key_list(key)
+        if len(keys) > 1:
+            return command_unset_many(orig_path, new_path, msg_path, keys)
     known = load_known_keys()
     error = validate_key(key, known, allow_unknown=(action == 'unset'))
     if error:

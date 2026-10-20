@@ -5,7 +5,7 @@ name: Env config (Cybrancee)
 #
 #   list   - kilistázza a beállításokat; a titkos értékeket (token, jelszó, API-kulcs...) elrejti
 #   set    - egy beállítás átírása / hozzáadása (key + value)
-#   unset  - egy beállítás törlése (key)
+#   unset  - egy vagy több beállítás törlése (key; több kulcs vesszővel elválasztva, egy mentéssel, egy lépésben)
 #
 # Csak a .env.example fájlban felsorolt, nem titkos, nem védett beállítást módosít, egyszerű (betű / szám / szóköz / pont / vessző /
 # kettőspont / per-jel / kötőjel / aláhúzás) értékre. Titkos jellegű kulcsot (token, jelszó, API-kulcs, webhook, adatbázis-hozzáférés) és védett
@@ -22,7 +22,7 @@ on:
         options: [list, set, unset]
         default: list
       key:
-        description: 'Beállítás neve (set / unset), pl. TEXT_XP_MIN'
+        description: 'Beállítás neve (set / unset), pl. TEXT_XP_MIN; unset-nél több is, vesszővel elválasztva'
         type: string
         required: false
       value:
@@ -31,6 +31,10 @@ on:
         required: false
       restart:
         description: 'A bot újraindítása a módosítás után'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Próbafutás: csak kiírja, mit módosítana, az .env-hez nem nyúl'
         type: boolean
         default: false
 
@@ -66,4 +70,5 @@ jobs:
           KEY: ${{ inputs.key }}
           VALUE: ${{ inputs.value }}
           RESTART: ${{ inputs.restart }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: bash .github/scripts/env-config-cybrancee.sh
