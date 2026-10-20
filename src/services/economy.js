@@ -1,8 +1,5 @@
 ﻿const { initDatabase, withTransaction } = require('../database');
 
-const MAX_STAKE = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
-const EDGE_BP = Number.parseInt(process.env.CASINO_EDGE_BP ?? '400', 10); // basis points, 400 = 4%
-const MIN_STAKE = 1;
 const KNIFE_CHANCE_MULTIPLIER = Number.parseFloat(process.env.KNIFE_CHANCE_MULTIPLIER ?? '1');
 const DEFAULT_CREDIT_TRANSFER_DAILY_LIMIT = 50000;
 const CREDIT_TRANSFER_DAILY_LIMIT = (() => {
@@ -39,11 +36,6 @@ function createCreditTransferDayKeyFormatter(timeZone) {
 
 const CREDIT_TRANSFER_DAY_KEY_FORMATTER = createCreditTransferDayKeyFormatter(CREDIT_TRANSFER_DAILY_TIMEZONE);
 const CREDIT_TRANSFER_DAY_KEY_TIMEZONE = CREDIT_TRANSFER_DAY_KEY_FORMATTER.resolvedOptions().timeZone;
-
-function edgeMultiplier() {
-  const edge = Number.isFinite(EDGE_BP) ? Math.max(0, EDGE_BP) / 10_000 : 0.04;
-  return Math.max(0, 1 - edge);
-}
 
 async function ensureUserRow(db, guildId, userId) {
   await db.run(
@@ -422,205 +414,6 @@ async function sellAllItems({ guildId, userId }) {
   };
 }
 
-function clampStake(rawStake) {
-  const stake = Math.floor(rawStake);
-  const upper = Number.isFinite(MAX_STAKE) && MAX_STAKE > 0 ? MAX_STAKE : Infinity;
-  return Math.max(MIN_STAKE, Math.min(upper, stake));
-}
-
-async function debitStake(db, guildId, userId, stake) {
-  const updated = await db.run(
-    `
-      UPDATE user_stats
-      SET credit_balance = credit_balance - ?
-      WHERE guild_id = ? AND user_id = ? AND credit_balance >= ?
-    `,
-    stake,
-    guildId,
-    userId,
-    stake,
-  );
-  if (!updated?.changes) {
-    throw new Error('Nincs elég szerverpénzed a téthez.');
-  }
-}
-
-async function playCoinflip({ guildId, userId, stake }) {
-  const db = await initDatabase();
-  const normalizedStake = clampStake(stake);
-  if (!Number.isFinite(normalizedStake) || normalizedStake < MIN_STAKE) {
-    throw new Error('Adj meg egy érvényes tétet.');
-  }
-
-  const win = Math.random() < 0.5;
-  const multiplier = edgeMultiplier();
-  const payout = win ? Math.floor(normalizedStake * 2 * multiplier) : 0;
-  const now = Date.now();
-
-  await withTransaction('playCoinflip', async () => {
-    await ensureUserRow(db, guildId, userId);
-    await debitStake(db, guildId, userId, normalizedStake);
-
-    if (payout > 0) {
-      await db.run(
-        `
-          UPDATE user_stats
-          SET credit_balance = credit_balance + ?
-          WHERE guild_id = ? AND user_id = ?
-        `,
-        payout,
-        guildId,
-        userId,
-      );
-    }
-
-    await db.run(
-      `
-        INSERT INTO casino_bets (guild_id, user_id, game, stake, result, payout, state, metadata, created_at, resolved_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'resolved', ?, ?, ?)
-      `,
-      guildId,
-      userId,
-      'coinflip',
-      normalizedStake,
-      win ? 'win' : 'lose',
-      payout,
-      null,
-      now,
-      now,
-    );
-  });
-
-  const balance = await getBalance(db, guildId, userId);
-  return { win, payout, stake: normalizedStake, balance };
-}
-
-function drawCard() {
-  const ranks = [
-    { label: 'A', value: 11 },
-    { label: '2', value: 2 },
-    { label: '3', value: 3 },
-    { label: '4', value: 4 },
-    { label: '5', value: 5 },
-    { label: '6', value: 6 },
-    { label: '7', value: 7 },
-    { label: '8', value: 8 },
-    { label: '9', value: 9 },
-    { label: '10', value: 10 },
-    { label: 'J', value: 10 },
-    { label: 'Q', value: 10 },
-    { label: 'K', value: 10 },
-  ];
-  const picked = ranks[Math.floor(Math.random() * ranks.length)];
-  return { label: picked.label, value: picked.value };
-}
-
-function handValue(cards) {
-  let total = 0;
-  let aces = 0;
-  for (const card of cards) {
-    total += card.value;
-    if (card.label === 'A') {
-      aces += 1;
-    }
-  }
-  while (total > 21 && aces > 0) {
-    total -= 10;
-    aces -= 1;
-  }
-  return total;
-}
-
-function autoplayHand() {
-  const cards = [drawCard(), drawCard()];
-  while (handValue(cards) < 16) {
-    cards.push(drawCard());
-  }
-  return cards;
-}
-
-async function playBlackjack({ guildId, userId, stake }) {
-  const db = await initDatabase();
-  const normalizedStake = clampStake(stake);
-  if (!Number.isFinite(normalizedStake) || normalizedStake < MIN_STAKE) {
-    throw new Error('Adj meg egy érvényes tétet.');
-  }
-
-  const playerCards = autoplayHand();
-  const dealerCards = autoplayHand();
-  const playerValue = handValue(playerCards);
-  const dealerValue = handValue(dealerCards);
-
-  let result = 'lose';
-  let payout = 0;
-  if (playerValue > 21) {
-    result = 'bust';
-  } else if (dealerValue > 21 || playerValue > dealerValue) {
-    result = 'win';
-    payout = Math.floor(normalizedStake * 2 * edgeMultiplier());
-  } else if (playerValue === dealerValue) {
-    result = 'push';
-    payout = normalizedStake;
-  } else {
-    result = 'lose';
-  }
-
-  const now = Date.now();
-
-  await withTransaction('playBlackjack', async () => {
-    await ensureUserRow(db, guildId, userId);
-    await debitStake(db, guildId, userId, normalizedStake);
-
-    if (payout > 0) {
-      await db.run(
-        `
-          UPDATE user_stats
-          SET credit_balance = credit_balance + ?
-          WHERE guild_id = ? AND user_id = ?
-        `,
-        payout,
-        guildId,
-        userId,
-      );
-    }
-
-    const metadata = JSON.stringify({
-      player: playerCards,
-      dealer: dealerCards,
-      playerValue,
-      dealerValue,
-    });
-
-    await db.run(
-      `
-        INSERT INTO casino_bets (guild_id, user_id, game, stake, result, payout, state, metadata, created_at, resolved_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'resolved', ?, ?, ?)
-      `,
-      guildId,
-      userId,
-      'blackjack',
-      normalizedStake,
-      result,
-      payout,
-      metadata,
-      now,
-      now,
-    );
-  });
-
-  const balance = await getBalance(db, guildId, userId);
-  return {
-    result,
-    payout,
-    stake: normalizedStake,
-    balance,
-    playerCards,
-    dealerCards,
-    playerValue,
-    dealerValue,
-  };
-}
-
 async function getCreditBalance(guildId, userId) {
   const db = await initDatabase();
   await ensureUserRow(db, guildId, userId);
@@ -859,8 +652,6 @@ module.exports = {
   sellItem,
   sellItemsBatch,
   sellAllItems,
-  playCoinflip,
-  playBlackjack,
   getCreditBalance,
   getCreditTopUsers,
   addCredits,
