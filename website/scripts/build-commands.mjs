@@ -241,7 +241,7 @@ const jsonLd = {
       '@type': 'BreadcrumbList', '@id': `${ORIGIN}${PAGE_PATH}#breadcrumb`,
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Counter-Strike 2 Hungary', item: `${ORIGIN}/` },
-        { '@type': 'ListItem', position: 2, name: 'A bot', item: `${ORIGIN}/#bot` },
+        { '@type': 'ListItem', position: 2, name: 'Bot', item: `${ORIGIN}/#bot` },
         { '@type': 'ListItem', position: 3, name: 'Parancsok', item: `${ORIGIN}${PAGE_PATH}` },
       ],
     },
@@ -308,7 +308,7 @@ ${JSON.stringify(jsonLd, null, 2)}
       <nav class="nav" aria-label="Fő navigáció">
         <a href="/#miert">Miért itt?</a>
         <a href="/#modok">Módok</a>
-        <a href="/#bot">A bot</a>
+        <a href="/#bot">Bot</a>
         <a href="/#toplista">Toplista</a>
         <a href="/#szabalyzat">Szabályzat</a>
         <a href="/biztonsag">Biztonság</a>
@@ -325,7 +325,7 @@ ${JSON.stringify(jsonLd, null, 2)}
   <main class="cmdpage" id="top">
     <div class="container cmdpage__inner">
       <nav class="doc__crumbs" aria-label="Morzsamenü">
-        <a href="/">Counter-Strike 2 Hungary</a><span aria-hidden="true">/</span><a href="/#bot">A bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
+        <a href="/">Counter-Strike 2 Hungary</a><span aria-hidden="true">/</span><a href="/#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
       </nav>
 
       <h1>A CS2 HUN bot parancsai</h1>
@@ -386,26 +386,38 @@ ${JSON.stringify(jsonLd, null, 2)}
   </main>
 
   <footer class="footer">
-    <div class="container footer__inner">
-      <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
-        <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
-        <span class="brand__name">CS2 <b>Hungary</b></span>
-      </a>
+    <div class="container">
+      <div class="footer__top">
+        <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
+          <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
+          <span class="brand__name">CS2 <b>Hungary</b></span>
+        </a>
+        <div class="footer__social">
+          <a class="social" href="/discord" rel="noopener" aria-label="CS2 Hungary a Discordon" title="Discord">
+            <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
+          </a>
+          <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 Hungary a TikTokon" title="TikTok">
+            <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg>
+          </a>
+        </div>
+      </div>
       <nav class="footer__links" aria-label="Lábléc">
-        <a href="/discord" rel="noopener">Discord</a>
         <a href="/#modok">Módok</a>
+        <a href="/#bot">Bot</a>
         <a href="${PAGE_PATH}" aria-current="page">Parancsok</a>
         <a href="/#toplista">Toplista</a>
         <a href="/#szabalyzat">Szabályzat</a>
         <a href="/biztonsag">Biztonság</a>
         <a href="/#gyik">GYIK</a>
-        <a href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank">TikTok</a>
+        <a href="/csapattars-keresese">Csapattárs keresése</a>
       </nav>
-      <button class="motion-toggle" type="button" data-motion-toggle>
-        <span data-motion-label>Animációk kikapcsolása</span>
-      </button>
+      <div class="footer__bottom">
+        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <button class="motion-toggle" type="button" data-motion-toggle>
+          <span data-motion-label>Animációk kikapcsolása</span>
+        </button>
+      </div>
     </div>
-    <p class="footer__legal container">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
   </footer>
 </body>
 </html>
