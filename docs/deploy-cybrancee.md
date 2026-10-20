@@ -69,8 +69,10 @@ A szerveren lévő `.env` beállításait kézzel indítható lépéssel lehet m
 | `unset` | Egy beállítás törlése (`key`). |
 
 A `restart` bepipálásával a bot a módosítás után újraindul (a beállítások csak újraindításkor lépnek életbe); ez akkor is megtörténik, ha nem volt mit módosítani
-(pl. egy korábbi, sikertelen újraindítás megismétlésére). A lépés ~10 másodpercenként legfeljebb egy percig várja, hogy a szerver `running` állapotú legyen,
-különben piros lesz a futás. Ez nem bizonyítja, hogy a bot stabilan fut: a módosítás után nézd meg a Discordon vagy a panel konzolján. Ha az újraindítás nem sikerül,
+(pl. egy korábbi, sikertelen újraindítás megismétlésére; a `restart` csak `set` / `unset` mellett hat, `list` mellett nem). Utána a telepítőhöz hasonlóan
+(legfeljebb 4 percig) megvárja, hogy a bot tényleg elinduljon és betöltse a parancsokat (a `data/runtime-state.json` alapján); indítási hibánál vagy ha nem indul el,
+a futás piros. A panel állapotjelzőjét (`running` / `starting`) nem figyeli: ennél a szervernél akkor is `starting`, amikor a bot már rendben fut
+(2026-10-20-án emiatt lett tévesen piros egy futás). Ha az újraindítás nem sikerül,
 az `.env` a módosított értéken marad (az eredeti a mentésben van, a hibaüzenet kiírja a nevét): futtasd újra a műveletet a régi értékkel, vagy másold vissza a mentést a panelen.
 
 **Mit lehet módosítani:** átírni vagy hozzáadni csak a `.env.example` fájlban felsorolt (akár kikommentezett) beállítást lehet, új beállítást előbb abba kell felvenni.

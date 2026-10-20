@@ -58,6 +58,8 @@ API="${PANEL_URL%/}/api/client/servers/${SERVER_ID}"
 ENV_FILE_ENC="%2F.env"
 BACKUPS_KEPT=5
 BACKUP_NAME=""
+# Ezek az indítási hibák azt jelentik, hogy a bot nem indult el rendesen (ugyanaz a lista, mint a deploy-cybrancee.sh-ban).
+FATAL_ISSUES='["startup_step","deploy_integrity","discord_login_failed","discord_client_error","uncaught_exception","restart"]'
 RESTORE_NEEDED=0
 
 api() {
@@ -146,24 +148,65 @@ prune_backups() {
   fi
 }
 
+read_runtime_state() {
+  api GET "${API}/files/contents?file=%2Fdata%2Fruntime-state.json" 2> /dev/null || true
+}
+
+session_id() { jq -r '.diagnostics.currentSession.sessionId // empty' 2> /dev/null <<<"$1" || true; }
+
+# Az újraindítás utáni ellenőrzés ugyanúgy, mint a telepítőben (deploy-cybrancee.sh, verify_startup): a panel állapotjelzője
+# ennél a szervernél akkor is "starting", amikor a bot már rendben fut, ezért a bot saját állapotfájlját (data/runtime-state.json)
+# figyeljük. Megvárjuk, hogy az új munkamenet (új azonosító) készen álljon és betöltse a parancsokat; a friss indítási hibákat
+# kiírjuk, a végzeteseknél a futás piros lesz.
 restart_bot() {
+  local hint="${BACKUP_NAME:+ Ha a változás az ok, az eredeti .env a(z) ${BACKUP_NAME} fájlban van.}"
+  local previous_session state current started ready commands problems fatal seen_state=false deadline
+  previous_session="$(session_id "$(read_runtime_state)")"
   echo "Bot újraindítása..."
   if ! api POST "${API}/power" -H "Content-Type: application/json" -d '{"signal":"restart"}' > /dev/null 2>&1; then
     echo "::error::Az újraindítás nem sikerült. Indítsd újra a botot a panelen.${BACKUP_NAME:+ Az .env módosult, az eredeti a(z) ${BACKUP_NAME} fájlban van.}"
     return 1
   fi
-  local state="ismeretlen" attempt
-  for attempt in 1 2 3 4 5 6; do
+  deadline=$((SECONDS + ${VERIFY_TIMEOUT_SECONDS:-240}))
+  while (( SECONDS < deadline )); do
     sleep "${RESTART_WAIT_SECONDS:-10}"
-    state="$(api GET "${API}/resources" 2> /dev/null | jq -r '.attributes.current_state // "ismeretlen"')" || state="ismeretlen"
-    [[ "$state" == "running" ]] && break
+    state="$(read_runtime_state)"
+    [[ -n "$state" ]] && seen_state=true
+    current="$(session_id "$state")"
+    # Még a régi munkamenet állapota (az új folyamat még nem írt).
+    [[ -n "$current" && "$current" != "$previous_session" ]] || continue
+    started="$(jq -r '.diagnostics.currentSession.startedAt // ""' <<<"$state" 2> /dev/null)" || started=""
+    # Indulási idő nélkül a korábbi munkamenetek hibáit sem tudnánk kiszűrni: megvárjuk a következő írást.
+    [[ -n "$started" ]] || continue
+
+    problems="$(jq -r --arg since "$started" '[.diagnostics.history.issues[]?
+      | select(.level == "error" and .timestampIso >= $since) | "\(.category): \(.message)"] | .[]' <<<"$state" 2> /dev/null)" || problems=""
+    fatal="$(jq -r --arg since "$started" --argjson fatal "$FATAL_ISSUES" '[.diagnostics.history.issues[]?
+      | select(.level == "error" and .timestampIso >= $since and (.category as $c | $fatal | index($c)))] | length' <<<"$state" 2> /dev/null)" || fatal=0
+    if [[ -n "$problems" ]]; then
+      while IFS= read -r line; do echo "::warning::Indítás közbeni hiba: $line"; done <<<"$problems"
+    fi
+    if (( ${fatal:-0} > 0 )); then
+      echo "::error::A bot nem indult el rendesen (lásd a fenti hibákat és a panel konzolját).${hint}"
+      echo "- ❌ A bot nem indult el rendesen: $(head -n 1 <<<"$problems")" >> "$SUMMARY"
+      return 1
+    fi
+
+    ready="$(jq -r '.client.ready // false' <<<"$state" 2> /dev/null)" || ready=false
+    commands="$(jq -r '.client.commandCount // 0' <<<"$state" 2> /dev/null)" || commands=0
+    [[ "$commands" =~ ^[0-9]+$ ]] || commands=0
+    if [[ "$ready" == "true" ]] && (( commands > 0 )); then
+      echo "A bot elindult: kész, ${commands} parancs betöltve."
+      echo "- ✅ A bot elindult (${commands} parancs betöltve)." >> "$SUMMARY"
+      return 0
+    fi
   done
-  echo "Szerver állapota: ${state}"
-  echo "- Szerver állapota az újraindítás után: **${state}**" >> "$SUMMARY"
-  if [[ "$state" != "running" ]]; then
-    echo "::error::Az újraindítás után a szerver nem 'running' állapotú (${state}). Nézd meg a panel konzolját.${BACKUP_NAME:+ Ha a változás az ok, az eredeti .env a(z) ${BACKUP_NAME} fájlban van.}"
-    return 1
+  if [[ "$seen_state" != "true" ]]; then
+    echo "::error::A data/runtime-state.json nem olvasható (RUNTIME_STATE_WRITE_FILE=false?), így nem ellenőrizhető az indulás. Nézd meg a panel konzolját."
   fi
+  echo "::error::A bot ${VERIFY_TIMEOUT_SECONDS:-240} másodperc alatt nem jelezte, hogy elindult. Nézd meg a panel konzolját.${hint}"
+  echo "- ❌ A bot ${VERIFY_TIMEOUT_SECONDS:-240} mp alatt nem jelezte, hogy elindult." >> "$SUMMARY"
+  return 1
 }
 
 workdir="$(mktemp -d)"
