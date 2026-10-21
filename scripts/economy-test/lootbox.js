@@ -1,12 +1,14 @@
 // /láda-nyitás és /raktár: ládanyitás, eladás / megtartás, dupla kattintás, fedezethiány, raktárból eladás megerősítéssel.
+// A ládakártya rajzolóját egy gyors helyettesítő váltja ki (a kép tartalma nem pénzügyi kérdés): az eredményt a kép
+// alt-szövegéből és a gombokból olvassuk, ahogy egy képernyőolvasó is.
 const fs = require('fs');
 const path = require('path');
-const { boot, createRunner, parseNumber, SRC_ROOT } = require('./harness.js');
+const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js');
 
 (async () => {
   const env = await boot({ seed: 71 });
   const { world } = env;
-  const { check, section, finish } = createRunner(env);
+  const { check, section, expectConsole, finish } = createRunner(env);
   // A valódi ládalista (csak olvassuk).
   const crates = JSON.parse(fs.readFileSync(path.join(SRC_ROOT, 'data', 'crates.json'), 'utf8')).filter((crate) => crate.enabled !== false);
   world.client.crateService = {
@@ -14,13 +16,43 @@ const { boot, createRunner, parseNumber, SRC_ROOT } = require('./harness.js');
     getEnabledCrates: () => crates,
     getCrateById: (id) => crates.find((crate) => crate.id === id) ?? null,
   };
+  const realCard = require(src('services/crateCard.js'));
+  const renderer = { fail: 0, phases: [] };
+  env.stubModule('services/crateCard.js', {
+    ...realCard,
+    async renderCrateCard(data) {
+      renderer.phases.push(data.phase);
+      if (renderer.fail > 0) {
+        renderer.fail -= 1;
+        throw new Error('kamu rajzolási hiba');
+      }
+      return Buffer.from(`kamu-png-${data.phase}`);
+    },
+    async loadCardImages() {
+      return { crateImage: null, itemImages: new Map() };
+    },
+  });
   const lootbox = env.load('lootbox');
   const raktar = env.load('raktar');
   const crate = crates[0];
 
+  // A végeredmény: a kép alt-szövege („… Eladási érték: 4 150 kredit. Új egyenleg: 45 850 kredit.”), vagy ha a kép
+  // nem készült el, a tartalék szöveg.
+  const resultText = (message) => message?.attachments.first()?.description ?? message?.text() ?? '';
+  const isFinal = (message) => /Eladási érték/.test(resultText(message));
+  const sellValueOf = (message) => parseNumber(/Eladási érték: \**([\d\s  ]+)/.exec(resultText(message))?.[1]);
+  const balanceOf = (message) => parseNumber(/Új egyenleg: \**([\d\s  ]+)/.exec(resultText(message))?.[1]);
+  const sellButton = (b) => b.customId.startsWith('loot:sell:');
+  const keepButton = (b) => b.customId.startsWith('loot:keep:');
+
   async function open(user, crateId = crate.id) {
     const command = world.command(lootbox, user, { lada: crateId });
-    await env.until(() => /Megkaptad|Hiba/.test(command.replyMessage?.title() ?? '') || /Nincs/.test(command.replyMessage?.text() ?? ''), { maxMs: 30_000 });
+    await env.until(() => {
+      const message = command.replyMessage;
+      if (!message || message.loading) return false;
+      if (/Hiba/.test(message.title() ?? '') || /Nincs/.test(message.text())) return true;
+      return isFinal(message) && message.buttons().length > 0;
+    }, { maxMs: 30_000 });
     return command;
   }
   const itemCount = async (user, { unsold = true } = {}) => {
@@ -30,39 +62,49 @@ const { boot, createRunner, parseNumber, SRC_ROOT } = require('./harness.js');
     );
     return Number(row.c);
   };
-  const sellValueOf = (message) => parseNumber(/Eladási érték: \*\*([^*]+)\*\*/.exec(message.text())?.[1]);
 
-  await section('LB1 ládanyitás: levonás, tárgy a raktárban, pontos kiírás', async () => {
+  await section('LB1 ládanyitás: levonás, tárgy a raktárban, pontos kiírás, egyetlen kép szöveg nélkül', async () => {
     const user = await env.user('Ladanyito', 50_000);
+    renderer.phases = [];
     const command = await open(user);
     const message = command.replyMessage;
-    check('a nyeremény kiírva', /Megkaptad/.test(message.title()), message.text());
+    check('a végeredmény a képen (alt-szöveg), embed és szöveg nélkül', isFinal(message) && message.embedJson.length === 0 && !message.content, resultText(message));
+    check('a kép előtt pörgés és lassulás', renderer.phases.join(',') === 'spin,slow,final', renderer.phases.join(','));
     check('az ár levonva', (await env.balance(user)) === 50_000 - crate.price);
-    check('a kiírt új egyenleg pontos', new RegExp(`Új egyenleg: \\*\\*${(50_000 - crate.price).toLocaleString('hu-HU')}\\*\\*`).test(message.text()), message.text());
+    check('a kiírt új egyenleg pontos', balanceOf(message) === 50_000 - crate.price, resultText(message));
     check('a tárgy a raktárba került', (await itemCount(user)) === 1);
+    const sell = message.buttons().find(sellButton);
+    check('az eladás gombján a kiírt eladási érték', sell && parseNumber(sell.label) === sellValueOf(message), `${sell?.label} / ${sellValueOf(message)}`);
+    check('két gomb: eladás és megtartás', message.buttons().length === 2 && message.buttons().some(keepButton));
   });
 
-  await section('LB2 Eladás gomb (dupla kattintással is): egyszeri jóváírás', async () => {
+  await section('LB2 Eladás gomb (dupla kattintással is): egyszeri jóváírás, a kimenet a letiltott gombon', async () => {
     const user = await env.user('Elado', 50_000);
     const command = await open(user);
     const message = command.replyMessage;
     const value = sellValueOf(message);
-    world.click(user, message, 'ELADÁS');
-    world.click(user, message, 'ELADÁS');
+    world.click(user, message, sellButton);
+    world.click(user, message, sellButton);
     await env.advance(3000);
-    check('az eladási érték egyszer jóváírva', (await env.balance(user)) === 50_000 - crate.price + value, `${await env.balance(user)} (érték: ${value})`);
+    const expected = 50_000 - crate.price + value;
+    check('az eladási érték egyszer jóváírva', (await env.balance(user)) === expected, `${await env.balance(user)} (érték: ${value})`);
     check('a tárgy eladottnak jelölve', (await itemCount(user)) === 0);
+    const outcome = message.buttons()[0];
+    check('egy letiltott gomb mutatja a bevételt és az egyenleget', message.buttons().length === 1 && outcome.disabled
+      && /Eladva/.test(outcome.label) && outcome.label.replace(/\s/g, '').includes(`+${value}kredit`) && outcome.label.replace(/\s/g, '').includes(`${expected}kredit`), outcome?.label);
   });
 
   await section('LB3 Megtartás és lejárat: a tárgy a raktárban marad', async () => {
     const user = await env.user('Gyujto', 50_000);
     const kept = await open(user);
-    world.click(user, kept.replyMessage, 'Raktárban hagyom');
+    world.click(user, kept.replyMessage, keepButton);
     await env.advance(1000);
+    check('megtartás után letiltott „A raktárba került” gomb', kept.replyMessage.activeButtons().length === 0 && /raktárba került/.test(kept.replyMessage.buttons()[0]?.label ?? ''));
     const expired = await open(user);
     await env.advance(61_000);
     check('mindkét tárgy a raktárban', (await itemCount(user)) === 2);
-    check('a lejárt üzeneten nem marad gomb', expired.replyMessage.activeButtons().length === 0);
+    check('a lejárt üzeneten nem marad aktív gomb', expired.replyMessage.activeButtons().length === 0);
+    check('lejáratkor is látszik, hogy a raktárba került', /raktárba került/.test(expired.replyMessage.buttons()[0]?.label ?? ''));
     check('csak a két láda ára vonódott le', (await env.balance(user)) === 50_000 - 2 * crate.price);
   });
 
@@ -70,10 +112,11 @@ const { boot, createRunner, parseNumber, SRC_ROOT } = require('./harness.js');
     const poor = await env.user('Nincspenz', crate.price - 1);
     const command = await open(poor);
     check('fedezethiánynál hibaüzenet, nincs tárgy', /Hiba/.test(command.replyMessage?.title() ?? '') && (await itemCount(poor)) === 0 && (await env.balance(poor)) === crate.price - 1, command.replyMessage?.text());
+    check('a hibaüzenet érthető: kevés a kredit, és mennyi a láda ára', /Nincs elég kredited/.test(command.replyMessage?.text() ?? '') && command.replyMessage.text().replace(/\s/g, '').includes(`${crate.price}kredit`), command.replyMessage?.text());
     const owner = await env.user('Tulaj', 50_000);
     const stranger = await env.user('Kivancsi', 50_000);
     const opened = await open(owner);
-    const click = world.click(stranger, opened.replyMessage, 'ELADÁS');
+    const click = world.click(stranger, opened.replyMessage, sellButton);
     await env.advance(1000);
     check('az idegen nem adhatja el', /nem a te/.test(click.replyMessage?.text() ?? '') && (await itemCount(owner)) === 1);
   });
@@ -85,14 +128,43 @@ const { boot, createRunner, parseNumber, SRC_ROOT } = require('./harness.js');
     for (let i = 0; i < 25; i += 1) {
       const command = await open(user); // eslint-disable-line no-await-in-loop
       expected -= crate.price;
+      if (balanceOf(command.replyMessage) !== expected) wrong += 1;
       if (i % 2 === 0) {
         expected += sellValueOf(command.replyMessage);
-        world.click(user, command.replyMessage, 'ELADÁS');
+        world.click(user, command.replyMessage, sellButton);
         await env.advance(1500); // eslint-disable-line no-await-in-loop
       }
       if ((await env.balance(user)) !== expected) wrong += 1; // eslint-disable-line no-await-in-loop
     }
-    check('25 nyitásból minden egyenleg pontos', wrong === 0, `${wrong} eltérés`);
+    check('25 nyitásból minden egyenleg pontos (kiírt és valódi is)', wrong === 0, `${wrong} eltérés`);
+  });
+
+  await section('LB6 a kép nem készül el: ugyanaz az eredmény szövegként, az eladás ugyanúgy működik', async () => {
+    expectConsole(/Ládanyitás: a kártya nem rajzolható/);
+    const user = await env.user('Kepnelkul', 50_000);
+    renderer.fail = 3;
+    const command = await open(user);
+    const message = command.replyMessage;
+    check('szöveges tartalék a pontos adatokkal', message.attachments.size === 0 && isFinal(message) && balanceOf(message) === 50_000 - crate.price, message.text());
+    const value = sellValueOf(message);
+    world.click(user, message, sellButton);
+    await env.advance(2000);
+    check('az eladás a tartalékból is pontos', (await env.balance(user)) === 50_000 - crate.price + value && (await itemCount(user)) === 0);
+    renderer.fail = 0;
+  });
+
+  await section('LB7 minden láda: a kiírt adatok és a valódi pénzmozgás egyeznek', async () => {
+    const user = await env.user('Gyujtemeny', 500_000);
+    let expected = 500_000;
+    let wrong = 0;
+    for (const each of crates) {
+      const command = await open(user, each.id); // eslint-disable-line no-await-in-loop
+      expected -= each.price;
+      const message = command.replyMessage;
+      if (!isFinal(message) || !resultText(message).startsWith(`${each.name}:`)) wrong += 1;
+      if (balanceOf(message) !== expected || (await env.balance(user)) !== expected) wrong += 1; // eslint-disable-line no-await-in-loop
+    }
+    check(`${crates.length} láda: mindegyiknél a jó láda és pontos egyenleg`, wrong === 0, `${wrong} eltérés`);
   });
 
   // ---------- Raktár ----------
