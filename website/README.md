@@ -113,7 +113,8 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   csak a mélyebb `--amber-fill` (`#cc3f0e`) árnyalaton kerül (kontraszt); a kártyákon belüli mini-felületek (üzenet,
   csapatkereső-kártya, mezők) a `--surface` színt kapják. A fények tűz (T, bal lent) és jég (CT, jobb fent) színűek, mint a
   heróban. A füst állóképe (`--smoke`, `img/hero-smoke.webp`) halványan a Módok és a Toplista hátterében, a finálé mögött és
-  az aloldalak tetején (`.doc::before`, `.cmdpage::before`) is megjelenik. Három „még sötétebb képernyő” saját tokenekkel: a
+  az aloldalak tetején (`.doc::before`, `.cmdpage::before`) is megjelenik. A hero alatti két, egymást keresztező szalag
+  (`.tape`) sötét, áttetsző „üveg” sáv tűz–jég fényű éllel; mögöttük elhalványuló füst, az elülső sávon lassan végigsöprő fény. Három „még sötétebb képernyő” saját tokenekkel: a
   hero (`.hero`, `--hero-*`), a bot csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője
   (`.mode-panel__art`). Minden oldalon `color-scheme: dark` és `theme-color: #0a0b0f`.
 - **Mozgás**: az animációk alapból futnak mindenkinél. A láblécben lévő gomb az összes animációt kikapcsolja
@@ -140,7 +141,7 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   csak nagy elemek legyenek (a korábbi, hero-képernyőképes változat apró szövegei és gombjai kicsiben pixelesnek látszottak).
   Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkéket is át kell írni (`index.html`,
   `biztonsag.html`, `csapattars-keresese.html`, `scripts/build-commands.mjs`, majd `node scripts/build-commands.mjs`):
-  `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs public/img/og-7.jpg` (most az `og-6.jpg` van használatban:
-  a hero füstje, rajta a szlogen, alul a szalag).
+  `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs public/img/og-8.jpg` (most az `og-7.jpg` van használatban:
+  a hero füstje, rajta a szlogen, alul a szalag a főoldali, sötét „üveg” stílusban).
 - **Gyorsítótár és ujjlenyomatok**: a JS/CSS fájlok a `_headers` szerint egy évig (`immutable`) gyorsítótárazódnak, a HTML viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`. A GitHubos deploy (és a PR-okon a „Tesztek”) a `.github/scripts/website-check.mjs`-sel ugyanezt ellenőrzi, és elavult ujjlenyomatnál megáll; ilyenkor futtasd: `cd website && node scripts/stamp-assets.mjs`, és commitold az átírt HTML-fájlokat.
 - **Telepítés**: az `audit` ágba kerülő `website/**` változás automatikusan élesre megy (`.github/workflows/website-deploy.yml`, feltöltés előtt a `.github/scripts/website-check.mjs` ellenőrzi az oldalt; a leírás: `docs/deploy-cybrancee.md`). Kézzel: Actions → *Deploy website (Cloudflare Pages)* → Run workflow, vagy a `website` mappából `npm run deploy` (`wrangler pages deploy --branch main --project-name cs2hun`). Visszaállítás: Cloudflare → Workers & Pages → `cs2hun` → Deployments → *Rollback to this deployment*.
