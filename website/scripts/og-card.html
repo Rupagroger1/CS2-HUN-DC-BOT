@@ -2,9 +2,12 @@
 <html lang="hu">
 <head>
   <meta charset="utf-8">
-  <title>Megosztási kép (og:image)</title>
-  <!-- A megosztási kép sablonja, nem kerül fel az oldalra: a scripts/render-og.mjs rajzolja le 1200×630-as képpé.
-       Kicsiben is olvasható legyen (a Discord kb. 400 px szélesen mutatja): kevés, nagy elem, apró szöveg és gomb nélkül. -->
+  <title>Megosztási képek (og:image)</title>
+  <!-- A megosztási képek sablonja, nem kerül fel az oldalra: a scripts/render-og.mjs rajzolja le 1200×630-as képekké,
+       oldalanként (?page=home|biztonsag|parancsok|csapattars). A Discord kb. 400 px szélesen mutatja a képet, ezért kevés,
+       nagy elem: a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím; apró szöveg, szalag és gomb nincs.
+       A háttér a weboldal füstje: ugyanaz a shader (a public/hero-smoke.js-ből), kétszeres felbontásban rajzolva, így
+       éles (nem egy kis kép felnagyítása). Oldalanként más a füst mintája és a fények hangulata. -->
   <style>
     @font-face {
       font-family: "Saira Condensed";
@@ -20,173 +23,245 @@
 
     :root {
       --bg: #08090c;
-      --text: #14172a;
       --light: #f6f4ef;
-      --mute: rgba(246, 244, 239, 0.7);
-      --amber: #c8380a;
-      --amber-2: #e0561f;
+      --mute: rgba(246, 244, 239, 0.78);
+      --dim: rgba(246, 244, 239, 0.62);
       --fire: #ff6a2b;
+      --ice: #7fb3ff;
       --display: "Saira Condensed", "Arial Narrow", Impact, sans-serif;
       --body: "Inter", system-ui, sans-serif;
+      /* Oldalanként felülírva: a háttér tűz- és jégfényének ereje és a kiemelés színe. */
+      --warm: 0.32;
+      --cool: 0.26;
+      --accent: var(--fire);
+      --accent-glow: rgba(255, 90, 30, 0.55);
     }
 
     html,
     body {
       margin: 0;
+      background: var(--bg);
     }
 
-    /* Sötét kártya a főoldali hero füstjével (img/hero-smoke.webp); a cím körül kissé sötétítve, hogy kicsiben is olvasható legyen. */
     .card {
       position: relative;
       width: 1200px;
       height: 630px;
       overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       background:
-        radial-gradient(44% 46% at 50% 40%, rgba(8, 9, 12, 0.62), transparent 78%),
-        url("/img/hero-smoke.webp") center 40% / cover no-repeat,
-        var(--bg);
+        radial-gradient(60% 55% at 6% 100%, rgba(226, 83, 28, var(--warm)), transparent 70%),
+        radial-gradient(55% 55% at 96% 0%, rgba(47, 124, 246, var(--cool)), transparent 70%),
+        radial-gradient(70% 60% at 50% 50%, #12141a, var(--bg) 80%);
     }
 
-    .copy {
+    /* A füst vászna olyan magas, mint a weboldal herója (1200 px), és csak a közepe látszik: így a füst mintája ugyanolyan
+       nagy és nyugodt, mint az oldalon (a 630 px-be sűrítve túl apró, zajos lenne). Kissé halványabb, hogy a felirat
+       kiugorjon. */
+    #smoke {
       position: absolute;
-      top: 40px;
       left: 0;
-      right: 0;
-      display: grid;
-      justify-items: center;
+      top: -285px;
+      z-index: -2;
+      width: 1200px;
+      height: 1200px;
+      opacity: 0.88;
+    }
+
+    /* A szöveg mögött a füst kissé sötétebb, hogy a felirat kicsiben is jól olvasható legyen. */
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: radial-gradient(50% 56% at 50% 56%, rgba(8, 9, 12, 0.62), transparent 78%);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 14px;
-      font: 800 21px/1 var(--body);
+      gap: 18px;
+      margin-top: 46px;
+      font: 800 27px/1 var(--body);
       letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--mute);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
     }
 
     .brand img {
-      width: 40px;
-      height: 40px;
-      border-radius: 9px;
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14), 0 6px 18px -6px rgba(0, 0, 0, 0.8);
     }
 
-    .slogan {
+    .main {
+      flex: 1;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 18px;
+      padding-bottom: 34px;
+    }
+
+    .icon {
+      width: 92px;
+      height: 92px;
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 18px var(--accent-glow));
+    }
+
+    .headline {
       display: grid;
       justify-items: center;
-      margin: 22px 0 0;
-      font: 900 124px/0.94 var(--display);
+      margin: 0;
+      font: 900 132px/0.92 var(--display);
       letter-spacing: 0.004em;
+      text-align: center;
       text-transform: uppercase;
       color: var(--light);
-      text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45);
+      text-shadow:
+        0 0.025em 0.07em rgba(0, 0, 0, 0.55),
+        0 0 0.07em rgba(255, 255, 255, 0.3),
+        0 0 0.32em rgba(190, 210, 255, 0.24);
     }
 
-    .five {
-      color: var(--fire);
+    .headline .accent {
+      color: var(--accent);
+      text-shadow:
+        0 0.025em 0.07em rgba(0, 0, 0, 0.5),
+        0 0 0.07em var(--accent-glow),
+        0 0 0.36em var(--accent-glow);
     }
 
-    /* Két szalag, mint a főoldalon: elöl a széles üvegsáv, mögötte a keskenyebb kék szalag, amely bal oldalt alóla
-       bújik ki, és jobbra legyezőszerűen eltávolodik tőle. */
-    .tape {
-      position: absolute;
-      left: -40px;
-      right: -40px;
-      bottom: 0;
-      height: 150px;
+    .sub {
+      margin: 6px 0 0;
+      font: 700 30px/1.2 var(--body);
+      letter-spacing: 0.02em;
+      color: var(--dim);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
     }
 
-    .band {
-      position: absolute;
-      top: 50%;
-      left: 0;
-      right: 0;
-      display: flex;
-      justify-content: center;
-      white-space: nowrap;
-      overflow: hidden;
-      font: 900 40px/1 var(--display);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+    /* Oldalanként */
+    body[data-page="home"] .headline {
+      font-size: 138px;
     }
 
-    .band span {
-      display: flex;
-      flex: none;
-      align-items: center;
+    body[data-page="biztonsag"] {
+      --warm: 0.12;
+      --cool: 0.42;
+      --accent: var(--ice);
+      --accent-glow: rgba(90, 150, 255, 0.55);
     }
 
-    .band span + span::before {
-      content: "";
-      width: 0.26em;
-      height: 0.26em;
-      margin-inline: 30px;
-      background: var(--sep);
-      box-shadow: 0 0 12px var(--sep-glow);
-      transform: rotate(45deg);
+    body[data-page="biztonsag"] .headline {
+      font-size: 150px;
     }
 
-    /* Sötét, áttetsző „üveg” sávok tűz–jég fényű éllel, mint a főoldali szalag. */
-    .band--a {
-      z-index: 2;
-      padding-block: 13px;
-      transform: translateY(calc(-50% - 22px)) rotate(-2deg);
-      color: var(--light);
-      background: linear-gradient(90deg, rgba(226, 83, 28, 0.6) 0%, rgba(120, 45, 20, 0.4) 12%, rgba(17, 19, 25, 0.86) 30%, rgba(17, 19, 25, 0.86) 70%, rgba(30, 60, 120, 0.45) 88%, rgba(47, 124, 246, 0.55) 100%);
-      border-block: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9), 0 0 50px -20px rgba(255, 106, 43, 0.4);
-      --sep: #ff6a2b;
-      --sep-glow: rgba(255, 106, 43, 0.75);
+    body[data-page="parancsok"] {
+      --warm: 0.42;
+      --cool: 0.16;
     }
 
-    .band--a::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -1px;
-      height: 3px;
-      background: linear-gradient(90deg, #ff6a2b, rgba(255, 220, 200, 0.75) 50%, #5b9dff);
-      box-shadow: 0 0 18px rgba(255, 140, 80, 0.6);
+    body[data-page="parancsok"] .headline {
+      font-size: 184px;
+      letter-spacing: 0.01em;
     }
 
-    .band--b {
-      z-index: 1;
-      padding-block: 11px;
-      transform: translateY(calc(-50% + 22px)) rotate(2deg);
-      font-size: 22px;
-      letter-spacing: 0.26em;
-      color: rgba(206, 224, 255, 0.82);
-      background: linear-gradient(90deg, rgba(12, 15, 22, 0.92) 0%, rgba(14, 22, 40, 0.92) 55%, rgba(22, 44, 92, 0.88) 100%);
-      border-top: 1px solid rgba(91, 157, 255, 0.55);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      box-shadow: 0 -8px 24px -12px rgba(91, 157, 255, 0.45), 0 18px 36px -18px rgba(0, 0, 0, 0.9);
-      --sep: rgba(91, 157, 255, 0.85);
-      --sep-glow: rgba(91, 157, 255, 0.5);
-    }
-
-    .band--b span + span::before {
-      width: 0.4em;
-      height: 0.4em;
+    body[data-page="csapattars"] .headline {
+      font-size: 150px;
     }
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="copy">
-      <div class="brand"><img src="/img/apple-touch-icon.png" alt="">Counter-Strike 2 Hungary</div>
-      <h1 class="slogan">
-        <span>Itt mindig</span>
-        <span>megvan az</span>
-        <span class="five">ötödik.</span>
-      </h1>
-    </div>
-    <div class="tape">
-      <div class="band band--a"><span>Versengő</span><span>Premier</span><span>Szárnysegéd</span><span>Faceit</span><span>CS2-hírek magyarul</span><span>Szint-rangok</span><span>Nyereményjátékok</span></div>
-      <div class="band band--b"><span>Csapattárs percek alatt</span><span>Magyar CS2-közösség</span><span>2023 óta</span><span>Itt mindig megvan az ötödik</span><span>Védett szerver</span></div>
-    </div>
+    <canvas id="smoke"></canvas>
+    <div class="brand"><img src="/img/apple-touch-icon.png" alt="">Counter-Strike 2 Hungary</div>
+    <div class="main" id="main"></div>
   </div>
+  <script>
+    // Oldalanként: a főcím sorai (a kiemelt rész <em>-ben), az alcím, és a füst: időpont (minta), a tűz- és jégfény ereje.
+    const SHIELD = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>';
+    const PAGES = {
+      home: { lines: ['Itt mindig', 'megvan az', '<em>ötödik.</em>'], time: 30, gain: [1, 1] },
+      biztonsag: { icon: SHIELD, lines: ['Védett', '<em>közösség.</em>'], sub: 'Többrétegű védelem, emberi felügyelet', time: 44, gain: [0.5, 1.45] },
+      parancsok: { lines: ['<em>/</em>parancsok'], sub: 'A CS2 HUN bot minden parancsa, magyarul', time: 57, gain: [1.4, 0.6] },
+      csapattars: { lines: ['Csapattárs', '<em>percek alatt.</em>'], sub: 'Premier, Versengő, Szárnysegéd, Faceit', time: 71, gain: [1.2, 0.9] },
+    };
+    const id = new URLSearchParams(location.search).get('page') || 'home';
+    const page = PAGES[id];
+    if (!page) throw new Error('Ismeretlen oldal: ' + id);
+    document.body.dataset.page = id;
+    const main = document.getElementById('main');
+    main.innerHTML = (page.icon || '')
+      + '<h1 class="headline">' + page.lines.map((line) => '<span>' + line.replace(/<em>/g, '<span class="accent">').replace(/<\/em>/g, '</span>') + '</span>').join('') + '</h1>'
+      + (page.sub ? '<p class="sub">' + page.sub + '</p>' : '');
+
+    // A füst: a weboldal shaderét olvassuk be (public/hero-smoke.js), és egyetlen képkockát rajzolunk vele.
+    async function renderSmoke() {
+      const source = await (await fetch('/hero-smoke.js')).text();
+      const match = source.match(/const FRAGMENT = `([\s\S]*?)`;/);
+      if (!match) throw new Error('Nem található a füst shadere a hero-smoke.js-ben');
+      const canvas = document.getElementById('smoke');
+      const dpr = window.devicePixelRatio || 1;
+      const frame = canvas.getBoundingClientRect();
+      canvas.width = Math.round(frame.width * dpr);
+      canvas.height = Math.round(frame.height * dpr);
+      const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: true, alpha: true, antialias: false });
+      if (!gl) throw new Error('Nincs WebGL');
+      const shader = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const program = gl.createProgram();
+      gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+      gl.attachShader(program, shader(gl.FRAGMENT_SHADER, match[1]));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(program, 'p');
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      const U = (name) => gl.getUniformLocation(program, name);
+      const w = canvas.width;
+      const h = canvas.height;
+      // A főcím doboza a vászon koordinátáiban (alulról mérve): körülötte megritkul a füst, és a főcím fénye megvilágítja.
+      const box = document.querySelector('.headline').getBoundingClientRect();
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(U('uRes'), w, h);
+      gl.uniform1f(U('uTime'), page.time);
+      gl.uniform1f(U('uPop'), 1);
+      gl.uniform1f(U('uThin'), 0.5);
+      gl.uniform1f(U('uBump'), h * 0.09);
+      gl.uniform2f(U('uPopC'), w * 0.5, h * 0.5);
+      gl.uniform4f(U('uTitle'), (box.left - frame.left) * dpr, (frame.bottom - box.bottom) * dpr, (box.right - frame.left) * dpr, (frame.bottom - box.top) * dpr);
+      gl.uniform4f(U('uLight'), -0.05, -0.05, 1.05, 1.05);
+      gl.uniform2f(U('uGain'), page.gain[0], page.gain[1]);
+      gl.uniform1f(U('uGlow'), 0.85);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.finish();
+    }
+
+    document.fonts.ready
+      .then(renderSmoke)
+      .then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      .then(() => { window.__ready = true; })
+      .catch((error) => { window.__error = String(error && error.message || error); });
+  </script>
 </body>
 </html>

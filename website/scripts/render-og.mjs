@@ -1,16 +1,20 @@
-// A weboldal megosztási képe (og:image, 1200×630): a scripts/og-card.html sablonból (a főoldali hero füstje, rajta a
-// szlogen, alul a szalag). Fejlesztői gépen futtatandó, nem a szerveren.
+// A weboldal megosztási képei (og:image, 1200×630), oldalanként: a scripts/og-card.html sablonból (a háttér a weboldal
+// füstje, ugyanazzal a shaderrel; rajta a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím). Fejlesztői gépen
+// futtatandó, nem a szerveren.
 //
 //   cd website && npm i --no-save puppeteer-core sharp     (egyszer)
-//   node scripts/render-og.mjs [kimenet.jpg]
+//   node scripts/render-og.mjs              (mind a négy kép, a lenti PAGES táblázat fájlneveivel, a public/img mappába)
+//   node scripts/render-og.mjs biztonsag    (csak az az oldal)
 //
 // Kell hozzá a Chrome: a CHROME_PATH környezeti változóval adható meg (alapból a Windows-os telepítési hely).
-// A kép neve minden módosításkor új legyen (pl. og-9.jpg), mert a Discord URL szerint gyorsítótárazza az előnézeteket –
-// ilyenkor a HTML-oldalak og:image meta-címkéit is át kell írni (lásd a README „Megosztási kép” pontját).
+// A kép neve minden módosításkor új legyen (a PAGES táblázatban a számot növeld), mert a Discord URL szerint
+// gyorsítótárazza az előnézeteket – ilyenkor az oldal og:image / twitter:image címkéit is át kell írni (lásd a README
+// „Megosztási kép” pontját).
 //
-// Élesség: a sablon kétszeres felbontásban készül (2400×1260), és csak utána kicsinyül 1200×630-ra (Lanczos), így a
-// betűk széle sima. A JPEG színcsatornái teljes felbontásúak (4:4:4): az alapbeállítás (4:2:0) a tűzszínű
-// feliratok és a narancs szalag szélét elmosná.
+// Élesség: a sablon kétszeres felbontásban készül (2400×1260; a füst is ekkora vásznon rajzolódik, nem egy kis kép
+// felnagyítása), és csak utána kicsinyül 1200×630-ra (Lanczos), így a betűk és a füst széle sima. A JPEG színcsatornái
+// teljes felbontásúak (4:4:4): az alapbeállítás (4:2:0) a tűzszínű feliratok szélét elmosná. A füst a szoftveres WebGL-lel
+// (SwiftShader) rajzolódik, így minden gépen ugyanaz a kép készül.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +23,18 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
 const cardFile = path.join(here, 'og-card.html');
-const output = path.resolve(process.argv[2] ?? path.join(publicDir, 'img', 'og-8.jpg'));
+// Oldal → kép fájlneve (public/img). Új kinézetnél a számot növeld, és írd át az oldal og:image címkéit is.
+const PAGES = {
+  home: 'og-9.jpg',
+  biztonsag: 'og-biztonsag-1.jpg',
+  parancsok: 'og-parancsok-1.jpg',
+  csapattars: 'og-csapattars-1.jpg',
+};
+const only = process.argv[2];
+if (only && !PAGES[only]) {
+  console.error(`Ismeretlen oldal: ${only} (lehetséges: ${Object.keys(PAGES).join(', ')})`);
+  process.exit(1);
+}
 const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -60,21 +75,29 @@ const browser = await puppeteer.launch({
   headless: 'new',
   // Rootként (pl. Linuxos konténerben) a Chrome csak homokozó nélkül indul el.
   args: ['--hide-scrollbars', '--force-color-profile=srgb', '--font-render-hinting=none',
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
     ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
 });
 try {
-  const page = await browser.newPage();
-  await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE });
-  await page.goto(`http://127.0.0.1:${port}/og-card.html`, { waitUntil: 'load' });
-  await page.evaluate(() => document.fonts.ready);
-  const broken = await page.evaluate(() => [...document.images].filter((img) => !img.naturalWidth).map((img) => img.src));
-  if (broken.length) throw new Error(`Nem töltődött be: ${broken.join(', ')}`);
-  const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
-  await sharp(shot)
-    .resize(WIDTH, HEIGHT, { kernel: 'lanczos3' })
-    .jpeg({ quality: 90, chromaSubsampling: '4:4:4', mozjpeg: true })
-    .toFile(output);
-  console.log('Kész:', output, `(${Math.round(fs.statSync(output).size / 1024)} KB)`);
+  for (const [id, file] of Object.entries(PAGES)) {
+    if (only && id !== only) continue;
+    const output = path.join(publicDir, 'img', file);
+    const page = await browser.newPage();
+    await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE });
+    await page.goto(`http://127.0.0.1:${port}/og-card.html?page=${id}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready || window.__error, { timeout: 120_000 });
+    const error = await page.evaluate(() => window.__error);
+    if (error) throw new Error(`${id}: ${error}`);
+    const broken = await page.evaluate(() => [...document.images].filter((img) => !img.naturalWidth).map((img) => img.src));
+    if (broken.length) throw new Error(`Nem töltődött be: ${broken.join(', ')}`);
+    const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
+    await sharp(shot)
+      .resize(WIDTH, HEIGHT, { kernel: 'lanczos3' })
+      .jpeg({ quality: 92, chromaSubsampling: '4:4:4', mozjpeg: true })
+      .toFile(output);
+    console.log('Kész:', output, `(${Math.round(fs.statSync(output).size / 1024)} KB)`);
+    await page.close();
+  }
 } finally {
   await browser.close();
   server.close();
