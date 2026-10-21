@@ -6,7 +6,7 @@
   <title>Counter-Strike 2 Hungary – magyar CS2-közösség a Discordon</title>
   <meta name="description" content="Az egyik legnagyobb magyar CS2-közösség a Discordon: csapattárs percek alatt Premierhez, Versengőhöz, Szárnysegédhez és Faceithez, CS2-hírek magyarul.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#f6f4ef">
+  <meta name="theme-color" content="#08090c">
   <meta name="color-scheme" content="light">
   <link rel="canonical" href="https://cs2hun.hu/">
   <link rel="alternate" hreflang="hu" href="https://cs2hun.hu/">
@@ -15,7 +15,6 @@
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/img/agent-t.webp" as="image" type="image/webp" imagesrcset="/img/agent-t-420.webp 420w, /img/agent-t.webp 834w" imagesizes="(max-width: 860px) 48vw, 380px">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Counter-Strike 2 Hungary">
@@ -23,16 +22,16 @@
   <meta property="og:url" content="https://cs2hun.hu/">
   <meta property="og:title" content="Counter-Strike 2 Hungary – itt mindig megvan az ötödik">
   <meta property="og:description" content="Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta. Csatlakozz, és soha többé ne játssz egyedül.">
-  <meta property="og:image" content="https://cs2hun.hu/img/og-5.jpg">
+  <meta property="og:image" content="https://cs2hun.hu/img/og-6.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Counter-Strike 2 Hungary – egy T és egy CT ügynök, köztük a felirat: „Itt mindig megvan az ötödik”">
+  <meta property="og:image:alt" content="Counter-Strike 2 Hungary – a felirat: „Itt mindig megvan az ötödik”, mögötte gomolygó CS2-füst">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Counter-Strike 2 Hungary – magyar CS2-közösség a Discordon">
   <meta name="twitter:description" content="Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta. Csatlakozz, és soha többé ne játssz egyedül.">
-  <meta name="twitter:image" content="https://cs2hun.hu/img/og-5.jpg">
-  <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – egy T és egy CT ügynök, köztük a felirat: „Itt mindig megvan az ötödik”">
+  <meta name="twitter:image" content="https://cs2hun.hu/img/og-6.jpg">
+  <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – a felirat: „Itt mindig megvan az ötödik”, mögötte gomolygó CS2-füst">
 
   <!-- Strukturált adatok (kereső- és AI-barát): a GYIK-blokk szövege megegyezik a látható #gyik szekcióéval. -->
   <script type="application/ld+json">
@@ -75,8 +74,8 @@
         "inLanguage": "hu-HU",
         "isPartOf": { "@id": "https://cs2hun.hu/#website" },
         "about": { "@id": "https://cs2hun.hu/#org" },
-        "primaryImageOfPage": { "@type": "ImageObject", "url": "https://cs2hun.hu/img/og-5.jpg", "width": 1200, "height": 630 },
-        "dateModified": "2026-10-14"
+        "primaryImageOfPage": { "@type": "ImageObject", "url": "https://cs2hun.hu/img/og-6.jpg", "width": 1200, "height": 630 },
+        "dateModified": "2026-10-21"
       },
       {
         "@type": "FAQPage",
@@ -139,12 +138,12 @@
   }
   </script>
   <script src="/boot.js?v=38a6346bce"></script>
-  <link rel="stylesheet" href="/styles.css?v=1fcce2e30d">
+  <link rel="stylesheet" href="/styles.css?v=e7a5944955">
   <link rel="stylesheet" href="/sections.css?v=55f66a412e">
   <link rel="stylesheet" href="/bot.css?v=e8cd431ed5">
-  <link rel="stylesheet" href="/season.css?v=6d16e20a7c">
-  <script src="/app.js?v=50478af9a3" defer></script>
-  <script src="/hero-squads.js?v=18c02170a9" defer></script>
+  <link rel="stylesheet" href="/season.css?v=f673cf2d52">
+  <script src="/app.js?v=cdef0b8f43" defer></script>
+  <script src="/hero-smoke.js?v=76472f3a9b" defer></script>
 </head>
 <body>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -177,7 +176,7 @@
     </symbol>
   </svg>
 
-  <header class="topbar" data-topbar>
+  <header class="topbar is-over-hero" data-topbar>
     <div class="topbar__inner">
       <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
         <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
@@ -202,68 +201,53 @@
 
   <main id="top">
     <section class="hero" aria-labelledby="hero-title" data-hero>
-      <div class="hero__mark" aria-hidden="true" data-hero-mark><span>H</span><span>U</span><span>N</span><span>G</span><span>A</span><span>R</span><span>Y</span></div>
-      <canvas class="hero__squads" data-squads aria-hidden="true"></canvas>
-
-      <div class="hero__stage">
-        <figure class="agent agent--t" data-agent>
-          <img class="agent__img" src="/img/agent-t.webp" srcset="/img/agent-t-420.webp 420w, /img/agent-t.webp 834w" sizes="(max-width: 860px) 48vw, 380px" width="834" height="1094" alt="T játékos napszemüvegben és kendőben, AK-47-essel" fetchpriority="high">
-          <figcaption class="agent__tag"><i aria-hidden="true"></i><b>T</b><span>Támadók</span></figcaption>
-        </figure>
-
-        <div class="hero__copy" data-hero-copy>
-          <p class="hero__live"><span class="live-dot" aria-hidden="true"></span><span><b data-stat="online">–</b> játékos online most</span></p>
-          <h1 class="hero__title" id="hero-title">
-            <span class="hero__eyebrow">Counter-Strike 2 Hungary</span>
-            <span class="hero__slogan">
-              <span class="hero__line"><span>Itt mindig</span></span>
-              <span class="hero__line"><span>megvan az</span></span>
-              <span class="hero__line"><span class="hero__five">ötödik.<svg class="tally" viewBox="0 0 60 44" aria-hidden="true"><path d="M8 4v36" pathLength="1"/><path d="M20 4v36" pathLength="1"/><path d="M32 4v36" pathLength="1"/><path d="M44 4v36" pathLength="1"/><path class="tally__five" d="M2 34 56 10" pathLength="1"/></svg></span></span>
-            </span>
-          </h1>
-          <p class="hero__sub">T vagy CT, Premier vagy Faceit – a magyar CS2-közösségben percek alatt összeáll a csapatod.</p>
-          <div class="hero__actions">
-            <a class="btn btn--primary btn--lg" href="/discord" rel="noopener">
-              <svg class="icon icon--fill"><use href="#i-discord"/></svg>
-              Csatlakozom a szerverhez
-            </a>
-            <a class="btn btn--ghost btn--lg" href="#miert">
-              Mit kapok?
-              <svg class="icon"><use href="#i-arrow"/></svg>
-            </a>
-          </div>
-          <div class="modepick" data-modepick>
-            <p class="modepick__label" id="modepick-label">Melyik módhoz keresel?</p>
-            <div class="modepick__list" role="group" aria-labelledby="modepick-label">
-              <span class="modepick__thumb" aria-hidden="true"></span>
-              <a class="modepick__item is-active" href="#modok" data-mode="premier" data-note="Rangsorolt 5v5 meccsek CS Ratinggel." aria-current="true">Premier <small>5v5</small></a>
-              <a class="modepick__item" href="#modok" data-mode="comp" data-note="Klasszikus 5v5 a megszokott rangokkal.">Versengő <small>5v5</small></a>
-              <a class="modepick__item" href="#modok" data-mode="wingman" data-note="Gyors 2v2 meccsek egyetlen társsal.">Szárnysegéd <small>2v2</small></a>
-              <a class="modepick__item" href="#modok" data-mode="faceit" data-note="Külön platform, saját szintekkel és ELO-val.">Faceit <small>5v5</small></a>
-            </div>
-            <p class="modepick__note" data-modepick-note>Rangsorolt 5v5 meccsek CS Ratinggel.</p>
-          </div>
-        </div>
-
-        <figure class="agent agent--ct" data-agent>
-          <img class="agent__img" src="/img/agent-ct.webp" srcset="/img/agent-ct-420.webp 420w, /img/agent-ct.webp 672w" sizes="(max-width: 860px) 48vw, 320px" width="672" height="1104" alt="CT játékos sisakban, magyar zászlós karfolttal, M4-essel" fetchpriority="high">
-          <figcaption class="agent__tag"><i aria-hidden="true"></i><b>CT</b><span>Védők</span></figcaption>
-        </figure>
+      <canvas class="hero__smoke" data-smoke aria-hidden="true"></canvas>
+      <div class="hero__top">
+        <p class="hero__live"><span class="live-dot" aria-hidden="true"></span><span><b data-stat="online">–</b> játékos online most</span></p>
       </div>
 
-      <div class="hero__stats">
-        <div class="stats" role="group" aria-label="Élő adatok">
-          <div class="stat stat--members">
-            <b data-stat="members">–</b>
-            <span><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Tag a szerveren</span>
+      <div class="hero__stage" data-hero-stage>
+        <h1 class="hero__title" id="hero-title" data-smoke-title>
+          <span class="hero__eyebrow">Counter-Strike 2 Hungary</span>
+          <span class="hero__line"><span>Itt mindig</span></span>
+          <span class="hero__line"><span>megvan az</span></span>
+          <span class="hero__line"><span class="hero__five">ötödik.</span></span>
+        </h1>
+      </div>
+
+      <div class="hero__ui" data-hero-ui>
+        <div class="hero__ui-in">
+          <div class="hero__pitch">
+            <p class="hero__sub">T vagy CT, Premier vagy Faceit – a magyar CS2-közösségben percek alatt összeáll a csapatod.</p>
+            <div class="hero__actions">
+              <a class="btn btn--primary btn--lg" href="/discord" rel="noopener">
+                <svg class="icon icon--fill"><use href="#i-discord"/></svg>
+                Csatlakozom a szerverhez
+              </a>
+              <a class="btn btn--ghost btn--lg" href="#miert">
+                Mit kapok?
+                <svg class="icon"><use href="#i-arrow"/></svg>
+              </a>
+            </div>
           </div>
-          <div class="stat stat--online">
-            <b data-stat="online">–</b>
-            <span><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg>Online most</span>
-          </div>
-          <div class="stat stat--voice">
-            <b data-stat="voiceNow">–</b>
-            <span><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg>Hangcsatornában</span>
+          <p class="hero__hint" aria-hidden="true">
+            <span class="is-mouse"><kbd>Egér</kbd>füst oszlatása</span>
+            <span class="is-mouse"><kbd>Katt</kbd>HE-gránát</span>
+            <span class="is-touch"><kbd>Érintés</kbd>HE-gránát</span>
+          </p>
+          <div class="stats" role="group" aria-label="Élő adatok">
+            <div class="stat">
+              <b data-stat="members">–</b>
+              <span>Tag</span>
+            </div>
+            <div class="stat stat--online">
+              <b data-stat="online">–</b>
+              <span>Online</span>
+            </div>
+            <div class="stat stat--voice">
+              <b data-stat="voiceNow">–</b>
+              <span>Hangban</span>
+            </div>
           </div>
         </div>
       </div>

@@ -10,13 +10,13 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/index.html` | az egyetlen oldal (hero, szalag, kártyák, módválasztó, toplista, szabályzat, finálé) |
 | `public/biztonsag.html` + `public/security.css` | a „Biztonság” oldal (`/biztonsag`): védelmi rétegek, egy támadás útja, adatkezelési táblázat. Tartalma a bot tényleges működését írja le (`docs/biztonsagi-vedelem.md`), ezért a bot biztonsági funkcióinak változásakor ezt is frissíteni kell. Szándékosan nem tartalmaz küszöbértékeket és belső részleteket. Az adatkezelési táblázat számai a `.env` alapértékei (`AUDIT_LOG_ARCHIVE_DAYS=180`, `MESSAGE_SNAPSHOT_DAYS=14`): ha ezeket vagy a `SECURITY_*_ENABLED` kapcsolókat módosítják, az oldalt is frissíteni kell. A szóhasználat a szerver ranglétráját követi (Próbaidős Admin → Admin → FőAdmin → Tulajdonos), „moderátor” nem szerepelhet. Ha a szerver `.env`-jébe `ANTHROPIC_API_KEY` kerül, bekapcsol az MI-képellenőrzés (az új tagok képeit külső szolgáltatás értékeli): ekkor az adatkezelési táblázatot ki kell egészíteni. |
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`) – ettől nem villan fel a tartalom betöltéskor |
-| `public/styles.css` | alapok (világos téma, színtokenek), felső sáv, gombok, a T vs CT hero és animációi |
+| `public/styles.css` | alapok (világos téma, színtokenek), felső sáv (a sötét hero fölött sötét változat), gombok, a füstös hero |
 | `public/sections.css` | a többi szekció, a kártyák mini-jelenetei, a 404 és a „mozgás kikapcsolva” szabályok |
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
-| `public/app.js` | élő adatok, beúszások, a hero mozgása (mélységi parallaxis, görgetés) és módválasztója, a Módok szekció, toplista (összesített és heti fülek), mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
-| `public/hero-squads.js` | a hero háttér-animációja: összeálló ötfős csapatok (lásd lent, *A hero*) |
-| `public/img/agent-t*.webp`, `agent-ct*.webp` | a hero két ügynöke (átlátszó hátterű kivágás, 2×-es élesítéssel; a `-420` változat telefonra) |
+| `public/app.js` | élő adatok, beúszások, a hero görgetési áttűnése, a Módok szekció, toplista (összesített és heti fülek), mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
+| `public/hero-smoke.js` | a hero füstje (WebGL): a cím a CS2 füstjében áll, az egér eloszlatja (lásd lent, *A hero*) |
+| `public/img/hero-smoke.webp` | a füst állóképe: ezt mutatja a hero mozgás, WebGL vagy JS nélkül |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/discord` (átirányítás a meghívóra) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
@@ -109,28 +109,33 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
 - **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum. Kivétel a Cloudflare Web Analytics (sütimentes látogatottság-mérés): a Cloudflare által beszúrt `static.cloudflareinsights.com` szkript és a `cloudflareinsights.com` felé küldött mérés engedélyezett. Az `/api/` válaszainak fejléceit a `functions/_middleware.js` állítja (a `_headers` a Functions válaszaira nem vonatkozik).
   A JS-ből beállított stílusok (`element.style…`) megengedettek. A QA-hoz érdemes a valódi `_headers`-szel kiszolgálni az oldalt.
 - **Kinézet**: világos téma a CS2 HUN dizájnrendszer szerint (alap `#f6f4ef`, tinta `#14172a`, tűz `#c8380a` = `--amber`, jég
-  `#0a62c9` = `--blue`). A színek a `styles.css` `:root` tokenjeiben vannak; két „sötét képernyő” saját tokenekkel: a bot
-  csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője (`.mode-panel__art`).
+  `#0a62c9` = `--blue`). A színek a `styles.css` `:root` tokenjeiben vannak; három „sötét képernyő” saját tokenekkel: a
+  hero (`.hero`, `--hero-*`), a bot csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője (`.mode-panel__art`).
 - **Mozgás**: az animációk alapból futnak mindenkinél. A láblécben lévő gomb az összes animációt kikapcsolja
-  (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál (`data-calm="on"`) a hero egérkövető
-  mélysége és a finálé konfettije kimarad.
-- **A hero** (T vs CT): betöltéskor a HUNGARY vízjel betűi felúsznak, a szlogen sorai maszk mögül csúsznak fel, a strigula négy
-  vonala megrajzolódik, az ötödik tűzszínnel áthúzza őket, a két ügynök oldalról érkezik (mind CSS). Az `app.js` `setupHero`
-  része egérrel eltérő mélységben mozgatja a rétegeket (az ügynököket a kurzorral szemben, a vízjelet vele), görgetésre pedig a
-  szöveg elhalványul, az ügynökök kifelé húzódnak. A `setupModePick` a módválasztó kijelölését csúsztatja, magától lapoz
-  (ráállva megáll), kattintásra a Módok szekcióban ugyanazt a módot nyitja meg. A korábbi lőhető betonfal (`wall*.js`) a git
-  előzményeiben megtalálható.
-- **A hero háttere** (`hero-squads.js`, egy `<canvas>` a vízjel fölött, minden más mögött): halvány pontok (játékosok) sodródnak,
-  időnként négyen összeállnak, odaér az ötödik, és a csapat egy pillanatra az oldala színére vált (bal fele T = tűz, jobb fele
-  CT = jég) egy „5/5” jelzéssel, aztán szétszélednek. A csapat csak a hero látható részén, szabad helyen áll össze: a menüsor, a szövegek (a betűk körül),
-  a gombok, a módválasztó, az ügynökök kirajzolt képe és a számok téglalapjait elkerüli; ha nincs hely, kimarad. A pontok száma
-  az élő online-számot követi (keretek között). Csak akkor rajzol, ha a hero látszik és a lap előtérben van; a lábléc
-  gombjával kikapcsolt mozgásnál és `prefers-reduced-motion` mellett el sem indul. `?debug`: `window.__squads` (pontok, csapat).
+  (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál (`data-calm="on"`) a hero füstje helyett
+  állókép látszik, és a finálé konfettije kimarad.
+- **A hero** (füst): sötét színpad, a cím („Itt mindig megvan az ötödik.”) a CS2 füstjében áll. Betöltéskor a cím sorai maszk mögül
+  csúsznak fel (CSS), egy füstgránát pukkan, a füst a cím fölött kissé megritkul (olvasható maradjon), és egy „játékos” átsétál
+  rajta. Az egér eloszlatja a füstöt, kattintásra (telefonon érintésre) HE-gránát tép bele lyukat; a lyukak pár másodperc alatt
+  visszatelnek, mint a játékban. A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg. Alul a rövid
+  szöveg, a két gomb, egy tipp (egér / katt / érintés – csak akkor látszik, ha a füst mozog) és az élő számok (tag, online,
+  hangcsatornában). Az `app.js` `setupHero` része görgetésre a címet felfelé úsztatja és elhalványítja, a felső sáv a hero
+  fölött sötét változatban áll (`.topbar.is-over-hero`, görgetve sötét, homályosított háttérrel). A korábbi változatok (lőhető
+  betonfal, T vs CT ügynökök a HUNGARY vízjellel és a módválasztóval, összeálló csapatok a háttérben) a git előzményeiben
+  megtalálhatók.
+- **A füst** (`hero-smoke.js`, egy `<canvas>` a cím fölött, a szöveg és a gombok alatt): WebGL-shader (tartománytorzított simplex
+  zaj, a fény a sűrűség meredekségéből). A vászon felbontása a CSS-méret töredéke (asztalin legfeljebb kb. 0,7, érintőképernyőn
+  0,32 megapixel, ott 30 kép/mp), és ha a gép lassan rajzol, magától kisebb felbontásra vált. Csak akkor rajzol, ha a hero
+  látszik és a lap előtérben van. A lábléc gombjával kikapcsolt mozgásnál, `prefers-reduced-motion` mellett, WebGL nélkül vagy
+  elveszett WebGL-környezetnél a hero `.is-still` osztályt kap, és az `img/hero-smoke.webp` állóképet mutatja (JS nélkül is ez
+  látszik). Az állókép ugyanebből a shaderből készült (1600×1000, egy pillanatkép a nyugalmi állapotból); ha a shader kinézete
+  változik, érdemes újrarajzolni. `?debug`: `window.__smoke` (felbontás, minőség, lyukak száma).
 - **Megosztási kép és szöveg** (amit a Discord, a Messenger stb. a link mellé tesz): a kép a `scripts/og-card.html` sablon, a szöveg
   az `index.html` `og:description` / `twitter:description` címkéje. A Discord kb. 400 px szélesen mutatja a képet, ezért a sablonban
   csak nagy elemek legyenek (a korábbi, hero-képernyőképes változat apró szövegei és gombjai kicsiben pixelesnek látszottak).
   Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkéket is át kell írni (`index.html`,
   `biztonsag.html`, `csapattars-keresese.html`, `scripts/build-commands.mjs`, majd `node scripts/build-commands.mjs`):
-  `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs public/img/og-6.jpg` (most az `og-5.jpg` van használatban).
+  `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs public/img/og-7.jpg` (most az `og-6.jpg` van használatban:
+  a hero füstje, rajta a szlogen, alul a szalag).
 - **Gyorsítótár és ujjlenyomatok**: a JS/CSS fájlok a `_headers` szerint egy évig (`immutable`) gyorsítótárazódnak, a HTML viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`. A GitHubos deploy (és a PR-okon a „Tesztek”) a `.github/scripts/website-check.mjs`-sel ugyanezt ellenőrzi, és elavult ujjlenyomatnál megáll; ilyenkor futtasd: `cd website && node scripts/stamp-assets.mjs`, és commitold az átírt HTML-fájlokat.
 - **Telepítés**: az `audit` ágba kerülő `website/**` változás automatikusan élesre megy (`.github/workflows/website-deploy.yml`, feltöltés előtt a `.github/scripts/website-check.mjs` ellenőrzi az oldalt; a leírás: `docs/deploy-cybrancee.md`). Kézzel: Actions → *Deploy website (Cloudflare Pages)* → Run workflow, vagy a `website` mappából `npm run deploy` (`wrangler pages deploy --branch main --project-name cs2hun`). Visszaállítás: Cloudflare → Workers & Pages → `cs2hun` → Deployments → *Rollback to this deployment*.

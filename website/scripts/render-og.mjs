@@ -1,15 +1,15 @@
-// A weboldal megosztási képe (og:image, 1200×630): a scripts/og-card.html sablonból (T és CT ügynök, köztük a szlogen,
-// alul a szalag). Fejlesztői gépen futtatandó, nem a szerveren.
+// A weboldal megosztási képe (og:image, 1200×630): a scripts/og-card.html sablonból (a főoldali hero füstje, rajta a
+// szlogen, alul a szalag). Fejlesztői gépen futtatandó, nem a szerveren.
 //
 //   cd website && npm i --no-save puppeteer-core sharp     (egyszer)
 //   node scripts/render-og.mjs [kimenet.jpg]
 //
 // Kell hozzá a Chrome: a CHROME_PATH környezeti változóval adható meg (alapból a Windows-os telepítési hely).
-// A kép neve minden módosításkor új legyen (pl. og-6.jpg), mert a Discord URL szerint gyorsítótárazza az előnézeteket –
+// A kép neve minden módosításkor új legyen (pl. og-7.jpg), mert a Discord URL szerint gyorsítótárazza az előnézeteket –
 // ilyenkor a HTML-oldalak og:image meta-címkéit is át kell írni (lásd a README „Megosztási kép” pontját).
 //
 // Élesség: a sablon kétszeres felbontásban készül (2400×1260), és csak utána kicsinyül 1200×630-ra (Lanczos), így a
-// betűk és az ügynökök széle sima. A JPEG színcsatornái teljes felbontásúak (4:4:4): az alapbeállítás (4:2:0) a tűzszínű
+// betűk széle sima. A JPEG színcsatornái teljes felbontásúak (4:4:4): az alapbeállítás (4:2:0) a tűzszínű
 // feliratok és a narancs szalag szélét elmosná.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
 const cardFile = path.join(here, 'og-card.html');
-const output = path.resolve(process.argv[2] ?? path.join(publicDir, 'img', 'og-5.jpg'));
+const output = path.resolve(process.argv[2] ?? path.join(publicDir, 'img', 'og-6.jpg'));
 const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const WIDTH = 1200;
 const HEIGHT = 630;

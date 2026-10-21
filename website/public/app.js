@@ -1,4 +1,4 @@
-// A weboldal működése: élő adatok a botról (/api/stats), a hero mozgása (mélység, módválasztó), a beúszások, a
+// A weboldal működése: élő adatok a botról (/api/stats), a hero görgetési áttűnése, a beúszások, a
 // módválasztó és az apró animációk. A tagok nevei mindig textContent-ként kerülnek be. Az animációk alapból mindenkinél futnak; a „csökkentett
 // mozgás” rendszerbeállításnál a villogás és a rázkódás kimarad, a láblécben pedig egy gombbal az összes animáció
 // kikapcsolható (a választás a böngészőmunkamenetre szól). A mozgás-módot a boot.js állítja be a html elemen.
@@ -247,6 +247,8 @@
   function setupTopbar() {
     const bar = $('[data-topbar]');
     const progress = $('[data-progress]');
+    // A főoldalon a sáv a sötét hero fölött sötét változatban áll (világos betűkkel), utána a megszokott világos.
+    const hero = $('[data-hero]');
     const heads = $$('.section__head[data-n]');
     const lastPar = new WeakMap();
     let ticking = false;
@@ -255,6 +257,7 @@
       // Előbb olvasunk, utána írunk: így képkockánként legfeljebb egy kényszerített elrendezés lesz (nem szekciónként egy).
       const y = window.scrollY;
       const vh = window.innerHeight;
+      const overHero = hero ? hero.getBoundingClientRect().bottom > (bar?.offsetHeight ?? 0) : false;
       const max = document.documentElement.scrollHeight - vh;
       const pars = [];
       if (!reduced) {
@@ -265,6 +268,7 @@
         }
       }
       bar?.classList.toggle('is-scrolled', y > 24);
+      bar?.classList.toggle('is-over-hero', overHero);
       progress?.style.setProperty('--p', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
       for (const [head, value] of pars) {
         if (lastPar.get(head) === value) continue;
@@ -307,161 +311,33 @@
     }
   }
 
-  // A hero rétegei: görgetésre a szöveg finoman elúszik és elhalványul, a két ügynök kifelé húzódik, a vízjel lassabban
-  // mozog (parallaxis). Egérrel a rétegek eltérő mélységben követik a kurzort: az ügynökök (elöl) a kurzorral szemben, a
-  // vízjel (hátul) vele együtt mozdul. A mozgás simított (rAF), és csak akkor fut, ha van mit mozgatni. A tulajdonságokat
-  // közvetlenül az elemeken állítjuk (nem öröklődő változóval), így görgetéskor nem számolódik újra a hero minden eleme.
+  // A hero görgetéskor: a cím finoman felfelé úszik és elhalványul, az alsó sáv (szöveg, gombok, számok) is elhalványul;
+  // a füst (hero-smoke.js) a helyén marad. A tulajdonságokat közvetlenül az elemeken állítjuk (nem öröklődő változóval),
+  // így görgetéskor nem számolódik újra a hero minden eleme.
   function setupHero() {
     const hero = $('[data-hero]');
     if (!hero || reduced) return;
-    const copy = $('[data-hero-copy]', hero);
-    const mark = $('[data-hero-mark]', hero);
-    const [agentT, agentCT] = $$('[data-agent]', hero);
-    const depth = !calm && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const stage = $('[data-hero-stage]', hero);
+    const ui = $('[data-hero-ui]', hero);
     let height = hero.offsetHeight;
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { height = hero.offsetHeight; }).observe(hero);
-    let scroll = 0;
-    let px = 0;
-    let py = 0;
-    let tx = 0;
-    let ty = 0;
     let frame = 0;
+    let last = -1;
     const render = () => {
       frame = 0;
-      px += (tx - px) * 0.09;
-      py += (ty - py) * 0.09;
-      if (Math.abs(tx - px) < 0.001) px = tx;
-      if (Math.abs(ty - py) < 0.001) py = ty;
-      const p = scroll;
-      if (copy) {
-        copy.style.translate = `0 ${(p * 50).toFixed(1)}px`;
-        copy.style.opacity = Math.max(0, 1 - p * 1.1).toFixed(3);
+      const p = Math.max(0, Math.min(1, window.scrollY / Math.max(1, height * 0.8)));
+      if (p === last) return;
+      last = p;
+      if (stage) {
+        stage.style.translate = `0 ${(p * -60).toFixed(1)}px`;
+        stage.style.opacity = Math.max(0, 1 - p * 1.15).toFixed(3);
       }
-      if (!calm) {
-        if (mark) mark.style.translate = `${(px * 12).toFixed(2)}px ${(py * 6 + p * 90).toFixed(2)}px`;
-        if (agentT) agentT.style.translate = `${(px * -18 - p * 70).toFixed(2)}px ${(py * -8 + p * 24).toFixed(2)}px`;
-        if (agentCT) agentCT.style.translate = `${(px * -18 + p * 70).toFixed(2)}px ${(py * -8 + p * 24).toFixed(2)}px`;
-      }
+      if (ui) ui.style.opacity = Math.max(0, 1 - p * 1.4).toFixed(3);
       const garland = hero.querySelector('.garland');
       if (garland) garland.style.opacity = Math.max(0, 1 - p * 1.4).toFixed(3);
-      if (px !== tx || py !== ty) frame = requestAnimationFrame(render);
     };
-    const kick = () => { if (!frame) frame = requestAnimationFrame(render); };
-    const onScroll = () => {
-      scroll = Math.max(0, Math.min(1, window.scrollY / Math.max(1, height * 0.8)));
-      kick();
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    if (depth) {
-      hero.addEventListener('pointermove', (event) => {
-        if (window.scrollY > height) return;
-        const rect = hero.getBoundingClientRect();
-        tx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-        ty = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-        kick();
-      }, { passive: true });
-      hero.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
-    }
-    onScroll();
-  }
-
-  // A hero módválasztója: a kijelölés a választott mód alá csúszik, alatta egy rövid leírás cserélődik. Magától lapoz
-  // (a kijelölés alján telő sáv végén jön a következő), ráállva megáll és az épp mutatott módot jelöli; kattintásra a
-  // Módok szekcióhoz visz, ott ugyanez a mód nyílik meg. Csak akkor lapoz, ha a hero látszik.
-  function setupModePick() {
-    const pick = $('[data-modepick]');
-    if (!pick) return;
-    const list = $('.modepick__list', pick);
-    const thumb = $('.modepick__thumb', pick);
-    const items = $$('.modepick__item', pick);
-    const note = $('[data-modepick-note]', pick);
-    if (!list || !thumb || items.length < 2) return;
-    let index = Math.max(0, items.findIndex((item) => item.classList.contains('is-active')));
-    let noteTimer = 0;
-    let hovering = false;
-    let inView = true;
-    let started = false;
-
-    const place = () => {
-      const item = items[index];
-      thumb.style.setProperty('--x', `${item.offsetLeft}px`);
-      thumb.style.setProperty('--y', `${item.offsetTop}px`);
-      thumb.style.setProperty('--w', `${item.offsetWidth}px`);
-      thumb.style.setProperty('--h', `${item.offsetHeight}px`);
-    };
-
-    // A telő sáv animációját újraindítjuk (osztály le, újrarajzolás, osztály vissza).
-    const restartFill = () => {
-      pick.classList.remove('is-cycling');
-      if (reduced || !started) return;
-      void thumb.offsetWidth;
-      pick.classList.add('is-cycling');
-    };
-
-    const syncPause = () => pick.classList.toggle('is-paused', hovering || !inView);
-
-    const select = (next, { restart = true } = {}) => {
-      const previous = index;
-      index = (next + items.length) % items.length;
-      items.forEach((item, i) => {
-        const on = i === index;
-        item.classList.toggle('is-active', on);
-        if (on) item.setAttribute('aria-current', 'true');
-        else item.removeAttribute('aria-current');
-      });
-      place();
-      if (note && previous !== index) {
-        clearTimeout(noteTimer);
-        const text = items[index].dataset.note ?? '';
-        if (reduced) note.textContent = text;
-        else {
-          note.classList.add('is-swapping');
-          noteTimer = setTimeout(() => {
-            note.textContent = text;
-            note.classList.remove('is-swapping');
-          }, 200);
-        }
-      }
-      if (restart) restartFill();
-    };
-
-    items.forEach((item, i) => {
-      item.addEventListener('pointerenter', () => {
-        if (i !== index) select(i);
-      });
-      item.addEventListener('focus', () => {
-        if (i !== index) select(i);
-      });
-      item.addEventListener('click', () => {
-        $(`.mode-tab[data-mode="${item.dataset.mode}"]`)?.click();
-      });
-    });
-    list.addEventListener('pointerenter', () => { hovering = true; syncPause(); });
-    list.addEventListener('pointerleave', () => { hovering = false; syncPause(); });
-    list.addEventListener('focusin', () => { hovering = true; syncPause(); });
-    list.addEventListener('focusout', () => { hovering = false; syncPause(); });
-
-    pick.addEventListener('animationend', (event) => {
-      if (event.animationName === 'modepick-fill') select(index + 1);
-    });
-
-    place();
-    pick.classList.add('is-ready');
-    document.fonts?.ready.then(place);
-    window.addEventListener('resize', place);
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver((entries) => {
-        inView = entries.some((entry) => entry.isIntersecting);
-        syncPause();
-      }).observe(pick);
-    }
-    // Az első kör a hero beúszása után indul.
-    if (!reduced) {
-      setTimeout(() => {
-        started = true;
-        restartFill();
-      }, 1700);
-    }
+    window.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(render); }, { passive: true });
+    render();
   }
 
   // A mágneses gombok kicsit a kurzor felé húzódnak.
@@ -1305,7 +1181,7 @@
     const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
     const steps = [
       ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
-      ['brand', setupBrandLinks], ['hero', setupHero], ['modePick', setupModePick], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
+      ['brand', setupBrandLinks], ['hero', setupHero], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['board', setupBoardTabs], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],
