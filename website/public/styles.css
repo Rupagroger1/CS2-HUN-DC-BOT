@@ -239,6 +239,21 @@ body::after {
   animation: bar-in 0.9s var(--ease) 0.1s both;
 }
 
+/* Görgetés előtt halvány sötét átmenet a sáv mögött, hogy a menü a hero világos füstje előtt is jól olvasható legyen. */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -32px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.66), rgba(8, 9, 12, 0.32) 55%, transparent);
+  transition: opacity 0.35s;
+}
+
+.topbar.is-scrolled::before {
+  opacity: 0;
+}
+
 .topbar.is-scrolled {
   background: rgba(10, 11, 15, 0.74);
   border-bottom-color: var(--line);
@@ -494,9 +509,8 @@ body::after {
 /* ---------------------------------------------------------------------------------------------------
    Hero: füst
    Sötét színpad, a cím a CS2 füstjében áll (hero-smoke.js, WebGL). Betöltéskor egy füstgránát pukkan, a füst a cím
-   fölött kissé megritkul, hogy olvasható maradjon, és egy „játékos” átsétál rajta. Az egér eloszlatja a füstöt,
-   kattintásra (érintésre) HE-gránát tép bele lyukat, ami aztán visszatelik. Bal lent meleg (T, tűz), jobb fent hideg
-   (CT, jég) fény világítja meg. Mozgás nélkül, WebGL nélkül és JS nélkül egy állókép (img/hero-smoke.webp) a háttér.
+   fölött kissé megritkul, hogy olvasható maradjon, és lassan gomolyog. Bal lent meleg (T, tűz), jobb fent hideg (CT, jég)
+   fény világítja meg. Mozgás nélkül, WebGL nélkül és JS nélkül egy állókép (img/hero-smoke.webp) a háttér.
    --------------------------------------------------------------------------------------------------- */
 
 .hero {
@@ -717,7 +731,7 @@ html.js:not(.has-live) .hero__live {
   color: var(--hero-fire);
 }
 
-/* --- Alsó sáv: szöveg, gombok, tipp, élő számok ----------------------------------------------------------- */
+/* --- Alsó sáv: gombok és élő számok ---------------------------------------------------------------------- */
 
 .hero__ui {
   position: relative;
@@ -731,7 +745,7 @@ html.js:not(.has-live) .hero__live {
   max-width: var(--container);
   margin-inline: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 28px;
 }
@@ -741,15 +755,7 @@ html.js:not(.has-live) .hero__live {
 }
 
 .hero__pitch { animation-delay: 1.6s; }
-.hero__hint { animation-delay: 2.4s; }
 .hero__ui .stats { animation-delay: 1.8s; }
-
-.hero__sub {
-  max-width: 40ch;
-  margin: 0 0 18px;
-  font: 500 17px/1.55 var(--body);
-  color: var(--hero-mute);
-}
 
 .hero__actions {
   display: flex;
@@ -761,53 +767,6 @@ html.js:not(.has-live) .hero__live {
   height: 58px;
   padding: 0 26px;
   font-size: 21px;
-}
-
-.hero__hint {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  margin: 0;
-  padding-bottom: 14px;
-  font: 600 11px/1 var(--body);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--hero-dim);
-  white-space: nowrap;
-}
-
-.hero__hint span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.hero__hint kbd {
-  padding: 5px 7px;
-  border-radius: 4px;
-  font: 700 10px/1 var(--body);
-  letter-spacing: 0.08em;
-  color: var(--hero-text);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 2px 0 rgba(255, 255, 255, 0.12);
-}
-
-.hero__hint .is-touch {
-  display: none;
-}
-
-@media (hover: none) {
-  .hero__hint .is-mouse {
-    display: none;
-  }
-
-  .hero__hint .is-touch {
-    display: inline-flex;
-  }
-}
-
-/* A tipp csak akkor látszik, ha a füst tényleg mozog. */
-.hero:not(.is-smoke) .hero__hint {
-  visibility: hidden;
 }
 
 .stats {
@@ -855,16 +814,6 @@ html.js:not(.has-live) .hero__live {
 /* ---------------------------------------------------------------------------------------------------
    Mobil és tablet
    --------------------------------------------------------------------------------------------------- */
-
-@media (max-width: 1100px) {
-  .hero__ui-in {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .hero__hint {
-    display: none;
-  }
-}
 
 @media (max-width: 860px) {
   .topbar__inner {
@@ -929,10 +878,6 @@ html.js:not(.has-live) .hero__live {
     width: 100%;
   }
 
-  .hero__sub {
-    font-size: 16px;
-  }
-
   .hero__actions {
     flex-direction: column;
     align-items: stretch;
@@ -949,13 +894,6 @@ html.js:not(.has-live) .hero__live {
   .hero__actions .btn--lg {
     font-size: clamp(16px, calc(6.5vw - 5px), 21px);
     padding: 0 20px;
-  }
-
-  .hero__hint {
-    display: flex;
-    gap: 18px;
-    order: 3;
-    padding: 0;
   }
 
   .stats {
