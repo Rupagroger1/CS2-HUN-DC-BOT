@@ -524,15 +524,18 @@ body::after {
   --hero-line: rgba(255, 255, 255, 0.14);
   --hero-fire: #ff6a2b;
   --hero-ice: #6ea6ff;
+  /* A szalag a hero alján van (index.html), így a hero élő füstje folytatódik mögötte, és csak a szalag alatt halványul el
+     (nincs sötét rés a hero és a szalag között). Az első képernyő képe nem változik: a hero ennyivel magasabb. */
+  --tape-h: clamp(140px, 14vw, 200px);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: max(700px, min(100svh, 1000px));
+  min-height: calc(max(700px, min(100svh, 1000px)) + var(--tape-h));
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
   color: var(--hero-text);
   background:
-    linear-gradient(180deg, transparent 72%, var(--bg)),
+    linear-gradient(180deg, transparent calc(100% - var(--tape-h)), var(--bg)),
     radial-gradient(60% 50% at 8% 100%, rgba(226, 83, 28, 0.32), transparent 70%),
     radial-gradient(55% 50% at 96% 0%, rgba(47, 124, 246, 0.26), transparent 70%),
     radial-gradient(70% 60% at 50% 50%, #12141a, var(--hero-bg) 80%);
@@ -565,8 +568,8 @@ html:not(.js) .hero::before {
   background:
     radial-gradient(46% 40% at 50% 46%, rgba(8, 9, 12, 0.5), transparent 75%),
     var(--smoke) center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
-  mask-image: linear-gradient(180deg, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--tape-h) * 0.7), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - var(--tape-h) * 0.7), transparent);
 }
 
 .hero__smoke {
@@ -576,9 +579,9 @@ html:not(.js) .hero::before {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  /* Az alján a füst lágyan beleolvad az oldalba (nincs éles széle). */
-  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
-  mask-image: linear-gradient(180deg, #000 70%, transparent);
+  /* A füst a szalag mögött is gomolyog, és csak a szalag alsó részén olvad bele lágyan az oldalba (nincs éles széle). */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--tape-h) * 0.7), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - var(--tape-h) * 0.7), transparent);
 }
 
 .hero.is-still .hero__smoke {
@@ -765,7 +768,8 @@ html.js:not(.has-live) .hero__live {
   position: relative;
   z-index: 3;
   padding: 70px var(--gutter) clamp(26px, 4vh, 40px);
-  background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.78) 55%, var(--bg));
+  /* A gombok és a számok mögött kissé sötétebb, de alul visszaáttetsző: a füst a szalag felé megszakítás nélkül folytatódik. */
+  background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.5) 45%, rgba(8, 9, 12, 0.5) 70%, transparent);
   will-change: opacity;
 }
 
@@ -890,7 +894,7 @@ html.js:not(.has-live) .hero__live {
 
   .hero__ui {
     padding-top: 40px;
-    background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.6) 40%, rgba(8, 9, 12, 0.72));
+    background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.6) 35%, rgba(8, 9, 12, 0.6) 75%, transparent);
   }
 
   .hero__ui-in {

@@ -3,7 +3,7 @@
 // bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és vándorolnak. A cím a
 // füst előtt áll, és megvilágítja a körülötte lévő füstöt (fent hideg fehér, az „ötödik” sora körül tűzszínű fény).
 //
-// Csak akkor rajzol, ha a hero látszik és a lap előtérben van. Asztali gépen kb. 1,1 megapixeles vásznon rajzol (a CSS-méret
+// Csak akkor rajzol, ha a hero látszik és a lap előtérben van. Asztali gépen kb. 1,25 megapixeles vásznon rajzol (a CSS-méret
 // kb. 80%-a), nagy frissítésű monitoron is legfeljebb kb. 75 képet másodpercenként; ha a gép 45 kép/mp alatt marad, kisebb
 // felbontásra vált. „Csökkentett mozgás” rendszerbeállításnál (Windowsban a kikapcsolt „Animációs effektusok”, amit a
 // „legjobb teljesítmény” beállítás is észrevétlenül kikapcsol, így sok játékosnál ez az alap) a füst nem áll meg, csak
@@ -191,12 +191,12 @@ void main(){
   };
   const easeOut = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 
-  // A vászon felbontása a CSS-méret töredéke: asztali gépen legfeljebb a 80%-a és kb. 1,1 megapixel (a füst így éles, a
-  // fény finom rajzolata is látszik), lassú gépen kevesebb. Érintőképernyős eszközön (telefon, tablet) kisebb a keret, és
-  // elég 30 kép másodpercenként (a füst lassan mozog, így nem látszik, de kíméli az akkumulátort). Asztali gépen akkor számít
-  // lassúnak egy képkocka, ha nem éri el a kb. 45 képet másodpercenként.
+  // A vászon felbontása a CSS-méret töredéke: asztali gépen legfeljebb a 80%-a és kb. 1,25 megapixel (a hero a szalaggal
+  // együtt; a füst így éles, a fény finom rajzolata is látszik), lassú gépen kevesebb. Érintőképernyős eszközön (telefon,
+  // tablet) kisebb a keret, és elég 30 kép másodpercenként (a füst lassan mozog, így nem látszik, de kíméli az akkumulátort).
+  // Asztali gépen akkor számít lassúnak egy képkocka, ha nem éri el a kb. 45 képet másodpercenként.
   const touch = window.matchMedia('(pointer: coarse)').matches;
-  const PIXEL_BUDGET = touch ? 320_000 : 1_100_000;
+  const PIXEL_BUDGET = touch ? 360_000 : 1_250_000;
   const DPR_SHARE = touch ? 0.6 : 0.8;
   const MIN_FRAME_MS = touch ? 31 : 0;
   const SLOW_FRAME_MS = touch ? 59 : 22;
