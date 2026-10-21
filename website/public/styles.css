@@ -98,6 +98,9 @@ html {
   scroll-padding-top: calc(var(--nav-h) + 12px);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+  /* Vékony, sötét görgetősáv az oldal színeiben (az alapértelmezett világosszürke kilógna a sötét oldalból). */
+  scrollbar-color: #343945 var(--bg);
+  scrollbar-width: thin;
 }
 
 body {
@@ -319,6 +322,12 @@ body::after {
   gap: 4px;
 }
 
+/* Ha a menü a sáv utolsó eleme (a főoldalon nincs mellette gomb), a szövege pontosan a tartalom jobb széléig ér: a link
+   belső térközét negatív margó egyenlíti ki (így egy vonalban van a hero jobb oldali számaival). */
+.nav:last-child {
+  margin-right: -14px;
+}
+
 /* A menüpontok világosak, és szoros sötét árnyék emeli ki őket a hero világos füstje előtt is. */
 .nav a {
   position: relative;
@@ -374,6 +383,10 @@ body::after {
     right: 8px;
   }
 
+  .nav:last-child {
+    margin-right: -8px;
+  }
+
   .brand__name {
     white-space: nowrap;
   }
@@ -389,6 +402,10 @@ body::after {
   .nav a::after {
     left: 6px;
     right: 6px;
+  }
+
+  .nav:last-child {
+    margin-right: -6px;
   }
 }
 
@@ -704,8 +721,10 @@ html.js:not(.has-live) .hero__live {
   color: var(--hero-text);
 }
 
+/* A betűköz az utolsó betű után is ott van, ezért ugyanannyi bal oldali térköz kell, hogy a felirat pontosan középen álljon. */
 .hero__eyebrow {
   margin-bottom: 0.9em;
+  padding-left: 0.34em;
   font: 600 15px/1 var(--display);
   letter-spacing: 0.34em;
   color: var(--hero-dim);
@@ -888,6 +907,7 @@ html.js:not(.has-live) .hero__live {
   }
 
   .hero__eyebrow {
+    padding-left: 0.24em;
     font-size: 13px;
     letter-spacing: 0.24em;
   }

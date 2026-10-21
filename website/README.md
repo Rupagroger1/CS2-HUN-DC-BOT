@@ -174,14 +174,20 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   betonfal, T vs CT ügynökök a HUNGARY vízjellel és a módválasztóval, összeálló csapatok a háttérben, egérrel oszlatható füst
   és HE-gránát) a git előzményeiben megtalálhatók.
 - **A füst** (`hero-smoke.js`, egy `<canvas>` a cím, a szöveg és a gombok mögött): WebGL-shader (tartománytorzított simplex
-  zaj, a fény a sűrűség meredekségéből, mögötte egy halvány háttérréteg; a végén finom zaj tünteti el a sötét átmenetek
-  sávosodását). A vászon felbontása a CSS-méret töredéke (asztalin a 80%-a, legfeljebb kb. 1,1 megapixel; érintőképernyőn
-  0,32 megapixel, ott 30 kép/mp). Nagy frissítésű monitoron is legfeljebb kb. 75 kép/mp (minden 2–4. képkocka, egyenletes
-  ütemben), és ha a gép 45 kép/mp alatt marad, magától kisebb felbontásra vált (legfeljebb háromszor). Csak akkor rajzol, ha a
+  zaj hat oktávval, a fény a sűrűség meredekségéből, mögötte egy halvány háttérréteg; enyhe mozis kontraszt és vignetta, a
+  végén finom zaj tünteti el a sötét átmenetek sávosodását). Felbontás: asztali gépen natív (a kijelző tényleges felbontásáig,
+  retinán is), legfeljebb kb. 3 megapixel; 80%-on indul, és ha az első másodpercekben folyékony, natívra vált, ha lassú
+  (45 kép/mp alatt), lépésenként lejjebb megy (legfeljebb háromszor; egy váltás után már csak lefelé). Érintőképernyőn
+  legfeljebb a CSS-felbontás és kb. 0,42 megapixel, 30 kép/mp. Nagy frissítésű monitoron is legfeljebb kb. 60–75 kép/mp
+  (minden 2–4. képkocka, egyenletes ütemben). Csak akkor rajzol, ha a
   hero látszik és a lap előtérben van. A lábléc gombjával kikapcsolt mozgásnál, WebGL nélkül vagy elveszett WebGL-környezetnél
   a hero `.is-still` osztályt kap, és az `img/hero-smoke.webp` állóképet mutatja (JS nélkül is ez látszik). Az állókép
   ugyanebből a shaderből készült (1600×1000, `uTime` = 18, a hero hátterére komponálva); ha a shader kinézete változik,
-  érdemes újrarajzolni. `?debug`: a jelző a sarokban és `window.__smoke` (felbontás, minőség, állapot).
+  érdemes újrarajzolni. `?debug`: a jelző a sarokban és `window.__smoke` (felbontás, minőség, állapot); `?debug&q=0.5`
+  rögzített minőséggel rajzol (próbához).
+- **Pontosság**: a menü szövege a főoldalon pontosan a tartalom jobb széléig ér (egy vonalban a hero számaival), a felső
+  felirat („Counter-Strike 2 Hungary”) a betűköz kiegyenlítésével pontosan középen áll, a görgetősáv vékony és sötét
+  (`scrollbar-color`).
 - **Megosztási kép és szöveg** (amit a Discord, a Messenger stb. a link mellé tesz): a kép a `scripts/og-card.html` sablon, a szöveg
   az `index.html` `og:description` / `twitter:description` címkéje. A Discord kb. 400 px szélesen mutatja a képet, ezért a sablonban
   csak nagy elemek legyenek (a korábbi, hero-képernyőképes változat apró szövegei és gombjai kicsiben pixelesnek látszottak).
