@@ -3,8 +3,11 @@
 // kell, egy interakcióra csak egyszer lehet válaszolni, a válasz 15 percig szerkeszthető, a törölt üzenet nem
 // szerkeszthető. A kimenő tartalmat a csapatkereső-próba ellenőrzője vizsgálja a Discord korlátai szerint.
 const { EventEmitter } = require('events');
+const path = require('path');
 const { Collection, MessageFlags } = require('discord.js');
 const { toJson, validatePayload } = require('../lfg-test/validate.js');
+// A parancsok élesben a közös válaszkezelőn (Proxy) át kapják az interakciót; a próba is így hívja őket.
+const { wrapCommandInteraction } = require(path.join(__dirname, '..', '..', 'src', 'services', 'interactionReplies.js'));
 
 const FIRST_RESPONSE_MS = 3000;
 const TOKEN_LIFETIME_MS = 15 * 60 * 1000;
@@ -544,7 +547,7 @@ class World {
     });
     this.watchFirstResponse(interaction);
     interaction.done = Promise.resolve()
-      .then(() => module.execute(interaction))
+      .then(() => module.execute(wrapCommandInteraction(interaction, module)))
       .catch((error) => {
         this.problem(`A(z) /${module.data.name} parancs kivétellel állt le: ${error?.stack ?? error}`);
       });
