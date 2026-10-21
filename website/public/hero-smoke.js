@@ -104,7 +104,7 @@ float snoise(vec3 v){
   vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;
   return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }
-float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
 float fbm3(vec3 p){float s=0.,a=.5;for(int i=0;i<3;i++){s+=a*snoise(p);p=p*2.07+vec3(5.1,1.3,7.7);a*=.5;}return s;}
 float field(vec2 p,vec2 w,float t){
   float n=fbm(vec3(p*1.9+w*1.15+vec2(t*.026,-t*.008),t*.045));
@@ -142,8 +142,11 @@ void main(){
   float bk=fbm3(vec3(p*.8+vec2(-t*.012,t*.006),t*.022+11.));
   float ba=smoothstep(-.05,.6,bk)*.3*pop*thin;
   vec3 bc=vec3(.2,.21,.25)+vec3(.55,.25,.1)*warm*.35+vec3(.12,.24,.5)*cool*.35+tc*tl*.3;
+  col=mix(col,col*col*(3.-2.*clamp(col,0.,1.)),.22);
   vec3 rgb=col*a+bc*ba*(1.-a);
   float alpha=a+ba*(1.-a);
+  float vig=smoothstep(1.2,.3,length((uv-vec2(.5,.56))*vec2(1.,.82)));
+  rgb*=mix(.8,1.03,vig);
   rgb+=(fract(52.9829189*fract(dot(f,vec2(.06711056,.00583715))))-.5)/255.;
   gl_FragColor=vec4(clamp(rgb,0.,alpha),alpha);
 }`;
@@ -196,14 +199,18 @@ void main(){
   // tablet) kisebb a keret, és elég 30 kép másodpercenként (a füst lassan mozog, így nem látszik, de kíméli az akkumulátort).
   // Asztali gépen akkor számít lassúnak egy képkocka, ha nem éri el a kb. 45 képet másodpercenként.
   const touch = window.matchMedia('(pointer: coarse)').matches;
-  const PIXEL_BUDGET = touch ? 360_000 : 1_250_000;
-  const DPR_SHARE = touch ? 0.6 : 0.8;
+  const PIXEL_BUDGET = touch ? 420_000 : 3_000_000;
+  const DPR_SHARE = touch ? 0.75 : 1;
   const MIN_FRAME_MS = touch ? 31 : 0;
   const SLOW_FRAME_MS = touch ? 59 : 22;
   // Nagy frissítésű (120–240 Hz-es) monitoron nem rajzolunk minden képkockát, hanem egyenletes ütemben minden 2. (3., 4.)
   // képkockát, így legfeljebb kb. 75 kép/mp: a lassan gomolygó füstön ez nem látszik, a videokártya terhelése a felére esik.
-  const MIN_DESKTOP_GAP_MS = 13;
-  let quality = 1;
+  const MIN_DESKTOP_GAP_MS = 15;
+  // Asztali gépen 80%-os felbontással indul; ha az első másodpercekben folyékony, natív (éles, „4K”) felbontásra vált, ha
+  // lassú, lejjebb lép. Egy visszalépés után már nem vált újra fel, így nem ugrál. ?debug&q=0.5: rögzített minőség (próbához).
+  const forced = debug ? Number(new URLSearchParams(location.search).get('q')) : 0;
+  let quality = forced > 0 ? clamp(forced, 0.3, 1) : touch ? 1 : 0.8;
+  let settled = forced > 0;
   let scale = 0.5;
   let cssW = 0;
   let cssH = 0;
@@ -229,7 +236,8 @@ void main(){
     cssH = rect.height;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const budget = Math.sqrt(PIXEL_BUDGET / Math.max(1, cssW * cssH));
-    scale = clamp(Math.min(dpr * DPR_SHARE, budget) * quality, 0.28, 1);
+    // Asztali gépen a kijelző tényleges felbontásáig (retinán is éles), telefonon legfeljebb a CSS-felbontásig.
+    scale = clamp(Math.min(dpr * DPR_SHARE, budget) * quality, 0.28, touch ? 1 : dpr);
     const width = Math.max(2, Math.round(cssW * scale));
     const height = Math.max(2, Math.round(cssH * scale));
     if (canvas.width !== width || canvas.height !== height) {
@@ -271,14 +279,22 @@ void main(){
     lastDraw = time;
     const t = now();
 
-    // Lassú gépen (a gránát pukkanása után mérve) kisebb felbontásra váltunk, legfeljebb háromszor.
-    if (lastFrame && t > 2.5 && quality > 0.56) {
+    // A gránát pukkanása után mérve: lassú gépen kisebb felbontásra váltunk (legfeljebb háromszor), gyors gépen egyszer
+    // natívra (asztali gépen).
+    if (lastFrame && t > 2.5 && !forced && (quality > 0.56 || !settled)) {
       frames += 1;
       if (time - lastFrame > SLOW_FRAME_MS) slowFrames += 1;
       if (frames >= 45) {
-        if (slowFrames > 22) {
+        if (slowFrames > 22 && quality > 0.56) {
           quality *= 0.75;
+          settled = true;
           measure();
+        } else if (slowFrames <= 3 && !settled && quality < 1) {
+          quality = 1;
+          settled = true;
+          measure();
+        } else if (quality >= 1) {
+          settled = true;
         }
         frames = 0;
         slowFrames = 0;
@@ -378,6 +394,6 @@ void main(){
   kick();
 
   if (debug) {
-    window.__smoke = { get scale() { return scale; }, get quality() { return quality; }, get state() { return hero.dataset.smokeState; } };
+    window.__smoke = { get scale() { return scale; }, get quality() { return quality; }, get settled() { return settled; }, get state() { return hero.dataset.smokeState; } };
   }
 })();
