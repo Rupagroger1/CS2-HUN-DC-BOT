@@ -1,6 +1,7 @@
 // A főoldali hero füstje (WebGL). A cím a CS2 füstjében áll: betöltéskor egy füstgránát pukkan, a füst a cím fölött kissé
 // megritkul (olvasható maradjon), és lassan gomolyog. Mögötte egy távolabbi, lassabb, halvány füstréteg mélységet ad. A füstöt
-// bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és vándorolnak.
+// bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és vándorolnak. A cím a
+// füst előtt áll, és megvilágítja a körülötte lévő füstöt (fent hideg fehér, az „ötödik” sora körül tűzszínű fény).
 //
 // Csak akkor rajzol, ha a hero látszik és a lap előtérben van. Asztali gépen kb. 1,1 megapixeles vásznon rajzol (a CSS-méret
 // kb. 80%-a), nagy frissítésű monitoron is legfeljebb kb. 75 képet másodpercenként; ha a gép 45 kép/mp alatt marad, kisebb
@@ -79,6 +80,7 @@ uniform vec2 uPopC;
 uniform vec4 uTitle;
 uniform vec4 uLight;
 uniform vec2 uGain;
+uniform float uGlow;
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
 vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
 vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
@@ -132,10 +134,14 @@ void main(){
   col+=vec3(1.,.42,.15)*lw*warm*.85;
   col+=vec3(.28,.57,1.)*lc*cool*.7;
   col+=vec3(1.,.46,.2)*warm*.08+vec3(.2,.45,1.)*cool*.07;
+  float tl=exp(-length(dq)*7.)*uGlow;
+  float ty=clamp((p.y-t0.y)/max(t1.y-t0.y,.001),0.,1.);
+  vec3 tc=mix(vec3(1.,.5,.22),vec3(.82,.88,1.),smoothstep(.22,.42,ty));
+  col+=tc*tl*(.26+.2*nr.z);
   float a=dens*.95;
   float bk=fbm3(vec3(p*.8+vec2(-t*.012,t*.006),t*.022+11.));
   float ba=smoothstep(-.05,.6,bk)*.3*pop*thin;
-  vec3 bc=vec3(.2,.21,.25)+vec3(.55,.25,.1)*warm*.35+vec3(.12,.24,.5)*cool*.35;
+  vec3 bc=vec3(.2,.21,.25)+vec3(.55,.25,.1)*warm*.35+vec3(.12,.24,.5)*cool*.35+tc*tl*.3;
   vec3 rgb=col*a+bc*ba*(1.-a);
   float alpha=a+ba*(1.-a);
   rgb+=(fract(52.9829189*fract(dot(f,vec2(.06711056,.00583715))))-.5)/255.;
@@ -165,7 +171,7 @@ void main(){
       const attribute = gl.getAttribLocation(program, 'p');
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-      for (const name of ['uRes', 'uTime', 'uPop', 'uThin', 'uBump', 'uPopC', 'uTitle', 'uLight', 'uGain']) U[name] = gl.getUniformLocation(program, name);
+      for (const name of ['uRes', 'uTime', 'uPop', 'uThin', 'uBump', 'uPopC', 'uTitle', 'uLight', 'uGain', 'uGlow']) U[name] = gl.getUniformLocation(program, name);
       gl.clearColor(0, 0, 0, 0);
       return true;
     } catch (error) {
@@ -305,6 +311,11 @@ void main(){
       1.05 + 0.04 * Math.sin(drift * 0.08 + 0.5),
     );
     gl.uniform2f(U.uGain, warmGain, coolGain);
+    // A cím fénye a körülötte lévő füstön: a cím CSS-fényével együtt gyúl fel, lassan lüktet, és görgetéskor (ahogy a cím
+    // elúszik) elhalványul.
+    const scrolled = cssH ? clamp(window.scrollY / cssH, 0, 1) : 0;
+    const glow = (calm ? 1 : smooth(1, 2.6, t)) * (0.9 + 0.1 * Math.sin(drift * 0.55)) * (1 - smooth(0, 0.45, scrolled));
+    gl.uniform1f(U.uGlow, glow);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
