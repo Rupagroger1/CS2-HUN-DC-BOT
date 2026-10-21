@@ -2,7 +2,9 @@
 
 A pénzt mozgató parancsok automatikus próbái a `scripts/economy-test/` mappában vannak. A **valódi** parancsokat és
 a **valódi** gazdasági SQL-t futtatják, egy kamu Discord-szerveren, memóriában futó adatbázissal és virtuális órával.
-Discord-token, éles adatbázis vagy internet nem kell hozzájuk, és a `data/` mappába sem írnak.
+Discord-token, éles adatbázis vagy internet nem kell hozzájuk, és a `data/` mappába sem írnak. A parancsok – mint
+élesben – a közös válaszkezelőn (`src/services/interactionReplies.js`) át kapják az interakciót, így az is kiderül, ha
+egy privátnak szánt válasz nyilvánosan jelenne meg.
 
 ```
 npm ci                                   # ha még nincs node_modules
@@ -23,7 +25,7 @@ a PR piros lesz, még mielőtt a módosítás élesbe kerülne.
 | `transfer.js` | `/kredit-küldés` | azonnali és megerősítéses küldés, dupla kattintás, fedezethiány, napi fogadási limit és éjféli újraindulás, két megerősítés egyszerre, adatbázis-hiba, 80 véletlen küldés pénzmegmaradása |
 | `daily.js` | `/napi` | 25 napos sorozat (a 20 napos maximummal és a téli óraátállítással), kihagyott nap, budapesti éjfél, két kérés egyszerre, lassú adatbázis |
 | `rob.js` | `/rablás` | siker, rossz gomb, lejárat, gyors hibátlan bevitel, várakozási idők, érvénytelen esetek, párhuzamos rablások, közben elköltött pénz, védőfelszerelés, adatbázis-hiba |
-| `lootbox.js` | `/láda-nyitás`, `/raktár` | nyitás (pörgés, lassulás, végeredmény; az eredmény a kép alt-szövegéből és a gombokból), eladás (dupla kattintással is, a gombon kiírt érték), megtartás, lejárat, fedezethiány érthető üzenettel, 25 nyitás elszámolása, kép nélküli tartalék, mind a 7 láda; raktár: eladás menüből, oldal és „összes” eladása megerősítéssel, Mégsem |
+| `lootbox.js` | `/láda-nyitás`, `/raktár` | nyitás (pörgés, lassulás, végeredmény; az eredmény a kép alt-szövegéből és a gombokból), eladás (dupla kattintással is, a gombon kiírt érték), megtartás, lejárat, fedezethiány érthető, privát üzenettel, 25 nyitás elszámolása, kép nélküli tartalék, mind a 7 láda; raktár: csak a használójának látszik (eladás közben is), eladás menüből, oldal és „összes” eladása megerősítéssel, Mégsem |
 | `card-editor.js` | weboldalas rangkártya-szerkesztő | téma + keret + fény egy mentésben, ismételt mentés (nem fizet újra), váltás és alapra állítás, fedezethiány, saját kiemelőszín (egyszeri feloldás, túl sötét / hibás szín), ismeretlen elemek, a /boltban vett elem, két mentés egyszerre, adatbázis-hiba, a weboldal felől érkező mentés feldolgozása elakadt visszaküldéssel |
 
 Minden szakasz végén a próba azt is ellenőrzi, hogy:

@@ -276,15 +276,10 @@ function wrapCommandInteraction(interaction, command) {
             if (state.suppressFurtherReplies) {
               return null;
             }
-            if (state.autoPrivateOriginalReply || hasExplicitInteractionVisibility(options)) {
-              if (wantsEphemeralResponse(options)) {
-                state.autoPrivateOriginalReply = true;
-                state.privateOriginalDeleted = false;
-              }
-              return target.deferReply(options);
-            }
-
-            if (!useAutoPrivateReplyTransport) {
+            // Ha a parancs maga kér privát (vagy nyilvános) választ, az úgy is marad: a privát válasz szerkesztése
+            // privát marad. (Korábban a privát defer bekapcsolta az automatikus módot, és az embedes/gombos
+            // szerkesztés nyilvános üzenetként ment ki – így látszott mindenkinek a /raktár.)
+            if (state.autoPrivateOriginalReply || hasExplicitInteractionVisibility(options) || !useAutoPrivateReplyTransport) {
               return target.deferReply(options);
             }
 

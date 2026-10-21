@@ -48,8 +48,10 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
   async function open(user, crateId = crate.id) {
     const command = world.command(lootbox, user, { lada: crateId });
     await env.until(() => {
+      // A hibaüzenet élesben is privát üzenetként megy (a közös válaszkezelő viszi át).
+      if (command.privateTexts().some((text) => /Hiba|Nincs/.test(text))) return true;
       const message = command.replyMessage;
-      if (!message || message.loading) return false;
+      if (!message || message.loading || message.deleted) return false;
       if (/Hiba/.test(message.title() ?? '') || /Nincs/.test(message.text())) return true;
       return isFinal(message) && message.buttons().length > 0;
     }, { maxMs: 30_000 });
@@ -111,8 +113,10 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
   await section('LB4 fedezethiány és idegen kattintás', async () => {
     const poor = await env.user('Nincspenz', crate.price - 1);
     const command = await open(poor);
-    check('fedezethiánynál hibaüzenet, nincs tárgy', /Hiba/.test(command.replyMessage?.title() ?? '') && (await itemCount(poor)) === 0 && (await env.balance(poor)) === crate.price - 1, command.replyMessage?.text());
-    check('a hibaüzenet érthető: kevés a kredit, és mennyi a láda ára', /Nincs elég kredited/.test(command.replyMessage?.text() ?? '') && command.replyMessage.text().replace(/\s/g, '').includes(`${crate.price}kredit`), command.replyMessage?.text());
+    const errorText = command.privateTexts().at(-1) ?? '';
+    check('fedezethiánynál privát hibaüzenet, nincs tárgy, nincs levonás', /Hiba/.test(errorText) && (await itemCount(poor)) === 0 && (await env.balance(poor)) === crate.price - 1, errorText);
+    check('a hibaüzenet érthető: kevés a kredit, és mennyi a láda ára', /Nincs elég kredited/.test(errorText) && errorText.replace(/\s/g, '').includes(`${crate.price}kredit`), errorText);
+    check('a hibából nem marad nyilvános üzenet', !command.replyMessage || command.replyMessage.deleted || command.replyMessage.ephemeral);
     const owner = await env.user('Tulaj', 50_000);
     const stranger = await env.user('Kivancsi', 50_000);
     const opened = await open(owner);
@@ -183,6 +187,25 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
       );
     }
   }
+
+  await section('RK0 a raktár csak a használójának látszik (a közös válaszkezelőn át, mint élesben)', async () => {
+    const user = await env.user('Titkos', 0);
+    await fillInventory(user, 3);
+    const before = world.messages.length;
+    const command = world.command(raktar, user, {});
+    const inventoryMessages = () => world.messages.slice(before).filter((m) => !m.deleted && /Virtuális raktár/.test(m.title() ?? ''));
+    await env.until(() => inventoryMessages().length > 0, { maxMs: 10_000 });
+    const visible = inventoryMessages();
+    check('a raktár egyetlen privát üzenetben jelenik meg', visible.length === 1 && visible[0].ephemeral, visible.map((m) => (m.ephemeral ? 'privát' : 'NYILVÁNOS')).join(', ') || 'nincs');
+    check('nyilvános üzenet egyáltalán nem keletkezett', world.messages.slice(before).every((m) => m.ephemeral || m.deleted), world.messages.slice(before).map((m) => `${m.ephemeral ? 'privát' : 'nyilvános'}: ${m.text().slice(0, 40)}`).join(' | '));
+    check('a parancs válasza maga a privát raktár', command.replyMessage === visible[0]);
+    const message = visible[0];
+    if (message) {
+      world.select(user, message, 'raktar:sell', [message.selects()[0].options[0].value]);
+      await env.advance(2000);
+      check('eladás után is minden privát', world.messages.slice(before).every((m) => m.ephemeral || m.deleted) && (await itemCount(user)) === 2);
+    }
+  });
 
   await section('RK1 raktár: egy tárgy eladása a menüből, oldal eladása megerősítéssel', async () => {
     const user = await env.user('Raktaros', 0);
