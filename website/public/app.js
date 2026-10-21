@@ -247,8 +247,6 @@
   function setupTopbar() {
     const bar = $('[data-topbar]');
     const progress = $('[data-progress]');
-    // A főoldalon a sáv a sötét hero fölött sötét változatban áll (világos betűkkel), utána a megszokott világos.
-    const hero = $('[data-hero]');
     const heads = $$('.section__head[data-n]');
     const lastPar = new WeakMap();
     let ticking = false;
@@ -257,7 +255,6 @@
       // Előbb olvasunk, utána írunk: így képkockánként legfeljebb egy kényszerített elrendezés lesz (nem szekciónként egy).
       const y = window.scrollY;
       const vh = window.innerHeight;
-      const overHero = hero ? hero.getBoundingClientRect().bottom > (bar?.offsetHeight ?? 0) : false;
       const max = document.documentElement.scrollHeight - vh;
       const pars = [];
       if (!reduced) {
@@ -268,7 +265,6 @@
         }
       }
       bar?.classList.toggle('is-scrolled', y > 24);
-      bar?.classList.toggle('is-over-hero', overHero);
       progress?.style.setProperty('--p', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
       for (const [head, value] of pars) {
         if (lastPar.get(head) === value) continue;

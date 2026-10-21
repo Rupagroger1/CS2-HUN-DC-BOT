@@ -10,7 +10,7 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/index.html` | az egyetlen oldal (hero, szalag, kártyák, módválasztó, toplista, szabályzat, finálé) |
 | `public/biztonsag.html` + `public/security.css` | a „Biztonság” oldal (`/biztonsag`): védelmi rétegek, egy támadás útja, adatkezelési táblázat. Tartalma a bot tényleges működését írja le (`docs/biztonsagi-vedelem.md`), ezért a bot biztonsági funkcióinak változásakor ezt is frissíteni kell. Szándékosan nem tartalmaz küszöbértékeket és belső részleteket. Az adatkezelési táblázat számai a `.env` alapértékei (`AUDIT_LOG_ARCHIVE_DAYS=180`, `MESSAGE_SNAPSHOT_DAYS=14`): ha ezeket vagy a `SECURITY_*_ENABLED` kapcsolókat módosítják, az oldalt is frissíteni kell. A szóhasználat a szerver ranglétráját követi (Próbaidős Admin → Admin → FőAdmin → Tulajdonos), „moderátor” nem szerepelhet. Ha a szerver `.env`-jébe `ANTHROPIC_API_KEY` kerül, bekapcsol az MI-képellenőrzés (az új tagok képeit külső szolgáltatás értékeli): ekkor az adatkezelési táblázatot ki kell egészíteni. |
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`) – ettől nem villan fel a tartalom betöltéskor |
-| `public/styles.css` | alapok (világos téma, színtokenek), felső sáv (a sötét hero fölött sötét változat), gombok, a füstös hero |
+| `public/styles.css` | alapok (sötét téma, színtokenek), felső sáv, gombok, a füstös hero |
 | `public/sections.css` | a többi szekció, a kártyák mini-jelenetei, a 404 és a „mozgás kikapcsolva” szabályok |
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
@@ -108,9 +108,14 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
 
 - **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum. Kivétel a Cloudflare Web Analytics (sütimentes látogatottság-mérés): a Cloudflare által beszúrt `static.cloudflareinsights.com` szkript és a `cloudflareinsights.com` felé küldött mérés engedélyezett. Az `/api/` válaszainak fejléceit a `functions/_middleware.js` állítja (a `_headers` a Functions válaszaira nem vonatkozik).
   A JS-ből beállított stílusok (`element.style…`) megengedettek. A QA-hoz érdemes a valódi `_headers`-szel kiszolgálni az oldalt.
-- **Kinézet**: világos téma a CS2 HUN dizájnrendszer szerint (alap `#f6f4ef`, tinta `#14172a`, tűz `#c8380a` = `--amber`, jég
-  `#0a62c9` = `--blue`). A színek a `styles.css` `:root` tokenjeiben vannak; három „sötét képernyő” saját tokenekkel: a
-  hero (`.hero`, `--hero-*`), a bot csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője (`.mode-panel__art`).
+- **Kinézet**: sötét, füstös téma, a főoldali hero folytatása (alap `#0a0b0f`, kártya `#12141a`, szöveg `#f3f1ec`, tűz `#ff6a2b`
+  = `--amber`, jég `#5b9dff` = `--blue`). A színek a `styles.css` `:root` tokenjeiben vannak. Tűzszínű felületre fehér szöveg
+  csak a mélyebb `--amber-fill` (`#cc3f0e`) árnyalaton kerül (kontraszt); a kártyákon belüli mini-felületek (üzenet,
+  csapatkereső-kártya, mezők) a `--surface` színt kapják. A fények tűz (T, bal lent) és jég (CT, jobb fent) színűek, mint a
+  heróban. A füst állóképe (`--smoke`, `img/hero-smoke.webp`) halványan a Módok és a Toplista hátterében, a finálé mögött és
+  az aloldalak tetején (`.doc::before`, `.cmdpage::before`) is megjelenik. Három „még sötétebb képernyő” saját tokenekkel: a
+  hero (`.hero`, `--hero-*`), a bot csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője
+  (`.mode-panel__art`). Minden oldalon `color-scheme: dark` és `theme-color: #0a0b0f`.
 - **Mozgás**: az animációk alapból futnak mindenkinél. A láblécben lévő gomb az összes animációt kikapcsolja
   (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál (`data-calm="on"`) a hero füstje helyett
   állókép látszik, és a finálé konfettije kimarad.
@@ -119,8 +124,8 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   rajta. Az egér eloszlatja a füstöt, kattintásra (telefonon érintésre) HE-gránát tép bele lyukat; a lyukak pár másodperc alatt
   visszatelnek, mint a játékban. A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg. Alul a rövid
   szöveg, a két gomb, egy tipp (egér / katt / érintés – csak akkor látszik, ha a füst mozog) és az élő számok (tag, online,
-  hangcsatornában). Az `app.js` `setupHero` része görgetésre a címet felfelé úsztatja és elhalványítja, a felső sáv a hero
-  fölött sötét változatban áll (`.topbar.is-over-hero`, görgetve sötét, homályosított háttérrel). A korábbi változatok (lőhető
+  hangcsatornában). Az `app.js` `setupHero` része görgetésre a címet felfelé úsztatja és elhalványítja, a felső sáv a tetején
+  átlátszó, görgetve sötét, homályosított hátteret kap (`.topbar.is-scrolled`). A korábbi változatok (lőhető
   betonfal, T vs CT ügynökök a HUNGARY vízjellel és a módválasztóval, összeálló csapatok a háttérben) a git előzményeiben
   megtalálhatók.
 - **A füst** (`hero-smoke.js`, egy `<canvas>` a cím fölött, a szöveg és a gombok alatt): WebGL-shader (tartománytorzított simplex

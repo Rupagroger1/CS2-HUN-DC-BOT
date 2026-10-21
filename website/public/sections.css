@@ -1,4 +1,5 @@
 /* A főoldal további részei: szalag, szekciók, kártyák és azok mini-jelenetei, módválasztó, toplista, szabályzat, finálé.
+   Sötét, füstös stílus, mint a hero: a kártyák egy fokkal világosabbak az alapnál, a fények tűz (T) és jég (CT) színűek.
    A mini-jelenetek animációi csak akkor futnak, ha a jelenet a képernyőn van (.is-inview), így a lap kímélet nélkül sem terhel. */
 
 /* Megjegyzés: a content-visibility: auto-t kipróbáltam (gyorsabb első betöltés), de a menüből és a #horgonyokkal való
@@ -34,7 +35,7 @@
   pointer-events: none;
   opacity: 0;
   border-radius: calc(var(--radius) - 1px);
-  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(200, 56, 10, 0.06), transparent 62%);
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 106, 43, 0.09), transparent 62%);
   transition: opacity 0.4s;
 }
 
@@ -99,7 +100,7 @@
   top: -0.62em;
   font: 900 clamp(130px, 19vw, 260px)/1 var(--display);
   color: transparent;
-  -webkit-text-stroke: 1.5px rgba(20, 23, 42, 0.11);
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.093);
   pointer-events: none;
   translate: 0 calc(var(--par, 0) * 70px);
 }
@@ -151,7 +152,7 @@
    background-clip: text nem festené meg, így a beúszás közben is látszanak. */
 .text-amber,
 .text-amber .w__i {
-  background-image: linear-gradient(180deg, #e3561e 0%, #c8380a 55%, #a52d06 100%);
+  background-image: linear-gradient(180deg, #ff9257 0%, #ff6a2b 50%, #e2531c 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -159,7 +160,7 @@
 
 .text-blue,
 .text-blue .w__i {
-  background-image: linear-gradient(180deg, #2f86e8 0%, #0a62c9 55%, #08489a 100%);
+  background-image: linear-gradient(180deg, #9cc4ff 0%, #5b9dff 50%, #2f7cf6 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -235,7 +236,7 @@ html.no-app .team .member {
   transform: rotate(-1.7deg);
   color: #fff;
   background: linear-gradient(180deg, #d9461a, #c8380a 60%, #b2310a);
-  box-shadow: 0 18px 40px -18px rgba(20, 23, 42, 0.55);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.88);
   --sep: rgba(255, 255, 255, 0.85);
 }
 
@@ -245,8 +246,9 @@ html.no-app .team .member {
   padding-block: 12px;
   transform: rotate(1.5deg);
   color: transparent;
-  -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.55);
-  background: var(--text);
+  -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.5);
+  background: #171a22;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   --sep: var(--amber-2);
 }
 
@@ -313,10 +315,10 @@ html.no-app .team .member {
   overflow: hidden;
   border-bottom: 1px solid var(--line);
   background:
-    radial-gradient(ellipse 70% 90% at 50% 110%, rgba(200, 56, 10, 0.07), transparent 70%),
-    linear-gradient(rgba(20, 23, 42, 0.045) 1px, transparent 1px) 0 0 / 100% 22px,
-    linear-gradient(90deg, rgba(20, 23, 42, 0.045) 1px, transparent 1px) 0 0 / 22px 100%,
-    #f8f6f1;
+    radial-gradient(ellipse 70% 90% at 50% 110%, rgba(255, 106, 43, 0.105), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.038) 1px, transparent 1px) 0 0 / 100% 22px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.038) 1px, transparent 1px) 0 0 / 22px 100%,
+    #0c0e12;
 }
 
 .tile--lfg .scene {
@@ -334,8 +336,8 @@ html.no-app .team .member {
   height: 40px;
   margin-bottom: 14px;
   color: var(--amber);
-  background: rgba(200, 56, 10, 0.07);
-  border: 1px solid rgba(200, 56, 10, 0.22);
+  background: rgba(255, 106, 43, 0.105);
+  border: 1px solid rgba(255, 106, 43, 0.33);
   border-radius: 10px;
 }
 
@@ -361,11 +363,11 @@ html.no-app .team .member {
   align-content: start;
   gap: 12px;
   padding: 14px 18px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: 14px 14px 0 0;
-  box-shadow: 0 14px 34px -20px rgba(20, 23, 42, 0.45);
+  box-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.72);
 }
 
 .lfg__head {
@@ -402,9 +404,9 @@ html.no-app .team .member {
   place-items: center;
   width: clamp(40px, 4.4vw, 54px);
   aspect-ratio: 52 / 58;
-  color: rgba(20, 23, 42, 0.16);
-  background: rgba(20, 23, 42, 0.025);
-  border: 1px dashed rgba(20, 23, 42, 0.24);
+  color: rgba(255, 255, 255, 0.136);
+  background: rgba(255, 255, 255, 0.021);
+  border: 1px dashed rgba(255, 255, 255, 0.204);
   border-radius: 10px;
 }
 
@@ -412,8 +414,8 @@ html.no-app .team .member {
   content: "";
   position: absolute;
   inset: -1px;
-  border: 1px solid rgba(200, 56, 10, 0.6);
-  background: rgba(200, 56, 10, 0.07);
+  border: 1px solid rgba(255, 106, 43, 0.6);
+  background: rgba(255, 106, 43, 0.105);
   border-radius: 10px;
   opacity: 0;
 }
@@ -521,24 +523,24 @@ html.no-app .team .member {
 .is-inview .lfg__room { animation: room-in 9s infinite; }
 
 @keyframes slot-on {
-  0%, 17% { color: rgba(20, 23, 42, 0.16); }
+  0%, 17% { color: rgba(255, 255, 255, 0.136); }
   20% { color: var(--amber); transform: scale(1.14); }
   26%, 93% { color: var(--amber); transform: none; }
-  97%, 100% { color: rgba(20, 23, 42, 0.16); }
+  97%, 100% { color: rgba(255, 255, 255, 0.136); }
 }
 
 @keyframes slot-on-b {
-  0%, 40% { color: rgba(20, 23, 42, 0.16); }
+  0%, 40% { color: rgba(255, 255, 255, 0.136); }
   43% { color: var(--amber); transform: scale(1.14); }
   49%, 93% { color: var(--amber); transform: none; }
-  97%, 100% { color: rgba(20, 23, 42, 0.16); }
+  97%, 100% { color: rgba(255, 255, 255, 0.136); }
 }
 
 @keyframes slot-on-c {
-  0%, 63% { color: rgba(20, 23, 42, 0.16); }
+  0%, 63% { color: rgba(255, 255, 255, 0.136); }
   66% { color: var(--amber); transform: scale(1.14); }
   72%, 93% { color: var(--amber); transform: none; }
-  97%, 100% { color: rgba(20, 23, 42, 0.16); }
+  97%, 100% { color: rgba(255, 255, 255, 0.136); }
 }
 
 /* a szaggatott keret helyett a felülírt, „kitöltött” réteg jelenik meg */
@@ -587,7 +589,7 @@ html.no-app .team .member {
 }
 
 .xp__track {
-  stroke: rgba(20, 23, 42, 0.08);
+  stroke: rgba(255, 255, 255, 0.068);
 }
 
 .xp__fill {
@@ -595,7 +597,7 @@ html.no-app .team .member {
   stroke-linecap: round;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  filter: drop-shadow(0 0 6px rgba(200, 56, 10, 0.3));
+  filter: drop-shadow(0 0 6px rgba(255, 106, 43, 0.45));
 }
 
 .xp__num {
@@ -632,7 +634,7 @@ html.no-app .team .member {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #fff;
-  background: var(--amber);
+  background: var(--amber-fill);
   border-radius: 999px;
   transform: translate(-50%, 24px);
   opacity: 0;
@@ -659,10 +661,10 @@ html.no-app .team .member {
 .is-inview .xp__plus--3 { animation-delay: 2s; }
 
 @keyframes xp-fill {
-  0% { stroke-dashoffset: 100; stroke: #c8380a; }
-  70%, 86% { stroke-dashoffset: 0; stroke: #e0561f; }
-  88% { stroke-dashoffset: 0; stroke: #8f5200; }
-  92%, 100% { stroke-dashoffset: 100; stroke: #c8380a; }
+  0% { stroke-dashoffset: 100; stroke: #e2531c; }
+  70%, 86% { stroke-dashoffset: 0; stroke: #ff6a2b; }
+  88% { stroke-dashoffset: 0; stroke: #ffb02e; }
+  92%, 100% { stroke-dashoffset: 100; stroke: #e2531c; }
 }
 
 @keyframes xp-a {
@@ -695,11 +697,11 @@ html.no-app .team .member {
   position: absolute;
   inset: 20px 22px 0;
   padding: 14px 18px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: 14px 14px 0 0;
-  box-shadow: 0 14px 34px -20px rgba(20, 23, 42, 0.45);
+  box-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.72);
 }
 
 .patch__bar {
@@ -765,8 +767,8 @@ html.no-app .team .member {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--green);
-  border: 1px solid rgba(24, 128, 74, 0.35);
-  background: rgba(24, 128, 74, 0.07);
+  border: 1px solid rgba(61, 220, 132, 0.455);
+  background: rgba(61, 220, 132, 0.091);
   border-radius: 8px;
   opacity: 0;
 }
@@ -814,9 +816,9 @@ html.no-app .team .member {
   gap: 8px;
   padding: 8px;
   background: #14172a;
-  border: 1px solid #14172a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(20, 23, 42, 0.6);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(0, 0, 0, 0.9);
 }
 
 .reel {
@@ -889,9 +891,9 @@ html.no-app .team .member {
 }
 
 @keyframes reels-win {
-  0%, 46% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(20, 23, 42, 0.6); border-color: #14172a; }
-  52%, 80% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 0 34px rgba(200, 56, 10, 0.45); border-color: var(--amber); }
-  90%, 100% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(20, 23, 42, 0.6); border-color: #14172a; }
+  0%, 46% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(0, 0, 0, 0.9); border-color: rgba(255, 255, 255, 0.12); }
+  52%, 80% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 106, 43, 0.45); border-color: var(--amber); }
+  90%, 100% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(0, 0, 0, 0.9); border-color: rgba(255, 255, 255, 0.12); }
 }
 
 @keyframes coin-flip {
@@ -974,7 +976,7 @@ html.no-app .team .member {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #fff;
-  background: var(--amber);
+  background: var(--amber-fill);
   border-radius: 999px;
   transform: translate(-50%, 28px);
   opacity: 0;
@@ -1071,8 +1073,8 @@ html.no-app .team .member {
   height: 28px;
   margin-top: 1px;
   color: var(--amber);
-  background: rgba(200, 56, 10, 0.07);
-  border: 1px solid rgba(200, 56, 10, 0.22);
+  background: rgba(255, 106, 43, 0.105);
+  border: 1px solid rgba(255, 106, 43, 0.33);
   border-radius: 10px;
 }
 
@@ -1134,10 +1136,10 @@ html.no-app .team .member {
   width: min(86%, 420px);
   padding: 16px 18px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 14px 34px -20px rgba(20, 23, 42, 0.45);
+  box-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.72);
 }
 
 .msg__av {
@@ -1177,7 +1179,7 @@ html.no-app .team .member {
   right: 0;
   top: 0;
   height: 36px;
-  background: linear-gradient(180deg, transparent, rgba(200, 30, 58, 0.14) 70%, rgba(200, 30, 58, 0.5));
+  background: linear-gradient(180deg, transparent, rgba(255, 84, 104, 0.196) 70%, rgba(255, 84, 104, 0.5));
   border-bottom: 2px solid var(--red);
   transform: translateY(-110%);
 }
@@ -1196,7 +1198,7 @@ html.no-app .team .member {
   color: var(--red);
   border: 3px solid var(--red);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(14, 16, 21, 0.92);
   transform: rotate(-7deg) scale(1);
   opacity: 0;
 }
@@ -1218,9 +1220,9 @@ html.no-app .team .member {
 }
 
 @keyframes link-flag {
-  0%, 30% { color: #0a62c9; }
+  0%, 30% { color: #5b9dff; }
   38%, 92% { color: var(--red); text-decoration-style: wavy; }
-  97%, 100% { color: #0a62c9; }
+  97%, 100% { color: #5b9dff; }
 }
 
 @keyframes msg-fade {
@@ -1240,6 +1242,30 @@ html.no-app .team .member {
    Módválasztó
    --------------------------------------------------------------------------------------------------- */
 
+.section--modes,
+.section--board {
+  isolation: isolate;
+}
+
+/* Halvány füst a szekció hátterében (a hero állóképe), fent és lent elhalványítva. */
+.section--modes::after,
+.section--board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.16;
+  background: var(--smoke) center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
+}
+
+.section--board::after {
+  opacity: 0.1;
+  transform: scaleX(-1);
+}
+
 .section--modes::before {
   content: "";
   position: absolute;
@@ -1247,8 +1273,8 @@ html.no-app .team .member {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 50% 40% at 0% 40%, rgba(10, 98, 201, 0.06), transparent 70%),
-    radial-gradient(ellipse 40% 40% at 100% 70%, rgba(200, 56, 10, 0.05), transparent 70%);
+    radial-gradient(ellipse 50% 40% at 0% 40%, rgba(91, 157, 255, 0.09), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 100% 70%, rgba(255, 106, 43, 0.075), transparent 70%);
 }
 
 .modes {
@@ -1304,11 +1330,11 @@ html.no-app .team .member {
 
 .mode-tab.is-active {
   color: var(--text);
-  background: rgba(200, 56, 10, 0.55);
+  background: rgba(255, 106, 43, 0.55);
 }
 
 .mode-tab.is-active::before {
-  background: linear-gradient(90deg, #fff1ea, var(--panel) 75%);
+  background: linear-gradient(90deg, rgba(255, 106, 43, 0.16), var(--panel) 75%), var(--panel);
 }
 
 .mode-tab__n {
@@ -1407,7 +1433,7 @@ html.no-app .team .member {
   overflow: hidden;
   min-height: 300px;
   border-right: 1px solid var(--line);
-  /* Sötét „játék-képernyő” a világos kártyában, saját színekkel (a CS Rating és a Faceit-szint színei így érvényesülnek). */
+  /* Még sötétebb „játék-képernyő” a kártyában, saját színekkel (a CS Rating és a Faceit-szint színei így érvényesülnek). */
   --line: rgba(255, 255, 255, 0.1);
   --line-2: rgba(255, 255, 255, 0.2);
   --mute: #b3bad2;
@@ -1418,7 +1444,7 @@ html.no-app .team .member {
   background:
     radial-gradient(ellipse 80% 70% at 50% 60%, rgba(255, 140, 40, 0.16), transparent 70%),
     repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 16px),
-    #14172a;
+    #07080b;
 }
 
 .mode-panel__big {
@@ -1695,8 +1721,9 @@ html.no-app .team .member {
   padding: clamp(60px, 8vw, 110px) 0;
   border-block: 1px solid var(--line);
   background:
-    radial-gradient(ellipse 60% 100% at 20% 50%, rgba(200, 56, 10, 0.06), transparent 70%),
-    linear-gradient(180deg, #fbfaf7, #f2efe8);
+    radial-gradient(ellipse 60% 100% at 20% 50%, rgba(255, 106, 43, 0.12), transparent 70%),
+    radial-gradient(ellipse 50% 90% at 100% 50%, rgba(91, 157, 255, 0.07), transparent 70%),
+    linear-gradient(180deg, var(--bg-2), #0b0c10);
 }
 
 .milestone[hidden] {
@@ -1741,7 +1768,7 @@ html.no-app .team .member {
   font: 600 18px/1 var(--display);
   letter-spacing: 0.08em;
   color: var(--text);
-  background: #fff;
+  background: var(--surface);
   border: 1px dashed var(--line-2);
   border-radius: 10px;
 }
@@ -1754,13 +1781,13 @@ html.no-app .team .member {
 }
 
 .segbar i {
-  background: rgba(20, 23, 42, 0.07);
+  background: rgba(255, 255, 255, 0.06);
   transform: skewX(-14deg);
 }
 
 .segbar i.is-on {
   background: linear-gradient(180deg, #e0561f, #c8380a);
-  box-shadow: 0 6px 14px -6px rgba(200, 56, 10, 0.6);
+  box-shadow: 0 6px 14px -6px rgba(255, 106, 43, 0.6);
   animation: seg-on 0.5s var(--ease) both;
   animation-delay: calc(var(--si, 0) * 22ms);
 }
@@ -1796,7 +1823,7 @@ html.no-app .team .member {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse 50% 40% at 100% 20%, rgba(200, 56, 10, 0.05), transparent 70%);
+  background: radial-gradient(ellipse 50% 40% at 100% 20%, rgba(255, 106, 43, 0.075), transparent 70%);
 }
 
 /* Fülek a toplista fölött (összesített / ez a hét / múlt hét) és az időszak sora. Csak heti adat esetén látszanak. */
@@ -1847,11 +1874,11 @@ html.no-app .team .member {
 
 .board-tab:hover {
   color: var(--text);
-  background: rgba(20, 23, 42, 0.05);
+  background: rgba(255, 255, 255, 0.043);
 }
 
 .board-tab[aria-selected="true"] {
-  color: #fff;
+  color: var(--bg);
   background: var(--text);
 }
 
@@ -1864,7 +1891,7 @@ html.no-app .team .member {
 
 .board-tab[aria-selected="true"] .live-dot,
 .board-tab[aria-selected="true"] .live-dot::after {
-  background: var(--amber-2);
+  background: var(--amber-fill);
 }
 
 .board-bar__period {
@@ -1928,7 +1955,7 @@ html.no-app .team .member {
 }
 
 .board-row:hover {
-  background: rgba(20, 23, 42, 0.025);
+  background: rgba(255, 255, 255, 0.021);
 }
 
 .board-row__rank {
@@ -1937,10 +1964,10 @@ html.no-app .team .member {
   color: var(--mute);
 }
 
-.board-row--1 { background: linear-gradient(90deg, rgba(200, 56, 10, 0.08), transparent 70%); }
+.board-row--1 { background: linear-gradient(90deg, rgba(255, 106, 43, 0.12), transparent 70%); }
 .board-row--1 .board-row__rank { color: var(--amber); }
-.board-row--2 .board-row__rank { color: #7a8299; }
-.board-row--3 .board-row__rank { color: #a8642c; }
+.board-row--2 .board-row__rank { color: #c9cfdb; }
+.board-row--3 .board-row__rank { color: #d9925a; }
 
 .board-row__player {
   display: flex;
@@ -1955,12 +1982,12 @@ html.no-app .team .member {
   height: 42px;
   border-radius: 50%;
   object-fit: cover;
-  background: #ebe7de;
-  box-shadow: 0 0 0 2px rgba(20, 23, 42, 0.06);
+  background: var(--surface);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.096);
 }
 
 .board-row--1 .avatar {
-  box-shadow: 0 0 0 2px var(--amber), 0 0 14px rgba(200, 56, 10, 0.3);
+  box-shadow: 0 0 0 2px var(--amber), 0 0 14px rgba(255, 106, 43, 0.45);
 }
 
 .monogram {
@@ -1968,7 +1995,7 @@ html.no-app .team .member {
   place-items: center;
   font: 900 20px/1 var(--display);
   color: var(--amber);
-  background: rgba(200, 56, 10, 0.1);
+  background: rgba(255, 106, 43, 0.15);
 }
 
 .board-row__top {
@@ -2001,7 +2028,7 @@ html.no-app .team .member {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #fff;
-  background: var(--amber);
+  background: var(--amber-fill);
   border-radius: 4px;
 }
 
@@ -2076,7 +2103,7 @@ html.no-app .team .member {
   width: 100%;
   max-width: 110px;
   height: 3px;
-  background: rgba(20, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.068);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -2223,8 +2250,11 @@ html.no-app .team .member {
   padding: clamp(96px, 13vw, 190px) 0 clamp(90px, 12vw, 170px);
   text-align: center;
   background:
-    radial-gradient(ellipse 70% 70% at 50% 108%, rgba(200, 56, 10, 0.12), transparent 70%),
-    linear-gradient(180deg, var(--bg), var(--bg-2) 70%);
+    radial-gradient(ellipse 70% 70% at 50% 108%, rgba(255, 106, 43, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 100% 0%, rgba(91, 157, 255, 0.1), transparent 70%),
+    linear-gradient(180deg, var(--bg) 0%, rgba(10, 11, 15, 0.55) 30%, rgba(10, 11, 15, 0.55) 70%, var(--bg-2) 100%),
+    var(--smoke) center / cover no-repeat,
+    var(--bg);
 }
 
 .finale::before {
@@ -2234,7 +2264,7 @@ html.no-app .team .member {
   right: 0;
   top: 0;
   height: 12px;
-  background: repeating-linear-gradient(135deg, var(--amber) 0 16px, var(--text) 16px 32px);
+  background: repeating-linear-gradient(135deg, var(--amber-deep) 0 16px, #15171e 16px 32px);
   opacity: 0.9;
 }
 
@@ -2275,7 +2305,7 @@ html.no-app .team .member {
   width: clamp(58px, 9vw, 124px);
   aspect-ratio: 3 / 4;
   color: var(--amber);
-  background: rgba(200, 56, 10, 0.4);
+  background: rgba(255, 106, 43, 0.4);
   border-radius: 16px;
 }
 
@@ -2284,20 +2314,20 @@ html.no-app .team .member {
   position: absolute;
   inset: 1px;
   z-index: -1;
-  background: linear-gradient(180deg, #fff4ee, #fde8dd);
+  background: linear-gradient(180deg, #2b1a12, #1c130e);
   border-radius: 15px;
   transition: background 0.3s;
 }
 
 .you-wrap {
   display: block;
-  filter: drop-shadow(0 0 0 rgba(200, 56, 10, 0));
+  filter: drop-shadow(0 0 0 rgba(255, 106, 43, 0));
   transition: filter 0.4s;
 }
 
 .you-wrap:hover,
 .you-wrap:focus-within {
-  filter: drop-shadow(0 0 22px rgba(200, 56, 10, 0.4));
+  filter: drop-shadow(0 0 22px rgba(255, 106, 43, 0.4));
 }
 
 .member svg {
@@ -2313,7 +2343,7 @@ html.no-app .team .member {
   font: 600 clamp(11px, 1.2vw, 15px)/1 var(--display);
   font-style: normal;
   letter-spacing: 0.1em;
-  color: rgba(158, 44, 7, 0.75);
+  color: rgba(255, 150, 100, 0.85);
 }
 
 .js .team .member {
@@ -2333,13 +2363,13 @@ html.no-app .team .member {
 .js .team.is-visible .member:nth-child(5) { transition-delay: 0.7s; }
 
 .member--you {
-  color: rgba(20, 23, 42, 0.2);
-  background: rgba(20, 23, 42, 0.22);
+  color: rgba(255, 255, 255, 0.17);
+  background: rgba(255, 255, 255, 0.187);
   cursor: pointer;
 }
 
 .member--you::before {
-  background: linear-gradient(180deg, #fff, #f6f4ef);
+  background: linear-gradient(180deg, #1c1f27, #14161c);
 }
 
 .team.is-visible .member--you:not(:hover):not(:focus-visible) {
@@ -2348,12 +2378,12 @@ html.no-app .team .member {
 
 @keyframes you-pulse {
   0%, 100% {
-    background: rgba(20, 23, 42, 0.22);
-    color: rgba(20, 23, 42, 0.2);
+    background: rgba(255, 255, 255, 0.187);
+    color: rgba(255, 255, 255, 0.17);
   }
   50% {
-    background: rgba(200, 56, 10, 0.85);
-    color: rgba(200, 56, 10, 0.7);
+    background: rgba(255, 106, 43, 0.85);
+    color: rgba(255, 106, 43, 0.7);
   }
 }
 
@@ -2362,8 +2392,8 @@ html.no-app .team .member {
 }
 
 @keyframes you-glow {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(200, 56, 10, 0)); }
-  50% { filter: drop-shadow(0 0 20px rgba(200, 56, 10, 0.3)); }
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 106, 43, 0)); }
+  50% { filter: drop-shadow(0 0 20px rgba(255, 106, 43, 0.45)); }
 }
 
 .member--you em {
@@ -2458,7 +2488,7 @@ html.no-app .team .member {
 
 .social:hover,
 .social:focus-visible {
-  color: #fff;
+  color: var(--bg);
   background: var(--text);
   border-color: var(--text);
   transform: translateY(-2px);
@@ -2539,13 +2569,13 @@ html.no-app .team .member {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--amber);
-  border-bottom: 1px solid rgba(200, 56, 10, 0.3);
+  border-bottom: 1px solid rgba(255, 106, 43, 0.45);
   transition: gap 0.3s var(--ease), border-color 0.3s, color 0.3s;
 }
 
 .textlink:hover {
   gap: 16px;
-  color: var(--amber-deep);
+  color: var(--amber-2);
   border-color: var(--amber);
 }
 
@@ -2652,8 +2682,28 @@ html.no-app .team .member {
    --------------------------------------------------------------------------------------------------- */
 
 .doc {
+  position: relative;
+  isolation: isolate;
   padding: calc(var(--nav-h) + clamp(36px, 6vw, 90px)) 0 clamp(70px, 9vw, 130px);
-  background: radial-gradient(ellipse 60% 40% at 80% 0%, rgba(200, 56, 10, 0.06), transparent 70%);
+  background: radial-gradient(ellipse 60% 40% at 80% 0%, rgba(255, 106, 43, 0.09), transparent 70%);
+}
+
+/* Az aloldalak teteje: halvány füst (a főoldali hero állóképe), lefelé elhalványítva. */
+.doc::before,
+.cmdpage::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(720px, 90vh);
+  pointer-events: none;
+  opacity: 0.3;
+  background:
+    radial-gradient(60% 70% at 0% 100%, rgba(226, 83, 28, 0.35), transparent 70%),
+    radial-gradient(55% 70% at 100% 0%, rgba(47, 124, 246, 0.3), transparent 70%),
+    var(--smoke) center 30% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent);
+  mask-image: linear-gradient(180deg, #000 20%, transparent);
 }
 
 .doc__inner {
@@ -2740,7 +2790,7 @@ html.no-app .team .member {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--amber);
-  background: rgba(20, 23, 42, 0.03);
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .doc tbody th {
@@ -2867,7 +2917,7 @@ html.no-app .team .member {
   padding: 40px var(--gutter);
   text-align: center;
   background:
-    radial-gradient(ellipse 60% 50% at 50% 60%, rgba(200, 56, 10, 0.1), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% 60%, rgba(255, 106, 43, 0.15), transparent 70%),
     var(--bg);
 }
 
@@ -2876,8 +2926,8 @@ html.no-app .team .member {
   font: 900 clamp(150px, 34vw, 420px)/0.78 var(--display);
   letter-spacing: 0.02em;
   color: transparent;
-  -webkit-text-stroke: 2px rgba(200, 56, 10, 0.55);
-  background-image: linear-gradient(180deg, rgba(200, 56, 10, 0.2), rgba(200, 56, 10, 0.02) 75%);
+  -webkit-text-stroke: 2px rgba(255, 106, 43, 0.55);
+  background-image: linear-gradient(180deg, rgba(255, 106, 43, 0.3), rgba(255, 106, 43, 0.03) 75%);
   -webkit-background-clip: text;
   background-clip: text;
   animation: rise 0.9s var(--ease) 0.1s both;
