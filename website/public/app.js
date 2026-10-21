@@ -343,6 +343,22 @@
     render();
   }
 
+  // A cím fénye: amikor az utolsó sor is beúszott, a cím megkapja az .is-lit osztályt (a maszk feloldódik, a betűk körül
+  // fény gyúl; lásd styles.css). Kikapcsolt animációknál azonnal; tartalékként legkésőbb 2,5 mp múlva.
+  function setupTitleLight() {
+    const title = $('[data-smoke-title]');
+    if (!title) return;
+    const lines = $$('.hero__line > span', title);
+    const last = lines[lines.length - 1];
+    const light = () => title.classList.add('is-lit');
+    if (reduced || !last) {
+      light();
+      return;
+    }
+    last.addEventListener('animationend', light, { once: true });
+    setTimeout(light, 2500);
+  }
+
   // A mágneses gombok kicsit a kurzor felé húzódnak.
   function setupMagnet() {
     if (reduced || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -1203,7 +1219,7 @@
     const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
     const steps = [
       ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
-      ['brand', setupBrandLinks], ['hero', setupHero], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
+      ['brand', setupBrandLinks], ['hero', setupHero], ['titleLight', setupTitleLight], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['board', setupBoardTabs], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],

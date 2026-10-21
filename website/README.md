@@ -160,16 +160,19 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   elveszett WebGL-környezetnél van (ez utóbbiból a böngésző helyreállítása után visszajön). **Hibakeresés:** a `cs2hun.hu/?debug`
   címen a hero bal alsó sarkában kiírja, élő-e a füst (élőnél a képkocka/mp-t és a felbontást is), és ha nem, miért.
 - **A hero** (füst): sötét színpad, a cím („Itt mindig megvan az ötödik.”) a CS2 füstjében áll. Betöltéskor a cím sorai maszk mögül
-  csúsznak fel (CSS), egy füstgránát pukkan, és a füst a cím fölött már a pukkanás közben megritkul (pár másodperc után jól
-  olvasható). A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és
+  csúsznak fel (CSS), egy füstgránát pukkan, és a füst a cím körül már a pukkanás közben megritkul. A cím a füst előtt áll
+  (`.hero__stage` z-index 2): a sorok beúszása után az `app.js` `setupTitleLight` része `.is-lit` osztályt ad neki, ekkor a
+  sorok maszkja feloldódik, és finom fény gyúl a betűk körül (fehér sorok halvány fehér–hideg kék, az „ötödik” tűzszínű
+  fénnyel, alatta szoros sötét árnyék); a füstben a cím fénye a körülötte lévő füstöt is megvilágítja (`uGlow`, görgetéskor
+  elhalványul). A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és
   vándorolnak, mögöttük egy távolabbi, lassabb, halvány füstréteg mélységet ad. Alul a két gomb (Csatlakozom a szerverhez, Mit
   kapok?) és az élő számok (tag, online, hangcsatornában). A főoldal felső sávjában nincs külön „Csatlakozom” gomb (elég a
   heróbeli); az aloldalakon megmaradt, mert ott ez az egyetlen. Az `app.js` `setupHero` része görgetésre a címet felfelé
-  úsztatja és elhalványítja, a felső sáv a tetején átlátszó (mögötte halvány sötét átmenet, hogy a menü a világos füst előtt is
-  olvasható legyen), görgetve sötét, homályosított hátteret kap (`.topbar.is-scrolled`). A korábbi változatok (lőhető
+  úsztatja és elhalványítja, a felső sáv a tetején átlátszó (mögötte halvány sötét átmenet, a menüpontok világosak, szoros sötét
+  árnyékkal, hogy a világos füst előtt is jól látszanak), görgetve sötét, homályosított hátteret kap (`.topbar.is-scrolled`). A korábbi változatok (lőhető
   betonfal, T vs CT ügynökök a HUNGARY vízjellel és a módválasztóval, összeálló csapatok a háttérben, egérrel oszlatható füst
   és HE-gránát) a git előzményeiben megtalálhatók.
-- **A füst** (`hero-smoke.js`, egy `<canvas>` a cím fölött, a szöveg és a gombok alatt): WebGL-shader (tartománytorzított simplex
+- **A füst** (`hero-smoke.js`, egy `<canvas>` a cím, a szöveg és a gombok mögött): WebGL-shader (tartománytorzított simplex
   zaj, a fény a sűrűség meredekségéből, mögötte egy halvány háttérréteg; a végén finom zaj tünteti el a sötét átmenetek
   sávosodását). A vászon felbontása a CSS-méret töredéke (asztalin a 80%-a, legfeljebb kb. 1,1 megapixel; érintőképernyőn
   0,32 megapixel, ott 30 kép/mp). Nagy frissítésű monitoron is legfeljebb kb. 75 kép/mp (minden 2–4. képkocka, egyenletes

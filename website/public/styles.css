@@ -243,10 +243,10 @@ body::after {
 .topbar::before {
   content: "";
   position: absolute;
-  inset: 0 0 -32px;
+  inset: 0 0 -40px;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(8, 9, 12, 0.66), rgba(8, 9, 12, 0.32) 55%, transparent);
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.78), rgba(8, 9, 12, 0.4) 55%, transparent);
   transition: opacity 0.35s;
 }
 
@@ -319,14 +319,16 @@ body::after {
   gap: 4px;
 }
 
+/* A menüpontok világosak, és szoros sötét árnyék emeli ki őket a hero világos füstje előtt is. */
 .nav a {
   position: relative;
   padding: 10px 14px;
   font: 600 16px/1 var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--mute);
-  transition: color 0.25s;
+  color: var(--text-2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 0, 0, 0.55);
+  transition: color 0.25s, text-shadow 0.25s;
 }
 
 .nav a::after {
@@ -345,7 +347,8 @@ body::after {
 
 .nav a:hover,
 .nav a.is-current {
-  color: var(--text);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 16px rgba(255, 255, 255, 0.28);
 }
 
 .nav a:hover::after,
@@ -675,11 +678,12 @@ html.js:not(.has-live) .hero__live {
   }
 }
 
-/* --- A cím (a füst alatt) ----------------------------------------------------------------------------- */
+/* --- A cím (a füst előtt) ---------------------------------------------------------------------------- */
 
+/* A cím a füst előtt áll (a füst körülötte és mögötte gomolyog, a cím körül megritkul és a cím fénye megvilágítja). */
 .hero__stage {
   position: relative;
-  z-index: 0;
+  z-index: 2;
   display: grid;
   place-items: center;
   padding: 12px var(--gutter);
@@ -715,6 +719,30 @@ html.js:not(.has-live) .hero__live {
 .hero__line > span {
   display: inline-block;
   animation: line-in 0.95s var(--ease) both;
+  transition: text-shadow 1.4s ease;
+}
+
+/* A cím fénye. A sorok beúszása után (app.js: .is-lit) a maszk feloldódik (különben levágná a fényt a sorok szélén), és a
+   betűk körül finom fény gyúl: fehér sorok halvány fehér–hideg kék fénnyel, az „ötödik” tűzszínnel. Az alsó, szoros sötét
+   árnyék a világos füst előtt is elválasztja a betűket. */
+.hero__title.is-lit .hero__line {
+  overflow: visible;
+}
+
+.hero__title.is-lit .hero__line > span {
+  text-shadow:
+    0 0.025em 0.07em rgba(0, 0, 0, 0.55),
+    0 0 0.07em rgba(255, 255, 255, 0.34),
+    0 0 0.32em rgba(190, 210, 255, 0.3),
+    0 0 0.9em rgba(150, 180, 255, 0.14);
+}
+
+.hero__title.is-lit .hero__line > .hero__five {
+  text-shadow:
+    0 0.025em 0.07em rgba(0, 0, 0, 0.5),
+    0 0 0.07em rgba(255, 160, 100, 0.7),
+    0 0 0.36em rgba(255, 90, 30, 0.6),
+    0 0 1em rgba(255, 80, 20, 0.28);
 }
 
 .hero__line:nth-child(2) > span { animation-delay: 0.09s; }
