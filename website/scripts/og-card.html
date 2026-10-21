@@ -19,11 +19,13 @@
     }
 
     :root {
-      --bg: #f6f4ef;
+      --bg: #08090c;
       --text: #14172a;
-      --mute: #475069;
+      --light: #f6f4ef;
+      --mute: rgba(246, 244, 239, 0.7);
       --amber: #c8380a;
       --amber-2: #e0561f;
+      --fire: #ff6a2b;
       --display: "Saira Condensed", "Arial Narrow", Impact, sans-serif;
       --body: "Inter", system-ui, sans-serif;
     }
@@ -33,47 +35,21 @@
       margin: 0;
     }
 
+    /* Sötét kártya a főoldali hero füstjével (img/hero-smoke.webp); a cím körül kissé sötétítve, hogy kicsiben is olvasható legyen. */
     .card {
       position: relative;
       width: 1200px;
       height: 630px;
       overflow: hidden;
       background:
-        radial-gradient(ellipse 36% 58% at 10% 70%, rgba(200, 56, 10, 0.1), transparent 70%),
-        radial-gradient(ellipse 36% 58% at 90% 70%, rgba(10, 98, 201, 0.1), transparent 70%),
+        radial-gradient(44% 46% at 50% 40%, rgba(8, 9, 12, 0.62), transparent 78%),
+        url("/img/hero-smoke.webp") center 40% / cover no-repeat,
         var(--bg);
-    }
-
-    .mark {
-      position: absolute;
-      top: 34px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      font: 900 318px/0.8 var(--display);
-      letter-spacing: 0.01em;
-      color: #ebe6db;
-      white-space: nowrap;
-    }
-
-    .agent {
-      position: absolute;
-      bottom: 0;
-      height: 604px;
-      filter: drop-shadow(0 24px 30px rgba(20, 23, 42, 0.2));
-    }
-
-    .agent--t {
-      left: -46px;
-    }
-
-    .agent--ct {
-      right: -18px;
     }
 
     .copy {
       position: absolute;
-      top: 46px;
+      top: 40px;
       left: 0;
       right: 0;
       display: grid;
@@ -94,42 +70,22 @@
       width: 40px;
       height: 40px;
       border-radius: 9px;
-      box-shadow: 0 0 0 1px rgba(20, 23, 42, 0.12);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
     }
 
     .slogan {
       display: grid;
       justify-items: center;
-      margin: 26px 0 0;
-      font: 900 116px/0.9 var(--display);
-      letter-spacing: 0.012em;
+      margin: 22px 0 0;
+      font: 900 124px/0.94 var(--display);
+      letter-spacing: 0.004em;
       text-transform: uppercase;
-      color: var(--text);
+      color: var(--light);
+      text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45);
     }
 
     .five {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.16em;
-      color: var(--amber);
-    }
-
-    .tally {
-      width: 0.62em;
-      height: auto;
-      overflow: visible;
-      fill: none;
-      stroke-linecap: round;
-    }
-
-    .tally path {
-      stroke: var(--text);
-      stroke-width: 4.4;
-    }
-
-    .tally .tally__five {
-      stroke: var(--amber);
-      stroke-width: 5.2;
+      color: var(--fire);
     }
 
     /* Két keresztező szalag, mint a főoldalon. */
@@ -194,15 +150,12 @@
 </head>
 <body>
   <div class="card">
-    <div class="mark">HUNGARY</div>
-    <img class="agent agent--t" src="/img/agent-t.webp" alt="">
-    <img class="agent agent--ct" src="/img/agent-ct.webp" alt="">
     <div class="copy">
       <div class="brand"><img src="/img/apple-touch-icon.png" alt="">Counter-Strike 2 Hungary</div>
       <h1 class="slogan">
         <span>Itt mindig</span>
         <span>megvan az</span>
-        <span class="five">ötödik.<svg class="tally" viewBox="0 0 60 44" aria-hidden="true"><path d="M8 4v36"/><path d="M20 4v36"/><path d="M32 4v36"/><path d="M44 4v36"/><path class="tally__five" d="M2 34 56 10"/></svg></span>
+        <span class="five">ötödik.</span>
       </h1>
     </div>
     <div class="tape">

@@ -66,6 +66,11 @@ html[data-season="xmas"] .finale::before {
 
 /* --- Égősor a hero tetején ---------------------------------------------------------------------------------- */
 
+/* Az égősor alatt marad hely az „online most” jelzésnek. */
+html[data-season="xmas"] .hero__top {
+  padding-top: calc(var(--nav-h) + 50px);
+}
+
 .garland {
   position: absolute;
   z-index: 3;
@@ -94,7 +99,7 @@ html[data-season="xmas"] .finale::before {
 
 .garland__wire path {
   fill: none;
-  stroke: #1d2a20;
+  stroke: #4d5a50;
   stroke-width: 2.4;
   stroke-linecap: round;
 }
@@ -121,7 +126,7 @@ html[data-season="xmas"] .finale::before {
   width: 7px;
   height: 6px;
   border-radius: 1.5px;
-  background: #1d2a20;
+  background: #4d5a50;
 }
 
 .bulb.c1 { --c: #ffc247; --g: 255, 194, 71; }
@@ -173,10 +178,6 @@ html[data-motion="off"] .bulb {
 @media (max-width: 860px) {
   .garland {
     top: calc(var(--nav-h) - 14px);
-  }
-
-  html[data-season="xmas"] .hero {
-    padding-top: calc(var(--nav-h) + 52px);
   }
 
   .bulb {
