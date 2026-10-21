@@ -75,6 +75,11 @@ const STATE_FILE = path.join(__dirname, '..', '..', 'data', 'cs2NewsState.json')
 const LEGACY_STATE_FILE = path.join(__dirname, '..', 'data', 'cs2NewsState.json');
 const BUTTON_PREFIX = 'cs2news:';
 const REVIEW_ACCENT = 0xe67e22;
+// A poszt alá tett értékelő reakciók: a szerver saját pipája és X-e, ha azok nem érhetők el, a sima ✅/❌.
+const RATING_REACTION_SETS = [
+  ['yes:1435715067923534048', 'no:1435715069265711124'],
+  ['✅', '❌'],
+];
 
 const OFFICIAL_FEED_NAMES = new Set(['steam_community_announcements']);
 const OFFICIAL_FEED_LABELS = new Set(['community announcements']);
@@ -689,6 +694,7 @@ class Cs2NewsService {
     }
 
     if (live) {
+      this.addRatingReactions(sent.at(-1));
       this.queueCrosspost(channel, sent);
       this.startDiscussionThread(sent[0], prepared.post.title).catch(() => {});
       this.recordPost(recordKey, {
@@ -705,6 +711,29 @@ class Cs2NewsService {
       });
     }
     return { messages: sent, prepared };
+  }
+
+  // Pipa és X a poszt (utolsó üzenete) alá, hogy a tagok egy kattintással értékelhessék a frissítést.
+  // Háttérben fut, a kiküldést nem tartja fel; ha a saját emoji nem megy, a sima ✅/❌ kerül fel.
+  addRatingReactions(message) {
+    if (!message) {
+      return Promise.resolve();
+    }
+    return (async () => {
+      let lastError = null;
+      for (const emojis of RATING_REACTION_SETS) {
+        try {
+          for (const emoji of emojis) {
+            await sendBoundedRequest(this.client, 'put',
+              Routes.channelMessageOwnReaction(message.channelId, message.id, encodeURIComponent(emoji)));
+          }
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      console.warn(`CS2NewsService: az értékelő reakciók nem kerültek fel a posztra: ${lastError.message}`);
+    })();
   }
 
   // Hírcsatornában a posztot közzé is tesszük, hogy a csatornát követő szerverekre is eljusson.
@@ -922,6 +951,7 @@ class Cs2NewsService {
     for (const payload of renderPost(prepared.post, { pingRoleId: null })) {
       sent.push(await channel.send(payload));
     }
+    this.addRatingReactions(sent.at(-1));
     this.queueCrosspost(channel, sent);
     this.recordPost(key, {
       ...record,
