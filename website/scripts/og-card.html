@@ -88,17 +88,19 @@
       color: var(--fire);
     }
 
-    /* Két keresztező szalag, mint a főoldalon. */
+    /* Két szalag, mint a főoldalon: elöl a széles üvegsáv, mögötte a keskenyebb kék szalag, amely bal oldalt alóla
+       bújik ki, és jobbra legyezőszerűen eltávolodik tőle. */
     .tape {
       position: absolute;
       left: -40px;
       right: -40px;
-      bottom: 26px;
-      height: 96px;
+      bottom: 0;
+      height: 150px;
     }
 
     .band {
       position: absolute;
+      top: 50%;
       left: 0;
       right: 0;
       display: flex;
@@ -128,10 +130,9 @@
 
     /* Sötét, áttetsző „üveg” sávok tűz–jég fényű éllel, mint a főoldali szalag. */
     .band--a {
-      top: 18px;
       z-index: 2;
       padding-block: 13px;
-      transform: rotate(-1.7deg);
+      transform: translateY(calc(-50% - 22px)) rotate(-2deg);
       color: var(--light);
       background: linear-gradient(90deg, rgba(226, 83, 28, 0.6) 0%, rgba(120, 45, 20, 0.4) 12%, rgba(17, 19, 25, 0.86) 30%, rgba(17, 19, 25, 0.86) 70%, rgba(30, 60, 120, 0.45) 88%, rgba(47, 124, 246, 0.55) 100%);
       border-block: 1px solid rgba(255, 255, 255, 0.14);
@@ -152,16 +153,23 @@
     }
 
     .band--b {
-      top: 12px;
       z-index: 1;
-      padding-block: 13px;
-      transform: rotate(1.5deg);
-      color: transparent;
-      -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.28);
-      background: rgba(10, 11, 15, 0.82);
-      border-block: 1px solid rgba(255, 255, 255, 0.07);
-      --sep: rgba(91, 157, 255, 0.8);
+      padding-block: 11px;
+      transform: translateY(calc(-50% + 22px)) rotate(2deg);
+      font-size: 22px;
+      letter-spacing: 0.26em;
+      color: rgba(206, 224, 255, 0.82);
+      background: linear-gradient(90deg, rgba(12, 15, 22, 0.92) 0%, rgba(14, 22, 40, 0.92) 55%, rgba(22, 44, 92, 0.88) 100%);
+      border-top: 1px solid rgba(91, 157, 255, 0.55);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      box-shadow: 0 -8px 24px -12px rgba(91, 157, 255, 0.45), 0 18px 36px -18px rgba(0, 0, 0, 0.9);
+      --sep: rgba(91, 157, 255, 0.85);
       --sep-glow: rgba(91, 157, 255, 0.5);
+    }
+
+    .band--b span + span::before {
+      width: 0.4em;
+      height: 0.4em;
     }
   </style>
 </head>
