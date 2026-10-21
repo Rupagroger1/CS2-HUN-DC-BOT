@@ -2,11 +2,22 @@
 // Felülről lefelé: fejléc (cím, időszak, dátum) · négy fő mutató a változással · két oszlopdiagram
 // (üzenetek, voice-csúcs) · három top 5-ös lista · lábjegyzet. Lapos, sötét felület, vékony vonalak,
 // Inter betű; 1100 px széles, hogy a Discord kb. 50%-os nézetében is olvasható legyen.
-const path = require('path');
-const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
-const { drawRoundedRect, fillRoundedRect, truncateToWidth, formatNumber } = require('./leaderboardCard');
+const { createCanvas } = require('@napi-rs/canvas');
+const { drawRoundedRect, fillRoundedRect, formatNumber } = require('./leaderboardCard');
 const { TIME_ZONE, dayKeyWeekday } = require('./activityStats');
 const { formatSigned } = require('./cardWidgets');
+const {
+  COLORS: BASE_COLORS,
+  CAP_HEIGHT,
+  ensureFont,
+  measureText,
+  drawText,
+  fitSize,
+  centeredBaseline,
+  drawBackground,
+  drawPanel,
+  drawVerticalDivider,
+} = require('./flatCard');
 
 const WIDTH = 1100;
 const PAD = 24;
@@ -17,93 +28,19 @@ const CHART_HEIGHT = 212;
 const LIST_HEIGHT = 204;
 const FOOTER_HEIGHT = 36;
 const OUTER_RADIUS = 24;
-const PANEL_RADIUS = 16;
 const LIST_LIMIT = 5;
 
 const COLORS = {
-  backgroundTop: '#0e1524',
-  backgroundBottom: '#0a0f19',
-  panel: '#121b2b',
-  panelStroke: 'rgba(160, 185, 230, 0.10)',
-  divider: 'rgba(160, 185, 230, 0.10)',
+  ...BASE_COLORS,
   grid: 'rgba(160, 185, 230, 0.08)',
   baseline: 'rgba(160, 185, 230, 0.24)',
   noData: 'rgba(160, 185, 230, 0.06)',
-  text: '#eaf0fa',
-  secondary: '#a7b4ca',
-  muted: '#8290a8',
   up: '#4ade80',
   down: '#f87171',
   // Diagram-színek, validálva a panel színén (#121b2b): világosság-sáv, színtévesztő-elkülönülés, kontraszt.
   message: '#3b89e0',
   voice: '#c4861f',
 };
-
-// Az Inter változtatható betű: a vastagságot a „wght” tengely adja, a ctx.font súlya csak a
-// tartalék betűknek (DejaVu) szól. Ha az Inter nem tölthető be, a DejaVu rajzol.
-const INTER_PATH = path.join(__dirname, '..', '..', 'assets', 'fonts', 'Inter-Regular.ttf');
-const FONT_STACK = '"Inter", "DejaVu Sans", "Noto Sans", sans-serif';
-const CAP_HEIGHT = 0.727;
-let fontReady = null;
-
-function ensureFont() {
-  if (fontReady === null) {
-    try {
-      fontReady = GlobalFonts.has('Inter') || Boolean(GlobalFonts.registerFromPath(INTER_PATH, 'Inter'));
-    } catch {
-      fontReady = false;
-    }
-  }
-  return fontReady;
-}
-
-function setFont(ctx, size, weight) {
-  ctx.fontVariationSettings = `"wght" ${weight}`;
-  ctx.font = `${weight >= 600 ? 'bold' : 'normal'} ${size}px ${FONT_STACK}`;
-}
-
-function measureText(ctx, text, size, weight) {
-  ctx.save();
-  setFont(ctx, size, weight);
-  const width = ctx.measureText(text).width;
-  ctx.restore();
-  return width;
-}
-
-// Alapvonalra igazított szöveg; a visszatérési érték a kirajzolt szélesség.
-function drawText(ctx, text, x, baseline, {
-  size = 22,
-  weight = 500,
-  color = COLORS.text,
-  align = 'left',
-  maxWidth = null,
-} = {}) {
-  if (!text) return 0;
-  ctx.save();
-  setFont(ctx, size, weight);
-  const content = maxWidth ? truncateToWidth(ctx, String(text), maxWidth) : String(text);
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(content, x, baseline);
-  const width = ctx.measureText(content).width;
-  ctx.restore();
-  return width;
-}
-
-// Az a betűméret (maxSize és minSize között), amellyel a szöveg kifér; utána „…” vág.
-function fitSize(ctx, text, maxWidth, maxSize, minSize, weight) {
-  let size = maxSize;
-  while (size > minSize && measureText(ctx, text, size, weight) > maxWidth) {
-    size -= 1;
-  }
-  return size;
-}
-
-// Függőlegesen középre: a nagybetűk magasságát igazítjuk a középvonalhoz.
-function centeredBaseline(midY, size) {
-  return Math.round(midY + (size * CAP_HEIGHT) / 2);
-}
 
 // --- Formázás ---
 
@@ -173,29 +110,6 @@ function cleanChannelName(name) {
 }
 
 // --- Alapelemek ---
-
-function drawBackground(ctx, width, height) {
-  const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, COLORS.backgroundTop);
-  gradient.addColorStop(1, COLORS.backgroundBottom);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
-}
-
-function drawPanel(ctx, x, y, width, height) {
-  fillRoundedRect(ctx, x + 0.5, y + 0.5, width - 1, height - 1, PANEL_RADIUS, COLORS.panel, COLORS.panelStroke);
-}
-
-function drawVerticalDivider(ctx, x, top, bottom) {
-  ctx.save();
-  ctx.strokeStyle = COLORS.divider;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(Math.round(x) + 0.5, top);
-  ctx.lineTo(Math.round(x) + 0.5, bottom);
-  ctx.stroke();
-  ctx.restore();
-}
 
 // Kis háromszög a változás irányával (a betűkészlettől függetlenül rajzolva).
 function drawTriangle(ctx, x, midY, size, direction, color) {
