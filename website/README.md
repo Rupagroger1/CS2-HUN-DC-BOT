@@ -144,10 +144,11 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   csak a mélyebb `--amber-fill` (`#cc3f0e`) árnyalaton kerül (kontraszt); a kártyákon belüli mini-felületek (üzenet,
   csapatkereső-kártya, mezők) a `--surface` színt kapják. A fények tűz (T, bal lent) és jég (CT, jobb fent) színűek, mint a
   heróban. A füst állóképe (`--smoke`, `img/hero-smoke.webp`) halványan a Módok és a Toplista hátterében, a finálé mögött és
-  az aloldalak tetején (`.doc::before`, `.cmdpage::before`) is megjelenik. A hero alatti két szalag
-  (`.tape`): elöl széles, sötét, áttetsző „üveg” sáv tűz–jég fényű éllel és lassan végigsöprő fénnyel; mögötte keskenyebb,
+  az aloldalak tetején (`.doc::before`, `.cmdpage::before`) is megjelenik. A hero alján lévő két szalag
+  (`.tape`, a hero utolsó sora, így a hero élő füstje mögötte is folytatódik, és csak a szalag alatt halványul el; a hero
+  ezért a szalag magasságával (`--tape-h`) magasabb, az első képernyő képe nem változik): elöl széles, sötét, áttetsző „üveg” sáv tűz–jég fényű éllel és lassan végigsöprő fénnyel; mögötte keskenyebb,
   kék „jég” szalag olvasható, ritkított betűkkel, amely bal oldalt az elülső alól bújik ki, és jobbra legyezőszerűen
-  eltávolodik tőle (`--spread` a távolság, `--tilt` a dőlés, széles kijelzőn kisebb). Mögöttük elhalványuló füst. Az
+  eltávolodik tőle (`--spread` a távolság, `--tilt` a dőlés, széles kijelzőn kisebb); a két végén tűz- és jégfény. Az
   `app.js` annyi másolatot tesz a sávokba, hogy a képernyő teljes szélességén se nyíljon rés, és a másolatok animációját
   az eredeti ütemére állítja (különben a példányok elcsúsznak egymástól). Három „még sötétebb képernyő” saját tokenekkel: a
   hero (`.hero`, `--hero-*`), a bot csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője
