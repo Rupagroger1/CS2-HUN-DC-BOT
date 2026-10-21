@@ -75,9 +75,9 @@ const STATE_FILE = path.join(__dirname, '..', '..', 'data', 'cs2NewsState.json')
 const LEGACY_STATE_FILE = path.join(__dirname, '..', 'data', 'cs2NewsState.json');
 const BUTTON_PREFIX = 'cs2news:';
 const REVIEW_ACCENT = 0xe67e22;
-// A poszt alá tett értékelő reakciók: a szerver saját pipája és X-e, ha azok nem érhetők el, a sima ✅/❌.
+// A poszt alá tett értékelő reakciók: egyelőre a sima ✅/❌. Saját emojinál a 'név:id' párt tedd ezek elé,
+// a sima pár tartaléknak maradhat (ha az első nem érhető el, a következő kerül fel).
 const RATING_REACTION_SETS = [
-  ['yes:1435715067923534048', 'no:1435715069265711124'],
   ['✅', '❌'],
 ];
 
