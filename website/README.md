@@ -158,11 +158,15 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   Windowsban a kikapcsolt *Animációs effektusok* (a „legjobb teljesítmény” mód is kikapcsolja), ezért sok játékosnál ez az alap;
   korábban ilyenkor állókép volt, ami hibának tűnt. Állókép csak a lábléc gombjával kikapcsolt mozgásnál, WebGL nélkül vagy
   elveszett WebGL-környezetnél van (ez utóbbiból a böngésző helyreállítása után visszajön). **Hibakeresés:** a `cs2hun.hu/?debug`
-  címen a hero bal alsó sarkában kiírja, élő-e a füst, és ha nem, miért.
+  címen a hero bal alsó sarkában kiírja, élő-e a füst (élőnél a képkocka/mp-t és a felbontást is), és ha nem, miért.
 - **A hero** (füst): sötét színpad, a cím („Itt mindig megvan az ötödik.”) a CS2 füstjében áll. Betöltéskor a cím sorai maszk mögül
   csúsznak fel (CSS), egy füstgránát pukkan, a füst a cím fölött kissé megritkul (olvasható maradjon), és egy „játékos” átsétál
   rajta. Az egér eloszlatja a füstöt, kattintásra (telefonon érintésre) HE-gránát tép bele lyukat; a lyukak pár másodperc alatt
-  visszatelnek, mint a játékban. A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg. Alul a rövid
+  visszatelnek, mint a játékban. Egy lyuk lekerekített végű szakasz: az egérnyom folytonos csík, amelynek a vége minden
+  képkockán a kurzornál van (nincs lemaradás), és 0,15 mp-enként kezdődik új szakasza (legfeljebb 24 lyuk; ha betelik, a
+  leginkább visszatelt adja át a helyét, így semmi nem tűnik el hirtelen). A lyukakban nincs külön zajszámítás, így az egér
+  mozgatása alig növeli a terhelést. Nagy frissítésű monitoron legfeljebb kb. 100 kép/mp (minden 2–3. képkocka), és ha a gép
+  45 kép/mp alatt marad, kisebb felbontásra vált. A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg. Alul a rövid
   szöveg, a két gomb, egy tipp (egér / katt / érintés – csak akkor látszik, ha a füst mozog) és az élő számok (tag, online,
   hangcsatornában). Az `app.js` `setupHero` része görgetésre a címet felfelé úsztatja és elhalványítja, a felső sáv a tetején
   átlátszó, görgetve sötét, homályosított hátteret kap (`.topbar.is-scrolled`). A korábbi változatok (lőhető
