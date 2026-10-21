@@ -1394,7 +1394,7 @@
     {
       "name": "szerver-info",
       "hu": "szerver-infó",
-      "description": "A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és rangok.",
+      "description": "A szerver adatlapja egy képen: tagok, online, voice, heti forgalom, boost és moderáció.",
       "staffOnly": false,
       "options": []
     },

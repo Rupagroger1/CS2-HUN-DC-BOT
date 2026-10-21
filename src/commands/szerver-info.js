@@ -10,13 +10,8 @@ const {
   PermissionFlagsBits,
 } = require('discord.js');
 const { withTimeout } = require('../services/asyncUtils');
-const {
-  formatNumber,
-  pickCompactDisplayName,
-  loadAvatarImage,
-} = require('../services/leaderboardCard');
+const { formatNumber, pickCompactDisplayName, loadAvatarImage } = require('../services/leaderboardCard');
 const { formatSigned } = require('../services/cardWidgets');
-const { ensureMemberDirectory } = require('../services/memberDirectory');
 const { renderServerInfoCard } = require('../services/serverInfoCard');
 
 const STEP_TIMEOUT_MS = 3500;
@@ -24,30 +19,15 @@ const BAN_COUNT_TIMEOUT_MS = Number.parseInt(process.env.SERVER_INFO_BAN_FETCH_T
 const RENDER_TIMEOUT_MS = 15000;
 const PRESENCE_CACHE_MS = 60_000;
 const BAN_FULL_REFRESH_MS = 6 * 60 * 60 * 1000;
-// A banner felső része látszik: a közepén lévő felirat így nem ütközik a névvel (0 = teteje, 1 = alja).
-const BANNER_FOCUS_Y = Number.parseFloat(process.env.SERVER_INFO_BANNER_FOCUS_Y ?? '0');
+// A banner függőleges kivágása (0 = teteje, 1 = alja); 0,42-nél a mostani banneren a két katona arca látszik.
+const BANNER_FOCUS_Y = Number.parseFloat(process.env.SERVER_INFO_BANNER_FOCUS_Y ?? '0.42');
 
-// Klasszikus boost-küszöbök szintenként.
-const BOOST_TIER_TARGETS = { 1: 2, 2: 7, 3: 14 };
-
-const VERIFICATION_LABELS = ['Nincs', 'Alacsony', 'Közepes', 'Magas', 'Legmagasabb'];
-const CONTENT_FILTER_LABELS = ['Kikapcsolva', 'Szerep nélkülieknél', 'Minden tagnál'];
-const LOCALE_LABELS = {
-  hu: 'magyar',
-  en: 'angol',
-  'en-US': 'angol (US)',
-  'en-GB': 'angol (UK)',
-  de: 'német',
-};
-
-// A szerver valós képességeiből (features) a boost-előnyök; csoportonként a legerősebb feloldott változat.
-const PERK_GROUPS = [
-  [[['AUDIO_BITRATE_384_KBPS'], '384 kbps hangminőség'], [['AUDIO_BITRATE_256_KBPS'], '256 kbps hangminőség']],
-  [[['VIDEO_QUALITY_1080_60FPS'], '1080p 60 FPS stream'], [['VIDEO_QUALITY_720_60FPS'], '720p 60 FPS stream']],
-  [[['MAX_FILE_SIZE_100_MB'], '100 MB-os feltöltés'], [['MAX_FILE_SIZE_50_MB'], '50 MB-os feltöltés']],
-  [[['ANIMATED_ICON', 'BANNER'], 'Animált ikon és banner']],
-  [[['ROLE_ICONS'], 'Szerepikonok']],
-];
+const DATE_FORMAT = new Intl.DateTimeFormat('hu-HU', {
+  timeZone: 'Europe/Budapest',
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
 
 const presenceCache = new Map();
 const banState = new Map();
@@ -64,7 +44,7 @@ function formatAge(timestamp, now = Date.now()) {
 }
 
 function countChannels(guild) {
-  const counts = { text: 0, voice: 0, category: 0 };
+  const counts = { text: 0, voice: 0 };
   for (const channel of guild.channels.cache.values()) {
     switch (channel.type) {
       case ChannelType.GuildText:
@@ -76,9 +56,6 @@ function countChannels(guild) {
       case ChannelType.GuildVoice:
       case ChannelType.GuildStageVoice:
         counts.voice += 1;
-        break;
-      case ChannelType.GuildCategory:
-        counts.category += 1;
         break;
       default:
         break;
@@ -146,12 +123,9 @@ async function resolveAutoModRuleCount(guild) {
   return rules.filter((rule) => rule.enabled).size;
 }
 
-async function resolveOwner(guild) {
+async function resolveOwnerName(guild) {
   const member = guild.members.cache.get(guild.ownerId) ?? await guild.fetchOwner();
-  return {
-    id: member.id,
-    name: pickCompactDisplayName(member.displayName, member.user?.globalName, member.user?.username) || 'ismeretlen',
-  };
+  return pickCompactDisplayName(member.displayName, member.user?.globalName, member.user?.username) || null;
 }
 
 // Egy lépés hibája ne döntse el az egész kártyát: időkorlát/hiba esetén null.
@@ -160,156 +134,98 @@ function safeStep(label, fn) {
 }
 
 async function collectServerInfo(guild) {
-  const [online, owner, banCount, autoModRules, activity, directoryReady] = await Promise.all([
+  const [online, ownerName, banCount, autoModRules, week] = await Promise.all([
     resolveOnlineCount(guild).catch(() => null),
-    safeStep('tulaj', () => resolveOwner(guild)),
+    safeStep('tulaj', () => resolveOwnerName(guild)),
     withTimeout(() => resolveBanCount(guild), BAN_COUNT_TIMEOUT_MS, 'Szerver-info kitiltások').catch(() => null),
     safeStep('automod', () => resolveAutoModRuleCount(guild)),
-    safeStep('aktivitás', () => guild.client.activityStats?.getSummary('ma') ?? null),
-    safeStep('taglista', () => ensureMemberDirectory(guild)),
+    safeStep('aktivitás', () => guild.client.activityStats?.getSummary('7nap') ?? null),
   ]);
 
-  const memberCount = guild.memberCount ?? 0;
-  const bots = directoryReady ? guild.members.cache.filter((member) => member.user?.bot).size : null;
-  const voiceNow = countVoiceNow(guild);
-  const channels = countChannels(guild);
-  const features = new Set(guild.features ?? []);
-  const tier = Number(guild.premiumTier) || 0;
-  const boosts = Number(guild.premiumSubscriptionCount) || 0;
-  const netToday = activity ? activity.joins - activity.leaves : null;
-
   return {
-    guild,
     online,
-    owner,
+    ownerName,
     banCount,
     autoModRules,
-    activity,
-    memberCount,
-    bots,
-    voiceNow,
-    channels,
-    features,
-    boost: {
-      tier,
-      count: boosts,
-      nextTarget: tier < 3 ? BOOST_TIER_TARGETS[tier + 1] : null,
-      perks: PERK_GROUPS
-        .map((group) => group.find(([required]) => required.every((feature) => features.has(feature)))?.[1])
-        .filter(Boolean),
-    },
-    netToday,
+    week,
+    memberCount: guild.memberCount ?? 0,
+    voiceNow: countVoiceNow(guild),
+    channels: countChannels(guild),
+    hasAutoModFeature: (guild.features ?? []).includes('AUTO_MODERATION'),
+    boostTier: Number(guild.premiumTier) || 0,
+    boostCount: Number(guild.premiumSubscriptionCount) || 0,
   };
 }
 
-function buildCardData(info) {
-  const { guild } = info;
-  const chips = [];
-  if (info.features.has('DISCOVERABLE')) chips.push('Felfedezhető');
-  if (info.features.has('COMMUNITY')) chips.push('Közösségi szerver');
-  if (info.features.has('PARTNERED')) chips.push('Partner');
-  if (info.features.has('VERIFIED')) chips.push('Hitelesített');
-
+// A kártya szövegei: négy fő szám és a kétoszlopos adatlap.
+function buildCardData(guild, info) {
   const onlineShare = info.online !== null && info.memberCount
     ? Math.round((info.online / info.memberCount) * 100)
     : null;
-  // A csempékben rövid címkék és alsorok: 1100 px-en egy csempe ~250 px, a Discord ennek a felét mutatja.
-  const memberSub = [
-    info.netToday ? `${formatSigned(info.netToday)} ma` : null,
-    info.bots !== null ? `${formatNumber(info.bots)} bot` : null,
-  ].filter(Boolean).join(' · ') || 'a szerveren';
+  const net = info.week ? info.week.joins - info.week.leaves : null;
+
+  const kpis = [
+    {
+      label: 'Tagok',
+      value: formatNumber(info.memberCount),
+      subLead: net !== null ? { text: formatSigned(net), direction: Math.sign(net) } : null,
+      sub: net !== null ? 'egy hét alatt' : null,
+    },
+    {
+      label: 'Online',
+      value: info.online !== null ? formatNumber(info.online) : '–',
+      sub: onlineShare !== null ? `a tagok ${onlineShare}%-a` : 'nem elérhető',
+      live: true,
+    },
+    {
+      label: 'Voice-ban',
+      value: `${formatNumber(info.voiceNow.people)} fő`,
+      sub: info.voiceNow.people ? `${formatNumber(info.voiceNow.channels)} szobában` : 'most csend van',
+    },
+    {
+      label: 'Üzenetek',
+      value: info.week ? formatNumber(info.week.messages) : '–',
+      sub: info.week ? 'egy hét alatt' : 'nincs adat',
+    },
+  ];
+
+  let autoMod;
+  if (info.autoModRules !== null) {
+    autoMod = info.autoModRules > 0 ? `${formatNumber(info.autoModRules)} aktív szabály` : 'nincs aktív szabály';
+  } else {
+    autoMod = info.hasAutoModFeature ? 'bekapcsolva' : 'nincs';
+  }
+  const boost = info.boostTier > 0
+    ? { label: 'Boost', value: `${info.boostTier}. szint`, note: `${formatNumber(info.boostCount)} boost` }
+    : { label: 'Boost', value: `${formatNumber(info.boostCount)} boost` };
+
+  const facts = [
+    [
+      { label: 'Alapítva', value: DATE_FORMAT.format(new Date(guild.createdTimestamp)), note: formatAge(guild.createdTimestamp) },
+      { label: 'Tulajdonos', value: info.ownerName ?? 'ismeretlen' },
+      { label: 'Csatornák', value: `${formatNumber(info.channels.text)} szöveges, ${formatNumber(info.channels.voice)} hang` },
+    ],
+    [
+      boost,
+      { label: 'AutoMod', value: autoMod },
+      { label: 'Kitiltott fiókok', value: info.banCount !== null ? formatNumber(info.banCount) : '–' },
+    ],
+  ];
 
   return {
-    hero: {
-      name: guild.name,
-      description: guild.description ?? null,
-      chips,
-      bannerFocusY: Number.isFinite(BANNER_FOCUS_Y) ? Math.min(1, Math.max(0, BANNER_FOCUS_Y)) : 0,
-    },
-    tiles: {
-      members: { label: 'Tagok', value: formatNumber(info.memberCount), sub: memberSub },
-      online: {
-        label: 'Online',
-        value: info.online !== null ? formatNumber(info.online) : '–',
-        sub: onlineShare !== null ? `a tagok ${onlineShare}%-a` : 'nem elérhető',
-      },
-      voice: {
-        label: 'Voice-ban',
-        value: `${formatNumber(info.voiceNow.people)} fő`,
-        sub: info.voiceNow.people ? `${formatNumber(info.voiceNow.channels)} szobában` : 'most csend van',
-      },
-      messages: {
-        label: 'Üzenetek',
-        value: info.activity ? formatNumber(info.activity.messages) : '–',
-        sub: info.activity ? 'ma eddig' : 'még nincs adat',
-      },
-    },
+    name: guild.name,
+    description: guild.description ?? null,
+    bannerFocusY: Number.isFinite(BANNER_FOCUS_Y) ? Math.min(1, Math.max(0, BANNER_FOCUS_Y)) : 0.42,
+    kpis,
+    facts,
   };
 }
 
-// Szöveges haladásjelző a következő boost-szintig (pl. ▰▰▰▰▰▰▰▰▰▰▱▱▱▱).
-function boostBar(count, target) {
-  const filled = Math.min(target, count);
-  return `${'▰'.repeat(filled)}${'▱'.repeat(Math.max(0, target - filled))}`;
-}
-
-// A kép alatti részletek szövegként: kattintható tulajdonos és csatornák, Discord-időbélyeg a dátumhoz.
-function buildDetailsEmbed(info) {
-  const { guild } = info;
-  const autoModValue = info.autoModRules !== null
-    ? (info.autoModRules > 0 ? `aktív, ${formatNumber(info.autoModRules)} szabály` : 'nincs aktív szabály')
-    : (info.features.has('AUTO_MODERATION') ? 'aktív' : 'nincs');
-  const createdUnix = Math.floor(guild.createdTimestamp / 1000);
-
-  const serverLines = [
-    `**Tulajdonos:** ${info.owner ? `<@${info.owner.id}>` : 'ismeretlen'}`,
-    `**Alapítva:** <t:${createdUnix}:D> (${formatAge(guild.createdTimestamp)})`,
-    `**Nyelv:** ${LOCALE_LABELS[guild.preferredLocale] ?? guild.preferredLocale ?? 'ismeretlen'}`,
-    `**AFK:** ${guild.afkChannelId ? `<#${guild.afkChannelId}> · ${Math.round((guild.afkTimeout ?? 0) / 60)} perc` : 'nincs'}`,
-    `**Szabályok:** ${guild.rulesChannelId ? `<#${guild.rulesChannelId}>` : 'nincs'}`,
-    `**ID:** \`${guild.id}\``,
-  ];
-  const securityLines = [
-    `**Ellenőrzés:** ${(VERIFICATION_LABELS[guild.verificationLevel] ?? 'ismeretlen').toLowerCase()}`,
-    `**Adminisztrátori 2FA:** ${guild.mfaLevel ? 'kötelező' : 'nem kötelező'}`,
-    `**Tartalomszűrő:** ${(CONTENT_FILTER_LABELS[guild.explicitContentFilter] ?? 'ismeretlen').toLowerCase()}`,
-    `**AutoMod:** ${autoModValue}`,
-    `**Szabályzat-elfogadás:** ${info.features.has('MEMBER_VERIFICATION_GATE_ENABLED') ? 'kötelező' : 'nincs'}`,
-    `**Kitiltott fiókok:** ${info.banCount !== null ? formatNumber(info.banCount) : 'nem elérhető'}`,
-  ];
-
-  const { boost } = info;
-  const boostLines = [
-    boost.tier > 0
-      ? `**${boost.tier}. szint** · ${formatNumber(boost.count)} boost`
-      : `**Nincs szint** · ${formatNumber(boost.count)} boost`,
-  ];
-  if (boost.nextTarget) {
-    boostLines.push(`${boostBar(boost.count, boost.nextTarget)} ${formatNumber(boost.count)}/${formatNumber(boost.nextTarget)} · még ${formatNumber(boost.nextTarget - boost.count)} a ${boost.tier + 1}. szintig`);
-  } else {
-    boostLines.push('A legmagasabb szinten van.');
-  }
-  if (boost.perks.length) {
-    boostLines.push(boost.perks.map((perk) => `✅ ${perk}`).join('\n'));
-  }
-
-  const counts = [
-    `💬 ${formatNumber(info.channels.text)} szöveges`,
-    `🔊 ${formatNumber(info.channels.voice)} hang`,
-    `📁 ${formatNumber(info.channels.category)} kategória`,
-    `🎭 ${formatNumber(Math.max(0, guild.roles.cache.size - 1))} szerep`,
-    `😀 ${formatNumber(guild.emojis.cache.size)} emoji`,
-    `🏷️ ${formatNumber(guild.stickers.cache.size)} matrica`,
-  ];
-
-  return new EmbedBuilder()
-    .setColor(0x5865f2)
-    .addFields(
-      { name: '🏠 Szerver', value: serverLines.join('\n'), inline: true },
-      { name: '🛡️ Biztonság', value: securityLines.join('\n'), inline: true },
-      { name: '🚀 Boost', value: boostLines.join('\n'), inline: false },
-      { name: '📊 Tartalom', value: counts.join(' · '), inline: false },
-    );
+// Fejlécképnek a banner, ha nincs, a meghívó háttérképe.
+function bannerUrl(guild) {
+  return guild.bannerURL({ extension: 'png', size: 1024 })
+    ?? guild.splashURL({ extension: 'png', size: 1024 })
+    ?? guild.discoverySplashURL({ extension: 'png', size: 1024 });
 }
 
 function buildLinkRow(guild) {
@@ -318,34 +234,36 @@ function buildLinkRow(guild) {
     buttons.push(new ButtonBuilder()
       .setStyle(ButtonStyle.Link)
       .setLabel('Szabályok')
-      .setEmoji('📜')
       .setURL(`https://discord.com/channels/${guild.id}/${guild.rulesChannelId}`));
   }
   if (guild.vanityURLCode) {
     buttons.push(new ButtonBuilder()
       .setStyle(ButtonStyle.Link)
       .setLabel('Meghívó link')
-      .setEmoji('🔗')
       .setURL(`https://discord.gg/${guild.vanityURLCode}`));
   }
   return buttons.length ? [new ActionRowBuilder().addComponents(...buttons)] : [];
 }
 
-// Ha a kép nem készül el: a fejléc és az élő számok is szövegként, a részletek fölött.
-function buildFallbackEmbeds(data, info) {
-  const overview = new EmbedBuilder()
+// Ha a kép nem készül el, ugyanezek az adatok szövegként.
+function buildFallbackEmbed(data) {
+  const kpiLine = data.kpis
+    .map((kpi) => `**${kpi.label}:** ${kpi.value}${kpi.sub ? ` (${[kpi.subLead?.text, kpi.sub].filter(Boolean).join(' ')})` : ''}`)
+    .join('\n');
+  const factLines = data.facts.flat()
+    .map((fact) => `**${fact.label}:** ${fact.value}${fact.note ? ` · ${fact.note}` : ''}`)
+    .join('\n');
+  return new EmbedBuilder()
     .setColor(0x5865f2)
-    .setTitle(data.hero.name)
-    .setDescription(data.hero.description ?? null)
-    .addFields(Object.values(data.tiles).map((tile) => ({ name: tile.label, value: `**${tile.value}**\n${tile.sub}`, inline: true })));
-  return [overview, buildDetailsEmbed(info)];
+    .setTitle(data.name)
+    .setDescription([data.description, kpiLine, factLines].filter(Boolean).join('\n\n'));
 }
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('szerver-info')
     .setNameLocalization('hu', 'szerver-infó')
-    .setDescription('A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és rangok.'),
+    .setDescription('A szerver adatlapja egy képen: tagok, online, voice, heti forgalom, boost és moderáció.'),
 
   // Párhuzamos lekérések (≤6 mp) + kép (≤15 mp).
   timeoutMs: 30_000,
@@ -362,27 +280,28 @@ module.exports = {
 
     await interaction.deferReply();
 
-    const info = await collectServerInfo(guild);
-    const [bannerImage, iconImage] = await Promise.all([
-      loadAvatarImage(guild.bannerURL({ extension: 'png', size: 1024 }), STEP_TIMEOUT_MS),
+    const [info, bannerImage, iconImage] = await Promise.all([
+      collectServerInfo(guild),
+      loadAvatarImage(bannerUrl(guild), STEP_TIMEOUT_MS),
       loadAvatarImage(guild.iconURL({ extension: 'png', forceStatic: true, size: 256 }), STEP_TIMEOUT_MS),
     ]);
-    const data = buildCardData(info);
-    data.hero.bannerImage = bannerImage;
-    data.hero.iconImage = iconImage;
+    const data = buildCardData(guild, info);
     const components = buildLinkRow(guild);
 
     try {
-      const image = await withTimeout(() => renderServerInfoCard(data), RENDER_TIMEOUT_MS, 'Szerver-info kártya render');
+      const image = await withTimeout(
+        () => renderServerInfoCard({ ...data, bannerImage, iconImage }),
+        RENDER_TIMEOUT_MS,
+        'Szerver-info kártya render',
+      );
       await interaction.editReply({
         files: [new AttachmentBuilder(image, { name: 'szerver-info.png' })],
-        embeds: [buildDetailsEmbed(info)],
         components,
         allowedMentions: { parse: [] },
       });
     } catch (error) {
       console.error(`Szerver-info kártya renderelése sikertelen: ${error.message}`);
-      await interaction.editReply({ embeds: buildFallbackEmbeds(data, info), components, allowedMentions: { parse: [] } });
+      await interaction.editReply({ embeds: [buildFallbackEmbed(data)], components, allowedMentions: { parse: [] } });
     }
   },
 };

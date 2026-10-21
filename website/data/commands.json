@@ -740,9 +740,9 @@
     },
     "szerver-info": {
       "category": "szerver",
-      "summary": "A szerver adatlapja: élő létszámok, boost, biztonság, csatornák és rangok.",
+      "summary": "A szerver adatlapja egy képen: tagok, online, voice, heti forgalom, boost és moderáció.",
       "details": [
-        "Egy képes kártya a közösség pillanatnyi állapotáról: hányan vannak a szerveren és online, hányan beszélgetnek épp hangszobában, mennyi üzenet íródott ma, milyen a boostolás és a biztonsági beállítás."
+        "Egyetlen letisztult kép a közösségről: hányan vagyunk és mennyit nőttünk egy hét alatt, hányan vannak online és hangszobában, mennyi üzenet íródott az elmúlt héten, mióta működik a szerver, és hogy áll a boost és a moderáció."
       ],
       "examples": [
         {
