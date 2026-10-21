@@ -15,7 +15,7 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/app.js` | élő adatok, beúszások, a hero görgetési áttűnése, a Módok szekció, toplista (összesített és heti fülek), mérföldkő-sáv, finálé-konfetti, animációkapcsoló |
-| `public/hero-smoke.js` | a hero füstje (WebGL): a cím a CS2 füstjében áll, az egér eloszlatja (lásd lent, *A hero*) |
+| `public/hero-smoke.js` | a hero füstje (WebGL): a cím a CS2 füstjében áll (lásd lent, *A hero* és *A füst*) |
 | `public/img/hero-smoke.webp` | a füst állóképe: ezt mutatja a hero mozgás, WebGL vagy JS nélkül |
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/discord` (átirányítás a meghívóra) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
@@ -154,27 +154,30 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   (`.mode-panel__art`). Minden oldalon `color-scheme: dark` és `theme-color: #0a0b0f`.
 - **Mozgás**: az animációk alapból futnak mindenkinél. A láblécben lévő gomb az összes animációt kikapcsolja
   (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál (`data-calm="on"`) a hero füstje
-  nyugodt módban fut (lassabban gomolyog, nincs gránátpukkanás és átsétálás), és a finálé konfettije kimarad. Ez a beállítás
+  nyugodt módban fut (lassabban gomolyog, nincs gránátpukkanás), és a finálé konfettije kimarad. Ez a beállítás
   Windowsban a kikapcsolt *Animációs effektusok* (a „legjobb teljesítmény” mód is kikapcsolja), ezért sok játékosnál ez az alap;
   korábban ilyenkor állókép volt, ami hibának tűnt. Állókép csak a lábléc gombjával kikapcsolt mozgásnál, WebGL nélkül vagy
   elveszett WebGL-környezetnél van (ez utóbbiból a böngésző helyreállítása után visszajön). **Hibakeresés:** a `cs2hun.hu/?debug`
-  címen a hero bal alsó sarkában kiírja, élő-e a füst, és ha nem, miért.
+  címen a hero bal alsó sarkában kiírja, élő-e a füst (élőnél a képkocka/mp-t és a felbontást is), és ha nem, miért.
 - **A hero** (füst): sötét színpad, a cím („Itt mindig megvan az ötödik.”) a CS2 füstjében áll. Betöltéskor a cím sorai maszk mögül
-  csúsznak fel (CSS), egy füstgránát pukkan, a füst a cím fölött kissé megritkul (olvasható maradjon), és egy „játékos” átsétál
-  rajta. Az egér eloszlatja a füstöt, kattintásra (telefonon érintésre) HE-gránát tép bele lyukat; a lyukak pár másodperc alatt
-  visszatelnek, mint a játékban. A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg. Alul a rövid
-  szöveg, a két gomb, egy tipp (egér / katt / érintés – csak akkor látszik, ha a füst mozog) és az élő számok (tag, online,
-  hangcsatornában). Az `app.js` `setupHero` része görgetésre a címet felfelé úsztatja és elhalványítja, a felső sáv a tetején
-  átlátszó, görgetve sötét, homályosított hátteret kap (`.topbar.is-scrolled`). A korábbi változatok (lőhető
-  betonfal, T vs CT ügynökök a HUNGARY vízjellel és a módválasztóval, összeálló csapatok a háttérben) a git előzményeiben
-  megtalálhatók.
+  csúsznak fel (CSS), egy füstgránát pukkan, és a füst a cím fölött már a pukkanás közben megritkul (pár másodperc után jól
+  olvasható). A füstöt bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és
+  vándorolnak, mögöttük egy távolabbi, lassabb, halvány füstréteg mélységet ad. Alul a két gomb (Csatlakozom a szerverhez, Mit
+  kapok?) és az élő számok (tag, online, hangcsatornában). A főoldal felső sávjában nincs külön „Csatlakozom” gomb (elég a
+  heróbeli); az aloldalakon megmaradt, mert ott ez az egyetlen. Az `app.js` `setupHero` része görgetésre a címet felfelé
+  úsztatja és elhalványítja, a felső sáv a tetején átlátszó (mögötte halvány sötét átmenet, hogy a menü a világos füst előtt is
+  olvasható legyen), görgetve sötét, homályosított hátteret kap (`.topbar.is-scrolled`). A korábbi változatok (lőhető
+  betonfal, T vs CT ügynökök a HUNGARY vízjellel és a módválasztóval, összeálló csapatok a háttérben, egérrel oszlatható füst
+  és HE-gránát) a git előzményeiben megtalálhatók.
 - **A füst** (`hero-smoke.js`, egy `<canvas>` a cím fölött, a szöveg és a gombok alatt): WebGL-shader (tartománytorzított simplex
-  zaj, a fény a sűrűség meredekségéből). A vászon felbontása a CSS-méret töredéke (asztalin legfeljebb kb. 0,7, érintőképernyőn
-  0,32 megapixel, ott 30 kép/mp), és ha a gép lassan rajzol, magától kisebb felbontásra vált. Csak akkor rajzol, ha a hero
-  látszik és a lap előtérben van. A lábléc gombjával kikapcsolt mozgásnál, `prefers-reduced-motion` mellett, WebGL nélkül vagy
-  elveszett WebGL-környezetnél a hero `.is-still` osztályt kap, és az `img/hero-smoke.webp` állóképet mutatja (JS nélkül is ez
-  látszik). Az állókép ugyanebből a shaderből készült (1600×1000, egy pillanatkép a nyugalmi állapotból); ha a shader kinézete
-  változik, érdemes újrarajzolni. `?debug`: `window.__smoke` (felbontás, minőség, lyukak száma).
+  zaj, a fény a sűrűség meredekségéből, mögötte egy halvány háttérréteg; a végén finom zaj tünteti el a sötét átmenetek
+  sávosodását). A vászon felbontása a CSS-méret töredéke (asztalin a 80%-a, legfeljebb kb. 1,1 megapixel; érintőképernyőn
+  0,32 megapixel, ott 30 kép/mp). Nagy frissítésű monitoron is legfeljebb kb. 75 kép/mp (minden 2–4. képkocka, egyenletes
+  ütemben), és ha a gép 45 kép/mp alatt marad, magától kisebb felbontásra vált (legfeljebb háromszor). Csak akkor rajzol, ha a
+  hero látszik és a lap előtérben van. A lábléc gombjával kikapcsolt mozgásnál, WebGL nélkül vagy elveszett WebGL-környezetnél
+  a hero `.is-still` osztályt kap, és az `img/hero-smoke.webp` állóképet mutatja (JS nélkül is ez látszik). Az állókép
+  ugyanebből a shaderből készült (1600×1000, `uTime` = 18, a hero hátterére komponálva); ha a shader kinézete változik,
+  érdemes újrarajzolni. `?debug`: a jelző a sarokban és `window.__smoke` (felbontás, minőség, állapot).
 - **Megosztási kép és szöveg** (amit a Discord, a Messenger stb. a link mellé tesz): a kép a `scripts/og-card.html` sablon, a szöveg
   az `index.html` `og:description` / `twitter:description` címkéje. A Discord kb. 400 px szélesen mutatja a képet, ezért a sablonban
   csak nagy elemek legyenek (a korábbi, hero-képernyőképes változat apró szövegei és gombjai kicsiben pixelesnek látszottak).

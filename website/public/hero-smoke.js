@@ -1,14 +1,14 @@
 // A főoldali hero füstje (WebGL). A cím a CS2 füstjében áll: betöltéskor egy füstgránát pukkan, a füst a cím fölött kissé
-// megritkul (olvasható maradjon), és egy „játékos” átsétál rajta. Az egér eloszlatja a füstöt, kattintásra (érintésre)
-// HE-gránát tép bele lyukat; a lyukak pár másodperc alatt visszatelnek. A füstöt bal lent meleg (T, tűz), jobb fent hideg
-// (CT, jég) fény világítja meg.
+// megritkul (olvasható maradjon), és lassan gomolyog. Mögötte egy távolabbi, lassabb, halvány füstréteg mélységet ad. A füstöt
+// bal lent meleg (T, tűz), jobb fent hideg (CT, jég) fény világítja meg; a fények lassan „lélegeznek” és vándorolnak.
 //
-// Csak akkor rajzol, ha a hero látszik és a lap előtérben van. Ha a gép lassan rajzol, kisebb felbontásra vált.
-// „Csökkentett mozgás” rendszerbeállításnál (Windowsban a kikapcsolt „Animációs effektusok”, amit a „legjobb teljesítmény”
-// beállítás is észrevétlenül kikapcsol, így sok játékosnál ez az alap) a füst nem áll meg, csak nyugodtabb: lassabban
-// gomolyog, nincs gránátpukkanás és átsétálás. A lábléc gombjával kikapcsolt mozgásnál vagy WebGL nélkül a hero egy
+// Csak akkor rajzol, ha a hero látszik és a lap előtérben van. Asztali gépen kb. 1,1 megapixeles vásznon rajzol (a CSS-méret
+// kb. 80%-a), nagy frissítésű monitoron is legfeljebb kb. 75 képet másodpercenként; ha a gép 45 kép/mp alatt marad, kisebb
+// felbontásra vált. „Csökkentett mozgás” rendszerbeállításnál (Windowsban a kikapcsolt „Animációs effektusok”, amit a
+// „legjobb teljesítmény” beállítás is észrevétlenül kikapcsol, így sok játékosnál ez az alap) a füst nem áll meg, csak
+// nyugodtabb: lassabban gomolyog, nincs gránátpukkanás. A lábléc gombjával kikapcsolt mozgásnál vagy WebGL nélkül a hero egy
 // állóképet mutat (.is-still → img/hero-smoke.webp); ha a WebGL menet közben elveszik, a böngésző helyreállítása után a füst
-// visszajön. ?debug: a hero sarkában kiírja, élő-e a füst, és ha nem, miért (window.__smoke is).
+// visszajön. ?debug: a hero sarkában kiírja, élő-e a füst (képkocka/mp, felbontás), és ha nem, miért (window.__smoke is).
 (() => {
   'use strict';
 
@@ -29,7 +29,9 @@
     lost: 'Füst: állókép – elveszett a WebGL, a böngésző helyreállítására vár',
   };
   let badge = null;
-  // Az állapot a hero data-smoke-state jellemzőjébe kerül; ?debug módban a sarokban ki is írjuk.
+  let stats = '';
+  // Az állapot a hero data-smoke-state jellemzőjébe kerül; ?debug módban a sarokban ki is írjuk (élő füstnél a
+  // képkocka/mp-vel és a felbontással együtt).
   const report = (state) => {
     hero.dataset.smokeState = state;
     if (!debug) return;
@@ -38,7 +40,7 @@
       badge.className = 'hero__debug';
       hero.append(badge);
     }
-    badge.textContent = STATES[state] || state;
+    badge.textContent = (STATES[state] || state) + (state === 'live' || state === 'calm' ? stats : '');
   };
   const still = (reason) => {
     hero.classList.remove('is-smoke');
@@ -65,19 +67,18 @@
     return;
   }
 
-  // Egyszerre legfeljebb ennyi „lyuk” lehet a füstben (egérnyom, HE-gránát, a betöltéskori átsétálás).
-  const MAX_HOLES = 24;
-
   const VERTEX = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 
   // 3D simplex zaj: Ashima Arts / Stefan Gustavson (MIT licenc). A füst sűrűsége tartománytorzított zajból (fbm) és
-  // „gomolygó” rétegből áll; a fény a sűrűség meredekségéből jön (egy képponttal arrébb vett mintákból).
+  // „gomolygó” rétegből áll; a fény a sűrűség meredekségéből jön (egy képponttal arrébb vett mintákból). A végén finom
+  // zaj (dither) tünteti el a sötét átmenetek sávosodását.
   const FRAGMENT = `precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uPop, uThin, uBump;
 uniform vec2 uPopC;
 uniform vec4 uTitle;
-uniform vec4 uH[${MAX_HOLES}];
+uniform vec4 uLight;
+uniform vec2 uGain;
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
 vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
 vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
@@ -115,34 +116,30 @@ void main(){
   float d=field(p,w,t);
   float e=1./S;
   vec2 g=vec2(field(p+vec2(e,0.),w,t)-d,field(p+vec2(0.,e),w,t)-d)*uBump;
-  float dens=smoothstep(.3,.74,d);
   vec2 pc=uPopC/S;float R=uPop*2.6;
-  dens*=1.-smoothstep(R*.62,R,length(p-pc)+(d*2.-1.)*.22);
+  float pop=1.-smoothstep(R*.62,R,length(p-pc)+(d*2.-1.)*.22);
   vec2 t0=uTitle.xy/S,t1=uTitle.zw/S;vec2 dq=max(max(t0-p,p-t1),0.);
-  dens*=mix(1.,uThin,1.-smoothstep(0.,min(.22,(t1.y-t0.y)*.45),length(dq)));
-  float clr=0.;
-  for(int i=0;i<${MAX_HOLES};i++){
-    vec4 h=uH[i];
-    if(h.w>0.){
-      vec2 dp=(f-h.xy)/h.z;
-      float k=dot(dp,dp)*(1.+.55*snoise(vec3(dp*1.2,t*.35+float(i)*3.1)));
-      clr=max(clr,exp(-k*1.7)*h.w);
-    }
-  }
-  dens*=1.-smoothstep(.12,.8,clr);
+  float thin=mix(1.,uThin,1.-smoothstep(0.,min(.22,(t1.y-t0.y)*.45),length(dq)));
+  float dens=smoothstep(.3,.74,d)*pop*thin;
   vec3 nr=normalize(vec3(-g,1.));
   vec2 uv=f/uRes;
-  float warm=smoothstep(1.25,0.,length((uv-vec2(-.05,-.05))*vec2(1.,1.25)));
-  float cool=smoothstep(1.25,0.,length((uv-vec2(1.05,1.05))*vec2(1.,1.25)));
+  float warm=smoothstep(1.25,0.,length((uv-uLight.xy)*vec2(1.,1.25)))*uGain.x;
+  float cool=smoothstep(1.25,0.,length((uv-uLight.zw)*vec2(1.,1.25)))*uGain.y;
   float lw=max(dot(nr,normalize(vec3(-.75,-.55,.55))),0.);
   float lc=max(dot(nr,normalize(vec3(.75,.6,.5))),0.);
-  vec3 col=mix(vec3(.13,.14,.17),vec3(.6,.62,.66),smoothstep(.2,.95,d));
-  col*=.62+.38*nr.z;
-  col+=vec3(1.,.4,.14)*lw*warm*.75;
-  col+=vec3(.26,.55,1.)*lc*cool*.6;
-  col+=vec3(1.,.46,.2)*warm*.07+vec3(.2,.45,1.)*cool*.06;
+  vec3 col=mix(vec3(.15,.16,.19),vec3(.69,.71,.76),smoothstep(.2,.95,d));
+  col*=.64+.36*nr.z;
+  col+=vec3(1.,.42,.15)*lw*warm*.85;
+  col+=vec3(.28,.57,1.)*lc*cool*.7;
+  col+=vec3(1.,.46,.2)*warm*.08+vec3(.2,.45,1.)*cool*.07;
   float a=dens*.95;
-  gl_FragColor=vec4(col*a,a);
+  float bk=fbm3(vec3(p*.8+vec2(-t*.012,t*.006),t*.022+11.));
+  float ba=smoothstep(-.05,.6,bk)*.3*pop*thin;
+  vec3 bc=vec3(.2,.21,.25)+vec3(.55,.25,.1)*warm*.35+vec3(.12,.24,.5)*cool*.35;
+  vec3 rgb=col*a+bc*ba*(1.-a);
+  float alpha=a+ba*(1.-a);
+  rgb+=(fract(52.9829189*fract(dot(f,vec2(.06711056,.00583715))))-.5)/255.;
+  gl_FragColor=vec4(clamp(rgb,0.,alpha),alpha);
 }`;
 
   const compile = (type, source) => {
@@ -168,7 +165,7 @@ void main(){
       const attribute = gl.getAttribLocation(program, 'p');
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-      for (const name of ['uRes', 'uTime', 'uPop', 'uThin', 'uBump', 'uPopC', 'uTitle', 'uH']) U[name] = gl.getUniformLocation(program, name);
+      for (const name of ['uRes', 'uTime', 'uPop', 'uThin', 'uBump', 'uPopC', 'uTitle', 'uLight', 'uGain']) U[name] = gl.getUniformLocation(program, name);
       gl.clearColor(0, 0, 0, 0);
       return true;
     } catch (error) {
@@ -188,31 +185,37 @@ void main(){
   };
   const easeOut = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 
-  // A vászon felbontása a CSS-méret töredéke (a füst lágy, nem kell éles): legfeljebb kb. 0,7 megapixel, lassú gépen kevesebb.
-  // Érintőképernyős eszközön (telefon, tablet) kisebb a keret, és elég 30 kép másodpercenként (a füst lassan mozog,
-  // így nem látszik, de kíméli az akkumulátort).
+  // A vászon felbontása a CSS-méret töredéke: asztali gépen legfeljebb a 80%-a és kb. 1,1 megapixel (a füst így éles, a
+  // fény finom rajzolata is látszik), lassú gépen kevesebb. Érintőképernyős eszközön (telefon, tablet) kisebb a keret, és
+  // elég 30 kép másodpercenként (a füst lassan mozog, így nem látszik, de kíméli az akkumulátort). Asztali gépen akkor számít
+  // lassúnak egy képkocka, ha nem éri el a kb. 45 képet másodpercenként.
   const touch = window.matchMedia('(pointer: coarse)').matches;
-  const PIXEL_BUDGET = touch ? 320_000 : 700_000;
+  const PIXEL_BUDGET = touch ? 320_000 : 1_100_000;
+  const DPR_SHARE = touch ? 0.6 : 0.8;
   const MIN_FRAME_MS = touch ? 31 : 0;
+  const SLOW_FRAME_MS = touch ? 59 : 22;
+  // Nagy frissítésű (120–240 Hz-es) monitoron nem rajzolunk minden képkockát, hanem egyenletes ütemben minden 2. (3., 4.)
+  // képkockát, így legfeljebb kb. 75 kép/mp: a lassan gomolygó füstön ez nem látszik, a videokártya terhelése a felére esik.
+  const MIN_DESKTOP_GAP_MS = 13;
   let quality = 1;
   let scale = 0.5;
   let cssW = 0;
   let cssH = 0;
   let titleBox = [0, 0, 0, 0];
-  const holeData = new Float32Array(MAX_HOLES * 4);
-  let holes = [];
   let start = 0;
   let raf = 0;
   let visible = true;
   let running = false;
   let lost = false;
-  let ghostDone = false;
-  let ghostLast = -1;
-  let lastPoint = null;
   let frames = 0;
   let slowFrames = 0;
   let lastFrame = 0;
   let lastDraw = 0;
+  let rafGap = 16.7;
+  let lastRaf = 0;
+  let skipped = 0;
+  let fpsFrames = 0;
+  let fpsSince = 0;
 
   function measure() {
     const rect = hero.getBoundingClientRect();
@@ -220,7 +223,7 @@ void main(){
     cssH = rect.height;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const budget = Math.sqrt(PIXEL_BUDGET / Math.max(1, cssW * cssH));
-    scale = clamp(Math.min(dpr * 0.6, budget) * quality, 0.28, 1);
+    scale = clamp(Math.min(dpr * DPR_SHARE, budget) * quality, 0.28, 1);
     const width = Math.max(2, Math.round(cssW * scale));
     const height = Math.max(2, Math.round(cssH * scale));
     if (canvas.width !== width || canvas.height !== height) {
@@ -241,47 +244,31 @@ void main(){
 
   const now = () => (performance.now() - start) / 1000;
 
-  function addHole(x, y, radius, life, kind) {
-    holes.push({ x, y, radius, life, kind, born: now() });
-    if (holes.length > MAX_HOLES) holes.shift();
-  }
-
-  function localPoint(event) {
-    const rect = hero.getBoundingClientRect();
-    return [event.clientX - rect.left, event.clientY - rect.top];
-  }
-
-  hero.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch' || !running) return;
-    const [x, y] = localPoint(event);
-    if (lastPoint && Math.hypot(x - lastPoint[0], y - lastPoint[1]) < 16) return;
-    lastPoint = [x, y];
-    addHole(x, y, clamp(cssH * 0.11, 64, 110), 2.6, 'move');
-  }, { passive: true });
-  hero.addEventListener('pointerleave', () => { lastPoint = null; });
-
-  // HE-gránát: kattintás vagy érintés a hero üres részén (a linkek és gombok a szokásos módon működnek).
-  hero.addEventListener('click', (event) => {
-    if (!running || event.target.closest('a, button')) return;
-    if (window.getSelection?.().toString()) return;
-    const [x, y] = localPoint(event);
-    addHole(x, y, clamp(cssH * 0.3, 170, 300), 4.2, 'he');
-  });
-
   function frame(time) {
     raf = 0;
     if (!running || !visible || document.hidden || lost) return;
-    if (MIN_FRAME_MS && time - lastDraw < MIN_FRAME_MS) {
-      raf = requestAnimationFrame(frame);
-      return;
+    if (MIN_FRAME_MS) {
+      if (time - lastDraw < MIN_FRAME_MS) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+    } else {
+      const gap = time - lastRaf;
+      if (lastRaf && gap > 0 && gap < 100) rafGap += (gap - rafGap) * 0.1;
+      lastRaf = time;
+      if (++skipped < Math.ceil(MIN_DESKTOP_GAP_MS / rafGap)) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      skipped = 0;
     }
     lastDraw = time;
     const t = now();
 
-    // Lassú gépen (a gránát pukkanása után mérve) kisebb felbontásra váltunk, legfeljebb kétszer.
+    // Lassú gépen (a gránát pukkanása után mérve) kisebb felbontásra váltunk, legfeljebb háromszor.
     if (lastFrame && t > 2.5 && quality > 0.56) {
       frames += 1;
-      if (time - lastFrame > 28 + MIN_FRAME_MS) slowFrames += 1;
+      if (time - lastFrame > SLOW_FRAME_MS) slowFrames += 1;
       if (frames >= 45) {
         if (slowFrames > 22) {
           quality *= 0.75;
@@ -293,38 +280,15 @@ void main(){
     }
     lastFrame = time;
 
-    // Nyugodt módban nincs pukkanás: a füst már ott van, a cím fölött megritkulva, és lassabban gomolyog.
+    // A cím fölött a füst már a pukkanás közben megritkul, így a cím pár másodperc után jól olvasható (eddig csak kb. 5 mp
+    // után volt az). Nyugodt módban nincs pukkanás: a füst már ott van, a cím fölött megritkulva, és lassabban gomolyog.
     const pop = calm ? 1 : easeOut(t / 1.9);
-    const thin = calm ? 0.5 : 1 - 0.5 * smooth(2.4, 5.5, t);
+    const thin = calm ? 0.45 : 1 - 0.55 * smooth(1, 3.4, t);
     const drift = calm ? t * 0.4 : t;
 
-    // Betöltés után egy „játékos” átsétál a füstön a cím előtt (nyugodt módban nem).
-    if (!calm && !ghostDone && t > 2.2) {
-      const progress = (t - 2.2) / 2.6;
-      if (progress >= 1) ghostDone = true;
-      else if (t - ghostLast > 0.06) {
-        ghostLast = t;
-        const left = titleBox[0] / scale;
-        const right = titleBox[2] / scale;
-        const top = cssH - titleBox[3] / scale;
-        const height = (titleBox[3] - titleBox[1]) / scale;
-        const x = left - 60 + (right - left + 120) * progress;
-        const y = top + height * (0.55 + 0.18 * Math.sin(progress * Math.PI * 2));
-        addHole(x, y, clamp(cssH * 0.13, 70, 130), 2.8, 'ghost');
-      }
-    }
-
-    holes = holes.filter((hole) => t - hole.born < hole.life);
-    holeData.fill(0);
-    holes.forEach((hole, i) => {
-      const age = t - hole.born;
-      const grow = hole.kind === 'he' ? 0.35 + 0.9 * easeOut(age / 0.5) : 0.7 + 0.45 * easeOut(age / 0.8);
-      const strength = smooth(0, hole.kind === 'he' ? 0.05 : 0.18, age) * (1 - smooth(hole.life * 0.45, hole.life, age));
-      holeData[i * 4] = hole.x * scale;
-      holeData[i * 4 + 1] = (cssH - hole.y) * scale;
-      holeData[i * 4 + 2] = hole.radius * grow * scale;
-      holeData[i * 4 + 3] = strength;
-    });
+    // A tűz- és a jégfény lassan „lélegzik” és vándorol (a tűz kicsit élénkebben, mint a láng).
+    const warmGain = 1 + 0.1 * Math.sin(drift * 0.37) + 0.05 * Math.sin(drift * 0.91 + 1.7);
+    const coolGain = 1 + 0.07 * Math.sin(drift * 0.29 + 0.8);
 
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, drift + 12);
@@ -333,9 +297,27 @@ void main(){
     gl.uniform1f(U.uBump, canvas.height * 0.09);
     gl.uniform2f(U.uPopC, canvas.width * 0.5, canvas.height * 0.36);
     gl.uniform4fv(U.uTitle, titleBox);
-    gl.uniform4fv(U.uH, holeData);
+    gl.uniform4f(
+      U.uLight,
+      -0.05 + 0.05 * Math.sin(drift * 0.07),
+      -0.05 + 0.04 * Math.sin(drift * 0.09 + 1),
+      1.05 + 0.05 * Math.sin(drift * 0.06 + 2),
+      1.05 + 0.04 * Math.sin(drift * 0.08 + 0.5),
+    );
+    gl.uniform2f(U.uGain, warmGain, coolGain);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // ?debug: képkocka/mp és felbontás a sarokban, másodpercenként frissítve.
+    if (debug) {
+      fpsFrames += 1;
+      if (time - fpsSince >= 1000) {
+        if (fpsSince) stats = ` · ${Math.round((fpsFrames * 1000) / (time - fpsSince))} kép/mp · felbontás ${Math.round(scale * 100)}%`;
+        fpsSince = time;
+        fpsFrames = 0;
+        report(hero.dataset.smokeState);
+      }
+    }
     raf = requestAnimationFrame(frame);
   }
 
@@ -385,6 +367,6 @@ void main(){
   kick();
 
   if (debug) {
-    window.__smoke = { get scale() { return scale; }, get quality() { return quality; }, get holes() { return holes.length; }, get state() { return hero.dataset.smokeState; } };
+    window.__smoke = { get scale() { return scale; }, get quality() { return quality; }, get state() { return hero.dataset.smokeState; } };
   }
 })();
