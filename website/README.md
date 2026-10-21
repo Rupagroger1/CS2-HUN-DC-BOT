@@ -200,7 +200,14 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   biztonsag`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
   oldal `og:image` / `twitter:image` címkéit is át kell írni (`index.html`, `biztonsag.html`, `csapattars-keresese.html`,
   a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, majd `node scripts/build-commands.mjs`). Most használatban:
-  `og-9.jpg` (főoldal), `og-biztonsag-1.jpg`, `og-parancsok-1.jpg`, `og-csapattars-1.jpg`. A `#horgony` utáni rész a
-  megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/#bot` a főoldal képét mutatja.
+  `og-9.jpg` (főoldal), `og-biztonsag-1.jpg`, `og-parancsok-1.jpg`, `og-csapattars-1.jpg`, és a rövid linkeké (lent). A
+  `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/#bot` a főoldal képét
+  mutatja – a szekciókhoz ezért vannak rövid linkek.
+- **Rövid linkek a főoldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`, `/toplista`,
+  `/heti-toplista`, `/szabalyzat`, `/gyik`. Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
+  (`og-<név>-1.jpg`) és szöveggel, amely azonnal továbbvisz a főoldal megfelelő részére (`/#toplista` …; a `/heti-toplista` a
+  heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
+  szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a
+  `public/_routes.json` `include` listájába is vegyél fel (a www → cs2hun.hu átirányítás miatt).
 - **Gyorsítótár és ujjlenyomatok**: a JS/CSS fájlok a `_headers` szerint egy évig (`immutable`) gyorsítótárazódnak, a HTML viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`. A GitHubos deploy (és a PR-okon a „Tesztek”) a `.github/scripts/website-check.mjs`-sel ugyanezt ellenőrzi, és elavult ujjlenyomatnál megáll; ilyenkor futtasd: `cd website && node scripts/stamp-assets.mjs`, és commitold az átírt HTML-fájlokat.
 - **Telepítés**: az `audit` ágba kerülő `website/**` változás automatikusan élesre megy (`.github/workflows/website-deploy.yml`, feltöltés előtt a `.github/scripts/website-check.mjs` ellenőrzi az oldalt; a leírás: `docs/deploy-cybrancee.md`). Kézzel: Actions → *Deploy website (Cloudflare Pages)* → Run workflow, vagy a `website` mappából `npm run deploy` (`wrangler pages deploy --branch main --project-name cs2hun`). Visszaállítás: Cloudflare → Workers & Pages → `cs2hun` → Deployments → *Rollback to this deployment*.

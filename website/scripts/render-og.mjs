@@ -3,8 +3,8 @@
 // futtatandó, nem a szerveren.
 //
 //   cd website && npm i --no-save puppeteer-core sharp     (egyszer)
-//   node scripts/render-og.mjs              (mind a négy kép, a lenti PAGES táblázat fájlneveivel, a public/img mappába)
-//   node scripts/render-og.mjs biztonsag    (csak az az oldal)
+//   node scripts/render-og.mjs                  (minden kép, a lenti PAGES táblázat fájlneveivel, a public/img mappába)
+//   node scripts/render-og.mjs biztonsag bot    (csak a megadott oldalak)
 //
 // Kell hozzá a Chrome: a CHROME_PATH környezeti változóval adható meg (alapból a Windows-os telepítési hely).
 // A kép neve minden módosításkor új legyen (a PAGES táblázatban a számot növeld), mert a Discord URL szerint
@@ -24,15 +24,26 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
 const cardFile = path.join(here, 'og-card.html');
 // Oldal → kép fájlneve (public/img). Új kinézetnél a számot növeld, és írd át az oldal og:image címkéit is.
+// A kulcsok az og-card.html PAGES táblázatának kulcsai.
 const PAGES = {
   home: 'og-9.jpg',
   biztonsag: 'og-biztonsag-1.jpg',
   parancsok: 'og-parancsok-1.jpg',
   csapattars: 'og-csapattars-1.jpg',
+  // A főoldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
+  rolunk: 'og-rolunk-1.jpg',
+  miert: 'og-miert-1.jpg',
+  modok: 'og-modok-1.jpg',
+  bot: 'og-bot-1.jpg',
+  toplista: 'og-toplista-1.jpg',
+  'heti-toplista': 'og-heti-toplista-1.jpg',
+  szabalyzat: 'og-szabalyzat-1.jpg',
+  gyik: 'og-gyik-1.jpg',
 };
-const only = process.argv[2];
-if (only && !PAGES[only]) {
-  console.error(`Ismeretlen oldal: ${only} (lehetséges: ${Object.keys(PAGES).join(', ')})`);
+const only = process.argv.slice(2);
+const unknown = only.filter((id) => !PAGES[id]);
+if (unknown.length) {
+  console.error(`Ismeretlen oldal: ${unknown.join(', ')} (lehetséges: ${Object.keys(PAGES).join(', ')})`);
   process.exit(1);
 }
 const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -80,7 +91,7 @@ const browser = await puppeteer.launch({
 });
 try {
   for (const [id, file] of Object.entries(PAGES)) {
-    if (only && id !== only) continue;
+    if (only.length && !only.includes(id)) continue;
     const output = path.join(publicDir, 'img', file);
     const page = await browser.newPage();
     await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE });

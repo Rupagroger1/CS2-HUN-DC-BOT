@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Megosztási képek (og:image)</title>
   <!-- A megosztási képek sablonja, nem kerül fel az oldalra: a scripts/render-og.mjs rajzolja le 1200×630-as képekké,
-       oldalanként (?page=home|biztonsag|parancsok|csapattars). A Discord kb. 400 px szélesen mutatja a képet, ezért kevés,
+       oldalanként (?page=…, a lenti PAGES táblázat kulcsai). A Discord kb. 400 px szélesen mutatja a képet, ezért kevés,
        nagy elem: a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím; apró szöveg, szalag és gomb nincs.
        A háttér a weboldal füstje: ugyanaz a shader (a public/hero-smoke.js-ből), kétszeres felbontásban rajzolva, így
        éles (nem egy kis kép felnagyítása). Oldalanként más a füst mintája és a fények hangulata. -->
@@ -150,35 +150,6 @@
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
     }
 
-    /* Oldalanként */
-    body[data-page="home"] .headline {
-      font-size: 138px;
-    }
-
-    body[data-page="biztonsag"] {
-      --warm: 0.12;
-      --cool: 0.42;
-      --accent: var(--ice);
-      --accent-glow: rgba(90, 150, 255, 0.55);
-    }
-
-    body[data-page="biztonsag"] .headline {
-      font-size: 150px;
-    }
-
-    body[data-page="parancsok"] {
-      --warm: 0.42;
-      --cool: 0.16;
-    }
-
-    body[data-page="parancsok"] .headline {
-      font-size: 184px;
-      letter-spacing: 0.01em;
-    }
-
-    body[data-page="csapattars"] .headline {
-      font-size: 150px;
-    }
   </style>
 </head>
 <body>
@@ -188,22 +159,44 @@
     <div class="main" id="main"></div>
   </div>
   <script>
-    // Oldalanként: a főcím sorai (a kiemelt rész <em>-ben), az alcím, és a füst: időpont (minta), a tűz- és jégfény ereje.
+    // Oldalanként: a főcím sorai (a kiemelt rész <em>-ben), az alcím, a főcím betűmérete (és ha kell, sorköze), a kiemelés színe (tűz vagy jég),
+    // a háttér tűz- és jégfénye, és a füst: időpont (minta) és a tűz- és jégfény ereje.
     const SHIELD = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>';
+    const TROPHY = '<svg class="icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+    const FIRE = { accent: '#ff6a2b', glow: 'rgba(255, 90, 30, 0.55)' };
+    const ICE = { accent: '#7fb3ff', glow: 'rgba(90, 150, 255, 0.55)' };
     const PAGES = {
-      home: { lines: ['Itt mindig', 'megvan az', '<em>ötödik.</em>'], time: 30, gain: [1, 1] },
-      biztonsag: { icon: SHIELD, lines: ['Védett', '<em>közösség.</em>'], sub: 'Többrétegű védelem, emberi felügyelet', time: 44, gain: [0.5, 1.45] },
-      parancsok: { lines: ['<em>/</em>parancsok'], sub: 'A CS2 HUN bot minden parancsa, magyarul', time: 57, gain: [1.4, 0.6] },
-      csapattars: { lines: ['Csapattárs', '<em>percek alatt.</em>'], sub: 'Premier, Versengő, Szárnysegéd, Faceit', time: 71, gain: [1.2, 0.9] },
+      // Az oldalak saját képei
+      home: { lines: ['Itt mindig', 'megvan az', '<em>ötödik.</em>'], size: 138, tone: FIRE, bg: [0.32, 0.26], time: 30, gain: [1, 1] },
+      biztonsag: { icon: SHIELD, lines: ['Védett', '<em>közösség.</em>'], sub: 'Többrétegű védelem, emberi felügyelet', size: 150, tone: ICE, bg: [0.12, 0.42], time: 44, gain: [0.5, 1.45] },
+      parancsok: { lines: ['<em>/</em>parancsok'], sub: 'A CS2 HUN bot minden parancsa, magyarul', size: 184, tone: FIRE, bg: [0.42, 0.16], time: 57, gain: [1.4, 0.6] },
+      csapattars: { lines: ['Csapattárs', '<em>percek alatt.</em>'], sub: 'Premier, Versengő, Szárnysegéd, Faceit', size: 150, tone: FIRE, bg: [0.32, 0.26], time: 71, gain: [1.2, 0.9] },
+      // A főoldal szekcióinak rövid linkjei (/rolunk, /miert …; lásd scripts/build-shortlinks.mjs)
+      rolunk: { lines: ['Mi az a', '<em>CS2 Hungary?</em>'], sub: 'Magyar CS2-közösség, 2023 óta', size: 150, tone: FIRE, bg: [0.32, 0.26], time: 85, gain: [1, 1] },
+      miert: { lines: ['Több, mint', '<em>csapatkeresés.</em>'], sub: 'Hírek, rangok, hangszobák, nyeremények', size: 128, tone: FIRE, bg: [0.36, 0.22], time: 99, gain: [1.15, 0.95] },
+      modok: { lines: ['Premier.', 'Versengő.', '<em>Faceit.</em>'], sub: 'Bármelyik módhoz találsz társat', size: 112, lineHeight: 1.04, tone: FIRE, bg: [0.38, 0.2], time: 113, gain: [1.25, 0.85] },
+      bot: { lines: ['CS2 HUN', '<em>bot.</em>'], sub: 'Rangok, kredit, napi jutalom, hírek magyarul', size: 160, tone: ICE, bg: [0.18, 0.38], time: 127, gain: [0.85, 1.25] },
+      toplista: { icon: TROPHY, lines: ['A szerver', '<em>legaktívabbjai.</em>'], sub: 'Élőben frissítve – lépj szintet!', size: 116, tone: FIRE, bg: [0.4, 0.18], time: 141, gain: [1.35, 0.7] },
+      'heti-toplista': { icon: TROPHY, lines: ['Heti', '<em>toplista.</em>'], sub: 'Ki volt a legaktívabb a héten?', size: 150, tone: ICE, bg: [0.2, 0.36], time: 155, gain: [0.9, 1.2] },
+      szabalyzat: { lines: ['Fair play,', '<em>mindenhol.</em>'], sub: 'A közösség szabályai', size: 150, tone: ICE, bg: [0.14, 0.4], time: 169, gain: [0.6, 1.35] },
+      gyik: { lines: ['Kérdésed', '<em>van?</em>'], sub: 'Gyakori kérdések és válaszok', size: 160, tone: FIRE, bg: [0.32, 0.26], time: 183, gain: [1.1, 1] },
     };
     const id = new URLSearchParams(location.search).get('page') || 'home';
     const page = PAGES[id];
     if (!page) throw new Error('Ismeretlen oldal: ' + id);
     document.body.dataset.page = id;
+    const root = document.documentElement.style;
+    root.setProperty('--accent', page.tone.accent);
+    root.setProperty('--accent-glow', page.tone.glow);
+    root.setProperty('--warm', String(page.bg[0]));
+    root.setProperty('--cool', String(page.bg[1]));
     const main = document.getElementById('main');
     main.innerHTML = (page.icon || '')
       + '<h1 class="headline">' + page.lines.map((line) => '<span>' + line.replace(/<em>/g, '<span class="accent">').replace(/<\/em>/g, '</span>') + '</span>').join('') + '</h1>'
       + (page.sub ? '<p class="sub">' + page.sub + '</p>' : '');
+    document.querySelector('.headline').style.fontSize = page.size + 'px';
+    // Több soros főcímnél, ha egy ékezet (Ő, Ö) a fölötte lévő sorhoz érne, nagyobb sorköz kell.
+    if (page.lineHeight) document.querySelector('.headline').style.lineHeight = String(page.lineHeight);
 
     // A füst: a weboldal shaderét olvassuk be (public/hero-smoke.js), és egyetlen képkockát rajzolunk vele.
     async function renderSmoke() {

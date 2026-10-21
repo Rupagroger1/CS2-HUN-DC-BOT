@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "A Functions csak itt fut: az oldalak címein (a www és a pages.dev átirányítása miatt), az /api/ végpontokon és a /discord linken. A CSS, JS, képek és betűk statikusan, függvényhívás nélkül mennek ki (nem fogyasztják a napi kvótát). Lásd website/README.md.",
+  "description": "A Functions csak itt fut: az oldalak és a rövid linkek címein (a www és a pages.dev átirányítása miatt), az /api/ végpontokon és a /discord linken. A CSS, JS, képek és betűk statikusan, függvényhívás nélkül mennek ki (nem fogyasztják a napi kvótát). Lásd website/README.md.",
   "include": [
     "/",
     "/biztonsag",
@@ -8,6 +8,14 @@
     "/csapattars-keresese",
     "/kartya",
     "/discord",
+    "/rolunk",
+    "/miert",
+    "/modok",
+    "/bot",
+    "/toplista",
+    "/heti-toplista",
+    "/szabalyzat",
+    "/gyik",
     "/api/*"
   ],
   "exclude": []
