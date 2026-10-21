@@ -51,7 +51,8 @@ előnézettel, és a hiányzó elemeket a kreditjükből megveszik.
 2. Az oldal (`kartya.js`) a bot **saját** rajzolójával rajzolja az előnézetet (`card-renderer.js`), ezért ugyanaz látszik, mint
    Discordon. Ugyanazok a betűk kellenek, mint a bot szerverén: DejaVu Sans és a bot Saira Condensed Black fájlja (`fonts/`).
 3. A mentés csak kérés (`POST /api/card/order`, fejléc: `x-card-session`). A bot kérdezi le (`POST /api/card/poll`; nyitott
-   munkamenet alatt 1,5 mp-enként, egyébként percenként), ő ellenőrzi az árat és az egyenleget, egy tranzakcióban vásárol és
+   munkamenet alatt 4 mp-enként, a link megnyitása és egy mentés után rövid ideig 1,5 mp-enként, nyitott munkamenet nélkül
+   percenként), ő ellenőrzi az árat és az egyenleget, egy tranzakcióban vásárol és
    szerel fel (`src/services/cardEditor.js`), majd visszaküldi az eredményt (`POST /api/card/result`). A kreditekhez és a bot
    adatbázisához a weboldal nem fér hozzá.
 
@@ -100,9 +101,39 @@ A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leír
 A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad az oldal megfelelő horgonyához (`https://cs2hun.hu/parancsok#<ékezet nélküli név>`), ezért a horgonyok neve nem változhat meg.
 - `season.css` + `boot.js`: évszakos díszítés (karácsony: dec. 1. – jan. 6., vagy `?xmas`; kikapcsolás: `?xmas=0`). Új évszakhoz a `boot.js` dátumlogikáját és egy új `html[data-season="…"]` blokkot kell bővíteni.
 - `functions/_middleware.js`: a `cs2hun.pages.dev` és a `www.cs2hun.hu` átirányít a `cs2hun.hu`-ra (az `/api/` kivétel, mert a bot oda tölt fel).
+  A middleware csak a `public/_routes.json`-ban felsorolt címeken fut (lásd lent, *Terhelés és a Cloudflare napi kerete*).
+- `public/discord.html`: tartalék a `/discord` címre (azonnali átirányítás az állandó meghívóra). Rendesen a `functions/discord.js`
+  válaszol; ez csak akkor látszik, ha a Cloudflare a függvényeket épp nem futtatja, így a „Csatlakozom” gomb akkor is működik.
 - `_redirects`: a Google Search Console igazolófájlja átirányítás nélkül, a pontos `.html` címen (a Pages egyébként 308-cal levágná a `.html`-t) – ne töröld.
 - `?debug`: a `window.__initTimes` (az app.js lépései) érhető el hibakereséshez.
 - Kipróbált, de **nem használt**: `content-visibility: auto` a képernyőn kívüli szekciókon – gyorsabb betöltést ad, de a menüből és a `#horgonnyal` való ugrás pontatlan lett tőle.
+
+## Terhelés és a Cloudflare napi kerete
+
+Az ingyenes Cloudflare-csomagban a **függvényhívások** (Pages Functions) száma napi 100 000 (UTC éjfélkor nullázódik), a statikus
+fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. Ezért:
+
+- **`public/_routes.json`**: a függvények csak az oldalak címein (`/`, `/biztonsag`, `/parancsok`, `/csapattars-keresese`, `/kartya`
+  – a www és a pages.dev átirányítása miatt), a `/discord`-on és az `/api/*` alatt futnak. Nélküle a gyökérben lévő
+  `_middleware.js` miatt **minden** kérés (minden CSS, JS, kép, betű) függvényhívás lenne: egy oldalmegnyitás kb. 15 hívás.
+  Új oldalnál a címét ide is fel kell venni (különben a www-címe nem irányít át). Legfeljebb 100 szabály lehet.
+- **Ha a napi keret mégis elfogy**: a projekt alapból „fail open” módban van, vagyis a Cloudflare a függvények helyett a statikus
+  fájlokat szolgálja ki. Az oldal ilyenkor is betölt, csak az élő számok helyén „–” áll, a `/discord` a tartalék oldalra visz
+  (`public/discord.html`), a kártyaszerkesztő pedig éjfélig (UTC) nem ment. Ezt ne állítsd „fail closed”-ra.
+- **Élő adatok**: a böngésző 2 percenként kéri le (`app.js`, `REFRESH_MS`; a bot úgyis csak 5 percenként tölt fel), fülváltáskor
+  legfeljebb percenként; a válasz a peremhálózaton 60 mp-ig gyorsítótárazott (egy KV-olvasás percenként és adatközpontonként).
+  A `/discord` a meghívót 5 percig gyorsítótárazza. A KV-hiba nem 500-as hiba, hanem rövid `503` válasz.
+- **Becslés**: oldalmegnyitásonként 1 hívás + látogatónként 2 percenként 1 + a bot (5 percenként 1 feltöltés, a kártyaszerkesztő
+  percenként 1, nyitott szerkesztőnél 4 mp-enként). Néhány ezer látogató egy nap alatt bőven belefér.
+- **Helyi terhelési próba**: `website/.dev.vars`-ba `SYNC_TOKEN=…`, `npx wrangler d1 migrations apply cs2hun-card --local`,
+  `npx wrangler pages dev --port 8788`, majd például `npx autocannon -c 100 -d 10 http://127.0.0.1:8788/api/stats`.
+- **Ajánlott Cloudflare-beállítás** (a kódon kívül): egy *Rate limiting* szabály (Security → WAF → Rate limiting rules; az ingyenes
+  csomagban egy szabály jár): ha az URI path `/api/stats`, `/api/card/session` vagy `/api/card/order`, akkor IP-címenként
+  10 másodperc alatt 30 kérés felett blokkolás 10 másodpercig. A bot végpontjait (`/api/push`, `/api/card/poll`,
+  `/api/card/result`) és a `/discord`-ot ne vedd bele (a mobilszolgáltatók sok előfizetőt engednek ki egy IP-címen, a
+  „Csatlakozom” gomb ne akadjon el; a `/discord` úgyis gyorsítótárazott). Egy blokkolás csak annyit jelent, hogy pár
+  másodpercig nem frissülnek az élő számok. A *Bot Fight Mode*-ot és az *Under Attack* módot ne kapcsold be tartósan: a bot feltöltéseit
+  (és a keresőket, AI-crawlereket) is megakaszthatják.
 
 ## Tudnivalók
 

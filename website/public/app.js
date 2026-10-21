@@ -5,7 +5,11 @@
 (() => {
   'use strict';
 
-  const REFRESH_MS = 60_000;
+  // A bot 5 percenként tölti fel a pillanatképet, ezért 2 percenként bőven elég frissíteni: így fele annyi kérés megy a
+  // szerverre (a Cloudflare ingyenes csomagjának napi keretét a sok egyidejű látogató is kevésbé fogyasztja).
+  const REFRESH_MS = 120_000;
+  // Visszatéréskor (fül váltás) csak akkor kérünk újra, ha az előző kérés óta legalább ennyi idő eltelt.
+  const RETURN_REFRESH_MS = 60_000;
   const STALE_AFTER_MS = 15 * 60_000; // ennél régebbi adatnál nem „élő” a szám (pl. a bot épp újraindul)
   const MILESTONE_STEP = 500;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
@@ -222,7 +226,10 @@
     renderBoard(data?.topLevels, data?.weekly);
   }
 
+  let lastLoadAt = 0;
+
   async function load() {
+    lastLoadAt = Date.now();
     try {
       const response = await fetch('/api/stats', { headers: { accept: 'application/json' } });
       if (!response.ok) return;
@@ -1198,7 +1205,9 @@
     if ($('[data-stat], [data-board-rows], [data-milestone], [data-members-round]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - lastLoadAt >= RETURN_REFRESH_MS) load();
+      });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
