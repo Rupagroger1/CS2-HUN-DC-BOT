@@ -2,8 +2,10 @@
    a keresősáv csak akkor jelenik meg, ha a szkript fut (html.js). */
 
 .cmdpage {
+  position: relative;
+  isolation: isolate;
   padding: calc(var(--nav-h) + clamp(36px, 6vw, 90px)) 0 clamp(70px, 9vw, 130px);
-  background: radial-gradient(ellipse 60% 40% at 80% 0%, rgba(200, 56, 10, 0.06), transparent 70%);
+  background: radial-gradient(ellipse 60% 40% at 80% 0%, rgba(255, 106, 43, 0.09), transparent 70%);
 }
 
 .cmdpage__inner {
@@ -33,7 +35,7 @@
 .cmdpage code {
   padding: 0.08em 0.42em;
   font: 600 0.9em/1.4 ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
-  color: #3c45a5;
+  color: #b4bcff;
   background: rgba(88, 101, 242, 0.08);
   border: 1px solid rgba(88, 101, 242, 0.26);
   border-radius: 6px;
@@ -55,7 +57,7 @@
   font: inherit;
   letter-spacing: 0;
   text-transform: none;
-  border-bottom: 1px solid rgba(200, 56, 10, 0.35);
+  border-bottom: 1px solid rgba(255, 106, 43, 0.35);
 }
 
 /* --- Három lépés ------------------------------------------------------------------------------------------- */
@@ -110,12 +112,12 @@
 }
 
 .legend--req {
-  border: 1px solid rgba(200, 56, 10, 0.6);
-  background: rgba(200, 56, 10, 0.07);
+  border: 1px solid rgba(255, 106, 43, 0.6);
+  background: rgba(255, 106, 43, 0.105);
 }
 
 .legend--opt {
-  border: 1px dashed rgba(71, 80, 105, 0.6);
+  border: 1px dashed rgba(255, 255, 255, 0.26);
 }
 
 /* --- Kereső és szűrők (csak JS-sel) --------------------------------------------------------------------------- */
@@ -130,7 +132,7 @@ html:not(.js) .cmdtools {
   z-index: 20;
   margin: clamp(26px, 3.4vw, 40px) calc(var(--gutter) * -1) 0;
   padding: 14px var(--gutter);
-  background: rgba(246, 244, 239, 0.88);
+  background: rgba(10, 11, 15, 0.8);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
@@ -216,7 +218,7 @@ html:not(.js) .cmdtools {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--mute);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line-2);
   border-radius: 999px;
   cursor: pointer;
@@ -240,7 +242,7 @@ html:not(.js) .cmdtools {
 
 .chip.is-active {
   color: var(--amber-deep);
-  background: rgba(200, 56, 10, 0.08);
+  background: rgba(255, 106, 43, 0.12);
   border-color: var(--amber);
 }
 
@@ -286,7 +288,7 @@ html:not(.js) .cmdtools {
   padding: 7px 12px;
   font: 600 17px/1 var(--display);
   letter-spacing: 0.04em;
-  color: #3c45a5;
+  color: #b4bcff;
   background: rgba(88, 101, 242, 0.08);
   border: 1px solid rgba(88, 101, 242, 0.28);
   border-radius: 8px;
@@ -393,15 +395,15 @@ html:not(.js) .cmdtools {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--green);
-  background: rgba(24, 128, 74, 0.07);
-  border: 1px solid rgba(24, 128, 74, 0.35);
+  background: rgba(61, 220, 132, 0.091);
+  border: 1px solid rgba(61, 220, 132, 0.455);
   border-radius: 6px;
 }
 
 .cmd__badge--staff {
   color: var(--red);
-  background: rgba(200, 30, 58, 0.06);
-  border-color: rgba(200, 30, 58, 0.35);
+  background: rgba(255, 84, 104, 0.084);
+  border-color: rgba(255, 84, 104, 0.35);
 }
 
 .cmd__sum {
@@ -433,7 +435,7 @@ html:not(.js) .cmdtools {
   align-items: center;
   gap: 8px 10px;
   padding: 14px 16px;
-  background: #f8f6f1;
+  background: #0e1015;
   border: 1px solid var(--line);
   border-radius: 12px;
 }
@@ -469,12 +471,12 @@ html:not(.js) .cmdtools {
 }
 
 .arg--req {
-  background: rgba(200, 56, 10, 0.07);
-  border: 1px solid rgba(200, 56, 10, 0.6);
+  background: rgba(255, 106, 43, 0.105);
+  border: 1px solid rgba(255, 106, 43, 0.6);
 }
 
 .arg--opt {
-  border: 1px dashed rgba(71, 80, 105, 0.6);
+  border: 1px dashed rgba(255, 255, 255, 0.26);
 }
 
 /* --- Opciók --------------------------------------------------------------------------------------------------------- */
@@ -602,7 +604,7 @@ html:not(.js) .cmdtools {
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .ctable {
@@ -628,7 +630,7 @@ html:not(.js) .cmdtools {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--amber);
-  background: rgba(20, 23, 42, 0.03);
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .ctable tbody th {
@@ -667,7 +669,7 @@ html:not(.js) .cmdtools {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--amber);
-  background: rgba(20, 23, 42, 0.025);
+  background: rgba(255, 255, 255, 0.021);
   border: 1px solid var(--line);
   border-radius: 10px;
   cursor: pointer;

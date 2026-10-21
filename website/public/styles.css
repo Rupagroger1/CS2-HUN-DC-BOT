@@ -1,6 +1,6 @@
 /* Counter-Strike 2 Hungary – a weboldal stílusa.
-   Irány: világos, letisztult alap (CS2 HUN dizájnrendszer, világos téma), a T/CT kettősség tűz (narancs-vörös) és jég (kék)
-   akcentusokkal, a magyar trikolor apró részletekben. A „--amber” név történeti: ma a fő akcentust (tűz) jelenti.
+   Irány: sötét, füstös színpad (mint a főoldali hero), a T/CT kettősség tűz (narancs-vörös) és jég (kék) fényként és
+   akcentusként, a magyar trikolor apró részletekben. A „--amber” név történeti: ma a fő akcentust (tűz) jelenti.
    Minden animáció alapból fut; a html[data-motion="off"] kikapcsolja őket (lásd a fájl végét). */
 
 @font-face {
@@ -38,30 +38,36 @@
 }
 
 :root {
-  --bg: #f6f4ef;
-  --bg-2: #efebe3;
-  --panel: #ffffff;
-  --panel-2: #ffffff;
-  --line: #e3dfd5;
-  --line-2: #cfc9bc;
-  --text: #14172a;
-  --text-2: #2c3147;
-  --mute: #475069;
-  --dim: #5b6278;
+  /* Sötét alap: a hero füstös színpadának folytatása. A kártyák egy-egy fokkal világosabbak az alapnál. */
+  --bg: #0a0b0f;
+  --bg-2: #0d0f14;
+  --panel: #12141a;
+  --panel-2: #181b22;
+  /* Kártyán belüli mini-felületek (üzenet, csapatkereső-kártya, beviteli mezők). */
+  --surface: #1c1f27;
+  --line: rgba(255, 255, 255, 0.085);
+  --line-2: rgba(255, 255, 255, 0.17);
+  --text: #f3f1ec;
+  --text-2: #cdd0d8;
+  --mute: #a2a9b8;
+  --dim: #878e9f;
 
-  --amber: #c8380a;
-  --amber-2: #e0561f;
-  --amber-deep: #9e2c07;
-  --ember: #8f5200;
-  /* Kis méretű tűzszínű szövegekhez (címkék): a világos, tónusos hátereken is legalább 4,5:1 a kontraszt. */
-  --amber-ink: #b0300a;
-  --blue: #0a62c9;
-  --blue-deep: #1d4fd8;
-  --red: #c81e3a;
-  --green: #146b3c;
-  --hu-red: #cd2a3e;
+  /* Tűz: szöveghez, ikonhoz, vonalhoz (a sötét alapon is jól olvasható). */
+  --amber: #ff6a2b;
+  --amber-2: #ff8a4c;
+  --amber-deep: #e2531c;
+  /* Tűzszínű felület fehér szöveggel (jelvények, címkék): itt a mélyebb árnyalat adja a 4,5:1 kontrasztot. */
+  --amber-fill: #cc3f0e;
+  --ember: #ffb02e;
+  /* Kis méretű tűzszínű szövegekhez (címkék). */
+  --amber-ink: #ff7a3d;
+  --blue: #5b9dff;
+  --blue-deep: #2f7cf6;
+  --red: #ff5468;
+  --green: #3ddc84;
+  --hu-red: #e0394d;
   --hu-white: #ffffff;
-  --hu-green: #436f4d;
+  --hu-green: #4f8f5f;
 
   --display: "Saira Condensed", "Arial Narrow", Impact, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -70,13 +76,15 @@
   --gutter: clamp(18px, 4vw, 40px);
   --radius: 18px;
   --radius-sm: 10px;
-  --shadow: 0 1px 2px rgba(20, 23, 42, 0.05), 0 18px 40px -28px rgba(20, 23, 42, 0.28);
-  --shadow-lift: 0 2px 4px rgba(20, 23, 42, 0.05), 0 26px 50px -26px rgba(20, 23, 42, 0.38);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 22px 44px -28px rgba(0, 0, 0, 0.9);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 30px 60px -28px rgba(0, 0, 0, 0.95);
   --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
   --nav-h: 72px;
+  /* A füst állóképe: a hero tartaléka, és halványan néhány szekció hátterében is. */
+  --smoke: url("/img/hero-smoke.webp");
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 *,
@@ -203,14 +211,15 @@ button {
   padding-inline: var(--gutter);
 }
 
-/* Nagyon finom papírszemcse az egész oldalon (statikus), hogy a világos felület ne legyen „sima digitális”. */
+/* Nagyon finom szemcse az egész oldalon (statikus), hogy a sötét felület ne legyen „sima digitális”. */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 90;
   pointer-events: none;
-  opacity: 0.035;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
@@ -231,9 +240,9 @@ body::after {
 }
 
 .topbar.is-scrolled {
-  background: rgba(246, 244, 239, 0.82);
+  background: rgba(10, 11, 15, 0.74);
   border-bottom-color: var(--line);
-  box-shadow: 0 10px 30px -24px rgba(20, 23, 42, 0.45);
+  box-shadow: 0 10px 30px -22px rgba(0, 0, 0, 0.85);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   backdrop-filter: blur(14px) saturate(160%);
 }
@@ -257,7 +266,7 @@ body::after {
   height: 3px;
   transform: scaleX(var(--p, 0));
   transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--hu-red) 0 33.4%, #d9d3c6 33.4% 66.7%, var(--hu-green) 66.7% 100%);
+  background: linear-gradient(90deg, var(--hu-red) 0 33.4%, #f3f1ec 33.4% 66.7%, var(--hu-green) 66.7% 100%);
 }
 
 .brand {
@@ -271,7 +280,7 @@ body::after {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(20, 23, 42, 0.08), 0 4px 10px -4px rgba(20, 23, 42, 0.4);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1), 0 4px 12px -4px rgba(0, 0, 0, 0.7);
   transition: transform 0.5s var(--ease);
 }
 
@@ -452,13 +461,13 @@ body::after {
 
 .btn--ghost {
   color: var(--text);
-  background: #fff;
-  box-shadow: inset 0 0 0 1.5px var(--line-2), 0 8px 20px -16px rgba(20, 23, 42, 0.5);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
 }
 
 .btn--ghost:hover {
-  color: var(--blue);
-  box-shadow: inset 0 0 0 2px var(--blue), 0 14px 28px -18px rgba(10, 98, 201, 0.6);
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75), 0 14px 30px -18px rgba(0, 0, 0, 0.9);
   transform: translateY(-2px);
 }
 
@@ -470,15 +479,15 @@ body::after {
   transform: translateX(4px);
 }
 
-/* Sötét gomb a felső sávban: nem versenyez a hero fő gombjával. */
+/* Visszafogott, áttetsző gomb (felső sáv): nem versenyez a fő, tűzszínű gombbal. */
 .btn--dark {
   color: #fff;
-  background: var(--text);
-  box-shadow: 0 10px 22px -14px rgba(20, 23, 42, 0.8);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 .btn--dark:hover {
-  background: #232842;
+  background: rgba(255, 255, 255, 0.16);
   transform: translateY(-2px);
 }
 
@@ -488,7 +497,6 @@ body::after {
    fölött kissé megritkul, hogy olvasható maradjon, és egy „játékos” átsétál rajta. Az egér eloszlatja a füstöt,
    kattintásra (érintésre) HE-gránát tép bele lyukat, ami aztán visszatelik. Bal lent meleg (T, tűz), jobb fent hideg
    (CT, jég) fény világítja meg. Mozgás nélkül, WebGL nélkül és JS nélkül egy állókép (img/hero-smoke.webp) a háttér.
-   A felső sáv a hero fölött sötét változatban áll (.topbar.is-over-hero).
    --------------------------------------------------------------------------------------------------- */
 
 .hero {
@@ -507,13 +515,14 @@ body::after {
   grid-template-rows: auto 1fr auto;
   color: var(--hero-text);
   background:
+    linear-gradient(180deg, transparent 72%, var(--bg)),
     radial-gradient(60% 50% at 8% 100%, rgba(226, 83, 28, 0.32), transparent 70%),
     radial-gradient(55% 50% at 96% 0%, rgba(47, 124, 246, 0.26), transparent 70%),
     radial-gradient(70% 60% at 50% 50%, #12141a, var(--hero-bg) 80%);
   color-scheme: dark;
 }
 
-/* Finom szemcse a sötét felületen (a body::after papírszemcséje világos alapra készült). */
+/* A hero sötét színpadán kicsit erősebb szemcse. */
 .hero::after {
   content: "";
   position: absolute;
@@ -538,7 +547,9 @@ body::after {
 html:not(.js) .hero::before {
   background:
     radial-gradient(46% 40% at 50% 46%, rgba(8, 9, 12, 0.5), transparent 75%),
-    url("/img/hero-smoke.webp") center / cover no-repeat;
+    var(--smoke) center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
 }
 
 .hero__smoke {
@@ -548,6 +559,9 @@ html:not(.js) .hero::before {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  /* Az alján a füst lágyan beleolvad az oldalba (nincs éles széle). */
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
 }
 
 .hero.is-still .hero__smoke {
@@ -692,7 +706,7 @@ html.js:not(.has-live) .hero__live {
   position: relative;
   z-index: 3;
   padding: 70px var(--gutter) clamp(26px, 4vh, 40px);
-  background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.78) 55%);
+  background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.78) 55%, var(--bg));
   will-change: opacity;
 }
 
@@ -730,18 +744,6 @@ html.js:not(.has-live) .hero__live {
   height: 58px;
   padding: 0 26px;
   font-size: 21px;
-}
-
-/* A sötét háttéren a másodlagos gomb áttetsző, vékony kerettel. */
-.hero .btn--ghost {
-  color: var(--hero-text);
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
-}
-
-.hero .btn--ghost:hover {
-  color: #fff;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75);
 }
 
 .hero__hint {
@@ -831,44 +833,6 @@ html.js:not(.has-live) .hero__live {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--hero-dim);
-}
-
-/* --- A felső sáv a sötét hero fölött -------------------------------------------------------------------- */
-
-.topbar.is-over-hero {
-  color: var(--hero-text, #f6f4ef);
-}
-
-.topbar.is-over-hero .brand__name {
-  color: #f6f4ef;
-}
-
-.topbar.is-over-hero .brand__name b {
-  color: #ff6a2b;
-}
-
-.topbar.is-over-hero .nav a {
-  color: rgba(246, 244, 239, 0.72);
-}
-
-.topbar.is-over-hero .nav a:hover,
-.topbar.is-over-hero .nav a.is-current {
-  color: #fff;
-}
-
-.topbar.is-over-hero .btn--dark {
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-}
-
-.topbar.is-over-hero .btn--dark:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.topbar.is-over-hero.is-scrolled {
-  background: rgba(8, 9, 12, 0.7);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 30px -24px rgba(0, 0, 0, 0.8);
 }
 
 /* ---------------------------------------------------------------------------------------------------

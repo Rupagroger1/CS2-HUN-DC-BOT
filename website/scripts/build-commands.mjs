@@ -257,8 +257,8 @@ const html = `<!doctype html>
   <title>${esc(TITLE)} | CS2 Hungary</title>
   <meta name="description" content="${esc(DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#f6f4ef">
-  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#0a0b0f">
+  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="hu" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="x-default" href="${ORIGIN}${PAGE_PATH}">

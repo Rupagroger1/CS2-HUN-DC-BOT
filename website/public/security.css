@@ -37,7 +37,7 @@
   align-content: start;
   gap: 6px;
   padding: 22px 22px 24px;
-  background: linear-gradient(180deg, rgba(200, 56, 10, 0.04), transparent 70%), var(--panel);
+  background: linear-gradient(180deg, rgba(255, 106, 43, 0.06), transparent 70%), var(--panel);
 }
 
 .sec-pillar__icon {
@@ -47,8 +47,8 @@
   height: 38px;
   margin-bottom: 8px;
   color: var(--amber);
-  background: rgba(200, 56, 10, 0.07);
-  border: 1px solid rgba(200, 56, 10, 0.22);
+  background: rgba(255, 106, 43, 0.105);
+  border: 1px solid rgba(255, 106, 43, 0.33);
   border-radius: 10px;
 }
 
@@ -88,8 +88,8 @@
   height: 44px;
   margin-bottom: 4px;
   color: var(--amber);
-  background: rgba(200, 56, 10, 0.07);
-  border: 1px solid rgba(200, 56, 10, 0.22);
+  background: rgba(255, 106, 43, 0.105);
+  border: 1px solid rgba(255, 106, 43, 0.33);
   border-radius: 10px;
 }
 
@@ -155,7 +155,7 @@
   margin-bottom: 8px;
   font: 900 56px/1 var(--display);
   color: transparent;
-  -webkit-text-stroke: 1.5px rgba(200, 56, 10, 0.7);
+  -webkit-text-stroke: 1.5px rgba(255, 106, 43, 0.7);
 }
 
 .sec-flow h3 {
@@ -204,7 +204,7 @@
   line-height: 1.6;
   border-left: 3px solid var(--amber);
   border-radius: 0 10px 10px 0;
-  background: rgba(200, 56, 10, 0.05);
+  background: rgba(255, 106, 43, 0.075);
 }
 
 .sec-note--final {

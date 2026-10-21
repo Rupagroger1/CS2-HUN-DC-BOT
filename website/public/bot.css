@@ -58,7 +58,7 @@
 .cmds li {
   font: 600 17px/1 var(--display);
   letter-spacing: 0.04em;
-  color: #3c45a5;
+  color: #b4bcff;
   background: rgba(88, 101, 242, 0.08);
   border: 1px solid rgba(88, 101, 242, 0.28);
   border-radius: 8px;
@@ -74,7 +74,7 @@
 
 /* --- Csevegőablak ---------------------------------------------------------------------------------------- */
 
-/* A csevegőablak egy sötét (Discord-szerű) képernyő a világos oldalon: saját színeivel. */
+/* A csevegőablak egy Discord-szerű képernyő a sötét oldalon, saját színeivel. */
 .chat {
   --panel: #313338;
   --panel-2: #2b2d31;
@@ -87,7 +87,7 @@
   --amber-deep: #d9821a;
   --green: #3ba55d;
   color: var(--text);
-  box-shadow: 0 30px 60px -34px rgba(20, 23, 42, 0.7);
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.9);
   display: grid;
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
