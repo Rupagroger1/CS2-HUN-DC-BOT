@@ -1,6 +1,10 @@
+// /láda-nyitás: egy láda kinyitása kreditért. A pénz és a tárgy a nyitás elején, egy tranzakcióban mozdul
+// (economy.openCrate); utána jön a kép: pörgő szalag, lassuló szalag, végül a nyeremény középen.
+// A végeredmény alatt két gomb: azonnali eladás vagy megtartás (a tárgy alapból a raktárban marad).
 const {
   SlashCommandBuilder,
   EmbedBuilder,
+  AttachmentBuilder,
   MessageFlags,
   ActionRowBuilder,
   ButtonBuilder,
@@ -8,149 +12,81 @@ const {
 } = require('discord.js');
 const { openCrate, sellItem } = require('../services/economy');
 const { withTimeout } = require('../services/asyncUtils');
+const { formatNumber } = require('../services/leaderboardCard');
+const { renderCrateCard, loadCardImages, isSpecialItem } = require('../services/crateCard');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function readIntEnv(name, fallback, min, max) {
+  const raw = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(raw) ? Math.max(min, Math.min(max, raw)) : fallback;
+}
+
 const KNIFE_CHANCE_MULTIPLIER = Number.parseFloat(process.env.KNIFE_CHANCE_MULTIPLIER ?? '1');
-const EDIT_RETRY_DELAY_MS = 250;
-const EDIT_MAX_RETRY = 3;
-const LOOTBOX_ANIMATION_STEPS = (() => {
-  const raw = Number.parseInt(process.env.LOOTBOX_ANIMATION_STEPS ?? '4', 10);
-  return Number.isFinite(raw) ? Math.max(2, Math.min(10, raw)) : 4;
-})();
-const LOOTBOX_ANIMATION_BASE_DELAY_MS = (() => {
-  const raw = Number.parseInt(process.env.LOOTBOX_ANIMATION_BASE_DELAY_MS ?? '60', 10);
-  return Number.isFinite(raw) ? Math.max(20, Math.min(300, raw)) : 60;
-})();
-const LOOTBOX_ANIMATION_EXTRA_DELAY_MS = (() => {
-  const raw = Number.parseInt(process.env.LOOTBOX_ANIMATION_EXTRA_DELAY_MS ?? '90', 10);
-  return Number.isFinite(raw) ? Math.max(0, Math.min(400, raw)) : 90;
-})();
-const LOOTBOX_OPERATION_TIMEOUT_MS = (() => {
-  const raw = Number.parseInt(process.env.LOOTBOX_OPERATION_TIMEOUT_MS ?? '15000', 10);
-  return Number.isFinite(raw) ? Math.max(5000, raw) : 15000;
-})();
-const LOOTBOX_REPLY_TIMEOUT_MS = (() => {
-  const raw = Number.parseInt(process.env.LOOTBOX_REPLY_TIMEOUT_MS ?? '8000', 10);
-  return Number.isFinite(raw) ? Math.max(3000, raw) : 8000;
-})();
-const LOOTBOX_MAX_CONCURRENT_ANIMATIONS = (() => {
-  const raw = Number.parseInt(process.env.LOOTBOX_MAX_CONCURRENT_ANIMATIONS ?? '2', 10);
-  return Number.isFinite(raw) ? Math.max(0, Math.min(5, raw)) : 2;
-})();
+const LOOTBOX_OPERATION_TIMEOUT_MS = readIntEnv('LOOTBOX_OPERATION_TIMEOUT_MS', 15000, 5000, 120000);
+const LOOTBOX_REPLY_TIMEOUT_MS = readIntEnv('LOOTBOX_REPLY_TIMEOUT_MS', 8000, 3000, 60000);
+const LOOTBOX_MAX_CONCURRENT_ANIMATIONS = readIntEnv('LOOTBOX_MAX_CONCURRENT_ANIMATIONS', 4, 0, 10);
+// Két mozgó képkocka (pörgés, lassulás) ennyi idő alatt követi egymást, mint a /nyerőgép hengerei.
+const FRAME_MS = 900;
+const IMAGE_LOAD_TIMEOUT_MS = 3000;
+const RENDER_TIMEOUT_MS = 10000;
+const FINAL_VERIFY_DELAY_MS = 4000;
+const DECISION_WINDOW_MS = 60_000;
+// A szalag 13 tárgy; a nyeremény a 10. helyen áll, így pörgés közben még a jelzőtől jobbra van.
+const STRIP_LENGTH = 13;
+const WINNER_INDEX = 9;
+
 let activeLootboxAnimations = 0;
 
-const rarityColors = {
-  blue: '#4b69ff',
-  purple: '#8847ff',
-  pink: '#d32ce6',
-  red: '#eb4b4b',
-  gold: '#d6b400',
-};
+// --- Esélyek és szalag (ugyanazzal a súlyozással, ahogy az economy.openCrate sorsol) ---
 
-function formatNumber(value) {
-  return Number(value ?? 0).toLocaleString('hu-HU');
+function knifeBoost() {
+  return Number.isFinite(KNIFE_CHANCE_MULTIPLIER) && KNIFE_CHANCE_MULTIPLIER > 0 ? KNIFE_CHANCE_MULTIPLIER : 1;
 }
 
-function isKnifeLike(item) {
-  const name = String(item?.name ?? '').toLowerCase();
-  const color = String(item?.color ?? '').toLowerCase();
-  return color === 'gold'
-    || name.includes('knife')
-    || name.includes('glove')
-    || name.startsWith('*')
-    || name.startsWith('★');
+function lootWeight(item) {
+  const base = Number(item?.chance) || 0;
+  return isSpecialItem(item) ? base * knifeBoost() : base;
 }
 
-function colorFromTag(tag) {
-  if (!tag) return null;
-  const normalized = String(tag).toLowerCase();
-  return rarityColors[normalized] ?? null;
-}
-
-function fallbackColorByValue(item) {
-  const max = Number(item?.sellMax) || Number(item?.sellMin) || 0;
-  if (max >= 50_000) return rarityColors.gold;
-  if (max >= 8_000) return rarityColors.red;
-  if (max >= 4_000) return rarityColors.pink;
-  if (max >= 1_500) return rarityColors.purple;
-  return rarityColors.blue;
-}
-
-function pickWeightedLoot(loot) {
-  const normalized = Array.isArray(loot) ? loot : [];
-  if (normalized.length === 0) {
-    return null;
+function pickWeighted(loot) {
+  const items = Array.isArray(loot) ? loot : [];
+  const total = items.reduce((sum, item) => sum + lootWeight(item), 0);
+  if (!(total > 0)) return items[0] ?? null;
+  let roll = Math.random() * total;
+  for (const item of items) {
+    roll -= lootWeight(item);
+    if (roll <= 0) return item;
   }
+  return items[items.length - 1];
+}
 
-  const boost = Number.isFinite(KNIFE_CHANCE_MULTIPLIER) && KNIFE_CHANCE_MULTIPLIER > 0
-    ? KNIFE_CHANCE_MULTIPLIER
-    : 1;
+// A nyert tárgy esélye a ládán belül, olvasható formában: „5,8% esély”, „0,58% esély”.
+function chanceText(crate, itemName) {
+  const loot = Array.isArray(crate?.loot) ? crate.loot : [];
+  const total = loot.reduce((sum, item) => sum + lootWeight(item), 0);
+  const entry = loot.find((item) => item.name === itemName);
+  if (!entry || !(total > 0)) return null;
+  const percent = (lootWeight(entry) / total) * 100;
+  const digits = percent >= 10 ? 0 : percent >= 1 ? 1 : 2;
+  return `${new Intl.NumberFormat('hu-HU', { maximumFractionDigits: digits }).format(percent)}% esély`;
+}
 
-  const weighted = normalized.map((item) => {
-    const baseChance = Number(item?.chance) || 0;
-    const weight = isKnifeLike(item) ? baseChance * boost : baseChance;
-    return { item, weight };
-  });
-
-  const totalChance = weighted.reduce((sum, entry) => sum + entry.weight, 0);
-  if (totalChance <= 0) {
-    return null;
-  }
-
-  const roll = Math.random() * totalChance;
-  let acc = 0;
-  let picked = weighted[weighted.length - 1]?.item ?? normalized[normalized.length - 1];
-  for (const entry of weighted) {
-    acc += entry.weight;
-    if (roll <= acc) {
-      picked = entry.item;
-      break;
-    }
-  }
-
-  const explicitColor = colorFromTag(picked.color);
-  const finalColor = explicitColor ?? fallbackColorByValue(picked);
-
-  return {
-    name: picked.name ?? 'Ismeretlen',
-    rarity: picked.rarity ?? 'unknown',
-    color: finalColor,
-    colorTag: picked.color ?? null,
+function buildStrip(crate, wonItem) {
+  const strip = Array.from({ length: STRIP_LENGTH }, () => pickWeighted(crate.loot)).filter(Boolean);
+  while (strip.length < STRIP_LENGTH) strip.push(wonItem);
+  strip[WINNER_INDEX] = {
+    name: wonItem.name,
+    color: wonItem.color ?? crate.loot.find((item) => item.name === wonItem.name)?.color ?? null,
   };
+  return strip.map((item) => ({ name: item.name, color: item.color ?? null }));
 }
 
-function formatProgressFrame(currentItem, stepIndex, totalSteps, crateName) {
-  const progress = Math.min(1, (stepIndex + 1) / totalSteps);
-  const filled = Math.max(1, Math.round(progress * 14));
-  const bar = '▰'.repeat(filled) + '▱'.repeat(Math.max(0, 14 - filled));
-
-  return new EmbedBuilder()
-    .setTitle(`Láda nyitása: ${crateName}`)
-    .setDescription([
-      '🎰 Forgatás...',
-      bar,
-      `• ${currentItem.name}`,
-    ].join('\n'))
-    .setColor(currentItem.color ?? '#9ea7b8');
+function credits(value) {
+  return `${formatNumber(Number(value) || 0)} kredit`;
 }
 
-async function editWithBackoff(message, payload) {
-  let attempt = 0;
-  while (attempt < EDIT_MAX_RETRY) {
-    try {
-      await message.edit(payload);
-      return;
-    } catch (error) {
-      const status = Number(error?.status ?? error?.httpStatus ?? 0);
-      if (status === 429) {
-        await sleep(EDIT_RETRY_DELAY_MS * (attempt + 1));
-        attempt += 1;
-        continue;
-      }
-      throw error;
-    }
-  }
-}
+// --- Válaszok ---
 
 function buildErrorEmbed(message) {
   return new EmbedBuilder()
@@ -159,13 +95,18 @@ function buildErrorEmbed(message) {
     .setColor('#ff4b4b');
 }
 
-function formatLootboxErrorMessage(error) {
+function formatLootboxErrorMessage(error, crate) {
   if (error?.code === 'ASYNC_OPERATION_TIMEOUT') {
     return 'A ládanyitás túl sokáig tartott, ezért leállítottam. Próbáld meg újra kicsit később.';
   }
 
   const code = String(error?.code ?? '');
   const message = String(error?.message ?? '');
+  if (/nincs elég/i.test(message)) {
+    return crate
+      ? `Nincs elég kredited ehhez a ládához. A(z) ${crate.name} ára ${credits(crate.price)}.`
+      : 'Nincs elég kredited a ládanyitáshoz.';
+  }
   if (
     code.startsWith('MYSQL_')
     || code === 'ETIMEDOUT'
@@ -176,6 +117,74 @@ function formatLootboxErrorMessage(error) {
   }
 
   return 'Hiba történt a ládanyitás közben. Próbáld meg újra később.';
+}
+
+function decisionRow(itemId, userId, sellValue) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`loot:sell:${itemId}:${userId}`)
+      .setLabel(`Eladás · ${credits(sellValue)}`)
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId(`loot:keep:${itemId}:${userId}`)
+      .setLabel('Megtartom')
+      .setStyle(ButtonStyle.Secondary),
+  );
+}
+
+// A döntés után egyetlen, letiltott gomb mutatja, mi lett a tárggyal.
+function outcomeRow(itemId, label, style) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`loot:done:${itemId}`)
+      .setLabel(label)
+      .setStyle(style)
+      .setDisabled(true),
+  );
+}
+
+// Ha a kép nem készül el: ugyanaz az eredmény szövegként.
+function buildResultEmbed(crate, openResult) {
+  return new EmbedBuilder()
+    .setTitle(String(openResult.item.name).replace(/^\*\s*/, '★ '))
+    .setDescription([
+      `Láda: **${crate.name}** (−${credits(crate.price)})`,
+      `Eladási érték: **${formatNumber(openResult.item.sellValue)}** kredit`,
+      `Új egyenleg: **${formatNumber(openResult.balance)}** kredit`,
+    ].join('\n'))
+    .setColor('#5865f2');
+}
+
+function altText(crate, openResult, phase) {
+  if (phase !== 'final') return `${crate.name}: nyitás folyamatban.`;
+  const name = String(openResult.item.name).replace(/^\*\s*/, '★ ');
+  return `${crate.name}: ${name}. Eladási érték: ${credits(openResult.item.sellValue)}. Új egyenleg: ${credits(openResult.balance)}.`;
+}
+
+// Egy képkocka csomagja. Szerkesztésnél a régi képet le kell cserélni (`attachments: []`); a discord.js ezt a
+// tömböt módosítja, ezért minden hívás friss csomagot kap.
+async function buildFrame(base, crate, openResult, phase, components) {
+  const name = `lada-${openResult.itemId ?? 'nyitas'}-${phase}.png`;
+  try {
+    const image = await withTimeout(() => renderCrateCard({ ...base, phase }), RENDER_TIMEOUT_MS, 'Ládakártya render');
+    return {
+      name,
+      payload: () => ({
+        files: [new AttachmentBuilder(image, { name, description: altText(crate, openResult, phase) })],
+        attachments: [],
+        embeds: [],
+        components,
+        allowedMentions: { parse: [] },
+      }),
+    };
+  } catch (error) {
+    if (phase !== 'final') return null;
+    console.error(`Ládanyitás: a kártya nem rajzolható, szöveges tartalékra váltok: ${error.message}`);
+    return {
+      name: null,
+      payload: () => ({ files: [], attachments: [], embeds: [buildResultEmbed(crate, openResult)], components, allowedMentions: { parse: [] } }),
+    };
+  }
 }
 
 async function fetchReplySafely(interaction) {
@@ -202,24 +211,31 @@ async function updateReplyTarget(interaction, message, payload, label = 'Lootbox
   }
 
   if (message?.edit) {
-    return withTimeout(
-      () => editWithBackoff(message, payload),
-      LOOTBOX_REPLY_TIMEOUT_MS,
-      `${label} fallback`,
-    );
+    return withTimeout(() => message.edit(payload), LOOTBOX_REPLY_TIMEOUT_MS, `${label} fallback`);
   }
 
   return null;
 }
 
+// Ha pár másodperc múlva nem a végeredmény látszik (egy késve érkező mozgó képkocka felülírta), újra kiírjuk.
+function verifyFinalLater(interaction, built, isDecided) {
+  if (!built.name) return;
+  const timer = setTimeout(async () => {
+    if (isDecided()) return;
+    const current = await fetchReplySafely(interaction);
+    if (!current || current.attachments?.first?.()?.name === built.name) return;
+    console.warn(`Ládanyitás: a végeredmény helyett másik kép látszik (${current.id}), újra kiírom.`);
+    await interaction.editReply(built.payload()).catch((error) => {
+      console.error(`Ládanyitás: a végeredmény újbóli kiírása nem sikerült (${current.id}): ${error.message}`);
+    });
+  }, FINAL_VERIFY_DELAY_MS);
+  timer.unref?.();
+}
+
 function tryAcquireAnimationSlot() {
-  if (LOOTBOX_MAX_CONCURRENT_ANIMATIONS <= 0) {
-    return false;
-  }
   if (activeLootboxAnimations >= LOOTBOX_MAX_CONCURRENT_ANIMATIONS) {
     return false;
   }
-
   activeLootboxAnimations += 1;
   return true;
 }
@@ -240,7 +256,9 @@ module.exports = {
       .setRequired(false)
       .setAutocomplete(true)),
   rateLimitMs: 4500,
-  timeoutMs: 20000,
+  timeoutMs: 30000,
+  // A pörgő animáció miatt a parancs pár másodpercig fut: ez nem lassúság.
+  resolveSlowWarnMs: () => 15000,
   preventConcurrentUsage: true,
   concurrentScope: 'user',
   busyMessage: 'Már folyamatban van egy ládanyitásod. Várd meg, amíg befejeződik.',
@@ -320,95 +338,70 @@ module.exports = {
       await updateReplyTarget(
         interaction,
         message,
-        { embeds: [buildErrorEmbed(formatLootboxErrorMessage(error))], components: [] },
+        { embeds: [buildErrorEmbed(formatLootboxErrorMessage(error, crate))], components: [] },
         'Lootbox open error',
       );
       return;
     }
 
-    const shouldAnimate = tryAcquireAnimationSlot();
-    if (shouldAnimate) {
+    // A kép adatai. A képek a Steam képtárából jönnek; ami nem érkezik meg időben, annak a helyén a fegyver neve áll.
+    const strip = buildStrip(crate, openResult.item);
+    const images = await withTimeout(
+      () => loadCardImages(crate.name, strip.map((item) => item.name)),
+      IMAGE_LOAD_TIMEOUT_MS,
+      'Ládakártya képek',
+    ).catch(() => ({ crateImage: null, itemImages: new Map() }));
+    const base = {
+      crateName: crate.name,
+      priceText: credits(crate.price),
+      crateImage: images.crateImage,
+      strip: strip.map((item) => ({ ...item, image: images.itemImages.get(item.name) ?? null })),
+      winnerIndex: WINNER_INDEX,
+      result: {
+        name: openResult.item.name,
+        color: openResult.item.color ?? strip[WINNER_INDEX].color,
+        chanceText: chanceText(crate, openResult.item.name),
+        sellValueText: credits(openResult.item.sellValue),
+        balanceText: credits(openResult.balance),
+      },
+    };
+
+    if (tryAcquireAnimationSlot()) {
       try {
-        message = await updateReplyTarget(
-          interaction,
-          message,
-          {
-            embeds: [
-              new EmbedBuilder()
-                .setTitle(`Láda nyitása: ${crate.name}`)
-                .setDescription(`Ár: **${formatNumber(crate.price)}** kredit\n🎰 Forgatás kezdődik...`)
-                .setColor('#9ea7b8'),
-            ],
-            components: [],
-          },
-          'Lootbox animation start',
-        );
-
-        const steps = LOOTBOX_ANIMATION_STEPS;
-        for (let i = 0; i < steps; i += 1) {
-          const sample = pickWeightedLoot(crate.loot) ?? { name: 'Forog...', color: '#9ea7b8' };
-          const frame = formatProgressFrame(sample, i, steps, crate.name);
-          message = await updateReplyTarget(
-            interaction,
-            message,
-            { embeds: [frame], components: [] },
-            `Lootbox animation step ${i + 1}`,
-          );
-
-          const t = steps === 1 ? 1 : i / (steps - 1);
-          const delay = LOOTBOX_ANIMATION_BASE_DELAY_MS + Math.pow(t, 1.5) * LOOTBOX_ANIMATION_EXTRA_DELAY_MS;
-          await sleep(delay);
+        for (const phase of ['spin', 'slow']) {
+          // A képkocka a várakozás alatt készül el.
+          // eslint-disable-next-line no-await-in-loop
+          const [frame] = await Promise.all([
+            buildFrame(base, crate, openResult, phase, []),
+            phase === 'spin' ? Promise.resolve() : sleep(FRAME_MS),
+          ]);
+          if (frame) {
+            // eslint-disable-next-line no-await-in-loop
+            message = await updateReplyTarget(interaction, message, frame.payload(), `Lootbox ${phase}`)
+              .catch(() => message) ?? message;
+          }
         }
+        await sleep(FRAME_MS);
       } finally {
         releaseAnimationSlot();
       }
     }
 
-    const displayColor = colorFromTag(openResult.item?.color)
-      ?? fallbackColorByValue(openResult.item)
-      ?? '#9ea7b8';
-
-    const finalEmbed = new EmbedBuilder()
-      .setTitle('🎉 Megkaptad!')
-      .setDescription([
-        `Láda: **${crate.name}** (-${formatNumber(crate.price)} kredit)`,
-        `Nyeremény: **${openResult.item.name}**`,
-        `Eladási érték: **${formatNumber(openResult.item.sellValue)}** kredit`,
-        `Item ID: ${openResult.itemId ?? 'ismeretlen'}`,
-        `Új egyenleg: **${formatNumber(openResult.balance)}** kredit`,
-      ].join('\n'))
-      .setColor(displayColor);
-
-    const components = [];
-    if (openResult.itemId) {
-      components.push(
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId(`loot:sell:${openResult.itemId}:${interaction.user.id}`)
-            .setLabel('ELADÁS')
-            .setStyle(ButtonStyle.Danger),
-          new ButtonBuilder()
-            .setCustomId(`loot:keep:${openResult.itemId}:${interaction.user.id}`)
-            .setLabel('Raktárban hagyom')
-            .setStyle(ButtonStyle.Secondary),
-        ),
-      );
-    }
-
-    message = await updateReplyTarget(
-      interaction,
-      message,
-      { embeds: [finalEmbed], components },
-      'Lootbox final reply',
-    );
+    const hasItem = Boolean(openResult.itemId);
+    const components = hasItem ? [decisionRow(openResult.itemId, interaction.user.id, openResult.item.sellValue)] : [];
+    const final = await buildFrame(base, crate, openResult, 'final', components);
+    message = await updateReplyTarget(interaction, message, final.payload(), 'Lootbox final reply');
     message = message ?? await fetchReplySafely(interaction);
 
-    if (!openResult.itemId || components.length === 0 || !message) {
+    let decided = false;
+    verifyFinalLater(interaction, final, () => decided);
+
+    if (!hasItem || !message?.createMessageComponentCollector) {
       return;
     }
 
     const filter = (i) => i.message.id === message.id;
-    const collector = message.createMessageComponentCollector({ time: 60_000, filter });
+    const collector = message.createMessageComponentCollector({ time: DECISION_WINDOW_MS, filter });
 
     collector.on('collect', async (btn) => {
       if (btn.user.id !== interaction.user.id) {
@@ -417,8 +410,9 @@ module.exports = {
       }
 
       if (btn.customId.startsWith('loot:keep')) {
-        await btn.update({ content: 'A tárgyat megtartottad, bekerült a raktáradba.', components: [], embeds: [finalEmbed] }).catch(() => {});
+        decided = true;
         collector.stop('kept');
+        await btn.update({ components: [outcomeRow(openResult.itemId, 'A raktárba került', ButtonStyle.Secondary)] }).catch(() => {});
         return;
       }
 
@@ -437,18 +431,11 @@ module.exports = {
             userId: interaction.user.id,
             itemId,
           });
-
-          const soldEmbed = new EmbedBuilder()
-            .setTitle('💰 Eladva')
-            .setColor(0x22c55e)
-            .setDescription([
-              `ID: **${itemId}**`,
-              `Bevétel: **${formatNumber(result.sellValue)}** kredit`,
-              `Új egyenleg: **${formatNumber(result.balance)}** kredit`,
-            ].join('\n'));
-
-          await btn.update({ embeds: [soldEmbed], components: [] }).catch(() => {});
-        } catch (error) {
+          decided = true;
+          await btn.update({
+            components: [outcomeRow(itemId, `Eladva · +${credits(result.sellValue)} · egyenleg: ${credits(result.balance)}`, ButtonStyle.Success)],
+          }).catch(() => {});
+        } catch {
           await btn.reply({
             content: 'Hiba történt az eladás közben. Próbáld meg újra kicsit később.',
             flags: MessageFlags.Ephemeral,
@@ -459,9 +446,11 @@ module.exports = {
       }
     });
 
-    collector.on('end', async (_c, reason) => {
+    collector.on('end', async (_collected, reason) => {
       if (reason === 'sold' || reason === 'kept') return;
-      await message.edit({ components: [] }).catch(() => {});
+      decided = true;
+      // A tárgy döntés nélkül is a raktárban marad: ezt mutatja a letiltott gomb.
+      await message.edit({ components: [outcomeRow(openResult.itemId, 'A raktárba került', ButtonStyle.Secondary)] }).catch(() => {});
     });
   },
 
@@ -490,7 +479,7 @@ module.exports = {
       .filter((c) => c.id.toLowerCase().includes(search) || c.name.toLowerCase().includes(search))
       .slice(0, 25)
       .map((crate) => ({
-        name: crate.name,
+        name: `${crate.name} · ${credits(crate.price)}`,
         value: crate.id,
       }));
     await interaction.respond(choices);
