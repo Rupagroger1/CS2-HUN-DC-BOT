@@ -153,8 +153,12 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   hero (`.hero`, `--hero-*`), a bot csevegőablaka (`.chat`, Discord-szerű) és a Módok bal oldali játék-képernyője
   (`.mode-panel__art`). Minden oldalon `color-scheme: dark` és `theme-color: #0a0b0f`.
 - **Mozgás**: az animációk alapból futnak mindenkinél. A láblécben lévő gomb az összes animációt kikapcsolja
-  (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál (`data-calm="on"`) a hero füstje helyett
-  állókép látszik, és a finálé konfettije kimarad.
+  (`sessionStorage`, csak az adott munkamenetre). A `prefers-reduced-motion` beállításnál (`data-calm="on"`) a hero füstje
+  nyugodt módban fut (lassabban gomolyog, nincs gránátpukkanás és átsétálás), és a finálé konfettije kimarad. Ez a beállítás
+  Windowsban a kikapcsolt *Animációs effektusok* (a „legjobb teljesítmény” mód is kikapcsolja), ezért sok játékosnál ez az alap;
+  korábban ilyenkor állókép volt, ami hibának tűnt. Állókép csak a lábléc gombjával kikapcsolt mozgásnál, WebGL nélkül vagy
+  elveszett WebGL-környezetnél van (ez utóbbiból a böngésző helyreállítása után visszajön). **Hibakeresés:** a `cs2hun.hu/?debug`
+  címen a hero bal alsó sarkában kiírja, élő-e a füst, és ha nem, miért.
 - **A hero** (füst): sötét színpad, a cím („Itt mindig megvan az ötödik.”) a CS2 füstjében áll. Betöltéskor a cím sorai maszk mögül
   csúsznak fel (CSS), egy füstgránát pukkan, a füst a cím fölött kissé megritkul (olvasható maradjon), és egy „játékos” átsétál
   rajta. Az egér eloszlatja a füstöt, kattintásra (telefonon érintésre) HE-gránát tép bele lyukat; a lyukak pár másodperc alatt

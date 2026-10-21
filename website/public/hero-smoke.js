@@ -4,8 +4,11 @@
 // (CT, jég) fény világítja meg.
 //
 // Csak akkor rajzol, ha a hero látszik és a lap előtérben van. Ha a gép lassan rajzol, kisebb felbontásra vált.
-// A lábléc gombjával kikapcsolt mozgásnál, „csökkentett mozgás” rendszerbeállításnál, WebGL nélkül vagy elveszett
-// WebGL-környezetnél a hero egy állóképet mutat (.is-still → img/hero-smoke.webp). ?debug: window.__smoke.
+// „Csökkentett mozgás” rendszerbeállításnál (Windowsban a kikapcsolt „Animációs effektusok”, amit a „legjobb teljesítmény”
+// beállítás is észrevétlenül kikapcsol, így sok játékosnál ez az alap) a füst nem áll meg, csak nyugodtabb: lassabban
+// gomolyog, nincs gránátpukkanás és átsétálás. A lábléc gombjával kikapcsolt mozgásnál vagy WebGL nélkül a hero egy
+// állóképet mutat (.is-still → img/hero-smoke.webp); ha a WebGL menet közben elveszik, a böngésző helyreállítása után a füst
+// visszajön. ?debug: a hero sarkában kiírja, élő-e a füst, és ha nem, miért (window.__smoke is).
 (() => {
   'use strict';
 
@@ -15,23 +18,50 @@
   const title = hero?.querySelector('[data-smoke-title]');
   if (!hero || !canvas || !title) return;
 
-  const still = () => {
+  const calm = root.dataset.calm === 'on';
+  const debug = new URLSearchParams(location.search).has('debug');
+  const STATES = {
+    live: 'Füst: élő',
+    calm: 'Füst: élő, nyugodt mód (a gépen ki vannak kapcsolva az animációs effektusok)',
+    off: 'Füst: állókép – a lábléc gombjával ki vannak kapcsolva az animációk',
+    nogl: 'Füst: állókép – a böngésző nem ad WebGL-t (pl. ki van kapcsolva a grafikus gyorsítás)',
+    shader: 'Füst: állókép – a videokártya nem tudta lefordítani a füstöt',
+    lost: 'Füst: állókép – elveszett a WebGL, a böngésző helyreállítására vár',
+  };
+  let badge = null;
+  // Az állapot a hero data-smoke-state jellemzőjébe kerül; ?debug módban a sarokban ki is írjuk.
+  const report = (state) => {
+    hero.dataset.smokeState = state;
+    if (!debug) return;
+    if (!badge) {
+      badge = document.createElement('p');
+      badge.className = 'hero__debug';
+      hero.append(badge);
+    }
+    badge.textContent = STATES[state] || state;
+  };
+  const still = (reason) => {
     hero.classList.remove('is-smoke');
     hero.classList.add('is-still');
+    report(reason);
   };
-  if (root.dataset.motion === 'off' || root.dataset.calm === 'on') {
-    still();
+  if (root.dataset.motion === 'off') {
+    still('off');
     return;
   }
 
+  const GL_OPTIONS = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'default' };
   let gl = null;
-  try {
-    gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'default' });
-  } catch {
-    gl = null;
+  for (const kind of ['webgl', 'experimental-webgl']) {
+    try {
+      gl = canvas.getContext(kind, GL_OPTIONS);
+    } catch {
+      gl = null;
+    }
+    if (gl) break;
   }
   if (!gl) {
-    still();
+    still('nogl');
     return;
   }
 
@@ -122,28 +152,34 @@ void main(){
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || 'shader');
     return shader;
   };
-  let program;
-  try {
-    program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'link');
-  } catch (error) {
-    console.warn('hero-smoke:', error);
-    still();
+  // A program és a puffer felépítése; induláskor és elveszett WebGL-környezet helyreállítása után fut.
+  const U = {};
+  const setupGL = () => {
+    try {
+      const program = gl.createProgram();
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
+      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'link');
+      gl.useProgram(program);
+      // Egyetlen, a képernyőt lefedő háromszög.
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const attribute = gl.getAttribLocation(program, 'p');
+      gl.enableVertexAttribArray(attribute);
+      gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
+      for (const name of ['uRes', 'uTime', 'uPop', 'uThin', 'uBump', 'uPopC', 'uTitle', 'uH']) U[name] = gl.getUniformLocation(program, name);
+      gl.clearColor(0, 0, 0, 0);
+      return true;
+    } catch (error) {
+      console.warn('hero-smoke:', error);
+      return false;
+    }
+  };
+  if (!setupGL()) {
+    still('shader');
     return;
   }
-  gl.useProgram(program);
-  // Egyetlen, a képernyőt lefedő háromszög.
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const attribute = gl.getAttribLocation(program, 'p');
-  gl.enableVertexAttribArray(attribute);
-  gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-  const U = {};
-  for (const name of ['uRes', 'uTime', 'uPop', 'uThin', 'uBump', 'uPopC', 'uTitle', 'uH']) U[name] = gl.getUniformLocation(program, name);
-  gl.clearColor(0, 0, 0, 0);
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const smooth = (edge0, edge1, x) => {
@@ -257,11 +293,13 @@ void main(){
     }
     lastFrame = time;
 
-    const pop = easeOut(t / 1.9);
-    const thin = 1 - 0.5 * smooth(2.4, 5.5, t);
+    // Nyugodt módban nincs pukkanás: a füst már ott van, a cím fölött megritkulva, és lassabban gomolyog.
+    const pop = calm ? 1 : easeOut(t / 1.9);
+    const thin = calm ? 0.5 : 1 - 0.5 * smooth(2.4, 5.5, t);
+    const drift = calm ? t * 0.4 : t;
 
-    // Betöltés után egy „játékos” átsétál a füstön a cím előtt.
-    if (!ghostDone && t > 2.2) {
+    // Betöltés után egy „játékos” átsétál a füstön a cím előtt (nyugodt módban nem).
+    if (!calm && !ghostDone && t > 2.2) {
       const progress = (t - 2.2) / 2.6;
       if (progress >= 1) ghostDone = true;
       else if (t - ghostLast > 0.06) {
@@ -289,7 +327,7 @@ void main(){
     });
 
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
-    gl.uniform1f(U.uTime, t + 12);
+    gl.uniform1f(U.uTime, drift + 12);
     gl.uniform1f(U.uPop, pop);
     gl.uniform1f(U.uThin, thin);
     gl.uniform1f(U.uBump, canvas.height * 0.09);
@@ -308,12 +346,25 @@ void main(){
     }
   };
 
+  // Elveszett WebGL-környezet (pl. a videokártya-illesztő újraindult): addig állókép, amíg a böngésző helyre nem állítja.
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     lost = true;
     cancelAnimationFrame(raf);
     raf = 0;
-    still();
+    still('lost');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (!setupGL()) {
+      still('shader');
+      return;
+    }
+    lost = false;
+    hero.classList.remove('is-still');
+    hero.classList.add('is-smoke');
+    report(calm ? 'calm' : 'live');
+    measure();
+    kick();
   });
 
   if ('IntersectionObserver' in window) {
@@ -330,9 +381,10 @@ void main(){
   start = performance.now();
   running = true;
   hero.classList.add('is-smoke');
+  report(calm ? 'calm' : 'live');
   kick();
 
-  if (new URLSearchParams(location.search).has('debug')) {
-    window.__smoke = { get scale() { return scale; }, get quality() { return quality; }, get holes() { return holes.length; } };
+  if (debug) {
+    window.__smoke = { get scale() { return scale; }, get quality() { return quality; }, get holes() { return holes.length; }, get state() { return hero.dataset.smokeState; } };
   }
 })();
