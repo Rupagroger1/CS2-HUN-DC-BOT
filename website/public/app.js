@@ -413,11 +413,30 @@
 
   // --- Szalag --------------------------------------------------------------------------------------------
 
+  // Minden példány a saját szélességével csúszik balra, ezért a futó példány mögötti másolatoknak együtt legalább
+  // a szalag szélességét ki kell tölteniük, különben a kör végén üres rés nyílik. A képernyő teljes szélességével
+  // (és ráhagyással a még be nem töltött betűtípus miatt) számolunk, így az ablak felnagyításakor sem lesz rés.
   function setupTape() {
     for (const track of $$('[data-tape]')) {
-      const clone = track.cloneNode(true);
-      clone.removeAttribute('data-tape');
-      track.after(clone);
+      const band = track.parentElement;
+      const width = track.offsetWidth;
+      const need = Math.max(band.offsetWidth, (window.screen && window.screen.width || 0) * 1.12) * 1.25;
+      const copies = width > 0 ? Math.min(6, Math.max(1, Math.ceil(need / width))) : 2;
+      for (let i = 0; i < copies; i++) {
+        const clone = track.cloneNode(true);
+        clone.removeAttribute('data-tape');
+        band.append(clone);
+      }
+      // A másolatok animációja később indulhat, mint az eredetié, így elcsúsznának tőle (rés vagy átfedés lenne
+      // köztük). Ezért ha mind elindult, mindegyiket az eredeti ütemére állítjuk.
+      if (typeof track.getAnimations === 'function') {
+        const animations = $$('.tape__track', band).flatMap((item) => item.getAnimations());
+        Promise.all(animations.map((animation) => animation.ready)).then(() => {
+          const start = animations[0] && animations[0].startTime;
+          if (start === null || start === undefined) return;
+          for (const animation of animations) animation.startTime = start;
+        }).catch(() => {});
+      }
     }
   }
 

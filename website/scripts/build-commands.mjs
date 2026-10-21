@@ -273,7 +273,7 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-7.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-8.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -281,7 +281,7 @@ const html = `<!doctype html>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-7.jpg">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-8.jpg">
   <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – a felirat: „Itt mindig megvan az ötödik”, mögötte gomolygó CS2-füst">
 
   <script type="application/ld+json">

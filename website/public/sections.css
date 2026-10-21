@@ -212,15 +212,31 @@ html.no-app .team .member {
    Szalag
    --------------------------------------------------------------------------------------------------- */
 
-/* Két, egymást keresztező szalag a hero alatt: sötét, áttetsző „üveg” sávok tűz–jég fényű éllel, mögöttük a hero füstje
-   (ez köti össze a herót az oldallal). Az elülső sávon lassan végigsöpör egy fény. */
+/* Két szalag a hero alatt, mögöttük a hero füstje (ez köti össze a herót az oldallal). Az elülső széles, sötét „üveg” sáv
+   tűz–jég fényű éllel, rajta lassan végigsöpör egy fény. A hátsó keskenyebb, kék „jég” szalag: bal oldalt az elülső alól
+   bújik ki, jobbra legyezőszerűen eltávolodik tőle, így minden szélességen jól látszik és olvasható.
+   --spread: a két szalag közepének távolsága; --tilt: a döntés szöge (széles kijelzőn kisebb, hogy a szalag vége ne lógjon ki). */
 .tape {
+  --spread: clamp(46px, 3.6vw, 56px);
+  --tilt: 2deg;
   position: relative;
   z-index: 3;
   isolation: isolate;
-  height: clamp(128px, 14vw, 196px);
+  height: clamp(140px, 14vw, 200px);
   overflow: hidden;
   margin-top: -1px;
+}
+
+@media (min-width: 1600px) {
+  .tape {
+    --tilt: 1.5deg;
+  }
+}
+
+@media (min-width: 2400px) {
+  .tape {
+    --tilt: 0.9deg;
+  }
 }
 
 .tape::before {
@@ -241,6 +257,7 @@ html.no-app .team .member {
 
 .tape__band {
   position: absolute;
+  top: 50%;
   left: -6%;
   width: 112%;
   display: flex;
@@ -249,10 +266,9 @@ html.no-app .team .member {
 }
 
 .tape__band--a {
-  top: 34%;
   z-index: 2;
   padding-block: 12px;
-  transform: rotate(-1.7deg);
+  transform: translateY(calc(-50% - var(--spread) / 2 + 7px)) rotate(calc(var(--tilt) * -1));
   color: var(--text);
   background:
     linear-gradient(90deg, rgba(226, 83, 28, 0.55) 0%, rgba(120, 45, 20, 0.35) 12%, rgba(17, 19, 25, 0.82) 30%, rgba(17, 19, 25, 0.82) 70%, rgba(30, 60, 120, 0.4) 88%, rgba(47, 124, 246, 0.5) 100%);
@@ -293,18 +309,28 @@ html.no-app .team .member {
   55%, 100% { transform: translateX(100%); }
 }
 
+/* Keskenyebb, kék szalag ritkított, kisebb betűkkel; felső éle halványan kéken dereng. */
 .tape__band--b {
-  top: 33%;
   z-index: 1;
-  padding-block: 12px;
-  transform: rotate(1.5deg);
-  color: transparent;
-  -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.24);
-  background: rgba(10, 11, 15, 0.78);
-  border-block: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 -1px 0 rgba(91, 157, 255, 0.35);
-  --sep: rgba(91, 157, 255, 0.8);
+  padding-block: 10px;
+  transform: translateY(calc(-50% + var(--spread) / 2 + 7px)) rotate(var(--tilt));
+  color: rgba(206, 224, 255, 0.8);
+  background: linear-gradient(90deg, rgba(12, 15, 22, 0.9) 0%, rgba(14, 22, 40, 0.9) 55%, rgba(22, 44, 92, 0.85) 100%);
+  border-top: 1px solid rgba(91, 157, 255, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: 0 -8px 24px -12px rgba(91, 157, 255, 0.45), 0 18px 36px -18px rgba(0, 0, 0, 0.9);
+  --sep: rgba(91, 157, 255, 0.85);
   --sep-glow: rgba(91, 157, 255, 0.5);
+}
+
+.tape__band--b .tape__track span {
+  font-size: clamp(14px, 1.3vw, 19px);
+  letter-spacing: 0.26em;
+}
+
+.tape__band--b .tape__track span::after {
+  width: 0.4em;
+  height: 0.4em;
 }
 
 .tape__track {
