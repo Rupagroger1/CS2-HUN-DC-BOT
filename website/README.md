@@ -188,12 +188,19 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 - **Pontosság**: a menü szövege a főoldalon pontosan a tartalom jobb széléig ér (egy vonalban a hero számaival), a felső
   felirat („Counter-Strike 2 Hungary”) a betűköz kiegyenlítésével pontosan középen áll, a görgetősáv vékony és sötét
   (`scrollbar-color`).
-- **Megosztási kép és szöveg** (amit a Discord, a Messenger stb. a link mellé tesz): a kép a `scripts/og-card.html` sablon, a szöveg
-  az `index.html` `og:description` / `twitter:description` címkéje. A Discord kb. 400 px szélesen mutatja a képet, ezért a sablonban
-  csak nagy elemek legyenek (a korábbi, hero-képernyőképes változat apró szövegei és gombjai kicsiben pixelesnek látszottak).
-  Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza), és az `og:image` címkéket is át kell írni (`index.html`,
-  `biztonsag.html`, `csapattars-keresese.html`, `scripts/build-commands.mjs`, majd `node scripts/build-commands.mjs`):
-  `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs public/img/og-9.jpg` (most az `og-8.jpg` van használatban:
-  a hero füstje, rajta a szlogen, alul a két szalag a főoldali stílusban).
+- **Megosztási képek és szövegek** (amit a Discord, a Messenger stb. a link mellé tesz): oldalanként saját kép és szöveg. A szöveg
+  az oldal `og:title` / `og:description` címkéje, a kép a `scripts/og-card.html` sablonból készül (`?page=home|biztonsag|
+  parancsok|csapattars`): a háttér a weboldal füstje ugyanazzal a shaderrel (a `public/hero-smoke.js`-ből, kétszeres
+  felbontásban, a hero arányában, így éles és nyugodt), rajta a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím.
+  Oldalanként más a füst mintája és a fények hangulata (Biztonság: hideg kék, pajzzsal; Parancsok: meleg narancs,
+  „/parancsok”; Csapattárs-útmutató: tüzes). A Discord kb. 400 px szélesen mutatja és újratömöríti a képet, ezért csak nagy
+  elemek legyenek (a korábbi képek apró szalagszövege és felnagyított háttere kicsiben pixelesnek látszott).
+  Elkészítés: `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs` (mind a négy kép a
+  `public/img` mappába, a `render-og.mjs` `PAGES` táblázatának fájlneveivel; csak egy oldal: `node scripts/render-og.mjs
+  biztonsag`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
+  oldal `og:image` / `twitter:image` címkéit is át kell írni (`index.html`, `biztonsag.html`, `csapattars-keresese.html`,
+  a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, majd `node scripts/build-commands.mjs`). Most használatban:
+  `og-9.jpg` (főoldal), `og-biztonsag-1.jpg`, `og-parancsok-1.jpg`, `og-csapattars-1.jpg`. A `#horgony` utáni rész a
+  megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/#bot` a főoldal képét mutatja.
 - **Gyorsítótár és ujjlenyomatok**: a JS/CSS fájlok a `_headers` szerint egy évig (`immutable`) gyorsítótárazódnak, a HTML viszont nem. Ezért minden HTML-ben a helyi `.css`/`.js` hivatkozás tartalom-ujjlenyomatot kap (`/app.js?v=ab12cd34ef`). **Minden telepítés előtt futtasd: `node scripts/stamp-assets.mjs`** (az `npm run deploy` magától is megteszi, a `/parancsok` oldal építése is). E nélkül egy új HTML mellé a látogató böngészője órákig a régi `app.js`-t használhatja (így maradt egyszer a régi mérföldkő-szám). Ellenőrzés: `node scripts/stamp-assets.mjs --check`. A GitHubos deploy (és a PR-okon a „Tesztek”) a `.github/scripts/website-check.mjs`-sel ugyanezt ellenőrzi, és elavult ujjlenyomatnál megáll; ilyenkor futtasd: `cd website && node scripts/stamp-assets.mjs`, és commitold az átírt HTML-fájlokat.
 - **Telepítés**: az `audit` ágba kerülő `website/**` változás automatikusan élesre megy (`.github/workflows/website-deploy.yml`, feltöltés előtt a `.github/scripts/website-check.mjs` ellenőrzi az oldalt; a leírás: `docs/deploy-cybrancee.md`). Kézzel: Actions → *Deploy website (Cloudflare Pages)* → Run workflow, vagy a `website` mappából `npm run deploy` (`wrangler pages deploy --branch main --project-name cs2hun`). Visszaállítás: Cloudflare → Workers & Pages → `cs2hun` → Deployments → *Rollback to this deployment*.
