@@ -118,22 +118,37 @@
 
     .band span + span::before {
       content: "";
-      width: 0.3em;
-      height: 0.3em;
+      width: 0.26em;
+      height: 0.26em;
       margin-inline: 30px;
       background: var(--sep);
+      box-shadow: 0 0 12px var(--sep-glow);
       transform: rotate(45deg);
     }
 
+    /* Sötét, áttetsző „üveg” sávok tűz–jég fényű éllel, mint a főoldali szalag. */
     .band--a {
       top: 18px;
       z-index: 2;
-      padding-block: 11px;
+      padding-block: 13px;
       transform: rotate(-1.7deg);
-      color: #fff;
-      background: linear-gradient(180deg, #d9461a, #c8380a 60%, #b2310a);
-      box-shadow: 0 18px 40px -18px rgba(20, 23, 42, 0.55);
-      --sep: rgba(255, 255, 255, 0.85);
+      color: var(--light);
+      background: linear-gradient(90deg, rgba(226, 83, 28, 0.6) 0%, rgba(120, 45, 20, 0.4) 12%, rgba(17, 19, 25, 0.86) 30%, rgba(17, 19, 25, 0.86) 70%, rgba(30, 60, 120, 0.45) 88%, rgba(47, 124, 246, 0.55) 100%);
+      border-block: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9), 0 0 50px -20px rgba(255, 106, 43, 0.4);
+      --sep: #ff6a2b;
+      --sep-glow: rgba(255, 106, 43, 0.75);
+    }
+
+    .band--a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 3px;
+      background: linear-gradient(90deg, #ff6a2b, rgba(255, 220, 200, 0.75) 50%, #5b9dff);
+      box-shadow: 0 0 18px rgba(255, 140, 80, 0.6);
     }
 
     .band--b {
@@ -142,9 +157,11 @@
       padding-block: 13px;
       transform: rotate(1.5deg);
       color: transparent;
-      -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.4);
-      background: var(--text);
-      --sep: var(--amber-2);
+      -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.28);
+      background: rgba(10, 11, 15, 0.82);
+      border-block: 1px solid rgba(255, 255, 255, 0.07);
+      --sep: rgba(91, 157, 255, 0.8);
+      --sep-glow: rgba(91, 157, 255, 0.5);
     }
   </style>
 </head>
