@@ -22,10 +22,19 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
-  const snapshot = await env.SITE_DATA.get('snapshot');
+  let snapshot;
+  try {
+    snapshot = await env.SITE_DATA.get('snapshot');
+  } catch {
+    // A KV most nem olvasható (pl. elfogyott a napi keret): rövid, gyorsítótárazott hibaválasz, az oldal élő adat nélkül
+    // is működik (a számok helyén „–” marad), és a következő percben újra próbálja.
+    const failure = json(JSON.stringify({ error: 'unavailable' }), 503, { 'cache-control': 'public, max-age=30' });
+    waitUntil(cache.put(cacheKey, failure.clone()).catch(() => {}));
+    return failure;
+  }
   const response = json(snapshot ?? JSON.stringify({ v: 1, empty: true }), 200, {
     'cache-control': `public, max-age=${CACHE_SECONDS}`,
   });
-  waitUntil(cache.put(cacheKey, response.clone()));
+  waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
   return response;
 }

@@ -1,5 +1,5 @@
 // POST /api/card/poll (bot, Bearer) – a feldolgozatlan mentések és a nyitott munkamenetek száma. A bot ebből tudja,
-// hogy sűrűn (1,5 mp) vagy ritkán (1 perc) kérdezzen. A tag azonosítóját a bot által írt munkamenetből adjuk vissza,
+// hogy sűrűbben (nyitott szerkesztőnél 4 mp, mentés körül 1,5 mp) vagy ritkán (1 perc) kérdezzen. A tag azonosítóját a bot által írt munkamenetből adjuk vissza,
 // a böngésző nem írhatja át.
 import { ORDER_GRACE_MS, isBot, isConfigured, json } from '../../../lib/cardApi.js';
 

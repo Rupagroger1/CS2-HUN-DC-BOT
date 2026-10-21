@@ -278,5 +278,40 @@ const { boot, createRunner, src } = require('./harness.js');
     expectConsole(/Rangkártya-szerkesztő/);
   });
 
+  await section('CE12 lekérdezési ritmus: gyorsan csak mentés körül, nyitott szerkesztőnél 4 mp, egyébként percenként', async () => {
+    // A bot minden lekérdezése a weboldal napi függvénykeretéből fogy: nyitott szerkesztő mellett sem kérdezhet folyamatosan 1,5 mp-enként.
+    const user = await env.user('Ritmus', 5000);
+    let reply = { ok: true, active: 0, orders: [] };
+    const originalFetch = global.fetch;
+    global.fetch = async (url) => {
+      if (url.endsWith('/api/card/poll')) return Response.json(reply);
+      if (url.endsWith('/api/card/result')) return Response.json({ ok: true });
+      return new Response('not found', { status: 404 });
+    };
+    const relay = new CardEditorRelay(null, {
+      guildId,
+      syncUrl: 'https://cs2hun.pages.dev/api/push',
+      token: 'titok',
+      editorUrl: 'https://cs2hun.hu/kartya',
+    });
+    const pollOnce = async () => { await relay.poll(); relay.stop(); return relay.nextDelay; };
+    try {
+      check('nyitott szerkesztő nélkül percenként kérdez', (await pollOnce()) === 60_000, `${relay.nextDelay}`);
+      reply = { ok: true, active: 2, orders: [] };
+      check('nyitott szerkesztőnél 4 mp-enként kérdez (nem 1,5)', (await pollOnce()) === 4000, `${relay.nextDelay}`);
+      reply = { ok: true, active: 1, orders: [{ orderId: 'r1', sid: 'x', userId: user.id, selection: { theme: null, frame: null, glow: null, accent: null } }] };
+      check('egy mentés után gyorsan (1,5 mp) kérdez', (await pollOnce()) === 1500, `${relay.nextDelay}`);
+      reply = { ok: true, active: 1, orders: [] };
+      check('a mentés utáni percben is gyors marad', (await pollOnce()) === 1500, `${relay.nextDelay}`);
+      relay.fastUntil = Date.now() - 1;
+      check('a gyors szakasz után visszaáll 4 mp-re', (await pollOnce()) === 4000, `${relay.nextDelay}`);
+      reply = { ok: true, active: 0, orders: [] };
+      check('ha már nincs nyitott szerkesztő, újra percenként', (await pollOnce()) === 60_000, `${relay.nextDelay}`);
+    } finally {
+      global.fetch = originalFetch;
+      relay.stop();
+    }
+  });
+
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

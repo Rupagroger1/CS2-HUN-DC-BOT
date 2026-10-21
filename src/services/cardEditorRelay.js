@@ -26,8 +26,16 @@ const { isDatabaseUnavailableError } = require('../database');
 
 const OPEN_BUTTON_ID = 'card-editor:open';
 const SESSION_TTL_MS = 15 * 60_000;
+// Lekérdezési ritmus: gyorsan (1,5 mp) csak közvetlenül a link megnyitása és egy mentés után kérdezünk, amikor a tag
+// épp ment (vagy újra menteni fog); nyitott szerkesztő mellett egyébként 4 mp-enként, nyitott szerkesztő nélkül percenként.
+// Minden kérés a weboldal (Cloudflare) napi függvénykeretéből fogy, ezért nem kérdezünk folyamatosan 1,5 mp-enként.
 const FAST_POLL_MS = 1500;
+const ACTIVE_POLL_MS = 4000;
 const SLOW_POLL_MS = 60_000;
+const FAST_AFTER_OPEN_MS = 20_000;
+const FAST_AFTER_ORDER_MS = 45_000;
+// Ennyi gombnyomás-időbélyeg felett a régieket eldobjuk (a lista különben a bot futása alatt végig nőne).
+const MAX_OPEN_ENTRIES = 500;
 const REQUEST_TIMEOUT_MS = 10_000;
 const OPEN_COOLDOWN_MS = 5000;
 const WARN_AFTER_FAILURES = 5;
@@ -55,6 +63,8 @@ class CardEditorRelay {
     this.timer = null;
     this.polling = false;
     this.fastUntil = 0;
+    this.activeUntil = 0;
+    this.nextDelay = null;
     this.inflight = new Set();
     this.lastOpen = new Map();
     this.failures = 0;
@@ -102,6 +112,10 @@ class CardEditorRelay {
       return;
     }
     this.lastOpen.set(userId, Date.now());
+    if (this.lastOpen.size > MAX_OPEN_ENTRIES) {
+      const cutoff = Date.now() - OPEN_COOLDOWN_MS;
+      for (const [id, at] of this.lastOpen) if (at < cutoff) this.lastOpen.delete(id);
+    }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
@@ -147,7 +161,8 @@ class CardEditorRelay {
       },
       catalog: getCardEditorCatalog(),
     });
-    this.fastUntil = Math.max(this.fastUntil, expiresAt);
+    this.activeUntil = Math.max(this.activeUntil, expiresAt);
+    this.fastUntil = Math.max(this.fastUntil, Date.now() + FAST_AFTER_OPEN_MS);
     this.schedule(FAST_POLL_MS);
     return `${this.editorUrl}#${sid}`;
   }
@@ -155,6 +170,7 @@ class CardEditorRelay {
   schedule(delayMs) {
     if (!this.enabled) return;
     clearTimeout(this.timer);
+    this.nextDelay = delayMs;
     this.timer = setTimeout(() => void this.poll(), delayMs);
     this.timer.unref?.();
   }
@@ -167,6 +183,7 @@ class CardEditorRelay {
       const response = await this.request('/api/card/poll', {});
       active = Number(response?.active ?? 0);
       const orders = Array.isArray(response?.orders) ? response.orders : [];
+      if (orders.length) this.fastUntil = Math.max(this.fastUntil, Date.now() + FAST_AFTER_ORDER_MS);
       for (const order of orders) {
         // eslint-disable-next-line no-await-in-loop
         await this.processOrder(order);
@@ -176,9 +193,16 @@ class CardEditorRelay {
       this.noteFailure(error);
     } finally {
       this.polling = false;
-      const fast = active > 0 || Date.now() < this.fastUntil;
-      this.schedule(fast ? FAST_POLL_MS : SLOW_POLL_MS);
+      this.schedule(this.nextPollDelay(active));
     }
+  }
+
+  // A következő lekérdezésig hátralévő idő (lásd a fenti ritmust).
+  nextPollDelay(active) {
+    const now = Date.now();
+    if (now < this.fastUntil) return FAST_POLL_MS;
+    if (active > 0 || now < this.activeUntil) return ACTIVE_POLL_MS;
+    return SLOW_POLL_MS;
   }
 
   async processOrder(order) {
