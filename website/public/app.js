@@ -512,6 +512,68 @@
     }, { passive: true });
   }
 
+  // --- Frissítések: telefonon oldalra húzható sor, lapozóval -------------------------------------------
+
+  // Széles képernyőn a kártyák rácsban állnak (nincs mit lapozni, a lapozó rejtve marad); keskenyen egy sorban,
+  // ott a lapozó mutatja, hányadik kártyánál tartasz, és a nyilakkal is léptethetsz.
+  function setupUpdates() {
+    const track = $('[data-upd-track]');
+    const nav = $('[data-upd-nav]');
+    if (!track || !nav) return;
+    const cards = Array.from(track.children);
+    const now = $('[data-upd-now]', nav);
+    const bar = $('[data-upd-bar]', nav);
+    const prev = $('[data-upd-prev]', nav);
+    const next = $('[data-upd-next]', nav);
+    const pad = (value) => String(value).padStart(2, '0');
+    $('[data-upd-total]', nav).textContent = pad(cards.length);
+    let index = 0;
+    let frame = 0;
+
+    const startEdge = () => track.getBoundingClientRect().left + (parseFloat(getComputedStyle(track).scrollPaddingLeft) || 0);
+
+    function update() {
+      frame = 0;
+      const max = track.scrollWidth - track.clientWidth;
+      const scrollable = max > 4;
+      nav.hidden = !scrollable;
+      if (!scrollable) return;
+      // Az aktuális kártya az, amelyiknek a bal széle a legközelebb van a sor elejéhez (a sor végén az utolsó).
+      const start = startEdge();
+      let best = 0;
+      let bestDistance = Infinity;
+      cards.forEach((card, i) => {
+        const distance = Math.abs(card.getBoundingClientRect().left - start);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = i;
+        }
+      });
+      if (track.scrollLeft >= max - 4) best = cards.length - 1;
+      index = best;
+      now.textContent = pad(index + 1);
+      bar.style.transform = `scaleX(${(index + 1) / cards.length})`;
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = track.scrollLeft >= max - 4;
+    }
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    function go(step) {
+      const target = cards[Math.max(0, Math.min(cards.length - 1, index + step))];
+      const left = track.scrollLeft + target.getBoundingClientRect().left - startEdge();
+      track.scrollTo({ left, behavior: reduced ? 'auto' : 'smooth' });
+    }
+
+    prev.addEventListener('click', () => go(-1));
+    next.addEventListener('click', () => go(1));
+    track.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+  }
+
   // --- Módválasztó ---------------------------------------------------------------------------------------
 
   const RATINGS = [3820, 7340, 12480, 17050, 22610, 27300, 31240];
@@ -1220,7 +1282,7 @@
     const steps = [
       ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
       ['brand', setupBrandLinks], ['hero', setupHero], ['titleLight', setupTitleLight], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
-      ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['spotlight', setupSpotlight],
+      ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['updates', setupUpdates], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['board', setupBoardTabs], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],
     ];

@@ -163,6 +163,7 @@
     // a háttér tűz- és jégfénye, és a füst: időpont (minta) és a tűz- és jégfény ereje.
     const SHIELD = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>';
     const TROPHY = '<svg class="icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+    const BOLT = '<svg class="icon" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>';
     const FIRE = { accent: '#ff6a2b', glow: 'rgba(255, 90, 30, 0.55)' };
     const ICE = { accent: '#7fb3ff', glow: 'rgba(90, 150, 255, 0.55)' };
     const PAGES = {
@@ -172,6 +173,7 @@
       parancsok: { lines: ['<em>/</em>parancsok'], sub: 'A CS2 HUN bot minden parancsa, magyarul', size: 184, tone: FIRE, bg: [0.42, 0.16], time: 57, gain: [1.4, 0.6] },
       csapattars: { lines: ['Csapattárs', '<em>percek alatt.</em>'], sub: 'Premier, Versengő, Szárnysegéd, Faceit', size: 150, tone: FIRE, bg: [0.32, 0.26], time: 71, gain: [1.2, 0.9] },
       // A főoldal szekcióinak rövid linkjei (/rolunk, /miert …; lásd scripts/build-shortlinks.mjs)
+      frissitesek: { icon: BOLT, lines: ['Mi újság a', '<em>botnál?</em>'], sub: 'SZINT-rangok, bolt, ládanyitás, PUG és még sok más', size: 140, tone: FIRE, bg: [0.4, 0.2], time: 197, gain: [1.3, 0.8] },
       rolunk: { lines: ['Mi az a', '<em>CS2 Hungary?</em>'], sub: 'Magyar CS2-közösség, 2023 óta', size: 150, tone: FIRE, bg: [0.32, 0.26], time: 85, gain: [1, 1] },
       miert: { lines: ['Több, mint', '<em>csapatkeresés.</em>'], sub: 'Hírek, rangok, hangszobák, nyeremények', size: 128, tone: FIRE, bg: [0.36, 0.22], time: 99, gain: [1.15, 0.95] },
       modok: { lines: ['Premier.', 'Versengő.', '<em>Faceit.</em>'], sub: 'Bármelyik módhoz találsz társat', size: 112, lineHeight: 1.04, tone: FIRE, bg: [0.38, 0.2], time: 113, gain: [1.25, 0.85] },
