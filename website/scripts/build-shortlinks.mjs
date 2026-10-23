@@ -20,6 +20,12 @@ const ORIGIN = 'https://cs2hun.hu';
 // név (a cím: /név), a főoldal horgonya, az oldal címe (h1), a megosztás címe és leírása, a kép és a leírása, a gomb felirata.
 const LINKS = [
   {
+    name: 'frissitesek', hash: 'frissitesek', heading: 'Frissítések', button: 'Tovább a frissítésekhez',
+    title: 'Mi újság a botnál? – Counter-Strike 2 Hungary frissítések',
+    description: 'A CS2 HUN bot friss újdonságai: SZINT-rangok, új bolt, megújult kártyák, ládanyitás, raktár, 10 fős PUG, heti toplista és erősebb védelem.',
+    image: 'og-frissitesek-1.jpg', alt: 'Counter-Strike 2 Hungary – „Mi újság a botnál?” felirat villámmal, gomolygó CS2-füstben',
+  },
+  {
     name: 'rolunk', hash: 'rolunk', heading: 'Rólunk', button: 'Tovább a bemutatkozáshoz',
     title: 'Mi az a Counter-Strike 2 Hungary?',
     description: 'Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta: csapattársak, CS2-hírek magyarul, rangok, saját hangszobák és nyereményjátékok egy helyen.',
