@@ -321,15 +321,10 @@ const data = new SlashCommandBuilder()
     .setName('nyeremenyjatek')
     .setNameLocalization('hu', 'nyereményjáték')
     .setDescription('Nyereményjátékok.')
-    .addSubcommand((sub) => sub
+    .addSubcommand((sub) => giveawayTools.addStartOptions(sub
       .setName('inditas')
       .setNameLocalization('hu', 'indítás')
-      .setDescription('Új nyereményjáték indítása.')
-      .addStringOption((option) => option.setName('nyeremeny').setNameLocalization('hu', 'nyeremény').setDescription('Mit lehet nyerni?').setRequired(true).setMaxLength(120))
-      .addStringOption((option) => option.setName('idotartam').setNameLocalization('hu', 'időtartam').setDescription('Pl. 1n, 2n4ó, 30p, 1 hét – vagy válassz a listából.').setRequired(true).setMaxLength(40).setAutocomplete(true))
-      .addIntegerOption((option) => option.setName('nyertesek').setDescription('A nyertesek száma (1–10, alapból 1).').setMinValue(1).setMaxValue(10))
-      .addStringOption((option) => option.setName('leiras').setNameLocalization('hu', 'leírás').setDescription('Rövid leírás vagy feltételek.').setMaxLength(500))
-      .addAttachmentOption((option) => option.setName('kep').setNameLocalization('hu', 'kép').setDescription('Kép a nyereményről.'))
+      .setDescription('Új nyereményjáték indítása.'))
       .addChannelOption(textChannelOption('Hova kerüljön? (alapból ide)')))
     .addSubcommand((sub) => sub
       .setName('befejezes')

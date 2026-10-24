@@ -12,7 +12,7 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 | Szintek és statisztika | `/rank`, `/toplista`, `/aktivitás`, `/szerver-infó`, `/stat`, `/invites`, `/meghívó-toplista` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
 | Kredit és játékok | `/kredit`, `/kredit-küldés`, `/kredit-rangsor`, `/napi`, `/bolt`, `/raktár`, `/láda-nyitás`, `/nyerőgép`, `/blackjack`, `/fej-vagy-írás`, `/rablás` | Szerverpénz aktivitásért, napi jutalom, bolt (témák, boosterek, díszek), kaszinó, ládák, rablás |
 | Közösség | `/csapattárs`, `/pug`, `/ár`, `/avatár`, `/help`, `/ping` | Csapatkereső, 10 fős meccs, Steam-árak, profilkép, súgó (a weboldalra visz) |
-| Adminisztráció | `/admin` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók (csak adminoknak) |
+| Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók (csak adminoknak); nyereményjáték indítása a Támogatóknak is |
 
 A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintlépési értesítések, CS2-hírek magyarul,
 naplózás a #log csatornába, és többrétegű védelem (csalók, raid, „nuke”, spam, idegen meghívók).

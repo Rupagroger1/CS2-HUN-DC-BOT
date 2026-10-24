@@ -36,6 +36,10 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 | `nyereményjáték indítás / befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. | Próbaidős |
 | `teszt cs2-frissítés / heti-xp` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
 
+A **Támogató** rang külön, a `/nyereményjáték` paranccsal indíthat nyereményjátékot (az adminok is): a poszt mindig a
+🎁┃nyereményjátékok szobába kerül, a lezárás, az újrasorsolás és a jelentkezőlista az adminoknál marad. A parancs a
+Discordban az „Áthelyezés” (Move Members) joghoz van kötve, mert ez a Támogatónak és a stábnak megvan, a sima tagoknak nincs.
+
 \* A próbaidős adminoknak Discord-oldalon nincs Kirúgás joguk, ezért náluk a kártya ezt jelzi.
 
 A szinteket a `src/admin/access.js` táblája adja meg. A Discord-oldali jogot (Timeout adása, Kirúgás, Kitiltás,
