@@ -19,8 +19,12 @@ const WEBSITE_COMMANDS_URL = 'https://cs2hun.hu/parancsok';
 const ACCENT_COLOR = 0xffb41f;
 const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
-// Adminoknak szóló parancsok: ezek szándékosan nincsenek a weboldalon, nekik nincs link.
-const STAFF_COMMANDS = new Set(['admin', 'csapatkereso']);
+// Adminoknak (és a Támogatóknak) szóló parancsok: ezek szándékosan nincsenek a weboldalon, nekik nincs link.
+const STAFF_COMMANDS = new Map([
+  ['admin', 'Admin parancs, csak az adminok használhatják, ezért nincs a weboldalon.'],
+  ['csapatkereso', 'Admin parancs, csak az adminok használhatják, ezért nincs a weboldalon.'],
+  ['nyeremenyjatek', 'Csak a Támogatók és az adminok használhatják, ezért nincs a weboldalon. A poszt a nyereményjáték-szobába kerül.'],
+]);
 
 const COMMAND_NAME_ALIASES = new Map([
   ['inventar', 'raktar'],
@@ -141,7 +145,7 @@ function getCommandsFromClient(client) {
         displayName,
         description: normalizeText(raw?.description, 'Nincs leírás.'),
         options: Array.isArray(raw?.options) ? raw.options : [],
-        staffOnly: STAFF_COMMANDS.has(baseName),
+        staffNote: STAFF_COMMANDS.get(baseName) ?? null,
         lookupKeys: [...lookupKeys].filter(Boolean),
       });
     } catch {
@@ -206,10 +210,8 @@ function buildCommandPayload(command, client) {
     `**Használat**\n\`${truncateText(buildUsage(command), 180)}\``,
   ));
   container.addSeparatorComponents(separator());
-  if (command.staffOnly) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      '-# Admin parancs, csak az adminok használhatják, ezért nincs a weboldalon.',
-    ));
+  if (command.staffNote) {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${command.staffNote}`));
   } else {
     container.addActionRowComponents(buildLinkRow('Részletes leírás a weboldalon', getWebsiteCommandUrl(command)));
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(

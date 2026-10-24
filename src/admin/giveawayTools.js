@@ -75,7 +75,18 @@ function missingBotPermissions(channel, me, needsAttachment) {
   return required.filter(([flag]) => !permissions?.has(flag)).map(([, label]) => label);
 }
 
-async function start(interaction, res) {
+// Az indítás opciói: az /admin nyereményjáték indítás és a /nyereményjáték is ezeket kapja (az /admin-ban utána jön a csatorna).
+function addStartOptions(builder) {
+  return builder
+    .addStringOption((option) => option.setName('nyeremeny').setNameLocalization('hu', 'nyeremény').setDescription('Mit lehet nyerni?').setRequired(true).setMaxLength(120))
+    .addStringOption((option) => option.setName('idotartam').setNameLocalization('hu', 'időtartam').setDescription('Pl. 1n, 2n4ó, 30p, 1 hét – vagy válassz a listából.').setRequired(true).setMaxLength(40).setAutocomplete(true))
+    .addIntegerOption((option) => option.setName('nyertesek').setDescription('A nyertesek száma (1–10, alapból 1).').setMinValue(1).setMaxValue(10))
+    .addStringOption((option) => option.setName('leiras').setNameLocalization('hu', 'leírás').setDescription('Rövid leírás vagy feltételek.').setMaxLength(500))
+    .addAttachmentOption((option) => option.setName('kep').setNameLocalization('hu', 'kép').setDescription('Kép a nyereményről.'));
+}
+
+// A /nyereményjáték parancs a szobát rögzítve adja át (fixedChannel); az /admin-ban a csatorna opció dönt.
+async function start(interaction, res, { fixedChannel = null } = {}) {
   const manager = interaction.client.giveawayManager;
   if (!manager) actions.fail('A nyereményjáték-rendszer nem fut.');
   const prize = interaction.options.getString('nyeremeny', true).trim();
@@ -84,7 +95,7 @@ async function start(interaction, res) {
   const winnersCount = interaction.options.getInteger('nyertesek') ?? 1;
   const description = interaction.options.getString('leiras')?.trim() || null;
   const attachment = interaction.options.getAttachment('kep');
-  const channel = interaction.options.getChannel('csatorna') ?? interaction.channel;
+  const channel = fixedChannel ?? interaction.options.getChannel('csatorna') ?? interaction.channel;
 
   if (!prize) actions.fail('A nyeremény neve nem lehet üres.');
   if (!durationMs || durationMs < MIN_DURATION_MS || durationMs > MAX_DURATION_MS) {
@@ -279,7 +290,9 @@ async function autocomplete(interaction, key) {
 }
 
 module.exports = {
+  addStartOptions,
   autocomplete,
+  start,
   handlers: {
     'nyeremenyjatek inditas': start,
     'nyeremenyjatek befejezes': finish,
