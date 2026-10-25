@@ -174,9 +174,9 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
     check(`${crates.length} láda: mindegyiknél a jó láda és pontos egyenleg`, wrong === 0, `${wrong} eltérés`);
   });
 
-  await section('LB8 a láda általában veszteséges: ritkán ér többet a tárgy, mint a láda ára', async () => {
-    // Elmélet: a kék, lila, rózsaszín tárgy mindig kevesebbet ér a ládánál; ládánként a várható visszatérülés és a
-    // nyereséges nyitások aránya a beállított esélyekből.
+  await section('LB8 a láda összességében veszteséges: a kék és lila tárgy kevesebbet ér, a rózsaszín kicsit többet', async () => {
+    // Elmélet: a kék és a lila tárgy mindig kevesebbet ér a ládánál, a rózsaszín kicsit többet (legfeljebb +30%), a
+    // piros annál is többet; ládánként a várható visszatérülés és a nyereséges nyitások aránya a beállított esélyekből.
     const bad = [];
     for (const each of crates) {
       const total = each.loot.reduce((sum, item) => sum + item.chance, 0);
@@ -187,13 +187,15 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
         const width = item.sellMax - item.sellMin + 1;
         expected += share * ((item.sellMin + item.sellMax) / 2);
         profitShare += share * (Math.max(0, Math.min(width, item.sellMax - each.price)) / width);
-        if (['blue', 'purple', 'pink'].includes(item.color) && item.sellMax >= each.price) bad.push(`${each.name}: ${item.name} ${item.sellMax}`);
+        if (['blue', 'purple'].includes(item.color) && item.sellMax >= each.price) bad.push(`${each.name}: ${item.name} ${item.sellMax}`);
+        if (item.color === 'pink' && (item.sellMin <= each.price || item.sellMax > each.price * 1.3)) bad.push(`${each.name}: ${item.name} ${item.sellMin}–${item.sellMax}`);
+        if (['red', 'gold'].includes(item.color) && item.sellMin <= each.price * 1.3) bad.push(`${each.name}: ${item.name} ${item.sellMin}`);
       }
       const rtp = expected / each.price;
-      if (rtp < 0.6 || rtp > 0.85) bad.push(`${each.name}: visszatérülés ${(rtp * 100).toFixed(1)}%`);
-      if (profitShare < 0.03 || profitShare > 0.12) bad.push(`${each.name}: nyereséges nyitás ${(profitShare * 100).toFixed(1)}%`);
+      if (rtp < 0.7 || rtp > 0.9) bad.push(`${each.name}: visszatérülés ${(rtp * 100).toFixed(1)}%`);
+      if (profitShare < 0.15 || profitShare > 0.35) bad.push(`${each.name}: nyereséges nyitás ${(profitShare * 100).toFixed(1)}%`);
     }
-    check('minden ládánál: köznapi tárgy a láda ára alatt, 60–85% visszatérülés, 3–12% nyereséges nyitás', bad.length === 0, bad.join(' | '));
+    check('minden ládánál: kék és lila a láda ára alatt, rózsaszín kicsit fölötte, piros és kés még fölötte; 70–90% visszatérülés, 15–35% nyereséges nyitás', bad.length === 0, bad.join(' | '));
 
     // Gyakorlat: a valódi pénzmozgás (economy.openCrate) 3000 nyitáson.
     const { openCrate } = require(src('services/economy.js'));
@@ -212,8 +214,8 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
     const rtp = returned / paid;
     const profitShare = profitable / opens;
     check(`${opens} nyitás: az egyenleg pontosan az árakkal csökkent`, (await env.balance(user)) === 100_000_000 - paid);
-    check('a nyitások legfeljebb 12%-a nyereséges', profitShare <= 0.12 && profitShare > 0, `${(profitShare * 100).toFixed(1)}%`);
-    check('átlagosan kevesebb jön vissza, mint az ár (60–90%)', rtp >= 0.6 && rtp <= 0.9, `${(rtp * 100).toFixed(1)}%`);
+    check('a nyitások 15–35%-a nyereséges', profitShare >= 0.15 && profitShare <= 0.35, `${(profitShare * 100).toFixed(1)}%`);
+    check('átlagosan kevesebb jön vissza, mint az ár (70–90%)', rtp >= 0.7 && rtp <= 0.9, `${(rtp * 100).toFixed(1)}%`);
   });
 
   // ---------- Raktár ----------

@@ -6,13 +6,13 @@ const CRATE_CACHE_REFRESH_MS = Number.isFinite(Number.parseInt(process.env.CRATE
   : 30000;
 
 // Egy tárgy eladási értéke a láda árához mérten, ritkaság (szín) szerint. Mint a játékban, a ládát általában
-// veszteséggel nyitod: a kék, lila és rózsaszín tárgy kevesebbet ér a ládánál, nyereséget csak a piros és a
-// kés/kesztyű hoz. A crates.json esélyeivel a nyitások kb. 8%-a nyereséges, és átlagosan az ár ~77%-a jön vissza.
-// Ez a sáv a döntő: a crates.json régi sellMin/sellMax értékei (a láda ára fölött) csak szín nélküli tárgynál számítanak.
+// veszteséggel nyitod: a kék és a lila tárgy kevesebbet ér a ládánál, a rózsaszín kicsit többet, a piros és a
+// kés/kesztyű sokkal többet. A crates.json esélyeivel a nyitások kb. negyede nyereséges, és átlagosan az ár ~82%-a
+// jön vissza. Ez a sáv a döntő: a crates.json régi sellMin/sellMax értékei csak szín nélküli tárgynál számítanak.
 const CRATE_VALUE_RANGES = {
   blue: [0.3, 0.5],
   purple: [0.5, 0.8],
-  pink: [0.8, 0.98],
+  pink: [1.05, 1.25],
   red: [1.6, 3],
   gold: [6, 12],
 };
