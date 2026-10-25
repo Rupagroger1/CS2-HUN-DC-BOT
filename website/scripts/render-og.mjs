@@ -1,4 +1,4 @@
-// A weboldal megosztási képei (og:image, 1200×630), oldalanként: a scripts/og-card.html sablonból (a háttér a weboldal
+// A weboldal megosztási képei (og:image, 2400×1260), oldalanként: a scripts/og-card.html sablonból (a háttér a weboldal
 // füstje, ugyanazzal a shaderrel; rajta a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím). Fejlesztői gépen
 // futtatandó, nem a szerveren.
 //
@@ -11,8 +11,9 @@
 // gyorsítótárazza az előnézeteket – ilyenkor az oldal og:image / twitter:image címkéit is át kell írni (lásd a README
 // „Megosztási kép” pontját).
 //
-// Élesség: a sablon kétszeres felbontásban készül (2400×1260; a füst is ekkora vásznon rajzolódik, nem egy kis kép
-// felnagyítása), és csak utána kicsinyül 1200×630-ra (Lanczos), így a betűk és a füst széle sima. A JPEG színcsatornái
+// Élesség: a sablon (1200×630 CSS-pixel) kétszeres felbontásban készül, és a kép is ekkora marad (2400×1260; a füst is
+// ekkora vásznon rajzolódik, nem egy kis kép felnagyítása). Így a Discord és a többi oldal nagy képből kicsinyít (élesebb,
+// mint egy 1200 px-es képből, főleg nagy felbontású kijelzőn), a betűk és a füst széle sima. A JPEG színcsatornái
 // teljes felbontásúak (4:4:4): az alapbeállítás (4:2:0) a tűzszínű feliratok szélét elmosná. A füst a szoftveres WebGL-lel
 // (SwiftShader) rajzolódik, így minden gépen ugyanaz a kép készül.
 import http from 'node:http';
@@ -26,20 +27,20 @@ const cardFile = path.join(here, 'og-card.html');
 // Oldal → kép fájlneve (public/img). Új kinézetnél a számot növeld, és írd át az oldal og:image címkéit is.
 // A kulcsok az og-card.html PAGES táblázatának kulcsai.
 const PAGES = {
-  home: 'og-9.jpg',
-  biztonsag: 'og-biztonsag-1.jpg',
-  parancsok: 'og-parancsok-1.jpg',
-  csapattars: 'og-csapattars-1.jpg',
+  home: 'og-10.jpg',
+  biztonsag: 'og-biztonsag-2.jpg',
+  parancsok: 'og-parancsok-2.jpg',
+  csapattars: 'og-csapattars-2.jpg',
   // A főoldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
-  frissitesek: 'og-frissitesek-1.jpg',
-  rolunk: 'og-rolunk-2.jpg',
-  miert: 'og-miert-1.jpg',
-  modok: 'og-modok-1.jpg',
-  bot: 'og-bot-1.jpg',
-  toplista: 'og-toplista-1.jpg',
-  'heti-toplista': 'og-heti-toplista-1.jpg',
-  szabalyzat: 'og-szabalyzat-1.jpg',
-  gyik: 'og-gyik-1.jpg',
+  frissitesek: 'og-frissitesek-2.jpg',
+  rolunk: 'og-rolunk-3.jpg',
+  miert: 'og-miert-2.jpg',
+  modok: 'og-modok-2.jpg',
+  bot: 'og-bot-2.jpg',
+  toplista: 'og-toplista-2.jpg',
+  'heti-toplista': 'og-heti-toplista-2.jpg',
+  szabalyzat: 'og-szabalyzat-2.jpg',
+  gyik: 'og-gyik-2.jpg',
 };
 const only = process.argv.slice(2);
 const unknown = only.filter((id) => !PAGES[id]);
@@ -104,7 +105,7 @@ try {
     if (broken.length) throw new Error(`Nem töltődött be: ${broken.join(', ')}`);
     const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
     await sharp(shot)
-      .resize(WIDTH, HEIGHT, { kernel: 'lanczos3' })
+      .resize(WIDTH * SCALE, HEIGHT * SCALE, { kernel: 'lanczos3' })
       .jpeg({ quality: 92, chromaSubsampling: '4:4:4', mozjpeg: true })
       .toFile(output);
     console.log('Kész:', output, `(${Math.round(fs.statSync(output).size / 1024)} KB)`);

@@ -715,8 +715,9 @@ html.js:not(.has-live) .hero__live {
   display: grid;
   justify-items: center;
   text-align: center;
-  font: 900 clamp(60px, min(11vw, 17.6vh), 196px)/0.94 var(--display);
-  letter-spacing: -0.004em;
+  /* Levegős sorköz: az „ÖTÖDIK” ékezetei se érjenek a fölötte lévő sorhoz. */
+  font: 900 clamp(60px, min(10.6vw, 16.4vh), 188px)/1.06 var(--display);
+  letter-spacing: 0.012em;
   text-transform: uppercase;
   color: var(--hero-text);
 }
@@ -902,8 +903,8 @@ html.js:not(.has-live) .hero__live {
   /* A sűrített, vastag betűk kis méretben összefolynak: telefonon több levegő a betűk és a sorok között. */
   .hero__title {
     font-size: clamp(50px, 16.5vw, 96px);
-    line-height: 0.98;
-    letter-spacing: 0.02em;
+    line-height: 1.08;
+    letter-spacing: 0.024em;
   }
 
   .hero__eyebrow {
