@@ -8,6 +8,7 @@
 // Az oldalak nem kerülnek a keresőkbe (noindex), a főoldal a kanonikus. A megosztási képek a scripts/og-card.html
 // sablonból készülnek (node scripts/render-og.mjs <név>); a kép neve minden cseréhez új legyen (a Discord URL szerint
 // gyorsítótáraz). Új rövid linknél a public/_routes.json "include" listájába is vedd fel (a www → cs2hun.hu átirányítás miatt).
+// A /frissitesek nem rövid link, hanem önálló oldal (public/frissitesek.html, mind a 15 frissítés): azt kézzel szerkeszd.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,12 +21,6 @@ const ORIGIN = 'https://cs2hun.hu';
 // név (a cím: /név), a főoldal horgonya, az oldal címe (h1), a megosztás címe és leírása, a kép és a leírása, a gomb felirata.
 // A megosztás címe csak a név és a rész neve („Counter-Strike 2 Hungary toplista”): a mondatot a megosztási kép mondja el.
 const LINKS = [
-  {
-    name: 'frissitesek', hash: 'frissitesek', heading: 'Frissítések', button: 'Tovább a frissítésekhez',
-    title: 'Counter-Strike 2 Hungary frissítések',
-    description: 'A CS2 HUN bot friss újdonságai: SZINT-rangok, új bolt, megújult kártyák, ládanyitás, raktár, 10 fős PUG, heti toplista és erősebb védelem.',
-    image: 'og-frissitesek-2.jpg', alt: 'Counter-Strike 2 Hungary – „Mi újság a botnál?” felirat villámmal, gomolygó CS2-füstben',
-  },
   {
     name: 'rolunk', hash: 'rolunk', heading: 'Rólunk', button: 'Tovább a bemutatkozáshoz',
     title: 'Counter-Strike 2 Hungary bemutatkozás',

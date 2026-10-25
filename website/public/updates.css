@@ -1,4 +1,6 @@
-/* Frissítések (#frissitesek): a bot friss újdonságai, mindegyik saját élő mini-jelenettel.
+/* Frissítések: a bot friss újdonságai, mindegyik saját élő mini-jelenettel. A /frissitesek oldalon (frissitesek.html) mind
+   a 15 kártya áll, a főoldal #frissitesek részén csak a három kiemelt (.bento--feat); a „Miért itt?” rész három jelenete
+   (.szl, .shop, .gd) is innen jön.
    A kártyák a „Több, mint csapatkeresés” rész rácsát és stílusát használják (sections.css: .panel, .tile, .scene).
    Az animációk csak a képernyőn lévő jeleneteken futnak (.is-inview, app.js: setupScenes); kikapcsolt mozgásnál
    minden jelenet egy beszédes végállapotban áll (a fájl végén). A jelenetek a saját szélességükhöz igazodnak
@@ -26,6 +28,24 @@
 .upd--speed { grid-column: span 4; }
 
 .upd--guard { grid-column: span 12; }
+
+/* A főoldalon csak a három kiemelt frissítés áll, egy sorban; alattuk gomb a teljes listához (/frissitesek). */
+.bento--feat > .upd { grid-column: span 4; }
+
+.upd-all {
+  display: flex;
+  justify-content: center;
+  margin: clamp(26px, 3.4vw, 44px) 0 0;
+}
+
+/* A /frissitesek oldal: a felső sáv alatt kezdődik, a végén csatlakozásra hívó doboz. */
+.updpage > .section {
+  padding-top: calc(var(--nav-h) + clamp(26px, 4vw, 64px));
+}
+
+.updpage__cta {
+  margin-top: clamp(30px, 4vw, 56px);
+}
 
 .bento--upd .scene {
   height: clamp(214px, 18.6vw, 244px);
@@ -1191,7 +1211,8 @@
 
 .uc__next b { color: #ff4f8b; }
 
-@container (max-width: 400px) {
+/* Keskeny jelenetben (telefonon és a főoldal hármas sorában) a kártyák tömörebbek. */
+@container (max-width: 440px) {
   .uc__meta { display: none; }
   .uc__rows li:nth-child(n + 5) { display: none; }
   .ucard { padding: 12px 13px; }
@@ -3656,15 +3677,24 @@
   .upd--editor,
   .upd--react,
   .upd--speed { grid-column: span 6; }
+
+  /* A kiemelt hármasból kettő egymás mellett, a harmadik alattuk teljes szélességben. */
+  .bento--feat > .upd { grid-column: span 6; }
+  .bento--feat > .upd:last-child { grid-column: span 12; }
 }
 
-/* Telefonon a 15 kártya egy oldalra húzható sorban áll (a következő kártya széle kilátszik). */
+/* Telefonon a főoldal kártyái egy oldalra húzható sorban állnak (a következő kártya széle kilátszik); a /frissitesek
+   oldalon egymás alatt. */
 @media (max-width: 760px) {
+  .bento--all > .upd {
+    grid-column: 1 / -1;
+  }
+
   .upd-rail {
     margin-inline: calc(var(--gutter) * -1);
   }
 
-  .bento--upd {
+  .upd-rail > .bento--upd {
     display: flex;
     gap: 12px;
     padding: 6px var(--gutter) 14px;
@@ -3675,17 +3705,17 @@
     scrollbar-width: none;
   }
 
-  .bento--upd::-webkit-scrollbar {
+  .upd-rail > .bento--upd::-webkit-scrollbar {
     display: none;
   }
 
-  .bento--upd > .upd {
+  .upd-rail > .bento--upd > .upd {
     flex: 0 0 min(86%, 420px);
     scroll-snap-align: start;
   }
 
   /* A sorban nem kártyánként úszik be (oldalra húzva furcsa lenne), hanem a sor egyben. */
-  .js .bento--upd > [data-reveal] {
+  .js .upd-rail > .bento--upd > [data-reveal] {
     opacity: 1;
     translate: none;
   }

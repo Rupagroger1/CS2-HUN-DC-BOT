@@ -7,12 +7,13 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 
 | Fájl | Mit csinál |
 | --- | --- |
-| `public/index.html` | az egyetlen oldal (hero, szalag, frissítések, kártyák, módválasztó, toplista, szabályzat, finálé) |
+| `public/index.html` | a főoldal (hero, szalag, három kiemelt frissítés, rólunk, kártyák, módválasztó, bot, toplista, szabályzat, GYIK, finálé) |
 | `public/biztonsag.html` + `public/security.css` | a „Biztonság” oldal (`/biztonsag`): védelmi rétegek, egy támadás útja, adatkezelési táblázat. Tartalma a bot tényleges működését írja le (`docs/biztonsagi-vedelem.md`), ezért a bot biztonsági funkcióinak változásakor ezt is frissíteni kell. Szándékosan nem tartalmaz küszöbértékeket és belső részleteket. Az adatkezelési táblázat számai a `.env` alapértékei (`AUDIT_LOG_ARCHIVE_DAYS=180`, `MESSAGE_SNAPSHOT_DAYS=14`): ha ezeket vagy a `SECURITY_*_ENABLED` kapcsolókat módosítják, az oldalt is frissíteni kell. A szóhasználat a szerver ranglétráját követi (Próbaidős Admin → Admin → FőAdmin → Tulajdonos), „moderátor” nem szerepelhet. Ha a szerver `.env`-jébe `ANTHROPIC_API_KEY` kerül, bekapcsol az MI-képellenőrzés (az új tagok képeit külső szolgáltatás értékeli): ekkor az adatkezelési táblázatot ki kell egészíteni. |
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`) – ettől nem villan fel a tartalom betöltéskor |
 | `public/styles.css` | alapok (sötét téma, színtokenek), felső sáv, gombok, a füstös hero |
 | `public/sections.css` | a többi szekció, a kártyák mini-jelenetei, a 404 és a „mozgás kikapcsolva” szabályok |
-| `public/updates.css` | a „Frissítések” szekció (`#frissitesek`) 15 kártyája és élő mini-jelenetei, lásd lent |
+| `public/frissitesek.html` | a „Frissítések” oldal (`/frissitesek`): a bot mind a 15 friss újdonsága, mindegyik saját élő mini-jelenettel, lásd lent |
+| `public/updates.css` | a frissítés-kártyák és élő mini-jelenetei (a `/frissitesek` oldal, a főoldal `#frissitesek` része és a „Miért itt?” három jelenete), lásd lent |
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/app.js` | élő adatok, beúszások, a hero görgetési áttűnése, a Módok szekció, toplista (összesített és heti fülek), finálé-konfetti, animációkapcsoló |
@@ -37,37 +38,55 @@ A tulajdonos kérésére görgetéskor a részek között nincs éles határ, é
   közepén egy apró fénylő rombusszal. Új rész elé is tegyél egyet (`<div class="seam" aria-hidden="true" data-reveal>`).
 - A részek közti térköz kisebb lett (`.section`: legfeljebb 120 px fent és lent), hogy ne legyenek hosszú üres sávok.
 
+## A főoldal letisztítása (2026. október)
+
+A tulajdonos kérésére a főoldalon minden csak egyszer szerepel, és csak a hasznos infó marad. Ne kerüljenek vissza:
+- a Frissítések részbe csak a három kiemelt újdonság (a teljes lista a `/frissitesek` oldalon van, lásd lent);
+- a „Miért itt?” részben 6 kártya van, a védelemnél csak 3 pont (a többi a `/biztonsag` oldalon);
+- a Rólunk jobb oldalán egy rövid bekezdés (a funkciókat a „Miért itt?” sorolja fel), élő online-szám nélkül (az a herón van);
+- a Bot részben nincs parancslista, csak egy mondat, a csevegős bemutató és az „Összes parancs” gomb (`/parancsok`).
+
 ## Rólunk (`#rolunk`) és a szerver bemutatása
 
 - **Szóhasználat** (a tulajdonos kérésére, mindenhol így): a Counter-Strike 2 Hungary **Magyarország legnagyobb és
   legaktívabb CS2-közössége**, ahol a nap bármelyik órájában, bármelyik módhoz (Premier, Versengő, Szárnysegéd, Faceit) akad
   csapattárs. Mottó: „Csatlakozz, és soha többé ne játssz egyedül.” Ne „az egyik legnagyobb” – ez a főoldal szövegére, a
   meta-leírásokra, a strukturált adatokra (JSON-LD, GYIK), a `llms.txt`-re és a megosztási képekre is vonatkozik.
-- **A rész**: bal oldalt a cím, a fő állítás, a mottó (apró trikolórral), a „Csatlakozom” gomb és az élő online-szám; jobb
-  oldalt a bővebb leírás színes kiemelésekkel. Stílus: `sections.css` (`.section--about`, `.about__*`, `.hl--*`).
+- **A rész**: bal oldalt a cím, a fő állítás, a mottó (apró trikolórral) és a „Csatlakozom” gomb; jobb oldalt egy rövid
+  bekezdés színes kiemelésekkel (taglétszám kerekítve, `data-members-round`) és az útmutató linkje. Stílus: `sections.css` (`.section--about`, `.about__*`, `.hl--*`).
 
-## Frissítések (`#frissitesek`)
+## Frissítések (`/frissitesek` és a főoldal `#frissitesek` része)
 
-A főoldalon közvetlenül a hero után áll: a bot friss újdonságai, mindegyik egy kártyán, saját élő mini-jelenettel (ugyanúgy,
-mint a „Több, mint csapatkeresés” kártyái). Megosztható link: `cs2hun.hu/frissitesek`.
+A bot friss újdonságai, mindegyik egy kártyán, saját élő mini-jelenettel (ugyanúgy, mint a „Több, mint csapatkeresés”
+kártyái).
 
-- **Jelenleg 15 kártya**: SZINT-rangok (a SZINT-skála oszlopai), új XP- és kreditrendszer, új bolt (témák, avatárdíszek,
+- **A főoldalon** (közvetlenül a hero után) csak a három kiemelt kártya áll egy sorban (`.bento--feat`): Ládanyitás, 10 fős
+  PUG, Megújult kártyák; alattuk a „Mind a 15 frissítés” gomb a `/frissitesek` oldalra. 1060 px alatt kettő egymás mellett,
+  a harmadik alattuk; 760 px alatt oldalra húzható sorban, lapozóval (`app.js`: `setupUpdates`).
+- **A `/frissitesek` oldal** (`public/frissitesek.html`, kézzel szerkesztett, kereshető oldal, `og-frissitesek-2.jpg`
+  megosztási képpel): mind a 15 kártya a teljes rácsban (`.bento--all`), telefonon egymás alatt; a végén csatlakozásra hívó
+  doboz. Új frissítésnél az új kártya ide kerül; ha a főoldal kiemelt hármasába is, ott a régit cseréld le rá (a
+  kártya HTML-je a két helyen azonos, a főoldalon a leírás lehet rövidebb).
+- **A 15 kártya**: SZINT-rangok (a SZINT-skála oszlopai), új XP- és kreditrendszer, új bolt (témák, avatárdíszek,
   gyorsítók), megújult kártyák (öt kártya pakliban), ládanyitás (pörgő szalag, eladás/megtartás), raktár, csapatkereső
   (a jelentkező átkerül a kereső szobájába, lezárt hirdetés), 10 fős PUG (csapatok, pályatiltás), `/szerver-infó`,
   `/aktivitás`, heti toplista, rangkártya-szerkesztő, reakciók a CS2-frissítésekre, gyorsabb működés, erősebb védelem.
   A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek (`scripts/render-szint-skala.js`,
   `src/services/cardThemeShop.js`, `data/crates.json`, `src/services/pugManager.js`); ha ott változnak, itt is frissíteni kell.
   A `/szerver-infó` kártya számai élők (`data-stat`, mint a herón).
+- **A „Miért itt?” rész** három kártyája ugyanezeket a jeleneteket használja: a SZINT-kártya a SZINT-skálát (`.szl`), a
+  kredit-kártya a boltot (`.shop`), a védelem a feltört fiók jelenetét (`.gd`). Ha egy jelenet változik, mindkét helyen nézd
+  meg (a jelenetek a saját szélességükhöz igazodnak, a „Miért itt?” kártyáin `container-type: inline-size` kell hozzá).
 - **Felépítés**: minden kártya `article.panel.tile.upd.upd--<név>` a `.bento--upd` rácsban; benne `.scene` (a jelenet,
-  `aria-hidden`) és `.tile__text` (ikon, parancsok, cím, leírás). Asztali gépen 12 oszlopos rács (soronként 7+5 vagy 4+4+4),
-  760 px alatt a kártyák egy oldalra húzható sorban állnak, alattuk lapozóval (`app.js`: `setupUpdates`).
+  `aria-hidden`) és `.tile__text` (ikon, parancsok, cím, leírás). Asztali gépen 12 oszlopos rács (soronként 7+5 vagy 4+4+4).
 - **Animáció**: tiszta CSS (`transform`/`opacity`), csak a képernyőn lévő jeleneten fut (`.is-inview`, `setupScenes`). A
   jelenetek a saját szélességükhöz igazodnak (`@container`), így ugyanaz a jelenet a rácsban és a telefonos sorban is rendben
   van. Kikapcsolt mozgásnál minden jelenet egy beszédes végállapotban áll (az `updates.css` végén).
-- **Új kártya**: másold le egy hasonló méretű kártyát az `index.html`-ben, a jelenetét az `updates.css`-ben egy új,
+- **Új kártya**: másold le egy hasonló méretű kártyát a `frissitesek.html`-ben, a jelenetét az `updates.css`-ben egy új,
   `.upd--<név>` / saját előtagú blokkban írd meg (az osztálynevek ne ütközzenek a `sections.css`-ével), add meg a rácsbeli
   szélességét (a sor összege 12), és a „mozgás kikapcsolva” végállapotát. Ellenőrizd asztali, tablet- és telefonos
-  szélességen, mozgással és anélkül. A szekció leírását a `llms.txt` is tartalmazza.
+  szélességen, mozgással és anélkül. Az oldal leírását a `llms.txt` is tartalmazza, és a főoldal gombján a szám
+  („Mind a 15 frissítés”) is változik.
 
 ## Heti toplista (`#heti-toplista`)
 
@@ -126,7 +145,7 @@ előnézettel, és a hiányzó elemeket a kreditjükből megveszik.
 
 ## További fájlok és megoldások
 
-- `bot.css` + `app.js` (`setupBotChat`): a „Bot” szekció; a csevegő példaadatokkal készült. A parancs-chipek a `/parancsok#horgony` oldalra linkelnek (a horgony a parancs ékezet nélküli neve, pl. `#nyerogep`).
+- `bot.css` + `app.js` (`setupBotChat`): a „Bot” szekció: egy mondat, „Összes parancs” gomb (`/parancsok`) és a csevegő, példaadatokkal. A parancsok egyenként a `/parancsok#horgony` címen érhetők el (a horgony a parancs ékezet nélküli neve, pl. `#nyerogep`).
 
 ## A parancsok oldala (`/parancsok`)
 
@@ -257,11 +276,12 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   biztonsag`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
   oldal `og:image` / `twitter:image` címkéit is át kell írni (`index.html`, `biztonsag.html`, `csapattars-keresese.html`,
   a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, majd `node scripts/build-commands.mjs`). Most használatban:
-  `og-10.jpg` (főoldal), `og-biztonsag-2.jpg`, `og-parancsok-2.jpg`, `og-csapattars-2.jpg`, és a rövid linkeké (lent). A
+  `og-10.jpg` (főoldal), `og-biztonsag-2.jpg`, `og-parancsok-2.jpg`, `og-csapattars-2.jpg`, `og-frissitesek-2.jpg`
+  (a `/frissitesek` oldalé, a `frissitesek.html`-ben), és a rövid linkeké (lent). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/#bot` a főoldal képét
   mutatja – a szekciókhoz ezért vannak rövid linkek.
-- **Rövid linkek a főoldal szekcióihoz** (megosztáshoz): `cs2hun.hu/frissitesek`, `/rolunk`, `/miert`, `/modok`, `/bot`, `/toplista`,
-  `/heti-toplista`, `/szabalyzat`, `/gyik`. Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
+- **Rövid linkek a főoldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`, `/toplista`,
+  `/heti-toplista`, `/szabalyzat`, `/gyik` (a `/frissitesek` már önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
   (`og-<név>-2.jpg`, a Rólunké `og-rolunk-3.jpg`) és szöveggel, amely azonnal továbbvisz a főoldal megfelelő részére (`/#toplista` …; a `/heti-toplista` a
   heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
   szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a

@@ -12,14 +12,14 @@ Röviden:
 
 ## Fő oldalak
 
-- [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a bot friss újdonságai (Frissítések), a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
+- [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a bot három legnagyobb friss újdonsága (Frissítések), a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
 - [CS2-csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs keresése a szerveren.
 - [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, a szerver szerkezetének védelme, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
 - [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul – mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
 - [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
 - [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobákra vonatkozó szabályai.
-- [A bot](https://cs2hun.hu/#bot): a szerver saját botjának (CS2 HUN) bemutatója és parancsai.
-- [Frissítések](https://cs2hun.hu/#frissitesek): a bot friss újdonságai – SZINT-rangok és kreditjutalmak, új XP- és kreditrendszer, új bolt (rangkártya-témák, avatárdíszek, gyorsítók), megújult kártyák, rangkártya-szerkesztő, újratervezett ládanyitás és raktár, 10 fős PUG, a csapatkereső hangszoba-áthelyezése, /szerver-infó és /aktivitás egy képen, heti toplista, reakciók a CS2-frissítésekre, gyorsabb működés és erősebb védelem.
+- [A bot](https://cs2hun.hu/#bot): a szerver saját botjának (CS2 HUN) bemutatója; a parancsai a /parancsok oldalon.
+- [Frissítések](https://cs2hun.hu/frissitesek): a bot összes friss újdonsága egy oldalon – SZINT-rangok és kreditjutalmak, új XP- és kreditrendszer, új bolt (rangkártya-témák, avatárdíszek, gyorsítók), megújult kártyák, rangkártya-szerkesztő, újratervezett ládanyitás és raktár, 10 fős PUG, a csapatkereső hangszoba-áthelyezése, /szerver-infó és /aktivitás egy képen, heti toplista, reakciók a CS2-frissítésekre, gyorsabb működés és erősebb védelem. A főoldal Frissítések része (https://cs2hun.hu/#frissitesek) ebből hármat mutat: ládanyitás, 10 fős PUG, megújult kártyák.
 - [Toplista](https://cs2hun.hu/#toplista): a szerver legaktívabb tagjai összesítve és ezen a héten (élő adat); a heti lista közvetlenül: https://cs2hun.hu/#heti-toplista
 
 ## Mire jó a szerver?
