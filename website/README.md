@@ -213,7 +213,12 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   felirat („Counter-Strike 2 Hungary”) a betűköz kiegyenlítésével pontosan középen áll, a görgetősáv vékony és sötét
   (`scrollbar-color`).
 - **Megosztási képek és szövegek** (amit a Discord, a Messenger stb. a link mellé tesz): oldalanként saját kép és szöveg. A szöveg
-  az oldal `og:title` / `og:description` címkéje, a kép a `scripts/og-card.html` sablonból készül (`?page=home|biztonsag|
+  az oldal `og:title` / `og:description` címkéje. A cím (`og:title`, `twitter:title`) a tulajdonos kérésére csak a név, illetve
+  a név és a rész neve („Counter-Strike 2 Hungary”, „Counter-Strike 2 Hungary toplista”, „… biztonság”, „… parancsok”): a
+  mondatot („Itt mindig megvan az ötödik.”, „Mi újság a botnál?”) a kép mondja el, kétszer nem kell. `og:site_name` nincs, mert
+  a Discord a cím fölé külön sorba írná, és a név kétszer látszana. A böngészőfül és a Google-találat címe (`<title>`) a
+  kereséshez hosszabb maradhat. A Discord a link előnézetét egy ideig gyorsítótárazza, ezért egy már elküldött link a régi
+  szöveget mutathatja. A kép a `scripts/og-card.html` sablonból készül (`?page=home|biztonsag|
   parancsok|csapattars`): a háttér a weboldal füstje ugyanazzal a shaderrel (a `public/hero-smoke.js`-ből, kétszeres
   felbontásban, a hero arányában, így éles és nyugodt), rajta a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím.
   Oldalanként más a füst mintája és a fények hangulata (Biztonság: hideg kék, pajzzsal; Parancsok: meleg narancs,

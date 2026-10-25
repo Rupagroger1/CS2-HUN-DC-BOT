@@ -18,58 +18,59 @@ const publicDir = path.resolve(here, '..', 'public');
 const ORIGIN = 'https://cs2hun.hu';
 
 // név (a cím: /név), a főoldal horgonya, az oldal címe (h1), a megosztás címe és leírása, a kép és a leírása, a gomb felirata.
+// A megosztás címe csak a név és a rész neve („Counter-Strike 2 Hungary toplista”): a mondatot a megosztási kép mondja el.
 const LINKS = [
   {
     name: 'frissitesek', hash: 'frissitesek', heading: 'Frissítések', button: 'Tovább a frissítésekhez',
-    title: 'Mi újság a botnál? – Counter-Strike 2 Hungary frissítések',
+    title: 'Counter-Strike 2 Hungary frissítések',
     description: 'A CS2 HUN bot friss újdonságai: SZINT-rangok, új bolt, megújult kártyák, ládanyitás, raktár, 10 fős PUG, heti toplista és erősebb védelem.',
     image: 'og-frissitesek-1.jpg', alt: 'Counter-Strike 2 Hungary – „Mi újság a botnál?” felirat villámmal, gomolygó CS2-füstben',
   },
   {
     name: 'rolunk', hash: 'rolunk', heading: 'Rólunk', button: 'Tovább a bemutatkozáshoz',
-    title: 'Mi az a Counter-Strike 2 Hungary?',
+    title: 'Counter-Strike 2 Hungary bemutatkozás',
     description: 'Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta: csapattársak, CS2-hírek magyarul, rangok, saját hangszobák és nyereményjátékok egy helyen.',
     image: 'og-rolunk-1.jpg', alt: 'Counter-Strike 2 Hungary – „Mi az a CS2 Hungary?” felirat gomolygó CS2-füstben',
   },
   {
     name: 'miert', hash: 'miert', heading: 'Miért itt?', button: 'Tovább: miért itt?',
-    title: 'Több, mint csapatkeresés – Counter-Strike 2 Hungary',
+    title: 'Counter-Strike 2 Hungary funkciók',
     description: 'Csapat percek alatt, CS2-hírek magyarul, SZINT-rangok, saját hangszobák és nyereményjátékok: ezért érdemes a CS2 Hungary Discord-szerverén játszani.',
     image: 'og-miert-1.jpg', alt: 'Counter-Strike 2 Hungary – „Több, mint csapatkeresés.” felirat gomolygó CS2-füstben',
   },
   {
     name: 'modok', hash: 'modok', heading: 'Módok', button: 'Tovább a módokhoz',
-    title: 'Premier, Versengő, Szárnysegéd, Faceit – Counter-Strike 2 Hungary',
+    title: 'Counter-Strike 2 Hungary játékmódok',
     description: 'Bármelyik CS2-módhoz percek alatt találsz csapattársat a CS2 Hungary Discord-szerverén.',
     image: 'og-modok-1.jpg', alt: 'Counter-Strike 2 Hungary – „Premier. Versengő. Faceit.” felirat gomolygó CS2-füstben',
   },
   {
     name: 'bot', hash: 'bot', heading: 'A CS2 HUN bot', button: 'Tovább a bothoz',
-    title: 'Ismerd meg a CS2 HUN botot',
+    title: 'Counter-Strike 2 Hungary bot',
     description: 'A CS2 Hungary saját Discord-botja: csapatot keres, szintet és rangot oszt, kreditet számol, magyarul hírt ad a CS2-ről, és vigyáz a szerverre.',
     image: 'og-bot-1.jpg', alt: 'Counter-Strike 2 Hungary – „CS2 HUN bot.” felirat kék fényű CS2-füstben',
   },
   {
     name: 'toplista', hash: 'toplista', heading: 'Toplista', button: 'Tovább a toplistához',
-    title: 'A szerver legaktívabbjai – Counter-Strike 2 Hungary toplista',
+    title: 'Counter-Strike 2 Hungary toplista',
     description: 'Üzenetek és hangban töltött idő alapján, élőben frissítve – összesítve és heti bontásban is. Lépj szintet, és kerülj fel te is!',
     image: 'og-toplista-1.jpg', alt: 'Counter-Strike 2 Hungary – „A szerver legaktívabbjai.” felirat kupával, gomolygó CS2-füstben',
   },
   {
     name: 'heti-toplista', hash: 'heti-toplista', heading: 'Heti toplista', button: 'Tovább a heti toplistához',
-    title: 'Heti toplista – Counter-Strike 2 Hungary',
+    title: 'Counter-Strike 2 Hungary heti toplista',
     description: 'Ki volt a legaktívabb a héten? Üzenetek és hangban töltött idő alapján, élőben frissítve, minden héten újra.',
     image: 'og-heti-toplista-1.jpg', alt: 'Counter-Strike 2 Hungary – „Heti toplista.” felirat kupával, kék fényű CS2-füstben',
   },
   {
     name: 'szabalyzat', hash: 'szabalyzat', heading: 'Szabályzat', button: 'Tovább a szabályzathoz',
-    title: 'Szabályzat: fair play, mindenhol – Counter-Strike 2 Hungary',
+    title: 'Counter-Strike 2 Hungary szabályzat',
     description: 'A CS2 Hungary Discord-szerver szabályai: csalás, többfiókozás, diszkrimináció és mérgező viselkedés nélkül, egymást tisztelve.',
     image: 'og-szabalyzat-1.jpg', alt: 'Counter-Strike 2 Hungary – „Fair play, mindenhol.” felirat kék fényű CS2-füstben',
   },
   {
     name: 'gyik', hash: 'gyik', heading: 'Gyakori kérdések', button: 'Tovább a kérdésekhez',
-    title: 'Gyakori kérdések – Counter-Strike 2 Hungary',
+    title: 'Counter-Strike 2 Hungary GYIK',
     description: 'Minden, amit a magyar CS2-közösségről és a csapattársak kereséséről tudni érdemes.',
     image: 'og-gyik-1.jpg', alt: 'Counter-Strike 2 Hungary – „Kérdésed van?” felirat gomolygó CS2-füstben',
   },
@@ -98,7 +99,6 @@ function page(link) {
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Counter-Strike 2 Hungary">
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="${esc(url)}">
   <meta property="og:title" content="${esc(link.title)}">
