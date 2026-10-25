@@ -17,6 +17,8 @@ const checkOnly = process.argv.includes('--check');
 const ORIGIN = 'https://cs2hun.hu';
 const PAGE_PATH = '/parancsok';
 const TITLE = 'A CS2 HUN bot összes parancsa magyarul';
+// A link előnézetének címe (Discord, Messenger …): csak a név és a rész neve, a többit a megosztási kép mondja el.
+const SHARE_TITLE = 'Counter-Strike 2 Hungary parancsok';
 const DESCRIPTION = 'A CS2 HUN Discord-bot összes parancsa magyarul: /rank, /napi, /bolt, /blackjack, /nyerőgép, /stat és a többi – használat, példák, szabályok és árak.';
 
 const errors = [];
@@ -268,10 +270,9 @@ const html = `<!doctype html>
   <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
 
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="Counter-Strike 2 Hungary">
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
-  <meta property="og:title" content="${esc(TITLE)}">
+  <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
   <meta property="og:image" content="${ORIGIN}/img/og-parancsok-1.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -279,7 +280,7 @@ const html = `<!doctype html>
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Counter-Strike 2 Hungary – „/parancsok” felirat: a CS2 HUN bot minden parancsa, magyarul">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${esc(TITLE)}">
+  <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
   <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-1.jpg">
   <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – „/parancsok” felirat: a CS2 HUN bot minden parancsa, magyarul">
