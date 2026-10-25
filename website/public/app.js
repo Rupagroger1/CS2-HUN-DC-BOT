@@ -11,7 +11,6 @@
   // Visszatéréskor (fül váltás) csak akkor kérünk újra, ha az előző kérés óta legalább ennyi idő eltelt.
   const RETURN_REFRESH_MS = 60_000;
   const STALE_AFTER_MS = 15 * 60_000; // ennél régebbi adatnál nem „élő” a szám (pl. a bot épp újraindul)
-  const MILESTONE_STEP = 500;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
   const MOTION_KEY = 'cs2hun-motion';
 
@@ -46,14 +45,6 @@
     return typeof value === 'number' && Number.isFinite(value);
   }
 
-  // Névelő egy szám elé: „az”, ha a kiolvasása magánhangzóval kezdődik (öt…, ötven…, egy, ezer…), különben „a”.
-  function huArticle(value) {
-    const digits = String(Math.round(Math.abs(value)));
-    const lead = Number(digits[0]);
-    const leadGroupLength = digits.length % 3 || 3;
-    return lead === 5 || (lead === 1 && leadGroupLength === 1) ? 'az' : 'a';
-  }
-
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -82,51 +73,22 @@
     return () => cancelAnimationFrame(frame);
   }
 
-  // Egy szám a megadott érték szélességét foglalja el, bármi áll is benne. Kell, ha a szám sortördelődő szövegben áll:
-  // a mérföldkő nagy címében széles képernyőn a „Még 95 tag” még egy sorba fért, a „Még 232” után a „tag” már a második
-  // sorba került, így a szekció számolás közben 100 px-t nőtt, és a sáv meg az alatta lévő tartalom ugrott.
-  // em-ben, hogy ablakméretezéskor a betűmérettel együtt változzon.
-  function holdWidth(node, value) {
-    releaseWidth(node);
-    const shown = node.textContent;
-    node.textContent = formatNumber(value);
-    const width = node.getBoundingClientRect().width;
-    const fontSize = parseFloat(getComputedStyle(node).fontSize);
-    node.textContent = shown;
-    if (!(width > 0 && fontSize > 0)) return;
-    node.style.display = 'inline-block';
-    node.style.width = `${width / fontSize}em`;
-  }
-
-  function releaseWidth(node) {
-    node.style.width = '';
-    node.style.display = '';
-  }
-
   const countStops = new WeakMap();
 
   // Számláló-animáció egy elemen: az előző értéktől az újig (első alkalommal nulláról). Egy újabb érték leállítja a még
   // futó számolást (különben a régi a végén visszaírhatná a saját, elavult célértékét).
-  // keepWidth: számolás közben a szám végig a végső értéke szélességét foglalja el (lásd holdWidth).
-  function countTo(node, value, { keepWidth = false } = {}) {
+  function countTo(node, value) {
     countStops.get(node)?.();
-    if (keepWidth) releaseWidth(node);
     if (!isFiniteNumber(value)) {
       node.textContent = '–';
       return;
     }
     const from = Number(node.dataset.value ?? 0);
     node.dataset.value = String(value);
-    if (keepWidth) holdWidth(node, value);
     const stop = tween(from, value, from === 0 ? 1600 : 700, (v) => {
       node.textContent = formatNumber(v);
-    }, () => {
-      if (keepWidth) releaseWidth(node);
     });
-    countStops.set(node, () => {
-      stop();
-      if (keepWidth) releaseWidth(node);
-    });
+    countStops.set(node, stop);
   }
 
   // --- Beúszás görgetésre ------------------------------------------------------------------------------
@@ -146,20 +108,6 @@
       if (!revealObserver || reduced) node.classList.add('is-visible');
       else revealObserver.observe(node);
     }
-  }
-
-  function onceVisible(node, callback, threshold = 0.3) {
-    if (!('IntersectionObserver' in window)) {
-      callback();
-      return;
-    }
-    const observer = new IntersectionObserver((items) => {
-      if (items.some((item) => item.isIntersecting)) {
-        observer.disconnect();
-        callback();
-      }
-    }, { threshold });
-    observer.observe(node);
   }
 
   // A címek szavanként „felcsúsznak”: a szavakat egy-egy maszkolt dobozba tesszük (a beágyazott elemeket megtartva).
@@ -222,7 +170,6 @@
 
   function render(data) {
     renderStats(data);
-    renderMilestone(data?.stats?.members);
     renderBoard(data?.topLevels, data?.weekly);
   }
 
@@ -552,7 +499,7 @@
     update();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', () => { measure(); schedule(); }, { passive: true });
-    // Az oldal magassága a betöltés után is változhat (betűk, toplista, mérföldkő): ilyenkor újramérünk.
+    // Az oldal magassága a betöltés után is változhat (betűk, toplista): ilyenkor újramérünk.
     if ('ResizeObserver' in window) new ResizeObserver(() => { measure(); schedule(); }).observe(document.body);
   }
 
@@ -978,105 +925,6 @@
     setInterval(() => { if (!document.hidden) renderBoardPeriod(); }, 30_000);
   }
 
-  // --- Mérföldkő ------------------------------------------------------------------------------------------
-
-  const SEGMENTS = 40;
-  let milestoneLatest = null;
-  let milestoneShown = false;
-  let milestoneScheduled = false;
-
-  function renderMilestone(members) {
-    const section = $('[data-milestone]');
-    if (!section || !isFiniteNumber(members) || members <= 0) return;
-    // A cél a következő 500-as lépcső (5 982 tagnál a 6 000).
-    const target = (Math.floor(members / MILESTONE_STEP) + 1) * MILESTONE_STEP;
-    const missing = target - members;
-    const percent = Math.min(100, (members / target) * 100);
-    $$('[data-target-phrase]').forEach((node) => {
-      node.textContent = `${huArticle(target)} ${formatNumber(target)}`;
-    });
-    const bar = $('[data-milestone-bar]');
-    if (!bar.children.length) {
-      for (let i = 0; i < SEGMENTS; i += 1) {
-        const seg = el('i');
-        seg.style.setProperty('--si', String(i));
-        bar.append(seg);
-      }
-    }
-    bar.setAttribute('aria-valuenow', String(Math.round(percent)));
-    $('[data-milestone-now]').textContent = `${formatNumber(members)} tag`;
-    $('[data-milestone-percent]').textContent = `${Math.round(percent)}%`;
-    $('[data-milestone-goal]').textContent = formatNumber(target);
-    const on = Math.max(1, Math.round((percent / 100) * SEGMENTS));
-    const wasHidden = section.hidden;
-    // A szekció az adatok megérkezésekor jelenik meg. Ha a látogató már lejjebb görgetett (vagy #horgonnyal érkezett), a
-    // megjelenő blokk ne tolja el az olvasott tartalmat: a görgetést a blokk magasságával kiigazítjuk.
-    const reference = section.nextElementSibling;
-    const refBefore = wasHidden && reference ? reference.getBoundingClientRect().top : null;
-    section.hidden = false;
-    // Amíg a számlálás el nem indul, a helyén álló „–” is a végső szám helyét foglalja el: a cím már most úgy törik, ahogy a
-    // végén, így a számlálás indulásakor sem ugrik. A betűtípus betöltődése után újramérjük (más betűvel más a szélesség).
-    const missingNode = $('[data-milestone-missing]');
-    if (!milestoneShown) {
-      holdWidth(missingNode, missing);
-      document.fonts?.ready.then(() => {
-        if (!milestoneShown) holdWidth(missingNode, milestoneLatest.missing);
-      });
-    }
-    if (refBefore !== null) {
-      const shift = reference.getBoundingClientRect().top - refBefore;
-      // Csak akkor, ha az olvasott tartalom (a következő szekció) a beszúrás alatt van, a látótér tetején vagy fölötte.
-      if (shift > 0 && refBefore <= 120) window.scrollBy({ top: shift, behavior: 'instant' });
-    }
-    // A sáv csak odagörgetéskor töltődik fel; addig érkezhet frissebb adat is, ezért mindig a legutóbbit rajzoljuk ki.
-    milestoneLatest = { missing, on };
-    const apply = () => {
-      milestoneShown = true;
-      countTo(missingNode, milestoneLatest.missing, { keepWidth: true });
-      $$('i', bar).forEach((seg, i) => seg.classList.toggle('is-on', i < milestoneLatest.on));
-    };
-    if (milestoneShown) apply();
-    else if (!milestoneScheduled) {
-      milestoneScheduled = true;
-      onceVisible(section, apply, 0.35);
-    }
-  }
-
-  // --- Meghívó másolása -------------------------------------------------------------------------------------
-
-  function setupCopy() {
-    for (const button of $$('[data-copy]')) {
-      const label = $('[data-copy-label]', button);
-      const icon = $('[data-copy-icon] use', button);
-      let timer = 0;
-      button.addEventListener('click', async () => {
-        const text = button.dataset.copy;
-        let ok = false;
-        try {
-          await navigator.clipboard.writeText(text);
-          ok = true;
-        } catch {
-          const area = el('textarea');
-          area.value = text;
-          area.setAttribute('readonly', '');
-          area.style.position = 'fixed';
-          area.style.opacity = '0';
-          document.body.append(area);
-          area.select();
-          try { ok = document.execCommand('copy'); } catch { ok = false; }
-          area.remove();
-        }
-        if (label) label.textContent = ok ? 'Másolva!' : 'Nem sikerült';
-        if (ok && icon) icon.setAttribute('href', '#i-check');
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (label) label.textContent = 'Link másolása';
-          icon?.setAttribute('href', '#i-copy');
-        }, 2200);
-      });
-    }
-  }
-
   // --- Finálé: konfetti az ötödik helyen ----------------------------------------------------------------------
 
   function setupFinale() {
@@ -1220,7 +1068,7 @@
 
   // --- #Horgony a betöltés alatt ---------------------------------------------------------------------------
   // Ha a lapot #horgonnyal nyitják (pl. /#szabalyzat), a böngésző a betöltéskor a helyére görget, de az élő adatok (a
-  // toplista sorai, a mérföldkő-blokk) utána érkeznek, és lejjebb tolják a célt. A cél a betöltés első pár másodpercében
+  // toplista sorai) utána érkeznek, és lejjebb tolják a célt. A cél a betöltés első pár másodpercében
   // a helyén marad; a guard azonnal leáll, ha a látogató görget, kattint vagy billentyűt nyom.
   function setupHashGuard() {
     let id = '';
@@ -1327,7 +1175,7 @@
       ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
       ['brand', setupBrandLinks], ['hero', setupHero], ['ambient', setupAmbient], ['titleLight', setupTitleLight], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['updates', setupUpdates], ['spotlight', setupSpotlight],
-      ['modes', setupModes], ['board', setupBoardTabs], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
+      ['modes', setupModes], ['board', setupBoardTabs], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],
     ];
     for (const [name, step] of steps) {
@@ -1343,7 +1191,7 @@
     if (timings) window.__initTimes = timings;
     root.dataset.ready = '1';
     // Élő adat csak ott kell, ahol van mit kirajzolni (a főoldalon); visszatéréskor azonnal frissül.
-    if ($('[data-stat], [data-board-rows], [data-milestone], [data-members-round]')) {
+    if ($('[data-stat], [data-board-rows], [data-members-round]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => {

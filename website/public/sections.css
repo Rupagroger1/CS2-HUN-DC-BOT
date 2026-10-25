@@ -1873,105 +1873,6 @@ html.no-app .team .member {
 }
 
 /* ---------------------------------------------------------------------------------------------------
-   Mérföldkő
-   --------------------------------------------------------------------------------------------------- */
-
-.milestone {
-  position: relative;
-  padding: clamp(60px, 8vw, 110px) 0;
-  background:
-    radial-gradient(ellipse 50% 70% at 20% 50%, rgba(255, 106, 43, 0.1), transparent 70%),
-    radial-gradient(ellipse 40% 60% at 100% 50%, rgba(91, 157, 255, 0.06), transparent 70%);
-}
-
-.milestone[hidden] {
-  display: none;
-}
-
-.milestone__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(28px, 5vw, 80px);
-  align-items: center;
-}
-
-.milestone__title {
-  margin: 0;
-  font: 900 clamp(52px, 7vw, 112px)/0.9 var(--display);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-}
-
-.milestone__title b {
-  color: var(--amber);
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
-.milestone__sub {
-  margin: 14px 0 22px;
-  color: var(--mute);
-  font-size: clamp(16px, 1.4vw, 20px);
-}
-
-.invite {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.invite__link {
-  padding: 12px 16px;
-  font: 600 18px/1 var(--display);
-  letter-spacing: 0.08em;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px dashed var(--line-2);
-  border-radius: 10px;
-}
-
-.segbar {
-  display: grid;
-  grid-template-columns: repeat(40, minmax(0, 1fr));
-  gap: 4px;
-  height: clamp(38px, 4vw, 54px);
-}
-
-.segbar i {
-  background: rgba(255, 255, 255, 0.06);
-  transform: skewX(-14deg);
-}
-
-.segbar i.is-on {
-  background: linear-gradient(180deg, #e0561f, #c8380a);
-  box-shadow: 0 6px 14px -6px rgba(255, 106, 43, 0.6);
-  animation: seg-on 0.5s var(--ease) both;
-  animation-delay: calc(var(--si, 0) * 22ms);
-}
-
-@keyframes seg-on {
-  from {
-    opacity: 0;
-    transform: skewX(-14deg) scaleY(0.2);
-  }
-}
-
-.segbar__legend {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 12px;
-  font: 600 16px/1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
-
-.segbar__legend span:nth-child(2) {
-  color: var(--amber-ink);
-}
-
-/* ---------------------------------------------------------------------------------------------------
    Toplista (scoreboard)
    --------------------------------------------------------------------------------------------------- */
 
@@ -3184,7 +3085,6 @@ html.js:not(.has-live) .about__live {
     padding: 14px 14px 18px;
   }
   .mode-tab__tag { display: none; }
-  .milestone__inner { grid-template-columns: 1fr; }
   .rules-wrap { grid-template-columns: 1fr; }
   .rules-wrap .section__head { position: static; }
 }
@@ -3194,7 +3094,6 @@ html.js:not(.has-live) .about__live {
 
   /* Telefonon a nagy címekben több levegő a betűk és a sorok között (a sűrített betűk kis méretben összefolynak). */
   .section__title,
-  .milestone__title,
   .finale__title {
     letter-spacing: 0.03em;
     line-height: 0.98;
@@ -3301,4 +3200,3 @@ html[data-motion="off"] .stamp { opacity: 1; }
 html[data-motion="off"] .lfg__room { opacity: 1; }
 html[data-motion="off"] .gift__ticket { opacity: 1; transform: translate(-50%, 0); }
 html[data-motion="off"] .strip { transform: translateY(-186px); }
-html[data-motion="off"] .segbar i.is-on { opacity: 1; }
