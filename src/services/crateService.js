@@ -5,12 +5,16 @@ const CRATE_CACHE_REFRESH_MS = Number.isFinite(Number.parseInt(process.env.CRATE
   ? Math.max(0, Number.parseInt(process.env.CRATE_CACHE_REFRESH_MS ?? '30000', 10))
   : 30000;
 
+// Egy tárgy eladási értéke a láda árához mérten, ritkaság (szín) szerint. Mint a játékban, a ládát általában
+// veszteséggel nyitod: a kék, lila és rózsaszín tárgy kevesebbet ér a ládánál, nyereséget csak a piros és a
+// kés/kesztyű hoz. A crates.json esélyeivel a nyitások kb. 8%-a nyereséges, és átlagosan az ár ~77%-a jön vissza.
+// Ez a sáv a döntő: a crates.json régi sellMin/sellMax értékei (a láda ára fölött) csak szín nélküli tárgynál számítanak.
 const CRATE_VALUE_RANGES = {
-  blue: [0.99, 1.08],
-  purple: [1.03, 1.16],
-  pink: [1.1, 1.32],
-  red: [1.3, 1.85],
-  gold: [2.8, 4.8],
+  blue: [0.3, 0.5],
+  purple: [0.5, 0.8],
+  pink: [0.8, 0.98],
+  red: [1.6, 3],
+  gold: [6, 12],
 };
 
 function normalizeCrateLootItem(item, cratePrice) {
@@ -19,38 +23,24 @@ function normalizeCrateLootItem(item, cratePrice) {
   }
 
   const toRounded = (value) => Math.max(50, Math.round(value / 50) * 50);
-  const explicitSellMin = Number.parseInt(item.sellMin, 10);
-  const explicitSellMax = Number.parseInt(item.sellMax, 10);
   const color = typeof item.color === 'string' ? item.color.trim().toLowerCase() : '';
   const range = CRATE_VALUE_RANGES[color] ?? null;
   const normalized = { ...item };
-  const suggestedSellMin = range && Number.isFinite(cratePrice) && cratePrice > 0
-    ? toRounded(cratePrice * range[0])
-    : null;
-  const suggestedSellMax = range && Number.isFinite(cratePrice) && cratePrice > 0
-    ? Math.max(suggestedSellMin, toRounded(cratePrice * range[1]))
-    : null;
 
+  if (range && Number.isFinite(cratePrice) && cratePrice > 0) {
+    normalized.sellMin = toRounded(cratePrice * range[0]);
+    normalized.sellMax = Math.max(normalized.sellMin, toRounded(cratePrice * range[1]));
+    return normalized;
+  }
+
+  const explicitSellMin = Number.parseInt(item.sellMin, 10);
+  const explicitSellMax = Number.parseInt(item.sellMax, 10);
   if (Number.isFinite(explicitSellMin) && explicitSellMin > 0) {
-    normalized.sellMin = Number.isFinite(suggestedSellMin)
-      ? Math.max(explicitSellMin, suggestedSellMin)
-      : explicitSellMin;
+    normalized.sellMin = explicitSellMin;
     normalized.sellMax = Number.isFinite(explicitSellMax) && explicitSellMax >= explicitSellMin
       ? explicitSellMax
       : explicitSellMin;
-    if (Number.isFinite(suggestedSellMax)) {
-      normalized.sellMax = Math.max(normalized.sellMax, suggestedSellMax);
-    }
-    normalized.sellMax = Math.max(normalized.sellMin, normalized.sellMax);
-    return normalized;
   }
-
-  if (!range || !Number.isFinite(cratePrice) || cratePrice <= 0) {
-    return normalized;
-  }
-
-  normalized.sellMin = suggestedSellMin;
-  normalized.sellMax = suggestedSellMax;
   return normalized;
 }
 
@@ -268,3 +258,5 @@ class CrateService {
 }
 
 module.exports = CrateService;
+// A gazdasági próba ugyanígy számolja az értékeket, mint élesben.
+module.exports.normalizeCrate = normalizeCrate;

@@ -9,8 +9,11 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
   const env = await boot({ seed: 71 });
   const { world } = env;
   const { check, section, expectConsole, finish } = createRunner(env);
-  // A valódi ládalista (csak olvassuk).
-  const crates = JSON.parse(fs.readFileSync(path.join(SRC_ROOT, 'data', 'crates.json'), 'utf8')).filter((crate) => crate.enabled !== false);
+  // A valódi ládalista (csak olvassuk), az élessel azonos értékszámítással (crateService).
+  const { normalizeCrate } = require(src('services/crateService.js'));
+  const crates = JSON.parse(fs.readFileSync(path.join(SRC_ROOT, 'data', 'crates.json'), 'utf8'))
+    .map(normalizeCrate)
+    .filter((crate) => crate && crate.enabled !== false);
   world.client.crateService = {
     async refreshRuntime() {},
     getEnabledCrates: () => crates,
@@ -169,6 +172,48 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
       if (balanceOf(message) !== expected || (await env.balance(user)) !== expected) wrong += 1; // eslint-disable-line no-await-in-loop
     }
     check(`${crates.length} láda: mindegyiknél a jó láda és pontos egyenleg`, wrong === 0, `${wrong} eltérés`);
+  });
+
+  await section('LB8 a láda általában veszteséges: ritkán ér többet a tárgy, mint a láda ára', async () => {
+    // Elmélet: a kék, lila, rózsaszín tárgy mindig kevesebbet ér a ládánál; ládánként a várható visszatérülés és a
+    // nyereséges nyitások aránya a beállított esélyekből.
+    const bad = [];
+    for (const each of crates) {
+      const total = each.loot.reduce((sum, item) => sum + item.chance, 0);
+      let expected = 0;
+      let profitShare = 0;
+      for (const item of each.loot) {
+        const share = item.chance / total;
+        const width = item.sellMax - item.sellMin + 1;
+        expected += share * ((item.sellMin + item.sellMax) / 2);
+        profitShare += share * (Math.max(0, Math.min(width, item.sellMax - each.price)) / width);
+        if (['blue', 'purple', 'pink'].includes(item.color) && item.sellMax >= each.price) bad.push(`${each.name}: ${item.name} ${item.sellMax}`);
+      }
+      const rtp = expected / each.price;
+      if (rtp < 0.6 || rtp > 0.85) bad.push(`${each.name}: visszatérülés ${(rtp * 100).toFixed(1)}%`);
+      if (profitShare < 0.03 || profitShare > 0.12) bad.push(`${each.name}: nyereséges nyitás ${(profitShare * 100).toFixed(1)}%`);
+    }
+    check('minden ládánál: köznapi tárgy a láda ára alatt, 60–85% visszatérülés, 3–12% nyereséges nyitás', bad.length === 0, bad.join(' | '));
+
+    // Gyakorlat: a valódi pénzmozgás (economy.openCrate) 3000 nyitáson.
+    const { openCrate } = require(src('services/economy.js'));
+    const user = await env.user('Statisztika', 100_000_000);
+    const opens = 3000;
+    let paid = 0;
+    let returned = 0;
+    let profitable = 0;
+    for (let i = 0; i < opens; i += 1) {
+      const each = crates[i % crates.length];
+      const result = await openCrate({ guildId: world.guild.id, userId: user.id, crate: each }); // eslint-disable-line no-await-in-loop
+      paid += each.price;
+      returned += result.item.sellValue;
+      if (result.item.sellValue > each.price) profitable += 1;
+    }
+    const rtp = returned / paid;
+    const profitShare = profitable / opens;
+    check(`${opens} nyitás: az egyenleg pontosan az árakkal csökkent`, (await env.balance(user)) === 100_000_000 - paid);
+    check('a nyitások legfeljebb 12%-a nyereséges', profitShare <= 0.12 && profitShare > 0, `${(profitShare * 100).toFixed(1)}%`);
+    check('átlagosan kevesebb jön vissza, mint az ár (60–90%)', rtp >= 0.6 && rtp <= 0.9, `${(rtp * 100).toFixed(1)}%`);
   });
 
   // ---------- Raktár ----------
