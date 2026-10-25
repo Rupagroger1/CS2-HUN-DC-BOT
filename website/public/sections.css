@@ -2669,11 +2669,11 @@ html.no-app .team .member {
   height: 1em;
 }
 
-/* Rólunk: bal oldalt a cím, a fő állítás és a csatlakozás, jobb oldalt a bővebb leírás színes kiemelésekkel, alattuk négy
-   színes tény-kártya (élő taglétszám, 0–24, a négy mód, 2023 óta). Mögötte halvány tűz- és jégfény. */
+/* Rólunk: bal oldalt a cím, a fő állítás és a csatlakozás, jobb oldalt a bővebb leírás színes kiemelésekkel.
+   Mögötte halvány tűz- és jégfény. */
 .section--about {
   isolation: isolate;
-  padding-bottom: clamp(40px, 6vw, 88px);
+  padding-bottom: clamp(24px, 4vw, 56px);
 }
 
 .section--about::before {
@@ -2805,117 +2805,6 @@ html.js:not(.has-live) .about__live {
 .about__more {
   margin: 22px 0 0;
 }
-
-.facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(12px, 1.4vw, 20px);
-  margin: clamp(44px, 5.5vw, 80px) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fact {
-  --c: #ff6a2b;
-  --c2: #ffb02e;
-  --glow: rgba(255, 106, 43, 0.16);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: clamp(20px, 2vw, 28px);
-  overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 0% 0%, var(--glow), transparent 62%),
-    linear-gradient(165deg, var(--panel-2), var(--panel) 70%);
-  border: 1px solid color-mix(in srgb, var(--c) 32%, transparent);
-  border-radius: var(--radius);
-  box-shadow: 0 24px 44px -30px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.4s;
-}
-
-.fact::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--c), var(--c2));
-}
-
-@media (hover: hover) {
-  .fact:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--c) 60%, transparent);
-    box-shadow: 0 30px 54px -28px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  }
-}
-
-.fact--green { --c: #3ddc84; --c2: #a7f070; --glow: rgba(61, 220, 132, 0.14); }
-.fact--ice { --c: #5b9dff; --c2: #a77bff; --glow: rgba(91, 157, 255, 0.16); }
-.fact--hu { --c: #e0394d; --c2: #4f8f5f; --glow: rgba(224, 57, 77, 0.12); }
-
-.fact__ico {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  color: var(--c);
-  background: color-mix(in srgb, var(--c) 13%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
-  border-radius: 12px;
-}
-
-.fact--hu .fact__ico {
-  color: #fff;
-  background: linear-gradient(135deg, rgba(224, 57, 77, 0.3), rgba(255, 255, 255, 0.08) 50%, rgba(79, 143, 95, 0.32));
-  border-color: rgba(255, 255, 255, 0.22);
-}
-
-.fact__num {
-  font: 900 clamp(40px, 4.2vw, 60px)/0.95 var(--display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  background-image: linear-gradient(180deg, #fff 10%, var(--c) 120%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.fact--hu .fact__num {
-  background-image: linear-gradient(90deg, #ff6b7d 0%, #fff 50%, #7fd497 100%);
-}
-
-.fact__label {
-  color: var(--text-2);
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-.fact__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.fact__chips i {
-  padding: 5px 9px;
-  font: 600 13px/1 var(--display);
-  font-style: normal;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--k, #fff);
-  background: color-mix(in srgb, var(--k, #fff) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--k, #fff) 40%, transparent);
-  border-radius: 6px;
-}
-
-.fact__chips i:nth-child(1) { --k: #c9a0ff; }
-.fact__chips i:nth-child(2) { --k: #8fc1ff; }
-.fact__chips i:nth-child(3) { --k: #5fe0b0; }
-.fact__chips i:nth-child(4) { --k: #ff7a3d; }
 .modes__guide {
   margin: 28px 0 0;
 }
@@ -3250,7 +3139,6 @@ html.js:not(.has-live) .about__live {
   .tile--gift { grid-column: span 6; }
   .tile--gift { grid-column: span 12; }
   .about { grid-template-columns: 1fr; align-items: start; }
-  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modes { grid-template-columns: 1fr; }
   .modes__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mode-tab {
@@ -3265,11 +3153,6 @@ html.js:not(.has-live) .about__live {
 }
 
 @media (max-width: 760px) {
-  .fact { padding: 18px 16px 20px; gap: 8px; }
-  .fact__ico { width: 38px; height: 38px; }
-  .fact__num { font-size: clamp(30px, 9vw, 40px); }
-  .fact__label { font-size: 14px; }
-  .fact__chips i { padding: 4px 7px; font-size: 12px; }
   .about__cta .btn { width: 100%; }
 
   /* Telefonon a nagy címekben több levegő a betűk és a sorok között (a sűrített betűk kis méretben összefolynak). */

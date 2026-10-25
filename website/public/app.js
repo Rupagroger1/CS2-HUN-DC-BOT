@@ -190,7 +190,7 @@
   function setupReveal() {
     $$('[data-split]').forEach((node) => splitWords(node));
     // Egy rácson belül a testvérek egymás után érkeznek.
-    for (const group of $$('.bento, .rules, .facts')) {
+    for (const group of $$('.bento, .rules')) {
       $$('[data-reveal]', group).forEach((node, index) => node.style.setProperty('--d', `${(index % 3) * 0.09}s`));
     }
     observeReveal($$('[data-reveal]'));
