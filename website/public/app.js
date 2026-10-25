@@ -512,6 +512,50 @@
     }, { passive: true });
   }
 
+  // --- Közös háttér a részek mögött -------------------------------------------------------------------------
+
+  // A rögzített háttér (halvány füst + tűz- és jégfény) a hero kifutásával fokozatosan erősödik (így a hero alja és a
+  // következő rész között nincs éles határ), görgetéskor pedig lassan úszik: a füst kicsit felfelé, a fények körbe. Csak
+  // transform és opacity változik (nincs újrarajzolás); a méreteket csak átméretezéskor méri újra.
+  function setupAmbient() {
+    const ambient = $('[data-ambient]');
+    if (!ambient || reduced) return;
+    const [smoke, glow] = ambient.children;
+    const hero = $('[data-hero]');
+    const sway = calm ? 0.4 : 1;
+    let heroEnd = 0;
+    let maxScroll = 1;
+    let viewport = window.innerHeight;
+    let frame = 0;
+
+    function measure() {
+      viewport = window.innerHeight;
+      heroEnd = hero ? hero.offsetTop + hero.offsetHeight : 0;
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - viewport);
+    }
+
+    function update() {
+      frame = 0;
+      const y = window.scrollY;
+      // 0, amíg a hero alja a képernyő aljáig nem ér; teljes, mire a hero majdnem teljesen kifutott.
+      const fade = Math.min(1, Math.max(0, (y - (heroEnd - viewport)) / (viewport * 0.85)));
+      const p = y / maxScroll;
+      ambient.style.opacity = fade.toFixed(3);
+      smoke.style.transform = `translate3d(0, ${(-p * 7 * sway).toFixed(2)}%, 0) scale(1.06)`;
+      glow.style.transform = `translate3d(${(Math.sin(p * Math.PI * 2) * 9 * sway).toFixed(2)}%, ${(Math.cos(p * Math.PI * 3) * 6 * sway).toFixed(2)}%, 0)`;
+    }
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    measure();
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', () => { measure(); schedule(); }, { passive: true });
+    // Az oldal magassága a betöltés után is változhat (betűk, toplista, mérföldkő): ilyenkor újramérünk.
+    if ('ResizeObserver' in window) new ResizeObserver(() => { measure(); schedule(); }).observe(document.body);
+  }
+
   // --- Frissítések: telefonon oldalra húzható sor, lapozóval -------------------------------------------
 
   // Széles képernyőn a kártyák rácsban állnak (nincs mit lapozni, a lapozó rejtve marad); keskenyen egy sorban,
@@ -1281,7 +1325,7 @@
     const timings = new URLSearchParams(location.search).has('debug') ? [] : null;
     const steps = [
       ['hashGuard', setupHashGuard], ['reveal', setupReveal], ['topbar', setupTopbar],
-      ['brand', setupBrandLinks], ['hero', setupHero], ['titleLight', setupTitleLight], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
+      ['brand', setupBrandLinks], ['hero', setupHero], ['ambient', setupAmbient], ['titleLight', setupTitleLight], ['magnet', setupMagnet], ['navSpy', setupNavSpy],
       ['tape', setupTape], ['tapeSpeed', setupTapeSpeed], ['scenes', setupScenes], ['updates', setupUpdates], ['spotlight', setupSpotlight],
       ['modes', setupModes], ['board', setupBoardTabs], ['copy', setupCopy], ['finale', setupFinale], ['motionToggle', setupMotionToggle],
       ['botChat', setupBotChat], ['season', setupSeason],

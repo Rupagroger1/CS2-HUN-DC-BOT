@@ -23,6 +23,20 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
 | `scripts/render-og.mjs` + `scripts/og-card.html` | a megosztási kép (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva, élesen kicsinyítve |
 
+## Háttér és átmenetek a részek között
+
+A tulajdonos kérésére görgetéskor a részek között nincs éles határ, és a háttér sehol sem túl sötét.
+
+- **Közös háttér** (`.ambient` az `index.html` elején, stílusa a `sections.css`-ben, mozgatása az `app.js`
+  `setupAmbient` függvényében): egyetlen, a képernyőhöz rögzített réteg (halvány füst, a hero állóképe, és tűz- meg
+  jégfény) minden rész mögött. A részeknek nincs saját háttérfoltjuk (ne is kapjanak: az éles határt adna). Görgetéskor a
+  füst kicsit felfelé, a fények körbe úsznak (csak `transform`), és a háttér a hero kifutásával fokozatosan erősödik,
+  így a hero alja és az első rész között sincs határ. Kikapcsolt animációknál a háttér végig teljes erővel látszik, az
+  első rész teteje a hero sötét aljából olvad bele. A `body` ezért átlátszó (az alapszín a `html`-en van).
+- **Fénycsík a részek között** (`.seam`): vékony, tűzből jégbe váltó csík, amely a képernyőre érve középről kinyílik, a
+  közepén egy apró fénylő rombusszal. Új rész elé is tegyél egyet (`<div class="seam" aria-hidden="true" data-reveal>`).
+- A részek közti térköz kisebb lett (`.section`: legfeljebb 120 px fent és lent), hogy ne legyenek hosszú üres sávok.
+
 ## Rólunk (`#rolunk`) és a szerver bemutatása
 
 - **Szóhasználat** (a tulajdonos kérésére, mindenhol így): a Counter-Strike 2 Hungary **Magyarország legnagyobb és

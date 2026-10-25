@@ -103,11 +103,12 @@ html {
   scrollbar-width: thin;
 }
 
+/* A body átlátszó: mögötte (a html alapszínén) a közös háttér (.ambient) látszik. */
 body {
   margin: 0;
   min-height: 100vh;
   min-height: 100svh;
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   font: 400 16px/1.6 var(--body);
   -webkit-font-smoothing: antialiased;
