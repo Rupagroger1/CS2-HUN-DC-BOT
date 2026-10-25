@@ -274,15 +274,15 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-1.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-2.jpg">
   <meta property="og:image:type" content="image/jpeg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image:width" content="2400">
+  <meta property="og:image:height" content="1260">
   <meta property="og:image:alt" content="Counter-Strike 2 Hungary – „/parancsok” felirat: a CS2 HUN bot minden parancsa, magyarul">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-1.jpg">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-2.jpg">
   <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – „/parancsok” felirat: a CS2 HUN bot minden parancsa, magyarul">
 
   <script type="application/ld+json">
