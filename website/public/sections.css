@@ -61,7 +61,112 @@
 
 .section {
   position: relative;
-  padding: clamp(76px, 10vw, 148px) 0;
+  padding: clamp(60px, 8vw, 120px) 0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Közös háttér és átmenetek a részek között
+   Egyetlen, a képernyőhöz rögzített réteg (halvány füst + tűz- és jégfény) az összes rész mögött: nincs részenként külön
+   háttérfolt, így nincs éles határ. Görgetéskor lassan úszik, és a hero kifutásával fokozatosan erősödik (app.js:
+   setupAmbient). A részek között egy vékony fénycsík nyílik ki középről, amikor a képernyőre ér (.seam).
+   --------------------------------------------------------------------------------------------------- */
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Mozgás nélkül, vagy ha az app.js nem indult el, a háttér végig teljes erővel látszik. */
+html[data-motion="off"] .ambient,
+html.no-app .ambient,
+html:not(.js) .ambient {
+  opacity: 1;
+}
+
+.ambient__smoke,
+.ambient__glow {
+  position: absolute;
+  will-change: transform;
+}
+
+.ambient__smoke {
+  inset: -8% -6%;
+  opacity: 0.3;
+  background: var(--smoke) center / cover no-repeat;
+  transform: scale(1.06);
+}
+
+.ambient__glow {
+  inset: -25%;
+  background:
+    radial-gradient(34% 30% at 22% 72%, rgba(255, 106, 43, 0.17), transparent 70%),
+    radial-gradient(32% 28% at 78% 30%, rgba(91, 157, 255, 0.15), transparent 70%),
+    radial-gradient(60% 45% at 50% 50%, rgba(255, 255, 255, 0.025), transparent 70%);
+}
+
+/* A hero alja a sötét alapszínbe fut ki: az első rész teteje ugyanabból a színből olvad bele a közös háttérbe (így
+   akkor sincs határ, ha a háttér nem görgetéssel halványodik be, például kikapcsolt animációknál). */
+.section--updates::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: clamp(220px, 30vh, 360px);
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--bg), rgba(10, 11, 15, 0));
+}
+
+.seam {
+  position: relative;
+  width: min(720px, 72%);
+  height: 1px;
+  margin: 0 auto;
+}
+
+.seam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 106, 43, 0.85) 26%, #fff3e8 50%, rgba(91, 157, 255, 0.85) 74%, transparent);
+  box-shadow: 0 0 16px rgba(255, 150, 90, 0.35), 0 0 34px rgba(91, 157, 255, 0.18);
+  transform: scaleX(0);
+  transition: transform 1.3s var(--ease) 0.1s;
+}
+
+/* Középen apró, fénylő rombusz, amely a csík után gyúl fel. */
+.seam::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  background: #fff3e8;
+  box-shadow: 0 0 10px rgba(255, 170, 110, 0.9), 0 0 22px rgba(255, 106, 43, 0.6);
+  transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  transition: transform 0.6s var(--ease) 0.75s;
+}
+
+.seam.is-visible::before {
+  transform: scaleX(1);
+}
+
+.seam.is-visible::after {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1);
+}
+
+html[data-motion="off"] .seam::before,
+html.no-app .seam::before {
+  transform: none;
+}
+
+html[data-motion="off"] .seam::after,
+html.no-app .seam::after {
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .section__head {
@@ -1332,36 +1437,6 @@ html.no-app .team .member {
   isolation: isolate;
 }
 
-/* Halvány füst a szekció hátterében (a hero állóképe), fent és lent elhalványítva. */
-.section--modes::after,
-.section--board::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  opacity: 0.16;
-  background: var(--smoke) center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
-  mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
-}
-
-.section--board::after {
-  opacity: 0.1;
-  transform: scaleX(-1);
-}
-
-.section--modes::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 50% 40% at 0% 40%, rgba(91, 157, 255, 0.09), transparent 70%),
-    radial-gradient(ellipse 40% 40% at 100% 70%, rgba(255, 106, 43, 0.075), transparent 70%);
-}
-
 .modes {
   display: grid;
   grid-template-columns: minmax(250px, 0.4fr) minmax(0, 1fr);
@@ -1804,11 +1879,9 @@ html.no-app .team .member {
 .milestone {
   position: relative;
   padding: clamp(60px, 8vw, 110px) 0;
-  border-block: 1px solid var(--line);
   background:
-    radial-gradient(ellipse 60% 100% at 20% 50%, rgba(255, 106, 43, 0.12), transparent 70%),
-    radial-gradient(ellipse 50% 90% at 100% 50%, rgba(91, 157, 255, 0.07), transparent 70%),
-    linear-gradient(180deg, var(--bg-2), #0b0c10);
+    radial-gradient(ellipse 50% 70% at 20% 50%, rgba(255, 106, 43, 0.1), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 100% 50%, rgba(91, 157, 255, 0.06), transparent 70%);
 }
 
 .milestone[hidden] {
@@ -1901,15 +1974,6 @@ html.no-app .team .member {
 /* ---------------------------------------------------------------------------------------------------
    Toplista (scoreboard)
    --------------------------------------------------------------------------------------------------- */
-
-.section--board::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(ellipse 50% 40% at 100% 20%, rgba(255, 106, 43, 0.075), transparent 70%);
-}
 
 /* Fülek a toplista fölött (összesített / ez a hét / múlt hét) és az időszak sora. Csak heti adat esetén látszanak. */
 .board-bar {
@@ -2335,22 +2399,8 @@ html.no-app .team .member {
   padding: clamp(96px, 13vw, 190px) 0 clamp(90px, 12vw, 170px);
   text-align: center;
   background:
-    radial-gradient(ellipse 70% 70% at 50% 108%, rgba(255, 106, 43, 0.2), transparent 70%),
-    radial-gradient(ellipse 50% 50% at 100% 0%, rgba(91, 157, 255, 0.1), transparent 70%),
-    linear-gradient(180deg, var(--bg) 0%, rgba(10, 11, 15, 0.55) 30%, rgba(10, 11, 15, 0.55) 70%, var(--bg-2) 100%),
-    var(--smoke) center / cover no-repeat,
-    var(--bg);
-}
-
-.finale::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 12px;
-  background: repeating-linear-gradient(135deg, var(--amber-deep) 0 16px, #15171e 16px 32px);
-  opacity: 0.9;
+    radial-gradient(ellipse 70% 70% at 50% 108%, rgba(255, 106, 43, 0.22), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 100% 20%, rgba(91, 157, 255, 0.1), transparent 70%);
 }
 
 .finale__confetti {
@@ -2536,8 +2586,8 @@ html.no-app .team .member {
    --------------------------------------------------------------------------------------------------- */
 
 .footer {
-  border-top: 1px solid var(--line);
-  background: var(--bg-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(10, 11, 15, 0.35), rgba(10, 11, 15, 0.85));
   padding: 36px 0 40px;
 }
 
@@ -2669,23 +2719,10 @@ html.no-app .team .member {
   height: 1em;
 }
 
-/* Rólunk: bal oldalt a cím, a fő állítás és a csatlakozás, jobb oldalt a bővebb leírás színes kiemelésekkel.
-   Mögötte halvány tűz- és jégfény. */
+/* Rólunk: bal oldalt a cím, a fő állítás és a csatlakozás, jobb oldalt a bővebb leírás színes kiemelésekkel. */
 .section--about {
   isolation: isolate;
   padding-bottom: clamp(24px, 4vw, 56px);
-}
-
-.section--about::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 46% 60% at 12% 42%, rgba(255, 106, 43, 0.12), transparent 70%),
-    radial-gradient(ellipse 40% 55% at 92% 38%, rgba(91, 157, 255, 0.1), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(61, 220, 132, 0.05), transparent 70%);
 }
 
 .about {

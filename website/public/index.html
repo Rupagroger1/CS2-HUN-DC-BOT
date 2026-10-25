@@ -137,15 +137,18 @@
   }
   </script>
   <script src="/boot.js?v=38a6346bce"></script>
-  <link rel="stylesheet" href="/styles.css?v=88a2619e85">
-  <link rel="stylesheet" href="/sections.css?v=256511aa29">
+  <link rel="stylesheet" href="/styles.css?v=94c2f18d28">
+  <link rel="stylesheet" href="/sections.css?v=1998d67574">
   <link rel="stylesheet" href="/bot.css?v=fbfd6a8c18">
   <link rel="stylesheet" href="/updates.css?v=f2439f248b">
   <link rel="stylesheet" href="/season.css?v=f673cf2d52">
-  <script src="/app.js?v=98cb8c74cc" defer></script>
+  <script src="/app.js?v=df5d2294b6" defer></script>
   <script src="/hero-smoke.js?v=74d010a8e7" defer></script>
 </head>
 <body>
+  <!-- Közös, egybefüggő háttér a hero alatti részek mögött (halvány füst, tűz- és jégfény): görgetéskor lassan úszik, és
+       a hero kifutásával fokozatosan erősödik, így a részek között nincs éles határ (app.js: setupAmbient). -->
+  <div class="ambient" aria-hidden="true" data-ambient><i class="ambient__smoke"></i><i class="ambient__glow"></i></div>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- Ikonok egy helyen (Lucide, ISC licenc; Discord- és TikTok-logó: Simple Icons, CC0). -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -739,6 +742,8 @@
       </div>
     </section>
 
+    <div class="seam" aria-hidden="true" data-reveal></div>
+
     <section class="section section--about" id="rolunk" aria-labelledby="rolunk-title">
       <div class="container">
         <div class="about">
@@ -764,6 +769,8 @@
         </div>
       </div>
     </section>
+
+    <div class="seam" aria-hidden="true" data-reveal></div>
 
     <section class="section" id="miert" aria-labelledby="miert-title">
       <div class="container">
@@ -901,6 +908,8 @@
       </div>
     </section>
 
+    <div class="seam" aria-hidden="true" data-reveal></div>
+
     <section class="section section--modes" id="modok" aria-labelledby="modok-title" data-modes-section>
       <div class="container">
         <header class="section__head" data-reveal data-n="03">
@@ -1001,6 +1010,8 @@
         <p class="modes__guide"><a class="textlink" href="/csapattars-keresese">Melyik módhoz milyen csapattársat érdemes keresni? Útmutató <svg class="icon"><use href="#i-arrow"/></svg></a></p>
       </div>
     </section>
+
+    <div class="seam" aria-hidden="true" data-reveal></div>
 
     <section class="section section--bot" id="bot" aria-labelledby="bot-title">
       <div class="container">
@@ -1112,6 +1123,8 @@
       </div>
     </section>
 
+    <div class="seam" aria-hidden="true" data-reveal></div>
+
     <section class="section section--board" id="toplista" aria-labelledby="toplista-title">
       <div class="container">
         <header class="section__head" data-reveal data-n="05">
@@ -1140,6 +1153,8 @@
         <p class="board__note">Nem szeretnél szerepelni a weboldalon? Nyiss egy ticketet a Discordon.</p>
       </div>
     </section>
+
+    <div class="seam" aria-hidden="true" data-reveal></div>
 
     <section class="section section--rules" id="szabalyzat" aria-labelledby="szabalyzat-title">
       <div class="container rules-wrap">
@@ -1180,6 +1195,8 @@
         </div>
       </div>
     </section>
+
+    <div class="seam" aria-hidden="true" data-reveal></div>
 
     <section class="section section--faq" id="gyik" aria-labelledby="gyik-title">
       <div class="container rules-wrap">
