@@ -405,45 +405,11 @@
 
   // --- Mini-jelenetek: csak a látható kártyák animálnak ---------------------------------------------------
 
-  const sceneTimers = new WeakMap();
-
-  function startSceneExtras(scene) {
-    const counter = $('[data-loop-count]', scene);
-    if (!counter || reduced) return;
-    const base = Number(counter.dataset.loopCount);
-    const timers = [];
-    let stop = () => {};
-    const run = () => {
-      counter.textContent = formatNumber(base);
-      timers.push(setTimeout(() => {
-        stop();
-        stop = tween(base, base + 2500, 900, (v) => { counter.textContent = formatNumber(v); });
-      }, 3100));
-    };
-    run();
-    timers.push(setInterval(run, 6000));
-    sceneTimers.set(scene, () => {
-      timers.forEach((id) => { clearTimeout(id); clearInterval(id); });
-      stop();
-      counter.textContent = formatNumber(base);
-    });
-  }
-
   function setupScenes() {
     const nodes = $$('[data-scene], [data-modes]');
     if (!('IntersectionObserver' in window) || reduced) return;
     const observer = new IntersectionObserver((items) => {
-      for (const item of items) {
-        const target = item.target;
-        if (item.isIntersecting) {
-          target.classList.add('is-inview');
-          if (target.hasAttribute('data-scene')) startSceneExtras(target);
-        } else {
-          target.classList.remove('is-inview');
-          sceneTimers.get(target)?.();
-          sceneTimers.delete(target);
-        }
-      }
+      for (const item of items) item.target.classList.toggle('is-inview', item.isIntersecting);
     }, { threshold: 0.3 });
     nodes.forEach((node) => observer.observe(node));
   }

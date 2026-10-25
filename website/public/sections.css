@@ -515,6 +515,18 @@ html.no-app .team .member {
   height: clamp(250px, 21vw, 296px);
 }
 
+/* A SZINT-, a kredit- és a védelmi kártya a Frissítések jeleneteit használja (updates.css: .szl, .shop, .gd); ezek a
+   saját szélességükhöz igazodnak. A SZINT-skála ugyanolyan magas, mint a mellette álló csapatkeresőé. */
+.tile--xp .scene,
+.tile--coins .scene,
+.tile--shield .scene {
+  container-type: inline-size;
+}
+
+.tile--xp .scene {
+  height: clamp(250px, 21vw, 296px);
+}
+
 .tile__text {
   padding: 22px 26px 30px;
 }
@@ -758,129 +770,6 @@ html.no-app .team .member {
   97%, 100% { opacity: 0; }
 }
 
-/* --- SZINT -------------------------------------------------------------------------------------------- */
-
-.scene--xp {
-  display: grid;
-  place-items: center;
-}
-
-.xp__ring {
-  position: absolute;
-  width: clamp(132px, 12vw, 168px);
-  height: auto;
-  overflow: visible;
-  transform: rotate(-90deg);
-}
-
-.xp__ring circle {
-  fill: none;
-  stroke-width: 8;
-}
-
-.xp__track {
-  stroke: rgba(255, 255, 255, 0.068);
-}
-
-.xp__fill {
-  stroke: var(--amber);
-  stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  filter: drop-shadow(0 0 6px rgba(255, 106, 43, 0.45));
-}
-
-.xp__num {
-  position: relative;
-  display: grid;
-  place-items: center;
-  font-family: var(--display);
-  line-height: 1;
-}
-
-.xp__num small {
-  font: 600 13px/1 var(--display);
-  letter-spacing: 0.24em;
-  color: var(--mute);
-  margin-bottom: 4px;
-}
-
-.xp__num b {
-  grid-area: 2 / 1;
-  font: 900 clamp(44px, 4.4vw, 62px)/1 var(--display);
-  color: var(--text);
-}
-
-.xp__b {
-  opacity: 0;
-}
-
-.xp__chip {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  padding: 6px 14px;
-  font: 900 15px/1 var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #fff;
-  background: var(--amber-fill);
-  border-radius: 999px;
-  transform: translate(-50%, 24px);
-  opacity: 0;
-}
-
-.xp__plus {
-  position: absolute;
-  bottom: 18px;
-  font: 900 16px/1 var(--display);
-  color: var(--amber);
-  opacity: 0;
-}
-
-.xp__plus--1 { left: 22%; }
-.xp__plus--2 { left: 74%; }
-.xp__plus--3 { left: 58%; }
-
-.is-inview .xp__fill { animation: xp-fill 6s cubic-bezier(0.5, 0.1, 0.3, 1) infinite; }
-.is-inview .xp__a { animation: xp-a 6s infinite; }
-.is-inview .xp__b { animation: xp-b 6s infinite; }
-.is-inview .xp__chip { animation: xp-chip 6s infinite; }
-.is-inview .xp__plus { animation: xp-plus 6s infinite; }
-.is-inview .xp__plus--2 { animation-delay: 1s; }
-.is-inview .xp__plus--3 { animation-delay: 2s; }
-
-@keyframes xp-fill {
-  0% { stroke-dashoffset: 100; stroke: #e2531c; }
-  70%, 86% { stroke-dashoffset: 0; stroke: #ff6a2b; }
-  88% { stroke-dashoffset: 0; stroke: #ffb02e; }
-  92%, 100% { stroke-dashoffset: 100; stroke: #e2531c; }
-}
-
-@keyframes xp-a {
-  0%, 74% { opacity: 1; transform: none; }
-  78%, 100% { opacity: 0; transform: translateY(-12px); }
-}
-
-@keyframes xp-b {
-  0%, 74% { opacity: 0; transform: scale(0.5); }
-  80% { opacity: 1; transform: scale(1.25); }
-  85%, 94% { opacity: 1; transform: none; }
-  98%, 100% { opacity: 0; }
-}
-
-@keyframes xp-chip {
-  0%, 76% { opacity: 0; transform: translate(-50%, 24px); }
-  82%, 94% { opacity: 1; transform: translate(-50%, 0); }
-  98%, 100% { opacity: 0; transform: translate(-50%, 0); }
-}
-
-@keyframes xp-plus {
-  0% { opacity: 0; transform: translateY(14px); }
-  10% { opacity: 1; }
-  40%, 100% { opacity: 0; transform: translateY(-86px); }
-}
-
 /* --- Frissítés magyarul --------------------------------------------------------------------------------- */
 
 .patch {
@@ -992,71 +881,7 @@ html.no-app .team .member {
   97%, 100% { opacity: 0; }
 }
 
-/* --- Kredit, nyerőgép --------------------------------------------------------------------------------- */
-
-.scene--coins {
-  display: grid;
-  place-content: center;
-  gap: 18px;
-  justify-items: center;
-}
-
-.reels {
-  display: flex;
-  gap: 8px;
-  padding: 8px;
-  background: #14172a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(0, 0, 0, 0.9);
-}
-
-.reel {
-  display: block;
-  width: clamp(46px, 5vw, 62px);
-  height: 62px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #1b2036, #272d4a 50%, #1b2036);
-}
-
-.strip {
-  display: block;
-  font-weight: inherit;
-}
-
-.reel i {
-  display: grid;
-  place-items: center;
-  height: 62px;
-  font: 900 44px/1 var(--display);
-  font-style: normal;
-  color: #f2f0ea;
-}
-
-.reel i:nth-child(4) {
-  color: #ffb02e;
-}
-
-.wallet {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-family: var(--display);
-}
-
-.wallet b {
-  font: 900 36px/1 var(--display);
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-.wallet small {
-  font: 600 14px/1 var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
+/* --- Érme (a frissítések XP-jelenetének kreditjutalmában) ------------------------------------------------ */
 
 .coin {
   align-self: center;
@@ -1067,24 +892,7 @@ html.no-app .team .member {
   box-shadow: 0 0 14px rgba(255, 170, 30, 0.6);
 }
 
-.is-inview .strip { animation: reel-spin 6s infinite; }
-.is-inview .reel:nth-child(2) .strip { animation-delay: 0.18s; }
-.is-inview .reel:nth-child(3) .strip { animation-delay: 0.36s; }
-.is-inview .reels { animation: reels-win 6s infinite; }
 .is-inview .coin { animation: coin-flip 3s linear infinite; }
-
-@keyframes reel-spin {
-  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1); }
-  42% { transform: translateY(-186px); }
-  88% { transform: translateY(-186px); animation-timing-function: ease-in; }
-  100% { transform: translateY(-248px); }
-}
-
-@keyframes reels-win {
-  0%, 46% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(0, 0, 0, 0.9); border-color: rgba(255, 255, 255, 0.12); }
-  52%, 80% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 106, 43, 0.45); border-color: var(--amber); }
-  90%, 100% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 14px 30px -18px rgba(0, 0, 0, 0.9); border-color: rgba(255, 255, 255, 0.12); }
-}
 
 @keyframes coin-flip {
   to { transform: rotateY(360deg); }
@@ -1212,11 +1020,9 @@ html.no-app .team .member {
 .tile--shield .scene {
   order: 2;
   height: auto;
-  min-height: 230px;
+  min-height: 300px;
   border-bottom: 0;
   border-left: 1px solid var(--line);
-  display: grid;
-  place-items: center;
 }
 
 .tile--shield .tile__text {
@@ -1289,23 +1095,7 @@ html.no-app .team .member {
   line-height: 1.55;
 }
 
-.tile--shield .shield-note {
-  order: 4;
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 16px clamp(20px, 2vw, 28px) 20px;
-  color: var(--dim);
-  font-size: 14.5px;
-  border-top: 1px solid var(--line);
-}
-
-@media (max-width: 1000px) {
-  .tile--shield .shield-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 620px) {
+@media (max-width: 760px) {
   .tile--shield .shield-list {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1317,115 +1107,6 @@ html.no-app .team .member {
   text-transform: none;
   letter-spacing: 0.02em;
   font-size: inherit;
-}
-
-.msg {
-  position: relative;
-  display: flex;
-  gap: 14px;
-  width: min(86%, 420px);
-  padding: 16px 18px;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.72);
-}
-
-.msg__av {
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #7a85ff, #4752c4);
-}
-
-.msg__body {
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.msg__body b {
-  display: block;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.msg__body p {
-  margin: 2px 0 6px;
-  color: var(--mute);
-}
-
-.msg__body u {
-  color: var(--blue);
-  text-decoration-thickness: 1.5px;
-  word-break: break-all;
-}
-
-.msg__scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 36px;
-  background: linear-gradient(180deg, transparent, rgba(255, 84, 104, 0.196) 70%, rgba(255, 84, 104, 0.5));
-  border-bottom: 2px solid var(--red);
-  transform: translateY(-110%);
-}
-
-.stamp {
-  position: absolute;
-  right: 8%;
-  bottom: 14%;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 18px 8px 14px;
-  font: 900 clamp(26px, 3vw, 38px)/1 var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--red);
-  border: 3px solid var(--red);
-  border-radius: 10px;
-  background: rgba(14, 16, 21, 0.92);
-  transform: rotate(-7deg) scale(1);
-  opacity: 0;
-}
-
-.stamp .icon {
-  width: 1.1em;
-  height: 1.1em;
-}
-
-.is-inview .msg__scan { animation: scan 7s infinite; }
-.is-inview .msg__body u { animation: link-flag 7s infinite; }
-.is-inview .msg { animation: msg-fade 7s infinite; }
-.is-inview .stamp { animation: stamp-slam 7s infinite; }
-
-@keyframes scan {
-  0%, 8% { transform: translateY(-110%); }
-  36% { transform: translateY(140%); }
-  100% { transform: translateY(140%); }
-}
-
-@keyframes link-flag {
-  0%, 30% { color: #5b9dff; }
-  38%, 92% { color: var(--red); text-decoration-style: wavy; }
-  97%, 100% { color: #5b9dff; }
-}
-
-@keyframes msg-fade {
-  0%, 40% { opacity: 1; filter: none; }
-  48%, 90% { opacity: 0.45; filter: grayscale(1); }
-  97%, 100% { opacity: 1; filter: none; }
-}
-
-@keyframes stamp-slam {
-  0%, 40% { opacity: 0; transform: rotate(-7deg) scale(2.6); }
-  46% { opacity: 1; transform: rotate(-7deg) scale(0.94); }
-  49%, 90% { opacity: 1; transform: rotate(-7deg) scale(1); }
-  95%, 100% { opacity: 0; transform: rotate(-7deg) scale(1); }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -2678,34 +2359,6 @@ html.no-app .team .member {
   margin-top: clamp(24px, 2.6vw, 34px);
 }
 
-.about__live {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 10px 16px;
-  font-size: 15px;
-  color: var(--text-2);
-  background: rgba(61, 220, 132, 0.07);
-  border: 1px solid rgba(61, 220, 132, 0.3);
-  border-radius: 999px;
-}
-
-.about__live b {
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-
-.about__live .live-dot,
-.about__live .live-dot::after {
-  background: var(--green);
-}
-
-/* Élő adat nélkül (még nem jött meg, vagy a bot régóta nem küldött) a jelzés nem látszik. */
-html.js:not(.has-live) .about__live {
-  visibility: hidden;
-}
-
 /* A leírás bal szélén tűzből jégbe váltó vonal. */
 .about__side {
   padding-left: clamp(18px, 2vw, 28px);
@@ -2719,10 +2372,6 @@ html.js:not(.has-live) .about__live {
   color: var(--text-2);
   font-size: clamp(17px, 1.4vw, 20px);
   line-height: 1.65;
-}
-
-.about__lead--next {
-  margin-top: 16px;
 }
 
 .about__lead .about__num {
@@ -3126,7 +2775,7 @@ html.js:not(.has-live) .about__live {
   .tile--patch,
   .tile--coins { grid-column: span 12; }
   .tile--shield { grid-template-columns: 1fr; }
-  .tile--shield .scene { order: 0; border-left: 0; border-bottom: 1px solid var(--line); min-height: 210px; }
+  .tile--shield .scene { order: 0; border-left: 0; border-bottom: 1px solid var(--line); min-height: 252px; }
   .tile--shield .tile__text { order: 1; padding: 22px 26px 30px; }
   .modes__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Két oszlopban a leghosszabb név („Szárnysegéd”) is elférjen a fülön. */
@@ -3193,10 +2842,5 @@ html[data-motion="off"] .patch__hu span { clip-path: none; }
 html[data-motion="off"] .need span { opacity: 0; }
 html[data-motion="off"] .need span:first-child { opacity: 1; }
 html[data-motion="off"] .need span.need__done { opacity: 0; }
-html[data-motion="off"] .xp__fill { stroke-dashoffset: 28; }
-html[data-motion="off"] .xp__b,
-html[data-motion="off"] .xp__chip { opacity: 0; }
-html[data-motion="off"] .stamp { opacity: 1; }
 html[data-motion="off"] .lfg__room { opacity: 1; }
 html[data-motion="off"] .gift__ticket { opacity: 1; transform: translate(-50%, 0); }
-html[data-motion="off"] .strip { transform: translateY(-186px); }
