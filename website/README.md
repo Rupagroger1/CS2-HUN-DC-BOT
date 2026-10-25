@@ -30,8 +30,7 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
   csapattárs. Mottó: „Csatlakozz, és soha többé ne játssz egyedül.” Ne „az egyik legnagyobb” – ez a főoldal szövegére, a
   meta-leírásokra, a strukturált adatokra (JSON-LD, GYIK), a `llms.txt`-re és a megosztási képekre is vonatkozik.
 - **A rész**: bal oldalt a cím, a fő állítás, a mottó (apró trikolórral), a „Csatlakozom” gomb és az élő online-szám; jobb
-  oldalt a bővebb leírás színes kiemelésekkel; alatta négy színes tény-kártya (`.facts`): élő taglétszám (`data-stat="members"`,
-  adat nélkül „6 000+”), 0–24, a négy mód, 2023 óta. Stílus: `sections.css` (`.section--about`, `.about__*`, `.fact*`).
+  oldalt a bővebb leírás színes kiemelésekkel. Stílus: `sections.css` (`.section--about`, `.about__*`, `.hl--*`).
 
 ## Frissítések (`#frissitesek`)
 
