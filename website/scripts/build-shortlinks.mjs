@@ -30,7 +30,7 @@ const LINKS = [
     name: 'rolunk', hash: 'rolunk', heading: 'Rólunk', button: 'Tovább a bemutatkozáshoz',
     title: 'Counter-Strike 2 Hungary bemutatkozás',
     description: 'Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta: csapattársak, CS2-hírek magyarul, rangok, saját hangszobák és nyereményjátékok egy helyen.',
-    image: 'og-rolunk-1.jpg', alt: 'Counter-Strike 2 Hungary – „Mi az a CS2 Hungary?” felirat gomolygó CS2-füstben',
+    image: 'og-rolunk-2.jpg', alt: 'Counter-Strike 2 Hungary – „Mi az a CS2 Hungary?” felirat gomolygó CS2-füstben',
   },
   {
     name: 'miert', hash: 'miert', heading: 'Miért itt?', button: 'Tovább: miért itt?',

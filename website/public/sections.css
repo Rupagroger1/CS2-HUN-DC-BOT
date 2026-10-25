@@ -2669,28 +2669,117 @@ html.no-app .team .member {
   height: 1em;
 }
 
+/* Rólunk: bal oldalt a cím, a fő állítás és a csatlakozás, jobb oldalt a bővebb leírás színes kiemelésekkel, alattuk négy
+   színes tény-kártya (élő taglétszám, 0–24, a négy mód, 2023 óta). Mögötte halvány tűz- és jégfény. */
 .section--about {
-  padding-bottom: clamp(24px, 4vw, 56px);
+  isolation: isolate;
+  padding-bottom: clamp(40px, 6vw, 88px);
+}
+
+.section--about::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 60% at 12% 42%, rgba(255, 106, 43, 0.12), transparent 70%),
+    radial-gradient(ellipse 40% 55% at 92% 38%, rgba(91, 157, 255, 0.1), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(61, 220, 132, 0.05), transparent 70%);
 }
 
 .about {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: clamp(28px, 5vw, 80px);
-  align-items: end;
+  align-items: center;
 }
 
-/* A bekezdés a címmel azonos sorban, jobb oldalon áll (mint a többi szekciónál), egy borostyán vonallal. */
+.about__claim {
+  max-width: 24ch;
+  margin: clamp(22px, 2.4vw, 32px) 0 0;
+  font: 800 clamp(22px, 2.3vw, 32px)/1.3 var(--body);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.about__hot {
+  background-image: linear-gradient(180deg, #ffb27a 0%, #ff6a2b 55%, #e2531c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 106, 43, 0.35));
+}
+
+.about__tag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 0;
+  font: 600 clamp(16px, 1.4vw, 20px)/1.3 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+
+/* Apró magyar trikolór a mottó előtt. */
+.about__tag::before {
+  content: "";
+  flex: none;
+  width: 30px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--hu-red) 0 33.3%, var(--hu-white) 33.3% 66.6%, var(--hu-green) 66.6%);
+}
+
+.about__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: clamp(24px, 2.6vw, 34px);
+}
+
+.about__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 15px;
+  color: var(--text-2);
+  background: rgba(61, 220, 132, 0.07);
+  border: 1px solid rgba(61, 220, 132, 0.3);
+  border-radius: 999px;
+}
+
+.about__live b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.about__live .live-dot,
+.about__live .live-dot::after {
+  background: var(--green);
+}
+
+/* Élő adat nélkül (még nem jött meg, vagy a bot régóta nem küldött) a jelzés nem látszik. */
+html.js:not(.has-live) .about__live {
+  visibility: hidden;
+}
+
+/* A leírás bal szélén tűzből jégbe váltó vonal. */
 .about__side {
   padding-left: clamp(18px, 2vw, 28px);
   border-left: 3px solid var(--amber);
+  border-image: linear-gradient(180deg, var(--amber) 0%, #ffb02e 45%, var(--blue) 100%) 1;
 }
 
 .about__lead {
-  max-width: 56ch;
+  max-width: 58ch;
   margin: 0;
   color: var(--text-2);
-  font-size: clamp(17px, 1.5vw, 21px);
+  font-size: clamp(17px, 1.4vw, 20px);
   line-height: 1.65;
 }
 
@@ -2704,9 +2793,129 @@ html.no-app .team .member {
   white-space: nowrap;
 }
 
+.hl {
+  font-weight: 700;
+}
+
+.hl--fire { color: var(--amber-2); }
+.hl--ice { color: #8fc1ff; }
+.hl--green { color: var(--green); }
+.hl--gold { color: var(--ember); }
+
 .about__more {
   margin: 22px 0 0;
 }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 20px);
+  margin: clamp(44px, 5.5vw, 80px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  --c: #ff6a2b;
+  --c2: #ffb02e;
+  --glow: rgba(255, 106, 43, 0.16);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(20px, 2vw, 28px);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 0% 0%, var(--glow), transparent 62%),
+    linear-gradient(165deg, var(--panel-2), var(--panel) 70%);
+  border: 1px solid color-mix(in srgb, var(--c) 32%, transparent);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 44px -30px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.4s;
+}
+
+.fact::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--c), var(--c2));
+}
+
+@media (hover: hover) {
+  .fact:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--c) 60%, transparent);
+    box-shadow: 0 30px 54px -28px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+}
+
+.fact--green { --c: #3ddc84; --c2: #a7f070; --glow: rgba(61, 220, 132, 0.14); }
+.fact--ice { --c: #5b9dff; --c2: #a77bff; --glow: rgba(91, 157, 255, 0.16); }
+.fact--hu { --c: #e0394d; --c2: #4f8f5f; --glow: rgba(224, 57, 77, 0.12); }
+
+.fact__ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  border-radius: 12px;
+}
+
+.fact--hu .fact__ico {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(224, 57, 77, 0.3), rgba(255, 255, 255, 0.08) 50%, rgba(79, 143, 95, 0.32));
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.fact__num {
+  font: 900 clamp(40px, 4.2vw, 60px)/0.95 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  background-image: linear-gradient(180deg, #fff 10%, var(--c) 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.fact--hu .fact__num {
+  background-image: linear-gradient(90deg, #ff6b7d 0%, #fff 50%, #7fd497 100%);
+}
+
+.fact__label {
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.fact__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fact__chips i {
+  padding: 5px 9px;
+  font: 600 13px/1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k, #fff);
+  background: color-mix(in srgb, var(--k, #fff) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--k, #fff) 40%, transparent);
+  border-radius: 6px;
+}
+
+.fact__chips i:nth-child(1) { --k: #c9a0ff; }
+.fact__chips i:nth-child(2) { --k: #8fc1ff; }
+.fact__chips i:nth-child(3) { --k: #5fe0b0; }
+.fact__chips i:nth-child(4) { --k: #ff7a3d; }
 .modes__guide {
   margin: 28px 0 0;
 }
@@ -3040,7 +3249,8 @@ html.no-app .team .member {
   .tile--coins,
   .tile--gift { grid-column: span 6; }
   .tile--gift { grid-column: span 12; }
-  .about { grid-template-columns: 1fr; }
+  .about { grid-template-columns: 1fr; align-items: start; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modes { grid-template-columns: 1fr; }
   .modes__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mode-tab {
@@ -3055,6 +3265,13 @@ html.no-app .team .member {
 }
 
 @media (max-width: 760px) {
+  .fact { padding: 18px 16px 20px; gap: 8px; }
+  .fact__ico { width: 38px; height: 38px; }
+  .fact__num { font-size: clamp(30px, 9vw, 40px); }
+  .fact__label { font-size: 14px; }
+  .fact__chips i { padding: 4px 7px; font-size: 12px; }
+  .about__cta .btn { width: 100%; }
+
   /* Telefonon a nagy címekben több levegő a betűk és a sorok között (a sűrített betűk kis méretben összefolynak). */
   .section__title,
   .milestone__title,
