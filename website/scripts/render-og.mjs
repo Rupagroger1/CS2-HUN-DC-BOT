@@ -32,7 +32,7 @@ const PAGES = {
   csapattars: 'og-csapattars-1.jpg',
   // A főoldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
   frissitesek: 'og-frissitesek-1.jpg',
-  rolunk: 'og-rolunk-1.jpg',
+  rolunk: 'og-rolunk-2.jpg',
   miert: 'og-miert-1.jpg',
   modok: 'og-modok-1.jpg',
   bot: 'og-bot-1.jpg',
