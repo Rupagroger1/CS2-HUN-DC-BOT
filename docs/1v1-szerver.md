@@ -55,6 +55,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   szervert, és megvárja, hogy a CounterStrikeSharp friss naplót írjon (ha nem ír, a futás piros). Többször is futtatható.
 - `patch-gameinfo`: ha egy CS2-frissítés felülírta a `gameinfo.gi`-t (a pluginok eltűntek), csak a sort írja vissza.
 - `status`: csak lekérdezés (mi van fent, és a CounterStrikeSharp legutóbbi naplósorai).
+- `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
+  (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
+  beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
+  naplóból ellenőrzi, hogy a plugin betöltődött és elérte az adatbázist. Az adatbázis jelszava csak a beállítófájlba kerül.
+- `set-collection` (a `value` mezőben a Workshop-gyűjtemény azonosítója): a szerver ennek a gyűjteménynek a pályáiról indul
+  (a panel „Workshop Collection” beállítása), újraindítással.
 
 A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
 így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.

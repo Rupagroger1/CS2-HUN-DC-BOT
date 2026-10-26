@@ -7,6 +7,8 @@ name: Game server (Cybrancee)
 #   install-plugins  - Metamod:Source 2.0 + CounterStrikeSharp (a legfrissebb Linuxos kiadás) telepítése, a gameinfo.gi
 #                      sor beírása, újraindítás és ellenőrzés
 #   patch-gameinfo   - csak a gameinfo.gi Metamod-sorának visszaírása (ha egy CS2-frissítés felülírta), újraindítással
+#   install-arena    - a K4-Arenas aréna plugin (MySQL-adatbázissal a panelen), 2v2/3v3 körök nélkül, ellenőrzéssel
+#   set-collection   - a Workshop-gyűjtemény beállítása (az azonosító a „value” mezőbe), újraindítással
 #
 # Ugyanazt a PANEL_API_KEY secretet használja, mint a bot telepítése; a bot szerveréhez nem nyúl.
 # Részletek: docs/1v1-szerver.md
@@ -16,8 +18,12 @@ on:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, install-plugins, patch-gameinfo]
+        options: [status, install-plugins, patch-gameinfo, install-arena, set-collection]
         default: status
+      value:
+        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója)'
+        type: string
+        required: false
       dry_run:
         description: 'Próbafutás: csak letölt és kiírja, mit tenne, a szerverhez nem nyúl (a lekérdezésen kívül)'
         type: boolean
@@ -50,5 +56,6 @@ jobs:
           PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           ACTION: ${{ inputs.action }}
+          VALUE: ${{ inputs.value }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: bash .github/scripts/game-server-cybrancee.sh

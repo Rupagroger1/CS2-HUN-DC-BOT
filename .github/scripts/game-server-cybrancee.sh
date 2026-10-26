@@ -9,8 +9,13 @@
 #                      telepítése a game/csgo mappába, a gameinfo.gi sor beírása, újraindítás és ellenőrzés. Többször is
 #                      futtatható: a meglévő fájlokat frissíti, a gameinfo.gi sort csak egyszer írja be.
 #   patch-gameinfo   - csak a gameinfo.gi sor visszaírása és újraindítás (ha egy CS2-frissítés felülírta).
+#   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása: MySQL-adatbázis a játékszervernek (a panelen, ha még
+#                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
+#                      2v2/3v3 körök kivétele (az ELO csak egy az egy elleni párbajt számol), újraindítás, ellenőrzés.
+#   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
+#                      a szerver ennek a pályáiról indul. Újraindítással.
 #
-# Bemenet (környezeti változók): PANEL_URL, SERVER_ID, PANEL_API_KEY (GitHub secret), ACTION, DRY_RUN.
+# Bemenet (környezeti változók): PANEL_URL, SERVER_ID, PANEL_API_KEY (GitHub secret), ACTION, VALUE, DRY_RUN.
 # A titkokat (API-kulcs) sosem írja ki.
 set -euo pipefail
 
@@ -32,6 +37,9 @@ METAMOD_LINE="Game	csgo/addons/metamod"
 MMS_DROP="${MMS_DROP:-https://mms.alliedmods.net/mmsdrop/2.0}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
 CSS_REPO="roflmuffin/CounterStrikeSharp"
+K4_REPO="KitsuneLab-Development/K4-Arenas"
+CSS_DIR="${CSGO_DIR}/addons/counterstrikesharp"
+K4_CONFIG="${CSS_DIR}/configs/plugins/K4-Arenas/K4-Arenas.json"
 POLL_SECONDS="${POLL_SECONDS:-10}"
 VERIFY_TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-180}"
 WORK="$(mktemp -d)"
@@ -224,11 +232,179 @@ verify_plugins() {
   return 1
 }
 
+# --- K4-Arenas (aréna plugin) -------------------------------------------------------------------------------------------
+# A plugin MySQL-t kér (a játékosok fegyver- és körbeállításai). A játékszerver saját adatbázisa a panelen jön létre
+# (Databases fül); ha már van „arena” végű, azt használjuk. A jelszó csak a beállítófájlba kerül, a kimenetben maszkolva.
+ensure_database() {
+  local list db
+  list="$(api GET "${API}/databases?include=password")"
+  db="$(jq -c '[.data[] | select(.attributes.name | test("arena$"))][0] // empty' <<<"$list")"
+  if [[ -z "$db" ]]; then
+    echo "MySQL-adatbázis létrehozása a játékszervernek (arena)..."
+    if [[ "$DRY_RUN" == "true" ]]; then
+      DB_HOST="dry-run"; DB_PORT=3306; DB_NAME="dry_arena"; DB_USER="dry"; DB_PASS="dry"
+      return 0
+    fi
+    if ! db="$(api POST "${API}/databases?include=password" -H "Content-Type: application/json" \
+      -d '{"database":"arena","remote":"%"}' 2>/dev/null)"; then
+      echo "::error::Nem sikerült MySQL-adatbázist létrehozni a játékszervernek. Nézd meg a panel Databases fülén, enged-e még adatbázist a csomag."
+      exit 1
+    fi
+    db="$(jq -c '.' <<<"$db")"
+  fi
+  DB_HOST="$(jq -r '.attributes.host.address' <<<"$db")"
+  DB_PORT="$(jq -r '.attributes.host.port // 3306' <<<"$db")"
+  DB_NAME="$(jq -r '.attributes.name' <<<"$db")"
+  DB_USER="$(jq -r '.attributes.username' <<<"$db")"
+  DB_PASS="$(jq -r '.attributes.relationships.password.attributes.password // empty' <<<"$db")"
+  [[ -n "$DB_PASS" ]] && echo "::add-mask::${DB_PASS}"
+  if [[ -z "$DB_HOST" || "$DB_HOST" == "null" || -z "$DB_PASS" ]]; then
+    echo "::error::A játékszerver adatbázisának adatai nem olvashatók ki a panelből."
+    exit 1
+  fi
+  echo "Adatbázis: ${DB_NAME} (${DB_HOST}:${DB_PORT})"
+  summary "- Adatbázis: \`${DB_NAME}\`"
+}
+
+# A kiadás zip-je K4-Arenas/{plugins,shared} szerkezetű: a CounterStrikeSharp mappájába átcsomagoljuk
+# (addons/counterstrikesharp/plugins/K4-Arenas, addons/counterstrikesharp/shared/...), a macOS-szemét nélkül.
+package_k4() {
+  local release url tag stage out
+  release="$(curl -fsSL --retry 3 --max-time 30 -H "Authorization: Bearer ${GITHUB_TOKEN:-}" \
+    "${GITHUB_API}/repos/${K4_REPO}/releases/latest")"
+  tag="$(jq -r '.tag_name // "?"' <<<"$release")"
+  url="$(jq -r '[.assets[] | select(.name == "K4-Arenas.zip")][0].browser_download_url // empty' <<<"$release")"
+  [[ -n "$url" ]] || { echo "::error::Nem található a K4-Arenas.zip a legfrissebb kiadásban."; exit 1; }
+  curl -fsSL --retry 3 --max-time 300 -o "${WORK}/k4-orig.zip" "$url"
+  stage="${WORK}/k4"
+  mkdir -p "${stage}/addons/counterstrikesharp"
+  unzip -q "${WORK}/k4-orig.zip" -d "${WORK}/k4-orig"
+  [[ -d "${WORK}/k4-orig/K4-Arenas/plugins" ]] || { echo "::error::Váratlan K4-Arenas.zip szerkezet."; exit 1; }
+  cp -r "${WORK}/k4-orig/K4-Arenas/plugins" "${WORK}/k4-orig/K4-Arenas/shared" "${stage}/addons/counterstrikesharp/"
+  out="${WORK}/k4-arenas-${tag}.zip"
+  (cd "$stage" && zip -qr "$out" addons -x '*/__MACOSX/*' '*/._*')
+  summary "- K4-Arenas: \`${tag}\`"
+  echo "$out"
+}
+
+k4_config_exists() { exists "$(dirname "$K4_CONFIG")" "$(basename "$K4_CONFIG")"; }
+
+# Az adatbázis beírása és a csapatos (2v2/3v3) körök kivétele a plugin beállítófájljából.
+patch_k4_config() {
+  local original patched
+  original="${WORK}/k4.json"
+  api GET "${API}/files/contents?file=$(uri "$K4_CONFIG")" > "$original"
+  patched="${WORK}/k4.patched.json"
+  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq '
+    .["database-settings"] = ((.["database-settings"] // {}) + {
+      host: env.DB_HOST, port: (env.DB_PORT | tonumber), database: env.DB_NAME,
+      username: env.DB_USER, password: env.DB_PASS
+    })
+    | if (.["round-settings"] | type) == "array"
+      then .["round-settings"] |= map(select(((.TeamSize // .teamSize // .["team-size"] // 1) | tonumber) <= 1))
+      else . end
+  ' "$original" > "$patched"
+  echo "A K4-Arenas beállítása: adatbázis beírva, csapatos körök: $(jq '[.["round-settings"][]? | select(((.TeamSize // .teamSize // .["team-size"] // 1) | tonumber) > 1)] | length' "$original") kivéve, egyéni körök: $(jq '.["round-settings"] | length' "$patched")."
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  api POST "${API}/files/write?file=$(uri "$K4_CONFIG")" -H "Content-Type: text/plain" --data-binary "@${patched}" > /dev/null
+}
+
+wait_k4_config() {
+  local deadline=$((SECONDS + VERIFY_TIMEOUT_SECONDS))
+  while (( SECONDS < deadline )); do
+    sleep "$POLL_SECONDS"
+    k4_config_exists && return 0
+  done
+  return 1
+}
+
+install_arena() {
+  local zip
+  if ! exists "${CSGO_DIR}/addons" counterstrikesharp; then
+    echo "::error::Előbb a CounterStrikeSharp kell (install-plugins)."
+    exit 1
+  fi
+  ensure_database
+  zip="$(package_k4)"
+  install_archive "$zip"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
+    return 0
+  fi
+  if ! k4_config_exists; then
+    echo "Első indítás: a plugin elkészíti a beállítófájlját..."
+    if [[ "$(state)" == "offline" ]]; then power start; else power restart; fi
+    wait_state running 300 || true
+    if ! wait_k4_config; then
+      echo "::error::A K4-Arenas nem készítette el a beállítófájlját (${K4_CONFIG}). Nézd meg a panel konzolját."
+      show_css_log
+      exit 1
+    fi
+  fi
+  patch_k4_config
+  # Az első indítás (még adatbázis nélkül) hibáit ne nézzük: csak az újraindítás utáni naplósorok számítanak.
+  local mark
+  mark="$(css_log_mark)"
+  restart_and_verify
+  k4_check_log "$mark"
+}
+
+# A CounterStrikeSharp legfrissebb naplója és a sorainak száma („név<TAB>sorok”), hogy később csak az új sorokat nézzük.
+css_log_mark() {
+  local newest name content
+  newest="$(newest_css_log)"
+  name="${newest%%$'\t'*}"
+  [[ -n "$name" && "$name" != "null" ]] || { printf '\t0'; return 0; }
+  content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
+  printf '%s\t%s' "$name" "$(printf '%s' "$content" | grep -c '' || true)"
+}
+
+# A plugin betöltésének és az adatbázis-kapcsolatnak az ellenőrzése a CounterStrikeSharp naplójából.
+k4_check_log() {
+  local mark="${1:-}" newest name content skip=0
+  newest="$(newest_css_log)"
+  name="${newest%%$'\t'*}"
+  content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
+  # Ugyanabban a napi naplóban csak a jelölés utáni sorok.
+  if [[ -n "$mark" && "${mark%%$'\t'*}" == "$name" ]]; then
+    skip="${mark#*$'\t'}"
+    content="$(printf '%s\n' "$content" | tail -n "+$((skip + 1))")"
+  fi
+  # (Nem „| grep -q”: a pipefail mellett a korán kilépő grep hamis hibát adna.)
+  local errors
+  errors="$(grep -i 'K4-Arenas' <<<"$content" | grep -iE 'error|fail|exception|unable|denied' || true)"
+  if [[ -n "$errors" ]]; then
+    echo "::error::A K4-Arenas hibát jelzett:"
+    tail -n 15 <<<"$errors" | sed 's/^/  | /'
+    return 1
+  fi
+  if grep -qi 'K4-Arenas' <<<"$content"; then
+    echo "A K4-Arenas betöltődött."
+    summary "- ✅ A K4-Arenas betöltődött."
+  else
+    echo "::warning::A naplóban nem látszik a K4-Arenas; ellenőrizd a konzolban: css_plugins list"
+  fi
+}
+
+# --- Workshop-gyűjtemény ------------------------------------------------------------------------------------------------
+set_collection() {
+  local id="${VALUE:-}"
+  [[ "$id" =~ ^[0-9]{6,12}$ ]] || { echo "::error::A Workshop-gyűjtemény azonosítója csak számjegy lehet (VALUE), most: '${id}'."; exit 1; }
+  echo "Workshop-gyűjtemény: ${id}"
+  summary "- Workshop-gyűjtemény: \`${id}\`"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  api PUT "${API}/startup/variable" -H "Content-Type: application/json" \
+    -d "$(jq -cn --arg v "$id" '{key: "HOST_WORKSHOP_COLLECTION", value: $v}')" > /dev/null
+  if [[ "$(state)" == "offline" ]]; then power start; else power restart; fi
+  wait_state running 300 || true
+}
+
 status() {
   local mm css gi
   mm="nincs"; css="nincs"; gi="nincs beírva"
   exists "${CSGO_DIR}/addons" metamod && mm="fent van"
   exists "${CSGO_DIR}/addons" counterstrikesharp && css="fent van"
+  if k4_config_exists 2>/dev/null; then summary "- K4-Arenas: beállítva"; echo "K4-Arenas: beállítófájl megvan"; fi
   gameinfo_patched && gi="beírva"
   echo "Metamod: ${mm} · CounterStrikeSharp: ${css} · gameinfo.gi sor: ${gi}"
   summary "- Metamod: ${mm} · CounterStrikeSharp: ${css} · gameinfo.gi: ${gi}"
@@ -279,6 +455,13 @@ case "$ACTION" in
   patch-gameinfo)
     patch_gameinfo
     restart_and_verify
+    ;;
+  install-arena)
+    install_arena
+    status
+    ;;
+  set-collection)
+    set_collection
     ;;
   *)
     echo "::error::Ismeretlen művelet: ${ACTION}"
