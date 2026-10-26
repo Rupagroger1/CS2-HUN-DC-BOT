@@ -23,6 +23,8 @@ const GAMEINFO = [
   '\t\t\tGame_LowViolence\tcsgo_lv // Perfect World content override',
   '',
   '\t\t\tGame\tcsgo',
+  // Az igazi gameinfo.gi hosszú: nagy fájlnál a „grep -q | curl” csővezeték félbevágja az olvasást (curl: 23).
+  ...Array.from({ length: 4000 }, (_, i) => `\t\t\t// kitöltő sor ${i} – a valódi fájlban itt további beállítások vannak`),
   '\t\t}',
   '\t}',
   '}',
@@ -232,7 +234,7 @@ function runScript(panel, { action, dryRun = false, key = KEY }) {
     const panel = await createPanel();
     const { code, out } = await runScript(panel, { action: 'install-plugins' });
     check('telepítés: lefut', code === 0, out);
-    check('telepítés: előbb leállít, utána újraindít', JSON.stringify(panel.power) === JSON.stringify(['stop', 'restart']), JSON.stringify(panel.power));
+    check('telepítés: előbb leállít, utána elindít', JSON.stringify(panel.power) === JSON.stringify(['stop', 'start']), JSON.stringify(panel.power));
     check('telepítés: a Linuxos Metamod és a with-runtime Linuxos CounterStrikeSharp került fel a game/csgo-ba',
       panel.uploads.map((u) => `${u.dir}/${u.name}`).join(',') === '/game/csgo/mmsource-2.0.0-git1483-linux.tar.gz,/game/csgo/counterstrikesharp-with-runtime-linux-1.0.378.zip',
       JSON.stringify(panel.uploads));

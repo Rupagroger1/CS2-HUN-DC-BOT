@@ -154,8 +154,12 @@ install_archive() {
 }
 
 # --- gameinfo.gi ----------------------------------------------------------------------------------------------------
+# Előbb a teljes fájlt olvassuk be: a „curl | grep -q” csővezetéknél a grep az első találatnál kilép, a curl ettől
+# írási hibát kap (curl: 23), és a pipefail miatt az egész hamisnak számítana.
 gameinfo_patched() {
-  api GET "${API}/files/contents?file=$(uri "$GAMEINFO")" | grep -q 'csgo/addons/metamod'
+  local content
+  content="$(api GET "${API}/files/contents?file=$(uri "$GAMEINFO")")" || return 1
+  grep -q 'csgo/addons/metamod' <<<"$content"
 }
 
 patch_gameinfo() {
@@ -243,7 +247,8 @@ restart_and_verify() {
     echo "DRY_RUN: újraindítás és ellenőrzés kimarad."
     return 0
   fi
-  power restart
+  # Leállított szervernél indítás, futónál újraindítás.
+  if [[ "$(state)" == "offline" ]]; then power start; else power restart; fi
   wait_state running 300 || true
   verify_plugins "$since"
 }
