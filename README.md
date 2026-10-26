@@ -99,7 +99,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 **Közösségi 1v1 szerver**
 - `services/arenaServer.js` (a szerver figyelése, állapotkártya, a weboldal 1v1 oldalának adata), `a2sQuery.js` (a CS2
   szerver lekérdezése), `arenaLogReceiver.js` (a játékszerver naplójának fogadása a bot portján), `arenaLog.js` (a
-  párbajok kiszűrése a naplóból), `arenaRatings.js` (ELO, toplista, profil). Leírás és a játékszerver beállítása:
+  párbajok kiszűrése a naplóból), `arenaRatings.js` (ELO, toplista, profil, a 90 napnál régebbi párbajok törlése). Leírás és a játékszerver beállítása:
   [docs/1v1-szerver.md](docs/1v1-szerver.md).
 
 **Közösségi rendszerek**

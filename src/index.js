@@ -654,6 +654,7 @@ function registerProcessGuards() {
     cardEditor.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
+    arenaRatings.stopRetention();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -675,6 +676,7 @@ function registerProcessGuards() {
     cardEditor.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
+    arenaRatings.stopRetention();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -1347,6 +1349,7 @@ const arenaRatings = new ArenaRatings({
   guildId: process.env.GUILD_ID ?? null,
   pairDailyLimit: process.env.ARENA_ELO_PAIR_DAILY_LIMIT,
   minDuels: process.env.ARENA_TOPLIST_MIN_DUELS,
+  retentionDays: process.env.ARENA_DUEL_RETENTION_DAYS,
 });
 client.arenaRatings = arenaRatings;
 const arenaLogReceiver = new ArenaLogReceiver({
@@ -1888,6 +1891,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
   runStartupBackground('1v1 szerver', () => arenaServer.init());
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
+  runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }
