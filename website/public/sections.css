@@ -210,6 +210,31 @@ html.no-app .seam::after {
   translate: 0 calc(var(--par, 0) * 70px);
 }
 
+/* A sorszám lassan elúszik, ahogy a fejléc áthalad a képernyőn. Ahol a böngésző ismeri a görgetéshez kötött
+   CSS-animációt, ez JavaScript nélkül, a videokártyán fut; máshol az app.js (setupTopbar) állítja a --par értékét, és a
+   sorszám saját rétegen van, hogy ne kelljen minden képkockán újrarajzolni. */
+@supports (animation-timeline: view()) {
+  .section__head {
+    view-timeline: --head block;
+  }
+
+  .section__head::before {
+    animation: head-par linear both;
+    animation-timeline: --head;
+  }
+}
+
+@supports not (animation-timeline: view()) {
+  .section__head::before {
+    will-change: translate;
+  }
+}
+
+@keyframes head-par {
+  from { translate: 0 42px; }
+  to { translate: 0 -42px; }
+}
+
 .kicker {
   display: flex;
   align-items: center;
@@ -714,9 +739,22 @@ html.no-app .team .member {
   opacity: 0;
 }
 
-.is-inview .slot--a { animation: slot-on 9s infinite; }
-.is-inview .slot--b { animation: slot-on 9s infinite; animation-name: slot-on-b; }
-.is-inview .slot--c { animation: slot-on 9s infinite; animation-name: slot-on-c; }
+/* A belépő helyek ikonja borostyánszínű, nyugalomban szűrővel ugyanolyan halvány fehér, mint az üres hely; belépéskor
+   a szűrő elenged, a hely kicsit megugrik. A szűrő és a nagyítás a videokártyán fut (nincs újraszámolás). */
+.slot--a,
+.slot--b,
+.slot--c { color: var(--amber); }
+
+.slot--a .slot__ico,
+.slot--b .slot__ico,
+.slot--c .slot__ico { filter: saturate(0) brightness(1.9) opacity(0.136); }
+
+.is-inview .slot--a { animation: slot-pop-a 9s infinite; }
+.is-inview .slot--b { animation: slot-pop-b 9s infinite; }
+.is-inview .slot--c { animation: slot-pop-c 9s infinite; }
+.is-inview .slot--a .slot__ico { animation: slot-on 9s infinite; }
+.is-inview .slot--b .slot__ico { animation: slot-on-b 9s infinite; }
+.is-inview .slot--c .slot__ico { animation: slot-on-c 9s infinite; }
 .is-inview .need span:nth-child(1) { animation: need-1 9s infinite; }
 .is-inview .need span:nth-child(2) { animation: need-2 9s infinite; }
 .is-inview .need span:nth-child(3) { animation: need-3 9s infinite; }
@@ -725,24 +763,39 @@ html.no-app .team .member {
 .is-inview .lfg__room { animation: room-in 9s infinite; }
 
 @keyframes slot-on {
-  0%, 17% { color: rgba(255, 255, 255, 0.136); }
-  20% { color: var(--amber); transform: scale(1.14); }
-  26%, 93% { color: var(--amber); transform: none; }
-  97%, 100% { color: rgba(255, 255, 255, 0.136); }
+  0%, 17% { filter: saturate(0) brightness(1.9) opacity(0.136); }
+  20%, 93% { filter: saturate(1) brightness(1) opacity(1); }
+  97%, 100% { filter: saturate(0) brightness(1.9) opacity(0.136); }
+}
+
+@keyframes slot-pop-a {
+  0%, 17% { transform: none; }
+  20% { transform: scale(1.14); }
+  26%, 100% { transform: none; }
 }
 
 @keyframes slot-on-b {
-  0%, 40% { color: rgba(255, 255, 255, 0.136); }
-  43% { color: var(--amber); transform: scale(1.14); }
-  49%, 93% { color: var(--amber); transform: none; }
-  97%, 100% { color: rgba(255, 255, 255, 0.136); }
+  0%, 40% { filter: saturate(0) brightness(1.9) opacity(0.136); }
+  43%, 93% { filter: saturate(1) brightness(1) opacity(1); }
+  97%, 100% { filter: saturate(0) brightness(1.9) opacity(0.136); }
+}
+
+@keyframes slot-pop-b {
+  0%, 40% { transform: none; }
+  43% { transform: scale(1.14); }
+  49%, 100% { transform: none; }
 }
 
 @keyframes slot-on-c {
-  0%, 63% { color: rgba(255, 255, 255, 0.136); }
-  66% { color: var(--amber); transform: scale(1.14); }
-  72%, 93% { color: var(--amber); transform: none; }
-  97%, 100% { color: rgba(255, 255, 255, 0.136); }
+  0%, 63% { filter: saturate(0) brightness(1.9) opacity(0.136); }
+  66%, 93% { filter: saturate(1) brightness(1) opacity(1); }
+  97%, 100% { filter: saturate(0) brightness(1.9) opacity(0.136); }
+}
+
+@keyframes slot-pop-c {
+  0%, 63% { transform: none; }
+  66% { transform: scale(1.14); }
+  72%, 100% { transform: none; }
 }
 
 /* a szaggatott keret helyett a felülírt, „kitöltött” réteg jelenik meg */
@@ -833,7 +886,19 @@ html.no-app .team .member {
   display: block;
   color: var(--text);
   font-weight: 600;
-  clip-path: inset(0 100% 0 0);
+}
+
+/* A magyar sor „begépelődik”: a kártya hátterével azonos takaró húzódik le róla balról jobbra (csak transform). */
+.patch__hu {
+  position: relative;
+}
+
+.patch__hu::after {
+  content: "";
+  position: absolute;
+  inset: -2px -4px;
+  background: var(--surface);
+  transform-origin: 100% 50%;
 }
 
 .patch__stamp {
@@ -854,7 +919,7 @@ html.no-app .team .member {
 
 .is-inview .patch__en::after { animation: patch-strike 8s infinite; }
 .is-inview .patch__en { animation: patch-en 8s infinite; }
-.is-inview .patch__hu span { animation: patch-type 8s infinite steps(34, end); }
+.is-inview .patch__hu::after { animation: patch-type 8s infinite steps(34, end); }
 .is-inview .patch__stamp { animation: patch-stamp 8s infinite; }
 
 @keyframes patch-strike {
@@ -870,9 +935,9 @@ html.no-app .team .member {
 }
 
 @keyframes patch-type {
-  0%, 28% { clip-path: inset(0 100% 0 0); }
-  58%, 93% { clip-path: inset(0 0 0 0); }
-  97%, 100% { clip-path: inset(0 100% 0 0); }
+  0%, 28% { transform: none; }
+  58%, 93% { transform: scaleX(0); }
+  97%, 100% { transform: none; }
 }
 
 @keyframes patch-stamp {
@@ -905,11 +970,22 @@ html.no-app .team .member {
   place-items: center;
 }
 
+/* A doboz két egymásra tett SVG (alja és teteje): a tetejét HTML-elemként mozgatjuk, mert az SVG belseje nem a
+   videokártyán animál. */
 .gift {
+  position: relative;
+  display: block;
   width: clamp(104px, 10vw, 132px);
-  height: auto;
-  overflow: visible;
+  aspect-ratio: 120 / 110;
   margin-top: 8px;
+}
+
+.gift > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .gift rect,
@@ -933,9 +1009,9 @@ html.no-app .team .member {
   fill: #ffd25a;
 }
 
+/* A forgáspont a tető bal alsó része (az SVG dobozában mérve). */
 .gift__lid {
-  transform-origin: 20% 90%;
-  transform-box: fill-box;
+  transform-origin: 27% 44%;
 }
 
 .conf {
@@ -993,7 +1069,7 @@ html.no-app .team .member {
 
 @keyframes gift-lid {
   0%, 22% { transform: none; }
-  30%, 84% { transform: translate(-6px, -30px) rotate(-18deg); }
+  30%, 84% { transform: translate(-5%, -27%) rotate(-18deg); }
   92%, 100% { transform: none; }
 }
 
@@ -1477,80 +1553,116 @@ html.no-app .team .member {
   stroke: rgba(76, 184, 255, 0.5);
 }
 
+/* A célpont (A) pulzáló köre és a két játékos pöttye HTML-elem a rajz fölött: így a mozgásuk a videokártyán fut, és a
+   „mozgás kikapcsolva” beállítás is megállítja (az SVG saját, SMIL-animációját nem állította volna meg). A pöttyök
+   egy-egy, a térképpel azonos méretű rétegen ülnek, a réteg eltolása követi az útvonalat (a pontok a két SVG-útvonal
+   egyenletes ívhossz szerinti mintái, a térkép méretének százalékában). */
 .wm__site {
-  fill: rgba(255, 180, 31, 0.14);
-  stroke: var(--amber);
-  stroke-width: 1.6;
+  position: absolute;
+  left: 84%;
+  top: 23.33%;
+  width: 13%;
+  aspect-ratio: 1;
+  border: 2px solid var(--amber);
+  border-radius: 50%;
+  background: rgba(255, 180, 31, 0.14);
+  translate: -50% -50%;
+  transform: scale(1.154);
+}
+
+.wm__run {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.wm__run i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 5.5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffb41f;
+  translate: -50% -50%;
+}
+
+.wm__run--b i {
+  background: #4cb8ff;
+}
+
+.wm__run--a { transform: translate(48.03%, 43.44%); }
+.wm__run--b { transform: translate(56.87%, 66.71%); }
+
+.modes.is-inview .wm__site { animation: wm-site 2.4s linear infinite; }
+.modes.is-inview .wm__run--a { animation: wm-run-a 5s linear infinite; }
+.modes.is-inview .wm__run--b { animation: wm-run-b 5s linear 0.5s infinite both; }
+
+@keyframes wm-site {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.4615); }
+}
+
+@keyframes wm-run-a {
+  0% { transform: translate(9%, 83.33%); }
+  4.17% { transform: translate(12.33%, 82.94%); }
+  8.33% { transform: translate(15.58%, 81.75%); }
+  12.5% { transform: translate(18.7%, 79.76%); }
+  16.67% { transform: translate(21.66%, 77.06%); }
+  20.83% { transform: translate(24.39%, 73.85%); }
+  25% { transform: translate(26.97%, 70.27%); }
+  29.17% { transform: translate(29.41%, 66.5%); }
+  33.33% { transform: translate(31.82%, 62.6%); }
+  37.5% { transform: translate(34.21%, 58.73%); }
+  41.67% { transform: translate(36.68%, 54.95%); }
+  45.83% { transform: translate(39.26%, 51.38%); }
+  50% { transform: translate(42%, 48.18%); }
+  54.17% { transform: translate(44.93%, 45.47%); }
+  58.33% { transform: translate(48.03%, 43.44%); }
+  62.5% { transform: translate(51.3%, 42.14%); }
+  66.67% { transform: translate(54.62%, 41.61%); }
+  70.83% { transform: translate(57.96%, 41.2%); }
+  75% { transform: translate(61.28%, 40.56%); }
+  79.17% { transform: translate(64.6%, 39.62%); }
+  83.33% { transform: translate(67.84%, 38.32%); }
+  87.5% { transform: translate(71.02%, 36.52%); }
+  91.67% { transform: translate(74.02%, 34.07%); }
+  95.83% { transform: translate(76.71%, 30.74%); }
+  100% { transform: translate(79%, 26.67%); }
+}
+
+@keyframes wm-run-b {
+  0% { transform: translate(15%, 90%); }
+  4.17% { transform: translate(18.22%, 90.13%); }
+  8.33% { transform: translate(21.42%, 89.96%); }
+  12.5% { transform: translate(24.62%, 89.5%); }
+  16.67% { transform: translate(27.82%, 88.73%); }
+  20.83% { transform: translate(30.96%, 87.66%); }
+  25% { transform: translate(34.09%, 86.28%); }
+  29.17% { transform: translate(37.13%, 84.63%); }
+  33.33% { transform: translate(40.14%, 82.69%); }
+  37.5% { transform: translate(43.09%, 80.5%); }
+  41.67% { transform: translate(45.96%, 78.1%); }
+  45.83% { transform: translate(48.78%, 75.48%); }
+  50% { transform: translate(51.52%, 72.7%); }
+  54.17% { transform: translate(54.23%, 69.76%); }
+  58.33% { transform: translate(56.87%, 66.71%); }
+  62.5% { transform: translate(59.48%, 63.56%); }
+  66.67% { transform: translate(62.05%, 60.33%); }
+  70.83% { transform: translate(64.55%, 56.98%); }
+  75% { transform: translate(66.97%, 53.44%); }
+  79.17% { transform: translate(69.27%, 49.69%); }
+  83.33% { transform: translate(71.44%, 45.72%); }
+  87.5% { transform: translate(73.45%, 41.52%); }
+  91.67% { transform: translate(75.31%, 37.13%); }
+  95.83% { transform: translate(77.1%, 32.68%); }
+  100% { transform: translate(78.99%, 28.35%); }
 }
 
 .wm__a {
   fill: var(--amber);
   font: 900 15px var(--display);
   text-anchor: middle;
-}
-
-/* Versengő: rangok létrája */
-.ladder {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 8px;
-  width: min(330px, 84%);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ladder li {
-  --w: 38%;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 38px;
-  padding-left: 14px;
-  font: 600 16px/1 var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--mute);
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.07) var(--w), rgba(255, 255, 255, 0.025) var(--w));
-}
-
-.ladder li:nth-child(2) { --w: 48%; }
-.ladder li:nth-child(3) { --w: 58%; }
-.ladder li:nth-child(4) { --w: 70%; }
-.ladder li:nth-child(5) { --w: 84%; }
-.ladder li:nth-child(6) { --w: 100%; }
-
-.ladder i {
-  width: 8px;
-  height: 8px;
-  background: currentColor;
-  transform: rotate(45deg);
-}
-
-.mode-panel.is-active .ladder li {
-  animation: rung 7s infinite;
-}
-
-.ladder li:nth-child(6) { animation-delay: 0s !important; }
-
-@keyframes rung {
-  0%, 100% { color: var(--mute); box-shadow: none; }
-  8%, 16% { color: var(--amber); box-shadow: inset 3px 0 0 var(--amber); }
-  24% { color: var(--mute); box-shadow: none; }
-}
-
-.mode-panel.is-active .ladder li:nth-child(6) { animation-name: rung-top; animation-delay: 0s; }
-.mode-panel.is-active .ladder li:nth-child(5) { animation-delay: 0.9s; }
-.mode-panel.is-active .ladder li:nth-child(4) { animation-delay: 1.8s; }
-.mode-panel.is-active .ladder li:nth-child(3) { animation-delay: 2.7s; }
-.mode-panel.is-active .ladder li:nth-child(2) { animation-delay: 3.6s; }
-.mode-panel.is-active .ladder li:nth-child(1) { animation-delay: 4.5s; }
-
-@keyframes rung-top {
-  0%, 100% { color: var(--mute); box-shadow: none; }
-  72%, 92% { color: #ffd25a; box-shadow: inset 3px 0 0 #ffd25a, 0 0 28px rgba(255, 190, 40, 0.35); }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -2089,28 +2201,58 @@ html.no-app .team .member {
   background: linear-gradient(180deg, #1c1f27, #14161c);
 }
 
-.team.is-visible .member--you:not(:hover):not(:focus-visible) {
+/* A „Te” hely pulzálása: egy narancs réteg a keret alatt és egy narancs sziluett a halvány fölött, csak az
+   átlátszóságuk változik; és csak amíg a csapat a képernyőn van (.is-inview). */
+.member__ghost {
+  grid-area: 1 / 1;
+}
+
+.member__ghost--hot {
+  color: rgba(255, 106, 43, 0.7);
+  opacity: 0;
+}
+
+.member__heat {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: rgba(255, 106, 43, 0.85);
+  opacity: 0;
+}
+
+.team.is-visible.is-inview .member--you:not(:hover):not(:focus-visible) .member__heat,
+.team.is-visible.is-inview .member--you:not(:hover):not(:focus-visible) .member__ghost--hot {
   animation: you-pulse 2.2s ease-in-out 1.4s infinite;
 }
 
 @keyframes you-pulse {
-  0%, 100% {
-    background: rgba(255, 255, 255, 0.187);
-    color: rgba(255, 255, 255, 0.17);
-  }
-  50% {
-    background: rgba(255, 106, 43, 0.85);
-    color: rgba(255, 106, 43, 0.7);
-  }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 
-.team.is-visible .you-wrap:not(:hover):not(:focus-within) {
+/* A „Te” hely körüli lüktető fény külön rétegen (csak átlátszóság; az árnyékszűrő animációja nem a videokártyán futna). */
+.you-wrap {
+  position: relative;
+}
+
+.you-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  box-shadow: 0 0 40px rgba(255, 106, 43, 0.45);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.team.is-visible.is-inview .you-wrap:not(:hover):not(:focus-within)::before {
   animation: you-glow 2.2s ease-in-out 1.4s infinite;
 }
 
 @keyframes you-glow {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 106, 43, 0)); }
-  50% { filter: drop-shadow(0 0 20px rgba(255, 106, 43, 0.45)); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 
 .member--you em {
@@ -2838,7 +2980,7 @@ html.js[data-motion="off"] .team .member {
   transform: none !important;
 }
 
-html[data-motion="off"] .patch__hu span { clip-path: none; }
+html[data-motion="off"] .patch__hu::after { display: none; }
 html[data-motion="off"] .need span { opacity: 0; }
 html[data-motion="off"] .need span:first-child { opacity: 1; }
 html[data-motion="off"] .need span.need__done { opacity: 0; }

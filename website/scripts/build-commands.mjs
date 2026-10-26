@@ -1,6 +1,7 @@
 // A /parancsok oldal előállítása. Bemenet: data/registry.json (a bot valódi parancsai – node scripts/sync-registry.cjs
 // frissíti) és data/commands.json (a kézzel írt leírások, szabályok, árak). Kimenet: public/parancsok.html.
-// Ugyanez a script ellenőrzi, hogy minden parancs le van-e írva, és hogy a főoldal, az llms.txt és a sitemap is tud róla.
+// Ugyanez a script ellenőrzi, hogy minden parancs le van-e írva, hogy az llms.txt és a sitemap is tud róla, és hogy a
+// főoldal Bot része (amely már nem sorolja fel a parancsokat, csak egy „Összes parancs” gombja van) ide linkel.
 //   node scripts/build-commands.mjs          előállítja az oldalt (hiba esetén nem ír)
 //   node scripts/build-commands.mjs --check  csak ellenőriz
 import fs from 'node:fs';
@@ -188,9 +189,9 @@ const home = read('public/index.html');
 const llms = read('public/llms.txt');
 const sitemap = read('public/sitemap.xml');
 for (const command of memberCommands) {
-  if (!home.includes(`href="${PAGE_PATH}#${slugOf(command)}"`)) errors.push(`index.html: a /${command.hu} parancsnak nincs linkje a bot-szekcióban (${PAGE_PATH}#${slugOf(command)})`);
   if (!llms.includes(`/${command.hu}`)) errors.push(`llms.txt: hiányzik a /${command.hu}`);
 }
+if (!home.includes(`href="${PAGE_PATH}"`)) errors.push(`index.html: a Bot részből hiányzik az „Összes parancs” link (${PAGE_PATH})`);
 if (!sitemap.includes(`${ORIGIN}${PAGE_PATH}`)) errors.push('sitemap.xml: hiányzik a /parancsok');
 if (!llms.includes(`${ORIGIN}${PAGE_PATH}`)) errors.push('llms.txt: hiányzik a /parancsok link');
 
@@ -307,6 +308,7 @@ ${JSON.stringify(jsonLd, null, 2)}
         <span class="brand__name">CS2 <b>Hungary</b></span>
       </a>
       <nav class="nav" aria-label="Fő navigáció">
+        <a href="/frissitesek">Frissítések</a>
         <a href="/#miert">Miért itt?</a>
         <a href="/#modok">Módok</a>
         <a href="/#bot">Bot</a>
@@ -403,6 +405,7 @@ ${JSON.stringify(jsonLd, null, 2)}
         </div>
       </div>
       <nav class="footer__links" aria-label="Lábléc">
+        <a href="/frissitesek">Frissítések</a>
         <a href="/#modok">Módok</a>
         <a href="/#bot">Bot</a>
         <a href="${PAGE_PATH}" aria-current="page">Parancsok</a>

@@ -38,6 +38,29 @@ A tulajdonos kérésére görgetéskor a részek között nincs éles határ, é
   közepén egy apró fénylő rombusszal. Új rész elé is tegyél egyet (`<div class="seam" aria-hidden="true" data-reveal>`).
 - A részek közti térköz kisebb lett (`.section`: legfeljebb 120 px fent és lent), hogy ne legyenek hosszú üres sávok.
 
+## Akadásmentesség: animációs szabályok
+
+A tulajdonos kérésére az oldal gyenge telefonon se akadjon. Mérve (Chrome, 4× lassított processzor, telefonos nézet): álló
+képernyőn a futó animációk szinte semmi munkát nem adnak a böngészőnek, görgetéskor képkockánként csak néhány ms jut rá.
+Ezt így lehet megtartani:
+
+- **Animáció csak `transform`, `opacity` és „nem mozgató” `filter` (pl. `brightness`, `saturate`, `hue-rotate`) lehet** –
+  ezeket a videokártya futtatja. Nem lehet animálni: színt (`color`, `background`, `border-color`), árnyékot (`box-shadow`,
+  `text-shadow`), `top`/`left`/méretet, `clip-path`-ot, `z-index`-et, `visibility`-t, és a `blur()`/`drop-shadow()` szűrőt
+  sem (a Chrome ezeket a processzoron számolja, minden képkockán). Kiemelés, fény, keret helyett: egy előre megrajzolt
+  `::before`/`::after` réteg, és annak az átlátszósága animál (lásd pl. `.xpm__lvl::after`, `.gd__acc::after`); színváltás
+  helyett két réteg átúsztatása vagy szűrő (`.slot__ico`, `ed-color`). A pakli sorrendje mélységgel (`translateZ`) megy.
+  Ellenőrzés: `document.getAnimations()` – a futó animációk kulcskockáiban ne legyen más tulajdonság.
+- **SVG belsejét ne animáld** (`<animate>`, `<animateMotion>`, vagy CSS-animáció egy `<g>`/`<path>`/`<polyline>` elemen):
+  az mindig a processzoron fut, és a „mozgás kikapcsolva” sem állítja meg. Helyette külön `<svg>` vagy HTML-elem mozogjon
+  (`.gift__lid`, `.act__line`, `.wm__run`).
+- **Csak a látható rész animáljon**: a jelenetek `.is-inview` alatt (`data-scene`), a hero animációi állnak, amíg a hero
+  nincs a képernyőn (`.hero.is-away`), a csevegő kurzora csak látható csevegőnél villog (`.chat.is-inview`).
+- **Görgetéshez kötött mozgás CSS-ből**: a fejlécek sorszáma és a felső sáv haladásjelzője `animation-timeline`-nal megy
+  (`head-par`, `page-progress`); JavaScript csak ott számol, ahol a böngésző ezt nem ismeri. Görgetéskor ne írj
+  képkockánként CSS-változót sok elemre.
+- **Számlálók**: a számok kb. 22-szer frissülnek másodpercenként (`countTo`, a Premier-demó), nem minden képkockán.
+
 ## A főoldal letisztítása (2026. október)
 
 A tulajdonos kérésére a főoldalon minden csak egyszer szerepel, és csak a hasznos infó marad. Ne kerüljenek vissza:
@@ -73,6 +96,9 @@ kártyái).
   `/aktivitás`, heti toplista, rangkártya-szerkesztő, reakciók a CS2-frissítésekre, gyorsabb működés, erősebb védelem.
   A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek (`scripts/render-szint-skala.js`,
   `src/services/cardThemeShop.js`, `data/crates.json`, `src/services/pugManager.js`); ha ott változnak, itt is frissíteni kell.
+  A ládánál: az esély a tárgy súlya a láda összes súlyához mérve (mint a bot `chanceText`-je, pl. AK-47 a Revolution
+  Case-ben 3,4%), az eladási érték a `crateService.js` `CRATE_VALUE_RANGES` sávjában van, 50-re kerekítve (ugyanezt írja
+  le a `/parancsok` oldal is: `data/commands.json`, `lada-nyitas`).
   A `/szerver-infó` kártya számai élők (`data-stat`, mint a herón).
 - **A „Miért itt?” rész** három kártyája ugyanezeket a jeleneteket használja: a SZINT-kártya a SZINT-skálát (`.szl`), a
   kredit-kártya a boltot (`.shop`), a védelem a feltört fiók jelenetét (`.gd`). Ha egy jelenet változik, mindkét helyen nézd
@@ -162,7 +188,7 @@ node scripts/sync-registry.cjs   # a bot parancsainak pillanatképe
 node scripts/build-commands.mjs  # az oldal előállítása + ellenőrzés
 ```
 
-A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leírt opció nem létezik, egy al-parancs hiányzik, vagy ha a főoldal chipjei, az `llms.txt` vagy a `sitemap.xml` nem tud az új parancsról (`--check`: csak ellenőriz). A `hiddenCommands` listán lévő parancsok (most: a moderátori `/admin`) szándékosan nem szerepelnek az oldalon, és leírást sem kell hozzájuk írni. Ha a bot számai változnak (napi jutalom, árak, limitek), a `commands.json` szövegeit is át kell írni – az éles értékek a panel `.env`-jében és a `src/services` fájlokban vannak.
+A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leírt opció nem létezik, egy al-parancs hiányzik, ha az `llms.txt` vagy a `sitemap.xml` nem tud az új parancsról, vagy ha a főoldal Bot részéből hiányzik az „Összes parancs” link (`--check`: csak ellenőriz). A `hiddenCommands` listán lévő parancsok (most: a moderátori `/admin`) szándékosan nem szerepelnek az oldalon, és leírást sem kell hozzájuk írni. Ha a bot számai változnak (napi jutalom, árak, limitek), a `commands.json` szövegeit is át kell írni – az éles értékek a panel `.env`-jében és a `src/services` fájlokban vannak.
 
 A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad az oldal megfelelő horgonyához (`https://cs2hun.hu/parancsok#<ékezet nélküli név>`), ezért a horgonyok neve nem változhat meg.
 - `season.css` + `boot.js`: évszakos díszítés (karácsony: dec. 1. – jan. 6., vagy `?xmas`; kikapcsolás: `?xmas=0`). Új évszakhoz a `boot.js` dátumlogikáját és egy új `html[data-season="…"]` blokkot kell bővíteni.
