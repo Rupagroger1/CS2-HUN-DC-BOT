@@ -1,0 +1,54 @@
+name: Game server (Cybrancee)
+
+# A közösségi 1v1 CS2 játékszerver (Cybrancee „CSGO 2”, külön szerver a bottól) karbantartása, kézzel indítva
+# (Actions -> "Game server (Cybrancee)" -> Run workflow, az audit ágat választva):
+#
+#   status           - csak lekérdezés: fut-e, fent van-e a Metamod és a CounterStrikeSharp, és a legutóbbi napló
+#   install-plugins  - Metamod:Source 2.0 + CounterStrikeSharp (a legfrissebb Linuxos kiadás) telepítése, a gameinfo.gi
+#                      sor beírása, újraindítás és ellenőrzés
+#   patch-gameinfo   - csak a gameinfo.gi Metamod-sorának visszaírása (ha egy CS2-frissítés felülírta), újraindítással
+#
+# Ugyanazt a PANEL_API_KEY secretet használja, mint a bot telepítése; a bot szerveréhez nem nyúl.
+# Részletek: docs/1v1-szerver.md
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Művelet'
+        type: choice
+        options: [status, install-plugins, patch-gameinfo]
+        default: status
+      dry_run:
+        description: 'Próbafutás: csak letölt és kiírja, mit tenne, a szerverhez nem nyúl (a lekérdezésen kívül)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: game-server-cybrancee
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  game-server:
+    # Csak az audit ágról fut (véletlenül más ágról indítva nem csinál semmit).
+    if: github.ref == 'refs/heads/audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # A bemenetek csak környezeti változón át jutnak a szkriptbe (nem a parancssorba).
+      - name: Játékszerver
+        env:
+          PANEL_URL: https://panel.cybrancee.com
+          SERVER_ID: 711efe60
+          PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: bash .github/scripts/game-server-cybrancee.sh
