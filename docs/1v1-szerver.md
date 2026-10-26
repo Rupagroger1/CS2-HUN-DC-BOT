@@ -204,8 +204,12 @@ egy ellen.
 
 - `arena_players`: Steam-azonosító, utolsó játékbeli név, ELO, legjobb ELO, győzelem, vereség, első és utolsó párbaj ideje.
 - `arena_duels`: minden párbaj (győztes, vesztes, a pontjaik előtte, a pontváltozás, számított-e, fegyver, fejlövés, idő).
-- Mindkettő bekerül a napi adatbázis-mentésbe. A párbajnapló nő (forgalmas szerveren naponta néhány ezer sor): régi
-  sorok automatikus törlése most nincs; ha kell, a tulajdonos döntése után kerülhet be.
+- Mindkettő bekerül a napi adatbázis-mentésbe.
+- **A párbajnaplóból a bot naponta törli a 90 napnál régebbi sorokat** (a tulajdonos döntése, 2026. október;
+  `ARENA_DUEL_RETENTION_DAYS`, `0` = nincs törlés, legalább 2 nap). Az első takarítás 10 perccel az indulás után fut, és
+  ha volt mit törölni, egy sor jelzi a konzolban. A pontok, a győzelmek és a vereségek az `arena_players` táblában
+  vannak, ezért a törlés nem változtat rajtuk; csak a `/1v1 profil` „legutóbbi párbajok” listája és a napi párlimit
+  használja a naplót, ezeknek elég a friss rész.
 
 ### Fájlok
 

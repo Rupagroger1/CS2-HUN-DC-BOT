@@ -7,9 +7,11 @@
 //   (egy barát második fiókjával így nem lehet pontot gyűjteni). A többi párbaj is bekerül a naplóba és a győzelmek
 //   közé, csak pont nem jár érte.
 // - A toplistán csak az szerepel, akinek legalább ARENA_TOPLIST_MIN_DUELS (alap 10) párbaja van.
+// - A párbajnaplóból (arena_duels) a bot naponta törli az ARENA_DUEL_RETENTION_DAYS (alap 90) napnál régebbi sorokat
+//   (a tulajdonos döntése); az összesített pont, győzelem és vereség az arena_players táblában megmarad. 0 = nincs törlés.
 // - A játékost a Steam-azonosítója azonosítja; ha egy tag a /stat paranccsal összekötötte a Steam-fiókját, a toplistán
 //   a Discord-nevével jelenik meg (user_steam_links).
-const { initDatabase, withTransaction } = require('../database');
+const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
 
 const START_ELO = 1000;
 const K_FACTOR = 32;
@@ -17,6 +19,21 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_PAIR_DAILY_LIMIT = 10;
 const DEFAULT_MIN_DUELS = 10;
 const MAX_NAME_LENGTH = 64;
+const DEFAULT_RETENTION_DAYS = 90;
+// A napi párlimithez legalább az utolsó 24 óra kell, ezért ennél rövidebbre nem állítható.
+const MIN_RETENTION_DAYS = 2;
+const PRUNE_FIRST_DELAY_MS = 10 * 60_000;
+const PRUNE_INTERVAL_MS = DAY_MS;
+
+// '' / érvénytelen → 90; 0 → nincs törlés; 1 → 2 (a minimum).
+function parseRetentionDays(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return DEFAULT_RETENTION_DAYS;
+  const number = Number.parseInt(text, 10);
+  if (!Number.isFinite(number) || number < 0) return DEFAULT_RETENTION_DAYS;
+  if (number === 0) return 0;
+  return Math.max(MIN_RETENTION_DAYS, number);
+}
 
 function expectedScore(rating, opponent) {
   return 1 / (1 + 10 ** ((opponent - rating) / 400));
@@ -66,10 +83,52 @@ const PLAYER_COLUMNS = `
 `;
 
 class ArenaRatings {
-  constructor({ guildId, pairDailyLimit, minDuels } = {}) {
+  constructor({ guildId, pairDailyLimit, minDuels, retentionDays } = {}) {
     this.guildId = guildId ?? null;
     this.pairDailyLimit = positiveInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
     this.minDuels = positiveInt(minDuels, DEFAULT_MIN_DUELS);
+    this.retentionDays = parseRetentionDays(retentionDays);
+    this.pruneTimer = null;
+    this.pruneFirstTimer = null;
+  }
+
+  // A régi párbajok törlése: indulás után 10 perccel, utána naponta.
+  startRetention() {
+    if (this.pruneTimer || this.pruneFirstTimer || !this.guildId || !this.retentionDays) return;
+    const run = () => this.pruneOldDuels().catch((error) => {
+      if (!isDatabaseUnavailableError(error)) {
+        console.warn(`1v1: a régi párbajok törlése nem sikerült: ${error.message}`);
+      }
+    });
+    this.pruneFirstTimer = setTimeout(() => {
+      this.pruneFirstTimer = null;
+      void run();
+      this.pruneTimer = setInterval(() => void run(), PRUNE_INTERVAL_MS);
+      this.pruneTimer.unref?.();
+    }, PRUNE_FIRST_DELAY_MS);
+    this.pruneFirstTimer.unref?.();
+  }
+
+  stopRetention() {
+    clearTimeout(this.pruneFirstTimer);
+    clearInterval(this.pruneTimer);
+    this.pruneFirstTimer = null;
+    this.pruneTimer = null;
+  }
+
+  // A megőrzési időnél régebbi párbajok törlése a naplóból. A visszatérési érték a törölt sorok száma.
+  async pruneOldDuels(now = Date.now()) {
+    if (!this.guildId || !this.retentionDays) return 0;
+    const db = await initDatabase();
+    const result = await db.run(
+      'DELETE FROM arena_duels WHERE guild_id = ? AND occurred_at < ?',
+      this.guildId, now - this.retentionDays * DAY_MS,
+    );
+    const removed = toInt(result?.changes);
+    if (removed > 0) {
+      console.log(`1v1: ${removed} régi párbaj törölve a naplóból (${this.retentionDays} napnál régebbiek).`);
+    }
+    return removed;
   }
 
   // Egy megnyert párbaj rögzítése. Ugyanazzal az eventKey-jel másodszor nem számol (status: 'duplicate').
@@ -219,6 +278,7 @@ module.exports = {
   ArenaRatings,
   START_ELO,
   K_FACTOR,
+  parseRetentionDays,
   expectedScore,
   eloChange,
 };

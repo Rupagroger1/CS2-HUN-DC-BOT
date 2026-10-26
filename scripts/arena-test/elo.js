@@ -1,7 +1,7 @@
 // A közösségi 1v1 szerver ELO-rendszerének próbája kamu adatokkal: kamu CS2-naplósorok, a valódi értelmező
 // (src/services/arenaLog.js), a valódi ELO-számítás memóriás adatbázison (src/services/arenaRatings.js), a napló-fogadó
-// valódi HTTP-kérésekkel a gépen (src/services/arenaLogReceiver.js), az /1v1 toplista és profil, az állapotkártya top 3-a
-// és a weboldalnak küldött toplista. A data/ mappába nem ír.
+// valódi HTTP-kérésekkel a gépen (src/services/arenaLogReceiver.js), az /1v1 toplista és profil, az állapotkártya top 3-a,
+// a weboldalnak küldött toplista és a régi párbajok törlése (90 nap). A data/ mappába nem ír.
 //
 //   node scripts/arena-test/elo.js
 const http = require('node:http');
@@ -312,6 +312,42 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('linkes név maszkolva', top.some((row) => row.name === 'Játékos (link a névben)') && !JSON.stringify(top).includes('discord.gg'));
     check('Discord- és Steam-azonosító nincs benne', !JSON.stringify(top).includes(cili.id) && !JSON.stringify(top).includes('7656119'));
     check('a sorok mezői', top.every((row) => Number.isInteger(row.rank) && Number.isInteger(row.elo) && Number.isInteger(row.wins) && Number.isInteger(row.losses)));
+  });
+
+  await section('E9 a 90 napnál régebbi párbajok törlése (a pontok megmaradnak)', async () => {
+    const { parseRetentionDays } = require(src('services/arenaRatings.js'));
+    check('beállítás: üres → 90, 0 → nincs törlés, 1 → 2, hibás → 90', parseRetentionDays('') === 90 && parseRetentionDays('0') === 0
+      && parseRetentionDays('1') === 2 && parseRetentionDays('abc') === 90 && parseRetentionDays('30') === 30);
+    const DAY = 24 * 60 * 60 * 1000;
+    const insertDuel = (key, age) => raw().run(
+      `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change, rated, weapon, headshot, occurred_at)
+       VALUES (?, ?, ?, ?, 1000, 1000, 16, 1, 'ak47', 0, ?)`,
+      guildId, key, ID.anna, ID.dani, Date.now() - age,
+    );
+    await insertDuel('regi-1', 91 * DAY);
+    await insertDuel('regi-2', 120 * DAY);
+    await insertDuel('friss-89', 89 * DAY);
+    const players = await raw().all('SELECT steam_id64, elo, wins, losses FROM arena_players ORDER BY steam_id64');
+    const before = await duelCount();
+    const removed = await ratings.pruneOldDuels();
+    check('a két 90 napnál régebbi törölve', removed === 2 && await duelCount() === before - 2, `${removed}, ${before} → ${await duelCount()}`);
+    check('a 89 napos megmaradt', Boolean(await raw().get("SELECT id FROM arena_duels WHERE event_key = 'friss-89'")));
+    check('a pontok, győzelmek, vereségek nem változtak', JSON.stringify(await raw().all('SELECT steam_id64, elo, wins, losses FROM arena_players ORDER BY steam_id64')) === JSON.stringify(players));
+    const keepAll = new ArenaRatings({ guildId, retentionDays: '0' });
+    await insertDuel('regi-3', 200 * DAY);
+    check('0 napnál nincs törlés', await keepAll.pruneOldDuels() === 0 && Boolean(await raw().get("SELECT id FROM arena_duels WHERE event_key = 'regi-3'")));
+    keepAll.startRetention();
+    check('0 napnál időzítő sincs', !keepAll.pruneTimer && !keepAll.pruneFirstTimer);
+
+    ratings.startRetention();
+    check('az első takarítás 10 perccel az indulás után', Boolean(ratings.pruneFirstTimer));
+    await env.advance(10 * 60 * 1000);
+    check('lefutott: a 200 napos is törölve', await waitFor(async () => !(await raw().get("SELECT id FROM arena_duels WHERE event_key = 'regi-3'"))));
+    await insertDuel('regi-4', 95 * DAY);
+    await env.advance(DAY);
+    check('egy nap múlva újra lefut', await waitFor(async () => !(await raw().get("SELECT id FROM arena_duels WHERE event_key = 'regi-4'"))));
+    ratings.stopRetention();
+    check('leállítás után nincs időzítő', !ratings.pruneTimer && !ratings.pruneFirstTimer);
   });
 
   finish();

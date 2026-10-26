@@ -1278,6 +1278,10 @@ const SQLITE_SCHEMA_STATEMENTS = [
     ON arena_duels (guild_id, loser_steam_id64, occurred_at)
   `,
   `
+    CREATE INDEX IF NOT EXISTS idx_arena_duels_time
+    ON arena_duels (guild_id, occurred_at)
+  `,
+  `
     CREATE TABLE IF NOT EXISTS audit_log_archive (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       guild_id TEXT NOT NULL,
@@ -1764,6 +1768,7 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'arena_players', name: 'idx_arena_players_guild_elo', definition: '(guild_id, elo)' },
   { table: 'arena_duels', name: 'idx_arena_duels_pair', definition: '(guild_id, winner_steam_id64, loser_steam_id64, occurred_at)' },
   { table: 'arena_duels', name: 'idx_arena_duels_loser', definition: '(guild_id, loser_steam_id64, occurred_at)' },
+  { table: 'arena_duels', name: 'idx_arena_duels_time', definition: '(guild_id, occurred_at)' },
   { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_created', definition: '(guild_id, created_at)' },
   { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_user', definition: '(guild_id, user_id, created_at)' },
   { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_executor', definition: '(guild_id, executor_id, created_at)' },
