@@ -323,8 +323,11 @@ A közösségi CS2 1v1 aréna szerver oldala (a szerver beállítása: `docs/1v1
 
 - **Élő állapot**: a bot a pillanatképben (`/api/push`) egy `arena` mezőt is küld: `{ address, state, name, map, players,
   maxPlayers, checkedAt, lastOnlineAt }` (`state`: `online` | `offline` | `unknown`), vagy `null`, amíg a botnál nincs megadva
-  az `ARENA_SERVER_ADDRESS`. Játékosnevek szándékosan nincsenek benne (azok csak a Discordon látszanak). Az `arena.js` ebből
+  az `ARENA_SERVER_ADDRESS`. A fent lévő játékosok nevei szándékosan nincsenek benne (azok csak a Discordon látszanak). Az `arena.js` ebből
   tölti ki a dobozt (`data-state`: `soon` | `online` | `offline` | `unknown`); 15 percnél régebbi pillanatképnél „Ismeretlen”.
+- **Toplista** (`#toplista`): a pillanatkép `arena.top` mezője, legfeljebb 10 sor: `{ rank, name, elo, wins, losses }`
+  (azonosítók nélkül). A név az összekötött tag Discord-neve (a `WEBSITE_HIDDEN_USER_IDS`-ben lévőké „Rejtett tag”), a
+  többieké a játékbeli név (linket tartalmazó név helyett „Játékos (link a névben)”). Az `arena.js` textContent-ként írja be.
 - **Csatlakozás**: a gomb `steam://connect/<cím>` link (csak `host:port` alakú cím kerülhet bele). A Discord link gombja
   `steam://` címet nem fogad el, ezért a bot gombja a `/1v1#csatlakozas` címre visz: ilyenkor, ha a szerver online, az oldal
   magától is megnyitja a Steamet (egyszer). A „Konzolparancs másolása” a `connect <cím>` szöveget másolja.

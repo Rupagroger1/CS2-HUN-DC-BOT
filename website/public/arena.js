@@ -24,6 +24,9 @@
   const connectIcon = part('connect-icon');
   const copy = part('copy');
   const updated = part('updated');
+  const topWrap = document.querySelector('[data-arena-top-wrap]');
+  const topBody = document.querySelector('[data-arena-top]');
+  const topNote = document.querySelector('[data-arena-top-note]');
   const wantsConnect = location.hash === '#csatlakozas';
   let launched = false;
   let currentAddress = null;
@@ -52,6 +55,31 @@
     note.textContent = NOTES[state];
   }
 
+  // A toplista: a nevek textContent-ként kerülnek be.
+  function renderTop(top) {
+    if (!topWrap || !topBody || !topNote) return;
+    const rows = Array.isArray(top) ? top.slice(0, 10) : [];
+    topBody.replaceChildren();
+    if (!rows.length) {
+      topWrap.hidden = true;
+      topNote.hidden = false;
+      return;
+    }
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      const wins = Number(row.wins) || 0;
+      const losses = Number(row.losses) || 0;
+      for (const text of [`${Number(row.rank) || ''}.`, String(row.name ?? ''), String(Number(row.elo) || 0), `${wins}–${losses}`]) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.append(td);
+      }
+      topBody.append(tr);
+    }
+    topWrap.hidden = false;
+    topNote.hidden = true;
+  }
+
   function renderSoon() {
     setState('soon');
     map.textContent = '–';
@@ -64,6 +92,8 @@
     connectIcon.removeAttribute('hidden');
     copy.hidden = true;
     updated.textContent = '';
+    renderTop(null);
+    if (topNote) topNote.textContent = 'A toplista a szerver indulása után jelenik meg. A listára az kerül, akinek legalább 10 párbaja van.';
   }
 
   function render(arena, now, stale) {
@@ -91,6 +121,10 @@
       updated.textContent = `Frissítve: ${ago(arena.checkedAt, now)}.`;
     } else {
       updated.textContent = '';
+    }
+    renderTop(arena.top);
+    if (topNote && !(Array.isArray(arena.top) && arena.top.length)) {
+      topNote.textContent = 'Még senki sincs a toplistán: a listára az kerül, akinek legalább 10 párbaja van.';
     }
     // A Discord gombjáról érkezve egyszer magától is megnyitjuk a Steamet (csak ha a szerver biztosan elérhető).
     if (wantsConnect && online && !launched) {

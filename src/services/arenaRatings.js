@@ -1,0 +1,224 @@
+// A közösségi 1v1 szerver ELO-rendszere: a megnyert párbajokból (arenaLog.js) számolja a játékosok pontjait, és ebből
+// készül a toplista (/1v1 toplista, az állapotkártya, cs2hun.hu/1v1) és a profil (/1v1 profil).
+//
+// - Mindenki 1000 ponttal indul; egy párbaj a klasszikus ELO-képlettel K = 32-vel számol: az esélyesebb győzelme
+//   kevesebbet ér, a meglepetés többet. Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont).
+// - Visszaélés ellen: ugyanaz a pár 24 órán belül legfeljebb ARENA_ELO_PAIR_DAILY_LIMIT (alap 10) párbajért kap pontot
+//   (egy barát második fiókjával így nem lehet pontot gyűjteni). A többi párbaj is bekerül a naplóba és a győzelmek
+//   közé, csak pont nem jár érte.
+// - A toplistán csak az szerepel, akinek legalább ARENA_TOPLIST_MIN_DUELS (alap 10) párbaja van.
+// - A játékost a Steam-azonosítója azonosítja; ha egy tag a /stat paranccsal összekötötte a Steam-fiókját, a toplistán
+//   a Discord-nevével jelenik meg (user_steam_links).
+const { initDatabase, withTransaction } = require('../database');
+
+const START_ELO = 1000;
+const K_FACTOR = 32;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_PAIR_DAILY_LIMIT = 10;
+const DEFAULT_MIN_DUELS = 10;
+const MAX_NAME_LENGTH = 64;
+
+function expectedScore(rating, opponent) {
+  return 1 / (1 + 10 ** ((opponent - rating) / 400));
+}
+
+// A győztes nyereménye (= a vesztes vesztesége).
+function eloChange(winnerElo, loserElo, k = K_FACTOR) {
+  return Math.max(1, Math.round(k * (1 - expectedScore(winnerElo, loserElo))));
+}
+
+function positiveInt(value, fallback) {
+  const number = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
+function cleanStoredName(name) {
+  const text = String(name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return text ? text.slice(0, MAX_NAME_LENGTH) : null;
+}
+
+function toInt(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.trunc(number) : 0;
+}
+
+function mapPlayer(row) {
+  if (!row) return null;
+  const wins = toInt(row.wins);
+  const losses = toInt(row.losses);
+  return {
+    steamId64: String(row.steamId64),
+    name: row.name ?? null,
+    elo: toInt(row.elo),
+    bestElo: toInt(row.bestElo),
+    wins,
+    losses,
+    duels: wins + losses,
+    winRate: wins + losses > 0 ? wins / (wins + losses) : 0,
+    lastDuelAt: toInt(row.lastDuelAt),
+    discordId: row.discordId ? String(row.discordId) : null,
+  };
+}
+
+const PLAYER_COLUMNS = `
+  p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins, p.losses AS losses,
+  p.last_duel_at AS lastDuelAt, l.discord_id AS discordId
+`;
+
+class ArenaRatings {
+  constructor({ guildId, pairDailyLimit, minDuels } = {}) {
+    this.guildId = guildId ?? null;
+    this.pairDailyLimit = positiveInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
+    this.minDuels = positiveInt(minDuels, DEFAULT_MIN_DUELS);
+  }
+
+  // Egy megnyert párbaj rögzítése. Ugyanazzal az eventKey-jel másodszor nem számol (status: 'duplicate').
+  async recordDuel({ winner, loser, weapon = null, headshot = false, occurredAt = Date.now(), eventKey }) {
+    if (!this.guildId) throw new Error('1v1 ELO: hiányzik a GUILD_ID.');
+    if (!winner?.steamId64 || !loser?.steamId64 || winner.steamId64 === loser.steamId64) {
+      throw new Error('1v1 ELO: érvénytelen párbaj.');
+    }
+    if (!eventKey) throw new Error('1v1 ELO: hiányzik az esemény azonosítója.');
+    const guildId = this.guildId;
+    return withTransaction('1v1 párbaj', async () => {
+      const db = await initDatabase();
+      const seen = await db.get('SELECT id FROM arena_duels WHERE guild_id = ? AND event_key = ?', guildId, eventKey);
+      if (seen) return { status: 'duplicate' };
+
+      for (const player of [winner, loser]) {
+        // eslint-disable-next-line no-await-in-loop
+        await db.run(
+          `INSERT OR IGNORE INTO arena_players (guild_id, steam_id64, name, elo, best_elo, wins, losses, first_seen_at, last_duel_at)
+           VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+          guildId, player.steamId64, cleanStoredName(player.name), START_ELO, START_ELO, occurredAt, occurredAt,
+        );
+      }
+      const load = (steamId64) => db.get(
+        'SELECT elo, best_elo AS bestElo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?',
+        guildId, steamId64,
+      );
+      const [winnerRow, loserRow] = [await load(winner.steamId64), await load(loser.steamId64)];
+      const winnerElo = toInt(winnerRow?.elo ?? START_ELO);
+      const loserElo = toInt(loserRow?.elo ?? START_ELO);
+
+      const pair = await db.get(
+        `SELECT COUNT(*) AS count FROM arena_duels
+         WHERE guild_id = ? AND rated = 1 AND occurred_at > ?
+           AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
+        guildId, occurredAt - DAY_MS, winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
+      );
+      const rated = toInt(pair?.count) < this.pairDailyLimit;
+      const change = rated ? eloChange(winnerElo, loserElo) : 0;
+
+      await db.run(
+        `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change,
+           rated, weapon, headshot, occurred_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        guildId, eventKey, winner.steamId64, loser.steamId64, winnerElo, loserElo, change,
+        rated ? 1 : 0, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt,
+      );
+      const newWinnerElo = winnerElo + change;
+      const newLoserElo = loserElo - change;
+      await db.run(
+        `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?
+         WHERE guild_id = ? AND steam_id64 = ?`,
+        newWinnerElo, Math.max(toInt(winnerRow?.bestElo ?? START_ELO), newWinnerElo), cleanStoredName(winner.name), occurredAt,
+        guildId, winner.steamId64,
+      );
+      await db.run(
+        `UPDATE arena_players SET elo = ?, losses = losses + 1, name = COALESCE(?, name), last_duel_at = ?
+         WHERE guild_id = ? AND steam_id64 = ?`,
+        newLoserElo, cleanStoredName(loser.name), occurredAt,
+        guildId, loser.steamId64,
+      );
+      return { status: 'recorded', rated, change, winnerElo: newWinnerElo, loserElo: newLoserElo };
+    });
+  }
+
+  async getLeaderboard(limit = 10) {
+    if (!this.guildId) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT ${PLAYER_COLUMNS}
+       FROM arena_players p LEFT JOIN user_steam_links l ON l.steam_id64 = p.steam_id64
+       WHERE p.guild_id = ? AND p.wins + p.losses >= ?
+       ORDER BY p.elo DESC, p.wins DESC, p.steam_id64 ASC
+       LIMIT ?`,
+      this.guildId, this.minDuels, Math.max(1, Math.min(50, toInt(limit) || 10)),
+    );
+    return rows.map((row, index) => ({ rank: index + 1, ...mapPlayer(row) }));
+  }
+
+  async countRanked() {
+    if (!this.guildId) return 0;
+    const db = await initDatabase();
+    const row = await db.get(
+      'SELECT COUNT(*) AS count FROM arena_players WHERE guild_id = ? AND wins + losses >= ?',
+      this.guildId, this.minDuels,
+    );
+    return toInt(row?.count);
+  }
+
+  // Egy játékos adatai és helyezése (null, ha még nem játszott). A helyezés csak a toplistára került játékosnál van.
+  async getPlayer(steamId64) {
+    if (!this.guildId || !steamId64) return null;
+    const db = await initDatabase();
+    const player = mapPlayer(await db.get(
+      `SELECT ${PLAYER_COLUMNS}
+       FROM arena_players p LEFT JOIN user_steam_links l ON l.steam_id64 = p.steam_id64
+       WHERE p.guild_id = ? AND p.steam_id64 = ?`,
+      this.guildId, String(steamId64),
+    ));
+    if (!player) return null;
+    let rank = null;
+    if (player.duels >= this.minDuels) {
+      const ahead = await db.get(
+        `SELECT COUNT(*) AS count FROM arena_players
+         WHERE guild_id = ? AND wins + losses >= ?
+           AND (elo > ? OR (elo = ? AND (wins > ? OR (wins = ? AND steam_id64 < ?))))`,
+        this.guildId, this.minDuels, player.elo, player.elo, player.wins, player.wins, player.steamId64,
+      );
+      rank = toInt(ahead?.count) + 1;
+    }
+    return { ...player, rank, minDuels: this.minDuels };
+  }
+
+  // A játékos legutóbbi párbajai (a profilhoz), az ellenfél nevével.
+  async getRecentDuels(steamId64, limit = 5) {
+    if (!this.guildId || !steamId64) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
+              d.weapon AS weapon, d.headshot AS headshot, d.occurred_at AS occurredAt,
+              w.name AS winnerName, lo.name AS loserName
+       FROM arena_duels d
+       LEFT JOIN arena_players w ON w.guild_id = d.guild_id AND w.steam_id64 = d.winner_steam_id64
+       LEFT JOIN arena_players lo ON lo.guild_id = d.guild_id AND lo.steam_id64 = d.loser_steam_id64
+       WHERE d.guild_id = ? AND (d.winner_steam_id64 = ? OR d.loser_steam_id64 = ?)
+       ORDER BY d.occurred_at DESC, d.id DESC
+       LIMIT ?`,
+      this.guildId, String(steamId64), String(steamId64), Math.max(1, Math.min(20, toInt(limit) || 5)),
+    );
+    return rows.map((row) => {
+      const won = String(row.winnerId) === String(steamId64);
+      return {
+        won,
+        opponentId: String(won ? row.loserId : row.winnerId),
+        opponentName: (won ? row.loserName : row.winnerName) ?? null,
+        change: toInt(row.eloChange),
+        rated: toInt(row.rated) === 1,
+        weapon: row.weapon ?? null,
+        headshot: toInt(row.headshot) === 1,
+        occurredAt: toInt(row.occurredAt),
+      };
+    });
+  }
+}
+
+module.exports = {
+  ArenaRatings,
+  START_ELO,
+  K_FACTOR,
+  expectedScore,
+  eloChange,
+};

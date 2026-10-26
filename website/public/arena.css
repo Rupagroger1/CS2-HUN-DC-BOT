@@ -121,6 +121,79 @@
   display: none;
 }
 
+/* A toplista (/1v1#toplista) */
+.arena-top[hidden] {
+  display: none;
+}
+
+.doc .arena-top table {
+  min-width: 0;
+}
+
+.doc .arena-top td {
+  padding: 12px 16px;
+  vertical-align: middle;
+}
+
+.doc .arena-top td:nth-child(1) {
+  width: 3.5em;
+  font: 900 20px/1 var(--display);
+  color: var(--dim);
+}
+
+.doc .arena-top tr:nth-child(-n+3) td:nth-child(1) {
+  color: var(--ember);
+}
+
+.doc .arena-top td:nth-child(2) {
+  font: 600 16px/1.4 var(--body);
+  letter-spacing: 0;
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.doc .arena-top td:nth-child(3) {
+  font: 900 22px/1 var(--display);
+  color: var(--amber-2);
+}
+
+.doc .arena-top td:nth-child(4) {
+  white-space: nowrap;
+  color: var(--mute);
+}
+
+/* Telefonon a többi táblázat sorai kártyává alakulnak (sections.css); a toplista egy sorban marad. */
+@media (max-width: 760px) {
+  .doc .arena-top tbody tr {
+    grid-template-columns: 2.2em minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 14px;
+  }
+
+  .doc .arena-top tbody td:last-child {
+    grid-column: auto;
+  }
+
+  .doc .arena-top td:nth-child(1) {
+    width: auto;
+    font-size: 18px;
+  }
+
+  .doc .arena-top td:nth-child(2) {
+    font-size: 15px;
+  }
+
+  .doc .arena-top td:nth-child(3) {
+    font-size: 19px;
+  }
+
+  .doc .arena-top td:nth-child(4) {
+    font-size: 14px;
+  }
+}
+
 /* A szövegben: parancsok és billentyűk */
 .doc code,
 .doc kbd {

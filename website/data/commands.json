@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-26",
+  "updated": "2026-10-27",
   "categories": [
     {
       "id": "rang",
@@ -860,20 +860,35 @@
     },
     "1v1": {
       "category": "cs2",
-      "summary": "A közösség saját 1v1 aréna szervere: megmutatja, hogy online-e, melyik pályán megy, kik játszanak, és hogyan csatlakozhatsz.",
+      "summary": "A közösség saját 1v1 aréna szervere: állapot és csatlakozás, ELO-toplista és a saját profilod a párbajaiddal.",
       "details": [
-        "A bot percenként lekérdezi a szervert, és egy privát kártyán mutatja az állapotát: online vagy offline, a pályát, a létszámot és a fent lévő játékosokat pontszám szerint.",
-        "A Csatlakozás gomb a weboldal 1v1 oldalára visz, ahonnan a Steam megnyitja a játékot, és egyből a szerverre lépsz. A konzolba írható `connect` parancsot is kiírja a kártya.",
-        "Ugyanez a kártya egy külön csatornában is látható, és magától frissül, így a parancs nélkül is látod, ki játszik éppen."
+        "Az `állapot` megmutatja, hogy online-e a szerver, melyik pályán megy, kik játszanak (pontszám szerint), a legjobb hármat ELO szerint, és hogyan csatlakozhatsz. A Csatlakozás gomb a weboldal 1v1 oldalára visz, ahonnan a Steam megnyitja a játékot.",
+        "Minden megnyert párbajért ELO-pontot kapsz, a vesztes ugyanannyit veszít. Mindenki 1000 ponttal indul, és erősebb ellenfél legyőzése többet ér. A `toplista` a legjobb tízet mutatja: a listára az kerül, akinek legalább 10 párbaja van.",
+        "A `profil` a pontjaidat, a helyezésedet, a mérlegedet és a legutóbbi párbajaidat mutatja, egy tag megadásával pedig az övét. Ehhez a Steam-fiókot a `/stat` paranccsal kell összekötni: így a toplistán is a Discord-neveddel szerepelsz."
       ],
       "examples": [
         {
-          "cmd": "/1v1",
-          "text": "Megmutatja az 1v1 szerver állapotát és a csatlakozás módját (csak te látod)."
+          "cmd": "/1v1 állapot",
+          "text": "Online-e a szerver, kik játszanak, és hogyan csatlakozhatsz."
+        },
+        {
+          "cmd": "/1v1 toplista",
+          "text": "A legjobb tíz játékos ELO szerint."
+        },
+        {
+          "cmd": "/1v1 profil tag:@valaki",
+          "text": "Valaki más pontjai, helyezése és legutóbbi párbajai."
         }
       ],
       "notes": [
-        "Amíg a szerver nem indult el, a parancs ezt jelzi."
+        "Ugyanaz a két játékos naponta (24 óra alatt) legfeljebb 10 párbajért kap pontot; a többi is beszámít a győzelmekbe, csak pont nem jár érte.",
+        "Csak a körök közben, két ember között vívott párbaj számít: a bemelegítés, a botok és a csapattárs megölése nem.",
+        "A válaszok csak neked látszanak. Amíg a szerver nem indult el, a parancs ezt jelzi."
+      ],
+      "subcommands": [
+        "allapot",
+        "toplista",
+        "profil"
       ]
     }
   },

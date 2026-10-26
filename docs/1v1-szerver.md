@@ -1,12 +1,11 @@
 # Közösségi 1v1 szerver (aréna)
 
 A közösség saját CS2 1v1 szervere: egyszerre sok kis aréna, mindegyikben két játékos párbajozik. Aki nyer, egy arénával
-feljebb lép, aki veszít, lejjebb. Ez a leírás két részből áll:
+feljebb lép, aki veszít, lejjebb. Ez a leírás három részből áll:
 
 1. **A játékszerver** (ezt kell bérelni és beállítani): mi kell hozzá, és milyen sorrendben.
 2. **A bot és a weboldal** (ez már kész): állapotkártya, `/1v1` parancs, `cs2hun.hu/1v1`, és hogyan kötöd össze őket a szerverrel.
-
-A 3. rész az ELO-toplista terve: ez még nincs kész, a megvalósítása előtt döntés kell róla.
+3. **Az ELO-toplista**: a játékszerver a naplóját a botnak küldi, ebből számol a bot pontot (`/1v1 toplista`, `/1v1 profil`).
 
 ---
 
@@ -71,8 +70,8 @@ Ajánlás: **K4-Arenas**. Telepítés: a kiadás (`Releases`) zip-jét a `game/c
 (`addons/counterstrikesharp/configs/plugins/K4-Arenas/`), abba beírod a játékszerver MySQL-adatbázisának adatait, majd
 újraindítod a szervert.
 
-**Fontos az ELO miatt (3. rész):** ha később ELO-toplista lesz, a 2v2/3v3 köröket a plugin beállításaiban kapcsold ki, mert
-ott egy ölésből nem derül ki, ki kit győzött le egy az egy ellen.
+**Fontos az ELO miatt (3. rész):** a 2v2/3v3 köröket a plugin beállításaiban kapcsold ki, mert ott egy ölésből nem derül ki,
+ki kit győzött le egy az egy ellen.
 
 ### Pályák
 
@@ -106,7 +105,8 @@ szerverböngészője (A2S). Csak az kell, hogy a szerver UDP-portja (alapból 27
 | Rész | Mit csinál |
 | --- | --- |
 | Állapotkártya | Egy csatornában egyetlen, magától frissülő kártya: online/offline, pálya, létszám (botok nélkül), a fent lévő játékosok pontszám szerint (legfeljebb 15), a konzolba írható `connect` parancs, és két gomb (Csatlakozás, Részletek). A linket vagy Discord-meghívót tartalmazó játékosnév helyett „Játékos (link a névben)” látszik, hogy a névvel ne lehessen reklámozni. Percenként kérdezi le a szervert, de csak akkor szerkeszti a kártyát, ha valami változott (és legalább 10 percenként, hogy a „frissítve” sor ne legyen régi). |
-| `/1v1` | Ugyanez a kártya privátban, frissen lekérdezve (15 mp-en belül nem kérdez újra). Amíg nincs szerver, azt írja, hogy hamarosan indul. A többi parancshoz hasonlóan a `#bot-parancsok` szobában működik. |
+| `/1v1 állapot` | Ugyanez a kártya privátban, frissen lekérdezve (15 mp-en belül nem kérdez újra). Amíg nincs szerver, azt írja, hogy hamarosan indul. A többi parancshoz hasonlóan a `#bot-parancsok` szobában működik. |
+| `/1v1 toplista`, `/1v1 profil` | Az ELO-toplista és egy tag profilja (3. rész). |
 | `cs2hun.hu/1v1` | Élő állapot (a bot 5 percenként küldi a weboldalnak), csatlakozás gomb (`steam://connect/…`), a konzolparancs másolása, a működés, a csatlakozás lépései és a szabályok. Játékosnevek a weboldalon nincsenek, csak a Discordon. |
 | Csatlakozás gomb | A Discord link gombja `steam://` címet nem fogad el, ezért a gomb a `cs2hun.hu/1v1#csatlakozas` címre visz, ahonnan az oldal magától megnyitja a Steamet (ha a szerver online). |
 
@@ -142,26 +142,74 @@ kártya helyett új, Discord-hiba), az `/1v1` parancsot és a weboldalnak küld�
 
 ---
 
-## 3. ELO-toplista (terv, döntésre vár)
+## 3. ELO-toplista
 
-Cél: minden játékosnak legyen ELO-pontja, és legyen toplista a Discordon (`/1v1` alatt) és a weboldalon. Akik a `/stat`
-paranccsal összekötötték a Steam-fiókjukat, a Discord-nevükkel szerepeljenek.
+Minden játékosnak van ELO-pontja, és van toplista a Discordon (`/1v1 toplista`, az állapotkártya top 3-a) és a weboldalon
+(`cs2hun.hu/1v1#toplista`). Aki a `/stat` paranccsal összekötötte a Steam-fiókját, a Discord-nevével szerepel (a weboldalon
+a `WEBSITE_HIDDEN_USER_IDS`-ben lévők név nélkül), a többiek a játékbeli nevükkel.
 
-Ehhez a botnak meg kell tudnia, **ki kit győzött le**. A nyilvános lekérdezés (A2S) ezt nem mondja meg, ezért a
-játékszervernek el kell küldenie az eredményeket. Erre a CS2 beépített naplóküldését használnánk (`logaddress_add_http`):
-a szerver minden ölést egy sorban naplóz (`"Név<…><[U:1:…]><CT>" … killed "Név2<…><[U:1:…]><TERRORIST>" …`). Egy aréna-körben
-az ölés eldönti a párbajt, így minden két ember közti ölés egy megnyert párbaj, amiből a bot számolja az ELO-t
-(botok, öngyilkosság, csapattárs megölése és a bemelegítés nem számít). Előnye: nem függ a plugintól, és a pluginváltás sem
-viszi el az eredményeket.
+### Honnan tudja a bot, ki kit győzött le?
 
-Döntések, amelyekhez a tulajdonos jóváhagyása kell:
+A CS2 szerver beépített naplóküldésével (`logaddress_add_http`): a játékszerver HTTP-n elküldi a naplósorait a bot
+Cybrancee-szerverének saját portjára (a bot panelján a **Ports** / Network fülön látszik, pl. `5015`). A bot ezt a portot
+magától használja (a Pterodactyl a `SERVER_PORT` változóban adja át), a Cybrancee-n semmit sem kell átállítani.
 
-1. **Hová küldje a játékszerver a naplót?**
-   - *közvetlenül a botnak*: a bot Cybrancee-szerverén kell hozzá egy nyitott port (a panel Network fülén látszik, van-e).
-     Gyors, és nem fogyaszt a weboldal keretéből. Ez a Cybrancee-beállítást érinti.
-   - *a weboldalon keresztül* (`cs2hun.hu/api/…`): a Cybrancee-hez nem kell nyúlni, de minden naplóküldés a weboldal napi
-     ingyenes függvénykeretéből (100 000) fogy. Hogy ez mennyi, csak a futó szerveren mérhető.
-2. **Új adatbázistáblák** a botnál: a játékosok ELO-ja (Steam-azonosító, név, ELO, győzelem, vereség, utolsó játék) és a
-   párbajok naplója (ki, kit, mikor, mennyi ELO-t).
-3. **Visszaélések elleni védelem**: ugyanaz a pár naponta csak korlátozott számú párbajért kapjon pontot (ne lehessen egy
-   barát második fiókjával pontot gyűjteni), és a toplistán csak legalább 10 párbaj után szerepeljen valaki.
+A naplóban minden ölés egy sor (`"Név<…><[U:1:…]><CT>" … killed "Név2<…><[U:1:…]><TERRORIST>" … with "ak47"`). Egy
+aréna-körben az ölés dönti el a párbajt, ezért **minden két ember közti ölés egy megnyert párbaj**. Nem számít:
+a bot, a konzol, a zuhanás és az öngyilkosság, a csapattárs megölése, és ami nem kör közben történik (a „Round_Start” és a
+„Round_End” sor között): így a bemelegítés, és a bot újraindulása utáni első, félbe kapott kör sem.
+
+**A K4-Arenas beállításaiban kapcsold ki a 2v2/3v3 köröket**, mert ott egy ölésből nem derül ki, ki kit győzött le egy az
+egy ellen.
+
+### Pontszámítás
+
+- Mindenki **1000** ponttal indul. Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot
+  kap, a vesztes −16-ot veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24).
+- **Visszaélés ellen:** ugyanaz a két játékos 24 órán belül legfeljebb **10** párbajért kap pontot
+  (`ARENA_ELO_PAIR_DAILY_LIMIT`). A többi is bekerül a naplóba és a győzelmek közé, csak pont nem jár érte, így egy barát
+  második fiókjával nem lehet pontot gyűjteni.
+- A toplistára az kerül, akinek legalább **10** párbaja van (`ARENA_TOPLIST_MIN_DUELS`).
+- Ugyanaz a naplósor kétszer nem számít (ha a játékszerver újraküldené).
+
+### Bekapcsolás
+
+1. **Titkos kulcs:** találj ki egy legalább 24 karakteres, véletlen kulcsot (csak betű, szám, `-` és `_`; pl. egy
+   jelszókezelő „jelszó generálása” funkciójával). Ez titok: ne írd a chatbe, a Discordra és a GitHubra.
+2. **A bot `.env`-jébe** (Cybrancee panel → a bot szervere → Files → `.env`, mert titkot az „Env config” munkafolyamat nem
+   írhat): `ARENA_LOG_TOKEN=<a kulcs>`. Az `ARENA_SERVER_ADDRESS` is legyen kitöltve (2. rész): a bot csak erről a
+   címről fogad naplót. Újraindítás után a konzolban: `1v1 napló-fogadó: figyel a 5015-es porton, a játékszerver címe(i): …`.
+3. **A játékszerver `game/csgo/cfg/server.cfg` fájljába:**
+
+   ```
+   log on
+   logaddress_delall_http
+   logaddress_add_http "http://<a bot IP-je>:<a bot portja>/cs2-log/<a kulcs>"
+   ```
+
+   A bot IP-je és portja a bot panelján, a szerver neve alatt látszik (pl. `1.2.3.4:5015`).
+4. Az első párbaj után a bot konzoljában: `1v1 napló-fogadó: megérkeztek az első naplósorok a játékszervertől (…)`.
+   Ha helyette `… ismeretlen IP-ről (x.x.x.x) jött napló, elutasítva` áll, a játékszerver más IP-ről küld, mint a játék
+   címe: ezt az IP-t add meg az `ARENA_LOG_ALLOWED_IPS` beállításban.
+
+### Biztonság
+
+- A bot csak `POST /cs2-log/<kulcs>` kérést fogad, rossz címre vagy kulcsra egyszerű 404-et ad, és legfeljebb 512 KB-ot
+  olvas be kérésenként.
+- Csak a játékszerver IP-jéről fogad. A kapcsolat titkosítatlan (a CS2 így küldi), de a kulcs önmagában nem elég: más
+  gépről hamis párbajt küldeni nem lehet.
+- Amíg nincs `ARENA_LOG_TOKEN`, a bot nem nyit portot.
+
+### Adatok
+
+- `arena_players`: Steam-azonosító, utolsó játékbeli név, ELO, legjobb ELO, győzelem, vereség, első és utolsó párbaj ideje.
+- `arena_duels`: minden párbaj (győztes, vesztes, a pontjaik előtte, a pontváltozás, számított-e, fegyver, fejlövés, idő).
+- Mindkettő bekerül a napi adatbázis-mentésbe. A párbajnapló nő (forgalmas szerveren naponta néhány ezer sor): régi
+  sorok automatikus törlése most nincs; ha kell, a tulajdonos döntése után kerülhet be.
+
+### Fájlok
+
+- `src/services/arenaLog.js` – a naplósorok értelmezése és a párbajok kiszűrése.
+- `src/services/arenaRatings.js` – ELO, párlimit, toplista, profil.
+- `src/services/arenaLogReceiver.js` – a napló fogadása a bot portján.
+- Próba: `node scripts/arena-test/elo.js` (kamu naplósorok, valódi HTTP-kérések a gépen, toplista, profil, weboldal-adat).

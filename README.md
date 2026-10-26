@@ -11,7 +11,7 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 | --- | --- | --- |
 | Szintek és statisztika | `/rank`, `/toplista`, `/aktivitás`, `/szerver-infó`, `/stat`, `/invites`, `/meghívó-toplista` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
 | Kredit és játékok | `/kredit`, `/kredit-küldés`, `/kredit-rangsor`, `/napi`, `/bolt`, `/raktár`, `/láda-nyitás`, `/nyerőgép`, `/blackjack`, `/fej-vagy-írás`, `/rablás` | Szerverpénz aktivitásért, napi jutalom, bolt (témák, boosterek, díszek), kaszinó, ládák, rablás |
-| Közösség | `/csapattárs`, `/pug`, `/1v1`, `/ár`, `/avatár`, `/help`, `/ping` | Csapatkereső, 10 fős meccs, a közösségi 1v1 szerver állapota, Steam-árak, profilkép, súgó (a weboldalra visz) |
+| Közösség | `/csapattárs`, `/pug`, `/1v1`, `/ár`, `/avatár`, `/help`, `/ping` | Csapatkereső, 10 fős meccs, a közösségi 1v1 szerver (állapot, ELO-toplista, profil), Steam-árak, profilkép, súgó (a weboldalra visz) |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók (csak adminoknak); nyereményjáték indítása a Támogatóknak is |
 
 A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintlépési értesítések, CS2-hírek magyarul,
@@ -98,7 +98,9 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 
 **Közösségi 1v1 szerver**
 - `services/arenaServer.js` (a szerver figyelése, állapotkártya, a weboldal 1v1 oldalának adata), `a2sQuery.js` (a CS2
-  szerver lekérdezése). Leírás és a játékszerver beállítása: [docs/1v1-szerver.md](docs/1v1-szerver.md).
+  szerver lekérdezése), `arenaLogReceiver.js` (a játékszerver naplójának fogadása a bot portján), `arenaLog.js` (a
+  párbajok kiszűrése a naplóból), `arenaRatings.js` (ELO, toplista, profil). Leírás és a játékszerver beállítása:
+  [docs/1v1-szerver.md](docs/1v1-szerver.md).
 
 **Közösségi rendszerek**
 - `tempVoiceManager.js` (ideiglenes hangszobák), `ticketManager.js` és `tickets.js` (ticketek),
@@ -143,6 +145,7 @@ npm test                    # minden próba: gazdasági, PUG, csapatkereső, ind
 npm run test:osszevetes     # a bot ugyanúgy viselkedik-e, mint az éles változat (átalakítás után)
 node scripts/website-test/weekly.js   # a weboldal heti toplistája (hétváltás, nullázás, feltöltés)
 node scripts/arena-test/arena.js      # az 1v1 szerver figyelése (kamu CS2 szerverrel), a kártya és az /1v1
+node scripts/arena-test/elo.js        # az 1v1 ELO: naplósorok, pontszámítás, napló-fogadó, toplista, profil
 ```
 
 A GitHub minden PR-nál magától lefuttatja őket. Leírások: [docs/gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md),
@@ -160,7 +163,7 @@ A GitHub minden PR-nál magától lefuttatja őket. Leírások: [docs/gazdasagi-
 | [automod.md](docs/automod.md) | A Discord AutoMod-szabályai |
 | [csapatkereso.md](docs/csapatkereso.md) | A `/csapattárs` csapatkereső |
 | [pug.md](docs/pug.md) | A `/pug` 10 fős sorbaállás |
-| [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az `/1v1` és az ELO-terv |
+| [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az `/1v1` és az ELO-toplista |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
 

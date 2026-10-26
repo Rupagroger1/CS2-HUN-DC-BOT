@@ -31,6 +31,8 @@ const DEFAULT_BACKUP_TABLES = [
   'lfg_posts',
   'pug_lobbies',
   'pug_players',
+  'arena_players',
+  'arena_duels',
   'user_active_effects',
   'credit_transfer_daily_totals',
 ];

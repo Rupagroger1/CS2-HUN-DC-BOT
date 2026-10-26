@@ -51,6 +51,9 @@ jobs:
       - name: 1v1 szerver (kamu CS2 szerver a gépen, állapotkártya, /1v1, weboldal-adat)
         run: node scripts/arena-test/arena.js
 
+      - name: 1v1 ELO (kamu naplósorok, napló-fogadó a gépen, toplista, profil)
+        run: node scripts/arena-test/elo.js
+
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)

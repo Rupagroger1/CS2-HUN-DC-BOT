@@ -3,9 +3,42 @@
     {
       "name": "1v1",
       "hu": "1v1",
-      "description": "A közösségi 1v1 aréna szerver: állapot, játékosok és csatlakozás.",
+      "description": "A közösségi 1v1 aréna szerver: állapot, toplista és profil.",
       "staffOnly": false,
-      "options": []
+      "options": [
+        {
+          "name": "allapot",
+          "hu": "állapot",
+          "type": "subcommand",
+          "description": "Online-e a szerver, ki játszik, és hogyan csatlakozhatsz.",
+          "required": false,
+          "options": []
+        },
+        {
+          "name": "toplista",
+          "hu": "toplista",
+          "type": "subcommand",
+          "description": "A legjobb 1v1 játékosok ELO szerint.",
+          "required": false,
+          "options": []
+        },
+        {
+          "name": "profil",
+          "hu": "profil",
+          "type": "subcommand",
+          "description": "ELO, helyezés és a legutóbbi párbajok (alapból a sajátod).",
+          "required": false,
+          "options": [
+            {
+              "name": "tag",
+              "hu": "tag",
+              "type": "user",
+              "description": "Kinek a profilját nézed meg (alapból a sajátodat).",
+              "required": false
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "admin",

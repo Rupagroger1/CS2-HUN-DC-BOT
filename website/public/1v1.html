@@ -46,7 +46,7 @@
         "isPartOf": { "@id": "https://cs2hun.hu/#website" },
         "about": { "@id": "https://cs2hun.hu/#org" },
         "breadcrumb": { "@id": "https://cs2hun.hu/1v1#breadcrumb" },
-        "dateModified": "2026-10-26"
+        "dateModified": "2026-10-27"
       },
       {
         "@type": "BreadcrumbList",
@@ -63,9 +63,9 @@
   <link rel="stylesheet" href="/styles.css?v=7bedf91293">
   <link rel="stylesheet" href="/sections.css?v=49a639bd4d">
   <link rel="stylesheet" href="/season.css?v=f673cf2d52">
-  <link rel="stylesheet" href="/arena.css?v=8b83428d08">
+  <link rel="stylesheet" href="/arena.css?v=f3d954d3de">
   <script src="/app.js?v=ca12c76f21" defer></script>
-  <script src="/arena.js?v=8a058baedd" defer></script>
+  <script src="/arena.js?v=f794a14144" defer></script>
 </head>
 <body>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -144,7 +144,19 @@
         <li><strong>Létra:</strong> aki megnyeri a párbajt, egy arénával feljebb lép, aki elveszíti, lejjebb. Az első aréna a csúcs: ott a legjobbak játszanak.</li>
         <li><strong>Változatos körök:</strong> puska, AWP és pisztoly körök váltják egymást. A kedvenc fegyvereidet a szerveren magad választhatod ki.</li>
         <li><strong>Mindig van ellenfél:</strong> nem kell csapatot szervezni, egyedül is beugorhatsz néhány gyors párbajra.</li>
+        <li><strong>ELO-pontok:</strong> minden megnyert párbajért pontot kapsz, a vesztes ugyanannyit veszít. Erősebb ellenfél legyőzése többet ér. Ha a Discordon a <code>/stat</code> paranccsal összekötöd a Steam-fiókodat, a toplistán a Discord-neveddel szerepelsz.</li>
       </ul>
+
+      <h2 id="toplista">Toplista</h2>
+      <p data-arena-top-note>A toplista a szerver indulása után jelenik meg. A listára az kerül, akinek legalább 10 párbaja van.</p>
+      <div class="doc__table-wrap arena-top" data-arena-top-wrap hidden>
+        <table>
+          <thead>
+            <tr><th scope="col">#</th><th scope="col">Játékos</th><th scope="col">ELO</th><th scope="col">Győzelem–vereség</th></tr>
+          </thead>
+          <tbody data-arena-top></tbody>
+        </table>
+      </div>
 
       <h2>Csatlakozás lépésről lépésre</h2>
       <ol class="steps">
