@@ -100,7 +100,8 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 - `services/arenaServer.js` (a szerver figyelése, állapotkártya, a weboldal 1v1 oldalának adata), `a2sQuery.js` (a CS2
   szerver lekérdezése), `arenaLogReceiver.js` (a játékszerver naplójának fogadása a bot portján), `arenaLog.js` (a
   párbajok kiszűrése a naplóból), `arenaRatings.js` (ELO, toplista, profil, a 90 napnál régebbi párbajok törlése). Leírás és a játékszerver beállítása:
-  [docs/1v1-szerver.md](docs/1v1-szerver.md).
+  [docs/1v1-szerver.md](docs/1v1-szerver.md). A játékszerver (Cybrancee „CSGO 2”) pluginjai a **Game server (Cybrancee)**
+  munkafolyamattal telepíthetők (GitHub → Actions).
 
 **Közösségi rendszerek**
 - `tempVoiceManager.js` (ideiglenes hangszobák), `ticketManager.js` és `tickets.js` (ticketek),
