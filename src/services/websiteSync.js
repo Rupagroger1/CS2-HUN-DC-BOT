@@ -13,6 +13,7 @@ const { filterRealMembers } = require('./memberDirectory');
 const { WeeklyBoard, weekKeyOf, weekBounds } = require('./weeklyBoard');
 const { withTimeout } = require('./asyncUtils');
 const { isDatabaseUnavailableError } = require('../database');
+const { plainPlayerName } = require('./arenaServer');
 
 const DEFAULT_INTERVAL_MS = 5 * 60_000;
 const MIN_INTERVAL_MS = 60_000;
@@ -166,6 +167,7 @@ class WebsiteSyncService {
     if (weekly) {
       this.lastWeekly = weekly;
     }
+    const arena = await this.buildArena(guild);
     return {
       v: 1,
       generatedAt: Date.now(),
@@ -181,9 +183,46 @@ class WebsiteSyncService {
       },
       topLevels: this.lastTopLevels,
       weekly: this.lastWeekly,
-      // A közösségi 1v1 szerver állapota (cs2hun.hu/1v1); null, amíg a szerver nincs beállítva.
-      arena: this.client.arenaServer?.toSnapshot?.() ?? null,
+      // A közösségi 1v1 szerver állapota és ELO-toplistája (cs2hun.hu/1v1); null, amíg a szerver nincs beállítva.
+      arena,
     };
+  }
+
+  // Az 1v1 szerver állapota (arenaServer) és a legjobb 10 játékosa ELO szerint. Ha a toplista egyszer nem tölthető be, az
+  // előzőt küldjük tovább.
+  async buildArena(guild) {
+    const status = this.client.arenaServer?.toSnapshot?.() ?? null;
+    if (!status) return null;
+    const ratings = this.client.arenaRatings ?? null;
+    if (ratings) {
+      const top = await this.step('1v1 toplista', () => this.buildArenaTop(guild, ratings), null);
+      if (top) this.lastArenaTop = top;
+    }
+    return { ...status, top: this.lastArenaTop ?? [] };
+  }
+
+  // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül).
+  async buildArenaTop(guild, ratings) {
+    const rows = await ratings.getLeaderboard(TOP_LIMIT);
+    return Promise.all(rows.map(async (row) => {
+      let name = null;
+      if (row.discordId) {
+        if (this.hiddenUserIds.has(row.discordId)) {
+          name = HIDDEN_NAME;
+        } else {
+          const member = guild.members.cache.get(row.discordId)
+            ?? await guild.members.fetch(row.discordId).catch(() => null);
+          name = member?.displayName ?? null;
+        }
+      }
+      return {
+        rank: row.rank,
+        name: name ?? (plainPlayerName(row.name) || 'Névtelen játékos'),
+        elo: row.elo,
+        wins: row.wins,
+        losses: row.losses,
+      };
+    }));
   }
 
   // Élő voice-létszám: botok és az AFK-csatornák nélkül.

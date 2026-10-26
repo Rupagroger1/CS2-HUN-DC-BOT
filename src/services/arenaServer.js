@@ -56,15 +56,26 @@ const MASKED_NAME = 'Játékos (link a névben)';
 // Vezérlőkarakterek, láthatatlan szóközök és írásirány-váltók.
 const INVISIBLE = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
-// Játékosnév a kártyára: a Discord-formázás és a láthatatlan karakterek nélkül.
-function cleanName(name) {
-  const text = String(name ?? '')
-    .replace(INVISIBLE, '')
-    .replace(/`/g, "'")
-    .trim();
+// Játékosnév formázás nélkül (pl. a weboldalra): láthatatlan karakterek nélkül, rövidítve, link/meghívó helyett semleges
+// szöveggel. Üres névre üres szöveg.
+function plainPlayerName(name) {
+  const text = String(name ?? '').replace(INVISIBLE, '').trim();
   if (!text) return '';
   if (LINK_IN_NAME.test(text)) return MASKED_NAME;
-  return escapeMarkdown(clip(text, MAX_NAME_LENGTH));
+  return clip(text, MAX_NAME_LENGTH);
+}
+
+// Játékosnév a Discord-kártyára: mint fent, és a Discord-formázás kikapcsolva.
+function cleanName(name) {
+  const text = plainPlayerName(String(name ?? '').replace(/`/g, "'"));
+  if (!text || text === MASKED_NAME) return text;
+  return escapeMarkdown(text);
+}
+
+// Egy toplistás játékos neve: az összekötött tag Discord-említéssel (nem pingel), a többiek a játékbeli nevükkel.
+function playerLabel(player) {
+  if (player?.discordId) return `<@${player.discordId}>`;
+  return cleanName(player?.name) || 'Névtelen játékos';
 }
 
 function formatDuration(seconds) {
@@ -105,6 +116,9 @@ class ArenaServerService {
     this.title = clip(String(options.title ?? '').trim() || DEFAULT_TITLE, 80);
     this.queryInfo = options.queryInfo ?? defaultQueryInfo;
     this.queryPlayers = options.queryPlayers ?? defaultQueryPlayers;
+    // Az ELO-toplista (arenaRatings.js): a kártyán a legjobb 3 játékos.
+    this.ratings = options.ratings ?? null;
+    this.topThree = [];
     this.now = options.now ?? (() => Date.now());
     this.timer = null;
     this.firstRunTimer = null;
@@ -159,6 +173,7 @@ class ArenaServerService {
 
   async tick() {
     await this.refresh();
+    await this.refreshTopThree();
     await this.updateCard().catch((error) => this.noteCardFailure(error));
   }
 
@@ -203,6 +218,16 @@ class ArenaServerService {
         : { ...this.status, checkedAt, error: error.message };
     }
     return this.getStatus();
+  }
+
+  // A kártya top 3-a; adatbázis-hiba esetén az előző marad.
+  async refreshTopThree() {
+    if (!this.ratings) return;
+    try {
+      this.topThree = await this.ratings.getLeaderboard(3);
+    } catch {
+      // marad az előző
+    }
   }
 
   // Az /1v1-nek: ha a legutóbbi állapot elég friss, azt adja, különben újra lekérdez.
@@ -273,6 +298,14 @@ class ArenaServerService {
       lines.push('⏳ Az állapot lekérdezése folyamatban…');
     }
 
+    if (this.topThree.length) {
+      const medals = ['🥇', '🥈', '🥉'];
+      lines.push('', '**🏆 Toplista (ELO)**');
+      this.topThree.forEach((player, index) => {
+        lines.push(`${medals[index]} ${playerLabel(player)} · **${player.elo}** · ${player.wins}–${player.losses}`);
+      });
+      lines.push('-# A teljes lista: `/1v1 toplista`');
+    }
     lines.push('', '**Csatlakozás:** a gombbal, vagy a CS2 konzoljába (`~`) írd be:', `\`\`\`connect ${address}\`\`\``);
     if (status.checkedAt) {
       lines.push(`-# Frissítve: <t:${unix(status.checkedAt)}:R>`);
@@ -297,6 +330,7 @@ class ArenaServerService {
       locked: status.info?.passwordProtected ?? null,
       list: this.listedPlayers(status).slice(0, MAX_LISTED_PLAYERS).map((player) => [player.label, player.score, Math.floor(player.durationSeconds / 60)]),
       lastOnlineAt: status.state === 'offline' ? status.lastOnlineAt : null,
+      top: this.topThree.map((player) => [player.steamId64, player.elo, player.wins, player.losses, player.discordId, player.name]),
     });
   }
 
@@ -386,5 +420,8 @@ class ArenaServerService {
 
 module.exports = {
   ArenaServerService,
+  cleanName,
+  plainPlayerName,
+  playerLabel,
   _internal: { cleanName, formatDuration },
 };

@@ -69,6 +69,9 @@ const { BackupHealthMonitor } = require('./services/backupHealth');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
 const { ArenaServerService } = require('./services/arenaServer');
+const { ArenaRatings } = require('./services/arenaRatings');
+const { ArenaLogIngest } = require('./services/arenaLog');
+const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -650,6 +653,7 @@ function registerProcessGuards() {
     websiteSync.stop();
     cardEditor.stop();
     arenaServer.stop();
+    arenaLogReceiver.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -670,6 +674,7 @@ function registerProcessGuards() {
     websiteSync.stop();
     cardEditor.stop();
     arenaServer.stop();
+    arenaLogReceiver.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -1336,8 +1341,24 @@ const selfRoles = new SelfRolesService(client, {
   channelId: process.env.SELF_ROLES_CHANNEL_ID || undefined,
 });
 client.selfRoles = selfRoles;
-// A közösségi 1v1 aréna szerver figyelése: állapotkártya, /1v1 parancs és a weboldal 1v1 oldala (docs/1v1-szerver.md).
+// A közösségi 1v1 aréna szerver (docs/1v1-szerver.md): ELO a játékszerver naplójából, állapotkártya, /1v1 parancs és a
+// weboldal 1v1 oldala.
+const arenaRatings = new ArenaRatings({
+  guildId: process.env.GUILD_ID ?? null,
+  pairDailyLimit: process.env.ARENA_ELO_PAIR_DAILY_LIMIT,
+  minDuels: process.env.ARENA_TOPLIST_MIN_DUELS,
+});
+client.arenaRatings = arenaRatings;
+const arenaLogReceiver = new ArenaLogReceiver({
+  token: process.env.ARENA_LOG_TOKEN,
+  // A Pterodactyl (Cybrancee) a szerver saját portját a SERVER_PORT változóban adja át.
+  port: process.env.ARENA_LOG_PORT || process.env.SERVER_PORT,
+  allowedIps: process.env.ARENA_LOG_ALLOWED_IPS,
+  serverAddress: process.env.ARENA_SERVER_ADDRESS,
+  ingest: new ArenaLogIngest({ ratings: arenaRatings }),
+});
 const arenaServer = new ArenaServerService(client, {
+  ratings: arenaRatings,
   guildId: process.env.GUILD_ID ?? null,
   address: process.env.ARENA_SERVER_ADDRESS,
   statusChannelId: process.env.ARENA_STATUS_CHANNEL_ID,
@@ -1866,6 +1887,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
   runStartupBackground('1v1 szerver', () => arenaServer.init());
+  runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }

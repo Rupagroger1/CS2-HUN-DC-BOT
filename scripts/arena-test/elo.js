@@ -1,0 +1,318 @@
+// A közösségi 1v1 szerver ELO-rendszerének próbája kamu adatokkal: kamu CS2-naplósorok, a valódi értelmező
+// (src/services/arenaLog.js), a valódi ELO-számítás memóriás adatbázison (src/services/arenaRatings.js), a napló-fogadó
+// valódi HTTP-kérésekkel a gépen (src/services/arenaLogReceiver.js), az /1v1 toplista és profil, az állapotkártya top 3-a
+// és a weboldalnak küldött toplista. A data/ mappába nem ír.
+//
+//   node scripts/arena-test/elo.js
+const http = require('node:http');
+const { Collection } = require('discord.js');
+const { boot, createRunner, src } = require('../economy-test/harness.js');
+
+const tickReal = () => new Promise((resolve) => { setImmediate(resolve); });
+async function settle(promise) {
+  let done = false;
+  let value;
+  let error;
+  promise.then((result) => { done = true; value = result; }, (failure) => { done = true; error = failure; });
+  for (let i = 0; i < 20000 && !done; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await tickReal();
+  }
+  if (!done) throw new Error('a művelet nem fejeződött be');
+  if (error) throw error;
+  return value;
+}
+async function waitFor(predicate) {
+  for (let i = 0; i < 20000; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    if (await predicate()) return true;
+    // eslint-disable-next-line no-await-in-loop
+    await tickReal();
+  }
+  return false;
+}
+
+function request(port, path, body = '', { method = 'POST' } = {}) {
+  return settle(new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path, method, headers: { 'content-type': 'text/plain' } }, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, body: data }));
+    });
+    req.on('error', (error) => resolve({ status: 0, body: error.code ?? error.message }));
+    req.end(body);
+  }));
+}
+
+function freePort() {
+  return settle(new Promise((resolve) => {
+    const server = http.createServer();
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  }));
+}
+
+// --- Kamu naplósorok ---
+
+let seq = 0;
+function stamp() {
+  seq += 1;
+  const second = String(seq % 60).padStart(2, '0');
+  return `10/27/2026 - 20:${String(Math.floor(seq / 60) % 60).padStart(2, '0')}:${second}.${String(seq % 1000).padStart(3, '0')} - `;
+}
+const P = (name, slot, steam, team) => `"${name}<${slot}><${steam}><${team}>"`;
+const players = {
+  anna: (team = 'CT') => P('Anna', 2, '[U:1:1001]', team),
+  bela: (team = 'TERRORIST') => P('Béla <3 "AWP"', 3, '[U:1:1002]', team),
+  cili: (team = 'CT') => P('Cili', 4, 'STEAM_1:1:600', team),
+  dani: (team = 'TERRORIST') => P('Dani', 5, '[U:1:1004]', team),
+  bot: (team = 'TERRORIST') => P('Ringo', 9, 'BOT', team),
+  spam: (team = 'TERRORIST') => P('free skins discord.gg/xyz', 6, '[U:1:1006]', team),
+};
+const kill = (attacker, victim, weapon = 'ak47', modifiers = '') => `${stamp()}${attacker} [1 2 3] killed ${victim} [4 5 6] with "${weapon}"${modifiers ? ` (${modifiers})` : ''}`;
+const world = (event, value) => `${stamp()}World triggered "${event}"${value ? ` on "${value}"` : ''}`;
+const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '76561197960266929', dani: '76561197960266732', spam: '76561197960266734' };
+
+(async () => {
+  const env = await boot({ seed: 31 });
+  const { world: discord } = env;
+  const { check, section, finish } = createRunner(env);
+  const raw = () => env.db.raw;
+  const { parseLogLine, toSteamId64, ArenaLogIngest } = require(src('services/arenaLog.js'));
+  const { ArenaRatings, eloChange } = require(src('services/arenaRatings.js'));
+  const { ArenaLogReceiver } = require(src('services/arenaLogReceiver.js'));
+  const { ArenaServerService } = require(src('services/arenaServer.js'));
+  const command = env.load('1v1');
+  discord.client.guilds = { cache: new Collection([[discord.guild.id, discord.guild]]) };
+  const guildId = discord.guild.id;
+  const warnings = () => env.consoleLines.filter((line) => line.level === 'warn').map((line) => line.text);
+
+  await section('E1 naplósorok értelmezése', async () => {
+    const http1 = parseLogLine('10/20/2026 - 10:30:50.123 - "Attacker<93><[U:1:230970467]><CT>" [698 2222 -69] killed "Victim<94><[U:1:1]><TERRORIST>" [1303 2143 64] with "hkp2000" (throughsmoke headshot)');
+    check('HTTP-formátum (ezredmásodperc, " - ")', http1?.type === 'kill' && http1.attacker.steamId64 === '76561198191236195' && http1.victim.team === 'TERRORIST', JSON.stringify(http1));
+    check('fegyver és fejlövés', http1?.weapon === 'hkp2000' && http1.headshot === true);
+    const file = parseLogLine('L 10/20/2026 - 10:30:50: "A<2><STEAM_1:1:600><CT>" [1 2 3] killed "B<3><[U:1:7]><TERRORIST>" [4 5 6] with "awp"');
+    check('fájl-formátum („L ” előtag) és STEAM_ azonosító', file?.attacker.steamId64 === ID.cili && file.headshot === false, JSON.stringify(file));
+    const tricky = parseLogLine(kill(players.bela(), players.anna()));
+    check('furcsa név (<, ", szóköz)', tricky?.attacker.name === 'Béla <3 "AWP"' && tricky.attacker.steamId64 === ID.bela, JSON.stringify(tricky?.attacker));
+    const bot = parseLogLine(kill(players.anna(), players.bot()));
+    check('bot: nincs Steam-azonosító', bot?.victim.bot === true && bot.victim.steamId64 === null);
+    check('World triggered', JSON.stringify(parseLogLine(world('Match_Start', 'aim_redline_fp'))) === JSON.stringify({ type: 'world', event: 'Match_Start', value: 'aim_redline_fp' }));
+    check('öngyilkosság és más sor: semmi', parseLogLine(`${stamp()}"A<2><[U:1:5]><CT>" [1 2 3] committed suicide with "world"`) === null && parseLogLine('szemét') === null && parseLogLine('') === null);
+    check('Steam-azonosító átváltás', toSteamId64('[U:1:1]') === '76561197960265729' && toSteamId64('STEAM_0:0:1') === '76561197960265730' && toSteamId64('BOT') === null);
+  });
+
+  await section('E2 ELO-képlet', async () => {
+    check('egyenlő erőnél ±16', eloChange(1000, 1000) === 16);
+    check('esélyes győz: kevesebb (8)', eloChange(1200, 1000) === 8, String(eloChange(1200, 1000)));
+    check('meglepetés: több (24)', eloChange(1000, 1200) === 24, String(eloChange(1000, 1200)));
+    check('nagy különbségnél is legalább 1', eloChange(3000, 100) === 1);
+  });
+
+  const ratings = new ArenaRatings({ guildId });
+  const ingest = new ArenaLogIngest({ ratings });
+  const playerRow = (id) => raw().get('SELECT elo, wins, losses, name FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', guildId, id);
+  const duelCount = async () => Number((await raw().get('SELECT COUNT(*) AS n FROM arena_duels'))?.n ?? 0);
+
+  await section('E3 feldolgozás: csak kör közben, emberek között', async () => {
+    const results = await ingest.ingestText([
+      world('Match_Start', 'aim_redline_fp'),
+      kill(players.anna(), players.bela()), // még nincs kör (bemelegítés)
+      world('Round_Start'),
+      kill(players.anna(), players.bela(), 'ak47', 'headshot'),
+      kill(players.cili(), players.bot()), // bot
+      kill(players.anna('CT'), players.cili('CT')), // csapattárs
+      world('Round_End'),
+      kill(players.dani(), players.cili()), // kör után
+    ].join('\n'));
+    const statuses = results.map((result) => result.status === 'ignored' ? result.reason : result.status);
+    check('sorrend: körön kívül, párbaj, bot, csapattárs, körön kívül', JSON.stringify(statuses) === JSON.stringify(['outside_round', 'recorded', 'bot', 'teamkill', 'outside_round']), JSON.stringify(statuses));
+    const anna = await playerRow(ID.anna);
+    const bela = await playerRow(ID.bela);
+    check('a győztes +16, a vesztes −16', Number(anna?.elo) === 1016 && Number(bela?.elo) === 984, JSON.stringify([anna, bela]));
+    check('győzelem/vereség és a név', Number(anna.wins) === 1 && Number(bela.losses) === 1 && bela.name === 'Béla <3 "AWP"');
+    check('egy párbaj a naplóban, fejlövéssel', await duelCount() === 1 && Number((await raw().get('SELECT headshot FROM arena_duels'))?.headshot) === 1);
+
+    const line = kill(players.dani(), players.cili());
+    await ingest.ingestText([world('Round_Start'), line].join('\n'));
+    const again = await ingest.ingestText(line);
+    check('ugyanaz a sor másodszor nem számít', again[0]?.status === 'duplicate' && await duelCount() === 2, JSON.stringify(again));
+    await ingest.ingestText([world('Warmup_Start'), world('Round_Start'), kill(players.dani(), players.cili())].join('\n'));
+    check('bemelegítés alatt nem számít', ingest.stats.ignored.warmup === 1 && await duelCount() === 2, JSON.stringify(ingest.stats.ignored));
+    await ingest.ingestText([world('Warmup_End'), world('Round_Start')].join('\n'));
+  });
+
+  await section('E4 ugyanaz a pár naponta legfeljebb 10 párbajért kap pontot', async () => {
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+    const lines = [world('Round_Start')];
+    for (let i = 0; i < 12; i += 1) {
+      lines.push(i % 2 === 0 ? kill(players.anna(), players.bela()) : kill(players.bela(), players.anna()));
+    }
+    const results = await ingest.ingestText(lines.join('\n'));
+    const rated = results.filter((result) => result.rated).length;
+    check('10 számít, 2 nem', rated === 10 && results.filter((result) => result.status === 'recorded' && !result.rated).length === 2, JSON.stringify(results.map((r) => r.rated)));
+    const anna = await playerRow(ID.anna);
+    const bela = await playerRow(ID.bela);
+    check('a győzelmek mind bekerültek (6–6)', Number(anna.wins) === 6 && Number(anna.losses) === 6 && Number(bela.wins) === 6);
+    check('a pontok összege nem változik (2000)', Number(anna.elo) + Number(bela.elo) === 2000, `${anna.elo} + ${bela.elo}`);
+    const beforeAnna = Number(anna.elo);
+    await env.advance(24 * 60 * 60 * 1000 + 1000);
+    const next = await ingest.ingestText([world('Round_Start'), kill(players.anna(), players.bela())].join('\n'));
+    check('24 óra múlva újra számít', next[0]?.rated === true && Number((await playerRow(ID.anna)).elo) > beforeAnna, JSON.stringify(next));
+    const other = await ingest.ingestText(kill(players.anna(), players.dani()));
+    check('más ellenféllel közben is számít', other[0]?.rated === true);
+  });
+
+  await section('E5 toplista, helyezés, profil-adatok', async () => {
+    // Cili 10 győzelme Dani ellen (két napra osztva a párlimit miatt): Cili az élre kerül, Dani a lista aljára.
+    for (let day = 0; day < 2; day += 1) {
+      const lines = [world('Round_Start')];
+      for (let i = 0; i < 6; i += 1) lines.push(kill(players.cili(), players.dani()));
+      // eslint-disable-next-line no-await-in-loop
+      await ingest.ingestText(lines.join('\n'));
+      // eslint-disable-next-line no-await-in-loop
+      await env.advance(24 * 60 * 60 * 1000 + 1000);
+    }
+    const top = await ratings.getLeaderboard(10);
+    check('csak a legalább 10 párbajosok (Cili, Anna, Béla, Dani)', top.length === 4 && top[0].steamId64 === ID.cili, JSON.stringify(top.map((row) => [row.name, row.elo, row.duels])));
+    check('ELO szerint csökkenő', top.every((row, index) => index === 0 || top[index - 1].elo >= row.elo));
+    check('helyezések 1-től', top.map((row) => row.rank).join(',') === '1,2,3,4');
+    const cili = await ratings.getPlayer(ID.cili);
+    check('Cili profilja: 1. hely, 12–0', cili?.rank === 1 && cili.wins === 12 && cili.losses === 0 && cili.bestElo === cili.elo, JSON.stringify(cili));
+    const recent = await ratings.getRecentDuels(ID.dani, 3);
+    check('Dani legutóbbi párbajai: vereségek Cili ellen', recent.length === 3 && recent.every((duel) => !duel.won && duel.opponentName === 'Cili'), JSON.stringify(recent));
+    check('ismeretlen játékos: nincs adat', await ratings.getPlayer('76561197960265999') === null);
+    check('összesen 4 játékos a listán', await ratings.countRanked() === 4);
+  });
+
+  await section('E6 napló-fogadó: kulcs, IP, méret', async () => {
+    const token = 'a'.repeat(20) + 'B_c-123456';
+    const port = await freePort();
+    const local = new ArenaLogIngest({ ratings });
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: local });
+    check('elindul', await settle(receiver.start()) === true);
+    check('rossz kulcs: 404', (await request(port, '/cs2-log/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa', 'x')).status === 404);
+    check('GET: 404', (await request(port, `/cs2-log/${token}`, '', { method: 'GET' })).status === 404);
+    check('más cím: 404', (await request(port, '/', 'x')).status === 404);
+    const before = await duelCount();
+    const ok = await request(port, `/cs2-log/${token}`, [world('Round_Start'), kill(players.dani(), players.anna())].join('\n'));
+    check('helyes kulcs, engedélyezett IP: 200', ok.status === 200 && ok.body === 'ok', JSON.stringify(ok));
+    check('a párbaj bekerült', await waitFor(async () => (await duelCount()) === before + 1));
+    const big = await request(port, `/cs2-log/${token}`, 'x'.repeat(600 * 1024));
+    check('túl nagy kérés: 413', big.status === 413 || big.status === 0, JSON.stringify(big.status));
+    receiver.stop();
+
+    const port2 = await freePort();
+    const foreign = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '10.9.8.7:27015', ingest: local });
+    await settle(foreign.start());
+    const denied = await request(port2, `/cs2-log/${token}`, kill(players.anna(), players.dani()));
+    const denied2 = await request(port2, `/cs2-log/${token}`, kill(players.anna(), players.dani()));
+    check('idegen IP: 403', denied.status === 403 && denied2.status === 403);
+    check('egy figyelmeztetés az IP-vel', warnings().filter((line) => line.includes('ismeretlen IP-ről (127.0.0.1)')).length === 1, JSON.stringify(warnings()));
+    foreign.stop();
+
+    const allowList = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '10.9.8.7:27015', allowedIps: '127.0.0.1', ingest: local });
+    await settle(allowList.start());
+    check('ARENA_LOG_ALLOWED_IPS-szel engedélyezve', (await request(port2, `/cs2-log/${token}`, '')).status === 200);
+    allowList.stop();
+
+    const short = new ArenaLogReceiver({ token: 'rovid', port: port2, serverAddress: '127.0.0.1', ingest: local });
+    const noPort = new ArenaLogReceiver({ token, port: '', serverAddress: '127.0.0.1', ingest: local });
+    const noSource = new ArenaLogReceiver({ token, port: port2, ingest: local });
+    check('túl rövid kulcs: nem indul', await settle(short.start()) === false && !short.server);
+    check('port nélkül: nem indul', await settle(noPort.start()) === false);
+    check('játékszerver-cím nélkül: nem indul', await settle(noSource.start()) === false);
+    check('kulcs nélkül: nem indul, nem nyit portot', await settle(new ArenaLogReceiver({ port: port2, serverAddress: '127.0.0.1', ingest: local }).start()) === false);
+  });
+
+  // Az összekötött tagok: Cili és Béla (Béla elrejtve a weboldalon).
+  const cili = await env.user('Cili');
+  const bela = await env.user('Bela');
+  const nobody = await env.user('Nincs');
+  const fresh = await env.user('Uj');
+  for (const [user, steam] of [[cili, ID.cili], [bela, ID.bela], [fresh, '76561197960265999']]) {
+    // eslint-disable-next-line no-await-in-loop
+    await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', user.id, steam, Date.now(), Date.now());
+  }
+  const arena = new ArenaServerService(discord.client, {
+    guildId,
+    address: '127.0.0.1:27015',
+    statusChannelId: discord.addChannel('1v1').id,
+    ratings,
+    queryInfo: async () => ({ name: 'CS2 HUN 1v1', map: 'aim_redline_fp', players: 4, maxPlayers: 20, bots: 0, passwordProtected: false }),
+    queryPlayers: async () => [{ name: 'Cili', score: 3, durationSeconds: 300 }],
+  });
+  discord.client.arenaServer = arena;
+  discord.client.arenaRatings = ratings;
+
+  await section('E7 /1v1 toplista és profil', async () => {
+    const asker = await env.user('Kerdezo');
+    const top = discord.command(command, asker, { subcommand: 'toplista' });
+    await settle(top.done);
+    const text = top.replyMessage?.text() ?? '';
+    check('privát, halasztott válasz', top.calls[0] === 'deferReply' && top.ephemeral === true);
+    check('Cili az élen, Discord-említéssel', new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO · 12–0`).test(text), text);
+    check('az össze nem kötött játékos a játékbeli nevével', /Dani/.test(text) && /Anna/.test(text));
+    check('lábléc: 4 játékos a listán', /4 játékos a listán/.test(text), text);
+
+    const mine = discord.command(command, cili, { subcommand: 'profil' });
+    await settle(mine.done);
+    const profile = mine.replyMessage?.text() ?? '';
+    check('saját profil: ELO, 1. hely, mérleg', /\*\*1\.\*\* hely/.test(profile) && /12 győzelem · 0 vereség/.test(profile), profile);
+    check('legutóbbi párbajok Dani ellen', /✅ Dani · \+\d+/.test(profile), profile);
+
+    const other = discord.command(command, asker, { subcommand: 'profil', tag: nobody });
+    await settle(other.done);
+    check('nem összekötött tag: útmutatás', /még nem kötötte össze/.test(other.replyMessage?.text() ?? ''), other.replyMessage?.text());
+    const own = discord.command(command, nobody, { subcommand: 'profil' });
+    await settle(own.done);
+    check('saját, nem összekötött: a /stat parancsot ajánlja', /\/stat steam:/.test(own.replyMessage?.text() ?? ''));
+    const empty = discord.command(command, fresh, { subcommand: 'profil' });
+    await settle(empty.done);
+    check('összekötött, de még nem játszott', /Még nincs párbajod/.test(empty.replyMessage?.text() ?? ''), empty.replyMessage?.text());
+    const state = discord.command(command, asker, { subcommand: 'allapot' });
+    await settle(state.done);
+    check('állapot: a top 3 is látszik', /Toplista \(ELO\)/.test(state.replyMessage?.text() ?? '') && /🥇/.test(state.replyMessage?.text() ?? ''), state.replyMessage?.text());
+  });
+
+  await section('E8 a weboldalnak: top 10 nevekkel, a rejtett tag név nélkül', async () => {
+    // A link a névben: ő is kerüljön fel (10 párbaj Anna ellen, két napra osztva).
+    for (let day = 0; day < 2; day += 1) {
+      const lines = [world('Round_Start')];
+      for (let i = 0; i < 5; i += 1) lines.push(kill(players.anna(), players.spam()));
+      // eslint-disable-next-line no-await-in-loop
+      await ingest.ingestText(lines.join('\n'));
+      // eslint-disable-next-line no-await-in-loop
+      await env.advance(24 * 60 * 60 * 1000 + 1000);
+    }
+    const { WebsiteSyncService } = require(src('services/websiteSync.js'));
+    const pushes = [];
+    global.fetch = async (url, init) => {
+      pushes.push(JSON.parse(init.body));
+      return { ok: true, status: 200, text: async () => '' };
+    };
+    const guild = discord.guild;
+    guild.memberCount = 10;
+    guild.vanityURLCode = null;
+    guild.afkChannelId = null;
+    guild.voiceStates = { cache: new Map() };
+    const fetchMember = guild.members.fetch;
+    guild.members.fetch = async (arg) => (arg === undefined ? guild.members.cache : fetchMember(arg));
+    discord.client.guilds.fetch = async () => ({ approximatePresenceCount: 5 });
+    await arena.refresh();
+    const sync = new WebsiteSyncService(discord.client, { guildId, url: 'https://cs2hun.test/api/push', token: 'kamu', hiddenUserIds: bela.id });
+    await sync.runOnce();
+    const top = pushes.at(-1)?.arena?.top ?? [];
+    check('5 játékos a weboldal toplistáján', top.length === 5, JSON.stringify(top));
+    check('Cili a Discord-nevével', top[0]?.name === discord.guild.members.cache.get(cili.id).displayName, JSON.stringify(top[0]));
+    check('Béla elrejtve', top.some((row) => row.name === 'Rejtett tag') && !JSON.stringify(top).includes('Béla'));
+    check('linkes név maszkolva', top.some((row) => row.name === 'Játékos (link a névben)') && !JSON.stringify(top).includes('discord.gg'));
+    check('Discord- és Steam-azonosító nincs benne', !JSON.stringify(top).includes(cili.id) && !JSON.stringify(top).includes('7656119'));
+    check('a sorok mezői', top.every((row) => Number.isInteger(row.rank) && Number.isInteger(row.elo) && Number.isInteger(row.wins) && Number.isInteger(row.losses)));
+  });
+
+  finish();
+})();

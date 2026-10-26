@@ -1233,6 +1233,50 @@ const SQLITE_SCHEMA_STATEMENTS = [
     CREATE INDEX IF NOT EXISTS idx_pug_players_guild_user
     ON pug_players (guild_id, user_id)
   `,
+  // Közösségi 1v1 szerver: a játékosok ELO-ja (Steam-azonosító szerint) és a párbajok naplója (src/services/arenaRatings.js).
+  `
+    CREATE TABLE IF NOT EXISTS arena_players (
+      guild_id TEXT NOT NULL,
+      steam_id64 TEXT NOT NULL,
+      name TEXT,
+      elo INTEGER NOT NULL DEFAULT 1000,
+      best_elo INTEGER NOT NULL DEFAULT 1000,
+      wins INTEGER NOT NULL DEFAULT 0,
+      losses INTEGER NOT NULL DEFAULT 0,
+      first_seen_at INTEGER NOT NULL,
+      last_duel_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, steam_id64)
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_arena_players_guild_elo
+    ON arena_players (guild_id, elo)
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS arena_duels (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      event_key TEXT NOT NULL,
+      winner_steam_id64 TEXT NOT NULL,
+      loser_steam_id64 TEXT NOT NULL,
+      winner_elo INTEGER NOT NULL,
+      loser_elo INTEGER NOT NULL,
+      elo_change INTEGER NOT NULL,
+      rated INTEGER NOT NULL,
+      weapon TEXT,
+      headshot INTEGER NOT NULL DEFAULT 0,
+      occurred_at INTEGER NOT NULL,
+      UNIQUE (guild_id, event_key)
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_arena_duels_pair
+    ON arena_duels (guild_id, winner_steam_id64, loser_steam_id64, occurred_at)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_arena_duels_loser
+    ON arena_duels (guild_id, loser_steam_id64, occurred_at)
+  `,
   `
     CREATE TABLE IF NOT EXISTS audit_log_archive (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1630,6 +1674,38 @@ const MYSQL_SCHEMA_STATEMENTS = [
     )${mysqlEngineSuffix()}
   `,
   `
+    CREATE TABLE IF NOT EXISTS arena_players (
+      guild_id VARCHAR(32) NOT NULL,
+      steam_id64 VARCHAR(20) NOT NULL,
+      name VARCHAR(64) NULL,
+      elo INT NOT NULL DEFAULT 1000,
+      best_elo INT NOT NULL DEFAULT 1000,
+      wins INT NOT NULL DEFAULT 0,
+      losses INT NOT NULL DEFAULT 0,
+      first_seen_at BIGINT NOT NULL,
+      last_duel_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, steam_id64)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS arena_duels (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      event_key VARCHAR(40) NOT NULL,
+      winner_steam_id64 VARCHAR(20) NOT NULL,
+      loser_steam_id64 VARCHAR(20) NOT NULL,
+      winner_elo INT NOT NULL,
+      loser_elo INT NOT NULL,
+      elo_change INT NOT NULL,
+      rated TINYINT NOT NULL,
+      weapon VARCHAR(32) NULL,
+      headshot TINYINT NOT NULL DEFAULT 0,
+      occurred_at BIGINT NOT NULL,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_arena_duels_event (guild_id, event_key)
+    )${mysqlEngineSuffix()}
+  `,
+  `
     CREATE TABLE IF NOT EXISTS audit_log_archive (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       guild_id VARCHAR(32) NOT NULL,
@@ -1685,6 +1761,9 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'lfg_posts', name: 'idx_lfg_posts_status_expiry', definition: '(status, expires_at)' },
   { table: 'pug_lobbies', name: 'idx_pug_lobbies_status_expiry', definition: '(status, expires_at)' },
   { table: 'pug_players', name: 'idx_pug_players_guild_user', definition: '(guild_id, user_id)' },
+  { table: 'arena_players', name: 'idx_arena_players_guild_elo', definition: '(guild_id, elo)' },
+  { table: 'arena_duels', name: 'idx_arena_duels_pair', definition: '(guild_id, winner_steam_id64, loser_steam_id64, occurred_at)' },
+  { table: 'arena_duels', name: 'idx_arena_duels_loser', definition: '(guild_id, loser_steam_id64, occurred_at)' },
   { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_created', definition: '(guild_id, created_at)' },
   { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_user', definition: '(guild_id, user_id, created_at)' },
   { table: 'audit_log_archive', name: 'idx_audit_log_archive_guild_executor', definition: '(guild_id, executor_id, created_at)' },
