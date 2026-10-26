@@ -284,9 +284,24 @@
 }
 
 .slotcard__reels span:nth-child(n + 4):nth-child(-n + 6) {
+  position: relative;
   color: var(--amber);
   border-color: var(--amber);
   box-shadow: 0 0 18px rgba(255, 170, 30, 0.35);
+}
+
+/* A nyerő sor felvillanó fénye külön rétegen (csak átlátszóság). */
+.slotcard__reels span:nth-child(n + 4):nth-child(-n + 6)::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  box-shadow: 0 0 34px rgba(255, 170, 30, 0.8);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-shown .slotcard__reels span:nth-child(n + 4):nth-child(-n + 6)::after {
+  animation: slot-win-glow 0.9s ease-out 0.5s both;
 }
 
 .is-shown .slotcard__reels span:nth-child(n + 4):nth-child(-n + 6) {
@@ -294,16 +309,14 @@
 }
 
 @keyframes slot-win {
-  0% {
-    transform: scale(1);
-  }
-  40% {
-    transform: scale(1.12);
-    box-shadow: 0 0 34px rgba(255, 170, 30, 0.8);
-  }
-  100% {
-    transform: scale(1);
-  }
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slot-win-glow {
+  0%, 100% { opacity: 0; }
+  40% { opacity: 1; }
 }
 
 .slotcard__win {
@@ -379,13 +392,17 @@
   height: 20px;
   margin-left: 2px;
   background: var(--amber);
-  animation: caret-blink 1s steps(2, start) infinite;
+}
+
+/* A kurzor csak akkor villog, ha a csevegőablak látszik (app.js: setupBotChat), és csak az átlátszósága változik:
+   így a videokártya rajzolja, nem kell hozzá újraszámolni az oldalt. */
+.chat.is-inview .chat__caret {
+  animation: caret-blink 1s linear infinite;
 }
 
 @keyframes caret-blink {
-  to {
-    visibility: hidden;
-  }
+  0%, 49.9% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
 html[data-motion="off"] .chat__caret {

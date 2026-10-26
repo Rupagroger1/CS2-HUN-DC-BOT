@@ -288,6 +288,20 @@ body::after {
   background: linear-gradient(90deg, var(--hu-red) 0 33.4%, #f3f1ec 33.4% 66.7%, var(--hu-green) 66.7% 100%);
 }
 
+/* Ahol a böngésző ismeri, a csík a görgetéshez kötött CSS-animációval telik (JavaScript nélkül, a videokártyán);
+   máshol, és kikapcsolt mozgásnál az app.js állítja a --p értékét. */
+@supports (animation-timeline: scroll()) {
+  .topbar__progress {
+    animation: page-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes page-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -311,6 +325,7 @@ body::after {
   font: 900 24px/1 var(--display);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .brand__name b {
@@ -366,7 +381,27 @@ body::after {
   transform: scaleX(1);
 }
 
-/* Hét menüpont mellett keskenyebb asztali nézeten kisebb a rés, hogy a „Csatlakozom” gomb is elférjen. */
+/* Az aloldalakon a nyolc menüpont mellett a „Csatlakozom” gomb is a sávban áll: ott már 1360 px alatt a tömörebb menü kell,
+   különben a feliratok két sorba törnek. (A főoldalon a menü az utolsó elem, ott elég 1180 px alatt.) */
+@media (min-width: 1181px) and (max-width: 1360px) {
+  .nav:not(:last-child) {
+    gap: 0;
+  }
+
+  .nav:not(:last-child) a {
+    padding: 10px 8px;
+    font-size: 15px;
+    letter-spacing: 0.09em;
+    white-space: nowrap;
+  }
+
+  .nav:not(:last-child) a::after {
+    left: 8px;
+    right: 8px;
+  }
+}
+
+/* Nyolc menüpont mellett keskenyebb asztali nézeten kisebb a rés, hogy a „Csatlakozom” gomb is elférjen. */
 @media (max-width: 1180px) {
   .nav {
     gap: 0;
@@ -993,6 +1028,14 @@ html.js:not(.has-live) .hero__live {
   .stat:last-child {
     padding-right: 10px;
   }
+}
+
+/* Amíg a hero nincs a képernyőn (app.js: setupHero), az animációi állnak: a szalagok, a fénycsík és az élő pont ne
+   dolgozzon a háttérben, miközben lejjebb görgetsz. */
+.hero.is-away *,
+.hero.is-away *::before,
+.hero.is-away *::after {
+  animation-play-state: paused !important;
 }
 
 /* ---------------------------------------------------------------------------------------------------

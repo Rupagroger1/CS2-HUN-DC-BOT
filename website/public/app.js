@@ -85,7 +85,12 @@
     }
     const from = Number(node.dataset.value ?? 0);
     node.dataset.value = String(value);
+    // Kb. 22 frissítés másodpercenként elég (a szem nem látja a különbséget), így kevesebbet dolgozik a böngésző.
+    let painted = 0;
     const stop = tween(from, value, from === 0 ? 1600 : 700, (v) => {
+      const now = performance.now();
+      if (v !== value && now - painted < 45) return;
+      painted = now;
       node.textContent = formatNumber(v);
     });
     countStops.set(node, stop);
@@ -201,7 +206,10 @@
   function setupTopbar() {
     const bar = $('[data-topbar]');
     const progress = $('[data-progress]');
-    const heads = $$('.section__head[data-n]');
+    // Ahol a böngésző ismeri a görgetéshez kötött CSS-animációt, a haladásjelző és a fejlécek sorszámának lassú
+    // elúszása CSS-ből, a videokártyán fut (styles.css, sections.css); itt csak a többi böngészőnek számolunk.
+    const cssScroll = !reduced && Boolean(window.CSS?.supports?.('animation-timeline: view()'));
+    const heads = cssScroll ? [] : $$('.section__head[data-n]');
     const lastPar = new WeakMap();
     let ticking = false;
     const update = () => {
@@ -219,7 +227,7 @@
         }
       }
       bar?.classList.toggle('is-scrolled', y > 24);
-      progress?.style.setProperty('--p', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
+      if (!cssScroll) progress?.style.setProperty('--p', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
       for (const [head, value] of pars) {
         if (lastPar.get(head) === value) continue;
         lastPar.set(head, value);
@@ -267,6 +275,11 @@
   function setupHero() {
     const hero = $('[data-hero]');
     if (!hero || reduced) return;
+    // Amíg a hero nincs a képernyőn, az animációi (szalagok, élő pont) állnak (styles.css: .hero.is-away), így lejjebb
+    // görgetve sem dolgoznak a háttérben.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([item]) => hero.classList.toggle('is-away', !item.isIntersecting)).observe(hero);
+    }
     const stage = $('[data-hero-stage]', hero);
     const ui = $('[data-hero-ui]', hero);
     let height = hero.offsetHeight;
@@ -561,18 +574,31 @@
         const dots = $$('.rating__tiers i', modes);
         let step = 3;
         let current = RATINGS[step];
+        let shownTier = -1;
+        let painted = 0;
         const show = (v) => {
           const tier = Math.min(6, Math.floor(v / 5000));
-          chip.className = `rating tier-${tier}`;
+          // A szín és a pöttyök csak rangváltáskor változnak (nem minden képkockán).
+          if (tier !== shownTier) {
+            shownTier = tier;
+            chip.className = `rating tier-${tier}`;
+            dots.forEach((dot, i) => dot.classList.toggle('is-on', i <= tier));
+          }
           value.textContent = formatNumber(v);
-          dots.forEach((dot, i) => dot.classList.toggle('is-on', i <= tier));
         };
         show(current);
         demoTimer = setInterval(() => {
           step = (step + 1) % RATINGS.length;
           const target = RATINGS[step];
           stopTween();
-          stopTween = tween(current, target, 1000, (v) => { show(v); current = v; });
+          // A fénylő szám újrarajzolása drága: kb. 22-szer másodpercenként frissül, a végén pontosan a célértéken áll.
+          stopTween = tween(current, target, 1000, (v) => {
+            current = v;
+            const now = performance.now();
+            if (v !== target && now - painted < 45) return;
+            painted = now;
+            show(v);
+          });
         }, 1700);
       } else if (mode === 'faceit') {
         const wrap = $('[data-faceit]', modes);
@@ -1028,7 +1054,10 @@
 
     new IntersectionObserver((items) => {
       run += 1;
-      if (items.some((item) => item.isIntersecting)) loop(run);
+      const visible = items.some((item) => item.isIntersecting);
+      // A villogó kurzor is csak ilyenkor fut (bot.css: .chat.is-inview).
+      chat.classList.toggle('is-inview', visible);
+      if (visible) loop(run);
     }, { threshold: 0.35 }).observe(chat);
   }
 

@@ -149,6 +149,30 @@
 .sk--k { --r: #d32ce6; --rg: rgba(211, 44, 230, 0.26); }
 .sk--r { --r: #eb4b4b; --rg: rgba(235, 75, 75, 0.3); }
 
+/* A kiemelt csempék (nyertes skin, a raktár új és eladott darabja) fénye külön rétegen gyúl fel: csak az átlátszósága
+   változik, így a videokártya rajzolja. Ezek a csempék ezért nem vágják le a kilógó részt. */
+.sk--win,
+.inv__new,
+.inv__sold {
+  overflow: visible;
+}
+
+.sk--win::after,
+.inv__new::after,
+.inv__sold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px #eb4b4b, 0 0 22px rgba(235, 75, 75, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inv__sold::after {
+  box-shadow: 0 0 0 2px #d32ce6, 0 0 20px rgba(211, 44, 230, 0.5);
+}
+
 .sk--g {
   --r: #e4ae39;
   background: radial-gradient(circle at 50% 40%, #ffe7a3, #e4ae39 45%, #8a5a12 100%);
@@ -206,6 +230,20 @@
   text-shadow: 0 0 18px var(--g), 0 2px 0 rgba(0, 0, 0, 0.4);
 }
 
+/* A szám felvillanó, erős fénye egy rajta ülő másolaton (data-v): csak az átlátszósága változik. */
+.szl b {
+  position: relative;
+}
+
+.szl b::after {
+  content: attr(data-v);
+  position: absolute;
+  inset: 0;
+  text-shadow: 0 0 22px var(--c), 0 0 3px #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .szl small {
   margin: 3px 0 6px;
   font: 600 clamp(8px, 1.8cqi, 11px)/1 var(--display);
@@ -252,7 +290,23 @@
 
 .is-inview .szl__col { animation: szl-rise 9s calc(var(--n) * 0.1s) infinite both; }
 .is-inview .szl b { animation: szl-flash 9s calc(1.7s + var(--n) * 0.15s) infinite both; }
-.is-inview .szl li:last-child .szl__bar { animation: szl-max 9s 3.3s infinite both; }
+.is-inview .szl b::after { animation: szl-glow 9s calc(1.7s + var(--n) * 0.15s) infinite both; }
+.is-inview .szl li:last-child .szl__bar::after { animation: szl-max 9s 3.3s infinite both; }
+
+/* A csúcs (50. szint) erősebb fénye külön rétegen gyúl fel: csak az átlátszósága változik (a videokártya rajzolja). */
+.szl li:last-child .szl__bar {
+  position: relative;
+}
+
+.szl li:last-child .szl__bar::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0 0;
+  border-radius: 3px 3px 0 0;
+  box-shadow: inset 1px 0 0 var(--c), inset -1px 0 0 var(--c), 0 -14px 34px -8px var(--c);
+  opacity: 0;
+  pointer-events: none;
+}
 
 @keyframes szl-rise {
   0% { transform: translateY(calc(var(--h) + 72px)); opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1.12); }
@@ -263,13 +317,18 @@
 }
 
 @keyframes szl-flash {
-  0%, 9%, 100% { transform: none; text-shadow: 0 0 18px var(--g), 0 2px 0 rgba(0, 0, 0, 0.4); }
-  3% { transform: scale(1.22); text-shadow: 0 0 22px var(--c), 0 0 3px #fff; }
+  0%, 9%, 100% { transform: none; }
+  3% { transform: scale(1.22); }
+}
+
+@keyframes szl-glow {
+  0%, 9%, 100% { opacity: 0; }
+  3% { opacity: 1; }
 }
 
 @keyframes szl-max {
-  0%, 30%, 100% { box-shadow: inset 1px 0 0 var(--g), inset -1px 0 0 var(--g), 0 -10px 22px -12px var(--c); }
-  8%, 18% { box-shadow: inset 1px 0 0 var(--c), inset -1px 0 0 var(--c), 0 -14px 34px -8px var(--c); }
+  0%, 30%, 100% { opacity: 0; }
+  8%, 18% { opacity: 1; }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -392,6 +451,18 @@
   box-shadow: 0 16px 34px -20px rgba(0, 0, 0, 0.9);
 }
 
+/* Szintlépéskor a doboz kerete és fénye külön rétegen gyúl fel (csak átlátszóság). */
+.xpm__lvl::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--amber);
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--amber), 0 0 42px rgba(255, 106, 43, 0.45);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .xpm__lvl small {
   font: 600 11px/1 var(--display);
   letter-spacing: 0.2em;
@@ -480,7 +551,7 @@
 .is-inview .xpm__pbar i { animation: xpm-prog 8s infinite both; }
 .is-inview .xpm__a { animation: xpm-a 8s infinite both; }
 .is-inview .xpm__b { animation: xpm-b 8s infinite both; }
-.is-inview .xpm__lvl { animation: xpm-box 8s infinite both; }
+.is-inview .xpm__lvl::after { animation: xpm-box 8s infinite both; }
 .is-inview .xpm__reward { animation: xpm-reward 8s infinite both; }
 .is-inview .xpm__reward .coin { animation: coin-flip 2.4s linear infinite; }
 
@@ -519,8 +590,8 @@
 }
 
 @keyframes xpm-box {
-  0%, 65%, 90%, 100% { border-color: rgba(255, 106, 43, 0.38); box-shadow: 0 16px 34px -20px rgba(0, 0, 0, 0.9); }
-  70%, 80% { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 0 42px rgba(255, 106, 43, 0.45); }
+  0%, 65%, 90%, 100% { opacity: 0; }
+  70%, 80% { opacity: 1; }
 }
 
 @keyframes xpm-reward {
@@ -824,6 +895,8 @@
   width: min(90%, 480px);
   height: clamp(136px, 35cqi, 170px);
   translate: -50% -50%;
+  /* A kártyák sorrendjét a mélység (translateZ) adja, nem a z-index: így a körforgás végig a videokártyán fut. */
+  transform-style: preserve-3d;
 }
 
 .ucard {
@@ -843,11 +916,11 @@
 }
 
 /* Alapállás (kikapcsolt mozgásnál és a jelenet megjelenése előtt): az első kártya elöl, kettő mögötte. */
-.ucard:nth-child(1) { z-index: 5; }
-.ucard:nth-child(2) { z-index: 3; transform: translateY(-13px) scale(0.94); opacity: 0.85; }
-.ucard:nth-child(3) { z-index: 2; transform: translateY(-26px) scale(0.88); opacity: 0.55; }
+.ucard:nth-child(1) { z-index: 5; transform: translate3d(0, 0, 0); }
+.ucard:nth-child(2) { z-index: 3; transform: translate3d(0, -13px, -10px) scale(0.94); opacity: 0.85; }
+.ucard:nth-child(3) { z-index: 2; transform: translate3d(0, -26px, -20px) scale(0.88); opacity: 0.55; }
 .ucard:nth-child(4),
-.ucard:nth-child(5) { z-index: 1; transform: translateY(-36px) scale(0.8); opacity: 0; }
+.ucard:nth-child(5) { z-index: 1; transform: translate3d(0, -36px, -30px) scale(0.8); opacity: 0; }
 
 /* A címke az alsó élen ül, így a hátsó kártyáké az első mögé bújik (fent csak a kártyák széle látszik). */
 .ucard__tag {
@@ -1228,12 +1301,12 @@
 .is-inview .ucard:nth-child(5) { animation-delay: -2.5s; }
 
 @keyframes deck-cycle {
-  0%, 16% { transform: none; opacity: 1; z-index: 5; }
-  21% { transform: translate(-72%, 8%) rotate(-11deg); opacity: 0; z-index: 5; }
-  22%, 58% { transform: translateY(-36px) scale(0.8); opacity: 0; z-index: 1; }
-  62%, 78% { transform: translateY(-26px) scale(0.88); opacity: 0.55; z-index: 2; }
-  82%, 96% { transform: translateY(-13px) scale(0.94); opacity: 0.85; z-index: 3; }
-  100% { transform: none; opacity: 1; z-index: 5; }
+  0%, 16% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
+  21% { transform: translate3d(-72%, 8%, 1px) rotate(-11deg) scale(1); opacity: 0; }
+  22%, 58% { transform: translate3d(0, -36px, -30px) rotate(0deg) scale(0.8); opacity: 0; }
+  62%, 78% { transform: translate3d(0, -26px, -20px) rotate(0deg) scale(0.88); opacity: 0.55; }
+  82%, 96% { transform: translate3d(0, -13px, -10px) rotate(0deg) scale(0.94); opacity: 0.85; }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -1435,6 +1508,7 @@
 .is-inview .crate__strip { animation: crate-spin 8s infinite both; }
 .is-inview .crate__strip .sk:not(.sk--win) { animation: crate-dim 8s infinite both; }
 .is-inview .sk--win { animation: crate-win 8s infinite both; }
+.is-inview .sk--win::after { animation: crate-win-glow 8s infinite both; }
 .is-inview .crate__res { animation: crate-res 8s infinite both; }
 .is-inview .crate__btn { animation: crate-btns 8s infinite both; }
 .is-inview .crate__btn--keep { animation: crate-keep 8s infinite both; }
@@ -1455,10 +1529,16 @@
 }
 
 @keyframes crate-win {
-  0%, 52% { transform: none; box-shadow: none; }
-  56% { transform: scale(1.1); box-shadow: 0 0 0 1px #eb4b4b, 0 0 26px rgba(235, 75, 75, 0.7); }
-  60%, 93% { transform: scale(1.04); box-shadow: 0 0 0 1px #eb4b4b, 0 0 22px rgba(235, 75, 75, 0.55); }
-  98%, 100% { transform: none; box-shadow: none; }
+  0%, 52% { transform: none; }
+  56% { transform: scale(1.1); }
+  60%, 93% { transform: scale(1.04); }
+  98%, 100% { transform: none; }
+}
+
+@keyframes crate-win-glow {
+  0%, 52% { opacity: 0; }
+  56%, 93% { opacity: 1; }
+  98%, 100% { opacity: 0; }
 }
 
 @keyframes crate-res {
@@ -1614,6 +1694,8 @@
 }
 
 .is-inview .inv__new { animation: inv-new 8s infinite both; }
+.is-inview .inv__new::after { animation: inv-new-glow 8s infinite both; }
+.is-inview .inv__sold::after { animation: inv-sold-glow 8s infinite both; }
 .is-inview .inv__new em { animation: inv-badge 8s infinite both; }
 .is-inview .inv__sold { animation: inv-sold 8s infinite both; }
 .is-inview .inv__pick { animation: inv-pick 8s infinite both; }
@@ -1624,10 +1706,17 @@
 
 @keyframes inv-new {
   0%, 4% { opacity: 0; transform: translateY(-26px) scale(0.85); }
-  10% { opacity: 1; transform: translateY(3px); box-shadow: 0 0 0 1px #eb4b4b, 0 0 22px rgba(235, 75, 75, 0.6); }
-  14%, 30% { opacity: 1; transform: none; box-shadow: 0 0 0 1px #eb4b4b, 0 0 18px rgba(235, 75, 75, 0.45); }
-  36%, 94% { opacity: 1; transform: none; box-shadow: none; }
+  10% { opacity: 1; transform: translateY(3px); }
+  14%, 30% { opacity: 1; transform: none; }
+  36%, 94% { opacity: 1; transform: none; }
   99%, 100% { opacity: 0; transform: none; }
+}
+
+@keyframes inv-new-glow {
+  0%, 4% { opacity: 0; }
+  10% { opacity: 1; }
+  14%, 30% { opacity: 0.8; }
+  36%, 100% { opacity: 0; }
 }
 
 @keyframes inv-badge {
@@ -1637,11 +1726,17 @@
 }
 
 @keyframes inv-sold {
-  0%, 34% { opacity: 1; transform: none; box-shadow: none; }
-  38%, 52% { opacity: 1; transform: translateY(-2px); box-shadow: 0 0 0 2px #d32ce6, 0 0 20px rgba(211, 44, 230, 0.5); }
-  58% { opacity: 0; transform: scale(0.6); box-shadow: none; }
+  0%, 34% { opacity: 1; transform: none; }
+  38%, 52% { opacity: 1; transform: translateY(-2px); }
+  58% { opacity: 0; transform: scale(0.6); }
   92% { opacity: 0; transform: scale(0.6); }
   98%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes inv-sold-glow {
+  0%, 34% { opacity: 0; }
+  38%, 52% { opacity: 1; }
+  58%, 100% { opacity: 0; }
 }
 
 @keyframes inv-pick {
@@ -1757,7 +1852,18 @@
   transform: translateY(154px);
 }
 
+/* A „Te” sor zöld villanása (érkezéskor) a sor mögött, külön rétegen. */
+.mv__me::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(61, 220, 132, 0.12);
+  opacity: 0;
+}
+
 .mv__ad {
+  position: relative;
   align-self: start;
   display: grid;
   gap: 9px;
@@ -1767,6 +1873,25 @@
   border-left: 3px solid var(--green);
   border-radius: 10px;
   box-shadow: 0 14px 30px -20px rgba(0, 0, 0, 0.8);
+}
+
+/* Animáció közben a hirdetés bal csíkja narancs, a zöldet (jelentkezéskor) és a zöld keretet külön réteg adja. */
+.mv__ad::before,
+.mv__ad::after {
+  content: "";
+  position: absolute;
+  inset: -1px -1px -1px -3px;
+  border-radius: 10px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mv__ad::before {
+  border-left: 3px solid var(--green);
+}
+
+.mv__ad::after {
+  box-shadow: 0 0 0 1px rgba(61, 220, 132, 0.4);
 }
 
 .mv__adh {
@@ -1864,16 +1989,24 @@
 .is-inview .mv__need span:first-of-type { animation: mv-need-a 9s infinite both; }
 .is-inview .mv__need span + span { animation: mv-need-b 9s infinite both; }
 .is-inview .mv__done { animation: mv-done 9s infinite both; }
-.is-inview .mv__ad { animation: mv-ad 9s infinite both; }
+.is-inview .mv__me::before { animation: mv-me-flash 9s infinite both; }
+.is-inview .mv__ad { border-left-color: var(--amber); }
+.is-inview .mv__ad::before { animation: mv-ad 9s infinite both; }
+.is-inview .mv__ad::after { animation: mv-ad-ring 9s infinite both; }
 
 @keyframes mv-me {
   0% { transform: none; opacity: 0; }
   4%, 18% { transform: none; opacity: 1; }
   20% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
   31% { transform: translateY(154px); }
-  33% { transform: translateY(154px); background: rgba(61, 220, 132, 0.12); }
-  44%, 93% { transform: translateY(154px); opacity: 1; background: transparent; }
+  44%, 93% { transform: translateY(154px); opacity: 1; }
   98%, 100% { transform: translateY(154px); opacity: 0; }
+}
+
+@keyframes mv-me-flash {
+  0%, 30% { opacity: 0; }
+  33% { opacity: 1; }
+  44%, 100% { opacity: 0; }
 }
 
 @keyframes mv-mate {
@@ -1908,9 +2041,17 @@
 }
 
 @keyframes mv-ad {
-  0%, 32%, 46%, 100% { border-left-color: var(--amber); }
-  36%, 42% { border-left-color: var(--green); box-shadow: 0 0 0 1px rgba(61, 220, 132, 0.4), 0 14px 30px -20px rgba(0, 0, 0, 0.8); }
-  50%, 94% { border-left-color: var(--green); }
+  0%, 32% { opacity: 0; }
+  36%, 42% { opacity: 1; }
+  46% { opacity: 0; }
+  50%, 94% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes mv-ad-ring {
+  0%, 32% { opacity: 0; }
+  36%, 42% { opacity: 1; }
+  46%, 100% { opacity: 0; }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -2135,6 +2276,18 @@
 .pm--ancient::after,
 .pm--inferno::after { --x: #ffa53a; }
 
+/* A Mirage-ot nem tiltják: a ::after nála a kiválasztás borostyán kerete és fénye (ehhez nem vágja le a kilógó részt). */
+.pm--mirage {
+  overflow: visible;
+}
+
+.pm--mirage::after {
+  inset: -1px;
+  border-radius: 7px;
+  background: none;
+  box-shadow: 0 0 0 1px var(--ember), 0 0 18px rgba(255, 176, 46, 0.45);
+}
+
 .pm em {
   position: absolute;
   left: 50%;
@@ -2172,6 +2325,7 @@
 .is-inview .pm--dust::before, .is-inview .pm--dust::after { animation: pug-ban-5 12s infinite both; }
 .is-inview .pm--inferno::before, .is-inview .pm--inferno::after { animation: pug-ban-6 12s infinite both; }
 .is-inview .pm--mirage { animation: pug-pick 12s infinite both; }
+.is-inview .pm--mirage::after { animation: pug-pick-ring 12s infinite both; }
 .is-inview .pm--mirage em { animation: pug-pick-tag 12s infinite both; }
 .is-inview .pug__sub span:first-child { animation: pug-sub-a 12s infinite both; }
 .is-inview .pug__sub span + span { animation: pug-sub-b 12s infinite both; }
@@ -2239,11 +2393,18 @@
 }
 
 @keyframes pug-pick {
-  0%, 76% { transform: none; box-shadow: none; border-color: rgba(255, 255, 255, 0.1); }
-  80% { transform: translateY(-4px) scale(1.06); box-shadow: 0 0 0 1px var(--ember), 0 0 24px rgba(255, 176, 46, 0.55); border-color: var(--ember); }
-  84%, 94% { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--ember), 0 0 18px rgba(255, 176, 46, 0.4); border-color: var(--ember); }
-  98%, 100% { transform: none; box-shadow: none; border-color: rgba(255, 255, 255, 0.1); }
+  0%, 76% { transform: none; }
+  80% { transform: translateY(-4px) scale(1.06); }
+  84%, 94% { transform: translateY(-3px); }
+  98%, 100% { transform: none; }
 }
+
+@keyframes pug-pick-ring {
+  0%, 76% { opacity: 0; }
+  80%, 94% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+
 
 @keyframes pug-pick-tag {
   0%, 79% { opacity: 0; }
@@ -2424,12 +2585,13 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   text-align: center;
-  color: var(--mute);
+  color: #fff;
+  opacity: 0.62;
 }
 
 .act__tabs span:first-of-type,
 .wk__tabs span:first-of-type {
-  color: #fff;
+  opacity: 1;
 }
 
 .act__pill,
@@ -2482,7 +2644,11 @@
   width: calc(100% - 4px);
   height: calc(100% - 4px);
   overflow: visible;
+  opacity: 0;
+  transform-origin: 0 50%;
 }
+
+.act__line:first-of-type { opacity: 1; }
 
 .act__line polyline {
   fill: none;
@@ -2492,12 +2658,7 @@
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   filter: drop-shadow(0 0 4px rgba(91, 157, 255, 0.8));
-  opacity: 0;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
 }
-
-.act__line polyline:first-child { opacity: 1; }
 
 .act__stats {
   display: grid;
@@ -2541,11 +2702,11 @@
 .is-inview .act__chart > i { animation: act-bars 9s infinite both; }
 .is-inview .act__chart > i:nth-child(2n) { animation-delay: 0.05s; }
 .is-inview .act__chart > i:nth-child(3n) { animation-delay: 0.1s; }
-.is-inview .act__line polyline,
+.is-inview .act__line { animation: act-line 9s infinite both; }
 .is-inview .act__stats dd span { animation: act-slot 9s infinite both; }
-.is-inview .act__line polyline:nth-child(2),
+.is-inview .act__line:nth-of-type(2),
 .is-inview .act__stats dd span:nth-child(2) { animation-delay: 3s; }
-.is-inview .act__line polyline:nth-child(3),
+.is-inview .act__line:nth-of-type(3),
 .is-inview .act__stats dd span:nth-child(3) { animation-delay: 6s; }
 
 @keyframes act-pill {
@@ -2556,9 +2717,9 @@
 }
 
 @keyframes act-tab {
-  0% { color: var(--mute); }
-  3%, 32% { color: #fff; }
-  35%, 100% { color: var(--mute); }
+  0% { opacity: 0.62; }
+  3%, 32% { opacity: 1; }
+  35%, 100% { opacity: 0.62; }
 }
 
 @keyframes act-bars {
@@ -2572,11 +2733,18 @@
 }
 
 @keyframes act-slot {
-  0% { opacity: 0; stroke-dashoffset: 100; }
+  0% { opacity: 0; }
+  4%, 31% { opacity: 1; }
+  34%, 100% { opacity: 0; }
+}
+
+/* A vonal balról „kirajzolódik” (vízszintes nyújtás), majd elhalványul. */
+@keyframes act-line {
+  0% { opacity: 0; transform: scaleX(0.02); }
   4% { opacity: 1; }
-  14% { stroke-dashoffset: 0; }
-  31% { opacity: 1; stroke-dashoffset: 0; }
-  34%, 100% { opacity: 0; stroke-dashoffset: 0; }
+  14% { transform: none; }
+  31% { opacity: 1; transform: none; }
+  34%, 100% { opacity: 0; transform: none; }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -2648,6 +2816,18 @@
   transform: translateY(var(--y0));
 }
 
+/* A feltörő sor zöld kerete és fénye (külön rétegen, csak átlátszóság). */
+.wk__row--up::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid rgba(61, 220, 132, 0.5);
+  border-radius: 8px;
+  box-shadow: 0 0 18px rgba(61, 220, 132, 0.25);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .wk__row .uav { --s: 22px; }
 
 .wk__row b {
@@ -2700,7 +2880,7 @@
 .is-inview .wk__tabs span:first-of-type { animation: wk-tab-a 9s infinite both; }
 .is-inview .wk__tabs span:last-of-type { animation: wk-tab-b 9s infinite both; }
 .is-inview .wk__list--now .wk__row { animation: wk-row 9s infinite both; }
-.is-inview .wk__list--now .wk__row--up { animation-name: wk-row, wk-glow; }
+.is-inview .wk__list--now .wk__row--up::before { animation: wk-glow 9s infinite both; }
 .is-inview .wk__row--up em span:first-child { animation: wk-val-a 9s infinite both; }
 .is-inview .wk__row--up em span + span { animation: wk-val-b 9s infinite both; }
 .is-inview .wk__xp { animation: wk-xp 9s infinite both; }
@@ -2713,9 +2893,9 @@
 }
 
 @keyframes wk-glow {
-  0%, 12% { border-color: var(--line); box-shadow: none; }
-  16%, 40% { border-color: rgba(61, 220, 132, 0.5); box-shadow: 0 0 18px rgba(61, 220, 132, 0.25); }
-  48%, 100% { border-color: var(--line); box-shadow: none; }
+  0%, 12% { opacity: 0; }
+  16%, 40% { opacity: 1; }
+  48%, 100% { opacity: 0; }
 }
 
 @keyframes wk-val-a {
@@ -2755,15 +2935,15 @@
 }
 
 @keyframes wk-tab-a {
-  0%, 51% { color: #fff; }
-  54%, 95% { color: var(--mute); }
-  99%, 100% { color: #fff; }
+  0%, 51% { opacity: 1; }
+  54%, 95% { opacity: 0.62; }
+  99%, 100% { opacity: 1; }
 }
 
 @keyframes wk-tab-b {
-  0%, 52% { color: var(--mute); }
-  55%, 95% { color: #fff; }
-  98%, 100% { color: var(--mute); }
+  0%, 52% { opacity: 0.62; }
+  55%, 95% { opacity: 1; }
+  98%, 100% { opacity: 0.62; }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -2822,7 +3002,22 @@
 
 .ed__av {
   --s: 50px;
-  box-shadow: 0 0 0 2px currentColor, 0 0 16px -2px currentColor;
+}
+
+/* Az avatár színes kerete (külön elemen, mert az avatár saját színe sötét). */
+.ed__ring {
+  position: relative;
+  display: grid;
+  border-radius: 50%;
+}
+
+.ed__ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #3a9bff, 0 0 16px -2px #3a9bff;
+  pointer-events: none;
 }
 
 .ed__who {
@@ -2928,18 +3123,22 @@
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
 }
 
-.is-inview .ed__card { animation: ed-color 7.2s infinite both; }
+.is-inview .ed__ring::after,
+.is-inview .ed__who small,
+.is-inview .ed__bar i,
+.is-inview .ed__lvl b { animation: ed-color 7.2s infinite both; }
 .is-inview .ed__sel { animation: ed-move 7.2s infinite both; }
 .is-inview .ed__cur { animation: ed-cursor 7.2s infinite both; }
 
 @keyframes ed-color {
-  0%, 5% { color: #2ee6d6; }
-  7%, 21.7% { color: #3a9bff; }
-  23.7%, 38.3% { color: #3ddc84; }
-  40.3%, 55% { color: #ffb02e; }
-  57%, 71.7% { color: #ff4d6d; }
-  73.7%, 88.3% { color: #b04dff; }
-  90.3%, 100% { color: #2ee6d6; }
+  /* Az alapszín kék (#3a9bff); a szűrők a többi mintaszínt adják: zöld, borostyán, rózsaszín, lila, türkiz. */
+  0%, 5% { filter: hue-rotate(-44deg) saturate(0.8) brightness(1.35); }
+  7%, 21.7% { filter: hue-rotate(0deg) saturate(1) brightness(1); }
+  23.7%, 38.3% { filter: hue-rotate(-74deg) saturate(0.7) brightness(1.25); }
+  40.3%, 55% { filter: hue-rotate(164deg) saturate(1.3) brightness(1.6); }
+  57%, 71.7% { filter: hue-rotate(138deg) saturate(2.4) brightness(1.35); }
+  73.7%, 88.3% { filter: hue-rotate(42deg) saturate(3) brightness(0.95); }
+  90.3%, 100% { filter: hue-rotate(-44deg) saturate(0.8) brightness(1.35); }
 }
 
 @keyframes ed-move {
@@ -3059,6 +3258,24 @@
   border-radius: 8px;
 }
 
+/* A saját reakció kék kiemelése a tartalom mögött, külön rétegen. */
+.rc__r--yes {
+  position: relative;
+  isolation: isolate;
+}
+
+.rc__r--yes::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 1px solid #5865f2;
+  border-radius: 8px;
+  background: rgba(88, 101, 242, 0.16);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .rc__emo {
   display: grid;
   place-items: center;
@@ -3125,7 +3342,7 @@
 
 .is-inview .rc__r { animation: rc-pop 8s infinite both; }
 .is-inview .rc__r--no { animation-delay: 0.25s; }
-.is-inview .rc__r--yes { animation-name: rc-pop, rc-mine; }
+.is-inview .rc__r--yes::after { animation: rc-mine 8s infinite both; }
 .is-inview .rc__s { animation: rc-count 8s infinite both; }
 .is-inview .rc__fly { animation: rc-fly 8s infinite both; }
 .is-inview .rc__fly--2 { animation-delay: 1.6s; }
@@ -3139,9 +3356,9 @@
 }
 
 @keyframes rc-mine {
-  0%, 26% { border-color: var(--line-2); background-color: rgba(255, 255, 255, 0.05); }
-  30%, 94% { border-color: #5865f2; background-color: rgba(88, 101, 242, 0.16); }
-  98%, 100% { border-color: var(--line-2); background-color: rgba(255, 255, 255, 0.05); }
+  0%, 26% { opacity: 0; }
+  30%, 94% { opacity: 1; }
+  98%, 100% { opacity: 0; }
 }
 
 @keyframes rc-count {
@@ -3183,6 +3400,16 @@
   background: rgba(255, 176, 46, 0.1);
   border: 1px solid rgba(255, 176, 46, 0.4);
   border-radius: 50%;
+}
+
+.spd__bolt::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  box-shadow: 0 0 26px rgba(255, 176, 46, 0.6);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .spd__bolt .icon {
@@ -3255,6 +3482,7 @@
 .is-inview .spd__grp--2 i::before,
 .is-inview .spd__grp--2 .icon { animation-delay: 0.45s; }
 .is-inview .spd__bolt { animation: spd-bolt 6s infinite both; }
+.is-inview .spd__bolt::after { animation: spd-glow 6s infinite both; }
 
 @keyframes spd-old {
   0%, 6% { transform: scaleX(0); }
@@ -3278,9 +3506,15 @@
 }
 
 @keyframes spd-bolt {
-  0%, 11%, 30%, 100% { transform: none; box-shadow: none; }
-  14% { transform: scale(1.18) rotate(-8deg); box-shadow: 0 0 26px rgba(255, 176, 46, 0.6); }
-  20% { transform: none; box-shadow: 0 0 14px rgba(255, 176, 46, 0.3); }
+  0%, 11%, 30%, 100% { transform: none; }
+  14% { transform: scale(1.18) rotate(-8deg); }
+  20% { transform: none; }
+}
+
+@keyframes spd-glow {
+  0%, 11%, 30%, 100% { opacity: 0; }
+  14% { opacity: 1; }
+  20% { opacity: 0.5; }
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -3379,16 +3613,27 @@
   opacity: 0;
 }
 
+/* A pásztázó csík: a doboz a hírfolyam teljes magassága, a csík a tetején; a doboz saját magasságával csúszik le. */
 .gd__scan {
   position: absolute;
   left: -6px;
   right: -6px;
   top: 0;
+  bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gd__scan::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
   height: 3px;
   background: var(--red);
   border-radius: 3px;
   box-shadow: 0 0 16px var(--red), 0 0 4px #fff;
-  opacity: 0;
 }
 
 .gd__side {
@@ -3408,6 +3653,17 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+
+.gd__acc::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid rgba(255, 84, 104, 0.5);
+  border-radius: 10px;
+  box-shadow: 0 0 22px -6px rgba(255, 84, 104, 0.5);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .gd__acc .uav { --s: 34px; }
@@ -3530,7 +3786,7 @@
 .is-inview .gd__msg:nth-child(3)::after { animation-delay: 0.5s; }
 .is-inview .gd__scan { animation: gd-scan 9s infinite both; }
 .is-inview .gd__lock { animation: gd-lock 9s infinite both; }
-.is-inview .gd__acc { animation: gd-acc 9s infinite both; }
+.is-inview .gd__acc::after { animation: gd-acc 9s infinite both; }
 .is-inview .gd__new { animation: gd-new 9s infinite both; }
 .is-inview .gd__no::after { animation: gd-no 9s infinite both; }
 .is-inview .gd__no + .gd__no::after { animation-delay: 0.2s; }
@@ -3548,16 +3804,16 @@
 }
 
 @keyframes gd-scan {
-  0%, 14% { opacity: 0; top: 0; }
-  16% { opacity: 1; top: 0; }
-  28% { opacity: 1; top: calc(100% - 3px); }
-  31%, 100% { opacity: 0; top: calc(100% - 3px); }
+  0%, 14% { opacity: 0; transform: none; }
+  16% { opacity: 1; transform: none; }
+  28% { opacity: 1; transform: translateY(calc(100% - 3px)); }
+  31%, 100% { opacity: 0; transform: translateY(calc(100% - 3px)); }
 }
 
 @keyframes gd-acc {
-  0%, 36% { border-color: var(--line); box-shadow: none; }
-  42%, 92% { border-color: rgba(255, 84, 104, 0.5); box-shadow: 0 0 22px -6px rgba(255, 84, 104, 0.5); }
-  97%, 100% { border-color: var(--line); box-shadow: none; }
+  0%, 36% { opacity: 0; }
+  42%, 92% { opacity: 1; }
+  97%, 100% { opacity: 0; }
 }
 
 @keyframes gd-lock {

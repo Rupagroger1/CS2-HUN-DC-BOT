@@ -470,7 +470,7 @@
       ],
       "notes": [
         "A skinek ritkaság szerint esnek: kék, lila, rózsaszín és piros, nagyon ritkán pedig arany (kés vagy kesztyű).",
-        "Az eladási érték a ritkaságtól függ: a gyakoribb skinek nagyjából a láda árát hozzák vissza, a ritkábbak és az aranyak sokkal többet.",
+        "Az eladási érték a ritkaságtól függ, és a láda árához mérődik: a kék skin az ár 30–50%-át, a lila 50–80%-át, a rózsaszín 105–125%-át, a piros 160–300%-át, az arany (kés vagy kesztyű) 6–12-szeresét éri. Mint a játékban: a láda általában veszteséges, a nagy nyeremény ritka.",
         "Az eladatlan skinjeid a `/raktár`-ban várnak."
       ]
     },
