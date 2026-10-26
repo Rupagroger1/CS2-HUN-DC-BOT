@@ -15,6 +15,7 @@ Röviden:
 - [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a bot három legnagyobb friss újdonsága (Frissítések), a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
 - [CS2-csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs keresése a szerveren.
 - [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, a szerver szerkezetének védelme, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
+- [1v1 aréna](https://cs2hun.hu/1v1): a közösség saját CS2 1v1 aréna szervere (párbajok egy az egy ellen, több arénában egyszerre): élő állapot, csatlakozás és szabályok.
 - [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul – mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
 - [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
 - [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobákra vonatkozó szabályai.
@@ -26,11 +27,12 @@ Röviden:
 
 - Csapattárs keresése: a /csapattárs parancsban kötelezően módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány társat keresel, a rangodat, milyen rangú társat vársz és mikor játszanátok, valamint egy nem kötelező megjegyzést (például nyelv, mikrofon). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
 - 10 fős meccs (PUG): a /pug paranccsal lobbyt nyitsz, a többiek a „Csatlakozom” gombbal állnak be. 10 főnél a bot két kiegyensúlyozott csapatot rak össze (a Faceit-ELO vagy a rang alapján), a két kapitány felváltva tilt a pályákból, és mindkét csapat saját, privát hangszobát kap.
+- 1v1 aréna: a közösség saját CS2 1v1 szervere (https://cs2hun.hu/1v1), párbajok egy az egy ellen, több arénában egyszerre; aki nyer, feljebb lép, aki veszít, lejjebb. Az állapotát (online-e, pálya, létszám) és a csatlakozás módját a /1v1 parancs és egy magától frissülő Discord-kártya mutatja.
 - Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Versengő (klasszikus 5v5 rangokkal), Szárnysegéd (2v2), Faceit (külön platform szintekkel és ELO-val).
 - CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
 - Szintrendszer: az üzenetekért és a hangcsatornában töltött percekért XP jár; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.
 - Kredit, bolt és minijátékok, rendszeres nyereményjátékok.
-- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites, /meghívó-toplista (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás, /kredit-küldés, /kredit-rangsor (kredit és játékok); /csapattárs, /pug, /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help a https://cs2hun.hu/parancsok oldalra visz, ahol mindegyik részletes leírása (használat, példák, szabályok, árak) megtalálható. A legtöbb parancs a #bot-parancsok csatornában működik.
+- Saját Discord-bot, „CS2 HUN”: kizárólag a Counter-Strike 2 Hungary közösségnek készült. Parancsai magyarul: /rank, /toplista, /aktivitás, /invites, /meghívó-toplista (rang és szint); /kredit, /napi, /bolt, /blackjack, /nyerőgép, /rablás, /fej-vagy-írás, /láda-nyitás, /kredit-küldés, /kredit-rangsor (kredit és játékok); /csapattárs, /pug, /1v1, /stat, /ár, /raktár (CS2); /szerver-infó, /avatár, /help, /ping (szerver). A /help a https://cs2hun.hu/parancsok oldalra visz, ahol mindegyik részletes leírása (használat, példák, szabályok, árak) megtalálható. A legtöbb parancs a #bot-parancsok csatornában működik.
 - Védett szerver: többrétegű, automatikus védelem adathalász linkek, feltört fiókok, tömeges belépések és a szerver elleni támadások ellen, aktív adminisztrátorokkal, naplózott intézkedésekkel és átlátható adatkezeléssel (részletek: https://cs2hun.hu/biztonsag).
 
 ## Optional

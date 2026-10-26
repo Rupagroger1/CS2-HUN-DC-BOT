@@ -1,0 +1,155 @@
+/* Az 1v1 aréna oldal (/1v1): az élő állapotdoboz. Az állapotot az arena.js írja a doboz data-state attribútumába
+   (soon | online | offline | unknown); animáció nincs, csak színek. */
+
+.arena {
+  margin-top: clamp(32px, 4.5vw, 52px);
+  padding: clamp(22px, 3vw, 34px);
+}
+
+.arena [hidden] {
+  display: none !important;
+}
+
+.arena__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.doc .arena__title {
+  margin: 0;
+  font: 900 clamp(24px, 2.6vw, 32px)/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.arena__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+
+.arena__badge::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.arena[data-state="online"] .arena__badge {
+  color: var(--green);
+  border-color: rgba(61, 220, 132, 0.4);
+}
+
+.arena[data-state="offline"] .arena__badge {
+  color: var(--red);
+  border-color: rgba(255, 84, 104, 0.4);
+}
+
+.arena[data-state="unknown"] .arena__badge {
+  color: var(--mute);
+}
+
+.arena__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 22px 0 0;
+}
+
+.arena__fact {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.arena__fact--wide {
+  grid-column: span 2;
+}
+
+.arena__fact dt {
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.arena__fact dd {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  font: 900 clamp(22px, 2.4vw, 28px)/1.1 var(--display);
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.arena__fact code {
+  font: 600 clamp(17px, 1.8vw, 20px)/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--amber-2);
+}
+
+.doc .arena__note {
+  margin: 18px 0 0;
+  color: var(--mute);
+}
+
+.arena__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.doc .arena__updated {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+.doc .arena__updated:empty {
+  display: none;
+}
+
+/* A szövegben: parancsok és billentyűk */
+.doc code,
+.doc kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  font: 600 0.92em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text);
+}
+
+.arena__fact code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 560px) {
+  .arena__fact--wide {
+    grid-column: auto;
+  }
+
+  .arena__actions .btn {
+    width: 100%;
+    height: auto;
+    min-height: 56px;
+    padding: 12px 18px;
+    white-space: normal;
+    text-align: center;
+    font-size: 19px;
+  }
+}

@@ -41,6 +41,8 @@ const PAGES = {
   'heti-toplista': 'og-heti-toplista-2.jpg',
   szabalyzat: 'og-szabalyzat-2.jpg',
   gyik: 'og-gyik-2.jpg',
+  // Az 1v1 aréna oldala (public/1v1.html)
+  '1v1': 'og-1v1-1.jpg',
 };
 const only = process.argv.slice(2);
 const unknown = only.filter((id) => !PAGES[id]);

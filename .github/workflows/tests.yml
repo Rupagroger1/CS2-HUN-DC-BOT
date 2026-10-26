@@ -1,6 +1,6 @@
 name: Tesztek
 
-# A gazdasági parancsok próbái, a PUG-próba és az indítási próba (kamu Discord, memóriás adatbázis, virtuális óra) minden,
+# A gazdasági parancsok próbái, a PUG-próba, az 1v1 szerver próbája és az indítási próba (kamu Discord, memóriás adatbázis, virtuális óra) minden,
 # az audit ágba nyitott PR-on lefutnak: ha egy pénzt mozgató parancs vagy a /pug elromlik, vagy a bot nem indul el, a PR
 # piros lesz.
 # Titkot nem használ, a Cybrancee szerverhez és az éles adatbázishoz nem nyúl.
@@ -47,6 +47,9 @@ jobs:
 
       - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
         run: node scripts/website-test/weekly.js
+
+      - name: 1v1 szerver (kamu CS2 szerver a gépen, állapotkártya, /1v1, weboldal-adat)
+        run: node scripts/arena-test/arena.js
 
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.

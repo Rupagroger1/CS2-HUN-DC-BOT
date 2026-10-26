@@ -1,6 +1,13 @@
 {
   "commands": [
     {
+      "name": "1v1",
+      "hu": "1v1",
+      "description": "A közösségi 1v1 aréna szerver: állapot, játékosok és csatlakozás.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
       "name": "admin",
       "hu": "admin",
       "description": "Moderáció és szerverkezelés (csak az adminisztrátorok látják).",
@@ -1227,6 +1234,52 @@
       "description": "Napi kreditjutalom – minél több egymást követő napon jössz, annál nagyobb az összeg.",
       "staffOnly": false,
       "options": []
+    },
+    {
+      "name": "nyeremenyjatek",
+      "hu": "nyereményjáték",
+      "description": "Nyereményjáték indítása a nyereményjáték-szobában.",
+      "staffOnly": true,
+      "options": [
+        {
+          "name": "nyeremeny",
+          "hu": "nyeremény",
+          "type": "string",
+          "description": "Mit lehet nyerni?",
+          "required": true
+        },
+        {
+          "name": "idotartam",
+          "hu": "időtartam",
+          "type": "string",
+          "description": "Pl. 1n, 2n4ó, 30p, 1 hét – vagy válassz a listából.",
+          "required": true,
+          "autocomplete": true
+        },
+        {
+          "name": "nyertesek",
+          "hu": "nyertesek",
+          "type": "integer",
+          "description": "A nyertesek száma (1–10, alapból 1).",
+          "required": false,
+          "min": 1,
+          "max": 10
+        },
+        {
+          "name": "leiras",
+          "hu": "leírás",
+          "type": "string",
+          "description": "Rövid leírás vagy feltételek.",
+          "required": false
+        },
+        {
+          "name": "kep",
+          "hu": "kép",
+          "type": "attachment",
+          "description": "Kép a nyereményről.",
+          "required": false
+        }
+      ]
     },
     {
       "name": "ping",
