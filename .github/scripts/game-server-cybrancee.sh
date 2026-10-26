@@ -60,7 +60,12 @@ api() {
 
 uri() { jq -rn --arg p "$1" '$p|@uri'; }
 
-state() { api GET "${API}/resources" | jq -r '.attributes.current_state // "unknown"'; }
+# Újraindítás közben a panel egyszer nem JSON-t adott vissza (jq: parse error): az ilyen átmeneti válasz „unknown”.
+state() {
+  local body
+  body="$(api GET "${API}/resources" 2>/dev/null)" || { echo "unknown"; return 0; }
+  jq -r '.attributes.current_state // "unknown"' <<<"$body" 2>/dev/null || echo "unknown"
+}
 
 wait_state() {
   # wait_state <állapot> <másodperc>
