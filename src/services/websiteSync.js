@@ -181,6 +181,8 @@ class WebsiteSyncService {
       },
       topLevels: this.lastTopLevels,
       weekly: this.lastWeekly,
+      // A közösségi 1v1 szerver állapota (cs2hun.hu/1v1); null, amíg a szerver nincs beállítva.
+      arena: this.client.arenaServer?.toSnapshot?.() ?? null,
     };
   }
 

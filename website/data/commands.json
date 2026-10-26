@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-14",
+  "updated": "2026-10-26",
   "categories": [
     {
       "id": "rang",
@@ -857,9 +857,28 @@
         "Ha a csapatok hangszobái 15 percig üresek, vagy 4 óra eltelt, a meccs magától lezárul.",
         "A lobbyt a szervező vagy egy admin a Lezárás gombbal bármikor lezárhatja."
       ]
+    },
+    "1v1": {
+      "category": "cs2",
+      "summary": "A közösség saját 1v1 aréna szervere: megmutatja, hogy online-e, melyik pályán megy, kik játszanak, és hogyan csatlakozhatsz.",
+      "details": [
+        "A bot percenként lekérdezi a szervert, és egy privát kártyán mutatja az állapotát: online vagy offline, a pályát, a létszámot és a fent lévő játékosokat pontszám szerint.",
+        "A Csatlakozás gomb a weboldal 1v1 oldalára visz, ahonnan a Steam megnyitja a játékot, és egyből a szerverre lépsz. A konzolba írható `connect` parancsot is kiírja a kártya.",
+        "Ugyanez a kártya egy külön csatornában is látható, és magától frissül, így a parancs nélkül is látod, ki játszik éppen."
+      ],
+      "examples": [
+        {
+          "cmd": "/1v1",
+          "text": "Megmutatja az 1v1 szerver állapotát és a csatlakozás módját (csak te látod)."
+        }
+      ],
+      "notes": [
+        "Amíg a szerver nem indult el, a parancs ezt jelzi."
+      ]
     }
   },
   "hiddenCommands": [
-    "admin"
+    "admin",
+    "nyeremenyjatek"
   ]
 }

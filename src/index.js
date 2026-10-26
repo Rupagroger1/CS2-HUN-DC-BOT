@@ -68,6 +68,7 @@ const { AuditLogArchive, MessageSnapshots } = require('./services/auditArchive')
 const { BackupHealthMonitor } = require('./services/backupHealth');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
+const { ArenaServerService } = require('./services/arenaServer');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -648,6 +649,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     cardEditor.stop();
+    arenaServer.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -667,6 +669,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     cardEditor.stop();
+    arenaServer.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -1333,6 +1336,17 @@ const selfRoles = new SelfRolesService(client, {
   channelId: process.env.SELF_ROLES_CHANNEL_ID || undefined,
 });
 client.selfRoles = selfRoles;
+// A közösségi 1v1 aréna szerver figyelése: állapotkártya, /1v1 parancs és a weboldal 1v1 oldala (docs/1v1-szerver.md).
+const arenaServer = new ArenaServerService(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  address: process.env.ARENA_SERVER_ADDRESS,
+  statusChannelId: process.env.ARENA_STATUS_CHANNEL_ID,
+  intervalMs: process.env.ARENA_POLL_INTERVAL_MS,
+  title: process.env.ARENA_SERVER_TITLE,
+  pageUrl: process.env.ARENA_PAGE_URL,
+  connectUrl: process.env.ARENA_CONNECT_URL,
+});
+client.arenaServer = arenaServer;
 // A weboldal (cs2hun.pages.dev) élő számai és toplistája: néhány percenként feltöltött pillanatkép.
 const websiteSync = new WebsiteSyncService(client, {
   guildId: process.env.GUILD_ID ?? null,
@@ -1851,6 +1865,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
+  runStartupBackground('1v1 szerver', () => arenaServer.init());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }

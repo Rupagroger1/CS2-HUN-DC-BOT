@@ -1,0 +1,334 @@
+// A közösségi 1v1 szerver (aréna) próbája kamu adatokkal: egy kamu CS2 játékszerver a gépen (UDP, 127.0.0.1), a valódi
+// A2S-lekérdezés (src/services/a2sQuery.js), a valódi állapotfigyelő és kártya (src/services/arenaServer.js), az /1v1 parancs
+// és a weboldalnak küldött adat – memóriás adatbázissal, kamu Discorddal és virtuális órával. A data/ mappába nem ír.
+//
+//   node scripts/arena-test/arena.js
+const dgram = require('node:dgram');
+const { Collection, MessageFlags } = require('discord.js');
+const { boot, createRunner, src } = require('../economy-test/harness.js');
+
+// --- Kamu CS2 szerver (A2S) ---
+
+const HEADER = Buffer.from([0xff, 0xff, 0xff, 0xff]);
+const cstring = (text) => Buffer.concat([Buffer.from(String(text), 'utf8'), Buffer.from([0])]);
+const u8 = (value) => Buffer.from([value & 0xff]);
+const u16 = (value) => { const b = Buffer.alloc(2); b.writeUInt16LE(value); return b; };
+const i32 = (value) => { const b = Buffer.alloc(4); b.writeInt32LE(value); return b; };
+const f32 = (value) => { const b = Buffer.alloc(4); b.writeFloatLE(value); return b; };
+
+function infoPayload(info) {
+  return Buffer.concat([
+    HEADER, u8(0x49), u8(17),
+    cstring(info.name), cstring(info.map), cstring('cs2'), cstring('Counter-Strike 2'),
+    u16(730), u8(info.players), u8(info.maxPlayers), u8(info.bots),
+    u8('d'.charCodeAt(0)), u8('l'.charCodeAt(0)), u8(info.password ? 1 : 0), u8(1),
+    cstring('1.41.2.3'),
+    // EDF: port (0x80) + kulcsszavak (0x20)
+    u8(0x80 | 0x20), u16(info.port), cstring('arena,1v1,hun'),
+  ]);
+}
+
+function playersPayload(players) {
+  return Buffer.concat([
+    HEADER, u8(0x44), u8(players.length),
+    ...players.flatMap((player) => [u8(0), cstring(player.name), i32(player.score), f32(player.seconds)]),
+  ]);
+}
+
+class FakeCs2Server {
+  constructor() {
+    this.socket = dgram.createSocket('udp4');
+    this.challenge = Buffer.from([0x12, 0x34, 0x56, 0x78]);
+    this.info = { name: 'CS2 HUN | 1v1 Aréna', map: 'aim_redline_fp', players: 3, maxPlayers: 20, bots: 1, password: false, port: 27015 };
+    this.players = [
+      { name: 'Kovács Bence', score: 12, seconds: 1500.5 },
+      { name: 'BOT Ringo', score: 0, seconds: 30 },
+      { name: '', score: 0, seconds: 2 },
+    ];
+    this.mode = 'normal'; // normal | silent | garbage
+    this.splitPlayers = false;
+    this.requests = [];
+  }
+
+  start() {
+    return new Promise((resolve) => {
+      this.socket.on('message', (message, remote) => this.handle(message, remote));
+      this.socket.bind(0, '127.0.0.1', () => resolve(this.socket.address().port));
+    });
+  }
+
+  send(buffer, remote) { this.socket.send(buffer, remote.port, remote.address); }
+
+  handle(message, remote) {
+    const type = message.readUInt8(4);
+    this.requests.push(type);
+    if (this.mode === 'silent') return;
+    if (this.mode === 'garbage') { this.send(Buffer.from('nem A2S válasz'), remote); return; }
+    const challengeResponse = Buffer.concat([HEADER, u8(0x41), this.challenge]);
+    if (type === 0x54) {
+      const given = message.subarray(5 + 'Source Engine Query\0'.length);
+      if (!given.equals(this.challenge)) { this.send(challengeResponse, remote); return; }
+      this.send(infoPayload(this.info), remote);
+      return;
+    }
+    if (type === 0x55) {
+      if (!message.subarray(5, 9).equals(this.challenge)) { this.send(challengeResponse, remote); return; }
+      const whole = playersPayload(this.players);
+      if (!this.splitPlayers) { this.send(whole, remote); return; }
+      // Két csomagban, fordított sorrendben (a valódi hálózaton is felcserélődhetnek).
+      const half = Math.ceil(whole.length / 2);
+      const parts = [whole.subarray(0, half), whole.subarray(half)];
+      const packet = (index) => Buffer.concat([Buffer.from([0xfe, 0xff, 0xff, 0xff]), i32(77), u8(2), u8(index), u16(1248), parts[index]]);
+      this.send(packet(1), remote);
+      this.send(packet(0), remote);
+    }
+  }
+
+  close() { this.socket.close(); }
+}
+
+// Valódi hálózati várakozás a virtuális óra mellett: a UDP-csomagok a valódi eseménysoron jönnek.
+const tickReal = () => new Promise((resolve) => { setImmediate(resolve); });
+async function settle(promise) {
+  let done = false;
+  let value;
+  let error;
+  promise.then((result) => { done = true; value = result; }, (failure) => { done = true; error = failure; });
+  for (let i = 0; i < 20000 && !done; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await tickReal();
+  }
+  if (!done) throw new Error('a lekérdezés nem fejeződött be');
+  if (error) throw error;
+  return value;
+}
+
+(async () => {
+  const env = await boot({ seed: 7 });
+  const { world } = env;
+  const { check, section, finish } = createRunner(env);
+  const a2s = require(src('services/a2sQuery.js'));
+  const { ArenaServerService } = require(src('services/arenaServer.js'));
+  const command = env.load('1v1');
+  const database = require(src('database.js'));
+  world.client.guilds = { cache: new Collection([[world.guild.id, world.guild]]) };
+  const statusChannel = world.addChannel('1v1-szerver');
+  const warnings = () => env.consoleLines.filter((line) => line.level === 'warn').map((line) => line.text);
+
+  const server = new FakeCs2Server();
+  const port = await server.start();
+  const address = { host: '127.0.0.1', port };
+
+  await section('A1 a szerver címének értelmezése', async () => {
+    const parse = a2s.parseServerAddress;
+    check('IP és port', JSON.stringify(parse('1.2.3.4:27016')) === JSON.stringify({ host: '1.2.3.4', port: 27016 }));
+    check('port nélkül az alap 27015', parse('1.2.3.4')?.port === 27015);
+    check('domainnév', parse('arena.cs2hun.hu:27015')?.host === 'arena.cs2hun.hu');
+    check('IPv6 szögletes zárójellel', parse('[2001:db8::1]:27020')?.host === '2001:db8::1' && parse('[2001:db8::1]:27020')?.port === 27020);
+    check('hibás port elutasítva', parse('1.2.3.4:99999') === null && parse('1.2.3.4:abc') === null);
+    check('üres és szemét elutasítva', parse('') === null && parse('   ') === null && parse('http://valami') === null && parse('a b:1') === null);
+    check('a konzolba írható alak', a2s.formatServerAddress({ host: '2001:db8::1', port: 27020 }) === '[2001:db8::1]:27020'
+      && a2s.formatServerAddress({ host: '1.2.3.4', port: 27015 }) === '1.2.3.4:27015');
+  });
+
+  await section('A2 A2S-lekérdezés a kamu CS2 szervertől (challenge-dzsel)', async () => {
+    const info = await settle(a2s.queryInfo(address));
+    check('név, pálya, létszám', info.name === 'CS2 HUN | 1v1 Aréna' && info.map === 'aim_redline_fp' && info.players === 3 && info.maxPlayers === 20 && info.bots === 1, JSON.stringify(info));
+    check('jelszó, port és kulcsszavak', info.passwordProtected === false && info.port === 27015 && info.keywords === 'arena,1v1,hun', JSON.stringify(info));
+    check('a challenge után kétszer kérdezett', server.requests.filter((type) => type === 0x54).length === 2, JSON.stringify(server.requests));
+    const players = await settle(a2s.queryPlayers(address));
+    check('három játékos jött vissza', players.length === 3, JSON.stringify(players));
+    check('név, pont és idő', players[0].name === 'Kovács Bence' && players[0].score === 12 && players[0].durationSeconds === 1500, JSON.stringify(players[0]));
+    server.splitPlayers = true;
+    const split = await settle(a2s.queryPlayers(address));
+    server.splitPlayers = false;
+    check('két csomagos (felcserélt sorrendű) válasz összerakva', JSON.stringify(split) === JSON.stringify(players), JSON.stringify(split));
+  });
+
+  await section('A3 hibák: nem válaszol, szemét válasz', async () => {
+    server.mode = 'silent';
+    const pending = a2s.queryInfo(address, { timeoutMs: 3000 }).then(() => null, (error) => error);
+    await env.advance(3001);
+    const timeoutError = await settle(pending);
+    check('időtúllépés A2SError-ral', timeoutError?.name === 'A2SError' && timeoutError.code === 'timeout', String(timeoutError));
+    server.mode = 'garbage';
+    const garbage = await settle(a2s.queryInfo(address).then(() => null, (error) => error));
+    check('szemét válasz: hibás formátum', garbage?.code === 'malformed', String(garbage));
+    server.mode = 'normal';
+  });
+
+  // Az állapotfigyelő a valódi A2S-lekérdezéssel, a kamu szerverrel.
+  const realQueries = { info: 0, players: 0, failNext: 0 };
+  const queryInfo = async (target, options) => {
+    realQueries.info += 1;
+    if (realQueries.failNext > 0) {
+      realQueries.failNext -= 1;
+      throw new a2s.A2SError('timeout', 'A szerver nem válaszolt időben.');
+    }
+    return settle(a2s.queryInfo(target, options));
+  };
+  const queryPlayers = async (target, options) => {
+    realQueries.players += 1;
+    return settle(a2s.queryPlayers(target, options));
+  };
+
+  await section('A4 beállítás nélkül: nincs lekérdezés, az /1v1 a „hamarosan” kártyát adja', async () => {
+    const idle = new ArenaServerService(world.client, { guildId: world.guild.id, address: '', statusChannelId: statusChannel.id, queryInfo, queryPlayers });
+    world.client.arenaServer = idle;
+    idle.init();
+    check('nem indít időzítőt', !idle.timer && !idle.firstRunTimer);
+    check('nincs weboldal-adat', idle.toSnapshot() === null);
+    const user = await env.user('Kiváncsi');
+    const interaction = world.command(command, user);
+    await interaction.done;
+    const reply = interaction.replyMessage;
+    check('privát válasz', interaction.ephemeral === true);
+    check('a hamarosan-szöveg', /hamarosan indul/.test(reply?.text() ?? ''), reply?.text());
+    check('nincs csatlakozás gomb', (reply?.buttons() ?? []).length === 0);
+    check('a lekérdezés nem futott', realQueries.info === 0);
+    const invalid = new ArenaServerService(world.client, { guildId: world.guild.id, address: 'nem egy cím!', queryInfo, queryPlayers });
+    invalid.init();
+    check('érvénytelen cím: kikapcsolva marad', !invalid.configured && !invalid.timer && !invalid.firstRunTimer);
+  });
+
+  const arena = new ArenaServerService(world.client, {
+    guildId: world.guild.id,
+    address: `127.0.0.1:${port}`,
+    statusChannelId: statusChannel.id,
+    intervalMs: 60_000,
+    queryInfo,
+    queryPlayers,
+  });
+  world.client.arenaServer = arena;
+  const card = () => [...statusChannel.messages.cache.values()].filter((message) => !message.deleted);
+
+  await section('A5 az állapotkártya kikerül és frissül', async () => {
+    arena.init();
+    check('az első lekérdezés 15 mp-cel az indulás után', Boolean(arena.firstRunTimer));
+    await env.advance(15_000);
+    await env.until(async () => { await tickReal(); return card().length === 1 && !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const [message] = card();
+    const text = message?.text() ?? '';
+    check('egy kártya a csatornában', card().length === 1);
+    check('online, pálya, létszám (bot nélkül)', /Online/.test(text) && /aim_redline_fp/.test(text) && /Játékosok:\*\* 2 \/ 20 \(\+1 bot\)/.test(text), text);
+    check('a játékosok pont szerint, a még csatlakozó (üres nevű) nélkül', /1\.` Kovács Bence · \*\*12\*\* pont · 25 perce/.test(text) && !/` {2}· /.test(text), text);
+    check('a konzolparancs a címmel', text.includes(`connect 127.0.0.1:${port}`), text);
+    const buttons = message?.buttons() ?? [];
+    check('két link gomb (csatlakozás, részletek)', buttons.length === 2 && buttons[0].url === 'https://cs2hun.hu/1v1#csatlakozas' && buttons[1].url === 'https://cs2hun.hu/1v1', JSON.stringify(buttons));
+    const state = await database.getJsonState(`arena_status_card:${world.guild.id}`);
+    check('a kártya azonosítója elmentve', state?.messageId === message?.id && state.channelId === statusChannel.id, JSON.stringify(state));
+
+    const editsBefore = message.history.length;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return realQueries.info >= 2 && !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('változás nélkül nem szerkeszt', message.history.length === editsBefore, String(message.history.length));
+
+    server.players[0].score = 15;
+    server.players.push({ name: '**Admin** @everyone `x`', score: 20, seconds: 61 });
+    server.info.players = 4;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return message.history.length > editsBefore && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const updated = message.text();
+    check('változáskor ugyanaz az üzenet frissül', card().length === 1 && message.history.length === editsBefore + 1, String(message.history.length));
+    check('az új sorrend és pontszám', /1\.` \\\*\\\*Admin\\\*\\\* @everyone 'x' · \*\*20\*\* pont/.test(updated) && /2\.` Kovács Bence · \*\*15\*\* pont/.test(updated), updated);
+  });
+
+  await section('A6 egy elveszett válasz még nem offline, kettő már igen', async () => {
+    const [message] = card();
+    realQueries.failNext = 1;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('egy hiba után még online', arena.getStatus().state === 'online' && /Online/.test(message.text()));
+    realQueries.failNext = 2;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return /Offline/.test(message.text()) && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('két egymás utáni hiba után offline', arena.getStatus().state === 'offline' && /Offline/.test(message.text()), message.text());
+    check('az utoljára elérhető ideje', /Utoljára elérhető: <t:\d+:R>/.test(message.text()));
+    check('egy figyelmeztetés a konzolon', warnings().filter((line) => line.includes('nem válaszol')).length === 1, JSON.stringify(warnings()));
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return /Online/.test(message.text()) && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('helyreálláskor újra online', arena.getStatus().state === 'online' && /Online/.test(message.text()));
+  });
+
+  await section('A7 törölt kártya helyett új, Discord-hiba után helyreáll', async () => {
+    const [old] = card();
+    old.markDeleted();
+    server.players[0].score = 16;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return card().length === 1 && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const [fresh] = card();
+    check('új kártya került ki', Boolean(fresh) && fresh.id !== old.id);
+    const state = await database.getJsonState(`arena_status_card:${world.guild.id}`);
+    check('az új azonosító elmentve', state?.messageId === fresh?.id);
+
+    world.failApi('edit', { times: 1 });
+    server.players[0].score = 17;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('a hiba egy figyelmeztetés', warnings().filter((line) => line.includes('állapotkártya nem frissíthető')).length === 1, JSON.stringify(warnings()));
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return /\*\*17\*\* pont/.test(fresh.text()) && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('a következő körben frissül', /\*\*17\*\* pont/.test(fresh.text()) && card().length === 1);
+  });
+
+  await section('A8 /1v1 parancs: friss állapot privátban', async () => {
+    const user = await env.user('Parbajozo');
+    // A legutóbbi percenkénti lekérdezés óta 20 mp telt el (a következőig még 40 mp van hátra).
+    await env.advance(20_000);
+    const before = realQueries.info;
+    const first = world.command(command, user);
+    await settle(first.done);
+    check('halasztott privát válasz', first.calls[0] === 'deferReply' && first.ephemeral === true, JSON.stringify(first.calls));
+    const text = first.replyMessage?.text() ?? '';
+    check('a kártya tartalma', /Online/.test(text) && text.includes(`connect 127.0.0.1:${port}`), text);
+    check('15 mp-nél régebbi állapotnál újra lekérdez', realQueries.info === before + 1, `${before} → ${realQueries.info}`);
+    const second = world.command(command, user);
+    await settle(second.done);
+    check('frissnél nem kérdez újra', realQueries.info === before + 1);
+    check('a második válasz is a kártya', second.calls.includes('editReply') && /Online/.test(second.replyMessage?.text() ?? ''));
+  });
+
+  await section('A8b játékosnevek: link és meghívó nem kerül a kártyára', async () => {
+    const { _internal } = require(src('services/arenaServer.js'));
+    const masked = 'Játékos (link a névben)';
+    check('discord.gg meghívó', _internal.cleanName('Gyere discord.gg/abc') === masked);
+    check('https link', _internal.cleanName('https://csalo.example') === masked);
+    check('szóközzel trükközve', _internal.cleanName('discord . gg/abc') === masked);
+    check('sima név marad', _internal.cleanName('Kovács Bence') === 'Kovács Bence');
+    const formatted = _internal.cleanName('**x**\u200b\u202e');
+    check('formázás kiemelve, láthatatlan karakter eltávolítva', formatted === '\\*\\*x\\*\\*', formatted);
+    check('üres név (még csatlakozik) kimarad', _internal.cleanName(' \u200b ') === '');
+  });
+
+  await section('A9 a weboldalnak: létszám és pálya, játékosnevek nélkül', async () => {
+    const snapshot = arena.toSnapshot();
+    check('cím, állapot, pálya, létszám', snapshot?.address === `127.0.0.1:${port}` && snapshot.state === 'online' && snapshot.map === 'aim_redline_fp' && snapshot.players === 3 && snapshot.maxPlayers === 20, JSON.stringify(snapshot));
+    check('játékosnév nincs benne', !JSON.stringify(snapshot).includes('Kovács'));
+    const { WebsiteSyncService } = require(src('services/websiteSync.js'));
+    const pushes = [];
+    global.fetch = async (url, init) => {
+      pushes.push(JSON.parse(init.body));
+      return { ok: true, status: 200, text: async () => '' };
+    };
+    const guild = world.guild;
+    guild.memberCount = 10;
+    guild.vanityURLCode = null;
+    guild.afkChannelId = null;
+    guild.voiceStates = { cache: new Map() };
+    guild.members.fetch = async () => guild.members.cache;
+    world.client.guilds.fetch = async () => ({ approximatePresenceCount: 5 });
+    const sync = new WebsiteSyncService(world.client, { guildId: guild.id, url: 'https://cs2hun.test/api/push', token: 'kamu-token' });
+    await sync.runOnce();
+    check('a feltöltésben ott az 1v1 szerver', pushes.at(-1)?.arena?.state === 'online' && pushes.at(-1).arena.players === 3, JSON.stringify(pushes.at(-1)?.arena));
+    world.client.arenaServer = null;
+    await sync.runOnce();
+    check('1v1 szerver nélkül null', pushes.at(-1)?.arena === null);
+    world.client.arenaServer = arena;
+  });
+
+  arena.stop();
+  server.close();
+  finish();
+})();

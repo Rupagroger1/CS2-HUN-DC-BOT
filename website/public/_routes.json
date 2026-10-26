@@ -17,6 +17,7 @@
     "/heti-toplista",
     "/szabalyzat",
     "/gyik",
+    "/1v1",
     "/api/*"
   ],
   "exclude": []
