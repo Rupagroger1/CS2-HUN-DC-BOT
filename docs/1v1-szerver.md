@@ -49,6 +49,19 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 
 ### Pluginok telepítése
 
+**Automatikusan (ajánlott):** GitHub → Actions → **Game server (Cybrancee)** → Run workflow (az `audit` ágon):
+- `install-plugins`: letölti a Metamod:Source 2.0 és a CounterStrikeSharp (`with-runtime`) legfrissebb **Linuxos**
+  kiadását, feltölti a játékszerver `game/csgo` mappájába, kicsomagolja, beírja a `gameinfo.gi` sort, újraindítja a
+  szervert, és megvárja, hogy a CounterStrikeSharp friss naplót írjon (ha nem ír, a futás piros). Többször is futtatható.
+- `patch-gameinfo`: ha egy CS2-frissítés felülírta a `gameinfo.gi`-t (a pluginok eltűntek), csak a sort írja vissza.
+- `status`: csak lekérdezés (mi van fent, és a CounterStrikeSharp legutóbbi naplósorai).
+
+A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
+így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.
+Próba kamu panellel: `node scripts/game-server-test/run.js`.
+
+**Kézzel** (ha a munkafolyamat valamiért nem használható):
+
 1. **Metamod:Source** – ha a panelen van telepítő, azzal. Kézzel: a csomag `addons` mappáját a szerver `game/csgo/` mappájába
    másolod, és a `game/csgo/gameinfo.gi` fájlban a `Game_LowViolence csgo_lv` sor **alá** beírod: `Game csgo/addons/metamod`.
    Ellenőrzés: a szerver konzoljában a `meta list` parancs válaszol. (A CS2 frissítései a `gameinfo.gi`-t felülírhatják: ha a
