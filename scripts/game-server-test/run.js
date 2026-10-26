@@ -58,12 +58,12 @@ function check(name, condition, detail = '') {
 
 // --- Kamu panel ---
 
-function createPanel({ uploadFails = false } = {}) {
+function createPanel({ uploadFails = false, flakyResources = false } = {}) {
   const files = new Map([['/game/csgo/gameinfo.gi', { content: GAMEINFO, modified: Date.now() - 3600_000 }]]);
   const dirs = new Set(['/', '/game', '/game/csgo']);
   const panel = {
     files, dirs, state: 'running', calls: [], uploads: [], pulls: [], power: [], authFailures: 0,
-    port: 0, databases: [], dbCreates: 0, variables: {},
+    port: 0, databases: [], dbCreates: 0, variables: {}, flakyAfterPower: false,
   };
   const addDir = (dir) => {
     let current = '';
@@ -189,10 +189,19 @@ function createPanel({ uploadFails = false } = {}) {
     const payload = () => JSON.parse(body.toString('utf8') || '{}');
     switch (`${req.method} ${route}`) {
       case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID } }); return;
-      case 'GET /resources': json(res, 200, { attributes: { current_state: panel.state } }); return;
+      case 'GET /resources':
+        // Az igazi panel újraindítás közben egyszer nem JSON-t adott (jq: parse error), ezt utánozzuk.
+        if (flakyResources && panel.flakyAfterPower) {
+          panel.flakyAfterPower = false;
+          res.writeHead(200, { 'content-type': 'text/plain' });
+          res.end('no healthy upstream');
+          return;
+        }
+        json(res, 200, { attributes: { current_state: panel.state } }); return;
       case 'POST /power': {
         const { signal } = payload();
         panel.power.push(signal);
+        panel.flakyAfterPower = true;
         if (signal === 'stop') panel.state = 'offline';
         if (signal === 'restart' || signal === 'start') {
           panel.state = 'starting';
@@ -387,6 +396,14 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     panel.databases[0].password = 'mas-jelszo';
     const broken = await runScript(panel, { action: 'install-arena' });
     check('aréna: adatbázis-hibánál piros, a hibasorral', broken.code !== 0 && /A K4-Arenas hibát jelzett/.test(broken.out) && /Unable to connect/.test(broken.out), broken.out.slice(-800));
+    panel.server.close();
+  }
+
+  {
+    const panel = await createPanel({ flakyResources: true });
+    await runScript(panel, { action: 'install-plugins' });
+    const { code, out } = await runScript(panel, { action: 'install-arena' });
+    check('ha a panel újraindítás közben nem JSON-t ad: kivárja, nem áll le', code === 0 && /A K4-Arenas betöltődött/.test(out) && !/parse error/.test(out), out.slice(-800));
     panel.server.close();
   }
 
