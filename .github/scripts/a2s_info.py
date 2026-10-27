@@ -38,7 +38,9 @@ def query(host, port, timeout):
     _game, pos = read_string(data, pos)
     pos += 2  # alkalmazás-azonosító
     players, max_players, bots = data[pos], data[pos + 1], data[pos + 2]
-    clean = lambda text: " ".join(text.split())  # tabulátor/sortörés ne kerüljön a kimenetbe
+    # Tabulátor/sortörés ne kerüljön a kimenetbe, és üres mező se legyen: a bash „read” az egymás utáni tabulátorokat
+    # egynek veszi, és elcsúsznak a mezők (pályaváltás közben a pálya neve egy pillanatig üres).
+    clean = lambda text: " ".join(text.split()) or "?"
     return f"{clean(map_name)}\t{players}\t{max_players}\t{bots}\t{clean(name)}"
 
 

@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""A Cybrancee (Pterodactyl) játékszerver konzoljának lekérése és a hibák szétválogatása a game-server-cybrancee.sh-hoz.
+
+Használat: panel_console.py [report | csslog]
+  (paraméter nélkül) a konzol sorai, ahogy a panel „View All” fülén látszanak (színkódok és titkok nélkül)
+  report             összesítés: hány hiba-jellegű sor van, ebből melyik ismert és ártalmatlan, és melyik figyelendő
+  csslog             a standard bemeneten kapott CounterStrikeSharp-napló hibái ([EROR], [FATL]) csoportosítva, az ok
+                     (a kivétel) sorával; NEW_HOURS (alapból 3): ennyi órán belüli hibák külön is számolva
+
+Környezeti változók: PANEL_URL, PANEL_API_KEY, SERVER_ID; REDACT (soronként egy elrejtendő érték, pl. az RCON-jelszó);
+CONSOLE_WAIT (legfeljebb ennyi másodpercig gyűjt, alapból 8). A panel a konzolnak csak az utolsó ~150 sorát őrzi.
+
+A konzol a panel websocketjén érhető el (ugyanúgy, ahogy a böngésző kapja): a panel API-ja ad egy rövid életű tokent és a
+websocket címét, a „send logs” kérésre a szerver elküldi az előzményeket. Csak a Python alapkönyvtárát használja.
+Hiba esetén a standard hibakimenetre ír, a kilépési kód 1.
+"""
+import base64
+import calendar
+import json
+import os
+import re
+import socket
+import ssl
+import struct
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r")
+# Az indítási sorban a titkok (a Pterodactyl kiírja a teljes parancsot) és a napló-fogadó kulcsa.
+SECRET_ARGS = re.compile(r'((?:^|\s)\+?(?:rcon_password|sv_password|sv_setsteamaccount)\s+)("[^"]*"|\S+)')
+LOG_KEY = re.compile(r"(/cs2-log/)[^\s\"']+")
+
+# Hiba-jellegű sor: hibát, sikertelenséget, kivételt jelző szó, plusz a pluginok [EROR]/[FATL] sorai. Az „error” előtt nem
+# állhat betű: a panel „Error” füle a „terrorist” szót is hibának számolja (pl. a server_cvar „cash_team_terrorist_…”
+# sorait), ezért mutat ott sokszor 99+ hibát.
+ERRORISH = re.compile(r"(?<![a-z])error|fail|exception|fatal|\[EROR\]|\[FATL\]|crash|couldn't|unable to|segmentation", re.I)
+
+# Ismert, ártalmatlan sorok: a dedikált CS2 szerver nem rajzol és nincs felhasználója, ezek a kliens részei.
+KNOWN = [
+    (re.compile(r"texturebase\.cpp.*Falling back to error texture", re.I),
+     "textúra/lightmap nem tölthető be – a szerver nem rajzol, ártalmatlan"),
+    (re.compile(r"librenderdoc\.so|^with error:\s*$", re.I),
+     "librenderdoc.so hiányzik – grafikus hibakereső, szerveren nem kell"),
+    (re.compile(r"Error writing user config file 'cfg/cs2_user_", re.I),
+     "játékos-beállítófájl (cs2_user_*.vcfg) nem írható – a szervernek nincs felhasználója"),
+    (re.compile(r'Failed loading resource "[^"]*\.vvis_c" \(ERROR_FILEOPEN', re.I),
+     "pálya láthatósági adata (.vvis_c) hiányzik – a játékot nem érinti"),
+    (re.compile(r"Unknown command '(mp_weapons_glow_on_ground|sv_gameinstructor_enable)'", re.I),
+     "a CS2 alap játékmód-beállításának elavult parancsa – ártalmatlan"),
+    (re.compile(r"exec: couldn't exec '\{\*\}cfg/gamemode_\w+_server\.cfg'", re.I),
+     "nincs külön gamemode_*_server.cfg – nem is kell"),
+]
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def websocket_credentials(panel, key, server):
+    url = f"{panel}/api/client/servers/{server}/websocket"
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {key}",
+        "Accept": "Application/vnd.pterodactyl.v1+json",
+    })
+    with urllib.request.urlopen(request, timeout=30) as response:
+        data = json.load(response)["data"]
+    return data["token"], data["socket"]
+
+
+class WebSocket:
+    """Egyszerű websocket-kliens (RFC 6455): szöveges üzenetek küldése és fogadása."""
+
+    def __init__(self, url, origin, timeout):
+        parts = urllib.parse.urlparse(url)
+        port = parts.port or (443 if parts.scheme == "wss" else 80)
+        sock = socket.create_connection((parts.hostname, port), timeout=timeout)
+        if parts.scheme == "wss":
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=parts.hostname)
+        self.sock = sock
+        key = base64.b64encode(os.urandom(16)).decode()
+        path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        sock.sendall((
+            f"GET {path} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: {origin}\r\n\r\n"
+        ).encode())
+        self.buffer = b""
+        while b"\r\n\r\n" not in self.buffer:
+            chunk = sock.recv(4096)
+            if not chunk:
+                raise ConnectionError("a websocket kapcsolat bontva a kézfogás alatt")
+            self.buffer += chunk
+        head, self.buffer = self.buffer.split(b"\r\n\r\n", 1)
+        status = head.split(b"\r\n", 1)[0].decode("latin-1")
+        if " 101 " not in f"{status} ":
+            raise ConnectionError(f"a websocket nem nyílt meg: {status}")
+
+    def _read(self, count):
+        while len(self.buffer) < count:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise ConnectionError("a websocket kapcsolat bontva")
+            self.buffer += chunk
+        data, self.buffer = self.buffer[:count], self.buffer[count:]
+        return data
+
+    def _send_frame(self, opcode, payload):
+        mask = os.urandom(4)
+        header = bytes([0x80 | opcode])
+        if len(payload) < 126:
+            header += bytes([0x80 | len(payload)])
+        elif len(payload) < 65536:
+            header += bytes([0x80 | 126]) + struct.pack(">H", len(payload))
+        else:
+            header += bytes([0x80 | 127]) + struct.pack(">Q", len(payload))
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        self.sock.sendall(header + mask + masked)
+
+    def send(self, obj):
+        self._send_frame(0x1, json.dumps(obj).encode())
+
+    def receive(self):
+        """A következő szöveges üzenet (a ping-re pong megy, a darabolt üzenetet összerakja); bontáskor None."""
+        message = b""
+        while True:
+            first, second = self._read(2)
+            opcode, length = first & 0x0F, second & 0x7F
+            if length == 126:
+                length = struct.unpack(">H", self._read(2))[0]
+            elif length == 127:
+                length = struct.unpack(">Q", self._read(8))[0]
+            mask = self._read(4) if second & 0x80 else None
+            payload = self._read(length)
+            if mask:
+                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            if opcode == 0x8:
+                return None
+            if opcode == 0x9:
+                self._send_frame(0xA, payload)
+                continue
+            if opcode in (0x1, 0x2, 0x0):
+                message += payload
+                if first & 0x80:
+                    return message.decode("utf-8", "replace")
+
+    def close(self):
+        try:
+            self._send_frame(0x8, b"")
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def fetch_console(panel, key, server, wait):
+    token, url = websocket_credentials(panel, key, server)
+    ws = WebSocket(url, panel, timeout=10)
+    lines = []
+    try:
+        ws.send({"event": "auth", "args": [token]})
+        deadline = time.monotonic() + wait
+        asked = False
+        last_line = None
+        while time.monotonic() < deadline:
+            # A „send logs” után az előzmények egyben jönnek: ha 2 mp-ig nincs új sor, kész.
+            if last_line is not None and time.monotonic() - last_line > 2:
+                break
+            ws.sock.settimeout(max(0.2, min(2.0, deadline - time.monotonic())))
+            try:
+                raw = ws.receive()
+            except socket.timeout:
+                continue
+            if raw is None:
+                break
+            event = json.loads(raw)
+            name, args = event.get("event"), event.get("args") or []
+            if name == "auth success" and not asked:
+                ws.send({"event": "send logs", "args": [None]})
+                asked = True
+                last_line = time.monotonic()
+            elif name in ("jwt error", "token expired"):
+                raise ConnectionError(f"a panel elutasította a websocket tokent ({name})")
+            elif name == "console output" and args:
+                lines.extend(str(args[0]).split("\n"))
+                last_line = time.monotonic()
+        if not asked:
+            raise ConnectionError("a panel nem igazolta vissza a websocket tokent (auth success)")
+    finally:
+        ws.close()
+    return lines
+
+
+def clean(lines, secrets):
+    result = []
+    for line in lines:
+        line = ANSI.sub("", line).rstrip()
+        for secret in secrets:
+            line = line.replace(secret, "••••")
+        line = SECRET_ARGS.sub(r"\1••••", line)
+        line = LOG_KEY.sub(r"\1••••", line)
+        if line.strip():
+            result.append(line)
+    return result
+
+
+def report(lines):
+    errorish = [line for line in lines if ERRORISH.search(line)]
+    known = {}
+    unknown = []
+    for line in errorish:
+        for pattern, label in KNOWN:
+            if pattern.search(line):
+                known[label] = known.get(label, 0) + 1
+                break
+        else:
+            unknown.append(line)
+    print(f"Konzol: {len(lines)} sor (a panel az utolsó ~150-et őrzi), ebből hiba-jellegű: {len(errorish)}"
+          f" – ismert, ártalmatlan: {len(errorish) - len(unknown)}, figyelendő: {len(unknown)}")
+    if known:
+        print("Ismert, ártalmatlan (a dedikált szervernek nincs grafikája és játékosfiókja):")
+        for label, count in sorted(known.items(), key=lambda item: -item[1]):
+            print(f"  - {count}× {label}")
+    if unknown:
+        print("Figyelendő sorok:")
+        for line in unknown:
+            print(f"  | {line}")
+    return len(unknown)
+
+
+CSS_ENTRY = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+ [+-]\d{2}:\d{2} \[(\w{4})\] (.*)$")
+
+
+def css_errors(text, new_hours, now=None):
+    """A napló [EROR]/[FATL] bejegyzései üzenet szerint csoportosítva: (darab, utolsó időpont, üzenet, ok, új darab)."""
+    now = now or time.time()
+    groups = {}
+    current = None
+    for line in text.splitlines():
+        entry = CSS_ENTRY.match(line)
+        if entry:
+            day, clock, level, message = entry.groups()
+            current = None
+            if level not in ("EROR", "FATL"):
+                continue
+            stamp = calendar.timegm(time.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M:%S"))
+            # A számok (azonosítók, IP-címek, idők) ne bontsák szét az egyforma hibákat.
+            key = f"[{level}] {re.sub(r'[0-9]+', '#', message)}"
+            group = groups.setdefault(key, {"count": 0, "new": 0, "last": "", "stamp": 0, "message": "", "cause": "", "lines": 0})
+            group["count"] += 1
+            group["last"] = clock
+            group["stamp"] = stamp
+            group["message"] = f"[{level}] {message}"
+            if now - stamp <= new_hours * 3600:
+                group["new"] += 1
+            group["lines"] = 0
+            current = group
+        elif current is not None and line.strip() and current["lines"] < 6:
+            # A folytatósorokban a kivétel: a belső („--->”) az igazi ok, különben az első sor (pl. „System.…Exception: …”).
+            current["lines"] += 1
+            text_line = line.strip()
+            if text_line.startswith("--->"):
+                current["cause"] = text_line[4:].strip()
+                current["lines"] = 6
+            elif current["lines"] == 1 and not current["cause"]:
+                current["cause"] = text_line
+    return groups
+
+
+def css_report(text, new_hours):
+    groups = css_errors(text, new_hours)
+    total = sum(g["count"] for g in groups.values())
+    new = sum(g["new"] for g in groups.values())
+    print(f"CounterStrikeSharp-napló: {total} hiba ({len(groups)} féle), ebből az utolsó {new_hours:g} órában: {new}")
+    for group in sorted(groups.values(), key=lambda g: g["stamp"], reverse=True):
+        print(f"  - {group['count']}× (utoljára {group['last']}{', ÚJ' if group['new'] else ''}) {group['message'][:300]}")
+        if group["cause"]:
+            print(f"      ↳ {group['cause'][:300]}")
+    return new
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "csslog":
+        new = css_report(sys.stdin.read(), float(os.environ.get("NEW_HOURS", "3")))
+        if new:
+            print(f"::warning::A CounterStrikeSharp-naplóban {new} új hiba van (lásd fent).")
+        return 0
+    panel = os.environ.get("PANEL_URL", "").rstrip("/")
+    key = os.environ.get("PANEL_API_KEY", "")
+    server = os.environ.get("SERVER_ID", "")
+    if not (panel and key and server):
+        fail("hiányzik: PANEL_URL, PANEL_API_KEY vagy SERVER_ID")
+    secrets = [s for s in os.environ.get("REDACT", "").split("\n") if len(s) >= 4]
+    wait = float(os.environ.get("CONSOLE_WAIT", "8"))
+    try:
+        lines = clean(fetch_console(panel, key, server, wait), secrets)
+    except (OSError, ValueError, KeyError, ConnectionError) as error:
+        fail(f"a konzol nem olvasható: {error}")
+    if len(sys.argv) > 1 and sys.argv[1] == "report":
+        unknown = report(lines)
+        if unknown:
+            print(f"::warning::A konzolban {unknown} figyelendő hibasor van (lásd fent).")
+    else:
+        for line in lines:
+            print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

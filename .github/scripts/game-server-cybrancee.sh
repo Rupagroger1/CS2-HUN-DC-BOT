@@ -27,6 +27,9 @@
 #   show-config      - csak lekérdezés: a beállítófájlok (server.cfg, a CounterStrikeSharp core.json, a K4-Arenas
 #                      beállításai), a pluginok és beállítómappák listája, a letöltött Workshop-pályák, a .NET-futtató
 #                      verziója és a lemezhasználat. A jelszavakat, tokeneket elrejti.
+#   console          - csak lekérdezés: a panel konzoljának hibái szétválogatva (ismert, ártalmatlan motorzaj vagy
+#                      figyelendő), és a CounterStrikeSharp mai naplójának hibái csoportosítva, az okukkal. Ütemezve
+#                      3 óránként fut (FAIL_ON_NEW=true): piros, ha az utolsó 3 órában új hiba került a naplóba.
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
 #                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
 #                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
@@ -963,6 +966,54 @@ show_config() {
   show_workshop_maps
 }
 
+# --- Konzol és napló ---------------------------------------------------------------------------------------------------
+# A panel konzoljának utolsó ~150 sora (a panel websocketjén át, mint a böngészőben) szétválogatva: mi ismert, ártalmatlan
+# motorzaj (a dedikált szervernek nincs grafikája és játékosfiókja), és mi figyelendő; utána a CounterStrikeSharp mai
+# naplójának hibái (a pluginoké is) csoportosítva, az okukkal. Csak olvas. Ütemezett futásnál (FAIL_ON_NEW=true) piros,
+# ha a naplóban az utolsó NEW_HOURS órában új hiba van – a tulajdonos ilyenkor e-mailt kap a GitHubtól.
+console_report() {
+  local secrets value out logs name content new_css=0 unknown=0
+  # Az indítási változók titkai (RCON-jelszó, GSLT): a konzol kiírja az indítási parancsot, ezek ne kerüljenek a naplóba.
+  secrets="$(api GET "${API}/startup" 2>/dev/null | jq -r '.data[]?.attributes
+    | select(.env_variable | test("TOKEN|ACC|PASS|KEY|SECRET|RCON|GSLT"; "i")) | (.server_value // "") | select(length >= 4)' 2>/dev/null || true)"
+  while IFS= read -r value; do
+    if [[ -n "$value" ]]; then echo "::add-mask::${value}"; fi
+  done <<<"$secrets"
+
+  echo "=== Konzol (a panel „Console” oldala) ==="
+  if out="$(REDACT="$secrets" python3 -I "${SCRIPT_DIR}/panel_console.py" report)"; then
+    printf '%s\n' "$out"
+    unknown="$(sed -nE 's/.*figyelendő: ([0-9]+).*/\1/p' <<<"$out" | head -n 1)"
+    summary "- Konzol: $(head -n 1 <<<"$out")"
+  else
+    echo "::warning::A konzol nem olvasható (lásd fent)."
+    summary "- Konzol: nem olvasható"
+  fi
+
+  echo "=== CounterStrikeSharp-napló ==="
+  logs="$(api GET "${API}/files/list?directory=$(uri "$css_log_dir")" 2>/dev/null \
+    | jq -r '[.data[].attributes | select(.is_file and (.name | startswith("log-all")))] | sort_by(.modified_at) | last | .name // empty' 2>/dev/null || true)"
+  if [[ -z "$logs" ]]; then
+    echo "  (nincs napló: ${css_log_dir})"
+  else
+    name="$logs"
+    content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
+    echo "Napló: ${name}"
+    out="$(NEW_HOURS="${NEW_HOURS:-3}" python3 -I "${SCRIPT_DIR}/panel_console.py" csslog <<<"$content" | mask_secrets)"
+    printf '%s\n' "$out"
+    summary "- $(head -n 1 <<<"$out")"
+    if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
+  fi
+
+  if [[ "${FAIL_ON_NEW:-false}" == "true" && "$new_css" == "1" ]]; then
+    echo "::error::Új hiba a játékszerver naplójában az utolsó ${NEW_HOURS:-3} órában (lásd fent)."
+    exit 1
+  fi
+  if [[ "${unknown:-0}" != "0" ]]; then
+    echo "A konzol figyelendő sorai nem teszik pirossá a futást (a konzol nem jelzi, mikor írták őket)."
+  fi
+}
+
 status() {
   local mm css gi
   mm="nincs"; css="nincs"; gi="nincs beírva"
@@ -1003,6 +1054,9 @@ case "$ACTION" in
     ;;
   show-config)
     show_config
+    ;;
+  console)
+    console_report
     ;;
   configure-arena)
     configure_arena
