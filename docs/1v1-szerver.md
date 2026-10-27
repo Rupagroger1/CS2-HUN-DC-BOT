@@ -54,13 +54,19 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   kiadását, feltölti a játékszerver `game/csgo` mappájába, kicsomagolja, beírja a `gameinfo.gi` sort, újraindítja a
   szervert, és megvárja, hogy a CounterStrikeSharp friss naplót írjon (ha nem ír, a futás piros). Többször is futtatható.
 - `patch-gameinfo`: ha egy CS2-frissítés felülírta a `gameinfo.gi`-t (a pluginok eltűntek), csak a sort írja vissza.
-- `status`: csak lekérdezés (mi van fent, és a CounterStrikeSharp legutóbbi naplósorai).
+- `status`: csak lekérdezés: mi van fent, a CounterStrikeSharp legutóbbi naplósorai, a szerver válasza a nyilvános
+  lekérdezésre (A2S: pálya, játékosok, botok), és az indítási parancs sablonja a pályás változókkal. A titkos értékeket
+  (pl. a GSLT-tokent) nem írja ki.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
   naplóból ellenőrzi, hogy a plugin betöltődött és elérte az adatbázist. Az adatbázis jelszava csak a beállítófájlba kerül.
 - `set-collection` (a `value` mezőben a Workshop-gyűjtemény azonosítója): a szerver ennek a gyűjteménynek a pályáiról indul
-  (a panel „Workshop Collection” beállítása), újraindítással.
+  (a panel „Workshop Collection” beállítása), újraindítással. Megvárja, hogy a szerver ténylegesen újrainduljon és a
+  pályák letöltése után válaszoljon (legfeljebb 15 percig), és kiírja, melyik pályán fut. Ha nem válaszol, a futás piros;
+  ha gyári pályán (pl. `de_dust2`) indult, figyelmeztet: ilyenkor a gyűjtemény valószínűleg nem nyilvános.
+  A gyűjteménynek **közzétettnek és nyilvánosnak** kell lennie (a Steamen a „This collection is not yet published” sáv ne
+  látsszon), különben a szerver nem tudja letölteni.
 
 A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
 így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.

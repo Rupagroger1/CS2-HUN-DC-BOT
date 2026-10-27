@@ -6,6 +6,7 @@
 'use strict';
 
 const http = require('node:http');
+const dgram = require('node:dgram');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -34,6 +35,7 @@ const GAMEINFO = [
 ].join('\n');
 
 const DB_PASSWORD = 'titkos-adatbazis-jelszo-42';
+const GSLT = 'GSLT-TITKOS-TOKEN-777';
 
 // A K4-Arenas kiadás zip-je a valódi szerkezettel (K4-Arenas/{plugins,shared}, macOS-szeméttel együtt).
 function buildK4Zip() {
@@ -61,12 +63,14 @@ function check(name, condition, detail = '') {
 
 // --- Kamu panel ---
 
-function createPanel({ uploadFails = false, flakyResources = false } = {}) {
+function createPanel({ uploadFails = false, flakyResources = false, noA2s = false, collectionMap = 'am_blackline' } = {}) {
   const files = new Map([['/game/csgo/gameinfo.gi', { content: GAMEINFO, modified: Date.now() - 3600_000 }]]);
   const dirs = new Set(['/', '/game', '/game/csgo']);
   const panel = {
     files, dirs, state: 'running', calls: [], uploads: [], pulls: [], power: [], authFailures: 0,
     port: 0, databases: [], dbCreates: 0, variables: {}, flakyAfterPower: false,
+    // A futó pálya (A2S-lekérdezésre ezt adja); a Workshop-gyűjtemény pályája csak az újraindulás után jelenik meg.
+    map: 'de_dust2', a2sPort: 0, a2sQueries: 0,
   };
   const addDir = (dir) => {
     let current = '';
@@ -191,7 +195,22 @@ function createPanel({ uploadFails = false, flakyResources = false } = {}) {
     const route = url.pathname.slice(prefix.length) || '/';
     const payload = () => JSON.parse(body.toString('utf8') || '{}');
     switch (`${req.method} ${route}`) {
-      case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID } }); return;
+      case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID, relationships: { allocations: { object: 'list', data: [
+        { object: 'allocation', attributes: { id: 2, ip: '10.0.0.9', ip_alias: null, port: 27020, is_default: false } },
+        { object: 'allocation', attributes: { id: 1, ip: '127.0.0.1', ip_alias: null, port: panel.a2sPort, is_default: true } },
+      ] } } } }); return;
+      case 'GET /startup': {
+        const collection = panel.variables.HOST_WORKSHOP_COLLECTION ?? '';
+        const variable = (env, value) => ({ object: 'egg_variable', attributes: { env_variable: env, server_value: value, default_value: '' } });
+        json(res, 200, { object: 'list', data: [
+          variable('SRCDS_MAP', 'de_dust2'), variable('HOST_WORKSHOP_COLLECTION', collection), variable('STEAM_ACC', GSLT),
+          variable('MAX_PLAYERS', '16'),
+        ], meta: {
+          startup_command: `./game/cs2.sh -dedicated +map de_dust2 +host_workshop_collection ${collection} +sv_setsteamaccount ${GSLT}`,
+          raw_startup_command: './game/cs2.sh -dedicated +map {{SRCDS_MAP}} +host_workshop_collection {{HOST_WORKSHOP_COLLECTION}} +sv_setsteamaccount {{STEAM_ACC}}',
+        } });
+        return;
+      }
       case 'GET /resources':
         // Az igazi panel újraindítás közben egyszer nem JSON-t adott (jq: parse error), ezt utánozzuk.
         if (flakyResources && panel.flakyAfterPower) {
@@ -206,10 +225,18 @@ function createPanel({ uploadFails = false, flakyResources = false } = {}) {
         panel.power.push(signal);
         panel.flakyAfterPower = true;
         if (signal === 'stop') panel.state = 'offline';
-        if (signal === 'restart' || signal === 'start') {
+        // Mint az igazi panelnél: újraindítás jele után még kb. 1 mp-ig a régi „running” állapot látszik, csak utána
+        // indul újra (ekkor jön az új pálya és a friss napló).
+        const startUp = () => {
           panel.state = 'starting';
-          setTimeout(() => { boot(); panel.state = 'running'; }, 300);
-        }
+          setTimeout(() => {
+            panel.map = panel.variables.HOST_WORKSHOP_COLLECTION ? collectionMap : 'de_dust2';
+            boot();
+            panel.state = 'running';
+          }, 1200);
+        };
+        if (signal === 'start') startUp();
+        if (signal === 'restart') setTimeout(startUp, 1200);
         res.writeHead(204); res.end(); return;
       }
       case 'GET /files/list': {
@@ -262,10 +289,32 @@ function createPanel({ uploadFails = false, flakyResources = false } = {}) {
       default: json(res, 404, { errors: [{ detail: `ismeretlen: ${req.method} ${route}` }] });
     }
   });
+  // Kamu A2S (UDP): challenge-et kér, a challenge-dzsel ismételt kérésre a szerver adatait adja – csak futó szervernél.
+  const udp = dgram.createSocket('udp4');
+  const CHALLENGE = Buffer.from([1, 2, 3, 4]);
+  udp.on('message', (msg, rinfo) => {
+    if (noA2s || panel.state !== 'running') return;
+    panel.a2sQueries += 1;
+    const header = Buffer.from([0xff, 0xff, 0xff, 0xff]);
+    const request = Buffer.concat([header, Buffer.from('TSource Engine Query\0', 'latin1')]);
+    if (msg.equals(request)) {
+      udp.send(Buffer.concat([header, Buffer.from([0x41]), CHALLENGE]), rinfo.port, rinfo.address);
+      return;
+    }
+    if (!msg.equals(Buffer.concat([request, CHALLENGE]))) return;
+    const str = (text) => Buffer.from(`${text}\0`, 'utf8');
+    udp.send(Buffer.concat([header, Buffer.from([0x49, 17]), str('CS2 HUN | 1v1 Aréna'), str(panel.map), str('csgo'), str('Counter-Strike 2'),
+      Buffer.from([0xda, 0x02, 3, 16, 2, 0x64, 0x6c, 0, 1])]), rinfo.port, rinfo.address);
+  });
+  const close = panel.server.close.bind(panel.server);
+  panel.server.close = (...args) => { udp.close(); return close(...args); };
   return new Promise((resolve) => {
-    panel.server.listen(0, '127.0.0.1', () => {
-      panel.port = panel.server.address().port;
-      resolve(panel);
+    udp.bind(0, '127.0.0.1', () => {
+      panel.a2sPort = udp.address().port;
+      panel.server.listen(0, '127.0.0.1', () => {
+        panel.port = panel.server.address().port;
+        resolve(panel);
+      });
     });
   });
 }
@@ -286,6 +335,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
       GITHUB_API: `http://127.0.0.1:${panel.port}/gh`,
       POLL_SECONDS: '1',
       VERIFY_TIMEOUT_SECONDS: '6',
+      LEAVE_TIMEOUT_SECONDS: '5',
+      QUERY_TIMEOUT_SECONDS: '8',
     };
     const child = spawn('bash', [SCRIPT], { env });
     let out = '';
@@ -302,6 +353,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     check('status: lefut', code === 0, out);
     check('status: semmi sincs fent', /Metamod: nincs · CounterStrikeSharp: nincs · gameinfo.gi sor: nincs beírva/.test(out), out);
     check('status: nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST')), JSON.stringify(panel.calls));
+    check('status: lekérdezi a szervert (pálya, játékosok)', /A szerver válaszol \(127\.0\.0\.1:\d+\): pálya: de_dust2, játékosok: 3\/16 \(ebből bot: 2\)/.test(out), out);
+    check('status: az indítási sablon és a pályás változók látszanak', /\+host_workshop_collection \{\{HOST_WORKSHOP_COLLECTION\}\}/.test(out) && /SRCDS_MAP = de_dust2/.test(out) && /STEAM_ACC \(érték elrejtve\)/.test(out), out);
+    check('status: a GSLT-token nem került a kimenetbe', !out.includes(GSLT), out);
     panel.server.close();
   }
 
@@ -428,6 +482,24 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     check('gyűjtemény: hibás azonosító elutasítva', bad.code !== 0 && /csak számjegy/.test(bad.out) && !Object.keys(panel.variables).length, bad.out);
     const ok = await runScript(panel, { action: 'set-collection', value: '3456789012' });
     check('gyűjtemény: beállítva és újraindítva', ok.code === 0 && panel.variables.HOST_WORKSHOP_COLLECTION === '3456789012' && panel.power.includes('restart'), ok.out);
+    // Az újraindítás jele után a régi futás még válaszol (de_dust2): a szkriptnek az újraindulást kell megvárnia.
+    check('gyűjtemény: megvárja az újraindulást, és a gyűjtemény pályáját látja', /A gyűjtemény pályája betöltődött: am_blackline/.test(ok.out) && !/pálya: de_dust2/.test(ok.out), ok.out.slice(-800));
+    panel.server.close();
+  }
+
+  {
+    const panel = await createPanel({ collectionMap: 'de_dust2' });
+    const { code, out } = await runScript(panel, { action: 'set-collection', value: '3456789012' });
+    check('gyűjtemény: ha gyári pályán indul, figyelmeztet', code === 0 && /gyári pályán fut \(de_dust2\)/.test(out), out.slice(-800));
+    panel.server.close();
+  }
+
+  {
+    const panel = await createPanel({ noA2s: true });
+    const { code, out } = await runScript(panel, { action: 'set-collection', value: '3456789012' });
+    check('gyűjtemény: ha a szerver nem válaszol, a futás piros', code !== 0 && /sem válaszolt a lekérdezésre/.test(out), out.slice(-800));
+    const status = await runScript(panel, { action: 'status' });
+    check('status: ha a szerver nem válaszol, csak figyelmeztet', status.code === 0 && /nem válaszolt a lekérdezésre/.test(status.out), status.out.slice(-800));
     panel.server.close();
   }
 
