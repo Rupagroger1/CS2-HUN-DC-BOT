@@ -10,11 +10,13 @@
 #                      telepítése a game/csgo mappába, a gameinfo.gi sor beírása, újraindítás és ellenőrzés. Többször is
 #                      futtatható: a meglévő fájlokat frissíti, a gameinfo.gi sort csak egyszer írja be.
 #   patch-gameinfo   - csak a gameinfo.gi sor visszaírása és újraindítás (ha egy CS2-frissítés felülírta).
-#   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása: MySQL-adatbázis a játékszervernek (a panelen, ha még
+#   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása (a K4-Arenas-Bots kiegészítővel: bot csak páratlan
+#                      létszámnál lép be, hogy mindenkinek jusson ellenfél): MySQL-adatbázis a játékszervernek (a panelen, ha még
 #                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
 #                      2v2/3v3 körök kivétele (az ELO csak egy az egy elleni párbajt számol), újraindítás, ellenőrzés.
 #   configure-arena  - az aréna beállításai a tulajdonos döntése szerint: csak a puska, AWP, pisztoly és Scout kör
-#                      (a !guns menüben csak puska és pisztoly választható), magyar szövegek (game-server/lang), a
+#                      (a !guns menüben csak puska és pisztoly választható), a server.cfg bot_quota sorai kikerülnek
+#                      (a botokat a K4-Arenas-Bots kezeli), magyar szövegek (game-server/lang), a
 #                      [CS2-HUN] előtag minden nyelven, a CounterStrikeSharp alapnyelve magyar. Újraindítással,
 #                      ellenőrzéssel. Az install-arena is alkalmazza (egy frissítés felülírná a nyelvi fájlokat).
 #   install-addons   - a kiegészítő pluginok rögzített kiadásai: pályaszavazás (RockTheVote, a pályalista a Workshop-
@@ -423,6 +425,19 @@ package_k4() {
   unzip -q "${WORK}/k4-orig.zip" -d "${WORK}/k4-orig"
   [[ -d "${WORK}/k4-orig/K4-Arenas/plugins" ]] || { echo "::error::Váratlan K4-Arenas.zip szerkezet."; exit 1; }
   cp -r "${WORK}/k4-orig/K4-Arenas/plugins" "${WORK}/k4-orig/K4-Arenas/shared" "${stage}/addons/counterstrikesharp/"
+  # A botok kiegészítője ugyanabból a kiadásból (így a K4-ArenaSharedApi verziója egyezik): bot csak akkor lép be, ha
+  # valakinek nem jut ellenfél (páratlan létszám); páros létszámnál nincs bot. (A hibaüzenetek a hibakimenetre mennek:
+  # a függvény kimenete a zip útvonala.)
+  url="$(jq -r '[.assets[] | select(.name == "K4-Arenas-Bots.zip")][0].browser_download_url // empty' <<<"$release")"
+  if [[ -z "$url" ]]; then
+    echo "::warning::A K4-Arenas ${tag} kiadásában nincs K4-Arenas-Bots.zip, a bot-kiegészítő kimarad." >&2
+  elif curl -fsSL --retry 3 --max-time 300 -o "${WORK}/k4-bots.zip" "$url" && unzip -q "${WORK}/k4-bots.zip" -d "${WORK}/k4-bots" 2>/dev/null \
+    && [[ -d "${WORK}/k4-bots/K4-Arenas-Bots/plugins/K4-Arenas-Bots" ]]; then
+    cp -r "${WORK}/k4-bots/K4-Arenas-Bots/plugins/K4-Arenas-Bots" "${stage}/addons/counterstrikesharp/plugins/"
+    summary "- K4-Arenas-Bots: \`${tag}\`"
+  else
+    echo "::warning::A K4-Arenas-Bots.zip nem tölthető le vagy váratlan a szerkezete, a bot-kiegészítő kimarad." >&2
+  fi
   out="${WORK}/k4-arenas-${tag}.zip"
   (cd "$stage" && zip -qr "$out" addons -x '*/__MACOSX/*' '*/._*')
   summary "- K4-Arenas: \`${tag}\`"
@@ -502,6 +517,7 @@ install_arena() {
   install_archive "$zip"
   # A csomag felülírja a nyelvi fájlokat: a magyar szövegek és az előtag minden telepítés után újra.
   apply_arena_language
+  remove_cfg_bot_quota
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
     return 0
@@ -564,6 +580,23 @@ apply_arena_language() {
   fi
 }
 
+# A botokat a K4-Arenas-Bots kezeli (csak páratlan létszámnál lép be egy): ehhez „normal” bot_quota_mode kell, amit a
+# K4-Arenas állít be. A server.cfg bot_quota/bot_quota_mode sorai ezt felülírnák, ezért kikerülnek. A fájl többi
+# sorához (pl. a napló-továbbítás kulcsához) nem nyúlunk, és a tartalmát nem írjuk ki.
+SERVER_CFG="${CSGO_DIR}/cfg/server.cfg"
+BOT_CFG_LINE='^[[:space:]]*bot_quota(_mode)?([[:space:]]|$)'
+remove_cfg_bot_quota() {
+  local content removed
+  content="$(read_file "$SERVER_CFG")"
+  [[ -n "$content" ]] || return 0
+  removed="$(grep -cE "$BOT_CFG_LINE" <<<"$content" || true)"
+  [[ "$removed" == "0" ]] && return 0
+  echo "server.cfg: ${removed} bot-sor (bot_quota, bot_quota_mode) kivéve – a botokat a K4-Arenas-Bots kezeli."
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  grep -vE "$BOT_CFG_LINE" <<<"$content" > "${WORK}/server.cfg" || true
+  write_text "$SERVER_CFG" "${WORK}/server.cfg"
+}
+
 configure_arena() {
   if ! exists "${CSS_DIR}/plugins" K4-Arenas || ! k4_config_exists; then
     echo "::error::Előbb a K4-Arenas kell (install-arena)."
@@ -571,6 +604,7 @@ configure_arena() {
   fi
   ensure_database
   apply_arena_language
+  remove_cfg_bot_quota
   patch_k4_config
   local mark
   mark="$(css_log_mark)"
