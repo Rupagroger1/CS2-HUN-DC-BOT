@@ -13,6 +13,10 @@
 #   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása: MySQL-adatbázis a játékszervernek (a panelen, ha még
 #                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
 #                      2v2/3v3 körök kivétele (az ELO csak egy az egy elleni párbajt számol), újraindítás, ellenőrzés.
+#   configure-arena  - az aréna beállításai a tulajdonos döntése szerint: csak a puska, AWP, pisztoly és Scout kör
+#                      (a !guns menüben csak puska és pisztoly választható), magyar szövegek (game-server/lang), a
+#                      [CS2-HUN] előtag minden nyelven, a CounterStrikeSharp alapnyelve magyar. Újraindítással,
+#                      ellenőrzéssel. Az install-arena is alkalmazza (egy frissítés felülírná a nyelvi fájlokat).
 #   show-config      - csak lekérdezés: a beállítófájlok (server.cfg, a CounterStrikeSharp core.json, a K4-Arenas
 #                      beállításai), a pluginok és beállítómappák listája, a letöltött Workshop-pályák, a .NET-futtató
 #                      verziója és a lemezhasználat. A jelszavakat, tokeneket elrejti.
@@ -47,9 +51,19 @@ CSS_REPO="roflmuffin/CounterStrikeSharp"
 K4_REPO="KitsuneLab-Development/K4-Arenas"
 CSS_DIR="${CSGO_DIR}/addons/counterstrikesharp"
 K4_CONFIG="${CSS_DIR}/configs/plugins/K4-Arenas/K4-Arenas.json"
+K4_LANG_DIR="${CSS_DIR}/plugins/K4-Arenas/lang"
+CORE_CONFIG="${CSS_DIR}/configs/core.json"
 POLL_SECONDS="${POLL_SECONDS:-10}"
 VERIFY_TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-180}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# A játékszerverre kerülő saját fájlok (pl. magyar nyelvi fájlok) a repóban: game-server/
+GAME_FILES_DIR="${GAME_FILES_DIR:-$(cd "${SCRIPT_DIR}/../.." && pwd)/game-server}"
+# Az aréna körei (a K4-Arenas round-settings TranslationName-jei) – a tulajdonos választása (2026-10-27).
+K4_ROUNDS='["k4.rounds.rifle","k4.rounds.awp","k4.rounds.pistol","k4.rounds.scout"]'
+# A !guns menüben választható fegyverfajták: csak a puska- és a pisztolykörben van választás (az AWP és a Scout fix).
+K4_WEAPON_PREFS='{"rifle":true,"pistol":true,"sniper":false,"smg":false,"lmg":false,"shotgun":false}'
+K4_PREFIX='{silver}[ {lime}CS2-HUN {silver}]'
+SERVER_LANGUAGE="hu"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -409,16 +423,33 @@ patch_k4_config() {
     exit 1
   fi
   patched="${WORK}/k4.patched.json"
-  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq '
+  # A körök: csak az egyéniek (az ELO csak egy az egy elleni párbajt számol), és azok közül a választottak (K4_ROUNDS).
+  # Ha a választottak közül egy sincs meg (pl. egy frissítés átnevezte őket), minden egyéni kör marad, figyelmeztetéssel.
+  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" \
+    jq --argjson rounds "$K4_ROUNDS" --argjson prefs "$K4_WEAPON_PREFS" '
     .["database-settings"] = ((.["database-settings"] // {}) + {
       host: env.DB_HOST, port: (env.DB_PORT | tonumber), database: env.DB_NAME,
       username: env.DB_USER, password: env.DB_PASS
     })
-    | if (.["round-settings"] | type) == "array"
-      then .["round-settings"] |= map(select(((.TeamSize // .teamSize // .["team-size"] // 1) | tonumber) <= 1))
+    | if (.["round-settings"] | type) == "array" then
+        ([.["round-settings"][] | select(((.TeamSize // .teamSize // .["team-size"] // 1) | tonumber) <= 1)]) as $solo
+        | ([$solo[] | select(.TranslationName as $n | $rounds | index($n) != null)]) as $chosen
+        | .["round-settings"] = (if ($chosen | length) > 0 then $chosen else $solo end)
+        | (.["default-weapon-settings"]["default-round"]? // "") as $default
+        | if (.["default-weapon-settings"] | type) == "object"
+             and ([.["round-settings"][].TranslationName] | index($default)) == null
+          then .["default-weapon-settings"]["default-round"] = .["round-settings"][0].TranslationName
+          else . end
       else . end
+    | if (.["allowed-weapon-prefs"] | type) == "object" then .["allowed-weapon-prefs"] += $prefs else . end
   ' "$original" > "$patched"
-  echo "A K4-Arenas beállítása: adatbázis beírva, csapatos körök: $(jq '[.["round-settings"][]? | select(((.TeamSize // .teamSize // .["team-size"] // 1) | tonumber) > 1)] | length' "$original") kivéve, egyéni körök: $(jq '.["round-settings"] | length' "$patched")."
+  local kept
+  kept="$(jq -r '[.["round-settings"][]?.TranslationName | sub("^k4\\.rounds\\."; "")] | join(", ")' "$patched")"
+  echo "A K4-Arenas beállítása: adatbázis beírva, körök: ${kept}."
+  summary "- Aréna körei: ${kept}"
+  if [[ "$(jq --argjson rounds "$K4_ROUNDS" '[.["round-settings"][]?.TranslationName | select(. as $n | $rounds | index($n) != null)] | length' "$patched")" == "0" ]]; then
+    echo "::warning::A választott körök (${K4_ROUNDS}) közül egy sincs a K4-Arenas beállításában; minden egyéni kör bekapcsolva maradt."
+  fi
   [[ "$DRY_RUN" == "true" ]] && return 0
   cat "$comments" "$patched" > "${WORK}/k4.out"
   api POST "${API}/files/write?file=$(uri "$K4_CONFIG")" -H "Content-Type: text/plain" --data-binary "@${WORK}/k4.out" > /dev/null
@@ -442,6 +473,8 @@ install_arena() {
   ensure_database
   zip="$(package_k4)"
   install_archive "$zip"
+  # A csomag felülírja a nyelvi fájlokat: a magyar szövegek és az előtag minden telepítés után újra.
+  apply_arena_language
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
     return 0
@@ -457,6 +490,54 @@ install_arena() {
   fi
   patch_k4_config
   # Az első indítás (még adatbázis nélkül) hibáit ne nézzük: csak az újraindítás utáni naplósorok számítanak.
+  local mark
+  mark="$(css_log_mark)"
+  restart_and_verify
+  k4_check_log "$mark"
+}
+
+# A K4-Arenas magyar szövegei (game-server/lang/K4-Arenas/hu.json), a [CS2-HUN] előtag a többi nyelvi fájlban is (aki
+# más nyelvet választ, annak se „K4-Arenas” álljon az üzenetek előtt), és a CounterStrikeSharp alapnyelve magyar: ezen
+# a nyelven írnak a pluginok annak, aki nem választott mást (!lang).
+write_text() {
+  # write_text <útvonal a szerveren> <helyi fájl>
+  api POST "${API}/files/write?file=$(uri "$1")" -H "Content-Type: text/plain" --data-binary "@$2" > /dev/null
+}
+
+apply_arena_language() {
+  local hu="${GAME_FILES_DIR}/lang/K4-Arenas/hu.json" names name content
+  [[ -f "$hu" ]] || { echo "::error::Hiányzik a magyar nyelvi fájl a repóból: ${hu}"; exit 1; }
+  jq empty "$hu" || { echo "::error::A magyar nyelvi fájl (${hu}) nem érvényes JSON."; exit 1; }
+  echo "K4-Arenas: magyar szövegek (hu.json), előtag minden nyelven: [CS2-HUN]; alapnyelv: ${SERVER_LANGUAGE}"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "${K4_LANG_DIR}/hu.json" "$hu"
+  names="$(api GET "${API}/files/list?directory=$(uri "$K4_LANG_DIR")" \
+    | jq -r '.data[].attributes | select(.is_file and (.name | endswith(".json"))) | .name')"
+  for name in $names; do
+    [[ "$name" == "hu.json" ]] && continue
+    content="$(read_file "${K4_LANG_DIR}/${name}")"
+    if ! jq --arg p "$K4_PREFIX" '."k4.general.prefix" = $p' <<<"$content" > "${WORK}/lang.json" 2>/dev/null; then
+      echo "::warning::A K4-Arenas ${name} nyelvi fájlja nem érvényes JSON, az előtagja nem változott."
+      continue
+    fi
+    write_text "${K4_LANG_DIR}/${name}" "${WORK}/lang.json"
+  done
+  content="$(read_file "$CORE_CONFIG")"
+  if [[ -n "$content" ]] && jq --arg l "$SERVER_LANGUAGE" '.ServerLanguage = $l' <<<"$content" > "${WORK}/core.json" 2>/dev/null; then
+    write_text "$CORE_CONFIG" "${WORK}/core.json"
+  else
+    echo "::warning::A CounterStrikeSharp core.json-ja nem olvasható, az alapnyelv nem változott."
+  fi
+}
+
+configure_arena() {
+  if ! exists "${CSS_DIR}/plugins" K4-Arenas || ! k4_config_exists; then
+    echo "::error::Előbb a K4-Arenas kell (install-arena)."
+    exit 1
+  fi
+  ensure_database
+  apply_arena_language
+  patch_k4_config
   local mark
   mark="$(css_log_mark)"
   restart_and_verify
@@ -639,6 +720,9 @@ case "$ACTION" in
     ;;
   show-config)
     show_config
+    ;;
+  configure-arena)
+    configure_arena
     ;;
   install-plugins)
     mm_name="$(download_metamod)"
