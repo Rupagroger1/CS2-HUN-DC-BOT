@@ -66,6 +66,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
   naplóból ellenőrzi, hogy a plugin betöltődött és elérte az adatbázist. Az adatbázis jelszava csak a beállítófájlba kerül.
 - `configure-arena`: az aréna beállításai a tulajdonos döntése szerint (2026-10-27):
+  - **botok csak páratlan létszámnál:** a K4-Arenas kiadásában lévő K4-Arenas-Bots kiegészítő (az `install-arena`
+    telepíti, a K4-Arenas-szal azonos verzióban) csak akkor küld be egy botot, ha valakinek nem jut ellenfél; páros
+    létszámnál nincs bot. Ehhez `bot_quota_mode normal` kell (a K4-Arenas állítja be), ezért a `server.cfg`
+    `bot_quota` és `bot_quota_mode` sorai kikerülnek. A fájl többi sora (a napló-továbbítás kulcsa is) változatlan
+    marad, és a futás nem írja ki;
   - csak a **puska, AWP, pisztoly és Scout** kör (a K4-Arenas `round-settings`-ében), a `!guns` menüben csak puska és
     pisztoly választható (az AWP- és a Scout-kör fegyvere fix); ha az alapkör kikapcsolt kör volt, a puska lesz az;
   - magyar szövegek: `game-server/lang/K4-Arenas/hu.json` (a repóban szerkeszthető), és a `[CS2-HUN]` előtag minden

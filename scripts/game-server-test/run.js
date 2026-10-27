@@ -65,6 +65,12 @@ function buildZip(name, files) {
   return fs.readFileSync(path.join(dir, name));
 }
 const CSS_ROOT = 'addons/counterstrikesharp';
+// A K4-Arenas kiadásának bot-kiegészítője (K4-Arenas-Bots/{plugins,shared}, macOS-szeméttel).
+const K4_BOTS_ZIP = buildZip('K4-Arenas-Bots.zip', {
+  'K4-Arenas-Bots/plugins/K4-Arenas-Bots/K4-Arenas-Bots.dll': 'x',
+  'K4-Arenas-Bots/shared/K4-ArenaSharedApi/K4-ArenaSharedApi.dll': 'bots-api',
+  '__MACOSX/K4-Arenas-Bots/plugins/K4-Arenas-Bots/._K4-Arenas-Bots.dll': 'x',
+});
 const ADDON_ZIPS = {
   '/ghdl/NickFox007/AnyBaseLibCS2/releases/download/0.9.4/AnyBaseLib.zip': buildZip('AnyBaseLib.zip', {
     [`${CSS_ROOT}/shared/AnyBaseLib/AnyBaseLib.dll`]: 'x', [`${CSS_ROOT}/shared/AnyBaseLib/AnyBaseLib.pdb`]: 'x',
@@ -260,6 +266,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       return;
     }
     if (url.pathname === '/dl/K4-Arenas.zip') { res.end(K4_ZIP); return; }
+    if (url.pathname === '/dl/bots.zip') { res.end(K4_BOTS_ZIP); return; }
     if (ADDON_ZIPS[url.pathname]) { res.end(ADDON_ZIPS[url.pathname]); return; }
     if (url.pathname === '/steam/ISteamRemoteStorage/GetCollectionDetails/v1/') {
       const id = new URLSearchParams(body.toString()).get('publishedfileids[0]');
@@ -572,6 +579,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     check('aréna: lefut', code === 0, out.slice(-1500));
     check('aréna: egy adatbázis jött létre a panelen', panel.dbCreates === 1 && panel.databases[0].remote === '%');
     const k4Upload = panel.uploads.find((u) => /^k4-arenas/.test(u.name));
+    check('aréna: a bot-kiegészítő (K4-Arenas-Bots) is a csomagban, a saját megosztott könyvtára nélkül',
+      Boolean(k4Upload) && k4Upload.raw.includes('addons/counterstrikesharp/plugins/K4-Arenas-Bots/K4-Arenas-Bots.dll') && !k4Upload.raw.includes('bots-api'), k4Upload?.name);
     check('aréna: a zip a CounterStrikeSharp mappaszerkezetében, macOS-szemét nélkül',
       Boolean(k4Upload) && k4Upload.raw.includes('addons/counterstrikesharp/plugins/K4-Arenas/K4-Arenas.dll')
       && k4Upload.raw.includes('addons/counterstrikesharp/shared/K4-ArenaSharedApi/') && !k4Upload.raw.includes('__MACOSX') && !k4Upload.raw.includes('/._'),
@@ -615,8 +624,15 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     panel.files.set(K4_CONFIG, { content: CSS_CONFIG_HEADER + JSON.stringify(config, null, 2), modified: Date.now() });
     panel.files.set(`${K4_LANG}/en.json`, { content: JSON.stringify({ 'k4.general.prefix': K4_ORIGINAL_PREFIX }), modified: Date.now() });
     panel.files.set(CORE_JSON, { content: '{ "ServerLanguage": "en" }', modified: Date.now() });
+    // A korábban javasolt bot-sorok a server.cfg-ben (fill módban a bot-kiegészítő nem működne).
+    const LOG_KEY = 'NaploKulcsBots0123456789abcXYZ';
+    const keep = ['log on', 'logaddress_delall_http', `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`, 'mp_bot_quota_note 1', '// bot_quota régi megjegyzés'];
+    panel.addFile('/game/csgo/cfg/server.cfg', [keep[0], keep[1], keep[2], 'bot_quota 2', '  bot_quota_mode fill', keep[3], keep[4], ''].join('\n'));
     panel.power.length = 0;
     const { code, out } = await runScript(panel, { action: 'configure-arena' });
+    const cfg = panel.files.get('/game/csgo/cfg/server.cfg').content;
+    check('aréna-beállítás: a server.cfg bot-sorai kikerültek, a többi sor (a napló-kulcs is) változatlan, és nem látszik',
+      cfg === `${keep.join('\n')}\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
     const after = parseCssJson(panel.files.get(K4_CONFIG).content);
     check('aréna-beállítás: lefut, újraindít, ellenőriz', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart']) && /A K4-Arenas betöltődött/.test(out), out.slice(-800));
     check('aréna-beállítás: a körök, az előtag és a nyelv újra a választott', JSON.stringify(after['round-settings'].map((r) => r.TranslationName)) === JSON.stringify(['k4.rounds.rifle', 'k4.rounds.pistol', 'k4.rounds.scout', 'k4.rounds.awp'])
