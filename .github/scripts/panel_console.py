@@ -51,6 +51,15 @@ KNOWN = [
      "a CS2 alap játékmód-beállításának elavult parancsa – ártalmatlan"),
     (re.compile(r"exec: couldn't exec '\{\*\}cfg/gamemode_\w+_server\.cfg'", re.I),
      "nincs külön gamemode_*_server.cfg – nem is kell"),
+    (re.compile(r"exec: couldn't exec '\{\*\}cfg/maps/[^']+\.cfg'", re.I),
+     "nincs pályánkénti beállítófájl (cfg/maps/*.cfg) – nem is kell"),
+]
+
+# Ismert naplóhibák, amelyek nem számítanak újnak (az ütemezett ellenőrzés miattuk nem piros), de a listában
+# külön megjelennek: olyan javaslat, amiről a tulajdonos dönt.
+KNOWN_CSS = [
+    (re.compile(r"sv_hibernate_when_empty", re.I),
+     "ismert, a tulajdonos döntésére vár: üres szervernél altatás (sv_hibernate_when_empty)"),
 ]
 
 
@@ -246,12 +255,14 @@ def css_errors(text, new_hours, now=None):
             stamp = calendar.timegm(time.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M:%S"))
             # A számok (azonosítók, IP-címek, idők) ne bontsák szét az egyforma hibákat.
             key = f"[{level}] {re.sub(r'[0-9]+', '#', message)}"
-            group = groups.setdefault(key, {"count": 0, "new": 0, "last": "", "stamp": 0, "message": "", "cause": "", "lines": 0})
+            known = next((label for pattern, label in KNOWN_CSS if pattern.search(message)), "")
+            group = groups.setdefault(key, {"count": 0, "new": 0, "last": "", "stamp": 0, "message": "", "cause": "", "lines": 0,
+                                            "known": known})
             group["count"] += 1
             group["last"] = clock
             group["stamp"] = stamp
             group["message"] = f"[{level}] {message}"
-            if now - stamp <= new_hours * 3600:
+            if now - stamp <= new_hours * 3600 and not known:
                 group["new"] += 1
             group["lines"] = 0
             current = group
@@ -276,6 +287,8 @@ def css_report(text, new_hours):
         print(f"  - {group['count']}× (utoljára {group['last']}{', ÚJ' if group['new'] else ''}) {group['message'][:300]}")
         if group["cause"]:
             print(f"      ↳ {group['cause'][:300]}")
+        if group["known"]:
+            print(f"      ↳ {group['known']}")
     return new
 
 

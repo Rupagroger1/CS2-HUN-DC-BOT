@@ -524,6 +524,7 @@ install_arena() {
   install_archive "$zip"
   # A csomag felülírja a nyelvi fájlokat: a magyar szövegek és az előtag minden telepítés után újra.
   apply_arena_language
+  apply_arena_gameconfig
   remove_cfg_bot_quota
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
@@ -592,7 +593,22 @@ check_lang_file() {
   fi
 }
 
-# A repó saját fájljai (nyelvi fájlok, admin- és hirdetéslista): a hiba még a feltöltés előtt derüljön ki.
+# A K4-Arenas játékmód-fájlja („parancs érték” soronként): a K4 a sort az első szóköznél vágja, a megjegyzést csak
+# külön sorban ismeri, és ha egy parancs kétszer szerepel, az egész fájlt eldobja (Dictionary) – ezért ezt előre nézzük.
+check_cfg_file() {
+  local file="$1" bad dup
+  [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
+  bad="$(grep -nvE '^[[:space:]]*(//.*)?$|^[A-Za-z0-9_]+ [^[:space:]].*$' "$file" || true)"
+  dup="$(grep -vE '^[[:space:]]*(//|$)' "$file" | awk '{print $1}' | sort | uniq -d || true)"
+  if [[ -n "$bad" || -n "$dup" ]]; then
+    echo "::error::${file}: hibás sor (csak „parancs érték” vagy külön soros // megjegyzés lehet), vagy kétszer szereplő parancs:"
+    if [[ -n "$bad" ]]; then sed 's/^/  - sor /' <<<"$bad"; fi
+    if [[ -n "$dup" ]]; then sed 's/^/  - kétszer: /' <<<"$dup"; fi
+    exit 1
+  fi
+}
+
+# A repó saját fájljai (nyelvi fájlok, admin- és hirdetéslista, játékmód): a hiba még a feltöltés előtt derüljön ki.
 check_repo_files() {
   local file
   for file in "${GAME_FILES_DIR}/configs/admins.json" "${GAME_FILES_DIR}/configs/Advertisement.json"; do
@@ -602,6 +618,19 @@ check_repo_files() {
   for file in K4-Arenas CS2-SimpleAdmin RockTheVote; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
   done
+  check_cfg_file "${GAME_FILES_DIR}/configs/k4-gameconfig.cfg"
+}
+
+# A játékmód a repóból: tempó (2 mp fagyasztás), pályaváltás (csak a RockTheVote), márka (a tábla csapatnevei, a magyar
+# zászló, a tábla felirata). A K4-Arenas induláskor olvassa be, ezért utána újraindítás kell (ezt a hívó végzi).
+K4_GAMECONFIG="${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg"
+apply_arena_gameconfig() {
+  local cfg="${GAME_FILES_DIR}/configs/k4-gameconfig.cfg" count names
+  count="$(grep -cvE '^[[:space:]]*(//|$)' "$cfg" || true)"
+  names="$(sed -nE 's/^mp_teamname_[12] "(.*)"$/\1/p' "$cfg" | paste -sd '/' -)"
+  echo "K4-Arenas játékmód: ${count} beállítás a repóból (csapatnevek: ${names:-nincs})"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "$K4_GAMECONFIG" "$cfg"
 }
 
 apply_arena_language() {
@@ -643,6 +672,7 @@ configure_arena() {
   check_repo_files
   ensure_database
   apply_arena_language
+  apply_arena_gameconfig
   remove_cfg_bot_quota
   patch_k4_config
   local mark
