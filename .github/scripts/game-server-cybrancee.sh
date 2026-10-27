@@ -4,7 +4,8 @@
 #
 # Műveletek (ACTION):
 #   status           - csak lekérdezés: fut-e a szerver, fent van-e a Metamod és a CounterStrikeSharp, be van-e írva a
-#                      gameinfo.gi sor, és a CounterStrikeSharp legutóbbi naplósorai.
+#                      gameinfo.gi sor, a CounterStrikeSharp legutóbbi naplósorai, a szerver válasza a nyilvános
+#                      lekérdezésre (A2S: pálya, játékosok) és az indítási parancs sablonja (titkos értékek nélkül).
 #   install-plugins  - a Metamod:Source 2.0 (Linux) és a CounterStrikeSharp (with-runtime, Linux) legfrissebb kiadásának
 #                      telepítése a game/csgo mappába, a gameinfo.gi sor beírása, újraindítás és ellenőrzés. Többször is
 #                      futtatható: a meglévő fájlokat frissíti, a gameinfo.gi sort csak egyszer írja be.
@@ -13,7 +14,10 @@
 #                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
 #                      2v2/3v3 körök kivétele (az ELO csak egy az egy elleni párbajt számol), újraindítás, ellenőrzés.
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
-#                      a szerver ennek a pályáiról indul. Újraindítással.
+#                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
+#                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
+#
+# A szerver lekérdezése (A2S_INFO, UDP) a GitHub-gépről megy, az a2s_info.py segédszkripttel (Python 3, csomag nélkül).
 #
 # Bemenet (környezeti változók): PANEL_URL, SERVER_ID, PANEL_API_KEY (GitHub secret), ACTION, VALUE, DRY_RUN.
 # A titkokat (API-kulcs) sosem írja ki.
@@ -42,6 +46,7 @@ CSS_DIR="${CSGO_DIR}/addons/counterstrikesharp"
 K4_CONFIG="${CSS_DIR}/configs/plugins/K4-Arenas/K4-Arenas.json"
 POLL_SECONDS="${POLL_SECONDS:-10}"
 VERIFY_TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-180}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -83,6 +88,94 @@ power() {
   echo "Szerver: $1"
   [[ "$DRY_RUN" == "true" ]] && return 0
   api POST "${API}/power" -H "Content-Type: application/json" -d "{\"signal\":\"$1\"}" > /dev/null
+}
+
+wait_leave() {
+  # wait_leave <állapot> <másodperc> – megvárja, hogy a szerver elhagyja ezt az állapotot (az átmeneti, nem értelmezhető
+  # panelválasz is annak számít: az újraindítás közben jön)
+  local from="$1" deadline=$((SECONDS + $2))
+  while (( SECONDS < deadline )); do
+    [[ "$(state)" != "$from" ]] && return 0
+    sleep "$POLL_SECONDS"
+  done
+  echo "::warning::A szerver ${2} mp alatt sem hagyta el a '${from}' állapotot."
+  return 1
+}
+
+# Indítás (leállított szervernél) vagy újraindítás, és a végének megvárása. Az újraindítás jele után a panel még néhány
+# másodpercig a régi „running” állapotot mutatja: ha rögtön a „running”-ra várnánk, a régi futást látnánk (így jelzett a
+# set-collection sikert, mielőtt a szerver ténylegesen újraindult). Ezért előbb azt várjuk meg, hogy elhagyja.
+restart_server() {
+  if [[ "$(state)" == "offline" ]]; then
+    power start
+  else
+    power restart
+    [[ "$DRY_RUN" == "true" ]] && return 0
+    wait_leave running "${LEAVE_TIMEOUT_SECONDS:-90}" || true
+  fi
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  wait_state running 300 || true
+}
+
+# --- A szerver lekérdezése (A2S_INFO) a GitHub-gépről ---------------------------------------------------------------
+# A játékszerver címe a panel alapértelmezett foglalásából („ip:port”).
+server_address() {
+  api GET "${API}" 2>/dev/null \
+    | jq -r '[.attributes.relationships.allocations.data[]?.attributes | select(.is_default)][0] // empty
+             | "\(.ip_alias // .ip):\(.port)"' 2>/dev/null || true
+}
+
+# Egy lekérdezés: „pálya<TAB>játékosok<TAB>férőhely<TAB>botok<TAB>név”, vagy hiba, ha nem válaszol.
+query_server() {
+  local address="$1"
+  python3 -I "${SCRIPT_DIR}/a2s_info.py" "${address%:*}" "${address##*:}" 3 2>/dev/null
+}
+
+# A gyári (Valve) pályák előtagjai: ha a szerver ilyenen fut, a Workshop-gyűjtemény pályája nem töltődött be.
+STOCK_MAP_PATTERN='^(de|cs|ar|gd|dz)_'
+QUERY_MAP=""
+
+# wait_query <másodperc> [kötelező] – addig kérdezi a szervert, amíg válaszol (a Workshop-pályák letöltése után válaszol
+# először), és kiírja, milyen pályán fut. „kötelező” esetén a válasz hiánya hiba (piros futás), különben csak figyelmeztetés.
+wait_query() {
+  local timeout="$1" required="${2:-}" address info deadline
+  address="$(server_address)"
+  if [[ -z "$address" ]]; then
+    echo "::warning::A panel nem adta meg a szerver címét, a lekérdezés kimarad."
+    return 0
+  fi
+  deadline=$((SECONDS + timeout))
+  while :; do
+    if info="$(query_server "$address")"; then
+      IFS=$'\t' read -r QUERY_MAP QUERY_PLAYERS QUERY_MAX QUERY_BOTS QUERY_NAME <<<"$info"
+      echo "A szerver válaszol (${address}): pálya: ${QUERY_MAP}, játékosok: ${QUERY_PLAYERS}/${QUERY_MAX} (ebből bot: ${QUERY_BOTS}), név: ${QUERY_NAME}"
+      summary "- Szerver: \`${QUERY_MAP}\`, ${QUERY_PLAYERS}/${QUERY_MAX} játékos (bot: ${QUERY_BOTS})"
+      return 0
+    fi
+    (( SECONDS < deadline )) || break
+    sleep "$POLL_SECONDS"
+  done
+  if [[ "$required" == "kötelező" ]]; then
+    echo "::error::A szerver ${timeout} mp alatt sem válaszolt a lekérdezésre (${address}). Nézd meg a panel konzolját."
+    exit 1
+  fi
+  echo "::warning::A szerver nem válaszolt a lekérdezésre (${address})."
+  return 0
+}
+
+# Az indítási beállítások: a parancs sablonja ({{VÁLTOZÓ}} helyőrzőkkel) és a pályákhoz tartozó változók értéke.
+# A kitöltött parancsot és a többi változó értékét nem írjuk ki: köztük van a GSLT-token (STEAM_ACC) is.
+show_startup() {
+  local body
+  body="$(api GET "${API}/startup" 2>/dev/null)" || { echo "Indítási beállítások: nem olvashatók."; return 0; }
+  echo "Indítási parancs (sablon):"
+  jq -r '.meta.raw_startup_command // "?"' <<<"$body" 2>/dev/null | sed 's/^/  | /' || true
+  echo "Indítási változók (a pályákhoz tartozók értékkel):"
+  jq -r '.data[]?.attributes
+         | .env_variable as $n
+         | if ($n | test("MAP|WORKSHOP|PLAYERS|TICK|MODE|TYPE"; "i")) and ($n | test("TOKEN|ACC|PASS|KEY|SECRET|RCON|GSLT"; "i") | not)
+           then "  - \($n) = \(.server_value // .default_value // "")"
+           else "  - \($n) (érték elrejtve)" end' <<<"$body" 2>/dev/null || true
 }
 
 exists() {
@@ -352,8 +445,7 @@ install_arena() {
   fi
   if ! k4_config_exists; then
     echo "Első indítás: a plugin elkészíti a beállítófájlját..."
-    if [[ "$(state)" == "offline" ]]; then power start; else power restart; fi
-    wait_state running 300 || true
+    restart_server
     if ! wait_k4_config; then
       echo "::error::A K4-Arenas nem készítette el a beállítófájlját (${K4_CONFIG}). Nézd meg a panel konzolját."
       show_css_log
@@ -414,8 +506,14 @@ set_collection() {
   [[ "$DRY_RUN" == "true" ]] && return 0
   api PUT "${API}/startup/variable" -H "Content-Type: application/json" \
     -d "$(jq -cn --arg v "$id" '{key: "HOST_WORKSHOP_COLLECTION", value: $v}')" > /dev/null
-  if [[ "$(state)" == "offline" ]]; then power start; else power restart; fi
-  wait_state running 300 || true
+  restart_server
+  # A szerver a gyűjtemény pályáinak letöltése után válaszol először; addig várunk (több száz MB is lehet).
+  wait_query "${QUERY_TIMEOUT_SECONDS:-900}" kötelező
+  if [[ "$QUERY_MAP" =~ $STOCK_MAP_PATTERN ]]; then
+    echo "::warning::A szerver gyári pályán fut (${QUERY_MAP}), nem a gyűjtemény egyik pályáján. Nyilvános a gyűjtemény?"
+  else
+    echo "A gyűjtemény pályája betöltődött: ${QUERY_MAP}"
+  fi
 }
 
 status() {
@@ -427,6 +525,8 @@ status() {
   gameinfo_patched && gi="beírva"
   echo "Metamod: ${mm} · CounterStrikeSharp: ${css} · gameinfo.gi sor: ${gi}"
   summary "- Metamod: ${mm} · CounterStrikeSharp: ${css} · gameinfo.gi: ${gi}"
+  if [[ "$(state)" == "running" ]]; then wait_query 10; fi
+  show_startup
   if [[ "$css" == "fent van" ]]; then
     echo "Telepített CounterStrikeSharp-pluginok:"
     api GET "${API}/files/list?directory=$(uri "${CSGO_DIR}/addons/counterstrikesharp/plugins")" 2>/dev/null \
@@ -443,9 +543,9 @@ restart_and_verify() {
     return 0
   fi
   # Leállított szervernél indítás, futónál újraindítás.
-  if [[ "$(state)" == "offline" ]]; then power start; else power restart; fi
-  wait_state running 300 || true
+  restart_server
   verify_plugins "$since"
+  wait_query "${VERIFY_TIMEOUT_SECONDS}"
 }
 
 # --- Futtatás -------------------------------------------------------------------------------------------------------
