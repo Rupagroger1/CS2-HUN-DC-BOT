@@ -715,7 +715,11 @@ write_addon_configs() {
   # Admin: MySQL a játékszerver adatbázisában, magyar idő; a meglévő beállítások megmaradnak.
   content="$(read_file "$SA_CONFIG")"
   printf '%s\n' "$content" | grep -vE '^[[:space:]]*//' > "${WORK}/sa.in.json" || true
-  jq empty "${WORK}/sa.in.json" 2>/dev/null && [[ -s "${WORK}/sa.in.json" ]] || echo '{"ConfigVersion": 25}' > "${WORK}/sa.in.json"
+  # Ha még nincs (vagy nem olvasható), a plugin a hiányzó beállításokat alapértékkel tölti ki. (Üres bemenetre a jq
+  # semmit nem ír ki, ezért nem elég a „jq empty”: objektumnak kell lennie.)
+  if ! jq -e 'type == "object"' "${WORK}/sa.in.json" > /dev/null 2>&1; then
+    echo '{"ConfigVersion": 25}' > "${WORK}/sa.in.json"
+  fi
   DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq '
     .DatabaseConfig = ((.DatabaseConfig // {}) + {
       DatabaseType: "MySQL", DatabaseHost: env.DB_HOST, DatabasePort: (env.DB_PORT | tonumber),

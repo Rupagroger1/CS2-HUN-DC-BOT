@@ -176,7 +176,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin Advertisement\n');
     }
     if (dirs.has(`${CSS_DIR}/plugins/CS2-SimpleAdmin`)) {
-      const sa = files.has(SA_CONFIG) ? parseCssJson(files.get(SA_CONFIG).content).DatabaseConfig ?? {} : {};
+      let sa = {};
+      try { sa = files.has(SA_CONFIG) ? parseCssJson(files.get(SA_CONFIG).content).DatabaseConfig ?? {} : {}; } catch { sa = { hibas: true }; }
       appendLog(sa.DatabaseType === 'MySQL' && sa.DatabaseHost === 'db.kamu.hu' && sa.DatabasePassword === DB_PASSWORD
         ? '[INFO] (cssharp:PluginContext) Finished loading plugin CS2-SimpleAdmin\n'
         : '[EROR] (plugin:CS2-SimpleAdmin) Unable to connect to the database\n');
