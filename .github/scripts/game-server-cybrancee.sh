@@ -515,6 +515,7 @@ install_arena() {
     echo "::error::Előbb a CounterStrikeSharp kell (install-plugins)."
     exit 1
   fi
+  check_repo_files
   ensure_database
   zip="$(package_k4)"
   install_archive "$zip"
@@ -568,10 +569,40 @@ patch_lang_keys() {
   done
 }
 
+# A CounterStrikeSharp a szövegekben előbb a színkódokat ({green}, {lime} …) cseréli, utána tölti ki a {0}-féle helyeket.
+# Minden más kapcsos zárójeles szó (pl. egy lefordított „{zöldre}”) kivételt dob, és a plugin félbehagyja azt a lépést –
+# a RockTheVote gyári magyar fordítása így akasztotta meg a pályaváltást. A repó nyelvi fájljaiban csak ez a kettő lehet.
+CSS_COLORS='["default","white","darkred","green","lightyellow","lightblue","olive","lime","red","lightpurple","purple","grey","yellow","gold","silver","blue","darkblue","bluegrey","magenta","lightred","orange"]'
+check_lang_file() {
+  local file="$1" bad
+  [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
+  bad="$(jq -r --argjson colors "$CSS_COLORS" '
+    to_entries[] | select(.value | type == "string") | .key as $key
+    | [.value | scan("\\{([^{}]*)\\}")[0]
+       | select((test("^[0-9]+(,\\s*-?[0-9]+)?(:[^{}]*)?$") or ((ascii_downcase as $t | $colors | index($t)) != null)) | not)]
+    | select(length > 0) | "\($key): {\(join("}, {"))}"' "$file")" \
+    || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
+  if [[ -n "$bad" ]]; then
+    echo "::error::${file}: ismeretlen kapcsos zárójeles szó (csak színkód vagy {0}-féle hely lehet):"
+    sed 's/^/  - /' <<<"$bad"
+    exit 1
+  fi
+}
+
+# A repó saját fájljai (nyelvi fájlok, admin- és hirdetéslista): a hiba még a feltöltés előtt derüljön ki.
+check_repo_files() {
+  local file
+  for file in "${GAME_FILES_DIR}/configs/admins.json" "${GAME_FILES_DIR}/configs/Advertisement.json"; do
+    [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
+    jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
+  done
+  for file in K4-Arenas CS2-SimpleAdmin RockTheVote; do
+    check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
+  done
+}
+
 apply_arena_language() {
   local hu="${GAME_FILES_DIR}/lang/K4-Arenas/hu.json" content
-  [[ -f "$hu" ]] || { echo "::error::Hiányzik a magyar nyelvi fájl a repóból: ${hu}"; exit 1; }
-  jq empty "$hu" || { echo "::error::A magyar nyelvi fájl (${hu}) nem érvényes JSON."; exit 1; }
   echo "K4-Arenas: magyar szövegek (hu.json), előtag minden nyelven: [CS2-HUN]; alapnyelv: ${SERVER_LANGUAGE}"
   [[ "$DRY_RUN" == "true" ]] && return 0
   write_text "${K4_LANG_DIR}/hu.json" "$hu"
@@ -606,6 +637,7 @@ configure_arena() {
     echo "::error::Előbb a K4-Arenas kell (install-arena)."
     exit 1
   fi
+  check_repo_files
   ensure_database
   apply_arena_language
   remove_cfg_bot_quota
@@ -723,11 +755,8 @@ collection_maplist() {
 # SimpleAdmin pedig így rögtön a MySQL-hez kapcsolódik (különben egy SQLite-fájlt kezdene).
 write_addon_configs() {
   local admins="${GAME_FILES_DIR}/configs/admins.json" adverts="${GAME_FILES_DIR}/configs/Advertisement.json"
-  local sa_hu="${GAME_FILES_DIR}/lang/CS2-SimpleAdmin/hu.json" maplist content file
-  for file in "$admins" "$adverts" "$sa_hu"; do
-    [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
-    jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
-  done
+  local sa_hu="${GAME_FILES_DIR}/lang/CS2-SimpleAdmin/hu.json" rtv_hu="${GAME_FILES_DIR}/lang/RockTheVote/hu.json"
+  local maplist content
   maplist="${WORK}/maplist.txt"
   { echo "// A Workshop-gyűjtemény pályái (a game-server-cybrancee.sh install-addons írja, kézzel ne szerkeszd)"; collection_maplist; } > "$maplist"
   echo "Pályaszavazás – pályák: $(grep -vc '^//' "$maplist" || true)"
@@ -757,7 +786,10 @@ write_addon_configs() {
     cp "${WORK}/rtv.ours.json" "${WORK}/rtv.json"
   fi
   write_text "${RTV_CONFIG_DIR}/RockTheVote.json" "${WORK}/rtv.json"
-  patch_lang_keys "${RTV_DIR}/lang" "$(jq -cn --arg p "$PLUGIN_PREFIX" '{"rtv.prefix": $p, "votemap.prefix": $p, "extendtime.prefix": $p}')"
+  # A szavazó magyar szövegei a repóból (a gyári gépi fordításban „{zöldre}” állt a {green} helyén, és a pályaváltás
+  # üzenete kivételt dobott: a pálya nem váltott, az !rtv pedig a pálya végéig letiltva maradt).
+  write_text "${RTV_DIR}/lang/hu.json" "$rtv_hu"
+  patch_lang_keys "${RTV_DIR}/lang" "$(jq -c '{"rtv.prefix", "votemap.prefix", "extendtime.prefix"}' "$rtv_hu")" hu.json
   # Admin: MySQL a játékszerver adatbázisában, magyar idő; a meglévő beállítások megmaradnak.
   content="$(read_file "$SA_CONFIG")"
   printf '%s\n' "$content" | grep -vE '^[[:space:]]*//' > "${WORK}/sa.in.json" || true
@@ -818,6 +850,7 @@ install_addons() {
     echo "::error::Előbb a CounterStrikeSharp kell (install-plugins)."
     exit 1
   fi
+  check_repo_files
   ensure_database
   zip="$(package_addons)"
   install_archive "$zip"
