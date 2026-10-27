@@ -295,10 +295,23 @@ package_k4() {
 k4_config_exists() { exists "$(dirname "$K4_CONFIG")" "$(basename "$K4_CONFIG")"; }
 
 # Az adatbázis beírása és a csapatos (2v2/3v3) körök kivétele a plugin beállítófájljából.
+# A CounterStrikeSharp a generált fájl első sorába megjegyzést ír („// This configuration was automatically generated
+# by CounterStrikeSharp…”), amit ő maga olvasáskor kihagy, a jq viszont csak tiszta JSON-t ért. Ezért a teljes soros
+# megjegyzéseket félretesszük, és visszaíráskor a fájl elejére kerülnek. (JSON-szövegben nem lehet sortörés, így egy
+# „//”-rel kezdődő sor biztosan megjegyzés.)
 patch_k4_config() {
-  local original patched
+  local raw comments original patched err
+  raw="${WORK}/k4.raw"
+  comments="${WORK}/k4.comments"
   original="${WORK}/k4.json"
-  api GET "${API}/files/contents?file=$(uri "$K4_CONFIG")" > "$original"
+  api GET "${API}/files/contents?file=$(uri "$K4_CONFIG")" > "$raw"
+  grep -E '^[[:space:]]*//' "$raw" > "$comments" || true
+  grep -vE '^[[:space:]]*//' "$raw" > "$original" || true
+  # A tartalmat nem írjuk ki (benne lehet az adatbázis-jelszó), csak a jq sor/oszlop üzenetét.
+  if ! err="$(jq empty "$original" 2>&1)"; then
+    echo "::error::A K4-Arenas beállítófájlja (${K4_CONFIG}) a megjegyzések nélkül sem olvasható JSON-ként: ${err}"
+    exit 1
+  fi
   patched="${WORK}/k4.patched.json"
   DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq '
     .["database-settings"] = ((.["database-settings"] // {}) + {
@@ -311,7 +324,8 @@ patch_k4_config() {
   ' "$original" > "$patched"
   echo "A K4-Arenas beállítása: adatbázis beírva, csapatos körök: $(jq '[.["round-settings"][]? | select(((.TeamSize // .teamSize // .["team-size"] // 1) | tonumber) > 1)] | length' "$original") kivéve, egyéni körök: $(jq '.["round-settings"] | length' "$patched")."
   [[ "$DRY_RUN" == "true" ]] && return 0
-  api POST "${API}/files/write?file=$(uri "$K4_CONFIG")" -H "Content-Type: text/plain" --data-binary "@${patched}" > /dev/null
+  cat "$comments" "$patched" > "${WORK}/k4.out"
+  api POST "${API}/files/write?file=$(uri "$K4_CONFIG")" -H "Content-Type: text/plain" --data-binary "@${WORK}/k4.out" > /dev/null
 }
 
 wait_k4_config() {
