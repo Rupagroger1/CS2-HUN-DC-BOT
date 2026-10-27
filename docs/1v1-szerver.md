@@ -87,7 +87,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `!timeleft`, `!maps`, és a pálya vége előtti szavazás (a K4-Arenas 15 perces pályaideje szerint). A `!rtv` a pálya
     indulása után 1 perccel kérhető. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
     elég a gyűjteménybe tenni és újra futtatni. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
-    módosítható, az újrafuttatás csak a fenti két értéket állítja vissza;
+    módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
+    (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
+    nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
   - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek, 2 percenként
     egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
   - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
@@ -95,6 +97,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `game-server/lang/CS2-SimpleAdmin/hu.json`. Az adminok: `game-server/configs/admins.json` (a tulajdonos `@css/root`
     joggal); a szerveren már felvett adminok megmaradnak;
   - minden üzenet előtagja `[CS2-HUN]`.
+  A repó nyelvi fájljaiban (`game-server/lang/*/hu.json`) kapcsos zárójelben csak színkód (`{green}`, `{lime}` …) vagy
+  kitöltendő hely (`{0}`, `{1:N2}`) állhat; a szkript (`install-arena`, `configure-arena`, `install-addons`) ezt minden
+  feltöltés előtt ellenőrzi, és hibánál a kulcs nevével piros.
   A SimpleAdmin szórakoztató parancsai és rejtőzködő modulja, a más rendszerekhez való natív könyvtárak és a
   hibakereső fájlok nem kerülnek fel. A naplóból ellenőrzi a betöltést; adatbázis- vagy betöltési hibánál piros, és a
   hibasor után kiírja a következő sorokat is (ott áll az oka).

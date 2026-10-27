@@ -380,7 +380,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           addFile(`${SA_LANG}/en.json`, '{"sa_prefix": "{lightred}[SA] {default}", "sa_kick": "Kick"}');
           // A gyári nyelvi fájlok BOM-mal és „//” megjegyzéssel (a jq így nem olvasná).
           addFile(`${RTV_LANG}/en.json`, `${BOM}{\n  // English\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "Next map: {0}"\n}`);
-          addFile(`${RTV_LANG}/hu.json`, `${BOM}{\n  // Hungarian\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "A köv. pálya ez lesz: {0}"\n}`);
+          addFile(`${RTV_LANG}/hu.json`, `${BOM}{\n  // Hungarian\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "A köv. pálya ez lesz: {0}",\n  "general.changing-map": "A térkép módosítása {zöldre}{0}"\n}`);
           addFile(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`, '//Put your map list here\nde_dust2\n');
         }
         if (/^k4-arenas/.test(file)) {
@@ -444,7 +444,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
   });
 }
 
-function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
+function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: extraEnv = {} }) {
   return new Promise((resolve) => {
     const env = {
       PATH: process.env.PATH,
@@ -464,6 +464,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
       VERIFY_TIMEOUT_SECONDS: '6',
       LEAVE_TIMEOUT_SECONDS: '5',
       QUERY_TIMEOUT_SECONDS: '8',
+      ...extraEnv,
     };
     const child = spawn('bash', [SCRIPT], { env });
     let out = '';
@@ -709,9 +710,12 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     check('kiegészítők: pályát bárki ajánlhat, !rtv 1 perc után; a régi szavazó beállítása lecserélve',
       rtvConfig.ConfigVersion === 26 && rtvConfig.Nominate?.Permission === '' && rtvConfig.Rtv?.MapStartDelay === 60 && rtvConfig.Version === undefined && rtvConfig.MapsInCoolDown === undefined, JSON.stringify(rtvConfig));
     const rtvHu = JSON.parse(panel.files.get(`${RTV_LANG}/hu.json`).content);
-    check('kiegészítők: a pályaszavazás előtagja [CS2-HUN] (a BOM-os, megjegyzéses gyári fájlokban is), a szövegek maradtak',
-      rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['extendtime.prefix'] === rtvHu['rtv.prefix'] && rtvHu.nextmap === 'A köv. pálya ez lesz: {0}'
-      && JSON.parse(panel.files.get(`${RTV_LANG}/en.json`).content)['votemap.prefix'] === rtvHu['rtv.prefix'], JSON.stringify(rtvHu));
+    check('kiegészítők: a pályaszavazás magyar szövegei a repóból (a hibás gyári „{zöldre}” helyett), [CS2-HUN] előtaggal',
+      panel.files.get(`${RTV_LANG}/hu.json`).content === REPO_FILE('lang', 'RockTheVote', 'hu.json') && !/zöldre/.test(panel.files.get(`${RTV_LANG}/hu.json`).content)
+      && rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['extendtime.prefix'] === rtvHu['rtv.prefix'] && rtvHu['general.changing-map'] === 'Pályaváltás: {green}{0}', JSON.stringify(rtvHu));
+    const rtvEn = JSON.parse(panel.files.get(`${RTV_LANG}/en.json`).content.replace(/^\uFEFF/, '').replace(/^\s*\/\/.*$/gm, ''));
+    check('kiegészítők: a többi nyelvi fájlban (BOM-os, megjegyzéses gyári fájl) csak az előtag változik',
+      rtvEn['votemap.prefix'] === rtvHu['rtv.prefix'] && rtvEn['rtv.prefix'] === rtvHu['rtv.prefix'] && rtvEn.nextmap === 'Next map: {0}', JSON.stringify(rtvEn));
     const sa = parseCssJson(panel.files.get(SA_CONFIG).content);
     check('kiegészítők: az admin plugin a játékszerver MySQL-adatbázisát használja, magyar idővel',
       sa.DatabaseConfig?.DatabaseType === 'MySQL' && sa.DatabaseConfig.DatabaseName === 's7_arena' && sa.DatabaseConfig.DatabaseUser === 'u7_kamu'
@@ -731,6 +735,18 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     const rtv2 = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
     check('kiegészítők ismét: a szavazó egyéb beállításai megmaradnak, a két saját érték visszaáll',
       rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === 2 && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === '', JSON.stringify(rtv2));
+
+    // Hibás repó-fordítás (ismeretlen kapcsos zárójeles szó, mint a gyári „{zöldre}”): piros, mielőtt bármi felkerülne.
+    const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lang-'));
+    fs.cpSync(path.join(ROOT, 'game-server'), badDir, { recursive: true });
+    fs.writeFileSync(path.join(badDir, 'lang', 'RockTheVote', 'hu.json'),
+      JSON.stringify({ ...JSON.parse(REPO_FILE('lang', 'RockTheVote', 'hu.json')), 'general.changing-map': 'A térkép módosítása {zöldre}{0}' }, null, 2));
+    const uploadsBefore = panel.uploads.length;
+    const badLang = await runScript(panel, { action: 'install-addons', env: { GAME_FILES_DIR: badDir } });
+    fs.rmSync(badDir, { recursive: true, force: true });
+    check('kiegészítők: hibás fordításnál ({zöldre}) piros a kulccsal, és semmi nem kerül fel', badLang.code !== 0
+      && /general\.changing-map: \{zöldre\}/.test(badLang.out) && panel.uploads.length === uploadsBefore
+      && panel.files.get(`${RTV_LANG}/hu.json`).content === REPO_FILE('lang', 'RockTheVote', 'hu.json'), badLang.out.slice(-600));
 
     // Rossz adatbázis-jelszó: a futás piros, a hibasorral.
     panel.databases[0].password = 'mas-jelszo';
