@@ -13,6 +13,9 @@
 #   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása: MySQL-adatbázis a játékszervernek (a panelen, ha még
 #                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
 #                      2v2/3v3 körök kivétele (az ELO csak egy az egy elleni párbajt számol), újraindítás, ellenőrzés.
+#   show-config      - csak lekérdezés: a beállítófájlok (server.cfg, a CounterStrikeSharp core.json, a K4-Arenas
+#                      beállításai), a pluginok és beállítómappák listája, a letöltött Workshop-pályák, a .NET-futtató
+#                      verziója és a lemezhasználat. A jelszavakat, tokeneket elrejti.
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
 #                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
 #                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
@@ -516,6 +519,86 @@ set_collection() {
   fi
 }
 
+# --- Beállítások megtekintése (csak olvasás) -----------------------------------------------------------------------
+read_file() { api GET "${API}/files/contents?file=$(uri "$1")" 2>/dev/null || true; }
+
+# A jelszó, token, kulcs jellegű értékek elrejtése: JSON-kulcsoknál ("password": "…", "DatabasePassword": "…"), a
+# napló-továbbítás címének kulcsrészénél (…/cs2-log/<kulcs>) és a cfg-k jelszavas parancsainál.
+mask_secrets() {
+  sed -E \
+    -e 's/("[A-Za-z_-]*([Pp]assword|[Tt]oken|[Ss]ecret|[Aa]pi[Kk]ey|[Ww]ebhook)[A-Za-z_-]*"[[:space:]]*:[[:space:]]*")[^"]*"/\1••••"/g' \
+    -e 's#(/cs2-log/)[^"[:space:]]*#\1••••#g' \
+    -e 's/^([[:space:]]*(rcon_password|sv_password|sv_setsteamaccount)[[:space:]]+).*/\1"••••"/'
+}
+
+show_file() {
+  # show_file <útvonal> [legfeljebb ennyi sor]
+  local file="$1" max="${2:-150}" content
+  content="$(read_file "$file")"
+  echo "--- ${file#/game/csgo/}"
+  if [[ -z "$content" ]]; then echo "  (nincs ilyen fájl, vagy üres)"; return 0; fi
+  printf '%s\n' "$content" | mask_secrets | head -n "$max" | sed 's/^/  | /'
+}
+
+list_dir() {
+  # list_dir <mappa> – a mappa elemei („/” a mappák végén), vagy jelzés, ha nincs
+  local body
+  if ! body="$(api GET "${API}/files/list?directory=$(uri "$1")" 2>/dev/null)"; then
+    echo "  (nincs: $1)"
+    return 0
+  fi
+  jq -r '.data[].attributes | "  - \(.name)\(if .is_file then "  (\(.size) bájt)" else "/" end)"' <<<"$body" 2>/dev/null | sort || true
+}
+
+# A szerver által letöltött Workshop-pályák: elemenként a .vpk fájlok neve (= a pálya neve, ezt kell a pályalistába írni).
+WORKSHOP_DIR="/game/bin/linuxsteamrt64/steamapps/workshop/content/730"
+show_workshop_maps() {
+  local body ids id
+  echo "--- Letöltött Workshop-pályák (${WORKSHOP_DIR})"
+  if ! body="$(api GET "${API}/files/list?directory=$(uri "$WORKSHOP_DIR")" 2>/dev/null)"; then
+    echo "  (nincs ilyen mappa)"
+    return 0
+  fi
+  ids="$(jq -r '.data[].attributes | select(.is_file | not) | .name' <<<"$body" 2>/dev/null || true)"
+  for id in $ids; do
+    api GET "${API}/files/list?directory=$(uri "${WORKSHOP_DIR}/${id}")" 2>/dev/null \
+      | jq -r --arg id "$id" '[.data[].attributes | select(.is_file and (.name | endswith(".vpk"))) | "\(.name | rtrimstr(".vpk"))  (\(.size / 1048576 | floor) MB)"]
+                             | "  - \($id): \(if length == 0 then "(nincs .vpk)" else join(", ") end)"' 2>/dev/null || echo "  - ${id}: (nem olvasható)"
+  done
+}
+
+show_disk() {
+  local info resources limit used
+  info="$(api GET "${API}" 2>/dev/null || true)"
+  resources="$(api GET "${API}/resources" 2>/dev/null || true)"
+  limit="$(jq -r '.attributes.limits.disk // empty' <<<"$info" 2>/dev/null || true)"
+  used="$(jq -r '.attributes.resources.disk_bytes // empty' <<<"$resources" 2>/dev/null || true)"
+  if [[ -n "$used" ]]; then used="$((used / 1048576)) MB"; else used="?"; fi
+  if [[ -z "$limit" ]]; then limit="?"; elif [[ "$limit" == "0" ]]; then limit="korlátlan"; else limit="${limit} MB"; fi
+  echo "Lemez: ${used} használatban, keret: ${limit}"
+  summary "- Lemez: ${used} / ${limit}"
+}
+
+show_config() {
+  show_disk
+  echo "--- A CounterStrikeSharp .NET-futtatója (addons/counterstrikesharp/dotnet/shared/Microsoft.NETCore.App)"
+  list_dir "${CSS_DIR}/dotnet/shared/Microsoft.NETCore.App"
+  echo "--- Pluginok (addons/counterstrikesharp/plugins)"
+  list_dir "${CSS_DIR}/plugins"
+  echo "--- Megosztott könyvtárak (addons/counterstrikesharp/shared)"
+  list_dir "${CSS_DIR}/shared"
+  echo "--- Plugin-beállítások (addons/counterstrikesharp/configs/plugins)"
+  list_dir "${CSS_DIR}/configs/plugins"
+  echo "--- A K4-Arenas nyelvi fájljai"
+  list_dir "${CSS_DIR}/plugins/K4-Arenas/lang"
+  show_file "${CSGO_DIR}/cfg/server.cfg"
+  show_file "${CSS_DIR}/configs/core.json"
+  show_file "${CSS_DIR}/configs/admins.json"
+  show_file "$K4_CONFIG" 250
+  show_file "${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg"
+  show_workshop_maps
+}
+
 status() {
   local mm css gi
   mm="nincs"; css="nincs"; gi="nincs beírva"
@@ -553,6 +636,9 @@ check_access
 case "$ACTION" in
   status)
     status
+    ;;
+  show-config)
+    show_config
     ;;
   install-plugins)
     mm_name="$(download_metamod)"

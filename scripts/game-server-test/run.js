@@ -83,6 +83,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     addDir(path.posix.dirname(file));
     files.set(file, { content, modified });
   };
+  panel.addFile = addFile;
+  panel.addDir = addDir;
   const listing = (dir) => {
     const norm = dir.replace(/\/+$/, '') || '/';
     if (!dirs.has(norm)) return null;
@@ -195,7 +197,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     const route = url.pathname.slice(prefix.length) || '/';
     const payload = () => JSON.parse(body.toString('utf8') || '{}');
     switch (`${req.method} ${route}`) {
-      case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID, relationships: { allocations: { object: 'list', data: [
+      case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID, limits: { disk: 61440, memory: 6144 }, relationships: { allocations: { object: 'list', data: [
         { object: 'allocation', attributes: { id: 2, ip: '10.0.0.9', ip_alias: null, port: 27020, is_default: false } },
         { object: 'allocation', attributes: { id: 1, ip: '127.0.0.1', ip_alias: null, port: panel.a2sPort, is_default: true } },
       ] } } } }); return;
@@ -219,7 +221,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           res.end('no healthy upstream');
           return;
         }
-        json(res, 200, { attributes: { current_state: panel.state } }); return;
+        json(res, 200, { attributes: { current_state: panel.state, resources: { disk_bytes: 40 * 1024 ** 3 } } }); return;
       case 'POST /power': {
         const { signal } = payload();
         panel.power.push(signal);
@@ -356,6 +358,26 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     check('status: lekérdezi a szervert (pálya, játékosok)', /A szerver válaszol \(127\.0\.0\.1:\d+\): pálya: de_dust2, játékosok: 3\/16 \(ebből bot: 2\)/.test(out), out);
     check('status: az indítási sablon és a pályás változók látszanak', /\+host_workshop_collection \{\{HOST_WORKSHOP_COLLECTION\}\}/.test(out) && /SRCDS_MAP = de_dust2/.test(out) && /STEAM_ACC \(érték elrejtve\)/.test(out), out);
     check('status: a GSLT-token nem került a kimenetbe', !out.includes(GSLT), out);
+    panel.server.close();
+  }
+
+  {
+    const panel = await createPanel();
+    await runScript(panel, { action: 'install-plugins' });
+    await runScript(panel, { action: 'install-arena' });
+    const LOG_KEY = 'NaploKulcs0123456789abcdefXYZ';
+    panel.addFile('/game/csgo/cfg/server.cfg', `hostname "CS2 HUN"\nrcon_password "rcon-titok-55"\nsv_password ""\nlog on\nlogaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"\nbot_quota 2\n`);
+    panel.addFile('/game/csgo/addons/counterstrikesharp/configs/core.json', '{\n  "ServerLanguage": "en",\n  "PluginHotReloadEnabled": true\n}\n');
+    panel.addDir('/game/csgo/addons/counterstrikesharp/dotnet/shared/Microsoft.NETCore.App/8.0.11');
+    panel.addFile('/game/bin/linuxsteamrt64/steamapps/workshop/content/730/3172439876/am_blackline.vpk', 'x'.repeat(3 * 1048576));
+    panel.addFile('/game/bin/linuxsteamrt64/steamapps/workshop/content/730/3139172262/redline.vpk', 'x');
+    const calls = panel.calls.length;
+    const { code, out } = await runScript(panel, { action: 'show-config' });
+    check('beállítások: lefut, nem ír, nem indít újra', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')), JSON.stringify(panel.calls.slice(calls)));
+    check('beállítások: lemez, .NET-verzió, pluginok', /Lemez: 40960 MB használatban, keret: 61440 MB/.test(out) && /- 8\.0\.11\//.test(out) && /- K4-Arenas\//.test(out), out.slice(0, 1500));
+    check('beállítások: a fájlok tartalma látszik', /\| bot_quota 2/.test(out) && /"ServerLanguage": "en"/.test(out) && /round-settings/.test(out), out.slice(0, 3000));
+    check('beállítások: a Workshop-pályák neve és mérete', /- 3172439876: am_blackline {2}\(3 MB\)/.test(out) && /- 3139172262: redline/.test(out), out.slice(-1500));
+    check('beállítások: a titkok rejtve', !out.includes(LOG_KEY) && !out.includes('rcon-titok-55') && !out.includes(DB_PASSWORD) && /cs2-log\/••••/.test(out), out);
     panel.server.close();
   }
 
