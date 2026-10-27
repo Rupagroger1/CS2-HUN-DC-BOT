@@ -242,6 +242,15 @@ class ArenaRatings {
     return { ...player, rank, minDuels: this.minDuels };
   }
 
+  // Több játékos egyszerre (a játékszerver pluginjának): Map(steamId64 -> játékos a helyezéssel | null).
+  async getPlayers(steamIds) {
+    const result = new Map();
+    for (const id of steamIds) {
+      result.set(String(id), await this.getPlayer(id));
+    }
+    return result;
+  }
+
   // A játékos legutóbbi párbajai (a profilhoz), az ellenfél nevével.
   async getRecentDuels(steamId64, limit = 5) {
     if (!this.guildId || !steamId64) return [];

@@ -1359,6 +1359,8 @@ const arenaLogReceiver = new ArenaLogReceiver({
   allowedIps: process.env.ARENA_LOG_ALLOWED_IPS,
   serverAddress: process.env.ARENA_SERVER_ADDRESS,
   ingest: new ArenaLogIngest({ ratings: arenaRatings }),
+  // A játékszerver saját pluginjának olvasó végpontja (ELO a táblán, !elo, !top).
+  api: arenaRatings,
 });
 const arenaServer = new ArenaServerService(client, {
   ratings: arenaRatings,

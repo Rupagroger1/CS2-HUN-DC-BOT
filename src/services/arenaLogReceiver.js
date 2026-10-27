@@ -8,6 +8,10 @@
 // - Csak a játékszerver IP-jéről fogad (az ARENA_SERVER_ADDRESS feloldott címe, és az ARENA_LOG_ALLOWED_IPS-ben
 //   megadottak). Így a titok önmagában (a kapcsolat titkosítatlan) sem elég ahhoz, hogy valaki hamis párbajt küldjön.
 // - Amíg nincs ARENA_LOG_TOKEN, a fogadó nem indul el, és a bot nem nyit portot.
+// - Ugyanitt egy olvasó végpont is van a játékszerver saját pluginjának (CS2HUN): GET /cs2-api/<ARENA_LOG_TOKEN>/players
+//   ?ids=<SteamID64,...> a játékosok ELO-ja és helyezése (a táblához, a belépési üzenethez, a !elo parancshoz), és
+//   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top). Ugyanaz a kulcs és ugyanaz az IP-szűrés védi,
+//   mint a naplót: csak a játékszerverről kérdezhető. Csak olvas, nevet és Steam-azonosítót a toplistán kívül nem ad ki.
 const http = require('node:http');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -15,6 +19,10 @@ const net = require('node:net');
 const { parseServerAddress } = require('./a2sQuery');
 
 const PATH_PREFIX = '/cs2-log/';
+const API_PREFIX = '/cs2-api/';
+const MAX_API_IDS = 64;
+const MAX_API_TOP = 20;
+const STEAM_ID64_PATTERN = /^7656\d{13}$/;
 const MAX_BODY_BYTES = 512 * 1024;
 const MIN_TOKEN_LENGTH = 24;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -50,6 +58,8 @@ class ArenaLogReceiver {
     this.staticIps = parseIpList(options.allowedIps);
     this.serverAddress = parseServerAddress(options.serverAddress);
     this.ingest = options.ingest ?? null;
+    // Az olvasó végpont adatforrása: getPlayers(ids) -> Map(steamId64 -> játékos | null), getLeaderboard(limit).
+    this.api = options.api ?? null;
     this.lookup = options.lookup ?? ((host) => dns.lookup(host, { all: true }));
     this.server = null;
     this.allowed = new Set(this.staticIps);
@@ -151,25 +161,41 @@ class ArenaLogReceiver {
     res.end(body);
   }
 
+  replyJson(res, status, value) {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(value));
+  }
+
+  // Csak a játékszerver IP-jéről (a kulcs önmagában nem elég, a kapcsolat titkosítatlan).
+  async remoteAllowed(req) {
+    if (Date.now() - this.allowedRefreshedAt > ALLOWED_REFRESH_MS) {
+      await this.refreshAllowed();
+    }
+    const remote = normalizeIp(req.socket?.remoteAddress);
+    if (this.allowed.has(remote)) return remote;
+    if (!this.rejectedIps.has(remote) && this.rejectedIps.size < 50) {
+      this.rejectedIps.add(remote);
+      console.warn(`1v1 napló-fogadó: helyes kulccsal, de ismeretlen IP-ről (${remote}) jött kérés, elutasítva. `
+        + 'Ha ez a játékszerver, add meg az ARENA_LOG_ALLOWED_IPS beállításban.');
+    }
+    return null;
+  }
+
   async handle(req, res) {
     const url = String(req.url ?? '');
     const path = url.split('?')[0];
+    if (req.method === 'GET' && path.startsWith(API_PREFIX)) {
+      await this.handleApi(req, res, url);
+      return;
+    }
     if (req.method !== 'POST' || !path.startsWith(PATH_PREFIX) || !this.tokenMatches(path.slice(PATH_PREFIX.length))) {
       req.resume();
       this.reply(res, 404, 'Not found');
       return;
     }
-    if (Date.now() - this.allowedRefreshedAt > ALLOWED_REFRESH_MS) {
-      await this.refreshAllowed();
-    }
-    const remote = normalizeIp(req.socket?.remoteAddress);
-    if (!this.allowed.has(remote)) {
+    const remote = await this.remoteAllowed(req);
+    if (!remote) {
       req.resume();
-      if (!this.rejectedIps.has(remote) && this.rejectedIps.size < 50) {
-        this.rejectedIps.add(remote);
-        console.warn(`1v1 napló-fogadó: helyes kulccsal, de ismeretlen IP-ről (${remote}) jött napló, elutasítva. `
-          + 'Ha ez a játékszerver, add meg az ARENA_LOG_ALLOWED_IPS beállításban.');
-      }
       this.reply(res, 403, 'Forbidden');
       return;
     }
@@ -208,8 +234,53 @@ class ArenaLogReceiver {
   }
 }
 
+// A közös rész a játékos-adatokban: a plugin ennyit kap (nevet és Discord-azonosítót nem).
+function publicPlayer(player) {
+  if (!player) return { elo: null, rank: null, wins: 0, losses: 0, ranked: false };
+  return {
+    elo: player.elo,
+    rank: player.rank ?? null,
+    wins: player.wins,
+    losses: player.losses,
+    ranked: player.rank != null,
+  };
+}
+
+ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
+  req.resume();
+  const parsed = new URL(url, 'http://localhost');
+  const rest = parsed.pathname.slice(API_PREFIX.length);
+  const slash = rest.indexOf('/');
+  const token = slash === -1 ? rest : rest.slice(0, slash);
+  const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
+  if (!this.api || !this.tokenMatches(token) || !['players', 'top'].includes(endpoint)) {
+    this.reply(res, 404, 'Not found');
+    return;
+  }
+  if (!await this.remoteAllowed(req)) {
+    this.reply(res, 403, 'Forbidden');
+    return;
+  }
+  if (endpoint === 'players') {
+    const ids = [...new Set(String(parsed.searchParams.get('ids') ?? '').split(',').map((id) => id.trim()))]
+      .filter((id) => STEAM_ID64_PATTERN.test(id))
+      .slice(0, MAX_API_IDS);
+    const found = ids.length ? await this.api.getPlayers(ids) : new Map();
+    const players = {};
+    for (const id of ids) players[id] = publicPlayer(found.get(id) ?? null);
+    this.replyJson(res, 200, { players, minDuels: this.api.minDuels ?? null });
+    return;
+  }
+  const limit = Math.max(1, Math.min(MAX_API_TOP, Number.parseInt(parsed.searchParams.get('limit') ?? '', 10) || 5));
+  const rows = await this.api.getLeaderboard(limit);
+  this.replyJson(res, 200, {
+    players: rows.map((row) => ({ rank: row.rank, name: row.name ?? '?', elo: row.elo, wins: row.wins, losses: row.losses })),
+  });
+};
+
 module.exports = {
   ArenaLogReceiver,
   PATH_PREFIX,
+  API_PREFIX,
   MIN_TOKEN_LENGTH,
 };
