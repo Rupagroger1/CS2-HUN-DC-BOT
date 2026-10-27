@@ -65,6 +65,16 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
   naplóból ellenőrzi, hogy a plugin betöltődött és elérte az adatbázist. Az adatbázis jelszava csak a beállítófájlba kerül.
+- `configure-arena`: az aréna beállításai a tulajdonos döntése szerint (2026-10-27):
+  - csak a **puska, AWP, pisztoly és Scout** kör (a K4-Arenas `round-settings`-ében), a `!guns` menüben csak puska és
+    pisztoly választható (az AWP- és a Scout-kör fegyvere fix); ha az alapkör kikapcsolt kör volt, a puska lesz az;
+  - magyar szövegek: `game-server/lang/K4-Arenas/hu.json` (a repóban szerkeszthető), és a `[CS2-HUN]` előtag minden
+    nyelvi fájlban (a gyári `[K4-Arenas]` helyett);
+  - a CounterStrikeSharp alapnyelve (`core.json` → `ServerLanguage`) magyar: ezen írnak a pluginok annak, aki nem
+    választott mást (`!lang`).
+  Újraindít, és a naplóból ellenőrzi, hogy a plugin betöltődött. Az `install-arena` is alkalmazza a nyelvi részt, mert
+  egy frissítés felülírja a nyelvi fájlokat. A körök listája a szkriptben (`K4_ROUNDS`) van; ha egy K4-frissítés
+  átnevezné a köröket, semmit nem kapcsol ki, csak figyelmeztet.
 - `set-collection` (a `value` mezőben a Workshop-gyűjtemény azonosítója): a szerver ennek a gyűjteménynek a pályáiról indul
   (a panel „Workshop Collection” beállítása), újraindítással. Megvárja, hogy a szerver ténylegesen újrainduljon és a
   pályák letöltése után válaszoljon (legfeljebb 15 percig), és kiírja, melyik pályán fut. Ha nem válaszol, a futás piros;
