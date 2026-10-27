@@ -18,7 +18,7 @@ on:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, install-plugins, patch-gameinfo, install-arena, set-collection]
+        options: [status, show-config, install-plugins, patch-gameinfo, install-arena, set-collection]
         default: status
       value:
         description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója)'
