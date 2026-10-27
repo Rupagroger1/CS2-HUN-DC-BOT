@@ -66,3 +66,30 @@ jobs:
       # PR-on: ha egy CSS/JS fájl változik, de a HTML-ek ujjlenyomata nem, a PR piros (javítás: cd website && node scripts/stamp-assets.mjs).
       - name: Weboldal-ellenőrzés
         run: node .github/scripts/website-check.mjs website
+
+  # A játékszerver saját pluginja (game-server/plugin/CS2HUN): fordul-e a szerveren futó CounterStrikeSharp-változatra
+  # (1.0.378, .NET 10). Ugyanígy fordítja a „Game server (Cybrancee)” install-addons lépése is.
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: game-server/plugin
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: CS2HUN plugin fordítása
+        run: dotnet publish game-server/plugin/CS2HUN/CS2HUN.csproj -c Release -o "${RUNNER_TEMP}/cs2hun-plugin"
+
+      - name: A kimenet csak a plugin és a nyelvi fájlok
+        run: |
+          ls -R "${RUNNER_TEMP}/cs2hun-plugin"
+          test -f "${RUNNER_TEMP}/cs2hun-plugin/CS2HUN.dll"
+          test -f "${RUNNER_TEMP}/cs2hun-plugin/lang/hu.json"
+          if ls "${RUNNER_TEMP}/cs2hun-plugin" | grep -q '^CounterStrikeSharp'; then
+            echo "::error::A CounterStrikeSharp.API.dll nem kerülhet a plugin mellé (a szerveré fut)."; exit 1
+          fi
