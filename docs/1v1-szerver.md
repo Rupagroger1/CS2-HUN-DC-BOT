@@ -72,8 +72,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
   - Ütemezve 3 óránként is lefut, és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
-    küld. Kivétel a `panel_console.py` `KNOWN_CSS` listája: ezek a hibák külön jelölve látszanak, de nem tesznek pirossá
-    (most: a SimpleAdmin `sv_hibernate_when_empty` javaslata, amíg a tulajdonos nem dönt róla). A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
+    küld. A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
     mutatja.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
@@ -85,6 +84,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     létszámnál nincs bot. Ehhez `bot_quota_mode normal` kell (a K4-Arenas állítja be), ezért a `server.cfg`
     `bot_quota` és `bot_quota_mode` sorai kikerülnek. A fájl többi sora (a napló-továbbítás kulcsa is) változatlan
     marad, és a futás nem írja ki;
+  - **nincs altatás üresen** (a tulajdonos döntése, 2026-10-27): a `server.cfg`-be `sv_hibernate_when_empty 0` kerül
+    (az esetleges régi sor helyett), mert a SimpleAdmin altatás közben nem működik rendesen. Ha a `server.cfg` nem
+    olvasható, nem ír semmit;
   - csak a **puska, AWP, pisztoly és Scout** kör (a K4-Arenas `round-settings`-ében), a `!guns` menüben csak puska és
     pisztoly választható (az AWP- és a Scout-kör fegyvere fix); ha az alapkör kikapcsolt kör volt, a puska lesz az;
   - magyar szövegek: `game-server/lang/K4-Arenas/hu.json` (a repóban szerkeszthető), és a `[CS2-HUN]` előtag minden
@@ -192,7 +194,7 @@ sv_region 3               // Európa
 rcon_password ""          // RCON nem kell a bothoz: üresen hagyva ki van kapcsolva
 mp_autoteambalance 0
 mp_limitteams 0
-sv_hibernate_when_empty 1
+sv_hibernate_when_empty 0 // üresen is ébren marad (a SimpleAdmin kéri; a configure-arena állítja be)
 ```
 
 A bothoz **nem kell** RCON-jelszó és plugin sem: a bot ugyanazt a nyilvános lekérdezést használja, amit a Steam

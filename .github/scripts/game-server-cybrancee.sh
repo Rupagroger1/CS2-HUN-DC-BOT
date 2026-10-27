@@ -528,6 +528,7 @@ install_arena() {
   apply_arena_language
   apply_arena_gameconfig
   remove_cfg_bot_quota
+  set_cfg_no_hibernate
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
     return 0
@@ -669,6 +670,24 @@ remove_cfg_bot_quota() {
   write_text "$SERVER_CFG" "${WORK}/server.cfg"
 }
 
+# Üres szervernél nincs altatás (a tulajdonos döntése, 2026-10-27): a SimpleAdmin altatás közben nem működik rendesen
+# („Detected setting sv_hibernate_when_empty true”). A server.cfg többi sora (a napló-kulcs is) változatlan marad.
+HIBERNATE_CFG_LINE='sv_hibernate_when_empty 0'
+set_cfg_no_hibernate() {
+  local content
+  content="$(read_file "$SERVER_CFG")"
+  # Ha a fájl nem olvasható, inkább nem írunk (különben egy üres server.cfg kerülne fel).
+  [[ -n "$content" ]] || { echo "::warning::A server.cfg nem olvasható: a sv_hibernate_when_empty nem változott."; return 0; }
+  if grep -qE '^[[:space:]]*sv_hibernate_when_empty[[:space:]]+"?0"?[[:space:]]*$' <<<"$content" \
+    && [[ "$(grep -cE '^[[:space:]]*sv_hibernate_when_empty([[:space:]]|$)' <<<"$content")" == "1" ]]; then
+    return 0
+  fi
+  echo "server.cfg: ${HIBERNATE_CFG_LINE} – a szerver üresen is ébren marad (a SimpleAdmin így működik rendesen)."
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  { grep -vE '^[[:space:]]*sv_hibernate_when_empty([[:space:]]|$)' <<<"$content" || true; echo "$HIBERNATE_CFG_LINE"; } > "${WORK}/server.cfg"
+  write_text "$SERVER_CFG" "${WORK}/server.cfg"
+}
+
 configure_arena() {
   if ! exists "${CSS_DIR}/plugins" K4-Arenas || ! k4_config_exists; then
     echo "::error::Előbb a K4-Arenas kell (install-arena)."
@@ -679,6 +698,7 @@ configure_arena() {
   apply_arena_language
   apply_arena_gameconfig
   remove_cfg_bot_quota
+  set_cfg_no_hibernate
   patch_k4_config
   local mark
   mark="$(css_log_mark)"

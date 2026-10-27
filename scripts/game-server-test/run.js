@@ -591,8 +591,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
-      /CounterStrikeSharp-napló: 5 hiba \(4 féle\), ebből az utolsó 3 órában: 3/.test(out)
-      && /sv_hibernate_when_empty true.*\n {6}↳ ismert, a tulajdonos döntésére vár/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
+      /CounterStrikeSharp-napló: 5 hiba \(4 féle\), ebből az utolsó 3 órában: 4/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
       && /1× \(utoljára [0-9:]+\) \[EROR\] plugin:Regi/.test(out) && /Napló: log-all20261027\.txt/.test(out), out);
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
@@ -729,12 +728,14 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A korábban javasolt bot-sorok a server.cfg-ben (fill módban a bot-kiegészítő nem működne).
     const LOG_KEY = 'NaploKulcsBots0123456789abcXYZ';
     const keep = ['log on', 'logaddress_delall_http', `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`, 'mp_bot_quota_note 1', '// bot_quota régi megjegyzés'];
-    panel.addFile('/game/csgo/cfg/server.cfg', [keep[0], keep[1], keep[2], 'bot_quota 2', '  bot_quota_mode fill', keep[3], keep[4], ''].join('\n'));
+    panel.addFile('/game/csgo/cfg/server.cfg', [keep[0], keep[1], keep[2], 'bot_quota 2', '  bot_quota_mode fill', 'sv_hibernate_when_empty 1', keep[3], keep[4], ''].join('\n'));
     panel.power.length = 0;
     const { code, out } = await runScript(panel, { action: 'configure-arena' });
     const cfg = panel.files.get('/game/csgo/cfg/server.cfg').content;
     check('aréna-beállítás: a server.cfg bot-sorai kikerültek, a többi sor (a napló-kulcs is) változatlan, és nem látszik',
-      cfg === `${keep.join('\n')}\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
+      cfg === `${keep.join('\n')}\nsv_hibernate_when_empty 0\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
+    check('aréna-beállítás: üresen sincs altatás (a régi sv_hibernate_when_empty 1 helyett 0)', /sv_hibernate_when_empty 0 – a szerver üresen is ébren marad/.test(out)
+      && (cfg.match(/sv_hibernate_when_empty/g) ?? []).length === 1, JSON.stringify(cfg));
     const after = parseCssJson(panel.files.get(K4_CONFIG).content);
     check('aréna-beállítás: lefut, újraindít, ellenőriz', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart']) && /A K4-Arenas betöltődött/.test(out), out.slice(-800));
     check('aréna-beállítás: a körök, az előtag és a nyelv újra a választott', JSON.stringify(after['round-settings'].map((r) => r.TranslationName)) === JSON.stringify(['k4.rounds.rifle', 'k4.rounds.pistol', 'k4.rounds.scout', 'k4.rounds.awp'])
