@@ -115,6 +115,22 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
     `game-server/lang/CS2-SimpleAdmin/hu.json`. Az adminok: `game-server/configs/admins.json` (a tulajdonos `@css/root`
     joggal); a szerveren már felvett adminok megmaradnak;
+  - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
+    minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
+    fordul-e. Amit tud:
+    - **ELO a táblán:** a bot ELO-ja (ugyanaz, mint a `/1v1`-ben és a cs2hun.hu/1v1 oldalon) a név mellett, Premier-féle
+      számként. 30 mp-enként és körkezdéskor frissül.
+    - **Belépés:** „Rupa csatlakozott · 1650 ELO · 3. hely” (vagy „új játékos”). SteamID és ország nincs benne; a gyári
+      be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
+    - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok`.
+    - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít), és ha valaki
+      a toplista élére kerül.
+    A bot olvasó végpontjáról kérdez (`GET /cs2-api/<ARENA_LOG_TOKEN>/players`, `/top`): ugyanaz a cím és kulcs, mint a
+    napló-továbbításé, ezért az `install-addons` a `server.cfg` `logaddress_add_http` sorából írja be a plugin
+    beállításába (`configs/plugins/CS2HUN/CS2HUN.json` → `ApiBase`; a kulcs nem kerül a kimenetbe). Ha nincs
+    napló-továbbítás, vagy a bot nem válaszol, a plugin ELO nélkül megy tovább. A többi beállítás (frissítés gyakorisága,
+    a sorozatok lépcsői, a `!top` hossza, a be-/kilépő üzenetek) a szerveren módosítható, és az újratelepítés megtartja.
+    Szövegek: `game-server/plugin/CS2HUN/lang/hu.json` (az `en.json` ugyanaz, hogy a nyelvet váltók is ezt lássák);
   - minden üzenet előtagja `[CS2-HUN]`.
   A repó nyelvi fájljaiban (`game-server/lang/*/hu.json`) kapcsos zárójelben csak színkód (`{green}`, `{lime}` …) vagy
   kitöltendő hely (`{0}`, `{1:N2}`) állhat; a szkript (`install-arena`, `configure-arena`, `install-addons`) ezt minden

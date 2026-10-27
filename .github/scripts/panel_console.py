@@ -53,6 +53,8 @@ KNOWN = [
      "nincs külön gamemode_*_server.cfg – nem is kell"),
     (re.compile(r"exec: couldn't exec '\{\*\}cfg/maps/[^']+\.cfg'", re.I),
      "nincs pályánkénti beállítófájl (cfg/maps/*.cfg) – nem is kell"),
+    (re.compile(r"Error parsing string 'kRender\w+' as int", re.I),
+     "egy pálya-objektum fényhatása szövegként van megadva – a pálya hibája, alapértéken marad, a játékot nem érinti"),
 ]
 
 # Ismert naplóhibák, amelyek nem számítanak újnak (az ütemezett ellenőrzés miattuk nem piros), de a listában

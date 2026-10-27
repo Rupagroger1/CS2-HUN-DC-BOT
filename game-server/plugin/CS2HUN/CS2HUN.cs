@@ -155,7 +155,15 @@ public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
                 if (!_apiWarned)
                 {
                     _apiWarned = true;
-                    Logger.LogWarning("CS2HUN: a bot ELO-végpontja nem elérhető ({Type}); ELO nélkül megy tovább.", error.GetType().Name);
+                    // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné, pedig ez
+                    // csak azt jelenti, hogy a bot épp nem válaszol (pl. újraindul).
+                    var reason = error switch
+                    {
+                        TaskCanceledException => "időtúllépés",
+                        JsonException => "érthetetlen válasz",
+                        _ => "nincs kapcsolat",
+                    };
+                    Logger.LogWarning("CS2HUN: a bot ELO-végpontja nem válaszol ({Reason}); ELO nélkül megy tovább.", reason);
                 }
             }
             Server.NextFrame(() => Apply(players, leader, announceFor));

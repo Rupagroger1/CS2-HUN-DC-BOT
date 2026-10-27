@@ -96,6 +96,8 @@ STEAM_API="${STEAM_API:-https://api.steampowered.com}"
 SA_DIR="${CSS_DIR}/plugins/CS2-SimpleAdmin"
 SA_CONFIG="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json"
 RTV_DIR="${CSS_DIR}/plugins/RockTheVote"
+# A saját plugin (game-server/plugin/CS2HUN): a munkafolyamat fordítja le (dotnet publish) a PLUGIN_BUILD_DIR mappába.
+CS2HUN_CONFIG="${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json"
 RTV_CONFIG_DIR="${CSS_DIR}/configs/plugins/RockTheVote"
 ADV_CONFIG="${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json"
 ADMINS_CONFIG="${CSS_DIR}/configs/admins.json"
@@ -618,6 +620,9 @@ check_repo_files() {
   for file in K4-Arenas CS2-SimpleAdmin RockTheVote; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
   done
+  for file in "${GAME_FILES_DIR}"/plugin/CS2HUN/lang/*.json; do
+    check_lang_file "$file"
+  done
   check_cfg_file "${GAME_FILES_DIR}/configs/k4-gameconfig.cfg"
 }
 
@@ -753,6 +758,16 @@ package_addons() {
     summary "- ${repo}: \`${tag}\`"
   done
   for skip in "${ADDON_SKIP_PLUGINS[@]}"; do rm -rf "${stage}/addons/counterstrikesharp/plugins/${skip}"; done
+  # A saját plugin: csak a CS2HUN.dll és a nyelvi fájlok (a CounterStrikeSharp.API.dll a szerveré).
+  if cs2hun_built; then
+    mkdir -p "${stage}/addons/counterstrikesharp/plugins/CS2HUN/lang"
+    cp "${PLUGIN_BUILD_DIR}/CS2HUN.dll" "${stage}/addons/counterstrikesharp/plugins/CS2HUN/"
+    cp "${PLUGIN_BUILD_DIR}"/lang/*.json "${stage}/addons/counterstrikesharp/plugins/CS2HUN/lang/"
+    echo "Plugin: CS2HUN (saját, a repóból fordítva)" >&2
+    summary "- CS2HUN: saját plugin (a repóból)"
+  else
+    echo "::warning::A saját plugin (CS2HUN) nincs lefordítva (PLUGIN_BUILD_DIR), most kimarad." >&2
+  fi
   find "$stage" -mindepth 1 -type d -path '*/runtimes/*' \( -name 'win*' -o -name 'osx*' -o -name 'browser*' -o -name 'android*' \
     -o -name 'ios*' -o -name 'maccatalyst*' -o -name 'tvos*' -o -name 'freebsd*' -o -name 'illumos*' -o -name 'solaris*' \
     -o -name 'linux-arm*' -o -name 'linux-musl*' -o -name 'linux-mips*' -o -name 'linux-s390x' -o -name 'linux-ppc*' \
@@ -761,6 +776,35 @@ package_addons() {
   out="${WORK}/cs2hun-addons.zip"
   (cd "$stage" && zip -qr "$out" addons)
   echo "$out"
+}
+
+cs2hun_built() { [[ -n "${PLUGIN_BUILD_DIR:-}" && -f "${PLUGIN_BUILD_DIR}/CS2HUN.dll" ]]; }
+
+# A saját plugin beállítása: a bot olvasó végpontja a server.cfg napló-továbbításából (ugyanaz a cím és kulcs, csak
+# /cs2-log/ helyett /cs2-api/). Új titok nem kell; a kulcs nem kerül a kimenetbe. Ha nincs napló-továbbítás, a plugin
+# ELO nélkül működik (parancsok, tiszta chat, sorozatok). A plugin többi, szerveren átírt beállítása megmarad.
+write_cs2hun_config() {
+  local cfg url api token content
+  cfg="$(read_file "$SERVER_CFG")"
+  url="$(grep -oE '^[[:space:]]*logaddress_add_http[[:space:]]+"?https?://[^"[:space:]]+/cs2-log/[A-Za-z0-9_-]+' <<<"$cfg" \
+    | head -n 1 | sed -E 's/^[[:space:]]*logaddress_add_http[[:space:]]+"?//' || true)"
+  api=""
+  if [[ -n "$url" ]]; then
+    token="${url##*/}"
+    echo "::add-mask::${token}"
+    api="${url%/cs2-log/*}/cs2-api/${token}"
+    echo "CS2HUN: az ELO a bottól jön (${url%/cs2-log/*}/cs2-api/••••)"
+  else
+    echo "::warning::A server.cfg-ben nincs napló-továbbítás (logaddress_add_http …/cs2-log/…): a CS2HUN plugin ELO nélkül megy."
+  fi
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  content="$(read_file "$CS2HUN_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
+  if jq -e 'type == "object"' <<<"$content" > /dev/null 2>&1; then
+    jq --arg api "$api" '. + {ApiBase: $api}' <<<"$content" > "${WORK}/cs2hun.json"
+  else
+    jq -n --arg api "$api" '{ApiBase: $api, ConfigVersion: 1}' > "${WORK}/cs2hun.json"
+  fi
+  write_text "$CS2HUN_CONFIG" "${WORK}/cs2hun.json"
 }
 
 # A szerver Workshop-gyűjteményének pályái a pályaszavazás listájához: „név:azonosító” soronként. A név a Workshop-cím
@@ -844,7 +888,7 @@ write_addon_configs() {
 }
 
 # A kiegészítő pluginok betöltésének ellenőrzése a CounterStrikeSharp naplójából (csak a jelölés utáni sorok).
-ADDON_LOG_NAMES=(CS2-SimpleAdmin RockTheVote Advertisement MenuManager PlayerSettings AnyBaseLib CS2MenuManager)
+ADDON_LOG_NAMES=(CS2-SimpleAdmin RockTheVote Advertisement MenuManager PlayerSettings AnyBaseLib CS2MenuManager CS2HUN)
 addons_check_log() {
   local mark="${1:-}" newest name content skip errors plugin missing=""
   newest="$(newest_css_log)"
@@ -866,14 +910,20 @@ addons_check_log() {
     tail -n 40 <<<"$errors" | sed 's/^/  | /'
     exit 1
   fi
-  for plugin in CS2-SimpleAdmin RockTheVote Advertisement; do
+  local expected=(CS2-SimpleAdmin RockTheVote Advertisement)
+  if cs2hun_built; then expected+=(CS2HUN); fi
+  for plugin in "${expected[@]}"; do
     grep -qi "Finished loading plugin ${plugin}" <<<"$content" || missing="${missing} ${plugin}"
   done
   if [[ -n "$missing" ]]; then
     echo "::warning::A naplóban nem látszik a betöltésük:${missing} (ellenőrizd a konzolban: css_plugins list)"
   else
-    echo "A pályaszavazás, a hirdetések és az admin plugin betöltődött."
-    summary "- ✅ Pályaszavazás, hirdetések, admin: betöltődött"
+    if cs2hun_built; then
+      echo "A pályaszavazás, a hirdetések, az admin és a saját plugin (CS2HUN) betöltődött."
+    else
+      echo "A pályaszavazás, a hirdetések és az admin plugin betöltődött."
+    fi
+    summary "- ✅ Kiegészítők betöltődtek:$(printf ' %s' "${expected[@]}")"
   fi
 }
 
@@ -888,6 +938,7 @@ install_addons() {
   zip="$(package_addons)"
   install_archive "$zip"
   write_addon_configs
+  if cs2hun_built; then write_cs2hun_config; fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: újraindítás és ellenőrzés kimarad."
     return 0
