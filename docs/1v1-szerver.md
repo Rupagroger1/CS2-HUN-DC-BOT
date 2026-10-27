@@ -72,7 +72,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
   - Ütemezve 3 óránként is lefut, és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
-    küld. A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
+    küld. Kivétel a `panel_console.py` `KNOWN_CSS` listája: ezek a hibák külön jelölve látszanak, de nem tesznek pirossá
+    (most: a SimpleAdmin `sv_hibernate_when_empty` javaslata, amíg a tulajdonos nem dönt róla). A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
     mutatja.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
@@ -89,7 +90,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - magyar szövegek: `game-server/lang/K4-Arenas/hu.json` (a repóban szerkeszthető), és a `[CS2-HUN]` előtag minden
     nyelvi fájlban (a gyári `[K4-Arenas]` helyett);
   - a CounterStrikeSharp alapnyelve (`core.json` → `ServerLanguage`) magyar: ezen írnak a pluginok annak, aki nem
-    választott mást (`!lang`).
+    választott mást (`!lang`);
+  - a játékmód (`game-server/configs/k4-gameconfig.cfg` → a K4-Arenas `gameconfig.cfg`-je, amit minden pálya indulásakor
+    lefuttat): 2 mp fagyasztás (a K4 alapja 3), 15 perces pályák, a pályaváltást csak a RockTheVote intézi, és a márka.
+    A tábla két csapatneve „CS2 HUN” és „1v1 ARÉNA”, mellettük a magyar zászló, a tábla felirata
+    „cs2hun.hu/1v1 · discord.gg/cs2hun”. Soronként egy „parancs érték”, megjegyzés csak külön sorban; egy parancs csak
+    egyszer szerepelhet, mert különben a K4-Arenas az egész fájlt eldobja. A szkript ezt feltöltés előtt ellenőrzi.
   Újraindít, és a naplóból ellenőrzi, hogy a plugin betöltődött. Az `install-arena` is alkalmazza a nyelvi részt, mert
   egy frissítés felülírja a nyelvi fájlokat. A körök listája a szkriptben (`K4_ROUNDS`) van; ha egy K4-frissítés
   átnevezné a köröket, semmit nem kapcsol ki, csak figyelmeztet.
@@ -103,8 +109,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
-  - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek, 2 percenként
-    egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
+  - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek: négysoros
+    üdvözlés (a szerver neve, az ELO-toplista, a fő parancsok, a Discord), és 2 percenként egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
   - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
     kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
     `game-server/lang/CS2-SimpleAdmin/hu.json`. Az adminok: `game-server/configs/admins.json` (a tulajdonos `@css/root`

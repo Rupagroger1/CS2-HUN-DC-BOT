@@ -560,6 +560,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       'Failed loading resource "maps/prefabs/misc/terrorist_team_intro_variant2/world_visibility.vvis_c" (ERROR_FILEOPEN: File not found)',
       'L 10/27/2026 - 21:03:07: server_cvar: "cash_team_terrorist_win_bomb" "2700"',
       `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`,
+      "exec: couldn't exec '{*}cfg/maps/am_blackline.cfg', unable to read file",
       'Host_Error: kamu motorhiba a próbához',
     ];
     const now = new Date();
@@ -575,17 +576,19 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(10)} [EROR] (cssharp:Core) Error invoking callback`,
       'System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.',
       `${stamp(5)} [FATL] plugin:K4-Arenas No spawn points detected on map: `,
+      `${stamp(4)} [EROR] plugin:CS2-SimpleAdmin (RELEASE) Detected setting "sv_hibernate_when_empty true", set false to make plugin work properly`,
       '',
     ].join('\n'), Date.now() - 1000);
     const calls = panel.calls.length;
     const { code, out } = await runScript(panel, { action: 'console' });
     check('konzol: lefut, csak olvas', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')) && panel.consoleAuths.join() === 'kamu-jwt', out);
     check('konzol: az ismert motorzaj csoportosítva, a „terrorist” szó nem hiba',
-      /hiba-jellegű: 7 – ismert, ártalmatlan: 6, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
+      /hiba-jellegű: 8 – ismert, ártalmatlan: 7, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
-      /CounterStrikeSharp-napló: 4 hiba \(3 féle\), ebből az utolsó 3 órában: 3/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
+      /CounterStrikeSharp-napló: 5 hiba \(4 féle\), ebből az utolsó 3 órában: 3/.test(out)
+      && /sv_hibernate_when_empty true.*\n {6}↳ ismert, a tulajdonos döntésére vár/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
       && /1× \(utoljára [0-9:]+\) \[EROR\] plugin:Regi/.test(out) && /Napló: log-all20261027\.txt/.test(out), out);
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
@@ -687,6 +690,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('aréna: magyar szövegek fent (a repó hu.json-ja)', panel.files.get(`${K4_LANG}/hu.json`)?.content === HU_JSON);
     check('aréna: az előtag minden nyelven [CS2-HUN]', ['en', 'pl'].every((lang) => JSON.parse(panel.files.get(`${K4_LANG}/${lang}.json`).content)['k4.general.prefix'] === CS2HUN_PREFIX)
       && JSON.parse(panel.files.get(`${K4_LANG}/en.json`).content)['k4.rounds.rifle'] === 'Rifle-en' && JSON.parse(HU_JSON)['k4.general.prefix'] === CS2HUN_PREFIX);
+    const gameconfig = panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content;
+    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
+      && /^mp_teamname_1 "CS2 HUN"$/m.test(gameconfig) && /^mp_teamflag_1 "HU"$/m.test(gameconfig) && /^mp_freezetime 2$/m.test(gameconfig)
+      && /csapatnevek: CS2 HUN\/1v1 ARÉNA/.test(out), out.slice(-1500));
     check('aréna: a CounterStrikeSharp alapnyelve magyar, a többi beállítás megmaradt', JSON.parse(panel.files.get(CORE_JSON).content).ServerLanguage === 'hu' && JSON.parse(panel.files.get(CORE_JSON).content).PluginHotReloadEnabled === true);
     check('aréna: első indítás (beállítófájl), majd újraindítás', JSON.stringify(panel.power) === JSON.stringify(['restart', 'restart']), JSON.stringify(panel.power));
     check('aréna: betöltődött, az első indítás régi hibáját nem jelzi', /A K4-Arenas betöltődött/.test(out) && !/A K4-Arenas hibát jelzett/.test(out), out.slice(-800));
@@ -730,6 +737,21 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && JSON.parse(panel.files.get(`${K4_LANG}/en.json`).content)['k4.general.prefix'] === CS2HUN_PREFIX && JSON.parse(panel.files.get(CORE_JSON).content).ServerLanguage === 'hu'
       && /körök: rifle, pistol, scout, awp/.test(out), out.slice(-800));
     check('aréna-beállítás: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
+
+    // A szerveren átírt játékmód a repó szerintire áll vissza.
+    panel.files.set(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`, { content: 'mp_freezetime 3\n', modified: Date.now() });
+    await runScript(panel, { action: 'configure-arena' });
+    check('aréna-beállítás: a játékmód újra a repó szerinti', panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content === REPO_FILE('configs', 'k4-gameconfig.cfg'));
+
+    // Hibás játékmód-fájl a repóban (kétszer szereplő parancs): piros, mielőtt bármi felkerülne.
+    const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cfg-'));
+    fs.cpSync(path.join(ROOT, 'game-server'), badDir, { recursive: true });
+    fs.appendFileSync(path.join(badDir, 'configs', 'k4-gameconfig.cfg'), 'mp_freezetime 5\n');
+    const writesBefore = panel.calls.filter((c) => c.startsWith('POST')).length;
+    const badCfg = await runScript(panel, { action: 'configure-arena', env: { GAME_FILES_DIR: badDir } });
+    fs.rmSync(badDir, { recursive: true, force: true });
+    check('aréna-beállítás: hibás játékmód-fájlnál piros, a parancs nevével, és nem ír semmit', badCfg.code !== 0 && /kétszer: mp_freezetime/.test(badCfg.out)
+      && panel.calls.filter((c) => c.startsWith('POST')).length === writesBefore, badCfg.out.slice(-600));
 
     // Ha egy frissítés átnevezné a köröket: semmit nem kapcsol ki, csak figyelmeztet.
     config['round-settings'] = [{ TranslationName: 'k4.rounds.new_rifle', TeamSize: 1 }, { TranslationName: 'k4.rounds.new_awp', TeamSize: 1 }, { TranslationName: 'k4.rounds.duo', TeamSize: 2 }];
