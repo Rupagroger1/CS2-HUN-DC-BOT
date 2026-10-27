@@ -77,9 +77,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   átnevezné a köröket, semmit nem kapcsol ki, csak figyelmeztet.
 - `install-addons`: a kiegészítő pluginok rögzített, kipróbált kiadásai (a szkript `ADDONS` listája), egy feltöltéssel és
   egy újraindítással:
-  - **pályaszavazás** (RockTheVote): `!rtv`, `!nominate`, `!nextmap`, `!timeleft`, és a pálya vége előtti szavazás (a
-    K4-Arenas 15 perces pályaideje szerint). A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új
-    pálya után elég a gyűjteménybe tenni és újra futtatni; csak az aktuális pálya marad ki a szavazásból;
+  - **pályaszavazás** (a karbantartott M-archand-féle RockTheVote a CS2MenuManagerrel; az eredeti, 2024-es abnerfs-féle
+    a mostani CounterStrikeSharp-pal nem töltődött be): `!rtv`, `!nominate` (bárki, gyárilag csak VIP), `!nextmap`,
+    `!timeleft`, `!maps`, és a pálya vége előtti szavazás (a K4-Arenas 15 perces pályaideje szerint). A `!rtv` a pálya
+    indulása után 1 perccel kérhető. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
+    elég a gyűjteménybe tenni és újra futtatni. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
+    módosítható, az újrafuttatás csak a fenti két értéket állítja vissza;
   - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek, 2 percenként
     egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
   - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
@@ -88,7 +91,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     joggal); a szerveren már felvett adminok megmaradnak;
   - minden üzenet előtagja `[CS2-HUN]`.
   A SimpleAdmin szórakoztató parancsai és rejtőzködő modulja, a más rendszerekhez való natív könyvtárak és a
-  hibakereső fájlok nem kerülnek fel. A naplóból ellenőrzi a betöltést; adatbázis- vagy betöltési hibánál piros.
+  hibakereső fájlok nem kerülnek fel. A naplóból ellenőrzi a betöltést; adatbázis- vagy betöltési hibánál piros, és a
+  hibasor után kiírja a következő sorokat is (ott áll az oka).
 - `set-collection` (a `value` mezőben a Workshop-gyűjtemény azonosítója): a szerver ennek a gyűjteménynek a pályáiról indul
   (a panel „Workshop Collection” beállítása), újraindítással. Megvárja, hogy a szerver ténylegesen újrainduljon és a
   pályák letöltése után válaszoljon (legfeljebb 15 percig), és kiírja, melyik pályán fut. Ha nem válaszol, a futás piros;

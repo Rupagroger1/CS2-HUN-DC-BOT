@@ -86,8 +86,16 @@ const ADDON_ZIPS = {
     'counterstrikesharp/plugins/CS2-SimpleAdmin_StealthModule/CS2-SimpleAdmin_StealthModule.dll': 'x',
     'counterstrikesharp/shared/CS2-SimpleAdminApi/CS2-SimpleAdminApi.dll': 'x',
   }),
-  '/ghdl/abnerfs/cs2-rockthevote/releases/download/v1.8.5/RockTheVote_v1.8.5.zip': buildZip('rtv.zip', {
-    'RockTheVote/RockTheVote.dll': 'x', 'RockTheVote/RockTheVote.pdb': 'x', 'RockTheVote/lang/en.json': '{}', 'RockTheVote/maplist.txt': 'de_dust2',
+  // A karbantartott pályaszavazó: verziós mappán belül addons/counterstrikesharp/…
+  '/ghdl/M-archand/RockTheVote-CSS/releases/download/v2.4.0/RockTheVote-v2.4.0.zip': buildZip('rtv.zip', {
+    [`RockTheVote-v2.4.0/${CSS_ROOT}/plugins/RockTheVote/RockTheVote.dll`]: 'x',
+    [`RockTheVote-v2.4.0/${CSS_ROOT}/plugins/RockTheVote/lang/en.json`]: '{\n  // English\n  "rtv.prefix": "{red}[RTV]{default}"\n}',
+    [`RockTheVote-v2.4.0/${CSS_ROOT}/plugins/RockTheVote/maplist.example.txt`]: 'de_dust2',
+  }),
+  // A menükezelő: plugins/ és shared/ a gyökérben.
+  '/ghdl/schwarper/CS2MenuManager/releases/download/v1.0.43/CS2MenuManager-v43.zip': buildZip('mm.zip', {
+    'plugins/CS2MenuManager_MenuManager/CS2MenuManager_MenuManager.dll': 'x', 'plugins/CS2MenuManager_MenuManager/CS2MenuManager_MenuManager.pdb': 'x',
+    'shared/CS2MenuManager/CS2MenuManager.dll': 'x', 'shared/CS2MenuManager/config.toml': 'x = 1',
   }),
   '/ghdl/partiusfabaa/cs2-advertisement/releases/download/v1.0.8-recompile/Advertisement.zip': buildZip('Advertisement.zip', {
     [`${CSS_ROOT}/plugins/Advertisement/Advertisement.dll`]: 'x',
@@ -180,7 +188,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       try { sa = files.has(SA_CONFIG) ? parseCssJson(files.get(SA_CONFIG).content).DatabaseConfig ?? {} : {}; } catch { sa = { hibas: true }; }
       appendLog(sa.DatabaseType === 'MySQL' && sa.DatabaseHost === 'db.kamu.hu' && sa.DatabasePassword === DB_PASSWORD
         ? '[INFO] (cssharp:PluginContext) Finished loading plugin CS2-SimpleAdmin\n'
-        : '[EROR] (plugin:CS2-SimpleAdmin) Unable to connect to the database\n');
+        : '[EROR] (plugin:CS2-SimpleAdmin) Unable to connect to the database\nMySqlConnector.MySqlException: Access denied for user \'u7_kamu\'\n   at MySqlConnector.Core.ServerSession.ConnectAsync\n');
     }
     if (!dirs.has('/game/csgo/addons/counterstrikesharp/plugins/K4-Arenas')) return;
     // A K4-Arenas első indításkor elkészíti a beállítófájlját (még a gyári adatbázissal).
@@ -363,8 +371,9 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
         if (/^cs2hun-addons/.test(file)) {
           for (const dir of ['plugins/Advertisement', 'plugins/MenuManagerCore', 'plugins/PlayerSettings', 'shared/AnyBaseLib', 'shared/CS2-SimpleAdminApi']) addDir(`${CSS_DIR}/${dir}`);
           addFile(`${SA_LANG}/en.json`, '{"sa_prefix": "{lightred}[SA] {default}", "sa_kick": "Kick"}');
-          addFile(`${RTV_LANG}/en.json`, `${BOM}{"rtv.prefix": "{red}[RTV]{default}", "votemap.prefix": "{red}[Votemap]{default}", "timeleft.prefix": "{red}[Timeleft]{default}", "nextmap": "Next map: {0}"}`);
-          addFile(`${RTV_LANG}/hu.json`, `${BOM}{"rtv.prefix": "{red}[RTV]{default}", "votemap.prefix": "{red}[Votemap]{default}", "timeleft.prefix": "{red}[Timeleft]{default}", "nextmap": "A köv. pálya ez lesz: {0}"}`);
+          // A gyári nyelvi fájlok BOM-mal és „//” megjegyzéssel (a jq így nem olvasná).
+          addFile(`${RTV_LANG}/en.json`, `${BOM}{\n  // English\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "Next map: {0}"\n}`);
+          addFile(`${RTV_LANG}/hu.json`, `${BOM}{\n  // Hungarian\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "A köv. pálya ez lesz: {0}"\n}`);
           addFile(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`, '//Put your map list here\nde_dust2\n');
         }
         if (/^k4-arenas/.test(file)) {
@@ -651,6 +660,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     panel.variables.HOST_WORKSHOP_COLLECTION = COLLECTION_ID;
     // A panelen már felvett admin megmarad.
     panel.addFile(ADMINS, JSON.stringify({ Haver: { identity: '76561190000000001', flags: ['@css/generic'] } }));
+    // Az élő szerveren a régi (abnerfs-féle) szavazó beállítása van fent.
+    panel.addFile(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`, JSON.stringify({ Version: 9, MapsInCoolDown: 1 }));
 
     const before = { uploads: panel.uploads.length, power: panel.power.length };
     const dry = await runScript(panel, { action: 'install-addons', dryRun: true });
@@ -665,10 +676,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     const raw = upload?.raw ?? '';
     check('kiegészítők: mind a hat plugin a CounterStrikeSharp mappaszerkezetében',
       ['plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.dll', 'shared/CS2-SimpleAdminApi/', 'plugins/RockTheVote/RockTheVote.dll', 'plugins/RockTheVote/lang/en.json',
+        'plugins/CS2MenuManager_MenuManager/CS2MenuManager_MenuManager.dll', 'shared/CS2MenuManager/CS2MenuManager.dll',
         'plugins/Advertisement/Advertisement.dll', 'plugins/MenuManagerCore/', 'shared/MenuManagerApi/', 'plugins/PlayerSettings/', 'shared/PlayerSettingsApi/',
         'shared/AnyBaseLib/AnyBaseLib.dll', 'shared/AnyBaseLib/runtimes/linux-x64/native/libe_sqlite3.so'].every((file) => raw.includes(`addons/counterstrikesharp/${file}`)), upload?.name);
     check('kiegészítők: a fölösleges részek kimaradtak (FunCommands, Stealth, Windows/ARM natív, .pdb)',
-      !/FunCommands|StealthModule|runtimes\/win|linux-arm64|\.pdb/.test(raw), (raw.match(/addons\/[^\s\u0000]*/g) ?? []).join(' ').slice(0, 800));
+      !/FunCommands|StealthModule|runtimes\/win|linux-arm64|\.pdb|RockTheVote-v2\.4\.0/.test(raw), (raw.match(/addons\/[^\s\u0000]*/g) ?? []).join(' ').slice(0, 800));
     const admins = JSON.parse(panel.files.get(ADMINS).content);
     check('kiegészítők: a tulajdonos teljes jogú admin, a meglévő admin megmaradt',
       admins['Rupa (tulajdonos)']?.identity === '76561198272568412' && admins['Rupa (tulajdonos)'].flags.includes('@css/root') && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
@@ -677,10 +689,12 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     const maplist = panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/maplist.txt`)?.content ?? '';
     check('kiegészítők: pályalista a gyűjteményből, mindkét helyen', /^redline:3139172262$/m.test(maplist) && /^am_blackline:3172439876$/m.test(maplist)
       && /^am_forgotten_yard:3356301765$/m.test(maplist) && !/de_dust2/.test(maplist) && panel.files.get(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`)?.content === maplist, maplist);
-    check('kiegészítők: a szavazásból csak az aktuális pálya marad ki', JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content).MapsInCoolDown === 1);
+    const rtvConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
+    check('kiegészítők: pályát bárki ajánlhat, !rtv 1 perc után; a régi szavazó beállítása lecserélve',
+      rtvConfig.ConfigVersion === 26 && rtvConfig.Nominate?.Permission === '' && rtvConfig.Rtv?.MapStartDelay === 60 && rtvConfig.Version === undefined && rtvConfig.MapsInCoolDown === undefined, JSON.stringify(rtvConfig));
     const rtvHu = JSON.parse(panel.files.get(`${RTV_LANG}/hu.json`).content);
-    check('kiegészítők: a pályaszavazás előtagja [CS2-HUN] (a BOM-os gyári fájlokban is), a szövegek maradtak',
-      rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['timeleft.prefix'] === rtvHu['rtv.prefix'] && rtvHu.nextmap === 'A köv. pálya ez lesz: {0}'
+    check('kiegészítők: a pályaszavazás előtagja [CS2-HUN] (a BOM-os, megjegyzéses gyári fájlokban is), a szövegek maradtak',
+      rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['extendtime.prefix'] === rtvHu['rtv.prefix'] && rtvHu.nextmap === 'A köv. pálya ez lesz: {0}'
       && JSON.parse(panel.files.get(`${RTV_LANG}/en.json`).content)['votemap.prefix'] === rtvHu['rtv.prefix'], JSON.stringify(rtvHu));
     const sa = parseCssJson(panel.files.get(SA_CONFIG).content);
     check('kiegészítők: az admin plugin a játékszerver MySQL-adatbázisát használja, magyar idővel',
@@ -691,16 +705,22 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_kick === 'Kick');
     check('kiegészítők: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
 
+    // Ismételt futás: a szavazó saját (kiegészített) beállítása megmarad, csak a mi két értékünk íródik felül.
+    panel.files.set(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...rtvConfig, Rtv: { ...rtvConfig.Rtv, VotePercentage: 70, MapStartDelay: 180 }, Nominate: { Permission: '@css/vip' }, General: { MapsInCoolDown: 2 } }, null, 2)}`, modified: Date.now() });
     // Ismételt futás: a plugin által kiegészített beállítás (megjegyzéses fejléccel) megmarad, csak az adatbázis frissül.
     panel.files.set(SA_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...sa, MultiServerMode: false, DatabaseConfig: { ...sa.DatabaseConfig, DatabaseType: 'SQLite' } }, null, 2)}`, modified: Date.now() });
     const again = await runScript(panel, { action: 'install-addons' });
     const sa2 = parseCssJson(panel.files.get(SA_CONFIG).content);
     check('kiegészítők ismét: a meglévő admin-beállítás megmarad, az adatbázis újra MySQL', again.code === 0 && sa2.MultiServerMode === false && sa2.DatabaseConfig.DatabaseType === 'MySQL', again.out.slice(-600));
+    const rtv2 = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
+    check('kiegészítők ismét: a szavazó egyéb beállításai megmaradnak, a két saját érték visszaáll',
+      rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === 2 && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === '', JSON.stringify(rtv2));
 
     // Rossz adatbázis-jelszó: a futás piros, a hibasorral.
     panel.databases[0].password = 'mas-jelszo';
     const broken = await runScript(panel, { action: 'install-addons' });
-    check('kiegészítők: adatbázis-hibánál piros, a hibasorral', broken.code !== 0 && /Egy kiegészítő plugin hibát jelzett/.test(broken.out) && /CS2-SimpleAdmin/.test(broken.out), broken.out.slice(-600));
+    check('kiegészítők: adatbázis-hibánál piros, a hibasorral és az utána következő okkal', broken.code !== 0 && /Egy kiegészítő plugin hibát jelzett/.test(broken.out) && /CS2-SimpleAdmin/.test(broken.out)
+      && /MySqlException: Access denied for user/.test(broken.out), broken.out.slice(-600));
     panel.server.close();
   }
 
