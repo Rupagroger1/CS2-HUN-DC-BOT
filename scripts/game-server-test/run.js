@@ -11,6 +11,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { spawn, execFileSync } = require('node:child_process');
+const crypto = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPT = path.join(ROOT, '.github', 'scripts', 'game-server-cybrancee.sh');
@@ -143,6 +144,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     port: 0, databases: [], dbCreates: 0, variables: {}, flakyAfterPower: false,
     // A futó pálya (A2S-lekérdezésre ezt adja); a Workshop-gyűjtemény pályája csak az újraindulás után jelenik meg.
     map: 'de_dust2', a2sPort: 0, a2sQueries: 0,
+    // A panel konzolja (websocketen „send logs” kérésre ezeket küldi), és hogy ki kérte le.
+    consoleLines: [], consoleAuths: [],
   };
   const addDir = (dir) => {
     let current = '';
@@ -304,6 +307,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     const route = url.pathname.slice(prefix.length) || '/';
     const payload = () => JSON.parse(body.toString('utf8') || '{}');
     switch (`${req.method} ${route}`) {
+      case 'GET /websocket': json(res, 200, { data: { token: 'kamu-jwt', socket: `ws://127.0.0.1:${panel.port}/api/servers/uuid-kamu/ws` } }); return;
       case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID, limits: { disk: 61440, memory: 6144 }, relationships: { allocations: { object: 'list', data: [
         { object: 'allocation', attributes: { id: 2, ip: '10.0.0.9', ip_alias: null, port: 27020, is_default: false } },
         { object: 'allocation', attributes: { id: 1, ip: '127.0.0.1', ip_alias: null, port: panel.a2sPort, is_default: true } },
@@ -431,6 +435,41 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     udp.send(Buffer.concat([header, Buffer.from([0x49, 17]), str('CS2 HUN | 1v1 Aréna'), str(panel.map), str('csgo'), str('Counter-Strike 2'),
       Buffer.from([0xda, 0x02, 3, 16, 2, 0x64, 0x6c, 0, 1])]), rinfo.port, rinfo.address);
   });
+  // A konzol websocketje (Pterodactyl Wings): a böngésző címe (Origin) és a token kell, utána „send logs” -> előzmények.
+  panel.server.on('upgrade', (req, sock) => {
+    sock.on('error', () => {});
+    if (req.headers.origin !== `http://127.0.0.1:${panel.port}`) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+    const accept = crypto.createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const send = (event) => {
+      const payload = Buffer.from(JSON.stringify(event));
+      const head = payload.length < 126 ? Buffer.from([0x81, payload.length]) : Buffer.from([0x81, 126, payload.length >> 8, payload.length & 255]);
+      sock.write(Buffer.concat([head, payload]));
+    };
+    let buffer = Buffer.alloc(0);
+    sock.on('data', (data) => {
+      buffer = Buffer.concat([buffer, data]);
+      while (buffer.length >= 2) {
+        let length = buffer[1] & 0x7f;
+        let offset = 2;
+        if (length === 126) { length = buffer.readUInt16BE(2); offset = 4; }
+        if (buffer.length < offset + 4 + length) return;
+        const mask = buffer.subarray(offset, offset + 4);
+        const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length).map((b, i) => b ^ mask[i % 4]));
+        const opcode = buffer[0] & 0x0f;
+        buffer = buffer.subarray(offset + 4 + length);
+        if (opcode === 8) { sock.end(); return; }
+        const message = JSON.parse(payload.toString('utf8'));
+        if (message.event === 'auth') {
+          panel.consoleAuths.push(message.args[0]);
+          send(message.args[0] === 'kamu-jwt' ? { event: 'auth success' } : { event: 'jwt error', args: ['rossz token'] });
+          send({ event: 'status', args: [panel.state] });
+        } else if (message.event === 'send logs') {
+          for (const line of panel.consoleLines) send({ event: 'console output', args: [line] });
+        }
+      }
+    });
+  });
   const close = panel.server.close.bind(panel.server);
   panel.server.close = (...args) => { udp.close(); return close(...args); };
   return new Promise((resolve) => {
@@ -504,6 +543,57 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('beállítások: a fájlok tartalma látszik', /\| bot_quota 2/.test(out) && /"ServerLanguage": "en"/.test(out) && /round-settings/.test(out), out.slice(0, 3000));
     check('beállítások: a Workshop-pályák neve és mérete', /- 3172439876: am_blackline {2}\(3 MB\)/.test(out) && /- 3139172262: redline/.test(out), out.slice(-1500));
     check('beállítások: a titkok rejtve', !out.includes(LOG_KEY) && !out.includes('rcon-titok-55') && !out.includes(DB_PASSWORD) && /cs2-log\/••••/.test(out), out);
+    panel.server.close();
+  }
+
+  {
+    // Konzol és napló: a panel konzolja (websocket) és a CounterStrikeSharp-napló hibái, csak olvasva.
+    const panel = await createPanel();
+    const LOG_KEY = 'NaploKulcsKonzol0123456789XYZ';
+    panel.consoleLines = [
+      `\u001b[33mcontainer@pterodactyl~\u001b[0m ./game/cs2.sh -dedicated +map de_dust2 +rcon_password "rcon-titok-55" +sv_setsteamaccount ${GSLT}`,
+      "Error writing user config file 'cfg/cs2_user_keys_0_slot0.vcfg'",
+      ' failed to dlopen /home/container/game/bin/linuxsteamrt64/librenderdoc.so error=cannot open shared object file',
+      'with error:',
+      'texturebase.cpp(3739):ResourceHandleToData( maps/am_blackline/lightmaps/irradiance.vtex ) failed! Falling back to error texture!',
+      'texturebase.cpp(3739):ResourceHandleToData( maps/de_dust2/lightmaps/irradiance.vtex ) failed! Falling back to error texture!',
+      'Failed loading resource "maps/prefabs/misc/terrorist_team_intro_variant2/world_visibility.vvis_c" (ERROR_FILEOPEN: File not found)',
+      'L 10/27/2026 - 21:03:07: server_cvar: "cash_team_terrorist_win_bomb" "2700"',
+      `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`,
+      'Host_Error: kamu motorhiba a próbához',
+    ];
+    const now = new Date();
+    const stamp = (minutesAgo) => new Date(now.getTime() - minutesAgo * 60_000).toISOString().replace('T', ' ').replace('Z', ' +00:00');
+    panel.addFile('/game/csgo/addons/counterstrikesharp/logs/log-cssharp20261027.txt', `${stamp(1)} [INFO] (cssharp:Core) csak mag\n`);
+    panel.addFile('/game/csgo/addons/counterstrikesharp/logs/log-all20261027.txt', [
+      `${stamp(600)} [EROR] plugin:Regi Régi hiba 12`,
+      `${stamp(30)} [INFO] (cssharp:PluginContext) Finished loading plugin RockTheVote`,
+      `${stamp(20)} [EROR] (cssharp:Core) Error invoking callback`,
+      'System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.',
+      ' ---> System.FormatException: Input string was not in a correct format. Failure to parse near offset 21.',
+      '   at System.String.FormatHelper(IFormatProvider provider, String format, ReadOnlySpan`1 args)',
+      `${stamp(10)} [EROR] (cssharp:Core) Error invoking callback`,
+      'System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.',
+      `${stamp(5)} [FATL] plugin:K4-Arenas No spawn points detected on map: `,
+      '',
+    ].join('\n'), Date.now() - 1000);
+    const calls = panel.calls.length;
+    const { code, out } = await runScript(panel, { action: 'console' });
+    check('konzol: lefut, csak olvas', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')) && panel.consoleAuths.join() === 'kamu-jwt', out);
+    check('konzol: az ismert motorzaj csoportosítva, a „terrorist” szó nem hiba',
+      /hiba-jellegű: 7 – ismert, ártalmatlan: 6, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
+    check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
+    check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
+    check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
+      /CounterStrikeSharp-napló: 4 hiba \(3 féle\), ebből az utolsó 3 órában: 3/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
+      && /1× \(utoljára [0-9:]+\) \[EROR\] plugin:Regi/.test(out) && /Napló: log-all20261027\.txt/.test(out), out);
+    const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
+    check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
+    const quiet = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true', NEW_HOURS: '0.01' } });
+    check('napló, ütemezve: csak régi hibánál zöld (a konzol figyelendő sora nem tesz pirossá)', quiet.code === 0 && /ebből az utolsó 0\.01 órában: 0/.test(quiet.out), quiet.out.slice(-800));
+    panel.map = '';
+    const empty = await runScript(panel, { action: 'status' });
+    check('állapot: üres pályanévnél sem csúsznak el a mezők', /pálya: \?, játékosok: 3\/16 \(ebből bot: 2\), név: CS2 HUN \| 1v1 Aréna/.test(empty.out), empty.out.slice(0, 1200));
     panel.server.close();
   }
 

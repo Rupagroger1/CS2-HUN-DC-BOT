@@ -11,17 +11,24 @@ name: Game server (Cybrancee)
 #   configure-arena  - az aréna beállításai: puska, AWP, pisztoly, Scout kör, magyar szövegek, [CS2-HUN] előtag
 #   install-addons   - pályaszavazás (RockTheVote), üdvözlés/hirdetések (Advertisement), admin (CS2-SimpleAdmin), magyarul
 #   show-config      - csak lekérdezés: a beállítófájlok, pluginok, Workshop-pályák, lemez (titkok nélkül)
+#   console          - csak lekérdezés: a panel konzoljának hibái szétválogatva (ártalmatlan motorzaj / figyelendő), és a
+#                      CounterStrikeSharp-napló mai hibái csoportosítva, az okukkal
 #   set-collection   - a Workshop-gyűjtemény beállítása (az azonosító a „value” mezőbe), újraindítással
+#
+# Ütemezve 3 óránként a „console” fut: piros (és a tulajdonos e-mailt kap), ha az utolsó 3 órában új hiba került a
+# CounterStrikeSharp-naplóba (pl. egy plugin kivételt dobott).
 #
 # Ugyanazt a PANEL_API_KEY secretet használja, mint a bot telepítése; a bot szerveréhez nem nyúl.
 # Részletek: docs/1v1-szerver.md
 on:
+  schedule:
+    - cron: '41 */3 * * *'
   workflow_dispatch:
     inputs:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, show-config, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection]
+        options: [status, show-config, console, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection]
         default: status
       value:
         description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója)'
@@ -32,8 +39,10 @@ on:
         type: boolean
         default: false
 
+# A kézi műveletek egymás után futnak. Az ütemezett (csak olvasó) ellenőrzésnek külön sora van: a GitHub egy sorban csak
+# egy várakozó futást tart meg, így nem dobhat ki egy épp várakozó telepítést.
 concurrency:
-  group: game-server-cybrancee
+  group: ${{ github.event_name == 'schedule' && 'game-server-console' || 'game-server-cybrancee' }}
   cancel-in-progress: false
 
 permissions:
@@ -61,7 +70,10 @@ jobs:
           SERVER_ID: 711efe60
           PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          ACTION: ${{ inputs.action }}
+          # Ütemezett futásnál nincs bemenet: ilyenkor a konzol és a napló ellenőrzése fut.
+          ACTION: ${{ inputs.action || 'console' }}
           VALUE: ${{ inputs.value }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          FAIL_ON_NEW: ${{ github.event_name == 'schedule' }}
+          NEW_HOURS: 3
         run: bash .github/scripts/game-server-cybrancee.sh

@@ -61,6 +61,19 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   beállításai, a pluginok és beállítómappák listája, a letöltött Workshop-pályák (azonosító → pályanév és méret), a
   CounterStrikeSharp .NET-futtatójának verziója és a lemezhasználat. A jelszavakat, tokeneket (a napló-továbbítás
   kulcsát is) elrejti.
+- `console`: csak lekérdezés: a panel „Console” oldalának utolsó ~150 sora (a panel websocketjén át, ahogy a böngésző
+  kapja) szétválogatva, és a CounterStrikeSharp mai naplójának (`log-all…txt`) hibái.
+  - A konzol hibái két csoportba kerülnek. Az ismert, ártalmatlan motorzajt darabszámmal írja ki: a dedikált szervernek
+    nincs grafikája és játékosfiókja, ezért hiányzik a textúra, a lightmap és a `librenderdoc.so`, és nem írható a
+    `cs2_user_*.vcfg`. A többi hibasort figyelendőként szó szerint kiírja. A panel „Error” füle a „terrorist” szót is
+    hibának számolja (pl. a `server_cvar "cash_team_terrorist_…"` sorokat), ezért mutat ott sokszor 99+ hibát; a
+    `console` ezeket nem számolja.
+  - A napló hibáit (`[EROR]`, `[FATL]`, a pluginokéit is) üzenet szerint csoportosítja, darabszámmal, az utolsó
+    időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
+  - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
+  - Ütemezve 3 óránként is lefut, és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
+    küld. A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
+    mutatja.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
