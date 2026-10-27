@@ -9,6 +9,7 @@ name: Game server (Cybrancee)
 #   patch-gameinfo   - csak a gameinfo.gi Metamod-sorának visszaírása (ha egy CS2-frissítés felülírta), újraindítással
 #   install-arena    - a K4-Arenas aréna plugin (MySQL-adatbázissal a panelen), 2v2/3v3 körök nélkül, ellenőrzéssel
 #   configure-arena  - az aréna beállításai: puska, AWP, pisztoly, Scout kör, magyar szövegek, [CS2-HUN] előtag
+#   install-addons   - pályaszavazás (RockTheVote), üdvözlés/hirdetések (Advertisement), admin (CS2-SimpleAdmin), magyarul
 #   show-config      - csak lekérdezés: a beállítófájlok, pluginok, Workshop-pályák, lemez (titkok nélkül)
 #   set-collection   - a Workshop-gyűjtemény beállítása (az azonosító a „value” mezőbe), újraindítással
 #
@@ -20,7 +21,7 @@ on:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, show-config, install-plugins, patch-gameinfo, install-arena, configure-arena, set-collection]
+        options: [status, show-config, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection]
         default: status
       value:
         description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója)'
