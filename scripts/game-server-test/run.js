@@ -50,6 +50,59 @@ function buildK4Zip() {
   return fs.readFileSync(path.join(dir, 'K4-Arenas.zip'));
 }
 const K4_ZIP = buildK4Zip();
+
+// A kiegészítő pluginok kiadásai a valódi szerkezettel (háromféle gyökér, Windowsos natív könyvtárak, .pdb, a SimpleAdmin
+// nem kellő részei) – a release/download útvonalukon szolgálja ki a kamu szerver.
+const BOM = '\uFEFF';
+function buildZip(name, files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'addon-'));
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), content);
+  }
+  const roots = [...new Set(Object.keys(files).map((file) => file.split('/')[0]))];
+  execFileSync('zip', ['-qr', name, ...roots], { cwd: dir });
+  return fs.readFileSync(path.join(dir, name));
+}
+const CSS_ROOT = 'addons/counterstrikesharp';
+const ADDON_ZIPS = {
+  '/ghdl/NickFox007/AnyBaseLibCS2/releases/download/0.9.4/AnyBaseLib.zip': buildZip('AnyBaseLib.zip', {
+    [`${CSS_ROOT}/shared/AnyBaseLib/AnyBaseLib.dll`]: 'x', [`${CSS_ROOT}/shared/AnyBaseLib/AnyBaseLib.pdb`]: 'x',
+    [`${CSS_ROOT}/shared/AnyBaseLib/runtimes/win-x64/native/e_sqlite3.dll`]: 'x',
+    [`${CSS_ROOT}/shared/AnyBaseLib/runtimes/linux-arm64/native/libe_sqlite3.so`]: 'x',
+    [`${CSS_ROOT}/shared/AnyBaseLib/runtimes/linux-x64/native/libe_sqlite3.so`]: 'x',
+  }),
+  '/ghdl/NickFox007/PlayerSettingsCS2/releases/download/0.9.4/PlayerSettings.zip': buildZip('PlayerSettings.zip', {
+    [`${CSS_ROOT}/plugins/PlayerSettings/PlayerSettings.dll`]: 'x', [`${CSS_ROOT}/shared/PlayerSettingsApi/PlayerSettingsApi.dll`]: 'x',
+  }),
+  '/ghdl/NickFox007/MenuManagerCS2/releases/download/1.4.1/MenuManager.zip': buildZip('MenuManager.zip', {
+    [`${CSS_ROOT}/plugins/MenuManagerCore/MenuManagerCore.dll`]: 'x', [`${CSS_ROOT}/shared/MenuManagerApi/MenuManagerApi.dll`]: 'x',
+  }),
+  '/ghdl/daffyyyy/CS2-SimpleAdmin/releases/download/build-1.9.1/CS2-SimpleAdmin-1.9.1.zip': buildZip('sa.zip', {
+    'counterstrikesharp/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.dll': 'x',
+    'counterstrikesharp/plugins/CS2-SimpleAdmin/lang/en.json': '{"sa_prefix": "{lightred}[SA] {default}"}',
+    'counterstrikesharp/plugins/CS2-SimpleAdmin/runtimes/win/lib/net10.0/x.dll': 'x',
+    'counterstrikesharp/plugins/CS2-SimpleAdmin_FunCommands/CS2-SimpleAdmin_FunCommands.dll': 'x',
+    'counterstrikesharp/plugins/CS2-SimpleAdmin_StealthModule/CS2-SimpleAdmin_StealthModule.dll': 'x',
+    'counterstrikesharp/shared/CS2-SimpleAdminApi/CS2-SimpleAdminApi.dll': 'x',
+  }),
+  '/ghdl/abnerfs/cs2-rockthevote/releases/download/v1.8.5/RockTheVote_v1.8.5.zip': buildZip('rtv.zip', {
+    'RockTheVote/RockTheVote.dll': 'x', 'RockTheVote/RockTheVote.pdb': 'x', 'RockTheVote/lang/en.json': '{}', 'RockTheVote/maplist.txt': 'de_dust2',
+  }),
+  '/ghdl/partiusfabaa/cs2-advertisement/releases/download/v1.0.8-recompile/Advertisement.zip': buildZip('Advertisement.zip', {
+    [`${CSS_ROOT}/plugins/Advertisement/Advertisement.dll`]: 'x',
+  }),
+};
+// A tulajdonos gyűjteménye a kamu Steamen (a pályák címével).
+const COLLECTION_ID = '3828356540';
+const COLLECTION_ITEMS = { 3139172262: 'Redline (1v1 Multi Arena)', 3172439876: 'am_blackline', 3356301765: '[Multi 1v1] Am Forgotten Yard' };
+const CSS_DIR = '/game/csgo/addons/counterstrikesharp';
+const SA_CONFIG = `${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json`;
+const RTV_LANG = `${CSS_DIR}/plugins/RockTheVote/lang`;
+const SA_LANG = `${CSS_DIR}/plugins/CS2-SimpleAdmin/lang`;
+const ADV_CONFIG = `${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json`;
+const ADMINS = `${CSS_DIR}/configs/admins.json`;
+const REPO_FILE = (...parts) => fs.readFileSync(path.join(ROOT, 'game-server', ...parts), 'utf8');
 const K4_CONFIG = '/game/csgo/addons/counterstrikesharp/configs/plugins/K4-Arenas/K4-Arenas.json';
 // A CounterStrikeSharp a generált beállítófájl első sorába megjegyzést ír, és olvasáskor kihagyja a megjegyzéseket.
 const K4_LANG = '/game/csgo/addons/counterstrikesharp/plugins/K4-Arenas/lang';
@@ -116,6 +169,19 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     const gameinfo = files.get('/game/csgo/gameinfo.gi')?.content ?? '';
     if (!dirs.has('/game/csgo/addons/counterstrikesharp') || !gameinfo.includes('csgo/addons/metamod')) return;
     appendLog('CounterStrikeSharp betöltve\n');
+    if (dirs.has(`${CSS_DIR}/plugins/RockTheVote`)) appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin RockTheVote\n');
+    if (dirs.has(`${CSS_DIR}/plugins/Advertisement`)) {
+      // A plugin csak akkor írja meg a saját (angol) beállítását, ha még nincs.
+      if (!files.has(ADV_CONFIG)) addFile(ADV_CONFIG, '{"WelcomeMessage": {"Message": "Welcome"}}');
+      appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin Advertisement\n');
+    }
+    if (dirs.has(`${CSS_DIR}/plugins/CS2-SimpleAdmin`)) {
+      let sa = {};
+      try { sa = files.has(SA_CONFIG) ? parseCssJson(files.get(SA_CONFIG).content).DatabaseConfig ?? {} : {}; } catch { sa = { hibas: true }; }
+      appendLog(sa.DatabaseType === 'MySQL' && sa.DatabaseHost === 'db.kamu.hu' && sa.DatabasePassword === DB_PASSWORD
+        ? '[INFO] (cssharp:PluginContext) Finished loading plugin CS2-SimpleAdmin\n'
+        : '[EROR] (plugin:CS2-SimpleAdmin) Unable to connect to the database\n');
+    }
     if (!dirs.has('/game/csgo/addons/counterstrikesharp/plugins/K4-Arenas')) return;
     // A K4-Arenas első indításkor elkészíti a beállítófájlját (még a gyári adatbázissal).
     if (!files.has(K4_CONFIG)) {
@@ -186,6 +252,21 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       return;
     }
     if (url.pathname === '/dl/K4-Arenas.zip') { res.end(K4_ZIP); return; }
+    if (ADDON_ZIPS[url.pathname]) { res.end(ADDON_ZIPS[url.pathname]); return; }
+    if (url.pathname === '/steam/ISteamRemoteStorage/GetCollectionDetails/v1/') {
+      const id = new URLSearchParams(body.toString()).get('publishedfileids[0]');
+      json(res, 200, { response: { collectiondetails: [id === COLLECTION_ID
+        ? { publishedfileid: id, result: 1, children: Object.keys(COLLECTION_ITEMS).map((child) => ({ publishedfileid: child, sortorder: 1, filetype: 0 })) }
+        : { publishedfileid: id, result: 9 }] } });
+      return;
+    }
+    if (url.pathname === '/steam/ISteamRemoteStorage/GetPublishedFileDetails/v1/') {
+      const params = new URLSearchParams(body.toString());
+      const ids = [...params.keys()].filter((key) => key.startsWith('publishedfileids')).map((key) => params.get(key));
+      json(res, 200, { response: { publishedfiledetails: ids.map((id) => (COLLECTION_ITEMS[id]
+        ? { publishedfileid: id, result: 1, title: COLLECTION_ITEMS[id], consumer_app_id: 730 } : { publishedfileid: id, result: 9 })) } });
+      return;
+    }
     if (url.pathname.startsWith('/dl/')) { res.end(Buffer.alloc(4096, 2)); return; }
 
     // Aláírt feltöltési cím (a node-ra, kulcs nélkül, tokennel).
@@ -279,6 +360,13 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           addFile(`${root}/addons/metamod/counterstrikesharp.vdf`, 'vdf');
           if (!files.has(CORE_JSON)) addFile(CORE_JSON, '{\n    "PublicChatTrigger": [ "!" ],\n    "ServerLanguage": "en",\n    "PluginHotReloadEnabled": true\n}\n');
         }
+        if (/^cs2hun-addons/.test(file)) {
+          for (const dir of ['plugins/Advertisement', 'plugins/MenuManagerCore', 'plugins/PlayerSettings', 'shared/AnyBaseLib', 'shared/CS2-SimpleAdminApi']) addDir(`${CSS_DIR}/${dir}`);
+          addFile(`${SA_LANG}/en.json`, '{"sa_prefix": "{lightred}[SA] {default}", "sa_kick": "Kick"}');
+          addFile(`${RTV_LANG}/en.json`, `${BOM}{"rtv.prefix": "{red}[RTV]{default}", "votemap.prefix": "{red}[Votemap]{default}", "timeleft.prefix": "{red}[Timeleft]{default}", "nextmap": "Next map: {0}"}`);
+          addFile(`${RTV_LANG}/hu.json`, `${BOM}{"rtv.prefix": "{red}[RTV]{default}", "votemap.prefix": "{red}[Votemap]{default}", "timeleft.prefix": "{red}[Timeleft]{default}", "nextmap": "A köv. pálya ez lesz: {0}"}`);
+          addFile(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`, '//Put your map list here\nde_dust2\n');
+        }
         if (/^k4-arenas/.test(file)) {
           addDir(`${root}/addons/counterstrikesharp/shared/K4-ArenaSharedApi`);
           // A csomag a gyári nyelvi fájlokat hozza (K4-Arenas előtaggal) – minden telepítés felülírja őket.
@@ -354,6 +442,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
       DRY_RUN: dryRun ? 'true' : 'false',
       MMS_DROP: `http://127.0.0.1:${panel.port}/mms`,
       GITHUB_API: `http://127.0.0.1:${panel.port}/gh`,
+      GITHUB_DOWNLOAD: `http://127.0.0.1:${panel.port}/ghdl`,
+      STEAM_API: `http://127.0.0.1:${panel.port}/steam`,
       POLL_SECONDS: '1',
       VERIFY_TIMEOUT_SECONDS: '6',
       LEAVE_TIMEOUT_SECONDS: '5',
@@ -550,6 +640,67 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '' }) {
     const { code, out } = await runScript(panel, { action: 'install-arena' });
     check('aréna: olvashatatlan beállítófájlnál piros, érthető üzenettel, jelszó nélkül',
       code !== 0 && /sem olvasható JSON-ként/.test(out) && !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD), out.slice(-600));
+    panel.server.close();
+  }
+
+  {
+    const panel = await createPanel();
+    const early = await runScript(panel, { action: 'install-addons' });
+    check('kiegészítők: CounterStrikeSharp nélkül érthető hibával áll le', early.code !== 0 && /Előbb a CounterStrikeSharp kell/.test(early.out), early.out.slice(-400));
+    await runScript(panel, { action: 'install-plugins' });
+    panel.variables.HOST_WORKSHOP_COLLECTION = COLLECTION_ID;
+    // A panelen már felvett admin megmarad.
+    panel.addFile(ADMINS, JSON.stringify({ Haver: { identity: '76561190000000001', flags: ['@css/generic'] } }));
+
+    const before = { uploads: panel.uploads.length, power: panel.power.length };
+    const dry = await runScript(panel, { action: 'install-addons', dryRun: true });
+    check('kiegészítők, próbafutás: nem tölt fel, nem ír, nem indít újra', dry.code === 0 && panel.uploads.length === before.uploads && !panel.files.has(ADV_CONFIG) && panel.power.length === before.power
+      && /redline:3139172262/.test(dry.out), dry.out.slice(-800));
+
+    panel.power.length = 0;
+    const { code, out } = await runScript(panel, { action: 'install-addons' });
+    check('kiegészítők: lefut, egy újraindítással, és betöltődtek', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart'])
+      && /A pályaszavazás, a hirdetések és az admin plugin betöltődött/.test(out), out.slice(-1200));
+    const upload = panel.uploads.find((u) => /^cs2hun-addons/.test(u.name));
+    const raw = upload?.raw ?? '';
+    check('kiegészítők: mind a hat plugin a CounterStrikeSharp mappaszerkezetében',
+      ['plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.dll', 'shared/CS2-SimpleAdminApi/', 'plugins/RockTheVote/RockTheVote.dll', 'plugins/RockTheVote/lang/en.json',
+        'plugins/Advertisement/Advertisement.dll', 'plugins/MenuManagerCore/', 'shared/MenuManagerApi/', 'plugins/PlayerSettings/', 'shared/PlayerSettingsApi/',
+        'shared/AnyBaseLib/AnyBaseLib.dll', 'shared/AnyBaseLib/runtimes/linux-x64/native/libe_sqlite3.so'].every((file) => raw.includes(`addons/counterstrikesharp/${file}`)), upload?.name);
+    check('kiegészítők: a fölösleges részek kimaradtak (FunCommands, Stealth, Windows/ARM natív, .pdb)',
+      !/FunCommands|StealthModule|runtimes\/win|linux-arm64|\.pdb/.test(raw), (raw.match(/addons\/[^\s\u0000]*/g) ?? []).join(' ').slice(0, 800));
+    const admins = JSON.parse(panel.files.get(ADMINS).content);
+    check('kiegészítők: a tulajdonos teljes jogú admin, a meglévő admin megmaradt',
+      admins['Rupa (tulajdonos)']?.identity === '76561198272568412' && admins['Rupa (tulajdonos)'].flags.includes('@css/root') && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
+    check('kiegészítők: a hirdetések a repó magyar szövegei (nem a plugin angolja)', panel.files.get(ADV_CONFIG)?.content === REPO_FILE('configs', 'Advertisement.json')
+      && /discord\.gg\/cs2hun/.test(panel.files.get(ADV_CONFIG).content));
+    const maplist = panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/maplist.txt`)?.content ?? '';
+    check('kiegészítők: pályalista a gyűjteményből, mindkét helyen', /^redline:3139172262$/m.test(maplist) && /^am_blackline:3172439876$/m.test(maplist)
+      && /^am_forgotten_yard:3356301765$/m.test(maplist) && !/de_dust2/.test(maplist) && panel.files.get(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`)?.content === maplist, maplist);
+    check('kiegészítők: a szavazásból csak az aktuális pálya marad ki', JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content).MapsInCoolDown === 1);
+    const rtvHu = JSON.parse(panel.files.get(`${RTV_LANG}/hu.json`).content);
+    check('kiegészítők: a pályaszavazás előtagja [CS2-HUN] (a BOM-os gyári fájlokban is), a szövegek maradtak',
+      rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['timeleft.prefix'] === rtvHu['rtv.prefix'] && rtvHu.nextmap === 'A köv. pálya ez lesz: {0}'
+      && JSON.parse(panel.files.get(`${RTV_LANG}/en.json`).content)['votemap.prefix'] === rtvHu['rtv.prefix'], JSON.stringify(rtvHu));
+    const sa = parseCssJson(panel.files.get(SA_CONFIG).content);
+    check('kiegészítők: az admin plugin a játékszerver MySQL-adatbázisát használja, magyar idővel',
+      sa.DatabaseConfig?.DatabaseType === 'MySQL' && sa.DatabaseConfig.DatabaseName === 's7_arena' && sa.DatabaseConfig.DatabaseUser === 'u7_kamu'
+      && sa.DatabaseConfig.DatabasePassword === DB_PASSWORD && sa.DatabaseConfig.DatabasePort === 3306 && sa.Timezone === 'Europe/Budapest', JSON.stringify(sa));
+    check('kiegészítők: az admin plugin magyarul, [CS2-HUN] előtaggal minden nyelven', panel.files.get(`${SA_LANG}/hu.json`)?.content === REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')
+      && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_prefix === JSON.parse(REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')).sa_prefix
+      && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_kick === 'Kick');
+    check('kiegészítők: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
+
+    // Ismételt futás: a plugin által kiegészített beállítás (megjegyzéses fejléccel) megmarad, csak az adatbázis frissül.
+    panel.files.set(SA_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...sa, MultiServerMode: false, DatabaseConfig: { ...sa.DatabaseConfig, DatabaseType: 'SQLite' } }, null, 2)}`, modified: Date.now() });
+    const again = await runScript(panel, { action: 'install-addons' });
+    const sa2 = parseCssJson(panel.files.get(SA_CONFIG).content);
+    check('kiegészítők ismét: a meglévő admin-beállítás megmarad, az adatbázis újra MySQL', again.code === 0 && sa2.MultiServerMode === false && sa2.DatabaseConfig.DatabaseType === 'MySQL', again.out.slice(-600));
+
+    // Rossz adatbázis-jelszó: a futás piros, a hibasorral.
+    panel.databases[0].password = 'mas-jelszo';
+    const broken = await runScript(panel, { action: 'install-addons' });
+    check('kiegészítők: adatbázis-hibánál piros, a hibasorral', broken.code !== 0 && /Egy kiegészítő plugin hibát jelzett/.test(broken.out) && /CS2-SimpleAdmin/.test(broken.out), broken.out.slice(-600));
     panel.server.close();
   }
 

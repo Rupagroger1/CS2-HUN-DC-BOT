@@ -75,6 +75,20 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   Újraindít, és a naplóból ellenőrzi, hogy a plugin betöltődött. Az `install-arena` is alkalmazza a nyelvi részt, mert
   egy frissítés felülírja a nyelvi fájlokat. A körök listája a szkriptben (`K4_ROUNDS`) van; ha egy K4-frissítés
   átnevezné a köröket, semmit nem kapcsol ki, csak figyelmeztet.
+- `install-addons`: a kiegészítő pluginok rögzített, kipróbált kiadásai (a szkript `ADDONS` listája), egy feltöltéssel és
+  egy újraindítással:
+  - **pályaszavazás** (RockTheVote): `!rtv`, `!nominate`, `!nextmap`, `!timeleft`, és a pálya vége előtti szavazás (a
+    K4-Arenas 15 perces pályaideje szerint). A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új
+    pálya után elég a gyűjteménybe tenni és újra futtatni; csak az aktuális pálya marad ki a szavazásból;
+  - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek, 2 percenként
+    egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
+  - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
+    kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
+    `game-server/lang/CS2-SimpleAdmin/hu.json`. Az adminok: `game-server/configs/admins.json` (a tulajdonos `@css/root`
+    joggal); a szerveren már felvett adminok megmaradnak;
+  - minden üzenet előtagja `[CS2-HUN]`.
+  A SimpleAdmin szórakoztató parancsai és rejtőzködő modulja, a más rendszerekhez való natív könyvtárak és a
+  hibakereső fájlok nem kerülnek fel. A naplóból ellenőrzi a betöltést; adatbázis- vagy betöltési hibánál piros.
 - `set-collection` (a `value` mezőben a Workshop-gyűjtemény azonosítója): a szerver ennek a gyűjteménynek a pályáiról indul
   (a panel „Workshop Collection” beállítása), újraindítással. Megvárja, hogy a szerver ténylegesen újrainduljon és a
   pályák letöltése után válaszoljon (legfeljebb 15 percig), és kiírja, melyik pályán fut. Ha nem válaszol, a futás piros;

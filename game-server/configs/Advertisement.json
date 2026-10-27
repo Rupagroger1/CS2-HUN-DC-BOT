@@ -1,0 +1,22 @@
+{
+  "PrintToCenterHtml": false,
+  "WelcomeMessage": {
+    "MessageType": 0,
+    "Message": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Üdv a {LIME}CS2 HUN 1v1 Arénán{DEFAULT}, {GOLD}{PLAYERNAME}{DEFAULT}! Fegyver: {LIME}!guns{DEFAULT} · Körök: {LIME}!rounds{DEFAULT} · Discord: {LIME}discord.gg/cs2hun",
+    "DisplayDelay": 5
+  },
+  "Ads": [
+    {
+      "Interval": 120,
+      "Messages": [
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Csatlakozz a Discordunkhoz: {LIME}discord.gg/cs2hun" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Fegyver kiválasztása: {LIME}!guns{DEFAULT} · körök be- és kikapcsolása: {LIME}!rounds" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Pályaváltás szavazással: {LIME}!rtv{DEFAULT} · pálya ajánlása: {LIME}!nominate" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}ELO-toplista: {LIME}cs2hun.hu/1v1{DEFAULT} · Discordon: {LIME}/1v1 toplista" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Hívj ki valakit párbajra: {LIME}!challenge <név>" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Szünetet tartanál? {LIME}!afk{DEFAULT} – amíg AFK vagy, nem kapsz ellenfelet." }
+      ]
+    }
+  ],
+  "DefaultLang": "HU"
+}

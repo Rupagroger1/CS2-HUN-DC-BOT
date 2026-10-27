@@ -17,6 +17,11 @@
 #                      (a !guns menüben csak puska és pisztoly választható), magyar szövegek (game-server/lang), a
 #                      [CS2-HUN] előtag minden nyelven, a CounterStrikeSharp alapnyelve magyar. Újraindítással,
 #                      ellenőrzéssel. Az install-arena is alkalmazza (egy frissítés felülírná a nyelvi fájlokat).
+#   install-addons   - a kiegészítő pluginok rögzített kiadásai: pályaszavazás (RockTheVote, a pályalista a Workshop-
+#                      gyűjteményből), üdvözlő és hirdető üzenetek (Advertisement), admin (CS2-SimpleAdmin a
+#                      MenuManager/PlayerSettings/AnyBaseLib függőségekkel, MySQL-lel). Magyar szövegek és üzenetek
+#                      (game-server/), [CS2-HUN] előtag, a tulajdonos admin (game-server/configs/admins.json).
+#                      Újraindítással és ellenőrzéssel. Ismételt futtatásra frissíti a pályalistát és a beállításokat.
 #   show-config      - csak lekérdezés: a beállítófájlok (server.cfg, a CounterStrikeSharp core.json, a K4-Arenas
 #                      beállításai), a pluginok és beállítómappák listája, a letöltött Workshop-pályák, a .NET-futtató
 #                      verziója és a lemezhasználat. A jelszavakat, tokeneket elrejti.
@@ -63,7 +68,29 @@ K4_ROUNDS='["k4.rounds.rifle","k4.rounds.awp","k4.rounds.pistol","k4.rounds.scou
 # A !guns menüben választható fegyverfajták: csak a puska- és a pisztolykörben van választás (az AWP és a Scout fix).
 K4_WEAPON_PREFS='{"rifle":true,"pistol":true,"sniper":false,"smg":false,"lmg":false,"shotgun":false}'
 K4_PREFIX='{silver}[ {lime}CS2-HUN {silver}]'
+# Ugyanez az előtag a pályaszavazás üzeneteinél (ott utána nincs szóköz, a plugin teszi hozzá).
+PLUGIN_PREFIX='{silver}[ {lime}CS2-HUN {silver}]{default}'
 SERVER_LANGUAGE="hu"
+# A kiegészítő pluginok rögzített, kipróbált kiadásai (repó|címke|fájl): nem a „latest”, mert egy új kiadás szerkezete
+# vagy a beállításai eltérhetnek. Frissítéskor itt kell átírni, és a próbát lefuttatni.
+ADDONS=(
+  "NickFox007/AnyBaseLibCS2|0.9.4|AnyBaseLib.zip"
+  "NickFox007/PlayerSettingsCS2|0.9.4|PlayerSettings.zip"
+  "NickFox007/MenuManagerCS2|1.4.1|MenuManager.zip"
+  "daffyyyy/CS2-SimpleAdmin|build-1.9.1|CS2-SimpleAdmin-1.9.1.zip"
+  "abnerfs/cs2-rockthevote|v1.8.5|RockTheVote_v1.8.5.zip"
+  "partiusfabaa/cs2-advertisement|v1.0.8-recompile|Advertisement.zip"
+)
+# A SimpleAdmin csomagjának nem kellő részei: szórakoztató parancsok (slap, noclip…) és a rejtőzködés (Metamod-modul kell hozzá).
+ADDON_SKIP_PLUGINS=(CS2-SimpleAdmin_FunCommands CS2-SimpleAdmin_StealthModule)
+GITHUB_DOWNLOAD="${GITHUB_DOWNLOAD:-https://github.com}"
+STEAM_API="${STEAM_API:-https://api.steampowered.com}"
+SA_DIR="${CSS_DIR}/plugins/CS2-SimpleAdmin"
+SA_CONFIG="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json"
+RTV_DIR="${CSS_DIR}/plugins/RockTheVote"
+RTV_CONFIG_DIR="${CSS_DIR}/configs/plugins/RockTheVote"
+ADV_CONFIG="${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json"
+ADMINS_CONFIG="${CSS_DIR}/configs/admins.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -504,24 +531,31 @@ write_text() {
   api POST "${API}/files/write?file=$(uri "$1")" -H "Content-Type: text/plain" --data-binary "@$2" > /dev/null
 }
 
+# patch_lang_keys <nyelvi mappa> <JSON-objektum a kulcsokkal> [kihagyott fájl] – a mappa minden .json nyelvi fájljában
+# átírja a megadott kulcsokat (pl. az előtagot). A gyári fájlokban lehet UTF-8 BOM, a jq ezt elfogadja.
+patch_lang_keys() {
+  local dir="$1" values="$2" skip="${3:-}" names name content
+  names="$(api GET "${API}/files/list?directory=$(uri "$dir")" 2>/dev/null \
+    | jq -r '.data[].attributes | select(.is_file and (.name | endswith(".json"))) | .name' 2>/dev/null || true)"
+  for name in $names; do
+    [[ "$name" == "$skip" ]] && continue
+    content="$(read_file "${dir}/${name}")"
+    if ! jq --argjson v "$values" '. + $v' <<<"$content" > "${WORK}/lang.json" 2>/dev/null; then
+      echo "::warning::${dir}/${name}: nem érvényes JSON, nem változott."
+      continue
+    fi
+    write_text "${dir}/${name}" "${WORK}/lang.json"
+  done
+}
+
 apply_arena_language() {
-  local hu="${GAME_FILES_DIR}/lang/K4-Arenas/hu.json" names name content
+  local hu="${GAME_FILES_DIR}/lang/K4-Arenas/hu.json" content
   [[ -f "$hu" ]] || { echo "::error::Hiányzik a magyar nyelvi fájl a repóból: ${hu}"; exit 1; }
   jq empty "$hu" || { echo "::error::A magyar nyelvi fájl (${hu}) nem érvényes JSON."; exit 1; }
   echo "K4-Arenas: magyar szövegek (hu.json), előtag minden nyelven: [CS2-HUN]; alapnyelv: ${SERVER_LANGUAGE}"
   [[ "$DRY_RUN" == "true" ]] && return 0
   write_text "${K4_LANG_DIR}/hu.json" "$hu"
-  names="$(api GET "${API}/files/list?directory=$(uri "$K4_LANG_DIR")" \
-    | jq -r '.data[].attributes | select(.is_file and (.name | endswith(".json"))) | .name')"
-  for name in $names; do
-    [[ "$name" == "hu.json" ]] && continue
-    content="$(read_file "${K4_LANG_DIR}/${name}")"
-    if ! jq --arg p "$K4_PREFIX" '."k4.general.prefix" = $p' <<<"$content" > "${WORK}/lang.json" 2>/dev/null; then
-      echo "::warning::A K4-Arenas ${name} nyelvi fájlja nem érvényes JSON, az előtagja nem változott."
-      continue
-    fi
-    write_text "${K4_LANG_DIR}/${name}" "${WORK}/lang.json"
-  done
+  patch_lang_keys "$K4_LANG_DIR" "$(jq -cn --arg p "$K4_PREFIX" '{"k4.general.prefix": $p}')" hu.json
   content="$(read_file "$CORE_CONFIG")"
   if [[ -n "$content" ]] && jq --arg l "$SERVER_LANGUAGE" '.ServerLanguage = $l' <<<"$content" > "${WORK}/core.json" 2>/dev/null; then
     write_text "$CORE_CONFIG" "${WORK}/core.json"
@@ -579,6 +613,170 @@ k4_check_log() {
   else
     echo "::warning::A naplóban nem látszik a K4-Arenas; ellenőrizd a konzolban: css_plugins list"
   fi
+}
+
+# --- Kiegészítő pluginok: pályaszavazás, hirdetések, admin ---------------------------------------------------------
+# A csomagok háromféle szerkezetűek (addons/counterstrikesharp/…, counterstrikesharp/…, vagy csak a plugin mappája):
+# mind a CounterStrikeSharp mappaszerkezetébe kerülnek, egy zipbe. A más rendszerekhez való natív könyvtárak és a
+# hibakereső fájlok kimaradnak (kisebb feltöltés). A kimenet (stdout) csak a zip útvonala; a többi a hibakimenetre megy.
+package_addons() {
+  local stage="${WORK}/addons" entry repo tag file dir root skip out
+  mkdir -p "${stage}/addons/counterstrikesharp"
+  for entry in "${ADDONS[@]}"; do
+    IFS='|' read -r repo tag file <<<"$entry"
+    curl -fsSL --retry 3 --max-time 300 -o "${WORK}/${file}" "${GITHUB_DOWNLOAD}/${repo}/releases/download/${tag}/${file}"
+    dir="${WORK}/unpacked-${file%.zip}"
+    mkdir -p "$dir"
+    unzip -q -o "${WORK}/${file}" -d "$dir"
+    if [[ -d "${dir}/addons/counterstrikesharp" ]]; then
+      root="${dir}/addons/counterstrikesharp"
+    elif [[ -d "${dir}/counterstrikesharp" ]]; then
+      root="${dir}/counterstrikesharp"
+    else
+      root="${dir}.css"
+      mkdir -p "${root}/plugins"
+      find "$dir" -mindepth 1 -maxdepth 1 -type d ! -name '__MACOSX' -exec mv {} "${root}/plugins/" \;
+    fi
+    if [[ -z "$(find "$root" -name '*.dll' -print -quit)" ]]; then
+      echo "::error::A(z) ${repo} ${tag} csomagjában (${file}) nincs plugin (.dll): megváltozott a szerkezete?" >&2
+      exit 1
+    fi
+    cp -r "${root}/." "${stage}/addons/counterstrikesharp/"
+    echo "Plugin: ${repo} ${tag}" >&2
+    summary "- ${repo}: \`${tag}\`"
+  done
+  for skip in "${ADDON_SKIP_PLUGINS[@]}"; do rm -rf "${stage}/addons/counterstrikesharp/plugins/${skip}"; done
+  find "$stage" -mindepth 1 -type d -path '*/runtimes/*' \( -name 'win*' -o -name 'osx*' -o -name 'browser*' -o -name 'android*' \
+    -o -name 'ios*' -o -name 'maccatalyst*' -o -name 'tvos*' -o -name 'freebsd*' -o -name 'illumos*' -o -name 'solaris*' \
+    -o -name 'linux-arm*' -o -name 'linux-musl*' -o -name 'linux-mips*' -o -name 'linux-s390x' -o -name 'linux-ppc*' \
+    -o -name 'linux-x86' -o -name 'linux-loongarch*' -o -name 'linux-riscv*' \) -prune -exec rm -rf {} +
+  find "$stage" \( -name '*.pdb' -o -name '__MACOSX' -o -name '._*' \) -prune -exec rm -rf {} +
+  out="${WORK}/cs2hun-addons.zip"
+  (cd "$stage" && zip -qr "$out" addons)
+  echo "$out"
+}
+
+# A szerver Workshop-gyűjteményének pályái a pályaszavazás listájához: „név:azonosító” soronként. A név a Workshop-cím
+# rövidítése (zárójeles részek nélkül, kisbetűvel, aláhúzással), a pályát a szavazás az azonosítóval tölti be.
+collection_maplist() {
+  local collection details ids body i id args
+  collection="$(api GET "${API}/startup" 2>/dev/null \
+    | jq -r '[.data[]?.attributes | select(.env_variable == "HOST_WORKSHOP_COLLECTION") | .server_value][0] // empty' 2>/dev/null || true)"
+  [[ "$collection" =~ ^[0-9]+$ ]] || { echo "::warning::Nincs beállítva Workshop-gyűjtemény (set-collection), a pályalista üres marad." >&2; return 0; }
+  details="$(curl -fsS --retry 3 --max-time 30 -d "collectioncount=1&publishedfileids[0]=${collection}" \
+    "${STEAM_API}/ISteamRemoteStorage/GetCollectionDetails/v1/")" || { echo "::warning::A gyűjtemény (${collection}) nem kérdezhető le a Steamtől." >&2; return 0; }
+  ids="$(jq -r '.response.collectiondetails[0].children[]?.publishedfileid' <<<"$details")"
+  [[ -n "$ids" ]] || { echo "::warning::A gyűjtemény (${collection}) üres vagy nem nyilvános." >&2; return 0; }
+  args=""; i=0
+  for id in $ids; do args="${args}&publishedfileids[${i}]=${id}"; i=$((i + 1)); done
+  body="$(curl -fsS --retry 3 --max-time 30 -d "itemcount=${i}${args}" "${STEAM_API}/ISteamRemoteStorage/GetPublishedFileDetails/v1/")" \
+    || { echo "::warning::A gyűjtemény pályáinak adatai nem kérdezhetők le a Steamtől." >&2; return 0; }
+  jq -r '.response.publishedfiledetails[] | select(.result == 1)
+    | ((.title // "") | gsub("\\[[^]]*\\]|\\([^)]*\\)"; "") | ascii_downcase | gsub("[^a-z0-9]+"; "_") | gsub("^_+|_+$"; "")) as $name
+    | "\(if $name == "" then "map" elif ($name | test("^[0-9]")) then "map_\($name)" else $name end):\(.publishedfileid)"' <<<"$body" \
+    | awk -F: '{ n = $1; c[n]++; if (c[n] > 1) n = n "_" c[n]; print n ":" $2 }'
+}
+
+# A saját beállítások – mind az első indítás előtt: a hirdetés plugin csak akkor írja meg a sajátját, ha még nincs, a
+# SimpleAdmin pedig így rögtön a MySQL-hez kapcsolódik (különben egy SQLite-fájlt kezdene).
+write_addon_configs() {
+  local admins="${GAME_FILES_DIR}/configs/admins.json" adverts="${GAME_FILES_DIR}/configs/Advertisement.json"
+  local sa_hu="${GAME_FILES_DIR}/lang/CS2-SimpleAdmin/hu.json" maplist content file
+  for file in "$admins" "$adverts" "$sa_hu"; do
+    [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
+    jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
+  done
+  maplist="${WORK}/maplist.txt"
+  { echo "// A Workshop-gyűjtemény pályái (a game-server-cybrancee.sh install-addons írja, kézzel ne szerkeszd)"; collection_maplist; } > "$maplist"
+  echo "Pályaszavazás – pályák: $(grep -vc '^//' "$maplist" || true)"
+  grep -v '^//' "$maplist" | sed 's/^/  - /' || true
+  echo "Adminok: $(jq -r 'keys | join(", ")' "$admins")"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+
+  # Adminok: a repó listája a meglévők mellé (a panelen kézzel felvettek megmaradnak).
+  content="$(read_file "$ADMINS_CONFIG")"
+  if [[ -n "$content" ]] && jq -s '.[0] + .[1]' <(printf '%s' "$content") "$admins" > "${WORK}/admins.json" 2>/dev/null; then
+    write_text "$ADMINS_CONFIG" "${WORK}/admins.json"
+  else
+    write_text "$ADMINS_CONFIG" "$admins"
+  fi
+  # Hirdetések: a repó a forrás.
+  write_text "$ADV_CONFIG" "$adverts"
+  # Pályaszavazás: a lista a plugin mappájába és a beállítómappába is (a kiadások más-más helyről olvassák). Kevés pálya
+  # mellett a gyári 3 „nemrég játszott” kizárás a szavazást üresítené, ezért csak az aktuális pálya marad ki.
+  write_text "${RTV_DIR}/maplist.txt" "$maplist"
+  write_text "${RTV_CONFIG_DIR}/maplist.txt" "$maplist"
+  content="$(read_file "${RTV_CONFIG_DIR}/RockTheVote.json")"
+  if [[ -n "$content" ]] && jq '.MapsInCoolDown = 1' <<<"$content" > "${WORK}/rtv.json" 2>/dev/null; then :; else
+    jq -n '{Version: 9, MapsInCoolDown: 1}' > "${WORK}/rtv.json"
+  fi
+  write_text "${RTV_CONFIG_DIR}/RockTheVote.json" "${WORK}/rtv.json"
+  patch_lang_keys "${RTV_DIR}/lang" "$(jq -cn --arg p "$PLUGIN_PREFIX" '{"rtv.prefix": $p, "votemap.prefix": $p, "timeleft.prefix": $p}')"
+  # Admin: MySQL a játékszerver adatbázisában, magyar idő; a meglévő beállítások megmaradnak.
+  content="$(read_file "$SA_CONFIG")"
+  printf '%s\n' "$content" | grep -vE '^[[:space:]]*//' > "${WORK}/sa.in.json" || true
+  # Ha még nincs (vagy nem olvasható), a plugin a hiányzó beállításokat alapértékkel tölti ki. (Üres bemenetre a jq
+  # semmit nem ír ki, ezért nem elég a „jq empty”: objektumnak kell lennie.)
+  if ! jq -e 'type == "object"' "${WORK}/sa.in.json" > /dev/null 2>&1; then
+    echo '{"ConfigVersion": 25}' > "${WORK}/sa.in.json"
+  fi
+  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq '
+    .DatabaseConfig = ((.DatabaseConfig // {}) + {
+      DatabaseType: "MySQL", DatabaseHost: env.DB_HOST, DatabasePort: (env.DB_PORT | tonumber),
+      DatabaseUser: env.DB_USER, DatabasePassword: env.DB_PASS, DatabaseName: env.DB_NAME,
+      DatabaseSSlMode: (.DatabaseConfig.DatabaseSSlMode // "preferred")
+    })
+    | .Timezone = "Europe/Budapest"' "${WORK}/sa.in.json" > "${WORK}/sa.json"
+  write_text "$SA_CONFIG" "${WORK}/sa.json"
+  write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
+  patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
+}
+
+# A kiegészítő pluginok betöltésének ellenőrzése a CounterStrikeSharp naplójából (csak a jelölés utáni sorok).
+ADDON_LOG_NAMES=(CS2-SimpleAdmin RockTheVote Advertisement MenuManager PlayerSettings AnyBaseLib)
+addons_check_log() {
+  local mark="${1:-}" newest name content skip errors plugin missing=""
+  newest="$(newest_css_log)"
+  name="${newest%%$'\t'*}"
+  content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
+  if [[ -n "$mark" && "${mark%%$'\t'*}" == "$name" ]]; then
+    skip="${mark#*$'\t'}"
+    content="$(printf '%s\n' "$content" | tail -n "+$((skip + 1))")"
+  fi
+  errors="$(grep -iE "$(IFS='|'; echo "${ADDON_LOG_NAMES[*]}")" <<<"$content" | grep -iE 'error|fail|exception|unable|denied' || true)"
+  if [[ -n "$errors" ]]; then
+    echo "::error::Egy kiegészítő plugin hibát jelzett:"
+    tail -n 20 <<<"$errors" | sed 's/^/  | /'
+    exit 1
+  fi
+  for plugin in CS2-SimpleAdmin RockTheVote Advertisement; do
+    grep -qi "Finished loading plugin ${plugin}" <<<"$content" || missing="${missing} ${plugin}"
+  done
+  if [[ -n "$missing" ]]; then
+    echo "::warning::A naplóban nem látszik a betöltésük:${missing} (ellenőrizd a konzolban: css_plugins list)"
+  else
+    echo "A pályaszavazás, a hirdetések és az admin plugin betöltődött."
+    summary "- ✅ Pályaszavazás, hirdetések, admin: betöltődött"
+  fi
+}
+
+install_addons() {
+  local zip mark
+  if ! exists "${CSGO_DIR}/addons" counterstrikesharp; then
+    echo "::error::Előbb a CounterStrikeSharp kell (install-plugins)."
+    exit 1
+  fi
+  ensure_database
+  zip="$(package_addons)"
+  install_archive "$zip"
+  write_addon_configs
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: újraindítás és ellenőrzés kimarad."
+    return 0
+  fi
+  mark="$(css_log_mark)"
+  restart_and_verify
+  addons_check_log "$mark"
 }
 
 # --- Workshop-gyűjtemény ------------------------------------------------------------------------------------------------
@@ -723,6 +921,9 @@ case "$ACTION" in
     ;;
   configure-arena)
     configure_arena
+    ;;
+  install-addons)
+    install_addons
     ;;
   install-plugins)
     mm_name="$(download_metamod)"
