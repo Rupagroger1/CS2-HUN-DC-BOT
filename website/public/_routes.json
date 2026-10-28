@@ -18,6 +18,7 @@
     "/szabalyzat",
     "/gyik",
     "/1v1",
+    "/skins",
     "/api/*"
   ],
   "exclude": []

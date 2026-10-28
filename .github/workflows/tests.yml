@@ -49,6 +49,9 @@ jobs:
       - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
         run: node scripts/website-test/weekly.js
 
+      - name: Weboldal skinválasztója (kamu Steam-belépés, mentés, a játékszerver lekérdezése; memóriás SQLite)
+        run: node scripts/website-test/skins.mjs
+
       - name: 1v1 szerver (kamu CS2 szerver a gépen, állapotkártya, /1v1, weboldal-adat)
         run: node scripts/arena-test/arena.js
 
