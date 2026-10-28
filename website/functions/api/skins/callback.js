@@ -14,9 +14,21 @@ import {
 } from '../../../lib/skinsApi.js';
 
 const CLAIMED_ID = /^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/;
+// Ezeknek a mezőknek a Steam aláírása alatt kell lenniük (különben a nem aláírt mezőt bárki átírhatná).
+const MUST_BE_SIGNED = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce'];
+// A Steam válasza ennyi ideig használható fel: egy kiszivárgott visszatérési linkkel később nem lehet belépni.
+const MAX_NONCE_AGE_MS = 5 * 60_000;
 const STEAM_TIMEOUT_MS = 8000;
 const PROFILE_TIMEOUT_MS = 2500;
 const MAX_NAME_LENGTH = 64;
+
+// A response_nonce az OpenID szerint a kiállítás idejével kezdődik (pl. „2026-10-28T10:00:00Z…”).
+function freshNonce(nonce) {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)/.exec(nonce ?? '');
+  const issued = match ? Date.parse(match[1]) : NaN;
+  const age = Date.now() - issued;
+  return Number.isFinite(issued) && age <= MAX_NONCE_AGE_MS && age >= -60_000;
+}
 
 function backToPage(origin, fragment) {
   return new Response(null, {
@@ -79,8 +91,10 @@ export async function onRequestGet({ request, env }) {
     && params.get('openid.mode') === 'id_res'
     && params.get('openid.op_endpoint') === STEAM_OPENID
     && params.get('openid.identity') === params.get('openid.claimed_id')
-    && params.get('openid.return_to') === `${url.origin}/api/skins/callback?state=${state}`;
+    && params.get('openid.return_to') === `${url.origin}/api/skins/callback?state=${state}`
+    && MUST_BE_SIGNED.every((field) => (params.get('openid.signed') ?? '').split(',').includes(field));
   if (!wellFormed) return backToPage(url.origin, 'error=login');
+  if (!freshNonce(params.get('openid.response_nonce'))) return backToPage(url.origin, 'error=expired');
   if (!(await verifyWithSteam(params))) return backToPage(url.origin, 'error=steam');
 
   const steamid = claimed[1];

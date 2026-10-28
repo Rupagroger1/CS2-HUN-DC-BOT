@@ -16,7 +16,7 @@ Röviden:
 - [CS2-csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs keresése a szerveren.
 - [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, a szerver szerkezetének védelme, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
 - [1v1 aréna](https://cs2hun.hu/1v1): a közösség saját CS2 1v1 aréna szervere (párbajok egy az egy ellen, több arénában egyszerre): élő állapot, ELO-toplista, csatlakozás és szabályok.
-- [Skinválasztó](https://cs2hun.hu/skins): kés, kesztyű, fegyverskinek, ügynök, zenekészlet és kitűző az 1v1 aréna szerverre, Steam-belépéssel; a mentett választást a szerver pár másodpercen belül alkalmazza (játékban: !ws, !knife, !gloves).
+- [Skinválasztó](https://cs2hun.hu/skins): kés, kesztyű, fegyverskinek, ügynök, zenekészlet és kitűző az 1v1 aréna szerverre, Steam-belépéssel; a mentett választás a szerveren a következő körtől él (játékban: !ws, !knife, !gloves).
 - [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul – mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
 - [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
 - [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobákra vonatkozó szabályai.

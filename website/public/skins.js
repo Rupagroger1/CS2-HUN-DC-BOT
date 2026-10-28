@@ -31,6 +31,7 @@
     cancel: 'A belépést megszakítottad. Bármikor újrapróbálhatod.',
     steam: 'A Steam most nem igazolta a belépést. Próbáld újra pár perc múlva.',
     state: 'A belépés lejárt vagy egy másik fülön indult. Kattints újra a „Belépés Steammel” gombra.',
+    expired: 'A belépés lejárt (a Steam-oldalon 5 percen belül kell végezni). Kattints újra a „Belépés Steammel” gombra.',
   };
 
   const $ = (selector) => root.querySelector(selector);
@@ -356,7 +357,7 @@
         saved = clone(data.loadout);
         draft = clone(data.loadout);
         savedAt = data.updatedAt;
-        notice = 'Mentve. Ha fent vagy a szerveren, pár másodpercen belül megkapod; különben a következő belépéskor.';
+        notice = 'Mentve. Ha fent vagy a szerveren, a következő körtől a tiéd; ha nem, a következő belépéskor.';
       } else if (status === 401) {
         notice = 'A belépésed lejárt: lépj be újra, a választásod megmaradt.';
       } else if (status === 429) {

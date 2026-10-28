@@ -117,7 +117,7 @@ function steamReturn(state, overrides = {}) {
     'openid.claimed_id': `https://steamcommunity.com/openid/id/${STEAM_ID}`,
     'openid.identity': `https://steamcommunity.com/openid/id/${STEAM_ID}`,
     'openid.return_to': `${ORIGIN}/api/skins/callback?state=${state}`,
-    'openid.response_nonce': '2026-10-28T10:00:00Zabc',
+    'openid.response_nonce': `${new Date(clock).toISOString().slice(0, 19)}Zabc`,
     'openid.assoc_handle': '1234567890',
     'openid.signed': 'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle',
     'openid.sig': 'alairas',
@@ -170,6 +170,13 @@ section('Steam-belépés');
   check('L5 más state-re szóló válasz: elutasítva', fragment(otherReturn).get('error') === 'login');
   const mismatch = await steamReturn(state, { 'openid.identity': `https://steamcommunity.com/openid/id/${OTHER_ID}` });
   check('L6 eltérő identity és claimed_id: elutasítva', fragment(mismatch).get('error') === 'login');
+  const unsigned = await steamReturn(state, { 'openid.signed': 'signed,op_endpoint,identity,return_to,response_nonce,assoc_handle' });
+  check('L6b a Steam nem írta alá az azonosítót (claimed_id): elutasítva, a Steamet meg sem kérdezzük',
+    fragment(unsigned).get('error') === 'login' && steam.checks.length === 0);
+  const old = await steamReturn(state, { 'openid.response_nonce': `${new Date(clock - 6 * 60_000).toISOString().slice(0, 19)}Zregi` });
+  const noNonce = await steamReturn(state, { 'openid.response_nonce': 'nincs-ido' });
+  check('L6c 5 percnél régebbi (vagy idő nélküli) Steam-válasz: lejárt, nem lép be (kiszivárgott link)',
+    fragment(old).get('error') === 'expired' && fragment(noNonce).get('error') === 'expired' && steam.checks.length === 0);
   const badSig = await steamReturn(state, { 'openid.sig': 'hamis' });
   check('L7 a Steam nem igazolja (hamis aláírás): elutasítva', fragment(badSig).get('error') === 'steam' && steam.checks.at(-1)?.get('openid.mode') === 'check_authentication');
 
