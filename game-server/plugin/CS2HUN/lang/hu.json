@@ -21,6 +21,8 @@
   "cs2hun.top_empty": "A toplista még üres (legalább {0} párbaj kell a felkerüléshez).",
   "cs2hun.offline": "{lightred}Az ELO-adatok most nem érhetők el, próbáld újra egy perc múlva.",
 
+  "cs2hun.skins_next_round": "A weboldalon mentett {lime}skinjeid{default} a kör végén töltődnek be.",
+
   "cs2hun.discord": "Discord: {lime}discord.gg/cs2hun{default} – toplista, kihívások, közösség",
   "cs2hun.web": "ELO-toplista és profil: {lime}cs2hun.hu/1v1",
   "cs2hun.commands": "{lime}!guns{default} fegyver · {lime}!rounds{default} körök · {lime}!elo{default} pontjaid · {lime}!top{default} toplista · {lime}!rtv{default} pályaváltás · {lime}!challenge{default} kihívás · {lime}!dc{default} Discord"

@@ -3,7 +3,8 @@
 // - belépési üzenet névvel, ELO-val és helyezéssel – SteamID és ország nélkül; a gyári be-/kilépő és csapatváltó
 //   üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
 // - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok;
-// - győzelmi sorozatok és az új toplista-első bejelentése.
+// - győzelmi sorozatok és az új toplista-első bejelentése;
+// - a weboldali skinválasztó (cs2hun.hu/skins) választásainak átvitele a WeaponPaints tábláiba (SkinSync.cs).
 // Az adatokat a bot olvasó végpontjáról kéri (GET <ApiBase>/players?ids=..., GET <ApiBase>/top?limit=N); ha a bot nem
 // érhető el, a plugin ELO nélkül megy tovább, és ezt egyszer figyelmeztetésként naplózza.
 using System.Collections.Concurrent;
@@ -38,6 +39,13 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // A !top ennyi sort ír (1–10).
     [JsonPropertyName("TopCount")] public int TopCount { get; set; } = 5;
 
+    // A weboldali skinválasztó végpontja (cs2hun.hu/skins); üresen a weboldali skinek nem jutnak át a szerverre.
+    // Az adatbázist a WeaponPaints saját beállításából olvassa (új titok nem kell).
+    [JsonPropertyName("SkinApi")] public string SkinApi { get; set; } = "https://cs2hun.hu/api/skins/loadouts";
+
+    // Ilyen gyakran nézi meg a fent lévők weboldali választását (másodperc, 5–300).
+    [JsonPropertyName("SkinSyncSeconds")] public int SkinSyncSeconds { get; set; } = 15;
+
     [JsonPropertyName("ConfigVersion")] public override int Version { get; set; } = 1;
 }
 
@@ -71,7 +79,7 @@ public sealed class TopResponse
 }
 
 [MinimumApiVersion(378)]
-public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
+public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
 {
     public override string ModuleName => "CS2HUN";
     public override string ModuleVersion => "1.0.0";
@@ -95,6 +103,8 @@ public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
         config.RefreshSeconds = Math.Clamp(config.RefreshSeconds, 10, 600);
         config.TopCount = Math.Clamp(config.TopCount, 1, 10);
         config.ApiBase = (config.ApiBase ?? "").Trim().TrimEnd('/');
+        config.SkinApi = (config.SkinApi ?? "").Trim();
+        config.SkinSyncSeconds = Math.Clamp(config.SkinSyncSeconds, 5, 300);
         Config = config;
     }
 
@@ -107,6 +117,7 @@ public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
             Server.NextFrame(() => Refresh());
         }
         Logger.LogInformation("CS2HUN: ELO-forrás {State}.", HasApi ? "beállítva" : "nincs (ELO nélkül megy)");
+        LoadSkinSync();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;
@@ -227,6 +238,8 @@ public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
         if (player is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
         _streaks[player.SteamID] = 0;
         Refresh(player.SteamID);
+        // A weboldalon mentett skinek a belépés után (a WeaponPaints addigra betöltötte a régieket).
+        AddTimer(3f, () => SyncSkins());
         return HookResult.Continue;
     }
 
@@ -248,6 +261,7 @@ public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
             var steamId = player.SteamID;
             _streaks.Remove(steamId);
             _stats.TryRemove(steamId, out _);
+            _skinPending.Remove(steamId);
             if (_welcomed.Remove(steamId) && Config.HideDefaultJoinLeave)
             {
                 Server.PrintToChatAll(Msg("cs2hun.leave", player.PlayerName));

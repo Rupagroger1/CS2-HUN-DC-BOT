@@ -49,6 +49,9 @@ jobs:
       - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
         run: node scripts/website-test/weekly.js
 
+      - name: Weboldal skinválasztója (kamu Steam-belépés, mentés, a játékszerver lekérdezése; memóriás SQLite)
+        run: node scripts/website-test/skins.mjs
+
       - name: 1v1 szerver (kamu CS2 szerver a gépen, állapotkártya, /1v1, weboldal-adat)
         run: node scripts/arena-test/arena.js
 
@@ -86,10 +89,11 @@ jobs:
       - name: CS2HUN plugin fordítása
         run: dotnet publish game-server/plugin/CS2HUN/CS2HUN.csproj -c Release -o "${RUNNER_TEMP}/cs2hun-plugin"
 
-      - name: A kimenet csak a plugin és a nyelvi fájlok
+      - name: A kimenet a plugin, a MySqlConnector és a nyelvi fájlok
         run: |
           ls -R "${RUNNER_TEMP}/cs2hun-plugin"
           test -f "${RUNNER_TEMP}/cs2hun-plugin/CS2HUN.dll"
+          test -f "${RUNNER_TEMP}/cs2hun-plugin/MySqlConnector.dll"
           test -f "${RUNNER_TEMP}/cs2hun-plugin/lang/hu.json"
           if ls "${RUNNER_TEMP}/cs2hun-plugin" | grep -q '^CounterStrikeSharp'; then
             echo "::error::A CounterStrikeSharp.API.dll nem kerülhet a plugin mellé (a szerveré fut)."; exit 1

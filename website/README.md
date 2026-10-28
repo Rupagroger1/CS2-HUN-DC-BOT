@@ -22,6 +22,7 @@ Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ö
 | `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/discord` (átirányítás a meghívóra) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/1v1.html` + `arena.css` + `arena.js` | a közösségi 1v1 aréna szerver oldala (`/1v1`), lásd lent *Az 1v1 oldal* |
+| `public/skins.html` + `skins.css` + `skins.js` | a skinválasztó (`/skins`), Steam-belépéssel, lásd lent *Skinválasztó* |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
 | `scripts/render-og.mjs` + `scripts/og-card.html` | a megosztási kép (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva, élesen kicsinyítve |
 
@@ -158,6 +159,40 @@ előnézettel, és a hiányzó elemeket a kreditjükből megveszik.
   a bot oldalát a gazdasági próba (`scripts/economy-test/card-editor.js`) kamu weboldallal próbálja.
 - **Árak**: a témák és díszek ára a bot boltjáé; a saját kiemelőszín egyszeri feloldása `CARD_ACCENT_PRICE` (alap: 50 000 kredit).
   Csak elég világos szín választható (`src/services/cardAccent.js`), hogy a sötét kártyán olvasható maradjon.
+
+## Skinválasztó (`/skins`)
+
+A tulajdonos kérésére (2026. október) a játékosok a weboldalon is beállíthatják az 1v1 szerveren használt skineket: fegyverskin
+(kopás, minta, StatTrak), kés, kesztyű, ügynök, zenekészlet, kitűző; T és CT oldalra együtt vagy külön. A szerveren a
+WeaponPaints plugin adja a skineket (`docs/1v1-szerver.md`), a játékban is választhatók (`!ws`, `!knife`, `!gloves`).
+
+1. **Belépés Steammel** (`functions/api/skins/login.js` → Steam OpenID → `callback.js`). A Steam válaszát magával a Steammel
+   ellenőrizzük (`check_authentication`), csak utána hiszünk a SteamID-nek. A név és a profilkép a nyilvános Steam-profilból
+   jön (kulcs nélkül; ha nem érhető el, név nélkül lép be).
+   - A belépési kulcs a címsor `#` utáni részében jut az oldalhoz, és csak akkor érvényes, ha vele jön az a véletlen `state`,
+     amit a fül indulás előtt eltett (`sessionStorage`) – így más nem léptethet be valakit a saját fiókjába.
+   - A kulcs a böngészőben marad (`localStorage`), az `x-skins-session` fejlécben megy. **Süti nincs** (a lábléc állítása
+     igaz marad), és CSRF sincs. Az adatbázisban csak a kulcs SHA-256 lenyomata van; 30 napig él, játékosonként legfeljebb
+     5 eszközön.
+2. **Választás** (`public/skins.js`): a katalógus a szerveren futó WeaponPaints saját adataiból készül, így pontosan az
+   választható, amit a szerver ismer, ugyanazokkal a magyar nevekkel (és angolul is kereshető). A mentés előtti választás
+   a böngészőben megmarad (belépés közben is). Mentés: `PUT /api/skins/me` (2 mp-enként legfeljebb egy).
+3. **A szerverre**: a CS2HUN plugin a fent lévő játékosok választását kérdezi le (`GET /api/skins/loadouts?ids=…`, legfeljebb
+   64), beírja a WeaponPaints tábláiba, és frissítteti a játékos skinjeit. Nyilvános végpont: a választott skin a játékban is
+   mindenkinek látszik, és csak a megadott SteamID-k adata jön vissza.
+
+- **Választás formája**: `{ t: {...}, ct: {...} }`; oldalanként `skins` (fegyverazonosító → `p` festés, `w` kopás 0–1,
+  `s` minta 0–1000, `st` StatTrak), `knife`, `glove`, `agent`, `music`, `pin`. A „gyári” is kifejezett érték (`p: 0`,
+  `weapon_knife`, `glove: 0`, `agent: ""`, `music/pin: 0`), mert csak így írja felül a játékban korábban választottat. Ami
+  hiányzik, azt a weboldal nem állította: a szerveren a játékban választott marad.
+- **Tárolás**: a kártyaszerkesztő D1-adatbázisában két tábla (`migrations/0003_skins.sql`: `skin_sessions`,
+  `skin_selections`). A függvények az első kérésnél maguk is létrehozzák őket (`lib/skinsApi.js`, `ensureSchema`), így
+  élesítéskor nem kell külön lépés.
+- **Katalógus**: `public/skin-data/catalog.json`, a `scripts/build-skin-catalog.mjs` állítja elő a WeaponPaints kiadásának
+  `data/*_hu.json` (és `*_en.json`) fájljaiból; a WeaponPaints frissítésekor (a telepítőben új kiadás) újra kell építeni. A
+  Doppler-fázisok a festés azonosítója alapján kapnak jelölést. A képek a WeaponPaints nyilvános GitHub-tárhelyéről jönnek
+  (`raw.githubusercontent.com`, a CSP `img-src`-ben engedélyezve), a profilképek a Steam CDN-jéről.
+- **Próba**: `node scripts/website-test/skins.mjs` (kamu Steam, memóriás SQLite; a „Tesztek” munkafolyamat is futtatja).
 
 ## Keresők és AI-asszisztensek (SEO/GEO)
 
