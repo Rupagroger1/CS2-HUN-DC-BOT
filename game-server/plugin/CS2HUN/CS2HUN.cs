@@ -1,0 +1,396 @@
+// A CS2 HUN 1v1 Aréna saját pluginja (CounterStrikeSharp 1.0.378):
+// - ELO a táblán: a bot ELO-ja (ugyanaz, mint a Discordon és a cs2hun.hu/1v1 oldalon) Premier-féle számként a név mellett;
+// - belépési üzenet névvel, ELO-val és helyezéssel – SteamID és ország nélkül; a gyári be-/kilépő és csapatváltó
+//   üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
+// - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok;
+// - győzelmi sorozatok és az új toplista-első bejelentése.
+// Az adatokat a bot olvasó végpontjáról kéri (GET <ApiBase>/players?ids=..., GET <ApiBase>/top?limit=N); ha a bot nem
+// érhető el, a plugin ELO nélkül megy tovább, és ezt egyszer figyelmeztetésként naplózza.
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Core.Attributes;
+using CounterStrikeSharp.API.Core.Attributes.Registration;
+using CounterStrikeSharp.API.Modules.Commands;
+using CounterStrikeSharp.API.Modules.Timers;
+using Microsoft.Extensions.Logging;
+
+namespace CS2HUN;
+
+public sealed class CS2HUNConfig : BasePluginConfig
+{
+    // A bot olvasó végpontja: http://<a bot IP-je>:<port>/cs2-api/<ARENA_LOG_TOKEN>. Az install-addons írja be a
+    // server.cfg napló-továbbításából; üresen a plugin ELO nélkül működik.
+    [JsonPropertyName("ApiBase")] public string ApiBase { get; set; } = "";
+
+    // Ilyen gyakran frissíti a szerveren lévők ELO-ját (másodperc, 10–600).
+    [JsonPropertyName("RefreshSeconds")] public int RefreshSeconds { get; set; } = 30;
+
+    [JsonPropertyName("ShowEloOnScoreboard")] public bool ShowEloOnScoreboard { get; set; } = true;
+    [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
+    [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
+
+    // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
+    [JsonPropertyName("StreakSteps")] public List<int> StreakSteps { get; set; } = new() { 3, 5, 10, 15, 20, 30 };
+
+    // A !top ennyi sort ír (1–10).
+    [JsonPropertyName("TopCount")] public int TopCount { get; set; } = 5;
+
+    [JsonPropertyName("ConfigVersion")] public override int Version { get; set; } = 1;
+}
+
+public sealed class PlayerStats
+{
+    [JsonPropertyName("elo")] public int? Elo { get; set; }
+    [JsonPropertyName("rank")] public int? Rank { get; set; }
+    [JsonPropertyName("wins")] public int Wins { get; set; }
+    [JsonPropertyName("losses")] public int Losses { get; set; }
+    [JsonPropertyName("ranked")] public bool Ranked { get; set; }
+}
+
+public sealed class PlayersResponse
+{
+    [JsonPropertyName("players")] public Dictionary<string, PlayerStats>? Players { get; set; }
+    [JsonPropertyName("minDuels")] public int? MinDuels { get; set; }
+}
+
+public sealed class TopEntry
+{
+    [JsonPropertyName("rank")] public int Rank { get; set; }
+    [JsonPropertyName("name")] public string Name { get; set; } = "?";
+    [JsonPropertyName("elo")] public int Elo { get; set; }
+    [JsonPropertyName("wins")] public int Wins { get; set; }
+    [JsonPropertyName("losses")] public int Losses { get; set; }
+}
+
+public sealed class TopResponse
+{
+    [JsonPropertyName("players")] public List<TopEntry>? Players { get; set; }
+}
+
+[MinimumApiVersion(378)]
+public sealed class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfig>
+{
+    public override string ModuleName => "CS2HUN";
+    public override string ModuleVersion => "1.0.0";
+    public override string ModuleAuthor => "CS2 HUN (cs2hun.hu)";
+    public override string ModuleDescription => "ELO a táblán, !elo, !top, !dc, belépési üzenet, sorozatok, tiszta chat";
+
+    public CS2HUNConfig Config { get; set; } = new();
+
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
+
+    // A szerveren lévők adatai (SteamID64 -> a bot adata). A háttérszál írja, a fő szál olvassa.
+    private readonly ConcurrentDictionary<ulong, PlayerStats> _stats = new();
+    private readonly Dictionary<ulong, int> _streaks = new();
+    private readonly HashSet<ulong> _welcomed = new();
+    private string? _leader;
+    private int _minDuels = 10;
+    private volatile bool _apiWarned;
+
+    public void OnConfigParsed(CS2HUNConfig config)
+    {
+        config.RefreshSeconds = Math.Clamp(config.RefreshSeconds, 10, 600);
+        config.TopCount = Math.Clamp(config.TopCount, 1, 10);
+        config.ApiBase = (config.ApiBase ?? "").Trim().TrimEnd('/');
+        Config = config;
+    }
+
+    public override void Load(bool hotReload)
+    {
+        AddTimer(Config.RefreshSeconds, () => Refresh(), TimerFlags.REPEAT);
+        RegisterListener<Listeners.OnMapStart>(_ => _streaks.Clear());
+        if (hotReload)
+        {
+            Server.NextFrame(() => Refresh());
+        }
+        Logger.LogInformation("CS2HUN: ELO-forrás {State}.", HasApi ? "beállítva" : "nincs (ELO nélkül megy)");
+    }
+
+    private bool HasApi => Config.ApiBase.Length > 0;
+
+    private static IEnumerable<CCSPlayerController> HumanPlayers() =>
+        Utilities.GetPlayers().Where(p => p is { IsValid: true, IsBot: false, IsHLTV: false }
+            && p.Connected == PlayerConnectedState.Connected);
+
+    private string Prefix => Localizer["cs2hun.prefix"];
+
+    // Egy chat-sor az előtaggal (a színkódok csak akkor működnek, ha a sor szóközzel kezdődik).
+    private string Msg(string key, params object[] args) => $" {Prefix} {Localizer[key, args]}";
+
+    // Egy chat-sor előtag nélkül (pl. a !top sorai).
+    private string Line(string key, params object[] args) => $" {Localizer[key, args]}";
+
+    // --- Adatok a bottól ------------------------------------------------------------------------------------------------
+    // A fő szálon gyűjti az azonosítókat, a hálózati kérés a háttérben megy, az eredményt a fő szál alkalmazza.
+    private void Refresh(ulong? announceFor = null)
+    {
+        if (!HasApi)
+        {
+            if (announceFor is { } id) AnnounceConnect(id);
+            return;
+        }
+        var ids = HumanPlayers().Select(p => p.SteamID).Where(id => id != 0).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var playersUrl = $"{Config.ApiBase}/players?ids={string.Join(',', ids)}";
+        var topUrl = $"{Config.ApiBase}/top?limit=1";
+        Task.Run(async () =>
+        {
+            PlayersResponse? players = null;
+            string? leader = null;
+            try
+            {
+                players = JsonSerializer.Deserialize<PlayersResponse>(await Http.GetStringAsync(playersUrl));
+                leader = JsonSerializer.Deserialize<TopResponse>(await Http.GetStringAsync(topUrl))?.Players?.FirstOrDefault()?.Name;
+                if (_apiWarned)
+                {
+                    _apiWarned = false;
+                    Logger.LogInformation("CS2HUN: a bot ELO-végpontja újra elérhető.");
+                }
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                if (!_apiWarned)
+                {
+                    _apiWarned = true;
+                    // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné, pedig ez
+                    // csak azt jelenti, hogy a bot épp nem válaszol (pl. újraindul).
+                    var reason = error switch
+                    {
+                        TaskCanceledException => "időtúllépés",
+                        JsonException => "érthetetlen válasz",
+                        _ => "nincs kapcsolat",
+                    };
+                    Logger.LogWarning("CS2HUN: a bot ELO-végpontja nem válaszol ({Reason}); ELO nélkül megy tovább.", reason);
+                }
+            }
+            Server.NextFrame(() => Apply(players, leader, announceFor));
+        });
+    }
+
+    private void Apply(PlayersResponse? response, string? leader, ulong? announceFor)
+    {
+        if (response?.Players != null)
+        {
+            foreach (var (id, stats) in response.Players)
+            {
+                if (ulong.TryParse(id, out var steamId)) _stats[steamId] = stats;
+            }
+        }
+        if (response?.MinDuels is int minDuels && minDuels > 0) _minDuels = minDuels;
+        foreach (var player in HumanPlayers()) ApplyScoreboard(player);
+        if (announceFor is { } who) AnnounceConnect(who);
+        if (!string.IsNullOrWhiteSpace(leader))
+        {
+            if (_leader != null && leader != _leader) Server.PrintToChatAll(Msg("cs2hun.new_leader", leader));
+            _leader = leader;
+        }
+    }
+
+    // A táblán a név mellett a Premier-féle szám mutatja az ELO-t (a CS2 csak 10 győzelem fölött rajzolja ki).
+    private void ApplyScoreboard(CCSPlayerController player)
+    {
+        if (!Config.ShowEloOnScoreboard || !player.IsValid) return;
+        if (!_stats.TryGetValue(player.SteamID, out var stats) || stats.Elo is not int elo) return;
+        player.CompetitiveRankType = 11;
+        player.CompetitiveRanking = elo;
+        player.CompetitiveWins = Math.Max(10, stats.Wins);
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRankType");
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRanking");
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
+    }
+
+    private void AnnounceConnect(ulong steamId)
+    {
+        if (!Config.AnnounceConnect || !_welcomed.Add(steamId)) return;
+        var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
+        if (player == null) return;
+        if (_stats.TryGetValue(steamId, out var stats) && stats.Elo is int elo)
+        {
+            Server.PrintToChatAll(stats.Rank is int rank
+                ? Msg("cs2hun.join_ranked", player.PlayerName, elo, rank)
+                : Msg("cs2hun.join_elo", player.PlayerName, elo));
+        }
+        else
+        {
+            Server.PrintToChatAll(Msg("cs2hun.join_new", player.PlayerName));
+        }
+    }
+
+    // --- Események ------------------------------------------------------------------------------------------------------
+    [GameEventHandler]
+    public HookResult OnPlayerConnectFull(EventPlayerConnectFull @event, GameEventInfo info)
+    {
+        var player = @event.Userid;
+        if (player is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
+        _streaks[player.SteamID] = 0;
+        Refresh(player.SteamID);
+        return HookResult.Continue;
+    }
+
+    // A gyári „X csatlakozott a játékhoz” helyett a fenti, ELO-s üzenet.
+    [GameEventHandler(HookMode.Pre)]
+    public HookResult OnPlayerConnect(EventPlayerConnect @event, GameEventInfo info)
+    {
+        if (Config.HideDefaultJoinLeave) info.DontBroadcast = true;
+        return HookResult.Continue;
+    }
+
+    [GameEventHandler(HookMode.Pre)]
+    public HookResult OnPlayerDisconnect(EventPlayerDisconnect @event, GameEventInfo info)
+    {
+        if (Config.HideDefaultJoinLeave) info.DontBroadcast = true;
+        var player = @event.Userid;
+        if (player is { IsValid: true, IsBot: false, IsHLTV: false })
+        {
+            var steamId = player.SteamID;
+            _streaks.Remove(steamId);
+            _stats.TryRemove(steamId, out _);
+            if (_welcomed.Remove(steamId) && Config.HideDefaultJoinLeave)
+            {
+                Server.PrintToChatAll(Msg("cs2hun.leave", player.PlayerName));
+            }
+        }
+        return HookResult.Continue;
+    }
+
+    // A K4-Arenas minden körben csapatot vált: a gyári „X átment a terroristákhoz” üzenetek nélkül tiszta a chat.
+    [GameEventHandler(HookMode.Pre)]
+    public HookResult OnPlayerTeam(EventPlayerTeam @event, GameEventInfo info)
+    {
+        if (Config.HideDefaultJoinLeave) info.DontBroadcast = true;
+        return HookResult.Continue;
+    }
+
+    [GameEventHandler]
+    public HookResult OnRoundStart(EventRoundStart @event, GameEventInfo info)
+    {
+        foreach (var player in HumanPlayers()) ApplyScoreboard(player);
+        return HookResult.Continue;
+    }
+
+    // Győzelmi sorozat: egy aréna-párbajban a győztes a gyilkos; bot elleni győzelem nem számít (az ELO-ba sem).
+    [GameEventHandler]
+    public HookResult OnPlayerDeath(EventPlayerDeath @event, GameEventInfo info)
+    {
+        var victim = @event.Userid;
+        var attacker = @event.Attacker;
+        if (victim is { IsValid: true, IsBot: false }) _streaks[victim.SteamID] = 0;
+        if (attacker is not { IsValid: true, IsBot: false, IsHLTV: false } || victim is not { IsValid: true, IsBot: false }
+            || attacker.Slot == victim.Slot)
+        {
+            return HookResult.Continue;
+        }
+        var count = _streaks.GetValueOrDefault(attacker.SteamID) + 1;
+        _streaks[attacker.SteamID] = count;
+        if (Config.StreakSteps.Contains(count)) Server.PrintToChatAll(Msg("cs2hun.streak", attacker.PlayerName, count));
+        return HookResult.Continue;
+    }
+
+    // --- Parancsok ------------------------------------------------------------------------------------------------------
+    [ConsoleCommand("css_elo", "ELO és helyezés: !elo [név]")]
+    [ConsoleCommand("css_rank", "ELO és helyezés: !rank [név]")]
+    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    public void OnEloCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (caller is not { IsValid: true }) return;
+        var target = caller;
+        var query = command.ArgCount > 1 ? command.ArgString.Trim().Trim('"') : "";
+        if (query.Length > 0)
+        {
+            var found = HumanPlayers().FirstOrDefault(p => p.PlayerName.Contains(query, StringComparison.OrdinalIgnoreCase));
+            if (found == null)
+            {
+                caller.PrintToChat(Msg("cs2hun.not_found", query));
+                return;
+            }
+            target = found;
+        }
+        if (!HasApi)
+        {
+            caller.PrintToChat(Msg("cs2hun.web"));
+            return;
+        }
+        if (_stats.TryGetValue(target.SteamID, out var stats) && stats.Elo is int elo)
+        {
+            string place = stats.Rank is int rank ? Localizer["cs2hun.rank_place", rank] : Localizer["cs2hun.rank_unranked", _minDuels];
+            caller.PrintToChat(Msg("cs2hun.elo", target.PlayerName, elo, place, stats.Wins, stats.Losses));
+        }
+        else
+        {
+            caller.PrintToChat(Msg("cs2hun.elo_none", target.PlayerName));
+        }
+    }
+
+    [ConsoleCommand("css_top", "Az ELO-toplista eleje")]
+    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    public void OnTopCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (caller is not { IsValid: true }) return;
+        if (!HasApi)
+        {
+            caller.PrintToChat(Msg("cs2hun.web"));
+            return;
+        }
+        var slot = caller.Slot;
+        var url = $"{Config.ApiBase}/top?limit={Config.TopCount}";
+        Task.Run(async () =>
+        {
+            List<TopEntry>? top = null;
+            var failed = false;
+            try
+            {
+                top = JsonSerializer.Deserialize<TopResponse>(await Http.GetStringAsync(url))?.Players;
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                failed = true;
+            }
+            Server.NextFrame(() =>
+            {
+                var player = Utilities.GetPlayerFromSlot(slot);
+                if (player is not { IsValid: true }) return;
+                if (failed)
+                {
+                    player.PrintToChat(Msg("cs2hun.offline"));
+                    return;
+                }
+                if (top == null || top.Count == 0)
+                {
+                    player.PrintToChat(Msg("cs2hun.top_empty", _minDuels));
+                    return;
+                }
+                player.PrintToChat(Msg("cs2hun.top_title"));
+                foreach (var entry in top)
+                {
+                    player.PrintToChat(Line("cs2hun.top_line", entry.Rank, entry.Name, entry.Elo, entry.Wins, entry.Losses));
+                }
+                player.PrintToChat(Line("cs2hun.top_more"));
+            });
+        });
+    }
+
+    [ConsoleCommand("css_dc", "A Discord-szerver")]
+    [ConsoleCommand("css_discord", "A Discord-szerver")]
+    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    public void OnDiscordCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (caller is { IsValid: true }) caller.PrintToChat(Msg("cs2hun.discord"));
+    }
+
+    [ConsoleCommand("css_web", "A weboldal (ELO-toplista, profil)")]
+    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    public void OnWebCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (caller is { IsValid: true }) caller.PrintToChat(Msg("cs2hun.web"));
+    }
+
+    [ConsoleCommand("css_parancsok", "A szerver parancsai")]
+    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    public void OnCommandsCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (caller is { IsValid: true }) caller.PrintToChat(Msg("cs2hun.commands"));
+    }
+}

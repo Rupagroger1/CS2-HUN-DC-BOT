@@ -9,7 +9,8 @@ name: Game server (Cybrancee)
 #   patch-gameinfo   - csak a gameinfo.gi Metamod-sorának visszaírása (ha egy CS2-frissítés felülírta), újraindítással
 #   install-arena    - a K4-Arenas aréna plugin (MySQL-adatbázissal a panelen), 2v2/3v3 körök nélkül, ellenőrzéssel
 #   configure-arena  - az aréna beállításai: puska, AWP, pisztoly, Scout kör, magyar szövegek, [CS2-HUN] előtag
-#   install-addons   - pályaszavazás (RockTheVote), üdvözlés/hirdetések (Advertisement), admin (CS2-SimpleAdmin), magyarul
+#   install-addons   - pályaszavazás (RockTheVote), üdvözlés/hirdetések (Advertisement), admin (CS2-SimpleAdmin), magyarul,
+#                      és a saját plugin (CS2HUN: ELO a táblán, !elo, !top, !dc, belépési üzenet) – ezt itt fordítja le
 #   show-config      - csak lekérdezés: a beállítófájlok, pluginok, Workshop-pályák, lemez (titkok nélkül)
 #   console          - csak lekérdezés: a panel konzoljának hibái szétválogatva (ártalmatlan motorzaj / figyelendő), és a
 #                      CounterStrikeSharp-napló mai hibái csoportosítva, az okukkal
@@ -63,6 +64,17 @@ jobs:
             game-server
           persist-credentials: false
 
+      # A saját plugin (game-server/plugin/CS2HUN) fordítása az install-addons-hoz: a szerveren futó CounterStrikeSharp
+      # 1.0.378-ra (.NET 10). A szkript a PLUGIN_BUILD_DIR mappából csomagolja a többi plugin mellé.
+      - uses: actions/setup-dotnet@v4
+        if: inputs.action == 'install-addons'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Saját plugin fordítása (CS2HUN)
+        if: inputs.action == 'install-addons'
+        run: dotnet publish game-server/plugin/CS2HUN/CS2HUN.csproj -c Release -o "${RUNNER_TEMP}/cs2hun-plugin"
+
       # A bemenetek csak környezeti változón át jutnak a szkriptbe (nem a parancssorba).
       - name: Játékszerver
         env:
@@ -76,4 +88,5 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run || false }}
           FAIL_ON_NEW: ${{ github.event_name == 'schedule' }}
           NEW_HOURS: 3
+          PLUGIN_BUILD_DIR: ${{ inputs.action == 'install-addons' && format('{0}/cs2hun-plugin', runner.temp) || '' }}
         run: bash .github/scripts/game-server-cybrancee.sh

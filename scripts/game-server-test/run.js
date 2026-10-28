@@ -187,6 +187,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     if (!dirs.has('/game/csgo/addons/counterstrikesharp') || !gameinfo.includes('csgo/addons/metamod')) return;
     appendLog('CounterStrikeSharp betöltve\n');
     if (dirs.has(`${CSS_DIR}/plugins/RockTheVote`)) appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin RockTheVote\n');
+    if (dirs.has(`${CSS_DIR}/plugins/CS2HUN`)) appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin CS2HUN\n');
     if (dirs.has(`${CSS_DIR}/plugins/Advertisement`)) {
       // A plugin csak akkor írja meg a saját (angol) beállítását, ha még nincs.
       if (!files.has(ADV_CONFIG)) addFile(ADV_CONFIG, '{"WelcomeMessage": {"Message": "Welcome"}}');
@@ -386,6 +387,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           addFile(`${RTV_LANG}/en.json`, `${BOM}{\n  // English\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "Next map: {0}"\n}`);
           addFile(`${RTV_LANG}/hu.json`, `${BOM}{\n  // Hungarian\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "A köv. pálya ez lesz: {0}",\n  "general.changing-map": "A térkép módosítása {zöldre}{0}"\n}`);
           addFile(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`, '//Put your map list here\nde_dust2\n');
+          // A saját plugin csak akkor van a csomagban, ha a munkafolyamat lefordította.
+          if ((panel.uploads.filter((u) => u.name === file).pop()?.raw ?? '').includes('plugins/CS2HUN/CS2HUN.dll')) addDir(`${CSS_DIR}/plugins/CS2HUN`);
         }
         if (/^k4-arenas/.test(file)) {
           addDir(`${root}/addons/counterstrikesharp/shared/K4-ArenaSharedApi`);
@@ -561,6 +564,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       'L 10/27/2026 - 21:03:07: server_cvar: "cash_team_terrorist_win_bomb" "2700"',
       `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`,
       "exec: couldn't exec '{*}cfg/maps/am_blackline.cfg', unable to read file",
+      "ERROR: Error parsing string 'kRenderGlow' as int",
       'Host_Error: kamu motorhiba a próbához',
     ];
     const now = new Date();
@@ -583,12 +587,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const { code, out } = await runScript(panel, { action: 'console' });
     check('konzol: lefut, csak olvas', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')) && panel.consoleAuths.join() === 'kamu-jwt', out);
     check('konzol: az ismert motorzaj csoportosítva, a „terrorist” szó nem hiba',
-      /hiba-jellegű: 8 – ismert, ártalmatlan: 7, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
+      /hiba-jellegű: 9 – ismert, ártalmatlan: 8, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
-      /CounterStrikeSharp-napló: 5 hiba \(4 féle\), ebből az utolsó 3 órában: 3/.test(out)
-      && /sv_hibernate_when_empty true.*\n {6}↳ ismert, a tulajdonos döntésére vár/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
+      /CounterStrikeSharp-napló: 5 hiba \(4 féle\), ebből az utolsó 3 órában: 4/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
       && /1× \(utoljára [0-9:]+\) \[EROR\] plugin:Regi/.test(out) && /Napló: log-all20261027\.txt/.test(out), out);
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
@@ -725,12 +728,14 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A korábban javasolt bot-sorok a server.cfg-ben (fill módban a bot-kiegészítő nem működne).
     const LOG_KEY = 'NaploKulcsBots0123456789abcXYZ';
     const keep = ['log on', 'logaddress_delall_http', `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`, 'mp_bot_quota_note 1', '// bot_quota régi megjegyzés'];
-    panel.addFile('/game/csgo/cfg/server.cfg', [keep[0], keep[1], keep[2], 'bot_quota 2', '  bot_quota_mode fill', keep[3], keep[4], ''].join('\n'));
+    panel.addFile('/game/csgo/cfg/server.cfg', [keep[0], keep[1], keep[2], 'bot_quota 2', '  bot_quota_mode fill', 'sv_hibernate_when_empty 1', keep[3], keep[4], ''].join('\n'));
     panel.power.length = 0;
     const { code, out } = await runScript(panel, { action: 'configure-arena' });
     const cfg = panel.files.get('/game/csgo/cfg/server.cfg').content;
     check('aréna-beállítás: a server.cfg bot-sorai kikerültek, a többi sor (a napló-kulcs is) változatlan, és nem látszik',
-      cfg === `${keep.join('\n')}\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
+      cfg === `${keep.join('\n')}\nsv_hibernate_when_empty 0\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
+    check('aréna-beállítás: üresen sincs altatás (a régi sv_hibernate_when_empty 1 helyett 0)', /sv_hibernate_when_empty 0 – a szerver üresen is ébren marad/.test(out)
+      && (cfg.match(/sv_hibernate_when_empty/g) ?? []).length === 1, JSON.stringify(cfg));
     const after = parseCssJson(panel.files.get(K4_CONFIG).content);
     check('aréna-beállítás: lefut, újraindít, ellenőriz', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart']) && /A K4-Arenas betöltődött/.test(out), out.slice(-800));
     check('aréna-beállítás: a körök, az előtag és a nyelv újra a választott', JSON.stringify(after['round-settings'].map((r) => r.TranslationName)) === JSON.stringify(['k4.rounds.rifle', 'k4.rounds.pistol', 'k4.rounds.scout', 'k4.rounds.awp'])
@@ -847,6 +852,32 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const rtv2 = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
     check('kiegészítők ismét: a szavazó egyéb beállításai megmaradnak, a két saját érték visszaáll',
       rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === 2 && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === '', JSON.stringify(rtv2));
+
+    // A saját plugin (CS2HUN): a munkafolyamat lefordítja (PLUGIN_BUILD_DIR), a szkript a többi mellé csomagolja, és a
+    // server.cfg napló-továbbításából írja be a bot olvasó végpontját (a kulcs nem látszik a kimenetben).
+    const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs2hun-build-'));
+    fs.mkdirSync(path.join(buildDir, 'lang'));
+    fs.writeFileSync(path.join(buildDir, 'CS2HUN.dll'), 'kamu-plugin');
+    fs.copyFileSync(path.join(ROOT, 'game-server', 'plugin', 'CS2HUN', 'lang', 'hu.json'), path.join(buildDir, 'lang', 'hu.json'));
+    const PLUGIN_KEY = 'PluginKulcs0123456789abcdefXYZ';
+    panel.addFile('/game/csgo/cfg/server.cfg', `hostname "CS2 HUN"\nlog on\n// logaddress_add_http "http://9.9.9.9:1/cs2-log/regi-kikommentelt-kulcs-000"\nlogaddress_add_http "http://1.2.3.4:5015/cs2-log/${PLUGIN_KEY}"\n`);
+    panel.addFile(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`, `${CSS_CONFIG_HEADER}${JSON.stringify({ ApiBase: 'http://regi', RefreshSeconds: 45, ConfigVersion: 1 })}`);
+    panel.power.length = 0;
+    const withPlugin = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+    const pluginZip = panel.uploads.filter((u) => /^cs2hun-addons/.test(u.name)).pop()?.raw ?? '';
+    const pluginConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+    check('saját plugin: lefut, a többi mellé csomagolva (csak a dll és a nyelvi fájl), betöltődött', withPlugin.code === 0
+      && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/CS2HUN.dll') && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/lang/hu.json')
+      && /a saját plugin \(CS2HUN\) betöltődött/.test(withPlugin.out), withPlugin.out.slice(-1200));
+    check('saját plugin: az ELO-végpont a napló-továbbításból (a kikommentelt sor nem számít), a többi beállítás megmaradt',
+      pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
+    check('saját plugin: a kulcs nem látszik a kimenetben', !withPlugin.out.replace(`::add-mask::${PLUGIN_KEY}`, '').includes(PLUGIN_KEY)
+      && /cs2-api\/••••/.test(withPlugin.out), withPlugin.out.slice(-1200));
+    panel.addFile('/game/csgo/cfg/server.cfg', 'hostname "CS2 HUN"\n');
+    const noLog = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+    check('saját plugin: napló-továbbítás nélkül figyelmeztet, és ELO nélkül megy', noLog.code === 0 && /nincs napló-továbbítás/.test(noLog.out)
+      && JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`).content).ApiBase === '', noLog.out.slice(-800));
+    fs.rmSync(buildDir, { recursive: true, force: true });
 
     // Hibás repó-fordítás (ismeretlen kapcsos zárójeles szó, mint a gyári „{zöldre}”): piros, mielőtt bármi felkerülne.
     const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lang-'));

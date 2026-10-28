@@ -228,6 +228,48 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('kulcs nélkül: nem indul, nem nyit portot', await settle(new ArenaLogReceiver({ port: port2, serverAddress: '127.0.0.1', ingest: local }).start()) === false);
   });
 
+  await section('E6b olvasó végpont a játékszerver pluginjának (ELO a táblán, !elo, !top)', async () => {
+    const token = 'a'.repeat(20) + 'B_c-123456';
+    const port = await freePort();
+    const local = new ArenaLogIngest({ ratings });
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: local, api: ratings });
+    check('elindul', await settle(receiver.start()) === true);
+    const get = (path) => request(port, path, '', { method: 'GET' });
+    const unknown = '76561197960265999';
+    const res = await get(`/cs2-api/${token}/players?ids=${ID.cili},${ID.dani},${unknown},rossz,${ID.cili}`);
+    let body = {};
+    try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
+    check('játékosok: 200, JSON', res.status === 200 && Boolean(body.players), JSON.stringify(res));
+    check('Cili: 1. hely, ELO, 12 győzelem', body.players?.[ID.cili]?.rank === 1 && body.players[ID.cili].ranked === true
+      && body.players[ID.cili].wins === 12 && Number.isInteger(body.players[ID.cili].elo), res.body);
+    check('Dani: van ELO-ja és helyezése', Number.isInteger(body.players?.[ID.dani]?.elo) && Number.isInteger(body.players[ID.dani].rank), res.body);
+    check('ismeretlen játékos: nincs ELO, nincs helyezés', body.players?.[unknown]?.elo === null && body.players[unknown].rank === null
+      && body.players[unknown].ranked === false, res.body);
+    check('rossz azonosító kimarad, az ismétlés egyszer szerepel', Object.keys(body.players ?? {}).length === 3, res.body);
+    check('a válaszban nincs név és Discord-azonosító', !/name|discord/i.test(res.body), res.body);
+    const top = await get(`/cs2-api/${token}/top?limit=2`);
+    let topBody = {};
+    try { topBody = JSON.parse(top.body); } catch { /* a check jelzi */ }
+    check('toplista: az első kettő, helyezéssel és névvel', top.status === 200 && topBody.players?.length === 2 && topBody.players[0].rank === 1
+      && topBody.players[0].name === 'Cili' && topBody.players[1].rank === 2, top.body);
+    check('rossz kulcs: 404', (await get('/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/players?ids=1')).status === 404);
+    check('ismeretlen végpont: 404', (await get(`/cs2-api/${token}/admin`)).status === 404);
+    check('kulcs végpont nélkül: 404', (await get(`/cs2-api/${token}`)).status === 404);
+    check('POST az olvasó végpontra: 404', (await request(port, `/cs2-api/${token}/players`, 'x')).status === 404);
+    check('a napló fogadása közben is megy', (await request(port, `/cs2-log/${token}`, '')).status === 200);
+    receiver.stop();
+
+    const port2 = await freePort();
+    const foreign = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '10.9.8.7:27015', ingest: local, api: ratings });
+    await settle(foreign.start());
+    check('idegen IP-ről: 403', (await request(port2, `/cs2-api/${token}/top`, '', { method: 'GET' })).status === 403);
+    foreign.stop();
+    const noApi = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: local });
+    await settle(noApi.start());
+    check('adatforrás nélkül: 404', (await request(port2, `/cs2-api/${token}/top`, '', { method: 'GET' })).status === 404);
+    noApi.stop();
+  });
+
   // Az összekötött tagok: Cili és Béla (Béla elrejtve a weboldalon).
   const cili = await env.user('Cili');
   const bela = await env.user('Bela');

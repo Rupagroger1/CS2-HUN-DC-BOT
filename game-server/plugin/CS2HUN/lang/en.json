@@ -1,0 +1,27 @@
+{
+  "cs2hun.prefix": "{silver}[ {lime}CS2-HUN {silver}]{default}",
+
+  "cs2hun.join_ranked": "{gold}{0}{default} csatlakozott · {lime}{1} ELO{default} · {gold}{2}. hely",
+  "cs2hun.join_elo": "{gold}{0}{default} csatlakozott · {lime}{1} ELO",
+  "cs2hun.join_new": "{gold}{0}{default} csatlakozott · {lime}új játékos{default} – sok sikert az arénában!",
+  "cs2hun.leave": "{silver}{0} kilépett.",
+
+  "cs2hun.streak": "{gold}{0}{default} már {lime}{1} párbajt{default} nyert sorban!",
+  "cs2hun.new_leader": "{gold}{0}{default} az új {lime}1.{default} az ELO-toplistán!",
+
+  "cs2hun.elo": "{gold}{0}{default}: {lime}{1} ELO{default} · {2}{default} · {lime}{3}{default} győzelem, {lightred}{4}{default} vereség",
+  "cs2hun.rank_place": "{gold}{0}. hely",
+  "cs2hun.rank_unranked": "még nincs a toplistán (legalább {0} párbaj kell)",
+  "cs2hun.elo_none": "{gold}{0}{default} még nem játszott értékelt párbajt – az első győzelem után lesz ELO-ja.",
+  "cs2hun.not_found": "{lightred}Nincs ilyen nevű játékos a szerveren: {0}",
+
+  "cs2hun.top_title": "{lime}ELO-toplista{default} – a legjobbak:",
+  "cs2hun.top_line": "{gold}{0}.{default} {1} · {lime}{2} ELO{default} · {3}–{4}",
+  "cs2hun.top_more": "A teljes lista és a profilod: {lime}cs2hun.hu/1v1",
+  "cs2hun.top_empty": "A toplista még üres (legalább {0} párbaj kell a felkerüléshez).",
+  "cs2hun.offline": "{lightred}Az ELO-adatok most nem érhetők el, próbáld újra egy perc múlva.",
+
+  "cs2hun.discord": "Discord: {lime}discord.gg/cs2hun{default} – toplista, kihívások, közösség",
+  "cs2hun.web": "ELO-toplista és profil: {lime}cs2hun.hu/1v1",
+  "cs2hun.commands": "{lime}!guns{default} fegyver · {lime}!rounds{default} körök · {lime}!elo{default} pontjaid · {lime}!top{default} toplista · {lime}!rtv{default} pályaváltás · {lime}!challenge{default} kihívás · {lime}!dc{default} Discord"
+}

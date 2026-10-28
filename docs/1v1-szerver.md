@@ -72,8 +72,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
   - Ütemezve 3 óránként is lefut, és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
-    küld. Kivétel a `panel_console.py` `KNOWN_CSS` listája: ezek a hibák külön jelölve látszanak, de nem tesznek pirossá
-    (most: a SimpleAdmin `sv_hibernate_when_empty` javaslata, amíg a tulajdonos nem dönt róla). A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
+    küld. A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
     mutatja.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
@@ -85,6 +84,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     létszámnál nincs bot. Ehhez `bot_quota_mode normal` kell (a K4-Arenas állítja be), ezért a `server.cfg`
     `bot_quota` és `bot_quota_mode` sorai kikerülnek. A fájl többi sora (a napló-továbbítás kulcsa is) változatlan
     marad, és a futás nem írja ki;
+  - **nincs altatás üresen** (a tulajdonos döntése, 2026-10-27): a `server.cfg`-be `sv_hibernate_when_empty 0` kerül
+    (az esetleges régi sor helyett), mert a SimpleAdmin altatás közben nem működik rendesen. Ha a `server.cfg` nem
+    olvasható, nem ír semmit;
   - csak a **puska, AWP, pisztoly és Scout** kör (a K4-Arenas `round-settings`-ében), a `!guns` menüben csak puska és
     pisztoly választható (az AWP- és a Scout-kör fegyvere fix); ha az alapkör kikapcsolt kör volt, a puska lesz az;
   - magyar szövegek: `game-server/lang/K4-Arenas/hu.json` (a repóban szerkeszthető), és a `[CS2-HUN]` előtag minden
@@ -115,6 +117,22 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
     `game-server/lang/CS2-SimpleAdmin/hu.json`. Az adminok: `game-server/configs/admins.json` (a tulajdonos `@css/root`
     joggal); a szerveren már felvett adminok megmaradnak;
+  - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
+    minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
+    fordul-e. Amit tud:
+    - **ELO a táblán:** a bot ELO-ja (ugyanaz, mint a `/1v1`-ben és a cs2hun.hu/1v1 oldalon) a név mellett, Premier-féle
+      számként. 30 mp-enként és körkezdéskor frissül.
+    - **Belépés:** „Rupa csatlakozott · 1650 ELO · 3. hely” (vagy „új játékos”). SteamID és ország nincs benne; a gyári
+      be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
+    - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok`.
+    - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít), és ha valaki
+      a toplista élére kerül.
+    A bot olvasó végpontjáról kérdez (`GET /cs2-api/<ARENA_LOG_TOKEN>/players`, `/top`): ugyanaz a cím és kulcs, mint a
+    napló-továbbításé, ezért az `install-addons` a `server.cfg` `logaddress_add_http` sorából írja be a plugin
+    beállításába (`configs/plugins/CS2HUN/CS2HUN.json` → `ApiBase`; a kulcs nem kerül a kimenetbe). Ha nincs
+    napló-továbbítás, vagy a bot nem válaszol, a plugin ELO nélkül megy tovább. A többi beállítás (frissítés gyakorisága,
+    a sorozatok lépcsői, a `!top` hossza, a be-/kilépő üzenetek) a szerveren módosítható, és az újratelepítés megtartja.
+    Szövegek: `game-server/plugin/CS2HUN/lang/hu.json` (az `en.json` ugyanaz, hogy a nyelvet váltók is ezt lássák);
   - minden üzenet előtagja `[CS2-HUN]`.
   A repó nyelvi fájljaiban (`game-server/lang/*/hu.json`) kapcsos zárójelben csak színkód (`{green}`, `{lime}` …) vagy
   kitöltendő hely (`{0}`, `{1:N2}`) állhat; a szkript (`install-arena`, `configure-arena`, `install-addons`) ezt minden
@@ -176,7 +194,7 @@ sv_region 3               // Európa
 rcon_password ""          // RCON nem kell a bothoz: üresen hagyva ki van kapcsolva
 mp_autoteambalance 0
 mp_limitteams 0
-sv_hibernate_when_empty 1
+sv_hibernate_when_empty 0 // üresen is ébren marad (a SimpleAdmin kéri; a configure-arena állítja be)
 ```
 
 A bothoz **nem kell** RCON-jelszó és plugin sem: a bot ugyanazt a nyilvános lekérdezést használja, amit a Steam
