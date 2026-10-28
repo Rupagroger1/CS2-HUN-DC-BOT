@@ -16,7 +16,8 @@ permissions:
 jobs:
   economy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # A próbák együtt már ~10 percig futnak (a játékszerver-telepítő próbája a hosszú: kamu újraindítások, várakozások).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
