@@ -918,15 +918,17 @@ write_addon_configs() {
   write_text "$SA_CONFIG" "${WORK}/sa.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
   patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
-  write_weaponpaints_config
+  write_weaponpaints_lang
 }
 
 # Skinek (WeaponPaints): a játékszerver MySQL-adatbázisa (a táblákat a plugin maga hozza létre: wp_player_*), magyar
 # skin-nevek, a weboldal címe; !ws (és !skins) a skinmenü, !wsinfo a tudnivalók, és nincs !kill (az arénában a saját
 # halál a másiknak adná a kört). A szerveren átírt egyéb beállítások megmaradnak. A CounterStrikeSharp
 # FollowCS2ServerGuidelines kapcsolója nélkül a plugin nem adhat skint – ezt a tulajdonos döntése szerint kikapcsoljuk.
+# A csomag kicsomagolása ELŐTT fut: a CounterStrikeSharp az új plugint azonnal betölti, és beállítás (adatbázis) nélkül
+# hibát dobna („You need to setup Database credentials”; élesben így volt 2026-10-28-án, az újraindítás után rendben).
 write_weaponpaints_config() {
-  local wp_hu="${GAME_FILES_DIR}/lang/WeaponPaints/hu.json" content
+  local content
   echo "Skinek (WeaponPaints): !ws, !knife, !gloves, !agents; skin-nevek: ${WP_LANGUAGE}; weboldal: ${WP_WEBSITE}"
   echo "CounterStrikeSharp: FollowCS2ServerGuidelines = false (a skinekhez kell; a Valve szabályaival ütközik, a tulajdonos vállalta)"
   [[ "$DRY_RUN" == "true" ]] && return 0
@@ -944,14 +946,20 @@ write_weaponpaints_config() {
         CommandSkinSelection: ["ws", "skins", "skin"], CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
       })' "${WORK}/wp.in.json" > "${WORK}/wp.json"
   write_text "$WP_CONFIG" "${WORK}/wp.json"
-  write_text "${WP_DIR}/lang/hu.json" "$wp_hu"
-  patch_lang_keys "${WP_DIR}/lang" "$(jq -c '{wp_prefix: .wp_prefix}' "$wp_hu")" hu.json
   content="$(read_file "$CORE_CONFIG")"
   if [[ -n "$content" ]] && jq '.FollowCS2ServerGuidelines = false' <<<"$content" > "${WORK}/core.json" 2>/dev/null; then
     write_text "$CORE_CONFIG" "${WORK}/core.json"
   else
     echo "::warning::A CounterStrikeSharp core.json-ja nem olvasható: a FollowCS2ServerGuidelines nem változott, a skinek nem fognak működni."
   fi
+}
+
+# A magyar szövegek a kicsomagolás UTÁN (a csomag a gyári nyelvi fájlokat hozza, ezek előtagját írjuk át).
+write_weaponpaints_lang() {
+  local wp_hu="${GAME_FILES_DIR}/lang/WeaponPaints/hu.json"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "${WP_DIR}/lang/hu.json" "$wp_hu"
+  patch_lang_keys "${WP_DIR}/lang" "$(jq -c '{wp_prefix: .wp_prefix}' "$wp_hu")" hu.json
 }
 
 # A kiegészítő pluginok betöltésének ellenőrzése a CounterStrikeSharp naplójából (csak a jelölés utáni sorok).
@@ -1003,6 +1011,7 @@ install_addons() {
   check_repo_files
   ensure_database
   zip="$(package_addons)"
+  write_weaponpaints_config
   install_archive "$zip"
   write_addon_configs
   if cs2hun_built; then write_cs2hun_config; fi
