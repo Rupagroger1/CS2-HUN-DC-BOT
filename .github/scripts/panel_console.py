@@ -236,11 +236,42 @@ def report(lines):
 
 
 CSS_ENTRY = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+ [+-]\d{2}:\d{2} \[(\w{4})\] (.*)$")
+PLUGIN_LOADING = re.compile(r"\(cssharp:PluginContext\) Loading plugin (\S+)")
+PLUGIN_LOADED = re.compile(r"\(cssharp:PluginContext\) Finished loading plugin ")
+PLUGIN_FAILED = re.compile(r"Failed to load plugin from \S*/([^/\s]+)\.dll")
+
+
+def css_stamp(day, clock):
+    return calendar.timegm(time.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M:%S"))
+
+
+def plugin_loads(text):
+    """Pluginonként (a .dll neve) a legutóbbi sikeres betöltés ideje: „Loading plugin X”, majd „Finished loading plugin …”."""
+    loaded = {}
+    pending = None
+    for line in text.splitlines():
+        entry = CSS_ENTRY.match(line)
+        if not entry:
+            continue
+        day, clock, _level, message = entry.groups()
+        loading = PLUGIN_LOADING.search(message)
+        if loading:
+            pending = loading.group(1)
+        elif PLUGIN_FAILED.search(message):
+            pending = None
+        elif pending and PLUGIN_LOADED.search(message):
+            loaded[pending] = css_stamp(day, clock)
+            pending = None
+    return loaded
 
 
 def css_errors(text, new_hours, now=None):
-    """A napló [EROR]/[FATL] bejegyzései üzenet szerint csoportosítva: (darab, utolsó időpont, üzenet, ok, új darab)."""
+    """A napló [EROR]/[FATL] bejegyzései üzenet szerint csoportosítva: (darab, utolsó időpont, üzenet, ok, új darab).
+
+    Egy plugin betöltési hibája nem számít újnak, ha utána ugyanaz a plugin hibátlanul betöltődött (pl. telepítéskor a
+    CounterStrikeSharp az új fájlt azonnal betölti, még a beállítása előtt; az újraindítás után már rendben van)."""
     now = now or time.time()
+    loaded = plugin_loads(text)
     groups = {}
     current = None
     for line in text.splitlines():
@@ -250,15 +281,18 @@ def css_errors(text, new_hours, now=None):
             current = None
             if level not in ("EROR", "FATL"):
                 continue
-            stamp = calendar.timegm(time.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M:%S"))
+            stamp = css_stamp(day, clock)
             # A számok (azonosítók, IP-címek, idők) ne bontsák szét az egyforma hibákat.
             key = f"[{level}] {re.sub(r'[0-9]+', '#', message)}"
-            group = groups.setdefault(key, {"count": 0, "new": 0, "last": "", "stamp": 0, "message": "", "cause": "", "lines": 0})
+            group = groups.setdefault(key, {"count": 0, "new": 0, "resolved": 0, "last": "", "stamp": 0, "message": "", "cause": "", "lines": 0})
             group["count"] += 1
             group["last"] = clock
             group["stamp"] = stamp
             group["message"] = f"[{level}] {message}"
-            if now - stamp <= new_hours * 3600:
+            failed = PLUGIN_FAILED.search(message)
+            if failed and loaded.get(failed.group(1), 0) > stamp:
+                group["resolved"] += 1
+            elif now - stamp <= new_hours * 3600:
                 group["new"] += 1
             group["lines"] = 0
             current = group
@@ -280,7 +314,8 @@ def css_report(text, new_hours):
     new = sum(g["new"] for g in groups.values())
     print(f"CounterStrikeSharp-napló: {total} hiba ({len(groups)} féle), ebből az utolsó {new_hours:g} órában: {new}")
     for group in sorted(groups.values(), key=lambda g: g["stamp"], reverse=True):
-        print(f"  - {group['count']}× (utoljára {group['last']}{', ÚJ' if group['new'] else ''}) {group['message'][:300]}")
+        note = ", ÚJ" if group["new"] else (", utána hibátlanul betöltődött" if group["resolved"] == group["count"] else "")
+        print(f"  - {group['count']}× (utoljára {group['last']}{note}) {group['message'][:300]}")
         if group["cause"]:
             print(f"      ↳ {group['cause'][:300]}")
     return new

@@ -73,7 +73,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
   - Ütemezve 3 óránként is lefut, és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
     küld. A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
-    mutatja.
+    mutatja. Egy plugin betöltési hibája („Failed to load plugin …”) nem számít újnak, ha utána ugyanaz a plugin hibátlanul
+    betöltődött: telepítéskor a CounterStrikeSharp az új fájlt azonnal betölti, az újraindítás után rendben van
+    (2026-10-28-án a WeaponPaints így jelzett hibát a beállítása előtt; azóta az `install-addons` a skin-plugin
+    beállítását a kicsomagolás előtt írja fel).
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a

@@ -405,6 +405,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           addFile(`${RTV_LANG}/hu.json`, `${BOM}{\n  // Hungarian\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "A köv. pálya ez lesz: {0}",\n  "general.changing-map": "A térkép módosítása {zöldre}{0}"\n}`);
           addFile(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`, '//Put your map list here\nde_dust2\n');
           if ((panel.uploads.filter((u) => u.name === file).pop()?.raw ?? '').includes('plugins/WeaponPaints/WeaponPaints.dll')) {
+            // A CounterStrikeSharp az új plugint azonnal betölti: ekkor már kell a beállítása (adatbázis).
+            panel.wpConfigAtExtract = files.get(WP_CONFIG)?.content ?? null;
             addDir(`${CSS_DIR}/plugins/WeaponPaints`);
             addFile(`${CSS_DIR}/plugins/WeaponPaints/lang/en.json`, '{\n\t"wp_prefix": "{lightblue}[WeaponPaints] {default}",\n\t"None": "None"\n}');
           }
@@ -601,7 +603,16 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       '   at System.String.FormatHelper(IFormatProvider provider, String format, ReadOnlySpan`1 args)',
       `${stamp(10)} [EROR] (cssharp:Core) Error invoking callback`,
       'System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.',
+      // Telepítéskor az új plugin a beállítása előtt töltődött be, az újraindítás után rendben: ez nem új hiba.
+      `${stamp(15)} [EROR] (cssharp:PluginManager) Failed to load plugin from /home/container/game/csgo/addons/counterstrikesharp/plugins/WeaponPaints/WeaponPaints.dll`,
+      'System.InvalidOperationException: You need to setup Database credentials in "configs/plugins/WeaponPaints/WeaponPaints.json"!',
+      `${stamp(14)} [INFO] (cssharp:PluginContext) Loading plugin WeaponPaints`,
+      `${stamp(14)} [INFO] (cssharp:PluginContext) Finished loading plugin WeaponPaints`,
       `${stamp(5)} [FATL] plugin:K4-Arenas No spawn points detected on map: `,
+      // Ez a plugin utána sem töltődött be: új hiba (a következő plugin sikeres betöltése nem számít neki).
+      `${stamp(3)} [INFO] (cssharp:PluginContext) Loading plugin Kamu`,
+      `${stamp(3)} [EROR] (cssharp:PluginManager) Failed to load plugin from /home/container/game/csgo/addons/counterstrikesharp/plugins/Kamu/Kamu.dll`,
+      `${stamp(3)} [INFO] (cssharp:PluginContext) Finished loading plugin Masik`,
       `${stamp(4)} [EROR] plugin:CS2-SimpleAdmin (RELEASE) Detected setting "sv_hibernate_when_empty true", set false to make plugin work properly`,
       '',
     ].join('\n'), Date.now() - 1000);
@@ -613,8 +624,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
-      /CounterStrikeSharp-napló: 5 hiba \(4 féle\), ebből az utolsó 3 órában: 4/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
+      /CounterStrikeSharp-napló: 7 hiba \(6 féle\), ebből az utolsó 3 órában: 5/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
       && /1× \(utoljára [0-9:]+\) \[EROR\] plugin:Regi/.test(out) && /Napló: log-all20261027\.txt/.test(out), out);
+    check('napló: a később hibátlanul betöltődött plugin hibája nem új, a be nem töltődötté igen',
+      /1× \(utoljára [0-9:]+, utána hibátlanul betöltődött\) \[EROR\] \(cssharp:PluginManager\) Failed to load plugin from \S*\/WeaponPaints\/WeaponPaints\.dll/.test(out)
+      && /1× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:PluginManager\) Failed to load plugin from \S*\/Kamu\/Kamu\.dll/.test(out), out);
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
     const quiet = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true', NEW_HOURS: '0.01' } });
@@ -867,6 +881,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       raw.includes('addons/counterstrikesharp/plugins/WeaponPaints/WeaponPaints.dll') && raw.includes('addons/counterstrikesharp/gamedata/weaponpaints.json')
       && raw.includes('plugins/WeaponPaints/data/skins_hu.json') && raw.includes('plugins/WeaponPaints/data/skins_en.json')
       && !raw.includes('skins_de.json') && !raw.includes('gloves_ja.json'), (raw.match(/WeaponPaints\/[^\s\u0000]*/g) ?? []).join(' '));
+    check('skinek: a beállítás (adatbázis) már a kicsomagolás előtt fent van (a CounterStrikeSharp azonnal betölti a plugint)',
+      parseCssJson(panel.wpConfigAtExtract ?? '{}').DatabaseHost === 'db.kamu.hu', String(panel.wpConfigAtExtract).slice(0, 200));
     const wp = parseCssJson(panel.files.get(WP_CONFIG)?.content ?? '{}');
     check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, !ws = skinmenü, nincs !kill',
       wp.DatabaseHost === 'db.kamu.hu' && wp.DatabasePort === 3306 && wp.DatabaseName === 's7_arena' && wp.DatabaseUser === 'u7_kamu'
