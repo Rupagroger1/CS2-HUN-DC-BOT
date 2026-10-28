@@ -130,6 +130,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok`.
     - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít), és ha valaki
       a toplista élére kerül.
+    - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
+      (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
+      tábláiba (ugyanúgy, mint a játékbeli `!ws` menü). Utána a WeaponPaints újratölti a skineket (`wp_refresh`): halott
+      játékosnál azonnal, élőnél a kör végén (a fegyvert is újraosztja, ami párbaj közben zavarna; a játékos szól erről).
+      Az adatbázist a WeaponPaints beállításából olvassa (új titok nem kell). Hogy mit vitt már át, a
+      `plugins/CS2HUN/skin-sync.json` őrzi, így újraindítás után sem írja felül újra a játékban azóta választottat. Ha a
+      weboldal vagy az adatbázis nem érhető el, egyszer figyelmeztet a naplóban, és később újrapróbálja. A pluginnal
+      együtt a `MySqlConnector.dll` is felkerül (ugyanaz a változat, mint a WeaponPaints-é).
     A bot olvasó végpontjáról kérdez (`GET /cs2-api/<ARENA_LOG_TOKEN>/players`, `/top`): ugyanaz a cím és kulcs, mint a
     napló-továbbításé, ezért az `install-addons` a `server.cfg` `logaddress_add_http` sorából írja be a plugin
     beállításába (`configs/plugins/CS2HUN/CS2HUN.json` → `ApiBase`; a kulcs nem kerül a kimenetbe). Ha nincs
@@ -140,8 +148,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     olyan tárgyat, ami nincs meg a játékosnak). A szerverbérlők szerint a Valve ezért a szerver tulajdonosát korlátozhatja:
     nem kérhet új GSLT-t, tiltják a telefonszámát, rövidebb játéktiltást kaphat. A tulajdonos ezt a kockázatot vállalta.
     - Parancsok: `!ws` / `!skins` (skinmenü), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
-      a választást (pl. a weboldal után); `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill`
-      ki van kapcsolva (az arénában a saját halál a másiknak adná a kört).
+      a választást; `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill` ki van kapcsolva (az
+      arénában a saját halál a másiknak adná a kört).
+    - A weboldalon (`cs2hun.hu/skins`, Steam-belépéssel) is választható; a szerverre a saját plugin viszi át (fent).
+      A weboldal leírása: `website/README.md` (Skinválasztó).
     - A választás a játékszerver MySQL-adatbázisában marad (a `wp_player_*` táblákat a plugin maga hozza létre).
     - Skin-nevek magyarul (`SkinsLanguage: hu`); a 28 nyelvű tárgy-adatból csak a magyar és az angol kerül fel (90 MB helyett
       6 MB). Szövegek: `game-server/lang/WeaponPaints/hu.json` (gyárilag nincs magyar).

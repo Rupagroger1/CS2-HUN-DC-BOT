@@ -794,7 +794,9 @@ package_addons() {
   # A saját plugin: csak a CS2HUN.dll és a nyelvi fájlok (a CounterStrikeSharp.API.dll a szerveré).
   if cs2hun_built; then
     mkdir -p "${stage}/addons/counterstrikesharp/plugins/CS2HUN/lang"
-    cp "${PLUGIN_BUILD_DIR}/CS2HUN.dll" "${stage}/addons/counterstrikesharp/plugins/CS2HUN/"
+    # A plugin és a függőségei (MySqlConnector a weboldali skinekhez); a CounterStrikeSharp sajátja nem (a szerveré fut).
+    find "${PLUGIN_BUILD_DIR}" -maxdepth 1 -name '*.dll' ! -name 'CounterStrikeSharp*' \
+      -exec cp {} "${stage}/addons/counterstrikesharp/plugins/CS2HUN/" \;
     cp "${PLUGIN_BUILD_DIR}"/lang/*.json "${stage}/addons/counterstrikesharp/plugins/CS2HUN/lang/"
     echo "Plugin: CS2HUN (saját, a repóból fordítva)" >&2
     summary "- CS2HUN: saját plugin (a repóból)"

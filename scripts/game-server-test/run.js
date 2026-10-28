@@ -917,6 +917,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs2hun-build-'));
     fs.mkdirSync(path.join(buildDir, 'lang'));
     fs.writeFileSync(path.join(buildDir, 'CS2HUN.dll'), 'kamu-plugin');
+    // A weboldali skinekhez a MySqlConnector is a plugin mellé kerül; a CounterStrikeSharp sajátja nem (a szerveré fut).
+    fs.writeFileSync(path.join(buildDir, 'MySqlConnector.dll'), 'kamu-mysql');
+    fs.writeFileSync(path.join(buildDir, 'CounterStrikeSharp.API.dll'), 'kamu-css');
     fs.copyFileSync(path.join(ROOT, 'game-server', 'plugin', 'CS2HUN', 'lang', 'hu.json'), path.join(buildDir, 'lang', 'hu.json'));
     const PLUGIN_KEY = 'PluginKulcs0123456789abcdefXYZ';
     panel.addFile('/game/csgo/cfg/server.cfg', `hostname "CS2 HUN"\nlog on\n// logaddress_add_http "http://9.9.9.9:1/cs2-log/regi-kikommentelt-kulcs-000"\nlogaddress_add_http "http://1.2.3.4:5015/cs2-log/${PLUGIN_KEY}"\n`);
@@ -925,8 +928,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const withPlugin = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
     const pluginZip = panel.uploads.filter((u) => /^cs2hun-addons/.test(u.name)).pop()?.raw ?? '';
     const pluginConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
-    check('saját plugin: lefut, a többi mellé csomagolva (csak a dll és a nyelvi fájl), betöltődött', withPlugin.code === 0
+    check('saját plugin: lefut, a többi mellé csomagolva (a dll, a MySqlConnector és a nyelvi fájl, a CounterStrikeSharp nem), betöltődött', withPlugin.code === 0
       && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/CS2HUN.dll') && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/lang/hu.json')
+      && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/MySqlConnector.dll') && !pluginZip.includes('plugins/CS2HUN/CounterStrikeSharp')
       && /a skinek és a saját plugin \(CS2HUN\) betöltődött/.test(withPlugin.out), withPlugin.out.slice(-1200));
     check('saját plugin: az ELO-végpont a napló-továbbításból (a kikommentelt sor nem számít), a többi beállítás megmaradt',
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
