@@ -53,6 +53,8 @@ KNOWN = [
      "nincs külön gamemode_*_server.cfg – nem is kell"),
     (re.compile(r"exec: couldn't exec '\{\*\}cfg/maps/[^']+\.cfg'", re.I),
      "nincs pályánkénti beállítófájl (cfg/maps/*.cfg) – nem is kell"),
+    (re.compile(r"\[S_API FAIL\] Tried to access Steam interface \w+ before SteamAPI_Init succeeded", re.I),
+     "a szerver indításkor a Steam-kapcsolat előtt kérdez – a CS2 szokásos indítási üzenete, ártalmatlan"),
     (re.compile(r"Error parsing string 'kRender\w+' as int", re.I),
      "egy pálya-objektum fényhatása szövegként van megadva – a pálya hibája, alapértéken marad, a játékot nem érinti"),
 ]

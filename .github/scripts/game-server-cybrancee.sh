@@ -88,6 +88,9 @@ ADDONS=(
   "schwarper/CS2MenuManager|v1.0.43|CS2MenuManager-v43.zip"
   "M-archand/RockTheVote-CSS|v2.4.0|RockTheVote-v2.4.0.zip"
   "partiusfabaa/cs2-advertisement|v1.0.8-recompile|Advertisement.zip"
+  # Skinek (!ws, !knife, !gloves): a tulajdonos döntése (2026-10-28), a Valve szabályaival ütközik, a kockázatot vállalja.
+  # A függőségei (MenuManagerCS2, PlayerSettingsCS2, AnyBaseLibCS2) fent vannak; az adatbázisa a játékszerveré.
+  "Nereziel/cs2-WeaponPaints|build-466|WeaponPaints.zip"
 )
 # A SimpleAdmin csomagjának nem kellő részei: szórakoztató parancsok (slap, noclip…) és a rejtőzködés (Metamod-modul kell hozzá).
 ADDON_SKIP_PLUGINS=(CS2-SimpleAdmin_FunCommands CS2-SimpleAdmin_StealthModule)
@@ -100,6 +103,11 @@ RTV_DIR="${CSS_DIR}/plugins/RockTheVote"
 CS2HUN_CONFIG="${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json"
 RTV_CONFIG_DIR="${CSS_DIR}/configs/plugins/RockTheVote"
 ADV_CONFIG="${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json"
+WP_DIR="${CSS_DIR}/plugins/WeaponPaints"
+WP_CONFIG="${CSS_DIR}/configs/plugins/WeaponPaints/WeaponPaints.json"
+# A skinválasztó oldala (ezt írja ki a !wsinfo), és a skin-nevek nyelve (a WeaponPaints data/skins_hu.json-ja).
+WP_WEBSITE="cs2hun.hu/skins"
+WP_LANGUAGE="hu"
 ADMINS_CONFIG="${CSS_DIR}/configs/admins.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -618,7 +626,7 @@ check_repo_files() {
     [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
     jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
   done
-  for file in K4-Arenas CS2-SimpleAdmin RockTheVote; do
+  for file in K4-Arenas CS2-SimpleAdmin RockTheVote WeaponPaints; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
   done
   for file in "${GAME_FILES_DIR}"/plugin/CS2HUN/lang/*.json; do
@@ -778,6 +786,11 @@ package_addons() {
     summary "- ${repo}: \`${tag}\`"
   done
   for skip in "${ADDON_SKIP_PLUGINS[@]}"; do rm -rf "${stage}/addons/counterstrikesharp/plugins/${skip}"; done
+  # A WeaponPaints tárgy-adatai 28 nyelven (~90 MB): csak a magyar és az angol kell (6 MB).
+  if [[ -d "${stage}/addons/counterstrikesharp/plugins/WeaponPaints/data" ]]; then
+    find "${stage}/addons/counterstrikesharp/plugins/WeaponPaints/data" -type f -name '*.json' \
+      ! -name "*_${WP_LANGUAGE}.json" ! -name '*_en.json' -delete
+  fi
   # A saját plugin: csak a CS2HUN.dll és a nyelvi fájlok (a CounterStrikeSharp.API.dll a szerveré).
   if cs2hun_built; then
     mkdir -p "${stage}/addons/counterstrikesharp/plugins/CS2HUN/lang"
@@ -905,10 +918,44 @@ write_addon_configs() {
   write_text "$SA_CONFIG" "${WORK}/sa.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
   patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
+  write_weaponpaints_config
+}
+
+# Skinek (WeaponPaints): a játékszerver MySQL-adatbázisa (a táblákat a plugin maga hozza létre: wp_player_*), magyar
+# skin-nevek, a weboldal címe; !ws (és !skins) a skinmenü, !wsinfo a tudnivalók, és nincs !kill (az arénában a saját
+# halál a másiknak adná a kört). A szerveren átírt egyéb beállítások megmaradnak. A CounterStrikeSharp
+# FollowCS2ServerGuidelines kapcsolója nélkül a plugin nem adhat skint – ezt a tulajdonos döntése szerint kikapcsoljuk.
+write_weaponpaints_config() {
+  local wp_hu="${GAME_FILES_DIR}/lang/WeaponPaints/hu.json" content
+  echo "Skinek (WeaponPaints): !ws, !knife, !gloves, !agents; skin-nevek: ${WP_LANGUAGE}; weboldal: ${WP_WEBSITE}"
+  echo "CounterStrikeSharp: FollowCS2ServerGuidelines = false (a skinekhez kell; a Valve szabályaival ütközik, a tulajdonos vállalta)"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  content="$(read_file "$WP_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
+  printf '%s\n' "$content" > "${WORK}/wp.in.json"
+  if ! jq -e 'type == "object"' "${WORK}/wp.in.json" > /dev/null 2>&1; then
+    echo '{"ConfigVersion": 10}' > "${WORK}/wp.in.json"
+  fi
+  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" \
+    jq --arg web "$WP_WEBSITE" --arg lang "$WP_LANGUAGE" '
+    .DatabaseHost = env.DB_HOST | .DatabasePort = (env.DB_PORT | tonumber) | .DatabaseName = env.DB_NAME
+    | .DatabaseUser = env.DB_USER | .DatabasePassword = env.DB_PASS
+    | .SkinsLanguage = $lang | .Website = $web
+    | .Additional = ((.Additional // {}) + {
+        CommandSkinSelection: ["ws", "skins", "skin"], CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
+      })' "${WORK}/wp.in.json" > "${WORK}/wp.json"
+  write_text "$WP_CONFIG" "${WORK}/wp.json"
+  write_text "${WP_DIR}/lang/hu.json" "$wp_hu"
+  patch_lang_keys "${WP_DIR}/lang" "$(jq -c '{wp_prefix: .wp_prefix}' "$wp_hu")" hu.json
+  content="$(read_file "$CORE_CONFIG")"
+  if [[ -n "$content" ]] && jq '.FollowCS2ServerGuidelines = false' <<<"$content" > "${WORK}/core.json" 2>/dev/null; then
+    write_text "$CORE_CONFIG" "${WORK}/core.json"
+  else
+    echo "::warning::A CounterStrikeSharp core.json-ja nem olvasható: a FollowCS2ServerGuidelines nem változott, a skinek nem fognak működni."
+  fi
 }
 
 # A kiegészítő pluginok betöltésének ellenőrzése a CounterStrikeSharp naplójából (csak a jelölés utáni sorok).
-ADDON_LOG_NAMES=(CS2-SimpleAdmin RockTheVote Advertisement MenuManager PlayerSettings AnyBaseLib CS2MenuManager CS2HUN)
+ADDON_LOG_NAMES=(CS2-SimpleAdmin RockTheVote Advertisement MenuManager PlayerSettings AnyBaseLib CS2MenuManager CS2HUN WeaponPaints)
 addons_check_log() {
   local mark="${1:-}" newest name content skip errors plugin missing=""
   newest="$(newest_css_log)"
@@ -930,7 +977,7 @@ addons_check_log() {
     tail -n 40 <<<"$errors" | sed 's/^/  | /'
     exit 1
   fi
-  local expected=(CS2-SimpleAdmin RockTheVote Advertisement)
+  local expected=(CS2-SimpleAdmin RockTheVote Advertisement WeaponPaints)
   if cs2hun_built; then expected+=(CS2HUN); fi
   for plugin in "${expected[@]}"; do
     grep -qi "Finished loading plugin ${plugin}" <<<"$content" || missing="${missing} ${plugin}"
@@ -939,9 +986,9 @@ addons_check_log() {
     echo "::warning::A naplóban nem látszik a betöltésük:${missing} (ellenőrizd a konzolban: css_plugins list)"
   else
     if cs2hun_built; then
-      echo "A pályaszavazás, a hirdetések, az admin és a saját plugin (CS2HUN) betöltődött."
+      echo "A pályaszavazás, a hirdetések, az admin, a skinek és a saját plugin (CS2HUN) betöltődött."
     else
-      echo "A pályaszavazás, a hirdetések és az admin plugin betöltődött."
+      echo "A pályaszavazás, a hirdetések, az admin és a skinek betöltődtek."
     fi
     summary "- ✅ Kiegészítők betöltődtek:$(printf ' %s' "${expected[@]}")"
   fi

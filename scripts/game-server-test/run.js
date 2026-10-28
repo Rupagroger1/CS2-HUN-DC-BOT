@@ -107,12 +107,21 @@ const ADDON_ZIPS = {
   '/ghdl/partiusfabaa/cs2-advertisement/releases/download/v1.0.8-recompile/Advertisement.zip': buildZip('Advertisement.zip', {
     [`${CSS_ROOT}/plugins/Advertisement/Advertisement.dll`]: 'x',
   }),
+  // A skin-plugin: a tárgy-adatok 28 nyelven (ebből csak a magyar és az angol kell), és a saját gamedata-fájlja.
+  '/ghdl/Nereziel/cs2-WeaponPaints/releases/download/build-466/WeaponPaints.zip': buildZip('WeaponPaints.zip', {
+    [`${CSS_ROOT}/plugins/WeaponPaints/WeaponPaints.dll`]: 'x', [`${CSS_ROOT}/plugins/WeaponPaints/MySqlConnector.dll`]: 'x',
+    [`${CSS_ROOT}/plugins/WeaponPaints/data/skins_hu.json`]: '[]', [`${CSS_ROOT}/plugins/WeaponPaints/data/skins_en.json`]: '[]',
+    [`${CSS_ROOT}/plugins/WeaponPaints/data/skins_de.json`]: '[]', [`${CSS_ROOT}/plugins/WeaponPaints/data/gloves_ja.json`]: '[]',
+    [`${CSS_ROOT}/plugins/WeaponPaints/lang/en.json`]: '{\n\t"wp_prefix": "{lightblue}[WeaponPaints] {default}",\n\t"None": "None"\n}',
+    [`${CSS_ROOT}/gamedata/weaponpaints.json`]: '{}',
+  }),
 };
 // A tulajdonos gyűjteménye a kamu Steamen (a pályák címével).
 const COLLECTION_ID = '3828356540';
 const COLLECTION_ITEMS = { 3139172262: 'Redline (1v1 Multi Arena)', 3172439876: 'am_blackline', 3356301765: '[Multi 1v1] Am Forgotten Yard' };
 const CSS_DIR = '/game/csgo/addons/counterstrikesharp';
 const SA_CONFIG = `${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json`;
+const WP_CONFIG = `${CSS_DIR}/configs/plugins/WeaponPaints/WeaponPaints.json`;
 const RTV_LANG = `${CSS_DIR}/plugins/RockTheVote/lang`;
 const SA_LANG = `${CSS_DIR}/plugins/CS2-SimpleAdmin/lang`;
 const ADV_CONFIG = `${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json`;
@@ -188,6 +197,14 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     appendLog('CounterStrikeSharp betöltve\n');
     if (dirs.has(`${CSS_DIR}/plugins/RockTheVote`)) appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin RockTheVote\n');
     if (dirs.has(`${CSS_DIR}/plugins/CS2HUN`)) appendLog('[INFO] (cssharp:PluginContext) Finished loading plugin CS2HUN\n');
+    if (dirs.has(`${CSS_DIR}/plugins/WeaponPaints`)) {
+      // A skin-plugin üres adatbázis-beállítással kivételt dob (DatabaseHost nélkül nem indul).
+      let wp = {};
+      try { wp = files.has(WP_CONFIG) ? parseCssJson(files.get(WP_CONFIG).content) : {}; } catch { wp = {}; }
+      appendLog(wp.DatabaseHost === 'db.kamu.hu' && wp.DatabasePassword === DB_PASSWORD
+        ? '[INFO] (cssharp:PluginContext) Finished loading plugin WeaponPaints\n'
+        : '[EROR] (cssharp:PluginContext) Failed to load plugin WeaponPaints\nSystem.Exception: You need to setup Database credentials in config!\n');
+    }
     if (dirs.has(`${CSS_DIR}/plugins/Advertisement`)) {
       // A plugin csak akkor írja meg a saját (angol) beállítását, ha még nincs.
       if (!files.has(ADV_CONFIG)) addFile(ADV_CONFIG, '{"WelcomeMessage": {"Message": "Welcome"}}');
@@ -387,6 +404,10 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           addFile(`${RTV_LANG}/en.json`, `${BOM}{\n  // English\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "Next map: {0}"\n}`);
           addFile(`${RTV_LANG}/hu.json`, `${BOM}{\n  // Hungarian\n  "rtv.prefix": "{red}[RTV]{default}",\n  "votemap.prefix": "{red}[VoteMap]{default}",\n  "extendtime.prefix": "{red}[VoteExtend]{default}",\n  "nextmap": "A köv. pálya ez lesz: {0}",\n  "general.changing-map": "A térkép módosítása {zöldre}{0}"\n}`);
           addFile(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`, '//Put your map list here\nde_dust2\n');
+          if ((panel.uploads.filter((u) => u.name === file).pop()?.raw ?? '').includes('plugins/WeaponPaints/WeaponPaints.dll')) {
+            addDir(`${CSS_DIR}/plugins/WeaponPaints`);
+            addFile(`${CSS_DIR}/plugins/WeaponPaints/lang/en.json`, '{\n\t"wp_prefix": "{lightblue}[WeaponPaints] {default}",\n\t"None": "None"\n}');
+          }
           // A saját plugin csak akkor van a csomagban, ha a munkafolyamat lefordította.
           if ((panel.uploads.filter((u) => u.name === file).pop()?.raw ?? '').includes('plugins/CS2HUN/CS2HUN.dll')) addDir(`${CSS_DIR}/plugins/CS2HUN`);
         }
@@ -565,6 +586,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `logaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"`,
       "exec: couldn't exec '{*}cfg/maps/am_blackline.cfg', unable to read file",
       "ERROR: Error parsing string 'kRenderGlow' as int",
+      '[S_API FAIL] Tried to access Steam interface SteamUtils010 before SteamAPI_Init succeeded.',
       'Host_Error: kamu motorhiba a próbához',
     ];
     const now = new Date();
@@ -587,7 +609,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const { code, out } = await runScript(panel, { action: 'console' });
     check('konzol: lefut, csak olvas', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')) && panel.consoleAuths.join() === 'kamu-jwt', out);
     check('konzol: az ismert motorzaj csoportosítva, a „terrorist” szó nem hiba',
-      /hiba-jellegű: 9 – ismert, ártalmatlan: 8, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
+      /hiba-jellegű: 10 – ismert, ártalmatlan: 9, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
@@ -805,7 +827,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.power.length = 0;
     const { code, out } = await runScript(panel, { action: 'install-addons' });
     check('kiegészítők: lefut, egy újraindítással, és betöltődtek', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart'])
-      && /A pályaszavazás, a hirdetések és az admin plugin betöltődött/.test(out), out.slice(-1200));
+      && /A pályaszavazás, a hirdetések, az admin és a skinek betöltődtek/.test(out), out.slice(-1200));
     const upload = panel.uploads.find((u) => /^cs2hun-addons/.test(u.name));
     const raw = upload?.raw ?? '';
     check('kiegészítők: mind a hat plugin a CounterStrikeSharp mappaszerkezetében',
@@ -841,12 +863,33 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_prefix === JSON.parse(REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')).sa_prefix
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_kick === 'Kick');
     check('kiegészítők: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
+    check('skinek: a WeaponPaints a csomagban a gamedata-fájljával, csak a magyar és az angol tárgy-adattal',
+      raw.includes('addons/counterstrikesharp/plugins/WeaponPaints/WeaponPaints.dll') && raw.includes('addons/counterstrikesharp/gamedata/weaponpaints.json')
+      && raw.includes('plugins/WeaponPaints/data/skins_hu.json') && raw.includes('plugins/WeaponPaints/data/skins_en.json')
+      && !raw.includes('skins_de.json') && !raw.includes('gloves_ja.json'), (raw.match(/WeaponPaints\/[^\s\u0000]*/g) ?? []).join(' '));
+    const wp = parseCssJson(panel.files.get(WP_CONFIG)?.content ?? '{}');
+    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, !ws = skinmenü, nincs !kill',
+      wp.DatabaseHost === 'db.kamu.hu' && wp.DatabasePort === 3306 && wp.DatabaseName === 's7_arena' && wp.DatabaseUser === 'u7_kamu'
+      && wp.DatabasePassword === DB_PASSWORD && wp.SkinsLanguage === 'hu' && wp.Website === 'cs2hun.hu/skins' && wp.ConfigVersion === 10
+      && JSON.stringify(wp.Additional?.CommandSkinSelection) === JSON.stringify(['ws', 'skins', 'skin']) && wp.Additional.CommandKillEnabled === false,
+      JSON.stringify({ ...wp, DatabasePassword: '…' }));
+    const core = JSON.parse(panel.files.get(CORE_JSON).content);
+    check('skinek: a CounterStrikeSharp FollowCS2ServerGuidelines kikapcsolva, a többi beállítás marad', core.FollowCS2ServerGuidelines === false
+      && core.PluginHotReloadEnabled === true && /FollowCS2ServerGuidelines = false/.test(out), JSON.stringify(core));
+    const wpEn = JSON.parse(panel.files.get(`${CSS_DIR}/plugins/WeaponPaints/lang/en.json`).content);
+    check('skinek: magyar szövegek a repóból, [CS2-HUN] előtaggal a többi nyelven is', panel.files.get(`${CSS_DIR}/plugins/WeaponPaints/lang/hu.json`)?.content === REPO_FILE('lang', 'WeaponPaints', 'hu.json')
+      && wpEn.wp_prefix === JSON.parse(REPO_FILE('lang', 'WeaponPaints', 'hu.json')).wp_prefix && wpEn.None === 'None', JSON.stringify(wpEn));
 
     // Ismételt futás: a szavazó saját (kiegészített) beállítása megmarad, csak a mi két értékünk íródik felül.
     panel.files.set(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...rtvConfig, Rtv: { ...rtvConfig.Rtv, VotePercentage: 70, MapStartDelay: 180 }, Nominate: { Permission: '@css/vip' }, General: { MapsInCoolDown: 2 } }, null, 2)}`, modified: Date.now() });
     // Ismételt futás: a plugin által kiegészített beállítás (megjegyzéses fejléccel) megmarad, csak az adatbázis frissül.
     panel.files.set(SA_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...sa, MultiServerMode: false, DatabaseConfig: { ...sa.DatabaseConfig, DatabaseType: 'SQLite' } }, null, 2)}`, modified: Date.now() });
+    // Ismételt futás: a skin-plugin szerveren átírt beállításai (pl. menütípus, kikapcsolt zenekészlet) megmaradnak.
+    panel.files.set(WP_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...wp, MenuType: 'center', SkinsLanguage: 'en', Additional: { ...wp.Additional, MusicEnabled: false } }, null, 2)}`, modified: Date.now() });
     const again = await runScript(panel, { action: 'install-addons' });
+    const wp2 = parseCssJson(panel.files.get(WP_CONFIG).content);
+    check('skinek ismét: a szerveren átírt beállítások maradnak, a mieink visszaállnak', wp2.MenuType === 'center' && wp2.Additional.MusicEnabled === false
+      && wp2.SkinsLanguage === 'hu' && wp2.Additional.CommandKillEnabled === false, JSON.stringify({ ...wp2, DatabasePassword: '…' }));
     const sa2 = parseCssJson(panel.files.get(SA_CONFIG).content);
     check('kiegészítők ismét: a meglévő admin-beállítás megmarad, az adatbázis újra MySQL', again.code === 0 && sa2.MultiServerMode === false && sa2.DatabaseConfig.DatabaseType === 'MySQL', again.out.slice(-600));
     const rtv2 = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
@@ -868,7 +911,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const pluginConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
     check('saját plugin: lefut, a többi mellé csomagolva (csak a dll és a nyelvi fájl), betöltődött', withPlugin.code === 0
       && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/CS2HUN.dll') && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/lang/hu.json')
-      && /a saját plugin \(CS2HUN\) betöltődött/.test(withPlugin.out), withPlugin.out.slice(-1200));
+      && /a skinek és a saját plugin \(CS2HUN\) betöltődött/.test(withPlugin.out), withPlugin.out.slice(-1200));
     check('saját plugin: az ELO-végpont a napló-továbbításból (a kikommentelt sor nem számít), a többi beállítás megmaradt',
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
     check('saját plugin: a kulcs nem látszik a kimenetben', !withPlugin.out.replace(`::add-mask::${PLUGIN_KEY}`, '').includes(PLUGIN_KEY)

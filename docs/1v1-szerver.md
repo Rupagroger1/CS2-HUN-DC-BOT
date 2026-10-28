@@ -133,6 +133,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     napló-továbbítás, vagy a bot nem válaszol, a plugin ELO nélkül megy tovább. A többi beállítás (frissítés gyakorisága,
     a sorozatok lépcsői, a `!top` hossza, a be-/kilépő üzenetek) a szerveren módosítható, és az újratelepítés megtartja.
     Szövegek: `game-server/plugin/CS2HUN/lang/hu.json` (az `en.json` ugyanaz, hogy a nyelvet váltók is ezt lássák);
+  - **skinek (WeaponPaints)**: a tulajdonos döntése (2026-10-28). **A Valve szabályaival ütközik** (a szerver nem adhat
+    olyan tárgyat, ami nincs meg a játékosnak). A szerverbérlők szerint a Valve ezért a szerver tulajdonosát korlátozhatja:
+    nem kérhet új GSLT-t, tiltják a telefonszámát, rövidebb játéktiltást kaphat. A tulajdonos ezt a kockázatot vállalta.
+    - Parancsok: `!ws` / `!skins` (skinmenü), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
+      a választást (pl. a weboldal után); `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill`
+      ki van kapcsolva (az arénában a saját halál a másiknak adná a kört).
+    - A választás a játékszerver MySQL-adatbázisában marad (a `wp_player_*` táblákat a plugin maga hozza létre).
+    - Skin-nevek magyarul (`SkinsLanguage: hu`); a 28 nyelvű tárgy-adatból csak a magyar és az angol kerül fel (90 MB helyett
+      6 MB). Szövegek: `game-server/lang/WeaponPaints/hu.json` (gyárilag nincs magyar).
+    - A CounterStrikeSharp `core.json`-jában `FollowCS2ServerGuidelines: false` (enélkül a plugin nem adhat skint).
+    - A szerveren átírt egyéb beállításai (menütípus, kikapcsolt funkciók) megmaradnak;
   - minden üzenet előtagja `[CS2-HUN]`.
   A repó nyelvi fájljaiban (`game-server/lang/*/hu.json`) kapcsos zárójelben csak színkód (`{green}`, `{lime}` …) vagy
   kitöltendő hely (`{0}`, `{1:N2}`) állhat; a szkript (`install-arena`, `configure-arena`, `install-addons`) ezt minden
