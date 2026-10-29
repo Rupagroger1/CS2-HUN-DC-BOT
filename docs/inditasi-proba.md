@@ -2,7 +2,8 @@
 
 A `scripts/boot-test/` a **teljes botot** (`src/index.js`) tölti be egy kamu Discord-kapcsolattal, virtuális órával és
 memóriás adatbázissal. Utána végigküld rajta egy rögzített eseménysort:
-* ready, sima és ismételt üzenet, saját és idegen Discord-meghívó (törlési jog nélkül is), tiltott link, szerkesztett üzenet;
+* ready, sima és ismételt üzenet, saját és idegen Discord-meghívó (törlési jog nélkül is), tiltott link, szerkesztett üzenet,
+  válasz-üzenet (reply, egy rövid is) és rendszerüzenet (szál létrehozása);
 * parancsok: `/ping`, túl gyorsan ismételve, ismeretlen parancs, rejtett karakteres és emojis bemenet, `/napi`, `/help`, `/pug`,
   privát válasz-szállítás, hibás, lassú és elakadó parancs;
 * gombok (köztük a csapatkereső és a PUG egy-egy gombja) és gyors kattintássorozat;
@@ -18,7 +19,20 @@ adatbázis nem kell hozzá. Az index.js 102 élő (nem holt kódú) függvényé
 ```
 node scripts/boot-test/boot.js                    # füstpróba: betöltődik-e a bot, végigfut-e (a CI is ezt futtatja)
 node scripts/boot-test/compare.js [alap-ref]      # összevetés: ugyanazt teszi-e, mint az alap (alapból origin/audit)
+node scripts/boot-test/message-xp.js              # szöveges XP: a boot.js lefuttatása, majd az adatbázis ellenőrzése (a CI is)
 ```
+
+## Szöveges XP (`message-xp.js`)
+
+A szöveges XP a kreditkiosztást is táplálja (az óránkénti kreditkeret az XP-gyarapodás arányában oszlik meg), ezért ez is
+pénzt mozgató szabály. A `message-xp.js` a boot.js eseménysora után az adatbázis végállapotán ellenőrzi:
+* a sima üzenet XP-t ér, az ismétlése nem számít;
+* a válasz-üzenet (reply) XP-t ér, számít az üzenetek közé (`user_stats.total_messages`, `user_channel_stats`), és kredit is jár utána;
+* a túl rövid válasz-üzenet („ok”) számít az üzenetek közé, de XP-t nem ér;
+* a rendszerüzenet (szál létrehozása, a szál nevével) se XP-t nem ér, se nem számít.
+
+Azért külön fájl, mert a `compare.js` a boot.js-t a régi változaton is lefuttatja: ott ezek az ellenőrzések nem
+teljesülnének, de az összevetésnek akkor is végig kell futnia és meg kell mutatnia az eltérést.
 
 ## Mire jó az összevetés
 

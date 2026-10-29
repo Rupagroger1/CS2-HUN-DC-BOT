@@ -483,7 +483,9 @@ function addMember(id, username, options = {}) {
 let messageSeq = 3000000000000000000n;
 const nextId = () => String((messageSeq += 7919n));
 
-function makeMessage(member, content, { channel = world.general, bot = false, undeletable = false } = {}) {
+function makeMessage(member, content, {
+  channel = world.general, bot = false, undeletable = false, type = djs.MessageType.Default, replyTo = null,
+} = {}) {
   const id = nextId();
   const extra = undeletable
     ? { delete: async () => { rec('call', `üzenet:${id.slice(-5)}.delete`, []); throw Object.assign(new Error('Missing Permissions'), { code: 50013, status: 403 }); } }
@@ -503,12 +505,13 @@ function makeMessage(member, content, { channel = world.general, bot = false, un
     createdTimestamp: clock.now,
     editedTimestamp: null,
     webhookId: null,
-    system: false,
+    // Mint a discord.js-ben: a rendszerüzenet (pl. szál létrehozása) system jelzőt kap, a sima és a válasz-üzenet nem.
+    system: !djs.Constants.NonSystemMessageTypes.includes(type),
     partial: false,
-    type: 0,
+    type,
     pinned: false,
     tts: false,
-    reference: null,
+    reference: replyTo ? { messageId: replyTo.id, channelId: replyTo.channelId, guildId: GUILD_ID, type: 0 } : null,
     messageSnapshots: new djs.Collection(),
     attachments: new djs.Collection(),
     stickers: new djs.Collection(),
@@ -780,6 +783,16 @@ async function main() {
       await clock.advance(25_000);
     }
   }, 5000);
+
+  // Válasz-üzenet (reply) és rendszerüzenet: a válasz XP-t ér és számít az üzenetek közé (a túl rövid csak számít), a
+  // rendszerüzenet (itt: szál létrehozása, a szál nevével) egyiket sem. Az eredményt a message-xp.js ellenőrzi.
+  const valaszolo = addMember('1100000000000000031', 'Valaszolo', { createdDaysAgo: 400 });
+  const rovidValasz = addMember('1100000000000000032', 'RovidValasz', { createdDaysAgo: 400 });
+  const szalnyito = addMember('1100000000000000033', 'Szalnyito', { createdDaysAgo: 400 });
+  const eredeti = makeMessage(szorgalmas, 'Holnap este is játszunk egyet?');
+  await step('válasz-üzenet (XP)', () => client.emit(djs.Events.MessageCreate, makeMessage(valaszolo, 'Én biztosan jövök, nyolc után ráérek!', { type: djs.MessageType.Reply, replyTo: eredeti })));
+  await step('rövid válasz-üzenet', () => client.emit(djs.Events.MessageCreate, makeMessage(rovidValasz, 'ok', { type: djs.MessageType.Reply, replyTo: eredeti })));
+  await step('rendszerüzenet (szál létrehozása)', () => client.emit(djs.Events.MessageCreate, makeMessage(szalnyito, 'Esti Premier csapatkeresés', { type: djs.MessageType.ThreadCreated })), 5000);
 
   // Tagok
   await step('új tag (friss fiók)', () => client.emit(djs.Events.GuildMemberAdd, addMember('1100000000000000020', 'Ujonc', { createdDaysAgo: 1, joinedMinutesAgo: 0 })), 5000);

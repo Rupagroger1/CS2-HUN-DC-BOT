@@ -12,6 +12,7 @@ const {
   Events,
   GatewayIntentBits,
   MessageFlags,
+  MessageType,
   Partials,
   ActivityType,
   Status,
@@ -1553,12 +1554,16 @@ function startSuspensionSweep() {
   }
 }
 
+// Szöveges XP és üzenetszámlálás: a sima üzenet és a válasz-üzenet (reply) számít, a rendszerüzenetek (belépés, kitűzés,
+// szál létrehozása stb.) nem. Ugyanígy számol az aktivitási nyereményjáték is (services/activityGiveaway.js).
+const TEXT_XP_MESSAGE_TYPES = new Set([MessageType.Default, MessageType.Reply]);
+
 async function handleTextMessage(message) {
   if (!message.guild || message.author.bot) {
     return;
   }
 
-  if (message.mentions.everyone || message.type !== 0) {
+  if (message.mentions.everyone || !TEXT_XP_MESSAGE_TYPES.has(message.type)) {
     return;
   }
 

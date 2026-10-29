@@ -37,6 +37,9 @@ Ha egy próba egy elakadt várakozás miatt idő előtt leállna (a Node ilyenko
 hibaként jelzi (`FAIL a próba idő előtt leállt`, 3-as kilépési kód), így a CI sem mutathat zöldet egy félbemaradt próbára.
 A 10 fős sorbaállás (`/pug`) próbája ugyanezt a keretet használja: `scripts/pug-test/` (lásd `pug.md`).
 
+A szöveges XP (ami a kreditkiosztást is táplálja) nem parancs, ezért a teljes boton próbálható ki:
+`node scripts/boot-test/message-xp.js` (lásd `inditasi-proba.md`).
+
 ## Hogyan működik
 
 * **`harness.js`**: a környezet. A `data/levels.sqlite` helyett mindig üres, memóriás adatbázissal indul. A tranzakciókat
