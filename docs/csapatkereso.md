@@ -67,6 +67,12 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
     csapat **oda hívódik**, új szoba nem nyílik (a szobát nem a bot kezeli: nem védi és nem törli);
   * különben **privát hangszoba** nyílik `Csapat · <kereső>` néven (csak a csapattagoknak belépős, a hirdetés csatornájának
     kategóriájában, a csapat létszámának megfelelő limittel); a később csatlakozók automatikusan engedélyt kapnak.
+  * **Az adminok kezelhetik:** a szoba a kategóriája jogaiból indul (ami ott be van állítva, pl. a stáb joga vagy egy rang
+    tiltása, itt is érvényes), és az adminisztrátori rangok (FőAdmin, Admin, Próbaidős Admin) beléphetnek, és kezelhetik:
+    átnevezés, limit, jogok, áthelyezés, némítás, törlés. Más rang kategóriából örökölt *belépési* joga nem jön át, így a szoba
+    privát marad. A bot csak a saját jogait oszthatja ki (a „Jogosultságok kezelése” jogot csak Administrator joggal). Ha a teljes
+    jog-lista nem fogadható el, a szoba a kategória jogai nélkül, privátként nyílik (a stáb ekkor is beléphet), és erről egy sor
+    kerül a konzolba. A korábban, admin-jog nélkül nyílt szobáknál a percenkénti takarítás egyszer pótolja a jogot.
 * Ha a privát szoba nem hozható létre (pl. hiányzó bot-jog), a bot **nem** nyit nyilvános szobát: a csapat értesítést kap, az
   adminisztrátorok riasztást, a kereső pedig a hirdetés **Kezelés → Hangszoba nyitása** gombjával újra próbálhatja.
 * **A privát hangszoba élettartama** (a bot percenként ellenőriz):
@@ -148,6 +154,8 @@ Külön admin-parancs nincs. Ami kell:
   kitett egyet, a bot induláskor egyszer törli (`lfg_panel:<szerver>` állapot).
 * **Csatornák és hangszoba-kategória:** a módok keresési csatornái az `lfgModes.js`-ben vannak; az `app_state` `lfg_config:<szerver>`
   kulcsa (`channels` módonként, `voiceCategoryId`) felülírhatja őket. A privát szobák alapból a hirdetés csatornájának kategóriájába nyílnak.
+* **A csapatok privát hangszobái:** az adminisztrátori rangok beléphetnek, és a Discordban kezelhetik őket (átnevezés, limit,
+  jogok, áthelyezés, némítás, törlés); lásd fent, a *Hangszobák* résznél. Kód: `lfgRoomPermissions.js`.
 * **Hibák:** ha a privát hangszoba nem hozható létre, a bot riasztást küld az adminisztrátoroknak, a konzolba pedig csak valódi
   hiba kerül (a bot jogai: csatornák és szerepkörök kezelése, írás a keresési csatornákba, említés).
 
@@ -155,7 +163,7 @@ Külön admin-parancs nincs. Ami kell:
 * Kód: `src/services/lfgManager.js` (működés), `lfgViews.js` (privát nézetek: kezelés, megerősítések), `lfgCard.js` (a hirdetés
   kártyája), `rolePingLedger.js` (a hirdetések rangonkénti ping-védelme), `lfgRoleLock.js` (ping-zár), `lfgAutoMod.js` (AutoMod-szabály),
   `teammateSearchRouter.js` és `teammateSearchNotices.js` (tartalék szűrő és emlékeztető), `lfgModes.js` (módok, állapotok, közös
-  segédek), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés); parancs: `src/commands/csapattars.js`.
+  segédek), `lfgRanks.js` (rangok, tartomány), `lfgTime.js` (időpontok), `lfgText.js` (megjegyzés-szűrés), `lfgRoomPermissions.js` (a privát hangszoba jogai); parancs: `src/commands/csapattars.js`.
 * A hirdetések az `lfg_posts` táblában élnek, így újraindítás után is helyesen járnak le; a lezárt sorok 45 napig maradnak. A hirdetés
   részletei (rangtartomány, pingek, időpont, a kereső szobája) a `members_json` oszlopban vannak, ezért az új adatokhoz nem kell
   sémamódosítás.

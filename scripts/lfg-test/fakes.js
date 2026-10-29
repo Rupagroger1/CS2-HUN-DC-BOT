@@ -167,8 +167,11 @@ class FakeVoiceChannel extends FakeChannel {
     this.hiddenFromEveryone = false;
     this.permissionOverwrites = {
       cache: new Collection(),
-      edit: async (id, perms) => {
+      // A discord.js-hez hasonlóan: a harmadik paraméter `type`-ja (0 rang, 1 tag) dönti el a jog típusát; ha nincs, a meglévőé,
+      // különben a @everyone rang, minden más tag.
+      edit: async (id, perms, options = {}) => {
         const current = this.permissionOverwrites.cache.get(id);
+        const type = typeof options?.type === 'number' ? options.type : (current?.type ?? (id === world.guild.roles.everyone.id ? 0 : 1));
         let allow = current?.allow?.bitfield ?? 0n;
         let deny = current?.deny?.bitfield ?? 0n;
         for (const [name, value] of Object.entries(perms)) {
@@ -176,7 +179,8 @@ class FakeVoiceChannel extends FakeChannel {
           if (!bit) throw new Error(`ismeretlen jog: ${name}`);
           if (value === true) { allow |= bit; deny &= ~bit; } else if (value === false) { deny |= bit; allow &= ~bit; }
         }
-        this.permissionOverwrites.cache.set(id, { id, type: id === world.guild.roles.everyone.id ? 0 : 1, allow: new PermissionsBitField(allow), deny: new PermissionsBitField(deny) });
+        this.permissionOverwrites.cache.set(id, { id, type, allow: new PermissionsBitField(allow), deny: new PermissionsBitField(deny) });
+        world.events.push({ type: 'overwriteEdit', channelId: this.id, targetId: id, perms });
       },
       delete: async (id) => { this.permissionOverwrites.cache.delete(id); },
     };
@@ -262,11 +266,26 @@ class FakeGuild {
       fetch: async (id) => this.channels.cache.get(id) ?? null,
       create: async (options) => {
         if (world.channelCreateFailure) throw world.channelCreateFailure;
+        if (world.channelCreateFailOnce) {
+          const error = world.channelCreateFailOnce;
+          world.channelCreateFailOnce = null;
+          throw error;
+        }
         const room = new FakeVoiceChannel(world, { name: options.name, parentId: options.parent ?? null, userLimit: options.userLimit });
+        // A Discordhoz hasonlóan: a nem létező rangra szóló jog és (ha a bot nem Administrator) a bot saját jogain túli jog
+        // kiosztása hibát ad; a „Jogosultságok kezelése” jogot csak Administrator oszthatja ki.
+        const me = this.members.me;
+        const botBits = me?.permissions?.bitfield ?? PermissionsBitField.All;
+        const botIsAdmin = (botBits & PermissionFlagsBits.Administrator) !== 0n;
         for (const overwrite of options.permissionOverwrites ?? []) {
-          const allow = (overwrite.allow ?? []).reduce((a, b) => a | BigInt(b), 0n);
-          const deny = (overwrite.deny ?? []).reduce((a, b) => a | BigInt(b), 0n);
-          room.permissionOverwrites.cache.set(overwrite.id, { id: overwrite.id, type: overwrite.id === this.roles.everyone.id ? 0 : 1, allow: new PermissionsBitField(allow), deny: new PermissionsBitField(deny) });
+          const allow = PermissionsBitField.resolve(overwrite.allow ?? 0n);
+          const deny = PermissionsBitField.resolve(overwrite.deny ?? 0n);
+          const type = typeof overwrite.type === 'number' ? overwrite.type : (overwrite.id === this.roles.everyone.id ? 0 : 1);
+          if (type === 0 && !this.roles.cache.has(overwrite.id)) throw new DiscordLikeError('Unknown Role', 10011);
+          if (!botIsAdmin && ((allow | deny) & ~(botBits & ~PermissionFlagsBits.ManageRoles)) !== 0n) {
+            throw new DiscordLikeError('Missing Permissions', 50013);
+          }
+          room.permissionOverwrites.cache.set(overwrite.id, { id: overwrite.id, type, allow: new PermissionsBitField(allow), deny: new PermissionsBitField(deny) });
         }
         room.reason = options.reason;
         this.channels.cache.set(room.id, room);
@@ -483,6 +502,8 @@ class World {
     this.deniedView = new Map();
     this.maxFirstResponseMs = 2900;
     this.channelCreateFailure = null;
+    // Ha meg van adva, csak a következő csatorna-létrehozás ad ezzel hibát (a tartalék-próbálkozás kipróbálásához).
+    this.channelCreateFailOnce = null;
     // Ha meg van adva, a tagok áthelyezése (voice.setChannel) ezzel a hibával tér vissza (pl. hiányzó jog).
     this.moveFailure = null;
     this.guild = new FakeGuild(this);
@@ -560,6 +581,23 @@ class World {
       isLobbyChannelId: (id) => this.tempVoice.lobbies.has(id),
       isManagedChannel: (channel) => this.tempVoice.managed.has(channel?.id),
     };
+  }
+
+  // Kategória a saját jogaival: `overwrites`: [{ id, type (0 rang, 1 tag), allow, deny }] (bitmezők).
+  addCategory({ id = nextId(), name = 'kategória', overwrites = [] } = {}) {
+    const category = new FakeChannel(this, { id, name, type: ChannelType.GuildCategory });
+    category.permissionOverwrites = { cache: new Collection() };
+    for (const overwrite of overwrites) {
+      category.permissionOverwrites.cache.set(overwrite.id, {
+        id: overwrite.id,
+        type: overwrite.type,
+        allow: new PermissionsBitField(PermissionsBitField.resolve(overwrite.allow ?? 0n)),
+        deny: new PermissionsBitField(PermissionsBitField.resolve(overwrite.deny ?? 0n)),
+      });
+    }
+    this.guild.channels.cache.set(category.id, category);
+    this.client.channels.cache.set(category.id, category);
+    return category;
   }
 
   addVoiceChannel({ name, parentId = null, userLimit = 0, managed = false, lobby = false, hidden = false } = {}) {
