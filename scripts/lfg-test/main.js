@@ -172,6 +172,155 @@ const noTrouble = (world, label = '') => {
     check('5 perc üresen: törlődött', !world.guild.channels.cache.has(room.id));
   });
 
+  // ---------- A PRIVÁT SZOBA JOGAI: az adminok kezelhetik ----------
+  // A szoba a kategóriája jogaiból indul (a stáb ott beállított joga megmarad), az adminisztrátori rangok (FőAdmin, Admin,
+  // Próbaidős Admin) beléphetnek és kezelhetik, más rang kategóriából örökölt belépési joga viszont nem jön át.
+  const F = require('discord.js').PermissionFlagsBits;
+  const STAFF_IDS = { FőAdmin: '1209939456249962536', Admin: '1112155595475271791', 'Próbaidős Admin': '1209941587090473000' };
+  const STAFF_MANAGE = F.ViewChannel | F.Connect | F.Speak | F.ManageChannels | F.ManageRoles | F.MoveMembers | F.MuteMembers | F.DeafenMembers;
+  const has = (overwrite, bits, side = 'allow') => Boolean(overwrite) && (overwrite[side].bitfield & bits) === bits;
+  const lacks = (overwrite, bits, side = 'allow') => !overwrite || (overwrite[side].bitfield & bits) === 0n;
+  const setupStaffWorld = (world, { categoryOverwrites = () => [] } = {}) => {
+    const staff = Object.fromEntries(Object.entries(STAFF_IDS).map(([name, id]) => [name, world.addRole(name, { id })]));
+    const tag = world.addRole('Tag');
+    const muted = world.addRole('Némított');
+    const outsider = world.addMember('Kívülálló');
+    const category = world.addCategory({
+      id: PARENT,
+      name: 'PREMIER',
+      overwrites: [
+        { id: world.guild.id, type: 0, allow: F.ViewChannel, deny: F.SendTTSMessages },
+        { id: tag.id, type: 0, allow: F.ViewChannel | F.Connect | F.Speak },
+        { id: muted.id, type: 0, deny: F.Speak | F.Connect },
+        { id: staff.Admin.id, type: 0, allow: F.ManageChannels | F.PrioritySpeaker },
+        { id: outsider.id, type: 1, allow: F.ViewChannel | F.Connect },
+        ...categoryOverwrites({ staff, tag, muted }),
+      ],
+    });
+    return { staff, tag, muted, outsider, category };
+  };
+
+  await section('E6c privát szoba: az adminisztrátori rangok beléphetnek és kezelhetik', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const { staff, tag, muted, outsider } = setupStaffWorld(world);
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const room = voiceRooms(world)[0];
+    const ow = (id) => room?.permissionOverwrites.cache.get(id);
+    check('a szoba a kategóriában nyílt', room?.parentId === PARENT, room?.parentId);
+    check('a szoba privát (@everyone nem léphet be)', has(ow(world.guild.id), F.Connect, 'deny') && lacks(ow(world.guild.id), F.Connect));
+    check('a manager is privátnak látja', manager.isRoomPrivate(room, world.guild));
+    for (const [name, role] of Object.entries(staff)) {
+      check(`${name}: beléphet és kezelheti (csatorna, jogok, áthelyezés, némítás)`, has(ow(role.id), STAFF_MANAGE) && ow(role.id).type === 0,
+        String(ow(role.id)?.allow?.toArray?.()));
+    }
+    check('a kategóriában adott admin-jog megmaradt (Admin: elsőbbségi beszéd)', has(ow(staff.Admin.id), F.PrioritySpeaker));
+    check('a kategória @everyone-jogai megmaradtak (látja, TTS tiltva)', has(ow(world.guild.id), F.ViewChannel) && has(ow(world.guild.id), F.SendTTSMessages, 'deny'));
+    check('a „Tag” rang a kategóriából nem kap belépést (a szoba privát marad)', lacks(ow(tag.id), F.Connect) && has(ow(tag.id), F.ViewChannel | F.Speak));
+    check('a „Némított” rang tiltása megmaradt', has(ow(muted.id), F.Speak | F.Connect, 'deny'));
+    check('a kategória tag-szintű joga belépés nélkül jött át', Boolean(ow(outsider.id)) && lacks(ow(outsider.id), F.Connect) && has(ow(outsider.id), F.ViewChannel));
+    check('a csapattagok beléphetnek', has(ow(owner.id), F.ViewChannel | F.Connect | F.Speak) && has(ow(a.id), F.ViewChannel | F.Connect | F.Speak) && ow(a.id).type === 1);
+    noTrouble(world);
+  });
+
+  await section('E6d privát szoba: tagkövetés közben a stáb és a kategória jogai maradnak', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const { staff, outsider } = setupStaffWorld(world);
+    const owner = make('Owner'); const a = make('A'); const b = make('B');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    await new Session(env, a).click('Csatlakozom', ad);
+    await new Session(env, b).click('Csatlakozom', ad);
+    const room = voiceRooms(world)[0];
+    // A tagkövetés: egy kilépett csapattag joga törlődik, a stábé és a kategóriáé nem.
+    const post = (await manager.listPosts(world.guild.id, { statuses: ['full'] }))[0];
+    post.members = post.members.filter((m) => m.id !== b.id);
+    await manager.syncRoomPermissions(post, world.guild);
+    const ow = (id) => room.permissionOverwrites.cache.get(id);
+    check('a kilépett csapattag joga törlődött', !ow(b.id));
+    check('a megmaradt csapattag joga megvan', has(ow(a.id), F.Connect));
+    check('a stáb joga megvan', Object.values(staff).every((role) => has(ow(role.id), STAFF_MANAGE)));
+    check('a kategóriából örökölt tag-szintű jog megvan', Boolean(ow(outsider.id)));
+    noTrouble(world);
+  });
+
+  await section('E6e régi (stáb-jog nélküli) szoba: a takarítás egyszer pótolja', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const { staff } = setupStaffWorld(world);
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const room = voiceRooms(world)[0];
+    // A javítás előtti szoba: csak @everyone-tiltás és a csapattagok.
+    for (const id of Object.values(staff).map((r) => r.id)) room.permissionOverwrites.cache.delete(id);
+    room.members.set(owner.id, owner);
+    world.advance(60 * 1000); await manager.sweep();
+    const ow = (id) => room.permissionOverwrites.cache.get(id);
+    check('a takarítás pótolta a stáb jogait', Object.values(staff).every((role) => has(ow(role.id), STAFF_MANAGE) && ow(role.id).type === 0),
+      Object.values(staff).map((role) => String(ow(role.id)?.allow?.toArray?.())).join(' / '));
+    check('a szoba privát maradt', manager.isRoomPrivate(room, world.guild));
+    // Ha egy admin szándékosan elveszi a jogot, a takarítás nem írja vissza percenként.
+    room.permissionOverwrites.cache.delete(staff['Próbaidős Admin'].id);
+    world.advance(60 * 1000); await manager.sweep();
+    check('kézi módosítás után nem írja vissza', !ow(staff['Próbaidős Admin'].id));
+    check('a használt szoba megmaradt', world.guild.channels.cache.has(room.id));
+    noTrouble(world);
+  });
+
+  await section('E6f nem Administrator bot: csak a saját jogait osztja ki', async () => {
+    const { env, make, world, channels } = await fresh();
+    const { staff } = setupStaffWorld(world, {
+      // a kategória egy, a bot számára nem kiosztható jogot is tartalmaz
+      categoryOverwrites: ({ staff: s }) => [{ id: s.FőAdmin.id, type: 0, allow: F.ManageRoles | F.ManageWebhooks }],
+    });
+    world.botMember.permissions = new (require('discord.js').PermissionsBitField)(
+      require('discord.js').PermissionsBitField.All & ~F.Administrator & ~F.ManageWebhooks & ~F.DeafenMembers,
+    );
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const room = voiceRooms(world)[0];
+    const ow = (id) => room?.permissionOverwrites.cache.get(id);
+    check('a szoba létrejött', Boolean(room));
+    check('a stáb beléphet és kezelheti (a bot jogain belül)', Object.values(staff).every((role) => has(ow(role.id), F.Connect | F.ManageChannels | F.MoveMembers | F.MuteMembers)));
+    check('a bot nem oszt ki „Jogosultságok kezelése” jogot Administrator nélkül', Object.values(staff).every((role) => lacks(ow(role.id), F.ManageRoles)));
+    check('a bot saját jogain túli jog kimaradt', Object.values(staff).every((role) => lacks(ow(role.id), F.ManageWebhooks | F.DeafenMembers)));
+    noTrouble(world);
+  });
+
+  await section('E6g a teljes jog-lista elutasítva: privát tartalék-szoba nyílik', async () => {
+    const { env, make, world, manager, channels, alertRoom } = await fresh();
+    const { staff, tag } = setupStaffWorld(world);
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+    world.channelCreateFailOnce = Object.assign(new Error('Invalid Form Body'), { code: 50035 });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const room = voiceRooms(world)[0];
+    const ow = (id) => room?.permissionOverwrites.cache.get(id);
+    check('a tartalék szoba létrejött és privát', Boolean(room) && manager.isRoomPrivate(room, world.guild));
+    check('a stáb a tartalék szobába is beléphet', Object.values(staff).every((role) => has(ow(role.id), F.ViewChannel | F.Connect)));
+    check('a kategória jogai nem jöttek át', !ow(tag.id));
+    check('nincs riasztás (a szoba megnyílt)', publicOf(alertRoom).length === 0);
+    check('a konzolban egy sor jelzi a tartalékot', world.console.length === 1 && /kategória jogai nélkül/.test(world.console[0]), world.console.join(' | '));
+    world.console.length = 0;
+    noTrouble(world);
+  });
+
+  await section('E6h kategória nélkül (vagy nem létező kategóriában) is privát, a stáb kezelheti', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const staff = Object.fromEntries(Object.entries(STAFF_IDS).map(([name, id]) => [name, world.addRole(name, { id })]));
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const room = voiceRooms(world)[0];
+    const ow = (id) => room?.permissionOverwrites.cache.get(id);
+    check('privát', manager.isRoomPrivate(room, world.guild));
+    check('a stáb kezelheti', Object.values(staff).every((role) => has(ow(role.id), STAFF_MANAGE)));
+    check('csak a @everyone, a 3 admin-rang és a 2 csapattag joga van rajta', room.permissionOverwrites.cache.size === 6, `${room.permissionOverwrites.cache.size}`);
+    noTrouble(world);
+  });
+
   await section('E7 kezelés: a panel a helyén frissül', async () => {
     const { env, make, world, channels } = await fresh();
     const owner = make('Owner'); const a = make('A'); const b = make('B');

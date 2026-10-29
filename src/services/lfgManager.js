@@ -24,6 +24,7 @@ const {
   LabelBuilder,
   MessageFlags,
   ModalBuilder,
+  OverwriteType,
   PermissionFlagsBits,
   StringSelectMenuBuilder,
   TextInputBuilder,
@@ -47,7 +48,7 @@ const {
   resolveWhen,
 } = require('./lfgTime');
 const { MAX_NOTE_LENGTH, sanitizeNote } = require('./lfgText');
-const { FOADMIN_ROLE_IDS, STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
+const { ADMIN_ROLE_IDS, FOADMIN_ROLE_IDS, STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
 const {
   LEGACY_PREFIX,
   MODES,
@@ -61,6 +62,15 @@ const {
   stillNeeded,
 } = require('./lfgModes');
 const { buildAdCard } = require('./lfgCard');
+const {
+  MEMBER_ALLOW,
+  allowOptions,
+  buildRoomOverwrites,
+  isRoomPrivate,
+  missingStaffGrants,
+  parentMemberOverwriteIds,
+  resolveParent,
+} = require('./lfgRoomPermissions');
 const {
   MAX_LIST_ENTRIES,
   buildCloseConfirmView,
@@ -282,6 +292,8 @@ class LfgManager {
     // Azok a hirdetések, amelyek frissítését a Discord nem fogadta el (pl. átmeneti hiba): hirdetés-azonosító -> a sikertelen
     // próbák száma. A takarítás újra megpróbálja, legfeljebb MAX_EDIT_RETRIES alkalommal.
     this.pendingEdits = new Map();
+    // A szobák, amelyeknél a takarítás már ellenőrizte az adminisztrátori rangok jogait (botindításonként egyszer).
+    this.staffCheckedRooms = new Set();
     // A /csapattárs parancs azonosítója (a kártyán kattintható parancs-említéshez). Induláskor lekérjük, és minden
     // /csapattárs használatkor frissül.
     this.commandId = options.commandId ?? null;
@@ -1760,18 +1772,16 @@ class LfgManager {
 
   // --- Hangszoba ---
 
-  roomPermissions(post, guild) {
-    const allow = [
-      PermissionFlagsBits.ViewChannel,
-      PermissionFlagsBits.Connect,
-      PermissionFlagsBits.Speak,
-      PermissionFlagsBits.Stream,
-      PermissionFlagsBits.UseVAD,
-    ];
-    return [
-      { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.Connect] },
-      ...post.members.map((member) => ({ id: member.id, allow })),
-    ];
+  // A privát szoba jogai (lásd lfgRoomPermissions.js): a kategória jogai + @everyone nem léphet be + az adminisztrátori rangok
+  // beléphetnek és kezelhetik + a csapattagok beléphetnek. `inherit: false`: tartalék a kategória jogai és a kezelési jog nélkül.
+  roomPermissions(post, guild, parent = null, { inherit = true } = {}) {
+    return buildRoomOverwrites({
+      guild,
+      parent,
+      memberIds: post.members.map((member) => member.id),
+      staffRoleIds: ADMIN_ROLE_IDS,
+      inherit,
+    });
   }
 
   // Ha a kereső épp egy ideiglenes csapat-szobában ül (a mód csatornájának kategóriájában, a csapat belefér), a csapat oda
@@ -1807,21 +1817,29 @@ class LfgManager {
     const config = await this.getConfig(guild.id);
     const adChannel = this.client.channels.cache.get(post.channelId);
     const owner = guild.members?.cache?.get(post.ownerId);
+    const parentId = config.voiceCategoryId ?? adChannel?.parentId ?? null;
+    const parent = resolveParent(guild, parentId);
     const baseOptions = {
       name: clip(`Csapat · ${owner?.displayName ?? post.meta?.ownerName ?? post.ownerId}`, 100),
       type: ChannelType.GuildVoice,
-      parent: config.voiceCategoryId ?? adChannel?.parentId ?? undefined,
+      parent: parentId ?? undefined,
       userLimit: post.teamSize,
       reason: `Csapattárs-kereső #${post.id}`,
     };
     // A szoba csak privátként nyílhat: ha a jogosultságokkal nem hozható létre, NEM hozunk nyilvános tartalék-szobát (a tagok
     // privátot várnak, egy bárki által beléphető szoba idegeneket engedne a csapat beszélgetésébe). Az adminisztrátorok értesülnek.
+    // Ha a kategória jogaival együtt nem jön létre, egyszer az alapjogokkal is megpróbáljuk (privát, a stáb beléphet).
     let room;
     try {
-      room = await guild.channels.create({ ...baseOptions, permissionOverwrites: this.roomPermissions(post, guild) });
+      room = await guild.channels.create({ ...baseOptions, permissionOverwrites: this.roomPermissions(post, guild, parent) });
     } catch (error) {
-      await this.reportRoomFailure(post, `a privát szoba nem hozható létre: ${error?.message ?? error}`);
-      return null;
+      try {
+        room = await guild.channels.create({ ...baseOptions, permissionOverwrites: this.roomPermissions(post, guild, parent, { inherit: false }) });
+        logError(`a hangszoba a kategória jogai nélkül nyílt (#${post.id}), az admin-kezelési jogot a takarítás próbálja pótolni`, error);
+      } catch (fallbackError) {
+        await this.reportRoomFailure(post, `a privát szoba nem hozható létre: ${fallbackError?.message ?? fallbackError}`);
+        return null;
+      }
     }
     if (!room) return null;
     // Létrehozás után ellenőrizzük, hogy tényleg privát-e (az @everyone nem léphet be); ha nem, a szoba törlődik.
@@ -1838,13 +1856,9 @@ class LfgManager {
     return room;
   }
 
-  // Az @everyone-től meg van tagadva a belépés a szobába?
+  // Az @everyone-től meg van tagadva a belépés a szobába, és rang szerint csak az adminisztrátori rangok léphetnek be?
   isRoomPrivate(room, guild) {
-    const overwrite = room?.permissionOverwrites?.cache?.get?.(guild.roles.everyone.id);
-    const deny = overwrite?.deny;
-    if (!deny) return false;
-    if (typeof deny.has === 'function') return deny.has(PermissionFlagsBits.Connect);
-    return Array.isArray(deny) && deny.includes(PermissionFlagsBits.Connect);
+    return isRoomPrivate(room, guild, ADMIN_ROLE_IDS);
   }
 
   // A privát hangszoba nem nyílt meg: konzol + riasztás az adminisztrátoroknak (15 percenként egyszer), hogy a hiba ne maradjon észrevétlen.
@@ -1873,19 +1887,25 @@ class LfgManager {
     }).catch(() => {});
   }
 
-  // A hangszoba jogai követik a csapat tagjait (jelentkezéskor engedély, kilépéskor törlés). A kereső saját (ideiglenes)
-  // szobájának jogaihoz nem nyúlunk.
+  // A hangszoba jogai követik a csapat tagjait (jelentkezéskor engedély, kilépéskor törlés; a kategóriától örökölt tag-jogok
+  // maradnak), és az adminisztrátori rangok kezelési joga is pótlódik, ha hiányzik (pl. a javítás előtt nyílt szobában).
+  // A kereső saját (ideiglenes) szobájának jogaihoz nem nyúlunk.
   async syncRoomPermissions(post, guild) {
     if (post.meta?.roomShared) return;
     const room = guild.channels.cache.get(post.roomChannelId) ?? await guild.channels.fetch(post.roomChannelId).catch(() => null);
     if (!room?.permissionOverwrites) return;
     const memberIds = new Set(post.members.map((member) => member.id));
-    const allowed = { ViewChannel: true, Connect: true, Speak: true, Stream: true, UseVAD: true };
+    const allowed = allowOptions(MEMBER_ALLOW);
+    const fail = (error) => logError(`hangszoba-jog beállítása sikertelen (#${post.id})`, error);
     for (const id of memberIds) {
-      await room.permissionOverwrites.edit(id, allowed).catch((error) => logError(`hangszoba-jog beállítása sikertelen (#${post.id})`, error));
+      await room.permissionOverwrites.edit(id, allowed, { type: OverwriteType.Member }).catch(fail);
     }
+    for (const grant of missingStaffGrants(room, guild, ADMIN_ROLE_IDS)) {
+      await room.permissionOverwrites.edit(grant.id, grant.options, { type: OverwriteType.Role }).catch(fail);
+    }
+    const inherited = parentMemberOverwriteIds(guild, room);
     for (const overwrite of room.permissionOverwrites.cache?.values?.() ?? []) {
-      if (overwrite.type === 1 && !memberIds.has(overwrite.id)) {
+      if (Number(overwrite.type) === OverwriteType.Member && !memberIds.has(overwrite.id) && !inherited.has(overwrite.id)) {
         await room.permissionOverwrites.delete(overwrite.id).catch(() => {});
       }
     }
@@ -2052,11 +2072,13 @@ class LfgManager {
     };
 
     if (!room) {
+      this.staffCheckedRooms.delete(post.roomChannelId);
       await markDeleted();
       return;
     }
     // A kereső saját (ideiglenes) szobáját nem a bot kezeli: a törlésről a szobák kezelője (temp voice) gondoskodik.
     if (post.meta?.roomShared) return;
+    await this.ensureStaffAccess(room, guild);
 
     const now = Date.now();
     if ((room.members?.size ?? 0) > 0) {
@@ -2076,7 +2098,19 @@ class LfgManager {
       : now >= roomUnusedDeadline(post);
     if (due) {
       await room.delete(lastActive ? 'Csapattárs-kereső: a hangszoba kiürült' : 'Csapattárs-kereső: senki nem lépett be a hangszobába').catch(() => {});
+      this.staffCheckedRooms.delete(room.id);
       await markDeleted();
+    }
+  }
+
+  // Az adminisztrátori rangok beléphetnek és kezelhetik a szobát: ha a jog hiányzik (pl. a javítás előtt nyílt szobában),
+  // pótoljuk. Szobánként botindításonként egyszer, hogy egy szándékos kézi módosítást ne írjunk vissza percenként.
+  async ensureStaffAccess(room, guild) {
+    if (this.staffCheckedRooms.has(room.id)) return;
+    this.staffCheckedRooms.add(room.id);
+    for (const grant of missingStaffGrants(room, guild, ADMIN_ROLE_IDS)) {
+      await room.permissionOverwrites?.edit?.(grant.id, grant.options, { type: OverwriteType.Role, reason: 'Csapattárs-kereső: az adminok kezelhetik a szobát' })
+        .catch((error) => logError(`hangszoba admin-jogának pótlása sikertelen (${room.id})`, error));
     }
   }
 }
