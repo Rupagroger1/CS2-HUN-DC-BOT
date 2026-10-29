@@ -15,10 +15,12 @@ const {
   getDueGiveaways,
   markGiveawayCompleted,
   addEntry,
+  hasEntry,
   getEntryCount,
   listEntries,
 } = require('./giveaways');
 const { isDatabaseUnavailableError } = require('./database');
+const { ActivityGiveaways } = require('./services/activityGiveaway');
 
 const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_REFRESH_DELAY_MS = 4_000;
@@ -173,12 +175,19 @@ class GiveawayManager {
     this.entryCounts = new Map();
     this.lastTransientPollWarnAt = 0;
     this.suppressedTransientPollWarnings = 0;
+    this.activityStatesLoaded = false;
+    // Aktivitási nyereményjáték: a jelentkezéshez a kihirdetés óta gyűjtött pont kell (services/activityGiveaway.js).
+    this.activity = options.activity ?? new ActivityGiveaways({
+      rules: options.activityRules,
+      warn: (message) => this.emitWarn(message),
+    });
   }
 
   async init() {
     // A 30 mp-es ellenőrzés indul elsőként. Ha a kezdeti betöltés adatbázis-hibára fut,
     // a lejárt nyereményjátékokat ez akkor is lezárja, így a sorsolás nem maradhat el.
     this.startPoller();
+    this.activity.start();
     await this.restoreActiveGiveaways();
 
     await this.processDueGiveaways().catch((error) => {
@@ -190,6 +199,7 @@ class GiveawayManager {
     for (let attempt = 1; ; attempt += 1) {
       try {
         const active = await getActiveGiveaways();
+        await this.loadActivityStates(active);
         for (const giveaway of active) {
           if (giveaway.status !== 'active') {
             continue;
@@ -245,9 +255,23 @@ class GiveawayManager {
     }
   }
 
+  // Az aktivitási feltételt a számlálás miatt rögtön betöltjük (egy-egy sikertelen betöltést a modul percenként
+  // újrapróbál). Ha már a lista lekérése sem sikerült induláskor, a 30 mp-es ellenőrzés pótolja.
+  async loadActivityStates(active) {
+    for (const giveaway of active) {
+      if (giveaway.status === 'active') {
+        await this.activity.load(giveaway.id);
+      }
+    }
+    this.activityStatesLoaded = true;
+  }
+
   async processDueGiveaways() {
     const due = await getDueGiveaways(Date.now());
     this.notePollSuccess();
+    if (!this.activityStatesLoaded) {
+      await this.loadActivityStates(await getActiveGiveaways()).catch(() => {});
+    }
     for (const giveaway of due) {
       await this.finalizeGiveaway(giveaway.id).catch((error) => {
         this.emitWarn(`giveaway: finalize failed (${giveaway.id}): ${error.message}`);
@@ -266,12 +290,14 @@ class GiveawayManager {
     const imageUrl = giveaway.image_url ?? giveaway.imageUrl ?? null;
     const attachment = imageUrl ? await this.fetchImageAttachment(imageUrl, giveaway.id) : null;
     const files = attachment ? [{ attachment: attachment.buffer, name: attachment.name }] : null;
+    const activity = this.activity.peek(giveaway.id);
     const embed = this.buildEmbed(giveaway, {
       entriesCount,
       imageUrlOverride: attachment ? null : imageUrl,
       suppressImage: Boolean(attachment),
+      activity,
     });
-    const components = this.buildComponents(giveaway.id, false);
+    const components = this.buildComponents(giveaway.id, false, activity);
 
     const message = await channel.send({
       embeds: [embed],
@@ -297,6 +323,7 @@ class GiveawayManager {
         { name: 'ID', value: String(giveaway.id), inline: true },
         { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
         { name: 'Nyertesek száma', value: String(this.resolveWinnersCount(giveaway)), inline: true },
+        activity ? { name: 'Feltétel', value: this.activity.shortRuleText(activity), inline: false } : null,
         {
           name: 'Lejár',
           value: giveaway.end_time ? `<t:${Math.floor(giveaway.end_time / 1000)}:R>` : 'n/a',
@@ -323,16 +350,23 @@ class GiveawayManager {
     winners = null,
     imageUrlOverride = null,
     suppressImage = false,
+    activity = null,
   } = {}) {
+    const defaultDescription = activity
+      ? 'Nyomd meg a gombot: megmutatja, hol tartasz, és ha megvan a pontod, bekerülsz a sorsolásba.'
+      : 'A részvételhez nyomd meg a gombot.';
     const embed = new EmbedBuilder()
-      .setTitle('Nyereményjáték')
+      .setTitle(activity ? 'Aktivitási nyereményjáték' : 'Nyereményjáték')
       .setColor(0x5865f2)
-      .setDescription(giveaway.description || 'A részvételhez nyomd meg a gombot.')
-      .addFields(
-        { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
-        { name: 'Résztvevők', value: String(entriesCount), inline: true },
-        { name: 'Szervezte', value: giveaway.created_by ? `<@${giveaway.created_by}>` : '-', inline: true },
-      );
+      .setDescription(giveaway.description || defaultDescription)
+      .addFields({ name: 'Nyeremény', value: giveaway.prize || '-', inline: false });
+    if (activity) {
+      embed.addFields({ name: 'Feltétel', value: this.activity.ruleText(activity), inline: false });
+    }
+    embed.addFields(
+      { name: activity ? 'Bent a sorsolásban' : 'Résztvevők', value: String(entriesCount), inline: true },
+      { name: 'Szervezte', value: giveaway.created_by ? `<@${giveaway.created_by}>` : '-', inline: true },
+    );
 
     const winnersCount = this.resolveWinnersCount(giveaway);
     if (winnersCount > 1) {
@@ -366,11 +400,11 @@ class GiveawayManager {
     return embed;
   }
 
-  buildComponents(giveawayId, disabled = false) {
+  buildComponents(giveawayId, disabled = false, activity = null) {
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(`giveaway:join:${giveawayId}`)
-        .setLabel('Jelentkezem')
+        .setLabel(activity ? 'Jelentkezés / állásom' : 'Jelentkezem')
         .setStyle(ButtonStyle.Primary)
         .setDisabled(Boolean(disabled)),
     );
@@ -468,6 +502,27 @@ class GiveawayManager {
       return;
     }
 
+    // Aktivitási nyereményjáték: csak az kerül be, akinek már megvan a pontja (a többiek az állásukat látják).
+    let activity = null;
+    let standing = null;
+    try {
+      activity = await this.activity.resolve(giveawayId);
+      if (activity && this.activity.isOpen(activity)) {
+        const gate = await this.activity.checkJoin(activity, interaction.user, {
+          isEntered: () => hasEntry(giveawayId, interaction.user.id),
+        });
+        if (!gate.allowed) {
+          await this.finishEphemeral(interaction, gate.message);
+          return;
+        }
+        standing = gate.standing;
+      }
+    } catch (error) {
+      this.emitWarn(`giveaway: az aktivitási feltétel ellenőrzése sikertelen (${giveawayId}): ${error.message}`);
+      await this.finishEphemeral(interaction, 'Hiba történt, próbáld újra később.');
+      return;
+    }
+
     try {
       const result = await this.runJoinDatabaseTask(giveawayId, async () => {
         const giveaway = await getGiveawayById(giveawayId);
@@ -521,12 +576,15 @@ class GiveawayManager {
         return;
       }
 
-      await this.finishEphemeral(
-        interaction,
-        result.status === 'joined'
-          ? 'Sikeresen jelentkeztél a nyereményjátékra! 🎉'
-          : 'Már jelentkeztél erre a nyereményjátékra.',
-      );
+      let replyText = result.status === 'joined'
+        ? 'Sikeresen jelentkeztél a nyereményjátékra! 🎉'
+        : 'Már jelentkeztél erre a nyereményjátékra.';
+      if (activity && standing) {
+        replyText = result.status === 'joined'
+          ? this.activity.joinedText(activity, standing)
+          : this.activity.alreadyInText(activity, standing);
+      }
+      await this.finishEphemeral(interaction, replyText);
 
       if (result.status === 'joined') {
         this.scheduleRefresh(giveawayId, FAST_REFRESH_DELAY_MS);
@@ -558,10 +616,11 @@ class GiveawayManager {
 
     const entriesCount = await getEntryCount(giveawayId);
     this.entryCounts.set(giveawayId, entriesCount);
+    const activity = await this.activity.resolve(giveawayId);
 
     const hasAttachment = message.attachments?.size > 0;
-    const embed = this.buildEmbed(giveaway, { entriesCount, suppressImage: hasAttachment });
-    const components = this.buildComponents(giveaway.id, giveaway.status !== 'active');
+    const embed = this.buildEmbed(giveaway, { entriesCount, suppressImage: hasAttachment, activity });
+    const components = this.buildComponents(giveaway.id, giveaway.status !== 'active', activity);
 
     return this.editMessageBounded(channel.id, message.id, { embeds: [embed], components });
   }
@@ -639,8 +698,20 @@ class GiveawayManager {
       }
 
       const entries = await listEntries(giveawayId);
-      const winners = this.selectWinners(entries, this.resolveWinnersCount(giveaway));
-      const winnerIds = winners.map((entry) => entry.userId);
+      // Aktivitási nyereményjátéknál a jegyek súlyozzák a sorsolást, és a szerverről kilépettek kimaradnak.
+      // (Ha a feltétel nem tölthető be, a lezárás hibával áll le, és a 30 mp-es ellenőrzés újrapróbálja.)
+      const activity = await this.activity.resolve(giveawayId);
+      let winnerIds;
+      let draw = null;
+      if (activity) {
+        const final = await this.activity.close(giveawayId, entries);
+        const present = await this.filterPresentEntries(giveaway.guild_id, entries);
+        winnerIds = this.activity.pickWinners(final, present, this.resolveWinnersCount(giveaway));
+        draw = { final, present, tickets: this.activity.ticketTotal(final, present) };
+      } else {
+        const winners = this.selectWinners(entries, this.resolveWinnersCount(giveaway));
+        winnerIds = winners.map((entry) => entry.userId);
+      }
 
       const update = await markGiveawayCompleted(giveawayId, {
         completedAt: Date.now(),
@@ -661,8 +732,9 @@ class GiveawayManager {
         const announcedWinners = winnerIds.length
           ? winnerIds.map((id) => `<@${id}>`).join(', ')
           : 'senki (nincs érvényes jelentkezés)';
+        const drawNote = draw ? `\n-# ${draw.present.length} jogosult jelentkező · ${draw.tickets} jegy a sorsoláson` : '';
         await announceChannel.send({
-          content: `**A nyereményjáték véget ért! Nyertes:** ${announcedWinners}`,
+          content: `**A nyereményjáték véget ért! Nyertes:** ${announcedWinners}${drawNote}`,
           allowedMentions: { users: winnerIds, roles: [], parse: [] },
         }).catch((error) => {
           this.emitWarn(`giveaway: nyertes kihirdetése sikertelen (${giveawayId}): ${error.message}`);
@@ -683,11 +755,50 @@ class GiveawayManager {
           { name: 'ID', value: String(giveaway.id), inline: true },
           { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
           { name: 'Résztvevők', value: String(entries.length), inline: true },
+          draw ? { name: 'Sorsoláson', value: `${draw.present.length} jogosult · ${draw.tickets} jegy${entries.length > draw.present.length ? ` · ${entries.length - draw.present.length} kilépett` : ''}`, inline: true } : null,
           { name: 'Nyertesek', value: winnerLogText, inline: false },
+          draw && winnerIds.length
+            ? { name: 'Nyertes állása', value: winnerIds.map((id) => `<@${id}>: ${this.activity.describeStanding(draw.final.standings[String(id)])}`).join('\n').slice(0, 1024), inline: false }
+            : null,
           { name: 'Üzenet', value: messageLink ?? '-', inline: false },
         ],
       });
     });
+  }
+
+  // Újrasorsoláshoz: aktivitási nyereményjátéknál a jegyek szerint és csak a szerveren lévők közül.
+  async drawWinners(giveaway, entries, winnersCount) {
+    const activity = await this.activity.resolve(giveaway.id);
+    if (!activity) {
+      return this.selectWinners(entries, winnersCount).map((entry) => String(entry.userId));
+    }
+    const final = activity.final ?? await this.activity.close(giveaway.id, await listEntries(giveaway.id));
+    const present = await this.filterPresentEntries(giveaway.guild_id, entries);
+    return this.activity.pickWinners(final, present, winnersCount);
+  }
+
+  // A még a szerveren lévő jelentkezők. Ha a tag nem kérhető le (nem „ismeretlen tag” hiba), benne marad.
+  async filterPresentEntries(guildId, entries) {
+    const guild = this.client.guilds?.cache?.get(guildId)
+      ?? await this.client.guilds?.fetch?.(guildId).catch(() => null)
+      ?? null;
+    if (!guild) {
+      return entries;
+    }
+    const present = [];
+    for (const entry of entries) {
+      const userId = String(entry.userId);
+      if (guild.members.cache.has(userId)) {
+        present.push(entry);
+        continue;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      const member = await guild.members.fetch(userId).catch((error) => (error?.code === 10007 || error?.code === 10013 ? null : 'unknown'));
+      if (member) {
+        present.push(entry);
+      }
+    }
+    return present;
   }
 
   selectWinners(entries, winnersCount = 1) {
