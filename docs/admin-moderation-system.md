@@ -39,6 +39,8 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 A **Támogató** rang külön, a `/nyereményjáték` paranccsal indíthat nyereményjátékot (az adminok is): a poszt mindig a
 🎁┃nyereményjátékok szobába kerül, a lezárás, az újrasorsolás és a jelentkezőlista az adminoknál marad. A parancs a
 Discordban az „Áthelyezés” (Move Members) joghoz van kötve, mert ez a Támogatónak és a stábnak megvan, a sima tagoknak nincs.
+A `pontküszöb` opcióval **aktivitási nyereményjáték** indul: csak az jelentkezhet, aki a kihirdetés óta összegyűjtötte a pontot
+(1 üzenet = 1 pont, 3 perc voice = 1 pont), a sorsolás jegyek szerint súlyozott. Részletek: `aktivitasi-nyeremenyjatek.md`.
 
 \* A próbaidős adminoknak Discord-oldalon nincs Kirúgás joguk, ezért náluk a kártya ezt jelzi.
 

@@ -224,6 +224,20 @@ async function addEntry(giveawayId, userId) {
   };
 }
 
+async function hasEntry(giveawayId, userId) {
+  const db = await initDatabase();
+  const row = await db.get(
+    `
+      SELECT 1 AS found
+      FROM giveaway_entries
+      WHERE giveaway_id = ? AND user_id = ?
+    `,
+    giveawayId,
+    String(userId),
+  );
+  return Boolean(row?.found);
+}
+
 async function getEntryCount(giveawayId) {
   const db = await initDatabase();
   const row = await db.get(
@@ -262,6 +276,7 @@ module.exports = {
   setGiveawayEndTime,
   listRecentGiveaways,
   addEntry,
+  hasEntry,
   getEntryCount,
   listEntries,
 };

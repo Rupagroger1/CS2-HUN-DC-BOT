@@ -16,6 +16,9 @@ const { GIVEAWAY_PRESETS, formatDuration, parseDuration, suggestDurations } = re
 
 const MIN_DURATION_MS = 30 * 1000;
 const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+// Aktivitási nyereményjáték: a jelentkezéshez szükséges pont (1 üzenet = 1 pont, 3 perc voice = 1 pont).
+const MIN_ACTIVITY_POINTS = 10;
+const MAX_ACTIVITY_POINTS = 5000;
 const ENTRY_PREVIEW_COUNT = 15;
 const STATUS_LABELS = { pending: '⏳ indul', active: '🟢 aktív', completed: '🏁 lezárult' };
 
@@ -82,7 +85,8 @@ function addStartOptions(builder) {
     .addStringOption((option) => option.setName('idotartam').setNameLocalization('hu', 'időtartam').setDescription('Pl. 1n, 2n4ó, 30p, 1 hét – vagy válassz a listából.').setRequired(true).setMaxLength(40).setAutocomplete(true))
     .addIntegerOption((option) => option.setName('nyertesek').setDescription('A nyertesek száma (1–10, alapból 1).').setMinValue(1).setMaxValue(10))
     .addStringOption((option) => option.setName('leiras').setNameLocalization('hu', 'leírás').setDescription('Rövid leírás vagy feltételek.').setMaxLength(500))
-    .addAttachmentOption((option) => option.setName('kep').setNameLocalization('hu', 'kép').setDescription('Kép a nyereményről.'));
+    .addAttachmentOption((option) => option.setName('kep').setNameLocalization('hu', 'kép').setDescription('Kép a nyereményről.'))
+    .addIntegerOption((option) => option.setName('pontkuszob').setNameLocalization('hu', 'pontküszöb').setDescription('Aktivitási feltétel: ennyi pont kell a jelentkezéshez (1 üzenet = 1 pont, 3 perc voice = 1 pont).').setMinValue(MIN_ACTIVITY_POINTS).setMaxValue(MAX_ACTIVITY_POINTS));
 }
 
 // A /nyereményjáték parancs a szobát rögzítve adja át (fixedChannel); az /admin-ban a csatorna opció dönt.
@@ -95,6 +99,7 @@ async function start(interaction, res, { fixedChannel = null } = {}) {
   const winnersCount = interaction.options.getInteger('nyertesek') ?? 1;
   const description = interaction.options.getString('leiras')?.trim() || null;
   const attachment = interaction.options.getAttachment('kep');
+  const minPoints = interaction.options.getInteger('pontkuszob') ?? null;
   const channel = fixedChannel ?? interaction.options.getChannel('csatorna') ?? interaction.channel;
 
   if (!prize) actions.fail('A nyeremény neve nem lehet üres.');
@@ -119,6 +124,8 @@ async function start(interaction, res, { fixedChannel = null } = {}) {
     endTime: Date.now() + durationMs,
     createdBy: interaction.user.id,
   });
+  // Aktivitási feltételnél a kiindulópont (mindenki mostani voice-ideje) a poszt előtt mentődik.
+  const activity = minPoints ? await manager.activity.create(giveaway, { minPoints }) : null;
   const message = await manager.publish(giveaway, channel);
   const endsAt = Date.now() + durationMs;
 
@@ -129,6 +136,7 @@ async function start(interaction, res, { fixedChannel = null } = {}) {
       ui.line('Nyeremény', ui.plainText(prize, 120)),
       ui.line('Nyertesek', String(winnersCount)),
       ui.line('Időtartam', `${formatDuration(durationMs)} · véget ér ${ui.fullDate(endsAt)} (${ui.relative(endsAt)})`),
+      activity ? ui.line('Feltétel', manager.activity.shortRuleText(activity)) : null,
       ui.line('Poszt', `[ugrás a nyereményjátékhoz](${message.url})`),
       channel.type === ChannelType.GuildAnnouncement ? '-# Bejelentés-csatorna: a posztot ne tedd közzé (crosspost), mert a közzétett üzenet frissítése akadozik.' : null,
     ]],
@@ -180,7 +188,10 @@ async function reroll(interaction, res) {
   const others = entries.filter((entry) => !previous.has(String(entry.userId)));
   const pool = others.length ? others : entries;
   const count = Math.max(1, Number(giveaway.winners_count) || 1);
-  const winners = (manager?.selectWinners ? manager.selectWinners(pool, count) : pool.slice(0, count)).map((entry) => String(entry.userId));
+  // Aktivitási nyereményjátéknál a jegyek szerint és csak a még a szerveren lévők közül.
+  const winners = manager?.drawWinners
+    ? (await manager.drawWinners(giveaway, pool, count)).map(String)
+    : pool.slice(0, count).map((entry) => String(entry.userId));
 
   await updateGiveawayWinners(giveaway.id, { winnerIds: winners.length ? JSON.stringify(winners) : null });
   manager?.scheduleRefresh?.(giveaway.id, 0);
@@ -223,16 +234,24 @@ async function entriesList(interaction, res) {
   await res.loading('Jelentkezők betöltése…');
   const entries = await listEntries(giveaway.id);
   const guild = interaction.guild;
+  // Aktivitási nyereményjátéknál a pontok és jegyek is látszanak (lezárt játéknál a sorsoláskori, egyébként az élő állás).
+  const activityTools = interaction.client.giveawayManager?.activity ?? null;
+  const activity = activityTools ? await activityTools.resolve(giveaway.id) : null;
+  const standings = activity ? await activityTools.currentStandings(activity, entries.map((entry) => String(entry.userId))) : null;
+  const standingSuffix = (userId) => {
+    const standing = standings?.[String(userId)];
+    return standing ? ` · ${standing.points} pont, ${Math.max(1, standing.tickets)} jegy` : '';
+  };
   const preview = entries.slice(0, ENTRY_PREVIEW_COUNT).map((entry, index) => {
     const member = guild.members.cache.get(String(entry.userId));
     const name = member?.displayName ?? guild.client.users.cache.get(String(entry.userId))?.username ?? null;
-    return `${index + 1}. ${ui.userLink(String(entry.userId), name)}${member ? '' : ' · 🚪 kilépett'}`;
+    return `${index + 1}. ${ui.userLink(String(entry.userId), name)}${standingSuffix(entry.userId)}${member ? '' : ' · 🚪 kilépett'}`;
   });
 
   await res.show(ui.card({
     color: ui.COLORS.info,
     title: `🎟️ Jelentkezők: ${ui.plainText(giveaway.prize, 80)}`,
-    intro: `${STATUS_LABELS[giveaway.status] ?? giveaway.status} · **${ui.formatNumber(entries.length)}** jelentkező`,
+    intro: `${STATUS_LABELS[giveaway.status] ?? giveaway.status} · **${ui.formatNumber(entries.length)}** jelentkező${activity ? ` · feltétel: ${activityTools.shortRuleText(activity)}` : ''}`,
     sections: entries.length
       ? [[...preview, entries.length > ENTRY_PREVIEW_COUNT ? `-# +${ui.formatNumber(entries.length - ENTRY_PREVIEW_COUNT)} további – a teljes lista lent, TXT-ben.` : null]]
       : [['Még senki nem jelentkezett.']],
@@ -248,7 +267,9 @@ async function entriesList(interaction, res) {
       ...entries.map((entry, index) => {
         const member = guild.members.cache.get(String(entry.userId));
         const joined = Number(entry.joinedAt) ? new Date(Number(entry.joinedAt)).toISOString().replace(/\.\d{3}Z$/, 'Z') : '-';
-        return `${index + 1}. ${member?.user?.username ?? '-'} (${entry.userId}) – jelentkezett: ${joined}${member ? '' : ' – kilépett'}`;
+        const standing = standings?.[String(entry.userId)];
+        const points = standing ? ` – ${activityTools.describeStanding(standing)}` : '';
+        return `${index + 1}. ${member?.user?.username ?? '-'} (${entry.userId}) – jelentkezett: ${joined}${points}${member ? '' : ' – kilépett'}`;
       }),
     ].filter((entry) => entry !== null);
     await interaction.followUp({

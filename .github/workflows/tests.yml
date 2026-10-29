@@ -40,6 +40,9 @@ jobs:
       - name: PUG-próba (10 fős sorbaállás)
         run: node scripts/pug-test/pug.js
 
+      - name: Aktivitási nyereményjáték (pontküszöb, jegyek, sorsolás)
+        run: node scripts/giveaway-test/activity.js
+
       - name: Env config próba (kamu .env, a szerverhez nem nyúl)
         run: python3 scripts/env-config-test/run.py
 

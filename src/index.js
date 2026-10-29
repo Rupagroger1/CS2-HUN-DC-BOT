@@ -606,7 +606,12 @@ function releaseActiveCommandExecution(key, token) {
 // Leállításkor a memóriában gyűlt aktivitás-, parancsnapló- és rang-ping adatok mentése; egyik hibája sem
 // akaszthatja meg a másikat vagy az utána következő adatbázis-flusht.
 function flushPendingStats() {
-  return Promise.allSettled([activityStats.flush(), commandUsageLog.flush(), rolePingLedger.flush()]);
+  return Promise.allSettled([
+    activityStats.flush(),
+    commandUsageLog.flush(),
+    rolePingLedger.flush(),
+    giveawayManager.activity.flush(),
+  ]);
 }
 
 // Leállás előtt: a még ki nem írt naplóarchívum, üzenet-pillanatkép és védelmi állapot mentése.
@@ -1176,7 +1181,14 @@ if (RUNTIME_STATE_WRITE_FILE) {
   }
 }
 
-const giveawayManager = new GiveawayManager(client);
+const giveawayManager = new GiveawayManager(client, {
+  // Az aktivitási nyereményjáték ugyanazokkal a szabályokkal számolja az üzeneteket, mint az XP.
+  activityRules: {
+    minLength: TEXT_MIN_NORMALIZED_LENGTH,
+    cooldownMs: TEXT_COOLDOWN_MS,
+    duplicateWindowMs: TEXT_DUPLICATE_WINDOW_MS,
+  },
+});
 client.giveawayManager = giveawayManager;
 const ticketManager = new TicketManager(client, {
   guildId: process.env.GUILD_ID ?? null,
@@ -2011,6 +2023,13 @@ client.on(Events.MessageCreate, async (message) => {
   const redirected = await handleTeammateSearchMessage(message);
   if (redirected) {
     return;
+  }
+
+  // Aktivitási nyereményjáték: az érvényes üzenet pontot ér (a szabályok a services/activityGiveaway.js-ben).
+  try {
+    giveawayManager.activity.noteMessage(message);
+  } catch (error) {
+    console.warn(`Aktivitási nyereményjáték számlálási hiba: ${error.message}`);
   }
 
   handleTextMessage(message).catch((error) => {
