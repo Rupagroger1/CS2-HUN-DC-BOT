@@ -49,6 +49,9 @@ jobs:
       - name: Indítási próba (a bot betöltődik és végigfut egy eseménysoron)
         run: node scripts/boot-test/boot.js
 
+      - name: Szöveges XP a teljes boton (a válasz-üzenet is számít, a rendszerüzenet nem)
+        run: node scripts/boot-test/message-xp.js
+
       - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
         run: node scripts/website-test/weekly.js
 
