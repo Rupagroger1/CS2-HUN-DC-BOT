@@ -855,8 +855,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.bootConsole = [
       'Normál indulási sor, semmi gond',
       "Error writing user config file 'cfg/cs2_user_keys_0_slot0.vcfg'",
-      '"Kopy"<1><[U:1:190852890]><TERRORIST>" ChangeTeam() CTMDBG , team 2, req team 0 willSwitch 0, 273.31',
-      '"Masik"<2><[U:1:123456]><TERRORIST>" ChangeTeam() CTMDBG , team 2, req team 0 willSwitch 0, 274.08',
+      '"Kopy™<1><[U:1:190852890]><TERRORIST>" ChangeTeam() CTMDBG , team 2, req team 0 willSwitch 0, 273.31',
+      '"Más "idézőjeles" név<12><BOT><TERRORIST>" ChangeTeam() CTMDBG , team 2, req team 0 willSwitch 0, 274.08',
       `\u001b[31mKamu ERROR a próbához, GSLT: ${GSLT}\u001b[0m`,
       'Information: ez info, nem hiba',
     ];

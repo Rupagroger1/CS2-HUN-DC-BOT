@@ -234,7 +234,7 @@ PANEL_ONLY = [
 
 # Fajták szerint összevonáshoz: a játékos azonosítója („Név<1><[U:1:123]><CT>”), a számok és az elérési utak
 # pályanevei egységesítve, így ugyanaz az üzenet más játékossal vagy pályával egy fajta.
-PLAYER_ID = re.compile(r'"[^"<>]*<\d+><[^>]*><[A-Za-z]*>"')
+PLAYER_ID = re.compile(r'"[^<>]*?<\d+><[^<>]*><[A-Za-z]*>"')
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 MAP_PATH = re.compile(r"maps/[^/\s'\")]+")
 
