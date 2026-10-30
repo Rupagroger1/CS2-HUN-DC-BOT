@@ -871,7 +871,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /- 2× – a CS2 saját csapatváltási hibakereső sora \(nem hiba\).*\(először a rögzítés 3\. sorában\)/.test(errorPart)
       && /előtte: Normál indulási sor, semmi gond\n {4}\| Error writing user config file/.test(errorPart)
       && /\| Error writing user config file 'cfg\/cs2_user_keys_0_slot0\.vcfg'/.test(errorPart)
-      && /\| Kamu ERROR a próbához/.test(errorPart) && !/Normál indulási sor|Information: ez info/.test(errorPart), errorPart.slice(0, 1500));
+      && /\| Kamu ERROR a próbához/.test(errorPart) && !/\| Normál indulási sor|Information: ez info/.test(errorPart), errorPart.slice(0, 1500));
     check('újraindítás konzolja: a titok (GSLT) és a színkód nem látszik', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT)
       && !errorPart.includes('\u001b['), errorPart.slice(0, 1500));
     const upload = panel.uploads.find((u) => /^cs2hun-addons/.test(u.name));
