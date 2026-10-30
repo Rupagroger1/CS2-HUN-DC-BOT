@@ -335,7 +335,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       ] } } } }); return;
       case 'GET /startup': {
         const collection = panel.variables.HOST_WORKSHOP_COLLECTION ?? '';
-        const variable = (env, value) => ({ object: 'egg_variable', attributes: { env_variable: env, server_value: value, default_value: '' } });
+        const variable = (env, value, rules = 'required|string|max:20') => ({ object: 'egg_variable', attributes: { env_variable: env, server_value: value, default_value: '', is_editable: env !== 'MAX_PLAYERS', rules } });
         json(res, 200, { object: 'list', data: [
           variable('SRCDS_MAP', 'de_dust2'), variable('HOST_WORKSHOP_COLLECTION', collection), variable('STEAM_ACC', GSLT),
           variable('MAX_PLAYERS', '16'),
@@ -555,7 +555,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('status: semmi sincs fent', /Metamod: nincs · CounterStrikeSharp: nincs · gameinfo.gi sor: nincs beírva/.test(out), out);
     check('status: nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST')), JSON.stringify(panel.calls));
     check('status: lekérdezi a szervert (pálya, játékosok)', /A szerver válaszol \(127\.0\.0\.1:\d+\): pálya: de_dust2, játékosok: 3\/16 \(ebből bot: 2\)/.test(out), out);
-    check('status: az indítási sablon és a pályás változók látszanak', /\+host_workshop_collection \{\{HOST_WORKSHOP_COLLECTION\}\}/.test(out) && /SRCDS_MAP = de_dust2/.test(out) && /STEAM_ACC \(érték elrejtve\)/.test(out), out);
+    check('status: az indítási sablon és a pályás változók látszanak', /\+host_workshop_collection \{\{HOST_WORKSHOP_COLLECTION\}\}/.test(out) && /SRCDS_MAP = de_dust2 {2}\(átírható: igen; szabály: required\|string\|max:20\)/.test(out)
+      && /MAX_PLAYERS = 16 {2}\(átírható: nem;/.test(out) && /STEAM_ACC \(érték elrejtve\)/.test(out) && !/STEAM_ACC.*szabály/.test(out), out);
     check('status: a GSLT-token nem került a kimenetbe', !out.includes(GSLT), out);
     panel.server.close();
   }
@@ -867,9 +868,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const errorPart = out.slice(out.indexOf('a panel „Error” fülére került sorok ==='));
     check('újraindítás konzolja: a panel szabályával (az „error” betűsor) 4 sor, 3 féle; a CTMDBG-sorok egy fajta, magyarázattal',
       /A panel „Error” fülére került sorok: 4 \(3 féle\), az összes rögzített sorból: 6/.test(errorPart)
-      && /- 2× – a CS2 saját csapatváltási hibakereső sora \(nem hiba\)/.test(errorPart)
+      && /- 2× – a CS2 saját csapatváltási hibakereső sora \(nem hiba\).*\(először a rögzítés 3\. sorában\)/.test(errorPart)
+      && /előtte: Normál indulási sor, semmi gond\n {4}\| Error writing user config file/.test(errorPart)
       && /\| Error writing user config file 'cfg\/cs2_user_keys_0_slot0\.vcfg'/.test(errorPart)
-      && /\| Kamu ERROR a próbához/.test(errorPart) && !/Normál indulási sor|Information: ez info/.test(errorPart), errorPart.slice(0, 1500));
+      && /\| Kamu ERROR a próbához/.test(errorPart) && !/\| Normál indulási sor|Information: ez info/.test(errorPart), errorPart.slice(0, 1500));
     check('újraindítás konzolja: a titok (GSLT) és a színkód nem látszik', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT)
       && !errorPart.includes('\u001b['), errorPart.slice(0, 1500));
     const upload = panel.uploads.find((u) => /^cs2hun-addons/.test(u.name));

@@ -255,17 +255,23 @@ def explain(line):
 def errors_report(lines):
     """A panel „Error” fülére kerülő sorok fajtánként (a panel szabályával), darabszámmal és egy példával."""
     kinds = {}
-    for line in lines:
+    for index, line in enumerate(lines):
         if not panel_level_error(line):
             continue
-        kind = kinds.setdefault(error_kind(line), {"count": 0, "example": line, "label": explain(line)})
+        kind = kinds.setdefault(error_kind(line), {
+            "count": 0, "example": line, "label": explain(line), "position": index + 1,
+            # Az előtte lévő két sor (pl. leállításkor vagy induláskor jön-e), ha az nem maga is „Error” sor.
+            "before": [prev for prev in lines[max(0, index - 2):index] if not panel_level_error(prev)],
+        })
         kind["count"] += 1
     total = sum(kind["count"] for kind in kinds.values())
     print(f"A panel „Error” fülére került sorok: {total} ({len(kinds)} féle), az összes rögzített sorból: {len(lines)}")
     ordered = sorted(kinds.values(), key=lambda kind: -kind["count"])
     for kind in ordered[:60]:
         label = f" – {kind['label']}" if kind["label"] else ""
-        print(f"  - {kind['count']}×{label}")
+        print(f"  - {kind['count']}×{label} (először a rögzítés {kind['position']}. sorában)")
+        for prev in kind["before"]:
+            print(f"      előtte: {prev[:200]}")
         print(f"    | {kind['example'][:300]}")
     if len(ordered) > 60:
         print(f"  … és még {len(ordered) - 60} féle")

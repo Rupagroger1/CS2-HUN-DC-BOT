@@ -243,10 +243,11 @@ show_startup() {
   echo "Indítási parancs (sablon):"
   jq -r '.meta.raw_startup_command // "?"' <<<"$body" 2>/dev/null | sed 's/^/  | /' || true
   echo "Indítási változók (a pályákhoz tartozók értékkel):"
+  # A pályás változóknál az is, hogy a panelen átírható-e, és milyen értéket fogad el (a panel szabálya).
   jq -r '.data[]?.attributes
          | .env_variable as $n
          | if ($n | test("MAP|WORKSHOP|PLAYERS|TICK|MODE|TYPE"; "i")) and ($n | test("TOKEN|ACC|PASS|KEY|SECRET|RCON|GSLT"; "i") | not)
-           then "  - \($n) = \(.server_value // .default_value // "")"
+           then "  - \($n) = \(.server_value // .default_value // "")  (átírható: \(if .is_editable then "igen" else "nem" end); szabály: \(.rules // "?"))"
            else "  - \($n) (érték elrejtve)" end' <<<"$body" 2>/dev/null || true
 }
 
