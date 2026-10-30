@@ -111,7 +111,16 @@ WP_LANGUAGE="hu"
 ADMINS_CONFIG="${CSS_DIR}/configs/admins.json"
 ADMIN_OVERRIDES_CONFIG="${CSS_DIR}/configs/admin_overrides.json"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+# A konzol rögzítése (újraindításkor, lásd start_console_capture): ha a futás közben hibával áll le (pl. a pluginok nem
+# töltődtek be), a rögzített hibasorok akkor is kiíródnak – ilyenkor kellenek a leginkább.
+CAPTURE_PID=""
+on_exit() {
+  local code=$?
+  if [[ -n "$CAPTURE_PID" ]]; then CAPTURE_TAIL_SECONDS=1 stop_console_capture || true; fi
+  rm -rf "$WORK"
+  exit "$code"
+}
+trap on_exit EXIT
 
 summary() { echo "$*" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
 
@@ -1159,14 +1168,66 @@ show_config() {
 # motorzaj (a dedikált szervernek nincs grafikája és játékosfiókja), és mi figyelendő; utána a CounterStrikeSharp mai
 # naplójának hibái (a pluginoké is) csoportosítva, az okukkal. Csak olvas. Ütemezett futásnál (FAIL_ON_NEW=true) piros,
 # ha a naplóban az utolsó NEW_HOURS órában új hiba van – a tulajdonos ilyenkor e-mailt kap a GitHubtól.
-console_report() {
-  local secrets value out logs name content new_css=0 unknown=0
-  # Az indítási változók titkai (RCON-jelszó, GSLT): a konzol kiírja az indítási parancsot, ezek ne kerüljenek a naplóba.
-  secrets="$(api GET "${API}/startup" 2>/dev/null | jq -r '.data[]?.attributes
-    | select(.env_variable | test("TOKEN|ACC|PASS|KEY|SECRET|RCON|GSLT"; "i")) | (.server_value // "") | select(length >= 4)' 2>/dev/null || true)"
+# Az indítási változók titkai (RCON-jelszó, GSLT), soronként: a konzol kiírja az indítási parancsot, ezek ne kerüljenek a
+# naplóba (a GitHub is elrejti őket).
+console_secrets() {
+  api GET "${API}/startup" 2>/dev/null | jq -r '.data[]?.attributes
+    | select(.env_variable | test("TOKEN|ACC|PASS|KEY|SECRET|RCON|GSLT"; "i")) | (.server_value // "") | select(length >= 4)' 2>/dev/null || true
+}
+
+add_masks() {
+  local value
   while IFS= read -r value; do
     if [[ -n "$value" ]]; then echo "::add-mask::${value}"; fi
-  done <<<"$secrets"
+  done <<<"$1"
+}
+
+# --- A konzol rögzítése újraindításkor ------------------------------------------------------------------------------
+# A panel a konzolnak csak az utolsó ~150 sorát őrzi, az indulás hibái így később nem látszanak. Ezért újraindításkor az
+# elejétől rögzítjük (a panel websocketjén, ahogy a böngésző kapja), és a végén kiírjuk azokat a sorokat, amelyeket a panel
+# az „Error” fülre tesz (a panel szabályával: „error” betűsor a sorban), fajtánként, egy példával.
+CONSOLE_CAPTURE=""
+start_console_capture() {
+  local ready i
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  CONSOLE_CAPTURE="${WORK}/console-capture.txt"
+  ready="${WORK}/console-capture.ready"
+  rm -f "$ready" "$CONSOLE_CAPTURE"
+  CAPTURE_READY="$ready" CAPTURE_SECONDS="${CAPTURE_SECONDS:-900}" \
+    python3 -I "${SCRIPT_DIR}/panel_console.py" capture > "$CONSOLE_CAPTURE" 2> "${WORK}/console-capture.err" &
+  CAPTURE_PID=$!
+  for i in $(seq 1 40); do
+    [[ -f "$ready" ]] && return 0
+    kill -0 "$CAPTURE_PID" 2>/dev/null || break
+    sleep 0.5
+  done
+  kill "$CAPTURE_PID" 2>/dev/null || true
+  wait "$CAPTURE_PID" 2>/dev/null || true
+  CAPTURE_PID=""
+  echo "::warning::A konzol rögzítése nem indult el ($(head -c 300 "${WORK}/console-capture.err" 2>/dev/null | tr '\n' ' ')): az indulás hibasorainak listája kimarad."
+}
+
+stop_console_capture() {
+  local secrets out total
+  [[ -n "$CAPTURE_PID" ]] || return 0
+  # A pálya betöltése utáni sorok is kellenek (pl. a pluginok késői üzenetei).
+  sleep "${CAPTURE_TAIL_SECONDS:-20}"
+  kill "$CAPTURE_PID" 2>/dev/null || true
+  wait "$CAPTURE_PID" 2>/dev/null || true
+  CAPTURE_PID=""
+  secrets="$(console_secrets)"
+  add_masks "$secrets"
+  echo "=== Az újraindítás konzolja: a panel „Error” fülére került sorok ==="
+  out="$(REDACT="$secrets" python3 -I "${SCRIPT_DIR}/panel_console.py" errors < "$CONSOLE_CAPTURE" | mask_secrets || true)"
+  printf '%s\n' "$out"
+  total="$(sed -nE 's/^A panel „Error” fülére került sorok: ([0-9]+).*/\1/p' <<<"$out" | head -n 1)"
+  summary "- Konzol az újraindítás alatt: ${total:-?} sor a panel „Error” fülén"
+}
+
+console_report() {
+  local secrets out logs name content new_css=0 unknown=0
+  secrets="$(console_secrets)"
+  add_masks "$secrets"
 
   echo "=== Konzol (a panel „Console” oldala) ==="
   if out="$(REDACT="$secrets" python3 -I "${SCRIPT_DIR}/panel_console.py" report)"; then
@@ -1229,9 +1290,11 @@ restart_and_verify() {
     return 0
   fi
   # Leállított szervernél indítás, futónál újraindítás.
+  start_console_capture
   restart_server
   verify_plugins "$since"
   wait_query "${VERIFY_TIMEOUT_SECONDS}"
+  stop_console_capture
 }
 
 # --- Futtatás -------------------------------------------------------------------------------------------------------

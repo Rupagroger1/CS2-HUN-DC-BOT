@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """A Cybrancee (Pterodactyl) játékszerver konzoljának lekérése és a hibák szétválogatása a game-server-cybrancee.sh-hoz.
 
-Használat: panel_console.py [report | csslog]
+Használat: panel_console.py [report | csslog | capture | errors]
   (paraméter nélkül) a konzol sorai, ahogy a panel „View All” fülén látszanak (színkódok és titkok nélkül)
   report             összesítés: hány hiba-jellegű sor van, ebből melyik ismert és ártalmatlan, és melyik figyelendő
   csslog             a standard bemeneten kapott CounterStrikeSharp-napló hibái ([EROR], [FATL]) csoportosítva, az ok
                      (a kivétel) sorával; NEW_HOURS (alapból 3): ennyi órán belüli hibák külön is számolva
+  capture            a konzol élő rögzítése (előzmények nélkül) a standard kimenetre, soronként, amíg le nem állítják
+                     (SIGTERM) vagy le nem telik CAPTURE_SECONDS (alapból 900); a kapcsolódás után létrehozza a
+                     CAPTURE_READY fájlt (ha meg van adva), hogy a hívó csak utána indítsa újra a szervert
+  errors             a standard bemeneten kapott konzolsorok közül azok, amelyeket a panel az „Error” fülre tesz (a panel
+                     szabálya: a sorban bárhol, kis- és nagybetűtől függetlenül ott van az „error” betűsor), fajtánként
+                     összevonva, darabszámmal, egy példával és – ha ismert – a magyarázatával
 
 Környezeti változók: PANEL_URL, PANEL_API_KEY, SERVER_ID; REDACT (soronként egy elrejtendő érték, pl. az RCON-jelszó);
 CONSOLE_WAIT (legfeljebb ennyi másodpercig gyűjt, alapból 8). A panel a konzolnak csak az utolsó ~150 sorát őrzi.
@@ -19,6 +25,7 @@ import calendar
 import json
 import os
 import re
+import signal
 import socket
 import ssl
 import struct
@@ -211,6 +218,102 @@ def clean(lines, secrets):
     return result
 
 
+# A panel „Error” fülének szabálya (a panel saját kódja, assets/142.*.js: t.toLowerCase().includes("error")): minden sor,
+# amiben bárhol ott van az „error” betűsor – így a „TERRORIST” csapatnév is.
+def panel_level_error(line):
+    return "error" in line.lower()
+
+
+# A panel „Error” fülére kerülő, de nem hibát jelző sorok magyarázata (a KNOWN után nézzük).
+PANEL_ONLY = [
+    (re.compile(r"CTMDBG"),
+     "a CS2 saját csapatváltási hibakereső sora (nem hiba): a játékos csapatában ott a „TERRORIST” szó"),
+    (re.compile(r"TERRORIST"),
+     "nem hiba: a sorban a „TERRORIST” csapatnév szerepel"),
+]
+
+# Fajták szerint összevonáshoz: a játékos azonosítója („Név<1><[U:1:123]><CT>”), a számok és az elérési utak
+# pályanevei egységesítve, így ugyanaz az üzenet más játékossal vagy pályával egy fajta.
+PLAYER_ID = re.compile(r'"[^<>]*?<\d+><[^<>]*><[A-Za-z]*>"')
+NUMBER = re.compile(r"\d+(?:\.\d+)?")
+MAP_PATH = re.compile(r"maps/[^/\s'\")]+")
+
+
+def error_kind(line):
+    key = PLAYER_ID.sub("<játékos>", line)
+    key = MAP_PATH.sub("maps/<pálya>", key)
+    return NUMBER.sub("#", key).strip()
+
+
+def explain(line):
+    for pattern, label in KNOWN + PANEL_ONLY:
+        if pattern.search(line):
+            return label
+    return None
+
+
+def errors_report(lines):
+    """A panel „Error” fülére kerülő sorok fajtánként (a panel szabályával), darabszámmal és egy példával."""
+    kinds = {}
+    for line in lines:
+        if not panel_level_error(line):
+            continue
+        kind = kinds.setdefault(error_kind(line), {"count": 0, "example": line, "label": explain(line)})
+        kind["count"] += 1
+    total = sum(kind["count"] for kind in kinds.values())
+    print(f"A panel „Error” fülére került sorok: {total} ({len(kinds)} féle), az összes rögzített sorból: {len(lines)}")
+    ordered = sorted(kinds.values(), key=lambda kind: -kind["count"])
+    for kind in ordered[:60]:
+        label = f" – {kind['label']}" if kind["label"] else ""
+        print(f"  - {kind['count']}×{label}")
+        print(f"    | {kind['example'][:300]}")
+    if len(ordered) > 60:
+        print(f"  … és még {len(ordered) - 60} féle")
+    return total
+
+
+def capture_console(panel, key, server, seconds, ready):
+    """A konzol élő sorai a standard kimenetre (soronként, azonnal kiírva), előzmények nélkül."""
+    token, url = websocket_credentials(panel, key, server)
+    ws = WebSocket(url, panel, timeout=10)
+    deadline = time.monotonic() + seconds
+    authed = False
+    try:
+        ws.send({"event": "auth", "args": [token]})
+        while time.monotonic() < deadline:
+            ws.sock.settimeout(max(0.2, min(2.0, deadline - time.monotonic())))
+            try:
+                raw = ws.receive()
+            except socket.timeout:
+                continue
+            if raw is None:
+                break
+            event = json.loads(raw)
+            name, args = event.get("event"), event.get("args") or []
+            if name == "auth success":
+                if not authed and ready:
+                    with open(ready, "w", encoding="utf-8"):
+                        pass
+                authed = True
+            elif name == "token expiring":
+                # A websocket tokenje ~10 percig él: lejárat előtt új tokennel azonosítjuk magunkat újra.
+                token, _ = websocket_credentials(panel, key, server)
+                ws.send({"event": "auth", "args": [token]})
+            elif name in ("jwt error", "token expired"):
+                raise ConnectionError(f"a panel elutasította a websocket tokent ({name})")
+            elif name == "console output" and args and authed:
+                for line in str(args[0]).split("\n"):
+                    sys.stdout.write(line + "\n")
+                sys.stdout.flush()
+            elif name == "daemon message" and args and authed:
+                sys.stdout.write(f"[Pterodactyl Daemon]: {args[0]}\n")
+                sys.stdout.flush()
+        if not authed:
+            raise ConnectionError("a panel nem igazolta vissza a websocket tokent (auth success)")
+    finally:
+        ws.close()
+
+
 def report(lines):
     errorish = [line for line in lines if ERRORISH.search(line)]
     known = {}
@@ -327,12 +430,24 @@ def main():
         if new:
             print(f"::warning::A CounterStrikeSharp-naplóban {new} új hiba van (lásd fent).")
         return 0
+    secrets = [s for s in os.environ.get("REDACT", "").split("\n") if len(s) >= 4]
+    if len(sys.argv) > 1 and sys.argv[1] == "errors":
+        errors_report(clean(sys.stdin.read().split("\n"), secrets))
+        return 0
     panel = os.environ.get("PANEL_URL", "").rstrip("/")
     key = os.environ.get("PANEL_API_KEY", "")
     server = os.environ.get("SERVER_ID", "")
     if not (panel and key and server):
         fail("hiányzik: PANEL_URL, PANEL_API_KEY vagy SERVER_ID")
-    secrets = [s for s in os.environ.get("REDACT", "").split("\n") if len(s) >= 4]
+    if len(sys.argv) > 1 and sys.argv[1] == "capture":
+        # A SIGTERM (a hívó leállítja) rendes kilépés: a már kiírt sorok megmaradnak.
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        try:
+            capture_console(panel, key, server, float(os.environ.get("CAPTURE_SECONDS", "900")),
+                            os.environ.get("CAPTURE_READY", ""))
+        except (OSError, ValueError, KeyError, ConnectionError) as error:
+            fail(f"a konzol nem rögzíthető: {error}")
+        return 0
     wait = float(os.environ.get("CONSOLE_WAIT", "8"))
     try:
         lines = clean(fetch_console(panel, key, server, wait), secrets)

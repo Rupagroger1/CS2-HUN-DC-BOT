@@ -65,10 +65,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   kapja) szétválogatva, és a CounterStrikeSharp mai naplójának (`log-all…txt`) hibái.
   - A konzol hibái két csoportba kerülnek. Az ismert, ártalmatlan motorzajt darabszámmal írja ki: a dedikált szervernek
     nincs grafikája és játékosfiókja, ezért hiányzik a textúra, a lightmap és a `librenderdoc.so`, és nem írható a
-    `cs2_user_*.vcfg`. A többi hibasort figyelendőként szó szerint kiírja. A panel „Error” füle a „terrorist” szót is
-    hibának számolja (pl. a `server_cvar "cash_team_terrorist_…"` sorokat), ezért mutat ott sokszor 99+ hibát; a
-    `console` ezeket nem számolja. 2026-10-30 óta a játéknapló nem íródik a konzolba (`sv_logecho 0`, lásd
-    `install-addons`), így ott jóval kevesebb ilyen sor van.
+    `cs2_user_*.vcfg`. A többi hibasort figyelendőként szó szerint kiírja. A panel „Error” füle minden sort oda tesz,
+    amiben bárhol ott van az „error” betűsor, kis- és nagybetűtől függetlenül (a panel saját kódja:
+    `toLowerCase().includes("error")`), így a „TERRORIST” csapatnevet is; a `console` ezeket nem számolja.
+    2026-10-30 óta a játéknapló nem íródik a konzolba (`sv_logecho 0`, lásd `install-addons`), így ott jóval kevesebb
+    ilyen sor van.
+  - **Az újraindítás konzolja:** a panel a konzolnak csak az utolsó ~150 sorát őrzi, az indulás hibái később nem
+    látszanak. Ezért minden újraindításkor (`install-plugins`, `patch-gameinfo`, `install-arena`, `configure-arena`,
+    `install-addons`) a szkript az újraindítás előtt rácsatlakozik a konzolra, a szerver válaszáig (+20 mp) rögzíti, és
+    kiírja azokat a sorokat, amelyeket a panel az „Error” fülre tesz (a panel szabályával), fajtánként összevonva (a
+    játékos neve, a számok és a pálya neve nem számít), darabszámmal, egy példával és – ha ismert – a magyarázattal. Ha
+    a futás közben hibával áll le (pl. a pluginok nem töltődtek be), a lista akkor is kiíródik. A titkok rejtve.
   - A napló hibáit (`[EROR]`, `[FATL]`, a pluginokéit is) üzenet szerint csoportosítja, darabszámmal, az utolsó
     időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
