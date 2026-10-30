@@ -67,7 +67,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     nincs grafikája és játékosfiókja, ezért hiányzik a textúra, a lightmap és a `librenderdoc.so`, és nem írható a
     `cs2_user_*.vcfg`. A többi hibasort figyelendőként szó szerint kiírja. A panel „Error” füle a „terrorist” szót is
     hibának számolja (pl. a `server_cvar "cash_team_terrorist_…"` sorokat), ezért mutat ott sokszor 99+ hibát; a
-    `console` ezeket nem számolja.
+    `console` ezeket nem számolja. 2026-10-30 óta a játéknapló nem íródik a konzolba (`sv_logecho 0`, lásd
+    `install-addons`), így ott jóval kevesebb ilyen sor van.
   - A napló hibáit (`[EROR]`, `[FATL]`, a pluginokéit is) üzenet szerint csoportosítja, darabszámmal, az utolsó
     időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
@@ -89,7 +90,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     marad, és a futás nem írja ki;
   - **nincs altatás üresen** (a tulajdonos döntése, 2026-10-27): a `server.cfg`-be `sv_hibernate_when_empty 0` kerül
     (az esetleges régi sor helyett), mert a SimpleAdmin altatás közben nem működik rendesen. Ha a `server.cfg` nem
-    olvasható, nem ír semmit;
+    olvasható, nem ír semmit. Az `sv_logecho 0` sort is beírja (lásd `install-addons`);
   - csak a **puska, AWP, pisztoly és Scout** kör (a K4-Arenas `round-settings`-ében), a `!guns` menüben csak puska és
     pisztoly választható (az AWP- és a Scout-kör fegyvere fix); ha az alapkör kikapcsolt kör volt, a puska lesz az;
   - magyar szövegek: `game-server/lang/K4-Arenas/hu.json` (a repóban szerkeszthető), és a `[CS2-HUN]` előtag minden
@@ -170,7 +171,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       6 MB). Szövegek: `game-server/lang/WeaponPaints/hu.json` (gyárilag nincs magyar).
     - A CounterStrikeSharp `core.json`-jában `FollowCS2ServerGuidelines: false` (enélkül a plugin nem adhat skint).
     - A szerveren átírt egyéb beállításai (menütípus, kikapcsolt funkciók) megmaradnak;
-  - minden üzenet előtagja `[CS2-HUN]`.
+  - minden üzenet előtagja `[CS2-HUN]`;
+  - **a játéknapló nem íródik a panel konzoljába** (a tulajdonos döntése, 2026-10-30): a `server.cfg` végére
+    `sv_logecho 0` kerül (az esetleges régi sor helyett; a fájl többi sora változatlan, és ha nem olvasható, nem ír semmit).
+    A panel „Error” füle minden sort hibának számolt, amiben „error” betűsor van, így a „TERRORIST” szót is: minden ölés,
+    kör és pontszám „hiba” lett (99+). A napló a bothoz (`logaddress_add_http`, ELO) és a naplófájlba ugyanúgy megy, csak
+    a konzolban nem látszanak az ölések, a chat és a be- és kilépések. A CS2 saját csapatváltási sorai
+    (`ChangeTeam() CTMDBG …`, `OnPreResetRound => CTMDBG …`) nem a naplóból jönnek, ezek megmaradnak, így az „Error”
+    számláló lassabban, de nő tovább. A valódi hibákat a `console` válogatja ki.
   A repó nyelvi fájljaiban (`game-server/lang/*/hu.json`) kapcsos zárójelben csak színkód (`{green}`, `{lime}` …) vagy
   kitöltendő hely (`{0}`, `{1:N2}`) állhat; a szkript (`install-arena`, `configure-arena`, `install-addons`) ezt minden
   feltöltés előtt ellenőrzi, és hibánál a kulcs nevével piros.
@@ -232,6 +240,7 @@ rcon_password ""          // RCON nem kell a bothoz: üresen hagyva ki van kapcs
 mp_autoteambalance 0
 mp_limitteams 0
 sv_hibernate_when_empty 0 // üresen is ébren marad (a SimpleAdmin kéri; a configure-arena állítja be)
+sv_logecho 0              // a játéknapló nem íródik a konzolba (az install-addons állítja be; a bot ugyanúgy megkapja)
 ```
 
 A bothoz **nem kell** RCON-jelszó és plugin sem: a bot ugyanazt a nyilvános lekérdezést használja, amit a Steam

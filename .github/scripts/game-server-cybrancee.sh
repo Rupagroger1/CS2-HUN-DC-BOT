@@ -22,8 +22,8 @@
 #   install-addons   - a kiegészítő pluginok rögzített kiadásai: pályaszavazás (RockTheVote, a pályalista a Workshop-
 #                      gyűjteményből), üdvözlő és hirdető üzenetek (Advertisement), admin (CS2-SimpleAdmin a
 #                      MenuManager/PlayerSettings/AnyBaseLib függőségekkel, MySQL-lel). Magyar szövegek és üzenetek
-#                      (game-server/), [CS2-HUN] előtag, a tulajdonos admin (game-server/configs/admins.json).
-#                      Újraindítással és ellenőrzéssel. Ismételt futtatásra frissíti a pályalistát és a beállításokat.
+#                      (game-server/), [CS2-HUN] előtag, a tulajdonos admin (game-server/configs/admins.json), a
+#                      játéknapló nem íródik a konzolba (server.cfg: sv_logecho 0). Újraindítással és ellenőrzéssel. Ismételt futtatásra frissíti a pályalistát és a beállításokat.
 #   show-config      - csak lekérdezés: a beállítófájlok (server.cfg, a CounterStrikeSharp core.json, a K4-Arenas
 #                      beállításai), a pluginok és beállítómappák listája, a letöltött Workshop-pályák, a .NET-futtató
 #                      verziója és a lemezhasználat. A jelszavakat, tokeneket elrejti.
@@ -538,6 +538,7 @@ install_arena() {
   apply_arena_gameconfig
   remove_cfg_bot_quota
   set_cfg_no_hibernate
+  set_cfg_no_log_echo
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
     return 0
@@ -680,22 +681,35 @@ remove_cfg_bot_quota() {
   write_text "$SERVER_CFG" "${WORK}/server.cfg"
 }
 
-# Üres szervernél nincs altatás (a tulajdonos döntése, 2026-10-27): a SimpleAdmin altatás közben nem működik rendesen
-# („Detected setting sv_hibernate_when_empty true”). A server.cfg többi sora (a napló-kulcs is) változatlan marad.
-HIBERNATE_CFG_LINE='sv_hibernate_when_empty 0'
-set_cfg_no_hibernate() {
-  local content
+# set_cfg_value <cvar> <érték> <ok> – a server.cfg-ben pontosan egy „<cvar> <érték>” sor legyen (az esetleges régi sor(ok)
+# helyett, a fájl végén). A fájl többi sorához (a napló-továbbítás kulcsához is) nem nyúl, és a tartalmát nem írja ki. Ha a
+# fájl nem olvasható, inkább nem ír (különben egy üres server.cfg kerülne fel).
+set_cfg_value() {
+  local name="$1" value="$2" why="$3" content any
+  any="^[[:space:]]*${name}([[:space:]]|$)"
   content="$(read_file "$SERVER_CFG")"
-  # Ha a fájl nem olvasható, inkább nem írunk (különben egy üres server.cfg kerülne fel).
-  [[ -n "$content" ]] || { echo "::warning::A server.cfg nem olvasható: a sv_hibernate_when_empty nem változott."; return 0; }
-  if grep -qE '^[[:space:]]*sv_hibernate_when_empty[[:space:]]+"?0"?[[:space:]]*$' <<<"$content" \
-    && [[ "$(grep -cE '^[[:space:]]*sv_hibernate_when_empty([[:space:]]|$)' <<<"$content")" == "1" ]]; then
+  [[ -n "$content" ]] || { echo "::warning::A server.cfg nem olvasható: a ${name} nem változott."; return 0; }
+  if grep -qE "^[[:space:]]*${name}[[:space:]]+\"?${value}\"?[[:space:]]*$" <<<"$content" \
+    && [[ "$(grep -cE "$any" <<<"$content")" == "1" ]]; then
     return 0
   fi
-  echo "server.cfg: ${HIBERNATE_CFG_LINE} – a szerver üresen is ébren marad (a SimpleAdmin így működik rendesen)."
+  echo "server.cfg: ${name} ${value} – ${why}"
   [[ "$DRY_RUN" == "true" ]] && return 0
-  { grep -vE '^[[:space:]]*sv_hibernate_when_empty([[:space:]]|$)' <<<"$content" || true; echo "$HIBERNATE_CFG_LINE"; } > "${WORK}/server.cfg"
+  { grep -vE "$any" <<<"$content" || true; echo "${name} ${value}"; } > "${WORK}/server.cfg"
   write_text "$SERVER_CFG" "${WORK}/server.cfg"
+}
+
+# Üres szervernél nincs altatás (a tulajdonos döntése, 2026-10-27): a SimpleAdmin altatás közben nem működik rendesen
+# („Detected setting sv_hibernate_when_empty true”).
+set_cfg_no_hibernate() {
+  set_cfg_value sv_hibernate_when_empty 0 "a szerver üresen is ébren marad (a SimpleAdmin így működik rendesen)."
+}
+
+# A játéknapló nem íródik a panel konzoljába (a tulajdonos döntése, 2026-10-30): a panel „Error” füle minden sort hibának
+# számol, amiben „error” betűsor van, így a „TERRORIST” szót is – minden ölés, kör és pontszám 99+ „hibát” adott. A napló
+# a bothoz (logaddress_add_http, ELO) és a naplófájlba ugyanúgy megy, csak a konzolban nem látszik.
+set_cfg_no_log_echo() {
+  set_cfg_value sv_logecho 0 "a játéknapló nem íródik a konzolba (a panel „Error” füle a „TERRORIST” szót hibának számolta); a bot ugyanúgy megkapja."
 }
 
 configure_arena() {
@@ -709,6 +723,7 @@ configure_arena() {
   apply_arena_gameconfig
   remove_cfg_bot_quota
   set_cfg_no_hibernate
+  set_cfg_no_log_echo
   patch_k4_config
   local mark
   mark="$(css_log_mark)"
@@ -1029,6 +1044,7 @@ install_addons() {
   write_weaponpaints_config
   install_archive "$zip"
   write_addon_configs
+  set_cfg_no_log_echo
   if cs2hun_built; then write_cs2hun_config; fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: újraindítás és ellenőrzés kimarad."
