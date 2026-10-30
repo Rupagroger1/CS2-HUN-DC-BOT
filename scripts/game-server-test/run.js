@@ -769,7 +769,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const { code, out } = await runScript(panel, { action: 'configure-arena' });
     const cfg = panel.files.get('/game/csgo/cfg/server.cfg').content;
     check('aréna-beállítás: a server.cfg bot-sorai kikerültek, a többi sor (a napló-kulcs is) változatlan, és nem látszik',
-      cfg === `${keep.join('\n')}\nsv_hibernate_when_empty 0\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
+      cfg === `${keep.join('\n')}\nsv_hibernate_when_empty 0\nsv_logecho 0\n` && /2 bot-sor/.test(out) && !out.includes(LOG_KEY), JSON.stringify(cfg));
     check('aréna-beállítás: üresen sincs altatás (a régi sv_hibernate_when_empty 1 helyett 0)', /sv_hibernate_when_empty 0 – a szerver üresen is ébren marad/.test(out)
       && (cfg.match(/sv_hibernate_when_empty/g) ?? []).length === 1, JSON.stringify(cfg));
     const after = parseCssJson(panel.files.get(K4_CONFIG).content);
@@ -945,6 +945,25 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
     check('saját plugin: a kulcs nem látszik a kimenetben', !withPlugin.out.replace(`::add-mask::${PLUGIN_KEY}`, '').includes(PLUGIN_KEY)
       && /cs2-api\/••••/.test(withPlugin.out), withPlugin.out.slice(-1200));
+    // A játéknapló nem íródik a panel konzoljába (a tulajdonos döntése, 2026-10-30): a panel „Error” füle a „TERRORIST”
+    // szót is hibának számolja. A server.cfg többi sora (a napló-továbbítás is) marad, a bot ugyanúgy megkapja a naplót.
+    const SERVER_CFG = '/game/csgo/cfg/server.cfg';
+    const cfgAfter = panel.files.get(SERVER_CFG).content;
+    check('kiegészítők: sv_logecho 0 a server.cfg végére, a többi sor (a napló-továbbítás is) változatlan',
+      cfgAfter === `hostname "CS2 HUN"\nlog on\n// logaddress_add_http "http://9.9.9.9:1/cs2-log/regi-kikommentelt-kulcs-000"\nlogaddress_add_http "http://1.2.3.4:5015/cs2-log/${PLUGIN_KEY}"\nsv_logecho 0\n`
+      && /server\.cfg: sv_logecho 0 – a játéknapló nem íródik a konzolba/.test(withPlugin.out), JSON.stringify(cfgAfter));
+    panel.addFile(SERVER_CFG, `hostname "CS2 HUN"\n  sv_logecho 1 // régi\nlog on\nsv_logecho "1"\nsv_logechoxyz 5\n`);
+    const echoOld = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+    const cfgEcho = panel.files.get(SERVER_CFG);
+    check('kiegészítők: a régi sv_logecho sorok helyett egy „sv_logecho 0” (a hasonló nevű más sor marad)', echoOld.code === 0
+      && cfgEcho.content === 'hostname "CS2 HUN"\nlog on\nsv_logechoxyz 5\nsv_logecho 0\n', JSON.stringify(cfgEcho.content));
+    const echoAgain = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+    check('kiegészítők: ha már „sv_logecho 0”, a server.cfg-hez nem nyúl', echoAgain.code === 0 && panel.files.get(SERVER_CFG) === cfgEcho
+      && !/server\.cfg: sv_logecho/.test(echoAgain.out), echoAgain.out.slice(-600));
+    panel.addFile(SERVER_CFG, '');
+    const echoEmpty = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+    check('kiegészítők: üres/olvashatatlan server.cfg-nél figyelmeztet, és nem ír', echoEmpty.code === 0 && panel.files.get(SERVER_CFG).content === ''
+      && /A server\.cfg nem olvasható: a sv_logecho nem változott/.test(echoEmpty.out), echoEmpty.out.slice(-600));
     panel.addFile('/game/csgo/cfg/server.cfg', 'hostname "CS2 HUN"\n');
     const noLog = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
     check('saját plugin: napló-továbbítás nélkül figyelmeztet, és ELO nélkül megy', noLog.code === 0 && /nincs napló-továbbítás/.test(noLog.out)
