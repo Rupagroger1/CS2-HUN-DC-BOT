@@ -48,8 +48,10 @@ ERRORISH = re.compile(r"(?<![a-z])error|fail|exception|fatal|\[EROR\]|\[FATL\]|c
 KNOWN = [
     (re.compile(r"texturebase\.cpp.*Falling back to error texture", re.I),
      "textúra/lightmap nem tölthető be – a szerver nem rajzol, ártalmatlan"),
-    (re.compile(r"librenderdoc\.so|^with error:\s*$", re.I),
+    (re.compile(r"librenderdoc\.so", re.I),
      "librenderdoc.so hiányzik – grafikus hibakereső, szerveren nem kell"),
+    (re.compile(r"^with error:\s*$", re.I),
+     "egy könyvtár betöltése nem sikerült (melyik: az előtte lévő sor; az ok: az utána lévő)"),
     (re.compile(r"Error writing user config file 'cfg/cs2_user_", re.I),
      "játékos-beállítófájl (cs2_user_*.vcfg) nem írható – a szervernek nincs felhasználója"),
     (re.compile(r'Failed loading resource "[^"]*\.vvis_c" \(ERROR_FILEOPEN', re.I),
@@ -262,6 +264,8 @@ def errors_report(lines):
             "count": 0, "example": line, "label": explain(line), "position": index + 1,
             # Az előtte lévő két sor (pl. leállításkor vagy induláskor jön-e), ha az nem maga is „Error” sor.
             "before": [prev for prev in lines[max(0, index - 2):index] if not panel_level_error(prev)],
+            # És az utána lévő két sor (pl. a „with error:” után maga a hibaüzenet, vagy hogy végül sikerült-e).
+            "after": [nxt for nxt in lines[index + 1:index + 3] if not panel_level_error(nxt)],
         })
         kind["count"] += 1
     total = sum(kind["count"] for kind in kinds.values())
@@ -273,6 +277,8 @@ def errors_report(lines):
         for prev in kind["before"]:
             print(f"      előtte: {prev[:200]}")
         print(f"    | {kind['example'][:300]}")
+        for nxt in kind["after"]:
+            print(f"      utána: {nxt[:200]}")
     if len(ordered) > 60:
         print(f"  … és még {len(ordered) - 60} féle")
     return total

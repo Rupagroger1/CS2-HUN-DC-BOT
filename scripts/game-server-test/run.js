@@ -629,7 +629,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const { code, out } = await runScript(panel, { action: 'console' });
     check('konzol: lefut, csak olvas', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')) && panel.consoleAuths.join() === 'kamu-jwt', out);
     check('konzol: az ismert motorzaj csoportosítva, a „terrorist” szó nem hiba',
-      /hiba-jellegű: 10 – ismert, ártalmatlan: 9, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /2× librenderdoc\.so/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
+      /hiba-jellegű: 10 – ismert, ártalmatlan: 9, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /1× librenderdoc\.so/.test(out) && /1× egy könyvtár betöltése nem sikerült/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
@@ -869,6 +869,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('újraindítás konzolja: a panel szabályával (az „error” betűsor) 4 sor, 3 féle; a CTMDBG-sorok egy fajta, magyarázattal',
       /A panel „Error” fülére került sorok: 4 \(3 féle\), az összes rögzített sorból: 6/.test(errorPart)
       && /- 2× – a CS2 saját csapatváltási hibakereső sora \(nem hiba\).*\(először a rögzítés 3\. sorában\)/.test(errorPart)
+      && /\| Kamu ERROR a próbához[^\n]*\n {6}utána: Information: ez info, nem hiba/.test(errorPart)
       && /előtte: Normál indulási sor, semmi gond\n {4}\| Error writing user config file/.test(errorPart)
       && /\| Error writing user config file 'cfg\/cs2_user_keys_0_slot0\.vcfg'/.test(errorPart)
       && /\| Kamu ERROR a próbához/.test(errorPart) && !/\| Normál indulási sor|Information: ez info/.test(errorPart), errorPart.slice(0, 1500));
