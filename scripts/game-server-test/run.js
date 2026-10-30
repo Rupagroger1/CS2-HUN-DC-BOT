@@ -155,6 +155,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     map: 'de_dust2', a2sPort: 0, a2sQueries: 0,
     // A panel konzolja (websocketen „send logs” kérésre ezeket küldi), és hogy ki kérte le.
     consoleLines: [], consoleAuths: [],
+    // Újraindításkor élőben jövő konzolsorok (a websocketen bejelentkezett klienseknek), és a bejelentkezett kliensek.
+    bootConsole: [], consoleClients: new Set(),
   };
   const addDir = (dir) => {
     let current = '';
@@ -192,6 +194,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
   const LOG = '/game/csgo/addons/counterstrikesharp/logs/log-all20261027.txt';
   const appendLog = (text) => addFile(LOG, `${files.get(LOG)?.content ?? ''}${text}`, Date.now());
   const boot = () => {
+    for (const send of panel.consoleClients) for (const line of panel.bootConsole) send({ event: 'console output', args: [line] });
     const gameinfo = files.get('/game/csgo/gameinfo.gi')?.content ?? '';
     if (!dirs.has('/game/csgo/addons/counterstrikesharp') || !gameinfo.includes('csgo/addons/metamod')) return;
     appendLog('CounterStrikeSharp betöltve\n');
@@ -464,14 +467,17 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
   // A konzol websocketje (Pterodactyl Wings): a böngésző címe (Origin) és a token kell, utána „send logs” -> előzmények.
   panel.server.on('upgrade', (req, sock) => {
     sock.on('error', () => {});
+    sock.on('close', () => { for (const client of panel.consoleClients) if (client.sock === sock) panel.consoleClients.delete(client); });
     if (req.headers.origin !== `http://127.0.0.1:${panel.port}`) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     const accept = crypto.createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     const send = (event) => {
+      if (sock.destroyed) return;
       const payload = Buffer.from(JSON.stringify(event));
       const head = payload.length < 126 ? Buffer.from([0x81, payload.length]) : Buffer.from([0x81, 126, payload.length >> 8, payload.length & 255]);
       sock.write(Buffer.concat([head, payload]));
     };
+    send.sock = sock;
     let buffer = Buffer.alloc(0);
     sock.on('data', (data) => {
       buffer = Buffer.concat([buffer, data]);
@@ -484,10 +490,11 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
         const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length).map((b, i) => b ^ mask[i % 4]));
         const opcode = buffer[0] & 0x0f;
         buffer = buffer.subarray(offset + 4 + length);
-        if (opcode === 8) { sock.end(); return; }
+        if (opcode === 8) { panel.consoleClients.delete(send); sock.end(); return; }
         const message = JSON.parse(payload.toString('utf8'));
         if (message.event === 'auth') {
           panel.consoleAuths.push(message.args[0]);
+          if (message.args[0] === 'kamu-jwt') panel.consoleClients.add(send);
           send(message.args[0] === 'kamu-jwt' ? { event: 'auth success' } : { event: 'jwt error', args: ['rossz token'] });
           send({ event: 'status', args: [panel.state] });
         } else if (message.event === 'send logs') {
@@ -529,6 +536,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       VERIFY_TIMEOUT_SECONDS: '6',
       LEAVE_TIMEOUT_SECONDS: '5',
       QUERY_TIMEOUT_SECONDS: '8',
+      CAPTURE_TAIL_SECONDS: '1',
       ...extraEnv,
     };
     const child = spawn('bash', [SCRIPT], { env });
@@ -698,6 +706,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A CounterStrikeSharp hiányzik: az ellenőrzésnek pirosnak kell lennie (nem jön friss napló).
     const { code, out } = await runScript(panel, { action: 'patch-gameinfo' });
     check('ha nem töltődik be: a futás piros, érthető üzenettel', code !== 0 && /nem jelent meg friss CounterStrikeSharp-napló/.test(out), out.slice(-600));
+    check('ha nem töltődik be: az újraindítás konzolja akkor is kiíródik (ilyenkor kell a leginkább)',
+      /A panel „Error” fülére került sorok: 0 \(0 féle\)/.test(out), out.slice(-600));
     panel.server.close();
   }
 
@@ -841,9 +851,27 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /redline:3139172262/.test(dry.out), dry.out.slice(-800));
 
     panel.power.length = 0;
+    // Az újraindítás konzolja (élőben, a websocketen): a panel „Error” fülére kerülő sorok fajtánként, egy példával.
+    panel.bootConsole = [
+      'Normál indulási sor, semmi gond',
+      "Error writing user config file 'cfg/cs2_user_keys_0_slot0.vcfg'",
+      '"Kopy"<1><[U:1:190852890]><TERRORIST>" ChangeTeam() CTMDBG , team 2, req team 0 willSwitch 0, 273.31',
+      '"Masik"<2><[U:1:123456]><TERRORIST>" ChangeTeam() CTMDBG , team 2, req team 0 willSwitch 0, 274.08',
+      `\u001b[31mKamu ERROR a próbához, GSLT: ${GSLT}\u001b[0m`,
+      'Information: ez info, nem hiba',
+    ];
     const { code, out } = await runScript(panel, { action: 'install-addons' });
+    panel.bootConsole = [];
     check('kiegészítők: lefut, egy újraindítással, és betöltődtek', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart'])
       && /A pályaszavazás, a hirdetések, az admin és a skinek betöltődtek/.test(out), out.slice(-1200));
+    const errorPart = out.slice(out.indexOf('a panel „Error” fülére került sorok ==='));
+    check('újraindítás konzolja: a panel szabályával (az „error” betűsor) 4 sor, 3 féle; a CTMDBG-sorok egy fajta, magyarázattal',
+      /A panel „Error” fülére került sorok: 4 \(3 féle\), az összes rögzített sorból: 6/.test(errorPart)
+      && /- 2× – a CS2 saját csapatváltási hibakereső sora \(nem hiba\)/.test(errorPart)
+      && /\| Error writing user config file 'cfg\/cs2_user_keys_0_slot0\.vcfg'/.test(errorPart)
+      && /\| Kamu ERROR a próbához/.test(errorPart) && !/Normál indulási sor|Information: ez info/.test(errorPart), errorPart.slice(0, 1500));
+    check('újraindítás konzolja: a titok (GSLT) és a színkód nem látszik', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT)
+      && !errorPart.includes('\u001b['), errorPart.slice(0, 1500));
     const upload = panel.uploads.find((u) => /^cs2hun-addons/.test(u.name));
     const raw = upload?.raw ?? '';
     check('kiegészítők: mind a hat plugin a CounterStrikeSharp mappaszerkezetében',
