@@ -320,6 +320,98 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('állapot: a top 3 is látszik', /Toplista \(ELO\)/.test(state.replyMessage?.text() ?? '') && /🥇/.test(state.replyMessage?.text() ?? ''), state.replyMessage?.text());
   });
 
+  await section('E7b játékszerver-adminok a Discord-rangból (/stat Steam-összekötéssel)', async () => {
+    const { ArenaAdmins } = require(src('services/arenaAdmins.js'));
+    const { buildLogMessage } = require(src('services/logCards.js'));
+    const ROLE = { foadmin: '1209939456249962536', admin: '1112155595475271791', probaidos: '1209941587090473000' };
+    const member = (user) => discord.guild.members.cache.get(user.id);
+    const setRole = (user, roleId) => {
+      member(user).roles.cache.clear();
+      if (roleId) member(user).roles.cache.set(roleId, { id: roleId });
+    };
+    const owner = await env.user('Tulaj');
+    const botUser = discord.addUser('Botka', { bot: true });
+    const STEAM = { owner: '76561197960260001', bot: '76561197960260002' };
+    for (const [user, steam] of [[owner, STEAM.owner], [botUser, STEAM.bot]]) {
+      // eslint-disable-next-line no-await-in-loop
+      await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', user.id, steam, Date.now(), Date.now());
+    }
+    discord.guild.ownerId = owner.id;
+    // Discord-adminisztrátor jog rang nélkül: nem kap játékbeli admint (a teljes jog csak a szerver tulajdonosáé).
+    const discordAdmin = await env.user('DcAdmin');
+    await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', discordAdmin.id, '76561197960260003', Date.now(), Date.now());
+    member(discordAdmin).permissions = { has: () => true };
+    member(botUser).permissions = { has: () => true };
+    setRole(cili, ROLE.foadmin);
+    setRole(bela, ROLE.probaidos);
+    setRole(fresh, null);
+    const logs = [];
+    discord.client.logManager = { log: async (category, action, payload) => { logs.push({ category, action, ...payload }); } };
+    let directoryReady = true;
+    const admins = new ArenaAdmins(discord.client, { guildId, ensureDirectory: async () => directoryReady });
+    const byId = (list) => Object.fromEntries(list.map((entry) => [entry.steamid, entry.rank]));
+
+    const first = byId(await settle(admins.getAdmins()));
+    check('FőAdmin, Próbaidős Admin és a Discord-szerver tulajdonosa a listán, a ranggal', first[ID.cili] === 'foadmin'
+      && first[ID.bela] === 'probaidos' && first[STEAM.owner] === 'tulajdonos', JSON.stringify(first));
+    check('rang nélküli tag, rang nélküli Discord-adminisztrátor és bot nincs a listán', !first['76561197960265999'] && !first[STEAM.bot]
+      && !first['76561197960260003']
+      && Object.keys(first).length === 3, JSON.stringify(first));
+    check('admin-napló: mindhárom felvétel, a Steam-fiókkal', logs.length === 3 && logs.every((log) => log.category === 'admin'
+      && log.action === 'arena_admin' && log.metadata.change === 'add') && logs.some((log) => log.targetId === cili.id
+      && log.metadata.rank === 'FőAdmin' && log.metadata.steamId === ID.cili), JSON.stringify(logs));
+    const card = JSON.stringify(buildLogMessage({ ...logs.find((log) => log.targetId === cili.id), timestamp: new Date().toISOString() }));
+    check('a napló kártyája: cím, rang, Steam-profil link, figyelmeztetés az önbevallásra', /Játékszerver-admin: felvéve/.test(card)
+      && /FőAdmin/.test(card) && card.includes(`https://steamcommunity.com/profiles/${ID.cili}`) && /önbevallás/.test(card), card.slice(0, 600));
+
+    setRole(cili, ROLE.admin);
+    setRole(bela, null);
+    const cached = byId(await settle(admins.getAdmins()));
+    check('30 mp-en belül a gyorsítótárból (nem nézi újra a Discordot)', cached[ID.bela] === 'probaidos', JSON.stringify(cached));
+    await env.advance(31_000);
+    const second = byId(await settle(admins.getAdmins()));
+    check('rangváltás és rang levétele: Cili Admin, Béla lekerül', second[ID.cili] === 'admin' && !second[ID.bela], JSON.stringify(second));
+    const changes = logs.slice(3);
+    check('admin-napló: Cili FőAdmin → Admin, Béla levéve', changes.length === 2
+      && changes.some((log) => log.targetId === cili.id && log.metadata.change === 'update' && log.metadata.previousRank === 'FőAdmin' && log.metadata.rank === 'Admin')
+      && changes.some((log) => log.targetId === bela.id && log.metadata.change === 'remove'), JSON.stringify(changes));
+
+    const restarted = new ArenaAdmins(discord.client, { guildId, ensureDirectory: async () => true });
+    await settle(restarted.getAdmins());
+    check('a bot újraindítása után nincs újra „felvéve” bejegyzés (az állapot az adatbázisban)', logs.length === 5, JSON.stringify(logs.slice(5)));
+
+    directoryReady = false;
+    await env.advance(31_000);
+    const kept = byId(await settle(admins.getAdmins()));
+    check('nem teljes Discord-taglistánál a legutóbbi lista marad (senki nem veszíti el a jogát)', kept[ID.cili] === 'admin' && kept[STEAM.owner] === 'tulajdonos', JSON.stringify(kept));
+    const cold = new ArenaAdmins(discord.client, { guildId, ensureDirectory: async () => false });
+    let coldError = null;
+    try { await settle(cold.getAdmins()); } catch (error) { coldError = error; }
+    check('ha még nincs lista és a taglista sem teljes: hiba (a plugin ilyenkor nem változtat)', Boolean(coldError), String(coldError));
+
+    const token = 'a'.repeat(20) + 'B_c-123456';
+    const port = await freePort();
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: restarted });
+    await settle(receiver.start());
+    const res = await request(port, `/cs2-api/${token}/admins`, '', { method: 'GET' });
+    let body = {};
+    try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
+    check('végpont: 200, SteamID és rang, név és Discord-azonosító nélkül', res.status === 200 && byId(body.admins ?? [])[ID.cili] === 'admin'
+      && !/discord|name|1\d{17}/i.test(res.body), res.body);
+    receiver.stop();
+    const port2 = await freePort();
+    const failing = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: cold });
+    await settle(failing.start());
+    check('végpont hibánál: 503 (a plugin nem vesz el jogot)', (await request(port2, `/cs2-api/${token}/admins`, '', { method: 'GET' })).status === 503);
+    failing.stop();
+    const port3 = await freePort();
+    const noAdmins = new ArenaLogReceiver({ token, port: port3, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings });
+    await settle(noAdmins.start());
+    check('adminforrás nélkül: 404', (await request(port3, `/cs2-api/${token}/admins`, '', { method: 'GET' })).status === 404);
+    noAdmins.stop();
+    delete discord.client.logManager;
+  });
+
   await section('E8 a weboldalnak: top 10 nevekkel, a rejtett tag név nélkül', async () => {
     // A link a névben: ő is kerüljön fel (10 párbaj Anna ellen, két napra osztva).
     for (let day = 0; day < 2; day += 1) {

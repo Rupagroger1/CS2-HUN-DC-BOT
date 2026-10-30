@@ -1,0 +1,20 @@
+{Green}[ CS2-HUN · ADMIN SÚGÓ ]{Default} A jogod a Discord-rangodból jön (a /stat-tal összekötött Steam-fiókodra).
+{Lime}Mindenkinek (Próbaidős Admintól):{Default}
+- !admin – admin menü (minden művelet kattintva is)
+- !players – a fent lévők listája · !who <név> – adatai és büntetései
+- !warn <név> <ok> – figyelmeztetés · !warns <név> – a figyelmeztetései
+- !kick <név> <ok> – kirúgás (vissza tud jönni)
+- !gag / !mute / !silence <név> <perc> <ok> – chat / hang / mindkettő (legfeljebb 7 nap)
+- !ungag / !unmute / !unsilence <név> – feloldás
+- !hide – láthatatlan megfigyelés (a táblán sem látszol); újra beírva vége
+- !team <név> spec – nézőbe teszi · !history <név> – korábbi büntetései
+- !disconnected – a nemrég kilépettek (kilépés után is büntethetők)
+- !asay <üzenet> – csak az adminok látják · !say <üzenet> – adminüzenet mindenkinek
+{Lime}Admintól:{Default}
+- !ban <név> <perc> <ok> – kitiltás (legfeljebb 10080 perc = 7 nap)
+- !addban <SteamID64> <perc> <ok> – kitiltás kilépés után is
+- !map <pálya> / !wsmap <név> – pályaváltás · !rr – a kör újraindítása · !slay <név>
+{Lime}FőAdmintól:{Default}
+- !ban <név> 0 <ok> – végleges kitiltás · !unban <SteamID64> – feloldás · 7 napnál hosszabb némítás
+{LightRed}Szabály:{Default} mindig írj okot, és a bizonyítékot (videó, kép) tedd a Discord admin-csatornába.
+{Silver}Konzolban a ! helyett css_ (pl. css_ban). A nevet elég részben megadni; #szám = a játékos azonosítója (!players).

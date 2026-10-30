@@ -73,6 +73,7 @@ const { ArenaServerService } = require('./services/arenaServer');
 const { ArenaRatings } = require('./services/arenaRatings');
 const { ArenaLogIngest } = require('./services/arenaLog');
 const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
+const { ArenaAdmins } = require('./services/arenaAdmins');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -1374,6 +1375,8 @@ const arenaLogReceiver = new ArenaLogReceiver({
   ingest: new ArenaLogIngest({ ratings: arenaRatings }),
   // A játékszerver saját pluginjának olvasó végpontja (ELO a táblán, !elo, !top).
   api: arenaRatings,
+  // A játékszerver adminjai a Discord-rangból és a /stat Steam-összekötésből (a CS2HUN plugin percenként kérdezi).
+  admins: new ArenaAdmins(client, { guildId: process.env.GUILD_ID ?? null }),
 });
 const arenaServer = new ArenaServerService(client, {
   ratings: arenaRatings,

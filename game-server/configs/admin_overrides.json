@@ -1,0 +1,10 @@
+{
+  "css_rr": { "flags": ["@css/changemap"], "check_type": "all", "enabled": true },
+  "css_rg": { "flags": ["@css/changemap"], "check_type": "all", "enabled": true },
+  "css_restart": { "flags": ["@css/changemap"], "check_type": "all", "enabled": true },
+  "css_restartgame": { "flags": ["@css/changemap"], "check_type": "all", "enabled": true },
+  "css_vote": { "flags": ["@css/changemap"], "check_type": "all", "enabled": true },
+  "css_rename": { "flags": ["@css/unban"], "check_type": "all", "enabled": true },
+  "css_prename": { "flags": ["@css/unban"], "check_type": "all", "enabled": true },
+  "css_banip": { "flags": ["@css/permban"], "check_type": "all", "enabled": true }
+}
