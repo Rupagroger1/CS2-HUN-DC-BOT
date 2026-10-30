@@ -10,8 +10,9 @@
 // - Amíg nincs ARENA_LOG_TOKEN, a fogadó nem indul el, és a bot nem nyit portot.
 // - Ugyanitt egy olvasó végpont is van a játékszerver saját pluginjának (CS2HUN): GET /cs2-api/<ARENA_LOG_TOKEN>/players
 //   ?ids=<SteamID64,...> a játékosok ELO-ja és helyezése (a táblához, a belépési üzenethez, a !elo parancshoz), és
-//   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top). Ugyanaz a kulcs és ugyanaz az IP-szűrés védi,
-//   mint a naplót: csak a játékszerverről kérdezhető. Csak olvas, nevet és Steam-azonosítót a toplistán kívül nem ad ki.
+//   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top), és GET /cs2-api/<ARENA_LOG_TOKEN>/admins a
+//   játékszerver adminjai a Discord-rangból (SteamID és rang, arenaAdmins.js). Ugyanaz a kulcs és ugyanaz az IP-szűrés
+//   védi, mint a naplót: csak a játékszerverről kérdezhető. Csak olvas, nevet és Discord-azonosítót nem ad ki.
 const http = require('node:http');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -60,6 +61,8 @@ class ArenaLogReceiver {
     this.ingest = options.ingest ?? null;
     // Az olvasó végpont adatforrása: getPlayers(ids) -> Map(steamId64 -> játékos | null), getLeaderboard(limit).
     this.api = options.api ?? null;
+    // A játékszerver adminjai: getAdmins() -> [{ steamid, rank }] (arenaAdmins.js).
+    this.admins = options.admins ?? null;
     this.lookup = options.lookup ?? ((host) => dns.lookup(host, { all: true }));
     this.server = null;
     this.allowed = new Set(this.staticIps);
@@ -253,12 +256,26 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
   const slash = rest.indexOf('/');
   const token = slash === -1 ? rest : rest.slice(0, slash);
   const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
-  if (!this.api || !this.tokenMatches(token) || !['players', 'top'].includes(endpoint)) {
+  const source = endpoint === 'admins' ? this.admins : this.api;
+  if (!source || !this.tokenMatches(token) || !['players', 'top', 'admins'].includes(endpoint)) {
     this.reply(res, 404, 'Not found');
     return;
   }
   if (!await this.remoteAllowed(req)) {
     this.reply(res, 403, 'Forbidden');
+    return;
+  }
+  if (endpoint === 'admins') {
+    // Hibánál 503: a plugin ilyenkor nem változtat a meglévő jogokon (senki nem veszíti el egy pillanatnyi hiba miatt).
+    const admins = await this.admins.getAdmins().catch((error) => {
+      console.warn(`1v1 adminok: a lista nem állítható össze: ${error.message}`);
+      return null;
+    });
+    if (!admins) {
+      this.replyJson(res, 503, { error: 'unavailable' });
+      return;
+    }
+    this.replyJson(res, 200, { admins: admins.map(({ steamid, rank }) => ({ steamid, rank })) });
     return;
   }
   if (endpoint === 'players') {

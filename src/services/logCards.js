@@ -662,6 +662,37 @@ function genericCard(entry, context, label) {
   };
 }
 
+// A játékszerver adminjai a Discord-rangból (arenaAdmins.js): ki, milyen ranggal, melyik Steam-fiókkal kapott (vagy
+// veszített) admint a CS2 szerveren. A /stat-összekötés önbevallás, ezért a Steam-fiók linkje is itt van.
+const ARENA_ADMIN_TITLES = {
+  add: '🎮 Játékszerver-admin: felvéve',
+  update: '🎮 Játékszerver-admin: módosult',
+  remove: '🎮 Játékszerver-admin: levéve',
+};
+
+function steamProfileLink(steamId) {
+  return /^7656\d{13}$/.test(String(steamId ?? '')) ? `[${steamId}](https://steamcommunity.com/profiles/${steamId})` : null;
+}
+
+function arenaAdminCard(entry, context) {
+  const meta = entry.metadata ?? {};
+  const removed = meta.change === 'remove';
+  const rank = meta.previousRank && meta.previousRank !== meta.rank ? `${meta.previousRank} → ${meta.rank}` : meta.rank;
+  return {
+    color: removed ? COLORS.roleRemove : COLORS.roleGrant,
+    title: ARENA_ADMIN_TITLES[meta.change] ?? '🎮 Játékszerver-admin',
+    subject: subjectFor(entry.targetId, context, meta),
+    details: [
+      line('Rang', plainText(rank)),
+      line('Steam-fiók', steamProfileLink(meta.steamId)),
+      line('Előző Steam-fiók', steamProfileLink(meta.previousSteamId)),
+      line('Ok', removed
+        ? 'a Discord-rangja vagy a /stat Steam-összekötése megszűnt'
+        : 'Discord admin rang + /stat Steam-összekötés (önbevallás: ellenőrizd, hogy a Steam-fiók tényleg az övé)'),
+    ],
+  };
+}
+
 function buildSpec(entry, context) {
   const action = entry.action;
   if (action.startsWith('message_')) return messageCard(entry, context);
@@ -670,6 +701,7 @@ function buildSpec(entry, context) {
   if (action.startsWith('channel_')) return channelCard(entry, context);
   if (action.startsWith('role_')) return roleCard(entry, context);
   if (action === 'admin_command') return adminCard(entry, context);
+  if (action === 'arena_admin') return arenaAdminCard(entry, context);
   return null;
 }
 

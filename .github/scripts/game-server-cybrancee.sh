@@ -109,6 +109,7 @@ WP_CONFIG="${CSS_DIR}/configs/plugins/WeaponPaints/WeaponPaints.json"
 WP_WEBSITE="cs2hun.hu/skins"
 WP_LANGUAGE="hu"
 ADMINS_CONFIG="${CSS_DIR}/configs/admins.json"
+ADMIN_OVERRIDES_CONFIG="${CSS_DIR}/configs/admin_overrides.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -622,10 +623,11 @@ check_cfg_file() {
 # A repó saját fájljai (nyelvi fájlok, admin- és hirdetéslista, játékmód): a hiba még a feltöltés előtt derüljön ki.
 check_repo_files() {
   local file
-  for file in "${GAME_FILES_DIR}/configs/admins.json" "${GAME_FILES_DIR}/configs/Advertisement.json"; do
+  for file in "${GAME_FILES_DIR}/configs/admins.json" "${GAME_FILES_DIR}/configs/Advertisement.json" "${GAME_FILES_DIR}/configs/admin_overrides.json"; do
     [[ -f "$file" ]] || { echo "::error::Hiányzik a repóból: ${file}"; exit 1; }
     jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
   done
+  [[ -s "${GAME_FILES_DIR}/configs/admin_help.txt" ]] || { echo "::error::Hiányzik a repóból: ${GAME_FILES_DIR}/configs/admin_help.txt"; exit 1; }
   for file in K4-Arenas CS2-SimpleAdmin RockTheVote WeaponPaints; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
   done
@@ -883,6 +885,15 @@ write_addon_configs() {
   else
     write_text "$ADMINS_CONFIG" "$admins"
   fi
+  # Parancsjogok a tulajdonos által jóváhagyott lépcső szerint (docs/admin-kezikonyv.md): a !rr és a !vote csak Admintól,
+  # az átnevezés és az IP-kitiltás csak FőAdmintól (a SimpleAdmin gyárilag mindenkinek, illetve már Admintól engedné).
+  # A szerveren felvett egyéb felülírások megmaradnak, a mieink a repóból jönnek.
+  content="$(read_file "$ADMIN_OVERRIDES_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
+  if [[ -n "$content" ]] && jq -s '.[0] + .[1]' <(printf '%s' "$content") "${GAME_FILES_DIR}/configs/admin_overrides.json" > "${WORK}/admin_overrides.json" 2>/dev/null; then
+    write_text "$ADMIN_OVERRIDES_CONFIG" "${WORK}/admin_overrides.json"
+  else
+    write_text "$ADMIN_OVERRIDES_CONFIG" "${GAME_FILES_DIR}/configs/admin_overrides.json"
+  fi
   # Hirdetések: a repó a forrás.
   write_text "$ADV_CONFIG" "$adverts"
   # Pályaszavazás: a lista a plugin mappájába (innen olvassa) és a beállítómappába is. A beállításból csak ennyi a miénk
@@ -920,6 +931,8 @@ write_addon_configs() {
   write_text "$SA_CONFIG" "${WORK}/sa.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
   patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
+  # A !adminhelp magyar súgója (a SimpleAdmin a plugin mappájából olvassa; gyárilag egy angol mintaszöveg).
+  write_text "${SA_DIR}/admin_help.txt" "${GAME_FILES_DIR}/configs/admin_help.txt"
   write_weaponpaints_lang
 }
 

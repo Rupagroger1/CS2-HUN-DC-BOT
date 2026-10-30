@@ -118,8 +118,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     üdvözlés (a szerver neve, az ELO-toplista, a fő parancsok, a Discord), és 2 percenként egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
   - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
     kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
-    `game-server/lang/CS2-SimpleAdmin/hu.json`. Az adminok: `game-server/configs/admins.json` (a tulajdonos `@css/root`
-    joggal); a szerveren már felvett adminok megmaradnak;
+    `game-server/lang/CS2-SimpleAdmin/hu.json`, és a `!adminhelp` magyar súgója: `game-server/configs/admin_help.txt`.
+    **Az adminok a Discord-rangból jönnek** (a tulajdonos döntése, 2026-10-30): a saját plugin (CS2HUN, lent) percenként
+    lekéri a bottól, ki admin, és a rangja szerint ad jogot. A rangok jogai és a parancsok: `docs/admin-kezikonyv.md`.
+    A tulajdonos ezen felül a `game-server/configs/admins.json`-ban is szerepel (`@css/root`, védettség 100); a szerveren
+    kézzel felvett adminok megmaradnak. A parancsjogok a jóváhagyott lépcsőhöz igazítva
+    (`game-server/configs/admin_overrides.json`: a `!rr` és a `!vote` Admintól, az átnevezés és az IP-kitiltás
+    FőAdmintól); a szerveren felvett egyéb felülírások megmaradnak;
   - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
     minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
     fordul-e. Amit tud:
@@ -130,6 +135,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok`.
     - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít), és ha valaki
       a toplista élére kerül.
+    - **Adminok a Discord-rangból** (`AdminSync.cs`): percenként lekéri a bottól az adminlistát
+      (`GET /cs2-api/<ARENA_LOG_TOKEN>/admins`: aki a Discordon Próbaidős Admin, Admin vagy FőAdmin (vagy a Discord-
+      szerver tulajdonosa), és a `/stat`-tal összekötötte a Steam-fiókját), és a rangnak megfelelő jogokat és védettséget adja
+      meg (`AdminRanks` a plugin beállításában; alapértékek: `docs/admin-kezikonyv.md`). Akinek a rangja megszűnt, attól
+      elveszi – de csak azt, amit ő adott (az `admins.json` és a SimpleAdmin saját adminjaihoz nem nyúl). Ha a bot nem
+      válaszol, semmit nem változtat. Belépéskor az admin egy sorban látja a rangját. A bot minden változást (felvétel,
+      rangváltás, levétel, Steam-csere) az admin-naplóba ír, a Steam-profil linkjével, mert a `/stat`-összekötés
+      önbevallás (`src/services/arenaAdmins.js`).
     - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
       (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
       tábláiba (ugyanúgy, mint a játékbeli `!ws` menü). Utána a WeaponPaints újratölti a skineket (`wp_refresh`): halott

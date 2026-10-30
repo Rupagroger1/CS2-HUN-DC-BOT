@@ -830,6 +830,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.variables.HOST_WORKSHOP_COLLECTION = COLLECTION_ID;
     // A panelen már felvett admin megmarad.
     panel.addFile(ADMINS, JSON.stringify({ Haver: { identity: '76561190000000001', flags: ['@css/generic'] } }));
+    // A szerveren már lévő parancsjog-felülírás (megjegyzéssel, ahogy a CounterStrikeSharp engedi) megmarad.
+    panel.addFile(`${CSS_DIR}/configs/admin_overrides.json`, '// kézzel felvett\n{ "css_sajat": { "flags": ["@css/vip"], "check_type": "all", "enabled": true } }\n');
     // Az élő szerveren a régi (abnerfs-féle) szavazó beállítása van fent.
     panel.addFile(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`, JSON.stringify({ Version: 9, MapsInCoolDown: 1 }));
 
@@ -852,8 +854,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('kiegészítők: a fölösleges részek kimaradtak (FunCommands, Stealth, Windows/ARM natív, .pdb)',
       !/FunCommands|StealthModule|runtimes\/win|linux-arm64|\.pdb|RockTheVote-v2\.4\.0/.test(raw), (raw.match(/addons\/[^\s\u0000]*/g) ?? []).join(' ').slice(0, 800));
     const admins = JSON.parse(panel.files.get(ADMINS).content);
-    check('kiegészítők: a tulajdonos teljes jogú admin, a meglévő admin megmaradt',
-      admins['Rupa (tulajdonos)']?.identity === '76561198272568412' && admins['Rupa (tulajdonos)'].flags.includes('@css/root') && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
+    check('kiegészítők: a tulajdonos teljes jogú admin, a legnagyobb védettséggel, a meglévő admin megmaradt',
+      admins['Rupa (tulajdonos)']?.identity === '76561198272568412' && admins['Rupa (tulajdonos)'].flags.includes('@css/root')
+      && admins['Rupa (tulajdonos)'].immunity === 100 && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
     check('kiegészítők: a hirdetések a repó magyar szövegei (nem a plugin angolja)', panel.files.get(ADV_CONFIG)?.content === REPO_FILE('configs', 'Advertisement.json')
       && /discord\.gg\/cs2hun/.test(panel.files.get(ADV_CONFIG).content));
     const maplist = panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/maplist.txt`)?.content ?? '';
@@ -876,6 +879,12 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('kiegészítők: az admin plugin magyarul, [CS2-HUN] előtaggal minden nyelven', panel.files.get(`${SA_LANG}/hu.json`)?.content === REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_prefix === JSON.parse(REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')).sa_prefix
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_kick === 'Kick');
+    const overrides = JSON.parse(panel.files.get(`${CSS_DIR}/configs/admin_overrides.json`)?.content ?? '{}');
+    check('kiegészítők: parancsjogok a jóváhagyott lépcső szerint (!rr, !vote Admintól; átnevezés, IP-kitiltás FőAdmintól), a szerveren lévő felülírás marad',
+      ['css_rr', 'css_rg', 'css_restart', 'css_restartgame', 'css_vote'].every((name) => overrides[name]?.flags?.[0] === '@css/changemap' && overrides[name].check_type === 'all')
+      && overrides.css_rename?.flags?.[0] === '@css/unban' && overrides.css_prename?.flags?.[0] === '@css/unban' && overrides.css_banip?.flags?.[0] === '@css/permban'
+      && overrides.css_sajat?.flags?.[0] === '@css/vip', JSON.stringify(overrides));
+    check('kiegészítők: a !adminhelp magyar súgója a repóból', panel.files.get(`${CSS_DIR}/plugins/CS2-SimpleAdmin/admin_help.txt`)?.content === REPO_FILE('configs', 'admin_help.txt'));
     check('kiegészítők: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
     check('skinek: a WeaponPaints a csomagban a gamedata-fájljával, csak a magyar és az angol tárgy-adattal',
       raw.includes('addons/counterstrikesharp/plugins/WeaponPaints/WeaponPaints.dll') && raw.includes('addons/counterstrikesharp/gamedata/weaponpaints.json')

@@ -4,7 +4,8 @@
 //   üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
 // - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok;
 // - győzelmi sorozatok és az új toplista-első bejelentése;
-// - a weboldali skinválasztó (cs2hun.hu/skins) választásainak átvitele a WeaponPaints tábláiba (SkinSync.cs).
+// - a weboldali skinválasztó (cs2hun.hu/skins) választásainak átvitele a WeaponPaints tábláiba (SkinSync.cs);
+// - a játékszerver adminjai a Discord-rangból (AdminSync.cs).
 // Az adatokat a bot olvasó végpontjáról kéri (GET <ApiBase>/players?ids=..., GET <ApiBase>/top?limit=N); ha a bot nem
 // érhető el, a plugin ELO nélkül megy tovább, és ezt egyszer figyelmeztetésként naplózza.
 using System.Collections.Concurrent;
@@ -45,6 +46,12 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // Ilyen gyakran nézi meg a fent lévők weboldali választását (másodperc, 5–300).
     [JsonPropertyName("SkinSyncSeconds")] public int SkinSyncSeconds { get; set; } = 15;
+
+    // Ilyen gyakran kéri le a bottól az adminlistát (Discord-rang + /stat Steam-összekötés; másodperc, 15–600).
+    [JsonPropertyName("AdminSyncSeconds")] public int AdminSyncSeconds { get; set; } = 60;
+
+    // A Discord-rangokhoz tartozó jogok és védettség (AdminSync.cs). A szerveren átírható.
+    [JsonPropertyName("AdminRanks")] public Dictionary<string, AdminRankConfig> AdminRanks { get; set; } = CS2HUNPlugin.DefaultAdminRanks();
 
     [JsonPropertyName("ConfigVersion")] public override int Version { get; set; } = 1;
 }
@@ -105,6 +112,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         config.ApiBase = (config.ApiBase ?? "").Trim().TrimEnd('/');
         config.SkinApi = (config.SkinApi ?? "").Trim();
         config.SkinSyncSeconds = Math.Clamp(config.SkinSyncSeconds, 5, 300);
+        config.AdminSyncSeconds = Math.Clamp(config.AdminSyncSeconds, 15, 600);
+        if (config.AdminRanks == null || config.AdminRanks.Count == 0) config.AdminRanks = DefaultAdminRanks();
         Config = config;
     }
 
@@ -118,6 +127,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         }
         Logger.LogInformation("CS2HUN: ELO-forrás {State}.", HasApi ? "beállítva" : "nincs (ELO nélkül megy)");
         LoadSkinSync();
+        LoadAdminSync();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;
@@ -240,6 +250,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         Refresh(player.SteamID);
         // A weboldalon mentett skinek a belépés után (a WeaponPaints addigra betöltötte a régieket).
         AddTimer(3f, () => SyncSkins());
+        var steamId = player.SteamID;
+        AddTimer(6f, () => GreetAdmin(steamId));
         return HookResult.Continue;
     }
 

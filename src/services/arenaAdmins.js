@@ -1,0 +1,162 @@
+// A közösségi 1v1 szerver adminjai a Discord-rangból (docs/1v1-szerver.md, „Adminok”).
+//
+// A tulajdonos döntése (2026-10-30): aki a Discordon Próbaidős Admin, Admin vagy FőAdmin rangú (vagy a Discord-szerver
+// tulajdonosa), és a /stat paranccsal összekötötte a Steam-fiókját, az a játékszerveren is admin, a rangjának
+// megfelelő jogokkal. A rang levétele után a jog is megszűnik. SteamID-ket nem kell kézzel gyűjteni.
+//
+// A CS2HUN plugin percenként kérdezi le (GET /cs2-api/<ARENA_LOG_TOKEN>/admins, arenaLogReceiver.js), és ő adja meg,
+// illetve veszi el a jogokat; a rangokhoz tartozó jogok a plugin beállításában vannak (AdminRanks).
+//
+// A /stat-összekötés önbevallás (nincs tulajdonjog-igazolás), ezért minden változás (felvétel, rangváltás, levétel,
+// másik Steam-fiók) bekerül az admin-naplóba: a tulajdonos látja, ki melyik Steam-fiókkal kapott játékbeli admint.
+const { getJsonState, initDatabase, setJsonState } = require('../database');
+const {
+  ADMIN_LEVEL_ROLE_IDS,
+  FOADMIN_ROLE_IDS,
+  PROBAIDOS_ADMIN_ROLE_IDS,
+  memberHasAnyRole,
+} = require('./commandAccess');
+const { ensureMemberDirectory } = require('./memberDirectory');
+
+// A játékbeli teljes jog (Tulajdonos, @css/root) csak a Discord-szerver tulajdonosáé: a Discord „Adminisztrátor”
+// jogosultságot más is kaphat (pl. egy FőAdmin rang), ő a rangja szerinti jogot kapja.
+function rankOf(member, guild) {
+  if (guild?.ownerId && member.id === guild.ownerId) return 'tulajdonos';
+  if (memberHasAnyRole(member, FOADMIN_ROLE_IDS)) return 'foadmin';
+  if (memberHasAnyRole(member, ADMIN_LEVEL_ROLE_IDS)) return 'admin';
+  if (memberHasAnyRole(member, PROBAIDOS_ADMIN_ROLE_IDS)) return 'probaidos';
+  return null;
+}
+const RANK_LABELS = Object.freeze({
+  probaidos: 'Próbaidős Admin',
+  admin: 'Admin',
+  foadmin: 'FőAdmin',
+  tulajdonos: 'Tulajdonos',
+});
+const STEAM_ID64_PATTERN = /^7656\d{13}$/;
+const STATE_KEY = 'arena_admins_snapshot';
+// Ennyi ideig adja vissza a legutóbbi listát (a plugin percenként kérdez, a Discord-tagokat ritkábban elég nézni).
+const CACHE_MS = 30_000;
+const MAX_LOG_ENTRIES_PER_REFRESH = 25;
+
+class ArenaAdmins {
+  constructor(client, options = {}) {
+    this.client = client;
+    this.guildId = options.guildId ?? null;
+    this.now = options.now ?? (() => Date.now());
+    this.cache = null;
+    this.cachedAt = 0;
+    this.pending = null;
+    this.snapshot = null;
+    this.ensureDirectory = options.ensureDirectory ?? ensureMemberDirectory;
+  }
+
+  guild() {
+    const guilds = this.client?.guilds?.cache;
+    if (!guilds) return null;
+    return (this.guildId ? guilds.get(this.guildId) : null) ?? guilds.first?.() ?? null;
+  }
+
+  // A plugin ezt kapja: [{ steamid, rank }]. Hibánál a legutóbbi ismert listát adja (egy pillanatnyi Discord- vagy
+  // adatbázis-hiba miatt ne vesszen el mindenki joga); ha még nincs ilyen, a hibát továbbadja (a plugin ilyenkor nem
+  // változtat a meglévő jogokon).
+  async getAdmins() {
+    if (this.cache && this.now() - this.cachedAt < CACHE_MS) return this.cache;
+    if (!this.pending) {
+      this.pending = this.refresh()
+        .then((admins) => {
+          this.cache = admins;
+          this.cachedAt = this.now();
+          return admins;
+        })
+        .catch((error) => {
+          if (this.cache) {
+            console.warn(`1v1 adminok: a lista most nem frissíthető (${error.message}), a legutóbbit adom.`);
+            return this.cache;
+          }
+          throw error;
+        })
+        .finally(() => {
+          this.pending = null;
+        });
+    }
+    return this.pending;
+  }
+
+  // A rangot a teljes Discord-taglistából olvassa (memberDirectory: egyszer lekérve, az események naprakészen tartják).
+  // Amíg a taglista nem teljes, nem dönt: hibát ad, így senki joga nem vész el egy pillanatnyi Discord-hiba miatt.
+  async refresh() {
+    const guild = this.guild();
+    if (!guild) return [];
+    if (!await this.ensureDirectory(guild)) throw new Error('a Discord-taglista még nem teljes');
+    const db = await initDatabase();
+    const links = await db.all('SELECT discord_id, steam_id64 FROM user_steam_links');
+    const admins = [];
+    const seen = new Set();
+    for (const link of links) {
+      const discordId = String(link.discord_id ?? '');
+      const steamId = String(link.steam_id64 ?? '');
+      if (!discordId || !STEAM_ID64_PATTERN.test(steamId) || seen.has(steamId)) continue;
+      const member = guild.members?.cache?.get(discordId);
+      if (!member || member.user?.bot) continue;
+      const rank = rankOf(member, guild);
+      if (!rank) continue;
+      seen.add(steamId);
+      admins.push({ steamid: steamId, rank, discordId, name: member.displayName ?? member.user?.username ?? null });
+    }
+    await this.logChanges(guild, admins);
+    return admins.map(({ steamid, rank }) => ({ steamid, rank }));
+  }
+
+  // Az előző állapothoz képest változott adminok az admin-naplóba (felvétel, rangváltás, Steam-csere, levétel). Az
+  // állapot az adatbázisban marad, így a bot újraindítása után sem jelenik meg újra mindenki.
+  async logChanges(guild, admins) {
+    if (!this.snapshot) {
+      const stored = await getJsonState(STATE_KEY).catch(() => null);
+      this.snapshot = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    }
+    const previous = this.snapshot;
+    const next = {};
+    for (const admin of admins) next[admin.discordId] = { steamid: admin.steamid, rank: admin.rank };
+
+    const changes = [];
+    for (const admin of admins) {
+      const before = previous[admin.discordId];
+      if (!before) changes.push({ change: 'add', ...admin });
+      else if (before.rank !== admin.rank || before.steamid !== admin.steamid) {
+        changes.push({ change: 'update', ...admin, previousRank: before.rank, previousSteamId: before.steamid });
+      }
+    }
+    for (const [discordId, before] of Object.entries(previous)) {
+      if (!next[discordId]) changes.push({ change: 'remove', discordId, steamid: before.steamid, rank: before.rank });
+    }
+    if (changes.length === 0) return;
+
+    this.snapshot = next;
+    await setJsonState(STATE_KEY, next).catch((error) => {
+      console.warn(`1v1 adminok: az állapot mentése nem sikerült: ${error.message}`);
+    });
+    const logManager = this.client?.logManager;
+    if (!logManager) return;
+    for (const change of changes.slice(0, MAX_LOG_ENTRIES_PER_REFRESH)) {
+      // eslint-disable-next-line no-await-in-loop
+      await logManager.log('admin', 'arena_admin', {
+        guildId: guild.id,
+        targetId: change.discordId,
+        metadata: {
+          change: change.change,
+          rank: RANK_LABELS[change.rank] ?? change.rank,
+          previousRank: change.previousRank ? RANK_LABELS[change.previousRank] ?? change.previousRank : null,
+          steamId: change.steamid,
+          previousSteamId: change.previousSteamId && change.previousSteamId !== change.steamid ? change.previousSteamId : null,
+          userTag: change.name ?? null,
+        },
+      }).catch(() => {});
+    }
+  }
+}
+
+module.exports = {
+  ArenaAdmins,
+  RANK_LABELS,
+};
