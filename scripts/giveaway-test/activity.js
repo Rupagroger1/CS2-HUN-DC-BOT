@@ -471,9 +471,9 @@ function cardText(message) {
     const text = cardText(message);
     show('felhívás (fut az event)', text);
     check('kiment a config szobába', first.status === 'sent' && Boolean(message), JSON.stringify(first));
-    check('a kép csatolva', message?.attachments?.size === 1 && [...message.attachments.values()][0].name === 'ursus-knife-event.jpg');
+    check('a kép csatolva', message?.attachments?.size === 1 && [...message.attachments.values()][0].name === 'community-event.png');
     check('a szöveg: cím, 100 pont, jegyek, meghívás, /event, sorsolás ideje, felajánló',
-      /Community Event: ★ Ursus Knife \| Vanilla/.test(text) && /100 pontnál/.test(text) && /200 pont = 2 jegy · 300 pont = 3 jegy/.test(text)
+      /## Community Event: ★ Ursus Knife \| Vanilla/.test(text) && !/🔪/.test(text) && /100 pontnál\*\* jelentkezhetsz a <#\d+> szobában\.$/m.test(text) && /200 pont = 2 jegy · 300 pont = 3 jegy/.test(text)
       && /\+1 jegy\*\* \(max\. \+2\)/.test(text) && /\/event/.test(text) && /Sorsolás:\*\* <t:\d+:F>/.test(text) && /RØNIN/.test(text), text);
     check('gomb a nyereményjáték posztjára', message?.buttons().some((button) => button.url?.includes(post.id)), JSON.stringify(message?.buttons()));
     const second = await eventAnnouncement.postPreviewOnce(client, guild.id);

@@ -20,9 +20,10 @@ const KEY_ART_PATH = path.join(ASSET_DIR, 'branding', 'cs2', 'cs2-kulcsgrafika.j
 const FONT = 'Saira Condensed';
 const W = 1536;
 const H = 600;
-const SCALE = 2;
-const PW = W * SCALE;
-const PH = H * SCALE;
+// A felbontás szorzója presetenként (alapból 2: 3072×1200); a PRESET kiválasztása után áll be.
+let SCALE = 2;
+let PW = W * SCALE;
+let PH = H * SCALE;
 
 const PRESETS = {
   ticket: {
@@ -50,14 +51,19 @@ const PRESETS = {
     output: 'announce-6000-banner.png',
   },
   // Az aktivitási event felhívása (src/services/eventAnnouncement.js): az ügynökök helyén a nyeremény, a kés.
-  // A bot küldi, ezért a src/ alá kerül (a telepítés csak a src/ mappát viszi fel), JPEG-ként, hogy kicsi legyen.
-  // Felirat csak ennyi (a tulajdonos kérése): „Community Event”, két sorban.
+  // Felirat csak ennyi (a tulajdonos kérése): „Community Event”, két sorban, az EVENT a COMMUNITY közepe alatt.
+  // 4K (3840×1500), veszteségmentes PNG. A kés a Steam 512×384-es képének 4×-es, EDSR-rel felnagyított és enyhén
+  // élesített változata (assets/event/ursus-knife-vanilla-4x.png), így a banneren nem kell tovább nagyítani.
+  // A bot küldi, ezért a src/ alá kerül (a telepítés csak a src/ mappát viszi fel).
   ursus: {
     title: 'COMMUNITY EVENT',
     lines: ['COMMUNITY', 'EVENT'],
     words: [],
-    knife: path.join('event', 'ursus-knife-vanilla.png'),
-    output: path.join('..', 'src', 'assets', 'event', 'ursus-banner.jpg'),
+    knife: path.join('event', 'ursus-knife-vanilla-4x.png'),
+    scale: 2.5,
+    // A cím ragyogása keskenyebb és halványabb: kis méretben (Discord) így élesebb a felirat.
+    titleGlow: 0.55,
+    output: path.join('..', 'src', 'assets', 'event', 'community-event-banner.png'),
   },
 };
 const PRESET = PRESETS[process.argv[2]];
@@ -66,6 +72,10 @@ if (!PRESET) {
   process.exit(1);
 }
 const OUTPUT_PATH = process.argv[3] ? path.resolve(process.argv[3]) : path.join(ASSET_DIR, PRESET.output);
+SCALE = PRESET.scale ?? 2;
+PW = Math.round(W * SCALE);
+PH = Math.round(H * SCALE);
+const TITLE_GLOW = PRESET.titleGlow ?? 1;
 
 const LAYOUT = {
   // Az ügynökök a kulcsgrafika jobb oldali kivágásából, a banner jobb szélére igazítva.
@@ -101,7 +111,7 @@ function seeded(seed) {
 
 // Réteg logikai méretben: a vászon SCALE-szeres, a rajzolás logikai koordinátában történik.
 function layer(width = W, height = H) {
-  const canvas = createCanvas(width * SCALE, height * SCALE);
+  const canvas = createCanvas(Math.round(width * SCALE), Math.round(height * SCALE));
   const ctx = canvas.getContext('2d');
   ctx.scale(SCALE, SCALE);
   return [canvas, ctx];
@@ -255,7 +265,8 @@ async function drawAgents(ctx) {
 }
 
 // A kés (a nyeremény képe) a banner jobb oldalán: átlátszó hátterű kép, a nem átlátszó részére vágva. Mögötte
-// narancs ellenfény és élfény, alatta árnyék, rajta ferde csillanás.
+// narancs ellenfény és keskeny élfény, alatta árnyék. Magát a kést nem világosítjuk: a penge így nem ég ki (a Discord
+// világosabban mutatja a képet, egy fényes csík a pengén ott tiszta fehér lett).
 const KNIFE = { centerX: 1150, centerY: 292, height: 500, rotate: -0.06 };
 
 async function drawKnife(ctx) {
@@ -297,27 +308,23 @@ async function drawKnife(ctx) {
   ctx.restore();
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
-  ctx.filter = blur(16);
-  ctx.globalAlpha = 0.9;
+  ctx.filter = blur(14);
+  ctx.globalAlpha = 0.75;
   put(ctx, recolor(placed, '#ff8a2a'));
-  ctx.filter = blur(5);
-  ctx.globalAlpha = 0.6;
+  ctx.filter = blur(3);
+  ctx.globalAlpha = 0.35;
   put(ctx, recolor(placed, '#ffb45a'));
   ctx.restore();
 
-  // A kés maga, kissé élénkebben; rajta ferde csillanás (csak a kés pixelein).
-  const [shine, sctx] = layer();
-  sctx.filter = 'contrast(1.08) saturate(1.1) brightness(1.04)';
-  put(sctx, placed);
-  sctx.filter = 'none';
-  sctx.globalCompositeOperation = 'source-atop';
-  sctx.fillStyle = linear(sctx, KNIFE.centerX - 260, KNIFE.centerY - 200, KNIFE.centerX - 60, KNIFE.centerY + 40, [
-    [0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)'],
-  ]);
-  sctx.fillRect(0, 0, W, H);
-  sctx.fillStyle = 'rgba(255,140,60,0.10)';
-  sctx.fillRect(0, 0, W, H);
-  put(ctx, shine);
+  // A kés maga: enyhe kontraszt, a csúcsfények kissé visszafogva, és egy leheletnyi meleg szín a háttér fényéből.
+  const [toned, tctx] = layer();
+  tctx.filter = 'contrast(1.06) brightness(0.93) saturate(1.05)';
+  put(tctx, placed);
+  tctx.filter = 'none';
+  tctx.globalCompositeOperation = 'source-atop';
+  tctx.fillStyle = 'rgba(255,140,60,0.06)';
+  tctx.fillRect(0, 0, W, H);
+  put(ctx, toned);
 }
 
 // Vékony, vízszintes fényvillanás a szemüvegeken (mint egy kamera lencséjén).
@@ -418,11 +425,11 @@ function drawTitle(ctx, text, x, baseline, size) {
   ctx.restore();
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
-  ctx.filter = blur(30);
-  ctx.globalAlpha = 0.55;
+  ctx.filter = blur(30 * TITLE_GLOW);
+  ctx.globalAlpha = 0.55 * TITLE_GLOW;
   put(ctx, recolor(title, '#ff7a1a'));
-  ctx.filter = blur(12);
-  ctx.globalAlpha = 0.45;
+  ctx.filter = blur(12 * TITLE_GLOW);
+  ctx.globalAlpha = 0.45 * TITLE_GLOW;
   put(ctx, title);
   ctx.restore();
   ctx.save();
