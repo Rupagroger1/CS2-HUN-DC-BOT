@@ -41,12 +41,17 @@ Ha megvan a pont, de még nem jelentkezett, egy Jelentkezem gombot is ad; mellet
 
 ## A felhívás
 
-A kés bannere: `src/assets/event/ursus-banner.jpg` (`node scripts/render-banner.js ursus` készíti az
-`assets/event/ursus-knife-vanilla.png` képből; a felirat csak „COMMUNITY EVENT”). A `src/` alá kerül, mert a telepítés
-csak azt viszi fel a szerverre. A felhívás szövege: `src/services/eventAnnouncement.js`.
+A kés bannere: `src/assets/event/community-event-banner.png`, 4K (3840×1500), veszteségmentes PNG, a felirat csak
+„COMMUNITY EVENT”. A `node scripts/render-banner.js ursus` készíti az `assets/event/ursus-knife-vanilla-4x.png` képből:
+ez a Steam 512×384-es kés-képének 4×-es, EDSR mesterséges intelligenciás felnagyítással (OpenCV dnn_superres, EDSR_x4
+modell) készült és enyhén élesített változata, mert nagyobb eredeti kép nincs (a Steam nagyobb mérete csak körbetölti).
+A kést a banner nem világosítja: a Discord világosabban mutatja a képet, és egy korábbi fényes csík ott kiégette a
+pengét. A `src/` alá kerül, mert a telepítés csak azt viszi fel a szerverre. A felhívás szövege:
+`src/services/eventAnnouncement.js`.
 
 - A bot telepítés után egyszer, előnézetként kiküldi a config szobába (#1112092321673121792). Hogy kiment, az app_state
-  `event_announcement_preview:ursus-1` kulcsa jegyzi, így újraindításkor nem megy ki újra.
+  `event_announcement_preview:<változat>` kulcsa jegyzi (most `ursus-2`), így újraindításkor nem megy ki újra; ha a
+  felhívás változik, a változat emelésével a javított előnézet is kimegy egyszer.
 - `/admin teszt event-felhívás [csatorna]`: előnézet csak neked, vagy kiküldés a megadott szobába. Ha már fut az event,
   a kártyán a sorsolás ideje és a nyereményjáték posztjára mutató gomb is ott van, ezért élesben az event elindítása
   után érdemes kiküldeni.

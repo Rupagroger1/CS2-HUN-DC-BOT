@@ -1,12 +1,14 @@
 // Az aktivitási event (Community Event, nyeremény: Ursus Knife | Vanilla) felhívása: rövid V2-es kártya a kés bannerével
-// (src/assets/event/ursus-banner.jpg, a scripts/render-banner.js ursus presetje készíti), a szabályokkal és a /event paranccsal.
+// (src/assets/event/community-event-banner.png, 4K, a scripts/render-banner.js ursus presetje készíti), a szabályokkal és
+// a /event paranccsal.
 //
 // Ha éppen fut aktivitási nyereményjáték, a kártya annak a beállításait (pontküszöb, jegyek, meghívás), a sorsolás idejét
 // és a posztjára mutató gombot mutatja; ha még nem fut, az alapértékeket, és azt, hogy a kihirdetéstől egy hétig tart.
 //
 // Kiküldés:
 // - A bot induláskor egyszer, előnézetként a config szobába küldi (a tulajdonos kérése, 2026-11-01). Hogy kiment-e,
-//   az app_state „event_announcement_preview:<változat>” kulcsa jegyzi meg, így újraindításkor nem megy ki újra.
+//   az app_state „event_announcement_preview:<változat>” kulcsa jegyzi meg, így újraindításkor nem megy ki újra. Ha a
+//   felhívás változik (kép, szöveg), a VERSION emelésével a javított előnézet is egyszer kimegy.
 // - /admin teszt event-felhívás [csatorna]: előnézet csak a parancs kiadójának, vagy kiküldés a megadott szobába (élesben).
 const path = require('node:path');
 const fs = require('node:fs');
@@ -34,10 +36,11 @@ const {
 
 const CONFIG_CHANNEL_ID = '1112092321673121792';
 const GIVEAWAY_CHANNEL_ID = '1112090826349236314';
-const BANNER_PATH = path.join(__dirname, '..', 'assets', 'event', 'ursus-banner.jpg');
-const BANNER_NAME = 'ursus-knife-event.jpg';
+const BANNER_PATH = path.join(__dirname, '..', 'assets', 'event', 'community-event-banner.png');
+const BANNER_NAME = 'community-event.png';
 const ACCENT_COLOR = 0xf26b1d;
-const VERSION = 'ursus-1';
+// ursus-2: 4K kép, cím emoji nélkül, rövidebb jelentkezési sor (a tulajdonos kérése, 2026-11-01).
+const VERSION = 'ursus-2';
 const PREVIEW_STATE_KEY = `event_announcement_preview:${VERSION}`;
 const DEFAULT_PRIZE = 'Ursus Knife | Vanilla';
 const DEFAULT_MIN_POINTS = 100;
@@ -71,13 +74,13 @@ function buildTexts(rules, { minLength = 8, cooldownSeconds = 20 } = {}) {
   const tiers = [];
   for (let tickets = 2; tickets <= rules.maxTickets; tickets += 1) tiers.push(`${tickets * rules.minPoints} pont = ${tickets} jegy`);
   const intro = [
-    `## 🔪 Community Event: ★ ${rules.prize}`,
+    `## Community Event: ★ ${rules.prize}`,
     `Egy hétig gyűjtsd az aktivitási pontokat, a végén kisorsolunk egy **★ ${rules.prize}** kést!`,
   ].join('\n');
   const how = [
     '**Így vehetsz részt**',
     `💬 1 üzenet = 1 pont · 🎙️ ${rules.voiceMinutes} perc voice = 1 pont`,
-    `✅ **${rules.minPoints} pontnál** jelentkezhetsz a <#${rules.channelId}> szobában, a nyereményjáték gombjával.`,
+    `✅ **${rules.minPoints} pontnál** jelentkezhetsz a <#${rules.channelId}> szobában.`,
   ].join('\n');
   const more = [
     '**Több jegy, nagyobb esély**',
