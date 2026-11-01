@@ -959,6 +959,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     fs.writeFileSync(path.join(buildDir, 'CS2HUN.dll'), 'kamu-plugin');
     // A weboldali skinekhez a MySqlConnector is a plugin mellé kerül; a CounterStrikeSharp sajátja nem (a szerveré fut).
     fs.writeFileSync(path.join(buildDir, 'MySqlConnector.dll'), 'kamu-mysql');
+    // A belépési üzenet országához az országadatbázis olvasója (MaxMind.Db) is a plugin mellé kerül.
+    fs.writeFileSync(path.join(buildDir, 'MaxMind.Db.dll'), 'kamu-maxmind');
     fs.writeFileSync(path.join(buildDir, 'CounterStrikeSharp.API.dll'), 'kamu-css');
     fs.copyFileSync(path.join(ROOT, 'game-server', 'plugin', 'CS2HUN', 'lang', 'hu.json'), path.join(buildDir, 'lang', 'hu.json'));
     const PLUGIN_KEY = 'PluginKulcs0123456789abcdefXYZ';
@@ -971,6 +973,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('saját plugin: lefut, a többi mellé csomagolva (a dll, a MySqlConnector és a nyelvi fájl, a CounterStrikeSharp nem), betöltődött', withPlugin.code === 0
       && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/CS2HUN.dll') && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/lang/hu.json')
       && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/MySqlConnector.dll') && !pluginZip.includes('plugins/CS2HUN/CounterStrikeSharp')
+      && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/MaxMind.Db.dll')
       && /a skinek és a saját plugin \(CS2HUN\) betöltődött/.test(withPlugin.out), withPlugin.out.slice(-1200));
     check('saját plugin: az ELO-végpont a napló-továbbításból (a kikommentelt sor nem számít), a többi beállítás megmaradt',
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));

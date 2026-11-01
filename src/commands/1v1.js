@@ -11,10 +11,6 @@ const LEADERBOARD_SIZE = 10;
 const COLOR = 0xf97316;
 const unix = (ms) => Math.floor(Number(ms) / 1000);
 
-function percent(value) {
-  return `${Math.round((Number(value) || 0) * 100)}%`;
-}
-
 function buildLeaderboardView(rows, { total, minDuels, title }) {
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(`🏆 ${title} – toplista (ELO)`);
   if (!rows.length) {
@@ -27,7 +23,8 @@ function buildLeaderboardView(rows, { total, minDuels, title }) {
   const medals = ['🥇', '🥈', '🥉'];
   const lines = rows.map((player) => {
     const place = medals[player.rank - 1] ?? `\`${String(player.rank).padStart(2, ' ')}.\``;
-    return `${place} ${playerLabel(player)} · **${player.elo}** ELO · ${player.wins}–${player.losses} (${percent(player.winRate)})`;
+    // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01): csak a helyezés és az ELO.
+    return `${place} ${playerLabel(player)} · **${player.elo}** ELO`;
   });
   embed.setDescription(lines.join('\n'));
   embed.setFooter({ text: `${total} játékos a listán · legalább ${minDuels} párbaj kell hozzá · saját helyed: /1v1 profil` });
@@ -54,7 +51,6 @@ function buildProfileView({ user, player, recent, linked, self, title }) {
   embed.addFields(
     { name: 'ELO', value: `**${player.elo}** (legjobb: ${player.bestElo})`, inline: true },
     { name: 'Helyezés', value: rankText, inline: true },
-    { name: 'Mérleg', value: `${player.wins} győzelem · ${player.losses} vereség (${percent(player.winRate)})`, inline: false },
   );
   if (recent.length) {
     const lines = recent.map((duel) => {

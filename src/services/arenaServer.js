@@ -302,7 +302,8 @@ class ArenaServerService {
       const medals = ['🥇', '🥈', '🥉'];
       lines.push('', '**🏆 Toplista (ELO)**');
       this.topThree.forEach((player, index) => {
-        lines.push(`${medals[index]} ${playerLabel(player)} · **${player.elo}** · ${player.wins}–${player.losses}`);
+        // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01).
+        lines.push(`${medals[index]} ${playerLabel(player)} · **${player.elo}** ELO`);
       });
       lines.push('-# A teljes lista: `/1v1 toplista`');
     }

@@ -67,9 +67,8 @@
     }
     for (const row of rows) {
       const tr = document.createElement('tr');
-      const wins = Number(row.wins) || 0;
-      const losses = Number(row.losses) || 0;
-      for (const text of [`${Number(row.rank) || ''}.`, String(row.name ?? ''), String(Number(row.elo) || 0), `${wins}–${losses}`]) {
+      // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01): helyezés, név, ELO.
+      for (const text of [`${Number(row.rank) || ''}.`, String(row.name ?? ''), String(Number(row.elo) || 0)]) {
         const td = document.createElement('td');
         td.textContent = text;
         tr.append(td);
