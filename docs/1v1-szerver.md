@@ -147,6 +147,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
       (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
+    - **Előtag nélküli chat-parancsok** (`ChatTriggers.cs`, a tulajdonos kérése, 2026-11-01): ahogy a nagy szervereken,
+      elég a chatbe annyit írni, hogy `rtv`, `nominate <pálya>` (`nom`), `timeleft` – a `!` vagy `/` nélkül is működik.
+      A plugin a játékos nevében lefuttatja a pályaszavazó parancsát (`css_rtv`, `css_nominate`, `css_timeleft`), a
+      chat-üzenet ugyanúgy megjelenik. A szó után csak egy pályanév jöhet (betű, szám, `_`, `-`, `.`), így a chatből más
+      parancsot nem lehet lefuttatni. A beállításban (`ChatTriggers`) bővíthető, csak `css_` kezdetű parancs lehet;
+      üresen kikapcsolva.
     - **Párbaj után az ELO-változás a chatben** (`DuelFeed.cs`, a tulajdonos kérése, 2026-11-01, a Cybershoke
       „Points: 944 [+2 for Kill]” sorainak mintájára): mindkét játékos pár másodpercen belül látja, pl. „ELO: 1017
       [+16 győzelem · +1 fejlövés] · Ленгер ellen”, illetve „ELO: 984 [−16 vereség] · Rupa ellen”. Ha a napi párkorlát

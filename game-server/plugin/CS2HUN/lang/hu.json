@@ -37,7 +37,7 @@
   "cs2hun.help.afk": "{lime}!afk{default} – szünet (nem kapsz ellenfelet)",
   "cs2hun.help.elo": "{lime}!elo [név]{default} – ELO és helyezés",
   "cs2hun.help.top": "{lime}!top{default} – ELO-toplista",
-  "cs2hun.help.rtv": "{lime}!rtv{default} – pályaváltás szavazással · {lime}!nominate{default} – pálya ajánlása",
+  "cs2hun.help.rtv": "{lime}rtv{default} – pályaváltás szavazással · {lime}nominate <pálya>{default} – pálya ajánlása (! nélkül is)",
   "cs2hun.help.skins": "{lime}!ws{default} – skinek · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
   "cs2hun.help.dc": "{lime}!dc{default} – Discord · {lime}!web{default} – weboldal",
 
