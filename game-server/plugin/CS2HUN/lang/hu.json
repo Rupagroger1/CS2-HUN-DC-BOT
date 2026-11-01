@@ -2,24 +2,21 @@
   "cs2hun.prefix": "{silver}[ {lime}CS2-HUN {silver}]{default}",
 
   "cs2hun.join_ranked": "{gold}{0}{default} csatlakozott · {lime}{1} ELO{default} · {gold}{2}. hely",
-  "cs2hun.join_ranked_country": "{gold}{0}{default} csatlakozott · {lime}{3}{default} · {lime}{1} ELO{default} · {gold}{2}. hely",
   "cs2hun.join_elo": "{gold}{0}{default} csatlakozott · {lime}{1} ELO",
-  "cs2hun.join_elo_country": "{gold}{0}{default} csatlakozott · {lime}{2}{default} · {lime}{1} ELO",
   "cs2hun.join_new": "{gold}{0}{default} csatlakozott · {lime}új játékos{default} – sok sikert az arénában!",
-  "cs2hun.join_new_country": "{gold}{0}{default} csatlakozott · {lime}{1}{default} · {lime}új játékos{default} – sok sikert az arénában!",
   "cs2hun.leave": "{silver}{0} kilépett.",
 
   "cs2hun.streak": "{gold}{0}{default} már {lime}{1} párbajt{default} nyert sorban!",
   "cs2hun.new_leader": "{gold}{0}{default} az új {lime}1.{default} az ELO-toplistán!",
 
-  "cs2hun.elo": "{gold}{0}{default}: {lime}{1} ELO{default} · {2}",
+  "cs2hun.elo": "{gold}{0}{default}: {lime}{1} ELO{default} · {2}{default} · {lime}{3}{default} győzelem, {lightred}{4}{default} vereség",
   "cs2hun.rank_place": "{gold}{0}. hely",
   "cs2hun.rank_unranked": "még nincs a toplistán (legalább {0} párbaj kell)",
   "cs2hun.elo_none": "{gold}{0}{default} még nem játszott értékelt párbajt – az első győzelem után lesz ELO-ja.",
   "cs2hun.not_found": "{lightred}Nincs ilyen nevű játékos a szerveren: {0}",
 
   "cs2hun.top_title": "{lime}ELO-toplista{default} – a legjobbak:",
-  "cs2hun.top_line": "{gold}{0}.{default} {1} · {lime}{2} ELO",
+  "cs2hun.top_line": "{gold}{0}.{default} {1} · {lime}{2} ELO{default} · {3}–{4}",
   "cs2hun.top_more": "A teljes lista és a profilod: {lime}cs2hun.hu/1v1",
   "cs2hun.top_empty": "A toplista még üres (legalább {0} párbaj kell a felkerüléshez).",
   "cs2hun.offline": "{lightred}Az ELO-adatok most nem érhetők el, próbáld újra egy perc múlva.",
@@ -44,10 +41,8 @@
   "cs2hun.help.skins": "{lime}!ws{default} – skinek · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
   "cs2hun.help.dc": "{lime}!dc{default} – Discord · {lime}!web{default} – weboldal",
 
-  "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem] · {gold}{2}{default} ellen",
-  "cs2hun.duel_win_bonus": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem · {lime}+{2}{default} fejlövés] · {gold}{3}{default} ellen",
+  "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem{2}] · {gold}{3}{default} ellen",
+  "cs2hun.duel_bonus": " · {lime}+{0}{default} fejlövés",
   "cs2hun.duel_loss": "ELO: {lightred}{0}{default} [{lightred}−{1}{default} vereség] · {gold}{2}{default} ellen",
-  "cs2hun.duel_unrated": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen naponta {lime}{1}{default} párbaj számít.",
-
-  "cs2hun.damage_report": "{gold}{0}{default} {lime}{1} HP{default}-val maradt · te: {lime}{2}{default} találat, {lime}{3}{default} sebzés · ő: {lime}{4}{default} találat, {lime}{5}{default} sebzés"
+  "cs2hun.duel_unrated": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen naponta {lime}{1}{default} párbaj számít."
 }
