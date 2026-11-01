@@ -119,7 +119,23 @@ function cardText(message) {
   const previewTools = require(src('admin/previewTools.js'));
   const giveaways = require(src('giveaways.js'));
   const command = env.load('nyeremenyjatek');
+  // A /event kártyarajzolója: a próba a valódit futtatja, de megjegyzi, milyen adatokkal (a kép tartalma így ellenőrizhető).
+  // CARD_PREVIEW_DIR=<mappa>: a kártyák képe oda is kimentődik (átnézéshez).
+  const eventCardModule = require(src('services/eventCard.js'));
+  const cardCalls = [];
+  env.stubModule('services/eventCard.js', {
+    ...eventCardModule,
+    async renderEventCard(cardData) {
+      const buffer = await eventCardModule.renderEventCard(cardData);
+      cardCalls.push({ data: cardData, buffer });
+      if (process.env.CARD_PREVIEW_DIR) {
+        require('fs').writeFileSync(path.join(process.env.CARD_PREVIEW_DIR, `event-card-${cardCalls.length}-${cardData.status}.png`), buffer);
+      }
+      return buffer;
+    },
+  });
   const eventCommand = env.load('event');
+  const pngSize = (buffer) => [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
 
   let manager = new GiveawayManager(client, { pollIntervalMs: HOUR });
   client.giveawayManager = manager;
@@ -172,12 +188,14 @@ function cardText(message) {
     await env.advance(500);
     return interaction;
   }
-  async function runEvent(user) {
-    const interaction = world.command(eventCommand, user);
+  async function runEvent(user, options = {}) {
+    const interaction = world.command(eventCommand, user, options);
     await env.advance(1500);
     await interaction.done;
     return interaction;
   }
+  // A kártyák avatarja ne a hálózatról jöjjön (a próba offline): a kamu tagoknak nincs avatar-címe.
+  Object.getPrototypeOf(client.user).displayAvatarURL = () => '';
   // Meghívott tag: a fiókja a megadott korú (a Discord-azonosítóból számít), a meghívó linkjén lépett be (invite_members,
   // ahogy az inviteTracker írja), és a belépését a member_lifecycle is jegyzi.
   async function invitee(name, inviter, { ageDays = 400, joinedAt = Date.now(), firstJoinedAt = joinedAt } = {}) {
@@ -430,38 +448,53 @@ function cardText(message) {
       lateStanding.tickets === 0 && lateStanding.invites.length === 1 && lateStanding.invites[0].valid, JSON.stringify(lateStanding));
   });
 
-  await section('AG9c /event: saját állás, meghívottak, esély, Jelentkezem gomb', async () => {
+  await section('AG9c /event: nyilvános kártya (pontok, jegyek, meghívottak, helyezés, esély) és a gombjai', async () => {
+    const lastCard = () => cardCalls[cardCalls.length - 1];
     const mine = await runEvent(mixed);
-    const text = cardText(mine.replyMessage);
-    show('/event (bent van, meghívottakkal)', text);
-    check('privát válasz', mine.replyMessage?.ephemeral === true);
-    check('bent van, 100 / 100 pont, 3 jegy (1 + 2 meghívás)',
-      /Bent vagy a sorsolásban/.test(text) && /100 \/ 100/.test(text) && /\*\*3\*\* \(1 a pontokért \+ 2 meghívásért\)/.test(text), text);
-    check('a meghívottak az okokkal', /✅ <@/.test(text) && /még csak 5 \/ 20 pontja van/.test(text) && /túl friss fiók/.test(text) && /korábban már tag volt/.test(text), text);
-    check('jelentkezők, összes jegy, esély, sorsolás ideje', /tag van bent/.test(text) && /jegy összesen/.test(text) && /Esélyed most:/.test(text) && /Sorsolás:/.test(text), text);
+    const card = lastCard();
+    check('nyilvános válasz (mindenki látja), képpel', mine.replyMessage?.ephemeral === false
+      && [...(mine.replyMessage?.attachments?.values() ?? [])].some((file) => file.name === `event-${mixed.id}.png`), JSON.stringify([...(mine.replyMessage?.attachments?.values() ?? [])]));
+    check('a kép 1100 px széles PNG', card && pngSize(card.buffer)[0] === 1100, card ? String(pngSize(card.buffer)) : 'nincs kép');
+    check('a kártyán: bent van, 100 pont, 3 jegy (1 pontért + 2 meghívásért), 2 érvényes meghívott',
+      card?.data.status === 'entered' && card.data.standing.points === 100 && card.data.standing.tickets === 3
+      && card.data.standing.activityTickets === 1 && card.data.standing.inviteTickets === 2
+      && card.data.standing.invites.filter((invite) => invite.valid).length === 2, JSON.stringify(card?.data));
+    check('a kártyán: helyezés, pontgyűjtők, jelentkezők, jegyek, esély, nyeremény, sorsolás',
+      card.data.rank >= 1 && card.data.collectors >= card.data.rank && card.data.entrants >= 4 && card.data.totalTickets >= card.data.chanceTickets
+      && card.data.chanceTickets === 3 && card.data.prize === 'Ursus Knife | Vanilla' && card.data.endTime === Number(giveaway.end_time), JSON.stringify(card.data));
     const buttons = mine.replyMessage.buttons();
-    check('nincs Jelentkezem gomb (már bent van), van gomb a posztra', !buttons.some((button) => button.label === 'Jelentkezem') && buttons.some((button) => button.url?.includes(post.id)), JSON.stringify(buttons));
+    check('gombok: Jelentkezés / állásom (a nyereményjátéké) és a posztra mutató',
+      buttons.some((button) => button.customId === `giveaway:join:${giveaway.id}` && button.label === 'Jelentkezés / állásom') && buttons.some((button) => button.url?.includes(post.id)),
+      JSON.stringify(buttons));
 
-    const none = await runEvent(late);
-    const noneText = cardText(none.replyMessage);
-    show('/event (pont nélkül)', noneText);
-    check('pont nélkül: mennyi hiányzik, 0 jegy, a meghívás csak bent számít',
-      /Még nem vagy bent/.test(noneText) && /Még \*\*\d+ pont\*\* kell/.test(noneText) && /0 – a jegyekhez előbb 100 pont kell/.test(noneText)
-      && /akkor számít, ha a saját 100 pontod is megvan/.test(noneText), noneText);
+    await runEvent(voicer);
+    check('helyezés: a legtöbb pont (20 óra voice = 400) az első hely', lastCard().data.rank === 1 && lastCard().data.standing.points === 400, JSON.stringify(lastCard().data.rank));
 
-    const tooYoung = await runEvent(young);
-    check('fiatal fiók: kiírja a fiók-feltételt', /legalább 30 napos Discord-fiók/.test(cardText(tooYoung.replyMessage)), cardText(tooYoung.replyMessage));
+    const other = await runEvent(chatter, { tag: mixed });
+    check('tag opcióval más állása is megnézhető', lastCard().data.userId === mixed.id && other.replyMessage?.ephemeral === false);
+
+    await runEvent(late);
+    check('pont nélküli meghívó: még gyűjt, 0 jegy, nincs esély, a meghívottja látszik',
+      lastCard().data.status === 'collecting' && lastCard().data.chanceTickets === 0 && lastCard().data.standing.tickets === 0
+      && lastCard().data.standing.invites.length === 1, JSON.stringify(lastCard().data));
+
+    await runEvent(young);
+    check('fiatal fiók: „túl friss fiók” állapot', lastCard().data.status === 'young', lastCard().data.status);
 
     const ready = await member('Jogosult');
     await addVoice(ready, 6 * 3600);
     const eligible = await runEvent(ready);
-    check('megvan a pont, de nem jelentkezett: figyelmeztet és Jelentkezem gombot ad',
-      /Megvan a pontod, de még nem jelentkeztél/.test(cardText(eligible.replyMessage)) && eligible.replyMessage.buttons().some((button) => button.label === 'Jelentkezem'),
-      cardText(eligible.replyMessage));
-    const press = world.click(ready, eligible.replyMessage, 'Jelentkezem');
+    check('megvan a pont, de nem jelentkezett: „jelentkezhet” állapot', lastCard().data.status === 'eligible', lastCard().data.status);
+    const press = world.click(ready, eligible.replyMessage, 'giveaway:join');
     await manager.handleButton(press);
     await env.advance(500);
-    check('a /event gombjával bekerült', /Bent vagy a sorsolásban/.test(replyOf(press)) && (await entriesOf(giveaway.id)).includes(ready.id), replyOf(press));
+    check('a kártya gombjával bekerült (a válasz csak neki szól)', /Bent vagy a sorsolásban/.test(replyOf(press)) && press.replyMessage?.ephemeral === true
+      && (await entriesOf(giveaway.id)).includes(ready.id), replyOf(press));
+    const lurkerPress = world.click(veteran, mine.replyMessage, 'giveaway:join');
+    await manager.handleButton(lurkerPress);
+    await env.advance(500);
+    check('más kártyáján a gomb a megnyomó saját állását mutatja', /Még nem vagy bent/.test(replyOf(lurkerPress)) && lurkerPress.replyMessage?.ephemeral === true, replyOf(lurkerPress));
+
   });
 
   await section('AG9d felhívás: egyszer a config szobába, /admin teszt event-felhívás', async () => {
@@ -519,7 +552,7 @@ function cardText(message) {
     const after = await click(late, post).catch(() => null);
     check('a lezárt játék gombja nem nyomható', after === null);
     const noEvent = await runEvent(chatter);
-    check('/event a vége után: most nem fut event', /Most nem fut aktivitási event/.test(cardText(noEvent.replyMessage)), cardText(noEvent.replyMessage));
+    check('/event a vége után: most nem fut event (kép nélkül)', /Most nem fut Community Event/.test(noEvent.replyMessage?.text() ?? '') && !noEvent.replyMessage?.attachments?.size, noEvent.replyMessage?.text());
   });
 
   await section('AG11 újrasorsolás és jelentkezőlista (/admin nyereményjáték)', async () => {

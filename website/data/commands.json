@@ -129,22 +129,29 @@
     },
     "event": {
       "category": "rang",
-      "summary": "Az aktivitási event (Community Event) saját állásod: pontok, jegyek, meghívottak és a nyerési esélyed.",
+      "summary": "A Community Event állása kártyán: pontok, jegyek, meghívottak, helyezés és a nyerési esély – mindenki látja.",
       "details": [
-        "Amíg fut aktivitási event, a parancs megmutatja, hány pontot gyűjtöttél az event kezdete óta (1 üzenet = 1 pont, 3 perc voice = 1 pont), bent vagy-e már a sorsolásban, hány jegyed van, és mekkora most az esélyed.",
-        "A jelentkezéshez meghatározott pont kell (pl. 100). Több pontért több jegy jár (200 pont = 2, 300 pont = 3 jegy), és minden meghívott barátod, aki az event alatt jön és aktív is lesz, +1 jegyet ér (legfeljebb +2). A parancs azt is mutatja, melyik meghívottad számít már, és melyik miért nem még.",
-        "Ha megvan a pontod, de még nem jelentkeztél, a válasz alatt egy Jelentkezem gomb is van."
+        "Amíg fut a Community Event, a parancs egy kártyát küld a szobába: hány pontot gyűjtöttél az event kezdete óta (1 üzenet = 1 pont, 3 perc voice = 1 pont), hányadik vagy a pontgyűjtők között, bent vagy-e már a sorsolásban, hány jegyed van, és mekkora most az esélyed.",
+        "A jelentkezéshez meghatározott pont kell (pl. 100). Több pontért több jegy jár (200 pont = 2, 300 pont = 3 jegy), és minden meghívott barátod, aki az event alatt jön és aktív is lesz, +1 jegyet ér (legfeljebb +2).",
+        "A kártya alatti gombbal bárki jelentkezhet, vagy megnézheti a saját állását (ezt csak ő látja)."
       ],
       "examples": [
         {
           "cmd": "/event",
-          "text": "A saját állásod a futó eventben."
+          "text": "A saját állásod kártyán."
+        },
+        {
+          "cmd": "/event tag:@Barátod",
+          "text": "Egy barátod állása."
         }
       ],
       "notes": [
         "Csak a valódi aktivitás számít: az üzenet legalább 8 karakter, és 20 másodpercenként egy számít; voice-ban ne legyél némítva, egyedül vagy AFK-ban.",
-        "A válasz csak neked látszik, ezért bármelyik szobában használhatod."
-      ]
+        "A kártyát mindenki látja, ezért a #bot-parancsok szobában használd."
+      ],
+      "options": {
+        "tag": "Egy másik tag állása. Ha üresen hagyod, a sajátod jelenik meg."
+      }
     },
     "kredit": {
       "category": "kredit",

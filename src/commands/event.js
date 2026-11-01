@@ -1,156 +1,178 @@
-const { ButtonBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder } = require('discord.js');
+const {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  MessageFlags,
+  SlashCommandBuilder,
+} = require('discord.js');
 const { hasEntry, listEntries } = require('../giveaways');
+const { initDatabase } = require('../database');
 const { accountCreatedAt, formatVoice } = require('../services/activityGiveaway');
-const ui = require('../admin/ui');
+const { renderEventCard } = require('../services/eventCard');
+const { withTimeout } = require('../services/asyncUtils');
 
-// /event: az aktivitási event (pontküszöbös nyereményjáték) saját állása, csak a parancs kiadójának. Megmutatja a pontokat
-// (üzenet, voice), a jegyeket (pontokért és meghívásért), az event alatt meghívott tagokat (melyik számít és melyik miért
-// nem még), a jelentkezők és a jegyek számát, a nyerési esélyt és a hátralévő időt. Ha megvan a pont, de még nem
-// jelentkezett, egy Jelentkezem gombot is ad (ugyanaz a gomb, mint a nyereményjáték posztján).
-const BAR_SEGMENTS = 10;
-const INVITE_LIST_LIMIT = 10;
-const IGNORABLE_CODES = new Set([10062, 10008, 40060]);
+// /event [tag]: a Community Event (aktivitási nyereményjáték) állása egy kártyán, mindenkinek látható, hogy a tagok lássák
+// egymás állását (a tulajdonos kérése, 2026-11-01). A /rank és az /invites kártyák stílusában: pontok, haladás 300
+// pontig, jegyek (pontokért + meghívásért), meghívottak, helyezés a pontgyűjtők között, a sorsolás ideje és az esély.
+// A kártya alatt a nyereményjáték gombja (bárki megnyomhatja: a saját állását látja, és ha megvan a pontja, bekerül)
+// és a nyereményjáték posztjára mutató gomb. Mint a többi kártyás parancs, a #bot-parancsok szobában fut.
+const RENDER_TIMEOUT_MS = Number.parseInt(process.env.EVENT_CARD_RENDER_TIMEOUT_MS ?? '15000', 10);
 
-function progressBar(value, max) {
-  const filled = Math.max(0, Math.min(BAR_SEGMENTS, Math.floor((value / Math.max(1, max)) * BAR_SEGMENTS)));
-  return `${'▰'.repeat(filled)}${'▱'.repeat(BAR_SEGMENTS - filled)}`;
+function resolveDisplayName(member, user) {
+  return member?.displayName || user?.globalName || user?.username || 'Ismeretlen';
 }
 
-function percent(part, whole) {
-  if (!whole) return '0%';
-  const value = (part / whole) * 100;
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1).replace('.', ',')}%`;
+// A /boltban vásárolt avatar-díszek (keret, fény), mint a /rank és az /invites kártyán. Csak olvas.
+async function loadAvatarDecorations(guildId, userId) {
+  const db = await initDatabase();
+  const row = await db.get(
+    'SELECT equipped_avatar_frame_id AS frameId, equipped_avatar_glow_id AS glowId FROM user_stats WHERE guild_id = ? AND user_id = ?',
+    guildId,
+    userId,
+  );
+  return row ? { frameId: row.frameId ?? null, glowId: row.glowId ?? null } : null;
 }
 
-function pointsSection(state, standing) {
-  const target = state.minPoints * state.maxTickets;
-  const lines = [
-    `**Pontjaid:** ${progressBar(standing.points, state.minPoints)} **${standing.points} / ${state.minPoints}**`,
-    `💬 Üzenet: **${standing.messages}** pont · 🎙️ Voice: ${formatVoice(standing.voiceSeconds)} = **${standing.voicePoints}** pont`,
-  ];
-  if (standing.points < state.minPoints) {
-    const missing = state.minPoints - standing.points;
-    lines.push(`Még **${missing} pont** kell: pl. ${missing} üzenet vagy kb. ${formatVoice(missing * state.voiceSecondsPerPoint)} voice, vagy a kettő keverve.`);
-  } else if (standing.points < target) {
-    const next = (standing.activityTickets + 1) * state.minPoints;
-    lines.push(`Következő jegy: **${next} pontnál** (még ${next - standing.points} pont).`);
-  } else {
-    lines.push(`A pontokért járó jegyek maximumát (${state.maxTickets}) elérted.`);
+function buildButtons(giveaway) {
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`giveaway:join:${giveaway.id}`)
+      .setLabel('Jelentkezés / állásom')
+      .setStyle(ButtonStyle.Primary)
+      .setEmoji('🎟️'),
+  );
+  if (giveaway.message_id) {
+    row.addComponents(new ButtonBuilder()
+      .setStyle(ButtonStyle.Link)
+      .setLabel('Nyereményjáték')
+      .setEmoji('🎁')
+      .setURL(`https://discord.com/channels/${giveaway.guild_id}/${giveaway.channel_id}/${giveaway.message_id}`));
   }
-  return lines;
+  return [row];
 }
 
-function ticketSection(state, standing) {
-  if (standing.activityTickets <= 0) {
-    return [`🎟️ **Jegyeid:** 0 – a jegyekhez előbb ${state.minPoints} pont kell.`];
-  }
-  const invite = standing.inviteTickets ? ` + ${standing.inviteTickets} meghívásért` : '';
-  return [`🎟️ **Jegyeid:** **${standing.tickets}** (${standing.activityTickets} a pontokért${invite})`];
-}
-
-function inviteSection(state, standing, describeReason) {
-  if (state.inviteBonusMax <= 0) return [];
-  const invites = standing.invites ?? [];
-  const lines = [`👥 **Meghívottjaid az event alatt:** ${invites.filter((invite) => invite.valid).length} számít (max. +${state.inviteBonusMax} jegy)`];
-  if (!invites.length) {
-    lines.push(`Még senkit nem hívtál meg. Minden barátod, aki a meghívó linkeden jön, és aktív lesz (legalább ${state.inviteMinPoints} pont), +1 jegyet ér.`);
-  } else {
-    const sorted = [...invites].sort((left, right) => Number(right.valid) - Number(left.valid) || right.points - left.points);
-    for (const invite of sorted.slice(0, INVITE_LIST_LIMIT)) {
-      lines.push(invite.valid
-        ? `✅ <@${invite.userId}> – ${invite.points} pont`
-        : `${invite.reason === 'inactive' ? '⏳' : '❌'} <@${invite.userId}> – ${describeReason(state, invite)}`);
-    }
-    if (sorted.length > INVITE_LIST_LIMIT) lines.push(`-# +${sorted.length - INVITE_LIST_LIMIT} további meghívott`);
-  }
-  if (standing.activityTickets <= 0) {
-    lines.push(`-# A meghívásért járó jegy akkor számít, ha a saját ${state.minPoints} pontod is megvan.`);
-  }
-  return lines;
-}
-
-function statusIntro({ state, standing, entered, oldEnough, readyAt }) {
-  if (entered) return '✅ **Bent vagy a sorsolásban.**';
-  if (!oldEnough) {
-    const days = Math.round(state.minAccountAgeMs / (24 * 60 * 60 * 1000));
-    return readyAt < state.endTime
-      ? `⛔ **Ehhez az eventhez legalább ${days} napos Discord-fiók kell.** A fiókod <t:${Math.floor(readyAt / 1000)}:R> lesz elég régi.`
-      : `⛔ **Ehhez az eventhez legalább ${days} napos Discord-fiók kell**, a tiéd az event végéig sem lesz az.`;
-  }
-  if (standing.points >= state.minPoints) return '🟡 **Megvan a pontod, de még nem jelentkeztél!** Nyomd meg lent a Jelentkezem gombot.';
-  return '⏳ **Még nem vagy bent a sorsolásban.** Gyűjtsd össze a pontot, aztán jelentkezz.';
+function buildFallbackEmbed({ displayName, avatarUrl, giveaway, state, standing, status, rank, collectors, entrants, totalTickets, chanceTickets }) {
+  const statusText = {
+    entered: '✅ Bent van a sorsolásban',
+    eligible: '🟡 Megvan a pontja, jelentkezhet',
+    collecting: '⏳ Még gyűjt',
+    young: '⛔ Túl friss fiók ehhez az eventhez',
+  }[status];
+  const tickets = standing.activityTickets > 0 ? standing.tickets : 0;
+  return new EmbedBuilder()
+    .setColor(0xf97316)
+    .setAuthor({ name: displayName, iconURL: avatarUrl || undefined })
+    .setTitle(`Community Event – ★ ${giveaway.prize}`)
+    .setDescription(statusText)
+    .addFields(
+      { name: 'Pont', value: `**${standing.points}** / ${state.minPoints * state.maxTickets}`, inline: true },
+      { name: 'Helyezés', value: rank ? `#${rank} / ${collectors}` : '–', inline: true },
+      { name: 'Jegy', value: String(tickets), inline: true },
+      { name: 'Üzenet', value: `${standing.messages} pont`, inline: true },
+      { name: 'Voice', value: `${formatVoice(standing.voiceSeconds)} = ${standing.voicePoints} pont`, inline: true },
+      { name: 'Esély', value: chanceTickets ? `${((chanceTickets / Math.max(1, totalTickets)) * 100).toFixed(1).replace('.', ',')}%` : '–', inline: true },
+      { name: 'Sorsolás', value: `<t:${Math.floor(state.endTime / 1000)}:F> · ${entrants} tag bent, ${totalTickets} jegy`, inline: false },
+    );
 }
 
 const data = new SlashCommandBuilder()
   .setName('event')
-  .setDescription('Az aktivitási event: hol tartasz, hány jegyed van, és kiket hívtál meg.')
-  .setDMPermission(false);
+  .setDescription('A Community Event állása kártyán: pontok, jegyek, meghívottak, helyezés.')
+  .setDMPermission(false)
+  .addUserOption((option) => option
+    .setName('tag')
+    .setDescription('Kinek az állását nézed meg? Üresen hagyva a sajátod.')
+    .setRequired(false));
 
 async function execute(interaction) {
   if (!interaction.inGuild() || !interaction.guild) {
     await interaction.reply({ content: 'Ez a parancs csak a szerveren használható.', flags: MessageFlags.Ephemeral });
     return;
   }
-  const res = ui.createResponder(interaction);
+  const manager = interaction.client.giveawayManager;
+  if (!manager?.activity) {
+    await interaction.reply({ content: 'A nyereményjáték-rendszer most nem fut. Próbáld újra pár perc múlva.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const targetUser = interaction.options.getUser('tag') ?? interaction.user;
+  if (targetUser.bot) {
+    await interaction.reply({ content: 'Botoknak nincs állásuk az eventben.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+
+  await interaction.deferReply();
+  const guild = interaction.guild;
+  const current = await manager.findActiveActivityGiveaway(guild.id);
+  if (!current) {
+    await interaction.editReply({ content: 'Most nem fut Community Event. Figyeld a bejelentéseket!' });
+    return;
+  }
+  const { giveaway, activity: state } = current;
+  const member = interaction.options.getMember('tag')
+    ?? (targetUser.id === interaction.user.id ? interaction.member : null)
+    ?? guild.members.cache.get(targetUser.id)
+    ?? null;
+
+  const [standing, entered, entries, ranking, decorations] = await Promise.all([
+    manager.activity.standingOf(state, targetUser.id),
+    hasEntry(giveaway.id, targetUser.id),
+    listEntries(giveaway.id),
+    manager.activity.ranking(state),
+    loadAvatarDecorations(guild.id, targetUser.id).catch(() => null),
+  ]);
+  const summary = await manager.activity.summary(state, entries);
+  const { rank, collectors } = manager.activity.rankOf(ranking, targetUser.id, standing.points);
+  const oldEnough = accountCreatedAt(targetUser) + state.minAccountAgeMs <= Date.now();
+  let status = 'collecting';
+  if (entered) status = 'entered';
+  else if (!oldEnough) status = 'young';
+  else if (standing.points >= state.minPoints) status = 'eligible';
+
+  // A gyorsítótárazott összesítő (1 perc) helyett a tag friss jegyszáma számít.
+  const chanceTickets = entered ? Math.max(1, standing.tickets) : 0;
+  const hadEntry = summary.tickets[targetUser.id] !== undefined;
+  const totalTickets = summary.total - (summary.tickets[targetUser.id] ?? 0) + chanceTickets;
+  const entrants = summary.count - (hadEntry ? 1 : 0) + (entered ? 1 : 0);
+
+  const displayName = resolveDisplayName(member, targetUser);
+  const avatarUrl = member?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 256 })
+    ?? targetUser.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 256 })
+    ?? null;
+  const cardData = {
+    displayName,
+    avatarUrl,
+    userId: targetUser.id,
+    decorations,
+    prize: String(giveaway.prize ?? '').replace(/^★\s*/, ''),
+    endTime: state.endTime,
+    status,
+    rank,
+    collectors,
+    standing,
+    minPoints: state.minPoints,
+    maxTickets: state.maxTickets,
+    voiceSecondsPerPoint: state.voiceSecondsPerPoint,
+    inviteBonusMax: state.inviteBonusMax,
+    entrants,
+    totalTickets,
+    chanceTickets,
+  };
+  const components = buildButtons(giveaway);
+
   try {
-    const manager = interaction.client.giveawayManager;
-    if (!manager?.activity) {
-      await res.show(ui.errorCard('A nyereményjáték-rendszer most nem fut. Próbáld újra pár perc múlva.'));
-      return;
-    }
-    await res.loading('Állás betöltése…');
-    const current = await manager.findActiveActivityGiveaway(interaction.guildId);
-    if (!current) {
-      await res.show(ui.noticeCard('Most nem fut aktivitási event. Figyeld a bejelentéseket!', '🎯 Community Event'));
-      return;
-    }
-    const { giveaway, activity: state } = current;
-    const userId = interaction.user.id;
-    const [standing, entered, entries] = await Promise.all([
-      manager.activity.standingOf(state, userId),
-      hasEntry(giveaway.id, userId),
-      listEntries(giveaway.id),
-    ]);
-    const summary = await manager.activity.summary(state, entries);
-    const readyAt = accountCreatedAt(interaction.user) + state.minAccountAgeMs;
-    const oldEnough = readyAt <= Date.now();
-    const open = manager.activity.isOpen(state);
-
-    const mine = entered ? Math.max(1, standing.tickets) : 0;
-    const total = summary.total - (summary.tickets[userId] ?? 0) + mine;
-    const drawLines = [
-      `⏰ **Sorsolás:** ${ui.fullDate(state.endTime)} (${ui.relative(state.endTime)})`,
-      `👥 **${ui.formatNumber(summary.count - (summary.tickets[userId] ? 1 : 0) + (entered ? 1 : 0))}** tag van bent · 🎟️ **${ui.formatNumber(total)}** jegy összesen`,
-      entered ? `🍀 **Esélyed most:** ${percent(mine, total)}` : null,
-    ];
-
-    const buttons = [];
-    if (!entered && open && oldEnough && standing.points >= state.minPoints) {
-      buttons.push(new ButtonBuilder().setCustomId(`giveaway:join:${giveaway.id}`).setLabel('Jelentkezem').setStyle(ButtonStyle.Success).setEmoji('🎟️'));
-    }
-    if (giveaway.message_id) {
-      buttons.push(new ButtonBuilder()
-        .setStyle(ButtonStyle.Link)
-        .setLabel('A nyereményjáték posztja')
-        .setURL(`https://discord.com/channels/${giveaway.guild_id}/${giveaway.channel_id}/${giveaway.message_id}`));
-    }
-
-    await res.show(ui.card({
-      color: entered ? ui.COLORS.success : ui.COLORS.info,
-      title: `🎯 Community Event – ${ui.plainText(giveaway.prize, 80)}`,
-      intro: statusIntro({ state, standing, entered, oldEnough, readyAt }),
-      sections: [
-        pointsSection(state, standing),
-        [...ticketSection(state, standing), ...inviteSection(state, standing, (s, invite) => manager.activity.describeInviteReason(s, invite))],
-        drawLines,
-      ],
-      footer: `1 pont = 1 üzenet (legalább ${manager.activity.rules.minLength} karakter, ${Math.round(manager.activity.rules.cooldownMs / 1000)} mp-enként egy) vagy ${Math.round(state.voiceSecondsPerPoint / 60)} perc voice (nem némítva, nem egyedül, nem AFK-ban)`,
-      rows: buttons.length ? [ui.row(...buttons)] : [],
-    }));
+    const buffer = await withTimeout(() => renderEventCard(cardData), RENDER_TIMEOUT_MS, 'Event-kártya renderelése');
+    await interaction.editReply({
+      files: [new AttachmentBuilder(buffer, { name: `event-${targetUser.id}.png` })],
+      components,
+    });
   } catch (error) {
-    if (IGNORABLE_CODES.has(error?.code) || error?.code === 'InteractionAlreadyReplied') return;
-    console.error(`/event hiba: ${error.message}`);
-    await res.show(ui.errorCard(ui.describeFailure(error))).catch(() => {});
+    console.error(`Event-kártya renderelése sikertelen: ${error.message}`);
+    await interaction.editReply({
+      embeds: [buildFallbackEmbed({ ...cardData, giveaway, state })],
+      components,
+    });
   }
 }
 
@@ -158,7 +180,8 @@ module.exports = {
   data,
   execute,
   rateLimitMs: 3000,
-  // A válasz mindig csak a kiadónak szól (V2 kártya), ezt a parancs maga intézi.
-  disablePrivateErrorTransport: true,
-  timeoutMs: 30 * 1000,
+  preventConcurrentUsage: true,
+  busyMessage: 'Az event-kártyád még készül. Várd meg, amíg befejeződik.',
+  disableAutoPrivateReplyTransport: true,
+  timeoutMs: 40 * 1000,
 };

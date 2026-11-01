@@ -32,12 +32,20 @@ a nyereményjáték a régi módon működik, feltétel nélkül.
 A poszton látszik a feltétel és az, hogy hányan vannak már bent. A végén a bot kihirdeti a nyertest (a jogosultak és a
 jegyek számával), a #log-ba pedig a nyertes állása is bekerül (pont, üzenet, voice, jegy).
 
-## /event
+## /event [tag]
 
-Bárki, bármelyik szobában: a saját állás, csak neki látszik. Pontok (üzenet, voice), hány pont hiányzik vagy mikor jár a
-következő jegy, a jegyek (pontokért + meghívásért), az event alatt meghívott tagok (melyik számít, és melyik miért nem még:
-kevés pont, friss fiók, visszatérő tag), hányan vannak bent, hány jegy van összesen, a nyerési esély és a sorsolás ideje.
-Ha megvan a pont, de még nem jelentkezett, egy Jelentkezem gombot is ad; mellette gomb a nyereményjáték posztjára.
+Kártya, mindenkinek látható (a tagok lássák egymás állását), a /rank és az /invites kártyák stílusában
+(`src/services/eventCard.js`). Mint a többi kártyás parancs, a #bot-parancsok szobában fut; a `tag` opcióval más állása is
+megnézhető.
+
+- Fejléc: COMMUNITY EVENT, a nyeremény, a sorsolás ideje és a hátralévő idő, a kés képe (`src/assets/event/ursus-knife-card.png`).
+- A tag: avatar (a /boltban vett kerettel, fénnyel), név, állapot (bent a sorsolásban / jelentkezhet / még gyűjt / túl friss
+  fiók), helyezés a pontgyűjtők között, a pontszám.
+- Haladássáv 0-tól 300 pontig (100: jelentkezés, 200: 2 jegy, 300: 3 jegy) és a következő cél.
+- Csempék: üzenet-pont, voice (idő és pont), érvényes meghívottak, jegyek (pontokért + meghívásért).
+- Lábléc: hányan vannak bent, hány jegy van összesen, és a tag esélye.
+- A kártya alatt a nyereményjáték gombja (bárki megnyomhatja: a saját állását látja privátban, és ha megvan a pontja,
+  bekerül) és a posztra mutató gomb. Ha a kép nem készül el, egy embed mutatja ugyanezt.
 
 ## A felhívás
 
