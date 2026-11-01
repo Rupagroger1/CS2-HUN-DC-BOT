@@ -147,6 +147,23 @@ async function markGiveawayCompleted(id, { completedAt = null, winnerIds = null 
   return { changes: result?.changes ?? 0 };
 }
 
+// A nyereményjáték visszavonása (a posztját törölték): sorsolás nélkül lezárul, 'cancelled' állapotba kerül.
+async function markGiveawayCancelled(id, cancelledAt = Date.now()) {
+  const db = await initDatabase();
+  const result = await db.run(
+    `
+      UPDATE giveaways
+      SET status = 'cancelled',
+          completed_at = ?
+      WHERE id = ?
+        AND status IN ('pending', 'active')
+    `,
+    cancelledAt,
+    id,
+  );
+  return { changes: result?.changes ?? 0 };
+}
+
 async function updateGiveawayWinners(id, { winnerIds = null, completedAt = null } = {}) {
   const db = await initDatabase();
   await db.run(
@@ -272,6 +289,7 @@ module.exports = {
   getActiveGiveaways,
   getDueGiveaways,
   markGiveawayCompleted,
+  markGiveawayCancelled,
   updateGiveawayWinners,
   setGiveawayEndTime,
   listRecentGiveaways,

@@ -20,7 +20,7 @@ const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 const MIN_ACTIVITY_POINTS = 10;
 const MAX_ACTIVITY_POINTS = 5000;
 const ENTRY_PREVIEW_COUNT = 15;
-const STATUS_LABELS = { pending: '⏳ indul', active: '🟢 aktív', completed: '🏁 lezárult' };
+const STATUS_LABELS = { pending: '⏳ indul', active: '🟢 aktív', completed: '🏁 lezárult', cancelled: '🗑️ törölve' };
 
 function giveawayLink(giveaway) {
   return giveaway.message_id
@@ -149,7 +149,11 @@ async function finish(interaction, res) {
   if (!manager) actions.fail('A nyereményjáték-rendszer nem fut.');
   const giveaway = await resolveGiveaway(interaction);
   if (giveaway.status !== 'active') {
-    actions.fail(giveaway.status === 'completed' ? 'Ez a nyereményjáték már lezárult. Új nyertest az „újrasorsolás” ad.' : 'Ez a nyereményjáték még nem indult el.');
+    const reasons = {
+      completed: 'Ez a nyereményjáték már lezárult. Új nyertest az „újrasorsolás” ad.',
+      cancelled: 'Ez a nyereményjáték törölve lett (a posztját törölték), nincs mit lezárni.',
+    };
+    actions.fail(reasons[giveaway.status] ?? 'Ez a nyereményjáték még nem indult el.');
   }
   await res.loading('Sorsolás…');
   await setGiveawayEndTime(giveaway.id, Date.now());

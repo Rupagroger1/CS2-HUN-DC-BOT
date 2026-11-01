@@ -70,6 +70,11 @@ pengét. A `src/` alá kerül, mert a telepítés csak azt viszi fel a szerverre
   az élő, lezártnál a sorsoláskori állás), a teljes lista TXT-ben a meghívottak számával.
 - `/admin nyereményjáték újrasorsolás`: a jegyek szerint sorsol újra, a korábbi nyertes és a kilépettek nélkül.
 - `/admin nyereményjáték befejezés`: azonnali lezárás és sorsolás.
+- **Törlés:** ha egy futó nyereményjáték (bármelyik, nem csak az aktivitási) posztját törlöd, a bot azonnal visszavonja:
+  nincs sorsolás és kihirdetés, az időzítők és a pontszámlálás leállnak, a `/event` sem mutatja, a #log-ba
+  „Nyereményjáték törölve” kerül, az állapota `cancelled` (a listákban „🗑️ törölve”). Ha a poszt a bot leállása alatt
+  tűnt el, induláskor a poszt frissítése veszi észre („ismeretlen üzenet”), és ugyanígy visszavonja; jogosultsági vagy
+  hálózati hibánál nem.
 
 ## Működés
 
@@ -97,4 +102,6 @@ a súlyozás aránya (6000 sorsolással), és hogy a feltétel nélküli nyerem�
 érvényes meghívott üzenettel és voice-szal, kevés pont, friss fiók, visszatérő tag, az event előtt belépett, a +2-es
 plafon, kilépett meghívott, és hogy pont nélkül a meghívás nem ad jegyet. A /event minden állapota (bent van, pont
 nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), a felhívás (egyszer a config szobába, képpel,
-event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése.
+event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése. A
+poszt törlése: visszavonás, más üzenet törlése nem érinti, ismételt esemény, #log, leálló számlálás, /event, régi gomb,
+admin lezárás, a lejárat után sincs sorsolás, feltétel nélküli nyereményjáték, és a leállás alatt törölt poszt.

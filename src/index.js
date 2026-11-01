@@ -1995,6 +1995,30 @@ async function moderateDiscordInvites(message) {
   return false;
 }
 
+// A nyereményjáték posztjának törlése a nyereményjátékot is lezárja (sorsolás és kihirdetés nélkül). Csak a bot saját
+// (vagy a gyorsítótárban nem lévő, ismeretlen szerzőjű) üzeneteinél kérdez az adatbázisra.
+function handleGiveawayPostDeletion(guildId, messages) {
+  const ids = messages
+    .filter((message) => message?.id && (!message.author || message.author.id === client.user?.id))
+    .map((message) => message.id);
+  if (!guildId || !ids.length || !isAllowedGuildId(guildId)) {
+    return;
+  }
+  giveawayManager.handlePostsDeleted(guildId, ids).catch((error) => {
+    if (!isDatabaseUnavailableError(error)) {
+      console.warn(`Nyereményjáték-poszt törlésének kezelése sikertelen: ${error.message}`);
+    }
+  });
+}
+
+client.on(Events.MessageDelete, (message) => {
+  handleGiveawayPostDeletion(message?.guildId ?? message?.guild?.id ?? null, [message]);
+});
+
+client.on(Events.MessageBulkDelete, (messages, channel) => {
+  handleGiveawayPostDeletion(channel?.guildId ?? channel?.guild?.id ?? null, [...(messages?.values?.() ?? [])]);
+});
+
 client.on(Events.MessageCreate, async (message) => {
   if (!message || !message.guild) {
     return;

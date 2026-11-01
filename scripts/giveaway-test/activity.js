@@ -598,6 +598,63 @@ function cardText(message) {
     check('lezárult, a jelentkező nyert', done.status === 'completed' && JSON.parse(done.winner_ids)[0] === fresh.id, JSON.stringify(done));
   });
 
+  await section('AG14 a poszt törlése visszavonja a nyereményjátékot (sorsolás és kihirdetés nélkül)', async () => {
+    const endedCount = () => [...giveawayChannel.messages.cache.values()].filter((message) => /véget ért/.test(message.content)).length;
+    const startEvent = async (nyeremeny, extra = {}) => {
+      const started = world.command(command, host, { nyeremeny, idotartam: '1 hét', ...extra });
+      await env.advance(2000);
+      await started.done;
+      const giveawayRow = (await giveaways.listRecentGiveaways(guild.id))[0];
+      const postMessage = giveawayChannel.messages.cache.get(giveawayRow.message_id);
+      return { id: giveawayRow.id, postMessage };
+    };
+
+    const accidental = await startEvent('Véletlen teszt', { pontkuszob: 100 });
+    check('elindult', (await giveaways.getGiveawayById(accidental.id)).status === 'active' && Boolean(accidental.postMessage));
+    const endedBefore = endedCount();
+    accidental.postMessage.markDeleted();
+    const cancelled = await manager.handlePostsDeleted(guild.id, [accidental.postMessage.id]);
+    check('a poszt törlése visszavonta', cancelled === 1 && (await giveaways.getGiveawayById(accidental.id)).status === 'cancelled');
+    check('más üzenet törlése nem érinti', (await manager.handlePostsDeleted(guild.id, ['1300000000000000001'])) === 0);
+    check('ismételt törlés-esemény nem csinál semmit', (await manager.handlePostsDeleted(guild.id, [accidental.postMessage.id])) === 0);
+    const log = [...logChannel.messages.cache.values()].reverse().find((message) => message.title() === 'Nyereményjáték törölve');
+    check('#log: „Nyereményjáték törölve”', /Véletlen teszt/.test(log?.field('Nyeremény') ?? '') && /törölték/.test(log?.text() ?? ''), log?.text());
+    const state = manager.activity.peek(accidental.id);
+    const stored = await env.database.getJsonState(`giveaway_activity:${accidental.id}`);
+    check('az aktivitási számlálás leállt (mentve is)', state && !manager.activity.isOpen(state) && Boolean(stored?.cancelledAt));
+    const noEvent = await runEvent(chatter);
+    check('/event: nem fut event', /Most nem fut Community Event/.test(noEvent.replyMessage?.text() ?? ''), noEvent.replyMessage?.text());
+    const oldButton = world.press(lurker, accidental.postMessage, `giveaway:join:${accidental.id}`);
+    await manager.handleButton(oldButton);
+    await env.advance(500);
+    check('egy régi gomb (pl. a /event kártyáján): „már nem aktív”', /már nem aktív/.test(replyOf(oldButton)), replyOf(oldButton));
+    // Az /admin a kezelő hibáját (actions.fail) hibakártyaként mutatja; itt a kezelőt közvetlenül hívjuk.
+    const finishError = await adminCall('nyeremenyjatek befejezes', host, { nyeremenyjatek: String(accidental.id) }).then(() => null, (error) => error);
+    check('az admin lezárás jelzi, hogy törölve lett', /törölve lett/.test(finishError?.message ?? ''), String(finishError?.message));
+    await env.advance(8 * DAY);
+    check('a lejárat után sincs sorsolás és kihirdetés', endedCount() === endedBefore && (await giveaways.getGiveawayById(accidental.id)).status === 'cancelled' && !(await giveaways.getGiveawayById(accidental.id)).winner_ids);
+
+    const plain = await startEvent('Sima véletlen');
+    plain.postMessage.markDeleted();
+    check('feltétel nélküli nyereményjáték posztjának törlése is visszavonja', (await manager.handlePostsDeleted(guild.id, [plain.postMessage.id])) === 1
+      && (await giveaways.getGiveawayById(plain.id)).status === 'cancelled');
+
+    // A poszt a bot leállása alatt tűnt el: induláskor a poszt frissítése észreveszi („ismeretlen üzenet”) és visszavonja.
+    const offline = await startEvent('Leállás alatt törölt', { pontkuszob: 100 });
+    await manager.activity.flush();
+    shutdown(manager);
+    offline.postMessage.markDeleted();
+    manager = new GiveawayManager(client, { pollIntervalMs: HOUR });
+    client.giveawayManager = manager;
+    await manager.init();
+    await env.advance(6000);
+    check('induláskor észreveszi a törölt posztot és visszavonja', (await giveaways.getGiveawayById(offline.id)).status === 'cancelled');
+    const offlineLog = [...logChannel.messages.cache.values()].reverse().find((message) => message.title() === 'Nyereményjáték törölve');
+    check('#log: a poszt a leállás alatt tűnt el', /Leállás alatt törölt/.test(offlineLog?.field('Nyeremény') ?? '') && /eltűnt/.test(offlineLog?.text() ?? ''), offlineLog?.text());
+    check('a lista „törölve” jelzést mutat', (await giveawayTools.autocomplete({ guildId: guild.id, options: { getFocused: () => ({ name: 'nyeremenyjatek', value: '' }) } }, 'nyeremenyjatek jelentkezok'))
+      .some((choice) => /Leállás alatt törölt · 🗑️ törölve/.test(choice.name)));
+  });
+
   expectConsole();
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

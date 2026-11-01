@@ -14,6 +14,8 @@ const {
   getActiveGiveaways,
   getDueGiveaways,
   markGiveawayCompleted,
+  markGiveawayCancelled,
+  getGiveawayByMessage,
   addEntry,
   hasEntry,
   getEntryCount,
@@ -609,8 +611,17 @@ class GiveawayManager {
       return 'gone';
     }
 
-    const message = await channel.messages.fetch(giveaway.message_id).catch(() => null);
+    let fetchError = null;
+    const message = await channel.messages.fetch(giveaway.message_id).catch((error) => {
+      fetchError = error;
+      return null;
+    });
     if (!message) {
+      // A posztot törölték (pl. amíg a bot nem futott): a futó nyereményjáték ilyenkor sorsolás nélkül lezárul.
+      // Csak a biztos „ismeretlen üzenet” hibánál; jogosultsági vagy hálózati hibánál nem.
+      if (fetchError?.code === 10008 && giveaway.status === 'active') {
+        await this.cancelGiveaway(giveawayId, { reason: 'missing' });
+      }
       return 'gone';
     }
 
@@ -763,6 +774,60 @@ class GiveawayManager {
           { name: 'Üzenet', value: messageLink ?? '-', inline: false },
         ],
       });
+    });
+  }
+
+  // Üzenettörlés: ha egy futó nyereményjáték posztját törölték, a nyereményjáték azonnal, sorsolás és kihirdetés nélkül
+  // lezárul (a tulajdonos kérése, 2026-11-01: a véletlenül elindított nyereményjáték így egyszerűen törölhető).
+  async handlePostsDeleted(guildId, messageIds) {
+    let cancelled = 0;
+    for (const messageId of messageIds ?? []) {
+      // eslint-disable-next-line no-await-in-loop
+      const giveaway = await getGiveawayByMessage(String(guildId), String(messageId));
+      if (!giveaway || !['active', 'pending'].includes(giveaway.status)) {
+        continue;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      if (await this.cancelGiveaway(giveaway.id, { reason: 'deleted' })) {
+        cancelled += 1;
+      }
+    }
+    return cancelled;
+  }
+
+  // Visszavonás: 'cancelled' állapot, nincs sorsolás és kihirdetés, az időzítők leállnak, az aktivitási számlálás
+  // megáll, és a #log-ba bekerül. Igaz, ha most vonta vissza.
+  async cancelGiveaway(giveawayId, { reason = 'deleted' } = {}) {
+    return this.queueGiveawayTask(giveawayId, async () => {
+      const giveaway = await getGiveawayById(giveawayId);
+      if (!giveaway || !['active', 'pending'].includes(giveaway.status)) {
+        return false;
+      }
+      const update = await markGiveawayCancelled(giveawayId, Date.now());
+      if (!update.changes) {
+        return false;
+      }
+      this.clearCompletion(giveawayId);
+      this.clearRefresh(giveawayId);
+      await this.activity.cancel(giveawayId).catch((error) => {
+        this.emitWarn(`giveaway: az aktivitási számlálás leállítása sikertelen (${giveawayId}): ${error.message}`);
+      });
+      const entries = await getEntryCount(giveawayId).catch(() => null);
+      await this.logGiveawayEvent({
+        guildId: giveaway.guild_id,
+        title: 'Nyereményjáték törölve',
+        description: reason === 'missing'
+          ? 'A nyereményjáték posztja eltűnt (a bot leállása alatt törölték), ezért a bot sorsolás és kihirdetés nélkül lezárta.'
+          : 'A nyereményjáték posztját törölték, ezért a bot sorsolás és kihirdetés nélkül lezárta.',
+        color: 0x94a3b8,
+        fields: [
+          { name: 'ID', value: String(giveaway.id), inline: true },
+          { name: 'Nyeremény', value: giveaway.prize || '-', inline: false },
+          { name: 'Jelentkezők', value: entries === null ? '-' : String(entries), inline: true },
+          { name: 'Szervezte', value: giveaway.created_by ? `<@${giveaway.created_by}>` : '-', inline: true },
+        ],
+      });
+      return true;
     });
   }
 
