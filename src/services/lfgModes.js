@@ -115,6 +115,13 @@ function whenText(post) {
   return post.whenLabel ?? 'Megbeszéljük';
 }
 
+// A nyitott keresés lejárata: amíg a kereső hangcsatornában ül, a keresés nem jár le (lásd lfgManager: voiceHold), különben
+// visszaszámlálás. `self`: a keresőnek szóló (tegező) változat.
+function expiryText(post, { self = false } = {}) {
+  if (post.meta?.voiceHold) return self ? 'amíg hangcsatornában vagy, nem jár le' : 'amíg a kereső hangcsatornában van, nem jár le';
+  return `lejár <t:${Math.floor(post.expiresAt / 1000)}:R>`;
+}
+
 // A keresett rang szövege (a tartomány két végének emojijával), vagy null, ha nincs rang szerinti szűrés.
 function rangeText(post) {
   const range = post.meta?.range;
@@ -132,6 +139,7 @@ module.exports = {
   STATUS,
   STATUS_COLORS,
   clip,
+  expiryText,
   filledSeats,
   isActive,
   joinerCount,

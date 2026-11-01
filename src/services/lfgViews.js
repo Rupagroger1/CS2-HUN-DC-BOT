@@ -18,6 +18,7 @@ const {
   PREFIX,
   STATUS,
   clip,
+  expiryText,
   messageUrlFor,
   roomUrlFor,
   slotBar,
@@ -42,7 +43,7 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
   const adUrl = messageUrlFor(post);
   const lines = [
     `${mode.emoji} **${mode.label}** · ${slotBar(post)}`,
-    open ? `Állapot: nyitott · lejár <t:${Math.floor(post.expiresAt / 1000)}:R>` : 'Állapot: megvan a csapat',
+    open ? `Állapot: nyitott · ${expiryText(post)}` : 'Állapot: megvan a csapat',
   ];
   const room = roomUrl ? post.roomChannelId : (open ? post.meta?.ownerRoomId : null);
   if (room) lines.push(`Hangszoba: <#${room}>`);
@@ -89,7 +90,7 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
 // `notes`: további, rövid megjegyzések (rang beállítása, hangszoba).
 function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait }) {
   const mode = MODES[post.mode];
-  const lines = [`${mode.emoji} **${mode.label}** · még ${stillNeeded(post)} játékos kell · lejár <t:${Math.floor(post.expiresAt / 1000)}:R>`];
+  const lines = [`${mode.emoji} **${mode.label}** · még ${stillNeeded(post)} játékos kell · ${expiryText(post, { self: true })}`];
   if (pings.allowed.length) lines.push(`🔔 Értesítve: ${pings.allowed.map((id) => `<@&${id}>`).join(' ')}`);
   for (const item of pings.suppressed) {
     const why = item.reason === 'cooldown'

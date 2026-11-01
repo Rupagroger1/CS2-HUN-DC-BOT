@@ -26,6 +26,7 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
 * **Részletek:** keresett rang (a tartomány két végének emojijával), mikor (időponttal a pontos idő és a visszaszámlálás),
   Faceit-ellenőrzés, hangszoba.
 * **Hangszoba:** ahol a kereső épp ül (lásd lent), kattintásra belép.
+* **Lábléc:** a keresés száma és a lejárat visszaszámlálása; amíg a kereső hangcsatornában ül: „nem jár le” (lásd *Szabályok*).
 * **Csapat:** létszámsáv (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők rangokkal; a keresővel lévő haverok külön sorban.
 * **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / adminisztrátornak). A lezárás, a szerkesztés, a +1 óra,
   az újra értesítés és a jelentkező eltávolítása a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
@@ -142,6 +143,11 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
 * Timeout alatt és felfüggesztett fiókkal nem használható.
 * A hirdetés alapból 20 percig él (időponttal: az időpont után 45 percig, „ma este” / „később”: 3 óráig), +1 órával
   meghosszabbítható, legfeljebb 18 órára. Újra értesítés: 20 percenként, legfeljebb 3×.
+* **Amíg a kereső hangcsatornában ül, a keresés nem jár le** (bármelyik hangcsatorna számít, az AFK-csatorna nem). A kártya
+  láblécén ilyenkor a visszaszámlálás helyett ez áll: „amíg a kereső hangcsatornában van, nem jár le”. Ha a kereső kilép, a
+  keresésnek legalább **10 perce** marad (egy gyors újracsatlakozás nem zárja le), utána a szokásos módon lejár. Ha a bot a
+  kilépést nem látta (pl. újraindítás közben történt), a takarítás ugyanígy 10 percet ad. A 18 órás felső korlát ilyenkor is
+  érvényes. A deploy előtt kiírt hirdetések a következő takarításkor (legfeljebb 1 perc) állnak át.
 * Aki kilép a szerverről, lekerül a hirdetésről; ha a kereső lép ki, a hirdetés lezárul.
 
 ## Adminisztrátoroknak
