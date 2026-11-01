@@ -91,6 +91,8 @@ function normalizeState(raw, giveawayId) {
     inviteMinPoints: positiveOr(raw.inviteMinPoints, DEFAULT_INVITE_MIN_POINTS),
     messages: normalizeUserCounts(raw.messages),
     final: normalizeFinal(raw.final),
+    // A nyereményjátékot visszavonták (törölték a posztját): a számlálás leáll, sorsolás nincs.
+    cancelledAt: toCount(raw.cancelledAt) || null,
   };
 }
 
@@ -268,7 +270,7 @@ class ActivityGiveaways {
   }
 
   isOpen(state, now = Date.now()) {
-    return Boolean(state) && !state.final && now >= state.startedAt && now < state.endTime;
+    return Boolean(state) && !state.final && !state.cancelledAt && now >= state.startedAt && now < state.endTime;
   }
 
   // Egy átengedett (spam- és meghívószűrőn túljutott) üzenet. Igaz, ha legalább egy nyereményjátékban pontot ért.
@@ -557,6 +559,15 @@ class ActivityGiveaways {
   shortRuleText(state) {
     const invite = state.inviteBonusMax > 0 ? ` · meghívás: +1 jegy/fő (max. +${state.inviteBonusMax})` : '';
     return `${state.minPoints} aktivitási pont · legfeljebb ${state.maxTickets} jegy${invite} · legalább ${Math.round(state.minAccountAgeMs / DAY_MS)} napos fiók`;
+  }
+
+  // Visszavonáskor (a poszt törlésekor): a számlálás leáll; a már gyűjtött pontok megmaradnak az állapotban.
+  async cancel(giveawayId, now = Date.now()) {
+    const state = await this.resolve(giveawayId);
+    if (!state || state.final || state.cancelledAt) return;
+    state.cancelledAt = now;
+    this.dirty.add(state.giveawayId);
+    await this.flushOne(state.giveawayId);
   }
 
   // Lezáráskor: a jelentkezők végső állása bekerül az állapotba (újrapróbálásnál a már kiszámolt marad).
