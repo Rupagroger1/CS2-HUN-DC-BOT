@@ -122,8 +122,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
-  - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek: négysoros
-    üdvözlés (a szerver neve, az ELO-toplista, a fő parancsok, a Discord), és 2 percenként egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`);
+  - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek: háromsoros
+    üdvözlés (a szerver neve és a játékos neve; az ELO-toplista és a Discord; a fő parancsok), és 2 percenként egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`).
+    **Az üdvözlésben ne legyen `{SILVER}` (`{BLUEGREY}`) szín és üres sor**, és legfeljebb 220 bájt legyen (32 karakteres
+    névvel számolva): a plugin az üdvözlésnél előbb a színeket cseréli kódra, és csak utána a sortörést, az ezüst szín
+    kódja (`\x0A`) pedig maga is sortörés. 2026-10-30-án ezért esett szét az első sor („CS2 HUN / | 1v1 ARÉNA / – Szia,
+    Rupa / !”), és az üres sor után a többi nem jelent meg. A telepítő ezt feltöltés előtt ellenőrzi. A hirdetésekben és a
+    többi plugin üzenetében a `{SILVER}` rendben van (ott a sortörést cserélik előbb);
   - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
     kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
     `game-server/lang/CS2-SimpleAdmin/hu.json`, és a `!adminhelp` magyar súgója: `game-server/configs/admin_help.txt`.

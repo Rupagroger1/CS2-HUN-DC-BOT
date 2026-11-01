@@ -2,7 +2,7 @@
   "PrintToCenterHtml": false,
   "WelcomeMessage": {
     "MessageType": 0,
-    "Message": " {LIME}CS2 HUN {SILVER}| {DEFAULT}1v1 ARÉNA {SILVER}— Szia, {GOLD}{PLAYERNAME}{SILVER}!\n {SILVER}Minden győzelem számít: {LIME}ELO-toplista {SILVER}a {LIME}cs2hun.hu/1v1 {SILVER}oldalon és a Discordon.\n {LIME}!guns {SILVER}fegyver · {LIME}!rounds {SILVER}körök · {LIME}!rtv {SILVER}pályaváltás · {LIME}!challenge {SILVER}kihívás\n {SILVER}Közösség: {LIME}discord.gg/cs2hun",
+    "Message": " {LIME}CS2 HUN {GREY}| {DEFAULT}1v1 ARÉNA {GREY}— Szia, {GOLD}{PLAYERNAME}{GREY}!\n{GREY}ELO-toplista: {LIME}cs2hun.hu/1v1 {GREY}· Discord: {LIME}discord.gg/cs2hun\n{LIME}!guns {GREY}fegyver · {LIME}!rounds {GREY}körök · {LIME}!rtv {GREY}pályaváltás",
     "DisplayDelay": 5
   },
   "Ads": [

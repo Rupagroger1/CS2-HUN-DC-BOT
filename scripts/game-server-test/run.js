@@ -1013,6 +1013,29 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /general\.changing-map: \{zöldre\}/.test(badLang.out) && panel.uploads.length === uploadsBefore
       && panel.files.get(`${RTV_LANG}/hu.json`).content === REPO_FILE('lang', 'RockTheVote', 'hu.json'), badLang.out.slice(-600));
 
+    // Az üdvözlésben a {SILVER} (\x0A) a CS2-ben sortörés (2026-10-30: „CS2 HUN / | 1v1 ARÉNA / – Szia, Rupa / !”), üres
+    // sor után a többi nem jelenik meg: piros, mielőtt bármi felkerülne. A repó saját üdvözlése átmegy.
+    const repoWelcome = JSON.parse(REPO_FILE('configs', 'Advertisement.json')).WelcomeMessage.Message;
+    check('üdvözlés: a repó üdvözlésében nincs {SILVER}/{BLUEGREY} és üres sor, legfeljebb 3 sor',
+      !/\{(SILVER|BLUEGREY)\}/i.test(repoWelcome) && !repoWelcome.split('\n').some((line) => /^\s*$/.test(line.replace(/\{[A-Za-z]+\}/g, '')))
+      && repoWelcome.split('\n').length <= 3, repoWelcome);
+    for (const [name, message, pattern] of [
+      ['ezüst szín', ' {LIME}CS2 HUN {SILVER}| {DEFAULT}1v1', /ne legyen \{SILVER\} vagy \{BLUEGREY\}/],
+      ['üres sor', ' {LIME}CS2 HUN\n  {GREY}\n{LIME}!guns', /ne legyen üres sor/],
+      ['túl hosszú', ` {LIME}${'é'.repeat(120)}`, /túl hosszú \(\d+ bájt, legfeljebb 220\)/],
+    ]) {
+      const welcomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-welcome-'));
+      fs.cpSync(path.join(ROOT, 'game-server'), welcomeDir, { recursive: true });
+      const adverts = JSON.parse(REPO_FILE('configs', 'Advertisement.json'));
+      adverts.WelcomeMessage.Message = message;
+      fs.writeFileSync(path.join(welcomeDir, 'configs', 'Advertisement.json'), JSON.stringify(adverts, null, 2));
+      const uploadsBeforeWelcome = panel.uploads.length;
+      const badWelcome = await runScript(panel, { action: 'install-addons', env: { GAME_FILES_DIR: welcomeDir } });
+      fs.rmSync(welcomeDir, { recursive: true, force: true });
+      check(`üdvözlés (${name}): piros, érthető üzenettel, és semmi nem kerül fel`, badWelcome.code !== 0 && pattern.test(badWelcome.out)
+        && panel.uploads.length === uploadsBeforeWelcome, badWelcome.out.slice(-600));
+    }
+
     // Rossz adatbázis-jelszó: a futás piros, a hibasorral.
     panel.databases[0].password = 'mas-jelszo';
     const broken = await runScript(panel, { action: 'install-addons' });

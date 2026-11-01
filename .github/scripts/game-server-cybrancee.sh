@@ -631,6 +631,30 @@ check_cfg_file() {
   fi
 }
 
+# Az Advertisement üdvözlése (WelcomeMessage) – a plugin itt előbb a színeket cseréli kódra, és csak utána a sortörést
+# (\n) a CS2 sortörésére. A {SILVER}/{BLUEGREY} szín kódja (\x0A) maga is sortörés, ezért az üdvözlésben szétvágja a
+# sort (2026-10-30: „CS2 HUN / | 1v1 ARÉNA / – Szia, Rupa / !”). Egy üres (csak szóközből álló) sor után a játék a
+# többit nem írta ki, és a hosszú üzenetet levághatja: legfeljebb 220 bájt (32 karakteres névvel számolva). A hirdetésekben
+# és a többi plugin üzenetében a {SILVER} rendben van (ott a sortörést cserélik előbb).
+WELCOME_MAX_BYTES=220
+check_welcome_message() {
+  local file="$1" bytes
+  jq -e '(.WelcomeMessage.Message // "") | test("\\{(SILVER|BLUEGREY)\\}"; "i") | not' "$file" > /dev/null || {
+    echo "::error::${file}: az üdvözlésben (WelcomeMessage) ne legyen {SILVER} vagy {BLUEGREY} szín – a CS2-ben ez sortörés, szétvágja a sort. Használd a {GREY}-t."
+    exit 1
+  }
+  jq -e '[(.WelcomeMessage.Message // "") | split("\n")[] | gsub("\\{[A-Za-z]+\\}"; "") | test("^\\s*$")] | any | not' "$file" > /dev/null || {
+    echo "::error::${file}: az üdvözlésben ne legyen üres sor – utána a játék a többi sort nem írja ki."
+    exit 1
+  }
+  bytes="$(jq -r '(.WelcomeMessage.Message // "") | gsub("\\{PLAYERNAME\\}"; "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")
+    | gsub("\\{[A-Za-z]+\\}"; "x") | gsub("\n"; "\u2029") | utf8bytelength' "$file")"
+  if (( bytes > WELCOME_MAX_BYTES )); then
+    echo "::error::${file}: az üdvözlés túl hosszú (${bytes} bájt, legfeljebb ${WELCOME_MAX_BYTES}) – a játék levághatja a végét."
+    exit 1
+  fi
+}
+
 # A repó saját fájljai (nyelvi fájlok, admin- és hirdetéslista, játékmód): a hiba még a feltöltés előtt derüljön ki.
 check_repo_files() {
   local file
@@ -639,6 +663,7 @@ check_repo_files() {
     jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
   done
   [[ -s "${GAME_FILES_DIR}/configs/admin_help.txt" ]] || { echo "::error::Hiányzik a repóból: ${GAME_FILES_DIR}/configs/admin_help.txt"; exit 1; }
+  check_welcome_message "${GAME_FILES_DIR}/configs/Advertisement.json"
   for file in K4-Arenas CS2-SimpleAdmin RockTheVote WeaponPaints; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
   done
