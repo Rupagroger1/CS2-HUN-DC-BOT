@@ -299,14 +299,14 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     await settle(top.done);
     const text = top.replyMessage?.text() ?? '';
     check('privát, halasztott válasz', top.calls[0] === 'deferReply' && top.ephemeral === true);
-    check('Cili az élen, Discord-említéssel', new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO · 12–0`).test(text), text);
+    check('Cili az élen, Discord-említéssel (győzelem–vereség mérleg nélkül)', new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO$`, 'm').test(text) && !/12–0/.test(text), text);
     check('az össze nem kötött játékos a játékbeli nevével', /Dani/.test(text) && /Anna/.test(text));
     check('lábléc: 4 játékos a listán', /4 játékos a listán/.test(text), text);
 
     const mine = discord.command(command, cili, { subcommand: 'profil' });
     await settle(mine.done);
     const profile = mine.replyMessage?.text() ?? '';
-    check('saját profil: ELO, 1. hely, mérleg', /\*\*1\.\*\* hely/.test(profile) && /12 győzelem · 0 vereség/.test(profile), profile);
+    check('saját profil: ELO, 1. hely, győzelem–vereség mérleg nélkül', /\*\*1\.\*\* hely/.test(profile) && !/Mérleg|12 győzelem · 0 vereség/.test(profile), profile);
     check('legutóbbi párbajok Dani ellen', /✅ Dani · \+\d+/.test(profile), profile);
 
     const other = discord.command(command, asker, { subcommand: 'profil', tag: nobody });

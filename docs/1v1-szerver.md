@@ -141,10 +141,38 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
     minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
     fordul-e. Amit tud:
-    - **ELO a táblán:** a bot ELO-ja (ugyanaz, mint a `/1v1`-ben és a cs2hun.hu/1v1 oldalon) a név mellett, Premier-féle
-      számként. 30 mp-enként és körkezdéskor frissül.
-    - **Belépés:** „Rupa csatlakozott · 1650 ELO · 3. hely” (vagy „új játékos”). SteamID és ország nincs benne; a gyári
-      be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
+    - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint a `/1v1`-ben és a
+      cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; a kezdő 1000 ELO a Gold Nova II):
+
+      | ELO | Rang | ELO | Rang |
+      | --- | --- | --- | --- |
+      | 700 alatt | Silver I | 1100– | Gold Nova Master |
+      | 700– | Silver II | 1150– | Master Guardian I |
+      | 750– | Silver III | 1200– | Master Guardian II |
+      | 800– | Silver IV | 1250– | Master Guardian Elite |
+      | 850– | Silver Elite | 1300– | Distinguished Master Guardian |
+      | 900– | Silver Elite Master | 1350– | Legendary Eagle |
+      | 950– | Gold Nova I | 1400– | Legendary Eagle Master |
+      | 1000– | Gold Nova II | 1450– | Supreme Master First Class |
+      | 1050– | Gold Nova III | 1500– | Global Elite |
+
+      A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket: aki lenyomja a TAB-ot, annak a plugin elküldi a
+      `CCSUsrMsg_ServerRankRevealAll` üzenetet (ahogy az ismert rang-pluginok). `ScoreboardRank: "premier"` esetén a régi
+      Premier-féle szám (maga az ELO) látszik. 30 mp-enként, körkezdéskor és párbaj után frissül.
+    - **Belépés** (a tulajdonos döntése, 2026-11-01): „Rupa csatlakozott · Magyarország · 868 ELO · 7. hely” (vagy „új
+      játékos”). Az ország az IP-címből jön, a szerveren már meglévő GeoLite2 országadatbázisból (az Advertisement plugin
+      csomagjáé, `plugins/Advertisement/GeoLite2-Country.mmdb`; `GeoIp.cs`, `MaxMind.Db`): az IP nem megy ki a gépről, és
+      nem jelenik meg, csak az ország neve (magyarul, ha ismert). A CS2 chatje képet nem tud mutatni, ezért zászló helyett az
+      ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. `ShowCountry: false`-szal kikapcsolható. SteamID nincs benne;
+      a gyári be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
+    - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a játékban (`!elo`,
+      `!top`), sem a Discordon (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon; csak az ELO és a
+      helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
+    - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
+      „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
+      túlsebzés nélkül (egy 448-as AWP-lövés is csak annyit ér, amennyi élete a másiknak volt); bot ellen is megy,
+      öngyilkosságnál és zuhanásnál nem. `DamageReport: false`-szal kikapcsolható.
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
       (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
     - **Előtag nélküli chat-parancsok** (`ChatTriggers.cs`, a tulajdonos kérése, 2026-11-01): ahogy a nagy szervereken,
