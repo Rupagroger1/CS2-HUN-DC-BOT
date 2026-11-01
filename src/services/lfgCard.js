@@ -10,7 +10,7 @@
 //   ┃ Keresett rang · Mikor · Steam · Hangszoba (ahol a kereső épp ül)
 //   ┃ ────────
 //   ┃ Csapat · 🟩🟩🟩🟩⬛ 4/5, a jelentkezők rangokkal
-//   ┃ -# Keresés #12 · lejár …
+//   ┃ -# Keresés #12 · lejár … (amíg a kereső hangcsatornában ül: „nem jár le”)
 //   ┃ [Csatlakozom] [Kilépek] [Kezelés]
 //
 // Lezárás után (kész csapat, lejárt / lezárt / lecserélt keresés) a kártya archívum: aki visszagörget, lássa, mit kerestek, kik
@@ -38,6 +38,7 @@ const {
   STATUS,
   STATUS_COLORS,
   clip,
+  expiryText,
   joinerCount,
   memberRankText,
   rangeText,
@@ -188,7 +189,7 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   if (full && roomUrl) container.addTextDisplayComponents(text(`**Hangszoba:** <#${post.roomChannelId}>`));
 
   container.addSeparatorComponents(divider());
-  const footer = open ? `Keresés #${post.id} · lejár <t:${Math.floor(post.expiresAt / 1000)}:R>` : closedFooter(post);
+  const footer = open ? `Keresés #${post.id} · ${expiryText(post)}` : closedFooter(post);
   // A lezárt kártya a következő keresőt is hívja: a parancs-említés egy kattintással elindítja a /csapattárs parancsot.
   const invite = open ? '' : `\n-# Te is csapattársat keresel? Használd: ${commandMention}`;
   container.addTextDisplayComponents(text(`-# ${footer}${invite}`));

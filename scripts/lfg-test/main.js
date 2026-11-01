@@ -749,6 +749,126 @@ const noTrouble = (world, label = '') => {
     check('lezárt (Connect tiltva) ideiglenes szoba nem látszik', !/Hangszoba/.test(ad.text()), ad.text());
   });
 
+  // ---------- LEJÁRAT ÉS HANGCSATORNA ----------
+  const HOLD_TEXT = /amíg a kereső hangcsatornában van, nem jár le/;
+  const postOf = async (manager, ad) => manager.getPost(Number((ad.text().match(/Keresés #(\d+)/) || [])[1]));
+  const isOpenAd = (ad) => ad.controls().some((c) => c.label === 'Csatlakozom');
+
+  await section('H1 amíg a kereső hangcsatornában ül, a keresés nem jár le', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    check('hangcsatorna nélkül a hirdetés visszaszámol', /lejár <t:\d+:R>/.test(ad.text()) && !HOLD_TEXT.test(ad.text()), ad.text());
+    const room = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 2 });
+    world.moveToVoice(owner, room);
+    await sleep(60);
+    check('belépés után: „nem jár le, amíg hangcsatornában van”', HOLD_TEXT.test(ad.text()) && !/lejár <t:/.test(ad.text()), ad.text());
+    world.advance(25 * 60 * 1000); await manager.sweep();
+    check('a 20 perces lejárat után is nyitott', isOpenAd(ad) && HOLD_TEXT.test(ad.text()), ad.text());
+    world.advance(2 * 60 * 60 * 1000); await manager.sweep();
+    check('2 óra múlva is nyitott', isOpenAd(ad), ad.text());
+    const as = new Session(env, a);
+    await as.click('Csatlakozom', ad);
+    check('az eredeti lejárat után is lehet jelentkezni', ad.text().includes(`<@${a.id}>`) && isOpenAd(ad), `${ad.text()} | ${as.view?.text()}`);
+    const os = new Session(env, owner);
+    await os.click('Kezelés', ad);
+    check('a kezelőpanel is jelzi', /Állapot: nyitott · amíg a kereső hangcsatornában van, nem jár le/.test(os.view.text()), os.view.text());
+    // átlépés másik (nem mutatható, zárt) szobába: továbbra sem jár le
+    const closedRoom = world.addVoiceChannel({ name: 'Zárt', parentId: '777', hidden: true });
+    await closedRoom.permissionOverwrites.edit(world.guild.roles.everyone.id, { Connect: false });
+    world.moveToVoice(owner, closedRoom);
+    await sleep(60);
+    world.advance(30 * 60 * 1000); await manager.sweep();
+    check('zárt szobában ülve sem jár le (bármelyik hangcsatorna számít)', isOpenAd(ad) && HOLD_TEXT.test(ad.text()) && !/Hangszoba/.test(ad.text()), ad.text());
+    // kilépés: 10 perc türelmi idő
+    world.moveToVoice(owner, null);
+    await sleep(60);
+    const post = await postOf(manager, ad);
+    const left = post.expiresAt - Date.now();
+    check('kilépés után újra visszaszámol, kb. 10 percet', /lejár <t:\d+:R>/.test(ad.text()) && left > 9 * 60 * 1000 && left <= 10 * 60 * 1000, `${ad.text()} | ${left}`);
+    world.advance(5 * 60 * 1000); await manager.sweep();
+    check('5 perccel a kilépés után még nyitott', isOpenAd(ad), ad.text());
+    // visszalép, majd újra kilép: a türelmi idő újraindul
+    world.moveToVoice(owner, room);
+    await sleep(60);
+    check('visszalépve újra nem jár le', HOLD_TEXT.test(ad.text()), ad.text());
+    world.advance(20 * 60 * 1000); await manager.sweep();
+    world.moveToVoice(owner, null);
+    await sleep(60);
+    world.advance(9 * 60 * 1000); await manager.sweep();
+    check('a második kilépés után 9 perccel még nyitott', isOpenAd(ad), ad.text());
+    world.advance(2 * 60 * 1000); await manager.sweep();
+    check('a türelmi idő után lejár', /lejárt/.test(ad.text()) && ad.controls().length === 0, ad.text());
+    noTrouble(world);
+  });
+
+  await section('H2 hangcsatornában kiírt keresés; kihagyott kilépés-esemény (pl. újraindítás)', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner');
+    const room = world.addVoiceChannel({ name: 'Csapat 1', parentId: PARENT, managed: true, userLimit: 5 });
+    world.moveToVoice(owner, room);
+    const s = await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    check('a hirdetés rögtön „nem jár le”', HOLD_TEXT.test(ad.text()), ad.text());
+    check('a létrehozás-nézet is jelzi (tegezve)', /amíg hangcsatornában vagy, nem jár le/.test(s.view.text()), s.view.text());
+    // esemény nélkül kerül ki a hangcsatornából
+    room.members.delete(owner.id);
+    owner.voice = { channelId: null, channel: null };
+    world.advance(30 * 60 * 1000); await manager.sweep();
+    check('nem zárul le azonnal, türelmi időt kap', isOpenAd(ad) && /lejár <t:\d+:R>/.test(ad.text()), ad.text());
+    world.advance(11 * 60 * 1000); await manager.sweep();
+    check('a türelmi idő után lejár', /lejárt/.test(ad.text()) && ad.controls().length === 0, ad.text());
+    noTrouble(world);
+  });
+
+  await section('H3 a hangcsatornában ülő keresése: a deploy előtt kiírt hirdetés is átáll', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner');
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    const room = world.addVoiceChannel({ name: 'Társalgó', parentId: '777' });
+    // esemény nélkül kerül a hangcsatornába (a régi kód idején lépett be)
+    owner.voice = { channelId: room.id, channel: room };
+    room.members.set(owner.id, owner);
+    await manager.sweep();
+    await sleep(80);
+    check('a takarítás után „nem jár le”', HOLD_TEXT.test(ad.text()), ad.text());
+    const edits = world.events.filter((e) => e.type === 'edit' && e.messageId === ad.id).length;
+    world.advance(25 * 60 * 1000); await manager.sweep(); await sleep(80);
+    check('a lejárati időn túl is nyitott, felesleges szerkesztés nélkül', isOpenAd(ad) && world.events.filter((e) => e.type === 'edit' && e.messageId === ad.id).length === edits, ad.text());
+    const os = new Session(env, owner);
+    await os.click('Kezelés', ad);
+    await os.click('+1 óra');
+    check('+1 óra hangcsatornában: érthető visszajelzés', /Meghosszabbítva\. Amíg a kereső hangcsatornában van, a keresés nem jár le; utána legkorábban <t:\d+:R>/.test(os.view.text()), os.view.text());
+    noTrouble(world);
+  });
+
+  await section('H4 AFK-csatorna nem tartja nyitva; a 18 órás felső korlát marad', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner'); const other = make('Other');
+    const afk = world.addVoiceChannel({ name: 'AFK', parentId: PARENT });
+    world.guild.afkChannelId = afk.id;
+    world.moveToVoice(owner, afk);
+    await postSearch(env, owner, { overrides: { wanted: ['2'] } });
+    const ad = adOf(channels.premier);
+    check('AFK-ban ülve visszaszámol', /lejár <t:\d+:R>/.test(ad.text()), ad.text());
+    world.advance(21 * 60 * 1000); await manager.sweep();
+    check('AFK-ban ülve lejár', /lejárt/.test(ad.text()), ad.text());
+
+    const room = world.addVoiceChannel({ name: 'Társalgó', parentId: PARENT });
+    world.moveToVoice(other, room);
+    world.advance(3 * 60 * 1000);
+    await postSearch(env, other, { overrides: { wanted: ['2'] } });
+    const ad2 = adOf(channels.premier);
+    check('a második hirdetés „nem jár le”', HOLD_TEXT.test(ad2.text()), ad2.text());
+    world.advance(17 * 60 * 60 * 1000); await manager.sweep();
+    check('17 óra múlva még nyitott', isOpenAd(ad2), ad2.text());
+    world.advance(61 * 60 * 1000); await manager.sweep();
+    check('18 óra után hangcsatornában ülve is lejár', /lejárt/.test(ad2.text()) && ad2.controls().length === 0, ad2.text());
+    noTrouble(world);
+  });
+
   await section('V4 kész csapat a kereső szobájában (nem nyílik új szoba)', async () => {
     const { env, make, world, manager, channels } = await fresh();
     const owner = make('Owner'); const a = make('A');

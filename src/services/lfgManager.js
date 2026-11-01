@@ -90,6 +90,9 @@ const ROLE_LOCK_FIRST_RUN_MS = 20 * 1000;
 const ROLE_LOCK_INTERVAL_MS = 30 * MINUTE_MS;
 const MAX_LIFETIME_MS = 18 * HOUR_MS;
 const EXTEND_STEP_MS = HOUR_MS;
+// Amíg a kereső hangcsatornában ül (nem az AFK-ban), a keresése nem jár le (legfeljebb MAX_LIFETIME_MS-ig). Ha kilép, és a
+// lejárat addigra elmúlt vagy közel van, ennyi ideje marad még (egy gyors újracsatlakozás így nem zárja le a keresést).
+const VOICE_LEAVE_GRACE_MS = 10 * MINUTE_MS;
 // Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
 // időpont után számítva, legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS-ig); a már használt szoba, amikor mindenki kilépett belőle,
 // ennyi türelmi idő (+ egy takarítási kör) után törlődik, hogy egy gyors újracsatlakozás ne nyissa újra a kérdést.
@@ -1002,6 +1005,7 @@ class LfgManager {
       ownerRankRoleId: rankEntry?.roleIds?.[0] ?? null,
       ownerName: clip(member?.displayName ?? interaction.user.globalName ?? interaction.user.username, 80),
       ownerRoomId: this.currentOwnerRoomId(guild, interaction.user.id, channel),
+      voiceHold: this.ownerInVoice(guild, interaction.user.id),
       ui: 'v2',
     };
 
@@ -1175,7 +1179,7 @@ class LfgManager {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post) return { error: 'Ez a keresés már nem elérhető.' };
       if (post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (Date.now() >= post.expiresAt) {
+      if (Date.now() >= post.expiresAt && !(await this.keepPastExpiry(post))) {
         await this.finishLocked(post, STATUS.EXPIRED, { reason: 'expired' });
         return { error: 'Ez a keresés lejárt.', post };
       }
@@ -1542,7 +1546,11 @@ class LfgManager {
     await this.presentManage(
       interaction,
       postId,
-      outcome.error ? `⚠️ ${outcome.error}` : `✅ Meghosszabbítva: a keresés most <t:${Math.floor(outcome.post.expiresAt / 1000)}:R> jár le.`,
+      outcome.error
+        ? `⚠️ ${outcome.error}`
+        : outcome.post.meta.voiceHold
+          ? `✅ Meghosszabbítva. Amíg a kereső hangcsatornában van, a keresés nem jár le; utána legkorábban <t:${Math.floor(outcome.post.expiresAt / 1000)}:R>.`
+          : `✅ Meghosszabbítva: a keresés most <t:${Math.floor(outcome.post.expiresAt / 1000)}:R> jár le.`,
     );
   }
 
@@ -1736,6 +1744,35 @@ class LfgManager {
     return this.shareableVoiceChannel(guild, this.ownerVoiceChannel(guild, userId), adChannel)?.id ?? null;
   }
 
+  // A kereső hangcsatornában ül-e (bármelyikben, az AFK-csatornát kivéve): amíg igen, a keresése nem jár le.
+  ownerInVoice(guild, userId) {
+    const channel = this.ownerVoiceChannel(guild, userId);
+    return Boolean(channel) && !(guild.afkChannelId && channel.id === guild.afkChannelId);
+  }
+
+  // A „nem jár le, amíg hangcsatornában van” állapot (meta.voiceHold) frissítése. Kilépéskor a lejárat legalább
+  // VOICE_LEAVE_GRACE_MS-mal később lesz (de legfeljebb MAX_LIFETIME_MS a kiírástól). Visszaad: igaz, ha változott (mentendő).
+  updateVoiceHold(post, inVoice, now = Date.now()) {
+    if (Boolean(post.meta.voiceHold) === inVoice) return false;
+    post.meta.voiceHold = inVoice;
+    if (!inVoice) post.expiresAt = Math.max(post.expiresAt, Math.min(now + VOICE_LEAVE_GRACE_MS, post.createdAt + MAX_LIFETIME_MS));
+    return true;
+  }
+
+  // Zárolt környezetben hívandó, ha a hirdetés lejárati ideje elmúlt: igaz, ha mégis marad. Marad, amíg a kereső
+  // hangcsatornában ül, és akkor is, ha a hirdetés még hangcsatornában ülőnek mutatta, de közben kilépett (kihagyott esemény,
+  // újraindítás): ilyenkor a kilépés utáni türelmi idő jár neki. A MAX_LIFETIME_MS felső korlát mindig érvényes.
+  async keepPastExpiry(post) {
+    const now = Date.now();
+    if (now >= post.createdAt + MAX_LIFETIME_MS) return false;
+    const guild = this.client.guilds.cache.get(post.guildId);
+    const inVoice = guild ? this.ownerInVoice(guild, post.ownerId) : false;
+    if (!this.updateVoiceHold(post, inVoice, now)) return inVoice;
+    await this.savePost(post);
+    await this.editPostMessage(post);
+    return post.expiresAt > now;
+  }
+
   // A kereső szobaváltását a hirdetés követi (a kereső belép egy hangszobába, átlép, kilép). Gyorsan váltakozó eseményeket
   // összevon, és a nem keresőket azonnal kiszűri (adatbázis nélkül).
   handleVoiceStateUpdate(oldState, newState) {
@@ -1763,7 +1800,9 @@ class LfgManager {
       if (!guild) return;
       const adChannel = guild.channels.cache.get(post.channelId) ?? this.client.channels.cache.get(post.channelId);
       const roomId = this.currentOwnerRoomId(guild, post.ownerId, adChannel);
-      if ((post.meta.ownerRoomId ?? null) === roomId) return;
+      const roomChanged = (post.meta.ownerRoomId ?? null) !== roomId;
+      const holdChanged = this.updateVoiceHold(post, this.ownerInVoice(guild, post.ownerId));
+      if (!roomChanged && !holdChanged) return;
       post.meta.ownerRoomId = roomId;
       await this.savePost(post);
       await this.editPostMessage(post);
@@ -1973,7 +2012,7 @@ class LfgManager {
 
       const due = await db.all('SELECT id FROM lfg_posts WHERE status = ? AND expires_at <= ?', STATUS.OPEN, now);
       for (const row of due) {
-        await this.finish(Number(row.id), STATUS.EXPIRED, { reason: 'expired' }).catch((error) => {
+        await this.expireIfDue(Number(row.id)).catch((error) => {
           logError(`a lejárt hirdetés lezárása sikertelen (#${row.id})`, error);
         });
       }
@@ -1998,6 +2037,17 @@ class LfgManager {
     }
   }
 
+  // A lejárt hirdetés lezárása, hacsak a kereső hangcsatornában nem ül (lásd keepPastExpiry).
+  async expireIfDue(postId) {
+    return this.withPostLock(postId, async () => {
+      const post = await this.getPost(postId);
+      if (!post || post.status !== STATUS.OPEN || Date.now() < post.expiresAt) return null;
+      if (await this.keepPastExpiry(post)) return null;
+      await this.finishLocked(post, STATUS.EXPIRED, { reason: 'expired' });
+      return post;
+    });
+  }
+
   // A nyitott hirdetések üzenetének létezése (ritkán, hogy a kézzel törölt hirdetés ne maradjon „nyitva”). Közben a keresők
   // nyilvántartását is újraépíti.
   async verifyOpenMessages() {
@@ -2008,9 +2058,13 @@ class LfgManager {
     let checked = 0;
     for (const row of rows) {
       const post = toPost(row);
-      // A kereső szobája eltérhet a hirdetésen láthatótól (kihagyott esemény, újraindítás, a deploy előtt kiírt hirdetés): rendbe tesszük.
+      // A kereső szobája (és hogy hangcsatornában ül-e) eltérhet a hirdetésen láthatótól (kihagyott esemény, újraindítás, a deploy
+      // előtt kiírt hirdetés): rendbe tesszük.
       const guild = this.client.guilds.cache.get(post.guildId);
-      if (guild && this.currentOwnerRoomId(guild, post.ownerId, this.client.channels.cache.get(post.channelId)) !== (post.meta.ownerRoomId ?? null)) {
+      if (guild && (
+        this.currentOwnerRoomId(guild, post.ownerId, this.client.channels.cache.get(post.channelId)) !== (post.meta.ownerRoomId ?? null)
+        || this.ownerInVoice(guild, post.ownerId) !== Boolean(post.meta.voiceHold)
+      )) {
         this.scheduleRoomRefresh(post.id);
       }
       if (!post.messageId || checked >= 10) continue;
