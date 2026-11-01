@@ -145,7 +145,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       számként. 30 mp-enként és körkezdéskor frissül.
     - **Belépés:** „Rupa csatlakozott · 1650 ELO · 3. hely” (vagy „új játékos”). SteamID és ország nincs benne; a gyári
       be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
-    - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok`.
+    - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
+      (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
+    - **Párbaj után az ELO-változás a chatben** (`DuelFeed.cs`, a tulajdonos kérése, 2026-11-01, a Cybershoke
+      „Points: 944 [+2 for Kill]” sorainak mintájára): mindkét játékos pár másodpercen belül látja, pl. „ELO: 1017
+      [+16 győzelem · +1 fejlövés] · Ленгер ellen”, illetve „ELO: 984 [−16 vereség] · Rupa ellen”. Ha a napi párkorlát
+      miatt nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
+      (`GET /cs2-api/<ARENA_LOG_TOKEN>/duels?after=<sorszám>`; a bot a memóriában tartja az utolsó 10 perc párbajait, csak
+      SteamID-vel, játékbeli névvel és ELO-val), és a táblán is azonnal frissíti az ELO-t. Az első kéréskor és a bot
+      újraindulása után régi párbajt nem ír ki. Üres szervernél nem kérdez. Kikapcsolható: `ShowDuelElo: false`.
     - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít), és ha valaki
       a toplista élére kerül.
     - **Adminok a Discord-rangból** (`AdminSync.cs`): percenként lekéri a bottól az adminlistát
@@ -328,6 +336,8 @@ egy ellen.
 
 - Mindenki **1000** ponttal indul. Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot
   kap, a vesztes −16-ot veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24).
+- **Fejlövés:** fejlövéses győzelemért a győztes **+1** pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke
+  mintájára); a vesztestől ezért nem von le többet. A napi korlát fölötti párbajnál bónusz sincs.
 - **Visszaélés ellen:** ugyanaz a két játékos 24 órán belül legfeljebb **10** párbajért kap pontot
   (`ARENA_ELO_PAIR_DAILY_LIMIT`). A többi is bekerül a naplóba és a győzelmek közé, csak pont nem jár érte, így egy barát
   második fiókjával nem lehet pontot gyűjteni.
@@ -366,6 +376,8 @@ egy ellen.
 
 - `arena_players`: Steam-azonosító, utolsó játékbeli név, ELO, legjobb ELO, győzelem, vereség, első és utolsó párbaj ideje.
 - `arena_duels`: minden párbaj (győztes, vesztes, a pontjaik előtte, a pontváltozás, számított-e, fegyver, fejlövés, idő).
+  A `rated` mező: `0` = nem számított, `1` = számított, `2` = számított, és fejlövés-bónusz is járt (a győztes `+1`); az
+  `elo_change` a vesztes vesztesége (új oszlop nem kellett).
 - Mindkettő bekerül a napi adatbázis-mentésbe.
 - **A párbajnaplóból a bot naponta törli a 90 napnál régebbi sorokat** (a tulajdonos döntése, 2026. október;
   `ARENA_DUEL_RETENTION_DAYS`, `0` = nincs törlés, legalább 2 nap). Az első takarítás 10 perccel az indulás után fut, és

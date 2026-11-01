@@ -3,6 +3,11 @@
 //
 // - Mindenki 1000 ponttal indul; egy párbaj a klasszikus ELO-képlettel K = 32-vel számol: az esélyesebb győzelme
 //   kevesebbet ér, a meglepetés többet. Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont).
+// - Fejlövéses győzelemért a győztes +1 pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke mintájára); a
+//   vesztestől ezért nem von le többet. A párbajnaplóban a „rated” mező: 0 = nem számított, 1 = számított, 2 = számított,
+//   és fejlövés-bónusz is járt (így nem kellett új oszlop; az elo_change továbbra is a vesztes vesztesége).
+// - A játékszerver pluginja a friss párbajokat (ki mennyit kapott) a memóriában tartott hírfolyamból kéri le
+//   (getDuelFeed, /cs2-api/<kulcs>/duels), és kiírja a játékosoknak a chatbe.
 // - Visszaélés ellen: ugyanaz a pár 24 órán belül legfeljebb ARENA_ELO_PAIR_DAILY_LIMIT (alap 10) párbajért kap pontot
 //   (egy barát második fiókjával így nem lehet pontot gyűjteni). A többi párbaj is bekerül a naplóba és a győzelmek
 //   közé, csak pont nem jár érte.
@@ -20,6 +25,14 @@ const DEFAULT_PAIR_DAILY_LIMIT = 10;
 const DEFAULT_MIN_DUELS = 10;
 const MAX_NAME_LENGTH = 64;
 const DEFAULT_RETENTION_DAYS = 90;
+const HEADSHOT_BONUS = 1;
+// A „rated” mező értékei a párbajnaplóban.
+const RATED_NO = 0;
+const RATED_YES = 1;
+const RATED_HEADSHOT_BONUS = 2;
+// A plugin hírfolyama: az utolsó ennyi párbaj, legfeljebb ennyi ideig (a plugin pár másodpercenként kérdez).
+const FEED_MAX_ITEMS = 200;
+const FEED_MAX_AGE_MS = 10 * 60_000;
 // A napi párlimithez legalább az utolsó 24 óra kell, ezért ennél rövidebbre nem állítható.
 const MIN_RETENTION_DAYS = 2;
 const PRUNE_FIRST_DELAY_MS = 10 * 60_000;
@@ -83,13 +96,18 @@ const PLAYER_COLUMNS = `
 `;
 
 class ArenaRatings {
-  constructor({ guildId, pairDailyLimit, minDuels, retentionDays } = {}) {
+  constructor({ guildId, pairDailyLimit, minDuels, retentionDays, now } = {}) {
     this.guildId = guildId ?? null;
     this.pairDailyLimit = positiveInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
     this.minDuels = positiveInt(minDuels, DEFAULT_MIN_DUELS);
     this.retentionDays = parseRetentionDays(retentionDays);
     this.pruneTimer = null;
     this.pruneFirstTimer = null;
+    // A hírfolyam a memóriában: a bot újraindulásakor új „boot” azonosító, így a plugin tudja, hogy elölről számol.
+    this.feed = [];
+    this.feedSeq = 0;
+    this.feedBoot = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    this.now = now ?? (() => Date.now());
   }
 
   // A régi párbajok törlése: indulás után 10 perccel, utána naponta.
@@ -162,21 +180,25 @@ class ArenaRatings {
 
       const pair = await db.get(
         `SELECT COUNT(*) AS count FROM arena_duels
-         WHERE guild_id = ? AND rated = 1 AND occurred_at > ?
+         WHERE guild_id = ? AND rated >= 1 AND occurred_at > ?
            AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
         guildId, occurredAt - DAY_MS, winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
       );
-      const rated = toInt(pair?.count) < this.pairDailyLimit;
+      const pairCount = toInt(pair?.count);
+      const rated = pairCount < this.pairDailyLimit;
       const change = rated ? eloChange(winnerElo, loserElo) : 0;
+      const bonus = rated && headshot ? HEADSHOT_BONUS : 0;
+      let ratedValue = RATED_NO;
+      if (rated) ratedValue = bonus ? RATED_HEADSHOT_BONUS : RATED_YES;
 
       await db.run(
         `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change,
            rated, weapon, headshot, occurred_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         guildId, eventKey, winner.steamId64, loser.steamId64, winnerElo, loserElo, change,
-        rated ? 1 : 0, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt,
+        ratedValue, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt,
       );
-      const newWinnerElo = winnerElo + change;
+      const newWinnerElo = winnerElo + change + bonus;
       const newLoserElo = loserElo - change;
       await db.run(
         `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?
@@ -190,8 +212,53 @@ class ArenaRatings {
         newLoserElo, cleanStoredName(loser.name), occurredAt,
         guildId, loser.steamId64,
       );
-      return { status: 'recorded', rated, change, winnerElo: newWinnerElo, loserElo: newLoserElo };
+      return {
+        status: 'recorded',
+        rated,
+        change,
+        bonus,
+        headshot: Boolean(headshot),
+        pairCount,
+        winnerElo: newWinnerElo,
+        loserElo: newLoserElo,
+      };
+    }).then((result) => {
+      if (result.status === 'recorded') this.pushFeed({ winner, loser, weapon, result });
+      return result;
     });
+  }
+
+  // Egy rögzített párbaj a plugin hírfolyamába (a régieket és a túl sokat elhagyja).
+  pushFeed({ winner, loser, weapon, result }) {
+    const at = this.now();
+    this.feedSeq += 1;
+    this.feed.push({
+      seq: this.feedSeq,
+      at,
+      winner: String(winner.steamId64),
+      loser: String(loser.steamId64),
+      winnerName: cleanStoredName(winner.name),
+      loserName: cleanStoredName(loser.name),
+      rated: result.rated,
+      gain: result.change + result.bonus,
+      loss: result.change,
+      bonus: result.bonus,
+      headshot: result.headshot,
+      weapon: weapon ? String(weapon).slice(0, 32) : null,
+      winnerElo: result.winnerElo,
+      loserElo: result.loserElo,
+    });
+    const cutoff = at - FEED_MAX_AGE_MS;
+    while (this.feed.length > FEED_MAX_ITEMS || (this.feed.length && this.feed[0].at < cutoff)) this.feed.shift();
+  }
+
+  // A plugin hírfolyama: az `after` sorszám utáni párbajok. Negatív `after` (az első kérés) csak a sorszámot adja,
+  // régi párbajokat nem (a plugin csak az ezután történteket írja ki).
+  getDuelFeed(after = -1) {
+    const from = Number.isFinite(Number(after)) ? Number(after) : -1;
+    const cutoff = this.now() - FEED_MAX_AGE_MS;
+    const duels = from < 0 ? [] : this.feed.filter((item) => item.seq > from && item.at >= cutoff);
+    return { boot: this.feedBoot, seq: this.feedSeq, pairDailyLimit: this.pairDailyLimit, duels };
   }
 
   async getLeaderboard(limit = 10) {
@@ -269,12 +336,15 @@ class ArenaRatings {
     );
     return rows.map((row) => {
       const won = String(row.winnerId) === String(steamId64);
+      const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
       return {
         won,
         opponentId: String(won ? row.loserId : row.winnerId),
         opponentName: (won ? row.loserName : row.winnerName) ?? null,
-        change: toInt(row.eloChange),
-        rated: toInt(row.rated) === 1,
+        // A győztes a fejlövés-bónuszt is megkapta, a vesztes csak az alapot veszítette.
+        change: toInt(row.eloChange) + (won ? bonus : 0),
+        bonus: won ? bonus : 0,
+        rated: toInt(row.rated) >= RATED_YES,
         weapon: row.weapon ?? null,
         headshot: toInt(row.headshot) === 1,
         occurredAt: toInt(row.occurredAt),
@@ -287,6 +357,7 @@ module.exports = {
   ArenaRatings,
   START_ELO,
   K_FACTOR,
+  HEADSHOT_BONUS,
   parseRetentionDays,
   expectedScore,
   eloChange,

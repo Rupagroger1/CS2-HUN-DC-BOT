@@ -28,5 +28,21 @@
 
   "cs2hun.discord": "Discord: {lime}discord.gg/cs2hun{default} – toplista, kihívások, közösség",
   "cs2hun.web": "ELO-toplista és profil: {lime}cs2hun.hu/1v1",
-  "cs2hun.commands": "{lime}!guns{default} fegyver · {lime}!rounds{default} körök · {lime}!elo{default} pontjaid · {lime}!top{default} toplista · {lime}!rtv{default} pályaváltás · {lime}!challenge{default} kihívás · {lime}!dc{default} Discord"
+  "cs2hun.commands": "{lime}!guns{default} fegyver · {lime}!rounds{default} körök · {lime}!elo{default} pontjaid · {lime}!top{default} toplista · {lime}!rtv{default} pályaváltás · {lime}!challenge{default} kihívás · {lime}!dc{default} Discord",
+
+  "cs2hun.help_title": "A szerver parancsai:",
+  "cs2hun.help.guns": "{lime}!guns{default} – fegyver kiválasztása",
+  "cs2hun.help.rounds": "{lime}!rounds{default} – körök (puska, AWP, pisztoly, Scout) be- és kikapcsolása",
+  "cs2hun.help.challenge": "{lime}!challenge <név>{default} – párbajra hívás",
+  "cs2hun.help.afk": "{lime}!afk{default} – szünet (nem kapsz ellenfelet)",
+  "cs2hun.help.elo": "{lime}!elo [név]{default} – ELO és helyezés",
+  "cs2hun.help.top": "{lime}!top{default} – ELO-toplista",
+  "cs2hun.help.rtv": "{lime}!rtv{default} – pályaváltás szavazással · {lime}!nominate{default} – pálya ajánlása",
+  "cs2hun.help.skins": "{lime}!ws{default} – skinek · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
+  "cs2hun.help.dc": "{lime}!dc{default} – Discord · {lime}!web{default} – weboldal",
+
+  "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem{2}] · {gold}{3}{default} ellen",
+  "cs2hun.duel_bonus": " · {lime}+{0}{default} fejlövés",
+  "cs2hun.duel_loss": "ELO: {lightred}{0}{default} [{lightred}−{1}{default} vereség] · {gold}{2}{default} ellen",
+  "cs2hun.duel_unrated": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen naponta {lime}{1}{default} párbaj számít."
 }
