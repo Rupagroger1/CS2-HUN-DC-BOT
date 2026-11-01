@@ -355,7 +355,12 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('heti-xp')
       .setDescription('A heti XP toplista előnézete a mostani állásból.')
-      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki. Alapból csak te látod.'))));
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki. Alapból csak te látod.')))
+    .addSubcommand((sub) => sub
+      .setName('event-felhivas')
+      .setNameLocalization('hu', 'event-felhívás')
+      .setDescription('Az aktivitási event felhívása (a kés bannerével): előnézet, vagy kiküldés egy szobába.')
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (élesben). Alapból csak te látod.'))));
 
 async function execute(interaction) {
   if (!interaction.inGuild() || !interaction.guild) {

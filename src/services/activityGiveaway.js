@@ -9,6 +9,10 @@
 // Jegyek: a küszöb minden többszöröse egy jegy (100 pont = 1, 200 = 2, 300 = 3), legfeljebb 3. A jegyeket a sorsoláskor
 // számoljuk; a végső állás bekerül az állapotba, az újrasorsolás és a jelentkezőlista ezt használja.
 // Feltétel még: legalább 30 napos Discord-fiók. A sorsoláskor a szerverről kilépett jelentkező kimarad.
+// Meghívás: aki már bent van (megvan a 100 pontja), minden érvényes meghívottjáért +1 jegyet kap, legfeljebb +2-t.
+// Érvényes a meghívott, ha az event alatt lépett be a meghívó linkjén (invite_members, az inviteTracker írja), még a
+// szerveren van, a fiókja a belépésekor legalább 30 napos, nem visszatérő tag (nem volt a szerveren és nem voice-ozott
+// korábban), és maga is legalább 20 pontot gyűjtött az event alatt. Így a kamu fiókokkal való „meghívás” nem éri meg.
 //
 // Az adatbázis szerkezete nem változik: minden az app_state táblában van (giveaway_activity:<id>, giveaway_activity_base:<id>).
 const crypto = require('node:crypto');
@@ -22,6 +26,9 @@ const DEFAULT_VOICE_SECONDS_PER_POINT = 180;
 const DEFAULT_MAX_TICKETS = 3;
 const DEFAULT_MIN_ACCOUNT_AGE_MS = 30 * DAY_MS;
 const DEFAULT_FLUSH_INTERVAL_MS = 60_000;
+const DEFAULT_INVITE_BONUS_MAX = 2;
+const DEFAULT_INVITE_MIN_POINTS = 20;
+const IN_CHUNK = 200;
 const DEFAULT_RULES = { minLength: 8, cooldownMs: 20_000, duplicateWindowMs: 600_000 };
 const COUNTED_MESSAGE_TYPES = new Set([MessageType.Default, MessageType.Reply]);
 const USER_ID = /^\d{15,22}$/;
@@ -58,6 +65,9 @@ function normalizeFinal(raw) {
       messages: toCount(entry?.messages),
       voiceSeconds: toCount(entry?.voiceSeconds),
       tickets: toCount(entry?.tickets),
+      activityTickets: toCount(entry?.activityTickets ?? entry?.tickets),
+      inviteTickets: toCount(entry?.inviteTickets),
+      invitees: Array.isArray(entry?.invitees) ? entry.invitees.map(String).filter((id) => USER_ID.test(id)) : [],
     };
   }
   return { at: toCount(raw.at), standings };
@@ -77,15 +87,30 @@ function normalizeState(raw, giveawayId) {
     voiceSecondsPerPoint: positiveOr(raw.voiceSecondsPerPoint, DEFAULT_VOICE_SECONDS_PER_POINT),
     maxTickets: positiveOr(raw.maxTickets, DEFAULT_MAX_TICKETS),
     minAccountAgeMs: toCount(raw.minAccountAgeMs ?? DEFAULT_MIN_ACCOUNT_AGE_MS),
+    inviteBonusMax: raw.inviteBonusMax === undefined ? DEFAULT_INVITE_BONUS_MAX : toCount(raw.inviteBonusMax),
+    inviteMinPoints: positiveOr(raw.inviteMinPoints, DEFAULT_INVITE_MIN_POINTS),
     messages: normalizeUserCounts(raw.messages),
     final: normalizeFinal(raw.final),
   };
 }
 
+// A pontokért járó jegyek (a meghívásért járók nélkül).
 function ticketsFor(state, points) {
   if (points < state.minPoints) return 0;
   return Math.min(state.maxTickets, Math.floor(points / state.minPoints));
 }
+
+function chunks(list, size = IN_CHUNK) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+const INVITE_REASONS = {
+  young: (state) => `túl friss fiók (${Math.round(state.minAccountAgeMs / DAY_MS)} napnál fiatalabb volt a belépésekor)`,
+  returning: () => 'korábban már tag volt',
+  inactive: (state, invite) => `még csak ${invite.points} / ${state.inviteMinPoints} pontja van`,
+};
 
 // Pl. 6480 mp -> „1 óra 48 perc”, 300 mp -> „5 perc”.
 function formatVoice(seconds) {
@@ -130,6 +155,7 @@ class ActivityGiveaways {
     this.lastCountedAt = new Map();
     this.timer = null;
     this.flushInflight = null;
+    this.summaries = new Map(); // giveawayId -> a jelentkezők jegyei (a /event esélyszámításához, 1 percig)
   }
 
   start() {
@@ -216,6 +242,8 @@ class ActivityGiveaways {
       voiceSecondsPerPoint: DEFAULT_VOICE_SECONDS_PER_POINT,
       maxTickets: DEFAULT_MAX_TICKETS,
       minAccountAgeMs: DEFAULT_MIN_ACCOUNT_AGE_MS,
+      inviteBonusMax: DEFAULT_INVITE_BONUS_MAX,
+      inviteMinPoints: DEFAULT_INVITE_MIN_POINTS,
       messages: {},
       final: null,
     }, id);
@@ -279,13 +307,85 @@ class ActivityGiveaways {
     }
   }
 
-  buildStanding(state, base, userId, currentVoiceSeconds) {
+  // Csak a saját aktivitás (üzenet + voice) pontjai.
+  buildPoints(state, base, userId, currentVoiceSeconds) {
     const id = String(userId);
     const voiceSeconds = Math.max(0, toCount(currentVoiceSeconds) - toCount(base[id]));
     const voicePoints = Math.floor(voiceSeconds / state.voiceSecondsPerPoint);
     const messages = toCount(state.messages[id]);
-    const points = messages + voicePoints;
-    return { userId: id, messages, voiceSeconds, voicePoints, points, tickets: ticketsFor(state, points) };
+    return { userId: id, messages, voiceSeconds, voicePoints, points: messages + voicePoints };
+  }
+
+  // Teljes állás: pontok, a pontokért és a meghívásért járó jegyek, a meghívottak (érvényesek és a még nem érvényesek okkal).
+  buildStanding(state, base, userId, currentVoiceSeconds, invites = []) {
+    const standing = this.buildPoints(state, base, userId, currentVoiceSeconds);
+    const valid = invites.filter((invite) => invite.valid);
+    const activityTickets = ticketsFor(state, standing.points);
+    const inviteTickets = activityTickets > 0 ? Math.min(state.inviteBonusMax, valid.length) : 0;
+    return {
+      ...standing,
+      activityTickets,
+      inviteTickets,
+      tickets: activityTickets + inviteTickets,
+      invitees: valid.map((invite) => invite.userId),
+      invites,
+    };
+  }
+
+  // Az event alatt meghívott, még a szerveren lévő tagok meghívónként: Map(inviterId -> [meghívott]). Minden meghívottnál:
+  // érvényes-e, és ha nem, miért (fiatal fiók, visszatérő tag, kevés pont).
+  async loadInvites(state, base, inviterIds = null) {
+    const db = await database.initDatabase();
+    const params = [state.guildId, state.startedAt, state.endTime];
+    let sql = `
+      SELECT inviter_id AS inviterId, member_id AS memberId, joined_at AS joinedAt
+      FROM invite_members
+      WHERE guild_id = ? AND joined_at >= ? AND joined_at < ?`;
+    if (inviterIds && inviterIds.length === 1) {
+      sql += ' AND inviter_id = ?';
+      params.push(String(inviterIds[0]));
+    }
+    const wanted = inviterIds ? new Set(inviterIds.map(String)) : null;
+    const rows = (await db.all(sql, ...params) ?? [])
+      .filter((row) => USER_ID.test(String(row.memberId)) && String(row.memberId) !== String(row.inviterId))
+      .filter((row) => !wanted || wanted.has(String(row.inviterId)));
+    const byInviter = new Map();
+    if (!rows.length || state.inviteBonusMax <= 0) return byInviter;
+
+    const memberIds = [...new Set(rows.map((row) => String(row.memberId)))];
+    const firstJoined = new Map();
+    const voice = new Map();
+    for (const chunk of chunks(memberIds)) {
+      const marks = chunk.map(() => '?').join(', ');
+      // eslint-disable-next-line no-await-in-loop
+      const lifecycle = await db.all(
+        `SELECT user_id AS userId, first_joined_at AS firstJoinedAt FROM member_lifecycle WHERE guild_id = ? AND user_id IN (${marks})`,
+        state.guildId,
+        ...chunk,
+      );
+      for (const row of lifecycle ?? []) firstJoined.set(String(row.userId), Number(row.firstJoinedAt) || null);
+      // eslint-disable-next-line no-await-in-loop
+      const stats = await db.all(
+        `SELECT user_id AS userId, voice_seconds AS voiceSeconds FROM user_stats WHERE guild_id = ? AND user_id IN (${marks})`,
+        state.guildId,
+        ...chunk,
+      );
+      for (const row of stats ?? []) voice.set(String(row.userId), row.voiceSeconds);
+    }
+
+    for (const row of rows) {
+      const memberId = String(row.memberId);
+      const joinedAt = Number(row.joinedAt);
+      const points = this.buildPoints(state, base, memberId, voice.get(memberId)).points;
+      let reason = null;
+      if (accountCreatedAt({ id: memberId }) + state.minAccountAgeMs > joinedAt) reason = 'young';
+      else if (toCount(base[memberId]) > 0 || (firstJoined.get(memberId) && firstJoined.get(memberId) < state.startedAt)) reason = 'returning';
+      else if (points < state.inviteMinPoints) reason = 'inactive';
+      const list = byInviter.get(String(row.inviterId)) ?? [];
+      list.push({ userId: memberId, joinedAt, points, valid: !reason, reason });
+      byInviter.set(String(row.inviterId), list);
+    }
+    return byInviter;
   }
 
   async standingOf(state, userId) {
@@ -296,7 +396,8 @@ class ActivityGiveaways {
       state.guildId,
       String(userId),
     );
-    return this.buildStanding(state, base, userId, row?.voiceSeconds);
+    const invites = await this.loadInvites(state, base, [String(userId)]);
+    return this.buildStanding(state, base, userId, row?.voiceSeconds, invites.get(String(userId)) ?? []);
   }
 
   // Több tag állása egyszerre: { userId: állás }.
@@ -308,11 +409,34 @@ class ActivityGiveaways {
       state.guildId,
     );
     const voice = new Map((rows ?? []).map((row) => [String(row.userId), row.voiceSeconds]));
+    const invites = await this.loadInvites(state, base);
     const standings = {};
     for (const userId of userIds) {
-      standings[String(userId)] = this.buildStanding(state, base, userId, voice.get(String(userId)));
+      standings[String(userId)] = this.buildStanding(state, base, userId, voice.get(String(userId)), invites.get(String(userId)) ?? []);
     }
     return standings;
+  }
+
+  // A jelentkezők száma és jegyei (a /event esélyszámításához). Egy percig gyorsítótárazva, hogy a parancs sűrű
+  // használata ne számolja újra minden alkalommal mindenki állását.
+  async summary(state, entries, now = Date.now()) {
+    const cached = this.summaries.get(state.giveawayId);
+    if (cached && now - cached.at < 60_000 && cached.count === entries.length) return cached;
+    const standings = await this.currentStandings(state, entries.map((entry) => String(entry.userId)));
+    const tickets = {};
+    let total = 0;
+    for (const entry of entries) {
+      const userId = String(entry.userId);
+      tickets[userId] = Math.max(1, toCount(standings[userId]?.tickets));
+      total += tickets[userId];
+    }
+    const result = { at: now, count: entries.length, total, tickets };
+    this.summaries.set(state.giveawayId, result);
+    return result;
+  }
+
+  describeInviteReason(state, invite) {
+    return INVITE_REASONS[invite.reason]?.(state, invite) ?? '';
   }
 
   // A tárolt végeredmény, vagy (még futó nyereményjátéknál) az élő állás a megadott tagokra.
@@ -349,10 +473,17 @@ class ActivityGiveaways {
     ].join('\n');
   }
 
+  // Pl. „**3 jegy** (2 a pontokért + 1 meghívásért) · 300 pontnál +1 jegy”.
   ticketText(state, standing) {
-    const tickets = Math.max(1, standing.tickets);
-    if (tickets >= state.maxTickets) return `**${tickets} jegy** (ez a maximum)`;
-    return `**${tickets} jegy** · ${(tickets + 1) * state.minPoints} pontnál ${tickets + 1} jegyed lesz`;
+    const activity = Math.max(1, toCount(standing.activityTickets ?? standing.tickets));
+    const invite = toCount(standing.inviteTickets);
+    const total = activity + invite;
+    const parts = invite ? ` (${activity} a pontokért + ${invite} meghívásért)` : '';
+    const hints = [];
+    if (activity < state.maxTickets) hints.push(`${(activity + 1) * state.minPoints} pontnál +1 jegy`);
+    if (state.inviteBonusMax > invite) hints.push(`minden aktív meghívott barátod +1 jegy (még ${state.inviteBonusMax - invite})`);
+    if (!hints.length) return `**${total} jegy**${parts} (ez a maximum)`;
+    return `**${total} jegy**${parts} · ${hints.join(', ')}`;
   }
 
   joinedText(state, standing) {
@@ -381,12 +512,17 @@ class ActivityGiveaways {
       for (let tickets = 2; tickets <= state.maxTickets; tickets += 1) tiers.push(`${tickets * state.minPoints} pont = ${tickets} jegy`);
       lines.push(tiers.join(' · '));
     }
+    if (state.inviteBonusMax > 0) {
+      lines.push(`Meghívott barát, aki aktív lesz (min. ${state.inviteMinPoints} pont): +1 jegy (max. +${state.inviteBonusMax})`);
+    }
     if (state.minAccountAgeMs > 0) lines.push(`Legalább ${Math.round(state.minAccountAgeMs / DAY_MS)} napos Discord-fiók`);
+    lines.push('Az állásod: **/event**');
     return lines.join('\n');
   }
 
   shortRuleText(state) {
-    return `${state.minPoints} aktivitási pont · legfeljebb ${state.maxTickets} jegy · legalább ${Math.round(state.minAccountAgeMs / DAY_MS)} napos fiók`;
+    const invite = state.inviteBonusMax > 0 ? ` · meghívás: +1 jegy/fő (max. +${state.inviteBonusMax})` : '';
+    return `${state.minPoints} aktivitási pont · legfeljebb ${state.maxTickets} jegy${invite} · legalább ${Math.round(state.minAccountAgeMs / DAY_MS)} napos fiók`;
   }
 
   // Lezáráskor: a jelentkezők végső állása bekerül az állapotba (újrapróbálásnál a már kiszámolt marad).
@@ -430,7 +566,8 @@ class ActivityGiveaways {
 
   describeStanding(standing) {
     if (!standing) return '-';
-    return `${standing.points} pont (${standing.messages} üzenet, ${formatVoice(standing.voiceSeconds)} voice) · ${Math.max(1, standing.tickets)} jegy`;
+    const invited = toCount(standing.inviteTickets) ? ` · ${standing.invitees?.length ?? 0} meghívott (+${standing.inviteTickets} jegy)` : '';
+    return `${standing.points} pont (${standing.messages} üzenet, ${formatVoice(standing.voiceSeconds)} voice)${invited} · ${Math.max(1, standing.tickets)} jegy`;
   }
 
   async flushOne(giveawayId) {
@@ -463,6 +600,8 @@ class ActivityGiveaways {
 
 module.exports = {
   ActivityGiveaways,
+  DEFAULT_INVITE_BONUS_MAX,
+  DEFAULT_INVITE_MIN_POINTS,
   formatVoice,
   ticketsFor,
   accountCreatedAt,

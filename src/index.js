@@ -23,6 +23,7 @@ const registerLogEvents = require('./services/registerLogEvents');
 const { buildMemberLogMessage } = require('./services/memberLogCard');
 const VoiceTracker = require('./voiceTracker');
 const GiveawayManager = require('./giveawayManager');
+const eventAnnouncement = require('./services/eventAnnouncement');
 const TicketManager = require('./ticketManager');
 const LfgManager = require('./services/lfgManager');
 const PugManager = require('./services/pugManager');
@@ -1893,6 +1894,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Invite tracker', () => inviteTracker.init());
   runStartupBackground('Temp voice', () => tempVoiceManager.init());
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
+  // Az aktivitási event felhívásának egyszeri előnézete a config szobába (services/eventAnnouncement.js).
+  runStartupBackground('Event-felhívás', () => eventAnnouncement.postPreviewOnce(readyClient, process.env.GUILD_ID ?? null));
   runStartupBackground('CS2 hírolvasó', () => cs2NewsService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
   // A rangsorok (toplista, kredit rangsor, /rank helyezés) teljes taglistával szűrnek; előre betöltjük,

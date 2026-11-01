@@ -766,6 +766,20 @@ class GiveawayManager {
     });
   }
 
+  // A szerveren most futó aktivitási nyereményjáték (ha több is fut, a legutóbb indított), vagy null. A /event ezt mutatja.
+  async findActiveActivityGiveaway(guildId) {
+    const active = (await getActiveGiveaways())
+      .filter((giveaway) => giveaway.status === 'active' && String(giveaway.guild_id) === String(guildId))
+      .sort((left, right) => Number(right.id) - Number(left.id));
+    for (const giveaway of active) {
+      const activity = await this.activity.resolve(giveaway.id);
+      if (activity && !activity.final) {
+        return { giveaway, activity };
+      }
+    }
+    return null;
+  }
+
   // Újrasorsoláshoz: aktivitási nyereményjátéknál a jegyek szerint és csak a szerveren lévők közül.
   async drawWinners(giveaway, entries, winnersCount) {
     const activity = await this.activity.resolve(giveaway.id);

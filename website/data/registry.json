@@ -831,6 +831,15 @@
                   "required": false
                 },
                 {
+                  "name": "pontkuszob",
+                  "hu": "pontküszöb",
+                  "type": "integer",
+                  "description": "Aktivitási feltétel: ennyi pont kell a jelentkezéshez (1 üzenet = 1 pont, 3 perc voice = 1 pont).",
+                  "required": false,
+                  "min": 10,
+                  "max": 5000
+                },
+                {
                   "name": "csatorna",
                   "hu": "csatorna",
                   "type": "channel",
@@ -943,6 +952,22 @@
                   "hu": "csatorna",
                   "type": "channel",
                   "description": "Ha megadod, ide küldi ki. Alapból csak te látod.",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "event-felhivas",
+              "hu": "event-felhívás",
+              "type": "subcommand",
+              "description": "Az aktivitási event felhívása (a kés bannerével): előnézet, vagy kiküldés egy szobába.",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki (élesben). Alapból csak te látod.",
                   "required": false
                 }
               ]
@@ -1138,6 +1163,13 @@
       ]
     },
     {
+      "name": "event",
+      "hu": "event",
+      "description": "Az aktivitási event: hol tartasz, hány jegyed van, és kiket hívtál meg.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
       "name": "help",
       "hu": "help",
       "description": "A bot parancsai részletesen a weboldalon: használat, példák, szabályok.",
@@ -1311,6 +1343,15 @@
           "type": "attachment",
           "description": "Kép a nyereményről.",
           "required": false
+        },
+        {
+          "name": "pontkuszob",
+          "hu": "pontküszöb",
+          "type": "integer",
+          "description": "Aktivitási feltétel: ennyi pont kell a jelentkezéshez (1 üzenet = 1 pont, 3 perc voice = 1 pont).",
+          "required": false,
+          "min": 10,
+          "max": 5000
         }
       ]
     },
