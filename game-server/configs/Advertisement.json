@@ -11,7 +11,7 @@
       "Messages": [
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Csatlakozz a Discordunkhoz: {LIME}discord.gg/cs2hun" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Fegyver kiválasztása: {LIME}!guns{DEFAULT} · körök be- és kikapcsolása: {LIME}!rounds" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Pályaváltás szavazással: {LIME}!rtv{DEFAULT} · pálya ajánlása: {LIME}!nominate" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Pályaváltás szavazással: írd be: {LIME}rtv{DEFAULT} · pálya ajánlása: {LIME}nominate <pálya>" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}ELO-toplista: {LIME}cs2hun.hu/1v1{DEFAULT} · Discordon: {LIME}/1v1 toplista" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Hívj ki valakit párbajra: {LIME}!challenge <név>" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Szünetet tartanál? {LIME}!afk{DEFAULT} – amíg AFK vagy, nem kapsz ellenfelet." }

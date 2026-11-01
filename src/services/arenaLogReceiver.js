@@ -11,8 +11,10 @@
 // - Ugyanitt egy olvasó végpont is van a játékszerver saját pluginjának (CS2HUN): GET /cs2-api/<ARENA_LOG_TOKEN>/players
 //   ?ids=<SteamID64,...> a játékosok ELO-ja és helyezése (a táblához, a belépési üzenethez, a !elo parancshoz), és
 //   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top), és GET /cs2-api/<ARENA_LOG_TOKEN>/admins a
-//   játékszerver adminjai a Discord-rangból (SteamID és rang, arenaAdmins.js). Ugyanaz a kulcs és ugyanaz az IP-szűrés
-//   védi, mint a naplót: csak a játékszerverről kérdezhető. Csak olvas, nevet és Discord-azonosítót nem ad ki.
+//   játékszerver adminjai a Discord-rangból (SteamID és rang, arenaAdmins.js), és GET /cs2-api/<ARENA_LOG_TOKEN>/duels
+//   ?after=<sorszám> a friss párbajok ELO-változása (a plugin kiírja a chatbe; csak a játékbeli név szerepel benne).
+//   Ugyanaz a kulcs és ugyanaz az IP-szűrés védi, mint a naplót: csak a játékszerverről kérdezhető. Csak olvas,
+//   Discord-azonosítót nem ad ki.
 const http = require('node:http');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -257,7 +259,7 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
   const token = slash === -1 ? rest : rest.slice(0, slash);
   const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
   const source = endpoint === 'admins' ? this.admins : this.api;
-  if (!source || !this.tokenMatches(token) || !['players', 'top', 'admins'].includes(endpoint)) {
+  if (!source || !this.tokenMatches(token) || !['players', 'top', 'admins', 'duels'].includes(endpoint)) {
     this.reply(res, 404, 'Not found');
     return;
   }
@@ -276,6 +278,16 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
       return;
     }
     this.replyJson(res, 200, { admins: admins.map(({ steamid, rank }) => ({ steamid, rank })) });
+    return;
+  }
+  if (endpoint === 'duels') {
+    // A friss párbajok (ki mennyi ELO-t kapott vagy veszített): a plugin pár másodpercenként kéri, és kiírja a chatbe.
+    // Csak a játékban látható adatok (SteamID, játékbeli név, ELO); Discord-azonosító nincs benne.
+    if (typeof this.api.getDuelFeed !== 'function') {
+      this.reply(res, 404, 'Not found');
+      return;
+    }
+    this.replyJson(res, 200, this.api.getDuelFeed(Number.parseInt(parsed.searchParams.get('after') ?? '-1', 10)));
     return;
   }
   if (endpoint === 'players') {

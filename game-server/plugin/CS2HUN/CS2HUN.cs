@@ -53,6 +53,14 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // A Discord-rangokhoz tartozó jogok és védettség (AdminSync.cs). A szerveren átírható.
     [JsonPropertyName("AdminRanks")] public Dictionary<string, AdminRankConfig> AdminRanks { get; set; } = CS2HUNPlugin.DefaultAdminRanks();
 
+    // Párbaj után az ELO-változás a chatben mindkét játékosnak (DuelFeed.cs), és ilyen gyakran kéri le (mp, 1–30).
+    [JsonPropertyName("ShowDuelElo")] public bool ShowDuelElo { get; set; } = true;
+    [JsonPropertyName("DuelFeedSeconds")] public int DuelFeedSeconds { get; set; } = 2;
+
+    // Előtag nélküli chat-parancsok (ChatTriggers.cs): a chatbe írt szó -> a lefuttatott parancs (csak css_ kezdetű).
+    // Üresen kikapcsolva.
+    [JsonPropertyName("ChatTriggers")] public Dictionary<string, string> ChatTriggers { get; set; } = CS2HUNPlugin.DefaultChatTriggers();
+
     [JsonPropertyName("ConfigVersion")] public override int Version { get; set; } = 1;
 }
 
@@ -113,6 +121,10 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         config.SkinApi = (config.SkinApi ?? "").Trim();
         config.SkinSyncSeconds = Math.Clamp(config.SkinSyncSeconds, 5, 300);
         config.AdminSyncSeconds = Math.Clamp(config.AdminSyncSeconds, 15, 600);
+        config.DuelFeedSeconds = Math.Clamp(config.DuelFeedSeconds, 1, 30);
+        config.ChatTriggers = (config.ChatTriggers ?? new())
+            .Where(pair => pair.Key.Trim().Length > 0 && pair.Value.Trim().StartsWith("css_"))
+            .ToDictionary(pair => pair.Key.Trim().ToLowerInvariant(), pair => pair.Value.Trim());
         if (config.AdminRanks == null || config.AdminRanks.Count == 0) config.AdminRanks = DefaultAdminRanks();
         Config = config;
     }
@@ -128,6 +140,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         Logger.LogInformation("CS2HUN: ELO-forrás {State}.", HasApi ? "beállítva" : "nincs (ELO nélkül megy)");
         LoadSkinSync();
         LoadAdminSync();
+        LoadDuelFeed();
+        LoadChatTriggers();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;
@@ -413,10 +427,21 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (caller is { IsValid: true }) caller.PrintToChat(Msg("cs2hun.web"));
     }
 
+    // A parancsok soronként, leírással (a Cybershoke „!guns [cs_guns] - Choose weapon” listájának mintájára).
+    private static readonly string[] CommandHelpKeys =
+    {
+        "cs2hun.help.guns", "cs2hun.help.rounds", "cs2hun.help.challenge", "cs2hun.help.afk", "cs2hun.help.elo",
+        "cs2hun.help.top", "cs2hun.help.rtv", "cs2hun.help.skins", "cs2hun.help.dc",
+    };
+
     [ConsoleCommand("css_parancsok", "A szerver parancsai")]
+    [ConsoleCommand("css_help", "A szerver parancsai")]
+    [ConsoleCommand("css_commands", "A szerver parancsai")]
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnCommandsCommand(CCSPlayerController? caller, CommandInfo command)
     {
-        if (caller is { IsValid: true }) caller.PrintToChat(Msg("cs2hun.commands"));
+        if (caller is not { IsValid: true }) return;
+        caller.PrintToChat(Msg("cs2hun.help_title"));
+        foreach (var key in CommandHelpKeys) caller.PrintToChat(Line(key));
     }
 }

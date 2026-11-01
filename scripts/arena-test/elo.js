@@ -131,7 +131,10 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('sorrend: körön kívül, párbaj, bot, csapattárs, körön kívül', JSON.stringify(statuses) === JSON.stringify(['outside_round', 'recorded', 'bot', 'teamkill', 'outside_round']), JSON.stringify(statuses));
     const anna = await playerRow(ID.anna);
     const bela = await playerRow(ID.bela);
-    check('a győztes +16, a vesztes −16', Number(anna?.elo) === 1016 && Number(bela?.elo) === 984, JSON.stringify([anna, bela]));
+    // Fejlövéses győzelem: a győztes +16 és +1 fejlövés-bónusz, a vesztes −16 (a tulajdonos döntése, 2026-11-01).
+    check('a győztes +16 +1 fejlövés, a vesztes −16', Number(anna?.elo) === 1017 && Number(bela?.elo) === 984, JSON.stringify([anna, bela]));
+    check('a naplóban: számított, fejlövés-bónusszal (rated = 2), az elo_change a vesztes vesztesége (16)',
+      Number((await raw().get('SELECT rated FROM arena_duels'))?.rated) === 2 && Number((await raw().get('SELECT elo_change FROM arena_duels'))?.elo_change) === 16);
     check('győzelem/vereség és a név', Number(anna.wins) === 1 && Number(bela.losses) === 1 && bela.name === 'Béla <3 "AWP"');
     check('egy párbaj a naplóban, fejlövéssel', await duelCount() === 1 && Number((await raw().get('SELECT headshot FROM arena_duels'))?.headshot) === 1);
 
@@ -482,6 +485,72 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('egy nap múlva újra lefut', await waitFor(async () => !(await raw().get("SELECT id FROM arena_duels WHERE event_key = 'regi-4'"))));
     ratings.stopRetention();
     check('leállítás után nincs időzítő', !ratings.pruneTimer && !ratings.pruneFirstTimer);
+  });
+
+  await section('E10 párbaj után az ELO-változás a játékosoknak (hírfolyam a pluginnak), fejlövés-bónusz', async () => {
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+    const feedRatings = new ArenaRatings({ guildId, pairDailyLimit: 2 });
+    const feedIngest = new ArenaLogIngest({ ratings: feedRatings });
+    const first = feedRatings.getDuelFeed(-1);
+    check('első kérés: csak a sorszám, régi párbaj nélkül', first.seq === 0 && first.duels.length === 0 && typeof first.boot === 'string' && first.pairDailyLimit === 2, JSON.stringify(first));
+    await feedIngest.ingestText([
+      world('Round_Start'),
+      kill(players.anna(), players.dani(), 'ak47', 'headshot'),
+      kill(players.dani(), players.anna(), 'awp'),
+      kill(players.anna(), players.dani(), 'deagle'), // a pár harmadik párbaja: a napi korlát (2) fölött
+      kill(players.anna(), players.bot()), // bot: nem kerül a hírfolyamba
+    ].join('\n'));
+    const feed = feedRatings.getDuelFeed(first.seq);
+    check('három párbaj a hírfolyamban, sorszámmal', feed.duels.length === 3 && feed.seq === 3 && feed.duels.map((d) => d.seq).join(',') === '1,2,3', JSON.stringify(feed));
+    const [hs, plain, unrated] = feed.duels;
+    check('fejlövés: a győztes +17 (16 + 1), a vesztes −16, az új ELO-k', hs.rated && hs.gain === 17 && hs.loss === 16 && hs.bonus === 1
+      && hs.winner === ID.anna && hs.loser === ID.dani && hs.winnerElo === 1017 && hs.loserElo === 984, JSON.stringify(hs));
+    check('fejlövés nélkül nincs bónusz (a győztes nyereménye = a vesztes vesztesége)', plain.rated && plain.bonus === 0 && plain.gain === plain.loss
+      && plain.winner === ID.dani, JSON.stringify(plain));
+    check('a napi korlát fölött: nem számított, nincs ELO-változás', unrated.rated === false && unrated.gain === 0 && unrated.loss === 0 && unrated.bonus === 0, JSON.stringify(unrated));
+    check('a hírfolyamban a játékbeli név van, Discord-azonosító nincs', hs.winnerName === 'Anna' && !JSON.stringify(feed).includes('discord'), JSON.stringify(hs));
+    check('a következő kérés csak az újakat adja', feedRatings.getDuelFeed(3).duels.length === 0 && feedRatings.getDuelFeed(2).duels.length === 1);
+    await env.advance(11 * 60 * 1000);
+    check('10 percnél régebbi párbaj nincs a hírfolyamban', feedRatings.getDuelFeed(0).duels.length === 0);
+
+    // A profil: a győztesnél a bónusz is benne van, és kiírja; a vesztesnél csak az alap.
+    const annaRecent = await feedRatings.getRecentDuels(ID.anna, 5);
+    const hsDuel = annaRecent.find((duel) => duel.won && duel.bonus === 1);
+    check('Anna profilja: a fejlövéses győzelem +17 (ebből bónusz 1)', hsDuel?.change === 17, JSON.stringify(annaRecent));
+    const daniRecent = await feedRatings.getRecentDuels(ID.dani, 5);
+    check('Dani profilja: a fejlövéses vereség −16 (bónusz nélkül)', daniRecent.some((duel) => !duel.won && duel.rated && duel.change === 16 && duel.bonus === 0), JSON.stringify(daniRecent));
+
+    // A napi korlát a fejlövéses (rated = 2) párbajokat is számolja.
+    const pairRows = await raw().all('SELECT rated FROM arena_duels ORDER BY id');
+    check('napló: 2 (fejlövés-bónusz), 1, 0', pairRows.map((row) => Number(row.rated)).join(',') === '2,1,0', JSON.stringify(pairRows));
+
+    // A végpont a pluginnak: ugyanaz a kulcs és IP-szűrés, mint a többi.
+    const token = 'a'.repeat(20) + 'B_c-123456';
+    const port = await freePort();
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: feedIngest, api: feedRatings });
+    await settle(receiver.start());
+    await feedIngest.ingestText([world('Round_Start'), kill(players.cili(), players.bela(), 'awp', 'headshot')].join('\n'));
+    const res = await request(port, `/cs2-api/${token}/duels?after=3`, '', { method: 'GET' });
+    let body = {};
+    try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
+    check('végpont: 200, az új párbaj fejlövés-bónusszal', res.status === 200 && body.duels?.length === 1 && body.duels[0].winner === ID.cili
+      && body.duels[0].bonus === 1 && body.duels[0].gain === 17 && body.boot === first.boot, res.body);
+    const firstCall = JSON.parse((await request(port, `/cs2-api/${token}/duels`, '', { method: 'GET' })).body);
+    check('végpont „after” nélkül: csak a sorszám', firstCall.seq === 4 && firstCall.duels.length === 0, JSON.stringify(firstCall));
+    check('rossz kulccsal: 404', (await request(port, '/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/duels', '', { method: 'GET' })).status === 404);
+    receiver.stop();
+
+    // A /1v1 profil kiírja a fejlövés-bónuszt.
+    const annaUser = await env.user('AnnaProfil');
+    await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', annaUser.id, ID.anna, Date.now(), Date.now());
+    const saved = discord.client.arenaRatings;
+    discord.client.arenaRatings = feedRatings;
+    const profile = discord.command(command, annaUser, { subcommand: 'profil' });
+    await settle(profile.done);
+    discord.client.arenaRatings = saved;
+    const profileText = JSON.stringify(profile.replyMessage?.embeds ?? profile.replyMessage ?? {});
+    check('/1v1 profil: „+17 (ebből fejlövés +1)”', profileText.includes('+17 (ebből fejlövés +1)'), profileText.slice(0, 1500));
   });
 
   finish();

@@ -60,7 +60,9 @@ function buildProfileView({ user, player, recent, linked, self, title }) {
     const lines = recent.map((duel) => {
       const opponent = cleanName(duel.opponentName) || 'ismeretlen';
       const result = duel.won ? '✅' : '❌';
-      const change = duel.rated ? `${duel.won ? '+' : '−'}${duel.change}` : 'nem számított';
+      let change = duel.rated ? `${duel.won ? '+' : '−'}${duel.change}` : 'nem számított';
+      // A fejlövéses győzelem +1 pontot ér a győztesnek (a vesztestől nem von le többet).
+      if (duel.rated && duel.bonus) change += ` (ebből fejlövés +${duel.bonus})`;
       const weapon = duel.weapon ? ` · ${cleanName(duel.weapon)}${duel.headshot ? ' (fejlövés)' : ''}` : '';
       return `${result} ${opponent} · ${change}${weapon} · <t:${unix(duel.occurredAt)}:R>`;
     });
