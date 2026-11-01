@@ -1,5 +1,6 @@
 const { AttachmentBuilder, MessageFlags } = require('discord.js');
 const { kindStyle, measurePayload } = require('../services/cs2NewsRenderer');
+const eventAnnouncement = require('../services/eventAnnouncement');
 const actions = require('./actions');
 const ui = require('./ui');
 
@@ -112,10 +113,35 @@ async function weeklyXp(interaction, res) {
   }));
 }
 
+// --- Event-felhívás ---
+
+// Az aktivitási event felhívása: ha fut event, annak a dátumával és a posztjára mutató gombbal.
+async function eventAnnouncementPreview(interaction, res) {
+  const channel = previewChannel(interaction);
+  await res.loading('Event-felhívás…');
+  const current = await eventAnnouncement.currentEvent(interaction.client, interaction.guildId);
+  const payload = eventAnnouncement.buildAnnouncement(current, eventAnnouncement.messageRules(interaction.client));
+  if (channel) await channel.send(payload);
+  else await interaction.followUp({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
+
+  await res.show(ui.card({
+    color: ui.COLORS.info,
+    title: '🔪 Event-felhívás',
+    sections: [[
+      ui.line('Hol', channel ? `kiküldve ide: <#${channel.id}>` : 'lent, csak te látod'),
+      current
+        ? ui.line('Event', `#${current.giveaway.id} · ${ui.plainText(current.giveaway.prize, 80)} · sorsolás ${ui.fullDate(current.activity.endTime)}`)
+        : '-# Most nem fut aktivitási event, ezért a felhívás az alapértékeket mutatja, dátum és poszt-gomb nélkül. '
+          + 'Ha előbb elindítod (/nyereményjáték, pontküszöb: 100), a kiküldött felhívásban a sorsolás ideje és a poszt gombja is benne lesz.',
+    ]],
+  }));
+}
+
 module.exports = {
   handlers: {
     'teszt cs2-frissites': cs2Update,
     'teszt heti-xp': weeklyXp,
+    'teszt event-felhivas': eventAnnouncementPreview,
   },
   // A fordítás akár percekig is tarthat.
   timeouts: {

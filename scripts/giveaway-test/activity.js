@@ -4,9 +4,10 @@
 //
 // A forgatókönyv: szombat 18:00-kor indul egy egyhetes nyereményjáték 100 pontos küszöbbel. Pont: 1 érvényes üzenet = 1,
 // 3 perc voice = 1. A gomb csak a teljesítőket veszi fel, a többieknek az állásukat mutatja; a sorsolás jegyek szerint
-// súlyozott (200 pont = 2 jegy, 300 = 3, több nem), a kilépett tag kimarad.
+// súlyozott (200 pont = 2 jegy, 300 = 3, több nem; minden aktív, új meghívott +1 jegy, legfeljebb +2), a kilépett tag
+// kimarad. Közben a /event (saját állás) és az event felhívása (config szoba, /admin teszt event-felhívás) is.
 const path = require('path');
-const { Collection, MessageFlags } = require('discord.js');
+const { Collection, MessageFlags, SnowflakeUtil } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
 const { FakeInteraction, FakeMessage, nextId } = require('../economy-test/fakes.js');
 const { toJson, validatePayload } = require('../lfg-test/validate.js');
@@ -43,6 +44,7 @@ const DAY = 24 * HOUR;
 const GIVEAWAY_CHANNEL_ID = '1112090826349236314';
 const LOG_CHANNEL_ID = '1112156294053376081';
 const HOST_ROLE_ID = '1119268525236817942';
+const CONFIG_CHANNEL_ID = '1112092321673121792';
 
 // A Components V2 kártyák szövege (a kamu üzenet text() csak a tartalmat és az embedeket olvassa).
 function cardText(message) {
@@ -83,14 +85,18 @@ function cardText(message) {
       return {};
     },
   };
-  const giveawayChannel = world.addChannel('nyeremenyjatekok');
-  guild.channels.cache.delete(giveawayChannel.id);
-  giveawayChannel.id = GIVEAWAY_CHANNEL_ID;
-  guild.channels.cache.set(giveawayChannel.id, giveawayChannel);
-  const logChannel = world.addChannel('log');
-  guild.channels.cache.delete(logChannel.id);
-  logChannel.id = LOG_CHANNEL_ID;
-  guild.channels.cache.set(logChannel.id, logChannel);
+  // Csatorna a szerver valódi azonosítójával (a kód ezekre hivatkozik).
+  function channelWithId(name, id) {
+    const channel = world.addChannel(name);
+    guild.channels.cache.delete(channel.id);
+    client.channels.cache.delete(channel.id);
+    channel.id = id;
+    guild.channels.cache.set(id, channel);
+    client.channels.cache.set(id, channel);
+    return channel;
+  }
+  const giveawayChannel = channelWithId('nyeremenyjatekok', GIVEAWAY_CHANNEL_ID);
+  const logChannel = channelWithId('log', LOG_CHANNEL_ID);
   for (const channel of [giveawayChannel, world.channel]) {
     channel.permissionsFor = () => ({ has: () => true });
   }
@@ -109,8 +115,11 @@ function cardText(message) {
   const ui = require(src('admin/ui.js'));
   const { wrapCommandInteraction } = require(src('services/interactionReplies.js'));
   const { ActivityGiveaways } = require(src('services/activityGiveaway.js'));
+  const eventAnnouncement = require(src('services/eventAnnouncement.js'));
+  const previewTools = require(src('admin/previewTools.js'));
   const giveaways = require(src('giveaways.js'));
   const command = env.load('nyeremenyjatek');
+  const eventCommand = env.load('event');
 
   let manager = new GiveawayManager(client, { pollIntervalMs: HOUR });
   client.giveawayManager = manager;
@@ -155,13 +164,35 @@ function cardText(message) {
   const replyOf = (interaction) => interaction.replyMessage?.text() ?? '';
   // SHOW_TEXTS=1: a fontosabb üzenetek szövege is kiíródik (átnézéshez).
   const show = (title, text) => { if (process.env.SHOW_TEXTS) env.print(`\n[${title}]\n${text}`); };
-  async function adminCall(key, user, options) {
+  async function adminCall(key, user, options, handlers = giveawayTools.handlers) {
     const interaction = new FakeInteraction(world, { kind: 'command', user, channel: world.channel, commandName: 'admin', options });
     world.watchFirstResponse(interaction);
     const wrapped = wrapCommandInteraction(interaction, { data: { name: 'admin' } });
-    await giveawayTools.handlers[key](wrapped, ui.createResponder(wrapped));
+    await handlers[key](wrapped, ui.createResponder(wrapped));
     await env.advance(500);
     return interaction;
+  }
+  async function runEvent(user) {
+    const interaction = world.command(eventCommand, user);
+    await env.advance(1500);
+    await interaction.done;
+    return interaction;
+  }
+  // Meghívott tag: a fiókja a megadott korú (a Discord-azonosítóból számít), a meghívó linkjén lépett be (invite_members,
+  // ahogy az inviteTracker írja), és a belépését a member_lifecycle is jegyzi.
+  async function invitee(name, inviter, { ageDays = 400, joinedAt = Date.now(), firstJoinedAt = joinedAt } = {}) {
+    const id = String(SnowflakeUtil.generate({ timestamp: Date.now() - ageDays * DAY }));
+    const user = new (client.user.constructor)(world, { id, username: name });
+    client.users.cache.set(id, user);
+    const MemberClass = guild.members.cache.first().constructor;
+    guild.members.cache.set(id, new MemberClass(world, user));
+    await raw().run('INSERT INTO user_stats (guild_id, user_id, voice_seconds) VALUES (?, ?, 0)', guild.id, id);
+    await raw().run('INSERT INTO invite_members (guild_id, member_id, inviter_id, joined_at) VALUES (?, ?, ?, ?)', guild.id, id, inviter.id, joinedAt);
+    await raw().run(
+      'INSERT INTO member_lifecycle (guild_id, user_id, join_count, leave_count, first_joined_at, last_joined_at) VALUES (?, ?, 1, 0, ?, ?)',
+      guild.id, id, firstJoinedAt, joinedAt,
+    );
+    return user;
   }
   // Egy kezelő leállítása (mint egy újraindításkor a régi folyamaté): az időzítői már nem futnak.
   function shutdown(old) {
@@ -204,6 +235,7 @@ function cardText(message) {
     check('a poszton a feltétel: 100 pont, 1 üzenet = 1, 3 perc voice = 1, jegyek, 30 napos fiók',
       /100 aktivitási pont/.test(rule) && /1 üzenet = 1 pont · 3 perc voice = 1 pont/.test(rule)
       && /200 pont = 2 jegy · 300 pont = 3 jegy/.test(rule) && /30 napos/.test(rule), rule);
+    check('a poszton a meghívás szabálya és a /event', /Meghívott barát, aki aktív lesz \(min\. 20 pont\): \+1 jegy \(max\. \+2\)/.test(rule) && /\/event/.test(rule), rule);
     check('a gomb felirata: Jelentkezés / állásom', post?.buttons()[0]?.label === 'Jelentkezés / állásom', JSON.stringify(post?.buttons()));
     const all = await giveaways.listRecentGiveaways(guild.id);
     giveaway = await giveaways.getGiveawayById(all[0].id);
@@ -248,7 +280,7 @@ function cardText(message) {
     await chat(chatter, 1, 'utolsó');
     const joined = await click(chatter, post);
     show('bekerült', replyOf(joined));
-    check('100 ponttal bekerült: 1 jegy', /Bent vagy a sorsolásban/.test(replyOf(joined)) && /\*\*1 jegy\*\*/.test(replyOf(joined)) && /200 pontnál 2/.test(replyOf(joined)), replyOf(joined));
+    check('100 ponttal bekerült: 1 jegy', /Bent vagy a sorsolásban/.test(replyOf(joined)) && /\*\*1 jegy\*\*/.test(replyOf(joined)) && /200 pontnál \+1 jegy/.test(replyOf(joined)), replyOf(joined));
     check('a jelentkezők között van', (await entriesOf(giveaway.id)).includes(chatter.id));
   });
 
@@ -346,14 +378,115 @@ function cardText(message) {
     await manager.init();
   });
 
-  await section('AG9 jegyek: 250 pont = 2 jegy, 450 pont = 3 jegy (a maximum)', async () => {
+  await section('AG9 jegyek: 250 pont = 2 jegy, 400 pont = 3 jegy (a pontokért járó maximum)', async () => {
     await chat(grinder, 50);
     await addVoice(grinder, 150 * 180);
     const two = await click(grinder, post);
-    check('250 pont: 2 jegy', /\*\*250\*\*/.test(replyOf(two)) && /\*\*2 jegy\*\*/.test(replyOf(two)) && /300 pontnál 3/.test(replyOf(two)), replyOf(two));
+    check('250 pont: 2 jegy', /\*\*250\*\*/.test(replyOf(two)) && /\*\*2 jegy\*\*/.test(replyOf(two)) && /300 pontnál \+1 jegy/.test(replyOf(two)), replyOf(two));
     await addVoice(voicer, 15 * 3600);
     const three = await click(voicer, post);
-    check('20 óra voice (400 pont): 3 jegy, ez a maximum', /\*\*3 jegy\*\* \(ez a maximum\)/.test(replyOf(three)), replyOf(three));
+    check('20 óra voice (400 pont): 3 jegy, több pontért már nem jár, meghívásért még igen',
+      /\*\*3 jegy\*\* · minden aktív meghívott barátod \+1 jegy \(még 2\)/.test(replyOf(three)) && !/pontnál/.test(replyOf(three)), replyOf(three));
+  });
+
+  await section('AG9b meghívások: az aktív, új meghívott +1 jegy (max. +2), csak ha a meghívó már bent van', async () => {
+    const state = manager.activity.peek(giveaway.id);
+    const friend = await invitee('Barat', mixed);
+    const voiceFriend = await invitee('Masik', mixed);
+    const lazy = await invitee('Lusta', mixed);
+    const fake = await invitee('Kamu', mixed, { ageDays: 3 });
+    const returning = await invitee('Visszatero', mixed, { firstJoinedAt: state.startedAt - 30 * DAY });
+    const early = await invitee('Korai', mixed, { joinedAt: state.startedAt - HOUR });
+    const third = await invitee('Harmadik', mixed);
+    await chat(friend, 20);
+    await addVoice(voiceFriend, 3600);
+    await chat(lazy, 5);
+    await addVoice(fake, 2 * 3600);
+    await addVoice(returning, 2 * 3600);
+    await addVoice(early, 2 * 3600);
+    const two = await click(mixed, post);
+    show('meghívással', replyOf(two));
+    check('két érvényes meghívott: +2 jegy', /\*\*3 jegy\*\* \(1 a pontokért \+ 2 meghívásért\)/.test(replyOf(two)), replyOf(two));
+    await addVoice(third, 2 * 3600);
+    await env.advance(2000);
+    const capped = await click(mixed, post);
+    check('a harmadik érvényes meghívott már nem ad több jegyet (max. +2)', /\*\*3 jegy\*\* \(1 a pontokért \+ 2 meghívásért\)/.test(replyOf(capped)), replyOf(capped));
+    const standing = await manager.activity.standingOf(state, mixed.id);
+    const byId = Object.fromEntries(standing.invites.map((invite) => [invite.userId, invite]));
+    check('érvényes: aktív új tag (20 üzenet, 1 óra voice, 2 óra voice)', byId[friend.id]?.valid && byId[voiceFriend.id]?.valid && byId[third.id]?.valid, JSON.stringify(standing.invites));
+    check('nem érvényes: kevés pont (5 / 20)', byId[lazy.id]?.reason === 'inactive' && byId[lazy.id]?.points === 5);
+    check('nem érvényes: 30 napnál fiatalabb fiók', byId[fake.id]?.reason === 'young');
+    check('nem érvényes: visszatérő tag', byId[returning.id]?.reason === 'returning');
+    check('az event előtt belépett meghívott nem számít bele', !byId[early.id]);
+    // Kilépéskor az inviteTracker törli a meghívott sorát.
+    await raw().run('DELETE FROM invite_members WHERE guild_id = ? AND member_id = ?', guild.id, friend.id);
+    guild.members.cache.delete(friend.id);
+    const afterLeave = await manager.activity.standingOf(state, mixed.id);
+    check('a kilépett meghívott kiesik, a harmadik pótolja (+2 marad)', !afterLeave.invites.some((invite) => invite.userId === friend.id) && afterLeave.inviteTickets === 2);
+    const pal = await invitee('Haver', late);
+    await addVoice(pal, 2 * 3600);
+    const lateStanding = await manager.activity.standingOf(state, late.id);
+    check('a még nem jelentkezett (pont nélküli) meghívónak a meghívás nem ad jegyet',
+      lateStanding.tickets === 0 && lateStanding.invites.length === 1 && lateStanding.invites[0].valid, JSON.stringify(lateStanding));
+  });
+
+  await section('AG9c /event: saját állás, meghívottak, esély, Jelentkezem gomb', async () => {
+    const mine = await runEvent(mixed);
+    const text = cardText(mine.replyMessage);
+    show('/event (bent van, meghívottakkal)', text);
+    check('privát válasz', mine.replyMessage?.ephemeral === true);
+    check('bent van, 100 / 100 pont, 3 jegy (1 + 2 meghívás)',
+      /Bent vagy a sorsolásban/.test(text) && /100 \/ 100/.test(text) && /\*\*3\*\* \(1 a pontokért \+ 2 meghívásért\)/.test(text), text);
+    check('a meghívottak az okokkal', /✅ <@/.test(text) && /még csak 5 \/ 20 pontja van/.test(text) && /túl friss fiók/.test(text) && /korábban már tag volt/.test(text), text);
+    check('jelentkezők, összes jegy, esély, sorsolás ideje', /tag van bent/.test(text) && /jegy összesen/.test(text) && /Esélyed most:/.test(text) && /Sorsolás:/.test(text), text);
+    const buttons = mine.replyMessage.buttons();
+    check('nincs Jelentkezem gomb (már bent van), van gomb a posztra', !buttons.some((button) => button.label === 'Jelentkezem') && buttons.some((button) => button.url?.includes(post.id)), JSON.stringify(buttons));
+
+    const none = await runEvent(late);
+    const noneText = cardText(none.replyMessage);
+    show('/event (pont nélkül)', noneText);
+    check('pont nélkül: mennyi hiányzik, 0 jegy, a meghívás csak bent számít',
+      /Még nem vagy bent/.test(noneText) && /Még \*\*\d+ pont\*\* kell/.test(noneText) && /0 – a jegyekhez előbb 100 pont kell/.test(noneText)
+      && /akkor számít, ha a saját 100 pontod is megvan/.test(noneText), noneText);
+
+    const tooYoung = await runEvent(young);
+    check('fiatal fiók: kiírja a fiók-feltételt', /legalább 30 napos Discord-fiók/.test(cardText(tooYoung.replyMessage)), cardText(tooYoung.replyMessage));
+
+    const ready = await member('Jogosult');
+    await addVoice(ready, 6 * 3600);
+    const eligible = await runEvent(ready);
+    check('megvan a pont, de nem jelentkezett: figyelmeztet és Jelentkezem gombot ad',
+      /Megvan a pontod, de még nem jelentkeztél/.test(cardText(eligible.replyMessage)) && eligible.replyMessage.buttons().some((button) => button.label === 'Jelentkezem'),
+      cardText(eligible.replyMessage));
+    const press = world.click(ready, eligible.replyMessage, 'Jelentkezem');
+    await manager.handleButton(press);
+    await env.advance(500);
+    check('a /event gombjával bekerült', /Bent vagy a sorsolásban/.test(replyOf(press)) && (await entriesOf(giveaway.id)).includes(ready.id), replyOf(press));
+  });
+
+  await section('AG9d felhívás: egyszer a config szobába, /admin teszt event-felhívás', async () => {
+    const configChannel = channelWithId('config', CONFIG_CHANNEL_ID);
+    const first = await eventAnnouncement.postPreviewOnce(client, guild.id);
+    const message = [...configChannel.messages.cache.values()][0];
+    const text = cardText(message);
+    show('felhívás (fut az event)', text);
+    check('kiment a config szobába', first.status === 'sent' && Boolean(message), JSON.stringify(first));
+    check('a kép csatolva', message?.attachments?.size === 1 && [...message.attachments.values()][0].name === 'ursus-knife-event.jpg');
+    check('a szöveg: cím, 100 pont, jegyek, meghívás, /event, sorsolás ideje, felajánló',
+      /Community Event: ★ Ursus Knife \| Vanilla/.test(text) && /100 pontnál/.test(text) && /200 pont = 2 jegy · 300 pont = 3 jegy/.test(text)
+      && /\+1 jegy\*\* \(max\. \+2\)/.test(text) && /\/event/.test(text) && /Sorsolás:\*\* <t:\d+:F>/.test(text) && /RØNIN/.test(text), text);
+    check('gomb a nyereményjáték posztjára', message?.buttons().some((button) => button.url?.includes(post.id)), JSON.stringify(message?.buttons()));
+    const second = await eventAnnouncement.postPreviewOnce(client, guild.id);
+    check('másodszor (újraindítás után) nem megy ki újra', second.status === 'already' && configChannel.messages.cache.size === 1);
+    const generic = await world.channel.send(eventAnnouncement.buildAnnouncement(null));
+    check('event nélkül: „egy hétig”, dátum és poszt-gomb nélkül', /egy hétig/.test(cardText(generic)) && !/Sorsolás:/.test(cardText(generic)) && !generic.buttons().length, cardText(generic));
+
+    const preview = await adminCall('teszt event-felhivas', host, {}, previewTools.handlers);
+    check('előnézet csak a kiadónak, képpel', preview.followUps[0]?.ephemeral === true && preview.followUps[0]?.attachments?.size === 1);
+    const before = world.channel.messages.cache.size;
+    await adminCall('teszt event-felhivas', host, { csatorna: world.channel }, previewTools.handlers);
+    const sent = [...world.channel.messages.cache.values()].slice(before);
+    check('kiküldés a megadott szobába', sent.some((entry) => /Community Event/.test(cardText(entry)) && entry.attachments.size === 1));
   });
 
   await section('AG10 lezárás: a vége után az üzenet nem számít, a kilépett kimarad, a nyertes kihirdetve', async () => {
@@ -374,15 +507,19 @@ function cardText(message) {
     const announce = giveawayChannel.messages.cache.find((message) => /véget ért/.test(message.content));
     show('kihirdetés', announce?.content);
     show('lezárt poszt', post.text());
-    check('kihirdetés a szobában a jogosultak és jegyek számával', /5 jogosult jelentkező · 9 jegy/.test(announce?.content ?? ''), announce?.content);
+    check('kihirdetés a szobában a jogosultak és jegyek számával', /6 jogosult jelentkező · 12 jegy/.test(announce?.content ?? ''), announce?.content);
     const log = logChannel.messages.cache.find((message) => message.title() === 'Nyereményjáték lezárva');
     check('a #log-ban a nyertes állása (pont, üzenet, voice, jegy)', /pont \(\d+ üzenet, .* voice\) · \d jegy/.test(log?.field('Nyertes állása') ?? ''), log?.text());
-    check('a #log-ban: 5 jogosult, 9 jegy, 1 kilépett', /5 jogosult · 9 jegy · 1 kilépett/.test(log?.field('Sorsoláson') ?? ''), log?.field('Sorsoláson'));
+    check('a #log-ban: 6 jogosult, 12 jegy, 1 kilépett', /6 jogosult · 12 jegy · 1 kilépett/.test(log?.field('Sorsoláson') ?? ''), log?.field('Sorsoláson'));
     check('a poszt gombja letiltva, a nyertes kiírva', post.buttons()[0]?.disabled === true && Boolean(post.field('Nyertes')), post.text());
     const stored = await env.database.getJsonState(`giveaway_activity:${giveaway.id}`);
     check('a végső állás elmentve', stored?.final?.standings?.[grinder.id]?.tickets === 2 && stored?.final?.standings?.[voicer.id]?.tickets === 3, JSON.stringify(stored?.final));
+    const mixedFinal = stored?.final?.standings?.[mixed.id];
+    check('a végső állásban a meghívásért járó jegyek is', mixedFinal?.tickets === 3 && mixedFinal?.inviteTickets === 2 && mixedFinal?.invitees?.length === 2, JSON.stringify(mixedFinal));
     const after = await click(late, post).catch(() => null);
     check('a lezárt játék gombja nem nyomható', after === null);
+    const noEvent = await runEvent(chatter);
+    check('/event a vége után: most nem fut event', /Most nem fut aktivitási event/.test(cardText(noEvent.replyMessage)), cardText(noEvent.replyMessage));
   });
 
   await section('AG11 újrasorsolás és jelentkezőlista (/admin nyereményjáték)', async () => {
@@ -394,7 +531,7 @@ function cardText(message) {
     check('az admin válasza privát', reroll.replyMessage?.ephemeral === true);
     const list = await adminCall('nyeremenyjatek jelentkezok', admin, { nyeremenyjatek: String(giveaway.id) });
     const text = cardText(list.replyMessage);
-    check('a jelentkezőlistán pont és jegy is látszik', /250 pont, 2 jegy/.test(text) && /feltétel: 100 aktivitási pont/.test(text), text);
+    check('a jelentkezőlistán pont és jegy is látszik (meghívással együtt)', /250 pont, 2 jegy/.test(text) && /100 pont, 3 jegy/.test(text) && /feltétel: 100 aktivitási pont/.test(text), text);
     const file = list.followUps[0]?.attachments?.size === 1;
     check('a teljes lista TXT-ben is megjön', file);
   });

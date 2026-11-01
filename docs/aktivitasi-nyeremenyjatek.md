@@ -1,7 +1,8 @@
 # Aktivitási nyereményjáték
 
-Olyan nyereményjáték, amelyre csak az jelentkezhet, aki a kihirdetés óta elég aktív volt a szerveren. A sorsolás a
-megszokott módon, véletlenszerűen megy, de a nagyon aktívak legfeljebb háromszoros esélyt kapnak (jegyek).
+Olyan nyereményjáték („Community Event”), amelyre csak az jelentkezhet, aki a kihirdetés óta elég aktív volt a
+szerveren. A sorsolás véletlenszerű, de a jegyek súlyozzák: több pontért és a meghívott, aktív barátokért több jegy jár.
+Az első ilyen event nyereménye egy ★ Ursus Knife | Vanilla (felajánlotta: RØNIN).
 
 ## Indítás
 
@@ -23,16 +24,37 @@ a nyereményjáték a régi módon működik, feltétel nélkül.
 | **Érvényes voice** | ami XP-t ér: nem némítva, nem egyedül, nem az AFK-szobában |
 | **Jelentkezés** | a gomb csak az elért ponttal vesz fel; addig privát üzenetben megmutatja az állást (hány pont van meg, mennyi hiányzik, meddig lehet gyűjteni) |
 | **Jegyek** | a küszöb 1× = 1 jegy, 2× = 2 jegy, 3× vagy több = 3 jegy (a sorsoláskori pont számít) |
+| **Meghívás** | aki már bent van, minden érvényes meghívottjáért +1 jegyet kap, legfeljebb +2-t (így legfeljebb 5 jegy) |
+| **Érvényes meghívott** | az event alatt lépett be a meghívó linkjén, még a szerveren van, a fiókja a belépésekor legalább 30 napos, új tag (korábban nem volt a szerveren és nem voice-ozott), és ő maga is legalább 20 pontot gyűjtött |
 | **Fiók** | legalább 30 napos Discord-fiók (a friss, kamu fiókok ellen) |
 | **Sorsolás** | a jegyek arányában; aki közben kilépett a szerverről, kimarad |
 
 A poszton látszik a feltétel és az, hogy hányan vannak már bent. A végén a bot kihirdeti a nyertest (a jogosultak és a
 jegyek számával), a #log-ba pedig a nyertes állása is bekerül (pont, üzenet, voice, jegy).
 
+## /event
+
+Bárki, bármelyik szobában: a saját állás, csak neki látszik. Pontok (üzenet, voice), hány pont hiányzik vagy mikor jár a
+következő jegy, a jegyek (pontokért + meghívásért), az event alatt meghívott tagok (melyik számít, és melyik miért nem még:
+kevés pont, friss fiók, visszatérő tag), hányan vannak bent, hány jegy van összesen, a nyerési esély és a sorsolás ideje.
+Ha megvan a pont, de még nem jelentkezett, egy Jelentkezem gombot is ad; mellette gomb a nyereményjáték posztjára.
+
+## A felhívás
+
+A kés bannere: `src/assets/event/ursus-banner.jpg` (`node scripts/render-banner.js ursus` készíti az
+`assets/event/ursus-knife-vanilla.png` képből; a felirat csak „COMMUNITY EVENT”). A `src/` alá kerül, mert a telepítés
+csak azt viszi fel a szerverre. A felhívás szövege: `src/services/eventAnnouncement.js`.
+
+- A bot telepítés után egyszer, előnézetként kiküldi a config szobába (#1112092321673121792). Hogy kiment, az app_state
+  `event_announcement_preview:ursus-1` kulcsa jegyzi, így újraindításkor nem megy ki újra.
+- `/admin teszt event-felhívás [csatorna]`: előnézet csak neked, vagy kiküldés a megadott szobába. Ha már fut az event,
+  a kártyán a sorsolás ideje és a nyereményjáték posztjára mutató gomb is ott van, ezért élesben az event elindítása
+  után érdemes kiküldeni.
+
 ## Adminoknak
 
-- `/admin nyereményjáték jelentkezők`: minden jelentkező pontja és jegye (futó játéknál az élő, lezártnál a sorsoláskori
-  állás), a teljes lista TXT-ben.
+- `/admin nyereményjáték jelentkezők`: minden jelentkező pontja és jegye (a meghívásért járókkal együtt; futó játéknál
+  az élő, lezártnál a sorsoláskori állás), a teljes lista TXT-ben a meghívottak számával.
 - `/admin nyereményjáték újrasorsolás`: a jegyek szerint sorsol újra, a korábbi nyertes és a kilépettek nélkül.
 - `/admin nyereményjáték befejezés`: azonnali lezárás és sorsolás.
 
@@ -42,6 +64,8 @@ jegyek számával), a #log-ba pedig a nyertes állása is bekerül (pont, üzene
 - Az üzeneteket a bot memóriában számolja, és percenként (meg leállításkor) menti; egy váratlan újraindítás legfeljebb az
   utolsó perc üzeneteit veszítheti el. A voice-pontok a `user_stats.voice_seconds` növekedéséből jönnek: a kihirdetéskor
   a bot mindenki állását elmenti, és a különbség számít.
+- A meghívottakat az `invite_members` táblából olvassa (az inviteTracker írja, kilépéskor törli), a visszatérő tagot a
+  `member_lifecycle` és a kihirdetéskori voice-állás alapján ismeri fel; a fiók korát a Discord-azonosítóból számolja.
 - Minden az `app_state` táblában van (`giveaway_activity:<id>`, `giveaway_activity_base:<id>`), az adatbázis szerkezete
   nem változott.
 - Ha az adatbázis nem érhető el, a gomb hibát jelez, és senkit nem vesz fel ellenőrzés nélkül.
@@ -56,4 +80,8 @@ SHOW_TEXTS=1 node scripts/giveaway-test/activity.js # a poszt és a válaszok sz
 Ellenőrzi: indítás, a poszt és a #log, pont nélküli kattintás, az üzenetszabályok (rövid, ismételt, túl gyors, reply,
 @everyone, rendszer- és botüzenet), voice- és vegyes pontok, fiatal fiók, ismételt kattintás, újraindítás utáni folytatás,
 adatbázis-hiba, jegyek, a vége utáni üzenet, kilépett jelentkező, lezárás és kihirdetés, újrasorsolás, jelentkezőlista,
-a súlyozás aránya (6000 sorsolással), és hogy a feltétel nélküli nyereményjáték változatlanul működik.
+a súlyozás aránya (6000 sorsolással), és hogy a feltétel nélküli nyereményjáték változatlanul működik. A meghívásoknál:
+érvényes meghívott üzenettel és voice-szal, kevés pont, friss fiók, visszatérő tag, az event előtt belépett, a +2-es
+plafon, kilépett meghívott, és hogy pont nélkül a meghívás nem ad jegyet. A /event minden állapota (bent van, pont
+nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), a felhívás (egyszer a config szobába, képpel,
+event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése.

@@ -1,4 +1,4 @@
-// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|szabalyzat|bejelentes> [kimenet.png]`
+// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|szabalyzat|bejelentes|ursus> [kimenet.png]`
 // Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren: a képösszeállítás nehéz (pixelenkénti kivágás, elmosások), a
@@ -48,6 +48,16 @@ const PRESETS = {
     check: true,
     titleSize: 250,
     output: 'announce-6000-banner.png',
+  },
+  // Az aktivitási event felhívása (src/services/eventAnnouncement.js): az ügynökök helyén a nyeremény, a kés.
+  // A bot küldi, ezért a src/ alá kerül (a telepítés csak a src/ mappát viszi fel), JPEG-ként, hogy kicsi legyen.
+  // Felirat csak ennyi (a tulajdonos kérése): „Community Event”, két sorban.
+  ursus: {
+    title: 'COMMUNITY EVENT',
+    lines: ['COMMUNITY', 'EVENT'],
+    words: [],
+    knife: path.join('event', 'ursus-knife-vanilla.png'),
+    output: path.join('..', 'src', 'assets', 'event', 'ursus-banner.jpg'),
   },
 };
 const PRESET = PRESETS[process.argv[2]];
@@ -242,6 +252,72 @@ async function drawAgents(ctx) {
     }
     return n ? { x: sx / n / SCALE, y: sy / n / SCALE } : null;
   }).filter(Boolean);
+}
+
+// A kés (a nyeremény képe) a banner jobb oldalán: átlátszó hátterű kép, a nem átlátszó részére vágva. Mögötte
+// narancs ellenfény és élfény, alatta árnyék, rajta ferde csillanás.
+const KNIFE = { centerX: 1150, centerY: 292, height: 500, rotate: -0.06 };
+
+async function drawKnife(ctx) {
+  const image = await loadImage(fs.readFileSync(path.join(ASSET_DIR, PRESET.knife)));
+  const probe = createCanvas(image.width, image.height);
+  const pctx = probe.getContext('2d');
+  pctx.drawImage(image, 0, 0);
+  const { data } = pctx.getImageData(0, 0, image.width, image.height);
+  let [minX, minY, maxX, maxY] = [image.width, image.height, 0, 0];
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      if (data[(y * image.width + x) * 4 + 3] > 16) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+  }
+  const cw = maxX - minX + 1;
+  const ch = maxY - minY + 1;
+  const kh = KNIFE.height;
+  const kw = cw * kh / ch;
+
+  const [placed, kctx] = layer();
+  kctx.imageSmoothingQuality = 'high';
+  kctx.translate(KNIFE.centerX, KNIFE.centerY);
+  kctx.rotate(KNIFE.rotate);
+  kctx.drawImage(image, minX, minY, cw, ch, -kw / 2, -kh / 2, kw, kh);
+  kctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  // Erősebb ellenfény közvetlenül a kés mögött.
+  fill(ctx, radial(ctx, KNIFE.centerX, KNIFE.centerY, 430, [[0, 'rgba(255,150,50,0.55)'], [0.5, 'rgba(255,100,20,0.18)'], [1, 'rgba(0,0,0,0)']]), 'screen');
+  // Árnyék és narancs élfény a kés körvonalából.
+  ctx.save();
+  ctx.filter = blur(18);
+  ctx.globalAlpha = 0.85;
+  put(ctx, recolor(placed, '#000000'), 14, 22);
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.filter = blur(16);
+  ctx.globalAlpha = 0.9;
+  put(ctx, recolor(placed, '#ff8a2a'));
+  ctx.filter = blur(5);
+  ctx.globalAlpha = 0.6;
+  put(ctx, recolor(placed, '#ffb45a'));
+  ctx.restore();
+
+  // A kés maga, kissé élénkebben; rajta ferde csillanás (csak a kés pixelein).
+  const [shine, sctx] = layer();
+  sctx.filter = 'contrast(1.08) saturate(1.1) brightness(1.04)';
+  put(sctx, placed);
+  sctx.filter = 'none';
+  sctx.globalCompositeOperation = 'source-atop';
+  sctx.fillStyle = linear(sctx, KNIFE.centerX - 260, KNIFE.centerY - 200, KNIFE.centerX - 60, KNIFE.centerY + 40, [
+    [0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)'],
+  ]);
+  sctx.fillRect(0, 0, W, H);
+  sctx.fillStyle = 'rgba(255,140,60,0.10)';
+  sctx.fillRect(0, 0, W, H);
+  put(ctx, shine);
 }
 
 // Vékony, vízszintes fényvillanás a szemüvegeken (mint egy kamera lencséjén).
@@ -447,7 +523,30 @@ function drawCheck(ctx, x, baseline, height) {
   ctx.restore();
 }
 
+// Többsoros cím (alcím nélkül): a sorok egymás alatt, a legszélesebb sorhoz képest középre igazítva (a rövidebb sor
+// pontosan a hosszabb közepe alatt), függőlegesen középen. A betűméret akkora, hogy a legszélesebb sor is beleférjen a
+// megengedett szélességbe.
+function drawTitleLines(ctx, lines) {
+  let size = PRESET.titleSize ?? 190;
+  const widest = (fontSize) => Math.max(...lines.map((entry) => measure(saira(fontSize), entry, '2px').width));
+  while (widest(size) > LAYOUT.titleMaxWidth && size > 60) size -= 2;
+  const cap = measure(saira(size), 'K', '2px').actualBoundingBoxAscent;
+  const gap = cap * 0.24;
+  const total = lines.length * cap + (lines.length - 1) * gap;
+  const firstBaseline = H / 2 - total / 2 + cap;
+  const maxWidth = widest(size);
+  lines.forEach((entry, index) => {
+    const baseline = firstBaseline + index * (cap + gap);
+    const width = measure(saira(size), entry, '2px').width;
+    drawTitle(ctx, entry, LAYOUT.titleX + (maxWidth - width) / 2, baseline, size);
+  });
+}
+
 function drawTextBlock(ctx) {
+  if (PRESET.lines?.length) {
+    drawTitleLines(ctx, PRESET.lines);
+    return;
+  }
   const words = PRESET.words ?? [];
   // A cím (és az utána álló pipa) együtt fér bele a megengedett szélességbe.
   const blockWidth = (fontSize) => {
@@ -480,17 +579,22 @@ async function renderBanner() {
   GlobalFonts.registerFromPath(path.join(ASSET_DIR, 'fonts', 'SairaCondensed-Black.ttf'), FONT);
   const [canvas, ctx] = layer();
   drawBackground(ctx);
-  const goggles = await drawAgents(ctx);
-  drawGoggleFlares(ctx, goggles);
+  if (PRESET.knife) {
+    await drawKnife(ctx);
+  } else {
+    const goggles = await drawAgents(ctx);
+    drawGoggleFlares(ctx, goggles);
+  }
   drawEmbers(ctx);
   fill(ctx, radial(ctx, W / 2, H / 2, 950, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.6)']]));
   drawGrain(ctx);
   drawTextBlock(ctx);
-  return canvas.encode('png');
+  return /\.jpe?g$/i.test(OUTPUT_PATH) ? canvas.encode('jpeg', 88) : canvas.encode('png');
 }
 
 renderBanner()
   .then((png) => {
+    fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
     fs.writeFileSync(OUTPUT_PATH, png);
     console.log(`Kész: ${path.relative(process.cwd(), OUTPUT_PATH)} (${Math.round(png.length / 1024)} KB)`);
   })
