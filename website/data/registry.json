@@ -1165,9 +1165,17 @@
     {
       "name": "event",
       "hu": "event",
-      "description": "Az aktivitási event: hol tartasz, hány jegyed van, és kiket hívtál meg.",
+      "description": "A Community Event állása kártyán: pontok, jegyek, meghívottak, helyezés.",
       "staffOnly": false,
-      "options": []
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Kinek az állását nézed meg? Üresen hagyva a sajátod.",
+          "required": false
+        }
+      ]
     },
     {
       "name": "help",

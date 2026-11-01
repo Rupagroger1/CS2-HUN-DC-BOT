@@ -9,9 +9,9 @@ const { MODES } = require('./lfgModes');
 const BOT_COMMANDS_CHANNEL_ID = '1112084191794958356';
 const LFG_CHANNEL_IDS = Object.values(MODES).map((mode) => mode.channelId);
 
-// A /nyereményjáték posztja mindig a nyereményjáték-szobába kerül, a válasza privát, ezért bárhol kiadható. A /event
-// (az aktivitási event saját állása) is csak a kiadójának válaszol, és a felhívás is ezt ajánlja: szintén bárhol megy.
-const ANYWHERE = new Set(['help', 'csapattars', 'admin', 'nyeremenyjatek', 'event']);
+// A /nyereményjáték posztja mindig a nyereményjáték-szobába kerül, a válasza privát, ezért bárhol kiadható. (A /event
+// kártyája nyilvános, ezért az, mint a /rank, a #bot-parancsok szobában fut.)
+const ANYWHERE = new Set(['help', 'csapattars', 'admin', 'nyeremenyjatek']);
 // Ami itt nem szerepel, az csak a #bot-parancsok szobában fut (az új parancsok is).
 const CHANNELS_BY_COMMAND = new Map([
   ['pug', [BOT_COMMANDS_CHANNEL_ID, ...LFG_CHANNEL_IDS]],

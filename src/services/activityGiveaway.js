@@ -156,6 +156,7 @@ class ActivityGiveaways {
     this.timer = null;
     this.flushInflight = null;
     this.summaries = new Map(); // giveawayId -> a jelentkezők jegyei (a /event esélyszámításához, 1 percig)
+    this.rankings = new Map(); // giveawayId -> mindenki pontja (a /event helyezéséhez, 1 percig)
   }
 
   start() {
@@ -433,6 +434,39 @@ class ActivityGiveaways {
     const result = { at: now, count: entries.length, total, tickets };
     this.summaries.set(state.giveawayId, result);
     return result;
+  }
+
+  // Mindenki pontja az event alatt (aki legalább 1 pontot gyűjtött), csökkenő sorrendben. Egy percig gyorsítótárazva.
+  async ranking(state, now = Date.now()) {
+    const cached = this.rankings.get(state.giveawayId);
+    if (cached && now - cached.at < 60_000) return cached;
+    const base = await this.getBase(state.giveawayId);
+    const db = await database.initDatabase();
+    const rows = await db.all(
+      'SELECT user_id AS userId, voice_seconds AS voiceSeconds FROM user_stats WHERE guild_id = ? AND voice_seconds > 0',
+      state.guildId,
+    );
+    const voice = new Map((rows ?? []).map((row) => [String(row.userId), row.voiceSeconds]));
+    const candidates = new Set([...voice.keys(), ...Object.keys(state.messages)]);
+    const list = [];
+    for (const userId of candidates) {
+      const { points } = this.buildPoints(state, base, userId, voice.get(userId));
+      if (points > 0) list.push({ userId, points });
+    }
+    list.sort((left, right) => right.points - left.points || left.userId.localeCompare(right.userId));
+    const result = { at: now, list };
+    this.rankings.set(state.giveawayId, result);
+    return result;
+  }
+
+  // Egy tag helyezése a pontgyűjtők között a friss pontszámával (a lista legfeljebb egy perces lehet).
+  rankOf(ranking, userId, points) {
+    if (!(points > 0)) return { rank: null, collectors: ranking.list.length };
+    const others = ranking.list.filter((entry) => entry.userId !== String(userId));
+    return {
+      rank: 1 + others.filter((entry) => entry.points > points).length,
+      collectors: others.length + 1,
+    };
   }
 
   describeInviteReason(state, invite) {
