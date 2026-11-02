@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <title>Megosztási képek – a 2026. novemberi arculat</title>
+  <!-- A főoldal, a Community és az 1v1 Arena megosztási képének sablonja (nem kerül fel az oldalra). A scripts/render-og.mjs
+       rajzolja le 2400×1260-as képekké (1200×630, kétszeres felbontás), oldalanként (?page=home|kozosseg|1v1).
+       Ugyanaz a világ, mint a weboldal főoldalán: fekete-grafit alap, ferde piros penge, balra a Community (pontrács),
+       jobbra az aréna (fekete-fehér füst, célkereszt). A Discord kb. 400 px szélesen mutatja a képet, ezért kevés, nagy,
+       kemény szélű elem: elmosott ragyogás helyett rétegzett, éles árnyék. -->
+  <style>
+    @font-face {
+      font-family: "Saira Condensed";
+      src: url("/fonts/saira-condensed-black.woff2") format("woff2");
+      font-weight: 900;
+    }
+
+    @font-face {
+      font-family: "Inter";
+      src: url("/fonts/inter-var.woff2") format("woff2");
+      font-weight: 100 900;
+    }
+
+    :root {
+      --red: #f43f52;
+      --red-fill: #ce2939;
+      --display: "Saira Condensed", "Arial Narrow", Impact, sans-serif;
+      --body: "Inter", system-ui, sans-serif;
+      /* Oldalanként: hol metszi a penge a kép közepét (a kép szélességének aránya). */
+      --cut: 50%;
+    }
+
+    html,
+    body {
+      margin: 0;
+      background: #08080a;
+    }
+
+    .card {
+      position: relative;
+      width: 1200px;
+      height: 630px;
+      overflow: hidden;
+      isolation: isolate;
+      background: #08080a;
+    }
+
+    /* Az aréna világa: a teljes kép alatt. */
+    .arena {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(45% 60% at 100% 100%, rgba(206, 41, 57, 0.5), transparent 70%),
+        radial-gradient(30% 50% at var(--cut) 50%, rgba(206, 41, 57, 0.22), transparent 70%),
+        linear-gradient(90deg, rgba(8, 8, 10, 0.6), rgba(8, 8, 10, 0.15) 70%, rgba(8, 8, 10, 0.5)),
+        url("/img/smoke-mono.webp") 70% 40% / cover no-repeat;
+    }
+
+    .ring {
+      position: absolute;
+      left: calc(var(--cut) + (100% - var(--cut)) / 2);
+      top: 50%;
+      width: 560px;
+      height: 560px;
+      transform: translate(-50%, -50%);
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23ffffff' stroke-opacity='.16'%3E%3Ccircle cx='100' cy='100' r='96'/%3E%3Ccircle cx='100' cy='100' r='64' stroke-dasharray='2 6'/%3E%3Cpath d='M100 0v30M100 170v30M0 100h30M170 100h30'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    /* A Community világa: ferde panel a penge bal oldalán. */
+    .community {
+      position: absolute;
+      top: -40px;
+      bottom: -40px;
+      left: -300px;
+      width: calc(var(--cut) + 300px);
+      overflow: hidden;
+      transform: skewX(-12deg);
+      background:
+        radial-gradient(36% 50% at 64% 86%, rgba(255, 255, 255, 0.06), transparent 70%),
+        radial-gradient(20% 70% at 96% 40%, rgba(206, 41, 57, 0.22), transparent 72%),
+        #0f0f12;
+      box-shadow: 0 0 0 0 transparent;
+    }
+
+    .community::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1.4px, transparent 2px) 0 0 / 26px 26px;
+      -webkit-mask-image: radial-gradient(50% 60% at 70% 60%, #000, transparent 78%);
+      mask-image: radial-gradient(50% 60% at 70% 60%, #000, transparent 78%);
+    }
+
+    .community::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: 4px;
+      background: var(--red);
+    }
+
+    .brand {
+      position: absolute;
+      left: 56px;
+      top: 44px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font: 900 34px/1 var(--display);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
+    }
+
+    .brand b {
+      color: var(--red);
+    }
+
+    .brand img {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 4px 0 2px rgba(0, 0, 0, 0.6);
+    }
+
+    .brand span {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 26px;
+      letter-spacing: 0.16em;
+    }
+
+    .headline {
+      position: absolute;
+      margin: 0;
+      font: 900 132px/0.94 var(--display);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow:
+        0 0.022em 0 #9a9aa3,
+        0 0.044em 0 #3a3a42,
+        0 0.066em 0 #121215,
+        0 0.1em 0.06em rgba(0, 0, 0, 0.7);
+    }
+
+    .headline em {
+      font-style: normal;
+      color: var(--red);
+      text-shadow:
+        0 0.022em 0 #a01c2b,
+        0 0.044em 0 #5a0f18,
+        0 0.066em 0 #121215,
+        0 0.1em 0.06em rgba(0, 0, 0, 0.7);
+    }
+
+    .sub {
+      position: absolute;
+      margin: 0;
+      font: 700 30px/1.2 var(--body);
+      color: #e8e8ec;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
+    }
+
+    .label {
+      position: absolute;
+      font: 900 64px/0.9 var(--display);
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.85);
+    }
+
+    .label small {
+      display: block;
+      margin-bottom: 10px;
+      font: 900 22px/1 var(--display);
+      letter-spacing: 0.22em;
+      color: var(--red);
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
+    }
+
+    .label em {
+      font-style: normal;
+      color: var(--red);
+    }
+
+    /* Főoldal: a „CS2 / HUN” felirat a pengén, két oldalt a két irány. */
+    [data-page="home"] .headline {
+      left: 0;
+      right: 0;
+      top: 168px;
+      display: grid;
+      grid-template-columns: 1fr 70px 1fr;
+      font-size: 216px;
+      line-height: 0.82;
+    }
+
+    [data-page="home"] .headline span:first-child { justify-self: end; }
+    [data-page="home"] .headline span:last-child { justify-self: start; }
+
+    [data-page="home"] .brand {
+      display: none;
+    }
+
+    [data-page="home"] .label--l { left: 56px; bottom: 56px; }
+    [data-page="home"] .label--r { right: 56px; bottom: 56px; text-align: right; }
+
+    /* Community: a penge jobbra tolva, a közösség világa nagyobb. */
+    [data-page="kozosseg"] { --cut: 72%; }
+    [data-page="kozosseg"] .headline { left: 56px; top: 170px; font-size: 128px; }
+    [data-page="kozosseg"] .sub { left: 56px; bottom: 58px; max-width: 700px; }
+
+    /* 1v1 Arena: a penge balra tolva, az aréna világa nagyobb. */
+    [data-page="1v1"] { --cut: 22%; }
+    [data-page="1v1"] .brand { left: auto; right: 56px; }
+    [data-page="1v1"] .headline { right: 56px; top: 170px; font-size: 136px; text-align: right; }
+    [data-page="1v1"] .sub { right: 56px; bottom: 58px; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="arena"><i class="ring"></i></div>
+    <div class="community"></div>
+    <div class="brand"><img src="/img/apple-touch-icon.png" alt="">CS2 <b>HUN</b><span id="brand-part"></span></div>
+    <div id="main"></div>
+  </div>
+  <script>
+    const PAGES = {
+      home: {
+        html: '<h1 class="headline"><span>CS2</span><span></span><span>HUN</span></h1>'
+          + '<div class="label label--l"><small>01 · Discord</small>Community</div>'
+          + '<div class="label label--r"><small>02 · Szerver</small>1v1 <em>Arena</em></div>',
+      },
+      kozosseg: {
+        part: 'Community',
+        html: '<h1 class="headline">Soha többé<br><em>egyedül.</em></h1>'
+          + '<p class="sub">Counter-Strike 2 Hungary – Discord-közösség és a saját CS2 HUN bot</p>',
+      },
+      '1v1': {
+        part: '1v1 Arena',
+        html: '<h1 class="headline">Egy az egy<br><em>ellen.</em></h1>'
+          + '<p class="sub">CS2 HUN | 1v1 Aréna · ELO-toplista · CS2-rangok</p>',
+      },
+    };
+    const id = new URLSearchParams(location.search).get('page') || 'home';
+    const page = PAGES[id];
+    if (!page) throw new Error('Ismeretlen oldal: ' + id);
+    const card = document.getElementById('card');
+    card.dataset.page = id;
+    document.getElementById('main').innerHTML = page.html;
+    document.getElementById('brand-part').textContent = page.part ? '| ' + page.part : '';
+    const images = [...document.images].map((img) => img.decode().catch(() => {}));
+    const smoke = new Image();
+    smoke.src = '/img/smoke-mono.webp';
+    images.push(smoke.decode().catch(() => {}));
+    Promise.all([document.fonts.ready, ...images])
+      .then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      .then(() => { window.__ready = true; })
+      .catch((error) => { window.__error = String(error && error.message || error); });
+  </script>
+</body>
+</html>

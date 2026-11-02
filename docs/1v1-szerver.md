@@ -321,7 +321,7 @@ szerverböngészője (A2S). Csak az kell, hogy a szerver UDP-portja (alapból 27
 | Állapotkártya | Egy csatornában egyetlen, magától frissülő kártya: online/offline, pálya, létszám (botok nélkül), a fent lévő játékosok pontszám szerint (legfeljebb 15), a konzolba írható `connect` parancs, és két gomb (Csatlakozás, Részletek). A linket vagy Discord-meghívót tartalmazó játékosnév helyett „Játékos (link a névben)” látszik, hogy a névvel ne lehessen reklámozni. Percenként kérdezi le a szervert, de csak akkor szerkeszti a kártyát, ha valami változott (és legalább 10 percenként, hogy a „frissítve” sor ne legyen régi). |
 | `/1v1 állapot` | Ugyanez a kártya privátban, frissen lekérdezve (15 mp-en belül nem kérdez újra). Amíg nincs szerver, azt írja, hogy hamarosan indul. A többi parancshoz hasonlóan a `#bot-parancsok` szobában működik. |
 | `/1v1 toplista`, `/1v1 profil` | Az ELO-toplista és egy tag profilja (3. rész). |
-| `cs2hun.hu/1v1` | Élő állapot (a bot 5 percenként küldi a weboldalnak), csatlakozás gomb (`steam://connect/…`), a konzolparancs másolása, a működés, a csatlakozás lépései és a szabályok. Játékosnevek a weboldalon nincsenek, csak a Discordon. |
+| `cs2hun.hu/1v1` | Élő állapot (a bot 5 percenként küldi a weboldalnak), csatlakozás gomb (`steam://connect/…`), a szerver címének (IP) és a konzolparancsnak az egy kattintásos másolása, a most futó pálya, a működés, a csatlakozás lépései és a szabályok. A főoldal 1v1 Arena oldala az állapotot, a létszámot és a pályát mutatja. Játékosnevek a weboldalon nincsenek, csak a Discordon. |
 | Csatlakozás gomb | A Discord link gombja `steam://` címet nem fogad el, ezért a gomb a `cs2hun.hu/1v1#csatlakozas` címre visz, ahonnan az oldal magától megnyitja a Steamet (ha a szerver online). |
 
 Offline-nak csak két egymás utáni sikertelen lekérdezés után számít a szerver (egy elveszett UDP-csomag még nem az). A
@@ -352,7 +352,7 @@ kártya helyett új, Discord-hiba), az `/1v1` parancsot és a weboldalnak küld�
 - `src/services/a2sQuery.js` – a szerver lekérdezése (A2S_INFO, A2S_PLAYER), külső csomag nélkül.
 - `src/services/arenaServer.js` – figyelés, állapotkártya, a weboldalnak küldött adat.
 - `src/commands/1v1.js` – az `/1v1` parancs.
-- `website/public/1v1.html`, `arena.css`, `site.js` – a weboldal oldala (a főoldal hero-ja és ELO-toplistája is ebből él).
+- `website/public/1v1.html`, `arena.css`, `site.js` – a weboldal oldala (a főoldal 1v1 Arena fele is ebből az adatból él).
 
 ---
 

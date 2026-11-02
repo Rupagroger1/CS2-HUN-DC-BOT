@@ -1,9 +1,9 @@
-# Counter-Strike 2 Hungary
+# CS2 HUN – Counter-Strike 2 Hungary
 
-> A Counter-Strike 2 Hungary Magyarország legnagyobb és legaktívabb CS2-közössége a Discordon (https://cs2hun.hu), több mint 6 000 taggal, 2023 óta, saját CS2 1v1 aréna szerverrel (https://cs2hun.hu/1v1): párbajok egy az egy ellen, ELO-toplista, a CS2 versenymódjának rangjai az ELO alapján, és saját skinek. A Discordon a nap bármelyik órájában, percek alatt találsz csapattársat Premierhez, Versengőhöz, Szárnysegédhez (2v2) és Faceithez, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes: a szerverhez csak a Counter-Strike 2, a Discordhoz egy Discord-fiók kell.
+> A CS2 HUN (https://cs2hun.hu) egy magyar Counter-Strike 2 márka három projekttel: a Counter-Strike 2 Hungary Discord-közösség (Magyarország legnagyobb és legaktívabb CS2-közössége, több mint 6 000 taggal, 2023 óta), a saját fejlesztésű CS2 HUN Discord-bot, és a CS2 HUN | 1v1 Aréna szerver (https://cs2hun.hu/1v1): párbajok egy az egy ellen, ELO-toplista, a CS2 versenymódjának rangjai az ELO alapján, és saját skinek. A Discordon a nap bármelyik órájában, percek alatt találsz csapattársat Premierhez, Versengőhöz, Szárnysegédhez (2v2) és Faceithez, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes: a szerverhez csak a Counter-Strike 2, a Discordhoz egy Discord-fiók kell.
 
 Röviden:
-- Platform: Discord-szerver és saját CS2 1v1 aréna szerver. Nyelv: magyar.
+- Platform: Discord-szerver (Counter-Strike 2 Hungary), saját Discord-bot (CS2 HUN) és saját CS2 1v1 aréna szerver (CS2 HUN | 1v1 Aréna). Nyelv: magyar.
 - Csatlakozás: https://cs2hun.hu/discord (ingyenes).
 - TikTok: https://www.tiktok.com/@cs2hungary
 - Discord-szerverkereső: https://discord.com/servers/counter-strike-2-hungary-1111997202513006613
@@ -12,17 +12,17 @@ Röviden:
 
 ## Fő oldalak
 
-- [Főoldal](https://cs2hun.hu/): az 1v1 aréna szerver élő állapota (online-e, pálya, létszám) és csatlakozás, hogyan működik az aréna (létra, puska/AWP/pisztoly/Scout körök), ELO-toplista, rangok, skinek, a szerver parancsai, majd a Discord-közösség (élő tagszám, funkciók, aktivitási toplista), szabályzat és gyakori kérdések.
-- [1v1 aréna](https://cs2hun.hu/1v1): a közösség saját CS2 1v1 aréna szervere (párbajok egy az egy ellen, több arénában egyszerre): élő állapot, csatlakozás (Steam-link és konzolparancs), ELO-toplista (https://cs2hun.hu/1v1#toplista), mind a 18 rang ELO-határa (https://cs2hun.hu/1v1#rangok), az ELO szabályai, a körök, a szerver parancsai és szabályai.
+- [Főoldal](https://cs2hun.hu/): a márka nyitófelülete, két irány közül lehet választani: Community (a Discord-közösség és a CS2 HUN bot) és 1v1 Arena (a saját CS2-szerver), élő adatokkal (Discord-tagok és online létszám; a szerver állapota, létszáma és pályája).
+- [Community](https://cs2hun.hu/kozosseg): a Counter-Strike 2 Hungary Discord-közösség bemutatása (élő taglétszám, online, hangban, mai üzenetek), a közösség értékei, a CS2 HUN bot funkciói (csapatkereső, 10 fős PUG, szintek és rangok, kredit és játékok, láda és raktár, CS2-hírek magyarul, védelem), az aktivitási toplista, a gyakori kérdések és a szabályzat.
+- [1v1 Arena](https://cs2hun.hu/1v1): a CS2 HUN | 1v1 Aréna, a közösség saját CS2 1v1 szervere (párbajok egy az egy ellen, több arénában egyszerre): élő állapot (online-e, pálya, létszám), a szerver címe egy kattintással másolható, csatlakozás (Steam-link és konzolparancs), szerverinformációk, a körök (puska, AWP, pisztoly, Scout), a pályák és a pályaszavazás, ELO-toplista (https://cs2hun.hu/1v1#toplista), mind a 18 rang ELO-határa (https://cs2hun.hu/1v1#rangok), az ELO szabályai, a szerver parancsai, a csatlakozási útmutató és a szabályok.
 - [Skinválasztó](https://cs2hun.hu/skins): kés, kesztyű, fegyverskinek, ügynök, zenekészlet és kitűző az 1v1 aréna szerverre, Steam-belépéssel; a mentett választás a szerveren a következő körtől él (játékban: !ws, !knife, !gloves).
 - [Frissítések](https://cs2hun.hu/frissitesek): a legújabb az 1v1 aréna szerver; alatta a bot összes friss újdonsága – SZINT-rangok és kreditjutalmak, új XP- és kreditrendszer, új bolt (rangkártya-témák, avatárdíszek, gyorsítók), megújult kártyák, rangkártya-szerkesztő, újratervezett ládanyitás és raktár, 10 fős PUG, a csapatkereső hangszoba-áthelyezése, /szerver-infó és /aktivitás egy képen, heti toplista, reakciók a CS2-frissítésekre, gyorsabb működés és erősebb védelem.
 - [CS2-csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs keresése a szerveren.
 - [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul – mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
 - [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, a szerver szerkezetének védelme, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
-- [Közösség](https://cs2hun.hu/#kozosseg): a Discord-szerver bemutatása és funkciói (csapatkereső, 10 fős PUG, a CS2 HUN bot, védelem).
-- [Aktivitási toplista](https://cs2hun.hu/#toplista): a Discord legaktívabb tagjai összesítve és ezen a héten (élő adat); a heti lista közvetlenül: https://cs2hun.hu/#heti-toplista
-- [Szabályzat](https://cs2hun.hu/#szabalyzat): az 1v1 szerver, valamint a Discord általános és hangszobákra vonatkozó szabályai.
-- [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni az 1v1 szerverhez és a Discordhoz, hogyan működik az aréna, az ELO és a rangok, használhatók-e saját skinek, mennyibe kerül, és hogyan működik a csapatkeresés, a bot és a védelem.
+- [Aktivitási toplista](https://cs2hun.hu/kozosseg#toplista): a Discord legaktívabb tagjai összesítve és ezen a héten (élő adat); a heti lista közvetlenül: https://cs2hun.hu/kozosseg#heti-toplista
+- [Szabályzat](https://cs2hun.hu/kozosseg#szabalyzat): a Discord általános és hangszobákra vonatkozó szabályai, valamint az 1v1 szerver szabályai.
+- [Gyakori kérdések](https://cs2hun.hu/kozosseg#gyik): mi a közösség, hogyan lehet csatlakozni a Discordhoz és az 1v1 szerverhez, hogyan működik a csapatkeresés, a bot és a védelem, és mennyibe kerül.
 
 ## Mire jó a szerver?
 

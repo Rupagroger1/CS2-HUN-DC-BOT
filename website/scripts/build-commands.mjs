@@ -1,7 +1,7 @@
 // A /parancsok oldal előállítása. Bemenet: data/registry.json (a bot valódi parancsai – node scripts/sync-registry.cjs
 // frissíti) és data/commands.json (a kézzel írt leírások, szabályok, árak). Kimenet: public/parancsok.html.
 // Ugyanez a script ellenőrzi, hogy minden parancs le van-e írva, hogy az llms.txt és a sitemap is tud róla, és hogy a
-// főoldal Bot része (amely már nem sorolja fel a parancsokat, csak egy „Összes parancs” gombja van) ide linkel.
+// Community oldal bot-része (/kozosseg#bot, amely nem sorolja fel a parancsokat, csak egy „Összes parancs” gombja van) ide linkel.
 //   node scripts/build-commands.mjs          előállítja az oldalt (hiba esetén nem ír)
 //   node scripts/build-commands.mjs --check  csak ellenőriz
 import fs from 'node:fs';
@@ -186,13 +186,13 @@ for (const [key, doc] of Object.entries(docs.commands)) {
 }
 
 const memberCommands = shown;
-const home = read('public/index.html');
+const home = read('public/kozosseg.html');
 const llms = read('public/llms.txt');
 const sitemap = read('public/sitemap.xml');
 for (const command of memberCommands) {
   if (!llms.includes(`/${command.hu}`)) errors.push(`llms.txt: hiányzik a /${command.hu}`);
 }
-if (!home.includes(`href="${PAGE_PATH}"`)) errors.push(`index.html: a Közösség rész bot-kártyájából hiányzik a ${PAGE_PATH} link`);
+if (!home.includes(`href="${PAGE_PATH}"`)) errors.push(`kozosseg.html: a CS2 HUN bot részéből (#bot) hiányzik a ${PAGE_PATH} link`);
 if (!sitemap.includes(`${ORIGIN}${PAGE_PATH}`)) errors.push('sitemap.xml: hiányzik a /parancsok');
 if (!llms.includes(`${ORIGIN}${PAGE_PATH}`)) errors.push('llms.txt: hiányzik a /parancsok link');
 
@@ -304,7 +304,7 @@ ${JSON.stringify(jsonLd, null, 2)}
   <main class="cmdpage" id="top">
     <div class="container cmdpage__inner">
       <nav class="doc__crumbs" aria-label="Morzsamenü">
-        <a href="/">Counter-Strike 2 Hungary</a><span aria-hidden="true">/</span><a href="/#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
+        <a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
       </nav>
 
       <h1>A CS2 HUN bot parancsai</h1>
@@ -376,7 +376,7 @@ if (errors.length) {
   process.exit(1);
 }
 if (checkOnly) {
-  console.log(`Rendben: ${shown.length} parancs (${hidden.size} rejtett), a főoldal, az llms.txt és a sitemap naprakész.`);
+  console.log(`Rendben: ${shown.length} parancs (${hidden.size} rejtett), a Community oldal, az llms.txt és a sitemap naprakész.`);
 } else {
   fs.writeFileSync(path.join(site, 'public/parancsok.html'), stampHtml(html));
   console.log(`public/parancsok.html kész: ${shown.length} parancs, ${(html.length / 1024).toFixed(0)} kB.`);

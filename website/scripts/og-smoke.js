@@ -8,7 +8,7 @@
 // felbontásra vált. „Csökkentett mozgás” rendszerbeállításnál (Windowsban a kikapcsolt „Animációs effektusok”, amit a
 // „legjobb teljesítmény” beállítás is észrevétlenül kikapcsol, így sok játékosnál ez az alap) a füst nem áll meg, csak
 // nyugodtabb: lassabban gomolyog, nincs gránátpukkanás. A lábléc gombjával kikapcsolt mozgásnál vagy WebGL nélkül a hero egy
-// állóképet mutat (.is-still → img/hero-smoke.webp); ha a WebGL menet közben elveszik, a böngésző helyreállítása után a füst
+// állóképet mutatott (.is-still → a régi img/hero-smoke.webp; ma a public/img/smoke-mono.webp a fekete-fehér változata); ha a WebGL menet közben elveszik, a böngésző helyreállítása után a füst
 // visszajön. ?debug: a hero sarkában kiírja, élő-e a füst (képkocka/mp, felbontás), és ha nem, miért (window.__smoke is).
 (() => {
   'use strict';

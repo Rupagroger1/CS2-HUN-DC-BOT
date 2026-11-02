@@ -3,7 +3,8 @@
 // generált /parancsok oldalba. Ha itt változik valami, futtasd: node scripts/build-layout.mjs (és a parancsok oldalához:
 // node scripts/build-commands.mjs).
 //
-// Oldalak kulcsa (page): 'home' (/), '1v1', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars', 'kartya'.
+// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars', 'kartya'.
+// A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 
 // Közös ikonok (Lucide, ISC licenc; a Discord-, TikTok- és Steam-logó: Simple Icons, CC0). Oldalra jellemző ikon az oldal
 // saját, második sprite-jában legyen.
@@ -26,6 +27,14 @@ const ICONS = {
   message: '<symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>',
   headphones: '<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>',
   star: '<symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 2.2 2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.6l1.3-6.7-5-4.7 6.8-.8z"/></symbol>',
+  map: '<symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></symbol>',
+  server: '<symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></symbol>',
+  zap: '<symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>',
+  newspaper: '<symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></symbol>',
+  package: '<symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></symbol>',
+  coins: '<symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>',
+  chart: '<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>',
+  clock: '<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>',
 };
 
 const ORDER = Object.keys(ICONS);
@@ -38,47 +47,58 @@ export function sprite() {
   ].join('\n');
 }
 
-// A menü. home: a főoldalon belüli horgony; onPage: az adott oldalon belüli horgony; href: minden más oldalon.
-const NAV = [
-  { label: '1v1 Aréna', href: '/1v1', key: '1v1' },
-  { label: 'Toplista', href: '/1v1#toplista', home: '#elo-toplista', onPage: { '1v1': '#toplista' } },
-  { label: 'Rangok', href: '/1v1#rangok', home: '#rangok', onPage: { '1v1': '#rangok' } },
-  { label: 'Skinek', href: '/skins', key: 'skins' },
-  { label: 'Közösség', href: '/#kozosseg', home: '#kozosseg' },
-  { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
-  { label: 'GYIK', href: '/#gyik', home: '#gyik' },
-];
+// Az aréna oldalain (1v1, skinek) a fő gomb a szerverhez csatlakoztat, a többi oldalon a Discordra visz.
+const ARENA_PAGES = new Set(['1v1', 'skins']);
 
-function navHref(item, page) {
-  if (page === 'home' && item.home) return item.home;
-  if (item.onPage?.[page]) return item.onPage[page];
-  return item.href;
-}
+// A menü: a két fő irány sorszámmal, utána a gyakori aloldalak. key: ezen az oldalon aria-current="page".
+const NAV = [
+  { label: 'Community', href: '/kozosseg', key: 'kozosseg', idx: '01' },
+  { label: '1v1 Aréna', href: '/1v1', key: '1v1', idx: '02' },
+  { label: 'Skinek', href: '/skins', key: 'skins' },
+  { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
+  { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
+];
 
 function current(item, page) {
   return item.key && item.key === page ? ' aria-current="page"' : '';
 }
 
+const ICON = (name, extra = '') => `<svg class="icon${extra}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 export function topbar(page) {
-  const homeLabel = page === 'home' ? 'CS2 Hungary – vissza az oldal tetejére' : 'CS2 Hungary – főoldal';
-  const links = NAV.map((item) => `        <a href="${navHref(item, page)}"${current(item, page)}>${item.label}</a>`).join('\n');
+  const homeLabel = page === 'home' ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
+  const links = NAV.map((item) => {
+    const idx = item.idx ? `<span class="nav__idx" aria-hidden="true">${item.idx}</span>` : '';
+    return `        <a class="nav__link" href="${item.href}"${current(item, page)}>${idx}${item.label}</a>`;
+  }).join('\n');
+  const arena = ARENA_PAGES.has(page);
+  const actions = arena
+    ? `        <a class="icon-btn" href="/discord" rel="noopener" aria-label="Discord-szerver" title="Discord">
+          ${ICON('discord', ' icon--fill')}
+        </a>
+        <a class="btn btn--primary btn--sm topbar__cta" href="/1v1#csatlakozas" data-connect>
+          ${ICON('steam', ' icon--fill')}
+          <span class="btn__long">Csatlakozás</span><span class="btn__short">Játék</span>
+        </a>`
+    : `        <a class="btn btn--primary btn--sm topbar__cta" href="/discord" rel="noopener">
+          ${ICON('discord', ' icon--fill')}
+          <span class="btn__long">Discord</span><span class="btn__short">Belépés</span>
+        </a>`;
   return `<header class="topbar" data-topbar>
     <div class="container topbar__inner">
       <a class="brand" href="/" aria-label="${homeLabel}">
-        <img class="brand__logo" src="/img/logo-96.png" alt="" width="36" height="36">
-        <span class="brand__name">CS2 <b>Hungary</b></span>
+        <img class="brand__logo" src="/img/logo-96.png" alt="" width="32" height="32">
+        <span class="brand__name">CS2 <b>HUN</b></span>
       </a>
       <nav class="nav" id="site-nav" aria-label="Fő navigáció">
 ${links}
+        <div class="nav__extra">
+          <a class="btn btn--primary btn--lg" href="/discord" rel="noopener">${ICON('discord', ' icon--fill')}Csatlakozom a Discordhoz</a>
+          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional>${ICON('steam', ' icon--fill')}<span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
+        </div>
       </nav>
       <div class="topbar__actions">
-        <a class="icon-btn" href="/discord" rel="noopener" aria-label="Discord-szerver" title="Discord">
-          <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
-        </a>
-        <a class="btn btn--primary btn--sm" href="/1v1#csatlakozas" data-connect>
-          <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>
-          <span class="btn__long">Csatlakozás</span><span class="btn__short">Játék</span>
-        </a>
+${actions}
         <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü" data-menu>
           <span class="menu-btn__bars" aria-hidden="true"><i></i></span>
         </button>
@@ -87,32 +107,35 @@ ${links}
   </header>`;
 }
 
+// A lábléc oszlopai. onPage: ha a link az adott oldalon belüli horgony, ott csak a #horgony kell.
 const FOOTER_COLUMNS = [
   {
-    title: '1v1 Aréna',
-    links: [
-      { label: 'A szerver', href: '/1v1', key: '1v1' },
-      { label: 'ELO-toplista', href: '/1v1#toplista' },
-      { label: 'Rangok', href: '/1v1#rangok' },
-      { label: 'Skinválasztó', href: '/skins', key: 'skins' },
-    ],
-  },
-  {
-    title: 'Közösség',
+    title: 'Community',
     links: [
       { label: 'Discord-szerver', href: '/discord' },
-      { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
+      { label: 'A közösség', href: '/kozosseg', key: 'kozosseg' },
+      { label: 'A CS2 HUN bot', href: '/kozosseg#bot', page: 'kozosseg' },
       { label: 'A bot parancsai', href: '/parancsok', key: 'parancsok' },
       { label: 'Csapattárs keresése', href: '/csapattars-keresese', key: 'csapattars' },
     ],
   },
   {
+    title: '1v1 Aréna',
+    links: [
+      { label: 'A szerver', href: '/1v1', key: '1v1' },
+      { label: 'ELO-toplista', href: '/1v1#toplista', page: '1v1' },
+      { label: 'Rangok', href: '/1v1#rangok', page: '1v1' },
+      { label: 'Skinválasztó', href: '/skins', key: 'skins' },
+    ],
+  },
+  {
     title: 'Tudnivalók',
     links: [
-      { label: 'Aktivitási toplista', href: '/#toplista', home: '#toplista' },
-      { label: 'Szabályzat', href: '/#szabalyzat', home: '#szabalyzat' },
+      { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
+      { label: 'Aktivitási toplista', href: '/kozosseg#toplista', page: 'kozosseg' },
+      { label: 'Szabályzat', href: '/kozosseg#szabalyzat', page: 'kozosseg' },
       { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag' },
-      { label: 'GYIK', href: '/#gyik', home: '#gyik' },
+      { label: 'GYIK', href: '/kozosseg#gyik', page: 'kozosseg' },
     ],
   },
 ];
@@ -120,7 +143,7 @@ const FOOTER_COLUMNS = [
 export function footer(page) {
   const columns = FOOTER_COLUMNS.map((column) => {
     const items = column.links.map((link) => {
-      const href = page === 'home' && link.home ? link.home : link.href;
+      const href = link.page === page ? link.href.slice(link.href.indexOf('#')) : link.href;
       const rel = href === '/discord' ? ' rel="noopener"' : '';
       return `            <li><a href="${href}"${rel}${current(link, page)}>${link.label}</a></li>`;
     }).join('\n');
@@ -135,16 +158,16 @@ ${items}
     <div class="container">
       <div class="footer__top">
         <div class="footer__about">
-          <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
-            <img class="brand__logo" src="/img/logo-96.png" alt="" width="36" height="36">
-            <span class="brand__name">CS2 <b>Hungary</b></span>
+          <a class="brand" href="/" aria-label="CS2 HUN – főoldal">
+            <img class="brand__logo" src="/img/logo-96.png" alt="" width="32" height="32">
+            <span class="brand__name">CS2 <b>HUN</b></span>
           </a>
-          <p>Magyarország legnagyobb és legaktívabb CS2-közössége, saját 1v1 aréna szerverrel.</p>
+          <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
           <div class="footer__social">
-            <a class="social" href="/discord" rel="noopener" aria-label="CS2 Hungary a Discordon" title="Discord">
+            <a class="social" href="/discord" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
             </a>
-            <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 Hungary a TikTokon" title="TikTok">
+            <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 HUN a TikTokon" title="TikTok">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg>
             </a>
           </div>
