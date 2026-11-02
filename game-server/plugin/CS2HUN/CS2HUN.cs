@@ -1,11 +1,8 @@
 // A CS2 HUN 1v1 Aréna saját pluginja (CounterStrikeSharp 1.0.378):
-// - rangkép a táblán: a bot ELO-jából (ugyanaz, mint a Discordon és a cs2hun.hu/1v1 oldalon) a CS2 versenymódjának
-//   18 fokozatú rangképe (Silver I … Global Elite), vagy beállítással a Premier-féle szám;
-// - belépési üzenet névvel, országgal (GeoIp.cs), ELO-val és helyezéssel – SteamID és IP nélkül; a gyári be-/kilépő és
-//   csapatváltó üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
-// - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok / !help;
-// - párbaj után az ELO-változás (DuelFeed.cs), halálkor sebzésjelentés (DamageReport.cs), rtv/nominate ! nélkül
-//   (ChatTriggers.cs);
+// - ELO a táblán: a bot ELO-ja (ugyanaz, mint a Discordon és a cs2hun.hu/1v1 oldalon) Premier-féle számként a név mellett;
+// - belépési üzenet névvel, ELO-val és helyezéssel – SteamID és ország nélkül; a gyári be-/kilépő és csapatváltó
+//   üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
+// - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok;
 // - győzelmi sorozatok és az új toplista-első bejelentése;
 // - a weboldali skinválasztó (cs2hun.hu/skins) választásainak átvitele a WeaponPaints tábláiba (SkinSync.cs);
 // - a játékszerver adminjai a Discord-rangból (AdminSync.cs).
@@ -20,8 +17,6 @@ using CounterStrikeSharp.API.Core.Attributes;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Timers;
-using CounterStrikeSharp.API.Modules.UserMessages;
-using CounterStrikeSharp.API.Modules.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -36,26 +31,6 @@ public sealed class CS2HUNConfig : BasePluginConfig
     [JsonPropertyName("RefreshSeconds")] public int RefreshSeconds { get; set; } = 30;
 
     [JsonPropertyName("ShowEloOnScoreboard")] public bool ShowEloOnScoreboard { get; set; } = true;
-
-    // A táblán: „skillgroup” = a CS2 versenymódjának rangképe (18 fokozat, az ELO-ból; a tulajdonos döntése, 2026-11-01),
-    // „premier” = a Premier-féle szám (maga az ELO).
-    [JsonPropertyName("ScoreboardRank")] public string ScoreboardRank { get; set; } = "skillgroup";
-
-    // A rangképek ELO-határai: az 1. fokozat (Silver I) ez alatt, a 2.–18. fokozat (Silver II … Global Elite) ettől
-    // kezdve. Növekvő, 17 szám. A kezdő 1000 ELO a Gold Nova II.
-    [JsonPropertyName("SkillGroupElo")] public List<int> SkillGroupElo { get; set; } = DefaultSkillGroupElo();
-
-    // A belépési üzenetben az ország (GeoIp.cs). Az adatbázis útja a plugin mappájához képest.
-    [JsonPropertyName("ShowCountry")] public bool ShowCountry { get; set; } = true;
-    [JsonPropertyName("GeoIpDatabase")] public string GeoIpDatabase { get; set; } = "../Advertisement/GeoLite2-Country.mmdb";
-
-    // Halálkor a sebzésjelentés a meghaltnak (DamageReport.cs).
-    [JsonPropertyName("DamageReport")] public bool DamageReport { get; set; } = true;
-
-    public static List<int> DefaultSkillGroupElo() => new()
-    {
-        700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500,
-    };
     [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
 
@@ -147,10 +122,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         config.SkinSyncSeconds = Math.Clamp(config.SkinSyncSeconds, 5, 300);
         config.AdminSyncSeconds = Math.Clamp(config.AdminSyncSeconds, 15, 600);
         config.DuelFeedSeconds = Math.Clamp(config.DuelFeedSeconds, 1, 30);
-        config.ScoreboardRank = (config.ScoreboardRank ?? "").Trim().ToLowerInvariant() == "premier" ? "premier" : "skillgroup";
-        if (config.SkillGroupElo == null || config.SkillGroupElo.Count != 17) config.SkillGroupElo = CS2HUNConfig.DefaultSkillGroupElo();
-        config.SkillGroupElo = config.SkillGroupElo.OrderBy(value => value).ToList();
-        config.GeoIpDatabase = string.IsNullOrWhiteSpace(config.GeoIpDatabase) ? "../Advertisement/GeoLite2-Country.mmdb" : config.GeoIpDatabase.Trim();
         config.ChatTriggers = (config.ChatTriggers ?? new())
             .Where(pair => pair.Key.Trim().Length > 0 && pair.Value.Trim().StartsWith("css_"))
             .ToDictionary(pair => pair.Key.Trim().ToLowerInvariant(), pair => pair.Value.Trim());
@@ -161,13 +132,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     public override void Load(bool hotReload)
     {
         AddTimer(Config.RefreshSeconds, () => Refresh(), TimerFlags.REPEAT);
-        // Játékost/entitást csak a pálya betöltése után kérdezünk le (lásd MapReady).
-        MapReady = hotReload;
-        RegisterListener<Listeners.OnMapStart>(_ =>
-        {
-            MapReady = true;
-            _streaks.Clear();
-        });
+        RegisterListener<Listeners.OnMapStart>(_ => _streaks.Clear());
         if (hotReload)
         {
             Server.NextFrame(() => Refresh());
@@ -177,28 +142,13 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadAdminSync();
         LoadDuelFeed();
         LoadChatTriggers();
-        LoadDamageReport();
-        LoadRankReveal();
-    }
-
-    public override void Unload(bool hotReload)
-    {
-        UnloadGeoIp();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;
 
-    // A CounterStrikeSharp 1.0.378-ban ha valaki a szerver hideg indulásakor (a pálya betöltése előtt) kér le
-    // entitást, a sikertelen lekérdezés „beragad”, és utána minden plugin entitás-lekérdezése hibát dob (a 1.0.379 javítja:
-    // „do not persist failed entity list lookup”). 2026-11-01-én a rangkép TAB-figyelése (minden képkockán, az indulástól)
-    // így állította le a szervert. Ezért játékost csak a pálya betöltése után kérdezünk le; a hot reload futó pályán történik.
-    private static volatile bool MapReady;
-
     private static IEnumerable<CCSPlayerController> HumanPlayers() =>
-        !MapReady
-            ? Enumerable.Empty<CCSPlayerController>()
-            : Utilities.GetPlayers().Where(p => p is { IsValid: true, IsBot: false, IsHLTV: false }
-                && p.Connected == PlayerConnectedState.Connected);
+        Utilities.GetPlayers().Where(p => p is { IsValid: true, IsBot: false, IsHLTV: false }
+            && p.Connected == PlayerConnectedState.Connected);
 
     private string Prefix => Localizer["cs2hun.prefix"];
 
@@ -274,85 +224,17 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         }
     }
 
-    // A táblán a név mellett a rangkép (a CS2 versenymódjának 18 fokozata az ELO-ból), vagy a Premier-féle szám. A CS2
-    // csak 10 győzelem fölött rajzolja ki, és csak ha a szerver TAB-nál „felfedi” (LoadRankReveal).
+    // A táblán a név mellett a Premier-féle szám mutatja az ELO-t (a CS2 csak 10 győzelem fölött rajzolja ki).
     private void ApplyScoreboard(CCSPlayerController player)
     {
         if (!Config.ShowEloOnScoreboard || !player.IsValid) return;
         if (!_stats.TryGetValue(player.SteamID, out var stats) || stats.Elo is not int elo) return;
-        if (Config.ScoreboardRank == "premier")
-        {
-            player.CompetitiveRankType = 11;
-            player.CompetitiveRanking = elo;
-        }
-        else
-        {
-            player.CompetitiveRankType = 12;
-            player.CompetitiveRanking = SkillGroupOf(elo);
-        }
+        player.CompetitiveRankType = 11;
+        player.CompetitiveRanking = elo;
         player.CompetitiveWins = Math.Max(10, stats.Wins);
         Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRankType");
         Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRanking");
         Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
-    }
-
-    // ELO -> 1–18 (Silver I … Global Elite).
-    private int SkillGroupOf(int elo)
-    {
-        var group = 1;
-        foreach (var threshold in Config.SkillGroupElo)
-        {
-            if (elo >= threshold) group += 1;
-        }
-        return Math.Clamp(group, 1, 18);
-    }
-
-    // A CS2 a táblán csak akkor mutatja a rangokat, ha a szerver felfedi őket: aki lenyomja a TAB-ot, annak elküldjük a
-    // „rangok felfedése” üzenetet (a gomb lenyomásakor egyszer).
-    private readonly HashSet<int> _scoreboardHeld = new();
-
-    private void LoadRankReveal()
-    {
-        if (!Config.ShowEloOnScoreboard) return;
-        // Képkocka-figyelő (OnTick) helyett 0,2 mp-es időzítő: a TAB lenyomását így is időben észreveszi, és nem fut a
-        // pálya betöltése előtt. Minden hibát elkap: egy kivétel itt sem állíthatja le a szervert.
-        AddTimer(0.2f, () =>
-        {
-            if (!MapReady) return;
-            try
-            {
-                RevealRanksForScoreboard();
-            }
-            catch (Exception)
-            {
-                // Egy pillanatnyi hiba (pl. épp kilépő játékos) miatt a következő körben újra próbálja.
-            }
-        }, TimerFlags.REPEAT);
-    }
-
-    private void RevealRanksForScoreboard()
-    {
-        List<CCSPlayerController>? reveal = null;
-        foreach (var player in HumanPlayers().ToList())
-        {
-            bool held;
-            try
-            {
-                // A halott (nézőként váró) játékos is megnézheti a táblát: a jelenlegi testének gombjai számítanak.
-                held = player.Pawn.Value is { IsValid: true } pawn && pawn.MovementServices != null
-                    && (player.Buttons & PlayerButtons.Scoreboard) != 0;
-            }
-            catch (Exception)
-            {
-                held = false;
-            }
-            if (held && _scoreboardHeld.Add(player.Slot)) (reveal ??= new()).Add(player);
-            else if (!held) _scoreboardHeld.Remove(player.Slot);
-        }
-        if (reveal == null) return;
-        var filter = new RecipientFilter();
-        foreach (var player in reveal) filter.Add(player);
-        UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(filter);
     }
 
     private void AnnounceConnect(ulong steamId)
@@ -360,18 +242,15 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (!Config.AnnounceConnect || !_welcomed.Add(steamId)) return;
         var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
         if (player == null) return;
-        // „Rupa csatlakozott · Magyarország · 868 ELO · 7. hely” (az ország csak ha ismert; az IP-cím soha).
-        var country = Config.ShowCountry ? CountryOf(player.IpAddress) : null;
-        var suffix = country != null ? "_country" : "";
         if (_stats.TryGetValue(steamId, out var stats) && stats.Elo is int elo)
         {
             Server.PrintToChatAll(stats.Rank is int rank
-                ? Msg($"cs2hun.join_ranked{suffix}", player.PlayerName, elo, rank, country ?? "")
-                : Msg($"cs2hun.join_elo{suffix}", player.PlayerName, elo, country ?? ""));
+                ? Msg("cs2hun.join_ranked", player.PlayerName, elo, rank)
+                : Msg("cs2hun.join_elo", player.PlayerName, elo));
         }
         else
         {
-            Server.PrintToChatAll(Msg($"cs2hun.join_new{suffix}", player.PlayerName, country ?? ""));
+            Server.PrintToChatAll(Msg("cs2hun.join_new", player.PlayerName));
         }
     }
 
@@ -477,7 +356,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (_stats.TryGetValue(target.SteamID, out var stats) && stats.Elo is int elo)
         {
             string place = stats.Rank is int rank ? Localizer["cs2hun.rank_place", rank] : Localizer["cs2hun.rank_unranked", _minDuels];
-            caller.PrintToChat(Msg("cs2hun.elo", target.PlayerName, elo, place));
+            caller.PrintToChat(Msg("cs2hun.elo", target.PlayerName, elo, place, stats.Wins, stats.Losses));
         }
         else
         {
@@ -526,7 +405,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
                 player.PrintToChat(Msg("cs2hun.top_title"));
                 foreach (var entry in top)
                 {
-                    player.PrintToChat(Line("cs2hun.top_line", entry.Rank, entry.Name, entry.Elo));
+                    player.PrintToChat(Line("cs2hun.top_line", entry.Rank, entry.Name, entry.Elo, entry.Wins, entry.Losses));
                 }
                 player.PrintToChat(Line("cs2hun.top_more"));
             });

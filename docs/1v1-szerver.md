@@ -141,12 +141,16 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
     minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
     fordul-e. Amit tud:
-    - **Szabály a plugin kódjában: játékost/entitást csak a pálya betöltése után** (`MapReady`). 2026-11-01-én a rangkép
-      első változata a TAB-ot minden képkockán figyelte, már a szerver hideg indulásától; a CounterStrikeSharp 1.0.378-ban
-      a pálya előtti entitás-lekérdezés hibája „beragad” (a 1.0.379 javítja), és a szerver a plugin betöltésekor kétszer
-      leállt. A plugint visszaállítottuk (#141), a javított változat a TAB-ot 0,2 mp-es időzítővel, csak a pálya
-      betöltése után figyeli, minden hibát elkapva; az országadatbázis csak az első belépéskor nyílik meg, a sebzésjelentés
-      eseménykezelői is hibabiztosak.
+    - **Jelenleg nincs fent: a rangkép, az ország és a sebzésjelentés** (az alábbi három pont). Kétszer próbáltuk:
+      - #140 (2026-11-01): a szerver kétszer leállt, a plugint visszaállítottuk (#141).
+      - #142 (2026-11-02): a szerver rendben elindult, de amikor egy játékos csapatot választott, összeomlott (kétszer
+        egymás után, utána offline maradt). A CounterStrikeSharp naplójában nincs hiba: a játékos csapatválasztása után a
+        napló egyszerűen megszakad, vagyis a CS2 folyamata omlott össze, nem egy elkapott plugin-kivétel. A plugint újra
+        a #139-es állapotra állítottuk.
+
+      Mindkét próba a CS2 2026-11-01-i frissítése (1.41.9.4) után volt, a CounterStrikeSharp 1.0.378-cal.
+      Visszahozni csak egyenként érdemes, a csatlakozás közben rögzített konzollal. A #142 kódja (a git előzményekben)
+      már betartja a szabályt: játékost/entitást csak a pálya betöltése után kérdez le (`MapReady`).
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint a `/1v1`-ben és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
       elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; a kezdő 1000 ELO a Gold Nova II):
@@ -172,9 +176,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       nem jelenik meg, csak az ország neve (magyarul, ha ismert). A CS2 chatje képet nem tud mutatni, ezért zászló helyett az
       ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. `ShowCountry: false`-szal kikapcsolható. SteamID nincs benne;
       a gyári be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
-    - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a játékban (`!elo`,
-      `!top`), sem a Discordon (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon; csak az ELO és a
-      helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
+    - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
+      (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon; csak az ELO és a helyezés. A játékban
+      (`!elo`, `!top`) a visszaállítás óta még látszik, a fenti három ponttal együtt kerül ki. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
     - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
       „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
       túlsebzés nélkül (egy 448-as AWP-lövés is csak annyit ér, amennyi élete a másiknak volt); bot ellen is megy,
