@@ -348,7 +348,7 @@ kártya helyett új, Discord-hiba), az `/1v1` parancsot és a weboldalnak küld�
 - `src/services/a2sQuery.js` – a szerver lekérdezése (A2S_INFO, A2S_PLAYER), külső csomag nélkül.
 - `src/services/arenaServer.js` – figyelés, állapotkártya, a weboldalnak küldött adat.
 - `src/commands/1v1.js` – az `/1v1` parancs.
-- `website/public/1v1.html`, `arena.css`, `arena.js` – a weboldal oldala.
+- `website/public/1v1.html`, `arena.css`, `site.js` – a weboldal oldala (a főoldal hero-ja és ELO-toplistája is ebből él).
 
 ---
 

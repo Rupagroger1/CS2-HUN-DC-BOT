@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stampHtml } from './stamp-assets.mjs';
+import { sprite, topbar, footer } from './layout.mjs';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(site, file), 'utf8');
@@ -191,13 +192,11 @@ const sitemap = read('public/sitemap.xml');
 for (const command of memberCommands) {
   if (!llms.includes(`/${command.hu}`)) errors.push(`llms.txt: hiányzik a /${command.hu}`);
 }
-if (!home.includes(`href="${PAGE_PATH}"`)) errors.push(`index.html: a Bot részből hiányzik az „Összes parancs” link (${PAGE_PATH})`);
+if (!home.includes(`href="${PAGE_PATH}"`)) errors.push(`index.html: a Közösség rész bot-kártyájából hiányzik a ${PAGE_PATH} link`);
 if (!sitemap.includes(`${ORIGIN}${PAGE_PATH}`)) errors.push('sitemap.xml: hiányzik a /parancsok');
 if (!llms.includes(`${ORIGIN}${PAGE_PATH}`)) errors.push('llms.txt: hiányzik a /parancsok link');
 
 // --- az oldal -----------------------------------------------------------------------------------------
-const sprite = (read('public/csapattars-keresese.html').match(/<svg class="sprite"[\s\S]*?<\/svg>/) ?? [''])[0];
-if (!sprite) errors.push('A csapattars-keresese.html-ben nem találom a sprite blokkot');
 
 const categoriesInUse = docs.categories.filter((category) => Object.values(docs.commands).some((doc) => doc.category === category.id));
 const cards = new Map();
@@ -260,7 +259,7 @@ const html = `<!doctype html>
   <title>${esc(TITLE)} | CS2 Hungary</title>
   <meta name="description" content="${esc(DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#0a0b0f">
+  <meta name="theme-color" content="#090a0d">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="hu" href="${ORIGIN}${PAGE_PATH}">
@@ -291,39 +290,16 @@ ${JSON.stringify(jsonLd, null, 2)}
   </script>
   <script src="/boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/sections.css">
   <link rel="stylesheet" href="/commands.css">
   <link rel="stylesheet" href="/season.css">
-  <script src="/app.js" defer></script>
+  <script src="/site.js" defer></script>
   <script src="/commands.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
-  ${sprite}
+  ${sprite()}
 
-  <header class="topbar is-scrolled" data-topbar>
-    <div class="topbar__inner">
-      <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
-        <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
-        <span class="brand__name">CS2 <b>Hungary</b></span>
-      </a>
-      <nav class="nav" aria-label="Fő navigáció">
-        <a href="/frissitesek">Frissítések</a>
-        <a href="/#miert">Miért itt?</a>
-        <a href="/#modok">Módok</a>
-        <a href="/#bot">Bot</a>
-        <a href="/#toplista">Toplista</a>
-        <a href="/#szabalyzat">Szabályzat</a>
-        <a href="/biztonsag">Biztonság</a>
-        <a href="/#gyik">GYIK</a>
-      </nav>
-      <a class="btn btn--dark btn--sm" href="/discord" rel="noopener">
-        <svg class="icon icon--fill"><use href="#i-discord"/></svg>
-        Csatlakozom
-      </a>
-    </div>
-    <span class="topbar__progress" data-progress aria-hidden="true"></span>
-  </header>
+  ${topbar('parancsok')}
 
   <main class="cmdpage" id="top">
     <div class="container cmdpage__inner">
@@ -388,41 +364,7 @@ ${JSON.stringify(jsonLd, null, 2)}
     </div>
   </main>
 
-  <footer class="footer">
-    <div class="container">
-      <div class="footer__top">
-        <a class="brand" href="/" aria-label="CS2 Hungary – főoldal">
-          <img class="brand__logo" src="/img/logo-96.png" alt="" width="40" height="40">
-          <span class="brand__name">CS2 <b>Hungary</b></span>
-        </a>
-        <div class="footer__social">
-          <a class="social" href="/discord" rel="noopener" aria-label="CS2 Hungary a Discordon" title="Discord">
-            <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
-          </a>
-          <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 Hungary a TikTokon" title="TikTok">
-            <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg>
-          </a>
-        </div>
-      </div>
-      <nav class="footer__links" aria-label="Lábléc">
-        <a href="/frissitesek">Frissítések</a>
-        <a href="/#modok">Módok</a>
-        <a href="/#bot">Bot</a>
-        <a href="${PAGE_PATH}" aria-current="page">Parancsok</a>
-        <a href="/#toplista">Toplista</a>
-        <a href="/#szabalyzat">Szabályzat</a>
-        <a href="/biztonsag">Biztonság</a>
-        <a href="/#gyik">GYIK</a>
-        <a href="/csapattars-keresese">Csapattárs keresése</a>
-      </nav>
-      <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
-        <button class="motion-toggle" type="button" data-motion-toggle>
-          <span data-motion-label>Animációk kikapcsolása</span>
-        </button>
-      </div>
-    </div>
-  </footer>
+  ${footer('parancsok')}
 </body>
 </html>
 `;

@@ -24,10 +24,12 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
 const cardFile = path.join(here, 'og-card.html');
+// A füst shadere (a korábbi weboldal-hero kódja): csak a képekhez kell, az oldalon már nem fut.
+const smokeFile = path.join(here, 'og-smoke.js');
 // Oldal → kép fájlneve (public/img). Új kinézetnél a számot növeld, és írd át az oldal og:image címkéit is.
 // A kulcsok az og-card.html PAGES táblázatának kulcsai.
 const PAGES = {
-  home: 'og-10.jpg',
+  home: 'og-11.jpg',
   biztonsag: 'og-biztonsag-2.jpg',
   parancsok: 'og-parancsok-2.jpg',
   csapattars: 'og-csapattars-2.jpg',
@@ -73,8 +75,9 @@ const types = {
 // Minimális statikus szerver: a sablon a /og-card.html címen, a betűk és a képek a public mappából.
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  const file = url.pathname === '/og-card.html' ? cardFile : path.join(publicDir, decodeURIComponent(url.pathname));
-  if ((file !== cardFile && !file.startsWith(publicDir + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const special = { '/og-card.html': cardFile, '/og-smoke.js': smokeFile };
+  const file = special[url.pathname] ?? path.join(publicDir, decodeURIComponent(url.pathname));
+  if ((!Object.values(special).includes(file) && !file.startsWith(publicDir + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404);
     res.end();
     return;

@@ -88,7 +88,7 @@ function page(link) {
   <title>${esc(link.title.includes('Counter-Strike 2 Hungary') ? link.title : `${link.title} | CS2 Hungary`)}</title>
   <meta name="description" content="${esc(link.description)}">
   <meta name="robots" content="noindex, follow">
-  <meta name="theme-color" content="#0a0b0f">
+  <meta name="theme-color" content="#090a0d">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
@@ -111,7 +111,6 @@ function page(link) {
 
   <script src="/boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/sections.css">
 </head>
 <body>
   <main class="notfound">

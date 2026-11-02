@@ -6,7 +6,7 @@
   <!-- A megosztási képek sablonja, nem kerül fel az oldalra: a scripts/render-og.mjs rajzolja le 2400×1260-as képekké (1200×630, kétszeres felbontás),
        oldalanként (?page=…, a lenti PAGES táblázat kulcsai). A Discord kb. 400 px szélesen mutatja a képet, ezért kevés,
        nagy elem: a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím; apró szöveg, szalag és gomb nincs.
-       A háttér a weboldal füstje: ugyanaz a shader (a public/hero-smoke.js-ből), kétszeres felbontásban rajzolva, így
+       A háttér a weboldal füstje: ugyanaz a shader (a scripts/og-smoke.js-ből, a korábbi weboldal-hero füstje), kétszeres felbontásban rajzolva, így
        éles (nem egy kis kép felnagyítása). Oldalanként más a füst mintája és a fények hangulata. -->
   <style>
     @font-face {
@@ -174,7 +174,7 @@
     const ICE = { accent: '#8cbcff', mid: '#3f78d6', deep: '#163566', glow: 'rgba(90, 150, 255, 0.55)' };
     const PAGES = {
       // Az oldalak saját képei
-      home: { lines: ['Itt mindig', 'megvan az', '<em>ötödik.</em>'], size: 138, tone: FIRE, bg: [0.32, 0.26], time: 30, gain: [1, 1] },
+      home: { lines: ['Lépj be az', '<em>arénába.</em>'], sub: '1v1 aréna szerver · ELO-toplista · Discord-közösség', size: 150, tone: FIRE, bg: [0.3, 0.3], time: 64, gain: [1.15, 1] },
       biztonsag: { icon: SHIELD, lines: ['Védett', '<em>közösség.</em>'], sub: 'Többrétegű védelem, emberi felügyelet', size: 150, tone: ICE, bg: [0.12, 0.42], time: 44, gain: [0.5, 1.45] },
       parancsok: { lines: ['<em>/</em>parancsok'], sub: 'A CS2 HUN bot minden parancsa, magyarul', size: 184, tone: FIRE, bg: [0.42, 0.16], time: 57, gain: [1.4, 0.6] },
       csapattars: { lines: ['Csapattárs', '<em>percek alatt.</em>'], sub: 'Premier, Versengő, Szárnysegéd, Faceit', size: 150, tone: FIRE, bg: [0.32, 0.26], time: 71, gain: [1.2, 0.9] },
@@ -220,11 +220,11 @@
       headline.style.fontSize = size + 'px';
     }
 
-    // A füst: a weboldal shaderét olvassuk be (public/hero-smoke.js), és egyetlen képkockát rajzolunk vele.
+    // A füst: a korábbi hero shaderét olvassuk be (scripts/og-smoke.js), és egyetlen képkockát rajzolunk vele.
     async function renderSmoke() {
-      const source = await (await fetch('/hero-smoke.js')).text();
+      const source = await (await fetch('/og-smoke.js')).text();
       const match = source.match(/const FRAGMENT = `([\s\S]*?)`;/);
-      if (!match) throw new Error('Nem található a füst shadere a hero-smoke.js-ben');
+      if (!match) throw new Error('Nem található a füst shadere az og-smoke.js-ben');
       const canvas = document.getElementById('smoke');
       const dpr = window.devicePixelRatio || 1;
       const frame = canvas.getBoundingClientRect();

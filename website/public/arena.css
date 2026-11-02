@@ -1,228 +1,1991 @@
-/* Az 1v1 aréna oldal (/1v1): az élő állapotdoboz. Az állapotot az arena.js írja a doboz data-state attribútumába
-   (soon | online | offline | unknown); animáció nincs, csak színek. */
+/* Az 1v1 aréna részei: a főoldal (/) és a szerver oldala (/1v1). A közös alapok (színek, gombok, panelek) a styles.css-ben.
+   Animáció itt is csak transform és opacity: a hero egyszeri beúszása, az online jelzés pulzálása és a játékoshelyek
+   feltöltődése. A háttér mindenhol statikus kép és színátmenet. */
 
-.arena {
-  margin-top: clamp(32px, 4.5vw, 52px);
-  padding: clamp(22px, 3vw, 34px);
+:root {
+  /* A rangcsoportok színei (saját jelölés, nem a játék rangképei). */
+  --t-silver: #aab5c5;
+  --t-gold: #e8bd54;
+  --t-mg: #6fa8ff;
+  --t-eagle: #b892ff;
+  --t-smfc: #ff8a5c;
+  --t-ge: #ffd36a;
+  /* A toplista dobogója. */
+  --gold: #ffc34d;
+  --silver: #d3dae6;
+  --bronze: #d9905e;
 }
 
-.arena [hidden] {
-  display: none !important;
+.label {
+  display: block;
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
 }
 
-.arena__head {
+/* A magyar trikolor apró jelzése (piros–fehér–zöld csíkok). */
+.tricolor {
+  display: inline-grid;
+  grid-template-rows: repeat(3, 1fr);
+  width: 18px;
+  height: 12px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.tricolor i:nth-child(1) { background: var(--hu-red); }
+.tricolor i:nth-child(2) { background: var(--hu-white); }
+.tricolor i:nth-child(3) { background: var(--hu-green); }
+
+.section--tight {
+  padding-top: clamp(56px, 7vw, 96px);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Hero
+   --------------------------------------------------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--nav-h) + clamp(40px, 8vh, 104px));
+  overflow: hidden;
+}
+
+/* Statikus háttér: tűzfény bal lent (T), jégfény jobb fent (CT), halvány füst és célzórács. */
+.hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(55% 60% at 8% 92%, rgba(255, 106, 43, 0.2), transparent 70%),
+    radial-gradient(45% 60% at 96% 4%, rgba(47, 124, 246, 0.2), transparent 70%),
+    var(--bg);
+}
+
+.hero__bg i {
+  position: absolute;
+  inset: 0;
+}
+
+.hero__smoke {
+  background: var(--smoke) center 35% / cover no-repeat;
+  opacity: 0.3;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 92%);
+  mask-image: linear-gradient(180deg, #000 30%, transparent 92%);
+}
+
+.hero__grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 62% 38%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 65% at 62% 38%, #000 10%, transparent 75%);
+}
+
+.hero__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+}
+
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.hero__title {
+  margin: 22px 0 0;
+  font: 900 clamp(64px, 9.4vw, 138px)/0.86 var(--display);
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+
+.hero__title span {
+  display: block;
+  color: var(--amber);
+}
+
+.hero__lead {
+  max-width: 46ch;
+  margin-top: 26px;
+  color: var(--text-2);
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.6;
+}
+
+.hero__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
+  gap: 12px;
+  margin-top: 34px;
 }
 
-.doc .arena__title {
-  margin: 0;
-  font: 900 clamp(24px, 2.6vw, 32px)/1 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.arena__badge {
+/* A konzolparancs másolása: úgy néz ki, mint egy konzolsor. */
+.console {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  font: 600 15px/1 var(--display);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ember);
+  height: 56px;
+  max-width: 100%;
+  padding: 0 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-sm);
+  background: rgba(9, 10, 13, 0.6);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 0.2s;
 }
 
-.arena__badge::before {
+.console[hidden] {
+  display: none;
+}
+
+.console:hover {
+  border-color: rgba(255, 106, 43, 0.6);
+}
+
+.console .icon {
+  color: var(--amber);
+}
+
+.console code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/1 var(--mono);
+  color: var(--text);
+}
+
+.console__hint {
+  padding-left: 10px;
+  border-left: 1px solid var(--line-2);
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.console.is-copied .console__hint {
+  color: var(--green);
+}
+
+.hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero__facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.hero__facts .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--green);
+}
+
+/* Az élő számok sora a hero alján. */
+.hero__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: clamp(48px, 8vh, 88px) 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.hstat {
+  padding: 22px 0 30px;
+}
+
+.hstat + .hstat {
+  padding-left: clamp(16px, 2.4vw, 32px);
+  border-left: 1px solid var(--line);
+}
+
+.hstat dt {
+  font: 600 12px/1.2 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.hstat dd {
+  margin: 10px 0 0;
+  font: 900 clamp(30px, 3.2vw, 44px)/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.hstat:nth-child(1) dd { color: var(--green); }
+.hstat:nth-child(3) dd { color: var(--amber); }
+.hstat:nth-child(4) dd { color: var(--blue); }
+
+/* Egyszeri beúszás betöltéskor (csak transform és opacity). */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hero__copy > *,
+.hero .server {
+  animation: rise 0.7s var(--ease) both;
+}
+
+.hero__copy > :nth-child(2) { animation-delay: 0.06s; }
+.hero__copy > :nth-child(3) { animation-delay: 0.12s; }
+.hero__copy > :nth-child(4) { animation-delay: 0.18s; }
+.hero__copy > :nth-child(5) { animation-delay: 0.24s; }
+.hero .server { animation-delay: 0.16s; }
+
+html[data-calm="on"] .hero__copy > *,
+html[data-calm="on"] .hero .server {
+  animation-name: fade;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   A szerver élő kártyája (főoldal) és állapotdoboza (/1v1)
+   --------------------------------------------------------------------------------------------------- */
+
+.server {
+  display: grid;
+  gap: 20px;
+  padding: 22px 24px;
+}
+
+.server__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.server__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.status {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  flex: none;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mute);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.status::before {
   content: "";
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentColor;
 }
 
-.arena[data-state="online"] .arena__badge {
+[data-state="online"] .status {
   color: var(--green);
-  border-color: rgba(61, 220, 132, 0.4);
+  background: rgba(61, 220, 132, 0.1);
 }
 
-.arena[data-state="offline"] .arena__badge {
+/* Az online jelzés pulzálása: egy külön réteg, csak transform és opacity. */
+[data-state="online"] .status::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 2.4s ease-out infinite;
+}
+
+[data-state="offline"] .status {
   color: var(--red);
-  border-color: rgba(255, 84, 104, 0.4);
+  background: rgba(255, 84, 104, 0.1);
 }
 
-.arena[data-state="unknown"] .arena__badge {
-  color: var(--mute);
+[data-state="soon"] .status {
+  color: var(--ember);
+  background: rgba(255, 176, 46, 0.1);
 }
 
-.arena__facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+.server__map strong {
+  display: block;
+  margin-top: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 900 clamp(30px, 3vw, 42px)/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.server__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
-  margin: 22px 0 0;
 }
 
-.arena__fact {
+.server__row b {
+  font: 900 26px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Játékoshelyek: minden hely egy kis oszlop; a foglaltak kitöltése transformmal nő fel. */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(var(--slots, 20), minmax(0, 1fr));
+  gap: 3px;
+  height: 22px;
+  margin-top: 12px;
+}
+
+.slot {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #ffa36f, var(--amber));
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.45s var(--ease);
+  transition-delay: var(--n, 0s);
+}
+
+.slot.is-on::after {
+  transform: none;
+}
+
+/* A toplista első három helye a kártyán. */
+.mini-top {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mini-top li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mini-top .mini-top__empty {
+  display: block;
+  padding: 10px 12px;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.mini-top__rank {
+  font: 900 20px/1 var(--display);
+  color: var(--dim);
+}
+
+.mini-top li:nth-child(1) .mini-top__rank { color: var(--gold); }
+.mini-top li:nth-child(2) .mini-top__rank { color: var(--silver); }
+.mini-top li:nth-child(3) .mini-top__rank { color: var(--bronze); }
+
+.mini-top__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.mini-top__elo {
+  font: 900 20px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.server__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.server__foot .textlink {
+  font-size: 15px;
+}
+
+/* Rangjelzés (a toplistán): színes rombusz és a rang rövid neve. A színt a tier--… osztály adja. */
+.tier {
+  --tc: var(--t-silver);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--tc);
+}
+
+.tier::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: none;
+  background: var(--tc);
+  transform: rotate(45deg);
+}
+
+.tier--silver { --tc: var(--t-silver); }
+.tier--gold { --tc: var(--t-gold); }
+.tier--mg { --tc: var(--t-mg); }
+.tier--eagle { --tc: var(--t-eagle); }
+.tier--smfc { --tc: var(--t-smfc); }
+.tier--ge { --tc: var(--t-ge); }
+
+/* ---------------------------------------------------------------------------------------------------
+   Az /1v1 oldal: fejléc és a széles állapotdoboz
+   --------------------------------------------------------------------------------------------------- */
+
+.arena-page {
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--nav-h) + clamp(32px, 5vw, 72px));
+}
+
+.arena-page__head {
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.server--wide {
+  gap: 22px;
+  padding: clamp(20px, 2.6vw, 30px);
+}
+
+.server__title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
-  padding: 14px 16px;
+  margin: 0;
+  font: inherit;
+}
+
+.server__updated {
+  flex: none;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.server__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.server__cols > div {
+  min-width: 0;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.02);
 }
 
-.arena__fact--wide {
-  grid-column: span 2;
+.server__addr code {
+  display: block;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font: 600 clamp(16px, 1.5vw, 19px)/1.35 var(--mono);
+  color: var(--amber-2);
 }
 
-.arena__fact dt {
+.server__note {
+  color: var(--mute);
+}
+
+.server__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.server__actions .btn[hidden] {
+  display: none;
+}
+
+.btn.is-copied {
+  color: var(--green);
+  border-color: rgba(61, 220, 132, 0.45);
+}
+
+/* A 18 rang ELO-határa: asztali gépen két oszlopban. */
+.ranks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(9, auto);
+  grid-auto-flow: column;
+  column-gap: clamp(24px, 4vw, 56px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ranks .tier {
+  font-size: 16px;
+}
+
+.ranks em {
+  font: 600 15px/1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.ranks__start em {
+  color: var(--amber);
+}
+
+/* Csatlakozás és szabályok */
+.arena-rules {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+
+.arena-rules__body {
+  display: grid;
+  gap: 28px;
+}
+
+.arena-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.arena-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text-2);
+}
+
+.arena-steps li::before {
+  content: counter(step, decimal-leading-zero);
+  font: 900 28px/1 var(--display);
+  color: var(--amber);
+}
+
+.arena-steps strong,
+.arena-list strong {
+  color: var(--text);
+}
+
+.arena-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena-list li {
+  position: relative;
+  padding-left: 26px;
+  color: var(--text-2);
+}
+
+.arena-list li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  background: var(--amber);
+  transform: rotate(45deg);
+}
+
+.arena-page .doc__cta {
+  margin: 0 0 clamp(64px, 9vw, 120px);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Hogyan működik: lépések, aréna-létra, körök
+   --------------------------------------------------------------------------------------------------- */
+
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+}
+
+.how__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 18px;
+  padding: 26px 0;
+  border-top: 1px solid var(--line);
+}
+
+.step:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.step__n {
+  font: 900 44px/0.9 var(--display);
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--amber);
+}
+
+.step h3 {
+  margin: 0;
+  font: 900 28px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.step p {
+  margin-top: 10px;
+  color: var(--mute);
+}
+
+.ladder {
+  margin: 0;
+  padding: 22px;
+}
+
+.ladder__cap {
+  margin-bottom: 16px;
   font: 600 13px/1 var(--display);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--dim);
 }
 
-.arena__fact dd {
-  margin: 8px 0 0;
-  overflow-wrap: anywhere;
-  font: 900 clamp(22px, 2.4vw, 28px)/1.1 var(--display);
-  letter-spacing: 0.02em;
-  color: var(--text);
+.ladder__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.arena__fact code {
-  font: 600 clamp(17px, 1.8vw, 20px)/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: var(--amber-2);
-}
-
-.doc .arena__note {
-  margin: 18px 0 0;
-  color: var(--mute);
-}
-
-.arena__actions {
-  display: flex;
-  flex-wrap: wrap;
+.ladder__row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
   gap: 12px;
-  margin-top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
 }
 
-.doc .arena__updated {
-  margin: 14px 0 0;
-  font-size: 14px;
+.ladder__n {
+  font: 900 26px/1 var(--display);
   color: var(--dim);
 }
 
-.doc .arena__updated:empty {
+.ladder__row--top .ladder__n {
+  color: var(--gold);
+}
+
+.ladder__row--you {
+  border-color: rgba(255, 106, 43, 0.55);
+  background: linear-gradient(90deg, rgba(255, 106, 43, 0.14), rgba(255, 106, 43, 0.03));
+}
+
+.ladder__row--you .ladder__n {
+  color: var(--amber);
+}
+
+.ladder__row--dim {
+  opacity: 0.45;
+}
+
+.duel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.duel em {
+  font: 600 12px/1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.pl {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.pl--t {
+  background: rgba(255, 106, 43, 0.2);
+  border: 1px solid rgba(255, 106, 43, 0.7);
+}
+
+.pl--ct {
+  background: rgba(91, 157, 255, 0.2);
+  border: 1px solid rgba(91, 157, 255, 0.7);
+}
+
+.pl--you {
+  display: inline-grid;
+  place-items: center;
+  width: auto;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--amber);
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--on-amber);
+}
+
+.ladder__tag,
+.ladder__move {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 13px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.ladder__tag .icon,
+.ladder__move .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.ladder__row--top .ladder__tag {
+  color: var(--gold);
+}
+
+.ladder__tag--you {
+  color: var(--amber);
+}
+
+.ladder__move--up {
+  color: var(--green);
+}
+
+.ladder__move--down {
+  color: var(--red);
+}
+
+.rounds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: clamp(44px, 6vw, 72px);
+}
+
+.round {
+  padding: 18px 20px 22px;
+  overflow: hidden;
+}
+
+.round__art {
+  display: grid;
+  place-items: center;
+  height: 118px;
+  margin: 0 -4px 16px;
+  border-radius: var(--radius-sm);
+  background:
+    radial-gradient(60% 70% at 50% 60%, rgba(255, 106, 43, 0.12), transparent 75%),
+    rgba(255, 255, 255, 0.02);
+}
+
+.round__art img {
+  width: auto;
+  max-width: 88%;
+  max-height: 96px;
+  object-fit: contain;
+  transition: transform 0.35s var(--ease);
+}
+
+.round:hover .round__art img {
+  transform: scale(1.05) rotate(-2deg);
+}
+
+.round h3 {
+  margin: 0;
+  font: 900 26px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.round p {
+  margin-top: 8px;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.rounds__note {
+  margin-top: 18px;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   ELO-toplista
+   --------------------------------------------------------------------------------------------------- */
+
+.elo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.lb {
+  padding: 6px 0;
+  overflow: hidden;
+}
+
+.lb__head,
+.lb-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 190px 84px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.lb__head {
+  height: 44px;
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.lb__head span:last-child {
+  text-align: right;
+}
+
+.lb__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-row {
+  min-height: 60px;
+  border-top: 1px solid var(--line);
+}
+
+.lb-row__rank {
+  font: 900 26px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
+.lb-row--1 {
+  background: linear-gradient(90deg, rgba(255, 195, 77, 0.1), transparent 55%);
+}
+
+.lb-row--1 .lb-row__rank { color: var(--gold); }
+.lb-row--2 .lb-row__rank { color: var(--silver); }
+.lb-row--3 .lb-row__rank { color: var(--bronze); }
+
+.lb-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.lb-row__elo {
+  text-align: right;
+  font: 900 26px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb__empty {
+  padding: 26px 24px;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+}
+
+.elo-card {
+  padding: 24px;
+}
+
+.elo-card h3 {
+  margin: 0 0 16px;
+  font: 900 26px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Egy sor a játékszerver chatjéből (ahogy a plugin kiírja). */
+.chatline {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #07080a;
+  font: 500 13.5px/1.5 var(--mono);
+  color: var(--text-2);
+}
+
+.chatline b {
+  color: var(--text);
+}
+
+.chatline__tag,
+.chatline__plus {
+  color: #9be15d;
+}
+
+.chatline__cap {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.facts {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+}
+
+.facts b {
+  font: 900 26px/1 var(--display);
+  color: var(--amber);
+}
+
+.facts span {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.elo-card__note {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Rangok
+   --------------------------------------------------------------------------------------------------- */
+
+.tiers {
+  padding: clamp(22px, 3vw, 36px);
+}
+
+.tiers__track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 4px;
+  height: 14px;
+  margin: 44px 0 52px;
+}
+
+.seg {
+  --tc: var(--t-silver);
+  border-radius: 3px;
+  background: var(--tc);
+}
+
+.seg--silver { --tc: var(--t-silver); opacity: 0.85; }
+.seg--gold { --tc: var(--t-gold); }
+.seg--mg { --tc: var(--t-mg); }
+.seg--eagle { --tc: var(--t-eagle); }
+.seg--smfc { --tc: var(--t-smfc); }
+.seg--ge { --tc: var(--t-ge); }
+
+/* Jelölők a sáv fölött (kezdés) és alatt (a toplista első helyezettje); a helyük a rang sorszáma szerint. */
+.tiers__pin {
+  --at: 7.5;
+  position: absolute;
+  left: calc(100% * var(--at) / 18);
+  bottom: calc(100% + 10px);
+  padding: 6px 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--surface);
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-2);
+  transform: translateX(-50%);
+}
+
+.tiers__pin[hidden] {
   display: none;
 }
 
-/* A toplista (/1v1#toplista) */
-.arena-top[hidden] {
+.tiers__pin--leader {
+  bottom: auto;
+  top: calc(100% + 10px);
+  border-color: rgba(255, 195, 77, 0.45);
+  background: #221b0d;
+  color: var(--gold);
+}
+
+.tiers__groups {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg {
+  --tc: var(--t-silver);
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 3px solid var(--tc);
+}
+
+.tg--gold { --tc: var(--t-gold); }
+.tg--mg { --tc: var(--t-mg); }
+.tg--eagle { --tc: var(--t-eagle); }
+.tg--smfc { --tc: var(--t-smfc); }
+.tg--ge { --tc: var(--t-ge); }
+
+.tg b {
+  font: 900 21px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--tc);
+}
+
+.tg span {
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.tg em {
+  font: 600 13px/1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.tiers__more {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Skinek
+   --------------------------------------------------------------------------------------------------- */
+
+.skins-promo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+}
+
+.skins-promo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: 32px;
+}
+
+.skins-promo__cmds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.skins-promo__note {
+  margin-top: 20px;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.skins-promo__art {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.skin {
+  --rarity: #eb4b4b;
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+  min-height: 190px;
+  padding: 18px;
+  overflow: hidden;
+  border-bottom: 2px solid var(--rarity);
+}
+
+.skin--gold { --rarity: #e4ae39; }
+.skin--red { --rarity: #eb4b4b; }
+
+.skin img {
+  width: 100%;
+  height: 120px;
+  object-fit: contain;
+  transition: transform 0.35s var(--ease);
+}
+
+.skin:hover img {
+  transform: scale(1.05);
+}
+
+.skin span {
+  font: 600 13px/1.2 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   A szerver parancsai
+   --------------------------------------------------------------------------------------------------- */
+
+.cmds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmds li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.cmds li > code {
+  font: 700 17px/1 var(--mono);
+  color: var(--amber);
+}
+
+.cmds span {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cmds span code {
+  font: 600 13px/1 var(--mono);
+  color: var(--text-2);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Közösség (Discord)
+   --------------------------------------------------------------------------------------------------- */
+
+.community {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+
+.community__claim {
+  margin-top: 24px;
+  font-size: clamp(19px, 1.6vw, 22px);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.community__text {
+  margin-top: 14px;
+  color: var(--text-2);
+}
+
+.community__text b {
+  color: var(--amber);
+}
+
+.community__motto {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 30px;
+  font: 600 17px/1.3 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  transition: border-color 0.2s, transform 0.25s var(--ease);
+}
+
+.feature:hover {
+  border-color: rgba(255, 106, 43, 0.45);
+  transform: translateY(-2px);
+}
+
+.feature__icon {
+  width: 26px;
+  height: 26px;
+  color: var(--amber);
+}
+
+.feature h3 {
+  margin: 4px 0 0;
+  font: 900 22px/1.05 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.feature p {
+  flex: 1;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.feature__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.feature__more .icon {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.25s var(--ease);
+}
+
+.feature:hover .feature__more .icon {
+  transform: translateX(4px);
+}
+
+/* Aktivitási toplista (Discord) */
+.activity {
+  margin-top: clamp(56px, 8vw, 104px);
+}
+
+.activity__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 18px;
+}
+
+.activity__title {
+  margin: 0;
+  font: 900 clamp(28px, 3vw, 40px)/1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.activity__head p {
+  margin-top: 10px;
+  color: var(--mute);
+}
+
+.board-bar {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.board-bar__period {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+}
+
+.tabs[hidden] {
   display: none;
 }
 
-.doc .arena-top table {
+.tab {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.tab[hidden] {
+  display: none;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.board {
+  padding: 6px 0;
+  overflow: hidden;
+}
+
+.board__head,
+.board-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 120px 130px 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.board__head {
+  height: 44px;
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.board__head span:last-child {
+  text-align: right;
+}
+
+.board__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-row {
+  min-height: 62px;
+  border-top: 1px solid var(--line);
+}
+
+.board-row__rank {
+  font: 900 24px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
+.board-row--1 .board-row__rank { color: var(--gold); }
+.board-row--2 .board-row__rank { color: var(--silver); }
+.board-row--3 .board-row__rank { color: var(--bronze); }
+
+.board-row__player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
 
-.doc .arena-top td {
-  padding: 12px 16px;
-  vertical-align: middle;
+.avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface);
 }
 
-.doc .arena-top td:nth-child(1) {
-  width: 3.5em;
-  font: 900 20px/1 var(--display);
+.monogram {
+  display: grid;
+  place-items: center;
+  font: 900 17px/1 var(--display);
+  color: var(--text-2);
+}
+
+.board-row__who {
+  display: grid;
+  min-width: 0;
+}
+
+.board-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.board-row__meta {
+  display: none;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.board-row .metric {
+  color: var(--mute);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-row__value {
+  text-align: right;
+  font: 900 22px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-row__value small {
+  margin-left: 4px;
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.14em;
   color: var(--dim);
 }
 
-.doc .arena-top tr:nth-child(-n+3) td:nth-child(1) {
-  color: var(--ember);
-}
-
-.doc .arena-top td:nth-child(2) {
-  font: 600 16px/1.4 var(--body);
-  letter-spacing: 0;
-  color: var(--text);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.doc .arena-top td:nth-child(3) {
-  font: 900 22px/1 var(--display);
-  color: var(--amber-2);
-}
-
-.doc .arena-top td:nth-child(4) {
-  white-space: nowrap;
+.board__empty {
+  padding: 26px 24px;
+  border-top: 1px solid var(--line);
   color: var(--mute);
 }
 
-/* Telefonon a többi táblázat sorai kártyává alakulnak (sections.css); a toplista egy sorban marad. */
-@media (max-width: 760px) {
-  .doc .arena-top tbody tr {
-    grid-template-columns: 2.2em minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 4px 12px;
-    padding: 12px 14px;
+.board__note {
+  margin-top: 14px;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Szabályzat és GYIK (lenyíló elemek)
+   --------------------------------------------------------------------------------------------------- */
+
+.qa {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(40px, 5vw, 72px);
+  align-items: start;
+}
+
+/* Asztali gépen a rövidebb szabályzat oszlopa görgetéskor a helyén marad (sticky: nincs JS, nincs animáció). */
+@media (min-width: 1021px) {
+  .qa__col:first-child {
+    position: sticky;
+    top: calc(var(--nav-h) + 24px);
+  }
+}
+
+.qa .section__title {
+  font-size: clamp(38px, 4.4vw, 60px);
+}
+
+.acc {
+  display: grid;
+  gap: 8px;
+}
+
+.acc__item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  transition: border-color 0.2s;
+}
+
+.acc__item[open] {
+  border-color: var(--line-2);
+}
+
+.acc__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.acc__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.acc__item summary .icon {
+  color: var(--mute);
+  transition: transform 0.25s var(--ease);
+}
+
+.acc__item[open] summary .icon {
+  transform: rotate(180deg);
+}
+
+.acc__item p,
+.acc__item ol {
+  margin: 0;
+  padding: 0 18px 18px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.acc__item ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 40px;
+}
+
+.acc__terms {
+  margin-top: 10px;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Záró felhívás
+   --------------------------------------------------------------------------------------------------- */
+
+.final {
+  padding: 0 0 clamp(64px, 9vw, 120px);
+}
+
+.final__box {
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(44px, 7vw, 88px) clamp(20px, 4vw, 48px);
+  text-align: center;
+}
+
+.final__glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(45% 90% at 10% 110%, rgba(255, 106, 43, 0.28), transparent 70%),
+    radial-gradient(45% 90% at 90% -10%, rgba(47, 124, 246, 0.25), transparent 70%);
+}
+
+.final__glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--smoke) center / cover no-repeat;
+  opacity: 0.16;
+}
+
+.final__title {
+  margin: 0;
+  font: 900 clamp(46px, 6.6vw, 100px)/0.92 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.final__sub {
+  max-width: 46ch;
+  margin: 18px auto 0;
+  color: var(--text-2);
+  font-size: clamp(16px, 1.35vw, 19px);
+}
+
+.final__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 34px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Reszponzív
+   --------------------------------------------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .cmds {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   }
 
-  .doc .arena-top tbody td:last-child {
-    grid-column: auto;
+  .lb__head,
+  .lb-row {
+    grid-template-columns: 48px minmax(0, 1fr) 150px 76px;
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 1020px) {
+  .hero__inner,
+  .how,
+  .elo,
+  .skins-promo,
+  .community,
+  .qa {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .doc .arena-top td:nth-child(1) {
-    width: auto;
-    font-size: 18px;
+  .hero .server {
+    max-width: 620px;
   }
 
-  .doc .arena-top td:nth-child(2) {
-    font-size: 15px;
+  .rounds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .doc .arena-top td:nth-child(3) {
-    font-size: 19px;
+  .tiers__groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 26px;
   }
 
-  .doc .arena-top td:nth-child(4) {
+  .elo-card {
+    max-width: 620px;
+  }
+
+  .arena-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .server__cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .server__addr {
+    grid-column: 1 / -1;
+  }
+
+  .ranks {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+}
+
+@media (max-width: 720px) {
+  .hero {
+    padding-top: calc(var(--nav-h) + 36px);
+  }
+
+  .hero__title {
+    font-size: clamp(56px, 17vw, 96px);
+    line-height: 0.9;
+    letter-spacing: 0.015em;
+  }
+
+  .hero__actions .btn,
+  .hero__actions .console {
+    width: 100%;
+  }
+
+  .hero__actions .console {
+    justify-content: flex-start;
+  }
+
+  .console__hint {
+    margin-left: auto;
+  }
+
+  .hero__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hstat:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .hstat:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .server {
+    padding: 18px;
+  }
+
+  .server__head {
+    flex-wrap: wrap;
+  }
+
+  .server__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .server__actions .btn {
+    width: 100%;
+  }
+
+  .ranks .tier {
     font-size: 14px;
   }
-}
 
-/* A szövegben: parancsok és billentyűk */
-.doc code,
-.doc kbd {
-  padding: 2px 7px;
-  border: 1px solid var(--line-2);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  font: 600 0.92em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: var(--text);
-}
+  .step {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 14px;
+  }
 
-.arena__fact code {
-  padding: 0;
-  border: 0;
-  background: none;
+  .step__n {
+    font-size: 36px;
+  }
+
+  .ladder {
+    padding: 16px;
+  }
+
+  .ladder__row {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    padding: 0 12px;
+  }
+
+  .lb__head {
+    display: none;
+  }
+
+  .lb-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: "rank name elo" "rank tier elo";
+    row-gap: 6px;
+    padding: 12px 16px;
+  }
+
+  .lb-row__rank { grid-area: rank; font-size: 22px; }
+  .lb-row__name { grid-area: name; }
+  .lb-row .tier { grid-area: tier; font-size: 13px; }
+  .lb-row__elo { grid-area: elo; font-size: 24px; }
+
+  .tiers__track {
+    gap: 2px;
+  }
+
+  .tiers__groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board__head {
+    display: none;
+  }
+
+  .board-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    padding: 10px 16px;
+  }
+
+  .board-row .metric {
+    display: none;
+  }
+
+  .board-row__meta {
+    display: block;
+  }
+
+  .board-bar {
+    justify-items: start;
+  }
+
+  .final__actions .btn {
+    width: 100%;
+  }
 }
 
 @media (max-width: 560px) {
-  .arena__fact--wide {
-    grid-column: auto;
+  /* Telefonon a kör kártyája vízszintes: balra a fegyver, jobbra a szöveg. */
+  .rounds {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
 
-  .arena__actions .btn {
-    width: 100%;
-    height: auto;
-    min-height: 56px;
-    padding: 12px 18px;
-    white-space: normal;
-    text-align: center;
+  .round {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 14px;
+    padding: 14px;
+  }
+
+  .round__art {
+    grid-row: 1 / 3;
+    height: 84px;
+    margin: 0;
+  }
+
+  .round__art img {
+    max-height: 64px;
+  }
+
+  .round h3 {
+    font-size: 22px;
+  }
+
+  .round p {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .cmds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cmds li {
+    padding: 13px 14px;
+  }
+
+  .cmds li > code {
+    font-size: 15px;
+  }
+
+  .cmds span {
+    font-size: 13px;
+  }
+
+  .final__actions .btn--xl {
+    height: 58px;
     font-size: 19px;
+  }
+}
+
+@media (max-width: 480px) {
+
+  .skins-promo__art {
+    gap: 8px;
+  }
+
+  .skin {
+    min-height: 150px;
+    padding: 12px;
+  }
+
+  .skin img {
+    height: 90px;
+  }
+
+  .mini-top li {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+
+  .mini-top .tier {
+    display: none;
   }
 }
