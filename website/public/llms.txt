@@ -1,9 +1,9 @@
 # Counter-Strike 2 Hungary
 
-> A Counter-Strike 2 Hungary Magyarország legnagyobb és legaktívabb CS2-közössége a Discordon (https://cs2hun.hu), több mint 6 000 taggal, 2023 óta. A nap bármelyik órájában, percek alatt találsz csapattársat Premierhez, Versengőhöz, Szárnysegédhez (2v2) és Faceithez, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes, csak egy Discord-fiók kell hozzá.
+> A Counter-Strike 2 Hungary Magyarország legnagyobb és legaktívabb CS2-közössége a Discordon (https://cs2hun.hu), több mint 6 000 taggal, 2023 óta, saját CS2 1v1 aréna szerverrel (https://cs2hun.hu/1v1): párbajok egy az egy ellen, ELO-toplista, a CS2 versenymódjának rangjai az ELO alapján, és saját skinek. A Discordon a nap bármelyik órájában, percek alatt találsz csapattársat Premierhez, Versengőhöz, Szárnysegédhez (2v2) és Faceithez, elolvashatod a CS2-frissítéseket magyarul, szinteket (SZINT-rangokat) gyűjthetsz, és nyereményjátékokban vehetsz részt. A csatlakozás ingyenes: a szerverhez csak a Counter-Strike 2, a Discordhoz egy Discord-fiók kell.
 
 Röviden:
-- Platform: Discord-szerver. Nyelv: magyar.
+- Platform: Discord-szerver és saját CS2 1v1 aréna szerver. Nyelv: magyar.
 - Csatlakozás: https://cs2hun.hu/discord (ingyenes).
 - TikTok: https://www.tiktok.com/@cs2hungary
 - Discord-szerverkereső: https://discord.com/servers/counter-strike-2-hungary-1111997202513006613
@@ -12,23 +12,23 @@ Röviden:
 
 ## Fő oldalak
 
-- [Főoldal](https://cs2hun.hu/): bemutatkozás, élő tagszám, a bot három legnagyobb friss újdonsága (Frissítések), a szerver funkciói, módválasztó, toplista, szabályzat és gyakori kérdések.
-- [CS2-csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs keresése a szerveren.
-- [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, a szerver szerkezetének védelme, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
-- [1v1 aréna](https://cs2hun.hu/1v1): a közösség saját CS2 1v1 aréna szervere (párbajok egy az egy ellen, több arénában egyszerre): élő állapot, ELO-toplista, csatlakozás és szabályok.
+- [Főoldal](https://cs2hun.hu/): az 1v1 aréna szerver élő állapota (online-e, pálya, létszám) és csatlakozás, hogyan működik az aréna (létra, puska/AWP/pisztoly/Scout körök), ELO-toplista, rangok, skinek, a szerver parancsai, majd a Discord-közösség (élő tagszám, funkciók, aktivitási toplista), szabályzat és gyakori kérdések.
+- [1v1 aréna](https://cs2hun.hu/1v1): a közösség saját CS2 1v1 aréna szervere (párbajok egy az egy ellen, több arénában egyszerre): élő állapot, csatlakozás (Steam-link és konzolparancs), ELO-toplista (https://cs2hun.hu/1v1#toplista), mind a 18 rang ELO-határa (https://cs2hun.hu/1v1#rangok), az ELO szabályai, a körök, a szerver parancsai és szabályai.
 - [Skinválasztó](https://cs2hun.hu/skins): kés, kesztyű, fegyverskinek, ügynök, zenekészlet és kitűző az 1v1 aréna szerverre, Steam-belépéssel; a mentett választás a szerveren a következő körtől él (játékban: !ws, !knife, !gloves).
+- [Frissítések](https://cs2hun.hu/frissitesek): a legújabb az 1v1 aréna szerver; alatta a bot összes friss újdonsága – SZINT-rangok és kreditjutalmak, új XP- és kreditrendszer, új bolt (rangkártya-témák, avatárdíszek, gyorsítók), megújult kártyák, rangkártya-szerkesztő, újratervezett ládanyitás és raktár, 10 fős PUG, a csapatkereső hangszoba-áthelyezése, /szerver-infó és /aktivitás egy képen, heti toplista, reakciók a CS2-frissítésekre, gyorsabb működés és erősebb védelem.
+- [CS2-csapattárs keresése magyarul – útmutató](https://cs2hun.hu/csapattars-keresese): melyik módhoz milyen csapattársat érdemes keresni, és lépésről lépésre, hogyan megy a csapattárs keresése a szerveren.
 - [A CS2 HUN bot parancsai](https://cs2hun.hu/parancsok): a bot összes Discord-parancsa magyarul – mit csinál, hogyan kell használni, példák, szabályok (kredit, játékok, rablás), árak (bolt, ládák).
-- [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni, mennyibe kerül, hogyan működik a szintrendszer és a védelem.
-- [Szabályzat](https://cs2hun.hu/#szabalyzat): a szerver általános és hangszobákra vonatkozó szabályai.
-- [A bot](https://cs2hun.hu/#bot): a szerver saját botjának (CS2 HUN) bemutatója; a parancsai a /parancsok oldalon.
-- [Frissítések](https://cs2hun.hu/frissitesek): a bot összes friss újdonsága egy oldalon – SZINT-rangok és kreditjutalmak, új XP- és kreditrendszer, új bolt (rangkártya-témák, avatárdíszek, gyorsítók), megújult kártyák, rangkártya-szerkesztő, újratervezett ládanyitás és raktár, 10 fős PUG, a csapatkereső hangszoba-áthelyezése, /szerver-infó és /aktivitás egy képen, heti toplista, reakciók a CS2-frissítésekre, gyorsabb működés és erősebb védelem. A főoldal Frissítések része (https://cs2hun.hu/#frissitesek) ebből hármat mutat: ládanyitás, 10 fős PUG, megújult kártyák.
-- [Toplista](https://cs2hun.hu/#toplista): a szerver legaktívabb tagjai összesítve és ezen a héten (élő adat); a heti lista közvetlenül: https://cs2hun.hu/#heti-toplista
+- [Biztonság](https://cs2hun.hu/biztonsag): hogyan védi a közösséget a szerver (adathalász- és csalásvédelem, feltört fiókok felismerése, új tagok védelme, raid-védelem, a szerver szerkezetének védelme, jóváhagyás a legsúlyosabb lépéseknél, részletes napló, biztonságos csapatkeresés, adatmentés), és milyen adatot meddig őriz meg.
+- [Közösség](https://cs2hun.hu/#kozosseg): a Discord-szerver bemutatása és funkciói (csapatkereső, 10 fős PUG, a CS2 HUN bot, védelem).
+- [Aktivitási toplista](https://cs2hun.hu/#toplista): a Discord legaktívabb tagjai összesítve és ezen a héten (élő adat); a heti lista közvetlenül: https://cs2hun.hu/#heti-toplista
+- [Szabályzat](https://cs2hun.hu/#szabalyzat): az 1v1 szerver, valamint a Discord általános és hangszobákra vonatkozó szabályai.
+- [Gyakori kérdések](https://cs2hun.hu/#gyik): mi a közösség, hogyan lehet csatlakozni az 1v1 szerverhez és a Discordhoz, hogyan működik az aréna, az ELO és a rangok, használhatók-e saját skinek, mennyibe kerül, és hogyan működik a csapatkeresés, a bot és a védelem.
 
 ## Mire jó a szerver?
 
 - Csapattárs keresése: a /csapattárs parancsban kötelezően módot választasz (Premier, Versengő, Szárnysegéd, Faceit), megadod, hány társat keresel, a rangodat, milyen rangú társat vársz és mikor játszanátok, valamint egy nem kötelező megjegyzést (például nyelv, mikrofon). A keresés az adott mód csatornájában jelenik meg „Csatlakozom” gombbal, a jelentkezőkről értesítést kapsz.
 - 10 fős meccs (PUG): a /pug paranccsal lobbyt nyitsz, a többiek a „Csatlakozom” gombbal állnak be. 10 főnél a bot két kiegyensúlyozott csapatot rak össze (a Faceit-ELO vagy a rang alapján), a két kapitány felváltva tilt a pályákból, és mindkét csapat saját, privát hangszobát kap.
-- 1v1 aréna: a közösség saját CS2 1v1 szervere (https://cs2hun.hu/1v1), párbajok egy az egy ellen, több arénában egyszerre; aki nyer, feljebb lép, aki veszít, lejjebb. Az állapotát (online-e, pálya, létszám) és a csatlakozás módját a /1v1 parancs és egy magától frissülő Discord-kártya mutatja. A párbajokért ELO-pont jár (mindenki 1000-ről indul); a toplista a /1v1 toplista paranccsal és a https://cs2hun.hu/1v1#toplista oldalon látható, a saját eredmények a /1v1 profil paranccsal.
+- 1v1 aréna: a közösség saját CS2 1v1 szervere (https://cs2hun.hu/1v1), párbajok egy az egy ellen, több arénában egyszerre; aki nyer, feljebb lép, aki veszít, lejjebb. Az állapotát (online-e, pálya, létszám) és a csatlakozás módját a /1v1 parancs és egy magától frissülő Discord-kártya mutatja. A párbajokért ELO-pont jár: mindenki 1000-ről indul, a győztes annyit kap, amennyit a vesztes veszít (erősebb ellenfélért többet), a fejlövéses győzelem +1 pont, és ugyanaz a pár 24 órán belül legfeljebb 10 párbajért kap pontot. Az ELO alapján a játékban a TAB-táblán a CS2 versenymódjának 18 rangja közül látszik egy (Silver I-től Global Elite-ig, 50 pontonként; 1000 = Gold Nova II, 1500-tól Global Elite). A toplista (legalább 10 párbaj kell hozzá) a /1v1 toplista paranccsal, a játékban a !top paranccsal és a https://cs2hun.hu/1v1#toplista oldalon látható, a saját eredmények a /1v1 profil paranccsal. A szerver parancsai: !guns (fegyver), !rounds (körök), !elo, !top, rtv és nominate (pályaszavazás), !challenge (párbajra hívás), !afk, !ws / !knife / !gloves (skinek), !dc, !web.
 - Játékmódok: Premier (rangsorolt 5v5 CS Ratinggel), Versengő (klasszikus 5v5 rangokkal), Szárnysegéd (2v2), Faceit (külön platform szintekkel és ELO-val).
 - CS2-hírek magyarul: új frissítés esetén pár percen belül magyarul is elolvasható.
 - Szintrendszer: az üzenetekért és a hangcsatornában töltött percekért XP jár; minden 5. szinten új SZINT-rang és kiemelt kreditjutalom.

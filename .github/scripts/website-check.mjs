@@ -3,6 +3,7 @@
 //   * nincs beágyazott stílus / script (a szigorú CSP miatt tiltott): style="...", <style>, <script> src nélkül (a JSON-LD kivétel)
 //   * minden helyi hivatkozás (href / src) létező fájlra, oldalra vagy függvényre mutat
 //   * a CSS/JS hivatkozások ?v= ujjlenyomata naprakész (ugyanaz, mint a website/scripts/stamp-assets.mjs --check)
+//   * az oldalak közös része (felső sáv, lábléc, ikonok) naprakész (ugyanaz, mint a website/scripts/build-layout.mjs --check)
 // Használat: node .github/scripts/website-check.mjs [website-mappa]   (alapból: website)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -87,6 +88,21 @@ try {
 }
 for (const name of staleStamps) problems.push(`public/${name}: elavult vagy hiányzó ?v= ujjlenyomat egy CSS/JS hivatkozásban`);
 
+// A közös felső sáv, lábléc és ikonkészlet (website/scripts/layout.mjs) minden kézzel szerkesztett oldalon ugyanaz legyen.
+const layoutScript = resolve(root, 'scripts', 'build-layout.mjs');
+let staleLayout = [];
+let layoutHint = '';
+if (existsSync(layoutScript)) {
+  const layout = await import(pathToFileURL(layoutScript).href);
+  layoutHint = layout.LAYOUT_FIX_HINT;
+  try {
+    staleLayout = layout.staleLayoutFiles();
+  } catch (error) {
+    problems.push(`közös részek: ${error.message}`);
+  }
+}
+for (const name of staleLayout) problems.push(`public/${name}: a felső sáv / lábléc / ikonkészlet elavult (scripts/layout.mjs)`);
+
 for (const required of ['index.html', 'biztonsag.html', '_headers']) {
   if (!existsSync(join(publicDir, required))) problems.push(`hiányzó kötelező fájl: public/${required}`);
 }
@@ -95,6 +111,7 @@ if (problems.length) {
   console.error(`A weboldal-ellenőrzés ${problems.length} hibát talált:`);
   for (const problem of problems) console.error(`  - ${problem}`);
   if (staleStamps.length) console.error(`Az ujjlenyomatok javítása: ${stamp.FIX_HINT}.`);
+  if (staleLayout.length) console.error(`A közös részek javítása: ${layoutHint}.`);
   process.exit(1);
 }
-console.log('A weboldal-ellenőrzés rendben: JSON-LD érvényes, nincs beágyazott stílus/script, a helyi hivatkozások léteznek, az ujjlenyomatok naprakészek.');
+console.log('A weboldal-ellenőrzés rendben: JSON-LD érvényes, nincs beágyazott stílus/script, a helyi hivatkozások léteznek, az ujjlenyomatok és a közös részek naprakészek.');
