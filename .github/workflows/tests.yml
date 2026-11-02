@@ -85,7 +85,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: game-server/plugin
+          sparse-checkout: |
+            game-server/plugin
+            scripts/geoip-test
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
@@ -104,3 +106,16 @@ jobs:
           if ls "${RUNNER_TEMP}/cs2hun-plugin" | grep -q '^CounterStrikeSharp'; then
             echo "::error::A CounterStrikeSharp.API.dll nem kerülhet a plugin mellé (a szerveré fut)."; exit 1
           fi
+          # A MaxMind-könyvtárral a szerver összeomlott (2026-11-01/02): az országadatbázist a saját MmdbReader olvassa.
+          if ls "${RUNNER_TEMP}/cs2hun-plugin" | grep -qi '^MaxMind'; then
+            echo "::error::A MaxMind-könyvtár nem kerülhet a plugin mellé (vele a szerver összeomlott; lásd MmdbReader.cs)."; exit 1
+          fi
+
+      # A saját országadatbázis-olvasó próbája a valódi GeoLite2-Country.mmdb-n: abból a rögzített Advertisement-kiadásból,
+      # amit a telepítő a szerverre tesz (game-server-cybrancee.sh, ADDONS). A MaxMind könyvtára csak itt, összevetésnek.
+      - name: Országadatbázis-olvasó (MmdbReader) próbája
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o "${RUNNER_TEMP}/Advertisement.zip" \
+            https://github.com/partiusfabaa/cs2-advertisement/releases/download/v1.0.8-recompile/Advertisement.zip
+          unzip -q -o "${RUNNER_TEMP}/Advertisement.zip" 'addons/counterstrikesharp/plugins/Advertisement/GeoLite2-Country.mmdb' -d "${RUNNER_TEMP}/adv"
+          dotnet run --project scripts/geoip-test -c Release -- "${RUNNER_TEMP}/adv/addons/counterstrikesharp/plugins/Advertisement/GeoLite2-Country.mmdb"

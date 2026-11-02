@@ -379,7 +379,10 @@ show_css_log() {
   name="${newest%%$'\t'*}"
   [[ -n "$name" && "$name" != "null" ]] || { echo "Nincs CounterStrikeSharp-napló."; return 0; }
   echo "A CounterStrikeSharp legutóbbi naplója (${name}), utolsó sorok:"
-  api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" | tail -n 25 | sed 's/^/  | /'
+  # MASK_IPS=1 (watch): a játékosok IP-címe nélkül (a SimpleAdmin a belépéskor kiírja).
+  api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" | tail -n 25 \
+    | if [[ "${MASK_IPS:-}" == "1" ]]; then sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g'; else cat; fi \
+    | sed 's/^/  | /'
 }
 
 verify_plugins() {
@@ -1298,7 +1301,7 @@ watch_console() {
   echo "=== A figyelt konzol utolsó sorai (titkok és IP-címek nélkül) ==="
   REDACT="$(console_secrets)" TAIL_LINES="${WATCH_TAIL_LINES:-200}" python3 -I "${SCRIPT_DIR}/panel_console.py" tail < "$capture" \
     | mask_secrets
-  show_css_log
+  MASK_IPS=1 show_css_log
 }
 
 console_report() {

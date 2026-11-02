@@ -3,7 +3,8 @@
   <!-- A CS2 HUN 1v1 Aréna saját CounterStrikeSharp-pluginja. A szerveren CounterStrikeSharp 1.0.378 fut (.NET 10),
        ezért pontosan erre a változatra fordul. A GitHub fordítja (tests.yml és a „Game server (Cybrancee)”
        install-addons lépése), a kimenet a CS2HUN.dll, a MySqlConnector (a weboldali skinek a WeaponPaints tábláiba;
-       ugyanaz a változat, mint a WeaponPaints-é) és a lang mappa. -->
+       ugyanaz a változat, mint a WeaponPaints-é) és a lang mappa. Az országadatbázist a saját
+       MmdbReader.cs olvassa (a MaxMind.Db könyvtárral a szerver összeomlott). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
