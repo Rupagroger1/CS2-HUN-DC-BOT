@@ -138,8 +138,10 @@ public sealed partial class CS2HUNPlugin
             return;
         }
 
-        var bonus = duel.Bonus > 0 ? Localizer["cs2hun.duel_bonus", duel.Bonus].Value : "";
-        winner?.PrintToChat(Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain - duel.Bonus, bonus, loserName));
+        // Külön szöveg a fejlövéses győzelemhez (egy beillesztett színes darab elé a színkódcsere szóközt tenne).
+        winner?.PrintToChat(duel.Bonus > 0
+            ? Msg("cs2hun.duel_win_bonus", duel.WinnerElo, duel.Gain - duel.Bonus, duel.Bonus, loserName)
+            : Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain, loserName));
         loser?.PrintToChat(Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
 
         // A táblán és a !elo-ban is azonnal az új érték (a következő frissítésig).

@@ -141,6 +141,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
     minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
     fordul-e. Amit tud:
+    - **Szabály a plugin kódjában: játékost/entitást csak a pálya betöltése után** (`MapReady`). 2026-11-01-én a rangkép
+      első változata a TAB-ot minden képkockán figyelte, már a szerver hideg indulásától; a CounterStrikeSharp 1.0.378-ban
+      a pálya előtti entitás-lekérdezés hibája „beragad” (a 1.0.379 javítja), és a szerver a plugin betöltésekor kétszer
+      leállt. A plugint visszaállítottuk (#141), a javított változat a TAB-ot 0,2 mp-es időzítővel, csak a pálya
+      betöltése után figyeli, minden hibát elkapva; az országadatbázis csak az első belépéskor nyílik meg, a sebzésjelentés
+      eseménykezelői is hibabiztosak.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint a `/1v1`-ben és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
       elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; a kezdő 1000 ELO a Gold Nova II):
