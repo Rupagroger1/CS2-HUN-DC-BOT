@@ -1,4 +1,4 @@
-// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|szabalyzat|bejelentes|ursus> [kimenet.png]`
+// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|szabalyzat|bejelentes|ursus|ursus-partner> [kimenet.png]`
 // Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren: a képösszeállítás nehéz (pixelenkénti kivágás, elmosások), a
@@ -65,6 +65,14 @@ const PRESETS = {
     titleGlow: 0.55,
     output: path.join('..', 'src', 'assets', 'event', 'community-event-banner.png'),
   },
+};
+// A partnerszervereknek (pl. HUNESZ) küldött változat: ugyanaz a kép, a cím alatt a CS2 HUN logójával (a szerver
+// ikonja, assets/branding/cs2hun-icon-512.png) és a meghívólinkkel, hogy náluk is látsszon, kié az event. A bot nem
+// használja, ezért az assets/ alá kerül (nem a src/ alá).
+PRESETS['ursus-partner'] = {
+  ...PRESETS.ursus,
+  brand: { icon: path.join('branding', 'cs2hun-icon-512.png'), name: 'CS2 HUN', link: 'DISCORD.GG/CS2HUN' },
+  output: path.join('event', 'community-event-partner.png'),
 };
 const PRESET = PRESETS[process.argv[2]];
 if (!PRESET) {
@@ -533,25 +541,97 @@ function drawCheck(ctx, x, baseline, height) {
 // Többsoros cím (alcím nélkül): a sorok egymás alatt, a legszélesebb sorhoz képest középre igazítva (a rövidebb sor
 // pontosan a hosszabb közepe alatt), függőlegesen középen. A betűméret akkora, hogy a legszélesebb sor is beleférjen a
 // megengedett szélességbe.
-function drawTitleLines(ctx, lines) {
+// A márkasáv (partner-változat): kerek szerverikon fehér gyűrűvel, mellette a szerver neve és a meghívólink, egy halvány,
+// narancs szegélyű kapszulában, a cím alatt középen.
+const BRAND = { icon: 92, gap: 22, name: 50, link: 30, padX: 22, padY: 12, spacing: 30 };
+
+function brandRowHeight() {
+  return BRAND.icon + BRAND.padY * 2;
+}
+
+function drawBrandRow(ctx, brand, icon, centerX, top) {
+  const nameWidth = measure(saira(BRAND.name), brand.name, '3px').width;
+  const linkWidth = measure(saira(BRAND.link), brand.link, '4px').width;
+  const rowWidth = BRAND.icon + BRAND.gap + Math.max(nameWidth, linkWidth);
+  const height = brandRowHeight();
+  const x0 = centerX - rowWidth / 2;
+  const pillX = x0 - BRAND.padX;
+  const pillW = rowWidth + BRAND.padX * 2 + 10;
+  const radius = height / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(pillX, top, pillW, height, radius);
+  ctx.fillStyle = 'rgba(8, 8, 12, 0.62)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+  ctx.shadowBlur = px(18);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 140, 50, 0.65)';
+  ctx.stroke();
+  ctx.restore();
+
+  const cx = x0 + BRAND.icon / 2;
+  const cy = top + height / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, BRAND.icon / 2, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(icon, cx - BRAND.icon / 2, cy - BRAND.icon / 2, BRAND.icon, BRAND.icon);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, BRAND.icon / 2, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(255, 140, 50, 0.8)';
+  ctx.shadowBlur = px(10);
+  ctx.stroke();
+  ctx.restore();
+
+  const textX = x0 + BRAND.icon + BRAND.gap;
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = saira(BRAND.name);
+  ctx.letterSpacing = '3px';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  ctx.shadowBlur = px(6);
+  ctx.fillText(brand.name, textX, cy + 2);
+  ctx.font = saira(BRAND.link);
+  ctx.letterSpacing = '4px';
+  ctx.fillStyle = '#ffb45a';
+  ctx.fillText(brand.link, textX, cy + 2 + BRAND.link + 4);
+  ctx.restore();
+}
+
+function drawTitleLines(ctx, lines, brandIcon = null) {
   let size = PRESET.titleSize ?? 190;
   const widest = (fontSize) => Math.max(...lines.map((entry) => measure(saira(fontSize), entry, '2px').width));
   while (widest(size) > LAYOUT.titleMaxWidth && size > 60) size -= 2;
   const cap = measure(saira(size), 'K', '2px').actualBoundingBoxAscent;
   const gap = cap * 0.24;
-  const total = lines.length * cap + (lines.length - 1) * gap;
-  const firstBaseline = H / 2 - total / 2 + cap;
+  const titleHeight = lines.length * cap + (lines.length - 1) * gap;
+  const brandHeight = brandIcon ? BRAND.spacing + brandRowHeight() : 0;
+  const firstBaseline = H / 2 - (titleHeight + brandHeight) / 2 + cap;
   const maxWidth = widest(size);
   lines.forEach((entry, index) => {
     const baseline = firstBaseline + index * (cap + gap);
     const width = measure(saira(size), entry, '2px').width;
     drawTitle(ctx, entry, LAYOUT.titleX + (maxWidth - width) / 2, baseline, size);
   });
+  if (brandIcon) {
+    const lastBaseline = firstBaseline + (lines.length - 1) * (cap + gap);
+    drawBrandRow(ctx, PRESET.brand, brandIcon, LAYOUT.titleX + maxWidth / 2, lastBaseline + BRAND.spacing);
+  }
 }
 
-function drawTextBlock(ctx) {
+function drawTextBlock(ctx, brandIcon = null) {
   if (PRESET.lines?.length) {
-    drawTitleLines(ctx, PRESET.lines);
+    drawTitleLines(ctx, PRESET.lines, brandIcon);
     return;
   }
   const words = PRESET.words ?? [];
@@ -595,7 +675,8 @@ async function renderBanner() {
   drawEmbers(ctx);
   fill(ctx, radial(ctx, W / 2, H / 2, 950, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.6)']]));
   drawGrain(ctx);
-  drawTextBlock(ctx);
+  const brandIcon = PRESET.brand ? await loadImage(fs.readFileSync(path.join(ASSET_DIR, PRESET.brand.icon))) : null;
+  drawTextBlock(ctx, brandIcon);
   return /\.jpe?g$/i.test(OUTPUT_PATH) ? canvas.encode('jpeg', 88) : canvas.encode('png');
 }
 
