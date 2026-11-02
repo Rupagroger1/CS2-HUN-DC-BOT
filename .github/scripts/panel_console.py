@@ -38,6 +38,8 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r")
 # Az indítási sorban a titkok (a Pterodactyl kiírja a teljes parancsot) és a napló-fogadó kulcsa.
 SECRET_ARGS = re.compile(r'((?:^|\s)\+?(?:rcon_password|sv_password|sv_setsteamaccount)\s+)("[^"]*"|\S+)')
 LOG_KEY = re.compile(r"(/cs2-log/)[^\s\"']+")
+# A játékosok IP-címe (a „tail” kimenetében): a munkafolyamat naplóját más is láthatja.
+IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 # Hiba-jellegű sor: hibát, sikertelenséget, kivételt jelző szó, plusz a pluginok [EROR]/[FATL] sorai. Az „error” előtt nem
 # állhat betű: a panel „Error” füle a „terrorist” szót is hibának számolja (pl. a server_cvar „cash_team_terrorist_…”
@@ -445,6 +447,12 @@ def main():
     secrets = [s for s in os.environ.get("REDACT", "").split("\n") if len(s) >= 4]
     if len(sys.argv) > 1 and sys.argv[1] == "errors":
         errors_report(clean(sys.stdin.read().split("\n"), secrets))
+        return 0
+    if len(sys.argv) > 1 and sys.argv[1] == "tail":
+        # A rögzített konzol utolsó sorai (pl. egy összeomlás előtt), titkok és IP-címek nélkül.
+        lines = clean(sys.stdin.read().split("\n"), secrets)
+        for line in lines[-int(os.environ.get("TAIL_LINES", "150")):]:
+            print(IPV4.sub("•.•.•.•", line))
         return 0
     panel = os.environ.get("PANEL_URL", "").rstrip("/")
     key = os.environ.get("PANEL_API_KEY", "")

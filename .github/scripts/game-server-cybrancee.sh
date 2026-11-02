@@ -1243,11 +1243,62 @@ stop_console_capture() {
   CAPTURE_PID=""
   secrets="$(console_secrets)"
   add_masks "$secrets"
-  echo "=== Az újraindítás konzolja: a panel „Error” fülére került sorok ==="
+  echo "=== ${CAPTURE_TITLE:-Az újraindítás konzolja}: a panel „Error” fülére került sorok ==="
   out="$(REDACT="$secrets" python3 -I "${SCRIPT_DIR}/panel_console.py" errors < "$CONSOLE_CAPTURE" | mask_secrets || true)"
   printf '%s\n' "$out"
   total="$(sed -nE 's/^A panel „Error” fülére került sorok: ([0-9]+).*/\1/p' <<<"$out" | head -n 1)"
   summary "- Konzol az újraindítás alatt: ${total:-?} sor a panel „Error” fülén"
+}
+
+# --- Konzol figyelése csatlakozás közben (watch) ---------------------------------------------------------------------
+# A „console” csak a panel utolsó ~150 sorát látja, egy összeomlás után (offline szerver) pedig semmit; a
+# CounterStrikeSharp naplója a CS2 összeomlásáról nem ír. A watch a „value” mezőben megadott percig (alapból 10,
+# legfeljebb 25) élőben rögzíti a konzolt – ezalatt kell csatlakozni és azt csinálni, amitől a gond jön. Ha a szerver
+# közben leáll, a rögzítés még CAPTURE_TAIL_SECONDS-ig fut (a panel üzenetei), utána kiírja a konzol utolsó sorait
+# (titkok és IP-címek nélkül) és a hibasorokat. Leállított szervert elindít (az indulás is rögzül); mást nem ír.
+watch_console() {
+  local minutes="${VALUE:-10}" seconds deadline now capture stopped=""
+  [[ "$minutes" =~ ^[0-9]+$ ]] || minutes=10
+  (( minutes < 1 )) && minutes=1
+  (( minutes > 25 )) && minutes=25
+  seconds="${WATCH_SECONDS:-$((minutes * 60))}"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: a konzol figyelése kimarad."
+    return 0
+  fi
+  CAPTURE_SECONDS=$((seconds + 120)) start_console_capture
+  [[ -n "$CAPTURE_PID" ]] || { echo "::error::A konzol rögzítése nem indult el (lásd fent)."; exit 1; }
+  capture="$CONSOLE_CAPTURE"
+  now="$(state)"
+  if [[ "$now" == "offline" ]]; then
+    echo "A szerver nem futott (offline): elindítom, az indulás is rögzül."
+    power start
+    wait_state running 300 || true
+  fi
+  echo "A konzol rögzítése fut, $(( seconds / 60 )) perc $(( seconds % 60 )) mp-ig: most csatlakozz a szerverre."
+  summary "- Konzol figyelése: $(( seconds / 60 )) perc $(( seconds % 60 )) mp"
+  deadline=$((SECONDS + seconds))
+  while (( SECONDS < deadline )); do
+    sleep "$POLL_SECONDS"
+    now="$(state)"
+    if [[ "$now" != "running" && "$now" != "unknown" ]]; then
+      stopped="$now"
+      break
+    fi
+    kill -0 "$CAPTURE_PID" 2>/dev/null || { echo "::warning::A konzol rögzítése idő előtt leállt."; break; }
+  done
+  if [[ -n "$stopped" ]]; then
+    echo "::warning::A szerver figyelés közben leállt (állapot: ${stopped}) – a konzol utolsó sorai lent."
+    summary "- ❌ A szerver figyelés közben leállt (állapot: ${stopped})"
+  else
+    echo "A szerver a figyelés végéig futott."
+    summary "- ✅ A szerver a figyelés végéig futott"
+  fi
+  CAPTURE_TITLE="A figyelt konzol" stop_console_capture
+  echo "=== A figyelt konzol utolsó sorai (titkok és IP-címek nélkül) ==="
+  REDACT="$(console_secrets)" TAIL_LINES="${WATCH_TAIL_LINES:-200}" python3 -I "${SCRIPT_DIR}/panel_console.py" tail < "$capture" \
+    | mask_secrets
+  show_css_log
 }
 
 console_report() {
@@ -1334,6 +1385,9 @@ case "$ACTION" in
     ;;
   console)
     console_report
+    ;;
+  watch)
+    watch_console
     ;;
   configure-arena)
     configure_arena
