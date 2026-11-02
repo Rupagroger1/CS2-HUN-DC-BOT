@@ -1102,7 +1102,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /\[Pterodactyl Daemon\]: Server marked as offline/.test(tail) && /joined team "TERRORIST"/.test(tail), out.slice(-1500));
     check('watch: a játékos IP-címe és a GSLT nem látszik', !out.includes('82.79.161.53') && /connected \(•\.•\.•\.•:27005\)/.test(tail)
       && !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT), tail.slice(0, 1500));
-    check('watch: a hibasorok a panel szabályával („TERRORIST” is)', /A figyelt konzol: a panel „Error” fülére került sorok: 1 \(1 féle\)/.test(out), out.slice(-1500));
+    check('watch: a hibasorok a panel szabályával („TERRORIST” is)', /=== A figyelt konzol: a panel „Error” fülére került sorok ===\nA panel „Error” fülére került sorok: 1 \(1 féle\)/.test(out), out.slice(-1500));
     check('watch: futó szervert nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST') || c.startsWith('PUT')), JSON.stringify(panel.calls));
     panel.server.close();
   }

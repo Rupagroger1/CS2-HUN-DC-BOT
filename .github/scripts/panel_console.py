@@ -38,8 +38,9 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r")
 # Az indítási sorban a titkok (a Pterodactyl kiírja a teljes parancsot) és a napló-fogadó kulcsa.
 SECRET_ARGS = re.compile(r'((?:^|\s)\+?(?:rcon_password|sv_password|sv_setsteamaccount)\s+)("[^"]*"|\S+)')
 LOG_KEY = re.compile(r"(/cs2-log/)[^\s\"']+")
-# A játékosok IP-címe (a „tail” kimenetében): a munkafolyamat naplóját más is láthatja.
+# A játékosok IP-címe (a „watch” kimenetében, MASK_IPS=1): a munkafolyamat naplóját más is láthatja.
 IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+MASK_IPS = os.environ.get("MASK_IPS") == "1"
 
 # Hiba-jellegű sor: hibát, sikertelenséget, kivételt jelző szó, plusz a pluginok [EROR]/[FATL] sorai. Az „error” előtt nem
 # állhat betű: a panel „Error” füle a „terrorist” szót is hibának számolja (pl. a server_cvar „cash_team_terrorist_…”
@@ -217,6 +218,8 @@ def clean(lines, secrets):
             line = line.replace(secret, "••••")
         line = SECRET_ARGS.sub(r"\1••••", line)
         line = LOG_KEY.sub(r"\1••••", line)
+        if MASK_IPS:
+            line = IPV4.sub("•.•.•.•", line)
         if line.strip():
             result.append(line)
     return result

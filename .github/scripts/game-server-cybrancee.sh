@@ -1294,7 +1294,7 @@ watch_console() {
     echo "A szerver a figyelés végéig futott."
     summary "- ✅ A szerver a figyelés végéig futott"
   fi
-  CAPTURE_TITLE="A figyelt konzol" stop_console_capture
+  CAPTURE_TITLE="A figyelt konzol" MASK_IPS=1 stop_console_capture
   echo "=== A figyelt konzol utolsó sorai (titkok és IP-címek nélkül) ==="
   REDACT="$(console_secrets)" TAIL_LINES="${WATCH_TAIL_LINES:-200}" python3 -I "${SCRIPT_DIR}/panel_console.py" tail < "$capture" \
     | mask_secrets
