@@ -85,6 +85,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     betöltődött: telepítéskor a CounterStrikeSharp az új fájlt azonnal betölti, az újraindítás után rendben van
     (2026-10-28-án a WeaponPaints így jelzett hibát a beállítása előtt; azóta az `install-addons` a skin-plugin
     beállítását a kicsomagolás előtt írja fel).
+- `watch`: a konzol élő rögzítése, amíg valaki csatlakozik (2026-11-02 óta).
+  - **Miért kell:** ha a CS2 összeomlik, arról a CounterStrikeSharp naplója nem ír (a napló egyszerűen megszakad). A
+    panel konzolja egy leállt szervernél üres. 2026-11-02-én így nem látszott, mi omlott össze csapatválasztáskor.
+  - **Használat:** a `value` mezőbe a percek száma (alapból 10, legfeljebb 25). Ezalatt kell csatlakozni, és azt csinálni,
+    amitől a gond jön.
+  - **Ha a szerver közben leáll:** a rögzítés még 20 mp-ig fut (a panel üzenetei miatt). Utána kiírja a konzol utolsó
+    200 sorát, a hibasorokat (a panel szabályával) és a CounterStrikeSharp-napló végét.
+  - **Titkok:** a titkok és az IP-címek (a játékosoké is) rejtve vannak.
+  - Leállított szervert elindít (az indulás is rögzül); mást nem ír.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a

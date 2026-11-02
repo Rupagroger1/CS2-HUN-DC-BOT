@@ -157,6 +157,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     consoleLines: [], consoleAuths: [],
     // Újraindításkor élőben jövő konzolsorok (a websocketen bejelentkezett klienseknek), és a bejelentkezett kliensek.
     bootConsole: [], consoleClients: new Set(),
+    // A „watch” próbájához: a bejelentkezés után kicsit később jövő élő sorok, és hogy utána összeomlik-e a szerver.
+    watchLines: [], crashOnWatch: false,
   };
   const addDir = (dir) => {
     let current = '';
@@ -497,6 +499,15 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           if (message.args[0] === 'kamu-jwt') panel.consoleClients.add(send);
           send(message.args[0] === 'kamu-jwt' ? { event: 'auth success' } : { event: 'jwt error', args: ['rossz token'] });
           send({ event: 'status', args: [panel.state] });
+          if (message.args[0] === 'kamu-jwt' && (panel.watchLines.length || panel.crashOnWatch)) {
+            setTimeout(() => {
+              for (const line of panel.watchLines) send({ event: 'console output', args: [line] });
+              if (panel.crashOnWatch) {
+                panel.state = 'offline';
+                send({ event: 'daemon message', args: ['Server marked as offline...'] });
+              }
+            }, 1500);
+          }
         } else if (message.event === 'send logs') {
           for (const line of panel.consoleLines) send({ event: 'console output', args: [line] });
         }
@@ -1071,6 +1082,46 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('gyűjtemény: ha a szerver nem válaszol, a futás piros', code !== 0 && /sem válaszolt a lekérdezésre/.test(out), out.slice(-800));
     const status = await runScript(panel, { action: 'status' });
     check('status: ha a szerver nem válaszol, csak figyelmeztet', status.code === 0 && /nem válaszolt a lekérdezésre/.test(status.out), status.out.slice(-800));
+    panel.server.close();
+  }
+
+  {
+    // watch: a konzol élő figyelése csatlakozás közben. Összeomlásnál az utolsó sorok, titkok és IP-címek nélkül.
+    const panel = await createPanel();
+    panel.watchLines = [
+      'Client "Rupa" connected (82.79.161.53:27005).',
+      `Kamu sor a GSLT-vel: ${GSLT}`,
+      '"Rupa<2><[U:1:312302684]><>" joined team "TERRORIST"',
+      'Segmentation fault (core dumped)',
+    ];
+    panel.crashOnWatch = true;
+    const { code, out } = await runScript(panel, { action: 'watch', value: '5', env: { WATCH_SECONDS: '30' } });
+    const tail = out.slice(out.indexOf('=== A figyelt konzol utolsó sorai'));
+    check('watch: összeomlásnál jelzi, és az utolsó sorok látszanak (az összeomlás sora, a panel üzenete)', code === 0
+      && /A szerver figyelés közben leállt \(állapot: offline\)/.test(out) && /Segmentation fault \(core dumped\)/.test(tail)
+      && /\[Pterodactyl Daemon\]: Server marked as offline/.test(tail) && /joined team "TERRORIST"/.test(tail), out.slice(-1500));
+    check('watch: a játékos IP-címe és a GSLT nem látszik', !out.includes('82.79.161.53') && /connected \(•\.•\.•\.•:27005\)/.test(tail)
+      && !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT), tail.slice(0, 1500));
+    check('watch: a hibasorok a panel szabályával („TERRORIST” is)', /=== A figyelt konzol: a panel „Error” fülére került sorok ===\nA panel „Error” fülére került sorok: 1 \(1 féle\)/.test(out), out.slice(-1500));
+    check('watch: futó szervert nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST') || c.startsWith('PUT')), JSON.stringify(panel.calls));
+    panel.server.close();
+  }
+
+  {
+    const panel = await createPanel();
+    panel.watchLines = ['Normál sor: a játékos csatlakozott'];
+    const { code, out } = await runScript(panel, { action: 'watch', value: 'abc', env: { WATCH_SECONDS: '4' } });
+    check('watch: ha a szerver végig fut, azt írja, és a sorok látszanak', code === 0 && /A szerver a figyelés végéig futott/.test(out)
+      && /Normál sor: a játékos csatlakozott/.test(out) && !/figyelés közben leállt/.test(out), out.slice(-1200));
+    panel.state = 'offline';
+    panel.watchLines = [];
+    panel.bootConsole = ['Indulási sor a figyeléskor'];
+    const started = await runScript(panel, { action: 'watch', env: { WATCH_SECONDS: '4' } });
+    check('watch: leállított szervert elindít, és az indulás is rögzül', started.code === 0 && JSON.stringify(panel.power) === JSON.stringify(['start'])
+      && /elindítom/.test(started.out) && /Indulási sor a figyeléskor/.test(started.out), started.out.slice(-1200));
+    panel.power.length = 0;
+    const dry = await runScript(panel, { action: 'watch', dryRun: true });
+    check('watch, próbafutás: semmit nem csinál', dry.code === 0 && /DRY_RUN: a konzol figyelése kimarad/.test(dry.out) && panel.power.length === 0, dry.out);
     panel.server.close();
   }
 
