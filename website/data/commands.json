@@ -147,6 +147,7 @@
       ],
       "notes": [
         "Csak a valódi aktivitás számít: az üzenet legalább 8 karakter, és 20 másodpercenként egy számít; voice-ban ne legyél némítva, egyedül vagy AFK-ban.",
+        "Ha megvan a jelentkezéshez kellő pontod, de még nem jelentkeztél, a bot egyszer privát üzenetben szól, egy gombbal, ami a nyereményjáték posztjára visz.",
         "A kártyát mindenki látja, ezért a #bot-parancsok szobában használd."
       ],
       "options": {

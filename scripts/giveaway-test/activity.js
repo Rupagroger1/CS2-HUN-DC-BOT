@@ -119,6 +119,7 @@ function cardText(message) {
   const ui = require(src('admin/ui.js'));
   const { wrapCommandInteraction } = require(src('services/interactionReplies.js'));
   const { ActivityGiveaways } = require(src('services/activityGiveaway.js'));
+  const { isQuietTime } = require(src('services/eventJoinReminder.js'));
   const eventAnnouncement = require(src('services/eventAnnouncement.js'));
   const previewTools = require(src('admin/previewTools.js'));
   const giveaways = require(src('giveaways.js'));
@@ -246,6 +247,7 @@ function cardText(message) {
   function shutdown(old) {
     old.stopPoller();
     old.activity.stop();
+    old.joinReminder?.stop();
     for (const timer of old.finishTimers.values()) clearTimeout(timer);
     for (const entry of old.refreshTimers.values()) clearTimeout(entry.timer);
     old.finishTimers.clear();
@@ -624,6 +626,94 @@ function cardText(message) {
     const after = first.replyMessage.buttons();
     check('2 perc után a lapozó eltűnik, a jelentkezés gombja marad', !after.some((button) => button.label === 'Következő')
       && after.some((button) => button.customId === `giveaway:join:${giveaway.id}`), JSON.stringify(after));
+  });
+
+  await section('AG9c3 jelentkezési emlékeztető: egyszer privát üzenet annak, akinek megvan a pontja, de nem jelentkezett', async () => {
+    // A 2 perces időzítőt a próba idejére leállítjuk, és kézzel futtatjuk a köröket (a végén az időzítőt is kipróbáljuk).
+    manager.joinReminder.stop();
+    if (manager.joinReminder.running) await manager.joinReminder.running;
+    const dmsTo = (user) => world.dms.filter((dm) => dm.to === user.id);
+    // A kör ideje csak az éjszakai csendhez számít; a 2 mp-es szünetek miatt közben tekerjük az órát.
+    const DAYTIME = Date.UTC(2026, 10, 1, 13, 0, 0); // 14:00 Budapesten
+    const NIGHT = Date.UTC(2026, 10, 2, 2, 0, 0); // 03:00 Budapesten
+    const remindRun = async (now = DAYTIME) => {
+      const pending = manager.joinReminder.run(now);
+      await env.advance(30_000);
+      return pending;
+    };
+
+    const forgot = await member('Elfelejtette');
+    await addVoice(forgot, 8 * 3600); // 160 pont
+    const shy = await member('ZartDM');
+    await addVoice(shy, 7 * 3600); // 140 pont
+    shy.dmClosed = true;
+    const newbie = await member('Ujfiok', { ageDays: 5 });
+    await addVoice(newbie, 7 * 3600);
+    const away = await member('Kilepett');
+    await addVoice(away, 7 * 3600);
+    guild.members.cache.delete(away.id);
+    const batch = [];
+    for (let i = 0; i < 7; i += 1) {
+      const user = await member('Sorban'); // eslint-disable-line no-await-in-loop
+      await addVoice(user, 6 * 3600); // eslint-disable-line no-await-in-loop
+      batch.push(user);
+    }
+    await env.advance(61_000); // a pontok rangsora egy percig gyorsítótárazott
+
+    check('az éjszakai csend (0–8 óra) jól számol', isQuietTime(NIGHT) && !isQuietTime(DAYTIME) && isQuietTime(Date.UTC(2026, 10, 1, 23, 30)) && !isQuietTime(Date.UTC(2026, 10, 2, 7, 5)));
+    const night = await remindRun(NIGHT);
+    check('éjjel (03:00) nem megy ki emlékeztető', night.length === 0 && dmsTo(forgot).length === 0, JSON.stringify(night));
+
+    const entrantsBefore = await entriesOf(giveaway.id);
+    const first = await remindRun();
+    const firstSent = first.flatMap((result) => result.sent);
+    const firstClosed = first.flatMap((result) => result.closed);
+    check('egy körben legfeljebb 5 tag, a legtöbb ponttal kezdve', firstSent.length + firstClosed.length === 5
+      && firstSent[0] === forgot.id && firstClosed.includes(shy.id), JSON.stringify(first));
+    const dm = dmsTo(forgot)[0]?.message;
+    const dmText = dm?.text() ?? '';
+    show('emlékeztető', dmText);
+    check('a privát üzenet: cím, 100 pont kell, 160 pontja van, nincs bent, a nyeremény, a teendő, a sorsolás',
+      dm?.title() === '🎟️ Megvan a pontod a Community Eventhez!' && /\*\*100 aktivitási pontot\*\*/.test(dmText) && /most \*\*160 pont\*\*/.test(dmText)
+      && /nem vagy bent a sorsolásban/.test(dmText) && /★ Ursus Knife \| Vanilla/.test(dmText) && /Jelentkezés \/ állásom/.test(dmText)
+      && /\*\*1 jegy\*\* · 200 pontnál \+1 jegy/.test(dmText) && /Sorsolás: <t:\d+:F>/.test(dmText) && /csak egyszer/.test(dmText), dmText);
+    check('a gomb a nyereményjáték posztjára visz (link, nem jelentkezés-gomb)', dm?.buttons().length === 1 && dm.buttons()[0].url?.endsWith(`/${post.channelId}/${post.id}`)
+      && !dm.buttons()[0].customId, JSON.stringify(dm?.buttons()));
+    check('zárt privát üzenetnél nem ment ki, de megjegyezte (nem próbálja újra)', dmsTo(shy).length === 0 && manager.activity.wasReminded(manager.activity.peek(giveaway.id), shy.id));
+    check('aki már bent van, nem kap emlékeztetőt', !firstSent.some((id) => entrantsBefore.includes(id)), JSON.stringify(firstSent));
+
+    const second = await remindRun();
+    const third = await remindRun();
+    const everyone = [...first, ...second, ...third].flatMap((result) => result.sent);
+    check('a második kör a maradékot küldi, a harmadik már senkit', batch.every((user) => dmsTo(user).length === 1) && third.length === 0,
+      JSON.stringify({ second, third }));
+    check('mindenki csak egyszer kapta meg', dmsTo(forgot).length === 1 && new Set(everyone).size === everyone.length, JSON.stringify(everyone));
+    check('a túl friss fiók és a kilépett tag nem kap', dmsTo(newbie).length === 0 && dmsTo(away).length === 0 && !everyone.includes(newbie.id) && !everyone.includes(away.id));
+    const logs = [...logChannel.messages.cache.values()].filter((message) => message.title() === 'Event-emlékeztető kiküldve');
+    check('#log: körönként egy sor, kik kapták meg és kinek zárt a privát üzenete', logs.length >= 2
+      && logs.some((message) => (message.field('Megkapta') ?? '').includes(`<@${forgot.id}>`) && (message.field('Zárt') ?? '').includes(`<@${shy.id}>`)),
+      logs.map((message) => message.text()).join(' || '));
+    const stored = await env.database.getJsonState(`giveaway_activity:${giveaway.id}`);
+    check('a nyilvántartás elmentve', stored?.joinReminders?.[forgot.id] > 0 && stored?.joinReminders?.[shy.id] > 0, JSON.stringify(stored?.joinReminders));
+
+    // Újraindítás után sem megy ki újra.
+    await manager.activity.flush();
+    shutdown(manager);
+    manager = new GiveawayManager(client, { pollIntervalMs: HOUR });
+    client.giveawayManager = manager;
+    await manager.init();
+    manager.joinReminder.stop();
+    const afterRestart = await remindRun();
+    check('újraindítás után senki nem kapja meg újra', afterRestart.length === 0 && dmsTo(forgot).length === 1, JSON.stringify(afterRestart));
+
+    // Az időzítő: 2 percenként fut, nappal (ha most éjszaka van, reggelig tekerünk).
+    manager.joinReminder.start();
+    while (isQuietTime(Date.now())) await env.advance(HOUR); // eslint-disable-line no-await-in-loop
+    const later = await member('Kesobb');
+    await addVoice(later, 6 * 3600);
+    await env.advance(61_000);
+    await env.until(() => dmsTo(later).length > 0, { maxMs: 5 * 60_000, stepMs: 10_000 });
+    check('az időzítő magától is kiküldi', dmsTo(later).length === 1, String(dmsTo(later).length));
   });
 
   await section('AG9d felhívás: egyszer a config szobába, /admin teszt event-felhívás', async () => {

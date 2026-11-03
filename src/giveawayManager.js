@@ -23,6 +23,7 @@ const {
 } = require('./giveaways');
 const { isDatabaseUnavailableError } = require('./database');
 const { ActivityGiveaways } = require('./services/activityGiveaway');
+const { EventJoinReminder } = require('./services/eventJoinReminder');
 
 const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_REFRESH_DELAY_MS = 4_000;
@@ -183,6 +184,11 @@ class GiveawayManager {
       rules: options.activityRules,
       warn: (message) => this.emitWarn(message),
     });
+    // Privát emlékeztető annak, akinek megvan a pontja, de még nem jelentkezett (services/eventJoinReminder.js).
+    this.joinReminder = options.joinReminders === false ? null : new EventJoinReminder(this, {
+      intervalMs: Number.isFinite(options.joinReminderIntervalMs) ? Math.max(10_000, options.joinReminderIntervalMs) : undefined,
+      warn: (message) => this.emitWarn(message),
+    });
   }
 
   async init() {
@@ -190,6 +196,7 @@ class GiveawayManager {
     // a lejárt nyereményjátékokat ez akkor is lezárja, így a sorsolás nem maradhat el.
     this.startPoller();
     this.activity.start();
+    this.joinReminder?.start();
     await this.restoreActiveGiveaways();
 
     await this.processDueGiveaways().catch((error) => {

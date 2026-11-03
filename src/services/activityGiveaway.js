@@ -93,6 +93,8 @@ function normalizeState(raw, giveawayId) {
     final: normalizeFinal(raw.final),
     // A nyereményjátékot visszavonták (törölték a posztját): a számlálás leáll, sorsolás nincs.
     cancelledAt: toCount(raw.cancelledAt) || null,
+    // Kik kaptak már privát emlékeztetőt, hogy megvan a pontjuk (userId -> mikor); services/eventJoinReminder.js.
+    joinReminders: normalizeUserCounts(raw.joinReminders),
   };
 }
 
@@ -249,6 +251,7 @@ class ActivityGiveaways {
       inviteMinPoints: DEFAULT_INVITE_MIN_POINTS,
       messages: {},
       final: null,
+      joinReminders: {},
     }, id);
     await database.setJsonState(stateKey(id), state);
     this.bases.set(id, voice);
@@ -559,6 +562,17 @@ class ActivityGiveaways {
   shortRuleText(state) {
     const invite = state.inviteBonusMax > 0 ? ` · meghívás: +1 jegy/fő (max. +${state.inviteBonusMax})` : '';
     return `${state.minPoints} aktivitási pont · legfeljebb ${state.maxTickets} jegy${invite} · legalább ${Math.round(state.minAccountAgeMs / DAY_MS)} napos fiók`;
+  }
+
+  // A jelentkezési emlékeztető (privát üzenet) nyilvántartása: egy tag eventenként egyszer kapja meg.
+  wasReminded(state, userId) {
+    return toCount(state?.joinReminders?.[String(userId)]) > 0;
+  }
+
+  async markReminded(state, userIds, now = Date.now()) {
+    for (const userId of userIds) state.joinReminders[String(userId)] = Math.max(1, Math.floor(now));
+    this.dirty.add(state.giveawayId);
+    await this.flushOne(state.giveawayId);
   }
 
   // Visszavonáskor (a poszt törlésekor): a számlálás leáll; a már gyűjtött pontok megmaradnak az állapotban.

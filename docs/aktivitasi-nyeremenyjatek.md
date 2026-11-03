@@ -66,6 +66,24 @@ pontja, de nem jelentkeztek, mert nem tudnak a gombról. Mint a /event, a #bot-p
   mint a /event kártyáján (`src/services/eventLeaderboard.js`). A pontok legfeljebb egy percesek.
 - A nyereményjáték posztján a feltétel alatt: „Az állásod: /event · toplista: /event-toplista”.
 
+## Jelentkezési emlékeztető (privát üzenet)
+
+Aki összegyűjtötte a jelentkezéshez kellő pontot, de még nem jelentkezett, egyszer privát üzenetet kap a bottól
+(`src/services/eventJoinReminder.js`): hány pontja van, hogy még nincs bent, hány jegy járna, mikor a sorsolás, és egy
+linkgomb a nyereményjáték posztjára, ahol a „Jelentkezés / állásom” gombbal bekerül.
+
+- 2 percenként fut; egy körben legfeljebb 5 üzenet, köztük 2 mp szünettel (a bot ne tűnjön tömeges üzenetküldőnek). A
+  bekapcsoláskor már jogosultak (a „hátralék”) így kb. fél óra alatt megkapják, a legtöbb ponttal kezdve.
+- Éjfél és reggel 8 között (budapesti idő) nem küld; a reggeli kör pótolja.
+- Csak a szerveren lévő, nem bot, elég régi fiókú tag kap, aki még nincs bent; közvetlenül küldés előtt újra ellenőrzi a
+  pontot és a jelentkezést.
+- Eventenként egyszer: a nyilvántartás az event állapotában van (`joinReminders` a `giveaway_activity:<id>` kulcsban),
+  így újraindítás után sem megy ki újra. Zárt privát üzenetnél is megjegyzi (nem próbálja újra); hálózati hibánál a
+  következő kör újrapróbálja.
+- Az üzenetben nincs jelentkezés gomb, csak link a posztra: a bot csak a saját szerveréről fogad gombnyomást
+  (`RESTRICT_GUILD_ID`), a privát üzenetben nyomott gombot elutasítaná.
+- Körönként egy sor a #log-ba: „Event-emlékeztető kiküldve” (kik kapták meg, kinek zárt a privát üzenete).
+
 ## A felhívás
 
 A kés bannere: `src/assets/event/community-event-banner.png`, 4K (3840×1500), veszteségmentes PNG, a felirat csak
@@ -123,7 +141,10 @@ plafon, kilépett meghívott, és hogy pont nélkül a meghívás nem ad jegyet.
 nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), a /event-toplista (sorrend és azonos
 helyezés, a kilépett pontgyűjtő kimarad, állapotok és jegyek, a „még nincs bent” számláló, a kiadó helye, a /event-tel
 egyező helyezés, lapozás, más nem lapozhat, Az én helyem, a toplista gombjával jelentkezés, embed-tartalék, túl nagy
-oldalszám, a lapozó lejárta, nincs event; `CARD_PREVIEW_DIR=<mappa>` a kártyák képét is kimenti), a felhívás (egyszer a config szobába, képpel,
+oldalszám, a lapozó lejárta, nincs event; `CARD_PREVIEW_DIR=<mappa>` a kártyák képét is kimenti), a jelentkezési
+emlékeztető (éjszakai csend, az üzenet szövege és linkgombja, körönként legfeljebb 5, a legtöbb ponttal kezdve, zárt
+privát üzenet, a bent lévő, a friss fiókú és a kilépett tag nem kap, mindenki csak egyszer, #log, mentés, újraindítás
+után sem újra, az időzítő), a felhívás (egyszer a config szobába, képpel,
 event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése. A
 poszt törlése: visszavonás, más üzenet törlése nem érinti, ismételt esemény, #log, leálló számlálás, /event, régi gomb,
 admin lezárás, a lejárat után sincs sorsolás, feltétel nélküli nyereményjáték, és a leállás alatt törölt poszt.
