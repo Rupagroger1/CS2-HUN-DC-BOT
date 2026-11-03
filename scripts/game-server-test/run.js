@@ -970,8 +970,6 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     fs.writeFileSync(path.join(buildDir, 'CS2HUN.dll'), 'kamu-plugin');
     // A weboldali skinekhez a MySqlConnector is a plugin mellé kerül; a CounterStrikeSharp sajátja nem (a szerveré fut).
     fs.writeFileSync(path.join(buildDir, 'MySqlConnector.dll'), 'kamu-mysql');
-    // A belépési üzenet országához az országadatbázis olvasója (MaxMind.Db) is a plugin mellé kerül.
-    fs.writeFileSync(path.join(buildDir, 'MaxMind.Db.dll'), 'kamu-maxmind');
     fs.writeFileSync(path.join(buildDir, 'CounterStrikeSharp.API.dll'), 'kamu-css');
     fs.copyFileSync(path.join(ROOT, 'game-server', 'plugin', 'CS2HUN', 'lang', 'hu.json'), path.join(buildDir, 'lang', 'hu.json'));
     const PLUGIN_KEY = 'PluginKulcs0123456789abcdefXYZ';
@@ -984,7 +982,6 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('saját plugin: lefut, a többi mellé csomagolva (a dll, a MySqlConnector és a nyelvi fájl, a CounterStrikeSharp nem), betöltődött', withPlugin.code === 0
       && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/CS2HUN.dll') && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/lang/hu.json')
       && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/MySqlConnector.dll') && !pluginZip.includes('plugins/CS2HUN/CounterStrikeSharp')
-      && pluginZip.includes('addons/counterstrikesharp/plugins/CS2HUN/MaxMind.Db.dll')
       && /a skinek és a saját plugin \(CS2HUN\) betöltődött/.test(withPlugin.out), withPlugin.out.slice(-1200));
     check('saját plugin: az ELO-végpont a napló-továbbításból (a kikommentelt sor nem számít), a többi beállítás megmaradt',
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
@@ -1095,12 +1092,16 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       'Segmentation fault (core dumped)',
     ];
     panel.crashOnWatch = true;
+    // A CounterStrikeSharp naplójában a SimpleAdmin kiírja a belépő IP-címét: a watch kimenetében ez sem látszhat.
+    panel.addFile('/game/csgo/addons/counterstrikesharp/logs/log-all20261102.txt',
+      '2026-11-02 15:55:34.984 +00:00 [INFO] plugin:CS2-SimpleAdmin (RELEASE) [BAN CHECK] Player Rupa (76561198272568412) IP: 82.79.161.53 - BanType: 1\n');
     const { code, out } = await runScript(panel, { action: 'watch', value: '5', env: { WATCH_SECONDS: '30' } });
     const tail = out.slice(out.indexOf('=== A figyelt konzol utolsó sorai'));
     check('watch: összeomlásnál jelzi, és az utolsó sorok látszanak (az összeomlás sora, a panel üzenete)', code === 0
       && /A szerver figyelés közben leállt \(állapot: offline\)/.test(out) && /Segmentation fault \(core dumped\)/.test(tail)
       && /\[Pterodactyl Daemon\]: Server marked as offline/.test(tail) && /joined team "TERRORIST"/.test(tail), out.slice(-1500));
-    check('watch: a játékos IP-címe és a GSLT nem látszik', !out.includes('82.79.161.53') && /connected \(•\.•\.•\.•:27005\)/.test(tail)
+    check('watch: a játékos IP-címe és a GSLT nem látszik (a konzolban és a napló végén sem)', !out.includes('82.79.161.53') && /connected \(•\.•\.•\.•:27005\)/.test(tail)
+      && /\[BAN CHECK\] Player Rupa \(76561198272568412\) IP: •\.•\.•\.• - BanType/.test(tail)
       && !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT), tail.slice(0, 1500));
     check('watch: a hibasorok a panel szabályával („TERRORIST” is)', /=== A figyelt konzol: a panel „Error” fülére került sorok ===\nA panel „Error” fülére került sorok: 1 \(1 féle\)/.test(out), out.slice(-1500));
     check('watch: futó szervert nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST') || c.startsWith('PUT')), JSON.stringify(panel.calls));

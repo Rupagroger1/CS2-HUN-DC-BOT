@@ -150,16 +150,29 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
     minden `install-addons`-nál lefordítja (`dotnet publish`); a PR-okon a `tests.yml` `plugin` jobja ellenőrzi, hogy
     fordul-e. Amit tud:
-    - **Jelenleg nincs fent: a rangkép, az ország és a sebzésjelentés** (az alábbi három pont). Kétszer próbáltuk:
-      - #140 (2026-11-01): a szerver kétszer leállt, a plugint visszaállítottuk (#141).
-      - #142 (2026-11-02): a szerver rendben elindult, de amikor egy játékos csapatot választott, összeomlott (kétszer
-        egymás után, utána offline maradt). A CounterStrikeSharp naplójában nincs hiba: a játékos csapatválasztása után a
-        napló egyszerűen megszakad, vagyis a CS2 folyamata omlott össze, nem egy elkapott plugin-kivétel. A plugint újra
-        a #139-es állapotra állítottuk.
+    - **Az összeomlások oka: a MaxMind.Db könyvtár** (2026-11-02). A szerver kétszer omlott össze, mindkétszer pontosan
+      akkor, amikor a plugin a MaxMind.Db könyvtárral megnyitotta az országadatbázist:
+      - #140 (2026-11-01): a megnyitás a plugin betöltésekor volt. A napló a „Loading plugin CS2HUN” sornál megszakadt, a
+        „Finished loading” sor nem jelent meg. A plugint visszaállítottuk (#141).
+      - #142 (2026-11-02): a megnyitás az első belépéskor volt. A szerver akkor omlott össze, amikor a tulajdonos
+        csatlakozott (a csapatválasztó menünél), kétszer egymás után, utána offline maradt. Visszaállítás: #145.
 
-      Mindkét próba a CS2 2026-11-01-i frissítése (1.41.9.4) után volt, a CounterStrikeSharp 1.0.378-cal.
-      Visszahozni csak egyenként érdemes, a csatlakozás közben rögzített konzollal. A #142 kódja (a git előzményekben)
-      már betartja a szabályt: játékost/entitást csak a pálya betöltése után kérdez le (`MapReady`).
+      A CounterStrikeSharp naplójában egyik esetben sincs hiba: a CS2 folyamata omlott össze, nem egy elkapható kivétel
+      jött. A szerveren az Advertisement plugin a könyvtár egy másik változatát (4.1.0) hozza, a mienk 4.3.4 volt.
+      Ellenpróba: a #139-es pluginnal (ország nélkül) a tulajdonos 2026-11-02-én 19:36-kor csatlakozott, csapatot
+      választott és játszott, 19:52-kor pályaváltás is volt, összeomlás nélkül.
+
+      Ezért az országadatbázist a saját olvasó (`MmdbReader.cs`) olvassa:
+      - nincs külső könyvtár és fájlleképezés: a fájlt egyszer a memóriába olvassa;
+      - minden hiba közönséges kivétel, amit a plugin elkap.
+
+      Az ország egyelőre ki van kapcsolva (`ShowCountry: false`), és külön, figyelt csatlakozással kapcsoljuk be.
+      Óvatosságból megmaradt a szabály: játékost/entitást a plugin csak a pálya betöltése után kérdez le (`MapReady`).
+    - **Az országadatbázis-olvasó próbája** (`scripts/geoip-test`): a valódi GeoLite2-Country.mmdb-n (a rögzített
+      Advertisement-kiadásból) 20 000 véletlen és több ismert IP-címre összeveti az eredményt a MaxMind hivatalos
+      könyvtáráéval, és sérült, levágott vagy szemét fájllal is kipróbálja. A könyvtár csak itt kell, a pluginba nem
+      kerül. A `tests.yml` `plugin` jobja lefuttatja, és piros, ha a plugin mellé MaxMind-könyvtár kerülne. Kézzel:
+      `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint a `/1v1`-ben és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
       elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; a kezdő 1000 ELO a Gold Nova II):
@@ -181,13 +194,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       Premier-féle szám (maga az ELO) látszik. 30 mp-enként, körkezdéskor és párbaj után frissül.
     - **Belépés** (a tulajdonos döntése, 2026-11-01): „Rupa csatlakozott · Magyarország · 868 ELO · 7. hely” (vagy „új
       játékos”). Az ország az IP-címből jön, a szerveren már meglévő GeoLite2 országadatbázisból (az Advertisement plugin
-      csomagjáé, `plugins/Advertisement/GeoLite2-Country.mmdb`; `GeoIp.cs`, `MaxMind.Db`): az IP nem megy ki a gépről, és
-      nem jelenik meg, csak az ország neve (magyarul, ha ismert). A CS2 chatje képet nem tud mutatni, ezért zászló helyett az
-      ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. `ShowCountry: false`-szal kikapcsolható. SteamID nincs benne;
+      csomagjáé, `plugins/Advertisement/GeoLite2-Country.mmdb`; `GeoIp.cs`, `MmdbReader.cs`): az IP nem megy ki a gépről,
+      és nem jelenik meg, csak az ország neve (magyarul, ha ismert). A CS2 chatje képet nem tud mutatni, ezért zászló
+      helyett az ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. **Egyelőre kikapcsolva** (`ShowCountry: false`,
+      lásd fent az összeomlások okát); amíg ki van kapcsolva: „Rupa csatlakozott · 868 ELO · 7. hely”. SteamID nincs benne;
       a gyári be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
-      (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon; csak az ELO és a helyezés. A játékban
-      (`!elo`, `!top`) a visszaállítás óta még látszik, a fenti három ponttal együtt kerül ki. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
+      (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
+      és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
     - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
       „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
       túlsebzés nélkül (egy 448-as AWP-lövés is csak annyit ér, amennyi élete a másiknak volt); bot ellen is megy,
