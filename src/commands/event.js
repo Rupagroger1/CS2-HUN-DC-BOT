@@ -11,6 +11,7 @@ const { hasEntry, listEntries } = require('../giveaways');
 const { initDatabase } = require('../database');
 const { accountCreatedAt, formatVoice } = require('../services/activityGiveaway');
 const { renderEventCard } = require('../services/eventCard');
+const { memberRanking } = require('../services/eventLeaderboard');
 const { withTimeout } = require('../services/asyncUtils');
 
 // /event [tag]: a Community Event (aktivitási nyereményjáték) állása egy kártyán, mindenkinek látható, hogy a tagok lássák
@@ -119,7 +120,8 @@ async function execute(interaction) {
     manager.activity.standingOf(state, targetUser.id),
     hasEntry(giveaway.id, targetUser.id),
     listEntries(giveaway.id),
-    manager.activity.ranking(state),
+    // Csak a szerveren lévő tagok közül, mint a /event-toplistán (a helyezés így egyezik).
+    memberRanking(manager.activity, state, guild),
     loadAvatarDecorations(guild.id, targetUser.id).catch(() => null),
   ]);
   const summary = await manager.activity.summary(state, entries);

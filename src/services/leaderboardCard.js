@@ -625,7 +625,7 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   if (hasSub) {
     ctx.save();
     ctx.font = `600 22px ${IMAGE_FONT}`;
-    ctx.fillStyle = IMAGE_MUTED;
+    ctx.fillStyle = entry.subColor ?? IMAGE_MUTED;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(truncateToWidth(ctx, entry.subText, textMaxWidth), textX, bottomLineY);
@@ -698,7 +698,7 @@ function drawCardHeader(ctx, {
 
 // Egységes rangsor-kártya: középen nagy cím, jobbra az oldalszám (vagy időszak),
 // alatta két oszlopos sorlista (4 bejegyzésig egy oszlop). Bejegyzés: { rank, userId, name, avatarUrl,
-// avatarImage?, decorations?, subText?, valueText, valueLabel?, valueColor? }.
+// avatarImage?, decorations?, subText?, subColor?, valueText, valueLabel?, valueColor? }.
 async function renderRankedListCard({
   title,
   pillLabel = null,
@@ -819,6 +819,12 @@ module.exports = {
   drawAmbientBackground,
   drawCardHeader,
   renderRankedListCard,
+  drawRankedRow,
+  measureRankChipWidth,
+  LIST_ROW_HEIGHT,
+  LIST_ROW_GAP,
+  LIST_COLUMN_GAP,
+  LIST_ROW_RADIUS,
   formatCompactNumber,
   getAvatarPalette,
   getRankPalette,

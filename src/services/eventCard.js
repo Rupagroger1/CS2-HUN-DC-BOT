@@ -204,7 +204,8 @@ function drawDefaultAvatarRing(ctx, centerX, centerY, radius, colors) {
 }
 
 // A fejléc: narancs fénnyel a jobb oldalon, ott a kés; balra a cím, a nyeremény és a sorsolás ideje.
-async function drawHeader(ctx, x, y, width, { prize, endTime, now }) {
+// A /event-toplista is ezt használja, más felső címkével (kicker).
+async function drawHeader(ctx, x, y, width, { prize, endTime, now, kicker = 'COMMUNITY EVENT' }) {
   const height = HEADER_HEIGHT;
   drawPanel(ctx, x, y, width, height, 24);
   ctx.save();
@@ -259,7 +260,7 @@ async function drawHeader(ctx, x, y, width, { prize, endTime, now }) {
   ctx.font = `800 22px ${IMAGE_HEADING_FONT}`;
   ctx.letterSpacing = '4px';
   ctx.fillStyle = ORANGE;
-  ctx.fillText('COMMUNITY EVENT', textX, y + 38);
+  ctx.fillText(kicker, textX, y + 38);
   ctx.restore();
 
   const prizeFit = fitTextToWidth(ctx, `★ ${prize}`, {
@@ -614,4 +615,11 @@ async function renderEventCard({
 module.exports = {
   renderEventCard,
   formatRemaining,
+  // A /event-toplista kártyájához (services/eventLeaderboardCard.js).
+  drawEventHeader: drawHeader,
+  drawPanel,
+  HEADER_HEIGHT,
+  ORANGE,
+  ORANGE_LIGHT,
+  GREEN,
 };
