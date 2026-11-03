@@ -153,6 +153,32 @@
         "tag": "Egy másik tag állása. Ha üresen hagyod, a sajátod jelenik meg."
       }
     },
+    "event-toplista": {
+      "category": "rang",
+      "summary": "A Community Event toplistája: ki hány pontnál tart, ki van már bent a sorsolásban, és kinek van meg a pontja úgy, hogy még nem jelentkezett.",
+      "details": [
+        "Amíg fut a Community Event, a parancs egy kártyát küld a szobába a pontgyűjtők rangsorával, oldalanként 10 taggal. Minden tagnál látszik a pontja és az állapota: bent van (és hány jegye van), jelentkezhet, vagy még hány pont kell neki.",
+        "A kártya tetején kiemelve: hányan vannak bent, és hány tagnak van meg már a pontja úgy, hogy még nem jelentkezett. Ha köztük vagy, a kártya alatti gombbal azonnal bekerülhetsz.",
+        "Alul a saját helyezésed és a teendőd látszik; az „Az én helyem” gomb a te oldaladra ugrik. A rangsorban csak a szerveren lévő tagok szerepelnek, a helyezés ugyanaz, mint a `/event` kártyáján."
+      ],
+      "options": {
+        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva). Ha üresen hagyod, az elsővel."
+      },
+      "examples": [
+        {
+          "cmd": "/event-toplista",
+          "text": "A toplista első oldala."
+        },
+        {
+          "cmd": "/event-toplista oldal:2",
+          "text": "A 11–20. helyezettek."
+        }
+      ],
+      "notes": [
+        "A lapozó gombokat 2 percig az használhatja, aki a parancsot kiadta; a Jelentkezés gombot bárki megnyomhatja.",
+        "A kártyát mindenki látja, ezért a #bot-parancsok szobában használd."
+      ]
+    },
     "kredit": {
       "category": "kredit",
       "summary": "A kreditkártyád: egyenleg, profilszint, a következő szintlépés jutalma és az aktivitásod.",

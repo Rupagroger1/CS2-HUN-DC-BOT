@@ -1178,6 +1178,22 @@
       ]
     },
     {
+      "name": "event-toplista",
+      "hu": "event-toplista",
+      "description": "A Community Event pontgyűjtőinek toplistája: ki hány pontnál tart, és ki van már bent.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "oldal",
+          "hu": "oldal",
+          "type": "integer",
+          "description": "Melyik oldallal kezdjen? (1-től)",
+          "required": false,
+          "min": 1
+        }
+      ]
+    },
+    {
       "name": "help",
       "hu": "help",
       "description": "A bot parancsai részletesen a weboldalon: használat, példák, szabályok.",

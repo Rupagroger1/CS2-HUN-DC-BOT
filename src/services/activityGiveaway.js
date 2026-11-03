@@ -552,7 +552,7 @@ class ActivityGiveaways {
       lines.push(`Meghívott barát, aki aktív lesz (min. ${state.inviteMinPoints} pont): +1 jegy (max. +${state.inviteBonusMax})`);
     }
     if (state.minAccountAgeMs > 0) lines.push(`Legalább ${Math.round(state.minAccountAgeMs / DAY_MS)} napos Discord-fiók`);
-    lines.push('Az állásod: **/event**');
+    lines.push('Az állásod: **/event** · toplista: **/event-toplista**');
     return lines.join('\n');
   }
 

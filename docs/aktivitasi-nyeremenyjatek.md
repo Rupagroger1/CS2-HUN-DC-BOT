@@ -40,12 +40,31 @@ megnézhető.
 
 - Fejléc: COMMUNITY EVENT, a nyeremény, a sorsolás ideje és a hátralévő idő, a kés képe (`src/assets/event/ursus-knife-card.png`).
 - A tag: avatar (a /boltban vett kerettel, fénnyel), név, állapot (bent a sorsolásban / jelentkezhet / még gyűjt / túl friss
-  fiók), helyezés a pontgyűjtők között, a pontszám.
+  fiók), helyezés a pontgyűjtők között (csak a szerveren lévő tagok közül, mint a /event-toplistán), a pontszám.
 - Haladássáv 0-tól 300 pontig (100: jelentkezés, 200: 2 jegy, 300: 3 jegy) és a következő cél.
 - Csempék: üzenet-pont, voice (idő és pont), érvényes meghívottak, jegyek (pontokért + meghívásért).
 - Lábléc: hányan vannak bent, hány jegy van összesen, és a tag esélye.
 - A kártya alatt a nyereményjáték gombja (bárki megnyomhatja: a saját állását látja privátban, és ha megvan a pontja,
   bekerül) és a posztra mutató gomb. Ha a kép nem készül el, egy embed mutatja ugyanezt.
+
+## /event-toplista [oldal]
+
+A pontgyűjtők rangsora egy nyilvános kártyán (`src/services/eventLeaderboardCard.js`), hogy feltűnjön: sokaknak megvan a
+pontja, de nem jelentkeztek, mert nem tudnak a gombról. Mint a /event, a #bot-parancsok szobában fut.
+
+- Fejléc: a /event kártyájáé (kés, nyeremény, sorsolás ideje), „COMMUNITY EVENT · TOPLISTA” felirattal.
+- Összesítő: hányan vannak bent és hány jegy van, hány pontgyűjtő van, és kiemelve (narancssárgán), **hány tagnak van meg
+  a pontja úgy, hogy még nincs bent**.
+- Oldalanként 10 tag, két oszlopban: helyezés, avatar (kerettel, fénnyel), név, pont, és az állapot: „Bent · N jegy”
+  (zöld), „Jelentkezhet!” (narancs), „Még X pont kell”, „Túl friss fiók”. Az egyenlő pontúak ugyanazt a helyezést kapják.
+- Lábléc: a parancs kiadójának helyezése, oldala és teendője (pl. „jelentkezz a lenti gombbal!”), az oldalszám. A saját
+  sorát fehér keret jelöli.
+- Gombok: Jelentkezés / állásom (a nyereményjátéké, bárki megnyomhatja), a posztra mutató gomb, és 2 percig a lapozás
+  (Előző, Következő, Az én helyem) a kiadónak; másnak a lapozó egy privát útbaigazítást ad. Utána a lapozó eltűnik, a
+  jelentkezés gombja marad. Ha a kép nem készül el, egy embed mutatja ugyanezt.
+- Csak a szerveren lévő, valódi tagok szerepelnek (a kilépettek a sorsoláson úgyis kimaradnak), és a helyezés ugyanaz,
+  mint a /event kártyáján (`src/services/eventLeaderboard.js`). A pontok legfeljebb egy percesek.
+- A nyereményjáték posztján a feltétel alatt: „Az állásod: /event · toplista: /event-toplista”.
 
 ## A felhívás
 
@@ -101,7 +120,10 @@ adatbázis-hiba, jegyek, a vége utáni üzenet, kilépett jelentkező, lezárá
 a súlyozás aránya (6000 sorsolással), és hogy a feltétel nélküli nyereményjáték változatlanul működik. A meghívásoknál:
 érvényes meghívott üzenettel és voice-szal, kevés pont, friss fiók, visszatérő tag, az event előtt belépett, a +2-es
 plafon, kilépett meghívott, és hogy pont nélkül a meghívás nem ad jegyet. A /event minden állapota (bent van, pont
-nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), a felhívás (egyszer a config szobába, képpel,
+nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), a /event-toplista (sorrend és azonos
+helyezés, a kilépett pontgyűjtő kimarad, állapotok és jegyek, a „még nincs bent” számláló, a kiadó helye, a /event-tel
+egyező helyezés, lapozás, más nem lapozhat, Az én helyem, a toplista gombjával jelentkezés, embed-tartalék, túl nagy
+oldalszám, a lapozó lejárta, nincs event; `CARD_PREVIEW_DIR=<mappa>` a kártyák képét is kimenti), a felhívás (egyszer a config szobába, képpel,
 event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése. A
 poszt törlése: visszavonás, más üzenet törlése nem érinti, ismételt esemény, #log, leálló számlálás, /event, régi gomb,
 admin lezárás, a lejárat után sincs sorsolás, feltétel nélküli nyereményjáték, és a leállás alatt törölt poszt.

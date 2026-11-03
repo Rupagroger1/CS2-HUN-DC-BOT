@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/leaderboardCard.js) a böngészőben. Forrás-ujjlenyomat: 3d19fe0556bd
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/leaderboardCard.js) a böngészőben. Forrás-ujjlenyomat: 93bc720aa313
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -4225,7 +4225,7 @@ function drawRankedRow(ctx, entry, x, y, width, avatarImage, chipWidth) {
   if (hasSub) {
     ctx.save();
     ctx.font = `600 22px ${IMAGE_FONT}`;
-    ctx.fillStyle = IMAGE_MUTED;
+    ctx.fillStyle = entry.subColor ?? IMAGE_MUTED;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(truncateToWidth(ctx, entry.subText, textMaxWidth), textX, bottomLineY);
@@ -4298,7 +4298,7 @@ function drawCardHeader(ctx, {
 
 // Egységes rangsor-kártya: középen nagy cím, jobbra az oldalszám (vagy időszak),
 // alatta két oszlopos sorlista (4 bejegyzésig egy oszlop). Bejegyzés: { rank, userId, name, avatarUrl,
-// avatarImage?, decorations?, subText?, valueText, valueLabel?, valueColor? }.
+// avatarImage?, decorations?, subText?, subColor?, valueText, valueLabel?, valueColor? }.
 async function renderRankedListCard({
   title,
   pillLabel = null,
@@ -4419,6 +4419,12 @@ module.exports = {
   drawAmbientBackground,
   drawCardHeader,
   renderRankedListCard,
+  drawRankedRow,
+  measureRankChipWidth,
+  LIST_ROW_HEIGHT,
+  LIST_ROW_GAP,
+  LIST_COLUMN_GAP,
+  LIST_ROW_RADIUS,
   formatCompactNumber,
   getAvatarPalette,
   getRankPalette,
@@ -4474,7 +4480,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "3d19fe0556bd",
+    version: "93bc720aa313",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,
