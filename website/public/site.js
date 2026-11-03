@@ -1,5 +1,6 @@
-// A weboldal közös szkriptje (minden oldal betölti): felső sáv és menü, egyszeri beúszások, animációkapcsoló, és ahol
-// van mit kirajzolni, az élő adatok a bot pillanatképéből (/api/stats): a Discord számai, az 1v1 szerver állapota és
+// A weboldal közös szkriptje (minden oldal betölti): felső sáv és teljes képernyős menü, egyszeri beúszások,
+// animációkapcsoló, a főoldal kettéválásának billentyűi, a Community oldal bot-bemutatójának fülei, és ahol van mit
+// kirajzolni, az élő adatok a bot pillanatképéből (/api/stats): a Discord számai, az 1v1 szerver állapota, címe és
 // ELO-toplistája, valamint a Discord aktivitási toplistája. Minden név és szöveg textContent-ként kerül be.
 // Akadásmentesség: görgetéskor csak egy osztály vált a felső sávon; animáció csak CSS-ből megy (transform/opacity).
 (() => {
@@ -108,13 +109,19 @@
     window.addEventListener('scroll', update, { passive: true });
     update();
 
+    // Telefonon és tableten a menü teljes képernyős panel: nyitva a lap többi része nem érhető el (inert), a lap nem
+    // görög, és a fókusz a menüben marad; Escape vagy egy link bezárja.
     const button = $('[data-menu]', bar);
     const nav = $('#site-nav');
     if (!button || !nav) return;
+    const behind = [$('main'), $('.footer')].filter(Boolean);
     const setOpen = (open) => {
       bar.classList.toggle('is-open', open);
+      root.classList.toggle('menu-open', open);
       button.setAttribute('aria-expanded', String(open));
       button.setAttribute('aria-label', open ? 'Menü bezárása' : 'Menü');
+      for (const node of behind) node.inert = open;
+      if (open) $('a', nav)?.focus({ preventScroll: true });
     };
     button.addEventListener('click', () => setOpen(!bar.classList.contains('is-open')));
     nav.addEventListener('click', (event) => {
@@ -126,8 +133,49 @@
         button.focus();
       }
     });
-    window.matchMedia('(min-width: 1181px)').addEventListener('change', (event) => {
-      if (event.matches) setOpen(false);
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', (event) => {
+      if (event.matches && bar.classList.contains('is-open')) setOpen(false);
+    });
+  }
+
+  // A főoldal kettéválása. Az aktív oldalt (egérrel rámutatva vagy billentyűzetes fókusznál) a .split data-active
+  // jelölése mondja meg a CSS-nek: ettől tolódik el a penge, és sötétül el a másik oldal. (Nem :has(:hover): az a penge
+  // mozgása alatt minden képkockánál újraszámoltatta a stílust.) A ← és → billentyű a Community, illetve az 1v1 Arena
+  // oldalra viszi a fókuszt; Enter nyitja meg.
+  function setupSplit() {
+    const split = $('[data-split]');
+    if (!split) return;
+    const setActive = (name) => {
+      if (name) split.dataset.active = name;
+      else delete split.dataset.active;
+    };
+    for (const side of $$('[data-side]', split)) {
+      const name = side.dataset.side;
+      side.addEventListener('pointerenter', (event) => {
+        if (event.pointerType !== 'touch') setActive(name);
+      });
+      side.addEventListener('pointerleave', () => {
+        if (split.dataset.active === name) setActive(split.dataset.focus);
+      });
+      side.addEventListener('focus', () => {
+        if (!side.matches(':focus-visible')) return;
+        split.dataset.focus = name;
+        setActive(name);
+      });
+      side.addEventListener('blur', () => {
+        delete split.dataset.focus;
+        if (split.dataset.active === name) setActive(null);
+      });
+    }
+    const sides = { ArrowLeft: $('[data-side="community"]', split), ArrowRight: $('[data-side="arena"]', split) };
+    document.addEventListener('keydown', (event) => {
+      if (!(event.key in sides) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const active = document.activeElement;
+      const free = !active || active === document.body || split.contains(active);
+      if (!free || root.classList.contains('menu-open')) return;
+      if (window.scrollY > split.offsetHeight / 2) return;
+      event.preventDefault();
+      sides[event.key]?.focus();
     });
   }
 
@@ -255,6 +303,8 @@
     if (isNum(stats?.members) && stats.members >= 100) {
       $$('[data-members-round]').forEach((node) => { node.textContent = membersPhrase(stats.members); });
     }
+    // A főoldal Community-oldalán az óriás, körvonalas háttérszám (csak valódi adattal).
+    for (const node of $$('[data-ghost-members]')) node.textContent = isNum(stats?.members) ? formatNumber(stats.members) : '';
   }
 
   // --- 1v1 szerver ---------------------------------------------------------------------------------------------
@@ -386,7 +436,9 @@
     }
 
     for (const node of $$('[data-arena-address]')) node.textContent = arenaAddress ? `connect ${arenaAddress}` : '–';
+    for (const node of $$('[data-arena-ip]')) node.textContent = arenaAddress ?? 'Még nincs beállítva';
     for (const button of $$('[data-arena-copy]')) button.hidden = !arenaAddress;
+    for (const link of $$('[data-connect-optional]')) link.hidden = !hasAddress;
     for (const node of $$('[data-arena-now]')) node.textContent = players !== null && max !== null ? `${players} / ${max}` : '–';
     for (const host of $$('[data-arena-top3]')) renderTop3(host, rows);
     for (const host of $$('[data-arena-rows]')) renderBoardRows(host, rows, { short: host.dataset.arenaRows !== 'full' });
@@ -421,19 +473,25 @@
     for (const host of $$('[data-arena-top3]')) {
       if ($('.mini-top__empty', host)) host.replaceChildren(el('li', 'mini-top__empty', 'A toplista most nem érhető el.'));
     }
+    for (const node of $$('[data-arena-ip]')) {
+      if (node.textContent === '–') node.textContent = 'Most nem érhető el';
+    }
     for (const host of $$('[data-arena-rows]')) {
       if ($('.lb__empty', host)) host.replaceChildren(el('li', 'lb__empty', 'A toplista most nem érhető el, nézz vissza kicsit később.'));
     }
   }
 
+  // Másolás egy kattintással: data-arena-copy="ip" a szerver címét (IP:port), az üres data-arena-copy a konzolparancsot
+  // („connect IP:port”) másolja.
   function setupCopy() {
     for (const button of $$('[data-arena-copy]')) {
       const label = $('[data-arena-copy-label]', button);
       const original = label?.textContent ?? '';
+      const ipOnly = button.dataset.arenaCopy === 'ip';
       let timer = 0;
       button.addEventListener('click', async () => {
         if (!arenaAddress) return;
-        const text = `connect ${arenaAddress}`;
+        const text = ipOnly ? arenaAddress : `connect ${arenaAddress}`;
         let ok = true;
         try {
           await navigator.clipboard.writeText(text);
@@ -598,6 +656,28 @@
     syncBoardTabs();
     drawBoard();
     renderBoardPeriod();
+    renderFaces();
+  }
+
+  // A Community oldal Discord-kártyáján a legaktívabb tagok profilképei (a heti lista, ha van, különben az összesített).
+  let facesKey = '';
+  function renderFaces() {
+    const host = $('[data-faces]');
+    const box = $('[data-faces-box]');
+    if (!host || !box) return;
+    const weekly = Boolean(board.week?.top.length);
+    const entries = (weekly ? board.week.top : board.all).slice(0, 8);
+    box.hidden = !entries.length;
+    const key = JSON.stringify([weekly, entries.map((entry) => [entry.name, entry.avatarUrl])]);
+    if (!entries.length || key === facesKey) return;
+    facesKey = key;
+    const label = $('[data-faces-label]', box);
+    if (label) label.textContent = weekly ? 'A hét legaktívabbjai' : 'A legaktívabbak';
+    host.replaceChildren(...entries.map((entry) => {
+      const node = avatarNode(entry);
+      node.title = entry.name;
+      return node;
+    }));
   }
 
   function selectBoardView(view, { focus = false } = {}) {
@@ -634,6 +714,50 @@
       if (location.hash === WEEK_HASH) selectBoardView('week');
     });
     setInterval(() => { if (!document.hidden) renderBoardPeriod(); }, 30_000);
+  }
+
+  // --- A CS2 HUN bot bemutatója (Community oldal): fülekkel váltható jelenetek ------------------------------------
+  // JS nélkül a jelenetek egymás alatt látszanak. A kiválasztott jelenet egyszer animál (.is-active), a többi rejtve.
+
+  function setupShowcase() {
+    const box = $('[data-showcase]');
+    const tabs = $('[data-showcase-tabs]', box ?? document);
+    if (!box || !tabs) return;
+    const list = $$('[role="tab"]', tabs);
+    const scenes = list.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
+    if (!list.length || scenes.some((scene) => !scene)) return;
+    const select = (index, { focus = false } = {}) => {
+      list.forEach((tab, i) => {
+        const on = i === index;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        scenes[i].hidden = !on;
+        scenes[i].classList.toggle('is-active', on);
+      });
+      if (focus) {
+        list[index].focus();
+        list[index].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+      }
+    };
+    tabs.hidden = false;
+    box.classList.add('is-ready');
+    select(Math.max(0, list.findIndex((tab) => tab.getAttribute('aria-selected') === 'true')));
+    tabs.addEventListener('click', (event) => {
+      const tab = event.target.closest('[role="tab"]');
+      if (tab) select(list.indexOf(tab));
+    });
+    tabs.addEventListener('keydown', (event) => {
+      const current = list.indexOf(document.activeElement);
+      if (current < 0) return;
+      const moves = {
+        ArrowDown: current + 1, ArrowRight: current + 1, ArrowUp: current - 1, ArrowLeft: current - 1, Home: 0, End: list.length - 1,
+      };
+      if (!(event.key in moves)) return;
+      event.preventDefault();
+      select((moves[event.key] + list.length) % list.length, { focus: true });
+    });
+    // A #modok horgony (régi rövid link) a csapatkereső jelenetre visz.
+    if (location.hash === '#modok') select(0);
   }
 
   // --- Adatok -------------------------------------------------------------------------------------------------
@@ -674,7 +798,8 @@
 
   function init() {
     const steps = [
-      setupHashGuard, setupReveal, setupTopbar, setupBrandLinks, setupBoardTabs, setupCopy, setupMotionToggle, setupSeason,
+      setupHashGuard, setupReveal, setupTopbar, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy,
+      setupMotionToggle, setupSeason,
     ];
     for (const step of steps) {
       // Egy hibás lépés ne vigye magával a többit (és a tartalom se maradjon láthatatlan).
@@ -686,7 +811,7 @@
     }
     root.dataset.ready = '1';
     // Élő adat csak ott kell, ahol van mit kirajzolni.
-    if ($('[data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows]')) {
+    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => {

@@ -15,6 +15,7 @@ const publicDir = path.resolve(here, '..', 'public');
 // fájl → az oldal kulcsa (a menüben ez kapja az aria-current="page" jelölést).
 export const PAGES = {
   'index.html': 'home',
+  'kozosseg.html': 'kozosseg',
   '1v1.html': '1v1',
   'skins.html': 'skins',
   'frissitesek.html': 'frissitesek',

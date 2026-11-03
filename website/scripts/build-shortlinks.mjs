@@ -1,11 +1,11 @@
-// A főoldal szekcióinak rövid, megosztható linkjei: cs2hun.hu/toplista, /bot, /gyik … Ezek kis statikus oldalak, saját
-// megosztási képpel és szöveggel (a Discord, a Messenger stb. ezt mutatja a link mellett), és azonnal továbbvisznek a
-// főoldal megfelelő részére (/#toplista …). Erre azért van szükség, mert a # utáni részt a Discord nem kapja meg, így a
-// cs2hun.hu/#bot mindig a főoldal képét mutatná.
+// A Community oldal (/kozosseg) szekcióinak rövid, megosztható linkjei: cs2hun.hu/toplista, /bot, /gyik … Ezek kis
+// statikus oldalak, saját megosztási képpel és szöveggel (a Discord, a Messenger stb. ezt mutatja a link mellett), és
+// azonnal továbbvisznek a Community oldal megfelelő részére (/kozosseg#toplista …). Erre azért van szükség, mert a #
+// utáni részt a Discord nem kapja meg. (A 2026. novemberi újratervezés előtt ezek a részek a főoldalon voltak.)
 //
 //   node scripts/build-shortlinks.mjs      → public/<név>.html (a Cloudflare Pages /<név> címen szolgálja ki)
 //
-// Az oldalak nem kerülnek a keresőkbe (noindex), a főoldal a kanonikus. A megosztási képek a scripts/og-card.html
+// Az oldalak nem kerülnek a keresőkbe (noindex), a Community oldal a kanonikus. A megosztási képek a scripts/og-card.html
 // sablonból készülnek (node scripts/render-og.mjs <név>); a kép neve minden cseréhez új legyen (a Discord URL szerint
 // gyorsítótáraz). Új rövid linknél a public/_routes.json "include" listájába is vedd fel (a www → cs2hun.hu átirányítás miatt).
 // A /frissitesek nem rövid link, hanem önálló oldal (public/frissitesek.html, mind a 15 frissítés): azt kézzel szerkeszd.
@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
 const ORIGIN = 'https://cs2hun.hu';
 
-// név (a cím: /név), a főoldal horgonya, az oldal címe (h1), a megosztás címe és leírása, a kép és a leírása, a gomb felirata.
+// név (a cím: /név), a Community oldal horgonya, az oldal címe (h1), a megosztás címe és leírása, a kép és a leírása, a gomb felirata.
 // A megosztás címe csak a név és a rész neve („Counter-Strike 2 Hungary toplista”): a mondatot a megosztási kép mondja el.
 const LINKS = [
   {
@@ -74,7 +74,7 @@ const LINKS = [
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function page(link) {
-  const target = `/#${link.hash}`;
+  const target = `/kozosseg#${link.hash}`;
   const url = `${ORIGIN}/${link.name}`;
   const image = `${ORIGIN}/img/${link.image}`;
   return `<!doctype html>

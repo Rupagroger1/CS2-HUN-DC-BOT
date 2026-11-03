@@ -2,3 +2,5 @@
 /googlec605b000efbfd399.html /gsc-verification.txt 200
 # A böngészők és a keresők a /favicon.ico címet is kérik.
 /favicon.ico /img/favicon-64.png 200
+# A Community oldal angol címe (a főoldal „Community” iránya): állandó átirányítás a magyar címre.
+/community /kozosseg 301

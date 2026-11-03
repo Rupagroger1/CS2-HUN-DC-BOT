@@ -20,7 +20,7 @@ html[data-season="xmas"] .brand::after {
   pointer-events: none;
 }
 
-html[data-season="xmas"] .final__glow {
+html[data-season="xmas"] .cta__box::before {
   background:
     radial-gradient(45% 90% at 10% 110%, rgba(214, 32, 46, 0.3), transparent 70%),
     radial-gradient(45% 90% at 90% -10%, rgba(63, 143, 95, 0.32), transparent 70%);
