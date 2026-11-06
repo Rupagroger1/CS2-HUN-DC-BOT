@@ -14,6 +14,7 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const DAY_MS = 24 * 60 * 60_000;
+  const HOUR_MS = 60 * 60_000;
   const POLL_MS = 3000;
   const POLL_LIMIT_MS = 90_000;
   const dayFormat = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', month: 'short', day: 'numeric' });
@@ -83,8 +84,12 @@
       .filter((point) => Array.isArray(point) && h.isNum(point[0]) && h.isNum(point[1]))
       .map(([at, elo]) => ({ at, elo }));
     const last = points.at(-1);
-    const now = h.isNum(profile.updatedAt) ? profile.updatedAt : Date.now();
-    if (last && last.elo !== profile.elo && now > last.at) points.push({ at: now, elo: profile.elo });
+    if (!last) return points;
+    // A görbe a mai napig tart: az utolsó párbaj óta az ELO nem változott (különben a profil is frissült volna). Így
+    // annál is olvasható, aki csak egy napja játszik (a pontjai nem nyomódnak egy függőleges vonallá).
+    const now = Math.max(Date.now(), h.isNum(profile.updatedAt) ? profile.updatedAt : 0);
+    if (now - last.at >= HOUR_MS) points.push({ at: now, elo: profile.elo });
+    else if (last.elo !== profile.elo) points.push({ at: Math.max(now, last.at + 1), elo: profile.elo });
     return points;
   }
 
@@ -161,7 +166,10 @@
       }
     }
     grid.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: H - PAD.bottom, y2: H - PAD.bottom, class: 'pchart__base' }));
-    for (const [at, anchor] of [[first.at, 'start'], [last.at, 'end']]) {
+    // A kezdő és a záró nap; ha ugyanaz a nap, vagy nem fér el egymás mellett, csak a záró.
+    const sameDay = dayFormat.format(first.at) === dayFormat.format(last.at) || x(last.at) - x(first.at) < 90;
+    const ends = sameDay ? [[last.at, 'end']] : [[first.at, 'start'], [last.at, 'end']];
+    for (const [at, anchor] of ends) {
       const label = svg('text', { x: x(at), y: H - 8, class: 'pchart__xlabel', 'text-anchor': anchor });
       label.textContent = dayFormat.format(at);
       grid.append(label);
