@@ -579,8 +579,9 @@ p {
   display: none;
 }
 
+/* flex: a gomb így nem szövegsorként igazodik (belépve, a profilképpel különben pár képponttal feljebb ülne). */
 .js .account {
-  display: block;
+  display: flex;
 }
 
 .account-btn {
