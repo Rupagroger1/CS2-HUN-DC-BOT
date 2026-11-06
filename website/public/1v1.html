@@ -70,10 +70,10 @@
   }
   </script>
   <script src="/boot.js?v=303d6531c7"></script>
-  <link rel="stylesheet" href="/styles.css?v=b7f2354353">
-  <link rel="stylesheet" href="/arena.css?v=10b27a1d32">
+  <link rel="stylesheet" href="/styles.css?v=06c56f6fc5">
+  <link rel="stylesheet" href="/arena.css?v=0613264086">
   <link rel="stylesheet" href="/season.css?v=864ab2038f">
-  <script src="/site.js?v=ab4049e584" defer></script>
+  <script src="/site.js?v=9d038eca75" defer></script>
 </head>
 <body class="page-arena">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -121,12 +121,19 @@
         <a class="nav__link" href="/parancsok">Parancsok</a>
         <a class="nav__link" href="/frissitesek">Frissítések</a>
         <div class="nav__extra">
-          <a class="btn btn--primary btn--lg" href="/discord" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
+          <a class="btn btn--primary btn--lg" href="/discord?src=1v1-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
-        <a class="icon-btn" href="/discord" rel="noopener" aria-label="Discord-szerver" title="Discord">
+        <div class="account">
+          <button class="icon-btn account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Belépés Steammel" title="Belépés Steammel" data-account>
+            <span class="account-btn__face" data-account-face></span>
+            <svg class="icon icon--fill account-btn__steam" aria-hidden="true"><use href="#i-steam"/></svg>
+          </button>
+          <div class="account-menu" data-account-menu hidden></div>
+        </div>
+        <a class="icon-btn topbar__discord" href="/discord?src=1v1-nav" rel="noopener" aria-label="Discord-szerver" title="Discord">
           <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
         </a>
         <a class="btn btn--primary btn--sm topbar__cta" href="/1v1#csatlakozas" data-connect>
@@ -298,16 +305,19 @@
       </div>
     </section>
 
-    <!-- ELO-toplista: a bot pillanatképének arena.top mezőjéből (legfeljebb 10 sor, név és ELO; győzelem–vereség nélkül). -->
+    <!-- ELO-toplista (mint a játék TAB-táblája): a bot pillanatképének arena.top mezőjéből (legfeljebb 10 sor, név és
+         ELO; győzelem–vereség nélkül). A név a játékos profiljára mutat (/jatekos/<slug>), ha van. Alatta a párbajfolyam
+         (mint a játék killfeedje): a bot 30 mp-enként küldi az elmúlt órák párbajait (site.js: data-feed). -->
     <section class="section" id="toplista" aria-labelledby="toplista-title">
       <div class="container">
         <header class="section__head" data-reveal>
           <p class="kicker">ELO-toplista</p>
           <h2 class="section__title" id="toplista-title">A szerver <em>legjobbjai.</em></h2>
-          <p class="section__sub">Élőben frissül. A listára az kerül, akinek legalább 10 párbaja van. A Discordon a <code class="code">/1v1 toplista</code>, a játékban a <code class="code">!top</code> paranccsal is megnézheted.</p>
+          <p class="section__sub">Élőben frissül. A listára az kerül, akinek legalább 10 párbaja van; a nevekre kattintva a játékos profilját látod (ELO-görbe, legutóbbi párbajok). A Discordon a <code class="code">/1v1 toplista</code>, a játékban a <code class="code">!top</code> paranccsal is megnézheted.</p>
         </header>
         <div class="elo">
-          <div class="lb panel" data-reveal>
+          <div class="lb lb--tab panel" data-reveal>
+            <div class="lb__bar" aria-hidden="true"><span>CS2 HUN | 1v1 Aréna</span><span>ELO-toplista</span></div>
             <div class="lb__head" aria-hidden="true"><span>#</span><span>Játékos</span><span>Rang</span><span>ELO</span></div>
             <ol class="lb__rows" data-arena-rows="full">
               <li class="lb__empty">A toplista betöltése…</li>
@@ -323,8 +333,18 @@
               <li><b>+1</b><span>pont jár a fejlövéses győzelemért (a vesztestől ezért nem vonunk le többet).</span></li>
               <li><b>10</b><span>párbajért kaphat pontot ugyanaz a pár 24 órán belül; a többi párbaj is számít a győzelmek közé, csak pont nem jár érte.</span></li>
             </ul>
-            <p class="elo-card__note">A Discordon a <code class="code">/stat</code> paranccsal összekötheted a Steam-fiókodat: így a toplistán a Discord-neveddel szerepelsz. A saját állásod: <code class="code">/1v1 profil</code>, a játékban <code class="code">!elo</code>.</p>
+            <p class="elo-card__note">A Discordon a <code class="code">/stat</code> paranccsal összekötheted a Steam-fiókodat: így a toplistán a Discord-neveddel szerepelsz. A saját állásod: <code class="code">/1v1 profil</code>, a játékban <code class="code">!elo</code>, a weboldalon Steammel belépve a felső sáv fiókgombjából (Profilom).</p>
           </aside>
+        </div>
+
+        <div class="killfeed panel" id="parbajok" data-reveal aria-labelledby="feed-title">
+          <header class="killfeed__head">
+            <h3 id="feed-title"><span class="live-dot" aria-hidden="true"></span>Párbajfolyam</h3>
+            <p>Az elmúlt órák párbajai, ahogy a játékban a jobb felső sarokban: a győztes, a fegyver, a fejlövés (HS), a vesztes és a kapott ELO. 30 másodpercenként frissül.</p>
+          </header>
+          <ol class="feed" data-feed="10" aria-live="off">
+            <li class="feed__empty">A párbajfolyam betöltése…</li>
+          </ol>
         </div>
       </div>
     </section>
@@ -480,7 +500,7 @@
           </a>
           <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
           <div class="footer__social">
-            <a class="social" href="/discord" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
+            <a class="social" href="/discord?src=1v1-footer" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
             </a>
             <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 HUN a TikTokon" title="TikTok">
@@ -491,7 +511,7 @@
         <nav class="footer__col" aria-label="Community">
           <h2>Community</h2>
           <ul>
-            <li><a href="/discord" rel="noopener">Discord-szerver</a></li>
+            <li><a href="/discord?src=1v1-footer" rel="noopener">Discord-szerver</a></li>
             <li><a href="/kozosseg">A közösség</a></li>
             <li><a href="/kozosseg#bot">A CS2 HUN bot</a></li>
             <li><a href="/parancsok">A bot parancsai</a></li>
@@ -503,6 +523,7 @@
           <ul>
             <li><a href="/1v1" aria-current="page">A szerver</a></li>
             <li><a href="#toplista">ELO-toplista</a></li>
+            <li><a href="/jatekos">Játékosprofilok</a></li>
             <li><a href="#rangok">Rangok</a></li>
             <li><a href="/skins">Skinválasztó</a></li>
           </ul>
@@ -519,7 +540,7 @@
         </nav>
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a toplistán a Discord-profilképek pedig a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a Discord-gombok kattintásait pedig csak naponta, oldalanként összesítve számoljuk. A toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
         <button class="motion-toggle" type="button" data-motion-toggle>
           <span data-motion-label>Animációk kikapcsolása</span>
         </button>

@@ -926,6 +926,148 @@
   color: var(--mute);
 }
 
+/* A teljes toplista a játék TAB-táblájának mintájára: felső sáv a szerver nevével, váltakozó sorok, egyenletes
+   számoszlopok. A név a játékos profiljára mutat. */
+.lb--tab {
+  padding: 0 0 6px;
+  background: linear-gradient(180deg, rgba(17, 17, 20, 0.96), rgba(12, 12, 15, 0.96));
+}
+
+.lb__bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 2px solid var(--red-fill);
+  background: linear-gradient(90deg, rgba(206, 41, 57, 0.22), rgba(206, 41, 57, 0.04) 70%);
+  font: 700 13px/1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.lb__bar span:last-child {
+  color: var(--dim);
+}
+
+.lb--tab .lb__head {
+  height: 38px;
+}
+
+.lb--tab .lb-row {
+  min-height: 52px;
+  border-top-color: rgba(255, 255, 255, 0.04);
+}
+
+.lb--tab .lb-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.022);
+}
+
+.lb--tab .lb-row--1 {
+  background: linear-gradient(90deg, rgba(232, 189, 84, 0.1), transparent 55%);
+}
+
+.lb--tab .lb-row__elo {
+  font-size: 24px;
+}
+
+a.lb-row__name:hover,
+a.lb-row__name:focus-visible {
+  color: var(--red-2);
+}
+
+/* Párbajfolyam (az 1v1 oldalon a toplista alatt): balra a cím, jobbra a sorok egymás alatt, jobbra zárva, sötét
+   sávokban, mint a játék killfeedje (a saját párbaj piros keretet kap). */
+.killfeed {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.6fr);
+  align-items: start;
+  gap: 20px 40px;
+  margin-top: clamp(16px, 2.4vw, 28px);
+  padding: clamp(20px, 2.6vw, 30px);
+}
+
+.killfeed__head h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font: 900 26px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.killfeed__head p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.killfeed .feed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.killfeed .kf {
+  grid-template-columns: auto auto auto auto auto;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.killfeed .kf--you {
+  background: rgba(244, 63, 82, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(244, 63, 82, 0.7);
+}
+
+.killfeed .kf__name {
+  max-width: 24ch;
+}
+
+.killfeed .kf__delta {
+  min-width: 34px;
+}
+
+.killfeed .feed__empty {
+  align-self: stretch;
+}
+
+@media (max-width: 860px) {
+  .killfeed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .killfeed {
+    padding: 18px 12px;
+  }
+
+  .killfeed__head {
+    padding: 0 6px;
+  }
+
+  .killfeed .feed {
+    align-items: stretch;
+  }
+
+  .killfeed .kf {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    padding: 8px 10px;
+  }
+
+  .killfeed .kf__name {
+    max-width: none;
+  }
+}
+
 /* Rangjelzés (a toplistán): színes rombusz és a rang rövid neve. A színt a tier--… osztály adja. */
 .tier {
   --tc: var(--t-silver);

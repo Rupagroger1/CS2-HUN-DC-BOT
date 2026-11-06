@@ -1,7 +1,9 @@
 # CS2 Hungary – weboldal (cs2hun.hu)
 
 Cloudflare Pages projekt (`cs2hun`), build nélküli, sima HTML/CSS/JS. A bot ötpercenként feltölti a szerver pillanatképét
-(`functions/api/push.js` → KV `SITE_DATA`), az oldal ezt olvassa a `/api/stats` címről.
+(`functions/api/push.js` → KV `SITE_DATA`), 30 másodpercenként az élő adatot (`functions/api/live.js` → D1 `CARD_DB`), az
+oldal a kettőt összefésülve olvassa a `/api/stats` címről. A játékosprofilokat (`/jatekos/<slug>`) is a bot tölti fel; lásd
+lent *Játékosprofilok, élő adat, Discord-kattintások*.
 
 ## Felépítés
 
@@ -16,7 +18,8 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | `public/kozosseg.html` + `public/community.css` | a Community oldal (`/kozosseg`): bemutatkozás a Discord-szerver élő kártyájával, a közösség értékei, a CS2 HUN bot fülekkel váltható bemutatója, aktivitási toplista, GYIK és szabályzat. Lásd lent *Community* |
 | `public/1v1.html` + `public/arena.css` | az 1v1 Arena oldal (`/1v1`): élő szerverkártya (állapot, pálya, létszám, a cím egy kattintással másolható, csatlakozás), szerverinformációk, a létra és a négy kör, a most futó pálya és a pályaszavazás, ELO-toplista, rangok, csatlakozási útmutató, parancsok, szabályok, skinek; lásd lent *Az 1v1 oldal* |
 | `public/styles.css` | a közös dizájnrendszer: színek és betűk (`:root`), felső sáv és teljes képernyős menü, gombok, panelek, szekciófejlécek, címkék, állapotjelző, lenyílók, számsor, záró felhívás, aloldal-keret (`.doc`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
-| `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, egyszeri beúszás, animációkapcsoló, a főoldal kettéválásának állapota (`data-active`) és billentyűi, a bot-bemutató fülei, és ahol kell, az élő adat (`/api/stats`): Discord-számok, az aréna állapota, címe és ELO-toplistája (rangokkal), aktivitási toplista fülekkel, a legaktívabbak profilképei |
+| `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a főoldal kettéválásának állapota (`data-active`) és billentyűi, a bot-bemutató fülei, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, az aréna állapota, címe és ELO-toplistája (rangokkal, a nevek a játékosprofilra mutatnak), a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel, a legaktívabbak profilképei. A profiloldal a `window.cs2hun` segédeit használja |
+| `public/jatekos.html` + `public/player.css` + `public/player.js` | a játékosprofil (`/jatekos/<slug>`) sablonja és szkriptje; magában a `/jatekos` kezdőoldal. Lásd lent *Játékosprofilok* |
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`), a főoldal nyitóanimációjának módja (`data-intro`) és az évszak – ettől nem villan fel a tartalom betöltéskor; kikapcsolt animációknál az oldalátmenetet is átugorja |
 | `public/img/bot/*.webp` | a bot saját kártyái (rang, kredit, szintlépés) a bot-bemutatóhoz: az `assets/kartyak-bemutato.png` kivágásai, kicsinyítve |
 | `public/img/smoke-mono.webp` | a korábbi hero füstjének fekete-fehér állóképe (a főoldal aréna-fele, az 1v1 hero és az aloldalak teteje) |
@@ -26,7 +29,8 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
 | `public/img/arena/*.webp` | a körök fegyverei és a skin-ízelítő képei (a WeaponPaints nyilvános képeiből, helyben, kicsinyítve, webp-ben) |
-| `functions/` | `/api/stats`, `/api/push` (a botnak), `/api/card/*` (rangkártya-szerkesztő), `/api/skins/*` (skinválasztó), `/discord` (átirányítás a meghívóra) |
+| `functions/` | `/api/stats`, `/api/push` és `/api/live` (a botnak), `/api/arena/*` (profilok és képeik, a botnak), `/jatekos/<slug>` (profiloldal), `/og/jatekos/<slug>.jpg` (megosztási kép), `/api/account` (a belépett látogató), `/api/card/*` (rangkártya-szerkesztő, a profilból kért szerkesztő is), `/api/skins/*` (skinválasztó), `/discord` (átirányítás a meghívóra, kattintásméréssel), `/api/discord-clicks` (a botnak) |
+| `lib/arenaApi.js` | az élő adat, a profilok, a kattintások és a profilból kért szerkesztő közös része (táblák, ellenőrzések, a profiloldal kitöltése `renderProfilePage`, a tartalék CSP) |
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/skins.html` + `skins.css` + `skins.js` | a skinválasztó (`/skins`), Steam-belépéssel, lásd lent *Skinválasztó* |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
@@ -258,23 +262,30 @@ Az ingyenes Cloudflare-csomagban a **függvényhívások** (Pages Functions) sz�
 fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. Ezért:
 
 - **`public/_routes.json`**: a függvények csak az oldalak címein (`/`, `/kozosseg`, `/biztonsag`, `/parancsok`, `/csapattars-keresese`, `/kartya`
-  – a www és a pages.dev átirányítása miatt), a `/discord`-on és az `/api/*` alatt futnak. Nélküle a gyökérben lévő
+  – a www és a pages.dev átirányítása miatt), a játékosprofilokon (`/jatekos`, `/jatekos/*`) és képeiken (`/og/*`), a `/discord`-on
+  és az `/api/*` alatt futnak. Nélküle a gyökérben lévő
   `_middleware.js` miatt **minden** kérés (minden CSS, JS, kép, betű) függvényhívás lenne: egy oldalmegnyitás kb. 15 hívás.
   Új oldalnál a címét ide is fel kell venni (különben a www-címe nem irányít át). Legfeljebb 100 szabály lehet.
 - **Ha a napi keret mégis elfogy**: a projekt alapból „fail open” módban van, vagyis a Cloudflare a függvények helyett a statikus
   fájlokat szolgálja ki. Az oldal ilyenkor is betölt, csak az élő számok helyén „–” áll, a `/discord` a tartalék oldalra visz
   (`public/discord.html`), a kártyaszerkesztő pedig éjfélig (UTC) nem ment. Ezt ne állítsd „fail closed”-ra.
-- **Élő adatok**: a böngésző 2 percenként kéri le (`site.js`, `REFRESH_MS`, csak azokon az oldalakon, ahol van mit kirajzolni: a főoldalon, a `/kozosseg`-en és az `/1v1`-en; a bot úgyis csak 5 percenként tölt fel), fülváltáskor
-  legfeljebb percenként; a válasz a peremhálózaton 60 mp-ig gyorsítótárazott (egy KV-olvasás percenként és adatközpontonként).
-  A `/discord` a meghívót 5 percig gyorsítótárazza. A KV-hiba nem 500-as hiba, hanem rövid `503` válasz.
-- **Becslés**: oldalmegnyitásonként 1 hívás + látogatónként 2 percenként 1 + a bot (5 percenként 1 feltöltés, a kártyaszerkesztő
-  percenként 1, nyitott szerkesztőnél 4 mp-enként). Néhány ezer látogató egy nap alatt bőven belefér.
+- **Élő adatok**: a böngésző 30 másodpercenként kéri le (`site.js`, `REFRESH_MS`, csak a **látható** fülön és csak azokon az
+  oldalakon, ahol van mit kirajzolni: a főoldalon, a `/kozosseg`-en és az `/1v1`-en; a tulajdonos döntése, 2026. november:
+  gyakori frissítés WebSocket helyett), fülváltáskor legfeljebb 30 mp-enként; a válasz a böngészőben és a peremhálózaton 20 mp-ig
+  gyorsítótárazott (egy KV- és egy D1-olvasás 20 mp-enként és adatközpontonként). A `/discord` a meghívót 5 percig
+  gyorsítótárazza (a kattintást ettől még számolja). A KV-hiba nem 500-as hiba, hanem rövid `503` válasz.
+- **Becslés**: oldalmegnyitásonként 1 hívás + látogatónként, amíg a fül látható, 30 mp-enként 1 (egy 5 perces látogatás kb. 10
+  hívás) + a bot (30 mp-enként 1 élő adat = napi 2 880, 5 percenként 1 pillanatkép, a profilok csak változáskor, a
+  kártyaszerkesztő percenként 1, nyitott szerkesztőnél 4 mp-enként). Napi néhány ezer látogatás belefér a 100 000-be; ha a
+  Cloudflare-en (Workers & Pages → Metrics) a hívások tartósan 70 000 fölött járnak, a `REFRESH_MS`-t érdemes 60 mp-re emelni.
+  A D1 ingyenes kerete (napi 5 millió olvasott és 100 000 írt sor) ehhez bőven elég.
 - **Helyi terhelési próba**: `website/.dev.vars`-ba `SYNC_TOKEN=…`, `npx wrangler d1 migrations apply cs2hun-card --local`,
   `npx wrangler pages dev --port 8788`, majd például `npx autocannon -c 100 -d 10 http://127.0.0.1:8788/api/stats`.
 - **Ajánlott Cloudflare-beállítás** (a kódon kívül): egy *Rate limiting* szabály (Security → WAF → Rate limiting rules; az ingyenes
-  csomagban egy szabály jár): ha az URI path `/api/stats`, `/api/card/session` vagy `/api/card/order`, akkor IP-címenként
-  10 másodperc alatt 30 kérés felett blokkolás 10 másodpercig. A bot végpontjait (`/api/push`, `/api/card/poll`,
-  `/api/card/result`) és a `/discord`-ot ne vedd bele (a mobilszolgáltatók sok előfizetőt engednek ki egy IP-címen, a
+  csomagban egy szabály jár): ha az URI path `/api/stats`, `/api/account`, `/api/card/session`, `/api/card/order` vagy
+  `/api/card/request`, akkor IP-címenként 10 másodperc alatt 30 kérés felett blokkolás 10 másodpercig. A bot végpontjait
+  (`/api/push`, `/api/live`, `/api/arena/*`, `/api/card/poll`, `/api/card/result`, `/api/card/request-result`,
+  `/api/discord-clicks`) és a `/discord`-ot ne vedd bele (a mobilszolgáltatók sok előfizetőt engednek ki egy IP-címen, a
   „Csatlakozom” gomb ne akadjon el; a `/discord` úgyis gyorsítótárazott). Egy blokkolás csak annyit jelent, hogy pár
   másodpercig nem frissülnek az élő számok. A *Bot Fight Mode*-ot és az *Under Attack* módot ne kapcsold be tartósan: a bot feltöltéseit
   (és a keresőket, AI-crawlereket) is megakaszthatják.
@@ -345,8 +356,9 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   `site.js` ebből tölti ki a dobozokat (`[data-arena]`, `data-state`: `loading` | `soon` | `online` | `offline` | `unknown`);
   15 percnél régebbi pillanatképnél „Ismeretlen”, és ha az adat nem érhető el (pl. a Cloudflare épp nem futtatja a
   függvényeket), szintén „Ismeretlen”. „Hamarosan” állapotban (nincs szerver) a Csatlakozás gombok a Discordra visznek.
-- **Toplista** (`/1v1#toplista`): a pillanatkép `arena.top` mezője, legfeljebb 10 sor:
-  `{ rank, name, elo, wins, losses }` (azonosítók nélkül). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
+- **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője, legfeljebb 10 sor:
+  `{ rank, name, elo, wins, losses, slug }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). A név a profilra
+  mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
   döntése, 2026-11-01): helyezés, név, rang (az ELO-ból) és ELO. A név az összekötött tag Discord-neve (a
   `WEBSITE_HIDDEN_USER_IDS`-ben lévőké „Rejtett tag”), a többieké a játékbeli név (linket tartalmazó név helyett „Játékos
   (link a névben)”). A `site.js` textContent-ként írja be. A rangsávon a toplista első helyezettje is látszik.
@@ -355,10 +367,16 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   magától is megnyitja a Steamet (egyszer). Az „IP másolása” egy kattintással a szerver címét (`host:port`), a
   „Konzolparancs” a `connect <cím>` szöveget másolja. Amíg nincs szerver, a cím helyén „Még nincs beállítva” áll, és a
   másolás gombjai nem látszanak.
-- **Valós idejű?** Az adat a bot pillanatképe: a bot percenként kérdezi a szervert, de csak 5 percenként tölt fel (a Cloudflare
-  KV ingyenes keretében napi 1 000 írás fér el), és a böngésző 2 percenként kér újat; az „Frissítve: … perce” sor ezt mutatja.
-  Gyakoribb frissítéshez a feltöltést kellene sűríteni, ami a KV-kerettel ütközik; a Cloudflare a játékszervert közvetlenül
-  (UDP-n, A2S) nem tudja lekérdezni.
+- **Párbajfolyam** (`#parbajok`, mint a játék killfeedje): az elmúlt 6 óra legfeljebb 12 párbaja az élő adatból
+  (`feed`: `{ at, winner: { name, slug }, loser: { name, slug }, gain, loss, rated, hs, weapon }`), a nevek ugyanúgy, mint a
+  toplistán (összekötött tag: Discord-név, rejtett tag: „Rejtett tag”, a többiek: játékbeli név linkek nélkül). A főoldal
+  aréna-felén a legutóbbi kettő látszik (linkek nélkül, mert az egész fél egy link; alacsony képernyőn és álló telefonon nem).
+  Belépve a saját párbaj piros keretet kap.
+- **Valós idejű?** Majdnem: a bot az élő részt (online, hangban, a szerver állapota és pályája, a párbajfolyam) 30
+  másodpercenként küldi a D1-be (`/api/live`; a KV napi 1 000 írása ehhez kevés lenne), a böngésző 30 mp-enként kér újat, a válasz
+  20 mp-ig gyorsítótárazott – a késés így legfeljebb kb. egy perc. A taglétszám és a toplisták továbbra is az 5 perces
+  pillanatképből jönnek. 10 percnél régebbi élő adatnál (pl. a bot újraindul) csak a pillanatkép számít. A Cloudflare a
+  játékszervert közvetlenül (UDP-n, A2S) nem tudja lekérdezni, WebSocket pedig a tulajdonos döntése szerint nincs.
 - **Pályák** (`#palyak`): a most futó pálya élőben (a pillanatkép `arena.map`), mellette a pályaváltás módja (15 perces pályák,
   `rtv`, `nominate`, `!nextmap`, `!maps`). A teljes pályalista a szerver Workshop-gyűjteményéből jön (a panelen állítható,
   `docs/1v1-szerver.md`: `set-collection`), és most nincs a weboldal adatában: a megjelenítéséhez a gyűjtemény azonosítója kell
@@ -369,3 +387,45 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   `src/services/arenaRatings.js`-éből és az `.env` alapértékeiből jönnek (`ARENA_ELO_PAIR_DAILY_LIMIT`, `ARENA_TOPLIST_MIN_DUELS`).
 - **Képek**: a körök és a skin-ízelítő képei helyben vannak (`img/arena/`), a skinválasztó a WeaponPaints nyilvános képeit
   használja.
+
+## Játékosprofilok, élő adat, Discord-kattintások
+
+A tulajdonos kérésére (2026. november). Minden adat a rangkártya-szerkesztő D1-adatbázisában (`CARD_DB`, `cs2hun-card`) van,
+öt új táblában (a tulajdonos jóváhagyásával; `migrations/0004_live_profiles.sql`, a függvények maguk is létrehozzák őket):
+`site_live` (az élő adat és a helyezések), `arena_profiles`, `arena_cards`, `discord_clicks`, `card_requests`. A bot MySQL-je
+nem kerül ki a netre: a weboldal csak azt látja, amit a bot feltölt (`src/services/arenaWebsite.js`, beállítás nélkül indul,
+ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Discordon: `/admin weboldal`.
+
+- **Profil** (`/jatekos/<slug>`): annak van, akinek legalább annyi párbaja van, amennyi a toplistához kell (`ARENA_TOPLIST_MIN_DUELS`,
+  alapból 10), és nincs a `WEBSITE_HIDDEN_USER_IDS`-ben. Tartalma (a tulajdonos döntése): név és kép (összekötött tagnál a
+  Discord-név és -kép, egyébként a játékbeli név), ELO, rang, helyezés, legjobb ELO, párbajok száma, a 90 napos ELO-görbe
+  (napi záróértékek, rámutatásra a nap értéke, táblázatban is) és a legutóbbi 10 párbaj (ellenfél, fegyver, fejlövés, ±ELO).
+  **Győzelem–vereség összesítés nincs.** A cím nem a SteamID, hanem egy 10 jegyű kód: `HMAC-SHA256(WEBSITE_SYNC_TOKEN,
+  'cs2hun-profile:' + SteamID)` első 10 hexa jegye (`src/services/arenaProfileSlug.js`) – állandó, de a SteamID nem fejthető
+  vissza belőle. A profilok nem kerülnek a keresőkbe (`noindex`), és a sitemapben sincsenek.
+- **Feltöltés**: a bot 5 percenként (és másfél perccel indulás után) összegyűjti a profilokat, és csak a változottakat tölti
+  fel (`/api/arena/profiles`, 25-ösével); a kikerülteket (pl. elrejtett tag) azonnal törli, 6 óránként pedig mindent újra
+  feltölt, és a listán nem szereplőket a weboldalon is törli (`prune`). A helyezések egy sorban mennek (`site_live` → `arena_ranks`).
+- **Megosztási kép**: a bot rajzolja (`src/services/arenaProfileCard.js`, 1200×630 JPEG: név, kép, ELO, rang, helyezés,
+  ELO-görbe) és csak akkor tölti fel, ha a tartalma változott (`/api/arena/card`); a profiloldal `og:image` címkéje a kép
+  verzióját is tartalmazza, így a Discord az újat kéri le. Kép nélkül az 1v1 oldal általános képe megy.
+- **Az oldal**: a `functions/jatekos/[slug].js` a `public/jatekos.html` sablonba írja a címet, a megosztási címkéket és a profil
+  adatát (a `main` `data-profile` attribútumába, mert a CSP beágyazott szkriptet nem enged); a `player.js` rajzolja ki. A
+  `_headers` a függvények válaszaira nem vonatkozik: a biztonsági fejléceket a sablon statikus válaszából másolja, ha ott
+  nincs, a `lib/arenaApi.js` `FALLBACK_CSP`-jét teszi rá – ennek egyeznie kell a `_headers` CSP-jével (a
+  `.github/scripts/website-check.mjs` figyeli). A peremhálózat 60 mp-ig gyorsítótárazza.
+- **Közös Steam-belépés** (felső sáv, fiókgomb; a skinválasztóval közös): `/api/skins/login?state=…&to=<útvonal>` – a `to` csak
+  az oldal saját címei közül lehet (`lib/skinsApi.js`, `returnPath`), a Steam után oda tér vissza. A kulcs a böngészőben
+  marad (`localStorage`, `cs2hun-skins-session`), a név, a kép és a saját profil címe a `/api/account`-ból jön (eltéve
+  `cs2hun-account`, 12 óráig). A fiók menüje: Profilom, Skinjeim, Kilépés.
+- **Rangkártya-szerkesztő a profilból**: a saját profilon a „Rangkártya szerkesztése” gomb `POST /api/card/request` (2 percenként
+  egy). A link **nem** a böngészőbe megy (a `/stat` összekötés nincs ellenőrizve, bárki megadhat bármilyen SteamID-t):
+  a bot a következő lekérdezéskor (az élő adat válasza jelzi, ha vár kérés) a Steam-fiókhoz kötött Discord-tagnak privát
+  üzenetben küldi el. Állapotok: `sent`, `unlinked` (nincs összekötve), `ambiguous` (több tag is ugyanazt a SteamID-t adta
+  meg – ilyenkor senki nem kapja meg, a `/rank` gombjával nyitható), `dm_closed`, `error`, 10 perc után `expired`.
+- **Discord-kattintások**: minden `/discord` link `?src=<oldal>-<hely>` jelölést kap (`nav`, `menu`, `footer`; az oldalon belüli
+  gombok `?src=<oldal>`; a `layout.mjs` és a `build-commands.mjs` írja), a `functions/discord.js` naponta és forrásonként
+  számol (név, IP és süti nélkül; ismeretlen forrás: `other`, jelölés nélkül: `direct`). A Discordon: `/admin weboldal`
+  (az elmúlt 7 nap forrásonként; `GET /api/discord-clicks?days=…`).
+- **Próba**: `node scripts/website-test/arena-site.mjs` (a weboldal oldala: végpontok memóriás SQLite-tal, kamu Steam) és
+  `node scripts/website-test/arena-website.js` (a bot oldala: kamu Discord, kamu weboldal).

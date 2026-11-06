@@ -76,6 +76,7 @@ const { ArenaLogIngest } = require('./services/arenaLog');
 const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
 const { ArenaAdmins } = require('./services/arenaAdmins');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
+const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { withHungarianNames } = require('./services/commandLocales');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
@@ -660,6 +661,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     cardEditor.stop();
+    arenaWebsite.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
     arenaRatings.stopRetention();
@@ -682,6 +684,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     cardEditor.stop();
+    arenaWebsite.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
     arenaRatings.stopRetention();
@@ -1407,9 +1410,25 @@ const cardEditor = new CardEditorRelay(client, {
   token: process.env.WEBSITE_SYNC_TOKEN,
   editorUrl: process.env.CARD_EDITOR_URL,
   collectCardData: (guild, user, member) => require('./commands/rank').collectRankCardData(guild, user, member),
+  // A weboldali játékosprofilból kért szerkesztőhöz (Steam-fiók → összekötött tag).
+  ratings: arenaRatings,
   runtimeState,
 });
 client.cardEditor = cardEditor;
+// A weboldal élő adata (30 mp-enként: online, hangban, az 1v1 szerver, a friss párbajok) és a játékosprofilok
+// (cs2hun.hu/jatekos/…, megosztási képpel): ugyanaz a cím és titok, mint a weboldal-szinkroné.
+const arenaWebsite = new ArenaWebsiteSync(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  syncUrl: process.env.WEBSITE_SYNC_URL,
+  token: process.env.WEBSITE_SYNC_TOKEN,
+  hiddenUserIds: process.env.WEBSITE_HIDDEN_USER_IDS,
+  afkChannelIds: AFK_CHANNEL_IDS,
+  ratings: arenaRatings,
+  arenaServer,
+  cardEditor,
+  runtimeState,
+});
+client.arenaWebsite = arenaWebsite;
 const inviteTracker = new InviteTracker(client);
 client.inviteTracker = inviteTracker;
 
@@ -1914,6 +1933,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
+  runStartupBackground('Weboldal: élő adat és profilok', () => arenaWebsite.init());
   runStartupBackground('1v1 szerver', () => arenaServer.init());
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());

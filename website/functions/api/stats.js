@@ -1,7 +1,10 @@
-// GET /api/stats – a bot legutóbbi pillanatképe a KV-ból (taglétszám, online, toplista).
-// A válasz egy percig a böngészőben és – ahol a Cloudflare engedi – a peremen is cache-elődik, így egy
-// forgalmasabb nap sem fogyasztja el az ingyenes KV-olvasási keretet.
-const CACHE_SECONDS = 60;
+// GET /api/stats – a bot legutóbbi pillanatképe a KV-ból (taglétszám, toplisták, 5 percenként), összefésülve az élő
+// adattal a D1-ből (online, hangban, az 1v1 szerver állapota és a friss párbajok, 30 mp-enként; /api/live).
+// A válasz 20 mp-ig a böngészőben és a peremen is gyorsítótárazott (egy KV- és egy D1-olvasás 20 mp-enként és
+// adatközpontonként), így egy forgalmasabb nap sem fogyasztja el az ingyenes keretet.
+import { mergeLive } from '../../lib/arenaApi.js';
+
+const CACHE_SECONDS = 20;
 
 function json(body, status = 200, extraHeaders = {}) {
   return new Response(body, {
@@ -11,6 +14,17 @@ function json(body, status = 200, extraHeaders = {}) {
       ...extraHeaders,
     },
   });
+}
+
+async function readLive(env) {
+  if (!env.CARD_DB) return null;
+  try {
+    const row = await env.CARD_DB.prepare("SELECT body FROM site_live WHERE key = 'live'").first();
+    return row ? JSON.parse(row.body) : null;
+  } catch {
+    // Még nincs tábla (a bot még nem küldött élő adatot), vagy a D1 most nem érhető el: a pillanatkép magában is jó.
+    return null;
+  }
 }
 
 export async function onRequestGet({ request, env, waitUntil }) {
@@ -32,9 +46,15 @@ export async function onRequestGet({ request, env, waitUntil }) {
     waitUntil(cache.put(cacheKey, failure.clone()).catch(() => {}));
     return failure;
   }
-  const response = json(snapshot ?? JSON.stringify({ v: 1, empty: true }), 200, {
-    'cache-control': `public, max-age=${CACHE_SECONDS}`,
-  });
+  let parsed = null;
+  try {
+    parsed = snapshot ? JSON.parse(snapshot) : null;
+  } catch {
+    parsed = null;
+  }
+  const merged = mergeLive(parsed, await readLive(env));
+  const body = merged ? JSON.stringify(merged) : JSON.stringify({ v: 1, empty: true });
+  const response = json(body, 200, { 'cache-control': `public, max-age=${CACHE_SECONDS}` });
   waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
   return response;
 }

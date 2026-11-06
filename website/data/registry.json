@@ -902,6 +902,14 @@
           ]
         },
         {
+          "name": "weboldal",
+          "hu": "weboldal",
+          "type": "subcommand",
+          "description": "A weboldal Discord-gombjainak kattintásai az elmúlt 7 és 30 napban, forrásonként.",
+          "required": false,
+          "options": []
+        },
+        {
           "name": "teszt",
           "hu": "teszt",
           "type": "group",

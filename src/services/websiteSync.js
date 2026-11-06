@@ -14,6 +14,7 @@ const { WeeklyBoard, weekKeyOf, weekBounds } = require('./weeklyBoard');
 const { withTimeout } = require('./asyncUtils');
 const { isDatabaseUnavailableError } = require('../database');
 const { plainPlayerName } = require('./arenaServer');
+const { profileSlug } = require('./arenaProfileSlug');
 
 const DEFAULT_INTERVAL_MS = 5 * 60_000;
 const MIN_INTERVAL_MS = 60_000;
@@ -30,6 +31,17 @@ const USER_AGENT = 'CS2HUN-Bot (website-sync)';
 
 function parseIdList(value) {
   return new Set(String(value ?? '').split(/[\s,;]+/).map((id) => id.trim()).filter((id) => /^\d{5,25}$/.test(id)));
+}
+
+// Élő voice-létszám: botok és az AFK-csatornák nélkül (a weboldal élő adata is ezt használja: arenaWebsite.js).
+function countVoiceNow(guild, afkChannelIds = new Set()) {
+  let people = 0;
+  for (const state of guild.voiceStates.cache.values()) {
+    if (!state.channelId || state.channelId === guild.afkChannelId || afkChannelIds.has(state.channelId)) continue;
+    if (state.member?.user?.bot) continue;
+    people += 1;
+  }
+  return people;
 }
 
 function toCount(value) {
@@ -201,14 +213,17 @@ class WebsiteSyncService {
     return { ...status, top: this.lastArenaTop ?? [] };
   }
 
-  // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül).
+  // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül). A slug a
+  // weboldali játékosprofil címe (arenaWebsite.js tölti fel; a rejtett tagnak nincs profilja).
   async buildArenaTop(guild, ratings) {
     const rows = await ratings.getLeaderboard(TOP_LIMIT);
     return Promise.all(rows.map(async (row) => {
       let name = null;
+      let hidden = false;
       if (row.discordId) {
         if (this.hiddenUserIds.has(row.discordId)) {
           name = HIDDEN_NAME;
+          hidden = true;
         } else {
           const member = guild.members.cache.get(row.discordId)
             ?? await guild.members.fetch(row.discordId).catch(() => null);
@@ -221,19 +236,14 @@ class WebsiteSyncService {
         elo: row.elo,
         wins: row.wins,
         losses: row.losses,
+        slug: hidden ? null : profileSlug(this.token, row.steamId64),
       };
     }));
   }
 
   // Élő voice-létszám: botok és az AFK-csatornák nélkül.
   countVoiceNow(guild) {
-    let people = 0;
-    for (const state of guild.voiceStates.cache.values()) {
-      if (!state.channelId || state.channelId === guild.afkChannelId || this.afkChannelIds.has(state.channelId)) continue;
-      if (state.member?.user?.bot) continue;
-      people += 1;
-    }
-    return people;
+    return countVoiceNow(guild, this.afkChannelIds);
   }
 
   // A /toplista első helyezettjei (ugyanaz a szűrt rangsor). Aki kérte, hogy ne szerepeljen a weboldalon
@@ -337,4 +347,7 @@ class WebsiteSyncService {
 
 module.exports = {
   WebsiteSyncService,
+  countVoiceNow,
+  parseIdList,
+  HIDDEN_NAME,
 };

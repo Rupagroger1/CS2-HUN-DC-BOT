@@ -22,6 +22,7 @@ export const PAGES = {
   'biztonsag.html': 'biztonsag',
   'csapattars-keresese.html': 'csapattars',
   'kartya.html': 'kartya',
+  'jatekos.html': 'jatekos',
 };
 
 export const LAYOUT_FIX_HINT = 'futtasd: cd website && node scripts/build-layout.mjs, majd commitold az átírt HTML-fájlokat';

@@ -116,10 +116,10 @@
   }
   </script>
   <script src="/boot.js?v=303d6531c7"></script>
-  <link rel="stylesheet" href="/styles.css?v=b7f2354353">
+  <link rel="stylesheet" href="/styles.css?v=06c56f6fc5">
   <link rel="stylesheet" href="/community.css?v=68581a8850">
   <link rel="stylesheet" href="/season.css?v=864ab2038f">
-  <script src="/site.js?v=ab4049e584" defer></script>
+  <script src="/site.js?v=9d038eca75" defer></script>
 </head>
 <body>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -167,12 +167,19 @@
         <a class="nav__link" href="/parancsok">Parancsok</a>
         <a class="nav__link" href="/frissitesek">Frissítések</a>
         <div class="nav__extra">
-          <a class="btn btn--primary btn--lg" href="/discord" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
+          <a class="btn btn--primary btn--lg" href="/discord?src=kozosseg-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
-        <a class="btn btn--primary btn--sm topbar__cta" href="/discord" rel="noopener">
+        <div class="account">
+          <button class="icon-btn account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Belépés Steammel" title="Belépés Steammel" data-account>
+            <span class="account-btn__face" data-account-face></span>
+            <svg class="icon icon--fill account-btn__steam" aria-hidden="true"><use href="#i-steam"/></svg>
+          </button>
+          <div class="account-menu" data-account-menu hidden></div>
+        </div>
+        <a class="btn btn--primary btn--sm topbar__cta" href="/discord?src=kozosseg-nav" rel="noopener">
           <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
           <span class="btn__long">Discord</span><span class="btn__short">Belépés</span>
         </a>
@@ -198,7 +205,7 @@
           <p class="chero__lead">Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta. A nap bármelyik órájában akad csapattárs Premierhez, Versengőhöz, Szárnysegédhez és Faceithez – teljesen ingyen.</p>
           <p class="chero__motto"><span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>Csatlakozz, és soha többé ne játssz egyedül.</p>
           <div class="chero__actions">
-            <a class="btn btn--primary btn--xl" href="/discord" rel="noopener">
+            <a class="btn btn--primary btn--xl" href="/discord?src=kozosseg" rel="noopener">
               <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
               Csatlakozom a Discordhoz
             </a>
@@ -239,7 +246,7 @@
             <span class="guild__label" data-faces-label>A legaktívabbak</span>
             <div class="faces" data-faces></div>
           </div>
-          <a class="btn btn--primary btn--lg guild__join" href="/discord" rel="noopener">
+          <a class="btn btn--primary btn--lg guild__join" href="/discord?src=kozosseg" rel="noopener">
             Csatlakozás
             <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
           </a>
@@ -514,7 +521,7 @@
             </details>
             <details class="acc__item">
               <summary>Hogyan csatlakozhatok a Discordhoz? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Kattints a Discord gombra, vagy nyisd meg a <a class="textlink" href="/discord" rel="noopener">cs2hun.hu/discord</a> linket, és fogadd el a Discord-meghívót.</p>
+              <p>Kattints a Discord gombra, vagy nyisd meg a <a class="textlink" href="/discord?src=kozosseg" rel="noopener">cs2hun.hu/discord</a> linket, és fogadd el a Discord-meghívót.</p>
             </details>
             <details class="acc__item">
               <summary>Hogyan találok csapattársat CS2-höz magyarul? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
@@ -594,7 +601,7 @@
           <h2 class="cta__title" id="cta-title">Soha többé <em>egyedül.</em></h2>
           <p class="cta__sub">Lépj be, írd be a / jelet, és a bot már ott is van. A csapattársad valószínűleg már online.</p>
           <div class="cta__actions">
-            <a class="btn btn--primary btn--xl" href="/discord" rel="noopener">
+            <a class="btn btn--primary btn--xl" href="/discord?src=kozosseg" rel="noopener">
               <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
               Csatlakozom a Discordhoz
             </a>
@@ -619,7 +626,7 @@
           </a>
           <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
           <div class="footer__social">
-            <a class="social" href="/discord" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
+            <a class="social" href="/discord?src=kozosseg-footer" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
             </a>
             <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 HUN a TikTokon" title="TikTok">
@@ -630,7 +637,7 @@
         <nav class="footer__col" aria-label="Community">
           <h2>Community</h2>
           <ul>
-            <li><a href="/discord" rel="noopener">Discord-szerver</a></li>
+            <li><a href="/discord?src=kozosseg-footer" rel="noopener">Discord-szerver</a></li>
             <li><a href="/kozosseg" aria-current="page">A közösség</a></li>
             <li><a href="#bot">A CS2 HUN bot</a></li>
             <li><a href="/parancsok">A bot parancsai</a></li>
@@ -642,6 +649,7 @@
           <ul>
             <li><a href="/1v1">A szerver</a></li>
             <li><a href="/1v1#toplista">ELO-toplista</a></li>
+            <li><a href="/jatekos">Játékosprofilok</a></li>
             <li><a href="/1v1#rangok">Rangok</a></li>
             <li><a href="/skins">Skinválasztó</a></li>
           </ul>
@@ -658,7 +666,7 @@
         </nav>
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a toplistán a Discord-profilképek pedig a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a Discord-gombok kattintásait pedig csak naponta, oldalanként összesítve számoljuk. A toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
         <button class="motion-toggle" type="button" data-motion-toggle>
           <span data-motion-label>Animációk kikapcsolása</span>
         </button>
