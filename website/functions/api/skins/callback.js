@@ -6,10 +6,12 @@ import {
   SESSION_TTL_MS,
   STEAM_OPENID,
   avatarHash,
+  callbackUrl,
   ensureSchema,
   isConfigured,
   isState,
   newToken,
+  returnPath,
   sha256Hex,
 } from '../../../lib/skinsApi.js';
 
@@ -30,10 +32,10 @@ function freshNonce(nonce) {
   return Number.isFinite(issued) && age <= MAX_NONCE_AGE_MS && age >= -60_000;
 }
 
-function backToPage(origin, fragment) {
+function backToPage(origin, fragment, to = null) {
   return new Response(null, {
     status: 302,
-    headers: { location: `${origin}/skins#${fragment}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+    headers: { location: `${origin}${to ?? '/skins'}#${fragment}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
   });
 }
 
@@ -82,20 +84,22 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const params = url.searchParams;
   const state = params.get('state');
-  if (!isState(state)) return backToPage(url.origin, 'error=state');
-  if (params.get('openid.mode') === 'cancel') return backToPage(url.origin, 'error=cancel');
-  if (!isConfigured(env)) return backToPage(url.origin, 'error=config');
+  const to = returnPath(params.get('to'));
+  const back = (fragment) => backToPage(url.origin, fragment, to);
+  if (!isState(state)) return back('error=state');
+  if (params.get('openid.mode') === 'cancel') return back('error=cancel');
+  if (!isConfigured(env)) return back('error=config');
 
   const claimed = CLAIMED_ID.exec(params.get('openid.claimed_id') ?? '');
   const wellFormed = claimed
     && params.get('openid.mode') === 'id_res'
     && params.get('openid.op_endpoint') === STEAM_OPENID
     && params.get('openid.identity') === params.get('openid.claimed_id')
-    && params.get('openid.return_to') === `${url.origin}/api/skins/callback?state=${state}`
+    && params.get('openid.return_to') === callbackUrl(url.origin, state, to)
     && MUST_BE_SIGNED.every((field) => (params.get('openid.signed') ?? '').split(',').includes(field));
-  if (!wellFormed) return backToPage(url.origin, 'error=login');
-  if (!freshNonce(params.get('openid.response_nonce'))) return backToPage(url.origin, 'error=expired');
-  if (!(await verifyWithSteam(params))) return backToPage(url.origin, 'error=steam');
+  if (!wellFormed) return back('error=login');
+  if (!freshNonce(params.get('openid.response_nonce'))) return back('error=expired');
+  if (!(await verifyWithSteam(params))) return back('error=steam');
 
   const steamid = claimed[1];
   const [profile, token] = [await fetchProfile(steamid), newToken()];
@@ -116,7 +120,7 @@ export async function onRequestGet({ request, env }) {
       ).bind(await sha256Hex(token), steamid, profile.name, profile.avatar, now, now + SESSION_TTL_MS),
     ]);
   } catch {
-    return backToPage(url.origin, 'error=storage');
+    return back('error=storage');
   }
-  return backToPage(url.origin, `login=${token}&state=${state}`);
+  return back(`login=${token}&state=${state}`);
 }

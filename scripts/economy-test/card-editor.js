@@ -313,5 +313,86 @@ const { boot, createRunner, src } = require('./harness.js');
     }
   });
 
+  await section('CE13 a weboldali profilból kért szerkesztő: a link privát üzenetben megy az összekötött tagnak', async () => {
+    // A weboldal (Steam-belépéssel) csak a kérést és a Steam-fiókot adja át; a linket a böngésző sosem kapja meg.
+    const { ArenaRatings } = require(src('services/arenaRatings.js'));
+    const rank = env.load('rank');
+    world.client.guilds ??= { cache: new Map([[guildId, world.guild]]) };
+    const link = (user, steam) => raw().run(
+      'INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)',
+      user.id, steam, Date.now(), Date.now(),
+    );
+    const owner = await env.user('Profilgazda', 20_000);
+    const twinA = await env.user('IkerA');
+    const twinB = await env.user('IkerB');
+    const closed = await env.user('Zartdm');
+    closed.dmClosed = true;
+    await link(owner, '76561197960280001');
+    await link(twinA, '76561197960280002');
+    await link(twinB, '76561197960280002');
+    await link(closed, '76561197960280004');
+    const id = (n) => `kerelem${String(n).padStart(17, '0')}`;
+    let requests = [
+      { requestId: id(1), steamid: '76561197960280001' },
+      { requestId: id(2), steamid: '76561197960280002' },
+      { requestId: id(3), steamid: '76561197960280003' },
+      { requestId: id(4), steamid: '76561197960280004' },
+      { requestId: 'rossz', steamid: '76561197960280001' },
+    ];
+    const results = [];
+    const sessions = [];
+    const originalFetch = global.fetch;
+    global.fetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      if (url.endsWith('/api/card/poll')) return Response.json({ ok: true, active: 0, orders: [], requests });
+      if (url.endsWith('/api/card/session')) {
+        sessions.push(body);
+        return Response.json({ ok: true });
+      }
+      if (url.endsWith('/api/card/request-result')) {
+        results.push(body);
+        requests = requests.filter((item) => item.requestId !== body.requestId);
+        return Response.json({ ok: true });
+      }
+      return new Response('not found', { status: 404 });
+    };
+    const relay = new CardEditorRelay(world.client, {
+      guildId,
+      syncUrl: 'https://cs2hun.pages.dev/api/push',
+      token: 'titok',
+      editorUrl: 'https://cs2hun.hu/kartya',
+      collectCardData: (guild, user, member) => rank.collectRankCardData(guild, user, member),
+      ratings: new ArenaRatings({ guildId }),
+    });
+    try {
+      const dmsBefore = world.dms.length;
+      await relay.poll();
+      relay.stop();
+      const status = (n) => results.find((item) => item.requestId === id(n))?.status;
+      check('az egyetlen összekötött tag kapja: sent', status(1) === 'sent', JSON.stringify(results));
+      const dm = world.dms.slice(dmsBefore).find((item) => item.to === owner.id);
+      const url = dm?.message.buttons().find((button) => button.url)?.url ?? '';
+      const ownSession = sessions.find((item) => item.userId === owner.id);
+      check('privát üzenetben, a szerkesztő linkjével', Boolean(dm) && url === `https://cs2hun.hu/kartya#${ownSession?.sid}`, url);
+      check('a munkamenet a tag saját adataival nyílt', ownSession?.state.balance === 20_000, JSON.stringify(ownSession?.state));
+      check('a kétes Steam-fiókhoz nem nyílt munkamenet', !sessions.some((item) => [twinA.id, twinB.id].includes(item.userId)));
+      check('az üzenet megmondja, honnan jött a kérés', /weboldalon/.test(dm?.message.text() ?? ''), dm?.message.text());
+      check('ha ketten kötötték ugyanahhoz a Steam-fiókhoz: ambiguous, nincs link', status(2) === 'ambiguous'
+        && !world.dms.slice(dmsBefore).some((item) => [twinA.id, twinB.id].includes(item.to)));
+      check('összekötés nélkül: unlinked', status(3) === 'unlinked');
+      check('zárt privát üzenetnél: dm_closed', status(4) === 'dm_closed');
+      check('a hibás azonosítójú kérést nem dolgozta fel', !results.some((item) => item.requestId === 'rossz'));
+      check('a weboldal az eredményben csak az állapotot kapja, linket nem', results.every((item) => Object.keys(item).sort().join() === 'requestId,status'));
+      check('senkitől nem vont le kreditet', (await env.balance(owner)) === 20_000);
+      let called = 0;
+      relay.schedule = (delay) => { called += 1; relay.nextDelay = delay; };
+      relay.pollSoon();
+      check('pollSoon: azonnali lekérdezés', called === 1 && relay.nextDelay === 0);
+    } finally {
+      global.fetch = originalFetch;
+      relay.stop();
+    }
+  });
+
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

@@ -4,6 +4,7 @@
 //   * minden helyi hivatkozás (href / src) létező fájlra, oldalra vagy függvényre mutat
 //   * a CSS/JS hivatkozások ?v= ujjlenyomata naprakész (ugyanaz, mint a website/scripts/stamp-assets.mjs --check)
 //   * az oldalak közös része (felső sáv, lábléc, ikonok) naprakész (ugyanaz, mint a website/scripts/build-layout.mjs --check)
+//   * a játékosprofil függvényének tartalék CSP-je (website/lib/arenaApi.js: FALLBACK_CSP) ugyanaz, mint a _headers-é
 // Használat: node .github/scripts/website-check.mjs [website-mappa]   (alapból: website)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -105,6 +106,18 @@ for (const name of staleLayout) problems.push(`public/${name}: a felső sáv / l
 
 for (const required of ['index.html', 'biztonsag.html', '_headers']) {
   if (!existsSync(join(publicDir, required))) problems.push(`hiányzó kötelező fájl: public/${required}`);
+}
+
+// A függvények válaszaira a _headers nem vonatkozik: a /jatekos/<slug> oldal a sablon fejléceit másolja, és ha ott
+// nincs, a FALLBACK_CSP-t teszi rá. A kettőnek egyeznie kell.
+const arenaLib = join(root, 'lib', 'arenaApi.js');
+if (existsSync(arenaLib) && existsSync(join(publicDir, '_headers'))) {
+  // Szövegként olvassuk (importálva a Node figyelmeztetne: a website/ mappa nem ES-modulos csomag).
+  const FALLBACK_CSP = /export const FALLBACK_CSP = "([^"]+)";/.exec(readFileSync(arenaLib, 'utf8'))?.[1] ?? null;
+  const match = /^\s*Content-Security-Policy:\s*(.+)$/m.exec(readFileSync(join(publicDir, '_headers'), 'utf8'));
+  if (!match || match[1].trim() !== FALLBACK_CSP) {
+    problems.push('lib/arenaApi.js: a FALLBACK_CSP nem egyezik a public/_headers Content-Security-Policy sorával');
+  }
 }
 
 if (problems.length) {

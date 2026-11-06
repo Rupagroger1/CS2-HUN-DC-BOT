@@ -318,6 +318,106 @@ class ArenaRatings {
     return result;
   }
 
+  // A weboldal profiljaihoz: mindenki, akinek legalább minDuels párbaja van, a toplista sorrendjében (helyezéssel). Ha
+  // ugyanahhoz a Steam-fiókhoz több tag is összekötötte magát (/stat), a legutóbbi számít (így egy játékos egyszer szerepel).
+  async getRankedPlayers() {
+    if (!this.guildId) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins,
+              p.losses AS losses, p.last_duel_at AS lastDuelAt,
+              (SELECT l.discord_id FROM user_steam_links l WHERE l.steam_id64 = p.steam_id64
+               ORDER BY l.updated_at DESC LIMIT 1) AS discordId
+       FROM arena_players p
+       WHERE p.guild_id = ? AND p.wins + p.losses >= ?
+       ORDER BY p.elo DESC, p.wins DESC, p.steam_id64 ASC`,
+      this.guildId, this.minDuels,
+    );
+    return rows.map((row, index) => ({ rank: index + 1, ...mapPlayer(row) }));
+  }
+
+  // Egy játékos ELO-ja minden pontot érő párbaja után (a megőrzött naplóból, `since` óta), időrendben:
+  // [{ at, elo }]; az első elem a párbaj előtti állás.
+  async getEloHistory(steamId64, since = 0) {
+    if (!this.guildId || !steamId64) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT winner_steam_id64 AS winnerId, winner_elo AS winnerElo, loser_elo AS loserElo, elo_change AS eloChange,
+              rated AS rated, occurred_at AS occurredAt
+       FROM arena_duels
+       WHERE guild_id = ? AND (winner_steam_id64 = ? OR loser_steam_id64 = ?) AND occurred_at >= ? AND rated >= 1
+       ORDER BY occurred_at ASC, id ASC`,
+      this.guildId, String(steamId64), String(steamId64), toInt(since),
+    );
+    const points = [];
+    for (const row of rows) {
+      const won = String(row.winnerId) === String(steamId64);
+      const before = won ? toInt(row.winnerElo) : toInt(row.loserElo);
+      const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+      const after = won ? before + toInt(row.eloChange) + bonus : before - toInt(row.eloChange);
+      if (!points.length) points.push({ at: toInt(row.occurredAt) - 1, elo: before });
+      points.push({ at: toInt(row.occurredAt), elo: after });
+    }
+    return points;
+  }
+
+  // A legutóbbi párbajok mindenkitől (a weboldal párbajfolyamához), a két játékos játékbeli nevével.
+  async getLatestDuels(limit = 8, since = 0) {
+    if (!this.guildId) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
+              d.weapon AS weapon, d.headshot AS headshot, d.occurred_at AS occurredAt,
+              w.name AS winnerName, lo.name AS loserName
+       FROM arena_duels d
+       LEFT JOIN arena_players w ON w.guild_id = d.guild_id AND w.steam_id64 = d.winner_steam_id64
+       LEFT JOIN arena_players lo ON lo.guild_id = d.guild_id AND lo.steam_id64 = d.loser_steam_id64
+       WHERE d.guild_id = ? AND d.occurred_at >= ?
+       ORDER BY d.occurred_at DESC, d.id DESC
+       LIMIT ?`,
+      this.guildId, toInt(since), Math.max(1, Math.min(20, toInt(limit) || 8)),
+    );
+    return rows.map((row) => {
+      const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+      return {
+        winnerId: String(row.winnerId),
+        loserId: String(row.loserId),
+        winnerName: row.winnerName ?? null,
+        loserName: row.loserName ?? null,
+        gain: toInt(row.eloChange) + bonus,
+        loss: toInt(row.eloChange),
+        rated: toInt(row.rated) >= RATED_YES,
+        weapon: row.weapon ?? null,
+        headshot: toInt(row.headshot) === 1,
+        occurredAt: toInt(row.occurredAt),
+      };
+    });
+  }
+
+  // Steam-fiók → összekötött Discord-tag (/stat), több fióknál egyszerre; ha többen kötötték össze, a legutóbbi.
+  async getLinkedDiscordIds(steamIds) {
+    const ids = [...new Set((steamIds ?? []).map(String).filter((id) => /^\d{17}$/.test(id)))];
+    const result = new Map();
+    if (!ids.length) return result;
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT steam_id64 AS steamId64, discord_id AS discordId, updated_at AS updatedAt FROM user_steam_links
+       WHERE steam_id64 IN (${ids.map(() => '?').join(', ')})
+       ORDER BY updated_at ASC`,
+      ...ids,
+    );
+    for (const row of rows) result.set(String(row.steamId64), String(row.discordId));
+    return result;
+  }
+
+  // Minden tag, aki ehhez a Steam-fiókhoz kötötte magát (a weboldalról kért rangkártya-szerkesztőhöz).
+  async getDiscordIdsForSteam(steamId64) {
+    if (!/^\d{17}$/.test(String(steamId64 ?? ''))) return [];
+    const db = await initDatabase();
+    const rows = await db.all('SELECT discord_id AS discordId FROM user_steam_links WHERE steam_id64 = ?', String(steamId64));
+    return [...new Set(rows.map((row) => String(row.discordId)))];
+  }
+
   // A játékos legutóbbi párbajai (a profilhoz), az ellenfél nevével.
   async getRecentDuels(steamId64, limit = 5) {
     if (!this.guildId || !steamId64) return [];

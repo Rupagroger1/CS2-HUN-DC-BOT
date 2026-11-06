@@ -246,6 +246,43 @@
   justify-content: flex-end;
 }
 
+/* Az utolsó két párbaj (mint a játék killfeedje, jobb felül): kis, sötét sávok, linkek nélkül. Alacsony képernyőn
+   és álló telefonon nem látszik (ott a hely a címé és a gombé). */
+.side__feed {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 400px);
+  text-align: left;
+}
+
+.side__feed[hidden] {
+  display: none;
+}
+
+.side__feed .kf {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(8, 8, 10, 0.62);
+  font-size: 13px;
+}
+
+.side__feed .kf__delta {
+  display: none;
+}
+
+.side__feed .kf__ago {
+  font-size: 12px;
+}
+
+@media (max-height: 760px), (orientation: portrait) and (max-width: 900px) {
+  .side__feed {
+    display: none;
+  }
+}
+
 .side__meta b {
   color: var(--text);
   font-weight: 900;

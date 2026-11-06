@@ -3,8 +3,11 @@
 // generált /parancsok oldalba. Ha itt változik valami, futtasd: node scripts/build-layout.mjs (és a parancsok oldalához:
 // node scripts/build-commands.mjs).
 //
-// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars', 'kartya'.
+// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars', 'kartya',
+// 'jatekos' (a játékosprofil sablonja).
 // A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
+// A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
+// megszámolja, honnan jönnek a kattintások (a Discordon: /admin weboldal).
 
 // Közös ikonok (Lucide, ISC licenc; a Discord-, TikTok- és Steam-logó: Simple Icons, CC0). Oldalra jellemző ikon az oldal
 // saját, második sprite-jában legyen.
@@ -48,7 +51,10 @@ export function sprite() {
 }
 
 // Az aréna oldalain (1v1, skinek) a fő gomb a szerverhez csatlakoztat, a többi oldalon a Discordra visz.
-const ARENA_PAGES = new Set(['1v1', 'skins']);
+const ARENA_PAGES = new Set(['1v1', 'skins', 'jatekos']);
+
+// A kattintásmérés forrásneve (a functions/discord.js csak kisbetűt, számot és kötőjelet fogad el).
+export const discordHref = (page, where) => `/discord?src=${page}-${where}`;
 
 // A menü: a két fő irány sorszámmal, utána a gyakori aloldalak. key: ezen az oldalon aria-current="page".
 const NAV = [
@@ -72,15 +78,25 @@ export function topbar(page) {
     return `        <a class="nav__link" href="${item.href}"${current(item, page)}>${idx}${item.label}</a>`;
   }).join('\n');
   const arena = ARENA_PAGES.has(page);
+  // Közös Steam-belépés (site.js: setupAccount): belépve a profilkép és egy kis menü (Profilom, Skinjeim, Kilépés).
+  // A skinválasztón a saját belépőgombja van, ott nem kell.
+  const account = page === 'skins' ? '' : `        <div class="account">
+          <button class="icon-btn account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Belépés Steammel" title="Belépés Steammel" data-account>
+            <span class="account-btn__face" data-account-face></span>
+            ${ICON('steam', ' icon--fill account-btn__steam')}
+          </button>
+          <div class="account-menu" data-account-menu hidden></div>
+        </div>
+`;
   const actions = arena
-    ? `        <a class="icon-btn" href="/discord" rel="noopener" aria-label="Discord-szerver" title="Discord">
+    ? `        <a class="icon-btn topbar__discord" href="${discordHref(page, 'nav')}" rel="noopener" aria-label="Discord-szerver" title="Discord">
           ${ICON('discord', ' icon--fill')}
         </a>
         <a class="btn btn--primary btn--sm topbar__cta" href="/1v1#csatlakozas" data-connect>
           ${ICON('steam', ' icon--fill')}
           <span class="btn__long">Csatlakozás</span><span class="btn__short">Játék</span>
         </a>`
-    : `        <a class="btn btn--primary btn--sm topbar__cta" href="/discord" rel="noopener">
+    : `        <a class="btn btn--primary btn--sm topbar__cta" href="${discordHref(page, 'nav')}" rel="noopener">
           ${ICON('discord', ' icon--fill')}
           <span class="btn__long">Discord</span><span class="btn__short">Belépés</span>
         </a>`;
@@ -93,12 +109,12 @@ export function topbar(page) {
       <nav class="nav" id="site-nav" aria-label="Fő navigáció">
 ${links}
         <div class="nav__extra">
-          <a class="btn btn--primary btn--lg" href="/discord" rel="noopener">${ICON('discord', ' icon--fill')}Csatlakozom a Discordhoz</a>
+          <a class="btn btn--primary btn--lg" href="${discordHref(page, 'menu')}" rel="noopener">${ICON('discord', ' icon--fill')}Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional>${ICON('steam', ' icon--fill')}<span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
-${actions}
+${account}${actions}
         <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü" data-menu>
           <span class="menu-btn__bars" aria-hidden="true"><i></i></span>
         </button>
@@ -124,6 +140,7 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'A szerver', href: '/1v1', key: '1v1' },
       { label: 'ELO-toplista', href: '/1v1#toplista', page: '1v1' },
+      { label: 'Játékosprofilok', href: '/jatekos', key: 'jatekos' },
       { label: 'Rangok', href: '/1v1#rangok', page: '1v1' },
       { label: 'Skinválasztó', href: '/skins', key: 'skins' },
     ],
@@ -143,8 +160,9 @@ const FOOTER_COLUMNS = [
 export function footer(page) {
   const columns = FOOTER_COLUMNS.map((column) => {
     const items = column.links.map((link) => {
-      const href = link.page === page ? link.href.slice(link.href.indexOf('#')) : link.href;
-      const rel = href === '/discord' ? ' rel="noopener"' : '';
+      const local = link.page === page ? link.href.slice(link.href.indexOf('#')) : link.href;
+      const href = local === '/discord' ? discordHref(page, 'footer') : local;
+      const rel = local === '/discord' ? ' rel="noopener"' : '';
       return `            <li><a href="${href}"${rel}${current(link, page)}>${link.label}</a></li>`;
     }).join('\n');
     return `        <nav class="footer__col" aria-label="${column.title}">
@@ -164,7 +182,7 @@ ${items}
           </a>
           <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
           <div class="footer__social">
-            <a class="social" href="/discord" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
+            <a class="social" href="${discordHref(page, 'footer')}" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
             </a>
             <a class="social" href="https://www.tiktok.com/@cs2hungary" rel="noopener me" target="_blank" aria-label="CS2 HUN a TikTokon" title="TikTok">
@@ -175,7 +193,7 @@ ${items}
 ${columns}
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a toplistán a Discord-profilképek pedig a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a Discord-gombok kattintásait pedig csak naponta, oldalanként összesítve számoljuk. A toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
         <button class="motion-toggle" type="button" data-motion-toggle>
           <span data-motion-label>Animációk kikapcsolása</span>
         </button>

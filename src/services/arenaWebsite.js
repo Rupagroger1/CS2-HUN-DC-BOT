@@ -1,0 +1,459 @@
+// A weboldal élő adata és játékosprofiljai (a tulajdonos kérésére, 2026. november). A teljes pillanatkép (toplisták,
+// taglétszám) továbbra is a websiteSync.js-ből megy 5 percenként a KV-ba; ez a szolgáltatás a gyakrabban változó részt
+// és a profilokat küldi a weboldal D1-adatbázisába (website/lib/arenaApi.js). Ugyanaz a cím és titok, mint a
+// weboldal-szinkroné (WEBSITE_SYNC_URL, WEBSITE_SYNC_TOKEN); amíg nincs megadva, nem fut.
+//
+// 1. Élő adat (/api/live, 30 mp-enként): a Discord online- (percenként lekérve) és hangszáma, az 1v1 szerver állapota
+//    (arenaServer), és a legutóbbi párbajok (a weboldal párbajfolyama, mint a játék killfeedje). A név ugyanaz, mint a
+//    toplistán: összekötött tagnál a Discord-neve (aki kérte, „Rejtett tag”), a többieknél a játékbeli név (link nélkül).
+//    A válasz megmondja, van-e a weboldalon profilból kért rangkártya-szerkesztő: ha igen, azonnal lekérdezzük.
+// 2. Profilok (/api/arena/profiles, 5 percenként; 6 óránként és induláskor teljes): mindenki, akinek legalább
+//    ARENA_TOPLIST_MIN_DUELS párbaja van, kivéve a rejtett tagokat. A címben (cs2hun.hu/jatekos/<slug>) a SteamID helyett
+//    egy rövid lenyomat áll (a titokkal képzett HMAC), így a SteamID nem kerül ki. A profilban: név, Discord-szint és -kép
+//    (összekötött tagnál), ELO, legjobb ELO, párbajok száma, a 90 napos ELO-görbe (napi zárás) és az utolsó 8 párbaj.
+//    A győzelem–vereség mérleg szándékosan nincs benne (a tulajdonos döntése). Csak a megváltozott profil megy fel.
+// 3. Megosztási kép (/api/arena/card): a profil képe (arenaProfileCard.js), ha a tartalma (ELO, helyezés, név, kép)
+//    változott; egy körben legfeljebb MAX_CARDS_PER_RUN, a helyezés sorrendjében.
+const crypto = require('node:crypto');
+const { countVoiceNow, parseIdList, HIDDEN_NAME } = require('./websiteSync');
+const { plainPlayerName } = require('./arenaServer');
+const { initDatabase, isDatabaseUnavailableError } = require('../database');
+const { withTimeout } = require('./asyncUtils');
+const { profileSlug } = require('./arenaProfileSlug');
+
+const LIVE_INTERVAL_MS = 30_000;
+const LIVE_FIRST_DELAY_MS = 20_000;
+const ONLINE_REFRESH_MS = 60_000;
+const PROFILE_INTERVAL_MS = 5 * 60_000;
+const PROFILE_FIRST_DELAY_MS = 90_000;
+const FULL_SYNC_MS = 6 * 60 * 60_000;
+const FEED_LIMIT = 8;
+const FEED_MAX_AGE_MS = 6 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+const HISTORY_DAYS = 90;
+const RECENT_LIMIT = 8;
+const CHUNK = 25;
+const MAX_CARDS_PER_RUN = 12;
+const STEP_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 15_000;
+const WARN_AFTER_FAILURES = 5;
+const USER_AGENT = 'CS2HUN-Bot (arena-website)';
+const UNNAMED = 'Névtelen játékos';
+
+function originOf(url) {
+  try {
+    const parsed = new URL(String(url ?? '').trim());
+    return parsed.protocol === 'https:' ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// Az ELO-görbe napi záró értékei (UTC-napok), előtte az első párbaj előtti állással: [[időpont, ELO], …].
+function dailyHistory(points) {
+  if (!points.length) return [];
+  const [first, ...rest] = points;
+  const byDay = new Map();
+  for (const point of rest) byDay.set(Math.floor(point.at / DAY_MS), point);
+  const closes = [...byDay.values()].sort((a, b) => a.at - b.at);
+  return [first, ...closes].slice(-(HISTORY_DAYS + 1)).map((point) => [point.at, point.elo]);
+}
+
+const hashOf = (value) => crypto.createHash('sha1').update(String(value)).digest('hex').slice(0, 8);
+
+class ArenaWebsiteSync {
+  constructor(client, options = {}) {
+    this.client = client;
+    this.guildId = options.guildId ?? null;
+    this.origin = originOf(options.syncUrl);
+    this.token = String(options.token ?? '').trim();
+    this.hiddenUserIds = parseIdList(options.hiddenUserIds);
+    this.afkChannelIds = new Set(options.afkChannelIds ?? []);
+    this.ratings = options.ratings ?? null;
+    this.arenaServer = options.arenaServer ?? null;
+    this.cardEditor = options.cardEditor ?? null;
+    this.runtimeState = options.runtimeState ?? null;
+    this.renderCard = options.renderCard
+      ?? ((data) => require('./arenaProfileCard').renderArenaProfileCard(data));
+    this.liveTimer = null;
+    this.profileTimer = null;
+    this.firstTimers = [];
+    this.liveInflight = null;
+    this.profileInflight = null;
+    this.online = { value: null, at: 0 };
+    // SteamID → slug azoknál, akiknek van profiljuk (a párbajfolyam és a profilok ellenfél-linkjeihez).
+    this.eligible = new Map();
+    // slug → a legutóbb feltöltött profil jellemzője (csak a változást küldjük újra) és a kártyához kellő adat.
+    this.signatures = new Map();
+    this.cardData = new Map();
+    this.lastFullAt = 0;
+    this.failures = 0;
+    this.warned = false;
+  }
+
+  get enabled() {
+    return Boolean(this.guildId && this.origin && this.token && this.ratings);
+  }
+
+  init() {
+    if (!this.enabled || this.liveTimer || this.firstTimers.length) return;
+    const later = (delay, fn) => {
+      const timer = setTimeout(fn, delay);
+      timer.unref?.();
+      this.firstTimers.push(timer);
+    };
+    later(LIVE_FIRST_DELAY_MS, () => {
+      void this.liveOnce();
+      this.liveTimer = setInterval(() => void this.liveOnce(), LIVE_INTERVAL_MS);
+      this.liveTimer.unref?.();
+    });
+    later(PROFILE_FIRST_DELAY_MS, () => {
+      void this.profilesOnce();
+      this.profileTimer = setInterval(() => void this.profilesOnce(), PROFILE_INTERVAL_MS);
+      this.profileTimer.unref?.();
+    });
+  }
+
+  stop() {
+    for (const timer of this.firstTimers) clearTimeout(timer);
+    this.firstTimers = [];
+    clearInterval(this.liveTimer);
+    clearInterval(this.profileTimer);
+    this.liveTimer = null;
+    this.profileTimer = null;
+  }
+
+  guild() {
+    const guild = this.client.guilds.cache.get(this.guildId);
+    if (!guild) throw new Error('A szerver nincs a bot cache-ében.');
+    return guild;
+  }
+
+  // --- Nevek ------------------------------------------------------------------------------------------------------
+
+  // A név, ahogy a toplistán: rejtett tagnál „Rejtett tag”, összekötött tagnál a Discord-neve, különben a játékbeli név.
+  async describePlayer(guild, gameName, discordId, cache = new Map()) {
+    const key = `${discordId ?? ''}|${gameName ?? ''}`;
+    if (cache.has(key)) return cache.get(key);
+    let result;
+    if (discordId && this.hiddenUserIds.has(discordId)) {
+      result = { name: HIDDEN_NAME, hidden: true, member: null };
+    } else {
+      const member = discordId
+        ? guild.members.cache.get(discordId) ?? await guild.members.fetch(discordId).catch(() => null)
+        : null;
+      result = { name: member?.displayName ?? (plainPlayerName(gameName) || UNNAMED), hidden: false, member };
+    }
+    cache.set(key, result);
+    return result;
+  }
+
+  // --- 1. Élő adat ------------------------------------------------------------------------------------------------
+
+  async getOnline(guild) {
+    if (Date.now() - this.online.at < ONLINE_REFRESH_MS) return this.online.value;
+    try {
+      const fetched = await guild.client.guilds.fetch({ guild: guild.id, force: true, withCounts: true });
+      const count = Number(fetched?.approximatePresenceCount);
+      this.online = { value: Number.isFinite(count) && count >= 0 ? Math.floor(count) : null, at: Date.now() };
+    } catch {
+      this.online = { value: this.online.value, at: Date.now() };
+    }
+    return this.online.value;
+  }
+
+  async buildFeed(guild) {
+    const duels = await this.ratings.getLatestDuels(FEED_LIMIT, Date.now() - FEED_MAX_AGE_MS);
+    if (!duels.length) return [];
+    const links = await this.ratings.getLinkedDiscordIds(duels.flatMap((duel) => [duel.winnerId, duel.loserId]));
+    const cache = new Map();
+    const side = async (steamId, gameName) => {
+      const who = await this.describePlayer(guild, gameName, links.get(steamId) ?? null, cache);
+      return { name: who.name, slug: who.hidden ? null : this.eligible.get(steamId) ?? null };
+    };
+    const feed = [];
+    for (const duel of duels) {
+      feed.push({
+        at: duel.occurredAt,
+        // eslint-disable-next-line no-await-in-loop
+        winner: await side(duel.winnerId, duel.winnerName),
+        // eslint-disable-next-line no-await-in-loop
+        loser: await side(duel.loserId, duel.loserName),
+        gain: duel.gain,
+        loss: duel.loss,
+        rated: duel.rated,
+        hs: duel.headshot,
+        weapon: duel.weapon,
+      });
+    }
+    return feed;
+  }
+
+  async buildLive(guild) {
+    const arena = this.arenaServer?.toSnapshot?.() ?? null;
+    let feed = [];
+    if (arena) {
+      try {
+        feed = await withTimeout(() => this.buildFeed(guild), STEP_TIMEOUT_MS, 'Weboldal: párbajfolyam');
+      } catch (error) {
+        if (!isDatabaseUnavailableError(error)) this.lastError = `párbajfolyam: ${error.message}`;
+      }
+    }
+    return {
+      v: 1,
+      generatedAt: Date.now(),
+      stats: { online: await this.getOnline(guild), voiceNow: countVoiceNow(guild, this.afkChannelIds) },
+      arena,
+      feed,
+    };
+  }
+
+  liveOnce() {
+    if (!this.liveInflight) {
+      this.liveInflight = (async () => {
+        try {
+          const response = await this.request('/api/live', await this.buildLive(this.guild()));
+          this.noteSuccess();
+          if (Number(response?.cardRequests) > 0) this.cardEditor?.pollSoon?.();
+          return response;
+        } catch (error) {
+          this.noteFailure(error);
+          return null;
+        }
+      })().finally(() => {
+        this.liveInflight = null;
+      });
+    }
+    return this.liveInflight;
+  }
+
+  // --- 2–3. Profilok és képek -------------------------------------------------------------------------------------
+
+  async getLevels(discordIds) {
+    const ids = [...new Set(discordIds.filter(Boolean))];
+    const levels = new Map();
+    if (!ids.length) return levels;
+    const db = await initDatabase();
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200);
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await db.all(
+        `SELECT user_id AS userId, profile_level AS level FROM user_stats
+         WHERE guild_id = ? AND user_id IN (${part.map(() => '?').join(', ')})`,
+        this.guildId, ...part,
+      );
+      for (const row of rows) levels.set(String(row.userId), Number(row.level) || 0);
+    }
+    return levels;
+  }
+
+  async buildProfile(guild, entry, now) {
+    const { player, info } = entry;
+    const [points, recentRaw] = [
+      await this.ratings.getEloHistory(player.steamId64, now - HISTORY_DAYS * DAY_MS),
+      await this.ratings.getRecentDuels(player.steamId64, RECENT_LIMIT),
+    ];
+    const links = await this.ratings.getLinkedDiscordIds(recentRaw.map((duel) => duel.opponentId));
+    const cache = new Map();
+    const recent = [];
+    for (const duel of recentRaw) {
+      // eslint-disable-next-line no-await-in-loop
+      const who = await this.describePlayer(guild, duel.opponentName, links.get(duel.opponentId) ?? null, cache);
+      recent.push({
+        at: duel.occurredAt,
+        won: duel.won,
+        opponent: { name: who.name, slug: who.hidden ? null : this.eligible.get(duel.opponentId) ?? null },
+        change: duel.change,
+        rated: duel.rated,
+        hs: duel.headshot,
+        weapon: duel.weapon,
+      });
+    }
+    const history = dailyHistory(points);
+    return {
+      v: 1,
+      name: info.name,
+      linked: info.linked,
+      avatarUrl: info.avatarUrl,
+      level: info.level,
+      elo: player.elo,
+      bestElo: player.bestElo,
+      duels: player.duels,
+      lastDuelAt: player.lastDuelAt,
+      history,
+      recent,
+      updatedAt: now,
+    };
+  }
+
+  cardVersion(entry) {
+    const { player, info } = entry;
+    return `${player.elo}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}`)}`;
+  }
+
+  async collectProfiles(guild, now) {
+    const players = await this.ratings.getRankedPlayers();
+    const levels = await this.getLevels(players.map((player) => player.discordId));
+    const eligible = new Map();
+    const ranks = {};
+    const entries = [];
+    const cache = new Map();
+    for (const player of players) {
+      if (player.discordId && this.hiddenUserIds.has(player.discordId)) continue;
+      const slug = profileSlug(this.token, player.steamId64);
+      eligible.set(player.steamId64, slug);
+      ranks[slug] = player.rank;
+      // eslint-disable-next-line no-await-in-loop
+      const who = await this.describePlayer(guild, player.name, player.discordId, cache);
+      const info = {
+        name: who.name,
+        linked: Boolean(who.member),
+        avatarUrl: who.member?.displayAvatarURL?.({ extension: 'webp', size: 128 })
+          ?? who.member?.user?.displayAvatarURL?.({ extension: 'webp', size: 128 }) ?? null,
+        level: who.member ? levels.get(player.discordId) ?? null : null,
+      };
+      const signature = JSON.stringify([player.elo, player.bestElo, player.duels, player.lastDuelAt, info]);
+      entries.push({ player, slug, info, signature });
+    }
+    this.eligible = eligible;
+    return { entries, ranks: { generatedAt: now, total: players.length, ranks } };
+  }
+
+  profilesOnce() {
+    if (!this.profileInflight) {
+      this.profileInflight = this.syncProfiles().catch((error) => {
+        this.noteFailure(error);
+        return null;
+      }).finally(() => {
+        this.profileInflight = null;
+      });
+    }
+    return this.profileInflight;
+  }
+
+  async syncProfiles() {
+    const guild = this.guild();
+    const now = Date.now();
+    const full = now - this.lastFullAt >= FULL_SYNC_MS;
+    const { entries, ranks } = await this.collectProfiles(guild, now);
+    const changed = entries.filter((entry) => full || this.signatures.get(entry.slug) !== entry.signature);
+    const remove = [...this.signatures.keys()].filter((slug) => !(slug in ranks.ranks));
+
+    const bodies = [];
+    for (const entry of changed) {
+      // eslint-disable-next-line no-await-in-loop
+      const body = await this.buildProfile(guild, entry, now);
+      bodies.push({ entry, body });
+      this.cardData.set(entry.slug, { name: body.name, elo: body.elo, bestElo: body.bestElo, avatarUrl: body.avatarUrl, history: body.history });
+    }
+
+    // Részletekben: az első kérés viszi a helyezéseket és a törléseket, a teljes szinkron utolsó kérése a takarítást.
+    const chunks = [];
+    for (let i = 0; i < bodies.length; i += CHUNK) chunks.push(bodies.slice(i, i + CHUNK));
+    if (!chunks.length) chunks.push([]);
+    let cards = {};
+    for (let index = 0; index < chunks.length; index += 1) {
+      const part = chunks[index];
+      const payload = {
+        v: 1,
+        generatedAt: now,
+        profiles: part.map(({ entry, body }) => ({ slug: entry.slug, steamid: entry.player.steamId64, body })),
+      };
+      if (index === 0) {
+        payload.ranks = ranks;
+        if (remove.length) payload.remove = remove.slice(0, 200);
+      }
+      if (full && index === chunks.length - 1) {
+        payload.ranks = ranks;
+        payload.prune = true;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      const response = await this.request('/api/arena/profiles', payload);
+      cards = response?.cards && typeof response.cards === 'object' ? response.cards : cards;
+      for (const { entry } of part) this.signatures.set(entry.slug, entry.signature);
+    }
+    for (const slug of remove) {
+      this.signatures.delete(slug);
+      this.cardData.delete(slug);
+    }
+    if (full) this.lastFullAt = now;
+
+    const uploaded = await this.uploadCards(entries, cards);
+    this.noteSuccess();
+    return { full, total: entries.length, pushed: bodies.length, removed: remove.length, cards: uploaded };
+  }
+
+  async uploadCards(entries, current) {
+    let uploaded = 0;
+    for (const entry of entries) {
+      if (uploaded >= MAX_CARDS_PER_RUN) break;
+      const version = this.cardVersion(entry);
+      const data = this.cardData.get(entry.slug);
+      if (current[entry.slug] === version || !data) continue;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const image = await this.renderCard({ ...data, rank: entry.player.rank });
+        // eslint-disable-next-line no-await-in-loop
+        await this.request('/api/arena/card', { slug: entry.slug, version, image: Buffer.from(image).toString('base64') });
+        uploaded += 1;
+      } catch (error) {
+        this.lastError = `profilkép (${entry.slug}): ${error.message}`;
+      }
+    }
+    return uploaded;
+  }
+
+  // A /discord link kattintásai (/admin weboldal): { from, to, rows: [{ day, source, count }] }.
+  async getDiscordClicks(days = 30) {
+    const response = await fetch(`${this.origin}/api/discord-clicks?days=${Math.max(1, Math.min(90, Number(days) || 30))}`, {
+      headers: { authorization: `Bearer ${this.token}`, 'user-agent': USER_AGENT },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  // --- Közös ------------------------------------------------------------------------------------------------------
+
+  async request(path, body) {
+    const response = await fetch(`${this.origin}${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        'content-type': 'application/json',
+        'user-agent': USER_AGENT,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw new Error(`HTTP ${response.status}${text ? ` – ${text.slice(0, 200)}` : ''}`);
+    }
+    return response.json().catch(() => null);
+  }
+
+  noteSuccess() {
+    if (this.warned) {
+      console.warn(`Weboldal (élő adat, profilok): helyreállt ${this.failures} sikertelen próbálkozás után.`);
+    }
+    this.failures = 0;
+    this.warned = false;
+  }
+
+  noteFailure(error) {
+    if (isDatabaseUnavailableError(error)) return;
+    this.failures += 1;
+    if (this.failures < WARN_AFTER_FAILURES || this.warned) return;
+    this.warned = true;
+    const message = `Weboldal (élő adat, profilok): sikertelen (${this.failures}× egymás után): ${error.message}`;
+    console.warn(message);
+    this.runtimeState?.noteIssue?.('warn', 'arena_website', message, { stack: error?.stack ?? null, lastError: this.lastError ?? null });
+  }
+}
+
+module.exports = {
+  ArenaWebsiteSync,
+  profileSlug,
+  dailyHistory,
+};

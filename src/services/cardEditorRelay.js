@@ -7,6 +7,11 @@
 // 2. A weboldal a mentést (a kívánt állapotot) a saját adatbázisába (D1) teszi. A bot ezt kérdezi le (/api/card/poll):
 //    amíg van nyitott munkamenet, 1,5 másodpercenként, egyébként percenként. A feldolgozás után az eredményt és az új
 //    állapotot visszaküldi (/api/card/result).
+// 3. A weboldali játékosprofilról is kérhető (Steam-belépéssel, cs2hun.hu/jatekos/…): a kérés a lekérdezés válaszában
+//    jön (requests). A bot a Steam-fiókhoz a /stat paranccsal összekötött tagnak privát üzenetben küldi el ugyanazt a
+//    személyes linket, mint a gombnál; a böngésző a linket nem kapja meg, csak az eredményt (sent, unlinked, ambiguous,
+//    dm_closed, error). Így a szerkesztőt csak a Discord-fiók gazdája nyithatja meg. Ha a weboldal élő adatának
+//    feltöltése (arenaWebsite.js) függő kérést jelez, a bot azonnal lekérdez (pollSoon).
 // Az adatbázis így most sem kerül ki a netre: a weboldal csak kérést küld, a kreditet a bot vonja le (cardEditor.js).
 // Ugyanaz a titok védi, mint a weboldal-szinkront (WEBSITE_SYNC_TOKEN), és ugyanarra a címre megy (WEBSITE_SYNC_URL).
 const crypto = require('node:crypto');
@@ -59,6 +64,10 @@ class CardEditorRelay {
     this.editorUrl = String(options.editorUrl || 'https://cs2hun.hu/kartya').trim();
     // A rangkártya adatai a /rank parancsból (ugyanaz a kép készül a weboldalon is).
     this.collectCardData = options.collectCardData ?? null;
+    // A profilból kért szerkesztőhöz: Steam-fiók → összekötött tagok (arenaRatings.getDiscordIdsForSteam).
+    this.ratings = options.ratings ?? null;
+    this.requestsInflight = new Set();
+    this.pollAgain = false;
     this.runtimeState = options.runtimeState ?? null;
     this.timer = null;
     this.polling = false;
@@ -119,7 +128,11 @@ class CardEditorRelay {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
-      const url = await this.openSession(interaction);
+      const url = await this.openSession({
+        guild: interaction.guild,
+        user: interaction.user,
+        member: interaction.member ?? null,
+      });
       await interaction.editReply({
         content: [
           '**Rangkártya-szerkesztő**',
@@ -141,9 +154,8 @@ class CardEditorRelay {
     }
   }
 
-  async openSession(interaction) {
-    const { guild, user } = interaction;
-    const member = interaction.member ?? guild.members.cache.get(user.id) ?? null;
+  async openSession({ guild, user, member: given = null }) {
+    const member = given ?? guild.members.cache.get(user.id) ?? null;
     const [card, state] = await Promise.all([
       this.collectCardData(guild, user, member),
       getCardEditorState({ guildId: guild.id, userId: user.id }),
@@ -167,6 +179,16 @@ class CardEditorRelay {
     return `${this.editorUrl}#${sid}`;
   }
 
+  // Azonnali lekérdezés (a weboldal függő, profilból kért szerkesztőt jelzett). Ha épp fut egy, utána még egy.
+  pollSoon() {
+    if (!this.enabled) return;
+    if (this.polling) {
+      this.pollAgain = true;
+      return;
+    }
+    this.schedule(0);
+  }
+
   schedule(delayMs) {
     if (!this.enabled) return;
     clearTimeout(this.timer);
@@ -188,12 +210,83 @@ class CardEditorRelay {
         // eslint-disable-next-line no-await-in-loop
         await this.processOrder(order);
       }
+      const requests = Array.isArray(response?.requests) ? response.requests : [];
+      for (const request of requests) {
+        // eslint-disable-next-line no-await-in-loop
+        await this.processRequest(request);
+      }
       this.noteSuccess();
     } catch (error) {
       this.noteFailure(error);
     } finally {
       this.polling = false;
-      this.schedule(this.nextPollDelay(active));
+      const again = this.pollAgain;
+      this.pollAgain = false;
+      this.schedule(again ? 0 : this.nextPollDelay(active));
+    }
+  }
+
+  // A weboldali profilból kért szerkesztő: a linket az összekötött tag privát üzenetben kapja.
+  async processRequest(request) {
+    const requestId = String(request?.requestId ?? '');
+    const steamId = String(request?.steamid ?? '');
+    if (!/^[A-Za-z0-9_-]{24}$/.test(requestId) || !/^7656119\d{10}$/.test(steamId) || this.requestsInflight.has(requestId)) return;
+    this.requestsInflight.add(requestId);
+    try {
+      const status = await this.deliverRequest(steamId);
+      await this.request('/api/card/request-result', { requestId, status });
+    } finally {
+      this.requestsInflight.delete(requestId);
+    }
+  }
+
+  async deliverRequest(steamId) {
+    const guild = this.client?.guilds?.cache?.get(this.guildId) ?? null;
+    if (!guild || !this.ratings) return 'error';
+    let ids;
+    try {
+      ids = await this.ratings.getDiscordIdsForSteam(steamId);
+    } catch (error) {
+      if (!isDatabaseUnavailableError(error)) console.warn(`Rangkártya-szerkesztő: a Steam-összekötés nem olvasható: ${error.message}`);
+      return 'error';
+    }
+    const members = [];
+    for (const id of ids) {
+      // eslint-disable-next-line no-await-in-loop
+      const member = guild.members.cache.get(id) ?? await guild.members.fetch(id).catch(() => null);
+      if (member) members.push(member);
+    }
+    if (!members.length) return 'unlinked';
+    // Ha több tag is ehhez a Steam-fiókhoz kötötte magát, nem tudjuk, melyikük kérte: a gombot kell használnia.
+    if (members.length > 1) return 'ambiguous';
+    const [member] = members;
+    const user = member.user;
+    // A weboldal játékosonként 2 percenként enged egy kérést; a gomb várakozási ideje is ettől számít.
+    this.lastOpen.set(user.id, Date.now());
+    let url;
+    try {
+      url = await this.openSession({ guild, user, member });
+    } catch (error) {
+      this.lastOpen.delete(user.id);
+      if (!isDatabaseUnavailableError(error)) console.warn(`Rangkártya-szerkesztő: a munkamenet nem nyitható meg: ${error.message}`);
+      return 'error';
+    }
+    try {
+      await user.send({
+        content: [
+          '**Rangkártya-szerkesztő** – a weboldalon (cs2hun.hu, a játékosprofilodról) kérted.',
+          'A link csak a tiéd, és 15 percig érvényes. Ne add tovább: aki megnyitja, a te kreditedből vásárolhat.',
+          'Ha nem te kérted, egyszerűen hagyd figyelmen kívül.',
+        ].join('\n'),
+        components: [
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Szerkesztő megnyitása').setURL(url),
+          ),
+        ],
+      });
+      return 'sent';
+    } catch (error) {
+      return error?.code === 50007 ? 'dm_closed' : 'error';
     }
   }
 

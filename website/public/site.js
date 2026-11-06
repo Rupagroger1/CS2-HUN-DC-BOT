@@ -1,15 +1,23 @@
-// A weboldal közös szkriptje (minden oldal betölti): felső sáv és teljes képernyős menü, egyszeri beúszások,
-// animációkapcsoló, a főoldal kettéválásának billentyűi, a Community oldal bot-bemutatójának fülei, és ahol van mit
-// kirajzolni, az élő adatok a bot pillanatképéből (/api/stats): a Discord számai, az 1v1 szerver állapota, címe és
-// ELO-toplistája, valamint a Discord aktivitási toplistája. Minden név és szöveg textContent-ként kerül be.
+// A weboldal közös szkriptje (minden oldal betölti): felső sáv és teljes képernyős menü, a Steam-fiók gombja (közös
+// belépés: profil, skinek, rangkártya), egyszeri beúszások, animációkapcsoló, a főoldal kettéválásának billentyűi, a
+// Community oldal bot-bemutatójának fülei, és ahol van mit kirajzolni, az élő adatok (/api/stats, 30 mp-enként): a Discord
+// számai, az 1v1 szerver állapota, címe, ELO-toplistája (a nevek a játékosprofilra mutatnak) és a párbajfolyam, valamint a
+// Discord aktivitási toplistája. Minden név és szöveg textContent-ként kerül be. A profiloldal (player.js) a
+// window.cs2hun segédeit használja.
 // Akadásmentesség: görgetéskor csak egy osztály vált a felső sávon; animáció csak CSS-ből megy (transform/opacity).
 (() => {
   'use strict';
 
-  // A bot 5 percenként tölti fel a pillanatképet, ezért 2 percenként bőven elég frissíteni (a Cloudflare napi keretét
-  // így a sok látogató is kevésbé fogyasztja). Fülváltáskor legfeljebb percenként kérünk újra.
-  const REFRESH_MS = 120_000;
-  const RETURN_REFRESH_MS = 60_000;
+  // A bot az élő adatot (online, hangban, a szerver, a párbajok) 30 mp-enként küldi, a toplistákat 5 percenként; a
+  // válasz 20 mp-ig gyorsítótárazott. Csak a látható fülön kérdezünk, fülváltáskor legfeljebb 30 mp-enként.
+  const REFRESH_MS = 30_000;
+  const RETURN_REFRESH_MS = 30_000;
+  const SLUG_RE = /^[0-9a-f]{10}$/;
+  const TOKEN_KEY = 'cs2hun-skins-session';
+  const STATE_KEY = 'cs2hun-skins-state';
+  const ACCOUNT_KEY = 'cs2hun-account';
+  const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+  const ACCOUNT_REFRESH_MS = 12 * 60 * 60_000;
   // Ennél régebbi pillanatképnél nem „élő” a szám (pl. a bot épp újraindul).
   const STALE_AFTER_MS = 15 * 60_000;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
@@ -334,6 +342,71 @@
     Array.from(host.children).forEach((slot, index) => slot.classList.toggle('is-on', index < filled));
   }
 
+  // A név: ha van profilja (slug), a profilra mutató link.
+  function playerName(name, slug, className) {
+    if (typeof slug === 'string' && SLUG_RE.test(slug)) {
+      const link = el('a', className, name);
+      link.href = `/jatekos/${slug}`;
+      return link;
+    }
+    return el('span', className, name);
+  }
+
+  // --- Párbajfolyam (mint a játék killfeedje): a bot élő adatának feed mezője -----------------------------------------
+
+  const WEAPONS = {
+    ak47: 'AK-47', m4a1: 'M4A4', m4a1_silencer: 'M4A1-S', awp: 'AWP', ssg08: 'SSG 08', deagle: 'Deagle', usp_silencer: 'USP-S',
+    glock: 'Glock-18', p250: 'P250', hkp2000: 'P2000', fiveseven: 'Five-SeveN', tec9: 'Tec-9', cz75a: 'CZ75', revolver: 'R8',
+    elite: 'Dual Berettas', galilar: 'Galil AR', famas: 'FAMAS', sg556: 'SG 553', aug: 'AUG', mp9: 'MP9', mac10: 'MAC-10',
+    hegrenade: 'Gránát',
+  };
+
+  function weaponName(weapon) {
+    if (typeof weapon !== 'string' || !weapon) return null;
+    const key = weapon.toLowerCase().replace(/^weapon_/, '');
+    if (key.startsWith('knife') || key === 'bayonet') return 'Kés';
+    return WEAPONS[key] ?? key.toUpperCase().slice(0, 14);
+  }
+
+  // plain: linkek nélkül (a főoldalon a folyam maga is egy link belsejében van).
+  function feedLine(item, now, { you = null, plain = false } = {}) {
+    const li = el('li', 'kf');
+    if (item.hs) li.classList.add('kf--hs');
+    if (you && (item.winner?.slug === you || item.loser?.slug === you)) li.classList.add('kf--you');
+    const weapon = weaponName(item.weapon);
+    const slugOf = (side) => (plain ? null : side?.slug);
+    li.append(playerName(item.winner?.name ?? '?', slugOf(item.winner), 'kf__name kf__name--win'));
+    const mid = el('span', 'kf__mid');
+    if (weapon) mid.append(el('span', 'kf__weapon', weapon));
+    if (item.hs) {
+      const hs = el('span', 'kf__hs', 'HS');
+      hs.title = 'Fejlövés';
+      mid.append(hs);
+    }
+    li.append(mid, playerName(item.loser?.name ?? '?', slugOf(item.loser), 'kf__name kf__name--lose'));
+    const delta = el('span', 'kf__delta', item.rated === false ? 'nem számított' : `+${item.gain}`);
+    if (item.rated === false) delta.classList.add('kf__delta--off');
+    li.append(delta, el('span', 'kf__ago', isNum(item.at) ? ago(item.at, now) : ''));
+    return li;
+  }
+
+  function renderFeed(feed, now) {
+    const items = (Array.isArray(feed) ? feed : []).filter((item) => item && item.winner && item.loser);
+    for (const host of $$('[data-feed]')) {
+      const limit = Number(host.dataset.feed) || 8;
+      const plain = 'feedPlain' in host.dataset;
+      // A kompakt (főoldali) folyam üresen nem látszik.
+      host.hidden = plain && !items.length;
+      if (!items.length) {
+        if (plain) host.replaceChildren();
+        else host.replaceChildren(el('li', 'feed__empty', 'Az elmúlt órákban nem volt párbaj. Lépj be, és légy te az első!'));
+        continue;
+      }
+      const you = account.info?.slug ?? null;
+      host.replaceChildren(...items.slice(0, limit).map((item) => feedLine(item, now, { you, plain })));
+    }
+  }
+
   function validTop(top) {
     return (Array.isArray(top) ? top : [])
       .filter((row) => row && typeof row.name === 'string' && isNum(row.rank) && isNum(row.elo))
@@ -368,7 +441,7 @@
       const li = el('li', `lb-row lb-row--${row.rank}`);
       li.append(
         el('span', 'lb-row__rank', String(row.rank)),
-        el('span', 'lb-row__name', row.name),
+        playerName(row.name, row.slug, 'lb-row__name'),
         tierNode(row.elo, { short }),
         el('span', 'lb-row__elo', String(row.elo)),
       );
@@ -478,6 +551,11 @@
     }
     for (const host of $$('[data-arena-rows]')) {
       if ($('.lb__empty', host)) host.replaceChildren(el('li', 'lb__empty', 'A toplista most nem érhető el, nézz vissza kicsit később.'));
+    }
+    for (const host of $$('[data-feed]')) {
+      if ($('.feed__empty', host) && /betöltése/.test(host.textContent)) {
+        host.replaceChildren(el('li', 'feed__empty', 'A párbajfolyam most nem érhető el.'));
+      }
     }
   }
 
@@ -716,6 +794,196 @@
     setInterval(() => { if (!document.hidden) renderBoardPeriod(); }, 30_000);
   }
 
+  // --- Fiók: közös Steam-belépés (ugyanaz, mint a skinválasztóé) ---------------------------------------------------
+  // A belépési kulcs a böngészőben marad (localStorage), az x-skins-session fejlécben megy; süti nincs. A név, a kép és
+  // a saját profil címe (slug) csak megjelenítéshez van eltéve: minden művelet a kulccsal, a szerveren ellenőrződik.
+
+  const RETURN_PATHS = /^\/(?:|kozosseg|1v1|skins|kartya|frissitesek|parancsok|biztonsag|csapattars-keresese|jatekos(?:\/[0-9a-f]{10})?)$/;
+  const storage = {
+    get(area, key) {
+      try { return window[area].getItem(key); } catch { return null; }
+    },
+    set(area, key, value) {
+      try {
+        if (value === null) window[area].removeItem(key);
+        else window[area].setItem(key, value);
+      } catch {
+        // Tiltott tárhely: a belépés csak erre az oldalbetöltésre él.
+      }
+    },
+  };
+  const account = {
+    token: null,
+    info: null,
+    listeners: new Set(),
+    notify() { for (const listener of this.listeners) listener(this.info); },
+  };
+
+  function readAccount() {
+    const token = storage.get('localStorage', TOKEN_KEY);
+    account.token = token && TOKEN_RE.test(token) ? token : null;
+    try {
+      account.info = account.token ? JSON.parse(storage.get('localStorage', ACCOUNT_KEY) ?? 'null') : null;
+    } catch {
+      account.info = null;
+    }
+    // Az eltett adat csak ahhoz a belépéshez tartozik, amelyikkel lekértük (pl. a skinválasztón más fiókkal léptek be).
+    if (account.info && account.info.key !== account.token.slice(0, 8)) account.info = null;
+  }
+
+  function randomState() {
+    const bytes = crypto.getRandomValues(new Uint8Array(18));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function startLogin() {
+    const state = randomState();
+    storage.set('sessionStorage', STATE_KEY, state);
+    const here = location.pathname.replace(/\/$/, '') || '/';
+    const to = RETURN_PATHS.test(here) ? here : '/';
+    location.assign(`/api/skins/login?state=${encodeURIComponent(state)}&to=${encodeURIComponent(to)}`);
+  }
+
+  async function refreshAccount() {
+    if (!account.token) return;
+    try {
+      const response = await fetch('/api/account', { headers: { 'x-skins-session': account.token }, cache: 'no-store' });
+      if (response.status === 401) {
+        signOut(false);
+        return;
+      }
+      const data = await response.json();
+      if (!data.ok) return;
+      account.info = { ...data.user, slug: data.profile?.slug ?? null, at: Date.now(), key: account.token.slice(0, 8) };
+      storage.set('localStorage', ACCOUNT_KEY, JSON.stringify(account.info));
+      account.notify();
+    } catch {
+      // Hálózati hiba: marad az eltett név és kép.
+    }
+  }
+
+  function signOut(remote = true) {
+    if (remote && account.token) {
+      fetch('/api/skins/me', { method: 'DELETE', headers: { 'x-skins-session': account.token } }).catch(() => {});
+    }
+    account.token = null;
+    account.info = null;
+    storage.set('localStorage', TOKEN_KEY, null);
+    storage.set('localStorage', ACCOUNT_KEY, null);
+    account.notify();
+  }
+
+  // A Steamről visszatérve (a skinválasztón kívül): #login=<kulcs>&state=<…> vagy #error=<ok>.
+  function readLoginReturn() {
+    if ($('[data-skins]') || !location.hash) return;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const login = params.get('login');
+    if (!login && !params.get('error')) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const expected = storage.get('sessionStorage', STATE_KEY);
+    storage.set('sessionStorage', STATE_KEY, null);
+    if (login && TOKEN_RE.test(login) && expected && params.get('state') === expected) {
+      storage.set('localStorage', TOKEN_KEY, login);
+      storage.set('localStorage', ACCOUNT_KEY, null);
+    }
+  }
+
+  function renderAccountButton() {
+    const button = $('[data-account]');
+    if (!button) return;
+    const info = account.info;
+    const slot = $('[data-account-face]', button);
+    if (account.token && info) {
+      button.setAttribute('aria-label', `Fiók: ${info.name ?? 'Steam-fiók'}`);
+      button.title = info.name ?? 'Fiókom';
+      button.classList.add('is-in');
+      if (slot) {
+        if (typeof info.avatar === 'string' && info.avatar.startsWith('https://avatars.fastly.steamstatic.com/')) {
+          const img = el('img', 'account-btn__img');
+          img.src = info.avatar;
+          img.alt = '';
+          img.width = 28;
+          img.height = 28;
+          img.referrerPolicy = 'no-referrer';
+          img.addEventListener('error', () => img.replaceWith(el('span', 'account-btn__mono', (info.name ?? '?').slice(0, 1).toUpperCase())), { once: true });
+          slot.replaceChildren(img);
+        } else {
+          slot.replaceChildren(el('span', 'account-btn__mono', (info.name ?? '?').slice(0, 1).toUpperCase()));
+        }
+      }
+    } else {
+      button.setAttribute('aria-label', 'Belépés Steammel');
+      button.title = 'Belépés Steammel';
+      button.classList.remove('is-in');
+      slot?.replaceChildren();
+    }
+  }
+
+  function setupAccount() {
+    readLoginReturn();
+    readAccount();
+    const button = $('[data-account]');
+    const menu = $('[data-account-menu]');
+    const close = () => {
+      if (!menu || menu.hidden) return;
+      menu.hidden = true;
+      button?.setAttribute('aria-expanded', 'false');
+    };
+    const buildMenu = () => {
+      if (!menu) return;
+      const info = account.info;
+      const items = [];
+      const head = el('p', 'account-menu__who', info?.name ?? 'Steam-fiók');
+      items.push(head);
+      const link = (href, text) => {
+        const a = el('a', 'account-menu__item', text);
+        a.href = href;
+        return a;
+      };
+      if (info?.slug) items.push(link(`/jatekos/${info.slug}`, 'Profilom'));
+      else items.push(el('p', 'account-menu__note', 'Profilod 10 párbaj után lesz az 1v1 szerveren.'));
+      items.push(link('/skins', 'Skinjeim'));
+      const out = el('button', 'account-menu__item account-menu__item--out', 'Kilépés');
+      out.type = 'button';
+      out.addEventListener('click', () => {
+        close();
+        signOut();
+      });
+      items.push(out);
+      menu.replaceChildren(...items);
+    };
+    button?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!account.token) {
+        startLogin();
+        return;
+      }
+      if (!menu) return;
+      if (!menu.hidden) {
+        close();
+        return;
+      }
+      buildMenu();
+      menu.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      $('a, button', menu)?.focus();
+    });
+    document.addEventListener('click', (event) => {
+      if (menu && !menu.hidden && !menu.contains(event.target)) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu && !menu.hidden) {
+        close();
+        button?.focus();
+      }
+    });
+    for (const other of $$('[data-account-login]')) other.addEventListener('click', () => startLogin());
+    account.listeners.add(renderAccountButton);
+    renderAccountButton();
+    const stale = !account.info || !isNum(account.info.at) || Date.now() - account.info.at > ACCOUNT_REFRESH_MS;
+    if (account.token && stale) refreshAccount();
+  }
+
   // --- A CS2 HUN bot bemutatója (Community oldal): fülekkel váltható jelenetek ------------------------------------
   // JS nélkül a jelenetek egymás alatt látszanak. A kiválasztott jelenet egyszer animál (.is-active), a többi rejtve.
 
@@ -781,13 +1049,14 @@
       }
       const generatedAt = typeof data.generatedAt === 'number' ? data.generatedAt : Date.parse(data.generatedAt);
       const stale = Number.isFinite(generatedAt) && now - generatedAt > STALE_AFTER_MS;
-      const key = `${data.generatedAt}|${stale}`;
+      const key = `${data.generatedAt}|${data.liveAt ?? ''}|${stale}`;
       if (key === lastKey) return;
       lastKey = key;
       // Régi pillanatképnél az „online most” és a hangcsatorna száma nem élő; a taglétszám és a toplista igaz marad.
       renderStats(stale ? { ...data.stats, online: null, voiceNow: null } : data.stats);
       renderBoard(data.topLevels, data.weekly);
       renderArena(data.arena ?? null, now, stale);
+      renderFeed(data.feed, now);
     } catch {
       // Hálózati hiba: marad a korábbi állapot (ha még nem volt, „Ismeretlen”), a következő körben újra próbáljuk.
       markArenaUnavailable();
@@ -798,7 +1067,7 @@
 
   function init() {
     const steps = [
-      setupHashGuard, setupReveal, setupTopbar, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy,
+      setupHashGuard, setupReveal, setupTopbar, setupAccount, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy,
       setupMotionToggle, setupSeason,
     ];
     for (const step of steps) {
@@ -810,8 +1079,26 @@
       }
     }
     root.dataset.ready = '1';
+    // A profiloldal (player.js) segédei.
+    window.cs2hun = {
+      tierOf, TIER_LIMITS, TIERS, formatNumber, ago, el, isNum, weaponName, playerName, avatarNode,
+      account: {
+        get token() { return account.token; },
+        get info() { return account.info; },
+        onChange: (listener) => account.listeners.add(listener),
+        refresh: refreshAccount,
+        // A skinválasztó (skins.js) be- és kilépés után hívja: újraolvassa a tárolt kulcsot.
+        reload() {
+          readAccount();
+          account.notify();
+          if (account.token && !account.info) refreshAccount();
+        },
+        startLogin,
+      },
+    };
+    document.dispatchEvent(new Event('cs2hun:ready'));
     // Élő adat csak ott kell, ahol van mit kirajzolni.
-    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces]')) {
+    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => {

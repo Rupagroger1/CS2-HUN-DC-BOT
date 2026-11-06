@@ -573,6 +573,243 @@ p {
   }
 }
 
+/* Fiókgomb (közös Steam-belépés, site.js: setupAccount). JS nélkül nem látszik. Belépve a Steam-profilkép. */
+.account {
+  position: relative;
+  display: none;
+}
+
+.js .account {
+  display: block;
+}
+
+.account-btn {
+  overflow: hidden;
+}
+
+.account-btn__face {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.account-btn.is-in .account-btn__face {
+  display: grid;
+  place-items: center;
+}
+
+.account-btn.is-in .account-btn__steam {
+  display: none;
+}
+
+.account-btn.is-in {
+  border-color: rgba(244, 63, 82, 0.45);
+}
+
+.account-btn__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-btn__mono {
+  font: 900 18px/1 var(--display);
+  color: var(--text);
+}
+
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 5;
+  display: grid;
+  min-width: 220px;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: rgba(14, 14, 17, 0.98);
+  box-shadow: var(--shadow);
+}
+
+.account-menu[hidden] {
+  display: none;
+}
+
+.account-menu__who {
+  margin: 0;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.account-menu__note {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.account-menu__item {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu__item:hover,
+.account-menu__item:focus-visible {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.account-menu__item--out {
+  color: var(--mute);
+}
+
+@media (max-width: 420px) {
+  /* Szűk telefonon az aréna oldalain a Discord-ikon elfér a menüben (ott is van Discord gomb). */
+  .topbar__discord {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Párbajfolyam (mint a játék killfeedje): győztes, fegyver, fejlövés, vesztes, ELO
+   --------------------------------------------------------------------------------------------------- */
+
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 58px 64px;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.kf:first-child {
+  border-top: 0;
+}
+
+/* A saját párbaj: mint a játékban, piros kerettel kiemelve. */
+.kf--you {
+  box-shadow: inset 0 0 0 1px rgba(244, 63, 82, 0.55);
+  border-radius: 6px;
+  background: rgba(244, 63, 82, 0.08);
+}
+
+.kf__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.kf__name--win {
+  text-align: right;
+  color: var(--text);
+}
+
+.kf__name--lose {
+  color: var(--mute);
+}
+
+a.kf__name:hover {
+  color: var(--red-2);
+}
+
+.kf__mid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kf__weapon {
+  padding: 3px 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.kf__hs {
+  padding: 3px 6px;
+  border-radius: 4px;
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.08em;
+  color: var(--on-amber);
+  background: var(--red);
+}
+
+.kf__delta {
+  text-align: right;
+  font: 900 18px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+
+.kf__delta--off {
+  font: 500 11px/1.2 var(--body);
+  color: var(--dim);
+}
+
+.kf__ago {
+  text-align: right;
+  color: var(--dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.feed__empty {
+  padding: 22px 16px;
+  color: var(--mute);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .kf {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    grid-template-areas: "win mid lose delta" "ago ago ago ago";
+    row-gap: 2px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+
+  .kf__name--win { grid-area: win; }
+  .kf__mid { grid-area: mid; }
+  .kf__name--lose { grid-area: lose; }
+  .kf__delta { grid-area: delta; }
+
+  .kf__ago {
+    grid-area: ago;
+    text-align: center;
+    font-size: 12px;
+  }
+}
+
 /* ---------------------------------------------------------------------------------------------------
    Gombok
    A kiemelés egy előre megrajzolt réteg átlátszóságával megy (nem háttérszín-animációval); a nyíl ikon elcsúszik.

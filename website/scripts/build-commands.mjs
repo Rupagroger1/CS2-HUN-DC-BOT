@@ -356,7 +356,7 @@ ${JSON.stringify(jsonLd, null, 2)}
           <strong>Még nem vagy a szerveren?</strong>
           <span>Lépj be, és próbáld ki a parancsokat: a rangod, a krediteid és a csapattársad már várnak.</span>
         </div>
-        <a class="btn btn--primary btn--lg" href="/discord" rel="noopener">
+        <a class="btn btn--primary btn--lg" href="/discord?src=parancsok" rel="noopener">
           <svg class="icon icon--fill"><use href="#i-discord"/></svg>
           Csatlakozom a szerverhez
         </a>

@@ -1,0 +1,277 @@
+// A weboldal élő adatának és játékosprofiljainak próbája a bot oldalán (src/services/arenaWebsite.js), kamu adatokkal:
+// memóriás adatbázis valódi 1v1-párbajokkal (arenaRatings.recordDuel), kamu Discord-szerver, virtuális óra, kamu weboldal
+// (a feltöltéseket a próba fogja el, hálózat nincs). Futtatás a tároló gyökeréből:
+//   node scripts/website-test/arena-website.js
+//
+// Végigjárja: az élő adatot (online, hangban, az aréna, a párbajfolyam nevei a toplista szabályai szerint), a profilokat
+// (ki kap profilt, helyezés, nincs győzelem–vereség mérleg, ELO-görbe, utolsó párbajok, a SteamID nincs a profilban),
+// a csak-változás feltöltést, a rejtett tag eltávolítását, a profilképeket (a valódi rajzolóval, JPEG), a profilból kért
+// rangkártya-szerkesztő jelzését (pollSoon), és a weboldal kiesését.
+const { boot, createRunner, src } = require('../economy-test/harness.js');
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+(async () => {
+  const env = await boot({ seed: 21, start: Date.UTC(2026, 9, 20, 10, 0, 0) });
+  const { world } = env;
+  const { check, section, finish, expectConsole } = createRunner(env);
+  const { ArenaRatings } = require(src('services/arenaRatings.js'));
+  const { ArenaWebsiteSync } = require(src('services/arenaWebsite.js'));
+  const { profileSlug } = require(src('services/arenaProfileSlug.js'));
+  const { WebsiteSyncService } = require(src('services/websiteSync.js'));
+  const guildId = world.guild.id;
+  const raw = () => env.db.raw;
+
+  // A kamu Discord-kliens kiegészítése: a szerver a kliens cache-ében, online-szám lekérdezéssel, hangcsatornák nélkül.
+  world.guild.client = world.client;
+  world.guild.voiceStates = { cache: new Map() };
+  let onlineCalls = 0;
+  world.client.guilds = {
+    cache: new Map([[guildId, world.guild]]),
+    fetch: async () => {
+      onlineCalls += 1;
+      return { approximatePresenceCount: 321 };
+    },
+  };
+
+  const ratings = new ArenaRatings({ guildId, pairDailyLimit: 10, minDuels: 10 });
+  const ID = (n) => `765611979602700${String(n).padStart(2, '0')}`;
+  const names = { 1: 'Anna', 2: 'Bela', 3: 'Cili', 4: 'discord.gg/reklam', 5: 'Rejtozkodo', 6: 'Ujonc' };
+  let eventSeq = 0;
+  const duel = (winner, loser, { headshot = false, weapon = 'ak47' } = {}) => {
+    eventSeq += 1;
+    return ratings.recordDuel({
+      winner: { steamId64: ID(winner), name: names[winner] },
+      loser: { steamId64: ID(loser), name: names[loser] },
+      weapon,
+      headshot,
+      occurredAt: Date.now(),
+      eventKey: `e${eventSeq}`,
+    });
+  };
+
+  // Öt játékos körmérkőzése három napon át (mindenkinek 12 párbaj), egy újonc csak 3 párbajjal.
+  for (let day = 0; day < 3; day += 1) {
+    for (let a = 1; a <= 5; a += 1) {
+      for (let b = a + 1; b <= 5; b += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await duel((a + b + day) % 3 === 0 ? b : a, (a + b + day) % 3 === 0 ? a : b, { headshot: (a * b) % 2 === 0 });
+        // eslint-disable-next-line no-await-in-loop
+        await env.advance(10 * 60_000);
+      }
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await env.advance(DAY);
+  }
+  for (let i = 0; i < 3; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await duel(6, 1, { weapon: 'awp' });
+  }
+
+  // Anna és a rejtőzködő tag összekötötte a Steam-fiókját (/stat); a rejtőzködő kérte, hogy ne szerepeljen a weboldalon.
+  const anna = world.addUser('AnnaDiscord');
+  const hiddenUser = world.addUser('Rejtett');
+  const link = (user, steam) => raw().run(
+    'INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)',
+    user.id, steam, Date.now(), Date.now(),
+  );
+  await link(anna, ID(1));
+  await link(hiddenUser, ID(5));
+  await raw().run('INSERT INTO user_stats (guild_id, user_id, profile_level) VALUES (?, ?, 37)', guildId, anna.id);
+
+  // --- Kamu weboldal ---
+  const posts = [];
+  let siteDown = false;
+  let cardRequests = 0;
+  let serverCards = {};
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init = {}) => {
+    const target = String(url);
+    if (!target.startsWith('https://cs2hun.pages.dev/')) return new Response('not found', { status: 404 });
+    if (siteDown) return new Response('hiba', { status: 503 });
+    if (init.headers?.authorization !== 'Bearer titok') return new Response('unauthorized', { status: 401 });
+    const path = new URL(target).pathname;
+    const body = init.body ? JSON.parse(init.body) : null;
+    posts.push({ path, body });
+    if (path === '/api/live') return Response.json({ ok: true, cardRequests });
+    if (path === '/api/arena/profiles') return Response.json({ ok: true, cards: serverCards });
+    if (path === '/api/arena/card') {
+      serverCards = { ...serverCards, [body.slug]: body.version };
+      return Response.json({ ok: true });
+    }
+    return new Response('not found', { status: 404 });
+  };
+  const of = (path) => posts.filter((item) => item.path === path);
+  const clear = () => { posts.length = 0; };
+
+  let pollSoonCalls = 0;
+  const arenaServer = {
+    toSnapshot: () => ({
+      address: '185.10.20.30:27015', state: 'online', name: 'CS2 HUN | 1v1 Aréna', map: 'aim_redline', players: 4, maxPlayers: 20,
+      checkedAt: Date.now(), lastOnlineAt: Date.now(),
+    }),
+  };
+  const sync = new ArenaWebsiteSync(world.client, {
+    guildId,
+    syncUrl: 'https://cs2hun.pages.dev/api/push',
+    token: 'titok',
+    hiddenUserIds: hiddenUser.id,
+    ratings,
+    arenaServer,
+    cardEditor: { pollSoon: () => { pollSoonCalls += 1; } },
+  });
+  const slug = (n) => profileSlug('titok', ID(n));
+
+  try {
+    await section('AW1 be van állítva, és titok nélkül nem fut', async () => {
+      check('a címmel és a titokkal be van kapcsolva', sync.enabled);
+      const off = new ArenaWebsiteSync(world.client, { guildId, syncUrl: 'https://cs2hun.pages.dev/api/push', token: '', ratings });
+      check('titok nélkül kikapcsolva (nem tölt fel semmit)', !off.enabled);
+      const plain = new ArenaWebsiteSync(world.client, { guildId, syncUrl: 'http://cs2hun.pages.dev/api/push', token: 'titok', ratings });
+      check('nem https címre nem küld', !plain.enabled);
+    });
+
+    await section('AW2 profilok: ki kap profilt, helyezés, tartalom', async () => {
+      clear();
+      const result = await sync.profilesOnce();
+      const pushed = of('/api/arena/profiles');
+      check('a teljes szinkron fut le elsőre', result?.full === true, JSON.stringify(result));
+      const profiles = pushed.flatMap((item) => item.body.profiles);
+      const slugs = profiles.map((item) => item.slug).sort();
+      check('csak a legalább 10 párbajosok, a rejtett tag nélkül (4 profil)', profiles.length === 4
+        && slugs.join() === [slug(1), slug(2), slug(3), slug(4)].sort().join(), JSON.stringify(slugs));
+      check('az újonc (3 párbaj) nem kap profilt', !slugs.includes(slug(6)));
+      check('a rejtett tag nem kap profilt', !slugs.includes(slug(5)));
+      const ranks = pushed[0].body.ranks;
+      const board = await ratings.getLeaderboard(10);
+      const expectRank = (n) => board.find((row) => row.steamId64 === ID(n))?.rank;
+      check('a helyezés ugyanaz, mint a toplistán (a rejtett tag is számít a sorrendbe)', [1, 2, 3, 4].every((n) => ranks.ranks[slug(n)] === expectRank(n))
+        && ranks.total === 5, JSON.stringify({ ranks, board: board.map((row) => [row.name, row.rank]) }));
+      check('a teljes szinkron utolsó kérése takarít (prune)', pushed[pushed.length - 1].body.prune === true);
+      const annaProfile = profiles.find((item) => item.slug === slug(1));
+      const body = annaProfile?.body ?? {};
+      check('összekötött tagnál a Discord-név, a Discord-szint és a profilkép', body.name === anna.username && body.linked === true
+        && body.level === 37 && /^https:\/\/cdn\.discordapp\.com\//.test(body.avatarUrl ?? ''), JSON.stringify(body).slice(0, 300));
+      check('a SteamID csak külön mezőben megy, a nyilvános profilban nincs', annaProfile.steamid === ID(1) && !JSON.stringify(body).includes(ID(1)));
+      check('a profilban nincs győzelem–vereség mérleg', !('wins' in body) && !('losses' in body) && !('winRate' in body));
+      const player = await ratings.getPlayer(ID(1));
+      check('ELO, legjobb ELO, párbajok száma', body.elo === player.elo && body.bestElo === player.bestElo && body.duels === player.duels,
+        JSON.stringify({ body: [body.elo, body.bestElo, body.duels], player: [player.elo, player.bestElo, player.duels] }));
+      check('az ELO-görbe az első párbaj előtti állással indul (1000), és a mostani ELO-val zárul', body.history?.[0]?.[1] === 1000
+        && body.history[body.history.length - 1][1] === player.elo, JSON.stringify(body.history));
+      check('a görbe napi zárásokból áll (legfeljebb 91 pont, időrendben)', body.history.length <= 91
+        && body.history.every((point, index) => index === 0 || point[0] > body.history[index - 1][0]));
+      check('legfeljebb 8 legutóbbi párbaj, a legfrissebb elöl', body.recent?.length === 8
+        && body.recent.every((item, index) => index === 0 || item.at <= body.recent[index - 1].at), JSON.stringify(body.recent?.map((item) => item.at)));
+      const linkName = profiles.find((item) => item.slug === slug(4))?.body;
+      check('linket tartalmazó játékbeli név helyett semleges név', !/discord\.gg/.test(linkName?.name ?? '') && Boolean(linkName?.name), linkName?.name);
+      const vsHidden = body.recent.find((item) => item.opponent.name === 'Rejtett tag');
+      check('a rejtett ellenfél neve „Rejtett tag”, link nélkül', Boolean(vsHidden) && vsHidden.opponent.slug === null, JSON.stringify(body.recent.map((item) => item.opponent)));
+      const vsBela = body.recent.find((item) => item.opponent.slug === slug(2));
+      check('a profilos ellenfélre link mutat (slug)', Boolean(vsBela) && vsBela.opponent.name === 'Bela');
+      check('a párbajoknál ±ELO, fejlövés és fegyver', body.recent.every((item) => Number.isFinite(item.change) && typeof item.hs === 'boolean' && typeof item.won === 'boolean'));
+    });
+
+    await section('AW3 profilképek: a valódi rajzolóval, JPEG-ben, a helyezés sorrendjében', async () => {
+      const cards = of('/api/arena/card');
+      check('mind a 4 profilnak van képe', cards.length === 4, String(cards.length));
+      check('JPEG (base64)', cards.every((item) => /^\/9j\//.test(item.body.image) && item.body.image.length > 10_000), cards.map((item) => item.body.image.slice(0, 8)).join());
+      check('a version az ELO-t és a helyezést is tartalmazza', cards.every((item) => /^\d+-\d+-[0-9a-f]{8}$/.test(item.body.version)));
+      clear();
+      await env.advance(5 * 60_000);
+      await sync.profilesOnce();
+      check('változás nélkül nem megy fel újra sem profil, sem kép', of('/api/arena/profiles').flatMap((item) => item.body.profiles).length === 0
+        && of('/api/arena/card').length === 0, JSON.stringify(posts.map((item) => item.path)));
+      check('a helyezések akkor is frissülnek', Boolean(of('/api/arena/profiles')[0]?.body.ranks));
+    });
+
+    await section('AW4 egy új párbaj után csak a két érintett profil megy fel', async () => {
+      clear();
+      await duel(3, 2, { headshot: true, weapon: 'awp' });
+      await env.advance(5 * 60_000);
+      await sync.profilesOnce();
+      const profiles = of('/api/arena/profiles').flatMap((item) => item.body.profiles).map((item) => item.slug).sort();
+      check('csak Cili és Béla profilja', profiles.join() === [slug(2), slug(3)].sort().join(), JSON.stringify(profiles));
+      const cili = of('/api/arena/profiles').flatMap((item) => item.body.profiles).find((item) => item.slug === slug(3))?.body;
+      check('Cili legfrissebb párbaja a győzelem Béla ellen, fejlövéssel', cili?.recent[0].won === true && cili.recent[0].hs === true
+        && cili.recent[0].opponent.slug === slug(2), JSON.stringify(cili?.recent[0]));
+    });
+
+    await section('AW5 élő adat: online, hangban, aréna, párbajfolyam', async () => {
+      clear();
+      await sync.liveOnce();
+      const live = of('/api/live')[0]?.body;
+      check('az online-szám a Discordtól jön, a hangban lévők száma a csatornákból', live?.stats.online === 321 && live.stats.voiceNow === 0, JSON.stringify(live?.stats));
+      check('az aréna állapota (pálya, létszám)', live?.arena?.map === 'aim_redline' && live.arena.players === 4);
+      check('az utolsó 6 óra párbajai (itt 4), a legújabb elöl', live?.feed.length === 4 && live.feed[0].winner.name === 'Cili' && live.feed[0].loser.name === 'Bela'
+        && live.feed[0].hs === true && live.feed[0].weapon === 'awp', JSON.stringify(live?.feed[0]));
+      check('a profilos játékosoknál link (slug)', live.feed[0].winner.slug === slug(3) && live.feed[0].loser.slug === slug(2));
+      check('a párbajfolyamban Anna a Discord-nevén szerepel (nem a játékbeli nevén)', live.feed.some((item) => item.loser.name === anna.username)
+        && !live.feed.some((item) => [item.winner.name, item.loser.name].includes('Anna')), JSON.stringify(live.feed.map((item) => [item.winner.name, item.loser.name])));
+      check('az újonc (még nincs profilja) link nélkül', live.feed.filter((item) => item.winner.name === 'Ujonc').every((item) => item.winner.slug === null));
+      const hiddenRow = live.feed.find((item) => item.winner.name === 'Rejtett tag' || item.loser.name === 'Rejtett tag');
+      check('a rejtett tag neve „Rejtett tag”, link nélkül', !live.feed.some((item) => [item.winner.name, item.loser.name].includes('Rejtozkodo'))
+        && (!hiddenRow || [hiddenRow.winner, hiddenRow.loser].filter((side) => side.name === 'Rejtett tag').every((side) => side.slug === null)));
+      clear();
+      await env.advance(30_000);
+      await sync.liveOnce();
+      check('az online-számot percenként kérdezi a Discordtól (nem minden feltöltésnél)', onlineCalls === 1, String(onlineCalls));
+      await env.advance(7 * HOUR);
+      clear();
+      await sync.liveOnce();
+      check('6 óránál régebbi párbaj nem kerül a folyamba', of('/api/live')[0]?.body.feed.length === 0, JSON.stringify(of('/api/live')[0]?.body.feed?.length));
+    });
+
+    await section('AW6 profilból kért rangkártya-szerkesztő: a bot azonnal lekérdez', async () => {
+      cardRequests = 2;
+      await sync.liveOnce();
+      check('a weboldal függő kérést jelez: pollSoon', pollSoonCalls === 1, String(pollSoonCalls));
+      cardRequests = 0;
+      await sync.liveOnce();
+      check('kérés nélkül nem kérdez soron kívül', pollSoonCalls === 1);
+    });
+
+    await section('AW7 rejtett lett egy tag: a profilja törlődik', async () => {
+      await link(world.addUser('Bela-Discord'), ID(2));
+      const hidden2 = new Set([hiddenUser.id]);
+      const belaLink = await raw().get('SELECT discord_id AS id FROM user_steam_links WHERE steam_id64 = ?', ID(2));
+      hidden2.add(belaLink.id);
+      sync.hiddenUserIds = hidden2;
+      clear();
+      await sync.profilesOnce();
+      const first = of('/api/arena/profiles')[0]?.body;
+      check('Béla slugja a törlendők között', first?.remove?.includes(slug(2)), JSON.stringify(first?.remove));
+      check('és már nincs a helyezések között', first && !(slug(2) in first.ranks.ranks));
+    });
+
+    await section('AW8 a weboldal kiesése: nem áll le, és utána folytatja', async () => {
+      siteDown = true;
+      for (let i = 0; i < 6; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await sync.liveOnce();
+      }
+      check('5 egymás utáni hiba után egy figyelmeztetés', env.consoleLines.filter((line) => /élő adat, profilok/.test(line.text)).length === 1,
+        JSON.stringify(env.consoleLines.slice(-3)));
+      siteDown = false;
+      clear();
+      await sync.liveOnce();
+      check('helyreállás után újra feltölt', of('/api/live').length === 1);
+      expectConsole(/élő adat, profilok/);
+    });
+
+    await section('AW9 a toplista (pillanatkép) sorai is a profilra mutatnak', async () => {
+      const site = new WebsiteSyncService(world.client, { guildId, url: 'https://cs2hun.pages.dev/api/push', token: 'titok', hiddenUserIds: hiddenUser.id });
+      const top = await site.buildArenaTop(world.guild, ratings);
+      const cili = top.find((row) => row.name === 'Cili');
+      check('a sorban ott a profil slugja', cili?.slug === slug(3), JSON.stringify(cili));
+      const hidden = top.find((row) => row.name === 'Rejtett tag');
+      check('a rejtett tagnál nincs slug', hidden && hidden.slug === null, JSON.stringify(hidden));
+    });
+  } finally {
+    global.fetch = originalFetch;
+    sync.stop();
+  }
+
+  finish();
+})().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

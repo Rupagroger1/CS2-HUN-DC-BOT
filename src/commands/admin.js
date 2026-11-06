@@ -14,6 +14,7 @@ const channelTools = require('../admin/channelTools');
 const progressTools = require('../admin/progressTools');
 const giveawayTools = require('../admin/giveawayTools');
 const previewTools = require('../admin/previewTools');
+const websiteTools = require('../admin/websiteTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -25,6 +26,7 @@ const HANDLERS = {
   ...progressTools.handlers,
   ...giveawayTools.handlers,
   ...previewTools.handlers,
+  ...websiteTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
@@ -341,6 +343,10 @@ const data = new SlashCommandBuilder()
       .setNameLocalization('hu', 'jelentkezők')
       .setDescription('A jelentkezők listája (a teljes lista TXT-ben).')
       .addStringOption(giveawayOption)))
+  // --- Weboldal ---
+  .addSubcommand((sub) => sub
+    .setName('weboldal')
+    .setDescription('A weboldal Discord-gombjainak kattintásai az elmúlt 7 és 30 napban, forrásonként.'))
   // --- Előnézetek ---
   .addSubcommandGroup((group) => group
     .setName('teszt')

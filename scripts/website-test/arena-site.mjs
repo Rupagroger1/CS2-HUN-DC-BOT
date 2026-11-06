@@ -1,0 +1,400 @@
+// A weboldal élő adatának, a játékosprofiloknak és a Discord-kattintásoknak a próbája kamu adatokkal: memóriás SQLite
+// (a D1 helyett), kamu KV, kamu peremgyorsítótár, virtuális óra, kamu Steam. Hálózat nincs. Futtatás a tároló gyökeréből:
+//   node scripts/website-test/arena-site.mjs
+//
+// Végigjárja: /api/live (a bot élő adata) és a /api/stats összefésülése, /api/arena/profiles és /api/arena/card (a bot
+// feltöltései), a /jatekos/<slug> oldal (címkék, adat, biztonsági fejlécek, „nincs ilyen”), a megosztási kép
+// (/og/jatekos/<slug>.jpg), a /api/account, a profilból kért rangkártya-szerkesztő (/api/card/request, request-result,
+// poll), a /discord kattintásmérése (/api/discord-clicks), és a Steam-belépés visszatérési címe (to).
+import { DatabaseSync } from 'node:sqlite';
+import { timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'website');
+// A Cloudflare Workers saját bővítése (a Node-ban nincs): időzítésfüggetlen összehasonlítás.
+crypto.subtle.timingSafeEqual ??= (a, b) => a.byteLength === b.byteLength && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const load = (file) => import(path.join(root, file));
+const live = await load('functions/api/live.js');
+const stats = await load('functions/api/stats.js');
+const profiles = await load('functions/api/arena/profiles.js');
+const card = await load('functions/api/arena/card.js');
+const og = await load('functions/og/jatekos/[file].js');
+const page = await load('functions/jatekos/[slug].js');
+const account = await load('functions/api/account.js');
+const cardRequest = await load('functions/api/card/request.js');
+const requestResult = await load('functions/api/card/request-result.js');
+const poll = await load('functions/api/card/poll.js');
+const discord = await load('functions/discord.js');
+const clicks = await load('functions/api/discord-clicks.js');
+const login = await load('functions/api/skins/login.js');
+const callback = await load('functions/api/skins/callback.js');
+const skinsApi = await load('lib/skinsApi.js');
+const arenaApi = await load('lib/arenaApi.js');
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, detail = '') {
+  if (ok) {
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } else {
+    failed += 1;
+    console.log(`  ✗ ${name}${detail ? `\n      ${String(detail).slice(0, 600)}` : ''}`);
+  }
+}
+const section = (title) => console.log(`\n${title}`);
+
+// --- Kamu D1, KV, gyorsítótár --------------------------------------------------------------------------------------
+class Statement {
+  constructor(db, sql, params = []) {
+    this.db = db;
+    this.rawSql = sql;
+    this.sql = sql.replace(/\?(\d+)/g, '?');
+    this.order = [...sql.matchAll(/\?(\d+)/g)].map((match) => Number(match[1]) - 1);
+    this.params = params;
+  }
+  bind(...params) { return new Statement(this.db, this.rawSql, params); }
+  values() { return this.order.length ? this.order.map((i) => this.params[i]) : this.params; }
+  first() { return Promise.resolve(this.db.raw.prepare(this.sql).get(...this.values()) ?? null); }
+  all() { return Promise.resolve({ results: this.db.raw.prepare(this.sql).all(...this.values()) }); }
+  run() {
+    const info = this.db.raw.prepare(this.sql).run(...this.values());
+    return Promise.resolve({ meta: { changes: Number(info.changes) } });
+  }
+  execute() { return /^\s*select/i.test(this.sql) ? this.all() : this.run(); }
+}
+class FakeD1 {
+  constructor() { this.raw = new DatabaseSync(':memory:'); }
+  prepare(sql) { return new Statement(this, sql); }
+  async batch(statements) {
+    this.raw.exec('BEGIN');
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.execute());
+      this.raw.exec('COMMIT');
+      return results;
+    } catch (error) {
+      this.raw.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+const store = new Map();
+globalThis.caches = {
+  default: {
+    async match(request) { return store.get(String(request.url ?? request))?.clone(); },
+    async put(request, response) { store.set(String(request.url ?? request), response); },
+  },
+};
+const clearCache = () => store.clear();
+
+let clock = Date.UTC(2026, 10, 6, 12, 0, 0);
+Date.now = () => clock;
+const advance = (ms) => { clock += ms; };
+
+const ORIGIN = 'https://cs2hun.hu';
+const TOKEN = 'proba-szinkron-kulcs';
+const template = readFileSync(path.join(root, 'public', 'jatekos.html'), 'utf8');
+let kvSnapshot = null;
+const env = {
+  SYNC_TOKEN: TOKEN,
+  CARD_DB: new FakeD1(),
+  SITE_DATA: { get: async (key) => (key === 'snapshot' ? kvSnapshot : null) },
+  ASSETS: { fetch: async (url) => new Response(String(url).endsWith('/jatekos') ? template : 'nincs', { headers: { 'content-type': 'text/html' } }) },
+};
+const pending = [];
+const waitUntil = (promise) => { pending.push(promise); };
+const settle = async () => { await Promise.all(pending.splice(0)); };
+const request = (pathname, init = {}) => new Request(`${ORIGIN}${pathname}`, init);
+const bot = (body, extra = {}) => ({
+  method: 'POST',
+  headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', ...extra },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+});
+const jsonOf = async (response) => ({ status: response.status, data: await response.json() });
+
+const SLUG_A = '0123456789';
+const SLUG_B = 'abcdef0123';
+const STEAM_A = '76561198000000011';
+const STEAM_B = '76561198000000022';
+const profileBody = (name, elo, extra = {}) => ({
+  v: 1, name, linked: true, avatarUrl: null, level: 12, elo, bestElo: elo + 20, duels: 40, lastDuelAt: clock - 60_000,
+  history: [[clock - 10 * 86_400_000, elo - 40], [clock - 86_400_000, elo]],
+  recent: [{ at: clock - 60_000, won: true, opponent: { name: 'Ellenfél', slug: null }, change: 12, rated: true, hs: true, weapon: 'ak47' }],
+  updatedAt: clock, ...extra,
+});
+
+// --- Élő adat ------------------------------------------------------------------------------------------------------
+section('Élő adat (/api/live) és a /api/stats');
+{
+  const liveBody = () => ({
+    v: 1, generatedAt: clock,
+    stats: { online: 1500, voiceNow: 60 },
+    arena: { state: 'online', map: 'am_aim_redline', players: 9, maxPlayers: 20, address: '1.2.3.4:27015' },
+    feed: [{ at: clock - 30_000, winner: { name: 'Anna', slug: SLUG_A }, loser: { name: 'Rejtett tag', slug: null }, gain: 12, loss: 12, rated: true, hs: true, weapon: 'awp' }],
+  });
+  const noAuth = await live.onRequestPost({ request: request('/api/live', { method: 'POST', body: '{}' }), env });
+  check('E1 kulcs nélkül: 401', noAuth.status === 401);
+  const wrong = await live.onRequestPost({ request: request('/api/live', bot(liveBody(), { authorization: 'Bearer rossz' })), env });
+  check('E2 rossz kulccsal: 401', wrong.status === 401);
+  const bad = await jsonOf(await live.onRequestPost({ request: request('/api/live', bot({ v: 2 })), env }));
+  check('E3 hibás alak: 400', bad.status === 400 && bad.data.error === 'invalid_live', JSON.stringify(bad));
+  const tooMany = await live.onRequestPost({ request: request('/api/live', bot({ ...liveBody(), feed: Array(13).fill(liveBody().feed[0]) })), env });
+  check('E4 túl hosszú párbajfolyam: 400', tooMany.status === 400);
+  const ok = await jsonOf(await live.onRequestPost({ request: request('/api/live', bot(liveBody())), env }));
+  check('E5 jó élő adat: mentve, nincs függő szerkesztőkérés', ok.status === 200 && ok.data.ok && ok.data.cardRequests === 0, JSON.stringify(ok));
+
+  kvSnapshot = JSON.stringify({
+    v: 1, generatedAt: clock - 4 * 60_000,
+    stats: { members: 6100, online: 1200, voiceNow: 40 },
+    topLevels: [{ rank: 1, name: 'Béla', level: 40, xp: 1, messages: 1, voiceSeconds: 1, avatarUrl: null }],
+    arena: { state: 'online', map: 'regi_palya', players: 2, maxPlayers: 20, top: [{ rank: 1, name: 'Anna', elo: 1300, slug: SLUG_A }] },
+  });
+  clearCache();
+  const merged = await stats.onRequestGet({ request: request('/api/stats'), env, waitUntil });
+  await settle();
+  const data = await merged.json();
+  check('E6 összefésülve: a taglétszám és a toplista a pillanatképből, az online és a pálya az élő adatból',
+    data.stats.members === 6100 && data.stats.online === 1500 && data.stats.voiceNow === 60
+    && data.arena.map === 'am_aim_redline' && data.arena.players === 9 && data.arena.top?.[0]?.slug === SLUG_A
+    && data.topLevels.length === 1, JSON.stringify(data));
+  check('E7 a párbajfolyam és az élő adat ideje is benne van', data.feed?.length === 1 && data.feed[0].hs === true && data.liveAt === clock);
+  check('E8 a válasz 20 mp-ig gyorsítótárazható', merged.headers.get('cache-control') === 'public, max-age=20');
+
+  advance(30 * 60_000);
+  clearCache();
+  const old = await (await stats.onRequestGet({ request: request('/api/stats'), env, waitUntil })).json();
+  await settle();
+  check('E9 régi élő adat (a bot leállt): csak a pillanatkép számít', old.stats.online === 1200 && old.arena.map === 'regi_palya' && !old.feed, JSON.stringify(old.stats));
+
+  const emptyEnv = { ...env, CARD_DB: new FakeD1() };
+  clearCache();
+  const alone = await (await stats.onRequestGet({ request: request('/api/stats'), env: emptyEnv, waitUntil })).json();
+  await settle();
+  check('E10 még nincs élő adat (nincs tábla): a pillanatkép magában jön', alone.stats.members === 6100 && alone.stats.online === 1200);
+}
+
+// --- Profilok --------------------------------------------------------------------------------------------------------
+section('Játékosprofilok (/api/arena/profiles, /jatekos/<slug>)');
+{
+  const upload = (body, extra) => profiles.onRequestPost({ request: request('/api/arena/profiles', bot(body, extra)), env });
+  const unauthorized = await upload({ v: 1, profiles: [] }, { authorization: '' });
+  check('P1 kulcs nélkül: 401', unauthorized.status === 401);
+  const badSlug = await upload({ v: 1, profiles: [{ slug: 'NEM-JO', steamid: STEAM_A, body: profileBody('Anna', 1300) }] });
+  check('P2 hibás slug: 400', badSlug.status === 400);
+  const badSteam = await upload({ v: 1, profiles: [{ slug: SLUG_A, steamid: '123', body: profileBody('Anna', 1300) }] });
+  check('P3 hibás SteamID: 400', badSteam.status === 400);
+  const many = Array.from({ length: 26 }, (_, i) => ({ slug: i.toString(16).padStart(10, '0'), steamid: STEAM_A, body: profileBody('X', 1000) }));
+  check('P4 egy kérésben legfeljebb 25 profil', (await upload({ v: 1, profiles: many })).status === 400);
+  const ok = await jsonOf(await upload({
+    v: 1, generatedAt: clock, ranks: { generatedAt: clock, total: 2, ranks: { [SLUG_A]: 1, [SLUG_B]: 2 } },
+    profiles: [
+      { slug: SLUG_A, steamid: STEAM_A, body: profileBody('Anna <script>alert(1)</script> "x"', 1300) },
+      { slug: SLUG_B, steamid: STEAM_B, body: profileBody('Bence', 1180) },
+    ],
+  }));
+  check('P5 feltöltés: két profil mentve, még nincs kép', ok.status === 200 && ok.data.saved === 2 && Object.keys(ok.data.cards).length === 0, JSON.stringify(ok));
+
+  clearCache();
+  const response = await page.onRequestGet({ request: request(`/jatekos/${SLUG_A}`), params: { slug: SLUG_A }, env, waitUntil });
+  await settle();
+  const html = await response.text();
+  check('P6 a profiloldal: 200, a cím a név és az ELO', response.status === 200 && html.includes('<title>Anna &lt;script&gt;alert(1)&lt;/script&gt; &quot;x&quot; – 1\u00a0300 ELO · CS2 HUN | 1v1 Aréna</title>'),
+    html.match(/<title>[^<]*<\/title>/)?.[0]);
+  check('P7 a név mindenhol kódolva (nincs beinjektált szkript)', !html.includes('<script>alert') && html.includes('id="p-name" data-p-name>Anna &lt;script&gt;'));
+  check('P8 saját kanonikus cím és megosztási cím', html.includes(`<link rel="canonical" href="https://cs2hun.hu/jatekos/${SLUG_A}">`)
+    && html.includes(`<meta property="og:url" content="https://cs2hun.hu/jatekos/${SLUG_A}">`));
+  check('P9 saját kép még nincs: az 1v1 oldal általános képe', html.includes('<meta property="og:image" content="https://cs2hun.hu/img/og-1v1-2.jpg">'));
+  check('P10 a leírásban a helyezés', html.includes('#1 / 2 a toplistán'));
+  const attr = /data-profile="([^"]*)"/.exec(html)?.[1] ?? '';
+  let parsed = null;
+  try {
+    parsed = JSON.parse(attr.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+  } catch (error) {
+    parsed = String(error);
+  }
+  check('P11 a profil adata a data-profile attribútumban (slug, helyezés, görbe, párbajok)', parsed?.slug === SLUG_A && parsed.rank === 1
+    && parsed.total === 2 && parsed.history?.length === 2 && parsed.recent?.length === 1, JSON.stringify(parsed).slice(0, 300));
+  check('P12 a SteamID nincs az oldalon', !html.includes(STEAM_A));
+  check('P13 biztonsági fejlécek: CSP (mint a _headers), noindex, nosniff, 60 mp gyorsítótár',
+    response.headers.get('content-security-policy') === arenaApi.FALLBACK_CSP && response.headers.get('x-robots-tag') === 'noindex, follow'
+    && response.headers.get('x-content-type-options') === 'nosniff' && response.headers.get('cache-control') === 'public, max-age=60');
+  const unknown = await page.onRequestGet({ request: request('/jatekos/ffffffffff'), params: { slug: 'ffffffffff' }, env, waitUntil });
+  const unknownHtml = await unknown.text();
+  check('P14 ismeretlen játékos: 404, „nincs ilyen” állapot, nem gyorsítótárazva', unknown.status === 404 && unknownHtml.includes('data-profile="missing"')
+    && unknown.headers.get('cache-control') === 'no-store');
+  const invalid = await page.onRequestGet({ request: request('/jatekos/..%2Fadmin'), params: { slug: '../admin' }, env, waitUntil });
+  check('P15 hibás cím: 404 adatbázis nélkül', invalid.status === 404);
+}
+
+// --- Megosztási kép ----------------------------------------------------------------------------------------------------
+section('Megosztási kép (/api/arena/card, /og/jatekos/<slug>.jpg)');
+{
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]).toString('base64');
+  const send = (body) => card.onRequestPost({ request: request('/api/arena/card', bot(body)), env });
+  check('K1 nem JPEG: 400', (await send({ slug: SLUG_A, version: 'v1', image: Buffer.from('<svg>').toString('base64') })).status === 400);
+  check('K2 nem létező profil képe: 404', (await send({ slug: 'eeeeeeeeee', version: 'v1', image: jpeg })).status === 404);
+  const ok = await jsonOf(await send({ slug: SLUG_A, version: '1300-1-abcd', image: jpeg }));
+  check('K3 jó kép: mentve', ok.status === 200 && ok.data.ok);
+  const list = await jsonOf(await profiles.onRequestPost({ request: request('/api/arena/profiles', bot({ v: 1, profiles: [] })), env }));
+  check('K4 a bot visszakapja a képek verzióját', list.data.cards?.[SLUG_A] === '1300-1-abcd', JSON.stringify(list.data));
+  clearCache();
+  const html = await (await page.onRequestGet({ request: request(`/jatekos/${SLUG_A}`), params: { slug: SLUG_A }, env, waitUntil })).text();
+  await settle();
+  check('K5 a profiloldal a saját képet adja meg (verzióval, 1200×630)',
+    html.includes(`<meta property="og:image" content="https://cs2hun.hu/og/jatekos/${SLUG_A}.jpg?v=1300-1-abcd">`)
+    && html.includes('<meta property="og:image:width" content="1200">') && html.includes('<meta property="og:image:height" content="630">'));
+  const image = await og.onRequestGet({ request: request(`/og/jatekos/${SLUG_A}.jpg?v=1`), params: { file: `${SLUG_A}.jpg` }, env, waitUntil });
+  await settle();
+  const bytes = new Uint8Array(await image.arrayBuffer());
+  check('K6 a kép: image/jpeg, a feltöltött bájtok', image.status === 200 && image.headers.get('content-type') === 'image/jpeg'
+    && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.length === 10);
+  const none = await og.onRequestGet({ request: request(`/og/jatekos/${SLUG_B}.jpg`), params: { file: `${SLUG_B}.jpg` }, env, waitUntil });
+  check('K7 kép nélküli profil: átirányítás az általános képre', none.status === 302 && none.headers.get('location') === `${ORIGIN}/img/og-1v1-2.jpg`);
+  const wrong = await og.onRequestGet({ request: request('/og/jatekos/x.png'), params: { file: 'x.png' }, env, waitUntil });
+  check('K8 hibás fájlnév: 404', wrong.status === 404);
+}
+
+// --- Saját fiók és a profilból kért szerkesztő ------------------------------------------------------------------------
+section('Fiók (/api/account) és rangkártya-szerkesztő a profilból');
+{
+  await skinsApi.ensureSchema(env.CARD_DB);
+  const session = async (token, steamid, name) => {
+    await env.CARD_DB.prepare(
+      'INSERT INTO skin_sessions (token_hash, steamid, name, avatar, created_at, expires_at) VALUES (?1, ?2, ?3, NULL, ?4, ?5)',
+    ).bind(await skinsApi.sha256Hex(token), steamid, name, clock, clock + 86_400_000).run();
+  };
+  const tokenA = 'A'.repeat(43);
+  const tokenC = 'C'.repeat(43);
+  await session(tokenA, STEAM_A, 'Anna');
+  await session(tokenC, '76561198000000033', 'Csaba');
+  const me = (token) => account.onRequestGet({ request: request('/api/account', { headers: token ? { 'x-skins-session': token } : {} }), env });
+  check('A1 belépés nélkül: 401', (await me(null)).status === 401);
+  const a = await jsonOf(await me(tokenA));
+  check('A2 belépve: név és a saját profil címe', a.data.ok && a.data.user.name === 'Anna' && a.data.profile?.slug === SLUG_A, JSON.stringify(a.data));
+  const c = await jsonOf(await me(tokenC));
+  check('A3 profil nélküli játékos: profile null', c.data.ok && c.data.profile === null);
+
+  const ask = (token) => cardRequest.onRequestPost({ request: request('/api/card/request', { method: 'POST', headers: token ? { 'x-skins-session': token } : {} }), env });
+  const status = (token, id) => cardRequest.onRequestGet({ request: request(`/api/card/request?id=${id}`, { headers: { 'x-skins-session': token } }), env });
+  check('R1 belépés nélkül: 401', (await ask(null)).status === 401);
+  const first = await jsonOf(await ask(tokenA));
+  check('R2 kérés: azonosítót kap (a link nem jön vissza)', first.data.ok && arenaApi.REQUEST_ID_PATTERN.test(first.data.requestId) && !JSON.stringify(first.data).includes('http'));
+  check('R3 két percen belül újra: 429', (await ask(tokenA)).status === 429);
+  const waiting = await jsonOf(await status(tokenA, first.data.requestId));
+  check('R4 állapot: pending', waiting.data.status === 'pending');
+  check('R5 más fiókkal nem látszik', (await status(tokenC, first.data.requestId)).status === 404);
+  const liveNow = await jsonOf(await live.onRequestPost({ request: request('/api/live', bot({ v: 1, generatedAt: clock, stats: {}, arena: null, feed: [] })), env }));
+  check('R6 az élő adat válasza jelzi a függő kérést', liveNow.data.cardRequests === 1);
+
+  // A szerkesztő saját táblái (élesben a migrations/0001–0002 hozta létre).
+  for (const file of ['0001_card_editor.sql', '0002_card_one_pending_order.sql']) {
+    env.CARD_DB.raw.exec(readFileSync(path.join(root, 'migrations', file), 'utf8'));
+  }
+  let polled = null;
+  try {
+    polled = await jsonOf(await poll.onRequestPost({ request: request('/api/card/poll', bot('{}')), env }));
+  } catch (error) {
+    polled = { error: String(error) };
+  }
+  check('R7 a bot lekérdezésében ott a kérés a SteamID-vel', polled?.data?.requests?.length === 1 && polled.data.requests[0].steamid === STEAM_A, JSON.stringify(polled));
+  const result = (body, auth = true) => requestResult.onRequestPost({ request: request('/api/card/request-result', auth ? bot(body) : { method: 'POST', body: JSON.stringify(body) }), env });
+  check('R8 eredmény kulcs nélkül: 401', (await result({ requestId: first.data.requestId, status: 'sent' }, false)).status === 401);
+  check('R9 eredmény hibás állapottal: 400', (await result({ requestId: first.data.requestId, status: 'pending' })).status === 400);
+  check('R10 eredmény: elküldve', (await result({ requestId: first.data.requestId, status: 'sent' })).status === 200);
+  const sent = await jsonOf(await status(tokenA, first.data.requestId));
+  check('R11 a böngésző a „sent” állapotot látja', sent.data.status === 'sent');
+  await result({ requestId: first.data.requestId, status: 'error' });
+  check('R12 a kész kérés állapota már nem írható át', (await jsonOf(await status(tokenA, first.data.requestId))).data.status === 'sent');
+  const second = await jsonOf(await ask(tokenC));
+  advance(11 * 60_000);
+  check('R13 a bot 10 percig nem válaszolt: expired', (await jsonOf(await status(tokenC, second.data.requestId))).data.status === 'expired');
+  check('R14 két perc után újra kérhet', (await jsonOf(await ask(tokenA))).data.ok === true);
+}
+
+// --- Törlés -------------------------------------------------------------------------------------------------------------
+section('Profil törlése (remove, prune)');
+{
+  const upload = (body) => profiles.onRequestPost({ request: request('/api/arena/profiles', bot(body)), env });
+  await upload({ v: 1, remove: [SLUG_A], profiles: [] });
+  clearCache();
+  const gone = await page.onRequestGet({ request: request(`/jatekos/${SLUG_A}`), params: { slug: SLUG_A }, env, waitUntil });
+  const image = await env.CARD_DB.prepare('SELECT 1 AS x FROM arena_cards WHERE slug = ?1').bind(SLUG_A).first();
+  check('D1 a törölt (pl. elrejtett) profil oldala 404, a képe is törlődik', gone.status === 404 && !image);
+  await upload({ v: 1, profiles: [{ slug: SLUG_A, steamid: STEAM_A, body: profileBody('Anna', 1310) }] });
+  await upload({ v: 1, ranks: { generatedAt: clock, total: 1, ranks: { [SLUG_A]: 1 } }, profiles: [], prune: true });
+  const left = (await env.CARD_DB.prepare('SELECT slug FROM arena_profiles ORDER BY slug').all()).results.map((row) => row.slug);
+  check('D2 teljes szinkron végén a listában nem szereplő profil törlődik', left.length === 1 && left[0] === SLUG_A, JSON.stringify(left));
+}
+
+// --- Discord-kattintások ---------------------------------------------------------------------------------------------
+section('Discord-kattintások (/discord?src=…, /api/discord-clicks)');
+{
+  kvSnapshot = JSON.stringify({ v: 1, guild: { inviteUrl: 'https://discord.gg/cs2hun' } });
+  const click = async (query) => {
+    const response = await discord.onRequestGet({ request: request(`/discord${query}`), env, waitUntil });
+    await settle();
+    return response;
+  };
+  clearCache();
+  const first = await click('?src=home-nav');
+  check('C1 az átirányítás a meghívóra megy, nem gyorsítótárazva', first.status === 302 && first.headers.get('location') === 'https://discord.gg/cs2hun'
+    && first.headers.get('cache-control') === 'no-store');
+  await click('?src=home-nav');
+  await click('?src=1v1-footer');
+  await click('?src=<script>');
+  await click('');
+  const report = (auth = true) => clicks.onRequestGet({ request: request('/api/discord-clicks?days=7', auth ? { headers: { authorization: `Bearer ${TOKEN}` } } : {}), env });
+  check('C2 a jelentés kulcs nélkül: 401', (await report(false)).status === 401);
+  const data = await jsonOf(await report());
+  const bySource = Object.fromEntries(data.data.rows.map((row) => [row.source, row.count]));
+  check('C3 forrásonként számol (hibás forrás: other, forrás nélkül: direct)', bySource['home-nav'] === 2 && bySource['1v1-footer'] === 1
+    && bySource.other === 1 && bySource.direct === 1, JSON.stringify(data.data));
+  check('C4 a nap magyar idő szerint', data.data.to === arenaApi.budapestDay(clock) && /^\d{4}-\d{2}-\d{2}$/.test(data.data.from));
+  const html = ['index.html', '1v1.html', 'kozosseg.html', 'jatekos.html'].map((file) => readFileSync(path.join(root, 'public', file), 'utf8')).join('\n');
+  const sources = [...html.matchAll(/href="\/discord\?src=([^"]+)"/g)].map((match) => match[1]);
+  check('C5 az oldalak Discord-linkjei mind érvényes forrásnevet kapnak', sources.length >= 8 && sources.every((source) => arenaApi.clickSource(source) === source)
+    && !/href="\/discord"/.test(html), sources.join(', '));
+}
+
+// --- Steam-belépés visszatérési címe ---------------------------------------------------------------------------------------
+section('Steam-belépés visszatérési címe (to)');
+{
+  globalThis.fetch = async (url, init = {}) => {
+    const target = String(url);
+    if (target === 'https://steamcommunity.com/openid/login' && init.method === 'POST') return new Response('ns:http://specs.openid.net/auth/2.0\nis_valid:true\n');
+    if (/^https:\/\/steamcommunity\.com\/profiles\/\d+\/\?xml=1$/.test(target)) return new Response('<profile><steamID>Anna</steamID></profile>');
+    throw new Error(`váratlan hálózati kérés: ${target}`);
+  };
+  const state = 'Ab3_dEf-GhIjKlMnOp12';
+  const redirect = login.onRequestGet({ request: request(`/api/skins/login?state=${state}&to=${encodeURIComponent(`/jatekos/${SLUG_A}`)}`) });
+  const returnTo = new URL(redirect.headers.get('location')).searchParams.get('openid.return_to');
+  check('T1 a visszatérési címben ott a profil útvonala', returnTo === `${ORIGIN}/api/skins/callback?state=${state}&to=${encodeURIComponent(`/jatekos/${SLUG_A}`)}`, returnTo);
+  const evil = login.onRequestGet({ request: request(`/api/skins/login?state=${state}&to=${encodeURIComponent('https://evil.example/')}`) });
+  const evilReturn = new URL(evil.headers.get('location')).searchParams.get('openid.return_to');
+  check('T2 idegen cím: figyelmen kívül marad', evilReturn === `${ORIGIN}/api/skins/callback?state=${state}`, evilReturn);
+  const to = `/jatekos/${SLUG_A}`;
+  const params = new URLSearchParams({
+    state, to,
+    'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'id_res',
+    'openid.op_endpoint': 'https://steamcommunity.com/openid/login',
+    'openid.claimed_id': `https://steamcommunity.com/openid/id/${STEAM_A}`,
+    'openid.identity': `https://steamcommunity.com/openid/id/${STEAM_A}`,
+    'openid.return_to': `${ORIGIN}/api/skins/callback?state=${state}&to=${encodeURIComponent(to)}`,
+    'openid.response_nonce': `${new Date(clock).toISOString().slice(0, 19)}Zabc`,
+    'openid.assoc_handle': '1', 'openid.signed': 'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle',
+    'openid.sig': 'alairas',
+  });
+  const back = await callback.onRequestGet({ request: request(`/api/skins/callback?${params}`), env });
+  const location = back.headers.get('location') ?? '';
+  check('T3 sikeres belépés után vissza a profilra, a kulcs a # után', location.startsWith(`${ORIGIN}${to}#login=`) && location.includes(`state=${state}`), location);
+  params.set('to', '/admin');
+  params.set('openid.return_to', `${ORIGIN}/api/skins/callback?state=${state}&to=${encodeURIComponent('/admin')}`);
+  const odd = await callback.onRequestGet({ request: request(`/api/skins/callback?${params}`), env });
+  check('T4 nem engedélyezett visszatérési útvonal: a skinoldalra megy', (odd.headers.get('location') ?? '').startsWith(`${ORIGIN}/skins#`), odd.headers.get('location'));
+}
+
+console.log(`\n${passed} sikeres, ${failed} hibás próba.`);
+process.exit(failed ? 1 : 0);
