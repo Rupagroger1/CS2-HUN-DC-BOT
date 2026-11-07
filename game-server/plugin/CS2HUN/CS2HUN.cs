@@ -62,6 +62,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // Nincs bemelegítés: a pálya indulásakor és belépéskor lezárja, ha a CS2 mégis elkezdte (Warmup.cs).
     [JsonPropertyName("SkipWarmup")] public bool SkipWarmup { get; set; } = true;
+
+    // SZERVERHONLAP gomb a TAB-táblán: a motd.txt címe a játék InfoPanel táblájába (ServerWebsite.cs).
+    [JsonPropertyName("ServerWebsite")] public bool ServerWebsite { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
 
     // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
@@ -186,6 +189,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadRankReveal();
         LoadChatFilter();
         LoadWarmupSkip();
+        LoadServerWebsite();
     }
 
     public override void Unload(bool hotReload)

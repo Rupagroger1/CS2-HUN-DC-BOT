@@ -94,6 +94,7 @@ jobs:
           sparse-checkout: |
             game-server/plugin
             scripts/geoip-test
+            scripts/website-button-test
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
@@ -125,3 +126,8 @@ jobs:
             https://github.com/partiusfabaa/cs2-advertisement/releases/download/v1.0.8-recompile/Advertisement.zip
           unzip -q -o "${RUNNER_TEMP}/Advertisement.zip" 'addons/counterstrikesharp/plugins/Advertisement/GeoLite2-Country.mmdb' -d "${RUNNER_TEMP}/adv"
           dotnet run --project scripts/geoip-test -c Release -- "${RUNNER_TEMP}/adv/addons/counterstrikesharp/plugins/Advertisement/GeoLite2-Country.mmdb"
+
+      # A SZERVERHONLAP gomb a motor függvénytábláját hívja (InfoPanel.cs): egy kamu motoron (a CS2 SDK osztályaival, g++-szal
+      # a Linuxos szerver elrendezésében) nézzük, hogy a jó sorszámú függvényeket hívja, és jó adatot ír be.
+      - name: SZERVERHONLAP gomb motorhívásai (kamu motoron)
+        run: bash scripts/website-button-test/run.sh
