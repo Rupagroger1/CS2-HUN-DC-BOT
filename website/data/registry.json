@@ -979,6 +979,29 @@
                   "required": false
                 }
               ]
+            },
+            {
+              "name": "event-utolso-hivas",
+              "hu": "event-utolsó-hívás",
+              "type": "subcommand",
+              "description": "Felhívás azoknak, akiknek megvan a pontja, de még nincsenek bent a sorsolásban (képpel).",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki (élesben). Alapból csak te látod.",
+                  "required": false
+                },
+                {
+                  "name": "megjeloles",
+                  "hu": "megjelölés",
+                  "type": "boolean",
+                  "description": "A még nem jelentkezett tagok megjelölése (értesítést kapnak). Csak a csatorna opcióval.",
+                  "required": false
+                }
+              ]
             }
           ]
         }

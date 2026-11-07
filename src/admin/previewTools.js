@@ -1,6 +1,7 @@
 const { AttachmentBuilder, MessageFlags } = require('discord.js');
 const { kindStyle, measurePayload } = require('../services/cs2NewsRenderer');
 const eventAnnouncement = require('../services/eventAnnouncement');
+const eventLastCall = require('../services/eventLastCall');
 const actions = require('./actions');
 const ui = require('./ui');
 
@@ -137,11 +138,40 @@ async function eventAnnouncementPreview(interaction, res) {
   }));
 }
 
+// --- Event: utolsó hívás ---
+
+// Felhívás azoknak, akiknek megvan a pontja, de még nincsenek bent (services/eventLastCall.js), a futó event friss állásából.
+async function eventLastCallPreview(interaction, res) {
+  const channel = previewChannel(interaction);
+  const ping = interaction.options.getBoolean('megjeloles') === true;
+  if (ping && !channel) actions.fail('A megjelölés csak a csatorna opcióval működik (a csak neked szóló előnézet senkit nem értesít).');
+  await res.loading('Utolsó hívás: a még nem jelentkezettek összegyűjtése…');
+  const guild = interaction.guild ?? interaction.client.guilds?.cache?.get(interaction.guildId) ?? null;
+  const built = await eventLastCall.buildLastCall(interaction.client.giveawayManager, guild, { ping });
+  if (!built) actions.fail('Most nem fut Community Event, így nincs kinek szólni.');
+  if (channel) await channel.send(built.payload);
+  else await interaction.followUp({ ...built.payload, flags: built.payload.flags | MessageFlags.Ephemeral });
+
+  let where = 'lent, csak te látod';
+  if (channel) where = `kiküldve ide: <#${channel.id}> (${ping ? `${built.mentioned} tag megjelölve` : 'ping nélkül'})`;
+  await res.show(ui.card({
+    color: ui.COLORS.info,
+    title: '⏰ Event: utolsó hívás',
+    sections: [[
+      ui.line('Hol', where),
+      ui.line('Event', `#${built.giveaway.id} · ${ui.plainText(built.giveaway.prize, 80)} · sorsolás ${ui.fullDate(built.state.endTime)}`),
+      ui.line('Még nincs bent', `${built.waiting} tag, akinek megvan a pontja`),
+      built.image ? null : '-# A kép nem készült el, ezért kép nélkül ment ki.',
+    ].filter(Boolean)],
+  }));
+}
+
 module.exports = {
   handlers: {
     'teszt cs2-frissites': cs2Update,
     'teszt heti-xp': weeklyXp,
     'teszt event-felhivas': eventAnnouncementPreview,
+    'teszt event-utolso-hivas': eventLastCallPreview,
   },
   // A fordítás akár percekig is tarthat.
   timeouts: {

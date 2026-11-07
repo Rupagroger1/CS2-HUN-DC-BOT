@@ -8,22 +8,23 @@ const {
   SlashCommandBuilder,
   escapeMarkdown,
 } = require('discord.js');
-const { listEntries } = require('../giveaways');
-const { initDatabase } = require('../database');
-const { memberRanking, buildRows } = require('../services/eventLeaderboard');
+const {
+  PAGE_SIZE,
+  buildSnapshot,
+  loadDecorations,
+  resolveIdentity,
+} = require('../services/eventLeaderboard');
 const { renderEventLeaderboardCard } = require('../services/eventLeaderboardCard');
 const { withTimeout } = require('../services/asyncUtils');
-const { formatFallbackUserLabel, formatNumber, pickCompactDisplayName } = require('../services/leaderboardCard');
+const { formatNumber } = require('../services/leaderboardCard');
 
 // /event-toplista [oldal]: a Community Event pontgyűjtőinek rangsora egy nyilvános kártyán (a tulajdonos kérése,
 // 2026-11-03: sokan elérték a pontot, de nem jelentkeztek, mert nem tudnak róla). Minden sorban a pont és az állapot,
 // és kiemelve, hány tagnak van meg a pontja úgy, hogy még nincs bent; a kártya alatt a nyereményjáték gombja (bárki
 // megnyomhatja: a saját állását látja, és ha megvan a pontja, bekerül). Csak a szerveren lévő tagok szerepelnek, a
 // helyezés egyezik a /event kártyáéval. A lapozás a parancs kiadásakori állapoton megy (2 percig), mint a /toplistán.
-const PAGE_SIZE = 10;
 const PAGINATION_TIMEOUT_MS = 120_000;
 const RENDER_TIMEOUT_MS = Number.parseInt(process.env.EVENT_TOPLIST_RENDER_TIMEOUT_MS ?? '15000', 10);
-const USER_FETCH_TIMEOUT_MS = 5000;
 const BUTTON_PREFIX = 'event-toplista:';
 
 const STATUS_TEXT = {
@@ -32,74 +33,6 @@ const STATUS_TEXT = {
   collecting: (row) => `⏳ még ${row.missing} pont`,
   young: () => '⛔ túl friss fiók',
 };
-
-// Név és avatar egy sorhoz: a szerveres profilból, ha a tag nincs a cache-ben, a Discord-profiljából.
-async function resolveIdentity(guild, userId) {
-  const member = guild.members.cache.get(userId) ?? null;
-  let user = member?.user ?? guild.client.users.cache.get(userId) ?? null;
-  if (!user) {
-    user = await withTimeout(() => guild.client.users.fetch(userId), USER_FETCH_TIMEOUT_MS, `Event-toplista user fetch (${userId})`)
-      .catch(() => null);
-  }
-  const name = pickCompactDisplayName(member?.displayName, user?.globalName, user?.username) || formatFallbackUserLabel(userId);
-  const avatarUrl = member?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 128 })
-    ?? user?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 128 })
-    ?? null;
-  return { name, avatarUrl };
-}
-
-// A /boltban vett avatar-díszek (keret, fény) az oldal tagjainak, egy lekérdezéssel. Csak olvas.
-async function loadDecorations(guildId, userIds) {
-  if (!userIds.length) return new Map();
-  const db = await initDatabase();
-  const marks = userIds.map(() => '?').join(', ');
-  const rows = await db.all(
-    `SELECT user_id AS userId, equipped_avatar_frame_id AS frameId, equipped_avatar_glow_id AS glowId
-     FROM user_stats WHERE guild_id = ? AND user_id IN (${marks})`,
-    guildId,
-    ...userIds,
-  );
-  return new Map((rows ?? []).map((row) => [String(row.userId), { frameId: row.frameId ?? null, glowId: row.glowId ?? null }]));
-}
-
-// Egy pillanatkép az eventről: a sorok, az összesítő és a parancs kiadójának állása. A lapozás ezen megy.
-async function buildSnapshot(manager, guild, giveaway, state, viewerId) {
-  const [ranking, entries] = await Promise.all([
-    memberRanking(manager.activity, state, guild),
-    listEntries(giveaway.id),
-  ]);
-  const summary = await manager.activity.summary(state, entries);
-  const rows = buildRows(state, guild, ranking.list, { entries, ticketsByUser: summary.tickets });
-  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const index = rows.findIndex((row) => row.userId === String(viewerId));
-  let viewer;
-  if (index >= 0) {
-    viewer = { ...rows[index], page: Math.floor(index / PAGE_SIZE) + 1 };
-  } else {
-    // Pont nélkül nincs a listán (és jelentkezni sem tudott).
-    const entered = summary.tickets[String(viewerId)] !== undefined;
-    viewer = {
-      userId: String(viewerId),
-      rank: null,
-      page: null,
-      points: 0,
-      status: entered ? 'entered' : 'collecting',
-      tickets: entered ? summary.tickets[String(viewerId)] : 0,
-      missing: state.minPoints,
-    };
-  }
-  return {
-    giveaway,
-    state,
-    rows,
-    totalPages,
-    viewer,
-    collectors: rows.length,
-    entrants: summary.count,
-    totalTickets: summary.total,
-    waiting: rows.filter((row) => row.status === 'eligible').length,
-  };
-}
 
 function buildComponents(snapshot, page, { pager = true } = {}) {
   const { giveaway, totalPages, viewer } = snapshot;

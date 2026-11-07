@@ -43,6 +43,7 @@ const LEVELS = Object.freeze({
   'teszt cs2-frissites': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt heti-xp': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt event-felhivas': STAFF_LEVELS.PROBAIDOS_ADMIN,
+  'teszt event-utolso-hivas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   weboldal: STAFF_LEVELS.ADMIN,
 });
 
