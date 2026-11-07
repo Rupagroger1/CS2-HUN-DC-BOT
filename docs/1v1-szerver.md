@@ -54,6 +54,20 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   kiadását, feltölti a játékszerver `game/csgo` mappájába, kicsomagolja, beírja a `gameinfo.gi` sort, újraindítja a
   szervert, és megvárja, hogy a CounterStrikeSharp friss naplót írjon (ha nem ír, a futás piros). Többször is futtatható.
 - `patch-gameinfo`: ha egy CS2-frissítés felülírta a `gameinfo.gi`-t (a pluginok eltűntek), csak a sort írja vissza.
+- `update`: CS2-frissítés, ha kell (2026-11-07 óta). **Ütemezve 3 óránként magától is lefut**, a `console` előtt.
+  - **Miért kell:** egy CS2-frissítés után a Steam a régi változatú szervert nem listázza (`reject: bad_version`). Ilyenkor
+    a szerver nem látszik a szerverböngésző Internet-listájában (a keresés sem találja), és a frissített játékkal nem
+    lehet rá csatlakozni („a kliensed elavult”). A Kedvencek a szervert közvetlenül kérdezik, nem a Steam listáját. A Cybrancee szerver az új változatot csak újraindításkor tölti le.
+    Háromszor fordult elő (1.41.9.3, 1.41.9.4, 1.41.9.6); a 2026-11-07-i esetben a szerver napokig elavult volt.
+  - **Mit csinál:** megkérdezi a Steamet (`ISteamApps/GetServersAtAddress`). Ha a szerver elavult, újraindítja, és:
+    - ha a frissítés kivette a `gameinfo.gi` Metamod-sorát, visszaírja, és még egyszer újraindítja;
+    - ellenőrzi, hogy a pluginok betöltődtek, a szerver válaszol, és a Steam újra listázza.
+  - **Mikor nem indít újra:**
+    - ha játékos van fent (a botok nem számítanak): a következő ellenőrzéskor újra megnézi;
+    - ha egy másik futás (pl. egy kézi telepítés) épp dolgozik vagy vár a szerveren;
+    - ha a Steam más okból utasítja el a szervert (nem a változat miatt; pl. a GSLT-token gondja). Ilyenkor csak figyelmeztet.
+  - **Ha nem sikerül** (újraindítás után is elavult, vagy a pluginok nem töltődtek be), a futás piros, és a GitHub
+    e-mailt küld.
 - `status`: csak lekérdezés: mi van fent, a CounterStrikeSharp legutóbbi naplósorai, a szerver válasza a nyilvános
   lekérdezésre (A2S: pálya, játékosok, botok), és az indítási parancs sablonja a pályás változókkal. A titkos értékeket
   (pl. a GSLT-tokent) nem írja ki.
@@ -79,7 +93,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - A napló hibáit (`[EROR]`, `[FATL]`, a pluginokéit is) üzenet szerint csoportosítja, darabszámmal, az utolsó
     időponttal és az okkal (a kivétel, pl. `System.FormatException: …`).
   - A titkokat (RCON-jelszó, GSLT, a napló-továbbítás kulcsa) elrejti.
-  - Ütemezve 3 óránként is lefut, és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
+  - Ütemezve 3 óránként is lefut (előtte az `update`), és piros, ha az utolsó 3 órában új hiba került a naplóba; ilyenkor a GitHub e-mailt
     küld. A konzol figyelendő sorai nem tesznek pirossá, mert a konzol nem jelzi, mikor íródtak; ezeket a kézi futás
     mutatja. Egy plugin betöltési hibája („Failed to load plugin …”) nem számít újnak, ha utána ugyanaz a plugin hibátlanul
     betöltődött: telepítéskor a CounterStrikeSharp az új fájlt azonnal betölti, az újraindítás után rendben van
