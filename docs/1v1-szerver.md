@@ -108,9 +108,23 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     200 sorát, a hibasorokat (a panel szabályával) és a CounterStrikeSharp-napló végét.
   - **Titkok:** a titkok és az IP-címek (a játékosoké is) rejtve vannak.
   - Leállított szervert elindít (az indulás is rögzül); mást nem ír.
-- **A tábla SZERVERHONLAP gombja:** a CS2 a `motd.txt` (a `motdfile`, alapból `motd.txt`) első sorában lévő címre visz.
-  A repóban: `game-server/configs/motd.txt` (`https://cs2hun.hu/`). Az `install-addons` a `game/csgo` mappába teszi, és
-  piros, ha az első sor nem `https://` cím.
+- **A tábla SZERVERHONLAP gombja:** a cím a `motd.txt` első sora. A repóban: `game-server/configs/motd.txt`
+  (`https://cs2hun.hu/`). Az `install-addons` a `game/csgo` mappába teszi, és piros, ha az első sor nem `https://` cím.
+  - **A `motd.txt` önmagában nem elég** (2026-11-07, a tulajdonos képe: nincs gomb). A CS2 kliense a gomb címét a játék
+    „InfoPanel” hálózati szövegtáblájának „motd” bejegyzéséből olvassa. A CS:GO ezt a fájlból magától kitöltötte, a CS2
+    nem.
+  - Ezért a CS2HUN minden pályaindításkor beírja (`ServerWebsite.cs`, `InfoPanel.cs`; a cs2-gungame plugin mintájára).
+    A naplóban: „CS2HUN: a SZERVERHONLAP gomb beírva”. `ServerWebsite: false`-szal kikapcsolható.
+  - A CounterStrikeSharp-nak nincs ehhez felülete, ezért a motor függvénytábláját hívja közvetlenül. A sorszámok a CS2
+    SDK-ból valók (alliedmodders/hl2sdk, `networkstringtabledefs.h`), és egyeznek a gungame-ével.
+  - **Óvintézkedések**, mert egy CS2-frissítés elcsúsztathatja a sorszámokat:
+    - csak akkor ír, ha a megtalált tábla neve „InfoPanel”;
+    - a hívás idejére jelzőfájlt tesz le (`plugins/CS2HUN/server-website-v1.guard`). Ha a szerver a hívás közben állt
+      le, induláskor ott találja, és többé nem próbálkozik; a naplóban figyelmeztetés. Újra a `GuardVersion` emelésével
+      lehet bekapcsolni.
+  - **Próba:** `scripts/website-button-test/run.sh` (a CI-ban is). Egy kamu motort fordít a CS2 SDK osztályaival
+    (g++, a Linuxos szerver függvénytábla-elrendezésében), és megnézi, hogy a plugin a jó függvényeket hívja-e, jó
+    adattal. Egy elrontott sorszámnál piros.
 - **Egyedi logó és zászlók a táblán** (a tulajdonos jóváhagyta, 2026-11-07; folyamatban).
   - A csapatlogót és minden más képet a játékos gépe rajzol a saját fájljaiból, a szerver nem tud új képet küldeni.
     A nagy szerverek (pl. AlphaCS) ezért egy Workshop-csomagot töltetnek le a játékosokkal csatlakozáskor
@@ -119,8 +133,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - a pingtől jobbra lévő oszlop a játékos kitett tárgyának képe (`InventoryAPI.GetFlairItemImage` + `_small.png`);
       a profilszint-ikont (`icons/xp/level<N>.png`) a CS2 táblája már nem rajzolja ki;
     - a csapatlogó a játék által adott útvonalról töltődik be (`team_logo_image_path`);
-    - a SZERVERHONLAP gomb a `MatchStatsAPI.GetServerWebsiteURL`-t olvassa. Egy másik plugin (cs2-gungame #36) ezt a
-      `motd.txt`-ből a játék „InfoPanel” táblázatába írja; hogy a CS2 magától is megteszi-e, játékban derül ki.
+    - a SZERVERHONLAP gomb a `MatchStatsAPI.GetServerWebsiteURL`-t olvassa (az „InfoPanel” tábla „motd” bejegyzése, fent).
   - Zászlóhoz tehát a csomagnak egy-egy létező érme képét kellene zászlóra cserélnie, a plugin pedig a játékos
     kitett tárgyát állítaná az országához tartozó érmére. Egy ilyen Workshop-csomagot („Country Flags Scoreboard”)
     a Steam eltávolított, mert sértette a közösségi szabályokat.
