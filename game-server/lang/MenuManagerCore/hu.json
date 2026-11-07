@@ -1,0 +1,14 @@
+{
+	"menumanager.footer": "W – fel · S – le · E – kiválaszt · R – kilépés",
+	"menumanager.select_type": "Menü típusa",
+	"menumanager.console": "Konzol",
+	"menumanager.chat": "Chat-menü",
+	"menumanager.center": "Középen (alap)",
+	"menumanager.control": "Középen (irányítható)",
+	"menumanager.metamod": "Meta-menü (chat | irányítható)",
+	"menumanager.selected_type": "Kiválasztott menütípus:",
+	"menumanager.back": "Vissza",
+	"menumanager.empty": "Nincs mit mutatni",
+	"menumanager.selected_item": "► [MENUITEM] ◄",
+	"menumanager.disabled_item": "<font color='#aaaaaa'>[MENUITEM]</font>"
+}

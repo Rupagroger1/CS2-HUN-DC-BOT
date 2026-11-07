@@ -2,7 +2,7 @@
   "PrintToCenterHtml": false,
   "WelcomeMessage": {
     "MessageType": 0,
-    "Message": " {LIME}CS2 HUN {GREY}| {DEFAULT}1v1 ARÉNA {GREY}— Szia, {GOLD}{PLAYERNAME}{GREY}!\n{GREY}ELO-toplista: {LIME}cs2hun.hu/1v1 {GREY}· Discord: {LIME}discord.gg/cs2hun\n{LIME}!guns {GREY}fegyver · {LIME}!rounds {GREY}körök · {LIME}!rtv {GREY}pályaváltás",
+    "Message": " {LIME}CS2 HUN {GREY}· Szia, {GOLD}{PLAYERNAME}{GREY}! {LIME}!guns {GREY}fegyver · {LIME}!rtv {GREY}pályaváltás · {LIME}!parancsok {GREY}minden parancs",
     "DisplayDelay": 5
   },
   "Ads": [

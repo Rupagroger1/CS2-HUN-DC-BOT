@@ -29,7 +29,7 @@
   "k4.general.commandnoperm": "{lightred}Ehhez a parancshoz nincs jogosultságod.",
   "k4.general.commandserveronly": "{lightred}Ezt a parancsot csak a szerver használhatja.",
 
-  "k4.chat.queue_added": "{silver}Bekerültél a várólistára. A helyed: {lime}{0}{silver}.",
+  "k4.chat.queue_added": "\u200b\u2060{silver}Bekerültél a várólistára. A helyed: {lime}{0}{silver}.",
   "k4.chat.queue_not_in_queue": "{silver}Nem vagy a várólistán.",
   "k4.chat.queue_position": "{silver}A helyed a várólistán: {lime}{0}{silver}.",
 
@@ -38,8 +38,8 @@
   "k4.chat.round_preferences_atleastone": "{lightred}Az összes kört nem kapcsolhatod ki: legalább egynek bekapcsolva kell maradnia.",
   "k4.chat.arena_roundstart": "{silver}Aréna: {lime}{0}{silver} · ellenfél: {lime}{1}{silver} · kör: {lime}{2}{silver}.",
   "k4.chat.arena_roundstart_html": "<div class=\"fontSize-l\" style=\"text-align: center; padding: 10px;\"><font color=\"#C0C0C0\">Aréna</font><br><font color=\"#FFA500\" class=\"fontSize-xl\">{0}</font><br><font color=\"#C0C0C0\">Kör</font><br><font color=\"#FFA500\" class=\"fontSize-xl\">{1}</font><br><font color=\"#C0C0C0\" class=\"fontSize-m\">{2}</font></div>",
-  "k4.chat.arena_commands": "{silver}A fegyvereidet a {lime}!{0}{silver}, a köreidet a {lime}!{1}{silver} paranccsal állíthatod be.",
-  "k4.chat.arena_afk": "{silver}AFK módba a {lime}!{0}{silver} paranccsal léphetsz.",
+  "k4.chat.arena_commands": "\u200b\u2060{silver}A fegyvereidet a {lime}!{0}{silver}, a köreidet a {lime}!{1}{silver} paranccsal állíthatod be.",
+  "k4.chat.arena_afk": "\u200b\u2060{silver}AFK módba a {lime}!{0}{silver} paranccsal léphetsz.",
 
   "k4.chat.afk_reminder": "{lightred}Még mindig AFK vagy. A kikapcsoláshoz írd be újra: {gold}!{0}{lightred}.",
   "k4.chat.afk_enabled": "{silver}AFK módban vagy. Kikapcsolás: {gold}!{0}{silver}.",

@@ -1,11 +1,11 @@
 // A CS2 HUN 1v1 Aréna saját pluginja (CounterStrikeSharp 1.0.378):
 // - rangkép a táblán: a bot ELO-jából (ugyanaz, mint a Discordon és a cs2hun.hu/1v1 oldalon) a CS2 versenymódjának
 //   18 fokozatú rangképe (Silver I … Global Elite), vagy beállítással a Premier-féle szám;
-// - belépési üzenet névvel, országgal (GeoIp.cs; egyelőre kikapcsolva), ELO-val és helyezéssel – SteamID és IP nélkül; a gyári be-/kilépő és
+// - belépési üzenet névvel, országgal (GeoIp.cs), ELO-val és helyezéssel – SteamID és IP nélkül; a gyári be-/kilépő és
 //   csapatváltó üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
 // - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok / !help;
 // - párbaj után az ELO-változás (DuelFeed.cs), halálkor sebzésjelentés (DamageReport.cs), rtv/nominate ! nélkül
-//   (ChatTriggers.cs);
+//   (ChatTriggers.cs); belépéskor legfeljebb két chat-sor (ChatFilter.cs);
 // - győzelmi sorozatok és az új toplista-első bejelentése;
 // - a weboldali skinválasztó (cs2hun.hu/skins) választásainak átvitele a WeaponPaints tábláiba (SkinSync.cs);
 // - a játékszerver adminjai a Discord-rangból (AdminSync.cs).
@@ -46,9 +46,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
     [JsonPropertyName("SkillGroupElo")] public List<int> SkillGroupElo { get; set; } = DefaultSkillGroupElo();
 
     // A belépési üzenetben az ország (GeoIp.cs, MmdbReader.cs). Az adatbázis útja a plugin mappájához képest.
-    // Egyelőre kikapcsolva (2026-11-02): a szerver kétszer összeomlott, amikor a régi változat a MaxMind.Db könyvtárral
-    // megnyitotta az adatbázist. A saját olvasóval külön, figyelt csatlakozással kapcsoljuk be.
-    [JsonPropertyName("ShowCountry")] public bool ShowCountry { get; set; } = false;
+    // 2026-11-02-én a régi változat a MaxMind.Db könyvtárral kétszer leállította a szervert; azóta a saját olvasó
+    // (MmdbReader.cs, külső könyvtár nélkül) olvassa. Bekapcsolva 2026-11-07 óta.
+    [JsonPropertyName("ShowCountry")] public bool ShowCountry { get; set; } = true;
     [JsonPropertyName("GeoIpDatabase")] public string GeoIpDatabase { get; set; } = "../Advertisement/GeoLite2-Country.mmdb";
 
     // Halálkor a sebzésjelentés a meghaltnak (DamageReport.cs).
@@ -181,6 +181,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadChatTriggers();
         LoadDamageReport();
         LoadRankReveal();
+        LoadChatFilter();
     }
 
     public override void Unload(bool hotReload)
@@ -277,25 +278,36 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     }
 
     // A táblán a név mellett a rangkép (a CS2 versenymódjának 18 fokozata az ELO-ból), vagy a Premier-féle szám. A CS2
-    // csak 10 győzelem fölött rajzolja ki, és csak ha a szerver TAB-nál „felfedi” (LoadRankReveal).
+    // csak 10 győzelemtől rajzolja ki, és csak ha a szerver TAB-nál „felfedi” (LoadRankReveal). A győzelmek száma ezért
+    // mindig 10: a valódi győzelem–vereség sehol nem jelenik meg (a tulajdonos döntése, 2026-11-01).
+    //
+    // A CS2 maga is írja ezeket a mezőket (pl. csapatváltáskor; a K4-Arenas minden körben csapatot vált): 2026-11-07-én a
+    // csak frissítéskor és körkezdéskor beírt rang nem látszott. Ezért a képkocka-figyelő folyamatosan ellenőrzi, és csak
+    // ha eltér, írja vissza (ahogy a működő rang-pluginok, pl. a partiusfabaa/cs2-ranks FakeRank modulja).
+    private const int ScoreboardWins = 10;
+
     private void ApplyScoreboard(CCSPlayerController player)
     {
         if (!Config.ShowEloOnScoreboard || !player.IsValid) return;
         if (!_stats.TryGetValue(player.SteamID, out var stats) || stats.Elo is not int elo) return;
-        if (Config.ScoreboardRank == "premier")
+        var premier = Config.ScoreboardRank == "premier";
+        sbyte type = premier ? (sbyte)11 : (sbyte)12;
+        var value = premier ? elo : SkillGroupOf(elo);
+        if (player.CompetitiveRankType != type)
         {
-            player.CompetitiveRankType = 11;
-            player.CompetitiveRanking = elo;
+            player.CompetitiveRankType = type;
+            Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRankType");
         }
-        else
+        if (player.CompetitiveRanking != value)
         {
-            player.CompetitiveRankType = 12;
-            player.CompetitiveRanking = SkillGroupOf(elo);
+            player.CompetitiveRanking = value;
+            Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRanking");
         }
-        player.CompetitiveWins = Math.Max(10, stats.Wins);
-        Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRankType");
-        Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRanking");
-        Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
+        if (player.CompetitiveWins != ScoreboardWins)
+        {
+            player.CompetitiveWins = ScoreboardWins;
+            Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
+        }
     }
 
     // ELO -> 1–18 (Silver I … Global Elite).
@@ -309,52 +321,49 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         return Math.Clamp(group, 1, 18);
     }
 
-    // A CS2 a táblán csak akkor mutatja a rangokat, ha a szerver felfedi őket: aki lenyomja a TAB-ot, annak elküldjük a
-    // „rangok felfedése” üzenetet (a gomb lenyomásakor egyszer).
-    private readonly HashSet<int> _scoreboardHeld = new();
-
+    // A CS2 a táblán csak akkor mutatja a rangokat, ha a szerver felfedi őket: amíg valaki nyomva tartja a TAB-ot, minden
+    // képkockán elküldjük neki a „rangok felfedése” üzenetet (ahogy a FakeRank modul; egyszeri küldés nem volt elég).
     private void LoadRankReveal()
     {
         if (!Config.ShowEloOnScoreboard) return;
-        // Képkocka-figyelő (OnTick) helyett 0,2 mp-es időzítő: a TAB lenyomását így is időben észreveszi, és nem fut a
-        // pálya betöltése előtt. Minden hibát elkap: egy kivétel itt sem állíthatja le a szervert.
-        AddTimer(0.2f, () =>
+        // Csak a pálya betöltése után fut (MapReady), és minden hibát elkap: egy kivétel itt nem állíthatja le a szervert.
+        RegisterListener<Listeners.OnTick>(() =>
         {
             if (!MapReady) return;
             try
             {
-                RevealRanksForScoreboard();
+                ScoreboardTick();
             }
             catch (Exception)
             {
-                // Egy pillanatnyi hiba (pl. épp kilépő játékos) miatt a következő körben újra próbálja.
+                // Egy pillanatnyi hiba (pl. épp kilépő játékos) miatt a következő képkockán újra próbálja.
             }
-        }, TimerFlags.REPEAT);
+        });
     }
 
-    private void RevealRanksForScoreboard()
+    private void ScoreboardTick()
     {
-        List<CCSPlayerController>? reveal = null;
-        foreach (var player in HumanPlayers().ToList())
+        RecipientFilter? reveal = null;
+        foreach (var player in HumanPlayers())
         {
-            bool held;
-            try
-            {
-                // A halott (nézőként váró) játékos is megnézheti a táblát: a jelenlegi testének gombjai számítanak.
-                held = player.Pawn.Value is { IsValid: true } pawn && pawn.MovementServices != null
-                    && (player.Buttons & PlayerButtons.Scoreboard) != 0;
-            }
-            catch (Exception)
-            {
-                held = false;
-            }
-            if (held && _scoreboardHeld.Add(player.Slot)) (reveal ??= new()).Add(player);
-            else if (!held) _scoreboardHeld.Remove(player.Slot);
+            ApplyScoreboard(player);
+            if (HoldsScoreboard(player)) (reveal ??= new()).Add(player);
         }
-        if (reveal == null) return;
-        var filter = new RecipientFilter();
-        foreach (var player in reveal) filter.Add(player);
-        UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(filter);
+        if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
+    }
+
+    // Nyomva tartja-e a TAB-ot (a halott, nézőként váró játékos is: a jelenlegi testének gombjai számítanak).
+    private static bool HoldsScoreboard(CCSPlayerController player)
+    {
+        try
+        {
+            return player.Pawn.Value is { IsValid: true } pawn && pawn.MovementServices != null
+                && (player.Buttons & PlayerButtons.Scoreboard) != 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private void AnnounceConnect(ulong steamId)
