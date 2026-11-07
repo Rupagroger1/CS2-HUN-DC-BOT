@@ -5,8 +5,9 @@
 // A forgatókönyv: szombat 18:00-kor indul egy egyhetes nyereményjáték 100 pontos küszöbbel. Pont: 1 érvényes üzenet = 1,
 // 3 perc voice = 1. A gomb csak a teljesítőket veszi fel, a többieknek az állásukat mutatja; a sorsolás jegyek szerint
 // súlyozott (200 pont = 2 jegy, 300 = 3, több nem; minden aktív, új meghívott +1 jegy, legfeljebb +2), a kilépett tag
-// kimarad. Közben a /event (saját állás), a /event-toplista (a pontgyűjtők rangsora) és az event felhívása (config szoba,
-// /admin teszt event-felhívás) is.
+// kimarad. Közben a /event (saját állás), a /event-toplista (a pontgyűjtők rangsora), az event felhívása (config szoba,
+// /admin teszt event-felhívás) és az utolsó hívás (megvan a pontja, de még nincs bent; config szoba, /admin teszt
+// event-utolsó-hívás) is.
 const path = require('path');
 const { Collection, MessageFlags, SnowflakeUtil } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
@@ -120,7 +121,24 @@ function cardText(message) {
   const { wrapCommandInteraction } = require(src('services/interactionReplies.js'));
   const { ActivityGiveaways } = require(src('services/activityGiveaway.js'));
   const { isQuietTime } = require(src('services/eventJoinReminder.js'));
+  // Az utolsó hívás kártyarajzolója: a valódi fut, a próba megjegyzi az adatait (előbb kell, mint a previewTools, mert az
+  // tölti be az eventLastCall-t). CARD_PREVIEW_DIR=<mappa>: a képe oda is kimentődik.
+  const lastCallCardModule = require(src('services/eventLastCallCard.js'));
+  const lastCallCalls = [];
+  env.stubModule('services/eventLastCallCard.js', {
+    ...lastCallCardModule,
+    async renderEventLastCallCard(cardData) {
+      const buffer = await lastCallCardModule.renderEventLastCallCard(cardData);
+      lastCallCalls.push({ data: cardData, buffer });
+      if (process.env.CARD_PREVIEW_DIR) {
+        require('fs').writeFileSync(path.join(process.env.CARD_PREVIEW_DIR, `event-utolso-hivas-${lastCallCalls.length}.png`), buffer);
+      }
+      return buffer;
+    },
+  });
   const eventAnnouncement = require(src('services/eventAnnouncement.js'));
+  const eventLastCall = require(src('services/eventLastCall.js'));
+  const eventLeaderboard = require(src('services/eventLeaderboard.js'));
   const previewTools = require(src('admin/previewTools.js'));
   const giveaways = require(src('giveaways.js'));
   const command = env.load('nyeremenyjatek');
@@ -741,6 +759,98 @@ function cardText(message) {
     check('kiküldés a megadott szobába', sent.some((entry) => /Community Event/.test(cardText(entry)) && entry.attachments.size === 1));
   });
 
+  await section('AG9e utolsó hívás: egyszer a config szobába a még nem jelentkezettekkel, /admin teszt event-utolsó-hívás', async () => {
+    const configChannel = guild.channels.cache.get(CONFIG_CHANNEL_ID);
+    // A kiküldött üzenetek nyers adata (a megjelölések ellenőrzéséhez: a kamu üzenet nem jegyzi meg).
+    const capture = (channel) => {
+      const payloads = [];
+      const send = channel.send.bind(channel);
+      channel.send = async (payload) => { payloads.push(payload); return send(payload); };
+      return payloads;
+    };
+    const configPayloads = capture(configChannel);
+    const roomPayloads = capture(world.channel);
+    // Még két tag, akinek megvan a pontja, de nem jelentkezett (az egyik 300 felett: 3 jegy járna neki).
+    const keen = await member('Lemarad');
+    await addVoice(keen, 16 * 3600); // 320 pont
+    const slow = await member('Kesik');
+    await addVoice(slow, 5 * 3600); // 100 pont
+    await env.advance(61_000); // a pontok rangsora egy percig gyorsítótárazott
+
+    const current = await manager.findActiveActivityGiveaway(guild.id);
+    const snapshot = await eventLeaderboard.buildSnapshot(manager, guild, current.giveaway, current.activity, null);
+    const expected = snapshot.rows.filter((row) => row.status === 'eligible');
+    const entrants = await entriesOf(giveaway.id);
+    check('a próbában többeknek megvan a pontja, de nincs bent', expected.length >= 5 && expected.some((row) => row.userId === keen.id)
+      && expected.some((row) => row.userId === slow.id), String(expected.length));
+
+    const before = configChannel.messages.cache.size;
+    const callsBefore = lastCallCalls.length;
+    const first = await eventLastCall.postPreviewOnce(client, guild.id);
+    const message = [...configChannel.messages.cache.values()].slice(before)[0];
+    const text = cardText(message);
+    show('utolsó hívás (config szoba)', text);
+    check('kiment a config szobába', first.status === 'sent' && Boolean(message) && first.waiting === expected.length, JSON.stringify(first));
+    const card = lastCallCalls[callsBefore];
+    check('a kép csatolva (1100 px széles PNG)', message?.attachments?.size === 1 && [...message.attachments.values()][0].name === 'event-utolso-hivas.png'
+      && card && pngSize(card.buffer)[0] === 1100, JSON.stringify([...(message?.attachments?.values() ?? [])]));
+    const shownIds = card?.data.rows.map((row) => row.userId) ?? [];
+    check('a képen a még nem jelentkezettek a legtöbb ponttal kezdve, a toplista-helyezésükkel és a nevükkel',
+      card?.data.waiting === expected.length && JSON.stringify(shownIds) === JSON.stringify(expected.slice(0, 20).map((row) => row.userId))
+      && card.data.rows.every((row, index) => row.rank === expected[index].rank && row.points === expected[index].points && row.name)
+      && card.data.rows[0].userId === keen.id && card.data.rows[0].tickets === 3 && card.data.prize === 'Ursus Knife | Vanilla'
+      && card.data.endTime === Number(giveaway.end_time), JSON.stringify(card?.data.rows.map((row) => [row.rank, row.points, row.name])));
+    check('aki már bent van, vagy friss a fiókja, nincs a képen', !shownIds.some((id) => entrants.includes(id)) && !shownIds.includes(young.id), JSON.stringify(shownIds));
+    check('a szöveg: cím, hány tagnak van meg a pontja, a teendő, a sorsolás, a jegyek, a nevek',
+      /^## ⏰ (Ma|Holnap|Közeleg a) sorsolás! Megvan a pontod, de még nem vagy bent\?$/m.test(text)
+      && new RegExp(`\\*\\*${expected.length} tagnak\\*\\* már megvan a jelentkezéshez kellő \\*\\*100 pont\\*\\*`).test(text)
+      && /★ Ursus Knife \| Vanilla/.test(text) && /\*\*Jelentkezés \/ állásom\*\* gombot/.test(text) && /Sorsolás:\*\* <t:\d+:F> \(<t:\d+:R>\)/.test(text)
+      && /100 pont = 1 jegy · 200 pont = 2 jegy · 300 pont = 3 jegy/.test(text) && new RegExp(`Még nem jelentkeztek \\(${expected.length}\\)`).test(text)
+      && expected.every((row) => text.includes(`<@${row.userId}>`)) && !entrants.some((id) => text.includes(`<@${id}>`)), text);
+    const sentPayload = configPayloads[configPayloads.length - 1];
+    check('a config szobában senki nem kap értesítést (ping nélkül)', sentPayload?.allowedMentions?.parse?.length === 0 && !sentPayload.allowedMentions.users,
+      JSON.stringify(sentPayload?.allowedMentions));
+    const buttons = message?.buttons() ?? [];
+    check('gombok: Jelentkezés / állásom és a nyereményjáték posztja', buttons.some((button) => button.customId === `giveaway:join:${giveaway.id}`
+      && button.label === 'Jelentkezés / állásom') && buttons.some((button) => button.url?.includes(post.id)), JSON.stringify(buttons));
+
+    const press = await click(keen, message);
+    check('a kiírás gombjával a jogosult tag bekerült', /Bent vagy a sorsolásban/.test(replyOf(press)) && (await entriesOf(giveaway.id)).includes(keen.id), replyOf(press));
+    const second = await eventLastCall.postPreviewOnce(client, guild.id);
+    check('másodszor (újraindítás után) nem megy ki újra', second.status === 'already' && configPayloads.length === 1, JSON.stringify(second));
+
+    // A cím és a kép a sorsolás napja szerint (budapesti idő): ma, holnap, később.
+    const end = Date.UTC(2026, 10, 8, 16, 56); // november 8. 17:56 Budapesten
+    const title = (now) => eventLastCall.buildTexts({ giveaway: current.giveaway, state: { ...current.activity, endTime: end }, waitingIds: [keen.id], now }).intro.split('\n')[0];
+    check('a cím: „Holnap sorsolás!” előző nap, „Ma sorsolás!” aznap (éjfél után is), különben „Közeleg”',
+      /Holnap sorsolás!/.test(title(Date.UTC(2026, 10, 7, 12, 0))) && /Ma sorsolás!/.test(title(Date.UTC(2026, 10, 8, 9, 0)))
+      && /Ma sorsolás!/.test(title(Date.UTC(2026, 10, 7, 23, 30))) && /Közeleg a sorsolás!/.test(title(Date.UTC(2026, 10, 5, 12, 0))), title(Date.UTC(2026, 10, 7, 12, 0)));
+    check('a képen: „Holnap 17:56-kor sorsolás”, aznap „Ma”, messzebb a dátum', lastCallCardModule.whenText(end, Date.UTC(2026, 10, 7, 12, 0)) === 'Holnap 17:56-kor sorsolás'
+      && lastCallCardModule.whenText(end, Date.UTC(2026, 10, 8, 9, 0)) === 'Ma 17:56-kor sorsolás'
+      && lastCallCardModule.whenText(end, Date.UTC(2026, 10, 5, 12, 0)) === 'Sorsolás: november 8. 17:56', lastCallCardModule.whenText(end, Date.UTC(2026, 10, 5, 12, 0)));
+    const nobody = eventLastCall.buildPayload({ giveaway: current.giveaway, state: current.activity, waitingIds: [] });
+    const nobodyText = JSON.stringify(nobody.components.map((component) => component.toJSON()));
+    check('ha senki nem vár: „mindenki bent van”, névlista nélkül, kép nélkül is működik', /Mindenki bent van a sorsolásban/.test(nobodyText)
+      && !/Még nem jelentkeztek/.test(nobodyText) && nobody.files.length === 0 && !/attachment:\/\//.test(nobodyText), nobodyText);
+
+    const preview = await adminCall('teszt event-utolso-hivas', host, {}, previewTools.handlers);
+    check('/admin teszt event-utolsó-hívás: előnézet csak a kiadónak, képpel', preview.followUps[0]?.ephemeral === true && preview.followUps[0]?.attachments?.size === 1
+      && /Megvan a pontod, de még nem vagy bent/.test(cardText(preview.followUps[0])) && !cardText(preview.followUps[0]).includes(`<@${keen.id}>`), cardText(preview.followUps[0]));
+    const pingAlone = await adminCall('teszt event-utolso-hivas', host, { megjeloles: true }, previewTools.handlers).then(() => null, (error) => error);
+    check('megjelölés csatorna nélkül: hibát jelez', /csak a csatorna opcióval/.test(pingAlone?.message ?? ''), String(pingAlone?.message));
+    await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel }, previewTools.handlers);
+    const quiet = roomPayloads[roomPayloads.length - 1];
+    check('kiküldés a megadott szobába, alapból ping nélkül', roomPayloads.length === 1 && quiet?.allowedMentions?.parse?.length === 0
+      && !quiet.allowedMentions.users && quiet.files?.length === 1, JSON.stringify(quiet?.allowedMentions));
+    const pinged = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel, megjeloles: true }, previewTools.handlers);
+    const loud = roomPayloads[roomPayloads.length - 1];
+    const stillWaiting = expected.filter((row) => row.userId !== keen.id).map((row) => row.userId);
+    check('megjelöléssel: pontosan a még nem jelentkezettek kapnak értesítést', JSON.stringify(loud?.allowedMentions?.users) === JSON.stringify(stillWaiting)
+      && loud.allowedMentions.parse.length === 0, JSON.stringify(loud?.allowedMentions));
+    check('a válaszkártya: hova ment, hány tag megjelölve', new RegExp(`${stillWaiting.length} tag megjelölve`).test(cardText(pinged.replyMessage ?? pinged.followUps[0])),
+      cardText(pinged.replyMessage));
+  });
+
   await section('AG10 lezárás: a vége után az üzenet nem számít, a kilépett kimarad, a nyertes kihirdetve', async () => {
     await addVoice(leaver, 6 * 3600);
     const left = await click(leaver, post);
@@ -759,11 +869,12 @@ function cardText(message) {
     const announce = giveawayChannel.messages.cache.find((message) => /véget ért/.test(message.content));
     show('kihirdetés', announce?.content);
     show('lezárt poszt', post.text());
-    // 7 jogosult: a /event-toplista próbájában a toplista gombjával jelentkezett tag (120 pont, 1 jegy) is.
-    check('kihirdetés a szobában a jogosultak és jegyek számával', /7 jogosult jelentkező · 13 jegy/.test(announce?.content ?? ''), announce?.content);
+    // 8 jogosult: a /event-toplista próbájában a toplista gombjával jelentkezett tag (120 pont, 1 jegy) és az utolsó hívás
+    // gombjával jelentkezett tag (320 pont, 3 jegy) is.
+    check('kihirdetés a szobában a jogosultak és jegyek számával', /8 jogosult jelentkező · 16 jegy/.test(announce?.content ?? ''), announce?.content);
     const log = logChannel.messages.cache.find((message) => message.title() === 'Nyereményjáték lezárva');
     check('a #log-ban a nyertes állása (pont, üzenet, voice, jegy)', /pont \(\d+ üzenet, .* voice\) · \d jegy/.test(log?.field('Nyertes állása') ?? ''), log?.text());
-    check('a #log-ban: 7 jogosult, 13 jegy, 1 kilépett', /7 jogosult · 13 jegy · 1 kilépett/.test(log?.field('Sorsoláson') ?? ''), log?.field('Sorsoláson'));
+    check('a #log-ban: 8 jogosult, 16 jegy, 1 kilépett', /8 jogosult · 16 jegy · 1 kilépett/.test(log?.field('Sorsoláson') ?? ''), log?.field('Sorsoláson'));
     check('a poszt gombja letiltva, a nyertes kiírva', post.buttons()[0]?.disabled === true && Boolean(post.field('Nyertes')), post.text());
     const stored = await env.database.getJsonState(`giveaway_activity:${giveaway.id}`);
     check('a végső állás elmentve', stored?.final?.standings?.[grinder.id]?.tickets === 2 && stored?.final?.standings?.[voicer.id]?.tickets === 3, JSON.stringify(stored?.final));
@@ -775,6 +886,19 @@ function cardText(message) {
     check('/event a vége után: most nem fut event (kép nélkül)', /Most nem fut Community Event/.test(noEvent.replyMessage?.text() ?? '') && !noEvent.replyMessage?.attachments?.size, noEvent.replyMessage?.text());
     const noList = await runToplist(chatter);
     check('/event-toplista a vége után: most nem fut event (kép nélkül)', /Most nem fut Community Event/.test(noList.replyMessage?.text() ?? '') && !noList.replyMessage?.attachments?.size, noList.replyMessage?.text());
+  });
+
+  await section('AG10b utolsó hívás event nélkül: nem küld, és egy későbbi eventnél sem magától', async () => {
+    await raw().run('DELETE FROM app_state WHERE state_key = ?', eventLastCall.PREVIEW_STATE_KEY);
+    const configChannel = guild.channels.cache.get(CONFIG_CHANNEL_ID);
+    const before = configChannel.messages.cache.size;
+    const none = await eventLastCall.postPreviewOnce(client, guild.id);
+    check('lezárt event után nem megy ki', none.status === 'no_event' && configChannel.messages.cache.size === before, JSON.stringify(none));
+    const again = await eventLastCall.postPreviewOnce(client, guild.id);
+    check('feljegyezte: egy későbbi indításkor (új eventnél) sem küldi ki magától', again.status === 'already'
+      && (await env.database.getJsonState(eventLastCall.PREVIEW_STATE_KEY))?.skipped === 'no_event', JSON.stringify(again));
+    const failed = await adminCall('teszt event-utolso-hivas', host, {}, previewTools.handlers).then(() => null, (error) => error);
+    check('/admin teszt event-utolsó-hívás event nélkül: hibát jelez', /nem fut Community Event/.test(failed?.message ?? ''), String(failed?.message));
   });
 
   await section('AG11 újrasorsolás és jelentkezőlista (/admin nyereményjáték)', async () => {

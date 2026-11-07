@@ -366,7 +366,16 @@ const data = new SlashCommandBuilder()
       .setName('event-felhivas')
       .setNameLocalization('hu', 'event-felhívás')
       .setDescription('Az aktivitási event felhívása (a kés bannerével): előnézet, vagy kiküldés egy szobába.')
-      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (élesben). Alapból csak te látod.'))));
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (élesben). Alapból csak te látod.')))
+    .addSubcommand((sub) => sub
+      .setName('event-utolso-hivas')
+      .setNameLocalization('hu', 'event-utolsó-hívás')
+      .setDescription('Felhívás azoknak, akiknek megvan a pontja, de még nincsenek bent a sorsolásban (képpel).')
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (élesben). Alapból csak te látod.'))
+      .addBooleanOption((option) => option
+        .setName('megjeloles')
+        .setNameLocalization('hu', 'megjelölés')
+        .setDescription('A még nem jelentkezett tagok megjelölése (értesítést kapnak). Csak a csatorna opcióval.'))));
 
 async function execute(interaction) {
   if (!interaction.inGuild() || !interaction.guild) {

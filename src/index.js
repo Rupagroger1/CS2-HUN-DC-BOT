@@ -24,6 +24,7 @@ const { buildMemberLogMessage } = require('./services/memberLogCard');
 const VoiceTracker = require('./voiceTracker');
 const GiveawayManager = require('./giveawayManager');
 const eventAnnouncement = require('./services/eventAnnouncement');
+const eventLastCall = require('./services/eventLastCall');
 const TicketManager = require('./ticketManager');
 const LfgManager = require('./services/lfgManager');
 const PugManager = require('./services/pugManager');
@@ -1915,6 +1916,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
   // Az aktivitási event felhívásának egyszeri előnézete a config szobába (services/eventAnnouncement.js).
   runStartupBackground('Event-felhívás', () => eventAnnouncement.postPreviewOnce(readyClient, process.env.GUILD_ID ?? null));
+  // Az event „utolsó hívása” (megvan a pontja, de még nincs bent) egyszer, előnézetként a config szobába
+  // (services/eventLastCall.js).
+  runStartupBackground('Event utolsó hívás', () => eventLastCall.postPreviewOnce(readyClient, process.env.GUILD_ID ?? null));
   runStartupBackground('CS2 hírolvasó', () => cs2NewsService.init());
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
   // A rangsorok (toplista, kredit rangsor, /rank helyezés) teljes taglistával szűrnek; előre betöltjük,
