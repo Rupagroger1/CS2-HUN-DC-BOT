@@ -995,10 +995,10 @@
                   "required": false
                 },
                 {
-                  "name": "megjeloles",
-                  "hu": "megjelölés",
+                  "name": "everyone",
+                  "hu": "everyone",
                   "type": "boolean",
-                  "description": "A még nem jelentkezett tagok megjelölése (értesítést kapnak). Csak a csatorna opcióval.",
+                  "description": "Az @everyone tényleg pingeljen (mindenki értesítést kap). Csak a csatorna opcióval.",
                   "required": false
                 }
               ]

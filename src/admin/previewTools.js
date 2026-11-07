@@ -1,4 +1,4 @@
-const { AttachmentBuilder, MessageFlags } = require('discord.js');
+const { AttachmentBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { kindStyle, measurePayload } = require('../services/cs2NewsRenderer');
 const eventAnnouncement = require('../services/eventAnnouncement');
 const eventLastCall = require('../services/eventLastCall');
@@ -141,19 +141,23 @@ async function eventAnnouncementPreview(interaction, res) {
 // --- Event: utolsó hívás ---
 
 // Felhívás azoknak, akiknek megvan a pontja, de még nincsenek bent (services/eventLastCall.js), a futó event friss állásából.
+// Az everyone opcióval az @everyone tényleg pingel, de csak ha a kiadó maga is pingelhetne @everyone-t abban a szobában.
 async function eventLastCallPreview(interaction, res) {
   const channel = previewChannel(interaction);
-  const ping = interaction.options.getBoolean('megjeloles') === true;
-  if (ping && !channel) actions.fail('A megjelölés csak a csatorna opcióval működik (a csak neked szóló előnézet senkit nem értesít).');
+  const everyone = interaction.options.getBoolean('everyone') === true;
+  if (everyone && !channel) actions.fail('Az @everyone ping csak a csatorna opcióval működik (a csak neked szóló előnézet senkit nem értesít).');
+  if (everyone && !channel.permissionsFor?.(interaction.member)?.has?.(PermissionFlagsBits.MentionEveryone)) {
+    actions.fail(`Ebben a szobában (<#${channel.id}>) nincs jogod @everyone-t pingelni, ezért a bot sem teszi meg helyetted.`);
+  }
   await res.loading('Utolsó hívás: a még nem jelentkezettek összegyűjtése…');
   const guild = interaction.guild ?? interaction.client.guilds?.cache?.get(interaction.guildId) ?? null;
-  const built = await eventLastCall.buildLastCall(interaction.client.giveawayManager, guild, { ping });
+  const built = await eventLastCall.buildLastCall(interaction.client.giveawayManager, guild, { everyone });
   if (!built) actions.fail('Most nem fut Community Event, így nincs kinek szólni.');
   if (channel) await channel.send(built.payload);
   else await interaction.followUp({ ...built.payload, flags: built.payload.flags | MessageFlags.Ephemeral });
 
   let where = 'lent, csak te látod';
-  if (channel) where = `kiküldve ide: <#${channel.id}> (${ping ? `${built.mentioned} tag megjelölve` : 'ping nélkül'})`;
+  if (channel) where = `kiküldve ide: <#${channel.id}> (${everyone ? '@everyone pinggel' : 'ping nélkül'})`;
   await res.show(ui.card({
     color: ui.COLORS.info,
     title: '⏰ Event: utolsó hívás',

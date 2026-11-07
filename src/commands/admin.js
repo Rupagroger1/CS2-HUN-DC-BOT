@@ -373,9 +373,8 @@ const data = new SlashCommandBuilder()
       .setDescription('Felhívás azoknak, akiknek megvan a pontja, de még nincsenek bent a sorsolásban (képpel).')
       .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (élesben). Alapból csak te látod.'))
       .addBooleanOption((option) => option
-        .setName('megjeloles')
-        .setNameLocalization('hu', 'megjelölés')
-        .setDescription('A még nem jelentkezett tagok megjelölése (értesítést kapnak). Csak a csatorna opcióval.'))));
+        .setName('everyone')
+        .setDescription('Az @everyone tényleg pingeljen (mindenki értesítést kap). Csak a csatorna opcióval.'))));
 
 async function execute(interaction) {
   if (!interaction.inGuild() || !interaction.guild) {
