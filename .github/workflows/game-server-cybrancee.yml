@@ -7,6 +7,8 @@ name: Game server (Cybrancee)
 #   install-plugins  - Metamod:Source 2.0 + CounterStrikeSharp (a legfrissebb Linuxos kiadás) telepítése, a gameinfo.gi
 #                      sor beírása, újraindítás és ellenőrzés
 #   patch-gameinfo   - csak a gameinfo.gi Metamod-sorának visszaírása (ha egy CS2-frissítés felülírta), újraindítással
+#   update           - CS2-frissítés, ha kell: ha a Steam elavultnak látja a szervert, és nincs rajta játékos, újraindítás
+#                      (a Cybrancee indításkor frissít), a gameinfo.gi sor visszaírása, ellenőrzés
 #   install-arena    - a K4-Arenas aréna plugin (MySQL-adatbázissal a panelen), 2v2/3v3 körök nélkül, ellenőrzéssel
 #   configure-arena  - az aréna beállításai: puska, AWP, pisztoly, Scout kör, magyar szövegek, [CS2-HUN] előtag
 #   install-addons   - pályaszavazás (RockTheVote), üdvözlés/hirdetések (Advertisement), admin (CS2-SimpleAdmin), magyarul,
@@ -19,7 +21,8 @@ name: Game server (Cybrancee)
 #                      csatlakozik: ha a szerver közben összeomlik, kiírja a konzol utolsó sorait (titkok és IP-címek
 #                      nélkül). Leállított szervert elindít; mást nem ír.
 #
-# Ütemezve 3 óránként a „console” fut: piros (és a tulajdonos e-mailt kap), ha az utolsó 3 órában új hiba került a
+# Ütemezve 3 óránként előbb az „update” fut (ha a CS2 frissült, és a szerveren nincs játékos, magától frissít), utána a
+# „console”: piros (és a tulajdonos e-mailt kap), ha a frissítés nem sikerült, vagy ha az utolsó 3 órában új hiba került a
 # CounterStrikeSharp-naplóba (pl. egy plugin kivételt dobott).
 #
 # Ugyanazt a PANEL_API_KEY secretet használja, mint a bot telepítése; a bot szerveréhez nem nyúl.
@@ -32,7 +35,7 @@ on:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, show-config, console, watch, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection]
+        options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection]
         default: status
       value:
         description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen)'
@@ -43,14 +46,17 @@ on:
         type: boolean
         default: false
 
-# A kézi műveletek egymás után futnak. Az ütemezett (csak olvasó) ellenőrzésnek külön sora van: a GitHub egy sorban csak
-# egy várakozó futást tart meg, így nem dobhat ki egy épp várakozó telepítést.
+# A kézi műveletek egymás után futnak. Az ütemezett ellenőrzésnek külön sora van: a GitHub egy sorban csak egy várakozó
+# futást tart meg, így nem dobhat ki egy épp várakozó telepítést. Ha az ütemezett futásnak frissítenie kell, előbb
+# megnézi, dolgozik-e vagy vár-e kézi futás; ha igen, nem indítja újra a szervert (a következő ellenőrzéskor újra próbálja).
 concurrency:
   group: ${{ github.event_name == 'schedule' && 'game-server-console' || 'game-server-cybrancee' }}
   cancel-in-progress: false
 
 permissions:
   contents: read
+  # Az „update” megnézi, dolgozik-e épp egy másik futás a szerveren (akkor nem indít újra).
+  actions: read
 
 jobs:
   game-server:
@@ -90,6 +96,7 @@ jobs:
           VALUE: ${{ inputs.value }}
           DRY_RUN: ${{ inputs.dry_run || false }}
           FAIL_ON_NEW: ${{ github.event_name == 'schedule' }}
+          UPDATE_CHECK: ${{ github.event_name == 'schedule' }}
           NEW_HOURS: 3
           PLUGIN_BUILD_DIR: ${{ inputs.action == 'install-addons' && format('{0}/cs2hun-plugin', runner.temp) || '' }}
         run: bash .github/scripts/game-server-cybrancee.sh

@@ -10,6 +10,10 @@
 #                      telepítése a game/csgo mappába, a gameinfo.gi sor beírása, újraindítás és ellenőrzés. Többször is
 #                      futtatható: a meglévő fájlokat frissíti, a gameinfo.gi sort csak egyszer írja be.
 #   patch-gameinfo   - csak a gameinfo.gi sor visszaírása és újraindítás (ha egy CS2-frissítés felülírta).
+#   update           - CS2-frissítés, ha kell: ha a Steam a szervert elavultnak látja („bad_version”), nincs rajta
+#                      játékos és más futás sem dolgozik a szerveren, újraindítja (a Cybrancee indításkor frissít),
+#                      visszaírja a gameinfo.gi sort, ha a frissítés kivette, és ellenőrzi. Az ütemezett ellenőrzés is
+#                      ezzel kezd (UPDATE_CHECK=true).
 #   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása (a K4-Arenas-Bots kiegészítővel: bot csak páratlan
 #                      létszámnál lép be, hogy mindenkinek jusson ellenfél): MySQL-adatbázis a játékszervernek (a panelen, ha még
 #                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
@@ -1377,6 +1381,124 @@ restart_and_verify() {
   stop_console_capture
 }
 
+# --- CS2-frissítés (update; az ütemezett ellenőrzés is ezzel kezd) --------------------------------------------------
+# Egy CS2-frissítés után a Steam a régi változatú szervert nem listázza („reject: bad_version”): nem látszik a
+# szerverböngészőben, és a frissített játékkal nem lehet rá csatlakozni. A Cybrancee szerver az új változatot csak
+# újraindításkor tölti le. Háromszor fordult elő (1.41.9.3, 1.41.9.4, 1.41.9.6), és napokig senki nem vette észre.
+# Ezért az ütemezett ellenőrzés 3 óránként megkérdezi a Steamet; ha a szerver elavult, nincs rajta játékos, és más
+# (kézi) futás sem dolgozik épp a szerveren, újraindítja, visszaírja a gameinfo.gi Metamod-sorát, ha a frissítés
+# kivette, és ellenőrzi, hogy a pluginok betöltődtek és a Steam már listázza. Ha nem sikerül, a futás piros (e-mail).
+
+# A Steam listája a szerverről: „ok”, az elutasítás oka (pl. „bad_version”), „nincs” (nem tud róla) vagy „?” (nem válaszolt).
+steam_listing() {
+  local address="$1" body
+  body="$(curl -fsS --retry 3 --max-time 30 "${STEAM_API}/ISteamApps/GetServersAtAddress/v1/?addr=${address%:*}" 2>/dev/null)" \
+    || { echo "?"; return 0; }
+  jq -r --arg addr "$address" --arg port "${address##*:}" '
+      [.response.servers[]? | select(.appid == 730 and (.addr == $addr or (.gameport | tostring) == $port))][0]
+      | if . == null then "nincs" elif (.reject // "") != "" then .reject else "ok" end' <<<"$body" 2>/dev/null || echo "?"
+}
+
+# A Steam szerint szükséges CS2-változat (pl. „1.41.9.6”), vagy üres.
+steam_required_version() {
+  curl -fsS --retry 2 --max-time 30 "${STEAM_API}/ISteamApps/UpToDateCheck/v1/?appid=730&version=0" 2>/dev/null \
+    | jq -r '.response.message // "" | sub("^[^0-9]*"; "")' 2>/dev/null || true
+}
+
+# Dolgozik-e (vagy vár) épp egy másik futás ezen a munkafolyamaton (pl. egy kézi telepítés)? Ha nem tudni, igennek
+# vesszük: inkább marad ki egy frissítés 3 órára, mint hogy két futás egyszerre indítsa újra a szervert.
+other_runs_active() {
+  local runs
+  [[ -n "${GITHUB_REPOSITORY:-}" ]] || return 1
+  runs="$(curl -fsS --retry 2 --max-time 30 -H "Authorization: Bearer ${GITHUB_TOKEN:-}" -H "Accept: application/vnd.github+json" \
+    "${GITHUB_API}/repos/${GITHUB_REPOSITORY}/actions/workflows/game-server-cybrancee.yml/runs?per_page=30" 2>/dev/null)" || return 0
+  jq -e --arg me "${GITHUB_RUN_ID:-0}" '[.workflow_runs[]?
+      | select((.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending")
+               and ((.id | tostring) != $me))] | length > 0' <<<"$runs" > /dev/null 2>&1 || {
+    jq -e '.workflow_runs | type == "array"' <<<"$runs" > /dev/null 2>&1 && return 1
+    return 0
+  }
+}
+
+update_check() {
+  local address listing required info players bots humans since i
+  address="$(server_address)"
+  if [[ -z "$address" ]]; then
+    echo "::warning::A panel nem adta meg a szerver címét: a CS2-frissítés ellenőrzése kimarad."
+    return 0
+  fi
+  listing="$(steam_listing "$address")"
+  case "$listing" in
+    ok)
+      echo "CS2-változat: friss (a Steam listázza a szervert)."
+      summary "- CS2-változat: friss"
+      return 0
+      ;;
+    nincs)
+      echo "::warning::A Steam most nem tud a szerverről (${address}): épp indul vagy nem fut. A frissítés ellenőrzése kimarad."
+      return 0
+      ;;
+    "?")
+      echo "::warning::A Steam listája most nem kérdezhető le: a CS2-frissítés ellenőrzése kimarad."
+      return 0
+      ;;
+    bad_version) ;;
+    *)
+      echo "::warning::A Steam elutasítja a szervert (${listing}): ez nem a CS2-változat, újraindítás nem segít (nézd meg a GSLT-t)."
+      summary "- ⚠️ A Steam elutasítja a szervert: ${listing}"
+      return 0
+      ;;
+  esac
+  required="$(steam_required_version)"
+  echo "::warning::A szerver CS2-változata elavult (a Steam szerint ${required:-újabb} kell): a Steam nem listázza, és a frissített játékkal nem lehet rá csatlakozni."
+  summary "- ⚠️ A CS2-változat elavult (${required:-újabb} kell)"
+  if info="$(query_server "$address")"; then
+    IFS=$'\t' read -r _ players _ bots _ <<<"$info"
+    humans=$(( ${players:-0} - ${bots:-0} ))
+    if (( humans > 0 )); then
+      echo "::warning::${humans} játékos van fent: most nem indítom újra. A következő ellenőrzéskor újra megnézem."
+      summary "- Frissítés elhalasztva: ${humans} játékos van fent"
+      return 0
+    fi
+  fi
+  if other_runs_active; then
+    echo "::warning::Egy másik futás épp a szerveren dolgozik (vagy nem tudni): most nem indítom újra. A következő ellenőrzéskor újra megnézem."
+    summary "- Frissítés elhalasztva: másik futás dolgozik a szerveren"
+    return 0
+  fi
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: a frissítő újraindítás kimarad."
+    return 0
+  fi
+  echo "Frissítés: újraindítás (a Cybrancee indításkor letölti az új CS2-t)."
+  since="$(date +%s)"
+  start_console_capture
+  restart_server
+  # A frissítés felülírhatja a gameinfo.gi-t: ilyenkor a Metamod nem töltődik be. Visszaírjuk, és még egyszer indítunk.
+  if ! gameinfo_patched; then
+    echo "A frissítés kivette a gameinfo.gi Metamod-sorát: visszaírom, és még egyszer újraindítom."
+    patch_gameinfo
+    since="$(date +%s)"
+    restart_server
+  fi
+  VERIFY_TIMEOUT_SECONDS="${UPDATE_VERIFY_TIMEOUT_SECONDS:-600}" verify_plugins "$since"
+  wait_query "${UPDATE_VERIFY_TIMEOUT_SECONDS:-600}" kötelező
+  stop_console_capture
+  # A szerver az indulás után jelentkezik be újra a Steamnél; ez eltarthat egy-két percig.
+  for (( i = 0; i < ${STEAM_RECHECK_TRIES:-12}; i++ )); do
+    listing="$(steam_listing "$address")"
+    [[ "$listing" == "ok" ]] && break
+    sleep "${STEAM_RECHECK_SECONDS:-15}"
+  done
+  if [[ "$listing" != "ok" ]]; then
+    echo "::error::A szerver újraindult, de a Steam még mindig nem listázza (${listing}). Lehet, hogy a Cybrancee automatikus frissítése (AUTO_UPDATE) ki van kapcsolva, vagy a Steam még nem adta ki a frissítést a szervereknek."
+    summary "- ❌ Frissítés után is: ${listing}"
+    exit 1
+  fi
+  echo "A szerver frissült (${required:-új CS2}), a pluginok betöltődtek, és a Steam újra listázza."
+  summary "- ✅ A szerver frissült (${required:-új CS2}), a Steam újra listázza"
+}
+
 # --- Futtatás -------------------------------------------------------------------------------------------------------
 check_access
 case "$ACTION" in
@@ -1387,7 +1509,12 @@ case "$ACTION" in
     show_config
     ;;
   console)
+    # Ütemezve (UPDATE_CHECK=true) előbb a CS2-frissítés ellenőrzése.
+    if [[ "${UPDATE_CHECK:-false}" == "true" ]]; then update_check; fi
     console_report
+    ;;
+  update)
+    update_check
     ;;
   watch)
     watch_console

@@ -159,6 +159,10 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     bootConsole: [], consoleClients: new Set(),
     // A „watch” próbájához: a bejelentkezés után kicsit később jövő élő sorok, és hogy utána összeomlik-e a szerver.
     watchLines: [], crashOnWatch: false,
+    // Az „update” próbájához: a Steam elutasítása (pl. „bad_version”; null = listázza), hogy az újraindítás frissít-e,
+    // és hogy a frissítés kiveszi-e a gameinfo.gi Metamod-sorát; a játékosok és botok száma (A2S); a munkafolyamat
+    // futásai (GitHub API); és hogy a Steam válaszol-e.
+    steamReject: null, updateFixes: true, updateWipesGameinfo: false, a2sPlayers: 3, a2sBots: 2, ghRuns: [], steamDown: false,
   };
   const addDir = (dir) => {
     let current = '';
@@ -308,6 +312,23 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
         ? { publishedfileid: id, result: 1, title: COLLECTION_ITEMS[id], consumer_app_id: 730 } : { publishedfileid: id, result: 9 })) } });
       return;
     }
+    if (url.pathname === '/steam/ISteamApps/GetServersAtAddress/v1/') {
+      if (panel.steamDown) { res.writeHead(503); res.end('down'); return; }
+      const addr = `127.0.0.1:${panel.a2sPort}`;
+      json(res, 200, { response: { success: true, servers: [
+        { addr: '127.0.0.1:60410', appid: 252490, gamedir: 'rust', gameport: 60408 },
+        { addr, appid: 730, gamedir: 'csgo', gameport: panel.a2sPort, ...(panel.steamReject ? { reject: panel.steamReject } : {}) },
+      ] } });
+      return;
+    }
+    if (url.pathname === '/steam/ISteamApps/UpToDateCheck/v1/') {
+      json(res, 200, { response: { success: true, up_to_date: false, required_version: 14196, message: 'Server version required: 1.41.9.6' } });
+      return;
+    }
+    if (url.pathname === '/gh/repos/Rupagroger1/CS2-HUN-DC-BOT/actions/workflows/game-server-cybrancee.yml/runs') {
+      json(res, 200, { total_count: panel.ghRuns.length, workflow_runs: panel.ghRuns });
+      return;
+    }
     if (url.pathname.startsWith('/dl/')) { res.end(Buffer.alloc(4096, 2)); return; }
 
     // Aláírt feltöltési cím (a node-ra, kulcs nélkül, tokennel).
@@ -365,6 +386,12 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
         // indul újra (ekkor jön az új pálya és a friss napló).
         const startUp = () => {
           panel.state = 'starting';
+          // A Cybrancee indításkor frissít: a frissített szervert a Steam újra listázza; a frissítés a gameinfo.gi-t
+          // a gyárira cserélheti (a Metamod sora nélkül).
+          if (panel.steamReject === 'bad_version' && panel.updateFixes) {
+            panel.steamReject = null;
+            if (panel.updateWipesGameinfo) files.set('/game/csgo/gameinfo.gi', { content: GAMEINFO, modified: Date.now() });
+          }
           setTimeout(() => {
             panel.map = panel.variables.HOST_WORKSHOP_COLLECTION ? collectionMap : 'de_dust2';
             boot();
@@ -464,7 +491,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     if (!msg.equals(Buffer.concat([request, CHALLENGE]))) return;
     const str = (text) => Buffer.from(`${text}\0`, 'utf8');
     udp.send(Buffer.concat([header, Buffer.from([0x49, 17]), str('CS2 HUN | 1v1 Aréna'), str(panel.map), str('csgo'), str('Counter-Strike 2'),
-      Buffer.from([0xda, 0x02, 3, 16, 2, 0x64, 0x6c, 0, 1])]), rinfo.port, rinfo.address);
+      Buffer.from([0xda, 0x02, panel.a2sPlayers, 16, panel.a2sBots, 0x64, 0x6c, 0, 1])]), rinfo.port, rinfo.address);
   });
   // A konzol websocketje (Pterodactyl Wings): a böngésző címe (Origin) és a token kell, utána „send logs” -> előzmények.
   panel.server.on('upgrade', (req, sock) => {
@@ -1123,6 +1150,61 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.power.length = 0;
     const dry = await runScript(panel, { action: 'watch', dryRun: true });
     check('watch, próbafutás: semmit nem csinál', dry.code === 0 && /DRY_RUN: a konzol figyelése kimarad/.test(dry.out) && panel.power.length === 0, dry.out);
+    panel.server.close();
+  }
+
+  {
+    // update: a CS2-frissítés figyelése (az ütemezett ellenőrzés is ezzel kezd). Egy CS2-frissítés után a Steam a régi
+    // szervert nem listázza („bad_version”); a Cybrancee indításkor frissít, ami a gameinfo.gi Metamod-sorát kiveheti.
+    const panel = await createPanel();
+    await runScript(panel, { action: 'install-plugins' });
+    const ENV = { GITHUB_REPOSITORY: 'Rupagroger1/CS2-HUN-DC-BOT', GITHUB_RUN_ID: '777', STEAM_RECHECK_SECONDS: '0', UPDATE_VERIFY_TIMEOUT_SECONDS: '8' };
+    panel.power.length = 0;
+    const fresh = await runScript(panel, { action: 'console', env: { ...ENV, UPDATE_CHECK: 'true' } });
+    check('update (ütemezve): friss szervernél nem indít újra, utána a konzol ellenőrzése fut', fresh.code === 0
+      && /CS2-változat: friss \(a Steam listázza a szervert\)/.test(fresh.out) && panel.power.length === 0
+      && /=== Konzol \(a panel „Console” oldala\) ===/.test(fresh.out), fresh.out.slice(-1200));
+    const manual = await runScript(panel, { action: 'console', env: ENV });
+    check('console (kézzel): a frissítést nem nézi', manual.code === 0 && !/CS2-változat/.test(manual.out), manual.out.slice(-600));
+
+    panel.steamReject = 'bad_version';
+    const busy = await runScript(panel, { action: 'update', env: ENV });
+    check('update: elavult, de játékos van fent (3, ebből 2 bot): nem indít újra, jelzi', busy.code === 0
+      && /CS2-változata elavult \(a Steam szerint 1\.41\.9\.6 kell\)/.test(busy.out) && /1 játékos van fent: most nem indítom újra/.test(busy.out)
+      && panel.power.length === 0, busy.out.slice(-800));
+    panel.a2sPlayers = 2;
+    panel.ghRuns = [{ id: 776, status: 'queued' }, { id: 777, status: 'in_progress' }];
+    const other = await runScript(panel, { action: 'update', env: ENV });
+    check('update: ha egy másik futás vár vagy dolgozik a szerveren, nem indít újra (a saját futása nem számít)', other.code === 0
+      && /másik futás épp a szerveren dolgozik/.test(other.out) && panel.power.length === 0, other.out.slice(-800));
+    panel.ghRuns = [{ id: 777, status: 'in_progress' }, { id: 700, status: 'completed' }];
+    const dry = await runScript(panel, { action: 'update', env: ENV, dryRun: true });
+    check('update, próbafutás: nem indít újra', dry.code === 0 && /DRY_RUN: a frissítő újraindítás kimarad/.test(dry.out) && panel.power.length === 0, dry.out.slice(-600));
+
+    panel.updateWipesGameinfo = true;
+    const updated = await runScript(panel, { action: 'update', env: ENV });
+    check('update: elavult, üres szerver: újraindít, a kivett Metamod-sort visszaírja, még egyszer indít, ellenőriz', updated.code === 0
+      && JSON.stringify(panel.power) === JSON.stringify(['restart', 'restart']) && /kivette a gameinfo\.gi Metamod-sorát/.test(updated.out)
+      && /A CounterStrikeSharp betöltődött/.test(updated.out) && /A szerver frissült \(1\.41\.9\.6\), a pluginok betöltődtek, és a Steam újra listázza/.test(updated.out)
+      && panel.files.get('/game/csgo/gameinfo.gi').content.includes('csgo/addons/metamod'), updated.out.slice(-1500));
+
+    panel.power.length = 0;
+    panel.steamReject = 'bad_version';
+    panel.updateFixes = false;
+    panel.updateWipesGameinfo = false;
+    const stuck = await runScript(panel, { action: 'update', env: { ...ENV, STEAM_RECHECK_TRIES: '2' } });
+    check('update: ha újraindítás után is elavult, a futás piros, az okkal (egy újraindítás, a sor megvolt)', stuck.code !== 0
+      && /újraindult, de a Steam még mindig nem listázza \(bad_version\)/.test(stuck.out) && JSON.stringify(panel.power) === JSON.stringify(['restart']), stuck.out.slice(-1000));
+
+    panel.power.length = 0;
+    panel.steamReject = 'banned';
+    const banned = await runScript(panel, { action: 'update', env: ENV });
+    check('update: más elutasításnál (nem a változat) nem indít újra, figyelmeztet', banned.code === 0
+      && /elutasítja a szervert \(banned\): ez nem a CS2-változat/.test(banned.out) && panel.power.length === 0, banned.out.slice(-600));
+    panel.steamDown = true;
+    const down = await runScript(panel, { action: 'console', env: { ...ENV, UPDATE_CHECK: 'true' } });
+    check('update (ütemezve): ha a Steam nem válaszol, kimarad, a konzol ellenőrzése lefut', down.code === 0
+      && /A Steam listája most nem kérdezhető le/.test(down.out) && panel.power.length === 0 && /=== Konzol/.test(down.out), down.out.slice(-800));
     panel.server.close();
   }
 
