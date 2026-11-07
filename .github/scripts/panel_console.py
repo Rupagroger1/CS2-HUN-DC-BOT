@@ -69,6 +69,8 @@ KNOWN = [
      "a szerver indításkor a Steam-kapcsolat előtt kérdez – a CS2 szokásos indítási üzenete, ártalmatlan"),
     (re.compile(r"Error parsing string 'kRender\w+' as int", re.I),
      "egy pálya-objektum fényhatása szövegként van megadva – a pálya hibája, alapértéken marad, a játékot nem érinti"),
+    (re.compile(r"CNavMesh::TestRayToMesh error\.\s+Ray did not exit nav area", re.I),
+     "a botok útkeresése: az aréna-pálya navigációs hálója pontatlan (a bot csak páratlan létszámnál van) – ártalmatlan"),
 ]
 
 
