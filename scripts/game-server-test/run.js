@@ -1176,6 +1176,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('watch: a játékos IP-címe és a GSLT nem látszik (a konzolban és a napló végén sem)', !out.includes('82.79.161.53') && /connected \(•\.•\.•\.•:27005\)/.test(tail)
       && /\[BAN CHECK\] Player Rupa \(76561198272568412\) IP: •\.•\.•\.• - BanType/.test(tail)
       && !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT), tail.slice(0, 1500));
+    // A status (és a telepítések) is a napló végét írja ki: ott sem látszhat a játékos IP-címe (2026-11-07-ig látszott).
+    const statusTail = await runScript(panel, { action: 'status' });
+    check('status: a napló végén a játékos IP-címe nem látszik', statusTail.code === 0 && !statusTail.out.includes('82.79.161.53')
+      && /\[BAN CHECK\] Player Rupa \(76561198272568412\) IP: •\.•\.•\.• - BanType/.test(statusTail.out), statusTail.out.slice(-1500));
     check('watch: a hibasorok a panel szabályával („TERRORIST” is)', /=== A figyelt konzol: a panel „Error” fülére került sorok ===\nA panel „Error” fülére került sorok: 1 \(1 féle\)/.test(out), out.slice(-1500));
     check('watch: futó szervert nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST') || c.startsWith('PUT')), JSON.stringify(panel.calls));
     panel.server.close();

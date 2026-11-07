@@ -383,9 +383,10 @@ show_css_log() {
   name="${newest%%$'\t'*}"
   [[ -n "$name" && "$name" != "null" ]] || { echo "Nincs CounterStrikeSharp-napló."; return 0; }
   echo "A CounterStrikeSharp legutóbbi naplója (${name}), utolsó sorok:"
-  # MASK_IPS=1 (watch): a játékosok IP-címe nélkül (a SimpleAdmin a belépéskor kiírja).
+  # Mindig a játékosok IP-címe nélkül: a SimpleAdmin a belépéskor kiírja („[BAN CHECK] … IP: …”), és a munkafolyamat
+  # naplóját más is láthatja. (2026-11-07-ig ezt csak a watch rejtette el, a status és a telepítések kiírták.)
   api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" | tail -n 25 \
-    | if [[ "${MASK_IPS:-}" == "1" ]]; then sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g'; else cat; fi \
+    | sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' \
     | sed 's/^/  | /'
 }
 
@@ -1369,7 +1370,7 @@ watch_console() {
   echo "=== A figyelt konzol utolsó sorai (titkok és IP-címek nélkül) ==="
   REDACT="$(console_secrets)" TAIL_LINES="${WATCH_TAIL_LINES:-200}" python3 -I "${SCRIPT_DIR}/panel_console.py" tail < "$capture" \
     | mask_secrets
-  MASK_IPS=1 show_css_log
+  show_css_log
 }
 
 console_report() {
