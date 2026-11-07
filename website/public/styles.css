@@ -140,6 +140,19 @@ a {
   text-decoration: none;
 }
 
+/* Szövegközi link (bekezdésben): fehér, vékony piros aláhúzással. */
+.link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgba(244, 63, 82, 0.6);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  text-decoration-color: var(--red);
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -325,40 +338,62 @@ p {
   font-weight: 900;
 }
 
+/* Asztalon a menüpontok egy vékony, sötét sávban (mint a toplisták fülei): rámutatáskor egy előre megrajzolt réteg tűnik
+   fel (opacity), a mostani oldal kitöltést és piros alsó csíkot kap. A sorszám (01, 02 …) csak a telefonos menüben látszik. */
 .nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(14, 14, 17, 0.72);
 }
 
 .nav__link {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 7px;
-  padding: 10px 12px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   white-space: nowrap;
-  font: 600 15px/1 var(--display);
-  letter-spacing: 0.14em;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--text-2);
+  color: var(--mute);
   transition: color 0.2s;
 }
 
 .nav__idx {
+  display: none;
   font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--red);
 }
 
-/* Aláhúzás: egy előre megrajzolt csík méreteződik (transform), balról jobbra. */
+.nav__link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.055);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+/* A mostani oldal alsó csíkja (a toplisták fülével azonos jel). */
 .nav__link::after {
   content: "";
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 3px;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
   height: 2px;
+  border-radius: 2px 2px 0 0;
   background: var(--red);
   transform: scaleX(0);
   transform-origin: left;
@@ -366,13 +401,48 @@ p {
 }
 
 .nav__link:hover,
+.nav__link:focus-visible,
 .nav__link[aria-current="page"] {
   color: var(--text);
 }
 
-.nav__link:hover::after,
+.nav__link:hover::before,
+.nav__link:focus-visible::before {
+  opacity: 1;
+}
+
+.nav__link[aria-current="page"]::before {
+  background: var(--surface);
+  opacity: 1;
+}
+
 .nav__link[aria-current="page"]::after {
   transform: scaleX(1);
+}
+
+/* A két fő irány és a toplista után egy vékony elválasztó. */
+.nav__sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--line-2);
+}
+
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .nav__link {
+    padding: 0 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .nav__link::after {
+    left: 10px;
+    right: 10px;
+  }
+
+  .nav__sep {
+    margin: 0 3px;
+  }
 }
 
 /* A menü (telefonon) alja: Discord és csatlakozás. Asztalon rejtve, ott a felső sávban vannak. */
@@ -463,6 +533,8 @@ p {
     justify-content: flex-start;
     gap: 0;
     padding: calc(var(--nav-h) + 20px) var(--gutter) max(28px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
     overflow-y: auto;
     background:
       linear-gradient(115deg, transparent 62%, rgba(206, 41, 57, 0.1) 62.2%, transparent 80%),
@@ -479,8 +551,10 @@ p {
   }
 
   .js .nav__link {
+    height: auto;
     gap: 14px;
     padding: 16px 0;
+    border-radius: 0;
     font: 900 clamp(34px, 9vw, 52px)/1 var(--display);
     letter-spacing: 0.02em;
     color: var(--text);
@@ -491,12 +565,15 @@ p {
   }
 
   .js .nav__idx {
+    display: inline;
     min-width: 2.2em;
     font: 600 14px/1 var(--display);
     letter-spacing: 0.14em;
   }
 
-  .js .nav__link::after {
+  .js .nav__link::before,
+  .js .nav__link::after,
+  .js .nav__sep {
     display: none;
   }
 
@@ -515,6 +592,8 @@ p {
   .js .topbar.is-open .nav > :nth-child(4) { transition-delay: 0.12s; }
   .js .topbar.is-open .nav > :nth-child(5) { transition-delay: 0.16s; }
   .js .topbar.is-open .nav > :nth-child(6) { transition-delay: 0.2s; }
+  .js .topbar.is-open .nav > :nth-child(7) { transition-delay: 0.24s; }
+  .js .topbar.is-open .nav > :nth-child(8) { transition-delay: 0.28s; }
 
   .js .nav__extra {
     display: grid;
@@ -573,24 +652,59 @@ p {
   }
 }
 
-/* Fiókgomb (közös Steam-belépés, site.js: setupAccount). JS nélkül nem látszik. Belépve a Steam-profilkép. */
+/* Fiókgomb (közös Steam-belépés, site.js: setupAccount). JS nélkül nem látszik. Kilépve Steam-ikon és „Belépés”, belépve
+   kerek profilkép, a név és egy nyíl; 1280 px alatt csak az ikon / a profilkép (40×40-es gomb). */
 .account {
   position: relative;
   display: none;
 }
 
+/* flex: a gomb így nem szövegsorként igazodik (belépve, a profilképpel különben pár képponttal feljebb ülne). */
 .js .account {
-  display: block;
+  display: flex;
 }
 
 .account-btn {
-  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.account-btn:hover,
+.account-btn[aria-expanded="true"] {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.account-btn__steam {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 
 .account-btn__face {
-  position: absolute;
-  inset: 0;
   display: none;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px rgba(244, 63, 82, 0.55);
 }
 
 .account-btn.is-in .account-btn__face {
@@ -603,18 +717,62 @@ p {
 }
 
 .account-btn.is-in {
-  border-color: rgba(244, 63, 82, 0.45);
+  padding: 0 10px 0 8px;
 }
 
 .account-btn__img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .account-btn__mono {
-  font: 900 18px/1 var(--display);
+  font: 900 14px/1 var(--display);
   color: var(--text);
+}
+
+.account-btn__label {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-btn.is-in .account-btn__label {
+  font: 600 14px/1.2 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.account-btn__chev {
+  display: none;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--mute);
+  transition: transform 0.2s var(--ease);
+}
+
+.account-btn.is-in .account-btn__chev {
+  display: block;
+}
+
+.account-btn[aria-expanded="true"] .account-btn__chev {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 1279px) {
+  .account-btn,
+  .account-btn.is-in {
+    width: 40px;
+    padding: 0;
+  }
+
+  .account-btn__label,
+  .account-btn.is-in .account-btn__chev {
+    display: none;
+  }
 }
 
 .account-menu {

@@ -299,10 +299,14 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   főoldal, a korábbi WebGL-füstös hero (és előtte a lőhető betonfal, a T vs CT ügynökök, a módválasztó, a
   csevegős bot-bemutató, a finálé konfettije) a git előzményeiben megtalálható; a füst shadere a megosztási képekhez
   megmaradt (`scripts/og-smoke.js`).
-- **Felső sáv**: a tetején átlátszó, görgetve tömör sötét hátteret kap (`.topbar.is-scrolled`). A menü: a két fő irány
-  sorszámmal (01 Community, 02 1v1 Aréna), utána Skinek, Parancsok, Frissítések. A fő gomb oldalfüggő (`layout.mjs`,
-  `ARENA_PAGES`): az aréna oldalain (1v1, skinek) „Csatlakozás” a szerverhez (alapból a `/1v1#csatlakozas` címre visz, ahol az
-  oldal amúgy is lekéri az élő adatot, a `site.js` közvetlen `steam://connect/…` linkre cseréli), máshol „Discord”.
+- **Felső sáv** (2026. november, a tulajdonos kérésére profibbra): a tetején átlátszó, görgetve tömör sötét hátteret kap
+  (`.topbar.is-scrolled`). Asztalon a menüpontok egy vékony, sötét sávban vannak (mint a toplisták fülei): Community,
+  1v1 Aréna, Toplista, egy elválasztó után Skinek, Parancsok, Frissítések; rámutatáskor egy előre megrajzolt réteg tűnik fel,
+  a mostani oldal kitöltést és piros alsó csíkot kap. A sorszámok (01–03) csak a telefonos menüben látszanak. Utána a
+  fiókgomb (kilépve Steam-ikon és „Belépés”, belépve kerek profilkép, név és nyíl; 1280 px alatt csak az ikon / a kép), végül a
+  fő gomb, amely oldalfüggő (`layout.mjs`, `ARENA_PAGES`): az aréna oldalain (1v1, skinek, profilok) „Csatlakozás” a
+  szerverhez (alapból a `/1v1#csatlakozas` címre visz, ahol az oldal amúgy is lekéri az élő adatot, a `site.js` közvetlen
+  `steam://connect/…` linkre cseréli), máshol „Discord”.
 - **Menü**: asztalon a felső sávban; 1024 px alatt teljes képernyős panel a menü gombbal: nagy, egymás után beúszó linkek, alul
   a Discord és a szerver gombja. Nyitva a lap többi része nem érhető el (`inert`), nem görög; Escape vagy egy link bezárja.
   JS nélkül a menü rejtve marad, minden link a láblécben is megvan.
@@ -336,8 +340,13 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   (a `/frissitesek` oldalé, a `frissitesek.html`-ben), és a rövid linkeké (lent). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/kozosseg#bot` a
   Community oldal képét mutatja – a szekciókhoz ezért vannak rövid linkek.
-- **Rövid linkek a Community oldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`, `/toplista`,
-  `/heti-toplista`, `/szabalyzat`, `/gyik` (a `/frissitesek` már önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
+- **Toplisták** (`/toplista`, `public/toplista.html` + `toplista.css`; 2026. november, a tulajdonos kérésére): a két toplista
+  egy helyen, egymás mellett (980 px alatt egymás alatt): balra a Discord aktivitási toplistája (ugyanaz, mint a
+  `/kozosseg#toplista`, fülekkel: Összesített, Ez a hét, Múlt hét; a `#heti-toplista` a heti nézetet nyitja), jobbra az 1v1
+  Aréna ELO-toplistája (a TAB-tábla, a nevek a profilra mutatnak). Ugyanazt a `/api/stats` adatot használja, mint a többi
+  oldal (`site.js`: `data-board-*`, `data-arena-rows`); a Community és az arena stílusát is betölti. A menüben az 1v1 Aréna után.
+- **Rövid linkek a Community oldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`,
+  `/heti-toplista` (ez a `/toplista#heti-toplista`-ra visz), `/szabalyzat`, `/gyik` (a `/frissitesek` és a `/toplista` önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
   (`og-<név>-2.jpg`, a Rólunké `og-rolunk-3.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
   heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
   szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a

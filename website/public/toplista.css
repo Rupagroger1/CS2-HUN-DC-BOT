@@ -1,0 +1,255 @@
+/* A toplisták oldala (toplista.html): a Discord aktivitási toplistája (a community.css .board-ja, itt keskenyebb, ezért
+   az üzenet- és hangoszlop a név alatt van) és az 1v1 Aréna ELO-toplistája (az arena.css TAB-táblája) egymás mellett;
+   980 px alatt egymás alatt. Animáció nincs, csak a közös beúszás. */
+
+.tpage {
+  min-height: 70vh;
+}
+
+/* --- Fejléc ----------------------------------------------------------------------------------------------------- */
+
+.thero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: calc(var(--nav-h) + clamp(32px, 5vw, 72px)) 0 clamp(36px, 5vw, 64px);
+  border-bottom: 1px solid var(--line);
+}
+
+.thero__bg,
+.thero__bg > i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.thero__smoke {
+  background:
+    radial-gradient(40% 70% at 12% 100%, rgba(88, 101, 242, 0.16), transparent 70%),
+    radial-gradient(40% 70% at 92% 100%, rgba(206, 41, 57, 0.3), transparent 70%),
+    linear-gradient(90deg, rgba(8, 8, 10, 0.94), rgba(8, 8, 10, 0.66) 55%, rgba(8, 8, 10, 0.86)),
+    linear-gradient(180deg, transparent 55%, var(--bg)),
+    var(--smoke) center 35% / cover no-repeat;
+}
+
+.thero__grid {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 64px 64px;
+  -webkit-mask-image: radial-gradient(60% 80% at 70% 40%, #000, transparent 75%);
+  mask-image: radial-gradient(60% 80% at 70% 40%, #000, transparent 75%);
+}
+
+.thero .crumbs {
+  margin-bottom: clamp(18px, 3vw, 30px);
+}
+
+.thero__title {
+  margin: 0;
+  font: 900 clamp(48px, 8vw, 104px)/0.9 var(--display);
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+
+.thero__title em {
+  font-style: normal;
+  color: var(--red);
+}
+
+.thero__lead {
+  max-width: 620px;
+  margin: 20px 0 0;
+  color: var(--text-2);
+  font-size: clamp(16px, 1.3vw, 18px);
+}
+
+.thero__jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: rgba(14, 14, 17, 0.72);
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.jump .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.jump:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+/* --- A két toplista ------------------------------------------------------------------------------------------------ */
+
+.tgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(20px, 3vw, 40px);
+  padding-top: clamp(32px, 4vw, 56px);
+  padding-bottom: clamp(64px, 9vw, 120px);
+}
+
+.tcol {
+  min-width: 0;
+  scroll-margin-top: calc(var(--nav-h) + 16px);
+}
+
+.tcol__head {
+  margin-bottom: 16px;
+}
+
+/* A fejléc alatti sáv (a Discordnál a fülek, az 1v1-nél az élő jelzés): mindkét oszlopban ugyanolyan magas, így a két
+   tábla egy vonalban kezdődik. */
+.tcol__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 46px;
+  margin-bottom: 14px;
+}
+
+.tcol .board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.tcol__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--mute);
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tcol__head .kicker {
+  margin-bottom: 10px;
+}
+
+.tcol__title {
+  margin: 0;
+  font: 900 clamp(30px, 3.2vw, 42px)/1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.tcol__sub {
+  margin: 8px 0 0;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.tcol__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-top: 14px;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.tcol__foot p {
+  margin: 0;
+}
+
+.tcol__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.tcol__more .icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s var(--ease);
+}
+
+.tcol__more:hover {
+  color: var(--text);
+}
+
+.tcol__more:hover .icon {
+  transform: translateX(3px);
+}
+
+/* A Discord-toplista keskenyebb változata: az üzenet és a hang a név alatt, jobbra csak a szint / XP. */
+.board--compact .board__head,
+.board--compact .board-row {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  padding: 0 20px;
+}
+
+.board--compact .board__head .c-msg,
+.board--compact .board__head .c-voice,
+.board--compact .board-row .metric {
+  display: none;
+}
+
+.board--compact .board-row {
+  min-height: 60px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.board--compact .board-row__meta {
+  display: block;
+}
+
+.board--compact .board-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+/* A két tábla fejléce egy magasságban: a TAB-tábla felső sávja helyett itt a Discord színe. */
+.board--compact::before {
+  content: "";
+  display: block;
+  height: 2px;
+  margin: -6px 0 4px;
+  background: linear-gradient(90deg, #5865f2, rgba(88, 101, 242, 0.2));
+}
+
+@media (max-width: 980px) {
+  .tgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+@media (max-width: 760px) {
+  .board--compact .board-row {
+    padding: 10px 16px;
+  }
+}

@@ -893,10 +893,12 @@
     if (!button) return;
     const info = account.info;
     const slot = $('[data-account-face]', button);
+    const label = $('[data-account-label]', button);
     if (account.token && info) {
       button.setAttribute('aria-label', `Fiók: ${info.name ?? 'Steam-fiók'}`);
       button.title = info.name ?? 'Fiókom';
       button.classList.add('is-in');
+      if (label) label.textContent = info.name ?? 'Fiókom';
       if (slot) {
         if (typeof info.avatar === 'string' && info.avatar.startsWith('https://avatars.fastly.steamstatic.com/')) {
           const img = el('img', 'account-btn__img');
@@ -915,6 +917,7 @@
       button.setAttribute('aria-label', 'Belépés Steammel');
       button.title = 'Belépés Steammel';
       button.classList.remove('is-in');
+      if (label) label.textContent = 'Belépés';
       slot?.replaceChildren();
     }
   }
