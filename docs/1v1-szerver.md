@@ -111,9 +111,21 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 - **A tábla SZERVERHONLAP gombja:** a CS2 a `motd.txt` (a `motdfile`, alapból `motd.txt`) első sorában lévő címre visz.
   A repóban: `game-server/configs/motd.txt` (`https://cs2hun.hu/`). Az `install-addons` a `game/csgo` mappába teszi, és
   piros, ha az első sor nem `https://` cím.
-- **Egyedi logó és zászlók a táblán:** a csapatlogót (`mp_teamlogo_1/2`) és minden más képet a játékos gépe rajzol a
-  saját fájljaiból, a szerver nem tud új képet küldeni. A nagy szerverek (pl. AlphaCS) ezért egy Workshop-csomagot
-  töltetnek le a játékosokkal csatlakozáskor. Ez még nincs meg (lásd a tulajdonos döntését).
+- **Egyedi logó és zászlók a táblán** (a tulajdonos jóváhagyta, 2026-11-07; folyamatban).
+  - A csapatlogót és minden más képet a játékos gépe rajzol a saját fájljaiból, a szerver nem tud új képet küldeni.
+    A nagy szerverek (pl. AlphaCS) ezért egy Workshop-csomagot töltetnek le a játékosokkal csatlakozáskor
+    (MultiAddonManager, `mm_extra_addons`).
+  - **A CS2 táblájának kódja szerint** (SteamDatabase/GameTracking-CS2, `panorama/scripts/scoreboard.js`):
+    - a pingtől jobbra lévő oszlop a játékos kitett tárgyának képe (`InventoryAPI.GetFlairItemImage` + `_small.png`);
+      a profilszint-ikont (`icons/xp/level<N>.png`) a CS2 táblája már nem rajzolja ki;
+    - a csapatlogó a játék által adott útvonalról töltődik be (`team_logo_image_path`);
+    - a SZERVERHONLAP gomb a `MatchStatsAPI.GetServerWebsiteURL`-t olvassa. Egy másik plugin (cs2-gungame #36) ezt a
+      `motd.txt`-ből a játék „InfoPanel” táblázatába írja; hogy a CS2 magától is megteszi-e, játékban derül ki.
+  - Zászlóhoz tehát a csomagnak egy-egy létező érme képét kellene zászlóra cserélnie, a plugin pedig a játékos
+    kitett tárgyát állítaná az országához tartozó érmére. Egy ilyen Workshop-csomagot („Country Flags Scoreboard”)
+    a Steam eltávolított, mert sértette a közösségi szabályokat.
+  - **Kísérlet:** `!ikonteszt <szint> [érme]` (csak root admin, `ScoreboardIconTest.cs`) a saját soron beállítja a
+    profilszintet és a kitett érmét (`InventoryServices.Rank[5]`); `!ikonteszt ki` visszaállít.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
