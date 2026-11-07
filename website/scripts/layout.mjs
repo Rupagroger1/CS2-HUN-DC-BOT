@@ -3,8 +3,8 @@
 // generált /parancsok oldalba. Ha itt változik valami, futtasd: node scripts/build-layout.mjs (és a parancsok oldalához:
 // node scripts/build-commands.mjs).
 //
-// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars', 'kartya',
-// 'jatekos' (a játékosprofil sablonja).
+// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars',
+// 'kartya', 'jatekos' (a játékosprofil sablonja).
 // A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 // A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
 // megszámolja, honnan jönnek a kattintások (a Discordon: /admin weboldal).
@@ -56,10 +56,12 @@ const ARENA_PAGES = new Set(['1v1', 'skins', 'jatekos']);
 // A kattintásmérés forrásneve (a functions/discord.js csak kisbetűt, számot és kötőjelet fogad el).
 export const discordHref = (page, where) => `/discord?src=${page}-${where}`;
 
-// A menü: a két fő irány sorszámmal, utána a gyakori aloldalak. key: ezen az oldalon aria-current="page".
+// A menü: a két fő irány és a közös toplista, egy elválasztó után a gyakori aloldalak. key: ezen az oldalon
+// aria-current="page". A sorszám (idx) csak a telefonos (teljes képernyős) menüben látszik.
 const NAV = [
   { label: 'Community', href: '/kozosseg', key: 'kozosseg', idx: '01' },
   { label: '1v1 Aréna', href: '/1v1', key: '1v1', idx: '02' },
+  { label: 'Toplista', href: '/toplista', key: 'toplista', idx: '03', group: true },
   { label: 'Skinek', href: '/skins', key: 'skins' },
   { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
   { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
@@ -75,15 +77,18 @@ export function topbar(page) {
   const homeLabel = page === 'home' ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
   const links = NAV.map((item) => {
     const idx = item.idx ? `<span class="nav__idx" aria-hidden="true">${item.idx}</span>` : '';
-    return `        <a class="nav__link" href="${item.href}"${current(item, page)}>${idx}${item.label}</a>`;
+    const link = `        <a class="nav__link" href="${item.href}"${current(item, page)}>${idx}${item.label}</a>`;
+    return item.group ? `${link}\n        <span class="nav__sep" aria-hidden="true"></span>` : link;
   }).join('\n');
   const arena = ARENA_PAGES.has(page);
-  // Közös Steam-belépés (site.js: setupAccount): belépve a profilkép és egy kis menü (Profilom, Skinjeim, Kilépés).
-  // A skinválasztón a saját belépőgombja van, ott nem kell.
+  // Közös Steam-belépés (site.js: setupAccount): kilépve „Belépés”, belépve a profilkép, a név és egy kis menü (Profilom,
+  // Skinjeim, Kilépés). Szűkebb kijelzőn csak az ikon / a profilkép. A skinválasztón a saját belépőgombja van, ott nem kell.
   const account = page === 'skins' ? '' : `        <div class="account">
-          <button class="icon-btn account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Belépés Steammel" title="Belépés Steammel" data-account>
-            <span class="account-btn__face" data-account-face></span>
+          <button class="account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Belépés Steammel" title="Belépés Steammel" data-account>
             ${ICON('steam', ' icon--fill account-btn__steam')}
+            <span class="account-btn__face" data-account-face></span>
+            <span class="account-btn__label" data-account-label>Belépés</span>
+            ${ICON('chevron', ' account-btn__chev')}
           </button>
           <div class="account-menu" data-account-menu hidden></div>
         </div>
@@ -98,7 +103,7 @@ export function topbar(page) {
         </a>`
     : `        <a class="btn btn--primary btn--sm topbar__cta" href="${discordHref(page, 'nav')}" rel="noopener">
           ${ICON('discord', ' icon--fill')}
-          <span class="btn__long">Discord</span><span class="btn__short">Belépés</span>
+          <span class="btn__long">Discord</span><span class="btn__short">Discord</span>
         </a>`;
   return `<header class="topbar" data-topbar>
     <div class="container topbar__inner">
@@ -139,7 +144,7 @@ const FOOTER_COLUMNS = [
     title: '1v1 Aréna',
     links: [
       { label: 'A szerver', href: '/1v1', key: '1v1' },
-      { label: 'ELO-toplista', href: '/1v1#toplista', page: '1v1' },
+      { label: 'ELO-toplista', href: '/toplista#arena' },
       { label: 'Játékosprofilok', href: '/jatekos', key: 'jatekos' },
       { label: 'Rangok', href: '/1v1#rangok', page: '1v1' },
       { label: 'Skinválasztó', href: '/skins', key: 'skins' },
@@ -149,7 +154,7 @@ const FOOTER_COLUMNS = [
     title: 'Tudnivalók',
     links: [
       { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
-      { label: 'Aktivitási toplista', href: '/kozosseg#toplista', page: 'kozosseg' },
+      { label: 'Aktivitási toplista', href: '/toplista#discord' },
       { label: 'Szabályzat', href: '/kozosseg#szabalyzat', page: 'kozosseg' },
       { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag' },
       { label: 'GYIK', href: '/kozosseg#gyik', page: 'kozosseg' },

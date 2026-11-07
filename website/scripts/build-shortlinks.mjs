@@ -1,4 +1,4 @@
-// A Community oldal (/kozosseg) szekcióinak rövid, megosztható linkjei: cs2hun.hu/toplista, /bot, /gyik … Ezek kis
+// A Community oldal (/kozosseg) szekcióinak rövid, megosztható linkjei: cs2hun.hu/bot, /gyik … Ezek kis
 // statikus oldalak, saját megosztási képpel és szöveggel (a Discord, a Messenger stb. ezt mutatja a link mellett), és
 // azonnal továbbvisznek a Community oldal megfelelő részére (/kozosseg#toplista …). Erre azért van szükség, mert a #
 // utáni részt a Discord nem kapja meg. (A 2026. novemberi újratervezés előtt ezek a részek a főoldalon voltak.)
@@ -45,14 +45,10 @@ const LINKS = [
     description: 'A CS2 Hungary saját Discord-botja: csapatot keres, szintet és rangot oszt, kreditet számol, magyarul hírt ad a CS2-ről, és vigyáz a szerverre.',
     image: 'og-bot-2.jpg', alt: 'Counter-Strike 2 Hungary – „CS2 HUN bot.” felirat kék fényű CS2-füstben',
   },
+  // A /toplista 2026 novembere óta önálló oldal (public/toplista.html: a Discord és az 1v1 Aréna toplistája); a heti nézete
+  // innen nyílik.
   {
-    name: 'toplista', hash: 'toplista', heading: 'Toplista', button: 'Tovább a toplistához',
-    title: 'Counter-Strike 2 Hungary toplista',
-    description: 'Üzenetek és hangban töltött idő alapján, élőben frissítve – összesítve és heti bontásban is. Lépj szintet, és kerülj fel te is!',
-    image: 'og-toplista-2.jpg', alt: 'Counter-Strike 2 Hungary – „A szerver legaktívabbjai.” felirat kupával, gomolygó CS2-füstben',
-  },
-  {
-    name: 'heti-toplista', hash: 'heti-toplista', heading: 'Heti toplista', button: 'Tovább a heti toplistához',
+    name: 'heti-toplista', hash: 'heti-toplista', target: '/toplista#heti-toplista', heading: 'Heti toplista', button: 'Tovább a heti toplistához',
     title: 'Counter-Strike 2 Hungary heti toplista',
     description: 'Ki volt a legaktívabb a héten? Üzenetek és hangban töltött idő alapján, élőben frissítve, minden héten újra.',
     image: 'og-heti-toplista-2.jpg', alt: 'Counter-Strike 2 Hungary – „Heti toplista.” felirat kupával, kék fényű CS2-füstben',
@@ -74,7 +70,7 @@ const LINKS = [
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function page(link) {
-  const target = `/kozosseg#${link.hash}`;
+  const target = link.target ?? `/kozosseg#${link.hash}`;
   const url = `${ORIGIN}/${link.name}`;
   const image = `${ORIGIN}/img/${link.image}`;
   return `<!doctype html>
