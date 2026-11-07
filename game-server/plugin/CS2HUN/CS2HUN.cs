@@ -301,6 +301,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         var premier = Config.ScoreboardRank == "premier";
         sbyte type = premier ? (sbyte)11 : (sbyte)12;
         var value = premier ? elo : SkillGroupOf(elo);
+        NoteRankOverwrite(player, type, value);
         if (player.CompetitiveRankType != type)
         {
             player.CompetitiveRankType = type;
@@ -316,6 +317,32 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             player.CompetitiveWins = ScoreboardWins;
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
         }
+    }
+
+    // Mérés (2026-11-07: a tulajdonos szerint 4 játékosnál villognak a rangképek, 2-nél nem). A CS2 táblája csak akkor
+    // rajzolja újra a rangképet, ha a rangérték változik (scoreboard.js, „skillgroup”), a villogás tehát azt jelenti, hogy
+    // valami más is átírja a mezőket, és mi visszaírjuk. Itt feljegyezzük, ha a legutóbb általunk beírt értéket más írta
+    // át: ki, hányszor, mire; percenként egy összesítő sor a naplóba (a console művelet a CS2HUN sorait mutatja).
+    private readonly Dictionary<ulong, (sbyte Type, int Ranking, int Wins)> _rankWritten = new();
+    private readonly Dictionary<ulong, (string Name, int Count, string Last)> _rankOverwrites = new();
+    private DateTime _rankReportAt = DateTime.UtcNow.AddMinutes(1);
+
+    private void NoteRankOverwrite(CCSPlayerController player, sbyte type, int value)
+    {
+        var id = player.SteamID;
+        var current = (player.CompetitiveRankType, player.CompetitiveRanking, player.CompetitiveWins);
+        if (_rankWritten.TryGetValue(id, out var written) && current != written)
+        {
+            var count = _rankOverwrites.TryGetValue(id, out var seen) ? seen.Count : 0;
+            _rankOverwrites[id] = (player.PlayerName, count + 1, $"{current.Item1}/{current.Item2}/{current.Item3}");
+        }
+        _rankWritten[id] = (type, value, ScoreboardWins);
+        if (DateTime.UtcNow < _rankReportAt) return;
+        _rankReportAt = DateTime.UtcNow.AddMinutes(1);
+        if (_rankOverwrites.Count == 0) return;
+        var summary = string.Join(", ", _rankOverwrites.Values.Select(o => $"{o.Name}: {o.Count}× (utoljára típus/rang/győzelem {o.Last})"));
+        Logger.LogInformation("CS2HUN: a táblán a rangot más is átírta az utolsó percben (mi visszaírtuk): {Summary}", summary);
+        _rankOverwrites.Clear();
     }
 
     // ELO -> 1–18 (Silver I … Global Elite).
@@ -428,6 +455,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             var steamId = player.SteamID;
             _streaks.Remove(steamId);
             _stats.TryRemove(steamId, out _);
+            _rankWritten.Remove(steamId);
+            _rankOverwrites.Remove(steamId);
             _skinPending.Remove(steamId);
             if (_welcomed.Remove(steamId) && Config.HideDefaultJoinLeave)
             {

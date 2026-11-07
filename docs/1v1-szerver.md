@@ -242,6 +242,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - **Előzmény:** 2026-11-07-én a tulajdonos táblájáról hiányzott a rang. Akkor a plugin csak frissítéskor írta be a
         mezőket, és a felfedést csak a TAB lenyomásakor egyszer küldte el. Ezt a működő rang-pluginok (a
         partiusfabaa/cs2-ranks FakeRank modulja) mintájára javítottuk.
+      - **Villogás 4 játékosnál** (a tulajdonos jelezte, 2026-11-07; 2 játékosnál nincs). A CS2 táblája (scoreboard.js,
+        „skillgroup”) csak akkor rajzolja újra a rangképet, ha a rangérték változik, és 0-nál elrejti. A felfedő üzenet
+        önmagában nem rajzol újra semmit, a villogás tehát azt jelzi, hogy valami más is átírja a mezőket. A telepített
+        pluginok közül egyik sem írja őket (a kiadásaikban nincs ilyen mező). Ezért a plugin most méri: ha a legutóbb általa
+        beírt értéket más átírta, percenként egy sor kerül a naplóba („a táblán a rangot más is átírta az utolsó
+        percben … típus/rang/győzelem …”), amit a `console` művelet mutat. Ebből derül ki az ok, és ehhez igazítjuk a
+        javítást.
 
       `ScoreboardRank: "premier"` esetén a régi Premier-féle szám (maga az ELO) látszik.
 

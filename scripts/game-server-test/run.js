@@ -637,6 +637,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       "exec: couldn't exec '{*}cfg/maps/am_blackline.cfg', unable to read file",
       "ERROR: Error parsing string 'kRenderGlow' as int",
       '[S_API FAIL] Tried to access Steam interface SteamUtils010 before SteamAPI_Init succeeded.',
+      'CNavMesh::TestRayToMesh error.  Ray did not exit nav area.',
       'Host_Error: kamu motorhiba a próbához',
     ];
     const now = new Date();
@@ -671,7 +672,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const { code, out } = await runScript(panel, { action: 'console' });
     check('konzol: lefut, csak olvas', code === 0 && !panel.calls.slice(calls).some((c) => !c.startsWith('GET')) && panel.consoleAuths.join() === 'kamu-jwt', out);
     check('konzol: az ismert motorzaj csoportosítva, a „terrorist” szó nem hiba',
-      /hiba-jellegű: 10 – ismert, ártalmatlan: 9, figyelendő: 1/.test(out) && /2× textúra\/lightmap/.test(out) && /1× librenderdoc\.so/.test(out) && /1× egy könyvtár betöltése nem sikerült/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
+      /hiba-jellegű: 11 – ismert, ártalmatlan: 10, figyelendő: 1/.test(out) && /1× a botok útkeresése/.test(out) && /2× textúra\/lightmap/.test(out) && /1× librenderdoc\.so/.test(out) && /1× egy könyvtár betöltése nem sikerült/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
