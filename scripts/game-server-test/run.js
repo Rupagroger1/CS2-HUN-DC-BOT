@@ -786,8 +786,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('aréna: az előtag minden nyelven [CS2-HUN]', ['en', 'pl'].every((lang) => JSON.parse(panel.files.get(`${K4_LANG}/${lang}.json`).content)['k4.general.prefix'] === CS2HUN_PREFIX)
       && JSON.parse(panel.files.get(`${K4_LANG}/en.json`).content)['k4.rounds.rifle'] === 'Rifle-en' && JSON.parse(HU_JSON)['k4.general.prefix'] === CS2HUN_PREFIX);
     const gameconfig = panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content;
-    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás, nincs bemelegítés)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
+    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás, nincs bemelegítés, 60 mp-es párbaj)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
       && /^mp_warmuptime 0$/m.test(gameconfig) && /^mp_do_warmup_period 0$/m.test(gameconfig)
+      && ['mp_roundtime', 'mp_roundtime_defuse', 'mp_roundtime_hostage'].every((name) => new RegExp(`^${name} 1$`, 'm').test(gameconfig))
       && /^mp_teamname_1 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamname_2 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamflag_1 "HU"$/m.test(gameconfig) && /^mp_freezetime 2$/m.test(gameconfig)
       && /csapatnevek: CS2HUN\.HU\/CS2HUN\.HU/.test(out), out.slice(-1500));
     check('aréna: a !guns/!rounds menü (KitsuneMenu) gombjai és magyar lábléce a repóból, mint a !ws menüé (W/S, E, R)',

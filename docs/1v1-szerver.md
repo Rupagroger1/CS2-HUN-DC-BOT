@@ -259,6 +259,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `mp_do_warmup_period 0`, de a K4-Arenas ezt csak a pálya indulása után futtatja, amikor a CS2 a bemelegítést már
       elkezdte. Ezért a CS2HUN (`Warmup.cs`) a pálya indulása után és minden belépéskor lezárja (`mp_warmup_end`), ha
       tart; a naplóban: „CS2HUN: a bemelegítés kimarad”. `SkipWarmup: false`-szal kikapcsolható.
+    - **Egy párbaj legfeljebb 60 mp** (a tulajdonos döntése, 2026-11-07): `mp_roundtime`, `mp_roundtime_defuse` és
+      `mp_roundtime_hostage` 1 perc a játékmódban. A K4-Arenas körökre épül: új ellenfelet csak akkor ad, ha minden aréna
+      végzett, így a gyors párok legfeljebb kb. 1 percet várnak a lassúakra. Ha a 60 mp alatt nincs győztes, döntetlen: a
+      K4 mindkét játékost vesztesnek sorolja (egy arénával lejjebb kerülnek), az ELO nem változik.
+      - **Azonnali új ellenfél** (a halál után rögtön, a többiekre várás nélkül; a tulajdonos kérdése, 2026-11-07) a
+        K4-Arenas-szal nem oldható meg: a plugin egész rendszere a körökre épül, nincs rá beállítás, és a megosztott
+        felülete (K4-ArenaSharedApi) sem enged ilyet. Saját arénarendszer kellene a K4 helyett (arénák a pályán,
+        újraéledés, fegyverek, `!guns`/`!rounds`, AFK, botok), és az ELO-számolást is át kellene írni.
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
       (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
       és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
