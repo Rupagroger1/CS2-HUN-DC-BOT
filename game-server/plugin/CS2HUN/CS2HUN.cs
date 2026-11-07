@@ -347,6 +347,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         foreach (var player in HumanPlayers())
         {
             ApplyScoreboard(player);
+            ApplyIconTest(player);
             if (HoldsScoreboard(player)) (reveal ??= new()).Add(player);
         }
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
