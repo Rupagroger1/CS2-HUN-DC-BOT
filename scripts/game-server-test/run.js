@@ -130,6 +130,7 @@ const REPO_FILE = (...parts) => fs.readFileSync(path.join(ROOT, 'game-server', .
 const K4_CONFIG = '/game/csgo/addons/counterstrikesharp/configs/plugins/K4-Arenas/K4-Arenas.json';
 // A CounterStrikeSharp a generált beállítófájl első sorába megjegyzést ír, és olvasáskor kihagyja a megjegyzéseket.
 const K4_LANG = '/game/csgo/addons/counterstrikesharp/plugins/K4-Arenas/lang';
+const KITSUNE_DIR = '/game/csgo/addons/counterstrikesharp/shared/KitsuneMenu';
 const CORE_JSON = '/game/csgo/addons/counterstrikesharp/configs/core.json';
 const K4_ORIGINAL_PREFIX = '{silver}[ {lime}K4-Arenas {silver}]';
 const CS2HUN_PREFIX = '{silver}[ {lime}CS2-HUN {silver}]';
@@ -661,6 +662,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(3)} [EROR] (cssharp:PluginManager) Failed to load plugin from /home/container/game/csgo/addons/counterstrikesharp/plugins/Kamu/Kamu.dll`,
       `${stamp(3)} [INFO] (cssharp:PluginContext) Finished loading plugin Masik`,
       `${stamp(4)} [EROR] plugin:CS2-SimpleAdmin (RELEASE) Detected setting "sv_hibernate_when_empty true", set false to make plugin work properly`,
+      `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: a chat-szűrő bekapcsolt (TextMsg, azonosító: 124).`,
+      `${stamp(2)} [WARN] plugin:CS2HUN CS2HUN: a bot ELO-végpontja nem válaszol (Connection refused (10.20.30.40:5015) http://10.20.30.40:5015/cs2-api/titkos-kulcs-77); ELO nélkül megy tovább.`,
+      `${stamp(1)} [INFO] plugin:CS2HUN CS2HUN: a bemelegítés kimarad (mp_warmup_end), a meccs rögtön indul.`,
       '',
     ].join('\n'), Date.now() - 1000);
     const calls = panel.calls.length;
@@ -676,6 +680,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('napló: a később hibátlanul betöltődött plugin hibája nem új, a be nem töltődötté igen',
       /1× \(utoljára [0-9:]+, utána hibátlanul betöltődött\) \[EROR\] \(cssharp:PluginManager\) Failed to load plugin from \S*\/WeaponPaints\/WeaponPaints\.dll/.test(out)
       && /1× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:PluginManager\) Failed to load plugin from \S*\/Kamu\/Kamu\.dll/.test(out), out);
+    check('napló: a CS2HUN saját sorai is látszanak (chat-szűrő, bemelegítés), IP-cím és végpont-kulcs nélkül',
+      /--- A CS2HUN plugin legutóbbi sorai\n(?: {2}\| .*\n){3}/.test(out) && /\| .*CS2HUN: a chat-szűrő bekapcsolt \(TextMsg, azonosító: 124\)/.test(out)
+      && /\| .*CS2HUN: a bemelegítés kimarad/.test(out) && !out.includes('10.20.30.40') && !out.includes('titkos-kulcs-77') && /cs2-api\/••••/.test(out), out.slice(-1500));
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
     const quiet = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true', NEW_HOURS: '0.01' } });
@@ -779,9 +786,16 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('aréna: az előtag minden nyelven [CS2-HUN]', ['en', 'pl'].every((lang) => JSON.parse(panel.files.get(`${K4_LANG}/${lang}.json`).content)['k4.general.prefix'] === CS2HUN_PREFIX)
       && JSON.parse(panel.files.get(`${K4_LANG}/en.json`).content)['k4.rounds.rifle'] === 'Rifle-en' && JSON.parse(HU_JSON)['k4.general.prefix'] === CS2HUN_PREFIX);
     const gameconfig = panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content;
-    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
+    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás, nincs bemelegítés)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
+      && /^mp_warmuptime 0$/m.test(gameconfig) && /^mp_do_warmup_period 0$/m.test(gameconfig)
       && /^mp_teamname_1 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamname_2 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamflag_1 "HU"$/m.test(gameconfig) && /^mp_freezetime 2$/m.test(gameconfig)
       && /csapatnevek: CS2HUN\.HU\/CS2HUN\.HU/.test(out), out.slice(-1500));
+    check('aréna: a !guns/!rounds menü (KitsuneMenu) gombjai és magyar lábléce a repóból, mint a !ws menüé (W/S, E, R)',
+      panel.files.get(`${KITSUNE_DIR}/menu_config.jsonc`)?.content === REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')
+      && panel.files.get(`${KITSUNE_DIR}/menu_translations.jsonc`)?.content === REPO_FILE('configs', 'KitsuneMenu', 'menu_translations.jsonc')
+      && JSON.parse(REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')).Select === 'Use' && JSON.parse(REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')).Exit === 'Reload'
+      && JSON.parse(REPO_FILE('configs', 'KitsuneMenu', 'menu_translations.jsonc')).FooterMain === JSON.parse(REPO_FILE('lang', 'MenuManagerCore', 'hu.json'))['menumanager.footer']
+      && /K4-Arenas menü \(!guns, !rounds\): kiválasztás: Use, kilépés: Reload/.test(out), out.slice(-1500));
     check('aréna: a CounterStrikeSharp alapnyelve magyar, a többi beállítás megmaradt', JSON.parse(panel.files.get(CORE_JSON).content).ServerLanguage === 'hu' && JSON.parse(panel.files.get(CORE_JSON).content).PluginHotReloadEnabled === true);
     check('aréna: első indítás (beállítófájl), majd újraindítás', JSON.stringify(panel.power) === JSON.stringify(['restart', 'restart']), JSON.stringify(panel.power));
     check('aréna: betöltődött, az első indítás régi hibáját nem jelzi', /A K4-Arenas betöltődött/.test(out) && !/A K4-Arenas hibát jelzett/.test(out), out.slice(-800));
@@ -998,7 +1012,13 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /^mp_teamname_2 "CS2HUN\.HU"$/m.test(REPO_FILE('configs', 'k4-gameconfig.cfg')), again.out.slice(-600));
     check('kiegészítők ismét: az aréna magyar szövegei is fent, a K4 belépési sorai jelölve (a chat-szűrő elnyeli őket)',
       panel.files.get(`${K4_LANG}/hu.json`)?.content === HU_JSON && ['k4.chat.queue_added', 'k4.chat.arena_afk', 'k4.chat.arena_commands']
-        .every((key) => k4Hu[key]?.startsWith('\u200b\u2060')) && !k4Hu['k4.chat.arena_roundstart'].includes('\u200b'), JSON.stringify(k4Hu).slice(0, 400));
+        .every((key) => k4Hu[key]?.startsWith('\u200b\u2060')) && !k4Hu['k4.chat.arena_roundstart_html'].includes('\u200b'), JSON.stringify(k4Hu).slice(0, 400));
+    check('kiegészítők ismét: a kör eleji aréna-sor is jelölve (csak középen látszik), a menücímekben nincs chat-színkód',
+      k4Hu['k4.chat.arena_roundstart']?.startsWith('\u200b\u2060') && !/\{/.test(k4Hu['k4.menu.roundpref.title']) && !/\{/.test(k4Hu['k4.menu.weaponpref.title']),
+      JSON.stringify(k4Hu).slice(0, 400));
+    check('kiegészítők ismét: a !guns/!rounds menü (KitsuneMenu) beállítása is fent',
+      panel.files.get(`${KITSUNE_DIR}/menu_config.jsonc`)?.content === REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')
+      && panel.files.get(`${KITSUNE_DIR}/menu_translations.jsonc`)?.content === REPO_FILE('configs', 'KitsuneMenu', 'menu_translations.jsonc'), again.out.slice(-600));
     const wp2 = parseCssJson(panel.files.get(WP_CONFIG).content);
     check('skinek ismét: a szerveren átírt beállítások maradnak, a mieink visszaállnak', wp2.MenuType === 'center' && wp2.Additional.MusicEnabled === false
       && wp2.SkinsLanguage === 'hu' && wp2.Additional.CommandKillEnabled === false, JSON.stringify({ ...wp2, DatabasePassword: '…' }));
@@ -1069,27 +1089,35 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /general\.changing-map: \{zöldre\}/.test(badLang.out) && panel.uploads.length === uploadsBefore
       && panel.files.get(`${RTV_LANG}/hu.json`).content === REPO_FILE('lang', 'RockTheVote', 'hu.json'), badLang.out.slice(-600));
 
-    // Az üdvözlésben a {SILVER} (\x0A) a CS2-ben sortörés (2026-10-30: „CS2 HUN / | 1v1 ARÉNA / – Szia, Rupa / !”), üres
-    // sor után a többi nem jelenik meg: piros, mielőtt bármi felkerülne. A repó saját üdvözlése átmegy.
-    const repoWelcome = JSON.parse(REPO_FILE('configs', 'Advertisement.json')).WelcomeMessage.Message;
-    check('üdvözlés: a repó üdvözlése egy sor, {SILVER}/{BLUEGREY} nélkül (belépéskor legfeljebb két sor)',
-      !/\{(SILVER|BLUEGREY)\}/i.test(repoWelcome) && !repoWelcome.includes('\n') && /\{PLAYERNAME\}/.test(repoWelcome), repoWelcome);
-    for (const [name, message, pattern] of [
-      ['ezüst szín', ' {LIME}CS2 HUN {SILVER}| {DEFAULT}1v1', /ne legyen \{SILVER\} vagy \{BLUEGREY\}/],
-      ['üres sor', ' {LIME}CS2 HUN\n  {GREY}\n{LIME}!guns', /ne legyen üres sor/],
-      ['két sor', ' {LIME}CS2 HUN {GREY}· Szia!\n{LIME}!guns {GREY}fegyver', /az üdvözlés egy sor legyen/],
-      ['túl hosszú', ` {LIME}${'é'.repeat(120)}`, /túl hosszú \(\d+ bájt, legfeljebb 220\)/],
-    ]) {
+    // Belépéskor egyetlen sor (a tulajdonos kérése, 2026-11-07 este): az Advertisement üdvözlése ki van kapcsolva; ha
+    // valaki visszatenné, piros, mielőtt bármi felkerülne.
+    check('üdvözlés: a repóban ki van kapcsolva (belépéskor csak a belépési üzenet)', JSON.parse(REPO_FILE('configs', 'Advertisement.json')).WelcomeMessage === null);
+    {
       const welcomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-welcome-'));
       fs.cpSync(path.join(ROOT, 'game-server'), welcomeDir, { recursive: true });
       const adverts = JSON.parse(REPO_FILE('configs', 'Advertisement.json'));
-      adverts.WelcomeMessage.Message = message;
+      adverts.WelcomeMessage = { MessageType: 0, Message: ' {LIME}CS2 HUN {GREY}· Szia, {GOLD}{PLAYERNAME}{GREY}!', DisplayDelay: 5 };
       fs.writeFileSync(path.join(welcomeDir, 'configs', 'Advertisement.json'), JSON.stringify(adverts, null, 2));
       const uploadsBeforeWelcome = panel.uploads.length;
       const badWelcome = await runScript(panel, { action: 'install-addons', env: { GAME_FILES_DIR: welcomeDir } });
       fs.rmSync(welcomeDir, { recursive: true, force: true });
-      check(`üdvözlés (${name}): piros, érthető üzenettel, és semmi nem kerül fel`, badWelcome.code !== 0 && pattern.test(badWelcome.out)
-        && panel.uploads.length === uploadsBeforeWelcome, badWelcome.out.slice(-600));
+      check('üdvözlés (visszatéve): piros, érthető üzenettel, és semmi nem kerül fel', badWelcome.code !== 0
+        && /az üdvözlés \(WelcomeMessage\) legyen kikapcsolva/.test(badWelcome.out) && panel.uploads.length === uploadsBeforeWelcome, badWelcome.out.slice(-600));
+    }
+    // A !guns/!rounds menü hibás gombneve (vagy két funkció ugyanazon a gombon): piros, mielőtt bármi felkerülne.
+    for (const [name, change, pattern] of [
+      ['ismeretlen gomb', { Select: 'E' }, /ismeretlen vagy hiányzó gomb:\n {2}- Select: E/],
+      ['ugyanaz a gomb', { Exit: 'Use' }, /mind más legyen/],
+    ]) {
+      const menuDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-kitsune-'));
+      fs.cpSync(path.join(ROOT, 'game-server'), menuDir, { recursive: true });
+      const menu = { ...JSON.parse(REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')), ...change };
+      fs.writeFileSync(path.join(menuDir, 'configs', 'KitsuneMenu', 'menu_config.jsonc'), JSON.stringify(menu, null, 2));
+      const uploadsBeforeMenu = panel.uploads.length;
+      const badMenu = await runScript(panel, { action: 'install-addons', env: { GAME_FILES_DIR: menuDir } });
+      fs.rmSync(menuDir, { recursive: true, force: true });
+      check(`aréna-menü (${name}): piros, érthető üzenettel, és semmi nem kerül fel`, badMenu.code !== 0 && pattern.test(badMenu.out)
+        && panel.uploads.length === uploadsBeforeMenu, badMenu.out.slice(-600));
     }
 
     // Rossz adatbázis-jelszó: a futás piros, a hibasorral.

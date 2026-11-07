@@ -1,0 +1,9 @@
+{
+  "Select": "Use",
+  "Back": "Speed",
+  "Up": "Forward",
+  "Down": "Back",
+  "Left": "Moveleft",
+  "Right": "Moveright",
+  "Exit": "Reload"
+}

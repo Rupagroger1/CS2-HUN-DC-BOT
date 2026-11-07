@@ -36,7 +36,7 @@
   "k4.chat.round_preferences_added": "{silver}Bekapcsolt kör: {lime}{0}{silver}.",
   "k4.chat.round_preferences_removed": "{silver}Kikapcsolt kör: {lime}{0}{silver}.",
   "k4.chat.round_preferences_atleastone": "{lightred}Az összes kört nem kapcsolhatod ki: legalább egynek bekapcsolva kell maradnia.",
-  "k4.chat.arena_roundstart": "{silver}Aréna: {lime}{0}{silver} · ellenfél: {lime}{1}{silver} · kör: {lime}{2}{silver}.",
+  "k4.chat.arena_roundstart": "\u200b\u2060{silver}Aréna: {lime}{0}{silver} · ellenfél: {lime}{1}{silver} · kör: {lime}{2}{silver}.",
   "k4.chat.arena_roundstart_html": "<div class=\"fontSize-l\" style=\"text-align: center; padding: 10px;\"><font color=\"#C0C0C0\">Aréna</font><br><font color=\"#FFA500\" class=\"fontSize-xl\">{0}</font><br><font color=\"#C0C0C0\">Kör</font><br><font color=\"#FFA500\" class=\"fontSize-xl\">{1}</font><br><font color=\"#C0C0C0\" class=\"fontSize-m\">{2}</font></div>",
   "k4.chat.arena_commands": "\u200b\u2060{silver}A fegyvereidet a {lime}!{0}{silver}, a köreidet a {lime}!{1}{silver} paranccsal állíthatod be.",
   "k4.chat.arena_afk": "\u200b\u2060{silver}AFK módba a {lime}!{0}{silver} paranccsal léphetsz.",
@@ -45,11 +45,11 @@
   "k4.chat.afk_enabled": "{silver}AFK módban vagy. Kikapcsolás: {gold}!{0}{silver}.",
   "k4.chat.afk_disabled": "{silver}Már nem vagy AFK.",
 
-  "k4.menu.roundpref.title": "{lightred}Körök kiválasztása",
+  "k4.menu.roundpref.title": "Körök kiválasztása",
   "k4.menu.roundpref.item_enabled": "{0} {lime}Bekapcsolva",
   "k4.menu.roundpref.item_disabled": "{0} {red}Kikapcsolva",
 
-  "k4.menu.weaponpref.title": "{lightred}Fegyverek kiválasztása",
+  "k4.menu.weaponpref.title": "Fegyverek kiválasztása",
   "k4.menu.weaponpref.item_enabled": "{gold}{0} {lime}(Kiválasztva)",
   "k4.menu.weaponpref.item_disabled": "{gold}{0}",
   "k4.chat.weapon_preferences_added": "{silver}Kiválasztott fegyver: {lime}{0}{silver}.",

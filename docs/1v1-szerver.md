@@ -164,13 +164,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
-  - **üdvözlés és hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – magyar szövegek: háromsoros
-    üdvözlés (a szerver neve és a játékos neve; az ELO-toplista és a Discord; a fő parancsok), és 2 percenként egy tipp (Discord: `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`).
-    **Az üdvözlésben ne legyen `{SILVER}` (`{BLUEGREY}`) szín és üres sor**, és legfeljebb 220 bájt legyen (32 karakteres
-    névvel számolva): a plugin az üdvözlésnél előbb a színeket cseréli kódra, és csak utána a sortörést, az ezüst szín
-    kódja (`\x0A`) pedig maga is sortörés. 2026-10-30-án ezért esett szét az első sor („CS2 HUN / | 1v1 ARÉNA / – Szia,
-    Rupa / !”), és az üres sor után a többi nem jelent meg. A telepítő ezt feltöltés előtt ellenőrzi. A hirdetésekben és a
-    többi plugin üzenetében a `{SILVER}` rendben van (ott a sortörést cserélik előbb);
+  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp (Discord:
+    `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`). **Üdvözlés nincs** (`"WelcomeMessage":
+    null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
+    telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
+    sortörés (2026-10-30-án ezért esett szét az első sor);
   - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
     kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
     `game-server/lang/CS2-SimpleAdmin/hu.json`, és a `!adminhelp` magyar súgója: `game-server/configs/admin_help.txt`.
@@ -243,20 +241,24 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       helyett az ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. `ShowCountry: false`-szal kikapcsolható; akkor:
       „Rupa csatlakozott · 868 ELO · 7. hely”. SteamID nincs benne;
       a gyári be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
-    - **Belépéskor legfeljebb két chat-sor** (a tulajdonos kérése, 2026-11-07: „max 2 sor, csak a fontos infók”).
-      1. A belépési üzenet mindenkinek (fent).
-      2. Az üdvözlés a belépőnek, egy sorban (Advertisement): „CS2 HUN · Szia, Rupa! !guns fegyver · !rtv pályaváltás ·
-         !parancsok minden parancs”. A telepítő piros, ha az üdvözlésben sortörés van.
+    - **Belépéskor egyetlen chat-sor** (a tulajdonos kérése, 2026-11-07 este: „Csak egy sor legyen!”): a belépési
+      üzenet mindenkinek (fent). Az Advertisement üdvözlése ki van kapcsolva.
 
-      A K4-Arenas belépéskor még három sort írna ki (várólista, AFK, `!guns`/`!rounds`), és ezt nem lehet kikapcsolni.
+      A K4-Arenas belépéskor még három sort írna ki (várólista, AFK, `!guns`/`!rounds`), és minden kör elején egy
+      „Aréna: 1 · ellenfél: … · kör: …” sort. Ezeket nem lehet kikapcsolni.
       - Ezek a szövegek a magyar nyelvi fájlban (`game-server/lang/K4-Arenas/hu.json`) egy láthatatlan jelölővel
         (`\u200b\u2060`) kezdődnek.
       - A CS2HUN chat-szűrője (`ChatFilter.cs`, a CounterStrikeSharp `HookUserMessage`-ével, a TextMsg üzeneten) a
-        jelölős üzeneteket nem engedi ki.
+        jelölős üzeneteket nem engedi ki. A kör adatai középen ugyanúgy megjelennek.
+      - **A szűrő a pálya betöltésekor kapcsol be**, és ezt a naplóba is beírja („CS2HUN: a chat-szűrő bekapcsolt”; a
+        `console` művelet a CS2HUN sorait külön mutatja). Az első változat (#156) a plugin betöltésekor kapcsolt be, és
+        élesben nem nyelt el semmit: a CounterStrikeSharp szerint az üzenettípus azonosítója akkor még nem kérdezhető le.
       - Ha a szűrő nem indulna el, a sorok ugyanúgy látszanak, mint addig.
       - Az aréna magyar szövegeit az `install-addons` is felteszi, ha az aréna fent van.
-
-      A körönkénti „Aréna: 1 · ellenfél: … · kör: …” sor marad: az nem belépési üzenet, hanem minden kör elején jön.
+    - **Nincs bemelegítés** (a tulajdonos kérése, 2026-11-07): a meccs rögtön indul. A játékmódban `mp_warmuptime 0` és
+      `mp_do_warmup_period 0`, de a K4-Arenas ezt csak a pálya indulása után futtatja, amikor a CS2 a bemelegítést már
+      elkezdte. Ezért a CS2HUN (`Warmup.cs`) a pálya indulása után és minden belépéskor lezárja (`mp_warmup_end`), ha
+      tart; a naplóban: „CS2HUN: a bemelegítés kimarad”. `SkipWarmup: false`-szal kikapcsolható.
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
       (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
       és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
@@ -322,6 +324,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         „▶[ … ]◀”, a lábléc „Mozgás: [W/S] | Kiválasztás: [E] | Kilépés: [R]” (narancs, a gombok sárgák).
       - **Ami nem megy:** a menükezelő (MenuManagerCore 1.4.1, a legfrissebb) a címet változatlanul írja ki, és nem
         rajzol oldalszámlálót („2/21”) vagy „↓” nyilakat. Ezekhez a pluginon kellene változtatni.
+    - **A `!guns` és a `!rounds` menüje ugyanígy működik** (a tulajdonos kérése, 2026-11-07): ezt a K4-Arenas a saját
+      menükönyvtárával (KitsuneMenu, `shared/KitsuneMenu`) rajzolja, gyárilag angolul és más gombokkal („Move: WASD |
+      Select: Jump | Exit: TAB”). A repó két fájlja (`game-server/configs/KitsuneMenu/`) a dll mellé kerül:
+      `menu_config.jsonc` (W/S mozgás, E kiválasztás, R kilépés, a fegyvermenü almenüjéből Shift vissza) és
+      `menu_translations.jsonc` (ugyanaz a magyar lábléc, mint a `!ws` menüé). A K4 menücímeiben nincs chat-színkód (a
+      menü HTML, a címet a KitsuneMenu színezi). Az `install-arena`, a `configure-arena` és az `install-addons` felteszi,
+      és piros, ha egy gomb neve ismeretlen, vagy két funkció ugyanazon a gombon van. A KitsuneMenu csak a szerver
+      indulásakor olvassa be (a futások újraindítanak). A menü kinézete (piros cím, „►” jelölő) a könyvtárban rögzített.
     - A CounterStrikeSharp `core.json`-jában `FollowCS2ServerGuidelines: false` (enélkül a plugin nem adhat skint).
     - A szerveren átírt egyéb beállításai (menütípus, kikapcsolt funkciók) megmaradnak;
   - minden üzenet előtagja `[CS2-HUN]`;

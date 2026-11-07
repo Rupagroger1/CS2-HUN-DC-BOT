@@ -1,10 +1,6 @@
 {
   "PrintToCenterHtml": false,
-  "WelcomeMessage": {
-    "MessageType": 0,
-    "Message": " {LIME}CS2 HUN {GREY}· Szia, {GOLD}{PLAYERNAME}{GREY}! {LIME}!guns {GREY}fegyver · {LIME}!rtv {GREY}pályaváltás · {LIME}!parancsok {GREY}minden parancs",
-    "DisplayDelay": 5
-  },
+  "WelcomeMessage": null,
   "Ads": [
     {
       "Interval": 120,
