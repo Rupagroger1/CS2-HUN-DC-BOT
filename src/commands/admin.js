@@ -371,10 +371,7 @@ const data = new SlashCommandBuilder()
       .setName('event-utolso-hivas')
       .setNameLocalization('hu', 'event-utolsó-hívás')
       .setDescription('Felhívás azoknak, akiknek megvan a pontja, de még nincsenek bent a sorsolásban (képpel).')
-      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (élesben). Alapból csak te látod.'))
-      .addBooleanOption((option) => option
-        .setName('everyone')
-        .setDescription('Az @everyone tényleg pingeljen (mindenki értesítést kap). Csak a csatorna opcióval.'))));
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki (ping nélkül). Alapból csak te látod.'))));
 
 async function execute(interaction) {
   if (!interaction.inGuild() || !interaction.guild) {
