@@ -1,16 +1,15 @@
 // „Utolsó hívás” a Community Event vége előtt (a tulajdonos kérése, 2026-11-07): sokaknak megvan a jelentkezéshez kellő
-// pont, de nem nyomták meg a gombot, ezért nincsenek bent a sorsolásban. A kiírás nekik szól: @everyone, alatta V2-es
-// kártya a képpel (services/eventLastCallCard.js: kik ők, hány pontjuk van), a címmel és hogy hányan vannak, és a
-// nyereményjáték gombjaival (bárki megnyomhatja: aki jogosult, egy kattintással bekerül). A teendő, a sorsolás ideje, a
-// jegyek és a nevek listája a tulajdonos kérésére kimaradt (2026-11-07: felesleges).
+// pont, de nem nyomták meg a gombot, ezért nincsenek bent a sorsolásban. A kiírás nekik szól: V2-es kártya a képpel
+// (services/eventLastCallCard.js: kik ők, hány pontjuk van), a címmel és hogy hányan vannak, és a nyereményjáték
+// gombjaival (bárki megnyomhatja: aki jogosult, egy kattintással bekerül). A teendő, a sorsolás ideje, a jegyek és a
+// névlista a tulajdonos kérésére kimaradt (felesleges), és pinget sem tesz bele: a tulajdonos maga pingel.
 // A nyeremény felajánlói szándékosan nem jelentkeztek, ők nem szerepelnek benne (EXCLUDED_USERNAMES).
 //
-// Kiküldés:
-// - A bot induláskor egyszer, előnézetként a config szobába küldi, ping nélkül (az @everyone ott csak felirat). Hogy
-//   kiment-e, az app_state „event_last_call_preview:<változat>” kulcsa jegyzi meg, így újraindításkor nem megy ki újra.
-//   Ha induláskor nem fut event, azt is feljegyzi, így egy későbbi eventnél sem küldi ki magától.
-// - /admin teszt event-utolsó-hívás [csatorna] [everyone]: előnézet csak a parancs kiadójának, vagy kiküldés a megadott
-//   szobába; az everyone opcióval az @everyone tényleg pingel.
+// Kiküldés (senkit nem pingel):
+// - A bot induláskor egyszer, előnézetként a config szobába küldi. Hogy kiment-e, az app_state
+//   „event_last_call_preview:<változat>” kulcsa jegyzi meg, így újraindításkor nem megy ki újra. Ha induláskor nem fut
+//   event, azt is feljegyzi, így egy későbbi eventnél sem küldi ki magától.
+// - /admin teszt event-utolsó-hívás [csatorna]: előnézet csak a parancs kiadójának, vagy kiküldés a megadott szobába.
 const {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -28,7 +27,8 @@ const { MAX_ROWS, daysUntil, renderEventLastCallCard } = require('./eventLastCal
 const { withTimeout } = require('./asyncUtils');
 
 const CONFIG_CHANNEL_ID = '1112092321673121792';
-// ursus-2: a felajánlók nélkül, @everyone-nal, a teendő, a sorsolás és a névlista nélkül (a tulajdonos kérése, 2026-11-07).
+// ursus-2: a felajánlók nélkül, a teendő, a sorsolás és a névlista nélkül (a tulajdonos kérése, 2026-11-07). Az utána
+// kivett @everyone (2026-11-07) miatt nem kell új előnézet: a tulajdonos a mostanit jóváhagyta.
 const VERSION = 'ursus-2';
 const PREVIEW_STATE_KEY = `event_last_call_preview:${VERSION}`;
 const IMAGE_NAME = 'event-utolso-hivas.png';
@@ -75,9 +75,8 @@ function buildTexts({ giveaway, state, waiting, now = Date.now() }) {
   };
 }
 
-// A kiírás üzenete: legfelül az @everyone, alatta a kártya. image: a kártya képe (Buffer) vagy null (ha nem készült el,
-// kép nélkül megy ki). everyone: az @everyone tényleg pingel (a config szobás előnézetnél soha).
-function buildPayload({ giveaway, state, waiting, image = null, everyone = false, now = Date.now() }) {
+// A kiírás üzenete (senkit nem pingel). image: a kártya képe (Buffer) vagy null (ha nem készült el, kép nélkül megy ki).
+function buildPayload({ giveaway, state, waiting, image = null, now = Date.now() }) {
   const texts = buildTexts({ giveaway, state, waiting, now });
   const prize = String(giveaway.prize ?? '').replace(/^★\s*/, '');
   const description = `Megvan a pontja, de még nincs bent a sorsolásban: ${waiting} tag – ★ ${prize}`;
@@ -101,10 +100,10 @@ function buildPayload({ giveaway, state, waiting, image = null, everyone = false
   }
   container.addActionRowComponents(buttons);
   return {
-    components: [text('@everyone'), container],
+    components: [container],
     files: image ? [new AttachmentBuilder(image, { name: IMAGE_NAME, description })] : [],
     flags: MessageFlags.IsComponentsV2,
-    allowedMentions: { parse: everyone ? ['everyone'] : [] },
+    allowedMentions: { parse: [] },
   };
 }
 
@@ -119,7 +118,7 @@ async function usernameOf(guild, userId) {
 
 // A futó event friss állásából a kiírás: { payload, giveaway, state, waiting, image }, vagy null, ha most nem fut
 // (nyitott) aktivitási event.
-async function buildLastCall(manager, guild, { everyone = false, now = Date.now() } = {}) {
+async function buildLastCall(manager, guild, { now = Date.now() } = {}) {
   if (!manager?.activity || !guild) return null;
   const current = await manager.findActiveActivityGiveaway(guild.id);
   if (!current || !manager.activity.isOpen(current.activity, now)) return null;
@@ -148,7 +147,7 @@ async function buildLastCall(manager, guild, { everyone = false, now = Date.now(
     console.error(`Event utolsó hívás: a kép nem készült el, kép nélkül megy ki: ${error.message}`);
   }
   return {
-    payload: buildPayload({ giveaway, state, waiting: waitingRows.length, image, everyone, now }),
+    payload: buildPayload({ giveaway, state, waiting: waitingRows.length, image, now }),
     giveaway,
     state,
     waiting: waitingRows.length,
@@ -156,9 +155,8 @@ async function buildLastCall(manager, guild, { everyone = false, now = Date.now(
   };
 }
 
-// Egyszeri előnézet a config szobába, ping nélkül (az @everyone ott csak felirat). Ha a szoba nem érhető el, vagy az
-// állapot nem olvasható, nem küld (és nem jegyez fel semmit), a következő indításkor újra próbálja. Ha nem fut event,
-// feljegyzi, és többé nem próbálja.
+// Egyszeri előnézet a config szobába. Ha a szoba nem érhető el, vagy az állapot nem olvasható, nem küld (és nem jegyez
+// fel semmit), a következő indításkor újra próbálja. Ha nem fut event, feljegyzi, és többé nem próbálja.
 async function postPreviewOnce(client, guildId) {
   const already = await database.getJsonState(PREVIEW_STATE_KEY);
   if (already?.messageId || already?.skipped) return { status: 'already', messageId: already.messageId ?? null };
