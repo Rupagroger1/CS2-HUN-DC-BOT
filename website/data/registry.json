@@ -991,14 +991,7 @@
                   "name": "csatorna",
                   "hu": "csatorna",
                   "type": "channel",
-                  "description": "Ha megadod, ide küldi ki (élesben). Alapból csak te látod.",
-                  "required": false
-                },
-                {
-                  "name": "everyone",
-                  "hu": "everyone",
-                  "type": "boolean",
-                  "description": "Az @everyone tényleg pingeljen (mindenki értesítést kap). Csak a csatorna opcióval.",
+                  "description": "Ha megadod, ide küldi ki (ping nélkül). Alapból csak te látod.",
                   "required": false
                 }
               ]

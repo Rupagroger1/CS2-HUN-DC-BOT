@@ -7,11 +7,11 @@
 // súlyozott (200 pont = 2 jegy, 300 = 3, több nem; minden aktív, új meghívott +1 jegy, legfeljebb +2), a kilépett tag
 // kimarad. Közben a /event (saját állás), a /event-toplista (a pontgyűjtők rangsora), az event felhívása (config szoba,
 // /admin teszt event-felhívás) és az utolsó hívás (megvan a pontja, de még nincs bent; config szoba, /admin teszt
-// event-utolsó-hívás, a nyeremény felajánlói nélkül) is.
+// event-utolsó-hívás, a nyeremény felajánlói nélkül, ping nélkül) is.
 const path = require('path');
 const { Collection, MessageFlags, SnowflakeUtil } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
-const { FakeInteraction, FakeMessage, nextId } = require('../economy-test/fakes.js');
+const { DiscordLikeError, FakeInteraction, FakeMessage, nextId } = require('../economy-test/fakes.js');
 const { toJson, validatePayload } = require('../lfg-test/validate.js');
 
 // A gazdasági próbák kamu üzenete szerkesztéskor elfelejti a Components V2 jelzőt; a Discord megtartja (az admin kártyák
@@ -665,6 +665,15 @@ function cardText(message) {
     const shy = await member('ZartDM');
     await addVoice(shy, 7 * 3600); // 140 pont
     shy.dmClosed = true;
+    // A legtöbb ponttal, de a Discord szerint nincs közös szerverük a bottal (élesben 2026-11-07-én: korábban ez minden
+    // kört megállított, így a sorban utána következők nem kapták meg az emlékeztetőt).
+    const ghost = await member('NincsKozos');
+    await addVoice(ghost, 9 * 3600); // 180 pont
+    let ghostSends = 0;
+    ghost.send = async () => {
+      ghostSends += 1;
+      throw new DiscordLikeError('Cannot send messages to this user due to having no mutual guilds', 50278, 403);
+    };
     const newbie = await member('Ujfiok', { ageDays: 5 });
     await addVoice(newbie, 7 * 3600);
     const away = await member('Kilepett');
@@ -698,6 +707,8 @@ function cardText(message) {
     check('a gomb a nyereményjáték posztjára visz (link, nem jelentkezés-gomb)', dm?.buttons().length === 1 && dm.buttons()[0].url?.endsWith(`/${post.channelId}/${post.id}`)
       && !dm.buttons()[0].customId, JSON.stringify(dm?.buttons()));
     check('zárt privát üzenetnél nem ment ki, de megjegyezte (nem próbálja újra)', dmsTo(shy).length === 0 && manager.activity.wasReminded(manager.activity.peek(giveaway.id), shy.id));
+    check('nincs közös szerver: nem állítja meg a kört, megjegyzi (nem próbálja újra)', ghostSends === 1 && firstClosed[0] === ghost.id
+      && firstSent.length === 3 && manager.activity.wasReminded(manager.activity.peek(giveaway.id), ghost.id), JSON.stringify(first));
     check('aki már bent van, nem kap emlékeztetőt', !firstSent.some((id) => entrantsBefore.includes(id)), JSON.stringify(firstSent));
 
     const second = await remindRun();
@@ -705,11 +716,12 @@ function cardText(message) {
     const everyone = [...first, ...second, ...third].flatMap((result) => result.sent);
     check('a második kör a maradékot küldi, a harmadik már senkit', batch.every((user) => dmsTo(user).length === 1) && third.length === 0,
       JSON.stringify({ second, third }));
-    check('mindenki csak egyszer kapta meg', dmsTo(forgot).length === 1 && new Set(everyone).size === everyone.length, JSON.stringify(everyone));
+    check('mindenki csak egyszer kapta meg', dmsTo(forgot).length === 1 && new Set(everyone).size === everyone.length && ghostSends === 1, JSON.stringify(everyone));
     check('a túl friss fiók és a kilépett tag nem kap', dmsTo(newbie).length === 0 && dmsTo(away).length === 0 && !everyone.includes(newbie.id) && !everyone.includes(away.id));
     const logs = [...logChannel.messages.cache.values()].filter((message) => message.title() === 'Event-emlékeztető kiküldve');
     check('#log: körönként egy sor, kik kapták meg és kinek zárt a privát üzenete', logs.length >= 2
-      && logs.some((message) => (message.field('Megkapta') ?? '').includes(`<@${forgot.id}>`) && (message.field('Zárt') ?? '').includes(`<@${shy.id}>`)),
+      && logs.some((message) => (message.field('Megkapta') ?? '').includes(`<@${forgot.id}>`) && (message.field('Zárt') ?? '').includes(`<@${shy.id}>`)
+        && (message.field('Zárt') ?? '').includes(`<@${ghost.id}>`)),
       logs.map((message) => message.text()).join(' || '));
     const stored = await env.database.getJsonState(`giveaway_activity:${giveaway.id}`);
     check('a nyilvántartás elmentve', stored?.joinReminders?.[forgot.id] > 0 && stored?.joinReminders?.[shy.id] > 0, JSON.stringify(stored?.joinReminders));
@@ -812,8 +824,8 @@ function cardText(message) {
       && card.data.endTime === Number(giveaway.end_time), JSON.stringify(card?.data.rows.map((row) => [row.rank, row.points, row.name])));
     check('a felajánlók, a bent lévők és a friss fiókúak nincsenek a képen', !shownIds.some((id) => sponsors.includes(id))
       && !shownIds.some((id) => entrants.includes(id)) && !shownIds.includes(young.id), JSON.stringify(shownIds));
-    check('legfelül az @everyone, alatta a kártya', message?.components?.[0]?.type === 10 && message.components[0].content === '@everyone'
-      && message.components[1]?.type === 17, JSON.stringify(message?.components?.map((component) => component.type)));
+    check('csak a kártya, @everyone nélkül (a tulajdonos maga pingel)', message?.components?.length === 1 && message.components[0]?.type === 17
+      && !/@everyone/.test(text), JSON.stringify(message?.components?.map((component) => component.type)));
     check('a szöveg: cím, és hány tagnak van meg a pontja (a felajánlók nélkül)',
       /^## ⏰ (Ma|Holnap|Közeleg a) sorsolás! Megvan a pontod, de még nem vagy bent\?$/m.test(text)
       && new RegExp(`\\*\\*${expected.length} tagnak\\*\\* már megvan a jelentkezéshez kellő \\*\\*100 pont\\*\\*`).test(text)
@@ -821,7 +833,7 @@ function cardText(message) {
     check('kimaradt: a teendő, a sorsolás ideje, a jegyek, a névlista és az alsó sor', !/Így kerülsz be/.test(text) && !/Sorsolás:/.test(text)
       && !/= 1 jegy/.test(text) && !/Még nem jelentkeztek/.test(text) && !/<@\d+>/.test(text) && !/Ha már jelentkeztél/.test(text), text);
     const sentPayload = configPayloads[configPayloads.length - 1];
-    check('a config szobában senki nem kap értesítést (az @everyone csak felirat)', JSON.stringify(sentPayload?.allowedMentions) === '{"parse":[]}',
+    check('a config szobában senki nem kap értesítést', JSON.stringify(sentPayload?.allowedMentions) === '{"parse":[]}',
       JSON.stringify(sentPayload?.allowedMentions));
     const buttons = message?.buttons() ?? [];
     check('gombok: Jelentkezés / állásom és a nyereményjáték posztja', buttons.some((button) => button.customId === `giveaway:join:${giveaway.id}`
@@ -849,23 +861,12 @@ function cardText(message) {
     const preview = await adminCall('teszt event-utolso-hivas', host, {}, previewTools.handlers);
     check('/admin teszt event-utolsó-hívás: előnézet csak a kiadónak, képpel', preview.followUps[0]?.ephemeral === true && preview.followUps[0]?.attachments?.size === 1
       && /Megvan a pontod, de még nem vagy bent/.test(cardText(preview.followUps[0])), cardText(preview.followUps[0]));
-    const everyoneAlone = await adminCall('teszt event-utolso-hivas', host, { everyone: true }, previewTools.handlers).then(() => null, (error) => error);
-    check('@everyone csatorna nélkül: hibát jelez', /csak a csatorna opcióval/.test(everyoneAlone?.message ?? ''), String(everyoneAlone?.message));
-    await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel }, previewTools.handlers);
+    const sent = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel }, previewTools.handlers);
     const quiet = roomPayloads[roomPayloads.length - 1];
-    check('kiküldés a megadott szobába, alapból ping nélkül', roomPayloads.length === 1 && JSON.stringify(quiet?.allowedMentions) === '{"parse":[]}'
+    check('kiküldés a megadott szobába, ping nélkül', roomPayloads.length === 1 && JSON.stringify(quiet?.allowedMentions) === '{"parse":[]}'
       && quiet.files?.length === 1, JSON.stringify(quiet?.allowedMentions));
-    const grant = world.channel.permissionsFor;
-    world.channel.permissionsFor = () => ({ has: () => false });
-    const denied = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel, everyone: true }, previewTools.handlers).then(() => null, (error) => error);
-    world.channel.permissionsFor = grant;
-    check('@everyone csak az pingeltethet, aki maga is pingelhetne', /nincs jogod @everyone-t pingelni/.test(denied?.message ?? '') && roomPayloads.length === 1,
-      String(denied?.message));
-    const pinged = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel, everyone: true }, previewTools.handlers);
-    const loud = roomPayloads[roomPayloads.length - 1];
-    check('az everyone opcióval az @everyone tényleg pingel, más senkit nem jelöl meg', JSON.stringify(loud?.allowedMentions) === '{"parse":["everyone"]}',
-      JSON.stringify(loud?.allowedMentions));
-    check('a válaszkártya: hova ment, @everyone pinggel', /@everyone pinggel/.test(cardText(pinged.replyMessage ?? pinged.followUps[0])), cardText(pinged.replyMessage));
+    check('a válaszkártya: hova ment, ping nélkül', /kiküldve ide: <#\d+> \(ping nélkül\)/.test(cardText(sent.replyMessage ?? sent.followUps[0])),
+      cardText(sent.replyMessage));
   });
 
   await section('AG10 lezárás: a vége után az üzenet nem számít, a kilépett kimarad, a nyertes kihirdetve', async () => {
