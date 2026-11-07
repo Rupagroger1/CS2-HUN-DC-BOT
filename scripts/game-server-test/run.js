@@ -786,8 +786,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('aréna: az előtag minden nyelven [CS2-HUN]', ['en', 'pl'].every((lang) => JSON.parse(panel.files.get(`${K4_LANG}/${lang}.json`).content)['k4.general.prefix'] === CS2HUN_PREFIX)
       && JSON.parse(panel.files.get(`${K4_LANG}/en.json`).content)['k4.rounds.rifle'] === 'Rifle-en' && JSON.parse(HU_JSON)['k4.general.prefix'] === CS2HUN_PREFIX);
     const gameconfig = panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content;
-    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás, nincs bemelegítés)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
+    check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás, nincs bemelegítés, 60 mp-es párbaj)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
       && /^mp_warmuptime 0$/m.test(gameconfig) && /^mp_do_warmup_period 0$/m.test(gameconfig)
+      && ['mp_roundtime', 'mp_roundtime_defuse', 'mp_roundtime_hostage'].every((name) => new RegExp(`^${name} 1$`, 'm').test(gameconfig))
       && /^mp_teamname_1 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamname_2 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamflag_1 "HU"$/m.test(gameconfig) && /^mp_freezetime 2$/m.test(gameconfig)
       && /csapatnevek: CS2HUN\.HU\/CS2HUN\.HU/.test(out), out.slice(-1500));
     check('aréna: a !guns/!rounds menü (KitsuneMenu) gombjai és magyar lábléce a repóból, mint a !ws menüé (W/S, E, R)',
@@ -1176,6 +1177,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('watch: a játékos IP-címe és a GSLT nem látszik (a konzolban és a napló végén sem)', !out.includes('82.79.161.53') && /connected \(•\.•\.•\.•:27005\)/.test(tail)
       && /\[BAN CHECK\] Player Rupa \(76561198272568412\) IP: •\.•\.•\.• - BanType/.test(tail)
       && !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT), tail.slice(0, 1500));
+    // A status (és a telepítések) is a napló végét írja ki: ott sem látszhat a játékos IP-címe (2026-11-07-ig látszott).
+    const statusTail = await runScript(panel, { action: 'status' });
+    check('status: a napló végén a játékos IP-címe nem látszik', statusTail.code === 0 && !statusTail.out.includes('82.79.161.53')
+      && /\[BAN CHECK\] Player Rupa \(76561198272568412\) IP: •\.•\.•\.• - BanType/.test(statusTail.out), statusTail.out.slice(-1500));
     check('watch: a hibasorok a panel szabályával („TERRORIST” is)', /=== A figyelt konzol: a panel „Error” fülére került sorok ===\nA panel „Error” fülére került sorok: 1 \(1 féle\)/.test(out), out.slice(-1500));
     check('watch: futó szervert nem indít újra, nem ír', panel.power.length === 0 && !panel.calls.some((c) => c.startsWith('POST') || c.startsWith('PUT')), JSON.stringify(panel.calls));
     panel.server.close();
