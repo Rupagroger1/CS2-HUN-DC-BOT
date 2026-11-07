@@ -1,5 +1,5 @@
 {
-	"menumanager.footer": "W – fel · S – le · E – kiválaszt · R – kilépés",
+	"menumanager.footer": "<font color='#FF8C00'>Mozgás: </font><font color='#FFD700'>[W/S]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Kiválasztás: </font><font color='#FFD700'>[E]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Kilépés: </font><font color='#FFD700'>[R]</font>",
 	"menumanager.select_type": "Menü típusa",
 	"menumanager.console": "Konzol",
 	"menumanager.chat": "Chat-menü",
@@ -9,6 +9,6 @@
 	"menumanager.selected_type": "Kiválasztott menütípus:",
 	"menumanager.back": "Vissza",
 	"menumanager.empty": "Nincs mit mutatni",
-	"menumanager.selected_item": "► [MENUITEM] ◄",
+	"menumanager.selected_item": "<font color='#FFD700'>▶[ [MENUITEM] ]◀</font>",
 	"menumanager.disabled_item": "<font color='#aaaaaa'>[MENUITEM]</font>"
 }

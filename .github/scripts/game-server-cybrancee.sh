@@ -675,6 +675,8 @@ check_repo_files() {
     jq empty "$file" || { echo "::error::Nem érvényes JSON: ${file}"; exit 1; }
   done
   [[ -s "${GAME_FILES_DIR}/configs/admin_help.txt" ]] || { echo "::error::Hiányzik a repóból: ${GAME_FILES_DIR}/configs/admin_help.txt"; exit 1; }
+  grep -qE '^https://[^[:space:]]+$' <(head -n 1 "${GAME_FILES_DIR}/configs/motd.txt" 2>/dev/null) \
+    || { echo "::error::${GAME_FILES_DIR}/configs/motd.txt: az első sor egy https:// cím legyen (a tábla SZERVERHONLAP gombja)."; exit 1; }
   check_welcome_message "${GAME_FILES_DIR}/configs/Advertisement.json"
   for file in K4-Arenas CS2-SimpleAdmin RockTheVote WeaponPaints MenuManagerCore; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
@@ -1038,6 +1040,14 @@ write_weaponpaints_config() {
   fi
 }
 
+# A tábla (TAB) SZERVERHONLAP gombja: a CS2 a motd.txt-ben (motdfile, alapból motd.txt) lévő címre visz
+# (a tulajdonos kérése, 2026-11-07: a cs2hun.hu-ra).
+write_motd() {
+  echo "Szerverhonlap (a tábla gombja): $(head -n 1 "${GAME_FILES_DIR}/configs/motd.txt")"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "${CSGO_DIR}/motd.txt" "${GAME_FILES_DIR}/configs/motd.txt"
+}
+
 # A menük (a skinek !ws, !knife, !gloves menüje: MenuManagerCore) magyar szövegei. A csomagban nincs magyar nyelvi fájl,
 # és a szerver nyelve magyar: 2026-11-07-ig a menüben a nyers kulcsok látszottak („menumanager.selected_item”,
 # „menumanager.footer”), a kiválasztott elem helyén is.
@@ -1107,8 +1117,13 @@ install_addons() {
   install_archive "$zip"
   write_addon_configs
   set_cfg_no_log_echo
-  # Az aréna magyar szövegei is (a belépéskor kiírt sorok jelölése a CS2HUN chat-szűrőjének; 2026-11-07).
-  if k4_config_exists; then apply_arena_language; fi
+  write_motd
+  # Az aréna magyar szövegei (a belépéskor kiírt sorok jelölése a CS2HUN chat-szűrőjének) és játékmódja (a tábla
+  # csapatnevei) is, ha az aréna fent van (2026-11-07).
+  if k4_config_exists; then
+    apply_arena_language
+    apply_arena_gameconfig
+  fi
   if cs2hun_built; then write_cs2hun_config; fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: újraindítás és ellenőrzés kimarad."
