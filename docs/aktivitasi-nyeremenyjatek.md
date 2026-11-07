@@ -78,11 +78,13 @@ linkgomb a nyereményjáték posztjára, ahol a „Jelentkezés / állásom” g
 - Csak a szerveren lévő, nem bot, elég régi fiókú tag kap, aki még nincs bent; közvetlenül küldés előtt újra ellenőrzi a
   pontot és a jelentkezést.
 - Eventenként egyszer: a nyilvántartás az event állapotában van (`joinReminders` a `giveaway_activity:<id>` kulcsban),
-  így újraindítás után sem megy ki újra. Zárt privát üzenetnél is megjegyzi (nem próbálja újra); hálózati hibánál a
+  így újraindítás után sem megy ki újra. Zárt privát üzenetnél, és ha a Discord szerint nincs közös szerverük (pl. a tag
+  közben kilépett), is megjegyzi: nem próbálja újra, és a sorban utána következőket sem tartja fel. Hálózati hibánál a
   következő kör újrapróbálja.
 - Az üzenetben nincs jelentkezés gomb, csak link a posztra: a bot csak a saját szerveréről fogad gombnyomást
   (`RESTRICT_GUILD_ID`), a privát üzenetben nyomott gombot elutasítaná.
-- Körönként egy sor a #log-ba: „Event-emlékeztető kiküldve” (kik kapták meg, kinek zárt a privát üzenete).
+- Körönként egy sor a #log-ba: „Event-emlékeztető kiküldve” (kik kapták meg, kinek zárt vagy nem elérhető a privát
+  üzenete).
 
 ## Utolsó hívás (megvan a pontja, de még nincs bent)
 
@@ -164,8 +166,8 @@ helyezés, a kilépett pontgyűjtő kimarad, állapotok és jegyek, a „még ni
 egyező helyezés, lapozás, más nem lapozhat, Az én helyem, a toplista gombjával jelentkezés, embed-tartalék, túl nagy
 oldalszám, a lapozó lejárta, nincs event; `CARD_PREVIEW_DIR=<mappa>` a kártyák képét is kimenti), a jelentkezési
 emlékeztető (éjszakai csend, az üzenet szövege és linkgombja, körönként legfeljebb 5, a legtöbb ponttal kezdve, zárt
-privát üzenet, a bent lévő, a friss fiókú és a kilépett tag nem kap, mindenki csak egyszer, #log, mentés, újraindítás
-után sem újra, az időzítő), a felhívás (egyszer a config szobába, képpel,
+privát üzenet, nincs közös szerver (nem állítja meg a kört), a bent lévő, a friss fiókú és a kilépett tag nem kap,
+mindenki csak egyszer, #log, mentés, újraindítás után sem újra, az időzítő), a felhívás (egyszer a config szobába, képpel,
 event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése. Az utolsó
 hívás: egyszer a config szobába, ping nélkül, képpel (a még nem jelentkezettek a legtöbb ponttal kezdve, a toplista
 helyezésével; a felajánlók, a bent lévők és a friss fiókúak nincsenek rajta), a rövid szöveg (a teendő, a sorsolás, a

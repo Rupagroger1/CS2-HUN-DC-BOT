@@ -11,7 +11,7 @@
 const path = require('path');
 const { Collection, MessageFlags, SnowflakeUtil } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
-const { FakeInteraction, FakeMessage, nextId } = require('../economy-test/fakes.js');
+const { DiscordLikeError, FakeInteraction, FakeMessage, nextId } = require('../economy-test/fakes.js');
 const { toJson, validatePayload } = require('../lfg-test/validate.js');
 
 // A gazdasági próbák kamu üzenete szerkesztéskor elfelejti a Components V2 jelzőt; a Discord megtartja (az admin kártyák
@@ -665,6 +665,15 @@ function cardText(message) {
     const shy = await member('ZartDM');
     await addVoice(shy, 7 * 3600); // 140 pont
     shy.dmClosed = true;
+    // A legtöbb ponttal, de a Discord szerint nincs közös szerverük a bottal (élesben 2026-11-07-én: korábban ez minden
+    // kört megállított, így a sorban utána következők nem kapták meg az emlékeztetőt).
+    const ghost = await member('NincsKozos');
+    await addVoice(ghost, 9 * 3600); // 180 pont
+    let ghostSends = 0;
+    ghost.send = async () => {
+      ghostSends += 1;
+      throw new DiscordLikeError('Cannot send messages to this user due to having no mutual guilds', 50278, 403);
+    };
     const newbie = await member('Ujfiok', { ageDays: 5 });
     await addVoice(newbie, 7 * 3600);
     const away = await member('Kilepett');
@@ -698,6 +707,8 @@ function cardText(message) {
     check('a gomb a nyereményjáték posztjára visz (link, nem jelentkezés-gomb)', dm?.buttons().length === 1 && dm.buttons()[0].url?.endsWith(`/${post.channelId}/${post.id}`)
       && !dm.buttons()[0].customId, JSON.stringify(dm?.buttons()));
     check('zárt privát üzenetnél nem ment ki, de megjegyezte (nem próbálja újra)', dmsTo(shy).length === 0 && manager.activity.wasReminded(manager.activity.peek(giveaway.id), shy.id));
+    check('nincs közös szerver: nem állítja meg a kört, megjegyzi (nem próbálja újra)', ghostSends === 1 && firstClosed[0] === ghost.id
+      && firstSent.length === 3 && manager.activity.wasReminded(manager.activity.peek(giveaway.id), ghost.id), JSON.stringify(first));
     check('aki már bent van, nem kap emlékeztetőt', !firstSent.some((id) => entrantsBefore.includes(id)), JSON.stringify(firstSent));
 
     const second = await remindRun();
@@ -705,11 +716,12 @@ function cardText(message) {
     const everyone = [...first, ...second, ...third].flatMap((result) => result.sent);
     check('a második kör a maradékot küldi, a harmadik már senkit', batch.every((user) => dmsTo(user).length === 1) && third.length === 0,
       JSON.stringify({ second, third }));
-    check('mindenki csak egyszer kapta meg', dmsTo(forgot).length === 1 && new Set(everyone).size === everyone.length, JSON.stringify(everyone));
+    check('mindenki csak egyszer kapta meg', dmsTo(forgot).length === 1 && new Set(everyone).size === everyone.length && ghostSends === 1, JSON.stringify(everyone));
     check('a túl friss fiók és a kilépett tag nem kap', dmsTo(newbie).length === 0 && dmsTo(away).length === 0 && !everyone.includes(newbie.id) && !everyone.includes(away.id));
     const logs = [...logChannel.messages.cache.values()].filter((message) => message.title() === 'Event-emlékeztető kiküldve');
     check('#log: körönként egy sor, kik kapták meg és kinek zárt a privát üzenete', logs.length >= 2
-      && logs.some((message) => (message.field('Megkapta') ?? '').includes(`<@${forgot.id}>`) && (message.field('Zárt') ?? '').includes(`<@${shy.id}>`)),
+      && logs.some((message) => (message.field('Megkapta') ?? '').includes(`<@${forgot.id}>`) && (message.field('Zárt') ?? '').includes(`<@${shy.id}>`)
+        && (message.field('Zárt') ?? '').includes(`<@${ghost.id}>`)),
       logs.map((message) => message.text()).join(' || '));
     const stored = await env.database.getJsonState(`giveaway_activity:${giveaway.id}`);
     check('a nyilvántartás elmentve', stored?.joinReminders?.[forgot.id] > 0 && stored?.joinReminders?.[shy.id] > 0, JSON.stringify(stored?.joinReminders));

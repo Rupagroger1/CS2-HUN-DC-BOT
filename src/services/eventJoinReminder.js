@@ -7,7 +7,9 @@
 //   nem küld, a reggeli kör pótolja.
 // - Csak a szerveren lévő, nem bot, elég régi fiókú (a feltétel szerinti) tag kap, aki még nincs bent. Mindenki eventenként
 //   egyszer: a nyilvántartás az event állapotában van (joinReminders), így újraindítás után sem megy ki újra. Ha a tag
-//   privát üzenetei zárva vannak, azt is megjegyzi (nem próbálja újra); hálózati hibánál a következő kör újrapróbálja.
+//   privát üzenetei zárva vannak, vagy a Discord szerint nincs közös szerverük a bottal (pl. közben kilépett), azt is
+//   megjegyzi (nem próbálja újra, és a sorban utána következőket sem tartja fel); hálózati hibánál a következő kör
+//   újrapróbálja.
 // - Az üzenetben nincs jelentkezés gomb: a bot csak a saját szerveréről fogad gombnyomást (RESTRICT_GUILD_ID), ezért egy
 //   linkgomb visz a nyereményjáték posztjára, ott egy kattintás a jelentkezés.
 // - Egy körről egy sor kerül a #log-ba (kik kapták meg).
@@ -22,7 +24,10 @@ const DEFAULT_GAP_MS = 2000;
 const MEMBER_FETCH_LIMIT = 10;
 const QUIET_FROM_HOUR = 0;
 const QUIET_TO_HOUR = 8;
-const DM_CLOSED_CODE = 50007;
+// Ezekkel a hibákkal a tagnak most sem és később sem lehet privát üzenetet küldeni: megjegyezzük, és megyünk tovább.
+// 50007: zárt privát üzenetek; 50278: nincs közös szerver (2026-11-07: ez korábban átmeneti hibának számított, ezért
+// minden kör ennél a tagnál megállt, és a sorban utána következők nem kapták meg az emlékeztetőt).
+const UNREACHABLE_CODES = new Set([50007, 50278]);
 
 const BUDAPEST_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', hour: 'numeric', hourCycle: 'h23' });
 
@@ -171,7 +176,7 @@ class EventJoinReminder {
         await member.user.send(buildReminder({ activity, state, giveaway, standing, guildName: guild.name }));
         sent.push(candidate.userId);
       } catch (error) {
-        if (Number(error?.code) === DM_CLOSED_CODE) {
+        if (UNREACHABLE_CODES.has(Number(error?.code))) {
           closed.push(candidate.userId);
         } else {
           // Átmeneti hiba: most abbahagyjuk, a következő kör újrapróbálja (az eddigieket elmentjük).
@@ -194,7 +199,7 @@ class EventJoinReminder {
       fields: [
         { name: 'Megkapta', value: sent.length ? sent.map((id) => `<@${id}>`).join(', ').slice(0, 1024) : '-', inline: false },
         closed.length
-          ? { name: 'Zárt privát üzenetek (nem ment ki)', value: closed.map((id) => `<@${id}>`).join(', ').slice(0, 1024), inline: false }
+          ? { name: 'Zárt vagy nem elérhető privát üzenet (nem ment ki)', value: closed.map((id) => `<@${id}>`).join(', ').slice(0, 1024), inline: false }
           : null,
         { name: 'Nyeremény', value: String(giveaway.prize ?? '-').slice(0, 1024), inline: false },
       ].filter(Boolean),
