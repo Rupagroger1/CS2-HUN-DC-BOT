@@ -11,3 +11,7 @@ npm-debug.log*
 .claude/settings.local.json
 
 __pycache__/
+
+# A C#-pluginok fordításának köztes és kimeneti mappái (a munkafolyamat fordít, a repóba nem kellenek)
+bin/
+obj/

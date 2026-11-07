@@ -59,6 +59,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
         700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500,
     };
     [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
+
+    // Nincs bemelegítés: a pálya indulásakor és belépéskor lezárja, ha a CS2 mégis elkezdte (Warmup.cs).
+    [JsonPropertyName("SkipWarmup")] public bool SkipWarmup { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
 
     // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
@@ -182,6 +185,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadDamageReport();
         LoadRankReveal();
         LoadChatFilter();
+        LoadWarmupSkip();
     }
 
     public override void Unload(bool hotReload)

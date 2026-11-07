@@ -553,6 +553,7 @@ install_arena() {
   # A csomag felülírja a nyelvi fájlokat: a magyar szövegek és az előtag minden telepítés után újra.
   apply_arena_language
   apply_arena_gameconfig
+  write_kitsune_menu
   remove_cfg_bot_quota
   set_cfg_no_hibernate
   set_cfg_no_log_echo
@@ -638,33 +639,16 @@ check_cfg_file() {
   fi
 }
 
-# Az Advertisement üdvözlése (WelcomeMessage) – a plugin itt előbb a színeket cseréli kódra, és csak utána a sortörést
-# (\n) a CS2 sortörésére. A {SILVER}/{BLUEGREY} szín kódja (\x0A) maga is sortörés, ezért az üdvözlésben szétvágja a
-# sort (2026-10-30: „CS2 HUN / | 1v1 ARÉNA / – Szia, Rupa / !”). Egy üres (csak szóközből álló) sor után a játék a
-# többit nem írta ki, és a hosszú üzenetet levághatja: legfeljebb 220 bájt (32 karakteres névvel számolva). A hirdetésekben
-# és a többi plugin üzenetében a {SILVER} rendben van (ott a sortörést cserélik előbb).
-WELCOME_MAX_BYTES=220
+# Belépéskor egyetlen chat-sor (a tulajdonos kérése, 2026-11-07 este: „Csak egy sor legyen!”): a CS2HUN belépési üzenete
+# („Rupa csatlakozott · Magyarország · 868 ELO · 11. hely”). Az Advertisement üdvözlése (WelcomeMessage) ezért ki van
+# kapcsolva (null); ha valaki visszatenné, a telepítés még a feltöltés előtt piros. (A K4-Arenas saját belépési sorait a
+# CS2HUN chat-szűrője nyeli el, lásd game-server/plugin/CS2HUN/ChatFilter.cs.)
 check_welcome_message() {
-  local file="$1" bytes
-  jq -e '(.WelcomeMessage.Message // "") | test("\\{(SILVER|BLUEGREY)\\}"; "i") | not' "$file" > /dev/null || {
-    echo "::error::${file}: az üdvözlésben (WelcomeMessage) ne legyen {SILVER} vagy {BLUEGREY} szín – a CS2-ben ez sortörés, szétvágja a sort. Használd a {GREY}-t."
+  local file="$1"
+  jq -e '.WelcomeMessage == null' "$file" > /dev/null || {
+    echo "::error::${file}: az üdvözlés (WelcomeMessage) legyen kikapcsolva (null) – belépéskor csak egy sor jelenhet meg, a belépési üzenet."
     exit 1
   }
-  jq -e '[(.WelcomeMessage.Message // "") | split("\n")[] | gsub("\\{[A-Za-z]+\\}"; "") | test("^\\s*$")] | any | not' "$file" > /dev/null || {
-    echo "::error::${file}: az üdvözlésben ne legyen üres sor – utána a játék a többi sort nem írja ki."
-    exit 1
-  }
-  # Belépéskor legfeljebb két chat-sor (a tulajdonos kérése, 2026-11-07): az üdvözlés egyetlen sor.
-  jq -e '(.WelcomeMessage.Message // "") | contains("\n") | not' "$file" > /dev/null || {
-    echo "::error::${file}: az üdvözlés egy sor legyen (belépéskor legfeljebb két sor: a belépési üzenet és az üdvözlés)."
-    exit 1
-  }
-  bytes="$(jq -r '(.WelcomeMessage.Message // "") | gsub("\\{PLAYERNAME\\}"; "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")
-    | gsub("\\{[A-Za-z]+\\}"; "x") | gsub("\n"; "\u2029") | utf8bytelength' "$file")"
-  if (( bytes > WELCOME_MAX_BYTES )); then
-    echo "::error::${file}: az üdvözlés túl hosszú (${bytes} bájt, legfeljebb ${WELCOME_MAX_BYTES}) – a játék levághatja a végét."
-    exit 1
-  fi
 }
 
 # A repó saját fájljai (nyelvi fájlok, admin- és hirdetéslista, játékmód): a hiba még a feltöltés előtt derüljön ki.
@@ -687,6 +671,7 @@ check_repo_files() {
     || { echo "::error::${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json: hiányzik egy menü-szöveg (menumanager.*)."; exit 1; }
   grep -q '\[MENUITEM\]' <(jq -r '.["menumanager.selected_item"]' "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json") \
     || { echo "::error::${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json: a menumanager.selected_item-ből hiányzik a [MENUITEM]."; exit 1; }
+  check_kitsune_menu
   for file in "${GAME_FILES_DIR}"/plugin/CS2HUN/lang/*.json; do
     check_lang_file "$file"
   done
@@ -776,6 +761,7 @@ configure_arena() {
   ensure_database
   apply_arena_language
   apply_arena_gameconfig
+  write_kitsune_menu
   remove_cfg_bot_quota
   set_cfg_no_hibernate
   set_cfg_no_log_echo
@@ -1056,6 +1042,44 @@ write_menumanager_lang() {
   write_text "${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json" "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json"
 }
 
+# A K4-Arenas menüje (!guns, !rounds) a KitsuneMenu könyvtárral rajzol (shared/KitsuneMenu), angolul és más gombokkal,
+# mint a !ws menü (MenuManagerCore). A tulajdonos kérése (2026-11-07): legyen olyan, mint a !ws: W/S mozgás, E kiválasztás,
+# R kilépés (a fegyvermenü almenüjéből Shift vissza), magyar lábléccel. A KitsuneMenu a két fájlt a saját dll-je mellől
+# olvassa, csak a szerver indulásakor; ha nincs meg, a gyári tartalommal létrehozza. A gombok nevei a CounterStrikeSharp
+# PlayerButtons nevei (KITSUNE_BUTTONS); ismeretlen névnél a KitsuneMenu csak a konzolba ír, és a funkció gomb nélkül marad.
+KITSUNE_DIR="${CSS_DIR}/shared/KitsuneMenu"
+KITSUNE_FILES_DIR_NAME="configs/KitsuneMenu"
+KITSUNE_BUTTONS='["Attack","Jump","Duck","Forward","Back","Use","Cancel","Left","Right","Moveleft","Moveright","Attack2","Run","Reload","Alt1","Alt2","Speed","Walk","Zoom","Weapon1","Weapon2","Bullrush","Grenade1","Grenade2","Attack3","Scoreboard","Inspect"]'
+check_kitsune_menu() {
+  local dir="${GAME_FILES_DIR}/${KITSUNE_FILES_DIR_NAME}" bad file
+  for file in menu_config.jsonc menu_translations.jsonc; do
+    [[ -f "${dir}/${file}" ]] || { echo "::error::Hiányzik a repóból: ${dir}/${file}"; exit 1; }
+    jq empty "${dir}/${file}" 2>/dev/null || { echo "::error::Nem érvényes JSON: ${dir}/${file}"; exit 1; }
+  done
+  bad="$(jq -r --argjson ok "$KITSUNE_BUTTONS" '. as $c | ["Select","Back","Up","Down","Left","Right","Exit"][] as $k
+    | select(($c[$k] | type) != "string" or ($ok | index($c[$k])) == null) | "\($k): \($c[$k] // "nincs")"' "${dir}/menu_config.jsonc")"
+  if [[ -n "$bad" ]]; then
+    echo "::error::${dir}/menu_config.jsonc: ismeretlen vagy hiányzó gomb:"
+    sed 's/^/  - /' <<<"$bad"
+    exit 1
+  fi
+  if [[ "$(jq '[.Select, .Back, .Up, .Down, .Exit] | unique | length' "${dir}/menu_config.jsonc")" != "5" ]]; then
+    echo "::error::${dir}/menu_config.jsonc: a kiválasztás, vissza, fel, le és kilépés gombja mind más legyen."
+    exit 1
+  fi
+  jq -e '[.EmptyMenu, .FooterMain, .FooterSubMenu, .Items] | all(type == "string" and length > 0)' "${dir}/menu_translations.jsonc" > /dev/null \
+    || { echo "::error::${dir}/menu_translations.jsonc: hiányzik egy menü-szöveg (EmptyMenu, FooterMain, FooterSubMenu, Items)."; exit 1; }
+}
+
+write_kitsune_menu() {
+  local dir="${GAME_FILES_DIR}/${KITSUNE_FILES_DIR_NAME}" before="nem volt meg"
+  exists "$KITSUNE_DIR" menu_config.jsonc && before="megvolt"
+  echo "K4-Arenas menü (!guns, !rounds): $(jq -r '"kiválasztás: \(.Select), kilépés: \(.Exit), vissza: \(.Back), mozgás: \(.Up)/\(.Down)"' "${dir}/menu_config.jsonc"), magyar lábléc (a KitsuneMenu beállítófájlja eddig: ${before})"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "${KITSUNE_DIR}/menu_config.jsonc" "${dir}/menu_config.jsonc"
+  write_text "${KITSUNE_DIR}/menu_translations.jsonc" "${dir}/menu_translations.jsonc"
+}
+
 # A magyar szövegek a kicsomagolás UTÁN (a csomag a gyári nyelvi fájlokat hozza, ezek előtagját írjuk át).
 write_weaponpaints_lang() {
   local wp_hu="${GAME_FILES_DIR}/lang/WeaponPaints/hu.json"
@@ -1123,6 +1147,7 @@ install_addons() {
   if k4_config_exists; then
     apply_arena_language
     apply_arena_gameconfig
+    write_kitsune_menu
   fi
   if cs2hun_built; then write_cs2hun_config; fi
   if [[ "$DRY_RUN" == "true" ]]; then
@@ -1225,6 +1250,8 @@ show_config() {
   list_dir "${CSS_DIR}/configs/plugins"
   echo "--- A K4-Arenas nyelvi fájljai"
   list_dir "${CSS_DIR}/plugins/K4-Arenas/lang"
+  echo "--- A K4-Arenas menüje (KitsuneMenu)"
+  list_dir "$KITSUNE_DIR"
   show_file "${CSGO_DIR}/cfg/server.cfg"
   show_file "${CSS_DIR}/configs/core.json"
   show_file "${CSS_DIR}/configs/admins.json"
@@ -1373,6 +1400,7 @@ console_report() {
     printf '%s\n' "$out"
     summary "- $(head -n 1 <<<"$out")"
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
+    show_cs2hun_lines "$content"
   fi
 
   if [[ "${FAIL_ON_NEW:-false}" == "true" && "$new_css" == "1" ]]; then
@@ -1382,6 +1410,20 @@ console_report() {
   if [[ "${unknown:-0}" != "0" ]]; then
     echo "A konzol figyelendő sorai nem teszik pirossá a futást (a konzol nem jelzi, mikor írták őket)."
   fi
+}
+
+# A CS2HUN plugin saját naplósorai (pl. „a chat-szűrő bekapcsolt”, „a bemelegítés kimarad”) a mai naplóból, az utolsók: a
+# hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül.
+show_cs2hun_lines() {
+  local lines
+  lines="$(grep -F 'CS2HUN:' <<<"$1" | tail -n 15 || true)"
+  echo "--- A CS2HUN plugin legutóbbi sorai"
+  if [[ -z "$lines" ]]; then
+    echo "  (nincs CS2HUN-sor a mai naplóban)"
+    return 0
+  fi
+  sed -E -e 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' -e 's#(/cs2-(api|log)/)[^[:space:])]+#\1••••#g' <<<"$lines" \
+    | mask_secrets | sed 's/^/  | /'
 }
 
 status() {
