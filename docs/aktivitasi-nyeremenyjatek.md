@@ -87,23 +87,25 @@ linkgomb a nyereményjáték posztjára, ahol a „Jelentkezés / állásom” g
 ## Utolsó hívás (megvan a pontja, de még nincs bent)
 
 A sorsolás előtti felhívás azoknak, akik összegyűjtötték a jelentkezéshez kellő pontot, de nem nyomták meg a gombot
-(`src/services/eventLastCall.js`, a kép: `src/services/eventLastCallCard.js`). A futó event friss állásából készül.
+(`src/services/eventLastCall.js`, a kép: `src/services/eventLastCallCard.js`). A futó event friss állásából készül. A
+nyeremény felajánlói (felhasználónév: `k0py_`, `ronin_002`) szándékosan nem jelentkeztek, ők nem szerepelnek benne
+(`EXCLUDED_USERNAMES`).
 
+- Legfelül `@everyone`, alatta a kártya.
 - A kép a /event-toplista stílusában: fejléc „COMMUNITY EVENT · UTOLSÓ HÍVÁS” felirattal, nagy narancs számmal hány tagnak
   van meg a pontja úgy, hogy még nincs bent, mellette „Holnap 17:56-kor sorsolás – jelentkezz most!” (budapesti idő
   szerint „Ma” / „Holnap”, messzebb a dátum). Alatta ezek a tagok a legtöbb ponttal kezdve (legfeljebb 20, két oszlopban),
   a toplista-helyezésükkel és a pontjukkal; ha többen vannak, a láblécben „+N további tag”.
-- A szöveg: „Holnap sorsolás! Megvan a pontod, de még nem vagy bent?”, hány tagnak van meg a pontja, hogy a gombot is meg
-  kell nyomni, a sorsolás ideje, a jegyek (100 / 200 / 300 pont = 1 / 2 / 3 jegy, a sorsoláskori pont számít), és a még
-  nem jelentkezettek neve (legfeljebb 50).
+- A szöveg csak a cím („Holnap sorsolás! Megvan a pontod, de még nem vagy bent?”) és hogy hány tagnak van meg a pontja,
+  és hogy a gombot is meg kell nyomni. A teendő, a sorsolás ideje, a jegyek és a névlista a tulajdonos kérésére kimaradt.
 - Gombok: Jelentkezés / állásom (a nyereményjátéké, bárki megnyomhatja: aki jogosult, bekerül) és a posztra mutató gomb.
   Ha a kép nem készül el, kép nélkül megy ki.
-- A bot telepítés után egyszer, előnézetként kiküldi a config szobába (#1112092321673121792), **ping nélkül**. Hogy
-  kiment, az app_state `event_last_call_preview:<változat>` kulcsa jegyzi (most `ursus-1`). Ha induláskor nem fut event,
-  azt is feljegyzi, így egy későbbi eventnél sem küldi ki magától.
-- `/admin teszt event-utolsó-hívás [csatorna] [megjelölés]`: előnézet csak neked, vagy kiküldés a megadott szobába (a
-  friss állással). A `megjelölés` opcióval a felsorolt tagok értesítést is kapnak (csak a `csatorna` opcióval együtt);
-  alapból senkit nem jelöl meg.
+- A bot telepítés után egyszer, előnézetként kiküldi a config szobába (#1112092321673121792), **ping nélkül** (az
+  `@everyone` ott csak felirat). Hogy kiment, az app_state `event_last_call_preview:<változat>` kulcsa jegyzi (most
+  `ursus-2`). Ha induláskor nem fut event, azt is feljegyzi, így egy későbbi eventnél sem küldi ki magától.
+- `/admin teszt event-utolsó-hívás [csatorna] [everyone]`: előnézet csak neked, vagy kiküldés a megadott szobába (a friss
+  állással). Az `everyone` opcióval az `@everyone` tényleg pingel (csak a `csatorna` opcióval együtt, és csak ha neked is
+  van jogod abban a szobában @everyone-t pingelni); alapból senkit nem értesít.
 
 ## A felhívás
 
@@ -168,8 +170,9 @@ privát üzenet, a bent lévő, a friss fiókú és a kilépett tag nem kap, min
 után sem újra, az időzítő), a felhívás (egyszer a config szobába, képpel,
 event közben dátummal és gombbal, event nélkül anélkül) és az /admin teszt event-felhívás előnézete és kiküldése. Az utolsó
 hívás: egyszer a config szobába, ping nélkül, képpel (a még nem jelentkezettek a legtöbb ponttal kezdve, a toplista
-helyezésével; a bent lévő és a friss fiókú nincs rajta), a szöveg és a nevek, a gombjával jelentkezés, újraindítás után
-sem újra, a „Ma” / „Holnap” cím, a „mindenki bent van” változat, az /admin teszt event-utolsó-hívás előnézete, kiküldése
-ping nélkül és megjelöléssel (pontosan a még nem jelentkezettek), és event nélkül nem küld (később sem magától). A
+helyezésével; a felajánlók, a bent lévők és a friss fiókúak nincsenek rajta), legfelül az @everyone, a rövid szöveg (a
+teendő, a sorsolás, a jegyek és a névlista nélkül), a gombjával jelentkezés, újraindítás után sem újra, a „Ma” / „Holnap”
+cím, a „mindenki bent van” változat, az /admin teszt event-utolsó-hívás előnézete, kiküldése ping nélkül és @everyone-nal
+(csak ha a kiadó maga is pingelhetne), és event nélkül nem küld (később sem magától). A
 poszt törlése: visszavonás, más üzenet törlése nem érinti, ismételt esemény, #log, leálló számlálás, /event, régi gomb,
 admin lezárás, a lejárat után sincs sorsolás, feltétel nélküli nyereményjáték, és a leállás alatt törölt poszt.

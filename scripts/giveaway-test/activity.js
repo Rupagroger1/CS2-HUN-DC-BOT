@@ -7,7 +7,7 @@
 // súlyozott (200 pont = 2 jegy, 300 = 3, több nem; minden aktív, új meghívott +1 jegy, legfeljebb +2), a kilépett tag
 // kimarad. Közben a /event (saját állás), a /event-toplista (a pontgyűjtők rangsora), az event felhívása (config szoba,
 // /admin teszt event-felhívás) és az utolsó hívás (megvan a pontja, de még nincs bent; config szoba, /admin teszt
-// event-utolsó-hívás) is.
+// event-utolsó-hívás, a nyeremény felajánlói nélkül) is.
 const path = require('path');
 const { Collection, MessageFlags, SnowflakeUtil } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
@@ -761,7 +761,7 @@ function cardText(message) {
 
   await section('AG9e utolsó hívás: egyszer a config szobába a még nem jelentkezettekkel, /admin teszt event-utolsó-hívás', async () => {
     const configChannel = guild.channels.cache.get(CONFIG_CHANNEL_ID);
-    // A kiküldött üzenetek nyers adata (a megjelölések ellenőrzéséhez: a kamu üzenet nem jegyzi meg).
+    // A kiküldött üzenetek nyers adata (a pingek ellenőrzéséhez: a kamu üzenet nem jegyzi meg).
     const capture = (channel) => {
       const payloads = [];
       const send = channel.send.bind(channel);
@@ -775,14 +775,24 @@ function cardText(message) {
     await addVoice(keen, 16 * 3600); // 320 pont
     const slow = await member('Kesik');
     await addVoice(slow, 5 * 3600); // 100 pont
+    // A nyeremény felajánlói (a felhasználónevük alapján): nekik is megvan a pontjuk, de szándékosan nem jelentkeztek.
+    const sponsors = [];
+    for (const [username, hours] of [['ronin_002', 18], ['k0py_', 7]]) {
+      const user = world.addUser(username);
+      user.createdTimestamp = Date.now() - 400 * DAY;
+      await raw().run('INSERT INTO user_stats (guild_id, user_id, voice_seconds) VALUES (?, ?, 0)', guild.id, user.id); // eslint-disable-line no-await-in-loop
+      await addVoice(user, hours * 3600); // eslint-disable-line no-await-in-loop
+      sponsors.push(user.id);
+    }
     await env.advance(61_000); // a pontok rangsora egy percig gyorsítótárazott
 
     const current = await manager.findActiveActivityGiveaway(guild.id);
     const snapshot = await eventLeaderboard.buildSnapshot(manager, guild, current.giveaway, current.activity, null);
-    const expected = snapshot.rows.filter((row) => row.status === 'eligible');
+    const eligible = snapshot.rows.filter((row) => row.status === 'eligible');
+    const expected = eligible.filter((row) => !sponsors.includes(row.userId));
     const entrants = await entriesOf(giveaway.id);
-    check('a próbában többeknek megvan a pontja, de nincs bent', expected.length >= 5 && expected.some((row) => row.userId === keen.id)
-      && expected.some((row) => row.userId === slow.id), String(expected.length));
+    check('a próbában többeknek megvan a pontja, de nincs bent (a felajánlóknak is)', expected.length >= 5 && expected.some((row) => row.userId === keen.id)
+      && expected.some((row) => row.userId === slow.id) && sponsors.every((id) => eligible.some((row) => row.userId === id)), String(expected.length));
 
     const before = configChannel.messages.cache.size;
     const callsBefore = lastCallCalls.length;
@@ -800,15 +810,18 @@ function cardText(message) {
       && card.data.rows.every((row, index) => row.rank === expected[index].rank && row.points === expected[index].points && row.name)
       && card.data.rows[0].userId === keen.id && card.data.rows[0].tickets === 3 && card.data.prize === 'Ursus Knife | Vanilla'
       && card.data.endTime === Number(giveaway.end_time), JSON.stringify(card?.data.rows.map((row) => [row.rank, row.points, row.name])));
-    check('aki már bent van, vagy friss a fiókja, nincs a képen', !shownIds.some((id) => entrants.includes(id)) && !shownIds.includes(young.id), JSON.stringify(shownIds));
-    check('a szöveg: cím, hány tagnak van meg a pontja, a teendő, a sorsolás, a jegyek, a nevek',
+    check('a felajánlók, a bent lévők és a friss fiókúak nincsenek a képen', !shownIds.some((id) => sponsors.includes(id))
+      && !shownIds.some((id) => entrants.includes(id)) && !shownIds.includes(young.id), JSON.stringify(shownIds));
+    check('legfelül az @everyone, alatta a kártya', message?.components?.[0]?.type === 10 && message.components[0].content === '@everyone'
+      && message.components[1]?.type === 17, JSON.stringify(message?.components?.map((component) => component.type)));
+    check('a szöveg: cím, és hány tagnak van meg a pontja (a felajánlók nélkül)',
       /^## ⏰ (Ma|Holnap|Közeleg a) sorsolás! Megvan a pontod, de még nem vagy bent\?$/m.test(text)
       && new RegExp(`\\*\\*${expected.length} tagnak\\*\\* már megvan a jelentkezéshez kellő \\*\\*100 pont\\*\\*`).test(text)
-      && /★ Ursus Knife \| Vanilla/.test(text) && /\*\*Jelentkezés \/ állásom\*\* gombot/.test(text) && /Sorsolás:\*\* <t:\d+:F> \(<t:\d+:R>\)/.test(text)
-      && /100 pont = 1 jegy · 200 pont = 2 jegy · 300 pont = 3 jegy/.test(text) && new RegExp(`Még nem jelentkeztek \\(${expected.length}\\)`).test(text)
-      && expected.every((row) => text.includes(`<@${row.userId}>`)) && !entrants.some((id) => text.includes(`<@${id}>`)), text);
+      && /★ Ursus Knife \| Vanilla/.test(text) && /a gombot is meg kell nyomni/.test(text), text);
+    check('kimaradt: a teendő, a sorsolás ideje, a jegyek, a névlista és az alsó sor', !/Így kerülsz be/.test(text) && !/Sorsolás:/.test(text)
+      && !/= 1 jegy/.test(text) && !/Még nem jelentkeztek/.test(text) && !/<@\d+>/.test(text) && !/Ha már jelentkeztél/.test(text), text);
     const sentPayload = configPayloads[configPayloads.length - 1];
-    check('a config szobában senki nem kap értesítést (ping nélkül)', sentPayload?.allowedMentions?.parse?.length === 0 && !sentPayload.allowedMentions.users,
+    check('a config szobában senki nem kap értesítést (az @everyone csak felirat)', JSON.stringify(sentPayload?.allowedMentions) === '{"parse":[]}',
       JSON.stringify(sentPayload?.allowedMentions));
     const buttons = message?.buttons() ?? [];
     check('gombok: Jelentkezés / állásom és a nyereményjáték posztja', buttons.some((button) => button.customId === `giveaway:join:${giveaway.id}`
@@ -821,34 +834,38 @@ function cardText(message) {
 
     // A cím és a kép a sorsolás napja szerint (budapesti idő): ma, holnap, később.
     const end = Date.UTC(2026, 10, 8, 16, 56); // november 8. 17:56 Budapesten
-    const title = (now) => eventLastCall.buildTexts({ giveaway: current.giveaway, state: { ...current.activity, endTime: end }, waitingIds: [keen.id], now }).intro.split('\n')[0];
+    const title = (now) => eventLastCall.buildTexts({ giveaway: current.giveaway, state: { ...current.activity, endTime: end }, waiting: 3, now }).intro.split('\n')[0];
     check('a cím: „Holnap sorsolás!” előző nap, „Ma sorsolás!” aznap (éjfél után is), különben „Közeleg”',
       /Holnap sorsolás!/.test(title(Date.UTC(2026, 10, 7, 12, 0))) && /Ma sorsolás!/.test(title(Date.UTC(2026, 10, 8, 9, 0)))
       && /Ma sorsolás!/.test(title(Date.UTC(2026, 10, 7, 23, 30))) && /Közeleg a sorsolás!/.test(title(Date.UTC(2026, 10, 5, 12, 0))), title(Date.UTC(2026, 10, 7, 12, 0)));
     check('a képen: „Holnap 17:56-kor sorsolás”, aznap „Ma”, messzebb a dátum', lastCallCardModule.whenText(end, Date.UTC(2026, 10, 7, 12, 0)) === 'Holnap 17:56-kor sorsolás'
       && lastCallCardModule.whenText(end, Date.UTC(2026, 10, 8, 9, 0)) === 'Ma 17:56-kor sorsolás'
       && lastCallCardModule.whenText(end, Date.UTC(2026, 10, 5, 12, 0)) === 'Sorsolás: november 8. 17:56', lastCallCardModule.whenText(end, Date.UTC(2026, 10, 5, 12, 0)));
-    const nobody = eventLastCall.buildPayload({ giveaway: current.giveaway, state: current.activity, waitingIds: [] });
+    const nobody = eventLastCall.buildPayload({ giveaway: current.giveaway, state: current.activity, waiting: 0 });
     const nobodyText = JSON.stringify(nobody.components.map((component) => component.toJSON()));
-    check('ha senki nem vár: „mindenki bent van”, névlista nélkül, kép nélkül is működik', /Mindenki bent van a sorsolásban/.test(nobodyText)
-      && !/Még nem jelentkeztek/.test(nobodyText) && nobody.files.length === 0 && !/attachment:\/\//.test(nobodyText), nobodyText);
+    check('ha senki nem vár: „mindenki bent van”, kép nélkül is működik', /Mindenki bent van a sorsolásban/.test(nobodyText)
+      && nobody.files.length === 0 && !/attachment:\/\//.test(nobodyText), nobodyText);
 
     const preview = await adminCall('teszt event-utolso-hivas', host, {}, previewTools.handlers);
     check('/admin teszt event-utolsó-hívás: előnézet csak a kiadónak, képpel', preview.followUps[0]?.ephemeral === true && preview.followUps[0]?.attachments?.size === 1
-      && /Megvan a pontod, de még nem vagy bent/.test(cardText(preview.followUps[0])) && !cardText(preview.followUps[0]).includes(`<@${keen.id}>`), cardText(preview.followUps[0]));
-    const pingAlone = await adminCall('teszt event-utolso-hivas', host, { megjeloles: true }, previewTools.handlers).then(() => null, (error) => error);
-    check('megjelölés csatorna nélkül: hibát jelez', /csak a csatorna opcióval/.test(pingAlone?.message ?? ''), String(pingAlone?.message));
+      && /Megvan a pontod, de még nem vagy bent/.test(cardText(preview.followUps[0])), cardText(preview.followUps[0]));
+    const everyoneAlone = await adminCall('teszt event-utolso-hivas', host, { everyone: true }, previewTools.handlers).then(() => null, (error) => error);
+    check('@everyone csatorna nélkül: hibát jelez', /csak a csatorna opcióval/.test(everyoneAlone?.message ?? ''), String(everyoneAlone?.message));
     await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel }, previewTools.handlers);
     const quiet = roomPayloads[roomPayloads.length - 1];
-    check('kiküldés a megadott szobába, alapból ping nélkül', roomPayloads.length === 1 && quiet?.allowedMentions?.parse?.length === 0
-      && !quiet.allowedMentions.users && quiet.files?.length === 1, JSON.stringify(quiet?.allowedMentions));
-    const pinged = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel, megjeloles: true }, previewTools.handlers);
+    check('kiküldés a megadott szobába, alapból ping nélkül', roomPayloads.length === 1 && JSON.stringify(quiet?.allowedMentions) === '{"parse":[]}'
+      && quiet.files?.length === 1, JSON.stringify(quiet?.allowedMentions));
+    const grant = world.channel.permissionsFor;
+    world.channel.permissionsFor = () => ({ has: () => false });
+    const denied = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel, everyone: true }, previewTools.handlers).then(() => null, (error) => error);
+    world.channel.permissionsFor = grant;
+    check('@everyone csak az pingeltethet, aki maga is pingelhetne', /nincs jogod @everyone-t pingelni/.test(denied?.message ?? '') && roomPayloads.length === 1,
+      String(denied?.message));
+    const pinged = await adminCall('teszt event-utolso-hivas', host, { csatorna: world.channel, everyone: true }, previewTools.handlers);
     const loud = roomPayloads[roomPayloads.length - 1];
-    const stillWaiting = expected.filter((row) => row.userId !== keen.id).map((row) => row.userId);
-    check('megjelöléssel: pontosan a még nem jelentkezettek kapnak értesítést', JSON.stringify(loud?.allowedMentions?.users) === JSON.stringify(stillWaiting)
-      && loud.allowedMentions.parse.length === 0, JSON.stringify(loud?.allowedMentions));
-    check('a válaszkártya: hova ment, hány tag megjelölve', new RegExp(`${stillWaiting.length} tag megjelölve`).test(cardText(pinged.replyMessage ?? pinged.followUps[0])),
-      cardText(pinged.replyMessage));
+    check('az everyone opcióval az @everyone tényleg pingel, más senkit nem jelöl meg', JSON.stringify(loud?.allowedMentions) === '{"parse":["everyone"]}',
+      JSON.stringify(loud?.allowedMentions));
+    check('a válaszkártya: hova ment, @everyone pinggel', /@everyone pinggel/.test(cardText(pinged.replyMessage ?? pinged.followUps[0])), cardText(pinged.replyMessage));
   });
 
   await section('AG10 lezárás: a vége után az üzenet nem számít, a kilépett kimarad, a nyertes kihirdetve', async () => {
