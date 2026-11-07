@@ -780,8 +780,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && JSON.parse(panel.files.get(`${K4_LANG}/en.json`).content)['k4.rounds.rifle'] === 'Rifle-en' && JSON.parse(HU_JSON)['k4.general.prefix'] === CS2HUN_PREFIX);
     const gameconfig = panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content;
     check('aréna: a játékmód a repóból (csapatnevek, magyar zászló, 2 mp fagyasztás)', gameconfig === REPO_FILE('configs', 'k4-gameconfig.cfg')
-      && /^mp_teamname_1 "CS2 HUN"$/m.test(gameconfig) && /^mp_teamflag_1 "HU"$/m.test(gameconfig) && /^mp_freezetime 2$/m.test(gameconfig)
-      && /csapatnevek: CS2 HUN\/1v1 ARÉNA/.test(out), out.slice(-1500));
+      && /^mp_teamname_1 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamname_2 "CS2HUN\.HU"$/m.test(gameconfig) && /^mp_teamflag_1 "HU"$/m.test(gameconfig) && /^mp_freezetime 2$/m.test(gameconfig)
+      && /csapatnevek: CS2HUN\.HU\/CS2HUN\.HU/.test(out), out.slice(-1500));
     check('aréna: a CounterStrikeSharp alapnyelve magyar, a többi beállítás megmaradt', JSON.parse(panel.files.get(CORE_JSON).content).ServerLanguage === 'hu' && JSON.parse(panel.files.get(CORE_JSON).content).PluginHotReloadEnabled === true);
     check('aréna: első indítás (beállítófájl), majd újraindítás', JSON.stringify(panel.power) === JSON.stringify(['restart', 'restart']), JSON.stringify(panel.power));
     check('aréna: betöltődött, az első indítás régi hibáját nem jelzi', /A K4-Arenas betöltődött/.test(out) && !/A K4-Arenas hibát jelzett/.test(out), out.slice(-800));
@@ -957,7 +957,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A skinek menüje (MenuManagerCore): magyar nyelvi fájl nélkül a nyers kulcsok látszottak (2026-11-07).
     check('kiegészítők: a menük magyar szövegei a repóból (menumanager.*)', panel.files.get(`${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json`)?.content
       === REPO_FILE('lang', 'MenuManagerCore', 'hu.json') && JSON.parse(REPO_FILE('lang', 'MenuManagerCore', 'hu.json'))['menumanager.selected_item'].includes('[MENUITEM]'));
-    check('kiegészítők: aréna nélkül az aréna szövegeihez nem nyúl', !panel.files.has(`${K4_LANG}/hu.json`));
+    check('kiegészítők: aréna nélkül az aréna szövegeihez és játékmódjához nem nyúl', !panel.files.has(`${K4_LANG}/hu.json`)
+      && !panel.files.has(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`));
+    // A tábla SZERVERHONLAP gombja a motd.txt címére visz.
+    check('kiegészítők: a motd.txt a weboldal címével (a tábla SZERVERHONLAP gombja)', panel.files.get('/game/csgo/motd.txt')?.content === REPO_FILE('configs', 'motd.txt')
+      && /^https:\/\/cs2hun\.hu\/\n$/.test(REPO_FILE('configs', 'motd.txt')) && /Szerverhonlap \(a tábla gombja\): https:\/\/cs2hun\.hu\//.test(out), panel.files.get('/game/csgo/motd.txt')?.content);
     check('kiegészítők: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
     check('skinek: a WeaponPaints a csomagban a gamedata-fájljával, csak a magyar és az angol tárgy-adattal',
       raw.includes('addons/counterstrikesharp/plugins/WeaponPaints/WeaponPaints.dll') && raw.includes('addons/counterstrikesharp/gamedata/weaponpaints.json')
@@ -989,6 +993,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.addFile(K4_CONFIG, JSON.stringify({ 'database-settings': { host: 'db' } }));
     const again = await runScript(panel, { action: 'install-addons' });
     const k4Hu = JSON.parse(panel.files.get(`${K4_LANG}/hu.json`)?.content ?? '{}');
+    check('kiegészítők ismét: árénával az aréna játékmódja is fent (a tábla csapatnevei: CS2HUN.HU)',
+      panel.files.get(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`)?.content === REPO_FILE('configs', 'k4-gameconfig.cfg')
+      && /^mp_teamname_2 "CS2HUN\.HU"$/m.test(REPO_FILE('configs', 'k4-gameconfig.cfg')), again.out.slice(-600));
     check('kiegészítők ismét: az aréna magyar szövegei is fent, a K4 belépési sorai jelölve (a chat-szűrő elnyeli őket)',
       panel.files.get(`${K4_LANG}/hu.json`)?.content === HU_JSON && ['k4.chat.queue_added', 'k4.chat.arena_afk', 'k4.chat.arena_commands']
         .every((key) => k4Hu[key]?.startsWith('\u200b\u2060')) && !k4Hu['k4.chat.arena_roundstart'].includes('\u200b'), JSON.stringify(k4Hu).slice(0, 400));

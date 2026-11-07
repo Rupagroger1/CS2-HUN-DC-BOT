@@ -108,6 +108,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     200 sorát, a hibasorokat (a panel szabályával) és a CounterStrikeSharp-napló végét.
   - **Titkok:** a titkok és az IP-címek (a játékosoké is) rejtve vannak.
   - Leállított szervert elindít (az indulás is rögzül); mást nem ír.
+- **A tábla SZERVERHONLAP gombja:** a CS2 a `motd.txt` (a `motdfile`, alapból `motd.txt`) első sorában lévő címre visz.
+  A repóban: `game-server/configs/motd.txt` (`https://cs2hun.hu/`). Az `install-addons` a `game/csgo` mappába teszi, és
+  piros, ha az első sor nem `https://` cím.
+- **Egyedi logó és zászlók a táblán:** a csapatlogót (`mp_teamlogo_1/2`) és minden más képet a játékos gépe rajzol a
+  saját fájljaiból, a szerver nem tud új képet küldeni. A nagy szerverek (pl. AlphaCS) ezért egy Workshop-csomagot
+  töltetnek le a játékosokkal csatlakozáskor. Ez még nincs meg (lásd a tulajdonos döntését).
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
@@ -129,9 +135,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     választott mást (`!lang`);
   - a játékmód (`game-server/configs/k4-gameconfig.cfg` → a K4-Arenas `gameconfig.cfg`-je, amit minden pálya indulásakor
     lefuttat): 2 mp fagyasztás (a K4 alapja 3), 15 perces pályák, a pályaváltást csak a RockTheVote intézi, és a márka.
-    A tábla két csapatneve „CS2 HUN” és „1v1 ARÉNA”, mellettük a magyar zászló, a tábla felirata
+    A tábla két csapatneve „CS2HUN.HU” (mindkettő, a tulajdonos kérése, 2026-11-07), mellettük a magyar zászló, a tábla felirata
     „cs2hun.hu/1v1 · discord.gg/cs2hun”. Soronként egy „parancs érték”, megjegyzés csak külön sorban; egy parancs csak
     egyszer szerepelhet, mert különben a K4-Arenas az egész fájlt eldobja. A szkript ezt feltöltés előtt ellenőrzi.
+    2026-11-07 óta az `install-addons` is felteszi (ha az aréna fent van).
   Újraindít, és a naplóból ellenőrzi, hogy a plugin betöltődött. Az `install-arena` is alkalmazza a nyelvi részt, mert
   egy frissítés felülírja a nyelvi fájlokat. A körök listája a szkriptben (`K4_ROUNDS`) van; ha egy K4-frissítés
   átnevezné a köröket, semmit nem kapcsol ki, csak figyelmeztet.
@@ -299,6 +306,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       2026-11-07-ig a `!ws`/`!knife` menüben a nyers kulcsok látszottak (`menumanager.selected_item`,
       `menumanager.footer`), a kiválasztott elem helyén is. Az `install-addons` felteszi a fájlt, és piros, ha egy
       menü-szöveg hiányzik belőle.
+      - **Kinézet** (a tulajdonos kérése, 2026-11-07, az AlphaCS szerver mintájára): a kijelölt elem sárga
+        „▶[ … ]◀”, a lábléc „Mozgás: [W/S] | Kiválasztás: [E] | Kilépés: [R]” (narancs, a gombok sárgák).
+      - **Ami nem megy:** a menükezelő (MenuManagerCore 1.4.1, a legfrissebb) a címet változatlanul írja ki, és nem
+        rajzol oldalszámlálót („2/21”) vagy „↓” nyilakat. Ezekhez a pluginon kellene változtatni.
     - A CounterStrikeSharp `core.json`-jában `FollowCS2ServerGuidelines: false` (enélkül a plugin nem adhat skint).
     - A szerveren átírt egyéb beállításai (menütípus, kikapcsolt funkciók) megmaradnak;
   - minden üzenet előtagja `[CS2-HUN]`;
