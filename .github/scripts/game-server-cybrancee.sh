@@ -654,6 +654,11 @@ check_welcome_message() {
     echo "::error::${file}: az üdvözlésben ne legyen üres sor – utána a játék a többi sort nem írja ki."
     exit 1
   }
+  # Belépéskor legfeljebb két chat-sor (a tulajdonos kérése, 2026-11-07): az üdvözlés egyetlen sor.
+  jq -e '(.WelcomeMessage.Message // "") | contains("\n") | not' "$file" > /dev/null || {
+    echo "::error::${file}: az üdvözlés egy sor legyen (belépéskor legfeljebb két sor: a belépési üzenet és az üdvözlés)."
+    exit 1
+  }
   bytes="$(jq -r '(.WelcomeMessage.Message // "") | gsub("\\{PLAYERNAME\\}"; "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")
     | gsub("\\{[A-Za-z]+\\}"; "x") | gsub("\n"; "\u2029") | utf8bytelength' "$file")"
   if (( bytes > WELCOME_MAX_BYTES )); then
@@ -671,9 +676,15 @@ check_repo_files() {
   done
   [[ -s "${GAME_FILES_DIR}/configs/admin_help.txt" ]] || { echo "::error::Hiányzik a repóból: ${GAME_FILES_DIR}/configs/admin_help.txt"; exit 1; }
   check_welcome_message "${GAME_FILES_DIR}/configs/Advertisement.json"
-  for file in K4-Arenas CS2-SimpleAdmin RockTheVote WeaponPaints; do
+  for file in K4-Arenas CS2-SimpleAdmin RockTheVote WeaponPaints MenuManagerCore; do
     check_lang_file "${GAME_FILES_DIR}/lang/${file}/hu.json"
   done
+  # A menük minden kulcsa magyarul is meglegyen (különben a menüben a nyers kulcs látszik).
+  jq -e '[.["menumanager.footer"], .["menumanager.selected_item"], .["menumanager.disabled_item"], .["menumanager.back"],
+          .["menumanager.empty"]] | all(type == "string" and length > 0)' "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json" > /dev/null \
+    || { echo "::error::${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json: hiányzik egy menü-szöveg (menumanager.*)."; exit 1; }
+  grep -q '\[MENUITEM\]' <(jq -r '.["menumanager.selected_item"]' "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json") \
+    || { echo "::error::${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json: a menumanager.selected_item-ből hiányzik a [MENUITEM]."; exit 1; }
   for file in "${GAME_FILES_DIR}"/plugin/CS2HUN/lang/*.json; do
     check_lang_file "$file"
   done
@@ -991,6 +1002,7 @@ write_addon_configs() {
   # A !adminhelp magyar súgója (a SimpleAdmin a plugin mappájából olvassa; gyárilag egy angol mintaszöveg).
   write_text "${SA_DIR}/admin_help.txt" "${GAME_FILES_DIR}/configs/admin_help.txt"
   write_weaponpaints_lang
+  write_menumanager_lang
 }
 
 # Skinek (WeaponPaints): a játékszerver MySQL-adatbázisa (a táblákat a plugin maga hozza létre: wp_player_*), magyar
@@ -1024,6 +1036,14 @@ write_weaponpaints_config() {
   else
     echo "::warning::A CounterStrikeSharp core.json-ja nem olvasható: a FollowCS2ServerGuidelines nem változott, a skinek nem fognak működni."
   fi
+}
+
+# A menük (a skinek !ws, !knife, !gloves menüje: MenuManagerCore) magyar szövegei. A csomagban nincs magyar nyelvi fájl,
+# és a szerver nyelve magyar: 2026-11-07-ig a menüben a nyers kulcsok látszottak („menumanager.selected_item”,
+# „menumanager.footer”), a kiválasztott elem helyén is.
+write_menumanager_lang() {
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json" "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json"
 }
 
 # A magyar szövegek a kicsomagolás UTÁN (a csomag a gyári nyelvi fájlokat hozza, ezek előtagját írjuk át).
@@ -1087,6 +1107,8 @@ install_addons() {
   install_archive "$zip"
   write_addon_configs
   set_cfg_no_log_echo
+  # Az aréna magyar szövegei is (a belépéskor kiírt sorok jelölése a CS2HUN chat-szűrőjének; 2026-11-07).
+  if k4_config_exists; then apply_arena_language; fi
   if cs2hun_built; then write_cs2hun_config; fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: újraindítás és ellenőrzés kimarad."

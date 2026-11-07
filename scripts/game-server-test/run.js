@@ -954,6 +954,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && overrides.css_rename?.flags?.[0] === '@css/unban' && overrides.css_prename?.flags?.[0] === '@css/unban' && overrides.css_banip?.flags?.[0] === '@css/permban'
       && overrides.css_sajat?.flags?.[0] === '@css/vip', JSON.stringify(overrides));
     check('kiegészítők: a !adminhelp magyar súgója a repóból', panel.files.get(`${CSS_DIR}/plugins/CS2-SimpleAdmin/admin_help.txt`)?.content === REPO_FILE('configs', 'admin_help.txt'));
+    // A skinek menüje (MenuManagerCore): magyar nyelvi fájl nélkül a nyers kulcsok látszottak (2026-11-07).
+    check('kiegészítők: a menük magyar szövegei a repóból (menumanager.*)', panel.files.get(`${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json`)?.content
+      === REPO_FILE('lang', 'MenuManagerCore', 'hu.json') && JSON.parse(REPO_FILE('lang', 'MenuManagerCore', 'hu.json'))['menumanager.selected_item'].includes('[MENUITEM]'));
+    check('kiegészítők: aréna nélkül az aréna szövegeihez nem nyúl', !panel.files.has(`${K4_LANG}/hu.json`));
     check('kiegészítők: az adatbázis-jelszó nincs a kimenetben', !out.replace(`::add-mask::${DB_PASSWORD}`, '').includes(DB_PASSWORD));
     check('skinek: a WeaponPaints a csomagban a gamedata-fájljával, csak a magyar és az angol tárgy-adattal',
       raw.includes('addons/counterstrikesharp/plugins/WeaponPaints/WeaponPaints.dll') && raw.includes('addons/counterstrikesharp/gamedata/weaponpaints.json')
@@ -980,7 +984,14 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.files.set(SA_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...sa, MultiServerMode: false, DatabaseConfig: { ...sa.DatabaseConfig, DatabaseType: 'SQLite' } }, null, 2)}`, modified: Date.now() });
     // Ismételt futás: a skin-plugin szerveren átírt beállításai (pl. menütípus, kikapcsolt zenekészlet) megmaradnak.
     panel.files.set(WP_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...wp, MenuType: 'center', SkinsLanguage: 'en', Additional: { ...wp.Additional, MusicEnabled: false } }, null, 2)}`, modified: Date.now() });
+    // Ha az aréna fent van, az install-addons az aréna magyar szövegeit is felteszi (a belépési sorok jelölése a CS2HUN
+    // chat-szűrőjének).
+    panel.addFile(K4_CONFIG, JSON.stringify({ 'database-settings': { host: 'db' } }));
     const again = await runScript(panel, { action: 'install-addons' });
+    const k4Hu = JSON.parse(panel.files.get(`${K4_LANG}/hu.json`)?.content ?? '{}');
+    check('kiegészítők ismét: az aréna magyar szövegei is fent, a K4 belépési sorai jelölve (a chat-szűrő elnyeli őket)',
+      panel.files.get(`${K4_LANG}/hu.json`)?.content === HU_JSON && ['k4.chat.queue_added', 'k4.chat.arena_afk', 'k4.chat.arena_commands']
+        .every((key) => k4Hu[key]?.startsWith('\u200b\u2060')) && !k4Hu['k4.chat.arena_roundstart'].includes('\u200b'), JSON.stringify(k4Hu).slice(0, 400));
     const wp2 = parseCssJson(panel.files.get(WP_CONFIG).content);
     check('skinek ismét: a szerveren átírt beállítások maradnak, a mieink visszaállnak', wp2.MenuType === 'center' && wp2.Additional.MusicEnabled === false
       && wp2.SkinsLanguage === 'hu' && wp2.Additional.CommandKillEnabled === false, JSON.stringify({ ...wp2, DatabasePassword: '…' }));
@@ -1054,12 +1065,12 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // Az üdvözlésben a {SILVER} (\x0A) a CS2-ben sortörés (2026-10-30: „CS2 HUN / | 1v1 ARÉNA / – Szia, Rupa / !”), üres
     // sor után a többi nem jelenik meg: piros, mielőtt bármi felkerülne. A repó saját üdvözlése átmegy.
     const repoWelcome = JSON.parse(REPO_FILE('configs', 'Advertisement.json')).WelcomeMessage.Message;
-    check('üdvözlés: a repó üdvözlésében nincs {SILVER}/{BLUEGREY} és üres sor, legfeljebb 3 sor',
-      !/\{(SILVER|BLUEGREY)\}/i.test(repoWelcome) && !repoWelcome.split('\n').some((line) => /^\s*$/.test(line.replace(/\{[A-Za-z]+\}/g, '')))
-      && repoWelcome.split('\n').length <= 3, repoWelcome);
+    check('üdvözlés: a repó üdvözlése egy sor, {SILVER}/{BLUEGREY} nélkül (belépéskor legfeljebb két sor)',
+      !/\{(SILVER|BLUEGREY)\}/i.test(repoWelcome) && !repoWelcome.includes('\n') && /\{PLAYERNAME\}/.test(repoWelcome), repoWelcome);
     for (const [name, message, pattern] of [
       ['ezüst szín', ' {LIME}CS2 HUN {SILVER}| {DEFAULT}1v1', /ne legyen \{SILVER\} vagy \{BLUEGREY\}/],
       ['üres sor', ' {LIME}CS2 HUN\n  {GREY}\n{LIME}!guns', /ne legyen üres sor/],
+      ['két sor', ' {LIME}CS2 HUN {GREY}· Szia!\n{LIME}!guns {GREY}fegyver', /az üdvözlés egy sor legyen/],
       ['túl hosszú', ` {LIME}${'é'.repeat(120)}`, /túl hosszú \(\d+ bájt, legfeljebb 220\)/],
     ]) {
       const welcomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-welcome-'));

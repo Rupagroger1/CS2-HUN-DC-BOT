@@ -180,7 +180,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - nincs külső könyvtár és fájlleképezés: a fájlt egyszer a memóriába olvassa;
       - minden hiba közönséges kivétel, amit a plugin elkap.
 
-      Az ország egyelőre ki van kapcsolva (`ShowCountry: false`), és külön, figyelt csatlakozással kapcsoljuk be.
+      Az ország 2026-11-07 óta be van kapcsolva (`ShowCountry: true`), a saját olvasóval.
       Óvatosságból megmaradt a szabály: játékost/entitást a plugin csak a pálya betöltése után kérdez le (`MapReady`).
     - **Az országadatbázis-olvasó próbája** (`scripts/geoip-test`): a valódi GeoLite2-Country.mmdb-n (a rögzített
       Advertisement-kiadásból) 20 000 véletlen és több ismert IP-címre összeveti az eredményt a MaxMind hivatalos
@@ -203,16 +203,41 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       | 1000– | Gold Nova II | 1450– | Supreme Master First Class |
       | 1050– | Gold Nova III | 1500– | Global Elite |
 
-      A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket: aki lenyomja a TAB-ot, annak a plugin elküldi a
-      `CCSUsrMsg_ServerRankRevealAll` üzenetet (ahogy az ismert rang-pluginok). `ScoreboardRank: "premier"` esetén a régi
-      Premier-féle szám (maga az ELO) látszik. 30 mp-enként, körkezdéskor és párbaj után frissül.
+      A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
+      - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
+        `CCSUsrMsg_ServerRankRevealAll` üzenetet.
+      - **Győzelmek:** a győzelmek száma mindig 10. Így a valódi győzelem–vereség itt sem látszik.
+      - **A mezők őrzése:** a CS2 maga is írja a rangmezőket, pl. csapatváltáskor, a K4-Arenas pedig minden körben csapatot
+        vált. Ezért a plugin minden képkockán ellenőrzi őket, és ha eltérnek, visszaírja.
+      - **Előzmény:** 2026-11-07-én a tulajdonos táblájáról hiányzott a rang. Akkor a plugin csak frissítéskor írta be a
+        mezőket, és a felfedést csak a TAB lenyomásakor egyszer küldte el. Ezt a működő rang-pluginok (a
+        partiusfabaa/cs2-ranks FakeRank modulja) mintájára javítottuk.
+
+      `ScoreboardRank: "premier"` esetén a régi Premier-féle szám (maga az ELO) látszik.
+
+      Zászlót a CS2 táblája nem tud mutatni: nincs rá oszlop, és saját képet a szerver nem tud a játékosnak küldeni. Az
+      ország a belépési üzenetben látszik.
     - **Belépés** (a tulajdonos döntése, 2026-11-01): „Rupa csatlakozott · Magyarország · 868 ELO · 7. hely” (vagy „új
       játékos”). Az ország az IP-címből jön, a szerveren már meglévő GeoLite2 országadatbázisból (az Advertisement plugin
       csomagjáé, `plugins/Advertisement/GeoLite2-Country.mmdb`; `GeoIp.cs`, `MmdbReader.cs`): az IP nem megy ki a gépről,
       és nem jelenik meg, csak az ország neve (magyarul, ha ismert). A CS2 chatje képet nem tud mutatni, ezért zászló
-      helyett az ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. **Egyelőre kikapcsolva** (`ShowCountry: false`,
-      lásd fent az összeomlások okát); amíg ki van kapcsolva: „Rupa csatlakozott · 868 ELO · 7. hely”. SteamID nincs benne;
+      helyett az ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. `ShowCountry: false`-szal kikapcsolható; akkor:
+      „Rupa csatlakozott · 868 ELO · 7. hely”. SteamID nincs benne;
       a gyári be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
+    - **Belépéskor legfeljebb két chat-sor** (a tulajdonos kérése, 2026-11-07: „max 2 sor, csak a fontos infók”).
+      1. A belépési üzenet mindenkinek (fent).
+      2. Az üdvözlés a belépőnek, egy sorban (Advertisement): „CS2 HUN · Szia, Rupa! !guns fegyver · !rtv pályaváltás ·
+         !parancsok minden parancs”. A telepítő piros, ha az üdvözlésben sortörés van.
+
+      A K4-Arenas belépéskor még három sort írna ki (várólista, AFK, `!guns`/`!rounds`), és ezt nem lehet kikapcsolni.
+      - Ezek a szövegek a magyar nyelvi fájlban (`game-server/lang/K4-Arenas/hu.json`) egy láthatatlan jelölővel
+        (`\u200b\u2060`) kezdődnek.
+      - A CS2HUN chat-szűrője (`ChatFilter.cs`, a CounterStrikeSharp `HookUserMessage`-ével, a TextMsg üzeneten) a
+        jelölős üzeneteket nem engedi ki.
+      - Ha a szűrő nem indulna el, a sorok ugyanúgy látszanak, mint addig.
+      - Az aréna magyar szövegeit az `install-addons` is felteszi, ha az aréna fent van.
+
+      A körönkénti „Aréna: 1 · ellenfél: … · kör: …” sor marad: az nem belépési üzenet, hanem minden kör elején jön.
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
       (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
       és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
@@ -270,6 +295,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - A választás a játékszerver MySQL-adatbázisában marad (a `wp_player_*` táblákat a plugin maga hozza létre).
     - Skin-nevek magyarul (`SkinsLanguage: hu`); a 28 nyelvű tárgy-adatból csak a magyar és az angol kerül fel (90 MB helyett
       6 MB). Szövegek: `game-server/lang/WeaponPaints/hu.json` (gyárilag nincs magyar).
+    - A menük (MenuManagerCore) magyar szövegei: `game-server/lang/MenuManagerCore/hu.json` (gyárilag nincs magyar).
+      2026-11-07-ig a `!ws`/`!knife` menüben a nyers kulcsok látszottak (`menumanager.selected_item`,
+      `menumanager.footer`), a kiválasztott elem helyén is. Az `install-addons` felteszi a fájlt, és piros, ha egy
+      menü-szöveg hiányzik belőle.
     - A CounterStrikeSharp `core.json`-jában `FollowCS2ServerGuidelines: false` (enélkül a plugin nem adhat skint).
     - A szerveren átírt egyéb beállításai (menütípus, kikapcsolt funkciók) megmaradnak;
   - minden üzenet előtagja `[CS2-HUN]`;
