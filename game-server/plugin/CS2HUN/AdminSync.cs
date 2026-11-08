@@ -35,6 +35,8 @@ public sealed class ArenaAdmin
 public sealed class AdminsResponse
 {
     [JsonPropertyName("admins")] public List<ArenaAdmin>? Admins { get; set; }
+    // A VIP-ek SteamID-je (Discord VIP-rang; csak kiemelés, jog nem jár vele: RoleTags.cs).
+    [JsonPropertyName("vips")] public List<string>? Vips { get; set; }
 }
 
 public sealed partial class CS2HUNPlugin
@@ -109,13 +111,16 @@ public sealed partial class CS2HUNPlugin
         Task.Run(async () =>
         {
             List<ArenaAdmin>? admins = null;
+            List<string>? vips = null;
             string? problem = null;
             try
             {
                 using var response = await Http.GetAsync(url);
                 if (response.IsSuccessStatusCode)
                 {
-                    admins = JsonSerializer.Deserialize<AdminsResponse>(await response.Content.ReadAsStringAsync())?.Admins;
+                    var parsed = JsonSerializer.Deserialize<AdminsResponse>(await response.Content.ReadAsStringAsync());
+                    admins = parsed?.Admins;
+                    vips = parsed?.Vips;
                     if (admins == null) problem = "érthetetlen válasz";
                 }
                 else
@@ -152,7 +157,11 @@ public sealed partial class CS2HUNPlugin
                 _adminWarned = false;
                 Logger.LogInformation("CS2HUN: az adminlista újra elérhető.");
             }
-            Server.NextFrame(() => ApplyAdmins(admins!));
+            Server.NextFrame(() =>
+            {
+                ApplyAdmins(admins!);
+                ApplyVips(vips);
+            });
         });
     }
 

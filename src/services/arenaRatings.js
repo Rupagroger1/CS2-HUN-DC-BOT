@@ -8,9 +8,9 @@
 //   és fejlövés-bónusz is járt (így nem kellett új oszlop; az elo_change továbbra is a vesztes vesztesége).
 // - A játékszerver pluginja a friss párbajokat (ki mennyit kapott) a memóriában tartott hírfolyamból kéri le
 //   (getDuelFeed, /cs2-api/<kulcs>/duels), és kiírja a játékosoknak a chatbe.
-// - Visszaélés ellen: ugyanaz a pár 24 órán belül legfeljebb ARENA_ELO_PAIR_DAILY_LIMIT (alap 10) párbajért kap pontot
-//   (egy barát második fiókjával így nem lehet pontot gyűjteni). A többi párbaj is bekerül a naplóba és a győzelmek
-//   közé, csak pont nem jár érte.
+// - Párkorlát: ARENA_ELO_PAIR_DAILY_LIMIT > 0 esetén ugyanaz a pár 24 órán belül legfeljebb ennyi párbajért kap pontot (a
+//   többi is bekerül a naplóba és a győzelmek közé, csak pont nem jár érte). Alapból 0 = nincs korlát, minden párbaj
+//   számít (a tulajdonos döntése, 2026-11-08: „minden párbaj számítson”; korábban alapból 10 volt).
 // - A toplistán csak az szerepel, akinek legalább ARENA_TOPLIST_MIN_DUELS (alap 10) párbaja van.
 // - A párbajnaplóból (arena_duels) a bot naponta törli az ARENA_DUEL_RETENTION_DAYS (alap 90) napnál régebbi sorokat
 //   (a tulajdonos döntése); az összesített pont, győzelem és vereség az arena_players táblában megmarad. 0 = nincs törlés.
@@ -21,7 +21,8 @@ const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('.
 const START_ELO = 1000;
 const K_FACTOR = 32;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_PAIR_DAILY_LIMIT = 10;
+// 0 = nincs párkorlát (minden párbaj számít).
+const DEFAULT_PAIR_DAILY_LIMIT = 0;
 const DEFAULT_MIN_DUELS = 10;
 const MAX_NAME_LENGTH = 64;
 const DEFAULT_RETENTION_DAYS = 90;
@@ -62,6 +63,12 @@ function positiveInt(value, fallback) {
   return Number.isFinite(number) && number > 0 ? number : fallback;
 }
 
+// 0 is érvényes (a párkorlátnál: nincs korlát).
+function nonNegativeInt(value, fallback) {
+  const number = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(number) && number >= 0 ? number : fallback;
+}
+
 function cleanStoredName(name) {
   const text = String(name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
   return text ? text.slice(0, MAX_NAME_LENGTH) : null;
@@ -98,7 +105,7 @@ const PLAYER_COLUMNS = `
 class ArenaRatings {
   constructor({ guildId, pairDailyLimit, minDuels, retentionDays, now } = {}) {
     this.guildId = guildId ?? null;
-    this.pairDailyLimit = positiveInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
+    this.pairDailyLimit = nonNegativeInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
     this.minDuels = positiveInt(minDuels, DEFAULT_MIN_DUELS);
     this.retentionDays = parseRetentionDays(retentionDays);
     this.pruneTimer = null;
@@ -178,14 +185,19 @@ class ArenaRatings {
       const winnerElo = toInt(winnerRow?.elo ?? START_ELO);
       const loserElo = toInt(loserRow?.elo ?? START_ELO);
 
-      const pair = await db.get(
-        `SELECT COUNT(*) AS count FROM arena_duels
-         WHERE guild_id = ? AND rated >= 1 AND occurred_at > ?
-           AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
-        guildId, occurredAt - DAY_MS, winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
-      );
-      const pairCount = toInt(pair?.count);
-      const rated = pairCount < this.pairDailyLimit;
+      // A pár 24 órán belül már számított párbajai (csak párkorlátnál kérdezzük le; korlát nélkül 0).
+      let pairCount = 0;
+      let rated = true;
+      if (this.pairDailyLimit > 0) {
+        const pair = await db.get(
+          `SELECT COUNT(*) AS count FROM arena_duels
+           WHERE guild_id = ? AND rated >= 1 AND occurred_at > ?
+             AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
+          guildId, occurredAt - DAY_MS, winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
+        );
+        pairCount = toInt(pair?.count);
+        rated = pairCount < this.pairDailyLimit;
+      }
       const change = rated ? eloChange(winnerElo, loserElo) : 0;
       const bonus = rated && headshot ? HEADSHOT_BONUS : 0;
       let ratedValue = RATED_NO;

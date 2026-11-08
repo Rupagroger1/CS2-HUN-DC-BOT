@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- A saját aréna CounterStrikeSharp-tól független részeinek próbája kamu adatokkal: arénakeresés a kezdőpontokból
        (Arena/ArenaLayout.cs), a szabad játékosok párosítása (Arena/Matchmaker.cs), és hogy a csapata szerint ki kerül a
-       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs). Futtatás:
+       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), és az admin/VIP rang (PlayerRoles.cs). Futtatás:
        dotnet run, a projekt: scripts/arena-core-test -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -14,5 +14,8 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/Matchmaker.cs" Link="Matchmaker.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaRules.cs" Link="ArenaRules.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/RankRevealGate.cs" Link="RankRevealGate.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaConfig.cs" Link="ArenaConfig.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaLoadout.cs" Link="ArenaLoadout.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/PlayerRoles.cs" Link="PlayerRoles.cs" />
   </ItemGroup>
 </Project>

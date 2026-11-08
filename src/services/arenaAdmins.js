@@ -9,6 +9,10 @@
 //
 // A /stat-összekötés önbevallás (nincs tulajdonjog-igazolás), ezért minden változás (felvétel, rangváltás, levétel,
 // másik Steam-fiók) bekerül az admin-naplóba: a tulajdonos látja, ki melyik Steam-fiókkal kapott játékbeli admint.
+//
+// VIP-ek (a tulajdonos döntése, 2026-11-08: „az adminok meg a VIP legyenek külön kiemelve a TAB-on meg mindenhol”): aki a
+// Discordon VIP-rangú (VIP_ROLE_ID) és összekötötte a Steam-fiókját, a plugin a TAB-on, a chatben és a belépési üzenetben
+// kiemeli. Jogot nem kap; aki admin is, az adminként szerepel.
 const { getJsonState, initDatabase, setJsonState } = require('../database');
 const {
   ADMIN_LEVEL_ROLE_IDS,
@@ -17,6 +21,7 @@ const {
   memberHasAnyRole,
 } = require('./commandAccess');
 const { ensureMemberDirectory } = require('./memberDirectory');
+const { VIP_ROLE_ID } = require('./vipReward');
 
 // A játékbeli teljes jog (Tulajdonos, @css/root) csak a Discord-szerver tulajdonosáé: a Discord „Adminisztrátor”
 // jogosultságot más is kaphat (pl. egy FőAdmin rang), ő a rangja szerinti jogot kapja.
@@ -49,6 +54,15 @@ class ArenaAdmins {
     this.pending = null;
     this.snapshot = null;
     this.ensureDirectory = options.ensureDirectory ?? ensureMemberDirectory;
+    this.vipRoleId = options.vipRoleId ?? VIP_ROLE_ID;
+    // A legutóbbi sikeres összeállítás VIP-jei (SteamID-k); hibánál ez marad.
+    this.vips = [];
+  }
+
+  // A VIP-ek SteamID-i (az adminlistával együtt áll össze, ugyanazzal a gyorsítótárral).
+  async getVips() {
+    await this.getAdmins();
+    return this.vips;
   }
 
   guild() {
@@ -92,6 +106,7 @@ class ArenaAdmins {
     const db = await initDatabase();
     const links = await db.all('SELECT discord_id, steam_id64 FROM user_steam_links');
     const admins = [];
+    const vips = [];
     const seen = new Set();
     for (const link of links) {
       const discordId = String(link.discord_id ?? '');
@@ -100,11 +115,18 @@ class ArenaAdmins {
       const member = guild.members?.cache?.get(discordId);
       if (!member || member.user?.bot) continue;
       const rank = rankOf(member, guild);
-      if (!rank) continue;
+      if (!rank) {
+        if (this.vipRoleId && memberHasAnyRole(member, [this.vipRoleId])) {
+          seen.add(steamId);
+          vips.push(steamId);
+        }
+        continue;
+      }
       seen.add(steamId);
       admins.push({ steamid: steamId, rank, discordId, name: member.displayName ?? member.user?.username ?? null });
     }
     await this.logChanges(guild, admins);
+    this.vips = vips;
     return admins.map(({ steamid, rank }) => ({ steamid, rank }));
   }
 

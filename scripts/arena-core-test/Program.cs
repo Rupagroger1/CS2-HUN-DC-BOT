@@ -119,5 +119,68 @@ Check("két játékos egymástól függetlenül", gate.ShouldReveal(kopy, true, 
 gate.Forget(kopy);
 Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 20000));
 
+// --- Egy párbaj fegyverei (ArenaLoadout.cs): mindkét játékosnak ugyanaz; csak népszerű fegyverek (a tulajdonos, 2026-11-08) ---
+var rounds = ArenaConfig.DefaultRounds();
+ArenaRoundConfig R(string name) => rounds.Single(r => r.Name == name);
+var rng = new Random(2026);
+Check("körök: AK-47, M4, AWP, Scout, Deagle, Kés, Zeus", rounds.Select(r => r.Name).SequenceEqual(new[] { "AK-47", "M4", "AWP", "Scout", "Deagle", "Kés", "Zeus" }));
+var allowed = new HashSet<string> { "", "weapon_ak47", "weapon_m4a1_silencer", "weapon_m4a1", "weapon_awp", "weapon_ssg08", "weapon_deagle", "weapon_taser" };
+var picks = Enumerable.Range(0, 20000).Select(_ => ArenaLoadouts.PickRound(rounds, rng)).ToList();
+var loadouts = picks.Select(r => ArenaLoadouts.Pick(r, 0, 0, rng)).ToList();
+Check("csak népszerű fegyverek (AK, M4, AWP, Scout, Deagle, Zeus, kés)", loadouts.All(l => allowed.Contains(l.Primary) && allowed.Contains(l.Secondary)));
+double Share(string name) => picks.Count(r => r.Name == name) / 20000.0;
+Check("gyakoriság: AK-47 és M4 ~22%, AWP és Scout ~17%, Deagle ~14%", Share("AK-47") is > 0.20 and < 0.24 && Share("M4") is > 0.20 and < 0.24
+    && Share("AWP") is > 0.15 and < 0.19 && Share("Scout") is > 0.15 and < 0.19 && Share("Deagle") is > 0.12 and < 0.16,
+    string.Join(" ", rounds.Select(r => $"{r.Name}:{Share(r.Name):P1}")));
+Check("kés néha (~5%), Zeus ritkán (~3%)", Share("Kés") is > 0.04 and < 0.06 && Share("Zeus") is > 0.02 and < 0.04, $"Kés:{Share("Kés"):P1} Zeus:{Share("Zeus"):P1}");
+var m4 = Enumerable.Range(0, 400).Select(_ => ArenaLoadouts.Pick(R("M4"), 0, 0, rng)).ToList();
+Check("M4-kör: M4A1-S vagy M4A4 (egy párbajban egy, mindkét félnek), mindkettő előfordul",
+    m4.All(l => l.Primary is "weapon_m4a1_silencer" or "weapon_m4a1") && m4.Any(l => l.Primary == "weapon_m4a1") && m4.Any(l => l.Primary == "weapon_m4a1_silencer"));
+Check("a puska, az AWP és a Scout mellé Deagle", new[] { "AK-47", "M4", "AWP", "Scout" }.All(n => ArenaLoadouts.Pick(R(n), 0, 0, rng).Secondary == "weapon_deagle"));
+Check("Deagle-kör: csak Deagle", ArenaLoadouts.Pick(R("Deagle"), 0, 0, rng) is { Primary: "", Secondary: "weapon_deagle" });
+Check("késkör: se elsődleges, se pisztoly (csak a kés)", ArenaLoadouts.Pick(R("Kés"), 0, 0, rng) is { Primary: "", Secondary: "" });
+Check("Zeus-kör: Zeus, pisztoly nélkül", ArenaLoadouts.Pick(R("Zeus"), 0, 0, rng) is { Primary: "weapon_taser", Secondary: "" });
+Check("nevek: AK-47, M4A1-S, M4A4, Scout, Deagle, Zeus; késkörben üres (a kör neve: Kés)",
+    ArenaLoadouts.WeaponName(new("weapon_ak47", "weapon_deagle", ArenaSpecial.None)) == "AK-47"
+    && ArenaLoadouts.WeaponName(new("weapon_m4a1_silencer", "", ArenaSpecial.None)) == "M4A1-S"
+    && ArenaLoadouts.WeaponName(new("weapon_m4a1", "", ArenaSpecial.None)) == "M4A4"
+    && ArenaLoadouts.WeaponName(new("weapon_ssg08", "", ArenaSpecial.None)) == "Scout"
+    && ArenaLoadouts.WeaponName(new("", "weapon_deagle", ArenaSpecial.None)) == "Deagle"
+    && ArenaLoadouts.WeaponName(new("weapon_taser", "", ArenaSpecial.None)) == "Zeus"
+    && ArenaLoadouts.WeaponName(new("", "", ArenaSpecial.None)) == "");
+Check("0 súly kimarad, ha mind 0: egyenlő eséllyel", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.PickRound(new List<ArenaRoundConfig>
+    { new() { Name = "a", Weight = 0 }, new() { Name = "b", Weight = 3 } }, rng).Name == "b")
+    && Enumerable.Range(0, 200).Select(_ => ArenaLoadouts.PickRound(new List<ArenaRoundConfig> { new() { Name = "a", Weight = 0 }, new() { Name = "b", Weight = 0 } }, rng).Name).Distinct().Count() == 2);
+
+// --- Különleges kör: noscope csak mesterlövész-fegyvernél, csak fejlövés csak lőfegyveres körben; ritkán ---
+Check("noscope 100%-kal: AWP- és Scout-körben mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("AWP"), 1, 0, rng).Special == ArenaSpecial.NoScope
+    && ArenaLoadouts.Pick(R("Scout"), 1, 0, rng).Special == ArenaSpecial.NoScope));
+Check("noscope 100%-kal sem puskánál, Deagle-nél", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.Pick(R("AK-47"), 1, 0, rng).Special != ArenaSpecial.NoScope
+    && ArenaLoadouts.Pick(R("Deagle"), 1, 0, rng).Special != ArenaSpecial.NoScope));
+Check("0 eséllyel nincs különleges kör", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.Pick(R("AWP"), 0, 0, rng).Special == ArenaSpecial.None
+    && ArenaLoadouts.Pick(R("AK-47"), 0, 0, rng).Special == ArenaSpecial.None));
+Check("csak fejlövés 100%-kal: puskánál és Deagle-nél mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("AK-47"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly
+    && ArenaLoadouts.Pick(R("Deagle"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly));
+Check("csak fejlövés 100%-kal sem kés- és Zeus-körben", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("Kés"), 0, 1, rng).Special == ArenaSpecial.None
+    && ArenaLoadouts.Pick(R("Zeus"), 0, 1, rng).Special == ArenaSpecial.None));
+var defaults = new ArenaConfig();
+var awpSpecials = Enumerable.Range(0, 10000).Select(_ => ArenaLoadouts.Pick(R("AWP"), defaults.NoScopeChance, defaults.HeadshotOnlyChance, rng).Special).ToList();
+var noScopeShare = awpSpecials.Count(s => s == ArenaSpecial.NoScope) / 10000.0;
+Check("alapbeállítással az AWP-párbajok ~20%-a noscope (ritkán)", noScopeShare is > 0.17 and < 0.23, noScopeShare.ToString("P1"));
+var rifleSpecials = Enumerable.Range(0, 10000).Select(_ => ArenaLoadouts.Pick(R("AK-47"), defaults.NoScopeChance, defaults.HeadshotOnlyChance, rng).Special).ToList();
+var headshotShare = rifleSpecials.Count(s => s == ArenaSpecial.HeadshotOnly) / 10000.0;
+Check("alapbeállítással a puska-párbajok ~7%-a csak fejlövés", headshotShare is > 0.05 and < 0.09, headshotShare.ToString("P1"));
+Check("hibás esély (2, -1): 0 és 1 közé vágva", ArenaLoadouts.Pick(R("AWP"), 2, -1, rng).Special == ArenaSpecial.NoScope
+    && ArenaLoadouts.Pick(R("AK-47"), -1, -1, rng).Special == ArenaSpecial.None);
+Check("vér nélkül alapból (NoBlood)", defaults.NoBlood);
+
+// --- Admin és VIP kiemelése (PlayerRoles.cs) ---
+Check("Discord-tulajdonos: TULAJ", PlayerRoles.Resolve("tulajdonos", false, false, false) == PlayerRole.Owner);
+Check("Discord-admin (FőAdmin, Admin, Próbaidős): ADMIN, akkor is, ha VIP-rangja is van", new[] { "foadmin", "admin", "probaidos" }.All(r => PlayerRoles.Resolve(r, false, false, true) == PlayerRole.Admin));
+Check("admins.json-tulajdonos (@css/root): TULAJ", PlayerRoles.Resolve(null, true, true, false) == PlayerRole.Owner);
+Check("SimpleAdmin-admin (@css/generic): ADMIN", PlayerRoles.Resolve(null, false, true, false) == PlayerRole.Admin);
+Check("VIP-rangú, nem admin: VIP", PlayerRoles.Resolve(null, false, false, true) == PlayerRole.Vip);
+Check("se admin, se VIP: nincs kiemelés", PlayerRoles.Resolve(null, false, false, false) == PlayerRole.None);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

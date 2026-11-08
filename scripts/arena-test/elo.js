@@ -111,7 +111,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('nagy különbségnél is legalább 1', eloChange(3000, 100) === 1);
   });
 
-  const ratings = new ArenaRatings({ guildId });
+  // A próbák nagy része a beállított párkorláttal (10) fut; az alapértelmezést (0 = nincs korlát) az E4b nézi.
+  const ratings = new ArenaRatings({ guildId, pairDailyLimit: 10 });
   const ingest = new ArenaLogIngest({ ratings });
   const playerRow = (id) => raw().get('SELECT elo, wins, losses, name FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', guildId, id);
   const duelCount = async () => Number((await raw().get('SELECT COUNT(*) AS n FROM arena_duels'))?.n ?? 0);
@@ -147,7 +148,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     await ingest.ingestText([world('Warmup_End'), world('Round_Start')].join('\n'));
   });
 
-  await section('E4 ugyanaz a pár naponta legfeljebb 10 párbajért kap pontot', async () => {
+  await section('E4 beállított párkorlát (ARENA_ELO_PAIR_DAILY_LIMIT=10): ugyanaz a pár naponta legfeljebb 10 párbajért kap pontot', async () => {
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
     const lines = [world('Round_Start')];
@@ -167,6 +168,28 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('24 óra múlva újra számít', next[0]?.rated === true && Number((await playerRow(ID.anna)).elo) > beforeAnna, JSON.stringify(next));
     const other = await ingest.ingestText(kill(players.anna(), players.dani()));
     check('más ellenféllel közben is számít', other[0]?.rated === true);
+  });
+
+  await section('E4b alapból nincs párkorlát: minden párbaj számít (a tulajdonos döntése, 2026-11-08)', async () => {
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+    const unlimited = new ArenaRatings({ guildId });
+    check('alapból 0 (nincs korlát)', unlimited.pairDailyLimit === 0, String(unlimited.pairDailyLimit));
+    check('a .env-ben 0: nincs korlát', new ArenaRatings({ guildId, pairDailyLimit: '0' }).pairDailyLimit === 0);
+    check('hibás érték: az alapértelmezés (0)', new ArenaRatings({ guildId, pairDailyLimit: 'sok' }).pairDailyLimit === 0
+      && new ArenaRatings({ guildId, pairDailyLimit: '-3' }).pairDailyLimit === 0);
+    check('a .env-ben 10: korlát 10', new ArenaRatings({ guildId, pairDailyLimit: '10' }).pairDailyLimit === 10);
+    const free = new ArenaLogIngest({ ratings: unlimited });
+    const lines = [world('Round_Start')];
+    for (let i = 0; i < 25; i += 1) {
+      lines.push(i % 2 === 0 ? kill(players.anna(), players.bela()) : kill(players.bela(), players.anna()));
+    }
+    const results = await free.ingestText(lines.join('\n'));
+    check('25 párbaj egymás ellen 24 órán belül: mind számít', results.length === 25 && results.every((result) => result.rated), JSON.stringify(results.map((r) => r.rated)));
+    const anna = await playerRow(ID.anna);
+    const bela = await playerRow(ID.bela);
+    check('a pontok összege nem változik (2000)', Number(anna.elo) + Number(bela.elo) === 2000, `${anna.elo} + ${bela.elo}`);
+    check('a hírfolyam 0-t küld a pluginnak (nem ír „nem számított” sort)', unlimited.getDuelFeed(-1).pairDailyLimit === 0);
   });
 
   await section('E5 toplista, helyezés, profil-adatok', async () => {
@@ -392,6 +415,19 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     try { await settle(cold.getAdmins()); } catch (error) { coldError = error; }
     check('ha még nincs lista és a taglista sem teljes: hiba (a plugin ilyenkor nem változtat)', Boolean(coldError), String(coldError));
 
+    // VIP-ek (a tulajdonos döntése, 2026-11-08): Discord VIP-rang + Steam-összekötés; aki admin is, az csak adminként.
+    const { VIP_ROLE_ID } = require(src('services/vipReward.js'));
+    const vipUser = await env.user('Vipes');
+    const VIP_STEAM = '76561197960260004';
+    await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', vipUser.id, VIP_STEAM, Date.now(), Date.now());
+    member(vipUser).roles.cache.set(VIP_ROLE_ID, { id: VIP_ROLE_ID });
+    member(cili).roles.cache.set(VIP_ROLE_ID, { id: VIP_ROLE_ID });
+    const vipCheck = new ArenaAdmins(discord.client, { guildId, ensureDirectory: async () => true });
+    const vips = await settle(vipCheck.getVips());
+    check('VIP: a VIP-rangú, összekötött tag a listán; a VIP-rangú admin csak adminként', vips.includes(VIP_STEAM) && !vips.includes(ID.cili)
+      && byId(await settle(vipCheck.getAdmins()))[ID.cili] === 'admin' && !byId(await settle(vipCheck.getAdmins()))[VIP_STEAM], JSON.stringify(vips));
+    check('VIP: jogot nem kap (nincs az adminlistán)', !Object.keys(byId(await settle(vipCheck.getAdmins()))).includes(VIP_STEAM));
+
     const token = 'a'.repeat(20) + 'B_c-123456';
     const port = await freePort();
     const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: restarted });
@@ -401,6 +437,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
     check('végpont: 200, SteamID és rang, név és Discord-azonosító nélkül', res.status === 200 && byId(body.admins ?? [])[ID.cili] === 'admin'
       && !/discord|name|1\d{17}/i.test(res.body), res.body);
+    check('végpont: a VIP-ek SteamID-je külön listában', Array.isArray(body.vips) && body.vips.includes(VIP_STEAM) && !body.vips.includes(ID.cili), res.body);
     receiver.stop();
     const port2 = await freePort();
     const failing = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: cold });

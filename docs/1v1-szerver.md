@@ -314,15 +314,26 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - a győztes a saját arénájában marad, az új ellenfél oda érkezik; az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
-        - körtípus: puska (AK-47 / M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), Glock / USP-S, páncél,
-          sisak; „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
+        - **csak népszerű fegyverek, mindkét játékosnak ugyanaz** (a tulajdonos kérése és javaslata, 2026-11-08): a kör a
+          súlya szerinti eséllyel jön (`Arena.Rounds` a CS2HUN.json-ban, `Weight`): AK-47 22%, M4 (M4A1-S vagy M4A4)
+          22%, AWP 17%, Scout 17%, Deagle 14%, kés 5%, Zeus 3%. A puskák, az AWP és a Scout mellé Desert Eagle jár, a
+          késkörben csak kés, a Zeus-körben Zeus. Páncél, sisak. Középen pl. „M4 – M4A1-S” (`ArenaLoadout.cs`);
+        - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
+          nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
+          fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Középen pirossal kiírva. Állítható: `Arena.NoScopeChance`,
+          `Arena.HeadshotOnlyChance` (0 = soha);
+        - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
+          arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
           az ellenfél (ELO-val);
         - **nincs assist** (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, m.tamas egy másik arénából): a CS2
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
           ellenfél is kapott. Minden párbaj elején mindkét játékos sebzésnaplója kiürül, és ha a CS2 mégis adna assistot,
           a halálhírből (kill-feed) a plugin kiveszi;
-        - **vérfoltok:** a falakon maradó vért a CS2 a játékosok gépén rajzolja; a szerver nem tudja letörölni (az
-          `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik, és csak annak, aki beírja).
+        - **nincs vér** (`Arena.NoBlood`, a tulajdonos kérése, 2026-11-08): a K4-Arenas köreinél az új kör letörölte a
+          vérfoltokat, a folyamatos újraéledésnél nincs új kör, és a szerver nem tudja letörölni őket (az `r_cleardecals`
+          a CS2-ben csak `sv_cheats` mellett működik, és csak annak, aki beírja). Ezért ki sem alakulnak: a párbajozók
+          teste „nem vérzik” (`m_nBloodType` = nincs), és a találat sem vérzik (`ShouldBleed` = hamis). Ha a lövő
+          gépén a CS2 mégis rajzolna vért (a kliens előre jelzi a találatot), azt a szerver nem tudja megakadályozni.
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,
@@ -379,6 +390,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       válaszol, semmit nem változtat. Belépéskor az admin egy sorban látja a rangját. A bot minden változást (felvétel,
       rangváltás, levétel, Steam-csere) az admin-naplóba ír, a Steam-profil linkjével, mert a `/stat`-összekötés
       önbevallás (`src/services/arenaAdmins.js`).
+    - **Admin és VIP kiemelése** (`RoleTags.cs`, `PlayerRoles.cs`; a tulajdonos döntése, 2026-11-08: „az adminok meg a
+      VIP legyenek külön kiemelve a TAB-on meg mindenhol, ahol lehet”):
+      - **ki:** a Discord-rangból kapott adminok (a Discord-szerver tulajdonosa „TULAJ”, a többi „ADMIN”), a
+        `configs/admins.json` és a SimpleAdmin adminjai (`@css/root`: TULAJ, `@css/generic`: ADMIN), és a VIP-ek: akinek a
+        Discordon VIP-rangja van (`VIP_ROLE_ID`) és a `/stat`-tal összekötötte a Steam-fiókját. A VIP-listát a bot az
+        adminlistával együtt adja (`vips`); jogot nem kapnak;
+      - **TAB és kill-feed:** a klán-tagben, „[ADMIN · ARÉNA 3] Rupa” (a CS2 a nevet nem tudja színezni);
+      - **chat:** színes előtag, piros „[ADMIN] Rupa: …”, arany „[VIP] Kopy: …”. A játék chat-üzenetét (SayText2) a plugin a
+        kiküldés előtt írja át, csak a nevet: a parancsok és a SimpleAdmin némítása érintetlen;
+      - **belépési üzenet:** „[ADMIN] Rupa csatlakozott · …”;
+      - `RoleTags: false` kikapcsolja.
     - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
       (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
       tábláiba (ugyanúgy, mint a játékbeli `!ws` menü). Utána a WeaponPaints újratölti a skineket (`wp_refresh`): halott
@@ -568,10 +590,12 @@ egy ellen.
 - Mindenki **1000** ponttal indul. Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot
   kap, a vesztes −16-ot veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24).
 - **Fejlövés:** fejlövéses győzelemért a győztes **+1** pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke
-  mintájára); a vesztestől ezért nem von le többet. A napi korlát fölötti párbajnál bónusz sincs.
-- **Visszaélés ellen:** ugyanaz a két játékos 24 órán belül legfeljebb **10** párbajért kap pontot
-  (`ARENA_ELO_PAIR_DAILY_LIMIT`). A többi is bekerül a naplóba és a győzelmek közé, csak pont nem jár érte, így egy barát
-  második fiókjával nem lehet pontot gyűjteni.
+  mintájára); a vesztestől ezért nem von le többet.
+- **Minden párbaj számít** (a tulajdonos döntése, 2026-11-08: „Ne írja ezt ki, minden párbaj számítson!”): nincs napi
+  párkorlát. Korábban ugyanaz a két játékos 24 órán belül legfeljebb 10 párbajért kapott pontot, a többi után a játékban
+  „Ez a párbaj … ellen nem számított az ELO-ba” sor jött. Visszakapcsolható: `ARENA_ELO_PAIR_DAILY_LIMIT=10` a bot
+  `.env`-jében (a korlát fölötti párbaj is bekerül a naplóba és a győzelmek közé, csak pont és fejlövés-bónusz nem jár
+  érte). Korlát nélkül egy barát második fiókjával is lehet pontot gyűjteni: ha ilyet látsz, ezzel kapcsold vissza.
 - A toplistára az kerül, akinek legalább **10** párbaja van (`ARENA_TOPLIST_MIN_DUELS`).
 - Ugyanaz a naplósor kétszer nem számít (ha a játékszerver újraküldené).
 
