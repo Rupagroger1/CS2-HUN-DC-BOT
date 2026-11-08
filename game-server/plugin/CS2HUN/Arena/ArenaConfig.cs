@@ -23,6 +23,12 @@ public sealed class ArenaConfig
     // „ARÉNA 3” a név előtt (a CS2 szögletes zárójelbe teszi: „[ARÉNA 3] Rupa”).
     [JsonPropertyName("ClanTags")] public bool ClanTags { get; set; } = true;
 
+    // Különleges kör (ArenaLoadout.cs): mesterlövész-fegyvernél (AWP, Scout) ennyi eséllyel noscope, bármelyik körben ennyi
+    // eséllyel „csak fejlövés”. 0 = soha.
+    [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
+    [JsonPropertyName("HeadshotOnlyChance")] public double HeadshotOnlyChance { get; set; } = 0.07;
+
+    // A kör T és CT fegyvere közül (és a két pisztoly közül) véletlenül egy, mindkét játékosnak ugyanaz (ArenaLoadout.cs).
     [JsonPropertyName("Rounds")] public List<ArenaRoundConfig> Rounds { get; set; } = DefaultRounds();
 
     // A K4-es választás szerint (puska, AWP, pisztoly, Scout).
@@ -38,7 +44,8 @@ public sealed class ArenaConfig
 public sealed class ArenaRoundConfig
 {
     [JsonPropertyName("Name")] public string Name { get; set; } = "";
-    // Elsődleges fegyver oldalanként (üres: nincs, pl. pisztolykör).
+    // A kör két elsődleges fegyvere (üres: nincs, pl. pisztolykör); a párbajban mindketten ugyanazt kapják, a kettő közül
+    // véletlenül.
     [JsonPropertyName("T")] public string T { get; set; } = "";
     [JsonPropertyName("Ct")] public string Ct { get; set; } = "";
     [JsonPropertyName("TSecondary")] public string TSecondary { get; set; } = "weapon_glock";

@@ -314,8 +314,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - a győztes a saját arénájában marad, az új ellenfél oda érkezik; az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
-        - körtípus: puska (AK-47 / M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), Glock / USP-S, páncél,
-          sisak; „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
+        - körtípus: puska (AK-47 vagy M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), mellé Glock vagy
+          USP-S, páncél, sisak. **Mindkét játékos ugyanazt a fegyvert kapja** (a tulajdonos kérése, 2026-11-08): a kör két
+          fegyvere közül véletlenül egyet (`ArenaLoadout.cs`); középen „Puska – AK-47”;
+        - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
+          nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), bármelyik párbajban 7% eséllyel **csak
+          fejlövés** (más találat nem sebez). Középen pirossal kiírva. Állítható: `Arena.NoScopeChance`,
+          `Arena.HeadshotOnlyChance` (0 = soha);
+        - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
+          arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
           az ellenfél (ELO-val);
         - **nincs assist** (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, m.tamas egy másik arénából): a CS2
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
@@ -568,10 +575,12 @@ egy ellen.
 - Mindenki **1000** ponttal indul. Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot
   kap, a vesztes −16-ot veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24).
 - **Fejlövés:** fejlövéses győzelemért a győztes **+1** pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke
-  mintájára); a vesztestől ezért nem von le többet. A napi korlát fölötti párbajnál bónusz sincs.
-- **Visszaélés ellen:** ugyanaz a két játékos 24 órán belül legfeljebb **10** párbajért kap pontot
-  (`ARENA_ELO_PAIR_DAILY_LIMIT`). A többi is bekerül a naplóba és a győzelmek közé, csak pont nem jár érte, így egy barát
-  második fiókjával nem lehet pontot gyűjteni.
+  mintájára); a vesztestől ezért nem von le többet.
+- **Minden párbaj számít** (a tulajdonos döntése, 2026-11-08: „Ne írja ezt ki, minden párbaj számítson!”): nincs napi
+  párkorlát. Korábban ugyanaz a két játékos 24 órán belül legfeljebb 10 párbajért kapott pontot, a többi után a játékban
+  „Ez a párbaj … ellen nem számított az ELO-ba” sor jött. Visszakapcsolható: `ARENA_ELO_PAIR_DAILY_LIMIT=10` a bot
+  `.env`-jében (a korlát fölötti párbaj is bekerül a naplóba és a győzelmek közé, csak pont és fejlövés-bónusz nem jár
+  érte). Korlát nélkül egy barát második fiókjával is lehet pontot gyűjteni: ha ilyet látsz, ezzel kapcsold vissza.
 - A toplistára az kerül, akinek legalább **10** párbaja van (`ARENA_TOPLIST_MIN_DUELS`).
 - Ugyanaz a naplósor kétszer nem számít (ha a játékszerver újraküldené).
 

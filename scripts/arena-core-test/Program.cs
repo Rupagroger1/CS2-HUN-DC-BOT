@@ -119,5 +119,45 @@ Check("két játékos egymástól függetlenül", gate.ShouldReveal(kopy, true, 
 gate.Forget(kopy);
 Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 20000));
 
+// --- Egy párbaj fegyverei (ArenaLoadout.cs): mindkét játékosnak ugyanaz, a kör két fegyvere közül véletlenül ---
+var rounds = ArenaConfig.DefaultRounds();
+var rifle = rounds.Single(r => r.Name == "Puska");
+var awp = rounds.Single(r => r.Name == "AWP");
+var pistol = rounds.Single(r => r.Name == "Pisztoly");
+var scout = rounds.Single(r => r.Name == "Scout");
+var rng = new Random(2026);
+var rifles = Enumerable.Range(0, 400).Select(_ => ArenaLoadouts.Pick(rifle, 0, 0, rng)).ToList();
+Check("puska: csak AK-47 vagy M4A1-S, mindkettő előfordul (egy párbajban egy fegyver, mindkét félnek)",
+    rifles.All(l => l.Primary is "weapon_ak47" or "weapon_m4a1_silencer")
+    && rifles.Any(l => l.Primary == "weapon_ak47") && rifles.Any(l => l.Primary == "weapon_m4a1_silencer"),
+    string.Join(",", rifles.Select(l => l.Primary).Distinct()));
+Check("pisztoly a puska mellé: Glock vagy USP-S, mindkettő előfordul",
+    rifles.All(l => l.Secondary is "weapon_glock" or "weapon_usp_silencer")
+    && rifles.Any(l => l.Secondary == "weapon_glock") && rifles.Any(l => l.Secondary == "weapon_usp_silencer"));
+var pistols = Enumerable.Range(0, 200).Select(_ => ArenaLoadouts.Pick(pistol, 1, 0, rng)).ToList();
+Check("pisztolykör: nincs elsődleges, a pisztoly közös, és nincs noscope", pistols.All(l => l.Primary == "" && l.Secondary.Length > 0 && l.Special != ArenaSpecial.NoScope));
+Check("pisztolykör neve: a pisztoly (pl. USP-S)", ArenaLoadouts.WeaponName(new ArenaLoadout("", "weapon_usp_silencer", ArenaSpecial.None)) == "USP-S");
+Check("AWP-kör: mindkettőnek AWP", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(awp, 0, 0, rng).Primary == "weapon_awp"));
+Check("fegyvernevek: AK-47, M4A1-S, Scout", ArenaLoadouts.WeaponName(new("weapon_ak47", "", ArenaSpecial.None)) == "AK-47"
+    && ArenaLoadouts.WeaponName(new("weapon_m4a1_silencer", "", ArenaSpecial.None)) == "M4A1-S"
+    && ArenaLoadouts.WeaponName(new("weapon_ssg08", "", ArenaSpecial.None)) == "Scout");
+
+// --- Különleges kör: noscope csak mesterlövész-fegyvernél, csak fejlövés bármikor; ritkán ---
+Check("noscope 100%-kal: AWP- és Scout-körben mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(awp, 1, 0, rng).Special == ArenaSpecial.NoScope
+    && ArenaLoadouts.Pick(scout, 1, 0, rng).Special == ArenaSpecial.NoScope));
+Check("noscope 100%-kal sem puskánál", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.Pick(rifle, 1, 0, rng).Special != ArenaSpecial.NoScope));
+Check("0 eséllyel nincs különleges kör", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.Pick(awp, 0, 0, rng).Special == ArenaSpecial.None
+    && ArenaLoadouts.Pick(rifle, 0, 0, rng).Special == ArenaSpecial.None));
+Check("csak fejlövés 100%-kal: puskánál mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(rifle, 0, 1, rng).Special == ArenaSpecial.HeadshotOnly));
+var defaults = new ArenaConfig();
+var awpSpecials = Enumerable.Range(0, 10000).Select(_ => ArenaLoadouts.Pick(awp, defaults.NoScopeChance, defaults.HeadshotOnlyChance, rng).Special).ToList();
+var noScopeShare = awpSpecials.Count(s => s == ArenaSpecial.NoScope) / 10000.0;
+Check("alapbeállítással az AWP-párbajok ~20%-a noscope (ritkán)", noScopeShare is > 0.17 and < 0.23, noScopeShare.ToString("P1"));
+var rifleSpecials = Enumerable.Range(0, 10000).Select(_ => ArenaLoadouts.Pick(rifle, defaults.NoScopeChance, defaults.HeadshotOnlyChance, rng).Special).ToList();
+var headshotShare = rifleSpecials.Count(s => s == ArenaSpecial.HeadshotOnly) / 10000.0;
+Check("alapbeállítással a puska-párbajok ~7%-a csak fejlövés", headshotShare is > 0.05 and < 0.09, headshotShare.ToString("P1"));
+Check("hibás esély (2, -1): 0 és 1 közé vágva", ArenaLoadouts.Pick(awp, 2, -1, rng).Special == ArenaSpecial.NoScope
+    && ArenaLoadouts.Pick(rifle, -1, -1, rng).Special == ArenaSpecial.None);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

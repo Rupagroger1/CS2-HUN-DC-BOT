@@ -224,6 +224,12 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     if (dirs.has(`${CSS_DIR}/plugins/CS2-SimpleAdmin`)) {
       let sa = {};
       try { sa = files.has(SA_CONFIG) ? parseCssJson(files.get(SA_CONFIG).content).DatabaseConfig ?? {} : {}; } catch { sa = { hibas: true }; }
+      // A SimpleAdmin frissítés-ellenőrzése (a saját weboldalán) időnként időtúllépéssel hibát ír: ártalmatlan.
+      if (panel.saVersionTimeout) {
+        appendLog('[EROR] plugin:CS2-SimpleAdmin (RELEASE) An error occurred while checking version.\n'
+          + '    System.Threading.Tasks.TaskCanceledException: The request was canceled due to the configured HttpClient.Timeout of 3 seconds elapsing.\n'
+          + '     ---> System.TimeoutException: A task was canceled.\n');
+      }
       appendLog(sa.DatabaseType === 'MySQL' && sa.DatabaseHost === 'db.kamu.hu' && sa.DatabasePassword === DB_PASSWORD
         ? '[INFO] (cssharp:PluginContext) Finished loading plugin CS2-SimpleAdmin\n'
         : '[EROR] (plugin:CS2-SimpleAdmin) Unable to connect to the database\nMySqlConnector.MySqlException: Access denied for user \'u7_kamu\'\n   at MySqlConnector.Core.ServerSession.ConnectAsync\n');
@@ -1220,6 +1226,14 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       check(`aréna-menü (${name}): piros, érthető üzenettel, és semmi nem kerül fel`, badMenu.code !== 0 && pattern.test(badMenu.out)
         && panel.uploads.length === uploadsBeforeMenu, badMenu.out.slice(-600));
     }
+
+    // A SimpleAdmin frissítés-ellenőrzésének időtúllépése (2026-11-08 élesben): nem piros, csak megjegyzés.
+    panel.saVersionTimeout = true;
+    const versionTimeout = await runScript(panel, { action: 'install-addons' });
+    panel.saVersionTimeout = false;
+    check('kiegészítők: a SimpleAdmin frissítés-ellenőrzésének időtúllépése nem piros (ártalmatlan, megjegyzéssel)', versionTimeout.code === 0
+      && !/Egy kiegészítő plugin hibát jelzett/.test(versionTimeout.out) && /nem érte el a frissítés-ellenőrzés címét/.test(versionTimeout.out),
+      versionTimeout.out.slice(-600));
 
     // Rossz adatbázis-jelszó: a futás piros, a hibasorral.
     panel.databases[0].password = 'mas-jelszo';

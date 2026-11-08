@@ -392,7 +392,7 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   (a Steam nyilvános `GetCollectionDetails` API-ja kulcs nélkül megadja a pályákat), vagy a bot küldhetné a pillanatképben.
 - **A szerver parancsai és szabályai** az oldalon a játékszerver saját listáját követik (`game-server/plugin/CS2HUN/lang/hu.json`,
   `cs2hun.help.*`, és `game-server/configs/Advertisement.json`); ha ott változik, itt is frissíteni kell. Az ELO szabályai
-  (1000-es kezdés, +1 a fejlövésért, napi 10 párbaj páronként, legalább 10 párbaj a toplistához) a bot
+  (1000-es kezdés, +1 a fejlövésért, nincs napi párkorlát, legalább 10 párbaj a toplistához) a bot
   `src/services/arenaRatings.js`-éből és az `.env` alapértékeiből jönnek (`ARENA_ELO_PAIR_DAILY_LIMIT`, `ARENA_TOPLIST_MIN_DUELS`).
 - **Képek**: a körök és a skin-ízelítő képei helyben vannak (`img/arena/`), a skinválasztó a WeaponPaints nyilvános képeit
   használja.

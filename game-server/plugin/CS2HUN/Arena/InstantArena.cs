@@ -34,6 +34,7 @@ public sealed partial class CS2HUNPlugin
         public required ulong A { get; init; }
         public required ulong B { get; init; }
         public required ArenaRoundConfig Round { get; init; }
+        public required ArenaLoadout Loadout { get; init; }
         public required long StartedAt { get; init; }
         public bool Over { get; set; }
         public ulong Other(ulong id) => id == A ? B : A;
@@ -44,7 +45,7 @@ public sealed partial class CS2HUNPlugin
     private Matchmaker _matchmaker = new(4000);
     private readonly Dictionary<ulong, ArenaDuel> _duelOf = new();
     private readonly Dictionary<int, ulong> _arenaHolder = new();
-    private readonly Dictionary<ulong, (ArenaSpots Arena, SpawnSpot Spot, ArenaRoundConfig Round, ulong Opponent)> _placeOnSpawn = new();
+    private readonly Dictionary<ulong, (ArenaSpots Arena, SpawnSpot Spot, ArenaDuel Duel, ulong Opponent)> _placeOnSpawn = new();
     private readonly Dictionary<ulong, ulong> _lastOpponent = new();
     private float _mapStartedAt;
     private bool _mapEnding;
@@ -68,6 +69,7 @@ public sealed partial class CS2HUNPlugin
             AddTimer(1.0f, () => ArenaSafely(BuildArenas));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
+        RegisterListener<Listeners.OnTick>(() => { if (MapReady) NoScopeTick(); });
         RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
         // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
         // mielőtt a játékosokhoz megy (Pre).
@@ -320,11 +322,13 @@ public sealed partial class CS2HUNPlugin
                 JoinArena(playerB);
                 return;
             }
-            arena = free[Random.Shared.Next(free.Count)];
+            // A legkisebb sorszámú szabad aréna (a tulajdonos, 2026-11-08: ketten az 5-ös arénában voltak, nem az 1-esben).
+            arena = free.OrderBy(x => x.Number).First();
         }
         var rounds = Config.Arena.Rounds.Count > 0 ? Config.Arena.Rounds : ArenaConfig.DefaultRounds();
         var round = rounds[Random.Shared.Next(rounds.Count)];
-        var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, StartedAt = NowMs };
+        var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
+        var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
         _duelOf[a] = duel;
         _duelOf[b] = duel;
         _duelsStarted += 1;
@@ -334,8 +338,8 @@ public sealed partial class CS2HUNPlugin
         ResetDamageRecords(playerB);
         // Az egyik T, a másik CT (véletlenül), a saját kezdőpontjukon.
         var aIsT = Random.Shared.Next(2) == 0;
-        Place(playerA, arena, aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist, round, b);
-        Place(playerB, arena, aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist, round, a);
+        Place(playerA, arena, aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist, duel, b);
+        Place(playerB, arena, aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist, duel, a);
     }
 
     // A CS2 a kör végéig őrzi, ki kit mennyire sebzett (a játékos sebzésnaplója), és ebből ad assistot annak, aki
@@ -349,13 +353,13 @@ public sealed partial class CS2HUNPlugin
         Utilities.SetStateChanged(player, "CCSPlayerController", "m_pDamageServices");
     }
 
-    private void Place(CCSPlayerController player, ArenaSpots arena, CsTeam team, ArenaRoundConfig round, ulong opponent)
+    private void Place(CCSPlayerController player, ArenaSpots arena, CsTeam team, ArenaDuel duel, ulong opponent)
     {
         var spots = team == CsTeam.Terrorist ? arena.T : arena.Ct;
         var spot = spots[Random.Shared.Next(spots.Count)];
         if (player.Team != team) player.SwitchTeam(team);
         var id = ArenaId(player);
-        _placeOnSpawn[id] = (arena, spot, round, opponent);
+        _placeOnSpawn[id] = (arena, spot, duel, opponent);
         if (player.PawnIsAlive)
         {
             // Élő játékos (a győztes): nem kell újraéleszteni, csak a helyére és felszerelni.
@@ -379,13 +383,15 @@ public sealed partial class CS2HUNPlugin
     {
         if (!player.IsValid || !_placeOnSpawn.Remove(ArenaId(player), out var place)) return;
         if (player.PlayerPawn.Value is not { IsValid: true } pawn) return;
-        var (arena, spot, round, opponent) = place;
+        var (arena, spot, duel, opponent) = place;
+        var round = duel.Round;
+        var loadout = duel.Loadout;
         KeepVisible(player, pawn, checkModel: true);
         pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
         player.GiveNamedItem("weapon_knife");
-        var t = player.Team == CsTeam.Terrorist;
-        foreach (var weapon in new[] { t ? round.T : round.Ct, t ? round.TSecondary : round.CtSecondary })
+        // Mindkét játékos ugyanazt a fegyvert kapja (ArenaLoadout.cs).
+        foreach (var weapon in new[] { loadout.Primary, loadout.Secondary })
         {
             if (!string.IsNullOrWhiteSpace(weapon)) player.GiveNamedItem(weapon);
         }
@@ -406,7 +412,7 @@ public sealed partial class CS2HUNPlugin
         if (!player.IsBot)
         {
             var other = ArenaPlayer(opponent);
-            player.PrintToCenterHtml(Localizer["cs2hun.arena_start", arena.Number, round.Name, other?.PlayerName ?? "?", ArenaElo(opponent)]);
+            player.PrintToCenterHtml(Localizer["cs2hun.arena_start", arena.Number, RoundLabel(duel), other?.PlayerName ?? "?", ArenaElo(opponent)]);
         }
     }
 
@@ -526,6 +532,46 @@ public sealed partial class CS2HUNPlugin
         foreach (var player in ArenaPlayers()) JoinArena(player);
     }
 
+    // A középre írt kör: „Puska – AK-47”, különleges körnél „AWP – AWP · NOSCOPE”.
+    private string RoundLabel(ArenaDuel duel)
+    {
+        var weapon = ArenaLoadouts.WeaponName(duel.Loadout);
+        var label = weapon.Length > 0 && !string.Equals(weapon, duel.Round.Name, StringComparison.OrdinalIgnoreCase)
+            ? $"{duel.Round.Name} – {weapon}"
+            : duel.Round.Name;
+        return duel.Loadout.Special switch
+        {
+            ArenaSpecial.NoScope => $"{label} · {Localizer["cs2hun.arena_special_noscope"]}",
+            ArenaSpecial.HeadshotOnly => $"{label} · {Localizer["cs2hun.arena_special_headshot"]}",
+            _ => label,
+        };
+    }
+
+    // Noscope kör: a mesterlövész-fegyver másodlagos „lövése” (a távcső) minden képkockán későbbre tolva, így nem nyílik ki.
+    private void NoScopeTick()
+    {
+        if (_duelOf.Count == 0) return;
+        foreach (var duel in _duelOf.Values.Distinct())
+        {
+            if (duel.Over || duel.Loadout.Special != ArenaSpecial.NoScope) continue;
+            foreach (var id in new[] { duel.A, duel.B })
+            {
+                try
+                {
+                    if (ArenaPlayer(id) is not { PawnIsAlive: true } player) continue;
+                    if (player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } weapon) continue;
+                    if (!ArenaLoadouts.IsSniper(weapon.DesignerName)) continue;
+                    weapon.NextSecondaryAttackTick = Server.TickCount + 64;
+                    Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_nNextSecondaryAttackTick");
+                }
+                catch (Exception)
+                {
+                    // A következő képkockán újra.
+                }
+            }
+        }
+    }
+
     // Más arénák játékosai nem sebezhetik egymást (és a várakozó győztest sem bánthatja senki).
     private HookResult OnArenaDamage(CCSPlayerPawn victimPawn, CTakeDamageInfo info)
     {
@@ -537,9 +583,10 @@ public sealed partial class CS2HUNPlugin
             if (attacker is not { IsValid: true } || victim is not { IsValid: true } || attacker == victim) return HookResult.Continue;
             var attackerId = ArenaId(attacker);
             var victimId = ArenaId(victim);
-            return _duelOf.TryGetValue(attackerId, out var duel) && !duel.Over && duel.Other(attackerId) == victimId
-                ? HookResult.Continue
-                : HookResult.Handled;
+            if (!_duelOf.TryGetValue(attackerId, out var duel) || duel.Over || duel.Other(attackerId) != victimId) return HookResult.Handled;
+            // „Csak fejlövés” kör: más találat nem sebez.
+            if (duel.Loadout.Special == ArenaSpecial.HeadshotOnly && info.GetHitGroup() != HitGroup_t.HITGROUP_HEAD) return HookResult.Handled;
+            return HookResult.Continue;
         }
         catch (Exception)
         {

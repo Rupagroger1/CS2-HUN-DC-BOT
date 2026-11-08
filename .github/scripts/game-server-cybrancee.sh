@@ -1161,10 +1161,17 @@ addons_check_log() {
   # A hibasor után a következő néhány sor is (ott áll az oka, pl. a kivétel szövege).
   local names
   names="$(IFS='|'; echo "${ADDON_LOG_NAMES[*]}")"
+  # Kivétel: a SimpleAdmin induláskor megnézi, van-e újabb kiadása (a saját weboldalán); ha az 3 mp alatt nem válaszol,
+  # „An error occurred while checking version” hibát ír. Ártalmatlan, a plugin ettől működik (2026-11-08: ettől lett piros
+  # egy egyébként sikeres telepítés).
   errors="$(awk -v names="${names,,}" '
     { line = tolower($0) }
+    line ~ /an error occurred while checking version/ { extra = 0; next }
     line ~ names && line ~ /error|fail|exception|unable|denied/ { print; extra = 4; next }
     extra > 0 { print "    " $0; extra-- }' <<<"$content")"
+  if grep -qi "an error occurred while checking version" <<<"$content"; then
+    echo "Megjegyzés: a SimpleAdmin nem érte el a frissítés-ellenőrzés címét (ártalmatlan, a plugin működik)."
+  fi
   if [[ -n "$errors" ]]; then
     echo "::error::Egy kiegészítő plugin hibát jelzett:"
     tail -n 40 <<<"$errors" | sed 's/^/  | /'

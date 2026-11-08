@@ -56,5 +56,7 @@
   "cs2hun.arena_start": "<font color='#C0C0C0'>Arena</font> <font color='#FFA500'>{0}</font> <font color='#888888'>·</font> <font color='#FFA500'>{1}</font><br><font color='#C0C0C0'>Opponent:</font> <font color='#FFD700'>{2}</font> <font color='#888888'>({3} ELO)</font>",
   "cs2hun.arena_afk_on": "Break: you get no opponent. Back with {lime}!afk{default}",
   "cs2hun.arena_afk_off": "Break over, your opponent is coming.",
-  "cs2hun.arena_not_yet": "{lime}!{0}{default} is not available in the instant arena yet: the round (rifle, AWP, pistol, Scout) is random for now. The menu comes with the next update."
+  "cs2hun.arena_not_yet": "{lime}!{0}{default} is not available in the instant arena yet: the round (rifle, AWP, pistol, Scout) is random for now. The menu comes with the next update.",
+  "cs2hun.arena_special_noscope": "<font color='#FF4040'>NO SCOPE</font>",
+  "cs2hun.arena_special_headshot": "<font color='#FF4040'>HEADSHOT ONLY</font>"
 }
