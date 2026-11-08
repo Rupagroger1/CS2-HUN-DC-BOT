@@ -17,6 +17,9 @@ public sealed class ArenaConfig
     // Egy párbaj legfeljebb ennyi másodperc; utána döntetlen, és mindketten új ellenfelet kapnak.
     [JsonPropertyName("DuelSeconds")] public int DuelSeconds { get; set; } = 60;
 
+    // Páratlan létszámnál egy bot lép be (bot_quota 1), hogy mindenkinek legyen ellenfele; páros létszámnál kilép.
+    [JsonPropertyName("FillBot")] public bool FillBot { get; set; } = true;
+
     // „ARÉNA 3 |” a név előtt a táblán.
     [JsonPropertyName("ClanTags")] public bool ClanTags { get; set; } = true;
 

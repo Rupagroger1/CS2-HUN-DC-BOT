@@ -46,6 +46,9 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<ulong, ulong> _lastOpponent = new();
     private float _mapStartedAt;
     private bool _mapEnding;
+    private int _botQuota = -1;
+    private int _duelsStarted;
+    private long _arenaReportAt;
     private static long NowMs => Environment.TickCount64;
 
     private void LoadInstantArena()
@@ -117,6 +120,7 @@ public sealed partial class CS2HUNPlugin
         _arenaHolder.Clear();
         _placeOnSpawn.Clear();
         _mapEnding = false;
+        _botQuota = -1;
     }
 
     private void BuildArenas()
@@ -203,6 +207,31 @@ public sealed partial class CS2HUNPlugin
         }
         var free = FreeArenas().Count;
         foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now)) StartDuel(a, b);
+        FillBot();
+        ReportArena(now);
+    }
+
+    // Páratlan létszámnál egy bot (hogy egyedül is legyen ellenfél); páros létszámnál nincs bot.
+    private void FillBot()
+    {
+        if (!Config.Arena.FillBot) return;
+        var humans = ArenaPlayers().Count(p => !p.IsBot);
+        var wanted = humans % 2 == 1 ? 1 : 0;
+        if (wanted == _botQuota) return;
+        _botQuota = wanted;
+        Server.ExecuteCommand($"bot_quota {wanted}");
+    }
+
+    // Percenként egy összesítő sor a naplóba (a console művelet mutatja): hány párbaj indult, ki vár, hány aréna van.
+    private void ReportArena(long now)
+    {
+        if (now < _arenaReportAt) return;
+        _arenaReportAt = now + 60_000;
+        var players = ArenaPlayers().ToList();
+        if (players.Count == 0 && _duelsStarted == 0) return;
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot), {Arenas} aréna.",
+            _duelsStarted, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), _arenaList.Count);
+        _duelsStarted = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -250,6 +279,7 @@ public sealed partial class CS2HUNPlugin
         var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, StartedAt = NowMs };
         _duelOf[a] = duel;
         _duelOf[b] = duel;
+        _duelsStarted += 1;
         _lastOpponent[a] = b;
         _lastOpponent[b] = a;
         // Az egyik T, a másik CT (véletlenül), a saját kezdőpontjukon.

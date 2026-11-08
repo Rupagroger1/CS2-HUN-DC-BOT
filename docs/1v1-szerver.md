@@ -304,8 +304,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
         - körtípus: puska (AK-47 / M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), Glock / USP-S, páncél,
           sisak; „ARÉNA 3 |” a név előtt, középen az aréna, a kör és az ellenfél (ELO-val).
-      - **Állapot:** 1. szakasz kész (a fenti mag), a szerveren még „k4” mód fut. Hátravan: a `!guns`/`!rounds` saját
-        menüje és adatbázis-táblái, bot páratlan létszámnál, `!afk`; utána élő próba „instant” módban.
+      - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
+        (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
+      - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,
+        … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
+      - **Állapot:** 2026-11-08 élő próba „instant” módban (a tulajdonos jelezte, hogy üres a szerver). Hátravan: a
+        `!guns`/`!rounds` saját menüje és adatbázis-táblái, `!afk`. Ha a próba nem sikerül, `"Mode": "k4"` visszaállítja.
       - **Próba:** `dotnet run --project scripts/arena-core-test` (a CI-ban is): arénakeresés kamu pályákon (16, 12, 20
         aréna, szórt kezdőpontokkal, egy közös tér) és párosítás (hasonló ELO, szabad arénák száma, visszavágó csak ha
         nincs más).

@@ -1085,11 +1085,13 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
     check('saját plugin: a kulcs nem látszik a kimenetben', !withPlugin.out.replace(`::add-mask::${PLUGIN_KEY}`, '').includes(PLUGIN_KEY)
       && /cs2-api\/••••/.test(withPlugin.out), withPlugin.out.slice(-1200));
-    // Az aréna üzemmódja (game-server/configs/arena.json): a repóban „k4”, a K4-Arenas marad, a saját aréna cfg-je fent.
-    check('aréna: a repóban „k4” mód; a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg)',
-      JSON.parse(REPO_FILE('configs', 'arena.json')).Mode === 'k4' && pluginConfig.Arena?.Mode === 'k4'
+    // Az aréna üzemmódja (game-server/configs/arena.json): a CS2HUN beállításába kerül, a saját aréna cfg-je fent.
+    const repoArenaMode = JSON.parse(REPO_FILE('configs', 'arena.json')).Mode;
+    check(`aréna: a repó módja (${repoArenaMode}) a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg)`,
+      ['k4', 'instant'].includes(repoArenaMode) && pluginConfig.Arena?.Mode === repoArenaMode
       && panel.files.get('/game/csgo/cfg/cs2hun-arena.cfg')?.content === REPO_FILE('configs', 'cs2hun-arena.cfg')
-      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
+      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg'))
+      && (repoArenaMode === 'k4' ? /Aréna: K4-Arenas/ : /Aréna: saját/).test(withPlugin.out),
       JSON.stringify(pluginConfig.Arena));
     {
       // „instant”: a K4-Arenas és a bot-kiegészítője a plugins/disabled mappába; vissza „k4”-re: onnan vissza.
@@ -1118,7 +1120,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       check('aréna „instant” ismét: a frissen felkerült K4-Arenas is kikapcsolva, a régi kikapcsolt példány helyén',
         again2.code === 0 && !panel.files.has(K4_DLL) && panel.files.get(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`)?.content === 'k4-uj',
         again2.out.slice(-800));
-      const back = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+      const k4Dir = modeDir('k4');
+      const back = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: k4Dir } });
+      fs.rmSync(k4Dir, { recursive: true, force: true });
       check('aréna vissza „k4”-re: a K4-Arenas és a bot-kiegészítő újra a helyén, a CS2HUN-ban Arena.Mode: k4',
         back.code === 0 && panel.files.get(K4_DLL)?.content === 'k4-uj' && panel.files.has(K4_BOTS_DLL)
         && !panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`)
