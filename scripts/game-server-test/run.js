@@ -586,6 +586,13 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
   });
 }
 
+// A próbák (a K4-Arenaséi is) alapból „k4” módban futnak, a repó aréna-módjától (game-server/configs/arena.json)
+// függetlenül: a repó game-server mappájának másolata, „k4” móddal. Az „instant” módot a saját próbái állítják be.
+const K4_MODE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-k4mode-'));
+fs.cpSync(path.join(ROOT, 'game-server'), K4_MODE_DIR, { recursive: true, filter: (src) => !/[\\/](bin|obj)$/.test(src) });
+fs.writeFileSync(path.join(K4_MODE_DIR, 'configs', 'arena.json'), JSON.stringify({ Mode: 'k4' }));
+process.on('exit', () => fs.rmSync(K4_MODE_DIR, { recursive: true, force: true }));
+
 function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: extraEnv = {} }) {
   return new Promise((resolve) => {
     const env = {
@@ -607,6 +614,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       LEAVE_TIMEOUT_SECONDS: '5',
       QUERY_TIMEOUT_SECONDS: '8',
       CAPTURE_TAIL_SECONDS: '1',
+      GAME_FILES_DIR: K4_MODE_DIR,
       ...extraEnv,
     };
     const child = spawn('bash', [SCRIPT], { env });
@@ -1085,13 +1093,13 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
     check('saját plugin: a kulcs nem látszik a kimenetben', !withPlugin.out.replace(`::add-mask::${PLUGIN_KEY}`, '').includes(PLUGIN_KEY)
       && /cs2-api\/••••/.test(withPlugin.out), withPlugin.out.slice(-1200));
-    // Az aréna üzemmódja (game-server/configs/arena.json): a CS2HUN beállításába kerül, a saját aréna cfg-je fent.
+    // Az aréna üzemmódja (game-server/configs/arena.json): a CS2HUN beállításába kerül, a saját aréna cfg-je fent. (A
+    // próbák alapból „k4” módban futnak; a repó módja „k4” vagy „instant”.)
     const repoArenaMode = JSON.parse(REPO_FILE('configs', 'arena.json')).Mode;
-    check(`aréna: a repó módja (${repoArenaMode}) a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg)`,
-      ['k4', 'instant'].includes(repoArenaMode) && pluginConfig.Arena?.Mode === repoArenaMode
+    check(`aréna: „k4” mód a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg); a repó módja (${repoArenaMode}) érvényes`,
+      ['k4', 'instant'].includes(repoArenaMode) && pluginConfig.Arena?.Mode === 'k4'
       && panel.files.get('/game/csgo/cfg/cs2hun-arena.cfg')?.content === REPO_FILE('configs', 'cs2hun-arena.cfg')
-      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg'))
-      && (repoArenaMode === 'k4' ? /Aréna: K4-Arenas/ : /Aréna: saját/).test(withPlugin.out),
+      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
       JSON.stringify(pluginConfig.Arena));
     {
       // „instant”: a K4-Arenas és a bot-kiegészítője a plugins/disabled mappába; vissza „k4”-re: onnan vissza.
@@ -1114,6 +1122,15 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         && panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas-Bots/K4-Arenas-Bots.dll`)
         && instantConfig.Arena?.Mode === 'instant' && instantConfig.RefreshSeconds === 45 && /Aréna: saját \(azonnali új ellenfél/.test(instant.out),
         `${instant.out.slice(-800)}\n${JSON.stringify(instantConfig.Arena)}`);
+      // Újra „instant”, K4 nélkül a plugins mappában: a K4 szövegei nem kerülnek fel (nem jön létre csonka mappa), a
+      // kikapcsolt példány érintetlen marad.
+      const quiet = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: instantDir } });
+      check('aréna „instant” ismét: nincs csonka plugins/K4-Arenas mappa, a kikapcsolt K4-Arenas érintetlen',
+        quiet.code === 0 && ![...panel.files.keys()].some((f) => f.startsWith(`${CSS_DIR}/plugins/K4-Arenas/`))
+        && panel.files.get(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`)?.content === 'k4', quiet.out.slice(-800));
+      const configureInstant = await runScript(panel, { action: 'configure-arena', env: { GAME_FILES_DIR: instantDir } });
+      check('aréna „instant”: a configure-arena érthető hibával áll meg (a K4 ki van kapcsolva)',
+        configureInstant.code !== 0 && /„instant” módban ki van kapcsolva/.test(configureInstant.out), configureInstant.out.slice(-600));
       // Újra „instant” (pl. egy install-arena után ismét fent van a K4): a régi kikapcsolt példány helyére az új kerül.
       panel.addFile(K4_DLL, 'k4-uj');
       const again2 = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: instantDir } });

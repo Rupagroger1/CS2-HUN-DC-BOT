@@ -759,6 +759,10 @@ set_cfg_no_log_echo() {
 }
 
 configure_arena() {
+  if [[ "$(arena_mode)" == "instant" ]]; then
+    echo "::error::A configure-arena a K4-Arenast állítja be, de az „instant” módban ki van kapcsolva (game-server/configs/arena.json). A saját arénát az install-addons teszi fel."
+    exit 1
+  fi
   if ! exists "${CSS_DIR}/plugins" K4-Arenas || ! k4_config_exists; then
     echo "::error::Előbb a K4-Arenas kell (install-arena)."
     exit 1
@@ -1116,10 +1120,14 @@ apply_arena_mode() {
     api POST "${API}/files/create-folder" -H "Content-Type: application/json" \
       -d "$(jq -cn --arg r "$plugins" '{root: $r, name: "disabled"}')" > /dev/null 2>&1 || true
     for name in "${K4_PLUGIN_DIRS[@]}"; do
-      if exists "$plugins" "$name"; then
-        # Egy korábbi kikapcsolt példány helyére (az új telepítés az érvényes).
+      exists "$plugins" "$name" || continue
+      if exists "${plugins}/${name}" "${name}.dll"; then
+        # Friss telepítés (pl. install-arena után): egy korábbi kikapcsolt példány helyére.
         delete_files "${plugins}/disabled" "$name"
         rename_path "$plugins" "$name" "disabled/${name}"
+      else
+        # Dll nélküli maradék (pl. csak nyelvi fájl): a kikapcsolt, teljes példány marad, ez törlődik.
+        delete_files "$plugins" "$name"
       fi
     done
   else
@@ -1195,12 +1203,14 @@ install_addons() {
   write_motd
   # Az aréna magyar szövegei (a belépéskor kiírt sorok jelölése a CS2HUN chat-szűrőjének) és játékmódja (a tábla
   # csapatnevei) is, ha az aréna fent van (2026-11-07).
-  if k4_config_exists; then
+  # Előbb az üzemmód („k4”: a K4-Arenas vissza a helyére; „instant”: ki), utána a K4 szövegei, de csak ha a K4 a helyén
+  # van – különben a nyelvi fájl írása egy csonka plugins/K4-Arenas mappát hozna létre.
+  apply_arena_mode
+  if k4_config_exists && exists "${CSS_DIR}/plugins" K4-Arenas; then
     apply_arena_language
     apply_arena_gameconfig
     write_kitsune_menu
   fi
-  apply_arena_mode
   if cs2hun_built; then write_cs2hun_config; fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY_RUN: újraindítás és ellenőrzés kimarad."
