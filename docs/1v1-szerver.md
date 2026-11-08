@@ -256,6 +256,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - **A javítás:** a plugin közvetlenül az entitások frissítése után (`OnServerPostEntityThink`) írja vissza a
           mezőket. Az 5 percenkénti naplósor („rang a táblán, utolsó 5 perc: a játék átírta … ; a küldés után is átírva:
           …”) második fele mutatja, hogy a visszaírás után átírta-e még valami: ha ott „senkinél” áll, a javítás működik.
+        - **A fő ok** (a tulajdonos megfigyelése, 2026-11-08: „Ha ESC-et nyomok … nem villognak, de ha TAB-ot, úgy igen!”):
+          a plugin addig minden képkockán (másodpercenként 64-szer) elküldte a „rangok felfedése” üzenetet, amíg a TAB
+          nyomva volt, és a kliens minden alkalommal újrarajzolta a rangképeket. Most csak a TAB lenyomásakor, és fél
+          másodperc múlva még egyszer (`RankRevealGate.cs`, próba: `scripts/arena-core-test`). Ha így a rangok nem
+          jelennének meg a TAB-on, a felfedés ütemén kell állítani, nem a mezőkön.
 
       `ScoreboardRank: "premier"` esetén a régi Premier-féle szám (maga az ELO) látszik.
 
@@ -310,7 +315,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
         - körtípus: puska (AK-47 / M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), Glock / USP-S, páncél,
-          sisak; „ARÉNA 3 |” a név előtt, középen az aréna, a kör és az ellenfél (ELO-val).
+          sisak; „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
+          az ellenfél (ELO-val);
+        - **nincs assist** (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, m.tamas egy másik arénából): a CS2
+          a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
+          ellenfél is kapott. Minden párbaj elején mindkét játékos sebzésnaplója kiürül, és ha a CS2 mégis adna assistot,
+          a halálhírből (kill-feed) a plugin kiveszi;
+        - **vérfoltok:** a falakon maradó vért a CS2 a játékosok gépén rajzolja; a szerver nem tudja letörölni (az
+          `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik, és csak annak, aki beírja).
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,

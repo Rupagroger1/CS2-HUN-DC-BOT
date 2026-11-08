@@ -1,4 +1,5 @@
 // A saját aréna arénakeresésének és párosításának próbája kamu pályákkal és kamu játékosokkal.
+using CS2HUN;
 using CS2HUN.Arena;
 
 var fails = 0;
@@ -99,6 +100,24 @@ Check("új belépő (még csapat nélkül): csapatot kap és beáll", ArenaRules
 Check("új belépő, aki 2 mp-en belül nézőnek ment: nem kap csapatot", !ArenaRules.AssignOnConnect(spec) && ArenaRules.Join(spec, ArenaRules.AssignOnConnect(spec)) == ArenaJoin.Skip);
 Check("nézőből maga kér csapatot (jointeam, pl. a !hide vége): beáll", ArenaRules.Join(spec, assignTeam: true) == ArenaJoin.AssignTeamThenQueue);
 Check("csak T és CT játszik", ArenaRules.Playing(tTeam) && ArenaRules.Playing(ctTeam) && !ArenaRules.Playing(spec) && !ArenaRules.Playing(none));
+
+// --- A rangok felfedése TAB-ra (RankRevealGate.cs): lenyomáskor és fél mp múlva, nem minden képkockán ---
+var gate = new RankRevealGate();
+const ulong rupa = 76561198272568412, kopy = 76561198151118618;
+Check("nem nyomja a TAB-ot: nincs üzenet", !gate.ShouldReveal(rupa, false, 0));
+Check("TAB lenyomva: azonnal megy", gate.ShouldReveal(rupa, true, 1000));
+var sentWhileHeld = 0;
+for (var t = 1016; t < 1500; t += 16) if (gate.ShouldReveal(rupa, true, t)) sentWhileHeld++;
+Check("az első fél mp-ben (30 képkocka) nem megy újra", sentWhileHeld == 0, sentWhileHeld.ToString());
+Check("fél mp múlva még egyszer", gate.ShouldReveal(rupa, true, 1500));
+sentWhileHeld = 0;
+for (var t = 1516; t < 11000; t += 16) if (gate.ShouldReveal(rupa, true, t)) sentWhileHeld++;
+Check("utána 10 mp-ig nyomva tartva sem (régen ~600 üzenet)", sentWhileHeld == 0, sentWhileHeld.ToString());
+Check("elengedve nincs üzenet", !gate.ShouldReveal(rupa, false, 11016));
+Check("újra lenyomva: megint azonnal", gate.ShouldReveal(rupa, true, 11032));
+Check("két játékos egymástól függetlenül", gate.ShouldReveal(kopy, true, 11032) && !gate.ShouldReveal(rupa, true, 11048));
+gate.Forget(kopy);
+Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 20000));
 
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

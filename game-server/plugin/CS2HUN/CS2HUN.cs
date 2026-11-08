@@ -380,8 +380,9 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         return Math.Clamp(group, 1, 18);
     }
 
-    // A CS2 a táblán csak akkor mutatja a rangokat, ha a szerver felfedi őket: amíg valaki nyomva tartja a TAB-ot, minden
-    // képkockán elküldjük neki a „rangok felfedése” üzenetet (ahogy a FakeRank modul; egyszeri küldés nem volt elég).
+    // A CS2 a táblán csak akkor mutatja a rangokat, ha a szerver felfedi őket: a TAB lenyomásakor elküldjük a „rangok
+    // felfedése” üzenetet (RankRevealGate.cs). 2026-11-07 és 11-08 között minden képkockán ment, amíg a TAB nyomva volt
+    // (a FakeRank modul mintájára): ettől villogtak a rangképek.
     private void LoadRankReveal()
     {
         if (!Config.ShowEloOnScoreboard) return;
@@ -421,14 +422,18 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         });
     }
 
-    // A rangok felfedése annak, aki nyomva tartja a TAB-ot (a mezőket az OnServerPostEntityThink írja), és az ellenőrzés.
+    // A rangok felfedése annak, aki most nyomta le a TAB-ot (RankRevealGate.cs: lenyomáskor és fél másodperc múlva, nem
+    // minden képkockán – attól villogtak a rangképek), és az ellenőrzés. A mezőket az OnServerPostEntityThink írja.
+    private readonly RankRevealGate _rankReveal = new();
+
     private void ScoreboardTick()
     {
         RecipientFilter? reveal = null;
+        var now = Environment.TickCount64;
         foreach (var player in HumanPlayers())
         {
             NoteRankLeak(player);
-            if (HoldsScoreboard(player)) (reveal ??= new()).Add(player);
+            if (_rankReveal.ShouldReveal(player.SteamID, HoldsScoreboard(player), now)) (reveal ??= new()).Add(player);
         }
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
     }
@@ -503,6 +508,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             _rankWritten.Remove(steamId);
             _rankOverwrites.Remove(steamId);
             _rankLeaks.Remove(steamId);
+            _rankReveal.Forget(steamId);
             _skinPending.Remove(steamId);
             if (_welcomed.Remove(steamId) && Config.HideDefaultJoinLeave)
             {

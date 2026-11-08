@@ -52,7 +52,7 @@
   "cs2hun.damage_report": "{gold}{0}{default} {lime}{1} HP{default}-val maradt · te: {lime}{2}{default} találat, {lime}{3}{default} sebzés · ő: {lime}{4}{default} találat, {lime}{5}{default} sebzés",
 
   "cs2hun.arena_waiting": "<font color='#FF8C00'>Waiting for an opponent…</font>",
-  "cs2hun.arena_tag": "ARENA {0} |",
+  "cs2hun.arena_tag": "ARENA {0}",
   "cs2hun.arena_start": "<font color='#C0C0C0'>Arena</font> <font color='#FFA500'>{0}</font> <font color='#888888'>·</font> <font color='#FFA500'>{1}</font><br><font color='#C0C0C0'>Opponent:</font> <font color='#FFD700'>{2}</font> <font color='#888888'>({3} ELO)</font>",
   "cs2hun.arena_afk_on": "Break: you get no opponent. Back with {lime}!afk{default}",
   "cs2hun.arena_afk_off": "Break over, your opponent is coming.",
