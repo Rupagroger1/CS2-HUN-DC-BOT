@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A saját aréna CounterStrikeSharp-tól független részeinek próbája kamu adatokkal: arénakeresés a kezdőpontokból
+       (Arena/ArenaLayout.cs) és a szabad játékosok párosítása (Arena/Matchmaker.cs). Futtatás:
+       dotnet run, a projekt: scripts/arena-core-test -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaLayout.cs" Link="ArenaLayout.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/Matchmaker.cs" Link="Matchmaker.cs" />
+  </ItemGroup>
+</Project>

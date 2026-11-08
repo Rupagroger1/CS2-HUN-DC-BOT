@@ -285,8 +285,34 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       K4 mindkét játékost vesztesnek sorolja (egy arénával lejjebb kerülnek), az ELO nem változik.
       - **Azonnali új ellenfél** (a halál után rögtön, a többiekre várás nélkül; a tulajdonos kérdése, 2026-11-07) a
         K4-Arenas-szal nem oldható meg: a plugin egész rendszere a körökre épül, nincs rá beállítás, és a megosztott
-        felülete (K4-ArenaSharedApi) sem enged ilyet. Saját arénarendszer kellene a K4 helyett (arénák a pályán,
-        újraéledés, fegyverek, `!guns`/`!rounds`, AFK, botok), és az ELO-számolást is át kellene írni.
+        felülete (K4-ArenaSharedApi) sem enged ilyet.
+    - **Saját aréna** (a tulajdonos döntése, 2026-11-08: „mint az XPlay-en”, hasonló ELO-jú ellenféllel, saját
+      adatbázis-táblákkal a `!guns`/`!rounds` beállításaihoz). Kapcsoló: `game-server/configs/arena.json`
+      (`"Mode": "k4"` vagy `"instant"`); az `install-addons` (és az `install-arena`, `configure-arena`) a CS2HUN
+      beállításába írja, és „instant” módban a K4-Arenast és a bot-kiegészítőjét a `plugins/disabled` mappába teszi (a
+      CounterStrikeSharp az ottaniakat nem tölti be); „k4”-re visszaállítva onnan vissza.
+      - **Működés** (`game-server/plugin/CS2HUN/Arena/`):
+        - a CS2-kör nem ér véget (`cs2hun-arena.cfg`: `mp_ignore_round_win_conditions 1`, a plugin minden pálya
+          indulásakor lefuttatja); a pálya ideje (`mp_timelimit`) végén a plugin zárja le a kört;
+        - az arénák a pálya kezdőpontjaiból (`ArenaLayout.cs`: a legközelebbi ellenséges kezdőpontok távolságának
+          mediánja szerint csoportosít, a K4-Arenas elvével, saját kóddal);
+        - ha valaki meghal (vagy a párbaj 60 mp alatt sem dől el), 1,5 mp múlva mindketten a várakozók közé kerülnek, és a
+          párosító (`Matchmaker.cs`) a hozzájuk ELO-ban legközelebbi szabad játékost adja; az előző ellenfelet csak akkor,
+          ha 4 mp alatt senki más nem szabadult fel (két játékosnál így is folyamatos a játék);
+        - a győztes a saját arénájában marad, az új ellenfél oda érkezik; az egyik fél T, a másik CT, így a bot
+          ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
+        - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
+        - körtípus: puska (AK-47 / M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), Glock / USP-S, páncél,
+          sisak; „ARÉNA 3 |” a név előtt, középen az aréna, a kör és az ellenfél (ELO-val).
+      - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
+        (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
+      - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,
+        … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
+      - **Állapot:** 2026-11-08 élő próba „instant” módban (a tulajdonos jelezte, hogy üres a szerver). Hátravan: a
+        `!guns`/`!rounds` saját menüje és adatbázis-táblái, `!afk`. Ha a próba nem sikerül, `"Mode": "k4"` visszaállítja.
+      - **Próba:** `dotnet run --project scripts/arena-core-test` (a CI-ban is): arénakeresés kamu pályákon (16, 12, 20
+        aréna, szórt kezdőpontokkal, egy közös tér) és párosítás (hasonló ELO, szabad arénák száma, visszavágó csak ha
+        nincs más).
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
       (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
       és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)

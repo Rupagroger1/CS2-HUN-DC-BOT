@@ -559,6 +559,7 @@ install_arena() {
   set_cfg_no_hibernate
   set_cfg_no_log_echo
   if [[ "$DRY_RUN" == "true" ]]; then
+    apply_arena_mode
     echo "DRY_RUN: első indítás, beállítás, újraindítás kimarad."
     return 0
   fi
@@ -572,6 +573,7 @@ install_arena() {
     fi
   fi
   patch_k4_config
+  apply_arena_mode
   # Az első indítás (még adatbázis nélkül) hibáit ne nézzük: csak az újraindítás utáni naplósorok számítanak.
   local mark
   mark="$(css_log_mark)"
@@ -677,6 +679,9 @@ check_repo_files() {
     check_lang_file "$file"
   done
   check_cfg_file "${GAME_FILES_DIR}/configs/k4-gameconfig.cfg"
+  check_cfg_file "${GAME_FILES_DIR}/configs/cs2hun-arena.cfg"
+  jq -e '.Mode == "k4" or .Mode == "instant"' "${GAME_FILES_DIR}/configs/arena.json" > /dev/null 2>&1 \
+    || { echo "::error::${GAME_FILES_DIR}/configs/arena.json: a Mode „k4” vagy „instant” legyen."; exit 1; }
 }
 
 # A játékmód a repóból: tempó (2 mp fagyasztás), pályaváltás (csak a RockTheVote), márka (a tábla csapatnevei, a magyar
@@ -754,6 +759,10 @@ set_cfg_no_log_echo() {
 }
 
 configure_arena() {
+  if [[ "$(arena_mode)" == "instant" ]]; then
+    echo "::error::A configure-arena a K4-Arenast állítja be, de az „instant” módban ki van kapcsolva (game-server/configs/arena.json). A saját arénát az install-addons teszi fel."
+    exit 1
+  fi
   if ! exists "${CSS_DIR}/plugins" K4-Arenas || ! k4_config_exists; then
     echo "::error::Előbb a K4-Arenas kell (install-arena)."
     exit 1
@@ -767,6 +776,7 @@ configure_arena() {
   set_cfg_no_hibernate
   set_cfg_no_log_echo
   patch_k4_config
+  apply_arena_mode
   local mark
   mark="$(css_log_mark)"
   restart_and_verify
@@ -894,9 +904,11 @@ write_cs2hun_config() {
   [[ "$DRY_RUN" == "true" ]] && return 0
   content="$(read_file "$CS2HUN_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
   if jq -e 'type == "object"' <<<"$content" > /dev/null 2>&1; then
-    jq --arg api "$api" '. + {ApiBase: $api}' <<<"$content" > "${WORK}/cs2hun.json"
+    jq --arg api "$api" --slurpfile arena "${GAME_FILES_DIR}/configs/arena.json" \
+      '. + {ApiBase: $api} | .Arena = ((.Arena // {}) + {Mode: $arena[0].Mode})' <<<"$content" > "${WORK}/cs2hun.json"
   else
-    jq -n --arg api "$api" '{ApiBase: $api, ConfigVersion: 1}' > "${WORK}/cs2hun.json"
+    jq -n --arg api "$api" --slurpfile arena "${GAME_FILES_DIR}/configs/arena.json" \
+      '{ApiBase: $api, Arena: {Mode: $arena[0].Mode}, ConfigVersion: 1}' > "${WORK}/cs2hun.json"
   fi
   write_text "$CS2HUN_CONFIG" "${WORK}/cs2hun.json"
 }
@@ -1081,6 +1093,52 @@ write_kitsune_menu() {
   write_text "${KITSUNE_DIR}/menu_translations.jsonc" "${dir}/menu_translations.jsonc"
 }
 
+# Az aréna üzemmódja (game-server/configs/arena.json, a tulajdonos döntése, 2026-11-08):
+#   - „k4”: a K4-Arenas (körönként párosít); a saját aréna ki van kapcsolva;
+#   - „instant”: a CS2HUN saját arénája (azonnali új ellenfél, Arena/InstantArena.cs). Ilyenkor a K4-Arenas és a
+#     bot-kiegészítője a plugins/disabled mappába kerül (a CounterStrikeSharp az ottani pluginokat nem tölti be), „k4”-re
+#     visszaállítva onnan vissza. A saját aréna játékmódja (cs2hun-arena.cfg) mindkét módban fent van, csak „instant”-ban fut.
+K4_PLUGIN_DIRS=(K4-Arenas K4-Arenas-Bots)
+arena_mode() { jq -r '.Mode' "${GAME_FILES_DIR}/configs/arena.json"; }
+rename_path() {
+  # rename_path <mappa> <régi név> <új név (a mappán belül, lehet alkönyvtárban)>
+  api PUT "${API}/files/rename" -H "Content-Type: application/json" \
+    -d "$(jq -cn --arg r "$1" --arg f "$2" --arg t "$3" '{root: $r, files: [{from: $f, to: $t}]}')" > /dev/null
+}
+apply_arena_mode() {
+  local mode name plugins="${CSS_DIR}/plugins"
+  mode="$(arena_mode)"
+  if [[ "$mode" == "instant" ]]; then
+    echo "Aréna: saját (azonnali új ellenfél, hasonló ELO-jú ellenféllel); a K4-Arenas kikapcsolva (plugins/disabled)."
+  else
+    echo "Aréna: K4-Arenas (körönként párosít)."
+  fi
+  summary "- Aréna: ${mode}"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  write_text "${CSGO_DIR}/cfg/cs2hun-arena.cfg" "${GAME_FILES_DIR}/configs/cs2hun-arena.cfg"
+  if [[ "$mode" == "instant" ]]; then
+    api POST "${API}/files/create-folder" -H "Content-Type: application/json" \
+      -d "$(jq -cn --arg r "$plugins" '{root: $r, name: "disabled"}')" > /dev/null 2>&1 || true
+    for name in "${K4_PLUGIN_DIRS[@]}"; do
+      exists "$plugins" "$name" || continue
+      if exists "${plugins}/${name}" "${name}.dll"; then
+        # Friss telepítés (pl. install-arena után): egy korábbi kikapcsolt példány helyére.
+        delete_files "${plugins}/disabled" "$name"
+        rename_path "$plugins" "$name" "disabled/${name}"
+      else
+        # Dll nélküli maradék (pl. csak nyelvi fájl): a kikapcsolt, teljes példány marad, ez törlődik.
+        delete_files "$plugins" "$name"
+      fi
+    done
+  else
+    for name in "${K4_PLUGIN_DIRS[@]}"; do
+      if ! exists "$plugins" "$name" && exists "${plugins}/disabled" "$name"; then
+        rename_path "$plugins" "disabled/${name}" "$name"
+      fi
+    done
+  fi
+}
+
 # A magyar szövegek a kicsomagolás UTÁN (a csomag a gyári nyelvi fájlokat hozza, ezek előtagját írjuk át).
 write_weaponpaints_lang() {
   local wp_hu="${GAME_FILES_DIR}/lang/WeaponPaints/hu.json"
@@ -1145,7 +1203,10 @@ install_addons() {
   write_motd
   # Az aréna magyar szövegei (a belépéskor kiírt sorok jelölése a CS2HUN chat-szűrőjének) és játékmódja (a tábla
   # csapatnevei) is, ha az aréna fent van (2026-11-07).
-  if k4_config_exists; then
+  # Előbb az üzemmód („k4”: a K4-Arenas vissza a helyére; „instant”: ki), utána a K4 szövegei, de csak ha a K4 a helyén
+  # van – különben a nyelvi fájl írása egy csonka plugins/K4-Arenas mappát hozna létre.
+  apply_arena_mode
+  if k4_config_exists && exists "${CSS_DIR}/plugins" K4-Arenas; then
     apply_arena_language
     apply_arena_gameconfig
     write_kitsune_menu

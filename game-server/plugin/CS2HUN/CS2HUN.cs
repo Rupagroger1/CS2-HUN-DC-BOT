@@ -65,6 +65,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // SZERVERHONLAP gomb a TAB-táblán: a motd.txt címe a játék InfoPanel táblájába (ServerWebsite.cs).
     [JsonPropertyName("ServerWebsite")] public bool ServerWebsite { get; set; } = true;
+
+    // Saját aréna (azonnali új ellenfél): Arena/ArenaConfig.cs; alapból „k4” (a K4-Arenas fut).
+    [JsonPropertyName("Arena")] public ArenaConfig Arena { get; set; } = new();
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
 
     // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
@@ -190,6 +193,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadChatFilter();
         LoadWarmupSkip();
         LoadServerWebsite();
+        LoadInstantArena();
     }
 
     public override void Unload(bool hotReload)
