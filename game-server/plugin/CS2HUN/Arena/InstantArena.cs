@@ -69,6 +69,18 @@ public sealed partial class CS2HUNPlugin
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
         RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
+        // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
+        // mielőtt a játékosokhoz megy (Pre).
+        RegisterEventHandler<EventPlayerDeath>((@event, _) =>
+        {
+            ArenaSafely(() =>
+            {
+                if (@event.Assister is null && !@event.Assistedflash) return;
+                @event.Set("assister", -1);
+                @event.Assistedflash = false;
+            });
+            return HookResult.Continue;
+        }, HookMode.Pre);
         RegisterEventHandler<EventPlayerSpawn>((@event, _) => { ArenaSafely(() => OnArenaSpawn(@event)); return HookResult.Continue; });
         RegisterEventHandler<EventRoundStart>((_, _) => { ArenaSafely(OnArenaRoundStart); return HookResult.Continue; });
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
@@ -318,10 +330,23 @@ public sealed partial class CS2HUNPlugin
         _duelsStarted += 1;
         _lastOpponent[a] = b;
         _lastOpponent[b] = a;
+        ResetDamageRecords(playerA);
+        ResetDamageRecords(playerB);
         // Az egyik T, a másik CT (véletlenül), a saját kezdőpontjukon.
         var aIsT = Random.Shared.Next(2) == 0;
         Place(playerA, arena, aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist, round, b);
         Place(playerB, arena, aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist, round, a);
+    }
+
+    // A CS2 a kör végéig őrzi, ki kit mennyire sebzett (a játékos sebzésnaplója), és ebből ad assistot annak, aki
+    // a halott játékost korábban legalább 40-nel megsebezte. A mi körünk nem ér véget, ezért egy korábbi ellenfél is
+    // assistot kapott, ha a győztest később más ölte meg (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, más
+    // arénából). Ezért minden párbaj elején üresre állítjuk mindkét játékos sebzésnaplóját.
+    private static void ResetDamageRecords(CCSPlayerController player)
+    {
+        if (player.DamageServices is not { } damage || damage.DamageList.Count == 0) return;
+        damage.DamageList.RemoveAll();
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_pDamageServices");
     }
 
     private void Place(CCSPlayerController player, ArenaSpots arena, CsTeam team, ArenaRoundConfig round, ulong opponent)

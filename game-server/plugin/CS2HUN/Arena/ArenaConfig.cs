@@ -20,7 +20,7 @@ public sealed class ArenaConfig
     // Páratlan létszámnál egy bot lép be (bot_quota 1), hogy mindenkinek legyen ellenfele; páros létszámnál kilép.
     [JsonPropertyName("FillBot")] public bool FillBot { get; set; } = true;
 
-    // „ARÉNA 3 |” a név előtt a táblán.
+    // „ARÉNA 3” a név előtt (a CS2 szögletes zárójelbe teszi: „[ARÉNA 3] Rupa”).
     [JsonPropertyName("ClanTags")] public bool ClanTags { get; set; } = true;
 
     [JsonPropertyName("Rounds")] public List<ArenaRoundConfig> Rounds { get; set; } = DefaultRounds();
