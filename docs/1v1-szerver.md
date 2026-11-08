@@ -256,6 +256,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - **A javítás:** a plugin közvetlenül az entitások frissítése után (`OnServerPostEntityThink`) írja vissza a
           mezőket. Az 5 percenkénti naplósor („rang a táblán, utolsó 5 perc: a játék átírta … ; a küldés után is átírva:
           …”) második fele mutatja, hogy a visszaírás után átírta-e még valami: ha ott „senkinél” áll, a javítás működik.
+        - **A fő ok** (a tulajdonos megfigyelése, 2026-11-08: „Ha ESC-et nyomok … nem villognak, de ha TAB-ot, úgy igen!”):
+          a plugin addig minden képkockán (másodpercenként 64-szer) elküldte a „rangok felfedése” üzenetet, amíg a TAB
+          nyomva volt, és a kliens minden alkalommal újrarajzolta a rangképeket. Most csak a TAB lenyomásakor, és fél
+          másodperc múlva még egyszer (`RankRevealGate.cs`, próba: `scripts/arena-core-test`). Ha így a rangok nem
+          jelennének meg a TAB-on, a felfedés ütemén kell állítani, nem a mezőkön.
 
       `ScoreboardRank: "premier"` esetén a régi Premier-féle szám (maga az ELO) látszik.
 
