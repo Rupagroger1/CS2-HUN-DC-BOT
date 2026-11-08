@@ -326,10 +326,10 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     // Mérés (2026-11-07: a tulajdonos szerint 4 játékosnál villognak a rangképek, 2-nél nem). A CS2 táblája csak akkor
     // rajzolja újra a rangképet, ha a rangérték változik (scoreboard.js, „skillgroup”), a villogás tehát azt jelenti, hogy
     // valami más is átírja a mezőket, és mi visszaírjuk. Itt feljegyezzük, ha a legutóbb általunk beírt értéket más írta
-    // át: ki, hányszor, mire; percenként egy összesítő sor a naplóba (a console művelet a CS2HUN sorait mutatja).
+    // át: ki, hányszor, mire; félóránként egy összesítő sor a naplóba (a console művelet a CS2HUN sorait mutatja).
     private readonly Dictionary<ulong, (sbyte Type, int Ranking, int Wins)> _rankWritten = new();
     private readonly Dictionary<ulong, (string Name, int Count, string Last)> _rankOverwrites = new();
-    private DateTime _rankReportAt = DateTime.UtcNow.AddMinutes(1);
+    private DateTime _rankReportAt = DateTime.UtcNow.AddMinutes(30);
 
     private void NoteRankOverwrite(CCSPlayerController player, sbyte type, int value)
     {
@@ -342,10 +342,10 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         }
         _rankWritten[id] = (type, value, ScoreboardWins);
         if (DateTime.UtcNow < _rankReportAt) return;
-        _rankReportAt = DateTime.UtcNow.AddMinutes(1);
+        _rankReportAt = DateTime.UtcNow.AddMinutes(30);
         if (_rankOverwrites.Count == 0) return;
         var summary = string.Join(", ", _rankOverwrites.Values.Select(o => $"{o.Name}: {o.Count}× (utoljára típus/rang/győzelem {o.Last})"));
-        Logger.LogInformation("CS2HUN: a táblán a rangot más is átírta az utolsó percben (mi visszaírtuk): {Summary}", summary);
+        Logger.LogInformation("CS2HUN: a táblán a rangot a játék átírta az utolsó félórában (mi visszaírtuk, a küldés előtt): {Summary}", summary);
         _rankOverwrites.Clear();
     }
 
@@ -366,6 +366,27 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         if (!Config.ShowEloOnScoreboard) return;
         // Csak a pálya betöltése után fut (MapReady), és minden hibát elkap: egy kivétel itt nem állíthatja le a szervert.
+        //
+        // A rangmezőket az entitások frissítése UTÁN írjuk vissza (OnServerPostEntityThink), közvetlenül a hálózati küldés
+        // előtt. A mérés szerint (2026-11-08) a CS2 egy játékosnál percenként ~640-szer (tizedmásodpercenként) 0-ra írja a
+        // rangot és a győzelmeket; a képkocka elején (OnTick) visszaírt érték ezért időnként 0-ként ment ki, és a kliens
+        // tábláján a rangkép eltűnt–megjelent (villogott, több játékosnál feltűnőbben).
+        RegisterListener<Listeners.OnServerPostEntityThink>(() =>
+        {
+            if (!MapReady) return;
+            try
+            {
+                foreach (var player in HumanPlayers())
+                {
+                    ApplyScoreboard(player);
+                    ApplyIconTest(player);
+                }
+            }
+            catch (Exception)
+            {
+                // Egy pillanatnyi hiba (pl. épp kilépő játékos) miatt a következő képkockán újra próbálja.
+            }
+        });
         RegisterListener<Listeners.OnTick>(() =>
         {
             if (!MapReady) return;
@@ -375,18 +396,17 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             }
             catch (Exception)
             {
-                // Egy pillanatnyi hiba (pl. épp kilépő játékos) miatt a következő képkockán újra próbálja.
+                // Lásd fent.
             }
         });
     }
 
+    // A rangok felfedése annak, aki nyomva tartja a TAB-ot (a mezőket az OnServerPostEntityThink írja).
     private void ScoreboardTick()
     {
         RecipientFilter? reveal = null;
         foreach (var player in HumanPlayers())
         {
-            ApplyScoreboard(player);
-            ApplyIconTest(player);
             if (HoldsScoreboard(player)) (reveal ??= new()).Add(player);
         }
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
