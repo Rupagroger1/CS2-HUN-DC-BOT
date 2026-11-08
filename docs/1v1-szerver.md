@@ -249,6 +249,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         beírt értéket más átírta, percenként egy sor kerül a naplóba („a táblán a rangot más is átírta az utolsó
         percben … típus/rang/győzelem …”), amit a `console` művelet mutat. Ebből derül ki az ok, és ehhez igazítjuk a
         javítást.
+        - **Az ok** (mérés, 2026-11-08, 8 játékossal): a CS2 minden játékosnál 6 képkockánként (percenként ~640-szer) 0-ra
+          írja a rangot és a győzelmeket (típus/rang/győzelem 12/0/0). Az `OnTick`-ben (a CounterStrikeSharp-ban a játék
+          képkockája után) visszaírt érték így is időnként 0-ként ment ki: a rangkép eltűnt, és a kliens a helyén mást
+          mutatott (a tulajdonos videóján váltakozó, halványuló rangképek).
+        - **A javítás:** a plugin közvetlenül az entitások frissítése után (`OnServerPostEntityThink`) írja vissza a
+          mezőket. Az 5 percenkénti naplósor („rang a táblán, utolsó 5 perc: a játék átírta … ; a küldés után is átírva:
+          …”) második fele mutatja, hogy a visszaírás után átírta-e még valami: ha ott „senkinél” áll, a javítás működik.
 
       `ScoreboardRank: "premier"` esetén a régi Premier-féle szám (maga az ELO) látszik.
 
@@ -308,11 +315,26 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
-      - **Állapot:** 2026-11-08 élő próba „instant” módban (a tulajdonos jelezte, hogy üres a szerver). Hátravan: a
-        `!guns`/`!rounds` saját menüje és adatbázis-táblái, `!afk`. Ha a próba nem sikerül, `"Mode": "k4"` visszaállítja.
+      - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
+        közé. A K4-Arenas többi parancsa (`!guns`, `!rounds`, `!challenge`, `!queue` …) ebben az üzemmódban egy sorban
+        jelzi, hogy még nincs (a kör most véletlenszerű).
+      - **Néző és csapat nélküli játékos** (`ArenaRules.cs`; 2026-11-08, a tulajdonos: „ha használom a !hide-ot … egy kis
+        idő után mégis visszadob”): a SimpleAdmin `!hide`-ja (css_hide) megöli az admint, nézőnek, majd csapat nélkülire
+        teszi. A párbaj vége után a rendszer korábban mindkét felet visszatette a várakozók közé, a csapat nélkülit T-be
+        rakva. Most csapatot csak az új belépő kap (ha a belépés utáni 2 mp-ben nem ment nézőnek), és az, aki maga kér
+        (csapatválasztó, `!afk`). Aki nézőnek vagy csapat nélkülire vált, kikerül a párosításból (a várakozók közül, a
+        párbajából, a megtartott arénájából). A `!hide` vége (újra `!hide`) nézőnek tesz: onnan a csapatválasztóval vagy
+        `!afk`-val lehet visszajönni.
+      - **„Láthatatlan” játékos** (a tulajdonos jelezte, 2026-11-08): párbaj közben a plugin negyedmásodpercenként
+        ellenőrzi a párbajozók testét. Ha más csapatban maradt, mint a játékos, átlátszó, vagy nem normál módon rajzolódik,
+        kijavítja, és percenként legfeljebb egyszer a naplóba írja („aréna: … nem látszott volna (…); javítva”).
+        Párbajba csak T-ben vagy CT-ben lévő játékos kerül. Ha a naplóban „nincs modellje” áll, a skin-plugin
+        ügynöke (`!agents`) nem töltődött be.
+      - **Állapot:** 2026-11-08 élő próba „instant” módban, este 8 játékossal. Hátravan: a `!guns`/`!rounds` saját menüje
+        és adatbázis-táblái. Ha a próba nem sikerül, `"Mode": "k4"` visszaállítja.
       - **Próba:** `dotnet run --project scripts/arena-core-test` (a CI-ban is): arénakeresés kamu pályákon (16, 12, 20
-        aréna, szórt kezdőpontokkal, egy közös tér) és párosítás (hasonló ELO, szabad arénák száma, visszavágó csak ha
-        nincs más).
+        aréna, szórt kezdőpontokkal, egy közös tér), párosítás (hasonló ELO, szabad arénák száma, visszavágó csak ha
+        nincs más), és ki kerül a várakozók közé a csapata szerint (a `!hide` menete, új belépő, néző, `!afk`).
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
       (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
       és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
