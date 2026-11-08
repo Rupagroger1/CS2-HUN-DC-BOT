@@ -1,10 +1,13 @@
 // Saját aréna: egy párbaj fegyverei és különleges szabálya.
 //
 // - Azonos fegyver (a tulajdonos kérése, 2026-11-08: „azonos fegyverekkel harcoljanak … a fegyvereket továbbra is
-//   véletlenszerűen kapják, de mindig azonos legyen”): a kör T és CT fegyvere közül (pl. AK-47 / M4A1-S) véletlenül egy,
-//   és azt mindkét játékos megkapja; ugyanígy a pisztoly (Glock / USP-S).
+//   véletlenszerűen kapják, de mindig azonos legyen”): a kör T és CT fegyvere közül (pl. M4A1-S / M4A4) véletlenül egy,
+//   és azt mindkét játékos megkapja; ugyanígy a pisztoly.
 // - Különleges kör (ritkán; a tulajdonos ötlete): mesterlövész-fegyvernél (AWP, Scout) noscope (nem lehet távcsövezni),
-//   bármelyik körben „csak fejlövés” (más találat nem sebez). Az esélyük a CS2HUN.json „Arena” részében állítható.
+//   lőfegyveres körben „csak fejlövés” (más találat nem sebez; kés- és Zeus-körben nincs). Az esélyük a CS2HUN.json „Arena”
+//   részében állítható.
+// - A kör a súlya szerinti eséllyel jön (PickRound; ArenaConfig.DefaultRounds: AK-47, M4, AWP, Scout, Deagle, néha kés,
+//   ritkán Zeus).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -26,6 +29,25 @@ internal static class ArenaLoadouts
 
     public static bool IsSniper(string weapon) => Snipers.Contains(weapon);
 
+    // Lőfegyver (a kés és a Zeus nem): csak ilyen körben lehet „csak fejlövés”.
+    public static bool IsFirearm(string weapon) =>
+        weapon.Length > 0 && !weapon.Equals("weapon_taser", StringComparison.OrdinalIgnoreCase) && !weapon.Contains("knife", StringComparison.OrdinalIgnoreCase);
+
+    // A kör a súlya szerinti eséllyel (0 súlyú kimarad; ha mind 0, egyenlő eséllyel).
+    public static ArenaRoundConfig PickRound(IReadOnlyList<ArenaRoundConfig> rounds, Random random)
+    {
+        var total = rounds.Sum(r => Math.Max(0, r.Weight));
+        if (total <= 0) return rounds[random.Next(rounds.Count)];
+        var roll = random.Next(total);
+        foreach (var round in rounds)
+        {
+            var weight = Math.Max(0, round.Weight);
+            if (roll < weight) return round;
+            roll -= weight;
+        }
+        return rounds[^1];
+    }
+
     public static ArenaLoadout Pick(ArenaRoundConfig round, double noScopeChance, double headshotOnlyChance, Random random)
     {
         var primary = PickOne(new[] { round.T, round.Ct }, random);
@@ -35,7 +57,7 @@ internal static class ArenaLoadouts
         {
             special = ArenaSpecial.NoScope;
         }
-        else if (random.NextDouble() < Math.Clamp(headshotOnlyChance, 0, 1))
+        else if ((IsFirearm(primary) || IsFirearm(secondary)) && random.NextDouble() < Math.Clamp(headshotOnlyChance, 0, 1))
         {
             special = ArenaSpecial.HeadshotOnly;
         }
@@ -57,7 +79,8 @@ internal static class ArenaLoadouts
             "weapon_usp_silencer" => "USP-S",
             "weapon_hkp2000" => "P2000",
             "weapon_p250" => "P250",
-            "weapon_deagle" => "Desert Eagle",
+            "weapon_deagle" => "Deagle",
+            "weapon_taser" => "Zeus",
             "weapon_famas" => "FAMAS",
             "weapon_galilar" => "Galil AR",
             "" => "",

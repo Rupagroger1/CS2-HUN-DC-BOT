@@ -314,12 +314,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - a győztes a saját arénájában marad, az új ellenfél oda érkezik; az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
-        - körtípus: puska (AK-47 vagy M4A1-S), AWP, pisztoly, Scout (`Arena.Rounds` a CS2HUN.json-ban), mellé Glock vagy
-          USP-S, páncél, sisak. **Mindkét játékos ugyanazt a fegyvert kapja** (a tulajdonos kérése, 2026-11-08): a kör két
-          fegyvere közül véletlenül egyet (`ArenaLoadout.cs`); középen „Puska – AK-47”;
+        - **csak népszerű fegyverek, mindkét játékosnak ugyanaz** (a tulajdonos kérése és javaslata, 2026-11-08): a kör a
+          súlya szerinti eséllyel jön (`Arena.Rounds` a CS2HUN.json-ban, `Weight`): AK-47 22%, M4 (M4A1-S vagy M4A4)
+          22%, AWP 17%, Scout 17%, Deagle 14%, kés 5%, Zeus 3%. A puskák, az AWP és a Scout mellé Desert Eagle jár, a
+          késkörben csak kés, a Zeus-körben Zeus. Páncél, sisak. Középen pl. „M4 – M4A1-S” (`ArenaLoadout.cs`);
         - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
-          nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), bármelyik párbajban 7% eséllyel **csak
-          fejlövés** (más találat nem sebez). Középen pirossal kiírva. Állítható: `Arena.NoScopeChance`,
+          nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
+          fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Középen pirossal kiírva. Állítható: `Arena.NoScopeChance`,
           `Arena.HeadshotOnlyChance` (0 = soha);
         - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
           arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
@@ -328,8 +329,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
           ellenfél is kapott. Minden párbaj elején mindkét játékos sebzésnaplója kiürül, és ha a CS2 mégis adna assistot,
           a halálhírből (kill-feed) a plugin kiveszi;
-        - **vérfoltok:** a falakon maradó vért a CS2 a játékosok gépén rajzolja; a szerver nem tudja letörölni (az
-          `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik, és csak annak, aki beírja).
+        - **nincs vér** (`Arena.NoBlood`, a tulajdonos kérése, 2026-11-08): a K4-Arenas köreinél az új kör letörölte a
+          vérfoltokat, a folyamatos újraéledésnél nincs új kör, és a szerver nem tudja letörölni őket (az `r_cleardecals`
+          a CS2-ben csak `sv_cheats` mellett működik, és csak annak, aki beírja). Ezért ki sem alakulnak: a párbajozók
+          teste „nem vérzik” (`m_nBloodType` = nincs), és a találat sem vérzik (`ShouldBleed` = hamis). Ha a lövő
+          gépén a CS2 mégis rajzolna vért (a kliens előre jelzi a találatot), azt a szerver nem tudja megakadályozni.
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,

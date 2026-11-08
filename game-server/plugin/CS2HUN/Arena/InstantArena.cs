@@ -326,7 +326,7 @@ public sealed partial class CS2HUNPlugin
             arena = free.OrderBy(x => x.Number).First();
         }
         var rounds = Config.Arena.Rounds.Count > 0 ? Config.Arena.Rounds : ArenaConfig.DefaultRounds();
-        var round = rounds[Random.Shared.Next(rounds.Count)];
+        var round = ArenaLoadouts.PickRound(rounds, Random.Shared);
         var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
         var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
         _duelOf[a] = duel;
@@ -387,6 +387,7 @@ public sealed partial class CS2HUNPlugin
         var round = duel.Round;
         var loadout = duel.Loadout;
         KeepVisible(player, pawn, checkModel: true);
+        if (Config.Arena.NoBlood) pawn.BloodType = BloodType.None;
         pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
         player.GiveNamedItem("weapon_knife");
@@ -586,6 +587,8 @@ public sealed partial class CS2HUNPlugin
             if (!_duelOf.TryGetValue(attackerId, out var duel) || duel.Over || duel.Other(attackerId) != victimId) return HookResult.Handled;
             // „Csak fejlövés” kör: más találat nem sebez.
             if (duel.Loadout.Special == ArenaSpecial.HeadshotOnly && info.GetHitGroup() != HitGroup_t.HITGROUP_HEAD) return HookResult.Handled;
+            // Vér nélkül (Arena.NoBlood): a folyamatos újraéledés miatt a vérfoltok sosem tűnnének el a falról.
+            if (Config.Arena.NoBlood) info.ShouldBleed = false;
             return HookResult.Continue;
         }
         catch (Exception)
