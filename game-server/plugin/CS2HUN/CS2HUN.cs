@@ -326,10 +326,16 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     // Mérés (2026-11-07: a tulajdonos szerint 4 játékosnál villognak a rangképek, 2-nél nem). A CS2 táblája csak akkor
     // rajzolja újra a rangképet, ha a rangérték változik (scoreboard.js, „skillgroup”), a villogás tehát azt jelenti, hogy
     // valami más is átírja a mezőket, és mi visszaírjuk. Itt feljegyezzük, ha a legutóbb általunk beírt értéket más írta
-    // át: ki, hányszor, mire; félóránként egy összesítő sor a naplóba (a console művelet a CS2HUN sorait mutatja).
+    // át: ki, hányszor, mire; 5 percenként egy összesítő sor a naplóba (a console művelet a CS2HUN sorait mutatja).
+    //
+    // Ellenőrzés (2026-11-08, a visszaírás az OnServerPostEntityThink-be került): a képkocka végén (OnTick) megnézzük,
+    // megvan-e még, amit visszaírtunk. Ha nincs, a játék a visszaírásunk UTÁN is átírta, vagyis a 0 kimehetett a
+    // kliensekhez (villoghat); ezt a sor második fele számolja („a küldés után is átírva”). Ha ez 0, a javítás működik.
+    private const int RankReportMinutes = 5;
     private readonly Dictionary<ulong, (sbyte Type, int Ranking, int Wins)> _rankWritten = new();
     private readonly Dictionary<ulong, (string Name, int Count, string Last)> _rankOverwrites = new();
-    private DateTime _rankReportAt = DateTime.UtcNow.AddMinutes(30);
+    private readonly Dictionary<ulong, (string Name, int Count)> _rankLeaks = new();
+    private DateTime _rankReportAt = DateTime.UtcNow.AddMinutes(RankReportMinutes);
 
     private void NoteRankOverwrite(CCSPlayerController player, sbyte type, int value)
     {
@@ -342,11 +348,25 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         }
         _rankWritten[id] = (type, value, ScoreboardWins);
         if (DateTime.UtcNow < _rankReportAt) return;
-        _rankReportAt = DateTime.UtcNow.AddMinutes(30);
-        if (_rankOverwrites.Count == 0) return;
+        _rankReportAt = DateTime.UtcNow.AddMinutes(RankReportMinutes);
+        if (_rankOverwrites.Count == 0 && _rankLeaks.Count == 0) return;
         var summary = string.Join(", ", _rankOverwrites.Values.Select(o => $"{o.Name}: {o.Count}× (utoljára típus/rang/győzelem {o.Last})"));
-        Logger.LogInformation("CS2HUN: a táblán a rangot a játék átírta az utolsó félórában (mi visszaírtuk, a küldés előtt): {Summary}", summary);
+        var leaks = _rankLeaks.Count == 0
+            ? "senkinél (a rangkép nem villoghat)"
+            : string.Join(", ", _rankLeaks.Values.Select(l => $"{l.Name}: {l.Count}×"));
+        Logger.LogInformation("CS2HUN: rang a táblán, utolsó {Minutes} perc: a játék átírta (a küldés előtt visszaírtuk): {Summary}; a küldés után is átírva: {Leaks}",
+            RankReportMinutes, summary.Length == 0 ? "senkinél" : summary, leaks);
         _rankOverwrites.Clear();
+        _rankLeaks.Clear();
+    }
+
+    // A képkocka végén (OnTick): megvan-e még, amit az entitások frissítése után visszaírtunk.
+    private void NoteRankLeak(CCSPlayerController player)
+    {
+        if (!_rankWritten.TryGetValue(player.SteamID, out var written)) return;
+        if ((player.CompetitiveRankType, player.CompetitiveRanking, player.CompetitiveWins) == written) return;
+        var count = _rankLeaks.TryGetValue(player.SteamID, out var seen) ? seen.Count : 0;
+        _rankLeaks[player.SteamID] = (player.PlayerName, count + 1);
     }
 
     // ELO -> 1–18 (Silver I … Global Elite).
@@ -367,10 +387,10 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (!Config.ShowEloOnScoreboard) return;
         // Csak a pálya betöltése után fut (MapReady), és minden hibát elkap: egy kivétel itt nem állíthatja le a szervert.
         //
-        // A rangmezőket az entitások frissítése UTÁN írjuk vissza (OnServerPostEntityThink), közvetlenül a hálózati küldés
-        // előtt. A mérés szerint (2026-11-08) a CS2 egy játékosnál percenként ~640-szer (tizedmásodpercenként) 0-ra írja a
-        // rangot és a győzelmeket; a képkocka elején (OnTick) visszaírt érték ezért időnként 0-ként ment ki, és a kliens
-        // tábláján a rangkép eltűnt–megjelent (villogott, több játékosnál feltűnőbben).
+        // A rangmezőket közvetlenül az entitások frissítése UTÁN írjuk vissza (OnServerPostEntityThink). A mérés szerint
+        // (2026-11-08) a CS2 egy játékosnál percenként ~640-szer (6 képkockánként) 0-ra írja a rangot és a győzelmeket; az
+        // OnTick-ben (a CounterStrikeSharp-ban a játék képkockája, a GameFrame után) visszaírt érték így is időnként
+        // 0-ként ment ki, és a kliens tábláján a rangkép eltűnt–megjelent, váltakozott (több játékosnál feltűnőbben).
         RegisterListener<Listeners.OnServerPostEntityThink>(() =>
         {
             if (!MapReady) return;
@@ -401,12 +421,13 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         });
     }
 
-    // A rangok felfedése annak, aki nyomva tartja a TAB-ot (a mezőket az OnServerPostEntityThink írja).
+    // A rangok felfedése annak, aki nyomva tartja a TAB-ot (a mezőket az OnServerPostEntityThink írja), és az ellenőrzés.
     private void ScoreboardTick()
     {
         RecipientFilter? reveal = null;
         foreach (var player in HumanPlayers())
         {
+            NoteRankLeak(player);
             if (HoldsScoreboard(player)) (reveal ??= new()).Add(player);
         }
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
@@ -481,6 +502,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             _stats.TryRemove(steamId, out _);
             _rankWritten.Remove(steamId);
             _rankOverwrites.Remove(steamId);
+            _rankLeaks.Remove(steamId);
             _skinPending.Remove(steamId);
             if (_welcomed.Remove(steamId) && Config.HideDefaultJoinLeave)
             {

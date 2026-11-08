@@ -86,5 +86,19 @@ Check("egyedül: nincs pár, vár", mm.TakePairs(10, 99999).Count == 0 && mm.Cou
 mm.Enqueue(9, 1111, null, 50);
 Check("újra beállva a várakozás kezdete marad", mm.TakePairs(10, 0).Count == 0 && mm.Count == 1);
 
+// --- Ki kerül a várakozók közé (ArenaRules.cs) ---
+// Az admin !hide-ja (SimpleAdmin css_hide): megöli (a párbaj véget ér), nézőnek (1), majd csapat nélkülire (0) teszi.
+const int none = ArenaRules.NoTeam, spec = ArenaRules.Spectator, tTeam = 2, ctTeam = 3;
+Check("!hide: nézőnek váltva kikerül a párosításból", ArenaRules.LeavesOnTeamChange(spec));
+Check("!hide: csapat nélkülire váltva is kikerül", ArenaRules.LeavesOnTeamChange(none));
+Check("!hide: a párbaj vége után (csapat nélkül) nem kerül vissza magától", ArenaRules.Join(none, assignTeam: false) == ArenaJoin.Skip);
+Check("néző a párbaj vége után sem kerül vissza magától", ArenaRules.Join(spec, assignTeam: false) == ArenaJoin.Skip);
+Check("T↔CT váltás (a párbaj oldala) nem veszi ki a párosításból", !ArenaRules.LeavesOnTeamChange(tTeam) && !ArenaRules.LeavesOnTeamChange(ctTeam));
+Check("T-ben vagy CT-ben: a várakozók közé", ArenaRules.Join(tTeam, false) == ArenaJoin.Queue && ArenaRules.Join(ctTeam, false) == ArenaJoin.Queue);
+Check("új belépő (még csapat nélkül): csapatot kap és beáll", ArenaRules.AssignOnConnect(none) && ArenaRules.Join(none, true) == ArenaJoin.AssignTeamThenQueue);
+Check("új belépő, aki 2 mp-en belül nézőnek ment: nem kap csapatot", !ArenaRules.AssignOnConnect(spec) && ArenaRules.Join(spec, ArenaRules.AssignOnConnect(spec)) == ArenaJoin.Skip);
+Check("nézőből maga kér csapatot (jointeam, pl. a !hide vége): beáll", ArenaRules.Join(spec, assignTeam: true) == ArenaJoin.AssignTeamThenQueue);
+Check("csak T és CT játszik", ArenaRules.Playing(tTeam) && ArenaRules.Playing(ctTeam) && !ArenaRules.Playing(spec) && !ArenaRules.Playing(none));
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

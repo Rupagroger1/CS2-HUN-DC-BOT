@@ -1,0 +1,38 @@
+// Saját aréna: a csapata szerint ki kerül a várakozók közé, és ki kerül ki a párosításból.
+//
+// 2026-11-08 (a tulajdonos: „ha használom a !hide-ot … egy kis idő után mégis visszadob”): a SimpleAdmin !hide-ja
+// (css_hide) megöli az admint, nézőnek, majd csapat nélkülire teszi. A párbaj vége után a rendszer mindkét felet
+// visszatette a várakozók közé, és a csapat nélkülit T-be rakta: így az admin visszakerült egy arénába. Most csapatot
+// csak az új belépő kap (ha még nem ment nézőnek), és az, aki maga kért csapatot; aki nézőnek vagy csapat nélkülire vált,
+// kikerül a párosításból. A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen
+// (scripts/arena-core-test).
+namespace CS2HUN.Arena;
+
+internal enum ArenaJoin
+{
+    // Már T vagy CT: a várakozók közé.
+    Queue,
+    // Előbb T-be tesszük, aztán a várakozók közé.
+    AssignTeamThenQueue,
+    // Néző vagy csapat nélküli, és nem kért csapatot: kimarad.
+    Skip,
+}
+
+internal static class ArenaRules
+{
+    // A CS2 csapatszámai: 0 = csapat nélkül, 1 = néző, 2 = T, 3 = CT.
+    public const int NoTeam = 0;
+    public const int Spectator = 1;
+
+    public static bool Playing(int team) => team is 2 or 3;
+
+    // assignTeam: most lépett be, vagy maga kért csapatot (jointeam).
+    public static ArenaJoin Join(int team, bool assignTeam) =>
+        Playing(team) ? ArenaJoin.Queue : assignTeam ? ArenaJoin.AssignTeamThenQueue : ArenaJoin.Skip;
+
+    // Csapatváltáskor: aki nézőnek vagy csapat nélkülire vált (pl. !hide), kikerül a párosításból.
+    public static bool LeavesOnTeamChange(int newTeam) => !Playing(newTeam);
+
+    // Új belépő: csak akkor kap csapatot magától, ha még csapat nélküli (a belépés utáni 2 mp-ben nem ment nézőnek).
+    public static bool AssignOnConnect(int team) => team == NoTeam;
+}

@@ -11,6 +11,8 @@
 //   - a győztes a saját arénájában marad, az új ellenfél oda érkezik; a vesztes addig néző;
 //   - más arénák játékosai nem sebezhetik egymást.
 // Minden eseménykezelő elkapja a hibáit: egy hiba itt legfeljebb egy párbajt ronthat el, a szervert nem.
+using System.Diagnostics.CodeAnalysis;
+using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -49,6 +51,7 @@ public sealed partial class CS2HUNPlugin
     private int _botQuota = -1;
     private int _duelsStarted;
     private long _arenaReportAt;
+    private readonly Dictionary<ulong, long> _visibilityLoggedAt = new();
     private static long NowMs => Environment.TickCount64;
 
     private void LoadInstantArena()
@@ -71,7 +74,7 @@ public sealed partial class CS2HUNPlugin
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             var player = @event.Userid;
-            if (player is { IsValid: true, IsHLTV: false }) AddTimer(2.0f, () => ArenaSafely(() => JoinArena(player)));
+            if (player is { IsValid: true, IsHLTV: false }) AddTimer(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
             return HookResult.Continue;
         });
         RegisterEventHandler<EventPlayerDisconnect>((@event, _) =>
@@ -82,7 +85,14 @@ public sealed partial class CS2HUNPlugin
         RegisterEventHandler<EventPlayerTeam>((@event, _) =>
         {
             var player = @event.Userid;
-            if (player is { IsValid: true, IsHLTV: false } && @event.Team is (int)CsTeam.Terrorist or (int)CsTeam.CounterTerrorist)
+            if (player is not { IsValid: true, IsHLTV: false }) return HookResult.Continue;
+            if (ArenaRules.LeavesOnTeamChange(@event.Team))
+            {
+                // Nézőnek vagy csapat nélkül (pl. az admin !hide-ja, a SimpleAdmin css_hide): kikerül a párosításból, és
+                // amíg maga nem választ csapatot, nem is kerül vissza (ArenaRules.cs).
+                ArenaSafely(() => LeaveArena(ArenaId(player)));
+            }
+            else
             {
                 AddTimer(0.5f, () => ArenaSafely(() => JoinArena(player)));
             }
@@ -90,6 +100,15 @@ public sealed partial class CS2HUNPlugin
         });
         // A csapatot a rendszer osztja: kézzel csak nézőnek lehet menni (és onnan vissza).
         AddCommandListener("jointeam", OnArenaJoinTeam);
+        // Csak ebben az üzemmódban: „k4” módban ezek a K4-Arenas parancsai.
+        AddCommand("css_afk", "Szünet: nem kapsz ellenfelet (újra beírva vége)", OnArenaAfk);
+        foreach (var name in K4OnlyCommands)
+        {
+            AddCommand($"css_{name}", "Az azonnali arénában még nincs", (player, _) =>
+            {
+                if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg("cs2hun.arena_not_yet", name));
+            });
+        }
         AddTimer(0.25f, () => ArenaSafely(ArenaTick), TimerFlags.REPEAT);
         if (MapReady)
         {
@@ -121,6 +140,7 @@ public sealed partial class CS2HUNPlugin
         _placeOnSpawn.Clear();
         _mapEnding = false;
         _botQuota = -1;
+        _visibilityLoggedAt.Clear();
     }
 
     private void BuildArenas()
@@ -146,6 +166,9 @@ public sealed partial class CS2HUNPlugin
         Utilities.GetPlayers().Where(p => p is { IsValid: true, IsHLTV: false } && p.Connected == PlayerConnectedState.Connected
             && p.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist);
 
+    private static bool InTeam([NotNullWhen(true)] CCSPlayerController? player) =>
+        player is { IsValid: true } && ArenaRules.Playing((int)player.Team);
+
     private CCSPlayerController? ArenaPlayer(ulong id) =>
         Utilities.GetPlayers().FirstOrDefault(p => p is { IsValid: true } && ArenaId(p) == id);
 
@@ -154,14 +177,19 @@ public sealed partial class CS2HUNPlugin
 
     private int ArenaElo(ulong id) => _stats.TryGetValue(id, out var stats) && stats.Elo is int elo ? elo : 1000;
 
-    private void JoinArena(CCSPlayerController player)
+    // A várakozók közé. Csapatot (T) csak az kap, aki most lépett be (és még nem választott nézőt), vagy maga kért csapatot
+    // (assignTeam): a néző és a csapat nélküli játékos (pl. az admin !hide után) a párbaj végén nem kerül vissza magától.
+    private void JoinArena(CCSPlayerController player, bool assignTeam = false)
     {
         if (!player.IsValid || _arenaList.Count == 0) return;
-        if (player.Team is not (CsTeam.Terrorist or CsTeam.CounterTerrorist))
+        switch (ArenaRules.Join((int)player.Team, assignTeam))
         {
-            // Csapatválasztás helyett: a rendszer teszi be (az aréna úgyis eldönti, ki melyik oldalon áll).
-            if (player.Team == CsTeam.Spectator) return;
-            player.ChangeTeam(CsTeam.Terrorist);
+            case ArenaJoin.Skip:
+                return;
+            case ArenaJoin.AssignTeamThenQueue:
+                // Csapatválasztás helyett: a rendszer teszi be (az aréna úgyis eldönti, ki melyik oldalon áll).
+                player.ChangeTeam(CsTeam.Terrorist);
+                break;
         }
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
@@ -188,8 +216,8 @@ public sealed partial class CS2HUNPlugin
             return HookResult.Continue;
         }
         if (player.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist) return HookResult.Handled;
-        // Nézőből / csapat nélkül: beléphet, és a várakozók közé kerül.
-        AddTimer(0.5f, () => ArenaSafely(() => JoinArena(player)));
+        // Nézőből / csapat nélkül: beléphet (maga kérte), és a várakozók közé kerül.
+        AddTimer(0.5f, () => ArenaSafely(() => JoinArena(player, assignTeam: true)));
         return HookResult.Continue;
     }
 
@@ -204,6 +232,13 @@ public sealed partial class CS2HUNPlugin
         foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over && now - d.StartedAt > limit).ToList())
         {
             EndDuel(duel, winner: null, requeueDelay: 0);
+        }
+        foreach (var player in ArenaPlayers())
+        {
+            if (_duelOf.ContainsKey(ArenaId(player)) && player.PlayerPawn.Value is { IsValid: true } pawn && player.PawnIsAlive)
+            {
+                KeepVisible(player, pawn, checkModel: false);
+            }
         }
         var free = FreeArenas().Count;
         foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now)) StartDuel(a, b);
@@ -245,11 +280,12 @@ public sealed partial class CS2HUNPlugin
     {
         var playerA = ArenaPlayer(a);
         var playerB = ArenaPlayer(b);
-        if (playerA == null || playerB == null)
+        if (!InTeam(playerA) || !InTeam(playerB))
         {
-            // Közben kilépett: a másik visszamegy a várakozók közé.
-            if (playerA != null) JoinArena(playerA);
-            if (playerB != null) JoinArena(playerB);
+            // Közben kilépett vagy nézőnek ment (pl. !hide): a másik visszamegy a várakozók közé. Csapaton kívüli
+            // játékost nem teszünk párbajba: a T/CT-be váltott, de csapat nélküli testű játékost a többiek nem látták.
+            if (InTeam(playerA)) JoinArena(playerA);
+            if (InTeam(playerB)) JoinArena(playerB);
             return;
         }
         // Aréna: ha valamelyikük a saját arénájában vár (győztes), oda; különben egy véletlen szabad.
@@ -319,6 +355,7 @@ public sealed partial class CS2HUNPlugin
         if (!player.IsValid || !_placeOnSpawn.Remove(ArenaId(player), out var place)) return;
         if (player.PlayerPawn.Value is not { IsValid: true } pawn) return;
         var (arena, spot, round, opponent) = place;
+        KeepVisible(player, pawn, checkModel: true);
         pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
         player.GiveNamedItem("weapon_knife");
@@ -347,6 +384,75 @@ public sealed partial class CS2HUNPlugin
             player.PrintToCenterHtml(Localizer["cs2hun.arena_start", arena.Number, round.Name, other?.PlayerName ?? "?", ArenaElo(opponent)]);
         }
     }
+
+    // „Láthatatlan” játékos (2026-11-08, a tulajdonos: „valaki full random láthatatlan lett”): ha a párbajozó teste más
+    // csapatban maradt, mint ő, átlátszó, vagy nem rajzolódik, a többiek nem látják. Párbaj közben negyedmásodpercenként
+    // ellenőrizzük, javítjuk, és percenként legfeljebb egyszer a naplóba írjuk, hogy kiderüljön az oka.
+    private void KeepVisible(CCSPlayerController player, CCSPlayerPawn pawn, bool checkModel)
+    {
+        List<string>? problems = null;
+        if (pawn.TeamNum != player.TeamNum)
+        {
+            (problems ??= new()).Add($"a teste a(z) {pawn.TeamNum}. csapatban, ő a(z) {player.TeamNum}.-ban");
+            pawn.TeamNum = player.TeamNum;
+            Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iTeamNum");
+        }
+        var color = pawn.Render;
+        if (color.A != 255)
+        {
+            (problems ??= new()).Add($"átlátszó ({color.A}/255)");
+            pawn.Render = Color.FromArgb(255, color.R, color.G, color.B);
+            Utilities.SetStateChanged(pawn, "CBaseModelEntity", "m_clrRender");
+        }
+        if (pawn.RenderMode != RenderMode_t.kRenderNormal)
+        {
+            (problems ??= new()).Add($"rajzolási mód: {pawn.RenderMode}");
+            pawn.RenderMode = RenderMode_t.kRenderNormal;
+            Utilities.SetStateChanged(pawn, "CBaseModelEntity", "m_nRenderMode");
+        }
+        if (checkModel)
+        {
+            // Csak a naplóhoz (nem javítjuk): üres modell = a skin-plugin ügynöke (!agents) nem töltődött be.
+            string model;
+            try
+            {
+                model = pawn.CBodyComponent?.SceneNode?.GetSkeletonInstance()?.ModelState.ModelName ?? "";
+            }
+            catch (Exception)
+            {
+                model = "?";
+            }
+            if (model.Length == 0) (problems ??= new()).Add("nincs modellje");
+        }
+        if (problems == null) return;
+        var id = ArenaId(player);
+        var now = NowMs;
+        if (_visibilityLoggedAt.TryGetValue(id, out var last) && now - last < 60_000) return;
+        _visibilityLoggedAt[id] = now;
+        Logger.LogWarning("CS2HUN: aréna: {Name} nem látszott volna ({Problems}); javítva.", player.PlayerName, string.Join(", ", problems));
+    }
+
+    // !afk: szünet. Nézőnek megy (a párbajnak vége, az ellenfél újat kap); újra beírva visszajön a várakozók közé.
+    private void OnArenaAfk(CCSPlayerController? player, CommandInfo info)
+    {
+        if (player is not { IsValid: true, IsBot: false }) return;
+        ArenaSafely(() =>
+        {
+            if (ArenaRules.Playing((int)player.Team))
+            {
+                player.ChangeTeam(CsTeam.Spectator);
+                player.PrintToChat(Msg("cs2hun.arena_afk_on"));
+            }
+            else
+            {
+                JoinArena(player, assignTeam: true);
+                player.PrintToChat(Msg("cs2hun.arena_afk_off"));
+            }
+        });
+    }
+
+    // A K4-Arenas parancsai, amelyek az azonnali arénában még nincsenek (fegyver- és körválasztás, kihívás, várólista).
+    private static readonly string[] K4OnlyCommands = { "guns", "gunpref", "weaponpref", "rounds", "roundpref", "challenge", "duel", "queue" };
 
     private void OnArenaDeath(EventPlayerDeath @event)
     {
