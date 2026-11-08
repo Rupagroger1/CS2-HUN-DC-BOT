@@ -890,7 +890,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
 
     // Hibás játékmód-fájl a repóban (kétszer szereplő parancs): piros, mielőtt bármi felkerülne.
     const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cfg-'));
-    fs.cpSync(path.join(ROOT, 'game-server'), badDir, { recursive: true });
+    fs.cpSync(K4_MODE_DIR, badDir, { recursive: true });
     fs.appendFileSync(path.join(badDir, 'configs', 'k4-gameconfig.cfg'), 'mp_freezetime 5\n');
     const writesBefore = panel.calls.filter((c) => c.startsWith('POST')).length;
     const badCfg = await runScript(panel, { action: 'configure-arena', env: { GAME_FILES_DIR: badDir } });
@@ -1046,6 +1046,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // Ha az aréna fent van, az install-addons az aréna magyar szövegeit is felteszi (a belépési sorok jelölése a CS2HUN
     // chat-szűrőjének).
     panel.addFile(K4_CONFIG, JSON.stringify({ 'database-settings': { host: 'db' } }));
+    panel.addFile(`${CSS_DIR}/plugins/K4-Arenas/K4-Arenas.dll`, 'k4');
     const again = await runScript(panel, { action: 'install-addons' });
     const k4Hu = JSON.parse(panel.files.get(`${K4_LANG}/hu.json`)?.content ?? '{}');
     check('kiegészítők ismét: árénával az aréna játékmódja is fent (a tábla csapatnevei: CS2HUN.HU)',
@@ -1109,7 +1110,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       panel.addFile(K4_BOTS_DLL, 'k4-bots');
       const modeDir = (mode) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-arena-'));
-        fs.cpSync(path.join(ROOT, 'game-server'), dir, { recursive: true });
+        fs.cpSync(K4_MODE_DIR, dir, { recursive: true });
         fs.writeFileSync(path.join(dir, 'configs', 'arena.json'), JSON.stringify({ Mode: mode }));
         return dir;
       };
@@ -1179,7 +1180,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
 
     // Hibás repó-fordítás (ismeretlen kapcsos zárójeles szó, mint a gyári „{zöldre}”): piros, mielőtt bármi felkerülne.
     const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lang-'));
-    fs.cpSync(path.join(ROOT, 'game-server'), badDir, { recursive: true });
+    fs.cpSync(K4_MODE_DIR, badDir, { recursive: true });
     fs.writeFileSync(path.join(badDir, 'lang', 'RockTheVote', 'hu.json'),
       JSON.stringify({ ...JSON.parse(REPO_FILE('lang', 'RockTheVote', 'hu.json')), 'general.changing-map': 'A térkép módosítása {zöldre}{0}' }, null, 2));
     const uploadsBefore = panel.uploads.length;
@@ -1194,7 +1195,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('üdvözlés: a repóban ki van kapcsolva (belépéskor csak a belépési üzenet)', JSON.parse(REPO_FILE('configs', 'Advertisement.json')).WelcomeMessage === null);
     {
       const welcomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-welcome-'));
-      fs.cpSync(path.join(ROOT, 'game-server'), welcomeDir, { recursive: true });
+      fs.cpSync(K4_MODE_DIR, welcomeDir, { recursive: true });
       const adverts = JSON.parse(REPO_FILE('configs', 'Advertisement.json'));
       adverts.WelcomeMessage = { MessageType: 0, Message: ' {LIME}CS2 HUN {GREY}· Szia, {GOLD}{PLAYERNAME}{GREY}!', DisplayDelay: 5 };
       fs.writeFileSync(path.join(welcomeDir, 'configs', 'Advertisement.json'), JSON.stringify(adverts, null, 2));
@@ -1210,7 +1211,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       ['ugyanaz a gomb', { Exit: 'Use' }, /mind más legyen/],
     ]) {
       const menuDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-kitsune-'));
-      fs.cpSync(path.join(ROOT, 'game-server'), menuDir, { recursive: true });
+      fs.cpSync(K4_MODE_DIR, menuDir, { recursive: true });
       const menu = { ...JSON.parse(REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')), ...change };
       fs.writeFileSync(path.join(menuDir, 'configs', 'KitsuneMenu', 'menu_config.jsonc'), JSON.stringify(menu, null, 2));
       const uploadsBeforeMenu = panel.uploads.length;
