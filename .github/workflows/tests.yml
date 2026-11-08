@@ -95,6 +95,7 @@ jobs:
             game-server/plugin
             scripts/geoip-test
             scripts/website-button-test
+            scripts/arena-core-test
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
@@ -131,3 +132,8 @@ jobs:
       # a Linuxos szerver elrendezésében) nézzük, hogy a jó sorszámú függvényeket hívja, és jó adatot ír be.
       - name: SZERVERHONLAP gomb motorhívásai (kamu motoron)
         run: bash scripts/website-button-test/run.sh
+
+      # A saját aréna (azonnali új ellenfél) CounterStrikeSharp-tól független részei: arénakeresés a kezdőpontokból és a
+      # szabad játékosok párosítása (hasonló ELO, visszavágó csak ha nincs más), kamu pályákkal és játékosokkal.
+      - name: Saját aréna – arénakeresés és párosítás (kamu adatokkal)
+        run: dotnet run --project scripts/arena-core-test -c Release

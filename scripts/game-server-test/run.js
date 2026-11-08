@@ -178,6 +178,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
   };
   panel.addFile = addFile;
   panel.addDir = addDir;
+  panel.renames = [];
   const listing = (dir) => {
     const norm = dir.replace(/\/+$/, '') || '/';
     if (!dirs.has(norm)) return null;
@@ -471,7 +472,37 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       }
       case 'POST /files/delete': {
         const { root, files: names } = payload();
-        for (const name of names) files.delete(`${root}/${name}`);
+        for (const name of names) {
+          const target = `${root}/${name}`;
+          files.delete(target);
+          // A Pterodactyl a mappát a tartalmával együtt törli.
+          for (const file of [...files.keys()]) if (file.startsWith(`${target}/`)) files.delete(file);
+          for (const dir of [...dirs]) if (dir === target || dir.startsWith(`${target}/`)) dirs.delete(dir);
+        }
+        res.writeHead(204); res.end(); return;
+      }
+      case 'PUT /files/rename': {
+        const { root, files: moves } = payload();
+        for (const { from, to } of moves) {
+          const source = `${root}/${from}`;
+          const target = `${root}/${to}`;
+          if (files.has(target) || dirs.has(target)) { json(res, 400, { errors: [{ detail: 'a cél már létezik' }] }); return; }
+          panel.renames.push(`${from} -> ${to}`);
+          for (const [file, info] of [...files]) {
+            if (file === source || file.startsWith(`${source}/`)) {
+              files.delete(file);
+              addFile(target + file.slice(source.length), info.content, info.modified);
+            }
+          }
+          for (const dir of [...dirs]) {
+            if (dir === source || dir.startsWith(`${source}/`)) { dirs.delete(dir); addDir(target + dir.slice(source.length)); }
+          }
+        }
+        res.writeHead(204); res.end(); return;
+      }
+      case 'POST /files/create-folder': {
+        const { root, name } = payload();
+        addDir(`${root}/${name}`);
         res.writeHead(204); res.end(); return;
       }
       default: json(res, 404, { errors: [{ detail: `ismeretlen: ${req.method} ${route}` }] });
@@ -1054,6 +1085,52 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       pluginConfig.ApiBase === `http://1.2.3.4:5015/cs2-api/${PLUGIN_KEY}` && pluginConfig.RefreshSeconds === 45, JSON.stringify(pluginConfig));
     check('saját plugin: a kulcs nem látszik a kimenetben', !withPlugin.out.replace(`::add-mask::${PLUGIN_KEY}`, '').includes(PLUGIN_KEY)
       && /cs2-api\/••••/.test(withPlugin.out), withPlugin.out.slice(-1200));
+    // Az aréna üzemmódja (game-server/configs/arena.json): a repóban „k4”, a K4-Arenas marad, a saját aréna cfg-je fent.
+    check('aréna: a repóban „k4” mód; a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg)',
+      JSON.parse(REPO_FILE('configs', 'arena.json')).Mode === 'k4' && pluginConfig.Arena?.Mode === 'k4'
+      && panel.files.get('/game/csgo/cfg/cs2hun-arena.cfg')?.content === REPO_FILE('configs', 'cs2hun-arena.cfg')
+      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
+      JSON.stringify(pluginConfig.Arena));
+    {
+      // „instant”: a K4-Arenas és a bot-kiegészítője a plugins/disabled mappába; vissza „k4”-re: onnan vissza.
+      const K4_DLL = `${CSS_DIR}/plugins/K4-Arenas/K4-Arenas.dll`;
+      const K4_BOTS_DLL = `${CSS_DIR}/plugins/K4-Arenas-Bots/K4-Arenas-Bots.dll`;
+      panel.addFile(K4_DLL, 'k4');
+      panel.addFile(K4_BOTS_DLL, 'k4-bots');
+      const modeDir = (mode) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-arena-'));
+        fs.cpSync(path.join(ROOT, 'game-server'), dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'configs', 'arena.json'), JSON.stringify({ Mode: mode }));
+        return dir;
+      };
+      const instantDir = modeDir('instant');
+      const instant = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: instantDir } });
+      const instantConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+      check('aréna „instant”: a K4-Arenas és a K4-Arenas-Bots kikapcsolva (plugins/disabled), a CS2HUN-ban Arena.Mode: instant, a többi beállítás marad',
+        instant.code === 0 && !panel.files.has(K4_DLL) && !panel.files.has(K4_BOTS_DLL)
+        && panel.files.get(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`)?.content === 'k4'
+        && panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas-Bots/K4-Arenas-Bots.dll`)
+        && instantConfig.Arena?.Mode === 'instant' && instantConfig.RefreshSeconds === 45 && /Aréna: saját \(azonnali új ellenfél/.test(instant.out),
+        `${instant.out.slice(-800)}\n${JSON.stringify(instantConfig.Arena)}`);
+      // Újra „instant” (pl. egy install-arena után ismét fent van a K4): a régi kikapcsolt példány helyére az új kerül.
+      panel.addFile(K4_DLL, 'k4-uj');
+      const again2 = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: instantDir } });
+      check('aréna „instant” ismét: a frissen felkerült K4-Arenas is kikapcsolva, a régi kikapcsolt példány helyén',
+        again2.code === 0 && !panel.files.has(K4_DLL) && panel.files.get(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`)?.content === 'k4-uj',
+        again2.out.slice(-800));
+      const back = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir } });
+      check('aréna vissza „k4”-re: a K4-Arenas és a bot-kiegészítő újra a helyén, a CS2HUN-ban Arena.Mode: k4',
+        back.code === 0 && panel.files.get(K4_DLL)?.content === 'k4-uj' && panel.files.has(K4_BOTS_DLL)
+        && !panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`)
+        && JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`).content).Arena?.Mode === 'k4', back.out.slice(-800));
+      fs.rmSync(instantDir, { recursive: true, force: true });
+      const badDir = modeDir('gyors');
+      const uploadsBefore = panel.uploads.length;
+      const bad = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: badDir } });
+      fs.rmSync(badDir, { recursive: true, force: true });
+      check('aréna: ismeretlen mód („gyors”): piros, érthető üzenettel, és semmi nem kerül fel',
+        bad.code !== 0 && /a Mode „k4” vagy „instant” legyen/.test(bad.out) && panel.uploads.length === uploadsBefore, bad.out.slice(-600));
+    }
     // A játéknapló nem íródik a panel konzoljába (a tulajdonos döntése, 2026-10-30): a panel „Error” füle a „TERRORIST”
     // szót is hibának számolja. A server.cfg többi sora (a napló-továbbítás is) marad, a bot ugyanúgy megkapja a naplót.
     const SERVER_CFG = '/game/csgo/cfg/server.cfg';
