@@ -390,6 +390,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       válaszol, semmit nem változtat. Belépéskor az admin egy sorban látja a rangját. A bot minden változást (felvétel,
       rangváltás, levétel, Steam-csere) az admin-naplóba ír, a Steam-profil linkjével, mert a `/stat`-összekötés
       önbevallás (`src/services/arenaAdmins.js`).
+    - **Admin és VIP kiemelése** (`RoleTags.cs`, `PlayerRoles.cs`; a tulajdonos döntése, 2026-11-08: „az adminok meg a
+      VIP legyenek külön kiemelve a TAB-on meg mindenhol, ahol lehet”):
+      - **ki:** a Discord-rangból kapott adminok (a Discord-szerver tulajdonosa „TULAJ”, a többi „ADMIN”), a
+        `configs/admins.json` és a SimpleAdmin adminjai (`@css/root`: TULAJ, `@css/generic`: ADMIN), és a VIP-ek: akinek a
+        Discordon VIP-rangja van (`VIP_ROLE_ID`) és a `/stat`-tal összekötötte a Steam-fiókját. A VIP-listát a bot az
+        adminlistával együtt adja (`vips`); jogot nem kapnak;
+      - **TAB és kill-feed:** a klán-tagben, „[ADMIN · ARÉNA 3] Rupa” (a CS2 a nevet nem tudja színezni);
+      - **chat:** színes előtag, piros „[ADMIN] Rupa: …”, arany „[VIP] Kopy: …”. A játék chat-üzenetét (SayText2) a plugin a
+        kiküldés előtt írja át, csak a nevet: a parancsok és a SimpleAdmin némítása érintetlen;
+      - **belépési üzenet:** „[ADMIN] Rupa csatlakozott · …”;
+      - `RoleTags: false` kikapcsolja.
     - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
       (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
       tábláiba (ugyanúgy, mint a játékbeli `!ws` menü). Utána a WeaponPaints újratölti a skineket (`wp_refresh`): halott

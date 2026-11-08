@@ -58,5 +58,9 @@
   "cs2hun.arena_afk_off": "Vége a szünetnek, hamarosan jön az ellenfél.",
   "cs2hun.arena_not_yet": "A {lime}!{0}{default} az azonnali arénában még nincs: a kör (puska, AWP, pisztoly, Scout) most véletlenszerű. A választó menü a következő frissítéssel jön.",
   "cs2hun.arena_special_noscope": "<font color='#FF4040'>NOSCOPE</font>",
-  "cs2hun.arena_special_headshot": "<font color='#FF4040'>CSAK FEJLÖVÉS</font>"
+  "cs2hun.arena_special_headshot": "<font color='#FF4040'>CSAK FEJLÖVÉS</font>",
+  "cs2hun.arena_tag_role": "{0} · ARÉNA {1}",
+  "cs2hun.role_owner": "TULAJ",
+  "cs2hun.role_admin": "ADMIN",
+  "cs2hun.role_vip": "VIP"
 }

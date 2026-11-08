@@ -415,6 +415,19 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     try { await settle(cold.getAdmins()); } catch (error) { coldError = error; }
     check('ha még nincs lista és a taglista sem teljes: hiba (a plugin ilyenkor nem változtat)', Boolean(coldError), String(coldError));
 
+    // VIP-ek (a tulajdonos döntése, 2026-11-08): Discord VIP-rang + Steam-összekötés; aki admin is, az csak adminként.
+    const { VIP_ROLE_ID } = require(src('services/vipReward.js'));
+    const vipUser = await env.user('Vipes');
+    const VIP_STEAM = '76561197960260004';
+    await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', vipUser.id, VIP_STEAM, Date.now(), Date.now());
+    member(vipUser).roles.cache.set(VIP_ROLE_ID, { id: VIP_ROLE_ID });
+    member(cili).roles.cache.set(VIP_ROLE_ID, { id: VIP_ROLE_ID });
+    const vipCheck = new ArenaAdmins(discord.client, { guildId, ensureDirectory: async () => true });
+    const vips = await settle(vipCheck.getVips());
+    check('VIP: a VIP-rangú, összekötött tag a listán; a VIP-rangú admin csak adminként', vips.includes(VIP_STEAM) && !vips.includes(ID.cili)
+      && byId(await settle(vipCheck.getAdmins()))[ID.cili] === 'admin' && !byId(await settle(vipCheck.getAdmins()))[VIP_STEAM], JSON.stringify(vips));
+    check('VIP: jogot nem kap (nincs az adminlistán)', !Object.keys(byId(await settle(vipCheck.getAdmins()))).includes(VIP_STEAM));
+
     const token = 'a'.repeat(20) + 'B_c-123456';
     const port = await freePort();
     const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: restarted });
@@ -424,6 +437,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
     check('végpont: 200, SteamID és rang, név és Discord-azonosító nélkül', res.status === 200 && byId(body.admins ?? [])[ID.cili] === 'admin'
       && !/discord|name|1\d{17}/i.test(res.body), res.body);
+    check('végpont: a VIP-ek SteamID-je külön listában', Array.isArray(body.vips) && body.vips.includes(VIP_STEAM) && !body.vips.includes(ID.cili), res.body);
     receiver.stop();
     const port2 = await freePort();
     const failing = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: cold });

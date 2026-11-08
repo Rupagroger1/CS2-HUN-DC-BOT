@@ -407,7 +407,11 @@ public sealed partial class CS2HUNPlugin
         }
         if (Config.Arena.ClanTags)
         {
-            player.Clan = Localizer["cs2hun.arena_tag", arena.Number];
+            // Admin és VIP: „ADMIN · ARÉNA 3” (RoleTags.cs).
+            var role = RoleOf(player);
+            player.Clan = role == PlayerRole.None
+                ? Localizer["cs2hun.arena_tag", arena.Number]
+                : Localizer["cs2hun.arena_tag_role", RoleTag(role), arena.Number];
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
         }
         if (!player.IsBot)

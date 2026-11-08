@@ -174,5 +174,13 @@ Check("hibás esély (2, -1): 0 és 1 közé vágva", ArenaLoadouts.Pick(R("AWP"
     && ArenaLoadouts.Pick(R("AK-47"), -1, -1, rng).Special == ArenaSpecial.None);
 Check("vér nélkül alapból (NoBlood)", defaults.NoBlood);
 
+// --- Admin és VIP kiemelése (PlayerRoles.cs) ---
+Check("Discord-tulajdonos: TULAJ", PlayerRoles.Resolve("tulajdonos", false, false, false) == PlayerRole.Owner);
+Check("Discord-admin (FőAdmin, Admin, Próbaidős): ADMIN, akkor is, ha VIP-rangja is van", new[] { "foadmin", "admin", "probaidos" }.All(r => PlayerRoles.Resolve(r, false, false, true) == PlayerRole.Admin));
+Check("admins.json-tulajdonos (@css/root): TULAJ", PlayerRoles.Resolve(null, true, true, false) == PlayerRole.Owner);
+Check("SimpleAdmin-admin (@css/generic): ADMIN", PlayerRoles.Resolve(null, false, true, false) == PlayerRole.Admin);
+Check("VIP-rangú, nem admin: VIP", PlayerRoles.Resolve(null, false, false, true) == PlayerRole.Vip);
+Check("se admin, se VIP: nincs kiemelés", PlayerRoles.Resolve(null, false, false, false) == PlayerRole.None);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

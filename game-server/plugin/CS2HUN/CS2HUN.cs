@@ -68,6 +68,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // Saját aréna (azonnali új ellenfél): Arena/ArenaConfig.cs; alapból „k4” (a K4-Arenas fut).
     [JsonPropertyName("Arena")] public ArenaConfig Arena { get; set; } = new();
+
+    // Admin és VIP kiemelése a TAB-on, a chatben és a belépési üzenetben (RoleTags.cs).
+    [JsonPropertyName("RoleTags")] public bool RoleTags { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
 
     // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
@@ -194,6 +197,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadWarmupSkip();
         LoadServerWebsite();
         LoadInstantArena();
+        LoadRoleTags();
     }
 
     public override void Unload(bool hotReload)
@@ -463,12 +467,12 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (_stats.TryGetValue(steamId, out var stats) && stats.Elo is int elo)
         {
             Server.PrintToChatAll(stats.Rank is int rank
-                ? Msg($"cs2hun.join_ranked{suffix}", player.PlayerName, elo, rank, country ?? "")
-                : Msg($"cs2hun.join_elo{suffix}", player.PlayerName, elo, country ?? ""));
+                ? Msg($"cs2hun.join_ranked{suffix}", NameWithRole(player), elo, rank, country ?? "")
+                : Msg($"cs2hun.join_elo{suffix}", NameWithRole(player), elo, country ?? ""));
         }
         else
         {
-            Server.PrintToChatAll(Msg($"cs2hun.join_new{suffix}", player.PlayerName, country ?? ""));
+            Server.PrintToChatAll(Msg($"cs2hun.join_new{suffix}", NameWithRole(player), country ?? ""));
         }
     }
 

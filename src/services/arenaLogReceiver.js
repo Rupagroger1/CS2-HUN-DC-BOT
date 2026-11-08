@@ -10,7 +10,7 @@
 // - Amíg nincs ARENA_LOG_TOKEN, a fogadó nem indul el, és a bot nem nyit portot.
 // - Ugyanitt egy olvasó végpont is van a játékszerver saját pluginjának (CS2HUN): GET /cs2-api/<ARENA_LOG_TOKEN>/players
 //   ?ids=<SteamID64,...> a játékosok ELO-ja és helyezése (a táblához, a belépési üzenethez, a !elo parancshoz), és
-//   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top), és GET /cs2-api/<ARENA_LOG_TOKEN>/admins a
+//   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top), és GET /cs2-api/<ARENA_LOG_TOKEN>/admins (és a VIP-ek) a
 //   játékszerver adminjai a Discord-rangból (SteamID és rang, arenaAdmins.js), és GET /cs2-api/<ARENA_LOG_TOKEN>/duels
 //   ?after=<sorszám> a friss párbajok ELO-változása (a plugin kiírja a chatbe; csak a játékbeli név szerepel benne).
 //   Ugyanaz a kulcs és ugyanaz az IP-szűrés védi, mint a naplót: csak a játékszerverről kérdezhető. Csak olvas,
@@ -277,7 +277,9 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
       this.replyJson(res, 503, { error: 'unavailable' });
       return;
     }
-    this.replyJson(res, 200, { admins: admins.map(({ steamid, rank }) => ({ steamid, rank })) });
+    // A VIP-ek (Discord VIP-rang, Steam-összekötéssel): a plugin csak kiemeli őket, jogot nem kapnak.
+    const vips = typeof this.admins.getVips === 'function' ? await this.admins.getVips().catch(() => []) : [];
+    this.replyJson(res, 200, { admins: admins.map(({ steamid, rank }) => ({ steamid, rank })), vips: [...vips] });
     return;
   }
   if (endpoint === 'duels') {
