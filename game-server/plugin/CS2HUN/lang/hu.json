@@ -41,7 +41,7 @@
   "cs2hun.help.elo": "{lime}!elo [név]{default} – ELO és helyezés",
   "cs2hun.help.top": "{lime}!top{default} – ELO-toplista",
   "cs2hun.help.rtv": "{lime}rtv{default} – pályaváltás szavazással · {lime}nominate <pálya>{default} – pálya ajánlása (! nélkül is)",
-  "cs2hun.help.skins": "{lime}!ws{default} – skinek · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
+  "cs2hun.help.skins": "{lime}!ws{default} – a kézben lévő fegyver skinje · {lime}!skins{default} – minden fegyver · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
   "cs2hun.help.dc": "{lime}!dc{default} – Discord · {lime}!web{default} – weboldal",
 
   "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem] · {gold}{2}{default} ellen",
@@ -62,5 +62,12 @@
   "cs2hun.arena_tag_role": "{0} · ARÉNA {1}",
   "cs2hun.role_owner": "TULAJ",
   "cs2hun.role_admin": "ADMIN",
-  "cs2hun.role_vip": "VIP"
+  "cs2hun.role_vip": "VIP",
+  "cs2hun.skins_next_duel": "A weboldalon mentett {lime}skinjeid{default} a következő párbajodra kerülnek fel.",
+  "cs2hun.skin_menu_title": "{0} – skin",
+  "cs2hun.skin_default": "Alap (nincs skin)",
+  "cs2hun.skin_need_weapon": "Élve, a fegyvert a kezedben tartva írd be: {lime}!ws{default} (az összes fegyver: {lime}!skins{default}).",
+  "cs2hun.skin_none": "Ehhez a fegyverhez nincs skin. Az összes fegyver: {lime}!skins",
+  "cs2hun.skin_selected": "Skin beállítva: {lime}{0}",
+  "cs2hun.skin_unavailable": "A skinmenü most nem érhető el; próbáld a {lime}!skins{default} parancsot."
 }

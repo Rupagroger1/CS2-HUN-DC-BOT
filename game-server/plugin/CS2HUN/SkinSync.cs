@@ -300,13 +300,27 @@ public sealed partial class CS2HUNPlugin
             if (player == null) continue;
             if (player.PawnIsAlive)
             {
-                if (_skinPending.Add(steamId)) player.PrintToChat(Msg("cs2hun.skins_next_round"));
+                // A saját arénában nincs kör vége: a következő halálkor (a következő párbajra) kerül fel.
+                if (_skinPending.Add(steamId)) player.PrintToChat(Msg(ArenaOn ? "cs2hun.skins_next_duel" : "cs2hun.skins_next_round"));
             }
             else
             {
                 Server.ExecuteCommand($"wp_refresh {steamId}");
             }
         }
+    }
+
+    // A saját arénában (végtelen kör) a függő skinek a játékos halálakor töltődnek be, a következő párbajára.
+    [GameEventHandler]
+    public HookResult OnSkinPendingDeath(EventPlayerDeath @event, GameEventInfo info)
+    {
+        if (_skinPending.Count == 0 || !ArenaOn) return HookResult.Continue;
+        if (@event.Userid is { IsValid: true, IsBot: false } victim && _skinPending.Remove(victim.SteamID))
+        {
+            var steamId = victim.SteamID;
+            AddTimer(0.2f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
+        }
+        return HookResult.Continue;
     }
 
     [GameEventHandler]

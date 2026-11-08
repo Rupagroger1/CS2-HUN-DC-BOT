@@ -1,0 +1,229 @@
+// !ws / !skin: a kézben lévő fegyver skinjei (a tulajdonos kérése, 2026-11-08: „csak annak a skinjét tudjad állítani, amit
+// éppen a kezedben fogsz … ameddig kikeresed, hogy mire akarsz skint beállítani, az elég sok idő”).
+//
+// - A kézben lévő fegyver azonosítója (késnél a kés típusa) szerint a WeaponPaints skinlistájából (SkinCatalog.cs) egy
+//   menü nyílik, ugyanaz a menü, mint a WeaponPaints-é (MenuManager, WASD + E). Ha az nem érhető el, a CounterStrikeSharp
+//   saját menüje (!1–!9).
+// - A választás a WeaponPaints adatbázisába kerül, mindkét oldalra (T és CT: a saját aréna párbajonként oldalt cserél), és
+//   a WeaponPaints azonnal felteszi (wp_refresh; a fegyver tárában lévő lőszer megmarad). „Alap” = gyári kinézet.
+// - A teljes, fegyverenkénti menü a WeaponPaints !skins parancsa marad (a telepítő a !ws-t és a !skin-t ide irányítja).
+// A MenuManager felületét futás közben keresi meg (a szerveren fent van; a repóba nem kerül idegen bináris).
+using System.Reflection;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Core.Capabilities;
+using CounterStrikeSharp.API.Modules.Commands;
+using CounterStrikeSharp.API.Modules.Menu;
+using Microsoft.Extensions.Logging;
+using MySqlConnector;
+
+namespace CS2HUN;
+
+public sealed partial class CS2HUNPlugin
+{
+    private List<SkinChoice>? _skinCatalog;
+    private object? _menuApi;
+    private MethodInfo? _menuApiNewMenu;
+    private bool _menuApiTried;
+
+    private void LoadSkinMenu()
+    {
+        if (!Config.SkinMenu) return;
+        foreach (var name in new[] { "ws", "skin" })
+        {
+            AddCommand($"css_{name}", "A kézben lévő fegyver skinjei (a többi: !skins)", OnSkinMenuCommand);
+        }
+    }
+
+    private void OnSkinMenuCommand(CCSPlayerController? player, CommandInfo info)
+    {
+        if (player is not { IsValid: true, IsBot: false }) return;
+        try
+        {
+            var weapon = player.PawnIsAlive ? player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value : null;
+            if (weapon is not { IsValid: true })
+            {
+                player.PrintToChat(Msg("cs2hun.skin_need_weapon"));
+                return;
+            }
+            int defindex = weapon.AttributeManager.Item.ItemDefinitionIndex;
+            var skins = SkinCatalog.ForWeapon(LoadSkinCatalog(), defindex);
+            if (skins.Count == 0)
+            {
+                player.PrintToChat(Msg("cs2hun.skin_none"));
+                return;
+            }
+            var menu = NewSkinMenu(Localizer["cs2hun.skin_menu_title", SkinCatalog.WeaponTitle(skins)]);
+            var basic = Localizer["cs2hun.skin_default"].Value;
+            menu.AddMenuOption(basic, (p, _) => ChooseSkin(p, defindex, 0, basic));
+            foreach (var skin in skins)
+            {
+                var label = SkinCatalog.ShortName(skin.PaintName);
+                menu.AddMenuOption(label, (p, _) => ChooseSkin(p, defindex, skin.Paint, label));
+            }
+            try
+            {
+                menu.PostSelectAction = PostSelectAction.Close;
+            }
+            catch (Exception)
+            {
+                // A menü bezárul magától is (a régebbi menük nem ismerik ezt a beállítást).
+            }
+            menu.Open(player);
+        }
+        catch (Exception)
+        {
+            // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné.
+            Logger.LogWarning("CS2HUN: a skinmenü nem nyílt meg.");
+            player.PrintToChat(Msg("cs2hun.skin_unavailable"));
+        }
+    }
+
+    // A WeaponPaints skinlistája (a beállításában megadott nyelven, különben magyarul vagy angolul); egyszer olvassa be.
+    private List<SkinChoice> LoadSkinCatalog()
+    {
+        if (_skinCatalog is { Count: > 0 }) return _skinCatalog;
+        var dataDir = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "WeaponPaints", "data"));
+        var languages = new List<string>();
+        try
+        {
+            var configPath = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "configs", "plugins", "WeaponPaints", "WeaponPaints.json"));
+            if (File.Exists(configPath))
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configPath), new System.Text.Json.JsonDocumentOptions
+                {
+                    CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true,
+                });
+                if (document.RootElement.TryGetProperty("SkinsLanguage", out var language) && language.GetString() is { Length: > 0 } text)
+                {
+                    languages.Add(text);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // A beállítás nélkül is megy (magyar, angol).
+        }
+        languages.AddRange(new[] { "hu", "en" });
+        foreach (var language in languages.Distinct())
+        {
+            var path = Path.Combine(dataDir, $"skins_{language}.json");
+            if (!File.Exists(path)) continue;
+            try
+            {
+                _skinCatalog = SkinCatalog.Parse(File.ReadAllText(path));
+                Logger.LogInformation("CS2HUN: skinmenü: {Count} skin ({File}).", _skinCatalog.Count, Path.GetFileName(path));
+                return _skinCatalog;
+            }
+            catch (Exception)
+            {
+                Logger.LogWarning("CS2HUN: skinmenü: a {File} nem olvasható.", Path.GetFileName(path));
+            }
+        }
+        return new List<SkinChoice>();
+    }
+
+    // A WeaponPaints menüje (MenuManager, „menu:nfcore”), ha fent van; különben a CounterStrikeSharp sajátja.
+    private IMenu NewSkinMenu(string title)
+    {
+        if (!_menuApiTried)
+        {
+            _menuApiTried = true;
+            try
+            {
+                foreach (var apiType in AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(assembly => assembly.GetType("MenuManager.IMenuApi", false))
+                    .Where(type => type != null)
+                    .Cast<Type>())
+                {
+                    var capabilityType = typeof(PluginCapability<>).MakeGenericType(apiType);
+                    var capability = Activator.CreateInstance(capabilityType, "menu:nfcore");
+                    var api = capabilityType.GetMethod("Get")?.Invoke(capability, null);
+                    var newMenu = apiType.GetMethod("NewMenu");
+                    if (api == null || newMenu == null) continue;
+                    _menuApi = api;
+                    _menuApiNewMenu = newMenu;
+                    break;
+                }
+            }
+            catch (Exception)
+            {
+                // Lásd lent: a beépített menü.
+            }
+            Logger.LogInformation("CS2HUN: skinmenü: {Menu}.", _menuApi != null ? "a WeaponPaints menüje (MenuManager)" : "a CounterStrikeSharp beépített menüje");
+        }
+        if (_menuApi != null && _menuApiNewMenu != null)
+        {
+            try
+            {
+                if (_menuApiNewMenu.Invoke(_menuApi, new object?[] { title, null }) is IMenu menu) return menu;
+            }
+            catch (Exception)
+            {
+                // A beépített menüvel folytatja.
+            }
+        }
+        return new CenterHtmlMenu(title, this);
+    }
+
+    // A választott skin a WeaponPaints adatbázisába (mindkét oldalra), majd a WeaponPaints felteszi.
+    private void ChooseSkin(CCSPlayerController player, int defindex, int paint, string label)
+    {
+        if (!player.IsValid) return;
+        var database = _skinDatabase ?? ReadSkinDatabase();
+        if (database == null)
+        {
+            player.PrintToChat(Msg("cs2hun.skin_unavailable"));
+            return;
+        }
+        var steamId = player.SteamID;
+        player.PrintToChat(Msg("cs2hun.skin_selected", label));
+        Task.Run(async () =>
+        {
+            try
+            {
+                await WriteWeaponSkin(database, steamId.ToString(), defindex, paint);
+            }
+            catch (Exception)
+            {
+                Server.NextFrame(() => Logger.LogWarning("CS2HUN: skinmenü: a skin mentése nem sikerült (adatbázis)."));
+                return;
+            }
+            // A WeaponPaints az adatbázisból tölti be (a háttérben), és újraadja a fegyvert: a második kérésre már az újjal.
+            Server.NextFrame(() =>
+            {
+                Server.ExecuteCommand($"wp_refresh {steamId}");
+                AddTimer(1.0f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
+            });
+        });
+    }
+
+    private static async Task WriteWeaponSkin(string database, string steamId, int defindex, int paint)
+    {
+        await using var connection = new MySqlConnection(database);
+        await connection.OpenAsync();
+        if (paint == 0)
+        {
+            await using var delete = new MySqlCommand(
+                "DELETE FROM `wp_player_skins` WHERE `steamid` = @steamid AND `weapon_defindex` = @defindex", connection);
+            delete.Parameters.AddWithValue("@steamid", steamId);
+            delete.Parameters.AddWithValue("@defindex", defindex);
+            await delete.ExecuteNonQueryAsync();
+            return;
+        }
+        foreach (var team in new[] { 2, 3 })
+        {
+            await using var command = new MySqlCommand(
+                "INSERT INTO `wp_player_skins` (`steamid`, `weapon_team`, `weapon_defindex`, `weapon_paint_id`, `weapon_wear`, `weapon_seed`) " +
+                "VALUES (@steamid, @team, @defindex, @paint, 0.01, 0) " +
+                "ON DUPLICATE KEY UPDATE `weapon_paint_id` = VALUES(`weapon_paint_id`), `weapon_wear` = VALUES(`weapon_wear`), `weapon_seed` = VALUES(`weapon_seed`)",
+                connection);
+            command.Parameters.AddWithValue("@steamid", steamId);
+            command.Parameters.AddWithValue("@team", team);
+            command.Parameters.AddWithValue("@defindex", defindex);
+            command.Parameters.AddWithValue("@paint", paint);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+}

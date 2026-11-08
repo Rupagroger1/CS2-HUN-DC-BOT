@@ -182,5 +182,28 @@ Check("SimpleAdmin-admin (@css/generic): ADMIN", PlayerRoles.Resolve(null, false
 Check("VIP-rangú, nem admin: VIP", PlayerRoles.Resolve(null, false, false, true) == PlayerRole.Vip);
 Check("se admin, se VIP: nincs kiemelés", PlayerRoles.Resolve(null, false, false, false) == PlayerRole.None);
 
+// --- !ws: a kézben lévő fegyver skinjei (SkinCatalog.cs, a WeaponPaints skins_hu.json-jának alakjában) ---
+var skinJson = """
+[
+  { "weapon_defindex": 7, "weapon_name": "weapon_ak47", "paint": 0, "paint_name": "AK-47 | Alap" },
+  { "weapon_defindex": 7, "weapon_name": "weapon_ak47", "paint": 180, "image": "x", "paint_name": "AK-47 | Tűzkígyó" },
+  { "weapon_defindex": 7, "weapon_name": "weapon_ak47", "paint": "282", "paint_name": "AK-47 | Redline" },
+  { "weapon_defindex": 7, "weapon_name": "weapon_ak47", "paint": 180, "paint_name": "AK-47 | Tűzkígyó (másodszor)" },
+  { "weapon_defindex": 9, "weapon_name": "weapon_awp", "paint": 344, "paint_name": "AWP | Dragon Lore" },
+  { "weapon_defindex": 507, "weapon_name": "weapon_knife_karambit", "paint": 38, "paint_name": "★ Karambit | Fade" },
+  { "weapon_defindex": 61, "weapon_name": "weapon_usp_silencer", "paint": 0, "paint_name": "" },
+  { "weapon_name": "hibás sor" }
+]
+""";
+var catalog = SkinCatalog.Parse(skinJson);
+Check("skinlista: a hibás, üres és 0-s (gyári) sorok kimaradnak", catalog.Count == 5 && catalog.All(s => s.Paint > 0), catalog.Count.ToString());
+var ak = SkinCatalog.ForWeapon(catalog, 7);
+Check("AK-47 a kézben: csak az AK skinjei, egy festék egyszer, a fájl sorrendjében", ak.Select(s => s.Paint).SequenceEqual(new[] { 180, 282 }), string.Join(",", ak.Select(s => s.Paint)));
+Check("a menü címe a fegyver neve (AK-47), a sorokban csak a skin neve", SkinCatalog.WeaponTitle(ak) == "AK-47" && SkinCatalog.ShortName(ak[0].PaintName) == "Tűzkígyó");
+var knife = SkinCatalog.ForWeapon(catalog, 507);
+Check("kés a kézben: a kés típusának (Karambit) skinjei", knife.Count == 1 && SkinCatalog.WeaponTitle(knife) == "★ Karambit" && SkinCatalog.ShortName(knife[0].PaintName) == "Fade");
+Check("fegyver, amihez nincs skin: üres lista (a játékos a !skins-t kapja)", SkinCatalog.ForWeapon(catalog, 31).Count == 0);
+Check("nem tömb vagy üres fájl: üres lista", SkinCatalog.Parse("{}").Count == 0 && SkinCatalog.Parse("[]").Count == 0);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;
