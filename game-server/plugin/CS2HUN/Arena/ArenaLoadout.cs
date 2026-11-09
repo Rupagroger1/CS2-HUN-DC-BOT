@@ -18,7 +18,8 @@ internal enum ArenaSpecial
     HeadshotOnly,
 }
 
-internal sealed record ArenaLoadout(string Primary, string Secondary, ArenaSpecial Special);
+// Knife: kap-e kést (a Zeus-körben nem: a tulajdonos, 2026-11-09, „a zeus körökben kés is van nálad, ez hiba”).
+internal sealed record ArenaLoadout(string Primary, string Secondary, ArenaSpecial Special, bool Knife = true);
 
 internal static class ArenaLoadouts
 {
@@ -97,7 +98,7 @@ internal static class ArenaLoadouts
         {
             special = ArenaSpecial.HeadshotOnly;
         }
-        return new ArenaLoadout(primary, secondary, special);
+        return new ArenaLoadout(primary, secondary, special, round.Knife);
     }
 
     // A párbaj fegyverének neve a kiíráshoz (elsődleges, vagy pisztolykörben a pisztoly).

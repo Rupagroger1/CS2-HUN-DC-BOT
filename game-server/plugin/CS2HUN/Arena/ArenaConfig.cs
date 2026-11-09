@@ -28,6 +28,9 @@ public sealed class ArenaConfig
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
     [JsonPropertyName("HeadshotOnlyChance")] public double HeadshotOnlyChance { get; set; } = 0.07;
 
+    // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább.
+    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 8;
+
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 
@@ -57,7 +60,7 @@ public sealed class ArenaConfig
         Pistol("weapon_glock", 4),
         new() { Name = "Deagle", T = "", Ct = "", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 10 },
         new() { Name = "Kés", T = "", Ct = "", TSecondary = "", CtSecondary = "", Weight = 5 },
-        new() { Name = "Zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3 },
+        new() { Name = "Zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3, Knife = false },
     };
 
     private static ArenaRoundConfig Rifle(string name, string weapon, int weight) =>
@@ -81,6 +84,8 @@ public sealed class ArenaRoundConfig
     [JsonPropertyName("CtSecondary")] public string CtSecondary { get; set; } = "weapon_usp_silencer";
     // A kör esélye a többihez képest (0 = kimarad; ha mind 0, egyenlő eséllyel).
     [JsonPropertyName("Weight")] public int Weight { get; set; } = 1;
+    // Kés a kör fegyvere mellé (a Zeus-körben nincs: csak a Zeus).
+    [JsonPropertyName("Knife")] public bool Knife { get; set; } = true;
     [JsonPropertyName("Armor")] public bool Armor { get; set; } = true;
     [JsonPropertyName("Helmet")] public bool Helmet { get; set; } = true;
 }

@@ -321,7 +321,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           a körök az `Arena.Rounds`-ban (CS2HUN.json; `Category`, `Weight`). Előbb a kategória jön a köreinek összesített
           súlya szerint: **Rifle** ~72% (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17; csak a rifle, pisztoly
           nélkül), **Pistol** ~11% (USP-S, Desert Eagle, Glock-18, 4–4; csak a pisztoly), **Deagle-kör** ~9% (10; a
-          Pistol körök Deagle-jével együtt a Deagle összesen ugyanannyiszor jön, mint eddig), kés ~5%, Zeus ~3%. Utána a
+          Pistol körök Deagle-jével együtt a Deagle összesen ugyanannyiszor jön, mint eddig), kés ~5%, Zeus ~3% (csak Zeus,
+          kés nélkül: `Knife: false`; a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”). Utána a
           kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). A Deagle-, kés- és Zeus-kör
           nem függ a választástól. Más lőfegyver nincs. Páncél, sisak. Középen pl. „Pisztoly – USP-S” (`ArenaLoadout.cs`);
         - **fegyverválasztó: `!guns`** (`!fegyver`, `!rounds` is; `WeaponMenu.cs`, `ArenaWeapons.cs`; a tulajdonos kérése,
@@ -342,18 +343,30 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           - szerveroldali ellenőrzés: ha a párbajozóhoz bármilyen úton a párbaj fegyverén kívüli lőfegyver kerül
             (felvétel, más plugin), a plugin a következő képkockán elveszi (a tárgy azonosítója szerint: az M4A1-S és az
             M4A4, az USP-S és a P2000 is külön számít), és percenként legfeljebb egyszer a naplóba írja („… a párbajon
-            kívüli fegyvert kapott …; elvéve”). A kés, a gránátok és a Zeus maradnak. Vásárolni amúgy sem lehet
+            kívüli fegyvert kapott …; elvéve”). A gránátok és a Zeus maradnak, a kés is, kivéve a Zeus-kört (ott a
+            WeaponPaints által újra adott kést is elveszi). Vásárolni amúgy sem lehet
             (`mp_buytime 0`), és a halott fegyvere nem esik le (`mp_death_drop_gun 0`);
           - új fegyver vagy kategória: egy új kör az `Arena.Rounds`-ban (`Category` = pl. `smg`), kódváltozás nélkül
             megjelenik a menüben;
         - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
           nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
           fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Állítható: `Arena.NoScopeChance`,
-          `Arena.HeadshotOnlyChance` (0 = soha). Középen **animált felirat** jelzi (a tulajdonos kérése, 2026-11-09;
-          `ArenaBanner.cs`): „KÜLÖNLEGES KÖR / NOSCOPE KÖR” vagy „CSAK FEJLÖVÉS” kicsiből nagyra nő, a két oldalán a jelek
-          kifelé nyílnak, fehér villanás után lüktet, alatta a szabály egy mondatban és a párbaj adatai; ~2,6 mp, utána
-          még 4 mp-ig kint marad, és egy rövid hang szól (`Arena.SpecialSound`, üres = csendben). Ha a párbaj közben véget
-          ér, a felirat megáll;
+          `Arena.HeadshotOnlyChance` (0 = soha);
+        - **a párbaj kártyája középen** (`ArenaBanner.cs`; a tulajdonos, 2026-11-09, képpel: „ez a dolog jelenleg buggol,
+          plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –
+          AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
+          Zeus-kör is”):
+          - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
+            (1042 ELO)”; másodpercenként újraküldve kint marad `Arena.InfoSeconds` ideig (alapból 8 mp);
+          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR”, a kör neve nagyban és a szabály
+            egy mondatban, mind a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga). A név kicsiből
+            nagyra nő, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy rövid
+            hang szól (`Arena.SpecialSound`, üres = csendben);
+          - az első változat (2026-11-09) „»» NOSCOPE KÖR ««” sora a CS2 dobozában új sorba tört, és 4 mp után eltűnt;
+            most nincs a sor szélére tett jel, a hosszabb név („CSAK FEJLÖVÉS”) egy fokkal kisebb, a 20 karakternél hosszabb
+            játékosnév levágva;
+          - leáll, ha a párbaj véget ér, vagy a játékos chat-parancsot ír (`!guns`, `!ws`, `!knife` …), hogy ne takarja
+            a menüt (ugyanabban a dobozban jelenik meg);
         - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
           arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
           adminnál és VIP-nél helyette a rang, lásd lent), középen az aréna, a kör és az ellenfél (ELO-val);

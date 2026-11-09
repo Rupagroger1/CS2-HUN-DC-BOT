@@ -11,7 +11,8 @@
 // - A választás a következő párbajtól érvényes (StartDuel, ArenaLoadouts.PickRound): mindkét játékos ugyanazt a fegyvert
 //   kapja, a közösen bekapcsoltak közül.
 // - Szerveroldali ellenőrzés: ha a párbajozóhoz bármilyen úton (felvétel, más plugin) a párbaj fegyverén kívüli lőfegyver
-//   kerül, a következő képkockán elvesszük tőle (EnforceLoadout). A kés, a gránátok és a Zeus maradnak.
+//   kerül, a következő képkockán elvesszük tőle (EnforceLoadout). A gránátok és a Zeus maradnak, a kés is (a Zeus-kört
+//   kivéve: ott csak Zeus van, a WeaponPaints újra adott kését is elvesszük).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -41,9 +42,15 @@ public sealed partial class CS2HUNPlugin
         {
             AddCommand($"css_{name}", "Fegyverválasztó: kategóriánként mely fegyverekkel játszol", (player, _) =>
             {
-                if (player is { IsValid: true, IsBot: false }) ArenaSafely(() => OpenGunsMenu(player, saved: false));
+                if (player is not { IsValid: true, IsBot: false }) return;
+                // A középső kártya ne írja felül a menüt (ugyanabban a dobozban jelenik meg).
+                StopDuelCard(player);
+                ArenaSafely(() => OpenGunsMenu(player, saved: false));
             });
         }
+        // Bármilyen chat-parancs (!knife, !gloves, !skins …) menüt nyithat: a középső kártya ne írja felül.
+        AddCommandListener("say", OnSayStopCard, HookMode.Pre);
+        AddCommandListener("say_team", OnSayStopCard, HookMode.Pre);
         RegisterEventHandler<EventItemPickup>((@event, _) =>
         {
             var player = @event.Userid;
@@ -53,6 +60,14 @@ public sealed partial class CS2HUNPlugin
             }
             return HookResult.Continue;
         });
+    }
+
+    private HookResult OnSayStopCard(CCSPlayerController? player, CommandInfo info)
+    {
+        if (player is not { IsValid: true, IsBot: false } || info.ArgCount < 2) return HookResult.Continue;
+        var text = info.GetArg(1).TrimStart();
+        if (text.StartsWith('!') || text.StartsWith('/')) StopDuelCard(player);
+        return HookResult.Continue;
     }
 
     // A párbajozók engedélyezése egy körre: kategória nélküli kör mindig, különben ha mindketten bekapcsolták a fegyverét.
@@ -198,7 +213,8 @@ public sealed partial class CS2HUNPlugin
     }
 
     // --- Szerveroldali ellenőrzés --------------------------------------------------------------------------------------
-    // A párbaj fegyverén kívüli lőfegyvert elveszi (a kés, a gránát és a Zeus marad). Percenként egyszer a naplóba írja.
+    // A párbaj fegyverén kívüli lőfegyvert elveszi (a gránát és a Zeus marad; a kés is, kivéve a Zeus-kört, ahol nincs kés).
+    // Percenként egyszer a naplóba írja.
     private void EnforceLoadout(CCSPlayerController player)
     {
         if (!player.IsValid || !_duelOf.TryGetValue(ArenaId(player), out var duel) || duel.Over) return;
@@ -211,7 +227,10 @@ public sealed partial class CS2HUNPlugin
             var weapon = handle.Value;
             if (weapon is not { IsValid: true }) continue;
             int defindex = weapon.AttributeManager.Item.ItemDefinitionIndex;
-            if (!ArenaWeapons.IsGun(defindex) || allowed.Contains(defindex)) continue;
+            var forbidden = ArenaWeapons.IsGun(defindex)
+                ? !allowed.Contains(defindex)
+                : !duel.Loadout.Knife && ArenaWeapons.IsKnife(defindex, weapon.DesignerName);
+            if (!forbidden) continue;
             weapon.AddEntityIOEvent("Kill", weapon, null, "", 0.1f);
             removed.Add(weapon.DesignerName);
         }

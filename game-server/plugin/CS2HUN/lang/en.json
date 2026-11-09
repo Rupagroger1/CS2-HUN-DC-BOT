@@ -1,6 +1,5 @@
 {
   "cs2hun.prefix": "{silver}[ {lime}CS2-HUN {silver}]{default}",
-
   "cs2hun.join_ranked": "{gold}{0}{default} csatlakozott · {lime}{1} ELO{default} · {gold}{2}. hely",
   "cs2hun.join_ranked_country": "{gold}{0}{default} csatlakozott · {lime}{3}{default} · {lime}{1} ELO{default} · {gold}{2}. hely",
   "cs2hun.join_elo": "{gold}{0}{default} csatlakozott · {lime}{1} ELO",
@@ -8,30 +7,23 @@
   "cs2hun.join_new": "{gold}{0}{default} csatlakozott · {lime}új játékos{default} – sok sikert az arénában!",
   "cs2hun.join_new_country": "{gold}{0}{default} csatlakozott · {lime}{1}{default} · {lime}új játékos{default} – sok sikert az arénában!",
   "cs2hun.leave": "{silver}{0} kilépett.",
-
   "cs2hun.streak": "{gold}{0}{default} már {lime}{1} párbajt{default} nyert sorban!",
   "cs2hun.new_leader": "{gold}{0}{default} az új {lime}1.{default} az ELO-toplistán!",
-
   "cs2hun.elo": "{gold}{0}{default}: {lime}{1} ELO{default} · {2}",
   "cs2hun.rank_place": "{gold}{0}. hely",
   "cs2hun.rank_unranked": "még nincs a toplistán (legalább {0} párbaj kell)",
   "cs2hun.elo_none": "{gold}{0}{default} még nem játszott értékelt párbajt – az első győzelem után lesz ELO-ja.",
   "cs2hun.not_found": "{lightred}Nincs ilyen nevű játékos a szerveren: {0}",
-
   "cs2hun.top_title": "{lime}ELO-toplista{default} – a legjobbak:",
   "cs2hun.top_line": "{gold}{0}.{default} {1} · {lime}{2} ELO",
   "cs2hun.top_more": "A teljes lista és a profilod: {lime}cs2hun.hu/1v1",
   "cs2hun.top_empty": "A toplista még üres (legalább {0} párbaj kell a felkerüléshez).",
   "cs2hun.offline": "{lightred}Az ELO-adatok most nem érhetők el, próbáld újra egy perc múlva.",
-
   "cs2hun.skins_next_round": "A weboldalon mentett {lime}skinjeid{default} a kör végén töltődnek be.",
-
   "cs2hun.admin_granted": "Admin vagy a szerveren: {lime}{0}{default}. Menü: {lime}!admin{default} · súgó: {lime}!adminhelp",
   "cs2hun.admin_revoked": "{silver}A szerveren már nem vagy admin (a Discord-rangod alapján).",
-
   "cs2hun.discord": "Discord: {lime}discord.gg/cs2hun{default} – toplista, kihívások, közösség",
   "cs2hun.web": "ELO-toplista és profil: {lime}cs2hun.hu/1v1",
-
   "cs2hun.help_title": "A szerver parancsai:",
   "cs2hun.help.guns": "{lime}!guns{default} – fegyver kiválasztása",
   "cs2hun.help.rounds": "{lime}!rounds{default} – körök (puska, AWP, pisztoly, Scout) be- és kikapcsolása",
@@ -46,23 +38,17 @@
   "cs2hun.help.guns_menu": "{lime}!guns{default} – weapon selection: enable or disable weapons per category (Rifle, Pistol)",
   "cs2hun.help.ws": "{lime}!ws{default} or {lime}!skin{default} – skins for the weapon in your hand (hold it, then type the command)",
   "cs2hun.help.skins_more": "{lime}!knife{default} – knife · {lime}!gloves{default} – gloves · {lime}!agents{default} – agent · {lime}!skins{default} – all weapons · {lime}cs2hun.hu/skins",
-
   "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem] · {gold}{2}{default} ellen",
   "cs2hun.duel_win_bonus": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem · {lime}+{2}{default} fejlövés] · {gold}{3}{default} ellen",
   "cs2hun.duel_loss": "ELO: {lightred}{0}{default} [{lightred}−{1}{default} vereség] · {gold}{2}{default} ellen",
   "cs2hun.duel_unrated": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen naponta {lime}{1}{default} párbaj számít.",
-
   "cs2hun.damage_report": "{gold}{0}{default} {lime}{1} HP{default}-val maradt · te: {lime}{2}{default} találat, {lime}{3}{default} sebzés · ő: {lime}{4}{default} találat, {lime}{5}{default} sebzés",
-
   "cs2hun.arena_waiting": "<font color='#FF8C00'>Waiting for an opponent…</font>",
   "cs2hun.arena_tag": "ARENA {0}",
-  "cs2hun.arena_start": "<font color='#C0C0C0'>Arena</font> <font color='#FFA500'>{0}</font> <font color='#888888'>·</font> <font color='#FFA500'>{1}</font><br><font color='#C0C0C0'>Opponent:</font> <font color='#FFD700'>{2}</font> <font color='#888888'>({3} ELO)</font>",
   "cs2hun.arena_afk_on": "Break: you get no opponent. Back with {lime}!afk{default}",
   "cs2hun.arena_afk_off": "Break over, your opponent is coming.",
   "cs2hun.arena_no_challenge": "{lime}!{0}{default} is not used here: after every duel you get the next free player with a similar ELO right away.",
   "cs2hun.arena_no_queue": "There is no queue here: a new opponent comes right after each duel. Take a break: {lime}!afk",
-  "cs2hun.arena_special_noscope": "<font color='#FF4040'>NO SCOPE</font>",
-  "cs2hun.arena_special_headshot": "<font color='#FF4040'>HEADSHOT ONLY</font>",
   "cs2hun.arena_special_header": "SPECIAL ROUND",
   "cs2hun.arena_special_noscope_title": "NO SCOPE ROUND",
   "cs2hun.arena_special_noscope_hint": "The scope is locked – shoot from the hip!",
@@ -96,5 +82,11 @@
   "cs2hun.guns_saved_none": "Saved. {0}: all weapons disabled, you won't get this round. Applies from your next duel.",
   "cs2hun.guns_none": "The weapon selection is not available right now.",
   "cs2hun.guns_cat_rifle": "RIFLE",
-  "cs2hun.guns_cat_pistol": "PISTOL"
+  "cs2hun.guns_cat_pistol": "PISTOL",
+  "cs2hun.duel_card_arena": "ARENA {0}",
+  "cs2hun.duel_card_opponent": "Opponent:",
+  "cs2hun.arena_special_knife_title": "KNIFE ROUND",
+  "cs2hun.arena_special_knife_hint": "Knife only – every stab counts!",
+  "cs2hun.arena_special_zeus_title": "ZEUS ROUND",
+  "cs2hun.arena_special_zeus_hint": "Zeus only, no knife – get close!"
 }

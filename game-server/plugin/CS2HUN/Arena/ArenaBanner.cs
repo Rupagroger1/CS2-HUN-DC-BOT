@@ -1,69 +1,121 @@
-// Különleges kör (noscope, csak fejlövés) felirata a képernyő közepén, animálva (a tulajdonos kérése, 2026-11-09: „az
-// egyedi körök legyenek kiemelve középen valami menő animációval … amikor only noscope van, vagy only headshot”).
+// A párbaj kártyája a képernyő közepén (a tulajdonos kérései, 2026-11-09: „az egyedi körök legyenek kiemelve középen valami
+// menő animációval”; utána, képpel: „ez a dolog jelenleg buggol, plusz hamar eltűnik … legyen letisztult, komoly, de mégis
+// egyedi … minden új kör elején legyen kiemelve: Aréna 1 – AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket
+// még jobban emeld ki … egyedi kör a kés- és a Zeus-kör is”).
 //
-// A CS2 középső szövegdoboza (PrintToCenterHtml) nem tud mozgást, ezért képkockákat küldünk egymás után (ahogy egy
-// felvillanó felirat): a felirat kicsiből nagyra nő, a két oldalán a jelek kifelé „robbannak”, a színe fehérből pirosra
-// vált, egy fehér villanás után lüktet, alatta a szabály egy mondatban és a párbaj adatai (aréna, fegyver, ellenfél).
-// Összesen ~2,6 másodperc, az utolsó kocka még 4 másodpercig látszik.
+// - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
+//   borostyánra vált), utána másodpercenként újraküldve kint marad (InfoSeconds, alapból 8 mp).
+// - Különleges kör (noscope, csak fejlövés, kés, Zeus): fölötte saját színű fejléc, a kör neve nagyban, egy mondat a
+//   szabályról. A név kicsiből nagyra nő, egyszer fehéren villan, utána fél másodpercenként lüktet (két árnyalat), 2 mp-cel
+//   tovább marad kint, mint a sima kártya.
+// - Nincs a sor szélére tett jel (a „»» … ««” a CS2 dobozában új sorba tört, 2026-11-09, a tulajdonos képe), és minden sor
+//   rövid (a hosszú név levágva), hogy ne törjön.
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
 // Mikor (a párbaj kezdetétől, ezredmásodperc), mit, és meddig maradjon kint (másodperc), ha nem jön újabb kocka.
 internal sealed record BannerFrame(int AtMs, string Html, int Seconds);
 
+internal enum DuelKind
+{
+    Normal,
+    NoScope,
+    HeadshotOnly,
+    Knife,
+    Zeus,
+}
+
+// A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, 1042.
+internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, int Elo);
+
+// A különleges kör szövegei: „KÜLÖNLEGES KÖR”, „NOSCOPE KÖR”, „A távcső nem nyílik – csípőből lőj!”.
+internal sealed record SpecialText(string Header, string Title, string Hint);
+
 internal static class ArenaBanner
 {
-    public const int IntroStepMs = 90;
-    public const int PulseStepMs = 250;
-    public const int PulseCount = 8;
-    public const int FinalSeconds = 4;
+    public const int IntroStepMs = 100;
+    public const int HoldStepMs = 1000;
+    public const int PulseStepMs = 500;
+    public const int SpecialExtraSeconds = 2;
+    public const int MaxNameLength = 20;
 
-    // Belépő: méret, szín, a jelek száma a két oldalon.
-    private static readonly (string Size, string Color, int Marks)[] Intro =
+    private const string White = "#FFFFFF";
+    private const string Grey = "#9AA0A6";
+    private const string Dim = "#5C6370";
+    private const string Amber = "#FFB000";
+    private const string Gold = "#FFD24A";
+
+    public static DuelKind KindOf(ArenaLoadout loadout) => loadout.Special switch
     {
-        ("fontSize-s", "#FFFFFF", 0),
-        ("fontSize-m", "#FFE066", 1),
-        ("fontSize-l", "#FFA040", 2),
-        ("fontSize-xl", "#FF3030", 3),
-        ("fontSize-xl", "#FFFFFF", 3),
-        ("fontSize-xl", "#FF3030", 2),
+        ArenaSpecial.NoScope => DuelKind.NoScope,
+        ArenaSpecial.HeadshotOnly => DuelKind.HeadshotOnly,
+        _ when loadout.Primary.Length == 0 && loadout.Secondary.Length == 0 => DuelKind.Knife,
+        _ when loadout.Primary.Equals("weapon_taser", StringComparison.OrdinalIgnoreCase) => DuelKind.Zeus,
+        _ => DuelKind.Normal,
     };
 
-    private static readonly string[] PulseColors = { "#FF3030", "#FF7A45" };
+    // A különleges kör színe és világosabb árnyalata (a lüktetéshez).
+    public static (string Accent, string Light) Colors(DuelKind kind) => kind switch
+    {
+        DuelKind.NoScope => ("#FF3B3B", "#FF9090"),
+        DuelKind.HeadshotOnly => ("#FF7A1A", "#FFB47A"),
+        DuelKind.Knife => ("#38BDF8", "#A5E4FF"),
+        DuelKind.Zeus => ("#FFD600", "#FFF08A"),
+        _ => (Amber, Gold),
+    };
 
-    public static List<BannerFrame> Frames(string header, string title, string hint, string info)
+    // Sima kártya (special == null) vagy különleges kör. holdSeconds: ennyi ideig marad kint a sima kártya.
+    public static List<BannerFrame> Frames(DuelCard card, DuelKind kind, SpecialText? special, int holdSeconds)
     {
         var frames = new List<BannerFrame>();
-        var at = 0;
-        foreach (var (size, color, marks) in Intro)
+        holdSeconds = Math.Clamp(holdSeconds, 2, 30);
+        if (kind == DuelKind.Normal || special == null)
         {
-            frames.Add(new BannerFrame(at, Title(size, color, marks, title), 1));
-            at += IntroStepMs;
+            frames.Add(new BannerFrame(0, Card(card, White), 2));
+            frames.Add(new BannerFrame(150, Card(card, Amber), 2));
+            for (var at = HoldStepMs; at < holdSeconds * 1000; at += HoldStepMs)
+            {
+                frames.Add(new BannerFrame(at, Card(card, Amber), at + HoldStepMs >= holdSeconds * 1000 ? 1 : 2));
+            }
+            return frames;
         }
-        for (var i = 0; i < PulseCount; i++)
+        var (accent, light) = Colors(kind);
+        var big = special.Title.Length <= 11 ? "fontSize-xl" : "fontSize-l";
+        // Belépő: a név kicsiből nagyra nő, a színe fehérből a kör színére vált, egy fehér villanás.
+        var intro = new[] { ("fontSize-m", White), ("fontSize-l", light), (big, accent), (big, White), (big, accent) };
+        var at2 = 0;
+        foreach (var (size, color) in intro)
         {
-            var color = PulseColors[i % PulseColors.Length];
-            frames.Add(new BannerFrame(at, Full(header, color, i % 2 == 0 ? 2 : 1, title, hint, info), 1));
-            at += PulseStepMs;
+            frames.Add(new BannerFrame(at2, Special(card, special, accent, size, color), 2));
+            at2 += IntroStepMs;
         }
-        frames.Add(new BannerFrame(at, Full(header, PulseColors[0], 2, title, hint, info), FinalSeconds));
+        // Lüktetés a kör két árnyalatában, amíg kint van.
+        var end = (holdSeconds + SpecialExtraSeconds) * 1000;
+        var pulse = 0;
+        for (var at = PulseStepMs; at < end; at += PulseStepMs, pulse++)
+        {
+            var color = pulse % 2 == 0 ? light : accent;
+            frames.Add(new BannerFrame(at, Special(card, special, accent, big, color), at + PulseStepMs >= end ? 1 : 2));
+        }
         return frames;
     }
 
-    // A játékosnév a feliratban: a < és > ne törje meg a HTML-t.
-    public static string Safe(string text) => text.Replace("<", "‹").Replace(">", "›");
-
-    private static string Title(string size, string color, int marks, string title)
+    // A játékosnév a kártyán: a < és > ne törje meg a HTML-t, a túl hosszú név ne törje két sorba a dobozt.
+    public static string Safe(string text)
     {
-        var left = new string('»', marks);
-        var right = new string('«', marks);
-        var text = marks > 0 ? $"{left} {title} {right}" : title;
-        return $"<font class='{size}' color='{color}'>{text}</font>";
+        var safe = text.Replace("<", "‹").Replace(">", "›").Trim();
+        return safe.Length > MaxNameLength ? safe[..(MaxNameLength - 1)].TrimEnd() + "…" : safe;
     }
 
-    private static string Full(string header, string color, int marks, string title, string hint, string info) =>
-        $"<font class='fontSize-s' color='#C0C0C0'>{header}</font><br>"
-        + Title("fontSize-xl", color, marks, title)
-        + $"<br><font class='fontSize-m' color='#FFFFFF'>{hint}</font>"
-        + (info.Length > 0 ? $"<br>{info}" : "");
+    private static string Card(DuelCard card, string weaponColor) =>
+        $"<font class='fontSize-l' color='{White}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'> · </font>"
+        + $"<font class='fontSize-l' color='{weaponColor}'>{card.Weapon}</font><br>"
+        + $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel} </font><font class='fontSize-m' color='{Gold}'>{card.Opponent}</font>"
+        + $"<font class='fontSize-s' color='{Grey}'> ({card.Elo} ELO)</font>";
+
+    private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
+        $"<font class='fontSize-s' color='{accent}'>{special.Header}</font><br>"
+        + $"<font class='{size}' color='{titleColor}'>{special.Title}</font><br>"
+        + $"<font class='fontSize-m' color='{White}'>{special.Hint}</font><br>"
+        + Card(card, accent);
 }

@@ -35,6 +35,11 @@ internal static class ArenaWeapons
 
     public static bool IsGun(int defindex) => GunDefindexes.Contains(defindex);
 
+    // Kés (az alap kések, az aranykés és a választható kések, 500–526), vagy a nevében kés / bajonett.
+    public static bool IsKnife(int defindex, string designerName) =>
+        defindex is 41 or 42 or 59 or (>= 500 and <= 526)
+        || designerName.Contains("knife", StringComparison.OrdinalIgnoreCase) || designerName.Contains("bayonet", StringComparison.OrdinalIgnoreCase);
+
     // A párbajban engedélyezett lőfegyverek azonosítói; null, ha a kör olyan fegyvert ad, amit nem ismerünk (akkor az
     // ellenőrzés kimarad, hogy a saját fegyverét ne vegyük el).
     public static HashSet<int>? AllowedGuns(ArenaLoadout loadout)
