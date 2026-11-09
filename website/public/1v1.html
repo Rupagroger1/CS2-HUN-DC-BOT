@@ -222,7 +222,7 @@
       <div class="container">
         <dl class="info__grid">
           <div class="info__item" data-reveal><dt>Játékmód</dt><dd>1v1 aréna, azonnali új ellenfél</dd></div>
-          <div class="info__item" data-reveal><dt>Fegyverek</dt><dd>AK-47 · M4 · AWP · Scout · Deagle</dd></div>
+          <div class="info__item" data-reveal><dt>Fegyverek</dt><dd>Rifle · Pistol · Deagle · <code class="code">!guns</code></dd></div>
           <div class="info__item" data-reveal><dt>Pontozás</dt><dd>ELO, 1000-ről indul</dd></div>
           <div class="info__item" data-reveal><dt>Rangok</dt><dd>Silver I – Global Elite</dd></div>
           <div class="info__item" data-reveal><dt>Pályaidő</dt><dd>15 perc, szavazással vált</dd></div>
@@ -259,7 +259,7 @@
               <span class="round__n">01</span>
               <div class="round__art"><img src="/img/arena/puska.webp" alt="" width="494" height="242" loading="lazy" decoding="async"></div>
               <h3>AK-47 és M4</h3>
-              <p>AK-47, M4A4 vagy M4A1-S, mellé Deagle: a párbajban mindkét fél ugyanazt a fegyvert kapja.</p>
+              <p>AK-47, M4A4 vagy M4A1-S, pisztoly nélkül: a párbajban mindkét fél ugyanazt a fegyvert kapja.</p>
             </article>
             <article class="round" data-reveal>
               <span class="round__n">02</span>
@@ -270,8 +270,8 @@
             <article class="round" data-reveal>
               <span class="round__n">03</span>
               <div class="round__art"><img src="/img/arena/pisztoly.webp" alt="" width="378" height="290" loading="lazy" decoding="async"></div>
-              <h3>Deagle</h3>
-              <p>Csak Desert Eagle: itt a pontos első lövés dönt.</p>
+              <h3>Pisztoly és Deagle</h3>
+              <p>Pistol körben USP-S, Desert Eagle vagy Glock-18; a külön Deagle-körben csak Desert Eagle.</p>
             </article>
             <article class="round" data-reveal>
               <span class="round__n">04</span>
@@ -281,7 +281,7 @@
             </article>
           </div>
         </div>
-        <p class="rounds__note">A fegyvert a rendszer sorsolja, így minden párbaj fair. Ritkábban kés- és Zeus-kör is jön, és bármelyik lőfegyveres körben előfordul a „csak fejlövés” különleges kör: a játék a képernyő közepén jelzi.</p>
+        <p class="rounds__note">A <code class="code">!guns</code> paranccsal kategóriánként (Rifle, Pistol) te döntöd el, mely fegyverekkel játszol, akár csak AK-47-tel vagy csak AWP-vel; a választásod megmarad. A párbajban mindkét fél ugyanazt kapja, a közösen bekapcsoltak közül, így minden párbaj fair. Ritkábban kés- és Zeus-kör is jön, és bármelyik lőfegyveres körben előfordul a „csak fejlövés” különleges kör: a játék a képernyő közepén jelzi.</p>
       </div>
     </section>
 
@@ -434,6 +434,7 @@
           <h3 id="cmd-title">Írd a chatbe</h3>
           <p>A <code class="code">!parancsok</code> (vagy <code class="code">!help</code>) a játékban is kiírja őket. A pályaszavazás szavai <code class="code">!</code> nélkül is működnek.</p>
           <ul class="cmds">
+            <li><code>!guns</code><span>fegyverválasztó: Rifle és Pistol fegyverek be- és kikapcsolása</span></li>
             <li><code>!ws</code><span>a kezedben lévő fegyver skinje (vagy <code>!skin</code>)</span></li>
             <li><code>!knife</code><span>kés, <code>!gloves</code> kesztyű, <code>!skins</code> minden fegyver</span></li>
             <li><code>!elo</code><span>ELO és helyezés (más nevével is)</span></li>

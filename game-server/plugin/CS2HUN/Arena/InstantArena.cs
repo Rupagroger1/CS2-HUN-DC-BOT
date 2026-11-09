@@ -116,6 +116,8 @@ public sealed partial class CS2HUNPlugin
         AddCommandListener("jointeam", OnArenaJoinTeam);
         // Csak ebben az üzemmódban: „k4” módban ezek a K4-Arenas parancsai.
         AddCommand("css_afk", "Szünet: nem kapsz ellenfelet (újra beírva vége)", OnArenaAfk);
+        // !guns: a fegyverválasztó (WeaponMenu.cs).
+        LoadWeaponMenu();
         foreach (var (name, key) in K4OnlyCommands)
         {
             AddCommand($"css_{name}", "A saját arénában nincs (elmondja, mi van helyette)", (player, _) =>
@@ -326,8 +328,8 @@ public sealed partial class CS2HUNPlugin
             // A legkisebb sorszámú szabad aréna (a tulajdonos, 2026-11-08: ketten az 5-ös arénában voltak, nem az 1-esben).
             arena = free.OrderBy(x => x.Number).First();
         }
-        var rounds = Config.Arena.Rounds.Count > 0 ? Config.Arena.Rounds : ArenaConfig.DefaultRounds();
-        var round = ArenaLoadouts.PickRound(rounds, Random.Shared);
+        // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül.
+        var round = ArenaLoadouts.PickRound(ArenaRounds, r => BothAllow(a, b, r), Random.Shared);
         var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
         var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
         _duelOf[a] = duel;
@@ -392,7 +394,8 @@ public sealed partial class CS2HUNPlugin
         ClearDecals(player);
         pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
-        player.GiveNamedItem("weapon_knife");
+        // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus).
+        if (loadout.Knife) player.GiveNamedItem("weapon_knife");
         // Mindkét játékos ugyanazt a fegyvert kapja (ArenaLoadout.cs).
         foreach (var weapon in new[] { loadout.Primary, loadout.Secondary })
         {
@@ -413,27 +416,35 @@ public sealed partial class CS2HUNPlugin
             player.Clan = ClanTagFor(player, arena.Number);
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
         }
-        if (!player.IsBot)
-        {
-            var other = ArenaPlayer(opponent);
-            var special = duel.Loadout.Special != ArenaSpecial.None;
-            var info = Localizer["cs2hun.arena_start", arena.Number, RoundLabel(duel, withSpecial: !special),
-                ArenaBanner.Safe(other?.PlayerName ?? "?"), ArenaElo(opponent)].Value;
-            if (special) ShowSpecialBanner(player, duel, info);
-            else player.PrintToCenterHtml(info);
-        }
+        if (!player.IsBot) ShowDuelCard(player, duel, arena.Number, opponent);
     }
 
-    // Különleges kör: animált felirat középen (ArenaBanner.cs) és egy rövid hang. Ha a párbaj közben véget ér (pl. egy
-    // gyors találat), a felirat megáll, hogy ne takarja a következőt.
-    private void ShowSpecialBanner(CCSPlayerController player, ArenaDuel duel, string info)
+    // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3 · AWP”, „Ellenfél: Matyi (1042 ELO)”; különleges körnél (noscope,
+    // csak fejlövés, kés, Zeus) fölötte a kör neve animálva, és egy rövid hang. Kint marad (Arena.InfoSeconds), amíg a párbaj
+    // tart; ha közben véget ér, vagy a játékos menüt nyit (!guns, !ws), megáll, hogy ne takarja a következőt.
+    private void ShowDuelCard(CCSPlayerController player, ArenaDuel duel, int arenaNumber, ulong opponent)
     {
-        var noScope = duel.Loadout.Special == ArenaSpecial.NoScope;
-        var title = Localizer[noScope ? "cs2hun.arena_special_noscope_title" : "cs2hun.arena_special_headshot_title"].Value;
-        var hint = Localizer[noScope ? "cs2hun.arena_special_noscope_hint" : "cs2hun.arena_special_headshot_hint"].Value;
-        var frames = ArenaBanner.Frames(Localizer["cs2hun.arena_special_header"].Value, title, hint, info);
+        var other = ArenaPlayer(opponent);
+        var weapon = ArenaLoadouts.WeaponName(duel.Loadout);
+        var card = new DuelCard(
+            Localizer["cs2hun.duel_card_arena", arenaNumber].Value,
+            weapon.Length > 0 ? weapon : duel.Round.Name,
+            Localizer["cs2hun.duel_card_opponent"].Value,
+            ArenaBanner.Safe(other?.PlayerName ?? "?"),
+            ArenaElo(opponent));
+        var kind = ArenaBanner.KindOf(duel.Loadout);
+        SpecialText? special = kind switch
+        {
+            DuelKind.NoScope => Special("noscope"),
+            DuelKind.HeadshotOnly => Special("headshot"),
+            DuelKind.Knife => Special("knife"),
+            DuelKind.Zeus => Special("zeus"),
+            _ => null,
+        };
+        var frames = ArenaBanner.Frames(card, kind, special, Config.Arena.InfoSeconds);
         var id = ArenaId(player);
-        PlaySpecialSound(player);
+        var token = NextCardToken(id);
+        if (special != null) PlaySpecialSound(player);
         foreach (var frame in frames)
         {
             if (frame.AtMs <= 0)
@@ -444,9 +455,30 @@ public sealed partial class CS2HUNPlugin
             AddTimer(frame.AtMs / 1000f, () =>
             {
                 if (!player.IsValid || !_duelOf.TryGetValue(id, out var current) || !ReferenceEquals(current, duel) || duel.Over) return;
+                if (!_cardToken.TryGetValue(id, out var live) || live != token) return;
                 player.PrintToCenterHtml(frame.Html, frame.Seconds);
             }, TimerFlags.STOP_ON_MAPCHANGE);
         }
+    }
+
+    private SpecialText Special(string key) => new(
+        Localizer["cs2hun.arena_special_header"].Value,
+        Localizer[$"cs2hun.arena_special_{key}_title"].Value,
+        Localizer[$"cs2hun.arena_special_{key}_hint"].Value);
+
+    // A kártya leállítása (új kártya, vagy a játékos menüt nyit): a régi kockái nem jelennek meg többé.
+    private readonly Dictionary<ulong, int> _cardToken = new();
+
+    private int NextCardToken(ulong id)
+    {
+        var next = _cardToken.GetValueOrDefault(id) + 1;
+        _cardToken[id] = next;
+        return next;
+    }
+
+    private void StopDuelCard(CCSPlayerController player)
+    {
+        if (player.IsValid) NextCardToken(ArenaId(player));
     }
 
     private void PlaySpecialSound(CCSPlayerController player)
@@ -530,11 +562,10 @@ public sealed partial class CS2HUNPlugin
     }
 
     // A K4-Arenas parancsai, amelyek a saját arénában nincsenek: ha valaki megszokásból beírja, megtudja, mi van helyette
-    // (a fegyvert a rendszer sorsolja, az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél).
+    // (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél). A !guns és a !rounds a fegyverválasztó
+    // (WeaponMenu.cs).
     private static readonly (string Name, string Key)[] K4OnlyCommands =
     {
-        ("guns", "cs2hun.arena_no_guns"), ("gunpref", "cs2hun.arena_no_guns"), ("weaponpref", "cs2hun.arena_no_guns"),
-        ("rounds", "cs2hun.arena_no_guns"), ("roundpref", "cs2hun.arena_no_guns"),
         ("challenge", "cs2hun.arena_no_challenge"), ("duel", "cs2hun.arena_no_challenge"), ("queue", "cs2hun.arena_no_queue"),
     };
 
@@ -583,23 +614,6 @@ public sealed partial class CS2HUNPlugin
         _placeOnSpawn.Clear();
         _matchmaker.Clear();
         foreach (var player in ArenaPlayers()) JoinArena(player);
-    }
-
-    // A középre írt kör: „M4 – M4A1-S”, különleges körnél „AWP · NOSCOPE” (az animált feliratnál a szabály nélkül, mert ott
-    // nagyban áll).
-    private string RoundLabel(ArenaDuel duel, bool withSpecial = true)
-    {
-        var weapon = ArenaLoadouts.WeaponName(duel.Loadout);
-        var label = weapon.Length > 0 && !string.Equals(weapon, duel.Round.Name, StringComparison.OrdinalIgnoreCase)
-            ? $"{duel.Round.Name} – {weapon}"
-            : duel.Round.Name;
-        if (!withSpecial) return label;
-        return duel.Loadout.Special switch
-        {
-            ArenaSpecial.NoScope => $"{label} · {Localizer["cs2hun.arena_special_noscope"]}",
-            ArenaSpecial.HeadshotOnly => $"{label} · {Localizer["cs2hun.arena_special_headshot"]}",
-            _ => label,
-        };
     }
 
     // Noscope kör: a mesterlövész-fegyver másodlagos „lövése” (a távcső) minden képkockán későbbre tolva, így nem nyílik ki.

@@ -28,6 +28,9 @@ public sealed class ArenaConfig
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
     [JsonPropertyName("HeadshotOnlyChance")] public double HeadshotOnlyChance { get; set; } = 0.07;
 
+    // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább.
+    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 8;
+
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 
@@ -36,26 +39,43 @@ public sealed class ArenaConfig
     [JsonPropertyName("ClearDecals")] public bool ClearDecals { get; set; } = true;
 
     // A kör T és CT fegyvere közül (és a két pisztoly közül) véletlenül egy, mindkét játékosnak ugyanaz (ArenaLoadout.cs).
-    // A kör a súlya (Weight) szerinti eséllyel jön.
+    // Előbb a kategória jön a súlya (a köreinek összesített Weight-je) szerint, utána a kategórián belül egy kör a két
+    // játékos fegyverválasztása (!guns) szerint (ArenaLoadouts.PickRound).
     [JsonPropertyName("Rounds")] public List<ArenaRoundConfig> Rounds { get; set; } = DefaultRounds();
 
     // A tulajdonos javaslata (2026-11-08): „csak a népszerű fegyverekkel … ak, m4, ssg, awp, deagle, párszor kés kör, ritkán
-    // zeus … mindig azonos fegyverek ellen”. A puskák, az AWP és a Scout mellé Desert Eagle jár.
+    // zeus … mindig azonos fegyverek ellen”. 2026-11-09: a Rifle körökben nincs Deagle (különben a Deagle-kör értelmét
+    // veszti), új Pistol kör (USP-S, Desert Eagle, Glock-18), a Deagle-kör önálló marad; a játékos kategóriánként
+    // kiválaszthatja a fegyvereit (!guns). Rifle 78 (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17, ahogy eddig),
+    // Pistol 12, Deagle 10 (a Pistol körök Deagle-jével együtt a Deagle ugyanannyiszor jön, mint eddig), kés 5, Zeus 3.
     public static List<ArenaRoundConfig> DefaultRounds() => new()
     {
-        new() { Name = "AK-47", T = "weapon_ak47", Ct = "weapon_ak47", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 22 },
-        new() { Name = "M4", T = "weapon_m4a1_silencer", Ct = "weapon_m4a1", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 22 },
-        new() { Name = "AWP", T = "weapon_awp", Ct = "weapon_awp", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 17 },
-        new() { Name = "Scout", T = "weapon_ssg08", Ct = "weapon_ssg08", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 17 },
-        new() { Name = "Deagle", T = "", Ct = "", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 14 },
+        Rifle("AK-47", "weapon_ak47", 22),
+        Rifle("M4A1-S", "weapon_m4a1_silencer", 11),
+        Rifle("M4A4", "weapon_m4a1", 11),
+        Rifle("AWP", "weapon_awp", 17),
+        Rifle("Scout", "weapon_ssg08", 17),
+        Pistol("weapon_usp_silencer", 4),
+        Pistol("weapon_deagle", 4),
+        Pistol("weapon_glock", 4),
+        new() { Name = "Deagle", T = "", Ct = "", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 10 },
         new() { Name = "Kés", T = "", Ct = "", TSecondary = "", CtSecondary = "", Weight = 5 },
-        new() { Name = "Zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3 },
+        new() { Name = "Zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3, Knife = false },
     };
+
+    private static ArenaRoundConfig Rifle(string name, string weapon, int weight) =>
+        new() { Name = name, Category = "rifle", T = weapon, Ct = weapon, TSecondary = "", CtSecondary = "", Weight = weight };
+
+    private static ArenaRoundConfig Pistol(string weapon, int weight) =>
+        new() { Name = "Pisztoly", Category = "pistol", T = "", Ct = "", TSecondary = weapon, CtSecondary = weapon, Weight = weight };
 }
 
 public sealed class ArenaRoundConfig
 {
     [JsonPropertyName("Name")] public string Name { get; set; } = "";
+    // A fegyverválasztó kategóriája (pl. „rifle”, „pistol”): a játékos ezen belül kapcsolhatja ki a kör fegyverét (!guns).
+    // Üres: a kör mindig jöhet (Deagle, kés, Zeus).
+    [JsonPropertyName("Category")] public string Category { get; set; } = "";
     // A kör két elsődleges fegyvere (üres: nincs, pl. pisztolykör); a párbajban mindketten ugyanazt kapják, a kettő közül
     // véletlenül.
     [JsonPropertyName("T")] public string T { get; set; } = "";
@@ -64,6 +84,8 @@ public sealed class ArenaRoundConfig
     [JsonPropertyName("CtSecondary")] public string CtSecondary { get; set; } = "weapon_usp_silencer";
     // A kör esélye a többihez képest (0 = kimarad; ha mind 0, egyenlő eséllyel).
     [JsonPropertyName("Weight")] public int Weight { get; set; } = 1;
+    // Kés a kör fegyvere mellé (a Zeus-körben nincs: csak a Zeus).
+    [JsonPropertyName("Knife")] public bool Knife { get; set; } = true;
     [JsonPropertyName("Armor")] public bool Armor { get; set; } = true;
     [JsonPropertyName("Helmet")] public bool Helmet { get; set; } = true;
 }

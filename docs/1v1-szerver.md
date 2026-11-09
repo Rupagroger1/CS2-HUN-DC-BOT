@@ -179,9 +179,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
   - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp, körbe:
     skin a kézben lévő fegyverre (`!ws` / `!skin`; a tulajdonos kérése, 2026-11-09: „időközönként hívd fel rá a
-    figyelmet”), Discord (`discord.gg/cs2hun`), a fair párbaj (azonos fegyver, különleges körök), `rtv`, kés/kesztyű/
-    `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. A saját arénában nem működő `!guns`, `!rounds` és
-    `!challenge` 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
+    figyelmet”), Discord (`discord.gg/cs2hun`), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
+    `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. A K4-Arenas `!challenge` parancsa (a saját arénában nincs) 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
     sortörés (2026-10-30-án ezért esett szét az első sor);
@@ -317,18 +316,57 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - a győztes a saját arénájában marad, az új ellenfél oda érkezik; az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
-        - **csak népszerű fegyverek, mindkét játékosnak ugyanaz** (a tulajdonos kérése és javaslata, 2026-11-08): a kör a
-          súlya szerinti eséllyel jön (`Arena.Rounds` a CS2HUN.json-ban, `Weight`): AK-47 22%, M4 (M4A1-S vagy M4A4)
-          22%, AWP 17%, Scout 17%, Deagle 14%, kés 5%, Zeus 3%. A puskák, az AWP és a Scout mellé Desert Eagle jár, a
-          késkörben csak kés, a Zeus-körben Zeus. Páncél, sisak. Középen pl. „M4 – M4A1-S” (`ArenaLoadout.cs`);
+        - **csak népszerű fegyverek, mindkét játékosnak ugyanaz** (a tulajdonos kérése és javaslata, 2026-11-08;
+          2026-11-09: „a Rifle körökben ne legyen elérhető a Desert Eagle”, új Pistol kör, a Deagle-kör önálló marad):
+          a körök az `Arena.Rounds`-ban (CS2HUN.json; `Category`, `Weight`). Előbb a kategória jön a köreinek összesített
+          súlya szerint: **Rifle** ~72% (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17; csak a rifle, pisztoly
+          nélkül), **Pistol** ~11% (USP-S, Desert Eagle, Glock-18, 4–4; csak a pisztoly), **Deagle-kör** ~9% (10; a
+          Pistol körök Deagle-jével együtt a Deagle összesen ugyanannyiszor jön, mint eddig), kés ~5%, Zeus ~3% (csak Zeus,
+          kés nélkül: `Knife: false`; a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”). Utána a
+          kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). A Deagle-, kés- és Zeus-kör
+          nem függ a választástól. Más lőfegyver nincs. Páncél, sisak. Középen pl. „Pisztoly – USP-S” (`ArenaLoadout.cs`);
+        - **fegyverválasztó: `!guns`** (`!fegyver`, `!rounds` is; `WeaponMenu.cs`, `ArenaWeapons.cs`; a tulajdonos kérése,
+          2026-11-09: „a játékosok saját maguk választhassák ki, hogy az egyes kategóriákon belül mely fegyverekkel
+          szeretnének játszani … lehessen akár egyetlen konkrét fegyvert is kiválasztani”):
+          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 fegyver bekapcsolva”, „PISTOL – 3/3 …”,
+            „Alapértelmezés (minden fegyver be)”; a kategóriában „Összes bekapcsolása”, „Összes kikapcsolása”, a
+            fegyverek egyenként „[BE] AK-47” / „[KI] AK-47”, „« Vissza”. Minden változás után a menü frissül
+            („– mentve” a címben), és a chatben egy sor mondja meg, mi maradt bekapcsolva (pl. „Mentve. RIFLE körökben:
+            AK-47, AWP. A következő párbajtól érvényes.”);
+          - alapból mindenkinél minden be; aki egy kategóriában mindent kikapcsol, ilyen kört nem kap;
+          - a párbaj fegyvere a két játékos **közösen bekapcsolt** fegyverei közül jön (mindketten ugyanazt kapják). A
+            kategóriák esélye ettől nem változik: aki a Rifle-ben csak az AWP-t hagyja, a Rifle körökben mindig AWP-t kap.
+            Ha nincs közös fegyver egy kategóriában, abból a kategóriából nem jön kör annál a párnál;
+          - mentés: `plugins/CS2HUN/weapon-prefs.json` (SteamID → a kikapcsolt fegyverek), változáskor, 2 mp-es
+            késleltetéssel; indításkor egyszer beolvasva. Kilépés, visszalépés, pályaváltás, újraindítás és
+            újratelepítés után is megmarad (a telepítő nem írja felül). Adatbázis nem kell;
+          - szerveroldali ellenőrzés: ha a párbajozóhoz bármilyen úton a párbaj fegyverén kívüli lőfegyver kerül
+            (felvétel, más plugin), a plugin a következő képkockán elveszi (a tárgy azonosítója szerint: az M4A1-S és az
+            M4A4, az USP-S és a P2000 is külön számít), és percenként legfeljebb egyszer a naplóba írja („… a párbajon
+            kívüli fegyvert kapott …; elvéve”). A gránátok és a Zeus maradnak, a kés is, kivéve a Zeus-kört (ott a
+            WeaponPaints által újra adott kést is elveszi). Vásárolni amúgy sem lehet
+            (`mp_buytime 0`), és a halott fegyvere nem esik le (`mp_death_drop_gun 0`);
+          - új fegyver vagy kategória: egy új kör az `Arena.Rounds`-ban (`Category` = pl. `smg`), kódváltozás nélkül
+            megjelenik a menüben;
         - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
           nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
           fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Állítható: `Arena.NoScopeChance`,
-          `Arena.HeadshotOnlyChance` (0 = soha). Középen **animált felirat** jelzi (a tulajdonos kérése, 2026-11-09;
-          `ArenaBanner.cs`): „KÜLÖNLEGES KÖR / NOSCOPE KÖR” vagy „CSAK FEJLÖVÉS” kicsiből nagyra nő, a két oldalán a jelek
-          kifelé nyílnak, fehér villanás után lüktet, alatta a szabály egy mondatban és a párbaj adatai; ~2,6 mp, utána
-          még 4 mp-ig kint marad, és egy rövid hang szól (`Arena.SpecialSound`, üres = csendben). Ha a párbaj közben véget
-          ér, a felirat megáll;
+          `Arena.HeadshotOnlyChance` (0 = soha);
+        - **a párbaj kártyája középen** (`ArenaBanner.cs`; a tulajdonos, 2026-11-09, képpel: „ez a dolog jelenleg buggol,
+          plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –
+          AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
+          Zeus-kör is”):
+          - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
+            (1042 ELO)”; másodpercenként újraküldve kint marad `Arena.InfoSeconds` ideig (alapból 8 mp);
+          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR”, a kör neve nagyban és a szabály
+            egy mondatban, mind a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga). A név kicsiből
+            nagyra nő, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy rövid
+            hang szól (`Arena.SpecialSound`, üres = csendben);
+          - az első változat (2026-11-09) „»» NOSCOPE KÖR ««” sora a CS2 dobozában új sorba tört, és 4 mp után eltűnt;
+            most nincs a sor szélére tett jel, a hosszabb név („CSAK FEJLÖVÉS”) egy fokkal kisebb, a 20 karakternél hosszabb
+            játékosnév levágva;
+          - leáll, ha a párbaj véget ér, vagy a játékos chat-parancsot ír (`!guns`, `!ws`, `!knife` …), hogy ne takarja
+            a menüt (ugyanabban a dobozban jelenik meg);
         - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
           arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
           adminnál és VIP-nél helyette a rang, lásd lent), középen az aréna, a kör és az ellenfél (ELO-val);
@@ -350,10 +388,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
-        közé. A K4-Arenas többi parancsa (`!guns`, `!rounds`, `!challenge`, `!queue` …) ebben az üzemmódban egy sorban
-        elmondja, mi van helyette (a fegyvert a rendszer sorsolja, az ellenfelet a párosító adja, várólista helyett
-        azonnal jön az új ellenfél). A `!parancsok` (`!help`) is az itteni parancsokat sorolja (`!ws`, kés/kesztyű,
-        `!afk`, `!elo`, `!top`, `rtv`, `!dc`), a `!guns`/`!rounds`/`!challenge` nélkül (2026-11-09).
+        közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
+        helyette (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél); a `!guns` és a `!rounds`
+        a fegyverválasztó (fent). A `!parancsok` (`!help`) az itteni parancsokat sorolja (`!guns`, `!ws`, kés/kesztyű,
+        `!afk`, `!elo`, `!top`, `rtv`, `!dc`).
       - **Néző és csapat nélküli játékos** (`ArenaRules.cs`; 2026-11-08, a tulajdonos: „ha használom a !hide-ot … egy kis
         idő után mégis visszadob”): a SimpleAdmin `!hide`-ja (css_hide) megöli az admint, nézőnek, majd csapat nélkülire
         teszi. A párbaj vége után a rendszer korábban mindkét felet visszatette a várakozók közé, a csapat nélkülit T-be

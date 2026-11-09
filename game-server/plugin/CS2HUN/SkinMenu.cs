@@ -38,6 +38,8 @@ public sealed partial class CS2HUNPlugin
     private void OnSkinMenuCommand(CCSPlayerController? player, CommandInfo info)
     {
         if (player is not { IsValid: true, IsBot: false }) return;
+        // A párbaj középső kártyája ne írja felül a menüt (ugyanabban a dobozban jelenik meg).
+        if (ArenaOn) StopDuelCard(player);
         try
         {
             var weapon = player.PawnIsAlive ? player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value : null;

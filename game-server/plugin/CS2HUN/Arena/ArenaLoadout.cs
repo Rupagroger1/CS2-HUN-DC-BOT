@@ -18,7 +18,8 @@ internal enum ArenaSpecial
     HeadshotOnly,
 }
 
-internal sealed record ArenaLoadout(string Primary, string Secondary, ArenaSpecial Special);
+// Knife: kap-e kést (a Zeus-körben nem: a tulajdonos, 2026-11-09, „a zeus körökben kés is van nálad, ez hiba”).
+internal sealed record ArenaLoadout(string Primary, string Secondary, ArenaSpecial Special, bool Knife = true);
 
 internal static class ArenaLoadouts
 {
@@ -48,6 +49,42 @@ internal static class ArenaLoadouts
         return rounds[^1];
     }
 
+    // A két játékos fegyverválasztásával (!guns, ArenaWeapons.cs): előbb a kategória (Rifle, Pistol, Deagle, kés, Zeus) a
+    // beállított súlyok szerint, utána a kategórián belül egy olyan fegyver, amit mindketten bekapcsoltak (allowed). A
+    // kategóriák esélye nem függ attól, hány fegyvert kapcsolt be valaki: aki a Rifle-ben csak az AWP-t hagyta, a
+    // Rifle-körökben mindig AWP-t kap. Kategória nélküli kör (Deagle, kés, Zeus) mindig választható. Ha egyik kör sem
+    // engedélyezett (pl. mindkét játékos mindent kikapcsolt, és nincs kategória nélküli kör), a választás nélküli sorsolás.
+    public static ArenaRoundConfig PickRound(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowed, Random random)
+    {
+        var active = ArenaWeapons.ActiveRounds(rounds);
+        var groups = active.Select((round, index) => (Round: round, Key: ArenaWeapons.CategoryOf(round) is { Length: > 0 } category ? category : $"#{index}"))
+            .GroupBy(x => x.Key)
+            .Select(g => (Weight: g.Sum(x => Math.Max(0, x.Round.Weight)), Allowed: g.Select(x => x.Round).Where(r => string.IsNullOrWhiteSpace(r.Category) || allowed(r)).ToList()))
+            .Where(g => g.Allowed.Count > 0)
+            .ToList();
+        if (groups.Count == 0) return PickRound(rounds, random);
+        var total = groups.Sum(g => g.Weight);
+        var chosen = groups[^1].Allowed;
+        if (total <= 0)
+        {
+            chosen = groups[random.Next(groups.Count)].Allowed;
+        }
+        else
+        {
+            var roll = random.Next(total);
+            foreach (var group in groups)
+            {
+                if (roll < group.Weight)
+                {
+                    chosen = group.Allowed;
+                    break;
+                }
+                roll -= group.Weight;
+            }
+        }
+        return PickRound(chosen, random);
+    }
+
     public static ArenaLoadout Pick(ArenaRoundConfig round, double noScopeChance, double headshotOnlyChance, Random random)
     {
         var primary = PickOne(new[] { round.T, round.Ct }, random);
@@ -61,7 +98,7 @@ internal static class ArenaLoadouts
         {
             special = ArenaSpecial.HeadshotOnly;
         }
-        return new ArenaLoadout(primary, secondary, special);
+        return new ArenaLoadout(primary, secondary, special, round.Knife);
     }
 
     // A párbaj fegyverének neve a kiíráshoz (elsődleges, vagy pisztolykörben a pisztoly).
