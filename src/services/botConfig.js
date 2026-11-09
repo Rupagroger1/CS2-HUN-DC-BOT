@@ -440,8 +440,15 @@ const COMMAND_INPUT_MAX_LEN = Number.parseInt(process.env.COMMAND_INPUT_MAX_LEN 
 const COMMAND_INPUT_MAX_MARKS = Number.parseInt(process.env.COMMAND_INPUT_MAX_MARKS ?? '32', 10);
 
 const WELCOME_TICKET_CHANNEL_ID = parseSnowflake(process.env.WELCOME_TICKET_CHANNEL_ID);
-const RAW_BOT_ACTIVITY_NAME = (process.env.BOT_ACTIVITY_NAME ?? '').trim();
-const BOT_ACTIVITY_NAME = RAW_BOT_ACTIVITY_NAME.length ? RAW_BOT_ACTIVITY_NAME : null;
+// A bot állapotszövege (egyéni állapot a taglistában és a profilon): alapból a weboldalt hirdeti. Üresen az alapérték,
+// „off” = nincs állapotszöveg. A Discord legfeljebb 128 karaktert mutat.
+const DEFAULT_BOT_STATUS_TEXT = '🌐 cs2hun.hu';
+const BOT_STATUS_TEXT = (() => {
+  const raw = (process.env.BOT_STATUS_TEXT ?? '').trim();
+  if (!raw) return DEFAULT_BOT_STATUS_TEXT;
+  if (['off', 'false', '0', 'ki'].includes(raw.toLowerCase())) return null;
+  return Array.from(raw).slice(0, 128).join('');
+})();
 const REGISTER_GLOBAL_COMMANDS = String(process.env.REGISTER_GLOBAL_COMMANDS ?? '1').trim() !== '0';
 const GLOBAL_COMMAND_NAMES = parseCommandNameList(process.env.GLOBAL_COMMAND_NAMES);
 const RESTRICT_GUILD_ID = (process.env.RESTRICT_GUILD_ID ?? '').trim() || null;
@@ -563,7 +570,7 @@ module.exports = {
   COMMAND_INPUT_MAX_LEN,
   COMMAND_INPUT_MAX_MARKS,
   WELCOME_TICKET_CHANNEL_ID,
-  BOT_ACTIVITY_NAME,
+  BOT_STATUS_TEXT,
   REGISTER_GLOBAL_COMMANDS,
   GLOBAL_COMMAND_NAMES,
   RESTRICT_GUILD_ID,
