@@ -1,54 +1,52 @@
-// Vérfoltok a falon (a tulajdonos, 2026-11-09, képpel: „a vérfoltok még mindig látszanak”). A saját arénában nincs
-// körvége, ami eltüntetné őket, ezért egész pályán gyűlnének.
+// Vérfoltok és golyónyomok (a tulajdonos, 2026-11-09, képpel: „nem az a gond, hogy ezek vannak, hanem hogy mindig ott
+// maradnak … régebben mindig új kör indult, és ezek resetelődtek”; „megöltem az első ellenfelemet, de a másodiknál is ott
+// a régi vérfolt a falon és a lövésnyomok”).
 //
-// - A falra kerülő foltot (vér; a többiek golyónyomát is) a szerver külön üzenetben küldi a játékosoknak (TE_WorldDecal),
-//   a testekre és tárgyakra kerülőt egy másikban (TE_Decal). Ezeket senkinek nem küldjük ki, így a folt meg sem jelenik.
-//   A találatkor felspriccelő vér (a találat visszajelzése) megmarad.
-// - A már kirajzolt foltot a szerver nem tudja letörölni (az r_cleardecals a CS2-ben csak sv_cheats mellett működik);
-//   ezért kell, hogy ki se kerüljön.
-// - Az előző próbálkozás (a test vértípusa, a sebzés „vérzik” jelzője, 2026-11-08) nem segített, kikerült.
-// A naplóban a percenkénti aréna-összesítő sor mutatja, hány foltot szűrt ki. Arena.NoBlood: false kikapcsolja.
+// A CS2 a kör elején a játékosok gépén letörli a foltokat a falakról és a tárgyakról. A saját arénában nincs új kör, ezért
+// minden párbaj elején mi küldjük el ugyanezt a két üzenetet (GE_ClearWorldDecalsEvent, GE_ClearEntityDecalsEvent) a
+// párbajozónak: a régi vér és a régi golyónyomok eltűnnek, a párbaj közbeniek látszanak, ahogy egy körben. A pálya saját,
+// nem törölhető díszítései maradnak (DecalFlags_t.eAllButCannotClear, ugyanaz, mint a kör elején).
+// Az első próbálkozások (2026-11-08: a test vértípusa, a sebzés „vérzik” jelzője; 2026-11-09: a TE_WorldDecal / TE_Decal
+// üzenetek szűrése) nem segítettek: a CS2 a foltot nem ezekkel rakja ki (a napló szerint 0 ilyen üzenet ment ki).
+// A percenkénti aréna-sor mutatja, hány törlés ment ki. Arena.ClearDecals: false kikapcsolja.
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.UserMessages;
+using CounterStrikeSharp.API.Modules.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    private int _decalsBlocked;
-
-    private void LoadArenaDecals()
+    private static readonly int[] ClearDecalMessages =
     {
-        if (!Config.Arena.NoBlood) return;
-        var hooked = 0;
-        foreach (var id in new[] { (int)ETEProtobufIds.TE_WorldDecalId, (int)ETEProtobufIds.TE_DecalId })
-        {
-            try
-            {
-                HookUserMessage(id, OnDecalMessage, HookMode.Pre);
-                hooked += 1;
-            }
-            catch (Exception)
-            {
-                // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné.
-                Logger.LogWarning("CS2HUN: a vérfoltok szűrése nem indult el ({Id}).", id);
-            }
-        }
-        if (hooked > 0) Logger.LogInformation("CS2HUN: vérfoltok a falon: kiszűrve (folt-üzenetek: {Count}).", hooked);
-    }
+        (int)EBaseGameEvents.GE_ClearWorldDecalsEvent,
+        (int)EBaseGameEvents.GE_ClearEntityDecalsEvent,
+    };
 
-    private HookResult OnDecalMessage(UserMessage message)
+    private int _decalClears;
+    private bool _decalClearWarned;
+
+    // A párbaj elején: a játékos gépén letörli a régi foltokat (falak, tárgyak).
+    private void ClearDecals(CCSPlayerController player)
     {
+        if (!Config.Arena.ClearDecals || player.IsBot || !player.IsValid) return;
         try
         {
-            message.Recipients.Clear();
-            _decalsBlocked += 1;
+            foreach (var id in ClearDecalMessages)
+            {
+                using var message = UserMessage.FromId(id);
+                message.SetUInt("flagstoclear", (uint)DecalFlags_t.eAllButCannotClear);
+                message.Send(new RecipientFilter(player));
+            }
+            _decalClears += 1;
         }
         catch (Exception)
         {
-            // Ha nem sikerül, a folt megjelenik: a játék megy tovább.
+            // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné.
+            if (_decalClearWarned) return;
+            _decalClearWarned = true;
+            Logger.LogWarning("CS2HUN: a foltok törlése nem sikerült (a párbaj megy tovább).");
         }
-        return HookResult.Continue;
     }
 }

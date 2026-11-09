@@ -336,17 +336,18 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
           ellenfél is kapott. Minden párbaj elején mindkét játékos sebzésnaplója kiürül, és ha a CS2 mégis adna assistot,
           a halálhírből (kill-feed) a plugin kiveszi;
-        - **nincs vérfolt a falon** (`Arena.NoBlood`, a tulajdonos kérése, 2026-11-08; `ArenaDecals.cs`): a K4-Arenas
-          köreinél az új kör letörölte a foltokat, a folyamatos újraéledésnél nincs új kör. A falra kerülő foltot (vér; a
-          többiek golyónyomát is) a szerver külön üzenetben küldi a játékosoknak (TE_WorldDecal, a testekre és tárgyakra
-          kerülőt TE_Decal-ban): a plugin ezeket senkinek nem küldi ki, ahogy a NockyCZ-féle CS2-Deathmatch. A találatkor
-          felspriccelő vér (a találat visszajelzése) megmarad. A már kirajzolt foltot a szerver nem tudja letörölni (az
-          `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik), ezért kell, hogy ki se kerüljön. A percenkénti
-          aréna-sor mutatja, hány foltot szűrt ki (ha párbajok mellett 0, a foltot a játék a játékos gépén rajzolja). Az első próbálkozás (a test vértípusa és a sebzés
-          „vérzik” jelzője, 2026-11-08) nem segített (a tulajdonos képe, 2026-11-09), kikerült.
+        - **minden párbaj elején tiszta fal** (`Arena.ClearDecals`, `ArenaDecals.cs`; a tulajdonos, 2026-11-09: „nem az a
+          gond, hogy ezek vannak, hanem hogy mindig ott maradnak … régebben mindig új kör indult, és ezek resetelődtek”).
+          A CS2 a kör elején a játékosok gépén letörli a vért és a golyónyomokat a falakról és a tárgyakról; a saját
+          arénában nincs új kör, ezért a plugin minden párbaj elején ugyanezt a két üzenetet küldi a párbajozónak
+          (`GE_ClearWorldDecalsEvent`, `GE_ClearEntityDecalsEvent`, `flagstoclear` = `DecalFlags_t.eAllButCannotClear`:
+          a pálya saját, nem törölhető díszítései maradnak). Párbaj közben a foltok látszanak, ahogy egy körben. A
+          percenkénti aréna-sor mutatja, hány törlés ment ki. Ami nem segített: a test vértípusa és a sebzés „vérzik”
+          jelzője (2026-11-08), és a TE_WorldDecal / TE_Decal üzenetek szűrése (2026-11-09: a napló szerint egy sem ment
+          ki, a CS2 a foltot nem ezekkel rakja ki); a `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik.
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
-      - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folt kiszűrve; most … párbaj, … várakozó,
+      - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
         közé. A K4-Arenas többi parancsa (`!guns`, `!rounds`, `!challenge`, `!queue` …) ebben az üzemmódban egy sorban
