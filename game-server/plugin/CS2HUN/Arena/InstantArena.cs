@@ -69,7 +69,6 @@ public sealed partial class CS2HUNPlugin
             AddTimer(1.0f, () => ArenaSafely(BuildArenas));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
-        LoadArenaDecals();
         RegisterListener<Listeners.OnTick>(() => { if (MapReady) NoScopeTick(); });
         RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
         // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
@@ -279,10 +278,10 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folt kiszűrve; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot), {Arenas} aréna.",
-            _duelsStarted, _decalsBlocked, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), _arenaList.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot), {Arenas} aréna.",
+            _duelsStarted, _decalClears, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), _arenaList.Count);
         _duelsStarted = 0;
-        _decalsBlocked = 0;
+        _decalClears = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -389,6 +388,8 @@ public sealed partial class CS2HUNPlugin
         var round = duel.Round;
         var loadout = duel.Loadout;
         KeepVisible(player, pawn, checkModel: true);
+        // Új párbaj, tiszta fal: a régi vér és golyónyom eltűnik, ahogy régen a kör elején (ArenaDecals.cs).
+        ClearDecals(player);
         pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
         player.GiveNamedItem("weapon_knife");

@@ -31,9 +31,9 @@ public sealed class ArenaConfig
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 
-    // Nincs vérfolt a falon (a tulajdonos, 2026-11-08: „ne látszódjanak a vérfoltok a falon”): a folyamatos újraéledés miatt
-    // nincs új kör, ami letörölné őket. A szerver a foltot nem küldi ki a játékosoknak (ArenaDecals.cs).
-    [JsonPropertyName("NoBlood")] public bool NoBlood { get; set; } = true;
+    // Minden párbaj elején tiszta fal (a tulajdonos, 2026-11-09: a vérfolt és a golyónyom „mindig ott marad … régebben mindig
+    // új kör indult, és ezek resetelődtek”): a régi foltok a párbajozó gépén letörlődnek, ahogy a kör elején (ArenaDecals.cs).
+    [JsonPropertyName("ClearDecals")] public bool ClearDecals { get; set; } = true;
 
     // A kör T és CT fegyvere közül (és a két pisztoly közül) véletlenül egy, mindkét játékosnak ugyanaz (ArenaLoadout.cs).
     // A kör a súlya (Weight) szerinti eséllyel jön.

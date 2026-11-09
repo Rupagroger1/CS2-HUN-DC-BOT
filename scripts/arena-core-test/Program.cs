@@ -172,7 +172,7 @@ var headshotShare = rifleSpecials.Count(s => s == ArenaSpecial.HeadshotOnly) / 1
 Check("alapbeállítással a puska-párbajok ~7%-a csak fejlövés", headshotShare is > 0.05 and < 0.09, headshotShare.ToString("P1"));
 Check("hibás esély (2, -1): 0 és 1 közé vágva", ArenaLoadouts.Pick(R("AWP"), 2, -1, rng).Special == ArenaSpecial.NoScope
     && ArenaLoadouts.Pick(R("AK-47"), -1, -1, rng).Special == ArenaSpecial.None);
-Check("vér nélkül alapból (NoBlood)", defaults.NoBlood);
+Check("a régi foltok törlése párbajonként alapból be (ClearDecals)", defaults.ClearDecals);
 
 // --- Admin és VIP kiemelése (PlayerRoles.cs) ---
 Check("Discord-tulajdonos: TULAJ", PlayerRoles.Resolve("tulajdonos", false, false, false) == PlayerRole.Owner);
