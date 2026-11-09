@@ -195,7 +195,7 @@ const {
   LOGIN_READY_TIMEOUT_MS,
   LOGIN_TIMEOUT_RESTART,
   WELCOME_TICKET_CHANNEL_ID,
-  BOT_ACTIVITY_NAME,
+  BOT_STATUS_TEXT,
   REGISTER_GLOBAL_COMMANDS,
   GLOBAL_COMMAND_NAMES,
   RESTRICT_GUILD_ID,
@@ -987,7 +987,19 @@ function clearShardReconnectState(shardId, eventType) {
   console.log(`Discord shard ${eventType} (shard ${key}) ${existing.count} reconnect jelzes utan ${durationSec}s alatt stabilizalodott.${lastDisconnect ? ` Elozo ok: ${formatShardDiagnostics(lastDisconnect)}` : ''}`);
 }
 
+// A bot állapota: egyéni állapot („Játszik:” előtag nélkül), alapból „🌐 cs2hun.hu”. A kliens indítási beállításában
+// van, így a Discord minden bejelentkezéskor megkapja: egy teljes újracsatlakozás (új munkamenet) után sem tűnik el.
+function buildBotPresence() {
+  return {
+    status: 'online',
+    activities: BOT_STATUS_TEXT
+      ? [{ type: ActivityType.Custom, name: 'Custom Status', state: BOT_STATUS_TEXT }]
+      : [],
+  };
+}
+
 const client = new Client({
+  presence: buildBotPresence(),
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
@@ -1943,26 +1955,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
-  }
-  try {
-    if (BOT_ACTIVITY_NAME) {
-      await readyClient.user.setPresence({
-        status: 'online',
-        activities: [
-          {
-            name: BOT_ACTIVITY_NAME,
-            type: ActivityType.Playing,
-          },
-        ],
-      });
-    } else {
-      await readyClient.user.setPresence({
-        status: 'online',
-        activities: [],
-      });
-    }
-  } catch (error) {
-    console.error(`Nem sikerült beállítani a bot státuszát: ${error.message}`);
   }
   logStartupStatus('success', 'Bot készen áll');
   runStartupBackground('Rendszerfelügyeleti indulás-értesítés', async () => {
