@@ -116,6 +116,8 @@ public sealed partial class CS2HUNPlugin
         AddCommandListener("jointeam", OnArenaJoinTeam);
         // Csak ebben az üzemmódban: „k4” módban ezek a K4-Arenas parancsai.
         AddCommand("css_afk", "Szünet: nem kapsz ellenfelet (újra beírva vége)", OnArenaAfk);
+        // !guns: a fegyverválasztó (WeaponMenu.cs).
+        LoadWeaponMenu();
         foreach (var (name, key) in K4OnlyCommands)
         {
             AddCommand($"css_{name}", "A saját arénában nincs (elmondja, mi van helyette)", (player, _) =>
@@ -326,8 +328,8 @@ public sealed partial class CS2HUNPlugin
             // A legkisebb sorszámú szabad aréna (a tulajdonos, 2026-11-08: ketten az 5-ös arénában voltak, nem az 1-esben).
             arena = free.OrderBy(x => x.Number).First();
         }
-        var rounds = Config.Arena.Rounds.Count > 0 ? Config.Arena.Rounds : ArenaConfig.DefaultRounds();
-        var round = ArenaLoadouts.PickRound(rounds, Random.Shared);
+        // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül.
+        var round = ArenaLoadouts.PickRound(ArenaRounds, r => BothAllow(a, b, r), Random.Shared);
         var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
         var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
         _duelOf[a] = duel;
@@ -530,11 +532,10 @@ public sealed partial class CS2HUNPlugin
     }
 
     // A K4-Arenas parancsai, amelyek a saját arénában nincsenek: ha valaki megszokásból beírja, megtudja, mi van helyette
-    // (a fegyvert a rendszer sorsolja, az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél).
+    // (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél). A !guns és a !rounds a fegyverválasztó
+    // (WeaponMenu.cs).
     private static readonly (string Name, string Key)[] K4OnlyCommands =
     {
-        ("guns", "cs2hun.arena_no_guns"), ("gunpref", "cs2hun.arena_no_guns"), ("weaponpref", "cs2hun.arena_no_guns"),
-        ("rounds", "cs2hun.arena_no_guns"), ("roundpref", "cs2hun.arena_no_guns"),
         ("challenge", "cs2hun.arena_no_challenge"), ("duel", "cs2hun.arena_no_challenge"), ("queue", "cs2hun.arena_no_queue"),
     };
 
