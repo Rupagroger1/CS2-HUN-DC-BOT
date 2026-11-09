@@ -205,5 +205,16 @@ Check("kés a kézben: a kés típusának (Karambit) skinjei", knife.Count == 1 
 Check("fegyver, amihez nincs skin: üres lista (a játékos a !skins-t kapja)", SkinCatalog.ForWeapon(catalog, 31).Count == 0);
 Check("nem tömb vagy üres fájl: üres lista", SkinCatalog.Parse("{}").Count == 0 && SkinCatalog.Parse("[]").Count == 0);
 
+// --- Különleges kör felirata (ArenaBanner.cs): animált képkockák középen (a tulajdonos, 2026-11-09) ---
+var banner = ArenaBanner.Frames("KÜLÖNLEGES KÖR", "NOSCOPE KÖR", "A távcső nem nyílik – csípőből lőj!", "Aréna 3 · AWP");
+Check("felirat: a belépő, a lüktetés és a záró kocka (6 + 8 + 1)", banner.Count == 15, banner.Count.ToString());
+Check("felirat: az első kocka azonnal, utána egyre később (időrendben)", banner[0].AtMs == 0 && banner.Zip(banner.Skip(1)).All(p => p.Second.AtMs > p.First.AtMs));
+Check("felirat: kb. 2,6 mp alatt fut le", banner[^1].AtMs is >= 2400 and <= 3000, banner[^1].AtMs.ToString());
+Check("felirat: kicsiből nagyra nő (fontSize-s → fontSize-xl)", banner[0].Html.Contains("fontSize-s") && banner[3].Html.Contains("fontSize-xl"));
+Check("felirat: minden kockán ott a kör neve", banner.All(f => f.Html.Contains("NOSCOPE KÖR")));
+Check("felirat: a lüktetésben a szabály és a párbaj adatai is", banner.Skip(6).All(f => f.Html.Contains("csípőből") && f.Html.Contains("Aréna 3")));
+Check("felirat: a köztes kockák 1 mp-ig, az utolsó 4 mp-ig marad kint", banner.Take(banner.Count - 1).All(f => f.Seconds == 1) && banner[^1].Seconds == 4);
+Check("felirat: a játékosnévben a < > nem töri meg a HTML-t", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›");
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

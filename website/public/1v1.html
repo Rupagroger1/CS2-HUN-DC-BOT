@@ -221,8 +221,8 @@
     <section class="info" id="szerver" aria-label="Szerverinformációk">
       <div class="container">
         <dl class="info__grid">
-          <div class="info__item" data-reveal><dt>Játékmód</dt><dd>1v1 aréna-létra</dd></div>
-          <div class="info__item" data-reveal><dt>Körök</dt><dd>Puska · AWP · Pisztoly · Scout</dd></div>
+          <div class="info__item" data-reveal><dt>Játékmód</dt><dd>1v1 aréna, azonnali új ellenfél</dd></div>
+          <div class="info__item" data-reveal><dt>Fegyverek</dt><dd>AK-47 · M4 · AWP · Scout · Deagle</dd></div>
           <div class="info__item" data-reveal><dt>Pontozás</dt><dd>ELO, 1000-ről indul</dd></div>
           <div class="info__item" data-reveal><dt>Rangok</dt><dd>Silver I – Global Elite</dd></div>
           <div class="info__item" data-reveal><dt>Pályaidő</dt><dd>15 perc, szavazással vált</dd></div>
@@ -231,56 +231,57 @@
       </div>
     </section>
 
-    <!-- Játékmódok: a létra (#hogyan-mukodik) és a négy kör (#korok). -->
+    <!-- Játékmód: a saját aréna menete (#hogyan-mukodik; game-server/plugin/CS2HUN/Arena/InstantArena.cs) és a körök (#korok;
+         ArenaConfig.cs, DefaultRounds). -->
     <section class="section" id="hogyan-mukodik" aria-labelledby="how-title">
       <div class="container">
         <header class="section__head" data-reveal>
           <p class="kicker">Játékmód</p>
-          <h2 class="section__title" id="how-title">Nyerj, és <em>lépj feljebb.</em></h2>
-          <p class="section__sub">A pályán sok kis aréna van, mindegyikben két játékos küzd. Aki nyer, egy arénával feljebb lép, aki veszít, lejjebb; az 1. aréna a csúcs. Ha páratlanul vagytok, egy bot ugrik be ellenfélnek.</p>
+          <h2 class="section__title" id="how-title">Párbaj párbaj után, <em>várakozás nélkül.</em></h2>
+          <p class="section__sub">A pályán sok kis aréna van, mindegyikben egy párbaj zajlik. Nincs körvárás: amint eldőlt a párbaj, a rendszer rögtön a hozzád hasonló ELO-jú szabad játékost adja ellenfélnek. A győztes a saját arénájában marad, a vesztes másfél másodperc múlva már újra párbajozik. Ha páratlanul vagytok, egy bot ugrik be ellenfélnek.</p>
         </header>
 
         <div class="how">
           <figure class="ladder panel" data-reveal>
-            <figcaption class="ladder__cap">Az aréna-létra</figcaption>
+            <figcaption class="ladder__cap">Egy párbaj menete</figcaption>
             <ol class="ladder__list" aria-hidden="true">
-              <li class="ladder__row ladder__row--top"><span class="ladder__n">1</span><span class="duel"><i class="pl"></i><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__tag"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>Csúcs</span></li>
-              <li class="ladder__row"><span class="ladder__n">2</span><span class="duel"><i class="pl"></i><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__move ladder__move--up"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>Győzelem</span></li>
-              <li class="ladder__row ladder__row--you"><span class="ladder__n">3</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__tag ladder__tag--you">Itt vagy</span></li>
-              <li class="ladder__row"><span class="ladder__n">4</span><span class="duel"><i class="pl"></i><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__move ladder__move--down"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Vereség</span></li>
-              <li class="ladder__row ladder__row--dim"><span class="ladder__n">5</span><span class="duel"><i class="pl"></i><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__tag">…</span></li>
+              <li class="ladder__row ladder__row--you"><span class="ladder__n">1</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__tag ladder__tag--you">Azonos fegyver</span></li>
+              <li class="ladder__row"><span class="ladder__n">2</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__move ladder__move--up"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>Győzelem</span></li>
+              <li class="ladder__row ladder__row--top"><span class="ladder__n">3</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl"></i></span><span class="ladder__tag"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>Új ellenfél</span></li>
+              <li class="ladder__row"><span class="ladder__n">4</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__move ladder__move--down"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Vereség</span></li>
+              <li class="ladder__row ladder__row--dim"><span class="ladder__n">5</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl"></i></span><span class="ladder__tag">1,5 mp, és újra</span></li>
             </ol>
-            <p class="sr-only">Példa: a 3. arénában állsz. Ha nyersz, a 2. arénába lépsz, ha veszítesz, a 4.-be.</p>
+            <p class="sr-only">Példa: mindkét fél ugyanazt a fegyvert kapja. Ha nyersz, az arénádban maradsz, és rögtön jön az új ellenfél; ha veszítesz, másfél másodperc múlva új párbajt kapsz.</p>
           </figure>
 
           <div class="rounds" id="korok">
             <article class="round" data-reveal>
               <span class="round__n">01</span>
               <div class="round__art"><img src="/img/arena/puska.webp" alt="" width="494" height="242" loading="lazy" decoding="async"></div>
-              <h3>Puska</h3>
-              <p>AK-47, M4A4, M4A1-S és a többi: a <code class="code">!guns</code> menüben te választasz.</p>
+              <h3>AK-47 és M4</h3>
+              <p>AK-47, M4A4 vagy M4A1-S, mellé Deagle: a párbajban mindkét fél ugyanazt a fegyvert kapja.</p>
             </article>
             <article class="round" data-reveal>
               <span class="round__n">02</span>
               <div class="round__art"><img src="/img/arena/awp.webp" alt="" width="507" height="217" loading="lazy" decoding="async"></div>
               <h3>AWP</h3>
-              <p>Egy lövés, egy párbaj. Ebben a körben mindenkinél AWP van.</p>
+              <p>Egy lövés, egy párbaj. Néha noscope kör jön: ilyenkor a távcső nem nyílik.</p>
             </article>
             <article class="round" data-reveal>
               <span class="round__n">03</span>
               <div class="round__art"><img src="/img/arena/pisztoly.webp" alt="" width="378" height="290" loading="lazy" decoding="async"></div>
-              <h3>Pisztoly</h3>
-              <p>Deagle, USP-S, Glock: a kedvenc pisztolyodat szintén a <code class="code">!guns</code> menüben állítod be.</p>
+              <h3>Deagle</h3>
+              <p>Csak Desert Eagle: itt a pontos első lövés dönt.</p>
             </article>
             <article class="round" data-reveal>
               <span class="round__n">04</span>
               <div class="round__art"><img src="/img/arena/scout.webp" alt="" width="512" height="241" loading="lazy" decoding="async"></div>
               <h3>Scout</h3>
-              <p>Gyors mozgás, pontos lövések: ebben a körben SSG 08 a fegyver.</p>
+              <p>Gyors mozgás, pontos lövések: SSG 08, és néha ez is noscope kör.</p>
             </article>
           </div>
         </div>
-        <p class="rounds__note">Nem szereted valamelyik kört? A <code class="code">!rounds</code> paranccsal kikapcsolhatod.</p>
+        <p class="rounds__note">A fegyvert a rendszer sorsolja, így minden párbaj fair. Ritkábban kés- és Zeus-kör is jön, és bármelyik lőfegyveres körben előfordul a „csak fejlövés” különleges kör: a játék a képernyő közepén jelzi.</p>
       </div>
     </section>
 
@@ -424,7 +425,7 @@
           <ul class="arena-list" id="szabalyok" data-reveal>
             <li><strong>Fair play:</strong> csalás, script és bármilyen külső segítség tilos. A szerver VAC-védett, a csalókat kitiltjuk.</li>
             <li><strong>Tisztelet:</strong> a Discord-szerver <a class="textlink textlink--inline" href="/kozosseg#szabalyzat">szabályzata</a> a játékszerveren is érvényes: nincs sértegetés, és nincs spam a chatben.</li>
-            <li><strong>Ne rontsd el mások játékát:</strong> ne állj AFK-ba aréna közben (használd az <code class="code">!afk</code> parancsot), és ne húzd szándékosan a kört.</li>
+            <li><strong>Ne rontsd el mások játékát:</strong> ne állj AFK-ba aréna közben (használd az <code class="code">!afk</code> parancsot), és ne húzd szándékosan a párbajt.</li>
             <li><strong>Hibát találtál, vagy kérdésed van?</strong> Nyiss ticketet a Discordon.</li>
           </ul>
         </div>
@@ -433,15 +434,13 @@
           <h3 id="cmd-title">Írd a chatbe</h3>
           <p>A <code class="code">!parancsok</code> (vagy <code class="code">!help</code>) a játékban is kiírja őket. A pályaszavazás szavai <code class="code">!</code> nélkül is működnek.</p>
           <ul class="cmds">
-            <li><code>!guns</code><span>fegyver kiválasztása</span></li>
-            <li><code>!rounds</code><span>körök be- és kikapcsolása</span></li>
+            <li><code>!ws</code><span>a kezedben lévő fegyver skinje (vagy <code>!skin</code>)</span></li>
+            <li><code>!knife</code><span>kés, <code>!gloves</code> kesztyű, <code>!skins</code> minden fegyver</span></li>
             <li><code>!elo</code><span>ELO és helyezés (más nevével is)</span></li>
             <li><code>!top</code><span>ELO-toplista</span></li>
             <li><code>rtv</code><span>pályaváltás szavazással</span></li>
             <li><code>nominate</code><span>pálya ajánlása a szavazásra</span></li>
-            <li><code>!challenge</code><span>párbajra hívás név szerint</span></li>
             <li><code>!afk</code><span>szünet: nem kapsz ellenfelet</span></li>
-            <li><code>!ws</code><span>skinek, <code>!knife</code> kés, <code>!gloves</code> kesztyű</span></li>
             <li><code>!dc</code><span>Discord, <code>!web</code> weboldal</span></li>
           </ul>
         </aside>
@@ -460,7 +459,7 @@
               <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>
               Skinválasztó
             </a>
-            <p class="skins-strip__cmds">A játékban: <code class="code">!ws</code> <code class="code">!knife</code> <code class="code">!gloves</code></p>
+            <p class="skins-strip__cmds">A játékban: <code class="code">!ws</code> <code class="code">!knife</code> <code class="code">!gloves</code> <code class="code">!skins</code></p>
           </div>
         </div>
         <div class="skins-strip__art" aria-hidden="true" data-reveal>

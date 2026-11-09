@@ -177,8 +177,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
-  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp (Discord:
-    `discord.gg/cs2hun`, `!guns`, `!rounds`, `!rtv`, toplista, `!challenge`, `!afk`). **Üdvözlés nincs** (`"WelcomeMessage":
+  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp, körbe:
+    skin a kézben lévő fegyverre (`!ws` / `!skin`; a tulajdonos kérése, 2026-11-09: „időközönként hívd fel rá a
+    figyelmet”), Discord (`discord.gg/cs2hun`), a fair párbaj (azonos fegyver, különleges körök), `rtv`, kés/kesztyű/
+    `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. A saját arénában nem működő `!guns`, `!rounds` és
+    `!challenge` 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
     sortörés (2026-10-30-án ezért esett szét az első sor);
@@ -320,27 +323,36 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           késkörben csak kés, a Zeus-körben Zeus. Páncél, sisak. Középen pl. „M4 – M4A1-S” (`ArenaLoadout.cs`);
         - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
           nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
-          fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Középen pirossal kiírva. Állítható: `Arena.NoScopeChance`,
-          `Arena.HeadshotOnlyChance` (0 = soha);
+          fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Állítható: `Arena.NoScopeChance`,
+          `Arena.HeadshotOnlyChance` (0 = soha). Középen **animált felirat** jelzi (a tulajdonos kérése, 2026-11-09;
+          `ArenaBanner.cs`): „KÜLÖNLEGES KÖR / NOSCOPE KÖR” vagy „CSAK FEJLÖVÉS” kicsiből nagyra nő, a két oldalán a jelek
+          kifelé nyílnak, fehér villanás után lüktet, alatta a szabály egy mondatban és a párbaj adatai; ~2,6 mp, utána
+          még 4 mp-ig kint marad, és egy rövid hang szól (`Arena.SpecialSound`, üres = csendben). Ha a párbaj közben véget
+          ér, a felirat megáll;
         - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
-          arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré), középen az aréna, a kör és
-          az ellenfél (ELO-val);
+          arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
+          adminnál és VIP-nél helyette a rang, lásd lent), középen az aréna, a kör és az ellenfél (ELO-val);
         - **nincs assist** (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, m.tamas egy másik arénából): a CS2
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
           ellenfél is kapott. Minden párbaj elején mindkét játékos sebzésnaplója kiürül, és ha a CS2 mégis adna assistot,
           a halálhírből (kill-feed) a plugin kiveszi;
-        - **nincs vér** (`Arena.NoBlood`, a tulajdonos kérése, 2026-11-08): a K4-Arenas köreinél az új kör letörölte a
-          vérfoltokat, a folyamatos újraéledésnél nincs új kör, és a szerver nem tudja letörölni őket (az `r_cleardecals`
-          a CS2-ben csak `sv_cheats` mellett működik, és csak annak, aki beírja). Ezért ki sem alakulnak: a párbajozók
-          teste „nem vérzik” (`m_nBloodType` = nincs), és a találat sem vérzik (`ShouldBleed` = hamis). Ha a lövő
-          gépén a CS2 mégis rajzolna vért (a kliens előre jelzi a találatot), azt a szerver nem tudja megakadályozni.
+        - **nincs vérfolt a falon** (`Arena.NoBlood`, a tulajdonos kérése, 2026-11-08; `ArenaDecals.cs`): a K4-Arenas
+          köreinél az új kör letörölte a foltokat, a folyamatos újraéledésnél nincs új kör. A falra kerülő foltot (vér; a
+          többiek golyónyomát is) a szerver külön üzenetben küldi a játékosoknak (TE_WorldDecal, a testekre és tárgyakra
+          kerülőt TE_Decal-ban): a plugin ezeket senkinek nem küldi ki, ahogy a NockyCZ-féle CS2-Deathmatch. A találatkor
+          felspriccelő vér (a találat visszajelzése) megmarad. A már kirajzolt foltot a szerver nem tudja letörölni (az
+          `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik), ezért kell, hogy ki se kerüljön. A percenkénti
+          aréna-sor mutatja, hány foltot szűrt ki (ha párbajok mellett 0, a foltot a játék a játékos gépén rajzolja). Az első próbálkozás (a test vértípusa és a sebzés
+          „vérzik” jelzője, 2026-11-08) nem segített (a tulajdonos képe, 2026-11-09), kikerült.
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
-      - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult; most … párbaj, … várakozó,
+      - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folt kiszűrve; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
         közé. A K4-Arenas többi parancsa (`!guns`, `!rounds`, `!challenge`, `!queue` …) ebben az üzemmódban egy sorban
-        jelzi, hogy még nincs (a kör most véletlenszerű).
+        elmondja, mi van helyette (a fegyvert a rendszer sorsolja, az ellenfelet a párosító adja, várólista helyett
+        azonnal jön az új ellenfél). A `!parancsok` (`!help`) is az itteni parancsokat sorolja (`!ws`, kés/kesztyű,
+        `!afk`, `!elo`, `!top`, `rtv`, `!dc`), a `!guns`/`!rounds`/`!challenge` nélkül (2026-11-09).
       - **Néző és csapat nélküli játékos** (`ArenaRules.cs`; 2026-11-08, a tulajdonos: „ha használom a !hide-ot … egy kis
         idő után mégis visszadob”): a SimpleAdmin `!hide`-ja (css_hide) megöli az admint, nézőnek, majd csapat nélkülire
         teszi. A párbaj vége után a rendszer korábban mindkét felet visszatette a várakozók közé, a csapat nélkülit T-be
@@ -396,10 +408,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         `configs/admins.json` és a SimpleAdmin adminjai (`@css/root`: TULAJ, `@css/generic`: ADMIN), és a VIP-ek: akinek a
         Discordon VIP-rangja van (`VIP_ROLE_ID`) és a `/stat`-tal összekötötte a Steam-fiókját. A VIP-listát a bot az
         adminlistával együtt adja (`vips`); jogot nem kapnak;
-      - **TAB és kill-feed:** a klán-tagben, „[ADMIN · ARÉNA 3] Rupa” (a CS2 a nevet nem tudja színezni);
-      - **chat:** színes előtag, piros „[ADMIN] Rupa: …”, arany „[VIP] Kopy: …”. A játék chat-üzenetét (SayText2) a plugin a
-        kiküldés előtt írja át, csak a nevet: a parancsok és a SimpleAdmin némítása érintetlen;
-      - **belépési üzenet:** „[ADMIN] Rupa csatlakozott · …”;
+      - **TAB és kill-feed:** a klán-tagben csak a rang, „[★ TULAJ] Rupa”, „[★ ADMIN] …”, „[★ VIP] …” (a tulajdonos,
+        2026-11-09: „külön legyen kiemelve, ne az arénával összekötve”; a többieknél „[ARÉNA 3]”). Itt a CS2 a nevet nem
+        tudja színezni (a csapat színe marad);
+      - **chat:** az előtag és a név is a rang színével (a tulajdonos, 2026-11-09: „adminnak piros, VIP kék és tulajnak
+        sárga”): arany-sárga „[TULAJ] Rupa: …” (a T csapat sárgájától elüt), piros „[ADMIN] …”, kék „[VIP] …” (a CT
+        világoskékjétől elüt). A játék chat-üzenetét (SayText2) a plugin a kiküldés előtt írja át, csak a nevet: a
+        parancsok és a SimpleAdmin némítása érintetlen;
+      - **belépési üzenet:** „[ADMIN] Rupa csatlakozott · …”, ugyanígy színezve;
       - `RoleTags: false` kikapcsolja.
     - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
       (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
@@ -418,7 +434,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **skinek (WeaponPaints)**: a tulajdonos döntése (2026-10-28). **A Valve szabályaival ütközik** (a szerver nem adhat
     olyan tárgyat, ami nincs meg a játékosnak). A szerverbérlők szerint a Valve ezért a szerver tulajdonosát korlátozhatja:
     nem kérhet új GSLT-t, tiltják a telefonszámát, rövidebb játéktiltást kaphat. A tulajdonos ezt a kockázatot vállalta.
-    - Parancsok: `!ws` / `!skins` (skinmenü), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
+    - Parancsok: `!ws` / `!skin` (a kézben lévő fegyver skinjei, a CS2HUN-é; az alap késnél azt írja, hogy előbb a
+      `!knife`), `!skins` (a WeaponPaints teljes menüje), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
       a választást; `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill` ki van kapcsolva (az
       arénában a saját halál a másiknak adná a kört).
     - A weboldalon (`cs2hun.hu/skins`, Steam-belépéssel) is választható; a szerverre a saját plugin viszi át (fent).

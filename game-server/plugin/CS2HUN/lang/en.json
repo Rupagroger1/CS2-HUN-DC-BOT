@@ -31,7 +31,6 @@
 
   "cs2hun.discord": "Discord: {lime}discord.gg/cs2hun{default} – toplista, kihívások, közösség",
   "cs2hun.web": "ELO-toplista és profil: {lime}cs2hun.hu/1v1",
-  "cs2hun.commands": "{lime}!guns{default} fegyver · {lime}!rounds{default} körök · {lime}!elo{default} pontjaid · {lime}!top{default} toplista · {lime}!rtv{default} pályaváltás · {lime}!challenge{default} kihívás · {lime}!dc{default} Discord",
 
   "cs2hun.help_title": "A szerver parancsai:",
   "cs2hun.help.guns": "{lime}!guns{default} – fegyver kiválasztása",
@@ -43,6 +42,9 @@
   "cs2hun.help.rtv": "{lime}rtv{default} – pályaváltás szavazással · {lime}nominate <pálya>{default} – pálya ajánlása (! nélkül is)",
   "cs2hun.help.skins": "{lime}!ws{default} – a kézben lévő fegyver skinje · {lime}!skins{default} – minden fegyver · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
   "cs2hun.help.dc": "{lime}!dc{default} – Discord · {lime}!web{default} – weboldal",
+  "cs2hun.help.arena": "{gold}Duels:{default} the weapon is random and the same for both players; right after a duel you get a new opponent with a similar ELO",
+  "cs2hun.help.ws": "{lime}!ws{default} or {lime}!skin{default} – skins for the weapon in your hand (hold it, then type the command)",
+  "cs2hun.help.skins_more": "{lime}!knife{default} – knife · {lime}!gloves{default} – gloves · {lime}!agents{default} – agent · {lime}!skins{default} – all weapons · {lime}cs2hun.hu/skins",
 
   "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem] · {gold}{2}{default} ellen",
   "cs2hun.duel_win_bonus": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem · {lime}+{2}{default} fejlövés] · {gold}{3}{default} ellen",
@@ -56,10 +58,17 @@
   "cs2hun.arena_start": "<font color='#C0C0C0'>Arena</font> <font color='#FFA500'>{0}</font> <font color='#888888'>·</font> <font color='#FFA500'>{1}</font><br><font color='#C0C0C0'>Opponent:</font> <font color='#FFD700'>{2}</font> <font color='#888888'>({3} ELO)</font>",
   "cs2hun.arena_afk_on": "Break: you get no opponent. Back with {lime}!afk{default}",
   "cs2hun.arena_afk_off": "Break over, your opponent is coming.",
-  "cs2hun.arena_not_yet": "{lime}!{0}{default} is not available in the instant arena yet: the round (rifle, AWP, pistol, Scout) is random for now. The menu comes with the next update.",
+  "cs2hun.arena_no_guns": "{lime}!{0}{default} is not used here: the weapon is random and the same for both players (AK-47, M4, AWP, Scout, Deagle, sometimes knife or Zeus). Skins for the weapon in your hand: {lime}!ws",
+  "cs2hun.arena_no_challenge": "{lime}!{0}{default} is not used here: after every duel you get the next free player with a similar ELO right away.",
+  "cs2hun.arena_no_queue": "There is no queue here: a new opponent comes right after each duel. Take a break: {lime}!afk",
   "cs2hun.arena_special_noscope": "<font color='#FF4040'>NO SCOPE</font>",
   "cs2hun.arena_special_headshot": "<font color='#FF4040'>HEADSHOT ONLY</font>",
-  "cs2hun.arena_tag_role": "{0} · ARENA {1}",
+  "cs2hun.arena_special_header": "SPECIAL ROUND",
+  "cs2hun.arena_special_noscope_title": "NO SCOPE ROUND",
+  "cs2hun.arena_special_noscope_hint": "The scope is locked – shoot from the hip!",
+  "cs2hun.arena_special_headshot_title": "HEADSHOT ONLY",
+  "cs2hun.arena_special_headshot_hint": "Only shots to the head deal damage!",
+  "cs2hun.role_clan": "★ {0}",
   "cs2hun.role_owner": "OWNER",
   "cs2hun.role_admin": "ADMIN",
   "cs2hun.role_vip": "VIP",
@@ -68,6 +77,7 @@
   "cs2hun.skin_default": "Default (no skin)",
   "cs2hun.skin_need_weapon": "Hold the weapon while alive and type {lime}!ws{default} (all weapons: {lime}!skins{default}).",
   "cs2hun.skin_none": "No skins for this weapon. All weapons: {lime}!skins",
+  "cs2hun.skin_need_knife": "The default knife has no skins: pick a knife with {lime}!knife{default} first, then {lime}!ws{default} shows its skins while you hold it.",
   "cs2hun.skin_selected": "Skin set: {lime}{0}",
   "cs2hun.skin_unavailable": "The skin menu is not available now; try {lime}!skins{default}."
 }

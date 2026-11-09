@@ -28,8 +28,11 @@ public sealed class ArenaConfig
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
     [JsonPropertyName("HeadshotOnlyChance")] public double HeadshotOnlyChance { get; set; } = 0.07;
 
-    // Vér nélküli találat (a tulajdonos, 2026-11-08: „ne látszódjanak a vérfoltok a falon”): a folyamatos újraéledés miatt
-    // nincs új kör, ami a vérfoltokat letörölné; a CS2-ben a szerver nem tudja letörölni őket, ezért nem is keletkeznek.
+    // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
+    [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
+
+    // Nincs vérfolt a falon (a tulajdonos, 2026-11-08: „ne látszódjanak a vérfoltok a falon”): a folyamatos újraéledés miatt
+    // nincs új kör, ami letörölné őket. A szerver a foltot nem küldi ki a játékosoknak (ArenaDecals.cs).
     [JsonPropertyName("NoBlood")] public bool NoBlood { get; set; } = true;
 
     // A kör T és CT fegyvere közül (és a két pisztoly közül) véletlenül egy, mindkét játékosnak ugyanaz (ArenaLoadout.cs).

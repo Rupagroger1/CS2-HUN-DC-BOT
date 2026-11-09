@@ -1,11 +1,14 @@
 // Admin és VIP kiemelése (a tulajdonos döntése, 2026-11-08: „az adminok meg a VIP legyenek külön kiemelve a TAB-on meg
 // mindenhol, ahol lehet”; VIP = a Discord VIP-rangja, /stat Steam-összekötéssel, a bot adminlistájával együtt jön).
+// 2026-11-09, a tulajdonos: „külön legyen kiemelve, ne az arénával összekötve, és legyen más színe az emberek nevének:
+// adminnak piros, VIP kék és tulajnak sárga”.
 //
-// - TAB és kill-feed: a klán-tagben, „[ADMIN · ARÉNA 3] Rupa” (InstantArena.cs, Equip). A CS2 a nevet nem tudja színezni.
-// - Chat: színes előtag a név előtt, „[ADMIN] Rupa: …” (piros), „[VIP] Kopy: …” (arany). A játék chat-üzenetét
-//   (SayText2) a kiküldés előtt írjuk át, csak a nevet: a parancsok (!elo …) és a SimpleAdmin némítása (gag) érintetlen
-//   (a némított játékos üzenete el sem készül), ahogy a CS2-Tags plugin.
-// - Belépési üzenet: „[ADMIN] Rupa csatlakozott · …” (CS2HUN.cs, AnnounceConnect).
+// - TAB és kill-feed: a klán-tagben csak a rang, „[★ TULAJ] Rupa” (a többieknél „[ARÉNA 3]”; InstantArena.cs, Equip).
+//   A CS2 itt a nevet nem tudja színezni (a csapat színe marad).
+// - Chat: az előtag és a név is a rang színével, „[TULAJ] Rupa: …” (arany-sárga), „[ADMIN] …” (piros), „[VIP] …” (kék).
+//   A játék chat-üzenetét (SayText2) a kiküldés előtt írjuk át, csak a nevet: a parancsok (!elo …) és a SimpleAdmin
+//   némítása (gag) érintetlen (a némított játékos üzenete el sem készül), ahogy a CS2-Tags plugin.
+// - Belépési üzenet: „[ADMIN] Rupa csatlakozott · …”, ugyanígy színezve (CS2HUN.cs, AnnounceConnect).
 // Rang: a Discord-rangból kapott admin (AdminSync.cs; a tulajdonos „TULAJ”), a configs/admins.json és a SimpleAdmin
 // adminjai (@css/root: TULAJ, @css/generic: ADMIN), végül a VIP-lista. RoleTags: false kikapcsolja.
 using CounterStrikeSharp.API;
@@ -73,7 +76,7 @@ public sealed partial class CS2HUNPlugin
             if (role == PlayerRole.None) return HookResult.Continue;
             var name = message.ReadString("param1");
             if (string.IsNullOrEmpty(name) || name.Contains(RoleTag(role), StringComparison.Ordinal)) return HookResult.Continue;
-            message.SetString("param1", $" {RoleColor(role)}[{RoleTag(role)}] {TeamColor(player)}{name}");
+            message.SetString("param1", $" {RoleColor(role)}[{RoleTag(role)}] {name}");
         }
         catch (Exception)
         {
@@ -111,21 +114,26 @@ public sealed partial class CS2HUNPlugin
         _ => "",
     };
 
-    private static char RoleColor(PlayerRole role) => role == PlayerRole.Vip ? ChatColors.Gold : ChatColors.Red;
-
-    // A név a csapat színével (ahogy a játék írná): CT világoskék, T sárga, néző szürke.
-    private static char TeamColor(CCSPlayerController player) => player.Team switch
+    // Tulaj: arany-sárga (a T csapat sárgájától elüt), admin: piros, VIP: kék (a CT világoskékjétől elüt).
+    private static char RoleColor(PlayerRole role) => role switch
     {
-        CsTeam.CounterTerrorist => ChatColors.LightBlue,
-        CsTeam.Terrorist => ChatColors.Yellow,
-        _ => ChatColors.Grey,
+        PlayerRole.Owner => ChatColors.Gold,
+        PlayerRole.Admin => ChatColors.Red,
+        _ => ChatColors.DarkBlue,
     };
 
-    // A belépési üzenethez: „[ADMIN] Rupa” (a szöveg többi része arany marad).
+    // A belépési üzenethez: „[ADMIN] Rupa”, a név is a rang színével.
     private string NameWithRole(CCSPlayerController player)
     {
         var role = RoleOf(player);
-        return role == PlayerRole.None ? player.PlayerName : $"{RoleColor(role)}[{RoleTag(role)}] {ChatColors.Gold}{player.PlayerName}";
+        return role == PlayerRole.None ? player.PlayerName : $"{RoleColor(role)}[{RoleTag(role)}] {player.PlayerName}";
+    }
+
+    // A TAB és a kill-feed klán-tagje: rangja van, akkor csak a rang („★ TULAJ”), különben az aréna („ARÉNA 3”).
+    private string ClanTagFor(CCSPlayerController player, int arenaNumber)
+    {
+        var role = RoleOf(player);
+        return role == PlayerRole.None ? Localizer["cs2hun.arena_tag", arenaNumber] : Localizer["cs2hun.role_clan", RoleTag(role)];
     }
 
     // A bot VIP-listája (az adminlistával együtt jön).

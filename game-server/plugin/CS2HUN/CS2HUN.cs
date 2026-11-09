@@ -657,11 +657,19 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (caller is { IsValid: true }) caller.PrintToChat(Msg("cs2hun.web"));
     }
 
-    // A parancsok soronként, leírással (a Cybershoke „!guns [cs_guns] - Choose weapon” listájának mintájára).
+    // A parancsok soronként, leírással (a Cybershoke „!guns [cs_guns] - Choose weapon” listájának mintájára). A saját
+    // arénában (instant) nincs !guns, !rounds és !challenge: ott a fegyvert a rendszer sorsolja (mindkét félnek ugyanazt),
+    // az ellenfelet a párosító adja, ezért a lista sem ajánlja őket (a tulajdonos, 2026-11-09: „pár parancs nem működik”).
     private static readonly string[] CommandHelpKeys =
     {
         "cs2hun.help.guns", "cs2hun.help.rounds", "cs2hun.help.challenge", "cs2hun.help.afk", "cs2hun.help.elo",
         "cs2hun.help.top", "cs2hun.help.rtv", "cs2hun.help.skins", "cs2hun.help.dc",
+    };
+
+    private static readonly string[] InstantCommandHelpKeys =
+    {
+        "cs2hun.help.arena", "cs2hun.help.ws", "cs2hun.help.skins_more", "cs2hun.help.afk", "cs2hun.help.elo",
+        "cs2hun.help.top", "cs2hun.help.rtv", "cs2hun.help.dc",
     };
 
     [ConsoleCommand("css_parancsok", "A szerver parancsai")]
@@ -672,6 +680,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         if (caller is not { IsValid: true }) return;
         caller.PrintToChat(Msg("cs2hun.help_title"));
-        foreach (var key in CommandHelpKeys) caller.PrintToChat(Line(key));
+        foreach (var key in ArenaOn ? InstantCommandHelpKeys : CommandHelpKeys) caller.PrintToChat(Line(key));
     }
 }

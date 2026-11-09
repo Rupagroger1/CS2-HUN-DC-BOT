@@ -18,5 +18,6 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaLoadout.cs" Link="ArenaLoadout.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/PlayerRoles.cs" Link="PlayerRoles.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/SkinCatalog.cs" Link="SkinCatalog.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaBanner.cs" Link="ArenaBanner.cs" />
   </ItemGroup>
 </Project>
