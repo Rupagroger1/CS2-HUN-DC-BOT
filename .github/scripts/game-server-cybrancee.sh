@@ -1028,8 +1028,10 @@ write_weaponpaints_config() {
     | .DatabaseUser = env.DB_USER | .DatabasePassword = env.DB_PASS
     | .SkinsLanguage = $lang | .Website = $web
     | .Additional = ((.Additional // {}) + {
-        CommandSkinSelection: ["ws", "skins", "skin"], CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
+        CommandSkinSelection: ["skins"], CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
       })' "${WORK}/wp.in.json" > "${WORK}/wp.json"
+  # A !ws és a !skin a CS2HUN-é (a kézben lévő fegyver skinjei, SkinMenu.cs; a tulajdonos kérése, 2026-11-08); a
+  # WeaponPaints teljes, fegyverenkénti menüje a !skins.
   write_text "$WP_CONFIG" "${WORK}/wp.json"
   content="$(read_file "$CORE_CONFIG")"
   if [[ -n "$content" ]] && jq '.FollowCS2ServerGuidelines = false' <<<"$content" > "${WORK}/core.json" 2>/dev/null; then

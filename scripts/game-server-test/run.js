@@ -1031,10 +1031,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('skinek: a beállítás (adatbázis) már a kicsomagolás előtt fent van (a CounterStrikeSharp azonnal betölti a plugint)',
       parseCssJson(panel.wpConfigAtExtract ?? '{}').DatabaseHost === 'db.kamu.hu', String(panel.wpConfigAtExtract).slice(0, 200));
     const wp = parseCssJson(panel.files.get(WP_CONFIG)?.content ?? '{}');
-    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, !ws = skinmenü, nincs !kill',
+    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, !skins = a teljes menü (a !ws a CS2HUN-é), nincs !kill',
       wp.DatabaseHost === 'db.kamu.hu' && wp.DatabasePort === 3306 && wp.DatabaseName === 's7_arena' && wp.DatabaseUser === 'u7_kamu'
       && wp.DatabasePassword === DB_PASSWORD && wp.SkinsLanguage === 'hu' && wp.Website === 'cs2hun.hu/skins' && wp.ConfigVersion === 10
-      && JSON.stringify(wp.Additional?.CommandSkinSelection) === JSON.stringify(['ws', 'skins', 'skin']) && wp.Additional.CommandKillEnabled === false,
+      && JSON.stringify(wp.Additional?.CommandSkinSelection) === JSON.stringify(['skins']) && wp.Additional.CommandKillEnabled === false,
       JSON.stringify({ ...wp, DatabasePassword: '…' }));
     const core = JSON.parse(panel.files.get(CORE_JSON).content);
     check('skinek: a CounterStrikeSharp FollowCS2ServerGuidelines kikapcsolva, a többi beállítás marad', core.FollowCS2ServerGuidelines === false

@@ -71,6 +71,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // Admin és VIP kiemelése a TAB-on, a chatben és a belépési üzenetben (RoleTags.cs).
     [JsonPropertyName("RoleTags")] public bool RoleTags { get; set; } = true;
+
+    // !ws / !skin: a kézben lévő fegyver skinjei (SkinMenu.cs); a teljes menü a WeaponPaints !skins parancsa.
+    [JsonPropertyName("SkinMenu")] public bool SkinMenu { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
 
     // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
@@ -198,6 +201,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadServerWebsite();
         LoadInstantArena();
         LoadRoleTags();
+        LoadSkinMenu();
     }
 
     public override void Unload(bool hotReload)
