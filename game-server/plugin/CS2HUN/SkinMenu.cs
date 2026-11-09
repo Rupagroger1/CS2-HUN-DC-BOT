@@ -50,7 +50,8 @@ public sealed partial class CS2HUNPlugin
             var skins = SkinCatalog.ForWeapon(LoadSkinCatalog(), defindex);
             if (skins.Count == 0)
             {
-                player.PrintToChat(Msg("cs2hun.skin_none"));
+                // Az alap késnek (CT: 42, T: 59) nincs skinje: előbb kést kell választani (!knife).
+                player.PrintToChat(Msg(defindex is 42 or 59 ? "cs2hun.skin_need_knife" : "cs2hun.skin_none"));
                 return;
             }
             var menu = NewSkinMenu(Localizer["cs2hun.skin_menu_title", SkinCatalog.WeaponTitle(skins)]);

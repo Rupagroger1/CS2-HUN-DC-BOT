@@ -5,11 +5,12 @@
     {
       "Interval": 120,
       "Messages": [
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Skinek:{DEFAULT} vedd a kezedbe a fegyvert, és írd be: {LIME}!ws{DEFAULT} vagy {LIME}!skin{DEFAULT}. A menü mindig annak a fegyvernek a skinjeit mutatja, amelyik épp a kezedben van." },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Csatlakozz a Discordunkhoz: {LIME}discord.gg/cs2hun" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Fegyver kiválasztása: {LIME}!guns{DEFAULT} · körök be- és kikapcsolása: {LIME}!rounds" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Fair párbajok: mindkét fél ugyanazt a fegyvert kapja (AK-47, M4, AWP, Scout, Deagle, néha kés vagy Zeus), és ritkán jön {LIME}különleges kör{DEFAULT}: noscope vagy csak fejlövés." },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Pályaváltás szavazással: írd be: {LIME}rtv{DEFAULT} · pálya ajánlása: {LIME}nominate <pálya>" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}ELO-toplista: {LIME}cs2hun.hu/1v1{DEFAULT} · Discordon: {LIME}/1v1 toplista" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Hívj ki valakit párbajra: {LIME}!challenge <név>" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Tipp:{DEFAULT} kést a {LIME}!knife{DEFAULT}, kesztyűt a {LIME}!gloves{DEFAULT} paranccsal választasz; a kés skinjét utána a kezedben a {LIME}!ws{DEFAULT}. Minden fegyver egy helyen: {LIME}!skins{DEFAULT} vagy {LIME}cs2hun.hu/skins" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}ELO-d és helyezésed: {LIME}!elo{DEFAULT} · a legjobbak: {LIME}!top{DEFAULT} vagy {LIME}cs2hun.hu/1v1{DEFAULT} · minden parancs: {LIME}!parancsok" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Szünetet tartanál? {LIME}!afk{DEFAULT} – amíg AFK vagy, nem kapsz ellenfelet." }
       ]
     }

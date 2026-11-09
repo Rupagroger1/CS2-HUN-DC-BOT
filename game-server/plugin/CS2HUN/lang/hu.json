@@ -31,7 +31,6 @@
 
   "cs2hun.discord": "Discord: {lime}discord.gg/cs2hun{default} – toplista, kihívások, közösség",
   "cs2hun.web": "ELO-toplista és profil: {lime}cs2hun.hu/1v1",
-  "cs2hun.commands": "{lime}!guns{default} fegyver · {lime}!rounds{default} körök · {lime}!elo{default} pontjaid · {lime}!top{default} toplista · {lime}!rtv{default} pályaváltás · {lime}!challenge{default} kihívás · {lime}!dc{default} Discord",
 
   "cs2hun.help_title": "A szerver parancsai:",
   "cs2hun.help.guns": "{lime}!guns{default} – fegyver kiválasztása",
@@ -43,6 +42,9 @@
   "cs2hun.help.rtv": "{lime}rtv{default} – pályaváltás szavazással · {lime}nominate <pálya>{default} – pálya ajánlása (! nélkül is)",
   "cs2hun.help.skins": "{lime}!ws{default} – a kézben lévő fegyver skinje · {lime}!skins{default} – minden fegyver · {lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · weboldal: {lime}cs2hun.hu/skins",
   "cs2hun.help.dc": "{lime}!dc{default} – Discord · {lime}!web{default} – weboldal",
+  "cs2hun.help.arena": "{gold}Párbaj:{default} a fegyvert a rendszer sorsolja, mindkét fél ugyanazt kapja; a párbaj után rögtön jön a hozzád hasonló ELO-jú új ellenfél",
+  "cs2hun.help.ws": "{lime}!ws{default} vagy {lime}!skin{default} – a kezedben lévő fegyver skinje (vedd elő a fegyvert, úgy írd be)",
+  "cs2hun.help.skins_more": "{lime}!knife{default} – kés · {lime}!gloves{default} – kesztyű · {lime}!agents{default} – ügynök · {lime}!skins{default} – minden fegyver · {lime}cs2hun.hu/skins",
 
   "cs2hun.duel_win": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem] · {gold}{2}{default} ellen",
   "cs2hun.duel_win_bonus": "ELO: {lime}{0}{default} [{lime}+{1}{default} győzelem · {lime}+{2}{default} fejlövés] · {gold}{3}{default} ellen",
@@ -56,10 +58,17 @@
   "cs2hun.arena_start": "<font color='#C0C0C0'>Aréna</font> <font color='#FFA500'>{0}</font> <font color='#888888'>·</font> <font color='#FFA500'>{1}</font><br><font color='#C0C0C0'>Ellenfél:</font> <font color='#FFD700'>{2}</font> <font color='#888888'>({3} ELO)</font>",
   "cs2hun.arena_afk_on": "Szünet: nem kapsz ellenfelet. Visszajössz: {lime}!afk{default}",
   "cs2hun.arena_afk_off": "Vége a szünetnek, hamarosan jön az ellenfél.",
-  "cs2hun.arena_not_yet": "A {lime}!{0}{default} az azonnali arénában még nincs: a kör (puska, AWP, pisztoly, Scout) most véletlenszerű. A választó menü a következő frissítéssel jön.",
+  "cs2hun.arena_no_guns": "A {lime}!{0}{default} itt nincs: a fegyvert a rendszer sorsolja, és mindkét fél ugyanazt kapja (AK-47, M4, AWP, Scout, Deagle, néha kés vagy Zeus). Skin a kezedben lévő fegyverre: {lime}!ws",
+  "cs2hun.arena_no_challenge": "A {lime}!{0}{default} itt nincs: a rendszer minden párbaj után rögtön a hozzád hasonló ELO-jú szabad játékost adja ellenfélnek.",
+  "cs2hun.arena_no_queue": "Itt nincs várólista: a párbaj után rögtön jön az új ellenfél. Szünet: {lime}!afk",
   "cs2hun.arena_special_noscope": "<font color='#FF4040'>NOSCOPE</font>",
   "cs2hun.arena_special_headshot": "<font color='#FF4040'>CSAK FEJLÖVÉS</font>",
-  "cs2hun.arena_tag_role": "{0} · ARÉNA {1}",
+  "cs2hun.arena_special_header": "KÜLÖNLEGES KÖR",
+  "cs2hun.arena_special_noscope_title": "NOSCOPE KÖR",
+  "cs2hun.arena_special_noscope_hint": "A távcső nem nyílik – csípőből lőj!",
+  "cs2hun.arena_special_headshot_title": "CSAK FEJLÖVÉS",
+  "cs2hun.arena_special_headshot_hint": "Csak a fejre leadott találat sebez!",
+  "cs2hun.role_clan": "★ {0}",
   "cs2hun.role_owner": "TULAJ",
   "cs2hun.role_admin": "ADMIN",
   "cs2hun.role_vip": "VIP",
@@ -68,6 +77,7 @@
   "cs2hun.skin_default": "Alap (nincs skin)",
   "cs2hun.skin_need_weapon": "Élve, a fegyvert a kezedben tartva írd be: {lime}!ws{default} (az összes fegyver: {lime}!skins{default}).",
   "cs2hun.skin_none": "Ehhez a fegyverhez nincs skin. Az összes fegyver: {lime}!skins",
+  "cs2hun.skin_need_knife": "Az alap késnek nincs skinje: előbb válassz kést a {lime}!knife{default} paranccsal, utána a kezedben a {lime}!ws{default} a skinjeit mutatja.",
   "cs2hun.skin_selected": "Skin beállítva: {lime}{0}",
   "cs2hun.skin_unavailable": "A skinmenü most nem érhető el; próbáld a {lime}!skins{default} parancsot."
 }

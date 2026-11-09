@@ -69,6 +69,7 @@ public sealed partial class CS2HUNPlugin
             AddTimer(1.0f, () => ArenaSafely(BuildArenas));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
+        LoadArenaDecals();
         RegisterListener<Listeners.OnTick>(() => { if (MapReady) NoScopeTick(); });
         RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
         // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
@@ -116,11 +117,11 @@ public sealed partial class CS2HUNPlugin
         AddCommandListener("jointeam", OnArenaJoinTeam);
         // Csak ebben az üzemmódban: „k4” módban ezek a K4-Arenas parancsai.
         AddCommand("css_afk", "Szünet: nem kapsz ellenfelet (újra beírva vége)", OnArenaAfk);
-        foreach (var name in K4OnlyCommands)
+        foreach (var (name, key) in K4OnlyCommands)
         {
-            AddCommand($"css_{name}", "Az azonnali arénában még nincs", (player, _) =>
+            AddCommand($"css_{name}", "A saját arénában nincs (elmondja, mi van helyette)", (player, _) =>
             {
-                if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg("cs2hun.arena_not_yet", name));
+                if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg(key, name));
             });
         }
         AddTimer(0.25f, () => ArenaSafely(ArenaTick), TimerFlags.REPEAT);
@@ -278,9 +279,10 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot), {Arenas} aréna.",
-            _duelsStarted, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), _arenaList.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folt kiszűrve; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot), {Arenas} aréna.",
+            _duelsStarted, _decalsBlocked, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), _arenaList.Count);
         _duelsStarted = 0;
+        _decalsBlocked = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -387,7 +389,6 @@ public sealed partial class CS2HUNPlugin
         var round = duel.Round;
         var loadout = duel.Loadout;
         KeepVisible(player, pawn, checkModel: true);
-        if (Config.Arena.NoBlood) pawn.BloodType = BloodType.None;
         pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
         player.GiveNamedItem("weapon_knife");
@@ -407,17 +408,57 @@ public sealed partial class CS2HUNPlugin
         }
         if (Config.Arena.ClanTags)
         {
-            // Admin és VIP: „ADMIN · ARÉNA 3” (RoleTags.cs).
-            var role = RoleOf(player);
-            player.Clan = role == PlayerRole.None
-                ? Localizer["cs2hun.arena_tag", arena.Number]
-                : Localizer["cs2hun.arena_tag_role", RoleTag(role), arena.Number];
+            // Tulaj, admin, VIP: csak a rang, „★ ADMIN” (RoleTags.cs); a többiek: „ARÉNA 3”.
+            player.Clan = ClanTagFor(player, arena.Number);
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
         }
         if (!player.IsBot)
         {
             var other = ArenaPlayer(opponent);
-            player.PrintToCenterHtml(Localizer["cs2hun.arena_start", arena.Number, RoundLabel(duel), other?.PlayerName ?? "?", ArenaElo(opponent)]);
+            var special = duel.Loadout.Special != ArenaSpecial.None;
+            var info = Localizer["cs2hun.arena_start", arena.Number, RoundLabel(duel, withSpecial: !special),
+                ArenaBanner.Safe(other?.PlayerName ?? "?"), ArenaElo(opponent)].Value;
+            if (special) ShowSpecialBanner(player, duel, info);
+            else player.PrintToCenterHtml(info);
+        }
+    }
+
+    // Különleges kör: animált felirat középen (ArenaBanner.cs) és egy rövid hang. Ha a párbaj közben véget ér (pl. egy
+    // gyors találat), a felirat megáll, hogy ne takarja a következőt.
+    private void ShowSpecialBanner(CCSPlayerController player, ArenaDuel duel, string info)
+    {
+        var noScope = duel.Loadout.Special == ArenaSpecial.NoScope;
+        var title = Localizer[noScope ? "cs2hun.arena_special_noscope_title" : "cs2hun.arena_special_headshot_title"].Value;
+        var hint = Localizer[noScope ? "cs2hun.arena_special_noscope_hint" : "cs2hun.arena_special_headshot_hint"].Value;
+        var frames = ArenaBanner.Frames(Localizer["cs2hun.arena_special_header"].Value, title, hint, info);
+        var id = ArenaId(player);
+        PlaySpecialSound(player);
+        foreach (var frame in frames)
+        {
+            if (frame.AtMs <= 0)
+            {
+                player.PrintToCenterHtml(frame.Html, frame.Seconds);
+                continue;
+            }
+            AddTimer(frame.AtMs / 1000f, () =>
+            {
+                if (!player.IsValid || !_duelOf.TryGetValue(id, out var current) || !ReferenceEquals(current, duel) || duel.Over) return;
+                player.PrintToCenterHtml(frame.Html, frame.Seconds);
+            }, TimerFlags.STOP_ON_MAPCHANGE);
+        }
+    }
+
+    private void PlaySpecialSound(CCSPlayerController player)
+    {
+        var sound = Config.Arena.SpecialSound;
+        if (string.IsNullOrWhiteSpace(sound)) return;
+        try
+        {
+            player.EmitSound(sound, new RecipientFilter(player));
+        }
+        catch (Exception)
+        {
+            // Csak hang: ha nincs ilyen, csendben megy tovább.
         }
     }
 
@@ -487,8 +528,14 @@ public sealed partial class CS2HUNPlugin
         });
     }
 
-    // A K4-Arenas parancsai, amelyek az azonnali arénában még nincsenek (fegyver- és körválasztás, kihívás, várólista).
-    private static readonly string[] K4OnlyCommands = { "guns", "gunpref", "weaponpref", "rounds", "roundpref", "challenge", "duel", "queue" };
+    // A K4-Arenas parancsai, amelyek a saját arénában nincsenek: ha valaki megszokásból beírja, megtudja, mi van helyette
+    // (a fegyvert a rendszer sorsolja, az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél).
+    private static readonly (string Name, string Key)[] K4OnlyCommands =
+    {
+        ("guns", "cs2hun.arena_no_guns"), ("gunpref", "cs2hun.arena_no_guns"), ("weaponpref", "cs2hun.arena_no_guns"),
+        ("rounds", "cs2hun.arena_no_guns"), ("roundpref", "cs2hun.arena_no_guns"),
+        ("challenge", "cs2hun.arena_no_challenge"), ("duel", "cs2hun.arena_no_challenge"), ("queue", "cs2hun.arena_no_queue"),
+    };
 
     private void OnArenaDeath(EventPlayerDeath @event)
     {
@@ -537,13 +584,15 @@ public sealed partial class CS2HUNPlugin
         foreach (var player in ArenaPlayers()) JoinArena(player);
     }
 
-    // A középre írt kör: „Puska – AK-47”, különleges körnél „AWP – AWP · NOSCOPE”.
-    private string RoundLabel(ArenaDuel duel)
+    // A középre írt kör: „M4 – M4A1-S”, különleges körnél „AWP · NOSCOPE” (az animált feliratnál a szabály nélkül, mert ott
+    // nagyban áll).
+    private string RoundLabel(ArenaDuel duel, bool withSpecial = true)
     {
         var weapon = ArenaLoadouts.WeaponName(duel.Loadout);
         var label = weapon.Length > 0 && !string.Equals(weapon, duel.Round.Name, StringComparison.OrdinalIgnoreCase)
             ? $"{duel.Round.Name} – {weapon}"
             : duel.Round.Name;
+        if (!withSpecial) return label;
         return duel.Loadout.Special switch
         {
             ArenaSpecial.NoScope => $"{label} · {Localizer["cs2hun.arena_special_noscope"]}",
@@ -591,8 +640,6 @@ public sealed partial class CS2HUNPlugin
             if (!_duelOf.TryGetValue(attackerId, out var duel) || duel.Over || duel.Other(attackerId) != victimId) return HookResult.Handled;
             // „Csak fejlövés” kör: más találat nem sebez.
             if (duel.Loadout.Special == ArenaSpecial.HeadshotOnly && info.GetHitGroup() != HitGroup_t.HITGROUP_HEAD) return HookResult.Handled;
-            // Vér nélkül (Arena.NoBlood): a folyamatos újraéledés miatt a vérfoltok sosem tűnnének el a falról.
-            if (Config.Arena.NoBlood) info.ShouldBleed = false;
             return HookResult.Continue;
         }
         catch (Exception)
