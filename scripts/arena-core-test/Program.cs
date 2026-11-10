@@ -87,6 +87,26 @@ Check("egyedül: nincs pár, vár", mm.TakePairs(10, 99999).Count == 0 && mm.Cou
 mm.Enqueue(9, 1111, null, 50);
 Check("újra beállva a várakozás kezdete marad", mm.TakePairs(10, 0).Count == 0 && mm.Count == 1);
 
+// A bot csak végső eset (2026-11-10, átnézés): ember emberrel párosul, ha van szabad, a bot ELO-ja (1000) hiába közelebbi.
+mm.Clear();
+mm.Enqueue(100, 1000, null, 0, bot: true);
+mm.Enqueue(1, 1010, null, 10);
+mm.Enqueue(2, 1400, null, 20);
+pairs = mm.TakePairs(10, 100);
+Check("a bot (1000) és két ember (1010, 1400): a két ember együtt, a bot vár", pairs.Count == 1 && pairs[0] is (1, 2) or (2, 1) && mm.Count == 1 && mm.Contains(100), string.Join(" ", pairs));
+mm.Enqueue(3, 1005, null, 200);
+pairs = mm.TakePairs(10, 300);
+Check("ha nincs más ember, a botot kapja", pairs.Count == 1 && pairs[0] is (3, 100) or (100, 3), string.Join(" ", pairs));
+mm.Clear();
+mm.Enqueue(100, 1000, null, 0, bot: true);
+mm.Enqueue(1, 1000, null, 50);
+mm.Enqueue(2, 1000, null, 60);
+mm.Enqueue(3, 1000, null, 70);
+pairs = mm.TakePairs(10, 100);
+Check("3 ember és a bot: két ember együtt, a harmadik a bottal (a legrégebben váró bot sem vesz el embert)",
+    pairs.Count == 2 && pairs.Count(p => p.A == 100 || p.B == 100) == 1 && pairs.Any(p => p is (1, 2) or (2, 1)), string.Join(" ", pairs));
+mm.Clear();
+
 // --- Ki kerül a várakozók közé (ArenaRules.cs) ---
 // Az admin !hide-ja (SimpleAdmin css_hide): megöli (a párbaj véget ér), nézőnek (1), majd csapat nélkülire (0) teszi.
 const int none = ArenaRules.NoTeam, spec = ArenaRules.Spectator, tTeam = 2, ctTeam = 3;
@@ -289,7 +309,7 @@ Check("nem tömb vagy üres fájl: üres lista", SkinCatalog.Parse("{}").Count =
 
 // --- A párbaj kártyája középen (ArenaBanner.cs; a tulajdonos, 2026-11-09: „Aréna 1 – AWP, Ellenfél: Matyi … ne tűnjön el
 // gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a Zeus-kör is”) ---
-var card = new DuelCard("ARÉNA 1", "AWP", "Ellenfél:", "Matyi", 1042);
+var card = new DuelCard("ARÉNA 1", "AWP", "Ellenfél:", "Matyi", "1042 ELO");
 var normal = ArenaBanner.Frames(card, DuelKind.Normal, null, 8);
 Check("kártya: minden kockán „ARÉNA 1 · AWP” és „Ellenfél: Matyi (1042 ELO)”", normal.All(f => f.Html.Contains("ARÉNA 1") && f.Html.Contains("AWP")
     && f.Html.Contains("Ellenfél:") && f.Html.Contains("Matyi") && f.Html.Contains("1042 ELO")), normal[0].Html);
@@ -317,6 +337,8 @@ Check("egyedi kör: noscope, csak fejlövés, kés és Zeus; a többi sima",
     && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("Zeus"), 0, 0, rng)) == DuelKind.Zeus
     && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("AWP"), 0, 0, rng)) == DuelKind.Normal
     && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("Deagle"), 0, 0, rng)) == DuelKind.Normal);
+Check("bot ellen nincs ELO a kártyán, csak „(bot)”", ArenaBanner.Frames(new DuelCard("ARÉNA 1", "AWP", "Ellenfél:", "Orin", "bot"), DuelKind.Normal, null, 8)
+    .All(f => f.Html.Contains("(bot)") && !f.Html.Contains("ELO")));
 Check("a játékosnévben a < > nem töri meg a HTML-t, a hosszú név levágva", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›"
     && ArenaBanner.Safe(new string('x', 40)).Length == ArenaBanner.MaxNameLength && ArenaBanner.Safe(new string('x', 40)).EndsWith('…'));
 

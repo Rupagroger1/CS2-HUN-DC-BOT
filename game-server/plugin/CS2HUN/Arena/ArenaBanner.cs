@@ -25,8 +25,9 @@ internal enum DuelKind
     Zeus,
 }
 
-// A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, 1042.
-internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, int Elo);
+// A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, „1042 ELO” (bot ellen „bot”: a botnak
+// nincs ELO-ja; 2026-11-10, átnézés: korábban „1000 ELO” állt).
+internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail);
 
 // A különleges kör szövegei: „KÜLÖNLEGES KÖR”, „NOSCOPE KÖR”, „A távcső nem nyílik – csípőből lőj!”.
 internal sealed record SpecialText(string Header, string Title, string Hint);
@@ -111,7 +112,7 @@ internal static class ArenaBanner
         $"<font class='fontSize-l' color='{White}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'> · </font>"
         + $"<font class='fontSize-l' color='{weaponColor}'>{card.Weapon}</font><br>"
         + $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel} </font><font class='fontSize-m' color='{Gold}'>{card.Opponent}</font>"
-        + $"<font class='fontSize-s' color='{Grey}'> ({card.Elo} ELO)</font>";
+        + $"<font class='fontSize-s' color='{Grey}'> ({card.Detail})</font>";
 
     private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
         $"<font class='fontSize-s' color='{accent}'>{special.Header}</font><br>"

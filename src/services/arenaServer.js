@@ -259,7 +259,7 @@ class ArenaServerService {
         .setColor(COLORS.unknown)
         .setDescription([
           'A közösség saját **1v1 aréna szervere** hamarosan indul! 🔥',
-          'Párbajok egy az egy ellen, több arénában egyszerre: aki nyer, feljebb lép, aki veszít, lejjebb.',
+          'Párbajok egy az egy ellen, több arénában egyszerre: minden párbaj után rögtön jön a hozzád hasonló ELO-jú új ellenfél.',
           '',
           `-# A részleteket itt fogod látni, amint a szerver elindul: ${this.pageUrl}`,
         ].join('\n'));

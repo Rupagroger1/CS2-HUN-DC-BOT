@@ -4,9 +4,13 @@
 //
 // Egy aréna-körben az ölés dönti el a párbajt, ezért minden két ember közti ölés egy megnyert párbaj. Nem számít:
 // - a bot (BOT) és a konzol, a világ (zuhanás), az öngyilkosság és a csapattárs megölése;
-// - a körön kívüli ölés: csak a „Round_Start” és a „Round_End” között számolunk, így a bemelegítés (és a bot
-//   újraindulása utáni első, félbe kapott kör) kimarad;
+// - a körök közötti ölés: a „Round_End” (és a pályaváltás, „Match_Start”) után a következő „Round_Start”-ig nem
+//   számolunk;
 // - a bemelegítés („Warmup_Start” … „Warmup_End”), ha a szerver külön naplózza.
+// A bot indulásakor (újraindulás, frissítés) kör közbennek vesszük az állapotot: a saját arénában (instant) egy kör a
+// teljes pálya (15 perc), és a „kör eleje” sorig várva újraindulás után akár 15 percnyi párbaj kimaradt volna
+// (2026-11-10, átnézés). A K4-Arenas rövid köreinél ez legfeljebb egy félbe kapott kör ölését jelenti, ami ugyanúgy
+// valódi párbaj.
 //
 // A naplósor formája (fájlban „L ” előtaggal, HTTP-n ezredmásodperccel):
 //   10/26/2026 - 21:40:01.123 - "Név<12><[U:1:12345]><CT>" [10 20 30] killed "Név2<13><[U:1:678]><TERRORIST>" [1 2 3] with "ak47" (headshot)
@@ -79,7 +83,8 @@ class ArenaLogIngest {
   constructor({ ratings, now = () => Date.now() } = {}) {
     this.ratings = ratings;
     this.now = now;
-    this.inRound = false;
+    // Induláskor kör közben (lásd fent): az első „Round_End”/„Match_Start” után már a naplósorok szerint.
+    this.inRound = true;
     this.warmup = false;
     this.map = null;
     this.queue = Promise.resolve();

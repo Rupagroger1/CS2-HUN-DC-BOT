@@ -4,13 +4,16 @@
 //   - a legrégebben várakozótól indul, és a többi várakozó közül a hozzá ELO-ban legközelebbit választja;
 //   - az előző ellenfelét csak akkor kapja újra, ha legalább RematchWait ideje vár, és nincs más (különben két
 //     párbaj játékosai mindig egymás ellen maradnának: aki végez, rögtön a saját ellenfelét kapná vissza);
-//   - legfeljebb annyi párt ad, ahány szabad aréna van.
+//   - legfeljebb annyi párt ad, ahány szabad aréna van;
+//   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
+//     akinek nem jutott ember (2026-11-10, átnézés: a bot mindig 1000 ELO-nak számított, így az ELO szerint keresve egy
+//     1000 körüli játékos akkor is a botot kapta, ha egy másik ember is szabad volt).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
 internal sealed class Matchmaker
 {
-    private sealed record Waiting(ulong Id, int Elo, ulong? LastOpponent, long Since);
+    private sealed record Waiting(ulong Id, int Elo, ulong? LastOpponent, long Since, bool Bot);
 
     private readonly Dictionary<ulong, Waiting> _waiting = new();
 
@@ -25,14 +28,14 @@ internal sealed class Matchmaker
     public IEnumerable<ulong> Ids => _waiting.Keys;
 
     // Várakozók közé (ha már ott van, a várakozás kezdete marad).
-    public void Enqueue(ulong id, int elo, ulong? lastOpponent, long now)
+    public void Enqueue(ulong id, int elo, ulong? lastOpponent, long now, bool bot = false)
     {
         if (_waiting.TryGetValue(id, out var existing))
         {
-            _waiting[id] = existing with { Elo = elo, LastOpponent = lastOpponent ?? existing.LastOpponent };
+            _waiting[id] = existing with { Elo = elo, LastOpponent = lastOpponent ?? existing.LastOpponent, Bot = bot };
             return;
         }
-        _waiting[id] = new Waiting(id, elo, lastOpponent, now);
+        _waiting[id] = new Waiting(id, elo, lastOpponent, now, bot);
     }
 
     public void Remove(ulong id) => _waiting.Remove(id);
@@ -43,7 +46,8 @@ internal sealed class Matchmaker
     public List<(ulong A, ulong B)> TakePairs(int freeArenas, long now)
     {
         var pairs = new List<(ulong, ulong)>();
-        var order = _waiting.Values.OrderBy(w => w.Since).ThenBy(w => w.Id).ToList();
+        // Előbb az emberek (a legrégebben várakozótól), a bot a végén: így nem „veszi el” valakitől az emberi ellenfelet.
+        var order = _waiting.Values.OrderBy(w => w.Bot).ThenBy(w => w.Since).ThenBy(w => w.Id).ToList();
         var taken = new HashSet<ulong>();
         foreach (var a in order)
         {
@@ -54,7 +58,7 @@ internal sealed class Matchmaker
             Waiting? pick = null;
             if (fresh.Count > 0)
             {
-                pick = fresh.OrderBy(b => Math.Abs(b.Elo - a.Elo)).ThenBy(b => b.Since).First();
+                pick = fresh.OrderBy(b => b.Bot).ThenBy(b => Math.Abs(b.Elo - a.Elo)).ThenBy(b => b.Since).First();
             }
             else
             {
