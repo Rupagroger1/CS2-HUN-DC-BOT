@@ -73,8 +73,8 @@ public sealed partial class CS2HUNPlugin
     // A párbajozók engedélyezése egy körre: kategória nélküli kör mindig, különben ha mindketten bekapcsolták a fegyverét.
     private bool BothAllow(ulong a, ulong b, ArenaRoundConfig round)
     {
-        var weapon = ArenaWeapons.PrefWeapon(round);
-        return _weaponPrefs.Enabled(a, weapon) && _weaponPrefs.Enabled(b, weapon);
+        var key = ArenaWeapons.PrefKey(round);
+        return _weaponPrefs.Enabled(a, key) && _weaponPrefs.Enabled(b, key);
     }
 
     // --- Menü ---------------------------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ public sealed partial class CS2HUNPlugin
         foreach (var weapon in category.Weapons)
         {
             var on = _weaponPrefs.Enabled(id, weapon);
-            var label = Localizer[on ? "cs2hun.guns_weapon_on" : "cs2hun.guns_weapon_off", ArenaWeapons.MenuName(weapon)];
+            var label = Localizer[on ? "cs2hun.guns_weapon_on" : "cs2hun.guns_weapon_off", ItemName(weapon)];
             menu.AddMenuOption(label, (p, _) => ChangeGuns(p, category, new[] { weapon }, on: !_weaponPrefs.Enabled(p.SteamID, weapon)));
         }
         menu.AddMenuOption(Localizer["cs2hun.guns_back"], (p, _) => Server.NextFrame(() => ArenaSafely(() => OpenGunsMenu(p, saved: false))));
@@ -140,13 +140,20 @@ public sealed partial class CS2HUNPlugin
             if (!player.IsValid) return;
             var id = player.SteamID;
             if (_weaponPrefs.SetAll(id, weapons, on)) ScheduleWeaponPrefsSave();
-            var enabled = category.Weapons.Where(w => _weaponPrefs.Enabled(id, w)).Select(ArenaWeapons.MenuName).ToList();
+            var enabled = category.Weapons.Where(w => _weaponPrefs.Enabled(id, w)).Select(ItemName).ToList();
             var name = CategoryName(category.Id);
             player.PrintToChat(enabled.Count == 0
                 ? Msg("cs2hun.guns_saved_none", name)
                 : Msg("cs2hun.guns_saved", name, string.Join(", ", enabled)));
         });
         Server.NextFrame(() => ArenaSafely(() => OpenGunsCategory(player, category.Id, saved: true)));
+    }
+
+    // A választó egy sora: az egyéb köröknek saját neve van a nyelvi fájlban („Késkör”), a fegyvereknek a fegyver neve.
+    private string ItemName(string key)
+    {
+        var text = Localizer[$"cs2hun.guns_item_{key}"];
+        return text.ResourceNotFound ? ArenaWeapons.MenuName(key) : text.Value;
     }
 
     private string CategoryName(string id)

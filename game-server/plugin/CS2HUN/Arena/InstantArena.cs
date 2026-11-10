@@ -37,6 +37,11 @@ public sealed partial class CS2HUNPlugin
         public required ArenaLoadout Loadout { get; init; }
         public required long StartedAt { get; init; }
         public bool Over { get; set; }
+        // Akit az ellenfele már eltalált (a kilépése feladás), és aki már mozdult (nem tétlen); DuelWatch.cs.
+        public HashSet<ulong> Hurt { get; } = new();
+        public HashSet<ulong> Active { get; } = new();
+        public Dictionary<ulong, IdlePose> Pose { get; } = new();
+        public bool Forfeited { get; set; }
         public ulong Other(ulong id) => id == A ? B : A;
     }
 
@@ -69,7 +74,13 @@ public sealed partial class CS2HUNPlugin
             AddTimer(1.0f, () => ArenaSafely(BuildArenas));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
-        RegisterListener<Listeners.OnTick>(() => { if (MapReady) NoScopeTick(); });
+        RegisterListener<Listeners.OnTick>(() =>
+        {
+            if (!MapReady) return;
+            NoScopeTick();
+            // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
+            ArenaSafely(CenterTick);
+        });
         RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
         // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
         // mielőtt a játékosokhoz megy (Pre).
@@ -118,6 +129,8 @@ public sealed partial class CS2HUNPlugin
         AddCommand("css_afk", "Szünet: nem kapsz ellenfelet (újra beírva vége)", OnArenaAfk);
         // !guns: a fegyverválasztó (WeaponMenu.cs).
         LoadWeaponMenu();
+        // Feladás, tétlenség, a párbaj kezdetének jelzése a botnak (DuelWatch.cs).
+        LoadDuelWatch();
         foreach (var (name, key) in K4OnlyCommands)
         {
             AddCommand($"css_{name}", "A saját arénában nincs (elmondja, mi van helyette)", (player, _) =>
@@ -210,15 +223,24 @@ public sealed partial class CS2HUNPlugin
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
-        if (!player.IsBot) player.PrintToCenterHtml(Localizer["cs2hun.arena_waiting"]);
+        if (!player.IsBot) HoldCenter(player, Localizer["cs2hun.arena_waiting"], 3);
     }
 
     private void LeaveArena(ulong id)
     {
+        // A tétlenség miatti szünet nem feladás (DuelWatch.cs).
+        var idleMove = _idleMoved.Remove(id);
         _matchmaker.Remove(id);
         _placeOnSpawn.Remove(id);
         foreach (var held in _arenaHolder.Where(h => h.Value == id).Select(h => h.Key).ToList()) _arenaHolder.Remove(held);
-        if (_duelOf.TryGetValue(id, out var duel)) EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
+        if (_duelOf.TryGetValue(id, out var duel))
+        {
+            // Sérülten kilép, nézőnek megy (!afk is): vereség az ELO-ban (DuelWatch.cs).
+            if (!idleMove) TryForfeit(duel, id);
+            EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
+        }
+        // Aki kiszáll, annak a tétlen ideje nulláról indul, ha visszajön.
+        _idleMs.Remove(id);
     }
 
     private HookResult OnArenaJoinTeam(CCSPlayerController? player, CommandInfo info)
@@ -249,6 +271,8 @@ public sealed partial class CS2HUNPlugin
         {
             EndDuel(duel, winner: null, requeueDelay: 0);
         }
+        // Aki a párbajaiban sokáig nem mozdul, szünetre kerül (DuelWatch.cs).
+        WatchIdle(now);
         foreach (var player in ArenaPlayers())
         {
             if (_duelOf.ContainsKey(ArenaId(player)) && player.PlayerPawn.Value is { IsValid: true } pawn && player.PawnIsAlive)
@@ -334,6 +358,8 @@ public sealed partial class CS2HUNPlugin
         var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
         _duelOf[a] = duel;
         _duelOf[b] = duel;
+        // A botnak: „csak fejlövés” kör-e (ott nem jár fejlövés-bónusz; DuelWatch.cs).
+        SignalDuelStart(duel);
         _duelsStarted += 1;
         _lastOpponent[a] = b;
         _lastOpponent[b] = a;
@@ -445,22 +471,9 @@ public sealed partial class CS2HUNPlugin
         };
         var frames = ArenaBanner.Frames(card, kind, special, Config.Arena.InfoSeconds);
         var id = ArenaId(player);
-        var token = NextCardToken(id);
         if (special != null) PlaySpecialSound(player);
-        foreach (var frame in frames)
-        {
-            if (frame.AtMs <= 0)
-            {
-                player.PrintToCenterHtml(frame.Html, frame.Seconds);
-                continue;
-            }
-            AddTimer(frame.AtMs / 1000f, () =>
-            {
-                if (!player.IsValid || !_duelOf.TryGetValue(id, out var current) || !ReferenceEquals(current, duel) || duel.Over) return;
-                if (!_cardToken.TryGetValue(id, out var live) || live != token) return;
-                player.PrintToCenterHtml(frame.Html, frame.Seconds);
-            }, TimerFlags.STOP_ON_MAPCHANGE);
-        }
+        // Minden képkockán az aktuális kocka (CenterShow.cs), amíg ez a párbaj tart.
+        ShowCenter(player, frames, () => _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel) && !duel.Over);
     }
 
     private SpecialText Special(string key) => new(
@@ -468,20 +481,8 @@ public sealed partial class CS2HUNPlugin
         Localizer[$"cs2hun.arena_special_{key}_title"].Value,
         Localizer[$"cs2hun.arena_special_{key}_hint"].Value);
 
-    // A kártya leállítása (új kártya, vagy a játékos menüt nyit): a régi kockái nem jelennek meg többé.
-    private readonly Dictionary<ulong, int> _cardToken = new();
-
-    private int NextCardToken(ulong id)
-    {
-        var next = _cardToken.GetValueOrDefault(id) + 1;
-        _cardToken[id] = next;
-        return next;
-    }
-
-    private void StopDuelCard(CCSPlayerController player)
-    {
-        if (player.IsValid) NextCardToken(ArenaId(player));
-    }
+    // A kártya leállítása (a játékos menüt nyit: a menü ugyanabban a dobozban jelenik meg); CenterShow.cs.
+    private void StopDuelCard(CCSPlayerController player) => StopCenter(player);
 
     private void PlaySpecialSound(CCSPlayerController player)
     {
@@ -577,6 +578,9 @@ public sealed partial class CS2HUNPlugin
         if (victim is not { IsValid: true }) return;
         var id = ArenaId(victim);
         if (!_duelOf.TryGetValue(id, out var duel) || duel.Over) return;
+        // Nem az ellenfele ölte meg (megölte magát, leesett): ha már sérült volt, feladás (DuelWatch.cs).
+        var attacker = @event.Attacker;
+        if (attacker is not { IsValid: true } || ArenaId(attacker) != duel.Other(id)) TryForfeit(duel, id);
         EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
     }
 
@@ -584,6 +588,8 @@ public sealed partial class CS2HUNPlugin
     private void EndDuel(ArenaDuel duel, ulong? winner, float requeueDelay)
     {
         if (duel.Over) return;
+        // A végig tétlen játékos ideje hozzáadódik (DuelWatch.cs).
+        CountIdle(duel, NowMs);
         duel.Over = true;
         _duelOf.Remove(duel.A);
         _duelOf.Remove(duel.B);

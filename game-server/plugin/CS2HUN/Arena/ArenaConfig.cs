@@ -31,6 +31,15 @@ public sealed class ArenaConfig
     // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább.
     [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 8;
 
+    // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig egyáltalán nem mozdul
+    // (nem nyom gombot, nem fordul, nem lép), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
+    // bármilyen mozdulat nulláról indítja. 0 = kikapcsolva.
+    [JsonPropertyName("AfkSeconds")] public int AfkSeconds { get; set; } = 30;
+
+    // Feladás (2026-11-10, a tulajdonos kérése): aki párbaj közben, már sérülten kilép, nézőnek megy vagy megöli magát,
+    // vereséget kap az ELO-ban (a bot rögzíti). false = kikapcsolva.
+    [JsonPropertyName("ForfeitCounts")] public bool ForfeitCounts { get; set; } = true;
+
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 
@@ -54,13 +63,15 @@ public sealed class ArenaConfig
         Rifle("M4A1-S", "weapon_m4a1_silencer", 11),
         Rifle("M4A4", "weapon_m4a1", 11),
         Rifle("AWP", "weapon_awp", 17),
-        Rifle("Scout", "weapon_ssg08", 17),
+        Rifle("SSG 08", "weapon_ssg08", 17),
         Pistol("weapon_usp_silencer", 4),
         Pistol("weapon_deagle", 4),
         Pistol("weapon_glock", 4),
-        new() { Name = "Deagle", T = "", Ct = "", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 10 },
-        new() { Name = "Kés", T = "", Ct = "", TSecondary = "", CtSecondary = "", Weight = 5 },
-        new() { Name = "Zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3, Knife = false },
+        // EGYÉB KÖRÖK (2026-11-10, a tulajdonos: a Desert Eagle-, a kés- és a Zeus-kör is kikapcsolható legyen a !guns-ban):
+        // saját kulccsal, hogy a Pistol kör Desert Eagle-jétől külön kapcsolható legyen.
+        new() { Name = "Desert Eagle", Category = "egyeb", Key = "round_deagle", T = "", Ct = "", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 10 },
+        new() { Name = "Kés", Category = "egyeb", Key = "round_knife", T = "", Ct = "", TSecondary = "", CtSecondary = "", Weight = 5 },
+        new() { Name = "Zeus", Category = "egyeb", Key = "round_zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3, Knife = false },
     };
 
     private static ArenaRoundConfig Rifle(string name, string weapon, int weight) =>
@@ -73,9 +84,12 @@ public sealed class ArenaConfig
 public sealed class ArenaRoundConfig
 {
     [JsonPropertyName("Name")] public string Name { get; set; } = "";
-    // A fegyverválasztó kategóriája (pl. „rifle”, „pistol”): a játékos ezen belül kapcsolhatja ki a kör fegyverét (!guns).
-    // Üres: a kör mindig jöhet (Deagle, kés, Zeus).
+    // A fegyverválasztó kategóriája (pl. „rifle”, „pistol”, „egyeb”): a játékos ezen belül kapcsolhatja ki a kört (!guns).
+    // Üres: a kör mindig jöhet.
     [JsonPropertyName("Category")] public string Category { get; set; } = "";
+    // A kör kulcsa a választóban (üres: a kör fegyvere, pl. „weapon_ak47”). Az egyéb köröknél saját („round_deagle”), hogy
+    // a Pistol kör Desert Eagle-jétől külön kapcsolható legyen.
+    [JsonPropertyName("Key")] public string Key { get; set; } = "";
     // A kör két elsődleges fegyvere (üres: nincs, pl. pisztolykör); a párbajban mindketten ugyanazt kapják, a kettő közül
     // véletlenül.
     [JsonPropertyName("T")] public string T { get; set; } = "";

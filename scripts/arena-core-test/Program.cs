@@ -145,36 +145,39 @@ var rounds = ArenaConfig.DefaultRounds();
 ArenaRoundConfig R(string name) => rounds.First(r => r.Name == name);
 ArenaRoundConfig P(string weapon) => rounds.Single(r => r.Category == "pistol" && r.TSecondary == weapon);
 var rng = new Random(2026);
-Check("körök: AK-47, M4A1-S, M4A4, AWP, Scout, 3 Pistol, Deagle, Kés, Zeus",
-    rounds.Select(r => r.Name).SequenceEqual(new[] { "AK-47", "M4A1-S", "M4A4", "AWP", "Scout", "Pisztoly", "Pisztoly", "Pisztoly", "Deagle", "Kés", "Zeus" }));
+// 2026-11-10: egységes nevek (SSG 08, Desert Eagle), a Desert Eagle-, kés- és Zeus-kör az EGYÉB KÖRÖK között kapcsolható.
+Check("körök: AK-47, M4A1-S, M4A4, AWP, SSG 08, 3 Pistol, Desert Eagle, Kés, Zeus",
+    rounds.Select(r => r.Name).SequenceEqual(new[] { "AK-47", "M4A1-S", "M4A4", "AWP", "SSG 08", "Pisztoly", "Pisztoly", "Pisztoly", "Desert Eagle", "Kés", "Zeus" }));
 var allowed = new HashSet<string> { "", "weapon_ak47", "weapon_m4a1_silencer", "weapon_m4a1", "weapon_awp", "weapon_ssg08", "weapon_usp_silencer", "weapon_deagle", "weapon_glock", "weapon_taser" };
 var picks = Enumerable.Range(0, 30000).Select(_ => ArenaLoadouts.PickRound(rounds, rng)).ToList();
 var loadouts = picks.Select(r => ArenaLoadouts.Pick(r, 0, 0, rng)).ToList();
 Check("csak a kért fegyverek (AK-47, M4A1-S, M4A4, AWP, SSG 08, USP-S, Deagle, Glock-18, Zeus, kés)", loadouts.All(l => allowed.Contains(l.Primary) && allowed.Contains(l.Secondary)));
 double Share(Func<ArenaRoundConfig, bool> which) => picks.Count(which) / 30000.0;
 double Cat(string c) => Share(r => r.Category == c);
-Check("gyakoriság: Rifle ~72%, Pistol ~11%, Deagle-kör ~9%, kés ~5%, Zeus ~3%",
-    Cat("rifle") is > 0.70 and < 0.745 && Cat("pistol") is > 0.095 and < 0.127 && Share(r => r.Name == "Deagle") is > 0.08 and < 0.106
+Check("gyakoriság: Rifle ~72%, Pistol ~11%, Desert Eagle-kör ~9%, kés ~5%, Zeus ~3%",
+    Cat("rifle") is > 0.70 and < 0.745 && Cat("pistol") is > 0.095 and < 0.127 && Share(r => r.Name == "Desert Eagle") is > 0.08 and < 0.106
     && Share(r => r.Name == "Kés") is > 0.038 and < 0.055 && Share(r => r.Name == "Zeus") is > 0.02 and < 0.036,
-    $"rifle:{Cat("rifle"):P1} pistol:{Cat("pistol"):P1} deagle:{Share(r => r.Name == "Deagle"):P1}");
+    $"rifle:{Cat("rifle"):P1} pistol:{Cat("pistol"):P1} deagle:{Share(r => r.Name == "Desert Eagle"):P1}");
 Check("a Deagle összesen ugyanannyiszor jön, mint eddig (~13%: Deagle-kör + Pistol-Deagle)",
     loadouts.Count(l => l.Secondary == "weapon_deagle") / 30000.0 is > 0.115 and < 0.145);
-Check("Rifle körben nincs Deagle (se más pisztoly): csak a rifle", new[] { "AK-47", "M4A1-S", "M4A4", "AWP", "Scout" }
+Check("Rifle körben nincs Deagle (se más pisztoly): csak a rifle", new[] { "AK-47", "M4A1-S", "M4A4", "AWP", "SSG 08" }
     .All(n => ArenaLoadouts.Pick(R(n), 0, 0, rng) is { Secondary: "" } l && l.Primary == R(n).T));
 Check("M4A1-S és M4A4 külön kör (külön kapcsolható)", ArenaLoadouts.Pick(R("M4A1-S"), 0, 0, rng).Primary == "weapon_m4a1_silencer"
     && ArenaLoadouts.Pick(R("M4A4"), 0, 0, rng).Primary == "weapon_m4a1");
 Check("Pistol kör: csak a pisztoly (USP-S, Desert Eagle, Glock-18), elsődleges nélkül", new[] { "weapon_usp_silencer", "weapon_deagle", "weapon_glock" }
     .All(w => ArenaLoadouts.Pick(P(w), 0, 0, rng) is { Primary: "" } l && l.Secondary == w));
-Check("Deagle-kör: csak Deagle (önálló, a választótól független)", ArenaLoadouts.Pick(R("Deagle"), 0, 0, rng) is { Primary: "", Secondary: "weapon_deagle" }
-    && R("Deagle").Category == "");
+Check("Desert Eagle-kör: csak Desert Eagle; saját kulcsa van (a Pistol kör Desert Eagle-jétől külön kapcsolható)",
+    ArenaLoadouts.Pick(R("Desert Eagle"), 0, 0, rng) is { Primary: "", Secondary: "weapon_deagle" }
+    && R("Desert Eagle").Category == "egyeb" && ArenaWeapons.PrefKey(R("Desert Eagle")) == "round_deagle"
+    && ArenaWeapons.PrefKey(P("weapon_deagle")) == "weapon_deagle");
 Check("késkör: se elsődleges, se pisztoly (csak a kés)", ArenaLoadouts.Pick(R("Kés"), 0, 0, rng) is { Primary: "", Secondary: "" });
 Check("Zeus-kör: Zeus, pisztoly nélkül", ArenaLoadouts.Pick(R("Zeus"), 0, 0, rng) is { Primary: "weapon_taser", Secondary: "" });
-Check("nevek: AK-47, M4A1-S, M4A4, Scout, Deagle, USP-S, Glock-18, Zeus; késkörben üres (a kör neve: Kés)",
+Check("nevek: AK-47, M4A1-S, M4A4, SSG 08, Desert Eagle, USP-S, Glock-18, Zeus; késkörben üres (a kör neve: Kés)",
     ArenaLoadouts.WeaponName(new("weapon_ak47", "", ArenaSpecial.None)) == "AK-47"
     && ArenaLoadouts.WeaponName(new("weapon_m4a1_silencer", "", ArenaSpecial.None)) == "M4A1-S"
     && ArenaLoadouts.WeaponName(new("weapon_m4a1", "", ArenaSpecial.None)) == "M4A4"
-    && ArenaLoadouts.WeaponName(new("weapon_ssg08", "", ArenaSpecial.None)) == "Scout"
-    && ArenaLoadouts.WeaponName(new("", "weapon_deagle", ArenaSpecial.None)) == "Deagle"
+    && ArenaLoadouts.WeaponName(new("weapon_ssg08", "", ArenaSpecial.None)) == "SSG 08"
+    && ArenaLoadouts.WeaponName(new("", "weapon_deagle", ArenaSpecial.None)) == "Desert Eagle"
     && ArenaLoadouts.WeaponName(new("", "weapon_usp_silencer", ArenaSpecial.None)) == "USP-S"
     && ArenaLoadouts.WeaponName(new("", "weapon_glock", ArenaSpecial.None)) == "Glock-18"
     && ArenaLoadouts.WeaponName(new("weapon_taser", "", ArenaSpecial.None)) == "Zeus"
@@ -185,10 +188,11 @@ Check("0 súly kimarad, ha mind 0: egyenlő eséllyel", Enumerable.Range(0, 200)
 
 // --- Fegyverválasztó (!guns, ArenaWeapons.cs): kategóriák, mentés, a két játékos közös választása (2026-11-09) ---
 var cats = ArenaWeapons.Categories(rounds);
-Check("menü: RIFLE (AK-47, M4A1-S, M4A4, AWP, SSG 08) és PISTOL (USP-S, Desert Eagle, Glock-18), a Deagle-, kés- és Zeus-kör nincs benne",
-    cats.Select(c => c.Id).SequenceEqual(new[] { "rifle", "pistol" })
+Check("menü: RIFLE (AK-47, M4A1-S, M4A4, AWP, SSG 08), PISTOL (USP-S, Desert Eagle, Glock-18), EGYÉB KÖRÖK (Desert Eagle-, kés-, Zeus-kör)",
+    cats.Select(c => c.Id).SequenceEqual(new[] { "rifle", "pistol", "egyeb" })
     && cats[0].Weapons.Select(ArenaWeapons.MenuName).SequenceEqual(new[] { "AK-47", "M4A1-S", "M4A4", "AWP", "SSG 08" })
-    && cats[1].Weapons.Select(ArenaWeapons.MenuName).SequenceEqual(new[] { "USP-S", "Desert Eagle", "Glock-18" }),
+    && cats[1].Weapons.Select(ArenaWeapons.MenuName).SequenceEqual(new[] { "USP-S", "Desert Eagle", "Glock-18" })
+    && cats[2].Weapons.SequenceEqual(new[] { "round_deagle", "round_knife", "round_zeus" }),
     string.Join(" | ", cats.Select(c => $"{c.Id}: {string.Join(", ", c.Weapons)}")));
 Check("bővíthető: egy új kör új kategóriát és fegyvert hoz a menübe", ArenaWeapons.Categories(new List<ArenaRoundConfig>(rounds)
     { new() { Name = "SMG", Category = "smg", T = "weapon_mp9", Ct = "weapon_mp9", TSecondary = "", CtSecondary = "", Weight = 5 } })
@@ -215,7 +219,7 @@ Check("hibás fájlrész kimarad, a jó megmarad", WeaponPrefs.FromJson("{\"x\":
 
 // A két játékos választása a sorsolásban.
 List<ArenaRoundConfig> Duels(WeaponPrefs p, int n = 20000) =>
-    Enumerable.Range(0, n).Select(_ => ArenaLoadouts.PickRound(rounds, r => p.Enabled(Anna, ArenaWeapons.PrefWeapon(r)) && p.Enabled(Bela, ArenaWeapons.PrefWeapon(r)), rng)).ToList();
+    Enumerable.Range(0, n).Select(_ => ArenaLoadouts.PickRound(rounds, r => p.Enabled(Anna, ArenaWeapons.PrefKey(r)) && p.Enabled(Bela, ArenaWeapons.PrefKey(r)), rng)).ToList();
 var onlyAwp = new WeaponPrefs();
 onlyAwp.SetAll(Anna, cats[0].Weapons.Where(w => w != "weapon_awp"), false);
 var awpDuels = Duels(onlyAwp);
@@ -223,7 +227,7 @@ Check("Anna a Rifle-ben csak AWP-t hagyott: Rifle körben mindig AWP, mindkettej
     awpDuels.Where(r => r.Category == "rifle").All(r => r.T == "weapon_awp" && r.Ct == "weapon_awp") && awpDuels.Any(r => r.T == "weapon_awp"));
 var rifleShare = awpDuels.Count(r => r.Category == "rifle") / 20000.0;
 Check("a Rifle kör esélye ettől nem változik (~72%)", rifleShare is > 0.70 and < 0.745, rifleShare.ToString("P1"));
-Check("Annánál a többi kategória (Pistol, Deagle, kés, Zeus) marad", awpDuels.Any(r => r.Category == "pistol") && awpDuels.Any(r => r.Name == "Deagle"));
+Check("Annánál a többi kategória (Pistol, Desert Eagle, kés, Zeus) marad", awpDuels.Any(r => r.Category == "pistol") && awpDuels.Any(r => r.Name == "Desert Eagle"));
 var noCommon = new WeaponPrefs();
 noCommon.SetAll(Anna, cats[0].Weapons.Where(w => w != "weapon_ak47"), false);
 noCommon.SetAll(Bela, cats[0].Weapons.Where(w => w != "weapon_awp"), false);
@@ -235,10 +239,36 @@ glock.SetAll(Anna, cats[1].Weapons.Where(w => w != "weapon_glock"), false);
 glock.SetAll(Bela, cats[1].Weapons.Where(w => w != "weapon_glock"), false);
 Check("mindketten csak Glock-18: Pistol körben mindig Glock-18", Duels(glock).Where(r => r.Category == "pistol").All(r => r.TSecondary == "weapon_glock"));
 var nothing = new WeaponPrefs();
-foreach (var c in cats) { nothing.SetAll(Anna, c.Weapons, false); }
+foreach (var c in cats.Where(c => c.Id != "egyeb")) { nothing.SetAll(Anna, c.Weapons, false); }
 var nothingDuels = Duels(nothing, 3000);
-Check("Anna minden Rifle és Pistol fegyvert kikapcsolt: csak Deagle-, kés- és Zeus-kör", nothingDuels.All(r => r.Category == "")
-    && nothingDuels.Select(r => r.Name).Distinct().OrderBy(x => x).SequenceEqual(new[] { "Deagle", "Kés", "Zeus" }));
+Check("Anna minden Rifle és Pistol fegyvert kikapcsolt: csak Desert Eagle-, kés- és Zeus-kör", nothingDuels.All(r => r.Category == "egyeb")
+    && nothingDuels.Select(r => r.Name).Distinct().OrderBy(x => x).SequenceEqual(new[] { "Desert Eagle", "Kés", "Zeus" }));
+// EGYÉB KÖRÖK (2026-11-10, a tulajdonos: „a Deagle-, kés- és Zeus-kör is kikapcsolható legyen”).
+var noZeus = new WeaponPrefs();
+noZeus.Set(Anna, "round_zeus", false);
+var noZeusDuels = Duels(noZeus, 30000);
+double DuelShare(List<ArenaRoundConfig> d, Func<ArenaRoundConfig, bool> which) => d.Count(which) / (double)d.Count;
+Check("Anna a Zeus-kört kikapcsolta: soha nincs Zeus-kör, a többi kör esélye arányosan nő (Rifle ~74%, kés ~5%)",
+    noZeusDuels.All(r => r.Name != "Zeus") && DuelShare(noZeusDuels, r => r.Category == "rifle") is > 0.725 and < 0.76
+    && DuelShare(noZeusDuels, r => r.Name == "Kés") is > 0.038 and < 0.058,
+    $"rifle:{DuelShare(noZeusDuels, r => r.Category == "rifle"):P1} kés:{DuelShare(noZeusDuels, r => r.Name == "Kés"):P1}");
+Check("Béla a Zeus-kört nem kapcsolta ki, de Annával nem kap Zeus-kört (közös választás)", noZeusDuels.All(r => r.Name != "Zeus"));
+var noDeagleRound = new WeaponPrefs();
+noDeagleRound.Set(Bela, "round_deagle", false);
+var noDeagleDuels = Duels(noDeagleRound, 20000);
+Check("a Desert Eagle-kör kikapcsolva: nincs Desert Eagle-kör, de a Pistol körben a Desert Eagle megmarad",
+    noDeagleDuels.All(r => r.Name != "Desert Eagle") && noDeagleDuels.Any(r => r.Category == "pistol" && r.TSecondary == "weapon_deagle"));
+var noKnife = new WeaponPrefs();
+noKnife.SetAll(Anna, cats[2].Weapons, false);
+Check("az összes egyéb kör ki: csak Rifle és Pistol", Duels(noKnife, 5000).All(r => r.Category is "rifle" or "pistol"));
+var allOff = new WeaponPrefs();
+foreach (var c in cats) { allOff.SetAll(Anna, c.Weapons, false); }
+var allOffDuels = Duels(allOff, 3000);
+Check("Anna mindent kikapcsolt: hiba nélkül a választás nélküli sorsolás (bármelyik kör)", allOffDuels.Select(r => r.Name).Distinct().Count() >= 8);
+Check("mentés: az egyéb kör kulcsa is visszatöltődik; a hibás kulcs kimarad",
+    WeaponPrefs.FromJson("{\"76561198000000001\": [\"round_zeus\", \"Rossz Kulcs!\", \"round_knife\"]}") is { } egyeb
+    && !egyeb.Enabled(Anna, "round_zeus") && !egyeb.Enabled(Anna, "round_knife") && egyeb.Enabled(Anna, "round_deagle")
+    && WeaponPrefs.FromJson("{\"76561198000000001\": [\"Rossz Kulcs!\", \"x\"]}").Players == 0);
 var onlyCategorized = rounds.Where(r => r.Category != "").ToList();
 Check("ha semmi sem jöhetne (csak kategóriás körök, minden kikapcsolva): hiba nélkül egy kör a választás nélkül",
     Enumerable.Range(0, 200).All(_ => ArenaLoadouts.PickRound(onlyCategorized, r => false, rng) is { } r && onlyCategorized.Contains(r)));
@@ -255,14 +285,14 @@ Check("kés- és Zeus-körben egy lőfegyver sem", ArenaWeapons.AllowedGuns(new(
 Check("ismeretlen fegyvernév: az ellenőrzés kimarad (a saját fegyverét nem vesszük el)", ArenaWeapons.AllowedGuns(new("weapon_valami", "", ArenaSpecial.None)) == null);
 
 // --- Különleges kör: noscope csak mesterlövész-fegyvernél, csak fejlövés csak lőfegyveres körben; ritkán ---
-Check("noscope 100%-kal: AWP- és Scout-körben mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("AWP"), 1, 0, rng).Special == ArenaSpecial.NoScope
-    && ArenaLoadouts.Pick(R("Scout"), 1, 0, rng).Special == ArenaSpecial.NoScope));
+Check("noscope 100%-kal: AWP- és SSG 08-körben mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("AWP"), 1, 0, rng).Special == ArenaSpecial.NoScope
+    && ArenaLoadouts.Pick(R("SSG 08"), 1, 0, rng).Special == ArenaSpecial.NoScope));
 Check("noscope 100%-kal sem puskánál, Deagle-nél", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.Pick(R("AK-47"), 1, 0, rng).Special != ArenaSpecial.NoScope
-    && ArenaLoadouts.Pick(R("Deagle"), 1, 0, rng).Special != ArenaSpecial.NoScope));
+    && ArenaLoadouts.Pick(R("Desert Eagle"), 1, 0, rng).Special != ArenaSpecial.NoScope));
 Check("0 eséllyel nincs különleges kör", Enumerable.Range(0, 200).All(_ => ArenaLoadouts.Pick(R("AWP"), 0, 0, rng).Special == ArenaSpecial.None
     && ArenaLoadouts.Pick(R("AK-47"), 0, 0, rng).Special == ArenaSpecial.None));
 Check("csak fejlövés 100%-kal: rifle-nél, Deagle-nél és pisztolynál mindig", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("AK-47"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly
-    && ArenaLoadouts.Pick(R("Deagle"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly && ArenaLoadouts.Pick(P("weapon_glock"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly));
+    && ArenaLoadouts.Pick(R("Desert Eagle"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly && ArenaLoadouts.Pick(P("weapon_glock"), 0, 1, rng).Special == ArenaSpecial.HeadshotOnly));
 Check("csak fejlövés 100%-kal sem kés- és Zeus-körben", Enumerable.Range(0, 50).All(_ => ArenaLoadouts.Pick(R("Kés"), 0, 1, rng).Special == ArenaSpecial.None
     && ArenaLoadouts.Pick(R("Zeus"), 0, 1, rng).Special == ArenaSpecial.None));
 var defaults = new ArenaConfig();
@@ -321,22 +351,31 @@ Check("kártya: nincs a sor szélére tett jel (a „»» … ««” új sorba 
 var noscope = ArenaBanner.Frames(card, DuelKind.NoScope, new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR", "A távcső nem nyílik – csípőből lőj!"), 8);
 Check("különleges kör: fejléc, a kör neve, a szabály és a kártya minden kockán", noscope.All(f => f.Html.Contains("KÜLÖNLEGES KÖR")
     && f.Html.Contains("NOSCOPE KÖR") && f.Html.Contains("csípőből") && f.Html.Contains("ARÉNA 1") && f.Html.Contains("Matyi")));
-Check("különleges kör: kicsiből nagyra nő, fehér villanás, utána lüktet (két árnyalat)", noscope[0].Html.Contains("fontSize-m")
-    && noscope[2].Html.Contains("fontSize-xl") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE")
-    && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2);
+// 2026-11-10 (a tulajdonos videója): a doboz ne váltson méretet; a kockák minden képkockán újraküldve (CenterShow.cs).
+static string Sizes(string html) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(html, "fontSize-[a-z]+").Select(m => m.Value));
+Check("különleges kör: fehér villanás, utána lüktet (két árnyalat); a betűméret (a doboz mérete) végig ugyanaz",
+    noscope[0].Html.Contains("#FFFFFF'>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
+    && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2 && noscope.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
+Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
+Check("kocka az időben: azonnal az első, 150 ms-tól a borostyán fegyvernév, a végén az utolsó", ArenaBanner.FrameAt(normal, 0) == normal[0].Html
+    && ArenaBanner.FrameAt(normal, 149) == normal[0].Html && ArenaBanner.FrameAt(normal, 150) == normal[1].Html
+    && ArenaBanner.FrameAt(normal, 7999) == normal[^1].Html && ArenaBanner.FrameAt(new List<BannerFrame>(), 5) == "");
+Check("kint marad: sima kártya 8 mp, különleges kör kb. 10 mp", ArenaBanner.EndMs(normal) == 8000
+    && ArenaBanner.EndMs(noscope) is >= 10000 and <= 10500 && ArenaBanner.EndMs(new List<BannerFrame>()) == 0,
+    $"{ArenaBanner.EndMs(normal)} {ArenaBanner.EndMs(noscope)}");
 Check("különleges kör: 2 mp-cel tovább kint (10 mp)", noscope[^1].AtMs is >= 9000 and < 10000);
 var (noscopeColor, _) = ArenaBanner.Colors(DuelKind.NoScope);
 var colors = new[] { DuelKind.NoScope, DuelKind.HeadshotOnly, DuelKind.Knife, DuelKind.Zeus }.Select(k => ArenaBanner.Colors(k).Accent).ToList();
 Check("különleges körök saját színnel (noscope, fejlövés, kés, Zeus mind más)", colors.Distinct().Count() == 4 && noscope.All(f => f.Html.Contains(noscopeColor)));
 var longTitle = ArenaBanner.Frames(card, DuelKind.HeadshotOnly, new SpecialText("KÜLÖNLEGES KÖR", "CSAK FEJLÖVÉS", "Csak a fejre leadott találat sebez!"), 8);
-Check("hosszabb név (CSAK FEJLÖVÉS) egy fokkal kisebb, hogy ne törjön", longTitle.Skip(2).All(f => f.Html.Contains("fontSize-l' color") && !f.Html.Contains("fontSize-xl")));
+Check("hosszabb név (CSAK FEJLÖVÉS) egy fokkal kisebb, hogy ne törjön", longTitle.All(f => f.Html.Contains("fontSize-l' color") && !f.Html.Contains("fontSize-xl")));
 Check("egyedi kör: noscope, csak fejlövés, kés és Zeus; a többi sima",
     ArenaBanner.KindOf(new("weapon_awp", "", ArenaSpecial.NoScope)) == DuelKind.NoScope
     && ArenaBanner.KindOf(new("weapon_ak47", "", ArenaSpecial.HeadshotOnly)) == DuelKind.HeadshotOnly
     && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("Kés"), 0, 0, rng)) == DuelKind.Knife
     && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("Zeus"), 0, 0, rng)) == DuelKind.Zeus
     && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("AWP"), 0, 0, rng)) == DuelKind.Normal
-    && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("Deagle"), 0, 0, rng)) == DuelKind.Normal);
+    && ArenaBanner.KindOf(ArenaLoadouts.Pick(R("Desert Eagle"), 0, 0, rng)) == DuelKind.Normal);
 Check("bot ellen nincs ELO a kártyán, csak „(bot)”", ArenaBanner.Frames(new DuelCard("ARÉNA 1", "AWP", "Ellenfél:", "Orin", "bot"), DuelKind.Normal, null, 8)
     .All(f => f.Html.Contains("(bot)") && !f.Html.Contains("ELO")));
 Check("a játékosnévben a < > nem töri meg a HTML-t, a hosszú név levágva", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›"
@@ -348,6 +387,18 @@ Check("minden más körben van kés", rounds.Where(r => r.Name != "Zeus").All(r 
 Check("kés felismerése: alap kések, választott kések, a nevük alapján is; gránát és Zeus nem",
     ArenaWeapons.IsKnife(42, "weapon_knife") && ArenaWeapons.IsKnife(59, "weapon_knife_t") && ArenaWeapons.IsKnife(507, "weapon_knife")
     && ArenaWeapons.IsKnife(0, "weapon_bayonet") && !ArenaWeapons.IsKnife(44, "weapon_hegrenade") && !ArenaWeapons.IsKnife(31, "weapon_taser"));
+
+// --- Tétlen játékos (DuelWatch.cs, ArenaIdle.cs; a tulajdonos kérése, 2026-11-10) ---
+var pose = new IdlePose(0, 100, 200, 0, 0, 90);
+Check("tétlenség: állva, egy helyben nézve nem mozdult", !pose.Moved(pose with { At = 30000 }, 24, 3)
+    && !pose.Moved(pose with { X = 110, Yaw = 91.5f }, 24, 3));
+Check("tétlenség: lépés (24 egység) vagy fordulás (3°) már mozdulat", pose.Moved(pose with { X = 125 }, 24, 3)
+    && pose.Moved(pose with { Yaw = 94 }, 24, 3) && pose.Moved(pose with { Pitch = -5 }, 24, 3) && pose.Moved(pose with { Z = -30 }, 24, 3));
+Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 10° között 20°", Math.Abs(IdlePose.AngleDiff(359, 1) - 2) < 0.001
+    && Math.Abs(IdlePose.AngleDiff(350, 10) - 20) < 0.001 && Math.Abs(IdlePose.AngleDiff(-179, 179) - 2) < 0.001
+    && !new IdlePose(0, 0, 0, 0, 0, 359).Moved(new IdlePose(1, 0, 0, 0, 0, 1), 24, 3));
+var arenaDefaults = new ArenaConfig();
+Check("alapbeállítás: 30 mp tétlenség után szünet, a sérült kilépése feladás", arenaDefaults.AfkSeconds == 30 && arenaDefaults.ForfeitCounts);
 
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

@@ -15,6 +15,10 @@
 //   ?after=<sorszám> a friss párbajok ELO-változása (a plugin kiírja a chatbe; csak a játékbeli név szerepel benne).
 //   Ugyanaz a kulcs és ugyanaz az IP-szűrés védi, mint a naplót: csak a játékszerverről kérdezhető. Csak olvas,
 //   Discord-azonosítót nem ad ki.
+// - POST /cs2-api/<ARENA_LOG_TOKEN>/duel (JSON, ugyanúgy védve): a plugin jelzései (arenaLog.js):
+//   { "type": "start", "a": SteamID64, "b": SteamID64, "headshotOnly": bool } – a párbaj kezdete („csak fejlövés”
+//   körben nem jár fejlövés-bónusz), és { "type": "forfeit", "winner", "loser", "winnerName", "loserName", "id" } – a
+//   párbajból sérülten kilépő játékos vereség.
 const http = require('node:http');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -27,6 +31,7 @@ const MAX_API_IDS = 64;
 const MAX_API_TOP = 20;
 const STEAM_ID64_PATTERN = /^7656\d{13}$/;
 const MAX_BODY_BYTES = 512 * 1024;
+const MAX_API_BODY_BYTES = 4 * 1024;
 const MIN_TOKEN_LENGTH = 24;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
 const ALLOWED_REFRESH_MS = 10 * 60_000;
@@ -193,6 +198,10 @@ class ArenaLogReceiver {
       await this.handleApi(req, res, url);
       return;
     }
+    if (req.method === 'POST' && path.startsWith(API_PREFIX)) {
+      await this.handleApiPost(req, res, path);
+      return;
+    }
     if (req.method !== 'POST' || !path.startsWith(PATH_PREFIX) || !this.tokenMatches(path.slice(PATH_PREFIX.length))) {
       req.resume();
       this.reply(res, 404, 'Not found');
@@ -238,6 +247,63 @@ class ArenaLogReceiver {
     }
   }
 }
+
+// A plugin jelzései (POST /cs2-api/<kulcs>/duel): a párbaj kezdete és a feladás (arenaLog.js).
+ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res, path) {
+  const rest = path.slice(API_PREFIX.length);
+  const slash = rest.indexOf('/');
+  const token = slash === -1 ? rest : rest.slice(0, slash);
+  const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
+  if (!this.ingest || !this.tokenMatches(token) || endpoint !== 'duel') {
+    req.resume();
+    this.reply(res, 404, 'Not found');
+    return;
+  }
+  if (!await this.remoteAllowed(req)) {
+    req.resume();
+    this.reply(res, 403, 'Forbidden');
+    return;
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_API_BODY_BYTES) {
+      this.reply(res, 413, 'Too large');
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  }
+  let body = null;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    body = null;
+  }
+  if (!body || typeof body !== 'object') {
+    this.replyJson(res, 400, { error: 'invalid' });
+    return;
+  }
+  if (body.type === 'start') {
+    const ok = this.ingest.noteDuelStart({ a: body.a, b: body.b, headshotOnly: body.headshotOnly === true });
+    this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
+    return;
+  }
+  if (body.type === 'forfeit') {
+    const result = await this.ingest.recordForfeit({
+      winner: body.winner, loser: body.loser, winnerName: body.winnerName, loserName: body.loserName, id: body.id,
+    }).catch((error) => ({ status: 'error', error }));
+    if (result.status === 'error') {
+      console.warn(`1v1 feladás: a mentés nem sikerült: ${result.error?.message ?? result.error}`);
+      this.replyJson(res, 503, { error: 'unavailable' });
+      return;
+    }
+    this.replyJson(res, result.status === 'invalid' ? 400 : 200, { status: result.status });
+    return;
+  }
+  this.replyJson(res, 400, { error: 'invalid' });
+};
 
 // A közös rész a játékos-adatokban: a plugin ennyit kap (nevet és Discord-azonosítót nem).
 function publicPlayer(player) {
