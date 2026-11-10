@@ -209,7 +209,7 @@ public sealed partial class CS2HUNPlugin
         }
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
-        _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs);
+        _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
         if (!player.IsBot) player.PrintToCenterHtml(Localizer["cs2hun.arena_waiting"]);
     }
 
@@ -403,6 +403,8 @@ public sealed partial class CS2HUNPlugin
         }
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
+        // A sebzésjelentés is az új párbajtól számol (DamageReport.cs).
+        ResetDamageReport(player);
         pawn.ArmorValue = round.Armor ? 100 : 0;
         Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_ArmorValue");
         if (pawn.ItemServices?.As<CCSPlayer_ItemServices>() is { } items)
@@ -431,7 +433,7 @@ public sealed partial class CS2HUNPlugin
             weapon.Length > 0 ? weapon : duel.Round.Name,
             Localizer["cs2hun.duel_card_opponent"].Value,
             ArenaBanner.Safe(other?.PlayerName ?? "?"),
-            ArenaElo(opponent));
+            other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value);
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
         {

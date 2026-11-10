@@ -384,7 +384,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           jelzője (2026-11-08), és a TE_WorldDecal / TE_Decal üzenetek szűrése (2026-11-09: a napló szerint egy sem ment
           ki, a CS2 a foltot nem ezekkel rakja ki); a `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik.
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
-        (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”).
+        (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”). A bot csak
+        végső eset (`Matchmaker.cs`, 2026-11-10, átnézés): ember mindig emberrel párosul, ha van szabad, és a botot csak az
+        kapja, akinek nem jutott ember (korábban a bot 1000 ELO-nak számított, így egy 1000 körüli játékos akkor is a botot
+        kapta, ha egy másik ember is szabad volt). A középső kártyán bot ellen „(bot)” áll, nem ELO.
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
@@ -415,7 +418,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
       „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
       túlsebzés nélkül (egy 448-as AWP-lövés is csak annyit ér, amennyi élete a másiknak volt); bot ellen is megy,
-      öngyilkosságnál és zuhanásnál nem. `DamageReport: false`-szal kikapcsolható.
+      öngyilkosságnál és zuhanásnál nem. A saját arénában minden párbaj elején tiszta lappal, 100 HP-ról indul, a
+      győztesnél is (2026-11-10, átnézés: a győztes nem éled újra, és a régi, sérült életével számolt, így az új párbaj első
+      találata kevesebbnek látszott). `DamageReport: false`-szal kikapcsolható.
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
       (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
     - **Előtag nélküli chat-parancsok** (`ChatTriggers.cs`, a tulajdonos kérése, 2026-11-01): ahogy a nagy szervereken,
@@ -635,8 +640,10 @@ magától használja (a Pterodactyl a `SERVER_PORT` változóban adja át), a Cy
 
 A naplóban minden ölés egy sor (`"Név<…><[U:1:…]><CT>" … killed "Név2<…><[U:1:…]><TERRORIST>" … with "ak47"`). Egy
 aréna-körben az ölés dönti el a párbajt, ezért **minden két ember közti ölés egy megnyert párbaj**. Nem számít:
-a bot, a konzol, a zuhanás és az öngyilkosság, a csapattárs megölése, és ami nem kör közben történik (a „Round_Start” és a
-„Round_End” sor között): így a bemelegítés, és a bot újraindulása utáni első, félbe kapott kör sem.
+a bot, a konzol, a zuhanás és az öngyilkosság, a csapattárs megölése, a bemelegítés, és ami két kör között történik (a
+„Round_End” vagy a pályaváltás „Match_Start” sora után a következő „Round_Start”-ig). A bot indulásakor kör közbennek
+veszi az állapotot: a saját arénában egy kör a teljes, 15 perces pálya, és 2026-11-10-ig a bot újraindulása (minden
+frissítése) után a pálya végéig egy párbaj sem számított.
 
 **A K4-Arenas beállításaiban kapcsold ki a 2v2/3v3 köröket**, mert ott egy ölésből nem derül ki, ki kit győzött le egy az
 egy ellen.

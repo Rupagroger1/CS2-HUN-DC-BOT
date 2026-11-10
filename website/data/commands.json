@@ -934,8 +934,8 @@
         }
       ],
       "notes": [
-        "Ugyanaz a két játékos naponta (24 óra alatt) legfeljebb 10 párbajért kap pontot; a többi is beszámít a győzelmekbe, csak pont nem jár érte.",
-        "Csak a körök közben, két ember között vívott párbaj számít: a bemelegítés, a botok és a csapattárs megölése nem.",
+        "Minden két ember között vívott párbaj számít, napi korlát nélkül (2026. november 8. óta); a fejlövéses győzelem +1 pontot ér.",
+        "Nem számít: a bemelegítés, a bot elleni párbaj és a csapattárs megölése.",
         "A válaszok csak neked látszanak. Amíg a szerver nem indult el, a parancs ezt jelzi."
       ],
       "subcommands": [

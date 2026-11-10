@@ -590,5 +590,23 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('/1v1 profil: „+17 (ebből fejlövés +1)”', profileText.includes('+17 (ebből fejlövés +1)'), profileText.slice(0, 1500));
   });
 
+  // 2026-11-10 (átnézés): a saját arénában egy kör a teljes pálya; a bot újraindulása után nem várhat a „Round_Start”-ra.
+  await section('E3c a bot újraindulása kör közben: az ölés rögtön számít, a kör vége után a következő körig nem', async () => {
+    const fresh = new ArenaLogIngest({ ratings: new ArenaRatings({ guildId: `${guildId}-ujraindulas` }) });
+    const before = await duelCount();
+    const results = await fresh.ingestText([
+      kill(players.dani(), players.cili()), // újraindulás után, még nem láttunk kör-sort
+      world('Round_End'),
+      kill(players.cili(), players.dani()), // pályaváltás előtt, két kör között
+      world('Match_Start', 'am_blackline'),
+      kill(players.cili(), players.dani()), // az új pálya kör-sora előtt
+      world('Round_Start'),
+      kill(players.cili(), players.dani()),
+    ].join('\n'));
+    const statuses = results.map((result) => result.status === 'ignored' ? result.reason : result.status);
+    check('sorrend: számít, körön kívül, körön kívül, számít', JSON.stringify(statuses) === JSON.stringify(['recorded', 'outside_round', 'outside_round', 'recorded']), JSON.stringify(statuses));
+    check('két párbaj került a naplóba', await duelCount() === before + 2);
+  });
+
   finish();
 })();

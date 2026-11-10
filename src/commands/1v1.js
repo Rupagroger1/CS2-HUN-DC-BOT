@@ -64,7 +64,8 @@ function buildProfileView({ user, player, recent, linked, self, title }) {
     });
     embed.addFields({ name: 'Legutóbbi párbajok', value: lines.join('\n').slice(0, 1024), inline: false });
   }
-  embed.setFooter({ text: 'Ugyanaz a pár naponta korlátozott számú párbajért kap pontot („nem számított”).' });
+  // A napi párkorlát 2026-11-08 óta nincs: a „nem számított” csak az akkori, korlát miatti párbajoknál látszik.
+  embed.setFooter({ text: 'Minden két ember közti párbaj számít (bot ellen nem). „Nem számított”: a 2026. november 8. előtti, napi korlát miatti párbaj.' });
   return { embeds: [embed] };
 }
 

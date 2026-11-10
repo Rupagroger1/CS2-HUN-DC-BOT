@@ -56,6 +56,15 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
+    // A saját arénában a győztes nem éled újra, csak új párbajt kap: a nyilvántartása is tiszta lappal, 100 HP-ról indul
+    // (2026-11-10, átnézés: a régi, sérült életével számolt, így az új párbaj első találata kevesebbnek látszott).
+    private void ResetDamageReport(CCSPlayerController player)
+    {
+        if (!Config.DamageReport || !player.IsValid) return;
+        ForgetPlayerDamage(player.Slot);
+        _health[player.Slot] = 100;
+    }
+
     private void ForgetPlayerDamage(int slot)
     {
         _health.Remove(slot);
