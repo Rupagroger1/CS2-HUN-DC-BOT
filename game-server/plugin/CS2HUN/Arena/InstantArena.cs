@@ -524,8 +524,7 @@ public sealed partial class CS2HUNPlugin
 
     private SpecialText Special(string key) => new(
         Localizer["cs2hun.arena_special_header"].Value,
-        Localizer[$"cs2hun.arena_special_{key}_title"].Value,
-        Localizer[$"cs2hun.arena_special_{key}_hint"].Value);
+        Localizer[$"cs2hun.arena_special_{key}_title"].Value);
 
     // A kártya leállítása (a játékos menüt nyit: a menü ugyanabban a dobozban jelenik meg); CenterShow.cs.
     private void StopDuelCard(CCSPlayerController player) => StopCenter(player);

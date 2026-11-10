@@ -4,9 +4,9 @@
 // még jobban emeld ki … egyedi kör a kés- és a Zeus-kör is”).
 //
 // - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
-//   borostyánra vált), utána másodpercenként újraküldve kint marad (InfoSeconds, alapból 8 mp).
-// - Különleges kör (noscope, csak fejlövés, kés, Zeus): fölötte saját színű fejléc, a kör neve nagyban, egy mondat a
-//   szabályról. A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
+//   borostyánra vált), utána kint marad (InfoSeconds, alapból 4 mp; különleges körnél 6).
+// - Különleges kör (noscope, csak fejlövés, kés, Zeus): fölötte saját színű fejléc és a kör neve nagyban (magyarázó
+//   mondat nélkül, 2026-11-10). A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
 //   árnyalat), 2 mp-cel tovább marad kint, mint a sima kártya. A betűméret végig ugyanaz, hogy a doboz mérete ne
 //   változzon (2026-11-10: a korábbi „kicsiből nagyra nő” belépőnél a doboz is méretet váltott).
 // - Nincs a sor szélére tett jel (a „»» … ««” a CS2 dobozában új sorba tört, 2026-11-09, a tulajdonos képe), és minden sor
@@ -33,8 +33,9 @@ internal enum DuelKind
 // nincs ELO-ja; 2026-11-10, átnézés: korábban „1000 ELO” állt).
 internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail);
 
-// A különleges kör szövegei: „KÜLÖNLEGES KÖR”, „NOSCOPE KÖR”, „A távcső nem nyílik – csípőből lőj!”.
-internal sealed record SpecialText(string Header, string Title, string Hint);
+// A különleges kör szövegei: „KÜLÖNLEGES KÖR”, „NOSCOPE KÖR”. Magyarázó mondat nincs (a tulajdonos, 2026-11-10: „A távcső
+// nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”).
+internal sealed record SpecialText(string Header, string Title);
 
 internal static class ArenaBanner
 {
@@ -47,6 +48,8 @@ internal static class ArenaBanner
     private const string White = "#FFFFFF";
     private const string Grey = "#9AA0A6";
     private const string Dim = "#5C6370";
+    // Szemmel nem látható eltérés az elválasztó pont színében: a sima kártya így is változik másodpercenként (lásd lent).
+    private const string DimAlt = "#5D6471";
     private const string Amber = "#FFB000";
     private const string Gold = "#FFD24A";
 
@@ -76,11 +79,16 @@ internal static class ArenaBanner
         holdSeconds = Math.Clamp(holdSeconds, 2, 30);
         if (kind == DuelKind.Normal || special == null)
         {
+            // A CS2 doboza a tartalom változásakor méri ki a magasságát. Ha az utolsó változás a doboz nyílása közben jön
+            // (a 150 ms-os villanás), egysoros marad, és az „Ellenfél” sor nem látszik (2026-11-10, a tulajdonos képe: „ARÉNA 1 ·
+            // USP-S”, ellenfél nélkül). Ezért másodpercenként egy nem látható változás (az elválasztó pont árnyalata), ahogy a
+            // különleges kör lüktetése is: utána a doboz újramér, és mindkét sor látszik.
             frames.Add(new BannerFrame(0, Card(card, White), 2));
             frames.Add(new BannerFrame(150, Card(card, Amber), 2));
-            for (var at = HoldStepMs; at < holdSeconds * 1000; at += HoldStepMs)
+            var step = 0;
+            for (var at = HoldStepMs; at < holdSeconds * 1000; at += HoldStepMs, step++)
             {
-                frames.Add(new BannerFrame(at, Card(card, Amber), at + HoldStepMs >= holdSeconds * 1000 ? 1 : 2));
+                frames.Add(new BannerFrame(at, Card(card, Amber, step % 2 == 0 ? DimAlt : Dim), at + HoldStepMs >= holdSeconds * 1000 ? 1 : 2));
             }
             return frames;
         }
@@ -128,8 +136,8 @@ internal static class ArenaBanner
         return safe.Length > MaxNameLength ? safe[..(MaxNameLength - 1)].TrimEnd() + "…" : safe;
     }
 
-    private static string Card(DuelCard card, string weaponColor) =>
-        $"<font class='fontSize-l' color='{White}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'> · </font>"
+    private static string Card(DuelCard card, string weaponColor, string separator = Dim) =>
+        $"<font class='fontSize-l' color='{White}'>{card.Arena}</font><font class='fontSize-l' color='{separator}'> · </font>"
         + $"<font class='fontSize-l' color='{weaponColor}'>{card.Weapon}</font><br>"
         + $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel} </font><font class='fontSize-m' color='{Gold}'>{card.Opponent}</font>"
         + $"<font class='fontSize-s' color='{Grey}'> ({card.Detail})</font>";
@@ -137,6 +145,5 @@ internal static class ArenaBanner
     private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
         $"<font class='fontSize-s' color='{accent}'>{special.Header}</font><br>"
         + $"<font class='{size}' color='{titleColor}'>{special.Title}</font><br>"
-        + $"<font class='fontSize-m' color='{White}'>{special.Hint}</font><br>"
         + Card(card, accent);
 }

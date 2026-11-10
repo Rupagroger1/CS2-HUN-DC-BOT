@@ -28,8 +28,9 @@ public sealed class ArenaConfig
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
     [JsonPropertyName("HeadshotOnlyChance")] public double HeadshotOnlyChance { get; set; } = 0.07;
 
-    // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább.
-    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 8;
+    // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább
+    // (2026-11-10: 8 helyett 4, a tulajdonos szerint „túl hosszúnak tűnik”). Ha a párbaj előbb véget ér, a kártya is.
+    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 4;
 
     // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig egyáltalán nem mozdul
     // (nem nyom gombot, nem fordul, nem lép), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és

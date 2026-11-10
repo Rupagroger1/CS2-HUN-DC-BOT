@@ -366,9 +366,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
           Zeus-kör is”):
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
-            (1042 ELO)”; másodpercenként újraküldve kint marad `Arena.InfoSeconds` ideig (alapból 8 mp);
-          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR”, a kör neve nagyban és a szabály
-            egy mondatban, mind a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga). A név fehérből
+            (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
+            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. A sima kártyán az elválasztó pont árnyalata
+            másodpercenként, szemmel láthatatlanul változik: a CS2 doboza a tartalom változásakor méri ki a magasságát, és
+            ha az utolsó változás a nyílása közben jött, egysoros maradt, az „Ellenfél” sor nem látszott (2026-11-10, a
+            tulajdonos képe: „ARÉNA 1 · USP-S”, ellenfél nélkül);
+          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR” és a kör neve nagyban, a kör saját
+            színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga); magyarázó mondat nincs (2026-11-10, a tulajdonos:
+            „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”). A név fehérből
             a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy
             rövid hang szól (`Arena.SpecialSound`, üres = csendben). A betűméret végig ugyanaz, hogy a doboz ne váltson
             méretet;
