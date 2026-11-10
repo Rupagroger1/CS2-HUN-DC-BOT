@@ -41,6 +41,10 @@ public sealed class ArenaConfig
     // vereséget kap az ELO-ban (a bot rögzíti). false = kikapcsolva.
     [JsonPropertyName("ForfeitCounts")] public bool ForfeitCounts { get; set; } = true;
 
+    // Bot nélküli pálya (2026-11-10, a tulajdonos döntése): ha egyetlen ember van fent, és a pályán nem tud bot belépni,
+    // ennyi mp múlva (a chatben szól előtte) egy olyan pályára vált, ahol már volt bot. 0 = kikapcsolva (csak szól).
+    [JsonPropertyName("NoBotSwitchSeconds")] public int NoBotSwitchSeconds { get; set; } = 10;
+
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 

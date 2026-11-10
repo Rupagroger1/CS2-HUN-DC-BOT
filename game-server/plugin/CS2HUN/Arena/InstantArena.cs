@@ -132,6 +132,8 @@ public sealed partial class CS2HUNPlugin
         LoadWeaponMenu();
         // Feladás, tétlenség, a párbaj kezdetének jelzése a botnak (DuelWatch.cs).
         LoadDuelWatch();
+        // A pályák, ahol tud / nem tud bot belépni (NoBotMaps.cs).
+        LoadBotMaps();
         foreach (var (name, key) in K4OnlyCommands)
         {
             AddCommand($"css_{name}", "A saját arénában nincs (elmondja, mi van helyette)", (player, _) =>
@@ -171,6 +173,7 @@ public sealed partial class CS2HUNPlugin
         _mapEnding = false;
         // Pályaváltáskor a CS2 kiteszi a botot: nulláról indulunk, hogy a bot_quota tényleg változzon (BotFiller.cs).
         _botFiller.Reset();
+        ResetNoBotMap();
         if (Config.Arena.FillBot) Server.ExecuteCommand("bot_quota 0");
         _visibilityLoggedAt.Clear();
     }
@@ -313,13 +316,10 @@ public sealed partial class CS2HUNPlugin
                 Logger.LogWarning("CS2HUN: aréna: bot kellene ({Humans} ember), de a bot_quota beállítása után sem lépett be; bot_add_t ({Attempt}. próba).",
                     humans, _botFiller.Attempts);
                 Server.ExecuteCommand("bot_add_t");
-                // Ha ez sem segít, a pályán valószínűleg nem tud bot lenni (nincs útvonaltérképe): a várakozó megtudja.
-                foreach (var waiting in ArenaPlayers().Where(p => !p.IsBot && _matchmaker.Contains(ArenaId(p))))
-                {
-                    waiting.PrintToChat(Msg("cs2hun.arena_no_bot"));
-                }
                 break;
         }
+        // Ha ez sem segít, a pályán nem tud bot lenni: egyedül lévő játékosnál pályaváltás, különben szól (NoBotMaps.cs).
+        WatchNoBotMap(humans, bots.Count, wanted, action, NowMs);
         // A csapat nélküli vagy néző bot nem kap ellenfelet: csapatba tesszük (a párosító onnan veszi fel).
         foreach (var bot in bots.Where(b => !ArenaRules.Playing((int)b.Team)))
         {

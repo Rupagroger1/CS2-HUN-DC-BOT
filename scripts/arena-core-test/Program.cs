@@ -438,5 +438,30 @@ mapChange.Decide(1, 1, 0, 0);
 mapChange.Reset();
 Check("bot: pályaváltáskor (Reset, bot_quota 0) a következő döntés újra 1-re állít", mapChange.Decide(1, 0, 0, 100) == (BotAction.SetQuota, 1));
 
+// --- Bot nélküli pálya (BotMaps.cs; 2026-11-10, a tulajdonos döntése: automatikus pályaváltás) ---
+var voteMaps = BotMaps.ParseMapList("// a telepítő írja\nam_blackline:3070000001\nam_anubis_p:3242420753\n\nam_pro_wf:3306398735\nrossz sor\nnincs_id:\nforgottenyard_arenas:3070000004\n");
+Check("pályalista: a „név:azonosító” sorok, a megjegyzés és a hibás sor kimarad", voteMaps.Count == 4
+    && voteMaps[0] == new VoteMap("am_blackline", "3070000001") && voteMaps[1].Id == "3242420753");
+var botMaps = new BotMaps();
+Check("rossz pálya: megjegyzi; ugyanaz újra nem változás", botMaps.MarkBad("am_anubis_p") && !botMaps.MarkBad("am_anubis_p") && botMaps.IsBad("am_anubis_p"));
+Check("jó pálya: megjegyzi; a rosszból jó lesz, ha mégis jön bot", botMaps.MarkGood("am_blackline") && botMaps.MarkBad("am_pro_wf")
+    && botMaps.MarkGood("am_pro_wf") && !botMaps.IsBad("am_pro_wf") && botMaps.IsGood("am_pro_wf") && botMaps.MarkBad("am_pro_wf"));
+var targets = Enumerable.Range(0, 200).Select(_ => botMaps.PickTarget(voteMaps, "am_anubis_p", rng)?.Name).Distinct().ToList();
+Check("váltás: csak jó pályára, ha van (nem a mostanira, nem rosszra)", targets.SequenceEqual(new[] { "am_blackline" }), string.Join(",", targets));
+var fresh = new BotMaps();
+fresh.MarkBad("am_anubis_p");
+var unknown = Enumerable.Range(0, 300).Select(_ => fresh.PickTarget(voteMaps, "am_anubis_p", rng)?.Name).Distinct().OrderBy(x => x).ToList();
+Check("váltás: ha még nincs ismert jó pálya, bármelyik nem rossz (a mostanit kivéve)", unknown.SequenceEqual(new[] { "am_blackline", "am_pro_wf", "forgottenyard_arenas" }), string.Join(",", unknown));
+var allBad = new BotMaps();
+foreach (var m in voteMaps) allBad.MarkBad(m.Name);
+Check("váltás: ha minden pálya rossz, vagy üres a lista, nincs hová (marad, és a chat szól)", allBad.PickTarget(voteMaps, "x", rng) == null
+    && new BotMaps().PickTarget(new List<VoteMap>(), "x", rng) == null);
+var reloaded = BotMaps.FromJson(botMaps.ToJson());
+Check("mentés és visszatöltés: a jó és a rossz pályák megmaradnak", reloaded.IsGood("am_blackline") && reloaded.IsBad("am_anubis_p") && reloaded.IsBad("am_pro_wf")
+    && !reloaded.IsGood("am_pro_wf"), botMaps.ToJson());
+Check("hibás fájl: üres lista (a plugin újra megtanulja)", !BotMaps.FromJson("{nem json").IsBad("am_anubis_p")
+    && !BotMaps.FromJson("[]").IsBad("am_anubis_p") && BotMaps.FromJson("{\"bad\": [\"am_x\", 5]}").IsBad("am_x"));
+Check("alapbeállítás: 10 mp múlva vált", new ArenaConfig().NoBotSwitchSeconds == 10);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

@@ -96,5 +96,7 @@
   "cs2hun.arena_idle_opponent": "Az ellenfeled ({gold}{0}{default}) nem mozdult, szünetre került. Új ellenfelet kapsz.",
   "cs2hun.arena_forfeit_win": "{gold}{0}{default} sérülten hagyta el a párbajt: a győzelem a tiéd (az ELO-ban is).",
   "cs2hun.arena_forfeit_loss": "Sérülten hagytad el a párbajt: ez vereségnek számít az ELO-ban.",
-  "cs2hun.arena_no_bot": "Ezen a pályán most nem tud bot belépni, ezért nincs ellenfeled. Amint jön egy játékos, kezdődik a párbaj; pályát váltani: {lime}rtv{default}"
+  "cs2hun.arena_no_bot": "Ezen a pályán most nem tud bot belépni, ezért nincs ellenfeled. Amint jön egy játékos, kezdődik a párbaj; pályát váltani: {lime}rtv{default}",
+  "cs2hun.arena_no_bot_switch": "Egyedül vagy, és ezen a pályán nem tud bot belépni, ezért {lime}{1} mp{default} múlva pályát váltunk: {gold}{0}{default}.",
+  "cs2hun.arena_no_bot_switch_cancel": "A pályaváltás elmarad: már nem vagy egyedül (vagy megjött a bot)."
 }

@@ -419,6 +419,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         be”). A csapat nélkül maradt botot csapatba teszi. A percenkénti aréna-sorban a `bot_quota` is látszik. A
         várakozó játékos (aki csapatban van, de nincs ellenfele) nem tud csapatot váltani: a csapatot a rendszer
         osztja, a párbaj kezdetén.
+        **Bot nélküli pálya** (`Arena/BotMaps.cs`, `Arena/NoBotMaps.cs`, `Arena.NoBotSwitchSeconds`, alapból 10; a tulajdonos
+        döntése, 2026-11-10: „automatikus pályaváltás”): néhány Workshop-pályán a CS2 nem enged be botot (az am_anubis_p-n a
+        konzol szerint nyolc próba – bot_quota, bot_add_t – után sem jött, és a pálya betöltésekor: „Nav mesh … differ from
+        defaults. Please re-export the map”). A plugin megjegyzi, melyik pályán volt már bot és melyiken nem
+        (`plugins/CS2HUN/bot-maps.json`; a telepítés megtartja; ha még nincs, az am_anubis_p rossznak indul). Ha egyetlen
+        ember van fent, és nem jön bot (ismert rossz pályán 5 mp, különben a próbák után kb. 1 perc), a chatben szól, és
+        10 mp múlva egy olyan pályára vált a szavazás listájából (`RockTheVote/maplist.txt`, `host_workshop_map`), ahol már
+        volt bot (ha még nincs ilyen, bármelyik nem rossz pályára). Ha közben más is belép vagy megjön a bot, a váltás
+        elmarad. Két automatikus váltás között legalább 2 perc. Két vagy több játékosnál ezek a pályák is maradnak (páros
+        létszámnál bot nem is kell; háromnál a várakozó a chatben megtudja, és `rtv`-vel válthat). Ha egy rossz pályán
+        később mégis jön bot, jó lesz.
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **Feladás** (`Arena/DuelWatch.cs`, `Arena.ForfeitCounts`; 2026-11-10, átnézés: az ELO-vesztés ne legyen
