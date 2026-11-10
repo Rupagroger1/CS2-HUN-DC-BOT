@@ -3,11 +3,11 @@
 // - Azonos fegyver (a tulajdonos kérése, 2026-11-08: „azonos fegyverekkel harcoljanak … a fegyvereket továbbra is
 //   véletlenszerűen kapják, de mindig azonos legyen”): a kör T és CT fegyvere közül (pl. M4A1-S / M4A4) véletlenül egy,
 //   és azt mindkét játékos megkapja; ugyanígy a pisztoly.
-// - Különleges kör (ritkán; a tulajdonos ötlete): mesterlövész-fegyvernél (AWP, Scout) noscope (nem lehet távcsövezni),
+// - Különleges kör (ritkán; a tulajdonos ötlete): mesterlövész-fegyvernél (AWP, SSG 08) noscope (nem lehet távcsövezni),
 //   lőfegyveres körben „csak fejlövés” (más találat nem sebez; kés- és Zeus-körben nincs). Az esélyük a CS2HUN.json „Arena”
 //   részében állítható.
-// - A kör a súlya szerinti eséllyel jön (PickRound; ArenaConfig.DefaultRounds: AK-47, M4, AWP, Scout, Deagle, néha kés,
-//   ritkán Zeus).
+// - A kör a súlya szerinti eséllyel jön (PickRound; ArenaConfig.DefaultRounds: AK-47, M4, AWP, SSG 08, Pistol,
+//   Desert Eagle, néha kés, ritkán Zeus).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -49,15 +49,16 @@ internal static class ArenaLoadouts
         return rounds[^1];
     }
 
-    // A két játékos fegyverválasztásával (!guns, ArenaWeapons.cs): előbb a kategória (Rifle, Pistol, Deagle, kés, Zeus) a
-    // beállított súlyok szerint, utána a kategórián belül egy olyan fegyver, amit mindketten bekapcsoltak (allowed). A
-    // kategóriák esélye nem függ attól, hány fegyvert kapcsolt be valaki: aki a Rifle-ben csak az AWP-t hagyta, a
-    // Rifle-körökben mindig AWP-t kap. Kategória nélküli kör (Deagle, kés, Zeus) mindig választható. Ha egyik kör sem
-    // engedélyezett (pl. mindkét játékos mindent kikapcsolt, és nincs kategória nélküli kör), a választás nélküli sorsolás.
+    // A két játékos fegyverválasztásával (!guns, ArenaWeapons.cs): előbb a csoport (Rifle, Pistol, Desert Eagle-, kés-,
+    // Zeus-kör) a beállított súlyok szerint, utána a csoporton belül egy olyan fegyver, amit mindketten bekapcsoltak
+    // (allowed). A Rifle és a Pistol esélye nem függ attól, hány fegyvert kapcsolt be valaki: aki a Rifle-ben csak az
+    // AWP-t hagyta, a Rifle-körökben mindig AWP-t kap. A kikapcsolt egyéb kör (pl. Zeus) kimarad, az esélye a többi körre
+    // oszlik. Kategória nélküli kör mindig választható. Ha egyik kör sem engedélyezett (mindketten mindent kikapcsoltak), a
+    // választás nélküli sorsolás.
     public static ArenaRoundConfig PickRound(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowed, Random random)
     {
         var active = ArenaWeapons.ActiveRounds(rounds);
-        var groups = active.Select((round, index) => (Round: round, Key: ArenaWeapons.CategoryOf(round) is { Length: > 0 } category ? category : $"#{index}"))
+        var groups = active.Select((round, index) => (Round: round, Key: GroupOf(round, index)))
             .GroupBy(x => x.Key)
             .Select(g => (Weight: g.Sum(x => Math.Max(0, x.Round.Weight)), Allowed: g.Select(x => x.Round).Where(r => string.IsNullOrWhiteSpace(r.Category) || allowed(r)).ToList()))
             .Where(g => g.Allowed.Count > 0)
@@ -85,6 +86,12 @@ internal static class ArenaLoadouts
         return PickRound(chosen, random);
     }
 
+    // A sorsolás csoportja: a fegyveres kategória (Rifle, Pistol) együtt; a saját kulcsú kör (Desert Eagle-, kés-, Zeus-kör)
+    // és a kategória nélküli kör külön. Így aki a Zeus-kört kikapcsolja, annál a Zeus-kör esélye arányosan oszlik el az
+    // összes többi kör között (nem csak a kés- és a Desert Eagle-kör kapja meg).
+    private static string GroupOf(ArenaRoundConfig round, int index) =>
+        string.IsNullOrWhiteSpace(round.Key) && ArenaWeapons.CategoryOf(round) is { Length: > 0 } category ? category : $"#{index}";
+
     public static ArenaLoadout Pick(ArenaRoundConfig round, double noScopeChance, double headshotOnlyChance, Random random)
     {
         var primary = PickOne(new[] { round.T, round.Ct }, random);
@@ -111,12 +118,12 @@ internal static class ArenaLoadouts
             "weapon_m4a1_silencer" => "M4A1-S",
             "weapon_m4a1" => "M4A4",
             "weapon_awp" => "AWP",
-            "weapon_ssg08" => "Scout",
+            "weapon_ssg08" => "SSG 08",
             "weapon_glock" => "Glock-18",
             "weapon_usp_silencer" => "USP-S",
             "weapon_hkp2000" => "P2000",
             "weapon_p250" => "P250",
-            "weapon_deagle" => "Deagle",
+            "weapon_deagle" => "Desert Eagle",
             "weapon_taser" => "Zeus",
             "weapon_famas" => "FAMAS",
             "weapon_galilar" => "Galil AR",

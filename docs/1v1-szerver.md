@@ -320,24 +320,30 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           2026-11-09: „a Rifle körökben ne legyen elérhető a Desert Eagle”, új Pistol kör, a Deagle-kör önálló marad):
           a körök az `Arena.Rounds`-ban (CS2HUN.json; `Category`, `Weight`). Előbb a kategória jön a köreinek összesített
           súlya szerint: **Rifle** ~72% (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17; csak a rifle, pisztoly
-          nélkül), **Pistol** ~11% (USP-S, Desert Eagle, Glock-18, 4–4; csak a pisztoly), **Deagle-kör** ~9% (10; a
-          Pistol körök Deagle-jével együtt a Deagle összesen ugyanannyiszor jön, mint eddig), kés ~5%, Zeus ~3% (csak Zeus,
-          kés nélkül: `Knife: false`; a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”). Utána a
-          kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). A Deagle-, kés- és Zeus-kör
-          nem függ a választástól. Más lőfegyver nincs. Páncél, sisak. Középen pl. „Pisztoly – USP-S” (`ArenaLoadout.cs`);
+          nélkül), **Pistol** ~11% (USP-S, Desert Eagle, Glock-18, 4–4; csak a pisztoly), **Desert Eagle-kör** ~9% (10; a
+          Pistol körök Desert Eagle-jével együtt a Desert Eagle összesen ugyanannyiszor jön, mint eddig), kés ~5%, Zeus ~3%
+          (csak Zeus, kés nélkül: `Knife: false`; a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”).
+          Utána a kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). Más lőfegyver nincs.
+          Páncél, sisak (`ArenaLoadout.cs`). A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
+          **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
+        - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és a Zeus-kör a `!guns` harmadik kategóriája
+          (`Category: "egyeb"`), egyenként kikapcsolható. Saját kulcsuk van (`Key`: `round_deagle`, `round_knife`,
+          `round_zeus`), így a Desert Eagle-kör a Pistol kör Desert Eagle-jétől külön kapcsolható. A sorsolásban mindegyik
+          önálló csoport: aki a Zeus-kört kikapcsolja, annál a Zeus-kör esélye arányosan oszlik el az összes többi kör
+          között (pl. a Rifle ~72%-ról ~74%-ra nő);
         - **fegyverválasztó: `!guns`** (`!fegyver`, `!rounds` is; `WeaponMenu.cs`, `ArenaWeapons.cs`; a tulajdonos kérése,
           2026-11-09: „a játékosok saját maguk választhassák ki, hogy az egyes kategóriákon belül mely fegyverekkel
           szeretnének játszani … lehessen akár egyetlen konkrét fegyvert is kiválasztani”):
-          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 fegyver bekapcsolva”, „PISTOL – 3/3 …”,
-            „Alapértelmezés (minden fegyver be)”; a kategóriában „Összes bekapcsolása”, „Összes kikapcsolása”, a
-            fegyverek egyenként „[BE] AK-47” / „[KI] AK-47”, „« Vissza”. Minden változás után a menü frissül
-            („– mentve” a címben), és a chatben egy sor mondja meg, mi maradt bekapcsolva (pl. „Mentve. RIFLE körökben:
-            AK-47, AWP. A következő párbajtól érvényes.”);
+          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 bekapcsolva”, „PISTOL – 3/3 …”, „EGYÉB KÖRÖK – 3/3 …”,
+            „Alapértelmezés (minden be)”; a kategóriában „Összes bekapcsolása”, „Összes kikapcsolása”, a fegyverek és
+            körök egyenként „[BE] AK-47” / „[KI] Zeus-kör”, „« Vissza”. Minden változás után a menü frissül („– mentve” a
+            címben), és a chatben egy sor mondja meg, mi maradt bekapcsolva (pl. „Mentve. RIFLE: AK-47, AWP bekapcsolva. A
+            következő párbajtól érvényes.”);
           - alapból mindenkinél minden be; aki egy kategóriában mindent kikapcsol, ilyen kört nem kap;
           - a párbaj fegyvere a két játékos **közösen bekapcsolt** fegyverei közül jön (mindketten ugyanazt kapják). A
             kategóriák esélye ettől nem változik: aki a Rifle-ben csak az AWP-t hagyja, a Rifle körökben mindig AWP-t kap.
             Ha nincs közös fegyver egy kategóriában, abból a kategóriából nem jön kör annál a párnál;
-          - mentés: `plugins/CS2HUN/weapon-prefs.json` (SteamID → a kikapcsolt fegyverek), változáskor, 2 mp-es
+          - mentés: `plugins/CS2HUN/weapon-prefs.json` (SteamID → a kikapcsolt fegyverek és egyéb körök), változáskor, 2 mp-es
             késleltetéssel; indításkor egyszer beolvasva. Kilépés, visszalépés, pályaváltás, újraindítás és
             újratelepítés után is megmarad (a telepítő nem írja felül). Adatbázis nem kell;
           - szerveroldali ellenőrzés: ha a párbajozóhoz bármilyen úton a párbaj fegyverén kívüli lőfegyver kerül
@@ -348,10 +354,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             (`mp_buytime 0`), és a halott fegyvere nem esik le (`mp_death_drop_gun 0`);
           - új fegyver vagy kategória: egy új kör az `Arena.Rounds`-ban (`Category` = pl. `smg`), kódváltozás nélkül
             megjelenik a menüben;
-        - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és Scout-párbajban 20% eséllyel **noscope** (a távcső nem
+        - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és SSG 08-párbajban 20% eséllyel **noscope** (a távcső nem
           nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
           fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Állítható: `Arena.NoScopeChance`,
-          `Arena.HeadshotOnlyChance` (0 = soha);
+          `Arena.HeadshotOnlyChance` (0 = soha). A „csak fejlövés” körben a győzelemért **nem jár +1 fejlövés-bónusz**
+          (2026-11-10, átnézés; ott minden győzelem fejlövés): két ember párbajának elején a plugin szól a botnak
+          (`POST <ApiBase>/duel`, `type: start`, `headshotOnly`), és a bot az ölésnél ennek alapján dönt. A vesztes ugyanannyit
+          veszít, mint máskor;
         - **a párbaj kártyája középen** (`ArenaBanner.cs`; a tulajdonos, 2026-11-09, képpel: „ez a dolog jelenleg buggol,
           plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
@@ -390,6 +399,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         kapta, ha egy másik ember is szabad volt). A középső kártyán bot ellen „(bot)” áll, nem ELO.
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
+      - **Feladás** (`Arena/DuelWatch.cs`, `Arena.ForfeitCounts`; 2026-11-10, átnézés: az ELO-vesztés ne legyen
+        megúszható): aki a párbajban már sérült (az ellenfele eltalálta), és kilép, nézőnek megy (`!afk` is) vagy megöli
+        magát (a világ öli meg, pl. leesik), **vereséget kap**. A plugin szól a botnak (`POST <ApiBase>/duel`,
+        `type: forfeit`, egyedi azonosítóval, így egy feladás csak egyszer számít), a bot a szokásos ELO-val rögzíti
+        („feladta” fegyverrel; a chatben, a weboldalon és a `/1v1 profil`-ban is így látszik). Csak két ember párbajában;
+        sértetlenül kilépni továbbra is szabad (nincs ELO). A győztes sorozata nő, a vesztesé nullázódik.
+      - **Tétlen játékos** (`Arena/DuelWatch.cs`, `Arena.AfkSeconds`, alapból 30; 2026-11-10, átnézés): aki a párbajaiban
+        összesen 30 mp-ig egyáltalán nem mozdul (nem nyom gombot, nem fordul 3°-ot, nem lép 24 egységet), szünetre kerül
+        (néző, mint az `!afk`-kal): a chatben és középen megtudja, hogy `!afk`-val jöhet vissza, az ellenfele új ellenfelet
+        kap. A párbajok közti várakozás nem számít, és bármilyen mozdulat nulláról indítja. Ez nem feladás (nincs ELO).
+        0 = kikapcsolva.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
         közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
         helyette (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél); a `!guns` és a `!rounds`
@@ -436,8 +456,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       (`GET /cs2-api/<ARENA_LOG_TOKEN>/duels?after=<sorszám>`; a bot a memóriában tartja az utolsó 10 perc párbajait, csak
       SteamID-vel, játékbeli névvel és ELO-val), és a táblán is azonnal frissíti az ELO-t. Az első kéréskor és a bot
       újraindulása után régi párbajt nem ír ki. Üres szervernél nem kérdez. Kikapcsolható: `ShowDuelElo: false`.
-    - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít), és ha valaki
-      a toplista élére kerül.
+    - **Bejelentések:** győzelmi sorozat 3, 5, 10, 15, 20 és 30 győzelemnél (bot elleni győzelem nem számít; a feladott
+      párbaj győzelemnek számít), és ha valaki a toplista élére kerül. A sorozat pályaváltáskor megmarad (2026-11-10,
+      átnézés: a 15 perces pályán korábban nullázódott); csak a vereség és a kilépés nullázza.
     - **Adminok a Discord-rangból** (`AdminSync.cs`): percenként lekéri a bottól az adminlistát
       (`GET /cs2-api/<ARENA_LOG_TOKEN>/admins`: aki a Discordon Próbaidős Admin, Admin vagy FőAdmin (vagy a Discord-
       szerver tulajdonosa), és a `/stat`-tal összekötötte a Steam-fiókját), és a rangnak megfelelő jogokat és védettséget adja

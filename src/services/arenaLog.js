@@ -23,6 +23,10 @@ const VECTOR = String.raw`\[(-?[\d.]+ -?[\d.]+ -?[\d.]+)\]`;
 const KILL = new RegExp(String.raw`^${ENTITY} ${VECTOR} killed ${ENTITY} ${VECTOR} with "([^"]*)"(?: \(([^)]*)\))?\s*$`);
 const WORLD = /^World triggered "([A-Za-z_]+)"(?: on "([^"]*)")?\s*$/;
 const MAX_LINE_LENGTH = 1024;
+const STEAM_ID64_PATTERN = /^7656\d{13}$/;
+// A „csak fejlövés” párbaj jelzése ennyi ideig érvényes (a párbaj legfeljebb 60 mp, a napló pár mp-cel később jön).
+const HEADSHOT_ONLY_TTL_MS = 120_000;
+const pairKey = (a, b) => [String(a), String(b)].sort().join(':');
 const TEAMS = new Set(['CT', 'TERRORIST']);
 
 // [U:1:N] vagy STEAM_X:Y:Z → 64 bites Steam-azonosító (szövegként, ahogy a user_steam_links is tárolja).
@@ -88,6 +92,8 @@ class ArenaLogIngest {
     this.warmup = false;
     this.map = null;
     this.queue = Promise.resolve();
+    // A játékszerver pluginjának jelzése a párbaj kezdetén: pár -> lejárat, ha „csak fejlövés” kör (noteDuelStart).
+    this.headshotOnly = new Map();
     this.stats = { batches: 0, lines: 0, kills: 0, duels: 0, rated: 0, duplicates: 0, ignored: {}, errors: 0 };
     this.lastDataAt = null;
     this.lastError = null;
@@ -160,16 +166,67 @@ class ArenaLogIngest {
     return { status: 'ignored', reason };
   }
 
+  // A plugin a két ember közti párbaj kezdetén szól (POST /cs2-api/<kulcs>/duel, type: start): „csak fejlövés” körben
+  // a győzelemért nem jár fejlövés-bónusz (ott minden győzelem fejlövés). Egy pár új párbaja felülírja a régit.
+  noteDuelStart({ a, b, headshotOnly = false, at = this.now() } = {}) {
+    if (!STEAM_ID64_PATTERN.test(String(a ?? '')) || !STEAM_ID64_PATTERN.test(String(b ?? '')) || a === b) return false;
+    const key = pairKey(a, b);
+    if (headshotOnly) this.headshotOnly.set(key, at + HEADSHOT_ONLY_TTL_MS);
+    else this.headshotOnly.delete(key);
+    if (this.headshotOnly.size > 500) {
+      for (const [pair, until] of this.headshotOnly) if (until < at) this.headshotOnly.delete(pair);
+    }
+    return true;
+  }
+
+  // Ha a párnak „csak fejlövés” párbaja fut: igaz, és a jelzés elhasználódik (egy párbaj, egy győzelem).
+  takeHeadshotOnly(a, b, at) {
+    const key = pairKey(a, b);
+    const until = this.headshotOnly.get(key);
+    if (until == null) return false;
+    this.headshotOnly.delete(key);
+    return until >= at;
+  }
+
+  // Feladás (POST /cs2-api/<kulcs>/duel, type: forfeit): a párbajból sérülten kilépő, nézőnek menő vagy magát megölő
+  // játékos vereség (a tulajdonos kérése, 2026-11-10: az ELO-vesztés ne legyen megúszható). A plugin dönti el, mikor;
+  // ugyanaz az azonosító csak egyszer számít.
+  async recordForfeit({ winner, loser, winnerName = null, loserName = null, id, at = this.now() } = {}) {
+    const winnerId = String(winner ?? '');
+    const loserId = String(loser ?? '');
+    const key = String(id ?? '').slice(0, 64);
+    if (!STEAM_ID64_PATTERN.test(winnerId) || !STEAM_ID64_PATTERN.test(loserId) || winnerId === loserId || !key) {
+      return { status: 'invalid' };
+    }
+    this.headshotOnly.delete(pairKey(winnerId, loserId));
+    const result = await this.ratings.recordDuel({
+      winner: { steamId64: winnerId, name: winnerName ? String(winnerName).slice(0, 64) : null },
+      loser: { steamId64: loserId, name: loserName ? String(loserName).slice(0, 64) : null },
+      weapon: 'feladta',
+      headshot: false,
+      occurredAt: at,
+      eventKey: crypto.createHash('sha1').update(`forfeit:${key}`).digest('hex'),
+    });
+    if (result.status === 'duplicate') this.stats.duplicates += 1;
+    else {
+      this.stats.duels += 1;
+      if (result.rated) this.stats.rated += 1;
+    }
+    return result;
+  }
+
   async handleKill(event, line, receivedAt) {
     if (this.warmup) return this.ignore('warmup');
     if (!this.inRound) return this.ignore('outside_round');
     const reason = duelRejectionReason(event);
     if (reason) return this.ignore(reason);
+    const headshotOnly = this.takeHeadshotOnly(event.attacker.steamId64, event.victim.steamId64, receivedAt);
     const result = await this.ratings.recordDuel({
       winner: { steamId64: event.attacker.steamId64, name: event.attacker.name },
       loser: { steamId64: event.victim.steamId64, name: event.victim.name },
       weapon: event.weapon,
       headshot: event.headshot,
+      headshotBonus: !headshotOnly,
       occurredAt: receivedAt,
       // Ugyanaz a sor (az időbélyegével együtt) csak egyszer számít, ha a játékszerver újraküldené.
       eventKey: crypto.createHash('sha1').update(line.trim()).digest('hex'),

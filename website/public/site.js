@@ -355,10 +355,10 @@
   // --- Párbajfolyam (mint a játék killfeedje): a bot élő adatának feed mezője -----------------------------------------
 
   const WEAPONS = {
-    ak47: 'AK-47', m4a1: 'M4A4', m4a1_silencer: 'M4A1-S', awp: 'AWP', ssg08: 'SSG 08', deagle: 'Deagle', usp_silencer: 'USP-S',
+    ak47: 'AK-47', m4a1: 'M4A4', m4a1_silencer: 'M4A1-S', awp: 'AWP', ssg08: 'SSG 08', deagle: 'Desert Eagle', usp_silencer: 'USP-S',
     glock: 'Glock-18', p250: 'P250', hkp2000: 'P2000', fiveseven: 'Five-SeveN', tec9: 'Tec-9', cz75a: 'CZ75', revolver: 'R8',
     elite: 'Dual Berettas', galilar: 'Galil AR', famas: 'FAMAS', sg556: 'SG 553', aug: 'AUG', mp9: 'MP9', mac10: 'MAC-10',
-    hegrenade: 'Gránát',
+    hegrenade: 'Gránát', feladta: 'Feladta',
   };
 
   function weaponName(weapon) {

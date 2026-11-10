@@ -157,7 +157,9 @@ class ArenaRatings {
   }
 
   // Egy megnyert párbaj rögzítése. Ugyanazzal az eventKey-jel másodszor nem számol (status: 'duplicate').
-  async recordDuel({ winner, loser, weapon = null, headshot = false, occurredAt = Date.now(), eventKey }) {
+  // headshotBonus: false, ha a fejlövés-bónusz nem jár (a „csak fejlövés” körben minden győzelem fejlövés; a tulajdonos
+  // döntése, 2026-11-10: ott ne járjon a +1).
+  async recordDuel({ winner, loser, weapon = null, headshot = false, headshotBonus = true, occurredAt = Date.now(), eventKey }) {
     if (!this.guildId) throw new Error('1v1 ELO: hiányzik a GUILD_ID.');
     if (!winner?.steamId64 || !loser?.steamId64 || winner.steamId64 === loser.steamId64) {
       throw new Error('1v1 ELO: érvénytelen párbaj.');
@@ -199,7 +201,7 @@ class ArenaRatings {
         rated = pairCount < this.pairDailyLimit;
       }
       const change = rated ? eloChange(winnerElo, loserElo) : 0;
-      const bonus = rated && headshot ? HEADSHOT_BONUS : 0;
+      const bonus = rated && headshot && headshotBonus ? HEADSHOT_BONUS : 0;
       let ratedValue = RATED_NO;
       if (rated) ratedValue = bonus ? RATED_HEADSHOT_BONUS : RATED_YES;
 

@@ -64,9 +64,13 @@ internal static class ArenaWeapons
     public static string CategoryOf(ArenaRoundConfig round) =>
         string.IsNullOrWhiteSpace(round.Category) ? "" : round.Category.Trim().ToLowerInvariant();
 
-    // A kör fegyvere a választóban (az elsődleges, pisztolykörben a pisztoly).
+    // A kör fegyvere (az elsődleges, pisztolykörben a pisztoly).
     public static string PrefWeapon(ArenaRoundConfig round) =>
         new[] { round.T, round.Ct, round.TSecondary, round.CtSecondary }.FirstOrDefault(w => !string.IsNullOrWhiteSpace(w))?.Trim().ToLowerInvariant() ?? "";
+
+    // A kör kulcsa a választóban: a saját kulcsa („round_deagle”), vagy a fegyvere („weapon_ak47”).
+    public static string PrefKey(ArenaRoundConfig round) =>
+        string.IsNullOrWhiteSpace(round.Key) ? PrefWeapon(round) : round.Key.Trim().ToLowerInvariant();
 
     // A menü kategóriái és fegyverei a körök sorrendjében (pl. RIFLE: AK-47, M4A1-S, …; PISTOL: USP-S, …).
     public static List<WeaponCategory> Categories(IReadOnlyList<ArenaRoundConfig> rounds)
@@ -76,7 +80,7 @@ internal static class ArenaWeapons
         foreach (var round in ActiveRounds(rounds))
         {
             var category = CategoryOf(round);
-            var weapon = PrefWeapon(round);
+            var weapon = PrefKey(round);
             if (category.Length == 0 || weapon.Length == 0) continue;
             if (!weapons.TryGetValue(category, out var list))
             {
@@ -88,16 +92,11 @@ internal static class ArenaWeapons
         return order.Select(c => new WeaponCategory(c, weapons[c])).ToList();
     }
 
-    // A fegyver neve a menüben.
-    public static string MenuName(string weapon) => weapon.ToLowerInvariant() switch
-    {
-        "weapon_ssg08" => "SSG 08",
-        "weapon_deagle" => "Desert Eagle",
-        var other => ArenaLoadouts.WeaponName(new ArenaLoadout(other, "", ArenaSpecial.None)),
-    };
+    // A fegyver neve a menüben (ugyanaz, mint a kártyán: SSG 08, Desert Eagle; 2026-11-10 óta egységesen).
+    public static string MenuName(string weapon) => ArenaLoadouts.WeaponName(new ArenaLoadout(weapon.ToLowerInvariant(), "", ArenaSpecial.None));
 }
 
-// A játékosok fegyverválasztása: SteamID → a kikapcsolt fegyverek. Aki nem állított semmit, annál minden be van
+// A játékosok fegyverválasztása: SteamID → a kikapcsolt fegyverek (és egyéb körök, pl. „round_zeus”). Aki nem állított semmit, annál minden be van
 // kapcsolva (nincs bejegyzése). A fájl (plugins/CS2HUN/weapon-prefs.json) csak változáskor íródik.
 internal sealed class WeaponPrefs
 {
@@ -141,6 +140,10 @@ internal sealed class WeaponPrefs
         _off.OrderBy(p => p.Key).ToDictionary(p => p.Key.ToString(), p => p.Value.OrderBy(w => w, StringComparer.Ordinal).ToList()),
         new JsonSerializerOptions { WriteIndented = true });
 
+    // Érvényes kulcs: kisbetű, szám, aláhúzás (pl. „weapon_ak47”, „round_zeus”).
+    private static bool IsPrefKey(string key) =>
+        key.Length is >= 3 and <= 40 && key.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
+
     // Hibás sor vagy SteamID kimarad (a többi beállítás megmarad).
     public static WeaponPrefs FromJson(string json)
     {
@@ -151,7 +154,7 @@ internal sealed class WeaponPrefs
         {
             if (!ulong.TryParse(entry.Name, out var player) || entry.Value.ValueKind != JsonValueKind.Array) continue;
             var weapons = entry.Value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String)
-                .Select(v => v.GetString() ?? "").Where(w => w.StartsWith("weapon_", StringComparison.OrdinalIgnoreCase)).ToList();
+                .Select(v => v.GetString() ?? "").Where(IsPrefKey).ToList();
             if (weapons.Count > 0) prefs.SetAll(player, weapons, on: false);
         }
         return prefs;

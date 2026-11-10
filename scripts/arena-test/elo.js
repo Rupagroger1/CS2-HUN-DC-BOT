@@ -608,5 +608,53 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('két párbaj került a naplóba', await duelCount() === before + 2);
   });
 
+  // 2026-11-10 (a tulajdonos kérése): a „csak fejlövés” körben nincs fejlövés-bónusz, és a párbajból sérülten kilépő
+  // játékos vereség (a játékszerver pluginjának jelzései: POST /cs2-api/<kulcs>/duel).
+  await section('E11 a plugin jelzései: „csak fejlövés” kör bónusz nélkül, feladás vereségként', async () => {
+    const signalRatings = new ArenaRatings({ guildId: `${guildId}-jelzes` });
+    const signals = new ArenaLogIngest({ ratings: signalRatings });
+    const signalRow = (id) => raw().get('SELECT elo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', `${guildId}-jelzes`, id);
+    check('rossz jelzés: elutasítva', signals.noteDuelStart({ a: 'x', b: ID.bela }) === false && signals.noteDuelStart({ a: ID.anna, b: ID.anna }) === false);
+    check('„csak fejlövés” kör jelzése elfogadva', signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true }) === true);
+    const [hsOnly] = await signals.ingestText(kill(players.anna(), players.bela(), 'deagle', 'headshot'));
+    check('„csak fejlövés” körben a fejlövéses győzelem +16, bónusz nélkül', hsOnly.status === 'recorded' && hsOnly.bonus === 0 && hsOnly.change === 16, JSON.stringify(hsOnly));
+    const [normal] = await signals.ingestText(kill(players.anna(), players.bela(), 'deagle', 'headshot'));
+    check('a következő (sima) párbajban újra jár a +1 (a jelzés egy párbajra szól)', normal.bonus === 1, JSON.stringify(normal));
+    signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true });
+    signals.noteDuelStart({ a: ID.bela, b: ID.anna, headshotOnly: false });
+    const [cleared] = await signals.ingestText(kill(players.bela(), players.anna(), 'ak47', 'headshot'));
+    check('az új, sima párbaj jelzése törli a régit (bármelyik sorrendben)', cleared.bonus === 1, JSON.stringify(cleared));
+
+    const before = await signalRow(ID.dani);
+    const forfeit = await signals.recordForfeit({ winner: ID.cili, loser: ID.dani, winnerName: 'Cili', loserName: 'Dani', id: 'p1-123' });
+    const after = await signalRow(ID.dani);
+    check('feladás: a kilépő veszít, a másik nyer (vereség az ELO-ban)', forfeit.status === 'recorded' && forfeit.change === 16
+      && Number(after.losses) === Number(before?.losses ?? 0) + 1, JSON.stringify([forfeit, before, after]));
+    check('feladás: a naplóban „feladta”', (await raw().get(`SELECT weapon FROM arena_duels WHERE guild_id = ? ORDER BY id DESC LIMIT 1`, `${guildId}-jelzes`))?.weapon === 'feladta');
+    check('ugyanaz a feladás másodszor nem számít', (await signals.recordForfeit({ winner: ID.cili, loser: ID.dani, id: 'p1-123' })).status === 'duplicate');
+    check('rossz feladás (azonos játékos, hiányzó azonosító): elutasítva', (await signals.recordForfeit({ winner: ID.cili, loser: ID.cili, id: 'x' })).status === 'invalid'
+      && (await signals.recordForfeit({ winner: ID.cili, loser: ID.dani })).status === 'invalid');
+
+    // A végpont: ugyanaz a kulcs és IP-szűrés, mint a naplóé.
+    const token = 'a'.repeat(20) + 'B_c-123456';
+    const port = await freePort();
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: signals, api: signalRatings });
+    check('a fogadó elindul', await settle(receiver.start()) === true);
+    const post = (body, path = `/cs2-api/${token}/duel`) => request(port, path, typeof body === 'string' ? body : JSON.stringify(body));
+    check('POST start: 200', (await post({ type: 'start', a: ID.anna, b: ID.bela, headshotOnly: true })).status === 200);
+    const [viaApi] = await signals.ingestText(kill(players.anna(), players.bela(), 'awp', 'headshot'));
+    check('a végponton jelzett „csak fejlövés” körben sincs bónusz', viaApi.bonus === 0, JSON.stringify(viaApi));
+    const forfeitRes = await post({ type: 'forfeit', winner: ID.anna, loser: ID.bela, winnerName: 'Anna', loserName: 'Béla', id: 'p2-456' });
+    check('POST forfeit: 200, rögzítve', forfeitRes.status === 200 && forfeitRes.body.includes('recorded'), JSON.stringify(forfeitRes));
+    check('rossz kulcs: 404', (await post({ type: 'start', a: ID.anna, b: ID.bela }, '/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/duel')).status === 404);
+    check('rossz JSON vagy típus: 400', (await post('{nem json')).status === 400 && (await post({ type: 'valami' })).status === 400);
+    receiver.stop();
+    const port2 = await freePort();
+    const foreign = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '10.9.8.7:27015', ingest: signals, api: signalRatings });
+    await settle(foreign.start());
+    check('idegen IP-ről: 403', (await request(port2, `/cs2-api/${token}/duel`, JSON.stringify({ type: 'forfeit', winner: ID.anna, loser: ID.bela, id: 'z' }))).status === 403);
+    foreign.stop();
+  });
+
   finish();
 })();

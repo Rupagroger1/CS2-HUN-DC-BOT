@@ -180,11 +180,9 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         AddTimer(Config.RefreshSeconds, () => Refresh(), TimerFlags.REPEAT);
         // Játékost/entitást csak a pálya betöltése után kérdezünk le (lásd MapReady).
         MapReady = hotReload;
-        RegisterListener<Listeners.OnMapStart>(_ =>
-        {
-            MapReady = true;
-            _streaks.Clear();
-        });
+        // A győzelmi sorozat pályaváltáskor megmarad (2026-11-10, átnézés: a 15 perces pályán a sorozat nem érhetett nagyot);
+        // csak a vereség és a kilépés nullázza.
+        RegisterListener<Listeners.OnMapStart>(_ => MapReady = true);
         if (hotReload)
         {
             Server.NextFrame(() => Refresh());
@@ -487,7 +485,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         var player = @event.Userid;
         if (player is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
-        _streaks[player.SteamID] = 0;
+        // Pályaváltáskor a CS2 mindenkire újra jelzi a belépést: a futó sorozat ettől nem nullázódik.
+        _streaks.TryAdd(player.SteamID, 0);
         Refresh(player.SteamID);
         // A weboldalon mentett skinek a belépés után (a WeaponPaints addigra betöltötte a régieket).
         AddTimer(3f, () => SyncSkins());
@@ -554,10 +553,22 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         {
             return HookResult.Continue;
         }
-        var count = _streaks.GetValueOrDefault(attacker.SteamID) + 1;
-        _streaks[attacker.SteamID] = count;
-        if (Config.StreakSteps.Contains(count)) Server.PrintToChatAll(Msg("cs2hun.streak", attacker.PlayerName, count));
+        AddStreakWin(attacker);
         return HookResult.Continue;
+    }
+
+    private void AddStreakWin(CCSPlayerController winner)
+    {
+        var count = _streaks.GetValueOrDefault(winner.SteamID) + 1;
+        _streaks[winner.SteamID] = count;
+        if (Config.StreakSteps.Contains(count)) Server.PrintToChatAll(Msg("cs2hun.streak", winner.PlayerName, count));
+    }
+
+    // Feladás (Arena/DuelWatch.cs): a győztesnek győzelem, a vesztesnek vége a sorozatnak (mint egy ölésnél).
+    private void ForfeitStreak(ulong winner, ulong loser)
+    {
+        if (_streaks.ContainsKey(loser)) _streaks[loser] = 0;
+        if (ArenaPlayer(winner) is { IsValid: true, IsBot: false } player) AddStreakWin(player);
     }
 
     // --- Parancsok ------------------------------------------------------------------------------------------------------
