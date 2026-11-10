@@ -118,7 +118,7 @@ public sealed partial class CS2HUNPlugin
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
         player.PrintToChat(Msg("cs2hun.arena_idle_moved", Config.Arena.AfkSeconds));
-        player.PrintToCenterHtml(Localizer["cs2hun.arena_idle_center"], 10);
+        HoldCenter(player, Localizer["cs2hun.arena_idle_center"], 8);
     }
 
     // --- Feladás ------------------------------------------------------------------------------------------------------

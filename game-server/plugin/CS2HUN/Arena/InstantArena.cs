@@ -74,7 +74,13 @@ public sealed partial class CS2HUNPlugin
             AddTimer(1.0f, () => ArenaSafely(BuildArenas));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
-        RegisterListener<Listeners.OnTick>(() => { if (MapReady) NoScopeTick(); });
+        RegisterListener<Listeners.OnTick>(() =>
+        {
+            if (!MapReady) return;
+            NoScopeTick();
+            // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
+            ArenaSafely(CenterTick);
+        });
         RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
         // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
         // mielőtt a játékosokhoz megy (Pre).
@@ -217,7 +223,7 @@ public sealed partial class CS2HUNPlugin
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
-        if (!player.IsBot) player.PrintToCenterHtml(Localizer["cs2hun.arena_waiting"]);
+        if (!player.IsBot) HoldCenter(player, Localizer["cs2hun.arena_waiting"], 3);
     }
 
     private void LeaveArena(ulong id)
@@ -465,22 +471,9 @@ public sealed partial class CS2HUNPlugin
         };
         var frames = ArenaBanner.Frames(card, kind, special, Config.Arena.InfoSeconds);
         var id = ArenaId(player);
-        var token = NextCardToken(id);
         if (special != null) PlaySpecialSound(player);
-        foreach (var frame in frames)
-        {
-            if (frame.AtMs <= 0)
-            {
-                player.PrintToCenterHtml(frame.Html, frame.Seconds);
-                continue;
-            }
-            AddTimer(frame.AtMs / 1000f, () =>
-            {
-                if (!player.IsValid || !_duelOf.TryGetValue(id, out var current) || !ReferenceEquals(current, duel) || duel.Over) return;
-                if (!_cardToken.TryGetValue(id, out var live) || live != token) return;
-                player.PrintToCenterHtml(frame.Html, frame.Seconds);
-            }, TimerFlags.STOP_ON_MAPCHANGE);
-        }
+        // Minden képkockán az aktuális kocka (CenterShow.cs), amíg ez a párbaj tart.
+        ShowCenter(player, frames, () => _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel) && !duel.Over);
     }
 
     private SpecialText Special(string key) => new(
@@ -488,20 +481,8 @@ public sealed partial class CS2HUNPlugin
         Localizer[$"cs2hun.arena_special_{key}_title"].Value,
         Localizer[$"cs2hun.arena_special_{key}_hint"].Value);
 
-    // A kártya leállítása (új kártya, vagy a játékos menüt nyit): a régi kockái nem jelennek meg többé.
-    private readonly Dictionary<ulong, int> _cardToken = new();
-
-    private int NextCardToken(ulong id)
-    {
-        var next = _cardToken.GetValueOrDefault(id) + 1;
-        _cardToken[id] = next;
-        return next;
-    }
-
-    private void StopDuelCard(CCSPlayerController player)
-    {
-        if (player.IsValid) NextCardToken(ArenaId(player));
-    }
+    // A kártya leállítása (a játékos menüt nyit: a menü ugyanabban a dobozban jelenik meg); CenterShow.cs.
+    private void StopDuelCard(CCSPlayerController player) => StopCenter(player);
 
     private void PlaySpecialSound(CCSPlayerController player)
     {

@@ -6,10 +6,14 @@
 // - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
 //   borostyánra vált), utána másodpercenként újraküldve kint marad (InfoSeconds, alapból 8 mp).
 // - Különleges kör (noscope, csak fejlövés, kés, Zeus): fölötte saját színű fejléc, a kör neve nagyban, egy mondat a
-//   szabályról. A név kicsiből nagyra nő, egyszer fehéren villan, utána fél másodpercenként lüktet (két árnyalat), 2 mp-cel
-//   tovább marad kint, mint a sima kártya.
+//   szabályról. A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
+//   árnyalat), 2 mp-cel tovább marad kint, mint a sima kártya. A betűméret végig ugyanaz, hogy a doboz mérete ne
+//   változzon (2026-11-10: a korábbi „kicsiből nagyra nő” belépőnél a doboz is méretet váltott).
 // - Nincs a sor szélére tett jel (a „»» … ««” a CS2 dobozában új sorba tört, 2026-11-09, a tulajdonos képe), és minden sor
 //   rövid (a hosszú név levágva), hogy ne törjön.
+// - A kockákat a plugin minden képkockán újraküldi (CenterShow.cs, FrameAt): a CS2 a középső dobozt magától hamar
+//   bezárja, és a ritkán (másodpercenként) újraküldött kártya ezért összecsukódott, kifehéredett és újra kinyílt
+//   (2026-11-10, a tulajdonos videója).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -34,7 +38,7 @@ internal sealed record SpecialText(string Header, string Title, string Hint);
 
 internal static class ArenaBanner
 {
-    public const int IntroStepMs = 100;
+    public const int IntroStepMs = 120;
     public const int HoldStepMs = 1000;
     public const int PulseStepMs = 500;
     public const int SpecialExtraSeconds = 2;
@@ -82,12 +86,12 @@ internal static class ArenaBanner
         }
         var (accent, light) = Colors(kind);
         var big = special.Title.Length <= 11 ? "fontSize-xl" : "fontSize-l";
-        // Belépő: a név kicsiből nagyra nő, a színe fehérből a kör színére vált, egy fehér villanás.
-        var intro = new[] { ("fontSize-m", White), ("fontSize-l", light), (big, accent), (big, White), (big, accent) };
+        // Belépő: a név színe fehérből a kör színére vált, egy fehér villanás (a méret végig ugyanaz).
+        var intro = new[] { White, light, accent, White, accent };
         var at2 = 0;
-        foreach (var (size, color) in intro)
+        foreach (var color in intro)
         {
-            frames.Add(new BannerFrame(at2, Special(card, special, accent, size, color), 2));
+            frames.Add(new BannerFrame(at2, Special(card, special, accent, big, color), 2));
             at2 += IntroStepMs;
         }
         // Lüktetés a kör két árnyalatában, amíg kint van.
@@ -100,6 +104,22 @@ internal static class ArenaBanner
         }
         return frames;
     }
+
+    // A kártya képe az indulása után elapsedMs-mal: az utolsó kocka, aminek az ideje már eljött (a kockák időrendben).
+    public static string FrameAt(IReadOnlyList<BannerFrame> frames, long elapsedMs)
+    {
+        var html = frames.Count > 0 ? frames[0].Html : "";
+        foreach (var frame in frames)
+        {
+            if (frame.AtMs > elapsedMs) break;
+            html = frame.Html;
+        }
+        return html;
+    }
+
+    // Meddig van kint a kártya (ezredmásodperc az indulásától): az utolsó kocka ideje + a kint maradása.
+    public static long EndMs(IReadOnlyList<BannerFrame> frames) =>
+        frames.Count == 0 ? 0 : frames[^1].AtMs + frames[^1].Seconds * 1000L;
 
     // A játékosnév a kártyán: a < és > ne törje meg a HTML-t, a túl hosszú név ne törje két sorba a dobozt.
     public static string Safe(string text)

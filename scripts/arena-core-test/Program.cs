@@ -351,15 +351,24 @@ Check("kártya: nincs a sor szélére tett jel (a „»» … ««” új sorba 
 var noscope = ArenaBanner.Frames(card, DuelKind.NoScope, new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR", "A távcső nem nyílik – csípőből lőj!"), 8);
 Check("különleges kör: fejléc, a kör neve, a szabály és a kártya minden kockán", noscope.All(f => f.Html.Contains("KÜLÖNLEGES KÖR")
     && f.Html.Contains("NOSCOPE KÖR") && f.Html.Contains("csípőből") && f.Html.Contains("ARÉNA 1") && f.Html.Contains("Matyi")));
-Check("különleges kör: kicsiből nagyra nő, fehér villanás, utána lüktet (két árnyalat)", noscope[0].Html.Contains("fontSize-m")
-    && noscope[2].Html.Contains("fontSize-xl") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE")
-    && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2);
+// 2026-11-10 (a tulajdonos videója): a doboz ne váltson méretet; a kockák minden képkockán újraküldve (CenterShow.cs).
+static string Sizes(string html) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(html, "fontSize-[a-z]+").Select(m => m.Value));
+Check("különleges kör: fehér villanás, utána lüktet (két árnyalat); a betűméret (a doboz mérete) végig ugyanaz",
+    noscope[0].Html.Contains("#FFFFFF'>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
+    && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2 && noscope.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
+Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
+Check("kocka az időben: azonnal az első, 150 ms-tól a borostyán fegyvernév, a végén az utolsó", ArenaBanner.FrameAt(normal, 0) == normal[0].Html
+    && ArenaBanner.FrameAt(normal, 149) == normal[0].Html && ArenaBanner.FrameAt(normal, 150) == normal[1].Html
+    && ArenaBanner.FrameAt(normal, 7999) == normal[^1].Html && ArenaBanner.FrameAt(new List<BannerFrame>(), 5) == "");
+Check("kint marad: sima kártya 8 mp, különleges kör kb. 10 mp", ArenaBanner.EndMs(normal) == 8000
+    && ArenaBanner.EndMs(noscope) is >= 10000 and <= 10500 && ArenaBanner.EndMs(new List<BannerFrame>()) == 0,
+    $"{ArenaBanner.EndMs(normal)} {ArenaBanner.EndMs(noscope)}");
 Check("különleges kör: 2 mp-cel tovább kint (10 mp)", noscope[^1].AtMs is >= 9000 and < 10000);
 var (noscopeColor, _) = ArenaBanner.Colors(DuelKind.NoScope);
 var colors = new[] { DuelKind.NoScope, DuelKind.HeadshotOnly, DuelKind.Knife, DuelKind.Zeus }.Select(k => ArenaBanner.Colors(k).Accent).ToList();
 Check("különleges körök saját színnel (noscope, fejlövés, kés, Zeus mind más)", colors.Distinct().Count() == 4 && noscope.All(f => f.Html.Contains(noscopeColor)));
 var longTitle = ArenaBanner.Frames(card, DuelKind.HeadshotOnly, new SpecialText("KÜLÖNLEGES KÖR", "CSAK FEJLÖVÉS", "Csak a fejre leadott találat sebez!"), 8);
-Check("hosszabb név (CSAK FEJLÖVÉS) egy fokkal kisebb, hogy ne törjön", longTitle.Skip(2).All(f => f.Html.Contains("fontSize-l' color") && !f.Html.Contains("fontSize-xl")));
+Check("hosszabb név (CSAK FEJLÖVÉS) egy fokkal kisebb, hogy ne törjön", longTitle.All(f => f.Html.Contains("fontSize-l' color") && !f.Html.Contains("fontSize-xl")));
 Check("egyedi kör: noscope, csak fejlövés, kés és Zeus; a többi sima",
     ArenaBanner.KindOf(new("weapon_awp", "", ArenaSpecial.NoScope)) == DuelKind.NoScope
     && ArenaBanner.KindOf(new("weapon_ak47", "", ArenaSpecial.HeadshotOnly)) == DuelKind.HeadshotOnly

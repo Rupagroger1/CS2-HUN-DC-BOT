@@ -368,9 +368,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; másodpercenként újraküldve kint marad `Arena.InfoSeconds` ideig (alapból 8 mp);
           - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR”, a kör neve nagyban és a szabály
-            egy mondatban, mind a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga). A név kicsiből
-            nagyra nő, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy rövid
-            hang szól (`Arena.SpecialSound`, üres = csendben);
+            egy mondatban, mind a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga). A név fehérből
+            a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy
+            rövid hang szól (`Arena.SpecialSound`, üres = csendben). A betűméret végig ugyanaz, hogy a doboz ne váltson
+            méretet;
+          - **minden képkockán újraküldve** (`Arena/CenterShow.cs`; 2026-11-10, a tulajdonos videója a késkör kártyájáról):
+            a CS2 a középső dobozt magától hamar bezárja, akármennyi időt kér a plugin. A másodpercenként (különleges körnél
+            félmásodpercenként) újraküldött kártya ezért összecsukódott egy fehér csíkká, kifehéredett, majd újra kinyílt.
+            Most, ahogy a CounterStrikeSharp saját középső menüje is, a plugin minden képkockán elküldi az aktuális kockát,
+            amíg a kártya kint van (csak annak, akinek épp kártyája van). Nyitott menü (`!ws`, `!guns`, a WeaponPaints vagy a
+            CounterStrikeSharp menüje) alatt kimarad, utána folytatódik. Ugyanígy marad kint a „Várakozás ellenfélre…”
+            (3 mp) és a tétlenség miatti „SZÜNET” (8 mp);
           - az első változat (2026-11-09) „»» NOSCOPE KÖR ««” sora a CS2 dobozában új sorba tört, és 4 mp után eltűnt;
             most nincs a sor szélére tett jel, a hosszabb név („CSAK FEJLÖVÉS”) egy fokkal kisebb, a 20 karakternél hosszabb
             játékosnév levágva;
