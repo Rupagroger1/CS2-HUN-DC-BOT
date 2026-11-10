@@ -99,5 +99,6 @@
   "cs2hun.arena_idle_center": "<font class='fontSize-l' color='#FFB000'>BREAK</font><br><font class='fontSize-m' color='#FFFFFF'>You didn't move – back with !afk</font>",
   "cs2hun.arena_idle_opponent": "Your opponent ({gold}{0}{default}) didn't move and was put on a break. You'll get a new opponent.",
   "cs2hun.arena_forfeit_win": "{gold}{0}{default} left the duel while hurt: the win is yours (in ELO too).",
-  "cs2hun.arena_forfeit_loss": "You left the duel while hurt: it counts as a loss in ELO."
+  "cs2hun.arena_forfeit_loss": "You left the duel while hurt: it counts as a loss in ELO.",
+  "cs2hun.arena_no_bot": "No bot can join on this map right now, so you have no opponent. The duel starts as soon as another player joins; to change the map: {lime}rtv{default}"
 }

@@ -21,5 +21,6 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaBanner.cs" Link="ArenaBanner.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaWeapons.cs" Link="ArenaWeapons.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaIdle.cs" Link="ArenaIdle.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/BotFiller.cs" Link="BotFiller.cs" />
   </ItemGroup>
 </Project>

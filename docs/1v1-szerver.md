@@ -378,7 +378,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             Most, ahogy a CounterStrikeSharp saját középső menüje is, a plugin minden képkockán elküldi az aktuális kockát,
             amíg a kártya kint van (csak annak, akinek épp kártyája van). Nyitott menü (`!ws`, `!guns`, a WeaponPaints vagy a
             CounterStrikeSharp menüje) alatt kimarad, utána folytatódik. Ugyanígy marad kint a „Várakozás ellenfélre…”
-            (3 mp) és a tétlenség miatti „SZÜNET” (8 mp);
+            (amíg nem jön ellenfél, legfeljebb 2 percig) és a tétlenség miatti „SZÜNET” (8 mp);
           - az első változat (2026-11-09) „»» NOSCOPE KÖR ««” sora a CS2 dobozában új sorba tört, és 4 mp után eltűnt;
             most nincs a sor szélére tett jel, a hosszabb név („CSAK FEJLÖVÉS”) egy fokkal kisebb, a 20 karakternél hosszabb
             játékosnév levágva;
@@ -405,6 +405,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         végső eset (`Matchmaker.cs`, 2026-11-10, átnézés): ember mindig emberrel párosul, ha van szabad, és a botot csak az
         kapja, akinek nem jutott ember (korábban a bot 1000 ELO-nak számított, így egy 1000 körüli játékos akkor is a botot
         kapta, ha egy másik ember is szabad volt). A középső kártyán bot ellen „(bot)” áll, nem ELO.
+        **Pályaváltás után** (`Arena/BotFiller.cs`; 2026-11-10, a tulajdonos: „felléptem a szerverre, de nem akar bedobni
+        egyik csapatba sem”): a bot a szerver indulása után belépett, de ha az ember a pályaváltáskor fent maradt, a bot
+        nem jött vissza (a napló szerint 18:06-kor és 18:58-kor: „1 várakozó, 1 játékos (0 bot)” perceken át). A CS2 a
+        pályaváltáskor kiteszi a botot, a plugin pedig megjegyezte, hogy a `bot_quota` már 1, ezért nem állította be
+        újra. Most a `bot_quota` valódi értékét nézi; pályaváltáskor 0-ról indul; ha bot kellene, de 10 mp alatt sem lép
+        be, kétszer újra beállítja (0 → 1), utána `bot_add_t`; minden próba a naplóba kerül („bot kellene …, de nem lépett
+        be”). A csapat nélkül maradt botot csapatba teszi. A percenkénti aréna-sorban a `bot_quota` is látszik. A
+        várakozó játékos (aki csapatban van, de nincs ellenfele) nem tud csapatot váltani: a csapatot a rendszer
+        osztja, a párbaj kezdetén.
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **Feladás** (`Arena/DuelWatch.cs`, `Arena.ForfeitCounts`; 2026-11-10, átnézés: az ELO-vesztés ne legyen

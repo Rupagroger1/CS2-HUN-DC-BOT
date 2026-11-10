@@ -54,7 +54,8 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<ulong, ulong> _lastOpponent = new();
     private float _mapStartedAt;
     private bool _mapEnding;
-    private int _botQuota = -1;
+    private readonly BotFiller _botFiller = new();
+    private long _botNoTeamLoggedAt;
     private int _duelsStarted;
     private long _arenaReportAt;
     private readonly Dictionary<ulong, long> _visibilityLoggedAt = new();
@@ -168,7 +169,9 @@ public sealed partial class CS2HUNPlugin
         _arenaHolder.Clear();
         _placeOnSpawn.Clear();
         _mapEnding = false;
-        _botQuota = -1;
+        // Pályaváltáskor a CS2 kiteszi a botot: nulláról indulunk, hogy a bot_quota tényleg változzon (BotFiller.cs).
+        _botFiller.Reset();
+        if (Config.Arena.FillBot) Server.ExecuteCommand("bot_quota 0");
         _visibilityLoggedAt.Clear();
     }
 
@@ -223,7 +226,8 @@ public sealed partial class CS2HUNPlugin
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
-        if (!player.IsBot) HoldCenter(player, Localizer["cs2hun.arena_waiting"], 3);
+        // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
+        if (!player.IsBot) ShowCenter(player, new[] { new BannerFrame(0, Localizer["cs2hun.arena_waiting"], 120) }, () => _matchmaker.Contains(id));
     }
 
     private void LeaveArena(ulong id)
@@ -291,10 +295,52 @@ public sealed partial class CS2HUNPlugin
     {
         if (!Config.Arena.FillBot) return;
         var humans = ArenaPlayers().Count(p => !p.IsBot);
-        var wanted = humans % 2 == 1 ? 1 : 0;
-        if (wanted == _botQuota) return;
-        _botQuota = wanted;
-        Server.ExecuteCommand($"bot_quota {wanted}");
+        var bots = Utilities.GetPlayers().Where(p => p is { IsValid: true, IsBot: true, IsHLTV: false }).ToList();
+        var quota = BotQuota();
+        var (action, wanted) = _botFiller.Decide(humans, quota, bots.Count, NowMs);
+        switch (action)
+        {
+            case BotAction.SetQuota:
+                Server.ExecuteCommand($"bot_quota {wanted}");
+                break;
+            case BotAction.Toggle:
+                Logger.LogWarning("CS2HUN: aréna: bot kellene ({Humans} ember), de nem lépett be (bot_quota {Quota}); újra beállítva ({Attempt}. próba).",
+                    humans, quota, _botFiller.Attempts);
+                // A következő negyedmásodpercben a bot_quota újra 1 lesz (SetQuota): a játék ettől hozza a botot.
+                Server.ExecuteCommand("bot_quota 0");
+                break;
+            case BotAction.AddBot:
+                Logger.LogWarning("CS2HUN: aréna: bot kellene ({Humans} ember), de a bot_quota beállítása után sem lépett be; bot_add_t ({Attempt}. próba).",
+                    humans, _botFiller.Attempts);
+                Server.ExecuteCommand("bot_add_t");
+                // Ha ez sem segít, a pályán valószínűleg nem tud bot lenni (nincs útvonaltérképe): a várakozó megtudja.
+                foreach (var waiting in ArenaPlayers().Where(p => !p.IsBot && _matchmaker.Contains(ArenaId(p))))
+                {
+                    waiting.PrintToChat(Msg("cs2hun.arena_no_bot"));
+                }
+                break;
+        }
+        // A csapat nélküli vagy néző bot nem kap ellenfelet: csapatba tesszük (a párosító onnan veszi fel).
+        foreach (var bot in bots.Where(b => !ArenaRules.Playing((int)b.Team)))
+        {
+            bot.ChangeTeam(CsTeam.Terrorist);
+            var now = NowMs;
+            if (now - _botNoTeamLoggedAt < 60_000) continue;
+            _botNoTeamLoggedAt = now;
+            Logger.LogInformation("CS2HUN: aréna: a bot ({Name}) csapat nélkül volt, csapatba téve.", bot.PlayerName);
+        }
+    }
+
+    private static int BotQuota()
+    {
+        try
+        {
+            return ConVar.Find("bot_quota")?.GetPrimitiveValue<int>() ?? -1;
+        }
+        catch (Exception)
+        {
+            return -1;
+        }
     }
 
     // Percenként egy összesítő sor a naplóba (a console művelet mutatja): hány párbaj indult, ki vár, hány aréna van.
@@ -304,8 +350,8 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot), {Arenas} aréna.",
-            _duelsStarted, _decalClears, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), _arenaList.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna.",
+            _duelsStarted, _decalClears, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count);
         _duelsStarted = 0;
         _decalClears = 0;
     }

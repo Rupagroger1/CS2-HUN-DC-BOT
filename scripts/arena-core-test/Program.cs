@@ -400,5 +400,33 @@ Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 1
 var arenaDefaults = new ArenaConfig();
 Check("alapbeállítás: 30 mp tétlenség után szünet, a sérült kilépése feladás", arenaDefaults.AfkSeconds == 30 && arenaDefaults.ForfeitCounts);
 
+// --- Bot páratlan létszámnál (BotFiller.cs; 2026-11-10: pályaváltás után nem jött vissza a bot, a tulajdonos egyedül várt) ---
+var filler = new BotFiller();
+Check("bot: egy ember, bot_quota 0 → beállítja 1-re; páros létszámnál vissza 0-ra", filler.Decide(1, 0, 0, 0) == (BotAction.SetQuota, 1)
+    && filler.Decide(2, 1, 1, 0) == (BotAction.SetQuota, 0) && filler.Decide(0, 0, 0, 0) == (BotAction.None, 0));
+Check("bot: ha a bot bent van, nincs teendő", filler.Decide(1, 1, 1, 0) == (BotAction.None, 1));
+var missing = new BotFiller();
+var steps = new List<BotAction>
+{
+    missing.Decide(1, 1, 0, 0).Action,       // a bot_quota már 1 (a megjegyzett érték), de bot nincs: figyelni kezd
+    missing.Decide(1, 1, 0, 9_000).Action,   // még vár
+    missing.Decide(1, 1, 0, 10_000).Action,  // 10 mp: 1. próba (0 → 1)
+    missing.Decide(1, 0, 0, 10_250).Action,  // a következő negyedmásodperc: vissza 1-re
+    missing.Decide(1, 1, 0, 20_000).Action,  // vár (20 mp a következő próbáig)
+    missing.Decide(1, 1, 0, 30_000).Action,  // 2. próba
+    missing.Decide(1, 0, 0, 30_250).Action,
+    missing.Decide(1, 1, 0, 50_000).Action,  // 3. próba: bot_add_t
+};
+Check("bot: pályaváltás után nem jön → 10 mp múlva újra beállítja, kétszer, utána bot_add_t", steps.SequenceEqual(new[]
+    { BotAction.None, BotAction.None, BotAction.Toggle, BotAction.SetQuota, BotAction.None, BotAction.Toggle, BotAction.SetQuota, BotAction.AddBot }),
+    string.Join(",", steps));
+Check("bot: ha a bot belép, a próbák nullázódnak", missing.Decide(1, 1, 1, 51_000).Action == BotAction.None && missing.Attempts == 0
+    && missing.Decide(1, 1, 0, 52_000).Action == BotAction.None && missing.Decide(1, 1, 0, 61_999).Action == BotAction.None
+    && missing.Decide(1, 1, 0, 62_000).Action == BotAction.Toggle);
+var mapChange = new BotFiller();
+mapChange.Decide(1, 1, 0, 0);
+mapChange.Reset();
+Check("bot: pályaváltáskor (Reset, bot_quota 0) a következő döntés újra 1-re állít", mapChange.Decide(1, 0, 0, 100) == (BotAction.SetQuota, 1));
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;
