@@ -505,7 +505,8 @@ public sealed partial class CS2HUNPlugin
             weapon.Length > 0 ? weapon : duel.Round.Name,
             Localizer["cs2hun.duel_card_opponent"].Value,
             ArenaBanner.Safe(other?.PlayerName ?? "?"),
-            other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value);
+            other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value,
+            Localizer["cs2hun.duel_card_header"].Value);
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
         {

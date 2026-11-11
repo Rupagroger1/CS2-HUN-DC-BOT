@@ -98,5 +98,6 @@
   "cs2hun.arena_forfeit_loss": "Sérülten hagytad el a párbajt: ez vereségnek számít az ELO-ban.",
   "cs2hun.arena_no_bot": "Ezen a pályán most nem tud bot belépni, ezért nincs ellenfeled. Amint jön egy játékos, kezdődik a párbaj; pályát váltani: {lime}rtv{default}",
   "cs2hun.arena_no_bot_switch": "Egyedül vagy, és ezen a pályán nem tud bot belépni, ezért {lime}{1} mp{default} múlva pályát váltunk: {gold}{0}{default}.",
-  "cs2hun.arena_no_bot_switch_cancel": "A pályaváltás elmarad: már nem vagy egyedül (vagy megjött a bot)."
+  "cs2hun.arena_no_bot_switch_cancel": "A pályaváltás elmarad: már nem vagy egyedül (vagy megjött a bot).",
+  "cs2hun.duel_card_header": "1V1 PÁRBAJ"
 }
