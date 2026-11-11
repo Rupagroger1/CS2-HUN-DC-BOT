@@ -366,9 +366,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
           Zeus-kör is”):
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
-            (1042 ELO)”; másodpercenként újraküldve kint marad `Arena.InfoSeconds` ideig (alapból 8 mp);
-          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR”, a kör neve nagyban és a szabály
-            egy mondatban, mind a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga). A név fehérből
+            (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
+            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. A sima kártyán az elválasztó pont árnyalata
+            másodpercenként, szemmel láthatatlanul változik: a CS2 doboza a tartalom változásakor méri ki a magasságát, és
+            ha az utolsó változás a nyílása közben jött, egysoros maradt, az „Ellenfél” sor nem látszott (2026-11-10, a
+            tulajdonos képe: „ARÉNA 1 · USP-S”, ellenfél nélkül);
+          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR” és a kör neve nagyban, a kör saját
+            színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga); magyarázó mondat nincs (2026-11-10, a tulajdonos:
+            „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”). A név fehérből
             a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy
             rövid hang szól (`Arena.SpecialSound`, üres = csendben). A betűméret végig ugyanaz, hogy a doboz ne váltson
             méretet;
@@ -414,6 +419,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         be”). A csapat nélkül maradt botot csapatba teszi. A percenkénti aréna-sorban a `bot_quota` is látszik. A
         várakozó játékos (aki csapatban van, de nincs ellenfele) nem tud csapatot váltani: a csapatot a rendszer
         osztja, a párbaj kezdetén.
+        **Bot nélküli pálya** (`Arena/BotMaps.cs`, `Arena/NoBotMaps.cs`, `Arena.NoBotSwitchSeconds`, alapból 10; a tulajdonos
+        döntése, 2026-11-10: „automatikus pályaváltás”): néhány Workshop-pályán a CS2 nem enged be botot (az am_anubis_p-n a
+        konzol szerint nyolc próba – bot_quota, bot_add_t – után sem jött, és a pálya betöltésekor: „Nav mesh … differ from
+        defaults. Please re-export the map”). A plugin megjegyzi, melyik pályán volt már bot és melyiken nem
+        (`plugins/CS2HUN/bot-maps.json`; a telepítés megtartja; ha még nincs, az am_anubis_p rossznak indul). Ha egyetlen
+        ember van fent, és nem jön bot (ismert rossz pályán 5 mp, különben a próbák után kb. 1 perc), a chatben szól, és
+        10 mp múlva egy olyan pályára vált a szavazás listájából (`RockTheVote/maplist.txt`, `host_workshop_map`), ahol már
+        volt bot (ha még nincs ilyen, bármelyik nem rossz pályára). Ha közben más is belép vagy megjön a bot, a váltás
+        elmarad. Két automatikus váltás között legalább 2 perc. Két vagy több játékosnál ezek a pályák is maradnak (páros
+        létszámnál bot nem is kell; háromnál a várakozó a chatben megtudja, és `rtv`-vel válthat). Ha egy rossz pályán
+        később mégis jön bot, jó lesz.
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **Feladás** (`Arena/DuelWatch.cs`, `Arena.ForfeitCounts`; 2026-11-10, átnézés: az ELO-vesztés ne legyen

@@ -28,8 +28,9 @@ public sealed class ArenaConfig
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
     [JsonPropertyName("HeadshotOnlyChance")] public double HeadshotOnlyChance { get; set; } = 0.07;
 
-    // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább.
-    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 8;
+    // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 2 mp-cel tovább
+    // (2026-11-10: 8 helyett 4, a tulajdonos szerint „túl hosszúnak tűnik”). Ha a párbaj előbb véget ér, a kártya is.
+    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 4;
 
     // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig egyáltalán nem mozdul
     // (nem nyom gombot, nem fordul, nem lép), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
@@ -39,6 +40,10 @@ public sealed class ArenaConfig
     // Feladás (2026-11-10, a tulajdonos kérése): aki párbaj közben, már sérülten kilép, nézőnek megy vagy megöli magát,
     // vereséget kap az ELO-ban (a bot rögzíti). false = kikapcsolva.
     [JsonPropertyName("ForfeitCounts")] public bool ForfeitCounts { get; set; } = true;
+
+    // Bot nélküli pálya (2026-11-10, a tulajdonos döntése): ha egyetlen ember van fent, és a pályán nem tud bot belépni,
+    // ennyi mp múlva (a chatben szól előtte) egy olyan pályára vált, ahol már volt bot. 0 = kikapcsolva (csak szól).
+    [JsonPropertyName("NoBotSwitchSeconds")] public int NoBotSwitchSeconds { get; set; } = 10;
 
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";

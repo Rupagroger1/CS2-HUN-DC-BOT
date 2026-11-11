@@ -51,9 +51,7 @@
   "cs2hun.arena_no_queue": "Itt nincs várólista: a párbaj után rögtön jön az új ellenfél. Szünet: {lime}!afk",
   "cs2hun.arena_special_header": "KÜLÖNLEGES KÖR",
   "cs2hun.arena_special_noscope_title": "NOSCOPE KÖR",
-  "cs2hun.arena_special_noscope_hint": "A távcső nem nyílik – csípőből lőj!",
   "cs2hun.arena_special_headshot_title": "CSAK FEJLÖVÉS",
-  "cs2hun.arena_special_headshot_hint": "Csak a fejre leadott találat sebez!",
   "cs2hun.role_clan": "★ {0}",
   "cs2hun.role_owner": "TULAJ",
   "cs2hun.role_admin": "ADMIN",
@@ -86,9 +84,7 @@
   "cs2hun.duel_card_arena": "ARÉNA {0}",
   "cs2hun.duel_card_opponent": "Ellenfél:",
   "cs2hun.arena_special_knife_title": "KÉSKÖR",
-  "cs2hun.arena_special_knife_hint": "Csak kés – minden szúrás számít!",
   "cs2hun.arena_special_zeus_title": "ZEUS-KÖR",
-  "cs2hun.arena_special_zeus_hint": "Csak Zeus, kés nélkül – közelről lőj!",
   "cs2hun.duel_card_bot": "bot",
   "cs2hun.duel_card_elo": "{0} ELO",
   "cs2hun.guns_cat_egyeb": "EGYÉB KÖRÖK",
@@ -100,5 +96,7 @@
   "cs2hun.arena_idle_opponent": "Az ellenfeled ({gold}{0}{default}) nem mozdult, szünetre került. Új ellenfelet kapsz.",
   "cs2hun.arena_forfeit_win": "{gold}{0}{default} sérülten hagyta el a párbajt: a győzelem a tiéd (az ELO-ban is).",
   "cs2hun.arena_forfeit_loss": "Sérülten hagytad el a párbajt: ez vereségnek számít az ELO-ban.",
-  "cs2hun.arena_no_bot": "Ezen a pályán most nem tud bot belépni, ezért nincs ellenfeled. Amint jön egy játékos, kezdődik a párbaj; pályát váltani: {lime}rtv{default}"
+  "cs2hun.arena_no_bot": "Ezen a pályán most nem tud bot belépni, ezért nincs ellenfeled. Amint jön egy játékos, kezdődik a párbaj; pályát váltani: {lime}rtv{default}",
+  "cs2hun.arena_no_bot_switch": "Egyedül vagy, és ezen a pályán nem tud bot belépni, ezért {lime}{1} mp{default} múlva pályát váltunk: {gold}{0}{default}.",
+  "cs2hun.arena_no_bot_switch_cancel": "A pályaváltás elmarad: már nem vagy egyedül (vagy megjött a bot)."
 }

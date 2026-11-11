@@ -347,16 +347,26 @@ Check("kártya: 8 mp-ig kint marad (másodpercenként újraküldve, a kockák k�
     && normal.Zip(normal.Skip(1)).All(p => p.Second.AtMs - p.First.AtMs <= p.First.Seconds * 1000));
 Check("kártya: az első kocka azonnal, utána időrendben", normal[0].AtMs == 0 && normal.Zip(normal.Skip(1)).All(p => p.Second.AtMs > p.First.AtMs));
 Check("kártya: nincs a sor szélére tett jel (a „»» … ««” új sorba tört)", normal.Concat(ArenaBanner.Frames(card, DuelKind.NoScope,
-    new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR", "A távcső nem nyílik – csípőből lőj!"), 8)).All(f => !f.Html.Contains('»') && !f.Html.Contains('«')));
-var noscope = ArenaBanner.Frames(card, DuelKind.NoScope, new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR", "A távcső nem nyílik – csípőből lőj!"), 8);
-Check("különleges kör: fejléc, a kör neve, a szabály és a kártya minden kockán", noscope.All(f => f.Html.Contains("KÜLÖNLEGES KÖR")
-    && f.Html.Contains("NOSCOPE KÖR") && f.Html.Contains("csípőből") && f.Html.Contains("ARÉNA 1") && f.Html.Contains("Matyi")));
+    new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR"), 8)).All(f => !f.Html.Contains('»') && !f.Html.Contains('«')));
+var noscope = ArenaBanner.Frames(card, DuelKind.NoScope, new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR"), 8);
+Check("különleges kör: fejléc, a kör neve és a kártya minden kockán", noscope.All(f => f.Html.Contains("KÜLÖNLEGES KÖR")
+    && f.Html.Contains("NOSCOPE KÖR") && f.Html.Contains("ARÉNA 1") && f.Html.Contains("Matyi")));
+// 2026-11-10, a tulajdonos: „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”.
+Check("különleges kör: nincs magyarázó mondat (csak a fejléc, a kör neve és a kártya: 4 sor)", noscope.All(f => !f.Html.Contains("csípőből")
+    && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 3));
+Check("a kártya alapból 4 mp-ig kint (különleges körnél 6)", new ArenaConfig().InfoSeconds == 4
+    && ArenaBanner.EndMs(ArenaBanner.Frames(card, DuelKind.Normal, null, new ArenaConfig().InfoSeconds)) == 4000
+    && ArenaBanner.EndMs(ArenaBanner.Frames(card, DuelKind.Zeus, new SpecialText("KÜLÖNLEGES KÖR", "ZEUS-KÖR"), new ArenaConfig().InfoSeconds)) is >= 6000 and <= 6500);
 // 2026-11-10 (a tulajdonos videója): a doboz ne váltson méretet; a kockák minden képkockán újraküldve (CenterShow.cs).
 static string Sizes(string html) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(html, "fontSize-[a-z]+").Select(m => m.Value));
 Check("különleges kör: fehér villanás, utána lüktet (két árnyalat); a betűméret (a doboz mérete) végig ugyanaz",
     noscope[0].Html.Contains("#FFFFFF'>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
     && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2 && noscope.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
 Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
+// 2026-11-10 (a tulajdonos képe: „ARÉNA 1 · USP-S”, ellenfél nélkül): a doboz a tartalom változásakor méri ki a magasságát.
+Check("sima kártya: a villanás után is másodpercenként változik (a doboz újramér, az „Ellenfél” sor is látszik)",
+    normal.Where(f => f.AtMs >= 1000).Zip(normal.Where(f => f.AtMs >= 1000).Skip(1)).All(p => p.First.Html != p.Second.Html)
+    && normal.Where(f => f.AtMs >= 1000).All(f => f.Html.Contains("Ellenfél:") && f.Html.Contains("Matyi")));
 Check("kocka az időben: azonnal az első, 150 ms-tól a borostyán fegyvernév, a végén az utolsó", ArenaBanner.FrameAt(normal, 0) == normal[0].Html
     && ArenaBanner.FrameAt(normal, 149) == normal[0].Html && ArenaBanner.FrameAt(normal, 150) == normal[1].Html
     && ArenaBanner.FrameAt(normal, 7999) == normal[^1].Html && ArenaBanner.FrameAt(new List<BannerFrame>(), 5) == "");
@@ -367,7 +377,7 @@ Check("különleges kör: 2 mp-cel tovább kint (10 mp)", noscope[^1].AtMs is >=
 var (noscopeColor, _) = ArenaBanner.Colors(DuelKind.NoScope);
 var colors = new[] { DuelKind.NoScope, DuelKind.HeadshotOnly, DuelKind.Knife, DuelKind.Zeus }.Select(k => ArenaBanner.Colors(k).Accent).ToList();
 Check("különleges körök saját színnel (noscope, fejlövés, kés, Zeus mind más)", colors.Distinct().Count() == 4 && noscope.All(f => f.Html.Contains(noscopeColor)));
-var longTitle = ArenaBanner.Frames(card, DuelKind.HeadshotOnly, new SpecialText("KÜLÖNLEGES KÖR", "CSAK FEJLÖVÉS", "Csak a fejre leadott találat sebez!"), 8);
+var longTitle = ArenaBanner.Frames(card, DuelKind.HeadshotOnly, new SpecialText("KÜLÖNLEGES KÖR", "CSAK FEJLÖVÉS"), 8);
 Check("hosszabb név (CSAK FEJLÖVÉS) egy fokkal kisebb, hogy ne törjön", longTitle.All(f => f.Html.Contains("fontSize-l' color") && !f.Html.Contains("fontSize-xl")));
 Check("egyedi kör: noscope, csak fejlövés, kés és Zeus; a többi sima",
     ArenaBanner.KindOf(new("weapon_awp", "", ArenaSpecial.NoScope)) == DuelKind.NoScope
@@ -427,6 +437,31 @@ var mapChange = new BotFiller();
 mapChange.Decide(1, 1, 0, 0);
 mapChange.Reset();
 Check("bot: pályaváltáskor (Reset, bot_quota 0) a következő döntés újra 1-re állít", mapChange.Decide(1, 0, 0, 100) == (BotAction.SetQuota, 1));
+
+// --- Bot nélküli pálya (BotMaps.cs; 2026-11-10, a tulajdonos döntése: automatikus pályaváltás) ---
+var voteMaps = BotMaps.ParseMapList("// a telepítő írja\nam_blackline:3070000001\nam_anubis_p:3242420753\n\nam_pro_wf:3306398735\nrossz sor\nnincs_id:\nforgottenyard_arenas:3070000004\n");
+Check("pályalista: a „név:azonosító” sorok, a megjegyzés és a hibás sor kimarad", voteMaps.Count == 4
+    && voteMaps[0] == new VoteMap("am_blackline", "3070000001") && voteMaps[1].Id == "3242420753");
+var botMaps = new BotMaps();
+Check("rossz pálya: megjegyzi; ugyanaz újra nem változás", botMaps.MarkBad("am_anubis_p") && !botMaps.MarkBad("am_anubis_p") && botMaps.IsBad("am_anubis_p"));
+Check("jó pálya: megjegyzi; a rosszból jó lesz, ha mégis jön bot", botMaps.MarkGood("am_blackline") && botMaps.MarkBad("am_pro_wf")
+    && botMaps.MarkGood("am_pro_wf") && !botMaps.IsBad("am_pro_wf") && botMaps.IsGood("am_pro_wf") && botMaps.MarkBad("am_pro_wf"));
+var targets = Enumerable.Range(0, 200).Select(_ => botMaps.PickTarget(voteMaps, "am_anubis_p", rng)?.Name).Distinct().ToList();
+Check("váltás: csak jó pályára, ha van (nem a mostanira, nem rosszra)", targets.SequenceEqual(new[] { "am_blackline" }), string.Join(",", targets));
+var fresh = new BotMaps();
+fresh.MarkBad("am_anubis_p");
+var unknown = Enumerable.Range(0, 300).Select(_ => fresh.PickTarget(voteMaps, "am_anubis_p", rng)?.Name).Distinct().OrderBy(x => x).ToList();
+Check("váltás: ha még nincs ismert jó pálya, bármelyik nem rossz (a mostanit kivéve)", unknown.SequenceEqual(new[] { "am_blackline", "am_pro_wf", "forgottenyard_arenas" }), string.Join(",", unknown));
+var allBad = new BotMaps();
+foreach (var m in voteMaps) allBad.MarkBad(m.Name);
+Check("váltás: ha minden pálya rossz, vagy üres a lista, nincs hová (marad, és a chat szól)", allBad.PickTarget(voteMaps, "x", rng) == null
+    && new BotMaps().PickTarget(new List<VoteMap>(), "x", rng) == null);
+var reloaded = BotMaps.FromJson(botMaps.ToJson());
+Check("mentés és visszatöltés: a jó és a rossz pályák megmaradnak", reloaded.IsGood("am_blackline") && reloaded.IsBad("am_anubis_p") && reloaded.IsBad("am_pro_wf")
+    && !reloaded.IsGood("am_pro_wf"), botMaps.ToJson());
+Check("hibás fájl: üres lista (a plugin újra megtanulja)", !BotMaps.FromJson("{nem json").IsBad("am_anubis_p")
+    && !BotMaps.FromJson("[]").IsBad("am_anubis_p") && BotMaps.FromJson("{\"bad\": [\"am_x\", 5]}").IsBad("am_x"));
+Check("alapbeállítás: 10 mp múlva vált", new ArenaConfig().NoBotSwitchSeconds == 10);
 
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;
