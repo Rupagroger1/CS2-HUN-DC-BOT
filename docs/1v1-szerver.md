@@ -367,10 +367,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           Zeus-kör is”):
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
-            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. A sima kártyán az elválasztó pont árnyalata
-            másodpercenként, szemmel láthatatlanul változik: a CS2 doboza a tartalom változásakor méri ki a magasságát, és
-            ha az utolsó változás a nyílása közben jött, egysoros maradt, az „Ellenfél” sor nem látszott (2026-11-10, a
-            tulajdonos képe: „ARÉNA 1 · USP-S”, ellenfél nélkül);
+            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. Fölötte kis fejléc: „1V1 PÁRBAJ”. Fejléc nélkül a
+            CS2 az „Ellenfél” sort nem mutatta, csak az „ARÉNA 1 · USP-S” sort (2026-11-10 és 11-11, a tulajdonos képei),
+            pedig a szerver elküldte; a fejléccel kezdődő különleges kártyán ugyanez a sor mindig látszott. (Az első
+            próbálkozás, a sor árnyalatának másodpercenkénti változtatása, nem segített, kikerült.);
           - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR” és a kör neve nagyban, a kör saját
             színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga); magyarázó mondat nincs (2026-11-10, a tulajdonos:
             „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”). A név fehérből

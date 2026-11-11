@@ -363,10 +363,15 @@ Check("különleges kör: fehér villanás, utána lüktet (két árnyalat); a b
     noscope[0].Html.Contains("#FFFFFF'>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
     && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2 && noscope.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
 Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
-// 2026-11-10 (a tulajdonos képe: „ARÉNA 1 · USP-S”, ellenfél nélkül): a doboz a tartalom változásakor méri ki a magasságát.
-Check("sima kártya: a villanás után is másodpercenként változik (a doboz újramér, az „Ellenfél” sor is látszik)",
-    normal.Where(f => f.AtMs >= 1000).Zip(normal.Where(f => f.AtMs >= 1000).Skip(1)).All(p => p.First.Html != p.Second.Html)
-    && normal.Where(f => f.AtMs >= 1000).All(f => f.Html.Contains("Ellenfél:") && f.Html.Contains("Matyi")));
+// 2026-11-10 és 11-11 (a tulajdonos képei: „ARÉNA 1 · AWP”, ellenfél nélkül): fejléc nélkül a CS2 az „Ellenfél” sort nem
+// mutatta; a fejléccel kezdődő különleges kártyán ugyanez a sor látszott. A sima kártya is fejléccel kezdődik.
+var headed = ArenaBanner.Frames(card with { Header = "1V1 PÁRBAJ" }, DuelKind.Normal, null, 4);
+Check("sima kártya: kis fejléccel kezdődik (mint a különleges), alatta az aréna és a fegyver, legalul az ellenfél (3 sor)",
+    headed.All(f => f.Html.StartsWith("<font class='fontSize-s'") && f.Html.Contains("1V1 PÁRBAJ</font><br>")
+        && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 2
+        && f.Html.IndexOf("ARÉNA 1") < f.Html.IndexOf("Ellenfél:") && f.Html.Contains("Matyi")), headed[1].Html);
+Check("különleges kártya: a saját fejléce marad (a sima kártya fejléce nincs benne)", ArenaBanner.Frames(card with { Header = "1V1 PÁRBAJ" }, DuelKind.NoScope,
+    new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR"), 4).All(f => !f.Html.Contains("1V1 PÁRBAJ") && f.Html.StartsWith("<font class='fontSize-s'")));
 Check("kocka az időben: azonnal az első, 150 ms-tól a borostyán fegyvernév, a végén az utolsó", ArenaBanner.FrameAt(normal, 0) == normal[0].Html
     && ArenaBanner.FrameAt(normal, 149) == normal[0].Html && ArenaBanner.FrameAt(normal, 150) == normal[1].Html
     && ArenaBanner.FrameAt(normal, 7999) == normal[^1].Html && ArenaBanner.FrameAt(new List<BannerFrame>(), 5) == "");
