@@ -8,12 +8,15 @@
 #                      lekérdezésre (A2S: pálya, játékosok) és az indítási parancs sablonja (titkos értékek nélkül).
 #   install-plugins  - a Metamod:Source 2.0 (Linux) és a CounterStrikeSharp (with-runtime, Linux) legfrissebb kiadásának
 #                      telepítése a game/csgo mappába, a gameinfo.gi sor beírása, újraindítás és ellenőrzés. Többször is
-#                      futtatható: a meglévő fájlokat frissíti, a gameinfo.gi sort csak egyszer írja be.
+#                      futtatható: a meglévő fájlokat frissíti, a gameinfo.gi sort csak egyszer írja be. A telepített
+#                      csomagok nevét a szerverre is feljegyzi (PLUGINS_VERSION_FILE), és törli a javítás jelölőjét.
 #   patch-gameinfo   - csak a gameinfo.gi sor visszaírása és újraindítás (ha egy CS2-frissítés felülírta).
 #   update           - CS2-frissítés, ha kell: ha a Steam a szervert elavultnak látja („bad_version”), nincs rajta
 #                      játékos és más futás sem dolgozik a szerveren, újraindítja (a Cybrancee indításkor frissít),
 #                      visszaírja a gameinfo.gi sort, ha a frissítés kivette, és ellenőrzi. Az ütemezett ellenőrzés is
-#                      ezzel kezd (UPDATE_CHECK=true).
+#                      ezzel kezd (UPDATE_CHECK=true). Ha a szerver a frissítés után nem jön fel (a régi CounterStrikeSharp
+#                      összeomlasztja), automatikus javítás: a Metamod és a CounterStrikeSharp legfrissebb kiadása, és
+#                      újraindítás; ha még nincs javított kiadás, a következő ellenőrzések újrapróbálják.
 #   install-arena    - a K4-Arenas aréna plugin legfrissebb kiadása (a K4-Arenas-Bots kiegészítővel: bot csak páratlan
 #                      létszámnál lép be, hogy mindenkinek jusson ellenfél): MySQL-adatbázis a játékszervernek (a panelen, ha még
 #                      nincs), a plugin feltöltése, első indítás (ekkor készül a beállítófájl), az adatbázis beírása, a
@@ -64,6 +67,11 @@ GITHUB_API="${GITHUB_API:-https://api.github.com}"
 CSS_REPO="roflmuffin/CounterStrikeSharp"
 K4_REPO="KitsuneLab-Development/K4-Arenas"
 CSS_DIR="${CSGO_DIR}/addons/counterstrikesharp"
+# Az automatikus javítás jegyzetei a szerveren: a telepített Metamod- és CounterStrikeSharp-csomag neve (install-plugins
+# írja), és a jelölő, ha egy CS2-frissítés után a szerver nem jött fel (a következő ellenőrzések ebből tudják, hogy
+# újra kell próbálni).
+PLUGINS_VERSION_FILE="${CSS_DIR}/cs2hun-installed.txt"
+REPAIR_MARKER="${CSS_DIR}/cs2hun-repair-pending.txt"
 K4_CONFIG="${CSS_DIR}/configs/plugins/K4-Arenas/K4-Arenas.json"
 K4_LANG_DIR="${CSS_DIR}/plugins/K4-Arenas/lang"
 CORE_CONFIG="${CSS_DIR}/configs/core.json"
@@ -274,23 +282,48 @@ check_access() {
 }
 
 # --- Letöltés és telepítés --------------------------------------------------------------------------------------------
+# A Metamod legfrissebb (2.0-s) Linuxos csomagjának neve, letöltés nélkül; ha nem kérdezhető le vagy váratlan, 1.
+latest_metamod_name() {
+  local name
+  name="$(curl -fsSL --retry 3 --max-time 30 "${MMS_DROP}/mmsource-latest-linux" | tr -d '\r\n')" || return 1
+  if [[ ! "$name" =~ ^mmsource-2\.[0-9.]+-git[0-9]+-linux\.tar\.gz$ ]]; then
+    echo "::warning::Váratlan Metamod-fájlnév: '${name}'" >&2
+    return 1
+  fi
+  echo "$name"
+}
+
 download_metamod() {
   local name
-  name="$(curl -fsSL --retry 3 --max-time 30 "${MMS_DROP}/mmsource-latest-linux" | tr -d '\r\n')"
-  [[ "$name" =~ ^mmsource-2\.[0-9.]+-git[0-9]+-linux\.tar\.gz$ ]] || { echo "::error::Váratlan Metamod-fájlnév: '${name}'"; exit 1; }
+  name="$(latest_metamod_name)" || { echo "::error::A Metamod legfrissebb csomagjának neve nem kérdezhető le." >&2; exit 1; }
   curl -fsSL --retry 3 --max-time 300 -o "${WORK}/${name}" "${MMS_DROP}/${name}"
   echo "$name"
 }
 
-download_css() {
+# A CounterStrikeSharp legfrissebb kiadásának with-runtime Linuxos csomagja, letöltés nélkül: „név|cím”; hibánál 1.
+latest_css_release() {
   local release name url
   release="$(curl -fsSL --retry 3 --max-time 30 -H "Authorization: Bearer ${GITHUB_TOKEN:-}" \
-    "${GITHUB_API}/repos/${CSS_REPO}/releases/latest")"
-  name="$(jq -r '[.assets[] | select(.name | test("^counterstrikesharp-with-runtime-linux-[0-9.]+\\.zip$"))][0].name // empty' <<<"$release")"
-  url="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$release")"
-  [[ -n "$name" && -n "$url" ]] || { echo "::error::Nem található a CounterStrikeSharp with-runtime Linux csomagja a legfrissebb kiadásban."; exit 1; }
-  curl -fsSL --retry 3 --max-time 600 -o "${WORK}/${name}" "$url"
+    "${GITHUB_API}/repos/${CSS_REPO}/releases/latest")" || return 1
+  name="$(jq -r '[.assets[] | select(.name | test("^counterstrikesharp-with-runtime-linux-[0-9.]+\\.zip$"))][0].name // empty' <<<"$release" 2>/dev/null)" || return 1
+  url="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$release" 2>/dev/null)" || return 1
+  [[ -n "$name" && -n "$url" ]] || return 1
   echo "$name|$url"
+}
+
+download_css() {
+  local info
+  info="$(latest_css_release)" || { echo "::error::Nem található a CounterStrikeSharp with-runtime Linux csomagja a legfrissebb kiadásban." >&2; exit 1; }
+  curl -fsSL --retry 3 --max-time 600 -o "${WORK}/${info%%|*}" "${info#*|}"
+  echo "$info"
+}
+
+# A két csomag legfrissebb kiadásának neve egy sorban („mmsource-… counterstrikesharp-…”); ha nem kérdezhető le, 1.
+latest_plugins() {
+  local mm css
+  mm="$(latest_metamod_name)" || return 1
+  css="$(latest_css_release)" || return 1
+  echo "${mm} ${css%%|*}"
 }
 
 # Feltöltés a panel aláírt feltöltési címére (közvetlenül a node-ra, a nagy fájl miatt).
@@ -1571,11 +1604,16 @@ other_runs_active() {
 }
 
 update_check() {
-  local address listing required info players bots humans since i
+  local address listing required info players bots humans since i up=""
   address="$(server_address)"
   if [[ -z "$address" ]]; then
     echo "::warning::A panel nem adta meg a szerver címét: a CS2-frissítés ellenőrzése kimarad."
     return 0
+  fi
+  # Ha egy korábbi frissítés után a szerver nem jött fel, előbb az újrapróbálás.
+  if exists "$CSS_DIR" "$(basename "$REPAIR_MARKER")"; then
+    retry_repair "$address"
+    if [[ -n "$REPAIR_HANDLED" ]]; then return 0; fi
   fi
   listing="$(steam_listing "$address")"
   case "$listing" in
@@ -1631,9 +1669,24 @@ update_check() {
     since="$(date +%s)"
     restart_server
   fi
-  VERIFY_TIMEOUT_SECONDS="${UPDATE_VERIFY_TIMEOUT_SECONDS:-600}" verify_plugins "$since"
-  wait_query "${UPDATE_VERIFY_TIMEOUT_SECONDS:-600}" kötelező
+  if came_up "$since" "${UPDATE_VERIFY_TIMEOUT_SECONDS:-600}"; then up=true; fi
   stop_console_capture
+  show_css_log
+  if [[ -z "$up" ]]; then
+    # Automatikus javítás (2026-11-12): az 1.41.9.7-es CS2 után a CounterStrikeSharp 1.0.378 a pálya betöltésekor
+    # összeomlasztotta a szervert, a panel a második gyors összeomlás után nem indította újra, és a szerver fél napig
+    # állt. A javított CounterStrikeSharp (1.0.380) addigra kint volt.
+    echo "::warning::A frissítés után a szerver nem jött fel: automatikus javítás (a Metamod és a CounterStrikeSharp legfrissebb kiadása)."
+    # A jelölő már most felkerül: ha a futás közben megszakad (pl. a munkafolyamat időkorlátja), a következő ellenőrzés folytatja.
+    mark_repair_pending "a CS2-frissítés${required:+ (${required})} után nem jött fel; javítás folyamatban"
+    repair_attempt "frissítés után"
+    if [[ "$REPAIR_RESULT" != "ok" ]]; then
+      repair_failed "a CS2-frissítés${required:+ (${required})} után"
+      exit 1
+    fi
+    clear_repair_marker
+    summary "- ✅ Automatikus javítás: a legfrissebb Metamod és CounterStrikeSharp felkerült, a szerver újra fut"
+  fi
   # A szerver az indulás után jelentkezik be újra a Steamnél; ez eltarthat egy-két percig.
   for (( i = 0; i < ${STEAM_RECHECK_TRIES:-12}; i++ )); do
     listing="$(steam_listing "$address")"
@@ -1647,6 +1700,216 @@ update_check() {
   fi
   echo "A szerver frissült (${required:-új CS2}), a pluginok betöltődtek, és a Steam újra listázza."
   summary "- ✅ A szerver frissült (${required:-új CS2}), a Steam újra listázza"
+}
+
+# --- Automatikus javítás --------------------------------------------------------------------------------------------
+# A Metamod és a CounterStrikeSharp a CS2 belső felépítésére épül: egy CS2-frissítés után a régi változatuk összeomlaszthatja
+# a szervert (az 1.41.9.7 után így állt fél napig). A javított kiadás általában órákon belül megjelenik. Ezért ha a
+# frissítés után a szerver nem jön fel, a munkafolyamat felteszi a legfrissebb kiadásukat, és újraindít; ha még nincs
+# újabb, a szerveren jelölőt hagy (REPAIR_MARKER), és minden ütemezett ellenőrzés újra megnézi. Jelölő nélkül egy leállított
+# szervert sosem indít el (lehet, hogy szándékosan áll).
+
+# A szerverre utoljára telepített két csomag neve (install-plugins jegyzi fel), vagy üres, ha nem tudni.
+installed_plugins() {
+  local content
+  exists "$CSS_DIR" "$(basename "$PLUGINS_VERSION_FILE")" || return 0
+  content="$(read_file "$PLUGINS_VERSION_FILE")"
+  content="${content%%$'\n'*}"
+  echo "${content//$'\r'/}"
+}
+
+# A Metamod és a CounterStrikeSharp legfrissebb kiadásának feltöltése (futó szervert előbb leállít), a gameinfo.gi sor, és
+# a telepített csomagok nevének feljegyzése. A szervert nem indítja el.
+install_plugins() {
+  local mm_name css_info css_name css_url note
+  mm_name="$(download_metamod)"
+  css_info="$(download_css)"
+  css_name="${css_info%%|*}"
+  css_url="${css_info#*|}"
+  summary "- Metamod: \`${mm_name}\`"
+  summary "- CounterStrikeSharp: \`${css_name}\`"
+  if [[ "$DRY_RUN" != "true" && "$(state)" != "offline" ]]; then
+    power stop
+    wait_state offline 120 || true
+  fi
+  install_archive "${WORK}/${mm_name}" "${MMS_DROP}/${mm_name}"
+  install_archive "${WORK}/${css_name}" "$css_url"
+  patch_gameinfo
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  note="${WORK}/plugins-version.txt"
+  printf '%s %s\n' "$mm_name" "$css_name" > "$note"
+  write_text "$PLUGINS_VERSION_FILE" "$note"
+}
+
+mark_repair_pending() {
+  local note="${WORK}/repair-pending.txt"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  printf '%s: %s\n' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$1" > "$note"
+  write_text "$REPAIR_MARKER" "$note"
+}
+
+clear_repair_marker() {
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  exists "$CSS_DIR" "$(basename "$REPAIR_MARKER")" || return 0
+  delete_files "$CSS_DIR" "$(basename "$REPAIR_MARKER")"
+  echo "A javítás jelölője törölve."
+}
+
+# Feljött-e a szerver az indítás után: friss CounterStrikeSharp-napló és válasz a lekérdezésre. Ha közben leáll, és
+# OFFLINE_GIVEUP_SECONDS-ig leállva marad (a panel egy gyors második összeomlás után nem indítja újra: „Aborting automatic
+# restart”), nem vár tovább. 0: feljött; 1: nem. (Feltételben hívjuk: belül minden hibát maga kezel.)
+came_up() {
+  local since="$1" timeout="$2" deadline address newest modified modified_epoch css="" info offline_since=-1
+  address="$(server_address)"
+  deadline=$((SECONDS + timeout))
+  while (( SECONDS < deadline )); do
+    sleep "$POLL_SECONDS"
+    if [[ -z "$css" ]]; then
+      newest="$(newest_css_log)"
+      modified="${newest#*$'\t'}"
+      modified_epoch="$(date -d "$modified" +%s 2>/dev/null || echo 0)"
+      if [[ -n "$newest" && "$newest" != *null* ]] && (( modified_epoch >= since )); then
+        css="${newest%%$'\t'*}"
+        echo "A CounterStrikeSharp betöltődött (friss napló: ${css})."
+        summary "- ✅ A Metamod és a CounterStrikeSharp betöltődött."
+      fi
+    fi
+    if [[ -n "$css" ]]; then
+      [[ -n "$address" ]] || return 0
+      if info="$(query_server "$address")"; then
+        IFS=$'\t' read -r QUERY_MAP QUERY_PLAYERS QUERY_MAX QUERY_BOTS QUERY_NAME <<<"$info"
+        echo "A szerver válaszol (${address}): pálya: ${QUERY_MAP}, játékosok: ${QUERY_PLAYERS}/${QUERY_MAX} (ebből bot: ${QUERY_BOTS}), név: ${QUERY_NAME}"
+        summary "- Szerver: \`${QUERY_MAP}\`, ${QUERY_PLAYERS}/${QUERY_MAX} játékos (bot: ${QUERY_BOTS})"
+        return 0
+      fi
+    fi
+    if [[ "$(state)" == "offline" ]]; then
+      (( offline_since >= 0 )) || offline_since=$SECONDS
+      if (( SECONDS - offline_since >= ${OFFLINE_GIVEUP_SECONDS:-60} )); then
+        echo "::warning::A szerver az indítás után leállt, és leállva maradt: összeomlott (a panel nem indítja újra)."
+        return 1
+      fi
+    else
+      offline_since=-1
+    fi
+  done
+  if [[ -n "$css" ]]; then
+    echo "::warning::A CounterStrikeSharp betöltődött, de a szerver ${timeout} mp alatt sem válaszolt a lekérdezésre (${address})."
+  else
+    echo "::warning::Az indítás után ${timeout} mp-en belül nem jelent meg friss CounterStrikeSharp-napló."
+  fi
+  return 1
+}
+
+# Válaszol-e a szerver a lekérdezésre legfeljebb <mp> másodpercen belül (közben ha leáll, nem).
+server_answers() {
+  local address="$1" deadline=$((SECONDS + $2))
+  while :; do
+    query_server "$address" > /dev/null && return 0
+    (( SECONDS < deadline )) || return 1
+    [[ "$(state)" != "offline" ]] || return 1
+    sleep "$POLL_SECONDS"
+  done
+}
+
+# A javítás egy kísérlete. $1: „frissítés után” (ha nincs újabb kiadás, nem indít újra: a szerver épp most nem jött fel
+# vele) vagy „újrapróbálás” (akkor is elindítja: a Cybrancee indításkor a CS2-t is frissíti, egy CS2-javítás is segíthet).
+# Eredmény a REPAIR_RESULT-ban: ok, nincs-újabb, újabbal-sem, nem-tudni (a legfrissebb kiadás nem volt lekérdezhető) vagy
+# kimaradt (próbafutás).
+REPAIR_RESULT=""
+REPAIR_LATEST=""
+repair_attempt() {
+  local mode="$1" installed newer="" since
+  REPAIR_RESULT=""
+  installed="$(installed_plugins)"
+  if ! REPAIR_LATEST="$(latest_plugins)"; then
+    echo "::warning::A Metamod vagy a CounterStrikeSharp legfrissebb kiadása most nem kérdezhető le."
+    REPAIR_RESULT="nem-tudni"
+    return 0
+  fi
+  if [[ "$REPAIR_LATEST" != "$installed" ]]; then
+    newer=true
+    echo "Javítás: a Metamod és a CounterStrikeSharp legfrissebb kiadása kerül fel (most fent: ${installed:-nem tudni}; legfrissebb: ${REPAIR_LATEST})."
+  else
+    echo "A legfrissebb Metamod és CounterStrikeSharp már fent van (${installed}): még nincs javított kiadás."
+    if [[ "$mode" != "újrapróbálás" ]]; then
+      REPAIR_RESULT="nincs-újabb"
+      return 0
+    fi
+    echo "Újrapróbálás: elindítom a szervert (a Cybrancee indításkor a CS2-t is frissíti)."
+  fi
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: a javítás kimarad."
+    REPAIR_RESULT="kimaradt"
+    return 0
+  fi
+  if [[ -n "$newer" ]]; then install_plugins; fi
+  since="$(date +%s)"
+  start_console_capture
+  restart_server
+  if ! gameinfo_patched; then
+    echo "Az indítás kivette a gameinfo.gi Metamod-sorát: visszaírom, és még egyszer újraindítom."
+    patch_gameinfo
+    since="$(date +%s)"
+    restart_server
+  fi
+  if came_up "$since" "${UPDATE_VERIFY_TIMEOUT_SECONDS:-600}"; then REPAIR_RESULT="ok"; fi
+  stop_console_capture
+  show_css_log
+  [[ "$REPAIR_RESULT" == "ok" ]] && return 0
+  if [[ -n "$newer" ]]; then REPAIR_RESULT="újabbal-sem"; else REPAIR_RESULT="nincs-újabb"; fi
+}
+
+# A sikertelen javítás: jelölő a szerveren (a következő ellenőrzések újrapróbálják) és érthető hibaüzenet.
+repair_failed() {
+  local when="$1" why
+  case "$REPAIR_RESULT" in
+    nincs-újabb) why="a legfrissebb Metamod és CounterStrikeSharp már fent van (${REPAIR_LATEST}), még nincs javított kiadás" ;;
+    újabbal-sem) why="a legfrissebb Metamoddal és CounterStrikeSharp-pal (${REPAIR_LATEST}) sem jött fel" ;;
+    *) why="a Metamod és a CounterStrikeSharp legfrissebb kiadása most nem volt lekérdezhető" ;;
+  esac
+  mark_repair_pending "${when} nem jött fel: ${why}"
+  echo "::error::A szerver ${when} nem jött fel, és ${why}. A szerver áll. Minden ütemezett ellenőrzés újrapróbálja: ha megjelenik újabb kiadás, felteszi és elindítja. Kézzel: install-plugins (vagy watch az összeomlás soraiért)."
+  summary "- ❌ A szerver ${when} nem jött fel: ${why}. A következő ellenőrzések újrapróbálják."
+}
+
+# A jelölő megléte esetén (update_check eleje): ha a szerver azóta rendbe jött (kézzel vagy magától), a jelölőt törli, és a
+# szokásos ellenőrzés jön; különben újrapróbálja a javítást (REPAIR_HANDLED=true: a szokásos ellenőrzés kimarad).
+REPAIR_HANDLED=""
+retry_repair() {
+  local address="$1" note
+  REPAIR_HANDLED=""
+  note="$(read_file "$REPAIR_MARKER")"
+  echo "Egy korábbi CS2-frissítés után a szerver nem jött fel (${note%%$'\n'*})."
+  if [[ "$(state)" != "offline" ]] && server_answers "$address" "${REPAIR_PROBE_SECONDS:-120}"; then
+    echo "A szerver azóta fut és válaszol."
+    summary "- A szerver újra fut (a korábbi frissítés utáni javítás jelölője törölve)"
+    clear_repair_marker
+    return 0
+  fi
+  REPAIR_HANDLED=true
+  if other_runs_active; then
+    echo "::warning::Egy másik futás épp a szerveren dolgozik (vagy nem tudni): az újrapróbálás most kimarad."
+    summary "- Javítás elhalasztva: másik futás dolgozik a szerveren"
+    return 0
+  fi
+  repair_attempt "újrapróbálás"
+  case "$REPAIR_RESULT" in
+    ok)
+      clear_repair_marker
+      echo "A javítás sikerült: a szerver újra fut."
+      summary "- ✅ Javítás: a szerver újra fut (${REPAIR_LATEST})"
+      ;;
+    újabbal-sem)
+      repair_failed "a frissítés után (újrapróbálás)"
+      exit 1
+      ;;
+    kimaradt) ;;
+    *)
+      echo "::warning::A szerver még mindig nem jön fel, és még nincs javított Metamod vagy CounterStrikeSharp. A következő ellenőrzés újra megnézi."
+      summary "- ⚠️ A szerver áll: még nincs javított CounterStrikeSharp (a következő ellenőrzés újrapróbálja)"
+      ;;
+  esac
 }
 
 # --- Futtatás -------------------------------------------------------------------------------------------------------
@@ -1676,20 +1939,9 @@ case "$ACTION" in
     install_addons
     ;;
   install-plugins)
-    mm_name="$(download_metamod)"
-    css_info="$(download_css)"
-    css_name="${css_info%%|*}"
-    css_url="${css_info#*|}"
-    summary "- Metamod: \`${mm_name}\`"
-    summary "- CounterStrikeSharp: \`${css_name}\`"
-    if [[ "$DRY_RUN" != "true" && "$(state)" != "offline" ]]; then
-      power stop
-      wait_state offline 120 || true
-    fi
-    install_archive "${WORK}/${mm_name}" "${MMS_DROP}/${mm_name}"
-    install_archive "${WORK}/${css_name}" "$css_url"
-    patch_gameinfo
+    install_plugins
     restart_and_verify
+    clear_repair_marker
     status
     ;;
   patch-gameinfo)

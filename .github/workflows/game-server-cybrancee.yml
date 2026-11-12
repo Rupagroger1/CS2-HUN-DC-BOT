@@ -63,7 +63,9 @@ jobs:
     # Csak az audit ágról fut (véletlenül más ágról indítva nem csinál semmit).
     if: github.ref == 'refs/heads/audit'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Egy frissítés utáni automatikus javítás (újraindítás, a pluginok feltöltése, még egy indítás, a Steam újraellenőrzése)
+    # a legrosszabb esetben ~30 perc; a szokásos futás 1–3 perc.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
