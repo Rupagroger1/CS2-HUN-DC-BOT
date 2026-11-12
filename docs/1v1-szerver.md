@@ -53,6 +53,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 - `install-plugins`: letölti a Metamod:Source 2.0 és a CounterStrikeSharp (`with-runtime`) legfrissebb **Linuxos**
   kiadását, feltölti a játékszerver `game/csgo` mappájába, kicsomagolja, beírja a `gameinfo.gi` sort, újraindítja a
   szervert, és megvárja, hogy a CounterStrikeSharp friss naplót írjon (ha nem ír, a futás piros). Többször is futtatható.
+  A telepített csomagok nevét feljegyzi a szerverre, és törli az automatikus javítás jelölőjét (lásd az `update`-nél).
 - `patch-gameinfo`: ha egy CS2-frissítés felülírta a `gameinfo.gi`-t (a pluginok eltűntek), csak a sort írja vissza.
 - `update`: CS2-frissítés, ha kell (2026-11-07 óta). **Ütemezve 3 óránként magától is lefut**, a `console` előtt.
   - **Miért kell:** egy CS2-frissítés után a Steam a régi változatú szervert nem listázza (`reject: bad_version`). Ilyenkor
@@ -68,6 +69,24 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - ha a Steam más okból utasítja el a szervert (nem a változat miatt; pl. a GSLT-token gondja). Ilyenkor csak figyelmeztet.
   - **Ha nem sikerül** (újraindítás után is elavult, vagy a pluginok nem töltődtek be), a futás piros, és a GitHub
     e-mailt küld.
+  - **Automatikus javítás (2026-11-12 óta):** a Metamod és a CounterStrikeSharp a CS2 belső felépítésére épül, így egy
+    CS2-frissítés után a régi változatuk összeomlaszthatja a szervert.
+    - **Az eset:** 2026-11-12-én az 1.41.9.7-es CS2 után a CounterStrikeSharp 1.0.378 a pálya betöltésekor összeomlott. A
+      panel a második gyors összeomlás után nem indította újra („Aborting automatic restart”), és a szerver fél napig
+      állt, pedig a javított 1.0.380 addigra kint volt.
+    - **Mit csinál most:** ha a szerver a frissítő újraindítás után nem jön fel (nincs friss CounterStrikeSharp-napló és
+      lekérdezési válasz; ha a szerver leáll és leállva marad, `OFFLINE_GIVEUP_SECONDS`, 60 mp után nem vár tovább), a
+      munkafolyamat felteszi a Metamod és a CounterStrikeSharp legfrissebb kiadását, és elindítja a szervert.
+    - **Ha ez nem segít, vagy még nincs újabb kiadás:**
+      - a futás piros (e-mail);
+      - a szerveren jelölő marad: `addons/counterstrikesharp/cs2hun-repair-pending.txt`, benne az okkal;
+      - minden ütemezett ellenőrzés újrapróbálja. Ha azóta jelent meg újabb kiadás, felteszi; ha nem, csak elindítja a
+        szervert, mert a Cybrancee indításkor a CS2-t is frissíti. Ha így sem jön fel, csak figyelmeztet (nem piros).
+      - Ha a szerver közben rendbe jött (pl. kézzel), a jelölőt törli. A sikeres `install-plugins` is törli.
+    - **Honnan tudja, mi van fent:** az `install-plugins` (és a javítás) feljegyzi a szerverre a telepített két csomag
+      nevét: `addons/counterstrikesharp/cs2hun-installed.txt`. Ha ez a fájl hiányzik, az első javítás a legfrissebbet
+      teszi fel.
+    - **Leállított szervert jelölő nélkül sosem indít el**, mert lehet, hogy szándékosan áll.
 - `status`: csak lekérdezés: mi van fent, a CounterStrikeSharp legutóbbi naplósorai, a szerver válasza a nyilvános
   lekérdezésre (A2S: pálya, játékosok, botok), és az indítási parancs sablonja a pályás változókkal. A titkos értékeket
   (pl. a GSLT-tokent) nem írja ki.

@@ -6,6 +6,7 @@
 //
 // A próbacsoportok egymástól függetlenek (mindegyiknek saját kamu panelje van), ezért egyszerre többet futtat
 // (GS_TEST_JOBS, alapból 4; GS_TEST_JOBS=1 az eredeti, egymás utáni sor). Egymás után ~18 perc volt, így ~5 perc.
+// Egy-egy csoport külön: GS_TEST_ONLY=21 (a csoport sorszáma, vesszővel több is).
 // A kimenet csoportonként, az eredeti sorrendben jelenik meg.
 'use strict';
 
@@ -159,6 +160,12 @@ const blocks = [];
 const block = (fn) => blocks.push(fn);
 async function runBlocks() {
   const jobs = Math.max(1, Math.floor(Number(process.env.GS_TEST_JOBS)) || 4);
+  // GS_TEST_ONLY=21 vagy 3,21: csak ezek a csoportok (1-től számozva) – fejlesztés közben, egy csoport gyors kipróbálásához.
+  const only = new Set(String(process.env.GS_TEST_ONLY ?? '').split(',').map(Number).filter((n) => n > 0));
+  if (only.size) {
+    for (let i = blocks.length - 1; i >= 0; i -= 1) if (!only.has(i + 1)) blocks.splice(i, 1);
+    console.log(`Csak a(z) ${[...only].join(', ')}. próbacsoport fut.`);
+  }
   const results = blocks.map(() => null);
   let next = 0;
   let printed = 0;
@@ -206,6 +213,10 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     // és hogy a frissítés kiveszi-e a gameinfo.gi Metamod-sorát; a játékosok és botok száma (A2S); a munkafolyamat
     // futásai (GitHub API); és hogy a Steam válaszol-e.
     steamReject: null, updateFixes: true, updateWipesGameinfo: false, a2sPlayers: 3, a2sBots: 2, ghRuns: [], steamDown: false,
+    // Az automatikus javítás próbájához: a legfrissebb CounterStrikeSharp a kamu GitHubon; hogy a frissítés után a fent lévő
+    // CounterStrikeSharp összeomlasztja-e a szervert (mint az 1.41.9.7 után az 1.0.378); melyik változat javítja; és hogy
+    // most összeomlik-e (indításkor rövid „running” után „offline”, napló és lekérdezési válasz nélkül).
+    latestCss: '1.0.378', updateBreaksPlugins: false, fixedCss: null, crashing: false, crashes: 0,
   };
   const addDir = (dir) => {
     let current = '';
@@ -331,10 +342,11 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     if (url.pathname === '/mms/mmsource-2.0.0-git1483-linux.tar.gz') { res.end(Buffer.alloc(2048, 1)); return; }
     if (url.pathname === '/gh/repos/roflmuffin/CounterStrikeSharp/releases/latest') {
       const base = `http://127.0.0.1:${panel.port}/dl`;
-      json(res, 200, { tag_name: 'v1.0.378', assets: [
-        { name: 'counterstrikesharp-linux-1.0.378.zip', browser_download_url: `${base}/css-linux.zip` },
-        { name: 'counterstrikesharp-with-runtime-windows-1.0.378.zip', browser_download_url: `${base}/css-win.zip` },
-        { name: 'counterstrikesharp-with-runtime-linux-1.0.378.zip', browser_download_url: `${base}/counterstrikesharp-with-runtime-linux-1.0.378.zip` },
+      const v = panel.latestCss;
+      json(res, 200, { tag_name: `v${v}`, assets: [
+        { name: `counterstrikesharp-linux-${v}.zip`, browser_download_url: `${base}/css-linux.zip` },
+        { name: `counterstrikesharp-with-runtime-windows-${v}.zip`, browser_download_url: `${base}/css-win.zip` },
+        { name: `counterstrikesharp-with-runtime-linux-${v}.zip`, browser_download_url: `${base}/counterstrikesharp-with-runtime-linux-${v}.zip` },
       ] });
       return;
     }
@@ -365,9 +377,10 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     if (url.pathname === '/steam/ISteamApps/GetServersAtAddress/v1/') {
       if (panel.steamDown) { res.writeHead(503); res.end('down'); return; }
       const addr = `127.0.0.1:${panel.a2sPort}`;
+      // A leállt szervert a Steam nem listázza.
       json(res, 200, { response: { success: true, servers: [
         { addr: '127.0.0.1:60410', appid: 252490, gamedir: 'rust', gameport: 60408 },
-        { addr, appid: 730, gamedir: 'csgo', gameport: panel.a2sPort, ...(panel.steamReject ? { reject: panel.steamReject } : {}) },
+        ...(panel.state === 'running' ? [{ addr, appid: 730, gamedir: 'csgo', gameport: panel.a2sPort, ...(panel.steamReject ? { reject: panel.steamReject } : {}) }] : []),
       ] } });
       return;
     }
@@ -441,9 +454,17 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           if (panel.steamReject === 'bad_version' && panel.updateFixes) {
             panel.steamReject = null;
             if (panel.updateWipesGameinfo) files.set('/game/csgo/gameinfo.gi', { content: GAMEINFO, modified: Date.now() });
+            if (panel.updateBreaksPlugins) panel.crashing = true;
           }
           setTimeout(() => {
             panel.map = panel.variables.HOST_WORKSHOP_COLLECTION ? collectionMap : 'de_dust2';
+            if (panel.crashing) {
+              // A pálya betöltésekor összeomlik (napló nélkül); a panel nem indítja újra.
+              panel.state = 'running';
+              panel.crashes += 1;
+              setTimeout(() => { panel.state = 'offline'; }, 1500);
+              return;
+            }
             boot();
             panel.state = 'running';
           }, 1200);
@@ -475,6 +496,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
         if (!files.has(`${root}/${file}`)) { json(res, 404, { errors: [] }); return; }
         if (/^mmsource/.test(file)) { addFile(`${root}/addons/metamod/bin/linuxsteamrt64/libserver.so`, 'mm'); addFile(`${root}/addons/metamod.vdf`, 'vdf'); }
         if (/^counterstrikesharp/.test(file)) {
+          if (panel.fixedCss && file.includes(`-${panel.fixedCss}.zip`)) panel.crashing = false;
           addDir(`${root}/addons/counterstrikesharp/plugins`);
           addFile(`${root}/addons/metamod/counterstrikesharp.vdf`, 'vdf');
           if (!files.has(CORE_JSON)) addFile(CORE_JSON, '{\n    "PublicChatTrigger": [ "!" ],\n    "ServerLanguage": "en",\n    "PluginHotReloadEnabled": true\n}\n');
@@ -1412,6 +1434,110 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const down = await runScript(panel, { action: 'console', env: { ...ENV, UPDATE_CHECK: 'true' } });
     check('update (ütemezve): ha a Steam nem válaszol, kimarad, a konzol ellenőrzése lefut', down.code === 0
       && /A Steam listája most nem kérdezhető le/.test(down.out) && panel.power.length === 0 && /=== Konzol/.test(down.out), down.out.slice(-800));
+    panel.server.close();
+  });
+
+  block(async () => {
+    // Automatikus javítás (a tulajdonos döntése, 2026-11-12): az 1.41.9.7-es CS2 után a CounterStrikeSharp 1.0.378 a pálya
+    // betöltésekor összeomlasztotta a szervert, és fél napig állt. Ha a frissítés után a szerver nem jön fel, a legfrissebb
+    // Metamod és CounterStrikeSharp kerül fel; ha még nincs javított kiadás, jelölő marad, és a következő ellenőrzés újrapróbálja.
+    const panel = await createPanel();
+    const VERSION = `${CSS_DIR}/cs2hun-installed.txt`;
+    const MARKER = `${CSS_DIR}/cs2hun-repair-pending.txt`;
+    const MM = 'mmsource-2.0.0-git1483-linux.tar.gz';
+    const ENV = {
+      GITHUB_REPOSITORY: 'Rupagroger1/CS2-HUN-DC-BOT', GITHUB_RUN_ID: '777', STEAM_RECHECK_SECONDS: '0',
+      UPDATE_VERIFY_TIMEOUT_SECONDS: '8', OFFLINE_GIVEUP_SECONDS: '2', REPAIR_PROBE_SECONDS: '2',
+    };
+    const SCHEDULED = { ...ENV, UPDATE_CHECK: 'true' };
+    const powerIs = (...signals) => JSON.stringify(panel.power) === JSON.stringify(signals);
+    const reset = () => { panel.power.length = 0; };
+
+    const install = await runScript(panel, { action: 'install-plugins' });
+    check('install-plugins: a telepített csomagok neve feljegyezve a szerveren', install.code === 0
+      && panel.files.get(VERSION)?.content.trim() === `${MM} counterstrikesharp-with-runtime-linux-1.0.378.zip`, install.out.slice(-800));
+
+    // 1. A CS2-frissítés után a régi CounterStrikeSharp összeomlasztja a szervert; az 1.0.380 már kint van, és javítja.
+    panel.a2sPlayers = 2;
+    panel.steamReject = 'bad_version';
+    panel.updateBreaksPlugins = true;
+    panel.latestCss = '1.0.380';
+    panel.fixedCss = '1.0.380';
+    reset();
+    const repaired = await runScript(panel, { action: 'console', env: SCHEDULED });
+    check('javítás: a frissítés után összeomlik → a legfrissebb CounterStrikeSharp felkerül, elindul, a Steam újra listázza', repaired.code === 0
+      && /a szerver nem jött fel: automatikus javítás/.test(repaired.out) && /most fent: [^;]*1\.0\.378\.zip; legfrissebb: [^)]*1\.0\.380\.zip/.test(repaired.out)
+      && powerIs('restart', 'start') && panel.uploads.some((u) => u.name === 'counterstrikesharp-with-runtime-linux-1.0.380.zip')
+      && panel.files.get(VERSION)?.content.trim() === `${MM} counterstrikesharp-with-runtime-linux-1.0.380.zip`
+      && !panel.files.has(MARKER) && /A szerver frissült \(1\.41\.9\.6\)/.test(repaired.out) && /=== Konzol/.test(repaired.out), repaired.out.slice(-2500));
+
+    // 2. A következő frissítés megint elrontja, és még nincs újabb CounterStrikeSharp: piros, jelölő a szerveren.
+    panel.steamReject = 'bad_version';
+    panel.fixedCss = '1.0.381';
+    reset();
+    const pending = await runScript(panel, { action: 'update', env: ENV });
+    check('javítás: ha még nincs újabb kiadás, a futás piros, az okkal, és jelölő marad (nem indít újra még egyszer)', pending.code !== 0
+      && /legfrissebb Metamod és CounterStrikeSharp már fent van \([^)]*1\.0\.380\.zip\), még nincs javított kiadás/.test(pending.out)
+      && /Minden ütemezett ellenőrzés újrapróbálja/.test(pending.out) && powerIs('restart') && panel.state === 'offline'
+      && /még nincs javított kiadás/.test(panel.files.get(MARKER)?.content ?? ''), pending.out.slice(-2000));
+
+    // 3. Ütemezett ellenőrzés, még mindig nincs újabb: elindítja (a CS2 is frissülhetett), nem jön fel → csak figyelmeztet.
+    reset();
+    const still = await runScript(panel, { action: 'console', env: SCHEDULED });
+    check('újrapróbálás: nincs újabb kiadás → elindítja, nem jön fel → figyelmeztet (nem piros), a jelölő marad, a konzol is lefut', still.code === 0
+      && /Egy korábbi CS2-frissítés után a szerver nem jött fel/.test(still.out) && /Újrapróbálás: elindítom a szervert/.test(still.out)
+      && /A szerver még mindig nem jön fel/.test(still.out) && powerIs('start') && panel.files.has(MARKER)
+      && panel.files.get(VERSION)?.content.includes('1.0.380') && /=== Konzol/.test(still.out), still.out.slice(-2000));
+
+    // 4. Ha egy másik futás dolgozik a szerveren, vagy próbafutás: nem nyúl hozzá.
+    panel.ghRuns = [{ id: 776, status: 'in_progress' }];
+    reset();
+    const busy = await runScript(panel, { action: 'update', env: ENV });
+    check('újrapróbálás: ha egy másik futás dolgozik a szerveren, kimarad', busy.code === 0 && /az újrapróbálás most kimarad/.test(busy.out)
+      && panel.power.length === 0 && panel.files.has(MARKER), busy.out.slice(-1000));
+    panel.ghRuns = [];
+    panel.latestCss = '1.0.381';
+    const dry = await runScript(panel, { action: 'update', env: ENV, dryRun: true });
+    check('újrapróbálás, próbafutás: nem tölt fel, nem indít', dry.code === 0 && /DRY_RUN: a javítás kimarad/.test(dry.out)
+      && panel.power.length === 0 && !panel.uploads.some((u) => u.name.includes('1.0.381')) && panel.files.has(MARKER), dry.out.slice(-1000));
+
+    // 5. Megjelent az 1.0.381: a következő ellenőrzés felteszi, elindítja, a jelölőt törli.
+    const fixed = await runScript(panel, { action: 'console', env: SCHEDULED });
+    check('újrapróbálás: új kiadásnál felteszi, elindítja (leállított szervert nem állít le), a jelölőt törli', fixed.code === 0
+      && /legfrissebb: [^)]*1\.0\.381\.zip/.test(fixed.out) && /A javítás sikerült: a szerver újra fut/.test(fixed.out) && powerIs('start')
+      && !panel.files.has(MARKER) && panel.files.get(VERSION)?.content.includes('1.0.381') && panel.state === 'running', fixed.out.slice(-2000));
+
+    // 6. Jelölő, de a szerver már fut és válaszol (pl. kézzel javították): a jelölőt törli, a szokásos ellenőrzés jön.
+    panel.addFile(MARKER, '2026-11-12 02:40 UTC: régi jelölő\n');
+    reset();
+    const manual = await runScript(panel, { action: 'console', env: SCHEDULED });
+    check('újrapróbálás: ha a szerver azóta fut és válaszol, a jelölőt törli, nem indít újra, a frissítést a szokásos módon nézi', manual.code === 0
+      && /A szerver azóta fut és válaszol/.test(manual.out) && !panel.files.has(MARKER) && panel.power.length === 0
+      && /CS2-változat: friss/.test(manual.out), manual.out.slice(-1500));
+
+    // 7. Az újabb kiadással sem jön fel: piros, a jelölő marad.
+    panel.steamReject = 'bad_version';
+    panel.latestCss = '1.0.382';
+    panel.fixedCss = '1.0.383';
+    reset();
+    const worse = await runScript(panel, { action: 'update', env: ENV });
+    check('javítás: ha a legfrissebb kiadással sem jön fel, a futás piros, és jelölő marad', worse.code !== 0
+      && /a legfrissebb Metamoddal és CounterStrikeSharp-pal \([^)]*1\.0\.382\.zip\) sem jött fel/.test(worse.out)
+      && powerIs('restart', 'start') && panel.files.has(MARKER), worse.out.slice(-2000));
+
+    // 8. A kézi install-plugins (ha sikerül) törli a jelölőt.
+    panel.latestCss = '1.0.383';
+    reset();
+    const reinstall = await runScript(panel, { action: 'install-plugins' });
+    check('install-plugins: sikeres telepítés után a jelölő törölve', reinstall.code === 0 && !panel.files.has(MARKER)
+      && /A javítás jelölője törölve/.test(reinstall.out) && panel.files.get(VERSION)?.content.includes('1.0.383'), reinstall.out.slice(-1500));
+
+    // 9. Jelölő nélkül egy leállított szervert nem indít el (lehet, hogy szándékosan áll).
+    panel.state = 'offline';
+    reset();
+    const stopped = await runScript(panel, { action: 'console', env: SCHEDULED });
+    check('jelölő nélkül a leállított szervert nem indítja el (csak jelzi, hogy a Steam nem tud róla)', stopped.code === 0
+      && /A Steam most nem tud a szerverről/.test(stopped.out) && panel.power.length === 0, stopped.out.slice(-1000));
     panel.server.close();
   });
 
