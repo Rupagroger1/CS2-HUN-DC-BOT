@@ -1,7 +1,7 @@
 name: Tesztek
 
 # A gazdasági parancsok próbái, a PUG-próba, az 1v1 szerver próbája és az indítási próba (kamu Discord, memóriás adatbázis, virtuális óra) minden,
-# az audit ágba nyitott PR-on lefutnak: ha egy pénzt mozgató parancs vagy a /pug elromlik, vagy a bot nem indul el, a PR
+# az audit ágba nyitott PR-on lefutnak (a hosszú játékszerver-próba csak akkor, ha a PR a telepítőhöz nyúl): ha egy pénzt mozgató parancs vagy a /pug elromlik, vagy a bot nem indul el, a PR
 # piros lesz.
 # Titkot nem használ, a Cybrancee szerverhez és az éles adatbázishoz nem nyúl.
 # Kézzel is indítható (Actions -> Tesztek -> Run workflow).
@@ -16,8 +16,8 @@ permissions:
 jobs:
   economy:
     runs-on: ubuntu-latest
-    # A próbák együtt már ~10 percig futnak (a játékszerver-telepítő próbája a hosszú: kamu újraindítások, várakozások).
-    timeout-minutes: 20
+    # A játékszerver-telepítő hosszú próbája külön feladat (game-server, lent): e nélkül ez ~1 perc.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,9 +70,6 @@ jobs:
       - name: 1v1 ELO (kamu naplósorok, napló-fogadó a gépen, toplista, profil)
         run: node scripts/arena-test/elo.js
 
-      - name: Játékszerver-telepítő (kamu Cybrancee-panel a gépen, a szerverhez nem nyúl)
-        run: node scripts/game-server-test/run.js
-
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)
@@ -82,6 +79,54 @@ jobs:
       # PR-on: ha egy CSS/JS fájl változik, de a HTML-ek ujjlenyomata nem, a PR piros (javítás: cd website && node scripts/stamp-assets.mjs).
       - name: Weboldal-ellenőrzés
         run: node .github/scripts/website-check.mjs website
+
+  # A játékszerver-telepítő (.github/scripts/game-server-cybrancee.sh) próbája kamu Cybrancee-panellel. Ez a leghosszabb
+  # próba (sok kamu újraindítás és várakozás; egymás után ~18 perc, a csoportok 4-esével párhuzamosan ~5 perc), ezért külön
+  # fut, és csak akkor, ha a PR olyan fájlhoz nyúl, amit a telepítő használ: maga a szkript és a segédei, a próba, ez a
+  # munkafolyamat, és a game-server mappa (a beállítások és a nyelvi fájlok; a plugin forráskódja nem, csak a nyelvi
+  # fájljai). Egy Discord-bot vagy weboldal-módosításnál kimarad (a feladat zöld, a lépés átugorva). Kézi indításkor mindig fut.
+  game-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A PR-nál a kipróbált commit a GitHub összefésülése (szülői: az audit ág és a PR feje): kell az első szülő is.
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Kell-e a játékszerver-próba (a PR a telepítő fájljaihoz nyúl-e)
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" != "pull_request" ]]; then
+            echo "Kézi indítás: a játékszerver-próba fut."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          hits="$(grep -E '^(\.github/scripts/(game-server-cybrancee\.sh|a2s_info\.py|panel_console\.py)|\.github/workflows/tests\.yml|scripts/game-server-test/|game-server/)' <<<"$files" \
+            | grep -Ev '^game-server/plugin/' || true)"
+          lang="$(grep -E '^game-server/plugin/CS2HUN/lang/' <<<"$files" || true)"
+          hits="$(printf '%s\n%s\n' "$hits" "$lang" | sed '/^$/d')"
+          if [[ -n "$hits" ]]; then
+            echo "A PR a telepítő fájljaihoz nyúl, a játékszerver-próba fut:"
+            printf '  %s\n' $hits
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A PR nem nyúl a telepítő fájljaihoz: a játékszerver-próba kimarad."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version: 24
+
+      - name: Játékszerver-telepítő (kamu Cybrancee-panel a gépen, a szerverhez nem nyúl)
+        if: steps.changes.outputs.run == 'true'
+        run: node scripts/game-server-test/run.js
 
   # A játékszerver saját pluginja (game-server/plugin/CS2HUN): fordul-e a szerveren futó CounterStrikeSharp-változatra
   # (1.0.378, .NET 10). Ugyanígy fordítja a „Game server (Cybrancee)” install-addons lépése is.

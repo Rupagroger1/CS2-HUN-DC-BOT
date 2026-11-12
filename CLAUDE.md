@@ -10,6 +10,8 @@
   futtasd a munkafolyamatot `full` bepipálásával (lásd `docs/deploy-cybrancee.md`).
 - Új munkát mindig a friss `origin/audit`-ról kezdesz (saját ágon), nem egy régi helyi ágról.
 - Merge előtt: `node --check` minden módosított .js fájlon, és a parancsot kamu adatokkal próbáld ki.
+- A hosszú játékszerver-próbát (`scripts/game-server-test/run.js`) helyben nem futtatod a PR előtt: a CI futtatja,
+  ha a PR a telepítő fájljaihoz nyúl. Helyben csak a módosított részhez tartozó gyors próbák kellenek.
 - Pénzt mozgató parancs (kaszinó, kredit, rablás, láda, raktár, napi) módosításakor a kamu adatos próba:
   `node scripts/economy-test/run-all.js` (lásd `docs/gazdasagi-tesztek.md`); új esethez új próba is kell.
 - Viselkedést nem változtató átalakításnál (pl. az index.js szétbontása) az indítási összevetés:

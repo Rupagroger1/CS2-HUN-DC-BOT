@@ -582,7 +582,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 
 A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
 így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.
-Próba kamu panellel: `node scripts/game-server-test/run.js`.
+Próba kamu panellel: `node scripts/game-server-test/run.js` (a próbacsoportok 4-esével párhuzamosan, ~5 perc;
+`GS_TEST_JOBS=1` az egymás utáni sor). A PR-okon a „Tesztek” munkafolyamat `game-server` feladata csak akkor futtatja, ha a PR
+a telepítő fájljaihoz nyúl (a szkript és segédei, a próba, a `tests.yml`, a `game-server` mappa a plugin forráskódja
+nélkül, de a nyelvi fájljaival); egy Discord-bot vagy weboldal-módosításnál a lépés kimarad, és a CI ~1 perc.
 
 **Kézzel** (ha a munkafolyamat valamiért nem használható):
 
