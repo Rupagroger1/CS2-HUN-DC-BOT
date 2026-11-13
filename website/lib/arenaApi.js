@@ -101,7 +101,8 @@ export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{24}$/;
 // Ennél régebbi élő adatot nem fésülünk bele (pl. a bot leállt): ilyenkor a pillanatkép számai maradnak.
 const LIVE_MAX_AGE_MS = 10 * 60_000;
 // Az élő adat 1v1-mezői (a toplista – top – a pillanatképből jön).
-const ARENA_LIVE_FIELDS = ['address', 'state', 'name', 'map', 'players', 'maxPlayers', 'checkedAt', 'lastOnlineAt'];
+// A mapLabel a pálya olvasható neve (pl. „Forgotten Yard”): a pályával együtt frissül.
+const ARENA_LIVE_FIELDS = ['address', 'state', 'name', 'map', 'mapLabel', 'players', 'maxPlayers', 'checkedAt', 'lastOnlineAt'];
 
 // A pillanatkép és az élő adat összefésülése: az élő adat frissebb számai felülírják a pillanatképéit.
 export function mergeLive(snapshot, live, now = Date.now()) {
@@ -117,6 +118,8 @@ export function mergeLive(snapshot, live, now = Date.now()) {
     } else if (live.arena && typeof live.arena === 'object') {
       const arena = { ...(base.arena ?? {}), top: base.arena?.top ?? [] };
       for (const key of ARENA_LIVE_FIELDS) if (key in live.arena) arena[key] = live.arena[key];
+      // Ha az élő adatban új pálya van olvasható név nélkül, a pillanatkép régi pályájának neve ne maradjon mellette.
+      if ('map' in live.arena && !('mapLabel' in live.arena)) delete arena.mapLabel;
       merged.arena = arena;
     }
     merged.generatedAt = live.generatedAt;

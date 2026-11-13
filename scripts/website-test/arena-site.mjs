@@ -132,7 +132,7 @@ section('Élő adat (/api/live) és a /api/stats');
   const liveBody = () => ({
     v: 1, generatedAt: clock,
     stats: { online: 1500, voiceNow: 60 },
-    arena: { state: 'online', map: 'am_aim_redline', players: 9, maxPlayers: 20, address: '1.2.3.4:27015' },
+    arena: { state: 'online', map: 'am_aim_redline', mapLabel: 'Aim Redline', players: 9, maxPlayers: 20, address: '1.2.3.4:27015' },
     feed: [{ at: clock - 30_000, winner: { name: 'Anna', slug: SLUG_A }, loser: { name: 'Rejtett tag', slug: null }, gain: 12, loss: 12, rated: true, hs: true, weapon: 'awp' }],
   });
   const noAuth = await live.onRequestPost({ request: request('/api/live', { method: 'POST', body: '{}' }), env });
@@ -150,7 +150,7 @@ section('Élő adat (/api/live) és a /api/stats');
     v: 1, generatedAt: clock - 4 * 60_000,
     stats: { members: 6100, online: 1200, voiceNow: 40 },
     topLevels: [{ rank: 1, name: 'Béla', level: 40, xp: 1, messages: 1, voiceSeconds: 1, avatarUrl: null }],
-    arena: { state: 'online', map: 'regi_palya', players: 2, maxPlayers: 20, top: [{ rank: 1, name: 'Anna', elo: 1300, slug: SLUG_A }] },
+    arena: { state: 'online', map: 'regi_palya', mapLabel: 'Régi Pálya', players: 2, maxPlayers: 20, top: [{ rank: 1, name: 'Anna', elo: 1300, slug: SLUG_A }] },
   });
   clearCache();
   const merged = await stats.onRequestGet({ request: request('/api/stats'), env, waitUntil });
@@ -160,6 +160,10 @@ section('Élő adat (/api/live) és a /api/stats');
     data.stats.members === 6100 && data.stats.online === 1500 && data.stats.voiceNow === 60
     && data.arena.map === 'am_aim_redline' && data.arena.players === 9 && data.arena.top?.[0]?.slug === SLUG_A
     && data.topLevels.length === 1, JSON.stringify(data));
+  check('E6b az olvasható pályanév is az élő adatból jön (a pályával együtt)', data.arena.mapLabel === 'Aim Redline', JSON.stringify(data.arena));
+  const { mergeLive } = await load('lib/arenaApi.js');
+  const noLabel = mergeLive(JSON.parse(kvSnapshot), { v: 1, generatedAt: clock, stats: {}, arena: { state: 'online', map: 'uj_palya' } }, clock);
+  check('E6c új pálya olvasható név nélkül: a régi pálya neve nem marad mellette', noLabel.arena.map === 'uj_palya' && !('mapLabel' in noLabel.arena), JSON.stringify(noLabel.arena));
   check('E7 a párbajfolyam és az élő adat ideje is benne van', data.feed?.length === 1 && data.feed[0].hs === true && data.liveAt === clock);
   check('E8 a válasz 20 mp-ig gyorsítótárazható', merged.headers.get('cache-control') === 'public, max-age=20');
 

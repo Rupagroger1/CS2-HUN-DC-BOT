@@ -537,7 +537,9 @@
       const name = part('name');
       if (name && online && arena.name) name.textContent = arena.name;
       const map = part('map');
-      if (map) map.textContent = online && arena.map ? arena.map : '–';
+      // Az olvasható pályanév (a bot adja, pl. „Forgotten Yard”), ha nincs, a belső név.
+      const mapText = typeof arena?.mapLabel === 'string' && arena.mapLabel.trim() ? arena.mapLabel.trim() : arena?.map;
+      if (map) map.textContent = online && mapText ? mapText : '–';
       const count = part('players');
       if (count) count.textContent = players !== null && max !== null ? `${players} / ${max}` : '– / –';
       const slots = part('slots');

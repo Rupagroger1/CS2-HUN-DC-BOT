@@ -210,7 +210,8 @@ async function settle(promise) {
     const [message] = card();
     const text = message?.text() ?? '';
     check('egy kártya a csatornában', card().length === 1);
-    check('online, pálya, létszám (bot nélkül)', /Online/.test(text) && /aim_redline_fp/.test(text) && /Játékosok:\*\* 2 \/ 20 \(\+1 bot\)/.test(text), text);
+    check('online, pálya (olvasható névvel: aim_redline_fp → Redline), létszám (bot nélkül)', /Online/.test(text) && /🗺️ \*\*Redline\*\*/.test(text)
+      && !/aim_redline_fp/.test(text) && /Játékosok:\*\* 2 \/ 20 \(\+1 bot\)/.test(text), text);
     check('a játékosok pont szerint, a még csatlakozó (üres nevű) nélkül', /1\.` Kovács Bence · \*\*12\*\* pont · 25 perce/.test(text) && !/` {2}· /.test(text), text);
     check('a konzolparancs a címmel', text.includes(`connect 127.0.0.1:${port}`), text);
     const buttons = message?.buttons() ?? [];
@@ -305,6 +306,12 @@ async function settle(promise) {
   await section('A9 a weboldalnak: létszám és pálya, játékosnevek nélkül', async () => {
     const snapshot = arena.toSnapshot();
     check('cím, állapot, pálya, létszám', snapshot?.address === `127.0.0.1:${port}` && snapshot.state === 'online' && snapshot.map === 'aim_redline_fp' && snapshot.players === 3 && snapshot.maxPlayers === 20, JSON.stringify(snapshot));
+    check('olvasható pályanév a weboldalnak', snapshot?.mapLabel === 'Redline', JSON.stringify(snapshot));
+    const { mapLabel } = require(src('services/arenaMapNames.js'));
+    check('pályanevek: az ismertek saját nevükkel (a trágár belső név helyett is), a többi tisztítva',
+      mapLabel('forgottenyard_arenas') === 'Forgotten Yard' && mapLabel('am_minecraft_pierdolnik') === 'Minecraft'
+      && mapLabel('am_new_map_p') === 'New Map' && mapLabel('de_dust2') === 'Dust 2' && mapLabel('am_must2_kat') === 'Must 2'
+      && mapLabel('') === null && mapLabel('workshop/3148936897/am_winterbound') === 'Winterbound');
     check('játékosnév nincs benne', !JSON.stringify(snapshot).includes('Kovács'));
     const { WebsiteSyncService } = require(src('services/websiteSync.js'));
     const pushes = [];

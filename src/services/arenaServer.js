@@ -18,6 +18,7 @@ const {
   queryInfo: defaultQueryInfo,
   queryPlayers: defaultQueryPlayers,
 } = require('./a2sQuery');
+const { mapLabel } = require('./arenaMapNames');
 
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 20_000;
@@ -273,7 +274,7 @@ class ArenaServerService {
       const humans = Math.max(0, info.players - info.bots);
       const color = humans > 0 ? COLORS.online : COLORS.empty;
       embed.setColor(color);
-      lines.push(`🟢 **Online**${info.passwordProtected ? ' · 🔒 jelszavas' : ''} · 🗺️ \`${clip(info.map, 40)}\``);
+      lines.push(`🟢 **Online**${info.passwordProtected ? ' · 🔒 jelszavas' : ''} · 🗺️ **${clip(mapLabel(info.map) ?? info.map, 40)}**`);
       lines.push(`👥 **Játékosok:** ${humans} / ${info.maxPlayers}${info.bots > 0 ? ` (+${info.bots} bot)` : ''}`);
       const listed = this.listedPlayers(status);
       if (listed.length) {
@@ -411,6 +412,8 @@ class ArenaServerService {
       state: status.state,
       name: info ? clip(info.name, 80) : null,
       map: info ? clip(info.map, 40) : null,
+      // Olvasható pályanév (pl. „Forgotten Yard” a „forgottenyard_arenas” helyett); a weboldal ezt mutatja.
+      mapLabel: info ? mapLabel(info.map) : null,
       players: info ? Math.max(0, info.players - info.bots) : null,
       maxPlayers: info ? info.maxPlayers : null,
       checkedAt: status.checkedAt,
