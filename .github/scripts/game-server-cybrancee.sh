@@ -37,6 +37,9 @@
 #   console          - csak lekérdezés: a panel konzoljának hibái szétválogatva (ismert, ártalmatlan motorzaj vagy
 #                      figyelendő), és a CounterStrikeSharp mai naplójának hibái csoportosítva, az okukkal. Ütemezve
 #                      3 óránként fut (FAIL_ON_NEW=true): piros, ha az utolsó 3 órában új hiba került a naplóba.
+#   try-map          - Workshop-pályák kipróbálása (VALUE: egy vagy több azonosító, vesszővel), mielőtt a gyűjteménybe
+#                      kerülnének: csak üres szerveren; egyenként betölti, kiírja az arénák számát (a CS2HUN naplójából)
+#                      és a konzol hibáit (a navigációs háló hibája: ott nem lesz bot), utána visszavált a gyűjteményre.
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
 #                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
 #                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
@@ -1912,6 +1915,123 @@ retry_repair() {
   esac
 }
 
+# --- Workshop-pályák kipróbálása (try-map) ---------------------------------------------------------------------------
+# A tulajdonos döntése (2026-11-13): decemberre havas aréna-pályák kerülhetnek a gyűjteménybe, de előbb ki kell próbálni őket
+# (a gyűjteményt csak ő szerkesztheti a Steamen). Egy rossz pálya: kevés vagy nincs aréna (a CS2HUN a kezdőpontokból
+# keresi őket), vagy hiányzik a navigációs háló (nav mesh), és akkor nem lép be bot (mint az am_anubis_p-n).
+
+# Egy konzolparancs a panelen át (a Pterodactyl „command” végpontja; a kimenete a konzolban látszik).
+send_command() {
+  echo "Konzolparancs: $1"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  api POST "${API}/command" -H "Content-Type: application/json" -d "$(jq -cn --arg c "$1" '{command: $c}')" > /dev/null
+}
+
+# A CS2HUN aréna-sora a legfrissebb naplóban az adott pályára („CS2HUN: am_x: 16 aréna (96 kezdőpontból).”), vagy üres.
+arena_line() {
+  local map="$1" newest name
+  newest="$(newest_css_log)"
+  name="${newest%%$'\t'*}"
+  [[ -n "$name" && "$name" != "null" ]] || return 0
+  read_file "${css_log_dir}/${name}" | grep -F "CS2HUN: ${map}: " | grep -E ' aréna \(' | tail -n 1 | sed -E 's/^.*CS2HUN: //' || true
+}
+
+try_map() {
+  local ids="$VALUE" address info players bots humans id map from deadline line arenas collection nav problems
+  if [[ ! "$ids" =~ ^[0-9]{6,12}(,[0-9]{6,12})*$ ]]; then
+    echo "::error::A „value” mezőbe a kipróbálandó Workshop-pályák azonosítója kell, vesszővel elválasztva (pl. 3148936897,3231391250)."
+    exit 1
+  fi
+  if [[ "$(state)" != "running" ]]; then
+    echo "::error::A szerver nem fut: a pályák kipróbálásához futnia kell."
+    exit 1
+  fi
+  address="$(server_address)"
+  if ! info="$(query_server "$address")"; then
+    echo "::error::A szerver nem válaszol a lekérdezésre (${address}); most nem próbálok pályát."
+    exit 1
+  fi
+  IFS=$'\t' read -r from players _ bots _ <<<"$info"
+  humans=$(( ${players:-0} - ${bots:-0} ))
+  if (( humans > 0 )); then
+    echo "::error::${humans} játékos van fent: a pályák kipróbálása pályaváltással jár, ezért csak üres szerveren futok. Próbáld később."
+    exit 1
+  fi
+  if other_runs_active; then
+    echo "::error::Egy másik futás épp a szerveren dolgozik (vagy nem tudni); próbáld később."
+    exit 1
+  fi
+  collection="$(api GET "${API}/startup" 2>/dev/null \
+    | jq -r '[.data[]?.attributes | select(.env_variable == "HOST_WORKSHOP_COLLECTION") | .server_value][0] // empty' 2>/dev/null || true)"
+  echo "A mostani pálya: ${from}. Kipróbálandó: ${ids//,/, }"
+  summary "### Pályák kipróbálása (a szerver üres volt, a pálya előtte: \`${from}\`)"
+  for id in ${ids//,/ }; do
+    echo "=== ${id} ==="
+    start_console_capture
+    send_command "host_workshop_map ${id}"
+    if [[ "$DRY_RUN" == "true" ]]; then continue; fi
+    # A szerver előbb letölti a pályát (akár több száz MB), utána tölti be: addig a régi pályán válaszol, vagy sehogy.
+    map=""
+    deadline=$((SECONDS + ${TRYMAP_TIMEOUT_SECONDS:-600}))
+    while (( SECONDS < deadline )); do
+      sleep "$POLL_SECONDS"
+      if info="$(query_server "$address")"; then
+        IFS=$'\t' read -r map _ <<<"$info"
+        [[ -n "$map" && "$map" != "$from" ]] && break
+        map=""
+      fi
+    done
+    if [[ -z "$map" ]]; then
+      CAPTURE_TITLE="A(z) ${id} pálya betöltésének konzolja" stop_console_capture
+      echo "::warning::A(z) ${id} pálya ${TRYMAP_TIMEOUT_SECONDS:-600} mp alatt sem töltődött be (nem létezik, nem nyilvános, vagy a letöltés elakadt)."
+      summary "- ❌ \`${id}\`: nem töltődött be"
+      continue
+    fi
+    # A CS2HUN az indulás után egy másodperccel keresi az arénákat.
+    line=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      line="$(arena_line "$map")"
+      [[ -n "$line" ]] && break
+      sleep "$POLL_SECONDS"
+    done
+    CAPTURE_TITLE="A(z) ${id} pálya betöltésének konzolja" stop_console_capture
+    arenas="$(sed -nE 's/^[^:]*: ([0-9]+) aréna.*/\1/p' <<<"$line")"
+    # A navigációs háló hibája az am_anubis_p-n: „Nav mesh … differ from defaults. Please re-export the map” (a bot-útkeresés
+    # „CNavMesh::TestRayToMesh error” sora ártalmatlan, az nem számít).
+    nav="$(grep -ciE 're-export|nav ?mesh.*(differ|fail|missing|not found|out of date)|\.nav[^a-z].*(fail|missing|not found)' "$CONSOLE_CAPTURE" 2>/dev/null || true)"
+    problems=""
+    [[ -z "$arenas" || "$arenas" -lt 4 ]] && problems+=" kevés aréna;"
+    (( ${nav:-0} > 0 )) && problems+=" navigációs háló hibája (nem lép be bot);"
+    echo "Pálya: ${map} (${id}) · ${line:-a CS2HUN nem írt aréna-sort} · navigációs háló hibasora: ${nav:-0}"
+    if [[ -z "$problems" ]]; then
+      summary "- ✅ \`${map}\` (\`${id}\`): ${line}"
+    else
+      summary "- ⚠️ \`${map}\` (\`${id}\`): ${line:-nincs aréna-sor} –${problems}"
+    fi
+    from="$map"
+  done
+  # Vissza a gyűjteményre (a szokásos pályakörbe).
+  if [[ "$collection" =~ ^[0-9]+$ ]]; then
+    start_console_capture
+    send_command "host_workshop_collection ${collection}"
+    if [[ "$DRY_RUN" != "true" ]]; then
+      deadline=$((SECONDS + ${TRYMAP_TIMEOUT_SECONDS:-600}))
+      while (( SECONDS < deadline )); do
+        sleep "$POLL_SECONDS"
+        if info="$(query_server "$address")"; then
+          IFS=$'\t' read -r map _ <<<"$info"
+          [[ -n "$map" && "$map" != "$from" ]] && break
+        fi
+      done
+      CAPTURE_TITLE="Visszaváltás a gyűjteményre" stop_console_capture
+      echo "Vissza a gyűjteményre: ${map:-?}"
+      summary "- Vissza a gyűjteményre: \`${map:-?}\`"
+    fi
+  else
+    echo "::warning::Nincs beállítva Workshop-gyűjtemény: a szerver a kipróbált pályán maradt (a következő pályaváltásig)."
+  fi
+}
+
 # --- Futtatás -------------------------------------------------------------------------------------------------------
 check_access
 case "$ACTION" in
@@ -1954,6 +2074,9 @@ case "$ACTION" in
     ;;
   set-collection)
     set_collection
+    ;;
+  try-map)
+    try_map
     ;;
   *)
     echo "::error::Ismeretlen művelet: ${ACTION}"
