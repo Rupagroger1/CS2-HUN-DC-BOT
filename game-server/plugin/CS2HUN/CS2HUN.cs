@@ -103,6 +103,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // Üresen kikapcsolva.
     [JsonPropertyName("ChatTriggers")] public Dictionary<string, string> ChatTriggers { get; set; } = CS2HUNPlugin.DefaultChatTriggers();
 
+    // Téli-karácsonyi hangulat (dec. 1. – jan. 6., mint a weboldalon; Season.cs).
+    [JsonPropertyName("Season")] public SeasonConfig Season { get; set; } = new();
+
     [JsonPropertyName("ConfigVersion")] public override int Version { get; set; } = 1;
 }
 
@@ -200,6 +203,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadInstantArena();
         LoadRoleTags();
         LoadSkinMenu();
+        LoadSeason();
     }
 
     public override void Unload(bool hotReload)
