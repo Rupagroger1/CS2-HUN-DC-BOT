@@ -1,12 +1,26 @@
-/* Évszakos díszítés: karácsony (html[data-season="xmas"], a boot.js állítja be dec. 1. és jan. 6. között, vagy a ?xmas
-   címmel; kikapcsolás: ?xmas=0). Csak statikus díszek: mikulássapka a logón, piros–zöld fény a záró felhívásban; a
-   láblécbe a site.js tesz egy üdvözletet. */
+/* Évszakos díszítés: tél és karácsony (html[data-season="xmas"], a boot.js állítja be dec. 1. és jan. 6. között, vagy a
+   ?xmas címmel; kikapcsolás: ?xmas=0). A tulajdonos kérése (2026-11-13): egységes, télies-karácsonyi hangulat a weboldalon és
+   a szerveren is; igényes, modern, nem zsúfolt és nem giccses, és nem mehet a teljesítmény rovására.
+
+   Az irány: a fekete–piros márka marad, mellé jégfehér és fagykék kerül (a szerver chatje és párbaj-kártyája is ezeket a
+   színeket kapja ugyanezekben a napokban). A márka jelei télire váltanak: a kickerek ferde pengéje hópehely, a célkereszt-
+   gyűrű hópehely-ágakat kap. Mellette mikulássapka a logón, deres derengés a nyitóképek tetején, és a záró felhívásban
+   piros–jégkék fény. Ami mozog: egy rövid, egyszeri hóesés a három fő oldal nyitóképén (site.js, letItSnow), csak
+   transform és opacity, legfeljebb 9 mp, utána a réteg el is tűnik; kikapcsolt mozgásnál és prefers-reduced-motion mellett
+   nincs. Minden más statikus. */
 
 :root {
   --xmas-red: #d6202e;
   --xmas-snow: #f4f1ea;
+  --frost: #d9edff;
+  --frost-2: #a9d3ff;
+  --frost-glow: rgba(160, 205, 255, 0.11);
   --santa-hat: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48'><path d='M9 36C12 16 26 6 43 9c4 1 8 4 10 8l5 19z' fill='%23d6202e'/><rect x='3' y='33' width='56' height='11' rx='5.5' fill='%23f4f1ea'/><circle cx='52' cy='9' r='6.5' fill='%23f4f1ea'/></svg>");
+  /* Hópehely (hat ág, a végükön kis „V”): a kickerek jele és a lábléc üdvözlete maszkként használja. */
+  --snowflake: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/><path transform='rotate(60 12 12)' d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/><path transform='rotate(120 12 12)' d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/></svg>");
 }
+
+/* --- Logó: mikulássapka ------------------------------------------------------------------------------------------ */
 
 html[data-season="xmas"] .brand::after {
   content: "";
@@ -20,8 +34,125 @@ html[data-season="xmas"] .brand::after {
   pointer-events: none;
 }
 
+/* --- A márka jelei télire váltanak -------------------------------------------------------------------------------- */
+
+/* A kicker jele (a rövid ferde penge) helyett jégfehér hópehely; a szöveg piros marad. */
+html[data-season="xmas"] .kicker::before {
+  width: 13px;
+  height: 13px;
+  background: var(--frost);
+  -webkit-mask: var(--snowflake) center / contain no-repeat;
+  mask: var(--snowflake) center / contain no-repeat;
+  transform: none;
+}
+
+/* A célkereszt-gyűrű (főoldal, 1v1 nyitókép): a négy célzóvonal helyett hat hópehely-ág. */
+html[data-season="xmas"] .side__art > .side__ring {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23ffffff' stroke-opacity='.12'%3E%3Ccircle cx='100' cy='100' r='96'/%3E%3Ccircle cx='100' cy='100' r='62' stroke-dasharray='2 6'/%3E%3Cg stroke-opacity='.16' stroke-linecap='round'%3E%3Cpath d='M100 0v30M92 9l8 8 8-8'/%3E%3Cpath transform='rotate(60 100 100)' d='M100 0v30M92 9l8 8 8-8'/%3E%3Cpath transform='rotate(120 100 100)' d='M100 0v30M92 9l8 8 8-8'/%3E%3Cpath transform='rotate(180 100 100)' d='M100 0v30M92 9l8 8 8-8'/%3E%3Cpath transform='rotate(240 100 100)' d='M100 0v30M92 9l8 8 8-8'/%3E%3Cpath transform='rotate(300 100 100)' d='M100 0v30M92 9l8 8 8-8'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+html[data-season="xmas"] .ahero__bg > .ahero__scope {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23ffffff' stroke-opacity='.1'%3E%3Ccircle cx='100' cy='100' r='96'/%3E%3Ccircle cx='100' cy='100' r='70' stroke-dasharray='1.5 5'/%3E%3Cg stroke-opacity='.14' stroke-linecap='round'%3E%3Cpath d='M100 0v34M92 10l8 8 8-8'/%3E%3Cpath transform='rotate(60 100 100)' d='M100 0v34M92 10l8 8 8-8'/%3E%3Cpath transform='rotate(120 100 100)' d='M100 0v34M92 10l8 8 8-8'/%3E%3Cpath transform='rotate(180 100 100)' d='M100 0v34M92 10l8 8 8-8'/%3E%3Cpath transform='rotate(240 100 100)' d='M100 0v34M92 10l8 8 8-8'/%3E%3Cpath transform='rotate(300 100 100)' d='M100 0v34M92 10l8 8 8-8'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* --- Deres derengés a nyitóképek tetején (statikus) -------------------------------------------------------------- */
+
+html[data-season="xmas"] .ahero::after,
+html[data-season="xmas"] .chero::after,
+html[data-season="xmas"] .split::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46%;
+  z-index: -1;
+  background:
+    radial-gradient(60% 100% at 30% 0%, var(--frost-glow), transparent 70%),
+    radial-gradient(40% 80% at 85% 0%, rgba(160, 205, 255, 0.07), transparent 70%);
+  pointer-events: none;
+}
+
+/* A főoldalon a két oldal fölé (a felirat alá) kerül. */
+html[data-season="xmas"] .split::after {
+  z-index: 3;
+}
+
+/* --- Hóesés (site.js, letItSnow) --------------------------------------------------------------------------------- */
+
+.snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.split > .snow {
+  z-index: 3;
+}
+
+/* Egy pehely: puha szélű fehér pont (a radial-gradient egyszer rajzolódik, utána csak mozog és halványul). */
+.snow > i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 38%, rgba(255, 255, 255, 0) 72%);
+  opacity: 0;
+  animation: snow-fall var(--t) linear var(--d) both;
+}
+
+@keyframes snow-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+
+  18% {
+    opacity: var(--o);
+  }
+
+  70% {
+    opacity: var(--o);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0);
+  }
+}
+
+/* Kikapcsolt mozgásnál és prefers-reduced-motion mellett a site.js létre sem hozza; ha mégis ott lenne, ne látsszon. */
+html[data-motion="off"] .snow,
+html[data-calm="on"] .snow {
+  display: none;
+}
+
+/* --- Záró felhívás: piros és jégkék fény ------------------------------------------------------------------------- */
+
 html[data-season="xmas"] .cta__box::before {
   background:
-    radial-gradient(45% 90% at 10% 110%, rgba(214, 32, 46, 0.3), transparent 70%),
-    radial-gradient(45% 90% at 90% -10%, rgba(63, 143, 95, 0.32), transparent 70%);
+    linear-gradient(102deg, transparent 44%, rgba(206, 41, 57, 0.2) 49.5%, rgba(244, 63, 82, 0.46) 50%, rgba(206, 41, 57, 0.2) 50.5%, transparent 56%),
+    radial-gradient(42% 90% at 12% 110%, rgba(206, 41, 57, 0.26), transparent 70%),
+    radial-gradient(42% 90% at 88% -10%, rgba(160, 205, 255, 0.16), transparent 70%);
+}
+
+/* --- Lábléc: ünnepi üdvözlet (a site.js teszi be) ---------------------------------------------------------------- */
+
+html[data-season="xmas"] .footer__season {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--frost);
+}
+
+html[data-season="xmas"] .footer__season::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--red);
+  -webkit-mask: var(--snowflake) center / contain no-repeat;
+  mask: var(--snowflake) center / contain no-repeat;
 }
