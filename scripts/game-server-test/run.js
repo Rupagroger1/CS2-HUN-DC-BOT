@@ -1601,8 +1601,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /Vissza a gyűjteményre: am_blackline/.test(run.out) && panel.map === 'am_blackline' && panel.power.length === 0, run.out.slice(-2500));
     check('try-map: a jó pálya arénaszámmal, navigációs hiba nélkül',
       /Pálya: am_winterbound \(3148936897\) · am_winterbound: 16 aréna \(32 kezdőpontból\)\. · navigációs háló hibasora: 0/.test(run.out), run.out.slice(-2500));
-    check('try-map: a navigációs háló hibáját jelzi (az ártalmatlan útkeresési sort nem számolja)',
-      /Pálya: am_snowfall_wf \(3231391250\) · am_snowfall_wf: 12 aréna .* · navigációs háló hibasora: 1/.test(run.out), run.out.slice(-2500));
+    check('try-map: a navigációs háló hibáját jelzi, a sorával (az ártalmatlan útkeresési sort nem számolja, és a sorai közt sincs)',
+      /Pálya: am_snowfall_wf \(3231391250\) · am_snowfall_wf: 12 aréna .* · navigációs háló hibasora: 1\n {4}\| Nav mesh version 35 for maps\/am_snowfall_wf differ from defaults\. Please re-export the map\.\n=== 3473261828/.test(run.out), run.out.slice(-2500));
     check('try-map: a kevés arénájú és a be nem töltődő pályát is jelzi', /Pálya: am_snow \(3473261828\) · am_snow: 2 aréna/.test(run.out)
       && /A\(z\) 999999999 pálya 6 mp alatt sem töltődött be/.test(run.out), run.out.slice(-2500));
     panel.server.close();
