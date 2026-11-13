@@ -270,6 +270,18 @@ class ArenaWebsiteSync {
       });
     }
     const history = dailyHistory(points);
+    // A futó szezon neve és a játékos lezárt szezonjai (pl. „Tesztszezon: 1182 ELO, 1. hely”).
+    const season = this.ratings.currentSeason?.().label ?? null;
+    const seasons = this.ratings.getSeasonResults
+      ? (await this.ratings.getSeasonResults(player.steamId64)).map((result) => ({
+        label: result.label,
+        elo: result.elo,
+        bestElo: result.bestElo,
+        duels: result.duels,
+        rank: result.rank,
+        total: result.total,
+      }))
+      : [];
     return {
       v: 1,
       name: info.name,
@@ -282,6 +294,8 @@ class ArenaWebsiteSync {
       lastDuelAt: player.lastDuelAt,
       history,
       recent,
+      season,
+      seasons,
       updatedAt: now,
     };
   }
@@ -292,7 +306,11 @@ class ArenaWebsiteSync {
   }
 
   async collectProfiles(guild, now) {
-    const players = await this.ratings.getRankedPlayers();
+    const ranked = await this.ratings.getRankedPlayers();
+    // Akik egy lezárt szezon toplistáján szerepeltek, a mostanin még nem: a profiljuk megmarad (helyezés nélkül), hogy a
+    // szezonváltás után se tűnjön el (a lezárt szezonjuk benne látszik).
+    const archived = this.ratings.getArchivedOnlyPlayers ? await this.ratings.getArchivedOnlyPlayers() : [];
+    const players = [...ranked, ...archived];
     const levels = await this.getLevels(players.map((player) => player.discordId));
     const eligible = new Map();
     const ranks = {};
@@ -312,11 +330,12 @@ class ArenaWebsiteSync {
           ?? who.member?.user?.displayAvatarURL?.({ extension: 'webp', size: 128 }) ?? null,
         level: who.member ? levels.get(player.discordId) ?? null : null,
       };
-      const signature = JSON.stringify([player.elo, player.bestElo, player.duels, player.lastDuelAt, info]);
+      const signature = JSON.stringify([player.elo, player.bestElo, player.duels, player.lastDuelAt, info,
+        this.ratings.currentSeason?.().label ?? null]);
       entries.push({ player, slug, info, signature });
     }
     this.eligible = eligible;
-    return { entries, ranks: { generatedAt: now, total: players.length, ranks } };
+    return { entries, ranks: { generatedAt: now, total: ranked.length, ranks } };
   }
 
   profilesOnce() {

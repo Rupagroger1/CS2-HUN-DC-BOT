@@ -16,6 +16,11 @@
 //   (a tulajdonos döntése); az összesített pont, győzelem és vereség az arena_players táblában megmarad. 0 = nincs törlés.
 // - A játékost a Steam-azonosítója azonosítja; ha egy tag a /stat paranccsal összekötötte a Steam-fiókját, a toplistán
 //   a Discord-nevével jelenik meg (user_steam_links).
+// - Szezonok (a tulajdonos döntése, 2026-11-13: a december 1-jei nyitáskor új szezon, a tesztidőszak archiválva):
+//   ARENA_SEASON (alap 1) és ARENA_SEASON_START (alap 2026-12-01 0:00, magyar idő). A kezdéskor egyszer (ensureSeason):
+//   adatbázis-mentés, a mostani állás a lezárt szezon végeredménye lesz (arena_season_results, helyezéssel), utána
+//   mindenki 1000 ELO-ról és 0–0-ról indul (a név és a Steam-összekötés marad). A párbajnapló nem törlődik; a profil
+//   ELO-görbéje és a legutóbbi párbajok a szezon kezdetétől számítanak. Az 1. szezon előtti neve „Tesztszezon”.
 const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
 
 const START_ELO = 1000;
@@ -38,6 +43,28 @@ const FEED_MAX_AGE_MS = 10 * 60_000;
 const MIN_RETENTION_DAYS = 2;
 const PRUNE_FIRST_DELAY_MS = 10 * 60_000;
 const PRUNE_INTERVAL_MS = DAY_MS;
+// Szezonok: alapból az 1. szezon 2026. december 1-jén 0:00-kor (magyar idő) indul; előtte a „Tesztszezon” fut.
+const DEFAULT_SEASON = 1;
+const DEFAULT_SEASON_START = '2026-12-01T00:00:00+01:00';
+const TEST_SEASON = Object.freeze({ key: 'teszt', label: 'Tesztszezon' });
+const SEASON_CHECK_MS = 60_000;
+
+function seasonOf(number) {
+  return { key: String(number), label: `${number}. szezon` };
+}
+
+// Az n. szezon előtti szezon (az 1. előtt a tesztidőszak).
+function previousSeason(number) {
+  return number <= 1 ? { ...TEST_SEASON } : seasonOf(number - 1);
+}
+
+// '' → az alapdátum; 'off' / '0' → nincs szezonváltás; különben ISO-dátum (vagy ezredmásodperc).
+function parseSeasonStart(value) {
+  const text = String(value ?? '').trim();
+  if (['off', '0', 'false', 'nem'].includes(text.toLowerCase())) return null;
+  const parsed = /^\d{12,}$/.test(text) ? Number(text) : Date.parse(text || DEFAULT_SEASON_START);
+  return Number.isFinite(parsed) ? parsed : Date.parse(DEFAULT_SEASON_START);
+}
 
 // '' / érvénytelen → 90; 0 → nincs törlés; 1 → 2 (a minimum).
 function parseRetentionDays(value) {
@@ -103,7 +130,7 @@ const PLAYER_COLUMNS = `
 `;
 
 class ArenaRatings {
-  constructor({ guildId, pairDailyLimit, minDuels, retentionDays, now } = {}) {
+  constructor({ guildId, pairDailyLimit, minDuels, retentionDays, now, season, seasonStart, backup } = {}) {
     this.guildId = guildId ?? null;
     this.pairDailyLimit = nonNegativeInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
     this.minDuels = positiveInt(minDuels, DEFAULT_MIN_DUELS);
@@ -115,6 +142,174 @@ class ArenaRatings {
     this.feedSeq = 0;
     this.feedBoot = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     this.now = now ?? (() => Date.now());
+    // Szezon: a sorszám, a kezdete (ezredmásodperc, vagy null: nincs váltás), és a váltás előtti mentés (async függvény).
+    // Kezdet nélkül (undefined, pl. a próbákban) nincs szezonváltás; a bot (index.js) mindig átadja (üresen az
+    // alapdátummal), így a próbák viselkedése a naptártól független.
+    this.season = positiveInt(season, DEFAULT_SEASON);
+    this.seasonStart = seasonStart === undefined ? null : parseSeasonStart(seasonStart);
+    this.backup = typeof backup === 'function' ? backup : null;
+    this.seasonReady = false;
+    this.seasonSwitching = null;
+    this.seasonTimer = null;
+  }
+
+  // --- Szezonok ----------------------------------------------------------------------------------------------------
+
+  // A futó szezon: a kezdete után az n. szezon, előtte az azelőtti (az 1. előtt a „Tesztszezon”).
+  currentSeason(now = this.now()) {
+    if (this.seasonStart !== null && now >= this.seasonStart) {
+      return { ...seasonOf(this.season), startedAt: this.seasonStart };
+    }
+    return { ...previousSeason(this.season), startedAt: null };
+  }
+
+  // A futó szezon kezdete (a párbajnapló szűréséhez); a váltás előtt 0 (minden párbaj).
+  seasonSince(now = this.now()) {
+    return this.seasonStart !== null && now >= this.seasonStart ? this.seasonStart : 0;
+  }
+
+  // Percenként megnézi, eljött-e a szezonváltás ideje (indításkor rögtön is).
+  startSeasonWatch() {
+    if (this.seasonTimer || !this.guildId || this.seasonStart === null) return;
+    const run = () => this.ensureSeason().catch((error) => {
+      if (!isDatabaseUnavailableError(error)) console.warn(`1v1: a szezonváltás nem sikerült: ${error.message}`);
+    });
+    void run();
+    this.seasonTimer = setInterval(() => void run(), SEASON_CHECK_MS);
+    this.seasonTimer.unref?.();
+  }
+
+  stopSeasonWatch() {
+    clearInterval(this.seasonTimer);
+    this.seasonTimer = null;
+  }
+
+  // A szezonváltás, egyszer: ha eljött a kezdete, és még nincs meg a szezon sora. Előtte adatbázis-mentés (ha van), utána
+  // egy tranzakcióban: a mostani állás az előző szezon végeredménye (helyezéssel, ahogy a toplistán volt), és mindenki
+  // 1000 ELO-ról, 0–0-ról indul. Újraindítás és többszöri hívás után sem fut le kétszer.
+  async ensureSeason(now = this.now()) {
+    if (!this.guildId || this.seasonStart === null || now < this.seasonStart || this.seasonReady) return { status: 'idle' };
+    if (this.seasonSwitching) return this.seasonSwitching;
+    const guildId = this.guildId;
+    const current = seasonOf(this.season);
+    const previous = previousSeason(this.season);
+    const hasSeason = async (db) => Boolean(await db.get(
+      'SELECT season_key FROM arena_seasons WHERE guild_id = ? AND season_key = ?', guildId, current.key,
+    ));
+    this.seasonSwitching = (async () => {
+      if (await hasSeason(await initDatabase())) {
+        this.seasonReady = true;
+        return { status: 'already' };
+      }
+      if (this.backup) {
+        try {
+          await this.backup(`1v1 szezonváltás: ${previous.label} → ${current.label}`);
+        } catch (error) {
+          console.warn(`1v1: a szezonváltás előtti mentés nem sikerült (${error.message}); a váltás így is megtörténik.`);
+        }
+      }
+      const result = await withTransaction('1v1 szezonváltás', async () => {
+        const db = await initDatabase();
+        if (await hasSeason(db)) return { status: 'already' };
+        const rows = await db.all(
+          `SELECT steam_id64 AS steamId64, name, elo, best_elo AS bestElo, wins, losses, first_seen_at AS firstSeenAt
+           FROM arena_players WHERE guild_id = ?
+           ORDER BY elo DESC, wins DESC, steam_id64 ASC`,
+          guildId,
+        );
+        let rank = 0;
+        let firstSeen = null;
+        for (const row of rows) {
+          const duels = toInt(row.wins) + toInt(row.losses);
+          const finalRank = duels >= this.minDuels ? (rank += 1) : null;
+          if (toInt(row.firstSeenAt) > 0) firstSeen = Math.min(firstSeen ?? Infinity, toInt(row.firstSeenAt));
+          // eslint-disable-next-line no-await-in-loop
+          await db.run(
+            `INSERT OR IGNORE INTO arena_season_results
+               (guild_id, season_key, steam_id64, name, elo, best_elo, wins, losses, final_rank)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            guildId, previous.key, String(row.steamId64), row.name ?? null, toInt(row.elo), toInt(row.bestElo),
+            toInt(row.wins), toInt(row.losses), finalRank,
+          );
+        }
+        await db.run(
+          `INSERT OR IGNORE INTO arena_seasons (guild_id, season_key, label, started_at, ended_at) VALUES (?, ?, ?, ?, ?)`,
+          guildId, previous.key, previous.label, Math.min(firstSeen ?? this.seasonStart, this.seasonStart), this.seasonStart,
+        );
+        await db.run(
+          'UPDATE arena_seasons SET ended_at = ? WHERE guild_id = ? AND season_key = ? AND ended_at IS NULL',
+          this.seasonStart, guildId, previous.key,
+        );
+        await db.run(
+          'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0 WHERE guild_id = ?',
+          START_ELO, START_ELO, guildId,
+        );
+        await db.run(
+          'INSERT INTO arena_seasons (guild_id, season_key, label, started_at, ended_at) VALUES (?, ?, ?, ?, NULL)',
+          guildId, current.key, current.label, this.seasonStart,
+        );
+        return { status: 'switched', archived: rows.length, ranked: rank, from: previous.label, to: current.label };
+      });
+      this.seasonReady = true;
+      if (result.status === 'switched') {
+        console.log(`1v1: szezonváltás – ${result.from} lezárva (${result.archived} játékos, ebből ${result.ranked} a toplistán), indul a(z) ${result.to}.`);
+      }
+      return result;
+    })().finally(() => {
+      this.seasonSwitching = null;
+    });
+    return this.seasonSwitching;
+  }
+
+  // Egy játékos lezárt szezonjai (a legutóbbi elöl): [{ key, label, elo, bestElo, wins, losses, duels, rank, total }].
+  // A total az adott szezon toplistájának létszáma.
+  async getSeasonResults(steamId64) {
+    if (!this.guildId || !steamId64) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT r.season_key AS seasonKey, s.label AS label, s.started_at AS startedAt, s.ended_at AS endedAt,
+              r.elo AS elo, r.best_elo AS bestElo, r.wins AS wins, r.losses AS losses, r.final_rank AS finalRank,
+              (SELECT COUNT(*) FROM arena_season_results t
+               WHERE t.guild_id = r.guild_id AND t.season_key = r.season_key AND t.final_rank IS NOT NULL) AS total
+       FROM arena_season_results r
+       JOIN arena_seasons s ON s.guild_id = r.guild_id AND s.season_key = r.season_key
+       WHERE r.guild_id = ? AND r.steam_id64 = ?
+       ORDER BY s.started_at DESC`,
+      this.guildId, String(steamId64),
+    );
+    return rows.map((row) => ({
+      key: String(row.seasonKey),
+      label: String(row.label),
+      startedAt: toInt(row.startedAt),
+      endedAt: row.endedAt === null || row.endedAt === undefined ? null : toInt(row.endedAt),
+      elo: toInt(row.elo),
+      bestElo: toInt(row.bestElo),
+      wins: toInt(row.wins),
+      losses: toInt(row.losses),
+      duels: toInt(row.wins) + toInt(row.losses),
+      rank: row.finalRank === null || row.finalRank === undefined ? null : toInt(row.finalRank),
+      total: toInt(row.total),
+    }));
+  }
+
+  // Akik egy lezárt szezon toplistáján szerepeltek, de a mostanin (még) nem: a profiljuk ezért megmarad a weboldalon
+  // (a mostani adataikkal, helyezés nélkül, és a lezárt szezonjukkal). A toplista sorrendjében, helyezés nélkül.
+  async getArchivedOnlyPlayers() {
+    if (!this.guildId) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins,
+              p.losses AS losses, p.last_duel_at AS lastDuelAt,
+              (SELECT l.discord_id FROM user_steam_links l WHERE l.steam_id64 = p.steam_id64
+               ORDER BY l.updated_at DESC LIMIT 1) AS discordId
+       FROM arena_players p
+       WHERE p.guild_id = ? AND p.wins + p.losses < ?
+         AND EXISTS (SELECT 1 FROM arena_season_results r
+                     WHERE r.guild_id = p.guild_id AND r.steam_id64 = p.steam_id64 AND r.final_rank IS NOT NULL)
+       ORDER BY p.elo DESC, p.wins DESC, p.steam_id64 ASC`,
+      this.guildId, this.minDuels,
+    );
+    return rows.map((row) => ({ rank: null, ...mapPlayer(row) }));
   }
 
   // A régi párbajok törlése: indulás után 10 perccel, utána naponta.
@@ -166,6 +361,13 @@ class ArenaRatings {
     }
     if (!eventKey) throw new Error('1v1 ELO: hiányzik az esemény azonosítója.');
     const guildId = this.guildId;
+    // Ha épp most jött el a szezonváltás (a percenkénti ellenőrzés előtt), előbb az fut le, hogy a párbaj már az új
+    // szezonba számítson.
+    try {
+      await this.ensureSeason();
+    } catch (error) {
+      if (!isDatabaseUnavailableError(error)) console.warn(`1v1: a szezonváltás nem sikerült: ${error.message}`);
+    }
     return withTransaction('1v1 párbaj', async () => {
       const db = await initDatabase();
       const seen = await db.get('SELECT id FROM arena_duels WHERE guild_id = ? AND event_key = ?', guildId, eventKey);
@@ -361,7 +563,7 @@ class ArenaRatings {
        FROM arena_duels
        WHERE guild_id = ? AND (winner_steam_id64 = ? OR loser_steam_id64 = ?) AND occurred_at >= ? AND rated >= 1
        ORDER BY occurred_at ASC, id ASC`,
-      this.guildId, String(steamId64), String(steamId64), toInt(since),
+      this.guildId, String(steamId64), String(steamId64), Math.max(toInt(since), this.seasonSince()),
     );
     const points = [];
     for (const row of rows) {
@@ -389,7 +591,7 @@ class ArenaRatings {
        WHERE d.guild_id = ? AND d.occurred_at >= ?
        ORDER BY d.occurred_at DESC, d.id DESC
        LIMIT ?`,
-      this.guildId, toInt(since), Math.max(1, Math.min(20, toInt(limit) || 8)),
+      this.guildId, Math.max(toInt(since), this.seasonSince()), Math.max(1, Math.min(20, toInt(limit) || 8)),
     );
     return rows.map((row) => {
       const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
@@ -443,10 +645,10 @@ class ArenaRatings {
        FROM arena_duels d
        LEFT JOIN arena_players w ON w.guild_id = d.guild_id AND w.steam_id64 = d.winner_steam_id64
        LEFT JOIN arena_players lo ON lo.guild_id = d.guild_id AND lo.steam_id64 = d.loser_steam_id64
-       WHERE d.guild_id = ? AND (d.winner_steam_id64 = ? OR d.loser_steam_id64 = ?)
+       WHERE d.guild_id = ? AND (d.winner_steam_id64 = ? OR d.loser_steam_id64 = ?) AND d.occurred_at >= ?
        ORDER BY d.occurred_at DESC, d.id DESC
        LIMIT ?`,
-      this.guildId, String(steamId64), String(steamId64), Math.max(1, Math.min(20, toInt(limit) || 5)),
+      this.guildId, String(steamId64), String(steamId64), this.seasonSince(), Math.max(1, Math.min(20, toInt(limit) || 5)),
     );
     return rows.map((row) => {
       const won = String(row.winnerId) === String(steamId64);
@@ -470,6 +672,9 @@ class ArenaRatings {
 module.exports = {
   ArenaRatings,
   START_ELO,
+  TEST_SEASON,
+  DEFAULT_SEASON_START,
+  parseSeasonStart,
   K_FACTOR,
   HEADSHOT_BONUS,
   parseRetentionDays,

@@ -33,6 +33,8 @@ const DEFAULT_BACKUP_TABLES = [
   'pug_players',
   'arena_players',
   'arena_duels',
+  'arena_seasons',
+  'arena_season_results',
   'user_active_effects',
   'credit_transfer_daily_totals',
 ];

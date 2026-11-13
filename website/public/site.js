@@ -559,6 +559,9 @@
     for (const node of $$('[data-arena-now]')) node.textContent = players !== null && max !== null ? `${players} / ${max}` : '–';
     for (const host of $$('[data-arena-top3]')) renderTop3(host, rows);
     for (const host of $$('[data-arena-rows]')) renderBoardRows(host, rows, { short: host.dataset.arenaRows !== 'full' });
+    // A futó ELO-szezon (pl. „1. szezon”) a toplista fejlécében.
+    const season = typeof arena?.season === 'string' ? arena.season.trim().slice(0, 40) : '';
+    for (const node of $$('[data-arena-season]')) node.textContent = season ? `ELO-toplista · ${season}` : 'ELO-toplista';
     renderLeaderPin(rows);
 
     // Amíg a szerver nincs beállítva, a „Csatlakozás” a Discordra visz.
