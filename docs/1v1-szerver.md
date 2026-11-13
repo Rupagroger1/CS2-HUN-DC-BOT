@@ -408,6 +408,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             játékosnév levágva;
           - leáll, ha a párbaj véget ér, vagy a játékos chat-parancsot ír (`!guns`, `!ws`, `!knife` …), hogy ne takarja
             a menüt (ugyanabban a dobozban jelenik meg);
+          - **télen** (dec. 1. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) a kis fejléc
+            („1V1 PÁRBAJ”) jégkék (`#A9D3FF`, a weboldal `--frost-2` színe), és 15 percenként (`Season.GreetingMinutes`;
+            0 = nincs), ha van fent játékos, egy ünnepi sor megy a chatbe: „★ Kellemes ünnepeket kíván a CS2 HUN
+            csapata!”, dec. 27-től „★ Boldog új évet…”. Belépéskor nincs külön sor (belépéskor csak egy sor), a szervernév
+            nem változik (a tulajdonos döntése, 2026-11-13). `Season.Mode`: `auto` (a naptár szerint), `xmas` (mindig,
+            kipróbáláshoz), `off`. A napok magyar idő szerint számítanak (UTC+1);
         - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
           arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
           adminnál és VIP-nél helyette a rang, lásd lent), középen az aréna, a kör és az ellenfél (ELO-val);
@@ -592,6 +598,16 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   A SimpleAdmin szórakoztató parancsai és rejtőzködő modulja, a más rendszerekhez való natív könyvtárak és a
   hibakereső fájlok nem kerülnek fel. A naplóból ellenőrzi a betöltést; adatbázis- vagy betöltési hibánál piros, és a
   hibasor után kiírja a következő sorokat is (ott áll az oka).
+- `try-map` (a `value` mezőben egy vagy több Workshop-pálya azonosítója, vesszővel; 2026-11-13): pályák kipróbálása,
+  mielőtt a gyűjteménybe kerülnének (a gyűjteményt csak a tulajdonos szerkesztheti a Steamen).
+  - **Csak üres szerveren** fut (ha játékos van fent, vagy egy másik futás dolgozik, piros, és nem vált pályát).
+  - Egyenként betölti a pályákat (`host_workshop_map`, a panel konzolparancsával; a szerver előbb letölti, legfeljebb 10
+    percig vár), és pályánként kiírja:
+    - az arénák számát a CS2HUN naplójából (4 alatt figyelmeztet);
+    - a navigációs háló hibáját a betöltés konzoljából („Nav mesh … Please re-export the map”: ilyen pályán nem lép be
+      bot, mint az am_anubis_p-n); az ártalmatlan „CNavMesh::TestRayToMesh” sor nem számít;
+    - a panel „Error” fülére kerülő sorokat.
+  - A végén visszavált a gyűjteményre (`host_workshop_collection`). Újraindítás nincs.
 - `set-collection` (a `value` mezőben a Workshop-gyűjtemény azonosítója): a szerver ennek a gyűjteménynek a pályáiról indul
   (a panel „Workshop Collection” beállítása), újraindítással. Megvárja, hogy a szerver ténylegesen újrainduljon és a
   pályák letöltése után válaszoljon (legfeljebb 15 percig), és kiírja, melyik pályán fut. Ha nem válaszol, a futás piros;

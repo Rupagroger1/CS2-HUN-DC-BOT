@@ -32,8 +32,8 @@ internal enum DuelKind
 
 // A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, „1042 ELO” (bot ellen „bot”: a botnak
 // nincs ELO-ja; 2026-11-10, átnézés: korábban „1000 ELO” állt).
-// Header: a sima kártya kis fejléce („1V1 PÁRBAJ”, lásd Frames).
-internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail, string Header = "");
+// Header: a sima kártya kis fejléce („1V1 PÁRBAJ”, lásd Frames); HeaderColor: a színe (üres: szürke; télen jégkék, Season.cs).
+internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail, string Header = "", string HeaderColor = "");
 
 // A különleges kör szövegei: „KÜLÖNLEGES KÖR”, „NOSCOPE KÖR”. Magyarázó mondat nincs (a tulajdonos, 2026-11-10: „A távcső
 // nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”).
@@ -135,7 +135,7 @@ internal static class ArenaBanner
     }
 
     private static string Normal(DuelCard card, string weaponColor) =>
-        (card.Header.Length > 0 ? $"<font class='fontSize-s' color='{Grey}'>{card.Header}</font><br>" : "") + Card(card, weaponColor);
+        (card.Header.Length > 0 ? $"<font class='fontSize-s' color='{(card.HeaderColor.Length > 0 ? card.HeaderColor : Grey)}'>{card.Header}</font><br>" : "") + Card(card, weaponColor);
 
     private static string Card(DuelCard card, string weaponColor) =>
         $"<font class='fontSize-l' color='{White}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'> · </font>"

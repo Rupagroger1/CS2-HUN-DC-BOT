@@ -217,6 +217,9 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     // CounterStrikeSharp összeomlasztja-e a szervert (mint az 1.41.9.7 után az 1.0.378); melyik változat javítja; és hogy
     // most összeomlik-e (indításkor rövid „running” után „offline”, napló és lekérdezési válasz nélkül).
     latestCss: '1.0.378', updateBreaksPlugins: false, fixedCss: null, crashing: false, crashes: 0,
+    // A try-map próbájához: a panel konzolparancsai, és a Workshop-pályák (azonosító → belső név, arénák száma, a betöltés
+    // konzolsorai). Ismeretlen azonosítónál a pálya nem töltődik be.
+    commands: [], workshopMaps: {},
   };
   const addDir = (dir) => {
     let current = '';
@@ -440,6 +443,22 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           return;
         }
         json(res, 200, { attributes: { current_state: panel.state, resources: { disk_bytes: 40 * 1024 ** 3 } } }); return;
+      case 'POST /command': {
+        const { command } = payload();
+        panel.commands.push(command);
+        const [verb, arg] = command.split(' ');
+        const load = (name, arenas, lines = []) => setTimeout(() => {
+          for (const send of panel.consoleClients) for (const line of lines) send({ event: 'console output', args: [line] });
+          panel.map = name;
+          appendLog(`[INFO] plugin:CS2HUN CS2HUN: ${name}: ${arenas} aréna (${arenas * 2} kezdőpontból).\n`);
+        }, 1500);
+        if (verb === 'host_workshop_map' && panel.workshopMaps[arg]) {
+          const map = panel.workshopMaps[arg];
+          load(map.name, map.arenas, map.console);
+        }
+        if (verb === 'host_workshop_collection') load(collectionMap, 25);
+        res.writeHead(204); res.end(); return;
+      }
       case 'POST /power': {
         const { signal } = payload();
         panel.power.push(signal);
@@ -1538,6 +1557,54 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const stopped = await runScript(panel, { action: 'console', env: SCHEDULED });
     check('jelölő nélkül a leállított szervert nem indítja el (csak jelzi, hogy a Steam nem tud róla)', stopped.code === 0
       && /A Steam most nem tud a szerverről/.test(stopped.out) && panel.power.length === 0, stopped.out.slice(-1000));
+    panel.server.close();
+  });
+
+  block(async () => {
+    // try-map: Workshop-pályák kipróbálása, mielőtt a gyűjteménybe kerülnének (a tulajdonos döntése, 2026-11-13: havas
+    // pályák decemberre). Csak üres szerveren; egyenként betölti, kiírja az arénák számát és a navigációs háló hibáját,
+    // utána visszavált a gyűjteményre.
+    const panel = await createPanel();
+    await runScript(panel, { action: 'install-plugins' });
+    panel.variables.HOST_WORKSHOP_COLLECTION = COLLECTION_ID;
+    panel.workshopMaps = {
+      3148936897: { name: 'am_winterbound', arenas: 16 },
+      3231391250: { name: 'am_snowfall_wf', arenas: 12, console: [
+        'CNavMesh::TestRayToMesh error.  Ray did not exit nav area',
+        'Nav mesh version 35 for maps/am_snowfall_wf differ from defaults. Please re-export the map.',
+      ] },
+      3473261828: { name: 'am_snow', arenas: 2 },
+    };
+    const ENV = { GITHUB_REPOSITORY: 'Rupagroger1/CS2-HUN-DC-BOT', GITHUB_RUN_ID: '777', TRYMAP_TIMEOUT_SECONDS: '6' };
+
+    const bad = await runScript(panel, { action: 'try-map', value: 'am_snow', env: ENV });
+    check('try-map: azonosító helyett mást kapva piros, érthető üzenettel, nem küld parancsot', bad.code !== 0
+      && /a kipróbálandó Workshop-pályák azonosítója kell/.test(bad.out) && panel.commands.length === 0, bad.out.slice(-500));
+
+    panel.a2sPlayers = 3;
+    panel.a2sBots = 2;
+    const busy = await runScript(panel, { action: 'try-map', value: '3148936897', env: ENV });
+    check('try-map: ha játékos van fent, piros, és nem vált pályát', busy.code !== 0 && /1 játékos van fent/.test(busy.out)
+      && panel.commands.length === 0, busy.out.slice(-500));
+
+    panel.a2sPlayers = 0;
+    panel.a2sBots = 0;
+    const dry = await runScript(panel, { action: 'try-map', value: '3148936897', env: ENV, dryRun: true });
+    check('try-map, próbafutás: kiírja a parancsot, de nem küldi el', dry.code === 0 && /Konzolparancs: host_workshop_map 3148936897/.test(dry.out)
+      && panel.commands.length === 0, dry.out.slice(-500));
+
+    panel.power.length = 0;
+    const run = await runScript(panel, { action: 'try-map', value: '3148936897,3231391250,3473261828,999999999', env: ENV });
+    check('try-map: egyenként betölti a pályákat (újraindítás nélkül), utána visszavált a gyűjteményre', run.code === 0
+      && JSON.stringify(panel.commands) === JSON.stringify(['host_workshop_map 3148936897', 'host_workshop_map 3231391250',
+        'host_workshop_map 3473261828', 'host_workshop_map 999999999', `host_workshop_collection ${COLLECTION_ID}`])
+      && /Vissza a gyűjteményre: am_blackline/.test(run.out) && panel.map === 'am_blackline' && panel.power.length === 0, run.out.slice(-2500));
+    check('try-map: a jó pálya arénaszámmal, navigációs hiba nélkül',
+      /Pálya: am_winterbound \(3148936897\) · am_winterbound: 16 aréna \(32 kezdőpontból\)\. · navigációs háló hibasora: 0/.test(run.out), run.out.slice(-2500));
+    check('try-map: a navigációs háló hibáját jelzi (az ártalmatlan útkeresési sort nem számolja)',
+      /Pálya: am_snowfall_wf \(3231391250\) · am_snowfall_wf: 12 aréna .* · navigációs háló hibasora: 1/.test(run.out), run.out.slice(-2500));
+    check('try-map: a kevés arénájú és a be nem töltődő pályát is jelzi', /Pálya: am_snow \(3473261828\) · am_snow: 2 aréna/.test(run.out)
+      && /A\(z\) 999999999 pálya 6 mp alatt sem töltődött be/.test(run.out), run.out.slice(-2500));
     panel.server.close();
   });
 

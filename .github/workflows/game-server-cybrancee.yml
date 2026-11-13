@@ -35,10 +35,10 @@ on:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection]
+        options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection, try-map]
         default: status
       value:
-        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen)'
+        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen; try-map: a kipróbálandó pályák azonosítói, vesszővel)'
         type: string
         required: false
       dry_run:

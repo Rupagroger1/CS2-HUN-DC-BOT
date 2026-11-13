@@ -506,7 +506,8 @@ public sealed partial class CS2HUNPlugin
             Localizer["cs2hun.duel_card_opponent"].Value,
             ArenaBanner.Safe(other?.PlayerName ?? "?"),
             other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value,
-            Localizer["cs2hun.duel_card_header"].Value);
+            Localizer["cs2hun.duel_card_header"].Value,
+            SeasonActive ? SeasonCalendar.Frost : "");
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
         {
