@@ -2003,6 +2003,11 @@ try_map() {
     [[ -z "$arenas" || "$arenas" -lt 4 ]] && problems+=" kevés aréna;"
     (( ${nav:-0} > 0 )) && problems+=" navigációs háló hibája (nem lép be bot);"
     echo "Pálya: ${map} (${id}) · ${line:-a CS2HUN nem írt aréna-sort} · navigációs háló hibasora: ${nav:-0}"
+    # A talált sorok (legfeljebb 3, IP-címek nélkül), hogy látsszon, valódi hiba-e.
+    if (( ${nav:-0} > 0 )); then
+      grep -iE 're-export|nav ?mesh.*(differ|fail|missing|not found|out of date)|\.nav[^a-z].*(fail|missing|not found)' "$CONSOLE_CAPTURE" \
+        | head -n 3 | cut -c1-220 | sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' | sed 's/^/    | /' || true
+    fi
     if [[ -z "$problems" ]]; then
       summary "- ✅ \`${map}\` (\`${id}\`): ${line}"
     else
