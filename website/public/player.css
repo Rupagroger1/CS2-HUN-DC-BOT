@@ -488,6 +488,57 @@
   margin-bottom: 12px;
 }
 
+/* Korábbi ELO-szezonok (pl. a Tesztszezon végeredménye), a legutóbbi elöl. */
+.pseasons {
+  grid-column: 1 / -1;
+  padding: clamp(18px, 2.4vw, 26px);
+}
+
+.pseasons[hidden] {
+  display: none;
+}
+
+.pseasons h2 {
+  margin-bottom: 12px;
+}
+
+.pseasons__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pseason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+
+.pseason__label {
+  font: 600 15px/1.2 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.pseason__elo {
+  font: 900 20px/1 var(--display);
+  color: var(--text);
+}
+
+.pseason__rank,
+.pseason__best {
+  color: var(--mute);
+  font-size: 14px;
+}
+
 .feed--profile {
   margin: 0;
   padding: 0;

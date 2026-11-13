@@ -210,7 +210,8 @@ class WebsiteSyncService {
       const top = await this.step('1v1 toplista', () => this.buildArenaTop(guild, ratings), null);
       if (top) this.lastArenaTop = top;
     }
-    return { ...status, top: this.lastArenaTop ?? [] };
+    // A futó ELO-szezon neve (pl. „1. szezon”; az 1. előtt „Tesztszezon”): a weboldal a toplista fejlécébe írja.
+    return { ...status, top: this.lastArenaTop ?? [], season: ratings?.currentSeason?.().label ?? null };
   }
 
   // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül). A slug a

@@ -1277,6 +1277,32 @@ const SQLITE_SCHEMA_STATEMENTS = [
     CREATE INDEX IF NOT EXISTS idx_arena_duels_loser
     ON arena_duels (guild_id, loser_steam_id64, occurred_at)
   `,
+  // 1v1 ELO-szezonok (a tulajdonos döntése, 2026-11-13: a nyitáskor új szezon, a tesztidőszak archiválva): a szezonok és
+  // egy lezárt szezon végeredménye játékosonként (src/services/arenaRatings.js, ensureSeason).
+  `
+    CREATE TABLE IF NOT EXISTS arena_seasons (
+      guild_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      label TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      PRIMARY KEY (guild_id, season_key)
+    )
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS arena_season_results (
+      guild_id TEXT NOT NULL,
+      season_key TEXT NOT NULL,
+      steam_id64 TEXT NOT NULL,
+      name TEXT,
+      elo INTEGER NOT NULL,
+      best_elo INTEGER NOT NULL,
+      wins INTEGER NOT NULL,
+      losses INTEGER NOT NULL,
+      final_rank INTEGER,
+      PRIMARY KEY (guild_id, season_key, steam_id64)
+    )
+  `,
   `
     CREATE INDEX IF NOT EXISTS idx_arena_duels_time
     ON arena_duels (guild_id, occurred_at)
@@ -1707,6 +1733,30 @@ const MYSQL_SCHEMA_STATEMENTS = [
       occurred_at BIGINT NOT NULL,
       PRIMARY KEY (id),
       UNIQUE KEY uq_arena_duels_event (guild_id, event_key)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS arena_seasons (
+      guild_id VARCHAR(32) NOT NULL,
+      season_key VARCHAR(32) NOT NULL,
+      label VARCHAR(64) NOT NULL,
+      started_at BIGINT NOT NULL,
+      ended_at BIGINT NULL,
+      PRIMARY KEY (guild_id, season_key)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS arena_season_results (
+      guild_id VARCHAR(32) NOT NULL,
+      season_key VARCHAR(32) NOT NULL,
+      steam_id64 VARCHAR(20) NOT NULL,
+      name VARCHAR(64) NULL,
+      elo INT NOT NULL,
+      best_elo INT NOT NULL,
+      wins INT NOT NULL,
+      losses INT NOT NULL,
+      final_rank INT NULL,
+      PRIMARY KEY (guild_id, season_key, steam_id64)
     )${mysqlEngineSuffix()}
   `,
   `

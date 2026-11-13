@@ -666,6 +666,7 @@ function registerProcessGuards() {
     arenaServer.stop();
     arenaLogReceiver.stop();
     arenaRatings.stopRetention();
+    arenaRatings.stopSeasonWatch();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -689,6 +690,7 @@ function registerProcessGuards() {
     arenaServer.stop();
     arenaLogReceiver.stop();
     arenaRatings.stopRetention();
+    arenaRatings.stopSeasonWatch();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -1381,6 +1383,11 @@ const arenaRatings = new ArenaRatings({
   pairDailyLimit: process.env.ARENA_ELO_PAIR_DAILY_LIMIT,
   minDuels: process.env.ARENA_TOPLIST_MIN_DUELS,
   retentionDays: process.env.ARENA_DUEL_RETENTION_DAYS,
+  // ELO-szezonok (a tulajdonos döntése, 2026-11-13): az 1. szezon 2026-12-01 0:00-kor indul, a tesztidőszak archiválva;
+  // a váltás előtt adatbázis-mentés.
+  season: process.env.ARENA_SEASON,
+  seasonStart: process.env.ARENA_SEASON_START ?? '',
+  backup: (reason) => databaseBackupService.runBackup(reason),
 });
 client.arenaRatings = arenaRatings;
 const arenaLogReceiver = new ArenaLogReceiver({
@@ -1953,6 +1960,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 szerver', () => arenaServer.init());
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
+  runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }

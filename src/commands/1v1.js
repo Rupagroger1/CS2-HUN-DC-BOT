@@ -11,8 +11,8 @@ const LEADERBOARD_SIZE = 10;
 const COLOR = 0xf97316;
 const unix = (ms) => Math.floor(Number(ms) / 1000);
 
-function buildLeaderboardView(rows, { total, minDuels, title }) {
-  const embed = new EmbedBuilder().setColor(COLOR).setTitle(`🏆 ${title} – toplista (ELO)`);
+function buildLeaderboardView(rows, { total, minDuels, title, season = null }) {
+  const embed = new EmbedBuilder().setColor(COLOR).setTitle(`🏆 ${title} – toplista (ELO)${season ? ` · ${season}` : ''}`);
   if (!rows.length) {
     embed.setDescription([
       'Még senki sem került fel a toplistára.',
@@ -31,7 +31,15 @@ function buildLeaderboardView(rows, { total, minDuels, title }) {
   return { embeds: [embed] };
 }
 
-function buildProfileView({ user, player, recent, linked, self, title }) {
+// Egy lezárt szezon sora a profilban: „Tesztszezon: 1182 ELO · 1. hely (34 játékosból)”.
+function seasonLine(result) {
+  const place = result.rank
+    ? `${result.rank}. hely (${result.total} játékosból)`
+    : `nem került a toplistára (${result.duels} párbaj)`;
+  return `**${result.label}:** ${result.elo} ELO · ${place}`;
+}
+
+function buildProfileView({ user, player, recent, linked, self, title, season = null, seasons = [] }) {
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(`⚔️ ${title} – ${user.displayName ?? user.username}`);
   if (!linked) {
     embed.setDescription(self
@@ -49,9 +57,12 @@ function buildProfileView({ user, player, recent, linked, self, title }) {
     ? `**${player.rank}.** hely`
     : `még nincs a toplistán (${player.duels}/${player.minDuels} párbaj)`;
   embed.addFields(
-    { name: 'ELO', value: `**${player.elo}** (legjobb: ${player.bestElo})`, inline: true },
+    { name: season ? `ELO · ${season}` : 'ELO', value: `**${player.elo}** (legjobb: ${player.bestElo})`, inline: true },
     { name: 'Helyezés', value: rankText, inline: true },
   );
+  if (seasons.length) {
+    embed.addFields({ name: 'Korábbi szezonok', value: seasons.map(seasonLine).join('\n').slice(0, 1024), inline: false });
+  }
   if (recent.length) {
     const lines = recent.map((duel) => {
       const opponent = cleanName(duel.opponentName) || 'ismeretlen';
@@ -108,7 +119,7 @@ module.exports = {
     if (sub === 'toplista') {
       const [rows, total] = await Promise.all([ratings.getLeaderboard(LEADERBOARD_SIZE), ratings.countRanked()]);
       await interaction.editReply({
-        ...buildLeaderboardView(rows, { total, minDuels: ratings.minDuels, title: arena.title }),
+        ...buildLeaderboardView(rows, { total, minDuels: ratings.minDuels, title: arena.title, season: ratings.currentSeason?.().label }),
         allowedMentions: { parse: [] },
       });
       return;
@@ -119,6 +130,7 @@ module.exports = {
       const steamId64 = await getLinkedSteamId(user.id);
       const player = steamId64 ? await ratings.getPlayer(steamId64) : null;
       const recent = player ? await ratings.getRecentDuels(steamId64, 5) : [];
+      const seasons = steamId64 && ratings.getSeasonResults ? await ratings.getSeasonResults(steamId64) : [];
       await interaction.editReply({
         ...buildProfileView({
           user: { displayName: member?.displayName ?? user.globalName ?? user.username, username: user.username },
@@ -127,6 +139,8 @@ module.exports = {
           linked: Boolean(steamId64),
           self: user.id === interaction.user.id,
           title: arena.title,
+          season: ratings.currentSeason?.().label,
+          seasons,
         }),
         allowedMentions: { parse: [] },
       });
@@ -137,3 +151,7 @@ module.exports = {
     await interaction.editReply({ ...arena.buildView(status), allowedMentions: { parse: [] } });
   },
 };
+
+// A próbáknak (scripts/arena-test/elo.js): a nézetek közvetlenül.
+module.exports.buildProfileView = buildProfileView;
+module.exports.buildLeaderboardView = buildLeaderboardView;

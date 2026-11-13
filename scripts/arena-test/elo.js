@@ -656,5 +656,82 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     foreign.stop();
   });
 
+  await section('E12 ELO-szezon: a nyitáskor új szezon, a tesztszezon archiválva (a tulajdonos döntése, 2026-11-13)', async () => {
+    const { buildProfileView, buildLeaderboardView } = require(src('commands/1v1.js'));
+    const g = `${guildId}-szezon`;
+    const backups = [];
+    const start = Date.now() + 60_000;
+    const seasoned = (extra = {}) => new ArenaRatings({ guildId: g, seasonStart: String(start), backup: async (reason) => backups.push(reason), ...extra });
+    const s = seasoned();
+    const A = { steamId64: ID.anna, name: 'Anna' };
+    const B = { steamId64: ID.bela, name: 'Béla' };
+    const C = { steamId64: ID.cili, name: 'Cili' };
+    let key = 0;
+    const duel = (winner, loser) => s.recordDuel({ winner, loser, weapon: 'ak47', eventKey: `szezon-${key += 1}` });
+    const row = (id) => raw().get('SELECT elo, best_elo AS bestElo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g, id);
+
+    // A tesztszezon: Anna 10-szer veri Bélát, Cili 2-szer (Anna és Béla a toplistán, Cili nem: 10 párbaj kell).
+    for (let i = 0; i < 10; i += 1) await duel(A, B); // eslint-disable-line no-await-in-loop
+    for (let i = 0; i < 2; i += 1) await duel(C, B); // eslint-disable-line no-await-in-loop
+    const annaBefore = await row(ID.anna);
+    check('a kezdés előtt: „Tesztszezon”, a napló teljes, nincs váltás', s.currentSeason().label === 'Tesztszezon' && s.seasonSince() === 0
+      && (await s.ensureSeason()).status === 'idle' && backups.length === 0 && Number(annaBefore.wins) === 10);
+    check('kezdet nélkül (a próbák és a régi beállítás) soha nincs váltás', new ArenaRatings({ guildId: g }).seasonStart === null
+      && (await new ArenaRatings({ guildId: g, seasonStart: 'off' }).ensureSeason(start + 1)).status === 'idle');
+
+    await env.advance(61_000);
+    const switched = await s.ensureSeason();
+    check('a kezdéskor: váltás, előtte egy mentés az okkal', switched.status === 'switched' && switched.archived === 3 && switched.ranked === 2
+      && backups.length === 1 && /Tesztszezon → 1\. szezon/.test(backups[0]), JSON.stringify([switched, backups]));
+    const annaAfter = await row(ID.anna);
+    check('mindenki 1000 ELO-ról és 0–0-ról indul (a sor megmarad)', Number(annaAfter.elo) === 1000 && Number(annaAfter.bestElo) === 1000
+      && Number(annaAfter.wins) === 0 && Number(annaAfter.losses) === 0, JSON.stringify(annaAfter));
+    check('a toplista üres, a futó szezon „1. szezon”', (await s.getLeaderboard(10)).length === 0 && await s.countRanked() === 0
+      && s.currentSeason().label === '1. szezon' && s.seasonSince() === start);
+    const annaSeasons = await s.getSeasonResults(ID.anna);
+    check('Anna lezárt szezonja: Tesztszezon, 1. hely a 2-ből, a végső ELO-val', annaSeasons.length === 1 && annaSeasons[0].label === 'Tesztszezon'
+      && annaSeasons[0].rank === 1 && annaSeasons[0].total === 2 && annaSeasons[0].elo === Number(annaBefore.elo) && annaSeasons[0].duels === 10,
+    JSON.stringify(annaSeasons));
+    const ciliSeasons = await s.getSeasonResults(ID.cili);
+    check('Cili (2 párbaj): a lezárt szezonban helyezés nélkül', ciliSeasons.length === 1 && ciliSeasons[0].rank === null && ciliSeasons[0].duels === 2,
+      JSON.stringify(ciliSeasons));
+    const archivedOnly = (await s.getArchivedOnlyPlayers()).map((player) => player.steamId64).sort();
+    check('a profilok megmaradnak: aki a lezárt szezon toplistáján volt (Anna, Béla), helyezés nélkül; Cili nem',
+      JSON.stringify(archivedOnly) === JSON.stringify([ID.anna, ID.bela].sort()), JSON.stringify(archivedOnly));
+    check('a profil görbéje és legutóbbi párbajai az új szezontól (a régi napló megmarad)', (await s.getRecentDuels(ID.anna, 5)).length === 0
+      && (await s.getEloHistory(ID.anna, 0)).length === 0
+      && Number((await raw().get('SELECT COUNT(*) AS n FROM arena_duels WHERE guild_id = ?', g)).n) === 12);
+    check('újra hívva nem fut le még egyszer (újraindítás után sem, nincs újabb mentés)', (await s.ensureSeason()).status === 'idle'
+      && (await seasoned().ensureSeason()).status === 'already' && backups.length === 1
+      && Number((await raw().get('SELECT COUNT(*) AS n FROM arena_season_results WHERE guild_id = ?', g)).n) === 3);
+
+    const fresh = await duel(A, C);
+    const annaNow = await row(ID.anna);
+    check('az új szezon első párbaja: 1000-ről számol', fresh.status === 'recorded' && fresh.change === 16 && Number(annaNow.elo) === 1016
+      && Number(annaNow.wins) === 1 && (await s.getRecentDuels(ID.anna, 5)).length === 1, JSON.stringify([fresh, annaNow]));
+
+    // Ha a kezdés után az első esemény egy párbaj (a percenkénti ellenőrzés előtt), előbb a váltás fut le.
+    const g2 = `${guildId}-szezon2`;
+    const late = new ArenaRatings({ guildId: g2, seasonStart: String(Date.now() + 30_000) });
+    await late.recordDuel({ winner: A, loser: B, weapon: 'awp', eventKey: 'k-1' });
+    await env.advance(31_000);
+    await late.recordDuel({ winner: B, loser: A, weapon: 'awp', eventKey: 'k-2' });
+    const bela2 = await raw().get('SELECT elo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g2, ID.bela);
+    check('a kezdés utáni első párbaj előtt is lefut a váltás (a párbaj már az új szezonba számít)', Number(bela2.wins) === 1 && Number(bela2.losses) === 0
+      && Number(bela2.elo) === 1016 && (await late.getSeasonResults(ID.bela))[0]?.duels === 1, JSON.stringify(bela2));
+
+    // A Discord-nézetek.
+    const view = buildProfileView({
+      user: { displayName: 'Anna' }, player: { ...(await s.getPlayer(ID.anna)) }, recent: [], linked: true, self: true,
+      title: 'CS2 HUN | 1v1 Aréna', season: s.currentSeason().label, seasons: annaSeasons,
+    });
+    const embed = view.embeds[0].toJSON();
+    const fieldText = (embed.fields ?? []).map((field) => `${field.name}: ${field.value}`).join('\n');
+    check('/1v1 profil: az ELO a futó szezoné, alatta a korábbi szezonok', /ELO · 1\. szezon: \*\*1016\*\*/.test(fieldText)
+      && /Korábbi szezonok: \*\*Tesztszezon:\*\* \d+ ELO · 1\. hely \(2 játékosból\)/.test(fieldText), fieldText);
+    const board = buildLeaderboardView([], { total: 0, minDuels: 10, title: 'CS2 HUN | 1v1 Aréna', season: '1. szezon' }).embeds[0].toJSON();
+    check('/1v1 toplista: a címben a szezon', /toplista \(ELO\) · 1\. szezon$/.test(board.title), board.title);
+  });
+
   finish();
 })();

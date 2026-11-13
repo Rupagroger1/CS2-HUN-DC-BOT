@@ -68,6 +68,8 @@
 
     const now = Date.now();
     const meta = [];
+    // A futó ELO-szezon (az ELO, a helyezés és a párbajok erre vonatkoznak).
+    if (typeof profile.season === 'string' && profile.season.trim()) meta.push(profile.season.trim().slice(0, 40));
     if (h.isNum(profile.lastDuelAt)) meta.push(`Utolsó párbaj: ${h.ago(profile.lastDuelAt, now)}`);
     if (h.isNum(profile.updatedAt)) meta.push(`frissítve ${h.ago(profile.updatedAt, now)}`);
     $('[data-p-meta]').textContent = meta.join(' · ');
@@ -338,6 +340,29 @@
     }));
   }
 
+  // --- Korábbi szezonok (a bot a lezárt szezonok végeredményét küldi; pl. „Tesztszezon: 1182 ELO, 1. hely / 34”) ----
+
+  function renderSeasons(h, profile) {
+    const box = $('[data-p-seasons]');
+    const list = $('[data-p-seasons-list]');
+    if (!box || !list) return;
+    const seasons = (Array.isArray(profile.seasons) ? profile.seasons : [])
+      .filter((item) => item && typeof item.label === 'string' && h.isNum(item.elo))
+      .slice(0, 12);
+    box.hidden = !seasons.length;
+    list.replaceChildren(...seasons.map((item) => {
+      const li = h.el('li', 'pseason');
+      li.append(h.el('span', 'pseason__label', item.label.slice(0, 40)));
+      li.append(h.el('span', 'pseason__elo', `${h.formatNumber(item.elo)} ELO`));
+      const place = h.isNum(item.rank)
+        ? `${item.rank}. hely${h.isNum(item.total) ? ` / ${h.formatNumber(item.total)}` : ''}`
+        : 'nem került a toplistára';
+      li.append(h.el('span', 'pseason__rank', place));
+      if (h.isNum(item.bestElo)) li.append(h.el('span', 'pseason__best', `legjobb: ${h.formatNumber(item.bestElo)}`));
+      return li;
+    }));
+  }
+
   // --- Megosztás ----------------------------------------------------------------------------------------------------
 
   function setupShare(h, profile) {
@@ -507,7 +532,7 @@
     }
     $('[data-p-index]').hidden = true;
     $('[data-p-body]').hidden = false;
-    const steps = [renderHead, renderChart, renderTrack, renderRecent, setupShare, setupOwn];
+    const steps = [renderHead, renderChart, renderTrack, renderRecent, renderSeasons, setupShare, setupOwn];
     for (const step of steps) {
       try {
         step(h, profile);

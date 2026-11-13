@@ -754,6 +754,29 @@ egy ellen.
 - A toplistára az kerül, akinek legalább **10** párbaja van (`ARENA_TOPLIST_MIN_DUELS`).
 - Ugyanaz a naplósor kétszer nem számít (ha a játékszerver újraküldené).
 
+### Szezonok
+
+- **A tulajdonos döntése (2026-11-13):** a nyilvános nyitáskor új szezon indul, a tesztidőszak eredményei archiválva
+  maradnak. Az **1. szezon 2026. december 1-jén 0:00-kor** (magyar idő) indul; előtte a futó szezon neve „Tesztszezon”.
+  Beállítás: `ARENA_SEASON` (1) és `ARENA_SEASON_START` (`2026-12-01T00:00:00+01:00`; `off` = nincs váltás).
+- **A váltás** (`src/services/arenaRatings.js`, `ensureSeason`): a bot percenként, és minden párbaj rögzítése előtt
+  megnézi, eljött-e a kezdés. Ha igen, egyszer:
+  1. adatbázis-mentés (`data/backups/database`, az ok: „1v1 szezonváltás: Tesztszezon → 1. szezon”);
+  2. egy tranzakcióban a mostani állás a lezárt szezon végeredménye lesz (`arena_season_results`: ELO, legjobb ELO,
+     győzelem, vereség, helyezés – ahogy a toplistán volt, a 10 párbaj alattiak helyezés nélkül), és bekerül a két
+     szezon az `arena_seasons` táblába;
+  3. mindenki 1000 ELO-ról, 0–0-ról indul. A nevek, a Steam-összekötések és a párbajnapló megmaradnak.
+  A szezon sora jelzi, hogy a váltás megtörtént: újraindítás után sem fut le még egyszer.
+- **Ahol látszik:**
+  - a toplista (Discord `/1v1 toplista`, a weboldal 1v1 és toplista oldala) a futó szezoné, a fejlécében a neve
+    („ELO-toplista · 1. szezon”);
+  - a profil ELO-görbéje és legutóbbi párbajai a szezon kezdetétől számítanak;
+  - a `/1v1 profil` és a weboldal játékosprofilja „Korábbi szezonok” alatt mutatja a lezárt szezont („Tesztszezon:
+    1182 ELO · 1. hely (34 játékosból)”). Aki a lezárt szezon toplistáján szerepelt, annak a weboldali profilja a
+    váltás után is megmarad (helyezés nélkül, amíg az új szezonban nincs meg a 10 párbaja).
+- **Következő szezon:** `ARENA_SEASON=2` és az új `ARENA_SEASON_START` a bot `.env`-jében; az 1. szezon akkor zárul le
+  ugyanígy.
+
 ### Bekapcsolás
 
 1. **Titkos kulcs:** találj ki egy legalább 24 karakteres, véletlen kulcsot (csak betű, szám, `-` és `_`; pl. egy
