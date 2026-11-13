@@ -288,11 +288,55 @@
     });
   }
 
-  // Évszakos díszítés (karácsony, a boot.js jelzi): üdvözlet a láblécben; a sapka a logón a season.css-ben van.
+  // Évszakos díszítés (tél és karácsony, a boot.js jelzi): üdvözlet a láblécben és egy rövid hóesés a nyitóképen; a többi
+  // (sapka a logón, hópehely-jelek, deres derengés) a season.css-ben van.
   function setupSeason() {
     if (root.dataset.season !== 'xmas') return;
+    // Karácsony után (dec. 27-től) már csak az új évet köszönti.
+    const now = new Date();
+    const newYear = (now.getMonth() === 11 && now.getDate() >= 27) || now.getMonth() === 0;
+    const greeting = newYear
+      ? 'Boldog új évet kíván a CS2 Hungary csapata!'
+      : 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!';
     const bottom = $('.footer__bottom');
-    if (bottom) bottom.before(el('p', 'footer__season', 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!'));
+    if (bottom) bottom.before(el('p', 'footer__season', greeting));
+    letItSnow();
+  }
+
+  // Egyszeri, rövid hóesés a három fő oldal nyitóképén (főoldal, 1v1, Community). Kevés, kicsi pehely; mind csak transform
+  // és opacity animál (a videokártya futtatja), a nagyobb pehely közelebb van: fényesebb és gyorsabb. Legfeljebb 9 mp,
+  // utána a réteg el is tűnik (az akadásmentességi szabály: betöltés után 9 mp-cel semmi nem fut). Kikapcsolt mozgásnál és
+  // prefers-reduced-motion mellett nincs. A stílus a season.css-ben (.snow).
+  function letItSnow() {
+    if (root.dataset.motion === 'off' || root.dataset.calm === 'on') return;
+    const hero = $('.split, .ahero, .chero');
+    if (!hero) return;
+    const layer = el('div', 'snow');
+    layer.setAttribute('aria-hidden', 'true');
+    const count = window.innerWidth < 720 ? 22 : 44;
+    let end = 0;
+    for (let i = 0; i < count; i += 1) {
+      const flake = document.createElement('i');
+      const size = 2 + Math.random() * 4;
+      const near = (size - 2) / 4;
+      const delay = Math.random() * 1.8;
+      const time = 5 + Math.random() * 2;
+      end = Math.max(end, delay + time);
+      const vars = {
+        '--x': `${(Math.random() * 100).toFixed(2)}%`,
+        '--y': `${(Math.random() * 75 - 12).toFixed(2)}%`,
+        '--s': `${size.toFixed(1)}px`,
+        '--o': (0.3 + near * 0.55).toFixed(2),
+        '--dx': `${Math.round(Math.random() * 56 - 28)}px`,
+        '--dy': `${Math.round(120 + near * 170 + Math.random() * 60)}px`,
+        '--d': `${delay.toFixed(2)}s`,
+        '--t': `${time.toFixed(2)}s`,
+      };
+      for (const [name, value] of Object.entries(vars)) flake.style.setProperty(name, value);
+      layer.append(flake);
+    }
+    hero.append(layer);
+    setTimeout(() => layer.remove(), Math.ceil((end + 0.3) * 1000));
   }
 
   // --- Discord számai -------------------------------------------------------------------------------------------

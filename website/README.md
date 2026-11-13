@@ -248,7 +248,18 @@ node scripts/build-commands.mjs  # az oldal előállítása + ellenőrzés
 A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leírt opció nem létezik, egy al-parancs hiányzik, ha az `llms.txt` vagy a `sitemap.xml` nem tud az új parancsról, vagy ha a főoldalról (a Közösség rész bot-kártyájából) hiányzik a `/parancsok` link (`--check`: csak ellenőriz). A `hiddenCommands` listán lévő parancsok (most: a moderátori `/admin`) szándékosan nem szerepelnek az oldalon, és leírást sem kell hozzájuk írni. Ha a bot számai változnak (napi jutalom, árak, limitek), a `commands.json` szövegeit is át kell írni – az éles értékek a panel `.env`-jében és a `src/services` fájlokban vannak.
 
 A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad az oldal megfelelő horgonyához (`https://cs2hun.hu/parancsok#<ékezet nélküli név>`), ezért a horgonyok neve nem változhat meg.
-- `season.css` + `boot.js`: évszakos díszítés (karácsony: dec. 1. – jan. 6., vagy `?xmas`; kikapcsolás: `?xmas=0`): mikulássapka a logón, piros–zöld fény a záró felhívásban, üdvözlet a láblécben (`site.js`). Csak statikus díszek (a korábbi égősor és a hó animációja kimaradt). Új évszakhoz a `boot.js` dátumlogikáját és egy új `html[data-season="…"]` blokkot kell bővíteni.
+- `season.css` + `boot.js` + `site.js`: **téli-karácsonyi téma** (dec. 1. – jan. 6. automatikusan, vagy `?xmas`; kikapcsolás:
+  `?xmas=0`). A tulajdonos kérése (2026-11-13): egységes téli hangulat a weboldalon és a szerveren, igényesen, zsúfoltság és
+  giccs nélkül, a teljesítmény rovása nélkül. A fekete–piros márka marad, mellé jégfehér és fagykék (`--frost`) kerül:
+  - a márka jelei télire váltanak: a kickerek ferde pengéje jégfehér hópehely, a célkereszt-gyűrű (főoldal, 1v1) hat
+    hópehely-ágat kap; mikulássapka a logón; deres derengés a nyitóképek tetején; a záró felhívásban piros és jégkék fény;
+  - a láblécben üdvözlet (`site.js`): dec. 26-ig „Boldog karácsonyt és sikeres új évet…”, utána „Boldog új évet…”;
+  - **hóesés** (`site.js`, `letItSnow`): a három fő oldal nyitóképén egyszer, 44 (telefonon 22) apró pehely, csak
+    `transform` és `opacity`, legfeljebb 9 mp, utána a réteg el is tűnik; kikapcsolt mozgásnál és
+    `prefers-reduced-motion` mellett nincs. Mérve (2026-11-13, 4× lassított processzor, GPU nélkül): a főoldal, az 1v1
+    és a Community oldal képkockája telefonon és asztalon is 16,7 ms (medián), mint a téma nélkül; 10 mp után nem fut
+    animáció.
+  Új évszakhoz a `boot.js` dátumlogikáját és egy új `html[data-season="…"]` blokkot kell bővíteni.
 - `functions/_middleware.js`: a `cs2hun.pages.dev` és a `www.cs2hun.hu` átirányít a `cs2hun.hu`-ra (az `/api/` kivétel, mert a bot oda tölt fel).
   A middleware csak a `public/_routes.json`-ban felsorolt címeken fut (lásd lent, *Terhelés és a Cloudflare napi kerete*).
 - `public/discord.html`: tartalék a `/discord` címre (azonnali átirányítás az állandó meghívóra). Rendesen a `functions/discord.js`
