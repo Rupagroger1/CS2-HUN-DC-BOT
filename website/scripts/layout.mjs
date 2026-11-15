@@ -38,6 +38,7 @@ const ICONS = {
   coins: '<symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>',
   chart: '<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>',
   clock: '<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>',
+  heart: '<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>',
 };
 
 const ORDER = Object.keys(ICONS);
@@ -65,6 +66,8 @@ const NAV = [
   { label: 'Skinek', href: '/skins', key: 'skins' },
   { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
   { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
+  // Csak a telefonos menüben (asztalon a felső sáv szíves gombja látszik helyette).
+  { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas', mobile: true, icon: 'heart' },
 ];
 
 function current(item, page) {
@@ -77,7 +80,9 @@ export function topbar(page) {
   const homeLabel = page === 'home' ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
   const links = NAV.map((item) => {
     const idx = item.idx ? `<span class="nav__idx" aria-hidden="true">${item.idx}</span>` : '';
-    const link = `        <a class="nav__link" href="${item.href}"${current(item, page)}>${idx}${item.label}</a>`;
+    const icon = item.icon ? ICON(item.icon, ' icon--fill nav__icon') : '';
+    const cls = item.mobile ? 'nav__link nav__link--mobile' : 'nav__link';
+    const link = `        <a class="${cls}" href="${item.href}"${current(item, page)}>${idx}${item.label}${icon}</a>`;
     return item.group ? `${link}\n        <span class="nav__sep" aria-hidden="true"></span>` : link;
   }).join('\n');
   const arena = ARENA_PAGES.has(page);
@@ -92,6 +97,12 @@ export function topbar(page) {
           </button>
           <div class="account-menu" data-account-menu hidden></div>
         </div>
+`;
+  // Támogatás (a tulajdonos kérésére jól látható helyen, 2026-11-15): szív és felirat a felső sávban, 1280 px alatt csak a
+  // szív, 1024 px alatt a menüben (nav__extra). A /tamogatas oldal írja le (Patreon, köszönetként VIP).
+  const support = `        <a class="support-btn" href="/tamogatas"${page === 'tamogatas' ? ' aria-current="page"' : ''} aria-label="Támogatás – támogass minket a Patreonon" title="Támogass minket a Patreonon">
+          ${ICON('heart', ' icon--fill support-btn__icon')}<span class="support-btn__label">Támogatás</span>
+        </a>
 `;
   const actions = arena
     ? `        <a class="icon-btn topbar__discord" href="${discordHref(page, 'nav')}" rel="noopener" aria-label="Discord-szerver" title="Discord">
@@ -119,7 +130,7 @@ ${links}
         </div>
       </nav>
       <div class="topbar__actions">
-${account}${actions}
+${support}${account}${actions}
         <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü" data-menu>
           <span class="menu-btn__bars" aria-hidden="true"><i></i></span>
         </button>

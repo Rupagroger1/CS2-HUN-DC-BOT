@@ -458,6 +458,88 @@ p {
   gap: 8px;
 }
 
+/* Támogatás a felső sávban: piros szív és felirat, halvány piros keret. 1280 px alatt csak a szív (40×40), 1024 px alatt a
+   menüben van (nav__support). Rámutatáskor egy előre megrajzolt réteg tűnik fel (opacity). */
+.support-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(244, 63, 82, 0.5);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.support-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(206, 41, 57, 0.18);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.support-btn:hover::before,
+.support-btn:focus-visible::before,
+.support-btn[aria-current="page"]::before {
+  opacity: 1;
+}
+
+.support-btn__icon {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  color: var(--red);
+}
+
+.support-btn__label {
+  position: relative;
+}
+
+@media (max-width: 1279px) {
+  .support-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .support-btn__label {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .support-btn {
+    display: none;
+  }
+}
+
+/* A menü „Támogatás” sora: csak a telefonos menüben, piros szívvel. */
+.nav__link--mobile {
+  display: none;
+}
+
+.nav__icon {
+  width: 0.8em;
+  height: 0.8em;
+  color: var(--red);
+}
+
+@media (max-width: 1023px) {
+  .js .nav__link--mobile {
+    display: flex;
+  }
+
+  .js .topbar.is-open .nav > :nth-child(9) { transition-delay: 0.32s; }
+}
+
 /* Csak ikon (Discord): a nevét az aria-label adja. */
 .icon-btn {
   position: relative;

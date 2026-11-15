@@ -907,3 +907,110 @@
     padding: 28px 0;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------------
+   Támogatás-sáv (a „három projekt” alatt): balra a szöveg, jobbra a VIP előnyei és a gomb. Statikus; csak a közös
+   beúszás (data-reveal).
+   --------------------------------------------------------------------------------------------------- */
+
+.support-band {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 64px);
+  margin-top: clamp(48px, 6vw, 80px);
+  padding: clamp(28px, 3.6vw, 48px);
+  overflow: hidden;
+  border: 1px solid rgba(244, 63, 82, 0.35);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(104deg, rgba(206, 41, 57, 0.2), transparent 42%),
+    radial-gradient(50% 120% at 100% 100%, rgba(206, 41, 57, 0.14), transparent 70%),
+    linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+
+/* A márka pengéje választja el a szöveget és a VIP előnyeit (statikus; a sáv levágja a végeit). */
+.support-band__side {
+  position: relative;
+  padding-left: 20px;
+}
+
+.support-band__side::before {
+  content: "";
+  position: absolute;
+  top: -400px;
+  bottom: -400px;
+  left: calc(clamp(28px, 4vw, 64px) / -2);
+  width: 2px;
+  background: var(--red);
+  transform: skewX(var(--blade));
+}
+
+.support-band__title {
+  margin: 0;
+  font: 900 clamp(34px, 4.2vw, 56px)/0.95 var(--display);
+  text-transform: uppercase;
+}
+
+.support-band__title em {
+  font-style: normal;
+  color: var(--red);
+}
+
+.support-band__copy p:not(.kicker) {
+  max-width: 60ch;
+  margin: 16px 0 0;
+  color: var(--text-2);
+}
+
+.support-band__side {
+  display: grid;
+  gap: 22px;
+  justify-items: start;
+}
+
+.support-band__perks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-band__perks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-2);
+  font: 600 16px/1.2 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.support-band__perks .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--red);
+}
+
+@media (max-width: 860px) {
+  .support-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .support-band__side {
+    padding-left: 0;
+  }
+
+  .support-band__side::before {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .support-band__side .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
