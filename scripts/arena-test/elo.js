@@ -767,6 +767,11 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const annaBefore = await row(ID.anna);
     check('a kezdés előtt: „Tesztszezon”, a napló teljes, nincs váltás', s.currentSeason().label === 'Tesztszezon' && s.seasonSince() === 0
       && (await s.ensureSeason()).status === 'idle' && backups.length === 0 && Number(annaBefore.wins) === 10);
+    const upcoming = s.nextSeason();
+    check('a kezdés előtt a következő szezon a kezdetével (a weboldal visszaszámlálásához)', upcoming?.label === '1. szezon' && upcoming.startsAt === start,
+      JSON.stringify(upcoming));
+    check('kezdet nélkül nincs következő szezon', new ArenaRatings({ guildId: g }).nextSeason() === null
+      && new ArenaRatings({ guildId: g, seasonStart: 'off' }).nextSeason() === null);
     check('kezdet nélkül (a próbák és a régi beállítás) soha nincs váltás', new ArenaRatings({ guildId: g }).seasonStart === null
       && (await new ArenaRatings({ guildId: g, seasonStart: 'off' }).ensureSeason(start + 1)).status === 'idle');
 
@@ -778,7 +783,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('mindenki 1000 ELO-ról és 0–0-ról indul (a sor megmarad)', Number(annaAfter.elo) === 1000 && Number(annaAfter.bestElo) === 1000
       && Number(annaAfter.wins) === 0 && Number(annaAfter.losses) === 0, JSON.stringify(annaAfter));
     check('a toplista üres, a futó szezon „1. szezon”', (await s.getLeaderboard(10)).length === 0 && await s.countRanked() === 0
-      && s.currentSeason().label === '1. szezon' && s.seasonSince() === start);
+      && s.currentSeason().label === '1. szezon' && s.seasonSince() === start && s.nextSeason() === null);
     const annaSeasons = await s.getSeasonResults(ID.anna);
     check('Anna lezárt szezonja: Tesztszezon, 1. hely a 2-ből, a végső ELO-val', annaSeasons.length === 1 && annaSeasons[0].label === 'Tesztszezon'
       && annaSeasons[0].rank === 1 && annaSeasons[0].total === 2 && annaSeasons[0].elo === Number(annaBefore.elo) && annaSeasons[0].duels === 10,
