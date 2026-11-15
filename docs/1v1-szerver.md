@@ -533,7 +533,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         adminlistával együtt adja (`vips`); jogot nem kapnak. A VIP a támogatók köszönete (a tulajdonos döntése,
         2026-11-15): a rangot a támogatási oldal vagy egy admin adja, a 25/25-ös szintért már nem jár (akinek megvolt,
         megtartja). Aki megkapja, attól a bot privát üzenetben megköszöni a támogatást, és ha még nincs összekötve, leírja a
-        Steam-kötést (`src/services/vipWelcome.js`; zárt privát üzenetnél a `VIP_WELCOME_CHANNEL_ID` csatornába);
+        Steam-kötést (`src/services/vipWelcome.js`; zárt privát üzenetnél a `VIP_WELCOME_CHANNEL_ID` csatornába). A weboldalon
+        a VIP jelvényt kap a játékosprofilján, a toplistán és a profil megosztási képén (a bot `vip` mezője);
       - **TAB és kill-feed:** a klán-tagben csak a rang, „[★ TULAJ] Rupa”, „[★ ADMIN] …”, „[★ VIP] …” (a tulajdonos,
         2026-11-09: „külön legyen kiemelve, ne az arénával összekötve”; a többieknél „[ARÉNA 3]”). Itt a CS2 a nevet nem
         tudja színezni (a csapat színe marad);

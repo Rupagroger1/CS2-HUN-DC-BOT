@@ -52,6 +52,8 @@
     if (tierLine) {
       const chip = h.el('span', `tier tier--${tier.group}`, tier.name);
       tierLine.replaceChildren(chip);
+      // VIP: a közösség támogatója (a bot küldi; régi gyorsítótárazott profilban nincs, akkor nincs jelvény).
+      if (profile.vip === true && typeof h.vipBadge === 'function') tierLine.append(h.vipBadge());
       if (!profile.linked) tierLine.append(h.el('span', 'phero__alias', 'játékbeli név'));
     }
     $('[data-p-elo]').textContent = h.formatNumber(profile.elo);

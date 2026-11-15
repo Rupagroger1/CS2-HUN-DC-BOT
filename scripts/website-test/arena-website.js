@@ -79,6 +79,9 @@ const DAY = 24 * HOUR;
   await link(anna, ID(1));
   await link(hiddenUser, ID(5));
   await raw().run('INSERT INTO user_stats (guild_id, user_id, profile_level) VALUES (?, ?, 37)', guildId, anna.id);
+  // Anna VIP (a támogatók köszönete): a profilján, a toplistán és a profilképén jelvény jár neki.
+  const { VIP_ROLE_ID } = require(src('services/vipReward.js'));
+  world.guild.members.cache.get(anna.id).roles.cache.set(VIP_ROLE_ID, { id: VIP_ROLE_ID });
 
   // --- Kamu weboldal ---
   const posts = [];
@@ -153,6 +156,9 @@ const DAY = 24 * HOUR;
       const body = annaProfile?.body ?? {};
       check('összekötött tagnál a Discord-név, a Discord-szint és a profilkép', body.name === anna.username && body.linked === true
         && body.level === 37 && /^https:\/\/cdn\.discordapp\.com\//.test(body.avatarUrl ?? ''), JSON.stringify(body).slice(0, 300));
+      check('VIP jelvény: a VIP-rangú, összekötött Annánál vip: true, a többieknél vip: false',
+        body.vip === true && profiles.filter((item) => item.slug !== slug(1)).every((item) => item.body.vip === false),
+        JSON.stringify(profiles.map((item) => [item.slug, item.body.vip])));
       check('a SteamID csak külön mezőben megy, a nyilvános profilban nincs', annaProfile.steamid === ID(1) && !JSON.stringify(body).includes(ID(1)));
       check('a profilban nincs győzelem–vereség mérleg', !('wins' in body) && !('losses' in body) && !('winRate' in body));
       const player = await ratings.getPlayer(ID(1));
@@ -267,6 +273,21 @@ const DAY = 24 * HOUR;
       check('a sorban ott a profil slugja', cili?.slug === slug(3), JSON.stringify(cili));
       const hidden = top.find((row) => row.name === 'Rejtett tag');
       check('a rejtett tagnál nincs slug', hidden && hidden.slug === null, JSON.stringify(hidden));
+      const annaRow = top.find((row) => row.slug === slug(1));
+      check('VIP jelvény a toplistán: Annánál vip: true, Cilinél és a rejtett tagnál false', annaRow?.vip === true && cili?.vip === false
+        && hidden?.vip === false, JSON.stringify(top.map((row) => [row.name, row.vip])));
+    });
+
+    await section('AW10 a VIP elvesztése: Anna profilja és profilképe újra felmegy, jelvény nélkül; a többieké nem', async () => {
+      world.guild.members.cache.get(anna.id).roles.cache.delete(VIP_ROLE_ID);
+      clear();
+      await env.advance(5 * 60_000);
+      await sync.profilesOnce();
+      const pushed = of('/api/arena/profiles').flatMap((item) => item.body.profiles);
+      const cards = of('/api/arena/card');
+      check('csak Anna profilja megy fel, vip: false', pushed.length === 1 && pushed[0].slug === slug(1) && pushed[0].body.vip === false,
+        JSON.stringify(pushed.map((item) => [item.slug, item.body.vip])));
+      check('csak Anna profilképe készül újra', cards.length === 1 && cards[0].body.slug === slug(1), JSON.stringify(cards.map((item) => item.body.slug)));
     });
   } finally {
     global.fetch = originalFetch;
