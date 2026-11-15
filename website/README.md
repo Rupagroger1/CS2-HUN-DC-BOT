@@ -79,6 +79,9 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   játékoshelyek feltöltődése új adatnál, a rámutatás (hover), a menü megnyitása és az oldalátmenet. Az online pont
   háromszor pulzál, utána áll. **Folyamatosan nem fut semmi.**
 - **Görgetéskor** a JS csak egy osztályt vált a felső sávon (amikor átlépi a 8 px-t); nincs görgetéshez kötött számolás.
+  Az 1v1 oldal ugrósávja (`.jumpnav`) `position: sticky`, tömör háttérrel; az aktív részt IntersectionObserver jelöli
+  (`site.js`: `setupJumpNav`), a csík csak `opacity`-vel jelenik meg. A szezon-visszaszámlálás csak szöveget cserél
+  félpercenként (látható fülön), animáció nincs.
 - **SVG belsejét ne animáld** (`<animate>`, vagy CSS-animáció egy `<g>`/`<path>` elemen): az a processzoron fut.
 - **Ferde (skew) rétegben ne legyen szöveg**: a döntött, majd visszadöntött réteg újramintázza a betűket (recés lesz). A
   főoldalon ezért a Community szövege és óriás száma a ferde panelen kívül áll (`pointer-events: none`, a kattintás a panelre esik).
@@ -125,12 +128,16 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 
 ## Frissítések (`/frissitesek`)
 
-- A legfelül kiemelt kártya a legújabb nagy újdonság (most: a saját 1v1 aréna szerver, a `/1v1` oldalra mutat), alatta a bot
-  15 újdonsága egyszerű kártyákon (`.upd-grid`, asztalon 3, tableten 2, telefonon 1 oszlop): ikon, sorszám, cím, leírás,
-  parancsok. A korábbi élő mini-jelenetek (kb. 100 KB animáció) a 2026. novemberi átalakításkor kikerültek; a főoldalon
-  nincs Frissítések rész.
-- **Új frissítés**: másold le egy kártya (`article.upd`) HTML-jét a `frissitesek.html`-ben, és írd át; ha nagy újdonság, a
-  kiemelt kártyát (`.upd-feature`) cseréld. A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek
+- Az oldal a bot, az 1v1 Aréna és a weboldal újdonságairól szól (2026-11-15 óta; előtte csak a botéról). Legfelül a kiemelt
+  kártya (`.upd-feature`) a következő nagy esemény (most: december 1-jén indul az 1. ELO-szezon, az `/1v1#toplista`-ra mutat;
+  ha lezajlott, cseréld a következő nagy újdonságra). Alatta a **dátumos napló** (`.updlog`, „Legutóbbi frissítések”, a
+  legújabb elöl): dátum (`<time datetime>`), címke (Weboldal / 1v1 Aréna / Bot: `updlog__tag--web|arena|bot`), cím, egy-két
+  mondat. A dátumok a git előzményeiből (a PR-ok összevonásának napja); a 2026. november előtti előzmények nincsenek meg, ezért
+  a napló november 1-jével kezdődik. Végül „A bot nagy frissítése” (a 6 000. tag ünneplésére): 15 újdonság egyszerű kártyákon
+  (`.upd-grid`, asztalon 3, tableten 2, telefonon 1 oszlop): ikon, sorszám, cím, leírás, parancsok. A korábbi élő
+  mini-jelenetek (kb. 100 KB animáció) a 2026. novemberi átalakításkor kikerültek; a főoldalon nincs Frissítések rész.
+- **Új frissítés**: a napló elejére másolj egy `li.updlog__item`-et a `frissitesek.html`-ben, és írd át (dátum, címke, cím,
+  szöveg); ha nagy újdonság, a kiemelt kártyát (`.upd-feature`) is cseréld. A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek
   (`scripts/render-szint-skala.js`, `src/services/cardThemeShop.js`, `data/crates.json`, `src/services/pugManager.js`); ha ott
   változnak, itt is frissíteni kell. Az oldal leírását a `llms.txt` is tartalmazza.
 
@@ -287,7 +294,8 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   gyorsítótárazza (a kattintást ettől még számolja). A KV-hiba nem 500-as hiba, hanem rövid `503` válasz.
 - **Becslés**: oldalmegnyitásonként 1 hívás + látogatónként, amíg a fül látható, 30 mp-enként 1 (egy 5 perces látogatás kb. 10
   hívás) + a bot (30 mp-enként 1 élő adat = napi 2 880, 5 percenként 1 pillanatkép, a profilok csak változáskor, a
-  kártyaszerkesztő percenként 1, nyitott szerkesztőnél 4 mp-enként). Napi néhány ezer látogatás belefér a 100 000-be; ha a
+  kártyaszerkesztő percenként 1, nyitott szerkesztőnél 4 mp-enként); a játékoskereső listája keresésenként legfeljebb 1
+  (5 percig gyorsítótárazott). Napi néhány ezer látogatás belefér a 100 000-be; ha a
   Cloudflare-en (Workers & Pages → Metrics) a hívások tartósan 70 000 fölött járnak, a `REFRESH_MS`-t érdemes 60 mp-re emelni.
   A D1 ingyenes kerete (napi 5 millió olvasott és 100 000 írt sor) ehhez bőven elég.
 - **Helyi terhelési próba**: `website/.dev.vars`-ba `SYNC_TOKEN=…`, `npx wrangler d1 migrations apply cs2hun-card --local`,
@@ -306,7 +314,12 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 - **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum. Kivétel a Cloudflare Web Analytics (sütimentes látogatottság-mérés): a Cloudflare által beszúrt `static.cloudflareinsights.com` szkript és a `cloudflareinsights.com` felé küldött mérés engedélyezett. Az `/api/` válaszainak fejléceit a `functions/_middleware.js` állítja (a `_headers` a Functions válaszaira nem vonatkozik).
   A JS-ből beállított stílusok (`element.style…`) megengedettek. A QA-hoz érdemes a valódi `_headers`-szel kiszolgálni az oldalt.
 - **Kinézet, háttér, mozgás**: lásd fent (*Kinézet*, *Akadásmentesség*). Minden oldalon `color-scheme: dark` és
-  `theme-color: #08080a` (a még nem átdolgozott aloldalakon a régi `#090a0d`). A 2026. novemberi narancs-kék, arénaközpontú
+  `theme-color: #08080a` (2026-11-15 óta minden oldalon, a generáltakon is; a régi `#090a0d` nincs már sehol). Az aloldalak
+  (`.doc` keret, a parancsok oldala) fejléce az új oldalakéhoz igazodik: a morzsamenü alatt kicker-sor („Community ·
+  Biztonság”), a főcím kiemelt része piros (`<h1>… <em>…</em></h1>`, `styles.css`: `.doc h1 em`).
+- **Kattintási célok** (WCAG 2.5.8, legalább 24×24 px): a morzsamenü linkjei, az önálló szöveglinkek (`.textlink`), a
+  parancsok oldalának kódcímkéi (`a.cmdref`) és a Toplisták „tovább” linkjei láthatatlan belső margóval nagyobbak, a sorok
+  magassága nem változik. A mondaton belüli szövegközi linkekre a szabály kivételt ad. A 2026. novemberi narancs-kék, arénaközpontú
   főoldal, a korábbi WebGL-füstös hero (és előtte a lőhető betonfal, a T vs CT ügynökök, a módválasztó, a
   csevegős bot-bemutató, a finálé konfettije) a git előzményeiben megtalálható; a füst shadere a megosztási képekhez
   megmaradt (`scripts/og-smoke.js`).
@@ -376,12 +389,21 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   `site.js` ebből tölti ki a dobozokat (`[data-arena]`, `data-state`: `loading` | `soon` | `online` | `offline` | `unknown`);
   15 percnél régebbi pillanatképnél „Ismeretlen”, és ha az adat nem érhető el (pl. a Cloudflare épp nem futtatja a
   függvényeket), szintén „Ismeretlen”. „Hamarosan” állapotban (nincs szerver) a Csatlakozás gombok a Discordra visznek.
+  **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
+  VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „20 / 20 +1 foglalt” (`site.js`:
+  `playersText`; a Discord-kártyán „20 / 20 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
 - **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője, legfeljebb 10 sor:
   `{ rank, name, elo, wins, losses, slug }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). A név a profilra
   mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
   döntése, 2026-11-01): helyezés, név, rang (az ELO-ból) és ELO. A név az összekötött tag Discord-neve (a
   `WEBSITE_HIDDEN_USER_IDS`-ben lévőké „Rejtett tag”), a többieké a játékbeli név (linket tartalmazó név helyett „Játékos
   (link a névben)”). A `site.js` textContent-ként írja be. A rangsávon a toplista első helyezettje is látszik.
+- **Visszaszámlálás a következő szezonig** (`[data-season-countdown]`, az `/1v1#toplista`-n és a `/toplista` ELO-oszlopában):
+  amíg a következő ELO-szezon nem indult el, a bot a pillanatképben küldi: `arena.nextSeason: { label, startsAt }`
+  (`src/services/arenaRatings.js`: `nextSeason`, a kezdet az `ARENA_SEASON_START`). A doboz a kezdés napját és óráját
+  (magyar idő) és a hátralévő időt mutatja („15 nap 4 óra”), félpercenként frissül; a böngésző órája helyett a válasz `Date`
+  fejlécéhez igazít. A kezdés után eltűnik, és pár másodperc múlva újra lekéri az adatot (új szezonnév, üres toplista).
+  Ha nincs következő szezon (`null`), nem látszik.
 - **Csatlakozás**: a gomb `steam://connect/<cím>` link (csak `host:port` alakú cím kerülhet bele). A Discord link gombja
   `steam://` címet nem fogad el, ezért a bot gombja a `/1v1#csatlakozas` címre visz: ilyenkor, ha a szerver online, az oldal
   magától is megnyitja a Steamet (egyszer). Az „IP másolása” egy kattintással a szerver címét (`host:port`), a
@@ -398,9 +420,20 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   pillanatképből jönnek. 10 percnél régebbi élő adatnál (pl. a bot újraindul) csak a pillanatkép számít. A Cloudflare a
   játékszervert közvetlenül (UDP-n, A2S) nem tudja lekérdezni, WebSocket pedig a tulajdonos döntése szerint nincs.
 - **Pályák** (`#palyak`): a most futó pálya élőben (a pillanatkép `arena.map`), mellette a pályaváltás módja (15 perces pályák,
-  `rtv`, `nominate`, `!nextmap`, `!maps`). A teljes pályalista a szerver Workshop-gyűjteményéből jön (a panelen állítható,
-  `docs/1v1-szerver.md`: `set-collection`), és most nincs a weboldal adatában: a megjelenítéséhez a gyűjtemény azonosítója kell
-  (a Steam nyilvános `GetCollectionDetails` API-ja kulcs nélkül megadja a pályákat), vagy a bot küldhetné a pillanatképben.
+  `rtv`, `nominate`, `!nextmap`, `!maps`). Alatta **az elmúlt 30 nap pályái** (`[data-arena-maps]`, 2026-11-15): a bot a
+  lekérdezések során látott pályákat jegyzi fel (`src/services/arenaServer.js`: `noteMap`, az `app_state` táblában
+  `arena_map_history` kulccsal, pályaváltáskor mentve), és a pillanatképben küldi: `arena.maps: [{ name, label, lastSeenAt }]`
+  (olvasható névvel, név szerint, egy név egyszer). A most futót az élő adat pályaneve jelöli („Most fut”), a többinél
+  „Utoljára: 3 napja”. Képek nincsenek: a Workshop-gyűjtemény azonosítója csak a játékszerver panelján van
+  (`docs/1v1-szerver.md`: `set-collection`), a bot nem ismeri; ha egyszer a bot `.env`-jébe kerül, a Steam nyilvános
+  `GetCollectionDetails` / `GetPublishedFileDetails` API-ja kulcs nélkül megadja a teljes listát képekkel.
+- **Ugrósáv** (`.jumpnav`, a hero alatt): Játékmód · Pályák · Toplista · Rangok · Csatlakozás · VIP · Skinek. A felső sáv alatt
+  ragad (a `body.has-jumpnav` a szekciók `scroll-margin-top`-ját a sáv magasságával megnöveli), telefonon vízszintesen
+  görgethető (a jobb széle elhalványul), az aktív részt `aria-current` jelöli. Új szekciónál a sávba is vedd fel.
+- **VIP** (`#vip`, 2026-11-15, a tulajdonos döntése: a VIP a támogatók köszönete, játékbeli előny nélkül): a négy előny a bot
+  köszönőüzenetének listája (`src/services/vipWelcome.js`, `VIP_PERKS`), a foglalt helyek száma a
+  `game-server/configs/slots.json`-ból (20 + 2) – ha ott változik, itt (és a szerverinformációk „Helyek” cellájában) is. A
+  VIP-ért ticketet kell nyitni a Discordon (`/discord?src=1v1-vip`); fizetési oldal nincs a weboldalon.
 - **A szerver parancsai és szabályai** az oldalon a játékszerver saját listáját követik (`game-server/plugin/CS2HUN/lang/hu.json`,
   `cs2hun.help.*`, és `game-server/configs/Advertisement.json`); ha ott változik, itt is frissíteni kell. Az ELO szabályai
   (1000-es kezdés, +1 a fejlövésért, nincs napi párkorlát, legalább 10 párbaj a toplistához) a bot
@@ -447,5 +480,11 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   gombok `?src=<oldal>`; a `layout.mjs` és a `build-commands.mjs` írja), a `functions/discord.js` naponta és forrásonként
   számol (név, IP és süti nélkül; ismeretlen forrás: `other`, jelölés nélkül: `direct`). A Discordon: `/admin weboldal`
   (az elmúlt 7 nap forrásonként; `GET /api/discord-clicks?days=…`).
+- **Játékoskereső** (`/jatekos`, a kezdőoldalon és a „nincs ilyen” oldalon; 2026-11-15): `GET /api/arena/players` →
+  `{ ok, total, players: [{ slug, name, elo, rank, vip }] }`, helyezés szerint (a helyezés nélküliek a végén). A profilok
+  törzséből csak ezt a négy mezőt olvassa (`json_extract`), SteamID és görbe nincs benne; séma-módosítás nem kellett. A
+  böngészőben és a peremen 5 percig gyorsítótárazott, és csak az első kattintáskor kéri le az oldal (`player.js`:
+  `setupSearch`); a keresés a böngészőben fut, ékezet és kis-nagybetű nélkül, a név elején kezdődő találatok előbb,
+  legfeljebb 12 sor, Enterre az első találat. JS nélkül a kereső rejtve marad.
 - **Próba**: `node scripts/website-test/arena-site.mjs` (a weboldal oldala: végpontok memóriás SQLite-tal, kamu Steam) és
   `node scripts/website-test/arena-website.js` (a bot oldala: kamu Discord, kamu weboldal).

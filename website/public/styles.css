@@ -1237,6 +1237,7 @@ a.kf__name:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 25px;
   font: 600 16px/1.3 var(--display);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1657,6 +1658,10 @@ a.kf__name:hover {
 
 .doc__crumbs a,
 .crumbs a {
+  /* Kattintási cél (WCAG 2.5.8): a 13 px-es sor helyett legalább 25 px magas terület, a sor magassága nem változik. */
+  display: inline-block;
+  margin: -6px 0;
+  padding: 6px 0;
   color: var(--mute);
   transition: color 0.2s;
 }
@@ -1672,6 +1677,13 @@ a.kf__name:hover {
   letter-spacing: 0.01em;
   text-transform: uppercase;
   color: var(--text);
+}
+
+/* A főcím kiemelt része (mint az új oldalak fejlécében): piros, nem dőlt. */
+.doc h1 em,
+.cmdpage h1 em {
+  font-style: normal;
+  color: var(--red);
 }
 
 .doc__lead {
@@ -1703,6 +1715,11 @@ a.kf__name:hover {
 
 .doc p + p {
   margin-top: 14px;
+}
+
+/* A kicker-sor a keretben is piros (a .doc p szürkéje felülírná). */
+.doc .kicker {
+  color: var(--red);
 }
 
 .doc__table-wrap {

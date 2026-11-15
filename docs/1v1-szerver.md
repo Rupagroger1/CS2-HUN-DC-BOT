@@ -620,7 +620,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   látsszon), különben a szerver nem tudja letölteni.
 - `set-slots` (2026-11-15): a létszám a `game-server/configs/slots.json` szerint (a tulajdonos döntése: 20 nyilvános + 2
   foglalt hely a VIP-eknek és az adminoknak). A panel `MAX_PLAYERS`-e a kettő összege (22), a `server.cfg`-ben
-  `sv_visiblemaxplayers` a nyilvános (20): a szerverlistában, a Discord-kártyán és a weboldalon ennyi hely látszik. Ha a
+  `sv_visiblemaxplayers` a nyilvános (20): a szerverlistában, a Discord-kártyán és a weboldalon ennyi hely látszik. Aki
+  foglalt helyen van, azt a Discord-kártya „20 / 20 (+1 foglalt helyen)”, a weboldal „20 / 20 +1 foglalt” alakban írja (nem
+  „21 / 20”). A weboldal 1v1 oldalán a VIP-rész és a „Helyek” cella a 20 + 2-t írja: ha a `slots.json` változik, ott is
+  (`website/README.md`, *VIP*). Ha a
   nyilvános helyek betelnek, csak VIP vagy admin maradhat bent: a CS2HUN plugin (`ReservedSlots.cs`, `ReservedSlots: false`
   kikapcsolja) a belépés után 1,5 mp-cel kilépteti a többieket („A szerver tele van (20/20). Foglalt hely a VIP-eknek és az
   adminoknak jut…”). A botok nem számítanak. Ha a `MAX_PLAYERS` a panelen nem írható át, a futás piros, és semmi nem
