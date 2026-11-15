@@ -211,6 +211,21 @@
   margin-top: clamp(30px, 4vw, 44px);
 }
 
+/* A Támogatás oldal gombsora a bevezető alatt (tamogatas.html). */
+.sec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+
+@media (max-width: 520px) {
+  .sec-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+
 /* Az egymás melletti kártyák címei (egy- és kétsoros) ugyanonnan kezdjék a szöveget. */
 @media (min-width: 1081px) {
   .sec-card h3 {

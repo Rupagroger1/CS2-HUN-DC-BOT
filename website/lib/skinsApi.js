@@ -69,7 +69,7 @@ export function newToken() {
 }
 
 // A belépés utáni visszatérés helye: csak ezek a helyi oldalak (nyitott átirányítás nem lehet belőle). Más: null (/skins).
-const RETURN_PATH = /^\/(?:|kozosseg|1v1|skins|kartya|frissitesek|parancsok|biztonsag|csapattars-keresese|jatekos(?:\/[0-9a-f]{10})?)$/;
+const RETURN_PATH = /^\/(?:|kozosseg|1v1|skins|kartya|frissitesek|parancsok|biztonsag|tamogatas|csapattars-keresese|jatekos(?:\/[0-9a-f]{10})?)$/;
 
 export function returnPath(value) {
   return typeof value === 'string' && RETURN_PATH.test(value) && value !== '/skins' ? value : null;

@@ -20,6 +20,7 @@ export const PAGES = {
   'skins.html': 'skins',
   'frissitesek.html': 'frissitesek',
   'biztonsag.html': 'biztonsag',
+  'tamogatas.html': 'tamogatas',
   'csapattars-keresese.html': 'csapattars',
   'kartya.html': 'kartya',
   'jatekos.html': 'jatekos',

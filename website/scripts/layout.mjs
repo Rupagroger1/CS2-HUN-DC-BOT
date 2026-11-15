@@ -3,7 +3,7 @@
 // generált /parancsok oldalba. Ha itt változik valami, futtasd: node scripts/build-layout.mjs (és a parancsok oldalához:
 // node scripts/build-commands.mjs).
 //
-// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'csapattars',
+// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
 // 'kartya', 'jatekos' (a játékosprofil sablonja).
 // A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 // A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
@@ -157,6 +157,7 @@ const FOOTER_COLUMNS = [
       { label: 'Aktivitási toplista', href: '/toplista#discord' },
       { label: 'Szabályzat', href: '/kozosseg#szabalyzat', page: 'kozosseg' },
       { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag' },
+      { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas' },
       { label: 'GYIK', href: '/kozosseg#gyik', page: 'kozosseg' },
     ],
   },

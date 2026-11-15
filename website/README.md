@@ -432,8 +432,9 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   görgethető (a jobb széle elhalványul), az aktív részt `aria-current` jelöli. Új szekciónál a sávba is vedd fel.
 - **VIP** (`#vip`, 2026-11-15, a tulajdonos döntése: a VIP a támogatók köszönete, játékbeli előny nélkül): a négy előny a bot
   köszönőüzenetének listája (`src/services/vipWelcome.js`, `VIP_PERKS`), a foglalt helyek száma a
-  `game-server/configs/slots.json`-ból (20 + 2) – ha ott változik, itt (és a szerverinformációk „Helyek” cellájában) is. A
-  VIP-ért ticketet kell nyitni a Discordon (`/discord?src=1v1-vip`); fizetési oldal nincs a weboldalon.
+  `game-server/configs/slots.json`-ból (20 + 2) – ha ott változik, itt (a szerverinformációk „Helyek” cellájában és a
+  `tamogatas.html`-ben) is. A támogatás a Patreonon megy (a #189 óta: `/tamogatas`, rövid link `/patreon`); a VIP-rész gombja
+  a `/tamogatas` oldalra visz.
 - **A szerver parancsai és szabályai** az oldalon a játékszerver saját listáját követik (`game-server/plugin/CS2HUN/lang/hu.json`,
   `cs2hun.help.*`, és `game-server/configs/Advertisement.json`); ha ott változik, itt is frissíteni kell. Az ELO szabályai
   (1000-es kezdés, +1 a fejlövésért, nincs napi párkorlát, legalább 10 párbaj a toplistához) a bot
