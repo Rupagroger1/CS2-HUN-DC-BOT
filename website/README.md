@@ -107,7 +107,10 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 - **Telefon és álló tablet**: fent a Community, lent az aréna, a penge vízszintesen ferde; a leírás és a billentyű-tipp nem
   látszik. Alacsony laptop-kijelzőn (840 px magasság alatt) a felirat feljebb és kisebb, a két oldal leírása nélkül.
 - **Alatta**: „Egy márka · három projekt” – a Counter-Strike 2 Hungary, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna egy-egy rövid
-  kártyán. A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
+  kártyán. Utána a **támogatás-sáv** (`.support-band`, `home.css`; 2026-11-15): „Támogasd a CS2 HUN-t.”, rövid indoklás (a
+  szerver, a bot és a weboldal havonta pénzbe kerül; Patreon, köszönetként VIP játékbeli előny nélkül), a VIP négy előnye
+  (a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a „Támogatás” gomb a `/tamogatas` oldalra; a szöveget
+  és az előnyöket a penge választja el (telefonon egymás alatt). A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
 
 ## Community (`/kozosseg`) és a szóhasználat
 
@@ -330,7 +333,10 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   fiókgomb (kilépve Steam-ikon és „Belépés”, belépve kerek profilkép, név és nyíl; 1280 px alatt csak az ikon / a kép), végül a
   fő gomb, amely oldalfüggő (`layout.mjs`, `ARENA_PAGES`): az aréna oldalain (1v1, skinek, profilok) „Csatlakozás” a
   szerverhez (alapból a `/1v1#csatlakozas` címre visz, ahol az oldal amúgy is lekéri az élő adatot, a `site.js` közvetlen
-  `steam://connect/…` linkre cseréli), máshol „Discord”.
+  `steam://connect/…` linkre cseréli), máshol „Discord”. A fiókgomb előtt a **Támogatás** gomb (2026-11-15, a tulajdonos
+  kérésére jól látható helyen): piros szív és „Támogatás” felirat, 1280 px alatt csak a szív, 1024 px alatt a telefonos
+  menüben a Frissítések után („Támogatás ♥”, `NAV`: `mobile: true`); a `/tamogatas` oldalra visz. A szív ikon a közös
+  ikonkészletben van (`layout.mjs`: `heart`).
 - **Menü**: asztalon a felső sávban; 1024 px alatt teljes képernyős panel a menü gombbal: nagy, egymás után beúszó linkek, alul
   a Discord és a szerver gombja. Nyitva a lap többi része nem érhető el (`inert`), nem görög; Escape vagy egy link bezárja.
   JS nélkül a menü rejtve marad, minden link a láblécben is megvan.

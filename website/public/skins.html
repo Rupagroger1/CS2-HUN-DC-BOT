@@ -31,7 +31,7 @@
   <meta name="twitter:image" content="https://cs2hun.hu/img/og-skins-1.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN | Skinválasztó – „A te skinjeid, nálunk.” felirat karambittal, a ferde piros penge mögött fekete-fehér CS2-füstben">
   <script src="/boot.js?v=303d6531c7"></script>
-  <link rel="stylesheet" href="/styles.css?v=13eb959917">
+  <link rel="stylesheet" href="/styles.css?v=5a6eea474a">
   <link rel="stylesheet" href="/skins.css?v=d29c7e8e03">
   <link rel="stylesheet" href="/season.css?v=51b6c5ea25">
   <script src="/site.js?v=f178b408cf" defer></script>
@@ -67,6 +67,7 @@
     <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
   </svg>
   <!-- /layout:sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -91,12 +92,16 @@
         <a class="nav__link" href="/skins" aria-current="page">Skinek</a>
         <a class="nav__link" href="/parancsok">Parancsok</a>
         <a class="nav__link" href="/frissitesek">Frissítések</a>
+        <a class="nav__link nav__link--mobile" href="/tamogatas">Támogatás<svg class="icon icon--fill nav__icon" aria-hidden="true"><use href="#i-heart"/></svg></a>
         <div class="nav__extra">
           <a class="btn btn--primary btn--lg" href="/discord?src=skins-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
+        <a class="support-btn" href="/tamogatas" aria-label="Támogatás – támogass minket a Patreonon" title="Támogass minket a Patreonon">
+          <svg class="icon icon--fill support-btn__icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="support-btn__label">Támogatás</span>
+        </a>
         <a class="icon-btn topbar__discord" href="/discord?src=skins-nav" rel="noopener" aria-label="Discord-szerver" title="Discord">
           <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
         </a>
