@@ -43,6 +43,8 @@
 }
 
 .cmdpage a.cmdref {
+  display: inline-block;
+  padding: 2px 0;
   text-decoration: none;
 }
 

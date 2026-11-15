@@ -163,6 +163,13 @@ class ArenaRatings {
     return { ...previousSeason(this.season), startedAt: null };
   }
 
+  // A következő szezon és a kezdete, amíg még nem indult el (a weboldal visszaszámlálásához); utána és ha nincs
+  // szezonváltás (ARENA_SEASON_START=off), null.
+  nextSeason(now = this.now()) {
+    if (this.seasonStart === null || now >= this.seasonStart) return null;
+    return { ...seasonOf(this.season), startsAt: this.seasonStart };
+  }
+
   // A futó szezon kezdete (a párbajnapló szűréséhez); a váltás előtt 0 (minden párbaj).
   seasonSince(now = this.now()) {
     return this.seasonStart !== null && now >= this.seasonStart ? this.seasonStart : 0;

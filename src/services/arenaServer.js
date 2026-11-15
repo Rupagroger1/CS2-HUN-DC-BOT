@@ -36,6 +36,13 @@ const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
 // A weboldal 1v1 oldala ezzel a horgonnyal magától megnyitja a Steamet (a Discord link gombja steam:// címet nem fogad el).
 const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
 const DEFAULT_TITLE = 'CS2 HUN 1v1 Aréna';
+// A szerveren látott pályák (a weboldal pályalistájához, cs2hun.hu/1v1#palyak). A Workshop-gyűjtemény azonosítója csak a
+// játékszerver panelján van, a bot nem ismeri, ezért azt listázzuk, amit a lekérdezések során ténylegesen láttunk futni
+// (az app_state táblában, pályaváltáskor mentve). 30 napnál régebben látott pálya kikerül.
+const MAP_HISTORY_KEY = 'arena_map_history';
+const MAP_HISTORY_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
+const MAP_HISTORY_MAX = 60;
+const MAP_LIST_MAX = 40;
 
 const COLORS = {
   online: 0x22c55e,
@@ -88,6 +95,20 @@ function formatDuration(seconds) {
   return rest ? `${hours} ó ${rest} p` : `${hours} órája`;
 }
 
+// Létszám a foglalt helyekkel: a szerver a nyilvános helyek számát mutatja maximumnak (sv_visiblemaxplayers), a VIP-ek és
+// az adminok e fölött, foglalt helyen is beléphetnek. Ilyenkor nem „21 / 20”, hanem „20 / 20 (+1 foglalt helyen)”.
+function formatPlayerCount(humans, maxPlayers) {
+  if (!Number.isFinite(humans) || !Number.isFinite(maxPlayers)) return '– / –';
+  if (maxPlayers > 0 && humans > maxPlayers) return `${maxPlayers} / ${maxPlayers} (+${humans - maxPlayers} foglalt helyen)`;
+  return `${humans} / ${maxPlayers}`;
+}
+
+// A pálya belső neve a Workshop-útvonal nélkül, kisbetűvel (ez a pályalista kulcsa).
+function mapKey(raw) {
+  const name = String(raw ?? '').trim().toLowerCase().split('/').pop();
+  return /^[a-z0-9_.-]{1,64}$/.test(name) ? name : null;
+}
+
 function httpsUrl(value, fallback) {
   try {
     const url = new URL(String(value ?? '').trim());
@@ -129,6 +150,12 @@ class ArenaServerService {
     this.lastCardKey = null;
     this.lastCardAt = 0;
     this.cardWarned = false;
+    // A látott pályák (mapKey → { firstSeenAt, lastSeenAt }); null, amíg az adatbázisból be nem töltöttük.
+    this.mapHistory = null;
+    this.mapHistoryLoading = null;
+    this.currentMapKey = null;
+    this.mapHistoryWarned = false;
+    this.mapNoting = null;
     this.status = {
       state: 'unknown',
       info: null,
@@ -207,6 +234,8 @@ class ArenaServerService {
         error: null,
       };
       if (wasOffline) console.log(`1v1 szerver: újra elérhető (${this.displayAddress}).`);
+      // A pályalista (adatbázis-írás pályaváltáskor) nem lassítja és nem rontja el a lekérdezést.
+      this.mapNoting = this.noteMap(info?.map, checkedAt).catch((error) => this.noteMapHistoryFailure(error));
     } catch (error) {
       this.failures += 1;
       const goesOffline = this.failures >= OFFLINE_AFTER_FAILURES || this.status.state !== 'online';
@@ -275,7 +304,7 @@ class ArenaServerService {
       const color = humans > 0 ? COLORS.online : COLORS.empty;
       embed.setColor(color);
       lines.push(`🟢 **Online**${info.passwordProtected ? ' · 🔒 jelszavas' : ''} · 🗺️ **${clip(mapLabel(info.map) ?? info.map, 40)}**`);
-      lines.push(`👥 **Játékosok:** ${humans} / ${info.maxPlayers}${info.bots > 0 ? ` (+${info.bots} bot)` : ''}`);
+      lines.push(`👥 **Játékosok:** ${formatPlayerCount(humans, info.maxPlayers)}${info.bots > 0 ? ` (+${info.bots} bot)` : ''}`);
       const listed = this.listedPlayers(status);
       if (listed.length) {
         lines.push('');
@@ -402,6 +431,89 @@ class ArenaServerService {
     console.warn(`1v1 szerver: az állapotkártya nem frissíthető: ${error.message}`);
   }
 
+  // --- A látott pályák -----------------------------------------------------------------------------------------------
+
+  async loadMapHistory() {
+    if (this.mapHistory) return this.mapHistory;
+    if (!this.mapHistoryLoading) {
+      this.mapHistoryLoading = getJsonState(MAP_HISTORY_KEY)
+        .then((stored) => {
+          const history = {};
+          const entries = stored && typeof stored === 'object' && stored.maps && typeof stored.maps === 'object' ? stored.maps : {};
+          for (const [key, value] of Object.entries(entries)) {
+            if (mapKey(key) !== key || !Number.isFinite(value?.lastSeenAt)) continue;
+            history[key] = {
+              firstSeenAt: Number.isFinite(value.firstSeenAt) ? value.firstSeenAt : value.lastSeenAt,
+              lastSeenAt: value.lastSeenAt,
+            };
+          }
+          this.mapHistory = history;
+          return history;
+        })
+        .finally(() => {
+          this.mapHistoryLoading = null;
+        });
+    }
+    return this.mapHistoryLoading;
+  }
+
+  // Egy sikeres lekérdezés pályája. Csak új pályánál vagy pályaváltáskor ír az adatbázisba (15 percenként legfeljebb
+  // egyszer, nem minden lekérdezésnél); az adatbázis kiesése a figyelést nem akasztja meg.
+  async noteMap(rawMap, at) {
+    const key = mapKey(rawMap);
+    if (!key) return;
+    let history;
+    try {
+      history = await this.loadMapHistory();
+    } catch (error) {
+      this.noteMapHistoryFailure(error);
+      return;
+    }
+    const known = history[key];
+    const changed = this.currentMapKey !== key;
+    this.currentMapKey = key;
+    history[key] = { firstSeenAt: known?.firstSeenAt ?? at, lastSeenAt: at };
+    if (known && !changed) return;
+    this.pruneMapHistory(at);
+    try {
+      await setJsonState(MAP_HISTORY_KEY, { maps: this.mapHistory });
+    } catch (error) {
+      this.noteMapHistoryFailure(error);
+    }
+  }
+
+  pruneMapHistory(now) {
+    const history = this.mapHistory ?? {};
+    const entries = Object.entries(history)
+      .filter(([, value]) => now - value.lastSeenAt <= MAP_HISTORY_MAX_AGE_MS)
+      .sort((a, b) => b[1].lastSeenAt - a[1].lastSeenAt)
+      .slice(0, MAP_HISTORY_MAX);
+    this.mapHistory = Object.fromEntries(entries);
+  }
+
+  noteMapHistoryFailure(error) {
+    if (this.mapHistoryWarned || isDatabaseUnavailableError(error)) return;
+    this.mapHistoryWarned = true;
+    console.warn(`1v1 szerver: a látott pályák nem menthetők: ${error.message}`);
+  }
+
+  // A weboldal pályalistája: az elmúlt 30 napban látott pályák olvasható névvel, név szerint, egy név egyszer (két
+  // változat ugyanazzal a névvel a legutóbb látottként). A most futó pályát a weboldal az élő adatból jelöli.
+  recentMaps(now = this.now()) {
+    if (!this.mapHistory) return [];
+    const byLabel = new Map();
+    for (const [key, value] of Object.entries(this.mapHistory)) {
+      const lastSeenAt = key === this.currentMapKey && this.status.state === 'online' ? Math.max(value.lastSeenAt, this.status.checkedAt ?? 0) : value.lastSeenAt;
+      if (now - lastSeenAt > MAP_HISTORY_MAX_AGE_MS) continue;
+      const label = mapLabel(key) ?? key;
+      const previous = byLabel.get(label);
+      if (!previous || previous.lastSeenAt < lastSeenAt) byLabel.set(label, { name: key, label, lastSeenAt });
+    }
+    return [...byLabel.values()]
+      .sort((a, b) => a.label.localeCompare(b.label, 'hu'))
+      .slice(0, MAP_LIST_MAX);
+  }
+
   // A weboldalnak (cs2hun.hu/1v1): csak a létszám, a pálya és a cím – játékosnevek nélkül.
   toSnapshot() {
     if (!this.configured) return null;
@@ -424,8 +536,9 @@ class ArenaServerService {
 
 module.exports = {
   ArenaServerService,
+  formatPlayerCount,
   cleanName,
   plainPlayerName,
   playerLabel,
-  _internal: { cleanName, formatDuration },
+  _internal: { cleanName, formatDuration, mapKey },
 };

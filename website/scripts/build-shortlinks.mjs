@@ -84,7 +84,7 @@ function page(link) {
   <title>${esc(link.title.includes('Counter-Strike 2 Hungary') ? link.title : `${link.title} | CS2 Hungary`)}</title>
   <meta name="description" content="${esc(link.description)}">
   <meta name="robots" content="noindex, follow">
-  <meta name="theme-color" content="#090a0d">
+  <meta name="theme-color" content="#08080a">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">

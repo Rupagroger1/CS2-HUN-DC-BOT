@@ -335,6 +335,83 @@ async function settle(promise) {
     world.client.arenaServer = arena;
   });
 
+  await section('A10 foglalt helyek, látott pályák, következő szezon (a weboldalnak)', async () => {
+    const { formatPlayerCount, _internal } = require(src('services/arenaServer.js'));
+    check('létszám: a nyilvános helyeken belül változatlan', formatPlayerCount(14, 20) === '14 / 20' && formatPlayerCount(20, 20) === '20 / 20');
+    check('létszám: foglalt helyen „20 / 20 (+1 foglalt helyen)”, nem „21 / 20”', formatPlayerCount(21, 20) === '20 / 20 (+1 foglalt helyen)', formatPlayerCount(21, 20));
+    check('létszám: ismeretlen adatnál „– / –”', formatPlayerCount(null, 20) === '– / –');
+    check('pályakulcs: Workshop-útvonal nélkül, kisbetűvel; szemét nem', _internal.mapKey('workshop/3148936897/AM_Winterbound') === 'am_winterbound'
+      && _internal.mapKey('') === null && _internal.mapKey('<b>x</b>') === null && _internal.mapKey('a b') === null && _internal.mapKey('x'.repeat(65)) === null);
+
+    // A Discord-kártya foglalt helyen.
+    server.info = { ...server.info, players: 22, bots: 1, maxPlayers: 20 };
+    arena.stop();
+    await settle(arena.refresh());
+    const view = arena.buildView();
+    const text = view.embeds[0].data.description;
+    check('a kártyán „20 / 20 (+1 foglalt helyen)”', text.includes('20 / 20 (+1 foglalt helyen)') && !text.includes('21 / 20'), text.split('\n').find((line) => line.includes('Játékosok')));
+
+    // Látott pályák: pályaváltáskor egyszer ír az adatbázisba, a lista név szerint, egy név egyszer.
+    await arena.mapNoting;
+    const { getJsonState } = require(src('database.js'));
+    const stored = await getJsonState('arena_map_history');
+    check('a futó pálya bekerült az adatbázisba', Boolean(stored?.maps?.aim_redline_fp), JSON.stringify(stored));
+    const start = Date.now();
+    for (const [index, map] of ['workshop/3148936897/am_winterbound', 'forgottenyard_arenas', 'am_minecraft_pierdolnik', 'am_minecraft_p', 'am_minecraft_p'].entries()) {
+      await env.advance(15 * 60_000 * (index + 1));
+      server.info = { ...server.info, map };
+      await settle(arena.refresh());
+      await arena.mapNoting;
+    }
+    const maps = arena.recentMaps();
+    const labels = maps.map((entry) => entry.label);
+    check('a lista: név szerint, a két „Minecraft” egyszer', JSON.stringify(labels) === JSON.stringify(['Forgotten Yard', 'Minecraft', 'Redline', 'Winterbound']), JSON.stringify(labels));
+    check('a „Minecraft” a legutóbb látott változat', maps.find((entry) => entry.label === 'Minecraft')?.name === 'am_minecraft_p', JSON.stringify(maps));
+    check('a futó pálya utolsó látása a mostani lekérdezés', maps.find((entry) => entry.label === 'Minecraft')?.lastSeenAt === arena.status.checkedAt);
+    const again = await getJsonState('arena_map_history');
+    check('a mentett lista az összes látott pályát tartalmazza', Object.keys(again?.maps ?? {}).length === 5, JSON.stringify(Object.keys(again?.maps ?? {})));
+
+    // Újraindítás után az adatbázisból tölti vissza.
+    const { ArenaServerService } = require(src('services/arenaServer.js'));
+    const restarted = new ArenaServerService(world.client, { address: `127.0.0.1:${port}` });
+    await settle(restarted.refresh());
+    await restarted.mapNoting;
+    check('újraindítás után is megvan a lista', restarted.recentMaps().length === 4, JSON.stringify(restarted.recentMaps()));
+    restarted.stop();
+
+    // 30 nap után a régóta nem látott pálya kikerül.
+    await env.advance(31 * 24 * 3_600_000);
+    server.info = { ...server.info, map: 'am_blackline' };
+    await settle(arena.refresh());
+    await arena.mapNoting;
+    check('30 napnál régebben látott pálya kikerül', JSON.stringify(arena.recentMaps().map((entry) => entry.label)) === JSON.stringify(['Blackline']), JSON.stringify(arena.recentMaps()));
+    check('(a próba kezdete óta telt idő)', Date.now() > start);
+
+    // A feltöltésben: a pályák és a következő szezon.
+    const { WebsiteSyncService } = require(src('services/websiteSync.js'));
+    const pushes = [];
+    global.fetch = async (url, init) => {
+      pushes.push(JSON.parse(init.body));
+      return { ok: true, status: 200, text: async () => '' };
+    };
+    const seasonStart = Date.now() + 3 * 24 * 3_600_000;
+    world.client.arenaRatings = {
+      currentSeason: () => ({ key: 'teszt', label: 'Tesztszezon' }),
+      nextSeason: () => ({ key: '1', label: '1. szezon', startsAt: seasonStart }),
+      getLeaderboard: async () => [],
+    };
+    const sync = new WebsiteSyncService(world.client, { guildId: world.guild.id, url: 'https://cs2hun.test/api/push', token: 'kamu-token' });
+    await sync.runOnce();
+    const pushed = pushes.at(-1)?.arena;
+    check('a feltöltésben a következő szezon', pushed?.nextSeason?.label === '1. szezon' && pushed.nextSeason.startsAt === seasonStart, JSON.stringify(pushed?.nextSeason));
+    check('a feltöltésben a pályák', Array.isArray(pushed?.maps) && pushed.maps[0]?.label === 'Blackline' && typeof pushed.maps[0].lastSeenAt === 'number', JSON.stringify(pushed?.maps));
+    world.client.arenaRatings.nextSeason = () => null;
+    await sync.runOnce();
+    check('a szezon indulása után nincs következő szezon', pushes.at(-1)?.arena?.nextSeason === null);
+    delete world.client.arenaRatings;
+    server.info = { ...server.info, players: 3, bots: 1, maxPlayers: 20, map: 'aim_redline_fp' };
+  });
+
   arena.stop();
   server.close();
   finish();

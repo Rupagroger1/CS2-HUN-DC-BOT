@@ -212,7 +212,16 @@ class WebsiteSyncService {
       if (top) this.lastArenaTop = top;
     }
     // A futó ELO-szezon neve (pl. „1. szezon”; az 1. előtt „Tesztszezon”): a weboldal a toplista fejlécébe írja.
-    return { ...status, top: this.lastArenaTop ?? [], season: ratings?.currentSeason?.().label ?? null };
+    // A következő szezon (amíg még nem indult): { key, label, startsAt } – a weboldal visszaszámlál a kezdetéig.
+    const next = ratings?.nextSeason?.() ?? null;
+    return {
+      ...status,
+      top: this.lastArenaTop ?? [],
+      season: ratings?.currentSeason?.().label ?? null,
+      nextSeason: next ? { label: next.label, startsAt: next.startsAt } : null,
+      // Az elmúlt 30 napban a szerveren látott pályák ({ name, label, lastSeenAt }), a weboldal pályalistájához.
+      maps: this.client.arenaServer?.recentMaps?.() ?? [],
+    };
   }
 
   // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül). A slug a

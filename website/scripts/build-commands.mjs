@@ -259,7 +259,7 @@ const html = `<!doctype html>
   <title>${esc(TITLE)} | CS2 Hungary</title>
   <meta name="description" content="${esc(DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#090a0d">
+  <meta name="theme-color" content="#08080a">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="hu" href="${ORIGIN}${PAGE_PATH}">
@@ -307,7 +307,8 @@ ${JSON.stringify(jsonLd, null, 2)}
         <a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
       </nav>
 
-      <h1>A CS2 HUN bot parancsai</h1>
+      <p class="kicker">Bot · Parancsok</p>
+      <h1>A CS2 HUN bot <em>parancsai</em></h1>
       <p class="cmdpage__lead">A bot összes parancsa egy helyen: mit csinál, hogyan kell használni, és mire érdemes figyelni. A parancsok a Counter-Strike 2 Hungary Discord-szerveren működnek: írj be egy <code>/</code> jelet, és a Discord felkínálja őket.</p>
 
       <ol class="cmdsteps" aria-label="Így használd a parancsokat">
