@@ -50,6 +50,7 @@ const Cs2NewsService = require('./services/cs2NewsService');
 const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
+const { handleVipRoleGain } = require('./services/vipWelcome');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
 const {
   collectMessageText,
@@ -2281,6 +2282,19 @@ client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
     await grantMemberAccess(newMember);
   } catch (err) {
     console.error('GuildMemberUpdate (szabályzat-elfogadás) hiba:', err);
+  }
+});
+
+// VIP mint támogatói köszönet (vipWelcome.js): aki most kapta meg a VIP-rangot, annak a bot megköszöni, és leírja a Steam-kötést.
+client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
+  try {
+    if (!newMember?.guild || !isAllowedGuildId(newMember.guild.id)) return;
+    const result = await handleVipRoleGain(oldMember, newMember);
+    if (result.sent === null && result.reason === 'unreachable') {
+      console.warn(`VIP-köszönet: ${newMember.id} nem kapta meg (zárt privát üzenet, nincs VIP_WELCOME_CHANNEL_ID).`);
+    }
+  } catch (err) {
+    console.error('GuildMemberUpdate (VIP-köszönet) hiba:', err);
   }
 });
 
