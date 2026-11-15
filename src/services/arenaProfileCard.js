@@ -14,6 +14,8 @@ const RED = '#f43f52';
 const RED_FILL = '#ce2939';
 const AVATAR_TIMEOUT_MS = 5000;
 const JPEG_QUALITY = 88;
+// A VIP jelvény színe (a játékban is kék a VIP neve; a téli téma fagykékjével egy családban).
+const VIP_BLUE = '#5aa9ff';
 
 async function loadAvatar(url) {
   if (typeof url !== 'string' || !/^https:\/\/cdn\.discordapp\.com\//.test(url)) return null;
@@ -103,7 +105,31 @@ function drawHistory(ctx, history, box) {
   ctx.restore();
 }
 
-// data: { name, elo, bestElo, rank, avatarUrl, history: [[t, elo]] }
+// A VIP jelvény (a támogatók köszönete): lekerekített, kék keretes „VIP” a rang neve után.
+function drawVipBadge(ctx, x, centerY) {
+  const text = 'VIP';
+  ctx.save();
+  ctx.font = `900 26px ${DISPLAY_FONT}`;
+  const padX = 16;
+  const width = Math.ceil(ctx.measureText(text).width) + padX * 2;
+  const height = 40;
+  const top = centerY - height / 2;
+  ctx.beginPath();
+  ctx.roundRect(x, top, width, height, 10);
+  ctx.fillStyle = 'rgba(90, 169, 255, 0.16)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = VIP_BLUE;
+  ctx.stroke();
+  ctx.fillStyle = '#d6eaff';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, x + padX, centerY + 1);
+  ctx.restore();
+  return width;
+}
+
+// data: { name, elo, bestElo, rank, avatarUrl, history: [[t, elo]], vip }
 async function renderArenaProfileCard(data) {
   ensureDisplayFont();
   const canvas = createCanvas(WIDTH, HEIGHT);
@@ -134,7 +160,9 @@ async function renderArenaProfileCard(data) {
   ctx.font = `900 38px ${DISPLAY_FONT}`;
   ctx.fillStyle = tier.color;
   ctx.textBaseline = 'middle';
-  ctx.fillText(tier.name.toUpperCase(), 102, 406);
+  const tierText = tier.name.toUpperCase();
+  ctx.fillText(tierText, 102, 406);
+  if (data.vip === true) drawVipBadge(ctx, 102 + Math.ceil(ctx.measureText(tierText).width) + 22, 406);
 
   // Jobb oldal: ELO.
   ctx.textAlign = 'right';

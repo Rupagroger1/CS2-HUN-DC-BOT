@@ -12,6 +12,7 @@ const { VIP_ROLE_ID } = require('./vipReward');
 // Amit a VIP köszönetként ad (csak külsőség, játékbeli előny nem jár vele). Új előnynél ide is fel kell venni.
 const VIP_PERKS = Object.freeze([
   'a CS2 szerveren `[★ VIP]` címke a TAB-on, kék név a chatben és kiemelt belépési üzenet',
+  'VIP jelvény a cs2hun.hu-n: a játékosprofilodon, a toplistán és a profilod megosztási képén',
   'saját, testreszabható VIP hangszoba a Discordon',
 ]);
 

@@ -396,6 +396,23 @@
     return el('span', className, name);
   }
 
+  // VIP jelvény: a VIP a közösség támogatóinak köszönete (a bot küldi a vip mezőt). A felirat a képernyőolvasónak is szól.
+  function vipBadge() {
+    const badge = el('span', 'vip-badge', 'VIP');
+    badge.title = 'VIP – a CS2 Hungary támogatója. Köszönjük!';
+    badge.setAttribute('aria-label', 'VIP, a közösség támogatója');
+    return badge;
+  }
+
+  // A név a toplistán: ha VIP, a jelvény a név után, a név túl hosszan is levágódik, a jelvény nem.
+  function rowName(row, className) {
+    const name = playerName(row.name, row.slug, className);
+    if (row.vip !== true) return name;
+    const wrap = el('span', `${className}-wrap`);
+    wrap.append(name, vipBadge());
+    return wrap;
+  }
+
   // --- Párbajfolyam (mint a játék killfeedje): a bot élő adatának feed mezője -----------------------------------------
 
   const WEAPONS = {
@@ -485,7 +502,7 @@
       const li = el('li', `lb-row lb-row--${row.rank}`);
       li.append(
         el('span', 'lb-row__rank', String(row.rank)),
-        playerName(row.name, row.slug, 'lb-row__name'),
+        rowName(row, 'lb-row__name'),
         tierNode(row.elo, { short }),
         el('span', 'lb-row__elo', String(row.elo)),
       );
@@ -1133,7 +1150,7 @@
     root.dataset.ready = '1';
     // A profiloldal (player.js) segédei.
     window.cs2hun = {
-      tierOf, TIER_LIMITS, TIERS, formatNumber, ago, el, isNum, weaponName, playerName, avatarNode,
+      tierOf, TIER_LIMITS, TIERS, formatNumber, ago, el, isNum, weaponName, playerName, avatarNode, vipBadge,
       account: {
         get token() { return account.token; },
         get info() { return account.info; },

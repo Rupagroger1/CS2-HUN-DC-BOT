@@ -15,6 +15,7 @@ const { withTimeout } = require('./asyncUtils');
 const { isDatabaseUnavailableError } = require('../database');
 const { plainPlayerName } = require('./arenaServer');
 const { profileSlug } = require('./arenaProfileSlug');
+const { hasVipRole } = require('./vipReward');
 
 const DEFAULT_INTERVAL_MS = 5 * 60_000;
 const MIN_INTERVAL_MS = 60_000;
@@ -221,6 +222,7 @@ class WebsiteSyncService {
     return Promise.all(rows.map(async (row) => {
       let name = null;
       let hidden = false;
+      let vip = false;
       if (row.discordId) {
         if (this.hiddenUserIds.has(row.discordId)) {
           name = HIDDEN_NAME;
@@ -229,6 +231,8 @@ class WebsiteSyncService {
           const member = guild.members.cache.get(row.discordId)
             ?? await guild.members.fetch(row.discordId).catch(() => null);
           name = member?.displayName ?? null;
+          // VIP jelvény a toplistán (a támogatók köszönete, vipWelcome.js).
+          vip = hasVipRole(member);
         }
       }
       return {
@@ -238,6 +242,7 @@ class WebsiteSyncService {
         wins: row.wins,
         losses: row.losses,
         slug: hidden ? null : profileSlug(this.token, row.steamId64),
+        vip,
       };
     }));
   }

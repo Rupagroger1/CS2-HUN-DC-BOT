@@ -20,6 +20,7 @@ const { plainPlayerName } = require('./arenaServer');
 const { initDatabase, isDatabaseUnavailableError } = require('../database');
 const { withTimeout } = require('./asyncUtils');
 const { profileSlug } = require('./arenaProfileSlug');
+const { hasVipRole } = require('./vipReward');
 
 const LIVE_INTERVAL_MS = 30_000;
 const LIVE_FIRST_DELAY_MS = 20_000;
@@ -288,6 +289,7 @@ class ArenaWebsiteSync {
       linked: info.linked,
       avatarUrl: info.avatarUrl,
       level: info.level,
+      vip: info.vip === true,
       elo: player.elo,
       bestElo: player.bestElo,
       duels: player.duels,
@@ -302,7 +304,8 @@ class ArenaWebsiteSync {
 
   cardVersion(entry) {
     const { player, info } = entry;
-    return `${player.elo}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}`)}`;
+    // A VIP csak akkor kerül a lenyomatba, ha van (a többiek kártyáját nem kell újrarajzolni miatta).
+    return `${player.elo}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}${info.vip ? '|vip' : ''}`)}`;
   }
 
   async collectProfiles(guild, now) {
@@ -329,6 +332,8 @@ class ArenaWebsiteSync {
         avatarUrl: who.member?.displayAvatarURL?.({ extension: 'webp', size: 128 })
           ?? who.member?.user?.displayAvatarURL?.({ extension: 'webp', size: 128 }) ?? null,
         level: who.member ? levels.get(player.discordId) ?? null : null,
+        // VIP jelvény (a támogatók köszönete, vipWelcome.js): csak a Discord-taghoz kötött, VIP-rangú játékosnál.
+        vip: hasVipRole(who.member),
       };
       const signature = JSON.stringify([player.elo, player.bestElo, player.duels, player.lastDuelAt, info,
         this.ratings.currentSeason?.().label ?? null]);
@@ -363,7 +368,7 @@ class ArenaWebsiteSync {
       // eslint-disable-next-line no-await-in-loop
       const body = await this.buildProfile(guild, entry, now);
       bodies.push({ entry, body });
-      this.cardData.set(entry.slug, { name: body.name, elo: body.elo, bestElo: body.bestElo, avatarUrl: body.avatarUrl, history: body.history });
+      this.cardData.set(entry.slug, { name: body.name, elo: body.elo, bestElo: body.bestElo, avatarUrl: body.avatarUrl, history: body.history, vip: body.vip === true });
     }
 
     // Részletekben: az első kérés viszi a helyezéseket és a törléseket, a teljes szinkron utolsó kérése a takarítást.

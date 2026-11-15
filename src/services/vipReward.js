@@ -13,6 +13,11 @@ function parseSnowflake(rawValue) {
   return /^\d{17,20}$/.test(trimmed) ? trimmed : null;
 }
 
+// VIP-e a tag (a támogatók köszönete, vipWelcome.js): a weboldal jelvénye és a játékszerver kiemelése ebből dől el.
+function hasVipRole(member, roleId = VIP_ROLE_ID) {
+  return Boolean(roleId && member?.roles?.cache?.has?.(roleId));
+}
+
 function isVipEligible(stats) {
   if (!stats) {
     return false;
@@ -98,6 +103,7 @@ async function ensureVipReward({ guild, userId, user = null, stats = null, fallb
 
 module.exports = {
   ensureVipReward,
+  hasVipRole,
   isVipEligible,
   VIP_LEVEL_REWARD,
   VIP_ROLE_ID,
