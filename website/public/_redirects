@@ -4,3 +4,6 @@
 /favicon.ico /img/favicon-64.png 200
 # A Community oldal angol címe (a főoldal „Community” iránya): állandó átirányítás a magyar címre.
 /community /kozosseg 301
+# A támogatás (VIP) Patreon-oldala (a tulajdonos döntése, 2026-11-15): a /tamogatas oldal gombjai ide mutatnak, és a
+# Discordon is ez a rövid link adható meg (cs2hun.hu/patreon). Ideiglenes átirányítás, hogy a cél átírható maradjon.
+/patreon https://www.patreon.com/cs2hun 302
