@@ -40,6 +40,9 @@
 #   try-map          - Workshop-pályák kipróbálása (VALUE: egy vagy több azonosító, vesszővel), mielőtt a gyűjteménybe
 #                      kerülnének: csak üres szerveren; egyenként betölti, kiírja az arénák számát (a CS2HUN naplójából)
 #                      és a konzol hibáit (a navigációs háló hibája: ott nem lesz bot), utána visszavált a gyűjteményre.
+#   set-slots        - a létszám a game-server/configs/slots.json szerint: a panel MAX_PLAYERS-e = nyilvános + foglalt hely,
+#                      a server.cfg-ben sv_visiblemaxplayers = nyilvános (a szerverlistában ennyi látszik); a foglalt helyekre
+#                      csak VIP vagy admin léphet be (CS2HUN ReservedSlots.cs). Ha változott valami, újraindít és ellenőriz.
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
 #                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
 #                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
@@ -1285,6 +1288,64 @@ set_collection() {
   fi
 }
 
+# --- Létszám: nyilvános és foglalt helyek (set-slots) ---------------------------------------------------------------
+# A tulajdonos döntése (2026-11-15): 2 foglalt hely a VIP-eknek és az adminoknak (a VIP a támogatók köszönete). A
+# game-server/configs/slots.json szerint: a panel MAX_PLAYERS-e = nyilvános + foglalt (22), a server.cfg-ben
+# sv_visiblemaxplayers = nyilvános (20; a szerverlistában és a weboldalon ennyi hely látszik). Ha a nyilvános helyek
+# betelnek, csak VIP vagy admin maradhat (a CS2HUN plugin ReservedSlots.cs-e léptet ki mást). Foglalt hely nélkül
+# (ReservedSlots: 0) az sv_visiblemaxplayers -1 (nincs külön látható létszám). Ha változott valami, újraindít.
+SLOTS_MAX=64
+set_slots() {
+  local file="${GAME_FILES_DIR}/configs/slots.json" public reserved total body current editable visible changed=0
+  [[ -f "$file" ]] && jq empty "$file" 2>/dev/null || { echo "::error::Hiányzik vagy hibás: ${file}"; exit 1; }
+  public="$(jq -r '.PublicSlots' "$file")"
+  reserved="$(jq -r '.ReservedSlots' "$file")"
+  if ! [[ "$public" =~ ^[0-9]+$ && "$reserved" =~ ^[0-9]+$ ]] || (( public < 1 || reserved > 10 || public + reserved > SLOTS_MAX )); then
+    echo "::error::${file}: a PublicSlots 1–${SLOTS_MAX}, a ReservedSlots 0–10 közötti egész szám legyen, és együtt legfeljebb ${SLOTS_MAX} (most: ${public}, ${reserved})."
+    exit 1
+  fi
+  total=$(( public + reserved ))
+  visible=$(( reserved > 0 ? public : -1 ))
+  echo "Létszám: ${public} nyilvános + ${reserved} foglalt hely (VIP-eknek és adminoknak) = MAX_PLAYERS ${total}, sv_visiblemaxplayers ${visible}."
+  summary "- Létszám: ${public} nyilvános + ${reserved} foglalt hely (MAX_PLAYERS ${total})"
+  body="$(api GET "${API}/startup" 2>/dev/null)" || { echo "::error::Az indítási beállítások nem olvashatók."; exit 1; }
+  current="$(jq -r '[.data[]?.attributes | select(.env_variable == "MAX_PLAYERS") | .server_value][0] // empty' <<<"$body")"
+  editable="$(jq -r '[.data[]?.attributes | select(.env_variable == "MAX_PLAYERS") | .is_editable][0] // false' <<<"$body")"
+  [[ -n "$current" ]] || { echo "::error::A panelen nincs MAX_PLAYERS indítási változó."; exit 1; }
+  if [[ "$current" != "$total" && "$editable" != "true" ]]; then
+    echo "::error::A MAX_PLAYERS a panelen nem írható át (most: ${current}); a Cybrancee támogatásánál kérhető."
+    exit 1
+  fi
+  local cfg_before
+  cfg_before="$(read_file "$SERVER_CFG")"
+  set_cfg_value sv_visiblemaxplayers "$visible" "a szerverlistában ${public} hely látszik, a többi ${reserved} a VIP-eké és az adminoké."
+  [[ "$(read_file "$SERVER_CFG")" == "$cfg_before" ]] || changed=1
+  if [[ "$current" != "$total" ]]; then
+    echo "MAX_PLAYERS: ${current} → ${total}"
+    if [[ "$DRY_RUN" != "true" ]]; then
+      api PUT "${API}/startup/variable" -H "Content-Type: application/json" \
+        -d "$(jq -cn --arg v "$total" '{key: "MAX_PLAYERS", value: $v}')" > /dev/null
+    fi
+    changed=1
+  else
+    echo "MAX_PLAYERS: ${current} (nem változik)"
+  fi
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "DRY_RUN: semmi nem változott, újraindítás nincs."
+    return 0
+  fi
+  if (( changed == 0 )); then
+    echo "Minden a helyén, újraindítás nem kell."
+    return 0
+  fi
+  restart_and_verify
+  if [[ -n "$QUERY_MAX" && "$QUERY_MAX" != "$public" && "$reserved" -gt 0 ]]; then
+    echo "::warning::A szerver lekérdezése szerint ${QUERY_MAX} hely látszik (${public} kellene): az sv_visiblemaxplayers nem érvényesült?"
+  elif [[ -n "$QUERY_MAX" ]]; then
+    echo "A szerverlistában ${QUERY_MAX} hely látszik; a foglalt helyek: ${reserved}."
+  fi
+}
+
 # --- Beállítások megtekintése (csak olvasás) -----------------------------------------------------------------------
 read_file() { api GET "${API}/files/contents?file=$(uri "$1")" 2>/dev/null || true; }
 
@@ -2082,6 +2143,9 @@ case "$ACTION" in
     ;;
   try-map)
     try_map
+    ;;
+  set-slots)
+    set_slots
     ;;
   *)
     echo "::error::Ismeretlen művelet: ${ACTION}"

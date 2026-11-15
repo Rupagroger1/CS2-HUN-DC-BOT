@@ -618,6 +618,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   ha gyári pályán (pl. `de_dust2`) indult, figyelmeztet: ilyenkor a gyűjtemény valószínűleg nem nyilvános.
   A gyűjteménynek **közzétettnek és nyilvánosnak** kell lennie (a Steamen a „This collection is not yet published” sáv ne
   látsszon), különben a szerver nem tudja letölteni.
+- `set-slots` (2026-11-15): a létszám a `game-server/configs/slots.json` szerint (a tulajdonos döntése: 20 nyilvános + 2
+  foglalt hely a VIP-eknek és az adminoknak). A panel `MAX_PLAYERS`-e a kettő összege (22), a `server.cfg`-ben
+  `sv_visiblemaxplayers` a nyilvános (20): a szerverlistában, a Discord-kártyán és a weboldalon ennyi hely látszik. Ha a
+  nyilvános helyek betelnek, csak VIP vagy admin maradhat bent: a CS2HUN plugin (`ReservedSlots.cs`, `ReservedSlots: false`
+  kikapcsolja) a belépés után 1,5 mp-cel kilépteti a többieket („A szerver tele van (20/20). Foglalt hely a VIP-eknek és az
+  adminoknak jut…”). A botok nem számítanak. Ha a `MAX_PLAYERS` a panelen nem írható át, a futás piros, és semmi nem
+  változik; ha minden a helyén, nem indít újra. Foglalt hely nélkül (`ReservedSlots: 0`) az `sv_visiblemaxplayers` -1.
+  Megjegyzés: páratlan létszámnál (21 ember) a saját aréna egy botot is beállít, ő is foglal egy helyet, így ilyenkor a
+  22. hely betelik.
 
 A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
 így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.

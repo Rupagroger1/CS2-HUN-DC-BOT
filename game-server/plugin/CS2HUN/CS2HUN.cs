@@ -72,6 +72,10 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // Admin és VIP kiemelése a TAB-on, a chatben és a belépési üzenetben (RoleTags.cs).
     [JsonPropertyName("RoleTags")] public bool RoleTags { get; set; } = true;
 
+    // Foglalt hely a VIP-eknek és az adminoknak (ReservedSlots.cs): ha az sv_visiblemaxplayers kisebb a valódi
+    // helyszámnál, a nyilvános helyek betelte után csak VIP vagy admin léphet be.
+    [JsonPropertyName("ReservedSlots")] public bool ReservedSlots { get; set; } = true;
+
     // !ws / !skin: a kézben lévő fegyver skinjei (SkinMenu.cs); a teljes menü a WeaponPaints !skins parancsa.
     [JsonPropertyName("SkinMenu")] public bool SkinMenu { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
@@ -204,6 +208,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadRoleTags();
         LoadSkinMenu();
         LoadSeason();
+        LoadReservedSlots();
     }
 
     public override void Unload(bool hotReload)

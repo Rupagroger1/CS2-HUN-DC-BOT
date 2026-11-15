@@ -424,10 +424,11 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       ] } } } }); return;
       case 'GET /startup': {
         const collection = panel.variables.HOST_WORKSHOP_COLLECTION ?? '';
-        const variable = (env, value, rules = 'required|string|max:20') => ({ object: 'egg_variable', attributes: { env_variable: env, server_value: value, default_value: '', is_editable: env !== 'MAX_PLAYERS', rules } });
+        // A MAX_PLAYERS alapból nem írható át (mint egyes csomagoknál); a set-slots próbája átírhatóvá teszi (maxPlayersEditable).
+        const variable = (env, value, rules = 'required|string|max:20') => ({ object: 'egg_variable', attributes: { env_variable: env, server_value: value, default_value: '', is_editable: env !== 'MAX_PLAYERS' || panel.maxPlayersEditable === true, rules } });
         json(res, 200, { object: 'list', data: [
           variable('SRCDS_MAP', 'de_dust2'), variable('HOST_WORKSHOP_COLLECTION', collection), variable('STEAM_ACC', GSLT),
-          variable('MAX_PLAYERS', '16'),
+          variable('MAX_PLAYERS', panel.variables.MAX_PLAYERS ?? '16'),
         ], meta: {
           startup_command: `./game/cs2.sh -dedicated +map de_dust2 +host_workshop_collection ${collection} +sv_setsteamaccount ${GSLT}`,
           raw_startup_command: './game/cs2.sh -dedicated +map {{SRCDS_MAP}} +host_workshop_collection {{HOST_WORKSHOP_COLLECTION}} +sv_setsteamaccount {{STEAM_ACC}}',
@@ -612,7 +613,7 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     if (!msg.equals(Buffer.concat([request, CHALLENGE]))) return;
     const str = (text) => Buffer.from(`${text}\0`, 'utf8');
     udp.send(Buffer.concat([header, Buffer.from([0x49, 17]), str('CS2 HUN | 1v1 Aréna'), str(panel.map), str('csgo'), str('Counter-Strike 2'),
-      Buffer.from([0xda, 0x02, panel.a2sPlayers, 16, panel.a2sBots, 0x64, 0x6c, 0, 1])]), rinfo.port, rinfo.address);
+      Buffer.from([0xda, 0x02, panel.a2sPlayers, panel.a2sMax ?? 16, panel.a2sBots, 0x64, 0x6c, 0, 1])]), rinfo.port, rinfo.address);
   });
   // A konzol websocketje (Pterodactyl Wings): a böngésző címe (Origin) és a token kell, utána „send logs” -> előzmények.
   panel.server.on('upgrade', (req, sock) => {
@@ -1323,6 +1324,48 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const broken = await runScript(panel, { action: 'install-addons' });
     check('kiegészítők: adatbázis-hibánál piros, a hibasorral és az utána következő okkal', broken.code !== 0 && /Egy kiegészítő plugin hibát jelzett/.test(broken.out) && /CS2-SimpleAdmin/.test(broken.out)
       && /MySqlException: Access denied for user/.test(broken.out), broken.out.slice(-600));
+    panel.server.close();
+  });
+
+  // Foglalt hely a VIP-eknek és az adminoknak (set-slots; a tulajdonos döntése, 2026-11-15: 20 nyilvános + 2 foglalt hely).
+  block(async () => {
+    const panel = await createPanel();
+    const SERVER_CFG = '/game/csgo/cfg/server.cfg';
+    const LOG_KEY = 'NaploKulcsLetszam0123456789XYZ';
+    // A CounterStrikeSharp és a CS2HUN fent van (az újraindítás utáni ellenőrzés a betöltésüket nézi).
+    panel.addFile('/game/csgo/gameinfo.gi', '\t\t\tGame\tcsgo/addons/metamod\n\t\t\tGame\tcsgo\n');
+    panel.addFile(`${CSS_DIR}/plugins/CS2HUN/CS2HUN.dll`, 'dll');
+    panel.addFile(SERVER_CFG, `hostname "CS2 HUN"\nlog on\nlogaddress_add_http "http://1.2.3.4:5015/cs2-log/${LOG_KEY}"\n`);
+    const cfgBefore = panel.files.get(SERVER_CFG).content;
+    const locked = await runScript(panel, { action: 'set-slots' });
+    check('létszám: ha a MAX_PLAYERS a panelen nem írható át, piros, érthető üzenettel, és semmi nem változik',
+      locked.code !== 0 && /A MAX_PLAYERS a panelen nem írható át \(most: 16\)/.test(locked.out) && panel.variables.MAX_PLAYERS === undefined
+      && panel.files.get(SERVER_CFG).content === cfgBefore && !panel.power.includes('restart'), locked.out.slice(-600));
+    panel.maxPlayersEditable = true;
+    const dry = await runScript(panel, { action: 'set-slots', dryRun: true });
+    check('létszám: próbafutásnál kiírja a tervet, de nem változtat', dry.code === 0 && /20 nyilvános \+ 2 foglalt hely .*= MAX_PLAYERS 22, sv_visiblemaxplayers 20/.test(dry.out)
+      && /MAX_PLAYERS: 16 → 22/.test(dry.out) && panel.variables.MAX_PLAYERS === undefined && panel.files.get(SERVER_CFG).content === cfgBefore
+      && !panel.power.includes('restart'), dry.out.slice(-600));
+    panel.a2sMax = 20;
+    const ok = await runScript(panel, { action: 'set-slots' });
+    const cfg = panel.files.get(SERVER_CFG).content;
+    check('létszám: MAX_PLAYERS 22 a panelen, sv_visiblemaxplayers 20 a server.cfg végén (a többi sor, a napló-kulcs is marad), újraindítva',
+      ok.code === 0 && panel.variables.MAX_PLAYERS === '22' && cfg === `${cfgBefore}sv_visiblemaxplayers 20\n` && panel.power.includes('restart')
+      && /MAX_PLAYERS: 16 → 22/.test(ok.out) && /A szerverlistában 20 hely látszik; a foglalt helyek: 2\./.test(ok.out) && !ok.out.includes(LOG_KEY), ok.out.slice(-900));
+    panel.power = [];
+    const again = await runScript(panel, { action: 'set-slots' });
+    check('létszám: ha minden a helyén, nem nyúl semmihez és nem indít újra', again.code === 0 && /Minden a helyén, újraindítás nem kell/.test(again.out)
+      && /MAX_PLAYERS: 22 \(nem változik\)/.test(again.out) && panel.power.length === 0 && panel.files.get(SERVER_CFG).content === cfg, again.out.slice(-600));
+    const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-slots-'));
+    fs.cpSync(K4_MODE_DIR, badDir, { recursive: true });
+    fs.writeFileSync(path.join(badDir, 'configs', 'slots.json'), JSON.stringify({ PublicSlots: 60, ReservedSlots: 8 }));
+    const tooMany = await runScript(panel, { action: 'set-slots', env: { GAME_FILES_DIR: badDir } });
+    fs.writeFileSync(path.join(badDir, 'configs', 'slots.json'), JSON.stringify({ PublicSlots: 20, ReservedSlots: 0 }));
+    const none = await runScript(panel, { action: 'set-slots', dryRun: true, env: { GAME_FILES_DIR: badDir } });
+    fs.rmSync(badDir, { recursive: true, force: true });
+    check('létszám: 64 fölött piros; foglalt hely nélkül MAX_PLAYERS 20 és sv_visiblemaxplayers -1 lenne',
+      tooMany.code !== 0 && /együtt legfeljebb 64/.test(tooMany.out) && panel.variables.MAX_PLAYERS === '22'
+      && none.code === 0 && /MAX_PLAYERS 20, sv_visiblemaxplayers -1/.test(none.out) && /server\.cfg: sv_visiblemaxplayers -1/.test(none.out), none.out.slice(-600));
     panel.server.close();
   });
 
