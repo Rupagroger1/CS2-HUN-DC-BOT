@@ -530,7 +530,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - **ki:** a Discord-rangból kapott adminok (a Discord-szerver tulajdonosa „TULAJ”, a többi „ADMIN”), a
         `configs/admins.json` és a SimpleAdmin adminjai (`@css/root`: TULAJ, `@css/generic`: ADMIN), és a VIP-ek: akinek a
         Discordon VIP-rangja van (`VIP_ROLE_ID`) és a `/stat`-tal összekötötte a Steam-fiókját. A VIP-listát a bot az
-        adminlistával együtt adja (`vips`); jogot nem kapnak;
+        adminlistával együtt adja (`vips`); jogot nem kapnak. A VIP a támogatók köszönete (a tulajdonos döntése,
+        2026-11-15): a rangot a támogatási oldal vagy egy admin adja, a 25/25-ös szintért már nem jár (akinek megvolt,
+        megtartja). Aki megkapja, attól a bot privát üzenetben megköszöni a támogatást, és ha még nincs összekötve, leírja a
+        Steam-kötést (`src/services/vipWelcome.js`; zárt privát üzenetnél a `VIP_WELCOME_CHANNEL_ID` csatornába);
       - **TAB és kill-feed:** a klán-tagben csak a rang, „[★ TULAJ] Rupa”, „[★ ADMIN] …”, „[★ VIP] …” (a tulajdonos,
         2026-11-09: „külön legyen kiemelve, ne az arénával összekötve”; a többieknél „[ARÉNA 3]”). Itt a CS2 a nevet nem
         tudja színezni (a csapat színe marad);

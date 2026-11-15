@@ -4,6 +4,9 @@ const DEFAULT_LEVEL_UP_CHANNEL_ID = '1393913569992638525';
 const VIP_ROLE_ID = process.env.VIP_ROLE_ID ?? '1113267230549999666';
 const VIP_TEXT_LEVEL_MIN = 25;
 const VIP_VOICE_LEVEL_MIN = 25;
+// A tulajdonos döntése (2026-11-15): a VIP a támogatók köszönete (vipWelcome.js), ezért a 25/25-ös szintért már nem jár
+// automatikusan. Akinek már megvan, megtartja. VIP_LEVEL_REWARD=on visszakapcsolja a régi szintjutalmat.
+const VIP_LEVEL_REWARD = /^(1|true|on|igen)$/i.test(String(process.env.VIP_LEVEL_REWARD ?? '').trim());
 
 function parseSnowflake(rawValue) {
   const trimmed = typeof rawValue === 'string' ? rawValue.trim() : '';
@@ -46,8 +49,8 @@ async function resolveLevelUpChannel(guild, fallbackChannel) {
   return firstText ?? null;
 }
 
-async function ensureVipReward({ guild, userId, user = null, stats = null, fallbackChannel = null }) {
-  if (!guild || !userId || !VIP_ROLE_ID) {
+async function ensureVipReward({ guild, userId, user = null, stats = null, fallbackChannel = null, enabled = VIP_LEVEL_REWARD }) {
+  if (!enabled || !guild || !userId || !VIP_ROLE_ID) {
     return false;
   }
 
@@ -96,6 +99,7 @@ async function ensureVipReward({ guild, userId, user = null, stats = null, fallb
 module.exports = {
   ensureVipReward,
   isVipEligible,
+  VIP_LEVEL_REWARD,
   VIP_ROLE_ID,
   VIP_TEXT_LEVEL_MIN,
   VIP_VOICE_LEVEL_MIN,

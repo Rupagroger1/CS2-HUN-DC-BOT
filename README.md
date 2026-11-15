@@ -78,7 +78,8 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 **Szintrendszer**
 - `leveling.js` (XP és szintek az adatbázisban), `progression.js` (a szintgörbe és a jutalmak), `voiceTracker.js` (hang-XP).
 - `services/levelRoles.js` (SZINT-rangok), `levelUpNotification.js` és `levelUpCard.js` (szintlépési értesítés),
-  `weeklyXpHighlightsService.js` (heti összefoglaló), `vipReward.js` (VIP-rang).
+  `weeklyXpHighlightsService.js` (heti összefoglaló), `vipReward.js` (a régi 25/25-ös VIP-jutalom, alapból kikapcsolva),
+  `vipWelcome.js` (a VIP mint támogatói köszönet: üzenet a rang megkapásakor, Steam-kötés).
 
 **Kártyák (képek)**
 - `rankCard.js` (`/rank` kártya és témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),

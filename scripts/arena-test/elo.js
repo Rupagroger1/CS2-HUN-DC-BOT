@@ -428,6 +428,97 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       && byId(await settle(vipCheck.getAdmins()))[ID.cili] === 'admin' && !byId(await settle(vipCheck.getAdmins()))[VIP_STEAM], JSON.stringify(vips));
     check('VIP: jogot nem kap (nincs az adminlistán)', !Object.keys(byId(await settle(vipCheck.getAdmins()))).includes(VIP_STEAM));
 
+    // VIP mint támogatói köszönet (a tulajdonos döntése, 2026-11-15): a 25/25-ös szint már nem ad VIP-et; aki most kapja meg
+    // a rangot, azt a bot megköszöni (privát üzenet, ha az zárva: VIP_WELCOME_CHANNEL_ID), és leírja a Steam-kötést.
+    {
+      const { ensureVipReward, VIP_LEVEL_REWARD } = require(src('services/vipReward.js'));
+      const { handleVipRoleGain } = require(src('services/vipWelcome.js'));
+      const added = [];
+      const channelPosts = [];
+      const fakeChannel = { isTextBased: () => true, send: async (msg) => { channelPosts.push(msg); return msg; } };
+      const fakeGuild = (members) => ({
+        id: guildId,
+        members: { cache: new Map(members.map((m) => [m.id, m])), fetch: async (id) => members.find((m) => m.id === id) ?? null },
+        channels: { cache: new Map([['1400000000000000001', fakeChannel]]), fetch: async () => null },
+        systemChannel: fakeChannel,
+      });
+      const fakeMember = (id, roles, { dmOpen = true } = {}) => {
+        const dms = [];
+        const m = {
+          id, user: { bot: false }, dms, partial: false,
+          roles: { cache: new Map(roles.map((r) => [r, { id: r }])), add: async (r) => { added.push([id, r]); return m; } },
+          send: async (msg) => { if (!dmOpen) throw new Error('Cannot send messages to this user'); dms.push(msg); return msg; },
+          toString: () => `<@${id}>`,
+        };
+        return m;
+      };
+      const leveled = fakeMember('1300000000000000001', []);
+      const levelGuild = fakeGuild([leveled]);
+      const eligible = { textLevel: 30, voiceLevel: 30 };
+      const auto = await ensureVipReward({ guild: levelGuild, userId: leveled.id, stats: eligible });
+      check('VIP-köszönet: a 25/25-ös szint alapból már nem ad VIP-et (nincs rangkiosztás, nincs gratuláció)',
+        VIP_LEVEL_REWARD === false && auto === false && added.length === 0 && channelPosts.length === 0, JSON.stringify({ auto, added, channelPosts }));
+      const forced = await ensureVipReward({ guild: levelGuild, userId: leveled.id, stats: eligible, enabled: true });
+      check('VIP-köszönet: VIP_LEVEL_REWARD=on-nal a régi szintjutalom visszakapcsolható', forced === true && added.length === 1, JSON.stringify(added));
+      added.length = 0;
+      channelPosts.length = 0;
+
+      // Új VIP, összekötött Steam-fiókkal (a Vipes tag a fenti próbából).
+      const before = fakeMember(vipUser.id, []);
+      const after = fakeMember(vipUser.id, [VIP_ROLE_ID]);
+      const guildA = fakeGuild([after]);
+      before.guild = guildA; after.guild = guildA;
+      const linkedResult = await handleVipRoleGain(before, after, { db: raw() });
+      const linkedText = after.dms[0]?.content ?? '';
+      check('VIP-köszönet: az új VIP privát üzenetet kap: köszönet a támogatásért, a VIP köszönetként, az előnyök listája',
+        linkedResult.sent === 'dm' && /Köszönjük, hogy támogatod/.test(linkedText) && /Köszönetként megkaptad a \*\*VIP\*\* rangot/.test(linkedText)
+        && /\[★ VIP\]/.test(linkedText) && /VIP hangszoba/.test(linkedText), linkedText);
+      check('VIP-köszönet: összekötött Steam-fióknál nem kéri a /stat-ot, és nem ígér játékbeli előnyt (fegyver, ELO, kredit)',
+        linkedResult.linked === true && /már össze van kötve/.test(linkedText) && !/\/stat steam/.test(linkedText)
+        && !/fegyver|ELO|kredit|skin/i.test(linkedText), linkedText);
+
+      // Új VIP Steam-kötés nélkül: a /stat útmutatót kapja.
+      const plainBefore = fakeMember('1300000000000000002', []);
+      const plainAfter = fakeMember('1300000000000000002', [VIP_ROLE_ID]);
+      const guildB = fakeGuild([plainAfter]);
+      plainBefore.guild = guildB; plainAfter.guild = guildB;
+      const unlinked = await handleVipRoleGain(plainBefore, plainAfter, { db: raw() });
+      check('VIP-köszönet: Steam-kötés nélkül a /stat steam:<azonosító> mentés:Igen útmutatót kapja',
+        unlinked.sent === 'dm' && unlinked.linked === false && /`\/stat steam:<azonosító> mentés:Igen`/.test(plainAfter.dms[0]?.content ?? ''), plainAfter.dms[0]?.content);
+
+      // Akinek már megvolt (a régi VIP-ek), más rangváltozásnál sem kap üzenetet; ismeretlen régi állapotnál (partial) sem.
+      const keptBefore = fakeMember('1300000000000000003', [VIP_ROLE_ID]);
+      const keptAfter = fakeMember('1300000000000000003', [VIP_ROLE_ID, '1300000000000000099']);
+      const guildC = fakeGuild([keptAfter]);
+      keptBefore.guild = guildC; keptAfter.guild = guildC;
+      const kept = await handleVipRoleGain(keptBefore, keptAfter, { db: raw() });
+      const partialBefore = { ...fakeMember('1300000000000000004', []), partial: true };
+      const partialAfter = fakeMember('1300000000000000004', [VIP_ROLE_ID]);
+      partialAfter.guild = guildC;
+      const partial = await handleVipRoleGain(partialBefore, partialAfter, { db: raw() });
+      const lostAfter = fakeMember('1300000000000000003', []);
+      lostAfter.guild = guildC;
+      const lost = await handleVipRoleGain(keptAfter, lostAfter, { db: raw() });
+      check('VIP-köszönet: a meglévő VIP-ek nem kapnak üzenetet, a rang elvesztésekor sem, és ismeretlen régi állapotnál sem',
+        kept.sent === null && partial.sent === null && lost.sent === null && keptAfter.dms.length === 0 && partialAfter.dms.length === 0,
+        JSON.stringify({ kept, partial, lost }));
+
+      // Zárt privát üzenet: a beállított csatornába írja (megemlítve), csatorna nélkül nem küld semmit.
+      const closedBefore = fakeMember('1300000000000000005', []);
+      const closedAfter = fakeMember('1300000000000000005', [VIP_ROLE_ID], { dmOpen: false });
+      const guildD = fakeGuild([closedAfter]);
+      closedBefore.guild = guildD; closedAfter.guild = guildD;
+      const viaChannel = await handleVipRoleGain(closedBefore, closedAfter, { db: raw(), fallbackChannelId: '1400000000000000001' });
+      const nowhere = await handleVipRoleGain(closedBefore, closedAfter, { db: raw(), fallbackChannelId: '' });
+      check('VIP-köszönet: zárt privát üzenetnél a VIP_WELCOME_CHANNEL_ID csatornába, csak őt megemlítve; csatorna nélkül sehova',
+        viaChannel.sent === 'channel' && channelPosts.length === 1 && channelPosts[0].content.startsWith('<@1300000000000000005>')
+        && JSON.stringify(channelPosts[0].allowedMentions) === JSON.stringify({ users: ['1300000000000000005'], roles: [], parse: [] })
+        && nowhere.sent === null && nowhere.reason === 'unreachable', JSON.stringify({ viaChannel, nowhere, channelPosts }));
+      const botBefore = { ...fakeMember('1300000000000000006', []), user: { bot: true } };
+      const botAfter = { ...fakeMember('1300000000000000006', [VIP_ROLE_ID]), user: { bot: true }, guild: guildD };
+      check('VIP-köszönet: botnak nem ír', (await handleVipRoleGain(botBefore, botAfter, { db: raw() })).sent === null);
+    }
+
     const token = 'a'.repeat(20) + 'B_c-123456';
     const port = await freePort();
     const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: restarted });
