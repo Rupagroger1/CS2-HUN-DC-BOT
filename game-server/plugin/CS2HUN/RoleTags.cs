@@ -87,7 +87,14 @@ public sealed partial class CS2HUNPlugin
 
     internal PlayerRole RoleOf(CCSPlayerController player)
     {
-        if (!Config.RoleTags || player.IsBot) return PlayerRole.None;
+        if (!Config.RoleTags) return PlayerRole.None;
+        return ResolveRole(player);
+    }
+
+    // A rang a kiemeléstől függetlenül (a foglalt helyhez is: ReservedSlots.cs).
+    internal PlayerRole ResolveRole(CCSPlayerController player)
+    {
+        if (player.IsBot) return PlayerRole.None;
         var id = player.SteamID;
         string? grantRank = _adminGrants.TryGetValue(id, out var grant) ? grant.Rank : null;
         bool hasRoot = false, hasGeneric = false;

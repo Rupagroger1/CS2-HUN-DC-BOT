@@ -490,5 +490,18 @@ Check("párbaj-kártya: télen a fejléc jégkék, máskor szürke; a többi sor
     winterHtml.Contains($"color='{SeasonCalendar.Frost}'>1V1 PÁRBAJ") && plainHtml.Contains("color='#9AA0A6'>1V1 PÁRBAJ")
     && winterHtml.Replace(SeasonCalendar.Frost, "#9AA0A6") == plainHtml, winterHtml);
 
+// --- Foglalt hely a VIP-eknek és az adminoknak (ReservedSlots.cs; 20 nyilvános + 2 foglalt hely) -------------------------
+Check("foglalt hely: amíg van nyilvános hely (19 másik ember), bárki belép",
+    !ReservedSlotRules.ShouldKick(19, 20, 22, holder: false) && !ReservedSlotRules.ShouldKick(0, 20, 22, holder: false));
+Check("foglalt hely: 20 másik embernél a nem VIP kilép, a VIP és az admin marad",
+    ReservedSlotRules.ShouldKick(20, 20, 22, holder: false) && !ReservedSlotRules.ShouldKick(20, 20, 22, holder: true)
+    && !ReservedSlotRules.ShouldKick(21, 20, 22, holder: true));
+Check("foglalt hely: ha nincs beállítva (sv_visiblemaxplayers -1/0) vagy nincs foglalt hely (20/20), senki nem lép ki",
+    !ReservedSlotRules.ShouldKick(25, -1, 22, holder: false) && !ReservedSlotRules.ShouldKick(25, 0, 22, holder: false)
+    && !ReservedSlotRules.ShouldKick(25, 20, 20, holder: false) && !ReservedSlotRules.ShouldKick(25, 24, 22, holder: false));
+Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem",
+    PlayerRoles.Resolve(null, false, false, isVip: true) != PlayerRole.None && PlayerRoles.Resolve("admin", false, false, false) != PlayerRole.None
+    && PlayerRoles.Resolve(null, true, false, false) == PlayerRole.Owner && PlayerRoles.Resolve(null, false, false, false) == PlayerRole.None);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

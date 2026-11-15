@@ -17,6 +17,7 @@ name: Game server (Cybrancee)
 #   console          - csak lekérdezés: a panel konzoljának hibái szétválogatva (ártalmatlan motorzaj / figyelendő), és a
 #                      CounterStrikeSharp-napló mai hibái csoportosítva, az okukkal
 #   set-collection   - a Workshop-gyűjtemény beállítása (az azonosító a „value” mezőbe), újraindítással
+#   set-slots        - a létszám (game-server/configs/slots.json): MAX_PLAYERS és sv_visiblemaxplayers, foglalt hely a VIP-eknek
 #   watch            - a konzol élő rögzítése a „value” mezőben megadott percig (alapból 10, legfeljebb 25), amíg valaki
 #                      csatlakozik: ha a szerver közben összeomlik, kiírja a konzol utolsó sorait (titkok és IP-címek
 #                      nélkül). Leállított szervert elindít; mást nem ír.
@@ -35,7 +36,7 @@ on:
       action:
         description: 'Művelet'
         type: choice
-        options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection, try-map]
+        options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection, try-map, set-slots]
         default: status
       value:
         description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen; try-map: a kipróbálandó pályák azonosítói, vesszővel)'
