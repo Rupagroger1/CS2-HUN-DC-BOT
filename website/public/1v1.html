@@ -48,7 +48,7 @@
         "about": { "@id": "https://cs2hun.hu/1v1#server" },
         "breadcrumb": { "@id": "https://cs2hun.hu/1v1#breadcrumb" },
         "primaryImageOfPage": { "@type": "ImageObject", "url": "https://cs2hun.hu/img/og-1v1-2.jpg", "width": 2400, "height": 1260 },
-        "dateModified": "2026-11-02"
+        "dateModified": "2026-11-15"
       },
       {
         "@type": "GameServer",
@@ -75,7 +75,7 @@
   <link rel="stylesheet" href="/season.css?v=51b6c5ea25">
   <script src="/site.js?v=f0bc9374df" defer></script>
 </head>
-<body class="page-arena">
+<body class="page-arena has-jumpnav">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- layout:sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -217,6 +217,20 @@
       </div>
     </section>
 
+    <!-- Ugrósáv: az oldal részei. A felső sáv alatt ragad (position: sticky, tömör háttérrel); nincs görgetéshez kötött
+         számolás: az aktív részt IntersectionObserver jelöli (site.js: setupJumpNav). Telefonon vízszintesen görgethető. -->
+    <nav class="jumpnav" aria-label="Az oldal részei" data-jumpnav>
+      <div class="container jumpnav__inner">
+        <a class="jumpnav__link" href="#hogyan-mukodik">Játékmód</a>
+        <a class="jumpnav__link" href="#palyak">Pályák</a>
+        <a class="jumpnav__link" href="#toplista">Toplista</a>
+        <a class="jumpnav__link" href="#rangok">Rangok</a>
+        <a class="jumpnav__link" href="#utmutato">Csatlakozás</a>
+        <a class="jumpnav__link" href="#vip">VIP</a>
+        <a class="jumpnav__link" href="#skinek">Skinek</a>
+      </div>
+    </nav>
+
     <!-- Fontos szerverinformációk (a szerver beállításai: docs/1v1-szerver.md). -->
     <section class="info" id="szerver" aria-label="Szerverinformációk">
       <div class="container">
@@ -226,7 +240,7 @@
           <div class="info__item" data-reveal><dt>Pontozás</dt><dd>ELO, 1000-ről indul</dd></div>
           <div class="info__item" data-reveal><dt>Rangok</dt><dd>Silver I – Global Elite</dd></div>
           <div class="info__item" data-reveal><dt>Pályaidő</dt><dd>15 perc, szavazással vált</dd></div>
-          <div class="info__item" data-reveal><dt>Ár</dt><dd>Ingyenes · VAC-védett</dd></div>
+          <div class="info__item" data-reveal><dt>Helyek</dt><dd>20 + 2 foglalt (<a class="textlink textlink--inline" href="#vip">VIP</a>)</dd></div>
         </dl>
       </div>
     </section>
@@ -287,7 +301,8 @@
 
     <!-- Pályák: a most futó pálya élőben (data-arena), és a pályaváltás módja. A pályák a szerver Workshop-gyűjteményéből
          jönnek (a panelen állítható, docs/1v1-szerver.md: set-collection); a teljes lista a játékban a !maps paranccsal
-         látszik. -->
+         látszik. Alatta az elmúlt 30 napban a szerveren látott pályák (site.js: data-arena-maps; a bot küldi: arena.maps,
+         src/services/arenaServer.js), a most futó kiemelve. -->
     <section class="section section--tight" id="palyak" aria-labelledby="maps-title">
       <div class="container maps">
         <div class="maps__copy" data-reveal>
@@ -308,6 +323,13 @@
           <span class="nowmap__updated" data-arena-updated></span>
         </div>
       </div>
+      <div class="container">
+        <div class="maplist" data-arena-maps hidden>
+          <h3 class="maplist__title">Pályák az elmúlt 30 napból <span class="maplist__count" data-arena-maps-count></span></h3>
+          <ul class="maplist__grid" data-arena-maps-list></ul>
+          <p class="maplist__note">A lista a szerveren ténylegesen futott pályákból áll; a pályagyűjtemény friss listája a játékban: <code class="code">!maps</code>.</p>
+        </div>
+      </div>
     </section>
 
     <!-- ELO-toplista (mint a játék TAB-táblája): a bot pillanatképének arena.top mezőjéből (legfeljebb 10 sor, név és
@@ -320,6 +342,12 @@
           <h2 class="section__title" id="toplista-title">A szerver <em>legjobbjai.</em></h2>
           <p class="section__sub">Élőben frissül. A listára az kerül, akinek legalább 10 párbaja van; a nevekre kattintva a játékos profilját látod (ELO-görbe, legutóbbi párbajok). A Discordon a <code class="code">/1v1 toplista</code>, a játékban a <code class="code">!top</code> paranccsal is megnézheted, a Discord-toplistával együtt pedig a <a class="link" href="/toplista">Toplisták</a> oldalon.</p>
         </header>
+        <!-- Visszaszámlálás a következő ELO-szezonig (a bot küldi: arena.nextSeason; site.js: data-season-countdown). -->
+        <div class="season-cd panel" data-season-countdown hidden data-reveal>
+          <svg class="icon season-cd__icon" aria-hidden="true"><use href="#i-clock"/></svg>
+          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 1000 ELO-ról indul.</span></p>
+          <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
+        </div>
         <div class="elo">
           <div class="lb lb--tab panel" data-reveal>
             <div class="lb__bar" aria-hidden="true"><span>CS2 HUN | 1v1 Aréna</span><span data-arena-season>ELO-toplista</span></div>
@@ -445,6 +473,45 @@
             <li><code>!dc</code><span>Discord, <code>!web</code> weboldal</span></li>
           </ul>
         </aside>
+      </div>
+    </section>
+
+    <!-- VIP: a támogatók köszönete (a tulajdonos döntése, 2026-11-15). Az előnyök a bot köszönőüzenetének listája
+         (src/services/vipWelcome.js, VIP_PERKS), a foglalt helyek száma a game-server/configs/slots.json: ha ott változik,
+         itt is. Játékbeli előny nem jár vele. -->
+    <section class="section" id="vip" aria-labelledby="vip-title">
+      <div class="container">
+        <header class="section__head" data-reveal>
+          <p class="kicker">VIP</p>
+          <h2 class="section__title" id="vip-title">Támogatás, <em>köszönettel.</em></h2>
+          <p class="section__sub">A szervereink fenntartása pénzbe kerül. Aki támogat minket, köszönetként VIP-rangot kap: külsőséget és kényelmet, játékbeli előnyt nem. A párbajban a VIP is ugyanazt a fegyvert kapja, mint az ellenfele.</p>
+        </header>
+        <ul class="vip-perks">
+          <li class="vip-perk panel" data-reveal>
+            <svg class="icon vip-perk__icon" aria-hidden="true"><use href="#i-users"/></svg>
+            <h3>Foglalt hely</h3>
+            <p>Telt háznál (20/20) is beléphetsz: 2 hely a VIP-eknek és az adminoknak van fenntartva.</p>
+          </li>
+          <li class="vip-perk panel" data-reveal>
+            <svg class="icon vip-perk__icon" aria-hidden="true"><use href="#i-star"/></svg>
+            <h3>[★ VIP] a játékban</h3>
+            <p>Címke a TAB-táblán és a kill-feedben, kék név a chatben és kiemelt belépési üzenet.</p>
+          </li>
+          <li class="vip-perk panel" data-reveal>
+            <span class="vip-badge vip-perk__badge" aria-hidden="true">VIP</span>
+            <h3>Jelvény a weboldalon</h3>
+            <p>A játékosprofilodon, a toplistán és a profilod megosztási képén.</p>
+          </li>
+          <li class="vip-perk panel" data-reveal>
+            <svg class="icon vip-perk__icon" aria-hidden="true"><use href="#i-headphones"/></svg>
+            <h3>Saját hangszoba</h3>
+            <p>Testreszabható VIP hangszoba a Discord-szerveren.</p>
+          </li>
+        </ul>
+        <div class="vip-how" data-reveal>
+          <p><b>Hogyan lehetsz VIP?</b> Ha támogatnád a közösséget, nyiss egy ticketet a Discordon. Hogy a VIP a CS2 szerveren is látszódjon, kösd össze a Steam-fiókodat a <code class="code">/stat</code> paranccsal.</p>
+          <a class="btn btn--ghost" href="/discord?src=1v1-vip" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Ticket a Discordon</a>
+        </div>
       </div>
     </section>
 

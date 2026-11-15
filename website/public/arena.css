@@ -1617,3 +1617,348 @@ a.lb-row__name:focus-visible {
   font-size: 12px;
   padding: 4px 8px 3px;
 }
+
+/* ---------------------------------------------------------------------------------------------------
+   Ugrósáv (az oldal részei): a felső sáv alatt ragad, tömör háttérrel (nincs backdrop-filter). Az aktív rész alatt
+   egy előre megrajzolt piros csík tűnik fel (opacity); a szín váltása átmenet nélküli. Telefonon a sáv maga görgethető
+   vízszintesen, az oldal nem.
+   --------------------------------------------------------------------------------------------------- */
+
+.has-jumpnav {
+  --jump-h: 48px;
+}
+
+.has-jumpnav main [id] {
+  scroll-margin-top: var(--jump-h);
+}
+
+.jumpnav {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 40;
+  height: var(--jump-h);
+  background: rgba(8, 8, 10, 0.97);
+  border-block: 1px solid var(--line);
+}
+
+.jumpnav__inner {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.jumpnav__inner::-webkit-scrollbar {
+  display: none;
+}
+
+.jumpnav__link {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--mute);
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.jumpnav__link::after {
+  content: "";
+  position: absolute;
+  inset: auto 14px -1px;
+  height: 2px;
+  background: var(--red);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.jumpnav__link:hover,
+.jumpnav__link[aria-current="true"] {
+  color: var(--text);
+}
+
+.jumpnav__link[aria-current="true"]::after {
+  opacity: 1;
+}
+
+.jumpnav__link:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -4px;
+}
+
+/* Ha a sáv nem fér ki, a jobb széle elhalványul: jelzi, hogy oldalra görgethető (statikus maszk). */
+@media (max-width: 900px) {
+  .jumpnav__inner {
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+  }
+}
+
+@media (max-width: 560px) {
+  .jumpnav__inner {
+    padding-inline: 4px;
+  }
+
+  .jumpnav__link {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .jumpnav__link::after {
+    inset-inline: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Visszaszámlálás a következő ELO-szezonig (1v1 toplista és /toplista)
+   --------------------------------------------------------------------------------------------------- */
+
+.season-cd {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 24px;
+  padding: 18px 24px;
+  border-color: rgba(244, 63, 82, 0.35);
+  background:
+    linear-gradient(104deg, rgba(206, 41, 57, 0.16), transparent 46%),
+    linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+
+.season-cd[hidden] {
+  display: none;
+}
+
+.season-cd__icon {
+  width: 28px;
+  height: 28px;
+  color: var(--red);
+}
+
+.season-cd__text {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--text-2);
+  font: 600 18px/1.25 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.season-cd__text b {
+  color: var(--text);
+}
+
+.season-cd__note {
+  color: var(--mute);
+  font: 400 14px/1.45 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.season-cd__left {
+  margin: 0;
+  text-align: right;
+}
+
+.season-cd__left b {
+  font: 900 clamp(26px, 3vw, 36px)/1 var(--display);
+  letter-spacing: 0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Keskeny oszlopban (/toplista) és telefonon: a hátralévő idő a szöveg alatt. */
+.season-cd--compact {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+}
+
+.season-cd--compact .season-cd__left {
+  grid-column: 2;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .season-cd {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px 14px;
+    padding: 16px 18px;
+  }
+
+  .season-cd__left {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Pályalista (az elmúlt 30 napban látott pályák)
+   --------------------------------------------------------------------------------------------------- */
+
+.maplist {
+  margin-top: clamp(40px, 5vw, 64px);
+}
+
+.maplist[hidden] {
+  display: none;
+}
+
+.maplist__title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 18px;
+  font: 900 22px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.maplist__count {
+  color: var(--dim);
+  font: 600 14px/1 var(--display);
+  letter-spacing: 0.16em;
+}
+
+.maplist__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.maptile {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.maptile__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 900 22px/1.05 var(--display);
+  letter-spacing: 0.02em;
+}
+
+.maptile__meta {
+  color: var(--dim);
+  font: 600 12px/1.2 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.maptile.is-now {
+  border-color: rgba(244, 63, 82, 0.55);
+  background: linear-gradient(104deg, rgba(206, 41, 57, 0.16), transparent 60%), var(--panel);
+}
+
+.maptile.is-now .maptile__meta {
+  color: var(--red);
+}
+
+.maplist__note {
+  margin-top: 14px;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   VIP (a támogatók köszönete)
+   --------------------------------------------------------------------------------------------------- */
+
+.vip-perks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vip-perk {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 22px;
+}
+
+.vip-perk__icon {
+  width: 26px;
+  height: 26px;
+  color: var(--vip, #5aa9ff);
+}
+
+.vip-perk__badge {
+  justify-self: start;
+  padding: 6px 9px 5px;
+  font-size: 13px;
+}
+
+.vip-perk h3 {
+  margin: 4px 0 0;
+  font: 900 22px/1.05 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.vip-perk p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.vip-how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  margin-top: 22px;
+  padding: 20px 24px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+}
+
+.vip-how p {
+  flex: 1 1 420px;
+  margin: 0;
+  color: var(--text-2);
+}
+
+.vip-how b {
+  color: var(--text);
+}
+
+@media (max-width: 1100px) {
+  .vip-perks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .vip-perks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vip-how .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

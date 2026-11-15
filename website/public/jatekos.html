@@ -203,7 +203,18 @@
       <div class="container">
         <div class="pindex__box panel">
           <h2 class="pindex__title" id="index-title" data-p-index-title>Keresd meg magad.</h2>
-          <p data-p-index-text>Profilja annak van, akinek legalább 10 párbaja van a CS2 HUN | 1v1 Aréna szerveren. A toplistán a nevekre kattintva éred el, a sajátodat Steammel belépve a felső sáv fiókgombjából.</p>
+          <p data-p-index-text>Profilja annak van, akinek legalább 10 párbaja van a CS2 HUN | 1v1 Aréna szerveren. Keress rá a nevére, vagy lépj be Steammel, és a felső sáv fiókgombjából eléred a sajátodat.</p>
+          <!-- Játékoskereső (player.js: setupSearch; a lista: /api/arena/players, csak az első kattintáskor kéri le). JS nélkül
+               rejtve marad (a CSP a form küldését úgyis tiltja), a toplista linkje akkor is működik. -->
+          <form class="psearch" role="search" data-player-search hidden>
+            <label class="psearch__label" for="player-q">Játékos keresése</label>
+            <div class="psearch__field">
+              <svg class="icon psearch__icon" aria-hidden="true"><use href="#i-crosshair"/></svg>
+              <input class="psearch__input" id="player-q" type="search" name="q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Írd be a nevet…" aria-describedby="player-status" aria-controls="player-results">
+            </div>
+            <p class="psearch__status" id="player-status" data-player-status aria-live="polite"></p>
+            <ol class="psearch__results" id="player-results" data-player-results></ol>
+          </form>
           <div class="pindex__actions">
             <a class="btn btn--primary" href="/toplista#arena">A toplista</a>
             <button class="btn btn--ghost" type="button" data-account-login>

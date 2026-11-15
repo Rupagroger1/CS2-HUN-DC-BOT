@@ -198,6 +198,12 @@
           <p class="tcol__live"><span class="live-dot" aria-hidden="true"></span>Élőben, minden párbaj után</p>
           <a class="tcol__more" href="/jatekos">Játékosprofilok<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
+        <!-- Visszaszámlálás a következő ELO-szezonig (a bot küldi: arena.nextSeason; site.js: data-season-countdown). -->
+        <div class="season-cd season-cd--compact panel" data-season-countdown hidden>
+          <svg class="icon season-cd__icon" aria-hidden="true"><use href="#i-clock"/></svg>
+          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 1000 ELO-ról indul.</span></p>
+          <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
+        </div>
         <div class="lb lb--tab panel">
           <div class="lb__bar" aria-hidden="true"><span>CS2 HUN | 1v1 Aréna</span><span data-arena-season>ELO-toplista</span></div>
           <div class="lb__head" aria-hidden="true"><span>#</span><span>Játékos</span><span>Rang</span><span>ELO</span></div>

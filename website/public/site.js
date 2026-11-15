@@ -258,6 +258,41 @@
     nodes.forEach((node) => revealObserver.observe(node));
   }
 
+  // Ugrósáv (1v1): az aktív rész linkje aria-current-et kap. IntersectionObserver jelzi, melyik rész van a képernyő
+  // felső részén – görgetéshez kötött számolás nincs. Telefonon az aktív link a sáv látható részébe kerül (azonnal).
+  function setupJumpNav() {
+    const nav = $('[data-jumpnav]');
+    if (!nav || !('IntersectionObserver' in window)) return;
+    const inner = $('.jumpnav__inner', nav);
+    const links = $$('a[href^="#"]', nav);
+    const byId = new Map(links.map((link) => [link.getAttribute('href').slice(1), link]));
+    const sections = [...byId.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+    const visible = new Set();
+    let current = null;
+    const mark = () => {
+      // A legfelső látható rész az aktív.
+      const top = sections.find((section) => visible.has(section)) ?? null;
+      const link = top ? byId.get(top.id) : null;
+      if (link === current) return;
+      if (current) current.removeAttribute('aria-current');
+      current = link;
+      if (!link) return;
+      link.setAttribute('aria-current', 'true');
+      const start = link.offsetLeft - 8;
+      const end = link.offsetLeft + link.offsetWidth + 8;
+      if (start < inner.scrollLeft) inner.scrollLeft = start;
+      else if (end > inner.scrollLeft + inner.clientWidth) inner.scrollLeft = end - inner.clientWidth;
+    };
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      mark();
+    }, { rootMargin: '-140px 0px -55% 0px' });
+    for (const section of sections) observer.observe(section);
+  }
+
   function setupReveal() {
     const nodes = $$('[data-reveal]');
     const counters = new Map();
@@ -384,6 +419,13 @@
       host.style.setProperty('--slots', String(total));
     }
     Array.from(host.children).forEach((slot, index) => slot.classList.toggle('is-on', index < filled));
+  }
+
+  // Létszám a foglalt helyekkel: a szerver a nyilvános helyek számát adja maximumnak, a VIP-ek és az adminok e fölött,
+  // foglalt helyen is beléphetnek. Ilyenkor nem „21 / 20”, hanem „20 / 20 +1 foglalt”.
+  function playersText(players, max) {
+    if (players === null || max === null) return null;
+    return max > 0 && players > max ? `${max} / ${max} +${players - max} foglalt` : `${players} / ${max}`;
   }
 
   // A név: ha van profilja (slug), a profilra mutató link.
@@ -558,7 +600,7 @@
       const mapText = typeof arena?.mapLabel === 'string' && arena.mapLabel.trim() ? arena.mapLabel.trim() : arena?.map;
       if (map) map.textContent = online && mapText ? mapText : '–';
       const count = part('players');
-      if (count) count.textContent = players !== null && max !== null ? `${players} / ${max}` : '– / –';
+      if (count) count.textContent = playersText(players, max) ?? '– / –';
       const slots = part('slots');
       if (slots) renderSlots(slots, players, max);
       const note = part('note');
@@ -575,13 +617,16 @@
     for (const node of $$('[data-arena-ip]')) node.textContent = arenaAddress ?? 'Még nincs beállítva';
     for (const button of $$('[data-arena-copy]')) button.hidden = !arenaAddress;
     for (const link of $$('[data-connect-optional]')) link.hidden = !hasAddress;
-    for (const node of $$('[data-arena-now]')) node.textContent = players !== null && max !== null ? `${players} / ${max}` : '–';
+    for (const node of $$('[data-arena-now]')) node.textContent = playersText(players, max) ?? '–';
     for (const host of $$('[data-arena-top3]')) renderTop3(host, rows);
     for (const host of $$('[data-arena-rows]')) renderBoardRows(host, rows, { short: host.dataset.arenaRows !== 'full' });
     // A futó ELO-szezon (pl. „1. szezon”) a toplista fejlécében.
     const season = typeof arena?.season === 'string' ? arena.season.trim().slice(0, 40) : '';
     for (const node of $$('[data-arena-season]')) node.textContent = season ? `ELO-toplista · ${season}` : 'ELO-toplista';
     renderLeaderPin(rows);
+    renderNextSeason(hasAddress ? arena.nextSeason : null, season, now);
+    const nowLabel = online && typeof arena?.mapLabel === 'string' ? arena.mapLabel.trim() : '';
+    renderMaps(hasAddress ? arena.maps : null, nowLabel, now);
 
     // Amíg a szerver nincs beállítva, a „Csatlakozás” a Discordra visz.
     if (hasAddress) setConnectLinks(arenaAddress);
@@ -600,6 +645,89 @@
 
   // Ha a pillanatkép nem érhető el (pl. a Cloudflare épp nem futtatja a függvényeket), a dobozok ne maradjanak
   // „Betöltés” állapotban.
+  // --- Visszaszámlálás a következő ELO-szezonig ([data-season-countdown]; a bot küldi: arena.nextSeason) ---------
+
+  const SEASON_DATE = new Intl.DateTimeFormat('hu-HU', {
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Budapest',
+  });
+  const countdown = { startsAt: null, skew: 0, timer: null };
+
+  // „15 nap 4 óra”, „4 óra 12 perc”, „12 perc”; az utolsó percben „pár pillanat”.
+  function timeLeft(ms) {
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 1) return 'pár pillanat';
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    const mins = minutes % 60;
+    if (days > 0) return hours > 0 ? `${days} nap ${hours} óra` : `${days} nap`;
+    if (hours > 0) return mins > 0 ? `${hours} óra ${mins} perc` : `${hours} óra`;
+    return `${mins} perc`;
+  }
+
+  function tickCountdown() {
+    const left = countdown.startsAt === null ? -1 : countdown.startsAt - (Date.now() + countdown.skew);
+    if (left <= 0) {
+      for (const box of $$('[data-season-countdown]')) box.hidden = true;
+      clearInterval(countdown.timer);
+      countdown.timer = null;
+      // A kezdés után az új szezon adata (új név, üres toplista) a következő lekérésben jön.
+      if (countdown.startsAt !== null) {
+        countdown.startsAt = null;
+        setTimeout(() => load(), 5_000);
+      }
+      return;
+    }
+    for (const node of $$('[data-season-left]')) node.textContent = timeLeft(left);
+  }
+
+  function renderNextSeason(next, currentLabel, now) {
+    const boxes = $$('[data-season-countdown]');
+    if (!boxes.length) return;
+    const startsAt = next && isNum(next.startsAt) ? next.startsAt : null;
+    const label = next && typeof next.label === 'string' ? next.label.trim().slice(0, 40) : '';
+    if (startsAt === null || !label || startsAt <= now) {
+      countdown.startsAt = null;
+      for (const box of boxes) box.hidden = true;
+      return;
+    }
+    countdown.startsAt = startsAt;
+    // A böngésző órája tévedhet: a szerver idejéhez (a válasz Date fejlécéhez) igazítunk.
+    countdown.skew = now - Date.now();
+    for (const node of $$('[data-season-next]')) node.textContent = label;
+    for (const node of $$('[data-season-current]')) node.textContent = currentLabel || 'mostani szezon';
+    for (const node of $$('[data-season-start]')) {
+      node.textContent = SEASON_DATE.format(new Date(startsAt));
+      node.dateTime = new Date(startsAt).toISOString();
+    }
+    for (const box of boxes) box.hidden = false;
+    tickCountdown();
+    // Félpercenként elég (csak a szöveg változik, animáció nincs), és csak látható fülön.
+    if (!countdown.timer) countdown.timer = setInterval(() => { if (!document.hidden) tickCountdown(); }, 30_000);
+  }
+
+  // --- Az elmúlt 30 nap pályái ([data-arena-maps]; a bot küldi: arena.maps) ----------------------------------------
+
+  function renderMaps(maps, currentLabel, now) {
+    const box = $('[data-arena-maps]');
+    if (!box) return;
+    const list = (Array.isArray(maps) ? maps : [])
+      .filter((entry) => entry && typeof entry.label === 'string' && entry.label.trim() && isNum(entry.lastSeenAt))
+      .slice(0, 40);
+    box.hidden = list.length === 0;
+    if (!list.length) return;
+    const host = $('[data-arena-maps-list]', box);
+    host.replaceChildren(...list.map((entry) => {
+      const label = entry.label.trim().slice(0, 40);
+      const isNow = Boolean(currentLabel) && label === currentLabel;
+      const item = el('li', isNow ? 'maptile is-now' : 'maptile');
+      item.append(el('span', 'maptile__name', label));
+      item.append(el('span', 'maptile__meta', isNow ? 'Most fut' : `Utoljára: ${ago(entry.lastSeenAt, now)}`));
+      return item;
+    }));
+    const count = $('[data-arena-maps-count]', box);
+    if (count) count.textContent = `· ${list.length} pálya`;
+  }
+
   function markArenaUnavailable() {
     for (const box of $$('[data-arena]')) {
       if (box.dataset.state !== 'loading') continue;
@@ -1137,7 +1265,7 @@
   function init() {
     const steps = [
       setupHashGuard, setupReveal, setupTopbar, setupAccount, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy,
-      setupMotionToggle, setupSeason,
+      setupMotionToggle, setupSeason, setupJumpNav,
     ];
     for (const step of steps) {
       // Egy hibás lépés ne vigye magával a többit (és a tartalom se maradjon láthatatlan).
