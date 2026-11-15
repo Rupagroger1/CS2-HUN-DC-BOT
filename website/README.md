@@ -34,7 +34,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/skins.html` + `skins.css` + `skins.js` | a skinválasztó (`/skins`), Steam-belépéssel, lásd lent *Skinválasztó* |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
-| `scripts/render-og.mjs` + `scripts/og-card.html` + `scripts/og-smoke.js` | a megosztási kép (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva; a füst a korábbi hero WebGL-shadere (`og-smoke.js`), ami az oldalon már nem fut |
+| `scripts/render-og.mjs` + `scripts/og-split.html` | a megosztási képek (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva, az új arculatban (penge, pontrács, fekete-fehér füst); lásd lent *Megosztási képek* |
 
 ## Kinézet
 
@@ -316,13 +316,13 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 - **Kinézet, háttér, mozgás**: lásd fent (*Kinézet*, *Akadásmentesség*). Minden oldalon `color-scheme: dark` és
   `theme-color: #08080a` (2026-11-15 óta minden oldalon, a generáltakon is; a régi `#090a0d` nincs már sehol). Az aloldalak
   (`.doc` keret, a parancsok oldala) fejléce az új oldalakéhoz igazodik: a morzsamenü alatt kicker-sor („Community ·
-  Biztonság”), a főcím kiemelt része piros (`<h1>… <em>…</em></h1>`, `styles.css`: `.doc h1 em`).
+  Biztonság”), a főcím kiemelt része piros (`<h1>… <em>…</em></h1>`, `styles.css`: `.doc h1 em`). A 2026. novemberi
+  narancs-kék, arénaközpontú főoldal, a korábbi WebGL-füstös hero (és előtte a lőhető betonfal, a T vs CT ügynökök, a
+  módválasztó, a csevegős bot-bemutató, a finálé konfettije) a git előzményeiben megtalálható; a füst shadere (`og-smoke.js`)
+  és a régi, füstös megosztásikép-sablon (`og-card.html`) 2026-11-15-én kikerült, szintén az előzményekben van.
 - **Kattintási célok** (WCAG 2.5.8, legalább 24×24 px): a morzsamenü linkjei, az önálló szöveglinkek (`.textlink`), a
   parancsok oldalának kódcímkéi (`a.cmdref`) és a Toplisták „tovább” linkjei láthatatlan belső margóval nagyobbak, a sorok
-  magassága nem változik. A mondaton belüli szövegközi linkekre a szabály kivételt ad. A 2026. novemberi narancs-kék, arénaközpontú
-  főoldal, a korábbi WebGL-füstös hero (és előtte a lőhető betonfal, a T vs CT ügynökök, a módválasztó, a
-  csevegős bot-bemutató, a finálé konfettije) a git előzményeiben megtalálható; a füst shadere a megosztási képekhez
-  megmaradt (`scripts/og-smoke.js`).
+  magassága nem változik. A mondaton belüli szövegközi linkekre a szabály kivételt ad.
 - **Felső sáv** (2026. november, a tulajdonos kérésére profibbra): a tetején átlátszó, görgetve tömör sötét hátteret kap
   (`.topbar.is-scrolled`). Asztalon a menüpontok egy vékony, sötét sávban vannak (mint a toplisták fülei): Community,
   1v1 Aréna, Toplista, egy elválasztó után Skinek, Parancsok, Frissítések; rámutatáskor egy előre megrajzolt réteg tűnik fel,
@@ -340,28 +340,31 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   mondatot („Itt mindig megvan az ötödik.”, „Mi újság a botnál?”) a kép mondja el, kétszer nem kell. `og:site_name` nincs, mert
   a Discord a cím fölé külön sorba írná, és a név kétszer látszana. A böngészőfül és a Google-találat címe (`<title>`) a
   kereséshez hosszabb maradhat. A Discord a link előnézetét egy ideig gyorsítótárazza, ezért egy már elküldött link a régi
-  szöveget mutathatja. A főoldal, a Community és az 1v1 Arena képe az új arculat sablonjából, a `scripts/og-split.html`-ből
-  készül (`?page=home|kozosseg|1v1`: fekete alap, ferde piros penge, balra a pontrácsos Community, jobbra a füstös aréna; a
-  főoldalé „CS2 / HUN” a két iránnyal, a Communityé „Soha többé egyedül.”, az 1v1-é „Egy az egy ellen.”). A többi kép a
-  `scripts/og-card.html` sablonból készül (`?page=home|biztonsag|
-  parancsok|csapattars`): a háttér a korábbi hero füstje ugyanazzal a shaderrel (a `scripts/og-smoke.js`-ből, kétszeres
-  felbontásban, a hero arányában, így éles és nyugodt), rajta a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím.
-  Oldalanként más a füst mintája és a fények hangulata (Biztonság: hideg kék, pajzzsal; Parancsok: meleg narancs,
-  „/parancsok”; Csapattárs-útmutató: tüzes). A Discord kb. 400 px szélesen mutatja és újratömöríti a képet, ezért csak nagy
-  elemek legyenek (a korábbi képek apró szalagszövege és felnagyított háttere kicsiben pixelesnek látszott).
+  szöveget mutathatja. **Minden kép az új arculat sablonjából, a `scripts/og-split.html`-ből készül** (2026-11-15 óta; a
+  tulajdonos kérésére: „letisztult, profi, nagyon jó minőségű”, a régi narancs-kék füstös képek helyett). Fekete alap, ferde
+  piros penge, pontrácsos grafit Community-panel, fekete-fehér füst célkereszt-gyűrűvel; WebGL nincs.
+  - **Főoldal, Community, 1v1** (`?page=home|kozosseg|1v1`, a sablon `PAGES` táblázata): a főoldalé „CS2 / HUN” a két
+    iránnyal, a Communityé „Soha többé egyedül.”, az 1v1-é „Egy az egy ellen.”.
+  - **Aloldalak** (a sablon `DOCS` táblázata, `layout: 'doc'`): balra a márka a rész nevével („CS2 HUN | Frissítések”), a
+    kétszínű főcím (a második sor piros; ha nem fér el a pengéig, magától kisebb) és egy rövid alcím (kiegyensúlyozott
+    sortöréssel); jobbra a füstben, a gyűrű közepén az oldal jele: piros vonalas ikon a weboldal ikonkészletéből (villám,
+    pajzs, kupa, naptár, robotfej, célkereszt, mérleg, szív), nagy írásjel („/”, „?”, „0–24”), a logó vagy a karambit képe.
+    A szövegek az oldalak mostani tartalmát követik: ha egy oldal üzenete változik, a `DOCS`-ban is írd át, és új képet
+    készíts. Kicsiben (a Discord kb. 400 px szélesen mutatja) is csak nagy elemek vannak.
   **Élesség** (a tulajdonos kérésére, egy éles, kemény szélű referenciakép mintájára): a kép 2400×1260-as (kétszeres
   felbontás, nem kicsinyítjük 1200-ra); a főcím kemény szélű, térhatású (elmosás nélküli, rétegzett) árnyékot kap világos
   derengés helyett, a márkasor és az alcím éles, sötét kontúrral; a füst sötétebb és kontrasztosabb (`filter: contrast()`),
-  hogy ne hasson ködösnek. A betűk között levegő van (`letter-spacing: 0.045em`, sorköz 1,04, az ékezetek nem érnek a
-  fölöttük lévő sorhoz); a főcím magától kisebb lesz, ha a leghosszabb sora 980 px-nél szélesebb, vagy nem fér el.
+  hogy ne hasson ködösnek.
   Elkészítés: `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs` (Linuxon a Chrome útja a
   `CHROME_PATH` változóban, pl. a Playwright Chromiuma) (minden kép a
   `public/img` mappába, a `render-og.mjs` `PAGES` táblázatának fájlneveivel; csak egy oldal: `node scripts/render-og.mjs
-  biztonsag`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
-  oldal `og:image` / `twitter:image` címkéit is át kell írni (`index.html`, `kozosseg.html`, `1v1.html`, `biztonsag.html`, `csapattars-keresese.html`,
-  a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, majd `node scripts/build-commands.mjs`). Most használatban:
-  `og-12.jpg` (főoldal), `og-kozosseg-1.jpg` (`kozosseg.html`), `og-1v1-2.jpg` (`1v1.html` és `skins.html`), `og-biztonsag-2.jpg`, `og-parancsok-2.jpg`, `og-csapattars-2.jpg`, `og-frissitesek-2.jpg`
-  (a `/frissitesek` oldalé, a `frissitesek.html`-ben), és a rövid linkeké (lent). A
+  biztonsag`; próbaképek máshova: `OG_OUT=/tmp/og node scripts/render-og.mjs`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
+  oldal `og:image` / `twitter:image` (és `og:image:alt`, JSON-LD `primaryImageOfPage`) címkéit is át kell írni (a kézzel
+  írt oldalakban; a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, a rövid linkeké a `scripts/build-shortlinks.mjs`
+  táblázatában, majd a két szkript futtatása). A régi fájlt töröld. Most használatban: `og-12.jpg` (főoldal),
+  `og-kozosseg-1.jpg`, `og-1v1-2.jpg` (`1v1.html` és `jatekos.html`, a saját kép nélküli profilok is), `og-frissitesek-3.jpg`,
+  `og-biztonsag-3.jpg`, `og-parancsok-3.jpg`, `og-csapattars-3.jpg`, `og-toplista-3.jpg`, `og-tamogatas-1.jpg`,
+  `og-skins-1.jpg`, és a rövid linkeké (lent). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/kozosseg#bot` a
   Community oldal képét mutatja – a szekciókhoz ezért vannak rövid linkek.
 - **Toplisták** (`/toplista`, `public/toplista.html` + `toplista.css`; 2026. november, a tulajdonos kérésére): a két toplista
@@ -371,7 +374,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   oldal (`site.js`: `data-board-*`, `data-arena-rows`); a Community és az arena stílusát is betölti. A menüben az 1v1 Aréna után.
 - **Rövid linkek a Community oldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`,
   `/heti-toplista` (ez a `/toplista#heti-toplista`-ra visz), `/szabalyzat`, `/gyik` (a `/frissitesek` és a `/toplista` önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
-  (`og-<név>-2.jpg`, a Rólunké `og-rolunk-3.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
+  (`og-<név>-3.jpg`, a Rólunké `og-rolunk-4.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
   heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
   szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a
   `public/_routes.json` `include` listájába is vegyél fel (a www → cs2hun.hu átirányítás miatt).
