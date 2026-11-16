@@ -521,6 +521,89 @@
     sync(h.account.info);
   }
 
+  // --- Játékoskereső (a kezdőoldalon és a „nincs ilyen” oldalon) ----------------------------------------------------
+  // A lista (/api/arena/players: név, helyezés, ELO, VIP) csak az első kattintáskor töltődik le, utána a böngészőben
+  // keres: ékezet és kis-nagybetű nélkül, a név elején kezdődő találatok előbb, utána helyezés szerint.
+
+  const SEARCH_LIMIT = 12;
+  const fold = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+  function setupSearch(h) {
+    const form = $('[data-player-search]');
+    if (!form) return;
+    const input = $('input', form);
+    const status = $('[data-player-status]', form);
+    const results = $('[data-player-results]', form);
+    let players = null;
+    let loading = null;
+    form.hidden = false;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      // Enterre az első találat.
+      const first = $('a', results);
+      if (first) window.location.href = first.href;
+    });
+
+    const load = () => {
+      if (players || loading) return loading;
+      status.textContent = 'A játékosok betöltése…';
+      loading = fetch('/api/arena/players', { headers: { accept: 'application/json' } })
+        .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+        .then((data) => {
+          players = (Array.isArray(data?.players) ? data.players : [])
+            .filter((p) => p && typeof p.slug === 'string' && /^[0-9a-f]{10}$/.test(p.slug) && typeof p.name === 'string' && h.isNum(p.elo))
+            .map((p) => ({ ...p, key: fold(p.name) }));
+          render();
+        })
+        .catch(() => {
+          status.textContent = 'A játékoslista most nem érhető el. Próbáld újra kicsit később, vagy nézd meg a toplistát.';
+        })
+        .finally(() => {
+          loading = null;
+        });
+      return loading;
+    };
+
+    const row = (p) => {
+      const item = h.el('li');
+      const link = h.el('a', 'psearch__row');
+      link.href = `/jatekos/${p.slug}`;
+      link.append(h.el('span', 'psearch__rank', p.rank ? `#${p.rank}` : '–'));
+      const who = h.el('span', 'psearch__who');
+      who.append(h.el('span', 'psearch__name', p.name));
+      if (p.vip === true && typeof h.vipBadge === 'function') who.append(h.vipBadge());
+      link.append(who);
+      const tier = h.tierOf(p.elo);
+      link.append(h.el('span', `tier tier--${tier.group} psearch__tier`, tier.name));
+      link.append(h.el('span', 'psearch__elo', h.formatNumber(p.elo)));
+      item.append(link);
+      return item;
+    };
+
+    function render() {
+      if (!players) return;
+      const query = fold(input.value);
+      if (!query) {
+        results.replaceChildren();
+        status.textContent = players.length ? `${h.formatNumber(players.length)} játékos közül keresel.` : 'Még nincs játékosprofil.';
+        return;
+      }
+      const found = players
+        .filter((p) => p.key.includes(query))
+        .sort((a, b) => Number(!a.key.startsWith(query)) - Number(!b.key.startsWith(query)));
+      results.replaceChildren(...found.slice(0, SEARCH_LIMIT).map(row));
+      if (!found.length) status.textContent = 'Nincs ilyen nevű játékos. Profilja annak van, akinek legalább 10 párbaja van.';
+      else if (found.length > SEARCH_LIMIT) status.textContent = `${found.length} találat, az első ${SEARCH_LIMIT} látszik: írj be többet a névből.`;
+      else status.textContent = `${found.length} találat.`;
+    }
+
+    input.addEventListener('focus', load, { once: true });
+    input.addEventListener('input', () => {
+      if (players) render();
+      else load();
+    });
+  }
+
   // --- Indítás ------------------------------------------------------------------------------------------------------
 
   function start() {
@@ -530,6 +613,11 @@
     main.dataset.state = state;
     if (state !== 'profile') {
       renderIndex(h, state === 'missing');
+      try {
+        setupSearch(h);
+      } catch (error) {
+        console.error('player.js: setupSearch', error);
+      }
       return;
     }
     $('[data-p-index]').hidden = true;

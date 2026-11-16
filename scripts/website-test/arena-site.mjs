@@ -21,6 +21,7 @@ const stats = await load('functions/api/stats.js');
 const profiles = await load('functions/api/arena/profiles.js');
 const card = await load('functions/api/arena/card.js');
 const og = await load('functions/og/jatekos/[file].js');
+const playersList = await load('functions/api/arena/players.js');
 const page = await load('functions/jatekos/[slug].js');
 const account = await load('functions/api/account.js');
 const cardRequest = await load('functions/api/card/request.js');
@@ -231,6 +232,37 @@ section('Játékosprofilok (/api/arena/profiles, /jatekos/<slug>)');
     && unknown.headers.get('cache-control') === 'no-store');
   const invalid = await page.onRequestGet({ request: request('/jatekos/..%2Fadmin'), params: { slug: '../admin' }, env, waitUntil });
   check('P15 hibás cím: 404 adatbázis nélkül', invalid.status === 404);
+}
+
+// --- Játékoskereső ----------------------------------------------------------------------------------------------------
+section('Játékoskereső (/api/arena/players)');
+{
+  const upload = (body) => profiles.onRequestPost({ request: request('/api/arena/profiles', bot(body)), env });
+  const SLUG_C = 'c0ffee0000';
+  await upload({ v: 1, profiles: [{ slug: SLUG_C, steamid: STEAM_B, body: profileBody('Cili', 1250, { vip: true }) }] });
+  clearCache();
+  const first = await playersList.onRequestGet({ request: request('/api/arena/players'), env, waitUntil });
+  await settle();
+  const { status, data } = await jsonOf(first);
+  const names = (data.players ?? []).map((p) => p.name);
+  check('J1 a lista: 200, minden profil, helyezés szerint, a helyezés nélküli a végén', status === 200 && data.total === 3
+    && JSON.stringify(names) === JSON.stringify(['Anna <script>alert(1)</script> "x"', 'Bence', 'Cili']), JSON.stringify(data));
+  const cili = data.players?.find((p) => p.slug === SLUG_C);
+  check('J2 soronként csak slug, név, ELO, helyezés, VIP (SteamID és görbe nincs)', cili && cili.vip === true && cili.rank === null && cili.elo === 1250
+    && Object.keys(cili).sort().join(',') === 'elo,name,rank,slug,vip' && !JSON.stringify(data).includes(STEAM_A) && !JSON.stringify(data).includes('history'),
+    JSON.stringify(cili));
+  check('J3 a nem VIP-nél vip: false', data.players?.find((p) => p.slug === SLUG_B)?.vip === false);
+  check('J4 5 percig gyorsítótárazva (böngésző és perem)', first.headers.get('cache-control') === 'public, max-age=300');
+  await upload({ v: 1, remove: [SLUG_C], profiles: [] });
+  const cached = await jsonOf(await playersList.onRequestGet({ request: request('/api/arena/players'), env, waitUntil }));
+  check('J5 a peremről jön (az új adat 5 percen belül látszik)', cached.data.total === 3);
+  clearCache();
+  const fresh = await jsonOf(await playersList.onRequestGet({ request: request('/api/arena/players'), env, waitUntil }));
+  await settle();
+  check('J6 a törölt (pl. elrejtett) profil kikerül a listából', fresh.data.total === 2 && !fresh.data.players.some((p) => p.slug === SLUG_C));
+  const noDb = await playersList.onRequestGet({ request: request('/api/arena/players'), env: { ...env, CARD_DB: undefined }, waitUntil });
+  check('J7 adatbázis nélkül 503', noDb.status === 503);
+  clearCache();
 }
 
 // --- Megosztási kép ----------------------------------------------------------------------------------------------------

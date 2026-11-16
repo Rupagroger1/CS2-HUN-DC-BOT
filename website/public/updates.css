@@ -1,4 +1,5 @@
-/* A „Frissítések” oldal (/frissitesek): a legújabb (1v1 szerver) kiemelve, alatta a bot újdonságai egyszerű kártyákon.
+/* A „Frissítések” oldal (/frissitesek): a következő nagy esemény kiemelve, alatta a dátumos napló (a legújabb elöl),
+   végül a bot nagy frissítésének újdonságai egyszerű kártyákon.
    A korábbi élő mini-jelenetek (kb. 100 KB animáció) a tulajdonos kérésére kikerültek: itt nincs animáció, csak a közös
    egyszeri beúszás (styles.css, data-reveal). */
 
@@ -14,7 +15,7 @@
   margin-top: clamp(36px, 5vw, 56px);
   padding: clamp(24px, 3.4vw, 40px);
   background:
-    radial-gradient(60% 90% at 0% 100%, rgba(255, 106, 43, 0.14), transparent 70%),
+    radial-gradient(60% 90% at 0% 100%, rgba(206, 41, 57, 0.16), transparent 70%),
     linear-gradient(180deg, var(--panel-2), var(--panel) 70%);
 }
 
@@ -57,6 +58,84 @@
 
 .doc .updpage__title {
   margin: clamp(56px, 7vw, 88px) 0 22px;
+}
+
+.doc .updpage__sub {
+  max-width: 70ch;
+  margin: -8px 0 24px;
+  color: var(--mute);
+}
+
+/* --- Dátumos napló ---------------------------------------------------------------------------------------------- */
+
+.updlog {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.doc .updlog__item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.updlog__date {
+  padding-top: 3px;
+  color: var(--red);
+  font: 900 20px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.updlog__body {
+  display: grid;
+  gap: 6px;
+  max-width: 76ch;
+}
+
+.updlog__tag {
+  justify-self: start;
+  padding: 4px 8px 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  color: var(--mute);
+  font: 600 11px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.updlog__tag--arena {
+  border-color: rgba(244, 63, 82, 0.45);
+  color: var(--red-2);
+}
+
+.updlog__tag--web {
+  border-color: rgba(143, 180, 255, 0.4);
+  color: var(--blue);
+}
+
+.doc .updlog__body h3 {
+  margin: 2px 0 0;
+  font-size: 22px;
+}
+
+.doc .updlog__body p {
+  margin: 0;
+  color: var(--mute);
+}
+
+@media (max-width: 560px) {
+  .doc .updlog__item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
 }
 
 .upd-grid {

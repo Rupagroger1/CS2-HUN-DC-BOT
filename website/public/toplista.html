@@ -21,16 +21,16 @@
   <meta property="og:url" content="https://cs2hun.hu/toplista">
   <meta property="og:title" content="CS2 HUN toplisták">
   <meta property="og:description" content="A Discord legaktívabb tagjai és az 1v1 Aréna legerősebb játékosai egy helyen, élőben frissítve.">
-  <meta property="og:image" content="https://cs2hun.hu/img/og-toplista-2.jpg">
+  <meta property="og:image" content="https://cs2hun.hu/img/og-toplista-3.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
-  <meta property="og:image:alt" content="Counter-Strike 2 Hungary – „A szerver legaktívabbjai.” felirat kupával, gomolygó CS2-füstben">
+  <meta property="og:image:alt" content="CS2 HUN | Toplisták – „A legjobbak, élőben.” felirat kupával, a ferde piros penge mögött fekete-fehér CS2-füstben">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="CS2 HUN toplisták">
   <meta name="twitter:description" content="A Discord legaktívabb tagjai és az 1v1 Aréna legerősebb játékosai egy helyen, élőben frissítve.">
-  <meta name="twitter:image" content="https://cs2hun.hu/img/og-toplista-2.jpg">
-  <meta name="twitter:image:alt" content="Counter-Strike 2 Hungary – „A szerver legaktívabbjai.” felirat kupával, gomolygó CS2-füstben">
+  <meta name="twitter:image" content="https://cs2hun.hu/img/og-toplista-3.jpg">
+  <meta name="twitter:image:alt" content="CS2 HUN | Toplisták – „A legjobbak, élőben.” felirat kupával, a ferde piros penge mögött fekete-fehér CS2-füstben">
 
   <script type="application/ld+json">
   {
@@ -53,12 +53,12 @@
   </script>
 
   <script src="/boot.js?v=303d6531c7"></script>
-  <link rel="stylesheet" href="/styles.css?v=94468c2478">
+  <link rel="stylesheet" href="/styles.css?v=5a6eea474a">
   <link rel="stylesheet" href="/community.css?v=68581a8850">
-  <link rel="stylesheet" href="/arena.css?v=5045c83aee">
-  <link rel="stylesheet" href="/toplista.css?v=5693ca6de9">
+  <link rel="stylesheet" href="/arena.css?v=de0d8bdd3b">
+  <link rel="stylesheet" href="/toplista.css?v=1451a5b17a">
   <link rel="stylesheet" href="/season.css?v=51b6c5ea25">
-  <script src="/site.js?v=f0bc9374df" defer></script>
+  <script src="/site.js?v=f178b408cf" defer></script>
 </head>
 <body>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -90,6 +90,7 @@
     <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
   </svg>
   <!-- /layout:sprite -->
   <!-- layout:topbar -->
@@ -107,12 +108,16 @@
         <a class="nav__link" href="/skins">Skinek</a>
         <a class="nav__link" href="/parancsok">Parancsok</a>
         <a class="nav__link" href="/frissitesek">Frissítések</a>
+        <a class="nav__link nav__link--mobile" href="/tamogatas">Támogatás<svg class="icon icon--fill nav__icon" aria-hidden="true"><use href="#i-heart"/></svg></a>
         <div class="nav__extra">
           <a class="btn btn--primary btn--lg" href="/discord?src=toplista-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
+        <a class="support-btn" href="/tamogatas" aria-label="Támogatás – támogass minket a Patreonon" title="Támogass minket a Patreonon">
+          <svg class="icon icon--fill support-btn__icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="support-btn__label">Támogatás</span>
+        </a>
         <div class="account">
           <button class="account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Belépés Steammel" title="Belépés Steammel" data-account>
             <svg class="icon icon--fill account-btn__steam" aria-hidden="true"><use href="#i-steam"/></svg>
@@ -197,6 +202,12 @@
         <div class="tcol__bar">
           <p class="tcol__live"><span class="live-dot" aria-hidden="true"></span>Élőben, minden párbaj után</p>
           <a class="tcol__more" href="/jatekos">Játékosprofilok<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <!-- Visszaszámlálás a következő ELO-szezonig (a bot küldi: arena.nextSeason; site.js: data-season-countdown). -->
+        <div class="season-cd season-cd--compact panel" data-season-countdown hidden>
+          <svg class="icon season-cd__icon" aria-hidden="true"><use href="#i-clock"/></svg>
+          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 1000 ELO-ról indul.</span></p>
+          <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
         </div>
         <div class="lb lb--tab panel">
           <div class="lb__bar" aria-hidden="true"><span>CS2 HUN | 1v1 Aréna</span><span data-arena-season>ELO-toplista</span></div>

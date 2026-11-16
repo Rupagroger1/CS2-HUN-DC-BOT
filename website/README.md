@@ -34,7 +34,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | `public/kartya.html` + `kartya.css` + `kartya.js` | a rangkártya-szerkesztő (`/kartya`), lásd lent |
 | `public/skins.html` + `skins.css` + `skins.js` | a skinválasztó (`/skins`), Steam-belépéssel, lásd lent *Skinválasztó* |
 | `public/card-renderer.js` | **generált**: a bot rangkártya-rajzolója a böngészőben (`scripts/build-card-renderer.mjs`) |
-| `scripts/render-og.mjs` + `scripts/og-card.html` + `scripts/og-smoke.js` | a megosztási kép (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva; a füst a korábbi hero WebGL-shadere (`og-smoke.js`), ami az oldalon már nem fut |
+| `scripts/render-og.mjs` + `scripts/og-split.html` | a megosztási képek (`img/og-*.jpg`): a sablon (nem kerül fel az oldalra) kétszeres felbontásban rajzolva, az új arculatban (penge, pontrács, fekete-fehér füst); lásd lent *Megosztási képek* |
 
 ## Kinézet
 
@@ -79,6 +79,9 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   játékoshelyek feltöltődése új adatnál, a rámutatás (hover), a menü megnyitása és az oldalátmenet. Az online pont
   háromszor pulzál, utána áll. **Folyamatosan nem fut semmi.**
 - **Görgetéskor** a JS csak egy osztályt vált a felső sávon (amikor átlépi a 8 px-t); nincs görgetéshez kötött számolás.
+  Az 1v1 oldal ugrósávja (`.jumpnav`) `position: sticky`, tömör háttérrel; az aktív részt IntersectionObserver jelöli
+  (`site.js`: `setupJumpNav`), a csík csak `opacity`-vel jelenik meg. A szezon-visszaszámlálás csak szöveget cserél
+  félpercenként (látható fülön), animáció nincs.
 - **SVG belsejét ne animáld** (`<animate>`, vagy CSS-animáció egy `<g>`/`<path>` elemen): az a processzoron fut.
 - **Ferde (skew) rétegben ne legyen szöveg**: a döntött, majd visszadöntött réteg újramintázza a betűket (recés lesz). A
   főoldalon ezért a Community szövege és óriás száma a ferde panelen kívül áll (`pointer-events: none`, a kattintás a panelre esik).
@@ -104,7 +107,10 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 - **Telefon és álló tablet**: fent a Community, lent az aréna, a penge vízszintesen ferde; a leírás és a billentyű-tipp nem
   látszik. Alacsony laptop-kijelzőn (840 px magasság alatt) a felirat feljebb és kisebb, a két oldal leírása nélkül.
 - **Alatta**: „Egy márka · három projekt” – a Counter-Strike 2 Hungary, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna egy-egy rövid
-  kártyán. A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
+  kártyán. Utána a **támogatás-sáv** (`.support-band`, `home.css`; 2026-11-15): „Támogasd a CS2 HUN-t.”, rövid indoklás (a
+  szerver, a bot és a weboldal havonta pénzbe kerül; Patreon, köszönetként VIP játékbeli előny nélkül), a VIP négy előnye
+  (a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a „Támogatás” gomb a `/tamogatas` oldalra; a szöveget
+  és az előnyöket a penge választja el (telefonon egymás alatt). A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
 
 ## Community (`/kozosseg`) és a szóhasználat
 
@@ -125,12 +131,16 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 
 ## Frissítések (`/frissitesek`)
 
-- A legfelül kiemelt kártya a legújabb nagy újdonság (most: a saját 1v1 aréna szerver, a `/1v1` oldalra mutat), alatta a bot
-  15 újdonsága egyszerű kártyákon (`.upd-grid`, asztalon 3, tableten 2, telefonon 1 oszlop): ikon, sorszám, cím, leírás,
-  parancsok. A korábbi élő mini-jelenetek (kb. 100 KB animáció) a 2026. novemberi átalakításkor kikerültek; a főoldalon
-  nincs Frissítések rész.
-- **Új frissítés**: másold le egy kártya (`article.upd`) HTML-jét a `frissitesek.html`-ben, és írd át; ha nagy újdonság, a
-  kiemelt kártyát (`.upd-feature`) cseréld. A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek
+- Az oldal a bot, az 1v1 Aréna és a weboldal újdonságairól szól (2026-11-15 óta; előtte csak a botéról). Legfelül a kiemelt
+  kártya (`.upd-feature`) a következő nagy esemény (most: december 1-jén indul az 1. ELO-szezon, az `/1v1#toplista`-ra mutat;
+  ha lezajlott, cseréld a következő nagy újdonságra). Alatta a **dátumos napló** (`.updlog`, „Legutóbbi frissítések”, a
+  legújabb elöl): dátum (`<time datetime>`), címke (Weboldal / 1v1 Aréna / Bot: `updlog__tag--web|arena|bot`), cím, egy-két
+  mondat. A dátumok a git előzményeiből (a PR-ok összevonásának napja); a 2026. november előtti előzmények nincsenek meg, ezért
+  a napló november 1-jével kezdődik. Végül „A bot nagy frissítése” (a 6 000. tag ünneplésére): 15 újdonság egyszerű kártyákon
+  (`.upd-grid`, asztalon 3, tableten 2, telefonon 1 oszlop): ikon, sorszám, cím, leírás, parancsok. A korábbi élő
+  mini-jelenetek (kb. 100 KB animáció) a 2026. novemberi átalakításkor kikerültek; a főoldalon nincs Frissítések rész.
+- **Új frissítés**: a napló elejére másolj egy `li.updlog__item`-et a `frissitesek.html`-ben, és írd át (dátum, címke, cím,
+  szöveg); ha nagy újdonság, a kiemelt kártyát (`.upd-feature`) is cseréld. A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek
   (`scripts/render-szint-skala.js`, `src/services/cardThemeShop.js`, `data/crates.json`, `src/services/pugManager.js`); ha ott
   változnak, itt is frissíteni kell. Az oldal leírását a `llms.txt` is tartalmazza.
 
@@ -287,7 +297,8 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   gyorsítótárazza (a kattintást ettől még számolja). A KV-hiba nem 500-as hiba, hanem rövid `503` válasz.
 - **Becslés**: oldalmegnyitásonként 1 hívás + látogatónként, amíg a fül látható, 30 mp-enként 1 (egy 5 perces látogatás kb. 10
   hívás) + a bot (30 mp-enként 1 élő adat = napi 2 880, 5 percenként 1 pillanatkép, a profilok csak változáskor, a
-  kártyaszerkesztő percenként 1, nyitott szerkesztőnél 4 mp-enként). Napi néhány ezer látogatás belefér a 100 000-be; ha a
+  kártyaszerkesztő percenként 1, nyitott szerkesztőnél 4 mp-enként); a játékoskereső listája keresésenként legfeljebb 1
+  (5 percig gyorsítótárazott). Napi néhány ezer látogatás belefér a 100 000-be; ha a
   Cloudflare-en (Workers & Pages → Metrics) a hívások tartósan 70 000 fölött járnak, a `REFRESH_MS`-t érdemes 60 mp-re emelni.
   A D1 ingyenes kerete (napi 5 millió olvasott és 100 000 írt sor) ehhez bőven elég.
 - **Helyi terhelési próba**: `website/.dev.vars`-ba `SYNC_TOKEN=…`, `npx wrangler d1 migrations apply cs2hun-card --local`,
@@ -306,10 +317,15 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 - **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum. Kivétel a Cloudflare Web Analytics (sütimentes látogatottság-mérés): a Cloudflare által beszúrt `static.cloudflareinsights.com` szkript és a `cloudflareinsights.com` felé küldött mérés engedélyezett. Az `/api/` válaszainak fejléceit a `functions/_middleware.js` állítja (a `_headers` a Functions válaszaira nem vonatkozik).
   A JS-ből beállított stílusok (`element.style…`) megengedettek. A QA-hoz érdemes a valódi `_headers`-szel kiszolgálni az oldalt.
 - **Kinézet, háttér, mozgás**: lásd fent (*Kinézet*, *Akadásmentesség*). Minden oldalon `color-scheme: dark` és
-  `theme-color: #08080a` (a még nem átdolgozott aloldalakon a régi `#090a0d`). A 2026. novemberi narancs-kék, arénaközpontú
-  főoldal, a korábbi WebGL-füstös hero (és előtte a lőhető betonfal, a T vs CT ügynökök, a módválasztó, a
-  csevegős bot-bemutató, a finálé konfettije) a git előzményeiben megtalálható; a füst shadere a megosztási képekhez
-  megmaradt (`scripts/og-smoke.js`).
+  `theme-color: #08080a` (2026-11-15 óta minden oldalon, a generáltakon is; a régi `#090a0d` nincs már sehol). Az aloldalak
+  (`.doc` keret, a parancsok oldala) fejléce az új oldalakéhoz igazodik: a morzsamenü alatt kicker-sor („Community ·
+  Biztonság”), a főcím kiemelt része piros (`<h1>… <em>…</em></h1>`, `styles.css`: `.doc h1 em`). A 2026. novemberi
+  narancs-kék, arénaközpontú főoldal, a korábbi WebGL-füstös hero (és előtte a lőhető betonfal, a T vs CT ügynökök, a
+  módválasztó, a csevegős bot-bemutató, a finálé konfettije) a git előzményeiben megtalálható; a füst shadere (`og-smoke.js`)
+  és a régi, füstös megosztásikép-sablon (`og-card.html`) 2026-11-15-én kikerült, szintén az előzményekben van.
+- **Kattintási célok** (WCAG 2.5.8, legalább 24×24 px): a morzsamenü linkjei, az önálló szöveglinkek (`.textlink`), a
+  parancsok oldalának kódcímkéi (`a.cmdref`) és a Toplisták „tovább” linkjei láthatatlan belső margóval nagyobbak, a sorok
+  magassága nem változik. A mondaton belüli szövegközi linkekre a szabály kivételt ad.
 - **Felső sáv** (2026. november, a tulajdonos kérésére profibbra): a tetején átlátszó, görgetve tömör sötét hátteret kap
   (`.topbar.is-scrolled`). Asztalon a menüpontok egy vékony, sötét sávban vannak (mint a toplisták fülei): Community,
   1v1 Aréna, Toplista, egy elválasztó után Skinek, Parancsok, Frissítések; rámutatáskor egy előre megrajzolt réteg tűnik fel,
@@ -317,7 +333,10 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   fiókgomb (kilépve Steam-ikon és „Belépés”, belépve kerek profilkép, név és nyíl; 1280 px alatt csak az ikon / a kép), végül a
   fő gomb, amely oldalfüggő (`layout.mjs`, `ARENA_PAGES`): az aréna oldalain (1v1, skinek, profilok) „Csatlakozás” a
   szerverhez (alapból a `/1v1#csatlakozas` címre visz, ahol az oldal amúgy is lekéri az élő adatot, a `site.js` közvetlen
-  `steam://connect/…` linkre cseréli), máshol „Discord”.
+  `steam://connect/…` linkre cseréli), máshol „Discord”. A fiókgomb előtt a **Támogatás** gomb (2026-11-15, a tulajdonos
+  kérésére jól látható helyen): piros szív és „Támogatás” felirat, 1280 px alatt csak a szív, 1024 px alatt a telefonos
+  menüben a Frissítések után („Támogatás ♥”, `NAV`: `mobile: true`); a `/tamogatas` oldalra visz. A szív ikon a közös
+  ikonkészletben van (`layout.mjs`: `heart`).
 - **Menü**: asztalon a felső sávban; 1024 px alatt teljes képernyős panel a menü gombbal: nagy, egymás után beúszó linkek, alul
   a Discord és a szerver gombja. Nyitva a lap többi része nem érhető el (`inert`), nem görög; Escape vagy egy link bezárja.
   JS nélkül a menü rejtve marad, minden link a láblécben is megvan.
@@ -327,28 +346,31 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   mondatot („Itt mindig megvan az ötödik.”, „Mi újság a botnál?”) a kép mondja el, kétszer nem kell. `og:site_name` nincs, mert
   a Discord a cím fölé külön sorba írná, és a név kétszer látszana. A böngészőfül és a Google-találat címe (`<title>`) a
   kereséshez hosszabb maradhat. A Discord a link előnézetét egy ideig gyorsítótárazza, ezért egy már elküldött link a régi
-  szöveget mutathatja. A főoldal, a Community és az 1v1 Arena képe az új arculat sablonjából, a `scripts/og-split.html`-ből
-  készül (`?page=home|kozosseg|1v1`: fekete alap, ferde piros penge, balra a pontrácsos Community, jobbra a füstös aréna; a
-  főoldalé „CS2 / HUN” a két iránnyal, a Communityé „Soha többé egyedül.”, az 1v1-é „Egy az egy ellen.”). A többi kép a
-  `scripts/og-card.html` sablonból készül (`?page=home|biztonsag|
-  parancsok|csapattars`): a háttér a korábbi hero füstje ugyanazzal a shaderrel (a `scripts/og-smoke.js`-ből, kétszeres
-  felbontásban, a hero arányában, így éles és nyugodt), rajta a márka, egy rövid, nagy főcím és legfeljebb egy rövid alcím.
-  Oldalanként más a füst mintája és a fények hangulata (Biztonság: hideg kék, pajzzsal; Parancsok: meleg narancs,
-  „/parancsok”; Csapattárs-útmutató: tüzes). A Discord kb. 400 px szélesen mutatja és újratömöríti a képet, ezért csak nagy
-  elemek legyenek (a korábbi képek apró szalagszövege és felnagyított háttere kicsiben pixelesnek látszott).
+  szöveget mutathatja. **Minden kép az új arculat sablonjából, a `scripts/og-split.html`-ből készül** (2026-11-15 óta; a
+  tulajdonos kérésére: „letisztult, profi, nagyon jó minőségű”, a régi narancs-kék füstös képek helyett). Fekete alap, ferde
+  piros penge, pontrácsos grafit Community-panel, fekete-fehér füst célkereszt-gyűrűvel; WebGL nincs.
+  - **Főoldal, Community, 1v1** (`?page=home|kozosseg|1v1`, a sablon `PAGES` táblázata): a főoldalé „CS2 / HUN” a két
+    iránnyal, a Communityé „Soha többé egyedül.”, az 1v1-é „Egy az egy ellen.”.
+  - **Aloldalak** (a sablon `DOCS` táblázata, `layout: 'doc'`): balra a márka a rész nevével („CS2 HUN | Frissítések”), a
+    kétszínű főcím (a második sor piros; ha nem fér el a pengéig, magától kisebb) és egy rövid alcím (kiegyensúlyozott
+    sortöréssel); jobbra a füstben, a gyűrű közepén az oldal jele: piros vonalas ikon a weboldal ikonkészletéből (villám,
+    pajzs, kupa, naptár, robotfej, célkereszt, mérleg, szív), nagy írásjel („/”, „?”, „0–24”), a logó vagy a karambit képe.
+    A szövegek az oldalak mostani tartalmát követik: ha egy oldal üzenete változik, a `DOCS`-ban is írd át, és új képet
+    készíts. Kicsiben (a Discord kb. 400 px szélesen mutatja) is csak nagy elemek vannak.
   **Élesség** (a tulajdonos kérésére, egy éles, kemény szélű referenciakép mintájára): a kép 2400×1260-as (kétszeres
   felbontás, nem kicsinyítjük 1200-ra); a főcím kemény szélű, térhatású (elmosás nélküli, rétegzett) árnyékot kap világos
   derengés helyett, a márkasor és az alcím éles, sötét kontúrral; a füst sötétebb és kontrasztosabb (`filter: contrast()`),
-  hogy ne hasson ködösnek. A betűk között levegő van (`letter-spacing: 0.045em`, sorköz 1,04, az ékezetek nem érnek a
-  fölöttük lévő sorhoz); a főcím magától kisebb lesz, ha a leghosszabb sora 980 px-nél szélesebb, vagy nem fér el.
+  hogy ne hasson ködösnek.
   Elkészítés: `cd website && npm i --no-save puppeteer-core sharp && node scripts/render-og.mjs` (Linuxon a Chrome útja a
   `CHROME_PATH` változóban, pl. a Playwright Chromiuma) (minden kép a
   `public/img` mappába, a `render-og.mjs` `PAGES` táblázatának fájlneveivel; csak egy oldal: `node scripts/render-og.mjs
-  biztonsag`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
-  oldal `og:image` / `twitter:image` címkéit is át kell írni (`index.html`, `kozosseg.html`, `1v1.html`, `biztonsag.html`, `csapattars-keresese.html`,
-  a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, majd `node scripts/build-commands.mjs`). Most használatban:
-  `og-12.jpg` (főoldal), `og-kozosseg-1.jpg` (`kozosseg.html`), `og-1v1-2.jpg` (`1v1.html` és `skins.html`), `og-biztonsag-2.jpg`, `og-parancsok-2.jpg`, `og-csapattars-2.jpg`, `og-frissitesek-2.jpg`
-  (a `/frissitesek` oldalé, a `frissitesek.html`-ben), és a rövid linkeké (lent). A
+  biztonsag`; próbaképek máshova: `OG_OUT=/tmp/og node scripts/render-og.mjs`). Minden cseréhez új fájlnév kell (a Discord URL szerint gyorsítótárazza; a táblázatban a számot növeld), és az
+  oldal `og:image` / `twitter:image` (és `og:image:alt`, JSON-LD `primaryImageOfPage`) címkéit is át kell írni (a kézzel
+  írt oldalakban; a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, a rövid linkeké a `scripts/build-shortlinks.mjs`
+  táblázatában, majd a két szkript futtatása). A régi fájlt töröld. Most használatban: `og-12.jpg` (főoldal),
+  `og-kozosseg-1.jpg`, `og-1v1-2.jpg` (`1v1.html` és `jatekos.html`, a saját kép nélküli profilok is), `og-frissitesek-3.jpg`,
+  `og-biztonsag-3.jpg`, `og-parancsok-3.jpg`, `og-csapattars-3.jpg`, `og-toplista-3.jpg`, `og-tamogatas-1.jpg`,
+  `og-skins-1.jpg`, és a rövid linkeké (lent). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/kozosseg#bot` a
   Community oldal képét mutatja – a szekciókhoz ezért vannak rövid linkek.
 - **Toplisták** (`/toplista`, `public/toplista.html` + `toplista.css`; 2026. november, a tulajdonos kérésére): a két toplista
@@ -358,7 +380,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   oldal (`site.js`: `data-board-*`, `data-arena-rows`); a Community és az arena stílusát is betölti. A menüben az 1v1 Aréna után.
 - **Rövid linkek a Community oldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`,
   `/heti-toplista` (ez a `/toplista#heti-toplista`-ra visz), `/szabalyzat`, `/gyik` (a `/frissitesek` és a `/toplista` önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
-  (`og-<név>-2.jpg`, a Rólunké `og-rolunk-3.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
+  (`og-<név>-3.jpg`, a Rólunké `og-rolunk-4.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
   heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
   szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a
   `public/_routes.json` `include` listájába is vegyél fel (a www → cs2hun.hu átirányítás miatt).
@@ -376,12 +398,21 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   `site.js` ebből tölti ki a dobozokat (`[data-arena]`, `data-state`: `loading` | `soon` | `online` | `offline` | `unknown`);
   15 percnél régebbi pillanatképnél „Ismeretlen”, és ha az adat nem érhető el (pl. a Cloudflare épp nem futtatja a
   függvényeket), szintén „Ismeretlen”. „Hamarosan” állapotban (nincs szerver) a Csatlakozás gombok a Discordra visznek.
+  **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
+  VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „20 / 20 +1 foglalt” (`site.js`:
+  `playersText`; a Discord-kártyán „20 / 20 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
 - **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője, legfeljebb 10 sor:
   `{ rank, name, elo, wins, losses, slug }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). A név a profilra
   mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
   döntése, 2026-11-01): helyezés, név, rang (az ELO-ból) és ELO. A név az összekötött tag Discord-neve (a
   `WEBSITE_HIDDEN_USER_IDS`-ben lévőké „Rejtett tag”), a többieké a játékbeli név (linket tartalmazó név helyett „Játékos
   (link a névben)”). A `site.js` textContent-ként írja be. A rangsávon a toplista első helyezettje is látszik.
+- **Visszaszámlálás a következő szezonig** (`[data-season-countdown]`, az `/1v1#toplista`-n és a `/toplista` ELO-oszlopában):
+  amíg a következő ELO-szezon nem indult el, a bot a pillanatképben küldi: `arena.nextSeason: { label, startsAt }`
+  (`src/services/arenaRatings.js`: `nextSeason`, a kezdet az `ARENA_SEASON_START`). A doboz a kezdés napját és óráját
+  (magyar idő) és a hátralévő időt mutatja („15 nap 4 óra”), félpercenként frissül; a böngésző órája helyett a válasz `Date`
+  fejlécéhez igazít. A kezdés után eltűnik, és pár másodperc múlva újra lekéri az adatot (új szezonnév, üres toplista).
+  Ha nincs következő szezon (`null`), nem látszik.
 - **Csatlakozás**: a gomb `steam://connect/<cím>` link (csak `host:port` alakú cím kerülhet bele). A Discord link gombja
   `steam://` címet nem fogad el, ezért a bot gombja a `/1v1#csatlakozas` címre visz: ilyenkor, ha a szerver online, az oldal
   magától is megnyitja a Steamet (egyszer). Az „IP másolása” egy kattintással a szerver címét (`host:port`), a
@@ -398,9 +429,21 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   pillanatképből jönnek. 10 percnél régebbi élő adatnál (pl. a bot újraindul) csak a pillanatkép számít. A Cloudflare a
   játékszervert közvetlenül (UDP-n, A2S) nem tudja lekérdezni, WebSocket pedig a tulajdonos döntése szerint nincs.
 - **Pályák** (`#palyak`): a most futó pálya élőben (a pillanatkép `arena.map`), mellette a pályaváltás módja (15 perces pályák,
-  `rtv`, `nominate`, `!nextmap`, `!maps`). A teljes pályalista a szerver Workshop-gyűjteményéből jön (a panelen állítható,
-  `docs/1v1-szerver.md`: `set-collection`), és most nincs a weboldal adatában: a megjelenítéséhez a gyűjtemény azonosítója kell
-  (a Steam nyilvános `GetCollectionDetails` API-ja kulcs nélkül megadja a pályákat), vagy a bot küldhetné a pillanatképben.
+  `rtv`, `nominate`, `!nextmap`, `!maps`). Alatta **az elmúlt 30 nap pályái** (`[data-arena-maps]`, 2026-11-15): a bot a
+  lekérdezések során látott pályákat jegyzi fel (`src/services/arenaServer.js`: `noteMap`, az `app_state` táblában
+  `arena_map_history` kulccsal, pályaváltáskor mentve), és a pillanatképben küldi: `arena.maps: [{ name, label, lastSeenAt }]`
+  (olvasható névvel, név szerint, egy név egyszer). A most futót az élő adat pályaneve jelöli („Most fut”), a többinél
+  „Utoljára: 3 napja”. Képek nincsenek: a Workshop-gyűjtemény azonosítója csak a játékszerver panelján van
+  (`docs/1v1-szerver.md`: `set-collection`), a bot nem ismeri; ha egyszer a bot `.env`-jébe kerül, a Steam nyilvános
+  `GetCollectionDetails` / `GetPublishedFileDetails` API-ja kulcs nélkül megadja a teljes listát képekkel.
+- **Ugrósáv** (`.jumpnav`, a hero alatt): Játékmód · Pályák · Toplista · Rangok · Csatlakozás · VIP · Skinek. A felső sáv alatt
+  ragad (a `body.has-jumpnav` a szekciók `scroll-margin-top`-ját a sáv magasságával megnöveli), telefonon vízszintesen
+  görgethető (a jobb széle elhalványul), az aktív részt `aria-current` jelöli. Új szekciónál a sávba is vedd fel.
+- **VIP** (`#vip`, 2026-11-15, a tulajdonos döntése: a VIP a támogatók köszönete, játékbeli előny nélkül): a négy előny a bot
+  köszönőüzenetének listája (`src/services/vipWelcome.js`, `VIP_PERKS`), a foglalt helyek száma a
+  `game-server/configs/slots.json`-ból (20 + 2) – ha ott változik, itt (a szerverinformációk „Helyek” cellájában és a
+  `tamogatas.html`-ben) is. A támogatás a Patreonon megy (a #189 óta: `/tamogatas`, rövid link `/patreon`); a VIP-rész gombja
+  a `/tamogatas` oldalra visz.
 - **A szerver parancsai és szabályai** az oldalon a játékszerver saját listáját követik (`game-server/plugin/CS2HUN/lang/hu.json`,
   `cs2hun.help.*`, és `game-server/configs/Advertisement.json`); ha ott változik, itt is frissíteni kell. Az ELO szabályai
   (1000-es kezdés, +1 a fejlövésért, nincs napi párkorlát, legalább 10 párbaj a toplistához) a bot
@@ -447,5 +490,11 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   gombok `?src=<oldal>`; a `layout.mjs` és a `build-commands.mjs` írja), a `functions/discord.js` naponta és forrásonként
   számol (név, IP és süti nélkül; ismeretlen forrás: `other`, jelölés nélkül: `direct`). A Discordon: `/admin weboldal`
   (az elmúlt 7 nap forrásonként; `GET /api/discord-clicks?days=…`).
+- **Játékoskereső** (`/jatekos`, a kezdőoldalon és a „nincs ilyen” oldalon; 2026-11-15): `GET /api/arena/players` →
+  `{ ok, total, players: [{ slug, name, elo, rank, vip }] }`, helyezés szerint (a helyezés nélküliek a végén). A profilok
+  törzséből csak ezt a négy mezőt olvassa (`json_extract`), SteamID és görbe nincs benne; séma-módosítás nem kellett. A
+  böngészőben és a peremen 5 percig gyorsítótárazott, és csak az első kattintáskor kéri le az oldal (`player.js`:
+  `setupSearch`); a keresés a böngészőben fut, ékezet és kis-nagybetű nélkül, a név elején kezdődő találatok előbb,
+  legfeljebb 12 sor, Enterre az első találat. JS nélkül a kereső rejtve marad.
 - **Próba**: `node scripts/website-test/arena-site.mjs` (a weboldal oldala: végpontok memóriás SQLite-tal, kamu Steam) és
   `node scripts/website-test/arena-website.js` (a bot oldala: kamu Discord, kamu weboldal).

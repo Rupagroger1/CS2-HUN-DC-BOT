@@ -185,6 +185,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin: -6px 0;
+  padding: 6px 0;
   font: 600 14px/1 var(--display);
   letter-spacing: 0.12em;
   text-transform: uppercase;
