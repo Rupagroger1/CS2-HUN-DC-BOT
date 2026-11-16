@@ -4,6 +4,7 @@
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  AttachmentBuilder,
   MessageFlags,
 } = require('discord.js');
 const {
@@ -11,6 +12,49 @@ const {
   removeCredits,
   getCreditBalance,
 } = require('../services/economy');
+const { renderCoinflipCard } = require('../services/coinflipCard');
+
+// 2026-11-17: minden lépés képes kártya (services/coinflipCard.js: rajzolt érmék, feldobás, eredmény). A kép alt-szövege a
+// teljes állapotot leírja (képernyőolvasó, próbák); ha a kép nem rajzolható, a régi szöveges kártya a tartalék.
+const STATUS_TEXT = {
+  choose: 'Válassz oldalt', chosen: 'Kiválasztva', flip: 'Feldobás', win: 'Nyertél', lose: 'Vesztettél',
+};
+const SIDE_LABEL = { head: 'Fej', tail: 'Írás' };
+
+function coinflipAlt(view) {
+  const status = view.phase === 'result' ? STATUS_TEXT[view.result === view.choice ? 'win' : 'lose'] : STATUS_TEXT[view.phase];
+  const parts = ['Fej vagy írás', status, `Tét: ${formatNumber(view.stake)}`];
+  if (view.choice) parts.push(`Választás: ${SIDE_LABEL[view.choice]}`);
+  if (view.phase === 'result') {
+    parts.push(`Eredmény: ${SIDE_LABEL[view.result]}`);
+    parts.push(`Kifizetés: ${view.payoutFailed ? 'HIBA' : formatNumber(view.payout)}`);
+    parts.push(`Új egyenleg: ${view.balance == null ? '–' : formatNumber(view.balance)}`);
+  } else {
+    parts.push(`Egyenleg: ${formatNumber(view.balance)}`);
+  }
+  return parts.join(' | ');
+}
+
+// A képes csomag (szerkesztéshez is: a régi képet lecseréli); rajzolási hibánál a megadott szöveges kártya.
+async function cardPayload(view, fallbackEmbed, { content = '', frameNo = 0 } = {}) {
+  try {
+    const image = await renderCoinflipCard(view);
+    return {
+      content,
+      embeds: [],
+      files: [new AttachmentBuilder(image, { name: `fej-vagy-iras-${frameNo}.png`, description: coinflipAlt(view) })],
+      attachments: [],
+    };
+  } catch (error) {
+    console.error(`Coinflip: a kártya nem rajzolható, szöveges tartalékra váltok: ${error.message}`);
+    return { content, embeds: [fallbackEmbed], files: [], attachments: [] };
+  }
+}
+
+// Szöveges üzenet (megszakítás, lejárat, fedezethiány): a képet le kell venni róla.
+function textPayload(embed) {
+  return { content: '', embeds: [embed], files: [], attachments: [] };
+}
 
 const COINFLIP_PANEL_COLOR = 0x2563eb;
 const COINFLIP_SUCCESS_COLOR = 0x16a34a;
@@ -173,6 +217,11 @@ module.exports = {
     }
 
     const sessionId = interaction.id;
+    const playerName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username ?? null;
+    // A nyereség, ha bejön (a kifizetés mínusz a tét): a kártya „HA BEJÖN” csempéje.
+    const potential = Math.floor(stake * 2 * calcMultiplier()) - stake;
+    const baseView = { stake, balance, potential, name: playerName };
+    let frameNo = 0;
 
     const baseEmbed = buildCoinflipPanelEmbed({
       stake,
@@ -180,9 +229,9 @@ module.exports = {
       description: '**Válassz oldalt**\nTedd meg a tippedet, majd indítsd el a feldobást.',
     });
 
-    await interaction.reply({
-      embeds: [baseEmbed],
-    });
+    const first = await cardPayload({ ...baseView, phase: 'choose' }, baseEmbed, { frameNo: (frameNo += 1) });
+    delete first.attachments;
+    await interaction.reply(first);
 
     const message = await interaction.fetchReply();
 
@@ -234,8 +283,9 @@ module.exports = {
           color: choice === 'head' ? COINFLIP_PANEL_COLOR : 0x4f46e5,
         });
         await btn.deferUpdate();
+        const chosen = await cardPayload({ ...baseView, phase: 'chosen', choice }, updated, { frameNo: (frameNo += 1) });
         await message.edit({
-          embeds: [updated],
+          ...chosen,
           components: [buildConfirmButtons(sessionId)],
         });
         return;
@@ -244,6 +294,7 @@ module.exports = {
       if (action === 'cancel') {
         await btn.deferUpdate();
         await message.edit({
+          ...textPayload(null),
           embeds: [
             new EmbedBuilder()
               .setTitle('Fej vagy írás megszakítva')
@@ -274,6 +325,7 @@ module.exports = {
         const currentBalance = await getCreditBalance(interaction.guildId, interaction.user.id);
         if (currentBalance < stake) {
           await message.edit({
+            ...textPayload(null),
             embeds: [
               new EmbedBuilder()
                 .setTitle('Nincs elég egyenleg')
@@ -316,30 +368,14 @@ module.exports = {
         }
         const balanceAfter = await getCreditBalance(interaction.guildId, interaction.user.id).catch(() => null);
 
-        // animáció
-        const steps = [
-          { text: '🪙 Feldobás...', delay: 600 },
-          { text: '🪙 Pörög...', delay: 600 },
-          { text: '🪙 Leesik...', delay: 600 },
-        ];
-        for (const step of steps) {
-          await message.edit({
-            embeds: [
-              buildCoinflipPanelEmbed({
-                stake,
-                balance,
-                choice,
-                description: `**Feldobás folyamatban**\n${step.text}`,
-                color: 0x1d4ed8,
-                title: 'Fej vagy írás • Feldobás',
-              }),
-            ],
-            components: [],
-          }).catch(() => {});
-          // eslint-disable-next-line no-await-in-loop
-          await new Promise((resolve) => setTimeout(resolve, step.delay));
-        }
-
+        // Animáció: a pénz már rendezve van, ez csak megjelenítés. A képkockák és a végeredmény előre elkészülnek.
+        const flipView = { ...baseView, phase: 'flip', choice };
+        const flipFallback = buildCoinflipPanelEmbed({
+          stake, balance, choice, description: '**Feldobás folyamatban**\n🪙 Pörög...', color: 0x1d4ed8, title: 'Fej vagy írás • Feldobás',
+        });
+        const resultView = {
+          ...baseView, phase: 'result', choice, result: flipResult, payout, payoutFailed, balance: balanceAfter ?? balance,
+        };
         const finalEmbed = buildOutcomeEmbed({
           stake,
           choice,
@@ -354,9 +390,21 @@ module.exports = {
             inline: false,
           });
         }
+        const framesReady = Promise.all([0, 1, 2].map((frame) => cardPayload({ ...flipView, frame }, flipFallback, { frameNo: frameNo + 1 + frame })));
+        const finalReady = cardPayload(resultView, finalEmbed, {
+          frameNo: frameNo + 4,
+          content: payoutFailed ? '⚠️ A kifizetésnél hiba történt, kérlek jelezd egy adminnak!' : '',
+        });
+        frameNo += 4;
+        const frames = await framesReady;
+        for (const frame of frames) {
+          await message.edit({ ...frame, components: [] }).catch(() => {});
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => setTimeout(resolve, 600));
+        }
 
         await message.edit({
-          embeds: [finalEmbed],
+          ...(await finalReady),
           components: [],
         }).catch((error) => {
           console.error(`Coinflip: a végeredményt nem sikerült kiírni (${message.id}): ${error.message}`);
@@ -373,6 +421,7 @@ module.exports = {
     collector.on('end', async () => {
       if (!finished && !roundStarted) {
         await message.edit({
+          ...textPayload(null),
           embeds: [
             new EmbedBuilder()
               .setTitle('Fej vagy írás lejárt')
