@@ -1230,7 +1230,7 @@ async function buildPvpPayload(view) {
         { label: 'KASSZA', value: formatNumber(stake * 2), sub: 'a nyertesé', highlight: done && result.result !== 'push' },
         done
           ? { label: result.result === 'push' ? 'EREDMÉNY' : 'NYERTES', value: result.result === 'push' ? 'Döntetlen' : formatPvpName(result.winner), plainValue: true, sub: result.result === 'push' ? 'a tét visszajár' : `+${formatNumber(stake)} kredit` }
-          : { label: 'KÖVETKEZŐ', value: formatPvpName(current), plainValue: true, sub: 'húz vagy megáll' },
+          : { label: 'KÖVETKEZŐ', value: formatPvpName(current), plainValue: true, sub: 'ő lép most' },
       ],
     });
     const attachment = new AttachmentBuilder(image, { name, description: alt.slice(0, 1000) });

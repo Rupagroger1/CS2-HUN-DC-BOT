@@ -23,9 +23,9 @@ const { drawPanel } = require('./cardWidgets');
 const { drawSeasonDecor } = require('./seasonDecor');
 
 const WIDTH = 1100;
-const HEIGHT = 620;
+const HEIGHT = 760;
 const OUTER_RADIUS = 26;
-const TABLE = { x: 32, y: 120, width: 780, height: 472, radius: 40, rail: 14 };
+const TABLE = { x: 32, y: 128, width: 780, height: 600, radius: 40, rail: 14 };
 const FELT = {
   x: TABLE.x + TABLE.rail,
   y: TABLE.y + TABLE.rail,
@@ -36,10 +36,17 @@ const FELT = {
 const SIDE = { x: TABLE.x + TABLE.width + 20, width: WIDTH - (TABLE.x + TABLE.width + 20) - 32 };
 const TILE_GAP = 14;
 const TILE_HEIGHT = (TABLE.height - TILE_GAP * 2) / 3;
-const CARD_W = 100;
-const CARD_H = 140;
-const CARD_R = 11;
-const CARD_STEP = 64;
+// A Discord a képet kb. a felére kicsinyíti (2026-11-17, a tulajdonos: „nehezen látszik a zseton… legyenek élesebbek”):
+// a lapok, a zseton és a feliratok ezért nagyok és vastagok, és több a hely köztük.
+const CARD_W = 128;
+const CARD_H = 180;
+const CARD_R = 14;
+const CARD_STEP = 80;
+const LABEL_SIZE = 30;
+const VALUE_PILL_SIZE = 30;
+const RESULT_PILL_SIZE = 26;
+const CHIP_R = 44;
+const CHIP_SPACE = 118;
 
 const RED = '#d0323f';
 const BLACK = '#121826';
@@ -135,6 +142,18 @@ function drawPlainText(ctx, text, x, midY, {
   ctx.restore();
 }
 
+// A legnagyobb betűméret (maxSize és minSize között), amellyel a szöveg kifér; csak ennél szűkebb helyen vág „…”-ra.
+function fitPlainSize(ctx, text, maxWidth, maxSize, minSize, weight = 700) {
+  ctx.save();
+  let size = maxSize;
+  for (; size > minSize; size -= 1) {
+    ctx.font = `${weight} ${size}px ${IMAGE_FONT}`;
+    if (ctx.measureText(String(text ?? '')).width <= maxWidth) break;
+  }
+  ctx.restore();
+  return size;
+}
+
 // --- Színjelek ----------------------------------------------------------------------------------------
 
 function fillCircle(ctx, cx, cy, r) {
@@ -203,27 +222,27 @@ function drawCardFace(ctx, x, y, card) {
   const color = suitColor(card.suit);
   const label = String(card.label);
   const corner = (cx, cy) => {
-    drawDisplayText(ctx, label, cx, cy, { size: label.length > 1 ? 30 : 34, color, align: 'center', spacing: label.length > 1 ? -2 : 0 });
-    drawSuit(ctx, card.suit, cx, cy + 30, 18, color);
+    drawDisplayText(ctx, label, cx, cy, { size: label.length > 1 ? 40 : 46, color, align: 'center', spacing: label.length > 1 ? -2 : 0 });
+    drawSuit(ctx, card.suit, cx, cy + 38, 24, color);
   };
-  corner(x + 19, y + 22);
+  corner(x + 25, y + 29);
   ctx.save();
   ctx.translate(x + CARD_W, y + CARD_H);
   ctx.rotate(Math.PI);
-  corner(19, 22);
+  corner(25, 29);
   ctx.restore();
 
   const cx = x + CARD_W / 2;
   const cy = y + CARD_H / 2;
   if (['J', 'Q', 'K'].includes(label)) {
-    const inner = { x: x + 26, y: y + 26, width: CARD_W - 52, height: CARD_H - 52 };
+    const inner = { x: x + 34, y: y + 36, width: CARD_W - 68, height: CARD_H - 72 };
     fillRoundedRect(ctx, inner.x, inner.y, inner.width, inner.height, 7, rgba(color === RED ? '#d0323f' : '#1d2b4a', 0.09), rgba(color === RED ? '#d0323f' : '#1d2b4a', 0.45));
-    drawDisplayText(ctx, label, cx, cy - 8, { size: 50, color, align: 'center' });
-    drawSuit(ctx, card.suit, cx, cy + 28, 18, color);
+    drawDisplayText(ctx, label, cx, cy - 10, { size: 62, color, align: 'center' });
+    drawSuit(ctx, card.suit, cx, cy + 34, 22, color);
   } else if (label === 'A') {
-    drawSuit(ctx, card.suit, cx, cy + 2, 52, color);
+    drawSuit(ctx, card.suit, cx, cy + 2, 70, color);
   } else {
-    drawSuit(ctx, card.suit, cx, cy + 2, 40, color);
+    drawSuit(ctx, card.suit, cx, cy + 2, 54, color);
   }
 }
 
@@ -234,11 +253,11 @@ function drawCardBack(ctx, x, y) {
   back.addColorStop(1, '#0d1c40');
   fillRoundedRect(ctx, x, y, CARD_W, CARD_H, CARD_R, back);
   ctx.save();
-  drawRoundedRect(ctx, x + 7, y + 7, CARD_W - 14, CARD_H - 14, CARD_R - 5);
+  drawRoundedRect(ctx, x + 9, y + 9, CARD_W - 18, CARD_H - 18, CARD_R - 6);
   ctx.clip();
   ctx.strokeStyle = 'rgba(160, 200, 255, 0.16)';
   ctx.lineWidth = 1.5;
-  for (let offset = -CARD_H; offset < CARD_W + CARD_H; offset += 13) {
+  for (let offset = -CARD_H; offset < CARD_W + CARD_H; offset += 16) {
     ctx.beginPath();
     ctx.moveTo(x + offset, y);
     ctx.lineTo(x + offset + CARD_H, y + CARD_H);
@@ -248,9 +267,9 @@ function drawCardBack(ctx, x, y) {
   }
   ctx.restore();
   ctx.save();
-  drawRoundedRect(ctx, x + 7, y + 7, CARD_W - 14, CARD_H - 14, CARD_R - 5);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, x + 9, y + 9, CARD_W - 18, CARD_H - 18, CARD_R - 6);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
   // Embléma középen.
@@ -261,12 +280,12 @@ function drawCardBack(ctx, x, y) {
   ctx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(cx, cy, 27, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 36, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
-  drawDisplayText(ctx, 'CS2', cx, cy - 6, { size: 22, color: '#ffffff', align: 'center' });
-  drawDisplayText(ctx, 'HUN', cx, cy + 12, { size: 14, color: '#ffd166', align: 'center', spacing: 2 });
+  drawDisplayText(ctx, 'CS2', cx, cy - 8, { size: 30, color: '#ffffff', align: 'center' });
+  drawDisplayText(ctx, 'HUN', cx, cy + 16, { size: 18, color: '#ffd166', align: 'center', spacing: 2 });
 }
 
 // Egy kéz lapjai legyezve, a (centerX, top) pont köré; a szélesség korlátja miatt sok lapnál sűrűbb.
@@ -281,8 +300,8 @@ function drawHand(ctx, cards, centerX, top, maxWidth) {
   const middle = (cards.length - 1) / 2;
   cards.forEach((card, index) => {
     const x = left + index * step;
-    const tilt = (index - middle) * 0.035;
-    const lift = Math.abs(index - middle) * 3;
+    const tilt = (index - middle) * 0.03;
+    const lift = Math.abs(index - middle) * 4;
     ctx.save();
     ctx.translate(x + CARD_W / 2, top + CARD_H / 2 + lift);
     ctx.rotate(tilt);
@@ -374,8 +393,8 @@ function drawPill(ctx, text, cx, midY, { fill, color = '#ffffff', stroke = null,
   ensureDisplayFont();
   ctx.save();
   ctx.font = `900 ${size}px ${DISPLAY_FONT}`;
-  const width = Math.max(minWidth, ctx.measureText(text).width + 28);
-  const height = size + 16;
+  const width = Math.max(minWidth, ctx.measureText(text).width + size * 1.3);
+  const height = size + 20;
   ctx.restore();
   ctx.save();
   if (glow) {
@@ -392,62 +411,77 @@ function pillWidth(ctx, text, size) {
   ensureDisplayFont();
   ctx.save();
   ctx.font = `900 ${size}px ${DISPLAY_FONT}`;
-  const width = ctx.measureText(String(text)).width + 28;
+  const width = ctx.measureText(String(text)).width + size * 1.3;
   ctx.restore();
   return width;
 }
 
-function measureLabel(ctx, text, plain) {
+function measureLabel(ctx, text, plain, size = LABEL_SIZE) {
   ctx.save();
   if (plain) {
-    ctx.font = `700 22px ${IMAGE_FONT}`;
+    ctx.font = `700 ${size}px ${IMAGE_FONT}`;
     const width = ctx.measureText(String(text)).width;
     ctx.restore();
     return width;
   }
   ensureDisplayFont();
-  ctx.font = `900 22px ${DISPLAY_FONT}`;
-  const width = ctx.measureText(String(text)).width + 6 * Math.max(0, Array.from(String(text)).length - 1);
+  ctx.font = `900 ${size}px ${DISPLAY_FONT}`;
+  const width = ctx.measureText(String(text)).width + 5 * Math.max(0, Array.from(String(text)).length - 1);
   ctx.restore();
   return width;
 }
 
-// Kör alakú zseton a kéz mellett, rajta a tét röviden; duplázásnál két zseton egymáson.
+// A zseton felirata röviden, hogy kicsinyítve is olvasható legyen: 500, 2,5K, 25K, 100K, 1,2M.
+function formatChip(amount) {
+  const value = Number(amount) || 0;
+  const short = (number, suffix) => `${new Intl.NumberFormat('hu-HU', { maximumFractionDigits: number < 10 ? 1 : 0 }).format(number)}${suffix}`;
+  if (value >= 1_000_000) return short(value / 1_000_000, 'M');
+  if (value >= 1_000) return short(value / 1_000, 'K');
+  return String(Math.round(value));
+}
+
+// Kör alakú zseton a kéz mellett, rajta a tét röviden (pl. „100K”); duplázásnál két zseton egymáson.
 function drawChips(ctx, cx, cy, amount, count, accent) {
+  const base = mixHex(accent, '#140c28', 0.35);
   for (let index = count - 1; index >= 0; index -= 1) {
-    const y = cy - index * 9;
+    const y = cy - index * 12;
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = mixHex(accent, '#1a1030', 0.45);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 5;
+    ctx.fillStyle = base;
     ctx.beginPath();
-    ctx.arc(cx, y, 32, 0, Math.PI * 2);
+    ctx.arc(cx, y, CHIP_R, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    // Szegély-csíkok.
+    // Fehér szegély-csíkok, mint egy valódi kaszinózsetonon.
     ctx.save();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#ffffff';
     for (let stripe = 0; stripe < 6; stripe += 1) {
-      const start = (Math.PI / 3) * stripe + 0.12;
+      const start = (Math.PI / 3) * stripe + 0.14;
       ctx.beginPath();
-      ctx.arc(cx, y, 28.5, start, start + 0.38);
+      ctx.arc(cx, y, CHIP_R - 6, start, start + 0.36);
       ctx.stroke();
     }
     ctx.restore();
     ctx.save();
-    ctx.fillStyle = mixHex(accent, '#0b1020', 0.6);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx, y, 21, 0, Math.PI * 2);
+    ctx.arc(cx, y, CHIP_R, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = mixHex(accent, '#0a0f1e', 0.55);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, y, CHIP_R - 15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
-  drawDisplayText(ctx, formatCompactNumber(amount).replace(/\s/g, ' '), cx, cy - (count - 1) * 9, {
-    size: 17, minSize: 10, maxWidth: 38, color: '#ffffff', align: 'center',
+  drawDisplayText(ctx, formatChip(amount), cx, cy - (count - 1) * 12, {
+    size: 26, minSize: 14, maxWidth: (CHIP_R - 18) * 2, color: '#ffffff', align: 'center',
   });
 }
 
@@ -467,20 +501,20 @@ function drawRow(ctx, row, { cardsTop, labelY, accent }) {
   const slotWidth = (FELT.width - 40) / slots;
   hands.forEach((hand, index) => {
     const slotLeft = FELT.x + 20 + slotWidth * index;
-    const chipSpace = hand.chips ? 78 : 0;
+    const chipSpace = hand.chips ? CHIP_SPACE : 0;
     const centerX = slotLeft + chipSpace / 2 + slotWidth / 2;
     const maxWidth = slotWidth - chipSpace - 24;
 
     if (hand.active && (hands.length > 1 || row.highlightActive)) {
       // Szoros keret a lapok (és a zseton) köré, hogy a filc felirata szabad maradjon.
       const layout = handLayout(hand.cards.length, centerX, maxWidth);
-      const boxLeft = layout.left - (hand.chips ? 92 : 14);
-      const boxRight = layout.left + layout.total + 14;
+      const boxLeft = layout.left - (hand.chips ? CHIP_SPACE + 4 : 16);
+      const boxRight = layout.left + layout.total + 16;
       ctx.save();
-      ctx.shadowColor = rgba(accent, 0.8);
-      ctx.shadowBlur = 24;
-      drawRoundedRect(ctx, boxLeft, cardsTop - 10, boxRight - boxLeft, CARD_H + 20, 18);
-      ctx.lineWidth = 2.5;
+      ctx.shadowColor = rgba(accent, 0.85);
+      ctx.shadowBlur = 26;
+      drawRoundedRect(ctx, boxLeft, cardsTop - 14, boxRight - boxLeft, CARD_H + 28, 20);
+      ctx.lineWidth = 4;
       ctx.strokeStyle = rgba(accent, 0.9);
       ctx.stroke();
       ctx.restore();
@@ -488,7 +522,7 @@ function drawRow(ctx, row, { cardsTop, labelY, accent }) {
 
     const bounds = drawHand(ctx, hand.cards, centerX, cardsTop, maxWidth);
     if (hand.chips) {
-      drawChips(ctx, bounds.left - 46, cardsTop + CARD_H / 2 + 8, hand.chips.amount, hand.chips.count, accent);
+      drawChips(ctx, bounds.left - CHIP_R - 22, cardsTop + CARD_H / 2 + 6, hand.chips.amount, hand.chips.count, accent);
     }
 
     // Felirat, érték és (a kör végén) az eredmény egy sorban a kéz fölött/alatt, középre.
@@ -497,32 +531,32 @@ function drawRow(ctx, row, { cardsTop, labelY, accent }) {
       ? { fill: 'rgba(255, 123, 134, 0.95)', color: '#2a0006' }
       : tone === 'gold'
         ? { fill: 'rgba(255, 209, 102, 0.97)', color: '#2a1d00', glow: 'rgba(255, 209, 102, 0.8)' }
-        : { fill: 'rgba(7, 22, 18, 0.72)', color: '#ffffff', stroke: 'rgba(255, 255, 255, 0.28)' };
+        : { fill: 'rgba(3, 12, 10, 0.88)', color: '#ffffff', stroke: 'rgba(255, 255, 255, 0.5)' };
     const labelText = hands.length > 1 ? `${index + 1}. KÉZ` : row.label;
-    const valueWidth = Math.max(76, pillWidth(ctx, hand.valueText, 22));
+    const valueWidth = Math.max(96, pillWidth(ctx, hand.valueText, VALUE_PILL_SIZE));
     // Osztott kezeknél nincs hely egy sorban: ott az eredmény a lapokra kerül, mint egy pecsét.
     const inlineResult = hand.result && hands.length === 1;
-    const resultWidth = hand.result ? pillWidth(ctx, hand.result.text, 20) : 0;
-    const pillsWidth = valueWidth + (inlineResult ? 10 + resultWidth : 0);
-    const labelWidth = Math.max(40, Math.min(measureLabel(ctx, labelText, row.plainLabel && hands.length === 1), maxWidth - pillsWidth - 12));
-    const groupLeft = centerX - (labelWidth + 12 + pillsWidth) / 2;
+    const resultWidth = hand.result ? pillWidth(ctx, hand.result.text, RESULT_PILL_SIZE) : 0;
+    const pillsWidth = valueWidth + (inlineResult ? 14 + resultWidth : 0);
+    const labelWidth = Math.max(40, Math.min(measureLabel(ctx, labelText, row.plainLabel && hands.length === 1), maxWidth - pillsWidth - 16));
+    const groupLeft = centerX - (labelWidth + 16 + pillsWidth) / 2;
     if (row.plainLabel && hands.length === 1) {
       drawPlainText(ctx, labelText, groupLeft + labelWidth, labelY, {
-        size: 22, weight: 700, color: 'rgba(240, 246, 255, 0.92)', align: 'right', maxWidth: labelWidth,
+        size: LABEL_SIZE, weight: 800, color: '#ffffff', align: 'right', maxWidth: labelWidth,
       });
     } else {
       drawDisplayText(ctx, labelText, groupLeft, labelY, {
-        size: 22, minSize: 14, maxWidth: labelWidth, color: 'rgba(240, 246, 255, 0.85)', spacing: 6,
+        size: LABEL_SIZE, minSize: 18, maxWidth: labelWidth, color: '#ffffff', spacing: 5,
       });
     }
-    const valueX = groupLeft + labelWidth + 12;
-    drawPill(ctx, hand.valueText, valueX + valueWidth / 2, labelY, { size: 22, minWidth: valueWidth, ...pillStyle });
+    const valueX = groupLeft + labelWidth + 16;
+    drawPill(ctx, hand.valueText, valueX + valueWidth / 2, labelY, { size: VALUE_PILL_SIZE, minWidth: valueWidth, ...pillStyle });
     if (hand.result) {
       const style = RESULT_PILL[hand.result.tone] ?? RESULT_PILL.push;
-      const pillX = inlineResult ? valueX + valueWidth + 10 + resultWidth / 2 : (bounds.left + bounds.right) / 2;
+      const pillX = inlineResult ? valueX + valueWidth + 14 + resultWidth / 2 : (bounds.left + bounds.right) / 2;
       const pillY = inlineResult ? labelY : cardsTop + CARD_H / 2;
       drawPill(ctx, hand.result.text, pillX, pillY, {
-        size: 20,
+        size: RESULT_PILL_SIZE,
         minWidth: resultWidth,
         fill: style.fill,
         color: style.color,
@@ -554,23 +588,23 @@ function drawTile(ctx, y, tile, accent) {
     ctx.stroke();
     ctx.restore();
   }
-  const innerX = x + 20;
-  const innerWidth = width - 40;
-  drawDisplayText(ctx, tile.label, innerX, y + 32, {
-    size: 24, minSize: 16, maxWidth: innerWidth, color: 'rgba(255, 255, 255, 0.7)', spacing: 4,
+  const innerX = x + 22;
+  const innerWidth = width - 44;
+  drawDisplayText(ctx, tile.label, innerX, y + 40, {
+    size: 28, minSize: 18, maxWidth: innerWidth, color: 'rgba(255, 255, 255, 0.78)', spacing: 4,
   });
   if (tile.plainValue) {
-    drawPlainText(ctx, tile.value, innerX, y + 80, {
-      size: 32, weight: 700, color: tile.valueColor ?? '#ffffff', maxWidth: innerWidth,
+    drawPlainText(ctx, tile.value, innerX, y + 104, {
+      size: fitPlainSize(ctx, tile.value, innerWidth, 38, 24, 800), weight: 800, color: tile.valueColor ?? '#ffffff', maxWidth: innerWidth,
     });
   } else {
-    drawDisplayText(ctx, tile.value, innerX, y + 80, {
-      size: 58, minSize: 26, maxWidth: innerWidth, color: tile.valueColor ?? '#ffffff',
-      glow: highlight ? { color: rgba(highlight, 0.55), blur: 20 } : null,
+    drawDisplayText(ctx, tile.value, innerX, y + 104, {
+      size: 74, minSize: 32, maxWidth: innerWidth, color: tile.valueColor ?? '#ffffff',
+      glow: highlight ? { color: rgba(highlight, 0.6), blur: 22 } : null,
     });
   }
   if (tile.sub) {
-    drawPlainText(ctx, tile.sub, innerX, y + TILE_HEIGHT - 26, { size: 19, maxWidth: innerWidth });
+    drawPlainText(ctx, tile.sub, innerX, y + TILE_HEIGHT - 34, { size: 23, weight: 700, color: '#c3d1ec', maxWidth: innerWidth });
   }
 }
 
@@ -631,25 +665,25 @@ async function renderBlackjackTable(state) {
   ctx.fillRect(0, 0, WIDTH, 160);
 
   // Fejléc: bal oldalt a játék neve, középen az állapot, jobb oldalt a játékos és a munkamenet.
-  const headerMid = 60;
-  drawSuit(ctx, '♠', 50, headerMid - 13, 20, 'rgba(255, 255, 255, 0.85)');
-  drawSuit(ctx, '♥', 74, headerMid - 13, 20, '#ff6b78');
-  drawSuit(ctx, '♣', 50, headerMid + 13, 20, 'rgba(255, 255, 255, 0.85)');
-  drawSuit(ctx, '♦', 74, headerMid + 13, 20, '#ff6b78');
-  drawDisplayText(ctx, state.heading ?? 'BLACKJACK', 96, headerMid, {
-    size: 30, minSize: 20, maxWidth: 190, color: 'rgba(255, 255, 255, 0.9)', spacing: 4,
+  const headerMid = 64;
+  drawSuit(ctx, '♠', 50, headerMid - 15, 24, '#ffffff');
+  drawSuit(ctx, '♥', 78, headerMid - 15, 24, '#ff6b78');
+  drawSuit(ctx, '♣', 50, headerMid + 15, 24, '#ffffff');
+  drawSuit(ctx, '♦', 78, headerMid + 15, 24, '#ff6b78');
+  drawDisplayText(ctx, state.heading ?? 'BLACKJACK', 104, headerMid, {
+    size: 34, minSize: 22, maxWidth: 200, color: '#ffffff', spacing: 4,
   });
   drawDisplayText(ctx, state.title, WIDTH / 2, headerMid, {
-    size: 70, minSize: 38, maxWidth: 520, color: tone.title, align: 'center', spacing: 8,
-    glow: { color: rgba(accent, 0.75), blur: 30 },
+    size: 84, minSize: 44, maxWidth: 500, color: tone.title, align: 'center', spacing: 8,
+    glow: { color: rgba(accent, 0.8), blur: 30 },
   });
   if (state.player) {
-    drawPlainText(ctx, state.player, WIDTH - 36, headerMid - 16, {
-      size: 24, weight: 700, color: 'rgba(240, 246, 255, 0.95)', align: 'right', maxWidth: 250,
+    drawPlainText(ctx, state.player, WIDTH - 34, headerMid - 18, {
+      size: 30, weight: 800, color: '#ffffff', align: 'right', maxWidth: 260,
     });
   }
   if (state.info) {
-    drawPlainText(ctx, state.info, WIDTH - 36, headerMid + 16, { size: 18, align: 'right', maxWidth: 250 });
+    drawPlainText(ctx, state.info, WIDTH - 34, headerMid + 20, { size: fitPlainSize(ctx, state.info, 260, 22, 17, 700), weight: 700, color: '#c3d1ec', align: 'right', maxWidth: 260 });
   }
 
   drawTable(ctx, accent);
@@ -657,10 +691,11 @@ async function renderBlackjackTable(state) {
     drawArcText(ctx, state.feltText, FELT.x + FELT.width / 2, FELT.y + FELT.height / 2 - 880, 900);
   }
 
-  const topCards = FELT.y + 56;
-  const bottomCards = FELT.y + FELT.height - CARD_H - 56;
-  if (state.top) drawRow(ctx, state.top, { cardsTop: topCards, labelY: FELT.y + 30, accent });
-  if (state.bottom) drawRow(ctx, state.bottom, { cardsTop: bottomCards, labelY: FELT.y + FELT.height - 30, accent });
+  // Felül az osztó (felirat a lapok fölött), alul a játékos (felirat a lapok alatt), köztük bő hely.
+  const topCards = FELT.y + 80;
+  const bottomCards = FELT.y + FELT.height - CARD_H - 80;
+  if (state.top) drawRow(ctx, state.top, { cardsTop: topCards, labelY: FELT.y + 40, accent });
+  if (state.bottom) drawRow(ctx, state.bottom, { cardsTop: bottomCards, labelY: FELT.y + FELT.height - 40, accent });
 
   (state.tiles ?? []).slice(0, 3).forEach((tile, index) => {
     drawTile(ctx, TABLE.y + index * (TILE_HEIGHT + TILE_GAP), tile, accent);
