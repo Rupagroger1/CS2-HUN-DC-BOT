@@ -4,7 +4,7 @@
 // és a /aktivitás kártyáján (flatCard.js); 1100 px széles, a Discord kb. a felét mutatja.
 const { createCanvas } = require('@napi-rs/canvas');
 const { drawRoundedRect, drawCirclePath, drawAvatar } = require('./leaderboardCard');
-const { drawSeasonDecor, drawSantaHat } = require('./seasonDecor');
+const { drawSeasonDecor, drawFrostRing } = require('./seasonDecor');
 const {
   COLORS: BASE_COLORS,
   ensureFont,
@@ -215,11 +215,10 @@ async function renderServerInfoCard(data) {
   ctx.clip();
   drawBackground(ctx, WIDTH, height, { decor: false });
   drawBanner(ctx, data.bannerImage, data.bannerFocusY);
-  // Télen a téli-karácsonyi dísz a banner fölé kerül (a fényfüzér a kártya tetején, a pelyhek a banneren is), az ikon
-  // pedig mikulássapkát kap, mint a weboldal logója.
+  // Télen a téli dísz a banner fölé kerül (a dér és a kristály a banneren is), az ikon pedig jégkék gyűrűt kap.
   const season = drawSeasonDecor(ctx, WIDTH, height);
   drawServerIcon(ctx, iconCenterX, iconCenterY, data.iconImage, data.name);
-  if (season) drawSantaHat(ctx, iconCenterX - ICON_SIZE * 0.2, iconCenterY - ICON_SIZE * 0.36, ICON_SIZE * 0.72, -0.4);
+  if (season) drawFrostRing(ctx, iconCenterX, iconCenterY, ICON_SIZE / 2 + ICON_RING / 2, { width: 3 });
   drawIdentity(ctx, data, textX, BANNER_HEIGHT);
   drawKpiRow(ctx, data.kpis, PAD, kpiY, WIDTH - PAD * 2);
   drawFacts(ctx, data.facts, PAD, factsY, WIDTH - PAD * 2, rowCount);

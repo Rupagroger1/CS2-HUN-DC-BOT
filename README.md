@@ -81,8 +81,9 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
   `weeklyXpHighlightsService.js` (heti összefoglaló), `vipReward.js` (a régi 25/25-ös VIP-jutalom, alapból kikapcsolva),
   `vipWelcome.js` (a VIP mint támogatói köszönet: üzenet a rang megkapásakor, Steam-kötés).
 - `services/seasonDecor.js`: téli-karácsonyi hangulat nov. 15. – jan. 6. (a weboldallal és a CS2 szerverrel azonos
-  napokon): évszakos állapotszöveg, és minden képes kártyán fényfüzér a kártya tetején, halvány dér és hópelyhek,
-  piros–jégkék ünnepi fény, a szerverinfó ikonján mikulássapka; a megvásárolt kártyatémát nem díszíti
+  napokon): évszakos állapotszöveg, és minden képes kártyán letisztult téli réteg – jégkék fényvonal és dér a kártya
+  tetején, egy nagy jégkristály vízjelként, finom hóesés, piros–jégkék ünnepi fény, a szerverinfó ikonján jégkék gyűrű;
+  a megvásárolt kártyatémát nem díszíti
   (`SEASON_THEME`; próba: `scripts/season-test/season.js`).
 
 **Kártyák (képek)**
