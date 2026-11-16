@@ -1,20 +1,24 @@
-// A lapos, sötét kártyák közös alapja (/aktivitás, /szerver-info): színek, Inter betű, szövegrajzolás,
-// panel és elválasztó vonal. 1100 px széles képekhez méretezve, a Discord ezt kb. 50%-on mutatja.
+// Az adatgazdag kártyák közös alapja (/aktivitás, /szerver-info, /láda): színek, Inter betű, szövegrajzolás, panel,
+// elválasztó vonal és cím. 1100 px széles képekhez méretezve, a Discord ezt kb. 50%-on mutatja.
+//
+// 2026-11-16 óta (a tulajdonos kérése: „az egésznek hasonló legyen a stílusa, designja”) ugyanazon a képi családon
+// vannak, mint a toplista: a közös hangulatos háttér (drawAmbientBackground), üveghatású panelek (cardWidgets.drawPanel)
+// és középre írt, derengő cím (drawCardHeader). Télen a háttér a közös téli-karácsonyi díszt is megkapja (seasonDecor.js).
 const path = require('path');
 const { GlobalFonts } = require('@napi-rs/canvas');
-const { fillRoundedRect, truncateToWidth } = require('./leaderboardCard');
+const { truncateToWidth, drawAmbientBackground } = require('./leaderboardCard');
+const { drawPanel: drawGlassPanel } = require('./cardWidgets');
+const { drawSeasonDecor } = require('./seasonDecor');
 
-const PANEL_RADIUS = 16;
+const PANEL_RADIUS = 20;
 
 const COLORS = {
-  backgroundTop: '#0e1524',
-  backgroundBottom: '#0a0f19',
-  panel: '#121b2b',
-  panelStroke: 'rgba(160, 185, 230, 0.10)',
-  divider: 'rgba(160, 185, 230, 0.10)',
-  text: '#eaf0fa',
-  secondary: '#a7b4ca',
-  muted: '#8290a8',
+  // Átlátszatlan, a panelekkel egyező sötétkék (ahol a felületnek takarnia kell, pl. a láda szalagja alatt).
+  well: '#111b2f',
+  divider: 'rgba(172, 206, 255, 0.12)',
+  text: '#eef4ff',
+  secondary: '#b4c3df',
+  muted: '#91a2c2',
 };
 
 // Az Inter változtatható betű: a vastagságot a „wght” tengely adja, a ctx.font súlya csak a
@@ -111,16 +115,24 @@ function wrapText(ctx, text, maxWidth, maxLines, size, weight) {
   return result;
 }
 
-function drawBackground(ctx, width, height) {
-  const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, COLORS.backgroundTop);
-  gradient.addColorStop(1, COLORS.backgroundBottom);
-  ctx.fillStyle = gradient;
+// A toplista hátterével azonos: hangulatos átmenet, fények; felül középen halvány jégkék derengés a cím mögött. Télen
+// utána a közös téli-karácsonyi dísz (dér, hópelyhek, fényfüzér, ünnepi fény) jön; decor: false, ha a hívó maga
+// rajzolja (pl. egy fejléckép után).
+function drawBackground(ctx, width, height, { decor = true } = {}) {
+  drawAmbientBackground(ctx, width, height);
+  // Kicsit sötétebb a toplistánál: ezeken a kártyákon sok az apró szám és a diagram.
+  ctx.fillStyle = 'rgba(6, 10, 22, 0.22)';
   ctx.fillRect(0, 0, width, height);
+  const spot = ctx.createRadialGradient(width / 2, 40, 30, width / 2, 40, 380);
+  spot.addColorStop(0, 'rgba(111, 216, 255, 0.10)');
+  spot.addColorStop(1, 'rgba(111, 216, 255, 0)');
+  ctx.fillStyle = spot;
+  ctx.fillRect(0, 0, width, height);
+  if (decor) drawSeasonDecor(ctx, width, height);
 }
 
 function drawPanel(ctx, x, y, width, height) {
-  fillRoundedRect(ctx, x + 0.5, y + 0.5, width - 1, height - 1, PANEL_RADIUS, COLORS.panel, COLORS.panelStroke);
+  drawGlassPanel(ctx, x, y, width, height);
 }
 
 function drawVerticalDivider(ctx, x, top, bottom) {

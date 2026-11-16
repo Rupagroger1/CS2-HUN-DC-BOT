@@ -1,9 +1,11 @@
 // A /láda-nyitás képe, a játékbeli ládanyitás mintájára: fent a láda, középen a skinek szalagja egy
 // jelzővonallal, alul az eredmény. Három fázis: „spin” (gyors, elmosódott szalag), „slow” (lassul, a nyeremény
-// már közeledik), „final” (megállt, a nyeremény középen, a többi elhalványul). Lapos, sötét stílus
-// (flatCard.js), 1100 px széles, a Discord kb. a felét mutatja.
+// már közeledik), „final” (megállt, a nyeremény középen, a többi elhalványul). A toplista képi családján
+// (flatCard.js: közös háttér, üvegpanelek, derengő cím), 1100 px széles, a Discord kb. a felét mutatja.
 const { createCanvas } = require('@napi-rs/canvas');
-const { drawRoundedRect, fillRoundedRect, loadAvatarImage } = require('./leaderboardCard');
+const {
+  drawRoundedRect, fillRoundedRect, loadAvatarImage, drawCardHeader,
+} = require('./leaderboardCard');
 const {
   COLORS: BASE_COLORS,
   ensureFont,
@@ -18,9 +20,9 @@ const crateImages = require('./crateImages.json');
 
 const WIDTH = 1100;
 const PAD = 24;
-const GAP = 12;
-const OUTER_RADIUS = 24;
-const HEADER_HEIGHT = 56;
+const GAP = 14;
+const OUTER_RADIUS = 26;
+const HEADER_HEIGHT = 72;
 const REEL_HEIGHT = 236;
 const RESULT_HEIGHT = 148;
 const TILE_WIDTH = 184;
@@ -35,7 +37,7 @@ const IMAGE_TIMEOUT_MS = 2500;
 
 const COLORS = {
   ...BASE_COLORS,
-  tile: '#172235',
+  tile: '#18253c',
   marker: '#f2c14e',
   neutral: '#5b6b86',
 };
@@ -155,7 +157,7 @@ function drawTile(ctx, item, left, top, { hideSpecial }) {
 function renderStrip(strip, winnerIndex, offset, width, { hideSpecial, final }) {
   const canvas = createCanvas(width, REEL_HEIGHT);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = COLORS.panel;
+  ctx.fillStyle = COLORS.well;
   ctx.fillRect(0, 0, width, REEL_HEIGHT);
   const centerX = width / 2;
   const top = (REEL_HEIGHT - TILE_HEIGHT) / 2;
@@ -165,7 +167,7 @@ function renderStrip(strip, winnerIndex, offset, width, { hideSpecial, final }) 
     if (left > width || left + TILE_WIDTH < 0) return;
     drawTile(ctx, item, left, top, { hideSpecial: hideSpecial || (final && index !== winnerIndex) });
     if (final && index !== winnerIndex) {
-      fillRoundedRect(ctx, left, top, TILE_WIDTH, TILE_HEIGHT, 10, 'rgba(13, 19, 31, 0.62)');
+      fillRoundedRect(ctx, left, top, TILE_WIDTH, TILE_HEIGHT, 10, 'rgba(12, 19, 33, 0.62)');
     }
   });
   if (final) {
@@ -195,7 +197,7 @@ function drawReel(ctx, data, x, y, width) {
   });
 
   ctx.save();
-  drawRoundedRect(ctx, x + 1, y + 1, width - 2, REEL_HEIGHT - 2, 15);
+  drawRoundedRect(ctx, x + 1, y + 1, width - 2, REEL_HEIGHT - 2, 19);
   ctx.clip();
   // Mozgás-elmosás: n eltolt példány egyenlő súlyú átlaga (az i. rétegé 1/(i+1)).
   for (let pass = 0; pass < phase.blurPasses; pass += 1) {
@@ -208,8 +210,8 @@ function drawReel(ctx, data, x, y, width) {
   // A két szélén elhalványul, mint a játékban.
   for (const [from, to] of [[x, x + 150], [x + width, x + width - 150]]) {
     const fade = ctx.createLinearGradient(from, 0, to, 0);
-    fade.addColorStop(0, 'rgba(18, 27, 43, 0.95)');
-    fade.addColorStop(1, 'rgba(18, 27, 43, 0)');
+    fade.addColorStop(0, 'rgba(17, 27, 47, 0.95)');
+    fade.addColorStop(1, 'rgba(17, 27, 47, 0)');
     ctx.fillStyle = fade;
     ctx.fillRect(Math.min(from, to), y, 150, REEL_HEIGHT);
   }
@@ -230,19 +232,21 @@ function drawReel(ctx, data, x, y, width) {
   ctx.restore();
 }
 
+// Mint a toplistán: középen a láda neve derengő címként, jobbra az ár címkében; ha megvan, a láda képe balra.
 function drawHeader(ctx, data, x, y, width) {
   const midY = y + HEADER_HEIGHT / 2;
-  let textX = x + 4;
   if (data.crateImage) {
-    drawImageContain(ctx, data.crateImage, x + 36, midY, 72, 54);
-    textX = x + 84;
+    drawImageContain(ctx, data.crateImage, x + 44, midY, 88, 66);
   }
-  const right = x + width - 4;
-  const priceWidth = drawText(ctx, data.priceText, right, centeredBaseline(midY, 24), { size: 24, weight: 600, align: 'right' });
-  drawText(ctx, 'Ár', right - priceWidth - 12, centeredBaseline(midY, 22), { size: 22, weight: 500, color: COLORS.muted, align: 'right' });
-  const maxWidth = right - priceWidth - 60 - textX;
-  const size = fitSize(ctx, data.crateName, maxWidth, 34, 26, 800);
-  drawText(ctx, data.crateName, textX, centeredBaseline(midY, size), { size, weight: 800, maxWidth });
+  drawCardHeader(ctx, {
+    title: data.crateName,
+    rightLabel: data.priceText ? `Ár: ${data.priceText}` : null,
+    contentX: x,
+    contentWidth: width,
+    midY,
+    baseSize: 46,
+    minSize: 30,
+  });
 }
 
 function drawResult(ctx, data, x, y, width) {

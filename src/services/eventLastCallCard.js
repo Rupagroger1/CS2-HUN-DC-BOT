@@ -9,6 +9,7 @@
 //   és azzal, hány jegy járna nekik.
 // - Lábléc: a teendő, és ha nem fér ki mindenki, hogy még hányan vannak.
 const { createCanvas } = require('@napi-rs/canvas');
+const { drawSeasonDecor } = require('./seasonDecor');
 const {
   IMAGE_FONT,
   IMAGE_HEADING_FONT,
@@ -244,6 +245,8 @@ async function renderEventLastCallCard({
   warm.addColorStop(1, 'rgba(255, 140, 50, 0)');
   ctx.fillStyle = warm;
   ctx.fillRect(0, 0, CARD_WIDTH, cardHeight);
+  // Télen a közös téli-karácsonyi dísz (seasonDecor.js).
+  drawSeasonDecor(ctx, CARD_WIDTH, cardHeight);
 
   let cursorY = CARD_PADDING;
   await drawEventHeader(ctx, contentX, cursorY, contentWidth, { prize, endTime, now, kicker: 'COMMUNITY EVENT · UTOLSÓ HÍVÁS' });

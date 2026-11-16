@@ -56,10 +56,37 @@ const plain = pixels(() => false);
 check('díszítés: nyáron (nincs szakasz) semmit nem rajzol', off.drew === false && off.data.equals(plain.data));
 check('díszítés: télen rajzol, és mindig ugyanazt a mintát (a kártyák nem „villognak”)', on.drew === true && !on.data.equals(plain.data)
   && on.data.equals(again.data));
-let maxLift = 0;
-for (let i = 0; i < on.data.length; i += 4) maxLift = Math.max(maxLift, on.data[i] - plain.data[i]);
-check('díszítés: halvány (egyetlen képpont sem világosodik 110-nél többet a 255-ös skálán), a szöveg olvasható marad',
-  maxLift > 0 && maxLift <= 110, `legnagyobb világosodás: ${maxLift}`);
+// A legnagyobb világosodás (bármelyik színcsatornán) a [fromY, toY) sorokban.
+function maxLiftIn(data, base, fromY = 0, toY = 200) {
+  let lift = 0;
+  for (let y = fromY; y < toY; y += 1) {
+    for (let x = 0; x < 600; x += 1) {
+      const i = (y * 600 + x) * 4;
+      for (let c = 0; c < 3; c += 1) lift = Math.max(lift, data[i + c] - base[i + c]);
+    }
+  }
+  return lift;
+}
+const overlay = pixels((ctx) => { season.drawWinterOverlay(ctx, 600, 200); return true; });
+const overlayLift = maxLiftIn(overlay.data, plain.data);
+check('díszítés: a dér és a hópelyhek halványak (egyetlen képpont sem világosodik 110-nél többet a 255-ös skálán)',
+  overlayLift > 0 && overlayLift <= 110, `legnagyobb világosodás: ${overlayLift}`);
+const depth = season.LIGHT_STRING_DEPTH;
+const belowLift = maxLiftIn(on.data, plain.data, depth, 200);
+check(`díszítés: a fényfüzér alatt (${depth}. sortól) az egész dísz (ünnepi fény + dér + pelyhek) is halvány marad, a szöveg olvasható`,
+  belowLift > 0 && belowLift <= 110, `legnagyobb világosodás: ${belowLift}`);
+const lightsOnly = pixels((ctx) => { season.drawLightString(ctx, 600); return true; });
+const lightsBelow = maxLiftIn(lightsOnly.data, plain.data, depth, 200);
+const lightsAbove = maxLiftIn(lightsOnly.data, plain.data, 0, depth);
+check(`fényfüzér: csak a kártya felső ${depth} képpontjában rajzol (a tartalomba nem lóg bele), ott jól látható`,
+  lightsBelow === 0 && lightsAbove > 120, `fent: ${lightsAbove}, lent: ${lightsBelow}`);
+const noLights = pixels((ctx) => season.drawSeasonDecor(ctx, 600, 200, { phase: 'winter', lights: false }));
+const glowAndOverlay = pixels((ctx) => { season.drawHolidayGlow(ctx, 600, 200); season.drawWinterOverlay(ctx, 600, 200); return true; });
+check('díszítés: lights: false mellett nincs fényfüzér (csak az ünnepi fény és a dér)', noLights.data.equals(glowAndOverlay.data));
+const hat = pixels((ctx) => { season.drawSantaHat(ctx, 300, 100, 90, -0.4); return true; });
+let red = 0;
+for (let i = 0; i < hat.data.length; i += 4) if (hat.data[i] > 170 && hat.data[i + 1] < 80 && hat.data[i + 2] < 90) red += 1;
+check('mikulássapka: piros sapka (a weboldal logóján lévő rajz)', red > 800, `piros képpontok: ${red}`);
 
 // --- Kártyák --------------------------------------------------------------------------------------------------------
 (async () => {
@@ -74,6 +101,83 @@ check('díszítés: halvány (egyetlen képpont sem világosodik 110-nél többe
   const listOn = await render('on', () => renderRankedListCard(list));
   const listOff = await render('off', () => renderRankedListCard(list));
   check('toplista-kártya: télen díszítve, kikapcsolva a régi kép', !listOn.equals(listOff));
+
+  // A felújított kártyák (2026-11-16): mind a közös téli-karácsonyi díszt kapják; a megvásárolt kártyatémát nem díszítjük.
+  const { generateRankCard, generateCreditCard, getThemeById } = require(src('rankCard.js'));
+  const rankInput = {
+    avatarUrl: null, username: 'Próba', userId: '1', overallRank: 3, profileStats: { level: 12 },
+    textStats: { level: 7, xpIntoLevel: 50, xpForNextLevel: 100 }, voiceStats: { level: 5, xpIntoLevel: 10, xpForNextLevel: 100 },
+    extraStats: { totalMessages: 1200, voiceMinutes: 300 },
+  };
+  const rankOn = await render('on', () => generateRankCard(rankInput));
+  const rankOff = await render('off', () => generateRankCard(rankInput));
+  check('/rank kártya: alap témával télen díszítve, kikapcsolva a régi kép', !rankOn.equals(rankOff));
+  const themeId = require(src('services/cardThemeShop.js')).CARD_THEME_CATALOG
+    .map((entry) => entry.themeId).find((id) => getThemeById(id));
+  if (themeId && getThemeById(themeId)) {
+    // A témák zajrétege Math.random-ot használ: a két rajzolás csak rögzített véletlenforrással vethető össze.
+    const realRandom = Math.random;
+    const seeded = (fn) => async () => {
+      let state = 12345;
+      Math.random = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+      try { return await fn(); } finally { Math.random = realRandom; }
+    };
+    const themedOn = await render('on', seeded(() => generateRankCard({ ...rankInput, equippedThemeId: themeId })));
+    const themedOff = await render('off', seeded(() => generateRankCard({ ...rankInput, equippedThemeId: themeId })));
+    check(`/rank kártya: a megvásárolt témát (${themeId}) télen sem díszítjük`, themedOn.equals(themedOff));
+  } else {
+    check('/rank kártya: van megvásárolható téma a próbához', false, 'nem találtam témát');
+  }
+  const creditInput = { username: 'Próba', avatarUrl: null, balance: 128450, nextLevelReward: 2500, lastPayoutAt: Date.now() - 3 * 864e5,
+    totalMessages: 1200, voiceSeconds: 18000, profileLevel: 12 };
+  const creditOn = await render('on', () => generateCreditCard(creditInput));
+  const creditOff = await render('off', () => generateCreditCard(creditInput));
+  const { loadImage } = require('@napi-rs/canvas');
+  const creditImage = await loadImage(creditOn);
+  check('/kredit kártya: a /rank kártya családján (1100 px széles), télen díszítve',
+    creditImage.width === 1100 && creditImage.height === require(src('rankCard.js')).CREDIT_CARD_HEIGHT && !creditOn.equals(creditOff),
+    `${creditImage.width}×${creditImage.height}`);
+  const hugeCredit = await render('off', () => generateCreditCard({ ...creditInput, balance: 987654321, nextLevelReward: 123456789, username: 'Nagyon hosszú nevű játékos a szerveren' }));
+  check('/kredit kártya: kilencjegyű egyenleggel és hosszú névvel is elkészül', hugeCredit.length > 10_000);
+
+  const day = (offset) => new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+  const { renderActivityCard } = require(src('services/activityCard.js'));
+  const series = [6, 5, 4, 3, 2, 1, 0].map((offset, index) => ({ day: day(offset), messages: 100 + index * 10, voice: 300 + index * 20 }));
+  const activity = {
+    summary: {
+      period: { label: 'Elmúlt 7 nap', dayKeys: series.map((point) => point.day) }, series, messages: 900, voiceMinutes: 4000, chatters: 40,
+      voiceUsers: 20, commands: 120, joins: 14, leaves: 6, peak: { at: Date.now(), count: 30 }, deltas: { messagesPercent: 5 },
+      compareLabel: 'előző 7 naphoz képest', generatedAt: Date.now(), trackingStartedAt: Date.now() - 60 * 864e5, partialCoverage: false,
+    },
+    rows: { chatters: [{ name: 'Anna', value: 100 }], voiceUsers: [{ name: 'Béla', value: 200 }], channels: [{ name: 'általános', value: 300 }] },
+  };
+  const activityOn = await render('on', () => renderActivityCard(activity));
+  const activityOff = await render('off', () => renderActivityCard(activity));
+  check('/aktivitás kártya: télen díszítve, kikapcsolva a régi kép (egyszer díszít, nem kétszer)', !activityOn.equals(activityOff));
+
+  const { renderCrateCard } = require(src('services/crateCard.js'));
+  const strip = Array.from({ length: 9 }, (_, index) => ({ name: `AK-47 | Próba ${index}`, color: ['blue', 'purple', 'pink'][index % 3], image: null }));
+  const crate = { phase: 'final', crateName: 'Próba láda', priceText: '2 500 kredit', crateImage: null, strip, winnerIndex: 4,
+    result: { name: strip[4].name, color: strip[4].color, chanceText: '1%', sellValueText: '100 kredit', balanceText: '1 000 kredit' } };
+  const crateOn = await render('on', () => renderCrateCard(crate));
+  const crateOff = await render('off', () => renderCrateCard(crate));
+  check('/láda kártya: télen díszítve, kikapcsolva a régi kép', !crateOn.equals(crateOff));
+
+  const { renderServerInfoCard } = require(src('services/serverInfoCard.js'));
+  const server = { name: 'Próba szerver', description: 'Leírás.', kpis: [{ label: 'Tagok', value: '10', sub: 'összesen' }],
+    facts: [[{ label: 'Alapítva', value: '2023' }]], bannerImage: null, iconImage: null };
+  const serverOn = await render('on', () => renderServerInfoCard(server));
+  const serverOff = await render('off', () => renderServerInfoCard(server));
+  check('/szerver-info kártya: télen díszítve (mikulássapka az ikonon), kikapcsolva a régi kép', !serverOn.equals(serverOff));
+
+  const { renderSlotCard } = require(src('services/slotCard.js'));
+  const { spin } = require(src('services/slotGame.js'));
+  const slotResult = spin(500);
+  const slotInput = { grid: slotResult.grid, stake: 500, balance: 1000, seed: 3, stopped: 3, result: slotResult, session: { spins: 1, net: 0 } };
+  const slotOn = await render('on', () => renderSlotCard(slotInput));
+  const slotOff = await render('off', () => renderSlotCard(slotInput));
+  check('/nyerőgép kártya: télen díszítve, kikapcsolva a régi kép', !slotOn.equals(slotOff));
+
   delete process.env.SEASON_THEME;
   console.log(`\n${passes}/${passes + failures} rendben`);
   process.exit(failures ? 1 : 0);

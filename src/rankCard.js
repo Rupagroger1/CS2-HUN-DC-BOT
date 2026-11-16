@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { fetchWithTimeout } = require('./services/asyncUtils');
 const { normalizeAccentColor, isReadableAccentColor } = require('./services/cardAccent');
+const { truncateToWidth } = require('./services/leaderboardCard');
 // A /rank kártya a szintlépés-kártya vázára épül.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
@@ -44,8 +45,6 @@ const SCANLINE_CONFIG = {
 const AVATAR_VERTICAL_SHIFT = 104;
 const CARD_BOTTOM_MARGIN = 25;
 const CARD_BLOCK_SIZE = CARD_PADDING + AVATAR_SIZE + CARD_BOTTOM_MARGIN + AVATAR_VERTICAL_SHIFT;
-const PRIMARY_FONT_STACK = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
-const HEADING_FONT_STACK = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
 
 
 const CUSTOM_ASSETS_DIR = (() => {
@@ -273,117 +272,6 @@ function withAlpha(color, alpha) {
   }
 
   return color;
-}
-
-function drawGlowText(ctx, text, x, y, options = {}) {
-  if (!text) {
-    return;
-  }
-  const {
-    shadowColor = 'rgba(6, 10, 26, 0.65)',
-    shadowOffsetX = 1.3,
-    shadowOffsetY = 2.6,
-    glowColor = 'rgba(173, 214, 255, 0.4)',
-    glowBlur = 2.6,
-    glowAlpha = 0.95,
-    fillStyle = 'rgba(255, 255, 255, 0.95)',
-  } = options;
-
-  if (shadowColor && (shadowOffsetX !== 0 || shadowOffsetY !== 0)) {
-    ctx.save();
-    ctx.fillStyle = shadowColor;
-    ctx.fillText(text, x + shadowOffsetX, y + shadowOffsetY);
-    ctx.restore();
-  }
-
-  if (glowColor && glowAlpha > 0) {
-    ctx.save();
-    ctx.fillStyle = glowColor;
-    ctx.globalAlpha = glowAlpha;
-    if (glowBlur > 0) {
-      ctx.filter = `blur(${glowBlur}px)`;
-    }
-    ctx.fillText(text, x, y);
-    ctx.restore();
-  }
-
-  ctx.save();
-  ctx.fillStyle = fillStyle;
-  ctx.fillText(text, x, y);
-  ctx.restore();
-}
-
-function drawRankBadge(ctx, text, x, y, options = {}) {
-  if (!ctx || !text) {
-    return;
-  }
-  const fontSize = options.fontSize ?? 22;
-  const paddingX = options.paddingX ?? 10;
-  const paddingY = options.paddingY ?? 6;
-  const radius = options.radius ?? 10;
-  const gradientColors = options.gradientColors ?? ['rgba(120, 210, 255, 0.8)', 'rgba(140, 100, 255, 0.85)'];
-  const align = options.align ?? 'left';
-  const shadowColor = options.shadowColor ?? 'rgba(10, 18, 40, 0.6)';
-  const shadowBlur = options.shadowBlur ?? 12;
-  const shadowOffsetY = options.shadowOffsetY ?? 4;
-  const borderColor = options.borderColor ?? null;
-  const borderWidth = options.borderWidth ?? 1.4;
-  const textFillStyle = options.textFillStyle ?? 'rgba(255, 255, 255, 0.96)';
-  const textGlowColor = options.textGlowColor ?? 'rgba(210, 240, 255, 0.5)';
-  const glossTopAlpha = options.glossTopAlpha ?? 0.35;
-  const glossMidAlpha = options.glossMidAlpha ?? 0.12;
-
-  ctx.save();
-  ctx.font = buildFont(800, fontSize, HEADING_FONT_STACK);
-  const textWidth = ctx.measureText(text).width;
-  const badgeWidth = textWidth + paddingX * 2;
-  const badgeHeight = fontSize + paddingY * 2;
-  const badgeX = align === 'right'
-    ? x - badgeWidth
-    : align === 'center'
-      ? x - badgeWidth / 2
-      : x;
-  const badgeY = y - badgeHeight / 2;
-
-  const badgeGradient = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeWidth, badgeY + badgeHeight);
-  badgeGradient.addColorStop(0, gradientColors[0]);
-  badgeGradient.addColorStop(1, gradientColors[1]);
-  ctx.shadowColor = shadowColor;
-  ctx.shadowBlur = shadowBlur;
-  ctx.shadowOffsetY = shadowOffsetY;
-  ctx.fillStyle = badgeGradient;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeWidth, badgeHeight, radius);
-  ctx.fill();
-
-  const gloss = ctx.createLinearGradient(badgeX, badgeY, badgeX, badgeY + badgeHeight);
-  gloss.addColorStop(0, `rgba(255, 255, 255, ${glossTopAlpha})`);
-  gloss.addColorStop(0.6, `rgba(255, 255, 255, ${glossMidAlpha})`);
-  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = gloss;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeWidth, badgeHeight, radius);
-  ctx.fill();
-
-  if (borderColor) {
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = borderWidth;
-    drawRoundedRect(ctx, badgeX + borderWidth / 2, badgeY + borderWidth / 2, badgeWidth - borderWidth, badgeHeight - borderWidth, Math.max(0, radius - borderWidth / 2));
-    ctx.stroke();
-  }
-
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, text, badgeX + badgeWidth / 2, y, {
-    fillStyle: textFillStyle,
-    shadowColor: 'rgba(6, 10, 26, 0.55)',
-    shadowOffsetX: 0.8,
-    shadowOffsetY: 1.4,
-    glowColor: textGlowColor,
-    glowBlur: 2,
-    glowAlpha: 0.85,
-  });
-  ctx.restore();
 }
 
 function deepClone(value) {
@@ -1626,7 +1514,6 @@ BACKGROUND_THEMES.length = 0;
 BACKGROUND_THEMES.push(MODERN_BACKGROUND_THEME);
 
 const DEFAULT_BACKGROUND_THEME = DYNAMIC_BACKGROUND_THEMES[0];
-const FORCED_BACKGROUND_THEME_ID = (process.env.RANK_CARD_BACKGROUND_THEME ?? '').trim().toLowerCase() || null;
 
 function getThemeById(themeId) {
   if (!themeId) {
@@ -1734,39 +1621,6 @@ function drawAvatarDecorations(ctx, centerX, centerY, avatarRadius, decorations 
     drawAvatarFrameRing(ctx, avatarRadius, decorations.frameId);
   }
   ctx.restore();
-}
-
-function pickBackgroundTheme(combinedLevel = 0) {
-  if (FORCED_BACKGROUND_THEME_ID) {
-    const forced = getThemeById(FORCED_BACKGROUND_THEME_ID);
-    if (forced) {
-      return forced;
-    }
-  }
-
-  if (!Number.isFinite(combinedLevel) || combinedLevel < 0) {
-    return DEFAULT_BACKGROUND_THEME;
-  }
-
-  // Szintenként 1 szöveg + 1 hang (2 combined) után váltunk; 50 téma áll rendelkezésre.
-  const bucket = Math.min(
-    DYNAMIC_BACKGROUND_THEMES.length - 1,
-    Math.floor(combinedLevel / 2),
-  );
-  return DYNAMIC_BACKGROUND_THEMES[bucket] ?? DEFAULT_BACKGROUND_THEME;
-}
-
-// Ha a felhasználó megvásárolt és felszerelt egy kártyatémát, azt használjuk; egyébként a
-// meglévő (jelenleg mindenkinél azonos eredményt adó) pickBackgroundTheme a fallback - ez a
-// függvény sosem változtatja meg azok kinézetét, akik nem vásároltak semmit.
-function resolveCardTheme(equippedThemeId, fallbackLevel) {
-  if (equippedThemeId) {
-    const owned = getThemeById(equippedThemeId);
-    if (owned) {
-      return owned;
-    }
-  }
-  return pickBackgroundTheme(fallbackLevel);
 }
 
 // Kis, csak háttér+overlay renderelésű preview a shop katalógushoz - nincs benne avatar/szöveg,
@@ -1937,11 +1791,6 @@ function applyBackgroundTheme(ctx, theme = DEFAULT_BACKGROUND_THEME) {
 }
 
 
-function buildFont(weight, size, stack = PRIMARY_FONT_STACK) {
-  const resolvedWeight = typeof weight === 'number' ? weight : (weight ?? 400);
-  return `${resolvedWeight} ${size}px ${stack}`;
-}
-
 function normalizeDisplayText(text) {
   if (typeof text !== 'string') {
     return '';
@@ -2028,35 +1877,6 @@ function fillRoundedRect(ctx, x, y, rectInlineSize, rectBlockSize, radius, fillS
   drawRoundedRect(ctx, x, y, rectInlineSize, rectBlockSize, radius);
   ctx.fill();
   ctx.restore();
-}
-
-function applyRoundedMask(ctx, width, blockSize, radius) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = '#fff';
-  drawRoundedRect(ctx, 0, 0, width, blockSize, radius);
-  ctx.fill();
-  ctx.restore();
-}
-
-function paintCardStroke(ctx, width, blockSize, radius) {
-  ctx.save();
-  ctx.lineWidth = 2;
-  const strokeRadius = Math.max(radius - 1, 0);
-  const strokeGradient = ctx.createLinearGradient(0, 0, width, blockSize);
-  strokeGradient.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
-  strokeGradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-  strokeGradient.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
-  ctx.strokeStyle = strokeGradient;
-  drawRoundedRect(ctx, 1, 1, width - 2, blockSize - 2, strokeRadius);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function finalizeCardCanvas(canvas) {
-  const ctx = canvas.getContext('2d');
-  applyRoundedMask(ctx, canvas.width, canvas.height, CARD_RADIUS);
-  paintCardStroke(ctx, canvas.width, canvas.height, CARD_RADIUS);
 }
 
 function paintBackgroundOverlays(ctx, config = DEFAULT_BACKGROUND_THEME.overlay) {
@@ -2645,6 +2465,8 @@ function drawRankCard(ctx, {
       frameId: equippedAvatarFrameId,
       glowId: equippedAvatarGlowId,
     },
+    // Téma nélkül télen a közös téli-karácsonyi dísz; a megvásárolt témát nem díszítjük (az a tag választása).
+    seasonDecor: !theme,
     ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
   });
 
@@ -2677,423 +2499,137 @@ async function generateRankCard({ avatarUrl, ...options }) {
   return canvas.encode('png');
 }
 
-async function generateCreditCard({
+// A /kredit kártyája (2026-11-16 óta a /rank kártya családján, a tulajdonos kérése: „az egésznek hasonló legyen a
+// stílusa, designja”): balra az avatar, középen a szint, a név, az üzenetek és a hangidő, alatta a kifizetés és a
+// következő jutalom; jobbra „KREDIT” és a nagy egyenleg. Arany kiemelés (a kredit színe), a megvásárolt kártyatéma és
+// az avatardíszek ugyanúgy, mint a /rank kártyán; téma nélkül télen a közös téli-karácsonyi dísz.
+const CREDIT_CARD = {
+  height: 300,
+  avatarSize: 176,
+  numberCaption: 92,
+  numberMid: 168,
+  numberSize: 128,
+  glow: 0.15,
+  glowRadius: 250,
+  label: 66,
+  name: 114,
+  nameSize: 44,
+  stats: 160,
+  rows: [212, 256],
+};
+const CREDIT_ACCENT = '#ffd166';
+const CREDIT_NUMBER_WIDTH = 270;
+
+function formatPayoutAge(lastPayoutAt, now = Date.now()) {
+  const timestamp = Number(lastPayoutAt ?? 0);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return 'még nem volt';
+  const diff = Math.max(0, now - timestamp);
+  if (diff < 60_000) return 'most';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} perce`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} órája`;
+  return `${Math.floor(diff / 86_400_000)} napja`;
+}
+
+// Egy adatsor: balra a felirat (mint a /rank kártya CHAT/HANG felirata, kicsit kisebben), jobbra az érték, amely a
+// felirat melletti helyhez igazodik (kisebb betű, végül „…”).
+function drawCreditRow(ctx, x, midY, width, label, value, valueColor = '#ffffff') {
+  const labelWidth = drawSpacedText(ctx, label, x, midY, {
+    font: `900 24px ${DISPLAY_FONT}`,
+    spacing: 3,
+    color: 'rgba(255, 255, 255, 0.72)',
+  });
+  const room = Math.max(40, width - labelWidth - 20);
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  let size = 24;
+  ctx.font = `700 ${size}px ${RANK_CARD_FONT}`;
+  while (size > 16 && ctx.measureText(value).width > room) {
+    size -= 1;
+    ctx.font = `700 ${size}px ${RANK_CARD_FONT}`;
+  }
+  ctx.fillStyle = valueColor;
+  ctx.fillText(truncateToWidth(ctx, value, room), x + width, midY);
+  ctx.restore();
+}
+
+function drawCreditCard(ctx, {
   username,
-  avatarUrl,
-  balance,
-  nextLevelReward,
-  lastPayoutAt,
+  userId = null,
+  avatarImage = null,
+  balance = 0,
+  nextLevelReward = 0,
+  lastPayoutAt = null,
   totalMessages = 0,
   voiceSeconds = 0,
   profileLevel = 0,
   equippedThemeId = null,
   equippedAvatarFrameId = null,
   equippedAvatarGlowId = null,
+  now = Date.now(),
 }) {
-  const avatarDecorations = {
-    frameId: equippedAvatarFrameId,
-    glowId: equippedAvatarGlowId,
-  };
-  ensureFontsRegistered();
-
-  const CREDIT_CARD_HEIGHT = Math.round(CARD_BLOCK_SIZE * 0.9);
-
-  const canvas = createCanvas(CARD_INLINE_SIZE, CARD_BLOCK_SIZE);
-  const ctx = canvas.getContext('2d');
+  const displayName = normalizeDisplayText(username ?? '');
+  const theme = equippedThemeId ? getThemeById(equippedThemeId) : null;
+  const balanceValue = Math.max(0, Math.round(Number(balance) || 0));
 
   ctx.save();
-  drawRoundedRect(ctx, 0, 0, CARD_INLINE_SIZE, CARD_BLOCK_SIZE, CARD_RADIUS);
+  drawRoundedRect(ctx, 0, 0, LEVEL_CARD_WIDTH, CREDIT_CARD.height, CARD_RADIUS);
   ctx.clip();
-
-  const selectedTheme = resolveCardTheme(equippedThemeId, 0);
-  const creditTheme = {
-    ...selectedTheme,
-    overlay: {
-      ...(selectedTheme?.overlay ?? {}),
-      lightStrings: null,
+  const { textX, textWidth } = drawLevelCardFrame(ctx, {
+    layout: CREDIT_CARD,
+    level: profileLevel,
+    accent: CREDIT_ACCENT,
+    avatarImage,
+    displayName,
+    userId: userId ?? displayName,
+    decorations: {
+      frameId: equippedAvatarFrameId,
+      glowId: equippedAvatarGlowId,
     },
-  };
-  applyBackgroundTheme(ctx, creditTheme);
-  applyNoiseOverlay(ctx);
-  ctx.restore();
+    seasonDecor: !theme,
+    number: {
+      caption: 'KREDIT',
+      text: formatNumber(balanceValue),
+      width: CREDIT_NUMBER_WIDTH,
+      minSize: 44,
+    },
+    ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
+  });
 
+  drawSpacedText(ctx, `SZINT ${formatNumber(profileLevel)}`, textX, CREDIT_CARD.label, {
+    font: `900 32px ${DISPLAY_FONT}`,
+    color: CREDIT_ACCENT,
+    spacing: 4,
+  });
+  drawLevelCardName(ctx, displayName, textX, CREDIT_CARD.name, textWidth, CREDIT_CARD.nameSize);
+  const voiceMinutes = Math.max(0, Math.round((Number(voiceSeconds) || 0) / 60));
+  drawRankStats(ctx, textX, CREDIT_CARD.stats, textWidth, [
+    { value: formatNumber(totalMessages), unit: ' üzenet' },
+    { value: formatExtraStatsDuration(voiceMinutes), unit: ' hangban' },
+  ]);
+
+  const [payoutY, rewardY] = CREDIT_CARD.rows;
+  const lineY = Math.round((payoutY + rewardY) / 2) + 0.5;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(textX, lineY);
+  ctx.lineTo(textX + textWidth, lineY);
+  ctx.stroke();
+  ctx.restore();
+  drawCreditRow(ctx, textX, payoutY, textWidth, 'UTOLSÓ KIFIZETÉS', formatPayoutAge(lastPayoutAt, now));
+  drawCreditRow(ctx, textX, rewardY, textWidth, 'KÖVETKEZŐ JUTALOM', `+${formatNumber(nextLevelReward)} kredit`, CREDIT_ACCENT);
+
+  ctx.restore();
+}
+
+async function generateCreditCard({ avatarUrl, ...options }) {
+  ensureFontsRegistered();
+  ensureDisplayFont();
   const avatarImage = await fetchImage(avatarUrl);
-
-  const cropOffsetY = Math.round((CARD_BLOCK_SIZE - CREDIT_CARD_HEIGHT) / 2);
-  const outerMargin = 26;
-  const contentGapX = 18;
-  const metricColumnGap = 18;
-  const metricRowGap = 15;
-  const creditAvatarSize = 132;
-  const leftCardX = outerMargin;
-  const leftCardY = cropOffsetY + outerMargin;
-  const leftCardWidth = 390;
-  const leftCardHeight = CREDIT_CARD_HEIGHT - (outerMargin * 2);
-  const balancePanelX = leftCardX + 18;
-  const balancePanelWidth = leftCardWidth - 36;
-  const balancePanelHeight = 68;
-  const balancePanelY = leftCardY + leftCardHeight - balancePanelHeight - 14;
-  const rightGridX = leftCardX + leftCardWidth + contentGapX;
-  const rightGridY = leftCardY;
-  const rightGridWidth = CARD_INLINE_SIZE - outerMargin - rightGridX;
-  const metricWidth = Math.floor((rightGridWidth - metricColumnGap) / 2);
-  const metricHeight = Math.floor((leftCardHeight - metricRowGap) / 2);
-  const avatarCenterX = leftCardX + 34 + creditAvatarSize / 2;
-  const avatarCenterY = leftCardY + 64;
-  const avatarRadius = creditAvatarSize / 2;
-
-  const fitTextToWidth = (text, options = {}) => {
-    const {
-      maxWidth,
-      baseSize,
-      minSize = 12,
-      weight = 700,
-      stack = PRIMARY_FONT_STACK,
-    } = options;
-    const normalizedText = normalizeDisplayText(text ?? '');
-    const appendEllipsis = (value) => (value.endsWith('…') ? value : `${value}…`);
-    const measure = (value, size) => {
-      ctx.font = buildFont(weight, size, stack);
-      return ctx.measureText(value).width;
-    };
-
-    let fontSize = baseSize;
-    let resolvedText = normalizedText;
-    let width = measure(resolvedText, fontSize);
-
-    while (fontSize > minSize && width > maxWidth) {
-      fontSize -= 1;
-      width = measure(resolvedText, fontSize);
-    }
-
-    if (width > maxWidth) {
-      const chars = Array.from(resolvedText);
-      while (chars.length > 1 && measure(appendEllipsis(chars.join('')), fontSize) > maxWidth) {
-        chars.pop();
-      }
-      resolvedText = appendEllipsis(chars.join(''));
-      width = measure(resolvedText, fontSize);
-    }
-
-    return { text: resolvedText, fontSize, width };
-  };
-
-  const drawGlassPanel = (x, y, width, height, options = {}) => {
-    const {
-      radius = 28,
-      accent = null,
-      accentWidth = 5,
-      showAccent = false,
-      gradientStart = 'rgba(15, 34, 62, 0.78)',
-      gradientEnd = 'rgba(37, 48, 104, 0.64)',
-      borderColor = 'rgba(180, 218, 255, 0.12)',
-    } = options;
-
-    ctx.save();
-    const panelGradient = ctx.createLinearGradient(x, y, x + width, y + height);
-    panelGradient.addColorStop(0, gradientStart);
-    panelGradient.addColorStop(1, gradientEnd);
-    ctx.fillStyle = panelGradient;
-    drawRoundedRect(ctx, x, y, width, height, radius);
-    ctx.fill();
-
-    const gloss = ctx.createLinearGradient(x, y, x, y + height);
-    gloss.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-    gloss.addColorStop(0.45, 'rgba(255, 255, 255, 0.05)');
-    gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = gloss;
-    drawRoundedRect(ctx, x, y, width, height, radius);
-    ctx.fill();
-
-    if (accent && showAccent) {
-      const accentGradient = ctx.createLinearGradient(x + 18, y + 16, x + 18, y + height - 16);
-      accentGradient.addColorStop(0, withAlpha(accent, 0.95));
-      accentGradient.addColorStop(1, withAlpha(accent, 0.28));
-      fillRoundedRect(ctx, x + 16, y + 16, accentWidth, height - 32, accentWidth / 2, accentGradient);
-    }
-
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 1.2;
-    drawRoundedRect(ctx, x + 0.6, y + 0.6, width - 1.2, height - 1.2, Math.max(0, radius - 0.6));
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  const drawMetricPanel = ({
-    x,
-    y,
-    width,
-    height,
-    label,
-    value,
-    accent,
-    valueColor,
-    valueSize = 26,
-  }) => {
-    drawGlassPanel(x, y, width, height, {
-      radius: 24,
-      accent,
-      gradientStart: 'rgba(19, 37, 70, 0.74)',
-      gradientEnd: 'rgba(48, 55, 118, 0.58)',
-    });
-
-    const labelX = x + 24;
-    const labelY = y + 18;
-    const valueX = x + 24;
-    const valueMaxWidth = width - 48;
-    const fit = fitTextToWidth(value, {
-      maxWidth: valueMaxWidth,
-      baseSize: valueSize,
-      minSize: 22,
-      weight: 800,
-      stack: HEADING_FONT_STACK,
-    });
-
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    // A felirat a csempe szélességéhez igazodik (hosszabb címkénél kicsit kisebb betű, végül „…”).
-    const labelFit = fitTextToWidth(label, {
-      maxWidth: valueMaxWidth,
-      baseSize: 22,
-      minSize: 18,
-      weight: 600,
-      stack: PRIMARY_FONT_STACK,
-    });
-    ctx.font = buildFont(600, labelFit.fontSize, PRIMARY_FONT_STACK);
-    ctx.fillStyle = 'rgba(215, 232, 255, 0.86)';
-    ctx.fillText(labelFit.text, labelX, labelY);
-
-    ctx.font = buildFont(800, fit.fontSize, HEADING_FONT_STACK);
-    drawGlowText(ctx, fit.text, valueX, y + height - 26, {
-      fillStyle: valueColor ?? accent ?? 'rgba(255, 255, 255, 0.96)',
-      shadowColor: 'rgba(6, 10, 26, 0.62)',
-      shadowOffsetX: 0.8,
-      shadowOffsetY: 1.6,
-      glowColor: withAlpha(accent ?? 'rgba(160, 220, 255, 0.95)', 0.36),
-      glowBlur: 1.8,
-      glowAlpha: 0.86,
-    });
-    ctx.restore();
-  };
-
-  drawGlassPanel(leftCardX, leftCardY, leftCardWidth, leftCardHeight, {
-    radius: 30,
-    accent: 'rgba(120, 210, 255, 0.92)',
-    gradientStart: 'rgba(18, 38, 70, 0.82)',
-    gradientEnd: 'rgba(34, 46, 96, 0.66)',
-  });
-  drawGlassPanel(balancePanelX, balancePanelY, balancePanelWidth, balancePanelHeight, {
-    radius: 22,
-    accent: 'rgba(120, 210, 255, 0.95)',
-    gradientStart: 'rgba(14, 30, 55, 0.72)',
-    gradientEnd: 'rgba(24, 54, 102, 0.58)',
-  });
-
-  drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, avatarDecorations, 'behind');
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-  const spotlight = ctx.createRadialGradient(0, 0, avatarRadius * 0.35, 0, 0, avatarRadius * 2.25);
-  spotlight.addColorStop(0, 'rgba(120, 210, 255, 0.26)');
-  spotlight.addColorStop(0.5, 'rgba(120, 150, 255, 0.16)');
-  spotlight.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = spotlight;
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius * 2.15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-  ctx.shadowColor = 'rgba(12, 18, 32, 0.85)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = 'rgba(20, 32, 58, 0.9)';
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius + 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  if (avatarImage) {
-    ctx.drawImage(
-      avatarImage,
-      -avatarRadius,
-      -avatarRadius,
-      avatarRadius * 2,
-      avatarRadius * 2,
-    );
-  }
-  ctx.restore();
-
-  if (!equippedAvatarFrameId) {
-    ctx.save();
-    const avatarRing = ctx.createLinearGradient(
-      avatarCenterX - avatarRadius,
-      avatarCenterY - avatarRadius,
-      avatarCenterX + avatarRadius,
-      avatarCenterY + avatarRadius,
-    );
-    avatarRing.addColorStop(0, 'rgba(180, 234, 255, 0.92)');
-    avatarRing.addColorStop(1, 'rgba(136, 166, 255, 0.82)');
-    ctx.strokeStyle = avatarRing;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(avatarCenterX, avatarCenterY, avatarRadius + 1.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, avatarDecorations, 'front');
-
-  const nameX = avatarCenterX + avatarRadius + 24;
-  const textBlockOffsetY = 8;
-  const nameY = leftCardY + 74 + textBlockOffsetY;
-  const textRegionRight = leftCardX + leftCardWidth - 28;
-  const textRegionWidth = Math.max(110, textRegionRight - nameX);
-  const nameMaxWidth = Math.max(150, textRegionWidth);
-  const fittedName = fitTextToWidth(normalizeDisplayText(username ?? ''), {
-    maxWidth: nameMaxWidth,
-    baseSize: 28,
-    minSize: 16,
-    weight: 800,
-    stack: HEADING_FONT_STACK,
-  });
-
-  ctx.save();
-  ctx.font = buildFont(800, fittedName.fontSize, HEADING_FONT_STACK);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, fittedName.text, nameX, nameY, {
-    fillStyle: 'rgba(255, 255, 255, 0.99)',
-    shadowColor: 'rgba(6, 10, 26, 0.55)',
-    shadowOffsetX: 0.8,
-    shadowOffsetY: 1.6,
-    glowColor: 'rgba(200, 235, 255, 0.55)',
-    glowBlur: 2.6,
-    glowAlpha: 0.95,
-  });
-  ctx.restore();
-
-  drawRankBadge(ctx, `SZINT ${formatNumber(profileLevel)}`, nameX, leftCardY + 40 + textBlockOffsetY, {
-    fontSize: 20,
-    paddingX: 14,
-    paddingY: 7,
-    radius: 15,
-    gradientColors: ['rgba(120, 210, 255, 0.85)', 'rgba(160, 120, 255, 0.9)'],
-  });
-
-  // Felirat fent, összeg alatta, köztük és alul is rendes térköz (korábban szinte összeértek).
-  const balanceLabelY = balancePanelY + 7;
-  const balanceText = `${formatNumber(Math.round(Number(balance) || 0))} kredit`;
-  const fittedBalance = fitTextToWidth(balanceText, {
-    maxWidth: balancePanelWidth - 42,
-    baseSize: 30,
-    minSize: 18,
-    weight: 800,
-    stack: HEADING_FONT_STACK,
-  });
-  ctx.save();
-  ctx.font = buildFont(700, 21, PRIMARY_FONT_STACK);
-  ctx.fillStyle = 'rgba(235, 248, 255, 0.98)';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  const balanceLabelText = 'Kredit egyenleg';
-  drawGlowText(ctx, balanceLabelText, balancePanelX + 18, balanceLabelY, {
-    fillStyle: 'rgba(235, 248, 255, 0.98)',
-    shadowColor: 'rgba(6, 10, 26, 0.65)',
-    shadowOffsetX: 1,
-    shadowOffsetY: 2,
-    glowColor: 'rgba(120, 210, 255, 0.55)',
-    glowBlur: 2.2,
-    glowAlpha: 0.95,
-  });
-  ctx.font = buildFont(800, fittedBalance.fontSize, HEADING_FONT_STACK);
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, fittedBalance.text, balancePanelX + 18, balancePanelY + 49, {
-    fillStyle: 'rgba(255, 255, 255, 0.98)',
-    shadowColor: 'rgba(6, 10, 26, 0.7)',
-    shadowOffsetX: 1,
-    shadowOffsetY: 2,
-    glowColor: 'rgba(150, 210, 255, 0.55)',
-    glowBlur: 2.4,
-    glowAlpha: 0.95,
-  });
-  ctx.restore();
-
-  const compactRelativeTime = (() => {
-    const timestamp = Number(lastPayoutAt ?? 0);
-    if (!Number.isFinite(timestamp) || timestamp <= 0) {
-      return 'Még nem volt';
-    }
-    const diff = Math.max(0, Date.now() - timestamp);
-    if (diff < 60_000) return 'Most';
-    if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} perce`;
-    if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} órája`;
-    return `${Math.floor(diff / 86_400_000)} napja`;
-  })();
-  const creditVoiceMinutes = Math.max(0, Math.round((Number(voiceSeconds) || 0) / 60));
-
-  drawMetricPanel({
-    x: rightGridX,
-    y: rightGridY,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Összes üzenet',
-    value: formatNumber(totalMessages),
-    accent: 'rgba(125, 230, 255, 0.95)',
-    valueColor: 'rgba(225, 246, 255, 0.98)',
-  });
-  drawMetricPanel({
-    x: rightGridX + metricWidth + metricColumnGap,
-    y: rightGridY,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Beszédidő',
-    value: formatExtraStatsDuration(creditVoiceMinutes),
-    accent: 'rgba(180, 150, 255, 0.92)',
-    valueColor: 'rgba(214, 196, 255, 0.98)',
-    valueSize: 24,
-  });
-  drawMetricPanel({
-    x: rightGridX,
-    y: rightGridY + metricHeight + metricRowGap,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Utolsó kifizetés',
-    value: compactRelativeTime,
-    accent: 'rgba(155, 200, 255, 0.9)',
-    valueColor: 'rgba(240, 248, 255, 0.96)',
-    valueSize: 24,
-  });
-  drawMetricPanel({
-    x: rightGridX + metricWidth + metricColumnGap,
-    y: rightGridY + metricHeight + metricRowGap,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Következő jutalom',
-    value: `${formatNumber(nextLevelReward)} kredit`,
-    accent: 'rgba(255, 160, 220, 0.95)',
-    valueColor: 'rgba(255, 180, 228, 0.98)',
-  });
-
-  if (CREDIT_CARD_HEIGHT > 0 && CREDIT_CARD_HEIGHT < CARD_BLOCK_SIZE) {
-    const offsetY = Math.round((CARD_BLOCK_SIZE - CREDIT_CARD_HEIGHT) / 2);
-    const croppedCanvas = createCanvas(CARD_INLINE_SIZE, CREDIT_CARD_HEIGHT);
-    const croppedCtx = croppedCanvas.getContext('2d');
-    croppedCtx.drawImage(canvas, 0, -offsetY);
-    finalizeCardCanvas(croppedCanvas);
-    return croppedCanvas.encode('png');
-  }
-
-  finalizeCardCanvas(canvas);
+  const canvas = createCanvas(LEVEL_CARD_WIDTH, CREDIT_CARD.height);
+  drawCreditCard(canvas.getContext('2d'), { ...options, avatarImage });
   return canvas.encode('png');
 }
 
@@ -3106,6 +2642,8 @@ module.exports = {
   RANK_CARD_HEIGHT: RANK_CARD.height,
   RANK_CARD_WIDTH: LEVEL_CARD_WIDTH,
   generateCreditCard,
+  drawCreditCard,
+  CREDIT_CARD_HEIGHT: CREDIT_CARD.height,
   getThemeById,
   renderThemePreviewBuffer,
   getAvatarFrameById,

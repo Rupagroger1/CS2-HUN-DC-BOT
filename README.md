@@ -81,12 +81,15 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
   `weeklyXpHighlightsService.js` (heti összefoglaló), `vipReward.js` (a régi 25/25-ös VIP-jutalom, alapból kikapcsolva),
   `vipWelcome.js` (a VIP mint támogatói köszönet: üzenet a rang megkapásakor, Steam-kötés).
 - `services/seasonDecor.js`: téli-karácsonyi hangulat nov. 15. – jan. 6. (a weboldallal és a CS2 szerverrel azonos
-  napokon): évszakos állapotszöveg és halvány hópelyhek a szintlépés-, toplista-, aktivitás- és 1v1-profilkártyán
+  napokon): évszakos állapotszöveg, és minden képes kártyán fényfüzér a kártya tetején, halvány dér és hópelyhek,
+  piros–jégkék ünnepi fény, a szerverinfó ikonján mikulássapka; a megvásárolt kártyatémát nem díszíti
   (`SEASON_THEME`; próba: `scripts/season-test/season.js`).
 
 **Kártyák (képek)**
-- `rankCard.js` (`/rank` kártya és témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),
-  `activityCard.js`, `serverInfoCard.js`, `slotCard.js`, `cardAccent.js` (saját kiemelőszín).
+- Egy képi család (a toplista stílusa): közös hangulatos háttér, üvegpanelek, derengő cím, Saira számok.
+- `rankCard.js` (`/rank` és `/kredit` kártya, témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),
+  `flatCard.js` (az adatgazdag kártyák alapja: `activityCard.js`, `serverInfoCard.js`, `crateCard.js`), `slotCard.js`,
+  `cardAccent.js` (saját kiemelőszín).
 
 **Kredit, bolt, játékok**
 - `services/economy.js` (egyenlegek, kaszinó, raktár), `dailyReward.js` (`/napi`), `creditAllocator.js` (óránkénti kreditosztás),

@@ -23,6 +23,7 @@ const {
 const { DISPLAY_FONT, ensureDisplayFont, rgba } = require('./levelUpCard');
 const { drawPanel } = require('./cardWidgets');
 const { SYMBOLS, COLUMNS, ROWS } = require('./slotGame');
+const { drawSeasonDecor } = require('./seasonDecor');
 
 const WIDTH = 1100;
 const HEIGHT = 576;
@@ -457,6 +458,8 @@ async function renderSlotCard(state) {
   drawAmbientBackground(ctx, WIDTH, HEIGHT);
   ctx.fillStyle = 'rgba(6, 10, 22, 0.5)';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  // Télen a közös téli-karácsonyi dísz (seasonDecor.js), a gép fénye alatt.
+  drawSeasonDecor(ctx, WIDTH, HEIGHT);
   // A gép mögötti fény a kiemelőszínnel (nyereménynél arany, erősebb).
   const aura = ctx.createRadialGradient(WIDTH / 2, FRAME.y + FRAME.height / 2, 20, WIDTH / 2, FRAME.y + FRAME.height / 2, 520);
   aura.addColorStop(0, rgba(accent, style.glow));

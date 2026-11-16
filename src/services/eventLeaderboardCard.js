@@ -8,6 +8,7 @@
 //   jelentkezhet / még X pont / túl friss fiók). A parancs kiadójának sorát fehér keret jelöli.
 // - Lábléc: a parancs kiadójának helyezése és teendője, és az oldalszám.
 const { createCanvas } = require('@napi-rs/canvas');
+const { drawSeasonDecor } = require('./seasonDecor');
 const {
   IMAGE_FONT,
   IMAGE_HEADING_FONT,
@@ -202,6 +203,8 @@ async function renderEventLeaderboardCard({
   warm.addColorStop(1, 'rgba(255, 140, 50, 0)');
   ctx.fillStyle = warm;
   ctx.fillRect(0, 0, CARD_WIDTH, cardHeight);
+  // Télen a közös téli-karácsonyi dísz (seasonDecor.js).
+  drawSeasonDecor(ctx, CARD_WIDTH, cardHeight);
 
   let cursorY = CARD_PADDING;
   await drawEventHeader(ctx, contentX, cursorY, contentWidth, { prize, endTime, now, kicker: 'COMMUNITY EVENT · TOPLISTA' });
