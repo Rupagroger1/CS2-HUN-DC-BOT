@@ -47,39 +47,117 @@ function knownPrize(prize) {
   return KNOWN_PRIZES.find((entry) => entry.pattern.test(name)) ?? null;
 }
 
-// A Steam piacon a név (minőség nélkül) első találatának képe. Csak a pontos névvel kezdődő találatot fogadjuk el,
-// hogy egy hasonló nevű tárgy képe ne kerülhessen a kártyára.
+// A ritkaság magyarul (a Steam „type” mezőjéből, pl. „Covert Pistol” -> „Rejtett” + „pisztoly”).
+const RARITY_NAMES = {
+  contraband: 'Csempészáru',
+  covert: 'Rejtett',
+  extraordinary: 'Rendkívüli',
+  classified: 'Titkos',
+  restricted: 'Korlátozott',
+  'mil-spec grade': 'Katonai',
+  'mil-spec': 'Katonai',
+  'industrial grade': 'Ipari',
+  'consumer grade': 'Fogyasztói',
+  'base grade': 'Alap',
+  'high grade': 'Kiváló',
+  remarkable: 'Figyelemre méltó',
+  exotic: 'Egzotikus',
+};
+const WEAPON_TYPES = {
+  pistol: 'pisztoly',
+  rifle: 'gépkarabély',
+  'sniper rifle': 'mesterlövész-puska',
+  smg: 'géppisztoly',
+  shotgun: 'sörétes puska',
+  machinegun: 'géppuska',
+  knife: 'kés',
+  gloves: 'kesztyű',
+  sticker: 'matrica',
+  agent: 'ügynök',
+  container: 'láda',
+};
+
+function describeType(type) {
+  const clean = String(type ?? '').replace(/^★\s*/, '').replace(/^(StatTrak™|Souvenir)\s+/, '').trim().toLowerCase();
+  if (!clean) return null;
+  const rarityKey = Object.keys(RARITY_NAMES).sort((a, b) => b.length - a.length).find((key) => clean.startsWith(key));
+  if (!rarityKey) return null;
+  const rest = clean.slice(rarityKey.length).trim();
+  const kind = WEAPON_TYPES[rest] ?? null;
+  return kind ? `${RARITY_NAMES[rarityKey]} ${kind}` : RARITY_NAMES[rarityKey];
+}
+
+// A név összevetéshez: kisbetű, „|”, ★ és StatTrak/Souvenir nélkül, egy szóközzel („Desert Eagle Printstream” is egyezik).
+function comparable(name) {
+  return String(name ?? '')
+    .replace(/^(StatTrak™|Souvenir)\s+/, '')
+    .replace(/^★\s*/, '')
+    .replace(/\s*\(([^)]*)\)\s*$/, '')
+    .replace(/\|/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+// A Steam piacon a nyeremény adatai: kép, ritkaság (magyarul) és színe, a legolcsóbb sima (nem StatTrak/Souvenir) ajánlat
+// centben (USD). Csak a pontosan egyező nevű találatokat fogadjuk el, hogy egy hasonló nevű tárgy ne kerülhessen a kártyára.
+// Visszaad: { imageUrl, rarity, color, priceCents } vagy null; memóriában megjegyzi (a sikertelent 1 óráig).
 const lookupCache = new Map();
-async function lookupSteamImage(prize) {
+async function lookupPrizeInfo(prize) {
   const name = normalizePrize(prize);
   if (!name) return null;
-  const cached = lookupCache.get(name);
-  if (cached && (cached.url || Date.now() - cached.at < FAILED_LOOKUP_RETRY_MS)) return cached.url;
-  let url = null;
+  const key = comparable(name);
+  const cached = lookupCache.get(key);
+  if (cached && (cached.info || Date.now() - cached.at < FAILED_LOOKUP_RETRY_MS)) return cached.info;
+  let info = null;
   try {
     const query = new URLSearchParams({
-      query: name, appid: '730', norender: '1', count: '10', search_descriptions: '0',
+      query: name.replace(/\|/g, ' ').replace(/\s+/g, ' '), appid: '730', norender: '1', count: '20', search_descriptions: '0',
     });
     const response = await fetchWithTimeout(`${STEAM_SEARCH_URL}?${query}`, {}, LOOKUP_TIMEOUT_MS, 'Steam piaci keresés');
     if (response.ok) {
       const body = await response.json();
-      const wanted = name.toLowerCase();
-      const match = (body?.results ?? []).find((result) => {
-        const hashName = String(result?.hash_name ?? '').replace(/^(StatTrak™|Souvenir)\s+/, '').replace(/^★\s*/, '').toLowerCase();
-        return hashName === wanted || hashName.startsWith(`${wanted} (`);
-      });
-      const icon = match?.asset_description?.icon_url_large || match?.asset_description?.icon_url;
-      if (icon) url = `${STEAM_IMAGE_BASE}${icon}/512fx384f`;
+      const matches = (body?.results ?? []).filter((result) => comparable(result?.hash_name) === key);
+      const best = matches.find((result) => !/^(StatTrak™|Souvenir)\s/.test(result.hash_name)) ?? matches[0];
+      if (best) {
+        const description = best.asset_description ?? {};
+        const icon = description.icon_url_large || description.icon_url;
+        const prices = matches
+          .filter((result) => !/^(StatTrak™|Souvenir)\s/.test(result.hash_name))
+          .map((result) => Number(result.sell_price))
+          .filter((price) => Number.isFinite(price) && price > 0);
+        info = {
+          imageUrl: icon ? `${STEAM_IMAGE_BASE}${icon}/512fx384f` : null,
+          rarity: describeType(description.type),
+          color: /^[0-9a-f]{6}$/i.test(description.name_color ?? '') ? `#${description.name_color}` : null,
+          priceCents: prices.length ? Math.min(...prices) : null,
+        };
+      }
     }
   } catch (error) {
-    console.warn(`Event: a nyeremény képe nem kereshető a Steamen (${name}): ${error.message}`);
+    console.warn(`Nyeremény: a nyeremény adatai nem kereshetők a Steamen (${name}): ${error.message}`);
   }
-  lookupCache.set(name, { url, at: Date.now() });
-  return url;
+  lookupCache.set(key, { info, at: Date.now() });
+  return info;
+}
+
+async function lookupSteamImage(prize) {
+  return (await lookupPrizeInfo(prize))?.imageUrl ?? null;
+}
+
+// Piaci ár szövegként: „kb. 36 $-tól”.
+function formatPrice(priceCents) {
+  if (!Number.isFinite(priceCents) || priceCents <= 0) return null;
+  const dollars = priceCents / 100;
+  const text = dollars >= 100
+    ? Math.round(dollars).toLocaleString('hu-HU')
+    : dollars.toLocaleString('hu-HU', { maximumFractionDigits: dollars >= 10 ? 0 : 2 });
+  return `kb. ${text} $-tól`;
 }
 
 // A nyeremény képe és dőlése: { image, rotation } vagy null.
-async function loadPrizeImage(prize) {
+// Ha a hívó már lekérte a Steam-adatokat (options.info, akár null), nem keres újra.
+async function loadPrizeImage(prize, options = {}) {
   const known = knownPrize(prize);
   if (known) {
     try {
@@ -90,7 +168,7 @@ async function loadPrizeImage(prize) {
       return null;
     }
   }
-  const url = await lookupSteamImage(prize);
+  const url = 'info' in options ? (options.info?.imageUrl ?? null) : await lookupSteamImage(prize);
   if (!url) return null;
   const image = await loadAvatarImage(url, LOOKUP_TIMEOUT_MS);
   return image ? { image, rotation: isStarItem(prize) ? -0.3 : -0.06 } : null;
@@ -98,6 +176,9 @@ async function loadPrizeImage(prize) {
 
 module.exports = {
   normalizePrize,
+  lookupPrizeInfo,
+  describeType,
+  formatPrice,
   isStarItem,
   prizeLabel,
   loadPrizeImage,

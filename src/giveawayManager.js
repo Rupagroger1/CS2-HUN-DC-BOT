@@ -1,4 +1,5 @@
 ﻿const {
+  AttachmentBuilder,
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
@@ -20,10 +21,19 @@ const {
   hasEntry,
   getEntryCount,
   listEntries,
+  listRecentEntries,
 } = require('./giveaways');
 const { isDatabaseUnavailableError } = require('./database');
 const { ActivityGiveaways } = require('./services/activityGiveaway');
 const { EventJoinReminder } = require('./services/eventJoinReminder');
+const {
+  prizeLabel,
+  lookupPrizeInfo,
+  loadPrizeImage,
+  formatPrice,
+} = require('./services/eventPrize');
+const { renderGiveawayPoster, renderGiveawayWinners } = require('./services/giveawayCard');
+const { loadAvatarImage } = require('./services/leaderboardCard');
 
 const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_REFRESH_DELAY_MS = 4_000;
@@ -45,6 +55,24 @@ const INIT_LOAD_MAX_ATTEMPTS = 5;
 const INIT_LOAD_RETRY_DELAY_MS = 3_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const DEFAULT_GIVEAWAY_LOG_CHANNEL_ID = '1112156294053376081';
+// „Utolsó esély”: a sorsolás előtti utolsó nap (rövid nyereményjátéknál az idő utolsó negyede) más színű, kiemelt poszt.
+const LAST_CHANCE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const CARD_IMAGE_TIMEOUT_MS = 4_000;
+const MAX_WINNER_CARD_AVATARS = 5;
+const POSTER_DATE_FORMAT = new Intl.DateTimeFormat('hu-HU', {
+  timeZone: 'Europe/Budapest', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+});
+const PERCENT_FORMAT = new Intl.NumberFormat('hu-HU', { style: 'percent', maximumFractionDigits: 1 });
+
+function hexToInt(color, fallback) {
+  const value = Number.parseInt(String(color ?? '').replace('#', ''), 16);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function formatChance(share) {
+  if (!Number.isFinite(share) || share <= 0) return '0%';
+  return PERCENT_FORMAT.format(Math.min(1, share));
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -179,6 +207,10 @@ class GiveawayManager {
     this.lastTransientPollWarnAt = 0;
     this.suppressedTransientPollWarnings = 0;
     this.activityStatesLoaded = false;
+    // A nyeremény Steam-adatai (kép, ritkaság, ár) nyereményjátékonként egyszer; a próbák egy kamu keresőt adhatnak.
+    this.prizeLookup = typeof options.prizeLookup === 'function' ? options.prizeLookup : lookupPrizeInfo;
+    this.prizeInfos = new Map();
+    this.lastChanceTimers = new Map();
     // Aktivitási nyereményjáték: a jelentkezéshez a kihirdetés óta gyűjtött pont kell (services/activityGiveaway.js).
     this.activity = options.activity ?? new ActivityGiveaways({
       rules: options.activityRules,
@@ -216,6 +248,7 @@ class GiveawayManager {
           const endTime = Number(giveaway.end_time);
           if (Number.isFinite(endTime)) {
             this.scheduleCompletion(giveaway.id, endTime);
+            this.scheduleLastChance(giveaway);
           }
           if (giveaway.message_id) {
             this.scheduleRefresh(giveaway.id, this.refreshDelayMs);
@@ -297,14 +330,21 @@ class GiveawayManager {
   async publish(giveaway, channel) {
     const entriesCount = 0;
     const imageUrl = giveaway.image_url ?? giveaway.imageUrl ?? null;
-    const attachment = imageUrl ? await this.fetchImageAttachment(imageUrl, giveaway.id) : null;
-    const files = attachment ? [{ attachment: attachment.buffer, name: attachment.name }] : null;
     const activity = this.activity.peek(giveaway.id);
+    const prizeInfo = await this.resolvePrizeInfo(giveaway);
+    // A poszt teteje a rajzolt plakát (a feltöltött kép ebbe kerül, ha a nyeremény nincs a Steamen); ha a plakát nem
+    // készül el, a régi módon a feltöltött kép.
+    const poster = await this.buildPoster(giveaway, { activity, prizeInfo, uploadedImageUrl: imageUrl });
+    const attachment = !poster && imageUrl ? await this.fetchImageAttachment(imageUrl, giveaway.id) : null;
+    const files = poster
+      ? [poster]
+      : (attachment ? [{ attachment: attachment.buffer, name: attachment.name }] : null);
     const embed = this.buildEmbed(giveaway, {
       entriesCount,
-      imageUrlOverride: attachment ? null : imageUrl,
-      suppressImage: Boolean(attachment),
+      imageUrlOverride: (poster || attachment) ? null : imageUrl,
+      suppressImage: Boolean(poster || attachment),
       activity,
+      prizeInfo,
     });
     const components = this.buildComponents(giveaway.id, false, activity);
 
@@ -346,6 +386,7 @@ class GiveawayManager {
 
     this.entryCounts.set(giveaway.id, entriesCount);
     this.scheduleRefresh(giveaway.id, this.refreshDelayMs);
+    this.scheduleLastChance(updated ?? giveaway);
     if (updated?.status === 'active' && Number.isFinite(Number(updated.end_time))) {
       this.scheduleCompletion(updated.id, Number(updated.end_time));
     } else if (Number.isFinite(Number(giveaway.end_time))) {
@@ -354,21 +395,49 @@ class GiveawayManager {
     return message;
   }
 
+  // A poszt (2026-11-16-i frissítés): a nyeremény a címben, a ritkaság színe a keretben, a sorsolás ideje kiemelve,
+  // a legutóbb csatlakozottak (mások is jelentkeznek), az utolsó napon „Utolsó esély!”, a végén a nyertes.
   buildEmbed(giveaway, {
     entriesCount = 0,
     winners = null,
     imageUrlOverride = null,
     suppressImage = false,
     activity = null,
+    prizeInfo = null,
+    recent = [],
+    now = Date.now(),
   } = {}) {
+    const completed = giveaway.status === 'completed';
+    const lastChance = !completed && this.isLastChance(giveaway, now);
+    const endUnix = giveaway.end_time ? Math.floor(Number(giveaway.end_time) / 1000) : null;
     const defaultDescription = activity
       ? 'Nyomd meg a gombot: megmutatja, hol tartasz, és ha megvan a pontod, bekerülsz a sorsolásba.'
-      : 'A részvételhez nyomd meg a gombot.';
+      : '**Nyomd meg a 🎉 Jelentkezem gombot, és már bent is vagy a sorsolásban!**';
+    const lines = [giveaway.description || defaultDescription];
+    if (!completed && endUnix) {
+      lines.push('', `⏰ **Sorsolás:** <t:${endUnix}:F> (<t:${endUnix}:R>)`);
+    }
+    if (lastChance) {
+      lines.push('🔥 **Már csak kevés idő van hátra – most jelentkezz!**');
+    }
+    if (completed) {
+      lines.push('', '🏆 **A sorsolás megtörtént, gratulálunk a nyertesnek!**');
+    }
+
+    const kind = activity ? 'AKTIVITÁSI NYEREMÉNYJÁTÉK' : 'NYEREMÉNYJÁTÉK';
+    const author = completed ? `🏆 LEZÁRULT ${kind}` : (lastChance ? `⏰ UTOLSÓ ESÉLY · ${kind}` : `🎁 ${kind}`);
+    const color = completed ? 0xfbbf24 : (lastChance ? 0xff6b3d : hexToInt(prizeInfo?.color, 0xffb547));
+    const label = prizeLabel(giveaway.prize) || 'Nyeremény';
+    const prizeDetails = [prizeInfo?.rarity, formatPrice(prizeInfo?.priceCents) ? `${formatPrice(prizeInfo.priceCents)} a Steam piacon` : null]
+      .filter(Boolean)
+      .join(' · ');
+
     const embed = new EmbedBuilder()
-      .setTitle(activity ? 'Aktivitási nyereményjáték' : 'Nyereményjáték')
-      .setColor(0x5865f2)
-      .setDescription(giveaway.description || defaultDescription)
-      .addFields({ name: 'Nyeremény', value: giveaway.prize || '-', inline: false });
+      .setAuthor({ name: author })
+      .setTitle(label.slice(0, 256))
+      .setColor(color)
+      .setDescription(lines.join('\n').slice(0, 4096))
+      .addFields({ name: 'Nyeremény', value: `**${label}**${prizeDetails ? `\n*${prizeDetails}*` : ''}`.slice(0, 1024), inline: false });
     if (activity) {
       embed.addFields({ name: 'Feltétel', value: this.activity.ruleText(activity), inline: false });
     }
@@ -385,19 +454,28 @@ class GiveawayManager {
     if (giveaway.end_time) {
       embed.addFields({
         name: 'Lejár',
-        value: `<t:${Math.floor(giveaway.end_time / 1000)}:R>`,
+        value: `<t:${endUnix}:R>`,
         inline: true,
       });
     }
 
-    if (giveaway.status === 'completed') {
+    if (!completed && recent.length) {
+      embed.addFields({
+        name: 'Legutóbb csatlakozott',
+        value: recent.map((entry) => `<@${entry.userId}>`).join(' · ').slice(0, 1024),
+        inline: false,
+      });
+    }
+
+    if (completed) {
       const resolvedWinners = winners || this.parseWinnerIds(giveaway.winner_ids);
       const winnerText = resolvedWinners.length
-        ? resolvedWinners.map((id) => `<@${id}>`).join('\n')
+        ? resolvedWinners.map((id) => `🏆 <@${id}>`).join('\n')
         : 'Nem érkezett érvényes jelentkezés.';
       embed.addFields({ name: 'Nyertes', value: winnerText, inline: false });
-      embed.setColor(0xfbbf24);
     }
+
+    embed.setFooter({ text: completed ? 'Köszönjük, hogy játszottál! Figyeld a következőt.' : 'Sok szerencsét! 🍀 · CS2 HUN' });
 
     const imageUrl = suppressImage
       ? null
@@ -409,12 +487,190 @@ class GiveawayManager {
     return embed;
   }
 
+  // Az utolsó nap (rövid nyereményjátéknál az idő utolsó negyede) kezdete.
+  lastChanceStart(giveaway) {
+    const end = Number(giveaway?.end_time);
+    if (!Number.isFinite(end)) return null;
+    const created = Number(giveaway?.created_at);
+    const total = Number.isFinite(created) && created < end ? end - created : Infinity;
+    return end - Math.min(LAST_CHANCE_WINDOW_MS, total / 4);
+  }
+
+  isLastChance(giveaway, now = Date.now()) {
+    if (giveaway?.status !== 'active') return false;
+    const start = this.lastChanceStart(giveaway);
+    return start !== null && now >= start && now < Number(giveaway.end_time);
+  }
+
+  // Az „utolsó esély” kezdetekor a poszt egyszer frissül (más szín és felirat).
+  scheduleLastChance(giveaway) {
+    if (!giveaway?.id || giveaway.status !== 'active') return;
+    this.clearLastChance(giveaway.id);
+    const start = this.lastChanceStart(giveaway);
+    const delay = start === null ? -1 : start - Date.now();
+    if (delay <= 0 || delay > MAX_TIMEOUT_MS) return;
+    const timer = setTimeout(() => {
+      this.lastChanceTimers.delete(giveaway.id);
+      this.scheduleRefresh(giveaway.id, 0);
+    }, delay);
+    timer.unref?.();
+    this.lastChanceTimers.set(giveaway.id, timer);
+  }
+
+  clearLastChance(giveawayId) {
+    const timer = this.lastChanceTimers.get(giveawayId);
+    if (timer) clearTimeout(timer);
+    this.lastChanceTimers.delete(giveawayId);
+  }
+
+  // A nyeremény Steam-adatai (kép, ritkaság, ár); hiba esetén null, a poszt ettől még kimegy.
+  async resolvePrizeInfo(giveaway) {
+    if (this.prizeInfos.has(giveaway.id)) return this.prizeInfos.get(giveaway.id);
+    const info = await Promise.resolve()
+      .then(() => this.prizeLookup(giveaway.prize))
+      .catch((error) => {
+        this.emitWarn(`giveaway: a nyeremény adatai nem kérhetők le (${giveaway.id}): ${error.message}`);
+        return null;
+      });
+    this.prizeInfos.set(giveaway.id, info ?? null);
+    return info ?? null;
+  }
+
+  async resolvePrizeImage(giveaway, prizeInfo, uploadedImageUrl = null) {
+    const fromSteam = await loadPrizeImage(giveaway.prize, { info: prizeInfo }).catch(() => null);
+    if (fromSteam) return fromSteam;
+    if (!uploadedImageUrl) return null;
+    const uploaded = await loadAvatarImage(uploadedImageUrl, CARD_IMAGE_TIMEOUT_MS).catch(() => null);
+    return uploaded ? { image: uploaded, rotation: 0 } : null;
+  }
+
+  async resolveMemberName(guildId, userId) {
+    if (!userId) return null;
+    const guild = this.client.guilds?.cache?.get(guildId) ?? null;
+    const member = guild
+      ? (guild.members.cache.get(userId) ?? await guild.members.fetch(userId).catch(() => null))
+      : null;
+    if (member) return { name: member.displayName ?? member.user?.username ?? null, member };
+    const user = await this.client.users?.fetch?.(userId).catch(() => null);
+    return user ? { name: user.globalName ?? user.username ?? null, user } : null;
+  }
+
+  // A plakát a poszt tetejére. Hiba esetén null (a poszt a régi módon, a feltöltött képpel megy ki).
+  async buildPoster(giveaway, { activity = null, prizeInfo = null, uploadedImageUrl = null } = {}) {
+    try {
+      const [prizeImage, host] = await Promise.all([
+        this.resolvePrizeImage(giveaway, prizeInfo, uploadedImageUrl),
+        this.resolveMemberName(giveaway.guild_id, giveaway.created_by),
+      ]);
+      let requirementSub = null;
+      if (activity) {
+        const tiers = [];
+        for (let tickets = 2; tickets <= (activity.maxTickets ?? 1); tickets += 1) {
+          tiers.push(`${tickets * activity.minPoints} pont = ${tickets} jegy`);
+        }
+        requirementSub = ['aktivitásért', ...tiers, activity.inviteBonusMax > 0 ? 'meghívás: +1 jegy' : null].filter(Boolean).join(' · ');
+      }
+      const label = prizeLabel(giveaway.prize);
+      const buffer = await renderGiveawayPoster({
+        prizeLabel: label,
+        prizeImage,
+        rarity: prizeInfo?.rarity ?? null,
+        rarityColor: prizeInfo?.color ?? null,
+        priceText: formatPrice(prizeInfo?.priceCents),
+        kicker: activity ? 'AKTIVITÁSI NYEREMÉNYJÁTÉK' : 'NYEREMÉNYJÁTÉK',
+        endText: giveaway.end_time ? POSTER_DATE_FORMAT.format(new Date(Number(giveaway.end_time))) : null,
+        winners: this.resolveWinnersCount(giveaway),
+        requirement: activity ? `${activity.minPoints} pont` : null,
+        requirementSub,
+        host: host?.name ?? null,
+      });
+      return new AttachmentBuilder(buffer, {
+        name: `nyeremenyjatek-${giveaway.id}.png`,
+        description: `${label} – nyereményjáték`.slice(0, 1000),
+      });
+    } catch (error) {
+      this.emitWarn(`giveaway: a plakát nem rajzolható (${giveaway.id}): ${error.message}`);
+      return null;
+    }
+  }
+
+  // A nyertes-kártya a kihirdetéshez. Hiba esetén null (a kihirdetés kép nélkül megy ki).
+  async buildWinnerCard(giveaway, winnerIds, { entries = [], draw = null } = {}) {
+    try {
+      const prizeInfo = await this.resolvePrizeInfo(giveaway);
+      const [prizeImage, host, winners] = await Promise.all([
+        this.resolvePrizeImage(giveaway, prizeInfo, giveaway.image_url ?? null),
+        this.resolveMemberName(giveaway.guild_id, giveaway.created_by),
+        Promise.all(winnerIds.slice(0, MAX_WINNER_CARD_AVATARS).map(async (id) => {
+          const resolved = await this.resolveMemberName(giveaway.guild_id, id);
+          const holder = resolved?.member ?? resolved?.user ?? null;
+          const avatarUrl = holder?.displayAvatarURL?.({ extension: 'png', forceStatic: true, size: 256 }) ?? null;
+          const avatar = avatarUrl ? await loadAvatarImage(avatarUrl, CARD_IMAGE_TIMEOUT_MS).catch(() => null) : null;
+          let sub = entries.length ? `${entries.length} jelentkezőből` : null;
+          const tickets = draw?.final?.standings?.[String(id)]?.tickets;
+          if (draw && Number.isFinite(tickets) && draw.tickets > 0) {
+            sub = `${tickets} jegy · ${formatChance(tickets / draw.tickets)} esély volt`;
+          }
+          return { id: String(id), name: resolved?.name ?? 'Ismeretlen tag', avatar, sub };
+        })),
+      ]);
+      const stats = [{ label: 'JELENTKEZŐ', value: String(entries.length) }];
+      if (draw) stats.push({ label: 'JEGY A SORSOLÁSON', value: String(draw.tickets) });
+      else if (winnerIds.length > 1) stats.push({ label: 'NYERTES', value: String(winnerIds.length) });
+      if (host?.name) stats.push({ label: 'FELAJÁNLOTTA', value: host.name });
+      const label = prizeLabel(giveaway.prize);
+      const buffer = await renderGiveawayWinners({
+        prizeLabel: label,
+        prizeImage,
+        rarity: prizeInfo?.rarity ?? null,
+        rarityColor: prizeInfo?.color ?? null,
+        winners,
+        stats,
+      });
+      return new AttachmentBuilder(buffer, {
+        name: `nyertes-${giveaway.id}.png`,
+        description: `Gratulálunk! ${winners.map((winner) => winner.name).join(', ')} nyerte: ${label}`.slice(0, 1000),
+      });
+    } catch (error) {
+      this.emitWarn(`giveaway: a nyertes-kártya nem rajzolható (${giveaway.id}): ${error.message}`);
+      return null;
+    }
+  }
+
+  // Privát gratuláció a nyertes(ek)nek, a poszt linkjével. Ha a DM zárva, csendben kimarad (a kihirdetés így is kint van).
+  async notifyWinners(giveaway, winnerIds, messageLink) {
+    const label = prizeLabel(giveaway.prize);
+    const guildName = this.client.guilds?.cache?.get(giveaway.guild_id)?.name ?? 'CS2 HUN';
+    const contact = giveaway.created_by ? `<@${giveaway.created_by}>` : 'egy adminnak';
+    for (const id of winnerIds) {
+      // eslint-disable-next-line no-await-in-loop
+      const user = await this.client.users?.fetch?.(id).catch(() => null);
+      if (!user?.send) continue;
+      const embed = new EmbedBuilder()
+        .setColor(0xfbbf24)
+        .setTitle('🏆 Nyertél!')
+        .setDescription([
+          `Gratulálunk! Megnyerted a **${label}** nyereményt a **${guildName}** nyereményjátékán! 🎉`,
+          '',
+          `A nyereményed átvételéhez írj ${contact} üzenetet a szerveren.`,
+        ].join('\n'));
+      const components = messageLink
+        ? [new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ugrás a nyereményjátékhoz').setEmoji('🎁').setURL(messageLink),
+        )]
+        : [];
+      // eslint-disable-next-line no-await-in-loop
+      await user.send({ embeds: [embed], components }).catch(() => {});
+    }
+  }
+
   buildComponents(giveawayId, disabled = false, activity = null) {
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(`giveaway:join:${giveawayId}`)
         .setLabel(activity ? 'Jelentkezés / állásom' : 'Jelentkezem')
-        .setStyle(ButtonStyle.Primary)
+        .setEmoji(activity ? '🎟️' : '🎉')
+        .setStyle(disabled ? ButtonStyle.Secondary : ButtonStyle.Success)
         .setDisabled(Boolean(disabled)),
     );
     return [row];
@@ -588,6 +844,12 @@ class GiveawayManager {
       let replyText = result.status === 'joined'
         ? 'Sikeresen jelentkeztél a nyereményjátékra! 🎉'
         : 'Már jelentkeztél erre a nyereményjátékra.';
+      if (Number.isFinite(result.count) && result.count > 0) {
+        const giveawayRow = await getGiveawayById(giveawayId).catch(() => null);
+        const winnersCount = giveawayRow ? this.resolveWinnersCount(giveawayRow) : 1;
+        const end = giveawayRow?.end_time ? ` Sorsolás: <t:${Math.floor(Number(giveawayRow.end_time) / 1000)}:R>.` : '';
+        replyText += `\nMost **${result.count}** jelentkező van, az esélyed kb. **${formatChance(winnersCount / result.count)}**.${end} Sok szerencsét! 🍀`;
+      }
       if (activity && standing) {
         replyText = result.status === 'joined'
           ? this.activity.joinedText(activity, standing)
@@ -637,7 +899,13 @@ class GiveawayManager {
     const activity = await this.activity.resolve(giveawayId);
 
     const hasAttachment = message.attachments?.size > 0;
-    const embed = this.buildEmbed(giveaway, { entriesCount, suppressImage: hasAttachment, activity });
+    const [prizeInfo, recent] = await Promise.all([
+      this.resolvePrizeInfo(giveaway),
+      giveaway.status === 'active' ? listRecentEntries(giveawayId, 3).catch(() => []) : Promise.resolve([]),
+    ]);
+    const embed = this.buildEmbed(giveaway, {
+      entriesCount, suppressImage: hasAttachment, activity, prizeInfo, recent,
+    });
     const components = this.buildComponents(giveaway.id, giveaway.status !== 'active', activity);
 
     return this.editMessageBounded(channel.id, message.id, { embeds: [embed], components });
@@ -751,8 +1019,11 @@ class GiveawayManager {
           ? winnerIds.map((id) => `<@${id}>`).join(', ')
           : 'senki (nincs érvényes jelentkezés)';
         const drawNote = draw ? `\n-# ${draw.present.length} jogosult jelentkező · ${draw.tickets} jegy a sorsoláson` : '';
+        const winnerCard = winnerIds.length ? await this.buildWinnerCard(giveaway, winnerIds, { entries, draw }) : null;
+        const cheer = winnerIds.length ? ' Gratulálunk! 🎉' : '';
         await announceChannel.send({
-          content: `**A nyereményjáték véget ért! Nyertes:** ${announcedWinners}${drawNote}`,
+          content: `🏆 **A nyereményjáték véget ért! Nyertes:** ${announcedWinners}${cheer}\n🎁 ${prizeLabel(giveaway.prize)}${drawNote}`,
+          files: winnerCard ? [winnerCard] : [],
           allowedMentions: { users: winnerIds, roles: [], parse: [] },
         }).catch((error) => {
           this.emitWarn(`giveaway: nyertes kihirdetése sikertelen (${giveawayId}): ${error.message}`);
@@ -761,6 +1032,9 @@ class GiveawayManager {
       this.scheduleRefresh(giveawayId, 0);
 
       const messageLink = formatGiveawayLink(giveaway.guild_id, giveaway.channel_id, giveaway.message_id);
+      await this.notifyWinners(giveaway, winnerIds, messageLink).catch((error) => {
+        this.emitWarn(`giveaway: a nyertes értesítése sikertelen (${giveawayId}): ${error.message}`);
+      });
       const winnerLogText = joinMentions(
         winnerIds,
         'senki (nincs érvényes jelentkezés)',
@@ -978,7 +1252,10 @@ class GiveawayManager {
       return;
     }
 
-    this.clearCompletion(giveawayId);
+    // Csak a lejárati időzítőt cseréljük (az „utolsó esély” időzítője marad).
+    const previous = this.finishTimers.get(giveawayId);
+    if (previous) clearTimeout(previous);
+    this.finishTimers.delete(giveawayId);
     const remaining = endTime - Date.now();
     if (remaining <= 0) {
       this.finalizeGiveaway(giveawayId).catch((error) => {
@@ -1012,6 +1289,7 @@ class GiveawayManager {
       clearTimeout(timer);
     }
     this.finishTimers.delete(giveawayId);
+    this.clearLastChance(giveawayId);
   }
 
   async queueGiveawayTask(giveawayId, task) {

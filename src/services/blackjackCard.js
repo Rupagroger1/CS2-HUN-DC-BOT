@@ -686,4 +686,8 @@ module.exports = {
   HEIGHT,
   VALUE_COLORS,
   renderBlackjackTable,
+  // A nyereményjáték kártyái (giveawayCard.js) is ezeket a szövegrajzolókat használják.
+  drawDisplayText,
+  drawPlainText,
+  drawSparkle,
 };
