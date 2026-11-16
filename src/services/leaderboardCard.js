@@ -1,5 +1,6 @@
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { fetchWithTimeout } = require('./asyncUtils');
+const { drawSeasonDecor } = require('./seasonDecor');
 
 const IMAGE_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const IMAGE_HEADING_FONT = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
@@ -732,6 +733,8 @@ async function renderRankedListCard({
   ambientSpot.addColorStop(1, 'rgba(111, 216, 255, 0)');
   ctx.fillStyle = ambientSpot;
   ctx.fillRect(0, 0, LIST_IMAGE_WIDTH, imageHeight);
+  // Télen halvány hópelyhek a háttérben (seasonDecor.js).
+  drawSeasonDecor(ctx, LIST_IMAGE_WIDTH, imageHeight);
 
   // --- Fejléc: középen cím, jobbra oldalszám ---
   const headerMidY = LIST_PADDING + LIST_HEADER_HEIGHT / 2;

@@ -5,6 +5,7 @@
 // (keskeny, vastag Saira Condensed), így a kártya és a rangikon egy családot alkot.
 const path = require('node:path');
 const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+const { drawSeasonDecor } = require('./seasonDecor');
 const {
   IMAGE_FONT,
   IMAGE_NAME_FONT,
@@ -264,12 +265,15 @@ function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth) {
 // szövegoszlop bal szélét és szélességét.
 function drawLevelCardFrame(ctx, {
   layout, level, accent, avatarImage, displayName, userId, decorations, drawBackground = drawAmbientBackground,
+  seasonDecor = false,
 }) {
   const { height } = layout;
   drawBackground(ctx, WIDTH, height);
   // Sötétítés: a háttér csak hangulat, a kiemelőszín a rangé.
   ctx.fillStyle = 'rgba(6, 10, 22, 0.48)';
   ctx.fillRect(0, 0, WIDTH, height);
+  // Télen halvány hópelyhek a háttérben (seasonDecor.js); a /rank saját témája ezt nem kéri.
+  if (seasonDecor) drawSeasonDecor(ctx, WIDTH, height);
 
   const numberWidth = 220;
   const numberCenterX = WIDTH - PADDING - numberWidth / 2;
@@ -319,7 +323,7 @@ async function renderLevelUpCard({
   drawRoundedRect(ctx, 0, 0, WIDTH, height, 26);
   ctx.clip();
   const { textX, textWidth } = drawLevelCardFrame(ctx, {
-    layout, level, accent, avatarImage, displayName, userId, decorations,
+    layout, level, accent, avatarImage, displayName, userId, decorations, seasonDecor: true,
   });
 
   if (milestone) {

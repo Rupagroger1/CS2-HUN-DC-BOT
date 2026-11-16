@@ -21,6 +21,7 @@ const { initDatabase, isDatabaseUnavailableError } = require('../database');
 const { withTimeout } = require('./asyncUtils');
 const { profileSlug } = require('./arenaProfileSlug');
 const { hasVipRole } = require('./vipReward');
+const { seasonPhase } = require('./seasonDecor');
 
 const LIVE_INTERVAL_MS = 30_000;
 const LIVE_FIRST_DELAY_MS = 20_000;
@@ -304,8 +305,10 @@ class ArenaWebsiteSync {
 
   cardVersion(entry) {
     const { player, info } = entry;
-    // A VIP csak akkor kerül a lenyomatba, ha van (a többiek kártyáját nem kell újrarajzolni miatta).
-    return `${player.elo}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}${info.vip ? '|vip' : ''}`)}`;
+    // A VIP és a téli díszítés csak akkor kerül a lenyomatba, ha van: így a kép a tél elején és végén egyszer újrarajzolódik,
+    // máskor nem kell mindent újrarajzolni miatta (seasonDecor.js).
+    const extra = `${info.vip ? '|vip' : ''}${seasonPhase() ? '|tel' : ''}`;
+    return `${player.elo}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}${extra}`)}`;
   }
 
   async collectProfiles(guild, now) {

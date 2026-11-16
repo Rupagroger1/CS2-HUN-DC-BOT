@@ -52,6 +52,9 @@ jobs:
       - name: Szöveges XP a teljes boton (a válasz-üzenet is számít, a rendszerüzenet nem)
         run: node scripts/boot-test/message-xp.js
 
+      - name: Téli-karácsonyi hangulat a boton (naptár, állapotsor, kártyák díszítése)
+        run: node scripts/season-test/season.js
+
       - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
         run: node scripts/website-test/weekly.js
 

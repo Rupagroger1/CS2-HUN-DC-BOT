@@ -7,6 +7,7 @@ const { fetchWithTimeout } = require('./asyncUtils');
 const { DISPLAY_FONT, ensureDisplayFont, drawSpacedText } = require('./levelUpCard');
 const { IMAGE_FONT, drawAvatar, fitTextToWidth, formatNumber } = require('./leaderboardCard');
 const { tierOf } = require('./arenaTiers');
+const { drawSeasonDecor } = require('./seasonDecor');
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -135,6 +136,8 @@ async function renderArenaProfileCard(data) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
   drawBackground(ctx);
+  // Télen halvány hópelyhek a háttérben (seasonDecor.js), mint a weboldal téli témája.
+  drawSeasonDecor(ctx, WIDTH, HEIGHT);
 
   const tier = tierOf(data.elo);
   drawSpacedText(ctx, 'CS2 HUN | 1V1 ARÉNA', 64, 64, { font: `900 26px ${DISPLAY_FONT}`, color: RED, spacing: 4 });
