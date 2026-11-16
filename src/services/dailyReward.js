@@ -203,6 +203,8 @@ async function claimDailyReward({ guildId, userId }) {
 }
 
 module.exports = {
+  // A /napi kártya 7 napos sávja ebből számolja az egyes napok jutalmát.
+  computeReward,
   getDailyRewardPreview,
   claimDailyReward,
   getNextResetAt,
