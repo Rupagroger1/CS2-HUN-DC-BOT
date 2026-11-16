@@ -100,6 +100,7 @@
   "cs2hun.arena_no_bot_switch": "You're alone and no bot can join on this map, so the map changes in {lime}{1} s{default}: {gold}{0}{default}.",
   "cs2hun.arena_no_bot_switch_cancel": "The map change is cancelled: you're no longer alone (or the bot arrived).",
   "cs2hun.duel_card_header": "1V1 DUEL",
+  "cs2hun.season_winter": "{lightblue}★ Winter has arrived{default} in the CS2 HUN arena! Good duels in the cold.",
   "cs2hun.season_xmas": "{lightblue}★ Happy holidays{default} from the CS2 HUN team! Good duels in the winter arena.",
   "cs2hun.season_newyear": "{lightblue}★ Happy New Year{default} from the CS2 HUN team! Good duels in the new year too.",
   "cs2hun.reserved_full": "The server is full ({0}/{0}). Reserved slots are for VIPs and admins. VIP is our thank-you to community supporters – cs2hun.hu"

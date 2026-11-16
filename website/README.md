@@ -258,7 +258,7 @@ node scripts/build-commands.mjs  # az oldal előállítása + ellenőrzés
 A build hibát jelez (és nem ír), ha egy parancsnak nincs leírása, egy leírt opció nem létezik, egy al-parancs hiányzik, ha az `llms.txt` vagy a `sitemap.xml` nem tud az új parancsról, vagy ha a főoldalról (a Közösség rész bot-kártyájából) hiányzik a `/parancsok` link (`--check`: csak ellenőriz). A `hiddenCommands` listán lévő parancsok (most: a moderátori `/admin`) szándékosan nem szerepelnek az oldalon, és leírást sem kell hozzájuk írni. Ha a bot számai változnak (napi jutalom, árak, limitek), a `commands.json` szövegeit is át kell írni – az éles értékek a panel `.env`-jében és a `src/services` fájlokban vannak.
 
 A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad az oldal megfelelő horgonyához (`https://cs2hun.hu/parancsok#<ékezet nélküli név>`), ezért a horgonyok neve nem változhat meg.
-- `season.css` + `boot.js` + `site.js`: **téli-karácsonyi téma** (dec. 1. – jan. 6. automatikusan, vagy `?xmas`; kikapcsolás:
+- `season.css` + `boot.js` + `site.js`: **téli-karácsonyi téma** (nov. 15. – jan. 6. automatikusan, vagy `?xmas`; kikapcsolás:
   `?xmas=0`). A tulajdonos kérése (2026-11-13): egységes téli hangulat a weboldalon és a szerveren, igényesen, zsúfoltság és
   giccs nélkül, a teljesítmény rovása nélkül. A fekete–piros márka marad, mellé jégfehér és fagykék (`--frost`) kerül:
   - a márka jelei télire váltanak: a kickerek ferde pengéje jégfehér hópehely, a célkereszt-gyűrű (főoldal, 1v1) hat

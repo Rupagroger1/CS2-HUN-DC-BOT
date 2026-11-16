@@ -327,12 +327,16 @@
   // (sapka a logón, hópehely-jelek, deres derengés) a season.css-ben van.
   function setupSeason() {
     if (root.dataset.season !== 'xmas') return;
-    // Karácsony után (dec. 27-től) már csak az új évet köszönti.
+    // Három szakasz (mint a szerveren, SeasonCalendar.cs): novemberben téli köszöntés, december 1-től karácsonyi, karácsony
+    // után (dec. 27-től) újévi.
     const now = new Date();
     const newYear = (now.getMonth() === 11 && now.getDate() >= 27) || now.getMonth() === 0;
+    const winter = now.getMonth() === 10;
     const greeting = newYear
       ? 'Boldog új évet kíván a CS2 Hungary csapata!'
-      : 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!';
+      : winter
+        ? 'Beköszöntött a tél: jó játékot kíván a CS2 Hungary csapata!'
+        : 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!';
     const bottom = $('.footer__bottom');
     if (bottom) bottom.before(el('p', 'footer__season', greeting));
     letItSnow();
