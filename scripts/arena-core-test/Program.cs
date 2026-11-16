@@ -469,18 +469,24 @@ Check("hibás fájl: üres lista (a plugin újra megtanulja)", !BotMaps.FromJson
 Check("alapbeállítás: 10 mp múlva vált", new ArenaConfig().NoBotSwitchSeconds == 10);
 
 // --- Téli-karácsonyi hangulat (SeasonCalendar, a weboldallal azonos napok) ---------------------------------------------
-Check("szezon: dec. 1. – jan. 6. (magyar idő), előtte és utána nincs",
-    !SeasonCalendar.IsXmas(new DateTime(2026, 11, 30)) && SeasonCalendar.IsXmas(new DateTime(2026, 12, 1)) && SeasonCalendar.IsXmas(new DateTime(2026, 12, 24))
+Check("szezon: nov. 15. – jan. 6. (magyar idő), előtte és utána nincs",
+    !SeasonCalendar.IsXmas(new DateTime(2026, 11, 14)) && SeasonCalendar.IsXmas(new DateTime(2026, 11, 15)) && SeasonCalendar.IsXmas(new DateTime(2026, 11, 30))
+    && SeasonCalendar.IsXmas(new DateTime(2026, 12, 1)) && SeasonCalendar.IsXmas(new DateTime(2026, 12, 24))
     && SeasonCalendar.IsXmas(new DateTime(2027, 1, 6)) && !SeasonCalendar.IsXmas(new DateTime(2027, 1, 7)) && !SeasonCalendar.IsXmas(new DateTime(2027, 7, 1)));
-Check("szezon: magyar idő szerint indul (nov. 30. 23:00 UTC = dec. 1. 0:00), és jan. 6. végéig tart",
-    SeasonCalendar.IsXmas(SeasonCalendar.HungaryNow(new DateTime(2026, 11, 30, 23, 0, 0)))
-    && !SeasonCalendar.IsXmas(SeasonCalendar.HungaryNow(new DateTime(2026, 11, 30, 22, 59, 0)))
+Check("szezon: magyar idő szerint indul (nov. 14. 23:00 UTC = nov. 15. 0:00), és jan. 6. végéig tart",
+    SeasonCalendar.IsXmas(SeasonCalendar.HungaryNow(new DateTime(2026, 11, 14, 23, 0, 0)))
+    && !SeasonCalendar.IsXmas(SeasonCalendar.HungaryNow(new DateTime(2026, 11, 14, 22, 59, 0)))
     && SeasonCalendar.IsXmas(SeasonCalendar.HungaryNow(new DateTime(2027, 1, 6, 22, 59, 0)))
     && !SeasonCalendar.IsXmas(SeasonCalendar.HungaryNow(new DateTime(2027, 1, 6, 23, 0, 0))));
 Check("szezon: dec. 27-től „Boldog új évet”, előtte karácsony",
     !SeasonCalendar.IsNewYear(new DateTime(2026, 12, 26)) && SeasonCalendar.IsNewYear(new DateTime(2026, 12, 27)) && SeasonCalendar.IsNewYear(new DateTime(2027, 1, 3)));
+Check("szezon: novemberben téli köszöntés, december 1-től karácsonyi (nem korai „Kellemes ünnepeket”)",
+    SeasonCalendar.IsEarlyWinter(new DateTime(2026, 11, 16)) && SeasonCalendar.IsEarlyWinter(new DateTime(2026, 11, 30))
+    && !SeasonCalendar.IsEarlyWinter(new DateTime(2026, 12, 1)) && !SeasonCalendar.IsEarlyWinter(new DateTime(2027, 1, 2))
+    && !SeasonCalendar.IsNewYear(new DateTime(2026, 11, 20)));
 Check("szezon: Mode auto a naptár szerint, xmas mindig, off soha (kis- és nagybetű mindegy)",
-    SeasonCalendar.Active("auto", new DateTime(2026, 12, 5)) && !SeasonCalendar.Active("auto", new DateTime(2026, 11, 5))
+    SeasonCalendar.Active("auto", new DateTime(2026, 12, 5)) && SeasonCalendar.Active("auto", new DateTime(2026, 11, 16))
+    && !SeasonCalendar.Active("auto", new DateTime(2026, 11, 5))
     && SeasonCalendar.Active("XMAS", new DateTime(2026, 6, 1)) && !SeasonCalendar.Active("off", new DateTime(2026, 12, 24))
     && SeasonCalendar.Active(null, new DateTime(2026, 12, 24)) && SeasonCalendar.Active("", new DateTime(2026, 12, 24)));
 var winterCard = new DuelCard("ARÉNA 1", "AWP", "Ellenfél:", "Matyi", "1042 ELO", "1V1 PÁRBAJ", SeasonCalendar.Frost);

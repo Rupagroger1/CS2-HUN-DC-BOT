@@ -36,9 +36,10 @@
     window.addEventListener('pagereveal', skip);
   }
 
-  // Karácsonyi hangulat: december 1-től január 6-ig automatikusan. Kipróbálni bármikor lehet a ?xmas címmel, kikapcsolni a ?xmas=0-val.
+  // Téli-karácsonyi hangulat: november 15-től január 6-ig automatikusan (a tulajdonos kérése, 2026-11-16: ne várjunk
+  // december 1-ig). Kipróbálni bármikor lehet a ?xmas címmel, kikapcsolni a ?xmas=0-val.
   const now = new Date();
-  let xmas = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+  let xmas = (now.getMonth() === 10 && now.getDate() >= 15) || now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
   const flag = new URLSearchParams(location.search).get('xmas');
   if (flag === '' || flag === '1') xmas = true;
   if (flag === '0') xmas = false;

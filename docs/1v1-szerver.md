@@ -408,7 +408,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             játékosnév levágva;
           - leáll, ha a párbaj véget ér, vagy a játékos chat-parancsot ír (`!guns`, `!ws`, `!knife` …), hogy ne takarja
             a menüt (ugyanabban a dobozban jelenik meg);
-          - **télen** (dec. 1. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) a kis fejléc
+          - **télen** (nov. 15. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) a kis fejléc
             („1V1 PÁRBAJ”) jégkék (`#A9D3FF`, a weboldal `--frost-2` színe), és 15 percenként (`Season.GreetingMinutes`;
             0 = nincs), ha van fent játékos, egy ünnepi sor megy a chatbe: „★ Kellemes ünnepeket kíván a CS2 HUN
             csapata!”, dec. 27-től „★ Boldog új évet…”. Belépéskor nincs külön sor (belépéskor csak egy sor), a szervernév
