@@ -1020,5 +1020,39 @@ function cardText(message) {
   });
 
   expectConsole();
+  await section('AG15 a nyeremény a futó eventből jön: kép és ★ (Ursus kés helyett Desert Eagle | Printstream)', async () => {
+    const prizeModule = require(src('services/eventPrize.js'));
+    check('kés ★ jellel, pisztoly nélküle', prizeModule.prizeLabel('Ursus Knife | Vanilla') === '★ Ursus Knife | Vanilla'
+      && prizeModule.prizeLabel('★ Ursus Knife | Vanilla') === '★ Ursus Knife | Vanilla'
+      && prizeModule.prizeLabel('Desert Eagle | Printstream') === 'Desert Eagle | Printstream'
+      && prizeModule.prizeLabel('Sport Gloves | Vice') === '★ Sport Gloves | Vice'
+      && prizeModule.prizeLabel('AK-47 | Redline') === 'AK-47 | Redline');
+    // Ismert nyereménynél nincs hálózati kérés: a kép a repóból jön.
+    const realFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches += 1; throw new Error('a próbában nincs hálózat'); };
+    try {
+      const ursus = await prizeModule.loadPrizeImage('Ursus Knife | Vanilla');
+      const deagle = await prizeModule.loadPrizeImage('Desert Eagle | Printstream');
+      const deagleNoPipe = await prizeModule.loadPrizeImage('Desert Eagle Printstream');
+      check('az ismert nyeremények képe betölt (a „|” nélküli névvel is), hálózat nélkül', Boolean(ursus?.image && deagle?.image && deagleNoPipe?.image) && fetches === 0, `fetch: ${fetches}`);
+      check('a két kép különbözik (nem a kés marad)', ursus.image.width !== deagle.image.width || ursus.image.height !== deagle.image.height);
+      const base = cardCalls[cardCalls.length - 1].data;
+      const knifeCard = await eventCardModule.renderEventCard({ ...base, prize: 'Ursus Knife | Vanilla' });
+      const deagleCard = await eventCardModule.renderEventCard({ ...base, prize: 'Desert Eagle | Printstream' });
+      check('a /event kártya fejléce a nyereménytől függ', Buffer.isBuffer(deagleCard) && !deagleCard.equals(knifeCard));
+      // Ismeretlen nyeremény, a Steam nem érhető el: a kártya kép nélkül is elkészül.
+      const unknownCard = await eventCardModule.renderEventCard({ ...base, prize: 'AK-47 | Próbanyeremény' });
+      check('ismeretlen nyereménynél, Steam nélkül is elkészül a kártya', Buffer.isBuffer(unknownCard) && unknownCard.length > 10_000);
+    } finally {
+      global.fetch = realFetch;
+    }
+    const text = eventAnnouncement.buildAnnouncement({ giveaway: { prize: 'Desert Eagle | Printstream' } }).components[0].toJSON();
+    const flat = JSON.stringify(text);
+    check('a felhívás nem ígér kést, nincs ★, és nincs Ursus-banner', /Desert Eagle \| Printstream/.test(flat) && !/★/.test(flat) && !/kést/.test(flat)
+      && eventAnnouncement.buildAnnouncement({ giveaway: { prize: 'Desert Eagle | Printstream' } }).files.length === 0
+      && eventAnnouncement.buildAnnouncement(null).files.length === 1, flat.slice(0, 300));
+  });
+
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

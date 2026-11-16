@@ -25,6 +25,7 @@ const database = require('../database');
 const { buildSnapshot, loadDecorations, resolveIdentity } = require('./eventLeaderboard');
 const { MAX_ROWS, daysUntil, renderEventLastCallCard } = require('./eventLastCallCard');
 const { withTimeout } = require('./asyncUtils');
+const { prizeLabel } = require('./eventPrize');
 
 const CONFIG_CHANNEL_ID = '1112092321673121792';
 // ursus-2: a felajánlók nélkül, a teendő, a sorsolás és a névlista nélkül (a tulajdonos kérése, 2026-11-07). Az utána
@@ -61,7 +62,7 @@ function buildTexts({ giveaway, state, waiting, now = Date.now() }) {
     return {
       intro: [
         headline(state.endTime, now),
-        `Mindenki bent van a sorsolásban, akinek megvan a **${state.minPoints} pont** a **★ ${prize}** nyereményjátékhoz. 🎉 `
+        `Mindenki bent van a sorsolásban, akinek megvan a **${state.minPoints} pont** a **${prizeLabel(prize)}** nyereményjátékhoz. 🎉 `
           + `Akinek még hiányzik, az a sorsolásig gyűjthet: 💬 1 üzenet = 1 pont · 🎙️ ${voiceMinutes} perc voice = 1 pont.`,
       ].join('\n'),
     };
@@ -69,7 +70,7 @@ function buildTexts({ giveaway, state, waiting, now = Date.now() }) {
   return {
     intro: [
       headline(state.endTime, now),
-      `**${waiting} tagnak** már megvan a jelentkezéshez kellő **${state.minPoints} pont** a **★ ${prize}** nyereményjátékban, `
+      `**${waiting} tagnak** már megvan a jelentkezéshez kellő **${state.minPoints} pont** a **${prizeLabel(prize)}** nyereményjátékban, `
         + 'de még **nincs bent a sorsolásban**. A pont magától nem visz be: a gombot is meg kell nyomni, különben kimaradsz!',
     ].join('\n'),
   };
@@ -79,7 +80,7 @@ function buildTexts({ giveaway, state, waiting, now = Date.now() }) {
 function buildPayload({ giveaway, state, waiting, image = null, now = Date.now() }) {
   const texts = buildTexts({ giveaway, state, waiting, now });
   const prize = String(giveaway.prize ?? '').replace(/^★\s*/, '');
-  const description = `Megvan a pontja, de még nincs bent a sorsolásban: ${waiting} tag – ★ ${prize}`;
+  const description = `Megvan a pontja, de még nincs bent a sorsolásban: ${waiting} tag – ${prizeLabel(prize)}`;
   const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
   if (image) {
     container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
