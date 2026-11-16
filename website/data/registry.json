@@ -786,69 +786,6 @@
           "required": false,
           "options": [
             {
-              "name": "inditas",
-              "hu": "indítás",
-              "type": "subcommand",
-              "description": "Új nyereményjáték indítása.",
-              "required": false,
-              "options": [
-                {
-                  "name": "nyeremeny",
-                  "hu": "nyeremény",
-                  "type": "string",
-                  "description": "Mit lehet nyerni?",
-                  "required": true
-                },
-                {
-                  "name": "idotartam",
-                  "hu": "időtartam",
-                  "type": "string",
-                  "description": "Pl. 1n, 2n4ó, 30p, 1 hét – vagy válassz a listából.",
-                  "required": true,
-                  "autocomplete": true
-                },
-                {
-                  "name": "nyertesek",
-                  "hu": "nyertesek",
-                  "type": "integer",
-                  "description": "A nyertesek száma (1–10, alapból 1).",
-                  "required": false,
-                  "min": 1,
-                  "max": 10
-                },
-                {
-                  "name": "leiras",
-                  "hu": "leírás",
-                  "type": "string",
-                  "description": "Rövid leírás vagy feltételek.",
-                  "required": false
-                },
-                {
-                  "name": "kep",
-                  "hu": "kép",
-                  "type": "attachment",
-                  "description": "Kép a nyereményről.",
-                  "required": false
-                },
-                {
-                  "name": "pontkuszob",
-                  "hu": "pontküszöb",
-                  "type": "integer",
-                  "description": "Aktivitási feltétel: ennyi pont kell a jelentkezéshez (1 üzenet = 1 pont, 3 perc voice = 1 pont).",
-                  "required": false,
-                  "min": 10,
-                  "max": 5000
-                },
-                {
-                  "name": "csatorna",
-                  "hu": "csatorna",
-                  "type": "channel",
-                  "description": "Hova kerüljön? (alapból ide)",
-                  "required": false
-                }
-              ]
-            },
-            {
               "name": "befejezes",
               "hu": "befejezés",
               "type": "subcommand",
@@ -1351,7 +1288,7 @@
     {
       "name": "nyeremenyjatek",
       "hu": "nyereményjáték",
-      "description": "Nyereményjáték indítása a nyereményjáték-szobában.",
+      "description": "Nyereményjáték indítása (alapból a nyereményjáték-szobában).",
       "staffOnly": true,
       "options": [
         {
@@ -1400,6 +1337,13 @@
           "required": false,
           "min": 10,
           "max": 5000
+        },
+        {
+          "name": "csatorna",
+          "hu": "csatorna",
+          "type": "channel",
+          "description": "Csak adminoknak: más szoba (alapból a nyereményjáték-szoba).",
+          "required": false
         }
       ]
     },

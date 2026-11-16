@@ -1130,5 +1130,35 @@ function cardText(message) {
       && eventAnnouncement.buildAnnouncement(null).files.length === 1, flat.slice(0, 300));
   });
 
+  await section('AG17 egy indító parancs: a /nyereményjáték; más szobát csak admin választhat', async () => {
+    const postsIn = (channel) => [...channel.messages.cache.values()].filter((message) => message.buttons().some((button) => button.customId?.startsWith('giveaway:join:')));
+    const supporterBefore = postsIn(world.channel).length;
+    const denied = world.command(command, host, { nyeremeny: 'Támogatói próba', idotartam: '1n', csatorna: world.channel });
+    await env.advance(2000);
+    await denied.done;
+    check('Támogató nem választhat szobát: privát hibaüzenet, nincs poszt', /Más szobát csak admin választhat/.test(cardText(denied.replyMessage))
+      && denied.replyMessage?.ephemeral === true && postsIn(world.channel).length === supporterBefore, cardText(denied.replyMessage));
+    const boss = await member('Fonok', { ageDays: 900 });
+    guild.members.cache.get(boss.id).permissions = { has: () => true };
+    const chosen = world.command(command, boss, { nyeremeny: 'Admin próba', idotartam: '1n', csatorna: world.channel });
+    await env.advance(2000);
+    await chosen.done;
+    const adminPost = postsIn(world.channel).find((message) => message.title() === 'Admin próba');
+    check('admin a választott szobába indít', Boolean(adminPost) && chosen.replyMessage?.ephemeral === true, cardText(chosen.replyMessage));
+    const plainCount = postsIn(giveawayChannel).length;
+    const normal = world.command(command, boss, { nyeremeny: 'Admin alapból', idotartam: '1n' });
+    await env.advance(2000);
+    await normal.done;
+    check('csatorna nélkül az adminnál is a nyereményjáték-szobába', postsIn(giveawayChannel).length === plainCount + 1
+      && postsIn(giveawayChannel).some((message) => message.title() === 'Admin alapból'));
+    const adminData = require(src('commands/admin.js')).data.toJSON();
+    const group = adminData.options.find((option) => option.name === 'nyeremenyjatek');
+    const subs = (group?.options ?? []).map((option) => option.name);
+    check('az /admin nyereményjáték alatt nincs külön indítás (befejezés, újrasorsolás, jelentkezők marad)',
+      !subs.includes('inditas') && ['befejezes', 'ujrasorsolas', 'jelentkezok'].every((name) => subs.includes(name)), subs.join(', '));
+    const commandOptions = command.data.toJSON().options.map((option) => option.name);
+    check('a /nyereményjáték-nak van csatorna opciója', commandOptions.includes('csatorna'), commandOptions.join(', '));
+  });
+
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

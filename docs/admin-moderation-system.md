@@ -33,7 +33,7 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 | `xp hozzáadás / elvétel / nullázás` | XP-korrekciók; a SZINT-rang igazodik, a nullázás megerősítést kér. | Próbaidős |
 | `csatorna lassítás / zárolás / feloldás` | Slowmode; zárolásnál a tagok nem írhatnak, az adminisztrátorok igen, feloldáskor minden jog pontosan visszaáll. | Próbaidős |
 | `ticket panel / lezárás` | Ticketpanel újraküldése, ticket lezárása. | Próbaidős |
-| `nyereményjáték indítás / befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. | Próbaidős |
+| `nyereményjáték befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. Indítás: a `/nyereményjáték` paranccsal (adminként a `csatorna` opcióval más szobába is). | Próbaidős |
 | `teszt cs2-frissítés / heti-xp` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
 
 A **Támogató** rang külön, a `/nyereményjáték` paranccsal indíthat nyereményjátékot (az adminok is): a poszt mindig a

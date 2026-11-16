@@ -35,7 +35,6 @@ const LONG_TIMEOUTS = {
   torles: 2 * 60 * 1000,
   'csatorna zarolas': 60 * 1000,
   'csatorna feloldas': 60 * 1000,
-  'nyeremenyjatek inditas': 60 * 1000,
 };
 
 const MAX_REASON_LENGTH = 500;
@@ -323,11 +322,6 @@ const data = new SlashCommandBuilder()
     .setName('nyeremenyjatek')
     .setNameLocalization('hu', 'nyereményjáték')
     .setDescription('Nyereményjátékok.')
-    .addSubcommand((sub) => giveawayTools.addStartOptions(sub
-      .setName('inditas')
-      .setNameLocalization('hu', 'indítás')
-      .setDescription('Új nyereményjáték indítása.'))
-      .addChannelOption(textChannelOption('Hova kerüljön? (alapból ide)')))
     .addSubcommand((sub) => sub
       .setName('befejezes')
       .setNameLocalization('hu', 'befejezés')
