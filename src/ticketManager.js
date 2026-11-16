@@ -132,6 +132,38 @@ const DEFAULT_CATEGORIES = [
     summaryLabels: { brand: 'Ki keres', proposal: 'Ajánlat', contact: 'Elérhetőség' },
     primaryFieldKey: 'brand',
   },
+  // Rejtett kategória (2026-11-17, a tulajdonos kérése): a nyilvános panelen nem látszik, csak a biztonsági
+  // felfüggesztésről szóló privát üzenet „Feloldás kérése” gombjáról nyitható (services/securityNotice.js), privát
+  // üzenetből is: a ticket a szerveren nyílik, és csak a tag meg az adminok látják.
+  {
+    id: 'suspension',
+    label: 'Felfüggesztés feloldása',
+    emoji: '🛡️',
+    accent: 0xf59e0b,
+    panel: false,
+    allowFromDm: true,
+    description: 'A friss fiók vagy a raid-mód miatti ideiglenes korlátozás feloldásának kérése.',
+    hint: 'Egy admin hamarosan átnézi a kérésed. Feloldás: /admin felfüggesztés-feloldás (vagy a korlátozás magától lejár).',
+    formFields: [
+      {
+        key: 'reason',
+        label: 'Miért kéred a feloldást?',
+        placeholder: 'Pl.: a régi fiókom elveszett, ez az új; egy barátom hívott meg és vele játszanék',
+        style: 'paragraph',
+        maxLength: 500,
+      },
+      {
+        key: 'source',
+        label: 'Ki hívott meg, vagy honnan ismersz minket?',
+        placeholder: 'Pl.: Discord-név, CS2 szerver, YouTube (nem kötelező)',
+        style: 'short',
+        maxLength: 100,
+        required: false,
+      },
+    ],
+    summaryLabels: { reason: 'Indoklás', source: 'Honnan ismer minket' },
+    primaryFieldKey: 'reason',
+  },
 ];
 
 const PREFIX = 'ticket:';
@@ -144,6 +176,8 @@ const CLAIM_ID = `${PREFIX}claim`;
 const LEGACY_DELETE_ID = `${PREFIX}delete`;
 const CREATE_MODAL_PREFIX = `${PREFIX}modal:create:`;
 const CLOSE_MODAL_ID = `${PREFIX}modal:close`;
+// A felfüggesztési DM gombja (securityNotice.js): privát üzenetből is nyitható ticket.
+const SUSPENSION_TICKET_BUTTON_ID = `${CREATE_PREFIX}suspension`;
 
 const DEFAULT_PANEL_CHANNEL_ID = '1420889443518251068';
 // A panel a banner kék (CT) oldalának színét kapja; a rangválasztó a narancs (T) oldalét.
@@ -286,6 +320,23 @@ class TicketManager {
     return typeof customId === 'string' && customId.startsWith(`${PREFIX}modal:`);
   }
 
+  // Privát üzenetből érkező gombnyomás / űrlap, amit a ticketkezelő fogad (csak a DM-ből nyitható kategóriáké).
+  isDmTicketInteraction(customId) {
+    if (typeof customId !== 'string') return false;
+    const categoryId = customId.startsWith(CREATE_MODAL_PREFIX)
+      ? customId.slice(CREATE_MODAL_PREFIX.length)
+      : (customId.startsWith(CREATE_PREFIX) ? customId.slice(CREATE_PREFIX.length) : null);
+    return Boolean(categoryId && this.categoryMap.get(categoryId)?.allowFromDm);
+  }
+
+  // A ticket szervere: a gombnyomás szervere, privát üzenetből a beállított szerver.
+  async resolveTicketGuild(interaction) {
+    if (interaction.guild) return interaction.guild;
+    if (!this.guildId) return null;
+    return this.client.guilds.cache.get(this.guildId)
+      ?? await this.client.guilds.fetch(this.guildId).catch(() => null);
+  }
+
   async resolveGuildChannel(guild, channelId) {
     if (!guild || !channelId) return null;
     return guild.channels.cache.get(channelId)
@@ -323,7 +374,7 @@ class TicketManager {
       banner: crypto.createHash('sha1').update(banner).digest('hex'),
       intro: PANEL_INTRO,
       footer: PANEL_FOOTER,
-      categories: this.categories.map((category) => ({
+      categories: this.categories.filter((category) => category.panel !== false).map((category) => ({
         id: category.id,
         emoji: category.emoji,
         label: category.label,
@@ -488,14 +539,22 @@ class TicketManager {
   async handleCreateModal(interaction) {
     try {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      const guild = interaction.guild;
       const category = this.categoryMap.get(interaction.customId.slice(CREATE_MODAL_PREFIX.length));
+      const fromDm = !interaction.guild;
+      const guild = category && (!fromDm || category.allowFromDm) ? await this.resolveTicketGuild(interaction) : null;
       if (!guild || !category) {
         await interaction.editReply({ content: 'Ez az űrlap elavult, nyisd meg újra a panelről.' });
         return;
       }
 
       const requester = interaction.user;
+      if (fromDm) {
+        const member = guild.members.cache.get(requester.id) ?? await guild.members.fetch(requester.id).catch(() => null);
+        if (!member) {
+          await interaction.editReply({ content: `Ehhez tagja kell legyél a **${guild.name}** szervernek. Lépj be újra, és próbáld meg ismét.` });
+          return;
+        }
+      }
       const fieldEntries = category.formFields.map((field) => ({
         key: field.key,
         label: category.summaryLabels?.[field.key] ?? field.label,
@@ -513,7 +572,7 @@ class TicketManager {
       if (created?.blocked) {
         await interaction.editReply({
           content: created.openTicket
-            ? `Már van egy nyitott ticketed: <#${created.openTicket.channel_id}>. Ha az ügy lezárult, zárd le, és nyithatsz újat.`
+            ? `Már van egy nyitott ticketed: <#${created.openTicket.channel_id}> (https://discord.com/channels/${guild.id}/${created.openTicket.channel_id}). Ha az ügy lezárult, zárd le, és nyithatsz újat.`
             : 'Elérted a nyitott ticketek maximális számát.',
         });
         return;
@@ -522,7 +581,17 @@ class TicketManager {
         await interaction.editReply({ content: 'Nem sikerült létrehozni a ticketet, próbáld újra pár perc múlva.' });
         return;
       }
-      await interaction.editReply({ content: `A ticketed elkészült: <#${created.channel.id}>` });
+      // Privát üzenetben a #csatorna hivatkozás néha „ismeretlen”, ezért gomb is visz a tickethez.
+      await interaction.editReply({
+        content: `A ticketed elkészült: <#${created.channel.id}>${fromDm ? '\nAz admin ott fog válaszolni, a lenti gombbal tudod megnyitni.' : ''}`,
+        components: [new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setStyle(ButtonStyle.Link)
+            .setLabel('Ugrás a tickethez')
+            .setEmoji('🎫')
+            .setURL(`https://discord.com/channels/${guild.id}/${created.channel.id}`),
+        )],
+      });
     } catch (error) {
       console.error(`Ticket létrehozása sikertelen: ${error.message}`);
       const payload = { content: 'Hiba történt a ticket létrehozásakor, próbáld újra pár perc múlva.' };
@@ -960,3 +1029,4 @@ class TicketManager {
 }
 
 module.exports = TicketManager;
+module.exports.SUSPENSION_TICKET_BUTTON_ID = SUSPENSION_TICKET_BUTTON_ID;
