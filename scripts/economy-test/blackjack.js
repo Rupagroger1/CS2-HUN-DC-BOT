@@ -159,9 +159,20 @@ const NATURAL = 2.5;
     check('fedezethiánynál privát hibaüzenet', command.replyMessage?.ephemeral === true, command.replyMessage?.text());
     check('az egyenleg érintetlen', (await env.balance(poor)) === 50);
     const rich = await env.user('Gazdag', 1_000_000);
-    const huge = startSingle(rich, 500_000);
+    const huge = startSingle(rich, 100_001);
     await env.advance(500);
-    check('a kaszinó maximális tétje (25 000) a blackjackre is vonatkozik', (await env.balance(rich)) === 1_000_000 && /Érvénytelen tét/.test(huge.replyMessage?.text() ?? ''), huge.replyMessage?.text());
+    check('a blackjack maximális tétje 100 000: efölött elutasítva', (await env.balance(rich)) === 1_000_000 && /maximum 100[\s  ]?000/.test(huge.replyMessage?.text() ?? ''), huge.replyMessage?.text());
+    const top = startSingle(rich, 100_000);
+    await env.advance(500);
+    const topMessage = top.replyMessage;
+    check('pontosan 100 000 kredit tét elfogadva, le is vonódik', !topMessage?.ephemeral && (await env.balance(rich)) === 900_000, topMessage?.text());
+    for (let step = 0; step < 10 && topMessage?.activeButtons().some((b) => b.label === 'Megállok'); step += 1) {
+      world.click(rich, topMessage, 'Megállok');
+      await env.advance(1000); // eslint-disable-line no-await-in-loop
+    }
+    await env.until(() => settled(topMessage), { maxMs: 30_000 });
+    check('a 100 000-es kör pontosan elszámolódik', (await env.balance(rich)) === 900_000 + payoutOf(topMessage), `egyenleg: ${await env.balance(rich)}`);
+    check('100 000-es tétnél a 2× tét gomb nem lép a maximum fölé', topMessage.buttons().find((b) => b.label === '2× tét')?.disabled === true);
   });
 
   await section('BJ4 a játékos nem lép 45 másodpercig: a kör eredménnyel zárul, a tét nem tűnik el szó nélkül', async () => {
