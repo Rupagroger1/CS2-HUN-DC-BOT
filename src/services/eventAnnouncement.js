@@ -26,6 +26,7 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const database = require('../database');
+const { prizeLabel } = require('./eventPrize');
 const {
   DEFAULT_INVITE_BONUS_MAX,
   DEFAULT_INVITE_MIN_POINTS,
@@ -38,6 +39,8 @@ const CONFIG_CHANNEL_ID = '1112092321673121792';
 const GIVEAWAY_CHANNEL_ID = '1112090826349236314';
 const BANNER_PATH = path.join(__dirname, '..', 'assets', 'event', 'community-event-banner.png');
 const BANNER_NAME = 'community-event.png';
+// Melyik nyereményhez készült a banner (a scripts/render-banner.js ursus presetje).
+const BANNER_PRIZE_PATTERN = /ursus knife/i;
 const ACCENT_COLOR = 0xf26b1d;
 // ursus-2: 4K kép, cím emoji nélkül, rövidebb jelentkezési sor (a tulajdonos kérése, 2026-11-01).
 const VERSION = 'ursus-2';
@@ -74,8 +77,8 @@ function buildTexts(rules, { minLength = 8, cooldownSeconds = 20 } = {}) {
   const tiers = [];
   for (let tickets = 2; tickets <= rules.maxTickets; tickets += 1) tiers.push(`${tickets * rules.minPoints} pont = ${tickets} jegy`);
   const intro = [
-    `## Community Event: ★ ${rules.prize}`,
-    `Egy hétig gyűjtsd az aktivitási pontokat, a végén kisorsolunk egy **★ ${rules.prize}** kést!`,
+    `## Community Event: ${prizeLabel(rules.prize)}`,
+    `Egy hétig gyűjtsd az aktivitási pontokat, a végén kisorsoljuk a **${prizeLabel(rules.prize)}** nyereményt!`,
   ].join('\n');
   const how = [
     '**Így vehetsz részt**',
@@ -109,11 +112,16 @@ function buildTexts(rules, { minLength = 8, cooldownSeconds = 20 } = {}) {
 function buildAnnouncement(current = null, options = {}) {
   const rules = rulesOf(current);
   const texts = buildTexts(rules, options);
-  const container = new ContainerBuilder()
-    .setAccentColor(ACCENT_COLOR)
-    .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-      new MediaGalleryItemBuilder().setURL(`attachment://${BANNER_NAME}`).setDescription(`★ ${rules.prize} – aktivitási event`),
-    ))
+  // A banner az Ursus Knife eventhez készült: más nyereménynél (pl. Desert Eagle | Printstream) kép nélkül megy ki,
+  // hogy ne a régi kés látsszon (2026-11-16).
+  const withBanner = BANNER_PRIZE_PATTERN.test(rules.prize);
+  const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
+  if (withBanner) {
+    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL(`attachment://${BANNER_NAME}`).setDescription(`${prizeLabel(rules.prize)} – aktivitási event`),
+    ));
+  }
+  container
     .addTextDisplayComponents(text(texts.intro))
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text(texts.how))
@@ -128,7 +136,9 @@ function buildAnnouncement(current = null, options = {}) {
   }
   return {
     components: [container],
-    files: [new AttachmentBuilder(fs.readFileSync(BANNER_PATH), { name: BANNER_NAME, description: `★ ${rules.prize} – aktivitási event` })],
+    files: withBanner
+      ? [new AttachmentBuilder(fs.readFileSync(BANNER_PATH), { name: BANNER_NAME, description: `${prizeLabel(rules.prize)} – aktivitási event` })]
+      : [],
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: { parse: [] },
   };

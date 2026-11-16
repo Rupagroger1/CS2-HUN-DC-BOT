@@ -1,15 +1,14 @@
 // A /event kártyája (nyilvános kép, a /rank és az /invites kártyák stílusában): a Community Event egy tagjának állása.
 //
 // Felépítés (1100 px széles, mert a Discord kb. 550 px szélesen mutatja):
-// - Fejléc: „COMMUNITY EVENT”, a nyeremény neve, a sorsolás ideje és a hátralévő idő, jobbra a kés képe narancs fénnyel.
+// - Fejléc: „COMMUNITY EVENT”, a nyeremény neve, a sorsolás ideje és a hátralévő idő, jobbra a nyeremény képe narancs
+//   fénnyel (a futó nyereményjáték nevéből, lásd eventPrize.js).
 // - Hero: avatar (a /boltban vett kerettel, fénnyel), név, státusz (bent van / jelentkezhet / még gyűjt / friss fiók),
 //   helyezés a pontgyűjtők között, jobbra nagyban a pontszám.
 // - Haladás: sáv 0-tól a maximális jegyig (alapból 300 pont), jelölőkkel (100: jelentkezés, 200: 2 jegy, 300: 3 jegy),
 //   alatta a következő cél.
 // - Csempék: üzenet-pont, voice (idő és pont), érvényes meghívottak, jegyek.
 // - Lábléc: hányan vannak bent, hány jegy van összesen, és a tag esélye (ha bent van).
-const fs = require('node:fs');
-const path = require('node:path');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { drawSeasonDecor } = require('./seasonDecor');
 const {
@@ -32,8 +31,7 @@ const {
   getRankPalette,
 } = require('./leaderboardCard');
 const { drawAvatarDecorations } = require('../rankCard');
-
-const KNIFE_PATH = path.join(__dirname, '..', 'assets', 'event', 'ursus-knife-card.png');
+const { loadPrizeImage, prizeLabel } = require('./eventPrize');
 
 const CARD_WIDTH = 1100;
 const CARD_PADDING = 28;
@@ -58,17 +56,17 @@ const STATUS_STYLES = {
   young: { label: 'TÚL FRISS FIÓK', colors: ['#fecaca', '#ef4444'] },
 };
 
-// A kés a fejlécben laposabban fekszik (kb. 17°-kal elforgatva), így szélesebb és jobban kitölti a fejléc jobb oldalát.
-// Egyszer készül el: elforgatva egy külön vászonra, és a nem átlátszó részére vágva.
-const KNIFE_ROTATION = -0.3;
-let knifeImagePromise = null;
-async function prepareKnifeImage() {
-  const image = await loadImage(fs.readFileSync(KNIFE_PATH));
+// A nyeremény képe a fejlécben enyhén dőlve (a kés kb. 17°-kal, laposabban: így szélesebb és jobban kitölti a fejléc jobb
+// oldalát). Nyereményenként egyszer készül el: elforgatva egy külön vászonra, és a nem átlátszó részére vágva.
+async function preparePrizeImage(prize) {
+  const loaded = await loadPrizeImage(prize);
+  if (!loaded) return null;
+  const { image, rotation } = loaded;
   const size = Math.ceil(Math.hypot(image.width, image.height));
   const rotated = createCanvas(size, size);
   const rctx = rotated.getContext('2d');
   rctx.translate(size / 2, size / 2);
-  rctx.rotate(KNIFE_ROTATION);
+  rctx.rotate(rotation);
   rctx.imageSmoothingQuality = 'high';
   rctx.drawImage(image, -image.width / 2, -image.height / 2);
   const { data } = rctx.getImageData(0, 0, size, size);
@@ -83,6 +81,7 @@ async function prepareKnifeImage() {
       }
     }
   }
+  if (maxX < minX || maxY < minY) return null;
   const width = maxX - minX + 1;
   const height = maxY - minY + 1;
   const cropped = createCanvas(width, height);
@@ -90,11 +89,18 @@ async function prepareKnifeImage() {
   return cropped;
 }
 
-function loadKnifeImage() {
-  if (!knifeImagePromise) {
-    knifeImagePromise = prepareKnifeImage().catch(() => null);
+// Nyereménynév -> a kész kép ígérete. Sikertelen betöltést nem jegyzünk meg (egy átmeneti Steam-hiba után újrapróbál).
+const prizeImageCache = new Map();
+function loadHeaderPrizeImage(prize) {
+  const key = String(prize ?? '');
+  if (!prizeImageCache.has(key)) {
+    const promise = preparePrizeImage(prize).catch(() => null).then((image) => {
+      if (!image) prizeImageCache.delete(key);
+      return image;
+    });
+    prizeImageCache.set(key, promise);
   }
-  return knifeImagePromise;
+  return prizeImageCache.get(key);
 }
 
 // Pl. 11 520 mp -> „3 ó 12 p”, 300 mp -> „5 p”.
@@ -204,7 +210,7 @@ function drawDefaultAvatarRing(ctx, centerX, centerY, radius, colors) {
   ctx.restore();
 }
 
-// A fejléc: narancs fénnyel a jobb oldalon, ott a kés; balra a cím, a nyeremény és a sorsolás ideje.
+// A fejléc: narancs fénnyel a jobb oldalon, ott a nyeremény képe; balra a cím, a nyeremény és a sorsolás ideje.
 // A /event-toplista is ezt használja, más felső címkével (kicker).
 async function drawHeader(ctx, x, y, width, { prize, endTime, now, kicker = 'COMMUNITY EVENT' }) {
   const height = HEADER_HEIGHT;
@@ -233,7 +239,7 @@ async function drawHeader(ctx, x, y, width, { prize, endTime, now, kicker = 'COM
   }
   ctx.restore();
 
-  const knife = await loadKnifeImage();
+  const knife = await loadHeaderPrizeImage(prize);
   if (knife) {
     // A fejlécen belül marad (fent-lent 10 px), legfeljebb 330 px széles.
     let kh = height - 20;
@@ -264,14 +270,15 @@ async function drawHeader(ctx, x, y, width, { prize, endTime, now, kicker = 'COM
   ctx.fillText(kicker, textX, y + 38);
   ctx.restore();
 
-  const prizeFit = fitTextToWidth(ctx, `★ ${prize}`, {
+  const prizeText = prizeLabel(prize);
+  const prizeFit = fitTextToWidth(ctx, prizeText, {
     maxWidth: width - 360,
     baseSize: 46,
     minSize: 30,
     weight: 800,
     fontFamily: IMAGE_HEADING_FONT,
   });
-  drawGlowText(ctx, truncateToWidth(ctx, `★ ${prize}`, width - 360, { font: prizeFit.font }), textX, y + 82, {
+  drawGlowText(ctx, truncateToWidth(ctx, prizeText, width - 360, { font: prizeFit.font }), textX, y + 82, {
     font: prizeFit.font,
     fillStyle: IMAGE_TEXT,
     shadowColor: 'rgba(6, 10, 26, 0.6)',
