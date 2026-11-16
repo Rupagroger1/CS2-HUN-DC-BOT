@@ -599,7 +599,7 @@ function drawSparkle(ctx, cx, cy, size, color) {
 //   heading: 'BLACKJACK',                   // bal felső kis felirat
 //   player: 'Név',                          // jobb felső sor
 //   info: '3. kör · nettó +12 400',         // jobb felső második sor
-//   feltText: 'BLACKJACK ×2,5 · …',         // íves felirat a filcen
+//   feltText: '…' | undefined,              // íves felirat a filcen (2026-11-17 óta a tulajdonos kérésére nincs: tiszta filc)
 //   top: row, bottom: row,                  // lásd drawRow
 //   tiles: [{ label, value, sub, valueColor, highlight, plainValue }] × 3,
 //   seed: szám,

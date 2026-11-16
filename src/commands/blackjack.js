@@ -385,10 +385,6 @@ const HAND_RESULT = {
   bust: { label: 'Túllépte', tone: 'bust' },
 };
 
-function feltText() {
-  return `BLACKJACK ×${formatMultiplier(BLACKJACK_NATURAL_PAYOUT_MULTIPLIER)} · NYERÉS ×${formatMultiplier(BLACKJACK_WIN_PAYOUT_MULTIPLIER)} · AZ OSZTÓ 17-NÉL MEGÁLL`;
-}
-
 function stakedTotal(round) {
   return round.hands.reduce((sum, hand) => sum + hand.stakeAmount, 0);
 }
@@ -480,7 +476,6 @@ function buildSingleScene(session, round, view) {
     heading: 'BLACKJACK',
     player: session.playerName,
     info: sessionInfo(session, shownStats(session, view)),
-    feltText: feltText(),
     seed: session.roundNo,
     top: {
       label: 'OSZTÓ',
@@ -1227,7 +1222,6 @@ async function buildPvpPayload(view) {
       heading: 'PÁRBAJ',
       player: `${formatPvpName(players[0])} vs ${formatPvpName(players[1])}`,
       info: 'blackjack párbaj',
-      feltText: 'BLACKJACK PÁRBAJ · A 21-HEZ KÖZELEBBI VISZI A KASSZÁT',
       seed: view.frameNo,
       top: row(players[0], 0),
       bottom: row(players[1], 1),
