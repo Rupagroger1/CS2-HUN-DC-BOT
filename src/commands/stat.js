@@ -4,6 +4,7 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  AttachmentBuilder,
   MessageFlags,
 } = require('discord.js');
 const {
@@ -24,6 +25,136 @@ const {
   setLinkedSteamId,
   removeLinkedSteamId,
 } = require('../services/steamLinkService');
+const { renderCs2StatCard, renderFaceitStatCard } = require('../services/statCard');
+const { loadAvatarImage } = require('../services/leaderboardCard');
+
+// --- Képes kártyák (2026-11-17) -----------------------------------------------------------------------
+// A CS2 és a FACEIT lap képként (services/statCard.js); a régi szöveges kártyák a tartalék, ha a kép nem rajzolható.
+const AVATAR_TIMEOUT_MS = 4000;
+
+// A kártyán magyar számformátum (ezres tagolás szóközzel, tizedesvessző), a régi szöveges nézet a sajátját használja.
+function huNumber(value, digits = 0) {
+  const numeric = Number(value);
+  if (value == null || !Number.isFinite(numeric)) return 'N/A';
+  return new Intl.NumberFormat('hu-HU', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: 'always' }).format(numeric);
+}
+
+function huPercent(value, digits = 1) {
+  const text = huNumber(value, digits);
+  return text === 'N/A' ? text : `${text} %`;
+}
+
+function huPlaytime(seconds) {
+  const numeric = Number(seconds);
+  if (seconds == null || !Number.isFinite(numeric) || numeric < 0) return 'N/A';
+  const hours = Math.round(numeric / 3600);
+  return hours > 0 ? `${huNumber(hours)} óra` : `${huNumber(Math.round(numeric / 60))} perc`;
+}
+
+function toneFor(value, good, warn) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 'neutral';
+  if (numeric >= good) return 'good';
+  if (numeric >= warn) return 'warn';
+  return 'bad';
+}
+
+function buildCs2View(stats, avatar) {
+  const totals = stats.totals ?? {};
+  const hasBanInfo = Boolean(stats.bans);
+  const days = Number(stats.bans?.daysSinceLastBan);
+  const banDetail = Number.isFinite(days) && days >= 0 ? `${huNumber(days)} napja` : null;
+  const bans = [
+    { label: 'Közösségi', banned: hasBanInfo ? Boolean(stats.bans.communityBanned) : null },
+    { label: 'VAC', banned: hasBanInfo ? Number(stats.bans.vacBans ?? 0) > 0 : null, detail: banDetail },
+    { label: 'Játék', banned: hasBanInfo ? Number(stats.bans.gameBans ?? 0) > 0 : null, detail: banDetail },
+    { label: 'Gazdasági', banned: hasBanInfo ? isEconomyBanned(stats.bans.economyBan) : null },
+  ];
+  const known = bans.filter((ban) => ban.banned != null);
+  const country = stats.countryCode && /^[A-Za-z]{2}$/.test(String(stats.countryCode).trim()) ? String(stats.countryCode).trim().toUpperCase() : null;
+  return {
+    name: stats.displayName ?? 'Ismeretlen',
+    avatar,
+    seed: stats.steamId ?? '0',
+    steamLevel: stats.level != null ? huNumber(stats.level) : null,
+    rankText: stats.profileRank != null ? `CS2-rang ${huNumber(stats.profileRank)}` : null,
+    country,
+    clean: known.length ? !known.some((ban) => ban.banned) : null,
+    bans,
+    hero: [
+      { label: 'K/D', value: huNumber(totals.kd, 2), tone: toneFor(totals.kd, 1.1, 0.9) },
+      { label: 'NYERÉSI ARÁNY', value: huPercent(totals.winRate, 1), tone: toneFor(totals.winRate, 55, 45) },
+      { label: 'HEADSHOT %', value: huPercent(totals.headshotPercent, 0), tone: 'neutral' },
+    ],
+    tiles: [
+      { label: 'KILLEK', value: huNumber(totals.kills) },
+      { label: 'HALÁLOK', value: huNumber(totals.deaths) },
+      { label: 'MVP', value: huNumber(totals.mvps) },
+      { label: 'MECCSEK', value: huNumber(totals.matches) },
+      { label: 'JÁTSZOTT IDŐ', value: huPlaytime(totals.timePlayedSeconds) },
+      { label: 'PONTOSSÁG', value: huPercent(totals.accuracy, 1) },
+    ],
+    footer: `Fiók létrehozva: ${formatDateTime(stats.accountCreatedAt)} · Frissítve: ${new Date(stats.statsFetchedAt ?? Date.now()).toLocaleString('hu-HU')}`,
+  };
+}
+
+function buildFaceitView(stats, avatar) {
+  const lifetime = stats.lifetime ?? {};
+  return {
+    name: stats.nickname ?? 'Ismeretlen',
+    avatar,
+    seed: stats.steamId ?? stats.nickname ?? '0',
+    level: Number.isFinite(Number(stats.skillLevel)) ? Number(stats.skillLevel) : null,
+    elo: stats.faceitElo != null ? huNumber(stats.faceitElo) : null,
+    region: stats.region ?? null,
+    tiles: [
+      { label: 'MECCSEK', value: huNumber(lifetime.matches) },
+      { label: 'NYERÉSI ARÁNY', value: huPercent(lifetime.winRate, 0), tone: toneFor(lifetime.winRate, 55, 45) },
+      { label: 'K/D', value: huNumber(lifetime.kdRatio, 2), tone: toneFor(lifetime.kdRatio, 1.1, 0.9) },
+      { label: 'HEADSHOT %', value: huPercent(lifetime.headshotPercent, 0) },
+    ],
+    recent: Array.isArray(lifetime.recentResults) ? lifetime.recentResults.slice(-10) : [],
+  };
+}
+
+function cs2Alt(view) {
+  const banned = view.bans.filter((ban) => ban.banned).map((ban) => ban.label);
+  return [
+    'CS2 statisztika', view.name,
+    `K/D: ${view.hero[0].value}`, `Nyerési arány: ${view.hero[1].value}`, `Headshot: ${view.hero[2].value}`,
+    ...view.tiles.map((tile) => `${tile.label.toLowerCase()}: ${tile.value}`),
+    `Tiltás: ${view.clean == null ? 'ismeretlen' : (banned.length ? banned.join(', ') : 'nincs')}`,
+  ].join(' | ');
+}
+
+function faceitAlt(view) {
+  return [
+    'FACEIT statisztika', view.name, `Szint: ${view.level ?? '?'}`, `ELO: ${view.elo ?? 'N/A'}`,
+    ...view.tiles.map((tile) => `${tile.label.toLowerCase()}: ${tile.value}`),
+    `Utolsó 10 meccs: ${view.recent.map((entry) => (entry === '1' || entry === 1 ? 'GY' : 'V')).join(' ') || 'nincs'}`,
+  ].join(' | ');
+}
+
+// Mindkét lap képe előre (a fülváltás így azonnali). Hibánál az adott lap null, és a szöveges kártya megy helyette.
+async function renderStatImages(cs2Stats, faceitStats) {
+  const [cs2Avatar, faceitAvatar] = await Promise.all([
+    cs2Stats.avatar ? loadAvatarImage(cs2Stats.avatar, AVATAR_TIMEOUT_MS).catch(() => null) : null,
+    faceitStats?.avatar ? loadAvatarImage(faceitStats.avatar, AVATAR_TIMEOUT_MS).catch(() => null) : null,
+  ]);
+  const render = async (fn, view, alt, name) => {
+    try {
+      return { buffer: await fn(view), alt: alt(view).slice(0, 1000), name };
+    } catch (error) {
+      console.error(`/stat: a kártya nem rajzolható, szöveges tartalékra váltok: ${error.message}`);
+      return null;
+    }
+  };
+  const [cs2, faceit] = await Promise.all([
+    render(renderCs2StatCard, buildCs2View(cs2Stats, cs2Avatar), cs2Alt, 'cs2-statisztika.png'),
+    faceitStats ? render(renderFaceitStatCard, buildFaceitView(faceitStats, faceitAvatar ?? cs2Avatar), faceitAlt, 'faceit-statisztika.png') : null,
+  ]);
+  return { cs2, faceit };
+}
 
 const TAB_TIMEOUT_MS = 5 * 60_000;
 const FACEIT_COLOR = 0xfe8c22;
@@ -340,6 +471,7 @@ module.exports = {
 
       const cs2Embed = buildCs2Embed(cs2Stats);
       const faceitEmbed = faceitStats ? buildFaceitEmbed(faceitStats) : null;
+      const images = await renderStatImages(cs2Stats, faceitStats);
       const linkButtons = [];
       if (cs2Stats.profileUrl) {
         linkButtons.push(new ButtonBuilder()
@@ -379,10 +511,16 @@ module.exports = {
         if (tabRow.components.length) {
           components.push(tabRow);
         }
+        const showFaceit = activeTab === 'faceit' && faceitEmbed;
+        const image = showFaceit ? images.faceit : images.cs2;
+        const visual = image
+          ? { embeds: [], files: [new AttachmentBuilder(image.buffer, { name: image.name, description: image.alt })], attachments: [] }
+          : { embeds: [showFaceit ? faceitEmbed : cs2Embed], files: [], attachments: [] };
         return {
-          embeds: [activeTab === 'faceit' && faceitEmbed ? faceitEmbed : cs2Embed],
+          ...visual,
           components,
-          ...(noteParts.length ? { content: noteParts.join('\n') } : {}),
+          content: noteParts.length ? noteParts.join('\n') : '',
+          allowedMentions: { parse: [] },
         };
       };
 

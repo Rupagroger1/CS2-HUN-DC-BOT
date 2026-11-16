@@ -46,6 +46,9 @@ jobs:
       - name: Felfüggesztés feloldása ticket (privát üzenetből nyitható, rejtett kategória)
         run: node scripts/ticket-test/suspension.js
 
+      - name: /stat képes kártyák (kamu Steam- és FACEIT-adatokkal)
+        run: node scripts/stat-test/stat.js
+
       - name: Env config próba (kamu .env, a szerverhez nem nyúl)
         run: python3 scripts/env-config-test/run.py
 
