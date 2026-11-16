@@ -1,9 +1,10 @@
 // A /szerver-info kártyája: egyetlen kép, a parancs nem ír mellé szöveget.
 // Felülről lefelé: a szerver bannere teljes szélességben, ráérő kerek ikonnal · név és leírás ·
-// négy fő szám (tagok, online, voice, heti üzenetek) · kétoszlopos adatlap. Ugyanaz a lapos, sötét
-// stílus, mint a /aktivitás kártyáján (flatCard.js); 1100 px széles, a Discord kb. a felét mutatja.
+// négy fő szám (tagok, online, voice, heti üzenetek) · kétoszlopos adatlap. Ugyanaz a képi család, mint a toplistán
+// és a /aktivitás kártyáján (flatCard.js); 1100 px széles, a Discord kb. a felét mutatja.
 const { createCanvas } = require('@napi-rs/canvas');
 const { drawRoundedRect, drawCirclePath, drawAvatar } = require('./leaderboardCard');
+const { drawSeasonDecor, drawSantaHat } = require('./seasonDecor');
 const {
   COLORS: BASE_COLORS,
   ensureFont,
@@ -20,7 +21,7 @@ const {
 const WIDTH = 1100;
 const PAD = 24;
 const GAP = 12;
-const OUTER_RADIUS = 24;
+const OUTER_RADIUS = 26;
 const BANNER_HEIGHT = 208;
 const ICON_SIZE = 136;
 const ICON_RING = 7;
@@ -45,35 +46,42 @@ function drawImageCover(ctx, image, x, y, width, height, focusY = 0.5) {
 
 // --- Fejléc: banner, ikon, név, leírás ---
 
+// A banner egy külön vásznon, alul átlátszóvá halványítva: így a kártya hátterébe olvad (bármilyen is az), és a kártya
+// egy darabnak hat. Banner nélkül egy halvány jégkék–lila derengés kerül a helyére.
 function drawBanner(ctx, image, focusY) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, WIDTH, BANNER_HEIGHT);
-  ctx.clip();
+  const layer = createCanvas(WIDTH, BANNER_HEIGHT);
+  const layerCtx = layer.getContext('2d');
   if (image) {
-    drawImageCover(ctx, image, 0, 0, WIDTH, BANNER_HEIGHT, focusY);
+    drawImageCover(layerCtx, image, 0, 0, WIDTH, BANNER_HEIGHT, focusY);
   } else {
-    const fallback = ctx.createLinearGradient(0, 0, WIDTH, BANNER_HEIGHT);
-    fallback.addColorStop(0, '#1b2a4a');
-    fallback.addColorStop(1, '#2a1f45');
-    ctx.fillStyle = fallback;
-    ctx.fillRect(0, 0, WIDTH, BANNER_HEIGHT);
+    const fallback = layerCtx.createLinearGradient(0, 0, WIDTH, BANNER_HEIGHT);
+    fallback.addColorStop(0, 'rgba(70, 120, 200, 0.34)');
+    fallback.addColorStop(1, 'rgba(130, 80, 200, 0.30)');
+    layerCtx.fillStyle = fallback;
+    layerCtx.fillRect(0, 0, WIDTH, BANNER_HEIGHT);
   }
-  // Az alja finoman a háttérbe olvad, így a kártya egy darabnak hat.
-  const fade = ctx.createLinearGradient(0, BANNER_HEIGHT * 0.4, 0, BANNER_HEIGHT);
-  fade.addColorStop(0, 'rgba(14, 21, 36, 0)');
-  fade.addColorStop(0.6, 'rgba(14, 21, 36, 0.55)');
-  fade.addColorStop(1, 'rgba(14, 21, 36, 1)');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, WIDTH, BANNER_HEIGHT);
-  ctx.restore();
+  layerCtx.globalCompositeOperation = 'destination-in';
+  const fade = layerCtx.createLinearGradient(0, 0, 0, BANNER_HEIGHT);
+  fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  fade.addColorStop(0.45, 'rgba(0, 0, 0, 0.92)');
+  fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  layerCtx.fillStyle = fade;
+  layerCtx.fillRect(0, 0, WIDTH, BANNER_HEIGHT);
+  ctx.drawImage(layer, 0, 0);
 }
 
 function drawServerIcon(ctx, centerX, centerY, image, name) {
   ctx.save();
+  ctx.shadowColor = 'rgba(4, 8, 18, 0.5)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 4;
   drawCirclePath(ctx, centerX, centerY, ICON_SIZE / 2 + ICON_RING);
-  ctx.fillStyle = COLORS.backgroundTop;
+  ctx.fillStyle = COLORS.well;
   ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(172, 206, 255, 0.22)';
+  ctx.stroke();
   ctx.restore();
 
   const left = centerX - ICON_SIZE / 2;
@@ -205,9 +213,13 @@ async function renderServerInfoCard(data) {
   ctx.save();
   drawRoundedRect(ctx, 0, 0, WIDTH, height, OUTER_RADIUS);
   ctx.clip();
-  drawBackground(ctx, WIDTH, height);
+  drawBackground(ctx, WIDTH, height, { decor: false });
   drawBanner(ctx, data.bannerImage, data.bannerFocusY);
+  // Télen a téli-karácsonyi dísz a banner fölé kerül (a fényfüzér a kártya tetején, a pelyhek a banneren is), az ikon
+  // pedig mikulássapkát kap, mint a weboldal logója.
+  const season = drawSeasonDecor(ctx, WIDTH, height);
   drawServerIcon(ctx, iconCenterX, iconCenterY, data.iconImage, data.name);
+  if (season) drawSantaHat(ctx, iconCenterX - ICON_SIZE * 0.2, iconCenterY - ICON_SIZE * 0.36, ICON_SIZE * 0.72, -0.4);
   drawIdentity(ctx, data, textX, BANNER_HEIGHT);
   drawKpiRow(ctx, data.kpis, PAD, kpiY, WIDTH - PAD * 2);
   drawFacts(ctx, data.facts, PAD, factsY, WIDTH - PAD * 2, rowCount);

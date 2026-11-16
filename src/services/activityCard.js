@@ -1,12 +1,13 @@
 // A /aktivitás kártyája: egyetlen kép, minden adattal (a parancs nem ír mellé szöveget).
 // Felülről lefelé: fejléc (cím, időszak, dátum) · négy fő mutató a változással · két oszlopdiagram
-// (üzenetek, voice-csúcs) · három top 5-ös lista · lábjegyzet. Lapos, sötét felület, vékony vonalak,
-// Inter betű; 1100 px széles, hogy a Discord kb. 50%-os nézetében is olvasható legyen.
+// (üzenetek, voice-csúcs) · három top 5-ös lista · lábjegyzet. A toplista képi családján (flatCard.js: közös háttér,
+// üvegpanelek, derengő cím), Inter betű; 1100 px széles, hogy a Discord kb. 50%-os nézetében is olvasható legyen.
 const { createCanvas } = require('@napi-rs/canvas');
-const { drawRoundedRect, fillRoundedRect, formatNumber } = require('./leaderboardCard');
+const {
+  drawRoundedRect, fillRoundedRect, formatNumber, drawCardHeader,
+} = require('./leaderboardCard');
 const { TIME_ZONE, dayKeyWeekday } = require('./activityStats');
 const { formatSigned } = require('./cardWidgets');
-const { drawSeasonDecor } = require('./seasonDecor');
 const {
   COLORS: BASE_COLORS,
   CAP_HEIGHT,
@@ -23,7 +24,7 @@ const {
 const WIDTH = 1100;
 const PAD = 24;
 const GAP = 12;
-const HEADER_HEIGHT = 44;
+const HEADER_HEIGHT = 68;
 const KPI_HEIGHT = 128;
 const CHART_HEIGHT = 212;
 const LIST_HEIGHT = 204;
@@ -38,7 +39,8 @@ const COLORS = {
   noData: 'rgba(160, 185, 230, 0.06)',
   up: '#4ade80',
   down: '#f87171',
-  // Diagram-színek, validálva a panel színén (#121b2b): világosság-sáv, színtévesztő-elkülönülés, kontraszt.
+  // Diagram-színek, validálva a panel színén (#121b2b; az üvegpanel ugyanilyen sötét): világosság-sáv,
+  // színtévesztő-elkülönülés, kontraszt.
   message: '#3b89e0',
   voice: '#c4861f',
 };
@@ -152,16 +154,18 @@ function toDelta(value, suffix) {
 
 // --- Fejléc ---
 
+// Mint a toplistán: középen a derengő cím, balra az időszak, jobbra a dátum egy-egy címkében.
 function drawHeader(ctx, summary, x, y, width) {
-  const baseline = centeredBaseline(y + HEADER_HEIGHT / 2, 36);
-  drawText(ctx, 'Aktivitás', x + 4, baseline, { size: 36, weight: 800 });
-
-  const right = x + width - 4;
-  const dateText = buildDateLabel(summary);
-  const dateWidth = drawText(ctx, dateText, right, baseline, { size: 24, weight: 500, color: COLORS.secondary, align: 'right' });
-  const separatorX = right - dateWidth - 16;
-  drawText(ctx, '·', separatorX, baseline, { size: 24, weight: 700, color: COLORS.muted, align: 'right' });
-  drawText(ctx, summary.period.label, separatorX - 22, baseline, { size: 24, weight: 700, align: 'right' });
+  drawCardHeader(ctx, {
+    title: 'Aktivitás',
+    leftLabel: summary.period.label,
+    rightLabel: buildDateLabel(summary),
+    contentX: x,
+    contentWidth: width,
+    midY: y + HEADER_HEIGHT / 2,
+    baseSize: 48,
+    minSize: 34,
+  });
 }
 
 // A dátum (ma az aktuális időponttal), több napnál a tartomány.
@@ -554,9 +558,8 @@ async function renderActivityCard({ summary, rows = {} }) {
   ctx.save();
   drawRoundedRect(ctx, 0, 0, WIDTH, height, OUTER_RADIUS);
   ctx.clip();
+  // A közös háttér; télen a téli-karácsonyi díszítéssel (flatCard.drawBackground, seasonDecor.js).
   drawBackground(ctx, WIDTH, height);
-  // Télen halvány hópelyhek a háttérben (seasonDecor.js).
-  drawSeasonDecor(ctx, WIDTH, height);
 
   let cursorY = PAD;
   drawHeader(ctx, summary, contentX, cursorY, contentWidth);

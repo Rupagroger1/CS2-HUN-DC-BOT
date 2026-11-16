@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/seasonDecor.js, src/services/leaderboardCard.js) a böngészőben. Forrás-ujjlenyomat: 40b2c2db89ce
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/leaderboardCard.js, src/services/levelUpCard.js, src/services/seasonDecor.js) a böngészőben. Forrás-ujjlenyomat: 0cae4e20b8b2
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -9,6 +9,7 @@ const fs = require("shim:fs");
 const path = require("shim:path");
 const { fetchWithTimeout } = require("src/services/asyncUtils.js");
 const { normalizeAccentColor, isReadableAccentColor } = require("src/services/cardAccent.js");
+const { truncateToWidth } = require("src/services/leaderboardCard.js");
 // A /rank kártya a szintlépés-kártya vázára épül.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
@@ -49,8 +50,6 @@ const SCANLINE_CONFIG = {
 const AVATAR_VERTICAL_SHIFT = 104;
 const CARD_BOTTOM_MARGIN = 25;
 const CARD_BLOCK_SIZE = CARD_PADDING + AVATAR_SIZE + CARD_BOTTOM_MARGIN + AVATAR_VERTICAL_SHIFT;
-const PRIMARY_FONT_STACK = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
-const HEADING_FONT_STACK = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
 
 
 const CUSTOM_ASSETS_DIR = (() => {
@@ -278,117 +277,6 @@ function withAlpha(color, alpha) {
   }
 
   return color;
-}
-
-function drawGlowText(ctx, text, x, y, options = {}) {
-  if (!text) {
-    return;
-  }
-  const {
-    shadowColor = 'rgba(6, 10, 26, 0.65)',
-    shadowOffsetX = 1.3,
-    shadowOffsetY = 2.6,
-    glowColor = 'rgba(173, 214, 255, 0.4)',
-    glowBlur = 2.6,
-    glowAlpha = 0.95,
-    fillStyle = 'rgba(255, 255, 255, 0.95)',
-  } = options;
-
-  if (shadowColor && (shadowOffsetX !== 0 || shadowOffsetY !== 0)) {
-    ctx.save();
-    ctx.fillStyle = shadowColor;
-    ctx.fillText(text, x + shadowOffsetX, y + shadowOffsetY);
-    ctx.restore();
-  }
-
-  if (glowColor && glowAlpha > 0) {
-    ctx.save();
-    ctx.fillStyle = glowColor;
-    ctx.globalAlpha = glowAlpha;
-    if (glowBlur > 0) {
-      ctx.filter = `blur(${glowBlur}px)`;
-    }
-    ctx.fillText(text, x, y);
-    ctx.restore();
-  }
-
-  ctx.save();
-  ctx.fillStyle = fillStyle;
-  ctx.fillText(text, x, y);
-  ctx.restore();
-}
-
-function drawRankBadge(ctx, text, x, y, options = {}) {
-  if (!ctx || !text) {
-    return;
-  }
-  const fontSize = options.fontSize ?? 22;
-  const paddingX = options.paddingX ?? 10;
-  const paddingY = options.paddingY ?? 6;
-  const radius = options.radius ?? 10;
-  const gradientColors = options.gradientColors ?? ['rgba(120, 210, 255, 0.8)', 'rgba(140, 100, 255, 0.85)'];
-  const align = options.align ?? 'left';
-  const shadowColor = options.shadowColor ?? 'rgba(10, 18, 40, 0.6)';
-  const shadowBlur = options.shadowBlur ?? 12;
-  const shadowOffsetY = options.shadowOffsetY ?? 4;
-  const borderColor = options.borderColor ?? null;
-  const borderWidth = options.borderWidth ?? 1.4;
-  const textFillStyle = options.textFillStyle ?? 'rgba(255, 255, 255, 0.96)';
-  const textGlowColor = options.textGlowColor ?? 'rgba(210, 240, 255, 0.5)';
-  const glossTopAlpha = options.glossTopAlpha ?? 0.35;
-  const glossMidAlpha = options.glossMidAlpha ?? 0.12;
-
-  ctx.save();
-  ctx.font = buildFont(800, fontSize, HEADING_FONT_STACK);
-  const textWidth = ctx.measureText(text).width;
-  const badgeWidth = textWidth + paddingX * 2;
-  const badgeHeight = fontSize + paddingY * 2;
-  const badgeX = align === 'right'
-    ? x - badgeWidth
-    : align === 'center'
-      ? x - badgeWidth / 2
-      : x;
-  const badgeY = y - badgeHeight / 2;
-
-  const badgeGradient = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeWidth, badgeY + badgeHeight);
-  badgeGradient.addColorStop(0, gradientColors[0]);
-  badgeGradient.addColorStop(1, gradientColors[1]);
-  ctx.shadowColor = shadowColor;
-  ctx.shadowBlur = shadowBlur;
-  ctx.shadowOffsetY = shadowOffsetY;
-  ctx.fillStyle = badgeGradient;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeWidth, badgeHeight, radius);
-  ctx.fill();
-
-  const gloss = ctx.createLinearGradient(badgeX, badgeY, badgeX, badgeY + badgeHeight);
-  gloss.addColorStop(0, `rgba(255, 255, 255, ${glossTopAlpha})`);
-  gloss.addColorStop(0.6, `rgba(255, 255, 255, ${glossMidAlpha})`);
-  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = gloss;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeWidth, badgeHeight, radius);
-  ctx.fill();
-
-  if (borderColor) {
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = borderWidth;
-    drawRoundedRect(ctx, badgeX + borderWidth / 2, badgeY + borderWidth / 2, badgeWidth - borderWidth, badgeHeight - borderWidth, Math.max(0, radius - borderWidth / 2));
-    ctx.stroke();
-  }
-
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, text, badgeX + badgeWidth / 2, y, {
-    fillStyle: textFillStyle,
-    shadowColor: 'rgba(6, 10, 26, 0.55)',
-    shadowOffsetX: 0.8,
-    shadowOffsetY: 1.4,
-    glowColor: textGlowColor,
-    glowBlur: 2,
-    glowAlpha: 0.85,
-  });
-  ctx.restore();
 }
 
 function deepClone(value) {
@@ -1631,7 +1519,6 @@ BACKGROUND_THEMES.length = 0;
 BACKGROUND_THEMES.push(MODERN_BACKGROUND_THEME);
 
 const DEFAULT_BACKGROUND_THEME = DYNAMIC_BACKGROUND_THEMES[0];
-const FORCED_BACKGROUND_THEME_ID = (process.env.RANK_CARD_BACKGROUND_THEME ?? '').trim().toLowerCase() || null;
 
 function getThemeById(themeId) {
   if (!themeId) {
@@ -1739,39 +1626,6 @@ function drawAvatarDecorations(ctx, centerX, centerY, avatarRadius, decorations 
     drawAvatarFrameRing(ctx, avatarRadius, decorations.frameId);
   }
   ctx.restore();
-}
-
-function pickBackgroundTheme(combinedLevel = 0) {
-  if (FORCED_BACKGROUND_THEME_ID) {
-    const forced = getThemeById(FORCED_BACKGROUND_THEME_ID);
-    if (forced) {
-      return forced;
-    }
-  }
-
-  if (!Number.isFinite(combinedLevel) || combinedLevel < 0) {
-    return DEFAULT_BACKGROUND_THEME;
-  }
-
-  // Szintenként 1 szöveg + 1 hang (2 combined) után váltunk; 50 téma áll rendelkezésre.
-  const bucket = Math.min(
-    DYNAMIC_BACKGROUND_THEMES.length - 1,
-    Math.floor(combinedLevel / 2),
-  );
-  return DYNAMIC_BACKGROUND_THEMES[bucket] ?? DEFAULT_BACKGROUND_THEME;
-}
-
-// Ha a felhasználó megvásárolt és felszerelt egy kártyatémát, azt használjuk; egyébként a
-// meglévő (jelenleg mindenkinél azonos eredményt adó) pickBackgroundTheme a fallback - ez a
-// függvény sosem változtatja meg azok kinézetét, akik nem vásároltak semmit.
-function resolveCardTheme(equippedThemeId, fallbackLevel) {
-  if (equippedThemeId) {
-    const owned = getThemeById(equippedThemeId);
-    if (owned) {
-      return owned;
-    }
-  }
-  return pickBackgroundTheme(fallbackLevel);
 }
 
 // Kis, csak háttér+overlay renderelésű preview a shop katalógushoz - nincs benne avatar/szöveg,
@@ -1942,11 +1796,6 @@ function applyBackgroundTheme(ctx, theme = DEFAULT_BACKGROUND_THEME) {
 }
 
 
-function buildFont(weight, size, stack = PRIMARY_FONT_STACK) {
-  const resolvedWeight = typeof weight === 'number' ? weight : (weight ?? 400);
-  return `${resolvedWeight} ${size}px ${stack}`;
-}
-
 function normalizeDisplayText(text) {
   if (typeof text !== 'string') {
     return '';
@@ -2033,35 +1882,6 @@ function fillRoundedRect(ctx, x, y, rectInlineSize, rectBlockSize, radius, fillS
   drawRoundedRect(ctx, x, y, rectInlineSize, rectBlockSize, radius);
   ctx.fill();
   ctx.restore();
-}
-
-function applyRoundedMask(ctx, width, blockSize, radius) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = '#fff';
-  drawRoundedRect(ctx, 0, 0, width, blockSize, radius);
-  ctx.fill();
-  ctx.restore();
-}
-
-function paintCardStroke(ctx, width, blockSize, radius) {
-  ctx.save();
-  ctx.lineWidth = 2;
-  const strokeRadius = Math.max(radius - 1, 0);
-  const strokeGradient = ctx.createLinearGradient(0, 0, width, blockSize);
-  strokeGradient.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
-  strokeGradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-  strokeGradient.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
-  ctx.strokeStyle = strokeGradient;
-  drawRoundedRect(ctx, 1, 1, width - 2, blockSize - 2, strokeRadius);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function finalizeCardCanvas(canvas) {
-  const ctx = canvas.getContext('2d');
-  applyRoundedMask(ctx, canvas.width, canvas.height, CARD_RADIUS);
-  paintCardStroke(ctx, canvas.width, canvas.height, CARD_RADIUS);
 }
 
 function paintBackgroundOverlays(ctx, config = DEFAULT_BACKGROUND_THEME.overlay) {
@@ -2650,6 +2470,8 @@ function drawRankCard(ctx, {
       frameId: equippedAvatarFrameId,
       glowId: equippedAvatarGlowId,
     },
+    // Téma nélkül télen a közös téli-karácsonyi dísz; a megvásárolt témát nem díszítjük (az a tag választása).
+    seasonDecor: !theme,
     ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
   });
 
@@ -2682,423 +2504,137 @@ async function generateRankCard({ avatarUrl, ...options }) {
   return canvas.encode('png');
 }
 
-async function generateCreditCard({
+// A /kredit kártyája (2026-11-16 óta a /rank kártya családján, a tulajdonos kérése: „az egésznek hasonló legyen a
+// stílusa, designja”): balra az avatar, középen a szint, a név, az üzenetek és a hangidő, alatta a kifizetés és a
+// következő jutalom; jobbra „KREDIT” és a nagy egyenleg. Arany kiemelés (a kredit színe), a megvásárolt kártyatéma és
+// az avatardíszek ugyanúgy, mint a /rank kártyán; téma nélkül télen a közös téli-karácsonyi dísz.
+const CREDIT_CARD = {
+  height: 300,
+  avatarSize: 176,
+  numberCaption: 92,
+  numberMid: 168,
+  numberSize: 128,
+  glow: 0.15,
+  glowRadius: 250,
+  label: 66,
+  name: 114,
+  nameSize: 44,
+  stats: 160,
+  rows: [212, 256],
+};
+const CREDIT_ACCENT = '#ffd166';
+const CREDIT_NUMBER_WIDTH = 270;
+
+function formatPayoutAge(lastPayoutAt, now = Date.now()) {
+  const timestamp = Number(lastPayoutAt ?? 0);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return 'még nem volt';
+  const diff = Math.max(0, now - timestamp);
+  if (diff < 60_000) return 'most';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} perce`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} órája`;
+  return `${Math.floor(diff / 86_400_000)} napja`;
+}
+
+// Egy adatsor: balra a felirat (mint a /rank kártya CHAT/HANG felirata, kicsit kisebben), jobbra az érték, amely a
+// felirat melletti helyhez igazodik (kisebb betű, végül „…”).
+function drawCreditRow(ctx, x, midY, width, label, value, valueColor = '#ffffff') {
+  const labelWidth = drawSpacedText(ctx, label, x, midY, {
+    font: `900 24px ${DISPLAY_FONT}`,
+    spacing: 3,
+    color: 'rgba(255, 255, 255, 0.72)',
+  });
+  const room = Math.max(40, width - labelWidth - 20);
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  let size = 24;
+  ctx.font = `700 ${size}px ${RANK_CARD_FONT}`;
+  while (size > 16 && ctx.measureText(value).width > room) {
+    size -= 1;
+    ctx.font = `700 ${size}px ${RANK_CARD_FONT}`;
+  }
+  ctx.fillStyle = valueColor;
+  ctx.fillText(truncateToWidth(ctx, value, room), x + width, midY);
+  ctx.restore();
+}
+
+function drawCreditCard(ctx, {
   username,
-  avatarUrl,
-  balance,
-  nextLevelReward,
-  lastPayoutAt,
+  userId = null,
+  avatarImage = null,
+  balance = 0,
+  nextLevelReward = 0,
+  lastPayoutAt = null,
   totalMessages = 0,
   voiceSeconds = 0,
   profileLevel = 0,
   equippedThemeId = null,
   equippedAvatarFrameId = null,
   equippedAvatarGlowId = null,
+  now = Date.now(),
 }) {
-  const avatarDecorations = {
-    frameId: equippedAvatarFrameId,
-    glowId: equippedAvatarGlowId,
-  };
-  ensureFontsRegistered();
-
-  const CREDIT_CARD_HEIGHT = Math.round(CARD_BLOCK_SIZE * 0.9);
-
-  const canvas = createCanvas(CARD_INLINE_SIZE, CARD_BLOCK_SIZE);
-  const ctx = canvas.getContext('2d');
+  const displayName = normalizeDisplayText(username ?? '');
+  const theme = equippedThemeId ? getThemeById(equippedThemeId) : null;
+  const balanceValue = Math.max(0, Math.round(Number(balance) || 0));
 
   ctx.save();
-  drawRoundedRect(ctx, 0, 0, CARD_INLINE_SIZE, CARD_BLOCK_SIZE, CARD_RADIUS);
+  drawRoundedRect(ctx, 0, 0, LEVEL_CARD_WIDTH, CREDIT_CARD.height, CARD_RADIUS);
   ctx.clip();
-
-  const selectedTheme = resolveCardTheme(equippedThemeId, 0);
-  const creditTheme = {
-    ...selectedTheme,
-    overlay: {
-      ...(selectedTheme?.overlay ?? {}),
-      lightStrings: null,
+  const { textX, textWidth } = drawLevelCardFrame(ctx, {
+    layout: CREDIT_CARD,
+    level: profileLevel,
+    accent: CREDIT_ACCENT,
+    avatarImage,
+    displayName,
+    userId: userId ?? displayName,
+    decorations: {
+      frameId: equippedAvatarFrameId,
+      glowId: equippedAvatarGlowId,
     },
-  };
-  applyBackgroundTheme(ctx, creditTheme);
-  applyNoiseOverlay(ctx);
-  ctx.restore();
+    seasonDecor: !theme,
+    number: {
+      caption: 'KREDIT',
+      text: formatNumber(balanceValue),
+      width: CREDIT_NUMBER_WIDTH,
+      minSize: 44,
+    },
+    ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
+  });
 
+  drawSpacedText(ctx, `SZINT ${formatNumber(profileLevel)}`, textX, CREDIT_CARD.label, {
+    font: `900 32px ${DISPLAY_FONT}`,
+    color: CREDIT_ACCENT,
+    spacing: 4,
+  });
+  drawLevelCardName(ctx, displayName, textX, CREDIT_CARD.name, textWidth, CREDIT_CARD.nameSize);
+  const voiceMinutes = Math.max(0, Math.round((Number(voiceSeconds) || 0) / 60));
+  drawRankStats(ctx, textX, CREDIT_CARD.stats, textWidth, [
+    { value: formatNumber(totalMessages), unit: ' üzenet' },
+    { value: formatExtraStatsDuration(voiceMinutes), unit: ' hangban' },
+  ]);
+
+  const [payoutY, rewardY] = CREDIT_CARD.rows;
+  const lineY = Math.round((payoutY + rewardY) / 2) + 0.5;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(textX, lineY);
+  ctx.lineTo(textX + textWidth, lineY);
+  ctx.stroke();
+  ctx.restore();
+  drawCreditRow(ctx, textX, payoutY, textWidth, 'UTOLSÓ KIFIZETÉS', formatPayoutAge(lastPayoutAt, now));
+  drawCreditRow(ctx, textX, rewardY, textWidth, 'KÖVETKEZŐ JUTALOM', `+${formatNumber(nextLevelReward)} kredit`, CREDIT_ACCENT);
+
+  ctx.restore();
+}
+
+async function generateCreditCard({ avatarUrl, ...options }) {
+  ensureFontsRegistered();
+  ensureDisplayFont();
   const avatarImage = await fetchImage(avatarUrl);
-
-  const cropOffsetY = Math.round((CARD_BLOCK_SIZE - CREDIT_CARD_HEIGHT) / 2);
-  const outerMargin = 26;
-  const contentGapX = 18;
-  const metricColumnGap = 18;
-  const metricRowGap = 15;
-  const creditAvatarSize = 132;
-  const leftCardX = outerMargin;
-  const leftCardY = cropOffsetY + outerMargin;
-  const leftCardWidth = 390;
-  const leftCardHeight = CREDIT_CARD_HEIGHT - (outerMargin * 2);
-  const balancePanelX = leftCardX + 18;
-  const balancePanelWidth = leftCardWidth - 36;
-  const balancePanelHeight = 68;
-  const balancePanelY = leftCardY + leftCardHeight - balancePanelHeight - 14;
-  const rightGridX = leftCardX + leftCardWidth + contentGapX;
-  const rightGridY = leftCardY;
-  const rightGridWidth = CARD_INLINE_SIZE - outerMargin - rightGridX;
-  const metricWidth = Math.floor((rightGridWidth - metricColumnGap) / 2);
-  const metricHeight = Math.floor((leftCardHeight - metricRowGap) / 2);
-  const avatarCenterX = leftCardX + 34 + creditAvatarSize / 2;
-  const avatarCenterY = leftCardY + 64;
-  const avatarRadius = creditAvatarSize / 2;
-
-  const fitTextToWidth = (text, options = {}) => {
-    const {
-      maxWidth,
-      baseSize,
-      minSize = 12,
-      weight = 700,
-      stack = PRIMARY_FONT_STACK,
-    } = options;
-    const normalizedText = normalizeDisplayText(text ?? '');
-    const appendEllipsis = (value) => (value.endsWith('…') ? value : `${value}…`);
-    const measure = (value, size) => {
-      ctx.font = buildFont(weight, size, stack);
-      return ctx.measureText(value).width;
-    };
-
-    let fontSize = baseSize;
-    let resolvedText = normalizedText;
-    let width = measure(resolvedText, fontSize);
-
-    while (fontSize > minSize && width > maxWidth) {
-      fontSize -= 1;
-      width = measure(resolvedText, fontSize);
-    }
-
-    if (width > maxWidth) {
-      const chars = Array.from(resolvedText);
-      while (chars.length > 1 && measure(appendEllipsis(chars.join('')), fontSize) > maxWidth) {
-        chars.pop();
-      }
-      resolvedText = appendEllipsis(chars.join(''));
-      width = measure(resolvedText, fontSize);
-    }
-
-    return { text: resolvedText, fontSize, width };
-  };
-
-  const drawGlassPanel = (x, y, width, height, options = {}) => {
-    const {
-      radius = 28,
-      accent = null,
-      accentWidth = 5,
-      showAccent = false,
-      gradientStart = 'rgba(15, 34, 62, 0.78)',
-      gradientEnd = 'rgba(37, 48, 104, 0.64)',
-      borderColor = 'rgba(180, 218, 255, 0.12)',
-    } = options;
-
-    ctx.save();
-    const panelGradient = ctx.createLinearGradient(x, y, x + width, y + height);
-    panelGradient.addColorStop(0, gradientStart);
-    panelGradient.addColorStop(1, gradientEnd);
-    ctx.fillStyle = panelGradient;
-    drawRoundedRect(ctx, x, y, width, height, radius);
-    ctx.fill();
-
-    const gloss = ctx.createLinearGradient(x, y, x, y + height);
-    gloss.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-    gloss.addColorStop(0.45, 'rgba(255, 255, 255, 0.05)');
-    gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = gloss;
-    drawRoundedRect(ctx, x, y, width, height, radius);
-    ctx.fill();
-
-    if (accent && showAccent) {
-      const accentGradient = ctx.createLinearGradient(x + 18, y + 16, x + 18, y + height - 16);
-      accentGradient.addColorStop(0, withAlpha(accent, 0.95));
-      accentGradient.addColorStop(1, withAlpha(accent, 0.28));
-      fillRoundedRect(ctx, x + 16, y + 16, accentWidth, height - 32, accentWidth / 2, accentGradient);
-    }
-
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 1.2;
-    drawRoundedRect(ctx, x + 0.6, y + 0.6, width - 1.2, height - 1.2, Math.max(0, radius - 0.6));
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  const drawMetricPanel = ({
-    x,
-    y,
-    width,
-    height,
-    label,
-    value,
-    accent,
-    valueColor,
-    valueSize = 26,
-  }) => {
-    drawGlassPanel(x, y, width, height, {
-      radius: 24,
-      accent,
-      gradientStart: 'rgba(19, 37, 70, 0.74)',
-      gradientEnd: 'rgba(48, 55, 118, 0.58)',
-    });
-
-    const labelX = x + 24;
-    const labelY = y + 18;
-    const valueX = x + 24;
-    const valueMaxWidth = width - 48;
-    const fit = fitTextToWidth(value, {
-      maxWidth: valueMaxWidth,
-      baseSize: valueSize,
-      minSize: 22,
-      weight: 800,
-      stack: HEADING_FONT_STACK,
-    });
-
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    // A felirat a csempe szélességéhez igazodik (hosszabb címkénél kicsit kisebb betű, végül „…”).
-    const labelFit = fitTextToWidth(label, {
-      maxWidth: valueMaxWidth,
-      baseSize: 22,
-      minSize: 18,
-      weight: 600,
-      stack: PRIMARY_FONT_STACK,
-    });
-    ctx.font = buildFont(600, labelFit.fontSize, PRIMARY_FONT_STACK);
-    ctx.fillStyle = 'rgba(215, 232, 255, 0.86)';
-    ctx.fillText(labelFit.text, labelX, labelY);
-
-    ctx.font = buildFont(800, fit.fontSize, HEADING_FONT_STACK);
-    drawGlowText(ctx, fit.text, valueX, y + height - 26, {
-      fillStyle: valueColor ?? accent ?? 'rgba(255, 255, 255, 0.96)',
-      shadowColor: 'rgba(6, 10, 26, 0.62)',
-      shadowOffsetX: 0.8,
-      shadowOffsetY: 1.6,
-      glowColor: withAlpha(accent ?? 'rgba(160, 220, 255, 0.95)', 0.36),
-      glowBlur: 1.8,
-      glowAlpha: 0.86,
-    });
-    ctx.restore();
-  };
-
-  drawGlassPanel(leftCardX, leftCardY, leftCardWidth, leftCardHeight, {
-    radius: 30,
-    accent: 'rgba(120, 210, 255, 0.92)',
-    gradientStart: 'rgba(18, 38, 70, 0.82)',
-    gradientEnd: 'rgba(34, 46, 96, 0.66)',
-  });
-  drawGlassPanel(balancePanelX, balancePanelY, balancePanelWidth, balancePanelHeight, {
-    radius: 22,
-    accent: 'rgba(120, 210, 255, 0.95)',
-    gradientStart: 'rgba(14, 30, 55, 0.72)',
-    gradientEnd: 'rgba(24, 54, 102, 0.58)',
-  });
-
-  drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, avatarDecorations, 'behind');
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-  const spotlight = ctx.createRadialGradient(0, 0, avatarRadius * 0.35, 0, 0, avatarRadius * 2.25);
-  spotlight.addColorStop(0, 'rgba(120, 210, 255, 0.26)');
-  spotlight.addColorStop(0.5, 'rgba(120, 150, 255, 0.16)');
-  spotlight.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = spotlight;
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius * 2.15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-  ctx.shadowColor = 'rgba(12, 18, 32, 0.85)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = 'rgba(20, 32, 58, 0.9)';
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius + 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(avatarCenterX, avatarCenterY);
-  ctx.beginPath();
-  ctx.arc(0, 0, avatarRadius, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  if (avatarImage) {
-    ctx.drawImage(
-      avatarImage,
-      -avatarRadius,
-      -avatarRadius,
-      avatarRadius * 2,
-      avatarRadius * 2,
-    );
-  }
-  ctx.restore();
-
-  if (!equippedAvatarFrameId) {
-    ctx.save();
-    const avatarRing = ctx.createLinearGradient(
-      avatarCenterX - avatarRadius,
-      avatarCenterY - avatarRadius,
-      avatarCenterX + avatarRadius,
-      avatarCenterY + avatarRadius,
-    );
-    avatarRing.addColorStop(0, 'rgba(180, 234, 255, 0.92)');
-    avatarRing.addColorStop(1, 'rgba(136, 166, 255, 0.82)');
-    ctx.strokeStyle = avatarRing;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(avatarCenterX, avatarCenterY, avatarRadius + 1.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  drawAvatarDecorations(ctx, avatarCenterX, avatarCenterY, avatarRadius, avatarDecorations, 'front');
-
-  const nameX = avatarCenterX + avatarRadius + 24;
-  const textBlockOffsetY = 8;
-  const nameY = leftCardY + 74 + textBlockOffsetY;
-  const textRegionRight = leftCardX + leftCardWidth - 28;
-  const textRegionWidth = Math.max(110, textRegionRight - nameX);
-  const nameMaxWidth = Math.max(150, textRegionWidth);
-  const fittedName = fitTextToWidth(normalizeDisplayText(username ?? ''), {
-    maxWidth: nameMaxWidth,
-    baseSize: 28,
-    minSize: 16,
-    weight: 800,
-    stack: HEADING_FONT_STACK,
-  });
-
-  ctx.save();
-  ctx.font = buildFont(800, fittedName.fontSize, HEADING_FONT_STACK);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, fittedName.text, nameX, nameY, {
-    fillStyle: 'rgba(255, 255, 255, 0.99)',
-    shadowColor: 'rgba(6, 10, 26, 0.55)',
-    shadowOffsetX: 0.8,
-    shadowOffsetY: 1.6,
-    glowColor: 'rgba(200, 235, 255, 0.55)',
-    glowBlur: 2.6,
-    glowAlpha: 0.95,
-  });
-  ctx.restore();
-
-  drawRankBadge(ctx, `SZINT ${formatNumber(profileLevel)}`, nameX, leftCardY + 40 + textBlockOffsetY, {
-    fontSize: 20,
-    paddingX: 14,
-    paddingY: 7,
-    radius: 15,
-    gradientColors: ['rgba(120, 210, 255, 0.85)', 'rgba(160, 120, 255, 0.9)'],
-  });
-
-  // Felirat fent, összeg alatta, köztük és alul is rendes térköz (korábban szinte összeértek).
-  const balanceLabelY = balancePanelY + 7;
-  const balanceText = `${formatNumber(Math.round(Number(balance) || 0))} kredit`;
-  const fittedBalance = fitTextToWidth(balanceText, {
-    maxWidth: balancePanelWidth - 42,
-    baseSize: 30,
-    minSize: 18,
-    weight: 800,
-    stack: HEADING_FONT_STACK,
-  });
-  ctx.save();
-  ctx.font = buildFont(700, 21, PRIMARY_FONT_STACK);
-  ctx.fillStyle = 'rgba(235, 248, 255, 0.98)';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  const balanceLabelText = 'Kredit egyenleg';
-  drawGlowText(ctx, balanceLabelText, balancePanelX + 18, balanceLabelY, {
-    fillStyle: 'rgba(235, 248, 255, 0.98)',
-    shadowColor: 'rgba(6, 10, 26, 0.65)',
-    shadowOffsetX: 1,
-    shadowOffsetY: 2,
-    glowColor: 'rgba(120, 210, 255, 0.55)',
-    glowBlur: 2.2,
-    glowAlpha: 0.95,
-  });
-  ctx.font = buildFont(800, fittedBalance.fontSize, HEADING_FONT_STACK);
-  ctx.textBaseline = 'middle';
-  drawGlowText(ctx, fittedBalance.text, balancePanelX + 18, balancePanelY + 49, {
-    fillStyle: 'rgba(255, 255, 255, 0.98)',
-    shadowColor: 'rgba(6, 10, 26, 0.7)',
-    shadowOffsetX: 1,
-    shadowOffsetY: 2,
-    glowColor: 'rgba(150, 210, 255, 0.55)',
-    glowBlur: 2.4,
-    glowAlpha: 0.95,
-  });
-  ctx.restore();
-
-  const compactRelativeTime = (() => {
-    const timestamp = Number(lastPayoutAt ?? 0);
-    if (!Number.isFinite(timestamp) || timestamp <= 0) {
-      return 'Még nem volt';
-    }
-    const diff = Math.max(0, Date.now() - timestamp);
-    if (diff < 60_000) return 'Most';
-    if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} perce`;
-    if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} órája`;
-    return `${Math.floor(diff / 86_400_000)} napja`;
-  })();
-  const creditVoiceMinutes = Math.max(0, Math.round((Number(voiceSeconds) || 0) / 60));
-
-  drawMetricPanel({
-    x: rightGridX,
-    y: rightGridY,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Összes üzenet',
-    value: formatNumber(totalMessages),
-    accent: 'rgba(125, 230, 255, 0.95)',
-    valueColor: 'rgba(225, 246, 255, 0.98)',
-  });
-  drawMetricPanel({
-    x: rightGridX + metricWidth + metricColumnGap,
-    y: rightGridY,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Beszédidő',
-    value: formatExtraStatsDuration(creditVoiceMinutes),
-    accent: 'rgba(180, 150, 255, 0.92)',
-    valueColor: 'rgba(214, 196, 255, 0.98)',
-    valueSize: 24,
-  });
-  drawMetricPanel({
-    x: rightGridX,
-    y: rightGridY + metricHeight + metricRowGap,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Utolsó kifizetés',
-    value: compactRelativeTime,
-    accent: 'rgba(155, 200, 255, 0.9)',
-    valueColor: 'rgba(240, 248, 255, 0.96)',
-    valueSize: 24,
-  });
-  drawMetricPanel({
-    x: rightGridX + metricWidth + metricColumnGap,
-    y: rightGridY + metricHeight + metricRowGap,
-    width: metricWidth,
-    height: metricHeight,
-    label: 'Következő jutalom',
-    value: `${formatNumber(nextLevelReward)} kredit`,
-    accent: 'rgba(255, 160, 220, 0.95)',
-    valueColor: 'rgba(255, 180, 228, 0.98)',
-  });
-
-  if (CREDIT_CARD_HEIGHT > 0 && CREDIT_CARD_HEIGHT < CARD_BLOCK_SIZE) {
-    const offsetY = Math.round((CARD_BLOCK_SIZE - CREDIT_CARD_HEIGHT) / 2);
-    const croppedCanvas = createCanvas(CARD_INLINE_SIZE, CREDIT_CARD_HEIGHT);
-    const croppedCtx = croppedCanvas.getContext('2d');
-    croppedCtx.drawImage(canvas, 0, -offsetY);
-    finalizeCardCanvas(croppedCanvas);
-    return croppedCanvas.encode('png');
-  }
-
-  finalizeCardCanvas(canvas);
+  const canvas = createCanvas(LEVEL_CARD_WIDTH, CREDIT_CARD.height);
+  drawCreditCard(canvas.getContext('2d'), { ...options, avatarImage });
   return canvas.encode('png');
 }
 
@@ -3111,6 +2647,8 @@ module.exports = {
   RANK_CARD_HEIGHT: RANK_CARD.height,
   RANK_CARD_WIDTH: LEVEL_CARD_WIDTH,
   generateCreditCard,
+  drawCreditCard,
+  CREDIT_CARD_HEIGHT: CREDIT_CARD.height,
   getThemeById,
   renderThemePreviewBuffer,
   getAvatarFrameById,
@@ -3223,536 +2761,6 @@ module.exports = {
   normalizeAccentColor,
   accentLuminance,
   isReadableAccentColor,
-};
-
-  },
-  "src/services/levelUpCard.js": function (module, exports, require, __filename, __dirname, process) {
-// Szintlépés-kártyák a #szintlépés csatornába. Egy elrendezés, két fokozat:
-// - normál szint: avatar, név, jutalom, haladás a következő SZINT-rangig, jobb oldalt a nagy szintszám;
-// - mérföldkő (5., 10., 15. …): nagyobb kártya, erősebb fény; ha a szinthez rang tartozik, „ÚJ RANG”.
-// A kiemelőszín a tag SZINT-rangjának színe (5 fehér, 10 türkiz, 15 zöld …), a szám a rangikonok stílusában
-// (keskeny, vastag Saira Condensed), így a kártya és a rangikon egy családot alkot.
-const path = require("shim:path");
-const { createCanvas, GlobalFonts } = require("shim:canvas");
-const { drawSeasonDecor } = require("src/services/seasonDecor.js");
-const {
-  IMAGE_FONT,
-  IMAGE_NAME_FONT,
-  IMAGE_MUTED,
-  drawRoundedRect,
-  fillRoundedRect,
-  drawCirclePath,
-  drawAvatar,
-  drawAmbientBackground,
-  fitTextToWidth,
-  truncateToWidth,
-  formatNumber,
-} = require("src/services/leaderboardCard.js");
-
-const WIDTH = 1100;
-const PADDING = 40;
-const DISPLAY_FAMILY = 'Saira Condensed Black';
-const DISPLAY_FONT_PATH = path.join(__dirname, '..', '..', 'assets', 'fonts', 'SairaCondensed-Black.ttf');
-const DISPLAY_FONT = `"${DISPLAY_FAMILY}", ${IMAGE_FONT}`;
-// Ha a tagnak még nincs SZINT-rangja (vagy a rangnak nincs színe), ez a kiemelőszín.
-const DEFAULT_ACCENT = '#9cc8ff';
-const REWARD_COLOR = '#ffd166';
-
-const LAYOUTS = {
-  normal: {
-    height: 300,
-    avatarSize: 176,
-    label: 74,
-    name: 124,
-    nameSize: 46,
-    reward: 174,
-    next: 218,
-    track: 238,
-    numberCaption: 82,
-    numberMid: 176,
-    numberSize: 176,
-    glow: 0.16,
-    glowRadius: 240,
-  },
-  milestone: {
-    height: 360,
-    avatarSize: 208,
-    label: 92,
-    name: 148,
-    nameSize: 52,
-    reward: 206,
-    next: 262,
-    track: null,
-    numberCaption: 98,
-    numberMid: 210,
-    numberSize: 210,
-    glow: 0.26,
-    glowRadius: 300,
-  },
-};
-
-let displayFontReady = null;
-function ensureDisplayFont() {
-  if (displayFontReady === null) {
-    try {
-      displayFontReady = Boolean(GlobalFonts.registerFromPath(DISPLAY_FONT_PATH, DISPLAY_FAMILY))
-        || GlobalFonts.has(DISPLAY_FAMILY);
-    } catch {
-      displayFontReady = false;
-    }
-  }
-  return displayFontReady;
-}
-
-function rgba(hex, alpha) {
-  const value = Number.parseInt(String(hex).replace('#', ''), 16);
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
-}
-
-// Nagybetűs címke ritkított betűközzel (a canvas betűköz-támogatására nem hagyatkozunk).
-function drawSpacedText(ctx, text, x, midY, { font, color, spacing, align = 'left' }) {
-  ctx.save();
-  ctx.font = font;
-  ctx.fillStyle = color;
-  ctx.textBaseline = 'middle';
-  const chars = Array.from(text);
-  const widths = chars.map((char) => ctx.measureText(char).width);
-  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (chars.length - 1);
-  let cursor = align === 'center' ? x - total / 2 : x;
-  chars.forEach((char, index) => {
-    ctx.fillText(char, cursor, midY);
-    cursor += widths[index] + spacing;
-  });
-  ctx.restore();
-  return total;
-}
-
-function drawGlow(ctx, cx, cy, radius, color, alpha, width, height) {
-  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-  glow.addColorStop(0, rgba(color, alpha));
-  glow.addColorStop(1, rgba(color, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
-}
-
-// Avatar: vásárolt fény mögé, keret elé; keret nélkül a rang színű gyűrű.
-function drawDecoratedAvatar(ctx, cx, cy, size, {
-  avatarImage, displayName, userId, decorations, accent,
-}) {
-  const radius = size / 2;
-  if (decorations?.glowId) {
-    require("src/rankCard.js").drawAvatarDecorations(ctx, cx, cy, radius, decorations, 'behind');
-  }
-  drawAvatar(ctx, cx - radius, cy - radius, size, avatarImage, displayName, userId);
-  if (!decorations?.frameId) {
-    ctx.save();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = accent;
-    ctx.shadowColor = rgba(accent, 0.55);
-    ctx.shadowBlur = 18;
-    drawCirclePath(ctx, cx, cy, radius + 7);
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (decorations?.frameId) {
-    require("src/rankCard.js").drawAvatarDecorations(ctx, cx, cy, radius, decorations, 'front');
-  }
-}
-
-function drawName(ctx, displayName, x, midY, maxWidth, baseSize) {
-  const fit = fitTextToWidth(ctx, displayName, {
-    maxWidth,
-    baseSize,
-    minSize: 30,
-    weight: 700,
-    fontFamily: IMAGE_NAME_FONT,
-  });
-  ctx.save();
-  ctx.font = fit.font;
-  ctx.fillStyle = '#ffffff';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(4, 8, 20, 0.55)';
-  ctx.shadowOffsetY = 3;
-  ctx.shadowBlur = 8;
-  ctx.fillText(truncateToWidth(ctx, displayName, maxWidth), x, midY);
-  ctx.restore();
-}
-
-// „+360 kredit”, sikertelen jóváírásnál halvány figyelmeztetés.
-function drawReward(ctx, reward, x, midY) {
-  if (!reward || reward.amount <= 0) return;
-  ctx.save();
-  ctx.textBaseline = 'middle';
-  if (reward.granted) {
-    ctx.font = `700 30px ${IMAGE_FONT}`;
-    ctx.fillStyle = REWARD_COLOR;
-    const amount = `+${formatNumber(reward.amount)}`;
-    ctx.fillText(amount, x, midY);
-    const amountWidth = ctx.measureText(amount).width;
-    ctx.font = `400 26px ${IMAGE_FONT}`;
-    ctx.fillStyle = rgba(REWARD_COLOR, 0.8);
-    ctx.fillText(' kredit', x + amountWidth, midY + 1);
-  } else {
-    ctx.font = `600 24px ${IMAGE_FONT}`;
-    ctx.fillStyle = '#ffb4a8';
-    ctx.fillText('A kreditjutalom jóváírása nem sikerült', x, midY);
-  }
-  ctx.restore();
-}
-
-// Balra „Következő rang: SZINT 10” (a rang a saját színével), jobbra – a sáv végéhez igazítva – „még 3 szint”.
-function drawNextGoal(ctx, next, x, midY, width, { showRemaining }) {
-  if (!next) return;
-  const parts = next.tier
-    ? [
-      { text: 'Következő rang: ', color: IMAGE_MUTED, weight: 400 },
-      { text: `SZINT ${formatNumber(next.tier.level)}`, color: next.tier.color || DEFAULT_ACCENT, weight: 700 },
-    ]
-    : [
-      { text: 'Következő cél: ', color: IMAGE_MUTED, weight: 400 },
-      { text: `${formatNumber(next.level)}. szint`, color: '#ffffff', weight: 700 },
-    ];
-
-  ctx.save();
-  ctx.textBaseline = 'middle';
-  let rightEdge = x + width;
-  if (showRemaining && next.remaining > 0) {
-    ctx.font = `400 24px ${IMAGE_FONT}`;
-    ctx.fillStyle = IMAGE_MUTED;
-    ctx.textAlign = 'right';
-    const remaining = `még ${formatNumber(next.remaining)} szint`;
-    ctx.fillText(remaining, rightEdge, midY);
-    rightEdge -= ctx.measureText(remaining).width + 24;
-    ctx.textAlign = 'left';
-  }
-  let cursor = x;
-  for (const part of parts) {
-    ctx.font = `${part.weight} 24px ${IMAGE_FONT}`;
-    const text = truncateToWidth(ctx, part.text, Math.max(0, rightEdge - cursor));
-    ctx.fillStyle = part.color;
-    ctx.fillText(text, cursor, midY);
-    cursor += ctx.measureText(text).width;
-  }
-  ctx.restore();
-}
-
-// Rekeszek a mérföldkő-blokkban (pl. 6–10): az elért szintek a rang színével kitöltve, a cél rekesze
-// a következő rang színével körberajzolva.
-function drawTrack(ctx, x, y, width, { level, blockStart, goal }, accent, goalColor) {
-  const count = goal - blockStart;
-  if (count <= 0) return;
-  const gap = 10;
-  const height = 12;
-  const segmentWidth = (width - gap * (count - 1)) / count;
-  for (let index = 0; index < count; index += 1) {
-    const segmentLevel = blockStart + index + 1;
-    const segmentX = x + index * (segmentWidth + gap);
-    if (segmentLevel <= level) {
-      fillRoundedRect(ctx, segmentX, y, segmentWidth, height, height / 2, accent);
-    } else if (segmentLevel === goal) {
-      fillRoundedRect(ctx, segmentX, y, segmentWidth, height, height / 2, rgba(goalColor, 0.14), rgba(goalColor, 0.85));
-    } else {
-      fillRoundedRect(ctx, segmentX, y, segmentWidth, height, height / 2, 'rgba(255, 255, 255, 0.10)');
-    }
-  }
-}
-
-// Jobb oldali blokk: „SZINT” felirat, alatta a nagy szám a rang színével és halvány fénnyel.
-function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth) {
-  drawSpacedText(ctx, 'SZINT', centerX, layout.numberCaption, {
-    font: `900 30px ${DISPLAY_FONT}`,
-    color: 'rgba(255, 255, 255, 0.72)',
-    spacing: 8,
-    align: 'center',
-  });
-  const text = formatNumber(level);
-  const fit = fitTextToWidth(ctx, text, {
-    maxWidth,
-    baseSize: layout.numberSize,
-    minSize: 90,
-    weight: 900,
-    fontFamily: DISPLAY_FONT,
-  });
-  ctx.save();
-  ctx.font = fit.font;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  const metrics = ctx.measureText(text);
-  const baseline = layout.numberMid + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
-  ctx.shadowColor = rgba(accent, 0.55);
-  ctx.shadowBlur = 36;
-  ctx.fillStyle = accent;
-  ctx.fillText(text, centerX, baseline);
-  ctx.shadowBlur = 0;
-  ctx.fillText(text, centerX, baseline);
-  ctx.restore();
-}
-
-// A szintlépés- és a /rank kártya közös váza (a hívó vágja le a lekerekített sarkokat): háttér és sötétítés,
-// a rang színű fények, bal oldalt az avatar, jobb oldalt elválasztó, „SZINT” és a nagy szám. A háttér
-// alapból a közös sötét hangulat; a /rank a megvásárolt kártyatémát rajzolja ide. Visszaadja a középső
-// szövegoszlop bal szélét és szélességét.
-function drawLevelCardFrame(ctx, {
-  layout, level, accent, avatarImage, displayName, userId, decorations, drawBackground = drawAmbientBackground,
-  seasonDecor = false,
-}) {
-  const { height } = layout;
-  drawBackground(ctx, WIDTH, height);
-  // Sötétítés: a háttér csak hangulat, a kiemelőszín a rangé.
-  ctx.fillStyle = 'rgba(6, 10, 22, 0.48)';
-  ctx.fillRect(0, 0, WIDTH, height);
-  // Télen halvány hópelyhek a háttérben (seasonDecor.js); a /rank saját témája ezt nem kéri.
-  if (seasonDecor) drawSeasonDecor(ctx, WIDTH, height);
-
-  const numberWidth = 220;
-  const numberCenterX = WIDTH - PADDING - numberWidth / 2;
-  const avatarCx = PADDING + 10 + layout.avatarSize / 2;
-  const avatarCy = height / 2;
-  drawGlow(ctx, numberCenterX, layout.numberMid, layout.glowRadius, accent, layout.glow, WIDTH, height);
-  drawGlow(ctx, avatarCx, avatarCy, 220, accent, layout.glow * 0.7, WIDTH, height);
-
-  drawDecoratedAvatar(ctx, avatarCx, avatarCy, layout.avatarSize, {
-    avatarImage, displayName, userId, decorations, accent,
-  });
-
-  // Vékony elválasztó a szöveg és a szám között.
-  const dividerX = WIDTH - PADDING - numberWidth - 24;
-  const divider = ctx.createLinearGradient(0, 40, 0, height - 40);
-  divider.addColorStop(0, 'rgba(255, 255, 255, 0)');
-  divider.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
-  divider.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = divider;
-  ctx.fillRect(dividerX, 40, 2, height - 80);
-  drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20);
-
-  const textX = avatarCx + layout.avatarSize / 2 + 48;
-  return { textX, textWidth: dividerX - 36 - textX };
-}
-
-async function renderLevelUpCard({
-  level,
-  displayName,
-  userId,
-  avatarImage = null,
-  decorations = null,
-  milestone = false,
-  newRank = false,
-  reward = null,
-  tier = null,
-  next = null,
-}) {
-  ensureDisplayFont();
-  const layout = milestone ? LAYOUTS.milestone : LAYOUTS.normal;
-  const { height } = layout;
-  const accent = tier?.color || DEFAULT_ACCENT;
-
-  const canvas = createCanvas(WIDTH, height);
-  const ctx = canvas.getContext('2d');
-  ctx.save();
-  drawRoundedRect(ctx, 0, 0, WIDTH, height, 26);
-  ctx.clip();
-  const { textX, textWidth } = drawLevelCardFrame(ctx, {
-    layout, level, accent, avatarImage, displayName, userId, decorations, seasonDecor: true,
-  });
-
-  if (milestone) {
-    // Mérföldkőnél a rang színe a kártya alján is végigfut.
-    const bar = ctx.createLinearGradient(0, 0, WIDTH, 0);
-    bar.addColorStop(0, rgba(accent, 0));
-    bar.addColorStop(0.5, rgba(accent, 0.95));
-    bar.addColorStop(1, rgba(accent, 0));
-    ctx.fillStyle = bar;
-    ctx.fillRect(0, height - 5, WIDTH, 5);
-  }
-
-  const label = milestone ? (newRank ? 'ÚJ RANG' : 'MÉRFÖLDKŐ') : 'SZINTLÉPÉS';
-  drawSpacedText(ctx, label, textX, layout.label, {
-    font: `900 ${milestone ? 34 : 32}px ${DISPLAY_FONT}`,
-    color: accent,
-    spacing: 4,
-  });
-  drawName(ctx, displayName, textX, layout.name, textWidth, layout.nameSize);
-  drawReward(ctx, reward, textX, layout.reward);
-  // Mérföldkő után a következő cél mindig 5 szintre van, ezt nem írjuk ki külön.
-  drawNextGoal(ctx, next, textX, layout.next, textWidth, { showRemaining: !milestone });
-  if (layout.track && next) {
-    drawTrack(ctx, textX, layout.track, textWidth, {
-      level,
-      blockStart: next.blockStart,
-      goal: next.level,
-    }, accent, next.tier?.color || '#ffffff');
-  }
-
-  ctx.restore();
-  return canvas.encode('png');
-}
-
-module.exports = {
-  renderLevelUpCard,
-  // A /rank kártya ugyanebből az alapból épül.
-  WIDTH,
-  DEFAULT_ACCENT,
-  DISPLAY_FONT,
-  ensureDisplayFont,
-  rgba,
-  drawSpacedText,
-  drawName,
-  drawLevelCardFrame,
-};
-
-  },
-  "src/services/seasonDecor.js": function (module, exports, require, __filename, __dirname, process) {
-// Téli-karácsonyi hangulat a boton (a tulajdonos kérése, 2026-11-16: „A cs2hun discord botra is ráférne egy ilyen”), a
-// weboldallal (website/public/boot.js) és a CS2 szerverrel (game-server/plugin/CS2HUN/SeasonCalendar.cs) azonos napokon:
-// november 15. és január 6. között, magyar idő szerint, három szakaszban (novemberben tél, december 1-től karácsony,
-// dec. 27-től új év). Igényes, nem zsúfolt: a bot állapotsora és a nyilvános képes kártyák háttere kap egy halvány
-// hópehely-mintát és jégkék fényt; a szöveg ugyanolyan olvasható marad. A /rank kártya (saját téma, saját szín) nem változik.
-//
-// SEASON_THEME: auto (a naptár szerint; alap), on (mindig, kipróbáláshoz), off (soha).
-
-// A modul a weboldal kártyaszerkesztőjének böngészős csomagjába is bekerül (website/public/card-renderer.js): ott nincs
-// process, a beállítás ilyenkor üres (auto).
-function envMode() {
-  return typeof process !== 'undefined' && process.env ? process.env.SEASON_THEME : undefined;
-}
-
-// A weboldal jégkékje (website/public/season.css: --frost, --frost-2).
-const FROST = '#d9edff';
-const FROST_2 = '#a9d3ff';
-
-function hungaryDate(date) {
-  // Magyar naptári nap (nyári időszámítással is helyes), az Intl időzóna-adatbázisával.
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', month: 'numeric', day: 'numeric' })
-    .formatToParts(date);
-  const pick = (type) => Number(parts.find((part) => part.type === type)?.value);
-  return { month: pick('month'), day: pick('day') };
-}
-
-// null (nincs téli hangulat), 'winter' (nov. 15–30.), 'xmas' (dec. 1–26.) vagy 'newyear' (dec. 27. – jan. 6.).
-function seasonPhase(date = new Date(), mode = envMode()) {
-  const setting = String(mode ?? '').trim().toLowerCase();
-  if (setting === 'off') return null;
-  const { month, day } = hungaryDate(date);
-  let phase = null;
-  if (month === 11 && day >= 15) phase = 'winter';
-  else if (month === 12 && day <= 26) phase = 'xmas';
-  else if ((month === 12 && day >= 27) || (month === 1 && day <= 6)) phase = 'newyear';
-  if (!phase && (setting === 'on' || setting === 'xmas')) phase = 'winter';
-  return phase;
-}
-
-// A bot állapotsora szakaszonként. Csak az alap állapotszöveget cseréli: ha a BOT_STATUS_TEXT-ben saját szöveg van, az marad.
-const STATUS_TEXT = Object.freeze({
-  winter: '❄️ Téli szezon · cs2hun.hu',
-  xmas: '🎄 Boldog karácsonyt! · cs2hun.hu',
-  newyear: '🎆 Boldog új évet! · cs2hun.hu',
-});
-
-function seasonalStatusText(baseText, defaultText, date = new Date(), mode = envMode()) {
-  if (!baseText || baseText !== defaultText) return baseText;
-  const phase = seasonPhase(date, mode);
-  return phase ? STATUS_TEXT[phase] : baseText;
-}
-
-// Determinisztikus álvéletlen (mindig ugyanaz a minta ugyanarra a méretre: a kártyák nem „villognak”, a próbák stabilak).
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Hatágú hópehely vonalakból (a nagyobbaknak kis ágai is vannak), mint a weboldal hópehely-jele. Az ágak egyetlen útvonal,
-// egyszerre húzva: így a középpontban az átfedések nem világosodnak ki (egy-egy ág külön húzva ott fényes pöttyöt adna).
-function drawFlake(ctx, x, y, radius, alpha) {
-  ctx.save();
-  ctx.strokeStyle = `rgba(217, 237, 255, ${alpha})`;
-  // Legalább 1,25 képpont: az 1 képpontos vonalakat a rajzoló vékony vonalként húzza, és a metszéspontjukban halmozza a
-  // fényt (a pehely közepe kivilágosodna); a vastagabb vonal egyetlen, egyenletes folt.
-  ctx.lineWidth = Math.max(1.25, radius / 6);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + dx * radius, y + dy * radius);
-    if (radius >= 7) {
-      // Két kis ág az ág kétharmadánál, ±45°-ban kifelé.
-      const bx = x + dx * radius * 0.58;
-      const by = y + dy * radius * 0.58;
-      const branch = radius * 0.3;
-      for (const turn of [-Math.PI / 4, Math.PI / 4]) {
-        ctx.moveTo(bx, by);
-        ctx.lineTo(bx + Math.cos(angle + turn) * branch, by + Math.sin(angle + turn) * branch);
-      }
-    }
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
-// A kártya hátterére (a háttér után, a tartalom előtt): felül halvány jégkék dér, és szórt, kis hópelyhek és pöttyök. A
-// sűrűség a területtel arányos, a pelyhek halványak, így a szöveg alatt sem zavarnak.
-function drawWinterOverlay(ctx, width, height, { strength = 1 } = {}) {
-  ctx.save();
-  const frost = ctx.createLinearGradient(0, 0, 0, Math.min(height, 260));
-  frost.addColorStop(0, `rgba(169, 211, 255, ${0.13 * strength})`);
-  frost.addColorStop(1, 'rgba(169, 211, 255, 0)');
-  ctx.fillStyle = frost;
-  ctx.fillRect(0, 0, width, Math.min(height, 260));
-
-  const random = mulberry32(width * 7919 + height * 104729);
-  const flakes = Math.max(10, Math.round((width * height) / 26000));
-  const placed = [];
-  for (let i = 0; i < flakes; i += 1) {
-    const big = random() < 0.28;
-    const radius = big ? 6 + random() * 6 : 2.5 + random() * 3;
-    const alpha = (big ? 0.10 + random() * 0.12 : 0.12 + random() * 0.16) * strength;
-    // A pelyhek nem fedik egymást (az egymásra eső pelyhek fényes csomót adnának): néhány próbálkozásból az első szabad hely.
-    let spot = null;
-    for (let attempt = 0; attempt < 8 && !spot; attempt += 1) {
-      const x = random() * width;
-      // Felül sűrűbb (mintha onnan hullana), lefelé ritkul.
-      const y = (random() ** 1.6) * height;
-      if (placed.every((other) => Math.hypot(other.x - x, other.y - y) > other.radius + radius + 6)) spot = { x, y };
-    }
-    if (!spot) continue;
-    placed.push({ ...spot, radius });
-    const { x, y } = spot;
-    if (radius < 3.4) {
-      ctx.fillStyle = `rgba(217, 237, 255, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(x, y, radius * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      drawFlake(ctx, x, y, radius, alpha);
-    }
-  }
-  ctx.restore();
-}
-
-// A hívók ezt használják: ha most nincs téli hangulat, nem rajzol semmit.
-function drawSeasonDecor(ctx, width, height, options = {}) {
-  const phase = options.phase === undefined ? seasonPhase(options.date) : options.phase;
-  if (!phase) return false;
-  drawWinterOverlay(ctx, width, height, options);
-  return true;
-}
-
-module.exports = {
-  FROST,
-  FROST_2,
-  STATUS_TEXT,
-  seasonPhase,
-  seasonalStatusText,
-  drawWinterOverlay,
-  drawSeasonDecor,
 };
 
   },
@@ -4592,6 +3600,661 @@ module.exports = {
   getRankPalette,
 };
 
+  },
+  "src/services/levelUpCard.js": function (module, exports, require, __filename, __dirname, process) {
+// Szintlépés-kártyák a #szintlépés csatornába. Egy elrendezés, két fokozat:
+// - normál szint: avatar, név, jutalom, haladás a következő SZINT-rangig, jobb oldalt a nagy szintszám;
+// - mérföldkő (5., 10., 15. …): nagyobb kártya, erősebb fény; ha a szinthez rang tartozik, „ÚJ RANG”.
+// A kiemelőszín a tag SZINT-rangjának színe (5 fehér, 10 türkiz, 15 zöld …), a szám a rangikonok stílusában
+// (keskeny, vastag Saira Condensed), így a kártya és a rangikon egy családot alkot.
+const path = require("shim:path");
+const { createCanvas, GlobalFonts } = require("shim:canvas");
+const { drawSeasonDecor } = require("src/services/seasonDecor.js");
+const {
+  IMAGE_FONT,
+  IMAGE_NAME_FONT,
+  IMAGE_MUTED,
+  drawRoundedRect,
+  fillRoundedRect,
+  drawCirclePath,
+  drawAvatar,
+  drawAmbientBackground,
+  fitTextToWidth,
+  truncateToWidth,
+  formatNumber,
+} = require("src/services/leaderboardCard.js");
+
+const WIDTH = 1100;
+const PADDING = 40;
+const DISPLAY_FAMILY = 'Saira Condensed Black';
+const DISPLAY_FONT_PATH = path.join(__dirname, '..', '..', 'assets', 'fonts', 'SairaCondensed-Black.ttf');
+const DISPLAY_FONT = `"${DISPLAY_FAMILY}", ${IMAGE_FONT}`;
+// Ha a tagnak még nincs SZINT-rangja (vagy a rangnak nincs színe), ez a kiemelőszín.
+const DEFAULT_ACCENT = '#9cc8ff';
+const REWARD_COLOR = '#ffd166';
+
+const LAYOUTS = {
+  normal: {
+    height: 300,
+    avatarSize: 176,
+    label: 74,
+    name: 124,
+    nameSize: 46,
+    reward: 174,
+    next: 218,
+    track: 238,
+    numberCaption: 82,
+    numberMid: 176,
+    numberSize: 176,
+    glow: 0.16,
+    glowRadius: 240,
+  },
+  milestone: {
+    height: 360,
+    avatarSize: 208,
+    label: 92,
+    name: 148,
+    nameSize: 52,
+    reward: 206,
+    next: 262,
+    track: null,
+    numberCaption: 98,
+    numberMid: 210,
+    numberSize: 210,
+    glow: 0.26,
+    glowRadius: 300,
+  },
+};
+
+let displayFontReady = null;
+function ensureDisplayFont() {
+  if (displayFontReady === null) {
+    try {
+      displayFontReady = Boolean(GlobalFonts.registerFromPath(DISPLAY_FONT_PATH, DISPLAY_FAMILY))
+        || GlobalFonts.has(DISPLAY_FAMILY);
+    } catch {
+      displayFontReady = false;
+    }
+  }
+  return displayFontReady;
+}
+
+function rgba(hex, alpha) {
+  const value = Number.parseInt(String(hex).replace('#', ''), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
+
+// Nagybetűs címke ritkított betűközzel (a canvas betűköz-támogatására nem hagyatkozunk).
+function drawSpacedText(ctx, text, x, midY, { font, color, spacing, align = 'left' }) {
+  ctx.save();
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textBaseline = 'middle';
+  const chars = Array.from(text);
+  const widths = chars.map((char) => ctx.measureText(char).width);
+  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (chars.length - 1);
+  let cursor = align === 'center' ? x - total / 2 : x;
+  chars.forEach((char, index) => {
+    ctx.fillText(char, cursor, midY);
+    cursor += widths[index] + spacing;
+  });
+  ctx.restore();
+  return total;
+}
+
+function drawGlow(ctx, cx, cy, radius, color, alpha, width, height) {
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+  glow.addColorStop(0, rgba(color, alpha));
+  glow.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+}
+
+// Avatar: vásárolt fény mögé, keret elé; keret nélkül a rang színű gyűrű.
+function drawDecoratedAvatar(ctx, cx, cy, size, {
+  avatarImage, displayName, userId, decorations, accent,
+}) {
+  const radius = size / 2;
+  if (decorations?.glowId) {
+    require("src/rankCard.js").drawAvatarDecorations(ctx, cx, cy, radius, decorations, 'behind');
+  }
+  drawAvatar(ctx, cx - radius, cy - radius, size, avatarImage, displayName, userId);
+  if (!decorations?.frameId) {
+    ctx.save();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = accent;
+    ctx.shadowColor = rgba(accent, 0.55);
+    ctx.shadowBlur = 18;
+    drawCirclePath(ctx, cx, cy, radius + 7);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (decorations?.frameId) {
+    require("src/rankCard.js").drawAvatarDecorations(ctx, cx, cy, radius, decorations, 'front');
+  }
+}
+
+function drawName(ctx, displayName, x, midY, maxWidth, baseSize) {
+  const fit = fitTextToWidth(ctx, displayName, {
+    maxWidth,
+    baseSize,
+    minSize: 30,
+    weight: 700,
+    fontFamily: IMAGE_NAME_FONT,
+  });
+  ctx.save();
+  ctx.font = fit.font;
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(4, 8, 20, 0.55)';
+  ctx.shadowOffsetY = 3;
+  ctx.shadowBlur = 8;
+  ctx.fillText(truncateToWidth(ctx, displayName, maxWidth), x, midY);
+  ctx.restore();
+}
+
+// „+360 kredit”, sikertelen jóváírásnál halvány figyelmeztetés.
+function drawReward(ctx, reward, x, midY) {
+  if (!reward || reward.amount <= 0) return;
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  if (reward.granted) {
+    ctx.font = `700 30px ${IMAGE_FONT}`;
+    ctx.fillStyle = REWARD_COLOR;
+    const amount = `+${formatNumber(reward.amount)}`;
+    ctx.fillText(amount, x, midY);
+    const amountWidth = ctx.measureText(amount).width;
+    ctx.font = `400 26px ${IMAGE_FONT}`;
+    ctx.fillStyle = rgba(REWARD_COLOR, 0.8);
+    ctx.fillText(' kredit', x + amountWidth, midY + 1);
+  } else {
+    ctx.font = `600 24px ${IMAGE_FONT}`;
+    ctx.fillStyle = '#ffb4a8';
+    ctx.fillText('A kreditjutalom jóváírása nem sikerült', x, midY);
+  }
+  ctx.restore();
+}
+
+// Balra „Következő rang: SZINT 10” (a rang a saját színével), jobbra – a sáv végéhez igazítva – „még 3 szint”.
+function drawNextGoal(ctx, next, x, midY, width, { showRemaining }) {
+  if (!next) return;
+  const parts = next.tier
+    ? [
+      { text: 'Következő rang: ', color: IMAGE_MUTED, weight: 400 },
+      { text: `SZINT ${formatNumber(next.tier.level)}`, color: next.tier.color || DEFAULT_ACCENT, weight: 700 },
+    ]
+    : [
+      { text: 'Következő cél: ', color: IMAGE_MUTED, weight: 400 },
+      { text: `${formatNumber(next.level)}. szint`, color: '#ffffff', weight: 700 },
+    ];
+
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  let rightEdge = x + width;
+  if (showRemaining && next.remaining > 0) {
+    ctx.font = `400 24px ${IMAGE_FONT}`;
+    ctx.fillStyle = IMAGE_MUTED;
+    ctx.textAlign = 'right';
+    const remaining = `még ${formatNumber(next.remaining)} szint`;
+    ctx.fillText(remaining, rightEdge, midY);
+    rightEdge -= ctx.measureText(remaining).width + 24;
+    ctx.textAlign = 'left';
+  }
+  let cursor = x;
+  for (const part of parts) {
+    ctx.font = `${part.weight} 24px ${IMAGE_FONT}`;
+    const text = truncateToWidth(ctx, part.text, Math.max(0, rightEdge - cursor));
+    ctx.fillStyle = part.color;
+    ctx.fillText(text, cursor, midY);
+    cursor += ctx.measureText(text).width;
+  }
+  ctx.restore();
+}
+
+// Rekeszek a mérföldkő-blokkban (pl. 6–10): az elért szintek a rang színével kitöltve, a cél rekesze
+// a következő rang színével körberajzolva.
+function drawTrack(ctx, x, y, width, { level, blockStart, goal }, accent, goalColor) {
+  const count = goal - blockStart;
+  if (count <= 0) return;
+  const gap = 10;
+  const height = 12;
+  const segmentWidth = (width - gap * (count - 1)) / count;
+  for (let index = 0; index < count; index += 1) {
+    const segmentLevel = blockStart + index + 1;
+    const segmentX = x + index * (segmentWidth + gap);
+    if (segmentLevel <= level) {
+      fillRoundedRect(ctx, segmentX, y, segmentWidth, height, height / 2, accent);
+    } else if (segmentLevel === goal) {
+      fillRoundedRect(ctx, segmentX, y, segmentWidth, height, height / 2, rgba(goalColor, 0.14), rgba(goalColor, 0.85));
+    } else {
+      fillRoundedRect(ctx, segmentX, y, segmentWidth, height, height / 2, 'rgba(255, 255, 255, 0.10)');
+    }
+  }
+}
+
+// Jobb oldali blokk: „SZINT” felirat, alatta a nagy szám a rang színével és halvány fénnyel. A kreditkártya ugyanitt
+// a „KREDIT” feliratot és az egyenleget mutatja (caption, text, minSize).
+function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth, { caption = 'SZINT', text = null, minSize = 90 } = {}) {
+  drawSpacedText(ctx, caption, centerX, layout.numberCaption, {
+    font: `900 30px ${DISPLAY_FONT}`,
+    color: 'rgba(255, 255, 255, 0.72)',
+    spacing: 8,
+    align: 'center',
+  });
+  text = text ?? formatNumber(level);
+  const fit = fitTextToWidth(ctx, text, {
+    maxWidth,
+    baseSize: layout.numberSize,
+    minSize,
+    weight: 900,
+    fontFamily: DISPLAY_FONT,
+  });
+  ctx.save();
+  ctx.font = fit.font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const metrics = ctx.measureText(text);
+  const baseline = layout.numberMid + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+  ctx.shadowColor = rgba(accent, 0.55);
+  ctx.shadowBlur = 36;
+  ctx.fillStyle = accent;
+  ctx.fillText(text, centerX, baseline);
+  ctx.shadowBlur = 0;
+  ctx.fillText(text, centerX, baseline);
+  ctx.restore();
+}
+
+// A szintlépés- és a /rank kártya közös váza (a hívó vágja le a lekerekített sarkokat): háttér és sötétítés,
+// a rang színű fények, bal oldalt az avatar, jobb oldalt elválasztó, „SZINT” és a nagy szám (number: { caption, text,
+// width, minSize } a kreditkártyának). A háttér alapból a közös sötét hangulat; a /rank és a /kredit a megvásárolt
+// kártyatémát rajzolja ide. Visszaadja a középső szövegoszlop bal szélét és szélességét.
+function drawLevelCardFrame(ctx, {
+  layout, level, accent, avatarImage, displayName, userId, decorations, drawBackground = drawAmbientBackground,
+  seasonDecor = false, number = {},
+}) {
+  const { height } = layout;
+  drawBackground(ctx, WIDTH, height);
+  // Sötétítés: a háttér csak hangulat, a kiemelőszín a rangé.
+  ctx.fillStyle = 'rgba(6, 10, 22, 0.48)';
+  ctx.fillRect(0, 0, WIDTH, height);
+  // Télen a közös téli-karácsonyi dísz (seasonDecor.js); a megvásárolt kártyatémát a /rank és a /kredit nem díszíti.
+  if (seasonDecor) drawSeasonDecor(ctx, WIDTH, height);
+
+  const numberWidth = number.width ?? 220;
+  const numberCenterX = WIDTH - PADDING - numberWidth / 2;
+  const avatarCx = PADDING + 10 + layout.avatarSize / 2;
+  const avatarCy = height / 2;
+  drawGlow(ctx, numberCenterX, layout.numberMid, layout.glowRadius, accent, layout.glow, WIDTH, height);
+  drawGlow(ctx, avatarCx, avatarCy, 220, accent, layout.glow * 0.7, WIDTH, height);
+
+  drawDecoratedAvatar(ctx, avatarCx, avatarCy, layout.avatarSize, {
+    avatarImage, displayName, userId, decorations, accent,
+  });
+
+  // Vékony elválasztó a szöveg és a szám között.
+  const dividerX = WIDTH - PADDING - numberWidth - 24;
+  const divider = ctx.createLinearGradient(0, 40, 0, height - 40);
+  divider.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  divider.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+  divider.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = divider;
+  ctx.fillRect(dividerX, 40, 2, height - 80);
+  drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20, number);
+
+  const textX = avatarCx + layout.avatarSize / 2 + 48;
+  return { textX, textWidth: dividerX - 36 - textX };
+}
+
+async function renderLevelUpCard({
+  level,
+  displayName,
+  userId,
+  avatarImage = null,
+  decorations = null,
+  milestone = false,
+  newRank = false,
+  reward = null,
+  tier = null,
+  next = null,
+}) {
+  ensureDisplayFont();
+  const layout = milestone ? LAYOUTS.milestone : LAYOUTS.normal;
+  const { height } = layout;
+  const accent = tier?.color || DEFAULT_ACCENT;
+
+  const canvas = createCanvas(WIDTH, height);
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  drawRoundedRect(ctx, 0, 0, WIDTH, height, 26);
+  ctx.clip();
+  const { textX, textWidth } = drawLevelCardFrame(ctx, {
+    layout, level, accent, avatarImage, displayName, userId, decorations, seasonDecor: true,
+  });
+
+  if (milestone) {
+    // Mérföldkőnél a rang színe a kártya alján is végigfut.
+    const bar = ctx.createLinearGradient(0, 0, WIDTH, 0);
+    bar.addColorStop(0, rgba(accent, 0));
+    bar.addColorStop(0.5, rgba(accent, 0.95));
+    bar.addColorStop(1, rgba(accent, 0));
+    ctx.fillStyle = bar;
+    ctx.fillRect(0, height - 5, WIDTH, 5);
+  }
+
+  const label = milestone ? (newRank ? 'ÚJ RANG' : 'MÉRFÖLDKŐ') : 'SZINTLÉPÉS';
+  drawSpacedText(ctx, label, textX, layout.label, {
+    font: `900 ${milestone ? 34 : 32}px ${DISPLAY_FONT}`,
+    color: accent,
+    spacing: 4,
+  });
+  drawName(ctx, displayName, textX, layout.name, textWidth, layout.nameSize);
+  drawReward(ctx, reward, textX, layout.reward);
+  // Mérföldkő után a következő cél mindig 5 szintre van, ezt nem írjuk ki külön.
+  drawNextGoal(ctx, next, textX, layout.next, textWidth, { showRemaining: !milestone });
+  if (layout.track && next) {
+    drawTrack(ctx, textX, layout.track, textWidth, {
+      level,
+      blockStart: next.blockStart,
+      goal: next.level,
+    }, accent, next.tier?.color || '#ffffff');
+  }
+
+  ctx.restore();
+  return canvas.encode('png');
+}
+
+module.exports = {
+  renderLevelUpCard,
+  // A /rank kártya ugyanebből az alapból épül.
+  WIDTH,
+  DEFAULT_ACCENT,
+  DISPLAY_FONT,
+  ensureDisplayFont,
+  rgba,
+  drawSpacedText,
+  drawName,
+  drawLevelCardFrame,
+};
+
+  },
+  "src/services/seasonDecor.js": function (module, exports, require, __filename, __dirname, process) {
+// Téli-karácsonyi hangulat a boton (a tulajdonos kérése, 2026-11-16: „A cs2hun discord botra is ráférne egy ilyen”), a
+// weboldallal (website/public/boot.js) és a CS2 szerverrel (game-server/plugin/CS2HUN/SeasonCalendar.cs) azonos napokon:
+// november 15. és január 6. között, magyar idő szerint, három szakaszban (novemberben tél, december 1-től karácsony,
+// dec. 27-től új év). Igényes, nem zsúfolt: a bot állapotsora és a nyilvános képes kártyák háttere kap egy halvány
+// hópehely-mintát és jégkék fényt; a szöveg ugyanolyan olvasható marad. A /rank kártya (saját téma, saját szín) nem változik.
+//
+// SEASON_THEME: auto (a naptár szerint; alap), on (mindig, kipróbáláshoz), off (soha).
+
+// A modul a weboldal kártyaszerkesztőjének böngészős csomagjába is bekerül (website/public/card-renderer.js): ott nincs
+// process, a beállítás ilyenkor üres (auto).
+function envMode() {
+  return typeof process !== 'undefined' && process.env ? process.env.SEASON_THEME : undefined;
+}
+
+// A weboldal jégkékje (website/public/season.css: --frost, --frost-2).
+const FROST = '#d9edff';
+const FROST_2 = '#a9d3ff';
+
+function hungaryDate(date) {
+  // Magyar naptári nap (nyári időszámítással is helyes), az Intl időzóna-adatbázisával.
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', month: 'numeric', day: 'numeric' })
+    .formatToParts(date);
+  const pick = (type) => Number(parts.find((part) => part.type === type)?.value);
+  return { month: pick('month'), day: pick('day') };
+}
+
+// null (nincs téli hangulat), 'winter' (nov. 15–30.), 'xmas' (dec. 1–26.) vagy 'newyear' (dec. 27. – jan. 6.).
+function seasonPhase(date = new Date(), mode = envMode()) {
+  const setting = String(mode ?? '').trim().toLowerCase();
+  if (setting === 'off') return null;
+  const { month, day } = hungaryDate(date);
+  let phase = null;
+  if (month === 11 && day >= 15) phase = 'winter';
+  else if (month === 12 && day <= 26) phase = 'xmas';
+  else if ((month === 12 && day >= 27) || (month === 1 && day <= 6)) phase = 'newyear';
+  if (!phase && (setting === 'on' || setting === 'xmas')) phase = 'winter';
+  return phase;
+}
+
+// A bot állapotsora szakaszonként. Csak az alap állapotszöveget cseréli: ha a BOT_STATUS_TEXT-ben saját szöveg van, az marad.
+const STATUS_TEXT = Object.freeze({
+  winter: '❄️ Téli szezon · cs2hun.hu',
+  xmas: '🎄 Boldog karácsonyt! · cs2hun.hu',
+  newyear: '🎆 Boldog új évet! · cs2hun.hu',
+});
+
+function seasonalStatusText(baseText, defaultText, date = new Date(), mode = envMode()) {
+  if (!baseText || baseText !== defaultText) return baseText;
+  const phase = seasonPhase(date, mode);
+  return phase ? STATUS_TEXT[phase] : baseText;
+}
+
+// Determinisztikus álvéletlen (mindig ugyanaz a minta ugyanarra a méretre: a kártyák nem „villognak”, a próbák stabilak).
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Hatágú hópehely vonalakból (a nagyobbaknak kis ágai is vannak), mint a weboldal hópehely-jele. Az ágak egyetlen útvonal,
+// egyszerre húzva: így a középpontban az átfedések nem világosodnak ki (egy-egy ág külön húzva ott fényes pöttyöt adna).
+function drawFlake(ctx, x, y, radius, alpha) {
+  ctx.save();
+  ctx.strokeStyle = `rgba(217, 237, 255, ${alpha})`;
+  // Legalább 1,25 képpont: az 1 képpontos vonalakat a rajzoló vékony vonalként húzza, és a metszéspontjukban halmozza a
+  // fényt (a pehely közepe kivilágosodna); a vastagabb vonal egyetlen, egyenletes folt.
+  ctx.lineWidth = Math.max(1.25, radius / 6);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 6; i += 1) {
+    const angle = (Math.PI / 3) * i - Math.PI / 2;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dx * radius, y + dy * radius);
+    if (radius >= 7) {
+      // Két kis ág az ág kétharmadánál, ±45°-ban kifelé.
+      const bx = x + dx * radius * 0.58;
+      const by = y + dy * radius * 0.58;
+      const branch = radius * 0.3;
+      for (const turn of [-Math.PI / 4, Math.PI / 4]) {
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(angle + turn) * branch, by + Math.sin(angle + turn) * branch);
+      }
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A kártya hátterére (a háttér után, a tartalom előtt): felül halvány jégkék dér, és szórt, kis hópelyhek és pöttyök. A
+// sűrűség a területtel arányos, a pelyhek halványak, így a szöveg alatt sem zavarnak.
+function drawWinterOverlay(ctx, width, height, { strength = 1 } = {}) {
+  ctx.save();
+  const frost = ctx.createLinearGradient(0, 0, 0, Math.min(height, 260));
+  frost.addColorStop(0, `rgba(169, 211, 255, ${0.13 * strength})`);
+  frost.addColorStop(1, 'rgba(169, 211, 255, 0)');
+  ctx.fillStyle = frost;
+  ctx.fillRect(0, 0, width, Math.min(height, 260));
+
+  const random = mulberry32(width * 7919 + height * 104729);
+  const flakes = Math.max(10, Math.round((width * height) / 26000));
+  const placed = [];
+  for (let i = 0; i < flakes; i += 1) {
+    const big = random() < 0.28;
+    const radius = big ? 6 + random() * 6 : 2.5 + random() * 3;
+    const alpha = (big ? 0.10 + random() * 0.12 : 0.12 + random() * 0.16) * strength;
+    // A pelyhek nem fedik egymást (az egymásra eső pelyhek fényes csomót adnának): néhány próbálkozásból az első szabad hely.
+    let spot = null;
+    for (let attempt = 0; attempt < 8 && !spot; attempt += 1) {
+      const x = random() * width;
+      // Felül sűrűbb (mintha onnan hullana), lefelé ritkul.
+      const y = (random() ** 1.6) * height;
+      if (placed.every((other) => Math.hypot(other.x - x, other.y - y) > other.radius + radius + 6)) spot = { x, y };
+    }
+    if (!spot) continue;
+    placed.push({ ...spot, radius });
+    const { x, y } = spot;
+    if (radius < 3.4) {
+      ctx.fillStyle = `rgba(217, 237, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      drawFlake(ctx, x, y, radius, alpha);
+    }
+  }
+  ctx.restore();
+}
+
+// Ünnepi fény (a tulajdonos kérése, 2026-11-16: „az egésznek legyen téli karácsonyi hangulata”): a weboldal záró
+// felhívásának piros–jégkék fénye (website/public/season.css, .cta__box) a kártyán is. Bal alul meleg, piros derengés,
+// jobb fent jégkék; mindkettő a kártya szélén, a tartalom alatt alig érezhető.
+function drawHolidayGlow(ctx, width, height, { strength = 1 } = {}) {
+  ctx.save();
+  const reach = Math.max(width, height) * 0.5;
+  const red = ctx.createRadialGradient(width * 0.04, height * 1.04, 0, width * 0.04, height * 1.04, reach);
+  red.addColorStop(0, `rgba(214, 32, 46, ${0.2 * strength})`);
+  red.addColorStop(0.55, `rgba(214, 32, 46, ${0.07 * strength})`);
+  red.addColorStop(1, 'rgba(214, 32, 46, 0)');
+  ctx.fillStyle = red;
+  ctx.fillRect(0, 0, width, height);
+  const frost = ctx.createRadialGradient(width * 0.94, -height * 0.04, 0, width * 0.94, -height * 0.04, reach * 0.8);
+  frost.addColorStop(0, `rgba(160, 205, 255, ${0.13 * strength})`);
+  frost.addColorStop(1, 'rgba(160, 205, 255, 0)');
+  ctx.fillStyle = frost;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+// A fényfüzér izzói: piros (a márka karácsonyi pirosa), meleg arany és jégkék, ebben a sorrendben ismétlődve.
+const LIGHT_COLORS = Object.freeze([[255, 90, 103], [255, 210, 122], [169, 211, 255]]);
+// A füzér (az izzók fénykörével együtt) legfeljebb ennyi képpontra lóg le a kártya tetejéről (a próba is ezt
+// ellenőrzi); maguk az izzók 27 képpontig érnek, így a kártyák felső margójában (legalább 28 képpont) maradnak.
+const LIGHT_STRING_DEPTH = 40;
+
+function drawBulb(ctx, x, y, [r, g, b], strength) {
+  // Fénykör az izzó körül, alatta a foglalat, majd maga az izzó egy kis csillanással. A Discord a kártyát kb. fele
+  // akkorának mutatja, ezért az izzó 10×14 képpontos: így ott is kivehető.
+  const glow = ctx.createRadialGradient(x, y + 11, 0, x, y + 11, 20);
+  glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.42 * strength})`);
+  glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 20, y - 9, 40, 40);
+  ctx.fillStyle = `rgba(22, 30, 48, ${0.95 * strength})`;
+  ctx.fillRect(x - 3, y - 1, 6, 5);
+  ctx.beginPath();
+  ctx.ellipse(x, y + 11, 5, 7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.95 * strength})`;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x - 1.6, y + 8.6, 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.7 * strength})`;
+  ctx.fill();
+}
+
+// Fényfüzér a kártya tetején: vékony, ívesen belógó drót, ívenként három izzóval. Determinisztikus (a méretből számol),
+// így ugyanaz a kártya mindig ugyanúgy néz ki.
+function drawLightString(ctx, width, { strength = 1, span = 150 } = {}) {
+  const spans = Math.max(2, Math.round(width / span));
+  const step = width / spans;
+  const hookY = 0;
+  const sag = 9;
+  const at = (x0, x1, t) => ({
+    x: x0 + (x1 - x0) * t,
+    // Másodfokú Bézier-ív, a kontrollpont 2×sag mélyen: az ív közepe sag mélyen lóg.
+    y: hookY + 4 * sag * t * (1 - t),
+  });
+  ctx.save();
+  ctx.strokeStyle = `rgba(200, 222, 255, ${0.3 * strength})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let index = 0; index < spans; index += 1) {
+    const x0 = index * step;
+    ctx.moveTo(x0, hookY);
+    ctx.quadraticCurveTo(x0 + step / 2, hookY + sag * 2, x0 + step, hookY);
+  }
+  ctx.stroke();
+  let bulb = 0;
+  for (let index = 0; index < spans; index += 1) {
+    const x0 = index * step;
+    for (const t of [0.22, 0.5, 0.78]) {
+      const point = at(x0, x0 + step, t);
+      drawBulb(ctx, point.x, point.y, LIGHT_COLORS[bulb % LIGHT_COLORS.length], strength);
+      bulb += 1;
+    }
+  }
+  ctx.restore();
+}
+
+// Mikulássapka, mint a weboldal logóján (website/public/season.css, --santa-hat: ugyanaz a 64×48-as rajz és színek). A
+// (x, y) pont a karima közepe, width a sapka szélessége, angle az elforgatás (radián). Csak téli szakaszban hívandó.
+function drawSantaHat(ctx, x, y, width, angle = 0) {
+  const scale = width / 64;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.translate(-31, -38.5);
+  ctx.shadowColor = 'rgba(4, 8, 18, 0.45)';
+  ctx.shadowBlur = 8 / scale;
+  ctx.shadowOffsetY = 2 / scale;
+  // A sapka teste (M9 36 C12 16 26 6 43 9 c4 1 8 4 10 8 l5 19 z), felül világosabb pirossal.
+  const body = ctx.createLinearGradient(0, 8, 0, 36);
+  body.addColorStop(0, '#e8323f');
+  body.addColorStop(1, '#b81824');
+  ctx.beginPath();
+  ctx.moveTo(9, 36);
+  ctx.bezierCurveTo(12, 16, 26, 6, 43, 9);
+  ctx.bezierCurveTo(47, 10, 51, 13, 53, 17);
+  ctx.lineTo(58, 36);
+  ctx.closePath();
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  // Karima és bojt: a weboldal törtfehérje.
+  ctx.fillStyle = '#f4f1ea';
+  ctx.beginPath();
+  ctx.roundRect(3, 33, 56, 11, 5.5);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(52, 9, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// A hívók ezt használják: ha most nincs téli hangulat, nem rajzol semmit. A háttér után, a tartalom előtt hívandó.
+// options.lights: false, ha a kártya tetején nincs hely a fényfüzérnek; options.glow: false, ha a kártyának saját
+// fényei vannak, amelyekkel ütközne.
+function drawSeasonDecor(ctx, width, height, options = {}) {
+  const phase = options.phase === undefined ? seasonPhase(options.date) : options.phase;
+  if (!phase) return false;
+  if (options.glow !== false) drawHolidayGlow(ctx, width, height, options);
+  drawWinterOverlay(ctx, width, height, options);
+  if (options.lights !== false) drawLightString(ctx, width, options);
+  return true;
+}
+
+module.exports = {
+  FROST,
+  FROST_2,
+  STATUS_TEXT,
+  LIGHT_STRING_DEPTH,
+  seasonPhase,
+  seasonalStatusText,
+  drawWinterOverlay,
+  drawHolidayGlow,
+  drawLightString,
+  drawSantaHat,
+  drawSeasonDecor,
+};
+
   }
   };
 
@@ -4642,7 +4305,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "40b2c2db89ce",
+    version: "0cae4e20b8b2",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,

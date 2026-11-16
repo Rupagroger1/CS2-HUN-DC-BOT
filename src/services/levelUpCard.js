@@ -228,19 +228,20 @@ function drawTrack(ctx, x, y, width, { level, blockStart, goal }, accent, goalCo
   }
 }
 
-// Jobb oldali blokk: „SZINT” felirat, alatta a nagy szám a rang színével és halvány fénnyel.
-function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth) {
-  drawSpacedText(ctx, 'SZINT', centerX, layout.numberCaption, {
+// Jobb oldali blokk: „SZINT” felirat, alatta a nagy szám a rang színével és halvány fénnyel. A kreditkártya ugyanitt
+// a „KREDIT” feliratot és az egyenleget mutatja (caption, text, minSize).
+function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth, { caption = 'SZINT', text = null, minSize = 90 } = {}) {
+  drawSpacedText(ctx, caption, centerX, layout.numberCaption, {
     font: `900 30px ${DISPLAY_FONT}`,
     color: 'rgba(255, 255, 255, 0.72)',
     spacing: 8,
     align: 'center',
   });
-  const text = formatNumber(level);
+  text = text ?? formatNumber(level);
   const fit = fitTextToWidth(ctx, text, {
     maxWidth,
     baseSize: layout.numberSize,
-    minSize: 90,
+    minSize,
     weight: 900,
     fontFamily: DISPLAY_FONT,
   });
@@ -260,22 +261,22 @@ function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth) {
 }
 
 // A szintlépés- és a /rank kártya közös váza (a hívó vágja le a lekerekített sarkokat): háttér és sötétítés,
-// a rang színű fények, bal oldalt az avatar, jobb oldalt elválasztó, „SZINT” és a nagy szám. A háttér
-// alapból a közös sötét hangulat; a /rank a megvásárolt kártyatémát rajzolja ide. Visszaadja a középső
-// szövegoszlop bal szélét és szélességét.
+// a rang színű fények, bal oldalt az avatar, jobb oldalt elválasztó, „SZINT” és a nagy szám (number: { caption, text,
+// width, minSize } a kreditkártyának). A háttér alapból a közös sötét hangulat; a /rank és a /kredit a megvásárolt
+// kártyatémát rajzolja ide. Visszaadja a középső szövegoszlop bal szélét és szélességét.
 function drawLevelCardFrame(ctx, {
   layout, level, accent, avatarImage, displayName, userId, decorations, drawBackground = drawAmbientBackground,
-  seasonDecor = false,
+  seasonDecor = false, number = {},
 }) {
   const { height } = layout;
   drawBackground(ctx, WIDTH, height);
   // Sötétítés: a háttér csak hangulat, a kiemelőszín a rangé.
   ctx.fillStyle = 'rgba(6, 10, 22, 0.48)';
   ctx.fillRect(0, 0, WIDTH, height);
-  // Télen halvány hópelyhek a háttérben (seasonDecor.js); a /rank saját témája ezt nem kéri.
+  // Télen a közös téli-karácsonyi dísz (seasonDecor.js); a megvásárolt kártyatémát a /rank és a /kredit nem díszíti.
   if (seasonDecor) drawSeasonDecor(ctx, WIDTH, height);
 
-  const numberWidth = 220;
+  const numberWidth = number.width ?? 220;
   const numberCenterX = WIDTH - PADDING - numberWidth / 2;
   const avatarCx = PADDING + 10 + layout.avatarSize / 2;
   const avatarCy = height / 2;
@@ -294,7 +295,7 @@ function drawLevelCardFrame(ctx, {
   divider.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = divider;
   ctx.fillRect(dividerX, 40, 2, height - 80);
-  drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20);
+  drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20, number);
 
   const textX = avatarCx + layout.avatarSize / 2 + 48;
   return { textX, textWidth: dividerX - 36 - textX };

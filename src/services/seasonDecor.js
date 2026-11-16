@@ -133,11 +133,131 @@ function drawWinterOverlay(ctx, width, height, { strength = 1 } = {}) {
   ctx.restore();
 }
 
-// A hívók ezt használják: ha most nincs téli hangulat, nem rajzol semmit.
+// Ünnepi fény (a tulajdonos kérése, 2026-11-16: „az egésznek legyen téli karácsonyi hangulata”): a weboldal záró
+// felhívásának piros–jégkék fénye (website/public/season.css, .cta__box) a kártyán is. Bal alul meleg, piros derengés,
+// jobb fent jégkék; mindkettő a kártya szélén, a tartalom alatt alig érezhető.
+function drawHolidayGlow(ctx, width, height, { strength = 1 } = {}) {
+  ctx.save();
+  const reach = Math.max(width, height) * 0.5;
+  const red = ctx.createRadialGradient(width * 0.04, height * 1.04, 0, width * 0.04, height * 1.04, reach);
+  red.addColorStop(0, `rgba(214, 32, 46, ${0.2 * strength})`);
+  red.addColorStop(0.55, `rgba(214, 32, 46, ${0.07 * strength})`);
+  red.addColorStop(1, 'rgba(214, 32, 46, 0)');
+  ctx.fillStyle = red;
+  ctx.fillRect(0, 0, width, height);
+  const frost = ctx.createRadialGradient(width * 0.94, -height * 0.04, 0, width * 0.94, -height * 0.04, reach * 0.8);
+  frost.addColorStop(0, `rgba(160, 205, 255, ${0.13 * strength})`);
+  frost.addColorStop(1, 'rgba(160, 205, 255, 0)');
+  ctx.fillStyle = frost;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+// A fényfüzér izzói: piros (a márka karácsonyi pirosa), meleg arany és jégkék, ebben a sorrendben ismétlődve.
+const LIGHT_COLORS = Object.freeze([[255, 90, 103], [255, 210, 122], [169, 211, 255]]);
+// A füzér (az izzók fénykörével együtt) legfeljebb ennyi képpontra lóg le a kártya tetejéről (a próba is ezt
+// ellenőrzi); maguk az izzók 27 képpontig érnek, így a kártyák felső margójában (legalább 28 képpont) maradnak.
+const LIGHT_STRING_DEPTH = 40;
+
+function drawBulb(ctx, x, y, [r, g, b], strength) {
+  // Fénykör az izzó körül, alatta a foglalat, majd maga az izzó egy kis csillanással. A Discord a kártyát kb. fele
+  // akkorának mutatja, ezért az izzó 10×14 képpontos: így ott is kivehető.
+  const glow = ctx.createRadialGradient(x, y + 11, 0, x, y + 11, 20);
+  glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.42 * strength})`);
+  glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 20, y - 9, 40, 40);
+  ctx.fillStyle = `rgba(22, 30, 48, ${0.95 * strength})`;
+  ctx.fillRect(x - 3, y - 1, 6, 5);
+  ctx.beginPath();
+  ctx.ellipse(x, y + 11, 5, 7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.95 * strength})`;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x - 1.6, y + 8.6, 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.7 * strength})`;
+  ctx.fill();
+}
+
+// Fényfüzér a kártya tetején: vékony, ívesen belógó drót, ívenként három izzóval. Determinisztikus (a méretből számol),
+// így ugyanaz a kártya mindig ugyanúgy néz ki.
+function drawLightString(ctx, width, { strength = 1, span = 150 } = {}) {
+  const spans = Math.max(2, Math.round(width / span));
+  const step = width / spans;
+  const hookY = 0;
+  const sag = 9;
+  const at = (x0, x1, t) => ({
+    x: x0 + (x1 - x0) * t,
+    // Másodfokú Bézier-ív, a kontrollpont 2×sag mélyen: az ív közepe sag mélyen lóg.
+    y: hookY + 4 * sag * t * (1 - t),
+  });
+  ctx.save();
+  ctx.strokeStyle = `rgba(200, 222, 255, ${0.3 * strength})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let index = 0; index < spans; index += 1) {
+    const x0 = index * step;
+    ctx.moveTo(x0, hookY);
+    ctx.quadraticCurveTo(x0 + step / 2, hookY + sag * 2, x0 + step, hookY);
+  }
+  ctx.stroke();
+  let bulb = 0;
+  for (let index = 0; index < spans; index += 1) {
+    const x0 = index * step;
+    for (const t of [0.22, 0.5, 0.78]) {
+      const point = at(x0, x0 + step, t);
+      drawBulb(ctx, point.x, point.y, LIGHT_COLORS[bulb % LIGHT_COLORS.length], strength);
+      bulb += 1;
+    }
+  }
+  ctx.restore();
+}
+
+// Mikulássapka, mint a weboldal logóján (website/public/season.css, --santa-hat: ugyanaz a 64×48-as rajz és színek). A
+// (x, y) pont a karima közepe, width a sapka szélessége, angle az elforgatás (radián). Csak téli szakaszban hívandó.
+function drawSantaHat(ctx, x, y, width, angle = 0) {
+  const scale = width / 64;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.translate(-31, -38.5);
+  ctx.shadowColor = 'rgba(4, 8, 18, 0.45)';
+  ctx.shadowBlur = 8 / scale;
+  ctx.shadowOffsetY = 2 / scale;
+  // A sapka teste (M9 36 C12 16 26 6 43 9 c4 1 8 4 10 8 l5 19 z), felül világosabb pirossal.
+  const body = ctx.createLinearGradient(0, 8, 0, 36);
+  body.addColorStop(0, '#e8323f');
+  body.addColorStop(1, '#b81824');
+  ctx.beginPath();
+  ctx.moveTo(9, 36);
+  ctx.bezierCurveTo(12, 16, 26, 6, 43, 9);
+  ctx.bezierCurveTo(47, 10, 51, 13, 53, 17);
+  ctx.lineTo(58, 36);
+  ctx.closePath();
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  // Karima és bojt: a weboldal törtfehérje.
+  ctx.fillStyle = '#f4f1ea';
+  ctx.beginPath();
+  ctx.roundRect(3, 33, 56, 11, 5.5);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(52, 9, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// A hívók ezt használják: ha most nincs téli hangulat, nem rajzol semmit. A háttér után, a tartalom előtt hívandó.
+// options.lights: false, ha a kártya tetején nincs hely a fényfüzérnek; options.glow: false, ha a kártyának saját
+// fényei vannak, amelyekkel ütközne.
 function drawSeasonDecor(ctx, width, height, options = {}) {
   const phase = options.phase === undefined ? seasonPhase(options.date) : options.phase;
   if (!phase) return false;
+  if (options.glow !== false) drawHolidayGlow(ctx, width, height, options);
   drawWinterOverlay(ctx, width, height, options);
+  if (options.lights !== false) drawLightString(ctx, width, options);
   return true;
 }
 
@@ -145,8 +265,12 @@ module.exports = {
   FROST,
   FROST_2,
   STATUS_TEXT,
+  LIGHT_STRING_DEPTH,
   seasonPhase,
   seasonalStatusText,
   drawWinterOverlay,
+  drawHolidayGlow,
+  drawLightString,
+  drawSantaHat,
   drawSeasonDecor,
 };
