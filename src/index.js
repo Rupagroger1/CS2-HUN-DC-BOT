@@ -51,6 +51,7 @@ const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward } = require('./services/vipReward');
 const { handleVipRoleGain } = require('./services/vipWelcome');
+const { seasonalStatusText } = require('./services/seasonDecor');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
 const {
   collectMessageText,
@@ -197,6 +198,7 @@ const {
   LOGIN_TIMEOUT_RESTART,
   WELCOME_TICKET_CHANNEL_ID,
   BOT_STATUS_TEXT,
+  DEFAULT_BOT_STATUS_TEXT,
   REGISTER_GLOBAL_COMMANDS,
   GLOBAL_COMMAND_NAMES,
   RESTRICT_GUILD_ID,
@@ -992,14 +994,32 @@ function clearShardReconnectState(shardId, eventType) {
 
 // A bot állapota: egyéni állapot („Játszik:” előtag nélkül), alapból „🌐 cs2hun.hu”. A kliens indítási beállításában
 // van, így a Discord minden bejelentkezéskor megkapja: egy teljes újracsatlakozás (új munkamenet) után sem tűnik el.
+// Télen (nov. 15. – jan. 6., seasonDecor.js) az alap szöveg helyett „❄️ Téli szezon · cs2hun.hu”, decemberben
+// „🎄 Boldog karácsonyt! · cs2hun.hu”, dec. 27-től „🎆 Boldog új évet! · cs2hun.hu”; saját BOT_STATUS_TEXT-hez nem nyúl.
 function buildBotPresence() {
+  const text = seasonalStatusText(BOT_STATUS_TEXT, DEFAULT_BOT_STATUS_TEXT);
   return {
     status: 'online',
-    activities: BOT_STATUS_TEXT
-      ? [{ type: ActivityType.Custom, name: 'Custom Status', state: BOT_STATUS_TEXT }]
+    activities: text
+      ? [{ type: ActivityType.Custom, name: 'Custom Status', state: text }]
       : [],
   };
 }
+
+// Az évszakos állapotszöveg óránként frissül, de csak akkor küldjük el, ha változott (a szakaszhatárokon).
+let botPresenceText = buildBotPresence().activities[0]?.state ?? null;
+const botPresenceTimer = setInterval(() => {
+  const next = buildBotPresence();
+  const text = next.activities[0]?.state ?? null;
+  if (text === botPresenceText || !client?.user) return;
+  botPresenceText = text;
+  try {
+    client.user.setPresence(next);
+  } catch (error) {
+    console.warn(`Állapotszöveg frissítése nem sikerült: ${error.message}`);
+  }
+}, 60 * 60_000);
+botPresenceTimer.unref?.();
 
 const client = new Client({
   presence: buildBotPresence(),

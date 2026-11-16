@@ -80,6 +80,9 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 - `services/levelRoles.js` (SZINT-rangok), `levelUpNotification.js` és `levelUpCard.js` (szintlépési értesítés),
   `weeklyXpHighlightsService.js` (heti összefoglaló), `vipReward.js` (a régi 25/25-ös VIP-jutalom, alapból kikapcsolva),
   `vipWelcome.js` (a VIP mint támogatói köszönet: üzenet a rang megkapásakor, Steam-kötés).
+- `services/seasonDecor.js`: téli-karácsonyi hangulat nov. 15. – jan. 6. (a weboldallal és a CS2 szerverrel azonos
+  napokon): évszakos állapotszöveg és halvány hópelyhek a szintlépés-, toplista-, aktivitás- és 1v1-profilkártyán
+  (`SEASON_THEME`; próba: `scripts/season-test/season.js`).
 
 **Kártyák (képek)**
 - `rankCard.js` (`/rank` kártya és témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),

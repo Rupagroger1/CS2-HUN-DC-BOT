@@ -6,6 +6,7 @@ const { createCanvas } = require('@napi-rs/canvas');
 const { drawRoundedRect, fillRoundedRect, formatNumber } = require('./leaderboardCard');
 const { TIME_ZONE, dayKeyWeekday } = require('./activityStats');
 const { formatSigned } = require('./cardWidgets');
+const { drawSeasonDecor } = require('./seasonDecor');
 const {
   COLORS: BASE_COLORS,
   CAP_HEIGHT,
@@ -554,6 +555,8 @@ async function renderActivityCard({ summary, rows = {} }) {
   drawRoundedRect(ctx, 0, 0, WIDTH, height, OUTER_RADIUS);
   ctx.clip();
   drawBackground(ctx, WIDTH, height);
+  // Télen halvány hópelyhek a háttérben (seasonDecor.js).
+  drawSeasonDecor(ctx, WIDTH, height);
 
   let cursorY = PAD;
   drawHeader(ctx, summary, contentX, cursorY, contentWidth);
