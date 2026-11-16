@@ -1,5 +1,54 @@
-const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
-const { getDailyRewardPreview, claimDailyReward, CREDIT_DAILY_STREAK_CAP_DAYS } = require('../services/dailyReward');
+const {
+  SlashCommandBuilder, EmbedBuilder, AttachmentBuilder, MessageFlags,
+} = require('discord.js');
+const {
+  getDailyRewardPreview, claimDailyReward, computeReward, CREDIT_DAILY_STREAK_CAP_DAYS,
+} = require('../services/dailyReward');
+const { renderDailyCard } = require('../services/dailyCard');
+
+// 2026-11-17: a válasz képes kártya (services/dailyCard.js: mai jutalom, 7 napos sáv, sorozat, egyenleg); ha a kép nem
+// rajzolható, a régi szöveges kártya a tartalék. A kép alt-szövege a teljes állapotot leírja (képernyőolvasó, próbák).
+const RESET_TIME_FORMAT = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit' });
+
+function resetText(nextResetAt) {
+  return Number.isFinite(Number(nextResetAt)) ? `holnap ${RESET_TIME_FORMAT.format(new Date(Number(nextResetAt)))}` : 'holnap';
+}
+
+function displayNameOf(interaction) {
+  return interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username ?? null;
+}
+
+// Képes válasz; hibánál null (a hívó a szöveges kártyát küldi).
+async function buildCardReply({ state, interaction, reward, streak, balance, tomorrowReward, nextResetAt, content }) {
+  try {
+    const image = await renderDailyCard({
+      state,
+      name: displayNameOf(interaction),
+      reward,
+      streak,
+      cap: CREDIT_DAILY_STREAK_CAP_DAYS,
+      rewardForDay: computeReward,
+      balance,
+      tomorrowReward,
+      resetText: resetText(nextResetAt),
+    });
+    const alt = [
+      'Napi jutalom',
+      state === 'claimed' ? `Felvéve: ${formatNumber(reward)} kredit` : `Ma már felvetted, következő: ${formatNumber(reward)} kredit`,
+      `Sorozat: ${formatNumber(streak)} nap`,
+      `Egyenleg: ${formatNumber(balance)} kredit`,
+      `Holnap: ${formatNumber(tomorrowReward)} kredit`,
+    ].join(' | ');
+    return {
+      content,
+      files: [new AttachmentBuilder(image, { name: 'napi-jutalom.png', description: alt })],
+      flags: MessageFlags.Ephemeral,
+    };
+  } catch (error) {
+    console.error(`/napi: a kártya nem rajzolható, szöveges tartalékra váltok: ${error.message}`);
+    return null;
+  }
+}
 
 const DAILY_COLOR = 0x16a34a;
 const DAILY_ALREADY_COLOR = 0x475569;
@@ -58,7 +107,17 @@ module.exports = {
         )
         .setFooter({ text: 'Gyere vissza holnap, hogy ne szakadjon meg a sorozatod!' });
 
-      await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      const card = await buildCardReply({
+        state: 'claimed',
+        interaction,
+        reward: result.reward,
+        streak: result.streak,
+        balance: result.balanceAfter,
+        tomorrowReward: result.tomorrowReward,
+        nextResetAt: result.nextResetAt,
+        content: `🎁 Felvetted a mai jutalmad: **${formatNumber(result.reward)}** kredit. A következőt <t:${unixSeconds(result.nextResetAt)}:R> veheted fel.`,
+      });
+      await interaction.reply(card ?? { embeds: [embed], flags: MessageFlags.Ephemeral });
     } catch (error) {
       if (error.code === 'ALREADY_CLAIMED') {
         const preview = await getDailyRewardPreview({ guildId, userId }).catch(() => null);
@@ -81,7 +140,17 @@ module.exports = {
               ]
               : []),
           );
-        await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+        const card = preview ? await buildCardReply({
+          state: 'already',
+          interaction,
+          reward: preview.tomorrowReward,
+          streak,
+          balance: preview.balance,
+          tomorrowReward: preview.tomorrowReward,
+          nextResetAt: preview.nextResetAt,
+          content: `⏳ Ma már felvetted a jutalmad. A következőt (**${formatNumber(preview.tomorrowReward)}** kredit) <t:${unixSeconds(preview.nextResetAt)}:R> veheted fel.`,
+        }) : null;
+        await interaction.reply(card ?? { embeds: [embed], flags: MessageFlags.Ephemeral });
         return;
       }
 
