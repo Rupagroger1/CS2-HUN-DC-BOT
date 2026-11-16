@@ -7,10 +7,33 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
   const env = await boot({ seed: 61 });
   const { world } = env;
   const { check, section, expectConsole, finish } = createRunner(env);
+  // A kártyarajzoló: gyors helyettesítő (a megkapott adatokat megjegyzi), a valódit az RB-K próbálja ki.
+  const path = require('path');
+  const realCard = require(path.join(__dirname, '..', '..', 'src', 'services', 'robberyCard.js'));
+  const cards = { calls: [], fail: 0 };
+  env.stubModule('services/robberyCard.js', {
+    ...realCard,
+    async renderRobberyCard(data) {
+      cards.calls.push(data);
+      if (cards.fail > 0) { cards.fail -= 1; throw new Error('kamu rajzolási hiba'); }
+      return Buffer.from('kamu-png');
+    },
+  });
   const rob = env.load('rablas');
+  // Az állapot a kép alt-szövegéből („Rablás • Széf feltörése | Rabló: … | Zsákmány: … | Széfkód: 🟦 🟥 …”), a szöveges
+  // tartaléknál az embed címéből és mezőiből.
+  const altOf = (message) => message?.attachments?.first()?.description ?? '';
+  const titleOf = (message) => {
+    const alt = altOf(message);
+    return alt ? alt.split(' | ')[0] : (message?.title() ?? null);
+  };
+  const fieldOf = (message, name) => {
+    const match = new RegExp(`(?:^|\\| )${name}: ([^|]+)`).exec(altOf(message));
+    return match ? match[1].trim() : (message?.field(name) ?? null);
+  };
   const MIN = 60_000;
 
-  const publicRobMessage = (since) => world.messages.slice(since).find((m) => !m.ephemeral && /Rablás/.test(m.title() ?? ''));
+  const publicRobMessage = (since) => world.messages.slice(since).find((m) => !m.ephemeral && /Rablás/.test(titleOf(m) ?? ''));
 
   // Rablás indítása; visszaadja a nyilvános üzenetet, a kódot (gombfeliratokként), a zsákmányt és a büntetést.
   async function startRob(robber, target, amount = null) {
@@ -19,15 +42,15 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
     await env.advance(800);
     const message = publicRobMessage(since);
     if (!message) return { command, message: null };
-    const code = (message.field('Széfkód') ?? '').split(' ').map((emoji) => EMOJI_TO_LABEL[emoji]);
-    const loot = parseNumber(message.field('Zsákmány'));
-    const penalty = parseNumber(message.field('Büntetés'));
+    const code = (fieldOf(message, 'Széfkód') ?? '').split(' ').map((emoji) => EMOJI_TO_LABEL[emoji]);
+    const loot = parseNumber(fieldOf(message, 'Zsákmány'));
+    const penalty = parseNumber(fieldOf(message, 'Büntetés'));
     // Megvárjuk, amíg a kód eltűnik és megjelennek a gombok.
     await env.until(() => message.activeButtons().length > 0, { maxMs: 10_000 });
     return { command, message, code, loot, penalty };
   }
 
-  const finished = (message) => /Sikeres rablás|Lebuktál/.test(message?.title() ?? '');
+  const finished = (message) => /Sikeres rablás|Lebuktál/.test(titleOf(message) ?? '');
 
   await section('RB1 sikeres rablás: a zsákmány pontosan átkerül', async () => {
     const robber = await env.user('Rablo', 10_000);
@@ -39,9 +62,9 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
       await env.advance(600); // eslint-disable-line no-await-in-loop
     }
     await env.until(() => finished(message), { maxMs: 10_000 });
-    check('sikeres rablás kiírva', /Sikeres rablás/.test(message.title()), message.text());
+    check('sikeres rablás kiírva', /Sikeres rablás/.test(titleOf(message)), message.text());
     check('a zsákmány átkerült', (await env.balance(robber)) === 10_000 + loot && (await env.balance(victim)) === 50_000 - loot, `${loot}`);
-    check('a kiírt új egyenleg pontos', parseNumber(message.field('Új egyenleged')) === 10_000 + loot);
+    check('a kiírt új egyenleg pontos', parseNumber(fieldOf(message, 'Új egyenleged')) === 10_000 + loot);
   });
 
   await section('RB2 rossz gomb: lebukás, a büntetés az áldozathoz kerül', async () => {
@@ -51,7 +74,7 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
     const wrong = ['Kék', 'Zöld', 'Piros', 'Sárga'].find((label) => label !== code[0]);
     world.click(robber, message, wrong);
     await env.until(() => finished(message), { maxMs: 10_000 });
-    check('lebukás kiírva', /Lebuktál/.test(message.title()));
+    check('lebukás kiírva', /Lebuktál/.test(titleOf(message)));
     check('a büntetés átkerült', (await env.balance(robber)) === 10_000 - penalty && (await env.balance(victim)) === 50_000 + penalty);
   });
 
@@ -60,7 +83,7 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
     const victim = await env.user('Varo', 50_000);
     const { message, penalty } = await startRob(robber, victim);
     await env.advance(40_000);
-    check('lebukás kiírva', /Lebuktál/.test(message.title() ?? '') && /időből/.test(message.text()), message.text());
+    check('lebukás kiírva', /Lebuktál/.test(titleOf(message) ?? '') && /időből/.test(message.text()), message.text());
     check('a büntetés átkerült', (await env.balance(robber)) === 10_000 - penalty && (await env.balance(victim)) === 50_000 + penalty);
   });
 
@@ -78,7 +101,7 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
       }
       await env.until(() => finished(message), { maxMs: 10_000 }); // eslint-disable-line no-await-in-loop
       world.api.latencyMs = 0;
-      if (!/Sikeres rablás/.test(message.title() ?? '')) failed += 1;
+      if (!/Sikeres rablás/.test(titleOf(message) ?? '')) failed += 1;
     }
     check('5 gyors, hibátlan bevitelből mind sikeres', failed === 0, `${failed} hibásan lebukott`);
   });
@@ -173,7 +196,7 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
       await env.advance(600); // eslint-disable-line no-await-in-loop
     }
     await env.until(() => finished(message), { maxMs: 10_000 });
-    check('a rabló sikere nem sérült', /Sikeres/.test(message.title()) && (await env.balance(robber)) === 10_000 + loot && (await env.balance(stranger)) === 10_000);
+    check('a rabló sikere nem sérült', /Sikeres/.test(titleOf(message)) && (await env.balance(robber)) === 10_000 + loot && (await env.balance(stranger)) === 10_000);
   });
 
   await section('RB10 védőfelszerelés (Kevlár + Sisak): a rablás el sem indul', async () => {
@@ -201,6 +224,56 @@ const EMOJI_TO_LABEL = { '🟦': 'Kék', '🟩': 'Zöld', '🟥': 'Piros', '🟨
     }
     await env.advance(3000);
     check('egyik egyenleg sem változott', (await env.balance(robber)) === 10_000 && (await env.balance(victim)) === 50_000, `${loot}`);
+  });
+
+  await section('RB-K a képes kártya: szakaszok, a bevitel közben nem rajzol újra, tartalék, valódi rajzoló', async () => {
+    const robber = await env.user('Kepes', 10_000);
+    const victim = await env.user('Kepaldozat', 50_000);
+    const before = cards.calls.length;
+    const { message, code, loot } = await startRob(robber, victim);
+    const afterStart = cards.calls.length;
+    for (const label of code) {
+      world.click(robber, message, label);
+      await env.advance(600); // eslint-disable-line no-await-in-loop
+    }
+    await env.until(() => finished(message), { maxMs: 10_000 });
+    const phases = cards.calls.slice(before).map((data) => data.phase);
+    check('a kártya szakaszai: kód → lezárt billentyűk → feltörve', JSON.stringify(phases) === JSON.stringify(['preview', 'input', 'success']), phases.join(' → '));
+    check('a bevitel alatt nem készül új kép (csak a szöveges haladás frissül)', cards.calls.length === afterStart + 1, `${cards.calls.length - afterStart} új kép`);
+    const success = cards.calls.at(-1);
+    check('a feltörve-kártya adatai: zsákmány, kód, új egyenleg', success.amount === loot && success.sequence.length === code.length
+      && success.balanceAfter === (await env.balance(robber)), JSON.stringify(success));
+    check('az üzeneten egy kép, a szöveges sorban a gratuláció', message.attachments.size === 1 && /feltörte/.test(message.content), message.content);
+
+    const robber2 = await env.user('Ugyetlen', 10_000);
+    const victim2 = await env.user('Szerencses', 50_000);
+    const second = await startRob(robber2, victim2);
+    world.click(robber2, second.message, ['Kék', 'Zöld', 'Piros', 'Sárga'].find((label) => label !== second.code[0]));
+    await env.until(() => finished(second.message), { maxMs: 10_000 });
+    const fail = cards.calls.at(-1);
+    check('lebukás-kártya: a rontott lépés az első, a büntetés és az új egyenleg', fail.phase === 'fail' && fail.failedStep === 0
+      && fail.balanceAfter === (await env.balance(robber2)) && /Rossz gombot/.test(fail.reason), JSON.stringify(fail));
+
+    expectConsole(/Rablás: a kártya nem rajzolható/);
+    const robber3 = await env.user('Tartalek', 10_000);
+    const victim3 = await env.user('Tartalekaldozat', 50_000);
+    cards.fail = 100;
+    const third = await startRob(robber3, victim3);
+    for (const label of third.code) {
+      world.click(robber3, third.message, label);
+      await env.advance(600); // eslint-disable-line no-await-in-loop
+    }
+    await env.until(() => finished(third.message), { maxMs: 10_000 });
+    cards.fail = 0;
+    check('ha a kép nem rajzolható: a régi szöveges kártyák, pontos elszámolással', /Sikeres rablás/.test(third.message.title() ?? '')
+      && (await env.balance(robber3)) === 10_000 + third.loot, third.message.text());
+
+    let bad = 0;
+    for (const sample of cards.calls.slice(before, before + 3).concat([fail])) {
+      const png = await realCard.renderRobberyCard(sample); // eslint-disable-line no-await-in-loop
+      if (!(Buffer.isBuffer(png) && png.subarray(1, 4).toString() === 'PNG' && png.length > 20_000)) bad += 1;
+    }
+    check('a valódi rajzoló minden szakaszban érvényes PNG-t ad', bad === 0, `${bad} hibás`);
   });
 
   finish();
