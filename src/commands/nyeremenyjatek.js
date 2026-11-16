@@ -1,11 +1,14 @@
-const { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } = require('discord.js');
+const {
+  ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder,
+} = require('discord.js');
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('../services/commandAccess');
 const giveawayTools = require('../admin/giveawayTools');
 const ui = require('../admin/ui');
 
-// /nyereményjáték: a Támogatók (és az adminok) ezzel indítanak nyereményjátékot. A poszt mindig a
-// 🎁┃nyereményjátékok szobába kerül, a válasz csak a parancs kiadójának látszik. A lezárás, az újrasorsolás és a
-// jelentkezőlista az adminoknál marad (/admin nyereményjáték).
+// /nyereményjáték: a Támogatók és az adminok ezzel indítanak nyereményjátékot (2026-11-16 óta ez az egyetlen indító
+// parancs: az /admin nyereményjáték indítás beleolvadt, a tulajdonos kérésére). A poszt alapból a 🎁┃nyereményjátékok
+// szobába kerül; más szobát (csatorna opció) csak admin választhat. A válasz csak a parancs kiadójának látszik. A lezárás,
+// az újrasorsolás és a jelentkezőlista az adminoknál marad (/admin nyereményjáték).
 //
 // Kinek látszik: a Discord csak szerver-szintű joghoz tudja kötni, rangonként nem. Az "Áthelyezés" (Move Members)
 // joga a Támogatónak és a stábnak van meg, a sima tagoknak nincs, ezért erre van kötve. Ha a Támogató rang elveszti
@@ -35,9 +38,18 @@ async function resolveGiveawayChannel(guild) {
 const data = giveawayTools.addStartOptions(new SlashCommandBuilder()
   .setName('nyeremenyjatek')
   .setNameLocalization('hu', 'nyereményjáték')
-  .setDescription('Nyereményjáték indítása a nyereményjáték-szobában.')
+  .setDescription('Nyereményjáték indítása (alapból a nyereményjáték-szobában).')
   .setDMPermission(false)
-  .setDefaultMemberPermissions(PermissionFlagsBits.MoveMembers));
+  .setDefaultMemberPermissions(PermissionFlagsBits.MoveMembers))
+  .addChannelOption((option) => option
+    .setName('csatorna')
+    .setDescription('Csak adminoknak: más szoba (alapból a nyereményjáték-szoba).')
+    .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+    .setRequired(false));
+
+function isAdmin(member) {
+  return resolveMemberStaffLevel(member) >= STAFF_LEVELS.PROBAIDOS_ADMIN;
+}
 
 async function execute(interaction) {
   if (!interaction.inGuild() || !interaction.guild) {
@@ -51,7 +63,12 @@ async function execute(interaction) {
   }
 
   try {
-    const channel = await resolveGiveawayChannel(interaction.guild);
+    const chosen = interaction.options.getChannel?.('csatorna') ?? null;
+    if (chosen && !isAdmin(interaction.member)) {
+      await res.show(ui.errorCard('Más szobát csak admin választhat. Hagyd üresen a csatorna opciót: a nyereményjáték-szobába kerül.', '⛔ Nincs jogosultságod'));
+      return;
+    }
+    const channel = chosen ?? await resolveGiveawayChannel(interaction.guild);
     if (!channel) {
       await res.show(ui.errorCard('Nem találom a nyereményjáték-szobát. Szólj egy adminnak.'));
       return;
