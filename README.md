@@ -89,7 +89,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 **Kártyák (képek)**
 - Egy képi család (a toplista stílusa): közös hangulatos háttér, üvegpanelek, derengő cím, Saira számok.
 - `rankCard.js` (`/rank` és `/kredit` kártya, témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),
-  `flatCard.js` (az adatgazdag kártyák alapja: `activityCard.js`, `serverInfoCard.js`, `crateCard.js`), `slotCard.js`,
+  `flatCard.js` (az adatgazdag kártyák alapja: `activityCard.js`, `serverInfoCard.js`, `crateCard.js`), `slotCard.js`, `blackjackCard.js` (a `/blackjack` asztala),
   `cardAccent.js` (saját kiemelőszín).
 
 **Kredit, bolt, játékok**
