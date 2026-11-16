@@ -81,6 +81,7 @@ const { ArenaAdmins } = require('./services/arenaAdmins');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { withHungarianNames } = require('./services/commandLocales');
+const { buildSecurityHoldMessage } = require('./services/securityNotice');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
 const { initLevelRoles, restoreMemberLevelRole } = require('./services/levelRoles');
 const { initCommandAccess, FOADMIN_ROLE_IDS } = require('./services/commandAccess');
@@ -208,6 +209,8 @@ const {
   SUSPENSION_SWEEP_INTERVAL_MS,
   MAX_SUSPENSION_TIMER_MS,
 } = require('./services/botConfig');
+// A ticketnyitó szoba (a ticketpanel és a biztonsági felfüggesztésről szóló privát üzenet gombja is ide visz).
+const TICKET_PANEL_CHANNEL_ID = parseSnowflake(process.env.TICKET_PANEL_CHANNEL_ID) ?? WELCOME_TICKET_CHANNEL_ID ?? null;
 const {
   shouldRateLimitInteraction,
   getCommandRateLimitRemaining,
@@ -1235,7 +1238,7 @@ client.giveawayManager = giveawayManager;
 const ticketManager = new TicketManager(client, {
   guildId: process.env.GUILD_ID ?? null,
   // A panel a ticketnyitó csatornába kerül (ugyanoda mutat az üdvözlő üzenet linkje is).
-  panelChannelId: parseSnowflake(process.env.TICKET_PANEL_CHANNEL_ID) ?? WELCOME_TICKET_CHANNEL_ID ?? undefined,
+  panelChannelId: TICKET_PANEL_CHANNEL_ID ?? undefined,
   categoryId: process.env.TICKET_CATEGORY_ID ?? null,
   supportRoleIds: SUPPORT_ROLE_IDS,
   // Ticket napló kizárólag ebbe a csatornába megy (kérés szerint fix ID)
@@ -1334,6 +1337,7 @@ const securityGuard = new SecurityGuard(client, {
 // Tömeges belépés (raid) észlelése: raid-módban az új belépők ideiglenes fogva tartása; a riasztás gombjai az InteractionCreate-ben.
 const raidGuard = new RaidGuard(client, {
   guildId: process.env.GUILD_ID ?? null,
+  ticketChannelId: TICKET_PANEL_CHANNEL_ID,
   alertChannelId: securityGuard.alertChannelId,
   getState: getJsonState,
   setState: setJsonState,
@@ -2223,9 +2227,16 @@ async function admitNewMember(member) {
   scheduleSuspensionRelease(member, role, accountAgeMs);
 
   try {
-    await member.send(
-      `Szia! A fiókod kevesebb mint ${ACCOUNT_MIN_AGE_DAYS} napos, ezért biztonsági okból ideiglenesen felfüggesztett szerepet kaptál. Ha szeretnéd feloldatni vagy úgy érzed, tévedés történt, írj egy adminnak vagy nyiss ticketet.`
-    );
+    // Igényes, kártyás tájékoztató (services/securityNotice.js): miért, mikor oldódik fel magától, mi a teendő.
+    const createdAt = member.user?.createdTimestamp ?? null;
+    await member.send(buildSecurityHoldMessage({
+      guild: member.guild,
+      member,
+      kind: 'young',
+      releaseAt: Number.isFinite(createdAt) ? createdAt + ACCOUNT_MIN_AGE_MS : null,
+      minAgeDays: ACCOUNT_MIN_AGE_DAYS,
+      ticketChannelId: TICKET_PANEL_CHANNEL_ID,
+    }));
   } catch {
     // DM kuldese sikertelen lehet - nem kritikus
   }

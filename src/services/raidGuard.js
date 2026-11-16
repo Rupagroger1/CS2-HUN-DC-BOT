@@ -18,6 +18,7 @@ const {
   PermissionFlagsBits,
   escapeMarkdown,
 } = require('discord.js');
+const { buildSecurityHoldMessage } = require('./securityNotice');
 const { FOADMIN_ROLE_IDS, STAFF_LEVELS, ensureMinimumStaffLevel } = require('./commandAccess');
 
 const MINUTE_MS = 60 * 1000;
@@ -59,6 +60,7 @@ class RaidGuard {
     this.client = client;
     this.guildId = deps.guildId ?? null;
     this.alertChannelId = deps.alertChannelId ?? null;
+    this.ticketChannelId = deps.ticketChannelId ?? null;
     this.getState = deps.getState ?? (async () => null);
     this.setState = deps.setState ?? (async () => {});
     this.resolveSuspendedRole = deps.resolveSuspendedRole ?? (async () => null);
@@ -226,10 +228,15 @@ class RaidGuard {
 
     this.held.set(member.id, this.now() + HOLD_MS);
     this.schedulePersist();
-    await member.send([
-      `Szia! A(z) **${guild.name}** szerver éppen szokatlanul sok új belépőt fogad, ezért biztonsági okból ideiglenesen felfüggesztett rangot kaptál.`,
-      `Ha nem vagy robot, ${formatMinutes(HOLD_MS)} múlva automatikusan megkapod a szokásos rangodat. Ha nem akarsz várni, nyiss ticketet vagy írj egy adminnak.`,
-    ].join('\n')).catch(() => {});
+    // Igényes, kártyás tájékoztató (securityNotice.js): miért, mikor oldódik fel magától, ticket gomb.
+    await member.send(buildSecurityHoldMessage({
+      guild,
+      member,
+      kind: 'raid',
+      releaseAt: this.now() + HOLD_MS,
+      ticketChannelId: this.ticketChannelId,
+      now: this.now(),
+    })).catch(() => {});
     return { ok: true };
   }
 
