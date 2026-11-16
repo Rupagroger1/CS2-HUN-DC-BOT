@@ -116,7 +116,7 @@ function wrapText(ctx, text, maxWidth, maxLines, size, weight) {
 }
 
 // A toplista hátterével azonos: hangulatos átmenet, fények; felül középen halvány jégkék derengés a cím mögött. Télen
-// utána a közös téli-karácsonyi dísz (dér, hópelyhek, fényfüzér, ünnepi fény) jön; decor: false, ha a hívó maga
+// utána a közös téli-karácsonyi dísz (dér, jégkristály, hóesés, ünnepi fény) jön; decor: false, ha a hívó maga
 // rajzolja (pl. egy fejléckép után).
 function drawBackground(ctx, width, height, { decor = true } = {}) {
   drawAmbientBackground(ctx, width, height);

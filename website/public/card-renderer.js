@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/leaderboardCard.js, src/services/levelUpCard.js, src/services/seasonDecor.js) a böngészőben. Forrás-ujjlenyomat: 0cae4e20b8b2
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/leaderboardCard.js, src/services/levelUpCard.js, src/services/seasonDecor.js) a böngészőben. Forrás-ujjlenyomat: d9f961f4724d
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -3981,8 +3981,8 @@ module.exports = {
 // Téli-karácsonyi hangulat a boton (a tulajdonos kérése, 2026-11-16: „A cs2hun discord botra is ráférne egy ilyen”), a
 // weboldallal (website/public/boot.js) és a CS2 szerverrel (game-server/plugin/CS2HUN/SeasonCalendar.cs) azonos napokon:
 // november 15. és január 6. között, magyar idő szerint, három szakaszban (novemberben tél, december 1-től karácsony,
-// dec. 27-től új év). Igényes, nem zsúfolt: a bot állapotsora és a nyilvános képes kártyák háttere kap egy halvány
-// hópehely-mintát és jégkék fényt; a szöveg ugyanolyan olvasható marad. A /rank kártya (saját téma, saját szín) nem változik.
+// dec. 27-től új év). Letisztult, nem zsúfolt: a bot állapotsora és a képes kártyák háttere kap jégkék dért, egy nagy
+// jégkristályt és finom hóesést (lásd lent); a szöveg ugyanolyan olvasható marad. A megvásárolt kártyatémát nem díszítjük.
 //
 // SEASON_THEME: auto (a naptár szerint; alap), on (mindig, kipróbáláshoz), off (soha).
 
@@ -4042,75 +4042,138 @@ function mulberry32(seed) {
   };
 }
 
-// Hatágú hópehely vonalakból (a nagyobbaknak kis ágai is vannak), mint a weboldal hópehely-jele. Az ágak egyetlen útvonal,
-// egyszerre húzva: így a középpontban az átfedések nem világosodnak ki (egy-egy ág külön húzva ott fényes pöttyöt adna).
-function drawFlake(ctx, x, y, radius, alpha) {
-  ctx.save();
-  ctx.strokeStyle = `rgba(217, 237, 255, ${alpha})`;
-  // Legalább 1,25 képpont: az 1 képpontos vonalakat a rajzoló vékony vonalként húzza, és a metszéspontjukban halmozza a
-  // fényt (a pehely közepe kivilágosodna); a vastagabb vonal egyetlen, egyenletes folt.
-  ctx.lineWidth = Math.max(1.25, radius / 6);
-  ctx.lineCap = 'round';
+// --- A téli dísz ------------------------------------------------------------------------------------------------------
+// 2026-11-16, a tulajdonos második kérése: a fényfüzér „elég gagyi”, legyen „letisztult, komoly, profi”, lehet erősebb is.
+// Ezért a dísz három, visszafogott, de jól látható rétegből áll, ugyanazokkal a jégkék színekkel, mint a weboldalon:
+//   1. dér: felül halvány jégkék derengés, a legtetején egy vékony, középen erősebb fényvonal (mint egy prémium felület
+//      kiemelővonala);
+//   2. kristály: egy nagy, hatágú, éles hópehely vízjelként a jobb felső sarokban (félig kilógva a kártyáról) és egy
+//      kisebb a bal alsóban;
+//   3. hóesés: kevés, mélységélesség-szerű pehely – apró, éles pöttyök és néhány lágy, elmosódott folt –, felül sűrűbben.
+// Mindhárom a háttér után, a tartalom alá kerül, így a szöveg és a számok olvashatósága nem változik.
+
+const FROST_RGB = '217, 237, 255';
+const FROST_2_RGB = '169, 211, 255';
+
+// Hatágú, ágas hópehely-kristály (mint egy makrofotón): minden ágon két pár, kifelé 60°-ban nyíló mellékág és egy kis villa
+// a csúcsnál, középen hatszög. Egyetlen útvonal, egyszerre húzva: az átfedések nem világosodnak ki.
+function crystalPath(ctx, cx, cy, radius) {
   ctx.beginPath();
+  const inner = radius * 0.16;
   for (let i = 0; i < 6; i += 1) {
     const angle = (Math.PI / 3) * i - Math.PI / 2;
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + dx * radius, y + dy * radius);
-    if (radius >= 7) {
-      // Két kis ág az ág kétharmadánál, ±45°-ban kifelé.
-      const bx = x + dx * radius * 0.58;
-      const by = y + dy * radius * 0.58;
-      const branch = radius * 0.3;
-      for (const turn of [-Math.PI / 4, Math.PI / 4]) {
+    ctx.moveTo(cx + dx * inner, cy + dy * inner);
+    ctx.lineTo(cx + dx * radius, cy + dy * radius);
+    for (const [at, length] of [[0.34, 0.17], [0.58, 0.15], [0.8, 0.09]]) {
+      const bx = cx + dx * radius * at;
+      const by = cy + dy * radius * at;
+      for (const turn of [-Math.PI / 3, Math.PI / 3]) {
         ctx.moveTo(bx, by);
-        ctx.lineTo(bx + Math.cos(angle + turn) * branch, by + Math.sin(angle + turn) * branch);
+        ctx.lineTo(bx + Math.cos(angle + turn) * radius * length, by + Math.sin(angle + turn) * radius * length);
       }
     }
   }
+  for (let i = 0; i <= 6; i += 1) {
+    const angle = (Math.PI / 3) * i - Math.PI / 2;
+    const x = cx + Math.cos(angle) * inner;
+    const y = cy + Math.sin(angle) * inner;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+}
+
+function drawCrystal(ctx, cx, cy, radius, alpha) {
+  ctx.save();
+  // Halvány fény a kristály mögött: így nem rajz, hanem fénylő jégkristály hatása van.
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * 1.15);
+  glow.addColorStop(0, `rgba(${FROST_2_RGB}, ${alpha * 0.9})`);
+  glow.addColorStop(1, `rgba(${FROST_2_RGB}, 0)`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - radius * 1.2, cy - radius * 1.2, radius * 2.4, radius * 2.4);
+  crystalPath(ctx, cx, cy, radius);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(2, radius / 42);
+  ctx.strokeStyle = `rgba(${FROST_RGB}, ${alpha})`;
+  ctx.shadowColor = `rgba(${FROST_2_RGB}, ${Math.min(1, alpha * 4)})`;
+  ctx.shadowBlur = Math.max(6, radius / 12);
   ctx.stroke();
   ctx.restore();
 }
 
-// A kártya hátterére (a háttér után, a tartalom előtt): felül halvány jégkék dér, és szórt, kis hópelyhek és pöttyök. A
-// sűrűség a területtel arányos, a pelyhek halványak, így a szöveg alatt sem zavarnak.
-function drawWinterOverlay(ctx, width, height, { strength = 1 } = {}) {
+// 1. Dér: felül jégkék derengés, a legtetején a fényvonal (a kártya lekerekített széle levágja a két végét).
+function drawFrostEdge(ctx, width, height, { strength = 1 } = {}) {
   ctx.save();
-  const frost = ctx.createLinearGradient(0, 0, 0, Math.min(height, 260));
-  frost.addColorStop(0, `rgba(169, 211, 255, ${0.13 * strength})`);
-  frost.addColorStop(1, 'rgba(169, 211, 255, 0)');
+  const depth = Math.min(height, 240);
+  const frost = ctx.createLinearGradient(0, 0, 0, depth);
+  frost.addColorStop(0, `rgba(${FROST_2_RGB}, ${0.14 * strength})`);
+  frost.addColorStop(1, `rgba(${FROST_2_RGB}, 0)`);
   ctx.fillStyle = frost;
-  ctx.fillRect(0, 0, width, Math.min(height, 260));
+  ctx.fillRect(0, 0, width, depth);
+  // A fényvonal alatt egy lapos, ovális derengés középen.
+  ctx.save();
+  ctx.translate(width / 2, 0);
+  ctx.scale(1, 0.16);
+  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, width * 0.42);
+  halo.addColorStop(0, `rgba(${FROST_RGB}, ${0.22 * strength})`);
+  halo.addColorStop(1, `rgba(${FROST_RGB}, 0)`);
+  ctx.fillStyle = halo;
+  ctx.fillRect(-width / 2, 0, width, width * 0.42);
+  ctx.restore();
+  const line = ctx.createLinearGradient(0, 0, width, 0);
+  line.addColorStop(0, `rgba(${FROST_RGB}, 0)`);
+  line.addColorStop(0.5, `rgba(${FROST_RGB}, ${0.62 * strength})`);
+  line.addColorStop(1, `rgba(${FROST_RGB}, 0)`);
+  ctx.fillStyle = line;
+  ctx.fillRect(0, 0, width, 2);
+  ctx.restore();
+}
 
+// 2. Kristályok: a nagy a jobb felső sarokban, a kicsi a bal alsóban, mindkettő részben a kártyán kívül.
+function drawCrystals(ctx, width, height, { strength = 1 } = {}) {
+  const big = Math.max(100, Math.min(200, height * 0.5));
+  drawCrystal(ctx, width - big * 0.62, big * 0.52, big, 0.13 * strength);
+  const small = big * 0.46;
+  drawCrystal(ctx, small * 0.7, height - small * 0.62, small, 0.1 * strength);
+}
+
+// 3. Hóesés: apró, éles pöttyök (a fókuszban lévő pelyhek) és néhány lágy, elmosódott folt (a közeli, életlen pelyhek).
+function drawSnowfall(ctx, width, height, { strength = 1 } = {}) {
+  ctx.save();
   const random = mulberry32(width * 7919 + height * 104729);
-  const flakes = Math.max(10, Math.round((width * height) / 26000));
-  const placed = [];
-  for (let i = 0; i < flakes; i += 1) {
-    const big = random() < 0.28;
-    const radius = big ? 6 + random() * 6 : 2.5 + random() * 3;
-    const alpha = (big ? 0.10 + random() * 0.12 : 0.12 + random() * 0.16) * strength;
-    // A pelyhek nem fedik egymást (az egymásra eső pelyhek fényes csomót adnának): néhány próbálkozásból az első szabad hely.
-    let spot = null;
-    for (let attempt = 0; attempt < 8 && !spot; attempt += 1) {
-      const x = random() * width;
-      // Felül sűrűbb (mintha onnan hullana), lefelé ritkul.
-      const y = (random() ** 1.6) * height;
-      if (placed.every((other) => Math.hypot(other.x - x, other.y - y) > other.radius + radius + 6)) spot = { x, y };
-    }
-    if (!spot) continue;
-    placed.push({ ...spot, radius });
-    const { x, y } = spot;
-    if (radius < 3.4) {
-      ctx.fillStyle = `rgba(217, 237, 255, ${alpha})`;
+  const count = Math.max(14, Math.round((width * height) / 9000));
+  for (let i = 0; i < count; i += 1) {
+    const x = random() * width;
+    // Felül sűrűbb (mintha onnan hullana), lefelé ritkul.
+    const y = (random() ** 1.7) * height;
+    const kind = random();
+    if (kind < 0.72) {
+      const radius = 0.9 + random() * 1.3;
+      ctx.fillStyle = `rgba(${FROST_RGB}, ${(0.2 + random() * 0.16) * strength})`;
       ctx.beginPath();
-      ctx.arc(x, y, radius * 0.45, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      drawFlake(ctx, x, y, radius, alpha);
+      const radius = kind < 0.93 ? 3 + random() * 4 : 8 + random() * 7;
+      const alpha = (kind < 0.93 ? 0.16 + random() * 0.1 : 0.07 + random() * 0.05) * strength;
+      const soft = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      soft.addColorStop(0, `rgba(${FROST_RGB}, ${alpha})`);
+      soft.addColorStop(0.55, `rgba(${FROST_RGB}, ${alpha * 0.7})`);
+      soft.addColorStop(1, `rgba(${FROST_RGB}, 0)`);
+      ctx.fillStyle = soft;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     }
   }
   ctx.restore();
+}
+
+// A dér, a kristályok és a hóesés együtt (a háttér után, a tartalom előtt).
+function drawWinterOverlay(ctx, width, height, options = {}) {
+  drawFrostEdge(ctx, width, height, options);
+  drawCrystals(ctx, width, height, options);
+  drawSnowfall(ctx, width, height, options);
 }
 
 // Ünnepi fény (a tulajdonos kérése, 2026-11-16: „az egésznek legyen téli karácsonyi hangulata”): a weboldal záró
@@ -4126,118 +4189,37 @@ function drawHolidayGlow(ctx, width, height, { strength = 1 } = {}) {
   ctx.fillStyle = red;
   ctx.fillRect(0, 0, width, height);
   const frost = ctx.createRadialGradient(width * 0.94, -height * 0.04, 0, width * 0.94, -height * 0.04, reach * 0.8);
-  frost.addColorStop(0, `rgba(160, 205, 255, ${0.13 * strength})`);
-  frost.addColorStop(1, 'rgba(160, 205, 255, 0)');
+  frost.addColorStop(0, `rgba(${FROST_2_RGB}, ${0.13 * strength})`);
+  frost.addColorStop(1, `rgba(${FROST_2_RGB}, 0)`);
   ctx.fillStyle = frost;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
 
-// A fényfüzér izzói: piros (a márka karácsonyi pirosa), meleg arany és jégkék, ebben a sorrendben ismétlődve.
-const LIGHT_COLORS = Object.freeze([[255, 90, 103], [255, 210, 122], [169, 211, 255]]);
-// A füzér (az izzók fénykörével együtt) legfeljebb ennyi képpontra lóg le a kártya tetejéről (a próba is ezt
-// ellenőrzi); maguk az izzók 27 képpontig érnek, így a kártyák felső margójában (legalább 28 képpont) maradnak.
-const LIGHT_STRING_DEPTH = 40;
-
-function drawBulb(ctx, x, y, [r, g, b], strength) {
-  // Fénykör az izzó körül, alatta a foglalat, majd maga az izzó egy kis csillanással. A Discord a kártyát kb. fele
-  // akkorának mutatja, ezért az izzó 10×14 képpontos: így ott is kivehető.
-  const glow = ctx.createRadialGradient(x, y + 11, 0, x, y + 11, 20);
-  glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.42 * strength})`);
-  glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-  ctx.fillStyle = glow;
-  ctx.fillRect(x - 20, y - 9, 40, 40);
-  ctx.fillStyle = `rgba(22, 30, 48, ${0.95 * strength})`;
-  ctx.fillRect(x - 3, y - 1, 6, 5);
-  ctx.beginPath();
-  ctx.ellipse(x, y + 11, 5, 7, 0, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.95 * strength})`;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x - 1.6, y + 8.6, 1.5, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(255, 255, 255, ${0.7 * strength})`;
-  ctx.fill();
-}
-
-// Fényfüzér a kártya tetején: vékony, ívesen belógó drót, ívenként három izzóval. Determinisztikus (a méretből számol),
-// így ugyanaz a kártya mindig ugyanúgy néz ki.
-function drawLightString(ctx, width, { strength = 1, span = 150 } = {}) {
-  const spans = Math.max(2, Math.round(width / span));
-  const step = width / spans;
-  const hookY = 0;
-  const sag = 9;
-  const at = (x0, x1, t) => ({
-    x: x0 + (x1 - x0) * t,
-    // Másodfokú Bézier-ív, a kontrollpont 2×sag mélyen: az ív közepe sag mélyen lóg.
-    y: hookY + 4 * sag * t * (1 - t),
-  });
+// Jégkék gyűrű egy kerek kép (pl. a szerver ikonja) köré: a téli dísz egyetlen, a tartalomhoz tartozó eleme.
+function drawFrostRing(ctx, cx, cy, radius, { width = 3 } = {}) {
   ctx.save();
-  ctx.strokeStyle = `rgba(200, 222, 255, ${0.3 * strength})`;
-  ctx.lineWidth = 1.5;
+  const ring = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+  ring.addColorStop(0, `rgba(${FROST_RGB}, 0.95)`);
+  ring.addColorStop(0.5, `rgba(${FROST_2_RGB}, 0.75)`);
+  ring.addColorStop(1, `rgba(${FROST_RGB}, 0.35)`);
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = width;
+  ctx.shadowColor = `rgba(${FROST_2_RGB}, 0.6)`;
+  ctx.shadowBlur = 14;
   ctx.beginPath();
-  for (let index = 0; index < spans; index += 1) {
-    const x0 = index * step;
-    ctx.moveTo(x0, hookY);
-    ctx.quadraticCurveTo(x0 + step / 2, hookY + sag * 2, x0 + step, hookY);
-  }
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
-  let bulb = 0;
-  for (let index = 0; index < spans; index += 1) {
-    const x0 = index * step;
-    for (const t of [0.22, 0.5, 0.78]) {
-      const point = at(x0, x0 + step, t);
-      drawBulb(ctx, point.x, point.y, LIGHT_COLORS[bulb % LIGHT_COLORS.length], strength);
-      bulb += 1;
-    }
-  }
-  ctx.restore();
-}
-
-// Mikulássapka, mint a weboldal logóján (website/public/season.css, --santa-hat: ugyanaz a 64×48-as rajz és színek). A
-// (x, y) pont a karima közepe, width a sapka szélessége, angle az elforgatás (radián). Csak téli szakaszban hívandó.
-function drawSantaHat(ctx, x, y, width, angle = 0) {
-  const scale = width / 64;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.scale(scale, scale);
-  ctx.translate(-31, -38.5);
-  ctx.shadowColor = 'rgba(4, 8, 18, 0.45)';
-  ctx.shadowBlur = 8 / scale;
-  ctx.shadowOffsetY = 2 / scale;
-  // A sapka teste (M9 36 C12 16 26 6 43 9 c4 1 8 4 10 8 l5 19 z), felül világosabb pirossal.
-  const body = ctx.createLinearGradient(0, 8, 0, 36);
-  body.addColorStop(0, '#e8323f');
-  body.addColorStop(1, '#b81824');
-  ctx.beginPath();
-  ctx.moveTo(9, 36);
-  ctx.bezierCurveTo(12, 16, 26, 6, 43, 9);
-  ctx.bezierCurveTo(47, 10, 51, 13, 53, 17);
-  ctx.lineTo(58, 36);
-  ctx.closePath();
-  ctx.fillStyle = body;
-  ctx.fill();
-  ctx.shadowColor = 'transparent';
-  // Karima és bojt: a weboldal törtfehérje.
-  ctx.fillStyle = '#f4f1ea';
-  ctx.beginPath();
-  ctx.roundRect(3, 33, 56, 11, 5.5);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(52, 9, 6.5, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
 // A hívók ezt használják: ha most nincs téli hangulat, nem rajzol semmit. A háttér után, a tartalom előtt hívandó.
-// options.lights: false, ha a kártya tetején nincs hely a fényfüzérnek; options.glow: false, ha a kártyának saját
-// fényei vannak, amelyekkel ütközne.
+// options.glow: false, ha a kártyának saját fényei vannak, amelyekkel ütközne.
 function drawSeasonDecor(ctx, width, height, options = {}) {
   const phase = options.phase === undefined ? seasonPhase(options.date) : options.phase;
   if (!phase) return false;
   if (options.glow !== false) drawHolidayGlow(ctx, width, height, options);
   drawWinterOverlay(ctx, width, height, options);
-  if (options.lights !== false) drawLightString(ctx, width, options);
   return true;
 }
 
@@ -4245,13 +4227,14 @@ module.exports = {
   FROST,
   FROST_2,
   STATUS_TEXT,
-  LIGHT_STRING_DEPTH,
   seasonPhase,
   seasonalStatusText,
+  drawFrostEdge,
+  drawCrystals,
+  drawSnowfall,
   drawWinterOverlay,
   drawHolidayGlow,
-  drawLightString,
-  drawSantaHat,
+  drawFrostRing,
   drawSeasonDecor,
 };
 
@@ -4305,7 +4288,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "0cae4e20b8b2",
+    version: "d9f961f4724d",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,

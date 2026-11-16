@@ -67,26 +67,31 @@ function maxLiftIn(data, base, fromY = 0, toY = 200) {
   }
   return lift;
 }
+// A 2026-11-16-i második kérés („a fényfüzér elég gagyi”, legyen letisztult, komoly, profi): fényvonal, kristály, hóesés.
 const overlay = pixels((ctx) => { season.drawWinterOverlay(ctx, 600, 200); return true; });
-const overlayLift = maxLiftIn(overlay.data, plain.data);
-check('díszítés: a dér és a hópelyhek halványak (egyetlen képpont sem világosodik 110-nél többet a 255-ös skálán)',
-  overlayLift > 0 && overlayLift <= 110, `legnagyobb világosodás: ${overlayLift}`);
-const depth = season.LIGHT_STRING_DEPTH;
-const belowLift = maxLiftIn(on.data, plain.data, depth, 200);
-check(`díszítés: a fényfüzér alatt (${depth}. sortól) az egész dísz (ünnepi fény + dér + pelyhek) is halvány marad, a szöveg olvasható`,
-  belowLift > 0 && belowLift <= 110, `legnagyobb világosodás: ${belowLift}`);
-const lightsOnly = pixels((ctx) => { season.drawLightString(ctx, 600); return true; });
-const lightsBelow = maxLiftIn(lightsOnly.data, plain.data, depth, 200);
-const lightsAbove = maxLiftIn(lightsOnly.data, plain.data, 0, depth);
-check(`fényfüzér: csak a kártya felső ${depth} képpontjában rajzol (a tartalomba nem lóg bele), ott jól látható`,
-  lightsBelow === 0 && lightsAbove > 120, `fent: ${lightsAbove}, lent: ${lightsBelow}`);
-const noLights = pixels((ctx) => season.drawSeasonDecor(ctx, 600, 200, { phase: 'winter', lights: false }));
-const glowAndOverlay = pixels((ctx) => { season.drawHolidayGlow(ctx, 600, 200); season.drawWinterOverlay(ctx, 600, 200); return true; });
-check('díszítés: lights: false mellett nincs fényfüzér (csak az ünnepi fény és a dér)', noLights.data.equals(glowAndOverlay.data));
-const hat = pixels((ctx) => { season.drawSantaHat(ctx, 300, 100, 90, -0.4); return true; });
-let red = 0;
-for (let i = 0; i < hat.data.length; i += 4) if (hat.data[i] > 170 && hat.data[i + 1] < 80 && hat.data[i + 2] < 90) red += 1;
-check('mikulássapka: piros sapka (a weboldal logóján lévő rajz)', red > 800, `piros képpontok: ${red}`);
+// A kártyák felső margója legalább 24 képpont: a fényvonal és a dér legerősebb része ott van, a tartalom alatt már nem.
+const bodyLift = maxLiftIn(overlay.data, plain.data, 24, 200);
+check('díszítés: a felső margó alatt a dér, a kristály és a hóesés halvány (legfeljebb 100-at világosít a 255-ös skálán), a szöveg olvasható',
+  bodyLift > 0 && bodyLift <= 100, `legnagyobb világosodás: ${bodyLift}`);
+const onLift = maxLiftIn(on.data, plain.data, 24, 200);
+check('díszítés: a bal alsó piros ünnepi fénnyel együtt is legfeljebb 110 (a piros csatornán)', onLift <= 110, `legnagyobb világosodás: ${onLift}`);
+const edge = pixels((ctx) => { season.drawFrostEdge(ctx, 600, 200); return true; });
+const liftAt = (data, x, y) => data[(y * 600 + x) * 4] - plain.data[(y * 600 + x) * 4];
+check('fényvonal: a kártya legtetején, középen erős, a széleken elhalványul',
+  liftAt(edge.data, 300, 0) - Math.max(liftAt(edge.data, 5, 0), liftAt(edge.data, 595, 0)) > 80,
+  `közép: ${liftAt(edge.data, 300, 0)}, szélek: ${liftAt(edge.data, 5, 0)}/${liftAt(edge.data, 595, 0)}`);
+const crystals = pixels((ctx) => { season.drawCrystals(ctx, 600, 200); return true; });
+check('kristály: a nagy jégkristály a jobb felső negyedben van, a bal felsőben nincs',
+  maxLiftIn(crystals.data, plain.data, 0, 100) > 20
+    && (() => { let lift = 0; for (let y = 0; y < 60; y += 1) for (let x = 0; x < 200; x += 1) lift = Math.max(lift, liftAt(crystals.data, x, y)); return lift; })() === 0);
+const snow = pixels((ctx) => { season.drawSnowfall(ctx, 600, 200); return true; });
+const snowAgain = pixels((ctx) => { season.drawSnowfall(ctx, 600, 200); return true; });
+check('hóesés: van, és mindig ugyanaz a minta', !snow.data.equals(plain.data) && snow.data.equals(snowAgain.data));
+const noGlow = pixels((ctx) => season.drawSeasonDecor(ctx, 600, 200, { phase: 'winter', glow: false }));
+check('díszítés: glow: false mellett csak a téli réteg (ünnepi fény nélkül)', noGlow.data.equals(overlay.data));
+const ring = pixels((ctx) => { season.drawFrostRing(ctx, 300, 100, 60); return true; });
+check('jégkék gyűrű: a kör mentén rajzol, a közepén nem', liftAt(ring.data, 300, 40) > 60 && liftAt(ring.data, 300, 100) === 0,
+  `kör: ${liftAt(ring.data, 300, 40)}, közép: ${liftAt(ring.data, 300, 100)}`);
 
 // --- Kártyák --------------------------------------------------------------------------------------------------------
 (async () => {
@@ -168,7 +173,7 @@ check('mikulássapka: piros sapka (a weboldal logóján lévő rajz)', red > 800
     facts: [[{ label: 'Alapítva', value: '2023' }]], bannerImage: null, iconImage: null };
   const serverOn = await render('on', () => renderServerInfoCard(server));
   const serverOff = await render('off', () => renderServerInfoCard(server));
-  check('/szerver-info kártya: télen díszítve (mikulássapka az ikonon), kikapcsolva a régi kép', !serverOn.equals(serverOff));
+  check('/szerver-info kártya: télen díszítve (jégkék gyűrű az ikonon), kikapcsolva a régi kép', !serverOn.equals(serverOff));
 
   const { renderSlotCard } = require(src('services/slotCard.js'));
   const { spin } = require(src('services/slotGame.js'));
