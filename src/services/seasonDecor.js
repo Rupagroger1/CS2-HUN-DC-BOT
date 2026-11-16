@@ -6,6 +6,12 @@
 //
 // SEASON_THEME: auto (a naptár szerint; alap), on (mindig, kipróbáláshoz), off (soha).
 
+// A modul a weboldal kártyaszerkesztőjének böngészős csomagjába is bekerül (website/public/card-renderer.js): ott nincs
+// process, a beállítás ilyenkor üres (auto).
+function envMode() {
+  return typeof process !== 'undefined' && process.env ? process.env.SEASON_THEME : undefined;
+}
+
 // A weboldal jégkékje (website/public/season.css: --frost, --frost-2).
 const FROST = '#d9edff';
 const FROST_2 = '#a9d3ff';
@@ -19,7 +25,7 @@ function hungaryDate(date) {
 }
 
 // null (nincs téli hangulat), 'winter' (nov. 15–30.), 'xmas' (dec. 1–26.) vagy 'newyear' (dec. 27. – jan. 6.).
-function seasonPhase(date = new Date(), mode = process.env.SEASON_THEME) {
+function seasonPhase(date = new Date(), mode = envMode()) {
   const setting = String(mode ?? '').trim().toLowerCase();
   if (setting === 'off') return null;
   const { month, day } = hungaryDate(date);
@@ -38,7 +44,7 @@ const STATUS_TEXT = Object.freeze({
   newyear: '🎆 Boldog új évet! · cs2hun.hu',
 });
 
-function seasonalStatusText(baseText, defaultText, date = new Date(), mode = process.env.SEASON_THEME) {
+function seasonalStatusText(baseText, defaultText, date = new Date(), mode = envMode()) {
   if (!baseText || baseText !== defaultText) return baseText;
   const phase = seasonPhase(date, mode);
   return phase ? STATUS_TEXT[phase] : baseText;
