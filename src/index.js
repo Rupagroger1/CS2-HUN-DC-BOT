@@ -1337,7 +1337,6 @@ const securityGuard = new SecurityGuard(client, {
 // Tömeges belépés (raid) észlelése: raid-módban az új belépők ideiglenes fogva tartása; a riasztás gombjai az InteractionCreate-ben.
 const raidGuard = new RaidGuard(client, {
   guildId: process.env.GUILD_ID ?? null,
-  ticketChannelId: TICKET_PANEL_CHANNEL_ID,
   alertChannelId: securityGuard.alertChannelId,
   getState: getJsonState,
   setState: setJsonState,
@@ -2235,7 +2234,6 @@ async function admitNewMember(member) {
       kind: 'young',
       releaseAt: Number.isFinite(createdAt) ? createdAt + ACCOUNT_MIN_AGE_MS : null,
       minAgeDays: ACCOUNT_MIN_AGE_DAYS,
-      ticketChannelId: TICKET_PANEL_CHANNEL_ID,
     }));
   } catch {
     // DM kuldese sikertelen lehet - nem kritikus
@@ -2371,6 +2369,13 @@ client.on(Events.ChannelDelete, (channel) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // A felfüggesztési privát üzenet „Feloldás kérése” gombja és űrlapja DM-ből érkezik (nincs szerver): ezt az egyet
+    // a ticketkezelő fogadja, a ticket a saját szerveren nyílik.
+    if (!interaction.guildId && ticketManager.isDmTicketInteraction(interaction.customId)) {
+      const handler = interaction.isModalSubmit?.() ? ticketManager.handleModal(interaction) : ticketManager.handleButton(interaction);
+      await handler.catch((error) => console.error(`Ticket (privát üzenetből) hiba: ${error.message}`));
+      return;
+    }
     if (!isAllowedGuildId(interaction.guildId ?? null)) {
       const payload = {
         content: 'Ez a bot csak a Counter-Strike 2 Hungary szerveren használható.',

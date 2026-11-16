@@ -4,7 +4,8 @@
 //     magától feloldódik;
 //   * 'raid': a szerver épp szokatlanul sok belépőt fogad (raidGuard.js) – pár perc múlva magától feloldódik.
 // Egy kártyás (embed) üzenet: mi történt és miért, mikor oldódik fel (pontos idő és visszaszámlálás), mi a teendő
-// (semmi), és ha tévedés: ticket vagy admin. Gombok: a szerver, és ha van beállítva, a ticketnyitó szoba.
+// (semmi), és ha tévedés: ticket vagy admin. Gombok: a szerver, és „Feloldás kérése” (egyenesen a felfüggesztési
+// ticket űrlapja, privát üzenetből is).
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -13,6 +14,8 @@ const {
 } = require('discord.js');
 
 const AMBER = 0xf59e0b;
+// A ticketkezelő rejtett „Felfüggesztés feloldása” kategóriájának gombja (ticketManager.js: ticket:create:suspension).
+const SUSPENSION_TICKET_BUTTON_ID = 'ticket:create:suspension';
 
 function unix(ms) {
   return Math.floor(ms / 1000);
@@ -22,9 +25,9 @@ function channelUrl(guildId, channelId) {
   return channelId ? `https://discord.com/channels/${guildId}/${channelId}` : `https://discord.com/channels/${guildId}`;
 }
 
-// options: { guild, member, kind: 'young' | 'raid', releaseAt (ms) | null, minAgeDays, ticketChannelId, now }
+// options: { guild, member, kind: 'young' | 'raid', releaseAt (ms) | null, minAgeDays, now }
 function buildSecurityHoldMessage({
-  guild, member, kind = 'young', releaseAt = null, minAgeDays = 7, ticketChannelId = null, now = Date.now(),
+  guild, member, kind = 'young', releaseAt = null, minAgeDays = 7, now = Date.now(),
 }) {
   const guildName = guild?.name ?? 'CS2 HUN';
   const name = member?.displayName ?? member?.user?.globalName ?? member?.user?.username ?? null;
@@ -49,10 +52,9 @@ function buildSecurityHoldMessage({
     ? `**Magától feloldódik:** <t:${unix(releaseAt)}:F> (<t:${unix(releaseAt)}:R>).\nNincs semmi teendőd, a teljes hozzáférést automatikusan megkapod.`
     : 'A korlátozás **magától feloldódik**, nincs semmi teendőd.';
 
-  // Privát üzenetben a #szoba hivatkozás néha „ismeretlen” csatornaként jelenik meg, ezért a gombra mutatunk.
-  const help = ticketChannelId
-    ? 'Nyiss ticketet a lenti **🎫 Ticket nyitása** gombbal, vagy írj egy adminnak – hamar rendezzük.'
-    : 'Nyiss ticketet a szerveren, vagy írj egy adminnak – hamar rendezzük.';
+  // A gomb közvetlenül a „Felfüggesztés feloldása” ticket űrlapját nyitja (ticketManager.js), privát üzenetből is.
+  const help = 'Nyomd meg a lenti **🛡️ Feloldás kérése** gombot: kitöltesz egy rövid űrlapot, és nyílik egy privát ticket, '
+    + 'amit csak te és az adminok láttok – hamar rendezzük.';
 
   const embed = new EmbedBuilder()
     .setColor(AMBER)
@@ -73,11 +75,9 @@ function buildSecurityHoldMessage({
   const buttons = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ugrás a szerverre').setEmoji('🏠').setURL(channelUrl(guild?.id ?? member?.guild?.id, null)),
   );
-  if (ticketChannelId) {
-    buttons.addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ticket nyitása').setEmoji('🎫').setURL(channelUrl(guild?.id ?? member?.guild?.id, ticketChannelId)),
-    );
-  }
+  buttons.addComponents(
+    new ButtonBuilder().setCustomId(SUSPENSION_TICKET_BUTTON_ID).setStyle(ButtonStyle.Primary).setLabel('Feloldás kérése').setEmoji('🛡️'),
+  );
 
   return { embeds: [embed], components: [buttons] };
 }

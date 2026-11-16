@@ -60,7 +60,6 @@ class RaidGuard {
     this.client = client;
     this.guildId = deps.guildId ?? null;
     this.alertChannelId = deps.alertChannelId ?? null;
-    this.ticketChannelId = deps.ticketChannelId ?? null;
     this.getState = deps.getState ?? (async () => null);
     this.setState = deps.setState ?? (async () => {});
     this.resolveSuspendedRole = deps.resolveSuspendedRole ?? (async () => null);
@@ -234,7 +233,6 @@ class RaidGuard {
       member,
       kind: 'raid',
       releaseAt: this.now() + HOLD_MS,
-      ticketChannelId: this.ticketChannelId,
       now: this.now(),
     })).catch(() => {});
     return { ok: true };
