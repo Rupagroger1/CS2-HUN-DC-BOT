@@ -72,9 +72,11 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Ugyanaz a kaszinó-tétkorlát, mint a fej vagy írásnál és a nyerőgépnél (CASINO_MAX_STAKE).
+// A blackjack saját tétkorlátja (2026-11-16, a tulajdonos kérése: „a maximum tét lehetne több, mondjuk 100.000”).
+// A fej vagy írás és a nyerőgép továbbra is a közös CASINO_MAX_STAKE-et (alap: 25 000) használja.
+const DEFAULT_BLACKJACK_MAX_STAKE = 100_000;
 function getMaxStake() {
-  const parsed = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
+  const parsed = Number.parseInt(process.env.BLACKJACK_MAX_STAKE ?? String(DEFAULT_BLACKJACK_MAX_STAKE), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : Infinity;
 }
 

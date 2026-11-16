@@ -536,7 +536,7 @@
       ],
       "options": {
         "ellenfel": "Az ellenfél. A bot ellen válaszd a CS2 HUN botot; ha egy tagot jelölsz meg, kihívást kap, amit elfogadhat vagy elutasíthat.",
-        "kredit": "A tét kreditben, 1 és 25 000 között."
+        "kredit": "A tét kreditben, 1 és 100 000 között."
       },
       "examples": [
         {
