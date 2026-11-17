@@ -720,6 +720,60 @@
         "Egyszerre egy rakétád repülhet."
       ]
     },
+    "reflex": {
+      "category": "kredit",
+      "summary": "Reflex-párbaj egy másik tag ellen: aki a LŐJ! jelre előbb nyom, viszi a kasszát.",
+      "details": [
+        "Kihívsz egy tagot egy tétre; a te tétedet a bot rögtön félreteszi. Ha az ellenfél elfogadja, az ő tétje is a kasszába kerül, és indul a párbaj: a gomb piros (**Várj…**), majd véletlen 2–6 másodperc múlva zöldre vált (**LŐJ!**). Aki előbb nyomja meg a zöld gombot, viszi a teljes kasszát, és a kártya a reakcióidejét is mutatja.",
+        "Aki még a piros gombot nyomja meg, korán lőtt, és veszít, akkor is, ha a kattintása már a váltás után ér be: a bot azt nézi, melyik gombot nyomtad meg, nem azt, mikor ért be a kattintás."
+      ],
+      "options": {
+        "ellenfel": "Akit kihívsz (egy másik tag, nem bot).",
+        "kredit": "A tét fejenként, kreditben, 1 és 25 000 között. A győztes a kettő összegét kapja."
+      },
+      "examples": [
+        {
+          "cmd": "/reflex ellenfél:@Barátod kredit:1000",
+          "text": "1000 kredites kihívás: a győztes 2000 kreditet kap."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Hogyan zárul a párbaj",
+          "head": [
+            "Mi történt",
+            "Eredmény"
+          ],
+          "rows": [
+            [
+              "Valaki a zöld gombot nyomja meg elsőként",
+              "Ő viszi a kasszát (mindkét tétet)"
+            ],
+            [
+              "Valaki a jel előtt lő (a piros gombot nyomja)",
+              "A másik viszi a kasszát"
+            ],
+            [
+              "A jel után 10 másodpercig senki nem lő",
+              "Döntetlen, mindkét tét visszajár"
+            ],
+            [
+              "Az ellenfél elutasítja, vagy 1 percig nem válaszol",
+              "A kihívó tétje visszajár"
+            ],
+            [
+              "A kihívó visszavonja a kihívást",
+              "A kihívó tétje visszajár"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "Házelőny nincs: a két tag egymás ellen játszik, a győztes a teljes kasszát kapja.",
+        "A gombokat csak a két játékos nyomhatja meg; egyszerre egy reflex-párbajban lehetsz."
+      ]
+    },
     "coinflip": {
       "category": "kredit",
       "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",
