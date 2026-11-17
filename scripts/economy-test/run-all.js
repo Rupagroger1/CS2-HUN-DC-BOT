@@ -13,6 +13,7 @@ const FILES = [
   ['blackjack.js', '/blackjack (bot ellen és párbaj)'],
   ['slot.js', '/nyerőgép'],
   ['mines.js', '/aknamező'],
+  ['crash.js', '/crash'],
   ['transfer.js', '/kredit-küldés'],
   ['rob.js', '/rablás'],
   ['lootbox.js', '/láda-nyitás és /raktár'],

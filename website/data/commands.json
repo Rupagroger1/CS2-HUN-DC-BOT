@@ -655,6 +655,71 @@
         "Egyszerre egy aknameződ futhat."
       ]
     },
+    "crash": {
+      "category": "kredit",
+      "summary": "Crash kreditért: a rakéta szorzója nő, szállj ki, mielőtt lezuhan.",
+      "details": [
+        "A rakéta 1,00×-ról indul, és a szorzója folyamatosan nő (7 másodpercenként duplázódik). Egyszer csak lezuhan: hogy mikor, az a kör elején titokban eldől. A **Kiszállok** gombbal bármikor kiszállhatsz, és a tét × a pillanatnyi szorzót kapod; ha a rakéta előbb zuhan le, a tét elvész.",
+        "Megadhatsz automatikus kiszállást is (pl. 2): ennél a szorzónál a bot magától kiszáll. Kiszállás után a rakéta tovább repül, így látod, hol zuhant volna le; a kör végén az **Újra** ugyanazzal a téttel indít újat."
+      ],
+      "options": {
+        "kredit": "A tét kreditben, 1 és 25 000 között.",
+        "kiszallas": "Automatikus kiszállás ennél a szorzónál (1,01–25). Ha üres, csak a gombbal szállsz ki."
+      },
+      "examples": [
+        {
+          "cmd": "/crash kredit:1000",
+          "text": "1000 kredit tét, kiszállás a gombbal."
+        },
+        {
+          "cmd": "/crash kredit:500 kiszállás:2",
+          "text": "500 kredit tét, a bot 2,00×-nél magától kiszáll."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Mikor és mekkora eséllyel éri el a rakéta",
+          "head": [
+            "Szorzó",
+            "Ennyi idő után",
+            "Esély, hogy eléri"
+          ],
+          "rows": [
+            [
+              "×1,5",
+              "4,1 mp",
+              "63,6%"
+            ],
+            [
+              "×2",
+              "7,0 mp",
+              "47,8%"
+            ],
+            [
+              "×3",
+              "11,1 mp",
+              "31,9%"
+            ],
+            [
+              "×5",
+              "16,3 mp",
+              "19,2%"
+            ],
+            [
+              "×10",
+              "23,3 mp",
+              "9,6%"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "A kiszállás a gombnyomás pillanatának szorzójával fizet: ez sosem kevesebb a képen látottnál.",
+        "A legnagyobb szorzó 25×: ha a rakéta eléri, célba ér, és aki még bent van, ezzel száll ki.",
+        "Egyszerre egy rakétád repülhet."
+      ]
+    },
     "coinflip": {
       "category": "kredit",
       "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",
