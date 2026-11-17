@@ -734,7 +734,7 @@ async function main() {
     { name: 'osszeg', type: 4, value: 100 },
     { name: 'megjegyzes', type: 3, value: '😀 szia' },
   ])), 5000);
-  await step('/napi', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'napi')), 5000);
+  await step('/támogatás', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'tamogatas')), 5000);
   await step('/help', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'help')), 5000);
   await step('/pug', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'pug')), 5000);
   await step('gyors kattintássorozat', async () => {

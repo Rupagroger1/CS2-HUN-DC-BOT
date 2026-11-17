@@ -20,7 +20,7 @@ const LEVEL_QUADRATIC_COST = (() => {
 // Szintlépési jutalom: 500 + 75·szint + 2,5·szint² kredit (tízesre kerekítve). Mérföldkőnél (a SZINT-rangot adó
 // szinteken) ennek háromszorosa, majd 2026-10-03 óta ennek is a kétszerese: a SZINT-rang jutalma pontosan a
 // korábbi duplája (5. szint 5 620, 10. szint 9 000, 30. szint 30 000, 50. szint 63 000).
-// A szintek ára négyzetesen nő, ezért a jutalom is: egy normál szintlépés nagyjából egy /napi-t ér.
+// A szintek ára négyzetesen nő, ezért a jutalom is.
 const PROFILE_LEVEL_REWARD_BASE = (() => {
   const raw = Number.parseInt(process.env.PROFILE_LEVEL_REWARD_BASE ?? '500', 10);
   return Number.isFinite(raw) ? Math.max(0, raw) : 500;

@@ -150,7 +150,7 @@ function buildHomeEmbed(guild, balance, notice) {
   return new EmbedBuilder()
     .setColor(SHOP_COLOR)
     .setTitle('CS2 HUN Bolt')
-    .setDescription('Válassz kategóriát. Kreditet a /napi paranccsal és aktivitással gyűjthetsz.')
+    .setDescription('Válassz kategóriát. Kreditet aktivitással és szintlépéssel gyűjthetsz.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(balance)}**`, inline: false },
       ...CATEGORIES.map((category) => ({

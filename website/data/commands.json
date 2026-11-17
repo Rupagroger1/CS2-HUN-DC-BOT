@@ -184,7 +184,7 @@
       "category": "kredit",
       "summary": "A kreditkártyád: egyenleg, profilszint, a következő szintlépés jutalma és az aktivitásod.",
       "details": [
-        "A kredit a szerver saját pénze. Gyűjthetsz belőle a `/napi` jutalommal, az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban."
+        "A kredit a szerver saját pénze. Gyűjthetsz belőle az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban."
       ],
       "options": {
         "tag": "Másik tag kreditkártyája. Ezt csak az adminok használhatják."
@@ -236,59 +236,6 @@
         "Egy tag naponta legfeljebb 50 000 kreditet fogadhat el. A számláló éjfélkor (magyar idő szerint) nullázódik; ha a címzett napi kerete betelt, a bot megmondja, mennyi fér még.",
         "Magadnak és botoknak nem küldhetsz kreditet.",
         "A címzett privát üzenetben értesítést kap, ha engedélyezi a közvetlen üzeneteket."
-      ]
-    },
-    "napi": {
-      "category": "kredit",
-      "summary": "Napi kreditjutalom: minél több egymást követő napon jössz, annál nagyobb az összeg.",
-      "details": [
-        "Naponta egyszer veheted fel. Az első napon 2 000 kredit jár, és minden további egymást követő nappal 150-nel több, a 20. naptól pedig a maximum, 4 850 kredit."
-      ],
-      "examples": [
-        {
-          "cmd": "/napi",
-          "text": "A mai jutalmad felvétele."
-        }
-      ],
-      "tables": [
-        {
-          "title": "Sorozat és jutalom",
-          "head": [
-            "Egymást követő nap",
-            "Jutalom"
-          ],
-          "rows": [
-            [
-              "1. nap",
-              "2 000 kredit"
-            ],
-            [
-              "2. nap",
-              "2 150 kredit"
-            ],
-            [
-              "5. nap",
-              "2 600 kredit"
-            ],
-            [
-              "10. nap",
-              "3 350 kredit"
-            ],
-            [
-              "15. nap",
-              "4 100 kredit"
-            ],
-            [
-              "20. nap és utána",
-              "4 850 kredit"
-            ]
-          ]
-        }
-      ],
-      "notes": [
-        "A nap éjfélkor vált, magyar idő szerint.",
-        "Ha kihagysz egy napot, a sorozatod újraindul az elsőtől.",
-        "A válasz csak neked látszik, nem zavarja a csatornát."
       ]
     },
     "shop": {
