@@ -1488,6 +1488,29 @@
       ]
     },
     {
+      "name": "reflex",
+      "hu": "reflex",
+      "description": "Reflex-párbaj kreditért: aki a LŐJ! jelre előbb nyom, viszi a kasszát.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "ellenfel",
+          "hu": "ellenfél",
+          "type": "user",
+          "description": "Kit hívsz ki?",
+          "required": true
+        },
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét fejenként, kreditben.",
+          "required": true,
+          "min": 1
+        }
+      ]
+    },
+    {
       "name": "shop",
       "hu": "bolt",
       "description": "Rangkártya-témák, boosterek és avatárdíszek vásárlása kreditért.",
