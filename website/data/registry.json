@@ -1518,6 +1518,13 @@
       "options": []
     },
     {
+      "name": "skinkviz",
+      "hu": "skinkvíz",
+      "description": "Melyik skin drágább a Steam piacon? Sorozat, pontok, toplista. Ingyenes.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
       "name": "slot",
       "hu": "nyerőgép",
       "description": "Klasszikus 3×3-as nyerőgép 5 nyerővonallal, kreditért.",

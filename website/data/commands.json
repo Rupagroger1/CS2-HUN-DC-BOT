@@ -774,6 +774,54 @@
         "A gombokat csak a két játékos nyomhatja meg; egyszerre egy reflex-párbajban lehetsz."
       ]
     },
+    "skinkviz": {
+      "category": "kredit",
+      "summary": "Melyik skin drágább a Steam piacon? Ingyenes kvíz sorozattal, pontokkal és toplistával.",
+      "details": [
+        "A bot két valódi CS2-skint mutat képpel (fegyverek, kések, kesztyűk), és neked ki kell találnod, melyik drágább a Steam piacon. A válasz után látszanak az árak; ha eltaláltad, jön a következő pár, ha nem, a játéknak vége.",
+        "Minden helyes válasz annyi pontot ér, ahányadik a sorozatban (sorozat-szorzó): az 1. helyes válasz 1 pont, a 2. 2 pont, és így tovább. Minél hosszabb a sorozatod, annál közelebbi árú skinek jönnek."
+      ],
+      "examples": [
+        {
+          "cmd": "/skinkvíz",
+          "text": "Új kvíz indítása."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Egyre nehezebb párok",
+          "head": [
+            "Sorozat",
+            "A két ár aránya"
+          ],
+          "rows": [
+            [
+              "0–2",
+              "1,5× – 4×"
+            ],
+            [
+              "3–6",
+              "1,25× – 2,5×"
+            ],
+            [
+              "7–11",
+              "1,12× – 1,8×"
+            ],
+            [
+              "12-től",
+              "1,06× – 1,4×"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "Kérdésenként 20 másodperced van; ha lejár, a játék az eddigi sorozattal ér véget.",
+        "A **🏆 Toplista** gomb a szerver legjobb sorozatait mutatja; az **Új játék** gombbal újrakezdheted.",
+        "Az árak a Steam piac legalacsonyabb eladási árai (USD), a bot 12 óránként frissíti őket.",
+        "Ingyenes, kreditet nem mozgat: a tét a helyed a toplistán."
+      ]
+    },
     "coinflip": {
       "category": "kredit",
       "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",
