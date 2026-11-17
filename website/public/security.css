@@ -226,6 +226,240 @@
   }
 }
 
+/* A Támogatás oldal: a három támogatási mód kártyái (tamogatas.html, #modok). A havi (VIP) kártya kap piros keretet és
+   derengést; a másik kettő ugyanolyan felépítésű, visszafogottabb. A gombsor a kártyák aljára igazodik. */
+.give-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 22px);
+  margin-top: 26px;
+}
+
+.give-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 30px 26px 26px;
+}
+
+.give-card--vip {
+  border-color: rgba(244, 63, 82, 0.45);
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgba(244, 63, 82, 0.16), transparent 60%),
+    linear-gradient(180deg, var(--panel-2), var(--panel) 70%);
+  box-shadow: var(--shadow), 0 0 0 1px rgba(244, 63, 82, 0.12), 0 24px 60px -36px var(--red-glow);
+}
+
+.give-card__badge {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 5px 10px 4px;
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--red-fill);
+  border-radius: 999px;
+}
+
+.give-card__badge--plain {
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-2);
+}
+
+.give-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  color: var(--amber);
+  background: rgba(255, 106, 43, 0.105);
+  border: 1px solid rgba(255, 106, 43, 0.33);
+  border-radius: 12px;
+}
+
+.give-card__icon .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.give-card h3 {
+  margin: 0;
+  font: 900 clamp(28px, 2.4vw, 34px)/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.give-card__via {
+  margin: 0;
+  font: 600 13px/1.3 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.give-card p:not(.give-card__via) {
+  margin: 0;
+  color: var(--mute);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.give-card__actions {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.give-card__actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* A három lépés (egyszeri támogatás, skin-adomány) három oszlopban. */
+.sec-flow--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Az adományt fogadó Steam-fiók: ellenőrizhető adatok, gomb és a cserelink másolása (#skin). */
+.give-verify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  margin-top: clamp(18px, 2vw, 26px);
+  padding: clamp(22px, 2.6vw, 30px);
+}
+
+.give-verify__who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.give-verify__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: var(--text);
+  background: linear-gradient(160deg, #1b2838, #2a475e);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+}
+
+.give-verify__icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.give-verify__label {
+  margin: 0 0 4px;
+  font: 600 13px/1.3 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.give-verify .give-verify__name {
+  margin: 0;
+  font: 900 30px/1 var(--display);
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.give-verify__name span {
+  font: 500 15px/1.3 var(--body);
+  letter-spacing: normal;
+  color: var(--mute);
+}
+
+.give-verify__meta {
+  margin: 6px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.give-verify__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.give-verify .btn.is-copied {
+  color: var(--green);
+}
+
+.give-safety__title {
+  margin: clamp(30px, 4vw, 40px) 0 0;
+  font: 900 clamp(24px, 2.2vw, 30px)/1.05 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+/* A záró felhívás három gombja egy sorban, keskeny képernyőn egymás alatt (a .doc__cta div rácsát felülírja). */
+.doc__cta .give-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* A lépések kódrészlete (pl. a /stat parancs) keskeny kártyában is törjön, ne lógjon ki. */
+.sec-flow code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1080px) {
+  .give-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .give-card {
+    padding: 28px 24px 24px;
+  }
+
+  .give-card__actions .btn {
+    width: auto;
+  }
+
+  .sec-flow--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sec-flow--3 .sec-flow__step::after {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .give-card__actions,
+  .give-card__actions .btn,
+  .give-verify__actions,
+  .give-verify__actions .btn,
+  .doc__cta .give-cta__actions,
+  .give-cta__actions .btn {
+    width: 100%;
+  }
+
+  .give-verify__actions .btn,
+  .give-cta__actions .btn {
+    justify-content: center;
+  }
+}
+
 /* Az egymás melletti kártyák címei (egy- és kétsoros) ugyanonnan kezdjék a szöveget. */
 @media (min-width: 1081px) {
   .sec-card h3 {

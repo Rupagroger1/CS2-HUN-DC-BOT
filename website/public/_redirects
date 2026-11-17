@@ -7,3 +7,8 @@
 # A támogatás (VIP) Patreon-oldala (a tulajdonos döntése, 2026-11-15): a /tamogatas oldal gombjai ide mutatnak, és a
 # Discordon is ez a rövid link adható meg (cs2hun.hu/patreon). Ideiglenes átirányítás, hogy a cél átírható maradjon.
 /patreon https://www.patreon.com/cs2hun 302
+# Egyszeri, jutalom nélküli támogatás (a tulajdonos kérése, 2026-11-17): pénz a Revolut.me fizetőoldalon (bankkártya,
+# Apple/Google Pay, Revolut-fiók nélkül is), skin Steam-cserével a tulajdonos fiókjára (Rupa, SteamID64 76561198272568412).
+# A /tamogatas oldal gombjai és a bot /támogatás parancsa ezekre a rövid linkekre mutatnak; a cél itt írható át.
+/revolut https://revolut.me/rupabali 302
+/skin-adomany https://steamcommunity.com/tradeoffer/new/?partner=312302684&token=Wn1dBn6f 302
