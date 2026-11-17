@@ -21,7 +21,7 @@ const PAGE_PATH = '/parancsok';
 const TITLE = 'A CS2 HUN bot összes parancsa magyarul';
 // A link előnézetének címe (Discord, Messenger …): csak a név és a rész neve, a többit a megosztási kép mondja el.
 const SHARE_TITLE = 'Counter-Strike 2 Hungary parancsok';
-const DESCRIPTION = 'A CS2 HUN Discord-bot összes parancsa magyarul: /rank, /napi, /bolt, /blackjack, /nyerőgép, /stat és a többi – használat, példák, szabályok és árak.';
+const DESCRIPTION = 'A CS2 HUN Discord-bot összes parancsa magyarul: /rank, /bolt, /blackjack, /nyerőgép, /stat és a többi – használat, példák, szabályok és árak.';
 
 const errors = [];
 const warnings = [];

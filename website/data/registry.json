@@ -1279,13 +1279,6 @@
       ]
     },
     {
-      "name": "napi",
-      "hu": "napi",
-      "description": "Napi kreditjutalom – minél több egymást követő napon jössz, annál nagyobb az összeg.",
-      "staffOnly": false,
-      "options": []
-    },
-    {
       "name": "nyeremenyjatek",
       "hu": "nyereményjáték",
       "description": "Nyereményjáték indítása (alapból a nyereményjáték-szobában).",
