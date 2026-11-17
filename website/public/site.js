@@ -785,6 +785,31 @@
     }
   }
 
+  // Általános másolás gomb: data-copy="szöveg" (pl. a Támogatás oldalon a Steam-cserelink); a felirata
+  // (data-copy-label) 2,5 másodpercre „Másolva!”-ra vált. Ha a böngésző nem engedi, a feliratból „Nem sikerült” lesz.
+  function setupCopyText() {
+    for (const button of $$('[data-copy]')) {
+      const label = $('[data-copy-label]', button);
+      const original = label?.textContent ?? '';
+      let timer = 0;
+      button.addEventListener('click', async () => {
+        let ok = true;
+        try {
+          await navigator.clipboard.writeText(button.dataset.copy);
+        } catch {
+          ok = false;
+        }
+        button.classList.toggle('is-copied', ok);
+        if (label) label.textContent = ok ? 'Másolva!' : 'Nem sikerült';
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          button.classList.remove('is-copied');
+          if (label) label.textContent = original;
+        }, 2500);
+      });
+    }
+  }
+
   // --- Aktivitási toplista (Discord): összesített, ez a hét, múlt hét --------------------------------------------
   // A heti listát a bot a hét eleje (hétfő 00:00, magyar idő) óta szerzett XP szerint küldi. A fülek csak akkor
   // látszanak, ha a bot már küld heti adatot. A #heti-toplista cím a heti nézetet nyitja meg.
@@ -1268,7 +1293,7 @@
 
   function init() {
     const steps = [
-      setupHashGuard, setupReveal, setupTopbar, setupAccount, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy,
+      setupHashGuard, setupReveal, setupTopbar, setupAccount, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy, setupCopyText,
       setupMotionToggle, setupSeason, setupJumpNav,
     ];
     for (const step of steps) {

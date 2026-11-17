@@ -55,7 +55,7 @@
       "mainEntity": {
         "@id": "https://cs2hun.hu/parancsok#parancsok"
       },
-      "dateModified": "2026-11-01"
+      "dateModified": "2026-11-17"
     },
     {
       "@type": "BreadcrumbList",
@@ -85,7 +85,7 @@
       "@type": "ItemList",
       "@id": "https://cs2hun.hu/parancsok#parancsok",
       "name": "A CS2 HUN Discord-bot parancsai",
-      "numberOfItems": 27,
+      "numberOfItems": 28,
       "itemListElement": [
         {
           "@type": "ListItem",
@@ -258,20 +258,27 @@
         {
           "@type": "ListItem",
           "position": 25,
+          "name": "/támogatás",
+          "url": "https://cs2hun.hu/parancsok#tamogatas",
+          "description": "Így támogathatod a közösséget: havonta a Patreonon, egyszer bármekkora összeggel, vagy skinnel."
+        },
+        {
+          "@type": "ListItem",
+          "position": 26,
           "name": "/csapattárs",
           "url": "https://cs2hun.hu/parancsok#csapattars",
           "description": "Csapattársat keresel Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez: a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat."
         },
         {
           "@type": "ListItem",
-          "position": 26,
+          "position": 27,
           "name": "/pug",
           "url": "https://cs2hun.hu/parancsok#pug",
           "description": "10 fős meccs (PUG): a bot két kiegyensúlyozott csapatot rak össze, a kapitányok felváltva tiltanak a pályákból, és mindkét csapat saját hangszobát kap."
         },
         {
           "@type": "ListItem",
-          "position": 27,
+          "position": 28,
           "name": "/1v1",
           "url": "https://cs2hun.hu/parancsok#1v1",
           "description": "A közösség saját 1v1 aréna szervere: állapot és csatlakozás, ELO-toplista és a saját profilod a párbajaiddal."
@@ -285,7 +292,7 @@
   <link rel="stylesheet" href="/styles.css?v=5a6eea474a">
   <link rel="stylesheet" href="/commands.css?v=e2cb274c08">
   <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
-  <script src="/site.js?v=02493c21aa" defer></script>
+  <script src="/site.js?v=d5a624922d" defer></script>
   <script src="/commands.js?v=fbbdd343fb" defer></script>
 </head>
 <body>
@@ -341,7 +348,7 @@
         </div>
       </nav>
       <div class="topbar__actions">
-        <a class="support-btn" href="/tamogatas" aria-label="Támogatás – támogass minket a Patreonon" title="Támogass minket a Patreonon">
+        <a class="support-btn" href="/tamogatas" aria-label="Támogatás – Patreon, egyszeri támogatás vagy skin" title="Támogass minket: Patreon, egyszeri támogatás vagy skin">
           <svg class="icon icon--fill support-btn__icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="support-btn__label">Támogatás</span>
         </a>
         <div class="account">
@@ -389,11 +396,11 @@
             <kbd aria-hidden="true">/</kbd>
           </label>
           <div class="chips" role="group" aria-label="Szűrés kategóriára">
-            <button class="chip is-active" type="button" data-filter="all" aria-pressed="true">Mind <span>27</span></button>
+            <button class="chip is-active" type="button" data-filter="all" aria-pressed="true">Mind <span>28</span></button>
             <button class="chip" type="button" data-filter="rang" aria-pressed="false">Rang és szint <span>7</span></button>
             <button class="chip" type="button" data-filter="kredit" aria-pressed="false">Kredit és játékok <span>10</span></button>
             <button class="chip" type="button" data-filter="cs2" aria-pressed="false">CS2 <span>6</span></button>
-            <button class="chip" type="button" data-filter="szerver" aria-pressed="false">Szerver és súgó <span>4</span></button>
+            <button class="chip" type="button" data-filter="szerver" aria-pressed="false">Szerver és súgó <span>5</span></button>
           </div>
         </div>
         <p class="cmdtools__status" data-status role="status" aria-live="polite"></p>
@@ -404,7 +411,7 @@
           <div class="cmdindex__group" data-cat-section="rang"><p class="cmdindex__title">Rang és szint</p><ul class="cmdchips"><li><a href="#rank">/rank</a></li><li><a href="#toplista">/toplista</a></li><li><a href="#aktivitas">/aktivitás</a></li><li><a href="#invites">/invites</a></li><li><a href="#meghivo-toplista">/meghívó-toplista</a></li><li><a href="#event">/event</a></li><li><a href="#event-toplista">/event-toplista</a></li></ul></div>
           <div class="cmdindex__group" data-cat-section="kredit"><p class="cmdindex__title">Kredit és játékok</p><ul class="cmdchips"><li><a href="#kredit">/kredit</a></li><li><a href="#kredit-rangsor">/kredit-rangsor</a></li><li><a href="#kredit-kuldes">/kredit-küldés</a></li><li><a href="#napi">/napi</a></li><li><a href="#bolt">/bolt</a></li><li><a href="#lada-nyitas">/láda-nyitás</a></li><li><a href="#blackjack">/blackjack</a></li><li><a href="#nyerogep">/nyerőgép</a></li><li><a href="#fej-vagy-iras">/fej-vagy-írás</a></li><li><a href="#rablas">/rablás</a></li></ul></div>
           <div class="cmdindex__group" data-cat-section="cs2"><p class="cmdindex__title">CS2</p><ul class="cmdchips"><li><a href="#stat">/stat</a></li><li><a href="#ar">/ár</a></li><li><a href="#raktar">/raktár</a></li><li><a href="#csapattars">/csapattárs</a></li><li><a href="#pug">/pug</a></li><li><a href="#1v1">/1v1</a></li></ul></div>
-          <div class="cmdindex__group" data-cat-section="szerver"><p class="cmdindex__title">Szerver és súgó</p><ul class="cmdchips"><li><a href="#szerver-info">/szerver-infó</a></li><li><a href="#avatar">/avatár</a></li><li><a href="#help">/help</a></li><li><a href="#ping">/ping</a></li></ul></div>
+          <div class="cmdindex__group" data-cat-section="szerver"><p class="cmdindex__title">Szerver és súgó</p><ul class="cmdchips"><li><a href="#szerver-info">/szerver-infó</a></li><li><a href="#avatar">/avatár</a></li><li><a href="#help">/help</a></li><li><a href="#ping">/ping</a></li><li><a href="#tamogatas">/támogatás</a></li></ul></div>
         </div>
       </nav>
 
@@ -456,6 +463,7 @@
 <article class="cmd panel" id="avatar" data-card data-cat="szerver" data-search="avatar avatar avatar megmutatja egy tag profilkepet, szerveres profilkepet vagy profilhatteret nagy meretben. hasznos, ha egy avatart kozelebbrol szeretnel megnezni. felhasznalo kinek az avatarjat nezed. ha uresen hagyod, a sajatodat latod. tipus melyik kepet mutassa: a profilkepet alapertelmezett, a szerveren beallitott profilkepet vagy a profilhatteret. /avatar a sajat avatarod. /avatar felhasznalo:@baratod egy baratod avatarja." aria-labelledby="avatar-nev"><header class="cmd__head"><h3 class="cmd__name" id="avatar-nev"><a href="#avatar" title="Közvetlen link ehhez a parancshoz"><span>/</span>avatár</a></h3><span class="cmd__badge">Mindenki</span></header><p class="cmd__sum">Megmutatja egy tag profilképét, szerveres profilképét vagy profilhátterét nagy méretben.</p><div class="usage" role="group" aria-label="Használat"><span class="usage__cmd">/avatár</span><span class="arg arg--opt"><i>felhasználó</i></span><span class="arg arg--opt"><i>típus</i><em>választás</em></span></div><p>Hasznos, ha egy avatárt közelebbről szeretnél megnézni.</p><h4 class="cmd__label">Opciók</h4><dl class="opts"><div class="opt"><dt><span class="opt__name">felhasználó</span><span class="opt__tag opt__tag--opt">elhagyható</span></dt><dd>Kinek az avatárját nézed. Ha üresen hagyod, a sajátodat látod.</dd></div><div class="opt"><dt><span class="opt__name">típus</span><span class="opt__tag opt__tag--opt">elhagyható</span><span class="opt__type">választás</span></dt><dd>Melyik képet mutassa: a profilképet (alapértelmezett), a szerveren beállított profilképet vagy a profilhátteret.<span class="opt__choices"><code>Profilkép</code> <code>Szerveren beállított profilkép</code> <code>Profilháttér (banner)</code></span></dd></div></dl><h4 class="cmd__label">Példák</h4><ul class="examples"><li><code>/avatár</code><span>A saját avatárod.</span></li><li><code>/avatár felhasználó:@Barátod</code><span>Egy barátod avatárja.</span></li></ul></article>
 <article class="cmd panel" id="help" data-card data-cat="szerver" data-search="help help help erre az oldalra iranyit, ahol minden parancs reszletes leirasat megtalalod. a /help nem kulon sugot mutat, hanem egy gombbal ide vezet, ahol minden parancs hasznalata, peldaja es szabalya le van irva. ha megadsz egy parancsot, kozvetlenul annak a kartyajara ugrik. parancs egybol egy parancs leirasara ugrik. kezdd el irni a nevet, a discord felkinalja a talalatokat. a valasz mindenkinek latszik a csatornaban, igy a linket masoknak is megmutathatod. /help ennek az oldalnak a linkje. /help parancs:rank egybol a /rank leirasara visz." aria-labelledby="help-nev"><header class="cmd__head"><h3 class="cmd__name" id="help-nev"><a href="#help" title="Közvetlen link ehhez a parancshoz"><span>/</span>help</a></h3><span class="cmd__badge">Mindenki</span></header><p class="cmd__sum">Erre az oldalra irányít, ahol minden parancs részletes leírását megtalálod.</p><div class="usage" role="group" aria-label="Használat"><span class="usage__cmd">/help</span><span class="arg arg--opt"><i>parancs</i><em>szöveg</em></span></div><p>A <a class="cmdref" href="#help"><code>/help</code></a> nem külön súgót mutat, hanem egy gombbal ide vezet, ahol minden parancs használata, példája és szabálya le van írva. Ha megadsz egy parancsot, közvetlenül annak a kártyájára ugrik.</p><h4 class="cmd__label">Opciók</h4><dl class="opts"><div class="opt"><dt><span class="opt__name">parancs</span><span class="opt__tag opt__tag--opt">elhagyható</span><span class="opt__type">szöveg</span></dt><dd>Egyből egy parancs leírására ugrik. Kezdd el írni a nevét, a Discord felkínálja a találatokat.</dd></div></dl><h4 class="cmd__label">Példák</h4><ul class="examples"><li><code>/help</code><span>Ennek az oldalnak a linkje.</span></li><li><code>/help parancs:rank</code><span>Egyből a <a class="cmdref" href="#rank"><code>/rank</code></a> leírására visz.</span></li></ul><h4 class="cmd__label">Jó tudni</h4><ul class="cmd__notes"><li>A válasz mindenkinek látszik a csatornában, így a linket másoknak is megmutathatod.</li></ul></article>
 <article class="cmd panel" id="ping" data-card data-cat="szerver" data-search="ping ping ping megmutatja, milyen gyorsan reagal a bot. gyors ellenorzes: ha a bot nem valaszol vagy lassunak tunik, a /ping megmutatja a valaszidot es a discord-kapcsolat allapotat. /ping a bot valaszideje." aria-labelledby="ping-nev"><header class="cmd__head"><h3 class="cmd__name" id="ping-nev"><a href="#ping" title="Közvetlen link ehhez a parancshoz"><span>/</span>ping</a></h3><span class="cmd__badge">Mindenki</span></header><p class="cmd__sum">Megmutatja, milyen gyorsan reagál a bot.</p><div class="usage" role="group" aria-label="Használat"><span class="usage__cmd">/ping</span></div><p>Gyors ellenőrzés: ha a bot nem válaszol vagy lassúnak tűnik, a <a class="cmdref" href="#ping"><code>/ping</code></a> megmutatja a válaszidőt és a Discord-kapcsolat állapotát.</p><h4 class="cmd__label">Példák</h4><ul class="examples"><li><code>/ping</code><span>A bot válaszideje.</span></li></ul></article>
+<article class="cmd panel" id="tamogatas" data-card data-cat="szerver" data-search="tamogatas tamogatas tamogatas igy tamogathatod a kozosseget: havonta a patreonon, egyszer barmekkora osszeggel, vagy skinnel. egy kartyan mutatja a harom tamogatasi modot, mindegyikhez egy gombbal: havi tamogatas a patreonon koszonetkent vip jar, jatekbeli elony nelkul, egyszeri tamogatas barmekkora osszeggel bankkartyaval, apple pay-jel vagy google pay-jel, revolut-fiok nelkul is, es skin-adomany steam-cserevel. az egyszeri tamogatas es a skin-adomany onkentes ajandek: nem jar erte semmi cserebe. a reszletek, a lepesek es a csalasok elleni tudnivalok a tamogatas/tamogatas oldalon vannak. a valasz mindenkinek latszik a csatornaban, igy masoknak is megmutathatod. skint es adatot jelszot, steam guard-kodot soha nem kerunk privat uzenetben; aki a nevunkben ilyet ker, csalo. /tamogatas a harom tamogatasi mod gombokkal." aria-labelledby="tamogatas-nev"><header class="cmd__head"><h3 class="cmd__name" id="tamogatas-nev"><a href="#tamogatas" title="Közvetlen link ehhez a parancshoz"><span>/</span>támogatás</a></h3><span class="cmd__badge">Mindenki</span></header><p class="cmd__sum">Így támogathatod a közösséget: havonta a Patreonon, egyszer bármekkora összeggel, vagy skinnel.</p><div class="usage" role="group" aria-label="Használat"><span class="usage__cmd">/támogatás</span></div><p>Egy kártyán mutatja a három támogatási módot, mindegyikhez egy gombbal: <strong>havi támogatás</strong> a Patreonon (köszönetként VIP jár, játékbeli előny nélkül), <strong>egyszeri támogatás</strong> bármekkora összeggel (bankkártyával, Apple Pay-jel vagy Google Pay-jel, Revolut-fiók nélkül is), és <strong>skin-adomány</strong> Steam-cserével.</p><p>Az egyszeri támogatás és a skin-adomány önkéntes ajándék: nem jár érte semmi cserébe. A részletek, a lépések és a csalások elleni tudnivalók a <a class="textlink textlink--inline" href="/tamogatas">Támogatás</a> oldalon vannak.</p><h4 class="cmd__label">Példák</h4><ul class="examples"><li><code>/támogatás</code><span>A három támogatási mód gombokkal.</span></li></ul><h4 class="cmd__label">Jó tudni</h4><ul class="cmd__notes"><li>A válasz mindenkinek látszik a csatornában, így másoknak is megmutathatod.</li><li>Skint és adatot (jelszót, Steam Guard-kódot) soha nem kérünk privát üzenetben; aki a nevünkben ilyet kér, csaló.</li></ul></article>
         </div>
       </section>
 

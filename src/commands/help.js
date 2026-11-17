@@ -45,6 +45,10 @@ const COMMAND_NAME_ALIASES = new Map([
   ['cs2-frissites-teszt', 'admin'],
   // 2026-10-03 óta újra /invites; a korábbi magyar nevével is megtalálható.
   ['meghivok', 'invites'],
+  // A /támogatás a gyakori angol és magyar szavakra is előjön.
+  ['patreon', 'tamogatas'],
+  ['donate', 'tamogatas'],
+  ['adomany', 'tamogatas'],
 ]);
 
 function normalizeText(value, fallback = '') {

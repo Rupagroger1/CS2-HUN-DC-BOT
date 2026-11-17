@@ -1518,6 +1518,13 @@
       "options": []
     },
     {
+      "name": "tamogatas",
+      "hu": "támogatás",
+      "description": "Így támogathatod a közösséget: havonta a Patreonon (VIP), egyszer, vagy skinnel.",
+      "staffOnly": false,
+      "options": []
+    },
+    {
       "name": "toplista",
       "hu": "toplista",
       "description": "Profilszint szerinti toplista, lapozható.",

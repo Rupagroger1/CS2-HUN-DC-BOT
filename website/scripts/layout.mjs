@@ -99,8 +99,9 @@ export function topbar(page) {
         </div>
 `;
   // Támogatás (a tulajdonos kérésére jól látható helyen, 2026-11-15): szív és felirat a felső sávban, 1280 px alatt csak a
-  // szív, 1024 px alatt a menüben (nav__extra). A /tamogatas oldal írja le (Patreon, köszönetként VIP).
-  const support = `        <a class="support-btn" href="/tamogatas"${page === 'tamogatas' ? ' aria-current="page"' : ''} aria-label="Támogatás – támogass minket a Patreonon" title="Támogass minket a Patreonon">
+  // szív, 1024 px alatt a menüben (nav__extra). A /tamogatas oldal írja le (havonta Patreon, köszönetként VIP; egyszeri
+  // támogatás Revoluton; skin-adomány Steam-cserével).
+  const support = `        <a class="support-btn" href="/tamogatas"${page === 'tamogatas' ? ' aria-current="page"' : ''} aria-label="Támogatás – Patreon, egyszeri támogatás vagy skin" title="Támogass minket: Patreon, egyszeri támogatás vagy skin">
           ${ICON('heart', ' icon--fill support-btn__icon')}<span class="support-btn__label">Támogatás</span>
         </a>
 `;

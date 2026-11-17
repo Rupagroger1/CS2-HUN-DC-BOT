@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-01",
+  "updated": "2026-11-17",
   "categories": [
     {
       "id": "rang",
@@ -861,6 +861,24 @@
           "cmd": "/ping",
           "text": "A bot válaszideje."
         }
+      ]
+    },
+    "tamogatas": {
+      "category": "szerver",
+      "summary": "Így támogathatod a közösséget: havonta a Patreonon, egyszer bármekkora összeggel, vagy skinnel.",
+      "details": [
+        "Egy kártyán mutatja a három támogatási módot, mindegyikhez egy gombbal: **havi támogatás** a Patreonon (köszönetként VIP jár, játékbeli előny nélkül), **egyszeri támogatás** bármekkora összeggel (bankkártyával, Apple Pay-jel vagy Google Pay-jel, Revolut-fiók nélkül is), és **skin-adomány** Steam-cserével.",
+        "Az egyszeri támogatás és a skin-adomány önkéntes ajándék: nem jár érte semmi cserébe. A részletek, a lépések és a csalások elleni tudnivalók a [Támogatás](/tamogatas) oldalon vannak."
+      ],
+      "examples": [
+        {
+          "cmd": "/támogatás",
+          "text": "A három támogatási mód gombokkal."
+        }
+      ],
+      "notes": [
+        "A válasz mindenkinek látszik a csatornában, így másoknak is megmutathatod.",
+        "Skint és adatot (jelszót, Steam Guard-kódot) soha nem kérünk privát üzenetben; aki a nevünkben ilyet kér, csaló."
       ]
     },
     "csapattars": {

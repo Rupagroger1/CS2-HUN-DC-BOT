@@ -108,7 +108,8 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   látszik. Alacsony laptop-kijelzőn (840 px magasság alatt) a felirat feljebb és kisebb, a két oldal leírása nélkül.
 - **Alatta**: „Egy márka · három projekt” – a Counter-Strike 2 Hungary, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna egy-egy rövid
   kártyán. Utána a **támogatás-sáv** (`.support-band`, `home.css`; 2026-11-15): „Támogasd a CS2 HUN-t.”, rövid indoklás (a
-  szerver, a bot és a weboldal havonta pénzbe kerül; Patreon, köszönetként VIP játékbeli előny nélkül), a VIP négy előnye
+  szerver, a bot és a weboldal havonta pénzbe kerül; havonta Patreon, köszönetként VIP játékbeli előny nélkül, vagy egyszer,
+  bármekkora összeggel, vagy skinnel), a VIP négy előnye
   (a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a „Támogatás” gomb a `/tamogatas` oldalra; a szöveget
   és az előnyöket a penge választja el (telefonon egymás alatt). A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
 
@@ -444,6 +445,12 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   `game-server/configs/slots.json`-ból (20 + 2) – ha ott változik, itt (a szerverinformációk „Helyek” cellájában és a
   `tamogatas.html`-ben) is. A támogatás a Patreonon megy (a #189 óta: `/tamogatas`, rövid link `/patreon`); a VIP-rész gombja
   a `/tamogatas` oldalra visz.
+- **Egyszeri támogatás és skin-adomány** (`/tamogatas#modok`, 2026-11-17, a tulajdonos kérése: jutalom nélkül is lehessen
+  támogatni, pénzzel vagy skinnel): három kártya (havi Patreon VIP-pel · egyszeri Revolut · skin Steam-cserével), mindkét
+  egyszeri módhoz három lépés, a fogadó Steam-fiók ellenőrizhető adatai (Rupa, SteamID64 76561198272568412) a cserelink
+  másolásával (`[data-copy]`, `site.js`), és a csalások elleni tudnivalók. A célok a `_redirects` rövid linkjeiben vannak
+  (`/revolut`, `/skin-adomany`): ha a Revolut-link vagy a Steam-cserelink változik (pl. a Steamen új cserelinket kérsz),
+  csak ott kell átírni. A bot `/támogatás` parancsa (`src/commands/tamogatas.js`) ugyanezekre a linkekre mutat.
 - **A szerver parancsai és szabályai** az oldalon a játékszerver saját listáját követik (`game-server/plugin/CS2HUN/lang/hu.json`,
   `cs2hun.help.*`, és `game-server/configs/Advertisement.json`); ha ott változik, itt is frissíteni kell. Az ELO szabályai
   (1000-es kezdés, +1 a fejlövésért, nincs napi párkorlát, legalább 10 párbaj a toplistához) a bot
