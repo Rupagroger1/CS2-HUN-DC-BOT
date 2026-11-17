@@ -1116,6 +1116,31 @@
       ]
     },
     {
+      "name": "crash",
+      "hu": "crash",
+      "description": "Crash kreditért: a rakéta szorzója nő, szállj ki, mielőtt lezuhan.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét összege kreditben.",
+          "required": true,
+          "min": 1
+        },
+        {
+          "name": "kiszallas",
+          "hu": "kiszállás",
+          "type": "number",
+          "description": "Automatikus kiszállás ennél a szorzónál, például 2 (1,01–25). Ha üres, csak a gombbal szállsz ki.",
+          "required": false,
+          "min": 1.01,
+          "max": 25
+        }
+      ]
+    },
+    {
       "name": "csapattars",
       "hu": "csapattárs",
       "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez és Faceithez.",
