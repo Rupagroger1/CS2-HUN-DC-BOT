@@ -584,6 +584,77 @@
         "Két perc tétlenség után a játék lezárul."
       ]
     },
+    "aknamezo": {
+      "category": "kredit",
+      "summary": "Aknamező kreditért: kerüld el a C4-eket, és szállj ki időben a nyereménnyel.",
+      "details": [
+        "Egy 5×5-ös mező, alatta annyi C4, amennyit választasz (1–24, alapból 3). Minden biztonságos mezővel nő a szorzó; a **Kiszállás** gombbal bármikor felveheted a pillanatnyi nyereményt. Ha C4-re lépsz, a tét elvész.",
+        "Minél több a bomba, annál gyorsabban nő a szorzó. A **Véletlen mező** helyetted választ, a kör végén az **Újra** ugyanazzal a téttel és bombaszámmal indít újat."
+      ],
+      "options": {
+        "kredit": "A tét kreditben, 1 és 25 000 között.",
+        "bombak": "Hány C4 legyen a 25 mező alatt (1–24, alapból 3)."
+      },
+      "examples": [
+        {
+          "cmd": "/aknamező kredit:1000",
+          "text": "1000 kredit tét, 3 C4-gyel."
+        },
+        {
+          "cmd": "/aknamező kredit:500 bombák:10",
+          "text": "Kockázatosabb kör: 10 C4, gyorsan növő szorzó."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Szorzó a biztonságos mezők után (kiszálláskor)",
+          "head": [
+            "Biztonságos mező",
+            "3 C4",
+            "5 C4",
+            "10 C4"
+          ],
+          "rows": [
+            [
+              "1.",
+              "×1,09",
+              "×1,20",
+              "×1,60"
+            ],
+            [
+              "2.",
+              "×1,25",
+              "×1,52",
+              "×2,74"
+            ],
+            [
+              "3.",
+              "×1,43",
+              "×1,94",
+              "×4,85"
+            ],
+            [
+              "4.",
+              "×1,66",
+              "×2,51",
+              "×8,90"
+            ],
+            [
+              "5.",
+              "×1,94",
+              "×3,29",
+              "×16,98"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "A legnagyobb szorzó 25×: ha eléred, a bot magától kiszáll a nyereménnyel.",
+        "Egy perc tétlenség után: ha már léptél, a bot kiszáll helyetted (megkapod a nyereményt); ha még nem, a tét visszajár.",
+        "Egyszerre egy aknameződ futhat."
+      ]
+    },
     "coinflip": {
       "category": "kredit",
       "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",

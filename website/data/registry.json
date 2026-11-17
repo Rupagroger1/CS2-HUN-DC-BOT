@@ -938,6 +938,31 @@
       ]
     },
     {
+      "name": "aknamezo",
+      "hu": "aknamező",
+      "description": "Aknamező kreditért: kerüld el a C4-eket, és szállj ki időben a nyereménnyel.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét összege kreditben.",
+          "required": true,
+          "min": 1
+        },
+        {
+          "name": "bombak",
+          "hu": "bombák",
+          "type": "integer",
+          "description": "Hány C4 legyen a 25 mező alatt (1–24, alapból 3). Több bomba = nagyobb szorzó.",
+          "required": false,
+          "min": 1,
+          "max": 24
+        }
+      ]
+    },
+    {
       "name": "aktivitas",
       "hu": "aktivitás",
       "description": "Szerveraktivitás: üzenetek, voice-csúcs, voice-idő és toplisták napi vagy heti bontásban.",
