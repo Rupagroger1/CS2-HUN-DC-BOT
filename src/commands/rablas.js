@@ -5,12 +5,14 @@ const {
   ButtonBuilder,
   ButtonStyle,
   ComponentType,
+  AttachmentBuilder,
   MessageFlags,
 } = require('discord.js');
 const { initDatabase, withTransaction } = require('../database');
 const { getCreditBalance } = require('../services/economy');
 const { getActiveEffect, EFFECT_TYPES } = require('../services/activeEffects');
 const { withTimeout } = require('../services/asyncUtils');
+const { renderRobberyCard } = require('../services/robberyCard');
 
 const ROB_KIT_PENALTY_MULTIPLIER = Number.parseFloat(process.env.ROB_KIT_PENALTY_MULTIPLIER ?? '0.5');
 
@@ -185,6 +187,59 @@ function renderSequence(sequence) {
   return sequence
     .map((key) => ROB_BUTTON_LOOKUP.get(key)?.emoji ?? '❔')
     .join(' ');
+}
+
+// --- Képes kártya (2026-11-17) -----------------------------------------------------------------------
+// A rablás minden szakasza képes kártya (services/robberyCard.js); a gyors bevitel közben a kép nem változik, csak a
+// szöveges sor (haladás). A kép alt-szövege a teljes állapotot leírja (képernyőolvasó, próbák). Ha a kép nem
+// rajzolható, a régi szöveges kártyák mennek ki.
+const ROB_PHASE_TITLES = {
+  preview: 'Rablás • Széf feltörése',
+  input: 'Rablás • Add meg a széfkódot',
+  success: '✅ Sikeres rablás',
+  fail: '🚓 Lebuktál',
+};
+
+function robberyAlt(view) {
+  const parts = [
+    ROB_PHASE_TITLES[view.phase],
+    `Rabló: ${view.robber}`,
+    `Célpont: ${view.target}`,
+    `Zsákmány: ${formatNumber(view.amount)}`,
+    `Büntetés: ${formatNumber(view.penalty)}`,
+    `Lépések: ${view.sequence.length}`,
+  ];
+  if (view.phase !== 'input') parts.push(`Széfkód: ${renderSequence(view.sequence)}`);
+  if (view.phase === 'success' || view.phase === 'fail') {
+    parts.push(`Haladás: ${view.progress} / ${view.sequence.length}`);
+    parts.push(`Új egyenleged: ${view.balanceAfter == null ? '–' : formatNumber(view.balanceAfter)}`);
+  }
+  return parts.join(' | ');
+}
+
+// Képes csomag (új üzenethez: replace = false; szerkesztéshez a régi képet lecseréli). Hibánál null.
+async function robberyImagePayload(view, { replace = true } = {}) {
+  try {
+    const image = await renderRobberyCard(view);
+    const payload = {
+      embeds: [],
+      files: [new AttachmentBuilder(image, { name: `rablas-${view.phase}.png`, description: robberyAlt(view).slice(0, 1000) })],
+      allowedMentions: { parse: [] },
+    };
+    if (replace) payload.attachments = [];
+    return payload;
+  } catch (error) {
+    console.error(`Rablás: a kártya nem rajzolható, szöveges tartalékra váltok: ${error.message}`);
+    return null;
+  }
+}
+
+function progressLine(progress, stepCount) {
+  return `${'✅'.repeat(progress)}${'⬛'.repeat(Math.max(0, stepCount - progress))} **${progress} / ${stepCount}**`;
+}
+
+function plainReason(text) {
+  return String(text ?? '').replace(/\*\*/g, '');
 }
 
 function resolveRobberyStepCount(amount, maxSteal) {
@@ -634,24 +689,47 @@ module.exports = {
       const sequence = buildRobberySequence(stepCount);
       let progress = 0;
 
+      const robberName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
+      const targetName = interaction.options.getMember?.('cel')?.displayName ?? target.globalName ?? target.username;
+      const baseView = {
+        robber: robberName, target: targetName, amount, penalty, sequence,
+      };
+      const previewImage = await robberyImagePayload(
+        { ...baseView, phase: 'preview', seconds: Math.round(previewDurationMs / 1000) },
+        { replace: false },
+      );
+      // A bevitel képe (lezárt billentyűk) a memorizálás alatt elkészül.
+      const inputImageReady = previewImage
+        ? robberyImagePayload({ ...baseView, phase: 'input', seconds: Math.round(inputDurationMs / 1000) })
+        : Promise.resolve(null);
+      const unix = (ms) => Math.floor(ms / 1000);
+      const previewEnds = Date.now() + previewDurationMs;
       message = await sendChannelMessageWithTimeout(
         interaction.channel,
-        {
-          embeds: [
-            buildPreviewEmbed({
-              user: interaction.user,
-              target,
-              amount,
-              penalty,
-              sequence,
-              previewDurationMs,
-              stepCount,
-            }),
-          ],
-          components: [],
-        },
+        previewImage
+          ? {
+            ...previewImage,
+            content: `🔐 ${interaction.user} feltöri ${target} széfét! Jegyezd meg a kódot – <t:${unix(previewEnds)}:R> eltűnik.`,
+            components: [],
+          }
+          : {
+            embeds: [
+              buildPreviewEmbed({
+                user: interaction.user,
+                target,
+                amount,
+                penalty,
+                sequence,
+                previewDurationMs,
+                stepCount,
+              }),
+            ],
+            components: [],
+          },
         `Rablas public message (${interaction.user.id})`,
       );
+      let inputEndsAt = previewEnds + inputDurationMs;
+      const inputContent = () => `⌨️ ${interaction.user}, nyomd vissza a kódot! ${progressLine(progress, stepCount)} · lejár <t:${unix(inputEndsAt)}:R>`;
 
       await withTimeout(
         () => interaction.deleteReply().catch(() => {}),
@@ -685,6 +763,17 @@ module.exports = {
             `Rablas lezaras (${interaction.user.id})`,
           );
 
+          const resultImage = await robberyImagePayload({
+            ...baseView,
+            phase: success ? 'success' : 'fail',
+            progress: success ? stepCount : progressValue,
+            failedStep: !success && reasonText && /Rossz gombot/.test(reasonText) ? progressValue : null,
+            reason: plainReason(reasonText),
+            balanceAfter: resolution.attackerBalance,
+          });
+          const resultContent = success
+            ? `✅ ${interaction.user} feltörte ${target} széfét, és megszerzett **${formatNumber(amount)}** kreditet!`
+            : `🚓 ${interaction.user} lebukott ${target} kifosztása közben. ${reasonText} ${target} kárpótlásként **${formatNumber(penalty)}** kreditet kapott.`;
           const embed = success
             ? buildSuccessEmbed({
               user: interaction.user,
@@ -707,10 +796,11 @@ module.exports = {
 
           await editMessageWithTimeout(
             message,
-            {
-              embeds: [embed],
-              components: [],
-            },
+            resultImage
+              ? { ...resultImage, content: resultContent, components: [] }
+              : {
+                content: '', embeds: [embed], files: [], attachments: [], components: [],
+              },
             `Rablas eredmeny uzenet (${interaction.user.id})`,
           ).catch(() => {});
         } catch (error) {
@@ -740,24 +830,30 @@ module.exports = {
           return;
         }
 
-        void editMessageWithTimeout(
+        inputEndsAt = Date.now() + inputDurationMs;
+        void inputImageReady.then((inputImage) => editMessageWithTimeout(
           message,
-          {
-            embeds: [
-              buildInputEmbed({
-                user: interaction.user,
-                target,
-                amount,
-                penalty,
-                stepCount,
-                progress,
-                inputDurationMs,
-              }),
-            ],
-            components: buildRobberyButtons(interaction.id),
-          },
+          inputImage
+            ? { ...inputImage, content: inputContent(), components: buildRobberyButtons(interaction.id) }
+            : {
+              content: '',
+              embeds: [
+                buildInputEmbed({
+                  user: interaction.user,
+                  target,
+                  amount,
+                  penalty,
+                  stepCount,
+                  progress,
+                  inputDurationMs,
+                }),
+              ],
+              files: [],
+              attachments: [],
+              components: buildRobberyButtons(interaction.id),
+            },
           `Rablas input indul (${interaction.user.id})`,
-        ).catch(async () => {
+        )).catch(async () => {
           if (!resolved) {
             resolved = true;
             cleanup();
@@ -823,22 +919,25 @@ module.exports = {
           return;
         }
 
+        // Képes módban csak a szöveges sor frissül (a kép marad): a gyors bevitel nem vár képrajzolásra.
         await editMessageWithTimeout(
           message,
-          {
-            embeds: [
-              buildInputEmbed({
-                user: interaction.user,
-                target,
-                amount,
-                penalty,
-                stepCount,
-                progress,
-                inputDurationMs,
-              }),
-            ],
-            components: buildRobberyButtons(interaction.id),
-          },
+          previewImage
+            ? { content: inputContent(), components: buildRobberyButtons(interaction.id), allowedMentions: { parse: [] } }
+            : {
+              embeds: [
+                buildInputEmbed({
+                  user: interaction.user,
+                  target,
+                  amount,
+                  penalty,
+                  stepCount,
+                  progress,
+                  inputDurationMs,
+                }),
+              ],
+              components: buildRobberyButtons(interaction.id),
+            },
           `Rablas haladas (${interaction.user.id})`,
         ).catch(() => {});
       });

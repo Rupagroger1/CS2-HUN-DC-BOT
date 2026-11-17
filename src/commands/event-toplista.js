@@ -17,6 +17,7 @@ const {
 const { renderEventLeaderboardCard } = require('../services/eventLeaderboardCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { formatNumber } = require('../services/leaderboardCard');
+const { prizeLabel } = require('../services/eventPrize');
 
 // /event-toplista [oldal]: a Community Event pontgyűjtőinek rangsora egy nyilvános kártyán (a tulajdonos kérése,
 // 2026-11-03: sokan elérték a pontot, de nem jelentkeztek, mert nem tudnak róla). Minden sorban a pont és az állapot,
@@ -82,7 +83,7 @@ function buildFallbackEmbed(snapshot, page, pageRows) {
   const lines = pageRows.map((row) => `**#${row.rank}** ${escapeMarkdown(row.name)} – **${row.points}** pont · ${STATUS_TEXT[row.status](row)}`);
   const embed = new EmbedBuilder()
     .setColor(0xf97316)
-    .setTitle(`Community Event toplista – ★ ${String(giveaway.prize ?? '').replace(/^★\s*/, '')}`)
+    .setTitle(`Community Event toplista – ${prizeLabel(giveaway.prize)}`)
     .setDescription(lines.join('\n') || 'Még senki nem gyűjtött pontot. Írj a szobákba vagy gyere voice-ba!')
     .addFields({
       name: 'Sorsolás',

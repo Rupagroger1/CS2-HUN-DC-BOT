@@ -115,6 +115,20 @@ function cardText(message) {
   optionsProto.getAttachment = function getAttachment(name) { return this.values[name] ?? null; };
   optionsProto.getChannel = function getChannel(name) { return this.values[name] ?? null; };
 
+  // A próbában nincs hálózat: a nyeremény Steam-adatainak keresése (eventPrize.lookupPrizeInfo) azonnal hibát kap, így a
+  // plakát és a nyertes-kártya a hálózat nélküli úton készül (ismert nyereménynél a repóban tárolt képpel).
+  const steamRequests = [];
+  global.fetch = async (url) => { steamRequests.push(String(url)); throw new Error('a próbában nincs hálózat'); };
+  // A nyereményjáték plakátja és nyertes-kártyája: a folyamat-próbákban gyors helyettesítő (a valódi rajzolás alatt a
+  // virtuális óra továbbfutna), a megkapott adatokat megjegyzi; a valódi rajzolót az AG16 próbálja ki.
+  const giveawayCardModule = require(src('services/giveawayCard.js'));
+  const posterCalls = [];
+  const winnerCardCalls = [];
+  env.stubModule('services/giveawayCard.js', {
+    ...giveawayCardModule,
+    async renderGiveawayPoster(data) { posterCalls.push(data); return Buffer.from('kamu-plakat'); },
+    async renderGiveawayWinners(data) { winnerCardCalls.push(data); return Buffer.from('kamu-nyertes'); },
+  });
   const GiveawayManager = require(src('giveawayManager.js'));
   const giveawayTools = require(src('admin/giveawayTools.js'));
   const ui = require(src('admin/ui.js'));
@@ -297,7 +311,9 @@ function cardText(message) {
     const text = cardText(started.replyMessage);
     check('a válasz privát', started.replyMessage?.ephemeral === true);
     check('a válaszban szerepel a feltétel', /100 aktivitási pont/.test(text) && /legfeljebb 3 jegy/.test(text), text);
-    post = giveawayChannel.messages.cache.find((message) => message.title() === 'Aktivitási nyereményjáték') ?? null;
+    // A poszt címe a nyeremény (2026-11-16 óta), a fejléc jelzi a fajtáját; a jelentkezés gombjáról ismerhető fel.
+    post = giveawayChannel.messages.cache.find((message) => message.buttons().some((button) => button.customId?.startsWith('giveaway:join:'))
+      && /AKTIVITÁSI NYEREMÉNYJÁTÉK/.test(message.embedJson[0]?.author?.name ?? '')) ?? null;
     check('a poszt kint van a nyereményjáték-szobában', Boolean(post));
     const rule = post?.field('Feltétel') ?? '';
     check('a poszton a feltétel: 100 pont, 1 üzenet = 1, 3 perc voice = 1, jegyek, 30 napos fiók',
@@ -880,6 +896,10 @@ function cardText(message) {
     await env.advance(2 * 60_000);
     check('a vége után már nem számít', say(late, 'már lejárt, de azért írok még') === false);
     await env.advance(2000);
+    // A kihirdetéshez a nyertes-kártya is elkészül (valódi rajzolás): megvárjuk a kihirdetést és a #log bejegyzést.
+    await env.until(() => giveawayChannel.messages.cache.some((message) => /véget ért/.test(message.content))
+      && logChannel.messages.cache.some((message) => message.title() === 'Nyereményjáték lezárva'), { maxMs: 60_000, stepMs: 100 });
+    await env.until(() => post.buttons()[0]?.disabled === true, { maxMs: 60_000, stepMs: 100 });
     const finished = await giveaways.getGiveawayById(giveaway.id);
     check('a nyereményjáték lezárult', finished.status === 'completed', finished.status);
     const winners = JSON.parse(finished.winner_ids ?? '[]');
@@ -951,15 +971,50 @@ function cardText(message) {
     const started = world.command(command, host, { nyeremeny: 'Kredit csomag', idotartam: '1n' });
     await env.advance(2000);
     await started.done;
-    const plain = giveawayChannel.messages.cache.find((message) => message.title() === 'Nyereményjáték') ?? null;
+    const plain = [...giveawayChannel.messages.cache.values()].reverse().find((message) => message.buttons()[0]?.label === 'Jelentkezem') ?? null;
     check('sima poszt, „Jelentkezem” gombbal, feltétel nélkül', plain?.buttons()[0]?.label === 'Jelentkezem' && !plain?.field('Feltétel'), plain?.text());
     const fresh = await member('Uj', { ageDays: 1 });
     const joined = await click(fresh, plain);
     check('pont és fiókkor nélkül is jelentkezhet', /Sikeresen jelentkeztél/.test(replyOf(joined)), replyOf(joined));
-    await env.advance(DAY + 60_000);
+    check('a válasz megmutatja a jelentkezők számát és az esélyt', /Most \*\*1\*\* jelentkező van, az esélyed kb\. \*\*100%\*\*/.test(replyOf(joined))
+      && /Sorsolás: <t:\d+:R>/.test(replyOf(joined)), replyOf(joined));
+    const second = await member('Masodik', { ageDays: 400 });
+    const secondJoin = await click(second, plain);
+    check('a második jelentkező 50%-os esélyt lát', /\*\*2\*\* jelentkező van, az esélyed kb\. \*\*50%\*\*/.test(replyOf(secondJoin)), replyOf(secondJoin));
+    await env.advance(5000);
+    check('a poszt címe a nyeremény, a fejléc a fajtája, és látszanak a legutóbb csatlakozottak', plain.title() === 'Kredit csomag'
+      && /🎁 NYEREMÉNYJÁTÉK/.test(plain.embedJson[0]?.author?.name ?? '')
+      && (plain.field('Legutóbb csatlakozott') ?? '').startsWith(`<@${second.id}>`) && plain.field('Résztvevők') === '2', plain.text());
+    check('a poszt tetején a plakát', [...plain.attachments.values()].some((file) => /^nyeremenyjatek-\d+\.png$/.test(file.name)), JSON.stringify([...plain.attachments.values()]));
+    const plainPoster = posterCalls[posterCalls.length - 1];
+    check('a plakát adatai: nyeremény, fajta, feltétel nélkül, szervező, 1 nyertes', plainPoster?.prizeLabel === 'Kredit csomag'
+      && plainPoster.kicker === 'NYEREMÉNYJÁTÉK' && plainPoster.requirement === null && plainPoster.winners === 1 && Boolean(plainPoster.host), JSON.stringify(plainPoster));
+    // Az utolsó nap (1 napos játéknál az utolsó negyed): más fejléc és szín.
+    await env.advance(DAY * 0.8);
+    await env.until(() => /UTOLSÓ ESÉLY/.test(plain.embedJson[0]?.author?.name ?? ''), { maxMs: 30_000 });
+    check('az utolsó szakaszban „Utolsó esély” a poszton', /⏰ UTOLSÓ ESÉLY/.test(plain.embedJson[0]?.author?.name ?? '') && plain.embedJson[0]?.color === 0xff6b3d, JSON.stringify(plain.embedJson[0]?.author));
+    const dmsBefore = world.dms.length;
+    const winnerCardsBefore = winnerCardCalls.length;
+    await env.advance(DAY * 0.2 + 60_000);
     const all = await giveaways.listRecentGiveaways(guild.id);
     const done = await giveaways.getGiveawayById(all[0].id);
-    check('lezárult, a jelentkező nyert', done.status === 'completed' && JSON.parse(done.winner_ids)[0] === fresh.id, JSON.stringify(done));
+    const winnerId = JSON.parse(done.winner_ids ?? '[]')[0];
+    check('lezárult, az egyik jelentkező nyert', done.status === 'completed' && [fresh.id, second.id].includes(winnerId), JSON.stringify(done));
+    await env.until(() => giveawayChannel.messages.cache.some((message) => /véget ért/.test(message.content) && /Kredit csomag/.test(message.content)), { maxMs: 30_000 });
+    const announce = [...giveawayChannel.messages.cache.values()].reverse().find((message) => /véget ért/.test(message.content));
+    check('kihirdetés: a nyertes megemlítve, gratuláció, a nyeremény, és a nyertes-kártya', announce?.content.includes(`<@${winnerId}>`)
+      && /Gratulálunk/.test(announce.content) && /Kredit csomag/.test(announce.content)
+      && [...announce.attachments.values()].some((file) => /^nyertes-\d+\.png$/.test(file.name)), announce?.content);
+    const card = winnerCardCalls[winnerCardsBefore];
+    check('a nyertes-kártya adatai: a nyertes neve, 2 jelentkező', card?.winners?.[0]?.id === winnerId && Boolean(card.winners[0].name)
+      && card.stats.some((stat) => stat.label === 'JELENTKEZŐ' && stat.value === '2'), JSON.stringify(card));
+    const winnerUser = [fresh, second].find((user) => user.id === winnerId);
+    const dm = world.dms.slice(dmsBefore).find((entry) => entry.to === winnerId)?.message;
+    check('a nyertes privátban gratulációt kap, a poszt linkjével', dm?.title() === '🏆 Nyertél!' && /Kredit csomag/.test(dm.text())
+      && dm.buttons().some((button) => button.url?.includes(plain.id)), dm?.text());
+    check('a vesztes nem kap ilyen üzenetet', !world.dms.slice(dmsBefore).some((entry) => entry.to !== winnerUser.id && entry.message?.title() === '🏆 Nyertél!'));
+    check('a lezárt poszt: „Lezárult” fejléc, a nyertes kiírva, nincs „Legutóbb csatlakozott”', /LEZÁRULT/.test(plain.embedJson[0]?.author?.name ?? '')
+      && (plain.field('Nyertes') ?? '').includes(`<@${winnerId}>`) && !plain.field('Legutóbb csatlakozott') && plain.buttons()[0]?.disabled === true, plain.text());
   });
 
   await section('AG14 a poszt törlése visszavonja a nyereményjátékot (sorsolás és kihirdetés nélkül)', async () => {
@@ -1020,5 +1075,90 @@ function cardText(message) {
   });
 
   expectConsole();
+  await section('AG16 a valódi plakát- és nyertes-kártya-rajzoló érvényes képet ad', async () => {
+    const png = (buffer) => Buffer.isBuffer(buffer) && buffer.subarray(1, 4).toString() === 'PNG' && buffer.length > 20_000;
+    const activityPoster = posterCalls.find((data) => /AKTIVITÁSI/.test(data.kicker));
+    check('az aktivitási plakát adatai: ★ Ursus kés, 100 pont, jegyek és meghívás', activityPoster?.prizeLabel === '★ Ursus Knife | Vanilla'
+      && activityPoster.requirement === '100 pont' && /200 pont = 2 jegy · 300 pont = 3 jegy · meghívás: \+1 jegy/.test(activityPoster.requirementSub ?? '')
+      && Boolean(activityPoster.prizeImage?.image), JSON.stringify({ ...activityPoster, prizeImage: Boolean(activityPoster?.prizeImage) }));
+    let bad = 0;
+    for (const data of posterCalls.slice(0, 3)) {
+      if (!png(await giveawayCardModule.renderGiveawayPoster(data))) bad += 1; // eslint-disable-line no-await-in-loop
+    }
+    for (const data of winnerCardCalls.slice(0, 3)) {
+      if (!png(await giveawayCardModule.renderGiveawayWinners(data))) bad += 1; // eslint-disable-line no-await-in-loop
+    }
+    const many = await giveawayCardModule.renderGiveawayWinners({
+      prizeLabel: 'AK-47 | Redline', prizeImage: null, winners: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), name: `Nyertes${n}`, avatar: null })), stats: [],
+    });
+    check('a valódi rajzoló minden képe érvényes PNG (plakát, nyertes-kártya, 5 nyertes, kép nélkül)', bad === 0 && png(many)
+      && posterCalls.length >= 2 && winnerCardCalls.length >= 1, `${bad} hibás`);
+    check('a nyeremény Steam-adatait a próbában (hálózat nélkül) próbálta lekérni, de a hiba nem állította meg', steamRequests.length > 0);
+  });
+
+  await section('AG15 a nyeremény a futó eventből jön: kép és ★ (Ursus kés helyett Desert Eagle | Printstream)', async () => {
+    const prizeModule = require(src('services/eventPrize.js'));
+    check('kés ★ jellel, pisztoly nélküle', prizeModule.prizeLabel('Ursus Knife | Vanilla') === '★ Ursus Knife | Vanilla'
+      && prizeModule.prizeLabel('★ Ursus Knife | Vanilla') === '★ Ursus Knife | Vanilla'
+      && prizeModule.prizeLabel('Desert Eagle | Printstream') === 'Desert Eagle | Printstream'
+      && prizeModule.prizeLabel('Sport Gloves | Vice') === '★ Sport Gloves | Vice'
+      && prizeModule.prizeLabel('AK-47 | Redline') === 'AK-47 | Redline');
+    // Ismert nyereménynél nincs hálózati kérés: a kép a repóból jön.
+    const realFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches += 1; throw new Error('a próbában nincs hálózat'); };
+    try {
+      const ursus = await prizeModule.loadPrizeImage('Ursus Knife | Vanilla');
+      const deagle = await prizeModule.loadPrizeImage('Desert Eagle | Printstream');
+      const deagleNoPipe = await prizeModule.loadPrizeImage('Desert Eagle Printstream');
+      check('az ismert nyeremények képe betölt (a „|” nélküli névvel is), hálózat nélkül', Boolean(ursus?.image && deagle?.image && deagleNoPipe?.image) && fetches === 0, `fetch: ${fetches}`);
+      check('a két kép különbözik (nem a kés marad)', ursus.image.width !== deagle.image.width || ursus.image.height !== deagle.image.height);
+      const base = cardCalls[cardCalls.length - 1].data;
+      const knifeCard = await eventCardModule.renderEventCard({ ...base, prize: 'Ursus Knife | Vanilla' });
+      const deagleCard = await eventCardModule.renderEventCard({ ...base, prize: 'Desert Eagle | Printstream' });
+      check('a /event kártya fejléce a nyereménytől függ', Buffer.isBuffer(deagleCard) && !deagleCard.equals(knifeCard));
+      // Ismeretlen nyeremény, a Steam nem érhető el: a kártya kép nélkül is elkészül.
+      const unknownCard = await eventCardModule.renderEventCard({ ...base, prize: 'AK-47 | Próbanyeremény' });
+      check('ismeretlen nyereménynél, Steam nélkül is elkészül a kártya', Buffer.isBuffer(unknownCard) && unknownCard.length > 10_000);
+    } finally {
+      global.fetch = realFetch;
+    }
+    const text = eventAnnouncement.buildAnnouncement({ giveaway: { prize: 'Desert Eagle | Printstream' } }).components[0].toJSON();
+    const flat = JSON.stringify(text);
+    check('a felhívás nem ígér kést, nincs ★, és nincs Ursus-banner', /Desert Eagle \| Printstream/.test(flat) && !/★/.test(flat) && !/kést/.test(flat)
+      && eventAnnouncement.buildAnnouncement({ giveaway: { prize: 'Desert Eagle | Printstream' } }).files.length === 0
+      && eventAnnouncement.buildAnnouncement(null).files.length === 1, flat.slice(0, 300));
+  });
+
+  await section('AG17 egy indító parancs: a /nyereményjáték; más szobát csak admin választhat', async () => {
+    const postsIn = (channel) => [...channel.messages.cache.values()].filter((message) => message.buttons().some((button) => button.customId?.startsWith('giveaway:join:')));
+    const supporterBefore = postsIn(world.channel).length;
+    const denied = world.command(command, host, { nyeremeny: 'Támogatói próba', idotartam: '1n', csatorna: world.channel });
+    await env.advance(2000);
+    await denied.done;
+    check('Támogató nem választhat szobát: privát hibaüzenet, nincs poszt', /Más szobát csak admin választhat/.test(cardText(denied.replyMessage))
+      && denied.replyMessage?.ephemeral === true && postsIn(world.channel).length === supporterBefore, cardText(denied.replyMessage));
+    const boss = await member('Fonok', { ageDays: 900 });
+    guild.members.cache.get(boss.id).permissions = { has: () => true };
+    const chosen = world.command(command, boss, { nyeremeny: 'Admin próba', idotartam: '1n', csatorna: world.channel });
+    await env.advance(2000);
+    await chosen.done;
+    const adminPost = postsIn(world.channel).find((message) => message.title() === 'Admin próba');
+    check('admin a választott szobába indít', Boolean(adminPost) && chosen.replyMessage?.ephemeral === true, cardText(chosen.replyMessage));
+    const plainCount = postsIn(giveawayChannel).length;
+    const normal = world.command(command, boss, { nyeremeny: 'Admin alapból', idotartam: '1n' });
+    await env.advance(2000);
+    await normal.done;
+    check('csatorna nélkül az adminnál is a nyereményjáték-szobába', postsIn(giveawayChannel).length === plainCount + 1
+      && postsIn(giveawayChannel).some((message) => message.title() === 'Admin alapból'));
+    const adminData = require(src('commands/admin.js')).data.toJSON();
+    const group = adminData.options.find((option) => option.name === 'nyeremenyjatek');
+    const subs = (group?.options ?? []).map((option) => option.name);
+    check('az /admin nyereményjáték alatt nincs külön indítás (befejezés, újrasorsolás, jelentkezők marad)',
+      !subs.includes('inditas') && ['befejezes', 'ujrasorsolas', 'jelentkezok'].every((name) => subs.includes(name)), subs.join(', '));
+    const commandOptions = command.data.toJSON().options.map((option) => option.name);
+    check('a /nyereményjáték-nak van csatorna opciója', commandOptions.includes('csatorna'), commandOptions.join(', '));
+  });
+
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

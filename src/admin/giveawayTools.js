@@ -11,7 +11,7 @@ const actions = require('./actions');
 const ui = require('./ui');
 const { GIVEAWAY_PRESETS, formatDuration, parseDuration, suggestDurations } = require('./duration');
 
-// /admin nyereményjáték indítás | befejezés | újrasorsolás | jelentkezők
+// /nyereményjáték (indítás) · /admin nyereményjáték befejezés | újrasorsolás | jelentkezők
 // A nyereményjáték kiválasztása autocomplete-tel történik (azonosító vagy üzenetlink is beírható).
 
 const MIN_DURATION_MS = 30 * 1000;
@@ -78,7 +78,7 @@ function missingBotPermissions(channel, me, needsAttachment) {
   return required.filter(([flag]) => !permissions?.has(flag)).map(([, label]) => label);
 }
 
-// Az indítás opciói: az /admin nyereményjáték indítás és a /nyereményjáték is ezeket kapja (az /admin-ban utána jön a csatorna).
+// Az indítás opciói (a /nyereményjáték kapja; utána jön az adminoknak szóló csatorna opció).
 function addStartOptions(builder) {
   return builder
     .addStringOption((option) => option.setName('nyeremeny').setNameLocalization('hu', 'nyeremény').setDescription('Mit lehet nyerni?').setRequired(true).setMaxLength(120))
@@ -89,7 +89,7 @@ function addStartOptions(builder) {
     .addIntegerOption((option) => option.setName('pontkuszob').setNameLocalization('hu', 'pontküszöb').setDescription('Aktivitási feltétel: ennyi pont kell a jelentkezéshez (1 üzenet = 1 pont, 3 perc voice = 1 pont).').setMinValue(MIN_ACTIVITY_POINTS).setMaxValue(MAX_ACTIVITY_POINTS));
 }
 
-// A /nyereményjáték parancs a szobát rögzítve adja át (fixedChannel); az /admin-ban a csatorna opció dönt.
+// A /nyereményjáték parancs a szobát rögzítve adja át (fixedChannel): a nyereményjáték-szobát, vagy az admin által választottat.
 async function start(interaction, res, { fixedChannel = null } = {}) {
   const manager = interaction.client.giveawayManager;
   if (!manager) actions.fail('A nyereményjáték-rendszer nem fut.');
@@ -319,7 +319,6 @@ module.exports = {
   autocomplete,
   start,
   handlers: {
-    'nyeremenyjatek inditas': start,
     'nyeremenyjatek befejezes': finish,
     'nyeremenyjatek ujrasorsolas': reroll,
     'nyeremenyjatek jelentkezok': entriesList,

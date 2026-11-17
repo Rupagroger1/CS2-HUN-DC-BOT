@@ -183,6 +183,18 @@ check('jégkék gyűrű: a kör mentén rajzol, a közepén nem', liftAt(ring.da
   const slotOff = await render('off', () => renderSlotCard(slotInput));
   check('/nyerőgép kártya: télen díszítve, kikapcsolva a régi kép', !slotOn.equals(slotOff));
 
+  const { renderBlackjackTable } = require(src('services/blackjackCard.js'));
+  const card = (label, suit) => ({ label, suit, value: 10 });
+  const table = {
+    title: 'NYERTÉL', tone: 'win', player: 'Próba', info: '1. kör', feltText: 'BLACKJACK',
+    top: { label: 'OSZTÓ', hands: [{ cards: [card('K', '♠'), card('7', '♥')], valueText: '17' }] },
+    bottom: { label: 'TE', hands: [{ cards: [card('Q', '♦'), card('9', '♣')], valueText: '19', chips: { amount: 500, count: 1 } }] },
+    tiles: [{ label: 'TÉT', value: '500' }, { label: 'KIFIZETÉS', value: '+1 025' }, { label: 'EGYENLEG', value: '1 525' }],
+  };
+  const tableOn = await render('on', () => renderBlackjackTable(table));
+  const tableOff = await render('off', () => renderBlackjackTable(table));
+  check('/blackjack asztal: télen díszítve, kikapcsolva a régi kép', !tableOn.equals(tableOff));
+
   delete process.env.SEASON_THEME;
   console.log(`\n${passes}/${passes + failures} rendben`);
   process.exit(failures ? 1 : 0);

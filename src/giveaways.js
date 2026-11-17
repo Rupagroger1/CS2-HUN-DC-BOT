@@ -281,6 +281,22 @@ async function listEntries(giveawayId) {
   );
 }
 
+// A legutóbb jelentkezettek (a poszt „Legutóbb csatlakozott” sorához), a legfrissebb elöl.
+async function listRecentEntries(giveawayId, limit = 3) {
+  const db = await initDatabase();
+  return db.all(
+    `
+      SELECT user_id AS userId, joined_at AS joinedAt
+      FROM giveaway_entries
+      WHERE giveaway_id = ?
+      ORDER BY joined_at DESC
+      LIMIT ?
+    `,
+    giveawayId,
+    Math.max(1, Math.min(10, Number(limit) || 3)),
+  );
+}
+
 module.exports = {
   createGiveaway,
   setGiveawayMessage,
@@ -297,4 +313,5 @@ module.exports = {
   hasEntry,
   getEntryCount,
   listEntries,
+  listRecentEntries,
 };

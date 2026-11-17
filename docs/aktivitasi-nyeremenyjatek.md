@@ -6,7 +6,7 @@ Az első ilyen event nyereménye egy ★ Ursus Knife | Vanilla (felajánlotta: R
 
 ## Indítás
 
-A `/nyereményjáték` (Támogatók, adminok) vagy az `/admin nyereményjáték indítás` parancs **`pontküszöb`** opciójával:
+A `/nyereményjáték` parancs (Támogatók, adminok; más szobát a `csatorna` opcióval csak admin választhat) **`pontküszöb`** opciójával:
 
 ```
 /nyereményjáték nyeremény: Ursus Knife | Vanilla  időtartam: 1 hét  pontküszöb: 100  kép: <a hirdetés képe>

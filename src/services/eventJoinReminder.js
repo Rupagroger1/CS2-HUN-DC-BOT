@@ -17,6 +17,7 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('
 const { getGiveawayById, listEntries } = require('../giveaways');
 const { accountCreatedAt } = require('./activityGiveaway');
 const { filterRealMembers } = require('./memberDirectory');
+const { prizeLabel } = require('./eventPrize');
 
 const DEFAULT_INTERVAL_MS = 2 * 60 * 1000;
 const DEFAULT_BATCH_SIZE = 5;
@@ -54,7 +55,7 @@ function buildReminder({ activity, state, giveaway, standing, guildName }) {
     .setTitle('🎟️ Megvan a pontod a Community Eventhez!')
     .setDescription([
       `A **${guildName}** szerveren összegyűjtötted a jelentkezéshez kellő **${state.minPoints} aktivitási pontot** `
-        + `(most **${standing.points} pont**), de még **nem vagy bent a sorsolásban** a **★ ${prize}** nyereményért.`,
+        + `(most **${standing.points} pont**), de még **nem vagy bent a sorsolásban** a **${prizeLabel(prize)}** nyereményért.`,
       '',
       '**Így jelentkezhetsz:** kattints a lenti gombra, és a nyereményjáték posztján nyomd meg a **Jelentkezés / állásom** '
         + 'gombot. Ennyi, és bent vagy.',

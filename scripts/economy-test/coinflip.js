@@ -7,7 +7,30 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
   const env = await boot({ seed: 11 });
   const { world } = env;
   const { check, section, expectConsole, finish } = createRunner(env);
+  // A kártyarajzoló: gyors helyettesítő (a megkapott adatokat megjegyzi), a valódit a CF11 próbálja ki.
+  const path = require('path');
+  const realCard = require(path.join(__dirname, '..', '..', 'src', 'services', 'coinflipCard.js'));
+  const cards = { calls: [], fail: 0 };
+  env.stubModule('services/coinflipCard.js', {
+    ...realCard,
+    async renderCoinflipCard(data) {
+      cards.calls.push(data);
+      if (cards.fail > 0) { cards.fail -= 1; throw new Error('kamu rajzolási hiba'); }
+      return Buffer.from('kamu-png');
+    },
+  });
   const coinflip = env.load('coinflip');
+  // Az állapot a kép alt-szövegéből („Fej vagy írás | Nyertél | Tét: … | Új egyenleg: …”), a szöveges üzeneteknél
+  // (megszakítás, lejárat, tartalék) az embed címéből és mezőiből.
+  const altOf = (message) => message?.attachments?.first()?.description ?? '';
+  const titleOf = (message) => {
+    const alt = altOf(message);
+    return alt ? alt.split(' | ')[1] : (message?.title() ?? null);
+  };
+  const fieldOf = (message, name) => {
+    const match = new RegExp(`(?:^|\\| )${name}: ([^|]+)`).exec(altOf(message));
+    return match ? match[1].trim() : message?.field(name);
+  };
 
   // Egy teljes kör: parancs → oldalválasztás → indítás → eredmény. Visszaadja az üzenetet.
   async function play(user, stake, side = 'Fej') {
@@ -17,7 +40,7 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
     world.click(user, message, side);
     await env.advance(500);
     world.click(user, message, 'Indítás');
-    await env.until(() => /Nyertél|Vesztettél/.test(message.title() ?? ''), { maxMs: 10_000 });
+    await env.until(() => /Nyertél|Vesztettél/.test(titleOf(message) ?? ''), { maxMs: 10_000 });
     return { command, message };
   }
 
@@ -32,13 +55,13 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
       const stake = 50 + i * 37;
       // eslint-disable-next-line no-await-in-loop
       const { message } = await play(user, stake, i % 2 ? 'Fej' : 'Írás');
-      const win = /Nyertél/.test(message.title());
+      const win = /Nyertél/.test(titleOf(message));
       if (win) wins += 1;
       const expected = 10_000 - stake + (win ? PAYOUT(stake) : 0);
       // eslint-disable-next-line no-await-in-loop
       const actual = await env.balance(user);
       if (actual !== expected) mismatches += 1;
-      if (parseNumber(message.field('Új egyenleg')) !== actual) wrongDisplay += 1;
+      if (parseNumber(fieldOf(message, 'Új egyenleg')) !== actual) wrongDisplay += 1;
       if (message.activeButtons().length) wrongDisplay += 1;
     }
     check(`${rounds} körből minden egyenleg pontos`, mismatches === 0, `${mismatches} eltérés`);
@@ -74,7 +97,7 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
     world.click(sleeper, second.replyMessage, 'Írás');
     await env.advance(46_000);
     check('lejárat után nincs levonás', (await env.balance(sleeper)) === 1000);
-    check('lejárat után „lejárt” üzenet, gomb nélkül', /lejárt/.test(second.replyMessage.title() ?? '') && second.replyMessage.activeButtons().length === 0, second.replyMessage.text());
+    check('lejárat után „lejárt” üzenet, gomb nélkül', /lejárt/.test(titleOf(second.replyMessage) ?? '') && second.replyMessage.activeButtons().length === 0, second.replyMessage.text());
   });
 
   await section('CF4 dupla kattintás az Indításra: csak egyszer von le', async () => {
@@ -92,8 +115,8 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
       world.click(user, message, 'Indítás');
       world.click(user, message, 'Indítás');
       // eslint-disable-next-line no-await-in-loop
-      await env.until(() => /Nyertél|Vesztettél/.test(message.title() ?? ''), { maxMs: 10_000 });
-      const win = /Nyertél/.test(message.title());
+      await env.until(() => /Nyertél|Vesztettél/.test(titleOf(message) ?? ''), { maxMs: 10_000 });
+      const win = /Nyertél/.test(titleOf(message));
       // eslint-disable-next-line no-await-in-loop
       if ((await env.balance(user)) !== 5000 - 1000 + (win ? PAYOUT(1000) : 0)) wrong += 1;
     }
@@ -124,7 +147,7 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
     env.db.fail({ match: /credit_balance = credit_balance \+/, times: 5 });
     env.random.force(0.1);
     world.click(user, message, 'Indítás');
-    await env.until(() => /Nyertél|Vesztettél/.test(message.title() ?? ''), { maxMs: 10_000 });
+    await env.until(() => /Nyertél|Vesztettél/.test(titleOf(message) ?? ''), { maxMs: 10_000 });
     check('a hibát kiírja („jelezd egy adminnak”)', /jelezd egy adminnak/.test(message.text()), message.text());
     check('a hiba a naplóba is bekerül', env.consoleLines.some((line) => /Coinflip: nem sikerült jóváírni/.test(line.text)));
   });
@@ -170,10 +193,10 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
     await env.advance(1000);
     env.db.latencyMs = 600;
     world.click(user, message, 'Indítás');
-    await env.until(() => /Nyertél|Vesztettél/.test(message.title() ?? ''), { maxMs: 20_000 });
+    await env.until(() => /Nyertél|Vesztettél/.test(titleOf(message) ?? ''), { maxMs: 20_000 });
     env.db.latencyMs = 0;
-    const win = /Nyertél/.test(message.title() ?? '');
-    const done = /Nyertél|Vesztettél/.test(message.title() ?? '');
+    const win = /Nyertél/.test(titleOf(message) ?? '');
+    const done = /Nyertél|Vesztettél/.test(titleOf(message) ?? '');
     check('a kör eredménnyel zárult', done, message.text());
     const expected = done ? 1000 - 100 + (win ? PAYOUT(100) : 0) : 1000;
     check('az egyenleg a kiírt eredménynek megfelelő', (await env.balance(user)) === expected, `egyenleg: ${await env.balance(user)}`);
@@ -188,9 +211,49 @@ const PAYOUT = (stake) => Math.floor(stake * 2 * 0.96);
     await env.advance(44_000 - 500);
     world.click(user, message, 'Indítás');
     await env.advance(10_000);
-    const win = /Nyertél/.test(message.title() ?? '');
-    check('az eredmény látszik (nem „lejárt”)', /Nyertél|Vesztettél/.test(message.title() ?? ''), message.text());
+    const win = /Nyertél/.test(titleOf(message) ?? '');
+    check('az eredmény látszik (nem „lejárt”)', /Nyertél|Vesztettél/.test(titleOf(message) ?? ''), message.text());
     check('az egyenleg az eredménynek megfelelő', (await env.balance(user)) === 1000 - 100 + (win ? PAYOUT(100) : 0));
+  });
+
+  await section('CF11 a képes kártya: állapotok, egy kép az üzeneten, megszakítás, tartalék, valódi rajzoló', async () => {
+    const user = await env.user('Kepes', 10_000);
+    const before = cards.calls.length;
+    const { message } = await play(user, 1000, 'Írás');
+    const phases = cards.calls.slice(before).map((data) => data.phase);
+    check('a kártya végigmegy: választás → kiválasztva → 3 képkocka feldobás → eredmény',
+      JSON.stringify(phases) === JSON.stringify(['choose', 'chosen', 'flip', 'flip', 'flip', 'result']), phases.join(' → '));
+    const result = cards.calls.at(-1);
+    const win = result.result === result.choice;
+    check('az eredmény adatai: a tipp, a dobás, a kifizetés, az új egyenleg', result.choice === 'tail' && ['head', 'tail'].includes(result.result)
+      && result.payout === (win ? PAYOUT(1000) : 0) && result.balance === (await env.balance(user)) && result.potential === PAYOUT(1000) - 1000, JSON.stringify(result));
+    check('az üzeneten mindig csak egy kép van (a régit lecseréli)', message.attachments.size === 1, `${message.attachments.size} kép`);
+    check('az alt-szöveg leírja az eredményt', /Fej vagy írás \| (Nyertél|Vesztettél) \| Tét: 1[\s  ]?000 \| Választás: Írás \| Eredmény: (Fej|Írás)/.test(altOf(message)), altOf(message));
+
+    const quitter = await env.user('Meggondolo', 1000);
+    const command = world.command(coinflip, quitter, { kredit: 100 });
+    await env.advance(500);
+    world.click(quitter, command.replyMessage, 'Fej');
+    await env.advance(500);
+    world.click(quitter, command.replyMessage, 'Mégse');
+    await env.advance(500);
+    check('Mégse után a kép lekerül, a szöveges „megszakítva” marad', command.replyMessage.attachments.size === 0 && /megszakítva/.test(command.replyMessage.title() ?? ''), command.replyMessage.text());
+
+    expectConsole(/Coinflip: a kártya nem rajzolható/);
+    const fallbackUser = await env.user('Tartalek', 5000);
+    cards.fail = 100;
+    const fallback = await play(fallbackUser, 500, 'Fej');
+    cards.fail = 0;
+    const fallbackWin = /Nyertél/.test(fallback.message.title() ?? '');
+    check('ha a kép nem rajzolható: a régi szöveges kártya, pontos elszámolással', /Nyertél|Vesztettél/.test(fallback.message.title() ?? '')
+      && (await env.balance(fallbackUser)) === 5000 - 500 + (fallbackWin ? PAYOUT(500) : 0), fallback.message.text());
+
+    let bad = 0;
+    for (const sample of cards.calls.slice(before, before + 6)) {
+      const png = await realCard.renderCoinflipCard(sample); // eslint-disable-line no-await-in-loop
+      if (!(Buffer.isBuffer(png) && png.subarray(1, 4).toString() === 'PNG' && png.length > 20_000)) bad += 1;
+    }
+    check('a valódi rajzoló minden állapotban érvényes PNG-t ad', bad === 0, `${bad} hibás`);
   });
 
   finish();

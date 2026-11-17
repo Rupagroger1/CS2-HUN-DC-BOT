@@ -11,6 +11,7 @@ const { hasEntry, listEntries } = require('../giveaways');
 const { initDatabase } = require('../database');
 const { accountCreatedAt, formatVoice } = require('../services/activityGiveaway');
 const { renderEventCard } = require('../services/eventCard');
+const { prizeLabel } = require('../services/eventPrize');
 const { memberRanking } = require('../services/eventLeaderboard');
 const { withTimeout } = require('../services/asyncUtils');
 
@@ -65,7 +66,7 @@ function buildFallbackEmbed({ displayName, avatarUrl, giveaway, state, standing,
   return new EmbedBuilder()
     .setColor(0xf97316)
     .setAuthor({ name: displayName, iconURL: avatarUrl || undefined })
-    .setTitle(`Community Event – ★ ${giveaway.prize}`)
+    .setTitle(`Community Event – ${prizeLabel(giveaway.prize)}`)
     .setDescription(statusText)
     .addFields(
       { name: 'Pont', value: `**${standing.points}** / ${state.minPoints * state.maxTickets}`, inline: true },

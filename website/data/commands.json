@@ -531,11 +531,12 @@
       "category": "kredit",
       "summary": "Interaktív blackjack kreditért, a bot vagy egy másik tag ellen.",
       "details": [
-        "A cél, hogy a lapjaid összege közelebb legyen a 21-hez, mint az osztóé, anélkül hogy túllépnéd. A képes lapok értéke 10, az ász 1 vagy 11. Valódi, megkevert paklival játszunk."
+        "A cél, hogy a lapjaid összege közelebb legyen a 21-hez, mint az osztóé, anélkül hogy túllépnéd. A képes lapok értéke 10, az ász 1 vagy 11. Valódi, megkevert paklival játszunk.",
+        "A bot egy képes asztalt rak ki: valódi kártyalapok, zsetonok, és oldalt a tét, a kifizetés és az egyenleged. Ha megállsz, az osztó lapjai egyenként fordulnak fel. Egy kör végén az **Újra** gombbal ugyanazon az asztalon, ugyanazzal a téttel folytathatod (a **½ tét** és a **2× tét** gombbal állíthatsz rajta); az asztal fejléce mutatja, hányadik körnél jársz, mennyi a nettó eredményed és a nyerő sorozatod."
       ],
       "options": {
         "ellenfel": "Az ellenfél. A bot ellen válaszd a CS2 HUN botot; ha egy tagot jelölsz meg, kihívást kap, amit elfogadhat vagy elutasíthat.",
-        "kredit": "A tét kreditben, 1 és 25 000 között."
+        "kredit": "A tét kreditben, 1 és 100 000 között."
       },
       "examples": [
         {
@@ -576,9 +577,10 @@
         }
       ],
       "notes": [
-        "Gombok: **Húzok** (új lap), **Megállok**, **Duplázok** (duplázod a tétet, és még egy lapot kapsz) és **Osztok** (két egyforma értékű lapot két kézre bonthatsz).",
-        "Az osztó 17-ig húz.",
-        "Ha túl sokáig nem lépsz, a kör automatikusan lezárul."
+        "Gombok: **Húzok** (új lap), **Megállok**, **Duplázok** (duplázod a tétet, és még pontosan egy lapot kapsz – osztás után is), **Osztok** (két egyforma értékű lapot két kézre bonthatsz) és **💡 Tipp** (az alapstratégia javaslata, csak neked látszik).",
+        "Az osztó 16-ig húz, 17-nél (lágy 17-nél is) megáll. Lágy kéznél (pl. ász + 6) a kép mindkét értéket mutatja: 7/17.",
+        "Ha 45 másodpercig nem lépsz, a bot helyetted megáll, és a kör eredménnyel zárul.",
+        "Párbajban is képes asztal van: mindkét játékos keze látszik, és az is, hogy ki következik."
       ]
     },
     "slot": {

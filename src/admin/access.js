@@ -36,7 +36,6 @@ const LEVELS = Object.freeze({
   'csapatkereso statisztika': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'csapatkereso lezaras': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'ticket lezaras': STAFF_LEVELS.PROBAIDOS_ADMIN,
-  'nyeremenyjatek inditas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'nyeremenyjatek befejezes': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'nyeremenyjatek ujrasorsolas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'nyeremenyjatek jelentkezok': STAFF_LEVELS.PROBAIDOS_ADMIN,
