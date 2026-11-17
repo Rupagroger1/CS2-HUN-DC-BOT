@@ -103,6 +103,9 @@ class FakeMessage {
 
   apply(payload, { initial = false } = {}) {
     const body = typeof payload === 'string' ? { content: payload } : payload;
+    // Components V2: a jelző egyszer bekapcsolva megmarad (a Discord sem engedi visszavenni), és a validálás ehhez igazodik.
+    const bits = Number(body.flags?.bitfield ?? body.flags ?? 0);
+    if ((bits & MessageFlags.IsComponentsV2) !== 0) this.v2 = true;
     if (initial || 'content' in body) this.content = body.content ?? '';
     if (initial || 'embeds' in body) this.embedJson = toJson(body.embeds ?? []);
     if (initial || 'components' in body) this.components = toJson(body.components ?? []);
@@ -118,7 +121,7 @@ class FakeMessage {
       embeds: this.embedJson,
       components: this.components,
       files: [...this.attachments.values()],
-      flags: this.ephemeral ? MessageFlags.Ephemeral : 0,
+      flags: (this.ephemeral ? MessageFlags.Ephemeral : 0) | (this.v2 ? MessageFlags.IsComponentsV2 : 0),
     };
     const check = validatePayload(merged, `üzenet #${this.id}`);
     if (!check.ok) for (const problem of check.problems) this.world.problem(problem);
@@ -156,6 +159,13 @@ class FakeMessage {
   text() {
     const parts = [];
     if (this.content) parts.push(this.content);
+    // V2 üzenetben a szöveges részek (TextDisplay, 10-es típus) a komponensek között vannak.
+    const walk = (node) => {
+      if (!node) return;
+      if (node.type === 10 && node.content) parts.push(node.content);
+      for (const child of node.components ?? []) walk(child);
+    };
+    for (const node of this.components) walk(node);
     for (const embed of this.embedJson) {
       if (embed.title) parts.push(`# ${embed.title}`);
       if (embed.description) parts.push(embed.description);

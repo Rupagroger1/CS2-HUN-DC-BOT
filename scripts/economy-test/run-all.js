@@ -12,6 +12,7 @@ const FILES = [
   ['coinflip.js', '/fej-vagy-írás'],
   ['blackjack.js', '/blackjack (bot ellen és párbaj)'],
   ['slot.js', '/nyerőgép'],
+  ['mines.js', '/aknamező'],
   ['transfer.js', '/kredit-küldés'],
   ['rob.js', '/rablás'],
   ['lootbox.js', '/láda-nyitás és /raktár'],
