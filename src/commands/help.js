@@ -49,6 +49,9 @@ const COMMAND_NAME_ALIASES = new Map([
   ['patreon', 'tamogatas'],
   ['donate', 'tamogatas'],
   ['adomany', 'tamogatas'],
+  // A /skinkvíz a „kvíz” szóra is előjön.
+  ['kviz', 'skinkviz'],
+  ['skinquiz', 'skinkviz'],
 ]);
 
 function normalizeText(value, fallback = '') {
