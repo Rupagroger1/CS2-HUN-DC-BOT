@@ -13,7 +13,7 @@ const {
   loadDecorations,
   resolveIdentity,
 } = require('../services/eventLeaderboard');
-const { renderEventLeaderboardCard } = require('../services/eventLeaderboardCard');
+const { renderEventLeaderboardCard, summaryText } = require('../services/eventLeaderboardCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { formatNumber } = require('../services/leaderboardCard');
 const { prizeLabel } = require('../services/eventPrize');
@@ -114,9 +114,9 @@ async function buildPage(guild, snapshot, requestedPage, label) {
   ]);
   const pageRows = slice.map((row, index) => ({ ...row, ...identities[index], decorations: decorations.get(row.userId) ?? null }));
   const components = buildComponents(snapshot, page);
-  const embedPayload = { page, embeds: [buildFallbackEmbed(snapshot, page, pageRows)], files: [], components };
+  const embedPayload = { page, content: '', embeds: [buildFallbackEmbed(snapshot, page, pageRows)], files: [], components };
   try {
-    const buffer = await withTimeout(() => renderEventLeaderboardCard({
+    const listData = {
       prize: String(snapshot.giveaway.prize ?? '').replace(/^★\s*/, ''),
       endTime: snapshot.state.endTime,
       rows: pageRows,
@@ -128,9 +128,12 @@ async function buildPage(guild, snapshot, requestedPage, label) {
       waiting: snapshot.waiting,
       minPoints: snapshot.state.minPoints,
       viewer: snapshot.viewer,
-    }), RENDER_TIMEOUT_MS, label);
+    };
+    const buffer = await withTimeout(() => renderEventLeaderboardCard(listData), RENDER_TIMEOUT_MS, label);
     return {
       page,
+      // 2026-11-18: a kártya a többi toplistáéval azonos; az event adatai e rövid szövegben, a kártya fölött.
+      content: summaryText(listData),
       embeds: [],
       files: [new AttachmentBuilder(buffer, { name: `event-toplista-${page}.png` })],
       components,
@@ -143,7 +146,12 @@ async function buildPage(guild, snapshot, requestedPage, label) {
 }
 
 function toPayload(pageData, { clearAttachments = false } = {}) {
-  const payload = { embeds: pageData.embeds ?? [], components: pageData.components ?? [] };
+  const payload = {
+    content: pageData.content ?? '',
+    embeds: pageData.embeds ?? [],
+    components: pageData.components ?? [],
+    allowedMentions: { parse: [] },
+  };
   if (pageData.files?.length) {
     payload.files = pageData.files;
     payload.attachments = [];

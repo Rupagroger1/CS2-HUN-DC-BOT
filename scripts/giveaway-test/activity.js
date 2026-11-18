@@ -599,6 +599,10 @@ function cardText(message) {
     const files = [...(first.replyMessage?.attachments?.values() ?? [])];
     check('nyilvános válasz, képpel (1100 px széles PNG)', first.replyMessage?.ephemeral === false
       && files.some((file) => file.name === 'event-toplista-1.png') && card && pngSize(card.buffer)[0] === 1100, JSON.stringify(files));
+    // 2026-11-18 óta a kártya a többi toplistáéval azonos; az event adatai a kártya fölötti szövegben.
+    const summary = first.replyMessage?.content ?? '';
+    check('a kártya fölött: nyeremény, sorsolás, bent lévők, a kiadó helye', /🎁 \*\*.*Ursus Knife \| Vanilla\*\*/.test(summary)
+      && /sorsolás <t:\d+:R>/.test(summary) && /tag bent, \d+ jegy/.test(summary) && /📍 Te: #\d+/.test(summary), summary);
     const rows = card?.data.rows ?? [];
     check('az első oldalon 10 sor, csökkenő pontsorrendben, a legtöbb ponttal az első',
       rows.length === 10 && rows.every((row, index) => index === 0 || rows[index - 1].points >= row.points)
