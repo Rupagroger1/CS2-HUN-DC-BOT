@@ -1,21 +1,17 @@
 // Parancs-szobák: a játékok, a kredit/bolt és a statisztika-kártyák csak a #bot-parancsok szobában futnak, hogy ne
 // teljenek meg velük a beszélgetős és a csapatkereső szobák. A /help, a /csapattárs (a hirdetése úgyis a mód szobájába
-// kerül) és az /admin bárhol működik; a /pug lobbikártyája abba a szobába kerül, ahol elindították, ezért az a
-// csapatkereső szobákban is mehet. Az adminok (Próbaidős Admintól felfelé) mindenhol használhatnak mindent.
+// kerül) és az /admin bárhol működik. Az adminok (Próbaidős Admintól felfelé) mindenhol használhatnak mindent.
 // Rossz szobában csak a parancs kiadója kap egy rövid útbaigazítást, és a próbálkozás nem számít bele a várakozási időbe.
 const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
-const { MODES } = require('./lfgModes');
 
 const BOT_COMMANDS_CHANNEL_ID = '1112084191794958356';
-const LFG_CHANNEL_IDS = Object.values(MODES).map((mode) => mode.channelId);
 
 // A /nyereményjáték posztja mindig a nyereményjáték-szobába kerül, a válasza privát, ezért bárhol kiadható. (A /event
 // kártyája nyilvános, ezért az, mint a /rank, a #bot-parancsok szobában fut.)
 const ANYWHERE = new Set(['help', 'csapattars', 'admin', 'nyeremenyjatek']);
-// Ami itt nem szerepel, az csak a #bot-parancsok szobában fut (az új parancsok is).
-const CHANNELS_BY_COMMAND = new Map([
-  ['pug', [BOT_COMMANDS_CHANNEL_ID, ...LFG_CHANNEL_IDS]],
-]);
+// Ami itt nem szerepel, az csak a #bot-parancsok szobában fut (az új parancsok is). (A 2026-11-18-án megszűnt /pug
+// futott itt a csapatkereső szobákban is.)
+const CHANNELS_BY_COMMAND = new Map();
 
 function allowedChannelIds(commandName) {
   if (ANYWHERE.has(commandName)) {

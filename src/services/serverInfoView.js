@@ -1,18 +1,16 @@
 const {
-  SlashCommandBuilder,
   EmbedBuilder,
   AttachmentBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  MessageFlags,
   PermissionFlagsBits,
 } = require('discord.js');
-const { withTimeout } = require('../services/asyncUtils');
-const { formatNumber, pickCompactDisplayName, loadAvatarImage } = require('../services/leaderboardCard');
-const { formatSigned } = require('../services/cardWidgets');
-const { renderServerInfoCard } = require('../services/serverInfoCard');
+const { withTimeout } = require('./asyncUtils');
+const { formatNumber, pickCompactDisplayName, loadAvatarImage } = require('./leaderboardCard');
+const { formatSigned } = require('./cardWidgets');
+const { renderServerInfoCard } = require('./serverInfoCard');
 
 const STEP_TIMEOUT_MS = 3500;
 const BAN_COUNT_TIMEOUT_MS = Number.parseInt(process.env.SERVER_INFO_BAN_FETCH_TIMEOUT_MS ?? '6000', 10);
@@ -259,49 +257,29 @@ function buildFallbackEmbed(data) {
     .setDescription([data.description, kpiLine, factLines].filter(Boolean).join('\n\n'));
 }
 
+// A szerver adatlapja (2026-11-18-ig önálló /szerver-infó parancs; a tulajdonos döntése: az /aktivitás „Adatlap” fülén).
+// Párhuzamos lekérések (≤6 mp) + kép (≤15 mp). Eredmény: a kép (vagy szöveges tartalék) és a linkek sora.
+async function buildServerInfoView(guild) {
+  const [info, bannerImage, iconImage] = await Promise.all([
+    collectServerInfo(guild),
+    loadAvatarImage(bannerUrl(guild), STEP_TIMEOUT_MS),
+    loadAvatarImage(guild.iconURL({ extension: 'png', forceStatic: true, size: 256 }), STEP_TIMEOUT_MS),
+  ]);
+  const data = buildCardData(guild, info);
+  const linkRows = buildLinkRow(guild);
+  try {
+    const image = await withTimeout(
+      () => renderServerInfoCard({ ...data, bannerImage, iconImage }),
+      RENDER_TIMEOUT_MS,
+      'Szerver-info kártya render',
+    );
+    return { files: [new AttachmentBuilder(image, { name: 'szerver-info.png' })], embeds: [], linkRows };
+  } catch (error) {
+    console.error(`Szerver-info kártya renderelése sikertelen: ${error.message}`);
+    return { files: [], embeds: [buildFallbackEmbed(data)], linkRows };
+  }
+}
+
 module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('szerver-info')
-    .setNameLocalization('hu', 'szerver-infó')
-    .setDescription('A szerver adatlapja egy képen: tagok, online, voice, heti forgalom, boost és moderáció.'),
-
-  // Párhuzamos lekérések (≤6 mp) + kép (≤15 mp).
-  timeoutMs: 30_000,
-
-  async execute(interaction) {
-    const { guild } = interaction;
-    if (!guild) {
-      await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren használhatod.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
-    await interaction.deferReply();
-
-    const [info, bannerImage, iconImage] = await Promise.all([
-      collectServerInfo(guild),
-      loadAvatarImage(bannerUrl(guild), STEP_TIMEOUT_MS),
-      loadAvatarImage(guild.iconURL({ extension: 'png', forceStatic: true, size: 256 }), STEP_TIMEOUT_MS),
-    ]);
-    const data = buildCardData(guild, info);
-    const components = buildLinkRow(guild);
-
-    try {
-      const image = await withTimeout(
-        () => renderServerInfoCard({ ...data, bannerImage, iconImage }),
-        RENDER_TIMEOUT_MS,
-        'Szerver-info kártya render',
-      );
-      await interaction.editReply({
-        files: [new AttachmentBuilder(image, { name: 'szerver-info.png' })],
-        components,
-        allowedMentions: { parse: [] },
-      });
-    } catch (error) {
-      console.error(`Szerver-info kártya renderelése sikertelen: ${error.message}`);
-      await interaction.editReply({ embeds: [buildFallbackEmbed(data)], components, allowedMentions: { parse: [] } });
-    }
-  },
+  buildServerInfoView,
 };

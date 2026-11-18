@@ -5,7 +5,6 @@ const {
   ButtonStyle,
   EmbedBuilder,
   MessageFlags,
-  SlashCommandBuilder,
   escapeMarkdown,
 } = require('discord.js');
 const {
@@ -19,7 +18,7 @@ const { withTimeout } = require('../services/asyncUtils');
 const { formatNumber } = require('../services/leaderboardCard');
 const { prizeLabel } = require('../services/eventPrize');
 
-// /event-toplista [oldal]: a Community Event pontgyűjtőinek rangsora egy nyilvános kártyán (a tulajdonos kérése,
+// /toplista kategória: Event (korábban /event-toplista): a Community Event pontgyűjtőinek rangsora egy nyilvános kártyán (a tulajdonos kérése,
 // 2026-11-03: sokan elérték a pontot, de nem jelentkeztek, mert nem tudnak róla). Minden sorban a pont és az állapot,
 // és kiemelve, hány tagnak van meg a pontja úgy, hogy még nincs bent; a kártya alatt a nyereményjáték gombja (bárki
 // megnyomhatja: a saját állását látja, és ha megvan a pontja, bekerül). Csak a szerveren lévő tagok szerepelnek, a
@@ -160,17 +159,10 @@ function targetPage(action, currentPage, snapshot) {
   return Math.min(snapshot.totalPages, currentPage + 1);
 }
 
-const data = new SlashCommandBuilder()
-  .setName('event-toplista')
-  .setDescription('A Community Event pontgyűjtőinek toplistája: ki hány pontnál tart, és ki van már bent.')
-  .setDMPermission(false)
-  .addIntegerOption((option) => option
-    .setName('oldal')
-    .setDescription('Melyik oldallal kezdjen? (1-től)')
-    .setMinValue(1)
-    .setRequired(false));
-
-async function execute(interaction) {
+// A /toplista „Event” kategóriája és az /event kártya „Toplista” gombja (2026-11-18-ig önálló /event-toplista parancs; a
+// tulajdonos döntése: a toplisták egy parancs alatt). run(interaction, { page, ephemeral }) – a gombnál csak a kattintó
+// látja (ephemeral), a lapozás is csak az övé.
+async function run(interaction, { page: startPage = null, ephemeral = false } = {}) {
   if (!interaction.inGuild() || !interaction.guild) {
     await interaction.reply({ content: 'Ez a parancs csak a szerveren használható.', flags: MessageFlags.Ephemeral });
     return;
@@ -181,7 +173,7 @@ async function execute(interaction) {
     return;
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply(ephemeral ? { flags: MessageFlags.Ephemeral } : {});
   const guild = interaction.guild;
   const current = await manager.findActiveActivityGiveaway(guild.id);
   if (!current) {
@@ -189,7 +181,8 @@ async function execute(interaction) {
     return;
   }
   const snapshot = await buildSnapshot(manager, guild, current.giveaway, current.activity, interaction.user.id);
-  let page = Math.max(1, interaction.options.getInteger('oldal') ?? 1);
+  // Gombról (oldal nélkül) a kattintó saját oldala nyílik meg; a parancsból a megadott oldal, alapból az első.
+  let page = Math.max(1, Number(startPage) || (ephemeral ? snapshot.viewer.page ?? 1 : 1));
   const first = await buildPage(guild, snapshot, page, `Event-toplista kép (${page})`);
   page = first.page;
   const message = await interaction.editReply(toPayload(first));
@@ -203,7 +196,7 @@ async function execute(interaction) {
   collector.on('collect', async (button) => {
     if (button.user.id !== interaction.user.id) {
       await button.reply({
-        content: 'Ezt a listát csak az lapozhatja, aki lekérte. A sajátodhoz írd be: `/event-toplista`',
+        content: 'Ezt a listát csak az lapozhatja, aki lekérte. A sajátodhoz írd be: `/toplista kategória: Event`',
         flags: MessageFlags.Ephemeral,
       }).catch(() => {});
       return;
@@ -239,11 +232,6 @@ async function execute(interaction) {
 }
 
 module.exports = {
-  data,
-  execute,
-  rateLimitMs: 3000,
-  preventConcurrentUsage: true,
-  busyMessage: 'Az event-toplistád még készül. Várd meg, amíg befejeződik.',
-  disableAutoPrivateReplyTransport: true,
-  timeoutMs: 40 * 1000,
+  run,
+  TIMEOUT_MS: 40 * 1000,
 };

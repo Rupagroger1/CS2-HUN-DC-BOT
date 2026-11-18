@@ -4,9 +4,9 @@ A `scripts/boot-test/` a **teljes botot** (`src/index.js`) tölti be egy kamu Di
 memóriás adatbázissal. Utána végigküld rajta egy rögzített eseménysort:
 * ready, sima és ismételt üzenet, saját és idegen Discord-meghívó (törlési jog nélkül is), tiltott link, szerkesztett üzenet,
   válasz-üzenet (reply, egy rövid is) és rendszerüzenet (szál létrehozása);
-* parancsok: `/ping`, túl gyorsan ismételve, ismeretlen parancs, rejtett karakteres és emojis bemenet, `/támogatás`, `/help`, `/pug`,
+* parancsok: `/avatár`, túl gyorsan ismételve, ismeretlen parancs, rejtett karakteres és emojis bemenet, `/támogatás`, `/help`,
   privát válasz-szállítás, hibás, lassú és elakadó parancs;
-* gombok (köztük a csapatkereső és a PUG egy-egy gombja) és gyors kattintássorozat;
+* gombok (köztük a csapatkereső, az /event Toplista, a Raktárom és a Részletes profil gombja) és gyors kattintássorozat;
 * új tag friss és régi fiókkal, szabályzat-elfogadás, kilépés;
 * hangszobába be- és kilépés, meghívó létrehozása, csatorna és naplócsatorna törlése, idegen szerver;
 * gateway-események (debug, szétkapcsolás, újracsatlakozás, folytatás, figyelmeztetés, hiba);

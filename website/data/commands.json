@@ -14,12 +14,12 @@
     {
       "id": "cs2",
       "title": "CS2",
-      "blurb": "Csapatkeresés, PUG-meccsek, statisztikák, skinárak és a ládákból gyűjtött skinjeid."
+      "blurb": "Csapatkeresés, statisztikák, az 1v1 szerver, Steam-párosítás és skinárak."
     },
     {
       "id": "szerver",
       "title": "Szerver és súgó",
-      "blurb": "Szerverinfó, avatárok, súgó és gyors ellenőrzések."
+      "blurb": "Avatárok, súgó és a támogatás."
     }
   ],
   "commands": {
@@ -28,7 +28,8 @@
       "summary": "Megmutatja a rangkártyádat: a szintedet, az XP-det és azt, hogy hányadik vagy a szerveren.",
       "details": [
         "A rangkártya egy kép a profilszintedről, egy sávval a következő szintig hátralévő XP-ről és a helyezéseddel. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
-        "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombra a bot egy személyes, 15 percig érvényes linket küld, amellyel a weboldalon élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt. A témákat és az avatárdíszeket a `/bolt`-ban is megveheted."
+        "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombra a bot egy személyes, 15 percig érvényes linket küld, amellyel a weboldalon élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt. A témákat és az avatárdíszeket a `/bolt`-ban is megveheted.",
+        "A kártya alatti **Részletes profil** gombbal bárki megnézheti a kártya gazdájának teljes profilját egy kártyán (szint, kredit, 1v1 ELO, VIP, skinkvíz-rekord); ezt csak a gomb megnyomója látja. Ez volt korábban a /profil."
       ],
       "options": {
         "tag": "Egy másik tag rangkártyáját nézheted meg vele. Ha üresen hagyod, a sajátod jelenik meg."
@@ -48,58 +49,46 @@
         "A szinted alapján a SZINT-rangot is automatikusan megkapod."
       ]
     },
-    "profil": {
-      "category": "rang",
-      "summary": "Egy tag mindene egy kártyán: szint, kredit, 1v1 ELO, VIP, skinkvíz-rekord.",
-      "details": [
-        "A kártya fent a profilképet, a nevet, a jelvényeket (VIP, helyezés a szerveren, mióta vagy tag) és a szintet mutatja; alatta hat csempe: kredit, 1v1 ELO (helyezés és rang), 1v1 mérleg (győzelem–vereség), üzenetek, hangban töltött idő és a legjobb skinkvíz-sorozat.",
-        "Az 1v1 adatokhoz a Steam-fiókodnak összekötve kell lennie (a `/párosítás` paranccsal kötheted össze); enélkül a kártya ezt jelzi."
-      ],
-      "options": {
-        "tag": "Kinek a profilját nézed meg. Ha üres, a sajátodat."
-      },
-      "examples": [
-        {
-          "cmd": "/profil",
-          "text": "A saját profilod."
-        },
-        {
-          "cmd": "/profil tag:@Barátod",
-          "text": "Egy másik tag profilja."
-        }
-      ],
-      "notes": [
-        "A szint és a helyezés ugyanaz, mint a /rank kártyán; az 1v1 adatok ugyanazok, mint a /1v1 profil parancsnál."
-      ]
-    },
     "toplista": {
       "category": "rang",
-      "summary": "A szerver legaktívabb tagjai profilszint szerint, lapozható listában.",
+      "summary": "Minden toplista egy helyen: profilszint, kredit, meghívók és a Community Event. Lapozható.",
       "details": [
-        "Oldalanként 10 tag látszik a szintjével, a legmagasabbal kezdve. A lapozó gombokkal léphetsz tovább."
+        "A `kategória` opcióval választod ki a listát; ha üresen hagyod, a profilszint szerinti toplista jön. Oldalanként 10 tag látszik, a lapozó gombokkal léphetsz tovább.",
+        "**Kredit:** a tagok egyenleg szerint. **Meghívók:** ki hozta a legtöbb, a szerveren maradt tagot. **Event:** a Community Event pontgyűjtői, és hogy ki van már bent a sorsolásban (csak amíg fut az event)."
       ],
       "options": {
+        "kategoria": "Szint (alapértelmezett), Kredit, Meghívók vagy Event.",
         "oldal": "Melyik oldallal kezdjen a lista (1-től számolva). Ha üresen hagyod, az elsővel."
       },
       "examples": [
         {
           "cmd": "/toplista",
-          "text": "A lista első oldala."
+          "text": "A profilszint szerinti toplista első oldala."
         },
         {
-          "cmd": "/toplista oldal:3",
-          "text": "A harmadik oldaltól."
+          "cmd": "/toplista kategória:Kredit",
+          "text": "A leggazdagabb tagok."
+        },
+        {
+          "cmd": "/toplista kategória:Event",
+          "text": "A Community Event állása."
+        },
+        {
+          "cmd": "/toplista kategória:Meghívók oldal:2",
+          "text": "A meghívók toplistájának második oldala."
         }
       ],
       "notes": [
-        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal."
+        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal.",
+        "A korábbi /kredit-rangsor, /meghívó-toplista és /event-toplista parancsok helyett (2026. november 18. óta)."
       ]
     },
     "aktivitas": {
       "category": "rang",
-      "summary": "Mennyit beszélgetett a közösség írásban és hangban? Napi, heti és havi összesítő kártya.",
+      "summary": "Szerverstatisztika egy helyen: mennyit beszélgetett a közösség (napi, heti, havi összesítő), és a szerver adatlapja.",
       "details": [
-        "A kártya az üzenetek számát, a hangszobák csúcslétszámát és a hangban töltött időt mutatja, valamint az időszak legaktívabb tagjait."
+        "A kártya az üzenetek számát, a hangszobák csúcslétszámát és a hangban töltött időt mutatja, valamint az időszak legaktívabb tagjait.",
+        "A kártya alatti **Szerver adatlapja** fülön a szerver adatai: tagok, online, voice, heti forgalom, boost és moderáció (ez volt korábban a /szerver-infó)."
       ],
       "options": {
         "idoszak": "Ma (alapértelmezett), Tegnap, Elmúlt 7 nap vagy Elmúlt 30 nap."
@@ -135,29 +124,14 @@
         }
       ]
     },
-    "invites-top": {
-      "category": "rang",
-      "summary": "Kik hozták a legtöbb új tagot a szerverre? Lapozható toplista.",
-      "details": [
-        "A rangsorban a botok, a törölt fiókok és a már kilépett tagok nem szerepelnek, így csak a jelenlegi közösség tagjai látszanak."
-      ],
-      "options": {
-        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva)."
-      },
-      "examples": [
-        {
-          "cmd": "/meghívó-toplista",
-          "text": "A lista első oldala."
-        }
-      ]
-    },
     "event": {
       "category": "rang",
       "summary": "A Community Event állása kártyán: pontok, jegyek, meghívottak, helyezés és a nyerési esély – mindenki látja.",
       "details": [
         "Amíg fut a Community Event, a parancs egy kártyát küld a szobába: hány pontot gyűjtöttél az event kezdete óta (1 üzenet = 1 pont, 3 perc voice = 1 pont), hányadik vagy a pontgyűjtők között, bent vagy-e már a sorsolásban, hány jegyed van, és mekkora most az esélyed.",
         "A jelentkezéshez meghatározott pont kell (pl. 100). Több pontért több jegy jár (200 pont = 2, 300 pont = 3 jegy), és minden meghívott barátod, aki az event alatt jön és aktív is lesz, +1 jegyet ér (legfeljebb +2).",
-        "A kártya alatti gombbal bárki jelentkezhet, vagy megnézheti a saját állását (ezt csak ő látja)."
+        "A kártya alatti gombbal bárki jelentkezhet, vagy megnézheti a saját állását (ezt csak ő látja).",
+        "A kártya alatti **Toplista** gombbal bárki megnézheti az event toplistáját a saját helyénél (ezt csak ő látja). A teljes lista: `/toplista kategória:Event`."
       ],
       "examples": [
         {
@@ -178,32 +152,6 @@
         "tag": "Egy másik tag állása. Ha üresen hagyod, a sajátod jelenik meg."
       }
     },
-    "event-toplista": {
-      "category": "rang",
-      "summary": "A Community Event toplistája: ki hány pontnál tart, ki van már bent a sorsolásban, és kinek van meg a pontja úgy, hogy még nem jelentkezett.",
-      "details": [
-        "Amíg fut a Community Event, a parancs egy kártyát küld a szobába a pontgyűjtők rangsorával, oldalanként 10 taggal. Minden tagnál látszik a pontja és az állapota: bent van (és hány jegye van), jelentkezhet, vagy még hány pont kell neki.",
-        "A kártya tetején kiemelve: hányan vannak bent, és hány tagnak van meg már a pontja úgy, hogy még nem jelentkezett. Ha köztük vagy, a kártya alatti gombbal azonnal bekerülhetsz.",
-        "Alul a saját helyezésed és a teendőd látszik; az „Az én helyem” gomb a te oldaladra ugrik. A rangsorban csak a szerveren lévő tagok szerepelnek, a helyezés ugyanaz, mint a `/event` kártyáján."
-      ],
-      "options": {
-        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva). Ha üresen hagyod, az elsővel."
-      },
-      "examples": [
-        {
-          "cmd": "/event-toplista",
-          "text": "A toplista első oldala."
-        },
-        {
-          "cmd": "/event-toplista oldal:2",
-          "text": "A 11–20. helyezettek."
-        }
-      ],
-      "notes": [
-        "A lapozó gombokat 2 percig az használhatja, aki a parancsot kiadta; a Jelentkezés gombot bárki megnyomhatja.",
-        "A kártyát mindenki látja, ezért a #bot-parancsok szobában használd."
-      ]
-    },
     "kredit": {
       "category": "kredit",
       "summary": "A kreditkártyád: egyenleg, profilszint, a következő szintlépés jutalma és az aktivitásod.",
@@ -221,22 +169,6 @@
       ],
       "notes": [
         "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
-      ]
-    },
-    "kredit-rangsor": {
-      "category": "kredit",
-      "summary": "A szerver kreditranglistája: kinek mennyi kreditje van.",
-      "details": [
-        "Egyenleg szerinti, lapozható lista a leggazdagabb tagokról."
-      ],
-      "options": {
-        "oldal": "Melyik oldallal kezdjen a lista (1-től számolva)."
-      },
-      "examples": [
-        {
-          "cmd": "/kredit-rangsor",
-          "text": "A lista első oldala."
-        }
       ]
     },
     "kredit-kuldes": {
@@ -442,15 +374,20 @@
       "category": "kredit",
       "summary": "Kinyit egy CS2-ládát kreditért, és megnyerheted a benne lévő skint.",
       "details": [
-        "Válaszd ki a ládát, a bot levonja az árát, és egy rövid animáció után kiderül, mit húztál. A skint rögtön eladhatod kreditért, vagy a raktáradban hagyhatod."
+        "Válaszd ki a ládát, a bot levonja az árát, és egy rövid animáció után kiderül, mit húztál. A skint rögtön eladhatod kreditért, vagy a raktáradban hagyhatod.",
+        "A raktárad (a ládákból szerzett skinjeid, eladás) a láda eredménye alatti **Raktárom** gombbal, vagy a láda-választó **Raktáram** elemével nyílik meg; ez nem nyit ládát. Ez volt korábban a /raktár."
       ],
       "options": {
-        "lada": "A kinyitandó láda. Kezdd el írni a nevét, a Discord felkínálja a listát."
+        "lada": "A kinyitandó láda. Kezdd el írni a nevét, a Discord felkínálja a listát. A „Raktáram” elem a skinjeidet mutatja, ládát nem nyit."
       },
       "examples": [
         {
           "cmd": "/láda-nyitás láda:Clutch Case",
           "text": "Kinyitja a Clutch Case-t."
+        },
+        {
+          "cmd": "/láda-nyitás láda:Raktáram",
+          "text": "A raktárad: böngészés és eladás, láda nyitása nélkül."
         }
       ],
       "tables": [
@@ -495,7 +432,7 @@
       "notes": [
         "A skinek ritkaság szerint esnek: kék, lila, rózsaszín és piros, nagyon ritkán pedig arany (kés vagy kesztyű).",
         "Az eladási érték a ritkaságtól függ, és a láda árához mérődik: a kék skin az ár 30–50%-át, a lila 50–80%-át, a rózsaszín 105–125%-át, a piros 160–300%-át, az arany (kés vagy kesztyű) 6–12-szeresét éri. Mint a játékban: a láda általában veszteséges, a nagy nyeremény ritka.",
-        "Az eladatlan skinjeid a `/raktár`-ban várnak."
+        "Az eladatlan skinjeid a raktáradban várnak (Raktárom gomb, vagy a „Raktáram” elem a láda-választóban)."
       ]
     },
     "blackjack": {
@@ -905,25 +842,6 @@
         "Egy pörgetésre legfeljebb 8 tétet tehetsz; egy csatornán egyszerre egy asztal lehet."
       ]
     },
-    "coinflip": {
-      "category": "kredit",
-      "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",
-      "details": [
-        "Add meg a tétet, válaszd a Fej vagy az Írás gombot, és indítsd el a dobást. Ha eltalálod, megkapod a nyereményt; ha nem, a tét elvész. A Mégse gombbal indulás előtt bármikor visszaléphetsz, ilyenkor semmi nem vonódik le."
-      ],
-      "options": {
-        "kredit": "A tét kreditben, 1 és 25 000 között."
-      },
-      "examples": [
-        {
-          "cmd": "/fej-vagy-írás kredit:1000",
-          "text": "1 000 kredit tét."
-        }
-      ],
-      "notes": [
-        "Nyerés esetén a tét 1,92-szeresét kapod meg."
-      ]
-    },
     "rablas": {
       "category": "kredit",
       "summary": "Kreditrablás egy rövid széfnyitó minijátékkal. Kockázatos, de megéri.",
@@ -1056,41 +974,6 @@
         "Ha a név nem pontos, a bot a leghasonlóbb találatot mutatja; pontosabb névvel pontosabb az eredmény."
       ]
     },
-    "raktar": {
-      "category": "cs2",
-      "summary": "Virtuális raktár: a ládákból nyert skinjeid listája és eladása.",
-      "details": [
-        "Itt találod azokat a skineket, amelyeket a `/láda-nyitás`-ból megtartottál. A listából kiválasztod a skint, és eladod kreditért."
-      ],
-      "options": {
-        "oldal": "Hányadik oldal jelenjen meg (1-től számolva). Oldalanként 25 tárgy látszik.",
-        "lada": "Csak az ebből a ládából származó skinek jelennek meg.",
-        "rendezes": "A lista sorrendje: legújabb, legdrágább vagy legolcsóbb elöl. Alapból a legújabb van elöl."
-      },
-      "examples": [
-        {
-          "cmd": "/raktár",
-          "text": "A raktárad első oldala."
-        }
-      ],
-      "notes": [
-        "A raktár csak neked látszik.",
-        "A menü 60 másodperc után bezárul; ilyenkor futtasd újra a parancsot."
-      ]
-    },
-    "szerver-info": {
-      "category": "szerver",
-      "summary": "A szerver adatlapja egy képen: tagok, online, voice, heti forgalom, boost és moderáció.",
-      "details": [
-        "Egyetlen letisztult kép a közösségről: hányan vagyunk és mennyit nőttünk egy hét alatt, hányan vannak online és hangszobában, mennyi üzenet íródott az elmúlt héten, mióta működik a szerver, és hogy áll a boost és a moderáció."
-      ],
-      "examples": [
-        {
-          "cmd": "/szerver-infó",
-          "text": "A szerver adatlapja."
-        }
-      ]
-    },
     "avatar": {
       "category": "szerver",
       "summary": "Megmutatja egy tag profilképét, szerveres profilképét vagy profilhátterét nagy méretben.",
@@ -1133,19 +1016,6 @@
       ],
       "notes": [
         "A válasz mindenkinek látszik a csatornában, így a linket másoknak is megmutathatod."
-      ]
-    },
-    "ping": {
-      "category": "szerver",
-      "summary": "Megmutatja, milyen gyorsan reagál a bot.",
-      "details": [
-        "Gyors ellenőrzés: ha a bot nem válaszol vagy lassúnak tűnik, a `/ping` megmutatja a válaszidőt és a Discord-kapcsolat állapotát."
-      ],
-      "examples": [
-        {
-          "cmd": "/ping",
-          "text": "A bot válaszideje."
-        }
       ]
     },
     "tamogatas": {
@@ -1191,29 +1061,6 @@
         "A hirdetés alapból 20 percig él, a Kezelés gombbal +1 órával hosszabbítható (legfeljebb 18 óráig), és újra értesítheted a rangokat (20 percenként, legfeljebb háromszor).",
         "A játékmódok és a rangok csak ezzel a paranccsal pingelhetők: kézzel begépelve a Discord blokkolja az üzenetet.",
         "A megjegyzésben nem lehet link vagy meghívó."
-      ]
-    },
-    "pug": {
-      "category": "cs2",
-      "summary": "10 fős meccs (PUG): a bot két kiegyensúlyozott csapatot rak össze, a kapitányok felváltva tiltanak a pályákból, és mindkét csapat saját hangszobát kap.",
-      "details": [
-        "A parancs kitesz egy lobbykártyát a csatornába. A többiek a Csatlakozom gombbal állnak be, a Kilépek gombbal léphetnek ki. Ha összejön a 10 fő, a bot két 5 fős csapatot rak össze úgy, hogy az erejük a lehető legközelebb legyen egymáshoz.",
-        "Az erőt a bot a Faceit ELO-dból számolja, ha a `/párosítás` paranccsal összekötötted a Steam-fiókodat. Ha nem, a rangválasztóban beállított rangodból becsül (Faceit-szint, Premier-sáv, Versengő-rang, majd Szárnysegéd-rang), rang nélkül pedig alapértékkel számol. Beálláskor privátban megírja, mivel számol.",
-        "Mindkét csapat kapitánya a csapat legerősebb játékosa. A kapitányok a kártya gombjaival felváltva tiltanak a pályákból, amíg egy marad: az lesz a meccs pályája. Az erősebb csapat kezd, így a döntő, utolsó tiltás a gyengébbé.",
-        "A csapatok saját, privát hangszobát kapnak (csak a csapat tagjai léphetnek be), és a bot átrakja oda a hangban ülő játékosokat. A meccs után a kapitányok vagy a szervező a Meccs vége gombbal zárják le, ekkor a bot törli a hangszobákat."
-      ],
-      "examples": [
-        {
-          "cmd": "/pug",
-          "text": "Új 10 fős lobby: a kártya kikerül a csatornába, a többiek a Csatlakozom gombbal állnak be."
-        }
-      ],
-      "notes": [
-        "Egyszerre egy lobbyban lehetsz, és új lobbyt 2 percenként indíthatsz. Egyszerre legfeljebb 3 lobby gyűjthet játékosokat.",
-        "A lobby 60 perc után lejár, ha addig nem telik meg (minden új beállás újraindítja az időt).",
-        "Egy tiltásra 40 másodperce van a kapitánynak, utána a bot tilt helyette véletlenszerűen.",
-        "Ha a csapatok hangszobái 15 percig üresek, vagy 4 óra eltelt, a meccs magától lezárul.",
-        "A lobbyt a szervező vagy egy admin a Lezárás gombbal bármikor lezárhatja."
       ]
     },
     "1v1": {

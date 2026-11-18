@@ -27,8 +27,17 @@ const STAFF_COMMANDS = new Map([
 ]);
 
 const COMMAND_NAME_ALIASES = new Map([
-  ['inventar', 'raktar'],
-  ['inventory', 'raktar'],
+  ['inventar', 'lada-nyitas'],
+  ['inventory', 'lada-nyitas'],
+  // A 2026-11-18-i szűrés: a megszűnt parancsok nevére keresve az jön fel, ahová beolvadtak.
+  ['raktar', 'lada-nyitas'],
+  ['kredit-rangsor', 'toplista'],
+  ['meghivo-toplista', 'toplista'],
+  ['invites-top', 'toplista'],
+  ['event-toplista', 'toplista'],
+  ['szerver-info', 'aktivitas'],
+  ['profil', 'rank'],
+  ['ping', 'admin'],
   ['lootbox', 'lada-nyitas'],
   ['kredit-info', 'kredit'],
   // A korábbi önálló admin parancsok nevére keresve is az /admin jön fel.

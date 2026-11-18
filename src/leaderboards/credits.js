@@ -1,5 +1,4 @@
 const {
-  SlashCommandBuilder,
   EmbedBuilder,
   MessageFlags,
   ActionRowBuilder,
@@ -191,97 +190,90 @@ async function editMessage(message, pageData, label) {
   }
 }
 
-module.exports = {
-  timeoutMs: COMMAND_TIMEOUT_MS,
-  preventConcurrentUsage: true,
-  busyMessage: 'A kredit rangsor még készül. Várd meg, amíg befejeződik.',
-  data: new SlashCommandBuilder()
-    .setName('kredit-rangsor')
-    .setDescription('A szerver kreditranglistája egyenleg szerint, lapozható.')
-    .addIntegerOption((option) => option
-      .setName('oldal')
-      .setDescription('Melyik oldallal kezdjen? (1-től)')
-      .setMinValue(1)
-      .setRequired(false)),
+// A /toplista „Kredit” kategóriája (2026-11-18-ig önálló /kredit-rangsor parancs; a tulajdonos döntése: a toplisták
+// egy parancs alatt). run(interaction, { page }) – a parancs vagy egy gomb interakciója.
+async function run(interaction, { page: startPage = 1 } = {}) {
+  if (!interaction.guild) {
+    await interaction.reply({
+      content: 'Ezt a parancsot csak szerveren használhatod.',
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
 
-  async execute(interaction) {
-    if (!interaction.guild) {
-      await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren használhatod.',
-        flags: MessageFlags.Ephemeral,
-      });
+  await interaction.deferReply();
+
+  let page = Math.max(1, Number(startPage) || 1);
+
+  let initial;
+  try {
+    initial = await withTimeout(
+      () => buildPage(interaction, page),
+      PAGE_BUILD_TIMEOUT_MS,
+      `Kredit rangsor oldal epites (${page})`,
+    );
+    page = initial.page;
+  } catch (error) {
+    console.error(`Kredit rangsor inicializálása sikertelen: ${error.message}`);
+    await interaction.editReply({
+      content: 'A lista betöltése túl sokáig tartott. Próbáld meg kicsit később.',
+    });
+    return;
+  }
+
+  const message = await editInteractionReply(interaction, initial, `Kredit rangsor reply (${page})`);
+
+  const filter = (componentInteraction) => componentInteraction.customId.startsWith('kredit-rangsor:')
+    && componentInteraction.user.id === interaction.user.id
+    && componentInteraction.message.id === message.id;
+
+  let isUpdating = false;
+  const collector = message.createMessageComponentCollector({
+    filter,
+    time: PAGINATION_TIMEOUT_MS,
+  });
+
+  collector.on('collect', async (button) => {
+    if (isUpdating) {
+      await button.deferUpdate().catch(() => {});
       return;
     }
 
-    await interaction.deferReply();
-
-    let page = Math.max(1, interaction.options.getInteger('oldal') ?? 1);
-
-    let initial;
+    isUpdating = true;
     try {
-      initial = await withTimeout(
-        () => buildPage(interaction, page),
+      const [, action, currentPageRaw] = button.customId.split(':');
+      const currentPage = Number.parseInt(currentPageRaw, 10) || page;
+      const requestedPage = action === 'prev'
+        ? Math.max(1, currentPage - 1)
+        : currentPage + 1;
+
+      await button.deferUpdate().catch(() => {});
+
+      const nextPage = await withTimeout(
+        () => buildPage(interaction, requestedPage),
         PAGE_BUILD_TIMEOUT_MS,
-        `Kredit rangsor oldal epites (${page})`,
+        `Kredit rangsor oldal epites (${requestedPage})`,
       );
-      page = initial.page;
+      page = nextPage.page;
+
+      await editMessage(message, nextPage, `Kredit rangsor oldal kuldes (${requestedPage})`);
     } catch (error) {
-      console.error(`Kredit rangsor inicializálása sikertelen: ${error.message}`);
-      await interaction.editReply({
-        content: 'A lista betöltése túl sokáig tartott. Próbáld meg kicsit később.',
-      });
-      return;
+      console.error(`Kredit rangsor lapváltása sikertelen: ${error.message}`);
+      await button.followUp({
+        content: 'Az oldal betöltése túl sokáig tartott. Próbáld meg újra.',
+        flags: MessageFlags.Ephemeral,
+      }).catch(() => {});
+    } finally {
+      isUpdating = false;
     }
+  });
 
-    const message = await editInteractionReply(interaction, initial, `Kredit rangsor reply (${page})`);
+  collector.on('end', async () => {
+    await message.edit({ components: [] }).catch(() => {});
+  });
+}
 
-    const filter = (componentInteraction) => componentInteraction.customId.startsWith('kredit-rangsor:')
-      && componentInteraction.user.id === interaction.user.id
-      && componentInteraction.message.id === message.id;
-
-    let isUpdating = false;
-    const collector = message.createMessageComponentCollector({
-      filter,
-      time: PAGINATION_TIMEOUT_MS,
-    });
-
-    collector.on('collect', async (button) => {
-      if (isUpdating) {
-        await button.deferUpdate().catch(() => {});
-        return;
-      }
-
-      isUpdating = true;
-      try {
-        const [, action, currentPageRaw] = button.customId.split(':');
-        const currentPage = Number.parseInt(currentPageRaw, 10) || page;
-        const requestedPage = action === 'prev'
-          ? Math.max(1, currentPage - 1)
-          : currentPage + 1;
-
-        await button.deferUpdate().catch(() => {});
-
-        const nextPage = await withTimeout(
-          () => buildPage(interaction, requestedPage),
-          PAGE_BUILD_TIMEOUT_MS,
-          `Kredit rangsor oldal epites (${requestedPage})`,
-        );
-        page = nextPage.page;
-
-        await editMessage(message, nextPage, `Kredit rangsor oldal kuldes (${requestedPage})`);
-      } catch (error) {
-        console.error(`Kredit rangsor lapváltása sikertelen: ${error.message}`);
-        await button.followUp({
-          content: 'Az oldal betöltése túl sokáig tartott. Próbáld meg újra.',
-          flags: MessageFlags.Ephemeral,
-        }).catch(() => {});
-      } finally {
-        isUpdating = false;
-      }
-    });
-
-    collector.on('end', async () => {
-      await message.edit({ components: [] }).catch(() => {});
-    });
-  },
+module.exports = {
+  run,
+  TIMEOUT_MS: COMMAND_TIMEOUT_MS,
 };

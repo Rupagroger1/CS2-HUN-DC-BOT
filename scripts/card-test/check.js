@@ -28,7 +28,6 @@ const DECORATIVE = [
   { module: 'blackjackCard.js', test: (r) => r.text.length === 1 && r.px <= 18 }, // a zseton peremfelirata
   { module: 'rankCard.js', test: (r) => /kredit$/.test(r.text) && r.px >= 16 }, // a kreditkártya 9 jegyű próbaértéke
   { module: '*', test: (r) => /^[\s·•|]+$/.test(r.text) }, // elválasztó pontok
-  { module: 'coinflipCard.js', test: (r) => r.color === '#7a4c06' }, // az érme gravírozása (a kis érmeikonon is)
 ];
 
 function parseColor(value) {

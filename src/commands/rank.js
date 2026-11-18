@@ -1,5 +1,6 @@
 const {
   SlashCommandBuilder,
+  ActionRowBuilder,
   AttachmentBuilder,
   EmbedBuilder,
   MessageFlags,
@@ -13,6 +14,7 @@ const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { getMemberProfileRankPosition } = require('../services/memberRankings');
 const { getLevelTier } = require('../services/levelRoles');
+const { profileButton } = require('../services/profilePanel');
 
 // A helyezés ugyanabból a tagokra szűrt rangsorból jön, mint a /toplista-é, így a kettő egyezik.
 // Ha a szűrt rangsor épp nem érhető el gyorsan (pl. első taglista-lekérés), marad a nyers SQL-helyezés.
@@ -154,11 +156,15 @@ function buildRankFallbackEmbed({
     );
 }
 
-async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload, label) {
+async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload, label, targetUserId) {
   const attachment = new AttachmentBuilder(buffer, { name: 'rank.png' });
-  // A kártya alatt a weboldalas szerkesztő gombja (ha be van állítva); bárki megnyomhatja, a sajátját szerkeszti.
+  // A kártya alatt: „Részletes profil” (2026-11-18 óta a /profil helyett; bárki megnyomhatja, privátban kapja a kártya
+  // gazdájának profilját) és a weboldalas szerkesztő gombja (ha be van állítva; bárki megnyomhatja, a sajátját szerkeszti).
   const editorRow = interaction.client?.cardEditor?.buildOpenRow?.() ?? null;
-  const components = editorRow ? [editorRow] : [];
+  const components = [new ActionRowBuilder().addComponents(
+    profileButton(targetUserId),
+    ...(editorRow?.components ?? []),
+  )];
   try {
     await withTimeout(
       () => interaction.editReply({ files: [attachment], components }),
@@ -308,6 +314,7 @@ module.exports = {
           cached,
           fallbackPayload,
           `Rank kep kuldes (${targetUser.id})`,
+          targetUser.id,
         );
         return;
       }
@@ -325,6 +332,7 @@ module.exports = {
         cardBuffer,
         fallbackPayload,
         `Rank kep kuldes (${targetUser.id})`,
+        targetUser.id,
       );
     } catch (error) {
       console.error(`Rangkártya generálása sikertelen: ${error.message}`);

@@ -721,8 +721,8 @@ async function main() {
   });
 
   // Parancsok és gombok
-  await step('/ping', () => client.emit(djs.Events.InteractionCreate, makeChatInput(regular, 'ping')), 1000);
-  await step('/ping túl gyorsan', () => client.emit(djs.Events.InteractionCreate, makeChatInput(regular, 'ping')), 5000);
+  await step('/avatár', () => client.emit(djs.Events.InteractionCreate, makeChatInput(regular, 'avatar')), 1000);
+  await step('/avatár túl gyorsan', () => client.emit(djs.Events.InteractionCreate, makeChatInput(regular, 'avatar')), 5000);
   await step('ismeretlen parancs', () => client.emit(djs.Events.InteractionCreate, makeChatInput(regular, 'nincsilyen')));
   await step('emojis bemenet', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'kredit-kuldes', [
     { name: 'tag', type: 6, value: regular.id, user: regular.user, member: regular },
@@ -736,11 +736,10 @@ async function main() {
   ])), 5000);
   await step('/támogatás', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'tamogatas')), 5000);
   await step('/help', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'help')), 5000);
-  await step('/pug', () => client.emit(djs.Events.InteractionCreate, makeChatInput(veteran, 'pug')), 5000);
   await step('gyors kattintássorozat', async () => {
     for (let i = 0; i < 10; i += 1) client.emit(djs.Events.InteractionCreate, makeButton(regular, `proba:gomb:${i}`));
   }, 5000);
-  for (const customId of ['ticket:open', 'raid:release', 'nuke:planned:1', 'giveaway:join:1', 'selfrole:premier', 'lfg:join:1', 'pug:join:1']) {
+  for (const customId of ['ticket:open', 'raid:release', 'nuke:planned:1', 'giveaway:join:1', 'selfrole:premier', 'lfg:join:1', 'event:toplista', 'lada:raktar', 'profil:open:1']) {
     // eslint-disable-next-line no-await-in-loop
     await step(`gomb ${customId}`, () => client.emit(djs.Events.InteractionCreate, makeButton(veteran, customId)), 3000);
   }

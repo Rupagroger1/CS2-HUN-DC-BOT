@@ -191,7 +191,12 @@ function cardText(message) {
       return buffer;
     },
   });
-  const toplistCommand = env.load('event-toplista');
+  // 2026-11-18 óta nincs önálló /event-toplista: a /toplista „Event” kategóriája (és az /event Toplista gombja).
+  const toplistaCommand = env.load('toplista');
+  const toplistCommand = {
+    ...toplistaCommand,
+    data: { name: 'toplista', toJSON: () => toplistaCommand.data.toJSON() },
+  };
   const pngSize = (buffer) => [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
 
   let manager = new GiveawayManager(client, { pollIntervalMs: HOUR });
@@ -252,7 +257,7 @@ function cardText(message) {
     return interaction;
   }
   async function runToplist(user, options = {}) {
-    const interaction = world.command(toplistCommand, user, options);
+    const interaction = world.command(toplistCommand, user, { kategoria: 'event', ...options });
     await env.advance(1500);
     await interaction.done;
     return interaction;
@@ -319,8 +324,8 @@ function cardText(message) {
     check('a poszton a feltétel: 100 pont, 1 üzenet = 1, 3 perc voice = 1, jegyek, 30 napos fiók',
       /100 aktivitási pont/.test(rule) && /1 üzenet = 1 pont · 3 perc voice = 1 pont/.test(rule)
       && /200 pont = 2 jegy · 300 pont = 3 jegy/.test(rule) && /30 napos/.test(rule), rule);
-    check('a poszton a meghívás szabálya, a /event és a /event-toplista', /Meghívott barát, aki aktív lesz \(min\. 20 pont\): \+1 jegy \(max\. \+2\)/.test(rule)
-      && /\/event\*\*/.test(rule) && /\/event-toplista/.test(rule), rule);
+    check('a poszton a meghívás szabálya, a /event és a /toplista (a megszűnt /event-toplista helyett)', /Meghívott barát, aki aktív lesz \(min\. 20 pont\): \+1 jegy \(max\. \+2\)/.test(rule)
+      && /\/event\*\*/.test(rule) && /\/toplista\*\* → Event/.test(rule) && !/event-toplista/.test(rule), rule);
     check('a gomb felirata: Jelentkezés / állásom', post?.buttons()[0]?.label === 'Jelentkezés / állásom', JSON.stringify(post?.buttons()));
     const all = await giveaways.listRecentGiveaways(guild.id);
     giveaway = await giveaways.getGiveawayById(all[0].id);
@@ -533,6 +538,16 @@ function cardText(message) {
     check('gombok: Jelentkezés / állásom (a nyereményjátéké) és a posztra mutató',
       buttons.some((button) => button.customId === `giveaway:join:${giveaway.id}` && button.label === 'Jelentkezés / állásom') && buttons.some((button) => button.url?.includes(post.id)),
       JSON.stringify(buttons));
+    // A „Toplista” gomb (a megszűnt /event-toplista helyett): az index.js kezeli, a kattintó privátban kapja a toplistát.
+    check('gomb: Toplista', buttons.some((button) => button.customId === 'event:toplista' && button.label === 'Toplista'), JSON.stringify(buttons));
+    const listsBefore = listCalls.length;
+    const toplistPress = world.press(chatter, mine.replyMessage, 'event:toplista');
+    const eventBoard = require(src('leaderboards/event.js'));
+    const pressed = eventBoard.run(toplistPress, { ephemeral: true });
+    await env.advance(1500);
+    await pressed;
+    check('a Toplista gomb privátban mutatja az event toplistáját', toplistPress.replyMessage?.ephemeral === true && listCalls.length === listsBefore + 1,
+      `${toplistPress.replyMessage?.ephemeral} ${listCalls.length - listsBefore}`);
 
     await runEvent(voicer);
     check('helyezés: a legtöbb pont (20 óra voice = 400) az első hely', lastCard().data.rank === 1 && lastCard().data.standing.points === 400, JSON.stringify(lastCard().data.rank));

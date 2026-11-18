@@ -14,6 +14,10 @@ const { openCrate, sellItem } = require('../services/economy');
 const { withTimeout } = require('../services/asyncUtils');
 const { formatNumber } = require('../services/leaderboardCard');
 const { renderCrateCard, loadCardImages, isSpecialItem } = require('../services/crateCard');
+const { INVENTORY_BUTTON_ID, inventoryButton, openInventory } = require('../services/inventoryPanel');
+
+// A láda-választó „Raktáram” eleme (a crates.json-ban nincs ilyen azonosítójú láda).
+const INVENTORY_CHOICE = 'raktar';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -133,6 +137,8 @@ function decisionRow(itemId, userId, sellValue) {
 }
 
 // A döntés után egyetlen, letiltott gomb mutatja, mi lett a tárggyal.
+// A döntés utáni sor: a letiltott állapotgomb és a „Raktárom” (2026-11-18 óta a /raktár helyett; bárki megnyomhatja,
+// a saját raktárát kapja privátban, index.js → services/inventoryPanel.js).
 function outcomeRow(itemId, label, style) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -140,6 +146,7 @@ function outcomeRow(itemId, label, style) {
       .setLabel(label)
       .setStyle(style)
       .setDisabled(true),
+    inventoryButton(),
   );
 }
 
@@ -248,11 +255,11 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('lada-nyitas')
     .setNameLocalization('hu', 'láda-nyitás')
-    .setDescription('Kinyit egy ládát kreditért.')
+    .setDescription('Kinyit egy ládát kreditért. A választóban a „Raktáram” elem a skinjeidet mutatja (eladás).')
     .addStringOption((option) => option
       .setName('lada')
       .setNameLocalization('hu', 'láda')
-      .setDescription('Melyik ládát nyitod ki?')
+      .setDescription('Melyik ládát nyitod ki? (Vagy „Raktáram”: a skinjeid, láda nyitása nélkül.)')
       .setRequired(false)
       .setAutocomplete(true)),
   rateLimitMs: 4500,
@@ -268,6 +275,12 @@ module.exports = {
       await interaction.reply({
         content: 'Ezt a parancsot csak szerveren használhatod.',
       });
+      return;
+    }
+
+    // A láda-választó „Raktáram” eleme: nem nyit ládát, a saját raktárat nyitja meg (privátban).
+    if (interaction.options.getString('lada') === INVENTORY_CHOICE) {
+      await openInventory(interaction);
       return;
     }
 
@@ -400,7 +413,8 @@ module.exports = {
       return;
     }
 
-    const filter = (i) => i.message.id === message.id;
+    // A „Raktárom” gombot az index.js kezeli (bárkié), nem ez a gyűjtő.
+    const filter = (i) => i.message.id === message.id && i.customId !== INVENTORY_BUTTON_ID;
     const collector = message.createMessageComponentCollector({ time: DECISION_WINDOW_MS, filter });
 
     collector.on('collect', async (btn) => {
@@ -475,13 +489,15 @@ module.exports = {
     const focused = interaction.options.getFocused(true);
     const search = (focused?.value ?? '').toLowerCase();
     const crates = crateService.getEnabledCrates();
+    const inventoryChoice = !search || 'raktáram raktaram inventory'.includes(search)
+      ? [{ name: '📦 Raktáram – a skinjeid böngészése és eladása (nem nyit ládát)', value: INVENTORY_CHOICE }]
+      : [];
     const choices = crates
       .filter((c) => c.id.toLowerCase().includes(search) || c.name.toLowerCase().includes(search))
-      .slice(0, 25)
       .map((crate) => ({
         name: `${crate.name} · ${credits(crate.price)}`,
         value: crate.id,
       }));
-    await interaction.respond(choices);
+    await interaction.respond([...inventoryChoice, ...choices].slice(0, 25));
   },
 };

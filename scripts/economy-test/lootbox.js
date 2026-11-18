@@ -36,7 +36,18 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
     },
   });
   const lootbox = env.load('lootbox');
-  const raktar = env.load('raktar');
+  // 2026-11-18 óta nincs önálló /raktár: a /láda-nyitás „Raktárom” gombja és „Raktáram” eleme nyitja
+  // (services/inventoryPanel.js). A raktár-próbák egy próbaparancson át futnak (ugyanaz az openInventory, a régi
+  // szűrőkkel), a két új bejáratot külön szakasz próbálja ki.
+  const inventoryPanel = require(src('services/inventoryPanel.js'));
+  const raktar = {
+    data: { name: 'raktar', toJSON: () => ({ name: 'raktar' }) },
+    execute: (interaction) => inventoryPanel.openInventory(interaction, {
+      page: interaction.options.getInteger('oldal') ?? 1,
+      crateId: interaction.options.getString('lada'),
+      orderBy: interaction.options.getString('rendezes') ?? 'newest',
+    }),
+  };
   const crate = crates[0];
 
   // A végeredmény: a kép alt-szövege („… Eladási érték: 4 150 kredit. Új egyenleg: 45 850 kredit.”), vagy ha a kép
@@ -95,7 +106,8 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
     check('az eladási érték egyszer jóváírva', (await env.balance(user)) === expected, `${await env.balance(user)} (érték: ${value})`);
     check('a tárgy eladottnak jelölve', (await itemCount(user)) === 0);
     const outcome = message.buttons()[0];
-    check('egy letiltott gomb mutatja a bevételt és az egyenleget', message.buttons().length === 1 && outcome.disabled
+    check('egy letiltott gomb mutatja a bevételt és az egyenleget, mellette a Raktárom', message.buttons().length === 2 && outcome.disabled
+      && message.buttons()[1].customId === 'lada:raktar' && !message.buttons()[1].disabled
       && /Eladva/.test(outcome.label) && outcome.label.replace(/\s/g, '').includes(`+${value}kredit`) && outcome.label.replace(/\s/g, '').includes(`${expected}kredit`), outcome?.label);
   });
 
@@ -104,11 +116,12 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
     const kept = await open(user);
     world.click(user, kept.replyMessage, keepButton);
     await env.advance(1000);
-    check('megtartás után letiltott „A raktárba került” gomb', kept.replyMessage.activeButtons().length === 0 && /raktárba került/.test(kept.replyMessage.buttons()[0]?.label ?? ''));
+    const onlyInventory = (message) => message.activeButtons().map((b) => b.customId).join(',') === 'lada:raktar';
+    check('megtartás után letiltott „A raktárba került” gomb (és a Raktárom)', onlyInventory(kept.replyMessage) && /raktárba került/.test(kept.replyMessage.buttons()[0]?.label ?? ''));
     const expired = await open(user);
     await env.advance(61_000);
     check('mindkét tárgy a raktárban', (await itemCount(user)) === 2);
-    check('a lejárt üzeneten nem marad aktív gomb', expired.replyMessage.activeButtons().length === 0);
+    check('a lejárt üzeneten csak a Raktárom marad aktív', onlyInventory(expired.replyMessage));
     check('lejáratkor is látszik, hogy a raktárba került', /raktárba került/.test(expired.replyMessage.buttons()[0]?.label ?? ''));
     check('csak a két láda ára vonódott le', (await env.balance(user)) === 50_000 - 2 * crate.price);
   });
@@ -306,6 +319,40 @@ const { boot, createRunner, parseNumber, SRC_ROOT, src } = require('./harness.js
     await env.advance(2000);
     check('mind a 15 tárgy eladva', (await itemCount(user)) === 0);
     check('a jóváírt összeg a megerősítésben ígért', (await env.balance(user)) === promised && promised > 0, `${await env.balance(user)} / ${promised}`);
+  });
+
+  await section('RK4 a /raktár helyett: „Raktáram” a láda-választóban és „Raktárom” gomb a láda alatt', async () => {
+    const user = await env.user('Gyujtogeto', 50_000);
+    await fillInventory(user, 2);
+    // A láda-választó (autocomplete): üres keresésnél az első elem a raktár.
+    const offered = [];
+    await lootbox.autocomplete({
+      client: world.client,
+      options: { getFocused: () => ({ name: 'lada', value: '' }) },
+      respond: async (choices) => { offered.push(...choices); },
+    });
+    check('a láda-választó első eleme a „Raktáram”', offered[0]?.value === 'raktar' && /Raktáram/.test(offered[0]?.name ?? '') && offered.length <= 25, JSON.stringify(offered.slice(0, 2)));
+    const searched = [];
+    await lootbox.autocomplete({
+      client: world.client,
+      options: { getFocused: () => ({ name: 'lada', value: crate.name.slice(0, 4).toLowerCase() }) },
+      respond: async (choices) => { searched.push(...choices); },
+    });
+    check('ládanévre keresve a „Raktáram” nem zavar', searched.every((choice) => choice.value !== 'raktar') && searched.some((choice) => choice.value === crate.id), JSON.stringify(searched));
+    const before = await env.balance(user);
+    const command = world.command(lootbox, user, { lada: 'raktar' });
+    await env.until(() => /Virtuális raktár/.test(command.replyMessage?.title() ?? ''), { maxMs: 10_000 });
+    check('a „Raktáram” a raktárat nyitja, privátban', command.replyMessage?.ephemeral === true && /Virtuális raktár/.test(command.replyMessage?.title() ?? ''));
+    check('nem nyitott ládát, nem vont le kreditet', (await env.balance(user)) === before && (await itemCount(user)) === 2);
+    // A láda alatti „Raktárom” gomb: egy másik tag is megnyomhatja, ő a saját raktárát kapja (az index.js kezeli).
+    const opened = await open(user);
+    const other = await env.user('Kivancsi', 0);
+    await fillInventory(other, 1);
+    const press = world.press(other, opened.replyMessage, 'lada:raktar');
+    check('a láda üzenetének gyűjtője nem kezeli (nem „Ez nem a te nyereményed”)', (await press.delivered) === false);
+    await inventoryPanel.openInventory(press);
+    await env.until(() => /Virtuális raktár/.test(press.replyMessage?.title() ?? ''), { maxMs: 10_000 });
+    check('a gomb megnyomója a saját raktárát kapja, privátban', press.replyMessage?.ephemeral === true && /1 db/.test(press.replyMessage?.text() ?? ''), press.replyMessage?.text());
   });
 
   finish();

@@ -22,7 +22,13 @@ const { boot, createRunner } = require('./harness.js');
       return Buffer.from('kamu-png');
     },
   });
-  const game = env.load('profil');
+  // 2026-11-18 óta nincs önálló /profil: a /rank kártya „Részletes profil” gombja nyitja (services/profilePanel.js). A
+  // próbák a profil logikáját egy próbaparancson át futtatják (ugyanaz a showProfile), a gombot külön szakasz próbálja ki.
+  const profilePanel = require(src('services/profilePanel.js'));
+  const game = {
+    data: { name: 'profil', toJSON: () => ({ name: 'profil' }) },
+    execute: (interaction) => profilePanel.showProfile(interaction, interaction.options.getUser('tag') ?? interaction.user),
+  };
   const scores = require(src('services/skinQuizScores.js'));
   const { VIP_ROLE_ID } = require(src('services/vipReward.js'));
   const raw = () => env.db.raw;
@@ -132,6 +138,34 @@ const { boot, createRunner } = require('./harness.js');
       if (buffer.length > 10_000) ok += 1;
     }
     check('mind a három kártya elkészül', ok === views.length, `${ok}/${views.length}`);
+  });
+
+  await section('PR5 a /profil helyett: a /rank kártya „Részletes profil” gombja', async () => {
+    const rank = env.load('rank');
+    const owner = await env.user('Rangos', 4321);
+    await stats(owner, { textXP: 5000, voiceXP: 2000, messages: 321 });
+    const command = world.command(rank, owner, {});
+    // A rangkártya rajzolása valódi időt kér (a virtuális óra tekerése a rajzoló időkorlátját futtatná le): valódi időben várunk.
+    const { real } = require('./clock.js');
+    const deadline = real.dateNow() + 30_000;
+    while (real.dateNow() < deadline && !(command.replyMessage && !command.replyMessage.loading && command.replyMessage.buttons().length > 0)) {
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => { real.setTimeout(resolve, 20); });
+    }
+    const button = command.replyMessage?.buttons().find((b) => b.label === 'Részletes profil');
+    check('a rangkártya alatt ott a „Részletes profil” gomb, a kártya gazdájára szólva', button?.customId === `profil:open:${owner.id}`, JSON.stringify(command.replyMessage?.buttons()));
+    // Egy másik tag nyomja meg (az index.js kezeli): ő privátban kapja a kártya gazdájának profilját.
+    const viewer = await env.user('Nezelodo', 0);
+    const press = world.press(viewer, command.replyMessage, button.customId);
+    check('a gombot a profil-kezelő ismeri fel', profilePanel.isProfileButton(button.customId));
+    const done = profilePanel.handleProfileButton(press);
+    await env.until(() => (press.replyMessage && !press.replyMessage.loading) || press.privateTexts().length > 0, { maxMs: 30_000 });
+    await done;
+    check('privát válasz (csak a megnyomó látja)', press.replyMessage?.ephemeral === true);
+    check('a kártya gazdájának profilja (név, kredit)', /Név: Rangos/.test(altOf(press.replyMessage)) && fieldOf(press.replyMessage, 'Kredit') === '4 321', altOf(press.replyMessage));
+    const bogus = world.press(viewer, command.replyMessage, 'profil:open:123');
+    await profilePanel.handleProfileButton(bogus);
+    check('hibás azonosítóval nem történik semmi', !bogus.replyMessage);
   });
 
   finish();

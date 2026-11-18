@@ -63,7 +63,7 @@ function buildReminder({ activity, state, giveaway, standing, guildName }) {
       `Ha most jelentkezel: ${activity.ticketText(state, standing)}.`,
       `Sorsolás: <t:${unix(state.endTime)}:F> (<t:${unix(state.endTime)}:R>).`,
     ].join('\n'))
-    .setFooter({ text: 'Ezt az üzenetet csak egyszer kapod meg. Az állásod a szerveren: /event · toplista: /event-toplista' });
+    .setFooter({ text: 'Ezt az üzenetet csak egyszer kapod meg. Az állásod és a toplista a szerveren: /event' });
   const components = [new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setStyle(ButtonStyle.Link)

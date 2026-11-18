@@ -121,6 +121,11 @@
   color: var(--blue);
 }
 
+.updlog__tag--bot {
+  border-color: rgba(61, 220, 132, 0.4);
+  color: var(--green);
+}
+
 .doc .updlog__body h3 {
   margin: 2px 0 0;
   font-size: 22px;

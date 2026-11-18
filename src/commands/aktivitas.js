@@ -1,5 +1,8 @@
 const {
   SlashCommandBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   EmbedBuilder,
   AttachmentBuilder,
   MessageFlags,
@@ -22,7 +25,30 @@ const {
   formatSigned,
 } = require('../services/activityCard');
 
+const { buildServerInfoView } = require('../services/serverInfoView');
+
 const TOP_LIMIT = 5;
+// Két fül (a tulajdonos döntése, 2026-11-18: a /szerver-infó beolvadt ide): Aktivitás és Szerver adatlapja. Bárki
+// válthat (csak nézet), 5 percig; utána a fülek eltűnnek, az adatlap linkjei maradnak.
+const TAB_PREFIX = 'aktivitas:tab:';
+const TAB_TIMEOUT_MS = 5 * 60_000;
+
+function tabRow(active) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TAB_PREFIX}aktivitas`)
+      .setLabel('Aktivitás')
+      .setEmoji('📊')
+      .setStyle(active === 'aktivitas' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+      .setDisabled(active === 'aktivitas'),
+    new ButtonBuilder()
+      .setCustomId(`${TAB_PREFIX}adatlap`)
+      .setLabel('Szerver adatlapja')
+      .setEmoji('🏛️')
+      .setStyle(active === 'adatlap' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+      .setDisabled(active === 'adatlap'),
+  );
+}
 const SUMMARY_TIMEOUT_MS = Number.parseInt(process.env.ACTIVITY_SUMMARY_TIMEOUT_MS ?? '10000', 10);
 const RENDER_TIMEOUT_MS = Number.parseInt(process.env.ACTIVITY_RENDER_TIMEOUT_MS ?? '15000', 10);
 const USER_FETCH_TIMEOUT_MS = 4000;
@@ -124,7 +150,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('aktivitas')
     .setNameLocalization('hu', 'aktivitás')
-    .setDescription('Szerveraktivitás: üzenetek, voice-csúcs, voice-idő és toplisták napi vagy heti bontásban.')
+    .setDescription('Szerverstatisztika: aktivitás (üzenetek, voice, toplisták) és a szerver adatlapja egy helyen.')
     .addStringOption((option) => option
       .setName('idoszak')
       .setNameLocalization('hu', 'időszak')
@@ -180,21 +206,59 @@ module.exports = {
 
     // Csak a kép megy ki: minden adat rajta van (a mellé írt szöveget úgysem olvasta senki).
     const rows = { chatters, voiceUsers, channels };
-    let image;
+    let activityView;
     try {
-      image = await withTimeout(
+      const image = await withTimeout(
         () => renderActivityCard({ summary, rows }),
         RENDER_TIMEOUT_MS,
         'Aktivitás kártya render',
       );
+      activityView = { files: [new AttachmentBuilder(image, { name: `aktivitas-${summary.period.key}.png` })], embeds: [] };
     } catch (error) {
       console.error(`Aktivitás kártya renderelése sikertelen: ${error.message}`);
-      await interaction.editReply({ embeds: [buildFallbackEmbed(summary, rows)], allowedMentions: { parse: [] } });
-      return;
+      activityView = { files: [], embeds: [buildFallbackEmbed(summary, rows)] };
     }
-    await interaction.editReply({
-      files: [new AttachmentBuilder(image, { name: `aktivitas-${summary.period.key}.png` })],
-      allowedMentions: { parse: [] },
+    let sheetView = null;
+    let active = 'aktivitas';
+    const payload = ({ tabs = true } = {}) => {
+      const view = active === 'adatlap' ? sheetView : activityView;
+      const links = active === 'adatlap' ? sheetView?.linkRows ?? [] : [];
+      return {
+        files: view.files,
+        embeds: view.embeds,
+        attachments: [],
+        components: [...(tabs ? [tabRow(active)] : []), ...links],
+        allowedMentions: { parse: [] },
+      };
+    };
+    const message = await interaction.editReply(payload());
+    if (typeof message?.createMessageComponentCollector !== 'function') return;
+    const collector = message.createMessageComponentCollector({
+      filter: (button) => button.customId.startsWith(TAB_PREFIX),
+      time: TAB_TIMEOUT_MS,
+    });
+    let switching = false;
+    collector.on('collect', async (button) => {
+      const target = button.customId.slice(TAB_PREFIX.length);
+      if (switching || target === active || !['aktivitas', 'adatlap'].includes(target)) {
+        await button.deferUpdate().catch(() => {});
+        return;
+      }
+      switching = true;
+      try {
+        await button.deferUpdate();
+        if (target === 'adatlap' && !sheetView) sheetView = await buildServerInfoView(guild);
+        active = target;
+        await button.editReply(payload());
+      } catch (error) {
+        console.error(`Aktivitás fülváltás sikertelen: ${error.message}`);
+      } finally {
+        switching = false;
+      }
+    });
+    collector.on('end', async () => {
+      // A fülek lejárnak, a látható nézet (és az adatlap linkjei) maradnak.
+      await interaction.editReply({ components: payload({ tabs: false }).components }).catch(() => {});
     });
   },
 };

@@ -47,7 +47,11 @@ megnézhető.
 - A kártya alatt a nyereményjáték gombja (bárki megnyomhatja: a saját állását látja privátban, és ha megvan a pontja,
   bekerül) és a posztra mutató gomb. Ha a kép nem készül el, egy embed mutatja ugyanezt.
 
-## /event-toplista [oldal]
+## Event-toplista: /toplista kategória:Event, és az /event „Toplista” gombja
+
+2026-11-18-ig önálló /event-toplista parancs volt (a parancsok szűrésekor beolvadt). A /toplista Event kategóriája
+nyilvános kártyát küld (oldal opcióval); az /event kártya alatti Toplista gombra a kattintó privátban kapja, a saját
+oldalánál.
 
 A pontgyűjtők rangsora egy nyilvános kártyán (`src/services/eventLeaderboardCard.js`), hogy feltűnjön: sokaknak megvan a
 pontja, de nem jelentkeztek, mert nem tudnak a gombról. Mint a /event, a #bot-parancsok szobában fut.
@@ -64,7 +68,7 @@ pontja, de nem jelentkeztek, mert nem tudnak a gombról. Mint a /event, a #bot-p
   jelentkezés gombja marad. Ha a kép nem készül el, egy embed mutatja ugyanezt.
 - Csak a szerveren lévő, valódi tagok szerepelnek (a kilépettek a sorsoláson úgyis kimaradnak), és a helyezés ugyanaz,
   mint a /event kártyáján (`src/services/eventLeaderboard.js`). A pontok legfeljebb egy percesek.
-- A nyereményjáték posztján a feltétel alatt: „Az állásod: /event · toplista: /event-toplista”.
+- A nyereményjáték posztján a feltétel alatt: „Az állásod és a toplista: /event (vagy /toplista → Event)”.
 
 ## Jelentkezési emlékeztető (privát üzenet)
 
@@ -94,7 +98,7 @@ nyeremény felajánlói (felhasználónév: `k0py_`, `ronin_002`) szándékosan 
 (`EXCLUDED_USERNAMES`).
 
 - Senkit nem pingel (a tulajdonos maga pingel).
-- A kép a /event-toplista stílusában: fejléc „COMMUNITY EVENT · UTOLSÓ HÍVÁS” felirattal, nagy narancs számmal hány tagnak
+- A kép az event-toplista stílusában: fejléc „COMMUNITY EVENT · UTOLSÓ HÍVÁS” felirattal, nagy narancs számmal hány tagnak
   van meg a pontja úgy, hogy még nincs bent, mellette „Holnap 17:56-kor sorsolás – jelentkezz most!” (budapesti idő
   szerint „Ma” / „Holnap”, messzebb a dátum). Alatta ezek a tagok a legtöbb ponttal kezdve (legfeljebb 20, két oszlopban),
   a toplista-helyezésükkel és a pontjukkal; ha többen vannak, a láblécben „+N további tag”.
@@ -161,7 +165,7 @@ adatbázis-hiba, jegyek, a vége utáni üzenet, kilépett jelentkező, lezárá
 a súlyozás aránya (6000 sorsolással), és hogy a feltétel nélküli nyereményjáték változatlanul működik. A meghívásoknál:
 érvényes meghívott üzenettel és voice-szal, kevés pont, friss fiók, visszatérő tag, az event előtt belépett, a +2-es
 plafon, kilépett meghívott, és hogy pont nélkül a meghívás nem ad jegyet. A /event minden állapota (bent van, pont
-nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), a /event-toplista (sorrend és azonos
+nélkül, fiatal fiók, jelentkezhet → a gombjával be is kerül, nincs event), az event-toplista (sorrend és azonos
 helyezés, a kilépett pontgyűjtő kimarad, állapotok és jegyek, a „még nincs bent” számláló, a kiadó helye, a /event-tel
 egyező helyezés, lapozás, más nem lapozhat, Az én helyem, a toplista gombjával jelentkezés, embed-tartalék, túl nagy
 oldalszám, a lapozó lejárta, nincs event; `CARD_PREVIEW_DIR=<mappa>` a kártyák képét is kimenti), a jelentkezési

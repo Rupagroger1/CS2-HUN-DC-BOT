@@ -9,7 +9,6 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const FILES = [
-  ['coinflip.js', '/fej-vagy-írás'],
   ['blackjack.js', '/blackjack (bot ellen és párbaj)'],
   ['slot.js', '/nyerőgép'],
   ['mines.js', '/aknamező'],
@@ -17,13 +16,13 @@ const FILES = [
   ['reflex.js', '/reflex'],
   ['skinquiz.js', '/skinkvíz'],
   ['roulette.js', '/rulett'],
-  ['profile.js', '/profil'],
+  ['profile.js', 'Részletes profil (/rank gomb)'],
   ['challenge.js', '/kihívás'],
   ['parositas.js', '/párosítás'],
-  ['usage.js', '/admin parancshasználat'],
+  ['usage.js', '/admin parancshasználat és ping'],
   ['transfer.js', '/kredit-küldés'],
   ['rob.js', '/rablás'],
-  ['lootbox.js', '/láda-nyitás és /raktár'],
+  ['lootbox.js', '/láda-nyitás és a raktár'],
   ['card-editor.js', 'weboldalas rangkártya-szerkesztő'],
 ];
 

@@ -9,14 +9,16 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 
 | Terület | Parancsok | Röviden |
 | --- | --- | --- |
-| Szintek és statisztika | `/rank`, `/profil`, `/toplista`, `/aktivitás`, `/szerver-infó`, `/stat`, `/invites`, `/meghívó-toplista` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
-| Kredit és játékok | `/kredit`, `/kredit-küldés`, `/kredit-rangsor`, `/bolt`, `/raktár`, `/láda-nyitás`, `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/fej-vagy-írás`, `/rablás` | Szerverpénz aktivitásért, napi jutalom, bolt (témák, boosterek, díszek), kaszinó, ládák, rablás |
-| Közösség | `/csapattárs`, `/pug`, `/1v1`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/ping` | Csapatkereső, 10 fős meccs, a közösségi 1v1 szerver (állapot, ELO-toplista, profil), Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz) |
-| Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
+| Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, meghívók, event), `/aktivitás` (a szerver adatlapjával), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
+| Kredit és játékok | `/kredit`, `/kredit-küldés`, `/bolt`, `/láda-nyitás` (a raktárral), `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/rablás` | Szerverpénz aktivitásért, bolt (témák, boosterek, díszek), kaszinó, ládák és raktár, rablás |
+| Közösség | `/csapattárs`, `/1v1`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, a közösségi 1v1 szerver (állapot, ELO-toplista, profil, kihívás kreditre), Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
+| Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók, parancshasználat, ping (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
 
 A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintlépési értesítések, CS2-hírek magyarul,
 naplózás a #log csatornába, és többrétegű védelem (csalók, raid, „nuke”, spam, idegen meghívók).
-A parancsok részletes leírása a weboldalon van: cs2hun.hu/parancsok.
+A parancsok részletes leírása a weboldalon van: cs2hun.hu/parancsok. 2026-11-18-án a használati adatok alapján
+(`/admin parancshasználat`) a hasonlót mutató parancsok összevonódtak, a szinte sosem használtak (`/pug`, `/fej-vagy-írás`)
+megszűntek, a `/ping` az `/admin` alá került.
 
 ---
 
@@ -98,11 +100,10 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 - Bolt: `activeEffects.js` és `activeEffectShop.js` (boosterek), `cardThemeShop.js` (témák), `avatarDecoShop.js` (díszek),
   `cardEditor.js` és `cardEditorRelay.js` (rangkártya-szerkesztő a weboldalon).
 
-**Csapatkereső és PUG**
+**Csapatkereső**
 - `services/lfgManager.js` (a csapatkereső motorja), `lfgCard.js`, `lfgViews.js`, `lfgModes.js`, `lfgRanks.js`, `lfgTime.js`,
   `lfgText.js`, `lfgRouting.js`, `lfgRoleLock.js`, `lfgAutoMod.js`, `rolePingLedger.js`, `teammateSearchRouter.js`, `teammateSearchNotices.js`.
   Leírás: [docs/csapatkereso.md](docs/csapatkereso.md).
-- `services/pugManager.js`, `pugRating.js`, `pugViews.js` – 10 fős sorbaállás. Leírás: [docs/pug.md](docs/pug.md).
 
 **Közösségi 1v1 szerver**
 - `services/arenaServer.js` (a szerver figyelése, állapotkártya, a weboldal 1v1 oldalának adata), `a2sQuery.js` (a CS2
@@ -184,7 +185,6 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [biztonsagi-vedelem.md](docs/biztonsagi-vedelem.md) | Mit véd a bot, mikor avatkozik be, mi állítható |
 | [automod.md](docs/automod.md) | A Discord AutoMod-szabályai |
 | [csapatkereso.md](docs/csapatkereso.md) | A `/csapattárs` csapatkereső |
-| [pug.md](docs/pug.md) | A `/pug` 10 fős sorbaállás |
 | [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az `/1v1`, az ELO-toplista és a `/kihívás` |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |

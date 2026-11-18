@@ -16,6 +16,18 @@ const {
   renderRankedListCard,
 } = require('../services/leaderboardCard');
 const { getMemberProfileRanking } = require('../services/memberRankings');
+// A többi toplista (a tulajdonos döntése, 2026-11-18: „sok parancs majdnem ugyanazt mutatja”, egy /toplista alatt
+// kategóriákkal). Korábban önálló parancsok voltak: /kredit-rangsor, /meghívó-toplista, /event-toplista.
+const creditBoard = require('../leaderboards/credits');
+const inviteBoard = require('../leaderboards/invites');
+const eventBoard = require('../leaderboards/event');
+
+const CATEGORIES = [
+  { name: 'Szint (profilszint, alapból)', value: 'szint' },
+  { name: 'Kredit (egyenleg szerint)', value: 'kredit' },
+  { name: 'Meghívók', value: 'meghivok' },
+  { name: 'Event (Community Event pontjai)', value: 'event' },
+];
 
 const TOPLIST_LIMIT = (() => {
   const raw = Number.parseInt(process.env.TOPLIST_ITEMS_PER_PAGE ?? '10', 10);
@@ -221,13 +233,19 @@ async function editToplistMessage(message, pageData, label) {
 }
 
 module.exports = {
-  timeoutMs: TOPLIST_COMMAND_TIMEOUT_MS,
+  timeoutMs: Math.max(TOPLIST_COMMAND_TIMEOUT_MS, creditBoard.TIMEOUT_MS, inviteBoard.TIMEOUT_MS, eventBoard.TIMEOUT_MS),
   disableAutoPrivateReplyTransport: true,
   preventConcurrentUsage: true,
   busyMessage: 'A toplistád még készül. Várd meg, amíg befejeződik.',
   data: new SlashCommandBuilder()
     .setName('toplista')
-    .setDescription('Profilszint szerinti toplista, lapozható.')
+    .setDescription('Toplisták egy helyen: szint, kredit, meghívók, Community Event. Lapozható.')
+    .addStringOption((option) => option
+      .setName('kategoria')
+      .setNameLocalization('hu', 'kategória')
+      .setDescription('Melyik toplista? (Alapból a profilszint szerinti.)')
+      .addChoices(...CATEGORIES)
+      .setRequired(false))
     .addIntegerOption((option) => option
       .setName('oldal')
       .setDescription('Hanyadik oldal jelenjen meg?')
@@ -235,91 +253,101 @@ module.exports = {
       .setRequired(false)),
 
   async execute(interaction) {
-    if (!interaction.guild) {
-      await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren használhatod.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
-    await interaction.deferReply();
-
-    let page = Math.max(1, interaction.options.getInteger('oldal') ?? 1);
-
-    let initial;
-    try {
-      initial = await withTimeout(
-        () => buildPage(interaction, page),
-        TOPLIST_PAGE_BUILD_TIMEOUT_MS,
-        `Toplista oldal építése (${page})`,
-      );
-      page = initial.page;
-    } catch (error) {
-      console.error(`Toplista inicializálása sikertelen: ${error.message}`);
-      await interaction.editReply({
-        content: 'A toplista betöltése túl sokáig tartott. Próbáld meg kicsit később.',
-      });
-      return;
-    }
-
-    const message = await editToplistInteractionReply(
-      interaction,
-      initial,
-      `Toplista reply (${page})`,
-    );
-
-    const filter = (componentInteraction) => componentInteraction.customId.startsWith('toplista:')
-      && componentInteraction.user.id === interaction.user.id
-      && componentInteraction.message.id === message.id;
-
-    let isUpdating = false;
-    const collector = message.createMessageComponentCollector({
-      filter,
-      time: PAGINATION_TIMEOUT_MS,
-    });
-
-    collector.on('collect', async (button) => {
-      if (isUpdating) {
-        await button.deferUpdate().catch(() => {});
-        return;
-      }
-
-      isUpdating = true;
-      try {
-        const [, action, currentPageRaw] = button.customId.split(':');
-        const currentPage = Number.parseInt(currentPageRaw, 10) || page;
-        const requestedPage = action === 'prev'
-          ? Math.max(1, currentPage - 1)
-          : currentPage + 1;
-
-        await button.deferUpdate().catch(() => {});
-
-        const nextPage = await withTimeout(
-          () => buildPage(interaction, requestedPage),
-          TOPLIST_PAGE_BUILD_TIMEOUT_MS,
-          `Toplista oldal epites (${requestedPage})`,
-        );
-        page = nextPage.page;
-
-        await editToplistMessage(
-          message,
-          nextPage,
-          `Toplista oldal kuldes (${requestedPage})`,
-        );
-      } catch (error) {
-        console.error(`Toplista lapváltása sikertelen: ${error.message}`);
-        await button.followUp({
-          content: 'Az oldal betöltése túl sokáig tartott. Próbáld meg újra.',
-          flags: MessageFlags.Ephemeral,
-        }).catch(() => {});
-      } finally {
-        isUpdating = false;
-      }
-    });
-
-    collector.on('end', async () => {
-      await message.edit({ components: [] }).catch(() => {});
-    });
+    const category = interaction.options.getString('kategoria') ?? 'szint';
+    const page = interaction.options.getInteger('oldal') ?? null;
+    if (category === 'kredit') return creditBoard.run(interaction, { page: page ?? 1 });
+    if (category === 'meghivok') return inviteBoard.run(interaction, { page: page ?? 1 });
+    if (category === 'event') return eventBoard.run(interaction, { page });
+    return runLevelBoard(interaction, page ?? 1);
   },
 };
+
+// A profilszint szerinti toplista (az alapértelmezett kategória).
+async function runLevelBoard(interaction, startPage) {
+  if (!interaction.guild) {
+    await interaction.reply({
+      content: 'Ezt a parancsot csak szerveren használhatod.',
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  await interaction.deferReply();
+
+  let page = Math.max(1, Number(startPage) || 1);
+
+  let initial;
+  try {
+    initial = await withTimeout(
+      () => buildPage(interaction, page),
+      TOPLIST_PAGE_BUILD_TIMEOUT_MS,
+      `Toplista oldal építése (${page})`,
+    );
+    page = initial.page;
+  } catch (error) {
+    console.error(`Toplista inicializálása sikertelen: ${error.message}`);
+    await interaction.editReply({
+      content: 'A toplista betöltése túl sokáig tartott. Próbáld meg kicsit később.',
+    });
+    return;
+  }
+
+  const message = await editToplistInteractionReply(
+    interaction,
+    initial,
+    `Toplista reply (${page})`,
+  );
+
+  const filter = (componentInteraction) => componentInteraction.customId.startsWith('toplista:')
+    && componentInteraction.user.id === interaction.user.id
+    && componentInteraction.message.id === message.id;
+
+  let isUpdating = false;
+  const collector = message.createMessageComponentCollector({
+    filter,
+    time: PAGINATION_TIMEOUT_MS,
+  });
+
+  collector.on('collect', async (button) => {
+    if (isUpdating) {
+      await button.deferUpdate().catch(() => {});
+      return;
+    }
+
+    isUpdating = true;
+    try {
+      const [, action, currentPageRaw] = button.customId.split(':');
+      const currentPage = Number.parseInt(currentPageRaw, 10) || page;
+      const requestedPage = action === 'prev'
+        ? Math.max(1, currentPage - 1)
+        : currentPage + 1;
+
+      await button.deferUpdate().catch(() => {});
+
+      const nextPage = await withTimeout(
+        () => buildPage(interaction, requestedPage),
+        TOPLIST_PAGE_BUILD_TIMEOUT_MS,
+        `Toplista oldal epites (${requestedPage})`,
+      );
+      page = nextPage.page;
+
+      await editToplistMessage(
+        message,
+        nextPage,
+        `Toplista oldal kuldes (${requestedPage})`,
+      );
+    } catch (error) {
+      console.error(`Toplista lapváltása sikertelen: ${error.message}`);
+      await button.followUp({
+        content: 'Az oldal betöltése túl sokáig tartott. Próbáld meg újra.',
+        flags: MessageFlags.Ephemeral,
+      }).catch(() => {});
+    } finally {
+      isUpdating = false;
+    }
+  });
+
+  collector.on('end', async () => {
+    await message.edit({ components: [] }).catch(() => {});
+  });
+}
