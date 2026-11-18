@@ -22,6 +22,20 @@ async function settle(promise) {
   if (error) throw error;
   return value;
 }
+// A kártyarajzolás valódi időt kér (a virtuális óra nem lép közben): valódi időben várunk, legfeljebb ms-ig.
+async function settleReal(promise, ms = 30_000) {
+  const { real } = require('../economy-test/clock.js');
+  let done = false;
+  let error;
+  promise.then(() => { done = true; }, (failure) => { done = true; error = failure; });
+  const deadline = real.dateNow() + ms;
+  while (!done && real.dateNow() < deadline) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => { real.setTimeout(resolve, 20); });
+  }
+  if (!done) throw new Error('a művelet nem fejeződött be');
+  if (error) throw error;
+}
 async function waitFor(predicate) {
   for (let i = 0; i < 20000; i += 1) {
     // eslint-disable-next-line no-await-in-loop
@@ -349,6 +363,31 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('a top 3: Cili az élen, Discord-említéssel (győzelem–vereség mérleg nélkül)', /Toplista \(ELO\)/.test(text)
       && new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO$`, 'm').test(text) && !/12–0/.test(text), text);
     check('a teljes lista a weboldalra mutat, nem a megszűnt parancsra', /A teljes lista és a profilod: https:\/\/cs2hun\.hu\/1v1#toplista/.test(text) && !/\/1v1 toplista/.test(text), text);
+  });
+
+  // A tulajdonos kérése (2026-11-18): az 1v1 toplista a /toplista kategóriája lett.
+  await section('E7a /toplista kategória:1v1 toplista', async () => {
+    const toplista = env.load('toplista');
+    const option = toplista.data.toJSON().options.find((entry) => entry.name === 'kategoria');
+    check('a kategória kötelező, a nevek „… toplista”', option?.required === true
+      && option.choices.map((choice) => choice.name).join(',') === 'Szint toplista,Kredit toplista,Meghívó toplista,Event toplista,1v1 toplista',
+    JSON.stringify(option?.choices));
+    const asker = await env.user('Toplistazo');
+    const board = discord.command(toplista, asker, { kategoria: '1v1' });
+    await settleReal(board.done);
+    const message = board.replyMessage;
+    const image = [...(message?.attachments?.values() ?? [])][0]?.name ?? null;
+    const text = message?.text() ?? '';
+    check('nyilvános kártya vagy szöveges tartalék', !board.ephemeral && (image === 'toplista-1v1-1.png' || /1v1 toplista/.test(text)), `${image} ${text}`);
+    if (!image) {
+      check('tartalék: Cili az élen, a Discord-nevével, mérleg nélkül', /#1\*\* Cili · \*\*\d+\*\* ELO/.test(text) && !/12–0/.test(text), text);
+    }
+    const saved = discord.client.arenaRatings;
+    discord.client.arenaRatings = null;
+    const none = discord.command(toplista, asker, { kategoria: '1v1' });
+    await settleReal(none.done);
+    discord.client.arenaRatings = saved;
+    check('ha az ELO-rendszer nem él: privát üzenet a weboldallal', none.ephemeral === true && /cs2hun\.hu\/1v1/.test(none.replyMessage?.text() ?? ''), none.replyMessage?.text());
   });
 
   await section('E7b játékszerver-adminok a Discord-rangból (Steam-összekötéssel)', async () => {

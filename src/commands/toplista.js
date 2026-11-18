@@ -21,12 +21,15 @@ const { getMemberProfileRanking } = require('../services/memberRankings');
 const creditBoard = require('../leaderboards/credits');
 const inviteBoard = require('../leaderboards/invites');
 const eventBoard = require('../leaderboards/event');
+const arenaBoard = require('../leaderboards/arena');
 
+// A tulajdonos kérése (2026-11-18): a kategória kötelező, és mindegyik neve „… toplista”; az 1v1 toplista is ide került.
 const CATEGORIES = [
-  { name: 'Szint (profilszint, alapból)', value: 'szint' },
-  { name: 'Kredit (egyenleg szerint)', value: 'kredit' },
-  { name: 'Meghívók', value: 'meghivok' },
-  { name: 'Event (Community Event pontjai)', value: 'event' },
+  { name: 'Szint toplista', value: 'szint' },
+  { name: 'Kredit toplista', value: 'kredit' },
+  { name: 'Meghívó toplista', value: 'meghivok' },
+  { name: 'Event toplista', value: 'event' },
+  { name: '1v1 toplista', value: '1v1' },
 ];
 
 const TOPLIST_LIMIT = (() => {
@@ -106,7 +109,7 @@ function buildPagerRow(page, hasNext) {
 function buildEmbedPage(page, totalPages, entries, hasNext) {
   const embed = new EmbedBuilder()
     .setColor('#60A5FA')
-    .setTitle(`Toplista - Oldal ${page}/${totalPages}`)
+    .setTitle(`Szint toplista - Oldal ${page}/${totalPages}`)
     .setDescription(formatEntries(entries))
     .setFooter({ text: 'Profilszint szerinti rangsor (egyenlőségnél az összes XP dönt)' });
 
@@ -158,7 +161,7 @@ async function buildPage(interaction, requestedPage) {
     try {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
-          title: 'Toplista',
+          title: 'Szint toplista',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),
@@ -233,19 +236,19 @@ async function editToplistMessage(message, pageData, label) {
 }
 
 module.exports = {
-  timeoutMs: Math.max(TOPLIST_COMMAND_TIMEOUT_MS, creditBoard.TIMEOUT_MS, inviteBoard.TIMEOUT_MS, eventBoard.TIMEOUT_MS),
+  timeoutMs: Math.max(TOPLIST_COMMAND_TIMEOUT_MS, creditBoard.TIMEOUT_MS, inviteBoard.TIMEOUT_MS, eventBoard.TIMEOUT_MS, arenaBoard.TIMEOUT_MS),
   disableAutoPrivateReplyTransport: true,
   preventConcurrentUsage: true,
   busyMessage: 'A toplistád még készül. Várd meg, amíg befejeződik.',
   data: new SlashCommandBuilder()
     .setName('toplista')
-    .setDescription('Toplisták egy helyen: szint, kredit, meghívók, Community Event. Lapozható.')
+    .setDescription('Toplisták egy helyen: szint, kredit, meghívó, event és 1v1. Lapozható.')
     .addStringOption((option) => option
       .setName('kategoria')
       .setNameLocalization('hu', 'kategória')
-      .setDescription('Melyik toplista? (Alapból a profilszint szerinti.)')
+      .setDescription('Melyik toplista?')
       .addChoices(...CATEGORIES)
-      .setRequired(false))
+      .setRequired(true))
     .addIntegerOption((option) => option
       .setName('oldal')
       .setDescription('Hanyadik oldal jelenjen meg?')
@@ -258,11 +261,12 @@ module.exports = {
     if (category === 'kredit') return creditBoard.run(interaction, { page: page ?? 1 });
     if (category === 'meghivok') return inviteBoard.run(interaction, { page: page ?? 1 });
     if (category === 'event') return eventBoard.run(interaction, { page });
+    if (category === '1v1') return arenaBoard.run(interaction, { page: page ?? 1 });
     return runLevelBoard(interaction, page ?? 1);
   },
 };
 
-// A profilszint szerinti toplista (az alapértelmezett kategória).
+// A profilszint szerinti toplista (Szint toplista).
 async function runLevelBoard(interaction, startPage) {
   if (!interaction.guild) {
     await interaction.reply({
