@@ -18,6 +18,7 @@ const FILES = [
   ['skinquiz.js', '/skinkvíz'],
   ['roulette.js', '/rulett'],
   ['profile.js', '/profil'],
+  ['challenge.js', '/kihívás'],
   ['transfer.js', '/kredit-küldés'],
   ['rob.js', '/rablás'],
   ['lootbox.js', '/láda-nyitás és /raktár'],

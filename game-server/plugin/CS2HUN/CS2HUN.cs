@@ -102,6 +102,8 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // Párbaj után az ELO-változás a chatben mindkét játékosnak (DuelFeed.cs), és ilyen gyakran kéri le (mp, 1–30).
     [JsonPropertyName("ShowDuelElo")] public bool ShowDuelElo { get; set; } = true;
     [JsonPropertyName("DuelFeedSeconds")] public int DuelFeedSeconds { get; set; } = 2;
+    // A /kihívás sorozatai: ilyen gyakran kéri le a plugin a bottól (és jelenti, kik játszanak) – Arena/ChallengeSync.cs.
+    [JsonPropertyName("ChallengeSyncSeconds")] public int ChallengeSyncSeconds { get; set; } = 3;
 
     // Előtag nélküli chat-parancsok (ChatTriggers.cs): a chatbe írt szó -> a lefuttatott parancs (csak css_ kezdetű).
     // Üresen kikapcsolva.
@@ -171,6 +173,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         config.SkinSyncSeconds = Math.Clamp(config.SkinSyncSeconds, 5, 300);
         config.AdminSyncSeconds = Math.Clamp(config.AdminSyncSeconds, 15, 600);
         config.DuelFeedSeconds = Math.Clamp(config.DuelFeedSeconds, 1, 30);
+        config.ChallengeSyncSeconds = Math.Clamp(config.ChallengeSyncSeconds, 2, 30);
         config.ScoreboardRank = (config.ScoreboardRank ?? "").Trim().ToLowerInvariant() == "premier" ? "premier" : "skillgroup";
         if (config.SkillGroupElo == null || config.SkillGroupElo.Count != 17) config.SkillGroupElo = CS2HUNConfig.DefaultSkillGroupElo();
         config.SkillGroupElo = config.SkillGroupElo.OrderBy(value => value).ToList();
@@ -205,6 +208,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadWarmupSkip();
         LoadServerWebsite();
         LoadInstantArena();
+        LoadChallengeSync();
         LoadRoleTags();
         LoadSkinMenu();
         LoadSeason();

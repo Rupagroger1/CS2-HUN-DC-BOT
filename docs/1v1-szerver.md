@@ -837,6 +837,35 @@ egy ellen.
   vannak, ezért a törlés nem változtat rajtuk; csak a `/1v1 profil` „legutóbbi párbajok” listája és a napi párlimit
   használja a naplót, ezeknek elég a friss rész.
 
+## 4. Kihívás (`/kihívás`)
+
+Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a tulajdonos kérése, 2026-11-18).
+
+- **Indítás a Discordon:** `/kihívás ellenfél:@valaki kredit:500 győzelem:2`. Mindkettőjüknek össze kell kötnie a
+  Steam-fiókját a `/stat` paranccsal (a szerver ebből tudja, ki kicsoda). A kihívó tétje rögtön levonódik; az ellenfél
+  5 percig fogadhatja el (az ő tétje is levonódik) vagy utasíthatja el; a kihívó visszavonhatja.
+- **Gyülekező:** elfogadás után 15 percük van feljönni a szerverre. Amint mindketten játszanak (csapatban, nem nézők),
+  a plugin a következő szabad arénában egymás ellen párosítja őket; aki a párjára vár, közben nem kap más ellenfelet.
+  A gyülekezés alatt bármelyikük lemondhatja (mindkét tét visszajár).
+- **Sorozat:** a két fél közötti minden párbaj számít (a feladás is): aki előbb éri el a győzelmek számát (1, 2 vagy 3),
+  viszi a kasszát (2 × tét). A Discordos kártya élőben mutatja az állást, a végén a csatornában eredményhirdetés.
+- **Lezárás, ha nem fejeződik be:**
+  - 15 perc gyülekezés után nem indult el: mindkét tét visszajár;
+  - a sorozat közben valaki 3 percnél tovább nincs a szerveren (vagy néző/AFK): az ellenfele nyer;
+  - ha egyikük sincs fent: visszajár;
+  - ha a szerver 5 percig nem jelentkezik: visszajár;
+  - 45 perc után: visszajár.
+- **Pénz:** a letétet a bot az adatbázisban is tartja (`app_state`, `arena:challenges`), így egy újraindulás (telepítés)
+  után a sorozat folytatódik; minden lezárás egyszer fut, a kifizetés hibánál újrapróbál.
+- **A szerver oldala:** a CS2HUN plugin `ChallengeSyncSeconds` (alapból 3) másodpercenként lekéri a futó kihívásokat
+  (`GET /cs2-api/<kulcs>/challenges?online=<SteamID,...>`, ugyanaz a kulcs és IP-szűrés, mint a többi végpontnál), és
+  közben megmondja, kik játszanak. A válaszban nincs Discord-azonosító. Kihívás csak akkor indítható, ha a plugin az
+  elmúlt 2 percben jelentkezett.
+- **Fájlok:** `src/commands/kihivas.js`, `src/services/arenaChallenges.js`, `src/services/challengeCard.js`,
+  `game-server/plugin/CS2HUN/Arena/ChallengeSync.cs`, `Arena/Matchmaker.cs` (a kihívó párok előre).
+- **Próbák:** `node scripts/economy-test/challenge.js`, `node scripts/arena-test/elo.js` (a végpont),
+  `dotnet run --project scripts/arena-core-test` (a párosító).
+
 ### Fájlok
 
 - `src/services/arenaLog.js` – a naplósorok értelmezése és a párbajok kiszűrése.

@@ -1252,6 +1252,50 @@
       ]
     },
     {
+      "name": "kihivas",
+      "hu": "kihívás",
+      "description": "1v1 párbaj-sorozat a CS2 szerveren kreditért: aki előbb nyer, viszi mindkét tétet.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "ellenfel",
+          "hu": "ellenfél",
+          "type": "user",
+          "description": "Kit hívsz ki?",
+          "required": true
+        },
+        {
+          "name": "kredit",
+          "hu": "kredit",
+          "type": "integer",
+          "description": "A tét fejenként, kreditben.",
+          "required": true,
+          "min": 1
+        },
+        {
+          "name": "gyozelem",
+          "hu": "győzelem",
+          "type": "integer",
+          "description": "Hány győzelemig tart a sorozat? (alap: 2)",
+          "required": false,
+          "choices": [
+            {
+              "name": "1 (egy párbaj)",
+              "value": 1
+            },
+            {
+              "name": "2 (legjobb 3-ból)",
+              "value": 2
+            },
+            {
+              "name": "3 (legjobb 5-ből)",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "kredit",
       "hu": "kredit",
       "description": "Kreditáttekintés magadról (adminoknak másokról is).",

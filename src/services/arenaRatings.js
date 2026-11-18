@@ -151,6 +151,21 @@ class ArenaRatings {
     this.seasonReady = false;
     this.seasonSwitching = null;
     this.seasonTimer = null;
+    // Akik minden rögzített párbajról tudni akarnak (pl. a /kihívás sorozatai); a rögzítést nem várakoztatják meg.
+    this.duelListeners = new Set();
+  }
+
+  onDuelRecorded(listener) {
+    this.duelListeners.add(listener);
+    return () => this.duelListeners.delete(listener);
+  }
+
+  notifyDuel(duel) {
+    for (const listener of this.duelListeners) {
+      Promise.resolve()
+        .then(() => listener(duel))
+        .catch((error) => console.error(`1v1: egy párbaj-figyelő hibával állt le (${error.message}).`));
+    }
   }
 
   // --- Szezonok ----------------------------------------------------------------------------------------------------
@@ -446,7 +461,10 @@ class ArenaRatings {
         loserElo: newLoserElo,
       };
     }).then((result) => {
-      if (result.status === 'recorded') this.pushFeed({ winner, loser, weapon, result });
+      if (result.status === 'recorded') {
+        this.pushFeed({ winner, loser, weapon, result });
+        this.notifyDuel({ winner, loser, weapon, occurredAt });
+      }
       return result;
     });
   }

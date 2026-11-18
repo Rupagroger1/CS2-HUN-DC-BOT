@@ -64,6 +64,30 @@ pairs = mm.TakePairs(freeArenas: 1, now: 10);
 Check("csak 1 szabad aréna: 1 pár, a többiek várnak", pairs.Count == 1 && mm.Count == 2, string.Join(" ", pairs));
 mm.Clear();
 
+// /kihívás: a kihívó párok előre, egymás ellen (akkor is, ha ELO-ban mással lennének közelebb, és visszavágóként is).
+mm.Enqueue(1, 1000, lastOpponent: 2, now: 0);
+mm.Enqueue(2, 1600, lastOpponent: 1, now: 0);
+mm.Enqueue(3, 1010, null, 0);
+mm.Enqueue(4, 1590, null, 0);
+pairs = mm.TakePairs(10, now: 100, forced: new[] { (1UL, 2UL) });
+Check("kihívás: a kihívó pár egymás ellen (ELO-tól és a visszavágó-várakozástól függetlenül), a többiek egymással",
+    pairs.Count == 2 && pairs.Contains((1UL, 2UL)) && pairs.Contains((3UL, 4UL)) && mm.Count == 0, string.Join(" ", pairs));
+mm.Enqueue(1, 1000, null, 0);
+mm.Enqueue(3, 1010, null, 0);
+pairs = mm.TakePairs(10, now: 100, forced: new[] { (1UL, 2UL) }, hold: new HashSet<ulong> { 1UL });
+Check("kihívás: aki a párjára vár (az épp párbajban van), nem kap más ellenfelet", pairs.Count == 0 && mm.Count == 2, string.Join(" ", pairs));
+pairs = mm.TakePairs(10, now: 100, forced: new[] { (1UL, 2UL) });
+Check("kihívás: ha a párja nincs a szerveren (nincs hold), a szokásos módon párosodik", pairs.Count == 1 && pairs.Contains((1UL, 3UL)), string.Join(" ", pairs));
+mm.Enqueue(1, 1000, null, 0);
+mm.Enqueue(2, 1000, null, 0);
+mm.Enqueue(5, 1000, null, 0);
+mm.Enqueue(6, 1000, null, 0);
+pairs = mm.TakePairs(1, now: 100, forced: new[] { (5UL, 6UL) });
+Check("kihívás: kevés szabad arénánál a kihívó pár kapja az elsőt", pairs.Count == 1 && pairs[0] == (5UL, 6UL) && mm.Count == 2, string.Join(" ", pairs));
+pairs = mm.TakePairs(10, now: 100, forced: new[] { (1UL, 1UL), (7UL, 8UL) });
+Check("kihívás: hibás (önmaga elleni) vagy nem várakozó pár nem gond, a többiek párosodnak", pairs.Count == 1 && pairs.Contains((1UL, 2UL)), string.Join(" ", pairs));
+mm.Clear();
+
 // Visszavágó: aki most végzett, ne a saját ellenfelét kapja vissza rögtön, ha jön más.
 mm.Enqueue(1, 1000, lastOpponent: 2, now: 0);
 mm.Enqueue(2, 1000, lastOpponent: 1, now: 0);
