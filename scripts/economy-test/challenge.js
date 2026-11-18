@@ -188,9 +188,73 @@ const { boot, createRunner } = require('./harness.js');
     check('lemondás: mindkét tét visszajár', (await env.balance(a)) === 5000 && (await env.balance(b)) === 5000 && fieldOf(first.replyMessage, 'Ok') === 'cancelled', altOf(first.replyMessage));
     const second = await challenge(a, b, 2000);
     await accept(b, second.replyMessage);
-    await keepPolling(GATHER_MS + 30_000, a); // csak a kihívó van fent
-    check('15 perc gyülekezés után lejár: mindkét tét visszajár', (await env.balance(a)) === 5000 && (await env.balance(b)) === 5000
+    await keepPolling(GATHER_MS + 30_000, a, b); // mindketten fent vannak, de nem párbajoztak
+    check('15 perc gyülekezés után, ha mindketten fent voltak: mindkét tét visszajár', (await env.balance(a)) === 5000 && (await env.balance(b)) === 5000
       && fieldOf(second.replyMessage, 'Ok') === 'expired', altOf(second.replyMessage));
+    const third = await challenge(a, b, 2000);
+    await accept(b, third.replyMessage);
+    await keepPolling(GATHER_MS + 30_000); // a plugin él, de senki nem jött fel
+    check('ha egyikük sem jött fel: mindkét tét visszajár', (await env.balance(a)) === 5000 && (await env.balance(b)) === 5000
+      && fieldOf(third.replyMessage, 'Ok') === 'expired', altOf(third.replyMessage));
+  });
+
+  // A tulajdonos döntése (2026-11-18): aki a gyülekezés alatt feljött a szerverre, nyer, ha a másik egyszer sem jött.
+  await section('CH5b nem jött el: aki a gyülekezés alatt fent volt, viszi a kasszát; vakfoltnál (kiesés, újraindulás) visszajár', async () => {
+    const a = await player('A', 5000);
+    const b = await player('B', 5000);
+    const first = await challenge(a, b, 2000);
+    await accept(b, first.replyMessage);
+    const channelBefore = world.messages.length;
+    await keepPolling(GATHER_MS + 30_000, a); // csak a kihívó jött fel
+    check('csak a kihívó jött fel: ő nyer, a kassza az övé', phaseOf(first.replyMessage) === 'Győzelem' && fieldOf(first.replyMessage, 'Ok') === 'no_show'
+      && fieldOf(first.replyMessage, 'Győztes') === a.username && (await env.balance(a)) === 7000 && (await env.balance(b)) === 3000, altOf(first.replyMessage));
+    const announce = world.messages.slice(channelBefore).map((m) => m.content).find((text) => /megnyerte a kihívást/.test(text ?? '')) ?? '';
+    check('a csatornában: ki nem jött fel, és mennyi a nyeremény', new RegExp(`<@${b.id}> 15 perc alatt nem jött fel a szerverre`).test(announce) && /\*\*4[\s\u00a0.]?000\*\* kredit/.test(announce), announce);
+
+    const c = await player('C', 5000);
+    const d = await player('D', 5000);
+    const second = await challenge(c, d, 1000);
+    await accept(d, second.replyMessage);
+    await keepPolling(5 * 60_000);
+    await keepPolling(GATHER_MS - 5 * 60_000 + 30_000, d); // a kihívott jött fel (később), a kihívó nem
+    check('csak a kihívott jött fel: ő nyer', fieldOf(second.replyMessage, 'Ok') === 'no_show' && fieldOf(second.replyMessage, 'Győztes') === d.username
+      && (await env.balance(c)) === 4000 && (await env.balance(d)) === 6000, altOf(second.replyMessage));
+
+    const e = await player('E', 5000);
+    const f = await player('F', 5000);
+    const third = await challenge(e, f, 1000);
+    await accept(f, third.replyMessage);
+    await keepPolling(60_000, e);
+    await env.advance(3 * 60_000); // a plugin 3 percig nem kérdez (a figyelésben vakfolt: F ezalatt fent lehetett)
+    await keepPolling(GATHER_MS, e);
+    check('kiesett a figyelés: senki nem nyerhet „nem jött el” címen, mindkét tét visszajár', fieldOf(third.replyMessage, 'Ok') === 'expired'
+      && (await env.balance(e)) === 5000 && (await env.balance(f)) === 5000, altOf(third.replyMessage));
+
+    const g = await player('G', 5000);
+    const h = await player('H', 5000);
+    const fourth = await challenge(g, h, 1000);
+    await accept(h, fourth.replyMessage);
+    await keepPolling(60_000, g);
+    // „Újraindulás” a gyülekezés alatt: a leállás alatt nem láttuk, ki volt fent.
+    service.stop();
+    const restarted = new ArenaChallenges({ guildId: world.guild.id });
+    await restarted.load();
+    check('újraindulás után a gyülekezés megjelölve (vakfolt)', restarted.active().find((x) => x.a.discordId === g.id)?.presenceGap === true);
+    service = restarted;
+    world.client.arenaChallenges = service;
+    game.attach(world.client, service);
+    service.start();
+    await keepPolling(GATHER_MS, g);
+    check('újraindulás a gyülekezés alatt: mindkét tét visszajár', (await env.balance(g)) === 5000 && (await env.balance(h)) === 5000);
+
+    const i = await player('I', 5000);
+    const j = await player('J', 5000);
+    const fifth = await challenge(i, j, 1000);
+    await accept(j, fifth.replyMessage);
+    await keepPolling(2 * 60_000, i, j); // mindketten feljöttek, aztán J kilépett, mielőtt párosíthatta volna őket
+    await keepPolling(GATHER_MS, i);
+    check('mindketten fent voltak (az egyik később kilépett): mindkét tét visszajár', fieldOf(fifth.replyMessage, 'Ok') === 'expired'
+      && (await env.balance(i)) === 5000 && (await env.balance(j)) === 5000, altOf(fifth.replyMessage));
   });
 
   await section('CH6 távollét a sorozat közben: aki elmegy, veszít; ha mindketten elmennek, visszajár', async () => {

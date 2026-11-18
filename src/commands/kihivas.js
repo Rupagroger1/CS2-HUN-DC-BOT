@@ -203,8 +203,11 @@ async function onUpdate(client, service, challenge) {
     if (challenge.result?.type === 'win') {
       const winner = challenge[challenge.result.side];
       const loser = challenge[challenge.result.side === 'a' ? 'b' : 'a'];
+      const prize = `**${formatNumber(challenge.stake * 2)}** kredit`;
       await message.channel?.send?.({
-        content: `🏆 <@${winner.discordId}> megnyerte a kihívást <@${loser.discordId}> ellen (${challenge.score.a}–${challenge.score.b}), és vitte a kasszát: **${formatNumber(challenge.stake * 2)}** kredit.`,
+        content: challenge.result.reason === 'no_show'
+          ? `🏆 <@${winner.discordId}> megnyerte a kihívást: <@${loser.discordId}> ${Math.round(GATHER_MS / 60_000)} perc alatt nem jött fel a szerverre. A kassza az övé: ${prize}.`
+          : `🏆 <@${winner.discordId}> megnyerte a kihívást <@${loser.discordId}> ellen (${challenge.score.a}–${challenge.score.b}), és vitte a kasszát: ${prize}.`,
         allowedMentions: { users: [winner.discordId, loser.discordId], roles: [], parse: [] },
       }).catch(() => {});
     }
