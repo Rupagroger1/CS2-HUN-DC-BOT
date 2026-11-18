@@ -78,8 +78,8 @@ function drawSummary(ctx, x, y, width, { entrants, totalTickets, collectors, wai
   drawPanel(ctx, x, y, width, SUMMARY_HEIGHT, 20);
   const midY = y + SUMMARY_HEIGHT / 2;
   const rightX = x + width - 28;
-  const waitingLabel = 'MEGVAN A PONTJA, DE MÉG NINCS BENT';
-  const labelFont = `700 18px ${IMAGE_FONT}`;
+  const waitingLabel = 'MÉG NEM JELENTKEZETT';
+  const labelFont = `800 22px ${IMAGE_FONT}`;
   ctx.save();
   ctx.font = labelFont;
   ctx.letterSpacing = '1px';
@@ -108,7 +108,7 @@ function drawSummary(ctx, x, y, width, { entrants, totalTickets, collectors, wai
   ctx.font = enteredFit.font;
   ctx.fillStyle = IMAGE_TEXT;
   ctx.fillText(truncateToWidth(ctx, entered, leftMax), x + 28, midY - 15);
-  ctx.font = `600 20px ${IMAGE_FONT}`;
+  ctx.font = `700 22px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
   const collected = `${formatNumber(collectors)} pontgyűjtő · ${formatNumber(minPoints)} ponttól lehet jelentkezni`;
   ctx.fillText(truncateToWidth(ctx, collected, leftMax), x + 28, midY + 20);
@@ -144,7 +144,7 @@ function drawFooter(ctx, x, y, width, { viewer, page, totalPages }) {
   ctx.font = `700 24px ${IMAGE_FONT}`;
   ctx.fillStyle = line.color;
   ctx.fillText(truncateToWidth(ctx, line.text, leftMax), x + 28, midY - 14);
-  ctx.font = `600 19px ${IMAGE_FONT}`;
+  ctx.font = `700 22px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
   ctx.fillText(truncateToWidth(ctx, 'Jelentkezés: a lenti gombbal · Saját állásod: /event', leftMax), x + 28, midY + 18);
   ctx.restore();

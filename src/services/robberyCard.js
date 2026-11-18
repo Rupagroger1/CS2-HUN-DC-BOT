@@ -100,7 +100,7 @@ function drawKey(ctx, x, y, w, h, key, index, state) {
   ctx.restore();
 
   const cx = x + w / 2;
-  drawDisplayText(ctx, String(index + 1), x + 22, y + 26, { size: 26, color: hidden ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.9)' });
+  drawDisplayText(ctx, String(index + 1), x + 22, y + 26, { size: 26, color: hidden ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.95)' });
   if (hidden) {
     drawDisplayText(ctx, '?', cx, y + h / 2 - 4, { size: 80, color: 'rgba(214, 224, 242, 0.75)', align: 'center' });
   } else if (state === 'done') {
@@ -214,12 +214,12 @@ async function renderRobberyCard(data) {
     {
       label: 'ZSÁKMÁNY',
       value: phase === 'success' ? `+${formatNumber(data.amount)}` : formatNumber(data.amount),
-      color: phase === 'fail' ? 'rgba(214, 224, 242, 0.55)' : GOLD,
+      color: phase === 'fail' ? 'rgba(214, 224, 242, 0.7)' : GOLD,
     },
     {
       label: phase === 'fail' ? 'ELVESZTETTED' : 'BÜNTETÉS',
       value: phase === 'fail' ? `−${formatNumber(data.penalty)}` : formatNumber(data.penalty),
-      color: phase === 'fail' ? LOSE : (phase === 'success' ? 'rgba(214, 224, 242, 0.55)' : '#ffb3b8'),
+      color: phase === 'fail' ? LOSE : (phase === 'success' ? 'rgba(214, 224, 242, 0.7)' : '#ffb3b8'),
     },
     done
       ? { label: 'ÚJ EGYENLEGED', value: data.balanceAfter == null ? '–' : formatNumber(data.balanceAfter), color: phase === 'success' ? WIN : '#ffffff' }
@@ -228,7 +228,7 @@ async function renderRobberyCard(data) {
   tiles.forEach((tile, index) => {
     const x = 36 + index * (tileW + tileGap);
     drawPanel(ctx, x, tilesTop, tileW, tileH);
-    drawDisplayText(ctx, tile.label, x + 22, tilesTop + 30, { size: 25, color: 'rgba(255, 255, 255, 0.72)', spacing: 3, maxWidth: tileW - 44 });
+    drawDisplayText(ctx, tile.label, x + 22, tilesTop + 30, { size: 25, color: 'rgba(255, 255, 255, 0.86)', spacing: 3, maxWidth: tileW - 44 });
     drawDisplayText(ctx, tile.value, x + 22, tilesTop + 80, { size: 58, minSize: 28, maxWidth: tileW - 44, color: tile.color });
   });
 

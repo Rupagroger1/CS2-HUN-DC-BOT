@@ -15,7 +15,7 @@ const { drawSeasonDecor } = require('./seasonDecor');
 const { drawDisplayText, drawPlainText, drawSparkle } = require('./blackjackCard');
 
 const WIDTH = 1100;
-const HEIGHT = 400;
+const HEIGHT = 424;
 const OUTER_RADIUS = 26;
 const AVATAR = 150;
 const SIDE_X = { left: 180, right: WIDTH - 180 };
@@ -30,7 +30,8 @@ const PHASES = {
 };
 const COLORS = {
   gold: '#ffd166',
-  muted: 'rgba(214, 224, 242, 0.78)',
+  muted: 'rgba(226, 233, 247, 0.9)',
+  label: 'rgba(255, 255, 255, 0.86)',
   loss: '#ff8a95',
 };
 
@@ -81,7 +82,7 @@ function drawPlayer(ctx, side, player, { accent, state }) {
   ctx.stroke();
   ctx.restore();
   drawPlainText(ctx, player?.name ?? '?', cx, AVATAR_Y + radius + 34, {
-    size: 26, weight: 800, color: state === 'loser' ? 'rgba(238, 244, 255, 0.5)' : '#eef4ff', align: 'center', maxWidth: 300,
+    size: 26, weight: 800, color: state === 'loser' ? 'rgba(238, 244, 255, 0.72)' : '#eef4ff', align: 'center', maxWidth: 300,
   });
   if (state === 'winner') {
     drawSparkle(ctx, cx + radius + 4, AVATAR_Y - radius + 8, 12, COLORS.gold);
@@ -129,10 +130,10 @@ async function renderReflexCard(view) {
     drawDisplayText(ctx, formatMs(view.reactionMs), WIDTH / 2, 212, { size: 44, color: COLORS.gold, align: 'center' });
   }
 
-  // Alul: magyarázó sor és a tét, a kassza, a harmadik csempe az állapot szerint.
-  drawPanel(ctx, 36, 286, WIDTH - 72, 92);
-  drawPlainText(ctx, subtitle(view), WIDTH / 2, 312, {
-    size: 21, weight: 700, color: view.phase === 'closed' ? COLORS.muted : '#eef4ff', align: 'center', maxWidth: WIDTH - 120,
+  // Alul: magyarázó sor, alatta három oszlopban a tét, a kassza és a harmadik adat (címke fölötte, érték alatta).
+  drawPanel(ctx, 36, 284, WIDTH - 72, 120);
+  drawPlainText(ctx, subtitle(view), WIDTH / 2, 314, {
+    size: 24, weight: 700, color: view.phase === 'closed' ? COLORS.muted : '#eef4ff', align: 'center', maxWidth: WIDTH - 100,
   });
   const facts = [
     ['TÉT FEJENKÉNT', `${formatNumber(view.stake)} kredit`],
@@ -144,8 +145,8 @@ async function renderReflexCard(view) {
   const columnWidth = (WIDTH - 72) / 3;
   facts.forEach(([label, value], index) => {
     const cx = 36 + columnWidth * index + columnWidth / 2;
-    drawDisplayText(ctx, label, cx - 8, 350, { size: 20, color: 'rgba(255, 255, 255, 0.6)', align: 'right', spacing: 2, maxWidth: columnWidth / 2 - 20 });
-    drawPlainText(ctx, value, cx + 6, 350, { size: 22, weight: 800, color: index === 2 ? COLORS.gold : '#ffffff', align: 'left', maxWidth: columnWidth / 2 - 10 });
+    drawDisplayText(ctx, label, cx, 350, { size: 22, color: COLORS.label, align: 'center', spacing: 2, maxWidth: columnWidth - 40 });
+    drawPlainText(ctx, value, cx, 380, { size: 26, weight: 800, color: index === 2 ? COLORS.gold : '#ffffff', align: 'center', maxWidth: columnWidth - 30 });
   });
 
   ctx.restore();

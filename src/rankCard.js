@@ -2333,7 +2333,7 @@ const RANK_CARD = {
   barOffset: 18,
   barHeight: 12,
 };
-const RANK_CARD_MUTED = '#b7c7e8';
+const RANK_CARD_MUTED = '#c9d6ee';
 const RANK_CARD_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 
 // A témák az eredeti 1000 px-es kártyára készültek, abszolút koordinátákkal: egyenletes nagyítással, középre

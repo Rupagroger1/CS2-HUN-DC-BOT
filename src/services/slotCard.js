@@ -470,7 +470,8 @@ async function renderSlotCard(state) {
   topGlow.addColorStop(0, rgba(accent, style.glow * 0.7));
   topGlow.addColorStop(1, rgba(accent, 0));
   ctx.fillStyle = topGlow;
-  ctx.fillRect(0, 0, WIDTH, 170);
+  // A teljes kártyára: a fény a folt széléig fokozatosan halványul (egy kisebb téglalap vízszintes vonalat hagyna).
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   drawTitle(ctx, style);
 

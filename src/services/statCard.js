@@ -26,6 +26,16 @@ const GOOD = '#4ade80';
 const WARN = '#fbbf24';
 const BAD = '#ff7b86';
 const MUTED = '#c3d1ec';
+
+// Egy szín világosítva (fehérrel keverve), a sötét alapon olvasható szövegszínhez.
+function lighten(color, amount) {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color);
+  const rgb = hex
+    ? [0, 8, 16].map((shift) => (Number.parseInt(hex[1], 16) >> (16 - shift)) & 255)
+    : (/rgba?\(([^)]*)\)/i.exec(color)?.[1] ?? '255,255,255').split(',').slice(0, 3).map((part) => Number.parseFloat(part));
+  const mixed = rgb.map((c) => Math.round(c + (255 - c) * amount));
+  return `rgb(${mixed[0]}, ${mixed[1]}, ${mixed[2]})`;
+}
 const FACEIT_ORANGE = '#ff5500';
 
 const TONE_COLORS = { good: GOOD, warn: WARN, bad: BAD, neutral: '#ffffff' };
@@ -85,7 +95,8 @@ function drawHeader(ctx, { avatar, name, seed, kicker, chips = [], ring, badge }
   ctx.restore();
   drawAvatar(ctx, ax, ay, size, avatar ?? null, name ?? '?', seed ?? name ?? '0');
   const tx = ax + size + 30;
-  drawDisplayText(ctx, kicker, tx, ay + 26, { size: 26, color: rgba(ring, 1), spacing: 5, maxWidth: 520 });
+  // A felirat a gyűrű színének világosabb árnyalata (a sötét alapon a kicsinyített képen is jól olvasható legyen).
+  drawDisplayText(ctx, kicker, tx, ay + 26, { size: 26, color: lighten(ring, 0.3), spacing: 5, maxWidth: 520 });
   drawPlainText(ctx, name ?? 'Ismeretlen', tx, ay + 74, { size: 46, weight: 800, color: '#ffffff', maxWidth: badge ? 520 : 860 });
   let cx = tx;
   chips.filter(Boolean).forEach((chip) => {
@@ -110,7 +121,7 @@ function drawStatTile(ctx, x, y, w, h, { label, value, tone = 'neutral', big = f
     ctx.fill();
     ctx.restore();
   }
-  drawDisplayText(ctx, label, x + 22, y + 30, { size: big ? 26 : 22, color: 'rgba(255, 255, 255, 0.72)', spacing: 3, maxWidth: w - 44 });
+  drawDisplayText(ctx, label, x + 22, y + 30, { size: big ? 26 : 23, color: 'rgba(255, 255, 255, 0.86)', spacing: 3, maxWidth: w - 44 });
   drawDisplayText(ctx, value ?? 'N/A', x + 22, y + (big ? 88 : 74), {
     size: big ? 76 : 44, minSize: 22, maxWidth: w - 44, color,
   });
@@ -183,13 +194,13 @@ async function renderCs2StatCard(data) {
     } else {
       drawMark(ctx, x + 32, bansTop + 33, 34, !ban.banned);
     }
-    drawPlainText(ctx, ban.label, x + 60, bansTop + (ban.banned && ban.detail ? 24 : 33), { size: 22, weight: 800, color: '#ffffff', maxWidth: banW - 72 });
+    drawPlainText(ctx, ban.label, x + 60, bansTop + (ban.banned && ban.detail ? 22 : 33), { size: 22, weight: 800, color: '#ffffff', maxWidth: banW - 72 });
     if (ban.banned && ban.detail) {
-      drawPlainText(ctx, ban.detail, x + 60, bansTop + 48, { size: 16, weight: 700, color: BAD, maxWidth: banW - 72 });
+      drawPlainText(ctx, ban.detail, x + 60, bansTop + 47, { size: 20, weight: 800, color: BAD, maxWidth: banW - 72 });
     }
   });
   if (data.footer) {
-    drawPlainText(ctx, data.footer, WIDTH - 36, CS2_HEIGHT - 18, { size: 18, weight: 700, color: 'rgba(195, 209, 236, 0.75)', align: 'right', maxWidth: WIDTH - 72 });
+    drawPlainText(ctx, data.footer, WIDTH - 36, CS2_HEIGHT - 20, { size: 21, weight: 700, color: 'rgba(214, 224, 242, 0.88)', align: 'right', maxWidth: WIDTH - 72 });
   }
   ctx.restore();
   return canvas.encode('png');
@@ -244,7 +255,7 @@ async function renderFaceitStatCard(data) {
     badge: () => {
       const cx = WIDTH - 36 - 70;
       drawFaceitLevel(ctx, cx, 100, 64, data.level);
-      drawDisplayText(ctx, 'ELO', cx - 100, 74, { size: 24, color: 'rgba(255, 255, 255, 0.72)', align: 'right', spacing: 3 });
+      drawDisplayText(ctx, 'ELO', cx - 100, 74, { size: 24, color: 'rgba(255, 255, 255, 0.86)', align: 'right', spacing: 3 });
       drawDisplayText(ctx, data.elo ?? 'N/A', cx - 100, 118, { size: 60, minSize: 30, maxWidth: 220, color: '#ffffff', align: 'right' });
     },
   });

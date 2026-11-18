@@ -12,6 +12,8 @@ const {
   drawAvatar,
   drawCirclePath,
   formatNumber,
+  fitTextToWidth,
+  IMAGE_FONT,
 } = require('./leaderboardCard');
 const { ensureDisplayFont, rgba } = require('./levelUpCard');
 const { drawPanel } = require('./cardWidgets');
@@ -115,6 +117,22 @@ function drawGiftBox(ctx, cx, cy, size, accent) {
   ctx.restore();
 }
 
+// Egy hosszú, „ · ”-tal tagolt sor tördelve: annyi sorba (legfeljebb háromba), amennyibe 21 képpontos félkövérrel kifér.
+function splitSubLines(ctx, text, maxWidth) {
+  if (!text) return [];
+  ctx.save();
+  ctx.font = `700 21px ${IMAGE_FONT}`;
+  const lines = [];
+  for (const part of text.split(' · ')) {
+    const last = lines[lines.length - 1];
+    if (last != null && ctx.measureText(`${last} · ${part}`).width <= maxWidth) lines[lines.length - 1] = `${last} · ${part}`;
+    else lines.push(part);
+  }
+  ctx.restore();
+  if (lines.length <= 3) return lines;
+  return [...lines.slice(0, 2), lines.slice(2).join(' · ')];
+}
+
 function drawPill(ctx, text, x, midY, { fill, color = '#ffffff', size = 20, stroke = null }) {
   ensureDisplayFont();
   const probe = createCanvas(10, 10).getContext('2d');
@@ -156,16 +174,24 @@ function drawConfetti(ctx, width, height, seed, accent, { top = 0, bottom = heig
 async function renderGiveawayPoster(data) {
   ensureDisplayFont();
   const accent = data.rarityColor ?? DEFAULT_ACCENT;
-  const canvas = createCanvas(WIDTH, POSTER_HEIGHT);
+  // A magasság a jobb oldali panel tartalmához igazodik (pl. ha a feltétel részletei több sorba törnek), a bal oldal
+  // ilyenkor függőlegesen középen marad.
+  const subLines = splitSubLines(createCanvas(10, 10).getContext('2d'), data.requirementSub, WIDTH - 590 - 30 - 56);
+  const [weaponPart] = splitPrize(data.prizeLabel);
+  const prizeBlock = (weaponPart ? 54 : 0) + 60 + (data.rarity || data.priceText ? 56 : 0);
+  const panelNeed = 70 + prizeBlock + 40 + (78 * 2 + 10) + (subLines.length ? 18 + subLines.length * 28 : 22) + 64;
+  const height = Math.max(POSTER_HEIGHT, panelNeed + 60);
+  const shift = (height - POSTER_HEIGHT) / 2;
+  const canvas = createCanvas(WIDTH, height);
   const ctx = canvas.getContext('2d');
   ctx.save();
-  drawRoundedRect(ctx, 0, 0, WIDTH, POSTER_HEIGHT, RADIUS);
+  drawRoundedRect(ctx, 0, 0, WIDTH, height, RADIUS);
   ctx.clip();
-  drawBase(ctx, WIDTH, POSTER_HEIGHT, accent, { glowX: 300, glowY: 270, glowRadius: 460, strength: 0.42 });
+  drawBase(ctx, WIDTH, height, accent, { glowX: 300, glowY: 270 + shift, glowRadius: 460, strength: 0.42 });
 
   // Bal oldal: a nyeremény, mögötte fénysugarak.
   ctx.save();
-  ctx.translate(290, 270);
+  ctx.translate(290, 270 + shift);
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 14; i += 1) {
     ctx.rotate((Math.PI * 2) / 14);
@@ -181,15 +207,15 @@ async function renderGiveawayPoster(data) {
     ctx.fill();
   }
   ctx.restore();
-  drawPrizeImage(ctx, data.prizeImage?.image ?? null, 290, 262, 470, 300, accent, data.prizeImage?.rotation ?? 0);
+  drawPrizeImage(ctx, data.prizeImage?.image ?? null, 290, 262 + shift, 470, 300, accent, data.prizeImage?.rotation ?? 0);
 
   const random = makeRandom(seedOf(data.prizeLabel));
   for (let i = 0; i < 9; i += 1) {
-    drawSparkle(ctx, 70 + random() * 440, 70 + random() * 400, 5 + random() * 9, i % 2 ? '#ffffff' : accent);
+    drawSparkle(ctx, 70 + random() * 440, 70 + shift + random() * 400, 5 + random() * 9, i % 2 ? '#ffffff' : accent);
   }
 
   // Jobb oldal: panel a tudnivalókkal.
-  const panel = { x: 590, y: 30, w: WIDTH - 590 - 30, h: POSTER_HEIGHT - 60 };
+  const panel = { x: 590, y: 30, w: WIDTH - 590 - 30, h: height - 60 };
   drawPanel(ctx, panel.x, panel.y, panel.w, panel.h);
   ctx.save();
   drawRoundedRect(ctx, panel.x, panel.y, panel.w, 6, 3);
@@ -209,14 +235,16 @@ async function renderGiveawayPoster(data) {
     ['FELAJÁNLOTTA', data.host ?? 'CS2 HUN'],
   ];
   const cellW = (innerW - 16) / 2;
-  const cellH = 66;
-  const gridTop = ctaY - (data.requirementSub ? 40 : 22) - (cellH * 2 + 10);
+  const cellH = 78;
+  // A feltétel részletei a felhívás fölött (a „ · ” elválasztóknál tördelve, lásd fent).
+  const gridTop = ctaY - (subLines.length ? 18 + subLines.length * 28 : 22) - (cellH * 2 + 10);
   cells.forEach(([label, value], index) => {
     const cx = innerX + (index % 2) * (cellW + 16);
     const cy = gridTop + Math.floor(index / 2) * (cellH + 10);
     fillRoundedRect(ctx, cx, cy, cellW, cellH, 14, 'rgba(255, 255, 255, 0.05)', 'rgba(255, 255, 255, 0.08)');
-    drawDisplayText(ctx, label, cx + 14, cy + 20, { size: 15, color: 'rgba(255, 255, 255, 0.55)', spacing: 3, maxWidth: cellW - 28 });
-    drawPlainText(ctx, value, cx + 14, cy + 45, { size: 20, weight: 700, color: '#f2f6ff', maxWidth: cellW - 28 });
+    drawDisplayText(ctx, label, cx + 16, cy + 23, { size: 20, color: 'rgba(255, 255, 255, 0.82)', spacing: 2, maxWidth: cellW - 32 });
+    const valueSize = fitTextToWidth(ctx, value, { maxWidth: cellW - 32, baseSize: 24, minSize: 19, weight: 800, fontFamily: IMAGE_FONT }).fontSize ?? 22;
+    drawPlainText(ctx, value, cx + 16, cy + 54, { size: valueSize, weight: 800, color: '#f2f6ff', maxWidth: cellW - 32 });
   });
 
   // A név (és a ritkaság/ár) a felirat és a rács közötti hely közepére.
@@ -236,10 +264,10 @@ async function renderGiveawayPoster(data) {
   y += 58;
   let pillX = innerX;
   if (data.rarity) {
-    pillX += drawPill(ctx, data.rarity.toUpperCase(), pillX, y, { fill: rgba(accent, 0.92), color: '#140a0a', size: 18 }) + 10;
+    pillX += drawPill(ctx, data.rarity.toUpperCase(), pillX, y, { fill: rgba(accent, 0.92), color: '#140a0a', size: 20 }) + 10;
   }
   if (data.priceText) {
-    drawPill(ctx, data.priceText.toUpperCase(), pillX, y, { fill: 'rgba(255, 255, 255, 0.1)', color: GOLD, size: 18, stroke: 'rgba(255, 209, 102, 0.55)' });
+    drawPill(ctx, data.priceText.toUpperCase(), pillX, y, { fill: 'rgba(255, 255, 255, 0.12)', color: GOLD, size: 20, stroke: 'rgba(255, 209, 102, 0.7)' });
   }
 
   // Felhívás alul.
@@ -254,9 +282,9 @@ async function renderGiveawayPoster(data) {
   drawDisplayText(ctx, 'JELENTKEZZ A GOMBBAL LENT!', innerX + innerW / 2, ctaY + 22, {
     size: 22, minSize: 14, maxWidth: innerW - 30, color: '#1b0e00', align: 'center', spacing: 3,
   });
-  if (data.requirementSub) {
-    drawPlainText(ctx, data.requirementSub, innerX + innerW / 2, ctaY - 18, { size: 17, align: 'center', maxWidth: innerW });
-  }
+  subLines.forEach((line, index) => {
+    drawPlainText(ctx, line, innerX + innerW / 2, ctaY - 22 - (subLines.length - 1 - index) * 28, { size: 21, weight: 700, align: 'center', maxWidth: innerW });
+  });
 
   ctx.restore();
   return canvas.encode('png');
@@ -318,7 +346,7 @@ async function renderGiveawayWinners(data) {
     drawPlainText(ctx, winner?.name ?? 'Nincs érvényes jelentkező', tx, left.y + 146, {
       size: 40, weight: 800, color: '#ffffff', maxWidth: tw,
     });
-    if (winner?.sub) drawPlainText(ctx, winner.sub, tx, left.y + 196, { size: 21, maxWidth: tw });
+    if (winner?.sub) drawPlainText(ctx, winner.sub, tx, left.y + 196, { size: 23, weight: 700, maxWidth: tw });
   } else {
     drawDisplayText(ctx, `${winners.length} NYERTES`, left.x + left.w / 2, left.y + 40, { size: 24, color: GOLD, align: 'center', spacing: 5 });
     const size = winners.length <= 3 ? 120 : 92;
@@ -335,8 +363,10 @@ async function renderGiveawayWinners(data) {
       ctx.stroke();
       ctx.restore();
       drawAvatar(ctx, ax, ay, size, winner.avatar ?? null, winner.name, winner.id ?? String(index));
+      const nameWidth = size + gap - 10;
+      const nameSize = fitTextToWidth(ctx, winner.name, { maxWidth: nameWidth, baseSize: 22, minSize: 18, weight: 800, fontFamily: IMAGE_FONT }).fontSize ?? 20;
       drawPlainText(ctx, winner.name, ax + size / 2, ay + size + 32, {
-        size: 20, weight: 700, color: '#ffffff', align: 'center', maxWidth: size + gap - 10,
+        size: nameSize, weight: 800, color: '#ffffff', align: 'center', maxWidth: nameWidth,
       });
     });
   }
@@ -353,13 +383,13 @@ async function renderGiveawayWinners(data) {
   ctx.fillStyle = glow;
   ctx.fillRect(right.x, right.y, right.w, right.h);
   ctx.restore();
-  drawDisplayText(ctx, 'MEGNYERTE', right.x + right.w / 2, right.y + 34, { size: 20, color: 'rgba(255, 255, 255, 0.6)', align: 'center', spacing: 5 });
+  drawDisplayText(ctx, 'MEGNYERTE', right.x + right.w / 2, right.y + 34, { size: 22, color: 'rgba(255, 255, 255, 0.86)', align: 'center', spacing: 4 });
   drawPrizeImage(ctx, data.prizeImage?.image ?? null, right.x + right.w / 2, right.y + 140, right.w - 80, 160, accent, data.prizeImage?.rotation ?? 0);
   drawPlainText(ctx, data.prizeLabel, right.x + right.w / 2, right.y + right.h - 52, {
     size: 22, weight: 800, color: '#ffffff', align: 'center', maxWidth: right.w - 40,
   });
   if (data.rarity) {
-    drawPlainText(ctx, data.rarity, right.x + right.w / 2, right.y + right.h - 22, { size: 18, weight: 700, color: accent, align: 'center', maxWidth: right.w - 40 });
+    drawPlainText(ctx, data.rarity, right.x + right.w / 2, right.y + right.h - 22, { size: 21, weight: 800, color: accent, align: 'center', maxWidth: right.w - 40 });
   }
 
   // Alul: statisztika-csempék.
@@ -371,7 +401,7 @@ async function renderGiveawayWinners(data) {
     stats.forEach((stat, index) => {
       const x = 40 + index * (w + gap);
       drawPanel(ctx, x, top, w, 100);
-      drawDisplayText(ctx, stat.label, x + 24, top + 30, { size: 18, color: 'rgba(255, 255, 255, 0.6)', spacing: 4, maxWidth: w - 48 });
+      drawDisplayText(ctx, stat.label, x + 24, top + 30, { size: 22, color: 'rgba(255, 255, 255, 0.86)', spacing: 3, maxWidth: w - 48 });
       drawDisplayText(ctx, stat.value, x + 24, top + 70, { size: 40, minSize: 20, color: '#ffffff', maxWidth: w - 48 });
     });
   }

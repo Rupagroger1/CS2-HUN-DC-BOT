@@ -14,7 +14,7 @@ const HEIGHT = 630;
 const RED = '#f43f52';
 const RED_FILL = '#ce2939';
 const AVATAR_TIMEOUT_MS = 5000;
-const JPEG_QUALITY = 88;
+const JPEG_QUALITY = 92;
 // A VIP jelvény színe (a játékban is kék a VIP neve; a téli téma fagykékjével egy családban).
 const VIP_BLUE = '#5aa9ff';
 
@@ -182,14 +182,15 @@ async function renderArenaProfileCard(data) {
   const place = data.rank ? `#${data.rank} a toplistán` : 'Még nincs a toplistán';
   ctx.fillText(place, 1140, 384);
   if (Number.isFinite(data.bestElo)) {
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
     ctx.fillText(`Legjobb: ${formatNumber(data.bestElo)}`, 1140, 426);
   }
   ctx.textAlign = 'left';
 
   drawHistory(ctx, data.history, { x: 64, y: 470, width: 1072, height: 96 });
-  ctx.font = `700 22px ${IMAGE_FONT}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  // A Discord a linkelőnézetben kb. 400 px szélesen mutatja: ennél kisebb vagy halványabb szöveg ott olvashatatlan.
+  ctx.font = `800 28px ${IMAGE_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fillText('cs2hun.hu/1v1', 64, 604);
   ctx.textAlign = 'right';
   ctx.fillStyle = RED_FILL;

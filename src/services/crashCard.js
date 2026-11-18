@@ -30,7 +30,8 @@ const COLORS = {
   gold: '#ffd166',
   win: '#8af0c6',
   loss: '#ff8a95',
-  muted: 'rgba(214, 224, 242, 0.78)',
+  muted: 'rgba(226, 233, 247, 0.9)',
+  label: 'rgba(255, 255, 255, 0.85)',
 };
 
 function formatMultiplier(value) {
@@ -66,7 +67,7 @@ function drawGrid(ctx, maxY, toY) {
     ctx.moveTo(PLOT.x + 70, y);
     ctx.lineTo(PLOT.x + PLOT.width - 24, y);
     ctx.stroke();
-    drawPlainText(ctx, axisLabel(value), PLOT.x + 62, y, { size: 18, weight: 700, color: 'rgba(214, 224, 242, 0.55)', align: 'right', maxWidth: 70 });
+    drawPlainText(ctx, axisLabel(value), PLOT.x + 62, y, { size: 22, weight: 700, color: 'rgba(214, 224, 242, 0.82)', align: 'right', maxWidth: 70 });
   }
   ctx.restore();
 }
@@ -191,7 +192,16 @@ function drawPlot(ctx, view, accent) {
     ctx.arc(cx, cy, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    drawPlainText(ctx, `kiszálltál ${formatMultiplier(view.cashedAt)}`, cx + 14, cy - 18, { size: 20, weight: 800, color: COLORS.gold, maxWidth: 260 });
+    // A felirat a jelölő jobb oldalára kerül; ha ott nem férne el a grafikonon belül, a bal oldalára.
+    const cashText = `kiszálltál ${formatMultiplier(view.cashedAt)}`;
+    ctx.save();
+    ctx.font = `800 24px "DejaVu Sans", "Noto Sans", sans-serif`;
+    const cashWidth = ctx.measureText(cashText).width;
+    ctx.restore();
+    const flip = cx + 14 + cashWidth > PLOT.x + PLOT.width - 16;
+    drawPlainText(ctx, cashText, flip ? cx - 14 : cx + 14, cy - 20, {
+      size: 24, weight: 800, color: COLORS.gold, align: flip ? 'right' : 'left', maxWidth: 300,
+    });
   }
 
   const [lastX, lastY] = points[points.length - 1];
@@ -218,7 +228,7 @@ function drawPlot(ctx, view, accent) {
     size: 24, weight: 700, color: view.status === 'crashed' ? COLORS.loss : COLORS.muted, align: 'left', maxWidth: 520,
   });
   if (view.name) {
-    drawPlainText(ctx, view.name, PLOT.x + PLOT.width - 24, PLOT.y + 26, { size: 20, weight: 700, color: 'rgba(214, 224, 242, 0.6)', align: 'right', maxWidth: 260 });
+    drawPlainText(ctx, view.name, PLOT.x + PLOT.width - 24, PLOT.y + 28, { size: 22, weight: 700, color: COLORS.muted, align: 'right', maxWidth: 280 });
   }
 }
 
@@ -242,11 +252,11 @@ function drawTile(ctx, x, width, { label, value, sub, valueColor = '#ffffff', ac
   }
   const innerX = x + 22;
   const innerWidth = width - 44;
-  drawDisplayText(ctx, label, innerX, y + 34, { size: 26, minSize: 20, maxWidth: innerWidth, color: 'rgba(255, 255, 255, 0.72)', spacing: 4 });
+  drawDisplayText(ctx, label, innerX, y + 34, { size: 26, minSize: 22, maxWidth: innerWidth, color: COLORS.label, spacing: 3 });
   drawDisplayText(ctx, value, innerX, y + 84, {
     size: 56, minSize: 30, maxWidth: innerWidth, color: valueColor, glow: accent ? { color: rgba(accent, 0.5), blur: 18 } : null,
   });
-  drawPlainText(ctx, sub, innerX, y + height - 22, { size: 19, weight: 600, color: COLORS.muted, maxWidth: innerWidth });
+  drawPlainText(ctx, sub, innerX, y + height - 24, { size: 22, weight: 600, color: COLORS.muted, maxWidth: innerWidth });
 }
 
 // view: { status: 'countdown'|'flying'|'crashed', multiplier, stake, autoCashOut, cashedAt, payout, balance, reachedMax, name }
@@ -270,7 +280,7 @@ async function renderCrashCard(view) {
   drawTile(ctx, xAt(1), width, {
     label: 'AUTOMATIKUS KISZÁLLÁS',
     value: view.autoCashOut ? formatMultiplier(view.autoCashOut) : '–',
-    sub: view.autoCashOut ? 'ennél a szorzónál kiszáll' : 'nincs beállítva',
+    sub: view.autoCashOut ? 'ennél kiszáll a bot' : 'nincs beállítva',
   });
   if (view.cashedAt) {
     drawTile(ctx, xAt(2), width, {

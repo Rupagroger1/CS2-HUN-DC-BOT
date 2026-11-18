@@ -6,7 +6,8 @@ const IMAGE_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const IMAGE_HEADING_FONT = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
 const IMAGE_NAME_FONT = '"Noto Sans", "DejaVu Sans", "Arial", sans-serif';
 const IMAGE_TEXT = '#eef4ff';
-const IMAGE_MUTED = '#b7c7e8';
+// A másodlagos szöveg színe: a Discord a kártyát a felére kicsinyíti, ezért elég világos kell legyen.
+const IMAGE_MUTED = '#c9d6ee';
 const IMAGE_ROW_FILL = 'rgba(18, 31, 55, 0.84)';
 const IMAGE_ROW_STROKE = 'rgba(172, 206, 255, 0.13)';
 

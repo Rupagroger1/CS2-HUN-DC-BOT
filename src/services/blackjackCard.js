@@ -591,7 +591,7 @@ function drawTile(ctx, y, tile, accent) {
   const innerX = x + 22;
   const innerWidth = width - 44;
   drawDisplayText(ctx, tile.label, innerX, y + 40, {
-    size: 28, minSize: 18, maxWidth: innerWidth, color: 'rgba(255, 255, 255, 0.78)', spacing: 4,
+    size: 28, minSize: 22, maxWidth: innerWidth, color: 'rgba(255, 255, 255, 0.88)', spacing: 4,
   });
   if (tile.plainValue) {
     drawPlainText(ctx, tile.value, innerX, y + 104, {
@@ -662,7 +662,8 @@ async function renderBlackjackTable(state) {
   topGlow.addColorStop(0, rgba(accent, tone.glow * 0.8));
   topGlow.addColorStop(1, rgba(accent, 0));
   ctx.fillStyle = topGlow;
-  ctx.fillRect(0, 0, WIDTH, 160);
+  // A teljes kártyára: a fény a folt széléig fokozatosan halványul (egy kisebb téglalap vízszintes vonalat hagyna).
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   // Fejléc: bal oldalt a játék neve, középen az állapot, jobb oldalt a játékos és a munkamenet.
   const headerMid = 64;

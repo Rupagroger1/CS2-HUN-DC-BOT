@@ -160,6 +160,18 @@ node scripts/arena-test/elo.js        # az 1v1 ELO: naplósorok, pontszámítás
 A GitHub minden PR-nál magától lefuttatja őket. Leírások: [docs/gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md),
 [docs/inditasi-proba.md](docs/inditasi-proba.md), [scripts/lfg-test/README.md](scripts/lfg-test/README.md).
 
+**Kártyák olvashatósága.** A Discord a képes kártyákat legfeljebb 550 px szélesen mutatja (az 1100 px-es kártyát a
+felére kicsinyíti). A kártyát rajzoló próbák (gazdasági, nyereményjáték, `/stat`, téli téma) alatt a
+`scripts/card-test/probe.js` feljegyzi a kártyák minden szövegét és fényfoltját. A `scripts/card-test/check.js` hibát
+jelez, ha egy szöveg a chatben túl kicsi (9 px alatt, azaz a kártyán 18 px alatt; a szokásos alsó határ 22 px) vagy
+túl halvány (6:1-nél gyengébb kontraszt), illetve ha egy fényfolt éles vonalat hagy a háttérben. A CI ezt is lefuttatja;
+helyben:
+
+```
+CARD_PROBE_OUT=/tmp/kartyak.jsonl NODE_OPTIONS="--require ./scripts/card-test/probe.js" node scripts/season-test/season.js
+node scripts/card-test/check.js /tmp/kartyak.jsonl
+```
+
 ---
 
 ## Leírások (`docs/`)
