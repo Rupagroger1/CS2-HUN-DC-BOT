@@ -34,7 +34,7 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 | `csatorna lassítás / zárolás / feloldás` | Slowmode; zárolásnál a tagok nem írhatnak, az adminisztrátorok igen, feloldáskor minden jog pontosan visszaáll. | Próbaidős |
 | `ticket panel / lezárás` | Ticketpanel újraküldése, ticket lezárása. | Próbaidős |
 | `nyereményjáték befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. Indítás: a `/nyereményjáték` paranccsal (adminként a `csatorna` opcióval más szobába is). | Próbaidős |
-| `parancshasználat` | Melyik parancsot hányszor és hány különböző tag használta az elmúlt 30 napban; a 30 napja senki által nem használt parancsok külön listában (a parancsnaplóból, `commandUsageLog.js`). Ugyanez a telepítési napló végén is megjelenik. | Admin |
+| `parancshasználat` | Melyik parancsot hányszor és hány különböző tag használta az elmúlt 30 napban; a 30 napja senki által nem használt parancsok külön listában, a megszűnt parancsok (pl. a 2026-11-18-i szűrés után a `/event-toplista`) régi hívásai egy külön sorban (a parancsnaplóból, `commandUsageLog.js`). Ugyanez a telepítési napló végén is megjelenik. | Admin |
 | `ping` | A bot válaszideje: élő kapcsolat (WS), üzenet oda-vissza, adatbázis, üzemidő (2026-11-18-ig önálló `/ping`). | Próbaidős |
 | `teszt cs2-frissítés / heti-xp` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
 

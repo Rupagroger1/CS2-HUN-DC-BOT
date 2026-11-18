@@ -202,15 +202,18 @@ print_command_usage() {
     usage="$(jq -c '.extra.commandUsage // empty' 2>/dev/null <<<"$state" || true)"
     if [[ -n "$usage" ]]; then
       echo "=== Parancshasználat: utolsó 30 nap (hívás / különböző tag), zárójelben a napló kezdete óta ==="
+      # A megszűnt parancsok (active: false) régi hívásai külön sorban, hogy ne tűnjenek élő parancsnak.
       jq -r '"A napló kezdete: \(.firstAt // "–"), összesen \(.total) hívás, \(.users) különböző tag.",
-        (.commands[] | "  /\(.name): \(.uses30) / \(.users30) (\(.uses))")' <<<"$usage" || true
+        (.commands[] | select(.active != false) | "  /\(.name): \(.uses30) / \(.users30) (\(.uses))"),
+        ([.commands[] | select(.active == false and .uses30 > 0) | "/\(.name) \(.uses30)"]
+          | if length > 0 then "Megszűnt parancsok (régi hívások, 30 nap): \(join(", "))" else empty end)' <<<"$usage" || true
       {
         echo ""
         echo "### Parancshasználat (utolsó 30 nap)"
         echo ""
         echo "| Parancs | Hívás (30 nap) | Tag (30 nap) | Összesen |"
         echo "| --- | ---: | ---: | ---: |"
-        jq -r '.commands[] | "| /\(.name) | \(.uses30) | \(.users30) | \(.uses) |"' <<<"$usage" || true
+        jq -r '.commands[] | select(.active != false) | "| /\(.name) | \(.uses30) | \(.users30) | \(.uses) |"' <<<"$usage" || true
       } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
       return 0
     fi

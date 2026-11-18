@@ -4,7 +4,8 @@
 //
 // Végigjárja: a hívások rögzítését és mentését, a 7 és 30 napos és a teljes összesítést (hívás, különböző tag), hogy a
 // sosem használt parancsok is szerepelnek 0-val, a sorrendet, a régi hívások kezelését, az óránkénti frissítést és a
-// runtime-state-nek szóló jelzést, a /admin parancshasználat kártyáját (jogosultsággal és anélkül), és a /admin pinget.
+// runtime-state-nek szóló jelzést, a /admin parancshasználat kártyáját (jogosultsággal és anélkül), a /admin pinget, és
+// hogy a megszűnt parancsok régi hívásai külön sorba kerülnek (nem tűnnek élő, de nem használt parancsnak).
 const { boot, createRunner, src } = require('./harness.js');
 
 (async () => {
@@ -103,6 +104,30 @@ const { boot, createRunner, src } = require('./harness.js');
     const denied = world.command(admin, member, { subcommand: 'ping' });
     await env.until(() => Boolean(denied.replyMessage?.text()), { maxMs: 5000 });
     check('rang nélkül: nincs hozzáférés', /csak adminisztrátorok/.test(denied.replyMessage?.text() ?? ''));
+  });
+
+  await section('U5 megszűnt parancsok (a 2026-11-18-i szűrés után a régi nevek még a naplóban vannak)', async () => {
+    const now = Date.now();
+    // A /fej-vagy-írás (coinflip) megszűnt: a betöltött parancsok között nincs, de a régi hívásai a naplóban maradnak.
+    log.record(fakeCall(users[0], 'coinflip', now - 2 * DAY));
+    log.record(fakeCall(users[1], 'coinflip', now - 3 * DAY));
+    const summary = await log.summarize({ now });
+    const byName = Object.fromEntries(summary.commands.map((entry) => [entry.name, entry]));
+    check('a megszűnt parancs active: false, a hívásai megmaradnak', byName.coinflip?.active === false && byName.coinflip.uses30 === 2, JSON.stringify(byName.coinflip));
+    check('a betöltött parancsok active: true (a sosem használt is)', byName.rank?.active === true && byName.ping?.active === true && byName.parositas?.active === true, JSON.stringify(summary.commands.map((entry) => [entry.name, entry.active])));
+    const unknown = new CommandUsageLog();
+    const loose = await unknown.summarize({ now });
+    check('ha a betöltött parancsok listája nem ismert, mindegyik élőnek számít', loose.commands.length > 0 && loose.commands.every((entry) => entry.active === true), JSON.stringify(loose.commands.map((entry) => [entry.name, entry.active])));
+
+    const owner = await env.user('Admin2');
+    world.guild.members.cache.get(owner.id).roles.cache.set(ADMIN_ROLE, { id: ADMIN_ROLE });
+    const interaction = world.command(admin, owner, { subcommand: 'parancshasznalat' });
+    await env.until(() => /Parancshasználat/.test(interaction.replyMessage?.text() ?? '') && !/Parancshasználat…/.test(interaction.replyMessage?.text() ?? ''), { maxMs: 10_000 });
+    const text = interaction.replyMessage?.text() ?? '';
+    const [main, removedPart = ''] = text.split('Megszűnt parancsok');
+    check('a kártyán külön sorban: Megszűnt parancsok, a 30 napos számmal', /\/coinflip \(2\)/.test(removedPart), text);
+    check('a megszűnt parancs nincs az élő listákban', !/coinflip/.test(main), main);
+    check('az élő parancsok listája változatlan', /6 · +3 fő\` \/rank/.test(main) && /\/ping \(összesen 0\)/.test(main), main);
   });
 
   log.stop();
