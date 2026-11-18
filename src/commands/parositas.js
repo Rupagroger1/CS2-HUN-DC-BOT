@@ -46,7 +46,7 @@ const INTRO = {
     '**Steam-párosítás.** Ezt a fiókot használja a `/stat` (azonosító nélkül), az 1v1 Aréna ELO-d és profilod, a `/kihívás`,',
     'és ebből jön a VIP- és az admin-jelölés a CS2 szerveren.',
   ],
-  confirm: ['**Biztosan törlöd az összekötést?** Utána a `/stat`, az 1v1 profil és a `/kihívás` nem találja a Steam-fiókodat, a CS2 szerveren pedig a VIP- és az admin-jelölés megszűnik, amíg újra össze nem kötöd.'],
+  confirm: ['**Biztosan törlöd az összekötést?** Utána a `/stat`, a profilod 1v1 része és a `/kihívás` nem találja a Steam-fiókodat, a CS2 szerveren pedig a VIP- és az admin-jelölés megszűnik, amíg újra össze nem kötöd.'],
   expired: ['A párosítás linkje lejárt. Kérj újat a gombbal, vagy írd be újra a `/párosítás` parancsot.'],
   replaced: ['Ez a link már nem érvényes, mert közben újat kértél. A friss linket a legutóbbi `/párosítás` üzeneted mutatja.'],
   removed: ['Az összekötés törölve. Bármikor újra összekötheted a Steam-fiókodat: írd be a `/párosítás` parancsot.'],

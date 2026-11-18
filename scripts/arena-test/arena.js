@@ -1,5 +1,5 @@
 // A közösségi 1v1 szerver (aréna) próbája kamu adatokkal: egy kamu CS2 játékszerver a gépen (UDP, 127.0.0.1), a valódi
-// A2S-lekérdezés (src/services/a2sQuery.js), a valódi állapotfigyelő és kártya (src/services/arenaServer.js), az /1v1 parancs
+// A2S-lekérdezés (src/services/a2sQuery.js), a valódi állapotfigyelő és kártya (src/services/arenaServer.js)
 // és a weboldalnak küldött adat – memóriás adatbázissal, kamu Discorddal és virtuális órával. A data/ mappába nem ír.
 //
 //   node scripts/arena-test/arena.js
@@ -109,7 +109,6 @@ async function settle(promise) {
   const { check, section, finish } = createRunner(env);
   const a2s = require(src('services/a2sQuery.js'));
   const { ArenaServerService } = require(src('services/arenaServer.js'));
-  const command = env.load('1v1');
   const database = require(src('database.js'));
   world.client.guilds = { cache: new Collection([[world.guild.id, world.guild]]) };
   const statusChannel = world.addChannel('1v1-szerver');
@@ -172,19 +171,16 @@ async function settle(promise) {
     return settle(a2s.queryPlayers(target, options));
   };
 
-  await section('A4 beállítás nélkül: nincs lekérdezés, az /1v1 a „hamarosan” kártyát adja', async () => {
+  await section('A4 beállítás nélkül: nincs lekérdezés, a nézet a „hamarosan” kártya', async () => {
     const idle = new ArenaServerService(world.client, { guildId: world.guild.id, address: '', statusChannelId: statusChannel.id, queryInfo, queryPlayers });
     world.client.arenaServer = idle;
     idle.init();
     check('nem indít időzítőt', !idle.timer && !idle.firstRunTimer);
     check('nincs weboldal-adat', idle.toSnapshot() === null);
-    const user = await env.user('Kiváncsi');
-    const interaction = world.command(command, user);
-    await interaction.done;
-    const reply = interaction.replyMessage;
-    check('privát válasz', interaction.ephemeral === true);
-    check('a hamarosan-szöveg', /hamarosan indul/.test(reply?.text() ?? ''), reply?.text());
-    check('nincs csatlakozás gomb', (reply?.buttons() ?? []).length === 0);
+    const view = idle.buildView();
+    const text = view.embeds[0].toJSON().description ?? '';
+    check('a hamarosan-szöveg', /hamarosan indul/.test(text), text);
+    check('nincs csatlakozás gomb', view.components.length === 0);
     check('a lekérdezés nem futott', realQueries.info === 0);
     const invalid = new ArenaServerService(world.client, { guildId: world.guild.id, address: 'nem egy cím!', queryInfo, queryPlayers });
     invalid.init();
@@ -272,23 +268,6 @@ async function settle(promise) {
     await env.advance(60_000);
     await env.until(async () => { await tickReal(); return /\*\*17\*\* pont/.test(fresh.text()) && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     check('a következő körben frissül', /\*\*17\*\* pont/.test(fresh.text()) && card().length === 1);
-  });
-
-  await section('A8 /1v1 parancs: friss állapot privátban', async () => {
-    const user = await env.user('Parbajozo');
-    // A legutóbbi percenkénti lekérdezés óta 20 mp telt el (a következőig még 40 mp van hátra).
-    await env.advance(20_000);
-    const before = realQueries.info;
-    const first = world.command(command, user);
-    await settle(first.done);
-    check('halasztott privát válasz', first.calls[0] === 'deferReply' && first.ephemeral === true, JSON.stringify(first.calls));
-    const text = first.replyMessage?.text() ?? '';
-    check('a kártya tartalma', /Online/.test(text) && text.includes(`connect 127.0.0.1:${port}`), text);
-    check('15 mp-nél régebbi állapotnál újra lekérdez', realQueries.info === before + 1, `${before} → ${realQueries.info}`);
-    const second = world.command(command, user);
-    await settle(second.done);
-    check('frissnél nem kérdez újra', realQueries.info === before + 1);
-    check('a második válasz is a kártya', second.calls.includes('editReply') && /Online/.test(second.replyMessage?.text() ?? ''));
   });
 
   await section('A8b játékosnevek: link és meghívó nem kerül a kártyára', async () => {

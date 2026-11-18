@@ -1,6 +1,6 @@
 // A közösségi 1v1 szerver ELO-rendszerének próbája kamu adatokkal: kamu CS2-naplósorok, a valódi értelmező
 // (src/services/arenaLog.js), a valódi ELO-számítás memóriás adatbázison (src/services/arenaRatings.js), a napló-fogadó
-// valódi HTTP-kérésekkel a gépen (src/services/arenaLogReceiver.js), az /1v1 toplista és profil, az állapotkártya top 3-a,
+// valódi HTTP-kérésekkel a gépen (src/services/arenaLogReceiver.js), az állapotkártya top 3-a,
 // a weboldalnak küldött toplista és a régi párbajok törlése (90 nap). A data/ mappába nem ír.
 //
 //   node scripts/arena-test/elo.js
@@ -84,7 +84,6 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
   const { ArenaRatings, eloChange } = require(src('services/arenaRatings.js'));
   const { ArenaLogReceiver } = require(src('services/arenaLogReceiver.js'));
   const { ArenaServerService } = require(src('services/arenaServer.js'));
-  const command = env.load('1v1');
   discord.client.guilds = { cache: new Collection([[discord.guild.id, discord.guild]]) };
   const guildId = discord.guild.id;
   const warnings = () => env.consoleLines.filter((line) => line.level === 'warn').map((line) => line.text);
@@ -343,34 +342,13 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
   discord.client.arenaServer = arena;
   discord.client.arenaRatings = ratings;
 
-  await section('E7 /1v1 toplista és profil', async () => {
-    const asker = await env.user('Kerdezo');
-    const top = discord.command(command, asker, { subcommand: 'toplista' });
-    await settle(top.done);
-    const text = top.replyMessage?.text() ?? '';
-    check('privát, halasztott válasz', top.calls[0] === 'deferReply' && top.ephemeral === true);
-    check('Cili az élen, Discord-említéssel (győzelem–vereség mérleg nélkül)', new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO$`, 'm').test(text) && !/12–0/.test(text), text);
-    check('az össze nem kötött játékos a játékbeli nevével', /Dani/.test(text) && /Anna/.test(text));
-    check('lábléc: 4 játékos a listán', /4 játékos a listán/.test(text), text);
-
-    const mine = discord.command(command, cili, { subcommand: 'profil' });
-    await settle(mine.done);
-    const profile = mine.replyMessage?.text() ?? '';
-    check('saját profil: ELO, 1. hely, győzelem–vereség mérleg nélkül', /\*\*1\.\*\* hely/.test(profile) && !/Mérleg|12 győzelem · 0 vereség/.test(profile), profile);
-    check('legutóbbi párbajok Dani ellen', /✅ Dani · \+\d+/.test(profile), profile);
-
-    const other = discord.command(command, asker, { subcommand: 'profil', tag: nobody });
-    await settle(other.done);
-    check('nem összekötött tag: útmutatás', /még nem kötötte össze/.test(other.replyMessage?.text() ?? ''), other.replyMessage?.text());
-    const own = discord.command(command, nobody, { subcommand: 'profil' });
-    await settle(own.done);
-    check('saját, nem összekötött: a /párosítás parancsot ajánlja', /\/párosítás/.test(own.replyMessage?.text() ?? ''));
-    const empty = discord.command(command, fresh, { subcommand: 'profil' });
-    await settle(empty.done);
-    check('összekötött, de még nem játszott', /Még nincs párbajod/.test(empty.replyMessage?.text() ?? ''), empty.replyMessage?.text());
-    const state = discord.command(command, asker, { subcommand: 'allapot' });
-    await settle(state.done);
-    check('állapot: a top 3 is látszik', /Toplista \(ELO\)/.test(state.replyMessage?.text() ?? '') && /🥇/.test(state.replyMessage?.text() ?? ''), state.replyMessage?.text());
+  await section('E7 az állapotkártya top 3-a (az /1v1 parancs 2026-11-18-án megszűnt)', async () => {
+    await arena.refresh();
+    await arena.refreshTopThree();
+    const text = arena.buildView().embeds[0].toJSON().description ?? '';
+    check('a top 3: Cili az élen, Discord-említéssel (győzelem–vereség mérleg nélkül)', /Toplista \(ELO\)/.test(text)
+      && new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO$`, 'm').test(text) && !/12–0/.test(text), text);
+    check('a teljes lista a weboldalra mutat, nem a megszűnt parancsra', /A teljes lista és a profilod: https:\/\/cs2hun\.hu\/1v1#toplista/.test(text) && !/\/1v1 toplista/.test(text), text);
   });
 
   await section('E7b játékszerver-adminok a Discord-rangból (Steam-összekötéssel)', async () => {
@@ -699,17 +677,6 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('végpont „after” nélkül: csak a sorszám', firstCall.seq === 4 && firstCall.duels.length === 0, JSON.stringify(firstCall));
     check('rossz kulccsal: 404', (await request(port, '/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/duels', '', { method: 'GET' })).status === 404);
     receiver.stop();
-
-    // A /1v1 profil kiírja a fejlövés-bónuszt.
-    const annaUser = await env.user('AnnaProfil');
-    await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', annaUser.id, ID.anna, Date.now(), Date.now());
-    const saved = discord.client.arenaRatings;
-    discord.client.arenaRatings = feedRatings;
-    const profile = discord.command(command, annaUser, { subcommand: 'profil' });
-    await settle(profile.done);
-    discord.client.arenaRatings = saved;
-    const profileText = JSON.stringify(profile.replyMessage?.embeds ?? profile.replyMessage ?? {});
-    check('/1v1 profil: „+17 (ebből fejlövés +1)”', profileText.includes('+17 (ebből fejlövés +1)'), profileText.slice(0, 1500));
   });
 
   // 2026-11-10 (átnézés): a saját arénában egy kör a teljes pálya; a bot újraindulása után nem várhat a „Round_Start”-ra.
@@ -779,7 +746,6 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
   });
 
   await section('E12 ELO-szezon: a nyitáskor új szezon, a tesztszezon archiválva (a tulajdonos döntése, 2026-11-13)', async () => {
-    const { buildProfileView, buildLeaderboardView } = require(src('commands/1v1.js'));
     const g = `${guildId}-szezon`;
     const backups = [];
     const start = Date.now() + 60_000;
@@ -847,17 +813,6 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('a kezdés utáni első párbaj előtt is lefut a váltás (a párbaj már az új szezonba számít)', Number(bela2.wins) === 1 && Number(bela2.losses) === 0
       && Number(bela2.elo) === 1016 && (await late.getSeasonResults(ID.bela))[0]?.duels === 1, JSON.stringify(bela2));
 
-    // A Discord-nézetek.
-    const view = buildProfileView({
-      user: { displayName: 'Anna' }, player: { ...(await s.getPlayer(ID.anna)) }, recent: [], linked: true, self: true,
-      title: 'CS2 HUN | 1v1 Aréna', season: s.currentSeason().label, seasons: annaSeasons,
-    });
-    const embed = view.embeds[0].toJSON();
-    const fieldText = (embed.fields ?? []).map((field) => `${field.name}: ${field.value}`).join('\n');
-    check('/1v1 profil: az ELO a futó szezoné, alatta a korábbi szezonok', /ELO · 1\. szezon: \*\*1016\*\*/.test(fieldText)
-      && /Korábbi szezonok: \*\*Tesztszezon:\*\* \d+ ELO · 1\. hely \(2 játékosból\)/.test(fieldText), fieldText);
-    const board = buildLeaderboardView([], { total: 0, minDuels: 10, title: 'CS2 HUN | 1v1 Aréna', season: '1. szezon' }).embeds[0].toJSON();
-    check('/1v1 toplista: a címben a szezon', /toplista \(ELO\) · 1\. szezon$/.test(board.title), board.title);
   });
 
   finish();

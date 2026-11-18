@@ -1,5 +1,5 @@
 // A közösségi 1v1 szerver ELO-rendszere: a megnyert párbajokból (arenaLog.js) számolja a játékosok pontjait, és ebből
-// készül a toplista (/1v1 toplista, az állapotkártya, cs2hun.hu/1v1) és a profil (/1v1 profil).
+// készül a toplista (az állapotkártya, cs2hun.hu/1v1) és a profil (/rank Részletes profil, cs2hun.hu/jatekos).
 //
 // - Mindenki 1000 ponttal indul; egy párbaj a klasszikus ELO-képlettel K = 32-vel számol: az esélyesebb győzelme
 //   kevesebbet ér, a meglepetés többet. Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont).

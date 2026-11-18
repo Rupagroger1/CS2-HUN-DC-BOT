@@ -4,8 +4,8 @@ A közösség saját CS2 1v1 szervere: egyszerre sok kis aréna, mindegyikben k�
 feljebb lép, aki veszít, lejjebb. Ez a leírás három részből áll:
 
 1. **A játékszerver** (ezt kell bérelni és beállítani): mi kell hozzá, és milyen sorrendben.
-2. **A bot és a weboldal** (ez már kész): állapotkártya, `/1v1` parancs, `cs2hun.hu/1v1`, és hogyan kötöd össze őket a szerverrel.
-3. **Az ELO-toplista**: a játékszerver a naplóját a botnak küldi, ebből számol a bot pontot (`/1v1 toplista`, `/1v1 profil`).
+2. **A bot és a weboldal** (ez már kész): állapotkártya, `cs2hun.hu/1v1`, és hogyan kötöd össze őket a szerverrel.
+3. **Az ELO-toplista**: a játékszerver a naplóját a botnak küldi, ebből számol a bot pontot (állapotkártya, `cs2hun.hu/1v1`, a játékban `!elo` és `!top`).
 
 ---
 
@@ -238,7 +238,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       könyvtáráéval, és sérült, levágott vagy szemét fájllal is kipróbálja. A könyvtár csak itt kell, a pluginba nem
       kerül. A `tests.yml` `plugin` jobja lefuttatja, és piros, ha a plugin mellé MaxMind-könyvtár kerülne. Kézzel:
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
-    - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint a `/1v1`-ben és a
+    - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
       elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; a kezdő 1000 ELO a Gold Nova II):
 
@@ -461,7 +461,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         megúszható): aki a párbajban már sérült (az ellenfele eltalálta), és kilép, nézőnek megy (`!afk` is) vagy megöli
         magát (a világ öli meg, pl. leesik), **vereséget kap**. A plugin szól a botnak (`POST <ApiBase>/duel`,
         `type: forfeit`, egyedi azonosítóval, így egy feladás csak egyszer számít), a bot a szokásos ELO-val rögzíti
-        („feladta” fegyverrel; a chatben, a weboldalon és a `/1v1 profil`-ban is így látszik). Csak két ember párbajában;
+        („feladta” fegyverrel; a chatben és a weboldalon is így látszik). Csak két ember párbajában;
         sértetlenül kilépni továbbra is szabad (nincs ELO). A győztes sorozata nő, a vesztesé nullázódik.
       - **Tétlen játékos** (`Arena/DuelWatch.cs`, `Arena.AfkSeconds`, alapból 30; 2026-11-10, átnézés): aki a párbajaiban
         összesen 30 mp-ig egyáltalán nem mozdul (nem nyom gombot, nem fordul 3°-ot, nem lép 24 egységet), szünetre kerül
@@ -491,7 +491,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         aréna, szórt kezdőpontokkal, egy közös tér), párosítás (hasonló ELO, szabad arénák száma, visszavágó csak ha
         nincs más), és ki kerül a várakozók közé a csapata szerint (a `!hide` menete, új belépő, néző, `!afk`).
     - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
-      (`/1v1 toplista`, `/1v1 profil`, az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
+      (az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
       és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
     - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
       „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
@@ -700,8 +700,6 @@ szerverböngészője (A2S). Csak az kell, hogy a szerver UDP-portja (alapból 27
 | Rész | Mit csinál |
 | --- | --- |
 | Állapotkártya | Egy csatornában egyetlen, magától frissülő kártya: online/offline, pálya, létszám (botok nélkül), a fent lévő játékosok pontszám szerint (legfeljebb 15), a konzolba írható `connect` parancs, és két gomb (Csatlakozás, Részletek). A linket vagy Discord-meghívót tartalmazó játékosnév helyett „Játékos (link a névben)” látszik, hogy a névvel ne lehessen reklámozni. Percenként kérdezi le a szervert, de csak akkor szerkeszti a kártyát, ha valami változott (és legalább 10 percenként, hogy a „frissítve” sor ne legyen régi). |
-| `/1v1 állapot` | Ugyanez a kártya privátban, frissen lekérdezve (15 mp-en belül nem kérdez újra). Amíg nincs szerver, azt írja, hogy hamarosan indul. A többi parancshoz hasonlóan a `#bot-parancsok` szobában működik. |
-| `/1v1 toplista`, `/1v1 profil` | Az ELO-toplista és egy tag profilja (3. rész). |
 | `cs2hun.hu/1v1` | Élő állapot (a bot 5 percenként küldi a weboldalnak), csatlakozás gomb (`steam://connect/…`), a szerver címének (IP) és a konzolparancsnak az egy kattintásos másolása, a most futó pálya, a működés, a csatlakozás lépései és a szabályok. A főoldal 1v1 Arena oldala az állapotot, a létszámot és a pályát mutatja. Játékosnevek a weboldalon nincsenek, csak a Discordon. |
 | Csatlakozás gomb | A Discord link gombja `steam://` címet nem fogad el, ezért a gomb a `cs2hun.hu/1v1#csatlakozas` címre visz, ahonnan az oldal magától megnyitja a Steamet (ha a szerver online). |
 
@@ -726,20 +724,19 @@ Opcionális: `ARENA_POLL_INTERVAL_MS` (alap 60 000 = 1 perc, legalább 20 000), 
 
 `node scripts/arena-test/arena.js` – egy kamu CS2 szervert indít a gépen (UDP), és végigpróbálja a lekérdezést (challenge,
 több csomagos válasz, időtúllépés, szemét válasz), a kártyát (kikerül, csak változáskor szerkeszt, offline és vissza, törölt
-kártya helyett új, Discord-hiba), az `/1v1` parancsot és a weboldalnak küldött adatot. A GitHub minden PR-nál lefuttatja.
+kártya helyett új, Discord-hiba), és a weboldalnak küldött adatot. A GitHub minden PR-nál lefuttatja.
 
 ### Fájlok
 
 - `src/services/a2sQuery.js` – a szerver lekérdezése (A2S_INFO, A2S_PLAYER), külső csomag nélkül.
 - `src/services/arenaServer.js` – figyelés, állapotkártya, a weboldalnak küldött adat.
-- `src/commands/1v1.js` – az `/1v1` parancs.
 - `website/public/1v1.html`, `arena.css`, `site.js` – a weboldal oldala (a főoldal 1v1 Arena fele is ebből az adatból él).
 
 ---
 
 ## 3. ELO-toplista
 
-Minden játékosnak van ELO-pontja, és van toplista a Discordon (`/1v1 toplista`, az állapotkártya top 3-a) és a weboldalon
+Minden játékosnak van ELO-pontja, és van toplista a Discordon (az állapotkártya top 3-a) és a weboldalon
 (`cs2hun.hu/1v1#toplista`). Aki a `/párosítás` paranccsal összekötötte a Steam-fiókját, a Discord-nevével szerepel (a weboldalon
 a `WEBSITE_HIDDEN_USER_IDS`-ben lévők név nélkül), a többiek a játékbeli nevükkel.
 
@@ -787,10 +784,10 @@ egy ellen.
   3. mindenki 1000 ELO-ról, 0–0-ról indul. A nevek, a Steam-összekötések és a párbajnapló megmaradnak.
   A szezon sora jelzi, hogy a váltás megtörtént: újraindítás után sem fut le még egyszer.
 - **Ahol látszik:**
-  - a toplista (Discord `/1v1 toplista`, a weboldal 1v1 és toplista oldala) a futó szezoné, a fejlécében a neve
+  - a toplista (a weboldal 1v1 és toplista oldala) a futó szezoné, a fejlécében a neve
     („ELO-toplista · 1. szezon”);
   - a profil ELO-görbéje és legutóbbi párbajai a szezon kezdetétől számítanak;
-  - a `/1v1 profil` és a weboldal játékosprofilja „Korábbi szezonok” alatt mutatja a lezárt szezont („Tesztszezon:
+  - a weboldal játékosprofilja „Korábbi szezonok” alatt mutatja a lezárt szezont („Tesztszezon:
     1182 ELO · 1. hely (34 játékosból)”). Aki a lezárt szezon toplistáján szerepelt, annak a weboldali profilja a
     váltás után is megmarad (helyezés nélkül, amíg az új szezonban nincs meg a 10 párbaja).
 - **Következő szezon:** `ARENA_SEASON=2` és az új `ARENA_SEASON_START` a bot `.env`-jében; az 1. szezon akkor zárul le
@@ -834,7 +831,7 @@ egy ellen.
 - **A párbajnaplóból a bot naponta törli a 90 napnál régebbi sorokat** (a tulajdonos döntése, 2026. október;
   `ARENA_DUEL_RETENTION_DAYS`, `0` = nincs törlés, legalább 2 nap). Az első takarítás 10 perccel az indulás után fut, és
   ha volt mit törölni, egy sor jelzi a konzolban. A pontok, a győzelmek és a vereségek az `arena_players` táblában
-  vannak, ezért a törlés nem változtat rajtuk; csak a `/1v1 profil` „legutóbbi párbajok” listája és a napi párlimit
+  vannak, ezért a törlés nem változtat rajtuk; csak a játékosprofil „legutóbbi párbajok” listája és a napi párlimit
   használja a naplót, ezeknek elég a friss rész.
 
 ## 4. Kihívás (`/kihívás`)
