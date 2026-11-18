@@ -1,4 +1,4 @@
-// A /aktivitás kártyája: egyetlen kép, minden adattal (a parancs nem ír mellé szöveget).
+// A /szerver Aktivitás fülének kártyája (és lent a Csúcsok fülé, renderRecordsCard): egyetlen kép, minden adattal (a parancs nem ír mellé szöveget).
 // Felülről lefelé: fejléc (cím, időszak, dátum) · négy fő mutató a változással · két oszlopdiagram
 // (üzenetek, voice-csúcs) · három top 5-ös lista · lábjegyzet. A toplista képi családján (flatCard.js: közös háttér,
 // üvegpanelek, derengő cím), Inter betű; 1100 px széles, hogy a Discord kb. 50%-os nézetében is olvasható legyen.
@@ -623,8 +623,149 @@ async function renderActivityCard({ summary, rows = {} }) {
   return canvas.encode('png');
 }
 
+// --- Csúcsok (a /szerver „Csúcsok” füle) ---
+
+const WEEKDAY_LONG = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
+// „nov. 3., hétfő”
+function recordDayLabel(dayKey) {
+  const day = Number(dayKey.slice(8, 10));
+  return `${MONTH_SHORT_FORMAT.format(new Date(`${dayKey}T12:00:00Z`))} ${day}., ${WEEKDAY_LONG[dayKeyWeekday(dayKey)]}`;
+}
+
+function formatDecimal(value) {
+  return new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 1, minimumFractionDigits: value < 10 ? 1 : 0 }).format(value);
+}
+
+function buildRecordKpis(records) {
+  const { best } = records;
+  return [
+    {
+      label: 'Legtöbb üzenet',
+      value: best.messages ? formatNumber(best.messages.value) : '–',
+      sub: best.messages ? recordDayLabel(best.messages.day) : 'még nincs adat',
+    },
+    {
+      label: 'Voice-csúcs',
+      value: best.peak ? `${formatNumber(best.peak.count)} fő` : '–',
+      sub: best.peak?.at ? `${formatShortDate(best.peak.at)}, ${formatTime(best.peak.at)}` : 'még nincs adat',
+    },
+    {
+      label: 'Legtöbb voice-idő',
+      value: best.voiceMinutes ? formatDurationShort(best.voiceMinutes.value) : '–',
+      sub: best.voiceMinutes ? recordDayLabel(best.voiceMinutes.day) : 'még nincs adat',
+    },
+    {
+      label: 'Legtöbb új tag',
+      value: best.joins ? `+${formatNumber(best.joins.value)}` : '–',
+      sub: best.joins ? recordDayLabel(best.joins.day) : 'még nincs adat',
+    },
+  ];
+}
+
+// A legmagasabb átlagú elem indexe (null, ha nincs adat).
+function peakIndex(values) {
+  let index = null;
+  values.forEach((value, i) => {
+    if (value !== null && value > 0 && (index === null || value > values[index])) index = i;
+  });
+  return index;
+}
+
+function recordsFooterNote(records) {
+  return records.fromDay ? 'A rekordokban a mai nap is számít, az átlagokban csak a lezárt napok' : 'Még nincs elég adat';
+}
+
+// records: activityStats.getRecords(); rows: { chatters, voiceUsers, channels } (a parancs oldja fel a neveket).
+async function renderRecordsCard({ records, rows = {} }) {
+  ensureFont();
+  const height = PAD + HEADER_HEIGHT + GAP + KPI_HEIGHT + GAP + CHART_HEIGHT + GAP + LIST_HEIGHT + FOOTER_HEIGHT + PAD / 2;
+  const canvas = createCanvas(WIDTH, height);
+  const ctx = canvas.getContext('2d');
+  const contentX = PAD;
+  const contentWidth = WIDTH - PAD * 2;
+
+  ctx.save();
+  drawRoundedRect(ctx, 0, 0, WIDTH, height, OUTER_RADIUS);
+  ctx.clip();
+  drawBackground(ctx, WIDTH, height);
+
+  let cursorY = PAD;
+  drawCardHeader(ctx, {
+    title: 'Csúcsok',
+    leftLabel: records.fromDay ? `${recordDayLabel(records.fromDay).split(',')[0]} óta` : 'Rekordok',
+    rightLabel: records.fromDay ? `${formatNumber(records.dayCount)} nap` : 'nincs adat',
+    contentX,
+    contentWidth,
+    midY: cursorY + HEADER_HEIGHT / 2,
+    baseSize: 48,
+    minSize: 34,
+  });
+  cursorY += HEADER_HEIGHT + GAP;
+
+  drawKpiRow(ctx, buildRecordKpis(records), contentX, cursorY, contentWidth);
+  cursorY += KPI_HEIGHT + GAP;
+
+  const chartWidth = Math.floor((contentWidth - GAP) / 2);
+  const weekPoints = MONDAY_FIRST.map((weekday) => {
+    const value = records.weekdayMessages[weekday];
+    return { label: WEEKDAY_SHORT[weekday], value: value ?? 0, untracked: value === null, future: false, partial: false };
+  });
+  drawBarChart(ctx, contentX, cursorY, chartWidth, CHART_HEIGHT, {
+    title: 'Egy átlagos hét',
+    note: 'üzenet/nap',
+    color: COLORS.message,
+    points: weekPoints,
+    formatValue: (value) => formatNumber(Math.round(value)),
+    emptyText: 'Még nincs elég adat.',
+  });
+  const hourPoints = records.hourVoice.map((value, hour) => ({
+    label: hour % 6 === 0 ? `${hour}:00` : '',
+    value: value ?? 0,
+    untracked: value === null,
+    future: false,
+    partial: false,
+  }));
+  const secondX = contentX + chartWidth + GAP;
+  drawBarChart(ctx, secondX, cursorY, contentX + contentWidth - secondX, CHART_HEIGHT, {
+    title: 'Egy átlagos nap',
+    note: 'fő voice-ban',
+    color: COLORS.voice,
+    points: hourPoints,
+    formatValue: (value) => `${formatDecimal(value)} fő`,
+    emptyText: 'Még nincs elég adat.',
+  });
+  cursorY += CHART_HEIGHT + GAP;
+
+  drawLists(ctx, [
+    { title: 'Legtöbbet írók', rows: rows.chatters ?? [], formatValue: (value) => formatNumber(value), barColor: 'rgba(59, 137, 224, 0.17)' },
+    { title: 'Legtöbbet voice-ban', rows: rows.voiceUsers ?? [], formatValue: formatListDuration, barColor: 'rgba(196, 134, 31, 0.17)' },
+    {
+      title: 'Legaktívabb csatornák',
+      rows: (rows.channels ?? []).map((row) => ({ ...row, name: cleanChannelName(row.name) })),
+      formatValue: (value) => formatNumber(value),
+      barColor: 'rgba(59, 137, 224, 0.17)',
+      prefix: '#',
+    },
+  ], contentX, cursorY, contentWidth);
+  cursorY += LIST_HEIGHT;
+
+  const baseline = centeredBaseline(cursorY + FOOTER_HEIGHT / 2, 22);
+  const totalText = `${formatNumber(records.totals.messages)} üzenet összesen`;
+  const totalWidth = drawText(ctx, totalText, contentX + contentWidth - 4, baseline, { size: 22, weight: 500, color: COLORS.muted, align: 'right' });
+  drawText(ctx, recordsFooterNote(records), contentX + 4, baseline, {
+    size: 22, weight: 500, color: COLORS.muted, maxWidth: contentWidth - totalWidth - 40,
+  });
+
+  ctx.restore();
+  return canvas.encode('png');
+}
+
 module.exports = {
   renderActivityCard,
+  renderRecordsCard,
+  recordDayLabel,
   formatDuration,
   formatListDuration,
   formatShortDate,

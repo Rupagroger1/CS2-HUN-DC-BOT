@@ -1,3 +1,10 @@
+// /szerver – a szerver egy helyen, négy fülön (a tulajdonos kérése, 2026-11-18: az /aktivitás és a régi /szerver-infó
+// összevonva, „jól átlátható, ne legyen zsúfolt, nagyon profi”):
+//   📊 Aktivitás   – üzenetek, voice, toplisták a választott időszakra (az időszak opció ezt állítja);
+//   🏆 Csúcsok     – rekordok és átlagok a megőrzött (legfeljebb 120) napból (activityStats.getRecords);
+//   🎮 CS2 szerver – az 1v1 aréna élő állapota (arenaServer.buildView: online-e, pálya, létszám, top 3, Csatlakozás);
+//   🏛️ Adatlap     – a szerver adatlapja (serverInfoView.js).
+// Minden fül csak az első megnyitáskor készül el, utána a kész nézet jön vissza.
 const {
   SlashCommandBuilder,
   ActionRowBuilder,
@@ -19,6 +26,8 @@ const { ensureMemberDirectory, isRealMember } = require('../services/memberDirec
 const { APPROVED_ROLE_IDS } = require('../services/accountQuarantine');
 const {
   renderActivityCard,
+  renderRecordsCard,
+  recordDayLabel,
   formatDuration,
   formatShortDate,
   formatTime,
@@ -28,26 +37,24 @@ const {
 const { buildServerInfoView } = require('../services/serverInfoView');
 
 const TOP_LIMIT = 5;
-// Két fül (a tulajdonos döntése, 2026-11-18: a /szerver-infó beolvadt ide): Aktivitás és Szerver adatlapja. Bárki
-// válthat (csak nézet), 5 percig; utána a fülek eltűnnek, az adatlap linkjei maradnak.
-const TAB_PREFIX = 'aktivitas:tab:';
+// Bárki válthat fület (csak nézet), 5 percig; utána a fülek eltűnnek, a látható nézet (és a linkjei) marad.
+const TAB_PREFIX = 'szerver:tab:';
 const TAB_TIMEOUT_MS = 5 * 60_000;
+const TABS = [
+  { key: 'aktivitas', label: 'Aktivitás', emoji: '📊' },
+  { key: 'csucsok', label: 'Csúcsok', emoji: '🏆' },
+  { key: 'cs2', label: 'CS2 szerver', emoji: '🎮' },
+  { key: 'adatlap', label: 'Adatlap', emoji: '🏛️' },
+];
+const TAB_KEYS = new Set(TABS.map((tab) => tab.key));
 
 function tabRow(active) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`${TAB_PREFIX}aktivitas`)
-      .setLabel('Aktivitás')
-      .setEmoji('📊')
-      .setStyle(active === 'aktivitas' ? ButtonStyle.Primary : ButtonStyle.Secondary)
-      .setDisabled(active === 'aktivitas'),
-    new ButtonBuilder()
-      .setCustomId(`${TAB_PREFIX}adatlap`)
-      .setLabel('Szerver adatlapja')
-      .setEmoji('🏛️')
-      .setStyle(active === 'adatlap' ? ButtonStyle.Primary : ButtonStyle.Secondary)
-      .setDisabled(active === 'adatlap'),
-  );
+  return new ActionRowBuilder().addComponents(TABS.map((tab) => new ButtonBuilder()
+    .setCustomId(`${TAB_PREFIX}${tab.key}`)
+    .setLabel(tab.label)
+    .setEmoji(tab.emoji)
+    .setStyle(active === tab.key ? ButtonStyle.Primary : ButtonStyle.Secondary)
+    .setDisabled(active === tab.key)));
 }
 const SUMMARY_TIMEOUT_MS = Number.parseInt(process.env.ACTIVITY_SUMMARY_TIMEOUT_MS ?? '10000', 10);
 const RENDER_TIMEOUT_MS = Number.parseInt(process.env.ACTIVITY_RENDER_TIMEOUT_MS ?? '15000', 10);
@@ -146,15 +153,57 @@ function buildFallbackEmbed(summary, { chatters, voiceUsers, channels }) {
   return embed;
 }
 
+// 🏆 Csúcsok: a rekordok kártyája (vagy szöveges tartalék).
+async function buildRecordsView(stats, guild, directoryReady) {
+  const records = await withTimeout(() => stats.getRecords(), SUMMARY_TIMEOUT_MS, 'Csúcsok összesítés');
+  const [chatters, voiceUsers] = await Promise.all([
+    resolveUserRows(guild, records.topChatters, directoryReady),
+    resolveUserRows(guild, records.topVoice, directoryReady),
+  ]);
+  const rows = { chatters, voiceUsers, channels: resolveChannelRows(guild, records.topChannels) };
+  try {
+    const image = await withTimeout(() => renderRecordsCard({ records, rows }), RENDER_TIMEOUT_MS, 'Csúcsok kártya render');
+    return { files: [new AttachmentBuilder(image, { name: 'szerver-csucsok.png' })], embeds: [], linkRows: [] };
+  } catch (error) {
+    console.error(`Csúcsok kártya renderelése sikertelen: ${error.message}`);
+    const { best } = records;
+    const line = (label, value) => `**${label}:** ${value}`;
+    const embed = new EmbedBuilder()
+      .setTitle('🏆 Csúcsok')
+      .setColor(0xc4861f)
+      .setDescription([
+        line('Legtöbb üzenet', best.messages ? `${formatNumber(best.messages.value)} (${recordDayLabel(best.messages.day)})` : '–'),
+        line('Voice-csúcs', best.peak ? `${formatNumber(best.peak.count)} fő (${formatShortDate(best.peak.at)}, ${formatTime(best.peak.at)})` : '–'),
+        line('Legtöbb voice-idő', best.voiceMinutes ? `${formatDuration(best.voiceMinutes.value)} (${recordDayLabel(best.voiceMinutes.day)})` : '–'),
+        line('Legtöbb új tag', best.joins ? `+${formatNumber(best.joins.value)} (${recordDayLabel(best.joins.day)})` : '–'),
+      ].join('\n'))
+      .setFooter({ text: `${formatNumber(records.dayCount)} nap adataiból` });
+    return { files: [], embeds: [embed], linkRows: [] };
+  }
+}
+
+// 🎮 CS2 szerver: ugyanaz az élő kártya, mint az állapotcsatornában (Csatlakozás és Részletek gombbal).
+function buildArenaView(client) {
+  const arena = client.arenaServer;
+  if (!arena?.buildView) {
+    const embed = new EmbedBuilder()
+      .setColor(0x5865f2)
+      .setTitle('⚔️ CS2 HUN | 1v1 Aréna')
+      .setDescription('A szerver állapota most nem érhető el. Részletek: https://cs2hun.hu/1v1');
+    return { files: [], embeds: [embed], linkRows: [] };
+  }
+  const view = arena.buildView();
+  return { files: [], embeds: view.embeds ?? [], linkRows: view.components ?? [] };
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('aktivitas')
-    .setNameLocalization('hu', 'aktivitás')
-    .setDescription('Szerverstatisztika: aktivitás (üzenetek, voice, toplisták) és a szerver adatlapja egy helyen.')
+    .setName('szerver')
+    .setDescription('A szerver egy helyen: aktivitás, csúcsok, a CS2 szerver élő állapota és a szerver adatlapja.')
     .addStringOption((option) => option
       .setName('idoszak')
       .setNameLocalization('hu', 'időszak')
-      .setDescription('Melyik időszakot mutassa? (alapból: ma)')
+      .setDescription('Az Aktivitás fül időszaka (alapból: ma)')
       .setRequired(false)
       .addChoices(
         { name: 'Ma', value: 'ma' },
@@ -164,6 +213,7 @@ module.exports = {
       )),
 
   // Összesítés (≤10 mp) + taglista (≤4 mp) + kép (≤15 mp): több, mint az alapértelmezett 20 mp keret.
+  // (A többi fül a gombnyomásra készül, a saját időkorlátjával.)
   timeoutMs: 45_000,
 
   async execute(interaction) {
@@ -218,18 +268,22 @@ module.exports = {
       console.error(`Aktivitás kártya renderelése sikertelen: ${error.message}`);
       activityView = { files: [], embeds: [buildFallbackEmbed(summary, rows)] };
     }
-    let sheetView = null;
+    const views = { aktivitas: { ...activityView, linkRows: [] } };
     let active = 'aktivitas';
     const payload = ({ tabs = true } = {}) => {
-      const view = active === 'adatlap' ? sheetView : activityView;
-      const links = active === 'adatlap' ? sheetView?.linkRows ?? [] : [];
+      const view = views[active];
       return {
         files: view.files,
         embeds: view.embeds,
         attachments: [],
-        components: [...(tabs ? [tabRow(active)] : []), ...links],
+        components: [...(tabs ? [tabRow(active)] : []), ...(view.linkRows ?? [])],
         allowedMentions: { parse: [] },
       };
+    };
+    const buildView = (key) => {
+      if (key === 'csucsok') return buildRecordsView(stats, guild, directoryReady);
+      if (key === 'cs2') return buildArenaView(interaction.client);
+      return buildServerInfoView(guild);
     };
     const message = await interaction.editReply(payload());
     if (typeof message?.createMessageComponentCollector !== 'function') return;
@@ -240,24 +294,25 @@ module.exports = {
     let switching = false;
     collector.on('collect', async (button) => {
       const target = button.customId.slice(TAB_PREFIX.length);
-      if (switching || target === active || !['aktivitas', 'adatlap'].includes(target)) {
+      if (switching || target === active || !TAB_KEYS.has(target)) {
         await button.deferUpdate().catch(() => {});
         return;
       }
       switching = true;
       try {
         await button.deferUpdate();
-        if (target === 'adatlap' && !sheetView) sheetView = await buildServerInfoView(guild);
+        if (!views[target]) views[target] = await buildView(target);
         active = target;
         await button.editReply(payload());
       } catch (error) {
-        console.error(`Aktivitás fülváltás sikertelen: ${error.message}`);
+        console.error(`/szerver fülváltás sikertelen (${target}): ${error.message}`);
+        await button.followUp({ content: 'Ez a fül most nem tölthető be, próbáld újra egy perc múlva.', flags: MessageFlags.Ephemeral }).catch(() => {});
       } finally {
         switching = false;
       }
     });
     collector.on('end', async () => {
-      // A fülek lejárnak, a látható nézet (és az adatlap linkjei) maradnak.
+      // A fülek lejárnak, a látható nézet (és a linkjei) maradnak.
       await interaction.editReply({ components: payload({ tabs: false }).components }).catch(() => {});
     });
   },

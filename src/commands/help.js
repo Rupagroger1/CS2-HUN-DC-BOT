@@ -35,7 +35,10 @@ const COMMAND_NAME_ALIASES = new Map([
   ['meghivo-toplista', 'toplista'],
   ['invites-top', 'toplista'],
   ['event-toplista', 'toplista'],
-  ['szerver-info', 'aktivitas'],
+  // 2026-11-18: az /aktivitás és a /szerver-infó a /szerver füleire került.
+  ['szerver-info', 'szerver'],
+  ['aktivitas', 'szerver'],
+  ['statisztika', 'szerver'],
   ['profil', 'rank'],
   ['ping', 'admin'],
   // 2026-11-18: az /1v1 megszűnt (állapot, toplista, profil a cs2hun.hu/1v1 oldalon); a párbaj kreditre a /kihívás.

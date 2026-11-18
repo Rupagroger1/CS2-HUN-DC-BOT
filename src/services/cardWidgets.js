@@ -1,4 +1,4 @@
-// Apró közös kártya-elemek: előjeles szám (/aktivitás, /szerver-info) és a nyerőgép panelje.
+// Apró közös kártya-elemek: előjeles szám (/szerver fülei) és a nyerőgép panelje.
 // A lapos kártyák alapja a flatCard.js, a rangsor-kártyáké a leaderboardCard.js.
 const {
   IMAGE_ROW_FILL,
