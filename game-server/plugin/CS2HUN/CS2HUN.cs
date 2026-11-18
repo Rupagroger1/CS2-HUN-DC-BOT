@@ -93,7 +93,7 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // Ilyen gyakran nézi meg a fent lévők weboldali választását (másodperc, 5–300).
     [JsonPropertyName("SkinSyncSeconds")] public int SkinSyncSeconds { get; set; } = 15;
 
-    // Ilyen gyakran kéri le a bottól az adminlistát (Discord-rang + /stat Steam-összekötés; másodperc, 15–600).
+    // Ilyen gyakran kéri le a bottól az adminlistát (Discord-rang + /párosítás Steam-összekötés; másodperc, 15–600).
     [JsonPropertyName("AdminSyncSeconds")] public int AdminSyncSeconds { get; set; } = 60;
 
     // A Discord-rangokhoz tartozó jogok és védettség (AdminSync.cs). A szerveren átírható.

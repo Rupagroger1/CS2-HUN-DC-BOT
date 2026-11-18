@@ -1,14 +1,15 @@
 // A közösségi 1v1 szerver adminjai a Discord-rangból (docs/1v1-szerver.md, „Adminok”).
 //
 // A tulajdonos döntése (2026-10-30): aki a Discordon Próbaidős Admin, Admin vagy FőAdmin rangú (vagy a Discord-szerver
-// tulajdonosa), és a /stat paranccsal összekötötte a Steam-fiókját, az a játékszerveren is admin, a rangjának
+// tulajdonosa), és összekötötte a Steam-fiókját (2026-11-18 óta: /párosítás), az a játékszerveren is admin, a rangjának
 // megfelelő jogokkal. A rang levétele után a jog is megszűnik. SteamID-ket nem kell kézzel gyűjteni.
 //
 // A CS2HUN plugin percenként kérdezi le (GET /cs2-api/<ARENA_LOG_TOKEN>/admins, arenaLogReceiver.js), és ő adja meg,
 // illetve veszi el a jogokat; a rangokhoz tartozó jogok a plugin beállításában vannak (AdminRanks).
 //
-// A /stat-összekötés önbevallás (nincs tulajdonjog-igazolás), ezért minden változás (felvétel, rangváltás, levétel,
-// másik Steam-fiók) bekerül az admin-naplóba: a tulajdonos látja, ki melyik Steam-fiókkal kapott játékbeli admint.
+// Minden változás (felvétel, rangváltás, levétel, másik Steam-fiók) bekerül az admin-naplóba: a tulajdonos látja, ki
+// melyik Steam-fiókkal kapott játékbeli admint, és hogy az összekötés Steam-belépéssel igazolt-e (/párosítás), vagy még
+// a régi, a /stat-tal kézzel beírt (önbevallásos) fajta.
 //
 // VIP-ek (a tulajdonos döntése, 2026-11-08: „az adminok meg a VIP legyenek külön kiemelve a TAB-on meg mindenhol”): aki a
 // Discordon VIP-rangú (VIP_ROLE_ID) és összekötötte a Steam-fiókját, a plugin a TAB-on, a chatben és a belépési üzenetben
@@ -22,6 +23,7 @@ const {
 } = require('./commandAccess');
 const { ensureMemberDirectory } = require('./memberDirectory');
 const { VIP_ROLE_ID } = require('./vipReward');
+const { isLinkVerified } = require('./steamLinkService');
 
 // A játékbeli teljes jog (Tulajdonos, @css/root) csak a Discord-szerver tulajdonosáé: a Discord „Adminisztrátor”
 // jogosultságot más is kaphat (pl. egy FőAdmin rang), ő a rangja szerinti jogot kapja.
@@ -161,6 +163,10 @@ class ArenaAdmins {
     const logManager = this.client?.logManager;
     if (!logManager) return;
     for (const change of changes.slice(0, MAX_LOG_ENTRIES_PER_REFRESH)) {
+      const verified = change.change === 'remove'
+        ? null
+        // eslint-disable-next-line no-await-in-loop
+        : await isLinkVerified(change.discordId, change.steamid).catch(() => null);
       // eslint-disable-next-line no-await-in-loop
       await logManager.log('admin', 'arena_admin', {
         guildId: guild.id,
@@ -172,6 +178,7 @@ class ArenaAdmins {
           steamId: change.steamid,
           previousSteamId: change.previousSteamId && change.previousSteamId !== change.steamid ? change.previousSteamId : null,
           userTag: change.name ?? null,
+          verified,
         },
       }).catch(() => {});
     }

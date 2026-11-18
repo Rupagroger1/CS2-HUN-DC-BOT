@@ -4,7 +4,7 @@
 // node scripts/build-commands.mjs).
 //
 // Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
-// 'kartya', 'jatekos' (a játékosprofil sablonja).
+// 'kartya', 'parositas', 'jatekos' (a játékosprofil sablonja).
 // A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 // A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
 // megszámolja, honnan jönnek a kattintások (a Discordon: /admin weboldal).

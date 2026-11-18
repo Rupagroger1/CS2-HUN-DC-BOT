@@ -80,6 +80,7 @@ const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
 const { ArenaAdmins } = require('./services/arenaAdmins');
 const { ArenaChallenges } = require('./services/arenaChallenges');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
+const { SteamLinkRelay } = require('./services/steamLinkRelay');
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { withHungarianNames } = require('./services/commandLocales');
 const { buildSecurityHoldMessage } = require('./services/securityNotice');
@@ -669,6 +670,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     cardEditor.stop();
+    steamLinkRelay.stop();
     arenaWebsite.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
@@ -694,6 +696,7 @@ function registerProcessGuards() {
     commandUsageLog.stop();
     websiteSync.stop();
     cardEditor.stop();
+    steamLinkRelay.stop();
     arenaWebsite.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
@@ -1430,7 +1433,7 @@ const arenaLogReceiver = new ArenaLogReceiver({
   ingest: new ArenaLogIngest({ ratings: arenaRatings }),
   // A játékszerver saját pluginjának olvasó végpontja (ELO a táblán, !elo, !top).
   api: arenaRatings,
-  // A játékszerver adminjai a Discord-rangból és a /stat Steam-összekötésből (a CS2HUN plugin percenként kérdezi).
+  // A játékszerver adminjai a Discord-rangból és a Steam-összekötésből (/párosítás) (a CS2HUN plugin percenként kérdezi).
   admins: new ArenaAdmins(client, { guildId: process.env.GUILD_ID ?? null }),
   // A futó kihívások a pluginnak (párosítás) és a jelenlét (ki van a szerveren).
   challenges: arenaChallenges,
@@ -1468,6 +1471,16 @@ const cardEditor = new CardEditorRelay(client, {
   runtimeState,
 });
 client.cardEditor = cardEditor;
+// A Discord–Steam párosítás (/párosítás, cs2hun.hu/parositas): Steam-bejelentkezéssel igazolt összekötés. Ugyanaz a cím
+// és titok, mint a weboldal-szinkroné.
+const steamLinkRelay = new SteamLinkRelay(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  syncUrl: process.env.WEBSITE_SYNC_URL,
+  token: process.env.WEBSITE_SYNC_TOKEN,
+  pageUrl: process.env.STEAM_LINK_URL,
+  runtimeState,
+});
+client.steamLinkRelay = steamLinkRelay;
 // A weboldal élő adata (30 mp-enként: online, hangban, az 1v1 szerver, a friss párbajok) és a játékosprofilok
 // (cs2hun.hu/jatekos/…, megosztási képpel): ugyanaz a cím és titok, mint a weboldal-szinkroné.
 const arenaWebsite = new ArenaWebsiteSync(client, {
@@ -1989,6 +2002,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
+  runStartupBackground('Steam-párosítás', () => steamLinkRelay.init());
   runStartupBackground('Weboldal: élő adat és profilok', () => arenaWebsite.init());
   runStartupBackground('1v1 szerver', () => arenaServer.init());
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());

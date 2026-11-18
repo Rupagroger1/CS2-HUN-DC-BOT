@@ -84,6 +84,9 @@ jobs:
       - name: Weboldal skinválasztója (kamu Steam-belépés, mentés, a játékszerver lekérdezése; memóriás SQLite)
         run: node scripts/website-test/skins.mjs
 
+      - name: Weboldal Discord–Steam párosítása (/parositas; kamu Steam-belépés, memóriás SQLite)
+        run: node scripts/website-test/link.mjs
+
       - name: Weboldal élő adata és játékosprofiljai – a bot oldala (kamu Discord, kamu weboldal, virtuális óra)
         run: node scripts/website-test/arena-website.js
 

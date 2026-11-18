@@ -14,7 +14,7 @@
 // - A toplistán csak az szerepel, akinek legalább ARENA_TOPLIST_MIN_DUELS (alap 10) párbaja van.
 // - A párbajnaplóból (arena_duels) a bot naponta törli az ARENA_DUEL_RETENTION_DAYS (alap 90) napnál régebbi sorokat
 //   (a tulajdonos döntése); az összesített pont, győzelem és vereség az arena_players táblában megmarad. 0 = nincs törlés.
-// - A játékost a Steam-azonosítója azonosítja; ha egy tag a /stat paranccsal összekötötte a Steam-fiókját, a toplistán
+// - A játékost a Steam-azonosítója azonosítja; ha egy tag a /párosítás paranccsal összekötötte a Steam-fiókját, a toplistán
 //   a Discord-nevével jelenik meg (user_steam_links).
 // - Szezonok (a tulajdonos döntése, 2026-11-13: a december 1-jei nyitáskor új szezon, a tesztidőszak archiválva):
 //   ARENA_SEASON (alap 1) és ARENA_SEASON_START (alap 2026-12-01 0:00, magyar idő). A kezdéskor egyszer (ensureSeason):
@@ -560,7 +560,7 @@ class ArenaRatings {
   }
 
   // A weboldal profiljaihoz: mindenki, akinek legalább minDuels párbaja van, a toplista sorrendjében (helyezéssel). Ha
-  // ugyanahhoz a Steam-fiókhoz több tag is összekötötte magát (/stat), a legutóbbi számít (így egy játékos egyszer szerepel).
+  // ugyanahhoz a Steam-fiókhoz több tag is összekötötte magát (/párosítás), a legutóbbi számít (így egy játékos egyszer szerepel).
   async getRankedPlayers() {
     if (!this.guildId) return [];
     const db = await initDatabase();
@@ -635,7 +635,7 @@ class ArenaRatings {
     });
   }
 
-  // Steam-fiók → összekötött Discord-tag (/stat), több fióknál egyszerre; ha többen kötötték össze, a legutóbbi.
+  // Steam-fiók → összekötött Discord-tag (/párosítás), több fióknál egyszerre; ha többen kötötték össze, a legutóbbi.
   async getLinkedDiscordIds(steamIds) {
     const ids = [...new Set((steamIds ?? []).map(String).filter((id) => /^\d{17}$/.test(id)))];
     const result = new Map();

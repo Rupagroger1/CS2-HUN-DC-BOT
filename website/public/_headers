@@ -11,7 +11,14 @@
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
 
+/parositas
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
 /api/card/*
+  X-Robots-Tag: noindex
+
+/api/link/*
   X-Robots-Tag: noindex
 
 /api/skins/*

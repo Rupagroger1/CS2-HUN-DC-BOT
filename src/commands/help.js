@@ -52,6 +52,10 @@ const COMMAND_NAME_ALIASES = new Map([
   // A /skinkvíz a „kvíz” szóra is előjön.
   ['kviz', 'skinkviz'],
   ['skinquiz', 'skinkviz'],
+  // A /párosítás (Steam-összekötés) a „steam”, „összekötés”, „link” szavakra is előjön.
+  ['steam', 'parositas'],
+  ['osszekotes', 'parositas'],
+  ['link', 'parositas'],
 ]);
 
 function normalizeText(value, fallback = '') {

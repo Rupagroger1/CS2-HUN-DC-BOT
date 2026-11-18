@@ -543,9 +543,9 @@ class PugManager {
     const base = `A csapatbeosztásnál ezzel számolok: **${player.label}** (≈${player.rating.toLocaleString('hu-HU')}).`;
     if (player.source === 'faceit') return base;
     if (player.source === 'default') {
-      return `${base}\n💡 Nincs beállított rangod: állítsd be a rangválasztóban, vagy kösd össze a Steam-fiókodat (\`/stat steam:… mentés:True\`) a Faceit ELO-dhoz.`;
+      return `${base}\n💡 Nincs beállított rangod: állítsd be a rangválasztóban, vagy kösd össze a Steam-fiókodat (\`/párosítás\`) a Faceit ELO-dhoz.`;
     }
-    return `${base}\n💡 Ez becslés a rangod alapján. Ha összekötöd a Steam-fiókodat (\`/stat steam:… mentés:True\`), a bot a Faceit ELO-dat használja.`;
+    return `${base}\n💡 Ez becslés a rangod alapján. Ha összekötöd a Steam-fiókodat (\`/párosítás\`), a bot a Faceit ELO-dat használja.`;
   }
 
   // --- Beállás, kilépés ---

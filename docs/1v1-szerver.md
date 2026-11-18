@@ -519,17 +519,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       átnézés: a 15 perces pályán korábban nullázódott); csak a vereség és a kilépés nullázza.
     - **Adminok a Discord-rangból** (`AdminSync.cs`): percenként lekéri a bottól az adminlistát
       (`GET /cs2-api/<ARENA_LOG_TOKEN>/admins`: aki a Discordon Próbaidős Admin, Admin vagy FőAdmin (vagy a Discord-
-      szerver tulajdonosa), és a `/stat`-tal összekötötte a Steam-fiókját), és a rangnak megfelelő jogokat és védettséget adja
+      szerver tulajdonosa), és a `/párosítás`-sal összekötötte a Steam-fiókját), és a rangnak megfelelő jogokat és védettséget adja
       meg (`AdminRanks` a plugin beállításában; alapértékek: `docs/admin-kezikonyv.md`). Akinek a rangja megszűnt, attól
       elveszi – de csak azt, amit ő adott (az `admins.json` és a SimpleAdmin saját adminjaihoz nem nyúl). Ha a bot nem
       válaszol, semmit nem változtat. Belépéskor az admin egy sorban látja a rangját. A bot minden változást (felvétel,
-      rangváltás, levétel, Steam-csere) az admin-naplóba ír, a Steam-profil linkjével, mert a `/stat`-összekötés
-      önbevallás (`src/services/arenaAdmins.js`).
+      rangváltás, levétel, Steam-csere) az admin-naplóba ír, a Steam-profil linkjével, és jelzi, hogy az összekötés
+      Steam-belépéssel igazolt-e (`/párosítás`), vagy még a régi, a `/stat`-tal kézzel beírt fajta (`src/services/arenaAdmins.js`).
     - **Admin és VIP kiemelése** (`RoleTags.cs`, `PlayerRoles.cs`; a tulajdonos döntése, 2026-11-08: „az adminok meg a
       VIP legyenek külön kiemelve a TAB-on meg mindenhol, ahol lehet”):
       - **ki:** a Discord-rangból kapott adminok (a Discord-szerver tulajdonosa „TULAJ”, a többi „ADMIN”), a
         `configs/admins.json` és a SimpleAdmin adminjai (`@css/root`: TULAJ, `@css/generic`: ADMIN), és a VIP-ek: akinek a
-        Discordon VIP-rangja van (`VIP_ROLE_ID`) és a `/stat`-tal összekötötte a Steam-fiókját. A VIP-listát a bot az
+        Discordon VIP-rangja van (`VIP_ROLE_ID`) és a `/párosítás`-sal összekötötte a Steam-fiókját. A VIP-listát a bot az
         adminlistával együtt adja (`vips`); jogot nem kapnak. A VIP a támogatók köszönete (a tulajdonos döntése,
         2026-11-15): a rangot a támogatási oldal vagy egy admin adja, a 25/25-ös szintért már nem jár (akinek megvolt,
         megtartja). Aki megkapja, attól a bot privát üzenetben megköszöni a támogatást, és ha még nincs összekötve, leírja a
@@ -740,7 +740,7 @@ kártya helyett új, Discord-hiba), az `/1v1` parancsot és a weboldalnak küld�
 ## 3. ELO-toplista
 
 Minden játékosnak van ELO-pontja, és van toplista a Discordon (`/1v1 toplista`, az állapotkártya top 3-a) és a weboldalon
-(`cs2hun.hu/1v1#toplista`). Aki a `/stat` paranccsal összekötötte a Steam-fiókját, a Discord-nevével szerepel (a weboldalon
+(`cs2hun.hu/1v1#toplista`). Aki a `/párosítás` paranccsal összekötötte a Steam-fiókját, a Discord-nevével szerepel (a weboldalon
 a `WEBSITE_HIDDEN_USER_IDS`-ben lévők név nélkül), a többiek a játékbeli nevükkel.
 
 ### Honnan tudja a bot, ki kit győzött le?
@@ -842,7 +842,7 @@ egy ellen.
 Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a tulajdonos kérése, 2026-11-18).
 
 - **Indítás a Discordon:** `/kihívás ellenfél:@valaki kredit:500 győzelem:2`. Mindkettőjüknek össze kell kötnie a
-  Steam-fiókját a `/stat` paranccsal (a szerver ebből tudja, ki kicsoda). A kihívó tétje rögtön levonódik; az ellenfél
+  Steam-fiókját a `/párosítás` paranccsal (a szerver ebből tudja, ki kicsoda). A kihívó tétje rögtön levonódik; az ellenfél
   5 percig fogadhatja el (az ő tétje is levonódik) vagy utasíthatja el; a kihívó visszavonhatja.
 - **Gyülekező:** elfogadás után 15 percük van feljönni a szerverre. Amint mindketten játszanak (csapatban, nem nézők),
   a plugin a következő szabad arénában egymás ellen párosítja őket; aki a párjára vár, közben nem kap más ellenfelet.

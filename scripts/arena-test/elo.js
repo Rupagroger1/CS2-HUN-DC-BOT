@@ -364,7 +364,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('nem összekötött tag: útmutatás', /még nem kötötte össze/.test(other.replyMessage?.text() ?? ''), other.replyMessage?.text());
     const own = discord.command(command, nobody, { subcommand: 'profil' });
     await settle(own.done);
-    check('saját, nem összekötött: a /stat parancsot ajánlja', /\/stat steam:/.test(own.replyMessage?.text() ?? ''));
+    check('saját, nem összekötött: a /párosítás parancsot ajánlja', /\/párosítás/.test(own.replyMessage?.text() ?? ''));
     const empty = discord.command(command, fresh, { subcommand: 'profil' });
     await settle(empty.done);
     check('összekötött, de még nem játszott', /Még nincs párbajod/.test(empty.replyMessage?.text() ?? ''), empty.replyMessage?.text());
@@ -373,7 +373,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('állapot: a top 3 is látszik', /Toplista \(ELO\)/.test(state.replyMessage?.text() ?? '') && /🥇/.test(state.replyMessage?.text() ?? ''), state.replyMessage?.text());
   });
 
-  await section('E7b játékszerver-adminok a Discord-rangból (/stat Steam-összekötéssel)', async () => {
+  await section('E7b játékszerver-adminok a Discord-rangból (Steam-összekötéssel)', async () => {
     const { ArenaAdmins } = require(src('services/arenaAdmins.js'));
     const { buildLogMessage } = require(src('services/logCards.js'));
     const ROLE = { foadmin: '1209939456249962536', admin: '1112155595475271791', probaidos: '1209941587090473000' };
@@ -414,8 +414,12 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       && log.action === 'arena_admin' && log.metadata.change === 'add') && logs.some((log) => log.targetId === cili.id
       && log.metadata.rank === 'FőAdmin' && log.metadata.steamId === ID.cili), JSON.stringify(logs));
     const card = JSON.stringify(buildLogMessage({ ...logs.find((log) => log.targetId === cili.id), timestamp: new Date().toISOString() }));
-    check('a napló kártyája: cím, rang, Steam-profil link, figyelmeztetés az önbevallásra', /Játékszerver-admin: felvéve/.test(card)
-      && /FőAdmin/.test(card) && card.includes(`https://steamcommunity.com/profiles/${ID.cili}`) && /önbevallás/.test(card), card.slice(0, 600));
+    check('a napló kártyája: cím, rang, Steam-profil link, figyelmeztetés a nem igazolt (régi) összekötésre', /Játékszerver-admin: felvéve/.test(card)
+      && /FőAdmin/.test(card) && card.includes(`https://steamcommunity.com/profiles/${ID.cili}`) && /nem igazolt/.test(card)
+      && logs.every((log) => log.metadata.verified === false), card.slice(0, 600));
+    // A /párosítás (Steam-belépéssel) igazolt összekötése: a napló ezt mondja, figyelmeztetés nélkül.
+    const verifiedCard = JSON.stringify(buildLogMessage({ ...logs.find((log) => log.targetId === cili.id), metadata: { ...logs.find((log) => log.targetId === cili.id).metadata, verified: true }, timestamp: new Date().toISOString() }));
+    check('igazolt összekötésnél a napló: Steam-belépéssel igazolt, figyelmeztetés nélkül', /Steam-belépéssel igazolt/.test(verifiedCard) && !/nem igazolt/.test(verifiedCard));
 
     setRole(cili, ROLE.admin);
     setRole(bela, null);
@@ -501,7 +505,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         linkedResult.sent === 'dm' && /Köszönjük, hogy támogatod/.test(linkedText) && /Köszönetként megkaptad a \*\*VIP\*\* rangot/.test(linkedText)
         && /\[★ VIP\]/.test(linkedText) && /VIP hangszoba/.test(linkedText), linkedText);
       check('VIP-köszönet: összekötött Steam-fióknál nem kéri a /stat-ot, és nem ígér játékbeli előnyt (fegyver, ELO, kredit)',
-        linkedResult.linked === true && /már össze van kötve/.test(linkedText) && !/\/stat steam/.test(linkedText)
+        linkedResult.linked === true && /már össze van kötve/.test(linkedText) && !/\/párosítás/.test(linkedText)
         && !/fegyver|ELO|kredit|skin/i.test(linkedText), linkedText);
 
       // Új VIP Steam-kötés nélkül: a /stat útmutatót kapja.
@@ -510,8 +514,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       const guildB = fakeGuild([plainAfter]);
       plainBefore.guild = guildB; plainAfter.guild = guildB;
       const unlinked = await handleVipRoleGain(plainBefore, plainAfter, { db: raw() });
-      check('VIP-köszönet: Steam-kötés nélkül a /stat steam:<azonosító> mentés:Igen útmutatót kapja',
-        unlinked.sent === 'dm' && unlinked.linked === false && /`\/stat steam:<azonosító> mentés:Igen`/.test(plainAfter.dms[0]?.content ?? ''), plainAfter.dms[0]?.content);
+      check('VIP-köszönet: Steam-kötés nélkül a /párosítás útmutatót kapja',
+        unlinked.sent === 'dm' && unlinked.linked === false && /`\/párosítás`/.test(plainAfter.dms[0]?.content ?? ''), plainAfter.dms[0]?.content);
 
       // Akinek már megvolt (a régi VIP-ek), más rangváltozásnál sem kap üzenetet; ismeretlen régi állapotnál (partial) sem.
       const keptBefore = fakeMember('1300000000000000003', [VIP_ROLE_ID]);

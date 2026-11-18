@@ -3,7 +3,7 @@
 // game-server/plugin/CS2HUN/Arena/ChallengeSync.cs.
 //
 // Menet a Discordon: a kihívó megadja az ellenfelet, a tétet és hogy hány győzelemig tart (1, 2 vagy 3). Mindkettőjüknek
-// össze kell kötnie a Steam-fiókját a /stat paranccsal, és a szervernek elérhetőnek kell lennie. A kihívó tétje rögtön
+// össze kell kötnie a Steam-fiókját a /párosítás paranccsal, és a szervernek elérhetőnek kell lennie. A kihívó tétje rögtön
 // levonódik; az ellenfél 5 percig fogadhatja el (az ő tétje is levonódik) vagy utasíthatja el, a kihívó visszavonhatja.
 // Elfogadás után a kártya élőben mutatja a gyülekezést, az állást és az eredményt; a gyülekezés alatt bármelyikük
 // lemondhatja (mindkét tét visszajár).
@@ -288,8 +288,8 @@ module.exports = {
     if (!steamA || !steamB || steamA === steamB) {
       await interaction.reply({
         content: !steamA
-          ? 'Előbb kösd össze a Steam-fiókod a `/stat` paranccsal: a szerver ebből tudja, hogy te vagy az.'
-          : (!steamB ? `${displayName(interaction.options.getMember?.('ellenfel'), opponentUser)} még nem kötötte össze a Steam-fiókját (\`/stat\`), így nem hívható ki.` : 'Ugyanaz a Steam-fiók nem játszhat önmaga ellen.'),
+          ? 'Előbb kösd össze a Steam-fiókod a `/párosítás` paranccsal: a szerver ebből tudja, hogy te vagy az.'
+          : (!steamB ? `${displayName(interaction.options.getMember?.('ellenfel'), opponentUser)} még nem kötötte össze a Steam-fiókját (\`/párosítás\`), így nem hívható ki.` : 'Ugyanaz a Steam-fiók nem játszhat önmaga ellen.'),
         flags: MessageFlags.Ephemeral,
       });
       return;

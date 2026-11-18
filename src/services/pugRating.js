@@ -2,7 +2,7 @@
 // a pugManager.js-től külön is kipróbálhatók legyenek.
 //
 // Közös skála: Faceit ELO. A forrás sorrendje:
-//   1. a tag összekötött Steam-fiókjához tartozó Faceit ELO (a FACEIT API-ból; a fiókot a tag maga adja meg a /stat paranccsal,
+//   1. a tag összekötött Steam-fiókjához tartozó Faceit ELO (a FACEIT API-ból; a fiókot a tag a /párosítás paranccsal köti össze,
 //      ezért a címke „összekötött fiók”, nem „ellenőrzött”),
 //   2. a rangválasztóban beállított Faceit-szint (a szint ELO-sávjának közepe),
 //   3. a Premier-sáv (a sáv közepe, Faceit ELO-ra átszámolva),

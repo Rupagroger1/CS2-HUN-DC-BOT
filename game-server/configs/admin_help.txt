@@ -1,4 +1,4 @@
-{Green}[ CS2-HUN · ADMIN SÚGÓ ]{Default} A jogod a Discord-rangodból jön (a /stat-tal összekötött Steam-fiókodra).
+{Green}[ CS2-HUN · ADMIN SÚGÓ ]{Default} A jogod a Discord-rangodból jön (a /párosítás-sal összekötött Steam-fiókodra).
 {Lime}Mindenkinek (Próbaidős Admintól):{Default}
 - !admin – admin menü (minden művelet kattintva is)
 - !players – a fent lévők listája · !who <név> – adatai és büntetései

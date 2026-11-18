@@ -1,7 +1,7 @@
 // /1v1 – a közösségi 1v1 aréna szerver:
 //   /1v1 állapot   – online-e, melyik pályán megy, kik játszanak, és hogyan lehet csatlakozni (services/arenaServer.js);
 //   /1v1 toplista  – a legjobb játékosok ELO szerint (services/arenaRatings.js);
-//   /1v1 profil    – egy tag ELO-ja, helyezése és legutóbbi párbajai (a /stat paranccsal összekötött Steam-fiók alapján).
+//   /1v1 profil    – egy tag ELO-ja, helyezése és legutóbbi párbajai (a /párosítás paranccsal összekötött Steam-fiók alapján).
 // Minden válasz privát.
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { getLinkedSteamId } = require('../services/steamLinkService');
@@ -43,8 +43,8 @@ function buildProfileView({ user, player, recent, linked, self, title, season = 
   const embed = new EmbedBuilder().setColor(COLOR).setTitle(`⚔️ ${title} – ${user.displayName ?? user.username}`);
   if (!linked) {
     embed.setDescription(self
-      ? 'Még nem kötötted össze a Steam-fiókodat. Írd be: `/stat steam:<profilod linkje> mentés:True`, és utána itt látod az 1v1 eredményeidet.'
-      : 'Ez a tag még nem kötötte össze a Steam-fiókját (`/stat … mentés:True`), ezért az 1v1 eredményei nem láthatók itt.');
+      ? 'Még nem kötötted össze a Steam-fiókodat. Írd be a `/párosítás` parancsot (Steam-belépéssel, kb. 1 perc), és utána itt látod az 1v1 eredményeidet.'
+      : 'Ez a tag még nem kötötte össze a Steam-fiókját (`/párosítás`), ezért az 1v1 eredményei nem láthatók itt.');
     return { embeds: [embed] };
   }
   if (!player) {

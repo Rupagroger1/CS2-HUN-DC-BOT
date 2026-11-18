@@ -23,6 +23,7 @@ export const PAGES = {
   'tamogatas.html': 'tamogatas',
   'csapattars-keresese.html': 'csapattars',
   'kartya.html': 'kartya',
+  'parositas.html': 'parositas',
   'jatekos.html': 'jatekos',
   'toplista.html': 'toplista',
 };

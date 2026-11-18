@@ -1,7 +1,7 @@
 // A VIP mint a támogatók köszönete (a tulajdonos döntése, 2026-11-15): „ezt valahogy úgy kéne feltüntetni, mint egyfajta
 // támogatást, amit adhatnak nekünk, és mi ezért adunk is egy ilyen kicsi dolgot”. A VIP-rangot a támogatási oldal (pl.
 // Ko-fi, Patreon) vagy egy admin adja a Discordon; a bot nem kezel pénzt. Amikor valaki megkapja (GuildMemberUpdate), a bot
-// megköszöni privát üzenetben, leírja, mit kap köszönetként, és ha a Steam-fiókja még nincs összekötve (/stat), azt is,
+// megköszöni privát üzenetben, leírja, mit kap köszönetként, és ha a Steam-fiókja még nincs összekötve (/párosítás), azt is,
 // hogyan látszik a VIP a CS2 szerveren. Ha a privát üzenete zárva van, és van VIP_WELCOME_CHANNEL_ID, oda írja.
 //
 // A 25/25-ös szintért a VIP már nem jár (vipReward.js); akinek már megvan, megtartja, és üzenetet sem kap (csak az új rang
@@ -30,8 +30,8 @@ function vipWelcomeText({ linked }) {
     '',
     linked
       ? '✅ A Steam-fiókod már össze van kötve, így a CS2 szerveren pár percen belül látszik a VIP-címkéd.'
-      : '🔗 Hogy a CS2 szerveren is látszódjon, kösd össze a Steam-fiókodat a Discordon: `/stat steam:<azonosító> mentés:Igen` '
-        + '(a Steam-profilod linkje vagy a 17 jegyű SteamID64).',
+      : '🔗 Hogy a CS2 szerveren is látszódjon, kösd össze a Steam-fiókodat a Discordon: írd be a `/párosítás` parancsot, '
+        + 'és lépj be a Steammel (kb. 1 perc).',
   ];
   return lines.join('\n');
 }

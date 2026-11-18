@@ -1435,6 +1435,13 @@
       ]
     },
     {
+      "name": "parositas",
+      "hu": "párosítás",
+      "description": "Kösd össze a Discord-fiókodat a Steam-fiókoddal Steam-bejelentkezéssel (biztonságos, 1 perc).",
+      "staffOnly": false,
+      "options": []
+    },
+    {
       "name": "ping",
       "hu": "ping",
       "description": "Megmutatja, milyen gyorsan reagál a bot.",
@@ -1618,42 +1625,21 @@
     {
       "name": "stat",
       "hu": "stat",
-      "description": "Lekéri egy játékos CS2- és FACEIT-statisztikáját – mentett fióknál ID nélkül is.",
+      "description": "Lekéri egy játékos CS2- és FACEIT-statisztikáját – összekötött fióknál (/párosítás) ID nélkül is.",
       "staffOnly": false,
       "options": [
         {
           "name": "steam",
           "hu": "steam",
           "type": "string",
-          "description": "Steam64 ID / SteamID2 / SteamID3 / profillink (üresen a mentett fiókodat használja)",
+          "description": "Steam64 ID / SteamID2 / SteamID3 / profillink (üresen a /párosítás-sal összekötött fiókodat)",
           "required": false
         },
         {
           "name": "felhasznalo",
           "hu": "felhasználó",
           "type": "user",
-          "description": "Egy másik tag mentett Steam-fiókja (csak ha ő engedélyezte a megosztást).",
-          "required": false
-        },
-        {
-          "name": "mentes",
-          "hu": "mentés",
-          "type": "boolean",
-          "description": "Mentsd el ezt a Steam-azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni.",
-          "required": false
-        },
-        {
-          "name": "megosztas",
-          "hu": "megosztás",
-          "type": "boolean",
-          "description": "Engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókodat? (alapból nem)",
-          "required": false
-        },
-        {
-          "name": "torles",
-          "hu": "törlés",
-          "type": "boolean",
-          "description": "Töröld az elmentett Steam-összekapcsolásodat (a többi opciót figyelmen kívül hagyja).",
+          "description": "Egy másik tag összekötött Steam-fiókja (csak ha ő engedélyezte a megosztást).",
           "required": false
         }
       ]

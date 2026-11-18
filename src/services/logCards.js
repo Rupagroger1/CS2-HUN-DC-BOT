@@ -663,7 +663,8 @@ function genericCard(entry, context, label) {
 }
 
 // A játékszerver adminjai a Discord-rangból (arenaAdmins.js): ki, milyen ranggal, melyik Steam-fiókkal kapott (vagy
-// veszített) admint a CS2 szerveren. A /stat-összekötés önbevallás, ezért a Steam-fiók linkje is itt van.
+// veszített) admint a CS2 szerveren, és hogy a Steam-összekötése Steam-belépéssel igazolt-e (/párosítás); a régi, a
+// /stat-tal kézzel beírt összekötés önbevallás, ezért a Steam-fiók linkje is itt van.
 const ARENA_ADMIN_TITLES = {
   add: '🎮 Játékszerver-admin: felvéve',
   update: '🎮 Játékszerver-admin: módosult',
@@ -687,8 +688,10 @@ function arenaAdminCard(entry, context) {
       line('Steam-fiók', steamProfileLink(meta.steamId)),
       line('Előző Steam-fiók', steamProfileLink(meta.previousSteamId)),
       line('Ok', removed
-        ? 'a Discord-rangja vagy a /stat Steam-összekötése megszűnt'
-        : 'Discord admin rang + /stat Steam-összekötés (önbevallás: ellenőrizd, hogy a Steam-fiók tényleg az övé)'),
+        ? 'a Discord-rangja vagy a Steam-összekötése megszűnt'
+        : (meta.verified
+          ? 'Discord admin rang + Steam-belépéssel igazolt összekötés (/párosítás)'
+          : 'Discord admin rang + régi, kézzel beírt Steam-összekötés (nem igazolt: ellenőrizd, hogy a Steam-fiók tényleg az övé)')),
     ],
   };
 }

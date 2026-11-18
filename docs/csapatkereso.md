@@ -99,8 +99,8 @@ meg (a rangválasztó csatornájában, a „Rangjaim beállítása” gombbal).
   egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
   értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
-* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/stat`), és a FACEIT API be van állítva, a hirdetésen „Steam-fiók szerint:
-  Faceit X. szint · ELO (nem igazolt)” sor látszik. A Steam-összekötés önbevallás (a bot nem tudja ellenőrizni, kié a fiók), ezért
+* **Faceit:** ha a tag összekötötte a Steam-fiókját (`/párosítás`), és a FACEIT API be van állítva, a hirdetésen „Steam-fiók szerint:
+  Faceit X. szint · ELO (nem igazolt)” sor látszik. A régi, kézzel beírt Steam-összekötés önbevallás (a bot nem ellenőrizte, kié a fiók), ezért
   ez csak tájékoztató adat: nem „ellenőrzött”, és nem írja felül a megadott rangot. Ugyanazt a Steam-fiókot egyszerre csak egy
   Discord-fiók kötheti össze.
 
@@ -179,6 +179,9 @@ Külön admin-parancs nincs. Ami kell:
   szerepköröket, a rangok pedig említhetők, vagy a botnak van „Mindenki és minden rang említése” joga.
 
 ## A `/stat` és a Steam-összekötés adatvédelme
-* A mentett Steam-fiókot (`/stat steam:… mentés:Igen`) mások **alapból nem kérhetik le**. A tag a `/stat megosztás:Igen` paranccsal
-  engedélyezheti, hogy `/stat felhasználó:@tag` működjön rá (ilyenkor a Steam-profilja és az azonosítója látszik); `megosztás:Nem` visszavonja.
-* A mentés törlése (`/stat törlés:Igen`) a megosztást is kikapcsolja.
+* A Steam-fiókot 2026-11-18 óta a `/párosítás` köti össze, Steam-belépéssel (a weboldalon, cs2hun.hu/parositas): a jelszót
+  senki nem látja, a Steam csak a SteamID-t igazolja. Ha előtte más kötötte össze magát ugyanezzel a fiókkal (a régi,
+  kézzel beírt módon), az a Steammel igazolt gazdánál lesz, a korábbi tag pedig privát üzenetben értesítést kap.
+* Az összekötött fiókot mások **alapból nem kérhetik le**. A tag a `/párosítás` panelén (Megosztás bekapcsolása) engedélyezheti,
+  hogy `/stat felhasználó:@tag` működjön rá (ilyenkor a Steam-profilja és az azonosítója látszik); ugyanott vissza is vonhatja.
+* Az összekötés törlése (`/párosítás` → Törlés) a megosztást is kikapcsolja. Másik Steam-fiókra cseréléskor a megosztás kikapcsol.

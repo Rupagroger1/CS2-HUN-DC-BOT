@@ -126,7 +126,7 @@ function openView(lobby) {
       },
       { name: 'Pályák', value: (lobby.state.mapPool ?? []).join(' · ') || '—' },
     )
-    .setFooter({ text: 'Tipp: kösd össze a Steam-fiókodat (/stat steam:… mentés:True), és a bot a Faceit ELO-dat használja.' });
+    .setFooter({ text: 'Tipp: kösd össze a Steam-fiókodat a /párosítás paranccsal, és a bot a Faceit ELO-dat használja.' });
   const row = new ActionRowBuilder().addComponents(
     button(customId('join', lobby.id), 'Csatlakozom', ButtonStyle.Success, { emoji: '✅' }),
     button(customId('leave', lobby.id), 'Kilépek', ButtonStyle.Secondary, { emoji: '🚪' }),

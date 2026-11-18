@@ -1,5 +1,5 @@
 // Admin és VIP kiemelése (a tulajdonos döntése, 2026-11-08: „az adminok meg a VIP legyenek külön kiemelve a TAB-on meg
-// mindenhol, ahol lehet”; VIP = a Discord VIP-rangja, /stat Steam-összekötéssel, a bot adminlistájával együtt jön).
+// mindenhol, ahol lehet”; VIP = a Discord VIP-rangja, /párosítás Steam-összekötéssel, a bot adminlistájával együtt jön).
 // 2026-11-09, a tulajdonos: „külön legyen kiemelve, ne az arénával összekötve, és legyen más színe az emberek nevének:
 // adminnak piros, VIP kék és tulajnak sárga”.
 //
