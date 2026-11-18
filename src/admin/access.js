@@ -44,6 +44,7 @@ const LEVELS = Object.freeze({
   'teszt event-felhivas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'teszt event-utolso-hivas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   weboldal: STAFF_LEVELS.ADMIN,
+  parancshasznalat: STAFF_LEVELS.ADMIN,
 });
 
 function requiredLevel(key) {

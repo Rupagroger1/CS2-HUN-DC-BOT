@@ -192,6 +192,33 @@ verify_startup() {
   return 1
 }
 
+# A parancshasználat összesítője (a tulajdonos kérése, 2026-11-18: látsszon, mit használnak és mit nem). A bot az indulás
+# után kb. fél perccel írja a runtime-state.json-ba (extra.commandUsage), utána óránként frissíti. Csak tájékoztat: ha
+# nem készül el időben, a futás ettől nem lesz piros.
+print_command_usage() {
+  local deadline=$((SECONDS + ${USAGE_WAIT_SECONDS:-120})) state usage
+  while (( SECONDS < deadline )); do
+    state="$(read_runtime_state)"
+    usage="$(jq -c '.extra.commandUsage // empty' 2>/dev/null <<<"$state" || true)"
+    if [[ -n "$usage" ]]; then
+      echo "=== Parancshasználat: utolsó 30 nap (hívás / különböző tag), zárójelben a napló kezdete óta ==="
+      jq -r '"A napló kezdete: \(.firstAt // "–"), összesen \(.total) hívás, \(.users) különböző tag.",
+        (.commands[] | "  /\(.name): \(.uses30) / \(.users30) (\(.uses))")' <<<"$usage" || true
+      {
+        echo ""
+        echo "### Parancshasználat (utolsó 30 nap)"
+        echo ""
+        echo "| Parancs | Hívás (30 nap) | Tag (30 nap) | Összesen |"
+        echo "| --- | ---: | ---: | ---: |"
+        jq -r '.commands[] | "| /\(.name) | \(.uses30) | \(.users30) | \(.uses) |"' <<<"$usage" || true
+      } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+      return 0
+    fi
+    sleep 15
+  done
+  echo "A parancshasználat összesítője még nem készült el (a bot az indulás után kb. fél perccel írja)."
+}
+
 # Ha az egyeztetés eltérést talált, a futás végül piros lesz (a GitHub e-mailt küld róla): a javítás megtörtént, de
 # valaki vagy valami a GitHubot megkerülve módosította a szerver fájljait, és erről a tulajdonosnak tudnia kell.
 report_drift() {
@@ -274,6 +301,7 @@ previous_session="$(session_id "$(read_runtime_state)")"
 echo "Bot újraindítása..."
 api POST "${API}/power" -H "Content-Type: application/json" -d '{"signal":"restart"}' > /dev/null
 verify_startup "$previous_session"
+print_command_usage || true
 if (( RECONCILED > 0 )); then
   report_drift
 fi

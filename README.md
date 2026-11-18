@@ -118,7 +118,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 **Naplózás (#log)**
 - `services/logManager.js` (kézbesítés), `logCards.js` és `logCardKit.js` (a bejegyzések kinézete), `registerLogEvents.js`
   (mit naplózunk), `memberLogEvents.js`, `memberLogCard.js`, `memberLifecycle.js` (be- és kilépések), `auditArchive.js`
-  (tartós napló az adatbázisban), `commandUsageLog.js` (parancshasználat).
+  (tartós napló az adatbázisban), `commandUsageLog.js` (parancshasználat: `/admin parancshasználat`, és a telepítési napló végén).
 
 **Védelem** – leírás: [docs/biztonsagi-vedelem.md](docs/biztonsagi-vedelem.md)
 - `services/securityGuard.js` (csalók, feltört fiókok, NSFW), `raidGuard.js` (tömeges belépés), `nukeGuard.js` (szerverszétverés,

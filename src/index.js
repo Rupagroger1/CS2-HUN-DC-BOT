@@ -1191,6 +1191,8 @@ if (RUNTIME_STATE_WRITE_FILE) {
     getDataFiles: getTrackedRuntimeFiles,
     getExtraState: () => ({
       database: getDatabaseRuntimeInfo(),
+      // Parancshasználat (óránként frissül): a telepítési napló kiírja, hogy látsszon, mit használnak és mit nem.
+      commandUsage: client.commandUsageLog?.getCachedSummary?.() ?? null,
       backups: databaseBackupService.getStatus(),
       restartScheduled,
       slowCommandWarnMs: SLOW_COMMAND_WARN_MS,
@@ -1994,7 +1996,11 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
   runStartupBackground('Aktivitás-statisztika', () => activityStats.init());
-  runStartupBackground('Parancsnapló', () => commandUsageLog.init());
+  runStartupBackground('Parancsnapló', () => commandUsageLog.init({
+    commandNames: () => [...client.commands.keys()],
+    // Az új összesítő rögtön a runtime-state.json-ba (a telepítési napló onnan olvassa).
+    onSummary: () => { void runtimeState?.writeNow?.(); },
+  }));
   runStartupBackground('Rangválasztó', () => selfRoles.init());
   runStartupBackground('Ticketpanel', () => ticketManager.init());
   runStartupBackground('Csapatkereső', () => lfgManager.init());
