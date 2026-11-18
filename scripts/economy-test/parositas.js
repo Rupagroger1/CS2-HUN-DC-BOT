@@ -13,12 +13,9 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
 const { real } = require('./clock.js');
 
 (async () => {
-  const env = await boot({ seed: 1118, start: Date.UTC(2026, 10, 18, 12, 0, 0) });
-  const { world } = env;
-  const { check, section, expectConsole, finish } = createRunner(env);
-  const raw = () => env.db.raw;
-
   // --- A weboldal: a valódi függvények, memóriás D1 ---------------------------------------------------------------
+  // A betöltés a keret indítása (és a konzol figyelése) előtt: a Node a csomagtípus nélküli ESM-fájlokra és a
+  // node:sqlite-ra figyelmeztetést ír, ami nem a bot konzolhibája.
   const website = (relative) => import(pathToFileURL(path.join(SRC_ROOT, 'website', relative)).href);
   const site = {
     session: await website('functions/api/link/session.js'),
@@ -29,6 +26,11 @@ const { real } = require('./clock.js');
   };
   const { FakeD1 } = await import(pathToFileURL(path.join(SRC_ROOT, 'scripts/website-test/fakeD1.mjs')).href);
   const d1 = new FakeD1();
+
+  const env = await boot({ seed: 1118, start: Date.UTC(2026, 10, 18, 12, 0, 0) });
+  const { world } = env;
+  const { check, section, expectConsole, finish } = createRunner(env);
+  const raw = () => env.db.raw;
   const SITE = 'https://cs2hun.test';
   const siteEnv = { CARD_DB: d1, SYNC_TOKEN: 'teszt-szinkron-kulcs' };
   const net = { siteDown: false, botCalls: [] };
