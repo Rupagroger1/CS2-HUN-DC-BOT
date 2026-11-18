@@ -179,6 +179,7 @@ function ensureCollector(client, service, challenge, message) {
     const text = {
       not_participant: 'Ez nem a te kihívásod.',
       live: 'A sorozat már elindult, most már nem mondható le.',
+      opponent_present: 'Az ellenfeled már feljött a szerverre, ezért most már nem mondhatod le. Lépj fel te is, különben a gyülekezés végén ő nyer.',
     }[result.reason] ?? 'Ez a kihívás már lezárult.';
     await btn.reply({ content: text, flags: MessageFlags.Ephemeral }).catch(() => {});
   });

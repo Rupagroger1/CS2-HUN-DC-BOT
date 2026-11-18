@@ -843,7 +843,8 @@ Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a t
   5 percig fogadhatja el (az ő tétje is levonódik) vagy utasíthatja el; a kihívó visszavonhatja.
 - **Gyülekező:** elfogadás után 15 percük van feljönni a szerverre. Amint mindketten játszanak (csapatban, nem nézők),
   a plugin a következő szabad arénában egymás ellen párosítja őket; aki a párjára vár, közben nem kap más ellenfelet.
-  A gyülekezés alatt bármelyikük lemondhatja (mindkét tét visszajár).
+  A gyülekezés alatt bármelyikük lemondhatja (mindkét tét visszajár); kivéve azt, aki még nem jött fel, ha az ellenfele
+  már fent volt (a tulajdonos döntése, 2026-11-18): így a lemondással nem úszható meg a „nem jött el” vereség.
 - **Sorozat:** a két fél közötti minden párbaj számít (a feladás is): aki előbb éri el a győzelmek számát (1, 2 vagy 3),
   viszi a kasszát (2 × tét). A Discordos kártya élőben mutatja az állást, a végén a csatornában eredményhirdetés.
 - **Lezárás, ha nem fejeződik be:**
