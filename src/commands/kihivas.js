@@ -17,6 +17,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { cardDisplayName } = require('../services/cardText');
 const { getLinkedSteamId } = require('../services/steamLinkService');
 const { renderChallengeCard } = require('../services/challengeCard');
 const { GATHER_MS, MAX_MS } = require('../services/arenaChallenges');
@@ -58,8 +59,9 @@ async function grantCredits(guildId, userId, amount, context) {
   return false;
 }
 
+// A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
 function displayName(member, user) {
-  return member?.displayName ?? user?.globalName ?? user?.username ?? 'Ismeretlen';
+  return cardDisplayName(member, user, 'Ismeretlen');
 }
 
 async function avatarOf(client, discordId) {

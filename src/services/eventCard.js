@@ -626,7 +626,7 @@ async function renderEventCard({
 module.exports = {
   renderEventCard,
   formatRemaining,
-  // A /event-toplista kártyájához (services/eventLeaderboardCard.js).
+  // Közös rajzelemek (a /event kártyája; 2026-11-18-ig az event toplistáé is).
   drawEventHeader: drawHeader,
   drawPanel,
   HEADER_HEIGHT,

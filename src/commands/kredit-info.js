@@ -5,6 +5,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { getUserStats } = require('../leveling');
+const { cardDisplayName } = require('../services/cardText');
 const { calculateProfileLevelReward } = require('../progression');
 const { generateCreditCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
@@ -185,15 +186,15 @@ module.exports = {
       const nextLevelReward = calculateProfileLevelReward((stats?.profileLevel ?? 0) + 1);
       const avatarUrl = targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true });
 
-      let displayName = resolvedMember?.displayName ?? targetUser.globalName ?? targetUser.username;
+      let displayName = cardDisplayName(resolvedMember, targetUser);
       const member = resolvedMember
         ?? await withTimeout(
           () => interaction.guild.members.fetch(targetUser.id).catch(() => null),
           CREDIT_INFO_MEMBER_FETCH_TIMEOUT_MS,
           `Kredit member fetch (${targetUser.id})`,
         );
-      if (member?.displayName) {
-        displayName = member.displayName;
+      if (member) {
+        displayName = cardDisplayName(member, targetUser);
       }
 
       const snapshot = {

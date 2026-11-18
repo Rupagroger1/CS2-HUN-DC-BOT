@@ -8,6 +8,7 @@ const {
   SlashCommandBuilder,
 } = require('discord.js');
 const { hasEntry, listEntries } = require('../giveaways');
+const { cardDisplayName } = require('../services/cardText');
 const { initDatabase } = require('../database');
 const { accountCreatedAt, formatVoice } = require('../services/activityGiveaway');
 const { renderEventCard } = require('../services/eventCard');
@@ -23,7 +24,7 @@ const { withTimeout } = require('../services/asyncUtils');
 const RENDER_TIMEOUT_MS = Number.parseInt(process.env.EVENT_CARD_RENDER_TIMEOUT_MS ?? '15000', 10);
 
 function resolveDisplayName(member, user) {
-  return member?.displayName || user?.globalName || user?.username || 'Ismeretlen';
+  return cardDisplayName(member, user, 'Ismeretlen');
 }
 
 // A /boltban vásárolt avatar-díszek (keret, fény), mint a /rank és az /invites kártyán. Csak olvas.

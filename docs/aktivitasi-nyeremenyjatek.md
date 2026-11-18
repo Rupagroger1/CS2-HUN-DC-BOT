@@ -56,13 +56,13 @@ oldalánál.
 A pontgyűjtők rangsora egy nyilvános kártyán (`src/services/eventLeaderboardCard.js`), hogy feltűnjön: sokaknak megvan a
 pontja, de nem jelentkeztek, mert nem tudnak a gombról. Mint a /event, a #bot-parancsok szobában fut.
 
-- Fejléc: a /event kártyájáé (kés, nyeremény, sorsolás ideje), „COMMUNITY EVENT · TOPLISTA” felirattal.
-- Összesítő: hányan vannak bent és hány jegy van, hány pontgyűjtő van, és kiemelve (narancssárgán), **hány tagnak van meg
-  a pontja úgy, hogy még nincs bent**.
+- A kártya 2026-11-18 óta (a tulajdonos kérésére) ugyanaz, mint a /toplista többi kategóriájáé: „Event toplista” cím
+  és oldalszám (`leaderboardCard.renderRankedListCard`).
 - Oldalanként 10 tag, két oszlopban: helyezés, avatar (kerettel, fénnyel), név, pont, és az állapot: „Bent · N jegy”
   (zöld), „Jelentkezhet!” (narancs), „Még X pont kell”, „Túl friss fiók”. Az egyenlő pontúak ugyanazt a helyezést kapják.
-- Lábléc: a parancs kiadójának helyezése, oldala és teendője (pl. „jelentkezz a lenti gombbal!”), az oldalszám. A saját
-  sorát fehér keret jelöli.
+- A kártya fölött egy rövid szöveg: a nyeremény, a sorsolás ideje, hányan vannak bent és hány jegy van, kiemelve **hány
+  tagnak van meg a pontja úgy, hogy még nincs bent**, és a kiadó helyezése és teendője (pl. „jelentkezz a lenti
+  gombbal!”).
 - Gombok: Jelentkezés / állásom (a nyereményjátéké, bárki megnyomhatja), a posztra mutató gomb, és 2 percig a lapozás
   (Előző, Következő, Az én helyem) a kiadónak; másnak a lapozó egy privát útbaigazítást ad. Utána a lapozó eltűnik, a
   jelentkezés gombja marad. Ha a kép nem készül el, egy embed mutatja ugyanezt.

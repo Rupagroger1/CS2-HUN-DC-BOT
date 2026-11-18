@@ -8,6 +8,7 @@
 //
 // A kép csak megjelenítés: minden adat a parancsból (src/commands/blackjack.js) jön, a kép szöveges leírása (alt-szöveg)
 // is ott készül.
+const { toRenderableText } = require('./cardText');
 const { createCanvas } = require('@napi-rs/canvas');
 const {
   IMAGE_FONT,
@@ -97,7 +98,7 @@ function drawDisplayText(ctx, text, x, midY, {
   ctx.save();
   let fontSize = size;
   ctx.font = `900 ${fontSize}px ${DISPLAY_FONT}`;
-  const chars = Array.from(String(text));
+  const chars = Array.from(toRenderableText(text));
   const measure = () => {
     const widths = chars.map((char) => ctx.measureText(char).width);
     return { widths, total: widths.reduce((sum, width) => sum + width, 0) + spacing * Math.max(0, chars.length - 1) };

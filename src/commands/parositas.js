@@ -10,6 +10,7 @@
 // A Steam-belépés igazolja, hogy a fiók a tagé; ha előtte más kötötte össze magát ugyanezzel a fiókkal, az megszűnik
 // (lásd steamLinkService.linkVerifiedSteamId). A panel gombjai 14 percig működnek, utána a parancs újra beírható.
 const crypto = require('node:crypto');
+const { cardDisplayName } = require('../services/cardText');
 const {
   SlashCommandBuilder,
   ActionRowBuilder,
@@ -65,7 +66,7 @@ const PHASE_LABEL = {
 };
 
 function displayName(member, user) {
-  return member?.displayName ?? user.globalName ?? user.username ?? 'Discord-tag';
+  return cardDisplayName(member, user, 'Discord-tag');
 }
 
 function huDate(timestamp) {

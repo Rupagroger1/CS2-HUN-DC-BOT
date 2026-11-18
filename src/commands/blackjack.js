@@ -21,6 +21,7 @@ const {
   getCreditBalance,
 } = require('../services/economy');
 const { renderBlackjackTable } = require('../services/blackjackCard');
+const { cardDisplayName } = require('../services/cardText');
 
 const ROUND_TIMEOUT_MS = 45_000;
 const SESSION_IDLE_MS = 120_000;
@@ -112,11 +113,11 @@ async function resolveDisplayName(guild, user) {
     return 'Ismeretlen játékos';
   }
   if (!guild) {
-    return user.globalName ?? user.username ?? user.tag ?? `Felhasználó ${user.id}`;
+    return cardDisplayName(null, user, `Felhasználó ${user.id}`);
   }
   const member = guild.members.cache.get(user.id)
     ?? await guild.members.fetch(user.id).catch(() => null);
-  return member?.displayName ?? user.globalName ?? user.username ?? user.tag ?? `Felhasználó ${user.id}`;
+  return cardDisplayName(member, user, `Felhasználó ${user.id}`);
 }
 
 // --- Pakli és lapértékek ----------------------------------------------------------------------------
@@ -964,7 +965,7 @@ async function startSinglePlayer(interaction, stake) {
     id: interaction.id,
     guildId,
     userId,
-    playerName: interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username ?? 'Játékos',
+    playerName: cardDisplayName(interaction.member, interaction.user, 'Játékos'),
     stake,
     balance: Number.isFinite(balance) ? balance : null,
     roundNo: 0,
