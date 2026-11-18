@@ -1511,6 +1511,22 @@
       ]
     },
     {
+      "name": "rulett",
+      "hu": "rulett",
+      "description": "Közös rulettasztal kreditért: 30 másodperc fogadás, egy pörgetés mindenkinek.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tet",
+          "hu": "tét",
+          "type": "integer",
+          "description": "Egy tét összege ezen az asztalon (minden gombnyomás ennyi).",
+          "required": true,
+          "min": 1
+        }
+      ]
+    },
+    {
       "name": "shop",
       "hu": "bolt",
       "description": "Rangkártya-témák, boosterek és avatárdíszek vásárlása kreditért.",

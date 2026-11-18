@@ -16,6 +16,7 @@ const FILES = [
   ['crash.js', '/crash'],
   ['reflex.js', '/reflex'],
   ['skinquiz.js', '/skinkvíz'],
+  ['roulette.js', '/rulett'],
   ['transfer.js', '/kredit-küldés'],
   ['rob.js', '/rablás'],
   ['lootbox.js', '/láda-nyitás és /raktár'],

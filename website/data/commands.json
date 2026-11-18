@@ -822,6 +822,65 @@
         "Ingyenes, kreditet nem mozgat: a tét a helyed a toplistán."
       ]
     },
+    "rulett": {
+      "category": "kredit",
+      "summary": "Közös rulettasztal kreditért: 30 másodperc fogadás, egy pörgetés mindenkinek.",
+      "details": [
+        "A `/rulett tét:500` asztalt nyit a csatornán, 500 kredit/tét. 30 másodpercig bárki tehet rá: minden gombnyomás egy tét (szín, páros/páratlan, fele, tucat), számra a két lenyíló menüből. A tét a gombnyomáskor levonódik, és csak te látod a visszaigazolást.",
+        "A 30 másodperc végén (vagy ha a nyitó megnyomja a **Pörgetés most** gombot) pörög a kerék: egy pörgetés mindenkinek. A kártyán látszik a nyerő szám és minden tét eredménye; az **Új kör** gombbal ugyanazon az asztalon folytathatjátok."
+      ],
+      "options": {
+        "tet": "Egy tét összege ezen az asztalon, 1 és 25 000 kredit között. Minden gombnyomás ennyi."
+      },
+      "examples": [
+        {
+          "cmd": "/rulett tét:500",
+          "text": "Asztal 500 kredites tétekkel."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Kifizetések (európai rulett, egy nulla)",
+          "head": [
+            "Tét",
+            "Nyerő mezők",
+            "Kifizetés"
+          ],
+          "rows": [
+            [
+              "Piros / Fekete",
+              "18 a 37-ből",
+              "A tét 2×-ese"
+            ],
+            [
+              "Páros / Páratlan",
+              "18 a 37-ből",
+              "A tét 2×-ese"
+            ],
+            [
+              "1–18 / 19–36",
+              "18 a 37-ből",
+              "A tét 2×-ese"
+            ],
+            [
+              "Tucat (1–12, 13–24, 25–36)",
+              "12 a 37-ből",
+              "A tét 3×-osa"
+            ],
+            [
+              "Egy szám (0–36)",
+              "1 a 37-ből",
+              "A tét 36×-osa"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "A nulla minden külső tétet (szín, páros/páratlan, fele, tucat) elvisz; ezért a ház előnye 1/37 ≈ 2,7%.",
+        "Egy pörgetésre legfeljebb 8 tétet tehetsz; egy csatornán egyszerre egy asztal lehet."
+      ]
+    },
     "coinflip": {
       "category": "kredit",
       "summary": "Fej vagy írás kreditért: tippelj, és dobd fel az érmét.",
