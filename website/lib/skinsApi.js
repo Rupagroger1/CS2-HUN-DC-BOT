@@ -5,10 +5,12 @@
 // Az adatbázisban csak a kulcs SHA-256 lenyomata van. A választásokat a játékszerver CS2HUN pluginja kérdezi le
 // (/api/skins/loadouts), és írja be a WeaponPaints tábláiba.
 
+// A Steam-belépés ellenőrzése közös a párosítással: lib/steamOpenId.js.
+export { STEAM_OPENID, avatarHash } from './steamOpenId.js';
+
 export const SESSION_HEADER = 'x-skins-session';
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
 export const MAX_SESSIONS_PER_PLAYER = 5;
-export const STEAM_OPENID = 'https://steamcommunity.com/openid/login';
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const STATE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 export const STEAM_ID_PATTERN = /^7656119\d{10}$/;
@@ -92,11 +94,6 @@ export function avatarUrl(hash) {
   return typeof hash === 'string' && AVATAR_PATTERN.test(hash)
     ? `https://avatars.fastly.steamstatic.com/${hash}_medium.jpg`
     : null;
-}
-
-export function avatarHash(url) {
-  const match = /\/([0-9a-f]{40})(?:_medium|_full)?\.jpg$/.exec(url ?? '');
-  return match ? match[1] : null;
 }
 
 // A belépett játékos a fejlécben küldött kulcs alapján (lejárt kulccsal nincs belépve).

@@ -8,7 +8,7 @@
 //    amíg van nyitott munkamenet, 1,5 másodpercenként, egyébként percenként. A feldolgozás után az eredményt és az új
 //    állapotot visszaküldi (/api/card/result).
 // 3. A weboldali játékosprofilról is kérhető (Steam-belépéssel, cs2hun.hu/jatekos/…): a kérés a lekérdezés válaszában
-//    jön (requests). A bot a Steam-fiókhoz a /stat paranccsal összekötött tagnak privát üzenetben küldi el ugyanazt a
+//    jön (requests). A bot a Steam-fiókhoz a /párosítás paranccsal összekötött tagnak privát üzenetben küldi el ugyanazt a
 //    személyes linket, mint a gombnál; a böngésző a linket nem kapja meg, csak az eredményt (sent, unlinked, ambiguous,
 //    dm_closed, error). Így a szerkesztőt csak a Discord-fiók gazdája nyithatja meg. Ha a weboldal élő adatának
 //    feltöltése (arenaWebsite.js) függő kérést jelez, a bot azonnal lekérdez (pollSoon).

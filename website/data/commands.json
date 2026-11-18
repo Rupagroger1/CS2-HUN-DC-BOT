@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-11-18",
   "categories": [
     {
       "id": "rang",
@@ -53,7 +53,7 @@
       "summary": "Egy tag mindene egy kártyán: szint, kredit, 1v1 ELO, VIP, skinkvíz-rekord.",
       "details": [
         "A kártya fent a profilképet, a nevet, a jelvényeket (VIP, helyezés a szerveren, mióta vagy tag) és a szintet mutatja; alatta hat csempe: kredit, 1v1 ELO (helyezés és rang), 1v1 mérleg (győzelem–vereség), üzenetek, hangban töltött idő és a legjobb skinkvíz-sorozat.",
-        "Az 1v1 adatokhoz a Steam-fiókodnak összekötve kell lennie (a `/stat` paranccsal kötheted össze); enélkül a kártya ezt jelzi."
+        "Az 1v1 adatokhoz a Steam-fiókodnak összekötve kell lennie (a `/párosítás` paranccsal kötheted össze); enélkül a kártya ezt jelzi."
       ],
       "options": {
         "tag": "Kinek a profilját nézed meg. Ha üres, a sajátodat."
@@ -984,34 +984,51 @@
     },
     "stat": {
       "category": "cs2",
-      "summary": "Lekéri egy játékos CS2- és Faceit-statisztikáját. Mentett fióknál azonosító nélkül is.",
+      "summary": "Lekéri egy játékos CS2- és Faceit-statisztikáját. Összekötött fióknál (/párosítás) azonosító nélkül is.",
       "details": [
         "A parancs a Steam-fiókból megmutatja a K/D-t, a győzelmi arányt, a killeket, a fejlövésarányt (HS%), a játszott időt és a VAC- vagy játéktiltásokat. Ha a játékosnak Faceit-fiókja is van, az ELO-ja, szintje és az utolsó 10 meccse külön kártyán megjelenik."
       ],
       "options": {
-        "steam": "Steam64 ID, SteamID2, SteamID3 vagy profillink. Ha üresen hagyod, a mentett fiókodat használja.",
-        "felhasznalo": "Egy másik tag mentett Steam-fiókjának statisztikája (csak ha ő engedélyezte a megosztást).",
-        "mentes": "Igen: elmenti a megadott Steam-azonosítót, így legközelebb elég a `/stat`.",
-        "megosztas": "Igen: engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókod statisztikáját. Alapból nem engedélyezett.",
-        "torles": "Igen: törli a mentett Steam-összekötésedet (a többi opciót ilyenkor figyelmen kívül hagyja)."
+        "steam": "Steam64 ID, SteamID2, SteamID3 vagy profillink. Ha üresen hagyod, a `/párosítás` paranccsal összekötött fiókodat használja.",
+        "felhasznalo": "Egy másik tag összekötött Steam-fiókjának statisztikája (csak ha ő engedélyezte a megosztást a `/párosítás` panelen)."
       },
       "examples": [
         {
-          "cmd": "/stat steam:https://steamcommunity.com/id/neved mentés:Igen",
-          "text": "Lekérdezi és elmenti a fiókodat."
+          "cmd": "/stat",
+          "text": "Az összekötött fiókod statisztikája."
         },
         {
-          "cmd": "/stat",
-          "text": "A mentett fiókod statisztikája."
+          "cmd": "/stat steam:https://steamcommunity.com/id/neved",
+          "text": "Bármelyik Steam-fiók lekérdezése azonosítóval vagy profillinkkel."
         },
         {
           "cmd": "/stat felhasználó:@Barátod",
-          "text": "Egy barátod mentett fiókja alapján."
+          "text": "Egy barátod összekötött fiókja alapján."
         }
       ],
       "notes": [
         "A statisztikákhoz a Steam-profilod játékadatainak nyilvánosnak kell lenniük, különben a bot nem éri el őket.",
-        "Az azonosítót csak az első alkalommal kell megadnod, ha elmented."
+        "A Steam-fiókodat a `/párosítás` paranccsal kötheted össze (Steam-belépéssel): utána elég a `/stat`."
+      ]
+    },
+    "parositas": {
+      "category": "cs2",
+      "summary": "Összeköti a Discord-fiókodat a Steam-fiókoddal, a hivatalos Steam-belépéssel. Egyszer kell megcsinálni, kb. 1 perc.",
+      "details": [
+        "A bot egy csak neked látható üzenetben küld egy **Bejelentkezés Steammel** gombot. A cs2hun.hu-n látod a saját Discord-nevedet, és a Steam hivatalos oldalán (steamcommunity.com) lépsz be: a jelszavadat senki nem látja, a Steam csak azt igazolja, melyik fiók a tiéd. Utána a Discord-üzenet magától frissül.",
+        "Az összekötött fiókból jön a `/stat` (azonosító nélkül), az 1v1 Aréna ELO-d, profilod és toplistás helyed, a `/kihívás`, a Pug-csapatbeosztásnál a Faceit ELO, és a VIP- vagy admin-jelölés a CS2 szerveren.",
+        "Ha már össze van kötve, a parancs megmutatja a fiókodat, és gombokkal be- vagy kikapcsolhatod a megosztást (lekérhetik-e mások a `/stat`-oddal), másik Steam-fiókra cserélheted, vagy törölheted az összekötést."
+      ],
+      "examples": [
+        {
+          "cmd": "/párosítás",
+          "text": "Megnyitja a párosítás paneljét: összekötés, megerősítés, megosztás, törlés."
+        }
+      ],
+      "notes": [
+        "A link 10 percig érvényes, és csak a tiéd: ne add tovább. Ha valaki más küld neked ilyen linket, ne lépj be vele.",
+        "Egy Steam-fiók egyszerre egy taghoz tartozhat. Aki a Steammel igazolja, hogy az övé, annál lesz, akkor is, ha előtte valaki más írta be.",
+        "A régi, a `/stat` paranccsal kézzel beírt összekötések továbbra is működnek, de „nem igazolt” jelölést kapnak: a `/párosítás` egy kattintással megerősíti őket."
       ]
     },
     "ar": {
@@ -1181,7 +1198,7 @@
       "summary": "10 fős meccs (PUG): a bot két kiegyensúlyozott csapatot rak össze, a kapitányok felváltva tiltanak a pályákból, és mindkét csapat saját hangszobát kap.",
       "details": [
         "A parancs kitesz egy lobbykártyát a csatornába. A többiek a Csatlakozom gombbal állnak be, a Kilépek gombbal léphetnek ki. Ha összejön a 10 fő, a bot két 5 fős csapatot rak össze úgy, hogy az erejük a lehető legközelebb legyen egymáshoz.",
-        "Az erőt a bot a Faceit ELO-dból számolja, ha a `/stat` paranccsal összekötötted a Steam-fiókodat. Ha nem, a rangválasztóban beállított rangodból becsül (Faceit-szint, Premier-sáv, Versengő-rang, majd Szárnysegéd-rang), rang nélkül pedig alapértékkel számol. Beálláskor privátban megírja, mivel számol.",
+        "Az erőt a bot a Faceit ELO-dból számolja, ha a `/párosítás` paranccsal összekötötted a Steam-fiókodat. Ha nem, a rangválasztóban beállított rangodból becsül (Faceit-szint, Premier-sáv, Versengő-rang, majd Szárnysegéd-rang), rang nélkül pedig alapértékkel számol. Beálláskor privátban megírja, mivel számol.",
         "Mindkét csapat kapitánya a csapat legerősebb játékosa. A kapitányok a kártya gombjaival felváltva tiltanak a pályákból, amíg egy marad: az lesz a meccs pályája. Az erősebb csapat kezd, így a döntő, utolsó tiltás a gyengébbé.",
         "A csapatok saját, privát hangszobát kapnak (csak a csapat tagjai léphetnek be), és a bot átrakja oda a hangban ülő játékosokat. A meccs után a kapitányok vagy a szervező a Meccs vége gombbal zárják le, ekkor a bot törli a hangszobákat."
       ],
@@ -1205,7 +1222,7 @@
       "details": [
         "Az `állapot` megmutatja, hogy online-e a szerver, melyik pályán megy, kik játszanak (pontszám szerint), a legjobb hármat ELO szerint, és hogyan csatlakozhatsz. A Csatlakozás gomb a weboldal 1v1 oldalára visz, ahonnan a Steam megnyitja a játékot.",
         "Minden megnyert párbajért ELO-pontot kapsz, a vesztes ugyanannyit veszít. Mindenki 1000 ponttal indul, és erősebb ellenfél legyőzése többet ér. A `toplista` a legjobb tízet mutatja: a listára az kerül, akinek legalább 10 párbaja van.",
-        "A `profil` a pontjaidat, a helyezésedet, a mérlegedet és a legutóbbi párbajaidat mutatja, egy tag megadásával pedig az övét. Ehhez a Steam-fiókot a `/stat` paranccsal kell összekötni: így a toplistán is a Discord-neveddel szerepelsz."
+        "A `profil` a pontjaidat, a helyezésedet, a mérlegedet és a legutóbbi párbajaidat mutatja, egy tag megadásával pedig az övét. Ehhez a Steam-fiókot a `/párosítás` paranccsal kell összekötni: így a toplistán is a Discord-neveddel szerepelsz."
       ],
       "examples": [
         {
@@ -1237,7 +1254,7 @@
       "summary": "1v1 párbaj-sorozat egy kiválasztott ellenfél ellen a CS2 szerveren, kreditre: aki előbb nyer, viszi mindkét tétet.",
       "details": [
         "Kihívsz egy tagot egy tétre; ha elfogadja, mindkettőtök tétje letétbe kerül. Lépjetek fel a szerverre (15 percetek van): amint mindketten játszotok, a szerver a következő szabad arénában egymás ellen párosít titeket, és a sorozat végéig mindig egymást kapjátok.",
-        "Aki előbb éri el a megadott győzelemszámot, viszi a kasszát. A Discordos kártya élőben mutatja az állást, a végén a bot kihirdeti a győztest. Mindkettőtöknek össze kell kötnie a Steam-fiókját a `/stat` paranccsal."
+        "Aki előbb éri el a megadott győzelemszámot, viszi a kasszát. A Discordos kártya élőben mutatja az állást, a végén a bot kihirdeti a győztest. Mindkettőtöknek össze kell kötnie a Steam-fiókját a `/párosítás` paranccsal."
       ],
       "options": {
         "ellenfel": "Akit kihívsz (egy másik tag, akinek össze van kötve a Steam-fiókja).",

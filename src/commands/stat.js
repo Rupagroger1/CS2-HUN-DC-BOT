@@ -18,12 +18,8 @@ const {
   SteamServiceError,
 } = require('../services/steam');
 const {
-  SteamLinkConflictError,
   getLinkedSteamId,
   isLinkShared,
-  setLinkShared,
-  setLinkedSteamId,
-  removeLinkedSteamId,
 } = require('../services/steamLinkService');
 const { renderCs2StatCard, renderFaceitStatCard } = require('../services/statCard');
 const { loadAvatarImage } = require('../services/leaderboardCard');
@@ -341,73 +337,27 @@ async function fetchCombinedStats(steamInput) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('stat')
-    .setDescription('Lekéri egy játékos CS2- és FACEIT-statisztikáját – mentett fióknál ID nélkül is.')
+    .setDescription('Lekéri egy játékos CS2- és FACEIT-statisztikáját – összekötött fióknál (/párosítás) ID nélkül is.')
     .addStringOption((option) => option
       .setName('steam')
-      .setDescription('Steam64 ID / SteamID2 / SteamID3 / profillink (üresen a mentett fiókodat használja)')
+      .setDescription('Steam64 ID / SteamID2 / SteamID3 / profillink (üresen a /párosítás-sal összekötött fiókodat)')
       .setRequired(false))
     .addUserOption((option) => option
       .setName('felhasznalo')
       .setNameLocalization('hu', 'felhasználó')
-      .setDescription('Egy másik tag mentett Steam-fiókja (csak ha ő engedélyezte a megosztást).')
-      .setRequired(false))
-    .addBooleanOption((option) => option
-      .setName('mentes')
-      .setNameLocalization('hu', 'mentés')
-      .setDescription('Mentsd el ezt a Steam-azonosítót a fiókodhoz, hogy legközelebb ne kelljen megadni.')
-      .setRequired(false))
-    .addBooleanOption((option) => option
-      .setName('megosztas')
-      .setNameLocalization('hu', 'megosztás')
-      .setDescription('Engedélyezed, hogy más tagok lekérjék a mentett Steam-fiókodat? (alapból nem)')
-      .setRequired(false))
-    .addBooleanOption((option) => option
-      .setName('torles')
-      .setNameLocalization('hu', 'törlés')
-      .setDescription('Töröld az elmentett Steam-összekapcsolásodat (a többi opciót figyelmen kívül hagyja).')
+      .setDescription('Egy másik tag összekötött Steam-fiókja (csak ha ő engedélyezte a megosztást).')
       .setRequired(false)),
 
   async execute(interaction) {
-    const torles = interaction.options.getBoolean('torles') ?? false;
-
-    if (torles) {
-      const removed = await removeLinkedSteamId(interaction.user.id);
-      await interaction.reply({
-        content: removed
-          ? '🗑️ A Steam-összekapcsolásod törölve lett.'
-          : 'Nem volt elmentve Steam-fiókod.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
+    // A Steam-fiók összekötése, a megosztás és a törlés 2026-11-18 óta a /párosítás parancsban van (Steam-belépéssel).
     const steamInput = interaction.options.getString('steam');
     const targetUser = interaction.options.getUser('felhasznalo');
-    const shouldSave = interaction.options.getBoolean('mentes') ?? false;
-    const shareOption = interaction.options.getBoolean('megosztas');
     const targetsOtherUser = Boolean(targetUser) && targetUser.id !== interaction.user.id;
-
-    // Csak a megosztás beállítása (a mentett fiókodra): nincs lekérés.
-    if (shareOption !== null && !steamInput && !targetsOtherUser) {
-      const saved = await getLinkedSteamId(interaction.user.id);
-      if (!saved) {
-        await interaction.reply({ content: 'Előbb mentened kell egy Steam-fiókot: `/stat steam:<azonosító> mentés:Igen`.', flags: MessageFlags.Ephemeral });
-        return;
-      }
-      await setLinkShared(interaction.user.id, shareOption);
-      await interaction.reply({
-        content: shareOption
-          ? '🔓 Mostantól más tagok is lekérhetik a mentett Steam-fiókod statisztikáját a `/stat felhasználó:@te` paranccsal (a Steam-profilod linkje és az azonosítód is látszik nekik). Kikapcsolás: `/stat megosztás:Nem`.'
-          : '🔒 Mások mostantól nem kérhetik le a mentett Steam-fiókodat.',
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
 
     // Más tag fiókja csak az ő engedélyével kérhető le (a Discord-fiók és a Steam-profil összekötése személyes adat).
     if (targetsOtherUser && !steamInput && !(await isLinkShared(targetUser.id))) {
       await interaction.reply({
-        content: `${targetUser} nem engedélyezte, hogy mások lekérjék a Steam-statisztikáját. (Ő a \`/stat megosztás:Igen\` paranccsal engedélyezheti.)`,
+        content: `${targetUser} nem engedélyezte, hogy mások lekérjék a Steam-statisztikáját. (Ő a \`/párosítás\` paranccsal engedélyezheti: Megosztás bekapcsolása.)`,
         flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] },
       });
@@ -431,7 +381,7 @@ module.exports = {
       if (!saved) {
         const message = targetsOtherUser
           ? `${targetUser} még nem kötött össze Steam-fiókot.`
-          : 'Nincs elmentve Steam-fiókod. Add meg a `steam` opciót, és állítsd a `mentes` opciót `True`-ra, hogy legközelebb ne kelljen újra megadnod.';
+          : 'Még nincs összekötve a Steam-fiókod. Kösd össze a `/párosítás` paranccsal (Steam-belépéssel, kb. 1 perc), és utána elég annyit írni: `/stat`. Addig a `steam` opcióban megadhatsz egy azonosítót vagy profillinket.';
         await interaction.reply({ content: message, flags: MessageFlags.Ephemeral });
         return;
       }
@@ -446,27 +396,10 @@ module.exports = {
 
       const noteParts = [];
 
-      if (shouldSave && targetsOtherUser) {
-        noteParts.push('ℹ️ A `mentés` csak a saját fiókodnál működik, ezért ezt nem mentettem el.');
-      } else if (shouldSave) {
-        try {
-          await setLinkedSteamId(interaction.user.id, cs2Stats.steamId);
-          if (shareOption !== null) await setLinkShared(interaction.user.id, shareOption);
-          noteParts.push('💾 Steam-fiók elmentve — legközelebb elég csak annyit írni: `/stat`. Mások alapból nem kérhetik le (engedélyezés: `/stat megosztás:Igen`).');
-        } catch (saveError) {
-          if (saveError instanceof SteamLinkConflictError) {
-            noteParts.push('⚠️ Ezt a Steam-fiókot már egy másik tag összekötötte, ezért nem mentettem el. Ha a tiéd, nyiss ticketet.');
-          } else {
-            console.error('Nem sikerült elmenteni a Steam-összekapcsolást:', saveError);
-            noteParts.push('⚠️ A statisztikát megtaláltam, de a mentés nem sikerült. Próbáld újra.');
-          }
-        }
-      }
-
       if (usingSavedLink) {
         noteParts.push(targetsOtherUser
-          ? `📌 ${targetUser} mentett Steam-fiókja alapján.`
-          : '📌 A mentett Steam-fiókod alapján.');
+          ? `📌 ${targetUser} összekötött Steam-fiókja alapján.`
+          : '📌 Az összekötött Steam-fiókod alapján (módosítás: `/párosítás`).');
       }
 
       const cs2Embed = buildCs2Embed(cs2Stats);

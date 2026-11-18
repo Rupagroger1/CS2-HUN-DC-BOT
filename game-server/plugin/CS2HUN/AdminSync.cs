@@ -1,7 +1,7 @@
 // A játékszerver adminjai a Discord-rangból (a tulajdonos döntése, 2026-10-30).
 //
 // AdminSyncSeconds másodpercenként lekéri a bottól az adminlistát (GET <ApiBase>/admins → [{ steamid, rank }]: aki a
-// Discordon Próbaidős Admin / Admin / FőAdmin (vagy a Discord-szerver tulajdonosa), és a /stat paranccsal összekötötte a Steam-
+// Discordon Próbaidős Admin / Admin / FőAdmin (vagy a Discord-szerver tulajdonosa), és a /párosítás paranccsal összekötötte a Steam-
 // fiókját), és a rangnak megfelelő jogokat adja meg a CounterStrikeSharp AdminManagerében (AdminRanks). Akinek a rangja
 // megszűnt, attól elveszi – de csak azt, amit ő adott: a configs/admins.json (tulajdonos) és a SimpleAdmin saját
 // adatbázisában felvett adminok jogaihoz nem nyúl.

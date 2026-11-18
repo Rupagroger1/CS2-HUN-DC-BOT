@@ -2,7 +2,7 @@
 // írja a main data-profile attribútumába (a CSP miatt nincs beágyazott szkript): név, kép, ELO, legjobb ELO, párbajok
 // száma, a 90 napos ELO-görbe napi záróértékei és a legutóbbi párbajok. Győzelem–vereség összesítés szándékosan nincs.
 // Állapotok: data-profile="" (a /jatekos kezdőoldal), "missing" (nincs ilyen játékos), egyébként JSON (a profil).
-// A saját profilon (Steammel belépve, a fiók slugja egyezik) a rangkártya-szerkesztő gombja: a bot a /stat paranccsal
+// A saját profilon (Steammel belépve, a fiók slugja egyezik) a rangkártya-szerkesztő gombja: a bot a /párosítás paranccsal
 // összekötött Discord-tagnak küldi el privát üzenetben a linket (a böngésző a linket nem kapja meg).
 // Minden név és szöveg textContent-ként kerül be; a görbe SVG, animáció nélkül.
 (() => {
@@ -401,7 +401,7 @@
   const CARD_MESSAGES = {
     pending: 'A kérés elment, a bot mindjárt üzen a Discordon…',
     sent: 'Kész: a bot privát üzenetben elküldte a szerkesztő linkjét a Discordon.',
-    unlinked: 'A Steam-fiókod még nincs Discord-taghoz kötve. A Discordon a /stat paranccsal kösd össze, utána próbáld újra.',
+    unlinked: 'A Steam-fiókod még nincs Discord-taghoz kötve. A Discordon a /párosítás paranccsal kösd össze, utána próbáld újra.',
     ambiguous: 'A Steam-fiókod több Discord-taghoz is hozzá van kötve, ezért nem tudjuk, kinek küldjük. A Discordon a /rank parancs „Rangkártya szerkesztése” gombjával nyithatod meg.',
     dm_closed: 'A bot nem tud privát üzenetet küldeni neked. A Discordon engedélyezd a szerver tagjaitól érkező üzeneteket, és próbáld újra.',
     error: 'Most nem sikerült elküldeni. Próbáld újra pár perc múlva.',

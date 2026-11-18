@@ -181,7 +181,7 @@ async function renderProfileCard(data) {
         valueColor: hexOrDefault(arena.tierColor, '#ffffff'),
         accent: hexOrDefault(arena.tierColor, COLORS.accent),
       }
-      : { label: '1V1 ELO', value: '–', sub: arena?.linked ? 'még nincs párbaja' : 'nincs Steam-kötés (/stat)', accent: COLORS.accent },
+      : { label: '1V1 ELO', value: '–', sub: arena?.linked ? 'még nincs párbaja' : 'nincs Steam-kötés (/párosítás)', accent: COLORS.accent },
     arena?.linked && arena.duels > 0
       ? {
         label: '1V1 MÉRLEG',

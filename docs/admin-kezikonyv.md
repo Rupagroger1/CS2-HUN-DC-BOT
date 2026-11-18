@@ -9,15 +9,16 @@ kezelj egy szabályszegőt vagy csalót. A szerveren a CS2-SimpleAdmin plugin fu
 Nem kell senkinek SteamID-t küldeni, és nem kell kézzel felvenni:
 
 1. A Discordon admin rangod van (Próbaidős Admin, Admin vagy FőAdmin).
-2. A Discordon a `/stat` paranccsal összekötötted a Steam-fiókodat (egyszer kell).
+2. A Discordon a `/párosítás` paranccsal összekötötted a Steam-fiókodat (Steam-belépéssel, egyszer kell).
 3. Legfeljebb 1 percen belül admin vagy a játékszerveren is. Belépéskor a chat kiírja a rangodat:
    „Admin vagy a szerveren: Admin. Menü: !admin · súgó: !adminhelp”.
 
 Ha a Discordon leveszik a rangodat, a játékszerveren is 1 percen belül megszűnik.
 
 Minden változás (ki kapott admint, milyen ranggal, melyik Steam-fiókkal; rangváltás; levétel) bekerül a Discord
-admin-naplójába. A `/stat`-összekötés önbevallás, ezért a tulajdonos itt ellenőrzi, hogy a Steam-fiók tényleg az
-adminé. A saját Steam-fiókodat kösd össze, másét soha.
+admin-naplójába, azzal együtt, hogy az összekötés Steam-belépéssel igazolt-e. A `/párosítás` Steam-belépéssel köt össze,
+így csak a saját fiókodat kötheted; a régi, a `/stat`-tal kézzel beírt összekötés önbevallás, ezt a tulajdonos a naplóban
+ellenőrzi. Ha még ilyen van, erősítsd meg: `/párosítás` → Megerősítés Steammel.
 
 A tulajdonos a szerver beállításában (`configs/admins.json`) is szerepel, a Discord-rangtól függetlenül.
 
@@ -150,7 +151,7 @@ kör húzása: `!team <név> spec`, ismétlésnél `!kick`.
 
 ## 12. Ha valami nem megy
 
-- **„Nincs jogod”:** nézd meg a Discordon, hogy összekötötted-e a Steamed (`/stat`), és hogy a rangod megvan-e. Várj
+- **„Nincs jogod”:** nézd meg a Discordon, hogy összekötötted-e a Steamed (`/párosítás`), és hogy a rangod megvan-e. Várj
   1 percet, vagy lépj ki és be.
 - **A parancs nem talál senkit:** írj hosszabb névrészletet, vagy a számát (`!players` → `!kick #12`).
 - **Nem tudod a pontos parancsot:** `!admin` (menü) vagy `!adminhelp` (súgó).

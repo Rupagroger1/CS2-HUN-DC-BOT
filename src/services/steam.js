@@ -290,6 +290,22 @@ async function fetchPlayerSummary(steamId) {
   return data?.response?.players?.[0] ?? null;
 }
 
+// A Steam-név és a profilkép (a /párosítás panelje a régi, nem igazolt összekötésnél mutatja). Kulcs nélkül null.
+async function getPlayerSummary(steamId64) {
+  if (!isSteamConfigured() || !/^7656119\d{10}$/.test(String(steamId64 ?? ''))) return null;
+  const key = `summary:${steamId64}`;
+  const cached = getCached(key);
+  if (cached) return cached;
+  const player = await fetchPlayerSummary(String(steamId64));
+  if (!player) return null;
+  const summary = {
+    name: typeof player.personaname === 'string' ? player.personaname.slice(0, 64) : null,
+    avatarUrl: player.avatarfull ?? player.avatarmedium ?? null,
+  };
+  setCache(key, summary);
+  return summary;
+}
+
 async function fetchCs2Stats(steamId) {
   return steamFetch('/ISteamUserStats/GetUserStatsForGame/v2/', {
     steamid: steamId,
@@ -506,6 +522,7 @@ function isSteamConfigured() {
 
 module.exports = {
   getCs2StatsBySteamId,
+  getPlayerSummary,
   isSteamConfigured,
   resolveSteamId64,
   SteamServiceError,

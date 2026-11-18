@@ -11,7 +11,7 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 | --- | --- | --- |
 | Szintek és statisztika | `/rank`, `/profil`, `/toplista`, `/aktivitás`, `/szerver-infó`, `/stat`, `/invites`, `/meghívó-toplista` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
 | Kredit és játékok | `/kredit`, `/kredit-küldés`, `/kredit-rangsor`, `/bolt`, `/raktár`, `/láda-nyitás`, `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/fej-vagy-írás`, `/rablás` | Szerverpénz aktivitásért, napi jutalom, bolt (témák, boosterek, díszek), kaszinó, ládák, rablás |
-| Közösség | `/csapattárs`, `/pug`, `/1v1`, `/kihívás`, `/ár`, `/avatár`, `/help`, `/ping` | Csapatkereső, 10 fős meccs, a közösségi 1v1 szerver (állapot, ELO-toplista, profil), Steam-árak, profilkép, súgó (a weboldalra visz) |
+| Közösség | `/csapattárs`, `/pug`, `/1v1`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/ping` | Csapatkereső, 10 fős meccs, a közösségi 1v1 szerver (állapot, ELO-toplista, profil), Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz) |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
 
 A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintlépési értesítések, CS2-hírek magyarul,
@@ -127,7 +127,8 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 
 **Meghívók, statisztika, külső szolgáltatások**
 - `services/inviteTracker.js` és `inviteLeaderboard.js` (ki kit hívott meg), `activityStats.js` (`/aktivitás` adatai),
-  `memberDirectory.js` és `memberRankings.js` (taglista a rangsorokhoz), `steam.js`, `steamLinkService.js`, `faceit.js` (`/stat`).
+  `memberDirectory.js` és `memberRankings.js` (taglista a rangsorokhoz), `steam.js`, `steamLinkService.js`, `faceit.js` (`/stat`); `steamLinkRelay.js` és `steamLinkCard.js` (`/párosítás`: Steam-belépéssel
+  igazolt összekötés a weboldalon, cs2hun.hu/parositas).
 
 **CS2-hírek** – `services/cs2NewsService.js` (figyelés és kiküldés), `cs2NewsParser.js`, `cs2NewsRenderer.js`,
 `cs2NewsTranslator.js`, `translate.js`, `translatedNames.js`, valamint a `cs2NewsGlossary.json` szószedet.

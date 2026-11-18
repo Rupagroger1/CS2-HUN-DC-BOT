@@ -19,9 +19,9 @@ mindkét csapat saját, privát hangszobát kap. Adminisztrátori parancs nincs:
 ### Csapatbeosztás
 
 * **Az érték (közös skála: Faceit ELO):**
-  1. ha a tag összekötötte a Steam-fiókját (`/stat steam:… mentés:True`), és a FACEIT API be van állítva: a fiókhoz tartozó Faceit
-     ELO (vagy ELO nélkül a szintje). A fiókot a tag maga adja meg, a bot nem ellenőrzi, hogy tényleg az övé-e (egy Steam-fiókot
-     csak egy tag köthet össze), ezért a címke „összekötött fiók”, nem „ellenőrzött”;
+  1. ha a tag összekötötte a Steam-fiókját (`/párosítás`), és a FACEIT API be van állítva: a fiókhoz tartozó Faceit
+     ELO (vagy ELO nélkül a szintje). A régi, kézzel beírt összekötéseket a bot nem ellenőrizte (egy Steam-fiókot csak egy tag
+     köthet össze), ezért a címke „összekötött fiók”, nem „ellenőrzött”;
   2. különben a rangválasztóban beállított rangjából becsül, ebben a sorrendben: Faceit-szint (a szint ELO-sávjának közepe),
      Premier-sáv (a sáv közepe átszámolva: 5 000 ≈ 750, 15 000 ≈ 1 450, 25 000 ≈ 2 150 ELO), Versengő, majd Szárnysegéd rang
      (a rangosztályban elfoglalt hely szerint);

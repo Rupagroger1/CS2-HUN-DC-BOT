@@ -2,7 +2,7 @@
 // src/commands/kihivas.js; a játékszerver oldala: game-server/plugin/CS2HUN/Arena/ChallengeSync.cs.
 //
 // Menet:
-//   1. Két tag (mindkettő összekötötte a Steam-fiókját a /stat paranccsal) megállapodik egy tétben; mindkét tét levonódik,
+//   1. Két tag (mindkettő összekötötte a Steam-fiókját a /párosítás paranccsal) megállapodik egy tétben; mindkét tét levonódik,
 //      és letétbe kerül (ez a szolgáltatás tartja számon; az app_state táblába is menti, így a bot újraindulása után is megvan).
 //   2. A játékszerver pluginja néhány másodpercenként lekéri a futó kihívásokat (GET /cs2-api/<kulcs>/challenges?online=…),
 //      és ha mindkét fél a szerveren van és szabad, egymás ellen párosítja őket; közben megmondja, kik vannak fent.
