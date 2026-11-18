@@ -257,6 +257,39 @@ const { boot, createRunner } = require('./harness.js');
       && (await env.balance(i)) === 5000 && (await env.balance(j)) === 5000, altOf(fifth.replyMessage));
   });
 
+  // A tulajdonos döntése (2026-11-18): aki még nem jött fel, nem mondhatja le, ha az ellenfele már fent volt.
+  await section('CH5c lemondás: aki még nem jött fel, nem mondhatja le, ha az ellenfele már fent volt', async () => {
+    const a = await player('A', 5000);
+    const b = await player('B', 5000);
+    const first = await challenge(a, b, 1000);
+    await accept(b, first.replyMessage);
+    await keepPolling(60_000, a); // A feljött, B nem
+    const blocked = world.click(b, first.replyMessage, (btn) => /Lemondás/.test(btn.label));
+    await env.advance(500);
+    check('B nem mondhatja le: üzenetet kap, a kihívás marad', /már feljött a szerverre/.test(blocked.replyMessage?.text() ?? '')
+      && phaseOf(first.replyMessage) === 'Gyülekező' && (await env.balance(b)) === 4000, blocked.replyMessage?.text());
+    world.click(a, first.replyMessage, (btn) => /Lemondás/.test(btn.label));
+    await env.advance(800);
+    check('a fent lévő A lemondhatja: mindkét tét visszajár', fieldOf(first.replyMessage, 'Ok') === 'cancelled'
+      && (await env.balance(a)) === 5000 && (await env.balance(b)) === 5000, altOf(first.replyMessage));
+
+    const second = await challenge(a, b, 1000);
+    await accept(b, second.replyMessage);
+    await keepPolling(60_000, a, b); // mindketten fent voltak
+    await keepPolling(30_000, a);
+    world.click(b, second.replyMessage, (btn) => /Lemondás/.test(btn.label));
+    await env.advance(800);
+    check('ha mindketten fent voltak: B is lemondhatja', fieldOf(second.replyMessage, 'Ok') === 'cancelled'
+      && (await env.balance(b)) === 5000, altOf(second.replyMessage));
+
+    const third = await challenge(a, b, 1000);
+    await accept(b, third.replyMessage);
+    await keepPolling(30_000);
+    world.click(b, third.replyMessage, (btn) => /Lemondás/.test(btn.label));
+    await env.advance(800);
+    check('ha még senki nem jött fel: lemondható', fieldOf(third.replyMessage, 'Ok') === 'cancelled' && (await env.balance(b)) === 5000);
+  });
+
   await section('CH6 távollét a sorozat közben: aki elmegy, veszít; ha mindketten elmennek, visszajár', async () => {
     const a = await player('A', 5000);
     const b = await player('B', 5000);

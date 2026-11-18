@@ -20,7 +20,9 @@
 //   - a plugin PLUGIN_SILENT_MS-nál tovább nem jelentkezik (a szerver leállt): mindkét tét visszajár (senki nem bűnhődik a
 //     szerver hibájáért);
 //   - összesen MAX_MS után: mindkét tét visszajár;
-//   - bármelyik fél a gyülekezés alatt lemondhatja: mindkét tét visszajár.
+//   - bármelyik fél a gyülekezés alatt lemondhatja: mindkét tét visszajár; kivéve, ha ő még nem járt a szerveren, az
+//     ellenfele viszont már igen (a tulajdonos döntése, 2026-11-18): ilyenkor a lemondással nem úszhatja meg a „nem jött el”
+//     vereséget (ugyanaz a feltétel, mint a noShowWinner-ben).
 const { EventEmitter } = require('events');
 const { addCredits } = require('./economy');
 const { getJsonState, setJsonState } = require('../database');
@@ -256,12 +258,19 @@ class ArenaChallenges extends EventEmitter {
     this.emit('update', challenge);
   }
 
-  // Lemondás a gyülekezés alatt (bármelyik fél): mindkét tét visszajár. Ha már folyik a sorozat, nem mondható le.
+  // Lemondás a gyülekezés alatt (bármelyik fél): mindkét tét visszajár. Ha már folyik a sorozat, nem mondható le; és az
+  // sem, aki még nem járt a szerveren, ha az ellenfele már igen (különben kibújhatna a „nem jött el” vereség alól).
   async cancel(id, discordId) {
     const challenge = this.challenges.get(String(id));
     if (!challenge || challenge.phase === 'done') return { ok: false, reason: 'gone' };
     if (challenge.a.discordId !== discordId && challenge.b.discordId !== discordId) return { ok: false, reason: 'not_participant' };
     if (challenge.phase !== 'gathering') return { ok: false, reason: 'live' };
+    const side = challenge.a.discordId === discordId ? 'a' : 'b';
+    const other = side === 'a' ? 'b' : 'a';
+    const seen = challenge.gatherSeen;
+    if (seen && !challenge.presenceGap && seen[other] === true && seen[side] !== true) {
+      return { ok: false, reason: 'opponent_present' };
+    }
     await this.refund(challenge, 'cancelled', discordId);
     return { ok: true };
   }
