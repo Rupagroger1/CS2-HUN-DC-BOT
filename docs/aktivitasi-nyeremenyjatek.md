@@ -47,7 +47,7 @@ megnézhető.
 - A kártya alatt a nyereményjáték gombja (bárki megnyomhatja: a saját állását látja privátban, és ha megvan a pontja,
   bekerül) és a posztra mutató gomb. Ha a kép nem készül el, egy embed mutatja ugyanezt.
 
-## Event-toplista: /toplista kategória:Event, és az /event „Toplista” gombja
+## Event toplista: /toplista kategória:Event toplista, és az /event „Toplista” gombja
 
 2026-11-18-ig önálló /event-toplista parancs volt (a parancsok szűrésekor beolvadt). A /toplista Event kategóriája
 nyilvános kártyát küld (oldal opcióval); az /event kártya alatti Toplista gombra a kattintó privátban kapja, a saját
@@ -68,7 +68,7 @@ pontja, de nem jelentkeztek, mert nem tudnak a gombról. Mint a /event, a #bot-p
   jelentkezés gombja marad. Ha a kép nem készül el, egy embed mutatja ugyanezt.
 - Csak a szerveren lévő, valódi tagok szerepelnek (a kilépettek a sorsoláson úgyis kimaradnak), és a helyezés ugyanaz,
   mint a /event kártyáján (`src/services/eventLeaderboard.js`). A pontok legfeljebb egy percesek.
-- A nyereményjáték posztján a feltétel alatt: „Az állásod és a toplista: /event (vagy /toplista → Event)”.
+- A nyereményjáték posztján a feltétel alatt: „Az állásod és a toplista: /event (vagy /toplista → Event toplista)”.
 
 ## Jelentkezési emlékeztető (privát üzenet)
 

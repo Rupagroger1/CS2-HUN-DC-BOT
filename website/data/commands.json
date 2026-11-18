@@ -51,36 +51,36 @@
     },
     "toplista": {
       "category": "rang",
-      "summary": "Minden toplista egy helyen: profilszint, kredit, meghívók és a Community Event. Lapozható.",
+      "summary": "Minden toplista egy helyen: szint, kredit, meghívó, event és 1v1 toplista. Lapozható.",
       "details": [
-        "A `kategória` opcióval választod ki a listát; ha üresen hagyod, a profilszint szerinti toplista jön. Oldalanként 10 tag látszik, a lapozó gombokkal léphetsz tovább.",
-        "**Kredit:** a tagok egyenleg szerint. **Meghívók:** ki hozta a legtöbb, a szerveren maradt tagot. **Event:** a Community Event pontgyűjtői, és hogy ki van már bent a sorsolásban (csak amíg fut az event)."
+        "A `kategória` kötelező: ezzel választod ki a listát. Oldalanként 10 tag látszik, a lapozó gombokkal léphetsz tovább.",
+        "**Szint toplista:** profilszint szerint. **Kredit toplista:** egyenleg szerint. **Meghívó toplista:** ki hozta a legtöbb, a szerveren maradt tagot. **Event toplista:** a Community Event pontgyűjtői, és hogy ki van már bent a sorsolásban (csak amíg fut az event). **1v1 toplista:** az 1v1 Aréna legjobbjai ELO szerint (a futó szezon, legalább 10 párbajjal; legfeljebb 50 játékos)."
       ],
       "options": {
-        "kategoria": "Szint (alapértelmezett), Kredit, Meghívók vagy Event.",
+        "kategoria": "Szint toplista, Kredit toplista, Meghívó toplista, Event toplista vagy 1v1 toplista (kötelező).",
         "oldal": "Melyik oldallal kezdjen a lista (1-től számolva). Ha üresen hagyod, az elsővel."
       },
       "examples": [
         {
-          "cmd": "/toplista",
+          "cmd": "/toplista kategória:Szint toplista",
           "text": "A profilszint szerinti toplista első oldala."
         },
         {
-          "cmd": "/toplista kategória:Kredit",
+          "cmd": "/toplista kategória:Kredit toplista",
           "text": "A leggazdagabb tagok."
         },
         {
-          "cmd": "/toplista kategória:Event",
-          "text": "A Community Event állása."
+          "cmd": "/toplista kategória:1v1 toplista",
+          "text": "Az 1v1 Aréna legjobbjai ELO szerint."
         },
         {
-          "cmd": "/toplista kategória:Meghívók oldal:2",
+          "cmd": "/toplista kategória:Meghívó toplista oldal:2",
           "text": "A meghívók toplistájának második oldala."
         }
       ],
       "notes": [
-        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal.",
-        "A korábbi /kredit-rangsor, /meghívó-toplista és /event-toplista parancsok helyett (2026. november 18. óta)."
+        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal; az 1v1 Aréna teljes toplistája a [cs2hun.hu/1v1](/1v1#toplista) oldalon.",
+        "A korábbi /kredit-rangsor, /meghívó-toplista, /event-toplista és /1v1 toplista parancsok helyett (2026. november 18. óta)."
       ]
     },
     "szerver": {
@@ -134,7 +134,7 @@
         "Amíg fut a Community Event, a parancs egy kártyát küld a szobába: hány pontot gyűjtöttél az event kezdete óta (1 üzenet = 1 pont, 3 perc voice = 1 pont), hányadik vagy a pontgyűjtők között, bent vagy-e már a sorsolásban, hány jegyed van, és mekkora most az esélyed.",
         "A jelentkezéshez meghatározott pont kell (pl. 100). Több pontért több jegy jár (200 pont = 2, 300 pont = 3 jegy), és minden meghívott barátod, aki az event alatt jön és aktív is lesz, +1 jegyet ér (legfeljebb +2).",
         "A kártya alatti gombbal bárki jelentkezhet, vagy megnézheti a saját állását (ezt csak ő látja).",
-        "A kártya alatti **Toplista** gombbal bárki megnézheti az event toplistáját a saját helyénél (ezt csak ő látja). A teljes lista: `/toplista kategória:Event`."
+        "A kártya alatti **Toplista** gombbal bárki megnézheti az event toplistáját a saját helyénél (ezt csak ő látja). A teljes lista: `/toplista kategória:Event toplista`."
       ],
       "examples": [
         {

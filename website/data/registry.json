@@ -1492,31 +1492,35 @@
     {
       "name": "toplista",
       "hu": "toplista",
-      "description": "Toplisták egy helyen: szint, kredit, meghívók, Community Event. Lapozható.",
+      "description": "Toplisták egy helyen: szint, kredit, meghívó, event és 1v1. Lapozható.",
       "staffOnly": false,
       "options": [
         {
           "name": "kategoria",
           "hu": "kategória",
           "type": "string",
-          "description": "Melyik toplista? (Alapból a profilszint szerinti.)",
-          "required": false,
+          "description": "Melyik toplista?",
+          "required": true,
           "choices": [
             {
-              "name": "Szint (profilszint, alapból)",
+              "name": "Szint toplista",
               "value": "szint"
             },
             {
-              "name": "Kredit (egyenleg szerint)",
+              "name": "Kredit toplista",
               "value": "kredit"
             },
             {
-              "name": "Meghívók",
+              "name": "Meghívó toplista",
               "value": "meghivok"
             },
             {
-              "name": "Event (Community Event pontjai)",
+              "name": "Event toplista",
               "value": "event"
+            },
+            {
+              "name": "1v1 toplista",
+              "value": "1v1"
             }
           ]
         },

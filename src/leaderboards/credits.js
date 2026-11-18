@@ -78,7 +78,7 @@ function buildEmbedFallbackPage(page, totalPages, entries, hasNext) {
 
   const embed = new EmbedBuilder()
     .setColor(0xd6b400)
-    .setTitle(`💰 Kredit rangsor - Oldal ${page}/${totalPages}`)
+    .setTitle(`💰 Kredit toplista - Oldal ${page}/${totalPages}`)
     .setDescription(lines.join('\n'));
 
   return {
@@ -121,7 +121,7 @@ async function buildPage(interaction, requestedPage) {
     try {
       const imageBuffer = await withTimeout(
         () => renderRankedListCard({
-          title: 'Kredit rangsor',
+          title: 'Kredit toplista',
           pillLabel: `Oldal ${formatNumber(page)}/${formatNumber(totalPages)}`,
           entries: entries.map(toCardEntry),
         }),

@@ -196,7 +196,7 @@ async function run(interaction, { page: startPage = null, ephemeral = false } = 
   collector.on('collect', async (button) => {
     if (button.user.id !== interaction.user.id) {
       await button.reply({
-        content: 'Ezt a listát csak az lapozhatja, aki lekérte. A sajátodhoz írd be: `/toplista kategória: Event`',
+        content: 'Ezt a listát csak az lapozhatja, aki lekérte. A sajátodhoz írd be: `/toplista kategória: Event toplista`',
         flags: MessageFlags.Ephemeral,
       }).catch(() => {});
       return;
