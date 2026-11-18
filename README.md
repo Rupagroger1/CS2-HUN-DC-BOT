@@ -11,14 +11,15 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 | --- | --- | --- |
 | Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, meghívók, event), `/aktivitás` (a szerver adatlapjával), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
 | Kredit és játékok | `/kredit`, `/kredit-küldés`, `/bolt`, `/láda-nyitás` (a raktárral), `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/rablás` | Szerverpénz aktivitásért, bolt (témák, boosterek, díszek), kaszinó, ládák és raktár, rablás |
-| Közösség | `/csapattárs`, `/1v1`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, a közösségi 1v1 szerver (állapot, ELO-toplista, profil, kihívás kreditre), Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
+| Közösség | `/csapattárs`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, 1v1 kihívás kreditre a közösségi szerveren, Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók, parancshasználat, ping (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
 
 A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintlépési értesítések, CS2-hírek magyarul,
 naplózás a #log csatornába, és többrétegű védelem (csalók, raid, „nuke”, spam, idegen meghívók).
 A parancsok részletes leírása a weboldalon van: cs2hun.hu/parancsok. 2026-11-18-án a használati adatok alapján
 (`/admin parancshasználat`) a hasonlót mutató parancsok összevonódtak, a szinte sosem használtak (`/pug`, `/fej-vagy-írás`)
-megszűntek, a `/ping` az `/admin` alá került.
+megszűntek, a `/ping` az `/admin` alá került. Az `/1v1` is megszűnt (a tulajdonos kérésére): az aréna
+állapota, toplistája és a profilok a Discord-kártyán és a cs2hun.hu/1v1 oldalon látszanak.
 
 ---
 
@@ -155,7 +156,7 @@ adatbázis, és semmit nem módosítanak a szerveren.
 npm test                    # minden próba: gazdasági, PUG, csapatkereső, indítási
 npm run test:osszevetes     # a bot ugyanúgy viselkedik-e, mint az éles változat (átalakítás után)
 node scripts/website-test/weekly.js   # a weboldal heti toplistája (hétváltás, nullázás, feltöltés)
-node scripts/arena-test/arena.js      # az 1v1 szerver figyelése (kamu CS2 szerverrel), a kártya és az /1v1
+node scripts/arena-test/arena.js      # az 1v1 szerver figyelése (kamu CS2 szerverrel), és a kártya
 node scripts/arena-test/elo.js        # az 1v1 ELO: naplósorok, pontszámítás, napló-fogadó, toplista, profil
 ```
 
@@ -185,7 +186,7 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [biztonsagi-vedelem.md](docs/biztonsagi-vedelem.md) | Mit véd a bot, mikor avatkozik be, mi állítható |
 | [automod.md](docs/automod.md) | A Discord AutoMod-szabályai |
 | [csapatkereso.md](docs/csapatkereso.md) | A `/csapattárs` csapatkereső |
-| [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az `/1v1`, az ELO-toplista és a `/kihívás` |
+| [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az ELO-toplista és a `/kihívás` |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
 

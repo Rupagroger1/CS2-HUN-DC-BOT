@@ -934,7 +934,7 @@
       "summary": "Összeköti a Discord-fiókodat a Steam-fiókoddal, a hivatalos Steam-belépéssel. Egyszer kell megcsinálni, kb. 1 perc.",
       "details": [
         "A bot egy csak neked látható üzenetben küld egy **Bejelentkezés Steammel** gombot. A cs2hun.hu-n látod a saját Discord-nevedet, és a Steam hivatalos oldalán (steamcommunity.com) lépsz be: a jelszavadat senki nem látja, a Steam csak azt igazolja, melyik fiók a tiéd. Utána a Discord-üzenet magától frissül.",
-        "Az összekötött fiókból jön a `/stat` (azonosító nélkül), az 1v1 Aréna ELO-d, profilod és toplistás helyed, a `/kihívás`, a Pug-csapatbeosztásnál a Faceit ELO, és a VIP- vagy admin-jelölés a CS2 szerveren.",
+        "Az összekötött fiókból jön a `/stat` (azonosító nélkül), az 1v1 Aréna ELO-d, profilod és toplistás helyed, a `/kihívás`, és a VIP- vagy admin-jelölés a CS2 szerveren.",
         "Ha már össze van kötve, a parancs megmutatja a fiókodat, és gombokkal be- vagy kikapcsolhatod a megosztást (lekérhetik-e mások a `/stat`-oddal), másik Steam-fiókra cserélheted, vagy törölheted az összekötést."
       ],
       "examples": [
@@ -1061,39 +1061,6 @@
         "A hirdetés alapból 20 percig él, a Kezelés gombbal +1 órával hosszabbítható (legfeljebb 18 óráig), és újra értesítheted a rangokat (20 percenként, legfeljebb háromszor).",
         "A játékmódok és a rangok csak ezzel a paranccsal pingelhetők: kézzel begépelve a Discord blokkolja az üzenetet.",
         "A megjegyzésben nem lehet link vagy meghívó."
-      ]
-    },
-    "1v1": {
-      "category": "cs2",
-      "summary": "A közösség saját 1v1 aréna szervere: állapot és csatlakozás, ELO-toplista és a saját profilod a párbajaiddal.",
-      "details": [
-        "Az `állapot` megmutatja, hogy online-e a szerver, melyik pályán megy, kik játszanak (pontszám szerint), a legjobb hármat ELO szerint, és hogyan csatlakozhatsz. A Csatlakozás gomb a weboldal 1v1 oldalára visz, ahonnan a Steam megnyitja a játékot.",
-        "Minden megnyert párbajért ELO-pontot kapsz, a vesztes ugyanannyit veszít. Mindenki 1000 ponttal indul, és erősebb ellenfél legyőzése többet ér. A `toplista` a legjobb tízet mutatja: a listára az kerül, akinek legalább 10 párbaja van.",
-        "A `profil` a pontjaidat, a helyezésedet, a mérlegedet és a legutóbbi párbajaidat mutatja, egy tag megadásával pedig az övét. Ehhez a Steam-fiókot a `/párosítás` paranccsal kell összekötni: így a toplistán is a Discord-neveddel szerepelsz."
-      ],
-      "examples": [
-        {
-          "cmd": "/1v1 állapot",
-          "text": "Online-e a szerver, kik játszanak, és hogyan csatlakozhatsz."
-        },
-        {
-          "cmd": "/1v1 toplista",
-          "text": "A legjobb tíz játékos ELO szerint."
-        },
-        {
-          "cmd": "/1v1 profil tag:@valaki",
-          "text": "Valaki más pontjai, helyezése és legutóbbi párbajai."
-        }
-      ],
-      "notes": [
-        "Minden két ember között vívott párbaj számít, napi korlát nélkül (2026. november 8. óta); a fejlövéses győzelem +1 pontot ér.",
-        "Nem számít: a bemelegítés, a bot elleni párbaj és a csapattárs megölése.",
-        "A válaszok csak neked látszanak. Amíg a szerver nem indult el, a parancs ezt jelzi."
-      ],
-      "subcommands": [
-        "allapot",
-        "toplista",
-        "profil"
       ]
     },
     "kihivas": {

@@ -1403,8 +1403,8 @@ const selfRoles = new SelfRolesService(client, {
   channelId: process.env.SELF_ROLES_CHANNEL_ID || undefined,
 });
 client.selfRoles = selfRoles;
-// A közösségi 1v1 aréna szerver (docs/1v1-szerver.md): ELO a játékszerver naplójából, állapotkártya, /1v1 parancs és a
-// weboldal 1v1 oldala.
+// A közösségi 1v1 aréna szerver (docs/1v1-szerver.md): ELO a játékszerver naplójából, állapotkártya és a weboldal
+// 1v1 oldala (az /1v1 parancs 2026-11-18-án megszűnt).
 const arenaRatings = new ArenaRatings({
   guildId: process.env.GUILD_ID ?? null,
   pairDailyLimit: process.env.ARENA_ELO_PAIR_DAILY_LIMIT,

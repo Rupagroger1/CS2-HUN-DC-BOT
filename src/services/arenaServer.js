@@ -1,9 +1,10 @@
 // A közösségi CS2 1v1 szerver (aréna) figyelése: percenként lekérdezi a játékszervert (A2S, lásd a2sQuery.js), és
 // - egy állandó, magától frissülő állapotkártyát tart fenn a beállított csatornában (ARENA_STATUS_CHANNEL_ID),
-// - kiszolgálja az /1v1 parancsot (ugyanaz a kártya, privátban),
 // - átadja az állapotot a weboldalnak (websiteSync → cs2hun.hu/1v1).
-// Amíg az ARENA_SERVER_ADDRESS nincs megadva, semmit sem kérdez le és nem tesz ki kártyát; az /1v1 ilyenkor azt írja,
-// hogy a szerver hamarosan indul. A szerver beállítása: docs/1v1-szerver.md.
+// (Az /1v1 parancs 2026-11-18-án megszűnt, a tulajdonos kérésére: az állapot, a toplista és a profil a kártyán és a
+// cs2hun.hu/1v1 oldalon látszik.)
+// Amíg az ARENA_SERVER_ADDRESS nincs megadva, semmit sem kérdez le és nem tesz ki kártyát.
+// A szerver beállítása: docs/1v1-szerver.md.
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -26,8 +27,6 @@ const FIRST_RUN_DELAY_MS = 15_000;
 const QUERY_TIMEOUT_MS = 3000;
 // Ennyi egymás utáni sikertelen lekérdezés után számít a szerver offline-nak (egy elveszett UDP-csomag még nem az).
 const OFFLINE_AFTER_FAILURES = 2;
-// Az /1v1 ennél frissebb állapotot nem kérdez le újra.
-const COMMAND_MAX_AGE_MS = 15_000;
 // A kártya akkor is frissül ennyi időnként, ha semmi sem változott (a „frissítve” sor ne legyen nagyon régi).
 const CARD_REFRESH_MS = 10 * 60_000;
 const MAX_LISTED_PLAYERS = 15;
@@ -260,15 +259,6 @@ class ArenaServerService {
     }
   }
 
-  // Az /1v1-nek: ha a legutóbbi állapot elég friss, azt adja, különben újra lekérdez.
-  async getFreshStatus() {
-    const checkedAt = this.status.checkedAt;
-    if (!this.configured || (checkedAt && this.now() - checkedAt < COMMAND_MAX_AGE_MS)) {
-      return this.getStatus();
-    }
-    return this.refresh();
-  }
-
   getStatus() {
     return { ...this.status, configured: this.configured, address: this.displayAddress };
   }
@@ -281,7 +271,7 @@ class ArenaServerService {
       .sort((a, b) => b.score - a.score || b.durationSeconds - a.durationSeconds);
   }
 
-  // Közös nézet az állapotkártyához és az /1v1 parancshoz.
+  // Az állapotkártya nézete.
   buildView(status = this.getStatus()) {
     const embed = new EmbedBuilder().setTitle(`⚔️ ${this.title}`);
     if (!status.configured) {
@@ -335,7 +325,7 @@ class ArenaServerService {
         // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01).
         lines.push(`${medals[index]} ${playerLabel(player)} · **${player.elo}** ELO`);
       });
-      lines.push('-# A teljes lista: `/1v1 toplista`');
+      lines.push(`-# A teljes lista és a profilod: ${this.pageUrl}#toplista`);
     }
     lines.push('', '**Csatlakozás:** a gombbal, vagy a CS2 konzoljába (`~`) írd be:', `\`\`\`connect ${address}\`\`\``);
     if (status.checkedAt) {

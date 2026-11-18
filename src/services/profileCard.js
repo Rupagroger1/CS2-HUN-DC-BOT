@@ -205,7 +205,7 @@ async function renderProfileCard(data) {
     drawTile(ctx, x, y, tileW, GRID.tileH, tile);
   });
 
-  drawPlainText(ctx, 'Részletek: /rank · /1v1 profil · /stat · /kredit', WIDTH / 2, HEIGHT - 26, {
+  drawPlainText(ctx, 'Részletek: /rank · /stat · /kredit', WIDTH / 2, HEIGHT - 26, {
     size: 22, weight: 700, color: COLORS.muted, align: 'center', maxWidth: WIDTH - 80,
   });
 

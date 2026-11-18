@@ -38,6 +38,8 @@ const COMMAND_NAME_ALIASES = new Map([
   ['szerver-info', 'aktivitas'],
   ['profil', 'rank'],
   ['ping', 'admin'],
+  // 2026-11-18: az /1v1 megszűnt (állapot, toplista, profil a cs2hun.hu/1v1 oldalon); a párbaj kreditre a /kihívás.
+  ['1v1', 'kihivas'],
   ['lootbox', 'lada-nyitas'],
   ['kredit-info', 'kredit'],
   // A korábbi önálló admin parancsok nevére keresve is az /admin jön fel.

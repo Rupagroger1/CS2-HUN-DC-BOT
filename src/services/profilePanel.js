@@ -1,5 +1,5 @@
 // Részletes profil – egy tag mindene egy kártyán (a tulajdonos kérése, 2026-11-18): szint és helyezés (mint a /rank),
-// kredit, VIP, 1v1 ELO és mérleg (az összekötött Steam-fiókból, mint a /1v1 profil), üzenetek, hangban töltött idő,
+// kredit, VIP, 1v1 ELO és mérleg (az összekötött Steam-fiókból), üzenetek, hangban töltött idő,
 // skinkvíz-rekord. A kártya: src/services/profileCard.js. Csak olvas, semmit nem módosít.
 // Ugyanaznap este a parancsok szűrésekor (a tulajdonos döntése) a /profil önálló parancsból a /rank kártya „Részletes
 // profil” gombja lett: bárki megnyomhatja, és csak ő látja (privát válasz) annak a tagnak a profilját, akié a rangkártya.
