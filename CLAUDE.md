@@ -20,3 +20,7 @@
 - Előbb rákérdezel: adatbázis-séma módosításnál, adatok törlésénél, a package.json módosításánál,
   és ha a Cybrancee szerver vagy a GitHub secretek beállítását érinti a változtatás.
 - Titkokat (tokenek, API-kulcsok) nem kérsz el a chatben.
+- Az effortot (Low/Medium/High/Extra/Max) a tulajdonos állítja a menüben, te nem tudod. Ha egy feladat többet érdemel
+  (sok fájlt érintő vagy pénzmozgató átírás → High; nehéz, nem látszó okú hiba vagy nagy terv → Extra; Extrán is
+  elakadt vagy nagyon drága hiba → Max), a munka elején szólj: „Ehhez érdemes High-ra / Extra-ra váltani”, röviden
+  indokolva, és ha visszaválthat Mediumra, azt is jelezd.
