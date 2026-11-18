@@ -137,7 +137,7 @@ class CardEditorRelay {
         content: [
           '**Rangkártya-szerkesztő**',
           'A link csak a tiéd, és 15 percig érvényes. Ne add tovább: aki megnyitja, a te kreditedből vásárolhat.',
-          'Mentés után a /rank azonnal az új kártyádat mutatja.',
+          'Mentés után a /profil azonnal az új kártyádat mutatja.',
         ].join('\n'),
         components: [
           new ActionRowBuilder().addComponents(

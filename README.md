@@ -9,8 +9,8 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 
 | Terület | Parancsok | Röviden |
 | --- | --- | --- |
-| Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, 1v1, meghívó és event toplista; kötelező kategória), `/szerver` (aktivitás, csúcsok, CS2 szerver, adatlap), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
-| Kredit és játékok | `/kredit`, `/kredit-küldés`, `/bolt`, `/láda-nyitás` (a raktárral), `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/rablás` | Szerverpénz aktivitásért, bolt (témák, boosterek, díszek), kaszinó, ládák és raktár, rablás |
+| Szintek és statisztika | `/profil` (szint, helyezés és kredit egy kártyán; alatta „Részletes profil”), `/toplista` (szint, kredit, 1v1, meghívó és event toplista; kötelező kategória), `/szerver` (aktivitás, csúcsok, CS2 szerver, adatlap), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
+| Kredit és játékok | `/kredit-küldés`, `/bolt`, `/láda-nyitás` (a raktárral), `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/rablás` | Szerverpénz aktivitásért, bolt (témák, boosterek, díszek), kaszinó, ládák és raktár, rablás |
 | Közösség | `/csapattárs`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, 1v1 kihívás kreditre a közösségi szerveren, Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók, parancshasználat, ping (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
 
@@ -76,7 +76,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 - `services/botConfig.js` – a beállítások beolvasása a `.env`-ből.
 - `services/deployIntegrity.js` – induláskor ellenőrzi, hogy a szerver fájljai a GitHubról telepített változattal egyeznek-e.
 
-**Parancsok** – `commands/`: minden fájl egy perjeles parancs (pl. `commands/rank.js` = `/rank`). Az `/admin` részei az `admin/` mappában vannak.
+**Parancsok** – `commands/`: minden fájl egy perjeles parancs (pl. `commands/profil.js` = `/profil`). Az `/admin` részei az `admin/` mappában vannak.
 
 **Szintrendszer**
 - `leveling.js` (XP és szintek az adatbázisban), `progression.js` (a szintgörbe és a jutalmak), `voiceTracker.js` (hang-XP).
@@ -91,7 +91,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 
 **Kártyák (képek)**
 - Egy képi család (a toplista stílusa): közös hangulatos háttér, üvegpanelek, derengő cím, Saira számok.
-- `rankCard.js` (`/rank` és `/kredit` kártya, témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),
+- `rankCard.js` (`/profil` kártya, témák), `services/leaderboardCard.js` (toplisták), `cardWidgets.js` (közös elemek),
   `flatCard.js` (az adatgazdag kártyák alapja: `activityCard.js`, `serverInfoCard.js`, `crateCard.js`), `slotCard.js`, `blackjackCard.js` (a `/blackjack` asztala),
   `cardAccent.js` (saját kiemelőszín).
 

@@ -23,30 +23,33 @@
     }
   ],
   "commands": {
-    "rank": {
+    "profil": {
       "category": "rang",
-      "summary": "Megmutatja a rangkártyádat: a szintedet, az XP-det és azt, hogy hányadik vagy a szerveren.",
+      "summary": "A profilod egy kártyán: helyezés, szint, chat- és hangszint, és a kreditegyenleged.",
       "details": [
-        "A rangkártya egy kép a profilszintedről, egy sávval a következő szintig hátralévő XP-ről és a helyezéseddel. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
+        "Balra az avatarod, a helyezésed a szerveren, az üzeneteid és a hangban töltött idő, alattuk a chat- és a hangszint sávja a következő szintig. Jobbra egymás alatt a profilszinted és a kreditegyenleged. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
+        "A kredit a szerver saját pénze. Gyűjthetsz belőle az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban.",
         "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombra a bot egy személyes, 15 percig érvényes linket küld, amellyel a weboldalon élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt. A témákat és az avatárdíszeket a `/bolt`-ban is megveheted.",
-        "A kártya alatti **Részletes profil** gombbal bárki megnézheti a kártya gazdájának teljes profilját egy kártyán (szint, kredit, 1v1 ELO, VIP, skinkvíz-rekord); ezt csak a gomb megnyomója látja. Ez volt korábban a /profil."
+        "A kártya alatti **Részletes profil** gombbal bárki megnézheti a kártya gazdájának teljes profilját egy kártyán (szint, kredit és a következő szintért járó jutalom, az utolsó kreditkifizetés, 1v1 ELO, VIP, skinkvíz-rekord); ezt csak a gomb megnyomója látja.",
+        "Ez volt korábban a /rank és a /kredit (2026. november 18. óta egy parancs)."
       ],
       "options": {
-        "tag": "Egy másik tag rangkártyáját nézheted meg vele. Ha üresen hagyod, a sajátod jelenik meg."
+        "tag": "Egy másik tag profilját nézheted meg vele. Ha üresen hagyod, a sajátod jelenik meg."
       },
       "examples": [
         {
-          "cmd": "/rank",
-          "text": "A saját rangkártyád."
+          "cmd": "/profil",
+          "text": "A saját profilod."
         },
         {
-          "cmd": "/rank tag:@Barátod",
-          "text": "Egy barátod kártyája."
+          "cmd": "/profil tag:@Barátod",
+          "text": "Egy barátod profilja."
         }
       ],
       "notes": [
         "Szintlépéskor kreditet kapsz, minden 5. szintnél nagyobbat.",
-        "A szinted alapján a SZINT-rangot is automatikusan megkapod."
+        "A szinted alapján a SZINT-rangot is automatikusan megkapod.",
+        "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
       ]
     },
     "toplista": {
@@ -154,25 +157,6 @@
       "options": {
         "tag": "Egy másik tag állása. Ha üresen hagyod, a sajátod jelenik meg."
       }
-    },
-    "kredit": {
-      "category": "kredit",
-      "summary": "A kreditkártyád: egyenleg, profilszint, a következő szintlépés jutalma és az aktivitásod.",
-      "details": [
-        "A kredit a szerver saját pénze. Gyűjthetsz belőle az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban."
-      ],
-      "options": {
-        "tag": "Másik tag kreditkártyája. Ezt csak az adminok használhatják."
-      },
-      "examples": [
-        {
-          "cmd": "/kredit",
-          "text": "A saját egyenleged és statisztikád."
-        }
-      ],
-      "notes": [
-        "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
-      ]
     },
     "kredit-kuldes": {
       "category": "kredit",
@@ -1013,8 +997,8 @@
           "text": "Ennek az oldalnak a linkje."
         },
         {
-          "cmd": "/help parancs:rank",
-          "text": "Egyből a `/rank` leírására visz."
+          "cmd": "/help parancs:profil",
+          "text": "Egyből a `/profil` leírására visz."
         }
       ],
       "notes": [

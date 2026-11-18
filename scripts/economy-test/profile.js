@@ -140,8 +140,8 @@ const { boot, createRunner } = require('./harness.js');
     check('mind a három kártya elkészül', ok === views.length, `${ok}/${views.length}`);
   });
 
-  await section('PR5 a /profil helyett: a /rank kártya „Részletes profil” gombja', async () => {
-    const rank = env.load('rank');
+  await section('PR5 a /profil kártya (a /rank és a /kredit helyett) „Részletes profil” gombja', async () => {
+    const rank = env.load('profil');
     const owner = await env.user('Rangos', 4321);
     await stats(owner, { textXP: 5000, voiceXP: 2000, messages: 321 });
     const command = world.command(rank, owner, {});
@@ -163,6 +163,14 @@ const { boot, createRunner } = require('./harness.js');
     await done;
     check('privát válasz (csak a megnyomó látja)', press.replyMessage?.ephemeral === true);
     check('a kártya gazdájának profilja (név, kredit)', /Név: Rangos/.test(altOf(press.replyMessage)) && fieldOf(press.replyMessage, 'Kredit') === '4 321', altOf(press.replyMessage));
+    // 2026-11-18: a /rank és a /kredit a /profil lett: a kártya adataiban a kredit, a részletes profilban a kifizetés részletei.
+    check('a /profil parancs neve', rank.data.toJSON().name === 'profil');
+    const { collectRankCardData } = require(src('commands/profil.js'));
+    const card = await collectRankCardData(world.guild, owner, world.guild.members.cache.get(owner.id));
+    check('a kártya adataiban a kreditegyenleg (a jobb oszlopba)', card.cardOptions.creditBalance === 4321, String(card.cardOptions.creditBalance));
+    const detail = rendered[rendered.length - 1];
+    check('a részletes profilban a következő szintért járó jutalom és az utolsó kifizetés', Number.isFinite(detail?.nextReward) && detail.nextReward > 0
+      && 'lastPayoutAt' in detail, JSON.stringify({ nextReward: detail?.nextReward, lastPayoutAt: detail?.lastPayoutAt }));
     const bogus = world.press(viewer, command.replyMessage, 'profil:open:123');
     await profilePanel.handleProfileButton(bogus);
     check('hibás azonosítóval nem történik semmi', !bogus.replyMessage);

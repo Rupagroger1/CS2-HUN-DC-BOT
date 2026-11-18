@@ -1,3 +1,6 @@
+// /profil – a tag profilkártyája (a tulajdonos kérése, 2026-11-18: a /rank és a /kredit egy parancsban, a mostani
+// méretben). A rangkártya (avatar, #helyezés, üzenet és hangidő, chat- és hangszint sáv) jobb oszlopában egymás alatt
+// a SZINT és a KREDIT. Alatta a Részletes profil (benne a kifizetés részletei) és a Rangkártya szerkesztése gomb.
 const {
   SlashCommandBuilder,
   ActionRowBuilder,
@@ -48,6 +51,7 @@ function getCacheKey(guildId, userId) {
 // azóta nem változott.
 function cardSignature(stats) {
   return [
+    stats.creditBalance ?? 0,
     stats.textXP ?? 0,
     stats.voiceXP ?? 0,
     stats.equippedCardThemeId ?? '',
@@ -249,6 +253,8 @@ async function collectRankCardData(guild, targetUser, resolvedMember = null) {
       equippedAvatarFrameId: stats.equippedAvatarFrameId ?? null,
       equippedAvatarGlowId: stats.equippedAvatarGlowId ?? null,
       accentColor: stats.cardAccentColor ?? null,
+      // A /profil jobb oszlopában a SZINT alatt (2026-11-18, a /kredit helyett).
+      creditBalance: Math.max(0, Math.round(Number(stats.creditBalance) || 0)),
     },
   };
 }
@@ -257,15 +263,15 @@ module.exports = {
   timeoutMs: RANK_COMMAND_TIMEOUT_MS,
   disableAutoPrivateReplyTransport: true,
   preventConcurrentUsage: true,
-  busyMessage: 'A rangkártyád még készül. Várd meg, amíg befejeződik.',
+  busyMessage: 'A profilkártyád még készül. Várd meg, amíg befejeződik.',
   // A weboldalas rangkártya-szerkesztő (cardEditorRelay.js) is ezzel gyűjti az előnézet adatait.
   collectRankCardData,
   data: new SlashCommandBuilder()
-    .setName('rank')
-    .setDescription('Megmutatja egy felhasználó rangkártyáját.')
+    .setName('profil')
+    .setDescription('A profilod egy kártyán: helyezés, szint, chat- és hangszint, kredit.')
     .addUserOption((option) => option
       .setName('tag')
-      .setDescription('Melyik felhasználó rangkártyáját néznéd meg?')
+      .setDescription('Kinek a profilját néznéd meg? (alapból a sajátod)')
       .setRequired(false)),
 
   async execute(interaction) {
@@ -337,7 +343,7 @@ module.exports = {
     } catch (error) {
       console.error(`Rangkártya generálása sikertelen: ${error.message}`);
       await interaction.editReply({
-        content: 'A rangkártya betöltése túl sokáig tartott, vagy hiba lépett fel. Próbáld meg kicsit később.',
+        content: 'A profilkártya betöltése túl sokáig tartott, vagy hiba lépett fel. Próbáld meg kicsit később.',
       });
     }
   },

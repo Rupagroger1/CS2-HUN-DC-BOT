@@ -295,10 +295,11 @@ function drawLevelCardFrame(ctx, {
   divider.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = divider;
   ctx.fillRect(dividerX, 40, 2, height - 80);
-  drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20, number);
+  // number.hidden: a hívó maga rajzolja a jobb oszlopot (a /profil kártyáján a SZINT és a KREDIT egymás alatt).
+  if (!number.hidden) drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20, number);
 
   const textX = avatarCx + layout.avatarSize / 2 + 48;
-  return { textX, textWidth: dividerX - 36 - textX };
+  return { textX, textWidth: dividerX - 36 - textX, numberCenterX, numberWidth };
 }
 
 async function renderLevelUpCard({
@@ -361,6 +362,7 @@ async function renderLevelUpCard({
 
 module.exports = {
   renderLevelUpCard,
+  drawLevelNumber,
   // A /rank kártya ugyanebből az alapból épül.
   WIDTH,
   DEFAULT_ACCENT,

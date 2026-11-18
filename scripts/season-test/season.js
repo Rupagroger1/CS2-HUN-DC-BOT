@@ -108,7 +108,7 @@ check('jégkék gyűrű: a kör mentén rajzol, a közepén nem', liftAt(ring.da
   check('toplista-kártya: télen díszítve, kikapcsolva a régi kép', !listOn.equals(listOff));
 
   // A felújított kártyák (2026-11-16): mind a közös téli-karácsonyi díszt kapják; a megvásárolt kártyatémát nem díszítjük.
-  const { generateRankCard, generateCreditCard, getThemeById } = require(src('rankCard.js'));
+  const { generateRankCard, getThemeById } = require(src('rankCard.js'));
   const rankInput = {
     avatarUrl: null, username: 'Próba', userId: '1', overallRank: 3, profileStats: { level: 12 },
     textStats: { level: 7, xpIntoLevel: 50, xpForNextLevel: 100 }, voiceStats: { level: 5, xpIntoLevel: 10, xpForNextLevel: 100 },
@@ -133,17 +133,16 @@ check('jégkék gyűrű: a kör mentén rajzol, a közepén nem', liftAt(ring.da
   } else {
     check('/rank kártya: van megvásárolható téma a próbához', false, 'nem találtam témát');
   }
-  const creditInput = { username: 'Próba', avatarUrl: null, balance: 128450, nextLevelReward: 2500, lastPayoutAt: Date.now() - 3 * 864e5,
-    totalMessages: 1200, voiceSeconds: 18000, profileLevel: 12 };
-  const creditOn = await render('on', () => generateCreditCard(creditInput));
-  const creditOff = await render('off', () => generateCreditCard(creditInput));
+  // 2026-11-18 óta a /kredit a /profil kártyáján: a jobb oszlopban a SZINT alatt a KREDIT (ugyanaz a méret).
+  const profileOn = await render('on', () => generateRankCard({ ...rankInput, creditBalance: 128450 }));
+  const profileOff = await render('off', () => generateRankCard({ ...rankInput, creditBalance: 128450 }));
   const { loadImage } = require('@napi-rs/canvas');
-  const creditImage = await loadImage(creditOn);
-  check('/kredit kártya: a /rank kártya családján (1100 px széles), télen díszítve',
-    creditImage.width === 1100 && creditImage.height === require(src('rankCard.js')).CREDIT_CARD_HEIGHT && !creditOn.equals(creditOff),
-    `${creditImage.width}×${creditImage.height}`);
-  const hugeCredit = await render('off', () => generateCreditCard({ ...creditInput, balance: 987654321, nextLevelReward: 123456789, username: 'Nagyon hosszú nevű játékos a szerveren' }));
-  check('/kredit kártya: kilencjegyű egyenleggel és hosszú névvel is elkészül', hugeCredit.length > 10_000);
+  const profileImage = await loadImage(profileOn);
+  check('/profil kártya kredittel: ugyanaz a méret (1100 × /rank magasság), télen díszítve, más, mint kredit nélkül',
+    profileImage.width === 1100 && profileImage.height === require(src('rankCard.js')).RANK_CARD_HEIGHT
+      && !profileOn.equals(profileOff) && !profileOn.equals(rankOn), `${profileImage.width}×${profileImage.height}`);
+  const hugeCredit = await render('off', () => generateRankCard({ ...rankInput, creditBalance: 987654321, username: 'Nagyon hosszú nevű játékos a szerveren' }));
+  check('/profil kártya: kilencjegyű egyenleggel és hosszú névvel is elkészül', hugeCredit.length > 10_000);
 
   const day = (offset) => new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
   const { renderActivityCard } = require(src('services/activityCard.js'));

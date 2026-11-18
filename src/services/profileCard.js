@@ -103,6 +103,17 @@ function formatHours(minutes) {
 
 // data: { name, avatar (Image|null), seed, vip, level, levelColor, serverRank, joinedAt, credits, messages, voiceMinutes,
 //         arena: { linked, elo, rank, tierName, tierColor, wins, losses, duels, minDuels } | null, quizBest }
+// „16 perce”, „3 órája”, „2 napja” (a régi /kredit kártya szövege szerint).
+function payoutAge(lastPayoutAt, now = Date.now()) {
+  const timestamp = Number(lastPayoutAt ?? 0);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return 'még nem volt';
+  const diff = Math.max(0, now - timestamp);
+  if (diff < 60_000) return 'most';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} perce`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} órája`;
+  return `${Math.floor(diff / 86_400_000)} napja`;
+}
+
 async function renderProfileCard(data) {
   ensureDisplayFont();
   const accent = hexOrDefault(data.levelColor, COLORS.accent);
@@ -172,7 +183,14 @@ async function renderProfileCard(data) {
   const at = (col, row) => [GRID.x + col * (tileW + GRID.gap), GRID.y + row * (GRID.tileH + GRID.gap)];
   const arena = data.arena;
   const tiles = [
-    { label: 'KREDIT', value: formatNumber(data.credits ?? 0), sub: 'egyenleg', valueColor: COLORS.gold, accent: COLORS.gold },
+    // A kifizetés részletei (2026-11-18-ig a /kredit kártyáján): a következő szintért járó jutalom; az utolsó kifizetés lent.
+    {
+      label: 'KREDIT',
+      value: formatNumber(data.credits ?? 0),
+      sub: Number.isFinite(data.nextReward) ? `+${formatNumber(data.nextReward)} a köv. szintért` : 'egyenleg',
+      valueColor: COLORS.gold,
+      accent: COLORS.gold,
+    },
     arena?.linked && arena.duels > 0
       ? {
         label: '1V1 ELO',
@@ -205,7 +223,7 @@ async function renderProfileCard(data) {
     drawTile(ctx, x, y, tileW, GRID.tileH, tile);
   });
 
-  drawPlainText(ctx, 'Részletek: /rank · /stat · /kredit', WIDTH / 2, HEIGHT - 26, {
+  drawPlainText(ctx, `Utolsó kreditkifizetés: ${payoutAge(data.lastPayoutAt)} · Részletek: /profil · /stat`, WIDTH / 2, HEIGHT - 26, {
     size: 22, weight: 700, color: COLORS.muted, align: 'center', maxWidth: WIDTH - 80,
   });
 

@@ -211,7 +211,7 @@ const { boot, createRunner, src } = require('./harness.js');
     world.guild.roles = { cache: new Collection() };
     // A valódi discord.js-ben minden szerverobjektum ismeri a klienst (guild.client); a /bolt ezen át látja a szerkesztőt.
     world.guild.client = world.client;
-    const rank = env.load('rank');
+    const rank = env.load('profil');
     const shop = env.load('shop');
 
     const posted = [];
@@ -316,7 +316,7 @@ const { boot, createRunner, src } = require('./harness.js');
   await section('CE13 a weboldali profilból kért szerkesztő: a link privát üzenetben megy az összekötött tagnak', async () => {
     // A weboldal (Steam-belépéssel) csak a kérést és a Steam-fiókot adja át; a linket a böngésző sosem kapja meg.
     const { ArenaRatings } = require(src('services/arenaRatings.js'));
-    const rank = env.load('rank');
+    const rank = env.load('profil');
     world.client.guilds ??= { cache: new Map([[guildId, world.guild]]) };
     const link = (user, steam) => raw().run(
       'INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)',

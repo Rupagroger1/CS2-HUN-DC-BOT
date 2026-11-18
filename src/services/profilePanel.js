@@ -19,6 +19,7 @@ const { getPersonalBest } = require('./skinQuizScores');
 const { tierOf } = require('./arenaTiers');
 const { renderProfileCard } = require('./profileCard');
 const { loadAvatarImage, formatNumber } = require('./leaderboardCard');
+const { calculateProfileLevelReward } = require('../progression');
 
 const AVATAR_TIMEOUT_MS = 2500;
 
@@ -57,7 +58,7 @@ async function showProfile(interaction, user, { ephemeral = false } = {}) {
   await interaction.deferReply(ephemeral ? { flags: MessageFlags.Ephemeral } : {});
   const { guild } = interaction;
   // A rank.js-t itt töltjük be (a rank.js is ezt a modult tölti be a gombhoz).
-  const { collectRankCardData } = require('../commands/rank');
+  const { collectRankCardData } = require('../commands/profil');
   const member = (user.id === interaction.user.id ? interaction.member : null)
     ?? guild.members.cache.get(user.id)
     ?? await guild.members.fetch?.(user.id).catch(() => null)
@@ -93,6 +94,9 @@ async function showProfile(interaction, user, { ephemeral = false } = {}) {
     serverRank: Number.isFinite(card.combinedRank) ? card.combinedRank : null,
     joinedAt: card.extraStats.joinDate,
     credits: card.stats.creditBalance ?? 0,
+    // A kifizetés részletei (2026-11-18-ig a /kredit kártyáján): a következő szintért járó jutalom és az utolsó kifizetés.
+    nextReward: calculateProfileLevelReward((card.progress.level ?? 0) + 1),
+    lastPayoutAt: card.stats.creditLastPayoutAt ?? null,
     messages: card.extraStats.totalMessages,
     voiceMinutes: card.extraStats.voiceMinutes,
     arena: steamId64
