@@ -1,4 +1,4 @@
-// A /szerver-info kártyája: egyetlen kép, a parancs nem ír mellé szöveget.
+// A /szerver Adatlap fülének kártyája: egyetlen kép, a parancs nem ír mellé szöveget.
 // Felülről lefelé: a szerver bannere teljes szélességben, ráérő kerek ikonnal · név és leírás ·
 // négy fő szám (tagok, online, voice, heti üzenetek) · kétoszlopos adatlap. Ugyanaz a képi család, mint a toplistán
 // és a /aktivitás kártyáján (flatCard.js); 1100 px széles, a Discord kb. a felét mutatja.

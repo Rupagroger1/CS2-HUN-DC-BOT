@@ -83,24 +83,27 @@
         "A korábbi /kredit-rangsor, /meghívó-toplista és /event-toplista parancsok helyett (2026. november 18. óta)."
       ]
     },
-    "aktivitas": {
+    "szerver": {
       "category": "rang",
-      "summary": "Szerverstatisztika egy helyen: mennyit beszélgetett a közösség (napi, heti, havi összesítő), és a szerver adatlapja.",
+      "summary": "A szerver egy helyen, négy fülön: aktivitás, csúcsok, a CS2 szerver élő állapota és a szerver adatlapja.",
       "details": [
-        "A kártya az üzenetek számát, a hangszobák csúcslétszámát és a hangban töltött időt mutatja, valamint az időszak legaktívabb tagjait.",
-        "A kártya alatti **Szerver adatlapja** fülön a szerver adatai: tagok, online, voice, heti forgalom, boost és moderáció (ez volt korábban a /szerver-infó)."
+        "**Aktivitás:** az üzenetek száma, a hangszobák csúcslétszáma és a hangban töltött idő a választott időszakban, óránként vagy naponta, és az időszak legaktívabb tagjai és csatornái.",
+        "**Csúcsok:** a szerver rekordjai (legtöbb üzenet egy nap alatt, legnagyobb voice-csúcs, legtöbb voice-idő, legtöbb új tag), egy átlagos hét és egy átlagos nap, és a mindenkori legaktívabbak (az elmúlt legfeljebb 120 napból).",
+        "**CS2 szerver:** az 1v1 Aréna élő állapota: online-e, melyik pályán megy, kik játszanak, a top 3 ELO szerint, és egy Csatlakozás gomb.",
+        "**Adatlap:** a szerver adatai: tagok, online, voice, heti forgalom, boost és moderáció.",
+        "Ez volt korábban az /aktivitás és a /szerver-infó."
       ],
       "options": {
-        "idoszak": "Ma (alapértelmezett), Tegnap, Elmúlt 7 nap vagy Elmúlt 30 nap."
+        "idoszak": "Az Aktivitás fül időszaka: Ma (alapértelmezett), Tegnap, Elmúlt 7 nap vagy Elmúlt 30 nap."
       },
       "examples": [
         {
-          "cmd": "/aktivitás",
-          "text": "A mai nap összesítője."
+          "cmd": "/szerver",
+          "text": "A mai nap aktivitása, alatta a többi fül."
         },
         {
-          "cmd": "/aktivitás időszak:Elmúlt 7 nap",
-          "text": "A hét eseményei."
+          "cmd": "/szerver időszak:Elmúlt 7 nap",
+          "text": "A hét aktivitása."
         }
       ]
     },

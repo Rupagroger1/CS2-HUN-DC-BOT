@@ -257,7 +257,7 @@ function buildFallbackEmbed(data) {
     .setDescription([data.description, kpiLine, factLines].filter(Boolean).join('\n\n'));
 }
 
-// A szerver adatlapja (2026-11-18-ig önálló /szerver-infó parancs; a tulajdonos döntése: az /aktivitás „Adatlap” fülén).
+// A szerver adatlapja (2026-11-18-ig önálló /szerver-infó parancs; a tulajdonos döntése: a /szerver „Adatlap” fülén).
 // Párhuzamos lekérések (≤6 mp) + kép (≤15 mp). Eredmény: a kép (vagy szöveges tartalék) és a linkek sora.
 async function buildServerInfoView(guild) {
   const [info, bannerImage, iconImage] = await Promise.all([

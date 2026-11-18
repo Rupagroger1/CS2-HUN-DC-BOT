@@ -939,39 +939,6 @@
       ]
     },
     {
-      "name": "aktivitas",
-      "hu": "aktivitás",
-      "description": "Szerverstatisztika: aktivitás (üzenetek, voice, toplisták) és a szerver adatlapja egy helyen.",
-      "staffOnly": false,
-      "options": [
-        {
-          "name": "idoszak",
-          "hu": "időszak",
-          "type": "string",
-          "description": "Melyik időszakot mutassa? (alapból: ma)",
-          "required": false,
-          "choices": [
-            {
-              "name": "Ma",
-              "value": "ma"
-            },
-            {
-              "name": "Tegnap",
-              "value": "tegnap"
-            },
-            {
-              "name": "Elmúlt 7 nap",
-              "value": "7nap"
-            },
-            {
-              "name": "Elmúlt 30 nap",
-              "value": "30nap"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "name": "ar",
       "hu": "ár",
       "description": "Lekéri egy CS2-skin aktuális árát a Steam piacáról.",
@@ -1479,6 +1446,39 @@
           "type": "user",
           "description": "Egy másik tag összekötött Steam-fiókja (csak ha ő engedélyezte a megosztást).",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "szerver",
+      "hu": "szerver",
+      "description": "A szerver egy helyen: aktivitás, csúcsok, a CS2 szerver élő állapota és a szerver adatlapja.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "idoszak",
+          "hu": "időszak",
+          "type": "string",
+          "description": "Az Aktivitás fül időszaka (alapból: ma)",
+          "required": false,
+          "choices": [
+            {
+              "name": "Ma",
+              "value": "ma"
+            },
+            {
+              "name": "Tegnap",
+              "value": "tegnap"
+            },
+            {
+              "name": "Elmúlt 7 nap",
+              "value": "7nap"
+            },
+            {
+              "name": "Elmúlt 30 nap",
+              "value": "30nap"
+            }
+          ]
         }
       ]
     },

@@ -1,4 +1,4 @@
-// Szerveraktivitás-statisztika (/aktivitas): napi bontású, óránkénti adatok az üzenetekről, a voice
+// Szerveraktivitás-statisztika (a /szerver Aktivitás és Csúcsok füle): napi bontású, óránkénti adatok az üzenetekről, a voice
 // forgalomról (egyidejű létszám, voice-percek), a tagforgalomról és a parancshasználatról.
 //
 // Gyűjtés: minden esemény egy memóriabeli „delta” rekordba kerül (napkulcs szerint), amit percenként
@@ -496,6 +496,80 @@ class ActivityStatsService {
       trackingStartedAt: this.trackingStartedAt,
     });
   }
+
+  // A /szerver „Csúcsok” füle: a megőrzött (legfeljebb RETENTION_DAYS) napok rekordjai és átlagai.
+  async getRecords(now = Date.now()) {
+    const today = getZonedParts(now).dayKey;
+    const dayKeys = Array.from({ length: RETENTION_DAYS }, (_, index) => shiftDayKey(today, index - RETENTION_DAYS + 1));
+    const records = await this.loadDays(dayKeys);
+    return summarizeRecords({ records, today, now, trackingStartedAt: this.trackingStartedAt });
+  }
+}
+
+// Rekordok és átlagok a napi rekordokból (csak a mért napok; a mai, még tartó nap a rekordokban számít, az átlagokban
+// nem). best: a legjobb nap üzenetben, voice-időben és új tagban, és a legnagyobb egyidejű voice-létszám (időponttal);
+// weekdayMessages: hétköznaponkénti átlagos üzenetszám (0 = vasárnap); hourVoice: óránkénti átlagos voice-létszám.
+function summarizeRecords({ records, today, now = Date.now(), trackingStartedAt = null }) {
+  const trackedFrom = Number.isFinite(trackingStartedAt) ? getZonedParts(trackingStartedAt).dayKey : null;
+  const days = [...records.values()]
+    .filter((record) => record.firstAt !== null || record.peak.count > 0 || record.joins > 0)
+    .filter((record) => !trackedFrom || record.day >= trackedFrom)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const total = createDayRecord('total');
+  days.forEach((record) => mergeDayRecord(total, record));
+
+  const messagesOf = (record) => record.hours.reduce((sum, bucket) => sum + bucket.m, 0);
+  const voiceMinutesOf = (record) => record.hours.reduce((sum, bucket) => sum + bucket.vs, 0);
+  const bestBy = (valueOf) => days.reduce((best, record) => {
+    const value = valueOf(record);
+    return value > (best?.value ?? 0) ? { day: record.day, value } : best;
+  }, null);
+
+  // Átlagok csak a lezárt, teljes napokból (a mérés első napja is kimarad, ha nem éjféltől mértünk).
+  const complete = days.filter((record) => record.day !== today
+    && !(Number.isFinite(trackingStartedAt) && dayStartTimestamp(record.day) < trackingStartedAt));
+  const weekdaySums = Array(7).fill(0);
+  const weekdayCounts = Array(7).fill(0);
+  const hourVoice = Array(24).fill(0);
+  const hourMessages = Array(24).fill(0);
+  for (const record of complete) {
+    const weekday = dayKeyWeekday(record.day);
+    weekdaySums[weekday] += messagesOf(record);
+    weekdayCounts[weekday] += 1;
+    record.hours.forEach((bucket, hour) => {
+      hourVoice[hour] += bucket.vs / 60;
+      hourMessages[hour] += bucket.m;
+    });
+  }
+  const divide = (value, count) => (count > 0 ? value / count : null);
+
+  return {
+    fromDay: days[0]?.day ?? null,
+    toDay: today,
+    dayCount: days.length,
+    completeDays: complete.length,
+    trackingStartedAt,
+    generatedAt: now,
+    best: {
+      messages: bestBy(messagesOf),
+      voiceMinutes: bestBy(voiceMinutesOf),
+      joins: bestBy((record) => record.joins),
+      peak: total.peak.count > 0 ? { ...total.peak } : null,
+    },
+    totals: {
+      messages: messagesOf(total),
+      voiceMinutes: voiceMinutesOf(total),
+      joins: total.joins,
+      leaves: total.leaves,
+      commands: total.commands,
+    },
+    weekdayMessages: weekdaySums.map((sum, weekday) => divide(sum, weekdayCounts[weekday])),
+    hourVoice: hourVoice.map((sum) => divide(sum, complete.length)),
+    hourMessages: hourMessages.map((sum) => divide(sum, complete.length)),
+    topChatters: sortedEntries(total.users, (entry) => entry.m),
+    topVoice: sortedEntries(total.users, (entry) => entry.v),
+    topChannels: sortedEntries(total.channels, (count) => count),
+  };
 }
 
 // --- Időszakok és összesítés -------------------------------------------------------------------
@@ -640,6 +714,8 @@ module.exports = {
   PERIODS,
   resolvePeriod,
   summarizeActivity,
+  summarizeRecords,
+  RETENTION_DAYS,
   TIME_ZONE,
   createDayRecord,
   mergeDayRecord,

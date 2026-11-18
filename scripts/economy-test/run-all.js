@@ -20,6 +20,7 @@ const FILES = [
   ['challenge.js', '/kihívás'],
   ['parositas.js', '/párosítás'],
   ['usage.js', '/admin parancshasználat és ping'],
+  ['server.js', '/szerver (aktivitás, csúcsok, CS2 szerver, adatlap)'],
   ['transfer.js', '/kredit-küldés'],
   ['rob.js', '/rablás'],
   ['lootbox.js', '/láda-nyitás és a raktár'],

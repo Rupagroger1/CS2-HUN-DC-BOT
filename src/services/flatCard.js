@@ -1,4 +1,4 @@
-// Az adatgazdag kártyák közös alapja (/aktivitás, /szerver-info, /láda): színek, Inter betű, szövegrajzolás, panel,
+// Az adatgazdag kártyák közös alapja (/szerver fülei, /láda): színek, Inter betű, szövegrajzolás, panel,
 // elválasztó vonal és cím. 1100 px széles képekhez méretezve, a Discord ezt kb. 50%-on mutatja.
 //
 // 2026-11-16 óta (a tulajdonos kérése: „az egésznek hasonló legyen a stílusa, designja”) ugyanazon a képi családon

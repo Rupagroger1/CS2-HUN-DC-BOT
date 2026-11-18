@@ -9,7 +9,7 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 
 | Terület | Parancsok | Röviden |
 | --- | --- | --- |
-| Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, meghívók, event), `/aktivitás` (a szerver adatlapjával), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
+| Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, meghívók, event), `/szerver` (aktivitás, csúcsok, CS2 szerver, adatlap), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
 | Kredit és játékok | `/kredit`, `/kredit-küldés`, `/bolt`, `/láda-nyitás` (a raktárral), `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/rablás` | Szerverpénz aktivitásért, bolt (témák, boosterek, díszek), kaszinó, ládák és raktár, rablás |
 | Közösség | `/csapattárs`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, 1v1 kihívás kreditre a közösségi szerveren, Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók, parancshasználat, ping (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
@@ -128,7 +128,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
   `accountQuarantine.js` (új fiókok), `moderationService.js` (figyelmeztetések, timeoutok, kitiltások).
 
 **Meghívók, statisztika, külső szolgáltatások**
-- `services/inviteTracker.js` és `inviteLeaderboard.js` (ki kit hívott meg), `activityStats.js` (`/aktivitás` adatai),
+- `services/inviteTracker.js` és `inviteLeaderboard.js` (ki kit hívott meg), `activityStats.js` (a `/szerver` Aktivitás és Csúcsok fülének adatai),
   `memberDirectory.js` és `memberRankings.js` (taglista a rangsorokhoz), `steam.js`, `steamLinkService.js`, `faceit.js` (`/stat`); `steamLinkRelay.js` és `steamLinkCard.js` (`/párosítás`: Steam-belépéssel
   igazolt összekötés a weboldalon, cs2hun.hu/parositas).
 
