@@ -68,7 +68,7 @@
 
   function renderPeople(data) {
     $('[data-discord-name]').textContent = data.discord?.name || 'Discord-tag';
-    setAvatar($('[data-discord-avatar]'), data.discord?.avatar);
+    if (setAvatar($('[data-discord-avatar]'), data.discord?.avatar)) $('[data-discord-face]').hidden = true;
     if (data.steam) {
       $('[data-steam-name]').textContent = data.steam.name || 'Steam-fiókod';
       if (setAvatar($('[data-steam-avatar]'), data.steam.avatar)) $('[data-steam-face]').hidden = true;

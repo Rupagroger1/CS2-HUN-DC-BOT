@@ -178,7 +178,9 @@ class Panel {
   }
 
   view() {
-    const info = this.info;
+    // A törölt összekötés kártyája még a régi fiókot mutatja (halványan), a panel többi része már összekötés nélküli.
+    const info = this.phase === 'removed' ? this.removedView?.info ?? null : this.info;
+    const steam = this.phase === 'removed' ? this.removedView?.steam ?? null : this.steam;
     const cardPhase = {
       confirm: 'linked',
       replaced: 'expired',
@@ -186,7 +188,7 @@ class Panel {
     return {
       phase: cardPhase,
       discord: { id: this.user.id, name: displayName(this.member, this.user), image: this.discordImage },
-      steam: info ? this.steam : null,
+      steam: info ? steam : null,
       steamId: info?.steamId ?? null,
       verified: info?.verified ?? false,
       verifiedText: huDate(info?.verifiedAt) ?? 'Steam-belépéssel',
@@ -305,6 +307,9 @@ class Panel {
         await removeLinkedSteamId(this.user.id);
         if (this.session) this.relay?.forget(this.session.id);
         this.session = null;
+        this.removedView = { info: this.info, steam: this.steam };
+        this.info = null;
+        this.steam = null;
         this.phase = 'removed';
         this.notice = null;
       } catch {

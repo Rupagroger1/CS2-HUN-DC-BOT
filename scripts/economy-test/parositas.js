@@ -10,6 +10,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
+const { real } = require('./clock.js');
 
 (async () => {
   const env = await boot({ seed: 1118, start: Date.UTC(2026, 10, 18, 12, 0, 0) });
@@ -103,13 +104,29 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
   let steamCounter = 0;
   const newSteamId = () => `7656119800000${String(1000 + (steamCounter += 1)).padStart(4, '0')}`;
 
+  // A kártya rajzolása valódi időt kér (a virtuális óra nem siettetheti), ezért valódi időben várunk; a virtuális órát
+  // csak ott tekerjük (tick), ahol a bot időzített lekérdezésére várunk.
+  const sleepReal = (ms) => new Promise((resolve) => { real.setTimeout(resolve, ms); });
+  async function waitFor(fn, { tick = 0, maxRealMs = 20_000 } = {}) {
+    const deadline = real.dateNow() + maxRealMs;
+    while (real.dateNow() < deadline) {
+      // eslint-disable-next-line no-await-in-loop
+      if (await fn()) return true;
+      // eslint-disable-next-line no-await-in-loop
+      await sleepReal(15);
+      // eslint-disable-next-line no-await-in-loop
+      if (tick) await env.advance(tick);
+    }
+    return Boolean(await fn());
+  }
+  const POLL = { tick: 250 };
   async function openPanel(user) {
     const interaction = world.command(command, user, {});
-    await env.until(() => message(interaction) && !message(interaction).loading && message(interaction).attachments.size > 0, { maxMs: 10_000 });
+    await waitFor(() => message(interaction) && !message(interaction).loading && (message(interaction).attachments.size > 0 || /nem érhető el/.test(message(interaction).text())));
     return interaction;
   }
-  const waitFor = (fn, maxMs = 15_000) => env.until(fn, { maxMs, stepMs: 250 });
 
+  let PA1;
   await section('PA1 új összekötés: link, Steam-belépés, a panel magától frissül', async () => {
     const user = await env.user('Uj');
     const steamId = newSteamId();
@@ -126,7 +143,7 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
 
     const login = await steamLogin(button.url, steamId, { name: 'UjSteam' });
     check('a Steam-belépés sikerül', login.ok, login.location);
-    check('a panel magától „Összekötve” lesz', await waitFor(() => /Állapot: Összekötve/.test(alt(message(interaction)))), alt(message(interaction)));
+    check('a panel magától „Összekötve” lesz', await waitFor(() => /Állapot: Összekötve/.test(alt(message(interaction))), POLL), alt(message(interaction)));
     check('a kártyán a Steam-név, a SteamID, igazolva', /Steam: UjSteam/.test(alt(message(interaction))) && alt(message(interaction)).includes(`SteamID: ${steamId}`)
       && /Igazolva: igen/.test(alt(message(interaction))));
     check('a szöveg: Kész, igazolva', /Kész!/.test(message(interaction).text()) && /igazolva/.test(message(interaction).text()));
@@ -140,7 +157,6 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     check('a link másodszor már nem használható', !(await steamLogin(button.url, newSteamId())).ok);
     PA1 = { user, interaction, steamId };
   });
-  let PA1;
 
   await section('PA2 megosztás be és ki', async () => {
     const { user, interaction } = PA1;
@@ -155,20 +171,20 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
   await section('PA3 másik fiók összekötése, „Mégse”, majd tényleges csere', async () => {
     const { user, interaction, steamId } = PA1;
     const msg = message(interaction);
-    env.advance(5000);
+    await env.advance(5000);
     world.click(user, msg, 'Másik fiók összekötése');
     check('új link, „Mégse” gombbal', await waitFor(() => Boolean(linkButton(msg, 'Bejelentkezés Steammel')) && labels(msg).includes('Mégse')), JSON.stringify(labels(msg)));
     const firstUrl = linkButton(msg, 'Bejelentkezés Steammel').url;
     world.click(user, msg, 'Mégse');
     check('Mégse: vissza a meglévő összekötéshez', await waitFor(() => /Állapot: Összekötve/.test(alt(msg)) && alt(msg).includes(steamId)));
-    env.advance(5000);
+    await env.advance(5000);
     world.click(user, msg, 'Másik fiók összekötése');
     await waitFor(() => Boolean(linkButton(msg, 'Bejelentkezés Steammel')) && linkButton(msg, 'Bejelentkezés Steammel').url !== firstUrl);
     const second = newSteamId();
     await links.setLinkShared(user.id, true);
     const login = await steamLogin(linkButton(msg, 'Bejelentkezés Steammel').url, second, { name: 'Masodik' });
     check('a belépés sikerül', login.ok);
-    check('a panel az új fiókot mutatja', await waitFor(() => alt(msg).includes(`SteamID: ${second}`) && /Steam: Masodik/.test(alt(msg))), alt(msg));
+    check('a panel az új fiókot mutatja', await waitFor(() => alt(msg).includes(`SteamID: ${second}`) && /Steam: Masodik/.test(alt(msg)), POLL), alt(msg));
     check('az adatbázisban az új fiók', (await linkOf(user))?.steamId === second);
     check('másik fiókra cserénél a megosztás kikapcsol', (await links.isLinkShared(user.id)) === false);
     PA1.steamId = second;
@@ -187,6 +203,10 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     check('törölve: a kártya és a szöveg is mondja', await waitFor(() => /Állapot: Törölve/.test(alt(msg)) && /Az összekötés törölve/.test(msg.text())), alt(msg));
     check('az adatbázisból is', !(await linkOf(user)) && (await links.getSteamLinkInfo(user.id)) === null);
     check('„Új link kérése” gomb', labels(msg).includes('Új link kérése'));
+    await env.advance(5000);
+    world.click(user, msg, 'Új link kérése');
+    check('az új link már összekötés nélküli párosítás (nincs „Mégse” a törölt fiókhoz)', await waitFor(() => Boolean(linkButton(msg, 'Bejelentkezés Steammel')))
+      && !labels(msg).includes('Mégse') && /Állapot: Párosítás/.test(alt(msg)), JSON.stringify(labels(msg)));
   });
 
   await section('PA5 régi (kézzel beírt) összekötés megerősítése', async () => {
@@ -200,7 +220,7 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     check('a szöveg elmagyarázza', /korábban kézzel írtad be/.test(msg.text()));
     const login = await steamLogin(linkButton(msg, 'Megerősítés Steammel').url, steamId, { name: 'RegiSteam' });
     check('a belépés sikerül', login.ok);
-    check('igazolva, ugyanazzal a fiókkal', await waitFor(() => /Igazolva: igen/.test(alt(msg))) && (await linkOf(user))?.steamId === steamId);
+    check('igazolva, ugyanazzal a fiókkal', await waitFor(() => /Igazolva: igen/.test(alt(msg)), POLL) && (await linkOf(user))?.steamId === steamId);
     check('a szöveg: eddig is hozzád tartozott', /eddig is hozzád tartozott/.test(msg.text()), msg.text());
   });
 
@@ -213,9 +233,9 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     const interaction = await openPanel(owner);
     const login = await steamLogin(linkButton(message(interaction), 'Bejelentkezés Steammel').url, steamId);
     check('a belépés sikerül', login.ok);
-    check('a gazdáé lett', await waitFor(async () => (await linkOf(owner))?.steamId === steamId));
+    check('a gazdáé lett', await waitFor(async () => (await linkOf(owner))?.steamId === steamId, POLL));
     check('a korábbi tagé megszűnt (a megosztással együtt)', !(await linkOf(squatter)) && (await links.isLinkShared(squatter.id)) === false);
-    check('a korábbi tag privát üzenetet kapott', await waitFor(() => dmsTo(squatter).some((text) => /Steam-összekötésed megszűnt/.test(text) && /\/párosítás/.test(text))), JSON.stringify(dmsTo(squatter)));
+    check('a korábbi tag privát üzenetet kapott', await waitFor(() => dmsTo(squatter).some((text) => /Steam-összekötésed megszűnt/.test(text) && /\/párosítás/.test(text)), POLL), JSON.stringify(dmsTo(squatter)));
     check('az üzenet nem árulja el, ki a gazda', !dmsTo(squatter).some((text) => text.includes(owner.id) || text.includes('Gazda')));
   });
 
@@ -224,19 +244,19 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     const interaction = await openPanel(user);
     const msg = message(interaction);
     const oldUrl = linkButton(msg, 'Bejelentkezés Steammel').url;
-    env.advance(10 * 60_000 + 3000);
-    check('10 perc után: „Lejárt”, új link gombbal', await waitFor(() => /Állapot: Lejárt/.test(alt(msg)) && labels(msg).includes('Új link kérése')), alt(msg));
+    await env.advance(10 * 60_000 + 3000);
+    check('10 perc után: „Lejárt”, új link gombbal', await waitFor(() => /Állapot: Lejárt/.test(alt(msg)) && labels(msg).includes('Új link kérése'), POLL), alt(msg));
     check('a régi link a weboldalon sem működik', (await browserSession(codeOf(oldUrl))).status === 404);
     world.click(user, msg, 'Új link kérése');
     check('új link', await waitFor(() => linkButton(msg, 'Bejelentkezés Steammel') && linkButton(msg, 'Bejelentkezés Steammel').url !== oldUrl));
     check('a friss linkkel be lehet lépni', (await steamLogin(linkButton(msg, 'Bejelentkezés Steammel').url, newSteamId())).ok
-      && await waitFor(() => /Állapot: Összekötve/.test(alt(msg))));
+      && await waitFor(() => /Állapot: Összekötve/.test(alt(msg)), POLL));
   });
 
   await section('PA8 újabb /párosítás: a régi panel linkje érvénytelen', async () => {
     const user = await env.user('Ketszer');
     const first = await openPanel(user);
-    env.advance(5000);
+    await env.advance(5000);
     const second = await openPanel(user);
     check('a régi panel „Lejárt”, és elmondja, miért', await waitFor(() => /Állapot: Lejárt/.test(alt(message(first))) && /újat kértél/.test(message(first).text())), message(first).text());
     check('az új panel linkje él', (await browserSession(codeOf(linkButton(message(second), 'Bejelentkezés Steammel').url))).status === 200);
@@ -247,7 +267,7 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     await openPanel(user);
     const second = await openPanel(user);
     check('a második panel várakozást kér, link nélkül', /Várj \d másodpercet/.test(message(second).text()) && !linkButton(message(second), 'Bejelentkezés Steammel'), message(second).text());
-    env.advance(5000);
+    await env.advance(5000);
     world.click(user, message(second), 'Új link kérése');
     check('kicsit később a gombbal kap linket', await waitFor(() => Boolean(linkButton(message(second), 'Bejelentkezés Steammel'))));
   });
@@ -258,7 +278,7 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     const interaction = await openPanel(user);
     check('a panel elmondja, és újrapróbálható', /most nem készíthető el/.test(message(interaction).text()) && labels(message(interaction)).includes('Új link kérése'), message(interaction).text());
     net.siteDown = false;
-    env.advance(5000);
+    await env.advance(5000);
     world.click(user, message(interaction), 'Új link kérése');
     check('helyreállás után a gombbal megy', await waitFor(() => Boolean(linkButton(message(interaction), 'Bejelentkezés Steammel'))));
   });
@@ -269,7 +289,7 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     const url = linkButton(message(interaction), 'Bejelentkezés Steammel').url;
     env.db.fail({ match: /user_steam_links/, times: 50 });
     await steamLogin(url, newSteamId());
-    check('a panel „Sikertelen”, új link gombbal', await waitFor(() => /Állapot: Sikertelen/.test(alt(message(interaction))) && labels(message(interaction)).includes('Új link kérése')), alt(message(interaction)));
+    check('a panel „Sikertelen”, új link gombbal', await waitFor(() => /Állapot: Sikertelen/.test(alt(message(interaction))) && labels(message(interaction)).includes('Új link kérése'), POLL), alt(message(interaction)));
     check('a weboldal a bot magyarázatát mutatja', (await browserSession(codeOf(url))).body?.status === 'failed');
     env.db.clearFaults();
     check('nem lett összekötve', !(await linkOf(user)));
@@ -283,8 +303,8 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     relay.sessions.clear(); // a bot újraindult: a nyitott panelekről nem tud
     await steamLogin(url, steamId, { name: 'Restart' });
     await relay.poll();
-    check('elmentve', await waitFor(async () => (await linkOf(user))?.steamId === steamId));
-    check('privát üzenetet kap', await waitFor(() => dmsTo(user).some((text) => /Steam-párosítás kész/.test(text) && /Restart/.test(text))), JSON.stringify(dmsTo(user)));
+    check('elmentve', await waitFor(async () => (await linkOf(user))?.steamId === steamId, POLL));
+    check('privát üzenetet kap', await waitFor(() => dmsTo(user).some((text) => /Steam-párosítás kész/.test(text) && /Restart/.test(text)), POLL), JSON.stringify(dmsTo(user)));
   });
 
   await section('PA13 beállítás nélküli bot', async () => {
@@ -302,7 +322,7 @@ const { boot, createRunner, src, SRC_ROOT } = require('./harness.js');
     const interaction = await openPanel(user);
     const msg = message(interaction);
     check('összekötve, kezelőgombokkal', /Állapot: Összekötve/.test(alt(msg)) && labels(msg).includes('Törlés'));
-    env.advance(14 * 60_000 + 1000);
+    await env.advance(14 * 60_000 + 1000);
     check('lejárt panel: csak a Steam-profil link marad', await waitFor(() => JSON.stringify(labels(msg)) === JSON.stringify(['Steam-profil'])), JSON.stringify(labels(msg)));
   });
 

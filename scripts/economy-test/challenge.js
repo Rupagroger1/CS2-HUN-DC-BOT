@@ -154,7 +154,7 @@ const { boot, createRunner } = require('./harness.js');
     const b = await player('B', 50_000);
     const noLink = await player('Kotetlen', 5000, { link: false });
     const r1 = await challenge(noLink, b, 100);
-    check('Steam-kötés nélkül a kihívó nem indíthat (/stat tipp)', /\/stat/.test(r1.replyMessage?.text() ?? '') && (await env.balance(noLink)) === 5000);
+    check('Steam-kötés nélkül a kihívó nem indíthat (/párosítás tipp)', /\/párosítás/.test(r1.replyMessage?.text() ?? '') && (await env.balance(noLink)) === 5000);
     const r2 = await challenge(a, noLink, 100);
     check('Steam-kötés nélküli ellenfél nem hívható ki', /nem kötötte össze/.test(r2.replyMessage?.text() ?? '') && (await env.balance(a)) === 50_000);
     check('magadat nem', /Magadat/.test((await challenge(a, a, 100)).replyMessage?.text() ?? ''));

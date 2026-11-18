@@ -219,8 +219,8 @@ class SteamLinkRelay {
         displaced: result.displaced,
         changed: result.changed,
         message: result.changed
-          ? `Kész: ${label} össze van kötve a Discord-fiókoddal. Visszamehetsz a Discordra.`
-          : `Kész: ${label} eddig is hozzád tartozott, most már Steam-belépéssel igazolva. Visszamehetsz a Discordra.`,
+          ? `${label[0].toUpperCase()}${label.slice(1)} össze van kötve a Discord-fiókoddal. Visszamehetsz a Discordra.`
+          : `${label[0].toUpperCase()}${label.slice(1)} eddig is hozzád tartozott, most már Steam-belépéssel igazolva. Visszamehetsz a Discordra.`,
       };
     } catch (error) {
       if (!isDatabaseUnavailableError(error)) console.warn(`Steam-párosítás: az összekötés nem menthető (${userId}): ${error.message}`);
