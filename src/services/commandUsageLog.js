@@ -103,11 +103,15 @@ class CommandUsageLog {
       ),
     ]);
     const byName = new Map(rows.map((row) => [String(row.name), row]));
-    const names = new Set([...this.commandNames(), ...byName.keys()]);
+    const loaded = new Set(this.commandNames());
+    const names = new Set([...loaded, ...byName.keys()]);
     const commands = [...names].map((name) => {
       const row = byName.get(name) ?? {};
       return {
         name,
+        // Megszűnt parancs (pl. a 2026-11-18-i szűrés után a /event-toplista): a régi hívásai még a naplóban vannak.
+        // Ha a betöltött parancsok listája nem ismert (üres), mindent élőnek veszünk.
+        active: loaded.size === 0 || loaded.has(name),
         uses: Number(row.uses ?? 0),
         users: Number(row.users ?? 0),
         uses30: Number(row.uses30 ?? 0),

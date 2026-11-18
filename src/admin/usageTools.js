@@ -41,8 +41,11 @@ async function commandUsage(interaction, res) {
     actions.fail('A parancsnapló most nem olvasható. Próbáld újra pár perc múlva.');
   }
   const names = displayNames(interaction.client);
-  const used = summary.commands.filter((entry) => entry.uses30 > 0);
-  const unused = summary.commands.filter((entry) => entry.uses30 === 0);
+  const active = summary.commands.filter((entry) => entry.active !== false);
+  const used = active.filter((entry) => entry.uses30 > 0);
+  const unused = active.filter((entry) => entry.uses30 === 0);
+  // A megszűnt parancsok régi hívásai csak tájékoztatásul, a 30 napon belüliek (utána úgyis kiesnek).
+  const removed = summary.commands.filter((entry) => entry.active === false && entry.uses30 > 0);
   const days = summary.firstAt ? Math.max(1, Math.round((Date.now() - Date.parse(summary.firstAt)) / 86_400_000)) : 0;
   await res.show(ui.card({
     color: ui.COLORS.info,
@@ -52,6 +55,9 @@ async function commandUsage(interaction, res) {
       ['**Utolsó 30 nap** (hívás · különböző tag)', ...used.map((entry) => line(entry, names))],
       unused.length
         ? ['**30 napja senki nem használta**', unused.map((entry) => `/${names.get(entry.name) ?? entry.name} (összesen ${NUMBER.format(entry.uses)})`).join(', ')]
+        : [],
+      removed.length
+        ? ['**Megszűnt parancsok** (régi hívások, 30 nap)', removed.map((entry) => `/${entry.name} (${NUMBER.format(entry.uses30)})`).join(', ')]
         : [],
     ],
     footer: 'Egy hívás = egy elindított perjeles parancs (gombnyomás nem számít). A napló 180 napig őrzi a hívásokat.',
