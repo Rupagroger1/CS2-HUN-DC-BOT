@@ -847,6 +847,14 @@
           "options": []
         },
         {
+          "name": "parancshasznalat",
+          "hu": "parancshasználat",
+          "type": "subcommand",
+          "description": "Melyik parancsot hányszor és hány tag használta az elmúlt 30 napban (a sosem használtak is).",
+          "required": false,
+          "options": []
+        },
+        {
           "name": "teszt",
           "hu": "teszt",
           "type": "group",
