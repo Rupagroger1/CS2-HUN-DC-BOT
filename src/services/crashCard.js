@@ -136,6 +136,77 @@ function drawExplosion(ctx, x, y) {
   ctx.restore();
 }
 
+// A nagy szorzó és az alatta lévő felirat (a rajzoláshoz és a „kiszálltál” felirat elhelyezéséhez).
+function headline(view) {
+  const current = Math.max(1, view.multiplier);
+  return {
+    label: view.status === 'countdown' ? 'INDUL…' : formatMultiplier(current),
+    caption: {
+      countdown: 'A rakéta mindjárt felszáll',
+      flying: view.cashedAt ? 'Te már kiszálltál, a rakéta még repül' : 'Repül! Szállj ki, mielőtt lezuhan',
+      crashed: view.reachedMax ? `A rakéta célba ért (${formatMultiplier(current)})` : `Lezuhant ${formatMultiplier(current)}-nél`,
+    }[view.status] ?? '',
+  };
+}
+
+// A „kiszálltál ×…” felirat helye: a jelölő körül négy jelölt (jobbra fent, balra fent, jobbra lent, balra lent), az első,
+// amelyik a grafikonon belül marad, és nem takarja a görbe végét (robbanás vagy rakéta), a nagy szorzót és a nevet.
+// 2026-11-18: korábban mindig jobbra fent volt, és ha a kiszállás közel esett a lezuhanáshoz, a robbanás eltakarta.
+const CASH_LABEL = { size: 24, half: 15, gap: 14, endClearance: 46 };
+function drawCashLabel(ctx, view, { cx, cy }, { endX, endY, top, bottom, left, right }) {
+  const text = `kiszálltál ${formatMultiplier(view.cashedAt)}`;
+  ctx.save();
+  ctx.font = `800 ${CASH_LABEL.size}px "DejaVu Sans", "Noto Sans", sans-serif`;
+  const width = Math.min(300, ctx.measureText(text).width);
+  ctx.restore();
+  // A nagy szorzó (kb. 0,58 × betűméret karakterenként, legfeljebb 480 px) és az alatta lévő felirat valódi szélességgel.
+  const { label, caption } = headline(view);
+  ctx.save();
+  ctx.font = `700 24px "DejaVu Sans", "Noto Sans", sans-serif`;
+  const captionWidth = Math.min(520, ctx.measureText(caption).width);
+  ctx.restore();
+  const blocked = [
+    { x0: PLOT.x + 96, y0: PLOT.y + 22, x1: PLOT.x + 112 + Math.min(480, label.length * 60), y1: PLOT.y + 128 },
+    { x0: PLOT.x + 100, y0: PLOT.y + 138, x1: PLOT.x + 116 + captionWidth, y1: PLOT.y + 172 },
+  ];
+  if (view.name) blocked.push({ x0: PLOT.x + PLOT.width - 320, y0: PLOT.y + 8, x1: PLOT.x + PLOT.width, y1: PLOT.y + 48 });
+  // A görbe végén túl (jobbra a robbanástól/rakétától) is van hely, ha a jelölő épp a vég közelében van.
+  const pastEnd = Math.max(cx + CASH_LABEL.gap, endX + CASH_LABEL.endClearance + 4);
+  const candidates = [
+    { x: cx + CASH_LABEL.gap, dy: -22, align: 'left' },
+    { x: cx - CASH_LABEL.gap, dy: -22, align: 'right' },
+    { x: pastEnd, dy: -22, align: 'left' },
+    { x: cx + CASH_LABEL.gap, dy: 30, align: 'left' },
+    { x: cx - CASH_LABEL.gap, dy: 30, align: 'right' },
+    { x: pastEnd, dy: 30, align: 'left' },
+    { x: cx + CASH_LABEL.gap, dy: 58, align: 'left' },
+    { x: cx - CASH_LABEL.gap, dy: 58, align: 'right' },
+  ].map((c) => {
+    const { x } = c;
+    const y = cy + c.dy;
+    const box = c.align === 'left'
+      ? { x0: x, y0: y - CASH_LABEL.half, x1: x + width, y1: y + CASH_LABEL.half }
+      : { x0: x - width, y0: y - CASH_LABEL.half, x1: x, y1: y + CASH_LABEL.half };
+    return { ...c, x, y, box };
+  });
+  const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const distanceToEnd = (box) => {
+    const nx = Math.max(box.x0, Math.min(endX, box.x1));
+    const ny = Math.max(box.y0, Math.min(endY, box.y1));
+    return Math.hypot(endX - nx, endY - ny);
+  };
+  const fits = (c) => c.box.x0 >= left - 60 && c.box.x1 <= right + 30 && c.box.y0 >= top - 20 && c.box.y1 <= bottom + 20
+    && distanceToEnd(c.box) >= CASH_LABEL.endClearance
+    && !blocked.some((b) => overlaps(c.box, b));
+  // Ha egyik sem fér el hibátlanul: a legkevesebb ütközés, azon belül a görbe végétől legtávolabbi.
+  const score = (c) => blocked.filter((b) => overlaps(c.box, b)).length * 1000
+    + (distanceToEnd(c.box) < CASH_LABEL.endClearance ? 500 : 0) - Math.min(400, distanceToEnd(c.box));
+  const chosen = candidates.find(fits) ?? candidates.reduce((best, c) => (score(c) < score(best) ? c : best));
+  drawPlainText(ctx, text, chosen.x, chosen.y, {
+    size: CASH_LABEL.size, weight: 800, color: COLORS.gold, align: chosen.align, maxWidth: 300,
+  });
+}
+
 function drawPlot(ctx, view, accent) {
   drawPanel(ctx, PLOT.x, PLOT.y, PLOT.width, PLOT.height);
   const current = Math.max(1, view.multiplier);
@@ -179,7 +250,8 @@ function drawPlot(ctx, view, accent) {
   ctx.stroke();
   ctx.restore();
 
-  // A játékos kiszállása: arany pont a görbén, felirattal.
+  // A játékos kiszállása: arany pont a görbén, felirattal (a felirat a robbanás/rakéta után kerül rá, lásd lent).
+  let cashMark = null;
   if (view.cashedAt) {
     const cashMs = Math.log(view.cashedAt) / RATE;
     const cx = left + (endX - left) * Math.min(1, cashMs / totalMs);
@@ -192,16 +264,7 @@ function drawPlot(ctx, view, accent) {
     ctx.arc(cx, cy, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    // A felirat a jelölő jobb oldalára kerül; ha ott nem férne el a grafikonon belül, a bal oldalára.
-    const cashText = `kiszálltál ${formatMultiplier(view.cashedAt)}`;
-    ctx.save();
-    ctx.font = `800 24px "DejaVu Sans", "Noto Sans", sans-serif`;
-    const cashWidth = ctx.measureText(cashText).width;
-    ctx.restore();
-    const flip = cx + 14 + cashWidth > PLOT.x + PLOT.width - 16;
-    drawPlainText(ctx, cashText, flip ? cx - 14 : cx + 14, cy - 20, {
-      size: 24, weight: 800, color: COLORS.gold, align: flip ? 'right' : 'left', maxWidth: 300,
-    });
+    cashMark = { cx, cy };
   }
 
   const [lastX, lastY] = points[points.length - 1];
@@ -212,18 +275,17 @@ function drawPlot(ctx, view, accent) {
     drawRocket(ctx, lastX, lastY, Math.atan2(lastY - prevY, lastX - prevX), accent);
   }
 
+  if (cashMark) {
+    drawCashLabel(ctx, view, cashMark, { endX: lastX, endY: lastY, top, bottom, left, right });
+  }
+
   // A nagy szorzó a grafikon bal felső részén (ott a görbe mindig alacsonyan halad); lezuhanáskor piros.
-  const label = view.status === 'countdown' ? 'INDUL…' : formatMultiplier(current);
+  const { label, caption } = headline(view);
   const color = view.status === 'crashed' ? COLORS.loss : '#ffffff';
   drawDisplayText(ctx, label, PLOT.x + 104, PLOT.y + 84, {
     size: 104, minSize: 60, maxWidth: 480, color, align: 'left',
     glow: { color: rgba(accent, 0.6), blur: 26 },
   });
-  const caption = {
-    countdown: 'A rakéta mindjárt felszáll',
-    flying: view.cashedAt ? 'Te már kiszálltál, a rakéta még repül' : 'Repül! Szállj ki, mielőtt lezuhan',
-    crashed: view.reachedMax ? `A rakéta célba ért (${formatMultiplier(current)})` : `Lezuhant ${formatMultiplier(current)}-nél`,
-  }[view.status] ?? '';
   drawPlainText(ctx, caption, PLOT.x + 108, PLOT.y + 156, {
     size: 24, weight: 700, color: view.status === 'crashed' ? COLORS.loss : COLORS.muted, align: 'left', maxWidth: 520,
   });
