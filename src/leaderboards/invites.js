@@ -1,5 +1,4 @@
 const {
-  SlashCommandBuilder,
   EmbedBuilder,
   MessageFlags,
   ActionRowBuilder,
@@ -168,141 +167,136 @@ function toMessagePayload(pageData, options = {}) {
   return payload;
 }
 
-module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('invites-top')
-    .setNameLocalization('hu', 'meghívó-toplista')
-    .setDescription('A legtöbb meghívást hozó tagok toplistája, lapozható.')
-    .addIntegerOption((option) => option
-      .setName('oldal')
-      .setDescription('Melyik oldallal kezdjen? (1-től)')
-      .setMinValue(1)
-      .setRequired(false)),
+// A /toplista „Meghívók” kategóriája (2026-11-18-ig önálló /meghívó-toplista parancs; a tulajdonos döntése: a toplisták
+// egy parancs alatt). run(interaction, { page }).
+async function run(interaction, { page: startPage = 1 } = {}) {
+  if (!interaction.guild) {
+    await interaction.reply({
+      content: 'Ezt a parancsot csak szerveren használhatod.',
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
 
-  async execute(interaction) {
-    if (!interaction.guild) {
-      await interaction.reply({
-        content: 'Ezt a parancsot csak szerveren használhatod.',
-        flags: MessageFlags.Ephemeral,
-      });
+  await interaction.deferReply();
+
+  // Csak valódi, jelenleg is a szerveren lévő tagok: botok, törölt fiókok és kilépett meghívók nélkül.
+  let ranked;
+  try {
+    ({ ranked } = await fetchInviteLeaderboard(interaction.guild, { timeoutMs: INVITES_FETCH_TIMEOUT_MS }));
+  } catch (error) {
+    await interaction.editReply({
+      content: 'Nem tudtam lekérni a meghívókat. Ellenőrizd, hogy a bot rendelkezik-e `Manage Guild` jogosultsággal.',
+    });
+    return;
+  }
+
+  const inviteStatsMap = await loadInviteStats(interaction.guild.id, ranked.map((entry) => entry.userId));
+
+  const entries = ranked.map((entry) => {
+    const stats = inviteStatsMap.get(entry.userId);
+    const { member, user } = entry;
+    const compactName = pickCompactDisplayName(
+      member?.displayName,
+      user?.globalName,
+      user?.username,
+    ) || entry.displayName;
+    const avatarUrl = member?.displayAvatarURL?.({
+      extension: 'png',
+      forceStatic: true,
+      size: 128,
+    }) ?? user?.displayAvatarURL?.({
+      extension: 'png',
+      forceStatic: true,
+      size: 128,
+    }) ?? null;
+
+    return {
+      userId: entry.userId,
+      rank: entry.rank,
+      uses: entry.uses,
+      inviteCount: entry.codes,
+      joins: stats?.joins ?? entry.uses,
+      leaves: stats?.leaves ?? 0,
+      displayName: entry.displayName,
+      compactName,
+      avatarUrl,
+    };
+  });
+
+  if (!entries.length) {
+    await interaction.editReply({
+      content: 'Nincs toplista adat: nincs aktív meghívóval rendelkező, jelenleg is a szerveren lévő felhasználó.',
+    });
+    return;
+  }
+
+  let page = Math.max(1, Number(startPage) || 1);
+
+  const initial = await buildPage({
+    entries, page,
+  });
+  page = initial.page;
+
+  const message = await interaction.editReply(toMessagePayload(initial));
+
+  const filter = (componentInteraction) => componentInteraction.customId.startsWith('invites-top:')
+    && componentInteraction.user.id === interaction.user.id
+    && componentInteraction.message.id === message.id;
+
+  let isUpdating = false;
+  const collector = message.createMessageComponentCollector({
+    filter,
+    time: PAGINATION_TIMEOUT_MS,
+  });
+
+  collector.on('collect', async (button) => {
+    if (isUpdating) {
+      await button.deferUpdate().catch(() => {});
       return;
     }
 
-    await interaction.deferReply();
-
-    // Csak valódi, jelenleg is a szerveren lévő tagok: botok, törölt fiókok és kilépett meghívók nélkül.
-    let ranked;
+    isUpdating = true;
     try {
-      ({ ranked } = await fetchInviteLeaderboard(interaction.guild, { timeoutMs: INVITES_FETCH_TIMEOUT_MS }));
-    } catch (error) {
-      await interaction.editReply({
-        content: 'Nem tudtam lekérni a meghívókat. Ellenőrizd, hogy a bot rendelkezik-e `Manage Guild` jogosultsággal.',
+      const [, action, currentPageRaw] = button.customId.split(':');
+      const currentPage = Number.parseInt(currentPageRaw, 10) || page;
+      const totalPages = Math.max(1, Math.ceil(entries.length / PAGE_LIMIT));
+      page = action === 'prev'
+        ? Math.max(1, currentPage - 1)
+        : Math.min(totalPages, currentPage + 1);
+
+      await button.deferUpdate().catch(() => {});
+
+      const nextPage = await buildPage({
+        entries, page,
       });
-      return;
-    }
+      page = nextPage.page;
 
-    const inviteStatsMap = await loadInviteStats(interaction.guild.id, ranked.map((entry) => entry.userId));
-
-    const entries = ranked.map((entry) => {
-      const stats = inviteStatsMap.get(entry.userId);
-      const { member, user } = entry;
-      const compactName = pickCompactDisplayName(
-        member?.displayName,
-        user?.globalName,
-        user?.username,
-      ) || entry.displayName;
-      const avatarUrl = member?.displayAvatarURL?.({
-        extension: 'png',
-        forceStatic: true,
-        size: 128,
-      }) ?? user?.displayAvatarURL?.({
-        extension: 'png',
-        forceStatic: true,
-        size: 128,
-      }) ?? null;
-
-      return {
-        userId: entry.userId,
-        rank: entry.rank,
-        uses: entry.uses,
-        inviteCount: entry.codes,
-        joins: stats?.joins ?? entry.uses,
-        leaves: stats?.leaves ?? 0,
-        displayName: entry.displayName,
-        compactName,
-        avatarUrl,
-      };
-    });
-
-    if (!entries.length) {
-      await interaction.editReply({
-        content: 'Nincs toplista adat: nincs aktív meghívóval rendelkező, jelenleg is a szerveren lévő felhasználó.',
-      });
-      return;
-    }
-
-    let page = Math.max(1, interaction.options.getInteger('oldal') ?? 1);
-
-    const initial = await buildPage({
-      entries, page,
-    });
-    page = initial.page;
-
-    const message = await interaction.editReply(toMessagePayload(initial));
-
-    const filter = (componentInteraction) => componentInteraction.customId.startsWith('invites-top:')
-      && componentInteraction.user.id === interaction.user.id
-      && componentInteraction.message.id === message.id;
-
-    let isUpdating = false;
-    const collector = message.createMessageComponentCollector({
-      filter,
-      time: PAGINATION_TIMEOUT_MS,
-    });
-
-    collector.on('collect', async (button) => {
-      if (isUpdating) {
-        await button.deferUpdate().catch(() => {});
-        return;
-      }
-
-      isUpdating = true;
       try {
-        const [, action, currentPageRaw] = button.customId.split(':');
-        const currentPage = Number.parseInt(currentPageRaw, 10) || page;
-        const totalPages = Math.max(1, Math.ceil(entries.length / PAGE_LIMIT));
-        page = action === 'prev'
-          ? Math.max(1, currentPage - 1)
-          : Math.min(totalPages, currentPage + 1);
-
-        await button.deferUpdate().catch(() => {});
-
-        const nextPage = await buildPage({
-          entries, page,
-        });
-        page = nextPage.page;
-
-        try {
-          await message.edit(toMessagePayload(nextPage));
-        } catch (error) {
-          console.warn(`Invites-top oldal fallbackra valt: ${error.message}`);
-          await message.edit(
-            toMessagePayload(nextPage.fallbackPayload ?? nextPage, { clearAttachments: true }),
-          ).catch(() => {});
-        }
+        await message.edit(toMessagePayload(nextPage));
       } catch (error) {
-        console.error(`Invites-top lapváltása sikertelen: ${error.message}`);
-        await button.followUp({
-          content: 'Az oldal betöltése túl sokáig tartott. Próbáld meg újra.',
-          flags: MessageFlags.Ephemeral,
-        }).catch(() => {});
-      } finally {
-        isUpdating = false;
+        console.warn(`Invites-top oldal fallbackra valt: ${error.message}`);
+        await message.edit(
+          toMessagePayload(nextPage.fallbackPayload ?? nextPage, { clearAttachments: true }),
+        ).catch(() => {});
       }
-    });
+    } catch (error) {
+      console.error(`Invites-top lapváltása sikertelen: ${error.message}`);
+      await button.followUp({
+        content: 'Az oldal betöltése túl sokáig tartott. Próbáld meg újra.',
+        flags: MessageFlags.Ephemeral,
+      }).catch(() => {});
+    } finally {
+      isUpdating = false;
+    }
+  });
 
-    collector.on('end', async () => {
-      await message.edit({ components: [] }).catch(() => {});
-    });
-  },
+  collector.on('end', async () => {
+    await message.edit({ components: [] }).catch(() => {});
+  });
+}
+
+module.exports = {
+  run,
+  TIMEOUT_MS: 60 * 1000,
 };

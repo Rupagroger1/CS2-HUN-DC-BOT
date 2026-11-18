@@ -1,7 +1,7 @@
 name: Tesztek
 
-# A gazdasági parancsok próbái, a PUG-próba, az 1v1 szerver próbája és az indítási próba (kamu Discord, memóriás adatbázis, virtuális óra) minden,
-# az audit ágba nyitott PR-on lefutnak (a hosszú játékszerver-próba csak akkor, ha a PR a telepítőhöz nyúl): ha egy pénzt mozgató parancs vagy a /pug elromlik, vagy a bot nem indul el, a PR
+# A gazdasági parancsok próbái, az 1v1 szerver próbája és az indítási próba (kamu Discord, memóriás adatbázis, virtuális óra) minden,
+# az audit ágba nyitott PR-on lefutnak (a hosszú játékszerver-próba csak akkor, ha a PR a telepítőhöz nyúl): ha egy pénzt mozgató parancs elromlik, vagy a bot nem indul el, a PR
 # piros lesz.
 # Titkot nem használ, a Cybrancee szerverhez és az éles adatbázishoz nem nyúl.
 # Kézzel is indítható (Actions -> Tesztek -> Run workflow).
@@ -41,9 +41,6 @@ jobs:
         env:
           CARD_PROBE_OUT: ${{ runner.temp }}/kartyak.jsonl
           NODE_OPTIONS: --require ./scripts/card-test/probe.js
-
-      - name: PUG-próba (10 fős sorbaállás)
-        run: node scripts/pug-test/pug.js
 
       - name: Aktivitási nyereményjáték (pontküszöb, jegyek, sorsolás)
         run: node scripts/giveaway-test/activity.js

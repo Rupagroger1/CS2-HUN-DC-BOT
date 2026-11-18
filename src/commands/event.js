@@ -37,6 +37,10 @@ async function loadAvatarDecorations(guildId, userId) {
   return row ? { frameId: row.frameId ?? null, glowId: row.glowId ?? null } : null;
 }
 
+// A „Toplista” gomb (2026-11-18 óta az /event-toplista parancs helyett): bárki megnyomhatja, a kattintó privátban kapja
+// az event toplistáját a saját oldalánál (index.js → leaderboards/event.js).
+const LEADERBOARD_BUTTON_ID = 'event:toplista';
+
 function buildButtons(giveaway) {
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -44,6 +48,11 @@ function buildButtons(giveaway) {
       .setLabel('Jelentkezés / állásom')
       .setStyle(ButtonStyle.Primary)
       .setEmoji('🎟️'),
+    new ButtonBuilder()
+      .setCustomId(LEADERBOARD_BUTTON_ID)
+      .setLabel('Toplista')
+      .setStyle(ButtonStyle.Secondary)
+      .setEmoji('🏆'),
   );
   if (giveaway.message_id) {
     row.addComponents(new ButtonBuilder()
@@ -180,6 +189,7 @@ async function execute(interaction) {
 }
 
 module.exports = {
+  LEADERBOARD_BUTTON_ID,
   data,
   execute,
   rateLimitMs: 3000,

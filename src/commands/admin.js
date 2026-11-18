@@ -16,6 +16,7 @@ const giveawayTools = require('../admin/giveawayTools');
 const previewTools = require('../admin/previewTools');
 const websiteTools = require('../admin/websiteTools');
 const usageTools = require('../admin/usageTools');
+const pingTools = require('../admin/pingTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -29,6 +30,7 @@ const HANDLERS = {
   ...previewTools.handlers,
   ...websiteTools.handlers,
   ...usageTools.handlers,
+  ...pingTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
@@ -347,6 +349,9 @@ const data = new SlashCommandBuilder()
     .setName('parancshasznalat')
     .setNameLocalization('hu', 'parancshasználat')
     .setDescription('Melyik parancsot hányszor és hány tag használta az elmúlt 30 napban (a sosem használtak is).'))
+  .addSubcommand((sub) => sub
+    .setName('ping')
+    .setDescription('A bot válaszideje: élő kapcsolat, üzenet oda-vissza, adatbázis, üzemidő.'))
   // --- Előnézetek ---
   .addSubcommandGroup((group) => group
     .setName('teszt')

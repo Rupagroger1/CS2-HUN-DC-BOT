@@ -4,7 +4,7 @@
 //
 // Végigjárja: a hívások rögzítését és mentését, a 7 és 30 napos és a teljes összesítést (hívás, különböző tag), hogy a
 // sosem használt parancsok is szerepelnek 0-val, a sorrendet, a régi hívások kezelését, az óránkénti frissítést és a
-// runtime-state-nek szóló jelzést, és a /admin parancshasználat kártyáját (jogosultsággal és anélkül).
+// runtime-state-nek szóló jelzést, a /admin parancshasználat kártyáját (jogosultsággal és anélkül), és a /admin pinget.
 const { boot, createRunner, src } = require('./harness.js');
 
 (async () => {
@@ -87,6 +87,22 @@ const { boot, createRunner, src } = require('./harness.js');
     const denied = world.command(admin, stranger, { subcommand: 'parancshasznalat' });
     await env.until(() => Boolean(denied.replyMessage?.text()), { maxMs: 5000 });
     check('admin rang nélkül: nincs hozzáférés', /csak adminisztrátorok/.test(denied.replyMessage?.text() ?? ''), denied.replyMessage?.text());
+  });
+
+  await section('U4 /admin ping (a 2026-11-18-án megszűnt /ping helyett)', async () => {
+    const owner = await env.user('PingAdmin');
+    world.guild.members.cache.get(owner.id).roles.cache.set(ADMIN_ROLE, { id: ADMIN_ROLE });
+    world.client.ws = { ping: 87 };
+    const interaction = world.command(admin, owner, { subcommand: 'ping' });
+    await env.until(() => /🏓 Ping/.test(interaction.replyMessage?.text() ?? ''), { maxMs: 10_000 });
+    const text = interaction.replyMessage?.text() ?? '';
+    check('a kártya: élő kapcsolat, oda-vissza, adatbázis, üzemidő', /Élő kapcsolat \(WS\)/.test(text) && /87 ms/.test(text)
+      && /Üzenet oda-vissza/.test(text) && /Adatbázis/.test(text) && /Üzemidő/.test(text), text);
+    check('csak az adminnak látszik', interaction.replyMessage?.ephemeral === true);
+    const member = await env.user('PingTag');
+    const denied = world.command(admin, member, { subcommand: 'ping' });
+    await env.until(() => Boolean(denied.replyMessage?.text()), { maxMs: 5000 });
+    check('rang nélkül: nincs hozzáférés', /csak adminisztrátorok/.test(denied.replyMessage?.text() ?? ''));
   });
 
   log.stop();

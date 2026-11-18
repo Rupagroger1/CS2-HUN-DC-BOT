@@ -27,7 +27,6 @@ const eventAnnouncement = require('./services/eventAnnouncement');
 const eventLastCall = require('./services/eventLastCall');
 const TicketManager = require('./ticketManager');
 const LfgManager = require('./services/lfgManager');
-const PugManager = require('./services/pugManager');
 const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
 const {
   XP_TYPES,
@@ -81,6 +80,10 @@ const { ArenaAdmins } = require('./services/arenaAdmins');
 const { ArenaChallenges } = require('./services/arenaChallenges');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { SteamLinkRelay } = require('./services/steamLinkRelay');
+const profilePanel = require('./services/profilePanel');
+const inventoryPanel = require('./services/inventoryPanel');
+const eventLeaderboard = require('./leaderboards/event');
+const { LEADERBOARD_BUTTON_ID: EVENT_LEADERBOARD_BUTTON_ID } = require('./commands/event');
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { withHungarianNames } = require('./services/commandLocales');
 const { buildSecurityHoldMessage } = require('./services/securityNotice');
@@ -678,7 +681,6 @@ function registerProcessGuards() {
     arenaRatings.stopSeasonWatch();
     arenaChallenges.stop();
     lfgManager.stop();
-    pugManager.stop();
     raidGuard.stop();
     nukeGuard.stop();
     backupHealth.stop();
@@ -704,7 +706,6 @@ function registerProcessGuards() {
     arenaRatings.stopSeasonWatch();
     arenaChallenges.stop();
     lfgManager.stop();
-    pugManager.stop();
     raidGuard.stop();
     nukeGuard.stop();
     backupHealth.stop();
@@ -1259,12 +1260,6 @@ const lfgManager = new LfgManager(client, {
   getAlertChannelId: () => securityGuard.alertChannelId,
 });
 client.lfgManager = lfgManager;
-const pugManager = new PugManager(client, {
-  guildId: process.env.GUILD_ID ?? null,
-  rankDirectory: lfgManager.ranks,
-  getAlertChannelId: () => securityGuard.alertChannelId,
-});
-client.pugManager = pugManager;
 // Az üzenet nyilvános csatornában (a @everyone látja) született-e: privát csatornák, ticketek és privát szálak üzenetéről nem
 // készül pillanatkép.
 function isPubliclyViewableMessage(message) {
@@ -2004,7 +1999,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Rangválasztó', () => selfRoles.init());
   runStartupBackground('Ticketpanel', () => ticketManager.init());
   runStartupBackground('Csapatkereső', () => lfgManager.init());
-  runStartupBackground('PUG', () => pugManager.init());
   runStartupBackground('SZINT-rangok', () => initLevelRoles(readyClient, process.env.GUILD_ID ?? ''));
   runStartupBackground('Weboldal-szinkron', () => websiteSync.init());
   runStartupBackground('Rangkártya-szerkesztő', () => cardEditor.init());
@@ -2446,15 +2440,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
-    if (interaction.isMessageComponent() && pugManager.isPugInteraction(interaction)) {
-      await pugManager.handleInteraction(interaction).catch((error) => {
-        if (!isIgnorableInteractionError(error)) {
-          console.error(`PUG hiba: ${error.message}`);
-        }
-      });
-      return;
-    }
-
     if (interaction.isMessageComponent() && selfRoles.isSelfRoleInteraction(interaction)) {
       await selfRoles.handleInteraction(interaction).catch((error) => {
         if (!isIgnorableInteractionError(error)) {
@@ -2477,6 +2462,37 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
+      // A /rank kártya „Részletes profil” gombja (a 2026-11-18-án megszűnt /profil helyett).
+      if (profilePanel.isProfileButton(interaction.customId)) {
+        await profilePanel.handleProfileButton(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Profil gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
+      // A /láda-nyitás eredménye alatti „Raktárom” gomb (a 2026-11-18-án megszűnt /raktár helyett): a kattintó saját
+      // raktára, privátban.
+      if (interaction.customId === inventoryPanel.INVENTORY_BUTTON_ID) {
+        await inventoryPanel.openInventory(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Raktár gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
+      // Az /event kártya „Toplista” gombja (a 2026-11-18-án megszűnt /event-toplista helyett): privátban, a saját oldalnál.
+      if (interaction.customId === EVENT_LEADERBOARD_BUTTON_ID) {
+        await eventLeaderboard.run(interaction, { ephemeral: true }).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`Event-toplista gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
+
       if (cardEditor.isOpenButton(interaction.customId)) {
         await cardEditor.handleButton(interaction).catch((error) => {
           if (!isIgnorableInteractionError(error)) {

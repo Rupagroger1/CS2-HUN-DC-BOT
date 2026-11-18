@@ -206,7 +206,7 @@ function drawFooter(ctx, x, y, width, { hidden }) {
   ctx.fillText(truncateToWidth(ctx, 'Jelentkezés: a lenti „Jelentkezés / állásom” gombbal', leftMax), x + 28, midY - 14);
   ctx.font = `700 22px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
-  const long = 'Ha már bent vagy, nincs teendőd · Állásod: /event · Toplista: /event-toplista';
+  const long = 'Ha már bent vagy, nincs teendőd · Állásod és a toplista: /event';
   const hint = ctx.measureText(long).width <= leftMax ? long : 'Ha már bent vagy, nincs teendőd · Állásod: /event';
   ctx.fillText(truncateToWidth(ctx, hint, leftMax), x + 28, midY + 18);
   ctx.restore();

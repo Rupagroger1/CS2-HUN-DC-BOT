@@ -65,7 +65,7 @@
         "applicationCategory": "CommunicationApplication",
         "operatingSystem": "Discord",
         "inLanguage": "hu-HU",
-        "description": "A Counter-Strike 2 Hungary saját fejlesztésű Discord-botja: csapatkereső, 10 fős PUG, szintek és SZINT-rangok, kredit és bolt, ládanyitás és raktár, CS2-hírek magyarul és a szerver védelme.",
+        "description": "A Counter-Strike 2 Hungary saját fejlesztésű Discord-botja: csapatkereső, 1v1 szerver, szintek és SZINT-rangok, kredit és bolt, ládanyitás és raktár, CS2-hírek magyarul és a szerver védelme.",
         "url": "https://cs2hun.hu/parancsok",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "HUF" },
         "publisher": { "@id": "https://cs2hun.hu/#org" }
@@ -296,7 +296,7 @@
     </section>
 
     <!-- A CS2 HUN bot (#bot): fülekkel váltható „jelenetek”. JS nélkül mind egymás alatt látszik. A képek a bot saját
-         kártyái (assets/kartyak-bemutato.png kivágásai), a pályák a /pug alap pályalistája (src/services/pugManager.js),
+         kártyái (assets/kartyak-bemutato.png kivágásai),
          a szintjutalmak a bot valódi számai (scripts/render-szint-skala.js). -->
     <section class="section bot" id="bot" aria-labelledby="bot-title">
       <div class="container">
@@ -317,23 +317,20 @@
             <button class="showcase__tab" type="button" role="tab" id="sc-tab-lfg" aria-controls="sc-lfg" aria-selected="true">
               <span class="showcase__n">01</span><span class="showcase__name">Csapatkereső</span><span class="showcase__cmd">/csapattárs</span>
             </button>
-            <button class="showcase__tab" type="button" role="tab" id="sc-tab-pug" aria-controls="sc-pug" aria-selected="false" tabindex="-1">
-              <span class="showcase__n">02</span><span class="showcase__name">10 fős PUG</span><span class="showcase__cmd">/pug</span>
-            </button>
             <button class="showcase__tab" type="button" role="tab" id="sc-tab-level" aria-controls="sc-level" aria-selected="false" tabindex="-1">
-              <span class="showcase__n">03</span><span class="showcase__name">Szintek és rangok</span><span class="showcase__cmd">/rank</span>
+              <span class="showcase__n">02</span><span class="showcase__name">Szintek és rangok</span><span class="showcase__cmd">/rank</span>
             </button>
             <button class="showcase__tab" type="button" role="tab" id="sc-tab-credit" aria-controls="sc-credit" aria-selected="false" tabindex="-1">
-              <span class="showcase__n">04</span><span class="showcase__name">Kredit és játékok</span><span class="showcase__cmd">/kredit</span>
+              <span class="showcase__n">03</span><span class="showcase__name">Kredit és játékok</span><span class="showcase__cmd">/kredit</span>
             </button>
             <button class="showcase__tab" type="button" role="tab" id="sc-tab-case" aria-controls="sc-case" aria-selected="false" tabindex="-1">
-              <span class="showcase__n">05</span><span class="showcase__name">Láda és raktár</span><span class="showcase__cmd">/láda-nyitás</span>
+              <span class="showcase__n">04</span><span class="showcase__name">Láda és raktár</span><span class="showcase__cmd">/láda-nyitás</span>
             </button>
             <button class="showcase__tab" type="button" role="tab" id="sc-tab-news" aria-controls="sc-news" aria-selected="false" tabindex="-1">
-              <span class="showcase__n">06</span><span class="showcase__name">CS2-hírek magyarul</span><span class="showcase__cmd">automatikus</span>
+              <span class="showcase__n">05</span><span class="showcase__name">CS2-hírek magyarul</span><span class="showcase__cmd">automatikus</span>
             </button>
             <button class="showcase__tab" type="button" role="tab" id="sc-tab-guard" aria-controls="sc-guard" aria-selected="false" tabindex="-1">
-              <span class="showcase__n">07</span><span class="showcase__name">Védelem</span><span class="showcase__cmd">a háttérben</span>
+              <span class="showcase__n">06</span><span class="showcase__name">Védelem</span><span class="showcase__cmd">a háttérben</span>
             </button>
           </div>
 
@@ -360,37 +357,13 @@
               </div>
             </article>
 
-            <article class="scene" id="sc-pug" role="tabpanel" aria-labelledby="sc-tab-pug" data-scene>
-              <div class="scene__copy">
-                <p class="scene__kicker">02 · 10 fős PUG</p>
-                <h3 class="scene__title">Összejön a tíz, indul a meccs.</h3>
-                <p>A <code class="code">/pug</code> paranccsal lobbyt nyitsz, a többiek egy gombbal beállnak. Tíz főnél a bot két kiegyensúlyozott csapatot rak össze (a Faceit-ELO vagy a rang alapján), a kapitányok felváltva tiltanak a pályákból, és mindkét csapat saját hangszobát kap.</p>
-              </div>
-              <div class="scene__art scene__art--pug" aria-hidden="true">
-                <div class="teams">
-                  <div class="team"><i></i><i></i><i></i><i></i><i></i></div>
-                  <span class="teams__vs">VS</span>
-                  <div class="team team--b"><i></i><i></i><i></i><i></i><i></i></div>
-                </div>
-                <ul class="veto">
-                  <li class="is-out">Ancient</li>
-                  <li class="is-out">Anubis</li>
-                  <li class="is-out">Cache</li>
-                  <li class="is-out">Dust II</li>
-                  <li class="is-pick">Inferno</li>
-                  <li class="is-out">Mirage</li>
-                  <li class="is-out">Nuke</li>
-                </ul>
-                <p class="scene__caption">Példa a pályatiltásra, a bot alap pályalistájával</p>
-              </div>
-            </article>
 
             <article class="scene" id="sc-level" role="tabpanel" aria-labelledby="sc-tab-level" data-scene>
               <div class="scene__copy">
-                <p class="scene__kicker">03 · Szintek és rangok</p>
+                <p class="scene__kicker">02 · Szintek és rangok</p>
                 <h3 class="scene__title">Minden üzenet és perc számít.</h3>
                 <p>Az üzenetekért és a hangban töltött percekért XP jár, a chat és a hang együtt adja a profilszinted. Minden 5. szinten új SZINT-rang és kiemelt kreditjutalom: az 5. szinten 5&nbsp;620, az 50.-en már 63&nbsp;000 kredit.</p>
-                <ul class="chips"><li class="chip">/rank</li><li class="chip">/profil</li><li class="chip">/toplista</li><li class="chip">/aktivitás</li></ul>
+                <ul class="chips"><li class="chip">/rank</li><li class="chip">/toplista</li><li class="chip">/aktivitás</li></ul>
               </div>
               <div class="scene__art scene__art--level">
                 <img class="botcard" src="/img/bot/rank.webp" alt="A bot /rank kártyája: profilkép, név, helyezés, üzenetek, hangidő, chat- és hangszint, a profilszint nagy számmal" width="960" height="291" loading="lazy" decoding="async">
@@ -411,10 +384,10 @@
 
             <article class="scene" id="sc-credit" role="tabpanel" aria-labelledby="sc-tab-credit" data-scene>
               <div class="scene__copy">
-                <p class="scene__kicker">04 · Kredit és játékok</p>
+                <p class="scene__kicker">03 · Kredit és játékok</p>
                 <h3 class="scene__title">A kreditednek értéke van.</h3>
                 <p>Minden szintlépés és az aktivitásod is kreditet ér. Költsd a boltban rangkártya-témákra, avatárdíszekre és XP- vagy kreditgyorsítókra, vagy próbáld ki a minijátékokat.</p>
-                <ul class="chips"><li class="chip">/kredit</li><li class="chip">/bolt</li><li class="chip">/blackjack</li><li class="chip">/nyerőgép</li><li class="chip">/aknamező</li><li class="chip">/crash</li><li class="chip">/reflex</li><li class="chip">/skinkvíz</li><li class="chip">/rulett</li><li class="chip">/fej-vagy-írás</li></ul>
+                <ul class="chips"><li class="chip">/kredit</li><li class="chip">/bolt</li><li class="chip">/blackjack</li><li class="chip">/nyerőgép</li><li class="chip">/aknamező</li><li class="chip">/crash</li><li class="chip">/reflex</li><li class="chip">/skinkvíz</li><li class="chip">/rulett</li><li class="chip">/rablás</li></ul>
               </div>
               <div class="scene__art scene__art--cards">
                 <img class="botcard botcard--back" src="/img/bot/szintlepes.webp" alt="A bot szintlépés-kártyája: új rang és a kapott kredit" width="960" height="307" loading="lazy" decoding="async">
@@ -424,10 +397,10 @@
 
             <article class="scene" id="sc-case" role="tabpanel" aria-labelledby="sc-tab-case" data-scene>
               <div class="scene__copy">
-                <p class="scene__kicker">05 · Láda és raktár</p>
+                <p class="scene__kicker">04 · Láda és raktár</p>
                 <h3 class="scene__title">Ládanyitás, mint a játékban.</h3>
                 <p>Pörgő szalag a skinek képeivel, a kés és a kesztyű arany ★-gal, a végén a pontos esély és az eladási érték. Eladod, vagy megtartod? A megtartott skinek a raktáradba kerülnek, és bármikor eladhatod őket kreditért.</p>
-                <ul class="chips"><li class="chip">/láda-nyitás</li><li class="chip">/raktár</li><li class="chip">/ár</li></ul>
+                <ul class="chips"><li class="chip">/láda-nyitás</li><li class="chip">/ár</li></ul>
               </div>
               <div class="scene__art scene__art--reel" aria-hidden="true">
                 <div class="reel">
@@ -450,7 +423,7 @@
 
             <article class="scene" id="sc-news" role="tabpanel" aria-labelledby="sc-tab-news" data-scene>
               <div class="scene__copy">
-                <p class="scene__kicker">06 · CS2-hírek magyarul</p>
+                <p class="scene__kicker">05 · CS2-hírek magyarul</p>
                 <h3 class="scene__title">Frissítés jött? Már olvashatod.</h3>
                 <p>Ha a Valve kiad egy CS2-frissítést, pár percen belül magyarul is elolvashatod a Discordon. Alá a bot egy pipát és egy X-et tesz: egy kattintással jelezheted, mit szólsz hozzá.</p>
               </div>
@@ -465,7 +438,7 @@
 
             <article class="scene" id="sc-guard" role="tabpanel" aria-labelledby="sc-tab-guard" data-scene>
               <div class="scene__copy">
-                <p class="scene__kicker">07 · Védelem</p>
+                <p class="scene__kicker">06 · Védelem</p>
                 <h3 class="scene__title">Vigyáz a közösségre.</h3>
                 <p>Többrétegű, automatikus védelem a csaló és adathalász linkek, a feltört fiókok, a tömeges belépések és a szerver elleni támadások ellen. Az új tagok az első napon nem küldhetnek képet vagy linket, a háttérben pedig a szerver adminisztrátorai felügyelnek.</p>
                 <a class="textlink" href="/biztonsag">Biztonság <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
