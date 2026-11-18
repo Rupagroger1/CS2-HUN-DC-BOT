@@ -90,20 +90,41 @@ const { boot, createRunner, src } = require('./harness.js');
     check('admin rang nélkül: nincs hozzáférés', /csak adminisztrátorok/.test(denied.replyMessage?.text() ?? ''), denied.replyMessage?.text());
   });
 
-  await section('U4 /admin ping (a 2026-11-18-án megszűnt /ping helyett)', async () => {
+  await section('U4 /admin ping: a régi /ping kinézete (a tulajdonos kérése, 2026-11-18)', async () => {
     const owner = await env.user('PingAdmin');
     world.guild.members.cache.get(owner.id).roles.cache.set(ADMIN_ROLE, { id: ADMIN_ROLE });
     world.client.ws = { ping: 87 };
     const interaction = world.command(admin, owner, { subcommand: 'ping' });
-    await env.until(() => /🏓 Ping/.test(interaction.replyMessage?.text() ?? ''), { maxMs: 10_000 });
-    const text = interaction.replyMessage?.text() ?? '';
-    check('a kártya: élő kapcsolat, oda-vissza, adatbázis, üzemidő', /Élő kapcsolat \(WS\)/.test(text) && /87 ms/.test(text)
-      && /Üzenet oda-vissza/.test(text) && /Adatbázis/.test(text) && /Üzemidő/.test(text), text);
-    check('csak az adminnak látszik', interaction.replyMessage?.ephemeral === true);
+    await env.until(() => interaction.replyMessage?.title?.() === 'Ping eredmények', { maxMs: 10_000 });
+    const message = interaction.replyMessage;
+    const embed = message?.embedJson?.[0] ?? {};
+    const latency = message?.field('Válaszidők') ?? '';
+    check('a régi embed: cím, állapotszöveg, Válaszidők mező, üzemidő a láblécben, időbélyeg',
+      embed.title === 'Ping eredmények' && embed.description === 'Minden rendben, a bot gyorsan reagál.'
+      && /^Üzemidő: /.test(embed.footer?.text ?? '') && Boolean(embed.timestamp) && !message.v2, JSON.stringify(embed));
+    check('a régi sorok: jelerősség-emoji, a szám kódként (WS, oda-vissza, adatbázis)',
+      /^<:pinggood:\d+> Élő kapcsolat \(WS\): `87 ms`$/m.test(latency)
+      && /^<:ping(good|mid|bad):\d+> Üzenet oda-vissza: `\d+ ms`$/m.test(latency)
+      && /^<:ping(good|mid|bad):\d+> Adatbázis: `\d+ ms`$/m.test(latency), latency);
+    check('a régi zöld szín, ha minden gyors', embed.color === 0x16a34a, String(embed.color));
+    check('mint régen: a csatornában mindenki látja, a „Pingelés...” helyén az eredmény', message.ephemeral === false && !message.content, message.content);
+    check('Újramérés gomb', message.activeButtons().some((button) => button.customId === 'ping:refresh' && button.label === 'Újramérés'), JSON.stringify(message.buttons()));
+
+    world.client.ws = { ping: 220 };
+    await env.advance(4000);
+    const press = world.press(owner, message, 'ping:refresh');
+    await env.until(() => /`220 ms`/.test(message.field('Válaszidők') ?? ''), { maxMs: 5000 });
+    check('az újramérés frissíti a kártyát (közepes WS → sárga)', /<:pingmid:\d+> Élő kapcsolat \(WS\): `220 ms`/.test(message.field('Válaszidők') ?? '')
+      && message.embedJson[0]?.color === 0xf59e0b && message.embedJson[0]?.description === 'A bot működik, de egy kicsit lassabb a szokásosnál.', message.text());
+    check('a gombnyomás nyugtázva (deferUpdate)', press.calls.includes('deferUpdate'), JSON.stringify(press.calls));
+    await env.advance(61_000);
+    await env.until(() => message.buttons().length === 0, { maxMs: 5000 });
+    check('egy perc után a gomb eltűnik, az eredmény marad', message.buttons().length === 0 && message.title() === 'Ping eredmények');
+
     const member = await env.user('PingTag');
     const denied = world.command(admin, member, { subcommand: 'ping' });
     await env.until(() => Boolean(denied.replyMessage?.text()), { maxMs: 5000 });
-    check('rang nélkül: nincs hozzáférés', /csak adminisztrátorok/.test(denied.replyMessage?.text() ?? ''));
+    check('rang nélkül: nincs hozzáférés (csak a hívó látja)', /csak adminisztrátorok/.test(denied.replyMessage?.text() ?? '') && denied.replyMessage?.ephemeral === true);
   });
 
   await section('U5 megszűnt parancsok (a 2026-11-18-i szűrés után a régi nevek még a naplóban vannak)', async () => {

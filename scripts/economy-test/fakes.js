@@ -79,6 +79,7 @@ class FakeMessage {
   constructor(world, channel, payload, { author = null, ephemeral = false, loading = false } = {}) {
     this.world = world;
     this.id = nextId();
+    this.createdTimestamp = Date.now();
     this.channel = channel;
     this.channelId = channel?.id ?? null;
     this.guildId = world.guild.id;
@@ -349,6 +350,8 @@ class FakeInteraction {
     this.kind = kind; // 'command' | 'button'
     this.id = nextId();
     this.createdAt = Date.now();
+    // Mint a discord.js-ben (a /admin ping az üzenet és a parancs időbélyegéből méri az oda-vissza időt).
+    this.createdTimestamp = this.createdAt;
     this.user = user;
     this.member = world.guild.members.cache.get(user.id) ?? null;
     this.guild = world.guild;

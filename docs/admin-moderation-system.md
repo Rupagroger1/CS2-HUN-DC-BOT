@@ -35,7 +35,7 @@ A kód: `src/commands/admin.js` (a parancs felépítése és az útválasztás),
 | `ticket panel / lezárás` | Ticketpanel újraküldése, ticket lezárása. | Próbaidős |
 | `nyereményjáték befejezés / újrasorsolás / jelentkezők` | A befejezés azonnal sorsol; az újrasorsolás kihagyja a korábbi nyertest. Indítás: a `/nyereményjáték` paranccsal (adminként a `csatorna` opcióval más szobába is). | Próbaidős |
 | `parancshasználat` | Melyik parancsot hányszor és hány különböző tag használta az elmúlt 30 napban; a 30 napja senki által nem használt parancsok külön listában, a megszűnt parancsok (pl. a 2026-11-18-i szűrés után a `/event-toplista`) régi hívásai egy külön sorban (a parancsnaplóból, `commandUsageLog.js`). Ugyanez a telepítési napló végén is megjelenik. | Admin |
-| `ping` | A bot válaszideje: élő kapcsolat (WS), üzenet oda-vissza, adatbázis, üzemidő (2026-11-18-ig önálló `/ping`). | Próbaidős |
+| `ping` | A bot válaszideje: élő kapcsolat (WS), üzenet oda-vissza, adatbázis, üzemidő, Újramérés gombbal. Ugyanúgy néz ki, mint a 2026-11-18-ig önálló `/ping` (a tulajdonos kérésére), és mint az, a csatornában mindenki látja. | Próbaidős |
 | `teszt cs2-frissítés / heti-xp` | Előnézetek, alapból csak az adminisztrátor látja. | Próbaidős |
 
 A **Támogató** rang külön, a `/nyereményjáték` paranccsal indíthat nyereményjátékot (az adminok is): a poszt mindig a
