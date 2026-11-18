@@ -11,7 +11,10 @@
 //
 // Lezárás pénz szempontjából (minden ág egyszer fut: a fázis „done” lesz és mentődik, mielőtt bármi jóváíródna):
 //   - győzelem: a győztes megkapja a kasszát;
-//   - gyülekezés (még nem volt párbaj) GATHER_MS-nál tovább: mindkét tét visszajár;
+//   - gyülekezés (még nem volt párbaj) GATHER_MS-nál tovább: ha a gyülekezés alatt csak az egyik fél volt fent a szerveren,
+//     a másik egyszer sem, a megjelent fél nyer (a tulajdonos döntése, 2026-11-18: „aki ott volt, az kapja”); minden más
+//     esetben (mindketten fent voltak, de nem párosította őket, egyikük sem jött, a plugin közben kiesett, vagy a bot
+//     újraindult, így a jelenlét nem teljes) mindkét tét visszajár;
 //   - a sorozat közben az egyik fél ABSENT_MS-nál tovább nincs a szerveren, a másik ott van: a jelenlévő nyer (feladás);
 //     ha egyik sincs ott: mindkét tét visszajár;
 //   - a plugin PLUGIN_SILENT_MS-nál tovább nem jelentkezik (a szerver leállt): mindkét tét visszajár (senki nem bűnhődik a
@@ -60,6 +63,8 @@ class ArenaChallenges extends EventEmitter {
         if (!entry?.id || entry.phase === 'done') continue;
         // Újraindulás után mindkét fél kap egy türelmi időt (a jelenlétüket a plugin hamarosan újra jelenti).
         entry.lastSeen = { a: now, b: now };
+        // A leállás alatt nem láttuk, ki volt fent: a gyülekezés lejártakor senki nem nyerhet „nem jött el” címen.
+        if (entry.phase === 'gathering') entry.presenceGap = true;
         this.challenges.set(entry.id, entry);
       }
       if (this.challenges.size) console.log(`Kihívás: ${this.challenges.size} folyamatban lévő kihívás visszatöltve.`);
@@ -119,6 +124,9 @@ class ArenaChallenges extends EventEmitter {
       acceptedAt: now,
       startedAt: null,
       lastSeen: { a: 0, b: 0 },
+      // A gyülekezés alatt fent volt-e a szerveren (legalább egy lekérdezéskor); presenceGap: volt-e vakfolt a figyelésben.
+      gatherSeen: { a: false, b: false },
+      presenceGap: false,
       channelId,
       messageId,
       result: null,
@@ -142,12 +150,28 @@ class ArenaChallenges extends EventEmitter {
   // GET /challenges?online=…: a jelenlét feljegyzése, és a futó kihívások a pluginnak.
   pollFromServer(onlineSteamIds = []) {
     const now = this.now();
+    // Ha a plugin két lekérdezése között PLUGIN_FRESH_MS-nál több telt el, közben valaki észrevétlenül fent lehetett.
+    const gap = this.lastPollAt > 0 && now - this.lastPollAt > PLUGIN_FRESH_MS;
     this.lastPollAt = now;
     const online = new Set(onlineSteamIds.map(String));
+    let changed = false;
     for (const challenge of this.active()) {
       if (online.has(challenge.a.steamId64)) challenge.lastSeen.a = now;
       if (online.has(challenge.b.steamId64)) challenge.lastSeen.b = now;
+      if (challenge.phase !== 'gathering') continue;
+      challenge.gatherSeen ??= { a: false, b: false };
+      if (gap && !challenge.presenceGap) {
+        challenge.presenceGap = true;
+        changed = true;
+      }
+      for (const side of ['a', 'b']) {
+        if (!challenge.gatherSeen[side] && online.has(challenge[side].steamId64)) {
+          challenge.gatherSeen[side] = true;
+          changed = true;
+        }
+      }
     }
+    if (changed) this.save();
     return this.active().map((c) => ({
       id: c.id,
       a: c.a.steamId64,
@@ -207,6 +231,7 @@ class ArenaChallenges extends EventEmitter {
   }
 
   // A győztes viszi a kasszát. reason: won (megnyerte) | absent (az ellenfél elhagyta a szervert)
+  //                            | no_show (az ellenfél a gyülekezés alatt egyszer sem jött fel a szerverre)
   async settle(challenge, side, reason) {
     if (challenge.phase === 'done') return;
     challenge.phase = 'done';
@@ -241,6 +266,17 @@ class ArenaChallenges extends EventEmitter {
     return { ok: true };
   }
 
+  // A gyülekezés lejártakor: ha csak az egyik fél jött fel a szerverre, ő nyer ('a' | 'b'), különben null (visszajár).
+  // Csak teljes megfigyelés mellett: a plugin most is él, és a gyülekezés alatt nem volt sem kiesése, sem bot-újraindulás.
+  noShowWinner(challenge, now = this.now()) {
+    const seen = challenge.gatherSeen;
+    if (!seen || challenge.presenceGap) return null;
+    if (!this.lastPollAt || now - this.lastPollAt > PLUGIN_FRESH_MS) return null;
+    if (seen.a === true && seen.b === false) return 'a';
+    if (seen.b === true && seen.a === false) return 'b';
+    return null;
+  }
+
   // Időzített ellenőrzés: lejárat, távollét, néma szerver, felső időkorlát.
   async tick() {
     await this.load();
@@ -258,8 +294,11 @@ class ArenaChallenges extends EventEmitter {
       }
       if (challenge.phase === 'gathering') {
         if (now - challenge.acceptedAt > GATHER_MS) {
+          const side = this.noShowWinner(challenge, now);
           // eslint-disable-next-line no-await-in-loop
-          await this.refund(challenge, 'expired');
+          if (side) await this.settle(challenge, side, 'no_show');
+          // eslint-disable-next-line no-await-in-loop
+          else await this.refund(challenge, 'expired');
         }
         continue;
       }

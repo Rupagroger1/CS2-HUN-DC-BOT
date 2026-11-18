@@ -1067,7 +1067,7 @@
       "category": "cs2",
       "summary": "1v1 párbaj-sorozat egy kiválasztott ellenfél ellen a CS2 szerveren, kreditre: aki előbb nyer, viszi mindkét tétet.",
       "details": [
-        "Kihívsz egy tagot egy tétre; ha elfogadja, mindkettőtök tétje letétbe kerül. Lépjetek fel a szerverre (15 percetek van): amint mindketten játszotok, a szerver a következő szabad arénában egymás ellen párosít titeket, és a sorozat végéig mindig egymást kapjátok.",
+        "Kihívsz egy tagot egy tétre; ha elfogadja, mindkettőtök tétje letétbe kerül. Lépjetek fel a szerverre (15 percetek van; aki nem jön fel, miközben a másik fent van, elveszíti a tétjét): amint mindketten játszotok, a szerver a következő szabad arénában egymás ellen párosít titeket, és a sorozat végéig mindig egymást kapjátok.",
         "Aki előbb éri el a megadott győzelemszámot, viszi a kasszát. A Discordos kártya élőben mutatja az állást, a végén a bot kihirdeti a győztest. Mindkettőtöknek össze kell kötnie a Steam-fiókját a `/párosítás` paranccsal."
       ],
       "options": {
@@ -1098,7 +1098,11 @@
               "A tét visszajár"
             ],
             [
-              "15 perc alatt nem indul el a sorozat",
+              "15 perc alatt csak az egyikőtök jön fel a szerverre",
+              "Aki feljött, nyer és viszi a kasszát"
+            ],
+            [
+              "15 perc alatt nem indul el a sorozat, de mindketten fent voltatok (vagy egyikőtök sem)",
               "Mindkét tét visszajár"
             ],
             [

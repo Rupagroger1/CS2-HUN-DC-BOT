@@ -50,13 +50,13 @@ function subtitle(view) {
   const b = view.b?.name ?? 'Ellenfél';
   switch (view.phase) {
     case 'pending': return `${a} kihívta ${b} játékost egy 1v1 sorozatra a szerveren.`;
-    case 'gathering': return 'Lépjetek fel a szerverre, és a szerver összepárosít titeket!';
+    case 'gathering': return 'Lépjetek fel a szerverre! Aki nem jön fel időben, elveszíti a tétjét.';
     case 'live': return `Folyik a sorozat: aki előbb ér el ${view.firstTo} győzelmet, viszi a kasszát.`;
     case 'won': {
       const winner = view.winnerSide === 'a' ? a : b;
-      return view.reason === 'absent'
-        ? `${winner} nyert: az ellenfele elhagyta a szervert.`
-        : `${winner} megnyerte a sorozatot, és viszi a kasszát.`;
+      if (view.reason === 'absent') return `${winner} nyert: az ellenfele elhagyta a szervert.`;
+      if (view.reason === 'no_show') return `${winner} nyert: az ellenfele nem jött fel a szerverre.`;
+      return `${winner} megnyerte a sorozatot, és viszi a kasszát.`;
     }
     default: return (REFUND_TEXT[view.reason] ?? (() => 'A kihívás lezárult.'))(view);
   }

@@ -847,7 +847,10 @@ Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a t
 - **Sorozat:** a két fél közötti minden párbaj számít (a feladás is): aki előbb éri el a győzelmek számát (1, 2 vagy 3),
   viszi a kasszát (2 × tét). A Discordos kártya élőben mutatja az állást, a végén a csatornában eredményhirdetés.
 - **Lezárás, ha nem fejeződik be:**
-  - 15 perc gyülekezés után nem indult el: mindkét tét visszajár;
+  - 15 perc gyülekezés után nem indult el: ha csak az egyikük jött fel a szerverre (a másik egyszer sem), a megjelent
+    nyer és viszi a kasszát (a tulajdonos döntése, 2026-11-18); ha mindketten fent voltak, vagy egyikük sem, mindkét tét
+    visszajár. Ha a figyelésben vakfolt volt (a plugin 2 percnél tovább nem kérdezett, vagy a bot újraindult), nem tudni
+    biztosan, ki volt fent, ezért ilyenkor is visszajár;
   - a sorozat közben valaki 3 percnél tovább nincs a szerveren (vagy néző/AFK): az ellenfele nyer;
   - ha egyikük sincs fent: visszajár;
   - ha a szerver 5 percig nem jelentkezik: visszajár;
