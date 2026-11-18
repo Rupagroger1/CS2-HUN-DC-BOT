@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/leaderboardCard.js, src/services/levelUpCard.js, src/services/seasonDecor.js) a böngészőben. Forrás-ujjlenyomat: d9f961f4724d
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/leaderboardCard.js, src/services/levelUpCard.js, src/services/seasonDecor.js) a böngészőben. Forrás-ujjlenyomat: e9588b744329
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -2338,7 +2338,7 @@ const RANK_CARD = {
   barOffset: 18,
   barHeight: 12,
 };
-const RANK_CARD_MUTED = '#b7c7e8';
+const RANK_CARD_MUTED = '#c9d6ee';
 const RANK_CARD_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 
 // A témák az eredeti 1000 px-es kártyára készültek, abszolút koordinátákkal: egyenletes nagyítással, középre
@@ -2773,7 +2773,8 @@ const IMAGE_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const IMAGE_HEADING_FONT = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
 const IMAGE_NAME_FONT = '"Noto Sans", "DejaVu Sans", "Arial", sans-serif';
 const IMAGE_TEXT = '#eef4ff';
-const IMAGE_MUTED = '#b7c7e8';
+// A másodlagos szöveg színe: a Discord a kártyát a felére kicsinyíti, ezért elég világos kell legyen.
+const IMAGE_MUTED = '#c9d6ee';
 const IMAGE_ROW_FILL = 'rgba(18, 31, 55, 0.84)';
 const IMAGE_ROW_STROKE = 'rgba(172, 206, 255, 0.13)';
 
@@ -4288,7 +4289,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "d9f961f4724d",
+    version: "e9588b744329",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,

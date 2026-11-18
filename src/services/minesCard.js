@@ -18,7 +18,7 @@ const { drawDisplayText, drawPlainText, drawSparkle } = require('./blackjackCard
 const WIDTH = 1100;
 const HEIGHT = 340;
 const OUTER_RADIUS = 26;
-const TILE = { y: 150, height: 160, gap: 16, padding: 36 };
+const TILE = { y: 150, height: 160, gap: 14, padding: 30 };
 
 const STYLE = {
   playing: { title: 'AKNAMEZŐ', accent: '#7fb4ff', glow: 0.16 },
@@ -30,7 +30,8 @@ const COLORS = {
   gold: '#ffd166',
   win: '#8af0c6',
   loss: '#ff8a95',
-  muted: 'rgba(214, 224, 242, 0.78)',
+  muted: 'rgba(226, 233, 247, 0.9)',
+  label: 'rgba(255, 255, 255, 0.85)',
 };
 
 function formatMultiplier(value) {
@@ -66,20 +67,21 @@ function drawTile(ctx, x, width, { label, value, sub, valueColor = '#ffffff', ac
     ctx.stroke();
     ctx.restore();
   }
-  const innerX = x + 22;
-  const innerWidth = width - 44;
+  const innerX = x + 20;
+  const innerWidth = width - 40;
   drawDisplayText(ctx, label, innerX, y + 36, {
-    size: 26, minSize: 20, maxWidth: innerWidth, color: 'rgba(255, 255, 255, 0.72)', spacing: 4,
+    size: 26, minSize: 22, maxWidth: innerWidth, color: COLORS.label, spacing: 3,
   });
   drawDisplayText(ctx, value, innerX, y + 92, {
     size: 60, minSize: 30, maxWidth: innerWidth, color: valueColor,
     glow: accent ? { color: rgba(accent, 0.5), blur: 18 } : null,
   });
-  // Az alsó sor a csempe szélességéhez igazodik (20-ról legfeljebb 15 képpontig kisebb, csak utána vág).
-  let subSize = 20;
+  // Az alsó sor a csempe szélességéhez igazodik (22-ről legfeljebb 20 képpontig kisebb, csak utána vág): a Discord a
+  // kártyát a felére kicsinyíti, ennél kisebb szöveg ott már nem olvasható.
+  let subSize = 22;
   ctx.save();
   ctx.font = `600 ${subSize}px "DejaVu Sans", "Noto Sans", sans-serif`;
-  while (subSize > 15 && ctx.measureText(sub).width > innerWidth) {
+  while (subSize > 20 && ctx.measureText(sub).width > innerWidth) {
     subSize -= 1;
     ctx.font = `600 ${subSize}px "DejaVu Sans", "Noto Sans", sans-serif`;
   }
@@ -105,17 +107,22 @@ async function renderMinesCard(view) {
   glow.addColorStop(0, rgba(style.accent, style.glow));
   glow.addColorStop(1, rgba(style.accent, 0));
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, WIDTH, 200);
+  // A teljes kártyára: a fény a folt széléig fokozatosan halványul (egy kisebb téglalap vízszintes vonalat hagyna).
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   drawDisplayText(ctx, style.title, WIDTH / 2, 62, {
     size: 64, minSize: 40, maxWidth: WIDTH - 260, color: '#ffffff', align: 'center', spacing: 10,
     glow: { color: rgba(style.accent, 0.7), blur: 28 },
   });
-  drawPlainText(ctx, subtitle(view), WIDTH / 2, 116, {
-    size: 22, weight: 600, color: COLORS.muted, align: 'center', maxWidth: WIDTH - 120,
+  drawPlainText(ctx, subtitle(view), WIDTH / 2, 118, {
+    size: 24, weight: 600, color: COLORS.muted, align: 'center', maxWidth: WIDTH - 100,
   });
+  // Fent a két sarokban: balra az egyenleg (ha ismert), jobbra a játékos neve.
+  if (view.balance != null && view.status !== 'playing') {
+    drawPlainText(ctx, `Egyenleg: ${formatNumber(view.balance)}`, 30, 34, { size: 22, weight: 700, color: COLORS.muted, align: 'left', maxWidth: 260 });
+  }
   if (view.name) {
-    drawPlainText(ctx, view.name, WIDTH - 36, 34, { size: 20, weight: 700, color: 'rgba(214, 224, 242, 0.6)', align: 'right', maxWidth: 260 });
+    drawPlainText(ctx, view.name, WIDTH - 30, 34, { size: 22, weight: 700, color: COLORS.muted, align: 'right', maxWidth: 260 });
   }
   if (view.status === 'cashed') {
     drawSparkle(ctx, 250, 52, 12, COLORS.gold);
@@ -132,27 +139,27 @@ async function renderMinesCard(view) {
   drawTile(ctx, xAt(2), width, {
     label: 'SZORZÓ',
     value: formatMultiplier(view.multiplier),
-    sub: view.status === 'playing' && view.next ? `következő: ${formatMultiplier(view.next)}` : (view.status === 'playing' ? 'minden mező megvan' : 'a kör vége'),
+    sub: view.status === 'playing' && view.next ? `következő ${formatMultiplier(view.next)}` : (view.status === 'playing' ? 'minden mező megvan' : 'a kör vége'),
   });
   if (view.status === 'playing') {
     drawTile(ctx, xAt(3), width, {
       label: 'KISZÁLLÁS', value: view.picks ? formatNumber(view.payout) : '–',
-      sub: view.picks ? 'ha most kiszállsz' : 'előbb lépj egy mezőre', valueColor: COLORS.gold, accent: view.picks ? COLORS.gold : null,
+      sub: view.picks ? 'ha most kiszállsz' : 'lépj egy mezőre', valueColor: COLORS.gold, accent: view.picks ? COLORS.gold : null,
     });
   } else if (view.status === 'cashed') {
     drawTile(ctx, xAt(3), width, {
       label: 'NYEREMÉNY', value: `+${formatNumber(view.payout)}`,
-      sub: view.balance == null ? 'kredit' : `egyenleg: ${formatNumber(view.balance)}`, valueColor: COLORS.win, accent: COLORS.gold,
+      sub: 'kredit jóváírva', valueColor: COLORS.win, accent: COLORS.gold,
     });
   } else if (view.status === 'refunded') {
     drawTile(ctx, xAt(3), width, {
       label: 'VISSZAJÁRT', value: formatNumber(view.stake),
-      sub: view.balance == null ? 'kredit' : `egyenleg: ${formatNumber(view.balance)}`,
+      sub: 'kredit',
     });
   } else {
     drawTile(ctx, xAt(3), width, {
       label: 'VESZTESÉG', value: `−${formatNumber(view.stake)}`,
-      sub: view.balance == null ? 'kredit' : `egyenleg: ${formatNumber(view.balance)}`, valueColor: COLORS.loss, accent: '#ff5a67',
+      sub: 'kredit', valueColor: COLORS.loss, accent: '#ff5a67',
     });
   }
 

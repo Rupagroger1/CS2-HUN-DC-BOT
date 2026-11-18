@@ -18,7 +18,7 @@ const COLORS = {
   divider: 'rgba(172, 206, 255, 0.12)',
   text: '#eef4ff',
   secondary: '#b4c3df',
-  muted: '#91a2c2',
+  muted: '#b9c7e2',
 };
 
 // Az Inter változtatható betű: a vastagságot a „wght” tengely adja, a ctx.font súlya csak a

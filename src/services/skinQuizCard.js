@@ -16,7 +16,7 @@ const { drawDisplayText, drawPlainText, drawSparkle } = require('./blackjackCard
 const { imageUrl, formatUsd } = require('./skinQuizPool');
 
 const WIDTH = 1100;
-const HEIGHT = 560;
+const HEIGHT = 596;
 const OUTER_RADIUS = 26;
 const PANEL = { y: 104, width: 500, height: 356 };
 const PANEL_X = { left: 36, right: WIDTH - 36 - 500 };
@@ -26,9 +26,17 @@ const COLORS = {
   win: '#3ddc84',
   loss: '#ff5a67',
   gold: '#ffd166',
-  muted: 'rgba(214, 224, 242, 0.72)',
+  muted: 'rgba(226, 233, 247, 0.92)',
+  label: 'rgba(255, 255, 255, 0.88)',
   accent: '#7fb4ff',
 };
+
+// A ritkaság színe szövegként: világosítva, hogy a sötét háttéren a kicsinyített képen is jól olvasható legyen.
+function textTone(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c + (255 - c) * 0.45);
+  return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
 
 // A Steam ritkaság-színei (a tétel típusából, pl. „Covert Rifle”, „★ Extraordinary Gloves”).
 function rarityColor(type = '') {
@@ -126,13 +134,14 @@ function drawSkinImage(ctx, image, cx, top, label, color) {
   });
 }
 
-function drawTag(ctx, text, x, y, color) {
+function drawTag(ctx, text, x, y, color, { alignRight = false } = {}) {
   ctx.save();
-  ctx.font = `900 17px ${DISPLAY_FONT}`;
-  const width = Math.max(96, ctx.measureText(text).width + 34);
+  ctx.font = `900 22px ${DISPLAY_FONT}`;
+  const width = Math.max(110, ctx.measureText(text).width + text.length * 2 + 36);
   ctx.restore();
-  fillRoundedRect(ctx, x, y, width, 32, 16, rgba(color, 0.22), rgba(color, 0.9));
-  drawDisplayText(ctx, text, x + width / 2, y + 16, { size: 17, color: '#ffffff', align: 'center', spacing: 2 });
+  const left = alignRight ? x - width : x;
+  fillRoundedRect(ctx, left, y, width, 40, 20, rgba(color, 0.32), rgba(color, 0.95));
+  drawDisplayText(ctx, text, left + width / 2, y + 20, { size: 22, color: '#ffffff', align: 'center', spacing: 2 });
 }
 
 function drawSide(ctx, side, view) {
@@ -151,7 +160,7 @@ function drawSide(ctx, side, view) {
   const chosen = view.chosen === side;
 
   ctx.save();
-  if (revealed && !isPricier) ctx.globalAlpha = 0.62;
+  if (revealed && !isPricier) ctx.globalAlpha = 0.82;
   drawPanel(ctx, x, y, width, height);
   // Ritkaság-sáv és fény a kép mögött.
   ctx.save();
@@ -167,9 +176,9 @@ function drawSide(ctx, side, view) {
   ctx.restore();
 
   drawSkinImage(ctx, image, cx, y + IMAGE_BOX.top, info.weapon.replace(/^★\s*/, ''), color);
-  drawPlainText(ctx, info.weapon, cx, y + 258, { size: 20, weight: 700, color: COLORS.muted, align: 'center', maxWidth: width - 40 });
-  drawPlainText(ctx, info.skin, cx, y + 290, { size: 30, weight: 800, color: '#ffffff', align: 'center', maxWidth: width - 40 });
-  if (info.meta) drawPlainText(ctx, info.meta, cx, y + 322, { size: 18, weight: 600, color: rgba(color, 0.95), align: 'center', maxWidth: width - 40 });
+  drawPlainText(ctx, info.weapon, cx, y + 256, { size: 24, weight: 700, color: COLORS.muted, align: 'center', maxWidth: width - 40 });
+  drawPlainText(ctx, info.skin, cx, y + 291, { size: 32, weight: 800, color: '#ffffff', align: 'center', maxWidth: width - 40 });
+  if (info.meta) drawPlainText(ctx, info.meta, cx, y + 326, { size: 22, weight: 700, color: textTone(color), align: 'center', maxWidth: width - 40 });
   ctx.restore();
 
   if (revealed) {
@@ -180,7 +189,7 @@ function drawSide(ctx, side, view) {
     drawDisplayText(ctx, priceText, cx, y + 206, {
       size: 38, minSize: 24, maxWidth: pillWidth - 24, color: isPricier ? COLORS.win : 'rgba(255, 255, 255, 0.8)', align: 'center',
     });
-    if (isPricier) drawTag(ctx, 'DRÁGÁBB', x + 18, y + 18, COLORS.win);
+    if (isPricier) drawTag(ctx, 'DRÁGÁBB', x + 16, y + 16, COLORS.win);
   }
   // A választott oldal kerete: zöld, ha eltalálta, piros, ha nem; kérdés közben nincs.
   if (revealed && chosen) {
@@ -193,7 +202,7 @@ function drawSide(ctx, side, view) {
     drawRoundedRect(ctx, x + 2, y + 2, width - 4, height - 4, 22);
     ctx.stroke();
     ctx.restore();
-    drawTag(ctx, good ? 'A TIPPED ✓' : 'A TIPPED ✗', x + width - 18 - 150, y + 18, good ? COLORS.win : COLORS.loss);
+    drawTag(ctx, good ? 'A TIPPED ✓' : 'A TIPPED ✗', x + width - 16, y + 16, good ? COLORS.win : COLORS.loss, { alignRight: true });
   }
 }
 
@@ -208,16 +217,16 @@ function subtitle(view) {
 
 function drawChip(ctx, label, value, right, y, color) {
   ctx.save();
-  ctx.font = `900 18px ${DISPLAY_FONT}`;
+  ctx.font = `900 22px ${DISPLAY_FONT}`;
   const labelWidth = ctx.measureText(label).width + Math.max(0, label.length - 1) * 2;
-  ctx.font = `800 24px ${IMAGE_FONT}`;
+  ctx.font = `800 28px ${IMAGE_FONT}`;
   const valueWidth = ctx.measureText(String(value)).width;
   ctx.restore();
-  const width = labelWidth + valueWidth + 46;
+  const width = labelWidth + valueWidth + 52;
   const x = right - width;
-  fillRoundedRect(ctx, x, y, width, 44, 22, 'rgba(10, 16, 32, 0.55)', rgba(color, 0.55));
-  drawDisplayText(ctx, label, x + 18, y + 22, { size: 18, color: 'rgba(255, 255, 255, 0.62)', spacing: 2 });
-  drawPlainText(ctx, String(value), x + 28 + labelWidth, y + 22, { size: 24, weight: 800, color, align: 'left', maxWidth: valueWidth + 4 });
+  fillRoundedRect(ctx, x, y, width, 52, 26, 'rgba(10, 16, 32, 0.7)', rgba(color, 0.7));
+  drawDisplayText(ctx, label, x + 20, y + 26, { size: 22, color: COLORS.label, spacing: 2 });
+  drawPlainText(ctx, String(value), x + 32 + labelWidth, y + 26, { size: 28, weight: 800, color, align: 'left', maxWidth: valueWidth + 4 });
   return x;
 }
 
@@ -245,9 +254,9 @@ async function renderSkinQuizCard(view) {
   // Fejléc: cím balra, sorozat / pont / rekord jobbra.
   const title = { question: 'MELYIK DRÁGÁBB?', correct: 'HELYES!' }[view.phase] ?? (view.phase === 'timeout' ? 'LEJÁRT AZ IDŐ' : 'NEM TALÁLT!');
   let chipLeft = WIDTH - 40;
-  chipLeft = drawChip(ctx, 'REKORD', formatNumber(Math.max(view.best ?? 0, view.streak ?? 0)), chipLeft, 30, COLORS.gold) - 12;
-  chipLeft = drawChip(ctx, 'PONT', formatNumber(view.points ?? 0), chipLeft, 30, '#ffffff') - 12;
-  chipLeft = drawChip(ctx, 'SOROZAT', formatNumber(view.streak ?? 0), chipLeft, 30, accent) - 12;
+  chipLeft = drawChip(ctx, 'REKORD', formatNumber(Math.max(view.best ?? 0, view.streak ?? 0)), chipLeft, 26, COLORS.gold) - 12;
+  chipLeft = drawChip(ctx, 'PONT', formatNumber(view.points ?? 0), chipLeft, 26, '#ffffff') - 12;
+  chipLeft = drawChip(ctx, 'SOROZAT', formatNumber(view.streak ?? 0), chipLeft, 26, accent) - 12;
   drawDisplayText(ctx, title, 40, 52, {
     size: 46, minSize: 28, maxWidth: chipLeft - 60, color: '#ffffff', spacing: 3, glow: { color: rgba(accent, 0.6), blur: 22 },
   });
@@ -272,16 +281,16 @@ async function renderSkinQuizCard(view) {
   }
 
   // Lábléc: magyarázó sor és a forrás.
-  drawPanel(ctx, 36, 476, WIDTH - 72, 66);
-  drawPlainText(ctx, subtitle(view), WIDTH / 2, 499, {
-    size: 21, weight: 700, color: view.phase === 'wrong' || view.phase === 'timeout' ? '#ffd6da' : '#eef4ff', align: 'center', maxWidth: WIDTH - 120,
+  drawPanel(ctx, 36, 476, WIDTH - 72, 96);
+  drawPlainText(ctx, subtitle(view), WIDTH / 2, 506, {
+    size: 25, weight: 700, color: view.phase === 'wrong' || view.phase === 'timeout' ? '#ffd6da' : '#eef4ff', align: 'center', maxWidth: WIDTH - 120,
   });
   const date = view.pricesAt ? new Date(view.pricesAt) : null;
   const dateText = date && Number.isFinite(date.getTime())
     ? `, ${date.getUTCFullYear()}. ${String(date.getUTCMonth() + 1).padStart(2, '0')}. ${String(date.getUTCDate()).padStart(2, '0')}.`
     : '';
-  drawPlainText(ctx, `Árak: Steam piac, legalacsonyabb eladási ár (USD)${dateText}`, WIDTH / 2, 526, {
-    size: 15, weight: 600, color: 'rgba(214, 224, 242, 0.5)', align: 'center', maxWidth: WIDTH - 120,
+  drawPlainText(ctx, `Árak: Steam piac, legalacsonyabb eladási ár (USD)${dateText}`, WIDTH / 2, 545, {
+    size: 22, weight: 700, color: 'rgba(214, 224, 242, 0.84)', align: 'center', maxWidth: WIDTH - 120,
   });
 
   ctx.restore();

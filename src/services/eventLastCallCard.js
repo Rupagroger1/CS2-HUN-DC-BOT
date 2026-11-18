@@ -142,7 +142,7 @@ function drawAlert(ctx, x, y, width, { waiting, minPoints, endTime, now }) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 20px ${IMAGE_HEADING_FONT}`;
+  ctx.font = `800 22px ${IMAGE_HEADING_FONT}`;
   ctx.letterSpacing = '4px';
   ctx.fillStyle = IMAGE_TEXT;
   ctx.fillText('TAG', badgeX + badgeW / 2 + 2, badgeY + badgeH - 22);
@@ -151,11 +151,11 @@ function drawAlert(ctx, x, y, width, { waiting, minPoints, endTime, now }) {
   // Jobbra a szöveg: mi a helyzet, mikor a sorsolás, mi a teendő.
   const textX = badgeX + badgeW + 26;
   const maxWidth = x + width - 28 - textX;
-  const label = hot ? 'MEGVAN A PONTJA, DE MÉG NINCS BENT A SORSOLÁSBAN' : 'MINDENKI BENT VAN, AKINEK MEGVAN A PONTJA';
+  const label = hot ? 'MEGVAN A PONTJUK, DE MÉG NEM JELENTKEZTEK' : 'MINDENKI BENT VAN, AKINEK MEGVAN A PONTJA';
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 19px ${IMAGE_FONT}`;
+  ctx.font = `800 22px ${IMAGE_FONT}`;
   ctx.letterSpacing = '1.5px';
   ctx.fillStyle = hot ? ATTENTION : GREEN;
   ctx.fillText(truncateToWidth(ctx, label, maxWidth), textX, y + 40);
@@ -179,7 +179,7 @@ function drawAlert(ctx, x, y, width, { waiting, minPoints, endTime, now }) {
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = `600 21px ${IMAGE_FONT}`;
+  ctx.font = `700 22px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
   ctx.fillText(truncateToWidth(ctx, hint, maxWidth), textX, y + 124);
   ctx.restore();
@@ -204,7 +204,7 @@ function drawFooter(ctx, x, y, width, { hidden }) {
   ctx.font = `700 24px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_TEXT;
   ctx.fillText(truncateToWidth(ctx, 'Jelentkezés: a lenti „Jelentkezés / állásom” gombbal', leftMax), x + 28, midY - 14);
-  ctx.font = `600 19px ${IMAGE_FONT}`;
+  ctx.font = `700 22px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
   const long = 'Ha már bent vagy, nincs teendőd · Állásod: /event · Toplista: /event-toplista';
   const hint = ctx.measureText(long).width <= leftMax ? long : 'Ha már bent vagy, nincs teendőd · Állásod: /event';

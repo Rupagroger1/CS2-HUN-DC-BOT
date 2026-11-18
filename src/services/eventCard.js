@@ -188,7 +188,8 @@ function drawStatTile(ctx, x, y, width, height, { value, label, sub = null, colo
   ctx.fillStyle = IMAGE_TEXT;
   ctx.fillText(value, innerX, sub ? y + 76 : y + 82);
   if (sub) {
-    ctx.font = `600 18px ${IMAGE_FONT}`;
+    // 21 képpontról legfeljebb 18-ig kisebb, csak utána vág (a keskeny csempében is olvasható maradjon).
+    ctx.font = fitTextToWidth(ctx, sub, { maxWidth: width - 44, baseSize: 21, minSize: 18, weight: 700, fontFamily: IMAGE_FONT }).font;
     ctx.fillStyle = IMAGE_MUTED;
     ctx.fillText(truncateToWidth(ctx, sub, width - 44), innerX, y + 106);
   }
@@ -358,13 +359,13 @@ function drawProgress(ctx, x, y, width, { points, minPoints, maxTickets, nextHin
     if (tickets < maxTickets) ctx.fillRect(Math.round(markerX) - 1, barY - 6, 2, barHeight + 12);
     ctx.textBaseline = 'middle';
     ctx.textAlign = tickets === maxTickets ? 'right' : 'center';
-    ctx.font = `800 20px ${IMAGE_HEADING_FONT}`;
+    ctx.font = `800 23px ${IMAGE_HEADING_FONT}`;
     ctx.fillStyle = reached ? GREEN : IMAGE_TEXT;
     const labelX = tickets === maxTickets ? innerX + innerWidth : markerX;
     ctx.fillText(formatNumber(value), labelX, barY + barHeight + 22);
-    ctx.font = `600 17px ${IMAGE_FONT}`;
+    ctx.font = `700 21px ${IMAGE_FONT}`;
     ctx.fillStyle = IMAGE_MUTED;
-    ctx.fillText(tickets === 1 ? 'jelentkezés' : `${tickets} jegy`, labelX, barY + barHeight + 44);
+    ctx.fillText(tickets === 1 ? 'jelentkezés' : `${tickets} jegy`, labelX, barY + barHeight + 47);
     ctx.restore();
   }
 }
@@ -521,7 +522,7 @@ async function renderEventCard({
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 21px ${IMAGE_FONT}`;
+  ctx.font = `800 23px ${IMAGE_FONT}`;
   ctx.letterSpacing = '2px';
   ctx.fillStyle = IMAGE_MUTED;
   ctx.fillText('AKTIVITÁSI PONT', pointsCenterX, heroTop + 158);
@@ -596,12 +597,12 @@ async function renderEventCard({
   ctx.fillStyle = IMAGE_TEXT;
   const footerMidY = cursorY + FOOTER_HEIGHT / 2;
   ctx.fillText(`${formatNumber(entrants)} tag bent a sorsolásban · ${formatNumber(totalTickets)} jegy`, contentX + 28, footerMidY - 14);
-  ctx.font = `600 19px ${IMAGE_FONT}`;
+  ctx.font = `700 22px ${IMAGE_FONT}`;
   ctx.fillStyle = IMAGE_MUTED;
   ctx.fillText('Állásod: /event · Jelentkezés: a lenti gombbal', contentX + 28, footerMidY + 18);
   ctx.textAlign = 'right';
   if (chanceTickets > 0) {
-    ctx.font = `600 20px ${IMAGE_FONT}`;
+    ctx.font = `700 22px ${IMAGE_FONT}`;
     ctx.fillStyle = IMAGE_MUTED;
     ctx.fillText('ESÉLY', contentRight - 28, footerMidY - 20);
     ctx.font = `800 40px ${IMAGE_HEADING_FONT}`;

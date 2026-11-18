@@ -195,7 +195,7 @@ async function renderCoinflipCard(data) {
         size: 40, color: dim ? 'rgba(255, 255, 255, 0.45)' : (selected ? GOLD : '#ffffff'), align: 'center', spacing: 6,
       });
     }
-    drawDisplayText(ctx, 'VAGY', WIDTH / 2, stageY, { size: 34, color: 'rgba(255, 255, 255, 0.55)', align: 'center', spacing: 4 });
+    drawDisplayText(ctx, 'VAGY', WIDTH / 2, stageY, { size: 34, color: 'rgba(255, 255, 255, 0.72)', align: 'center', spacing: 4 });
   } else if (phase === 'flip') {
     const frame = Math.max(0, Math.min(2, data.frame ?? 0));
     const squash = [0.18, 0.62, 0.3][frame];
@@ -236,7 +236,7 @@ async function renderCoinflipCard(data) {
   tiles.forEach((tile, index) => {
     const x = 36 + index * (tileW + tileGap);
     drawPanel(ctx, x, tilesTop, tileW, tileH);
-    drawDisplayText(ctx, tile.label, x + 22, tilesTop + 30, { size: 25, color: 'rgba(255, 255, 255, 0.72)', spacing: 3, maxWidth: tileW - 44 });
+    drawDisplayText(ctx, tile.label, x + 22, tilesTop + 30, { size: 25, color: 'rgba(255, 255, 255, 0.86)', spacing: 3, maxWidth: tileW - 44 });
     drawDisplayText(ctx, tile.value, x + 22, tilesTop + 80, { size: 58, minSize: 28, maxWidth: tileW - 44, color: tile.color ?? '#ffffff' });
   });
 
