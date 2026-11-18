@@ -78,6 +78,7 @@ const { ArenaRatings } = require('./services/arenaRatings');
 const { ArenaLogIngest } = require('./services/arenaLog');
 const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
 const { ArenaAdmins } = require('./services/arenaAdmins');
+const { ArenaChallenges } = require('./services/arenaChallenges');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { withHungarianNames } = require('./services/commandLocales');
@@ -673,6 +674,7 @@ function registerProcessGuards() {
     arenaLogReceiver.stop();
     arenaRatings.stopRetention();
     arenaRatings.stopSeasonWatch();
+    arenaChallenges.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -697,6 +699,7 @@ function registerProcessGuards() {
     arenaLogReceiver.stop();
     arenaRatings.stopRetention();
     arenaRatings.stopSeasonWatch();
+    arenaChallenges.stop();
     lfgManager.stop();
     pugManager.stop();
     raidGuard.stop();
@@ -1414,6 +1417,10 @@ const arenaRatings = new ArenaRatings({
   backup: (reason) => databaseBackupService.runBackup(reason),
 });
 client.arenaRatings = arenaRatings;
+// A /kihívás sorozatai (1v1 a CS2 szerveren, kreditre): a letét és az állás; minden rögzített párbaj beleszámít.
+const arenaChallenges = new ArenaChallenges({ guildId: process.env.GUILD_ID ?? null });
+client.arenaChallenges = arenaChallenges;
+arenaRatings.onDuelRecorded((duel) => arenaChallenges.onDuel(duel));
 const arenaLogReceiver = new ArenaLogReceiver({
   token: process.env.ARENA_LOG_TOKEN,
   // A Pterodactyl (Cybrancee) a szerver saját portját a SERVER_PORT változóban adja át.
@@ -1425,6 +1432,8 @@ const arenaLogReceiver = new ArenaLogReceiver({
   api: arenaRatings,
   // A játékszerver adminjai a Discord-rangból és a /stat Steam-összekötésből (a CS2HUN plugin percenként kérdezi).
   admins: new ArenaAdmins(client, { guildId: process.env.GUILD_ID ?? null }),
+  // A futó kihívások a pluginnak (párosítás) és a jelenlét (ki van a szerveren).
+  challenges: arenaChallenges,
 });
 const arenaServer = new ArenaServerService(client, {
   ratings: arenaRatings,
@@ -1985,6 +1994,10 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
+  runStartupBackground('1v1 kihívások', async () => {
+    require('./commands/kihivas').attach(readyClient, arenaChallenges);
+    arenaChallenges.start();
+  });
   if (DATABASE_BACKUP_ENABLED) {
     runStartupBackground('Adatbázis backup', () => databaseBackupService.runBackup('startup'));
   }

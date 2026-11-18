@@ -8,6 +8,9 @@
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
 //     akinek nem jutott ember (2026-11-10, átnézés: a bot mindig 1000 ELO-nak számított, így az ELO szerint keresve egy
 //     1000 körüli játékos akkor is a botot kapta, ha egy másik ember is szabad volt).
+// Kihívás (/kihívás a Discordon, 2026-11-18): a kihívó párok (forced) előre kerülnek, és egymás ellen kapnak arénát, amint
+// mindketten várakoznak (az „előző ellenfél” szabály rájuk nem vonatkozik: a sorozatban újra és újra egymás ellen
+// játszanak). Akinek a párja épp egy másik párbajban van (hold), nem kap más ellenfelet: megvárja.
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -43,12 +46,25 @@ internal sealed class Matchmaker
     public void Clear() => _waiting.Clear();
 
     // A most induló párok (és kivéve őket a várakozók közül).
-    public List<(ulong A, ulong B)> TakePairs(int freeArenas, long now)
+    public List<(ulong A, ulong B)> TakePairs(int freeArenas, long now,
+        IReadOnlyCollection<(ulong A, ulong B)>? forced = null, IReadOnlySet<ulong>? hold = null)
     {
         var pairs = new List<(ulong, ulong)>();
-        // Előbb az emberek (a legrégebben várakozótól), a bot a végén: így nem „veszi el” valakitől az emberi ellenfelet.
-        var order = _waiting.Values.OrderBy(w => w.Bot).ThenBy(w => w.Since).ThenBy(w => w.Id).ToList();
         var taken = new HashSet<ulong>();
+        // Előbb a kihívó párok, ha mindketten várakoznak.
+        foreach (var (x, y) in forced ?? Array.Empty<(ulong, ulong)>())
+        {
+            if (pairs.Count >= freeArenas) break;
+            if (x == y || taken.Contains(x) || taken.Contains(y) || !_waiting.ContainsKey(x) || !_waiting.ContainsKey(y)) continue;
+            taken.Add(x);
+            taken.Add(y);
+            pairs.Add((x, y));
+        }
+        // Utána mindenki más (a párjára váró kihívó kimarad). Előbb az emberek (a legrégebben várakozótól), a bot a végén:
+        // így nem „veszi el” valakitől az emberi ellenfelet.
+        var order = _waiting.Values
+            .Where(w => !taken.Contains(w.Id) && (hold == null || !hold.Contains(w.Id)))
+            .OrderBy(w => w.Bot).ThenBy(w => w.Since).ThenBy(w => w.Id).ToList();
         foreach (var a in order)
         {
             if (pairs.Count >= freeArenas) break;

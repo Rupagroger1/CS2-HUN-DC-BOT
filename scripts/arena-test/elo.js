@@ -293,7 +293,34 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const noApi = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: local });
     await settle(noApi.start());
     check('adatforrás nélkül: 404', (await request(port2, `/cs2-api/${token}/top`, '', { method: 'GET' })).status === 404);
+    check('kihívás-szolgáltatás nélkül a /challenges: 404', (await request(port2, `/cs2-api/${token}/challenges`, '', { method: 'GET' })).status === 404);
     noApi.stop();
+  });
+
+  await section('E6c a /kihívás sorozatai a pluginnak (GET /challenges?online=…)', async () => {
+    const { ArenaChallenges } = require(src('services/arenaChallenges.js'));
+    const challenges = new ArenaChallenges({ guildId: env.world?.guild?.id ?? 'guild' });
+    challenges.loaded = true; // a próbában nincs mentett állapot
+    challenges.save = async () => {};
+    const token = 'k'.repeat(24) + '_Kihivas1';
+    const port = await freePort();
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, challenges });
+    check('elindul', await settle(receiver.start()) === true);
+    await challenges.create({
+      id: 'proba1', stake: 500, firstTo: 2,
+      a: { discordId: '111', steamId64: ID.cili, name: 'Cili' }, b: { discordId: '222', steamId64: ID.dani, name: 'Dani' },
+    });
+    const res = await request(port, `/cs2-api/${token}/challenges?online=${ID.cili},rossz`, '', { method: 'GET' });
+    let body = {};
+    try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
+    const entry = body.challenges?.[0];
+    check('200, a sorozat a két SteamID-vel, névvel, állással', res.status === 200 && entry?.a === ID.cili && entry?.b === ID.dani
+      && entry.nameA === 'Cili' && entry.firstTo === 2 && entry.scoreA === 0 && entry.stake === 500, res.body);
+    check('a válaszban nincs Discord-azonosító', !/discord|"111"|"222"/i.test(res.body), res.body);
+    const live = [...challenges.challenges.values()][0];
+    check('a jelenlét feljegyezve (Cili fent, Dani nem), a plugin élőnek számít', live.lastSeen.a > 0 && live.lastSeen.b === 0 && challenges.isAvailable());
+    check('rossz kulcs: 404', (await request(port, '/cs2-api/rossz-kulcs-kkkkkkkkkkkkkkkkkk/challenges', '', { method: 'GET' })).status === 404);
+    receiver.stop();
   });
 
   // Az összekötött tagok: Cili és Béla (Béla elrejtve a weboldalon).

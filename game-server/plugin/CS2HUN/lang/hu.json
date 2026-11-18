@@ -27,7 +27,7 @@
   "cs2hun.help_title": "A szerver parancsai:",
   "cs2hun.help.guns": "{lime}!guns{default} – fegyver kiválasztása",
   "cs2hun.help.rounds": "{lime}!rounds{default} – körök (puska, AWP, pisztoly, Scout) be- és kikapcsolása",
-  "cs2hun.help.challenge": "{lime}!challenge <név>{default} – párbajra hívás",
+  "cs2hun.help.challenge": "{lime}/kihívás{default} (Discordon) – párbaj-sorozat kreditért egy kiválasztott ellenfél ellen",
   "cs2hun.help.afk": "{lime}!afk{default} – szünet (nem kapsz ellenfelet)",
   "cs2hun.help.elo": "{lime}!elo [név]{default} – ELO és helyezés",
   "cs2hun.help.top": "{lime}!top{default} – ELO-toplista",
@@ -47,7 +47,7 @@
   "cs2hun.arena_tag": "ARÉNA {0}",
   "cs2hun.arena_afk_on": "Szünet: nem kapsz ellenfelet. Visszajössz: {lime}!afk{default}",
   "cs2hun.arena_afk_off": "Vége a szünetnek, hamarosan jön az ellenfél.",
-  "cs2hun.arena_no_challenge": "A {lime}!{0}{default} itt nincs: a rendszer minden párbaj után rögtön a hozzád hasonló ELO-jú szabad játékost adja ellenfélnek.",
+  "cs2hun.arena_no_challenge": "A {lime}!{0}{default} itt nem kell: minden párbaj után rögtön a hozzád hasonló ELO-jú szabad játékost kapod. Párbaj-sorozatra kreditért a Discordon hívhatsz ki bárkit: {lime}/kihívás{default}",
   "cs2hun.arena_no_queue": "Itt nincs várólista: a párbaj után rögtön jön az új ellenfél. Szünet: {lime}!afk",
   "cs2hun.arena_special_header": "KÜLÖNLEGES KÖR",
   "cs2hun.arena_special_noscope_title": "NOSCOPE KÖR",
@@ -103,5 +103,7 @@
   "cs2hun.season_winter": "{lightblue}★ Beköszöntött a tél{default} a CS2 HUN arénában! Jó párbajokat a hidegben is.",
   "cs2hun.season_xmas": "{lightblue}★ Kellemes ünnepeket{default} kíván a CS2 HUN csapata! Jó párbajokat a téli arénában.",
   "cs2hun.season_newyear": "{lightblue}★ Boldog új évet{default} kíván a CS2 HUN csapata! Jó párbajokat az új évben is.",
-  "cs2hun.reserved_full": "A szerver tele van ({0}/{0}). Foglalt hely a VIP-eknek és az adminoknak jut. VIP: a közösség támogatóinak köszönete – cs2hun.hu"
+  "cs2hun.reserved_full": "A szerver tele van ({0}/{0}). Foglalt hely a VIP-eknek és az adminoknak jut. VIP: a közösség támogatóinak köszönete – cs2hun.hu",
+  "cs2hun.challenge_new": "{gold}KIHÍVÁS{default}: {lime}{0}{default} vs {lime}{1}{default} · első {2} győzelemig · tét: {gold}{3}{default} kredit/fő. A következő szabad arénában egymás ellen jöttök!",
+  "cs2hun.challenge_duel": "{gold}KIHÍVÁS{default} · {0} {lime}{1}–{2}{default} {3} · első {4} győzelemig"
 }

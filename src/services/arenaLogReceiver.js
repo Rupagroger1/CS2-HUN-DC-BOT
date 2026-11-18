@@ -70,6 +70,8 @@ class ArenaLogReceiver {
     this.api = options.api ?? null;
     // A játékszerver adminjai: getAdmins() -> [{ steamid, rank }] (arenaAdmins.js).
     this.admins = options.admins ?? null;
+    // A /kihívás sorozatai (arenaChallenges.js): a plugin lekéri őket, és jelenti, kik vannak a szerveren.
+    this.challenges = options.challenges ?? null;
     this.lookup = options.lookup ?? ((host) => dns.lookup(host, { all: true }));
     this.server = null;
     this.allowed = new Set(this.staticIps);
@@ -324,8 +326,8 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
   const slash = rest.indexOf('/');
   const token = slash === -1 ? rest : rest.slice(0, slash);
   const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
-  const source = endpoint === 'admins' ? this.admins : this.api;
-  if (!source || !this.tokenMatches(token) || !['players', 'top', 'admins', 'duels'].includes(endpoint)) {
+  const source = endpoint === 'admins' ? this.admins : (endpoint === 'challenges' ? this.challenges : this.api);
+  if (!source || !this.tokenMatches(token) || !['players', 'top', 'admins', 'duels', 'challenges'].includes(endpoint)) {
     this.reply(res, 404, 'Not found');
     return;
   }
@@ -346,6 +348,16 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
     // A VIP-ek (Discord VIP-rang, Steam-összekötéssel): a plugin csak kiemeli őket, jogot nem kapnak.
     const vips = typeof this.admins.getVips === 'function' ? await this.admins.getVips().catch(() => []) : [];
     this.replyJson(res, 200, { admins: admins.map(({ steamid, rank }) => ({ steamid, rank })), vips: [...vips] });
+    return;
+  }
+  if (endpoint === 'challenges') {
+    // A futó /kihívás sorozatok (két SteamID, nevek, állás); az online= a szerveren lévő játékosok SteamID-je
+    // (vesszővel), ebből tudja a bot, ki van fent (a távollét a sorozatban feladás). Discord-azonosító nincs benne.
+    const online = [...new Set(String(parsed.searchParams.get('online') ?? '').split(',').map((id) => id.trim()))]
+      .filter((id) => STEAM_ID64_PATTERN.test(id))
+      .slice(0, MAX_API_IDS);
+    await this.challenges.load?.();
+    this.replyJson(res, 200, { challenges: this.challenges.pollFromServer(online) });
     return;
   }
   if (endpoint === 'duels') {

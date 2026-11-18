@@ -1231,6 +1231,65 @@
         "toplista",
         "profil"
       ]
+    },
+    "kihivas": {
+      "category": "cs2",
+      "summary": "1v1 párbaj-sorozat egy kiválasztott ellenfél ellen a CS2 szerveren, kreditre: aki előbb nyer, viszi mindkét tétet.",
+      "details": [
+        "Kihívsz egy tagot egy tétre; ha elfogadja, mindkettőtök tétje letétbe kerül. Lépjetek fel a szerverre (15 percetek van): amint mindketten játszotok, a szerver a következő szabad arénában egymás ellen párosít titeket, és a sorozat végéig mindig egymást kapjátok.",
+        "Aki előbb éri el a megadott győzelemszámot, viszi a kasszát. A Discordos kártya élőben mutatja az állást, a végén a bot kihirdeti a győztest. Mindkettőtöknek össze kell kötnie a Steam-fiókját a `/stat` paranccsal."
+      ],
+      "options": {
+        "ellenfel": "Akit kihívsz (egy másik tag, akinek össze van kötve a Steam-fiókja).",
+        "kredit": "A tét fejenként, 1 és 25 000 kredit között. A győztes a kettő összegét kapja.",
+        "gyozelem": "Hány győzelemig tart: 1 (egy párbaj), 2 (legjobb 3-ból, ez az alap) vagy 3 (legjobb 5-ből)."
+      },
+      "examples": [
+        {
+          "cmd": "/kihívás ellenfél:@Barátod kredit:1000",
+          "text": "1000 kredites sorozat, 2 győzelemig."
+        },
+        {
+          "cmd": "/kihívás ellenfél:@Barátod kredit:500 győzelem:3",
+          "text": "Legjobb 5-ből."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Ha a sorozat nem fejeződik be",
+          "head": [
+            "Mi történt",
+            "Eredmény"
+          ],
+          "rows": [
+            [
+              "Az ellenfél nem fogadja el 5 percen belül, vagy elutasítja",
+              "A tét visszajár"
+            ],
+            [
+              "15 perc alatt nem indul el a sorozat",
+              "Mindkét tét visszajár"
+            ],
+            [
+              "A gyülekezés alatt valamelyikőtök lemondja",
+              "Mindkét tét visszajár"
+            ],
+            [
+              "A sorozat közben valaki 3 percnél tovább nincs a szerveren",
+              "Az ellenfele nyer"
+            ],
+            [
+              "Egyikőtök sincs a szerveren, vagy a szerver leáll",
+              "Mindkét tét visszajár"
+            ]
+          ],
+          "open": true
+        }
+      ],
+      "notes": [
+        "Házelőny nincs: a két tag egymás ellen játszik. A párbajok az ELO-ba is beszámítanak, mint bármelyik másik.",
+        "Egyszerre egy kihívásban lehetsz. Kihívás csak akkor indítható, ha a szerver épp fut."
+      ]
     }
   },
   "hiddenCommands": [

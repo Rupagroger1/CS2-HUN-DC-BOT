@@ -288,7 +288,13 @@ public sealed partial class CS2HUNPlugin
             }
         }
         var free = FreeArenas().Count;
-        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now)) StartDuel(a, b);
+        // A /kihívás párjai előre (ChallengeSync.cs); aki a párjára vár, nem kap más ellenfelet.
+        var (challengePairs, challengeHold) = ChallengePairing();
+        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold))
+        {
+            StartDuel(a, b);
+            if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
+        }
         FillBot();
         ReportArena(now);
     }
