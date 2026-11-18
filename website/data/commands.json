@@ -48,6 +48,30 @@
         "A szinted alapján a SZINT-rangot is automatikusan megkapod."
       ]
     },
+    "profil": {
+      "category": "rang",
+      "summary": "Egy tag mindene egy kártyán: szint, kredit, 1v1 ELO, VIP, skinkvíz-rekord.",
+      "details": [
+        "A kártya fent a profilképet, a nevet, a jelvényeket (VIP, helyezés a szerveren, mióta vagy tag) és a szintet mutatja; alatta hat csempe: kredit, 1v1 ELO (helyezés és rang), 1v1 mérleg (győzelem–vereség), üzenetek, hangban töltött idő és a legjobb skinkvíz-sorozat.",
+        "Az 1v1 adatokhoz a Steam-fiókodnak összekötve kell lennie (a `/stat` paranccsal kötheted össze); enélkül a kártya ezt jelzi."
+      ],
+      "options": {
+        "tag": "Kinek a profilját nézed meg. Ha üres, a sajátodat."
+      },
+      "examples": [
+        {
+          "cmd": "/profil",
+          "text": "A saját profilod."
+        },
+        {
+          "cmd": "/profil tag:@Barátod",
+          "text": "Egy másik tag profilja."
+        }
+      ],
+      "notes": [
+        "A szint és a helyezés ugyanaz, mint a /rank kártyán; az 1v1 adatok ugyanazok, mint a /1v1 profil parancsnál."
+      ]
+    },
     "toplista": {
       "category": "rang",
       "summary": "A szerver legaktívabb tagjai profilszint szerint, lapozható listában.",

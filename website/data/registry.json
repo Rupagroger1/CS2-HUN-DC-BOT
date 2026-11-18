@@ -1398,6 +1398,21 @@
       "options": []
     },
     {
+      "name": "profil",
+      "hu": "profil",
+      "description": "Egy tag mindene egy kártyán: szint, kredit, 1v1 ELO, VIP, skinkvíz-rekord.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Kinek a profilját nézed meg? (Ha üres, a sajátod.)",
+          "required": false
+        }
+      ]
+    },
+    {
       "name": "pug",
       "hu": "pug",
       "description": "10 fős meccs: kiegyensúlyozott csapatok, pályatiltás, saját hangszobák.",
