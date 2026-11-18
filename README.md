@@ -9,7 +9,7 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 
 | Terület | Parancsok | Röviden |
 | --- | --- | --- |
-| Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, meghívó, event és 1v1 toplista; kötelező kategória), `/szerver` (aktivitás, csúcsok, CS2 szerver, adatlap), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
+| Szintek és statisztika | `/rank` (alatta „Részletes profil”), `/toplista` (szint, kredit, 1v1, meghívó és event toplista; kötelező kategória), `/szerver` (aktivitás, csúcsok, CS2 szerver, adatlap), `/event`, `/stat`, `/invites` | Chat- és hangszint, SZINT-rangok, toplisták, szerverstatisztika, CS2/FACEIT-statisztika, meghívók |
 | Kredit és játékok | `/kredit`, `/kredit-küldés`, `/bolt`, `/láda-nyitás` (a raktárral), `/nyerőgép`, `/aknamező`, `/crash`, `/reflex`, `/skinkvíz`, `/rulett`, `/blackjack`, `/rablás` | Szerverpénz aktivitásért, bolt (témák, boosterek, díszek), kaszinó, ládák és raktár, rablás |
 | Közösség | `/csapattárs`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, 1v1 kihívás kreditre a közösségi szerveren, Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók, parancshasználat, ping (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |

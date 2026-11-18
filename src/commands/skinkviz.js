@@ -19,6 +19,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { getPool, pickPair, formatUsd } = require('../services/skinQuizPool');
+const { cardDisplayName } = require('../services/cardText');
 const { renderSkinQuizCard, loadSkinImage, describeItem } = require('../services/skinQuizCard');
 const { recordGame, getPersonalBest, topScores } = require('../services/skinQuizScores');
 const { formatNumber } = require('../services/leaderboardCard');
@@ -31,8 +32,9 @@ const RECENT_LIMIT = 40;
 
 const activePlayers = new Set();
 
+// A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
 function displayName(member, user) {
-  return member?.displayName ?? user?.globalName ?? user?.username ?? 'Ismeretlen';
+  return cardDisplayName(member, user, 'Ismeretlen');
 }
 
 function shortLabel(item) {

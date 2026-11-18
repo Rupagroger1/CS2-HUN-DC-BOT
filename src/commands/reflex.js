@@ -24,6 +24,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { cardDisplayName } = require('../services/cardText');
 const { renderReflexCard, formatMs } = require('../services/reflexCard');
 const { formatNumber, loadAvatarImage } = require('../services/leaderboardCard');
 
@@ -62,8 +63,9 @@ async function grantCredits(guildId, userId, amount, context) {
   return { ok: false, balance: null };
 }
 
+// A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
 function displayName(member, user) {
-  return member?.displayName ?? user?.globalName ?? user?.username ?? 'Ismeretlen';
+  return cardDisplayName(member, user, 'Ismeretlen');
 }
 
 function altOf(view) {

@@ -1,6 +1,8 @@
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { fetchWithTimeout } = require('./asyncUtils');
 const { drawSeasonDecor } = require('./seasonDecor');
+// Díszbetűs nevek: a kirajzolhatatlan jelek helyett sima betű vagy semmi (2026-11-18, lásd cardText.js).
+const { toRenderableText, renderableName } = require('./cardText');
 
 const IMAGE_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
 const IMAGE_HEADING_FONT = '"DejaVu Sans", "Arial Black", "Arial", sans-serif';
@@ -86,7 +88,9 @@ function normalizeDisplayName(value) {
 }
 
 function sanitizeDisplayCandidate(value) {
-  const normalized = normalizeDisplayName(value);
+  // Ha a név nagyobbik fele nem rajzolható ki (díszes ábécé, emoji), ez a jelölt kiesik: jön a következő (pl. a
+  // Discord-felhasználónév).
+  const normalized = normalizeDisplayName(renderableName(value));
   if (!normalized) {
     return '';
   }
@@ -119,7 +123,9 @@ function pickDisplayName(...candidates) {
   return pickCompactDisplayName(...candidates);
 }
 
-function truncateToWidth(ctx, text, maxWidth, options = {}) {
+function truncateToWidth(ctx, rawText, maxWidth, options = {}) {
+  if (!rawText) return '';
+  const text = toRenderableText(rawText);
   if (!text) return '';
 
   const restoreFont = ctx.font;
@@ -153,7 +159,7 @@ function fitTextToWidth(ctx, text, options = {}) {
     weight = 700,
     fontFamily = IMAGE_FONT,
   } = options;
-  const content = String(text ?? '');
+  const content = toRenderableText(text ?? '');
   let fontSize = baseSize;
   let font = `${weight} ${fontSize}px ${fontFamily}`;
   ctx.font = font;

@@ -75,6 +75,9 @@ jobs:
       - name: Kártyák olvashatósága (betűméret, kontraszt, félbevágott fényfolt – a fenti próbák kártyáiból)
         run: node scripts/card-test/check.js "${{ runner.temp }}/kartyak.jsonl" 15
 
+      - name: Díszbetűs nevek a kártyákon (sima betű vagy felhasználónév, nincs üres négyzet)
+        run: node scripts/card-test/fancy-names.js
+
       - name: Weboldal heti toplistája (hétváltás, nullázás, feltöltés kamu weboldalra)
         run: node scripts/website-test/weekly.js
 

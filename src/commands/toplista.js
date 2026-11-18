@@ -27,9 +27,10 @@ const arenaBoard = require('../leaderboards/arena');
 const CATEGORIES = [
   { name: 'Szint toplista', value: 'szint' },
   { name: 'Kredit toplista', value: 'kredit' },
+  // A tulajdonos kérése (2026-11-18): a kredit után az 1v1.
+  { name: '1v1 toplista', value: '1v1' },
   { name: 'Meghívó toplista', value: 'meghivok' },
   { name: 'Event toplista', value: 'event' },
-  { name: '1v1 toplista', value: '1v1' },
 ];
 
 const TOPLIST_LIMIT = (() => {
@@ -242,7 +243,7 @@ module.exports = {
   busyMessage: 'A toplistád még készül. Várd meg, amíg befejeződik.',
   data: new SlashCommandBuilder()
     .setName('toplista')
-    .setDescription('Toplisták egy helyen: szint, kredit, meghívó, event és 1v1. Lapozható.')
+    .setDescription('Toplisták egy helyen: szint, kredit, 1v1, meghívó és event. Lapozható.')
     .addStringOption((option) => option
       .setName('kategoria')
       .setNameLocalization('hu', 'kategória')

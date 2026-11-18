@@ -370,7 +370,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const toplista = env.load('toplista');
     const option = toplista.data.toJSON().options.find((entry) => entry.name === 'kategoria');
     check('a kategória kötelező, a nevek „… toplista”', option?.required === true
-      && option.choices.map((choice) => choice.name).join(',') === 'Szint toplista,Kredit toplista,Meghívó toplista,Event toplista,1v1 toplista',
+      && option.choices.map((choice) => choice.name).join(',') === 'Szint toplista,Kredit toplista,1v1 toplista,Meghívó toplista,Event toplista',
     JSON.stringify(option?.choices));
     const asker = await env.user('Toplistazo');
     const board = discord.command(toplista, asker, { kategoria: '1v1' });

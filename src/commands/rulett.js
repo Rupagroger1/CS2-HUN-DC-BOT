@@ -21,6 +21,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { cardDisplayName } = require('../services/cardText');
 const roulette = require('../services/rouletteGame');
 const { renderRouletteCard } = require('../services/rouletteCard');
 const { formatNumber } = require('../services/leaderboardCard');
@@ -68,8 +69,9 @@ async function grantCredits(guildId, userId, amount, context) {
   return false;
 }
 
+// A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
 function displayName(member, user) {
-  return member?.displayName ?? user?.globalName ?? user?.username ?? 'Ismeretlen';
+  return cardDisplayName(member, user, 'Ismeretlen');
 }
 
 const PHASE_LABEL = { betting: 'Fogadás', spinning: 'Pörgetés', result: 'Eredmény', closed: 'Lezárva' };

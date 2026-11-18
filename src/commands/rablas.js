@@ -9,6 +9,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { initDatabase, withTransaction } = require('../database');
+const { cardDisplayName } = require('../services/cardText');
 const { getCreditBalance } = require('../services/economy');
 const { getActiveEffect, EFFECT_TYPES } = require('../services/activeEffects');
 const { withTimeout } = require('../services/asyncUtils');
@@ -689,8 +690,8 @@ module.exports = {
       const sequence = buildRobberySequence(stepCount);
       let progress = 0;
 
-      const robberName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
-      const targetName = interaction.options.getMember?.('cel')?.displayName ?? target.globalName ?? target.username;
+      const robberName = cardDisplayName(interaction.member, interaction.user);
+      const targetName = cardDisplayName(interaction.options.getMember?.('cel'), target);
       const baseView = {
         robber: robberName, target: targetName, amount, penalty, sequence,
       };

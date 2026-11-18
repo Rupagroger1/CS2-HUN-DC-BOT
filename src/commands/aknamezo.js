@@ -25,6 +25,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { cardDisplayName } = require('../services/cardText');
 const mines = require('../services/minesGame');
 const { renderMinesCard, formatMultiplier } = require('../services/minesCard');
 const { formatNumber } = require('../services/leaderboardCard');
@@ -239,7 +240,7 @@ module.exports = {
       return;
     }
 
-    const name = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username ?? null;
+    const name = cardDisplayName(interaction.member, interaction.user, null);
     const sessionId = interaction.id;
     const startedAt = Date.now();
     let frameNo = 0;

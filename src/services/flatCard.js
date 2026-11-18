@@ -4,6 +4,7 @@
 // 2026-11-16 óta (a tulajdonos kérése: „az egésznek hasonló legyen a stílusa, designja”) ugyanazon a képi családon
 // vannak, mint a toplista: a közös hangulatos háttér (drawAmbientBackground), üveghatású panelek (cardWidgets.drawPanel)
 // és középre írt, derengő cím (drawCardHeader). Télen a háttér a közös téli-karácsonyi díszt is megkapja (seasonDecor.js).
+const { toRenderableText } = require('./cardText');
 const path = require('path');
 const { GlobalFonts } = require('@napi-rs/canvas');
 const { truncateToWidth, drawAmbientBackground } = require('./leaderboardCard');
@@ -63,7 +64,7 @@ function drawText(ctx, text, x, baseline, {
   if (!text) return 0;
   ctx.save();
   setFont(ctx, size, weight);
-  const content = maxWidth ? truncateToWidth(ctx, String(text), maxWidth) : String(text);
+  const content = maxWidth ? truncateToWidth(ctx, String(text), maxWidth) : toRenderableText(text);
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';

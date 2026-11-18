@@ -1492,7 +1492,7 @@
     {
       "name": "toplista",
       "hu": "toplista",
-      "description": "Toplisták egy helyen: szint, kredit, meghívó, event és 1v1. Lapozható.",
+      "description": "Toplisták egy helyen: szint, kredit, 1v1, meghívó és event. Lapozható.",
       "staffOnly": false,
       "options": [
         {
@@ -1511,16 +1511,16 @@
               "value": "kredit"
             },
             {
+              "name": "1v1 toplista",
+              "value": "1v1"
+            },
+            {
               "name": "Meghívó toplista",
               "value": "meghivok"
             },
             {
               "name": "Event toplista",
               "value": "event"
-            },
-            {
-              "name": "1v1 toplista",
-              "value": "1v1"
             }
           ]
         },
