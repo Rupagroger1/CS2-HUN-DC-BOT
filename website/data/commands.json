@@ -30,7 +30,6 @@
         "Balra az avatarod, a helyezésed a szerveren, az üzeneteid és a hangban töltött idő, alattuk a chat- és a hangszint sávja a következő szintig. Jobbra egymás alatt a profilszinted és a kreditegyenleged. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
         "A kredit a szerver saját pénze. Gyűjthetsz belőle az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban.",
         "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombra a bot egy személyes, 15 percig érvényes linket küld, amellyel a weboldalon élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt. A témákat és az avatárdíszeket a `/bolt`-ban is megveheted.",
-        "A kártya alatti **Részletes profil** gombbal bárki megnézheti a kártya gazdájának teljes profilját egy kártyán (szint, kredit és a következő szintért járó jutalom, az utolsó kreditkifizetés, 1v1 ELO, VIP, skinkvíz-rekord); ezt csak a gomb megnyomója látja.",
         "Ez volt korábban a /rank és a /kredit (2026. november 18. óta egy parancs)."
       ],
       "options": {

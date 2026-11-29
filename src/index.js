@@ -80,7 +80,6 @@ const { ArenaAdmins } = require('./services/arenaAdmins');
 const { ArenaChallenges } = require('./services/arenaChallenges');
 const { CardEditorRelay } = require('./services/cardEditorRelay');
 const { SteamLinkRelay } = require('./services/steamLinkRelay');
-const profilePanel = require('./services/profilePanel');
 const inventoryPanel = require('./services/inventoryPanel');
 const eventLeaderboard = require('./leaderboards/event');
 const { LEADERBOARD_BUTTON_ID: EVENT_LEADERBOARD_BUTTON_ID } = require('./commands/event');
@@ -2462,9 +2461,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
-      // A /rank kártya „Részletes profil” gombja (a 2026-11-18-án megszűnt /profil helyett).
-      if (profilePanel.isProfileButton(interaction.customId)) {
-        await profilePanel.handleProfileButton(interaction).catch((error) => {
+      // A régi /profil üzeneteken maradt „Részletes profil” gomb (2026-11-29-én megszűnt): érthető, privát válasz.
+      const profilCommand = client.commands.get('profil');
+      if (profilCommand?.isRetiredProfileButton?.(interaction.customId)) {
+        await profilCommand.replyRetiredProfileButton(interaction).catch((error) => {
           if (!isIgnorableInteractionError(error)) {
             console.error(`Profil gomb hiba: ${error.message}`);
           }

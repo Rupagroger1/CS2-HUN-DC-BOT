@@ -16,7 +16,7 @@ const FILES = [
   ['reflex.js', '/reflex'],
   ['skinquiz.js', '/skinkvíz'],
   ['roulette.js', '/rulett'],
-  ['profile.js', 'Részletes profil (/rank gomb)'],
+  ['profile.js', '/profil kártya'],
   ['challenge.js', '/kihívás'],
   ['parositas.js', '/párosítás'],
   ['usage.js', '/admin parancshasználat és ping'],

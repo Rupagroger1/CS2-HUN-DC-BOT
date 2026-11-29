@@ -6,7 +6,7 @@ memóriás adatbázissal. Utána végigküld rajta egy rögzített eseménysort:
   válasz-üzenet (reply, egy rövid is) és rendszerüzenet (szál létrehozása);
 * parancsok: `/avatár`, túl gyorsan ismételve, ismeretlen parancs, rejtett karakteres és emojis bemenet, `/támogatás`, `/help`,
   privát válasz-szállítás, hibás, lassú és elakadó parancs;
-* gombok (köztük a csapatkereső, az /event Toplista, a Raktárom és a Részletes profil gombja) és gyors kattintássorozat;
+* gombok (köztük a csapatkereső, az /event Toplista, a Raktárom és a megszűnt Részletes profil gombja) és gyors kattintássorozat;
 * új tag friss és régi fiókkal, szabályzat-elfogadás, kilépés;
 * hangszobába be- és kilépés, meghívó létrehozása, csatorna és naplócsatorna törlése, idegen szerver;
 * gateway-események (debug, szétkapcsolás, újracsatlakozás, folytatás, figyelmeztetés, hiba);
