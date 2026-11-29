@@ -45,7 +45,7 @@ const SHOP_COLOR = 0xde9b35;
 const PREVIEW_FILENAME = 'shop-preview.png';
 
 const CATEGORIES = [
-  { key: 'themes', emoji: '🎨', label: 'Rangkártya témák', blurb: 'Egyedi háttér a /rank kártyádhoz - örökre megmarad.' },
+  { key: 'themes', emoji: '🎨', label: 'Rangkártya témák', blurb: 'Egyedi háttér a /profil kártyádhoz - örökre megmarad.' },
   { key: 'avatar', emoji: '🖼️', label: 'Avatar-díszek', blurb: 'Keret és fény az avatarod köré - a kettőt egyszerre is viselheted.' },
   { key: 'effects', emoji: '⚡', label: 'Boosterek & felszerelés', blurb: 'Ideiglenes XP-, kredit- és rablás-bónuszok.' },
 ];
@@ -192,7 +192,7 @@ function buildThemesCatalogEmbed(guild, themeShopState, notice) {
     .setColor(SHOP_COLOR)
     .setAuthor(buildGuildHeader(guild))
     .setTitle('🎨 Rangkártya témák')
-    .setDescription('Válassz egyedi hátteret a /rank és a /kredit kártyádhoz. A megvett témák megmaradnak – bármikor ingyen válthatsz köztük.')
+    .setDescription('Válassz egyedi hátteret a /profil kártyádhoz. A megvett témák megmaradnak – bármikor ingyen válthatsz köztük.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(themeShopState.balance)}**`, inline: true },
       { name: 'Jelenlegi téma', value: equippedEntry ? `${equippedEntry.emoji} ${equippedEntry.name}` : 'Alapértelmezett', inline: true },
@@ -393,7 +393,7 @@ function buildAvatarCatalogEmbed(guild, avatarShopState, notice) {
     .setColor(SHOP_COLOR)
     .setAuthor(buildGuildHeader(guild))
     .setTitle('🖼️ Avatar-díszek')
-    .setDescription('Keret és fény az avatárod köré a /rank és a /toplista kártyáján – a kettő egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
+    .setDescription('Keret és fény az avatárod köré a /profil és a /toplista kártyáján – a kettő egyszerre, egymástól függetlenül viselhető. A megvett díszek megmaradnak.')
     .addFields(
       { name: 'Egyenleged', value: `**${formatNumber(avatarShopState.balance)}**`, inline: true },
       {

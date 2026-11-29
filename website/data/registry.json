@@ -1191,21 +1191,6 @@
       ]
     },
     {
-      "name": "kredit",
-      "hu": "kredit",
-      "description": "Kreditáttekintés magadról (adminoknak másokról is).",
-      "staffOnly": false,
-      "options": [
-        {
-          "name": "tag",
-          "hu": "tag",
-          "type": "user",
-          "description": "Ha megadod, az ő adatait mutatja.",
-          "required": false
-        }
-      ]
-    },
-    {
       "name": "kredit-kuldes",
       "hu": "kredit-küldés",
       "description": "Kredit küldése egy másik felhasználónak, napi fogadási limittel.",
@@ -1321,6 +1306,21 @@
       "options": []
     },
     {
+      "name": "profil",
+      "hu": "profil",
+      "description": "A profilod egy kártyán: helyezés, szint, chat- és hangszint, kredit.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Kinek a profilját néznéd meg? (alapból a sajátod)",
+          "required": false
+        }
+      ]
+    },
+    {
       "name": "rablas",
       "hu": "rablás",
       "description": "Kreditrablás egy rövid széfnyitó minijátékkal.",
@@ -1340,21 +1340,6 @@
           "description": "Megcélzott összeg (opcionális).",
           "required": false,
           "min": 1
-        }
-      ]
-    },
-    {
-      "name": "rank",
-      "hu": "rank",
-      "description": "Megmutatja egy felhasználó rangkártyáját.",
-      "staffOnly": false,
-      "options": [
-        {
-          "name": "tag",
-          "hu": "tag",
-          "type": "user",
-          "description": "Melyik felhasználó rangkártyáját néznéd meg?",
-          "required": false
         }
       ]
     },

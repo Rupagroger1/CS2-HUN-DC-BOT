@@ -1462,7 +1462,7 @@ const cardEditor = new CardEditorRelay(client, {
   syncUrl: process.env.WEBSITE_SYNC_URL,
   token: process.env.WEBSITE_SYNC_TOKEN,
   editorUrl: process.env.CARD_EDITOR_URL,
-  collectCardData: (guild, user, member) => require('./commands/rank').collectRankCardData(guild, user, member),
+  collectCardData: (guild, user, member) => require('./commands/profil').collectRankCardData(guild, user, member),
   // A weboldali játékosprofilból kért szerkesztőhöz (Steam-fiók → összekötött tag).
   ratings: arenaRatings,
   runtimeState,

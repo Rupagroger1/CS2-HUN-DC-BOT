@@ -39,12 +39,14 @@ const COMMAND_NAME_ALIASES = new Map([
   ['szerver-info', 'szerver'],
   ['aktivitas', 'szerver'],
   ['statisztika', 'szerver'],
-  ['profil', 'rank'],
+  // 2026-11-18: a /rank és a /kredit a /profil lett (egy kártyán).
+  ['rank', 'profil'],
+  ['kredit', 'profil'],
   ['ping', 'admin'],
   // 2026-11-18: az /1v1 megszűnt (állapot, toplista, profil a cs2hun.hu/1v1 oldalon); a párbaj kreditre a /kihívás.
   ['1v1', 'kihivas'],
   ['lootbox', 'lada-nyitas'],
-  ['kredit-info', 'kredit'],
+  ['kredit-info', 'profil'],
   // A korábbi önálló admin parancsok nevére keresve is az /admin jön fel.
   ['penzmod', 'admin'],
   ['torles', 'admin'],

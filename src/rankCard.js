@@ -4,8 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { fetchWithTimeout } = require('./services/asyncUtils');
 const { normalizeAccentColor, isReadableAccentColor } = require('./services/cardAccent');
-const { truncateToWidth } = require('./services/leaderboardCard');
-// A /rank kártya a szintlépés-kártya vázára épül.
+// A /profil (korábban /rank) kártya a szintlépés-kártya vázára épül.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
   DEFAULT_ACCENT,
@@ -15,6 +14,7 @@ const {
   drawSpacedText,
   drawName: drawLevelCardName,
   drawLevelCardFrame,
+  drawLevelNumber,
 } = require('./services/levelUpCard');
 
 const CARD_INLINE_SIZE = 1000;
@@ -2311,7 +2311,10 @@ function applyNoiseOverlay(ctx) {
   ctx.restore();
 }
 
-// --- /rank kártya ---
+// --- /profil kártya (2026-11-18-ig /rank) ---
+// A tulajdonos kérése (2026-11-18): a /rank és a /kredit egy parancsban (/profil), a mostani méretben. Ha a kártya
+// kreditet is kap (creditBalance), a jobb oszlopban egymás alatt a SZINT (a rang színével) és a KREDIT (arannyal);
+// e nélkül (pl. régi hívó) marad az egy nagy SZINT.
 // Ugyanaz a váz, mint a szintlépés-kártyán (levelUpCard.drawLevelCardFrame): bal oldalt az avatar, jobb
 // oldalt „SZINT” és a nagy profilszint, a kiemelőszín a tag SZINT-rangjáé. Középen felül a helyezés és a név,
 // alatta az üzenetszám és a beszédidő, legalul a chat- és a hangszint sávja. A megvásárolt kártyatéma a
@@ -2444,8 +2447,10 @@ function drawRankCard(ctx, {
   equippedAvatarFrameId = null,
   equippedAvatarGlowId = null,
   accentColor = null,
+  creditBalance = null,
 }) {
   const level = profileStats?.level ?? ((textStats?.level ?? 0) + (voiceStats?.level ?? 0));
+  const showCredit = Number.isFinite(Number(creditBalance)) && creditBalance !== null;
   const customAccent = isReadableAccentColor(accentColor) ? normalizeAccentColor(accentColor) : null;
   const accent = customAccent || levelTier?.color || DEFAULT_ACCENT;
   const displayName = normalizeDisplayText(username ?? '');
@@ -2454,10 +2459,11 @@ function drawRankCard(ctx, {
   ctx.save();
   drawRoundedRect(ctx, 0, 0, LEVEL_CARD_WIDTH, RANK_CARD.height, CARD_RADIUS);
   ctx.clip();
-  const { textX, textWidth } = drawLevelCardFrame(ctx, {
+  const { textX, textWidth, numberCenterX, numberWidth } = drawLevelCardFrame(ctx, {
     layout: RANK_CARD,
     level,
     accent,
+    ...(showCredit ? { number: { hidden: true, width: PROFILE_NUMBER_WIDTH } } : {}),
     avatarImage,
     displayName,
     userId: userId ?? displayName,
@@ -2486,8 +2492,36 @@ function drawRankCard(ctx, {
   const levelOffset = rankSectionLevelOffset(ctx, ['CHAT', 'HANG']);
   drawRankSection(ctx, textX, textLabelY, textWidth, levelOffset, 'CHAT', textStats ?? {}, accent);
   drawRankSection(ctx, textX, voiceLabelY, textWidth, levelOffset, 'HANG', voiceStats ?? {}, accent);
+  if (showCredit) drawProfileNumbers(ctx, numberCenterX, numberWidth, level, creditBalance, accent);
 
   ctx.restore();
+}
+
+// A /profil jobb oszlopa: fent a SZINT (a rang színével), egy halvány vonal, alatta a KREDIT (arannyal). A kredit
+// betűmérete a szélességhez igazodik (milliós egyenleg is kifér).
+const PROFILE_NUMBER_WIDTH = 250;
+const PROFILE_LEVEL = { numberCaption: 58, numberMid: 124, numberSize: 112 };
+const PROFILE_CREDIT = { numberCaption: 218, numberMid: 276, numberSize: 78 };
+const CREDIT_ACCENT = '#ffd166';
+
+function drawProfileNumbers(ctx, centerX, width, level, creditBalance, accent) {
+  const maxWidth = width - 20;
+  drawLevelNumber(ctx, level, centerX, PROFILE_LEVEL, accent, maxWidth, { minSize: 64 });
+  const lineY = Math.round((PROFILE_LEVEL.numberMid + PROFILE_CREDIT.numberCaption) / 2) + 6.5;
+  const line = ctx.createLinearGradient(centerX - width / 2, 0, centerX + width / 2, 0);
+  line.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  line.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
+  line.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.save();
+  ctx.fillStyle = line;
+  ctx.fillRect(centerX - width / 2 + 10, lineY, width - 20, 1.5);
+  ctx.restore();
+  const balance = Math.max(0, Math.round(Number(creditBalance) || 0));
+  drawLevelNumber(ctx, 0, centerX, PROFILE_CREDIT, CREDIT_ACCENT, maxWidth, {
+    caption: 'KREDIT',
+    text: formatNumber(balance),
+    minSize: 40,
+  });
 }
 
 async function generateRankCard({ avatarUrl, ...options }) {
@@ -2499,140 +2533,6 @@ async function generateRankCard({ avatarUrl, ...options }) {
   return canvas.encode('png');
 }
 
-// A /kredit kártyája (2026-11-16 óta a /rank kártya családján, a tulajdonos kérése: „az egésznek hasonló legyen a
-// stílusa, designja”): balra az avatar, középen a szint, a név, az üzenetek és a hangidő, alatta a kifizetés és a
-// következő jutalom; jobbra „KREDIT” és a nagy egyenleg. Arany kiemelés (a kredit színe), a megvásárolt kártyatéma és
-// az avatardíszek ugyanúgy, mint a /rank kártyán; téma nélkül télen a közös téli-karácsonyi dísz.
-const CREDIT_CARD = {
-  height: 300,
-  avatarSize: 176,
-  numberCaption: 92,
-  numberMid: 168,
-  numberSize: 128,
-  glow: 0.15,
-  glowRadius: 250,
-  label: 66,
-  name: 114,
-  nameSize: 44,
-  stats: 160,
-  rows: [212, 256],
-};
-const CREDIT_ACCENT = '#ffd166';
-const CREDIT_NUMBER_WIDTH = 270;
-
-function formatPayoutAge(lastPayoutAt, now = Date.now()) {
-  const timestamp = Number(lastPayoutAt ?? 0);
-  if (!Number.isFinite(timestamp) || timestamp <= 0) return 'még nem volt';
-  const diff = Math.max(0, now - timestamp);
-  if (diff < 60_000) return 'most';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} perce`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} órája`;
-  return `${Math.floor(diff / 86_400_000)} napja`;
-}
-
-// Egy adatsor: balra a felirat (mint a /rank kártya CHAT/HANG felirata, kicsit kisebben), jobbra az érték, amely a
-// felirat melletti helyhez igazodik (kisebb betű, végül „…”).
-function drawCreditRow(ctx, x, midY, width, label, value, valueColor = '#ffffff') {
-  const labelWidth = drawSpacedText(ctx, label, x, midY, {
-    font: `900 24px ${DISPLAY_FONT}`,
-    spacing: 3,
-    color: 'rgba(255, 255, 255, 0.72)',
-  });
-  const room = Math.max(40, width - labelWidth - 20);
-  ctx.save();
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'right';
-  let size = 24;
-  ctx.font = `700 ${size}px ${RANK_CARD_FONT}`;
-  while (size > 16 && ctx.measureText(value).width > room) {
-    size -= 1;
-    ctx.font = `700 ${size}px ${RANK_CARD_FONT}`;
-  }
-  ctx.fillStyle = valueColor;
-  ctx.fillText(truncateToWidth(ctx, value, room), x + width, midY);
-  ctx.restore();
-}
-
-function drawCreditCard(ctx, {
-  username,
-  userId = null,
-  avatarImage = null,
-  balance = 0,
-  nextLevelReward = 0,
-  lastPayoutAt = null,
-  totalMessages = 0,
-  voiceSeconds = 0,
-  profileLevel = 0,
-  equippedThemeId = null,
-  equippedAvatarFrameId = null,
-  equippedAvatarGlowId = null,
-  now = Date.now(),
-}) {
-  const displayName = normalizeDisplayText(username ?? '');
-  const theme = equippedThemeId ? getThemeById(equippedThemeId) : null;
-  const balanceValue = Math.max(0, Math.round(Number(balance) || 0));
-
-  ctx.save();
-  drawRoundedRect(ctx, 0, 0, LEVEL_CARD_WIDTH, CREDIT_CARD.height, CARD_RADIUS);
-  ctx.clip();
-  const { textX, textWidth } = drawLevelCardFrame(ctx, {
-    layout: CREDIT_CARD,
-    level: profileLevel,
-    accent: CREDIT_ACCENT,
-    avatarImage,
-    displayName,
-    userId: userId ?? displayName,
-    decorations: {
-      frameId: equippedAvatarFrameId,
-      glowId: equippedAvatarGlowId,
-    },
-    seasonDecor: !theme,
-    number: {
-      caption: 'KREDIT',
-      text: formatNumber(balanceValue),
-      width: CREDIT_NUMBER_WIDTH,
-      minSize: 44,
-    },
-    ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
-  });
-
-  drawSpacedText(ctx, `SZINT ${formatNumber(profileLevel)}`, textX, CREDIT_CARD.label, {
-    font: `900 32px ${DISPLAY_FONT}`,
-    color: CREDIT_ACCENT,
-    spacing: 4,
-  });
-  drawLevelCardName(ctx, displayName, textX, CREDIT_CARD.name, textWidth, CREDIT_CARD.nameSize);
-  const voiceMinutes = Math.max(0, Math.round((Number(voiceSeconds) || 0) / 60));
-  drawRankStats(ctx, textX, CREDIT_CARD.stats, textWidth, [
-    { value: formatNumber(totalMessages), unit: ' üzenet' },
-    { value: formatExtraStatsDuration(voiceMinutes), unit: ' hangban' },
-  ]);
-
-  const [payoutY, rewardY] = CREDIT_CARD.rows;
-  const lineY = Math.round((payoutY + rewardY) / 2) + 0.5;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(textX, lineY);
-  ctx.lineTo(textX + textWidth, lineY);
-  ctx.stroke();
-  ctx.restore();
-  drawCreditRow(ctx, textX, payoutY, textWidth, 'UTOLSÓ KIFIZETÉS', formatPayoutAge(lastPayoutAt, now));
-  drawCreditRow(ctx, textX, rewardY, textWidth, 'KÖVETKEZŐ JUTALOM', `+${formatNumber(nextLevelReward)} kredit`, CREDIT_ACCENT);
-
-  ctx.restore();
-}
-
-async function generateCreditCard({ avatarUrl, ...options }) {
-  ensureFontsRegistered();
-  ensureDisplayFont();
-  const avatarImage = await fetchImage(avatarUrl);
-  const canvas = createCanvas(LEVEL_CARD_WIDTH, CREDIT_CARD.height);
-  drawCreditCard(canvas.getContext('2d'), { ...options, avatarImage });
-  return canvas.encode('png');
-}
-
 module.exports = {
   generateRankCard,
   drawRankCard,
@@ -2641,9 +2541,6 @@ module.exports = {
   isReadableAccentColor,
   RANK_CARD_HEIGHT: RANK_CARD.height,
   RANK_CARD_WIDTH: LEVEL_CARD_WIDTH,
-  generateCreditCard,
-  drawCreditCard,
-  CREDIT_CARD_HEIGHT: CREDIT_CARD.height,
   getThemeById,
   renderThemePreviewBuffer,
   getAvatarFrameById,

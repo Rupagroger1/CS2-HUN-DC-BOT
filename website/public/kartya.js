@@ -121,7 +121,7 @@
     if (duringSave) {
       const note = $('[data-view="expired"] p');
       if (note) {
-        note.textContent = 'A link lejárt, miközben a mentésed feldolgozás alatt volt. Pár perc múlva nézd meg a /rank kártyádat: '
+        note.textContent = 'A link lejárt, miközben a mentésed feldolgozás alatt volt. Pár perc múlva nézd meg a /profil kártyádat: '
           + 'ha a mentés lefutott, már az új kártyád látszik. Új szerkesztéshez nyomd meg újra a Rangkártya szerkesztése gombot.';
       }
     }
@@ -461,7 +461,7 @@
       }
       const result = await waitForResult(body.orderId);
       if (!result) {
-        setStatus('A bot most nem válaszol. Lehet, hogy a mentés később még lefut: nézd meg a /rank kártyádat pár perc múlva.', 'error');
+        setStatus('A bot most nem válaszol. Lehet, hogy a mentés később még lefut: nézd meg a /profil kártyádat pár perc múlva.', 'error');
         return;
       }
       if (result.state) data.state = result.state;
