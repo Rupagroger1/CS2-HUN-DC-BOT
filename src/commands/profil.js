@@ -1,6 +1,7 @@
 // /profil – a tag profilkártyája (a tulajdonos kérése, 2026-11-18: a /rank és a /kredit egy parancsban, a mostani
 // méretben). A rangkártya (avatar, #helyezés, üzenet és hangidő, chat- és hangszint sáv) jobb oszlopában egymás alatt
-// a SZINT és a KREDIT. Alatta a Részletes profil (benne a kifizetés részletei) és a Rangkártya szerkesztése gomb.
+// a SZINT és a KREDIT. Alatta a Rangkártya szerkesztése gomb. A Részletes profil gomb a tulajdonos kérésére 2026-11-29-én
+// megszűnt; a régi üzeneteken maradt gombja érthető választ kap (RETIRED_PROFILE_PREFIX, index.js).
 const {
   SlashCommandBuilder,
   ActionRowBuilder,
@@ -17,7 +18,18 @@ const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { getMemberProfileRankPosition } = require('../services/memberRankings');
 const { getLevelTier } = require('../services/levelRoles');
-const { profileButton } = require('../services/profilePanel');
+
+// A megszűnt „Részletes profil” gomb azonosító-előtagja (a régi /profil üzeneteken még ott lehet).
+const RETIRED_PROFILE_PREFIX = 'profil:open:';
+const RETIRED_PROFILE_TEXT = 'A Részletes profil megszűnt: a `/profil` kártya mutatja a helyezésedet, a szintedet és a kreditedet.';
+
+function isRetiredProfileButton(customId) {
+  return typeof customId === 'string' && customId.startsWith(RETIRED_PROFILE_PREFIX);
+}
+
+async function replyRetiredProfileButton(interaction) {
+  await interaction.reply({ content: RETIRED_PROFILE_TEXT, flags: MessageFlags.Ephemeral });
+}
 
 // A helyezés ugyanabból a tagokra szűrt rangsorból jön, mint a /toplista-é, így a kettő egyezik.
 // Ha a szűrt rangsor épp nem érhető el gyorsan (pl. első taglista-lekérés), marad a nyers SQL-helyezés.
@@ -160,15 +172,13 @@ function buildRankFallbackEmbed({
     );
 }
 
-async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload, label, targetUserId) {
+async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload, label) {
   const attachment = new AttachmentBuilder(buffer, { name: 'rank.png' });
-  // A kártya alatt: „Részletes profil” (2026-11-18 óta a /profil helyett; bárki megnyomhatja, privátban kapja a kártya
-  // gazdájának profilját) és a weboldalas szerkesztő gombja (ha be van állítva; bárki megnyomhatja, a sajátját szerkeszti).
+  // A kártya alatt a weboldalas szerkesztő gombja (ha be van állítva; bárki megnyomhatja, a sajátját szerkeszti).
   const editorRow = interaction.client?.cardEditor?.buildOpenRow?.() ?? null;
-  const components = [new ActionRowBuilder().addComponents(
-    profileButton(targetUserId),
-    ...(editorRow?.components ?? []),
-  )];
+  const components = editorRow?.components?.length
+    ? [new ActionRowBuilder().addComponents(...editorRow.components)]
+    : [];
   try {
     await withTimeout(
       () => interaction.editReply({ files: [attachment], components }),
@@ -266,6 +276,8 @@ module.exports = {
   busyMessage: 'A profilkártyád még készül. Várd meg, amíg befejeződik.',
   // A weboldalas rangkártya-szerkesztő (cardEditorRelay.js) is ezzel gyűjti az előnézet adatait.
   collectRankCardData,
+  isRetiredProfileButton,
+  replyRetiredProfileButton,
   data: new SlashCommandBuilder()
     .setName('profil')
     .setDescription('A profilod egy kártyán: helyezés, szint, chat- és hangszint, kredit.')
@@ -320,7 +332,6 @@ module.exports = {
           cached,
           fallbackPayload,
           `Rank kep kuldes (${targetUser.id})`,
-          targetUser.id,
         );
         return;
       }
@@ -338,7 +349,6 @@ module.exports = {
         cardBuffer,
         fallbackPayload,
         `Rank kep kuldes (${targetUser.id})`,
-        targetUser.id,
       );
     } catch (error) {
       console.error(`Rangkártya generálása sikertelen: ${error.message}`);
