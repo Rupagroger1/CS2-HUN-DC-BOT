@@ -18,6 +18,9 @@
 // (rangtartomány, pingek, időpont, a kereső szobája) a `members_json` oszlopban egy JSON-objektumként vannak (v2 formátum);
 // a régi, egyszerű azonosító-tömb formátumot is érti. A csatornák felülírása az app_state-ben (lfg_config) marad.
 const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   EmbedBuilder,
   Events,
@@ -77,6 +80,7 @@ const {
   buildCreatedView,
   buildJoinConfirmView,
   buildManageView,
+  buildSwitchConfirmView,
   plainName,
 } = require('./lfgViews');
 const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
@@ -642,11 +646,12 @@ class LfgManager {
       return;
     }
 
-    const [action, arg] = customId.slice(PREFIX.length).split(':');
+    const [action, arg, extra] = customId.slice(PREFIX.length).split(':');
     const postId = Number(arg);
 
     if (interaction.isModalSubmit?.()) {
-      if (action === 'form') await this.submitForm(interaction, arg);
+      // `form:<mód>:leave`: a „Kilépek és újat indítok” gombról nyílt űrlap (lásd startSearch).
+      if (action === 'form') await this.submitForm(interaction, arg, { leaveOther: extra === 'leave' });
       else if (action === 'editform') await this.submitEdit(interaction, postId);
       return;
     }
@@ -666,6 +671,9 @@ class LfgManager {
       case 'cancel': await this.cancelJoin(interaction); break;
       case 'join': await this.join(interaction, postId); break;
       case 'joinok': await this.join(interaction, postId, { force: true }); break;
+      case 'switch': await this.join(interaction, postId, { allowSwitch: true }); break;
+      case 'switchok': await this.join(interaction, postId, { force: true, allowSwitch: true }); break;
+      case 'newsearch': await this.startSearch(interaction, arg, { leaveOther: true }); break;
       case 'leave': await this.leave(interaction, postId); break;
       case 'close': await this.close(interaction, postId); break;
       case 'closeok': await this.close(interaction, postId, { confirmed: true }); break;
@@ -740,8 +748,10 @@ class LfgManager {
   // --- Új keresés ---
 
   // Új keresés korlátai: várakozás az előző létrehozása után, jelentkezővel rendelkező aktív keresés, másik keresésre való
-  // jelentkezés. Visszaad: { error } vagy { replace } (a jelentkező nélküli régi keresés, amelyet az új lecserél).
-  async searchLimitFor(guildId, userId) {
+  // jelentkezés. Visszaad: { error } vagy { replace } (a jelentkező nélküli régi keresés, amelyet az új lecserél). A másik
+  // keresésre való jelentkezésnél az error mellett `joined` is van (abból a „Kilépek és újat indítok” gombbal ki lehet lépni);
+  // `ignoreJoined`: ez a jelentkezés nem akadály (a tag épp ezzel a gombbal indít újat).
+  async searchLimitFor(guildId, userId, { ignoreJoined = false } = {}) {
     const db = await this.getDb();
     const [recent, active] = await Promise.all([
       db.get('SELECT MAX(created_at) AS last_created FROM lfg_posts WHERE guild_id = ? AND owner_id = ?', guildId, userId),
@@ -757,13 +767,37 @@ class LfgManager {
       return { error: `Már van egy aktív keresésed jelentkezőkkel (${adRef(own)}). Előbb zárd le a hirdetés **Kezelés** gombjával.` };
     }
     const joinedElsewhere = active.find((post) => post.ownerId !== userId);
-    if (joinedElsewhere) {
-      return { error: `Már jelentkeztél egy keresésre (${adRef(joinedElsewhere)}). Lépj ki belőle a hirdetés **Kilépek** gombjával, mielőtt újat indítasz.` };
+    if (joinedElsewhere && !ignoreJoined) {
+      return {
+        error: `Már jelentkeztél egy keresésre (${adRef(joinedElsewhere)}). Ha inkább saját keresést indítanál, az alábbi gombbal kilépsz belőle, és rögtön megnyílik az űrlap.`,
+        joined: joinedElsewhere,
+      };
     }
     return { replace: own };
   }
 
-  async startSearch(interaction, modeKey) {
+  // A tag legutóbbi keresése ebben a módban (az űrlap előtöltéséhez): { wanted, scope, note, rankKey } vagy null. A hirdetések
+  // a lezárásuk után még KEEP_FINISHED_POSTS_MS ideig megmaradnak, így ennyi ideig emlékszik.
+  async lastSearchOf(guildId, userId, modeKey) {
+    const db = await this.getDb();
+    const post = toPost(await db.get(
+      'SELECT * FROM lfg_posts WHERE guild_id = ? AND owner_id = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
+      guildId,
+      userId,
+      modeKey,
+    ));
+    if (!post) return null;
+    return {
+      wanted: post.wanted,
+      scope: post.meta?.scope ?? null,
+      note: post.note ?? null,
+      rankKey: post.members.find((member) => member.id === userId)?.rankKey ?? null,
+    };
+  }
+
+  // `leaveOther`: a „Kilépek és újat indítok” gomb (a tag egy másik keresésre jelentkezett; a kilépés az űrlap beküldésekor
+  // történik, így ha meggondolja magát és bezárja az űrlapot, a jelentkezése megmarad).
+  async startSearch(interaction, modeKey, { leaveOther = false } = {}) {
     if (interaction.commandId && interaction.commandName === COMMAND_NAME) this.commandId = String(interaction.commandId);
     const mode = MODES[modeKey];
     const guild = interaction.guild;
@@ -781,15 +815,23 @@ class LfgManager {
 
     // A korlátokat az űrlap beküldésekor is ellenőrizzük; itt csak azért, hogy a tag ne töltsön ki feleslegesen űrlapot. Az
     // űrlapnak 3 másodpercen belül meg kell nyílnia, ezért lassú adatbázisnál nem várunk az ellenőrzésre.
-    const [limit, directory] = await Promise.all([
-      raceTimeout(this.searchLimitFor(guild.id, interaction.user.id), PRECHECK_TIMEOUT_MS),
+    // A legutóbbi keresés (az űrlap előtöltéséhez) ugyanígy: ha lassú, az űrlap üresen nyílik.
+    const [limit, last, directory] = await Promise.all([
+      raceTimeout(this.searchLimitFor(guild.id, interaction.user.id, { ignoreJoined: leaveOther }), PRECHECK_TIMEOUT_MS),
+      raceTimeout(this.lastSearchOf(guild.id, interaction.user.id, modeKey), PRECHECK_TIMEOUT_MS),
       this.ranks.get(guild),
     ]);
     if (limit !== TIMED_OUT && limit.error) {
-      await interaction.reply(ephemeral(limit.error));
+      const components = limit.joined ? [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`${PREFIX}newsearch:${modeKey}`).setLabel('Kilépek és új keresést indítok').setEmoji('↪️').setStyle(ButtonStyle.Primary),
+      )] : [];
+      await interaction.reply(ephemeral(limit.error, { components }));
       return;
     }
-    await this.showModalSafely(interaction, () => this.buildModal(modeKey, member, directory));
+    await this.showModalSafely(interaction, () => this.buildModal(modeKey, member, directory, {
+      last: last === TIMED_OUT ? null : last,
+      leaveOther,
+    }));
   }
 
   // Az űrlap megnyitása: ha a Discord elutasítja (pl. érvénytelen űrlap-tartalom), a felhasználó érthető üzenetet kap, a
@@ -806,20 +848,27 @@ class LfgManager {
     }
   }
 
-  buildModal(modeKey, member, directory) {
+  // Az űrlap. `last`: a tag legutóbbi keresése ebben a módban (lastSearchOf): a létszám, a keresett rang, a megjegyzés és – ha a
+  // rangjai alapján nem ismerhető fel – a saját rangja is abból töltődik elő, így az ismétlődő keresés egy kattintás.
+  buildModal(modeKey, member, directory, { last = null, leaveOther = false } = {}) {
     const mode = MODES[modeKey];
     const ladder = directory.modes[modeKey].ladder.slice(0, 25);
     const detected = member ? detectRank(member, ladder) : null;
+    const remembered = detected ? null : findEntryByKey(ladder, last?.rankKey);
+    const known = detected ?? remembered;
 
     const modal = new ModalBuilder()
-      .setCustomId(`${PREFIX}form:${modeKey}`)
+      .setCustomId(`${PREFIX}form:${modeKey}${leaveOther ? ':leave' : ''}`)
       .setTitle(`Csapatkeresés · ${mode.label}`);
 
     const maxWanted = mode.teamSize - 1;
+    const lastWanted = Number.isInteger(last?.wanted) && last.wanted >= 1 && last.wanted <= maxWanted ? last.wanted : null;
     if (maxWanted > 1) {
       modal.addLabelComponents(new LabelBuilder()
         .setLabel('Hány társat keresel?')
-        .setDescription('Rajtad kívül hány játékos hiányzik a csapatból.')
+        .setDescription(lastWanted
+          ? 'Rajtad kívül hány játékos hiányzik. A legutóbbi keresésed alapján kitöltve.'
+          : 'Rajtad kívül hány játékos hiányzik a csapatból.')
         .setStringSelectMenuComponent(new StringSelectMenuBuilder()
           .setCustomId('wanted')
           .setPlaceholder('Válassz')
@@ -828,6 +877,7 @@ class LfgManager {
             label: `${index + 1} játékos`,
             value: String(index + 1),
             ...(index + 1 === maxWanted ? { description: 'Egyedül kezdenél.' } : {}),
+            ...(index + 1 === lastWanted ? { default: true } : {}),
           })))));
     }
 
@@ -835,7 +885,9 @@ class LfgManager {
       .setLabel(modeKey === 'premier' ? 'A te CS Ratinged' : 'A te rangod')
       .setDescription(detected
         ? 'A rangjaid alapján előre kitöltve, átírhatod.'
-        : 'Nincs rangod beállítva ehhez a módhoz: válassz, vagy hagyd üresen.')
+        : remembered
+          ? 'A legutóbbi keresésed alapján előre kitöltve, átírhatod.'
+          : 'Nincs rangod beállítva ehhez a módhoz: válassz, vagy hagyd üresen.')
       .setStringSelectMenuComponent(new StringSelectMenuBuilder()
         .setCustomId('rank')
         .setPlaceholder('Nem adom meg')
@@ -844,11 +896,15 @@ class LfgManager {
         .addOptions(ladder.map((entry) => ({
           label: clip(entry.label, 100),
           value: entry.key,
-          default: detected?.key === entry.key,
+          default: known?.key === entry.key,
           ...(entry.emojiObject ? { emoji: entry.emojiObject } : {}),
         })))));
 
-    const similar = detected ? computeRange(modeKey, ladder, detected.index, 'similar') : null;
+    const similar = known ? computeRange(modeKey, ladder, known.index, 'similar') : null;
+    // A keresett rang: a legutóbbi választás, ha még értelmes (a rang szerintiekhez ismert rang kell), különben a szokásos.
+    const scopeDefault = last?.scope === 'any' || (known && ['similar', 'same'].includes(last?.scope))
+      ? last.scope
+      : (known ? 'similar' : 'any');
     modal.addLabelComponents(new LabelBuilder()
       .setLabel('Milyen rangú társat keresel?')
       .setDescription('Ez alapján értesítjük a megfelelő rangú tagokat.')
@@ -861,18 +917,19 @@ class LfgManager {
             label: SCOPE_LABELS.similar,
             value: 'similar',
             description: clip(similar && !similar.isEverything ? similar.label : 'Add meg a rangod a pontos tartományhoz.', 100),
-            default: Boolean(detected),
+            default: scopeDefault === 'similar',
           },
           {
             label: SCOPE_LABELS.same,
             value: 'same',
-            description: clip(detected ? detected.label : 'Add meg a rangod.', 100),
+            description: clip(known ? known.label : 'Add meg a rangod.', 100),
+            default: scopeDefault === 'same',
           },
           {
             label: SCOPE_LABELS.any,
             value: 'any',
             description: 'Nincs rangkorlát, a mód összes tagját értesítjük.',
-            default: !detected,
+            default: scopeDefault === 'any',
           },
         ])));
 
@@ -889,14 +946,19 @@ class LfgManager {
           default: index === 0,
         })))));
 
+    const noteInput = new TextInputBuilder()
+      .setCustomId('note')
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(false)
+      .setMaxLength(MAX_NOTE_LENGTH);
+    const lastNote = clip(String(last?.note ?? '').trim(), MAX_NOTE_LENGTH);
+    if (lastNote) noteInput.setValue(lastNote);
     modal.addLabelComponents(new LabelBuilder()
       .setLabel('Megjegyzés')
-      .setDescription('Nem kötelező. Pl. mikrofon, nyelv, hangulat. Linket nem tehetsz bele.')
-      .setTextInputComponent(new TextInputBuilder()
-        .setCustomId('note')
-        .setStyle(TextInputStyle.Paragraph)
-        .setRequired(false)
-        .setMaxLength(MAX_NOTE_LENGTH)));
+      .setDescription(lastNote
+        ? 'A legutóbbi megjegyzésed, átírhatod vagy törölheted. Linket nem tehetsz bele.'
+        : 'Nem kötelező. Pl. mikrofon, nyelv, hangulat. Linket nem tehetsz bele.')
+      .setTextInputComponent(noteInput));
     return modal;
   }
 
@@ -922,7 +984,7 @@ class LfgManager {
     }
   }
 
-  async submitForm(interaction, modeKey) {
+  async submitForm(interaction, modeKey, { leaveOther = false } = {}) {
     const mode = MODES[modeKey];
     const guild = interaction.guild;
     if (!mode || !guild) {
@@ -1009,16 +1071,28 @@ class LfgManager {
       ui: 'v2',
     };
 
-    // A létrehozás egyetlen zárolt lépés: két egyidejű beküldés (dupla kattintás) nem hozhat létre két hirdetést.
-    const outcome = await this.withUserLock(interaction.user.id, () => this.createPost({
-      guild, channel, interaction, mode, modeKey, modeData, range, rankEntry, wanted, when, noteText: noteResult.text, meta,
-    }));
+    // A létrehozás egyetlen zárolt lépés: két egyidejű beküldés (dupla kattintás) nem hozhat létre két hirdetést. A „Kilépek és
+    // új keresést indítok” gombról nyílt űrlapnál a másik keresésből az új sikeres kiírása után lép ki (ugyanebben a zárolásban),
+    // így ha a kiírás nem sikerül, a jelentkezése megmarad.
+    const outcome = await this.withUserLock(interaction.user.id, async () => {
+      const created = await this.createPost({
+        guild, channel, interaction, mode, modeKey, modeData, range, rankEntry, wanted, when, noteText: noteResult.text, meta,
+        ignoreJoined: leaveOther,
+      });
+      if (created.error || !leaveOther) return created;
+      const left = await this.leaveJoinedSearch(guild, interaction.user.id).catch((error) => {
+        logError('kilépés a korábbi keresésből sikertelen', error);
+        return null;
+      });
+      return { ...created, left };
+    });
     if (outcome.error) {
       await this.present(interaction, { content: outcome.error });
       return;
     }
 
     const notes = [];
+    if (outcome.left) notes.push(`↪️ Kiléptél a(z) ${adRef(outcome.left)} keresésből.`);
     if (!rankEntry) {
       notes.push(`💡 Add meg a rangodat ${this.rankSetupHint()}: így a bot a hozzád hasonló rangúaknak tud szólni, és az űrlap is előre kitöltődik.`);
     }
@@ -1037,8 +1111,8 @@ class LfgManager {
   }
 
   // A keresés létrehozása (a felhasználó zárolásában fut). Visszaad: { post, pings, replaced } vagy { error }.
-  async createPost({ guild, channel, interaction, mode, modeKey, modeData, range, rankEntry, wanted, when, noteText, meta }) {
-    const limit = await this.searchLimitFor(guild.id, interaction.user.id);
+  async createPost({ guild, channel, interaction, mode, modeKey, modeData, range, rankEntry, wanted, when, noteText, meta, ignoreJoined = false }) {
+    const limit = await this.searchLimitFor(guild.id, interaction.user.id, { ignoreJoined });
     if (limit.error) return { error: limit.error };
 
     const db = await this.getDb();
@@ -1170,93 +1244,54 @@ class LfgManager {
 
   // --- Jelentkezés / kilépés ---
 
-  async join(interaction, postId, { force = false } = {}) {
+  // Jelentkezés. Ha a tagnak van másik aktív keresése: a saját, jelentkező nélküli keresése magától lezárul; ha máshová
+  // jelentkezett, megerősítés után (Átjelentkezem, `allowSwitch`) onnan kilép. `force`: a rangeltérés már megerősítve.
+  async join(interaction, postId, { force = false, allowSwitch = false } = {}) {
     await this.ackUpdate(interaction);
     const guild = interaction.guild;
     const user = interaction.user;
 
-    const outcome = await this.withUserLock(user.id, () => this.withPostLock(postId, async () => {
-      const post = await this.getPostIn(interaction.guildId, postId);
-      if (!post) return { error: 'Ez a keresés már nem elérhető.' };
-      if (post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
-      if (Date.now() >= post.expiresAt && !(await this.keepPastExpiry(post))) {
-        await this.finishLocked(post, STATUS.EXPIRED, { reason: 'expired' });
-        return { error: 'Ez a keresés lejárt.', post };
-      }
-      if (post.ownerId === user.id) return { error: 'Te vagy a kereső.', post };
-      if (post.members.some((member) => member.id === user.id)) return { error: 'Már jelentkeztél erre a keresésre.', post };
-      if (post.meta.removed?.includes(user.id)) return { error: 'A kereső eltávolított ebből a keresésből.', post };
-      const leftAgo = Date.now() - Number(post.meta.leftAt?.[user.id] ?? 0);
-      if (leftAgo < REJOIN_COOLDOWN_MS) {
-        return { error: `Nemrég léptél ki ebből a keresésből, ${formatDuration(REJOIN_COOLDOWN_MS - leftAgo)} múlva jelentkezhetsz újra.`, post };
-      }
-
-      const member = await this.memberOf(interaction);
-      const blocked = await this.checkEligibility(member, guild);
-      if (blocked) return { error: blocked, post };
-
-      const active = await this.activePostsOf(guild.id, user.id);
-      const other = active.find((item) => item.id !== post.id);
-      if (other) {
-        return {
-          error: other.ownerId === user.id
-            ? `Van egy saját aktív keresésed (${adRef(other)}). Előbb zárd le a hirdetés **Kezelés** gombjával, mielőtt másikra jelentkezel.`
-            : `Már jelentkeztél egy másik keresésre (${adRef(other)}). Lépj ki belőle a **Kilépek** gombbal, mielőtt másikra jelentkezel.`,
-          post,
-        };
-      }
-
-      const directory = await this.ranks.get(guild);
-      const ladder = directory.modes[post.mode].ladder;
-      const rank = member ? detectRank(member, ladder) : null;
-      const range = post.meta?.range;
-      if (!force && rank && range && !isRankInRange(range, rank)) {
-        return { confirm: true, post, rank };
-      }
-
-      post.members.push({
-        id: user.id,
-        name: clip(member?.displayName ?? user.globalName ?? user.username, 40),
-        rankKey: rank?.key ?? null,
-        rankLabel: rank?.label ?? null,
-        rankEmoji: rank?.emoji ?? null,
-        rankIndex: rank?.index ?? null,
-        joinedAt: Date.now(),
-      });
-
-      let room = null;
-      const becameFull = joinerCount(post) >= post.wanted;
-      if (becameFull) {
-        post.status = STATUS.FULL;
-        post.closedAt = Date.now();
-        room = await this.ensureRoom(post, guild);
-      } else if (post.roomChannelId && !post.roomDeletedAt) {
-        await this.syncRoomPermissions(post, guild);
-      }
-      await this.savePost(post);
-      await this.editPostMessage(post);
-      return { post, becameFull, room, rank };
-    }));
+    const outcome = await this.withUserLock(user.id, async () => {
+      // A tag másik aktív keresése (a tag zárolása alatt ez nem változhat a tag saját műveletétől). Ha van, mindkét keresés
+      // zárolódik, azonosító szerinti sorrendben, hogy két egymás felé átjelentkező tag ne várjon egymásra.
+      const otherId = (await this.activePostsOf(interaction.guildId, user.id)).find((item) => item.id !== postId)?.id ?? null;
+      const run = () => this.joinLocked(interaction, postId, otherId, { force, allowSwitch });
+      if (!otherId) return this.withPostLock(postId, run);
+      const [first, second] = [postId, otherId].sort((a, b) => a - b);
+      return this.withPostLock(first, () => this.withPostLock(second, run));
+    });
 
     if (outcome.error) {
       await this.present(interaction, { content: outcome.error }, { post: outcome.post });
       return;
     }
+    if (outcome.switchConfirm) {
+      await this.present(interaction, buildSwitchConfirmView(outcome.post, adRef(outcome.other)), { post: outcome.post });
+      return;
+    }
     if (outcome.confirm) {
-      await this.present(interaction, buildJoinConfirmView(outcome.post, outcome.post.meta.range, outcome.rank), { post: outcome.post });
+      await this.present(
+        interaction,
+        buildJoinConfirmView(outcome.post, outcome.post.meta.range, outcome.rank, { switching: outcome.switching }),
+        { post: outcome.post },
+      );
       return;
     }
 
-    const { post, becameFull, room, rank } = outcome;
+    const { post, becameFull, room, rank, released } = outcome;
     const rankNote = rank ? '' : `\n💡 Nincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
+    const releaseNote = !released ? ''
+      : released.kind === 'close'
+        ? `\n🔁 A saját, jelentkező nélküli keresésedet (${adRef(released.post)}) lezártam.`
+        : `\n↪️ Kiléptél a(z) ${adRef(released.post)} keresésből.`;
     if (becameFull) {
       // A csapat a kereső szobájába hívódott (nem nyílt új szoba): a jelentkező oda kerül, ahol a kereső ül.
       const moved = room && post.meta.roomShared ? await this.moveJoinerToRoom(guild, user.id, room) : null;
       const roomText = room && moved ? this.roomMoveText(moved, room) : room ? `A hangszoba: <#${room.id}>` : null;
       await this.present(interaction, {
         content: roomText
-          ? `🎉 Megvan a csapat! ${roomText}${rankNote}`
-          : `🎉 Megvan a csapat! A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. A kereső a hirdetés **Kezelés** gombjával újra megpróbálhatja, addig egyeztessetek privátban.${rankNote}`,
+          ? `🎉 Megvan a csapat! ${roomText}${releaseNote}${rankNote}`
+          : `🎉 Megvan a csapat! A privát hangszobát most nem sikerült létrehozni, az adminisztrátorok értesítve vannak. A kereső a hirdetés **Kezelés** gombjával újra megpróbálhatja, addig egyeztessetek privátban.${releaseNote}${rankNote}`,
       }, { post });
       await this.announceFull(interaction, post, room);
       return;
@@ -1267,9 +1302,89 @@ class LfgManager {
     const moved = ownerRoom ? await this.moveJoinerToRoom(guild, user.id, ownerRoom) : null;
     const roomHint = ownerRoom ? `\n🔊 ${this.roomMoveText(moved, ownerRoom)}` : '';
     await this.present(interaction, {
-      content: `✅ Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${rankNote}`,
+      content: `✅ Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${releaseNote}${rankNote}`,
     }, { post });
     await this.notifyOwner(interaction, post, rank);
+  }
+
+  // A jelentkezés zárolt része (a tag és a keresés(ek) zárolásában fut, lásd join).
+  async joinLocked(interaction, postId, otherId, { force, allowSwitch }) {
+    const guild = interaction.guild;
+    const user = interaction.user;
+    const post = await this.getPostIn(interaction.guildId, postId);
+    if (!post) return { error: 'Ez a keresés már nem elérhető.' };
+    if (post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
+    if (Date.now() >= post.expiresAt && !(await this.keepPastExpiry(post))) {
+      await this.finishLocked(post, STATUS.EXPIRED, { reason: 'expired' });
+      return { error: 'Ez a keresés lejárt.', post };
+    }
+    if (post.ownerId === user.id) return { error: 'Te vagy a kereső.', post };
+    if (post.members.some((member) => member.id === user.id)) return { error: 'Már jelentkeztél erre a keresésre.', post };
+    if (post.meta.removed?.includes(user.id)) return { error: 'A kereső eltávolított ebből a keresésből.', post };
+    const leftAgo = Date.now() - Number(post.meta.leftAt?.[user.id] ?? 0);
+    if (leftAgo < REJOIN_COOLDOWN_MS) {
+      return { error: `Nemrég léptél ki ebből a keresésből, ${formatDuration(REJOIN_COOLDOWN_MS - leftAgo)} múlva jelentkezhetsz újra.`, post };
+    }
+
+    const member = await this.memberOf(interaction);
+    const blocked = await this.checkEligibility(member, guild);
+    if (blocked) return { error: blocked, post };
+
+    // A másik aktív keresés: a saját, jelentkező nélküli lezárul, a máshová szóló jelentkezésből (megerősítés után) kilép.
+    let release = null;
+    const other = otherId ? await this.getPost(otherId) : null;
+    if (other && other.status === STATUS.OPEN && other.members.some((member) => member.id === user.id)) {
+      if (other.ownerId === user.id) {
+        if (joinerCount(other) > 0) {
+          return { error: `Van egy saját aktív keresésed jelentkezőkkel (${adRef(other)}). Előbb zárd le a hirdetés **Kezelés** gombjával, mielőtt másikra jelentkezel.`, post };
+        }
+        release = { kind: 'close', post: other };
+      } else if (!allowSwitch) {
+        return { switchConfirm: true, post, other };
+      } else {
+        release = { kind: 'leave', post: other };
+      }
+    }
+
+    const directory = await this.ranks.get(guild);
+    const ladder = directory.modes[post.mode].ladder;
+    const rank = member ? detectRank(member, ladder) : null;
+    const range = post.meta?.range;
+    if (!force && rank && range && !isRankInRange(range, rank)) {
+      return { confirm: true, post, rank, switching: release?.kind === 'leave' };
+    }
+
+    post.members.push({
+      id: user.id,
+      name: clip(member?.displayName ?? user.globalName ?? user.username, 40),
+      rankKey: rank?.key ?? null,
+      rankLabel: rank?.label ?? null,
+      rankEmoji: rank?.emoji ?? null,
+      rankIndex: rank?.index ?? null,
+      joinedAt: Date.now(),
+    });
+
+    let room = null;
+    const becameFull = joinerCount(post) >= post.wanted;
+    if (becameFull) {
+      post.status = STATUS.FULL;
+      post.closedAt = Date.now();
+      room = await this.ensureRoom(post, guild);
+    } else if (post.roomChannelId && !post.roomDeletedAt) {
+      await this.syncRoomPermissions(post, guild);
+    }
+    await this.savePost(post);
+    await this.editPostMessage(post);
+    // A jelentkezés után a korábbi keresés: ha ez nem sikerül, a jelentkezés akkor is érvényes (a hibát naplózzuk).
+    let released = null;
+    try {
+      if (release?.kind === 'close') await this.finishLocked(release.post, STATUS.CLOSED, { reason: 'joined_other', byUserId: user.id });
+      if (release?.kind === 'leave') await this.removeJoinerLocked(release.post, user.id, guild);
+      released = release;
+    } catch (error) {
+      logError(`a korábbi keresés (#${release?.post?.id}) elengedése sikertelen`, error);
+    }
+    return { post, becameFull, room, rank, released };
   }
 
   // A jelentkező átrakása abba a hangszobába, ahol a kereső ül. A Discord csak hangcsatornában ülő tagot enged áthelyezni:
@@ -1309,14 +1424,33 @@ class LfgManager {
       if (post.ownerId === interaction.user.id) return { error: 'Te vagy a kereső, a hirdetést a **Kezelés** gombnál zárhatod le.', post };
       if (!post.members.some((member) => member.id === interaction.user.id)) return { error: 'Nem jelentkeztél erre a keresésre.', post };
 
-      post.members = post.members.filter((member) => member.id !== interaction.user.id);
-      post.meta.leftAt = { ...(post.meta.leftAt ?? {}), [interaction.user.id]: Date.now() };
-      if (post.roomChannelId && !post.roomDeletedAt) await this.syncRoomPermissions(post, interaction.guild);
-      await this.savePost(post);
-      await this.editPostMessage(post);
+      await this.removeJoinerLocked(post, interaction.user.id, interaction.guild);
       return { post };
     }));
     await this.present(interaction, { content: outcome.error ?? 'Kiléptél a keresésből.' }, { post: outcome.post });
+  }
+
+  // Zárolt környezetben hívandó: a jelentkező kilép (a kilépés ideje az újrajelentkezési várakozáshoz), a hangszoba joga és a
+  // hirdetés frissül.
+  async removeJoinerLocked(post, userId, guild) {
+    post.members = post.members.filter((member) => member.id !== userId);
+    post.meta.leftAt = { ...(post.meta.leftAt ?? {}), [userId]: Date.now() };
+    if (post.roomChannelId && !post.roomDeletedAt) await this.syncRoomPermissions(post, guild);
+    await this.savePost(post);
+    await this.editPostMessage(post);
+  }
+
+  // A tag kilép abból a (nem saját) nyitott keresésből, amelyre jelentkezett. A tag zárolásában hívandó. Visszaad: a keresés,
+  // amelyből kilépett, vagy null.
+  async leaveJoinedSearch(guild, userId) {
+    const joined = (await this.activePostsOf(guild.id, userId)).find((post) => post.ownerId !== userId);
+    if (!joined) return null;
+    return this.withPostLock(joined.id, async () => {
+      const post = await this.getPost(joined.id);
+      if (!post || post.status !== STATUS.OPEN || !post.members.some((member) => member.id === userId)) return null;
+      await this.removeJoinerLocked(post, userId, guild);
+      return post;
+    });
   }
 
   async notifyOwner(interaction, post, rank) {

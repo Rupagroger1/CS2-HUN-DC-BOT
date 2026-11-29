@@ -125,12 +125,27 @@ function buildCloseConfirmView(post, joiners) {
   };
 }
 
-function buildJoinConfirmView(post, range, rank) {
+// `switching`: a tag egy másik keresésből jelentkezik át (a megerősítés után onnan kilép).
+function buildJoinConfirmView(post, range, rank, { switching = false } = {}) {
   return {
     content: `⚠️ Ez a keresés **${range.label}** rangúaknak szól, te viszont **${rank.label}** vagy. Biztosan jelentkezel?`,
     embeds: [],
     components: [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`${PREFIX}joinok:${post.id}`).setLabel('Igen, csatlakozom').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`${PREFIX}${switching ? 'switchok' : 'joinok'}:${post.id}`).setLabel('Igen, csatlakozom').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`${PREFIX}cancel`).setLabel('Mégse').setStyle(ButtonStyle.Secondary),
+    )],
+  };
+}
+
+// A tag már jelentkezett egy másik keresésre: egy kattintással átjelentkezhet (a régiből kilép). `otherRef`: a másik keresés
+// azonosítója a hirdetésére mutató linkkel.
+function buildSwitchConfirmView(post, otherRef) {
+  const mode = MODES[post.mode];
+  return {
+    content: `Már jelentkeztél egy másik keresésre (${otherRef}). Átjelentkezel ide (${mode.emoji} **${mode.label}**, még ${stillNeeded(post)} játékos kell)? A régiből kilépsz.`,
+    embeds: [],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`${PREFIX}switch:${post.id}`).setLabel('Átjelentkezem').setEmoji('↪️').setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId(`${PREFIX}cancel`).setLabel('Mégse').setStyle(ButtonStyle.Secondary),
     )],
   };
@@ -142,5 +157,6 @@ module.exports = {
   buildCreatedView,
   buildJoinConfirmView,
   buildManageView,
+  buildSwitchConfirmView,
   plainName,
 };
