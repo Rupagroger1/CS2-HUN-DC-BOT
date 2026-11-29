@@ -1,4 +1,5 @@
 const { initDatabase } = require('../database');
+const { resolvePrice } = require('./shopDeals');
 
 class ShopError extends Error {
   constructor(message, code = 'shop_error', details = null) {
@@ -29,6 +30,8 @@ const CARD_THEME_CATALOG = [
 ];
 
 const purchaseLocks = new Set();
+// A napi ajánlat (shopDeals.js) sorsolásához: a katalógus állandó sorrendben.
+const DEAL_LIST = CARD_THEME_CATALOG.map((entry) => ({ itemKey: entry.themeId, price: entry.price }));
 
 function formatNumber(value) {
   return Math.max(0, Math.floor(Number(value ?? 0))).toLocaleString('hu-HU');
@@ -103,10 +106,21 @@ async function getCardThemeShopState({ guildId, userId }) {
   };
 }
 
-async function purchaseCardTheme({ guildId, userId, themeId }) {
+async function purchaseCardTheme({ guildId, userId, themeId, expectedPrice = null }) {
   const entry = getCatalogEntry(themeId);
   if (!entry) {
     throw new ShopError('Ismeretlen rangkártya-téma.', 'unknown_theme');
+  }
+
+  // Az ár a vásárlás pillanatában: a napi ajánlat (shopDeals.js) akciós ára, ha ma ez a tétel van akcióban. Ha a felület
+  // más árat mutatott (pl. éjfélkor lejárt az ajánlat), nem vonunk le semmit.
+  const pricing = resolvePrice('theme', DEAL_LIST, entry.themeId, entry.price);
+  if (expectedPrice !== null && expectedPrice !== undefined && Number(expectedPrice) !== pricing.price) {
+    throw new ShopError(
+      `Közben változott az ár: most ${formatNumber(pricing.price)} kredit. Nézd meg újra, és ha így is kell, vedd meg.`,
+      'price_changed',
+      { price: pricing.price },
+    );
   }
 
   const lockKey = `${guildId}:${userId}`;
@@ -146,9 +160,9 @@ async function purchaseCardTheme({ guildId, userId, themeId }) {
       }
 
       const balance = Number(accountRow?.balance ?? 0);
-      if (balance < entry.price) {
+      if (balance < pricing.price) {
         throw new ShopError(
-          `Még ${formatNumber(entry.price - balance)} kredit hiányzik ehhez a témához.`,
+          `Még ${formatNumber(pricing.price - balance)} kredit hiányzik ehhez a témához.`,
           'insufficient_credits',
         );
       }
@@ -159,10 +173,10 @@ async function purchaseCardTheme({ guildId, userId, themeId }) {
           SET credit_balance = credit_balance - ?
           WHERE guild_id = ? AND user_id = ? AND credit_balance >= ?
         `,
-        entry.price,
+        pricing.price,
         guildId,
         userId,
-        entry.price,
+        pricing.price,
       );
       if (!debit?.changes) {
         throw new ShopError('Nincs elég kredited ehhez a témához.', 'insufficient_credits');
@@ -181,8 +195,8 @@ async function purchaseCardTheme({ guildId, userId, themeId }) {
         guildId,
         userId,
         itemId,
-        JSON.stringify({ themeId: entry.themeId, name: entry.name, price: entry.price }),
-        entry.price,
+        JSON.stringify({ themeId: entry.themeId, name: entry.name, price: pricing.price, basePrice: pricing.basePrice, dealPercent: pricing.percent }),
+        pricing.price,
         JSON.stringify({ type: 'card_theme', themeId: entry.themeId }),
         now,
         now,
@@ -214,6 +228,10 @@ async function purchaseCardTheme({ guildId, userId, themeId }) {
         themeId: entry.themeId,
         equippedThemeId: entry.themeId,
         balanceAfter: Number(balanceRow?.balance ?? 0),
+        pricePaid: pricing.price,
+        basePrice: pricing.basePrice,
+        dealPercent: pricing.percent,
+        purchasedAt: now,
       };
     } catch (error) {
       await db.run('ROLLBACK').catch(() => {});
@@ -270,6 +288,7 @@ async function equipCardTheme({ guildId, userId, themeId }) {
 }
 
 module.exports = {
+  DEAL_LIST,
   CARD_THEME_CATALOG,
   getCardThemeShopState,
   purchaseCardTheme,

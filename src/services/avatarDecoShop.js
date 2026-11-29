@@ -1,4 +1,5 @@
 const { initDatabase, withTransaction } = require('../database');
+const { resolvePrice } = require('./shopDeals');
 
 class ShopError extends Error {
   constructor(message, code = 'shop_error', details = null) {
@@ -38,6 +39,8 @@ const SLOT_LABELS = {
 };
 
 const purchaseLocks = new Set();
+// A napi ajánlat (shopDeals.js) sorsolásához: a katalógus állandó sorrendben.
+const DEAL_LIST = CATALOG.map((entry) => ({ itemKey: `${entry.slot}:${entry.itemId}`, price: entry.price }));
 
 function formatNumber(value) {
   return Math.max(0, Math.floor(Number(value ?? 0))).toLocaleString('hu-HU');
@@ -124,13 +127,24 @@ async function getAvatarDecoShopState({ guildId, userId }) {
   };
 }
 
-async function purchaseAvatarDeco({ guildId, userId, slot, itemId }) {
+async function purchaseAvatarDeco({ guildId, userId, slot, itemId, expectedPrice = null }) {
   if (!isValidSlot(slot)) {
     throw new ShopError('Ismeretlen dísz-kategória.', 'unknown_slot');
   }
   const entry = getCatalogEntry(slot, itemId);
   if (!entry) {
     throw new ShopError('Ismeretlen avatar-dísz.', 'unknown_item');
+  }
+
+  // Az ár a vásárlás pillanatában: a napi ajánlat (shopDeals.js) akciós ára, ha ma ez a tétel van akcióban. Ha a felület
+  // más árat mutatott (pl. éjfélkor lejárt az ajánlat), nem vonunk le semmit.
+  const pricing = resolvePrice('avatar', DEAL_LIST, `${entry.slot}:${entry.itemId}`, entry.price);
+  if (expectedPrice !== null && expectedPrice !== undefined && Number(expectedPrice) !== pricing.price) {
+    throw new ShopError(
+      `Közben változott az ár: most ${formatNumber(pricing.price)} kredit. Nézd meg újra, és ha így is kell, vedd meg.`,
+      'price_changed',
+      { price: pricing.price },
+    );
   }
 
   const lockKey = `${guildId}:${userId}`;
@@ -145,6 +159,7 @@ async function purchaseAvatarDeco({ guildId, userId, slot, itemId }) {
     const equippedColumn = SLOT_COLUMNS[slot];
     let balanceAfter;
     let purchaseId;
+    let purchasedAt;
 
     await withTransaction('purchaseAvatarDeco', async () => {
       await ensureUserRow(db, guildId, userId);
@@ -168,9 +183,9 @@ async function purchaseAvatarDeco({ guildId, userId, slot, itemId }) {
       }
 
       const balance = Number(accountRow?.balance ?? 0);
-      if (balance < entry.price) {
+      if (balance < pricing.price) {
         throw new ShopError(
-          `Még ${formatNumber(entry.price - balance)} kredit hiányzik ehhez a díszhez.`,
+          `Még ${formatNumber(pricing.price - balance)} kredit hiányzik ehhez a díszhez.`,
           'insufficient_credits',
         );
       }
@@ -181,10 +196,10 @@ async function purchaseAvatarDeco({ guildId, userId, slot, itemId }) {
           SET credit_balance = credit_balance - ?
           WHERE guild_id = ? AND user_id = ? AND credit_balance >= ?
         `,
-        entry.price,
+        pricing.price,
         guildId,
         userId,
-        entry.price,
+        pricing.price,
       );
       if (!debit?.changes) {
         throw new ShopError('Nincs elég kredited ehhez a díszhez.', 'insufficient_credits');
@@ -203,13 +218,14 @@ async function purchaseAvatarDeco({ guildId, userId, slot, itemId }) {
         guildId,
         userId,
         shopItemId,
-        JSON.stringify({ slot, itemId: entry.itemId, name: entry.name, price: entry.price }),
-        entry.price,
+        JSON.stringify({ slot, itemId: entry.itemId, name: entry.name, price: pricing.price, basePrice: pricing.basePrice, dealPercent: pricing.percent }),
+        pricing.price,
         JSON.stringify({ type: 'avatar_deco', slot, itemId: entry.itemId }),
         now,
         now,
       );
       purchaseId = insertResult?.lastID ?? null;
+      purchasedAt = now;
 
       // Vasarlaskor automatikus felszereles (csak az erintett slotra), ugyanugy mint a
       // rangkartya-temaknal/regi jelvenyeknel.
@@ -233,6 +249,10 @@ async function purchaseAvatarDeco({ guildId, userId, slot, itemId }) {
       slot,
       itemId: entry.itemId,
       balanceAfter,
+      pricePaid: pricing.price,
+      basePrice: pricing.basePrice,
+      dealPercent: pricing.percent,
+      purchasedAt,
     };
   } catch (error) {
     if (error instanceof ShopError) {
@@ -291,6 +311,7 @@ async function equipAvatarDeco({ guildId, userId, slot, itemId }) {
 }
 
 module.exports = {
+  DEAL_LIST,
   CATALOG,
   SLOT_LABELS,
   getAvatarDecoShopState,
