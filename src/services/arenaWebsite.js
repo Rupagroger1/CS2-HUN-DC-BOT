@@ -201,12 +201,23 @@ class ArenaWebsiteSync {
         if (!isDatabaseUnavailableError(error)) this.lastError = `párbajfolyam: ${error.message}`;
       }
     }
+    // Az élő csapatkeresések (lfgManager.publicSnapshot): a weboldal csapattárs-oldalán jelennek meg.
+    let lfg = [];
+    const lfgManager = guild?.client?.lfgManager;
+    if (lfgManager?.publicSnapshot) {
+      try {
+        lfg = await withTimeout(() => lfgManager.publicSnapshot(guild.id), STEP_TIMEOUT_MS, 'Weboldal: csapatkeresések');
+      } catch (error) {
+        if (!isDatabaseUnavailableError(error)) this.lastError = `csapatkeresések: ${error.message}`;
+      }
+    }
     return {
       v: 1,
       generatedAt: Date.now(),
       stats: { online: await this.getOnline(guild), voiceNow: countVoiceNow(guild, this.afkChannelIds) },
       arena,
       feed,
+      lfg,
     };
   }
 

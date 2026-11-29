@@ -135,6 +135,9 @@ section('Élő adat (/api/live) és a /api/stats');
     stats: { online: 1500, voiceNow: 60 },
     arena: { state: 'online', map: 'am_aim_redline', mapLabel: 'Aim Redline', players: 9, maxPlayers: 20, address: '1.2.3.4:27015' },
     feed: [{ at: clock - 30_000, winner: { name: 'Anna', slug: SLUG_A }, loser: { name: 'Rejtett tag', slug: null }, gain: 12, loss: 12, rated: true, hs: true, weapon: 'awp' }],
+    // Az élő csapatkeresések (2026-11-29): a csapattárs-oldal mutatja.
+    lfg: [{ id: 7, mode: 'premier', modeLabel: 'Premier', need: 2, filled: 3, size: 5, createdAt: clock - 60_000, startsAt: null, when: 'Most azonnal', range: null,
+      url: 'https://discord.com/channels/1/2/3', slots: [{ kind: 'owner', name: 'Anna', avatar: null, rank: '5 000 – 9 999', tier: 'lightblue' }, { kind: 'empty' }] }],
   });
   const noAuth = await live.onRequestPost({ request: request('/api/live', { method: 'POST', body: '{}' }), env });
   check('E1 kulcs nélkül: 401', noAuth.status === 401);
@@ -144,6 +147,8 @@ section('Élő adat (/api/live) és a /api/stats');
   check('E3 hibás alak: 400', bad.status === 400 && bad.data.error === 'invalid_live', JSON.stringify(bad));
   const tooMany = await live.onRequestPost({ request: request('/api/live', bot({ ...liveBody(), feed: Array(13).fill(liveBody().feed[0]) })), env });
   check('E4 túl hosszú párbajfolyam: 400', tooMany.status === 400);
+  const tooManyLfg = await live.onRequestPost({ request: request('/api/live', bot({ ...liveBody(), lfg: Array(13).fill(liveBody().lfg[0]) })), env });
+  check('E4b túl sok csapatkeresés: 400', tooManyLfg.status === 400);
   const ok = await jsonOf(await live.onRequestPost({ request: request('/api/live', bot(liveBody())), env }));
   check('E5 jó élő adat: mentve, nincs függő szerkesztőkérés', ok.status === 200 && ok.data.ok && ok.data.cardRequests === 0, JSON.stringify(ok));
 
@@ -166,6 +171,7 @@ section('Élő adat (/api/live) és a /api/stats');
   const noLabel = mergeLive(JSON.parse(kvSnapshot), { v: 1, generatedAt: clock, stats: {}, arena: { state: 'online', map: 'uj_palya' } }, clock);
   check('E6c új pálya olvasható név nélkül: a régi pálya neve nem marad mellette', noLabel.arena.map === 'uj_palya' && !('mapLabel' in noLabel.arena), JSON.stringify(noLabel.arena));
   check('E7 a párbajfolyam és az élő adat ideje is benne van', data.feed?.length === 1 && data.feed[0].hs === true && data.liveAt === clock);
+  check('E7b az élő csapatkeresések is', data.lfg?.length === 1 && data.lfg[0].slots[0].tier === 'lightblue', JSON.stringify(data.lfg));
   check('E8 a válasz 20 mp-ig gyorsítótárazható', merged.headers.get('cache-control') === 'public, max-age=20');
 
   advance(30 * 60_000);
@@ -173,6 +179,7 @@ section('Élő adat (/api/live) és a /api/stats');
   const old = await (await stats.onRequestGet({ request: request('/api/stats'), env, waitUntil })).json();
   await settle();
   check('E9 régi élő adat (a bot leállt): csak a pillanatkép számít', old.stats.online === 1200 && old.arena.map === 'regi_palya' && !old.feed, JSON.stringify(old.stats));
+  check('E9b régi élő adatnál nincsenek (elavult) csapatkeresések', !old.lfg, JSON.stringify(old.lfg));
 
   const emptyEnv = { ...env, CARD_DB: new FakeD1() };
   clearCache();

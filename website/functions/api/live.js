@@ -6,6 +6,8 @@ import { ensureArenaSchema, hasDb, isBot, json, readJson } from '../../lib/arena
 
 const MAX_BYTES = 32 * 1024;
 const MAX_FEED = 12;
+// Az élő csapatkeresések (a bot legfeljebb 10-et küld; a csapattárs-oldal mutatja).
+const MAX_LFG = 12;
 
 function validLive(data) {
   return data
@@ -13,7 +15,8 @@ function validLive(data) {
     && typeof data.generatedAt === 'number'
     && (!data.stats || typeof data.stats === 'object')
     && (data.arena === null || data.arena === undefined || typeof data.arena === 'object')
-    && (!data.feed || (Array.isArray(data.feed) && data.feed.length <= MAX_FEED));
+    && (!data.feed || (Array.isArray(data.feed) && data.feed.length <= MAX_FEED))
+    && (!data.lfg || (Array.isArray(data.lfg) && data.lfg.length <= MAX_LFG));
 }
 
 export async function onRequestPost({ request, env }) {

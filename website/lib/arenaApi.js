@@ -125,6 +125,8 @@ export function mergeLive(snapshot, live, now = Date.now()) {
     merged.generatedAt = live.generatedAt;
   }
   if (Array.isArray(live.feed)) merged.feed = live.feed;
+  // Az élő csapatkeresések csak friss élő adatból (fent: a régi élő adat nem kerül ide), így a lezárt keresés nem marad kint.
+  if (Array.isArray(live.lfg)) merged.lfg = live.lfg;
   return merged;
 }
 

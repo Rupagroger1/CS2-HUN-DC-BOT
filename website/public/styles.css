@@ -2253,3 +2253,277 @@ html[data-motion="off"] *::after {
 @keyframes vt-in {
   from { opacity: 0; transform: translateY(16px); }
 }
+
+/* ---------------------------------------------------------------------------------------------------
+   Élő csapatkeresések (csapattárs-oldal, site.js: renderLfg): a Discord nyitott /csapattárs-keresései, 30 mp-enként
+   --------------------------------------------------------------------------------------------------- */
+
+.lfg-live {
+  margin: 28px 0 40px;
+}
+
+.lfg-live__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.lfg-live__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.lfg-live__sub {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.lfg-live__list {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.lfg-live__list:empty {
+  display: none;
+}
+
+.lfg-live__note {
+  margin: 14px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.lfg-card {
+  --lfg-accent: var(--gold);
+  padding: 16px 16px 14px;
+  border-left: 3px solid var(--lfg-accent);
+}
+
+.lfg-card--versengo { --lfg-accent: #8fb4ff; }
+.lfg-card--szarnyseged { --lfg-accent: #c39bff; }
+.lfg-card--faceit { --lfg-accent: #ff7a1a; }
+
+.lfg-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lfg-card__mode {
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid var(--lfg-accent);
+  border-radius: 999px;
+  font: 700 13px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lfg-accent);
+}
+
+.lfg-card__need {
+  flex: 1;
+  min-width: 0;
+  font: 800 22px/1.1 var(--display);
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.lfg-card__count {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  font: 800 18px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.lfg-card__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lfg-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px 8px 12px;
+  border: 2px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.lfg-slot--owner { border-color: var(--gold); }
+.lfg-slot--member { border-color: rgba(61, 220, 132, 0.75); }
+.lfg-slot--friend { border-color: rgba(143, 180, 255, 0.7); }
+
+.lfg-slot--empty {
+  justify-content: center;
+  border-style: dashed;
+  background: transparent;
+}
+
+.lfg-slot .avatar,
+.lfg-slot__plus {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.lfg-slot .avatar {
+  object-fit: cover;
+  background: var(--panel-2);
+}
+
+.lfg-slot .monogram {
+  display: grid;
+  place-items: center;
+  font: 800 22px/1 var(--display);
+  color: var(--text);
+}
+
+.lfg-slot__plus {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--line-2);
+  font: 700 22px/1 var(--display);
+  color: var(--text-2);
+}
+
+.lfg-slot__plus--friend {
+  border-style: solid;
+  border-color: rgba(143, 180, 255, 0.7);
+}
+
+.lfg-slot__tag {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  font: 700 11px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #1a1300;
+}
+
+.lfg-slot__tag--friend {
+  background: #8fb4ff;
+  color: #0b1830;
+}
+
+.lfg-slot__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.lfg-slot__name--muted {
+  color: var(--text-2);
+}
+
+.lfg-rank {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #2c2c36;
+  font: 700 12.5px/1 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+/* A CS2 Premier rangtáblák színei (ugyanazok, mint a bot képein: src/services/premierTiers.js). */
+.lfg-rank--grey { background: #b0c3d9; color: #0b1830; }
+.lfg-rank--lightblue { background: #7fc4ff; color: #0b1830; }
+.lfg-rank--blue { background: #5b77ff; color: #ffffff; }
+.lfg-rank--purple { background: #a95cff; color: #ffffff; }
+.lfg-rank--pink { background: #c93fd8; color: #ffffff; }
+.lfg-rank--red { background: #d83c3c; color: #ffffff; }
+.lfg-rank--gold { background: #fed700; color: #2b2100; }
+
+.lfg-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+
+.lfg-card__facts {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* Mobilon a helyek soronként: balra az avatar, mellette a név (és a címke), jobbra a rang – így semmi nem vágódik le. */
+@media (max-width: 640px) {
+  .lfg-card__need {
+    font-size: 19px;
+  }
+
+  .lfg-card__slots {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .lfg-slot {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    text-align: left;
+  }
+
+  .lfg-slot .avatar,
+  .lfg-slot__plus {
+    width: 40px;
+    height: 40px;
+    order: 0;
+  }
+
+  .lfg-slot .monogram {
+    font-size: 18px;
+  }
+
+  .lfg-slot__name {
+    flex: 1;
+    order: 1;
+    min-width: 34%;
+  }
+
+  .lfg-slot__tag {
+    order: 2;
+  }
+
+  .lfg-rank {
+    order: 3;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 44%;
+  }
+
+  .lfg-card__join {
+    width: 100%;
+    justify-content: center;
+  }
+}

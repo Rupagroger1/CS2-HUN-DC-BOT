@@ -989,6 +989,32 @@ const noTrouble = (world, label = '') => {
     noTrouble(world);
   });
 
+  // ---------- WEBOLDAL: ÉLŐ CSAPATKERESÉSEK (2026-11-29) ----------
+  await section('W1 a weboldalra küldött nyitott keresések: csak a nyilvános adatok, a lezárt nem kerül ki', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner', 'Premier 20k'); const a = make('A', 'Premier 15k');
+    await postSearch(env, owner, { overrides: { wanted: ['3'], note: 'Titkos megjegyzés' } });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const other = make('Masik');
+    const os = await postSearch(env, other, { mode: 'Szárnysegéd' });
+    let list = await manager.publicSnapshot(world.guild.id);
+    const premier = list.find((post) => post.mode === 'premier');
+    check('mindkét nyitott keresés kint van', list.length === 2, JSON.stringify(list.map((post) => post.mode)));
+    check('mód, létszám, helyek a rangtábla sávjával', premier.modeLabel === 'Premier' && premier.need === 2 && premier.filled === 3 && premier.size === 5
+      && premier.slots[0].kind === 'owner' && premier.slots[0].tier === 'pink' && premier.slots.some((slot) => slot.kind === 'member' && slot.tier === 'purple')
+      && premier.slots.filter((slot) => slot.kind === 'empty').length === 2, JSON.stringify(premier.slots));
+    check('a hirdetés linkje', /^https:\/\/discord\.com\/channels\/\d+\/\d+\/\d+$/.test(premier.url), premier.url);
+    // A Discord-avatar címében mindig benne van a tag azonosítója (mint a weboldal toplistáin); máshol nem lehet.
+    const json = JSON.stringify(list.map((post) => ({ ...post, slots: post.slots.map(({ avatar, ...slot }) => slot) })));
+    check('a megjegyzés és (az avatar címén kívül) a Discord-azonosítók nem kerülnek ki', !json.includes('Titkos megjegyzés') && !json.includes(owner.id) && !json.includes(a.id), json);
+    check('csak Discord-CDN avatar', list.every((post) => post.slots.every((slot) => !slot.avatar || slot.avatar.startsWith('https://cdn.discordapp.com/'))));
+    await os.click('Kezelés', adOf(channels.szarnyseged));
+    await os.click('Lezárás');
+    list = await manager.publicSnapshot(world.guild.id);
+    check('a lezárt keresés már nincs kint', list.length === 1 && list[0].mode === 'premier', JSON.stringify(list.map((post) => post.mode)));
+    noTrouble(world);
+  });
+
   // ---------- HANGSZOBA-KÖVETÉS ----------
   await section('V1 a kereső hangszobája a hirdetésen', async () => {
     const { env, make, world, manager, channels } = await fresh();

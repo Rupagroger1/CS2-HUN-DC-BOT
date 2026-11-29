@@ -57,6 +57,7 @@ const {
   stillNeeded,
   whenText,
 } = require('./lfgModes');
+const { premierTier } = require('./premierTiers');
 
 const HEADLINES = {
   [STATUS.FULL]: 'megvan a csapat!',
@@ -227,6 +228,41 @@ function compactCard(post, commandMention) {
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
+// --- A weboldal „Élő csapatkeresések” része (2026-11-29) ---
+
+// Egy nyitott keresés nyilvános adatai a weboldalra (a /api/live-on át): csak az, ami a nyilvános csatornában is látszik – a
+// mód, a létszám, a helyek (név, Discord-avatar, rang, Premiernél a rangtábla sávja), a keresett rang, az időpont és a
+// hirdetés linkje. A megjegyzés nem kerül ki (szabad szöveg, a weboldalon nem moderáljuk).
+function publicPost(post, { avatarFor = () => null } = {}) {
+  const mode = MODES[post.mode];
+  const lobby = lobbyData(post, { avatarFor });
+  const premier = post.mode === 'premier';
+  const avatar = (url) => (typeof url === 'string' && url.startsWith('https://cdn.discordapp.com/') ? url : null);
+  const range = post.meta?.range;
+  return {
+    id: post.id,
+    mode: post.mode,
+    modeLabel: mode.label,
+    need: stillNeeded(post),
+    filled: lobby.filled,
+    size: lobby.size,
+    slots: lobby.slots.map((slot) => ({
+      kind: slot.kind,
+      ...(slot.kind === 'owner' || slot.kind === 'member' ? {
+        name: clip(String(slot.name ?? ''), 32),
+        avatar: avatar(slot.avatarUrl),
+        rank: slot.rankLabel ? clip(slot.rankLabel, 40) : null,
+        tier: premier && slot.rankLabel ? premierTier(slot.rankLabel)?.key ?? null : null,
+      } : {}),
+    })),
+    range: range && !range.isEverything && range.scope !== 'any' ? clip(String(range.label ?? ''), 40) : null,
+    startsAt: post.meta?.whenKind === 'at' && Number(post.meta?.startsAt) ? Number(post.meta.startsAt) : null,
+    when: clip(String(post.whenLabel ?? ''), 40) || null,
+    createdAt: post.createdAt,
+    url: post.messageId ? `https://discord.com/channels/${post.guildId}/${post.channelId}/${post.messageId}` : null,
+  };
+}
+
 // A hirdetés kártyája. Visszaad: { components, flags } (küldéshez és szerkesztéshez is). A `withAvatar: false` a kereső
 // avatarja nélküli változat (tartalék, ha a Discord a bélyegképet nem fogadná el). A `commandMention` a /csapattárs parancs
 // említése (kattintható `</csapattars:azonosító>`, ha a bot ismeri az azonosítót).
@@ -313,4 +349,4 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   return { components, flags: MessageFlags.IsComponentsV2 };
 }
 
-module.exports = { buildAdCard, durationText, isCompact, leftJoiners, lobbyData, voiceRoomId, wantsLobby };
+module.exports = { buildAdCard, durationText, isCompact, leftJoiners, lobbyData, publicPost, voiceRoomId, wantsLobby };
