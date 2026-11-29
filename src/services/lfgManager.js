@@ -9,10 +9,10 @@
 // csapat-szobában ül (ideiglenes „Csapat N” szoba a mód kategóriájában), a csapat oda hívódik, nem nyílik új szoba.
 // A privát nézetek (kezelés, megerősítések) az lfgViews.js-ben vannak.
 //
-// Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, a
-// játékmód rangját (@Premier stb.) mindig elsőként pingeli, mellé a „hasonló rang” tartományból legfeljebb két rangot
-// (a kereső rangját és a hozzá legközelebbit), és a jelentkezőnél figyelmeztet, ha a rangja kívül esik a keresett
-// tartományon.
+// Rangok: a szerver Onboarding-jából jönnek (lfgRanks.js): a bot felismeri a kereső rangját a rangjai alapján, rang szerinti
+// keresésnél a „hasonló rang” tartományból legfeljebb két rangot pingel (a kereső rangját és a hozzá legközelebbit), egyébként a
+// játékmód rangját (@Premier stb.; lásd computePings), és a jelentkezőnél figyelmeztet, ha a rangja kívül esik a keresett
+// tartományon. A feliratkozott tagok („Szólj, ha keresnek”, lfgAlerts.js) privát üzenetet kapnak a hozzájuk illő keresésekről.
 //
 // Tárolás: minden hirdetés az `lfg_posts` táblában él (újraindítás-biztos). A tag-lista és a hirdetés részletei
 // (rangtartomány, pingek, időpont, a kereső szobája) a `members_json` oszlopban egy JSON-objektumként vannak (v2 formátum);
@@ -79,6 +79,8 @@ const {
   buildCloseConfirmView,
   buildCreatedView,
   buildJoinConfirmView,
+  buildAlertMessage,
+  buildAlertSettingsView,
   buildManageView,
   buildSwitchConfirmView,
   plainName,
@@ -87,6 +89,7 @@ const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
 const { buildRoleRouting } = require('./lfgRouting');
 const { applyRoleMentionLock, parseLockMode, roleEditMode } = require('./lfgRoleLock');
 const { syncAutoModRule } = require('./lfgAutoMod');
+const { LfgAlerts, MAX_ALERTS_PER_SEARCH } = require('./lfgAlerts');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
@@ -125,8 +128,10 @@ const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
 const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
 const MAX_BUMPS = 3;
-// Egy keresés a játékmód rangja mellett legfeljebb ennyi (rang szerinti) rangot pingel.
+// Egy rang szerinti keresés legfeljebb ennyi rangot pingel (a kereső rangját és a hozzá legközelebbit).
 const MAX_RANK_PINGS = 2;
+// A „Szólj, ha keresnek” privát üzenetei között ennyit vár a bot (a Discord korlátai miatt).
+const ALERT_GAP_MS = 400;
 const ROOM_ALERT_COOLDOWN_MS = 15 * MINUTE_MS;
 // Egy elakadt hirdetés-frissítést a takarítás (percenként) ennyiszer próbál újra, utána feladja.
 const MAX_EDIT_RETRIES = 5;
@@ -306,6 +311,9 @@ class LfgManager {
     this.commandId = options.commandId ?? null;
     this.archiveRefreshDelayMs = options.archiveRefreshDelayMs ?? ARCHIVE_REFRESH_DELAY_MS;
     this.archiveRefreshStartMs = options.archiveRefreshStartMs ?? ARCHIVE_REFRESH_START_MS;
+    // „Szólj, ha keresnek” (lfgAlerts.js): a feliratkozott tagok privát üzenetet kapnak a hozzájuk illő keresésekről.
+    this.alerts = options.alerts ?? new LfgAlerts({ modeKeys: Object.keys(MODES) });
+    this.alertGapMs = options.alertGapMs ?? ALERT_GAP_MS;
     this.stopped = false;
   }
 
@@ -666,6 +674,10 @@ class LfgManager {
       await this.kick(interaction, postId, String(interaction.values?.[0] ?? ''));
       return;
     }
+    if (action === 'alertset' && interaction.isStringSelectMenu?.()) {
+      await this.setAlerts(interaction, [...(interaction.values ?? [])].map(String));
+      return;
+    }
 
     switch (action) {
       case 'cancel': await this.cancelJoin(interaction); break;
@@ -674,6 +686,9 @@ class LfgManager {
       case 'switch': await this.join(interaction, postId, { allowSwitch: true }); break;
       case 'switchok': await this.join(interaction, postId, { force: true, allowSwitch: true }); break;
       case 'newsearch': await this.startSearch(interaction, arg, { leaveOther: true }); break;
+      case 'alerts': await this.openAlerts(interaction, postId); break;
+      case 'alerton': await this.setAlerts(interaction, [arg], { add: true }); break;
+      case 'alertsoff': await this.setAlerts(interaction, []); break;
       case 'leave': await this.leave(interaction, postId); break;
       case 'close': await this.close(interaction, postId); break;
       case 'closeok': await this.close(interaction, postId, { confirmed: true }); break;
@@ -1107,6 +1122,8 @@ class LfgManager {
       replaced: outcome.replaced,
       notes,
       formatWait: formatDuration,
+      alerted: outcome.alerted ?? 0,
+      parallel: outcome.parallel ?? null,
     }), { post: outcome.post });
   }
 
@@ -1151,6 +1168,13 @@ class LfgManager {
 
     const pings = this.computePings(guild, modeData, range, rankEntry?.key ?? null);
     post.meta.pinged = pings.allowed;
+    // „Szólj, ha keresnek”: a privát üzenetet a sikeres kiírás után, a háttérben küldjük; a címzettek a hirdetéssel együtt
+    // mentődnek, hogy az újra értesítés ugyanazoknak ne küldjön újra.
+    const alertIds = await this.pickAlertRecipients(guild, post, modeData, channel, pings.allowed).catch((error) => {
+      logError('a feliratkozók kiválasztása sikertelen', error);
+      return [];
+    });
+    post.meta.alerted = alertIds;
     // A kártyában említett tagok (kereső, jelentkezők) nem kapnak pinget: csak a megadott rangok.
     const allowedMentions = { parse: [], roles: pings.allowed };
     let message = null;
@@ -1175,10 +1199,108 @@ class LfgManager {
       return { error: 'A hirdetést nem sikerült kiírni. Jelezd az adminisztrátoroknak.' };
     }
     if (pings.allowed.length) this.pingLedger.markPinged(pings.allowed);
+    if (alertIds.length) this.sendAlerts(post, alertIds);
 
     // A régi (jelentkező nélküli) keresés csak az új sikeres kiírása után cserélődik le, így hiba esetén nem vész el.
     if (limit.replace) await this.finish(limit.replace.id, STATUS.REPLACED, { reason: 'replaced' }).catch(() => {});
-    return { post, pings, replaced: limit.replace };
+    // Ping nélküli kiírásnál (csendes csatorna) a kereső megtudja, hány másik keresés fut most ebben a módban.
+    const parallel = pings.allowed.length
+      ? null
+      : (await this.listPosts(guild.id, { mode: modeKey, limit: 100 }).catch(() => [])).filter((item) => item.id !== post.id).length;
+    return { post, pings, replaced: limit.replace, alerted: alertIds.length, parallel };
+  }
+
+  // --- „Szólj, ha keresnek” ---
+
+  // A keresésről privát üzenetet kapó feliratkozók (lfgAlerts.js): a módra feliratkozott, a hirdetés csatornáját látó tagok, akik
+  // most nincsenek keresésben, nem kaptak pinget a rangjukon keresztül, és a rangjuk illik a kereséshez (rang szerinti
+  // keresésnél kell ismert, a tartományba eső rang). A kereső rangjához legközelebbiek elöl, legfeljebb MAX_ALERTS_PER_SEARCH.
+  async pickAlertRecipients(guild, post, modeData, channel, pingedRoleIds = []) {
+    const subscribers = await this.alerts.subscribersOf(guild.id, post.mode);
+    if (!subscribers.length) return [];
+    const open = await this.listPosts(guild.id, { statuses: [STATUS.OPEN], limit: 100 });
+    const busy = new Set(open.flatMap((item) => item.members.map((member) => member.id)));
+    const already = new Set(post.meta?.alerted ?? []);
+    const ladder = modeData?.ladder ?? [];
+    const range = post.meta?.range;
+    const rankScoped = range && range.scope !== 'any' && !range.isEverything;
+    const ownerIndex = post.members.find((member) => member.id === post.ownerId)?.rankIndex;
+    const now = Date.now();
+    const candidates = [];
+    for (const userId of subscribers) {
+      if (userId === post.ownerId || busy.has(userId) || already.has(userId) || !this.alerts.canSend(userId, now)) continue;
+      const member = guild.members?.cache?.get(userId);
+      if (!member || member.user?.bot) continue;
+      if (Number(member.communicationDisabledUntilTimestamp ?? 0) > now) continue;
+      if (pingedRoleIds.some((roleId) => member.roles?.cache?.has(roleId))) continue;
+      if (channel?.permissionsFor?.(member)?.has?.(PermissionFlagsBits.ViewChannel) === false) continue;
+      const rank = detectRank(member, ladder);
+      if (rankScoped && !(rank && isRankInRange(range, rank))) continue;
+      const distance = rank && Number.isInteger(ownerIndex) ? Math.abs(rank.index - ownerIndex) : Number.MAX_SAFE_INTEGER;
+      candidates.push({ userId, distance });
+    }
+    return candidates
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, MAX_ALERTS_PER_SEARCH)
+      .map((candidate) => candidate.userId);
+  }
+
+  // A privát üzenetek kiküldése a háttérben, egymás után. Aki letiltotta a privát üzeneteket a szerver tagjaitól, arról a
+  // feliratkozás lekerül (úgysem kapná meg).
+  sendAlerts(post, userIds) {
+    const payload = { ...buildAlertMessage(post), allowedMentions: { parse: [] } };
+    const run = async () => {
+      for (const [index, userId] of userIds.entries()) {
+        if (this.stopped) return;
+        this.alerts.markSent(userId);
+        const user = this.client.users.cache.get(userId) ?? await this.client.users.fetch(userId).catch(() => null);
+        await user?.send(payload).catch(async (error) => {
+          if (Number(error?.code) === 50007) await this.alerts.setModes(post.guildId, userId, []).catch(() => {});
+          else logError(`„Szólj, ha keresnek” üzenet sikertelen (#${post.id})`, error);
+        });
+        if (index < userIds.length - 1 && this.alertGapMs > 0) await new Promise((resolve) => setTimeout(resolve, this.alertGapMs));
+      }
+    };
+    this.alertsInflight = run().catch((error) => logError('a feliratkozók értesítése sikertelen', error));
+    return this.alertsInflight;
+  }
+
+  // A beállítások privát nézete (a hirdetés 🔔 gombja). `postId`: a hirdetés, amelyről nyílt (annak módja az ajánlott).
+  async openAlerts(interaction, postId) {
+    await this.openPrivateView(interaction);
+    const post = Number.isInteger(postId) ? await this.getPostIn(interaction.guildId, postId).catch(() => null) : null;
+    await this.present(interaction, await this.alertSettingsPayload(interaction, { suggestedMode: post?.mode ?? null }));
+  }
+
+  // Feliratkozás módosítása: `modes` az új lista (a menüből), `add`: hozzáadás a meglévőkhöz (a gyors „Kérem” gomb).
+  async setAlerts(interaction, modes, { add = false } = {}) {
+    await this.openPrivateView(interaction);
+    const guildId = interaction.guildId;
+    const current = await this.alerts.get(guildId, interaction.user.id);
+    const wanted = add ? [...(current?.modes ?? []), ...modes] : modes;
+    const saved = await this.alerts.setModes(guildId, interaction.user.id, wanted.filter((mode) => Object.hasOwn(MODES, mode)));
+    const notice = saved.length
+      ? `✅ Mentve. Szólok privátban, ha ${saved.map((mode) => `**${MODES[mode].label}**`).join(', ')} keresés indul, amely illik a rangodhoz.`
+      : '🔕 Kikapcsolva: nem kapsz több privát üzenetet a keresésekről.';
+    await this.present(interaction, await this.alertSettingsPayload(interaction, { notice }));
+  }
+
+  async alertSettingsPayload(interaction, { notice = null, suggestedMode = null } = {}) {
+    const guild = interaction.guild;
+    const subscription = await this.alerts.get(guild.id, interaction.user.id);
+    const member = await this.memberOf(interaction);
+    const directory = await this.ranks.get(guild);
+    const ranks = Object.fromEntries(Object.keys(MODES).map((modeKey) => {
+      const rank = member ? detectRank(member, directory.modes[modeKey]?.ladder ?? []) : null;
+      return [modeKey, rank];
+    }));
+    return buildAlertSettingsView({
+      modes: subscription?.modes ?? [],
+      ranks,
+      suggestedMode,
+      notice,
+      rankHint: this.rankSetupHint(),
+    });
   }
 
   // Hol állítható be a rang: a rangválasztó csatornája, ha ismert.
@@ -1187,31 +1309,32 @@ class LfgManager {
     return channelId ? `a <#${channelId}> csatornán, a „Rangjaim beállítása” gombbal` : 'a rangválasztónál';
   }
 
-  // Kiket értesítünk: elsőként mindig a játékmód rangját (@Premier, @Versengő stb.), mellé – ha a keresés rang szerinti
-  // (hasonló / ugyanaz a rang) – legfeljebb MAX_RANK_PINGS rangot: a kereső rangját és a keresett tartományból a hozzá
-  // legközelebbit (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját nem ismerjük, csak a
-  // játékmód rangja kap értesítést. A rangokra egy időszakon belül csak egyszer pingelünk (a várakozó vagy nem említhető
-  // rang helyett a következő legközelebbi jön), így több egyidejű keresés sem spamel; a játékmód rangja mindig kap pinget.
+  // Kiket értesítünk (a tulajdonos döntése, 2026-11-29: kevesebb, de célzottabb ping):
+  //   - rang szerinti keresésnél (hasonló / ugyanaz a rang, ismert kereső-ranggal) csak a rangokat: legfeljebb MAX_RANK_PINGS
+  //     rangot a keresett tartományból, a kereső rangjához legközelebbieket (azonos távolságnál a magasabbat); a játékmód
+  //     rangja (@Premier stb.) ilyenkor nem kap pinget;
+  //   - „Bármilyen rangnál”, ha a kereső rangját nem ismerjük, vagy a tartományban nincs rang-szerepkör: a játékmód rangját.
+  // Csendes csatorna: egy rangot (a játékmód rangját is) ROLE_PING_COOLDOWN_MS-on belül csak egyszer pingelünk; ha minden
+  // érintett rang várakozik, a hirdetés ping nélkül megy ki (a feliratkozók privátban akkor is értesülnek, a kereső pedig a
+  // Kezelés → Újra értesít gombbal később szólhat).
   computePings(guild, modeData, range, ownerRankKey) {
-    const mode = this.evaluateRoles(guild, [modeData?.modeRoleId].filter(Boolean), Infinity, { ignoreCooldown: true });
-
     const ladder = modeData?.ladder ?? [];
     const ownerPosition = ladder.findIndex((entry) => entry.key === ownerRankKey);
     const rankScoped = range && range.scope !== 'any' && !range.isEverything;
-    if (!rankScoped || ownerPosition < 0) return mode;
-
-    const inRange = new Set(range.keys ?? []);
-    const roleIds = ladder
-      .map((entry, position) => ({ entry, position }))
-      .filter(({ entry }) => inRange.has(entry.key))
-      .sort((a, b) => Math.abs(a.position - ownerPosition) - Math.abs(b.position - ownerPosition) || b.position - a.position)
-      .flatMap(({ entry }) => entry.roleIds)
-      .filter((roleId) => !mode.allowed.includes(roleId));
-    const ranks = this.evaluateRoles(guild, [...new Set(roleIds)], MAX_RANK_PINGS);
-    return { allowed: [...mode.allowed, ...ranks.allowed], suppressed: [...mode.suppressed, ...ranks.suppressed] };
+    if (rankScoped && ownerPosition >= 0) {
+      const inRange = new Set(range.keys ?? []);
+      const roleIds = ladder
+        .map((entry, position) => ({ entry, position }))
+        .filter(({ entry }) => inRange.has(entry.key))
+        .sort((a, b) => Math.abs(a.position - ownerPosition) - Math.abs(b.position - ownerPosition) || b.position - a.position)
+        .flatMap(({ entry }) => entry.roleIds)
+        .filter((roleId) => roleId !== modeData?.modeRoleId && guild.roles.cache.has(roleId));
+      if (roleIds.length) return this.evaluateRoles(guild, [...new Set(roleIds)], MAX_RANK_PINGS);
+    }
+    return this.evaluateRoles(guild, [modeData?.modeRoleId].filter(Boolean));
   }
 
-  evaluateRoles(guild, roleIds, limit = Infinity, { ignoreCooldown = false } = {}) {
+  evaluateRoles(guild, roleIds, limit = Infinity) {
     const botPermissions = guild.members?.me?.permissions;
     const allowed = [];
     const suppressed = [];
@@ -1223,7 +1346,7 @@ class LfgManager {
         suppressed.push({ roleId, reason: 'unpingable' });
         continue;
       }
-      const remaining = ignoreCooldown ? 0 : this.pingLedger.roleCooldownRemaining(roleId);
+      const remaining = this.pingLedger.roleCooldownRemaining(roleId);
       if (remaining > 0) {
         suppressed.push({ roleId, reason: 'cooldown', remaining });
         continue;
@@ -1726,7 +1849,7 @@ class LfgManager {
       if (post.meta.lastBumpAt && sinceLast < BUMP_COOLDOWN_MS) {
         return { error: `Újra értesíteni ${formatDuration(BUMP_COOLDOWN_MS - sinceLast)} múlva lehet.`, post };
       }
-      // A játékmód rangja mindig kap pinget, ezért közvetlenül egy értesítés után (kiírás vagy előző újra értesítés) nem megy.
+      // Közvetlenül egy értesítés után (kiírás vagy előző újra értesítés) nem megy: a rangok úgyis várakoznának.
       const sinceNotified = now - Math.max(post.createdAt, Number(post.meta.lastBumpAt ?? 0));
       if (sinceNotified < ROLE_PING_COOLDOWN_MS) {
         return { error: `A rangok nemrég értesítést kaptak, ${formatDuration(ROLE_PING_COOLDOWN_MS - sinceNotified)} múlva próbáld újra.`, post };
@@ -1762,7 +1885,11 @@ class LfgManager {
       this.pingLedger.markPinged(pings.allowed);
       post.meta.lastBumpAt = now;
       post.meta.bumps = Number(post.meta.bumps ?? 0) + 1;
+      // A még nem értesített feliratkozók is szólást kapnak (akik már kaptak üzenetet erről a keresésről, nem kapnak újat).
+      const alertIds = await this.pickAlertRecipients(guild, post, directory.modes[post.mode], channel, pings.allowed).catch(() => []);
+      post.meta.alerted = [...(post.meta.alerted ?? []), ...alertIds];
       await this.savePost(post);
+      if (alertIds.length) this.sendAlerts(post, alertIds);
       return { post, roles: pings.allowed };
     });
     await this.presentManage(

@@ -199,6 +199,8 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
       new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId(`${PREFIX}leave:${post.id}`).setLabel('Kilépek').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
+      // „Szólj, ha keresnek” (lfgAlerts.js): feliratkozás a privát értesítésekre.
+      new ButtonBuilder().setCustomId(`${PREFIX}alerts:${post.id}`).setLabel('Szólj, ha keresnek').setEmoji('🔔').setStyle(ButtonStyle.Secondary),
     ));
   } else if (full) {
     // Kész csapatnál: hangszoba-link; ha nincs (nem jött létre vagy már törlődött), a Kezelés gomb (a kereső ott nyithat újat).

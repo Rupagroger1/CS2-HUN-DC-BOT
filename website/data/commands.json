@@ -1027,7 +1027,7 @@
       "category": "cs2",
       "summary": "Csapattársat keresel Premierhez, Versengőhöz, Szárnysegédhez vagy Faceithez: a bot kiírja a keresésedet, és értesíti a hozzád hasonló rangú tagokat.",
       "details": [
-        "A parancsban ki kell választanod a játékmódot (Premier, Versengő, Szárnysegéd vagy Faceit), és rögtön megnyílik az űrlap: megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A következő alkalommal az űrlap az adott játékmódban legutóbb használt beállításaiddal (létszám, keresett rang, megjegyzés) nyílik, így az ismétlődő keresés egy kattintás. A bot kiírja a hirdetést a játékmód csatornájába, és megemlíti a játékmód rangját, valamint a tiédhez hasonló rangokat.",
+        "A parancsban ki kell választanod a játékmódot (Premier, Versengő, Szárnysegéd vagy Faceit), és rögtön megnyílik az űrlap: megadod, hány társ kell, a rangodat (ha beállítottad a rangválasztóban, előre kitölti), kiket vártok és mikor. A következő alkalommal az űrlap az adott játékmódban legutóbb használt beállításaiddal (létszám, keresett rang, megjegyzés) nyílik, így az ismétlődő keresés egy kattintás. A bot kiírja a hirdetést a játékmód csatornájába: rang szerinti keresésnél a tiédhez legközelebbi rangokat pingeli, „Bármilyet” keresésnél a játékmód rangját. Ha az elmúlt percekben már szólt nekik, a hirdetés ping nélkül megy ki, hogy a csatorna ne legyen zajos.",
         "A többiek a hirdetésen a Csatlakozom gombbal jelentkeznek, te pedig privát értesítést kapsz. A keresésedet (szerkesztés, meghosszabbítás, lezárás) a hirdetés Kezelés gombján intézheted, a jelentkezők a Kilépek gombbal léphetnek ki. Ha egy hangszobában ülsz, a hirdetésen látszik, hol találnak meg, és követi, ha másik szobába lépsz; aki hangcsatornában ülve csatlakozik, azt a bot rögtön átrakja hozzád. Ha megvan a csapat, a bot privát hangszobát nyit nektek (vagy a te csapatszobádba hívja a többieket, ha már abban ülsz)."
       ],
       "options": {
@@ -1047,6 +1047,7 @@
         "Egyszerre egy keresésed lehet (a jelentkező nélküli régit az új lecseréli), új keresést 2 percenként indíthatsz.",
         "Egyszerre egy keresésre jelentkezhetsz. Ha máshová jelentkeznél, a bot egy gombnyomással átjelentkeztet (a régiből kilépsz); ha a saját, még jelentkező nélküli keresésed mellett jelentkezel valahová, azt magától lezárja. Ha jelentkezőként saját keresést indítanál, a „Kilépek és új keresést indítok” gomb rögtön megnyitja az űrlapot.",
         "A hirdetés alapból 20 percig él, a Kezelés gombbal +1 órával hosszabbítható (legfeljebb 18 óráig), és újra értesítheted a rangokat (20 percenként, legfeljebb háromszor).",
+        "„Szólj, ha keresnek”: a hirdetés 🔔 gombjával feliratkozhatsz egy vagy több játékmódra, és privát üzenetet kapsz, ha a rangodhoz illő keresés indul (legfeljebb 20 percenként egy, éjjel 0–8 óra között nem).",
         "A játékmódok és a rangok csak ezzel a paranccsal pingelhetők: kézzel begépelve a Discord blokkolja az üzenetet.",
         "A megjegyzésben nem lehet link vagy meghívó."
       ]

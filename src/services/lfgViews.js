@@ -88,17 +88,26 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
 
 // A keresés létrejött. `pings`: { allowed, suppressed } (kik kaptak értesítést), `replaced`: a lecserélt régi keresés,
 // `notes`: további, rövid megjegyzések (rang beállítása, hangszoba).
-function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait }) {
+// `alerted`: hány feliratkozó kap privát üzenetet; `parallel`: ping nélküli kiírásnál a mód többi nyitott keresésének száma.
+function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait, alerted = 0, parallel = null }) {
   const mode = MODES[post.mode];
   const lines = [`${mode.emoji} **${mode.label}** · még ${stillNeeded(post)} játékos kell · ${expiryText(post, { self: true })}`];
   if (pings.allowed.length) lines.push(`🔔 Értesítve: ${pings.allowed.map((id) => `<@&${id}>`).join(' ')}`);
-  for (const item of pings.suppressed) {
+  const waiting = pings.suppressed.filter((item) => item.reason === 'cooldown');
+  if (!pings.allowed.length && waiting.length) {
+    // Csendes csatorna: az elmúlt percekben már szóltunk ezeknek a rangoknak, ezért most ping nélkül ment ki.
+    const wait = Math.min(...waiting.map((item) => item.remaining));
+    const others = parallel ? ` Most még ${parallel} másik ${mode.label}-keresés fut.` : '';
+    lines.push(`🔕 Ping nélkül ment ki, mert az elmúlt percekben már szóltunk nekik: ${waiting.map((item) => `<@&${item.roleId}>`).join(' ')}.${others} ${formatWait(wait)} múlva a **Kezelés → Újra értesít** gombbal szólhatsz.`);
+  }
+  if (alerted > 0) lines.push(`📨 ${alerted} tag privát üzenetet kap, aki feliratkozott a „Szólj, ha keresnek” értesítésre.`);
+  for (const item of pings.allowed.length ? pings.suppressed : pings.suppressed.filter((entry) => entry.reason !== 'cooldown')) {
     const why = item.reason === 'cooldown'
       ? `nemrég már volt pingelve (${formatWait(item.remaining)} múlva lehet újra)`
       : 'a bot nem pingelheti';
     lines.push(`ℹ️ <@&${item.roleId}> nem kapott értesítést: ${why}.`);
   }
-  if (!pings.allowed.length && !pings.suppressed.length) {
+  if (!pings.allowed.length && !pings.suppressed.length && !alerted) {
     lines.push('ℹ️ Rang szerinti értesítést nem tudtam küldeni, a hirdetés a csatornában látható.');
   }
   if (replaced) lines.push(`🔁 A korábbi keresésedet (#${replaced.id}) lezártam.`);
@@ -151,8 +160,77 @@ function buildSwitchConfirmView(post, otherRef) {
   };
 }
 
+// --- „Szólj, ha keresnek” ---
+
+// A feliratkozás beállítása (a hirdetés 🔔 gombja). `modes`: a feliratkozott módok, `ranks`: mód -> a tag felismert rangja
+// (vagy null), `suggestedMode`: a hirdetés módja (a gyors „Kérem” gombhoz), `notice`: az előző művelet eredménye.
+function buildAlertSettingsView({ modes = [], ranks = {}, suggestedMode = null, notice = null, rankHint = 'a rangválasztónál' }) {
+  const subscribed = modes.length > 0;
+  const lines = [
+    'Privát üzenetet küldök, ha a kiválasztott játékmódban **a rangodhoz illő** keresés indul, és épp nem vagy másik keresésben.',
+    '-# Legfeljebb 20 percenként egy üzenet, éjjel (0–8 óra) nem jön. Ha a rangodat pingeli a hirdetés, külön üzenet nem jön.',
+    '',
+    subscribed
+      ? `**Most be van kapcsolva:** ${modes.map((mode) => `${MODES[mode].emoji} ${MODES[mode].label}`).join(', ')}`
+      : '**Most ki van kapcsolva.**',
+  ];
+  const missingRank = Object.keys(MODES).filter((mode) => (subscribed ? modes.includes(mode) : mode === suggestedMode) && !ranks[mode]);
+  if (missingRank.length) {
+    lines.push(`💡 ${missingRank.map((mode) => MODES[mode].label).join(', ')}: nincs rangod beállítva, így csak a „Bármilyet” keresésekről szólok. Add meg ${rankHint}.`);
+  }
+  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('🔔 Szólj, ha keresnek').setDescription(lines.join('\n'));
+  const components = [];
+  const row = new ActionRowBuilder();
+  if (suggestedMode && MODES[suggestedMode] && !modes.includes(suggestedMode)) {
+    row.addComponents(new ButtonBuilder().setCustomId(`${PREFIX}alerton:${suggestedMode}`).setLabel(`Kérem: ${MODES[suggestedMode].label}`).setEmoji('🔔').setStyle(ButtonStyle.Primary));
+  }
+  if (subscribed) {
+    row.addComponents(new ButtonBuilder().setCustomId(`${PREFIX}alertsoff`).setLabel('Kikapcsolom').setEmoji('🔕').setStyle(ButtonStyle.Secondary));
+  }
+  components.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(`${PREFIX}alertset`)
+    .setPlaceholder('Melyik módokról szóljak?')
+    .setMinValues(0)
+    .setMaxValues(Object.keys(MODES).length)
+    .addOptions(Object.entries(MODES).map(([key, mode]) => ({
+      label: mode.label,
+      value: key,
+      description: clip(ranks[key] ? `Rangod: ${ranks[key].label}` : 'Nincs rangod beállítva: csak a „Bármilyet” keresések', 100),
+      default: modes.includes(key),
+    })))));
+  if (row.components.length) components.unshift(row);
+  return { content: notice ?? '', embeds: [embed], components };
+}
+
+// A feliratkozónak küldött privát üzenet egy új keresésről (a szerveren kívül, ezért a nevek sima szövegként állnak).
+function buildAlertMessage(post) {
+  const mode = MODES[post.mode];
+  const owner = post.members.find((member) => member.id === post.ownerId) ?? {};
+  const ownerName = plainName(post.meta?.ownerName ?? owner.name, 'Egy tag');
+  const details = [
+    owner.rankLabel ? `Rangja: ${owner.rankLabel}` : null,
+    post.meta?.range?.label && !post.meta.range.isEverything ? `Keresett rang: ${post.meta.range.label}` : 'Bármilyen rangot vár',
+    post.whenLabel ? `Mikor: ${post.whenLabel}` : null,
+  ].filter(Boolean).join(' · ');
+  const lines = [
+    `🔔 **${mode.label}**: ${ownerName} csapattársat keres, még **${stillNeeded(post)}** játékos kell.`,
+    details,
+  ];
+  if (post.note) lines.push(`> ${clip(post.note, 200)}`);
+  lines.push('-# Azért kaptad, mert feliratkoztál a „Szólj, ha keresnek” értesítésre. Kikapcsolni bármelyik hirdetés 🔔 gombjával tudod.');
+  const url = messageUrlFor(post);
+  return {
+    content: lines.join('\n'),
+    components: url ? [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setLabel('Hirdetés megnyitása').setStyle(ButtonStyle.Link).setURL(url),
+    )] : [],
+  };
+}
+
 module.exports = {
   MAX_LIST_ENTRIES,
+  buildAlertMessage,
+  buildAlertSettingsView,
   buildCloseConfirmView,
   buildCreatedView,
   buildJoinConfirmView,
