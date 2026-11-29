@@ -1,4 +1,5 @@
 const { initDatabase, withTransaction } = require('../database');
+const { resolvePrice } = require('./shopDeals');
 const { EFFECT_TYPES, setActiveEffect } = require('./activeEffects');
 
 class ShopError extends Error {
@@ -86,6 +87,8 @@ const EFFECT_CATALOG = [
 ];
 
 const purchaseLocks = new Set();
+// A napi ajánlat (shopDeals.js) sorsolásához: a katalógus állandó sorrendben.
+const DEAL_LIST = EFFECT_CATALOG.map((entry) => ({ itemKey: entry.itemId, price: entry.price }));
 
 function formatNumber(value) {
   return Math.max(0, Math.floor(Number(value ?? 0))).toLocaleString('hu-HU');
@@ -149,10 +152,21 @@ async function getEffectShopState({ guildId, userId }) {
   return { balance, catalog, activeEffects };
 }
 
-async function purchaseEffectItem({ guildId, userId, itemId }) {
+async function purchaseEffectItem({ guildId, userId, itemId, expectedPrice = null }) {
   const entry = getCatalogEntry(itemId);
   if (!entry) {
     throw new ShopError('Ismeretlen item.', 'unknown_item');
+  }
+
+  // Az ár a vásárlás pillanatában: a napi ajánlat (shopDeals.js) akciós ára, ha ma ez a tétel van akcióban. Ha a felület
+  // más árat mutatott (pl. éjfélkor lejárt az ajánlat), nem vonunk le semmit.
+  const pricing = resolvePrice('effect', DEAL_LIST, entry.itemId, entry.price);
+  if (expectedPrice !== null && expectedPrice !== undefined && Number(expectedPrice) !== pricing.price) {
+    throw new ShopError(
+      `Közben változott az ár: most ${formatNumber(pricing.price)} kredit. Nézd meg újra, és ha így is kell, vedd meg.`,
+      'price_changed',
+      { price: pricing.price },
+    );
   }
 
   const lockKey = `${guildId}:${userId}`;
@@ -165,6 +179,8 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
     const db = await initDatabase();
     let expiresAt;
     let balanceAfter;
+    let purchaseId;
+    let purchasedAt;
 
     await withTransaction('purchaseEffectItem', async () => {
       await ensureUserRow(db, guildId, userId);
@@ -175,8 +191,8 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
         userId,
       );
       const balance = Number(accountRow?.balance ?? 0);
-      if (balance < entry.price) {
-        throw new ShopError(`Még ${formatNumber(entry.price - balance)} kredit hiányzik ehhez.`, 'insufficient_credits');
+      if (balance < pricing.price) {
+        throw new ShopError(`Még ${formatNumber(pricing.price - balance)} kredit hiányzik ehhez.`, 'insufficient_credits');
       }
 
       const debit = await db.run(
@@ -185,10 +201,10 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
           SET credit_balance = credit_balance - ?
           WHERE guild_id = ? AND user_id = ? AND credit_balance >= ?
         `,
-        entry.price,
+        pricing.price,
         guildId,
         userId,
-        entry.price,
+        pricing.price,
       );
       if (!debit?.changes) {
         throw new ShopError('Nincs elég kredited ehhez.', 'insufficient_credits');
@@ -197,7 +213,8 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
       expiresAt = await setActiveEffect(db, guildId, userId, entry.effectType, entry.magnitude, entry.durationMs);
 
       const now = Date.now();
-      await db.run(
+      purchasedAt = now;
+      const insertResult = await db.run(
         `
           INSERT INTO shop_purchases (
             guild_id, user_id, shop_item_id, item_snapshot_json, price_paid,
@@ -209,13 +226,14 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
         guildId,
         userId,
         toItemId(entry.itemId),
-        JSON.stringify({ itemId: entry.itemId, name: entry.name, price: entry.price }),
-        entry.price,
+        JSON.stringify({ itemId: entry.itemId, name: entry.name, price: pricing.price, basePrice: pricing.basePrice, dealPercent: pricing.percent }),
+        pricing.price,
         JSON.stringify({ type: 'active_effect', effectType: entry.effectType, magnitude: entry.magnitude }),
         now,
         now,
         expiresAt,
       );
+      purchaseId = insertResult?.lastID ?? null;
 
       const balanceRow = await db.get(
         `SELECT credit_balance as balance FROM user_stats WHERE guild_id = ? AND user_id = ?`,
@@ -225,7 +243,7 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
       balanceAfter = Number(balanceRow?.balance ?? 0);
     });
 
-    return { itemId: entry.itemId, effectType: entry.effectType, expiresAt, balanceAfter };
+    return { purchaseId, itemId: entry.itemId, effectType: entry.effectType, expiresAt, balanceAfter, pricePaid: pricing.price, basePrice: pricing.basePrice, dealPercent: pricing.percent, purchasedAt };
   } catch (error) {
     if (error instanceof ShopError) {
       throw error;
@@ -237,6 +255,7 @@ async function purchaseEffectItem({ guildId, userId, itemId }) {
 }
 
 module.exports = {
+  DEAL_LIST,
   EFFECT_CATALOG,
   getEffectShopState,
   purchaseEffectItem,

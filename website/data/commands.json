@@ -182,10 +182,11 @@
     },
     "shop": {
       "category": "kredit",
-      "summary": "Rangkártya-témák, avatárdíszek és ideiglenes boosterek kreditért.",
+      "summary": "A bolt: napi ajánlat, kártyatémák, avatar-díszek és boosterek kreditért, vásárlás előtti felpróbálással.",
       "details": [
-        "A `/bolt` egy interaktív menü: kategóriát választasz, böngészed a tételeket előnézettel, és egy gombbal megveszed őket.",
-        "A témákat és az avatárdíszeket egyszer kell megvenned, utána bármikor felveheted őket. A boosterek időre szólnak, és a lejáratukig működnek."
+        "A `/bolt` a **kirakattal** nyílik: a napi ajánlatban minden nap egy kártyatéma, egy avatar-dísz és egy booster 20–30%-kal olcsóbb (az ajánlat budapesti idő szerint éjfélkor frissül). Alatta a kategóriák: Kártyatémák, Avatar-díszek, Boosterek.",
+        "Egy témát vagy díszt vétel előtt **felpróbálhatsz**: a bot megmutatja a saját `/profil` kártyádat vele, csak neked, és semmi nem változik. A vásárlás mindig megerősítéssel megy, utána **nyugtát** kapsz (ár, megtakarítás, új egyenleg), és a téma vagy dísz rögtön rajtad is van.",
+        "A **Gyűjteményem** a megvett témáidat és díszeidet mutatja: egy választással felveheted vagy leveheted őket, és itt látod az aktív boostereidet is. A témákat és a díszeket egyszer kell megvenned, a boosterek időre szólnak (az új booster felülírja az ugyanolyan fajta aktívat)."
       ],
       "examples": [
         {

@@ -265,11 +265,21 @@ const { boot, createRunner, src } = require('./harness.js');
       check('ha a weboldal nem érhető el, érthető üzenet jön', /nem érhető el/.test(down.replyMessage?.text() ?? ''), down.replyMessage?.text());
       siteDown = false;
 
+      // A /bolt (2026-11-29-től új): a Kártyatémák nézetben is ott a szerkesztő gombja. A bolt képei valódi időben készülnek.
+      const { real } = require('./clock.js');
+      const waitReal = async (predicate) => {
+        const deadline = real.dateNow() + 30_000;
+        while (real.dateNow() < deadline && !predicate()) {
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => { real.setTimeout(resolve, 20); });
+        }
+      };
       const panel = world.command(shop, user);
-      await env.advance(2000);
+      await waitReal(() => panel.replyMessage && !panel.replyMessage.loading && panel.replyMessage.buttons().length > 0);
       const panelMessage = panel.replyMessage;
-      world.press(user, panelMessage, panelMessage.buttons().find((b) => /category:themes|category:theme/.test(b.customId))?.customId ?? panelMessage.buttons()[0].customId);
-      await env.advance(3000);
+      const before = panelMessage.history.length;
+      world.press(user, panelMessage, panelMessage.buttons().find((b) => /:cat:theme$/.test(b.customId))?.customId ?? panelMessage.buttons()[0].customId);
+      await waitReal(() => panelMessage.history.length > before);
       check('a /bolt rangkártya-témáinál is ott a szerkesztő gombja', panelMessage.buttons().some((b) => b.customId === 'card-editor:open'), panelMessage.buttons().map((b) => b.customId).join(', '));
     } finally {
       global.fetch = originalFetch;
