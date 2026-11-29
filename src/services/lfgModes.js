@@ -19,6 +19,7 @@ const CLOSE_REASONS = {
   replaced: 'A kereső új keresést indított.',
   owner_left: 'A kereső elhagyta a szervert.',
   message_deleted: 'A hirdetés törlődött.',
+  joined_other: 'A kereső csatlakozott egy másik kereséshez.',
 };
 
 const MODES = {

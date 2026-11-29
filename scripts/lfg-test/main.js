@@ -1,5 +1,6 @@
 // A csapatkereső fő ellenőrzése: élő út, szélsőséges esetek, hangszoba-követés, admin-gomb, hibakezelés.
 const { boot, cleanup, Session, src } = require('./harness.js');
+const { defaultModalValues } = require('./fakes.js');
 
 const results = [];
 function check(name, condition, detail = '') {
@@ -626,7 +627,8 @@ const noTrouble = (world, label = '') => {
     const js = new Session(env, joiner);
     await js.start('Premier');
     const joinedMsg = `${js.view?.content ?? ''}${js.view?.text() ?? ''}`;
-    check('jelentkezőnél a Kilépek gombra utal, linkkel', !js.lastModal && /Kilépek/.test(joinedMsg) && /\]\(https:\/\/discord\.com\/channels\//.test(joinedMsg) && !/menü/i.test(joinedMsg), joinedMsg);
+    check('jelentkezőnél a kilépés-gombot kínálja, linkkel', !js.lastModal && js.view?.controls().some((c) => /Kilépek és új keresést indítok/.test(c.label ?? ''))
+      && /\]\(https:\/\/discord\.com\/channels\//.test(joinedMsg) && !/menü/i.test(joinedMsg), joinedMsg);
     noTrouble(world);
   });
 
@@ -643,6 +645,168 @@ const noTrouble = (world, label = '') => {
     await fs.click('Mégse');
     check('a „Mégse” a helyén lezárja a kérdést, nem jelentkezik', fs.view === confirmView && /nem jelentkeztél/.test(confirmView.text()) && confirmView.controls().length === 0, confirmView.text());
     check('a hirdetésen nem jelent meg a tag', !ad.text().includes(far.id), ad.text());
+    noTrouble(world);
+  });
+
+  // ---------- GYORS INDÍTÁS, ÁTJELENTKEZÉS (2026-11-29) ----------
+  await section('Q1 az űrlap a legutóbbi keresés beállításaival nyílik (módonként)', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner');
+    const first = new Session(env, owner);
+    await first.start('Premier');
+    const empty = defaultModalValues(first.lastModal);
+    check('első alkalommal a létszám nincs kitöltve', (empty.wanted ?? []).length === 0 && empty.note === '', JSON.stringify(empty));
+    await first.submitModal({ wanted: ['2'], scope: ['any'], note: 'Mikrofon kell, jó hangulat' });
+    const [post] = await manager.listPosts(world.guild.id, { statuses: ['open'] });
+    await manager.finish(post.id, 'closed', { reason: 'owner' });
+    world.advance(3 * 60 * 1000);
+    const again = new Session(env, owner);
+    await again.start('Premier');
+    const filled = defaultModalValues(again.lastModal);
+    check('a létszám, a keresett rang és a megjegyzés előtöltve', filled.wanted?.[0] === '2' && filled.scope?.[0] === 'any' && filled.note === 'Mikrofon kell, jó hangulat', JSON.stringify(filled));
+    check('a leírás jelzi, honnan jön', JSON.stringify(again.lastModal).includes('A legutóbbi keresésed alapján kitöltve'));
+    await again.submitModal();
+    check('egy kattintással kimegy', /Kint van a keresésed/.test(again.view?.text() ?? ''), again.view?.text());
+    const other = new Session(env, owner);
+    world.advance(3 * 60 * 1000);
+    await other.start('Versengő');
+    const otherMode = defaultModalValues(other.lastModal);
+    check('másik módnál nem tölt elő', (otherMode.wanted ?? []).length === 0 && otherMode.note === '', JSON.stringify(otherMode));
+    check('a hirdetés a megjegyzéssel ment ki', adOf(channels.premier).text().includes('Mikrofon kell'));
+    noTrouble(world);
+  });
+
+  await section('Q2 rangszerep nélkül a legutóbb választott rang töltődik elő', async () => {
+    const { env, role, world, manager } = await fresh();
+    const noRank = env.world.addMember('Rangtalan', { roleIds: [role('Premier').id] });
+    const s = new Session(env, noRank);
+    await s.start('Premier');
+    const rankKey = s.lastModal.components.find((label) => label.component?.custom_id === 'rank').component.options[3].value;
+    await s.submitModal({ wanted: ['1'], rank: [rankKey], scope: ['same'] });
+    const [post] = await manager.listPosts(world.guild.id, { statuses: ['open'] });
+    await manager.finish(post.id, 'closed', { reason: 'owner' });
+    world.advance(3 * 60 * 1000);
+    const again = new Session(env, noRank);
+    await again.start('Premier');
+    const filled = defaultModalValues(again.lastModal);
+    check('a rang és a „pontosan ugyanolyat” megmarad', filled.rank?.[0] === rankKey && filled.scope?.[0] === 'same', JSON.stringify(filled));
+    noTrouble(world);
+  });
+
+  await section('Q3 saját, jelentkező nélküli keresés mellett jelentkezés: a saját magától lezárul', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const a = make('A'); const b = make('B');
+    await postSearch(env, a, { overrides: { wanted: ['2'] } });
+    const adA = adOf(channels.premier);
+    await postSearch(env, b, { mode: 'Versengő', overrides: { wanted: ['2'] } });
+    const adB = adOf(channels.versengo);
+    const s = new Session(env, a);
+    await s.click('Csatlakozom', adB);
+    check('a jelentkezés sikerült, és jelzi a lezárást', /Csatlakoztál/.test(s.view.text()) && /keresésedet \(\[#\d+\]\(https:/.test(s.view.text()) && /lezártam/.test(s.view.text()), s.view.text());
+    const open = await manager.listPosts(world.guild.id, { statuses: ['open'] });
+    check('csak a B keresése nyitott, benne A', open.length === 1 && open[0].ownerId === b.id && open[0].members.some((m) => m.id === a.id), JSON.stringify(open.map((p) => p.ownerId)));
+    check('A régi hirdetése az okkal zárult', /csatlakozott egy másik kereséshez/.test(adA.text()), adA.text());
+    world.advance(3 * 60 * 1000);
+    noTrouble(world);
+  });
+
+  await section('Q4 saját keresés jelentkezőkkel: nem zárja le, érthető üzenet', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const a = make('A'); const b = make('B'); const c = make('C');
+    await postSearch(env, a, { overrides: { wanted: ['2'] } });
+    await new Session(env, c).click('Csatlakozom', adOf(channels.premier));
+    await postSearch(env, b, { mode: 'Versengő', overrides: { wanted: ['2'] } });
+    const s = new Session(env, a);
+    await s.click('Csatlakozom', adOf(channels.versengo));
+    check('nem jelentkezik, a Kezelés gombra utal', /jelentkezőkkel/.test(s.view.text()) && /Kezelés/.test(s.view.text()), s.view.text());
+    const open = await manager.listPosts(world.guild.id, { statuses: ['open'] });
+    check('mindkét keresés nyitott marad', open.length === 2, `${open.length}`);
+    noTrouble(world);
+  });
+
+  await section('Q5 máshová jelentkezett: Átjelentkezem gomb', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const o1 = make('O1'); const o2 = make('O2'); const j = make('J');
+    await postSearch(env, o1, { overrides: { wanted: ['2'] } });
+    const ad1 = adOf(channels.premier);
+    await postSearch(env, o2, { mode: 'Versengő', overrides: { wanted: ['2'] } });
+    const ad2 = adOf(channels.versengo);
+    const s = new Session(env, j);
+    await s.click('Csatlakozom', ad1);
+    await s.click('Csatlakozom', ad2);
+    check('megkérdezi, átjelentkezik-e (linkkel)', /Átjelentkezel ide/.test(s.view.text()) && /\]\(https:/.test(s.view.text()) && s.view.controls().some((c) => c.label === 'Átjelentkezem'), s.view.text());
+    check('kérdés közben még az elsőn van', ad1.text().includes(j.id) && !ad2.text().includes(j.id));
+    const confirm = s.view;
+    await s.click('Átjelentkezem');
+    check('a kérdés helyén az eredmény', s.view === confirm && /Csatlakoztál/.test(confirm.text()) && /Kiléptél a\(z\) \[#\d+\]/.test(confirm.text()), confirm.text());
+    check('az elsőből kilépett, a másodikon van', !ad1.text().includes(j.id) && ad2.text().includes(j.id), `${ad1.text()} || ${ad2.text()}`);
+    const posts = await manager.listPosts(world.guild.id, { statuses: ['open'] });
+    check('a két keresés nyitott, J csak a másodikban', posts.length === 2 && posts.filter((p) => p.members.some((m) => m.id === j.id)).map((p) => p.ownerId).join() === o2.id);
+    // Mégse: marad, ahol volt
+    const k = make('K');
+    const ks = new Session(env, k);
+    await ks.click('Csatlakozom', ad1);
+    await ks.click('Csatlakozom', ad2);
+    await ks.click('Mégse');
+    check('Mégse: marad az elsőn', ad1.text().includes(k.id) && !ad2.text().includes(k.id));
+    noTrouble(world);
+  });
+
+  await section('Q6 átjelentkezés rangeltéréssel: egy megerősítés után kész', async () => {
+    const { env, make, world, channels } = await fresh();
+    const o1 = make('O1'); const o2 = make('O2', 'Premier 25k'); const j = make('J');
+    await postSearch(env, o1, { overrides: { wanted: ['2'] } });
+    const ad1 = adOf(channels.premier);
+    await postSearch(env, o2, { overrides: { wanted: ['2'], scope: ['same'] } });
+    const ad2 = adOf(channels.premier);
+    const s = new Session(env, j);
+    await s.click('Csatlakozom', ad1);
+    await s.click('Csatlakozom', ad2);
+    await s.click('Átjelentkezem');
+    check('rangeltérésnél megerősítést kér, és az is átjelentkezés', /Biztosan jelentkezel/.test(s.view.text()) && s.view.controls().some((c) => /switchok/.test(c.customId ?? '')), `${s.view.text()} ${JSON.stringify(s.view.controls())}`);
+    check('a megerősítésig még az elsőn van', ad1.text().includes(j.id) && !ad2.text().includes(j.id));
+    await s.click('Igen, csatlakozom');
+    check('átjelentkezett', !ad1.text().includes(j.id) && ad2.text().includes(j.id) && /Kiléptél/.test(s.view.text()), s.view.text());
+    noTrouble(world);
+  });
+
+  await section('Q7 két tag egyszerre jelentkezik át egymás keresésére (nincs holtpont)', async () => {
+    const { env, make, world, channels } = await fresh();
+    const o1 = make('O1'); const o2 = make('O2'); const a = make('A'); const b = make('B');
+    await postSearch(env, o1, { overrides: { wanted: ['3'] } });
+    const ad1 = adOf(channels.premier);
+    await postSearch(env, o2, { mode: 'Versengő', overrides: { wanted: ['3'] } });
+    const ad2 = adOf(channels.versengo);
+    const sa = new Session(env, a); const sb = new Session(env, b);
+    await sa.click('Csatlakozom', ad1);
+    await sb.click('Csatlakozom', ad2);
+    await sa.click('Csatlakozom', ad2);
+    await sb.click('Csatlakozom', ad1);
+    const done = await Promise.race([
+      Promise.all([sa.click('Átjelentkezem'), sb.click('Átjelentkezem')]).then(() => true),
+      sleep(5000).then(() => false),
+    ]);
+    check('mindkettő befejeződik', done);
+    check('A a másodikon, B az elsőn', ad2.text().includes(a.id) && !ad1.text().includes(a.id) && ad1.text().includes(b.id) && !ad2.text().includes(b.id), `${ad1.text()} || ${ad2.text()}`);
+    noTrouble(world);
+  });
+
+  await section('Q8 máshová jelentkezett: „Kilépek és új keresést indítok”', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const o1 = make('O1'); const j = make('J');
+    await postSearch(env, o1, { overrides: { wanted: ['2'] } });
+    const ad1 = adOf(channels.premier);
+    const s = new Session(env, j);
+    await s.click('Csatlakozom', ad1);
+    await s.start('Versengő');
+    await s.click('Kilépek és új keresést indítok');
+    check('rögtön megnyílik az űrlap', Boolean(s.lastModal), s.view?.text());
+    check('az űrlap bezárásáig még jelentkező', ad1.text().includes(j.id));
+    await s.submitModal({ wanted: ['2'] });
+    check('kint az új keresés, jelzi a kilépést', /Kint van a keresésed/.test(s.view.text()) && /Kiléptél a\(z\) \[#\d+\]/.test(s.view.text()), s.view.text());
+    check('az elsőből kilépett', !ad1.text().includes(j.id), ad1.text());
+    const open = await manager.listPosts(world.guild.id, { statuses: ['open'] });
+    check('két nyitott keresés, J a saját keresője', open.length === 2 && open.some((p) => p.ownerId === j.id) && !open.find((p) => p.ownerId === o1.id).members.some((m) => m.id === j.id));
     noTrouble(world);
   });
 

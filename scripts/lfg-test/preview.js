@@ -1,5 +1,6 @@
 // A nézetek szövegének áttekintése (a végleges szövegek ellenőrzéséhez).
 const { boot, cleanup, Session, src } = require('./harness.js');
+const { defaultModalValues } = require('./fakes.js');
 const log = (...a) => process.stdout.write(a.join(' ') + '\n');
 function show(title, message) {
   log(`\n===== ${title} =====`);
@@ -52,6 +53,39 @@ function show(title, message) {
   await cs2.click('Igen, csatlakozom');
   show('DANI megerősítve (kész csapat, kereső szobájában)', cs2.view);
   show('HIRDETÉS (kész)', ad);
+
+  // Átjelentkezés és ismételt keresés (2026-11-29)
+  const e = make('Erik'); const f = make('Feri');
+  world.advance(3 * 60 * 1000);
+  const es = new Session(env, e);
+  await es.start('Versengő');
+  await es.submitModal({ wanted: ['2'] });
+  const adE = [...channels.versengo.messages.cache.values()].filter((m) => !m.ephemeral && m.v2).pop();
+  const fs2 = new Session(env, f);
+  await fs2.start('Szárnysegéd');
+  await fs2.submitModal();
+  const adF = [...channels.szarnyseged.messages.cache.values()].filter((m) => !m.ephemeral && m.v2).pop();
+  const gs = new Session(env, make('Gabi'));
+  await gs.click('Csatlakozom', adE);
+  await gs.click('Csatlakozom', adF);
+  show('GABI MÁSHOVÁ IS JELENTKEZNE', gs.view);
+  await gs.click('Átjelentkezem');
+  show('GABI ÁTJELENTKEZETT', gs.view);
+  const hs = new Session(env, make('Hanna'));
+  await hs.click('Csatlakozom', adE);
+  await hs.start('Premier');
+  show('HANNA ÚJAT INDÍTANA (jelentkezett máshová)', hs.view);
+  const ivan = make('Ivan');
+  const ps = new Session(env, ivan);
+  await ps.start('Premier');
+  await ps.submitModal({ wanted: ['2'], scope: ['any'], note: 'Esti meccsek, mikrofon kell' });
+  const [ivanPost] = (await manager.listPosts(world.guild.id, { statuses: ['open'] })).filter((p) => p.ownerId === ivan.id);
+  await manager.finish(ivanPost.id, 'closed', { reason: 'owner' });
+  world.advance(3 * 60 * 1000);
+  await ps.start('Premier');
+  const prefilled = defaultModalValues(ps.lastModal);
+  show('IVAN ÚJRA (előtöltött űrlap)', { v2: false, ephemeral: true, content: ps.lastModal?.title, text: () => (ps.lastModal?.components ?? [])
+    .map((c) => `${c.label} — ${c.description ?? ''} → ${JSON.stringify(prefilled[c.component?.custom_id] ?? null)}`).join('\n'), controls: () => [] });
   show('RÉGI MENÜ-GOMB', await (async () => {
     const stale = world.fakeComponent(a.user, { channel: channels.premier }, { kind: 'button', customId: 'lfg2:list' });
     await manager.handleInteraction(stale);
