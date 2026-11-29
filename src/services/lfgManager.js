@@ -19,6 +19,7 @@
 // a régi, egyszerű azonosító-tömb formátumot is érti. A csatornák felülírása az app_state-ben (lfg_config) marad.
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -64,7 +65,9 @@ const {
   roomUrlFor,
   stillNeeded,
 } = require('./lfgModes');
-const { buildAdCard } = require('./lfgCard');
+const { buildAdCard, lobbyData, wantsLobby } = require('./lfgCard');
+const { renderLobbyCard } = require('./lfgLobbyCard');
+const { ensurePremierPlates } = require('./premierPlates');
 const {
   MEMBER_ALLOW,
   allowOptions,
@@ -117,7 +120,12 @@ const OWNER_ROOM_DEBOUNCE_MS = 3000;
 const MOVE_TIMEOUT_MS = 4000;
 // A lezárt hirdetések kártyájának elrendezése. Ha változik, induláskor a bot egyszer, lassan (kártyánként várakozva) az új
 // elrendezésre frissíti a korábban lezárt hirdetéseket is (legfeljebb a legutóbbi ARCHIVE_REFRESH_LIMIT darabot).
-const CARD_LAYOUT_VERSION = 2;
+// 3: 2026-11-29, a lezárt kártya tömör összefoglaló lett (lfgCard.js).
+const CARD_LAYOUT_VERSION = 3;
+// A lobbi-kép (lfgLobbyCard.js) neve a hirdetés csatolmányai között, és hogy legfeljebb mennyit várunk a rajzolására (utána a
+// szöveges létszámsáv marad, a hirdetés nem késik).
+const LOBBY_FILE = 'lobbi.png';
+const LOBBY_RENDER_TIMEOUT_MS = 4000;
 const ARCHIVE_REFRESH_LIMIT = 300;
 const ARCHIVE_REFRESH_START_MS = 2 * MINUTE_MS;
 const ARCHIVE_REFRESH_DELAY_MS = 1500;
@@ -201,6 +209,7 @@ function parseState(raw) {
       rankIndex: Number.isInteger(member.rankIndex) ? member.rankIndex : null,
       joinedAt: Number(member.joinedAt) || null,
       name: member.name ?? null,
+      avatar: typeof member.avatar === 'string' ? member.avatar : null,
     }));
   const meta = parsed?.meta && typeof parsed.meta === 'object' ? parsed.meta : {};
   return { members, meta };
@@ -314,6 +323,8 @@ class LfgManager {
     // „Szólj, ha keresnek” (lfgAlerts.js): a feliratkozott tagok privát üzenetet kapnak a hozzájuk illő keresésekről.
     this.alerts = options.alerts ?? new LfgAlerts({ modeKeys: Object.keys(MODES) });
     this.alertGapMs = options.alertGapMs ?? ALERT_GAP_MS;
+    // A Premier rangtábla-emojik feltöltője (premierPlates.js); null: kikapcsolva.
+    this.premierPlatesLoader = options.premierPlatesLoader === undefined ? ensurePremierPlates : options.premierPlatesLoader;
     this.stopped = false;
   }
 
@@ -328,6 +339,16 @@ class LfgManager {
     await this.pingLedger.ensureLoaded();
     const guild = this.primaryGuild();
     if (guild) this.ranks.get(guild).catch(() => {});
+    // A Premier rangtábla-emojik (premierPlates.js) a háttérben: ha nem sikerül, maradnak a bevezető emojijai.
+    if (this.premierPlatesLoader) {
+      this.premierPlatesReady = Promise.resolve()
+        .then(() => this.premierPlatesLoader(this.client))
+        .then((plates) => {
+          if (plates?.size) this.ranks.setPremierPlates?.(plates);
+          return plates;
+        })
+        .catch((error) => logError('a Premier rangtábla-emojik feltöltése sikertelen', error));
+    }
     this.startRoleLock();
     await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
     this.sweepTimer = setInterval(() => {
@@ -540,8 +561,27 @@ class LfgManager {
 
   // --- Megjelenítés ---
 
-  buildPostPayload(post, options = {}) {
-    return buildAdCard(post, { commandMention: this.commandMention(), ...options });
+  // A hirdetés üzenete: a kártya és (nyitott / kész csapatnál) a lobbi-kép csatolmányként. `withLobby: false`: kép nélkül (tartalék).
+  // Az `attachments: []` szerkesztéskor a régi képet cseréli (vagy a tömör kártyánál eltávolítja).
+  async buildPostPayload(post, options = {}) {
+    const { withLobby = true, ...cardOptions } = options;
+    const image = withLobby && wantsLobby(post) ? await this.renderLobby(post) : null;
+    const card = buildAdCard(post, {
+      commandMention: this.commandMention(),
+      ...cardOptions,
+      lobbyImageUrl: image ? `attachment://${LOBBY_FILE}` : null,
+    });
+    return { ...card, files: image ? [new AttachmentBuilder(image, { name: LOBBY_FILE })] : [], attachments: [] };
+  }
+
+  async renderLobby(post) {
+    const avatarFor = (userId) => this.client.users.cache.get(userId)?.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null;
+    const image = await raceTimeout(renderLobbyCard(lobbyData(post, { avatarFor })), LOBBY_RENDER_TIMEOUT_MS);
+    if (image === TIMED_OUT || !image) {
+      logError(`a lobbi-kép nem készült el (#${post.id}), szöveges létszámsáv`, new Error('időtúllépés vagy rajzolási hiba'));
+      return null;
+    }
+    return image;
   }
 
   // A /csapattárs említése a kártyán: kattintható, ha ismerjük a parancs azonosítóját, különben sima szöveg.
@@ -1180,13 +1220,13 @@ class LfgManager {
     let message = null;
     try {
       try {
-        message = await channel.send({ ...this.buildPostPayload(post), allowedMentions });
+        message = await channel.send({ ...(await this.buildPostPayload(post)), allowedMentions });
       } catch (error) {
         // Ha a Discord magát az új kártyát utasítja el (pl. a kereső avatarjának címe miatt), a hirdetés avatar nélkül még
         // kiírható; a többi hibánál (jogosultság, hiányzó csatorna) ez sem segítene.
         if (!isRejectedContent(error)) throw error;
         logError(`a kártya kinézetét a Discord elutasította (#${post.id}), tartalék: avatar nélküli kártya`, error);
-        message = await channel.send({ ...this.buildPostPayload(post, { withAvatar: false }), allowedMentions });
+        message = await channel.send({ ...(await this.buildPostPayload(post, { withAvatar: false, withLobby: false })), allowedMentions });
       }
       post.messageId = message.id;
       await this.savePost(post);
@@ -1480,6 +1520,7 @@ class LfgManager {
     post.members.push({
       id: user.id,
       name: clip(member?.displayName ?? user.globalName ?? user.username, 40),
+      avatar: user.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null,
       rankKey: rank?.key ?? null,
       rankLabel: rank?.label ?? null,
       rankEmoji: rank?.emoji ?? null,
@@ -1964,7 +2005,13 @@ class LfgManager {
     // A Components V2 jelző utólag nem tehető egy régi (embedes) üzenetre: ezeket nem szerkesztjük.
     if (message.flags?.has && !message.flags.has(MessageFlags.IsComponentsV2)) return true;
     try {
-      await message.edit({ ...this.buildPostPayload(post), allowedMentions: { parse: [] } });
+      try {
+        await message.edit({ ...(await this.buildPostPayload(post)), allowedMentions: { parse: [] } });
+      } catch (error) {
+        // Ha a Discord a képes változatot utasítja el, a hirdetés kép nélkül (szöveges létszámsávval) frissül.
+        if (!isRejectedContent(error)) throw error;
+        await message.edit({ ...(await this.buildPostPayload(post, { withLobby: false })), allowedMentions: { parse: [] } });
+      }
       this.pendingEdits.delete(post.id);
       return true;
     } catch (error) {

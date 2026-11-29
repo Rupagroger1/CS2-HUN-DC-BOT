@@ -82,7 +82,13 @@ async function main() {
       const text = message.text();
       const needed = post.wanted - (post.members.length - 1);
       if (post.status === 'open' && !text.includes(`még ${needed} játékos kell`)) note(`[${step} ${label}] #${post.id} hirdetése elavult: ${needed} kell, a kártyán: ${text.split('\n').find((l) => /játékos kell/.test(l))}`);
-      for (const member of post.members) if (!text.includes(member.id)) note(`[${step} ${label}] #${post.id} hirdetésén nem látszik ${member.id}`);
+      // A kész csapat kártyája a szobája törlése után tömör összefoglaló (2026-11-29): ott a nevek látszanak, nem az említések.
+      const compact = post.status === 'full' && post.roomDeletedAt;
+      for (const member of post.members) {
+        const name = String((member.id === post.ownerId ? post.meta?.ownerName ?? member.name : member.name) ?? '').slice(0, 31);
+        const shown = compact ? (name && text.includes(name)) : text.includes(member.id);
+        if (!shown) note(`[${step} ${label}] #${post.id} hirdetésén nem látszik ${member.id}${compact ? ` (${name})` : ''}`);
+      }
     }
     // 4. a keresők nyilvántartása
     for (const post of open) if (manager.openOwners.get(post.ownerId) !== post.id && !manager.sweeping) note(`[${step} ${label}] #${post.id} hiányzik a keresők nyilvántartásából`);

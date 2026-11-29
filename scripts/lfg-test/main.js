@@ -948,6 +948,47 @@ const noTrouble = (world, label = '') => {
     noTrouble(world);
   });
 
+  // ---------- PREMIER RANGTÁBLÁK (2026-11-29) ----------
+  await section('R1 Premier rangtábla-emojik: csak a hiányzók kerülnek fel, a hirdetésen és az űrlapon a táblák', async () => {
+    const { env, make, world, channels } = await fresh();
+    const { ensurePremierPlates } = require(src('services/premierPlates.js'));
+    const { Collection } = require('discord.js');
+    const stored = new Collection();
+    let created = 0;
+    const fakeApp = {
+      emojis: {
+        async fetch() { return stored; },
+        async create({ attachment, name }) {
+          created += 1;
+          const ok = Buffer.isBuffer(attachment) && attachment.length > 0 && attachment.length < 256 * 1024;
+          const emoji = { id: `90000000000000000${created}`, name, ok };
+          stored.set(emoji.id, emoji);
+          return emoji;
+        },
+      },
+    };
+    stored.set('8000', { id: '8000', name: 'cs2hun_premier_v1_gold' });
+    const plates = await ensurePremierPlates({ application: fakeApp });
+    check('hét tábla, a meglévő aranyat nem töltötte fel újra', plates.size === 7 && created === 6 && plates.get('gold').id === '8000', `${plates.size} ${created}`);
+    check('a feltöltött képek érvényes, 256 kB alatti PNG-k', [...stored.values()].filter((emoji) => emoji.ok !== undefined).every((emoji) => emoji.ok));
+    await ensurePremierPlates({ application: fakeApp });
+    check('másodszor nem tölt fel semmit', created === 6, String(created));
+
+    const { LfgRankDirectory } = require(src('services/lfgRanks.js'));
+    const directory = new LfgRankDirectory(world.client);
+    directory.premierPlates = plates;
+    directory.decorate(env.directory);
+    const owner = make('Owner', 'Premier 10k');
+    const s = new Session(env, owner);
+    await s.start('Premier');
+    const rankOptions = s.lastModal.components.find((label) => label.component?.custom_id === 'rank').component.options;
+    check('az űrlap rangjainál a táblák', rankOptions.every((option) => String(option.emoji?.name ?? '').startsWith('cs2hun_premier_v1_')), JSON.stringify(rankOptions.map((o) => o.emoji)));
+    await s.submitModal({ wanted: ['2'] });
+    const t = adOf(channels.premier).text();
+    check('a hirdetésen a kereső rangja előtt a kék (10K) tábla', t.includes(`<:cs2hun_premier_v1_blue:${plates.get('blue').id}>`), t);
+    noTrouble(world);
+  });
+
   // ---------- HANGSZOBA-KÖVETÉS ----------
   await section('V1 a kereső hangszobája a hirdetésen', async () => {
     const { env, make, world, manager, channels } = await fresh();
@@ -1351,7 +1392,8 @@ const noTrouble = (world, label = '') => {
   });
 
   // ---------- LEZÁRT KÁRTYA (ARCHÍVUM) ----------
-  await section('L1 lejárt keresés: a kártyán maradnak a jelentkezők, a közben kilépők és a meghívó', async () => {
+  // 2026-11-29 óta (a tulajdonos kérése) a lezárt kártya tömör, kétsoros összefoglaló: az élő keresések legyenek elöl.
+  await section('L1 lejárt keresés: tömör összefoglaló a mentett nevekkel, idővel és a meghívóval', async () => {
     const { env, make, world, manager, channels } = await fresh();
     const owner = make('Owner'); const a = make('A'); const b = make('B'); const c = make('C');
     await postSearch(env, owner, { overrides: { wanted: ['3'], note: 'Esti meccs, mikrofon kell' } });
@@ -1365,17 +1407,16 @@ const noTrouble = (world, label = '') => {
     world.advance(21 * 60 * 1000);
     await manager.sweep();
     const t = ad.text();
-    check('lejártnak látszik', /lejárt/.test(t), t);
-    check('a jelentkezők rangjukkal a kártyán maradnak', t.includes(`<@${a.id}>`) && t.includes(`<@${c.id}>`) && /Csapat/.test(t) && /4\/5/.test(t), t);
-    check('a közben kilépő is látszik', t.includes(`Közben jelentkezett, de kilépett: <@${b.id}>`), t);
-    check('a megjegyzés és a keresett rang is megmarad', /Esti meccs, mikrofon kell/.test(t) && /Keresett rang/.test(t), t);
+    check('lejártnak látszik, a kereső mentett nevével és a keresett ranggal', /lejárt · Owner keresése \(.*5 000 – 19 999\) · 2 jelentkezővel/.test(t), t);
+    check('tömör: két sor, nincs említés, megjegyzés és lobbi-kép', t.split('\n').length === 2 && !/<@\d+>/.test(t) && !/Esti meccs/.test(t)
+      && !JSON.stringify(ad.components).includes('"type":12'), t);
     check('mennyi ideig volt kint', /A keresés lejárt · \d+ percig volt kint/.test(t), t);
     check('kattintható /csapattárs meghívó (a parancs azonosítójával)', t.includes('Te is csapattársat keresel? Használd: </csapattars:1400000000000000777>'), t);
     check('a lejárt kártyán nincs gomb', ad.controls().length === 0);
     noTrouble(world);
   });
 
-  await section('L2 jelentkező nélküli és lezárt kártya, kész csapat ideje', async () => {
+  await section('L2 jelentkező nélküli és lezárt kártya, kész csapat ideje és összefoglalója', async () => {
     {
       const { env, make, world, manager, channels } = await fresh();
       const owner = make('Owner');
@@ -1384,8 +1425,7 @@ const noTrouble = (world, label = '') => {
       world.advance(21 * 60 * 1000);
       await manager.sweep();
       const t = ad.text();
-      check('jelentkező nélkül: nincs üres csapat-blokk, de látszik, kiket vártak, és ott a meghívó', !/\*\*Csapat\*\*/.test(t)
-        && /Keresett rang/.test(t) && /Használd: <\/csapattars:/.test(t), t);
+      check('jelentkező nélkül: látszik, kiket vártak, és ott a meghívó', !/jelentkezővel/.test(t) && /5 000 – 19 999/.test(t) && /Használd: <\/csapattars:/.test(t), t);
       noTrouble(world, 'jelentkező nélkül: ');
     }
     {
@@ -1398,18 +1438,26 @@ const noTrouble = (world, label = '') => {
       await s.click('Lezárás');
       await s.click('Igen, lezárom');
       const t = ad.text();
-      check('a kereső által lezárt kártyán is ott a jelentkező és az ok', t.includes(`<@${a.id}>`) && /A kereső lezárta a keresést/.test(t), t);
+      check('a kereső által lezárt kártyán a jelentkezők száma és az ok', /lezárva · Owner keresése/.test(t) && /1 jelentkezővel/.test(t) && /A kereső lezárta a keresést/.test(t), t);
       noTrouble(world, 'lezárt: ');
     }
     {
-      const { env, make, world, channels } = await fresh();
+      const { env, make, world, manager, channels } = await fresh();
       const owner = make('Owner'); const a = make('A');
       await postSearch(env, owner, { overrides: { wanted: ['1'] } });
       const ad = adOf(channels.premier);
       world.advance(4 * 60 * 1000);
       await new Session(env, a).click('Csatlakozom', ad);
       const t = ad.text();
-      check('kész csapat: „4 perc alatt összeállt a csapat” + meghívó', /Keresés #\d+ · 4 perc alatt összeállt a csapat/.test(t) && /Használd: <\/csapattars:/.test(t), t);
+      check('kész csapat, élő szobával: teljes kártya lobbi-képpel, „4 perc alatt összeállt a csapat” + meghívó', /Keresés #\d+ · 4 perc alatt összeállt a csapat/.test(t)
+        && /Használd: <\/csapattars:/.test(t) && JSON.stringify(ad.components).includes('"type":12') && ad.controls().length > 0, t);
+      // A szoba törlése után a kész csapat kártyája is tömör lesz, a csapat neveivel.
+      const room = voiceRooms(world).slice(-1)[0];
+      world.advance(16 * 60 * 1000);
+      await manager.sweep();
+      const after = ad.text();
+      check('a szoba törlése után tömör: a csapat nevei, kép nélkül', !world.guild.channels.cache.has(room.id) && /megvan a csapat! · 5\/5 · Owner, A/.test(after)
+        && after.split('\n').length === 2 && !JSON.stringify(ad.components).includes('"type":12'), after);
       noTrouble(world, 'kész: ');
     }
     {
@@ -1421,7 +1469,7 @@ const noTrouble = (world, label = '') => {
     }
   });
 
-  await section('L3 sok kilépő: a lista rövid marad', async () => {
+  await section('L3 sok kilépő: a tömör kártya rövid marad', async () => {
     const { env, make, world, manager, channels } = await fresh();
     const owner = make('Owner');
     await postSearch(env, owner, { overrides: { wanted: ['4'] } });
@@ -1435,8 +1483,28 @@ const noTrouble = (world, label = '') => {
     world.advance(21 * 60 * 1000);
     await manager.sweep();
     const t = ad.text();
-    const shown = leavers.filter((member) => t.includes(`<@${member.id}>`)).length;
-    check('legfeljebb 5 kilépő név, a többi számmal', shown === 5 && /és még 3 fő/.test(t), `${shown} / ${t}`);
+    check('két sor, kilépő-lista nélkül', t.split('\n').length === 2 && !leavers.some((member) => t.includes(member.id)), t);
+    noTrouble(world);
+  });
+
+  await section('L5 nyitott kártya: lobbi-kép a helyekkel, alatta a jelentkezők; képhiba esetén szöveges sáv', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['3'] } });
+    const ad = adOf(channels.premier);
+    const gallery = () => JSON.stringify(ad.components).includes('"type":12');
+    check('a nyitott kártyán lobbi-kép van, szöveges sáv nincs', gallery() && !/🟩|⬛/.test(ad.text()) && /\*\*Csapat\*\* · 2\/5/.test(ad.text()), ad.text());
+    await new Session(env, a).click('Csatlakozom', ad);
+    check('jelentkezés után frissül: 3/5, a jelentkező kattintható', gallery() && /\*\*Csapat\*\* · 3\/5 · <@\d+>/.test(ad.text()) && ad.text().includes(`<@${a.id}>`), ad.text());
+    const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] }))[0];
+    check('a jelentkező avatarja elmentve (a lobbi-képhez)', post.members.find((member) => member.id === a.id)?.avatar?.startsWith('https://'), JSON.stringify(post.members));
+    // Ha a kép nem készül el, a hirdetés akkor is frissül, a szöveges létszámsávval.
+    const realRender = manager.renderLobby.bind(manager);
+    manager.renderLobby = async () => null;
+    const b = make('B');
+    await new Session(env, b).click('Csatlakozom', ad);
+    check('kép nélkül a szöveges sáv', !gallery() && /🟩🟩🟩🟩⬛/.test(ad.text()) && ad.text().includes(`<@${b.id}>`), ad.text());
+    manager.renderLobby = realRender;
     noTrouble(world);
   });
 
