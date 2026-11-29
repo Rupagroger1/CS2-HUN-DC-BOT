@@ -65,7 +65,7 @@ const {
   roomUrlFor,
   stillNeeded,
 } = require('./lfgModes');
-const { buildAdCard, lobbyData, wantsLobby } = require('./lfgCard');
+const { buildAdCard, lobbyData, publicPost, wantsLobby } = require('./lfgCard');
 const { renderLobbyCard } = require('./lfgLobbyCard');
 const { ensurePremierPlates } = require('./premierPlates');
 const {
@@ -126,6 +126,8 @@ const CARD_LAYOUT_VERSION = 3;
 // szöveges létszámsáv marad, a hirdetés nem késik).
 const LOBBY_FILE = 'lobbi.png';
 const LOBBY_RENDER_TIMEOUT_MS = 4000;
+// A weboldalra küldött nyitott keresések legnagyobb száma (a /api/live mérete miatt).
+const PUBLIC_LIMIT = 10;
 const ARCHIVE_REFRESH_LIMIT = 300;
 const ARCHIVE_REFRESH_START_MS = 2 * MINUTE_MS;
 const ARCHIVE_REFRESH_DELAY_MS = 1500;
@@ -572,6 +574,18 @@ class LfgManager {
       lobbyImageUrl: image ? `attachment://${LOBBY_FILE}` : null,
     });
     return { ...card, files: image ? [new AttachmentBuilder(image, { name: LOBBY_FILE })] : [], attachments: [] };
+  }
+
+  // A weboldal „Élő csapatkeresések” része (website: csapattars-keresese.html): a nyitott, ki is írt keresések nyilvános adatai,
+  // a legfrissebb elöl, legfeljebb PUBLIC_LIMIT darab. A weboldal-szinkron (arenaWebsite.js) 30 mp-enként küldi.
+  async publicSnapshot(guildId = this.guildId ?? this.primaryGuild()?.id) {
+    if (!guildId) return [];
+    const now = Date.now();
+    const avatarFor = (userId) => this.client.users.cache.get(userId)?.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null;
+    const posts = await this.listPosts(guildId, { statuses: [STATUS.OPEN], limit: PUBLIC_LIMIT });
+    return posts
+      .filter((post) => post.messageId && (post.expiresAt > now || post.meta?.voiceHold))
+      .map((post) => publicPost(post, { avatarFor }));
   }
 
   async renderLobby(post) {

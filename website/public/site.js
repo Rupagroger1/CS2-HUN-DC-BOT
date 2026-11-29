@@ -20,6 +20,8 @@
   const ACCOUNT_REFRESH_MS = 12 * 60 * 60_000;
   // Ennél régebbi pillanatképnél nem „élő” a szám (pl. a bot épp újraindul).
   const STALE_AFTER_MS = 15 * 60_000;
+  // Az élő csapatkeresések csak ennél frissebb élő adatból (a bot 30 mp-enként küldi).
+  const STALE_LIVE_MS = 3 * 60_000;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
   const MOTION_KEY = 'cs2hun-motion';
   // Csak ilyen alakú cím kerülhet a steam:// linkbe: host:port, IPv6 szögletes zárójelben.
@@ -495,6 +497,94 @@
     if (item.rated === false) delta.classList.add('kf__delta--off');
     li.append(delta, el('span', 'kf__ago', isNum(item.at) ? ago(item.at, now) : ''));
     return li;
+  }
+
+  // --- Élő csapatkeresések (csapattárs-oldal) -------------------------------------------------------------------
+  // A bot 30 mp-enként küldi a nyitott kereséseket (a /csapattárs hirdetései): mód, létszám, a helyek (név, avatar, rang,
+  // Premiernél a rangtábla sávja), keresett rang, időpont és a hirdetés linkje. Régi (nem élő) adatnál nem mutatunk semmit.
+
+  const LFG_TIERS = new Set(['grey', 'lightblue', 'blue', 'purple', 'pink', 'red', 'gold']);
+  const LFG_MODES = new Set(['premier', 'versengo', 'szarnyseged', 'faceit']);
+  const DISCORD_LINK_RE = /^https:\/\/discord\.com\/channels\/\d{5,25}\/\d{5,25}\/\d{5,25}$/;
+  const clockFormat = new Intl.DateTimeFormat('hu-HU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Budapest' });
+
+  function lfgSlot(slot) {
+    const kind = ['owner', 'member', 'friend', 'empty'].includes(slot?.kind) ? slot.kind : 'empty';
+    const item = el('li', `lfg-slot lfg-slot--${kind}`);
+    if (kind === 'empty') {
+      item.append(el('span', 'lfg-slot__plus', '+'), el('span', 'lfg-slot__name lfg-slot__name--muted', 'Szabad hely'));
+      return item;
+    }
+    if (kind === 'friend') {
+      item.append(el('span', 'lfg-slot__plus lfg-slot__plus--friend', '+1'), el('span', 'lfg-slot__tag lfg-slot__tag--friend', 'Társ'),
+        el('span', 'lfg-slot__name', 'A kereső társa'));
+      return item;
+    }
+    const name = typeof slot.name === 'string' && slot.name.trim() ? slot.name.trim() : 'Játékos';
+    item.append(avatarNode({ name, avatarUrl: slot.avatar }));
+    if (kind === 'owner') item.append(el('span', 'lfg-slot__tag', 'Kereső'));
+    item.append(el('span', 'lfg-slot__name', name));
+    const tier = LFG_TIERS.has(slot.tier) ? slot.tier : null;
+    item.append(el('span', `lfg-rank${tier ? ` lfg-rank--${tier}` : ''}`, typeof slot.rank === 'string' && slot.rank ? slot.rank : 'rang nélkül'));
+    return item;
+  }
+
+  function lfgCard(post, now) {
+    const mode = LFG_MODES.has(post.mode) ? post.mode : 'premier';
+    const card = el('article', `lfg-card panel lfg-card--${mode}`);
+    const head = el('header', 'lfg-card__head');
+    head.append(
+      el('span', 'lfg-card__mode', String(post.modeLabel ?? '')),
+      el('strong', 'lfg-card__need', isNum(post.need) && post.need > 0 ? `Még ${post.need} játékos kell` : 'Megvan a csapat'),
+      el('span', 'lfg-card__count', `${isNum(post.filled) ? post.filled : '?'}/${isNum(post.size) ? post.size : '?'}`),
+    );
+    const slots = el('ul', 'lfg-card__slots');
+    slots.setAttribute('aria-label', 'A csapat helyei');
+    for (const slot of (Array.isArray(post.slots) ? post.slots : []).slice(0, 5)) slots.append(lfgSlot(slot));
+    const facts = el('p', 'lfg-card__facts');
+    const parts = [];
+    if (typeof post.range === 'string' && post.range) parts.push(`Keresett rang: ${post.range}`);
+    if (isNum(post.startsAt)) parts.push(`Mikor: ${clockFormat.format(new Date(post.startsAt))}`);
+    else if (typeof post.when === 'string' && post.when) parts.push(`Mikor: ${post.when}`);
+    if (isNum(post.createdAt)) parts.push(`kiírva ${ago(post.createdAt, now)}`);
+    facts.textContent = parts.join(' · ');
+    const foot = el('footer', 'lfg-card__foot');
+    foot.append(facts);
+    if (typeof post.url === 'string' && DISCORD_LINK_RE.test(post.url)) {
+      const link = el('a', 'btn btn--primary btn--sm lfg-card__join', 'Megnyitom a Discordon');
+      link.href = post.url;
+      link.rel = 'noopener';
+      foot.append(link);
+    }
+    card.append(head, slots, foot);
+    return card;
+  }
+
+  // Hálózati hiba: ha még nem volt adat, „nem érhető el”; a már látszó kereséseket egy átmeneti hiba nem törli.
+  function markLfgUnavailable() {
+    const box = $('[data-lfg-live]');
+    if (box && !box.dataset.state) renderLfg(null, Date.now(), true);
+  }
+
+  function renderLfg(list, now, stale) {
+    const box = $('[data-lfg-live]');
+    if (!box) return;
+    const target = $('[data-lfg-list]', box);
+    const status = $('[data-lfg-status]', box);
+    target.replaceChildren();
+    if (stale || !Array.isArray(list)) {
+      status.textContent = 'Az élő keresések most nem érhetők el. Nézz be kicsit később, vagy indíts egyet a Discordon a /csapattárs paranccsal.';
+      box.dataset.state = 'off';
+      return;
+    }
+    const posts = list.filter((post) => post && typeof post === 'object');
+    box.dataset.state = posts.length ? 'on' : 'empty';
+    if (!posts.length) {
+      status.textContent = 'Most épp nincs nyitott keresés. Indíts egyet a Discordon a /csapattárs paranccsal: a bot értesíti a hozzád hasonló rangúakat.';
+      return;
+    }
+    status.textContent = `${posts.length} nyitott keresés · 30 másodpercenként frissül`;
+    for (const post of posts) target.append(lfgCard(post, now));
   }
 
   function renderFeed(feed, now) {
@@ -1265,12 +1355,14 @@
       const response = await fetch('/api/stats', { headers: { accept: 'application/json' } });
       if (!response.ok) {
         markArenaUnavailable();
+        markLfgUnavailable();
         return;
       }
       const data = await response.json();
       const now = Date.parse(response.headers.get('date') ?? '') || Date.now();
       if (!data || data.empty) {
         renderArena(null, now, false);
+        renderLfg(null, now, true);
         return;
       }
       const generatedAt = typeof data.generatedAt === 'number' ? data.generatedAt : Date.parse(data.generatedAt);
@@ -1283,9 +1375,11 @@
       renderBoard(data.topLevels, data.weekly);
       renderArena(data.arena ?? null, now, stale);
       renderFeed(data.feed, now);
+      renderLfg(data.lfg, now, stale || !data.liveAt || now - data.liveAt > STALE_LIVE_MS);
     } catch {
       // Hálózati hiba: marad a korábbi állapot (ha még nem volt, „Ismeretlen”), a következő körben újra próbáljuk.
       markArenaUnavailable();
+      markLfgUnavailable();
     }
   }
 
@@ -1324,7 +1418,7 @@
     };
     document.dispatchEvent(new Event('cs2hun:ready'));
     // Élő adat csak ott kell, ahol van mit kirajzolni.
-    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed]')) {
+    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed], [data-lfg-live]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => {
