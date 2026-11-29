@@ -90,14 +90,21 @@ ahonnan a rangválasztó is. A bot felismeri a rangodat a rangjaid alapján, és
 módosítanak, a csapatkereső is követi (10 percen belül). Aki az adott módhoz nem állított be rangot, a keresése létrehozása után tippet kap, hol teheti
 meg (a rangválasztó csatornájában, a „Rangjaim beállítása” gombbal).
 
-* **Értesítés:** a hirdetés **mindig a játékmód rangját pingeli elsőként** (@Premier, @Versengő, @Szárnysegéd, @Faceit), mellé
-  rang szerinti keresésnél **legfeljebb két rangot**: a kereső rangját és a keresett tartományból a hozzá legközelebbit
-  (azonos távolságnál a magasabbat). „Bármilyen rangnál”, vagy ha a kereső rangját a bot nem ismeri, csak a játékmód rangja kap értesítést.
+* **Értesítés** (2026-11-29 óta, a tulajdonos döntése: kevesebb, de célzottabb ping): rang szerinti keresésnél (hasonló / ugyanaz a
+  rang) **csak a rangok** kapnak pinget, **legfeljebb kettő**: a kereső rangja és a keresett tartományból a hozzá legközelebbi
+  (azonos távolságnál a magasabb); a játékmód rangja (@Premier, @Versengő, @Szárnysegéd, @Faceit) ilyenkor nem. „Bármilyen rangnál”,
+  ha a kereső rangját a bot nem ismeri, vagy a tartományban nincs rang-szerepkör, a játékmód rangja kap értesítést.
 * **Hasonló rang:** a kereső rangja körül Premiernél ±1 sáv, a többi módnál ±2 rang; ez a „keresett rang” és a jelentkezők
   rangellenőrzésének tartománya.
-* **Ping-védelem:** ugyanazt a *rangot* 5 percen belül nem pingeli kétszer (ilyenkor a következő legközelebbi jön helyette; több
-  egyidejű keresés sem spamel), a játékmód rangja viszont mindig megkapja a pinget. A kereső megkapja, melyik rang miért maradt
-  értesítés nélkül. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
+* **Csendes csatorna (ping-védelem):** ugyanazt a rangot – a játékmód rangját is – 5 percen belül nem pingeli kétszer (rang szerinti
+  keresésnél ilyenkor a következő legközelebbi jön helyette). Ha minden érintett rang várakozik, a hirdetés **ping nélkül** megy ki; a
+  kereső megtudja, miért, és hány másik keresés fut most a módban. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
+* **„Szólj, ha keresnek”** (`services/lfgAlerts.js`): a hirdetés 🔔 gombjával bárki feliratkozhat egy vagy több játékmódra. Új
+  keresésnél (és az „Újra értesít”-nél) a bot privát üzenetet küld azoknak a feliratkozóknak, akiknek a rangja a keresett
+  tartományba esik („Bármilyet” keresésnél a rang nélkülieknek is), akik épp nincsenek keresésben, és akiket a rangjukon keresztül
+  nem pingelt a hirdetés. Tagonként legfeljebb 20 percenként egy üzenet, éjjel (0–8 óra) nem megy, keresésenként legfeljebb 15 tag
+  (a kereső rangjához legközelebbiek). A feliratkozások az app_state `lfg_alerts:<szerver>` kulcsán vannak; akinek a privát üzenetei
+  tiltva vannak, arról a feliratkozás lekerül.
 * **Rangeltérés:** ha a jelentkező rangja a keresett tartományon kívül esik, a bot megerősítést kér (nem tiltja).
 * **Faceit:** ha a tag összekötötte a Steam-fiókját (`/párosítás`), és a FACEIT API be van állítva, a hirdetésen „Steam-fiók szerint:
   Faceit X. szint · ELO (nem igazolt)” sor látszik. A régi, kézzel beírt Steam-összekötés önbevallás (a bot nem ellenőrizte, kié a fiók), ezért

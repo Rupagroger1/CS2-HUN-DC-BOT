@@ -120,6 +120,11 @@ async function boot({ withPanel = false, verifyFaceit = null, rankDirectory = nu
     roomDebounceMs: 20,
   });
   world.client.lfgManager = manager;
+  // „Szólj, ha keresnek”: a próbák napszaktól függetlenek (az éjszakai csendet külön próba nézi), az üzenetek várakozás nélkül.
+  manager.alerts.isQuiet = () => false;
+  manager.alertGapMs = 0;
+  // A rang-ping nyilvántartás is a próba órája szerint számoljon (world.advance), ne a valódi idő szerint.
+  manager.pingLedger.now = () => Date.now();
   manager.registerListeners();
   await manager.pingLedger.ensureLoaded();
 

@@ -477,7 +477,7 @@ const noTrouble = (world, label = '') => {
     const s = new Session(env, a);
     await s.click('Csatlakozom', ad);
     manager.getPostIn = realGet;
-    check('a nyilvános hirdetést a hibaüzenet nem írja felül', /még 2 játékos kell/.test(ad.text()) && ad.controls().length === 3, ad.text());
+    check('a nyilvános hirdetést a hibaüzenet nem írja felül', /még 2 játékos kell/.test(ad.text()) && ad.controls().length === 4, ad.text());
     check('privát hibaüzenet ment', /félresikerült/.test(s.view?.text() ?? ''), s.view?.text());
     world.console.length = 0;
   });
@@ -807,6 +807,144 @@ const noTrouble = (world, label = '') => {
     check('az elsőből kilépett', !ad1.text().includes(j.id), ad1.text());
     const open = await manager.listPosts(world.guild.id, { statuses: ['open'] });
     check('két nyitott keresés, J a saját keresője', open.length === 2 && open.some((p) => p.ownerId === j.id) && !open.find((p) => p.ownerId === o1.id).members.some((m) => m.id === j.id));
+    noTrouble(world);
+  });
+
+  // ---------- ÉRTESÍTÉS: RANG SZERINTI PING, CSENDES CSATORNA, „SZÓLJ, HA KERESNEK” (2026-11-29) ----------
+  const pingedIn = (ad) => [...(ad.text().match(/^🔔 (.*)$/m)?.[1] ?? '').matchAll(/<@&(\d+)>/g)].map((m) => m[1]);
+  const flush = async (manager) => { await manager.alertsInflight; await sleep(5); };
+
+  await section('N1 rang szerinti keresés: csak a rangok kapnak pinget, a @mód nem', async () => {
+    const { env, role, make, world, channels } = await fresh();
+    const owner = make('Owner', 'Premier 10k');
+    const s = await postSearch(env, owner, { overrides: { wanted: ['2'], scope: ['similar'] } });
+    const roles = pingedIn(adOf(channels.premier));
+    check('a kereső rangja és a hozzá legközelebbi (magasabb) rang', roles.length === 2 && roles[0] === role('Premier 10k').id && roles[1] === role('Premier 15k').id, JSON.stringify(roles));
+    check('a @Premier nem kapott pinget', !roles.includes(role('Premier').id));
+    check('a létrehozás-nézet ugyanezt mutatja', s.view.text().includes(`<@&${role('Premier 10k').id}>`) && !s.view.text().includes(`<@&${role('Premier').id}>`), s.view.text());
+    noTrouble(world);
+  });
+
+  await section('N2 „Bármilyet” keresés és rang nélküli kereső: a @mód kap pinget', async () => {
+    const { env, role, make, world, channels } = await fresh();
+    await postSearch(env, make('Any', 'Premier 10k'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    check('„Bármilyet”: @Premier', pingedIn(adOf(channels.premier)).join() === role('Premier').id, adOf(channels.premier).text());
+    const noRank = world.addMember('NoRank', { roleIds: [role('Versengő').id] });
+    await postSearch(env, noRank, { mode: 'Versengő', overrides: { wanted: ['2'] } });
+    check('rang nélkül: @Versengő', pingedIn(adOf(channels.versengo)).join() === role('Versengő').id, adOf(channels.versengo).text());
+    noTrouble(world);
+  });
+
+  await section('N3 csendes csatorna: 5 percen belül ugyanaz a rang nem kap újra pinget', async () => {
+    const { env, role, make, world, channels } = await fresh();
+    await postSearch(env, make('A'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    const second = await postSearch(env, make('B'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    const ad = adOf(channels.premier);
+    check('a második ping nélkül ment ki', pingedIn(ad).length === 0 && !/^🔔/m.test(ad.text()), ad.text());
+    check('a kereső megtudja, miért, és hány másik fut', /Ping nélkül ment ki/.test(second.view.text()) && /1 másik Premier-keresés fut/.test(second.view.text()) && /Újra értesít/.test(second.view.text()), second.view.text());
+    world.advance(5 * 60 * 1000 + 1000);
+    await postSearch(env, make('C'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    check('5 perc után újra van ping', pingedIn(adOf(channels.premier)).join() === role('Premier').id);
+    noTrouble(world);
+  });
+
+  await section('N4 „Szólj, ha keresnek”: feliratkozás a hirdetés gombjáról, célzott privát üzenet', async () => {
+    const { env, role, make, world, manager, channels } = await fresh();
+    const first = make('Első', 'Premier 10k');
+    await postSearch(env, first, { overrides: { wanted: ['2'], scope: ['any'] } });
+    const sub = make('Feliratkozó', 'Premier 5k');
+    const ss = new Session(env, sub);
+    await ss.click('Szólj, ha keresnek', adOf(channels.premier));
+    check('a beállítás privát nézetben nyílik, gyors gombbal', ss.view.ephemeral && /Szólj, ha keresnek/.test(ss.view.text()) && ss.view.controls().some((c) => c.label === 'Kérem: Premier'), ss.view.text());
+    const settings = ss.view;
+    await ss.click('Kérem: Premier');
+    check('mentve, a nézet a helyén frissül', ss.view === settings && /Mentve/.test(settings.content ?? '') && /be van kapcsolva/i.test(settings.text()), `${settings.content} ${settings.text()}`);
+    const far = make('Messzi', 'Premier 30k');
+    const fs = new Session(env, far);
+    await fs.click('Szólj, ha keresnek', adOf(channels.premier));
+    await fs.select('Melyik módokról szóljak?', ['premier', 'versengo']);
+    const pinged = make('Pingelt', 'Premier 10k');
+    const ps = new Session(env, pinged);
+    await ps.click('Szólj, ha keresnek', adOf(channels.premier));
+    await ps.select('Melyik módokról szóljak?', ['premier']);
+    const busy = make('Foglalt', 'Premier 5k');
+    const bs = new Session(env, busy);
+    await bs.click('Szólj, ha keresnek', adOf(channels.premier));
+    await bs.click('Kérem: Premier');
+    await bs.click('Csatlakozom', adOf(channels.premier));
+    for (const m of [sub, far, pinged, busy]) m.user.dms.length = 0;
+
+    world.advance(3 * 60 * 1000);
+    const owner = make('Kereső', 'Premier 10k');
+    const os = await postSearch(env, owner, { overrides: { wanted: ['3'], scope: ['similar'], note: 'Esti meccs' } });
+    await flush(manager);
+    const dm = sub.user.dms[0];
+    check('a tartományba eső, nem pingelt feliratkozó privát üzenetet kap', sub.user.dms.length === 1 && /Premier/.test(dm.content) && /Esti meccs/.test(dm.content) && dm.components?.length === 1, JSON.stringify(sub.user.dms));
+    check('a tartományon kívüli nem kap', far.user.dms.length === 0);
+    check('akit a rangja miatt pingeltek, külön üzenetet nem kap', pinged.user.dms.length === 0);
+    check('aki épp másik keresésben van, nem kap', busy.user.dms.length === 0);
+    check('a kereső nézete jelzi a privát üzeneteket', /📨 1 tag privát üzenetet kap/.test(os.view.text()), os.view.text());
+    const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] })).find((item) => item.ownerId === owner.id);
+    check('a címzett a hirdetéssel mentve', JSON.stringify(post.meta.alerted) === JSON.stringify([sub.id]), JSON.stringify(post.meta.alerted));
+
+    // 20 percen belül nem kap újat; leiratkozás után sem
+    world.advance(3 * 60 * 1000);
+    await postSearch(env, make('Harmadik', 'Premier 5k'), { overrides: { wanted: ['2'], scope: ['similar'] } });
+    await flush(manager);
+    check('20 percen belül nem kap újabb üzenetet', sub.user.dms.length === 1, `${sub.user.dms.length}`);
+    const ls = new Session(env, sub);
+    await ls.click('Szólj, ha keresnek', adOf(channels.premier));
+    await ls.click('Kikapcsolom');
+    check('kikapcsolás', /Kikapcsolva/.test(ls.view.content ?? '') && /ki van kapcsolva/i.test(ls.view.text()), `${ls.view.content} ${ls.view.text()}`);
+    check('a feliratkozás elmentve (újraindítás után is)', !(await new (require(src('services/lfgAlerts.js')).LfgAlerts)({ modeKeys: ['premier', 'versengo'] }).get(world.guild.id, sub.id))
+      && (await new (require(src('services/lfgAlerts.js')).LfgAlerts)({ modeKeys: ['premier', 'versengo'] }).get(world.guild.id, far.id))?.modes.join() === 'premier,versengo');
+    noTrouble(world);
+  });
+
+  await section('N5 „Szólj, ha keresnek”: éjszakai csend, tiltott DM, újra értesítés', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    await postSearch(env, make('Első'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    const sub = make('Fel', 'Premier 5k'); const closed = make('Zárt', 'Premier 5k');
+    for (const m of [sub, closed]) {
+      const x = new Session(env, m);
+      await x.click('Szólj, ha keresnek', adOf(channels.premier));
+      await x.click('Kérem: Premier');
+    }
+    closed.user.dmFails = true;
+    manager.alerts.isQuiet = () => true;
+    world.advance(3 * 60 * 1000);
+    const owner = make('Kereső', 'Premier 10k');
+    await postSearch(env, owner, { overrides: { wanted: ['3'], scope: ['similar'] } });
+    await flush(manager);
+    check('éjjel nem megy üzenet', sub.user.dms.length === 0);
+    manager.alerts.isQuiet = () => false;
+    world.advance(21 * 60 * 1000);
+    const os = new Session(env, owner);
+    await os.click('Kezelés', adOf(channels.premier));
+    await os.click('Újra értesít');
+    await flush(manager);
+    check('az újra értesítés a még nem értesített feliratkozónak szól', sub.user.dms.length === 1, `${sub.user.dms.length} ${os.view?.content}`);
+    check('akinek a DM-je tiltva, arról a feliratkozás lekerül', !(await manager.alerts.get(world.guild.id, closed.id)));
+    world.console.length = 0;
+    noTrouble(world);
+  });
+
+  await section('N6 rang nélküli feliratkozó: csak a „Bármilyet” keresésekről', async () => {
+    const { env, role, make, world, manager, channels } = await fresh();
+    await postSearch(env, make('Első'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    const noRank = world.addMember('Rangtalan', { roleIds: [] });
+    const x = new Session(env, noRank);
+    await x.click('Szólj, ha keresnek', adOf(channels.premier));
+    check('a nézet szól, hogy rang nélkül csak a „Bármilyet” keresésekről', /nincs rangod beállítva/.test(x.view.text()), x.view.text());
+    await x.click('Kérem: Premier');
+    world.advance(3 * 60 * 1000);
+    await postSearch(env, make('Rangos', 'Premier 10k'), { overrides: { wanted: ['2'], scope: ['similar'] } });
+    await flush(manager);
+    check('rang szerinti keresésről nem kap', noRank.user.dms.length === 0);
+    world.advance(21 * 60 * 1000);
+    await postSearch(env, make('Bárki', 'Premier 10k'), { overrides: { wanted: ['2'], scope: ['any'] } });
+    await flush(manager);
+    check('„Bármilyet” keresésről kap', noRank.user.dms.length === 1, `${noRank.user.dms.length}`);
     noTrouble(world);
   });
 

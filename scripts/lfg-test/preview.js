@@ -86,6 +86,23 @@ function show(title, message) {
   const prefilled = defaultModalValues(ps.lastModal);
   show('IVAN ÚJRA (előtöltött űrlap)', { v2: false, ephemeral: true, content: ps.lastModal?.title, text: () => (ps.lastModal?.components ?? [])
     .map((c) => `${c.label} — ${c.description ?? ''} → ${JSON.stringify(prefilled[c.component?.custom_id] ?? null)}`).join('\n'), controls: () => [] });
+  // „Szólj, ha keresnek” (2026-11-29)
+  const ls = new Session(env, make('Leó', 'Premier 20k'));
+  await ls.start('Premier');
+  await ls.submitModal({ wanted: ['2'] });
+  const zs = new Session(env, make('Zoli', 'Premier 5k'));
+  await zs.click('Szólj, ha keresnek', [...channels.premier.messages.cache.values()].filter((m) => !m.ephemeral && m.v2).pop());
+  show('SZÓLJ, HA KERESNEK (kikapcsolva)', zs.view);
+  await zs.click('Kérem: Premier');
+  show('SZÓLJ, HA KERESNEK (bekapcsolva)', zs.view);
+  world.advance(3 * 60 * 1000);
+  const ks = new Session(env, make('Kata', 'Premier 10k'));
+  await ks.start('Premier');
+  await ks.submitModal({ wanted: ['2'], scope: ['similar'], note: 'Este 8-tól, mikrofon kell' });
+  show('KATA KERESÉSE (privát üzenettel)', ks.view);
+  await manager.alertsInflight;
+  const dm = zs.member.user.dms.slice(-1)[0];
+  show('ZOLI PRIVÁT ÜZENETE', { v2: false, ephemeral: false, content: dm?.content, text: () => dm?.content ?? '(nincs)', controls: () => (dm?.components ?? []).flatMap((row) => row.components ?? []).map((c) => ({ label: c.data?.label ?? c.label })) });
   show('RÉGI MENÜ-GOMB', await (async () => {
     const stale = world.fakeComponent(a.user, { channel: channels.premier }, { kind: 'button', customId: 'lfg2:list' });
     await manager.handleInteraction(stale);
