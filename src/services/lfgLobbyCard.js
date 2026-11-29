@@ -24,19 +24,30 @@ const PAD = 24;
 const GAP = 14;
 const OUTER_RADIUS = 26;
 const HEADER_HEIGHT = 72;
-const SLOT_HEIGHT = 222;
+// A hely függőleges rendje (2026-11-29, a tulajdonos kérése: „ne lógjanak egymásba a dolgok”): avatar, alatta külön sorban a
+// KERESŐ címke, a név, végül a rang – mindegyik a saját sávjában, köztük térközzel, minden helyen ugyanott.
+const SLOT_HEIGHT = 268;
+const AVATAR_RADIUS = 48;
+const AVATAR_TOP = 18;
+const TAG_TOP = AVATAR_TOP + AVATAR_RADIUS * 2 + 12;
+const TAG_HEIGHT = 26;
+const NAME_BASELINE = TAG_TOP + TAG_HEIGHT + 40;
+const PILL_HEIGHT = 40;
+const PILL_TOP = NAME_BASELINE + 18;
 const HEIGHT = PAD + HEADER_HEIGHT + GAP + SLOT_HEIGHT + PAD;
-const AVATAR_RADIUS = 46;
 const AVATAR_TIMEOUT_MS = 2500;
 const CACHE_LIMIT = 60;
 
 const COLORS = {
   ...BASE_COLORS,
-  owner: '#f2c14e',
-  member: '#7ee0b0',
-  emptyLine: 'rgba(180, 195, 223, 0.45)',
-  neutralPill: '#2a3a58',
-  neutralInk: '#e6eeff',
+  owner: '#f5c542',
+  member: '#4fe0a0',
+  friend: '#9fb3d6',
+  slotFill: '#0f1830',
+  emptyFill: 'rgba(15, 24, 48, 0.72)',
+  emptyLine: 'rgba(200, 214, 240, 0.7)',
+  neutralPill: '#33466a',
+  neutralInk: '#ffffff',
   avatarFill: '#22324f',
 };
 
@@ -45,6 +56,23 @@ const cache = new Map();
 function initials(name) {
   const letters = toRenderableText(name).split(/\s+/).filter(Boolean).map((part) => part[0]).join('');
   return (letters || '?').slice(0, 2).toUpperCase();
+}
+
+// Átlátszatlan, éles szélű hely-panel a szerepe színével (kereső: arany, jelentkező: zöld, társ: szürkéskék).
+function drawSlotPanel(ctx, x, y, width, accent) {
+  fillRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18, COLORS.slotFill);
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3;
+  drawRoundedRect(ctx, x + 1.5, y + 1.5, width - 3, SLOT_HEIGHT - 3, 17);
+  ctx.stroke();
+  // Felül egy vékony, erősebb sáv a szerep színével.
+  ctx.beginPath();
+  drawRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18);
+  ctx.clip();
+  ctx.fillStyle = accent;
+  ctx.fillRect(x, y, width, 6);
+  ctx.restore();
 }
 
 function drawAvatar(ctx, image, name, centerX, centerY, ringColor) {
@@ -58,72 +86,84 @@ function drawAvatar(ctx, image, name, centerX, centerY, ringColor) {
   }
   ctx.restore();
   if (!image) {
-    drawText(ctx, initials(name), centerX, centeredBaseline(centerY, 32), { size: 32, weight: 800, color: COLORS.text, align: 'center' });
+    drawText(ctx, initials(name), centerX, centeredBaseline(centerY, 34), { size: 34, weight: 800, color: COLORS.text, align: 'center' });
   }
   ctx.save();
   ctx.strokeStyle = ringColor;
-  ctx.lineWidth = 4;
-  drawCirclePath(ctx, centerX, centerY, AVATAR_RADIUS + 3);
+  ctx.lineWidth = 5;
+  drawCirclePath(ctx, centerX, centerY, AVATAR_RADIUS + 2);
   ctx.stroke();
   ctx.restore();
 }
 
-// Rang-címke: Premiernél a rangtábla színével, egyébként semleges.
-function drawRankPill(ctx, slot, centerX, baseline, maxWidth) {
+function textWidth(ctx, text, size, weight) {
+  ctx.save();
+  ctx.fontVariationSettings = `"wght" ${weight}`;
+  ctx.font = `${weight >= 600 ? 'bold' : 'normal'} ${size}px "Inter", "DejaVu Sans", sans-serif`;
+  const width = ctx.measureText(toRenderableText(text)).width;
+  ctx.restore();
+  return width;
+}
+
+// Rang-címke a saját sávjában: Premiernél a rangtábla színével, egyébként semleges.
+function drawRankPill(ctx, slot, centerX, top, maxWidth) {
   if (!slot.rankLabel) {
-    drawText(ctx, 'nincs megadott rang', centerX, baseline, { size: 20, weight: 500, color: COLORS.secondary, align: 'center', maxWidth });
+    drawText(ctx, 'rang nélkül', centerX, centeredBaseline(top + PILL_HEIGHT / 2, 20), { size: 20, weight: 600, color: COLORS.secondary, align: 'center', maxWidth });
     return;
   }
   const tier = slot.premier ? premierTier(slot.rankLabel) : null;
-  const size = fitSize(ctx, slot.rankLabel, maxWidth - 28, 22, 18, 700);
-  ctx.save();
-  ctx.font = `700 ${size}px "Inter", "DejaVu Sans", sans-serif`;
-  const textWidth = Math.min(maxWidth - 28, ctx.measureText(toRenderableText(slot.rankLabel)).width);
-  ctx.restore();
-  const width = textWidth + 28;
-  const height = size + 16;
-  const top = baseline - size - 8 + 2;
-  fillRoundedRect(ctx, centerX - width / 2, top, width, height, height / 2, tier?.color ?? COLORS.neutralPill);
-  drawText(ctx, slot.rankLabel, centerX, centeredBaseline(top + height / 2, size), {
-    size, weight: 700, color: tier?.ink ?? COLORS.neutralInk, align: 'center', maxWidth: maxWidth - 28,
+  const size = fitSize(ctx, slot.rankLabel, maxWidth - 24, 24, 18, 800);
+  const width = Math.min(maxWidth, textWidth(ctx, slot.rankLabel, size, 800) + 26);
+  fillRoundedRect(ctx, centerX - width / 2, top, width, PILL_HEIGHT, PILL_HEIGHT / 2, tier?.color ?? COLORS.neutralPill);
+  drawText(ctx, slot.rankLabel, centerX, centeredBaseline(top + PILL_HEIGHT / 2, size), {
+    size, weight: 800, color: tier?.ink ?? COLORS.neutralInk, align: 'center', maxWidth: maxWidth - 24,
   });
+}
+
+function drawTag(ctx, label, centerX, top, fill, ink) {
+  const size = 18;
+  const width = textWidth(ctx, label, size, 800) + 24;
+  fillRoundedRect(ctx, centerX - width / 2, top, width, TAG_HEIGHT, TAG_HEIGHT / 2, fill);
+  drawText(ctx, label, centerX, centeredBaseline(top + TAG_HEIGHT / 2, size), { size, weight: 800, color: ink, align: 'center' });
+}
+
+function drawName(ctx, name, centerX, y, width) {
+  const content = toRenderableText(name);
+  const size = fitSize(ctx, content, width - 28, 30, 20, 800);
+  drawText(ctx, content, centerX, y + NAME_BASELINE, { size, weight: 800, color: '#ffffff', align: 'center', maxWidth: width - 28 });
 }
 
 function drawSlot(ctx, slot, image, x, y, width) {
   const centerX = x + width / 2;
-  const avatarY = y + 30 + AVATAR_RADIUS;
+  const avatarY = y + AVATAR_TOP + AVATAR_RADIUS;
   if (slot.kind === 'empty') {
-    // Szabad hely: szaggatott kör és felirat, panel nélkül halványan.
-    fillRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18, 'rgba(15, 26, 46, 0.45)');
+    fillRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18, COLORS.emptyFill);
     ctx.save();
-    ctx.setLineDash([8, 8]);
+    ctx.setLineDash([10, 8]);
     ctx.strokeStyle = COLORS.emptyLine;
     ctx.lineWidth = 3;
+    drawRoundedRect(ctx, x + 1.5, y + 1.5, width - 3, SLOT_HEIGHT - 3, 17);
+    ctx.stroke();
     drawCirclePath(ctx, centerX, avatarY, AVATAR_RADIUS);
     ctx.stroke();
     ctx.restore();
-    drawText(ctx, '+', centerX, centeredBaseline(avatarY, 44), { size: 44, weight: 600, color: COLORS.secondary, align: 'center' });
-    drawText(ctx, 'Szabad hely', centerX, y + 30 + AVATAR_RADIUS * 2 + 52, { size: 24, weight: 600, color: COLORS.secondary, align: 'center' });
+    drawText(ctx, '+', centerX, centeredBaseline(avatarY, 48), { size: 48, weight: 700, color: '#dbe6ff', align: 'center' });
+    drawText(ctx, 'Szabad hely', centerX, y + NAME_BASELINE, { size: 26, weight: 700, color: '#dbe6ff', align: 'center' });
     return;
   }
-  drawPanel(ctx, x, y, width, SLOT_HEIGHT);
-  const ring = slot.kind === 'owner' ? COLORS.owner : slot.kind === 'friend' ? COLORS.secondary : COLORS.member;
+  const accent = slot.kind === 'owner' ? COLORS.owner : slot.kind === 'friend' ? COLORS.friend : COLORS.member;
+  drawSlotPanel(ctx, x, y, width, accent);
   if (slot.kind === 'friend') {
-    drawAvatar(ctx, null, '+1', centerX, avatarY, ring);
-    drawText(ctx, 'A kereső társa', centerX, y + 30 + AVATAR_RADIUS * 2 + 46, { size: 22, weight: 600, color: COLORS.text, align: 'center', maxWidth: width - 24 });
-    drawText(ctx, 'már vele van', centerX, y + SLOT_HEIGHT - 22, { size: 20, weight: 500, color: COLORS.secondary, align: 'center', maxWidth: width - 24 });
+    drawAvatar(ctx, null, '+1', centerX, avatarY, accent);
+    drawTag(ctx, 'TÁRS', centerX, y + TAG_TOP, COLORS.friend, '#0b1830');
+    drawName(ctx, 'A kereső társa', centerX, y, width);
+    drawText(ctx, 'már vele van', centerX, centeredBaseline(y + PILL_TOP + PILL_HEIGHT / 2, 22), { size: 22, weight: 600, color: COLORS.secondary, align: 'center' });
     return;
   }
-  drawAvatar(ctx, image, slot.name, centerX, avatarY, ring);
-  if (slot.kind === 'owner') {
-    const label = 'KERESŐ';
-    const pillWidth = 92;
-    fillRoundedRect(ctx, centerX - pillWidth / 2, avatarY + AVATAR_RADIUS - 6, pillWidth, 26, 13, COLORS.owner);
-    drawText(ctx, label, centerX, centeredBaseline(avatarY + AVATAR_RADIUS + 7, 18), { size: 18, weight: 800, color: '#2b2100', align: 'center' });
-  }
-  const nameSize = fitSize(ctx, toRenderableText(slot.name), width - 24, 26, 20, 700);
-  drawText(ctx, slot.name, centerX, y + 30 + AVATAR_RADIUS * 2 + 50, { size: nameSize, weight: 700, color: COLORS.text, align: 'center', maxWidth: width - 24 });
-  drawRankPill(ctx, slot, centerX, y + SLOT_HEIGHT - 18, width - 20);
+  drawAvatar(ctx, image, slot.name, centerX, avatarY, accent);
+  if (slot.kind === 'owner') drawTag(ctx, 'KERESŐ', centerX, y + TAG_TOP, COLORS.owner, '#2b2100');
+  drawName(ctx, slot.name, centerX, y, width);
+  drawRankPill(ctx, slot, centerX, y + PILL_TOP, width - 20);
 }
 
 async function render(data) {
