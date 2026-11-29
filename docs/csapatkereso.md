@@ -27,19 +27,23 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
   Faceit-ellenőrzés, hangszoba.
 * **Hangszoba:** ahol a kereső épp ül (lásd lent), kattintásra belép.
 * **Lábléc:** a keresés száma és a lejárat visszaszámlálása; amíg a kereső hangcsatornában ül: „nem jár le” (lásd *Szabályok*).
-* **Csapat:** létszámsáv (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők rangokkal; a keresővel lévő haverok külön sorban.
+* **Csapat – lobbi-kép** (2026-11-29, `services/lfgLobbyCard.js`): a csapat helyei egymás mellett – a kereső („KERESŐ”
+  címkével) és a jelentkezők avatarral, névvel és ranggal (Premiernél a játék rangtáblájának színével), a keresővel érkező
+  társak és a szabad helyek; fent a mód, a „még N játékos kell” és a létszám (3/5). Alatta egy sorban a jelentkezők kattintható
+  említése. A kép minden változáskor frissül (ugyanarra az állapotra gyorsítótárból), a jelentkezők avatarja a jelentkezéskor
+  mentődik. Ha a kép 4 másodpercen belül nem készül el (vagy a Discord elutasítaná), a régi szöveges létszámsáv
+  (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők listája jelenik meg.
 * **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / adminisztrátornak). A lezárás, a szerkesztés, a +1 óra,
   az újra értesítés és a jelentkező eltávolítása a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
 * **Értesítés:** a kártya fölött egy 🔔 sor említi a keresett rangokat, de csak amíg a keresés nyitott; a kártya frissítései
   (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
 * **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal),
   lezárt / lejárt / lecserélt (szürke, gombok nélkül).
-* **Archívum (lezárás után):** a kártya megmutatja, mit kerestek és kik voltak benne, hogy aki visszagörget, lássa, hogy a
-  parancs működik:
-  * a megjegyzés és a keresett rang megmarad;
-  * a jelentkezők rangjukkal, és (lejárt / lezárt keresésnél) a közben kilépők is (legfeljebb 5 név, a többi számmal; a kereső
-    által eltávolítottak nem);
-  * a lábléc: mi történt és mennyi ideig volt kint („A keresés lejárt · 27 percig volt kint”), kész csapatnál, mennyi idő alatt
+* **Archívum (lezárás után, 2026-11-29 óta tömör):** a lejárt / lezárt / lecserélt keresés kártyája, és a kész csapaté a
+  szobája törlése után, egy kétsoros összefoglaló, hogy a csatornában az élő keresések legyenek elöl:
+  * első sor: a mód, mi történt, a kereső neve és a keresett rang, a jelentkezők száma (kész csapatnál a létszám és a csapat
+    nevei). A nevek a mentett adatból jönnek, így a szervert azóta elhagyó tag sem „ismeretlen-felhasználó”;
+  * második sor: mi történt és mennyi ideig volt kint („A keresés lejárt · 27 percig volt kint”), kész csapatnál, mennyi idő alatt
     állt össze („4 perc alatt összeállt a csapat”);
   * alul egy kattintható meghívó: „Te is csapattársat keresel? Használd: /csapattárs” (a parancs-említés egy koppintással
     elindítja a parancsot; az azonosítót a bot induláskor lekéri, és minden /csapattárs használatkor frissíti).
@@ -47,6 +51,10 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
     lezárt hirdetéseket is az új kártyára frissíti (a legutóbbi 300-at; az állapot az app_state `lfg_card_layout` kulcsán).
 * **Ikonok:** díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak a mód és a rangok egyedi emojija, a
   létszámsáv és a ping-sor 🔔-je látszik.
+* **Premier rangtáblák** (2026-11-29, `services/premierPlates.js`): a Premier rangok emojija a bevezető egyszínű körei helyett a
+  CS2 rangtábláinak színe (szürke 1K, világoskék 5K, kék 10K, lila 15K, rózsaszín 20K, piros 25K, arany 30K). A bot induláskor
+  megrajzolja, és a saját alkalmazás-emojijaként feltölti őket (`cs2hun_premier_v1_<sáv>`; ami már fent van, azt nem tölti fel
+  újra; a szerver emojihelyét nem foglalja). Ha a feltöltés nem sikerül, maradnak a bevezető emojijai.
 * Ha a Discord átmenetileg nem fogadja el egy hirdetés frissítését, a takarítás (percenként) újra megpróbálja, így a hirdetés nem
   marad tartósan elavult.
 

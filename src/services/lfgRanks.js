@@ -6,6 +6,8 @@
 // - egy tag rangjának felismerése a rangjai alapján (a legmagasabb talált rang számít),
 // - „hasonló rang” tartomány számítása (a kereső rangja körül), és a tartományba eső rangok listája,
 // - ha a bevezető nem érhető el, tartalék rangosztályok (a Premier-sávok rangazonosítóival).
+const { premierTier } = require('./premierTiers');
+
 const MODE_KEYS = ['premier', 'versengo', 'szarnyseged', 'faceit'];
 
 // A bevezető kérdéseinek azonosítói (ugyanazok, mint a rangválasztóban).
@@ -302,6 +304,27 @@ class LfgRankDirectory {
     this.fallbackTtlMs = options.fallbackTtlMs ?? 60 * 1000;
     this.cache = new Map(); // guildId -> { value, expiresAt }
     this.pending = new Map(); // guildId -> Promise
+    // A Premier rangtábla-emojik (premierPlates.js, sáv kulcsa -> { id, name, markdown }): ha megvannak, a Premier rangok
+    // emojija ezek lesznek a bevezető egyszínű körei helyett (2026-11-29).
+    this.premierPlates = new Map();
+  }
+
+  setPremierPlates(plates) {
+    this.premierPlates = plates instanceof Map ? plates : new Map();
+    for (const { value } of this.cache.values()) this.decorate(value);
+  }
+
+  // A Premier rangok emojija a rangtábla (a címke első számából számolt sáv szerint), ha van.
+  decorate(directory) {
+    const ladder = directory?.modes?.premier?.ladder;
+    if (!this.premierPlates.size || !Array.isArray(ladder)) return directory;
+    for (const entry of ladder) {
+      const plate = this.premierPlates.get(premierTier(entry.label)?.key);
+      if (!plate) continue;
+      entry.emoji = plate.markdown;
+      entry.emojiObject = { id: plate.id, name: plate.name, animated: false };
+    }
+    return directory;
   }
 
   invalidate(guildId = null) {
@@ -314,13 +337,13 @@ class LfgRankDirectory {
     const task = (async () => {
       try {
         const onboarding = await this.client.rest.get(`/guilds/${guild.id}/onboarding`);
-        const value = buildDirectoryFromOnboarding(guild, onboarding);
+        const value = this.decorate(buildDirectoryFromOnboarding(guild, onboarding));
         this.cache.set(guild.id, { value, expiresAt: Date.now() + this.ttlMs });
         return value;
       } catch (error) {
         console.warn(`Csapatkereső: a rangok (Onboarding) betöltése sikertelen, tartalék rangok: ${error.message}`);
         const previous = this.cache.get(guild.id)?.value;
-        const value = previous ?? buildFallbackDirectory();
+        const value = previous ?? this.decorate(buildFallbackDirectory());
         this.cache.set(guild.id, { value, expiresAt: Date.now() + this.fallbackTtlMs });
         return value;
       } finally {
@@ -345,7 +368,7 @@ class LfgRankDirectory {
       const timer = setTimeout(() => resolve(null), waitMs);
       timer.unref?.();
     });
-    return (await Promise.race([refreshing, timeout])) ?? buildFallbackDirectory();
+    return (await Promise.race([refreshing, timeout])) ?? this.decorate(buildFallbackDirectory());
   }
 }
 
