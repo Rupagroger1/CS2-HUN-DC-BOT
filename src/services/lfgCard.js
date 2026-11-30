@@ -50,6 +50,7 @@ const {
   expiryText,
   filledSeats,
   joinerCount,
+  isRanked,
   memberRankText,
   rangeText,
   roomUrlFor,
@@ -104,7 +105,7 @@ function leftJoiners(post) {
 function teamBlock(post) {
   const lines = [`**Csapat** · ${slotBar(post)}`];
   for (const member of post.members.filter((item) => item.id !== post.ownerId)) {
-    lines.push(`<@${member.id}> · ${memberRankText(member)}`);
+    lines.push(isRanked(post.mode) ? `<@${member.id}> · ${memberRankText(member)}` : `<@${member.id}>`);
   }
   const friends = Math.max(0, post.teamSize - post.wanted - 1);
   if (friends > 0) lines.push(`+${friends} fő már a keresővel van`);
@@ -170,6 +171,7 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
     avatarUrl: post.meta?.ownerAvatar ?? null,
     rankLabel: owner.rankLabel ?? null,
     premier,
+    ranked: isRanked(post.mode),
   }];
   const friends = Math.max(0, post.teamSize - post.wanted - 1);
   for (let index = 0; index < friends; index += 1) slots.push({ kind: 'friend' });
@@ -180,6 +182,7 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
       avatarUrl: member.avatar ?? avatarFor(member.id) ?? null,
       rankLabel: member.rankLabel ?? null,
       premier,
+      ranked: isRanked(post.mode),
     });
   }
   while (slots.length < post.teamSize) slots.push({ kind: 'empty' });
@@ -243,6 +246,7 @@ function publicPost(post, { avatarFor = () => null } = {}) {
     id: post.id,
     mode: post.mode,
     modeLabel: mode.label,
+    ranked: isRanked(post.mode),
     need: stillNeeded(post),
     filled: lobby.filled,
     size: lobby.size,
@@ -279,7 +283,7 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   const headline = open ? `még ${stillNeeded(post)} játékos kell` : (HEADLINES[post.status] ?? '');
   const headerLines = [
     `## ${mode.emoji} ${mode.label} · ${headline}`,
-    `<@${post.ownerId}> · ${memberRankText(owner)}`,
+    isRanked(post.mode) ? `<@${post.ownerId}> · ${memberRankText(owner)}` : `<@${post.ownerId}>`,
   ];
   if (post.note) headerLines.push(`> ${post.note}`);
 

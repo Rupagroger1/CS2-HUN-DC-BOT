@@ -60,6 +60,7 @@ const {
   STATUS,
   clip,
   isActive,
+  isRanked,
   joinerCount,
   messageUrlFor,
   roomUrlFor,
@@ -462,8 +463,11 @@ class LfgManager {
     const value = {
       channels: { ...(stored?.channels ?? {}) },
       voiceCategoryId: stored?.voiceCategoryId ?? null,
+      // A bevezetőben még nem szereplő módrangok (pl. a Rush az /admin rush-beallitas után): a rangkönyvtár ezekkel egészít ki.
+      modeRoles: { ...(stored?.modeRoles ?? {}) },
     };
     this.configCache.set(guildId, { value, at: Date.now() });
+    this.ranks.setModeRoles?.(value.modeRoles);
     return value;
   }
 
@@ -881,6 +885,12 @@ class LfgManager {
       await interaction.reply(ephemeral(blocked));
       return;
     }
+    // Az új mód (pl. Rush) csatornáját az adminok hozzák létre (/admin rush-beallitas); addig érthető válasz.
+    const channelId = await raceTimeout(this.channelIdFor(guild.id, modeKey), PRECHECK_TIMEOUT_MS);
+    if (!channelId) {
+      await interaction.reply(ephemeral(`A ${mode.label} csapatkeresés még nincs beállítva a szerveren. Szólj egy adminisztrátornak.`));
+      return;
+    }
 
     // A korlátokat az űrlap beküldésekor is ellenőrizzük; itt csak azért, hogy a tag ne töltsön ki feleslegesen űrlapot. Az
     // űrlapnak 3 másodpercen belül meg kell nyílnia, ezért lassú adatbázisnál nem várunk az ellenőrzésre.
@@ -950,57 +960,60 @@ class LfgManager {
           })))));
     }
 
-    modal.addLabelComponents(new LabelBuilder()
-      .setLabel(modeKey === 'premier' ? 'A te CS Ratinged' : 'A te rangod')
-      .setDescription(detected
-        ? 'A rangjaid alapján előre kitöltve, átírhatod.'
-        : remembered
-          ? 'A legutóbbi keresésed alapján előre kitöltve, átírhatod.'
-          : 'Nincs rangod beállítva ehhez a módhoz: válassz, vagy hagyd üresen.')
-      .setStringSelectMenuComponent(new StringSelectMenuBuilder()
-        .setCustomId('rank')
-        .setPlaceholder('Nem adom meg')
-        .setMinValues(0)
-        .setRequired(false)
-        .addOptions(ladder.map((entry) => ({
-          label: clip(entry.label, 100),
-          value: entry.key,
-          default: known?.key === entry.key,
-          ...(entry.emojiObject ? { emoji: entry.emojiObject } : {}),
-        })))));
+    // Rang nélküli módnál (Rush) nincs rangválasztás: a keresés mindenkinek szól, aki a módot játssza.
+    if (isRanked(modeKey) && ladder.length) {
+      modal.addLabelComponents(new LabelBuilder()
+        .setLabel(modeKey === 'premier' ? 'A te CS Ratinged' : 'A te rangod')
+        .setDescription(detected
+          ? 'A rangjaid alapján előre kitöltve, átírhatod.'
+          : remembered
+            ? 'A legutóbbi keresésed alapján előre kitöltve, átírhatod.'
+            : 'Nincs rangod beállítva ehhez a módhoz: válassz, vagy hagyd üresen.')
+        .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+          .setCustomId('rank')
+          .setPlaceholder('Nem adom meg')
+          .setMinValues(0)
+          .setRequired(false)
+          .addOptions(ladder.map((entry) => ({
+            label: clip(entry.label, 100),
+            value: entry.key,
+            default: known?.key === entry.key,
+            ...(entry.emojiObject ? { emoji: entry.emojiObject } : {}),
+          })))));
 
-    const similar = known ? computeRange(modeKey, ladder, known.index, 'similar') : null;
-    // A keresett rang: a legutóbbi választás, ha még értelmes (a rang szerintiekhez ismert rang kell), különben a szokásos.
-    const scopeDefault = last?.scope === 'any' || (known && ['similar', 'same'].includes(last?.scope))
-      ? last.scope
-      : (known ? 'similar' : 'any');
-    modal.addLabelComponents(new LabelBuilder()
-      .setLabel('Milyen rangú társat keresel?')
-      .setDescription('Ez alapján értesítjük a megfelelő rangú tagokat.')
-      .setStringSelectMenuComponent(new StringSelectMenuBuilder()
-        .setCustomId('scope')
-        .setPlaceholder('Válassz')
-        .setRequired(true)
-        .addOptions([
-          {
-            label: SCOPE_LABELS.similar,
-            value: 'similar',
-            description: clip(similar && !similar.isEverything ? similar.label : 'Add meg a rangod a pontos tartományhoz.', 100),
-            default: scopeDefault === 'similar',
-          },
-          {
-            label: SCOPE_LABELS.same,
-            value: 'same',
-            description: clip(known ? known.label : 'Add meg a rangod.', 100),
-            default: scopeDefault === 'same',
-          },
-          {
-            label: SCOPE_LABELS.any,
-            value: 'any',
-            description: 'Nincs rangkorlát, a mód összes tagját értesítjük.',
-            default: scopeDefault === 'any',
-          },
-        ])));
+      const similar = known ? computeRange(modeKey, ladder, known.index, 'similar') : null;
+      // A keresett rang: a legutóbbi választás, ha még értelmes (a rang szerintiekhez ismert rang kell), különben a szokásos.
+      const scopeDefault = last?.scope === 'any' || (known && ['similar', 'same'].includes(last?.scope))
+        ? last.scope
+        : (known ? 'similar' : 'any');
+      modal.addLabelComponents(new LabelBuilder()
+        .setLabel('Milyen rangú társat keresel?')
+        .setDescription('Ez alapján értesítjük a megfelelő rangú tagokat.')
+        .setStringSelectMenuComponent(new StringSelectMenuBuilder()
+          .setCustomId('scope')
+          .setPlaceholder('Válassz')
+          .setRequired(true)
+          .addOptions([
+            {
+              label: SCOPE_LABELS.similar,
+              value: 'similar',
+              description: clip(similar && !similar.isEverything ? similar.label : 'Add meg a rangod a pontos tartományhoz.', 100),
+              default: scopeDefault === 'similar',
+            },
+            {
+              label: SCOPE_LABELS.same,
+              value: 'same',
+              description: clip(known ? known.label : 'Add meg a rangod.', 100),
+              default: scopeDefault === 'same',
+            },
+            {
+              label: SCOPE_LABELS.any,
+              value: 'any',
+              description: 'Nincs rangkorlát, a mód összes tagját értesítjük.',
+              default: scopeDefault === 'any',
+            },
+          ])));
+    }
 
     modal.addLabelComponents(new LabelBuilder()
       .setLabel('Mikor játszanátok?')
@@ -1162,7 +1175,7 @@ class LfgManager {
 
     const notes = [];
     if (outcome.left) notes.push(`↪️ Kiléptél a(z) ${adRef(outcome.left)} keresésből.`);
-    if (!rankEntry) {
+    if (!rankEntry && isRanked(modeKey)) {
       notes.push(`💡 Add meg a rangodat ${this.rankSetupHint()}: így a bot a hozzád hasonló rangúaknak tud szólni, és az űrlap is előre kitöltődik.`);
     }
     if (outcome.post.meta.ownerRoomId) {
@@ -1456,7 +1469,7 @@ class LfgManager {
     }
 
     const { post, becameFull, room, rank, released } = outcome;
-    const rankNote = rank ? '' : `\n💡 Nincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
+    const rankNote = rank || !isRanked(post.mode) ? '' : `\n💡 Nincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
     const releaseNote = !released ? ''
       : released.kind === 'close'
         ? `\n🔁 A saját, jelentkező nélküli keresésedet (${adRef(released.post)}) lezártam.`
@@ -1635,7 +1648,7 @@ class LfgManager {
     const link = messageUrlFor(post) ?? '';
     const text = [
       `<@${interaction.user.id}> csatlakozott a keresésedhez (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}).`,
-      rank ? `Rangja: ${rank.emoji ? `${rank.emoji} ` : ''}${rank.label}` : 'Nincs megadott rangja.',
+      rank ? `Rangja: ${rank.emoji ? `${rank.emoji} ` : ''}${rank.label}` : (isRanked(post.mode) ? 'Nincs megadott rangja.' : null),
       link,
     ].filter(Boolean).join('\n');
     const owner = this.client.users.cache.get(post.ownerId) ?? await this.client.users.fetch(post.ownerId).catch(() => null);

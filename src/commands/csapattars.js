@@ -11,7 +11,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('csapattars')
     .setNameLocalization('hu', 'csapattárs')
-    .setDescription('Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez és Faceithez.')
+    .setDescription('Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez, Faceithez és Rush-hoz.')
     .addStringOption((option) => option
       .setName('mod')
       .setNameLocalization('hu', 'mód')

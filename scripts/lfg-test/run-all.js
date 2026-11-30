@@ -12,6 +12,7 @@ const FILES = [
   ['stress.js', 'méret- és szélsőérték-ellenőrzés'],
   ['router.js', 'ping-szűrő és AutoMod-minták'],
   ['soak.js', 'véletlenszerű terhelés'],
+  ['mode-setup.js', 'a Rush mód egykattintásos beállítása (/admin rush-beallitas)'],
 ];
 
 let failed = 0;

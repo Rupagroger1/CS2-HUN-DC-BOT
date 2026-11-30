@@ -51,7 +51,23 @@ const MODES = {
     teamSize: 5,
     color: 0xff5500,
   },
+  // A CS2 Rush (2026. szeptember): 3v3, tornyok elfoglalása. Saját rangja nincs (a tulajdonos döntése, 2026-11-29: rang nélkül),
+  // ezért az űrlapon nincs rangválasztás, és a keresés a @Rush rangot pingeli. A csatornát és a módrangot az
+  // `/admin rush-beallitas` hozza létre, és az app_state `lfg_config:<szerver>` kulcsára menti (channels.rush, modeRoles.rush).
+  rush: {
+    label: 'Rush',
+    emoji: '🏰',
+    channelId: null,
+    teamSize: 3,
+    color: 0xe5484d,
+    ranked: false,
+  },
 };
+
+// Van-e a módnak rangja (rangválasztás az űrlapon, rang a hirdetésen és a lobbi-képen).
+function isRanked(modeKey) {
+  return MODES[modeKey]?.ranked !== false;
+}
 
 const STATUS_COLORS = {
   [STATUS.FULL]: 0x22c55e,
@@ -134,6 +150,7 @@ function rangeText(post) {
 
 module.exports = {
   CLOSE_REASONS,
+  isRanked,
   LEGACY_PREFIX,
   MODES,
   PREFIX,

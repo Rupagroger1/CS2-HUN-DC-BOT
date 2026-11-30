@@ -26,7 +26,7 @@ const MODE_CHANNEL_IDS = {
   faceit: '1268262074597773372',
 };
 
-const MODE_KEY_BY_LABEL = { Premier: 'premier', Versengő: 'versengo', Szárnysegéd: 'szarnyseged', Faceit: 'faceit' };
+const MODE_KEY_BY_LABEL = { Premier: 'premier', Versengő: 'versengo', Szárnysegéd: 'szarnyseged', Faceit: 'faceit', Rush: 'rush' };
 
 function src(relative) { return path.join(SRC_ROOT, 'src', relative); }
 
