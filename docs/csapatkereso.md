@@ -182,7 +182,8 @@ Ami kell:
   Szárnysegéd (2026-11-30, a tulajdonos kérése: komolyabb, élesebb, de a CS2 ikonjaitól ne térjen el): ugyanebben a csempében a
   játék Premier-értékelés táblája (lila) és a Szárnysegéd két katonája (sárga; a régi emoji képéből kivágva:
   `assets/emojis/source/wingman-figures.png`); `premier` és `szarnyseged` szerver-emoji lesz belőlük, ezek kerülnek a bevezető
-  opcióira, a hirdetésekre (`modeEmojis.premier`, `modeEmojis.szarnyseged`) és a rangválasztó panel kategóriáira. A régi
+  opcióira, a hirdetésekre (`modeEmojis.premier`, `modeEmojis.szarnyseged`), a rangválasztó panel kategóriáira és a @Premier,
+  @Szárnysegéd rang ikonjára (2-es Boost-szinttől; a beállított ikon hash-ét az `lfg_config.modeRoleIcons` jegyzi meg). A régi
   Premier-ikonok (a bevezető Premier-es nevű szerver-emojija és a csapatkereső alkalmazás-emojija) törlődnek, a régi Szárnysegéd-
   emojik maradnak. A végén a 📜┃szabályzat rangválasztó panelje azonnal frissül (`selfRoles.ensurePanel`). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
   jelentés jön. Amíg nincs beállítva, a `/csapattárs mód: Rush` érthető választ ad (nem nyílik űrlap). Próba: `scripts/lfg-test/mode-setup.js`.
