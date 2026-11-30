@@ -8,7 +8,8 @@
 //   5. a csapatkereső beállításába a csatorna és a módrang (lfg_config: channels.rush, modeRoles.rush);
 //   6. a bevezető (Onboarding) „Játékmódok” kérdésébe új opció a ranggal és a csatornával – így a rangválasztóban is ott van.
 //   7. (2026-11-29, a tulajdonos kérése) ikon és szín: Rush szerver-emoji a toronyból, a @Rush rang ikonja (ha a szerver Boost-
-//      szintje engedi) és színe, a bevezetőben a Rush-opció emojija, és a Premier-opcióé is (a meglévő Premier-emoji), ha nincs.
+//      szintje engedi) és színe, a bevezetőben a Rush-opció emojija; (2026-11-30) a Premier és a Szárnysegéd új ikonja is
+//      (szerver-emoji, csapatkereső, bevezető), a régi Premier-ikonok törlésével; végül a rangválasztó panel azonnali frissítése.
 // Megismételhető: ami már megvan, azt nem hozza létre újra (és nem írja át), csak jelenti. Minden lépés eredménye külön sor.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,7 +23,31 @@ const { MODES } = require('./lfgModes');
 // telepítés („Deploy to Cybrancee”) csak az src/ mappát tölti fel a szerverre.
 const ICON_PATH = path.join(__dirname, '..', 'assets', 'lfg', 'rush-icon-256.png');
 const EMOJI_NAME = 'rush';
-const PREMIER_EMOJI_NAME = 'premier';
+// A Premier és a Szárnysegéd új ikonja (2026-11-30, a tulajdonos kérése: komolyabb, élesebb, feltűnőbb, de a CS2 ikonjaitól ne
+// térjen el): a Rush csempéjének családjában a játék Premier-értékelés táblája (lila), illetve a Szárnysegéd két katonája (sárga).
+// A régi Premier-ikonok törölhetők (a tulajdonos kérése); a régi Szárnysegéd-emojik maradnak (máshol is használhatók).
+const MODE_ICONS = [
+  {
+    mode: 'premier',
+    label: 'Premier',
+    file: path.join(__dirname, '..', 'assets', 'lfg', 'premier-icon-256.png'),
+    name: 'premier',
+    // A csapatkereső régi Premier-ikonja (alkalmazás-emoji, lfgModes.js).
+    oldAppEmojiId: '1470112246456652088',
+    // A bevezető Premier-opciójának régi szerver-emojija is törölhető, ha a neve Premier-es.
+    deleteOld: /premier/i,
+    optionTitle: /premier/i,
+  },
+  {
+    mode: 'szarnyseged',
+    label: 'Szárnysegéd',
+    file: path.join(__dirname, '..', 'assets', 'lfg', 'wingman-icon-256.png'),
+    name: 'szarnyseged',
+    oldAppEmojiId: null,
+    deleteOld: null,
+    optionTitle: /szárnysegéd|szarnyseged|wingman/i,
+  },
+];
 const MODE_KEY = 'rush';
 const ROLE_NAME = 'Rush';
 // Az ikon pirosa.
@@ -255,21 +280,41 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
     });
   }
 
-  // 7d. A Premier szerver-emoji a bevezető Premier-opciójához: a csapatkereső Premier-ikonja (lfgModes.js) nem a szerver saját
-  // emojija (a bevezető csak azt fogadja el), ezért a képéből szerver-emoji készül, ha még nincs.
-  const premierEmoji = (await step(report, 'Premier ikon (szerver-emoji)', async () => {
-    const sourceId = /<a?:\w+:(\d+)>/.exec(MODES.premier.emoji ?? '')?.[1] ?? null;
-    const existing = (sourceId ? guild.emojis?.cache?.get?.(sourceId) : null)
-      ?? guild.emojis?.cache?.find?.((item) => String(item.name).toLowerCase() === PREMIER_EMOJI_NAME);
-    if (existing) return { status: 'exists', emoji: existing, detail: `<:${existing.name}:${existing.id}>` };
-    if (!sourceId) return { status: 'skipped', detail: 'nincs Premier-ikon a csapatkeresőben' };
-    const created = await guild.emojis.create({
-      attachment: `https://cdn.discordapp.com/emojis/${sourceId}.png?size=128&quality=lossless`,
-      name: PREMIER_EMOJI_NAME,
-      reason: REASON,
+  // 7d. A Premier és a Szárnysegéd új szerver-emojija: ha még nincs (a beállításban tárolt azonosító szerint), létrejön; a
+  // Premiernél a régi, azonos nevű szerver-emoji és a csapatkereső régi alkalmazás-emojija törlődik.
+  const storedEmojis = (await getJsonState(`lfg_config:${guild.id}`).catch(() => null))?.modeEmojis ?? {};
+  const modeIcons = [];
+  for (const icon of MODE_ICONS) {
+    const created = (await step(report, `${icon.label} ikon (szerver-emoji)`, async () => {
+      const storedId = /<a?:\w+:(\d+)>/.exec(storedEmojis[icon.mode] ?? '')?.[1] ?? null;
+      const current = storedId ? guild.emojis?.cache?.get?.(storedId) : null;
+      if (current) return { status: 'exists', emoji: current, detail: `<:${current.name}:${current.id}>` };
+      if (!fs.existsSync(icon.file)) return { status: 'skipped', detail: 'nincs meg az ikon képe' };
+      const removed = [];
+      // Az azonos nevű régi emoji (egy korábbi futás maradéka) helyet ad az újnak.
+      for (const old of [...(guild.emojis?.cache?.values?.() ?? [])].filter((item) => item.name === icon.name)) {
+        await old.delete?.(REASON).then(() => removed.push(old.name)).catch(() => {});
+      }
+      const emoji = await guild.emojis.create({ attachment: fs.readFileSync(icon.file), name: icon.name, reason: REASON });
+      const appEmojis = guild.client?.application?.emojis;
+      const oldApp = icon.oldAppEmojiId && appEmojis?.fetch ? await appEmojis.fetch(icon.oldAppEmojiId).catch(() => null) : null;
+      if (oldApp?.delete) await oldApp.delete().then(() => removed.push(`régi ${icon.label} (a csapatkereső ikonja)`)).catch(() => {});
+      return { status: 'created', emoji, detail: `<:${emoji.name}:${emoji.id}>${removed.length ? ` (törölve: ${removed.join(', ')})` : ''}` };
+    }))?.emoji ?? null;
+    if (!created) continue;
+    modeIcons.push({ ...icon, emoji: created });
+    // 7e. A csapatkereső hirdetésein is az új ikon
+    const markdown = `<:${created.name}:${created.id}>`;
+    await step(report, `${icon.label} ikon a csapatkeresőben`, async () => {
+      const key = `lfg_config:${guild.id}`;
+      const stored = (await getJsonState(key).catch(() => null)) ?? {};
+      if (stored.modeEmojis?.[icon.mode] === markdown) return { status: 'exists', detail: markdown };
+      await setJsonState(key, { ...stored, modeEmojis: { ...(stored.modeEmojis ?? {}), [icon.mode]: markdown } });
+      lfgManager.configCache?.delete?.(guild.id);
+      await lfgManager.getConfig(guild.id);
+      return { status: 'updated', detail: `a ${icon.label}-hirdetéseken ${markdown}` };
     });
-    return { status: 'created', emoji: created, detail: `<:${created.name}:${created.id}> (a csapatkereső Premier-ikonjából)` };
-  }))?.emoji ?? null;
+  }
 
   // 6. A bevezető „Játékmódok” kérdése (a rangválasztó ebből dolgozik): a Rush-opció a ranggal, a csatornával és az ikonnal;
   // a Premier-opció a meglévő Premier-emojit kapja, ha nincs ikonja. Egyetlen írás, csak ha van mit változtatni.
@@ -290,15 +335,18 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         Object.assign(rushOption, rushEmoji);
         changes.push('a Rush-opció ikonja a torony lett');
       }
-      // A Premier-opció ikonja (ha nincs): a Premier szerver-emoji (7d).
-      const premierRoleId = directory?.modes?.premier?.modeRoleId;
-      const premierOption = options.find((option) => premierRoleId && option.role_ids.map(String).includes(String(premierRoleId)))
-        ?? options.find((option) => /premier/i.test(option.title ?? ''));
-      if (premierOption && !premierOption.emoji_id && !premierOption.emoji_name && premierEmoji) {
-        Object.assign(premierOption, { emoji_id: String(premierEmoji.id), emoji_name: premierEmoji.name, emoji_animated: Boolean(premierEmoji.animated) });
-        changes.push('a Premier-opció megkapta a Premier ikonját');
+      // A Premier- és a Szárnysegéd-opció ikonja: az új szerver-emoji (7d). A Premier régi szerver-emojija utána törlődik.
+      const replaced = [];
+      for (const icon of modeIcons) {
+        const modeRoleId = directory?.modes?.[icon.mode]?.modeRoleId;
+        const option = options.find((item) => modeRoleId && item.role_ids.map(String).includes(String(modeRoleId)))
+          ?? options.find((item) => icon.optionTitle.test(item.title ?? ''));
+        if (!option || option.emoji_id === String(icon.emoji.id)) continue;
+        if (option.emoji_id && icon.deleteOld?.test(option.emoji_name ?? '')) replaced.push(option.emoji_id);
+        Object.assign(option, { emoji_id: String(icon.emoji.id), emoji_name: icon.emoji.name, emoji_animated: false });
+        changes.push(`a ${icon.label}-opció megkapta az új ikont`);
       }
-      if (!changes.length) return { status: 'exists', detail: 'a Rush (és a Premier) ikonnal szerepel a Játékmódok között' };
+      if (!changes.length) return { status: 'exists', detail: 'a Rush, a Premier és a Szárnysegéd ikonnal szerepel a Játékmódok között' };
       const updated = prompts.map((prompt) => (prompt.id === modes.id ? { ...promptForWrite(prompt), options } : promptForWrite(prompt)));
       await rest.put(Routes.guildOnboarding(guild.id), {
         body: {
@@ -310,12 +358,27 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         reason: REASON,
       });
       lfgManager.ranks.invalidate?.(guild.id);
-      return { status: rushOption ? 'updated' : 'created', detail: `${changes.join('; ')} (a rangválasztó panel 10 percen belül frissül)` };
+      // A lecserélt régi Premier-emoji törlése (a tulajdonos kérése), ha a szerveré.
+      for (const id of replaced) {
+        const old = guild.emojis?.cache?.get?.(id);
+        if (old?.delete) await old.delete(REASON).then(() => changes.push(`a régi ${old.name} emoji törölve`)).catch(() => {});
+      }
+      return { status: rushOption ? 'updated' : 'created', detail: changes.join('; ') };
     });
   }
 
   // A ping-zár és az AutoMod a @Rush rangra is (a többi módrang mintájára); háttérben, nem várunk rá.
   lfgManager.maintainRoleLock?.().catch?.(() => {});
+  // A rangválasztó panel (📜┃szabályzat) azonnal frissül (különben 6 óránként néz rá a bevezetőre); csak változáskor küld újat.
+  const selfRoles = guild.client?.selfRoles;
+  if (selfRoles?.ensurePanel) {
+    await step(report, 'Rangválasztó panel (szabályzat)', async () => {
+      const result = await selfRoles.ensurePanel();
+      if (result?.status === 'unchanged') return { status: 'exists', detail: 'a panel naprakész' };
+      if (result?.messageId) return { status: 'updated', detail: 'új panel ment ki a friss ikonokkal' };
+      return { status: 'skipped', detail: `a panel most nem frissült (${result?.status ?? 'ismeretlen'})` };
+    });
+  }
   return { ok: !report.some((item) => item.status === 'failed'), report };
 }
 

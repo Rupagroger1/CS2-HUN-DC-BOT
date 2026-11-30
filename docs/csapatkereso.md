@@ -178,9 +178,13 @@ Ami kell:
   beállítást); a csapatkereső beállításába (`lfg_config`: `channels.rush`, `modeRoles.rush`) és a bevezető „Játékmódok”
   kérdésébe is felkerül (a rangválasztó ebből dolgozik). Ikon és szín (2026-11-29): a Rush szerver-emojit kap a toronyból
   (`src/assets/lfg/rush-icon-256.png` – az src/ alatt, mert a telepítés csak azt tölti fel; `scripts/render-selfroles-icons.js`), ez látszik a bevezetőben, a rangválasztóban és a
-  hirdetéseken (`lfg_config.modeEmojis.rush`); a @Rush rang ikonja (2-es Boost-szinttől) és színe (#d8333f); a bevezető ikon
-  nélküli Premier-opciója Premier szerver-emojit kap (a csapatkereső Premier-ikonja alkalmazás-emoji, a bevezető csak szerver-emojit
-  fogad el, ezért a képéből `premier` nevű szerver-emoji készül). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
+  hirdetéseken (`lfg_config.modeEmojis.rush`); a @Rush rang ikonja (2-es Boost-szinttől) és színe (#d8333f). Premier és
+  Szárnysegéd (2026-11-30, a tulajdonos kérése: komolyabb, élesebb, de a CS2 ikonjaitól ne térjen el): ugyanebben a csempében a
+  játék Premier-értékelés táblája (lila) és a Szárnysegéd két katonája (sárga; a régi emoji képéből kivágva:
+  `assets/emojis/source/wingman-figures.png`); `premier` és `szarnyseged` szerver-emoji lesz belőlük, ezek kerülnek a bevezető
+  opcióira, a hirdetésekre (`modeEmojis.premier`, `modeEmojis.szarnyseged`) és a rangválasztó panel kategóriáira. A régi
+  Premier-ikonok (a bevezető Premier-es nevű szerver-emojija és a csapatkereső alkalmazás-emojija) törlődnek, a régi Szárnysegéd-
+  emojik maradnak. A végén a 📜┃szabályzat rangválasztó panelje azonnal frissül (`selfRoles.ensurePanel`). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
   jelentés jön. Amíg nincs beállítva, a `/csapattárs mód: Rush` érthető választ ad (nem nyílik űrlap). Próba: `scripts/lfg-test/mode-setup.js`.
 
 * **Keresés lezárása:** az adminisztrátor a hirdetés **Kezelés** gombjával bármelyik keresést kezelheti és lezárhatja (a
