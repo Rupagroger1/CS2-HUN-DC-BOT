@@ -141,7 +141,12 @@ const ICONS = {
   'rangok-prime': renderPrime,
   'rangok-frissitesek': renderUpdates,
   'rangok-rush': renderRush,
-  'rush-rang-256': () => renderRush(2),
+};
+
+// A Rush 256 px-es ikonja (szerver-emoji és rangikon, services/lfgModeSetup.js) az src/ alatt van, mert a telepítés csak az src/
+// mappát tölti fel a szerverre. Csak alapértelmezett kimenetnél íródik oda.
+const SRC_ICONS = {
+  [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'rush-icon-256.png')]: () => renderRush(2),
 };
 
 async function main() {
@@ -151,6 +156,13 @@ async function main() {
     const png = await canvas.encode('png');
     fs.writeFileSync(path.join(OUTPUT_DIR, `${name}.png`), png);
     console.log(`Kész: ${name}.png (${Math.round(png.length / 1024)} KB)`);
+  }
+  for (const [file, render] of Object.entries(SRC_ICONS)) {
+    const target = process.argv[2] ? path.join(OUTPUT_DIR, path.basename(file)) : file;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const png = await (await render()).encode('png');
+    fs.writeFileSync(target, png);
+    console.log(`Kész: ${path.basename(target)} (${Math.round(png.length / 1024)} KB)`);
   }
 }
 

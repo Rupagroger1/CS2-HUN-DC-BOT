@@ -18,9 +18,11 @@ const { PROMPT_IDS } = require('./lfgRanks');
 const { MODES } = require('./lfgModes');
 
 // A Rush ikonja (a tulajdonos választása, 2026-11-29: piros csempe, fehér bástyatorony; scripts/render-selfroles-icons.js):
-// 256 px-es PNG, ebből lesz a szerver-emoji (bevezető, rangválasztó, csapatkereső) és a rang ikonja.
-const ICON_PATH = path.join(__dirname, '..', '..', 'assets', 'emojis', 'rush-rang-256.png');
+// 256 px-es PNG, ebből lesz a szerver-emoji (bevezető, rangválasztó, csapatkereső) és a rang ikonja. Az src/ alatt van, mert a
+// telepítés („Deploy to Cybrancee”) csak az src/ mappát tölti fel a szerverre.
+const ICON_PATH = path.join(__dirname, '..', 'assets', 'lfg', 'rush-icon-256.png');
 const EMOJI_NAME = 'rush';
+const PREMIER_EMOJI_NAME = 'premier';
 const MODE_KEY = 'rush';
 const ROLE_NAME = 'Rush';
 // Az ikon pirosa.
@@ -253,6 +255,22 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
     });
   }
 
+  // 7d. A Premier szerver-emoji a bevezető Premier-opciójához: a csapatkereső Premier-ikonja (lfgModes.js) nem a szerver saját
+  // emojija (a bevezető csak azt fogadja el), ezért a képéből szerver-emoji készül, ha még nincs.
+  const premierEmoji = (await step(report, 'Premier ikon (szerver-emoji)', async () => {
+    const sourceId = /<a?:\w+:(\d+)>/.exec(MODES.premier.emoji ?? '')?.[1] ?? null;
+    const existing = (sourceId ? guild.emojis?.cache?.get?.(sourceId) : null)
+      ?? guild.emojis?.cache?.find?.((item) => String(item.name).toLowerCase() === PREMIER_EMOJI_NAME);
+    if (existing) return { status: 'exists', emoji: existing, detail: `<:${existing.name}:${existing.id}>` };
+    if (!sourceId) return { status: 'skipped', detail: 'nincs Premier-ikon a csapatkeresőben' };
+    const created = await guild.emojis.create({
+      attachment: `https://cdn.discordapp.com/emojis/${sourceId}.png?size=128&quality=lossless`,
+      name: PREMIER_EMOJI_NAME,
+      reason: REASON,
+    });
+    return { status: 'created', emoji: created, detail: `<:${created.name}:${created.id}> (a csapatkereső Premier-ikonjából)` };
+  }))?.emoji ?? null;
+
   // 6. A bevezető „Játékmódok” kérdése (a rangválasztó ebből dolgozik): a Rush-opció a ranggal, a csatornával és az ikonnal;
   // a Premier-opció a meglévő Premier-emojit kapja, ha nincs ikonja. Egyetlen írás, csak ha van mit változtatni.
   if (role && text) {
@@ -272,12 +290,10 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         Object.assign(rushOption, rushEmoji);
         changes.push('a Rush-opció ikonja a torony lett');
       }
-      // A Premier-opció ikonja: a csapatkereső Premier-emojija (ha a szerveren megvan), ha az opciónak nincs ikonja.
+      // A Premier-opció ikonja (ha nincs): a Premier szerver-emoji (7d).
       const premierRoleId = directory?.modes?.premier?.modeRoleId;
       const premierOption = options.find((option) => premierRoleId && option.role_ids.map(String).includes(String(premierRoleId)))
         ?? options.find((option) => /premier/i.test(option.title ?? ''));
-      const premierEmojiId = /<a?:\w+:(\d+)>/.exec(MODES.premier.emoji ?? '')?.[1] ?? null;
-      const premierEmoji = premierEmojiId ? guild.emojis?.cache?.get?.(premierEmojiId) ?? null : null;
       if (premierOption && !premierOption.emoji_id && !premierOption.emoji_name && premierEmoji) {
         Object.assign(premierOption, { emoji_id: String(premierEmoji.id), emoji_name: premierEmoji.name, emoji_animated: Boolean(premierEmoji.animated) });
         changes.push('a Premier-opció megkapta a Premier ikonját');
