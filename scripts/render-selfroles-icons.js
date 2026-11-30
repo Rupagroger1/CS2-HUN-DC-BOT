@@ -16,7 +16,7 @@ const SIZE = 128;
 // A hivatalos 32×32-es ikon méretei 4-szeresen: külső keret 0,58-tól, belső lap 1,87-től.
 const TILE = { outerInset: 2.3, outerRadius: 7, innerInset: 7.5, innerRadius: 3.7, frame: '#f1efef' };
 // fire: a panel csíkjának tűznarancsa.
-const COLORS = { green: '#2e9e4f', fire: '#f26b1d' };
+const COLORS = { green: '#2e9e4f', fire: '#f26b1d', rush: '#d8333f' };
 
 function roundedSquare(ctx, inset, radius) {
   ctx.beginPath();
@@ -92,9 +92,56 @@ async function renderUpdates() {
   return canvas;
 }
 
+// Rush (2026-11-29, a CS2 3v3 módja: a tornyok elfoglalása): vastag fehér bástyatorony a Rush pirosán. `scale`: a 256 px-es
+// változat a rang ikonjához (a Discord a rangikont legfeljebb 64 px-en mutatja, de nagyobb forrásból élesebb).
+async function renderRush(scale = 1) {
+  const canvas = createCanvas(SIZE * scale, SIZE * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  drawTile(ctx, COLORS.rush, (c) => {
+    c.shadowColor = 'rgba(70,0,8,0.5)';
+    c.shadowBlur = 5;
+    c.shadowOffsetY = 3;
+    c.fillStyle = '#ffffff';
+    // Pártázat: három fog, alatta a mellvéd.
+    for (const x of [35, 57, 79]) {
+      c.beginPath();
+      c.roundRect(x, 27, 14, 15, 2);
+      c.fill();
+    }
+    c.beginPath();
+    c.roundRect(33, 40, 62, 13, 2);
+    c.fill();
+    // A torony teste (lefelé kicsit szélesedik) és a talapzat.
+    c.beginPath();
+    c.moveTo(40, 52);
+    c.lineTo(88, 52);
+    c.lineTo(91, 96);
+    c.lineTo(37, 96);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.roundRect(30, 93, 68, 11, 3);
+    c.fill();
+    // Kapu: a csempe színével kivágva, íves tetővel.
+    c.shadowColor = 'transparent';
+    c.fillStyle = COLORS.rush;
+    c.beginPath();
+    c.moveTo(56, 96);
+    c.lineTo(56, 80);
+    c.arc(64, 80, 8, Math.PI, 0);
+    c.lineTo(72, 96);
+    c.closePath();
+    c.fill();
+  });
+  return canvas;
+}
+
 const ICONS = {
   'rangok-prime': renderPrime,
   'rangok-frissitesek': renderUpdates,
+  'rangok-rush': renderRush,
+  'rush-rang-256': () => renderRush(2),
 };
 
 async function main() {
