@@ -177,9 +177,10 @@ Ami kell:
   kezeli (az `app_state` `temp_voice_extra_lobbies` kulcsán, mert a `data/tempVoiceConfigs.fixed.json` zárolja a fájlos
   beállítást); a csapatkereső beállításába (`lfg_config`: `channels.rush`, `modeRoles.rush`) és a bevezető „Játékmódok”
   kérdésébe is felkerül (a rangválasztó ebből dolgozik). Ikon és szín (2026-11-29): a Rush szerver-emojit kap a toronyból
-  (`assets/emojis/rush-rang-256.png`, `scripts/render-selfroles-icons.js`), ez látszik a bevezetőben, a rangválasztóban és a
+  (`src/assets/lfg/rush-icon-256.png` – az src/ alatt, mert a telepítés csak azt tölti fel; `scripts/render-selfroles-icons.js`), ez látszik a bevezetőben, a rangválasztóban és a
   hirdetéseken (`lfg_config.modeEmojis.rush`); a @Rush rang ikonja (2-es Boost-szinttől) és színe (#d8333f); a bevezető ikon
-  nélküli Premier-opciója a csapatkereső Premier-emojiját kapja. Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
+  nélküli Premier-opciója Premier szerver-emojit kap (a csapatkereső Premier-ikonja alkalmazás-emoji, a bevezető csak szerver-emojit
+  fogad el, ezért a képéből `premier` nevű szerver-emoji készül). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
   jelentés jön. Amíg nincs beállítva, a `/csapattárs mód: Rush` érthető választ ad (nem nyílik űrlap). Próba: `scripts/lfg-test/mode-setup.js`.
 
 * **Keresés lezárása:** az adminisztrátor a hirdetés **Kezelés** gombjával bármelyik keresést kezelheti és lezárhatja (a

@@ -28,7 +28,7 @@ function fakeGuild({ id, premierRoleId, premierTextId, wingmanTextId, failRoles 
   guild.emojis = {
     cache: new Collection([['1470112246456652088', { id: '1470112246456652088', name: 'Premier', animated: false }]]),
     async create({ attachment, name }) {
-      const emoji = { id: nextId(), name, animated: false, size: attachment?.length ?? 0 };
+      const emoji = { id: nextId(), name, animated: false, size: Buffer.isBuffer(attachment) ? attachment.length : 0, source: typeof attachment === 'string' ? attachment : null };
       guild.emojis.cache.set(emoji.id, emoji);
       created.emojis.push(emoji);
       return emoji;
@@ -169,13 +169,18 @@ function fakeGuild({ id, premierRoleId, premierTextId, wingmanTextId, failRoles 
 
     // --- A már beállított (ikon nélküli) Rush pótlása + a Premier-opció ikonja, Boost nélkül ---
     const plain = fakeGuild({ id: world.guild.id, premierRoleId, premierTextId: '1112063360679293018', wingmanTextId: '1268165013596672023', boosted: false, premierOptionEmoji: false });
+    // Ezen a szerveren a csapatkereső Premier-ikonja nem szerver-emoji (alkalmazás-emoji): a képéből készül egy.
+    plain.guild.emojis.cache.delete('1470112246456652088');
     const plainTemp = { configs: [...tempVoice.configs], getConfigs() { return this.configs; }, getConfigByLobbyId(lobbyId) { return this.configs.find((c) => c.lobbyChannelId === lobbyId) ?? null; }, async addExtraLobby(c) { this.configs.push(c); } };
     const third = await setupRushMode({ guild: plain.guild, lfgManager: manager, tempVoice: plainTemp });
     const iconStep = third.report.find((item) => item.label === '@Rush rang ikonja');
     check('S15 Boost nélkül a rangikon érthetően kimarad, a többi rendben', third.ok && iconStep?.status === 'skipped' && /Boost/.test(iconStep.detail), JSON.stringify(third.report));
     const plainModes = plain.created.puts[0]?.prompts.find((prompt) => prompt.id === '1113155020473499680');
     const plainPremier = plainModes?.options.find((option) => option.title === 'Premier');
-    check('S16 az ikon nélküli Premier-opció a csapatkereső Premier-emojiját kapja', plainPremier?.emoji_id === '1470112246456652088' && plainPremier.emoji_name === 'Premier', JSON.stringify(plainPremier));
+    const premierEmoji = plain.created.emojis.find((item) => item.name === 'premier');
+    check('S16 Premier szerver-emoji a csapatkereső Premier-ikonjának képéből, és az ikon nélküli Premier-opció ezt kapja', premierEmoji
+      && premierEmoji.source === 'https://cdn.discordapp.com/emojis/1470112246456652088.png?size=128&quality=lossless'
+      && plainPremier?.emoji_id === premierEmoji.id && plainPremier.emoji_name === 'premier', JSON.stringify({ premierEmoji, plainPremier }));
 
     // --- Az első változat (a Premier témáját másolta) csatornájának témája a Rush-hoz igazodik; a kézzel írthoz nem nyúl ---
     text.topic = 'Rush csapattárs: /csapattárs';
