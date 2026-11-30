@@ -8,7 +8,7 @@
 // rang a szerver saját Global Elite emojiját használja.)
 const path = require('node:path');
 const fs = require('node:fs');
-const { createCanvas } = require('@napi-rs/canvas');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
 
 const ASSET_DIR = path.join(__dirname, '..', 'assets');
 const OUTPUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ASSET_DIR, 'emojis');
@@ -16,7 +16,7 @@ const SIZE = 128;
 // A hivatalos 32×32-es ikon méretei 4-szeresen: külső keret 0,58-tól, belső lap 1,87-től.
 const TILE = { outerInset: 2.3, outerRadius: 7, innerInset: 7.5, innerRadius: 3.7, frame: '#f1efef' };
 // fire: a panel csíkjának tűznarancsa.
-const COLORS = { green: '#2e9e4f', fire: '#f26b1d', rush: '#d8333f' };
+const COLORS = { green: '#2e9e4f', fire: '#f26b1d', rush: '#d8333f', premier: '#7a3df0', wingman: '#f2b705' };
 
 function roundedSquare(ctx, inset, radius) {
   ctx.beginPath();
@@ -137,16 +137,74 @@ async function renderRush(scale = 1) {
   return canvas;
 }
 
+// Premier (2026-11-30, a tulajdonos kérése: komoly, éles, de a CS2-től ne térjen el): a játék Premier-értékelésének táblája
+// (ferde lap, bal oldalt két átlós csíkkal) fehéren, a régi Premier-ikon lilájának mélyebb, élénkebb változatán.
+async function renderPremier(scale = 1) {
+  const canvas = createCanvas(SIZE * scale, SIZE * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  // Ferde lap: `left` az alsó bal sarok, `width` a vízszintes vastagsága; a teteje `slant`-tal jobbra tolva.
+  const slant = 18;
+  const plate = (c, left, width) => {
+    c.beginPath();
+    c.moveTo(left + slant, 38);
+    c.lineTo(left + slant + width, 38);
+    c.lineTo(left + width, 90);
+    c.lineTo(left, 90);
+    c.closePath();
+    c.fill();
+  };
+  drawTile(ctx, COLORS.premier, (c) => {
+    c.shadowColor = 'rgba(25,0,60,0.55)';
+    c.shadowBlur = 5;
+    c.shadowOffsetY = 3;
+    c.fillStyle = '#ffffff';
+    // Két keskeny csík, utánuk a széles tábla – ugyanazzal a dőléssel.
+    plate(c, 15, 8);
+    plate(c, 28, 8);
+    plate(c, 41, 56);
+  });
+  return canvas;
+}
+
+// Szárnysegéd (2026-11-30, a tulajdonos kérése: a régi nem tetszett, de a CS2-től ne térjen el): a játék Szárnysegéd-ikonjának két
+// katonája (a régi emoji képéből kivágva, élsimítva: assets/emojis/source/wingman-figures.png) feketén a Szárnysegéd sárgáján.
+async function renderWingman(scale = 1) {
+  const figures = await loadImage(path.join(ASSET_DIR, 'emojis', 'source', 'wingman-figures.png'));
+  const tinted = createCanvas(figures.width, figures.height);
+  const tctx = tinted.getContext('2d');
+  tctx.drawImage(figures, 0, 0);
+  tctx.globalCompositeOperation = 'source-in';
+  tctx.fillStyle = '#111111';
+  tctx.fillRect(0, 0, tinted.width, tinted.height);
+  const canvas = createCanvas(SIZE * scale, SIZE * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  drawTile(ctx, COLORS.wingman, (c) => {
+    const box = { x: 10, y: 17, width: 108, height: 94 };
+    const fit = Math.min(box.width / figures.width, box.height / figures.height);
+    const width = figures.width * fit;
+    const height = figures.height * fit;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(tinted, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
+  });
+  return canvas;
+}
+
 const ICONS = {
   'rangok-prime': renderPrime,
   'rangok-frissitesek': renderUpdates,
   'rangok-rush': renderRush,
+  'rangok-premier': renderPremier,
+  'rangok-wingman': renderWingman,
 };
 
 // A Rush 256 px-es ikonja (szerver-emoji és rangikon, services/lfgModeSetup.js) az src/ alatt van, mert a telepítés csak az src/
 // mappát tölti fel a szerverre. Csak alapértelmezett kimenetnél íródik oda.
 const SRC_ICONS = {
   [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'rush-icon-256.png')]: () => renderRush(2),
+  [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'premier-icon-256.png')]: () => renderPremier(2),
+  [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'wingman-icon-256.png')]: () => renderWingman(2),
 };
 
 async function main() {

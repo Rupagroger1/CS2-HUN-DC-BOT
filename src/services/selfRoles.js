@@ -80,9 +80,11 @@ const SHOW_CATEGORY_ICONS = false;
 // a bot saját emojija (appIcon), a szerver emojija (icon), végül Unicode (unicodeIcon).
 const CATEGORY_STYLE = {
   '1113155020473499680': { label: 'Játékmódok', icon: 'CS2' },
-  '1160574685218607168': { label: 'Premier-értékelés', icon: 'Premier4', summary: '1 000-től 35 000-ig' },
+  // A Premier és a Szárnysegéd ikonja 2026-11-30 óta az új csempe (`premier`, `szarnyseged` szerver-emoji, az
+  // /admin rush-beallitas hozza létre); ha nincs, a régi.
+  '1160574685218607168': { label: 'Premier-értékelés', icon: 'premier', fallbackIcon: 'Premier4', summary: '1 000-től 35 000-ig' },
   '1116691539171758192': { label: 'Versengő rang', icon: 'rank_globalelite' },
-  '1116691539419201670': { label: 'Szárnysegéd rang', icon: 'wingman' },
+  '1116691539419201670': { label: 'Szárnysegéd rang', icon: 'szarnyseged', fallbackIcon: 'wingman' },
   '1268259939063955629': { label: 'Faceit-szint', icon: 'faceit' },
   '1209935436152315976': { label: 'Prime státusz', appIcon: 'prime', icon: 'yes' },
   '1489338432563056794': { label: 'CS2-frissítések', appIcon: 'frissitesek', unicodeIcon: '🔔', summary: 'Ping minden új CS2-frissítésnél' },
@@ -215,7 +217,8 @@ class SelfRolesService {
       }
       if (!options.length || options.length > 25) continue;
       const iconEmoji = (style.appIcon ? this.appEmojis.get(style.appIcon) : null)
-        ?? (style.icon ? findEmojiByName(guild, style.icon) : null);
+        ?? (style.icon ? findEmojiByName(guild, style.icon) : null)
+        ?? (style.fallbackIcon ? findEmojiByName(guild, style.fallbackIcon) : null);
       const category = {
         id: prompt.id,
         label: style.label ?? cleanText(prompt.title),
