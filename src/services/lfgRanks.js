@@ -8,7 +8,10 @@
 // - ha a bevezető nem érhető el, tartalék rangosztályok (a Premier-sávok rangazonosítóival).
 const { premierTier } = require('./premierTiers');
 
-const MODE_KEYS = ['premier', 'versengo', 'szarnyseged', 'faceit'];
+const MODE_KEYS = ['premier', 'versengo', 'szarnyseged', 'faceit', 'rush'];
+// Rang nélküli módok (a CS2 Rush-nak nincs rangja): üres rangosztály, csak a módrang. A módrang a bevezető „Játékmódok”
+// kérdéséből jön, vagy (ha ott még nincs) a beállításból (LfgRankDirectory.setModeRoles).
+const UNRANKED_MODES = new Set(['rush']);
 
 // A bevezető kérdéseinek azonosítói (ugyanazok, mint a rangválasztóban).
 const PROMPT_IDS = {
@@ -26,6 +29,7 @@ const TITLE_PATTERNS = {
   versengo: /versengő|versengo|competitive|matchmaking/i,
   szarnyseged: /szárnysegéd|szarnyseged|wingman/i,
   faceit: /faceit/i,
+  rush: /\brush\b/i,
 };
 
 // A „Játékmódok” kérdés opcióinak felismerése (melyik opció melyik módhoz tartozik).
@@ -36,6 +40,7 @@ const FALLBACK_MODE_ROLE_IDS = {
   versengo: '1392158515346280459',
   szarnyseged: '1392158592286855301',
   faceit: '1392158697333194833',
+  rush: null,
 };
 
 const FALLBACK_PREMIER = [
@@ -171,6 +176,7 @@ function buildLadderFromPrompt(guild, modeKey, prompt) {
 }
 
 function buildFallbackLadder(modeKey) {
+  if (UNRANKED_MODES.has(modeKey)) return [];
   if (modeKey === 'premier') {
     return toLadder(FALLBACK_PREMIER.map(([key, label, roleId]) => ({
       key, label, emoji: null, emojiObject: null, roleIds: [roleId],
@@ -207,7 +213,7 @@ function buildDirectoryFromOnboarding(guild, onboarding) {
 
   const modes = {};
   for (const modeKey of MODE_KEYS) {
-    const prompt = findPrompt(prompts, modeKey, usedIds);
+    const prompt = UNRANKED_MODES.has(modeKey) ? null : findPrompt(prompts, modeKey, usedIds);
     if (prompt) usedIds.add(prompt.id);
     const ladder = prompt ? buildLadderFromPrompt(guild, modeKey, prompt) : [];
 
@@ -307,6 +313,13 @@ class LfgRankDirectory {
     // A Premier rangtábla-emojik (premierPlates.js, sáv kulcsa -> { id, name, markdown }): ha megvannak, a Premier rangok
     // emojija ezek lesznek a bevezető egyszínű körei helyett (2026-11-29).
     this.premierPlates = new Map();
+    // A bevezetőben (még) nem szereplő módrangok (mód -> rangazonosító), pl. a Rush az /admin rush-beallitas után.
+    this.modeRoles = new Map();
+  }
+
+  setModeRoles(roles) {
+    this.modeRoles = new Map(Object.entries(roles ?? {}).filter(([, roleId]) => /^\d{5,25}$/.test(String(roleId ?? ''))).map(([key, roleId]) => [key, String(roleId)]));
+    for (const { value } of this.cache.values()) this.decorate(value);
   }
 
   setPremierPlates(plates) {
@@ -316,6 +329,10 @@ class LfgRankDirectory {
 
   // A Premier rangok emojija a rangtábla (a címke első számából számolt sáv szerint), ha van.
   decorate(directory) {
+    for (const [modeKey, roleId] of this.modeRoles) {
+      const mode = directory?.modes?.[modeKey];
+      if (mode && !mode.modeRoleId) mode.modeRoleId = roleId;
+    }
     const ladder = directory?.modes?.premier?.ladder;
     if (!this.premierPlates.size || !Array.isArray(ladder)) return directory;
     for (const entry of ladder) {
@@ -374,6 +391,7 @@ class LfgRankDirectory {
 
 module.exports = {
   MODE_KEYS,
+  UNRANKED_MODES,
   PROMPT_IDS,
   RANK_WINDOW,
   SCOPES,

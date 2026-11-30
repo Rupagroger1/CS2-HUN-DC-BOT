@@ -12,7 +12,11 @@ const {
   PermissionFlagsBits,
   MessageFlags,
 } = require('discord.js');
-const { initDatabase, withTransaction } = require('./database');
+const { initDatabase, withTransaction, getJsonState, setJsonState } = require('./database');
+
+// Futás közben (pl. az /admin rush-beallitas) felvett „létrehozás” szobák: a fix konfiguráció (data/tempVoiceConfigs.fixed.json)
+// mellé, az app_state-ben tárolva, mert a data/ mappát a telepítés nem írja, a fix fájl pedig zárolja a konfigurációt.
+const EXTRA_CONFIGS_KEY = 'temp_voice_extra_lobbies';
 const { memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
 
 const TEMP_VOICE_LOG_EVENTS = String(process.env.TEMP_VOICE_LOG_EVENTS ?? 'true').trim().toLowerCase() === 'true';
@@ -680,6 +684,7 @@ class TempVoiceManager {
       await this.saveOwnerPrefsToDisk();
     }
     const loadedFromFixed = await this.loadFixedConfigsFromDisk();
+    await this.loadExtraConfigs();
     if (!loadedFromFixed) {
       const loadedFromDb = await this.loadConfigsFromDatabase();
       if (!loadedFromDb) {
@@ -704,6 +709,37 @@ class TempVoiceManager {
     await this.refreshAllGuilds();
     await this.pruneInvalidConfigs();
     this.startBackgroundSweep();
+  }
+
+  // A futás közben felvett szobák betöltése (lásd EXTRA_CONFIGS_KEY). Hiba esetén a fix szobák akkor is működnek.
+  async loadExtraConfigs() {
+    try {
+      const stored = await getJsonState(EXTRA_CONFIGS_KEY);
+      for (const entry of Array.isArray(stored?.lobbies) ? stored.lobbies : []) {
+        if (entry?.lobbyChannelId) this.setConfig(entry);
+      }
+    } catch (error) {
+      this.emitWarn(`TempVoiceManager: a futás közben felvett szobák betöltése sikertelen (${error?.message ?? error}).`);
+    }
+  }
+
+  // Új „létrehozás” szoba felvétele futás közben (azonnal működik, és újraindítás után is megmarad).
+  async addExtraLobby(config) {
+    const created = this.setConfig(config);
+    const stored = await getJsonState(EXTRA_CONFIGS_KEY).catch(() => null);
+    const lobbies = (Array.isArray(stored?.lobbies) ? stored.lobbies : []).filter((entry) => entry?.lobbyChannelId !== config.lobbyChannelId);
+    lobbies.push({
+      lobbyChannelId: created.lobbyChannelId,
+      guildId: created.guildId,
+      categoryId: created.categoryId,
+      allowCustomization: Boolean(created.allowCustomization),
+      namePrefix: created.namePrefix,
+      userLimit: created.userLimit,
+      cooldownMs: created.cooldownMs,
+      lobbyTimeoutMs: created.lobbyTimeoutMs,
+    });
+    await setJsonState(EXTRA_CONFIGS_KEY, { lobbies });
+    return created;
   }
 
   async refreshAllGuilds() {

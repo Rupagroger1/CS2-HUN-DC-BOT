@@ -167,7 +167,17 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
 
 ## Adminisztrátoroknak
 
-Külön admin-parancs nincs. Ami kell:
+Ami kell:
+
+* **Rush mód (2026-11-29):** a CS2 3v3 Rush módja rang nélküli csapatkeresés (`MODES.rush`, `ranked: false`): az űrlapon nincs
+  rang és keresett rang, a keresés a @Rush rangot pingeli (a csendes-csatorna szabállyal), a kész csapat 3 fős szobát kap. A
+  szerveren az **`/admin rush-beallitas`** (főadmin) állítja be egy kattintással, a Premier mintájára (`services/lfgModeSetup.js`):
+  @Rush rang a Premier módrang alá, RUSH kategória a Szárnysegéd után a Premier kategória jogaival, benne a keresések csatornája
+  (a Premier csatornájának neve, témája, lassítása, jogai) és a „létrehozás” hangszoba; a szobakezelő 3 fős csapatszobákkal
+  kezeli (az `app_state` `temp_voice_extra_lobbies` kulcsán, mert a `data/tempVoiceConfigs.fixed.json` zárolja a fájlos
+  beállítást); a csapatkereső beállításába (`lfg_config`: `channels.rush`, `modeRoles.rush`) és a bevezető „Játékmódok”
+  kérdésébe is felkerül (a rangválasztó ebből dolgozik). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
+  jelentés jön. Amíg nincs beállítva, a `/csapattárs mód: Rush` érthető választ ad (nem nyílik űrlap). Próba: `scripts/lfg-test/mode-setup.js`.
 
 * **Keresés lezárása:** az adminisztrátor a hirdetés **Kezelés** gombjával bármelyik keresést kezelheti és lezárhatja (a
   moderációs jogosultsága alapján).

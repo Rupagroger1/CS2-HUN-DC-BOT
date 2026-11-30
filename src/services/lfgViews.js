@@ -19,6 +19,7 @@ const {
   STATUS,
   clip,
   expiryText,
+  isRanked,
   messageUrlFor,
   roomUrlFor,
   slotBar,
@@ -174,7 +175,7 @@ function buildAlertSettingsView({ modes = [], ranks = {}, suggestedMode = null, 
       ? `**Most be van kapcsolva:** ${modes.map((mode) => `${MODES[mode].emoji} ${MODES[mode].label}`).join(', ')}`
       : '**Most ki van kapcsolva.**',
   ];
-  const missingRank = Object.keys(MODES).filter((mode) => (subscribed ? modes.includes(mode) : mode === suggestedMode) && !ranks[mode]);
+  const missingRank = Object.keys(MODES).filter((mode) => (subscribed ? modes.includes(mode) : mode === suggestedMode) && !ranks[mode] && isRanked(mode));
   if (missingRank.length) {
     lines.push(`💡 ${missingRank.map((mode) => MODES[mode].label).join(', ')}: nincs rangod beállítva, így csak a „Bármilyet” keresésekről szólok. Add meg ${rankHint}.`);
   }
@@ -195,7 +196,7 @@ function buildAlertSettingsView({ modes = [], ranks = {}, suggestedMode = null, 
     .addOptions(Object.entries(MODES).map(([key, mode]) => ({
       label: mode.label,
       value: key,
-      description: clip(ranks[key] ? `Rangod: ${ranks[key].label}` : 'Nincs rangod beállítva: csak a „Bármilyet” keresések', 100),
+      description: clip(!isRanked(key) ? 'Rang nélküli mód: minden keresésről szólok' : ranks[key] ? `Rangod: ${ranks[key].label}` : 'Nincs rangod beállítva: csak a „Bármilyet” keresések', 100),
       default: modes.includes(key),
     })))));
   if (row.components.length) components.unshift(row);

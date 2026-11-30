@@ -823,6 +823,14 @@
           "options": []
         },
         {
+          "name": "rush-beallitas",
+          "hu": "rush-beállítás",
+          "type": "subcommand",
+          "description": "A Rush (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.",
+          "required": false,
+          "options": []
+        },
+        {
           "name": "teszt",
           "hu": "teszt",
           "type": "group",
@@ -1070,7 +1078,7 @@
     {
       "name": "csapattars",
       "hu": "csapattárs",
-      "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez és Faceithez.",
+      "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez, Faceithez és Rush-hoz.",
       "staffOnly": false,
       "options": [
         {
@@ -1095,6 +1103,10 @@
             {
               "name": "Faceit",
               "value": "faceit"
+            },
+            {
+              "name": "Rush",
+              "value": "rush"
             }
           ]
         }
@@ -1385,7 +1397,7 @@
     {
       "name": "shop",
       "hu": "bolt",
-      "description": "Rangkártya-témák, boosterek és avatárdíszek vásárlása kreditért.",
+      "description": "A bolt: napi ajánlat, kártyatémák, avatar-díszek és boosterek kreditért, felpróbálással.",
       "staffOnly": false,
       "options": []
     },

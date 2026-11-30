@@ -504,11 +504,11 @@
   // Premiernél a rangtábla sávja), keresett rang, időpont és a hirdetés linkje. Régi (nem élő) adatnál nem mutatunk semmit.
 
   const LFG_TIERS = new Set(['grey', 'lightblue', 'blue', 'purple', 'pink', 'red', 'gold']);
-  const LFG_MODES = new Set(['premier', 'versengo', 'szarnyseged', 'faceit']);
+  const LFG_MODES = new Set(['premier', 'versengo', 'szarnyseged', 'faceit', 'rush']);
   const DISCORD_LINK_RE = /^https:\/\/discord\.com\/channels\/\d{5,25}\/\d{5,25}\/\d{5,25}$/;
   const clockFormat = new Intl.DateTimeFormat('hu-HU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Budapest' });
 
-  function lfgSlot(slot) {
+  function lfgSlot(slot, ranked = true) {
     const kind = ['owner', 'member', 'friend', 'empty'].includes(slot?.kind) ? slot.kind : 'empty';
     const item = el('li', `lfg-slot lfg-slot--${kind}`);
     if (kind === 'empty') {
@@ -524,6 +524,8 @@
     item.append(avatarNode({ name, avatarUrl: slot.avatar }));
     if (kind === 'owner') item.append(el('span', 'lfg-slot__tag', 'Kereső'));
     item.append(el('span', 'lfg-slot__name', name));
+    // Rang nélküli módnál (Rush) nincs rang-címke.
+    if (!ranked) return item;
     const tier = LFG_TIERS.has(slot.tier) ? slot.tier : null;
     item.append(el('span', `lfg-rank${tier ? ` lfg-rank--${tier}` : ''}`, typeof slot.rank === 'string' && slot.rank ? slot.rank : 'rang nélkül'));
     return item;
@@ -540,7 +542,7 @@
     );
     const slots = el('ul', 'lfg-card__slots');
     slots.setAttribute('aria-label', 'A csapat helyei');
-    for (const slot of (Array.isArray(post.slots) ? post.slots : []).slice(0, 5)) slots.append(lfgSlot(slot));
+    for (const slot of (Array.isArray(post.slots) ? post.slots : []).slice(0, 5)) slots.append(lfgSlot(slot, post.ranked !== false));
     const facts = el('p', 'lfg-card__facts');
     const parts = [];
     if (typeof post.range === 'string' && post.range) parts.push(`Keresett rang: ${post.range}`);

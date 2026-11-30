@@ -163,7 +163,8 @@ function drawSlot(ctx, slot, image, x, y, width) {
   drawAvatar(ctx, image, slot.name, centerX, avatarY, accent);
   if (slot.kind === 'owner') drawTag(ctx, 'KERESŐ', centerX, y + TAG_TOP, COLORS.owner, '#2b2100');
   drawName(ctx, slot.name, centerX, y, width);
-  drawRankPill(ctx, slot, centerX, y + PILL_TOP, width - 20);
+  // Rang nélküli módnál (Rush) nincs rang-címke.
+  if (slot.ranked !== false) drawRankPill(ctx, slot, centerX, y + PILL_TOP, width - 20);
 }
 
 async function render(data) {

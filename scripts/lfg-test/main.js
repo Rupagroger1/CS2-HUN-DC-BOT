@@ -60,7 +60,7 @@ const noTrouble = (world, label = '') => {
     const data = env.commandModule.data.toJSON();
     const option = data.options?.[0];
     check('egyetlen mező van, a mód, és kötelező', data.options?.length === 1 && option.name === 'mod' && option.required === true, JSON.stringify(data.options));
-    check('a mód 4 választható érték', JSON.stringify(option.choices.map((c) => c.value)) === JSON.stringify(['premier', 'versengo', 'szarnyseged', 'faceit']), JSON.stringify(option.choices));
+    check('a mód 5 választható érték (2026-11-29 óta a Rush is)', JSON.stringify(option.choices.map((c) => c.value)) === JSON.stringify(['premier', 'versengo', 'szarnyseged', 'faceit', 'rush']), JSON.stringify(option.choices));
     check('a mező magyar neve „mód”', option.name_localizations?.hu === 'mód', JSON.stringify(option.name_localizations));
     check('a leírás rövid és érthető', option.description.length <= 100 && /játékmód/.test(option.description), option.description);
     const s = new Session(env, make('Owner'));
@@ -1012,6 +1012,45 @@ const noTrouble = (world, label = '') => {
     await os.click('Lezárás');
     list = await manager.publicSnapshot(world.guild.id);
     check('a lezárt keresés már nincs kint', list.length === 1 && list[0].mode === 'premier', JSON.stringify(list.map((post) => post.mode)));
+    noTrouble(world);
+  });
+
+  // ---------- RUSH MÓD (2026-11-29) ----------
+  await section('RU1 Rush: beállítás nélkül érthető válasz; beállítva rang nélküli, 3 fős keresés', async () => {
+    const { env, make, world, manager } = await fresh();
+    const owner = make('Owner'); const a = make('A'); const b = make('B');
+    const before = new Session(env, owner);
+    await before.start('Rush');
+    check('beállítás nélkül nem nyílik űrlap, érthető üzenet', !before.lastModal && /Rush csapatkeresés még nincs beállítva/.test(before.view?.text() ?? ''), before.view?.text());
+    // Az /admin rush-beallitas eredménye: csatorna és módrang a csapatkereső beállításában.
+    const rushChannel = world.addTextChannel({ name: 'rush-kereso', parentId: '5000000000000000001' });
+    const rushRole = world.addRole('Rush');
+    const { setJsonState } = require(src('database.js'));
+    await setJsonState(`lfg_config:${world.guild.id}`, { channels: { rush: rushChannel.id }, modeRoles: { rush: rushRole.id } });
+    manager.configCache.clear();
+    await manager.getConfig(world.guild.id);
+    env.directory.modes.rush.modeRoleId = env.directory.modes.rush.modeRoleId ?? rushRole.id;
+    const s = new Session(env, owner);
+    await s.start('Rush');
+    const fields = (s.lastModal?.components ?? []).map((label) => label.component?.custom_id);
+    check('az űrlapon nincs rang és keresett rang, csak létszám (1–2), időpont, megjegyzés', fields.join() === 'wanted,when,note'
+      && s.lastModal.components[0].component.options.length === 2, JSON.stringify(fields));
+    await s.submitModal({ wanted: ['2'] });
+    const ad = [...rushChannel.messages.cache.values()].filter((m) => !m.ephemeral && m.v2).slice(-1)[0];
+    check('a hirdetés a Rush csatornájában, a @Rush rangot pingeli', ad && ad.text().includes(`<@&${rushRole.id}>`) && /Rush · még 2 játékos kell/.test(ad.text()), ad?.text());
+    check('a kereső sora rang nélkül, nincs rangtipp', ad.text().includes(`<@${owner.id}>`) && !/nincs megadott rang/.test(ad.text()) && !/Add meg a rangodat/.test(s.view.text()), `${ad.text()} || ${s.view.text()}`);
+    const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] })).find((item) => item.mode === 'rush');
+    const { lobbyData } = require(src('services/lfgCard.js'));
+    const lobby = lobbyData(post);
+    check('a lobbi-képen 3 hely, rang-címke nélkül', lobby.size === 3 && lobby.slots.length === 3 && lobby.slots.every((slot) => slot.ranked === false || slot.kind === 'empty'), JSON.stringify(lobby.slots));
+    const as = new Session(env, a);
+    await as.click('Csatlakozom', ad);
+    check('a jelentkezőnek nincs rangtipp', /Csatlakoztál \(2\/3\)/.test(as.view.text()) && !/Nincs rangod beállítva/.test(as.view.text()), as.view.text());
+    await new Session(env, b).click('Csatlakozom', ad);
+    const room = voiceRooms(world).slice(-1)[0];
+    check('3 fővel kész a csapat, 3 fős privát szoba', /megvan a csapat/.test(ad.text()) && room?.userLimit === 3, `${ad.text()} ${room?.userLimit}`);
+    const snapshot = await manager.publicSnapshot(world.guild.id);
+    check('a weboldalra is rang nélkülinek megy', snapshot.every((item) => item.mode !== 'rush' || item.ranked === false));
     noTrouble(world);
   });
 

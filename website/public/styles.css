@@ -2308,6 +2308,7 @@ html[data-motion="off"] *::after {
 .lfg-card--versengo { --lfg-accent: #8fb4ff; }
 .lfg-card--szarnyseged { --lfg-accent: #c39bff; }
 .lfg-card--faceit { --lfg-accent: #ff7a1a; }
+.lfg-card--rush { --lfg-accent: #ff6b6b; }
 
 .lfg-card__head {
   display: flex;

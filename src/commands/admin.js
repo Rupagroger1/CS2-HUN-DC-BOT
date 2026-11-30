@@ -17,6 +17,7 @@ const previewTools = require('../admin/previewTools');
 const websiteTools = require('../admin/websiteTools');
 const usageTools = require('../admin/usageTools');
 const pingTools = require('../admin/pingTools');
+const modeSetupTools = require('../admin/modeSetupTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -31,11 +32,13 @@ const HANDLERS = {
   ...websiteTools.handlers,
   ...usageTools.handlers,
   ...pingTools.handlers,
+  ...modeSetupTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
 const LONG_TIMEOUTS = {
   ...previewTools.timeouts,
+  ...modeSetupTools.timeouts,
   torles: 2 * 60 * 1000,
   'csatorna zarolas': 60 * 1000,
   'csatorna feloldas': 60 * 1000,
@@ -352,6 +355,10 @@ const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub
     .setName('ping')
     .setDescription('A bot válaszideje: élő kapcsolat, üzenet oda-vissza, adatbázis, üzemidő.'))
+  .addSubcommand((sub) => sub
+    .setName('rush-beallitas')
+    .setNameLocalization('hu', 'rush-beállítás')
+    .setDescription('A Rush (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.'))
   // --- Előnézetek ---
   .addSubcommandGroup((group) => group
     .setName('teszt')
