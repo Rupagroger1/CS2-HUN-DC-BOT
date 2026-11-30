@@ -7,18 +7,30 @@
 //   4. a „létrehozás” szobát a szobakezelő 3 fős csapatszobákkal kezeli (app_state, újraindítás után is);
 //   5. a csapatkereső beállításába a csatorna és a módrang (lfg_config: channels.rush, modeRoles.rush);
 //   6. a bevezető (Onboarding) „Játékmódok” kérdésébe új opció a ranggal és a csatornával – így a rangválasztóban is ott van.
+//   7. (2026-11-29, a tulajdonos kérése) ikon és szín: Rush szerver-emoji a toronyból, a @Rush rang ikonja (ha a szerver Boost-
+//      szintje engedi) és színe, a bevezetőben a Rush-opció emojija, és a Premier-opcióé is (a meglévő Premier-emoji), ha nincs.
 // Megismételhető: ami már megvan, azt nem hozza létre újra (és nem írja át), csak jelenti. Minden lépés eredménye külön sor.
+const fs = require('node:fs');
+const path = require('node:path');
 const { ChannelType, Routes } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
 const { PROMPT_IDS } = require('./lfgRanks');
+const { MODES } = require('./lfgModes');
 
+// A Rush ikonja (a tulajdonos választása, 2026-11-29: piros csempe, fehér bástyatorony; scripts/render-selfroles-icons.js):
+// 256 px-es PNG, ebből lesz a szerver-emoji (bevezető, rangválasztó, csapatkereső) és a rang ikonja.
+const ICON_PATH = path.join(__dirname, '..', '..', 'assets', 'emojis', 'rush-rang-256.png');
+const EMOJI_NAME = 'rush';
 const MODE_KEY = 'rush';
 const ROLE_NAME = 'Rush';
-const ROLE_COLOR = 0xe5484d;
+// Az ikon pirosa.
+const ROLE_COLOR = 0xd8333f;
 const CATEGORY_NAME = 'RUSH';
 const TEAM_SIZE = 3;
 const REASON = 'Rush mód beállítása (/admin rush-beallitas)';
 const OPTION_DESCRIPTION = '3v3, tornyok elfoglalása – csapattársat keresek hozzá';
+// A keresési csatorna témája: a Rush rang nélküli, ezért nem a Premier „hasonló rangúak” szövege.
+const RUSH_TOPIC = 'Írd be: /csapattárs mód: Rush – 3 fős csapat, rang nélkül. A bot kiírja a keresésedet, és szól a Rush-játékosoknak.';
 
 const isRushName = (name) => /\brush\b/i.test(String(name ?? ''));
 
@@ -123,12 +135,20 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
   // 3a. A keresések csatornája
   const text = category ? (await step(report, 'Keresések csatornája', async () => {
     const existing = guild.channels.cache.find((item) => item.parentId === category.id && item.type === ChannelType.GuildText);
-    if (existing) return { status: 'exists', channel: existing, detail: `<#${existing.id}>` };
+    if (existing) {
+      // A korábbi beállítás a Premier témáját másolta („hasonló rangúak”); ha még az van rajta, a Rush saját témájára cseréljük
+      // (a kézzel átírt témához nem nyúlunk).
+      if (premierText.topic && existing.topic === renamePremier(premierText.topic) && existing.setTopic) {
+        await existing.setTopic(RUSH_TOPIC, REASON);
+        return { status: 'updated', channel: existing, detail: `<#${existing.id}> (a témája a Rush-hoz igazítva)` };
+      }
+      return { status: 'exists', channel: existing, detail: `<#${existing.id}>` };
+    }
     const created = await guild.channels.create({
       name: renamePremier(premierText.name) || 'rush',
       type: ChannelType.GuildText,
       parent: category.id,
-      topic: premierText.topic ? renamePremier(premierText.topic) : undefined,
+      topic: RUSH_TOPIC,
       rateLimitPerUser: premierText.rateLimitPerUser ?? 0,
       permissionOverwrites: cloneOverwrites(premierText),
       reason: REASON,
@@ -191,25 +211,79 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
     });
   }
 
-  // 6. A bevezető „Játékmódok” kérdése (a rangválasztó ebből dolgozik)
+  // 7a. A Rush szerver-emoji (a bevezető és a rangválasztó csak szerver-emojit fogad el)
+  const icon = fs.existsSync(ICON_PATH) ? fs.readFileSync(ICON_PATH) : null;
+  const emoji = (await step(report, 'Rush ikon (szerver-emoji)', async () => {
+    const existing = guild.emojis?.cache?.find?.((item) => String(item.name).toLowerCase() === EMOJI_NAME);
+    if (existing) return { status: 'exists', emoji: existing, detail: `<:${existing.name}:${existing.id}>` };
+    if (!icon) return { status: 'skipped', detail: 'nincs meg az ikon képe' };
+    const created = await guild.emojis.create({ attachment: icon, name: EMOJI_NAME, reason: REASON });
+    return { status: 'created', emoji: created, detail: `<:${created.name}:${created.id}>` };
+  }))?.emoji ?? null;
+  const emojiMarkdown = emoji ? `<:${emoji.name}:${emoji.id}>` : null;
+
+  // 7b. A rang ikonja és színe
+  if (role) {
+    await step(report, '@Rush rang ikonja', async () => {
+      if (role.icon) return { status: 'exists', detail: 'a rangnak már van ikonja' };
+      if (!(guild.features ?? []).includes('ROLE_ICONS')) {
+        return { status: 'skipped', detail: 'a rangikonhoz a szervernek legalább 2-es Boost-szint kell' };
+      }
+      if (!icon) return { status: 'skipped', detail: 'nincs meg az ikon képe' };
+      await role.setIcon(icon, REASON);
+      return { status: 'created', detail: 'a bástyatorony a rang mellett' };
+    });
+    await step(report, '@Rush rang színe', async () => {
+      if (Number(role.color) === ROLE_COLOR) return { status: 'exists', detail: '#d8333f' };
+      await role.setColor(ROLE_COLOR, REASON);
+      return { status: 'updated', detail: '#d8333f (az ikon pirosa)' };
+    });
+  }
+
+  // 7c. A csapatkereső hirdetésein is a Rush-emoji
+  if (emojiMarkdown) {
+    await step(report, 'Rush ikon a csapatkeresőben', async () => {
+      const key = `lfg_config:${guild.id}`;
+      const stored = (await getJsonState(key).catch(() => null)) ?? {};
+      if (stored.modeEmojis?.[MODE_KEY] === emojiMarkdown) return { status: 'exists', detail: emojiMarkdown };
+      await setJsonState(key, { ...stored, modeEmojis: { ...(stored.modeEmojis ?? {}), [MODE_KEY]: emojiMarkdown } });
+      lfgManager.configCache?.delete?.(guild.id);
+      await lfgManager.getConfig(guild.id);
+      return { status: 'updated', detail: `a hirdetéseken ${emojiMarkdown} a 🏰 helyett` };
+    });
+  }
+
+  // 6. A bevezető „Játékmódok” kérdése (a rangválasztó ebből dolgozik): a Rush-opció a ranggal, a csatornával és az ikonnal;
+  // a Premier-opció a meglévő Premier-emojit kapja, ha nincs ikonja. Egyetlen írás, csak ha van mit változtatni.
   if (role && text) {
     await step(report, 'Rangválasztó (bevezető „Játékmódok” kérdése)', async () => {
       const onboarding = await rest.get(Routes.guildOnboarding(guild.id));
       const prompts = Array.isArray(onboarding?.prompts) ? onboarding.prompts : [];
       const modes = prompts.find((prompt) => prompt.id === PROMPT_IDS.modes) ?? prompts.find((prompt) => /játékmód|jatekmod/i.test(prompt.title ?? ''));
       if (!modes) return { status: 'skipped', detail: 'nincs „Játékmódok” kérdés a bevezetőben; vedd fel kézzel a @Rush rangot' };
-      if ((modes.options ?? []).some((option) => (option.role_ids ?? []).map(String).includes(role.id))) {
-        return { status: 'exists', detail: 'a Rush már szerepel a Játékmódok között' };
+      const options = (modes.options ?? []).map(optionForWrite);
+      const changes = [];
+      const rushEmoji = emoji ? { emoji_id: String(emoji.id), emoji_name: emoji.name, emoji_animated: false } : { emoji_id: null, emoji_name: '🏰', emoji_animated: false };
+      const rushOption = options.find((option) => option.role_ids.map(String).includes(role.id));
+      if (!rushOption) {
+        options.push({ ...optionForWrite({ title: ROLE_NAME, description: OPTION_DESCRIPTION, role_ids: [role.id], channel_ids: [text.id] }), ...rushEmoji });
+        changes.push('a Rush felkerült a Játékmódok közé');
+      } else if (emoji && rushOption.emoji_id !== String(emoji.id)) {
+        Object.assign(rushOption, rushEmoji);
+        changes.push('a Rush-opció ikonja a torony lett');
       }
-      const updated = prompts.map((prompt) => (prompt.id === modes.id
-        ? { ...promptForWrite(prompt), options: [...promptForWrite(prompt).options, optionForWrite({
-          title: ROLE_NAME,
-          description: OPTION_DESCRIPTION,
-          role_ids: [role.id],
-          channel_ids: [text.id],
-          emoji_name: '🏰',
-        })] }
-        : promptForWrite(prompt)));
+      // A Premier-opció ikonja: a csapatkereső Premier-emojija (ha a szerveren megvan), ha az opciónak nincs ikonja.
+      const premierRoleId = directory?.modes?.premier?.modeRoleId;
+      const premierOption = options.find((option) => premierRoleId && option.role_ids.map(String).includes(String(premierRoleId)))
+        ?? options.find((option) => /premier/i.test(option.title ?? ''));
+      const premierEmojiId = /<a?:\w+:(\d+)>/.exec(MODES.premier.emoji ?? '')?.[1] ?? null;
+      const premierEmoji = premierEmojiId ? guild.emojis?.cache?.get?.(premierEmojiId) ?? null : null;
+      if (premierOption && !premierOption.emoji_id && !premierOption.emoji_name && premierEmoji) {
+        Object.assign(premierOption, { emoji_id: String(premierEmoji.id), emoji_name: premierEmoji.name, emoji_animated: Boolean(premierEmoji.animated) });
+        changes.push('a Premier-opció megkapta a Premier ikonját');
+      }
+      if (!changes.length) return { status: 'exists', detail: 'a Rush (és a Premier) ikonnal szerepel a Játékmódok között' };
+      const updated = prompts.map((prompt) => (prompt.id === modes.id ? { ...promptForWrite(prompt), options } : promptForWrite(prompt)));
       await rest.put(Routes.guildOnboarding(guild.id), {
         body: {
           prompts: updated,
@@ -220,7 +294,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         reason: REASON,
       });
       lfgManager.ranks.invalidate?.(guild.id);
-      return { status: 'created', detail: 'a Rush felkerült a Játékmódok közé (a rangválasztó panel 10 percen belül frissül)' };
+      return { status: rushOption ? 'updated' : 'created', detail: `${changes.join('; ')} (a rangválasztó panel 10 percen belül frissül)` };
     });
   }
 

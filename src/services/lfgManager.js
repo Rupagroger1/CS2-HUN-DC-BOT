@@ -468,6 +468,11 @@ class LfgManager {
     };
     this.configCache.set(guildId, { value, at: Date.now() });
     this.ranks.setModeRoles?.(value.modeRoles);
+    // A beállítással felvett mód-ikonok (pl. a Rush szerver-emojija az /admin rush-beallitas után): a hirdetéseken ezek
+    // látszanak az alapértelmezett (Unicode) ikon helyett.
+    for (const [modeKey, emoji] of Object.entries(stored?.modeEmojis ?? {})) {
+      if (MODES[modeKey] && /^<a?:\w{2,32}:\d{5,25}>$/.test(String(emoji))) MODES[modeKey].emoji = String(emoji);
+    }
     return value;
   }
 
