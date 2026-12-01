@@ -1021,10 +1021,17 @@ write_addon_configs() {
   write_text "${RTV_DIR}/maplist.txt" "$maplist"
   write_text "${RTV_CONFIG_DIR}/maplist.txt" "$maplist"
   content="$(read_file "${RTV_CONFIG_DIR}/RockTheVote.json" | grep -vE '^[[:space:]]*//' || true)"
+  # A legutóbb játszott pályák kimaradnak a szavazásból (MapsInCoolDown, gyárilag 3). 4 pályánál így csak egy maradt a
+  # menüben (a tulajdonos észrevétele, 2026-12-01): a pihentetett pályák száma a lista méretéhez igazodik, (N-1)/2,
+  # legfeljebb 3, hogy mindig legyen miből választani.
   # A menük (menu_controls.json): a szavazó menü típusa mindenhol a WASD-menü (a CS2MenuManager config.toml-ja szerint),
   # és mivel a menü alatt a játékos áll, a szavazás legfeljebb MapVoteSeconds ideig tart (gyárilag 60, illetve 150 mp).
-  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" '{ConfigVersion: 26,
-    Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds}, Nominate: {Permission: "", MenuType: "WasdMenu"},
+  local map_count cooldown
+  map_count="$(grep -vc '^//' "$maplist" || true)"
+  cooldown=$(( (map_count - 1) / 2 )); (( cooldown > 3 )) && cooldown=3; (( cooldown < 0 )) && cooldown=0
+  echo "Pályaszavazás: a legutóbbi ${cooldown} pálya pihen (${map_count} pályából)."
+  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson cooldown "$cooldown" '{ConfigVersion: 26,
+    General: {MapsInCoolDown: $cooldown}, Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds}, Nominate: {Permission: "", MenuType: "WasdMenu"},
     EndOfMapVote: {MenuType: "WasdMenu", VoteDuration: $seconds}, Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
     > "${WORK}/rtv.ours.json"
   if jq -e '(.ConfigVersion // 0) >= 26' <<<"$content" > /dev/null 2>&1; then
