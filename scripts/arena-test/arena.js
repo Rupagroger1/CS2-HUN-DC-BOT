@@ -88,7 +88,13 @@ class FakeCs2Server {
 }
 
 // Valódi hálózati várakozás a virtuális óra mellett: a UDP-csomagok a valódi eseménysoron jönnek.
-const tickReal = () => new Promise((resolve) => { setImmediate(resolve); });
+// Az állapotkártya képe (2026-12-01) valódi időben rajzolódik: ha épp készül, megvárjuk (a rajzolás nem használ időzítőt).
+let cardRendering = () => null;
+const tickReal = async () => {
+  await new Promise((resolve) => { setImmediate(resolve); });
+  const pending = cardRendering();
+  if (pending) await Promise.resolve(pending).catch(() => {});
+};
 async function settle(promise) {
   let done = false;
   let value;
@@ -196,6 +202,7 @@ async function settle(promise) {
     queryPlayers,
   });
   world.client.arenaServer = arena;
+  cardRendering = () => arena.cardRendering;
   const card = () => [...statusChannel.messages.cache.values()].filter((message) => !message.deleted);
 
   await section('A5 az állapotkártya kikerül és frissül', async () => {
@@ -206,9 +213,14 @@ async function settle(promise) {
     const [message] = card();
     const text = message?.text() ?? '';
     check('egy kártya a csatornában', card().length === 1);
-    check('online, pálya (olvasható névvel: aim_redline_fp → Redline), létszám (bot nélkül)', /Online/.test(text) && /🗺️ \*\*Redline\*\*/.test(text)
-      && !/aim_redline_fp/.test(text) && /Játékosok:\*\* 2 \/ 20 \(\+1 bot\)/.test(text), text);
-    check('a játékosok pont szerint, a még csatlakozó (üres nevű) nélkül', /1\.` Kovács Bence · \*\*12\*\* pont · 25 perce/.test(text) && !/` {2}· /.test(text), text);
+    check('online, pálya (olvasható névvel: aim_redline_fp → Redline), létszám (bot nélkül), emoji nélkül', /\*\*Online\*\* · Redline · 2 \/ 20 játékos \(\+1 bot\)/.test(text)
+      && !/aim_redline_fp/.test(text) && !/\p{Extended_Pictographic}/u.test(text), text);
+    check('a kártyán a kép (arena-1v1.png), az embed ezt mutatja', [...(message?.attachments?.values() ?? [])].some((file) => file.name === 'arena-1v1.png')
+      && message.embedJson[0]?.image?.url === 'attachment://arena-1v1.png', JSON.stringify(message?.embedJson?.[0]?.image));
+    const firstView = arena.cardView();
+    check('a képen a játékosok pont szerint, a még csatlakozó (üres nevű) nélkül', firstView.online && firstView.mapLabel === 'Redline'
+      && firstView.humans === 2 && firstView.maxPlayers === 20 && firstView.players[0]?.name === 'Kovács Bence' && firstView.players[0].score === 12
+      && firstView.players.every((player) => player.name.trim()), JSON.stringify(firstView));
     check('a konzolparancs a címmel', text.includes(`connect 127.0.0.1:${port}`), text);
     const buttons = message?.buttons() ?? [];
     check('két link gomb (csatlakozás, részletek)', buttons.length === 2 && buttons[0].url === 'https://cs2hun.hu/1v1#csatlakozas' && buttons[1].url === 'https://cs2hun.hu/1v1', JSON.stringify(buttons));
@@ -227,7 +239,10 @@ async function settle(promise) {
     await env.until(async () => { await tickReal(); return message.history.length > editsBefore && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     const updated = message.text();
     check('változáskor ugyanaz az üzenet frissül', card().length === 1 && message.history.length === editsBefore + 1, String(message.history.length));
-    check('az új sorrend és pontszám', /1\.` \\\*\\\*Admin\\\*\\\* @everyone 'x' · \*\*20\*\* pont/.test(updated) && /2\.` Kovács Bence · \*\*15\*\* pont/.test(updated), updated);
+    const updatedView = arena.cardView();
+    check('az új sorrend és pontszám (a képen; a szövegben nincs játékosnév, így említés sem)', updatedView.players[0]?.score === 20
+      && updatedView.players[0].name.includes('Admin') && updatedView.players[1]?.name === 'Kovács Bence' && updatedView.players[1].score === 15
+      && !/@everyone|Admin/.test(updated), JSON.stringify(updatedView.players));
   });
 
   await section('A6 egy elveszett válasz még nem offline, kettő már igen', async () => {
@@ -266,8 +281,9 @@ async function settle(promise) {
     await env.until(async () => { await tickReal(); return !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     check('a hiba egy figyelmeztetés', warnings().filter((line) => line.includes('állapotkártya nem frissíthető')).length === 1, JSON.stringify(warnings()));
     await env.advance(60_000);
-    await env.until(async () => { await tickReal(); return /\*\*17\*\* pont/.test(fresh.text()) && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
-    check('a következő körben frissül', /\*\*17\*\* pont/.test(fresh.text()) && card().length === 1);
+    const historyBefore = fresh.history.length;
+    await env.until(async () => { await tickReal(); return fresh.history.length > historyBefore && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('a következő körben frissül', fresh.history.length > historyBefore && arena.cardView().players.some((player) => player.score === 17) && card().length === 1);
   });
 
   await section('A8b játékosnevek: link és meghívó nem kerül a kártyára', async () => {
