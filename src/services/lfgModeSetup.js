@@ -9,7 +9,8 @@
 //   6. a bevezető (Onboarding) „Játékmódok” kérdésébe új opció a ranggal és a csatornával – így a rangválasztóban is ott van.
 //   7. (2026-11-29, a tulajdonos kérése) ikon és szín: Rush szerver-emoji a toronyból, a @Rush rang ikonja (ha a szerver Boost-
 //      szintje engedi) és színe, a bevezetőben a Rush-opció emojija; (2026-11-30) a Premier és a Szárnysegéd új ikonja is
-//      (szerver-emoji, csapatkereső, bevezető), a régi Premier-ikonok törlésével; végül a rangválasztó panel azonnali frissítése.
+//      (szerver-emoji, csapatkereső, bevezető, a módrang ikonja), a régi Premier-ikonok törlésével; végül a rangválasztó panel
+//      azonnali frissítése.
 // Megismételhető: ami már megvan, azt nem hozza létre újra (és nem írja át), csak jelenti. Minden lépés eredménye külön sor.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -301,6 +302,26 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
       if (oldApp?.delete) await oldApp.delete().then(() => removed.push(`régi ${icon.label} (a csapatkereső ikonja)`)).catch(() => {});
       return { status: 'created', emoji, detail: `<:${emoji.name}:${emoji.id}>${removed.length ? ` (törölve: ${removed.join(', ')})` : ''}` };
     }))?.emoji ?? null;
+    // 7f. A módrang ikonja (2026-11-30, a tulajdonos kérése: a rangok mellett is az új ikon). A beállított ikon hash-ét a
+    // beállítás megjegyzi (lfg_config.modeRoleIcons): amíg a rangon ez van, nem tölti fel újra.
+    const modeRoleId = directory?.modes?.[icon.mode]?.modeRoleId;
+    const modeRole = modeRoleId ? guild.roles.cache.get(String(modeRoleId)) : null;
+    if (modeRole?.setIcon) {
+      await step(report, `@${modeRole.name} rang ikonja`, async () => {
+        const key = `lfg_config:${guild.id}`;
+        const stored = (await getJsonState(key).catch(() => null)) ?? {};
+        if (modeRole.icon && stored.modeRoleIcons?.[icon.mode] === modeRole.icon) return { status: 'exists', detail: 'a rangon már az új ikon van' };
+        if (!(guild.features ?? []).includes('ROLE_ICONS')) {
+          return { status: 'skipped', detail: 'a rangikonhoz a szervernek legalább 2-es Boost-szint kell' };
+        }
+        if (!fs.existsSync(icon.file)) return { status: 'skipped', detail: 'nincs meg az ikon képe' };
+        const updated = await modeRole.setIcon(fs.readFileSync(icon.file), REASON);
+        const hash = updated?.icon ?? modeRole.icon ?? null;
+        const fresh = (await getJsonState(key).catch(() => null)) ?? {};
+        await setJsonState(key, { ...fresh, modeRoleIcons: { ...(fresh.modeRoleIcons ?? {}), [icon.mode]: hash } });
+        return { status: 'updated', detail: `a(z) ${icon.label}-ikon a rang mellett` };
+      });
+    }
     if (!created) continue;
     modeIcons.push({ ...icon, emoji: created });
     // 7e. A csapatkereső hirdetésein is az új ikon

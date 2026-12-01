@@ -23,7 +23,7 @@ function overwrites(list) {
 // Kamu szerver: rangok, típusos csatornák (kategória, szöveges, hang), pozíció, a bevezető REST-je.
 function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTextId, failRoles = false, boosted = true, premierOptionEmoji = true }) {
   const guild = { id, client: {}, features: boosted ? ['ROLE_ICONS', 'COMMUNITY'] : ['COMMUNITY'] };
-  const created = { roles: [], channels: [], puts: [], emojis: [], icons: [], deleted: [], panels: 0 };
+  const created = { roles: [], channels: [], puts: [], emojis: [], icons: [], deleted: [], panels: 0, modeRoleIcons: [] };
   const withDelete = (emoji, cache) => Object.assign(emoji, { async delete() { cache?.delete(emoji.id); created.deleted.push(emoji.name); return emoji; } });
   // A szerver emojijai: a bevezető régi Premier- és Szárnysegéd-ikonja (szerver-emoji).
   guild.emojis = { cache: new Collection() };
@@ -53,7 +53,12 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
       return role;
     },
   };
-  guild.roles.cache.set(premierRoleId, { id: premierRoleId, name: 'Premier', mentionable: true, position: 40 });
+  // A meglévő módrangok (a régi ikonjukkal); a rangikon cseréje új hash-t ad.
+  for (const [roleId, name] of [[premierRoleId, 'Premier'], [wingmanRoleId, 'Szárnysegéd']]) {
+    const modeRole = { id: roleId, name, mentionable: true, position: name === 'Premier' ? 40 : 38, icon: 'regi-ikon' };
+    modeRole.setIcon = async (image) => { modeRole.icon = `uj-ikon-${created.modeRoleIcons.length}`; created.modeRoleIcons.push({ name, size: image.length }); return modeRole; };
+    guild.roles.cache.set(roleId, modeRole);
+  }
   const addChannel = (data) => {
     const channel = { position: 0, ...data };
     channel.setPosition = async (position) => { channel.position = position; return channel; };
@@ -181,6 +186,9 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     check('S22 a csapatkereső hirdetésein az új ikonok', savedModes.premier === `<:premier:${newPremier?.id}>` && savedModes.szarnyseged === `<:szarnyseged:${newWingman?.id}>`
       && MODES.premier.emoji === savedModes.premier && MODES.szarnyseged.emoji === savedModes.szarnyseged, JSON.stringify(savedModes));
     check('S23 a rangválasztó panel azonnal frissült', fake.created.panels === 1 && status('Rangválasztó panel') === 'updated');
+    check('S24 a @Premier és a @Szárnysegéd rang ikonja az új kép', fake.created.modeRoleIcons.map((item) => item.name).join() === 'Premier,Szárnysegéd'
+      && fake.created.modeRoleIcons.every((item) => item.size > 1000) && status('@Premier rang ikonja') === 'updated' && status('@Szárnysegéd rang ikonja') === 'updated'
+      && fake.guild.roles.cache.get(premierRoleId).icon === 'uj-ikon-0', JSON.stringify(fake.created.modeRoleIcons));
     check('S10 a bevezető többi beállítása változatlan', put?.enabled === true && put.mode === 0 && put.default_channel_ids.join() === '1112063360679293018');
     check('S11 a lépések olvasható jelentése', status('@Rush') === 'created' && status('Rangválasztó') === 'created');
 
@@ -188,7 +196,8 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     const second = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
     check('S12 másodszorra minden „már megvolt”', second.ok && second.report.every((item) => item.status === 'exists'), JSON.stringify(second.report));
     check('S13 nem jött létre új rang, csatorna, szoba, emoji, és a bevezető sem íródott újra', fake.created.roles.length === 1 && fake.created.channels.length === 3
-      && lobbies.length === 1 && fake.created.puts.length === 1 && fake.created.emojis.length === 3 && fake.created.icons.length === 1 && fake.created.deleted.length === 2);
+      && lobbies.length === 1 && fake.created.puts.length === 1 && fake.created.emojis.length === 3 && fake.created.icons.length === 1 && fake.created.deleted.length === 2
+      && fake.created.modeRoleIcons.length === 2);
 
     // --- A már beállított (ikon nélküli) Rush pótlása + a Premier-opció ikonja, Boost nélkül ---
     const plain = fakeGuild({ id: world.guild.id, premierRoleId, wingmanRoleId, premierTextId: '1112063360679293018', wingmanTextId: '1268165013596672023', boosted: false, premierOptionEmoji: false });
