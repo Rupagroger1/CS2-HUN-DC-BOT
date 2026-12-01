@@ -25,6 +25,11 @@ public sealed partial class CS2HUNPlugin
     private object? _menuApi;
     private MethodInfo? _menuApiNewMenu;
     private MethodInfo? _menuApiHasOpened;
+    // NewMenuForcetype(title, MenuType.ButtonMenu, back): mindig a WASD-menü, akkor is, ha a játékos a !menus-szal mást
+    // választott (az egységes menüvezérlés, MenuGuard.cs). A CloseMenu a menüőré.
+    private MethodInfo? _menuApiNewMenuForced;
+    private object? _menuTypeButton;
+    private MethodInfo? _menuApiClose;
     private bool _menuApiTried;
 
     private void LoadSkinMenu()
@@ -128,15 +133,19 @@ public sealed partial class CS2HUNPlugin
         return new List<SkinChoice>();
     }
 
-    // A WeaponPaints menüje (MenuManager, „menu:nfcore”), ha fent van; különben a CounterStrikeSharp sajátja.
-    private IMenu NewSkinMenu(string title)
+    // A WeaponPaints menüje (MenuManager, „menu:nfcore”, mindig a WASD-menü), ha fent van; különben a CounterStrikeSharp
+    // sajátja. back: a Vissza gomb (Shift) ide visz (almenüből a főmenübe).
+    private IMenu NewSkinMenu(string title, Action<CCSPlayerController>? back = null)
     {
         ResolveMenuApi();
-        if (_menuApi != null && _menuApiNewMenu != null)
+        if (_menuApi != null)
         {
             try
             {
-                if (_menuApiNewMenu.Invoke(_menuApi, new object?[] { title, null }) is IMenu menu) return menu;
+                var menu = _menuApiNewMenuForced != null && _menuTypeButton != null
+                    ? _menuApiNewMenuForced.Invoke(_menuApi, new object?[] { title, _menuTypeButton, back })
+                    : _menuApiNewMenu?.Invoke(_menuApi, new object?[] { title, back });
+                if (menu is IMenu result) return result;
             }
             catch (Exception)
             {
@@ -190,6 +199,10 @@ public sealed partial class CS2HUNPlugin
                     _menuApi = api;
                     _menuApiNewMenu = newMenu;
                     _menuApiHasOpened = apiType.GetMethod("HasOpenedMenu", new[] { typeof(CCSPlayerController) });
+                    _menuApiClose = apiType.GetMethod("CloseMenu", new[] { typeof(CCSPlayerController) });
+                    _menuApiNewMenuForced = apiType.GetMethods().FirstOrDefault(m => m.Name == "NewMenuForcetype" && m.GetParameters().Length == 3);
+                    var typeEnum = _menuApiNewMenuForced?.GetParameters()[1].ParameterType;
+                    if (typeEnum is { IsEnum: true } && Enum.GetNames(typeEnum).Contains("ButtonMenu")) _menuTypeButton = Enum.Parse(typeEnum, "ButtonMenu");
                     break;
                 }
             }
@@ -198,7 +211,7 @@ public sealed partial class CS2HUNPlugin
                 // Lásd lent: a beépített menü.
             }
             Logger.LogInformation("CS2HUN: skinmenü: {Menu}.", _menuApi != null
-                ? $"a WeaponPaints menüje (MenuManager{(_menuApiHasOpened != null ? "" : ", nyitott menü nem kérdezhető le")})"
+                ? $"a WeaponPaints menüje (MenuManager, {(_menuTypeButton != null ? "WASD-menü" : "a játékos választása szerint")}{(_menuApiHasOpened != null ? "" : ", nyitott menü nem kérdezhető le")})"
                 : "a CounterStrikeSharp beépített menüje");
         }
     }

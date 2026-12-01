@@ -4,7 +4,8 @@
 //
 // - Menü: RIFLE / PISTOL (hány fegyver van bekapcsolva), alattuk a fegyverek egyenként ([BE] / [KI]), „Összes be”,
 //   „Összes ki”, és a főmenüben „Alapértelmezés” (minden be). Minden változás után a menü frissül („mentve” a címben), és
-//   a chatben egy sor mondja meg, mi lett a kategóriában. Ugyanaz a menü, mint a !ws-é (MenuManager, WASD + E).
+//   a chatben egy sor mondja meg, mi lett a kategóriában. Ugyanaz a menü, mint a !ws-é (MenuManager, WASD + E; a
+//   kategóriából Shift vagy a „Vissza” sor a főmenübe; lásd MenuGuard.cs).
 // - Mentés: SteamID szerint a plugins/CS2HUN/weapon-prefs.json-ba (csak a kikapcsolt fegyverek), változáskor, 2 mp-es
 //   késleltetéssel (több kattintás egy írás). Indításkor egyszer olvassa be; kilépés, visszalépés, pályaváltás után is
 //   megmarad. Adatbázis nem kell.
@@ -118,7 +119,9 @@ public sealed partial class CS2HUNPlugin
         }
         var id = player.SteamID;
         var name = CategoryName(category.Id);
-        var menu = NewSkinMenu(Localizer[saved ? "cs2hun.guns_category_title_saved" : "cs2hun.guns_category_title", name]);
+        // Shift (vissza): a főmenübe, mint a „Vissza” sor.
+        var menu = NewSkinMenu(Localizer[saved ? "cs2hun.guns_category_title_saved" : "cs2hun.guns_category_title", name],
+            p => Server.NextFrame(() => ArenaSafely(() => OpenGunsMenu(p, saved: false))));
         menu.AddMenuOption(Localizer["cs2hun.guns_all_on"], (p, _) => ChangeGuns(p, category, category.Weapons, on: true));
         menu.AddMenuOption(Localizer["cs2hun.guns_all_off"], (p, _) => ChangeGuns(p, category, category.Weapons, on: false));
         foreach (var weapon in category.Weapons)

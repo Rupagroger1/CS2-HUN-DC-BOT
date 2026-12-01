@@ -1,6 +1,6 @@
 {
   "EmptyMenu": "Nincs mit mutatni.",
-  "FooterMain": "<font color='#FF8C00'>Mozgás: </font><font color='#FFD700'>[W/S]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Kiválasztás: </font><font color='#FFD700'>[E]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Kilépés: </font><font color='#FFD700'>[R]</font>",
-  "FooterSubMenu": "<font color='#FF8C00'>Mozgás: </font><font color='#FFD700'>[W/S]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Kiválasztás: </font><font color='#FFD700'>[E]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Vissza: </font><font color='#FFD700'>[Shift]</font> <font color='#888888'>|</font> <font color='#FF8C00'>Kilépés: </font><font color='#FFD700'>[R]</font>",
+  "FooterMain": "<font color='#FF8C00'>Mozgás: </font><font color='#FFD700'>[W/S]</font><font color='#888888'> | </font><font color='#FF8C00'>Kiválasztás: </font><font color='#FFD700'>[E]</font><font color='#888888'> | </font><font color='#FF8C00'>Vissza: </font><font color='#FFD700'>[Shift]</font><font color='#888888'> | </font><font color='#FF8C00'>Kilépés: </font><font color='#FFD700'>[R]</font><br><font color='#FF8C00'>Lapozás: </font><font color='#FFD700'>[A/D]</font>",
+  "FooterSubMenu": "<font color='#FF8C00'>Mozgás: </font><font color='#FFD700'>[W/S]</font><font color='#888888'> | </font><font color='#FF8C00'>Kiválasztás: </font><font color='#FFD700'>[E]</font><font color='#888888'> | </font><font color='#FF8C00'>Vissza: </font><font color='#FFD700'>[Shift]</font><font color='#888888'> | </font><font color='#FF8C00'>Kilépés: </font><font color='#FFD700'>[R]</font><br><font color='#FF8C00'>Lapozás: </font><font color='#FFD700'>[A/D]</font>",
   "Items": "Elem:"
 }

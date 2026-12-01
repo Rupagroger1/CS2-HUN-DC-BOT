@@ -1,0 +1,11 @@
+{
+  "Up": "Forward",
+  "Down": "Back",
+  "PageUp": "Moveleft",
+  "PageDown": "Moveright",
+  "Select": "Use",
+  "Back": "Speed",
+  "Exit": "Reload",
+  "FreezePlayer": true,
+  "MapVoteSeconds": 30
+}

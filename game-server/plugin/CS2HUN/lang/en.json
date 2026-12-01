@@ -105,5 +105,6 @@
   "cs2hun.season_newyear": "{lightblue}★ Happy New Year{default} from the CS2 HUN team! Good duels in the new year too.",
   "cs2hun.reserved_full": "The server is full ({0}/{0}). Reserved slots are for VIPs and admins. VIP is our thank-you to community supporters – cs2hun.hu",
   "cs2hun.challenge_new": "{gold}CHALLENGE{default}: {lime}{0}{default} vs {lime}{1}{default} · first to {2} wins · stake: {gold}{3}{default} credits each. You'll face each other in the next free arena!",
-  "cs2hun.challenge_duel": "{gold}CHALLENGE{default} · {0} {lime}{1}–{2}{default} {3} · first to {4} wins"
+  "cs2hun.challenge_duel": "{gold}CHALLENGE{default} · {0} {lime}{1}–{2}{default} {3} · first to {4} wins",
+  "cs2hun.menu_closed_for_vote": "The map vote opened, so your other menu was closed. Open it again after voting."
 }
