@@ -52,6 +52,9 @@ public sealed class ArenaConfig
     // új kör indult, és ezek resetelődtek”): a régi foltok a párbajozó gépén letörlődnek, ahogy a kör elején (ArenaDecals.cs).
     [JsonPropertyName("ClearDecals")] public bool ClearDecals { get; set; } = true;
 
+    // Saját felirat minden aréna fölött (ArenaBranding.cs; a tulajdonos kérése, 2026-12-01).
+    [JsonPropertyName("Branding")] public ArenaBrandingConfig Branding { get; set; } = new();
+
     // A kör T és CT fegyvere közül (és a két pisztoly közül) véletlenül egy, mindkét játékosnak ugyanaz (ArenaLoadout.cs).
     // Előbb a kategória jön a súlya (a köreinek összesített Weight-je) szerint, utána a kategórián belül egy kör a két
     // játékos fegyverválasztása (!guns) szerint (ArenaLoadouts.PickRound).
@@ -84,6 +87,24 @@ public sealed class ArenaConfig
 
     private static ArenaRoundConfig Pistol(string weapon, int weight) =>
         new() { Name = "Pisztoly", Category = "pistol", T = "", Ct = "", TSecondary = weapon, CtSecondary = weapon, Weight = weight };
+}
+
+public sealed class ArenaBrandingConfig
+{
+    [JsonPropertyName("Enabled")] public bool Enabled { get; set; } = true;
+
+    // A felirat szövege (egy sor).
+    [JsonPropertyName("Text")] public string Text { get; set; } = "CS2HUN.HU";
+
+    // A legmagasabb kezdőpont fölött ennyi egységgel (egy játékos kb. 72 egység magas).
+    [JsonPropertyName("Height")] public float Height { get; set; } = 120f;
+
+    // Betűméret (px) és méretarány (egység/px): 90 × 0,35 ≈ 32 egység magas betűk.
+    [JsonPropertyName("FontSize")] public float FontSize { get; set; } = 90f;
+    [JsonPropertyName("WorldUnitsPerPx")] public float WorldUnitsPerPx { get; set; } = 0.35f;
+
+    // Szín (#RRGGBB): a weboldal aranya.
+    [JsonPropertyName("Color")] public string Color { get; set; } = "#FFD36A";
 }
 
 public sealed class ArenaRoundConfig
