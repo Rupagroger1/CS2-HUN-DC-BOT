@@ -246,6 +246,22 @@
   justify-content: flex-end;
 }
 
+/* Az 1v1 szerver címe a konzolparancsként, kiemelve (2026-12-01): arany keret, jól olvasható, egy sorban. */
+.side__connect {
+  display: inline-block;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid rgba(232, 189, 84, 0.55);
+  border-radius: 8px;
+  background: rgba(20, 16, 6, 0.72);
+  color: #ffe3a1;
+  font: 700 clamp(14px, 1.2vw, 17px)/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Az utolsó két párbaj (mint a játék killfeedje, jobb felül): kis, sötét sávok, linkek nélkül. Alacsony képernyőn
    és álló telefonon nem látszik (ott a hely a címé és a gombé). */
 .side__feed {

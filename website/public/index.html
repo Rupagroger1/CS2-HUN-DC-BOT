@@ -86,7 +86,7 @@
   </script>
   <script src="/boot.js?v=c698230a12"></script>
   <link rel="stylesheet" href="/styles.css?v=8e24c29a63">
-  <link rel="stylesheet" href="/home.css?v=b0245327e9">
+  <link rel="stylesheet" href="/home.css?v=75c88bcc97">
   <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
   <script src="/site.js?v=411086d219" defer></script>
 </head>
@@ -189,6 +189,9 @@
             <span class="side__kicker"><span class="side__idx">02</span>Saját CS2-szerver</span>
             <span class="side__title" id="arena-title">1v1 <em>Arena</em></span>
             <span class="side__desc" id="arena-desc">CS2 HUN | 1v1 Aréna: párbajok egy az egy ellen, ELO-toplista és rangok.</span>
+            <!-- A szerver címe kiemelve (a tulajdonos kérése, 2026-12-01: az 1v1 Aréna IP-címét kell promózni); a site.js a
+                 pillanatképből frissíti (data-arena-address), JavaScript nélkül is látszik. -->
+            <span class="side__connect" data-arena-address>connect 136.243.151.176:60500</span>
             <span class="side__live" data-arena data-state="loading">
               <span class="status" data-arena-badge>Betöltés</span>
               <span class="side__meta"><b data-arena-now>–</b> játékos<span class="side__sep" aria-hidden="true">·</span><span data-arena-map>–</span></span>
