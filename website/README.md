@@ -116,7 +116,7 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 ## Community (`/kozosseg`) és a szóhasználat
 
 - **Szóhasználat** (a tulajdonos kérésére, mindenhol így): a Counter-Strike 2 Hungary **Magyarország legnagyobb és
-  legaktívabb CS2-közössége**, ahol a nap bármelyik órájában, bármelyik módhoz (Premier, Versengő, Szárnysegéd, Faceit) akad
+  legaktívabb CS2-közössége**, ahol a nap bármelyik órájában, bármelyik módhoz (Premier, Versengő, Szárnysegéd, Roham, Faceit) akad
   csapattárs. Mottó: „Csatlakozz, és soha többé ne játssz egyedül.” Ne „az egyik legnagyobb” – ez a szövegekre, a
   meta-leírásokra, a strukturált adatokra (JSON-LD, GYIK), a `llms.txt`-re és a megosztási képekre is vonatkozik. A márka
   neve **CS2 HUN**; a három projekt: Counter-Strike 2 Hungary (Discord-közösség), CS2 HUN (bot), CS2 HUN | 1v1 Aréna (szerver).

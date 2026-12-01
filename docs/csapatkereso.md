@@ -1,6 +1,6 @@
 # Csapatkereső
 
-A tagok a `/csapattárs` paranccsal keresnek csapattársat Premierhez, Versengőhöz, Szárnysegédhez és Faceithez. A parancs
+A tagok a `/csapattárs` paranccsal keresnek csapattársat Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz (Rush) és Faceithez. A parancs
 **bárhol használható**, a hirdetést a bot a mód csatornájába írja ki. Egyetlen parancs van, menü, lista vagy kitett panel nincs:
 a keresés indítása a parancs, a többi (jelentkezés, kilépés, kezelés) a hirdetés gombjain történik. Adminisztrátori parancs nincs.
 
@@ -8,7 +8,7 @@ a keresés indítása a parancs, a többi (jelentkezés, kilépés, kezelés) a 
 
 | Parancs | Mit csinál |
 | --- | --- |
-| `/csapattárs mód:…` | A **mód kötelező** (Premier, Versengő, Szárnysegéd, Faceit), és rögtön megnyílik az űrlap: hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés. |
+| `/csapattárs mód:…` | A **mód kötelező** (Premier, Versengő, Szárnysegéd, Roham, Faceit), és rögtön megnyílik az űrlap: hány társat keresel, a rangod, kiket vártok, mikor, megjegyzés. |
 
 * **A keresés kezelése:** a hirdetés **Kezelés** gombján (csak a keresőnek és az adminisztrátoroknak) privát panel nyílik:
   szerkesztés, +1 óra, újra értesítés, jelentkező eltávolítása, lezárás. A kezelőpanel a helyén frissül minden művelet után, így nem
