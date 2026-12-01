@@ -140,42 +140,32 @@ public sealed partial class CS2HUNPlugin
 
     private int PlaceWallTexts(List<(string Text, Color Color, float Offset)> lines, float height, float fontSize, float unitsPerPx)
     {
+        // 1. Oldalfal (alap): a terem hosszanti falán, fejmagasság fölött.
         var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
-        var spots = new List<WallSpot?[]>();
-        var traces = new List<string>();
-        for (var a = 0; a < _arenaList.Count; a++)
+        var plan = PlanWallTexts(heights, RoomWallSpot, out var traces);
+        // 2. Ha az arénák több mint negyedében nincs oldalfal (2026-12-01: az am_india, am_arctic, am_snow, am_iceworld
+        //    arénái egy közös hosszú teremben állnak, falak csak a kezdőhelyek mögött vannak; 8/16): az egész pályán a
+        //    kezdőhely mögötti falra, magasabbra (a játékos feje fölé) – egy pályán belül így is mindenhol egyforma.
+        var mode = "oldalfal";
+        if (plan.Count * 4 < _arenaList.Count * 3)
         {
-            var arena = _arenaList[a];
-            // Hibakereséshez minden aréna sugarai; a naplóba az első aréna és az első felirat nélküli aréna kerül.
-            _brandTrace = new System.Text.StringBuilder($"{a + 1}. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
-            spots.Add(heights.Select(h =>
+            var endHeights = new[] { 170f, 140f, Math.Clamp(height, 40f, 300f) }.Distinct().ToArray();
+            var endPlan = PlanWallTexts(endHeights, EndWallSpot, out _);
+            if (endPlan.Count > plan.Count)
             {
-                _brandTrace?.Append($" | h{h:0}:");
-                return RoomWallSpot(arena, h);
-            }).ToArray());
-            traces.Add(_brandTrace.ToString());
-            _brandTrace = null;
-        }
-        _brandSamples.Add(traces[0]);
-        var chosen = Enumerable.Range(0, heights.Length)
-            .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _arenaList.Count * 3, -1);
-        var placed = 0;
-        for (var a = 0; a < _arenaList.Count; a++)
-        {
-            // A pálya közös magassága; ha ott ebben az arénában nincs fal, a többi magasság sorban.
-            var order = chosen >= 0 ? new[] { chosen }.Concat(Enumerable.Range(0, heights.Length).Where(i => i != chosen)) : Enumerable.Range(0, heights.Length);
-            // Csak a kezdőhelyről látható pont (2026-12-01: a többszintes pályákon a felirat egy szomszéd aréna padlója alá
-            // került, mert a falmérés a másik aréna falát is elérte). Ha sehol sem látszik, inkább nincs felirat.
-            var arena = _arenaList[a];
-            var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
-            var hit = order.Select(i => (Index: i, Spot: spots[a][i]))
-                .FirstOrDefault(x => x.Spot is { } v && VisibleFromSpawn(arena, v, floorZ + heights[x.Index]));
-            if (hit.Spot is not { } spot)
-            {
-                if (!_brandSamples.Any(x => x.StartsWith("hiba – "))) _brandSamples.Add("hiba – " + traces[a]);
-                continue;
+                plan = endPlan;
+                mode = "kezdőhely mögötti fal";
             }
-            var z = floorZ + heights[hit.Index];
+        }
+        _brandSamples.Insert(0, $"elhelyezés: {mode}");
+        _brandSamples.Add(traces[0]);
+        for (var a = 0; a < _arenaList.Count; a++)
+        {
+            if (!plan.ContainsKey(a) && !_brandSamples.Any(x => x.StartsWith("hiba – "))) _brandSamples.Add("hiba – " + traces[a]);
+        }
+        foreach (var (a, (spot, z)) in plan)
+        {
+            var arena = _arenaList[a];
             // Hibakereséshez pályánként az első két aréna: kezdőhely → felirat (a naplóban a felirat sora után).
             if (a < 2) _brandSamples.Add($"{a + 1}. aréna: CT ({arena.Ct[0].X:0},{arena.Ct[0].Y:0},{arena.Ct[0].Z:0}) → felirat ({spot.X:0},{spot.Y:0},{z:0})");
             // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
@@ -186,9 +176,72 @@ public sealed partial class CS2HUNPlugin
                     new Vector(spot.X + spot.Nx * 2f, spot.Y + spot.Ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
                     PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
             }
-            placed += 1;
         }
-        return placed;
+        return plan.Count;
+    }
+
+    // Arénánként a felirat helye és magassága (aréna sorszáma → pont, z), a megadott mérővel. A magasság pályánként egy:
+    // az első, amelyen az arénák legalább háromnegyedében megvan a fal; ahol ott nincs, a többi sorban. Csak látható pont
+    // (2026-12-01: a többszintes pályákon a felirat egy szomszéd aréna padlója alá került).
+    private Dictionary<int, (WallSpot Spot, float Z)> PlanWallTexts(float[] heights, Func<ArenaSpots, float, WallSpot?> measure, out List<string> traces)
+    {
+        var spots = new List<WallSpot?[]>();
+        traces = new List<string>();
+        for (var a = 0; a < _arenaList.Count; a++)
+        {
+            var arena = _arenaList[a];
+            // Hibakereséshez minden aréna sugarai; a naplóba az első aréna és az első felirat nélküli aréna kerül.
+            _brandTrace = new System.Text.StringBuilder($"{a + 1}. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
+            spots.Add(heights.Select(h =>
+            {
+                _brandTrace?.Append($" | h{h:0}:");
+                return measure(arena, h);
+            }).ToArray());
+            traces.Add(_brandTrace.ToString());
+            _brandTrace = null;
+        }
+        var chosen = Enumerable.Range(0, heights.Length)
+            .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _arenaList.Count * 3, -1);
+        var plan = new Dictionary<int, (WallSpot, float)>();
+        for (var a = 0; a < _arenaList.Count; a++)
+        {
+            var order = chosen >= 0 ? new[] { chosen }.Concat(Enumerable.Range(0, heights.Length).Where(i => i != chosen)) : Enumerable.Range(0, heights.Length);
+            var arena = _arenaList[a];
+            var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
+            var hit = order.Select(i => (Index: i, Spot: spots[a][i]))
+                .FirstOrDefault(x => x.Spot is { } v && VisibleFromSpawn(arena, v, floorZ + heights[x.Index]));
+            if (hit.Spot is { } spot) plan[a] = (spot, floorZ + heights[hit.Index]);
+        }
+        return plan;
+    }
+
+    // A kezdőhely mögötti (vég)fal közepe, a kezdőhelyek tengelyén: előbb a világtengelyekhez igazítva (a pozitív
+    // világtengely felőli végfal, ha az nincs, a másik), elforgatott teremben a kezdőhelyek tengelye mentén.
+    private WallSpot? EndWallSpot(ArenaSpots arena, float height)
+    {
+        if (arena.Ct.Count == 0 || arena.T.Count == 0) return null;
+        var spawns = arena.Ct.Concat(arena.T).ToList();
+        var ox = spawns.Average(s => s.X);
+        var oy = spawns.Average(s => s.Y);
+        var z = spawns.Max(s => s.Z) + height;
+        var ax = arena.Ct.Average(s => s.X) - arena.T.Average(s => s.X);
+        var ay = arena.Ct.Average(s => s.Y) - arena.T.Average(s => s.Y);
+        var length = MathF.Sqrt(ax * ax + ay * ay);
+        if (length < 1f) return null;
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+        var maxDistance = Math.Max(600f, length * 1.5f);
+        foreach (var (ex, ey) in new[] { MathF.Abs(ax) >= MathF.Abs(ay) ? (1f, 0f) : (0f, 1f), (ax / length, ay / length) })
+        {
+            var (fx, fy) = ey < -0.001f || (MathF.Abs(ey) <= 0.001f && ex < 0f) ? (-ex, -ey) : (ex, ey);
+            foreach (var sign in new[] { 1f, -1f })
+            {
+                var (dx, dy) = (fx * sign, fy * sign);
+                if (MeasureWall(i => (ox - dy * WallRayOffsets[i], oy + dx * WallRayOffsets[i]), dx, dy, z, options, maxDistance) is not { } w
+                    || MathF.Abs(w.Nx * dx + w.Ny * dy) <= 0.97f) continue;
+                return w with { X = ox + dx * w.Distance, Y = oy + dy * w.Distance, Nx = -dx, Ny = -dy };
+            }
+        }
+        return null;
     }
 
     // Látszik-e a felirat pontja (a fal előtt) legalább az egyik kezdőhely szemmagasságából: semmi nincs közöttük, és a

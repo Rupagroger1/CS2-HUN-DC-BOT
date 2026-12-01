@@ -450,7 +450,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             (+Y, illetve +X), a két végfal közé, középre kerül. Ez a terem alakjától függ, nem a kezdőhelyektől (azok
             arénánként kicsit máshol vannak), így az egymás eltolt másolataiként épített arénákban mindenhol ugyanott van.
             A magasság pályánként egy (Height, 80 vagy 56 egység: az első, amelyen az arénák háromnegyedében megvan a fal).
-            Ferde vagy nyitott teremben a legközelebbi egyenes oldalfal. A napló a sikertelen sugarakat is kiírja.
+            Elforgatott teremben (Redline) a falakat a kezdőhelyek tengelye mentén méri. A pont csak akkor jó, ha a kezdőhelyek
+            közti szakasz valamelyik pontjáról szemmagasságból látszik (a nagy középső fedezék mellett is; a szomszéd aréna
+            padlója alá került pont nem). Ha egy pályán az arénák több mint negyedében nincs oldalfal (am_india, am_arctic,
+            am_snow, am_iceworld: az arénák egy közös hosszú teremben állnak), az egész pályán a kezdőhely mögötti falra
+            kerül, a fejek fölé (170/140 egység). A napló az elhelyezés módját, két mintát és az első felirat nélküli aréna
+            sugarait is kiírja.
             Korábbi változatok (2026-12-01, a tulajdonos visszajelzései alapján): `above` (az aréna közepe fölött lebegve:
             „nagyon zavaró”), `floor` (a padlón a kezdőhelyek előtt: a ládák alá került).
           - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
