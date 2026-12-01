@@ -176,6 +176,8 @@ public sealed partial class CS2HUNPlugin
         ResetNoBotMap();
         if (Config.Arena.FillBot) Server.ExecuteCommand("bot_quota 0");
         _visibilityLoggedAt.Clear();
+        // A pályaváltás az entitásokat úgyis törli; a lista ürül.
+        _brandTexts.Clear();
     }
 
     private void BuildArenas()
@@ -192,6 +194,8 @@ public sealed partial class CS2HUNPlugin
         }
         _arenaList = ArenaLayout.Build(spots);
         Logger.LogInformation("CS2HUN: {Map}: {Arenas} aréna ({Spots} kezdőpontból).", Server.MapName, _arenaList.Count, spots.Count);
+        // A CS2HUN.HU felirat az arénák fölé (ArenaBranding.cs).
+        PlaceBranding();
         // Aki már fent van (pl. újratöltés), a várakozók közé.
         foreach (var player in ArenaPlayers()) JoinArena(player);
     }
@@ -675,6 +679,8 @@ public sealed partial class CS2HUNPlugin
         _placeOnSpawn.Clear();
         _matchmaker.Clear();
         foreach (var player in ArenaPlayers()) JoinArena(player);
+        // A kör újraindítása a plugin entitásait is törli: a felirat újra (a pálya entitásai a következő pillanatra készek).
+        AddTimer(0.5f, () => ArenaSafely(PlaceBranding));
     }
 
     // Noscope kör: a mesterlövész-fegyver másodlagos „lövése” (a távcső) minden képkockán későbbre tolva, így nem nyílik ki.
