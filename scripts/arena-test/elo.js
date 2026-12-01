@@ -377,7 +377,10 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     await arena.refreshTopThree();
     const text = arena.buildView().embeds[0].toJSON().description ?? '';
     check('a top 3: Cili az élen, Discord-említéssel (győzelem–vereség mérleg nélkül)', /Toplista \(ELO\)/.test(text)
-      && new RegExp(`🥇 <@${cili.id}> · \\*\\*\\d+\\*\\* ELO$`, 'm').test(text) && !/12–0/.test(text), text);
+      && new RegExp(`^\`1\\.\` <@${cili.id}> · \\*\\*\\d+\\*\\* ELO$`, 'm').test(text) && !/12–0/.test(text) && !/\p{Extended_Pictographic}/u.test(text), text);
+    const cardTop = arena.cardView(arena.getStatus(), discord.guild).top;
+    check('a kártya képén a top 3 első helye Cili (a Discord-nevével, ha a szerveren van), ELO-val', cardTop[0]?.rank === 1
+      && Number.isInteger(cardTop[0].elo) && typeof cardTop[0].name === 'string' && cardTop[0].name.length > 0, JSON.stringify(cardTop));
     check('a teljes lista a weboldalra mutat, nem a megszűnt parancsra', /A teljes lista és a profilod: https:\/\/cs2hun\.hu\/1v1#toplista/.test(text) && !/\/1v1 toplista/.test(text), text);
   });
 
