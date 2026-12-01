@@ -142,25 +142,21 @@ public sealed partial class CS2HUNPlugin
     {
         var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
         var spots = new List<WallSpot?[]>();
+        var traces = new List<string>();
         for (var a = 0; a < _arenaList.Count; a++)
         {
             var arena = _arenaList[a];
-            if (a == 0)
-            {
-                var all = arena.Ct.Concat(arena.T).ToList();
-                _brandTrace = new System.Text.StringBuilder($"1. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
-            }
+            // Hibakereséshez minden aréna sugarai; a naplóba az első aréna és az első felirat nélküli aréna kerül.
+            _brandTrace = new System.Text.StringBuilder($"{a + 1}. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
             spots.Add(heights.Select(h =>
             {
                 _brandTrace?.Append($" | h{h:0}:");
                 return RoomWallSpot(arena, h);
             }).ToArray());
-            if (a == 0)
-            {
-                _brandSamples.Add(_brandTrace!.ToString());
-                _brandTrace = null;
-            }
+            traces.Add(_brandTrace.ToString());
+            _brandTrace = null;
         }
+        _brandSamples.Add(traces[0]);
         var chosen = Enumerable.Range(0, heights.Length)
             .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _arenaList.Count * 3, -1);
         var placed = 0;
@@ -174,7 +170,11 @@ public sealed partial class CS2HUNPlugin
             var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
             var hit = order.Select(i => (Index: i, Spot: spots[a][i]))
                 .FirstOrDefault(x => x.Spot is { } v && VisibleFromSpawn(arena, v, floorZ + heights[x.Index]));
-            if (hit.Spot is not { } spot) continue;
+            if (hit.Spot is not { } spot)
+            {
+                if (!_brandSamples.Any(x => x.StartsWith("hiba – "))) _brandSamples.Add("hiba – " + traces[a]);
+                continue;
+            }
             var z = floorZ + heights[hit.Index];
             // Hibakereséshez pályánként az első két aréna: kezdőhely → felirat (a naplóban a felirat sora után).
             if (a < 2) _brandSamples.Add($"{a + 1}. aréna: CT ({arena.Ct[0].X:0},{arena.Ct[0].Y:0},{arena.Ct[0].Z:0}) → felirat ({spot.X:0},{spot.Y:0},{z:0})");
@@ -223,7 +223,7 @@ public sealed partial class CS2HUNPlugin
             if (!hit.IsAllSolid && (!hit.DidHit() || hit.Fraction >= 0.995f)) return true;
         }
         _brandMiss["hidden"] = _brandMiss.GetValueOrDefault("hidden") + 1;
-        if (arena == _arenaList[0] && _brandSamples.Count < 6) _brandSamples.Add($"1. aréna: takart pont ({target.X:0},{target.Y:0},{target.Z:0})");
+        if (_brandSamples.Count(x => x.Contains("takart pont")) < 4) _brandSamples.Add($"{_arenaList.IndexOf(arena) + 1}. aréna: takart pont ({target.X:0},{target.Y:0},{target.Z:0})");
         return false;
     }
 
