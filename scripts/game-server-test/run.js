@@ -1093,6 +1093,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('kiegészítők: az admin plugin a játékszerver MySQL-adatbázisát használja, magyar idővel',
       sa.DatabaseConfig?.DatabaseType === 'MySQL' && sa.DatabaseConfig.DatabaseName === 's7_arena' && sa.DatabaseConfig.DatabaseUser === 'u7_kamu'
       && sa.DatabaseConfig.DatabasePassword === DB_PASSWORD && sa.DatabaseConfig.DatabasePort === 3306 && sa.Timezone === 'Europe/Budapest', JSON.stringify(sa));
+    // Az !admin „Pályaváltás” menüje a gyűjtemény pályáival, a pályalista sorrendjében (2026-12-01).
+    const maplistEntries = maplist.split('\n').filter((l) => l && !l.startsWith('//')).map((l) => l.split(':'));
+    check('kiegészítők: az admin pályaváltó menüje a gyűjtemény pályáit mutatja, sorrendben (WorkshopMaps)',
+      maplistEntries.length > 0 && JSON.stringify(Object.entries(sa.WorkshopMaps ?? {})) === JSON.stringify(maplistEntries.map(([n, id]) => [n, Number(id)]))
+      && Array.isArray(sa.DefaultMaps) && sa.DefaultMaps.length === 0, JSON.stringify({ WorkshopMaps: sa.WorkshopMaps, DefaultMaps: sa.DefaultMaps }));
     check('kiegészítők: az admin plugin magyarul, [CS2-HUN] előtaggal minden nyelven', panel.files.get(`${SA_LANG}/hu.json`)?.content === REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_prefix === JSON.parse(REPO_FILE('lang', 'CS2-SimpleAdmin', 'hu.json')).sa_prefix
       && JSON.parse(panel.files.get(`${SA_LANG}/en.json`).content).sa_kick === 'Kick');

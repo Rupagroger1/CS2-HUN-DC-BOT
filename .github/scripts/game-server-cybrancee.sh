@@ -1055,8 +1055,15 @@ write_addon_configs() {
   if ! jq -e 'type == "object"' "${WORK}/sa.in.json" > /dev/null 2>&1; then
     echo '{"ConfigVersion": 25}' > "${WORK}/sa.in.json"
   fi
-  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq '
-    .DatabaseConfig = ((.DatabaseConfig // {}) + {
+  # Az !admin „Pályaváltás” menüje (a tulajdonos kérése, 2026-12-01: „az adminoknak lehessen bármikor pályát váltani”):
+  # a SimpleAdmin csak a beállításában felsorolt pályákat mutatja (WorkshopMaps: név → Workshop-azonosító), ez eddig
+  # üres volt. A gyűjtemény pályái, a szavazáséval azonos sorrendben; gyári pálya nincs (DefaultMaps üres).
+  grep -v '^//' "$maplist" | jq -R -s 'split("\n") | map(select(length > 0) | split(":") | {key: .[0], value: (.[1] | tonumber)}) | from_entries' \
+    > "${WORK}/sa.maps.json"
+  echo "Admin pályaváltás (!admin): $(jq -r 'keys_unsorted | join(", ")' "${WORK}/sa.maps.json")"
+  DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" jq --slurpfile maps "${WORK}/sa.maps.json" '
+    .WorkshopMaps = $maps[0] | .DefaultMaps = []
+    | .DatabaseConfig = ((.DatabaseConfig // {}) + {
       DatabaseType: "MySQL", DatabaseHost: env.DB_HOST, DatabasePort: (env.DB_PORT | tonumber),
       DatabaseUser: env.DB_USER, DatabasePassword: env.DB_PASS, DatabaseName: env.DB_NAME,
       DatabaseSSlMode: (.DatabaseConfig.DatabaseSSlMode // "preferred")

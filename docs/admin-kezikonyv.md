@@ -110,6 +110,8 @@ csak a fent lévő adminok látják. Ezt mondd el nekik, ha kérdezik.
 
 - `!map <pálya>` vagy `!wsmap <Workshop-név vagy azonosító>` – pályaváltás. Inkább hagyd a játékosokra (`!rtv`,
   pályaszavazás); csak hibás pályánál vagy üres szervernél válts.
+- `!admin` → **Pályaváltás**: menüből, a Workshop-gyűjtemény pályái közül (a pályaszavazás sorrendjében, „(WS)”
+  jelöléssel), azonnal. A listát az `install-addons` frissíti a gyűjteményből (2026-12-01-ig üres volt).
 - `!rr` – a kör (játék) újraindítása · `!vote "Kérdés?" "Igen" "Nem"` – szavazás.
 - `!slay <név>` – megöli; `!slap <név> [sebzés]` – meglöki. Csak indokolt esetben (pl. beragadt játékos), szórakozásból
   soha.
