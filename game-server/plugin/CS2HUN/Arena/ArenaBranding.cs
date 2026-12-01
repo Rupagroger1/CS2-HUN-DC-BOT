@@ -117,6 +117,18 @@ public sealed partial class CS2HUNPlugin
     // oldalfalak felé) sugárkövetéssel keressük a falat, és a fal elé, a legmagasabb kezdőpont fölött Height egységgel
     // (fejmagasság fölött) kerül, a fal felől olvashatóan. Így nem a játékosok mögött van (nem takar célzás közben).
     // Ha egyik oldalon sincs közel függőleges fal (2500 egységen belül), az aréna kimarad.
+    // A falfelirat helye (2026-12-01, a tulajdonos észrevétele: „ugyanaz a pálya, de a CS2HUN.HU mindegyik arénában máshol
+    // van, nem egy fix helyen”). Eddig az első akadályra került, amit egy oldalra néző sugár eltalált (egyik arénában
+    // egy oszlopra, a másikban a házfalra). Most minden oldalfalat sugársorral mér végig (a T–CT tengely mentén 0,2–0,8
+    // között hét sugár, a tengelyre merőlegesen): fal csak az, ahol legalább FlatWallRays sugár ugyanabban a távolságban
+    // (±WallTolerance) ér falat, és a fal szemben áll a sugárral. Az oszlop, láda rövidebb távolságot ad, és kiesik.
+    // A felirat a fal egyező szakaszának közepére kerül, és a két oldal közül arra, ahol több
+    // sugár egyezik (egyenlőségnél a közelebbi fal) – egyforma arénákban így mindig ugyanoda. Ha oldalt
+    // nincs ilyen fal, ugyanígy a két kezdőhely mögötti falat keresi.
+    private const int FlatWallRays = 3;
+    private const float WallTolerance = 12f;
+    private static readonly float[] WallRayFractions = { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f };
+
     private bool PlaceWallText(ArenaSpots arena, List<(string Text, Color Color, float Offset)> lines, float height,
         float fontSize, float unitsPerPx)
     {
@@ -133,45 +145,79 @@ public sealed partial class CS2HUNPlugin
         var ux = ax / length;
         var uy = ay / length;
         var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
-        // Előbb az oldalfalak (a T–CT tengelyre merőlegesen), és csak ha ott nincs, a két kezdőhely mögötti fal; több
-        // magasságban (2026-12-01: az aréna-pályák falai gyakran alacsonyabbak a fejmagasság fölötti 110 egységnél – ott a
-        // sugár átment fölöttük, és egy falat sem talált).
-        var directions = new[] { (-uy, ux), (uy, -ux), (ux, uy), (-ux, -uy) };
         var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
-        foreach (var (dx, dy) in directions)
+        // Az aréna falai a két kezdőhely távolságához mérten közel vannak; ennél messzebb már egy másik aréna fala lenne.
+        var maxDistance = Math.Max(600f, length * 1.5f);
+        foreach (var h in heights)
         {
-            foreach (var h in heights)
+            var z = floorZ + h;
+            // Oldalfalak: a tengely mentén eltolt kezdőpontok, merőleges sugarak.
+            var side = new[] { (-uy, ux), (uy, -ux) }
+                .Select(d => MeasureWall(i => (tx + ax * WallRayFractions[i], ty + ay * WallRayFractions[i]), d.Item1, d.Item2, z, options, maxDistance))
+                .Where(w => w != null).Select(w => w!.Value)
+                .OrderByDescending(w => w.Agree).ThenBy(w => w.Distance).FirstOrDefault();
+            if (side.Agree == 0)
             {
-                var z = floorZ + h;
-                foreach (var f in new[] { 0.5f, 0.35f, 0.65f })
-                {
-                    var start = new Vector(tx + ax * f, ty + ay * f, z);
-                    var end = new Vector(start.X + dx * 2500f, start.Y + dy * 2500f, z);
-                    var hit = Trace.TraceEndShape(start, end, null!, options);
-                    if (hit.IsAllSolid) { _brandMiss["solid"] = _brandMiss.GetValueOrDefault("solid") + 1; continue; }
-                    if (!hit.DidHit() || hit.Fraction <= 0f || hit.Fraction >= 1f) { _brandMiss["nohit"] = _brandMiss.GetValueOrDefault("nohit") + 1; continue; }
-                    var normal = hit.Normal;
-                    if (normal == null || MathF.Abs(normal.Z) > 0.5f) { _brandMiss["normal"] = _brandMiss.GetValueOrDefault("normal") + 1; continue; }
-                    var nx = normal.X;
-                    var ny = normal.Y;
-                    var nl = MathF.Sqrt(nx * nx + ny * ny);
-                    if (nl < 0.5f) { _brandMiss["normal"] = _brandMiss.GetValueOrDefault("normal") + 1; continue; }
-                    nx /= nl;
-                    ny /= nl;
-                    var point = hit.EndPos;
-                    // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
-                    var viewerYaw = MathF.Atan2(-ny, -nx) * 180f / MathF.PI;
-                    foreach (var (text, color, offset) in lines)
-                    {
-                        SpawnBrandText(text, color, fontSize, unitsPerPx,
-                            new Vector(point.X + nx * 2f, point.Y + ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
-                            PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
-                    }
-                    return true;
-                }
+                // A kezdőhelyek mögött: a kezdőhely középpontjából, a tengelyre merőlegesen eltolt kezdőpontok.
+                side = new[] { (tx, ty, -ux, -uy), (cx, cy, ux, uy) }
+                    .Select(b => MeasureWall(i => (b.Item1 - uy * (WallRayFractions[i] - 0.5f) * 160f, b.Item2 + ux * (WallRayFractions[i] - 0.5f) * 160f),
+                        b.Item3, b.Item4, z, options, maxDistance))
+                    .Where(w => w != null).Select(w => w!.Value)
+                    .OrderByDescending(w => w.Agree).ThenBy(w => w.Distance).FirstOrDefault();
             }
+            if (side.Agree == 0) continue;
+            // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
+            var viewerYaw = MathF.Atan2(-side.Ny, -side.Nx) * 180f / MathF.PI;
+            foreach (var (text, color, offset) in lines)
+            {
+                SpawnBrandText(text, color, fontSize, unitsPerPx,
+                    new Vector(side.X + side.Nx * 2f, side.Y + side.Ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
+                    PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
+            }
+            return true;
         }
         return false;
+    }
+
+    private readonly record struct WallSpot(int Agree, float Distance, float X, float Y, float Nx, float Ny);
+
+    // Egy irányban a sugársor: a legközelebbi olyan távolság (legfeljebb maxDistance), ahol legalább FlatWallRays sugár
+    // egyezik; a pont az egyező sugarak találatainak közepe.
+    private WallSpot? MeasureWall(Func<int, (float X, float Y)> origin, float dx, float dy, float z, TraceOptions options, float maxDistance)
+    {
+        var hits = new List<(int Index, float Distance, float X, float Y, float Nx, float Ny)>();
+        for (var i = 0; i < WallRayFractions.Length; i++)
+        {
+            var (ox, oy) = origin(i);
+            var start = new Vector(ox, oy, z);
+            var end = new Vector(ox + dx * 2500f, oy + dy * 2500f, z);
+            var hit = Trace.TraceEndShape(start, end, null!, options);
+            if (hit.IsAllSolid) { _brandMiss["solid"] = _brandMiss.GetValueOrDefault("solid") + 1; continue; }
+            if (!hit.DidHit() || hit.Fraction <= 0f || hit.Fraction >= 1f) { _brandMiss["nohit"] = _brandMiss.GetValueOrDefault("nohit") + 1; continue; }
+            var normal = hit.Normal;
+            if (normal == null) continue;
+            var nl = MathF.Sqrt(normal.X * normal.X + normal.Y * normal.Y);
+            // Függőleges, a sugárral szemben álló fal (legfeljebb ~35°-os ferdeség).
+            if (MathF.Abs(normal.Z) > 0.3f || nl < 0.5f || (normal.X * dx + normal.Y * dy) / nl > -0.8f)
+            {
+                _brandMiss["normal"] = _brandMiss.GetValueOrDefault("normal") + 1;
+                continue;
+            }
+            hits.Add((i, hit.Fraction * 2500f, hit.EndPos.X, hit.EndPos.Y, normal.X / nl, normal.Y / nl));
+        }
+        // A legközelebbi egyenes fal (a túl magas sugár így sem a szomszéd aréna falára kerül, ha a sajátja megvan).
+        foreach (var candidate in hits.Select(h => h.Distance).Where(d => d <= maxDistance).OrderBy(d => d))
+        {
+            var agree = hits.Where(h => MathF.Abs(h.Distance - candidate) <= WallTolerance).ToList();
+            if (agree.Count < FlatWallRays) continue;
+            // A fal egyező szakaszának közepe (tükrözött arénában is ugyanaz a pont), az átlagos normállal.
+            var nx = agree.Average(h => h.Nx);
+            var ny = agree.Average(h => h.Ny);
+            var nl = MathF.Sqrt(nx * nx + ny * ny);
+            if (nl < 0.5f) continue;
+            return new WallSpot(agree.Count, agree.Average(h => h.Distance), agree.Average(h => h.X), agree.Average(h => h.Y), nx / nl, ny / nl);
+        }
+        return null;
     }
 
     // Laposan a padlón, a kezdőhely előtt: a betűk teteje a játékos nézési iránya felé (a kezdőhely felől olvasható), a
