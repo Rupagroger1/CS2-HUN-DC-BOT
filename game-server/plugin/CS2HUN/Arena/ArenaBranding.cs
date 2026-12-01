@@ -197,14 +197,29 @@ public sealed partial class CS2HUNPlugin
     {
         var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
         var target = new Vector(spot.X + spot.Nx * 8f, spot.Y + spot.Ny * 8f, z);
-        foreach (var s in arena.Ct.Concat(arena.T))
+        // Nézőpontok szemmagasságban: a kezdőhelyek, és a köztük lévő szakasz negyedei, a faltól el is tolva (2026-12-01:
+        // több pályán az aréna közepén nagy fedezék áll, a kezdőhelyekről az takarta a falat). Elég, ha egyikből látszik –
+        // a szomszéd aréna padlója alá került pont egyikből sem.
+        var t = arena.T[0];
+        var c = arena.Ct[0];
+        var eye = Math.Max(t.Z, c.Z) + 64f;
+        var points = new List<Vector> { new(t.X, t.Y, t.Z + 64f), new(c.X, c.Y, c.Z + 64f) };
+        foreach (var f in new[] { 0.25f, 0.5f, 0.75f })
         {
-            var dx = target.X - s.X;
-            var dy = target.Y - s.Y;
-            var dz = target.Z - (s.Z + 64f);
+            var px = t.X + (c.X - t.X) * f;
+            var py = t.Y + (c.Y - t.Y) * f;
+            points.Add(new Vector(px, py, eye));
+            points.Add(new Vector(px + spot.Nx * 96f, py + spot.Ny * 96f, eye));
+            points.Add(new Vector(px - spot.Nx * 96f, py - spot.Ny * 96f, eye));
+        }
+        foreach (var from in points)
+        {
+            var dx = target.X - from.X;
+            var dy = target.Y - from.Y;
+            var dz = target.Z - from.Z;
             var length = MathF.Sqrt(dx * dx + dy * dy + dz * dz);
             if (length < 1f || length > 1500f) continue;
-            var hit = Trace.TraceEndShape(new Vector(s.X, s.Y, s.Z + 64f), target, null!, options);
+            var hit = Trace.TraceEndShape(from, target, null!, options);
             if (!hit.IsAllSolid && (!hit.DidHit() || hit.Fraction >= 0.995f)) return true;
         }
         _brandMiss["hidden"] = _brandMiss.GetValueOrDefault("hidden") + 1;
@@ -222,44 +237,55 @@ public sealed partial class CS2HUNPlugin
         var z = spawns.Max(s => s.Z) + height;
         var ax = arena.Ct.Average(s => s.X) - arena.T.Average(s => s.X);
         var ay = arena.Ct.Average(s => s.Y) - arena.T.Average(s => s.Y);
-        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
-        var maxDistance = Math.Max(600f, MathF.Sqrt(ax * ax + ay * ay) * 1.5f);
-        // A négy fal: +X, -X, +Y, -Y (a sugarak a merőleges tengely mentén eltolva).
-        var px = MeasureWall(i => (ox, oy + WallRayOffsets[i]), 1f, 0f, z, options, maxDistance);
-        var nx = MeasureWall(i => (ox, oy + WallRayOffsets[i]), -1f, 0f, z, options, maxDistance);
-        var py = MeasureWall(i => (ox + WallRayOffsets[i], oy), 0f, 1f, z, options, maxDistance);
-        var ny = MeasureWall(i => (ox + WallRayOffsets[i], oy), 0f, -1f, z, options, maxDistance);
-        static bool Square(WallSpot? w, float wx, float wy) => w is { } v && MathF.Abs(v.Nx * wx + v.Ny * wy) > 0.97f;
-        var alongX = MathF.Abs(ax) >= MathF.Abs(ay);
-        if (alongX)
-        {
-            // A tengely X irányú: a hosszanti falak a ±Y falak, a terem közepe X-ben a két végfal között.
-            var wall = Square(py, 0, 1) ? py : Square(ny, 0, 1) ? ny : null;
-            if (wall is { } w && Square(px, 1, 0) && Square(nx, 1, 0))
-            {
-                var mid = ((ox + px!.Value.Distance) + (ox - nx!.Value.Distance)) / 2f;
-                var plane = w.Ny < 0 ? oy + w.Distance : oy - w.Distance;
-                return w with { X = mid, Y = plane, Nx = 0f, Ny = w.Ny < 0 ? -1f : 1f };
-            }
-        }
-        else
-        {
-            var wall = Square(px, 1, 0) ? px : Square(nx, 1, 0) ? nx : null;
-            if (wall is { } w && Square(py, 0, 1) && Square(ny, 0, 1))
-            {
-                var mid = ((oy + py!.Value.Distance) + (oy - ny!.Value.Distance)) / 2f;
-                var plane = w.Nx < 0 ? ox + w.Distance : ox - w.Distance;
-                return w with { X = plane, Y = mid, Nx = w.Nx < 0 ? -1f : 1f, Ny = 0f };
-            }
-        }
-        // Ferde vagy nyitott terem: a legközelebbi egyenes oldalfal (a tengelyre merőlegesen).
         var length = MathF.Sqrt(ax * ax + ay * ay);
         if (length < 1f) return null;
-        var (sx, sy) = (-ay / length, ax / length);
-        return new[] { MeasureWall(i => (ox + ax / length * WallRayOffsets[i], oy + ay / length * WallRayOffsets[i]), sx, sy, z, options, maxDistance),
-                MeasureWall(i => (ox + ax / length * WallRayOffsets[i], oy + ay / length * WallRayOffsets[i]), -sx, -sy, z, options, maxDistance) }
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+        var maxDistance = Math.Max(600f, length * 1.5f);
+        // 1. A világtengelyekhez igazított terem (a legtöbb pálya): a kezdőhelyek tengelyéhez közelebbi világtengely mentén.
+        //    Ez nem függ a kezdőhelyek pontos helyétől, így az eltolt másolat-arénákban mindenhol ugyanott van.
+        var (e1x, e1y) = MathF.Abs(ax) >= MathF.Abs(ay) ? (1f, 0f) : (0f, 1f);
+        var room = MeasureRoom(ox, oy, z, e1x, e1y, options, maxDistance);
+        if (room != null) return room;
+        // 2. Elforgatott terem (pl. a Redline arénái): a kezdőhelyek tengelye mentén.
+        var (ux, uy) = (ax / length, ay / length);
+        room = MeasureRoom(ox, oy, z, ux, uy, options, maxDistance);
+        if (room != null) return room;
+        // 3. Nyitott terem: a legközelebbi egyenes oldalfal (a tengelyre merőlegesen).
+        var (sx, sy) = (-uy, ux);
+        return new[] { MeasureWall(i => (ox + ux * WallRayOffsets[i], oy + uy * WallRayOffsets[i]), sx, sy, z, options, maxDistance),
+                MeasureWall(i => (ox + ux * WallRayOffsets[i], oy + uy * WallRayOffsets[i]), -sx, -sy, z, options, maxDistance) }
             .Where(w => w != null).Select(w => w!.Value)
             .OrderByDescending(w => w.Agree).ThenBy(w => w.Distance).Cast<WallSpot?>().FirstOrDefault();
+    }
+
+    // A terem négy fala az (e1, e2) keretben (e1: a kezdőhelyek tengelye felé, e2 rá merőleges, a pozitív világtengely
+    // felé fordítva). A felirat a +e2 (ha az nincs, a -e2) hosszanti fal közepére kerül, e1 mentén a két végfal között.
+    private WallSpot? MeasureRoom(float ox, float oy, float z, float e1x, float e1y, TraceOptions options, float maxDistance)
+    {
+        var (e2x, e2y) = (-e1y, e1x);
+        if (e2y < -0.001f || (MathF.Abs(e2y) <= 0.001f && e2x < 0f)) (e2x, e2y) = (-e2x, -e2y);
+        WallSpot? Wall(float dx, float dy, float px, float py) =>
+            MeasureWall(i => (ox + px * WallRayOffsets[i], oy + py * WallRayOffsets[i]), dx, dy, z, options, maxDistance) is { } w
+            && MathF.Abs(w.Nx * dx + w.Ny * dy) > 0.97f ? w : null;
+        var end1 = Wall(e1x, e1y, e2x, e2y);
+        var end2 = Wall(-e1x, -e1y, e2x, e2y);
+        if (end1 == null || end2 == null) return null;
+        var side = Wall(e2x, e2y, e1x, e1y);
+        var sign = 1f;
+        if (side == null)
+        {
+            side = Wall(-e2x, -e2y, e1x, e1y);
+            sign = -1f;
+        }
+        if (side is not { } wall) return null;
+        var mid = (end1.Value.Distance - end2.Value.Distance) / 2f;
+        return wall with
+        {
+            X = ox + e1x * mid + e2x * sign * wall.Distance,
+            Y = oy + e1y * mid + e2y * sign * wall.Distance,
+            Nx = -e2x * sign,
+            Ny = -e2y * sign,
+        };
     }
 
     // Egy irányban a sugársor: a legközelebbi olyan távolság (legfeljebb maxDistance), ahol legalább FlatWallRays sugár
