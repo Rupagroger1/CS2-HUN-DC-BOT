@@ -42,7 +42,8 @@ public sealed class CS2HUNConfig : BasePluginConfig
     [JsonPropertyName("ScoreboardRank")] public string ScoreboardRank { get; set; } = "skillgroup";
 
     // A rangképek ELO-határai: az 1. fokozat (Silver I) ez alatt, a 2.–18. fokozat (Silver II … Global Elite) ettől
-    // kezdve. Növekvő, 17 szám. A kezdő 1000 ELO a Gold Nova II.
+    // kezdve. Növekvő, 17 szám. 2026-12-01 óta 0-tól, 35 pontonként: a kezdő 0 ELO a Silver I (a szerveren lévő értéket
+    // az install-addons a game-server/configs/arena.json-ból írja felül).
     [JsonPropertyName("SkillGroupElo")] public List<int> SkillGroupElo { get; set; } = DefaultSkillGroupElo();
 
     // A belépési üzenetben az ország (GeoIp.cs, MmdbReader.cs). Az adatbázis útja a plugin mappájához képest.
@@ -56,7 +57,7 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     public static List<int> DefaultSkillGroupElo() => new()
     {
-        700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500,
+        35, 70, 105, 140, 175, 210, 245, 280, 315, 350, 385, 420, 455, 490, 525, 560, 595,
     };
     [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
 

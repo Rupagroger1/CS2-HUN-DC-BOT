@@ -64,7 +64,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - ha a frissítés kivette a `gameinfo.gi` Metamod-sorát, visszaírja, és még egyszer újraindítja;
     - ellenőrzi, hogy a pluginok betöltődtek, a szerver válaszol, és a Steam újra listázza.
   - **Mikor nem indít újra:**
-    - ha játékos van fent (a botok nem számítanak): a következő ellenőrzéskor újra megnézi;
+    - ha játékos van fent (a botok nem számítanak): a következő ellenőrzéskor újra megnézi. **Kényszerített frissítés**
+      (2026-12-01, az 1v1 nyitásakor): kézzel futtatva `update`, `value: force` – ha a szerver elavult, a fent lévők a
+      chatben figyelmeztetést kapnak („a szerver 60 mp múlva újraindul”), és utána akkor is újraindul. Friss szervert nem
+      indít újra; az ütemezett ellenőrzés sosem kényszerít;
     - ha egy másik futás (pl. egy kézi telepítés) épp dolgozik vagy vár a szerveren;
     - ha a Steam más okból utasítja el a szervert (nem a változat miatt; pl. a GSLT-token gondja). Ilyenkor csak figyelmeztet.
   - **Ha nem sikerül** (újraindítás után is elavult, vagy a pluginok nem töltődtek be), a futás piros, és a GitHub
@@ -240,19 +243,21 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
-      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; a kezdő 1000 ELO a Gold Nova II):
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-01 óta 0-tól, 35 pontonként, a kezdő 0 ELO a
+      Silver I; a szerverre az `install-addons` viszi fel a `game-server/configs/arena.json`-ból, a szerveren lévő régi
+      listát felülírva, hogy a bot és a weboldal határaival egyezzen):
 
       | ELO | Rang | ELO | Rang |
       | --- | --- | --- | --- |
-      | 700 alatt | Silver I | 1100– | Gold Nova Master |
-      | 700– | Silver II | 1150– | Master Guardian I |
-      | 750– | Silver III | 1200– | Master Guardian II |
-      | 800– | Silver IV | 1250– | Master Guardian Elite |
-      | 850– | Silver Elite | 1300– | Distinguished Master Guardian |
-      | 900– | Silver Elite Master | 1350– | Legendary Eagle |
-      | 950– | Gold Nova I | 1400– | Legendary Eagle Master |
-      | 1000– | Gold Nova II | 1450– | Supreme Master First Class |
-      | 1050– | Gold Nova III | 1500– | Global Elite |
+      | 0– (kezdés) | Silver I | 315– | Gold Nova Master |
+      | 35– | Silver II | 350– | Master Guardian I |
+      | 70– | Silver III | 385– | Master Guardian II |
+      | 105– | Silver IV | 420– | Master Guardian Elite |
+      | 140– | Silver Elite | 455– | Distinguished Master Guardian |
+      | 175– | Silver Elite Master | 490– | Legendary Eagle |
+      | 210– | Gold Nova I | 525– | Legendary Eagle Master |
+      | 245– | Gold Nova II | 560– | Supreme Master First Class |
+      | 280– | Gold Nova III | 595– | Global Elite |
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
       - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
@@ -758,8 +763,14 @@ egy ellen.
 
 ### Pontszámítás
 
-- Mindenki **1000** ponttal indul. Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot
-  kap, a vesztes −16-ot veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24).
+- Mindenki **0** ponttal, **Silver I**-ről indul (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről).
+  Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot kap, a vesztes −16-ot veszít; az
+  esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24). **0 alá senki nem eshet:** ha
+  a vesztesnek kevesebb pontja van, mint a veszteség, 0-ra áll (a győztes akkor is megkapja a teljes pontját, ezért a
+  pontok összege lassan nő).
+- **Átállás (2026-12-01):** az 1. szezon éjfélkor 1000 ELO-val indult; a bot a 0-s kezdésre egyszer átállít mindenkit
+  (0 ELO, 0–0; előtte adatbázis-mentés, `ensureZeroBase`, jelző: `app_state` `arena_zero_base:<szerver>`). A lezárt
+  Tesztszezon eredménye marad.
 - **Fejlövés:** fejlövéses győzelemért a győztes **+1** pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke
   mintájára); a vesztestől ezért nem von le többet.
 - **Minden párbaj számít** (a tulajdonos döntése, 2026-11-08: „Ne írja ezt ki, minden párbaj számítson!”): nincs napi
@@ -781,7 +792,7 @@ egy ellen.
   2. egy tranzakcióban a mostani állás a lezárt szezon végeredménye lesz (`arena_season_results`: ELO, legjobb ELO,
      győzelem, vereség, helyezés – ahogy a toplistán volt, a 10 párbaj alattiak helyezés nélkül), és bekerül a két
      szezon az `arena_seasons` táblába;
-  3. mindenki 1000 ELO-ról, 0–0-ról indul. A nevek, a Steam-összekötések és a párbajnapló megmaradnak.
+  3. mindenki 0 ELO-ról (Silver I), 0–0-ról indul. A nevek, a Steam-összekötések és a párbajnapló megmaradnak.
   A szezon sora jelzi, hogy a váltás megtörtént: újraindítás után sem fut le még egyszer.
 - **Ahol látszik:**
   - a toplista (a weboldal 1v1 és toplista oldala) a futó szezoné, a fejlécében a neve

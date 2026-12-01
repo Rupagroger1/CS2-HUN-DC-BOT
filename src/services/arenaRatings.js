@@ -1,8 +1,10 @@
 // A közösségi 1v1 szerver ELO-rendszere: a megnyert párbajokból (arenaLog.js) számolja a játékosok pontjait, és ebből
 // készül a toplista (az állapotkártya, cs2hun.hu/1v1) és a játékosprofil (cs2hun.hu/jatekos).
 //
-// - Mindenki 1000 ponttal indul; egy párbaj a klasszikus ELO-képlettel K = 32-vel számol: az esélyesebb győzelme
-//   kevesebbet ér, a meglepetés többet. Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont).
+// - Mindenki 0 ponttal indul, Silver I-ről (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről); egy
+//   párbaj a klasszikus ELO-képlettel K = 32-vel számol: az esélyesebb győzelme kevesebbet ér, a meglepetés többet.
+//   Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont), de a vesztes 0 alá nem mehet (ilyenkor kevesebbet
+//   veszít; a győztes akkor is megkapja a pontját).
 // - Fejlövéses győzelemért a győztes +1 pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke mintájára); a
 //   vesztestől ezért nem von le többet. A párbajnaplóban a „rated” mező: 0 = nem számított, 1 = számított, 2 = számított,
 //   és fejlövés-bónusz is járt (így nem kellett új oszlop; az elo_change továbbra is a vesztes vesztesége).
@@ -19,11 +21,13 @@
 // - Szezonok (a tulajdonos döntése, 2026-11-13: a december 1-jei nyitáskor új szezon, a tesztidőszak archiválva):
 //   ARENA_SEASON (alap 1) és ARENA_SEASON_START (alap 2026-12-01 0:00, magyar idő). A kezdéskor egyszer (ensureSeason):
 //   adatbázis-mentés, a mostani állás a lezárt szezon végeredménye lesz (arena_season_results, helyezéssel), utána
-//   mindenki 1000 ELO-ról és 0–0-ról indul (a név és a Steam-összekötés marad). A párbajnapló nem törlődik; a profil
+//   mindenki 0 ELO-ról és 0–0-ról indul (a név és a Steam-összekötés marad). A párbajnapló nem törlődik; a profil
 //   ELO-görbéje és a legutóbbi párbajok a szezon kezdetétől számítanak. Az 1. szezon előtti neve „Tesztszezon”.
 const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
 
-const START_ELO = 1000;
+const START_ELO = 0;
+// A 0-s kezdésre való egyszeri átállás jelzője (app_state), szerverenként: lásd ensureZeroBase.
+const ZERO_BASE_KEY = 'arena_zero_base';
 const K_FACTOR = 32;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 0 = nincs párkorlát (minden párbaj számít).
@@ -83,6 +87,12 @@ function expectedScore(rating, opponent) {
 // A győztes nyereménye (= a vesztes vesztesége).
 function eloChange(winnerElo, loserElo, k = K_FACTOR) {
   return Math.max(1, Math.round(k * (1 - expectedScore(winnerElo, loserElo))));
+}
+
+// A vesztes vesztesége egy naplózott párbajban: a pontváltozás, de legfeljebb annyi, amennyije volt (0 alá nem mehet).
+function lossOf(row) {
+  const change = toInt(row.eloChange);
+  return row.loserElo == null ? change : Math.min(change, Math.max(0, toInt(row.loserElo)));
 }
 
 function positiveInt(value, fallback) {
@@ -150,6 +160,8 @@ class ArenaRatings {
     this.backup = typeof backup === 'function' ? backup : null;
     this.seasonReady = false;
     this.seasonSwitching = null;
+    this.zeroBaseReady = false;
+    this.zeroBasing = null;
     this.seasonTimer = null;
     // Akik minden rögzített párbajról tudni akarnak (pl. a /kihívás sorozatai); a rögzítést nem várakoztatják meg.
     this.duelListeners = new Set();
@@ -193,7 +205,7 @@ class ArenaRatings {
   // Percenként megnézi, eljött-e a szezonváltás ideje (indításkor rögtön is).
   startSeasonWatch() {
     if (this.seasonTimer || !this.guildId || this.seasonStart === null) return;
-    const run = () => this.ensureSeason().catch((error) => {
+    const run = () => this.ensureSeason().then(() => this.ensureZeroBase()).catch((error) => {
       if (!isDatabaseUnavailableError(error)) console.warn(`1v1: a szezonváltás nem sikerült: ${error.message}`);
     });
     void run();
@@ -208,7 +220,7 @@ class ArenaRatings {
 
   // A szezonváltás, egyszer: ha eljött a kezdete, és még nincs meg a szezon sora. Előtte adatbázis-mentés (ha van), utána
   // egy tranzakcióban: a mostani állás az előző szezon végeredménye (helyezéssel, ahogy a toplistán volt), és mindenki
-  // 1000 ELO-ról, 0–0-ról indul. Újraindítás és többszöri hívás után sem fut le kétszer.
+  // 0 ELO-ról, 0–0-ról indul. Újraindítás és többszöri hívás után sem fut le kétszer.
   async ensureSeason(now = this.now()) {
     if (!this.guildId || this.seasonStart === null || now < this.seasonStart || this.seasonReady) return { status: 'idle' };
     if (this.seasonSwitching) return this.seasonSwitching;
@@ -270,6 +282,11 @@ class ArenaRatings {
           'INSERT INTO arena_seasons (guild_id, season_key, label, started_at, ended_at) VALUES (?, ?, ?, ?, NULL)',
           guildId, current.key, current.label, this.seasonStart,
         );
+        // A váltás már 0-ról indít: a 0-s kezdésre való átállás (ensureZeroBase) itt nem kell még egyszer.
+        await db.run(
+          'INSERT OR IGNORE INTO app_state (state_key, state_json, updated_at) VALUES (?, ?, ?)',
+          `${ZERO_BASE_KEY}:${guildId}`, JSON.stringify({ at: now, season: current.key }), now,
+        );
         return { status: 'switched', archived: rows.length, ranked: rank, from: previous.label, to: current.label };
       });
       this.seasonReady = true;
@@ -281,6 +298,54 @@ class ArenaRatings {
       this.seasonSwitching = null;
     });
     return this.seasonSwitching;
+  }
+
+  // Egyszeri átállás a 0-s kezdésre (a tulajdonos döntése, 2026-12-01: „mindenkinek nullázd az ELO-ját, mindenki nulláról
+  // induljon, Silver I-ről”): az 1. szezon 1000 ELO-val indult, ezért mindenki 0 ELO-ra és 0–0-ra áll (a név, a Steam-
+  // összekötés és a lezárt szezonok eredménye marad). Előtte adatbázis-mentés. A szezon kezdete után, a szezonváltás
+  // után fut; az app_state jelzője miatt újraindítás után sem fut le még egyszer. Szezonváltás nélkül (a próbákban) nem fut.
+  async ensureZeroBase(now = this.now()) {
+    // Csak a szezonváltás után (különben a lezáratlan szezon eredménye archiválás nélkül veszne el).
+    if (!this.guildId || this.seasonStart === null || now < this.seasonStart || this.zeroBaseReady || !this.seasonReady) {
+      return { status: 'idle' };
+    }
+    if (this.zeroBasing) return this.zeroBasing;
+    const guildId = this.guildId;
+    const key = `${ZERO_BASE_KEY}:${guildId}`;
+    const done = async (db) => Boolean(await db.get('SELECT state_key FROM app_state WHERE state_key = ?', key));
+    this.zeroBasing = (async () => {
+      if (await done(await initDatabase())) {
+        this.zeroBaseReady = true;
+        return { status: 'already' };
+      }
+      if (this.backup) {
+        try {
+          await this.backup('1v1: átállás a 0-s ELO-kezdésre');
+        } catch (error) {
+          console.warn(`1v1: az átállás előtti mentés nem sikerült (${error.message}); az átállás így is megtörténik.`);
+        }
+      }
+      const result = await withTransaction('1v1 0-s kezdés', async () => {
+        const db = await initDatabase();
+        if (await done(db)) return { status: 'already' };
+        const count = await db.get('SELECT COUNT(*) AS count FROM arena_players WHERE guild_id = ?', guildId);
+        await db.run(
+          'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0 WHERE guild_id = ?',
+          START_ELO, START_ELO, guildId,
+        );
+        await db.run(
+          'INSERT OR IGNORE INTO app_state (state_key, state_json, updated_at) VALUES (?, ?, ?)',
+          key, JSON.stringify({ at: now }), now,
+        );
+        return { status: 'reset', players: toInt(count?.count) };
+      });
+      this.zeroBaseReady = true;
+      if (result.status === 'reset') console.log(`1v1: átállás a 0-s kezdésre – ${result.players} játékos 0 ELO-ra és 0–0-ra állt.`);
+      return result;
+    })().finally(() => {
+      this.zeroBasing = null;
+    });
+    return this.zeroBasing;
   }
 
   // Egy játékos lezárt szezonjai (a legutóbbi elöl): [{ key, label, elo, bestElo, wins, losses, duels, rank, total }].
@@ -387,6 +452,7 @@ class ArenaRatings {
     // szezonba számítson.
     try {
       await this.ensureSeason();
+      await this.ensureZeroBase();
     } catch (error) {
       if (!isDatabaseUnavailableError(error)) console.warn(`1v1: a szezonváltás nem sikerült: ${error.message}`);
     }
@@ -437,7 +503,9 @@ class ArenaRatings {
         ratedValue, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt,
       );
       const newWinnerElo = winnerElo + change + bonus;
-      const newLoserElo = loserElo - change;
+      // A vesztes 0 alá nem mehet: ilyenkor kevesebbet veszít.
+      const newLoserElo = Math.max(0, loserElo - change);
+      const loss = loserElo - newLoserElo;
       await db.run(
         `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?
          WHERE guild_id = ? AND steam_id64 = ?`,
@@ -454,6 +522,7 @@ class ArenaRatings {
         status: 'recorded',
         rated,
         change,
+        loss,
         bonus,
         headshot: Boolean(headshot),
         pairCount,
@@ -482,7 +551,7 @@ class ArenaRatings {
       loserName: cleanStoredName(loser.name),
       rated: result.rated,
       gain: result.change + result.bonus,
-      loss: result.change,
+      loss: result.loss ?? result.change,
       bonus: result.bonus,
       headshot: result.headshot,
       weapon: weapon ? String(weapon).slice(0, 32) : null,
@@ -595,7 +664,7 @@ class ArenaRatings {
       const won = String(row.winnerId) === String(steamId64);
       const before = won ? toInt(row.winnerElo) : toInt(row.loserElo);
       const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
-      const after = won ? before + toInt(row.eloChange) + bonus : before - toInt(row.eloChange);
+      const after = won ? before + toInt(row.eloChange) + bonus : Math.max(0, before - toInt(row.eloChange));
       if (!points.length) points.push({ at: toInt(row.occurredAt) - 1, elo: before });
       points.push({ at: toInt(row.occurredAt), elo: after });
     }
@@ -608,6 +677,7 @@ class ArenaRatings {
     const db = await initDatabase();
     const rows = await db.all(
       `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
+              d.loser_elo AS loserElo,
               d.weapon AS weapon, d.headshot AS headshot, d.occurred_at AS occurredAt,
               w.name AS winnerName, lo.name AS loserName
        FROM arena_duels d
@@ -626,7 +696,7 @@ class ArenaRatings {
         winnerName: row.winnerName ?? null,
         loserName: row.loserName ?? null,
         gain: toInt(row.eloChange) + bonus,
-        loss: toInt(row.eloChange),
+        loss: lossOf(row),
         rated: toInt(row.rated) >= RATED_YES,
         weapon: row.weapon ?? null,
         headshot: toInt(row.headshot) === 1,
@@ -665,6 +735,7 @@ class ArenaRatings {
     const db = await initDatabase();
     const rows = await db.all(
       `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
+              d.loser_elo AS loserElo,
               d.weapon AS weapon, d.headshot AS headshot, d.occurred_at AS occurredAt,
               w.name AS winnerName, lo.name AS loserName
        FROM arena_duels d
@@ -683,7 +754,7 @@ class ArenaRatings {
         opponentId: String(won ? row.loserId : row.winnerId),
         opponentName: (won ? row.loserName : row.winnerName) ?? null,
         // A győztes a fejlövés-bónuszt is megkapta, a vesztes csak az alapot veszítette.
-        change: toInt(row.eloChange) + (won ? bonus : 0),
+        change: won ? toInt(row.eloChange) + bonus : lossOf(row),
         bonus: won ? bonus : 0,
         rated: toInt(row.rated) >= RATED_YES,
         weapon: row.weapon ?? null,

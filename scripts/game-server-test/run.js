@@ -1213,6 +1213,27 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         && panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas-Bots/K4-Arenas-Bots.dll`)
         && instantConfig.Arena?.Mode === 'instant' && instantConfig.RefreshSeconds === 45 && /Aréna: saját \(azonnali új ellenfél/.test(instant.out),
         `${instant.out.slice(-800)}\n${JSON.stringify(instantConfig.Arena)}`);
+      // A rangképek ELO-határai a repóból (2026-12-01: 0-tól, 35 pontonként): a szerveren lévő régi lista helyére kerülnek,
+      // a többi beállítás marad; hibás lista (nem 17 növekvő szám) érthető hibával megállítja a telepítést.
+      {
+        const repoArena = JSON.parse(REPO_FILE('configs', 'arena.json'));
+        const eloDir = modeDir('instant');
+        fs.writeFileSync(path.join(eloDir, 'configs', 'arena.json'), JSON.stringify({ Mode: 'instant', SkillGroupElo: repoArena.SkillGroupElo }));
+        const before = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        panel.addFile(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`, JSON.stringify({ ...before, SkillGroupElo: [700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500] }));
+        const withElo = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: eloDir } });
+        const eloConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        check('rangok: a repó ELO-határai (0-tól, Silver I a kezdés) a szerveren lévő régi lista helyére kerülnek, a többi beállítás marad',
+          withElo.code === 0 && Array.isArray(repoArena.SkillGroupElo) && repoArena.SkillGroupElo.length === 17 && repoArena.SkillGroupElo[0] > 0
+          && JSON.stringify(eloConfig.SkillGroupElo) === JSON.stringify(repoArena.SkillGroupElo) && eloConfig.RefreshSeconds === 45
+          && eloConfig.Arena?.Mode === 'instant', `${withElo.out.slice(-600)}\n${JSON.stringify(eloConfig.SkillGroupElo)}`);
+        fs.writeFileSync(path.join(eloDir, 'configs', 'arena.json'), JSON.stringify({ Mode: 'instant', SkillGroupElo: [35, 70, 50] }));
+        const badElo = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: eloDir } });
+        const afterBad = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        check('rangok: hibás ELO-határ lista esetén érthető hiba, a szerver beállítása nem változik',
+          badElo.code !== 0 && /SkillGroupElo 17 növekvő/.test(badElo.out)
+          && JSON.stringify(afterBad.SkillGroupElo) === JSON.stringify(repoArena.SkillGroupElo), badElo.out.slice(-600));
+      }
       // Újra „instant”, K4 nélkül a plugins mappában: a K4 szövegei nem kerülnek fel (nem jön létre csonka mappa), a
       // kikapcsolt példány érintetlen marad.
       const quiet = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: instantDir } });
@@ -1496,6 +1517,28 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const down = await runScript(panel, { action: 'console', env: { ...ENV, UPDATE_CHECK: 'true' } });
     check('update (ütemezve): ha a Steam nem válaszol, kimarad, a konzol ellenőrzése lefut', down.code === 0
       && /A Steam listája most nem kérdezhető le/.test(down.out) && panel.power.length === 0 && /=== Konzol/.test(down.out), down.out.slice(-800));
+    panel.server.close();
+  });
+
+  block(async () => {
+    // Kényszerített frissítés (kézzel, value: force; 2026-12-01, az 1v1 nyitásakor): játékosokkal is újraindít, előtte
+    // figyelmeztetés a chatben; az ütemezett ellenőrzés (UPDATE_CHECK) sosem kényszerít, a próbafutás semmit nem csinál.
+    const panel = await createPanel();
+    await runScript(panel, { action: 'install-plugins' });
+    const ENV = { GITHUB_REPOSITORY: 'Rupagroger1/CS2-HUN-DC-BOT', GITHUB_RUN_ID: '777', STEAM_RECHECK_SECONDS: '0', UPDATE_VERIFY_TIMEOUT_SECONDS: '8', FORCE_WARN_SECONDS: '0' };
+    panel.steamReject = 'bad_version';
+    panel.power.length = 0;
+    panel.commands.length = 0;
+    const scheduled = await runScript(panel, { action: 'console', value: 'force', env: { ...ENV, UPDATE_CHECK: 'true' } });
+    check('update force: az ütemezett ellenőrzés játékosokkal sosem kényszerít', scheduled.code === 0 && panel.power.length === 0
+      && /1 játékos van fent: most nem indítom újra/.test(scheduled.out) && panel.commands.length === 0, scheduled.out.slice(-800));
+    const dryForce = await runScript(panel, { action: 'update', value: 'force', env: ENV, dryRun: true });
+    check('update force, próbafutás: nincs figyelmeztetés és újraindítás', dryForce.code === 0 && panel.power.length === 0
+      && panel.commands.length === 0 && /Kényszerített frissítés: 1 játékos van fent/.test(dryForce.out), dryForce.out.slice(-800));
+    const forced = await runScript(panel, { action: 'update', value: 'force', env: ENV });
+    check('update force: 1 játékos fent, mégis újraindít, előtte figyelmeztetés a chatben, utána ellenőriz', forced.code === 0
+      && panel.power.includes('restart') && panel.commands.some((c) => /^say \[CS2-HUN\] CS2-frissítés: a szerver 0 mp múlva újraindul/.test(c))
+      && /Kényszerített frissítés: 1 játékos van fent/.test(forced.out) && /A szerver frissült/.test(forced.out), forced.out.slice(-1200));
     panel.server.close();
   });
 

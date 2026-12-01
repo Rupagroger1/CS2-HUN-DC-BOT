@@ -1,6 +1,8 @@
 // Az 1v1 szerver rangjai az ELO-ból: ugyanazok a határok, mint a játékszerver pluginjában (SkillGroupElo) és a weboldalon
-// (website/public/site.js: TIER_LIMITS). Ha a szerveren a határokat átírják, mindhármat frissíteni kell.
-const TIER_LIMITS = [700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500];
+// (website/public/site.js: TIER_LIMITS; a szerverre a game-server/configs/arena.json viszi fel). Ha a határok változnak,
+// mind a négyet frissíteni kell. 2026-12-01 óta 0-tól, 35 pontonként (a tulajdonos döntése: mindenki 0 ELO-ról, Silver I-ről
+// indul); korábban 700–1500, 50 pontonként, 1000-es kezdéssel.
+const TIER_LIMITS = [35, 70, 105, 140, 175, 210, 245, 280, 315, 350, 385, 420, 455, 490, 525, 560, 595];
 const TIERS = [
   ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
   ['Silver Elite', 'silver'], ['Silver Elite Master', 'silver'],
