@@ -721,6 +721,12 @@ check_repo_files() {
   check_cfg_file "${GAME_FILES_DIR}/configs/cs2hun-arena.cfg"
   jq -e '.Mode == "k4" or .Mode == "instant"' "${GAME_FILES_DIR}/configs/arena.json" > /dev/null 2>&1 \
     || { echo "::error::${GAME_FILES_DIR}/configs/arena.json: a Mode „k4” vagy „instant” legyen."; exit 1; }
+  # A rangképek ELO-határai (2026-12-01 óta a repóból kerülnek a szerverre): ha megvannak, 17 növekvő, nem negatív egész.
+  jq -e '(.SkillGroupElo == null) or ((.SkillGroupElo | type) == "array" and (.SkillGroupElo | length) == 17
+      and all(.SkillGroupElo[]; type == "number" and . >= 0 and . == floor)
+      and (.SkillGroupElo == (.SkillGroupElo | sort)) and ((.SkillGroupElo | unique | length) == 17))' \
+    "${GAME_FILES_DIR}/configs/arena.json" > /dev/null 2>&1 \
+    || { echo "::error::${GAME_FILES_DIR}/configs/arena.json: a SkillGroupElo 17 növekvő, különböző, nem negatív egész szám legyen."; exit 1; }
 }
 
 # A játékmód a repóból: tempó (2 mp fagyasztás), pályaváltás (csak a RockTheVote), márka (a tábla csapatnevei, a magyar
@@ -925,7 +931,9 @@ cs2hun_built() { [[ -n "${PLUGIN_BUILD_DIR:-}" && -f "${PLUGIN_BUILD_DIR}/CS2HUN
 
 # A saját plugin beállítása: a bot olvasó végpontja a server.cfg napló-továbbításából (ugyanaz a cím és kulcs, csak
 # /cs2-log/ helyett /cs2-api/). Új titok nem kell; a kulcs nem kerül a kimenetbe. Ha nincs napló-továbbítás, a plugin
-# ELO nélkül működik (parancsok, tiszta chat, sorozatok). A plugin többi, szerveren átírt beállítása megmarad.
+# ELO nélkül működik (parancsok, tiszta chat, sorozatok). A rangképek ELO-határai (SkillGroupElo) 2026-12-01 óta a
+# repóból jönnek (game-server/configs/arena.json), hogy a bot és a weboldal határaival egyezzenek. A plugin többi, szerveren
+# átírt beállítása megmarad.
 write_cs2hun_config() {
   local cfg url api token content
   cfg="$(read_file "$SERVER_CFG")"
@@ -944,10 +952,12 @@ write_cs2hun_config() {
   content="$(read_file "$CS2HUN_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
   if jq -e 'type == "object"' <<<"$content" > /dev/null 2>&1; then
     jq --arg api "$api" --slurpfile arena "${GAME_FILES_DIR}/configs/arena.json" \
-      '. + {ApiBase: $api} | .Arena = ((.Arena // {}) + {Mode: $arena[0].Mode})' <<<"$content" > "${WORK}/cs2hun.json"
+      '. + {ApiBase: $api} | .Arena = ((.Arena // {}) + {Mode: $arena[0].Mode})
+       | if $arena[0].SkillGroupElo then .SkillGroupElo = $arena[0].SkillGroupElo else . end' <<<"$content" > "${WORK}/cs2hun.json"
   else
     jq -n --arg api "$api" --slurpfile arena "${GAME_FILES_DIR}/configs/arena.json" \
-      '{ApiBase: $api, Arena: {Mode: $arena[0].Mode}, ConfigVersion: 1}' > "${WORK}/cs2hun.json"
+      '{ApiBase: $api, Arena: {Mode: $arena[0].Mode}, ConfigVersion: 1}
+       | if $arena[0].SkillGroupElo then .SkillGroupElo = $arena[0].SkillGroupElo else . end' > "${WORK}/cs2hun.json"
   fi
   write_text "$CS2HUN_CONFIG" "${WORK}/cs2hun.json"
 }
@@ -1708,9 +1718,24 @@ update_check() {
     IFS=$'\t' read -r _ players _ bots _ <<<"$info"
     humans=$(( ${players:-0} - ${bots:-0} ))
     if (( humans > 0 )); then
-      echo "::warning::${humans} játékos van fent: most nem indítom újra. A következő ellenőrzéskor újra megnézem."
-      summary "- Frissítés elhalasztva: ${humans} játékos van fent"
-      return 0
+      # Kényszerített frissítés (kézzel, value: force; a tulajdonos döntése, 2026-12-01, az 1v1 nyitásakor): egy forgalmas
+      # estén a szerver órákig elavult maradna (új játékos nem tud belépni), ezért a fent lévők figyelmeztetést kapnak a
+      # chatben, és FORCE_WARN_SECONDS (alap 60) mp múlva újraindul. Az ütemezett ellenőrzés sosem kényszerít.
+      if [[ "${VALUE:-}" == "force" && "${UPDATE_CHECK:-false}" != "true" ]]; then
+        local warn="${FORCE_WARN_SECONDS:-60}"
+        echo "Kényszerített frissítés: ${humans} játékos van fent; figyelmeztetés a chatben, ${warn} mp múlva újraindítás."
+        summary "- Kényszerített frissítés: ${humans} játékos volt fent, figyelmeztetve"
+        if [[ "$DRY_RUN" == "true" ]]; then
+          echo "DRY_RUN: a figyelmeztetés és a frissítő újraindítás kimarad."
+          return 0
+        fi
+        send_command "say [CS2-HUN] CS2-frissítés: a szerver ${warn} mp múlva újraindul (kb. 2 perc). Utána csatlakozz vissza!" || true
+        sleep "$warn"
+      else
+        echo "::warning::${humans} játékos van fent: most nem indítom újra. A következő ellenőrzéskor újra megnézem. (Kézzel: update, value: force – figyelmeztetéssel újraindít.)"
+        summary "- Frissítés elhalasztva: ${humans} játékos van fent"
+        return 0
+      fi
     fi
   fi
   if other_runs_active; then

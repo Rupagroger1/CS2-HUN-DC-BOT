@@ -71,7 +71,7 @@
 
   // --- Rangok (ugyanazok a határok, mint a játékszerver pluginjában: SkillGroupElo) ------------------------
 
-  const TIER_LIMITS = [700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500];
+  const TIER_LIMITS = [35, 70, 105, 140, 175, 210, 245, 280, 315, 350, 385, 420, 455, 490, 525, 560, 595];
   const TIERS = [
     ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
     ['Silver Elite', 'silver'], ['Silver Elite Master', 'silver'],

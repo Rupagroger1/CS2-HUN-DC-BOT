@@ -11,6 +11,8 @@
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Pályaváltás szavazással: írd be: {LIME}rtv{DEFAULT} · pálya ajánlása: {LIME}nominate <pálya>" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Tipp:{DEFAULT} kést a {LIME}!knife{DEFAULT}, kesztyűt a {LIME}!gloves{DEFAULT} paranccsal választasz; a kés skinjét utána a kezedben a {LIME}!ws{DEFAULT}. Minden fegyver egy helyen: {LIME}!skins{DEFAULT} vagy {LIME}cs2hun.hu/skins" },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}ELO-d és helyezésed: {LIME}!elo{DEFAULT} · a legjobbak: {LIME}!top{DEFAULT} vagy {LIME}cs2hun.hu/1v1{DEFAULT} · minden parancs: {LIME}!parancsok" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}1. szezon:{DEFAULT} mindenki {LIME}0 ELO{DEFAULT}-ról, Silver I-ről indul, minden győzelem feljebb visz. Az állás: {LIME}!elo{DEFAULT} · {LIME}!top{DEFAULT} · {LIME}cs2hun.hu/1v1" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Kösd össze a Steam-fiókodat a Discordon: {LIME}/párosítás{DEFAULT} – így a toplistán a Discord-neveddel szerepelsz, és a {LIME}/kihívás{DEFAULT} paranccsal párbajra hívhatnak." },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Szünetet tartanál? {LIME}!afk{DEFAULT} – amíg AFK vagy, nem kapsz ellenfelet. A sérülten elhagyott párbaj vereség." },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Tetszik a szerver?{DEFAULT} Támogathatsz minket havonta (VIP), egyszer, vagy akár egy skinnel: {LIME}cs2hun.hu/tamogatas" }
       ]

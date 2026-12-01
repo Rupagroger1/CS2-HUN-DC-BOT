@@ -9,6 +9,7 @@ name: Game server (Cybrancee)
 #   patch-gameinfo   - csak a gameinfo.gi Metamod-sorának visszaírása (ha egy CS2-frissítés felülírta), újraindítással
 #   update           - CS2-frissítés, ha kell: ha a Steam elavultnak látja a szervert, és nincs rajta játékos, újraindítás
 #                      (a Cybrancee indításkor frissít), a gameinfo.gi sor visszaírása, ellenőrzés
+#                      („value: force” esetén akkor is, ha játékos van fent: előtte 60 mp-es figyelmeztetés a chatben)
 #   install-arena    - a K4-Arenas aréna plugin (MySQL-adatbázissal a panelen), 2v2/3v3 körök nélkül, ellenőrzéssel
 #   configure-arena  - az aréna beállításai: puska, AWP, pisztoly, Scout kör, magyar szövegek, [CS2-HUN] előtag
 #   install-addons   - pályaszavazás (RockTheVote), üdvözlés/hirdetések (Advertisement), admin (CS2-SimpleAdmin), magyarul,
@@ -39,7 +40,7 @@ on:
         options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection, try-map, set-slots]
         default: status
       value:
-        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen; try-map: a kipróbálandó pályák azonosítói, vesszővel)'
+        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen; try-map: a kipróbálandó pályák azonosítói, vesszővel; update: force = játékosokkal is, figyelmeztetéssel)'
         type: string
         required: false
       dry_run:

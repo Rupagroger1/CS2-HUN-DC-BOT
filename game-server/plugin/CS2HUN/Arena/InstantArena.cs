@@ -210,7 +210,7 @@ public sealed partial class CS2HUNPlugin
     // Botoknak nincs SteamID-juk: helyette a játékos-hely (a 64 bites tartomány elején, ütközés nélkül).
     private static ulong ArenaId(CCSPlayerController player) => player.IsBot ? (ulong)player.Slot + 1 : player.SteamID;
 
-    private int ArenaElo(ulong id) => _stats.TryGetValue(id, out var stats) && stats.Elo is int elo ? elo : 1000;
+    private int ArenaElo(ulong id) => _stats.TryGetValue(id, out var stats) && stats.Elo is int elo ? elo : 0;
 
     // A várakozók közé. Csapatot (T) csak az kap, aki most lépett be (és még nem választott nézőt), vagy maga kért csapatot
     // (assignTeam): a néző és a csapat nélküli játékos (pl. az admin !hide után) a párbaj végén nem kerül vissza magától.

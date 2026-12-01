@@ -71,9 +71,9 @@
   </script>
   <script src="/boot.js?v=c698230a12"></script>
   <link rel="stylesheet" href="/styles.css?v=8e24c29a63">
-  <link rel="stylesheet" href="/arena.css?v=de0d8bdd3b">
+  <link rel="stylesheet" href="/arena.css?v=aaaeb3a5db">
   <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
-  <script src="/site.js?v=82642a7661" defer></script>
+  <script src="/site.js?v=411086d219" defer></script>
 </head>
 <body class="page-arena has-jumpnav">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -242,7 +242,7 @@
         <dl class="info__grid">
           <div class="info__item" data-reveal><dt>Játékmód</dt><dd>1v1 aréna, azonnali új ellenfél</dd></div>
           <div class="info__item" data-reveal><dt>Fegyverek</dt><dd>Rifle · Pistol · Desert Eagle · <code class="code">!guns</code></dd></div>
-          <div class="info__item" data-reveal><dt>Pontozás</dt><dd>ELO, 1000-ről indul</dd></div>
+          <div class="info__item" data-reveal><dt>Pontozás</dt><dd>ELO, 0-ról indul (Silver I)</dd></div>
           <div class="info__item" data-reveal><dt>Rangok</dt><dd>Silver I – Global Elite</dd></div>
           <div class="info__item" data-reveal><dt>Pályaidő</dt><dd>15 perc, szavazással vált</dd></div>
           <div class="info__item" data-reveal><dt>Helyek</dt><dd>20 + 2 foglalt (<a class="textlink textlink--inline" href="#vip">VIP</a>)</dd></div>
@@ -350,7 +350,7 @@
         <!-- Visszaszámlálás a következő ELO-szezonig (a bot küldi: arena.nextSeason; site.js: data-season-countdown). -->
         <div class="season-cd panel" data-season-countdown hidden data-reveal>
           <svg class="icon season-cd__icon" aria-hidden="true"><use href="#i-clock"/></svg>
-          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 1000 ELO-ról indul.</span></p>
+          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 0 ELO-ról, Silver I-ről indul.</span></p>
           <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
         </div>
         <div class="elo">
@@ -363,10 +363,10 @@
           </div>
           <aside class="elo-card panel" id="elo" data-reveal aria-labelledby="elo-card-title">
             <h3 id="elo-card-title">Így számít az ELO</h3>
-            <p class="chatline"><span class="chatline__tag">[CS2-HUN]</span> ELO: <b>1017</b> <span class="chatline__plus">[+16 győzelem · +1 fejlövés]</span> · kovacs_b ellen</p>
+            <p class="chatline"><span class="chatline__tag">[CS2-HUN]</span> ELO: <b>17</b> <span class="chatline__plus">[+16 győzelem · +1 fejlövés]</span> · kovacs_b ellen</p>
             <p class="chatline__cap">Példa: minden párbaj után a chat kiírja, mennyit kaptál vagy veszítettél.</p>
             <ul class="facts">
-              <li><b>1000</b><span>ponttal indul mindenki (Gold Nova II).</span></li>
+              <li><b>0</b><span>ponttal indul mindenki (Silver I), és 0 alá senki nem eshet.</span></li>
               <li><b>±</b><span>A győztes annyit kap, amennyit a vesztes veszít (klasszikus ELO-képlet): erősebb ellenfélért több jár, gyengébbért kevesebb.</span></li>
               <li><b>+1</b><span>pont jár a fejlövéses győzelemért (a vesztestől ezért nem vonunk le többet).</span></li>
               <li><b>∞</b><span>Minden párbaj számít, ugyanazon ellenfél ellen is: nincs napi korlát.</span></li>
@@ -393,7 +393,7 @@
         <header class="section__head section__head--wide" data-reveal>
           <p class="kicker">Rangok</p>
           <h2 class="section__title" id="rangok-title">Silvertől <em class="nowrap">Global Elite-ig.</em></h2>
-          <p class="section__sub">Az ELO-d alapján a CS2 versenymódjának 18 rangja közül kapsz egyet; a rangképet a játékban a TAB-táblán, a neved mellett látod. 50 pontonként egy rang.</p>
+          <p class="section__sub">Az ELO-d alapján a CS2 versenymódjának 18 rangja közül kapsz egyet; a rangképet a játékban a TAB-táblán, a neved mellett látod. Mindenki Silver I-ről indul, 35 pontonként egy rang.</p>
         </header>
         <div class="tiers panel" data-reveal>
           <div class="tiers__track" aria-hidden="true">
@@ -403,38 +403,38 @@
             <i class="seg seg--eagle"></i><i class="seg seg--eagle"></i>
             <i class="seg seg--smfc"></i>
             <i class="seg seg--ge"></i>
-            <span class="tiers__pin tiers__pin--start">Kezdés · 1000</span>
+            <span class="tiers__pin tiers__pin--start">Kezdés · 0</span>
             <span class="tiers__pin tiers__pin--leader" data-tier-leader hidden></span>
           </div>
           <ol class="tiers__groups">
-            <li class="tg tg--silver"><b>Silver</b><em>950 alatt</em></li>
-            <li class="tg tg--gold"><b>Gold Nova</b><em>950–1149</em></li>
-            <li class="tg tg--mg"><b>Master Guardian</b><em>1150–1349</em></li>
-            <li class="tg tg--eagle"><b>Legendary Eagle</b><em>1350–1449</em></li>
-            <li class="tg tg--smfc"><b>Supreme</b><em>1450–1499</em></li>
-            <li class="tg tg--ge"><b>Global Elite</b><em>1500-tól</em></li>
+            <li class="tg tg--silver"><b>Silver</b><em>210 alatt</em></li>
+            <li class="tg tg--gold"><b>Gold Nova</b><em>210–349</em></li>
+            <li class="tg tg--mg"><b>Master Guardian</b><em>350–489</em></li>
+            <li class="tg tg--eagle"><b>Legendary Eagle</b><em>490–559</em></li>
+            <li class="tg tg--smfc"><b>Supreme</b><em>560–594</em></li>
+            <li class="tg tg--ge"><b>Global Elite</b><em>595-től</em></li>
           </ol>
           <details class="ranks-more">
             <summary>Mind a 18 rang ELO-határa <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <ol class="ranks">
-              <li><span class="tier tier--silver">Silver I</span><em>700 alatt</em></li>
-              <li><span class="tier tier--silver">Silver II</span><em>700–749</em></li>
-              <li><span class="tier tier--silver">Silver III</span><em>750–799</em></li>
-              <li><span class="tier tier--silver">Silver IV</span><em>800–849</em></li>
-              <li><span class="tier tier--silver">Silver Elite</span><em>850–899</em></li>
-              <li><span class="tier tier--silver">Silver Elite Master</span><em>900–949</em></li>
-              <li><span class="tier tier--gold">Gold Nova I</span><em>950–999</em></li>
-              <li class="ranks__start"><span class="tier tier--gold">Gold Nova II</span><em>1000–1049 · kezdés</em></li>
-              <li><span class="tier tier--gold">Gold Nova III</span><em>1050–1099</em></li>
-              <li><span class="tier tier--gold">Gold Nova Master</span><em>1100–1149</em></li>
-              <li><span class="tier tier--mg">Master Guardian I</span><em>1150–1199</em></li>
-              <li><span class="tier tier--mg">Master Guardian II</span><em>1200–1249</em></li>
-              <li><span class="tier tier--mg">Master Guardian Elite</span><em>1250–1299</em></li>
-              <li><span class="tier tier--mg">Distinguished Master Guardian</span><em>1300–1349</em></li>
-              <li><span class="tier tier--eagle">Legendary Eagle</span><em>1350–1399</em></li>
-              <li><span class="tier tier--eagle">Legendary Eagle Master</span><em>1400–1449</em></li>
-              <li><span class="tier tier--smfc">Supreme Master First Class</span><em>1450–1499</em></li>
-              <li><span class="tier tier--ge">Global Elite</span><em>1500-tól</em></li>
+              <li class="ranks__start"><span class="tier tier--silver">Silver I</span><em>0–34 · kezdés</em></li>
+              <li><span class="tier tier--silver">Silver II</span><em>35–69</em></li>
+              <li><span class="tier tier--silver">Silver III</span><em>70–104</em></li>
+              <li><span class="tier tier--silver">Silver IV</span><em>105–139</em></li>
+              <li><span class="tier tier--silver">Silver Elite</span><em>140–174</em></li>
+              <li><span class="tier tier--silver">Silver Elite Master</span><em>175–209</em></li>
+              <li><span class="tier tier--gold">Gold Nova I</span><em>210–244</em></li>
+              <li><span class="tier tier--gold">Gold Nova II</span><em>245–279</em></li>
+              <li><span class="tier tier--gold">Gold Nova III</span><em>280–314</em></li>
+              <li><span class="tier tier--gold">Gold Nova Master</span><em>315–349</em></li>
+              <li><span class="tier tier--mg">Master Guardian I</span><em>350–384</em></li>
+              <li><span class="tier tier--mg">Master Guardian II</span><em>385–419</em></li>
+              <li><span class="tier tier--mg">Master Guardian Elite</span><em>420–454</em></li>
+              <li><span class="tier tier--mg">Distinguished Master Guardian</span><em>455–489</em></li>
+              <li><span class="tier tier--eagle">Legendary Eagle</span><em>490–524</em></li>
+              <li><span class="tier tier--eagle">Legendary Eagle Master</span><em>525–559</em></li>
+              <li><span class="tier tier--smfc">Supreme Master First Class</span><em>560–594</em></li>
+              <li><span class="tier tier--ge">Global Elite</span><em>595-től</em></li>
             </ol>
           </details>
         </div>

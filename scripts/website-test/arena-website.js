@@ -164,7 +164,7 @@ const DAY = 24 * HOUR;
       const player = await ratings.getPlayer(ID(1));
       check('ELO, legjobb ELO, párbajok száma', body.elo === player.elo && body.bestElo === player.bestElo && body.duels === player.duels,
         JSON.stringify({ body: [body.elo, body.bestElo, body.duels], player: [player.elo, player.bestElo, player.duels] }));
-      check('az ELO-görbe az első párbaj előtti állással indul (1000), és a mostani ELO-val zárul', body.history?.[0]?.[1] === 1000
+      check('az ELO-görbe az első párbaj előtti állással indul (0, a kezdés 2026-12-01 óta), és a mostani ELO-val zárul', body.history?.[0]?.[1] === 0
         && body.history[body.history.length - 1][1] === player.elo, JSON.stringify(body.history));
       check('a görbe napi zárásokból áll (legfeljebb 91 pont, időrendben)', body.history.length <= 91
         && body.history.every((point, index) => index === 0 || point[0] > body.history[index - 1][0]));

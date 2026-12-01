@@ -7,6 +7,7 @@
 // A szerver beállítása: docs/1v1-szerver.md.
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -20,6 +21,7 @@ const {
   queryPlayers: defaultQueryPlayers,
 } = require('./a2sQuery');
 const { mapLabel } = require('./arenaMapNames');
+const { renderArenaStatusCard } = require('./arenaStatusCard');
 
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 20_000;
@@ -35,6 +37,10 @@ const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
 // A weboldal 1v1 oldala ezzel a horgonnyal magától megnyitja a Steamet (a Discord link gombja steam:// címet nem fogad el).
 const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
 const DEFAULT_TITLE = 'CS2 HUN 1v1 Aréna';
+// Az állapotkártya képe (2026-12-01, a tulajdonos kérése: „komolyabb, képes, kevesebb emoji”; arenaStatusCard.js).
+const CARD_FILE = 'arena-1v1.png';
+// A képen a „most a szerveren” lista ennyi nevet ad át (ötöt rajzol, a többiről „…és még N”).
+const CARD_PLAYERS = 30;
 // A szerveren látott pályák (a weboldal pályalistájához, cs2hun.hu/1v1#palyak). A Workshop-gyűjtemény azonosítója csak a
 // játékszerver panelján van, a bot nem ismeri, ezért azt listázzuk, amit a lekérdezések során ténylegesen láttunk futni
 // (az app_state táblában, pályaváltáskor mentve). 30 napnál régebben látott pálya kikerül.
@@ -273,12 +279,12 @@ class ArenaServerService {
 
   // Az állapotkártya nézete.
   buildView(status = this.getStatus()) {
-    const embed = new EmbedBuilder().setTitle(`⚔️ ${this.title}`);
+    const embed = new EmbedBuilder().setTitle(this.title);
     if (!status.configured) {
       embed
         .setColor(COLORS.unknown)
         .setDescription([
-          'A közösség saját **1v1 aréna szervere** hamarosan indul! 🔥',
+          'A közösség saját **1v1 aréna szervere** hamarosan indul.',
           'Párbajok egy az egy ellen, több arénában egyszerre: minden párbaj után rögtön jön a hozzád hasonló ELO-jú új ellenfél.',
           '',
           `-# A részleteket itt fogod látni, amint a szerver elindul: ${this.pageUrl}`,
@@ -293,8 +299,8 @@ class ArenaServerService {
       const humans = Math.max(0, info.players - info.bots);
       const color = humans > 0 ? COLORS.online : COLORS.empty;
       embed.setColor(color);
-      lines.push(`🟢 **Online**${info.passwordProtected ? ' · 🔒 jelszavas' : ''} · 🗺️ **${clip(mapLabel(info.map) ?? info.map, 40)}**`);
-      lines.push(`👥 **Játékosok:** ${formatPlayerCount(humans, info.maxPlayers)}${info.bots > 0 ? ` (+${info.bots} bot)` : ''}`);
+      lines.push(`**Online**${info.passwordProtected ? ' · jelszavas' : ''} · **${clip(mapLabel(info.map) ?? info.map, 40)}**`);
+      lines.push(`**Játékosok:** ${formatPlayerCount(humans, info.maxPlayers)}${info.bots > 0 ? ` (+${info.bots} bot)` : ''}`);
       const listed = this.listedPlayers(status);
       if (listed.length) {
         lines.push('');
@@ -305,25 +311,24 @@ class ArenaServerService {
           lines.push(`-# …és még ${listed.length - MAX_LISTED_PLAYERS} játékos`);
         }
       } else if (humans === 0) {
-        lines.push('', 'Most senki sem játszik – légy te az első! 💪');
+        lines.push('', 'Most senki sem játszik – légy te az első!');
       }
     } else if (status.state === 'offline') {
       embed.setColor(COLORS.offline);
-      lines.push('🔴 **Offline** – a szerver most nem válaszol.');
+      lines.push('**Offline** – a szerver most nem válaszol.');
       if (status.lastOnlineAt) {
         lines.push(`-# Utoljára elérhető: <t:${unix(status.lastOnlineAt)}:R>`);
       }
     } else {
       embed.setColor(COLORS.unknown);
-      lines.push('⏳ Az állapot lekérdezése folyamatban…');
+      lines.push('Az állapot lekérdezése folyamatban…');
     }
 
     if (this.topThree.length) {
-      const medals = ['🥇', '🥈', '🥉'];
-      lines.push('', '**🏆 Toplista (ELO)**');
+      lines.push('', '**Toplista (ELO)**');
       this.topThree.forEach((player, index) => {
         // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01).
-        lines.push(`${medals[index]} ${playerLabel(player)} · **${player.elo}** ELO`);
+        lines.push(`\`${index + 1}.\` ${playerLabel(player)} · **${player.elo}** ELO`);
       });
       lines.push(`-# A teljes lista és a profilod: ${this.pageUrl}#toplista`);
     }
@@ -333,11 +338,79 @@ class ArenaServerService {
     }
     embed.setDescription(lines.join('\n'));
 
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Csatlakozás').setEmoji('🎮').setURL(this.connectUrl),
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Részletek').setEmoji('🌐').setURL(this.pageUrl),
+    return { embeds: [embed], components: [this.linkRow()] };
+  }
+
+  linkRow() {
+    return new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Csatlakozás').setURL(this.connectUrl),
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Toplista és profilok').setURL(this.pageUrl),
     );
-    return { embeds: [embed], components: [row] };
+  }
+
+  // A kép adatai (arenaStatusCard.js): a toplista neve a Discord-név, ha a tag összekötötte a fiókját és a szerveren van.
+  cardView(status = this.getStatus(), guild = null) {
+    const info = status.state === 'online' ? status.info : null;
+    const listed = info ? this.listedPlayers(status) : [];
+    const nameOf = (player) => {
+      const member = player.discordId ? guild?.members?.cache?.get(player.discordId) : null;
+      return plainPlayerName(member?.displayName) || plainPlayerName(player.name) || 'Névtelen játékos';
+    };
+    return {
+      online: Boolean(info),
+      mapLabel: info ? clip(mapLabel(info.map) ?? info.map ?? '', 40) : null,
+      humans: info ? Math.min(Math.max(0, info.players - info.bots), info.maxPlayers || Infinity) : 0,
+      maxPlayers: info?.maxPlayers ?? 0,
+      bots: info?.bots ?? 0,
+      season: this.ratings?.currentSeason?.()?.label ?? null,
+      minDuels: this.ratings?.minDuels ?? 10,
+      address: this.displayAddress,
+      top: this.topThree.map((player, index) => ({ rank: index + 1, name: nameOf(player), elo: player.elo })),
+      players: listed.slice(0, CARD_PLAYERS).map((player) => ({ name: plainPlayerName(player.name) || 'Játékos', score: player.score })),
+      morePlayers: Math.max(0, listed.length - CARD_PLAYERS),
+    };
+  }
+
+  // A kártya képpel: a kép mutat mindent (állapot, pálya, létszám, szezon, csatlakozás, top 3, fent lévők), a szöveg
+  // csak a lényeget (és a konzolparancsot, hogy másolható legyen). Ha a kép nem készül el, a szöveges kártya megy.
+  async buildCardPayload(status = this.getStatus(), guild = null) {
+    if (!status.configured || status.state === 'unknown') return { ...this.buildView(status), files: [], attachments: [] };
+    let image = null;
+    try {
+      // A rajzolás helyi (hálózat nélküli), nem akadhat el: időkorlát nem kell (a próbák léptetett órájával hamisan lejárna).
+      // A folyamatban lévő rajzolás (a próbák megvárhatják: valódi időben készül, nem a léptetett órával).
+      this.cardRendering = renderArenaStatusCard(this.cardView(status, guild));
+      image = await this.cardRendering;
+    } catch (error) {
+      if (!this.cardImageWarned) {
+        this.cardImageWarned = true;
+        console.warn(`1v1 szerver: az állapotkártya képe nem készült el (${error.message}); szöveges kártya megy.`);
+      }
+    }
+    if (!image) return { ...this.buildView(status), files: [], attachments: [] };
+    this.cardImageWarned = false;
+    const info = status.info;
+    const lines = [];
+    if (status.state === 'online' && info) {
+      const humans = Math.max(0, info.players - info.bots);
+      lines.push(`**Online** · ${clip(mapLabel(info.map) ?? info.map, 40)} · ${formatPlayerCount(humans, info.maxPlayers)} játékos${info.bots > 0 ? ` (+${info.bots} bot)` : ''}`);
+    } else {
+      lines.push('**Offline** – a szerver most nem válaszol.');
+      if (status.lastOnlineAt) lines.push(`-# Utoljára elérhető: <t:${unix(status.lastOnlineAt)}:R>`);
+    }
+    lines.push('', 'Csatlakozás a gombbal, vagy a CS2 konzoljába (`~`):', `\`\`\`connect ${this.displayAddress}\`\`\``);
+    if (status.checkedAt) lines.push(`-# Frissítve: <t:${unix(status.checkedAt)}:R>`);
+    const embed = new EmbedBuilder()
+      .setTitle(this.title)
+      .setColor(status.state === 'online' ? (Math.max(0, (info?.players ?? 0) - (info?.bots ?? 0)) > 0 ? COLORS.online : COLORS.empty) : COLORS.offline)
+      .setDescription(lines.join('\n'))
+      .setImage(`attachment://${CARD_FILE}`);
+    return {
+      embeds: [embed],
+      components: [this.linkRow()],
+      files: [new AttachmentBuilder(image, { name: CARD_FILE })],
+      attachments: [],
+    };
   }
 
   // A kártya „tartalma” a frissítés ideje nélkül: ha ez nem változik, a kártyát nem kell szerkeszteni.
@@ -352,6 +425,7 @@ class ArenaServerService {
       list: this.listedPlayers(status).slice(0, MAX_LISTED_PLAYERS).map((player) => [player.label, player.score, Math.floor(player.durationSeconds / 60)]),
       lastOnlineAt: status.state === 'offline' ? status.lastOnlineAt : null,
       top: this.topThree.map((player) => [player.steamId64, player.elo, player.wins, player.losses, player.discordId, player.name]),
+      season: this.ratings?.currentSeason?.()?.label ?? null,
     });
   }
 
@@ -387,7 +461,7 @@ class ArenaServerService {
       if (isDatabaseUnavailableError(error)) throw error;
       return null;
     });
-    const payload = { ...this.buildView(status), allowedMentions: { parse: [] } };
+    const payload = { ...(await this.buildCardPayload(status, guild)), allowedMentions: { parse: [] } };
 
     let message = null;
     if (state?.messageId && state.channelId === channel.id) {

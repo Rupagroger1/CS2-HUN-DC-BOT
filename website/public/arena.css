@@ -1225,9 +1225,10 @@ a.lb-row__name:focus-visible {
 .seg--smfc { --tc: var(--t-smfc); }
 .seg--ge { --tc: var(--t-ge); }
 
-/* Jelölők a sáv fölött (kezdés) és alatt (a toplista első helyezettje); a helyük a rang sorszáma szerint (site.js: --at). */
+/* Jelölők a sáv fölött (kezdés) és alatt (a toplista első helyezettje); a helyük a rang sorszáma szerint (site.js: --at).
+   A kezdés 2026-12-01 óta a Silver I (0 ELO), a sáv bal szélén. */
 .tiers__pin {
-  --at: 7.5;
+  --at: 0.5;
   position: absolute;
   left: calc(100% * var(--at) / 18);
   bottom: calc(100% + 10px);
