@@ -231,6 +231,7 @@ public sealed partial class CS2HUNPlugin
                 break;
         }
         var id = ArenaId(player);
+        _idleBreak.Remove(id);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
@@ -284,6 +285,7 @@ public sealed partial class CS2HUNPlugin
         }
         // Aki a párbajaiban sokáig nem mozdul, szünetre kerül (DuelWatch.cs).
         WatchIdle(now);
+        WatchIdleReturn(now);
         foreach (var player in ArenaPlayers())
         {
             if (_duelOf.ContainsKey(ArenaId(player)) && player.PlayerPawn.Value is { IsValid: true } pawn && player.PawnIsAlive)
