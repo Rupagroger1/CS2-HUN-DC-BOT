@@ -598,7 +598,25 @@ class ArenaServerService {
   }
 }
 
+// A bot állapotszövege az 1v1 Aréna reklámjával (a tulajdonos kérése, 2026-12-01: „a Boldog karácsony helyett az 1v1
+// aréna IP-címét kell promóznunk, legyen feltűnő”): „⚔️ 1v1 Aréna · connect <cím>”, ha fent vannak, a létszámmal.
+// Érvénytelen vagy hiányzó címnél null (ilyenkor marad az évszakos szöveg).
+function arenaPromoText(rawAddress, status = null) {
+  let address = null;
+  try {
+    const parsed = parseServerAddress(rawAddress);
+    address = parsed ? formatServerAddress(parsed) : null;
+  } catch {
+    address = null;
+  }
+  if (!address) return null;
+  const info = status?.state === 'online' ? status.info : null;
+  const humans = info ? Math.max(0, (Number(info.players) || 0) - (Number(info.bots) || 0)) : 0;
+  return `⚔️ 1v1 Aréna${humans > 0 ? ` (${humans} fent)` : ''} · connect ${address}`;
+}
+
 module.exports = {
+  arenaPromoText,
   ArenaServerService,
   formatPlayerCount,
   cleanName,

@@ -331,7 +331,13 @@ async function settle(promise) {
   });
 
   await section('A10 foglalt helyek, látott pályák, következő szezon (a weboldalnak)', async () => {
-    const { formatPlayerCount, _internal } = require(src('services/arenaServer.js'));
+    const { formatPlayerCount, _internal, arenaPromoText } = require(src('services/arenaServer.js'));
+    // A bot állapotszövege (2026-12-01, a tulajdonos kérése: az 1v1 Aréna IP-címét kell promózni).
+    check('állapotszöveg: a konzolparancs a címmel, fent lévőknél a létszámmal (a bot nem számít)',
+      arenaPromoText('136.243.151.176:60500') === '⚔️ 1v1 Aréna · connect 136.243.151.176:60500'
+      && arenaPromoText('136.243.151.176:60500', { state: 'online', info: { players: 6, bots: 1 } }) === '⚔️ 1v1 Aréna (5 fent) · connect 136.243.151.176:60500'
+      && arenaPromoText('136.243.151.176:60500', { state: 'offline', info: null }) === '⚔️ 1v1 Aréna · connect 136.243.151.176:60500');
+    check('állapotszöveg: cím nélkül vagy hibás címnél nincs (marad az évszakos)', arenaPromoText('') === null && arenaPromoText('nem egy cím!') === null);
     check('létszám: a nyilvános helyeken belül változatlan', formatPlayerCount(14, 20) === '14 / 20' && formatPlayerCount(20, 20) === '20 / 20');
     check('létszám: foglalt helyen „20 / 20 (+1 foglalt helyen)”, nem „21 / 20”', formatPlayerCount(21, 20) === '20 / 20 (+1 foglalt helyen)', formatPlayerCount(21, 20));
     check('létszám: ismeretlen adatnál „– / –”', formatPlayerCount(null, 20) === '– / –');

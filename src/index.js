@@ -72,7 +72,7 @@ const { AuditLogArchive, MessageSnapshots } = require('./services/auditArchive')
 const { BackupHealthMonitor } = require('./services/backupHealth');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
-const { ArenaServerService } = require('./services/arenaServer');
+const { ArenaServerService, arenaPromoText } = require('./services/arenaServer');
 const { ArenaRatings } = require('./services/arenaRatings');
 const { ArenaLogIngest } = require('./services/arenaLog');
 const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
@@ -1005,8 +1005,14 @@ function clearShardReconnectState(shardId, eventType) {
 // van, így a Discord minden bejelentkezéskor megkapja: egy teljes újracsatlakozás (új munkamenet) után sem tűnik el.
 // Télen (nov. 15. – jan. 6., seasonDecor.js) az alap szöveg helyett „❄️ Téli szezon · cs2hun.hu”, decemberben
 // „🎄 Boldog karácsonyt! · cs2hun.hu”, dec. 27-től „🎆 Boldog új évet! · cs2hun.hu”; saját BOT_STATUS_TEXT-hez nem nyúl.
+// 2026-12-01 óta (a tulajdonos kérése: az 1v1 aréna IP-címét kell promóznunk) ha az 1v1 szerver be van állítva
+// (ARENA_SERVER_ADDRESS), az évszakos szöveg helyett „⚔️ 1v1 Aréna · connect <cím>”, fent lévő játékosoknál a létszámmal.
+let presenceArena = null;
 function buildBotPresence() {
-  const text = seasonalStatusText(BOT_STATUS_TEXT, DEFAULT_BOT_STATUS_TEXT);
+  const promo = BOT_STATUS_TEXT === DEFAULT_BOT_STATUS_TEXT
+    ? arenaPromoText(process.env.ARENA_SERVER_ADDRESS, presenceArena?.getStatus?.())
+    : null;
+  const text = promo ?? seasonalStatusText(BOT_STATUS_TEXT, DEFAULT_BOT_STATUS_TEXT);
   return {
     status: 'online',
     activities: text
@@ -1015,7 +1021,7 @@ function buildBotPresence() {
   };
 }
 
-// Az évszakos állapotszöveg óránként frissül, de csak akkor küldjük el, ha változott (a szakaszhatárokon).
+// Az állapotszöveg percenként frissül (az 1v1 létszáma miatt), de csak akkor küldjük el, ha változott.
 let botPresenceText = buildBotPresence().activities[0]?.state ?? null;
 const botPresenceTimer = setInterval(() => {
   const next = buildBotPresence();
@@ -1027,7 +1033,7 @@ const botPresenceTimer = setInterval(() => {
   } catch (error) {
     console.warn(`Állapotszöveg frissítése nem sikerült: ${error.message}`);
   }
-}, 60 * 60_000);
+}, 60_000);
 botPresenceTimer.unref?.();
 
 const client = new Client({
@@ -1445,6 +1451,7 @@ const arenaServer = new ArenaServerService(client, {
   connectUrl: process.env.ARENA_CONNECT_URL,
 });
 client.arenaServer = arenaServer;
+presenceArena = arenaServer;
 // A weboldal (cs2hun.pages.dev) élő számai és toplistája: néhány percenként feltöltött pillanatkép.
 const websiteSync = new WebsiteSyncService(client, {
   guildId: process.env.GUILD_ID ?? null,
