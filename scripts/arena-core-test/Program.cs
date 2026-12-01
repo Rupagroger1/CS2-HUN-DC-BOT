@@ -45,6 +45,17 @@ Check("csak CT kezdőpontok: nincs aréna", onlyCt.Count == 0);
 var single = ArenaLayout.Build(new List<SpawnSpot> { new(0, false, 0, 0, 0, 0), new(1, true, 50, 0, 0, 0), new(2, false, 10, 30, 0, 0), new(3, true, 60, 30, 0, 0) });
 Check("egy közös tér: egy aréna, minden kezdőponttal", single.Count == 1 && single[0].T.Count == 2 && single[0].Ct.Count == 2, single.Count.ToString());
 
+// „[Multi1v1]” pályák (2026-12-01: am_arctic, am_snow, aim_redline_snow): keskeny arénák szorosan egymás mellett (400–500
+// egységenként), a T és a CT 1000 egységre egymással szemben – a szomszéd aréna kezdőpontja is az aréna-távolságon belül
+// esik, így minden egy arénába került. A mentőlépés (3b) szétválasztja őket.
+var tight = ArenaLayout.Build(Map(16, 1, gap: 400f, across: 1000f));
+Check("szorosan egymás melletti arénák (oldalanként 1): 16 aréna", tight.Count == 16 && tight.All(a => a.T.Count == 1 && a.Ct.Count == 1), tight.Count.ToString());
+var tightTwo = ArenaLayout.Build(Map(12, 2, gap: 500f, across: 1000f));
+Check("szorosan egymás melletti arénák (oldalanként 2): 12 aréna, mindegyikben 2–2", tightTwo.Count == 12
+    && tightTwo.All(a => a.T.Count == 2 && a.Ct.Count == 2), tightTwo.Count.ToString());
+Check("a megszokott pályák (az első menet több arénát ad) nem változnak", ArenaLayout.Build(Map(16, 1)).Count == 16
+    && ArenaLayout.Build(Map(12, 2)).Count == 12 && ArenaLayout.Build(Map(20, 2, jitter: 60)).Count == 20);
+
 // --- Párosítás ------------------------------------------------------------------------------------------------------
 var mm = new Matchmaker(rematchWaitMs: 4000);
 mm.Enqueue(1, 1000, null, 0);

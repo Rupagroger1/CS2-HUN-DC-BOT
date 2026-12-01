@@ -333,7 +333,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - a CS2-kör nem ér véget (`cs2hun-arena.cfg`: `mp_ignore_round_win_conditions 1`, a plugin minden pálya
           indulásakor lefuttatja); a pálya ideje (`mp_timelimit`) végén a plugin zárja le a kört;
         - az arénák a pálya kezdőpontjaiból (`ArenaLayout.cs`: a legközelebbi ellenséges kezdőpontok távolságának
-          mediánja szerint csoportosít, a K4-Arenas elvével, saját kóddal);
+          mediánja szerint csoportosít, a K4-Arenas elvével, saját kóddal). Mentőlépés (2026-12-01): ha egy arénára 16 vagy
+          több kezdőpont jutna (a szorosan egymás mellé épített „[Multi1v1]” pályákon, pl. am_arctic, am_snow,
+          aim_redline_snow, így 1 aréna lett), minden kezdőpont csak a legközelebbi ellenfeléhez kötődik, és két csoport
+          csak akkor egy aréna, ha a T-k és a CT-k is nagyon közel vannak; a megszokott pályákon ez nem fut;
         - ha valaki meghal (vagy a párbaj 60 mp alatt sem dől el), 1,5 mp múlva mindketten a várakozók közé kerülnek, és a
           párosító (`Matchmaker.cs`) a hozzájuk ELO-ban legközelebbi szabad játékost adja; az előző ellenfelet csak akkor,
           ha 4 mp alatt senki más nem szabadult fel (két játékosnál így is folyamatos a játék);
