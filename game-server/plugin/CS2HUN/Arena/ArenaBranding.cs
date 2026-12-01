@@ -28,6 +28,7 @@ public sealed partial class CS2HUNPlugin
     private string _brandLoggedFor = "";
     // A falkeresés sikertelen sugarai okonként (a naplóba, hogy látsszon, miért nem talált falat).
     private readonly Dictionary<string, int> _brandMiss = new();
+    private readonly List<string> _brandSamples = new();
 
     private void PlaceBranding()
     {
@@ -53,6 +54,7 @@ public sealed partial class CS2HUNPlugin
         var floor = placement == "floor";
         var wallsPlaced = 0;
         _brandMiss.Clear();
+        _brandSamples.Clear();
         try
         {
             if (placement == "wall")
@@ -98,6 +100,7 @@ public sealed partial class CS2HUNPlugin
                     settings.Text.Trim(), placement == "wall" ? "fal" : floor ? "padló" : "lebegő", _brandTexts.Count,
                     placement == "wall" ? wallsPlaced : _arenaList.Count, _arenaList.Count,
                     _brandMiss.Count == 0 ? "" : " (sikertelen sugarak: " + string.Join(", ", _brandMiss.Select(m => $"{m.Key} {m.Value}")) + ")");
+                foreach (var sample in _brandSamples) Logger.LogInformation("CS2HUN: felirat – {Sample}", sample);
             }
         }
         catch (Exception)
@@ -144,9 +147,16 @@ public sealed partial class CS2HUNPlugin
         {
             // A pálya közös magassága; ha ott ebben az arénában nincs fal, a többi magasság sorban.
             var order = chosen >= 0 ? new[] { chosen }.Concat(Enumerable.Range(0, heights.Length).Where(i => i != chosen)) : Enumerable.Range(0, heights.Length);
-            var hit = order.Select(i => (Index: i, Spot: spots[a][i])).FirstOrDefault(x => x.Spot != null);
+            // Csak a kezdőhelyről látható pont (2026-12-01: a többszintes pályákon a felirat egy szomszéd aréna padlója alá
+            // került, mert a falmérés a másik aréna falát is elérte). Ha sehol sem látszik, inkább nincs felirat.
+            var arena = _arenaList[a];
+            var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
+            var hit = order.Select(i => (Index: i, Spot: spots[a][i]))
+                .FirstOrDefault(x => x.Spot is { } v && VisibleFromSpawn(arena, v, floorZ + heights[x.Index]));
             if (hit.Spot is not { } spot) continue;
-            var z = _arenaList[a].Ct.Concat(_arenaList[a].T).Max(s => s.Z) + heights[hit.Index];
+            var z = floorZ + heights[hit.Index];
+            // Hibakereséshez pályánként az első két aréna: kezdőhely → felirat (a naplóban a felirat sora után).
+            if (a < 2) _brandSamples.Add($"{a + 1}. aréna: CT ({arena.Ct[0].X:0},{arena.Ct[0].Y:0},{arena.Ct[0].Z:0}) → felirat ({spot.X:0},{spot.Y:0},{z:0})");
             // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
             var viewerYaw = MathF.Atan2(-spot.Ny, -spot.Nx) * 180f / MathF.PI;
             foreach (var (text, color, offset) in lines)
@@ -158,6 +168,26 @@ public sealed partial class CS2HUNPlugin
             placed += 1;
         }
         return placed;
+    }
+
+    // Látszik-e a felirat pontja (a fal előtt) legalább az egyik kezdőhely szemmagasságából: semmi nincs közöttük, és a
+    // pont a kezdőhelyekhez közel van (nem egy másik aréna falán). Ha nem, a naplóban „hidden”.
+    private bool VisibleFromSpawn(ArenaSpots arena, WallSpot spot, float z)
+    {
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+        var target = new Vector(spot.X + spot.Nx * 8f, spot.Y + spot.Ny * 8f, z);
+        foreach (var s in arena.Ct.Concat(arena.T))
+        {
+            var dx = target.X - s.X;
+            var dy = target.Y - s.Y;
+            var dz = target.Z - (s.Z + 64f);
+            var length = MathF.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (length < 1f || length > 1500f) continue;
+            var hit = Trace.TraceEndShape(new Vector(s.X, s.Y, s.Z + 64f), target, null!, options);
+            if (!hit.IsAllSolid && (!hit.DidHit() || hit.Fraction >= 0.995f)) return true;
+        }
+        _brandMiss["hidden"] = _brandMiss.GetValueOrDefault("hidden") + 1;
+        return false;
     }
 
     // Egy arénában, adott magasságban: a felirat pontja a terem falán (vagy null).
