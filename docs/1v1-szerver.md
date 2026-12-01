@@ -435,14 +435,21 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           percenkénti aréna-sor mutatja, hány törlés ment ki. Ami nem segített: a test vértípusa és a sebzés „vérzik”
           jelzője (2026-11-08), és a TE_WorldDecal / TE_Decal üzenetek szűrése (2026-11-09: a napló szerint egy sem ment
           ki, a CS2 a foltot nem ezekkel rakja ki); a `r_cleardecals` a CS2-ben csak `sv_cheats` mellett működik.
-        - **CS2HUN.HU felirat minden aréna fölött** (`Arena.Branding`, `ArenaBranding.cs`; a tulajdonos kérése,
-          2026-12-01: a téli aréna-pályákon más közösségek logói vannak, „a legjobb az lenne, ha mi is fel tudnánk
-          tüntetni a logónkat a pályákon”). A CS2 beépített 3D-szövege (`point_worldtext`) minden aréna közepe fölött,
-          a legmagasabb kezdőpont fölött `Height` (120) egységgel, a játékos felé fordulva (`REORIENT_AROUND_UP`), arany
-          színnel. Bármelyik pályán működik, a pályához nem kell nyúlni; kép-logó így nem lehet (azt a játékosok gépének le
-          kellene töltenie). A kör újraindítása a plugin entitásait törli, ezért az arénák felépítése után és minden kör
-          elején újra kikerül. Beállítás: `Enabled`, `Text` („CS2HUN.HU”), `Height`, `FontSize` (90), `WorldUnitsPerPx`
-          (0,35), `Color` (`#FFD36A`). A naplóban pályánként egyszer: „CS2HUN: felirat (CS2HUN.HU) N aréna fölött.”
+        - **CS2HUN.HU felirat minden pályán** (`Arena.Branding`, `ArenaBranding.cs`; a tulajdonos kérése, 2026-12-01: a
+          téli aréna-pályákon más közösségek logói vannak, „a legjobb az lenne, ha mi is fel tudnánk tüntetni a logónkat a
+          pályákon”). A CS2 beépített 3D-szövege (`point_worldtext`); bármelyik pályán működik, a pályához nem kell nyúlni
+          (kép-logó így nem lehet, azt a játékosok gépének le kellene töltenie).
+          - **Helye** (`Placement`): alapból `floor` – a padlón, laposan, minden aréna egy T és egy CT kezdőhelye előtt
+            (`Forward`, 64 egység a nézési irányban), a kezdőhely felől olvashatóan, mint egy festett logó. Az első változat
+            az aréna közepe fölött lebegett (`above`, `Height`), de a tulajdonos szerint „nagyon zavaró tud lenni játék
+            közben” (2026-12-01).
+          - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
+            fölé egy piros (`TopColor`, `#CD2A3E`), alá egy zöld (`BottomColor`, `#436F4D`) sáv kerül (`BarText`, ▬ jelek):
+            felülről piros, fehér, zöld. `Flag: false` = egyszínű (`Color`).
+          - Méret: `FontSize` (64) × `WorldUnitsPerPx` (0,25) = 16 egység magas betűk. Sok arénánál (`MaxEntities`, 300
+            sor felett) csak a CT oldal kap feliratot.
+          - A kör újraindítása a plugin entitásait törli, ezért az arénák felépítése után és minden kör elején újra kikerül.
+            A naplóban pályánként egyszer: „CS2HUN: felirat (CS2HUN.HU, padló) N sorban, M arénán.”
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”). A bot csak
         végső eset (`Matchmaker.cs`, 2026-11-10, átnézés): ember mindig emberrel párosul, ha van szabad, és a botot csak az
