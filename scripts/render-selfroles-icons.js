@@ -3,12 +3,12 @@
 //
 // A panelen az emojik kb. 20 px-esek: minden jel vastag, egyszerű forma, amely a csempét kitölti.
 //
-// Mindkét ikon ugyanaz a csempe, mint a játék Versengő-ikonja (a panel Játékmódok-ikonja): a hivatalos SVG
-// arányai szerint törtfehér keret, enyhén lekerekített sarkok, lapos kitöltés, a jel a közepén. (A Versengő
-// rang a szerver saját Global Elite emojiját használja.)
+// Minden ikon ugyanaz a csempe (a játék Versengő-ikonjának hivatalos SVG-je szerinti arányokkal): törtfehér keret, enyhén
+// lekerekített sarkok, lapos kitöltés, a jel a közepén, alatta puha árnyék. 2026-12-01 óta a játékmódok mind ebben a családban
+// vannak (Premier, Versengő, Szárnysegéd, Roham, Faceit), hogy a bevezetőben és a csapatkeresőben egységesek legyenek.
 const path = require('node:path');
 const fs = require('node:fs');
-const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { createCanvas, loadImage, Path2D } = require('@napi-rs/canvas');
 
 const ASSET_DIR = path.join(__dirname, '..', 'assets');
 const OUTPUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ASSET_DIR, 'emojis');
@@ -16,7 +16,20 @@ const SIZE = 128;
 // A hivatalos 32×32-es ikon méretei 4-szeresen: külső keret 0,58-tól, belső lap 1,87-től.
 const TILE = { outerInset: 2.3, outerRadius: 7, innerInset: 7.5, innerRadius: 3.7, frame: '#f1efef' };
 // fire: a panel csíkjának tűznarancsa.
-const COLORS = { green: '#2e9e4f', fire: '#f26b1d', rush: '#d8333f', premier: '#7a3df0', wingman: '#f2b705' };
+// versengoOrange/versengoNavy: a játék Versengő-ikonjának két színe; faceit: a Faceit narancsa (a felső él világosabb), faceitTile: a
+// régi Faceit-ikon szinte fekete alapja.
+const COLORS = {
+  green: '#2e9e4f',
+  fire: '#f26b1d',
+  rush: '#d8333f',
+  premier: '#7a3df0',
+  wingman: '#f2b705',
+  versengoOrange: '#fbac18',
+  versengoNavy: '#28397f',
+  faceit: '#ff5500',
+  faceitLight: '#ff7a1f',
+  faceitTile: '#171717',
+};
 
 function roundedSquare(ctx, inset, radius) {
   ctx.beginPath();
@@ -167,26 +180,118 @@ async function renderPremier(scale = 1) {
   return canvas;
 }
 
-// Szárnysegéd (2026-11-30, a tulajdonos kérése: a régi nem tetszett, de a CS2-től ne térjen el): a játék Szárnysegéd-ikonjának két
-// katonája (a régi emoji képéből kivágva, élsimítva: assets/emojis/source/wingman-figures.png) feketén a Szárnysegéd sárgáján.
-async function renderWingman(scale = 1) {
-  const figures = await loadImage(path.join(ASSET_DIR, 'emojis', 'source', 'wingman-figures.png'));
-  const tinted = createCanvas(figures.width, figures.height);
-  const tctx = tinted.getContext('2d');
-  tctx.drawImage(figures, 0, 0);
-  tctx.globalCompositeOperation = 'source-in';
-  tctx.fillStyle = '#111111';
-  tctx.fillRect(0, 0, tinted.width, tinted.height);
+// Egy SVG-fájl `id`-vel jelölt alakzatainak útvonala (a rajz a 128×128-as csempe koordinátáiban van).
+function svgPaths(file) {
+  const svg = fs.readFileSync(file, 'utf8');
+  const paths = {};
+  for (const match of svg.matchAll(/<path id="([^"]+)"[^>]*?\sd="([^"]+)"/g)) paths[match[1]] = new Path2D(match[2]);
+  return paths;
+}
+
+// Versengő (2026-12-01, a tulajdonos kérése: maradjon a jel, de a Premier és a Roham csempéjének stílusában): a játék Versengő-
+// ikonja (narancs–kék háttér, fehér katona; a régi CS2 szerver-emojiból vektorizálva: assets/emojis/source/versengo.svg) a
+// belső lapra illesztve, a katona alatt ugyanazzal a puha árnyékkal, mint a többi csempe jele.
+async function renderVersengo(scale = 1) {
+  const art = svgPaths(path.join(ASSET_DIR, 'emojis', 'source', 'versengo.svg'));
   const canvas = createCanvas(SIZE * scale, SIZE * scale);
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
+  drawTile(ctx, COLORS.versengoNavy, (c) => {
+    // A 128-as rajz a belső lapra kicsinyítve: a katona feje és lába a lap széléig ér, mint az eredetin.
+    const inner = SIZE - TILE.innerInset * 2;
+    c.translate(TILE.innerInset, TILE.innerInset);
+    c.scale(inner / SIZE, inner / SIZE);
+    c.fillStyle = COLORS.versengoOrange;
+    c.fill(art.orange);
+    c.shadowColor = 'rgba(8,14,48,0.55)';
+    c.shadowBlur = 5;
+    c.shadowOffsetY = 3;
+    c.fillStyle = '#ffffff';
+    c.fill(art.figure, 'evenodd');
+  });
+  return canvas;
+}
+
+// Faceit (2026-12-01, ugyanaz a kérés): a Faceit nyila (a régi emoji arányai szerint újrarajzolva, éles élekkel) a régi ikon szinte
+// fekete alapján; a nyíl felső, hegyes része világosabb narancs, mint az eredetin.
+async function renderFaceit(scale = 1) {
+  const canvas = createCanvas(SIZE * scale, SIZE * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  // A régi emoji 128-as koordinátái: bal csúcs, a törés, a felső csúcs, a jobb alsó csúcs.
+  const tip = [15, 64];
+  const notch = [85.5, 63.5];
+  const top = [110, 26];
+  const bottom = [110, 101.5];
+  drawTile(ctx, COLORS.faceitTile, (c) => {
+    // A jel a többi jel méretére kicsinyítve; a súlya jobb oldalt van, ezért a közepétől kicsit balra (optikai közép).
+    const fit = 0.88;
+    c.translate(62, 64);
+    c.scale(fit, fit);
+    c.translate(-(tip[0] + top[0]) / 2, -(top[1] + bottom[1]) / 2);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.7)';
+    c.shadowBlur = 6;
+    c.shadowOffsetY = 3;
+    c.fillStyle = COLORS.faceit;
+    c.beginPath();
+    c.moveTo(...tip);
+    c.lineTo(...notch);
+    c.lineTo(...top);
+    c.lineTo(...bottom);
+    c.closePath();
+    c.fill();
+    c.restore();
+    c.fillStyle = COLORS.faceitLight;
+    c.beginPath();
+    c.moveTo(...notch);
+    c.lineTo(...top);
+    c.lineTo(top[0], notch[1]);
+    c.closePath();
+    c.fill();
+  });
+  return canvas;
+}
+
+// Szárnysegéd (2026-12-01, a tulajdonos kérése és mintaképe: a játék pajzsos Szárnysegéd-ikonja): a Szárnysegéd sárgáján fekete címer-
+// pajzs (ívelt tető, hegyes alj), benne a két katona fehéren (a régi emoji képéből kivágva, élsimítva:
+// assets/emojis/source/wingman-figures.png). A pajzs alatt ugyanaz a puha árnyék, mint a többi csempe jelén.
+async function renderWingman(scale = 1) {
+  const figures = await loadImage(path.join(ASSET_DIR, 'emojis', 'source', 'wingman-figures.png'));
+  const canvas = createCanvas(SIZE * scale, SIZE * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  // A pajzs: bal és jobb szél, a sarkok és a tető közepének magassága, az alsó csúcs.
+  const left = 20;
+  const right = 108;
+  const corner = 27;
+  const apex = 111;
+  const shield = new Path2D();
+  shield.moveTo(left, corner + 5);
+  shield.quadraticCurveTo(left, corner, left + 5, corner - 1.5);
+  shield.quadraticCurveTo(64, 10, right - 5, corner - 1.5);
+  shield.quadraticCurveTo(right, corner, right, corner + 5);
+  shield.bezierCurveTo(right, 70, 98, 96, 64, apex);
+  shield.bezierCurveTo(30, 96, left, 70, left, corner + 5);
+  shield.closePath();
   drawTile(ctx, COLORS.wingman, (c) => {
-    const box = { x: 10, y: 17, width: 108, height: 94 };
+    c.save();
+    c.shadowColor = 'rgba(70,45,0,0.55)';
+    c.shadowBlur = 6;
+    c.shadowOffsetY = 3;
+    c.fillStyle = '#121212';
+    c.fill(shield);
+    c.restore();
+    // A két katona a pajzs felső kétharmadában, a pajzsra vágva.
+    c.save();
+    c.clip(shield);
+    const box = { x: 22, y: 30, width: 84, height: 62 };
     const fit = Math.min(box.width / figures.width, box.height / figures.height);
     const width = figures.width * fit;
     const height = figures.height * fit;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(tinted, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
+    c.drawImage(figures, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
+    c.restore();
   });
   return canvas;
 }
@@ -197,6 +302,8 @@ const ICONS = {
   'rangok-rush': renderRush,
   'rangok-premier': renderPremier,
   'rangok-wingman': renderWingman,
+  'rangok-versengo': renderVersengo,
+  'rangok-faceit': renderFaceit,
 };
 
 // A Rush 256 px-es ikonja (szerver-emoji és rangikon, services/lfgModeSetup.js) az src/ alatt van, mert a telepítés csak az src/
@@ -205,6 +312,8 @@ const SRC_ICONS = {
   [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'rush-icon-256.png')]: () => renderRush(2),
   [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'premier-icon-256.png')]: () => renderPremier(2),
   [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'wingman-icon-256.png')]: () => renderWingman(2),
+  [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'versengo-icon-256.png')]: () => renderVersengo(2),
+  [path.join(__dirname, '..', 'src', 'assets', 'lfg', 'faceit-icon-256.png')]: () => renderFaceit(2),
 };
 
 async function main() {

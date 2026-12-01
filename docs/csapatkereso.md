@@ -185,7 +185,12 @@ Ami kell:
   opcióira, a hirdetésekre (`modeEmojis.premier`, `modeEmojis.szarnyseged`), a rangválasztó panel kategóriáira és a @Premier,
   @Szárnysegéd rang ikonjára (2-es Boost-szinttől; a beállított ikon hash-ét az `lfg_config.modeRoleIcons` jegyzi meg). A régi
   Premier-ikonok (a bevezető Premier-es nevű szerver-emojija és a csapatkereső alkalmazás-emojija) törlődnek, a régi Szárnysegéd-
-  emojik maradnak. A végén a 📜┃szabályzat rangválasztó panelje azonnal frissül (`selfRoles.ensurePanel`). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
+  emojik maradnak. **Egységes ikonok (2026-12-01, a tulajdonos kérése):** a Versengő és a Faceit is ebbe a csempe-családba került
+  (a jel a régi: a Versengő narancs–kék katonája – vektorizálva: `assets/emojis/source/versengo.svg` –, illetve a Faceit narancs
+  nyila feketén), `versengo` és `faceit_mod` szerver-emojiként (a régi `CS2` és `faceit` emoji marad, a rangválasztó más kategóriái
+  használják); a Szárnysegéd pedig új, pajzsos ikont kapott (sárga csempe, fekete címerpajzs, benne a két katona fehéren). Ha egy
+  ikon képe megváltozik, a `MODE_ICONS` `version` száma nő: a következő futás újra feltölti a szerver-emojit és a rangikont
+  (`lfg_config.modeIconVersions`, `modeRoleIconVersions`), és a bevezetőbe, a hirdetésekre is az új kerül. A végén a 📜┃szabályzat rangválasztó panelje azonnal frissül (`selfRoles.ensurePanel`). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
   jelentés jön. **Roham (2026-11-30):** a tulajdonos a módot Rohamra nevezte át: a bot is így mutatja (`MODES.rush.label`), és
   minden módlistában a Szárnysegéd után áll (a `MODES` sorrendje; a bevezetőben a beállítás teszi a Szárnysegéd-opció után). A
   beállítás a rangot, a kategóriát „Rush” és „Roham” néven is felismeri (a rangot a tárolt `modeRoles.rush` szerint is). Ha

@@ -27,12 +27,17 @@ const EMOJI_NAME = 'rush';
 // A Premier és a Szárnysegéd új ikonja (2026-11-30, a tulajdonos kérése: komolyabb, élesebb, feltűnőbb, de a CS2 ikonjaitól ne
 // térjen el): a Rush csempéjének családjában a játék Premier-értékelés táblája (lila), illetve a Szárnysegéd két katonája (sárga).
 // A régi Premier-ikonok törölhetők (a tulajdonos kérése); a régi Szárnysegéd-emojik maradnak (máshol is használhatók).
+// 2026-12-01: a Versengő és a Faceit is ebbe a csempe-családba került (a jel a régi, a stílus a Premieré és a Rohamé), a Szárnysegéd
+// pedig új, pajzsos ikont kapott. A régi `CS2` és `faceit` szerver-emojik maradnak (a rangválasztó más kategóriái használják),
+// ezért az újak saját nevet kapnak. `version`: ha egy ikon képe megváltozik, a szám nő, és a következő futás újra feltölti
+// (szerver-emoji, módrang ikonja); a beállítás a feltöltött változatot jegyzi meg (lfg_config.modeIconVersions).
 const MODE_ICONS = [
   {
     mode: 'premier',
     label: 'Premier',
     file: path.join(__dirname, '..', 'assets', 'lfg', 'premier-icon-256.png'),
     name: 'premier',
+    version: 1,
     // A csapatkereső régi Premier-ikonja (alkalmazás-emoji, lfgModes.js).
     oldAppEmojiId: '1470112246456652088',
     // A bevezető Premier-opciójának régi szerver-emojija is törölhető, ha a neve Premier-es.
@@ -44,9 +49,31 @@ const MODE_ICONS = [
     label: 'Szárnysegéd',
     file: path.join(__dirname, '..', 'assets', 'lfg', 'wingman-icon-256.png'),
     name: 'szarnyseged',
+    // 2: a pajzsos ikon (2026-12-01).
+    version: 2,
     oldAppEmojiId: null,
     deleteOld: null,
     optionTitle: /szárnysegéd|szarnyseged|wingman/i,
+  },
+  {
+    mode: 'versengo',
+    label: 'Versengő',
+    file: path.join(__dirname, '..', 'assets', 'lfg', 'versengo-icon-256.png'),
+    name: 'versengo',
+    version: 1,
+    oldAppEmojiId: null,
+    deleteOld: null,
+    optionTitle: /versengő|versengo|competitive/i,
+  },
+  {
+    mode: 'faceit',
+    label: 'Faceit',
+    file: path.join(__dirname, '..', 'assets', 'lfg', 'faceit-icon-256.png'),
+    name: 'faceit_mod',
+    version: 1,
+    oldAppEmojiId: null,
+    deleteOld: null,
+    optionTitle: /faceit/i,
   },
 ];
 const MODE_KEY = 'rush';
@@ -351,13 +378,24 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
 
   // 7d. A Premier és a Szárnysegéd új szerver-emojija: ha még nincs (a beállításban tárolt azonosító szerint), létrejön; a
   // Premiernél a régi, azonos nevű szerver-emoji és a csapatkereső régi alkalmazás-emojija törlődik.
-  const storedEmojis = (await getJsonState(`lfg_config:${guild.id}`).catch(() => null))?.modeEmojis ?? {};
+  const iconConfig = (await getJsonState(`lfg_config:${guild.id}`).catch(() => null)) ?? {};
+  const storedEmojis = iconConfig.modeEmojis ?? {};
+  // A feltöltött ikonváltozat; ahol még nincs feljegyezve, az az első (a 2026-11-30-i) változat.
+  const storedVersions = iconConfig.modeIconVersions ?? {};
+  const storedVersion = (mode) => storedVersions[mode] ?? 1;
+  const rememberVersion = async (field, mode, version) => {
+    const key = `lfg_config:${guild.id}`;
+    const fresh = (await getJsonState(key).catch(() => null)) ?? {};
+    await setJsonState(key, { ...fresh, [field]: { ...(fresh[field] ?? {}), [mode]: version } });
+  };
   const modeIcons = [];
   for (const icon of MODE_ICONS) {
     const created = (await step(report, `${icon.label} ikon (szerver-emoji)`, async () => {
       const storedId = /<a?:\w+:(\d+)>/.exec(storedEmojis[icon.mode] ?? '')?.[1] ?? null;
       const current = storedId ? guild.emojis?.cache?.get?.(storedId) : null;
-      if (current) return { status: 'exists', emoji: current, detail: `<:${current.name}:${current.id}>` };
+      // Az ikon csak akkor naprakész, ha a szerveren a mostani képváltozata van; különben az új kép felkerül helyette.
+      const upToDate = current && current.name === icon.name && storedVersion(icon.mode) >= icon.version;
+      if (upToDate) return { status: 'exists', emoji: current, detail: `<:${current.name}:${current.id}>` };
       if (!fs.existsSync(icon.file)) return { status: 'skipped', detail: 'nincs meg az ikon képe' };
       const removed = [];
       // Az azonos nevű régi emoji (egy korábbi futás maradéka) helyet ad az újnak.
@@ -368,7 +406,8 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
       const appEmojis = guild.client?.application?.emojis;
       const oldApp = icon.oldAppEmojiId && appEmojis?.fetch ? await appEmojis.fetch(icon.oldAppEmojiId).catch(() => null) : null;
       if (oldApp?.delete) await oldApp.delete().then(() => removed.push(`régi ${icon.label} (a csapatkereső ikonja)`)).catch(() => {});
-      return { status: 'created', emoji, detail: `<:${emoji.name}:${emoji.id}>${removed.length ? ` (törölve: ${removed.join(', ')})` : ''}` };
+      await rememberVersion('modeIconVersions', icon.mode, icon.version);
+      return { status: current ? 'updated' : 'created', emoji, detail: `<:${emoji.name}:${emoji.id}>${removed.length ? ` (törölve: ${removed.join(', ')})` : ''}` };
     }))?.emoji ?? null;
     // 7f. A módrang ikonja (2026-11-30, a tulajdonos kérése: a rangok mellett is az új ikon). A beállított ikon hash-ét a
     // beállítás megjegyzi (lfg_config.modeRoleIcons): amíg a rangon ez van, nem tölti fel újra.
@@ -378,7 +417,10 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
       await step(report, `@${modeRole.name} rang ikonja`, async () => {
         const key = `lfg_config:${guild.id}`;
         const stored = (await getJsonState(key).catch(() => null)) ?? {};
-        if (modeRole.icon && stored.modeRoleIcons?.[icon.mode] === modeRole.icon) return { status: 'exists', detail: 'a rangon már az új ikon van' };
+        const roleVersion = stored.modeRoleIconVersions?.[icon.mode] ?? 1;
+        if (modeRole.icon && stored.modeRoleIcons?.[icon.mode] === modeRole.icon && roleVersion >= icon.version) {
+          return { status: 'exists', detail: 'a rangon már az új ikon van' };
+        }
         if (!(guild.features ?? []).includes('ROLE_ICONS')) {
           return { status: 'skipped', detail: 'a rangikonhoz a szervernek legalább 2-es Boost-szint kell' };
         }
@@ -386,7 +428,11 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         const updated = await modeRole.setIcon(fs.readFileSync(icon.file), REASON);
         const hash = updated?.icon ?? modeRole.icon ?? null;
         const fresh = (await getJsonState(key).catch(() => null)) ?? {};
-        await setJsonState(key, { ...fresh, modeRoleIcons: { ...(fresh.modeRoleIcons ?? {}), [icon.mode]: hash } });
+        await setJsonState(key, {
+          ...fresh,
+          modeRoleIcons: { ...(fresh.modeRoleIcons ?? {}), [icon.mode]: hash },
+          modeRoleIconVersions: { ...(fresh.modeRoleIconVersions ?? {}), [icon.mode]: icon.version },
+        });
         return { status: 'updated', detail: `a(z) ${icon.label}-ikon a rang mellett` };
       });
     }
@@ -460,7 +506,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         Object.assign(option, { emoji_id: String(icon.emoji.id), emoji_name: icon.emoji.name, emoji_animated: false });
         changes.push(`a ${icon.label}-opció megkapta az új ikont`);
       }
-      if (!changes.length) return { status: 'exists', detail: 'a Roham (a Szárnysegéd után), a Premier és a Szárnysegéd ikonnal szerepel a Játékmódok között' };
+      if (!changes.length) return { status: 'exists', detail: 'a Roham (a Szárnysegéd után) és a módok új ikonjai szerepelnek a Játékmódok között' };
       const updated = prompts.map((prompt) => (prompt.id === modes.id ? { ...promptForWrite(prompt), options } : promptForWrite(prompt)));
       await rest.put(Routes.guildOnboarding(guild.id), {
         body: {

@@ -27,7 +27,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
   const withDelete = (emoji, cache) => Object.assign(emoji, { async delete() { cache?.delete(emoji.id); created.deleted.push(emoji.name); return emoji; } });
   // A szerver emojijai: a bevezető régi Premier- és Szárnysegéd-ikonja (szerver-emoji).
   guild.emojis = { cache: new Collection() };
-  for (const [emojiId, name] of [['555', 'Premier'], ['777', 'wingman']]) guild.emojis.cache.set(emojiId, withDelete({ id: emojiId, name, animated: false }, guild.emojis.cache));
+  for (const [emojiId, name] of [['555', 'Premier'], ['777', 'wingman'], ['888', 'CS2'], ['999', 'faceit']]) guild.emojis.cache.set(emojiId, withDelete({ id: emojiId, name, animated: false }, guild.emojis.cache));
   guild.emojis.create = async ({ attachment, name }) => {
     const emoji = withDelete({ id: nextId(), name, animated: false, size: Buffer.isBuffer(attachment) ? attachment.length : 0 }, guild.emojis.cache);
     guild.emojis.cache.set(emoji.id, emoji);
@@ -101,6 +101,8 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
         options: [
           { id: 'o1', title: 'Premier', description: null, role_ids: [premierRoleId], channel_ids: [], emoji: premierOptionEmoji ? { id: '555', name: 'Premier', animated: false } : null },
           { id: 'o3', title: 'Szárnysegéd', description: null, role_ids: [wingmanRoleId], channel_ids: [], emoji: { id: '777', name: 'wingman', animated: false } },
+          { id: 'o4', title: 'Versengő', description: null, role_ids: ['8000000000000000011'], channel_ids: [], emoji: { id: '888', name: 'CS2', animated: false } },
+          { id: 'o5', title: 'Faceit', description: null, role_ids: ['8000000000000000012'], channel_ids: [], emoji: { id: '999', name: 'faceit', animated: false } },
         ] },
       { id: '1160574685218607168', type: 0, title: 'Premier', single_select: true, required: false, in_onboarding: true,
         options: [{ id: 'o2', title: '1,000-4,999', description: null, role_ids: ['8000000000000000001'], channel_ids: [], emoji: { id: null, name: '⚪', animated: false } }] },
@@ -124,7 +126,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
   const env = await boot();
   const { world, manager } = env;
   const { setupRushMode } = require(src('services/lfgModeSetup.js'));
-  const { getJsonState } = require(src('database.js'));
+  const { getJsonState, setJsonState: saveState } = require(src('database.js'));
   manager.maintainRoleLock = async () => {};
   try {
     const premierRoleId = env.directory.modes.premier.modeRoleId;
@@ -182,11 +184,19 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     const wingmanOption = modesPrompt?.options.find((option) => option.title === 'Szárnysegéd');
     check('S20 a bevezetőben a Premier- és a Szárnysegéd-opció az új ikont kapja (azonosítójuk marad)', premierOption?.emoji_id === newPremier?.id && premierOption.emoji_name === 'premier'
       && wingmanOption?.id === 'o3' && wingmanOption.emoji_id === newWingman?.id && wingmanOption.emoji_name === 'szarnyseged', JSON.stringify({ premierOption, wingmanOption }));
-    check('S21 a régi Premier-ikonok törölve (a bevezetőé és a csapatkeresőé), a régi Szárnysegéd-emoji marad', fake.created.deleted.sort().join() === 'Premier,Premier'
-      && !fake.guild.emojis.cache.has('555') && !fake.appEmojis.has('1470112246456652088') && fake.guild.emojis.cache.has('777'), JSON.stringify(fake.created.deleted));
+    check('S21 a régi Premier-ikonok törölve (a bevezetőé és a csapatkeresőé), a régi Szárnysegéd-, CS2- és faceit-emoji marad', fake.created.deleted.sort().join() === 'Premier,Premier'
+      && !fake.guild.emojis.cache.has('555') && !fake.appEmojis.has('1470112246456652088') && ['777', '888', '999'].every((emojiId) => fake.guild.emojis.cache.has(emojiId)), JSON.stringify(fake.created.deleted));
+    const newVersengo = fake.created.emojis.find((item) => item.name === 'versengo');
+    const newFaceit = fake.created.emojis.find((item) => item.name === 'faceit_mod');
+    const versengoOption = modesPrompt?.options.find((option) => option.title === 'Versengő');
+    const faceitOption = modesPrompt?.options.find((option) => option.title === 'Faceit');
+    check('S30 új Versengő- és Faceit-ikon (saját néven), a bevezetőben az opciójuk megkapja (azonosítójuk marad)', newVersengo?.size > 1000 && newFaceit?.size > 1000
+      && versengoOption?.id === 'o4' && versengoOption.emoji_id === newVersengo.id && versengoOption.emoji_name === 'versengo'
+      && faceitOption?.id === 'o5' && faceitOption.emoji_id === newFaceit.id && faceitOption.emoji_name === 'faceit_mod', JSON.stringify({ versengoOption, faceitOption }));
     const savedModes = (await getJsonState(`lfg_config:${world.guild.id}`))?.modeEmojis ?? {};
     check('S22 a csapatkereső hirdetésein az új ikonok', savedModes.premier === `<:premier:${newPremier?.id}>` && savedModes.szarnyseged === `<:szarnyseged:${newWingman?.id}>`
-      && MODES.premier.emoji === savedModes.premier && MODES.szarnyseged.emoji === savedModes.szarnyseged, JSON.stringify(savedModes));
+      && savedModes.versengo === `<:versengo:${newVersengo?.id}>` && savedModes.faceit === `<:faceit_mod:${newFaceit?.id}>`
+      && ['premier', 'szarnyseged', 'versengo', 'faceit'].every((mode) => MODES[mode].emoji === savedModes[mode]), JSON.stringify(savedModes));
     check('S23 a rangválasztó panel azonnal frissült', fake.created.panels === 1 && status('Rangválasztó panel') === 'updated');
     check('S24 a @Premier és a @Szárnysegéd rang ikonja az új kép', fake.created.modeRoleIcons.map((item) => item.name).join() === 'Premier,Szárnysegéd'
       && fake.created.modeRoleIcons.every((item) => item.size > 1000) && status('@Premier rang ikonja') === 'updated' && status('@Szárnysegéd rang ikonja') === 'updated'
@@ -198,8 +208,27 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     const second = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
     check('S12 másodszorra minden „már megvolt”', second.ok && second.report.every((item) => item.status === 'exists'), JSON.stringify(second.report));
     check('S13 nem jött létre új rang, csatorna, szoba, emoji, és a bevezető sem íródott újra', fake.created.roles.length === 1 && fake.created.channels.length === 3
-      && lobbies.length === 1 && fake.created.puts.length === 1 && fake.created.emojis.length === 3 && fake.created.icons.length === 1 && fake.created.deleted.length === 2
+      && lobbies.length === 1 && fake.created.puts.length === 1 && fake.created.emojis.length === 5 && fake.created.icons.length === 1 && fake.created.deleted.length === 2
       && fake.created.modeRoleIcons.length === 2);
+
+    // --- Egy ikon képe megváltozik (a Szárnysegéd 1-es változata van fent): a következő futás az új képet tölti fel ---
+    {
+      const key = `lfg_config:${world.guild.id}`;
+      const before = await getJsonState(key);
+      const oldWingmanId = /:(\d+)>/.exec(before.modeEmojis.szarnyseged)[1];
+      await saveState(key, { ...before, modeIconVersions: { ...before.modeIconVersions, szarnyseged: 1 }, modeRoleIconVersions: { ...before.modeRoleIconVersions, szarnyseged: 1 } });
+      const upgrade = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
+      const after = await getJsonState(key);
+      const replacement = fake.created.emojis.at(-1);
+      const upgradedOption = fake.created.puts.at(-1)?.prompts.find((prompt) => prompt.id === '1113155020473499680')?.options.find((option) => option.title === 'Szárnysegéd');
+      check('S31 új képváltozatnál a Szárnysegéd-ikon újra felkerül (a régi változat törlődik), a bevezető, a csapatkereső és a rang is az újat kapja',
+        upgrade.ok && fake.created.emojis.length === 6 && replacement.name === 'szarnyseged' && !fake.guild.emojis.cache.has(oldWingmanId)
+        && upgradedOption?.id === 'o3' && upgradedOption.emoji_id === replacement.id && after.modeEmojis.szarnyseged === `<:szarnyseged:${replacement.id}>`
+        && after.modeIconVersions.szarnyseged === 2 && fake.created.modeRoleIcons.length === 3 && fake.created.modeRoleIcons.at(-1).name === 'Szárnysegéd'
+        && fake.created.puts.length === 2 && upgrade.report.filter((item) => item.status !== 'exists').length === 4, JSON.stringify(upgrade.report));
+      const settled = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
+      check('S32 utána újra minden „már megvolt”', settled.ok && settled.report.every((item) => item.status === 'exists') && fake.created.emojis.length === 6, JSON.stringify(settled.report));
+    }
 
     // --- A már beállított (ikon nélküli) Rush pótlása + a Premier-opció ikonja, Boost nélkül ---
     const plain = fakeGuild({ id: world.guild.id, premierRoleId, wingmanRoleId, premierTextId: '1112063360679293018', wingmanTextId: '1268165013596672023', boosted: false, premierOptionEmoji: false });
@@ -251,7 +280,6 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
       const extraText = await dup.guild.channels.create({ name: '🔎 | rush', type: ChannelType.GuildText, parent: extraCategory.id });
       const extraLobby = await dup.guild.channels.create({ name: '➕ | létrehozás', type: ChannelType.GuildVoice, parent: extraCategory.id });
       await dupTemp.addExtraLobby({ lobbyChannelId: extraLobby.id, categoryId: extraCategory.id, userLimit: 3 });
-      const { setJsonState: saveState } = require(src('database.js'));
       const dupConfig = (await getJsonState(`lfg_config:${dup.guild.id}`)) ?? {};
       await saveState(`lfg_config:${dup.guild.id}`, { ...dupConfig, channels: { ...dupConfig.channels, rush: extraText.id }, modeRoles: { ...dupConfig.modeRoles, rush: extraRole.id } });
       const modesNow = dup.onboarding.prompts.find((prompt) => prompt.id === '1113155020473499680');
@@ -274,7 +302,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
       check('S27 a csapatkereső újra az eredeti rangot és csatornát használja', fixedConfig.modeRoles.rush === original.id && fixedConfig.channels.rush === originalText.id, JSON.stringify(fixedConfig));
       const fixedModes = dup.created.puts.at(-1)?.prompts.find((prompt) => prompt.id === '1113155020473499680');
       check('S28 a bevezetőben a kettőzött opció törölve, a Roham neve Roham, és a Szárnysegéd után áll',
-        fixedModes?.options.map((option) => option.title).join() === 'Premier,Szárnysegéd,Roham' && fixedModes.options[2].id === originalOption.id,
+        fixedModes?.options.map((option) => option.title).join() === 'Premier,Szárnysegéd,Roham,Versengő,Faceit' && fixedModes.options[2].id === originalOption.id,
         JSON.stringify(fixedModes?.options.map((option) => option.title)));
       const again = await setupRushMode({ guild: dup.guild, lfgManager: manager, tempVoice: dupTemp });
       check('S29 utána minden „már megvolt”', again.ok && again.report.every((item) => item.status === 'exists'), JSON.stringify(again.report.filter((item) => item.status !== 'exists')));
