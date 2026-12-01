@@ -186,7 +186,12 @@ Ami kell:
   @Szárnysegéd rang ikonjára (2-es Boost-szinttől; a beállított ikon hash-ét az `lfg_config.modeRoleIcons` jegyzi meg). A régi
   Premier-ikonok (a bevezető Premier-es nevű szerver-emojija és a csapatkereső alkalmazás-emojija) törlődnek, a régi Szárnysegéd-
   emojik maradnak. A végén a 📜┃szabályzat rangválasztó panelje azonnal frissül (`selfRoles.ensurePanel`). Megismételhető: ami megvan, azt nem hozza létre újra; minden lépésről
-  jelentés jön. Amíg nincs beállítva, a `/csapattárs mód: Rush` érthető választ ad (nem nyílik űrlap). Próba: `scripts/lfg-test/mode-setup.js`.
+  jelentés jön. **Roham (2026-11-30):** a tulajdonos a módot Rohamra nevezte át: a bot is így mutatja (`MODES.rush.label`), és
+  minden módlistában a Szárnysegéd után áll (a `MODES` sorrendje; a bevezetőben a beállítás teszi a Szárnysegéd-opció után). A
+  beállítás a rangot, a kategóriát „Rush” és „Roham” néven is felismeri (a rangot a tárolt `modeRoles.rush` szerint is). Ha
+  korábban átnevezés miatt kettőzött példány jött létre, a legkorábbi marad: az újabb Rush/Roham rang törlődik (a bevezető
+  opciójával együtt), az újabb kategóriából az üres csatornák és szobák (a szobakezelőből is: `removeExtraLobby`), végül maga a
+  kategória, ha kiürült. Amíg nincs beállítva, a `/csapattárs mód: Rush` érthető választ ad (nem nyílik űrlap). Próba: `scripts/lfg-test/mode-setup.js`.
 
 * **Keresés lezárása:** az adminisztrátor a hirdetés **Kezelés** gombjával bármelyik keresést kezelheti és lezárhatja (a
   moderációs jogosultsága alapján).

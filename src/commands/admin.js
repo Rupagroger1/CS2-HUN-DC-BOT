@@ -358,7 +358,7 @@ const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub
     .setName('rush-beallitas')
     .setNameLocalization('hu', 'rush-beállítás')
-    .setDescription('A Rush (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.'))
+    .setDescription('A Roham (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.'))
   // --- Előnézetek ---
   .addSubcommandGroup((group) => group
     .setName('teszt')

@@ -60,7 +60,8 @@ const noTrouble = (world, label = '') => {
     const data = env.commandModule.data.toJSON();
     const option = data.options?.[0];
     check('egyetlen mező van, a mód, és kötelező', data.options?.length === 1 && option.name === 'mod' && option.required === true, JSON.stringify(data.options));
-    check('a mód 5 választható érték (2026-11-29 óta a Rush is)', JSON.stringify(option.choices.map((c) => c.value)) === JSON.stringify(['premier', 'versengo', 'szarnyseged', 'faceit', 'rush']), JSON.stringify(option.choices));
+    check('a mód 5 választható érték (2026-11-29 óta a Roham is, a Szárnysegéd után)', JSON.stringify(option.choices.map((c) => c.value)) === JSON.stringify(['premier', 'versengo', 'szarnyseged', 'rush', 'faceit'])
+      && option.choices[3].name === 'Roham', JSON.stringify(option.choices));
     check('a mező magyar neve „mód”', option.name_localizations?.hu === 'mód', JSON.stringify(option.name_localizations));
     check('a leírás rövid és érthető', option.description.length <= 100 && /játékmód/.test(option.description), option.description);
     const s = new Session(env, make('Owner'));
@@ -1021,7 +1022,7 @@ const noTrouble = (world, label = '') => {
     const owner = make('Owner'); const a = make('A'); const b = make('B');
     const before = new Session(env, owner);
     await before.start('Rush');
-    check('beállítás nélkül nem nyílik űrlap, érthető üzenet', !before.lastModal && /Rush csapatkeresés még nincs beállítva/.test(before.view?.text() ?? ''), before.view?.text());
+    check('beállítás nélkül nem nyílik űrlap, érthető üzenet', !before.lastModal && /Roham csapatkeresés még nincs beállítva/.test(before.view?.text() ?? ''), before.view?.text());
     // Az /admin rush-beallitas eredménye: csatorna és módrang a csapatkereső beállításában.
     const rushChannel = world.addTextChannel({ name: 'rush-kereso', parentId: '5000000000000000001' });
     const rushRole = world.addRole('Rush');
@@ -1037,7 +1038,7 @@ const noTrouble = (world, label = '') => {
       && s.lastModal.components[0].component.options.length === 2, JSON.stringify(fields));
     await s.submitModal({ wanted: ['2'] });
     const ad = [...rushChannel.messages.cache.values()].filter((m) => !m.ephemeral && m.v2).slice(-1)[0];
-    check('a hirdetés a Rush csatornájában, a @Rush rangot pingeli', ad && ad.text().includes(`<@&${rushRole.id}>`) && /Rush · még 2 játékos kell/.test(ad.text()), ad?.text());
+    check('a hirdetés a Roham csatornájában, a @Roham rangot pingeli', ad && ad.text().includes(`<@&${rushRole.id}>`) && /Roham · még 2 játékos kell/.test(ad.text()), ad?.text());
     check('a kereső sora rang nélkül, nincs rangtipp', ad.text().includes(`<@${owner.id}>`) && !/nincs megadott rang/.test(ad.text()) && !/Add meg a rangodat/.test(s.view.text()), `${ad.text()} || ${s.view.text()}`);
     const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] })).find((item) => item.mode === 'rush');
     const { lobbyData } = require(src('services/lfgCard.js'));

@@ -23,7 +23,7 @@ const STATUS_TEXT = {
 async function rushSetup(interaction, res) {
   const lfgManager = interaction.client.lfgManager;
   if (!lfgManager || !interaction.guild) actions.fail('A csapatkereső most nem érhető el.');
-  await res.loading('Rush mód beállítása…');
+  await res.loading('Roham mód beállítása…');
   const { ok, report } = await setupRushMode({
     guild: interaction.guild,
     lfgManager,
@@ -32,12 +32,12 @@ async function rushSetup(interaction, res) {
   const lines = report.map((item) => `${STATUS_ICONS[item.status] ?? '•'} **${item.label}** – ${STATUS_TEXT[item.status] ?? item.status}${item.detail ? `: ${item.detail}` : ''}`);
   await res.show(ui.card({
     color: ok ? ui.COLORS.success : ui.COLORS.error,
-    title: ok ? '🏰 A Rush mód kész' : '🏰 A Rush mód beállítása részben sikerült',
+    title: ok ? '🏰 A Roham mód kész' : '🏰 A Roham mód beállítása részben sikerült',
     intro: ok
-      ? 'A tagok mostantól a `/csapattárs mód: Rush` paranccsal kereshetnek társat (3 fős csapat, rang nélkül).'
+      ? 'A tagok mostantól a `/csapattárs mód: Roham` paranccsal kereshetnek társat (3 fős csapat, rang nélkül).'
       : 'Ami ❌, az nem jött létre (legtöbbször a bot jogai miatt: Szerepkörök kezelése, Csatornák kezelése, Szerver kezelése). Javítás után futtasd újra: ami már megvan, azt nem duplázza.',
     sections: [lines],
-    footer: 'A parancs megismételhető. A @Rush rang pingelése a többi módrang szabályait követi (csak a /csapattárs-szal).',
+    footer: 'A parancs megismételhető. A @Roham rang pingelése a többi módrang szabályait követi (csak a /csapattárs-szal).',
   }));
 }
 
