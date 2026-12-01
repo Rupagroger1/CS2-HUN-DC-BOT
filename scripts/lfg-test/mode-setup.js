@@ -224,10 +224,41 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
       check('S31 új képváltozatnál a Szárnysegéd-ikon újra felkerül (a régi változat törlődik), a bevezető, a csapatkereső és a rang is az újat kapja',
         upgrade.ok && fake.created.emojis.length === 6 && replacement.name === 'szarnyseged' && !fake.guild.emojis.cache.has(oldWingmanId)
         && upgradedOption?.id === 'o3' && upgradedOption.emoji_id === replacement.id && after.modeEmojis.szarnyseged === `<:szarnyseged:${replacement.id}>`
-        && after.modeIconVersions.szarnyseged === 2 && fake.created.modeRoleIcons.length === 3 && fake.created.modeRoleIcons.at(-1).name === 'Szárnysegéd'
+        && after.modeIconVersions.szarnyseged === 3 && fake.created.modeRoleIcons.length === 3 && fake.created.modeRoleIcons.at(-1).name === 'Szárnysegéd'
         && fake.created.puts.length === 2 && upgrade.report.filter((item) => item.status !== 'exists').length === 4, JSON.stringify(upgrade.report));
       const settled = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
       check('S32 utána újra minden „már megvolt”', settled.ok && settled.report.every((item) => item.status === 'exists') && fake.created.emojis.length === 6, JSON.stringify(settled.report));
+    }
+
+    // --- A valós eset (2026-12-01): az előző napi változatok vannak fent (a Roham és a Premier változata még nincs feljegyezve, a
+    // Szárnysegédé 2, a Versengőé és a Faceité 1); a fényes csempe mind az ötöt cseréli: emoji, rangikon, bevezető, csapatkereső ---
+    {
+      const key = `lfg_config:${world.guild.id}`;
+      const before = await getJsonState(key);
+      const yesterday = { szarnyseged: 2, versengo: 1, faceit: 1 };
+      await saveState(key, { ...before, modeIconVersions: yesterday, modeRoleIconVersions: yesterday });
+      const emojisBefore = fake.created.emojis.length;
+      const putsBefore = fake.created.puts.length;
+      const rushIconsBefore = fake.created.icons.length;
+      const modeRoleIconsBefore = fake.created.modeRoleIcons.length;
+      const shiny = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
+      const after = await getJsonState(key);
+      const fresh = fake.created.emojis.slice(emojisBefore);
+      const options = fake.created.puts.at(-1)?.prompts.find((prompt) => prompt.id === '1113155020473499680')?.options ?? [];
+      const byTitle = (title) => options.find((option) => option.title === title);
+      const newId = (name) => fresh.find((item) => item.name === name)?.id;
+      check('S33 a fényes csempe: mind az öt ikon újra felkerül (a régi törlődik), a bevezető egy írással, a csapatkereső és a rangok is az újat kapják',
+        shiny.ok && fresh.map((item) => item.name).sort().join() === 'faceit_mod,premier,rush,szarnyseged,versengo'
+        && fake.created.puts.length === putsBefore + 1 && fake.created.icons.length === rushIconsBefore + 1
+        && fake.created.modeRoleIcons.length === modeRoleIconsBefore + 2
+        && byTitle('Roham')?.emoji_id === newId('rush') && byTitle('Premier')?.emoji_id === newId('premier') && byTitle('Szárnysegéd')?.emoji_id === newId('szarnyseged')
+        && byTitle('Versengő')?.emoji_id === newId('versengo') && byTitle('Faceit')?.emoji_id === newId('faceit_mod')
+        && after.modeEmojis.rush === `<:rush:${newId('rush')}>` && after.modeEmojis.faceit === `<:faceit_mod:${newId('faceit_mod')}>`
+        && fresh.every((item) => fake.guild.emojis.cache.get(item.id)) && fake.guild.emojis.cache.filter((item) => item.name === 'rush').size === 1
+        && after.modeIconVersions.rush === 2 && after.modeIconVersions.premier === 2 && after.modeRoleIconVersions.rush === 2,
+        JSON.stringify(shiny.report.filter((item) => item.status !== 'exists')));
+      const calm = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
+      check('S34 utána újra minden „már megvolt”', calm.ok && calm.report.every((item) => item.status === 'exists'), JSON.stringify(calm.report.filter((item) => item.status !== 'exists')));
     }
 
     // --- A már beállított (ikon nélküli) Rush pótlása + a Premier-opció ikonja, Boost nélkül ---

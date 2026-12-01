@@ -36,17 +36,55 @@ function roundedSquare(ctx, inset, radius) {
   ctx.roundRect(inset, inset, SIZE - inset * 2, SIZE - inset * 2, radius);
 }
 
-// Csempe: törtfehér keretlap, rajta a lapos színes belső lap; a jel a belső lapra vágva kerül rá.
+// Csempe: törtfehér keretlap, rajta a színes belső lap; a jel a belső lapra vágva kerül rá. 2026-12-01 óta (a tulajdonos kérése:
+// élesebbek, csillogjanak egy kicsit) a keret felül fényesebb, alul árnyaltabb, a belső lap felül világosabb, alul mélyebb, a jel
+// fölött üvegszerű fényív fut, a belső lap szélét pedig vékony sötét él választja el a kerettől (kicsiben is éles marad).
 function drawTile(ctx, color, drawMark) {
   ctx.save();
   roundedSquare(ctx, TILE.outerInset, TILE.outerRadius);
-  ctx.fillStyle = TILE.frame;
+  const frame = ctx.createLinearGradient(0, TILE.outerInset, 0, SIZE - TILE.outerInset);
+  frame.addColorStop(0, '#ffffff');
+  frame.addColorStop(0.5, TILE.frame);
+  frame.addColorStop(1, '#d3cfcf');
+  ctx.fillStyle = frame;
   ctx.fill();
   roundedSquare(ctx, TILE.innerInset, TILE.innerRadius);
   ctx.fillStyle = color;
   ctx.fill();
   ctx.clip();
+  const inner = { top: TILE.innerInset, bottom: SIZE - TILE.innerInset, left: TILE.innerInset, right: SIZE - TILE.innerInset };
+  const depth = ctx.createLinearGradient(0, inner.top, 0, inner.bottom);
+  depth.addColorStop(0, 'rgba(255,255,255,0.16)');
+  depth.addColorStop(0.5, 'rgba(255,255,255,0)');
+  depth.addColorStop(1, 'rgba(0,0,0,0.16)');
+  ctx.save();
   drawMark(ctx);
+  ctx.restore();
+  // A mélység a lapra és a jelre egyaránt (source-atop: csak ott, ahol már van rajz).
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = depth;
+  ctx.fillRect(inner.left, inner.top, inner.right - inner.left, inner.bottom - inner.top);
+  ctx.restore();
+  // Fényív: a felső rész, alul enyhén domború ívvel lezárva.
+  const sheen = ctx.createLinearGradient(0, inner.top, 0, 60);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.24)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0.04)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.moveTo(inner.left, inner.top);
+  ctx.lineTo(inner.right, inner.top);
+  ctx.lineTo(inner.right, 44);
+  ctx.quadraticCurveTo(64, 66, inner.left, 56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // A belső lap éle.
+  ctx.save();
+  roundedSquare(ctx, TILE.innerInset, TILE.innerRadius);
+  ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -253,45 +291,57 @@ async function renderFaceit(scale = 1) {
   return canvas;
 }
 
-// Szárnysegéd (2026-12-01, a tulajdonos kérése és mintaképe: a játék pajzsos Szárnysegéd-ikonja): a Szárnysegéd sárgáján fekete címer-
-// pajzs (ívelt tető, hegyes alj), benne a két katona fehéren (a régi emoji képéből kivágva, élsimítva:
-// assets/emojis/source/wingman-figures.png). A pajzs alatt ugyanaz a puha árnyék, mint a többi csempe jelén.
+// Szárnysegéd (2026-12-01, második változat; a tulajdonos kérése: a pajzsos, apró katonás ikon kicsiben pixeles, semmi sem vehető ki
+// belőle): két rohamsisakos katona mellképe vastag, egyszerű sziluettként, feketén a Szárnysegéd sárgáján – a 2v2 párosa. Az elöl
+// álló (jobb) katonát a csempe sárgájával körbevágott rés választja el a mögötte állótól, így 20 px-en is két alak látszik.
+function soldierBust(cx, top, scale) {
+  // A sisak kupolája (szélesebb a fejnél, kiálló peremmel), alatta az arc, a nyak és a vállak; a 0,0 pont a sisak teteje közepén.
+  const p = new Path2D();
+  const s = (x, y) => [cx + x * scale, top + y * scale];
+  p.moveTo(...s(-21, 22));
+  p.bezierCurveTo(...s(-21, 7), ...s(-12, 0), ...s(0, 0));
+  p.bezierCurveTo(...s(12, 0), ...s(21, 7), ...s(21, 22));
+  p.lineTo(...s(24, 25));
+  p.lineTo(...s(14, 25));
+  // Arc és áll.
+  p.lineTo(...s(14, 33));
+  p.bezierCurveTo(...s(14, 41), ...s(8, 46), ...s(5, 47));
+  p.lineTo(...s(5, 51));
+  // Vállak és mellkas (a csempe aljáig).
+  p.bezierCurveTo(...s(18, 53), ...s(31, 57), ...s(34, 70));
+  p.lineTo(...s(36, 90));
+  p.lineTo(...s(-36, 90));
+  p.lineTo(...s(-34, 70));
+  p.bezierCurveTo(...s(-31, 57), ...s(-18, 53), ...s(-5, 51));
+  p.lineTo(...s(-5, 47));
+  p.bezierCurveTo(...s(-8, 46), ...s(-14, 41), ...s(-14, 33));
+  p.lineTo(...s(-14, 25));
+  p.lineTo(...s(-24, 25));
+  p.closePath();
+  return p;
+}
+
 async function renderWingman(scale = 1) {
-  const figures = await loadImage(path.join(ASSET_DIR, 'emojis', 'source', 'wingman-figures.png'));
   const canvas = createCanvas(SIZE * scale, SIZE * scale);
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  // A pajzs: bal és jobb szél, a sarkok és a tető közepének magassága, az alsó csúcs.
-  const left = 20;
-  const right = 108;
-  const corner = 27;
-  const apex = 111;
-  const shield = new Path2D();
-  shield.moveTo(left, corner + 5);
-  shield.quadraticCurveTo(left, corner, left + 5, corner - 1.5);
-  shield.quadraticCurveTo(64, 10, right - 5, corner - 1.5);
-  shield.quadraticCurveTo(right, corner, right, corner + 5);
-  shield.bezierCurveTo(right, 70, 98, 96, 64, apex);
-  shield.bezierCurveTo(30, 96, left, 70, left, corner + 5);
-  shield.closePath();
+  const back = soldierBust(45, 26, 0.92);
+  const front = soldierBust(79, 36, 1.04);
   drawTile(ctx, COLORS.wingman, (c) => {
-    c.save();
-    c.shadowColor = 'rgba(70,45,0,0.55)';
-    c.shadowBlur = 6;
+    c.shadowColor = 'rgba(70,45,0,0.5)';
+    c.shadowBlur = 5;
     c.shadowOffsetY = 3;
-    c.fillStyle = '#121212';
-    c.fill(shield);
-    c.restore();
-    // A két katona a pajzs felső kétharmadában, a pajzsra vágva.
-    c.save();
-    c.clip(shield);
-    const box = { x: 22, y: 30, width: 84, height: 62 };
-    const fit = Math.min(box.width / figures.width, box.height / figures.height);
-    const width = figures.width * fit;
-    const height = figures.height * fit;
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(figures, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
-    c.restore();
+    c.fillStyle = '#141414';
+    c.fill(back);
+    // Rés a két alak között: az elöl álló körvonala a csempe sárgájával.
+    c.shadowColor = 'transparent';
+    c.strokeStyle = COLORS.wingman;
+    c.lineWidth = 9;
+    c.lineJoin = 'round';
+    c.stroke(front);
+    c.shadowColor = 'rgba(70,45,0,0.5)';
+    c.fillStyle = '#141414';
+    c.fill(front);
   });
   return canvas;
 }
