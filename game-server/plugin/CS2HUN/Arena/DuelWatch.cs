@@ -29,6 +29,12 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<ulong, long> _idleMs = new();
     // Akit a tétlenség miatt a rendszer tett nézőnek: ez nem feladás.
     private readonly HashSet<ulong> _idleMoved = new();
+    // Akik a tétlenség miatt nézők lettek: bármilyen mozdulatra (egér, kattintás, gomb) maguktól visszajönnek
+    // (a tulajdonos kérése, 2026-12-01). Az időpont és az első nézőként látott nézési irány; a !afk-kal szünetelőkre
+    // nem vonatkozik (ők nézni akarnak, a kattintás ott a nézett játékost váltja).
+    private readonly Dictionary<ulong, IdleBreak> _idleBreak = new();
+    // A nézővé tétel után ennyi ideig nem figyel (a még lenyomva maradt gomb ne hozza vissza azonnal).
+    private const long IdleReturnGraceMs = 1500;
     private readonly string _duelSession = Guid.NewGuid().ToString("N")[..8];
     private int _signalFailures;
 
@@ -119,6 +125,57 @@ public sealed partial class CS2HUNPlugin
         player.ChangeTeam(CsTeam.Spectator);
         player.PrintToChat(Msg("cs2hun.arena_idle_moved", Config.Arena.AfkSeconds));
         HoldCenter(player, Localizer["cs2hun.arena_idle_center"], 8);
+        _idleBreak[id] = new IdleBreak(NowMs);
+    }
+
+    // Negyedmásodpercenként (ArenaTick): a tétlenség miatt nézővé tett játékos bármilyen mozdulatára (egér, kattintás,
+    // gomb) visszajön a várakozók közé – nem kell beírnia, hogy !afk, és csapatot sem kell választania.
+    private void WatchIdleReturn(long now)
+    {
+        if (_idleBreak.Count == 0) return;
+        foreach (var (id, state) in _idleBreak.ToList())
+        {
+            var player = ArenaPlayer(id);
+            if (player is not { IsValid: true, IsBot: false } || player.Team != CsTeam.Spectator)
+            {
+                // Kilépett, vagy más úton már visszajött (!afk, csapatválasztás).
+                _idleBreak.Remove(id);
+                continue;
+            }
+            try
+            {
+                var pawn = player.Pawn.Value;
+                if (pawn is not { IsValid: true }) continue;
+                var angle = pawn.V_angle;
+                var buttons = pawn.MovementServices?.Buttons.ButtonStates[0] ?? 0;
+                if (now - state.Since < IdleReturnGraceMs) continue;
+                if (state.Pitch == null)
+                {
+                    // Az első minta a türelmi idő után: ehhez képest figyeljük az egeret.
+                    _idleBreak[id] = state with { Pitch = angle.X, Yaw = angle.Y };
+                    continue;
+                }
+                var turned = MathF.Abs(angle.X - state.Pitch.Value) >= IdleTurnDegrees
+                    || MathF.Abs(IdleYawDelta(angle.Y, state.Yaw ?? angle.Y)) >= IdleTurnDegrees;
+                if (buttons == 0 && !turned) continue;
+                _idleBreak.Remove(id);
+                Logger.LogInformation("CS2HUN: aréna: {Name} megmozdult, visszajött a szünetről.", player.PlayerName);
+                JoinArena(player, assignTeam: true);
+                player.PrintToChat(Msg("cs2hun.arena_afk_off"));
+            }
+            catch (Exception)
+            {
+                // Ha a néző teste épp nem olvasható, a következő mintánál újra.
+            }
+        }
+    }
+
+    private static float IdleYawDelta(float a, float b)
+    {
+        var d = (a - b) % 360f;
+        if (d > 180f) d -= 360f;
+        if (d < -180f) d += 360f;
+        return d;
     }
 
     // --- Feladás ------------------------------------------------------------------------------------------------------
@@ -192,3 +249,5 @@ public sealed partial class CS2HUNPlugin
         });
     }
 }
+
+internal sealed record IdleBreak(long Since, float? Pitch = null, float? Yaw = null);

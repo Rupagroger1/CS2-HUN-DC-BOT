@@ -489,9 +489,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         sértetlenül kilépni továbbra is szabad (nincs ELO). A győztes sorozata nő, a vesztesé nullázódik.
       - **Tétlen játékos** (`Arena/DuelWatch.cs`, `Arena.AfkSeconds`, alapból 30; 2026-11-10, átnézés): aki a párbajaiban
         összesen 30 mp-ig egyáltalán nem mozdul (nem nyom gombot, nem fordul 3°-ot, nem lép 24 egységet), szünetre kerül
-        (néző, mint az `!afk`-kal): a chatben és középen megtudja, hogy `!afk`-val jöhet vissza, az ellenfele új ellenfelet
-        kap. A párbajok közti várakozás nem számít, és bármilyen mozdulat nulláról indítja. Ez nem feladás (nincs ELO).
-        0 = kikapcsolva.
+        (néző, mint az `!afk`-kal), az ellenfele új ellenfelet kap. A párbajok közti várakozás nem számít, és bármilyen
+        mozdulat nulláról indítja. Ez nem feladás (nincs ELO). 0 = kikapcsolva. Visszajönni (2026-12-01, a tulajdonos
+        kérése) elég megmozdítani az egeret, kattintani vagy megnyomni egy gombot (`WatchIdleReturn`: a nézői test
+        gombjai és nézési iránya, a nézővé tétel után 1,5 mp türelmi idővel); az `!afk` és a csapatválasztás is
+        működik. A saját `!afk`-kal szünetelőkre ez nem vonatkozik (ők nézni akarnak, a kattintás a nézett játékost váltja).
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
         közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
         helyette (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél); a `!guns` és a `!rounds`
