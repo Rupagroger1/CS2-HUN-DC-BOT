@@ -105,5 +105,6 @@
   "cs2hun.season_newyear": "{lightblue}★ Boldog új évet{default} kíván a CS2 HUN csapata! Jó párbajokat az új évben is.",
   "cs2hun.reserved_full": "A szerver tele van ({0}/{0}). Foglalt hely a VIP-eknek és az adminoknak jut. VIP: a közösség támogatóinak köszönete – cs2hun.hu",
   "cs2hun.challenge_new": "{gold}KIHÍVÁS{default}: {lime}{0}{default} vs {lime}{1}{default} · első {2} győzelemig · tét: {gold}{3}{default} kredit/fő. A következő szabad arénában egymás ellen jöttök!",
-  "cs2hun.challenge_duel": "{gold}KIHÍVÁS{default} · {0} {lime}{1}–{2}{default} {3} · első {4} győzelemig"
+  "cs2hun.challenge_duel": "{gold}KIHÍVÁS{default} · {0} {lime}{1}–{2}{default} {3} · első {4} győzelemig",
+  "cs2hun.menu_closed_for_vote": "Megnyílt a pályaszavazás, ezért a másik menüd bezárult. Szavazás után nyisd meg újra."
 }

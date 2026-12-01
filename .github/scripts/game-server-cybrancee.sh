@@ -714,6 +714,7 @@ check_repo_files() {
   grep -q '\[MENUITEM\]' <(jq -r '.["menumanager.selected_item"]' "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json") \
     || { echo "::error::${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json: a menumanager.selected_item-ből hiányzik a [MENUITEM]."; exit 1; }
   check_kitsune_menu
+  check_menu_controls
   for file in "${GAME_FILES_DIR}"/plugin/CS2HUN/lang/*.json; do
     check_lang_file "$file"
   done
@@ -1020,7 +1021,12 @@ write_addon_configs() {
   write_text "${RTV_DIR}/maplist.txt" "$maplist"
   write_text "${RTV_CONFIG_DIR}/maplist.txt" "$maplist"
   content="$(read_file "${RTV_CONFIG_DIR}/RockTheVote.json" | grep -vE '^[[:space:]]*//' || true)"
-  jq -n '{ConfigVersion: 26, Rtv: {MapStartDelay: 60}, Nominate: {Permission: ""}}' > "${WORK}/rtv.ours.json"
+  # A menük (menu_controls.json): a szavazó menü típusa mindenhol a WASD-menü (a CS2MenuManager config.toml-ja szerint),
+  # és mivel a menü alatt a játékos áll, a szavazás legfeljebb MapVoteSeconds ideig tart (gyárilag 60, illetve 150 mp).
+  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" '{ConfigVersion: 26,
+    Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds}, Nominate: {Permission: "", MenuType: "WasdMenu"},
+    EndOfMapVote: {MenuType: "WasdMenu", VoteDuration: $seconds}, Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
+    > "${WORK}/rtv.ours.json"
   if jq -e '(.ConfigVersion // 0) >= 26' <<<"$content" > /dev/null 2>&1; then
     jq -s '.[0] * .[1]' <(printf '%s' "$content") "${WORK}/rtv.ours.json" > "${WORK}/rtv.json"
   else
@@ -1045,7 +1051,8 @@ write_addon_configs() {
       DatabaseUser: env.DB_USER, DatabasePassword: env.DB_PASS, DatabaseName: env.DB_NAME,
       DatabaseSSlMode: (.DatabaseConfig.DatabaseSSlMode // "preferred")
     })
-    | .Timezone = "Europe/Budapest"' "${WORK}/sa.in.json" > "${WORK}/sa.json"
+    | .Timezone = "Europe/Budapest"
+    | .MenuConfigs = ((.MenuConfigs // {}) + {MenuType: "dynamic"})' "${WORK}/sa.in.json" > "${WORK}/sa.json"
   write_text "$SA_CONFIG" "${WORK}/sa.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
   patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
@@ -1053,6 +1060,7 @@ write_addon_configs() {
   write_text "${SA_DIR}/admin_help.txt" "${GAME_FILES_DIR}/configs/admin_help.txt"
   write_weaponpaints_lang
   write_menumanager_lang
+  write_menu_controls
 }
 
 # Skinek (WeaponPaints): a játékszerver MySQL-adatbázisa (a táblákat a plugin maga hozza létre: wp_player_*), magyar
@@ -1078,7 +1086,8 @@ write_weaponpaints_config() {
     | .SkinsLanguage = $lang | .Website = $web
     | .Additional = ((.Additional // {}) + {
         CommandSkinSelection: ["skins"], CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
-      })' "${WORK}/wp.in.json" > "${WORK}/wp.json"
+      })
+    | .MenuType = "dynamic"' "${WORK}/wp.in.json" > "${WORK}/wp.json"
   # A !ws és a !skin a CS2HUN-é (a kézben lévő fegyver skinjei, SkinMenu.cs; a tulajdonos kérése, 2026-11-08); a
   # WeaponPaints teljes, fegyverenkénti menüje a !skins.
   write_text "$WP_CONFIG" "${WORK}/wp.json"
@@ -1104,6 +1113,92 @@ write_motd() {
 write_menumanager_lang() {
   [[ "$DRY_RUN" == "true" ]] && return 0
   write_text "${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json" "${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json"
+}
+
+# Egységes menüvezérlés (a tulajdonos kérése, 2026-12-01: „ez a dolog mindegyik parancsnál egyformán működjön … ha a
+# !knife parancsban a w-vel viszed felfele az s-el meg lefele akkor ez a többi parancsban is igy működjön”; és amíg a
+# menüben választasz, a karakter ne mozogjon). A szerveren három menükönyvtár rajzol:
+#   - MenuManagerCore (NickFox): a skinek (!knife, !gloves, !agents, !skins), a CS2HUN !ws és !guns menüje, az admin
+#     menü (SimpleAdmin) – beállítása: configs/plugins/MenuManagerCore/MenuManagerCore.json (ButtonsConfig, számokkal);
+#   - CS2MenuManager (schwarper): a pályaszavazás (!rtv, !nominate, a pálya végi szavazás) – shared/CS2MenuManager/config.toml
+#     (a repóból: game-server/configs/CS2MenuManager/config.toml);
+#   - KitsuneMenu: a K4-Arenas menüje (ha a K4 aréna fut) – game-server/configs/KitsuneMenu.
+# Az egyetlen forrás a game-server/configs/menu_controls.json (CounterStrikeSharp PlayerButtons nevek): ebből lesz a
+# MenuManagerCore gombkiosztása, és a telepítő ellenőrzi, hogy a másik kettő ugyanazt mondja.
+MENU_CONTROLS="${GAME_FILES_DIR}/configs/menu_controls.json"
+CS2MM_CONFIG_REPO="${GAME_FILES_DIR}/configs/CS2MenuManager/config.toml"
+CS2MM_CONFIG="${CSS_DIR}/shared/CS2MenuManager/config.toml"
+MMC_CONFIG="${CSS_DIR}/configs/plugins/MenuManagerCore/MenuManagerCore.json"
+# A PlayerButtons értékei (MenuManagerCore) és a CS2MenuManager gombnevei.
+MENU_BUTTON_VALUES='{"Attack":1,"Jump":2,"Duck":4,"Forward":8,"Back":16,"Use":32,"Moveleft":512,"Moveright":1024,"Attack2":2048,"Reload":8192,"Speed":65536,"Walk":131072}'
+MENU_BUTTON_KEYS='{"Forward":"W","Back":"S","Moveleft":"A","Moveright":"D","Use":"E","Reload":"R","Speed":"Shift","Duck":"Duck","Jump":"Space","Attack":"Attack","Attack2":"Attack2","Walk":"Walk"}'
+
+# toml_value <fájl> <szakasz> <kulcs> – egy egyszerű TOML-érték (idézőjel nélkül), vagy üres.
+toml_value() {
+  awk -v section="[$2]" -v key="$3" '
+    /^\[/ { in_section = ($0 == section); next }
+    in_section && $0 ~ "^"key"[[:space:]]*=" { sub(/^[^=]*=[[:space:]]*/, ""); gsub(/"/, ""); print; exit }' "$1"
+}
+
+check_menu_controls() {
+  local c="$MENU_CONTROLS" bad kit="${GAME_FILES_DIR}/${KITSUNE_FILES_DIR_NAME}/menu_config.jsonc" want got k
+  [[ -f "$c" ]] && jq empty "$c" 2>/dev/null || { echo "::error::Hiányzik vagy hibás: ${c}"; exit 1; }
+  bad="$(jq -r --argjson v "$MENU_BUTTON_VALUES" --argjson keys "$MENU_BUTTON_KEYS" '. as $c
+    | ["Up","Down","PageUp","PageDown","Select","Back","Exit"][] as $k
+    | select(($c[$k] | type) != "string" or $v[$c[$k]] == null or $keys[$c[$k]] == null) | "\($k): \($c[$k] // "nincs")"' "$c")"
+  if [[ -n "$bad" ]]; then
+    echo "::error::${c}: ismeretlen vagy hiányzó gomb:"
+    sed 's/^/  - /' <<<"$bad"
+    exit 1
+  fi
+  if [[ "$(jq '[.Up, .Down, .PageUp, .PageDown, .Select, .Back, .Exit] | unique | length' "$c")" != "7" ]]; then
+    echo "::error::${c}: minden funkciónak (fel, le, lapozás, kiválasztás, vissza, kilépés) más gomb kell."
+    exit 1
+  fi
+  jq -e '(.FreezePlayer | type) == "boolean" and (.MapVoteSeconds | type) == "number" and .MapVoteSeconds >= 15 and .MapVoteSeconds <= 120' "$c" > /dev/null \
+    || { echo "::error::${c}: a FreezePlayer igaz/hamis, a MapVoteSeconds 15–120 közötti szám legyen."; exit 1; }
+  [[ -f "$CS2MM_CONFIG_REPO" ]] || { echo "::error::Hiányzik a repóból: ${CS2MM_CONFIG_REPO}"; exit 1; }
+  for k in "ScrollUp:Up" "ScrollDown:Down" "Select:Select" "Prev:Back" "Exit:Exit"; do
+    want="$(jq -r --argjson keys "$MENU_BUTTON_KEYS" --arg f "${k#*:}" '$keys[.[$f]]' "$c")"
+    got="$(toml_value "$CS2MM_CONFIG_REPO" Buttons "${k%%:*}")"
+    if [[ "$got" != "$want" ]]; then
+      echo "::error::${CS2MM_CONFIG_REPO}: [Buttons] ${k%%:*} = \"${got}\", de a menu_controls.json szerint \"${want}\" kell (minden menü egyformán)."
+      exit 1
+    fi
+  done
+  want="$(jq -r '.FreezePlayer' "$c")"
+  got="$(toml_value "$CS2MM_CONFIG_REPO" WasdMenu FreezePlayer)"
+  [[ "$got" == "$want" ]] || { echo "::error::${CS2MM_CONFIG_REPO}: [WasdMenu] FreezePlayer = ${got}, a menu_controls.json szerint ${want}."; exit 1; }
+  [[ "$(toml_value "$CS2MM_CONFIG_REPO" DefaultMenuType DefaultMenuType)" == "WasdMenu" ]] \
+    || { echo "::error::${CS2MM_CONFIG_REPO}: a DefaultMenuType WasdMenu legyen."; exit 1; }
+  [[ "$(toml_value "$CS2MM_CONFIG_REPO" ForceConfigSettings ForceConfigSettings)" == "true" ]] \
+    || { echo "::error::${CS2MM_CONFIG_REPO}: a ForceConfigSettings true legyen (különben a pluginok felülírhatják a gombokat)."; exit 1; }
+  bad="$(jq -r -s '.[0] as $c | .[1] as $k
+    | [["Up","Up"],["Down","Down"],["Left","PageUp"],["Right","PageDown"],["Select","Select"],["Back","Back"],["Exit","Exit"]][]
+    | select($k[.[0]] != $c[.[1]]) | "\(.[0]): \($k[.[0]]) (kell: \($c[.[1]]))"' "$c" "$kit")"
+  if [[ -n "$bad" ]]; then
+    echo "::error::${kit}: a gombok nem egyeznek a menu_controls.json-nal:"
+    sed 's/^/  - /' <<<"$bad"
+    exit 1
+  fi
+}
+
+# A MenuManagerCore gombjai és a fagyasztás (a meglévő egyéb beállítás megmarad), meg a CS2MenuManager config.toml-ja.
+# Mindkét könyvtár csak induláskor olvassa: az install-addons utána újraindít.
+write_menu_controls() {
+  local c="$MENU_CONTROLS" content
+  echo "Menük (!knife, !ws, !guns, admin, !rtv): $(jq -r --argjson keys "$MENU_BUTTON_KEYS" '"mozgás \($keys[.Up])/\($keys[.Down]), lapozás \($keys[.PageUp])/\($keys[.PageDown]), kiválasztás \($keys[.Select]), vissza \($keys[.Back]), kilépés \($keys[.Exit]); a játékos \(if .FreezePlayer then "nem mozog" else "mozoghat" end) a menüben; szavazás \(.MapVoteSeconds) mp"' "$c")"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  content="$(read_file "$MMC_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
+  printf '%s\n' "$content" > "${WORK}/mmc.in.json"
+  jq -e 'type == "object"' "${WORK}/mmc.in.json" > /dev/null 2>&1 || echo '{"ConfigVersion": 1}' > "${WORK}/mmc.in.json"
+  jq --slurpfile c "$c" --argjson v "$MENU_BUTTON_VALUES" '$c[0] as $c
+    | .DefaultMenu = "ButtonMenu" | .MoveWhileOpenMenu = ($c.FreezePlayer | not)
+    | .ButtonsConfig = ((.ButtonsConfig // {}) + {UpButton: $v[$c.Up], DownButton: $v[$c.Down], LeftButton: $v[$c.PageUp],
+        RightButton: $v[$c.PageDown], SelectButton: $v[$c.Select], BackButton: $v[$c.Back], ExitButton: $v[$c.Exit]})' \
+    "${WORK}/mmc.in.json" > "${WORK}/mmc.json"
+  write_text "$MMC_CONFIG" "${WORK}/mmc.json"
+  write_text "$CS2MM_CONFIG" "$CS2MM_CONFIG_REPO"
 }
 
 # A K4-Arenas menüje (!guns, !rounds) a KitsuneMenu könyvtárral rajzol (shared/KitsuneMenu), angolul és más gombokkal,

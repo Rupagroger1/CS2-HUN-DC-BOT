@@ -212,6 +212,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadChallengeSync();
         LoadRoleTags();
         LoadSkinMenu();
+        LoadMenuGuard();
         LoadSeason();
         LoadReservedSlots();
     }

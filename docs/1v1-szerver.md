@@ -604,7 +604,30 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `menumanager.footer`), a kiválasztott elem helyén is. Az `install-addons` felteszi a fájlt, és piros, ha egy
       menü-szöveg hiányzik belőle.
       - **Kinézet** (a tulajdonos kérése, 2026-11-07, az AlphaCS szerver mintájára): a kijelölt elem sárga
-        „▶[ … ]◀”, a lábléc „Mozgás: [W/S] | Kiválasztás: [E] | Kilépés: [R]” (narancs, a gombok sárgák).
+        „▶[ … ]◀”, a lábléc „Mozgás: [W/S] | Kiválasztás: [E] | Vissza: [Shift] | Kilépés: [R]”, alatta
+        „Lapozás: [A/D]” (narancs, a gombok sárgák).
+    - **Egységes menüvezérlés** (a tulajdonos kérése, 2026-12-01: „ez a dolog mindegyik parancsnál egyformán működjön”, és
+      az RTV-ben választás közben mozgott a karakter): minden menü ugyanazokkal a gombokkal megy, és **amíg nyitva van, a
+      játékos nem mozog**: **W/S** fel/le, **A/D** lapozás (6 soronként; a szavazóban nincs rá szükség), **E**
+      kiválasztás, **Shift** vissza (almenüből), **R** kilépés.
+      - Az egyetlen forrás: `game-server/configs/menu_controls.json` (CounterStrikeSharp `PlayerButtons` nevek, a
+        fagyasztás és a szavazás hossza). A szerveren három menükönyvtár rajzol, az `install-addons` mindhármat ehhez
+        igazítja, és piros, ha valamelyik eltér:
+        - MenuManagerCore (`!knife`, `!gloves`, `!agents`, `!skins`, a CS2HUN `!ws` és `!guns`, az admin menü): a
+          `configs/plugins/MenuManagerCore/MenuManagerCore.json` `ButtonsConfig`-ja (gyárilag a vissza a Ctrl volt),
+          `MoveWhileOpenMenu: false`; a szerveren átírt egyéb beállítás marad. A WeaponPaints és a SimpleAdmin
+          `MenuType`-ja `dynamic`, a CS2HUN a `NewMenuForcetype(…, ButtonMenu)`-t kéri: így a `!menus`-szal választott
+          más menütípus (chat, konzol) sem keveri össze.
+        - CS2MenuManager (a pályaszavazás: `!rtv`, `!nominate`, a pálya végi szavazás): a repó
+          `game-server/configs/CS2MenuManager/config.toml`-ja kerül a `shared/CS2MenuManager/config.toml` helyére
+          (gyárilag a kilépés a Tab volt, és a játékos mozoghatott); a lábléc és a kijelölés színe olyan, mint a többi
+          menüé. A szavazó minden menüje WASD-menü, a szavazás 30 mp (gyárilag 60, a pálya végén 150), mert addig áll a
+          játékos; az R-rel bármikor kiléphet.
+        - KitsuneMenu (a K4-Arenas menüje, ha a K4 aréna fut): `game-server/configs/KitsuneMenu` (lásd lent).
+      - **Két menü egyszerre:** ha a játékosnak nyitva van egy menüje (pl. `!knife`), és megnyílik a pályaszavazás, a
+        CS2HUN menüőre (`MenuGuard.cs`) ötödmásodpercen belül bezárja a másikat, és a chatben szól; különben mindkettő
+        ugyanarra a gombra lépne, és felváltva rajzolnának.
+      - A `!guns` kategóriáiból a Shift (vagy a „« Vissza” sor) a főmenübe visz.
       - **Ami nem megy:** a menükezelő (MenuManagerCore 1.4.1, a legfrissebb) a címet változatlanul írja ki, és nem
         rajzol oldalszámlálót („2/21”) vagy „↓” nyilakat. Ezekhez a pluginon kellene változtatni.
     - **A `!guns` és a `!rounds` menüje ugyanígy működik** (a tulajdonos kérése, 2026-11-07): ezt a K4-Arenas a saját

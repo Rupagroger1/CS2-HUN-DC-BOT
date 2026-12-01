@@ -128,11 +128,14 @@ const COLLECTION_ITEMS = { 3139172262: 'Redline (1v1 Multi Arena)', 3172439876: 
 const CSS_DIR = '/game/csgo/addons/counterstrikesharp';
 const SA_CONFIG = `${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json`;
 const WP_CONFIG = `${CSS_DIR}/configs/plugins/WeaponPaints/WeaponPaints.json`;
+const MMC_CONFIG = `${CSS_DIR}/configs/plugins/MenuManagerCore/MenuManagerCore.json`;
+const CS2MM_CONFIG = `${CSS_DIR}/shared/CS2MenuManager/config.toml`;
 const RTV_LANG = `${CSS_DIR}/plugins/RockTheVote/lang`;
 const SA_LANG = `${CSS_DIR}/plugins/CS2-SimpleAdmin/lang`;
 const ADV_CONFIG = `${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json`;
 const ADMINS = `${CSS_DIR}/configs/admins.json`;
 const REPO_FILE = (...parts) => fs.readFileSync(path.join(ROOT, 'game-server', ...parts), 'utf8');
+const MENU_CONTROLS = JSON.parse(REPO_FILE('configs', 'menu_controls.json'));
 const K4_CONFIG = '/game/csgo/addons/counterstrikesharp/configs/plugins/K4-Arenas/K4-Arenas.json';
 // A CounterStrikeSharp a generált beállítófájl első sorába megjegyzést ír, és olvasáskor kihagyja a megjegyzéseket.
 const K4_LANG = '/game/csgo/addons/counterstrikesharp/plugins/K4-Arenas/lang';
@@ -1102,6 +1105,21 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A skinek menüje (MenuManagerCore): magyar nyelvi fájl nélkül a nyers kulcsok látszottak (2026-11-07).
     check('kiegészítők: a menük magyar szövegei a repóból (menumanager.*)', panel.files.get(`${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json`)?.content
       === REPO_FILE('lang', 'MenuManagerCore', 'hu.json') && JSON.parse(REPO_FILE('lang', 'MenuManagerCore', 'hu.json'))['menumanager.selected_item'].includes('[MENUITEM]'));
+    // Egységes menüvezérlés (2026-12-01): minden menü (MenuManagerCore: !knife, !ws, !guns, admin; CS2MenuManager: !rtv)
+    // ugyanazokkal a gombokkal, és amíg nyitva van, a játékos nem mozog.
+    const mmc = parseCssJson(panel.files.get(MMC_CONFIG)?.content ?? '{}');
+    check('menük: a MenuManagerCore gombjai a menu_controls.json szerint (W/S, A/D, E, Shift, R), fagyasztással, mindig WASD-menü',
+      MENU_CONTROLS.Up === 'Forward' && MENU_CONTROLS.Back === 'Speed' && MENU_CONTROLS.Exit === 'Reload' && MENU_CONTROLS.FreezePlayer === true
+      && JSON.stringify(mmc.ButtonsConfig) === JSON.stringify({ UpButton: 8, DownButton: 16, LeftButton: 512, RightButton: 1024, SelectButton: 32, BackButton: 65536, ExitButton: 8192 })
+      && mmc.MoveWhileOpenMenu === false && mmc.DefaultMenu === 'ButtonMenu' && /mozgás W\/S, lapozás A\/D, kiválasztás E, vissza Shift, kilépés R; a játékos nem mozog/.test(out), JSON.stringify(mmc));
+    const cs2mm = panel.files.get(CS2MM_CONFIG)?.content ?? '';
+    check('menük: a pályaszavazás menüje (CS2MenuManager) ugyanazokkal a gombokkal, fagyasztással, a repóból',
+      cs2mm === REPO_FILE('configs', 'CS2MenuManager', 'config.toml') && /\[Buttons\]\nScrollUp = "W"\nScrollDown = "S"\nSelect = "E"\nPrev = "Shift"\nExit = "R"/.test(cs2mm)
+      && /FreezePlayer = true/.test(cs2mm) && /ForceConfigSettings = true/.test(cs2mm), cs2mm.slice(0, 300));
+    check('menük: a szavazó minden menüje WASD-menü, a szavazás 30 mp; a skinek és az admin menüje is mindig WASD-menü',
+      rtvConfig.EndOfMapVote?.MenuType === 'WasdMenu' && rtvConfig.EndOfMapVote.VoteDuration === 30 && rtvConfig.Rtv.MapVoteDuration === 30
+      && rtvConfig.Nominate.MenuType === 'WasdMenu' && rtvConfig.Votemap?.MenuType === 'WasdMenu' && rtvConfig.MapChooser?.MenuType === 'WasdMenu'
+      && parseCssJson(panel.files.get(WP_CONFIG).content).MenuType === 'dynamic' && sa.MenuConfigs?.MenuType === 'dynamic', JSON.stringify({ rtv: rtvConfig, sa: sa.MenuConfigs }));
     check('kiegészítők: aréna nélkül az aréna szövegeihez és játékmódjához nem nyúl', !panel.files.has(`${K4_LANG}/hu.json`)
       && !panel.files.has(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`));
     // A tábla SZERVERHONLAP gombja a motd.txt címére visz.
@@ -1132,6 +1150,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // Ismételt futás: a plugin által kiegészített beállítás (megjegyzéses fejléccel) megmarad, csak az adatbázis frissül.
     panel.files.set(SA_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...sa, MultiServerMode: false, DatabaseConfig: { ...sa.DatabaseConfig, DatabaseType: 'SQLite' } }, null, 2)}`, modified: Date.now() });
     // Ismételt futás: a skin-plugin szerveren átírt beállításai (pl. menütípus, kikapcsolt zenekészlet) megmaradnak.
+    panel.files.set(MMC_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...mmc, SoundClick: 'kamu.vsnd', MoveWhileOpenMenu: true, ButtonsConfig: { ...mmc.ButtonsConfig, BackButton: 4 } }, null, 2)}`, modified: Date.now() });
     panel.files.set(WP_CONFIG, { content: `${CSS_CONFIG_HEADER}${JSON.stringify({ ...wp, MenuType: 'center', SkinsLanguage: 'en', Additional: { ...wp.Additional, MusicEnabled: false } }, null, 2)}`, modified: Date.now() });
     // Ha az aréna fent van, az install-addons az aréna magyar szövegeit is felteszi (a belépési sorok jelölése a CS2HUN
     // chat-szűrőjének).
@@ -1152,13 +1171,18 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       panel.files.get(`${KITSUNE_DIR}/menu_config.jsonc`)?.content === REPO_FILE('configs', 'KitsuneMenu', 'menu_config.jsonc')
       && panel.files.get(`${KITSUNE_DIR}/menu_translations.jsonc`)?.content === REPO_FILE('configs', 'KitsuneMenu', 'menu_translations.jsonc'), again.out.slice(-600));
     const wp2 = parseCssJson(panel.files.get(WP_CONFIG).content);
-    check('skinek ismét: a szerveren átírt beállítások maradnak, a mieink visszaállnak', wp2.MenuType === 'center' && wp2.Additional.MusicEnabled === false
+    // A menü típusa a miénk (egységes menüvezérlés, menu_controls.json): a szerveren átírt „center” visszaáll WASD-menüre.
+    check('skinek ismét: a szerveren átírt beállítások maradnak, a mieink (a menü típusa is) visszaállnak', wp2.MenuType === 'dynamic' && wp2.Additional.MusicEnabled === false
       && wp2.SkinsLanguage === 'hu' && wp2.Additional.CommandKillEnabled === false, JSON.stringify({ ...wp2, DatabasePassword: '…' }));
     const sa2 = parseCssJson(panel.files.get(SA_CONFIG).content);
     check('kiegészítők ismét: a meglévő admin-beállítás megmarad, az adatbázis újra MySQL', again.code === 0 && sa2.MultiServerMode === false && sa2.DatabaseConfig.DatabaseType === 'MySQL', again.out.slice(-600));
     const rtv2 = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
-    check('kiegészítők ismét: a szavazó egyéb beállításai megmaradnak, a két saját érték visszaáll',
-      rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === 2 && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === '', JSON.stringify(rtv2));
+    check('kiegészítők ismét: a szavazó egyéb beállításai megmaradnak, a saját értékek visszaállnak',
+      rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === 2 && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === ''
+      && rtv2.Nominate.MenuType === 'WasdMenu' && rtv2.Rtv.MapVoteDuration === MENU_CONTROLS.MapVoteSeconds, JSON.stringify(rtv2));
+    const mmc2 = parseCssJson(panel.files.get(MMC_CONFIG).content);
+    check('menük ismét: a MenuManagerCore szerveren átírt egyéb beállítása marad, a gombok és a fagyasztás visszaállnak',
+      mmc2.SoundClick === 'kamu.vsnd' && mmc2.ButtonsConfig.BackButton === 65536 && mmc2.MoveWhileOpenMenu === false && mmc2.DefaultMenu === 'ButtonMenu', JSON.stringify(mmc2));
 
     // A saját plugin (CS2HUN): a munkafolyamat lefordítja (PLUGIN_BUILD_DIR), a szkript a többi mellé csomagolja, és a
     // server.cfg napló-továbbításából írja be a bot olvasó végpontját (a kulcs nem látszik a kimenetben).
