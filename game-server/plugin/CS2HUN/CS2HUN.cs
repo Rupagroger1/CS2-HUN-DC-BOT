@@ -73,6 +73,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // Admin és VIP kiemelése a TAB-on, a chatben és a belépési üzenetben (RoleTags.cs).
     [JsonPropertyName("RoleTags")] public bool RoleTags { get; set; } = true;
 
+    // Rangjelvény a TAB-on a név előtt (a kitett érme helyén): tulaj, admin, VIP (RoleBadges.cs; 0 = nincs).
+    [JsonPropertyName("RoleBadges")] public RoleBadgeConfig RoleBadges { get; set; } = new();
+
     // Foglalt hely a VIP-eknek és az adminoknak (ReservedSlots.cs): ha az sv_visiblemaxplayers kisebb a valódi
     // helyszámnál, a nyilvános helyek betelte után csak VIP vagy admin léphet be.
     [JsonPropertyName("ReservedSlots")] public bool ReservedSlots { get; set; } = true;
@@ -422,6 +425,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
                 foreach (var player in HumanPlayers())
                 {
                     ApplyScoreboard(player);
+                    ApplyRoleBadge(player);
                     ApplyIconTest(player);
                 }
             }

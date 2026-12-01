@@ -578,6 +578,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         világoskékjétől elüt). A játék chat-üzenetét (SayText2) a plugin a kiküldés előtt írja át, csak a nevet: a
         parancsok és a SimpleAdmin némítása érintetlen;
       - **belépési üzenet:** „[ADMIN] Rupa csatlakozott · …”, ugyanígy színezve;
+      - **rangjelvény a TAB-on** (`RoleBadges.cs`; a tulajdonos választása, 2026-12-01: „komolyabb, menőbb” jelölés): a
+        név előtti kis kép (a kitett érme helye, `InventoryServices.Rank[5]`) a rang jelvénye lesz – `RoleBadges.Owner`
+        (alap 6133, Brigadier General Pin), `Admin` (6110, Guardian Pin), `Vip` (4887, Paris 2023 Diamond Coin); a CS2
+        gyűjthető tárgyainak azonosítói (a WeaponPaints `collectibles_hu.json`-ja), 0 = nincs. Képkockánként megtartja
+        (a CS2 és a WeaponPaints `!pins` visszaírná); a többiek érméje érintetlen. Próba: `!ikonteszt <szint> <érme>`;
       - `RoleTags: false` kikapcsolja.
     - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
       (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
