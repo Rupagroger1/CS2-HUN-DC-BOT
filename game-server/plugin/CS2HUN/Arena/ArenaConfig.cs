@@ -96,15 +96,33 @@ public sealed class ArenaBrandingConfig
     // A felirat szövege (egy sor).
     [JsonPropertyName("Text")] public string Text { get; set; } = "CS2HUN.HU";
 
-    // A legmagasabb kezdőpont fölött ennyi egységgel (egy játékos kb. 72 egység magas).
+    // Hol: „floor” = a padlón, a kezdőhelyek előtt, laposan (mint egy festett logó; a tulajdonos, 2026-12-01: a lebegő
+    // felirat „nagyon zavaró tud lenni játék közben”), „above” = az aréna közepe fölött lebegve, a játékos felé fordulva.
+    [JsonPropertyName("Placement")] public string Placement { get; set; } = "floor";
+
+    // „floor”: a kezdőhely előtt ennyi egységgel (a játékos nézési irányában), a padló fölött 1,5 egységgel.
+    [JsonPropertyName("Forward")] public float Forward { get; set; } = 64f;
+
+    // „above”: a legmagasabb kezdőpont fölött ennyi egységgel (egy játékos kb. 72 egység magas).
     [JsonPropertyName("Height")] public float Height { get; set; } = 120f;
 
-    // Betűméret (px) és méretarány (egység/px): 90 × 0,35 ≈ 32 egység magas betűk.
-    [JsonPropertyName("FontSize")] public float FontSize { get; set; } = 90f;
-    [JsonPropertyName("WorldUnitsPerPx")] public float WorldUnitsPerPx { get; set; } = 0.35f;
+    // Betűméret (px) és méretarány (egység/px): 64 × 0,25 = 16 egység magas betűk.
+    [JsonPropertyName("FontSize")] public float FontSize { get; set; } = 64f;
+    [JsonPropertyName("WorldUnitsPerPx")] public float WorldUnitsPerPx { get; set; } = 0.25f;
 
-    // Szín (#RRGGBB): a weboldal aranya.
+    // A magyar zászló színei (a tulajdonos kérése, 2026-12-01: „felülről piros, utána fehér, alul zöld”): egy felirat csak
+    // egyszínű lehet, ezért a fehér szöveg fölé egy piros, alá egy zöld sáv kerül (BarText). Flag: false = egyszínű (Color).
+    [JsonPropertyName("Flag")] public bool Flag { get; set; } = true;
+    [JsonPropertyName("BarText")] public string BarText { get; set; } = "\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC";
+    [JsonPropertyName("TopColor")] public string TopColor { get; set; } = "#CD2A3E";
+    [JsonPropertyName("TextColor")] public string TextColor { get; set; } = "#FFFFFF";
+    [JsonPropertyName("BottomColor")] public string BottomColor { get; set; } = "#436F4D";
+
+    // Egyszínű feliratnál (Flag: false) a szín.
     [JsonPropertyName("Color")] public string Color { get; set; } = "#FFD36A";
+
+    // Legfeljebb ennyi feliratsor egy pályán (nagyon sok arénánál csak arénánként egy kezdőhely kap feliratot).
+    [JsonPropertyName("MaxEntities")] public int MaxEntities { get; set; } = 300;
 }
 
 public sealed class ArenaRoundConfig
