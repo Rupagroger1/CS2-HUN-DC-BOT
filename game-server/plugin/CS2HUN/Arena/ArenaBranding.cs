@@ -26,6 +26,8 @@ public sealed partial class CS2HUNPlugin
     private readonly List<CPointWorldText> _brandTexts = new();
     private bool _brandWarned;
     private string _brandLoggedFor = "";
+    // A falkeresés sikertelen sugarai okonként (a naplóba, hogy látsszon, miért nem talált falat).
+    private readonly Dictionary<string, int> _brandMiss = new();
 
     private void PlaceBranding()
     {
@@ -50,6 +52,7 @@ public sealed partial class CS2HUNPlugin
         var placement = (settings.Placement ?? "wall").Trim().ToLowerInvariant();
         var floor = placement == "floor";
         var wallsPlaced = 0;
+        _brandMiss.Clear();
         try
         {
             if (placement == "wall")
@@ -94,9 +97,10 @@ public sealed partial class CS2HUNPlugin
             if (key != _brandLoggedFor)
             {
                 _brandLoggedFor = key;
-                Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Placed}/{Arenas} arénán.",
+                Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Placed}/{Arenas} arénán{Miss}.",
                     settings.Text.Trim(), placement == "wall" ? "fal" : floor ? "padló" : "lebegő", _brandTexts.Count,
-                    placement == "wall" ? wallsPlaced : _arenaList.Count, _arenaList.Count);
+                    placement == "wall" ? wallsPlaced : _arenaList.Count, _arenaList.Count,
+                    _brandMiss.Count == 0 ? "" : " (sikertelen sugarak: " + string.Join(", ", _brandMiss.Select(m => $"{m.Key} {m.Value}")) + ")");
             }
         }
         catch (Exception)
@@ -121,42 +125,50 @@ public sealed partial class CS2HUNPlugin
         var ty = arena.T.Average(s => s.Y);
         var cx = arena.Ct.Average(s => s.X);
         var cy = arena.Ct.Average(s => s.Y);
-        var z = arena.Ct.Concat(arena.T).Max(s => s.Z) + Math.Clamp(height, 40f, 300f);
+        var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
         var ax = cx - tx;
         var ay = cy - ty;
         var length = MathF.Sqrt(ax * ax + ay * ay);
         if (length < 1f) return false;
-        // Merőleges irány (az oldalfalak felé).
-        var px = -ay / length;
-        var py = ax / length;
-        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry };
-        // A kezdőpont: az aréna közepe, és ha az egy tárgyban van, a két oldal kezdőpontjai közti szakasz negyedei.
-        var starts = new[] { 0.5f, 0.35f, 0.65f }.Select(f => new Vector(tx + ax * f, ty + ay * f, z)).ToList();
-        foreach (var start in starts)
+        var ux = ax / length;
+        var uy = ay / length;
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+        // Előbb az oldalfalak (a T–CT tengelyre merőlegesen), és csak ha ott nincs, a két kezdőhely mögötti fal; több
+        // magasságban (2026-12-01: az aréna-pályák falai gyakran alacsonyabbak a fejmagasság fölötti 110 egységnél – ott a
+        // sugár átment fölöttük, és egy falat sem talált).
+        var directions = new[] { (-uy, ux), (uy, -ux), (ux, uy), (-ux, -uy) };
+        var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
+        foreach (var (dx, dy) in directions)
         {
-            foreach (var sign in new[] { 1f, -1f })
+            foreach (var h in heights)
             {
-                var end = new Vector(start.X + px * sign * 2500f, start.Y + py * sign * 2500f, z);
-                var hit = Trace.TraceEndShape(start, end, null!, options);
-                if (hit.IsAllSolid || !hit.DidHit() || hit.Fraction <= 0f) continue;
-                var normal = hit.Normal;
-                if (normal == null || MathF.Abs(normal.Z) > 0.3f) continue;
-                var nx = normal.X;
-                var ny = normal.Y;
-                var nl = MathF.Sqrt(nx * nx + ny * ny);
-                if (nl < 0.5f) continue;
-                nx /= nl;
-                ny /= nl;
-                var point = hit.EndPos;
-                // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
-                var viewerYaw = MathF.Atan2(-ny, -nx) * 180f / MathF.PI;
-                foreach (var (text, color, offset) in lines)
+                var z = floorZ + h;
+                foreach (var f in new[] { 0.5f, 0.35f, 0.65f })
                 {
-                    SpawnBrandText(text, color, fontSize, unitsPerPx,
-                        new Vector(point.X + nx * 2f, point.Y + ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
-                        PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
+                    var start = new Vector(tx + ax * f, ty + ay * f, z);
+                    var end = new Vector(start.X + dx * 2500f, start.Y + dy * 2500f, z);
+                    var hit = Trace.TraceEndShape(start, end, null!, options);
+                    if (hit.IsAllSolid) { _brandMiss["solid"] = _brandMiss.GetValueOrDefault("solid") + 1; continue; }
+                    if (!hit.DidHit() || hit.Fraction <= 0f || hit.Fraction >= 1f) { _brandMiss["nohit"] = _brandMiss.GetValueOrDefault("nohit") + 1; continue; }
+                    var normal = hit.Normal;
+                    if (normal == null || MathF.Abs(normal.Z) > 0.5f) { _brandMiss["normal"] = _brandMiss.GetValueOrDefault("normal") + 1; continue; }
+                    var nx = normal.X;
+                    var ny = normal.Y;
+                    var nl = MathF.Sqrt(nx * nx + ny * ny);
+                    if (nl < 0.5f) { _brandMiss["normal"] = _brandMiss.GetValueOrDefault("normal") + 1; continue; }
+                    nx /= nl;
+                    ny /= nl;
+                    var point = hit.EndPos;
+                    // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
+                    var viewerYaw = MathF.Atan2(-ny, -nx) * 180f / MathF.PI;
+                    foreach (var (text, color, offset) in lines)
+                    {
+                        SpawnBrandText(text, color, fontSize, unitsPerPx,
+                            new Vector(point.X + nx * 2f, point.Y + ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
+                            PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
+                    }
+                    return true;
                 }
-                return true;
             }
         }
         return false;
