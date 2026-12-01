@@ -972,13 +972,15 @@ collection_maplist() {
   [[ "$collection" =~ ^[0-9]+$ ]] || { echo "::warning::Nincs beállítva Workshop-gyűjtemény (set-collection), a pályalista üres marad." >&2; return 0; }
   details="$(curl -fsS --retry 3 --max-time 30 -d "collectioncount=1&publishedfileids[0]=${collection}" \
     "${STEAM_API}/ISteamRemoteStorage/GetCollectionDetails/v1/")" || { echo "::warning::A gyűjtemény (${collection}) nem kérdezhető le a Steamtől." >&2; return 0; }
-  ids="$(jq -r '.response.collectiondetails[0].children[]?.publishedfileid' <<<"$details")"
+  # A gyűjtemény sorrendjében (a szavazás is ebben mutatja a pályákat, MenuGuard.cs).
+  ids="$(jq -r '.response.collectiondetails[0].children // [] | sort_by(.sortorder // 0) | .[].publishedfileid' <<<"$details")"
   [[ -n "$ids" ]] || { echo "::warning::A gyűjtemény (${collection}) üres vagy nem nyilvános." >&2; return 0; }
   args=""; i=0
   for id in $ids; do args="${args}&publishedfileids[${i}]=${id}"; i=$((i + 1)); done
   body="$(curl -fsS --retry 3 --max-time 30 -d "itemcount=${i}${args}" "${STEAM_API}/ISteamRemoteStorage/GetPublishedFileDetails/v1/")" \
     || { echo "::warning::A gyűjtemény pályáinak adatai nem kérdezhetők le a Steamtől." >&2; return 0; }
-  jq -r '.response.publishedfiledetails[] | select(.result == 1)
+  jq -r --arg ids "$ids" '($ids | split("\n")) as $order | .response.publishedfiledetails
+    | sort_by(.publishedfileid as $id | $order | index($id) // 1e9)[] | select(.result == 1)
     | ((.title // "") | gsub("\\[[^]]*\\]|\\([^)]*\\)"; "") | ascii_downcase | gsub("[^a-z0-9]+"; "_") | gsub("^_+|_+$"; "")) as $name
     | "\(if $name == "" then "map" elif ($name | test("^[0-9]")) then "map_\($name)" else $name end):\(.publishedfileid)"' <<<"$body" \
     | awk -F: '{ n = $1; c[n]++; if (c[n] > 1) n = n "_" c[n]; print n ":" $2 }'
@@ -1021,18 +1023,19 @@ write_addon_configs() {
   write_text "${RTV_DIR}/maplist.txt" "$maplist"
   write_text "${RTV_CONFIG_DIR}/maplist.txt" "$maplist"
   content="$(read_file "${RTV_CONFIG_DIR}/RockTheVote.json" | grep -vE '^[[:space:]]*//' || true)"
-  # A legutóbb játszott pályák kimaradnak a szavazásból (MapsInCoolDown, gyárilag 3). 4 pályánál így csak egy maradt a
-  # menüben (a tulajdonos észrevétele, 2026-12-01): a pihentetett pályák száma a lista méretéhez igazodik, (N-1)/2,
-  # legfeljebb 3, hogy mindig legyen miből választani.
+  # Minden pálya választható (a tulajdonos kérése, 2026-12-01: „lehessen az összes pálya közül választani, ne
+  # befolyásolja a legutóbbi 3 pálya”): nincs pihentetett pálya (MapsInCoolDown 0, gyárilag 3), és a szavazás az összes
+  # pályát mutatja (MapsToShow = a lista mérete, gyárilag 6). A sorrend a gyűjteményé: a szavazó véletlenszerűen keverne,
+  # a CS2HUN menüőre rendezi vissza (MenuGuard.cs).
   # A menük (menu_controls.json): a szavazó menü típusa mindenhol a WASD-menü (a CS2MenuManager config.toml-ja szerint),
   # és mivel a menü alatt a játékos áll, a szavazás legfeljebb MapVoteSeconds ideig tart (gyárilag 60, illetve 150 mp).
-  local map_count cooldown
+  local map_count
   map_count="$(grep -vc '^//' "$maplist" || true)"
-  cooldown=$(( (map_count - 1) / 2 )); (( cooldown > 3 )) && cooldown=3; (( cooldown < 0 )) && cooldown=0
-  echo "Pályaszavazás: a legutóbbi ${cooldown} pálya pihen (${map_count} pályából)."
-  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson cooldown "$cooldown" '{ConfigVersion: 26,
-    General: {MapsInCoolDown: $cooldown}, Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds}, Nominate: {Permission: "", MenuType: "WasdMenu"},
-    EndOfMapVote: {MenuType: "WasdMenu", VoteDuration: $seconds}, Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
+  (( map_count > 0 )) || map_count=6
+  echo "Pályaszavazás: mind a ${map_count} pálya választható, a gyűjtemény sorrendjében."
+  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson shown "$map_count" '{ConfigVersion: 26,
+    General: {MapsInCoolDown: 0}, Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds, MapsToShow: $shown}, Nominate: {Permission: "", MenuType: "WasdMenu"},
+    EndOfMapVote: {MenuType: "WasdMenu", VoteDuration: $seconds, MapsToShow: $shown}, Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
     > "${WORK}/rtv.ours.json"
   if jq -e '(.ConfigVersion // 0) >= 26' <<<"$content" > /dev/null 2>&1; then
     jq -s '.[0] * .[1]' <(printf '%s' "$content") "${WORK}/rtv.ours.json" > "${WORK}/rtv.json"

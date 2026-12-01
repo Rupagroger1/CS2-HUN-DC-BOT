@@ -628,6 +628,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         CS2HUN menüőre (`MenuGuard.cs`) ötödmásodpercen belül bezárja a másikat, és a chatben szól; különben mindkettő
         ugyanarra a gombra lépne, és felváltva rajzolnának.
       - A `!guns` kategóriáiból a Shift (vagy a „« Vissza” sor) a főmenübe visz.
+    - **Pályaszavazás: minden pálya, a gyűjtemény sorrendjében** (a tulajdonos kérése, 2026-12-01): nincs pihentetett
+      pálya (`General.MapsInCoolDown: 0`, gyárilag 3 – 4 pályánál így csak egy maradt a menüben), és a szavazás az összes
+      pályát mutatja (`MapsToShow` = a pályalista mérete). A pályalista (`maplist.txt`) a Workshop-gyűjtemény
+      sorrendjében készül. A RockTheVote a szavazás pályáit mindig véletlenszerűen keveri (nem állítható): a CS2HUN
+      menüőre (`MenuGuard.cs`) minden frissen nyílt szavazómenü sorait a pályalista sorrendjébe rendezi (a sor a saját
+      választásával együtt mozog, a szavazat a kiírt pályára megy; a „hosszabbítás” a végére kerül).
       - **Ami nem megy:** a menükezelő (MenuManagerCore 1.4.1, a legfrissebb) a címet változatlanul írja ki, és nem
         rajzol oldalszámlálót („2/21”) vagy „↓” nyilakat. Ezekhez a pluginon kellene változtatni.
     - **A `!guns` és a `!rounds` menüje ugyanígy működik** (a tulajdonos kérése, 2026-11-07): ezt a K4-Arenas a saját
