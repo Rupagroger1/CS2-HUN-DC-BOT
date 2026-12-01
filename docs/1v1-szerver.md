@@ -443,8 +443,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           pályákon”). A CS2 beépített 3D-szövege (`point_worldtext`); bármelyik pályán működik, a pályához nem kell nyúlni
           (kép-logó így nem lehet, azt a játékosok gépének le kellene töltenie).
           - **Helye** (`Placement`): alapból `wall` – az aréna oldalfalán, fejmagasság fölött (`Height`, 110 egység a
-            legmagasabb kezdőpont fölött), a fal felől olvashatóan. A falat sugárkövetéssel (`Trace.TraceEndShape`) keresi
-            az aréna közepéről a T–CT tengelyre merőlegesen, így nem a játékosok mögé kerül, és célzás közben nem takar.
+            legmagasabb kezdőpont fölött), a fal felől olvashatóan, a játékosok mellett (nem mögöttük, célzás közben nem
+            takar). **Minden arénában ugyanott** (2026-12-01, a tulajdonos: „mindegyik arénában máshol van”): a plugin
+            sugársorokkal (`Trace.TraceEndShape`, hét párhuzamos sugár) lemérni a terem négy egyenes falát (az oszlop, láda
+            kiesik), és a felirat a kezdőhelyek tengelyével párhuzamos falak közül mindig a világtengely pozitív felőlire
+            (+Y, illetve +X), a két végfal közé, középre kerül. Ez a terem alakjától függ, nem a kezdőhelyektől (azok
+            arénánként kicsit máshol vannak), így az egymás eltolt másolataiként épített arénákban mindenhol ugyanott van.
+            A magasság pályánként egy (Height, 80 vagy 56 egység: az első, amelyen az arénák háromnegyedében megvan a fal).
+            Ferde vagy nyitott teremben a legközelebbi egyenes oldalfal. A napló a sikertelen sugarakat is kiírja.
             Korábbi változatok (2026-12-01, a tulajdonos visszajelzései alapján): `above` (az aréna közepe fölött lebegve:
             „nagyon zavaró”), `floor` (a padlón a kezdőhelyek előtt: a ládák alá került).
           - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
@@ -453,7 +459,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           - Méret: `FontSize` (64) × `WorldUnitsPerPx` (0,25) = 16 egység magas betűk. Sok arénánál (`MaxEntities`, 300
             sor felett) csak a CT oldal kap feliratot.
           - A kör újraindítása a plugin entitásait törli, ezért az arénák felépítése után és minden kör elején újra kikerül.
-            A naplóban pályánként egyszer: „CS2HUN: felirat (CS2HUN.HU, padló) N sorban, M arénán.”
+            A naplóban pályánként egyszer: „CS2HUN: felirat (CS2HUN.HU, fal) N sorban, M/K arénán.”
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma
         (egyedül is van ellenfél), párosnál 0-t; a bot ELO-t nem kap és nem ad (a bot a naplóban „BOT”). A bot csak
         végső eset (`Matchmaker.cs`, 2026-11-10, átnézés): ember mindig emberrel párosul, ha van szabad, és a botot csak az

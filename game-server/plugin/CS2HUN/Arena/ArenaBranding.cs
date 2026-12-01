@@ -57,10 +57,7 @@ public sealed partial class CS2HUNPlugin
         {
             if (placement == "wall")
             {
-                foreach (var arena in _arenaList)
-                {
-                    if (PlaceWallText(arena, lines, settings.Height, fontSize, unitsPerPx)) wallsPlaced += 1;
-                }
+                wallsPlaced = PlaceWallTexts(lines, settings.Height, fontSize, unitsPerPx);
             }
             else if (floor)
             {
@@ -117,76 +114,108 @@ public sealed partial class CS2HUNPlugin
     // oldalfalak felé) sugárkövetéssel keressük a falat, és a fal elé, a legmagasabb kezdőpont fölött Height egységgel
     // (fejmagasság fölött) kerül, a fal felől olvashatóan. Így nem a játékosok mögött van (nem takar célzás közben).
     // Ha egyik oldalon sincs közel függőleges fal (2500 egységen belül), az aréna kimarad.
-    // A falfelirat helye (2026-12-01, a tulajdonos észrevétele: „ugyanaz a pálya, de a CS2HUN.HU mindegyik arénában máshol
-    // van, nem egy fix helyen”). Eddig az első akadályra került, amit egy oldalra néző sugár eltalált (egyik arénában
-    // egy oszlopra, a másikban a házfalra). Most minden oldalfalat sugársorral mér végig (a T–CT tengely mentén 0,2–0,8
-    // között hét sugár, a tengelyre merőlegesen): fal csak az, ahol legalább FlatWallRays sugár ugyanabban a távolságban
-    // (±WallTolerance) ér falat, és a fal szemben áll a sugárral. Az oszlop, láda rövidebb távolságot ad, és kiesik.
-    // A felirat a fal egyező szakaszának közepére kerül, és a két oldal közül arra, ahol több
-    // sugár egyezik (egyenlőségnél a közelebbi fal) – egyforma arénákban így mindig ugyanoda. Ha oldalt
-    // nincs ilyen fal, ugyanígy a két kezdőhely mögötti falat keresi.
+    // A falfelirat helye (2026-12-01, a tulajdonos észrevételei: „ugyanaz a pálya, de a CS2HUN.HU mindegyik arénában
+    // máshol van, nem egy fix helyen”; utána: „mostmár mindegyik arénában a falon van, de mindegyik arénában máshol”).
+    // Az első két változat a kezdőhelyekből indult ki (a T–CT tengelyre merőleges sugarak), és a kezdőhelyek arénánként
+    // kicsit máshol vannak – ahányféle kezdőhely, annyiféle felirathely lett.
+    //
+    // Most a terem falaiból: az aréna belsejéből (a kezdőhelyek közepéről) a négy világtengely-irányban sugársorral
+    // (hét párhuzamos sugár, egymástól 40 egységre) megkeresi a négy egyenes falat (legalább FlatWallRays sugár ugyanabban
+    // a távolságban, szemben álló, függőleges felület; az oszlop, láda kiesik). A felirat a terem egyik hosszanti falának
+    // a közepére kerül: a kezdőhelyek tengelyével párhuzamos falak közül mindig a világtengely pozitív felőli (+Y, illetve
+    // +X), és a fal mentén a terem közepére (a két végfal között). Ez csak a terem alakjától függ, a kezdőhelytől nem: az
+    // egymás eltolt másolataiként épített arénákban (a Multi1v1 pályák így készülnek) mindenhol ugyanott van. A magasság
+    // is pályánként egy: az első a Height/80/56 közül, amelyen az arénák legalább háromnegyedében megvan a fal.
+    // Ha egy arénában a terem nem mérhető így (ferde vagy nyitott terem), a régi mód: a legközelebbi egyenes oldalfal.
     private const int FlatWallRays = 3;
     private const float WallTolerance = 12f;
-    private static readonly float[] WallRayFractions = { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f };
-
-    private bool PlaceWallText(ArenaSpots arena, List<(string Text, Color Color, float Offset)> lines, float height,
-        float fontSize, float unitsPerPx)
-    {
-        if (arena.Ct.Count == 0 || arena.T.Count == 0) return false;
-        var tx = arena.T.Average(s => s.X);
-        var ty = arena.T.Average(s => s.Y);
-        var cx = arena.Ct.Average(s => s.X);
-        var cy = arena.Ct.Average(s => s.Y);
-        var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
-        var ax = cx - tx;
-        var ay = cy - ty;
-        var length = MathF.Sqrt(ax * ax + ay * ay);
-        if (length < 1f) return false;
-        var ux = ax / length;
-        var uy = ay / length;
-        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
-        var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
-        // Az aréna falai a két kezdőhely távolságához mérten közel vannak; ennél messzebb már egy másik aréna fala lenne.
-        var maxDistance = Math.Max(600f, length * 1.5f);
-        foreach (var h in heights)
-        {
-            var z = floorZ + h;
-            // Oldalfalak: a tengely mentén eltolt kezdőpontok, merőleges sugarak.
-            var side = new[] { (-uy, ux), (uy, -ux) }
-                .Select(d => MeasureWall(i => (tx + ax * WallRayFractions[i], ty + ay * WallRayFractions[i]), d.Item1, d.Item2, z, options, maxDistance))
-                .Where(w => w != null).Select(w => w!.Value)
-                .OrderByDescending(w => w.Agree).ThenBy(w => w.Distance).FirstOrDefault();
-            if (side.Agree == 0)
-            {
-                // A kezdőhelyek mögött: a kezdőhely középpontjából, a tengelyre merőlegesen eltolt kezdőpontok.
-                side = new[] { (tx, ty, -ux, -uy), (cx, cy, ux, uy) }
-                    .Select(b => MeasureWall(i => (b.Item1 - uy * (WallRayFractions[i] - 0.5f) * 160f, b.Item2 + ux * (WallRayFractions[i] - 0.5f) * 160f),
-                        b.Item3, b.Item4, z, options, maxDistance))
-                    .Where(w => w != null).Select(w => w!.Value)
-                    .OrderByDescending(w => w.Agree).ThenBy(w => w.Distance).FirstOrDefault();
-            }
-            if (side.Agree == 0) continue;
-            // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
-            var viewerYaw = MathF.Atan2(-side.Ny, -side.Nx) * 180f / MathF.PI;
-            foreach (var (text, color, offset) in lines)
-            {
-                SpawnBrandText(text, color, fontSize, unitsPerPx,
-                    new Vector(side.X + side.Nx * 2f, side.Y + side.Ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
-                    PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
-            }
-            return true;
-        }
-        return false;
-    }
+    private static readonly float[] WallRayOffsets = { -120f, -80f, -40f, 0f, 40f, 80f, 120f };
 
     private readonly record struct WallSpot(int Agree, float Distance, float X, float Y, float Nx, float Ny);
 
+    private int PlaceWallTexts(List<(string Text, Color Color, float Offset)> lines, float height, float fontSize, float unitsPerPx)
+    {
+        var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
+        var spots = _arenaList.Select(arena => heights.Select(h => RoomWallSpot(arena, h)).ToArray()).ToList();
+        var chosen = Enumerable.Range(0, heights.Length)
+            .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _arenaList.Count * 3, -1);
+        var placed = 0;
+        for (var a = 0; a < _arenaList.Count; a++)
+        {
+            // A pálya közös magassága; ha ott ebben az arénában nincs fal, a többi magasság sorban.
+            var order = chosen >= 0 ? new[] { chosen }.Concat(Enumerable.Range(0, heights.Length).Where(i => i != chosen)) : Enumerable.Range(0, heights.Length);
+            var hit = order.Select(i => (Index: i, Spot: spots[a][i])).FirstOrDefault(x => x.Spot != null);
+            if (hit.Spot is not { } spot) continue;
+            var z = _arenaList[a].Ct.Concat(_arenaList[a].T).Max(s => s.Z) + heights[hit.Index];
+            // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
+            var viewerYaw = MathF.Atan2(-spot.Ny, -spot.Nx) * 180f / MathF.PI;
+            foreach (var (text, color, offset) in lines)
+            {
+                SpawnBrandText(text, color, fontSize, unitsPerPx,
+                    new Vector(spot.X + spot.Nx * 2f, spot.Y + spot.Ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
+                    PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
+            }
+            placed += 1;
+        }
+        return placed;
+    }
+
+    // Egy arénában, adott magasságban: a felirat pontja a terem falán (vagy null).
+    private WallSpot? RoomWallSpot(ArenaSpots arena, float height)
+    {
+        if (arena.Ct.Count == 0 || arena.T.Count == 0) return null;
+        var spawns = arena.Ct.Concat(arena.T).ToList();
+        var ox = spawns.Average(s => s.X);
+        var oy = spawns.Average(s => s.Y);
+        var z = spawns.Max(s => s.Z) + height;
+        var ax = arena.Ct.Average(s => s.X) - arena.T.Average(s => s.X);
+        var ay = arena.Ct.Average(s => s.Y) - arena.T.Average(s => s.Y);
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+        var maxDistance = Math.Max(600f, MathF.Sqrt(ax * ax + ay * ay) * 1.5f);
+        // A négy fal: +X, -X, +Y, -Y (a sugarak a merőleges tengely mentén eltolva).
+        var px = MeasureWall(i => (ox, oy + WallRayOffsets[i]), 1f, 0f, z, options, maxDistance);
+        var nx = MeasureWall(i => (ox, oy + WallRayOffsets[i]), -1f, 0f, z, options, maxDistance);
+        var py = MeasureWall(i => (ox + WallRayOffsets[i], oy), 0f, 1f, z, options, maxDistance);
+        var ny = MeasureWall(i => (ox + WallRayOffsets[i], oy), 0f, -1f, z, options, maxDistance);
+        static bool Square(WallSpot? w, float wx, float wy) => w is { } v && MathF.Abs(v.Nx * wx + v.Ny * wy) > 0.97f;
+        var alongX = MathF.Abs(ax) >= MathF.Abs(ay);
+        if (alongX)
+        {
+            // A tengely X irányú: a hosszanti falak a ±Y falak, a terem közepe X-ben a két végfal között.
+            var wall = Square(py, 0, 1) ? py : Square(ny, 0, 1) ? ny : null;
+            if (wall is { } w && Square(px, 1, 0) && Square(nx, 1, 0))
+            {
+                var mid = ((ox + px!.Value.Distance) + (ox - nx!.Value.Distance)) / 2f;
+                var plane = w.Ny < 0 ? oy + w.Distance : oy - w.Distance;
+                return w with { X = mid, Y = plane, Nx = 0f, Ny = w.Ny < 0 ? -1f : 1f };
+            }
+        }
+        else
+        {
+            var wall = Square(px, 1, 0) ? px : Square(nx, 1, 0) ? nx : null;
+            if (wall is { } w && Square(py, 0, 1) && Square(ny, 0, 1))
+            {
+                var mid = ((oy + py!.Value.Distance) + (oy - ny!.Value.Distance)) / 2f;
+                var plane = w.Nx < 0 ? ox + w.Distance : ox - w.Distance;
+                return w with { X = plane, Y = mid, Nx = w.Nx < 0 ? -1f : 1f, Ny = 0f };
+            }
+        }
+        // Ferde vagy nyitott terem: a legközelebbi egyenes oldalfal (a tengelyre merőlegesen).
+        var length = MathF.Sqrt(ax * ax + ay * ay);
+        if (length < 1f) return null;
+        var (sx, sy) = (-ay / length, ax / length);
+        return new[] { MeasureWall(i => (ox + ax / length * WallRayOffsets[i], oy + ay / length * WallRayOffsets[i]), sx, sy, z, options, maxDistance),
+                MeasureWall(i => (ox + ax / length * WallRayOffsets[i], oy + ay / length * WallRayOffsets[i]), -sx, -sy, z, options, maxDistance) }
+            .Where(w => w != null).Select(w => w!.Value)
+            .OrderByDescending(w => w.Agree).ThenBy(w => w.Distance).Cast<WallSpot?>().FirstOrDefault();
+    }
+
     // Egy irányban a sugársor: a legközelebbi olyan távolság (legfeljebb maxDistance), ahol legalább FlatWallRays sugár
-    // egyezik; a pont az egyező sugarak találatainak közepe.
+    // egyezik; a pont az egyező sugarak találatainak közepe, a normál az átlaguk.
     private WallSpot? MeasureWall(Func<int, (float X, float Y)> origin, float dx, float dy, float z, TraceOptions options, float maxDistance)
     {
         var hits = new List<(int Index, float Distance, float X, float Y, float Nx, float Ny)>();
-        for (var i = 0; i < WallRayFractions.Length; i++)
+        for (var i = 0; i < WallRayOffsets.Length; i++)
         {
             var (ox, oy) = origin(i);
             var start = new Vector(ox, oy, z);
@@ -210,7 +239,6 @@ public sealed partial class CS2HUNPlugin
         {
             var agree = hits.Where(h => MathF.Abs(h.Distance - candidate) <= WallTolerance).ToList();
             if (agree.Count < FlatWallRays) continue;
-            // A fal egyező szakaszának közepe (tükrözött arénában is ugyanaz a pont), az átlagos normállal.
             var nx = agree.Average(h => h.Nx);
             var ny = agree.Average(h => h.Ny);
             var nl = MathF.Sqrt(nx * nx + ny * ny);
