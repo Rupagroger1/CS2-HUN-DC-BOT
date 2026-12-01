@@ -1178,7 +1178,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('kiegészítők ismét: a meglévő admin-beállítás megmarad, az adatbázis újra MySQL', again.code === 0 && sa2.MultiServerMode === false && sa2.DatabaseConfig.DatabaseType === 'MySQL', again.out.slice(-600));
     const rtv2 = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`).content);
     check('kiegészítők ismét: a szavazó egyéb beállításai megmaradnak, a saját értékek visszaállnak',
-      rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === Math.min(3, Math.floor((maplist.split('\n').filter((l) => l && !l.startsWith('//')).length - 1) / 2)) && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === ''
+      rtv2.Rtv.VotePercentage === 70 && rtv2.General.MapsInCoolDown === 0 && rtv2.Rtv.MapsToShow === maplist.split('\n').filter((l) => l && !l.startsWith('//')).length && rtv2.Rtv.MapStartDelay === 60 && rtv2.Nominate.Permission === ''
       && rtv2.Nominate.MenuType === 'WasdMenu' && rtv2.Rtv.MapVoteDuration === MENU_CONTROLS.MapVoteSeconds, JSON.stringify(rtv2));
     const mmc2 = parseCssJson(panel.files.get(MMC_CONFIG).content);
     check('menük ismét: a MenuManagerCore szerveren átírt egyéb beállítása marad, a gombok és a fagyasztás visszaállnak',
