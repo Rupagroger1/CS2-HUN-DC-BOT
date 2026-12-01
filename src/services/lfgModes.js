@@ -44,23 +44,25 @@ const MODES = {
     teamSize: 2,
     color: 0xa06cd5,
   },
+  // A CS2 Rush (2026. szeptember): 3v3, tornyok elfoglalása. Saját rangja nincs (a tulajdonos döntése, 2026-11-29: rang nélkül),
+  // ezért az űrlapon nincs rangválasztás, és a keresés a @Rush rangot pingeli. A csatornát és a módrangot az
+  // `/admin rush-beallitas` hozza létre, és az app_state `lfg_config:<szerver>` kulcsára menti (channels.rush, modeRoles.rush).
+  // A magyar neve Roham (a tulajdonos átnevezte, 2026-11-30), és a Szárnysegéd után áll (a parancs választói, a hirdetés
+  // feliratkozós menüje és a weboldal is ebben a sorrendben mutatja a módokat).
+  rush: {
+    label: 'Roham',
+    emoji: '🏰',
+    channelId: null,
+    teamSize: 3,
+    color: 0xe5484d,
+    ranked: false,
+  },
   faceit: {
     label: 'Faceit',
     emoji: '<:faceit:1470112700163035300>',
     channelId: '1268262074597773372',
     teamSize: 5,
     color: 0xff5500,
-  },
-  // A CS2 Rush (2026. szeptember): 3v3, tornyok elfoglalása. Saját rangja nincs (a tulajdonos döntése, 2026-11-29: rang nélkül),
-  // ezért az űrlapon nincs rangválasztás, és a keresés a @Rush rangot pingeli. A csatornát és a módrangot az
-  // `/admin rush-beallitas` hozza létre, és az app_state `lfg_config:<szerver>` kulcsára menti (channels.rush, modeRoles.rush).
-  rush: {
-    label: 'Rush',
-    emoji: '🏰',
-    channelId: null,
-    teamSize: 3,
-    color: 0xe5484d,
-    ranked: false,
   },
 };
 

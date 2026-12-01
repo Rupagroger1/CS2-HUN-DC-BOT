@@ -50,17 +50,24 @@ const MODE_ICONS = [
   },
 ];
 const MODE_KEY = 'rush';
-const ROLE_NAME = 'Rush';
+// A mód magyar neve 2026-11-30 óta Roham (a tulajdonos átnevezte); a régi „Rush” nevű rangot, kategóriát is felismeri.
+const ROLE_NAME = 'Roham';
 // Az ikon pirosa.
 const ROLE_COLOR = 0xd8333f;
-const CATEGORY_NAME = 'RUSH';
+const CATEGORY_NAME = 'ROHAM';
 const TEAM_SIZE = 3;
-const REASON = 'Rush mód beállítása (/admin rush-beallitas)';
+const REASON = 'Roham mód beállítása (/admin rush-beallitas)';
 const OPTION_DESCRIPTION = '3v3, tornyok elfoglalása – csapattársat keresek hozzá';
-// A keresési csatorna témája: a Rush rang nélküli, ezért nem a Premier „hasonló rangúak” szövege.
-const RUSH_TOPIC = 'Írd be: /csapattárs mód: Rush – 3 fős csapat, rang nélkül. A bot kiírja a keresésedet, és szól a Rush-játékosoknak.';
+// A keresési csatorna témája: a Roham rang nélküli, ezért nem a Premier „hasonló rangúak” szövege.
+const RUSH_TOPIC = 'Írd be: /csapattárs mód: Roham – 3 fős csapat, rang nélkül. A bot kiírja a keresésedet, és szól a Roham-játékosoknak.';
+// A korábbi témák (a Premierről másolt, illetve a „Rush” nevű): ha még ezek vannak a csatornán, a bot a mostanira cseréli.
+const OLD_RUSH_TOPIC = 'Írd be: /csapattárs mód: Rush – 3 fős csapat, rang nélkül. A bot kiírja a keresésedet, és szól a Rush-játékosoknak.';
 
-const isRushName = (name) => /\brush\b/i.test(String(name ?? ''));
+const isRushName = (name) => /\b(rush|roham)\b/i.test(String(name ?? ''));
+const isRushRoleName = (name) => /^\s*(rush|roham)\s*$/i.test(String(name ?? ''));
+const isWingmanOptionTitle = (title) => /szárnysegéd|szarnyseged|wingman/i.test(String(title ?? ''));
+// Snowflake szerinti sorrend: a korábban létrehozott elöl.
+const byAge = (items) => [...items].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0));
 
 function cloneOverwrites(channel) {
   return [...(channel?.permissionOverwrites?.cache?.values?.() ?? [])].map((overwrite) => ({
@@ -71,8 +78,18 @@ function cloneOverwrites(channel) {
   }));
 }
 
-function renamePremier(text) {
-  return String(text ?? '').replace(/premier/g, 'rush').replace(/Premier/g, 'Rush').replace(/PREMIER/g, 'RUSH');
+function renamePremier(text, to = { lower: 'roham', title: 'Roham', upper: 'ROHAM' }) {
+  return String(text ?? '').replace(/premier/g, to.lower).replace(/Premier/g, to.title).replace(/PREMIER/g, to.upper);
+}
+
+// Az első változat a Premier témáját „Rush”-ra cserélve másolta.
+const legacyRename = (text) => renamePremier(text, { lower: 'rush', title: 'Rush', upper: 'RUSH' });
+
+// Egy kategória gyerekcsatornája törölhető, ha üres: szöveges csatornában nincs üzenet, hangszobában nincs senki.
+function isEmptyChannel(channel) {
+  if (channel.type === ChannelType.GuildText) return !channel.lastMessageId;
+  if (channel.type === ChannelType.GuildVoice) return !(channel.members?.size);
+  return false;
 }
 
 // A bevezető opciója írásra: a Discord az emojit itt emoji_id / emoji_name / emoji_animated mezőkben várja.
@@ -128,9 +145,55 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
     return { ok: false, report: [{ label: 'Minta (Premier)', status: 'failed', detail: 'A Premier keresési csatornája vagy kategóriája nem található, ezért nincs mit lemásolni.' }] };
   }
 
+  // 0. Kettőzött példányok (2026-11-30): ha a tagok átnevezték a rangot vagy a kategóriát (Rush -> Roham), a korábbi változat
+  // nem ismerte fel, és újakat hozott létre mellé. A legkorábbi marad; az újabb, Rush/Roham nevű rang törlődik, az újabb
+  // kategóriából az üres csatornák és szobák, utána maga a kategória, ha kiürült. A bevezetőből az újabb rang opciója törlődik.
+  const storedConfig = (await getJsonState(`lfg_config:${guild.id}`).catch(() => null)) ?? {};
+  const storedRole = storedConfig.modeRoles?.[MODE_KEY] ? guild.roles.cache.get(String(storedConfig.modeRoles[MODE_KEY])) : null;
+  const roleCandidates = byAge(new Set([...guild.roles.cache.filter((item) => isRushRoleName(item.name)).values(), ...(storedRole ? [storedRole] : [])]));
+  const storedTextParent = storedConfig.channels?.[MODE_KEY] ? guild.channels.cache.get(String(storedConfig.channels[MODE_KEY]))?.parentId : null;
+  const categoryCandidates = byAge(new Set([
+    ...guild.channels.cache.filter((item) => item.type === ChannelType.GuildCategory && isRushName(item.name)).values(),
+    ...(storedTextParent && guild.channels.cache.get(storedTextParent)?.type === ChannelType.GuildCategory ? [guild.channels.cache.get(storedTextParent)] : []),
+  ]));
+  const keptRole = roleCandidates[0] ?? null;
+  const keptCategory = categoryCandidates[0] ?? null;
+  const removedRoleIds = [];
+  if (roleCandidates.length > 1 || categoryCandidates.length > 1) {
+    await step(report, 'Kettőzött Roham-példányok törlése', async () => {
+      const removed = [];
+      const kept = [];
+      for (const extra of roleCandidates.slice(1).filter((item) => isRushRoleName(item.name))) {
+        await extra.delete(REASON);
+        removedRoleIds.push(String(extra.id));
+        removed.push(`@${extra.name} rang`);
+      }
+      for (const extra of categoryCandidates.slice(1)) {
+        const children = [...guild.channels.cache.filter((item) => item.parentId === extra.id).values()];
+        for (const child of children) {
+          if (!isEmptyChannel(child)) {
+            kept.push(`<#${child.id}> (nem üres)`);
+            continue;
+          }
+          await child.delete(REASON);
+          if (child.type === ChannelType.GuildVoice) await tempVoice?.removeExtraLobby?.(child.id);
+          removed.push(`#${child.name}`);
+        }
+        if (!guild.channels.cache.some((item) => item.parentId === extra.id)) {
+          await extra.delete(REASON);
+          removed.push(`${extra.name} kategória`);
+        }
+      }
+      return {
+        status: 'updated',
+        detail: `${removed.length ? `törölve: ${removed.join(', ')}` : 'nem volt mit törölni'}${kept.length ? `; megmaradt: ${kept.join(', ')}` : ''}`,
+      };
+    });
+  }
+
   // 1. Rang
-  const role = (await step(report, '@Rush rang', async () => {
-    const existing = guild.roles.cache.find((item) => item.name.toLowerCase() === ROLE_NAME.toLowerCase());
+  const role = (await step(report, '@Roham rang', async () => {
+    const existing = keptRole;
     if (existing) return { status: 'exists', role: existing, detail: `<@&${existing.id}>` };
     const created = await guild.roles.create({
       name: ROLE_NAME,
@@ -145,8 +208,8 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
   }))?.role ?? null;
 
   // 2. Kategória a Szárnysegéd (vagy a Premier) után
-  const category = (await step(report, 'RUSH kategória', async () => {
-    const existing = guild.channels.cache.find((item) => item.type === ChannelType.GuildCategory && isRushName(item.name));
+  const category = (await step(report, 'Roham kategória', async () => {
+    const existing = keptCategory;
     if (existing) return { status: 'exists', channel: existing, detail: existing.name };
     const wingmanChannelId = await lfgManager.channelIdFor(guild.id, 'szarnyseged');
     const wingmanCategory = guild.channels.cache.get(guild.channels.cache.get(wingmanChannelId)?.parentId ?? '') ?? premierCategory;
@@ -166,14 +229,15 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
     if (existing) {
       // A korábbi beállítás a Premier témáját másolta („hasonló rangúak”); ha még az van rajta, a Rush saját témájára cseréljük
       // (a kézzel átírt témához nem nyúlunk).
-      if (premierText.topic && existing.topic === renamePremier(premierText.topic) && existing.setTopic) {
+      const oldTopic = (premierText.topic && existing.topic === legacyRename(premierText.topic)) || existing.topic === OLD_RUSH_TOPIC;
+      if (oldTopic && existing.setTopic) {
         await existing.setTopic(RUSH_TOPIC, REASON);
-        return { status: 'updated', channel: existing, detail: `<#${existing.id}> (a témája a Rush-hoz igazítva)` };
+        return { status: 'updated', channel: existing, detail: `<#${existing.id}> (a témája a Rohamhoz igazítva)` };
       }
       return { status: 'exists', channel: existing, detail: `<#${existing.id}>` };
     }
     const created = await guild.channels.create({
-      name: renamePremier(premierText.name) || 'rush',
+      name: renamePremier(premierText.name) || 'roham',
       type: ChannelType.GuildText,
       parent: category.id,
       topic: RUSH_TOPIC,
@@ -186,8 +250,12 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
 
   // 3b. A „létrehozás” hangszoba
   const lobby = category ? (await step(report, '„Létrehozás” hangszoba', async () => {
-    const existing = guild.channels.cache.find((item) => item.parentId === category.id && item.type === ChannelType.GuildVoice
-      && (!premierLobby || item.name === premierLobby.name));
+    // Ami a szobakezelőben már „létrehozás” szoba ebben a kategóriában, az az (akkor is, ha átnevezték).
+    const managed = tempVoice?.getConfigs?.().find((config) => config.categoryId === category.id
+      && guild.channels.cache.get(config.lobbyChannelId)?.parentId === category.id);
+    const existing = (managed ? guild.channels.cache.get(managed.lobbyChannelId) : null)
+      ?? guild.channels.cache.find((item) => item.parentId === category.id && item.type === ChannelType.GuildVoice
+        && (!premierLobby || item.name === premierLobby.name));
     if (existing) return { status: 'exists', channel: existing, detail: `<#${existing.id}>` };
     const created = await guild.channels.create({
       name: premierLobby?.name ?? '➕ | létrehozás',
@@ -222,7 +290,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
 
   // 5. A csapatkereső beállítása
   if (text && role) {
-    await step(report, 'Csapatkereső (/csapattárs mód: Rush)', async () => {
+    await step(report, 'Csapatkereső (/csapattárs mód: Roham)', async () => {
       const key = `lfg_config:${guild.id}`;
       const stored = (await getJsonState(key).catch(() => null)) ?? {};
       const same = stored.channels?.[MODE_KEY] === text.id && stored.modeRoles?.[MODE_KEY] === role.id;
@@ -241,7 +309,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
 
   // 7a. A Rush szerver-emoji (a bevezető és a rangválasztó csak szerver-emojit fogad el)
   const icon = fs.existsSync(ICON_PATH) ? fs.readFileSync(ICON_PATH) : null;
-  const emoji = (await step(report, 'Rush ikon (szerver-emoji)', async () => {
+  const emoji = (await step(report, 'Roham ikon (szerver-emoji)', async () => {
     const existing = guild.emojis?.cache?.find?.((item) => String(item.name).toLowerCase() === EMOJI_NAME);
     if (existing) return { status: 'exists', emoji: existing, detail: `<:${existing.name}:${existing.id}>` };
     if (!icon) return { status: 'skipped', detail: 'nincs meg az ikon képe' };
@@ -252,7 +320,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
 
   // 7b. A rang ikonja és színe
   if (role) {
-    await step(report, '@Rush rang ikonja', async () => {
+    await step(report, '@Roham rang ikonja', async () => {
       if (role.icon) return { status: 'exists', detail: 'a rangnak már van ikonja' };
       if (!(guild.features ?? []).includes('ROLE_ICONS')) {
         return { status: 'skipped', detail: 'a rangikonhoz a szervernek legalább 2-es Boost-szint kell' };
@@ -261,7 +329,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
       await role.setIcon(icon, REASON);
       return { status: 'created', detail: 'a bástyatorony a rang mellett' };
     });
-    await step(report, '@Rush rang színe', async () => {
+    await step(report, '@Roham rang színe', async () => {
       if (Number(role.color) === ROLE_COLOR) return { status: 'exists', detail: '#d8333f' };
       await role.setColor(ROLE_COLOR, REASON);
       return { status: 'updated', detail: '#d8333f (az ikon pirosa)' };
@@ -270,7 +338,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
 
   // 7c. A csapatkereső hirdetésein is a Rush-emoji
   if (emojiMarkdown) {
-    await step(report, 'Rush ikon a csapatkeresőben', async () => {
+    await step(report, 'Roham ikon a csapatkeresőben', async () => {
       const key = `lfg_config:${guild.id}`;
       const stored = (await getJsonState(key).catch(() => null)) ?? {};
       if (stored.modeEmojis?.[MODE_KEY] === emojiMarkdown) return { status: 'exists', detail: emojiMarkdown };
@@ -344,17 +412,42 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
       const onboarding = await rest.get(Routes.guildOnboarding(guild.id));
       const prompts = Array.isArray(onboarding?.prompts) ? onboarding.prompts : [];
       const modes = prompts.find((prompt) => prompt.id === PROMPT_IDS.modes) ?? prompts.find((prompt) => /játékmód|jatekmod/i.test(prompt.title ?? ''));
-      if (!modes) return { status: 'skipped', detail: 'nincs „Játékmódok” kérdés a bevezetőben; vedd fel kézzel a @Rush rangot' };
-      const options = (modes.options ?? []).map(optionForWrite);
+      if (!modes) return { status: 'skipped', detail: 'nincs „Játékmódok” kérdés a bevezetőben; vedd fel kézzel a @Roham rangot' };
       const changes = [];
+      // A törölt (kettőzött) rang opciója kikerül.
+      const options = (modes.options ?? []).map(optionForWrite).filter((option) => {
+        const stale = option.role_ids.some((id) => removedRoleIds.includes(String(id))) && !option.role_ids.map(String).includes(String(role.id));
+        if (stale) changes.push(`a kettőzött „${option.title}” opció törölve`);
+        return !stale;
+      });
       const rushEmoji = emoji ? { emoji_id: String(emoji.id), emoji_name: emoji.name, emoji_animated: false } : { emoji_id: null, emoji_name: '🏰', emoji_animated: false };
-      const rushOption = options.find((option) => option.role_ids.map(String).includes(role.id));
-      if (!rushOption) {
-        options.push({ ...optionForWrite({ title: ROLE_NAME, description: OPTION_DESCRIPTION, role_ids: [role.id], channel_ids: [text.id] }), ...rushEmoji });
-        changes.push('a Rush felkerült a Játékmódok közé');
-      } else if (emoji && rushOption.emoji_id !== String(emoji.id)) {
-        Object.assign(rushOption, rushEmoji);
-        changes.push('a Rush-opció ikonja a torony lett');
+      let rushOption = options.find((option) => option.role_ids.map(String).includes(String(role.id)));
+      const added = !rushOption;
+      if (added) {
+        rushOption = { ...optionForWrite({ title: ROLE_NAME, description: OPTION_DESCRIPTION, role_ids: [role.id], channel_ids: [text.id] }), ...rushEmoji };
+        options.push(rushOption);
+        changes.push('a Roham felkerült a Játékmódok közé');
+      } else {
+        if (emoji && rushOption.emoji_id !== String(emoji.id)) {
+          Object.assign(rushOption, rushEmoji);
+          changes.push('a Roham-opció ikonja a torony lett');
+        }
+        if (/^\s*rush\s*$/i.test(rushOption.title ?? '')) {
+          rushOption.title = ROLE_NAME;
+          changes.push('a Rush-opció neve Roham lett');
+        }
+      }
+      // Sorrend (a tulajdonos kérése, 2026-11-30): a Roham közvetlenül a Szárnysegéd után.
+      const wingmanRoleId = directory?.modes?.szarnyseged?.modeRoleId;
+      const wingmanOption = options.find((item) => wingmanRoleId && item.role_ids.map(String).includes(String(wingmanRoleId)))
+        ?? options.find((item) => isWingmanOptionTitle(item.title));
+      if (wingmanOption) {
+        const target = options.indexOf(wingmanOption) + 1;
+        if (options[target] !== rushOption) {
+          options.splice(options.indexOf(rushOption), 1);
+          options.splice(options.indexOf(wingmanOption) + 1, 0, rushOption);
+          changes.push('a Roham a Szárnysegéd után került');
+        }
       }
       // A Premier- és a Szárnysegéd-opció ikonja: az új szerver-emoji (7d). A Premier régi szerver-emojija utána törlődik.
       const replaced = [];
@@ -367,7 +460,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         Object.assign(option, { emoji_id: String(icon.emoji.id), emoji_name: icon.emoji.name, emoji_animated: false });
         changes.push(`a ${icon.label}-opció megkapta az új ikont`);
       }
-      if (!changes.length) return { status: 'exists', detail: 'a Rush, a Premier és a Szárnysegéd ikonnal szerepel a Játékmódok között' };
+      if (!changes.length) return { status: 'exists', detail: 'a Roham (a Szárnysegéd után), a Premier és a Szárnysegéd ikonnal szerepel a Játékmódok között' };
       const updated = prompts.map((prompt) => (prompt.id === modes.id ? { ...promptForWrite(prompt), options } : promptForWrite(prompt)));
       await rest.put(Routes.guildOnboarding(guild.id), {
         body: {
@@ -384,7 +477,7 @@ async function setupRushMode({ guild, lfgManager, tempVoice, rest = guild?.clien
         const old = guild.emojis?.cache?.get?.(id);
         if (old?.delete) await old.delete(REASON).then(() => changes.push(`a régi ${old.name} emoji törölve`)).catch(() => {});
       }
-      return { status: rushOption ? 'updated' : 'created', detail: changes.join('; ') };
+      return { status: added ? 'created' : 'updated', detail: changes.join('; ') };
     });
   }
 

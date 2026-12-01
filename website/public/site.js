@@ -504,7 +504,7 @@
   // Premiernél a rangtábla sávja), keresett rang, időpont és a hirdetés linkje. Régi (nem élő) adatnál nem mutatunk semmit.
 
   const LFG_TIERS = new Set(['grey', 'lightblue', 'blue', 'purple', 'pink', 'red', 'gold']);
-  const LFG_MODES = new Set(['premier', 'versengo', 'szarnyseged', 'faceit', 'rush']);
+  const LFG_MODES = new Set(['premier', 'versengo', 'szarnyseged', 'rush', 'faceit']);
   const DISCORD_LINK_RE = /^https:\/\/discord\.com\/channels\/\d{5,25}\/\d{5,25}\/\d{5,25}$/;
   const clockFormat = new Intl.DateTimeFormat('hu-HU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Budapest' });
 

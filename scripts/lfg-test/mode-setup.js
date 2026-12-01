@@ -23,7 +23,7 @@ function overwrites(list) {
 // Kamu szerver: rangok, típusos csatornák (kategória, szöveges, hang), pozíció, a bevezető REST-je.
 function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTextId, failRoles = false, boosted = true, premierOptionEmoji = true }) {
   const guild = { id, client: {}, features: boosted ? ['ROLE_ICONS', 'COMMUNITY'] : ['COMMUNITY'] };
-  const created = { roles: [], channels: [], puts: [], emojis: [], icons: [], deleted: [], panels: 0, modeRoleIcons: [] };
+  const created = { roles: [], channels: [], puts: [], emojis: [], icons: [], deleted: [], panels: 0, modeRoleIcons: [], deletedRoles: [], deletedChannels: [] };
   const withDelete = (emoji, cache) => Object.assign(emoji, { async delete() { cache?.delete(emoji.id); created.deleted.push(emoji.name); return emoji; } });
   // A szerver emojijai: a bevezető régi Premier- és Szárnysegéd-ikonja (szerver-emoji).
   guild.emojis = { cache: new Collection() };
@@ -48,6 +48,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
       role.setPosition = async (position) => { role.position = position; return role; };
       role.setIcon = async (image) => { role.icon = 'ikon'; created.icons.push(image); return role; };
       role.setColor = async (color) => { role.color = color; return role; };
+      role.delete = async () => { guild.roles.cache.delete(role.id); created.deletedRoles.push(role.name); return role; };
       guild.roles.cache.set(role.id, role);
       created.roles.push(role);
       return role;
@@ -62,6 +63,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
   const addChannel = (data) => {
     const channel = { position: 0, ...data };
     channel.setPosition = async (position) => { channel.position = position; return channel; };
+    channel.delete = async () => { guild.channels.cache.delete(channel.id); created.deletedChannels.push(channel.name); return channel; };
     guild.channels.cache.set(channel.id, channel);
     return channel;
   };
@@ -148,13 +150,13 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     const { MODES } = require(src('services/lfgModes.js'));
     check('S1d a csapatkereső hirdetésein a Rush-emoji', savedEmoji === `<:rush:${emoji.id}>` && MODES.rush.emoji === savedEmoji, `${savedEmoji} ${MODES.rush.emoji}`);
     const role = fake.created.roles[0];
-    check('S2 @Rush rang a Premier alatt, ugyanúgy említhető', role?.name === 'Rush' && role.mentionable === true && role.position === 40, JSON.stringify(role));
+    check('S2 @Roham rang a Premier alatt, ugyanúgy említhető', role?.name === 'Roham' && role.mentionable === true && role.position === 40, JSON.stringify(role));
     const category = fake.created.channels.find((channel) => channel.type === ChannelType.GuildCategory);
-    check('S3 RUSH kategória a Szárnysegéd után, a Premier kategória jogaival', category?.name === 'RUSH' && category.position === fake.wingmanCategory.position + 1
+    check('S3 ROHAM kategória a Szárnysegéd után, a Premier kategória jogaival', category?.name === 'ROHAM' && category.position === fake.wingmanCategory.position + 1
       && category.permissionOverwrites.cache.size === fake.premierCategory.permissionOverwrites.cache.size
       && category.permissionOverwrites.cache.get(fake.staff)?.allow.has(PermissionsBitField.Flags.ViewChannel), JSON.stringify(category?.position));
     const text = fake.created.channels.find((channel) => channel.type === ChannelType.GuildText);
-    check('S4 a keresések csatornája: név, téma, lassítás, jogok a Premierről', text?.name === '🔎 | rush' && /mód: Rush – 3 fős csapat, rang nélkül/.test(text.topic ?? '')
+    check('S4 a keresések csatornája: név, téma, lassítás, jogok a Premierről', text?.name === '🔎 | roham' && /mód: Roham – 3 fős csapat, rang nélkül/.test(text.topic ?? '')
       && text.rateLimitPerUser === 30 && text.parentId === category.id && text.permissionOverwrites.cache.has(fake.staff), JSON.stringify({ name: text?.name, topic: text?.topic }));
     const lobby = fake.created.channels.find((channel) => channel.type === ChannelType.GuildVoice);
     check('S5 „létrehozás” hangszoba a kategóriában, a Premier lobbi nevével és jogaival', lobby?.name === '➕ | létrehozás' && lobby.parentId === category.id
@@ -166,7 +168,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     check('S7b a csapatkereső azonnal ismeri', (await manager.channelIdFor(world.guild.id, 'rush')) === text.id);
     const put = fake.created.puts[0];
     const modesPrompt = put?.prompts.find((prompt) => prompt.id === '1113155020473499680');
-    const rushOption = modesPrompt?.options.find((option) => option.title === 'Rush');
+    const rushOption = modesPrompt?.options.find((option) => option.title === 'Roham');
     check('S8 a bevezető Játékmódok kérdésébe új opció a ranggal, a csatornával és a Rush-emojival', rushOption && rushOption.role_ids[0] === role.id && rushOption.channel_ids[0] === text.id && !rushOption.id
       && rushOption.emoji_id === emoji.id && rushOption.emoji_name === 'rush', JSON.stringify(rushOption));
     const premierOption = modesPrompt?.options.find((option) => option.title === 'Premier');
@@ -190,7 +192,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
       && fake.created.modeRoleIcons.every((item) => item.size > 1000) && status('@Premier rang ikonja') === 'updated' && status('@Szárnysegéd rang ikonja') === 'updated'
       && fake.guild.roles.cache.get(premierRoleId).icon === 'uj-ikon-0', JSON.stringify(fake.created.modeRoleIcons));
     check('S10 a bevezető többi beállítása változatlan', put?.enabled === true && put.mode === 0 && put.default_channel_ids.join() === '1112063360679293018');
-    check('S11 a lépések olvasható jelentése', status('@Rush') === 'created' && status('Rangválasztó') === 'created');
+    check('S11 a lépések olvasható jelentése', status('@Roham') === 'created' && status('Rangválasztó') === 'created');
 
     // --- Második futás: semmi nem duplázódik ---
     const second = await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
@@ -203,7 +205,7 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     const plain = fakeGuild({ id: world.guild.id, premierRoleId, wingmanRoleId, premierTextId: '1112063360679293018', wingmanTextId: '1268165013596672023', boosted: false, premierOptionEmoji: false });
     const plainTemp = { configs: [...tempVoice.configs], getConfigs() { return this.configs; }, getConfigByLobbyId(lobbyId) { return this.configs.find((c) => c.lobbyChannelId === lobbyId) ?? null; }, async addExtraLobby(c) { this.configs.push(c); } };
     const third = await setupRushMode({ guild: plain.guild, lfgManager: manager, tempVoice: plainTemp });
-    const iconStep = third.report.find((item) => item.label === '@Rush rang ikonja');
+    const iconStep = third.report.find((item) => item.label === '@Roham rang ikonja');
     check('S15 Boost nélkül a rangikon érthetően kimarad, a többi rendben', third.ok && iconStep?.status === 'skipped' && /Boost/.test(iconStep.detail), JSON.stringify(third.report));
     const plainModes = plain.created.puts[0]?.prompts.find((prompt) => prompt.id === '1113155020473499680');
     const plainPremier = plainModes?.options.find((option) => option.title === 'Premier');
@@ -220,12 +222,70 @@ function fakeGuild({ id, premierRoleId, wingmanRoleId, premierTextId, wingmanTex
     await setupRushMode({ guild: fake.guild, lfgManager: manager, tempVoice });
     check('S18 a kézzel átírt témához nem nyúl', text.topic === 'Saját szöveg');
 
+    // --- A valós eset (2026-11-30): a tagok Rohamra nevezték át a rangot és a kategóriát, a korábbi változat ezért újakat hozott
+    // létre mellé („Rush” rang, RUSH kategória üres csatornákkal), és a bevezetőbe a végére még egy opciót. Az új futás rendet tesz.
+    {
+      const dup = fakeGuild({ id: '9300000000000000001', premierRoleId, wingmanRoleId, premierTextId: '1112063360679293018', wingmanTextId: '1268165013596672023' });
+      const dupLobbies = [];
+      const removedLobbies = [];
+      const dupTemp = {
+        configs: [{ lobbyChannelId: dup.premierLobby.id, categoryId: dup.premierCategory.id, namePrefix: 'Csapat', userLimit: 5 }],
+        getConfigs() { return this.configs; },
+        getConfigByLobbyId(lobbyId) { return this.configs.find((c) => c.lobbyChannelId === lobbyId) ?? null; },
+        async addExtraLobby(c) { dupLobbies.push(c); this.configs.push(c); return c; },
+        async removeExtraLobby(lobbyId) { removedLobbies.push(lobbyId); this.configs = this.configs.filter((c) => c.lobbyChannelId !== lobbyId); return true; },
+      };
+      await setupRushMode({ guild: dup.guild, lfgManager: manager, tempVoice: dupTemp });
+      const original = dup.created.roles[0];
+      const originalCategory = dup.created.channels.find((channel) => channel.type === ChannelType.GuildCategory);
+      const originalText = dup.created.channels.find((channel) => channel.type === ChannelType.GuildText);
+      const originalLobby = dup.created.channels.find((channel) => channel.type === ChannelType.GuildVoice);
+      // A tagok átnevezései: a rang és a kategória „Roham”, a szoba más nevet kap; a bevezetőben az opció neve „Rush”, és a
+      // Szárnysegéd elé került.
+      original.name = 'Roham';
+      originalCategory.name = '🏰 ROHAM';
+      originalLobby.name = '➕ | új roham';
+      // A korábbi változat kettőzött példányai (újabb azonosítóval): „Rush” rang, RUSH kategória üres csatornával és szobával.
+      const extraRole = await dup.guild.roles.create({ name: 'Rush', color: 0xd8333f, mentionable: true });
+      const extraCategory = await dup.guild.channels.create({ name: 'RUSH', type: ChannelType.GuildCategory });
+      const extraText = await dup.guild.channels.create({ name: '🔎 | rush', type: ChannelType.GuildText, parent: extraCategory.id });
+      const extraLobby = await dup.guild.channels.create({ name: '➕ | létrehozás', type: ChannelType.GuildVoice, parent: extraCategory.id });
+      await dupTemp.addExtraLobby({ lobbyChannelId: extraLobby.id, categoryId: extraCategory.id, userLimit: 3 });
+      const { setJsonState: saveState } = require(src('database.js'));
+      const dupConfig = (await getJsonState(`lfg_config:${dup.guild.id}`)) ?? {};
+      await saveState(`lfg_config:${dup.guild.id}`, { ...dupConfig, channels: { ...dupConfig.channels, rush: extraText.id }, modeRoles: { ...dupConfig.modeRoles, rush: extraRole.id } });
+      const modesNow = dup.onboarding.prompts.find((prompt) => prompt.id === '1113155020473499680');
+      const originalOption = modesNow.options.find((option) => option.role_ids.includes(original.id));
+      originalOption.title = 'Rush';
+      modesNow.options = [modesNow.options[0], originalOption, ...modesNow.options.filter((option) => option !== originalOption).slice(1),
+        { id: 'dup1', title: 'Rush', description: '3v3', role_ids: [extraRole.id], channel_ids: [extraText.id], emoji: null }];
+      const rolesBefore = dup.created.roles.length;
+      const channelsBefore = dup.created.channels.length;
+
+      const fix = await setupRushMode({ guild: dup.guild, lfgManager: manager, tempVoice: dupTemp });
+      const cleanup = fix.report.find((item) => item.label === 'Kettőzött Roham-példányok törlése');
+      check('S25 a kettőzött „Rush” rang és a RUSH kategória (az üres csatornáival, a szobakezelőből is) törlődik, az eredeti marad',
+        fix.ok && cleanup?.status === 'updated' && !dup.guild.roles.cache.has(extraRole.id) && dup.guild.roles.cache.has(original.id)
+        && !dup.guild.channels.cache.has(extraCategory.id) && !dup.guild.channels.cache.has(extraText.id) && !dup.guild.channels.cache.has(extraLobby.id)
+        && removedLobbies.join() === extraLobby.id && dup.guild.channels.cache.has(originalCategory.id), JSON.stringify(fix.report));
+      check('S26 az átnevezett rangot, kategóriát és szobát felismeri: nem hoz létre újat', dup.created.roles.length === rolesBefore
+        && dup.created.channels.length === channelsBefore && dupLobbies.length === 2, JSON.stringify({ roles: dup.created.roles.length, channels: dup.created.channels.length }));
+      const fixedConfig = await getJsonState(`lfg_config:${dup.guild.id}`);
+      check('S27 a csapatkereső újra az eredeti rangot és csatornát használja', fixedConfig.modeRoles.rush === original.id && fixedConfig.channels.rush === originalText.id, JSON.stringify(fixedConfig));
+      const fixedModes = dup.created.puts.at(-1)?.prompts.find((prompt) => prompt.id === '1113155020473499680');
+      check('S28 a bevezetőben a kettőzött opció törölve, a Roham neve Roham, és a Szárnysegéd után áll',
+        fixedModes?.options.map((option) => option.title).join() === 'Premier,Szárnysegéd,Roham' && fixedModes.options[2].id === originalOption.id,
+        JSON.stringify(fixedModes?.options.map((option) => option.title)));
+      const again = await setupRushMode({ guild: dup.guild, lfgManager: manager, tempVoice: dupTemp });
+      check('S29 utána minden „már megvolt”', again.ok && again.report.every((item) => item.status === 'exists'), JSON.stringify(again.report.filter((item) => item.status !== 'exists')));
+    }
+
     // --- Jogosultsághiány: érthető jelentés, a többi lépés nem omlik össze ---
     const broken = fakeGuild({ id: '9200000000000000001', premierRoleId, wingmanRoleId, premierTextId: '1112063360679293018', wingmanTextId: '1268165013596672023', failRoles: true });
     const failed = await setupRushMode({ guild: broken.guild, lfgManager: manager, tempVoice: { getConfigs: () => [], addExtraLobby: async () => {} } });
-    const roleStep = failed.report.find((item) => item.label.startsWith('@Rush'));
+    const roleStep = failed.report.find((item) => item.label.startsWith('@Roham'));
     check('S14 rang nélkül: a rang lépése hibát jelez, a csatornák létrejönnek, a csapatkereső és a bevezető nem (rang kell hozzá)', !failed.ok && roleStep?.status === 'failed'
-      && /Missing Permissions/.test(roleStep.detail) && failed.report.some((item) => item.label === 'RUSH kategória' && item.status === 'created')
+      && /Missing Permissions/.test(roleStep.detail) && failed.report.some((item) => item.label === 'Roham kategória' && item.status === 'created')
       && !failed.report.some((item) => item.label.startsWith('Csapatkereső') || item.label.startsWith('Rangválasztó (bevezető')), JSON.stringify(failed.report));
   } catch (error) {
     check('kivétel', false, error.stack);

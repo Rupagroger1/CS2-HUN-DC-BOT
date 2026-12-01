@@ -742,6 +742,18 @@ class TempVoiceManager {
     return created;
   }
 
+  // Futás közben felvett „létrehozás” szoba törlése (pl. a Roham-beállítás kettőzött szobája, 2026-11-30).
+  async removeExtraLobby(lobbyChannelId) {
+    const id = String(lobbyChannelId);
+    const stored = await getJsonState(EXTRA_CONFIGS_KEY).catch(() => null);
+    const lobbies = Array.isArray(stored?.lobbies) ? stored.lobbies : [];
+    const remaining = lobbies.filter((entry) => String(entry?.lobbyChannelId) !== id);
+    if (remaining.length === lobbies.length) return false;
+    this.configs.delete(id);
+    await setJsonState(EXTRA_CONFIGS_KEY, { lobbies: remaining });
+    return true;
+  }
+
   async refreshAllGuilds() {
     await this.ensureGuildCache();
     for (const config of this.configs.values()) {
