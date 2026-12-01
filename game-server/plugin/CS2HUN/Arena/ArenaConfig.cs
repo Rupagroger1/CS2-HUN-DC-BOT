@@ -96,15 +96,17 @@ public sealed class ArenaBrandingConfig
     // A felirat szövege (egy sor).
     [JsonPropertyName("Text")] public string Text { get; set; } = "CS2HUN.HU";
 
-    // Hol: „floor” = a padlón, a kezdőhelyek előtt, laposan (mint egy festett logó; a tulajdonos, 2026-12-01: a lebegő
-    // felirat „nagyon zavaró tud lenni játék közben”), „above” = az aréna közepe fölött lebegve, a játékos felé fordulva.
-    [JsonPropertyName("Placement")] public string Placement { get; set; } = "floor";
+    // Hol: „wall” (alap; a tulajdonos, 2026-12-01: „a falon, ahol semmi fontosat nem takar el, de mégis látható helyen”) =
+    // az aréna oldalfalán, fejmagasság fölött (Height); „floor” = a padlón a kezdőhelyek előtt (a ládák alá kerülhet);
+    // „above” = az aréna közepe fölött lebegve (zavaró volt).
+    [JsonPropertyName("Placement")] public string Placement { get; set; } = "wall";
 
     // „floor”: a kezdőhely előtt ennyi egységgel (a játékos nézési irányában), a padló fölött 1,5 egységgel.
     [JsonPropertyName("Forward")] public float Forward { get; set; } = 64f;
 
-    // „above”: a legmagasabb kezdőpont fölött ennyi egységgel (egy játékos kb. 72 egység magas).
-    [JsonPropertyName("Height")] public float Height { get; set; } = 120f;
+    // „wall” és „above”: a legmagasabb kezdőpont fölött ennyi egységgel (egy játékos kb. 72 egység magas; a falon a
+    // szöveg közepe ennyire van, a zászló sávjai fölötte és alatta).
+    [JsonPropertyName("Height")] public float Height { get; set; } = 110f;
 
     // Betűméret (px) és méretarány (egység/px): 64 × 0,25 = 16 egység magas betűk.
     [JsonPropertyName("FontSize")] public float FontSize { get; set; } = 64f;

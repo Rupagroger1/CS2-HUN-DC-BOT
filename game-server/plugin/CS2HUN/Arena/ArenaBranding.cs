@@ -47,10 +47,19 @@ public sealed partial class CS2HUNPlugin
         {
             lines.Add((settings.Text.Trim(), ParseBrandColor(settings.Color, Color.FromArgb(255, 0xFF, 0xD3, 0x6A)), 0f));
         }
-        var floor = !string.Equals(settings.Placement, "above", StringComparison.OrdinalIgnoreCase);
+        var placement = (settings.Placement ?? "wall").Trim().ToLowerInvariant();
+        var floor = placement == "floor";
+        var wallsPlaced = 0;
         try
         {
-            if (floor)
+            if (placement == "wall")
+            {
+                foreach (var arena in _arenaList)
+                {
+                    if (PlaceWallText(arena, lines, settings.Height, fontSize, unitsPerPx)) wallsPlaced += 1;
+                }
+            }
+            else if (floor)
             {
                 // Arénánként egy T és egy CT kezdőhely; ha így túl sok sor lenne, csak a CT oldal.
                 var bothSides = _arenaList.Count * 2 * lines.Count <= Math.Max(lines.Count, settings.MaxEntities);
@@ -85,8 +94,9 @@ public sealed partial class CS2HUNPlugin
             if (key != _brandLoggedFor)
             {
                 _brandLoggedFor = key;
-                Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Arenas} arénán.",
-                    settings.Text.Trim(), floor ? "padló" : "lebegő", _brandTexts.Count, _arenaList.Count);
+                Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Placed}/{Arenas} arénán.",
+                    settings.Text.Trim(), placement == "wall" ? "fal" : floor ? "padló" : "lebegő", _brandTexts.Count,
+                    placement == "wall" ? wallsPlaced : _arenaList.Count, _arenaList.Count);
             }
         }
         catch (Exception)
@@ -96,6 +106,60 @@ public sealed partial class CS2HUNPlugin
             _brandWarned = true;
             Logger.LogWarning("CS2HUN: a pálya felirata nem rakható ki (a játék megy tovább).");
         }
+    }
+
+    // A falon (a tulajdonos, 2026-12-01: a padlón „megint bajok vannak” – a ládák alá került; „a falon helyeznéd el, ahol
+    // semmi fontosat nem takar el, de mégis látható helyen van”): az aréna közepéről a T–CT tengelyre merőlegesen (az
+    // oldalfalak felé) sugárkövetéssel keressük a falat, és a fal elé, a legmagasabb kezdőpont fölött Height egységgel
+    // (fejmagasság fölött) kerül, a fal felől olvashatóan. Így nem a játékosok mögött van (nem takar célzás közben).
+    // Ha egyik oldalon sincs közel függőleges fal (2500 egységen belül), az aréna kimarad.
+    private bool PlaceWallText(ArenaSpots arena, List<(string Text, Color Color, float Offset)> lines, float height,
+        float fontSize, float unitsPerPx)
+    {
+        if (arena.Ct.Count == 0 || arena.T.Count == 0) return false;
+        var tx = arena.T.Average(s => s.X);
+        var ty = arena.T.Average(s => s.Y);
+        var cx = arena.Ct.Average(s => s.X);
+        var cy = arena.Ct.Average(s => s.Y);
+        var z = arena.Ct.Concat(arena.T).Max(s => s.Z) + Math.Clamp(height, 40f, 300f);
+        var ax = cx - tx;
+        var ay = cy - ty;
+        var length = MathF.Sqrt(ax * ax + ay * ay);
+        if (length < 1f) return false;
+        // Merőleges irány (az oldalfalak felé).
+        var px = -ay / length;
+        var py = ax / length;
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry };
+        // A kezdőpont: az aréna közepe, és ha az egy tárgyban van, a két oldal kezdőpontjai közti szakasz negyedei.
+        var starts = new[] { 0.5f, 0.35f, 0.65f }.Select(f => new Vector(tx + ax * f, ty + ay * f, z)).ToList();
+        foreach (var start in starts)
+        {
+            foreach (var sign in new[] { 1f, -1f })
+            {
+                var end = new Vector(start.X + px * sign * 2500f, start.Y + py * sign * 2500f, z);
+                var hit = Trace.TraceEndShape(start, end, null!, options);
+                if (hit.IsAllSolid || !hit.DidHit() || hit.Fraction <= 0f) continue;
+                var normal = hit.Normal;
+                if (normal == null || MathF.Abs(normal.Z) > 0.3f) continue;
+                var nx = normal.X;
+                var ny = normal.Y;
+                var nl = MathF.Sqrt(nx * nx + ny * ny);
+                if (nl < 0.5f) continue;
+                nx /= nl;
+                ny /= nl;
+                var point = hit.EndPos;
+                // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
+                var viewerYaw = MathF.Atan2(-ny, -nx) * 180f / MathF.PI;
+                foreach (var (text, color, offset) in lines)
+                {
+                    SpawnBrandText(text, color, fontSize, unitsPerPx,
+                        new Vector(point.X + nx * 2f, point.Y + ny * 2f, z + offset), new QAngle(0, viewerYaw + 270f, 90),
+                        PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE);
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     // Laposan a padlón, a kezdőhely előtt: a betűk teteje a játékos nézési iránya felé (a kezdőhely felől olvasható), a
