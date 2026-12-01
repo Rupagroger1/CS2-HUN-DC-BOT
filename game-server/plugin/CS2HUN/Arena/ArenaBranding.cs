@@ -29,6 +29,8 @@ public sealed partial class CS2HUNPlugin
     // A falkeresés sikertelen sugarai okonként (a naplóba, hogy látsszon, miért nem talált falat).
     private readonly Dictionary<string, int> _brandMiss = new();
     private readonly List<string> _brandSamples = new();
+    // Hibakereséshez: az első aréna minden sugarának eredménye (pályánként egyszer a naplóba).
+    private System.Text.StringBuilder? _brandTrace;
 
     private void PlaceBranding()
     {
@@ -139,7 +141,26 @@ public sealed partial class CS2HUNPlugin
     private int PlaceWallTexts(List<(string Text, Color Color, float Offset)> lines, float height, float fontSize, float unitsPerPx)
     {
         var heights = new[] { Math.Clamp(height, 40f, 300f), 80f, 56f }.Distinct().ToArray();
-        var spots = _arenaList.Select(arena => heights.Select(h => RoomWallSpot(arena, h)).ToArray()).ToList();
+        var spots = new List<WallSpot?[]>();
+        for (var a = 0; a < _arenaList.Count; a++)
+        {
+            var arena = _arenaList[a];
+            if (a == 0)
+            {
+                var all = arena.Ct.Concat(arena.T).ToList();
+                _brandTrace = new System.Text.StringBuilder($"1. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
+            }
+            spots.Add(heights.Select(h =>
+            {
+                _brandTrace?.Append($" | h{h:0}:");
+                return RoomWallSpot(arena, h);
+            }).ToArray());
+            if (a == 0)
+            {
+                _brandSamples.Add(_brandTrace!.ToString());
+                _brandTrace = null;
+            }
+        }
         var chosen = Enumerable.Range(0, heights.Length)
             .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _arenaList.Count * 3, -1);
         var placed = 0;
@@ -187,6 +208,7 @@ public sealed partial class CS2HUNPlugin
             if (!hit.IsAllSolid && (!hit.DidHit() || hit.Fraction >= 0.995f)) return true;
         }
         _brandMiss["hidden"] = _brandMiss.GetValueOrDefault("hidden") + 1;
+        if (arena == _arenaList[0] && _brandSamples.Count < 6) _brandSamples.Add($"1. aréna: takart pont ({target.X:0},{target.Y:0},{target.Z:0})");
         return false;
     }
 
@@ -251,6 +273,12 @@ public sealed partial class CS2HUNPlugin
             var start = new Vector(ox, oy, z);
             var end = new Vector(ox + dx * 2500f, oy + dy * 2500f, z);
             var hit = Trace.TraceEndShape(start, end, null!, options);
+            if (_brandTrace != null)
+            {
+                if (i == 0) _brandTrace.Append($" [{dx:0},{dy:0}]");
+                var n = hit.Normal;
+                _brandTrace.Append(hit.IsAllSolid ? " S" : !hit.DidHit() || hit.Fraction >= 1f ? " -" : $" {hit.Fraction * 2500f:0}/{(n == null ? "?" : $"{n.X:0.0},{n.Y:0.0},{n.Z:0.0}")}");
+            }
             if (hit.IsAllSolid) { _brandMiss["solid"] = _brandMiss.GetValueOrDefault("solid") + 1; continue; }
             if (!hit.DidHit() || hit.Fraction <= 0f || hit.Fraction >= 1f) { _brandMiss["nohit"] = _brandMiss.GetValueOrDefault("nohit") + 1; continue; }
             var normal = hit.Normal;
