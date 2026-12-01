@@ -442,10 +442,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           téli aréna-pályákon más közösségek logói vannak, „a legjobb az lenne, ha mi is fel tudnánk tüntetni a logónkat a
           pályákon”). A CS2 beépített 3D-szövege (`point_worldtext`); bármelyik pályán működik, a pályához nem kell nyúlni
           (kép-logó így nem lehet, azt a játékosok gépének le kellene töltenie).
-          - **Helye** (`Placement`): alapból `floor` – a padlón, laposan, minden aréna egy T és egy CT kezdőhelye előtt
-            (`Forward`, 64 egység a nézési irányban), a kezdőhely felől olvashatóan, mint egy festett logó. Az első változat
-            az aréna közepe fölött lebegett (`above`, `Height`), de a tulajdonos szerint „nagyon zavaró tud lenni játék
-            közben” (2026-12-01).
+          - **Helye** (`Placement`): alapból `wall` – az aréna oldalfalán, fejmagasság fölött (`Height`, 110 egység a
+            legmagasabb kezdőpont fölött), a fal felől olvashatóan. A falat sugárkövetéssel (`Trace.TraceEndShape`) keresi
+            az aréna közepéről a T–CT tengelyre merőlegesen, így nem a játékosok mögé kerül, és célzás közben nem takar.
+            Korábbi változatok (2026-12-01, a tulajdonos visszajelzései alapján): `above` (az aréna közepe fölött lebegve:
+            „nagyon zavaró”), `floor` (a padlón a kezdőhelyek előtt: a ládák alá került).
           - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
             fölé egy piros (`TopColor`, `#CD2A3E`), alá egy zöld (`BottomColor`, `#436F4D`) sáv kerül (`BarText`, ▬ jelek):
             felülről piros, fehér, zöld. `Flag: false` = egyszínű (`Color`).
