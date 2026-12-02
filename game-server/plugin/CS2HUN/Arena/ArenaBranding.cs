@@ -157,6 +157,17 @@ public sealed partial class CS2HUNPlugin
                 mode = "kezdőhely mögötti fal";
             }
         }
+        // Ahol a választott módon sincs látható pont (2026-12-02, a tulajdonos kérése: a Redline két elforgatott arénája),
+        // ott a másik mód: a kezdőhely mögötti fal (vagy fordítva) – inkább így, mint felirat nélkül.
+        if (plan.Count < _arenaList.Count)
+        {
+            var missing = Enumerable.Range(0, _arenaList.Count).Where(a => !plan.ContainsKey(a)).ToHashSet();
+            var other = mode == "oldalfal"
+                ? PlanWallTexts(new[] { 170f, 140f, Math.Clamp(height, 40f, 300f) }.Distinct().ToArray(), EndWallSpot, out _, missing)
+                : PlanWallTexts(heights, RoomWallSpot, out _, missing);
+            foreach (var (a, value) in other) plan[a] = value;
+            if (other.Count > 0) mode += $" (+{other.Count} arénán a másik mód)";
+        }
         _brandSamples.Insert(0, $"elhelyezés: {mode}");
         _brandSamples.Add(traces[0]);
         for (var a = 0; a < _arenaList.Count; a++)
@@ -183,7 +194,8 @@ public sealed partial class CS2HUNPlugin
     // Arénánként a felirat helye és magassága (aréna sorszáma → pont, z), a megadott mérővel. A magasság pályánként egy:
     // az első, amelyen az arénák legalább háromnegyedében megvan a fal; ahol ott nincs, a többi sorban. Csak látható pont
     // (2026-12-01: a többszintes pályákon a felirat egy szomszéd aréna padlója alá került).
-    private Dictionary<int, (WallSpot Spot, float Z)> PlanWallTexts(float[] heights, Func<ArenaSpots, float, WallSpot?> measure, out List<string> traces)
+    private Dictionary<int, (WallSpot Spot, float Z)> PlanWallTexts(float[] heights, Func<ArenaSpots, float, WallSpot?> measure, out List<string> traces,
+        HashSet<int>? only = null)
     {
         var spots = new List<WallSpot?[]>();
         traces = new List<string>();
@@ -192,7 +204,7 @@ public sealed partial class CS2HUNPlugin
             var arena = _arenaList[a];
             // Hibakereséshez minden aréna sugarai; a naplóba az első aréna és az első felirat nélküli aréna kerül.
             _brandTrace = new System.Text.StringBuilder($"{a + 1}. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
-            spots.Add(heights.Select(h =>
+            spots.Add(only != null && !only.Contains(a) ? new WallSpot?[heights.Length] : heights.Select(h =>
             {
                 _brandTrace?.Append($" | h{h:0}:");
                 return measure(arena, h);
