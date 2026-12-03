@@ -3,9 +3,10 @@
 // 2026-11-09, a tulajdonos: „külön legyen kiemelve, ne az arénával összekötve, és legyen más színe az emberek nevének:
 // adminnak piros, VIP kék és tulajnak sárga”.
 //
-// - TAB és kill-feed: a klán-tagben csak a rang, „[★ TULAJ] Rupa” (a többieknél „[ARÉNA 3]”; InstantArena.cs, Equip).
-//   A CS2 itt a nevet nem tudja színezni (a csapat színe marad).
-// - Chat: az előtag és a név is a rang színével, „[TULAJ] Rupa: …” (arany-sárga), „[ADMIN] …” (piros), „[VIP] …” (kék).
+// - TAB és kill-feed: mindenkinél az aréna, „[ARÉNA 3] Rupa” (2026-12-03, a tulajdonos: „a tulajt ne írja, helyette írja
+//   az arénát, az fontosabb”); a rangot a név előtti jelvény mutatja (RoleBadges.cs). A CS2 itt a nevet nem tudja színezni.
+// - Chat (2026-12-03: „elég … chatben kiemelni a nevét”): csak a név színe, előtag nélkül – tulaj arany-sárga, admin
+//   piros, VIP kék.
 //   A játék chat-üzenetét (SayText2) a kiküldés előtt írjuk át, csak a nevet: a parancsok (!elo …) és a SimpleAdmin
 //   némítása (gag) érintetlen (a némított játékos üzenete el sem készül), ahogy a CS2-Tags plugin.
 // - Belépési üzenet: „[ADMIN] Rupa csatlakozott · …”, ugyanígy színezve (CS2HUN.cs, AnnounceConnect).
@@ -75,8 +76,9 @@ public sealed partial class CS2HUNPlugin
             var role = RoleOf(player);
             if (role == PlayerRole.None) return HookResult.Continue;
             var name = message.ReadString("param1");
-            if (string.IsNullOrEmpty(name) || name.Contains(RoleTag(role), StringComparison.Ordinal)) return HookResult.Continue;
-            message.SetString("param1", $" {RoleColor(role)}[{RoleTag(role)}] {name}");
+            // Csak a név színe jelzi a rangot (2026-12-03, a tulajdonos: „elég … chatben kiemelni a nevét”), előtag nélkül.
+            if (string.IsNullOrEmpty(name) || name.TrimStart().StartsWith(RoleColor(role))) return HookResult.Continue;
+            message.SetString("param1", $" {RoleColor(role)}{name}");
         }
         catch (Exception)
         {
@@ -129,18 +131,18 @@ public sealed partial class CS2HUNPlugin
         _ => ChatColors.DarkBlue,
     };
 
-    // A belépési üzenethez: „[ADMIN] Rupa”, a név is a rang színével.
+    // A belépési üzenethez: a név a rang színével (előtag nélkül).
     private string NameWithRole(CCSPlayerController player)
     {
         var role = RoleOf(player);
-        return role == PlayerRole.None ? player.PlayerName : $"{RoleColor(role)}[{RoleTag(role)}] {player.PlayerName}";
+        return role == PlayerRole.None ? player.PlayerName : $"{RoleColor(role)}{player.PlayerName}";
     }
 
-    // A TAB és a kill-feed klán-tagje: rangja van, akkor csak a rang („★ TULAJ”), különben az aréna („ARÉNA 3”).
+    // A TAB és a kill-feed klán-tagje: az aréna („ARÉNA 3”), rangtól függetlenül.
     private string ClanTagFor(CCSPlayerController player, int arenaNumber)
     {
-        var role = RoleOf(player);
-        return role == PlayerRole.None ? Localizer["cs2hun.arena_tag", arenaNumber] : Localizer["cs2hun.role_clan", RoleTag(role)];
+        // 2026-12-03, a tulajdonos: „a tulajt ne írja, helyette írja az arénát, az fontosabb” – mindenkinél az aréna.
+        return Localizer["cs2hun.arena_tag", arenaNumber];
     }
 
     // A bot VIP-listája (az adminlistával együtt jön).
