@@ -575,14 +575,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         Patreonon megy (patreon.com/cs2hun; a weboldalon a `/tamogatas` oldal és a `cs2hun.hu/patreon` rövid link): a
         VIP-rangot a Patreon Discord-összekötése adja (a VIP szinthez rendelve; a Patreon botjának rangja a VIP fölött
         legyen a Discord rangsorában), a lemondás után a Patreon veszi le;
-      - **TAB és kill-feed:** a klán-tagben csak a rang, „[★ TULAJ] Rupa”, „[★ ADMIN] …”, „[★ VIP] …” (a tulajdonos,
-        2026-11-09: „külön legyen kiemelve, ne az arénával összekötve”; a többieknél „[ARÉNA 3]”). Itt a CS2 a nevet nem
-        tudja színezni (a csapat színe marad);
-      - **chat:** az előtag és a név is a rang színével (a tulajdonos, 2026-11-09: „adminnak piros, VIP kék és tulajnak
-        sárga”): arany-sárga „[TULAJ] Rupa: …” (a T csapat sárgájától elüt), piros „[ADMIN] …”, kék „[VIP] …” (a CT
-        világoskékjétől elüt). A játék chat-üzenetét (SayText2) a plugin a kiküldés előtt írja át, csak a nevet: a
-        parancsok és a SimpleAdmin némítása érintetlen;
-      - **belépési üzenet:** „[ADMIN] Rupa csatlakozott · …”, ugyanígy színezve;
+      - **TAB és kill-feed:** mindenkinél az aréna, „[ARÉNA 3] Rupa” (2026-12-03, a tulajdonos: „a tulajt ne írja, helyette
+        írja az arénát, az fontosabb”; 2026-11-09-től 12-03-ig a rangosoknál „[★ TULAJ]” volt). Itt a CS2 a nevet nem tudja
+        színezni; a rangot a név előtti jelvény mutatja (lent);
+      - **chat:** csak a név színe jelzi a rangot, előtag nélkül (2026-12-03: „elég … chatben kiemelni a nevét”; a színek
+        a 2026-11-09-i döntés szerint): arany-sárga a tulaj, piros az admin, kék a VIP. A játék chat-üzenetét (SayText2) a
+        plugin a kiküldés előtt írja át, csak a nevet: a parancsok és a SimpleAdmin némítása érintetlen;
+      - **belépési üzenet:** „Rupa csatlakozott · …”, a név ugyanígy színezve;
       - **rangjelvény a TAB-on** (`RoleBadges.cs`; a tulajdonos választása, 2026-12-01: „komolyabb, menőbb” jelölés): a
         név előtti kis kép (a kitett érme helye, `InventoryServices.Rank[5]`) a rang jelvénye lesz – `RoleBadges.Owner`
         (alap 6133, Brigadier General Pin), `Admin` (6110, Guardian Pin), `Vip` (4887, Paris 2023 Diamond Coin); a CS2
