@@ -400,8 +400,8 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   15 percnél régebbi pillanatképnél „Ismeretlen”, és ha az adat nem érhető el (pl. a Cloudflare épp nem futtatja a
   függvényeket), szintén „Ismeretlen”. „Hamarosan” állapotban (nincs szerver) a Csatlakozás gombok a Discordra visznek.
   **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
-  VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „20 / 20 +1 foglalt” (`site.js`:
-  `playersText`; a Discord-kártyán „20 / 20 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
+  VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „30 / 30 +1 foglalt” (`site.js`:
+  `playersText`; a Discord-kártyán „30 / 30 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
 - **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője, legfeljebb 10 sor:
   `{ rank, name, elo, wins, losses, slug }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). A név a profilra
   mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
@@ -442,7 +442,7 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   görgethető (a jobb széle elhalványul), az aktív részt `aria-current` jelöli. Új szekciónál a sávba is vedd fel.
 - **VIP** (`#vip`, 2026-11-15, a tulajdonos döntése: a VIP a támogatók köszönete, játékbeli előny nélkül): a négy előny a bot
   köszönőüzenetének listája (`src/services/vipWelcome.js`, `VIP_PERKS`), a foglalt helyek száma a
-  `game-server/configs/slots.json`-ból (20 + 2) – ha ott változik, itt (a szerverinformációk „Helyek” cellájában és a
+  `game-server/configs/slots.json`-ból (30 + 2; 2026-12-03-ig 20 + 2) – ha ott változik, itt (a szerverinformációk „Helyek” cellájában és a
   `tamogatas.html`-ben) is. A támogatás a Patreonon megy (a #189 óta: `/tamogatas`, rövid link `/patreon`); a VIP-rész gombja
   a `/tamogatas` oldalra visz.
 - **Egyszeri támogatás és skin-adomány** (`/tamogatas#modok`, 2026-11-17, a tulajdonos kérése: jutalom nélkül is lehessen

@@ -13,7 +13,7 @@ const { VIP_ROLE_ID } = require('./vipReward');
 const VIP_PERKS = Object.freeze([
   'a CS2 szerveren `[★ VIP]` címke a TAB-on, kék név a chatben és kiemelt belépési üzenet',
   'VIP jelvény a cs2hun.hu-n: a játékosprofilodon, a toplistán és a profilod megosztási képén',
-  'foglalt hely a CS2 szerveren: telt háznál (20/20) is be tudsz lépni',
+  'foglalt hely a CS2 szerveren: telt háznál (30/30) is be tudsz lépni',
   'saját VIP hangszoba a Discordon: átnevezheted, bezárhatod, elrejtheted, és te döntöd el, ki jöhet be',
 ]);
 

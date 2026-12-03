@@ -101,7 +101,7 @@ function formatDuration(seconds) {
 }
 
 // Létszám a foglalt helyekkel: a szerver a nyilvános helyek számát mutatja maximumnak (sv_visiblemaxplayers), a VIP-ek és
-// az adminok e fölött, foglalt helyen is beléphetnek. Ilyenkor nem „21 / 20”, hanem „20 / 20 (+1 foglalt helyen)”.
+// az adminok e fölött, foglalt helyen is beléphetnek. Ilyenkor nem „31 / 30”, hanem „30 / 30 (+1 foglalt helyen)”.
 function formatPlayerCount(humans, maxPlayers) {
   if (!Number.isFinite(humans) || !Number.isFinite(maxPlayers)) return '– / –';
   if (maxPlayers > 0 && humans > maxPlayers) return `${maxPlayers} / ${maxPlayers} (+${humans - maxPlayers} foglalt helyen)`;
