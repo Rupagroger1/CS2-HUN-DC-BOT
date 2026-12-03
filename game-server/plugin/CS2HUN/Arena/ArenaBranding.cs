@@ -32,11 +32,15 @@ public sealed partial class CS2HUNPlugin
     // Hibakereséshez: az első aréna minden sugarának eredménye (pályánként egyszer a naplóba).
     private System.Text.StringBuilder? _brandTrace;
 
+    private List<ArenaSpots> _brandArenas = new();
+
     private void PlaceBranding()
     {
         RemoveBranding();
         var settings = Config.Arena.Branding;
         if (settings is not { Enabled: true } || string.IsNullOrWhiteSpace(settings.Text) || _arenaList.Count == 0) return;
+        // A kezdőpontok helyett a valódi helyük, ha a pálya teleportja feldobja a játékost (ArenaTeleports.cs).
+        _brandArenas = EffectiveArenas(_arenaList);
         var fontSize = Math.Clamp(settings.FontSize, 8f, 400f);
         var unitsPerPx = Math.Clamp(settings.WorldUnitsPerPx, 0.05f, 2f);
         // A sorok (fentről lefelé): zászlónál piros sáv, fehér szöveg, zöld sáv; különben csak a szöveg.
@@ -66,8 +70,8 @@ public sealed partial class CS2HUNPlugin
             else if (floor)
             {
                 // Arénánként egy T és egy CT kezdőhely; ha így túl sok sor lenne, csak a CT oldal.
-                var bothSides = _arenaList.Count * 2 * lines.Count <= Math.Max(lines.Count, settings.MaxEntities);
-                foreach (var arena in _arenaList)
+                var bothSides = _brandArenas.Count * 2 * lines.Count <= Math.Max(lines.Count, settings.MaxEntities);
+                foreach (var arena in _brandArenas)
                 {
                     var spots = new List<SpawnSpot>();
                     if (arena.Ct.Count > 0) spots.Add(arena.Ct[0]);
@@ -78,7 +82,7 @@ public sealed partial class CS2HUNPlugin
             else
             {
                 var height = Math.Clamp(settings.Height, 0f, 400f);
-                foreach (var arena in _arenaList)
+                foreach (var arena in _brandArenas)
                 {
                     var spots = arena.Ct.Concat(arena.T).ToList();
                     if (spots.Count == 0) continue;
@@ -100,7 +104,7 @@ public sealed partial class CS2HUNPlugin
                 _brandLoggedFor = key;
                 Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Placed}/{Arenas} arénán{Miss}.",
                     settings.Text.Trim(), placement == "wall" ? "fal" : floor ? "padló" : "lebegő", _brandTexts.Count,
-                    placement == "wall" ? wallsPlaced : _arenaList.Count, _arenaList.Count,
+                    placement == "wall" ? wallsPlaced : _brandArenas.Count, _brandArenas.Count,
                     _brandMiss.Count == 0 ? "" : " (sikertelen sugarak: " + string.Join(", ", _brandMiss.Select(m => $"{m.Key} {m.Value}")) + ")");
                 foreach (var sample in _brandSamples) Logger.LogInformation("CS2HUN: felirat – {Sample}", sample);
             }
@@ -147,7 +151,7 @@ public sealed partial class CS2HUNPlugin
         //    arénái egy közös hosszú teremben állnak, falak csak a kezdőhelyek mögött vannak; 8/16): az egész pályán a
         //    kezdőhely mögötti falra, magasabbra (a játékos feje fölé) – egy pályán belül így is mindenhol egyforma.
         var mode = "oldalfal";
-        if (plan.Count * 4 < _arenaList.Count * 3)
+        if (plan.Count * 4 < _brandArenas.Count * 3)
         {
             var endHeights = new[] { 170f, 140f, Math.Clamp(height, 40f, 300f) }.Distinct().ToArray();
             var endPlan = PlanWallTexts(endHeights, EndWallSpot, out _);
@@ -159,24 +163,24 @@ public sealed partial class CS2HUNPlugin
         }
         // Ahol a választott módon sincs látható pont (2026-12-02, a tulajdonos kérése: a Redline két elforgatott arénája),
         // ott a másik mód: a kezdőhely mögötti fal (vagy fordítva) – inkább így, mint felirat nélkül.
-        if (plan.Count < _arenaList.Count)
+        if (plan.Count < _brandArenas.Count)
         {
-            var missing = Enumerable.Range(0, _arenaList.Count).Where(a => !plan.ContainsKey(a)).ToHashSet();
+            var missing = Enumerable.Range(0, _brandArenas.Count).Where(a => !plan.ContainsKey(a)).ToHashSet();
             var other = mode == "oldalfal"
                 ? PlanWallTexts(new[] { 170f, 140f, Math.Clamp(height, 40f, 300f) }.Distinct().ToArray(), EndWallSpot, out _, missing)
                 : PlanWallTexts(heights, RoomWallSpot, out _, missing);
             foreach (var (a, value) in other) plan[a] = value;
             if (other.Count > 0) mode += $" (+{other.Count} arénán a másik mód)";
         }
-        _brandSamples.Insert(0, $"elhelyezés: {mode}");
+        _brandSamples.Insert(0, $"elhelyezés: {mode}" + (_teleportedSpawns > 0 ? $"; {_teleportedSpawns} kezdőpont a pálya teleportja után ({_teleportCount} teleport)" : ""));
         _brandSamples.Add(traces[0]);
-        for (var a = 0; a < _arenaList.Count; a++)
+        for (var a = 0; a < _brandArenas.Count; a++)
         {
             if (!plan.ContainsKey(a) && !_brandSamples.Any(x => x.StartsWith("hiba – "))) _brandSamples.Add("hiba – " + traces[a]);
         }
         foreach (var (a, (spot, z)) in plan)
         {
-            var arena = _arenaList[a];
+            var arena = _brandArenas[a];
             // Hibakereséshez pályánként az első két aréna: kezdőhely → felirat (a naplóban a felirat sora után).
             if (a < 2) _brandSamples.Add($"{a + 1}. aréna: CT ({arena.Ct[0].X:0},{arena.Ct[0].Y:0},{arena.Ct[0].Z:0}) → felirat ({spot.X:0},{spot.Y:0},{z:0})");
             // A néző a fal felé néz (a normállal szemben): a szöveg az ő nézési irányából olvasható.
@@ -199,9 +203,9 @@ public sealed partial class CS2HUNPlugin
     {
         var spots = new List<WallSpot?[]>();
         traces = new List<string>();
-        for (var a = 0; a < _arenaList.Count; a++)
+        for (var a = 0; a < _brandArenas.Count; a++)
         {
-            var arena = _arenaList[a];
+            var arena = _brandArenas[a];
             // Hibakereséshez minden aréna sugarai; a naplóba az első aréna és az első felirat nélküli aréna kerül.
             _brandTrace = new System.Text.StringBuilder($"{a + 1}. aréna: CT {string.Join(" ", arena.Ct.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}, T {string.Join(" ", arena.T.Select(c => $"({c.X:0},{c.Y:0},{c.Z:0})"))}");
             spots.Add(only != null && !only.Contains(a) ? new WallSpot?[heights.Length] : heights.Select(h =>
@@ -213,12 +217,12 @@ public sealed partial class CS2HUNPlugin
             _brandTrace = null;
         }
         var chosen = Enumerable.Range(0, heights.Length)
-            .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _arenaList.Count * 3, -1);
+            .FirstOrDefault(i => spots.Count(a => a[i] != null) * 4 >= _brandArenas.Count * 3, -1);
         var plan = new Dictionary<int, (WallSpot, float)>();
-        for (var a = 0; a < _arenaList.Count; a++)
+        for (var a = 0; a < _brandArenas.Count; a++)
         {
             var order = chosen >= 0 ? new[] { chosen }.Concat(Enumerable.Range(0, heights.Length).Where(i => i != chosen)) : Enumerable.Range(0, heights.Length);
-            var arena = _arenaList[a];
+            var arena = _brandArenas[a];
             var floorZ = arena.Ct.Concat(arena.T).Max(s => s.Z);
             var hit = order.Select(i => (Index: i, Spot: spots[a][i]))
                 .FirstOrDefault(x => x.Spot is { } v && VisibleFromSpawn(arena, v, floorZ + heights[x.Index]));
@@ -288,7 +292,7 @@ public sealed partial class CS2HUNPlugin
             if (!hit.IsAllSolid && (!hit.DidHit() || hit.Fraction >= 0.995f)) return true;
         }
         _brandMiss["hidden"] = _brandMiss.GetValueOrDefault("hidden") + 1;
-        if (_brandSamples.Count(x => x.Contains("takart pont")) < 4) _brandSamples.Add($"{_arenaList.IndexOf(arena) + 1}. aréna: takart pont ({target.X:0},{target.Y:0},{target.Z:0})");
+        if (_brandSamples.Count(x => x.Contains("takart pont")) < 4) _brandSamples.Add($"{_brandArenas.IndexOf(arena) + 1}. aréna: takart pont ({target.X:0},{target.Y:0},{target.Z:0})");
         return false;
     }
 
