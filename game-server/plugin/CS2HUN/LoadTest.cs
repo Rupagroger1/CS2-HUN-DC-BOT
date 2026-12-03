@@ -50,6 +50,9 @@ public sealed partial class CS2HUNPlugin
         bots = Math.Min(bots, Math.Max(0, Server.MaxPlayers - 1));
         _loadTestBots = bots;
         Server.ExecuteCommand("bot_quota_mode normal");
+        // A CS2 alapból csak akkor enged be botot, ha már van fent ember (bot_join_after_player 1): az üres szerveren a
+        // 2026-12-03-i első próbánál egy bot sem jött be. A próba idejére 0, a végén vissza 1-re.
+        Server.ExecuteCommand($"bot_join_after_player {(bots > 0 ? 0 : 1)}");
         Server.ExecuteCommand($"bot_quota {bots}");
         _perfLast = 0;
         _perfWindowStart = 0;
