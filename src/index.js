@@ -48,7 +48,7 @@ const TempVoiceManager = require('./tempVoiceManager');
 const Cs2NewsService = require('./services/cs2NewsService');
 const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
-const { ensureVipReward } = require('./services/vipReward');
+const { ensureVipReward, VIP_ROLE_ID } = require('./services/vipReward');
 const { handleVipRoleGain } = require('./services/vipWelcome');
 const { seasonalStatusText } = require('./services/seasonDecor');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
@@ -1895,6 +1895,8 @@ const voiceTracker = new VoiceTracker(client, {
   },
 });
 const tempVoiceManager = new TempVoiceManager(client, {
+  // VIP-szobát csak ezzel a ranggal (vagy adminként) lehet nyitni (tempVoiceVip.js, 2026-12-03).
+  vipRoleIds: VIP_ROLE_ID ? [VIP_ROLE_ID] : [],
   lobbyChannelId: TEMP_VOICE_LOBBY_CHANNEL_ID,
   guildId: process.env.GUILD_ID ?? null,
   categoryId: TEMP_VOICE_CATEGORY_ID,
@@ -2358,6 +2360,10 @@ client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
   } catch (err) {
     console.error('GuildMemberUpdate (VIP-köszönet) hiba:', err);
   }
+  // Lejárt VIP: a VIP-szobája a benne lévő másik VIP-é lesz.
+  tempVoiceManager.handleMemberUpdate(oldMember, newMember).catch((err) => {
+    console.warn(`GuildMemberUpdate (VIP-szoba) hiba: ${err.message}`);
+  });
 });
 
 client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
@@ -2468,6 +2474,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton()) {
+      // A VIP-szoba vezérlőpultjának gombjai (tempVoiceVip.js).
+      if (interaction.customId?.startsWith('tv:')) {
+        await tempVoiceManager.handleControlInteraction(interaction).catch((error) => {
+          if (!isIgnorableInteractionError(error)) {
+            console.error(`VIP szoba gomb hiba: ${error.message}`);
+          }
+        });
+        return;
+      }
       // A régi /profil üzeneteken maradt „Részletes profil” gomb (2026-11-29-én megszűnt): érthető, privát válasz.
       const profilCommand = client.commands.get('profil');
       if (profilCommand?.isRetiredProfileButton?.(interaction.customId)) {
