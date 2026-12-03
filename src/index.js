@@ -1354,7 +1354,7 @@ const raidGuard = new RaidGuard(client, {
   onReleased: (member) => restoreMemberLevelRole(member),
 });
 // Anti-nuke: tömeges törlés / kitiltás, idegen bot, admin-jog kiosztás észlelése az auditnaplóból, szokatlan adminisztrátori aktivitás,
-// és a 9. figyelmeztetés utáni kitiltás jóváhagyása (az /admin warn hívja a client.nukeGuard-on keresztül).
+// és a 4. figyelmeztetés utáni kitiltás jóváhagyása (az /admin warn hívja a client.nukeGuard-on keresztül).
 const nukeGuard = new NukeGuard(client, {
   guildId: process.env.GUILD_ID ?? null,
   alertChannelId: securityGuard.alertChannelId,

@@ -12,16 +12,14 @@ const MONTH_MS = 30 * DAY_MS;
 const MAX_TIMEOUT_MS = 28 * DAY_MS;
 const MAX_WARN_EXPIRY_MS = 6 * MONTH_MS;
 const MAX_WARN_EXPIRY_DAYS = Math.floor(MAX_WARN_EXPIRY_MS / DAY_MS);
+// Négy lépcső (2026-12-03, az adminok kérése: a 9 lépcsős rendszer túl hosszú volt, a figyelmeztetést eddig is inkább szóban
+// adták, így az első figyelmeztetés már következménnyel jár). A 4. figyelmeztetés lejárata csak formális: a kitiltáskor az
+// ügyei lezárulnak.
 const WARN_POLICY = [
-  { minimumWarns: 1, warnExpiresAfterMs: 1 * MONTH_MS, actionType: 'none' },
-  { minimumWarns: 2, warnExpiresAfterMs: 1 * MONTH_MS, actionType: 'timeout', durationMs: 1 * HOUR_MS },
-  { minimumWarns: 3, warnExpiresAfterMs: 2 * MONTH_MS, actionType: 'timeout', durationMs: 6 * HOUR_MS },
-  { minimumWarns: 4, warnExpiresAfterMs: 3 * MONTH_MS, actionType: 'timeout', durationMs: 1 * DAY_MS },
-  { minimumWarns: 5, warnExpiresAfterMs: 3 * MONTH_MS, actionType: 'timeout', durationMs: 3 * DAY_MS },
-  { minimumWarns: 6, warnExpiresAfterMs: 3 * MONTH_MS, actionType: 'timeout', durationMs: 7 * DAY_MS },
-  { minimumWarns: 7, warnExpiresAfterMs: 4 * MONTH_MS, actionType: 'timeout', durationMs: 10 * DAY_MS },
-  { minimumWarns: 8, warnExpiresAfterMs: 5 * MONTH_MS, actionType: 'timeout', durationMs: 14 * DAY_MS },
-  { minimumWarns: 9, warnExpiresAfterMs: 6 * MONTH_MS, actionType: 'ban' },
+  { minimumWarns: 1, warnExpiresAfterMs: 2 * MONTH_MS, actionType: 'timeout', durationMs: 1 * HOUR_MS },
+  { minimumWarns: 2, warnExpiresAfterMs: 3 * MONTH_MS, actionType: 'timeout', durationMs: 8 * HOUR_MS },
+  { minimumWarns: 3, warnExpiresAfterMs: 4 * MONTH_MS, actionType: 'timeout', durationMs: 1 * DAY_MS },
+  { minimumWarns: 4, warnExpiresAfterMs: 6 * MONTH_MS, actionType: 'ban' },
 ];
 
 // Serializes concurrent warn-creation calls per guild:user so two near-simultaneous warns

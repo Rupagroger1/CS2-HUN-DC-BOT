@@ -66,11 +66,11 @@ Ha egy adminisztrátor 10 percen belül legalább **10 figyelmeztetést / timeou
 A figyelmeztetés automatikus timeoutja nem számít külön műveletnek.
 Beállítás: `SECURITY_STAFF_ANOMALY_ENABLED`, `SECURITY_STAFF_ANOMALY_MINUTES`, `SECURITY_STAFF_ANOMALY_SOFT`, `SECURITY_STAFF_ANOMALY_HARD`.
 
-## A 9. figyelmeztetés utáni kitiltás
+## A 4. figyelmeztetés utáni kitiltás
 
-A 9. aktív figyelmeztetés eddig automatikus végleges kitiltással járt, bárki adta ki.
+Az utolsó lépcső (2026-12-03 óta a 4., korábban a 9.) aktív figyelmeztetése eddig automatikus végleges kitiltással járt, bárki adta ki.
 Mostantól, ha a figyelmeztetést **Próbaidős Admin** (vagy alacsonyabb szint) adta ki:
-- a kitiltás **nem történik meg azonnal**, a tag addig a 8. lépcső szerinti **14 napos timeoutot** kapja;
+- a kitiltás **nem történik meg azonnal**, a tag addig az előző lépcső szerinti timeoutot kapja (most a 3. lépcső **1 napos timeoutja**);
 - a biztonsági csatornába **jóváhagyási kérés** kerül FőAdmin-pinggel, **Kitiltás jóváhagyása** / **Elvetés** gombokkal (admin szint és Discord „Tagok kitiltása” jog kell hozzá; a saját kérését senki nem hagyhatja jóvá);
 - elvetésnél a tag nincs kitiltva, a timeout marad; jóváhagyásnál a kitiltás végrehajtódik, az aktív ügyek lezárulnak, és a jóváhagyó neve bekerül az ügyek közé.
 

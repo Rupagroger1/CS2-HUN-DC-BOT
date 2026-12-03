@@ -1,6 +1,6 @@
 // Anti-nuke: a szerver szétverésének (csatornák / rangok tömeges törlése, tömeges kitiltás, idegen bot, admin-jog
 // kiosztása) észlelése a Discord auditnaplója alapján, az adminisztrátori tevékenység szokatlan megugrásának jelzése, és a
-// 9. figyelmeztetés utáni automatikus kitiltás jóváhagyáshoz kötése, ha azt Próbaidős Admin (vagy alacsonyabb szint) váltotta ki.
+// az utolsó lépcső (4.) figyelmeztetése utáni automatikus kitiltás jóváhagyáshoz kötése, ha azt Próbaidős Admin (vagy alacsonyabb szint) váltotta ki.
 //
 // Az auditnapló-bejegyzéseket végrehajtónként számolja (alapból 60 másodperces ablakban). Ha egy küszöböt átlépnek:
 //  - a tulajdonos és a FőAdmin / Discord-adminisztrátor tagok esetén csak riasztás megy (FőAdmin-pinggel, gombokkal);
@@ -661,7 +661,7 @@ class NukeGuard {
     }, info);
   }
 
-  // --- A 9. figyelmeztetés utáni kitiltás jóváhagyása ---
+  // --- Az utolsó lépcső (4. figyelmeztetés) utáni kitiltás jóváhagyása ---
 
   // Próbaidős Admin (vagy alacsonyabb szint) által kiváltott automatikus kitiltás nem megy végbe, amíg admin nem hagyja jóvá.
   async requestBanApproval({ guild, targetMember, actor, reason, warnCount, warnCaseId = null }) {
