@@ -40,6 +40,8 @@
 #   try-map          - Workshop-pályák kipróbálása (VALUE: egy vagy több azonosító, vesszővel), mielőtt a gyűjteménybe
 #                      kerülnének: csak üres szerveren; egyenként betölti, kiírja az arénák számát (a CS2HUN naplójából)
 #                      és a konzol hibáit (a navigációs háló hibája: ott nem lesz bot), utána visszavált a gyűjteményre.
+#   load-test        - terheléses próba a létszámhoz (csak üres szerveren): ideiglenesen 64 hely, lépcsőnként N bot
+#                      (VALUE, alapból 10,20,30,40,50,60), CPU, memória és a plugin tick-mérése; a végén vissza (set-slots)
 #   set-slots        - a létszám a game-server/configs/slots.json szerint: a panel MAX_PLAYERS-e = nyilvános + foglalt hely,
 #                      a server.cfg-ben sv_visiblemaxplayers = nyilvános (a szerverlistában ennyi látszik); a foglalt helyekre
 #                      csak VIP vagy admin léphet be (CS2HUN ReservedSlots.cs). Ha változott valami, újraindít és ellenőriz.
@@ -1391,6 +1393,93 @@ install_addons() {
   addons_check_log "$mark"
 }
 
+# --- Terheléses próba (load-test) ----------------------------------------------------------------------------------------
+# A tulajdonos kérése (2026-12-03): „mennyi a max, amennyit meg lehet adni, és mennyit bírna meg a szerver … a legprofibban
+# letesztelnéd, és a végén be is állítanád a tökéletes felhasználókorlátot”. Csak üres szerveren fut:
+#   1. a MAX_PLAYERS ideiglenesen 64 (a CS2 felső határa), újraindítással;
+#   2. lépcsőnként (VALUE, alapból 10,20,30,40,50,60) N bot a szerveren (a CS2HUN plugin css_terheles parancsa; a botok
+#      egymással párbajoznak az arénákban, mint a játékosok); LOADTEST_SETTLE_SECONDS (75) beállás után
+#      LOADTEST_SAMPLES (6) mérés LOADTEST_SAMPLE_SECONDS (10) mp-enként a panelről (CPU, memória);
+#   3. a plugin 15 mp-es tick-mérései a CounterStrikeSharp-naplóból („terhelés:” sorok: tényleges tick/s, leghosszabb
+#      tick, akadások);
+#   4. a végén a bot vége (css_terheles 0), és a létszám vissza a slots.json szerint (set-slots, újraindítással).
+# A bot a gépnek többet dolgoztat, mint egy ember (mesterséges intelligencia, útkeresés), a hálózatnak kevesebbet: a
+# próba a CPU felől inkább szigorúbb.
+load_test() {
+  local steps="${VALUE:-10,20,30,40,50,60}" address info players bots humans server limits cpu_limit mem_limit current
+  local n i res cpu mem cpu_sum cpu_max mem_max rows="" log_name content
+  if [[ ! "$steps" =~ ^[0-9]{1,2}(,[0-9]{1,2})*$ ]]; then
+    echo "::error::A „value” mezőbe a lépcsők kellenek (botok száma), vesszővel, pl. 10,20,30,40,50,60."
+    exit 1
+  fi
+  for n in ${steps//,/ }; do
+    (( n >= 1 && n <= 63 )) || { echo "::error::Egy lépcső 1 és 63 között lehet (most: ${n})."; exit 1; }
+  done
+  if [[ "$(state)" != "running" ]]; then
+    echo "::error::A szerver nem fut: a próbához futnia kell."
+    exit 1
+  fi
+  address="$(server_address)"
+  if ! info="$(query_server "$address")"; then
+    echo "::error::A szerver nem válaszol a lekérdezésre (${address})."
+    exit 1
+  fi
+  IFS=$'\t' read -r _ players _ bots _ <<<"$info"
+  humans=$(( ${players:-0} - ${bots:-0} ))
+  if (( humans > 0 )); then
+    echo "::error::${humans} játékos van fent: a terheléses próba újraindítással jár, ezért csak üres szerveren futok."
+    exit 1
+  fi
+  if other_runs_active; then
+    echo "::error::Egy másik futás épp a szerveren dolgozik (vagy nem tudni); próbáld később."
+    exit 1
+  fi
+  server="$(api GET "${API}" 2>/dev/null || true)"
+  cpu_limit="$(jq -r '.attributes.limits.cpu // 0' <<<"$server" 2>/dev/null || echo 0)"
+  mem_limit="$(jq -r '.attributes.limits.memory // 0' <<<"$server" 2>/dev/null || echo 0)"
+  echo "A szerver csomagja: CPU-korlát ${cpu_limit}% (100% = egy mag; 0 = nincs), memória ${mem_limit} MB."
+  summary "### Terheléses próba (lépcsők: ${steps//,/, } bot)"
+  summary "- Csomag: CPU-korlát ${cpu_limit}% (100% = egy mag), memória ${mem_limit} MB"
+  current="$(api GET "${API}/startup" 2>/dev/null | jq -r '[.data[]?.attributes | select(.env_variable == "MAX_PLAYERS") | .server_value][0] // empty' 2>/dev/null || true)"
+  echo "MAX_PLAYERS: ${current} → 64 (ideiglenesen, a próba végén vissza a slots.json szerint)"
+  [[ "$DRY_RUN" == "true" ]] && { echo "DRY_RUN: a próba kimarad."; return 0; }
+  api PUT "${API}/startup/variable" -H "Content-Type: application/json" -d '{"key":"MAX_PLAYERS","value":"64"}' > /dev/null
+  restart_server
+  wait_query "${QUERY_TIMEOUT_SECONDS:-900}" kötelező
+  sleep 20
+  for n in ${steps//,/ }; do
+    echo "=== ${n} bot ==="
+    send_command "css_terheles ${n}"
+    sleep "${LOADTEST_SETTLE_SECONDS:-75}"
+    cpu_sum=0; cpu_max=0; mem_max=0
+    for (( i = 0; i < ${LOADTEST_SAMPLES:-6}; i++ )); do
+      res="$(api GET "${API}/resources" 2>/dev/null || true)"
+      cpu="$(jq -r '.attributes.resources.cpu_absolute // 0 | floor' <<<"$res" 2>/dev/null || echo 0)"
+      mem="$(jq -r '(.attributes.resources.memory_bytes // 0) / 1048576 | floor' <<<"$res" 2>/dev/null || echo 0)"
+      cpu_sum=$(( cpu_sum + cpu )); (( cpu > cpu_max )) && cpu_max=$cpu; (( mem > mem_max )) && mem_max=$mem
+      sleep "${LOADTEST_SAMPLE_SECONDS:-10}"
+    done
+    info="$(query_server "$address" || true)"
+    IFS=$'\t' read -r _ players _ bots _ <<<"$info"
+    echo "${n} bot: a szerveren ${players:-?} (${bots:-?} bot) · CPU átlag $(( cpu_sum / ${LOADTEST_SAMPLES:-6} ))%, csúcs ${cpu_max}% · memória ${mem_max} MB"
+    rows="${rows}| ${n} | ${players:-?} | $(( cpu_sum / ${LOADTEST_SAMPLES:-6} ))% | ${cpu_max}% | ${mem_max} MB |"$'\n'
+  done
+  send_command "css_terheles 0"
+  sleep 5
+  echo "=== A plugin tick-mérései (CounterStrikeSharp-napló) ==="
+  log_name="$(newest_css_log)"; log_name="${log_name%%$'\t'*}"
+  content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${log_name}")" 2>/dev/null || true)"
+  grep -E "terhelés:" <<<"$content" | sed -E 's/^.*CS2HUN: //' | tail -n 80 | sed 's/^/  | /' || true
+  summary "| Botok | A szerveren | CPU átlag | CPU csúcs | Memória |"
+  summary "| --- | --- | --- | --- | --- |"
+  summary "${rows%$'\n'}"
+  summary '```'
+  summary "$(grep -E "terhelés:" <<<"$content" | sed -E 's/^.*CS2HUN: //' | tail -n 80 || true)"
+  summary '```'
+  echo "=== Vissza a rendes létszámra (slots.json) ==="
+  set_slots
+}
+
 # --- Workshop-gyűjtemény ------------------------------------------------------------------------------------------------
 set_collection() {
   local id="${VALUE:-}"
@@ -2280,6 +2369,9 @@ case "$ACTION" in
     ;;
   try-map)
     try_map
+    ;;
+  load-test)
+    load_test
     ;;
   set-slots)
     set_slots

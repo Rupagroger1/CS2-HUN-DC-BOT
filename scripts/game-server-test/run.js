@@ -1702,9 +1702,19 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('try-map: ha játékos van fent, piros, és nem vált pályát', busy.code !== 0 && /1 játékos van fent/.test(busy.out)
       && panel.commands.length === 0, busy.out.slice(-500));
 
+    // Terheléses próba (load-test, 2026-12-03): rossz lépcső és játékos fent esetén piros; próbafutásnál csak a terv.
+    const badSteps = await runScript(panel, { action: 'load-test', value: '10,99', env: ENV });
+    check('load-test: 63 fölötti lépcső piros, parancs nélkül', badSteps.code !== 0 && /1 és 63 között/.test(badSteps.out) && panel.commands.length === 0, badSteps.out.slice(-400));
+    const busyLoad = await runScript(panel, { action: 'load-test', value: '10,20', env: ENV });
+    check('load-test: ha játékos van fent, piros, és nem indít újra', busyLoad.code !== 0 && /csak üres szerveren/.test(busyLoad.out)
+      && panel.commands.length === 0 && !panel.power.includes('restart'), busyLoad.out.slice(-400));
     panel.a2sPlayers = 0;
     panel.a2sBots = 0;
     const dry = await runScript(panel, { action: 'try-map', value: '3148936897', env: ENV, dryRun: true });
+    const dryLoad = await runScript(panel, { action: 'load-test', value: '10,20', env: ENV, dryRun: true });
+    check('load-test, próbafutás: kiírja a csomagot és a tervet, de nem változtat', dryLoad.code === 0 && /A szerver csomagja: CPU-korlát/.test(dryLoad.out)
+      && /MAX_PLAYERS: .* → 64/.test(dryLoad.out) && /DRY_RUN: a próba kimarad/.test(dryLoad.out) && panel.commands.length === 0
+      && !panel.power.includes('restart'), dryLoad.out.slice(-500));
     check('try-map, próbafutás: kiírja a parancsot, de nem küldi el', dry.code === 0 && /Konzolparancs: host_workshop_map 3148936897/.test(dry.out)
       && panel.commands.length === 0, dry.out.slice(-500));
 

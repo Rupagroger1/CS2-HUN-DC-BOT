@@ -708,6 +708,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   változik; ha minden a helyén, nem indít újra. Foglalt hely nélkül (`ReservedSlots: 0`) az `sv_visiblemaxplayers` -1.
   Megjegyzés: páratlan létszámnál (21 ember) a saját aréna egy botot is beállít, ő is foglal egy helyet, így ilyenkor a
   22. hely betelik.
+- `load-test` (2026-12-03, a tulajdonos kérése: „mennyit bírna meg a szerver … a legprofibban letesztelnéd, és a végén be
+  is állítanád a tökéletes felhasználókorlátot”): terheléses próba, csak üres szerveren. A `MAX_PLAYERS` ideiglenesen 64
+  (a CS2 felső határa), utána lépcsőnként (`value`, alapból `10,20,30,40,50,60`) N bot a szerveren a CS2HUN plugin
+  `css_terheles N` parancsával (csak a szerverkonzolból; a botok egymással párbajoznak az arénákban, a bot-szabály addig
+  áll, `LoadTest.cs`). Lépcsőnként 75 mp beállás, utána 6 mérés 10 mp-enként a panelről (CPU, memória); a plugin
+  15 mp-enként a naplóba írja a tényleges tick/s-t, a leghosszabb ticket és az akadásokat (> 2 tick). A végén
+  `css_terheles 0`, és a létszám vissza a `slots.json` szerint (set-slots). Az eredmény táblázata a futás összegzésében.
+  A bot a gépnek többet dolgoztat, mint egy ember (útkeresés), a hálózatnak kevesebbet.
 
 A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
 így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.
