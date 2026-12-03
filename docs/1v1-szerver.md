@@ -696,18 +696,24 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   ha gyári pályán (pl. `de_dust2`) indult, figyelmeztet: ilyenkor a gyűjtemény valószínűleg nem nyilvános.
   A gyűjteménynek **közzétettnek és nyilvánosnak** kell lennie (a Steamen a „This collection is not yet published” sáv ne
   látsszon), különben a szerver nem tudja letölteni.
-- `set-slots` (2026-11-15): a létszám a `game-server/configs/slots.json` szerint (a tulajdonos döntése: 20 nyilvános + 2
-  foglalt hely a VIP-eknek és az adminoknak). A panel `MAX_PLAYERS`-e a kettő összege (22), a `server.cfg`-ben
-  `sv_visiblemaxplayers` a nyilvános (20): a szerverlistában, a Discord-kártyán és a weboldalon ennyi hely látszik. Aki
-  foglalt helyen van, azt a Discord-kártya „20 / 20 (+1 foglalt helyen)”, a weboldal „20 / 20 +1 foglalt” alakban írja (nem
-  „21 / 20”). A weboldal 1v1 oldalán a VIP-rész és a „Helyek” cella a 20 + 2-t írja: ha a `slots.json` változik, ott is
+- `set-slots` (2026-11-15): a létszám a `game-server/configs/slots.json` szerint: **30 nyilvános + 2 foglalt hely** a
+  VIP-eknek és az adminoknak (a foglalt hely a tulajdonos döntése, 2026-11-15; a 30 a 2026-12-03-i terheléses próba
+  eredménye, előtte 20). A panel `MAX_PLAYERS`-e a kettő összege (32), a `server.cfg`-ben `sv_visiblemaxplayers` a
+  nyilvános (30): a szerverlistában, a Discord-kártyán és a weboldalon ennyi hely látszik. Aki foglalt helyen van, azt a
+  Discord-kártya „30 / 30 (+1 foglalt helyen)”, a weboldal „30 / 30 +1 foglalt” alakban írja (nem „31 / 30”). A weboldal
+  1v1 oldalán a VIP-rész és a „Helyek” cella a 30 + 2-t írja (a támogatás oldal és a VIP-üdvözlés is): ha a
+  `slots.json` változik, ott is
   (`website/README.md`, *VIP*). Ha a
   nyilvános helyek betelnek, csak VIP vagy admin maradhat bent: a CS2HUN plugin (`ReservedSlots.cs`, `ReservedSlots: false`
   kikapcsolja) a belépés után 1,5 mp-cel kilépteti a többieket („A szerver tele van (20/20). Foglalt hely a VIP-eknek és az
   adminoknak jut…”). A botok nem számítanak. Ha a `MAX_PLAYERS` a panelen nem írható át, a futás piros, és semmi nem
   változik; ha minden a helyén, nem indít újra. Foglalt hely nélkül (`ReservedSlots: 0`) az `sv_visiblemaxplayers` -1.
-  Megjegyzés: páratlan létszámnál (21 ember) a saját aréna egy botot is beállít, ő is foglal egy helyet, így ilyenkor a
-  22. hely betelik.
+  Megjegyzés: páratlan létszámnál (31 ember) a saját aréna egy botot is beállít, ő is foglal egy helyet, így ilyenkor a
+  32. hely betelik.
+  **Miért 32 (a 2026-12-03-i load-test):** a csomag 2 CPU-mag és 6 GB; 10/20/30/32 párbajozó bottal a CPU 17/29/41/45%
+  (a 200%-ból), a memória 1,1–1,25 GB, a tick végig 64/s, akadás alig (0–1 db 15 mp-enként). 40, 50 és 60 kért botból is
+  csak 32 lépett be: a CS2 egy csapatba legfeljebb annyi játékost enged, ahány kezdőpont van, és mind a 10 pályán 16
+  aréna = 32 kezdőpont. Ennél több hely nem használható; a gép a 32-t bőven bírja.
 - `load-test` (2026-12-03, a tulajdonos kérése: „mennyit bírna meg a szerver … a legprofibban letesztelnéd, és a végén be
   is állítanád a tökéletes felhasználókorlátot”): terheléses próba, csak üres szerveren. A `MAX_PLAYERS` ideiglenesen 64
   (a CS2 felső határa), utána lépcsőnként (`value`, alapból `10,20,30,40,50,60`) N bot a szerveren a CS2HUN plugin

@@ -1377,7 +1377,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.server.close();
   });
 
-  // Foglalt hely a VIP-eknek és az adminoknak (set-slots; a tulajdonos döntése, 2026-11-15: 20 nyilvános + 2 foglalt hely).
+  // Foglalt hely a VIP-eknek és az adminoknak (set-slots; a tulajdonos döntése, 2026-11-15: 2 foglalt hely; a létszám a 2026-12-03-i terheléses próba óta 30 + 2, előtte 20 + 2).
   block(async () => {
     const panel = await createPanel();
     const SERVER_CFG = '/game/csgo/cfg/server.cfg';
@@ -1393,19 +1393,19 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && panel.files.get(SERVER_CFG).content === cfgBefore && !panel.power.includes('restart'), locked.out.slice(-600));
     panel.maxPlayersEditable = true;
     const dry = await runScript(panel, { action: 'set-slots', dryRun: true });
-    check('létszám: próbafutásnál kiírja a tervet, de nem változtat', dry.code === 0 && /20 nyilvános \+ 2 foglalt hely .*= MAX_PLAYERS 22, sv_visiblemaxplayers 20/.test(dry.out)
-      && /MAX_PLAYERS: 16 → 22/.test(dry.out) && panel.variables.MAX_PLAYERS === undefined && panel.files.get(SERVER_CFG).content === cfgBefore
+    check('létszám: próbafutásnál kiírja a tervet, de nem változtat', dry.code === 0 && /30 nyilvános \+ 2 foglalt hely .*= MAX_PLAYERS 32, sv_visiblemaxplayers 30/.test(dry.out)
+      && /MAX_PLAYERS: 16 → 32/.test(dry.out) && panel.variables.MAX_PLAYERS === undefined && panel.files.get(SERVER_CFG).content === cfgBefore
       && !panel.power.includes('restart'), dry.out.slice(-600));
-    panel.a2sMax = 20;
+    panel.a2sMax = 30;
     const ok = await runScript(panel, { action: 'set-slots' });
     const cfg = panel.files.get(SERVER_CFG).content;
-    check('létszám: MAX_PLAYERS 22 a panelen, sv_visiblemaxplayers 20 a server.cfg végén (a többi sor, a napló-kulcs is marad), újraindítva',
-      ok.code === 0 && panel.variables.MAX_PLAYERS === '22' && cfg === `${cfgBefore}sv_visiblemaxplayers 20\n` && panel.power.includes('restart')
-      && /MAX_PLAYERS: 16 → 22/.test(ok.out) && /A szerverlistában 20 hely látszik; a foglalt helyek: 2\./.test(ok.out) && !ok.out.includes(LOG_KEY), ok.out.slice(-900));
+    check('létszám: MAX_PLAYERS 32 a panelen, sv_visiblemaxplayers 30 a server.cfg végén (a többi sor, a napló-kulcs is marad), újraindítva',
+      ok.code === 0 && panel.variables.MAX_PLAYERS === '32' && cfg === `${cfgBefore}sv_visiblemaxplayers 30\n` && panel.power.includes('restart')
+      && /MAX_PLAYERS: 16 → 32/.test(ok.out) && /A szerverlistában 30 hely látszik; a foglalt helyek: 2\./.test(ok.out) && !ok.out.includes(LOG_KEY), ok.out.slice(-900));
     panel.power = [];
     const again = await runScript(panel, { action: 'set-slots' });
     check('létszám: ha minden a helyén, nem nyúl semmihez és nem indít újra', again.code === 0 && /Minden a helyén, újraindítás nem kell/.test(again.out)
-      && /MAX_PLAYERS: 22 \(nem változik\)/.test(again.out) && panel.power.length === 0 && panel.files.get(SERVER_CFG).content === cfg, again.out.slice(-600));
+      && /MAX_PLAYERS: 32 \(nem változik\)/.test(again.out) && panel.power.length === 0 && panel.files.get(SERVER_CFG).content === cfg, again.out.slice(-600));
     const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-slots-'));
     fs.cpSync(K4_MODE_DIR, badDir, { recursive: true });
     fs.writeFileSync(path.join(badDir, 'configs', 'slots.json'), JSON.stringify({ PublicSlots: 60, ReservedSlots: 8 }));
@@ -1414,7 +1414,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const none = await runScript(panel, { action: 'set-slots', dryRun: true, env: { GAME_FILES_DIR: badDir } });
     fs.rmSync(badDir, { recursive: true, force: true });
     check('létszám: 64 fölött piros; foglalt hely nélkül MAX_PLAYERS 20 és sv_visiblemaxplayers -1 lenne',
-      tooMany.code !== 0 && /együtt legfeljebb 64/.test(tooMany.out) && panel.variables.MAX_PLAYERS === '22'
+      tooMany.code !== 0 && /együtt legfeljebb 64/.test(tooMany.out) && panel.variables.MAX_PLAYERS === '32'
       && none.code === 0 && /MAX_PLAYERS 20, sv_visiblemaxplayers -1/.test(none.out) && /server\.cfg: sv_visiblemaxplayers -1/.test(none.out), none.out.slice(-600));
     panel.server.close();
   });
