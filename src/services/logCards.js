@@ -459,6 +459,17 @@ function voiceCard(entry, context) {
         ],
       };
     }
+    case 'temp_voice_denied':
+      // VIP-rang nélkül próbált VIP-szobát nyitni (tempVoiceVip.js): a bot kitette a lobbiból.
+      return {
+        color: COLORS.sanction,
+        title: '💎 VIP szoba elutasítva',
+        subject: subjectFor(entry.userId, context, meta),
+        details: [
+          line('Lobbi', channelLabel(meta.lobbyChannelId ?? entry.channelId)),
+          line('Ok', 'nincs VIP-rangja – a bot kitette a lobbiból, és privátban megírta, miért'),
+        ],
+      };
     default:
       return null;
   }

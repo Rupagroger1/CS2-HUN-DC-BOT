@@ -51,6 +51,12 @@ jobs:
       - name: Felfüggesztés feloldása ticket (privát üzenetből nyitható, rejtett kategória)
         run: node scripts/ticket-test/suspension.js
 
+      - name: VIP hangszobák (VIP-zár, vezérlőpult, tulajdonjog, újraindítás)
+        run: node scripts/tempvoice-test/vip.js
+
+      - name: Figyelmeztetési lépcsők (1 óra, 8 óra, 1 nap timeout, kitiltás)
+        run: node scripts/moderation-test/warn-policy.js
+
       - name: /stat képes kártyák (kamu Steam- és FACEIT-adatokkal)
         run: node scripts/stat-test/stat.js
         env:
