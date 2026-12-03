@@ -139,7 +139,7 @@ async function renderArenaProfileCard(data) {
   // Télen halvány hópelyhek a háttérben (seasonDecor.js), mint a weboldal téli témája.
   drawSeasonDecor(ctx, WIDTH, HEIGHT);
 
-  const tier = tierOf(data.elo);
+  const tier = tierOf(data.elo, data.tier);
   drawSpacedText(ctx, 'CS2 HUN | 1V1 ARÉNA', 64, 64, { font: `900 26px ${DISPLAY_FONT}`, color: RED, spacing: 4 });
 
   const avatar = await loadAvatar(data.avatarUrl);

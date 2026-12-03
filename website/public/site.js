@@ -70,8 +70,10 @@
   }
 
   // --- Rangok (ugyanazok a határok, mint a játékszerver pluginjában: SkillGroupElo) ------------------------
+  // 2026-12-03 óta 100 pontonként. A bot a megszerzett (védett) rangot is küldi (tier, rangvédelem: 25 ponttal a határ
+  // alatt esik csak vissza; src/services/arenaTiers.js): ha megvan, az számít, különben az ELO.
 
-  const TIER_LIMITS = [35, 70, 105, 140, 175, 210, 245, 280, 315, 350, 385, 420, 455, 490, 525, 560, 595];
+  const TIER_LIMITS = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700];
   const TIERS = [
     ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
     ['Silver Elite', 'silver'], ['Silver Elite Master', 'silver'],
@@ -91,14 +93,16 @@
     'Supreme Master First Class': 'Supreme',
   };
 
-  function tierOf(elo) {
-    const index = TIER_LIMITS.filter((limit) => elo >= limit).length;
+  function tierOf(elo, tier) {
+    const index = Number.isInteger(tier) && tier >= 0 && tier < TIERS.length
+      ? tier
+      : TIER_LIMITS.filter((limit) => elo >= limit).length;
     const [name, group] = TIERS[index];
     return { index, name, group, short: SHORT[name] ?? name };
   }
 
-  function tierNode(elo, { short = true } = {}) {
-    const tier = tierOf(elo);
+  function tierNode(elo, { short = true, tier: index } = {}) {
+    const tier = tierOf(elo, index);
     const node = el('span', `tier tier--${tier.group}`, short ? tier.short : tier.name);
     node.title = tier.name;
     return node;
@@ -623,7 +627,7 @@
       li.append(
         el('span', 'mini-top__rank', String(row.rank)),
         el('span', 'mini-top__name', row.name),
-        tierNode(row.elo),
+        tierNode(row.elo, { tier: row.tier }),
         el('span', 'mini-top__elo', String(row.elo)),
       );
       return li;
@@ -641,7 +645,7 @@
       li.append(
         el('span', 'lb-row__rank', String(row.rank)),
         rowName(row, 'lb-row__name'),
-        tierNode(row.elo, { short }),
+        tierNode(row.elo, { short, tier: row.tier }),
         el('span', 'lb-row__elo', String(row.elo)),
       );
       return li;
@@ -657,7 +661,7 @@
       pin.hidden = true;
       return;
     }
-    const tier = tierOf(leader.elo);
+    const tier = tierOf(leader.elo, leader.tier);
     pin.textContent = `1. ${leader.name} · ${leader.elo}`;
     pin.title = `${leader.name}: ${tier.name}`;
     pin.style.setProperty('--at', String(tier.index + 0.5));

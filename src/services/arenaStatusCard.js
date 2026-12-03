@@ -165,7 +165,7 @@ async function render(view) {
   y += CONNECT_HEIGHT + GAP;
   const half = Math.floor((contentWidth - GAP) / 2);
   const topRows = (view.top ?? []).map((player) => {
-    const tier = tierOf(player.elo);
+    const tier = tierOf(player.elo, player.tier);
     return { lead: `#${player.rank}`, leadColor: player.rank === 1 ? COLORS.accent : COLORS.label, name: player.name, value: `${player.elo} ELO`, tag: tier.name, tagColor: tier.color };
   });
   listPanel(ctx, PAD, y, half, view.season ? `Toplista · ${view.season}` : 'Toplista', topRows,

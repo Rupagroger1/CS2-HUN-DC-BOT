@@ -1,8 +1,14 @@
 // Az 1v1 szerver rangjai az ELO-ból: ugyanazok a határok, mint a játékszerver pluginjában (SkillGroupElo) és a weboldalon
 // (website/public/site.js: TIER_LIMITS; a szerverre a game-server/configs/arena.json viszi fel). Ha a határok változnak,
-// mind a négyet frissíteni kell. 2026-12-01 óta 0-tól, 35 pontonként (a tulajdonos döntése: mindenki 0 ELO-ról, Silver I-ről
-// indul); korábban 700–1500, 50 pontonként, 1000-es kezdéssel.
-const TIER_LIMITS = [35, 70, 105, 140, 175, 210, 245, 280, 315, 350, 385, 420, 455, 490, 525, 560, 595];
+// mind a négyet frissíteni kell. 2026-12-03 óta 0-tól, 100 pontonként (a tulajdonos: „túl hamar lehet rangot lépni és túl
+// hamar lehet lebukni”; a párbaj is lassabb, K = 16); 2026-12-01 és 12-03 között 35 pontonként; korábban 700–1500, 50
+// pontonként, 1000-es kezdéssel.
+//
+// Rangvédelem (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja RANK_PROTECTION ponttal a rang
+// határa alá kerül. A megszerzett rangot a bot tárolja (arena_players.rank_tier), és a játékos adataival együtt küldi a
+// weboldalnak és a játékszervernek (tier); a tierOf második paramétere ez.
+const TIER_LIMITS = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700];
+const RANK_PROTECTION = 25;
 const TIERS = [
   ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
   ['Silver Elite', 'silver'], ['Silver Elite Master', 'silver'],
@@ -22,11 +28,26 @@ const TIER_COLORS = {
   ge: '#ffd36a',
 };
 
-function tierOf(elo) {
+function naturalTierIndex(elo) {
   const value = Number(elo) || 0;
-  const index = TIER_LIMITS.filter((limit) => value >= limit).length;
+  return TIER_LIMITS.filter((limit) => value >= limit).length;
+}
+
+// A rang a védelemmel: az előző (megszerzett) rang marad, amíg az ELO legfeljebb RANK_PROTECTION ponttal van a határa
+// alatt; feljebb lépni azonnal lehet. previous < 0 vagy hiányzik: nincs még megszerzett rang (a puszta ELO dönt).
+function protectedTierIndex(elo, previous) {
+  const natural = naturalTierIndex(elo);
+  const prev = Number.isInteger(previous) && previous >= 0 && previous < TIERS.length ? previous : -1;
+  if (prev <= natural) return natural;
+  // A védelmi sávon belül marad az előző rang; alatta annyit esik, amennyit az ELO + védelem indokol.
+  return Math.max(natural, Math.min(prev, naturalTierIndex((Number(elo) || 0) + RANK_PROTECTION)));
+}
+
+// tier: a bottól kapott (védett) rang indexe, ha van; különben az ELO-ból.
+function tierOf(elo, tier) {
+  const index = Number.isInteger(tier) && tier >= 0 && tier < TIERS.length ? tier : naturalTierIndex(elo);
   const [name, group] = TIERS[index];
   return { index, name, group, color: TIER_COLORS[group] };
 }
 
-module.exports = { TIER_LIMITS, TIERS, TIER_COLORS, tierOf };
+module.exports = { TIER_LIMITS, TIERS, TIER_COLORS, RANK_PROTECTION, tierOf, naturalTierIndex, protectedTierIndex };
