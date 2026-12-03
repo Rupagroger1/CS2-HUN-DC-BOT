@@ -173,7 +173,7 @@ async function applyDiscordTimeout(member, requestedMs, reason, { keepLonger = f
   return { changed: true, untilMs: updated?.communicationDisabledUntilTimestamp ?? now + durationMs };
 }
 
-// Önálló automatikus kitiltást (9. figyelmeztetés) csak admin vagy annál magasabb szintű adminisztrátor válthat ki.
+// Önálló automatikus kitiltást (4. figyelmeztetés) csak admin vagy annál magasabb szintű adminisztrátor válthat ki.
 function canIssueAutomaticBan(actor) {
   return resolveMemberStaffLevel(actor) >= STAFF_LEVELS.ADMIN;
 }

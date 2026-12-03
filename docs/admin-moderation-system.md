@@ -66,21 +66,19 @@ A következmény mindig az új figyelmeztetés utáni aktív figyelmeztetések s
 
 | Aktív | Következmény | A figyelmeztetés lejár |
 |---|---|---|
-| 1 | nincs | 1 hónap |
-| 2 | 1 óra timeout | 1 hónap |
-| 3 | 6 óra timeout | 2 hónap |
-| 4 | 1 nap timeout | 3 hónap |
-| 5 | 3 nap timeout | 3 hónap |
-| 6 | 7 nap timeout | 3 hónap |
-| 7 | 10 nap timeout | 4 hónap |
-| 8 | 14 nap timeout | 5 hónap |
-| 9 | végleges kitiltás | 6 hónap |
+| 1 | 1 óra timeout | 2 hónap |
+| 2 | 8 óra timeout | 3 hónap |
+| 3 | 1 nap timeout | 4 hónap |
+| 4 | végleges kitiltás | – (az ügyek lezárulnak) |
+
+2026-12-03 óta négy lépcső van (korábban kilenc: 1. nincs következmény, … 9. kitiltás); a már kiadott figyelmeztetések a
+kiadáskori lejáratukkal maradnak, de a számuk az új lépcsők szerint számít.
 
 Ha a tagon már fut egy hosszabb timeout, a lépcső nem rövidíti le. A táblázat a
-`src/services/moderationService.js` `WARN_POLICY` tömbjében van.
+`src/services/moderationService.js` `WARN_POLICY` tömbjében van; kamu adatos próbája: `node scripts/moderation-test/warn-policy.js`.
 
-**A 9. figyelmeztetés kitiltása:** ha a figyelmeztetést Próbaidős Admin adta ki, a kitiltás nem megy végbe azonnal. A tag
-addig a 8. lépcső szerinti timeoutot kapja, a kitiltást pedig egy admin hagyja jóvá a biztonsági csatornában
+**A 4. figyelmeztetés kitiltása:** ha a figyelmeztetést Próbaidős Admin adta ki, a kitiltás nem megy végbe azonnal. A tag
+addig a 3. lépcső szerinti (1 napos) timeoutot kapja, a kitiltást pedig egy admin hagyja jóvá a biztonsági csatornában
 (részletek: `docs/biztonsagi-vedelem.md`). Admin vagy magasabb szint esetén a kitiltás automatikus.
 
 ## Napló
