@@ -35,7 +35,7 @@ public sealed partial class CS2HUNPlugin
         var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
         var hit = Trace.TraceEndShape(eye, at, null!, options);
         var blocked = hit.DidHit() && hit.Fraction < 0.99f;
-        var arena = _arenaList.OrderBy(a => a.Ct.Concat(a.T).Min(s => Dist2(s.X, s.Y, s.Z, me))).FirstOrDefault();
+        var arena = (_brandArenas.Count > 0 ? _brandArenas : _arenaList.ToList()).OrderBy(a => a.Ct.Concat(a.T).Min(s => Dist2(s.X, s.Y, s.Z, me))).FirstOrDefault();
         var spawns = arena == null ? "–" : string.Join(" ", arena.Ct.Select(s => $"CT({s.X:0},{s.Y:0},{s.Z:0})").Concat(arena.T.Select(s => $"T({s.X:0},{s.Y:0},{s.Z:0})")));
         var line = $"felirat-teszt: te ({me.X:0},{me.Y:0},{me.Z:0}), legközelebbi felirat ({at.X:0},{at.Y:0},{at.Z:0}), távolság {Distance(at, me):0}, "
             + $"{(blocked ? $"takarja valami {hit.Fraction * Distance(at, eye):0} egységre" : "nincs előtte akadály")}; aréna {(arena?.Number.ToString() ?? "?")}: {spawns}";
