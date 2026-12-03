@@ -308,6 +308,8 @@ public sealed partial class CS2HUNPlugin
     // Páratlan létszámnál egy bot (hogy egyedül is legyen ellenfél); páros létszámnál nincs bot.
     private void FillBot()
     {
+        // Terheléses próba alatt a bot_quota a próbáé (LoadTest.cs).
+        if (LoadTestHoldsBots()) return;
         if (!Config.Arena.FillBot) return;
         var humans = ArenaPlayers().Count(p => !p.IsBot);
         var bots = Utilities.GetPlayers().Where(p => p is { IsValid: true, IsBot: true, IsHLTV: false }).ToList();
