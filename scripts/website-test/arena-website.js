@@ -183,7 +183,7 @@ const DAY = 24 * HOUR;
       const cards = of('/api/arena/card');
       check('mind a 4 profilnak van képe', cards.length === 4, String(cards.length));
       check('JPEG (base64)', cards.every((item) => /^\/9j\//.test(item.body.image) && item.body.image.length > 10_000), cards.map((item) => item.body.image.slice(0, 8)).join());
-      check('a version az ELO-t és a helyezést is tartalmazza', cards.every((item) => /^\d+-\d+-[0-9a-f]{8}$/.test(item.body.version)));
+      check('a version az ELO-t, a rangot és a helyezést is tartalmazza', cards.every((item) => /^\d+-\d*-\d+-[0-9a-f]{8}$/.test(item.body.version)));
       clear();
       await env.advance(5 * 60_000);
       await sync.profilesOnce();

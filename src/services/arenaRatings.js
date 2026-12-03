@@ -2,7 +2,10 @@
 // készül a toplista (az állapotkártya, cs2hun.hu/1v1) és a játékosprofil (cs2hun.hu/jatekos).
 //
 // - Mindenki 0 ponttal indul, Silver I-ről (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről); egy
-//   párbaj a klasszikus ELO-képlettel K = 32-vel számol: az esélyesebb győzelme kevesebbet ér, a meglepetés többet.
+//   párbaj a klasszikus ELO-képlettel K = 16-tal számol: az esélyesebb győzelme kevesebbet ér, a meglepetés többet
+//   (2026-12-03-ig K = 32; a tulajdonos: „túl hamar lehet rangot lépni és túl hamar lehet lebukni”).
+// - Rang és rangvédelem (arenaTiers.js): a megszerzett rang (rank_tier) csak akkor esik vissza, ha az ELO 25 ponttal a rang
+//   határa alá kerül; minden pontot érő párbajnál frissül, és a játékos adataival megy ki (tier).
 //   Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont), de a vesztes 0 alá nem mehet (ilyenkor kevesebbet
 //   veszít; a győztes akkor is megkapja a pontját).
 // - Fejlövéses győzelemért a győztes +1 pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke mintájára); a
@@ -24,11 +27,12 @@
 //   mindenki 0 ELO-ról és 0–0-ról indul (a név és a Steam-összekötés marad). A párbajnapló nem törlődik; a profil
 //   ELO-görbéje és a legutóbbi párbajok a szezon kezdetétől számítanak. Az 1. szezon előtti neve „Tesztszezon”.
 const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
+const { protectedTierIndex } = require('./arenaTiers');
 
 const START_ELO = 0;
 // A 0-s kezdésre való egyszeri átállás jelzője (app_state), szerverenként: lásd ensureZeroBase.
 const ZERO_BASE_KEY = 'arena_zero_base';
-const K_FACTOR = 32;
+const K_FACTOR = 16;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 0 = nincs párkorlát (minden párbaj számít).
 const DEFAULT_PAIR_DAILY_LIMIT = 0;
@@ -131,12 +135,19 @@ function mapPlayer(row) {
     winRate: wins + losses > 0 ? wins / (wins + losses) : 0,
     lastDuelAt: toInt(row.lastDuelAt),
     discordId: row.discordId ? String(row.discordId) : null,
+    // A megszerzett (védett) rang indexe, 0 = Silver I … 17 = Global Elite; ha még nincs eltárolva, az ELO-ból.
+    tier: storedTier(row.rankTier, toInt(row.elo)),
   };
+}
+
+function storedTier(value, elo) {
+  const stored = value == null ? -1 : toInt(value);
+  return protectedTierIndex(elo, stored);
 }
 
 const PLAYER_COLUMNS = `
   p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins, p.losses AS losses,
-  p.last_duel_at AS lastDuelAt, l.discord_id AS discordId
+  p.last_duel_at AS lastDuelAt, p.rank_tier AS rankTier, l.discord_id AS discordId
 `;
 
 class ArenaRatings {
@@ -275,7 +286,7 @@ class ArenaRatings {
           this.seasonStart, guildId, previous.key,
         );
         await db.run(
-          'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0 WHERE guild_id = ?',
+          'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0, rank_tier = -1 WHERE guild_id = ?',
           START_ELO, START_ELO, guildId,
         );
         await db.run(
@@ -330,7 +341,7 @@ class ArenaRatings {
         if (await done(db)) return { status: 'already' };
         const count = await db.get('SELECT COUNT(*) AS count FROM arena_players WHERE guild_id = ?', guildId);
         await db.run(
-          'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0 WHERE guild_id = ?',
+          'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0, rank_tier = -1 WHERE guild_id = ?',
           START_ELO, START_ELO, guildId,
         );
         await db.run(
@@ -386,7 +397,7 @@ class ArenaRatings {
     const db = await initDatabase();
     const rows = await db.all(
       `SELECT p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins,
-              p.losses AS losses, p.last_duel_at AS lastDuelAt,
+              p.losses AS losses, p.last_duel_at AS lastDuelAt, p.rank_tier AS rankTier,
               (SELECT l.discord_id FROM user_steam_links l WHERE l.steam_id64 = p.steam_id64
                ORDER BY l.updated_at DESC LIMIT 1) AS discordId
        FROM arena_players p
@@ -470,7 +481,7 @@ class ArenaRatings {
         );
       }
       const load = (steamId64) => db.get(
-        'SELECT elo, best_elo AS bestElo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?',
+        'SELECT elo, best_elo AS bestElo, wins, losses, rank_tier AS rankTier FROM arena_players WHERE guild_id = ? AND steam_id64 = ?',
         guildId, steamId64,
       );
       const [winnerRow, loserRow] = [await load(winner.steamId64), await load(loser.steamId64)];
@@ -506,17 +517,20 @@ class ArenaRatings {
       // A vesztes 0 alá nem mehet: ilyenkor kevesebbet veszít.
       const newLoserElo = Math.max(0, loserElo - change);
       const loss = loserElo - newLoserElo;
+      // A rang a védelemmel (arenaTiers.js): az előző rangból és az új ELO-ból.
+      const winnerTier = protectedTierIndex(newWinnerElo, storedTier(winnerRow?.rankTier, winnerElo));
+      const loserTier = protectedTierIndex(newLoserElo, storedTier(loserRow?.rankTier, loserElo));
       await db.run(
-        `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?
+        `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?
          WHERE guild_id = ? AND steam_id64 = ?`,
         newWinnerElo, Math.max(toInt(winnerRow?.bestElo ?? START_ELO), newWinnerElo), cleanStoredName(winner.name), occurredAt,
-        guildId, winner.steamId64,
+        winnerTier, guildId, winner.steamId64,
       );
       await db.run(
-        `UPDATE arena_players SET elo = ?, losses = losses + 1, name = COALESCE(?, name), last_duel_at = ?
+        `UPDATE arena_players SET elo = ?, losses = losses + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?
          WHERE guild_id = ? AND steam_id64 = ?`,
         newLoserElo, cleanStoredName(loser.name), occurredAt,
-        guildId, loser.steamId64,
+        loserTier, guildId, loser.steamId64,
       );
       return {
         status: 'recorded',
@@ -528,6 +542,8 @@ class ArenaRatings {
         pairCount,
         winnerElo: newWinnerElo,
         loserElo: newLoserElo,
+        winnerTier,
+        loserTier,
       };
     }).then((result) => {
       if (result.status === 'recorded') {
@@ -557,6 +573,8 @@ class ArenaRatings {
       weapon: weapon ? String(weapon).slice(0, 32) : null,
       winnerElo: result.winnerElo,
       loserElo: result.loserElo,
+      winnerTier: result.winnerTier ?? null,
+      loserTier: result.loserTier ?? null,
     });
     const cutoff = at - FEED_MAX_AGE_MS;
     while (this.feed.length > FEED_MAX_ITEMS || (this.feed.length && this.feed[0].at < cutoff)) this.feed.shift();
@@ -635,7 +653,7 @@ class ArenaRatings {
     const db = await initDatabase();
     const rows = await db.all(
       `SELECT p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins,
-              p.losses AS losses, p.last_duel_at AS lastDuelAt,
+              p.losses AS losses, p.last_duel_at AS lastDuelAt, p.rank_tier AS rankTier,
               (SELECT l.discord_id FROM user_steam_links l WHERE l.steam_id64 = p.steam_id64
                ORDER BY l.updated_at DESC LIMIT 1) AS discordId
        FROM arena_players p

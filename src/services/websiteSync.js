@@ -248,6 +248,7 @@ class WebsiteSyncService {
         rank: row.rank,
         name: name ?? (plainPlayerName(row.name) || 'Névtelen játékos'),
         elo: row.elo,
+        tier: row.tier ?? null,
         wins: row.wins,
         losses: row.losses,
         slug: hidden ? null : profileSlug(this.token, row.steamId64),

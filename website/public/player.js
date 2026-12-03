@@ -47,7 +47,7 @@
     const avatar = $('[data-p-avatar]');
     if (avatar) avatar.replaceChildren(h.avatarNode({ name: profile.name, avatarUrl: profile.avatarUrl }));
     $('[data-p-name]').textContent = profile.name;
-    const tier = h.tierOf(profile.elo);
+    const tier = h.tierOf(profile.elo, profile.tier);
     const tierLine = $('[data-p-tier]');
     if (tierLine) {
       const chip = h.el('span', `tier tier--${tier.group}`, tier.name);
@@ -283,7 +283,7 @@
   function renderTrack(h, profile) {
     const track = $('[data-p-track]');
     const next = $('[data-p-next]');
-    const tier = h.tierOf(profile.elo);
+    const tier = h.tierOf(profile.elo, profile.tier);
     const limits = h.TIER_LIMITS;
     if (tier.index >= limits.length) {
       track.replaceChildren(h.el('span', 'ptrack__fill ptrack__fill--full'));
@@ -573,7 +573,7 @@
       who.append(h.el('span', 'psearch__name', p.name));
       if (p.vip === true && typeof h.vipBadge === 'function') who.append(h.vipBadge());
       link.append(who);
-      const tier = h.tierOf(p.elo);
+      const tier = h.tierOf(p.elo, p.tier);
       link.append(h.el('span', `tier tier--${tier.group} psearch__tier`, tier.name));
       link.append(h.el('span', 'psearch__elo', h.formatNumber(p.elo)));
       item.append(link);

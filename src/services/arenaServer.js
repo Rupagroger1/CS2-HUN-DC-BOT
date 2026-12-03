@@ -365,7 +365,7 @@ class ArenaServerService {
       season: this.ratings?.currentSeason?.()?.label ?? null,
       minDuels: this.ratings?.minDuels ?? 10,
       address: this.displayAddress,
-      top: this.topThree.map((player, index) => ({ rank: index + 1, name: nameOf(player), elo: player.elo })),
+      top: this.topThree.map((player, index) => ({ rank: index + 1, name: nameOf(player), elo: player.elo, tier: player.tier ?? null })),
       players: listed.slice(0, CARD_PLAYERS).map((player) => ({ name: plainPlayerName(player.name) || 'Játékos', score: player.score })),
       morePlayers: Math.max(0, listed.length - CARD_PLAYERS),
     };
@@ -424,7 +424,7 @@ class ArenaServerService {
       locked: status.info?.passwordProtected ?? null,
       list: this.listedPlayers(status).slice(0, MAX_LISTED_PLAYERS).map((player) => [player.label, player.score, Math.floor(player.durationSeconds / 60)]),
       lastOnlineAt: status.state === 'offline' ? status.lastOnlineAt : null,
-      top: this.topThree.map((player) => [player.steamId64, player.elo, player.wins, player.losses, player.discordId, player.name]),
+      top: this.topThree.map((player) => [player.steamId64, player.elo, player.tier, player.wins, player.losses, player.discordId, player.name]),
       season: this.ratings?.currentSeason?.()?.label ?? null,
     });
   }

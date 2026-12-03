@@ -303,6 +303,7 @@ class ArenaWebsiteSync {
       level: info.level,
       vip: info.vip === true,
       elo: player.elo,
+      tier: player.tier ?? null,
       bestElo: player.bestElo,
       duels: player.duels,
       lastDuelAt: player.lastDuelAt,
@@ -319,7 +320,7 @@ class ArenaWebsiteSync {
     // A VIP és a téli díszítés csak akkor kerül a lenyomatba, ha van: így a kép a tél elején és végén egyszer újrarajzolódik,
     // máskor nem kell mindent újrarajzolni miatta (seasonDecor.js).
     const extra = `${info.vip ? '|vip' : ''}${seasonPhase() ? '|tel' : ''}`;
-    return `${player.elo}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}${extra}`)}`;
+    return `${player.elo}-${player.tier ?? ''}-${player.rank}-${hashOf(`${info.name}|${info.avatarUrl ?? ''}|${player.bestElo}${extra}`)}`;
   }
 
   async collectProfiles(guild, now) {
@@ -382,7 +383,7 @@ class ArenaWebsiteSync {
       // eslint-disable-next-line no-await-in-loop
       const body = await this.buildProfile(guild, entry, now);
       bodies.push({ entry, body });
-      this.cardData.set(entry.slug, { name: body.name, elo: body.elo, bestElo: body.bestElo, avatarUrl: body.avatarUrl, history: body.history, vip: body.vip === true });
+      this.cardData.set(entry.slug, { name: body.name, elo: body.elo, tier: body.tier, bestElo: body.bestElo, avatarUrl: body.avatarUrl, history: body.history, vip: body.vip === true });
     }
 
     // Részletekben: az első kérés viszi a helyezéseket és a törléseket, a teljes szinkron utolsó kérése a takarítást.

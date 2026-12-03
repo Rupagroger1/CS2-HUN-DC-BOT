@@ -243,21 +243,26 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
-      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-01 óta 0-tól, 35 pontonként, a kezdő 0 ELO a
-      Silver I; a szerverre az `install-addons` viszi fel a `game-server/configs/arena.json`-ból, a szerveren lévő régi
-      listát felülírva, hogy a bot és a weboldal határaival egyezzen):
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-03 óta 0-tól, **100 pontonként** – a tulajdonos:
+      „túl hamar lehet rangot lépni és túl hamar lehet lebukni”; 2026-12-01 és 12-03 között 35-ösével; a szerverre az
+      `install-addons` viszi fel a `game-server/configs/arena.json`-ból, hogy a bot és a weboldal határaival egyezzen).
+      **Rangvédelem** (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja 25 ponttal a rang határa
+      alá kerül (`src/services/arenaTiers.js`, `protectedTierIndex`; egy esésnél legfeljebb a védelmi sávig). A megszerzett
+      rangot a bot tárolja (`arena_players.rank_tier`, -1 = még nincs; szezonváltáskor törlődik), és minden helyre
+      elküldi (`tier`: a plugin `/players` és `/duels` válaszában, a weboldal toplistájában és profiljában, a Discord
+      állapot- és profilkártyáján); a tábla rangképe ezt mutatja, ha nincs, az ELO-ból számol:
 
       | ELO | Rang | ELO | Rang |
       | --- | --- | --- | --- |
-      | 0– (kezdés) | Silver I | 315– | Gold Nova Master |
-      | 35– | Silver II | 350– | Master Guardian I |
-      | 70– | Silver III | 385– | Master Guardian II |
-      | 105– | Silver IV | 420– | Master Guardian Elite |
-      | 140– | Silver Elite | 455– | Distinguished Master Guardian |
-      | 175– | Silver Elite Master | 490– | Legendary Eagle |
-      | 210– | Gold Nova I | 525– | Legendary Eagle Master |
-      | 245– | Gold Nova II | 560– | Supreme Master First Class |
-      | 280– | Gold Nova III | 595– | Global Elite |
+      | 0– (kezdés) | Silver I | 900– | Gold Nova Master |
+      | 100– | Silver II | 1000– | Master Guardian I |
+      | 200– | Silver III | 1100– | Master Guardian II |
+      | 300– | Silver IV | 1200– | Master Guardian Elite |
+      | 400– | Silver Elite | 1300– | Distinguished Master Guardian |
+      | 500– | Silver Elite Master | 1400– | Legendary Eagle |
+      | 600– | Gold Nova I | 1500– | Legendary Eagle Master |
+      | 700– | Gold Nova II | 1600– | Supreme Master First Class |
+      | 800– | Gold Nova III | 1700– | Global Elite |
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
       - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
@@ -829,8 +834,9 @@ egy ellen.
 ### Pontszámítás
 
 - Mindenki **0** ponttal, **Silver I**-ről indul (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről).
-  Egy párbaj a klasszikus ELO-képlettel számol (K = 32): egyenlő erőnél a győztes +16-ot kap, a vesztes −16-ot veszít; az
-  esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 8, illetve 24). **0 alá senki nem eshet:** ha
+  Egy párbaj a klasszikus ELO-képlettel számol (K = 16, 2026-12-03 óta; előtte 32): egyenlő erőnél a győztes +8-at kap,
+  a vesztes −8-at veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 4, illetve 12).
+  Egyenlő ellenfél ellen így kb. 12 győzelem egy rang (100 pont). **0 alá senki nem eshet:** ha
   a vesztesnek kevesebb pontja van, mint a veszteség, 0-ra áll (a győztes akkor is megkapja a teljes pontját, ezért a
   pontok összege lassan nő).
 - **Átállás (2026-12-01):** az 1. szezon éjfélkor 1000 ELO-val indult; a bot a 0-s kezdésre egyszer átállít mindenkit

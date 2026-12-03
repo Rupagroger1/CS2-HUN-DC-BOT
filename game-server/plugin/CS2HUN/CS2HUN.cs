@@ -42,8 +42,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
     [JsonPropertyName("ScoreboardRank")] public string ScoreboardRank { get; set; } = "skillgroup";
 
     // A rangképek ELO-határai: az 1. fokozat (Silver I) ez alatt, a 2.–18. fokozat (Silver II … Global Elite) ettől
-    // kezdve. Növekvő, 17 szám. 2026-12-01 óta 0-tól, 35 pontonként: a kezdő 0 ELO a Silver I (a szerveren lévő értéket
-    // az install-addons a game-server/configs/arena.json-ból írja felül).
+    // kezdve. Növekvő, 17 szám. 2026-12-03 óta 0-tól, 100 pontonként (2026-12-01 és 12-03 között 35-ösével): a kezdő 0 ELO
+    // a Silver I (a szerveren lévő értéket az install-addons a game-server/configs/arena.json-ból írja felül). Ha a bot a
+    // megszerzett (védett) rangot is küldi (PlayerStats.Tier), a tábla azt mutatja.
     [JsonPropertyName("SkillGroupElo")] public List<int> SkillGroupElo { get; set; } = DefaultSkillGroupElo();
 
     // A belépési üzenetben az ország (GeoIp.cs, MmdbReader.cs). Az adatbázis útja a plugin mappájához képest.
@@ -57,7 +58,7 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     public static List<int> DefaultSkillGroupElo() => new()
     {
-        35, 70, 105, 140, 175, 210, 245, 280, 315, 350, 385, 420, 455, 490, 525, 560, 595,
+        100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700,
     };
     [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
 
@@ -122,6 +123,9 @@ public sealed class CS2HUNConfig : BasePluginConfig
 public sealed class PlayerStats
 {
     [JsonPropertyName("elo")] public int? Elo { get; set; }
+    // A megszerzett (védett) rang: 0 = Silver I … 17 = Global Elite (a bot küldi; rangvédelem, 2026-12-03). Ha nincs, az
+    // ELO-ból (SkillGroupElo).
+    [JsonPropertyName("tier")] public int? Tier { get; set; }
     [JsonPropertyName("rank")] public int? Rank { get; set; }
     [JsonPropertyName("wins")] public int Wins { get; set; }
     [JsonPropertyName("losses")] public int Losses { get; set; }
@@ -329,7 +333,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (!_stats.TryGetValue(player.SteamID, out var stats) || stats.Elo is not int elo) return;
         var premier = Config.ScoreboardRank == "premier";
         sbyte type = premier ? (sbyte)11 : (sbyte)12;
-        var value = premier ? elo : SkillGroupOf(elo);
+        var value = premier ? elo : stats.Tier is int tier and >= 0 and <= 17 ? tier + 1 : SkillGroupOf(elo);
         NoteRankOverwrite(player, type, value);
         if (player.CompetitiveRankType != type)
         {

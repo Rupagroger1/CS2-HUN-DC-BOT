@@ -1245,6 +1245,7 @@ const SQLITE_SCHEMA_STATEMENTS = [
       losses INTEGER NOT NULL DEFAULT 0,
       first_seen_at INTEGER NOT NULL,
       last_duel_at INTEGER NOT NULL,
+      rank_tier INTEGER NOT NULL DEFAULT -1,
       PRIMARY KEY (guild_id, steam_id64)
     )
   `,
@@ -1714,6 +1715,7 @@ const MYSQL_SCHEMA_STATEMENTS = [
       losses INT NOT NULL DEFAULT 0,
       first_seen_at BIGINT NOT NULL,
       last_duel_at BIGINT NOT NULL,
+      rank_tier INT NOT NULL DEFAULT -1,
       PRIMARY KEY (guild_id, steam_id64)
     )${mysqlEngineSuffix()}
   `,
@@ -2510,6 +2512,11 @@ function createMysqlWrapper() {
 }
 
 async function ensureSqliteColumns(dbInstanceRef) {
+  // Az 1v1 megszerzett rangja (rangvédelem, 2026-12-03; src/services/arenaTiers.js): -1 = még nincs.
+  const arenaPlayerColumns = await dbInstanceRef.all('PRAGMA table_info(arena_players);');
+  if (arenaPlayerColumns.length > 0 && !arenaPlayerColumns.some((column) => column.name === 'rank_tier')) {
+    await dbInstanceRef.run('ALTER TABLE arena_players ADD COLUMN rank_tier INTEGER NOT NULL DEFAULT -1;');
+  }
   const tempVoiceColumns = await dbInstanceRef.all('PRAGMA table_info(temp_voice_configs);');
   const tempVoiceColumnNames = new Set(tempVoiceColumns.map((column) => column.name));
   if (!tempVoiceColumnNames.has('allow_customization')) {
@@ -2821,6 +2828,7 @@ async function ensureMysqlIndex(dbInstanceRef, tableName, indexName, definition)
 }
 
 async function ensureMysqlColumns(dbInstanceRef) {
+  await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'rank_tier', 'rank_tier INT NOT NULL DEFAULT -1');
   await ensureMysqlColumn(dbInstanceRef, 'temp_voice_configs', 'allow_customization', 'allow_customization TINYINT(1) NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'tickets', 'close_reason', 'close_reason TEXT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'tickets', 'metadata_json', 'metadata_json LONGTEXT NULL');

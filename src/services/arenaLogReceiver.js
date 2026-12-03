@@ -309,9 +309,11 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
 
 // A közös rész a játékos-adatokban: a plugin ennyit kap (nevet és Discord-azonosítót nem).
 function publicPlayer(player) {
-  if (!player) return { elo: null, rank: null, wins: 0, losses: 0, ranked: false };
+  if (!player) return { elo: null, tier: null, rank: null, wins: 0, losses: 0, ranked: false };
   return {
     elo: player.elo,
+    // A megszerzett (védett) rang: 0 = Silver I … 17 = Global Elite (arenaTiers.js).
+    tier: player.tier ?? null,
     rank: player.rank ?? null,
     wins: player.wins,
     losses: player.losses,
@@ -383,7 +385,7 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
   const limit = Math.max(1, Math.min(MAX_API_TOP, Number.parseInt(parsed.searchParams.get('limit') ?? '', 10) || 5));
   const rows = await this.api.getLeaderboard(limit);
   this.replyJson(res, 200, {
-    players: rows.map((row) => ({ rank: row.rank, name: row.name ?? '?', elo: row.elo, wins: row.wins, losses: row.losses })),
+    players: rows.map((row) => ({ rank: row.rank, name: row.name ?? '?', elo: row.elo, tier: row.tier ?? null, wins: row.wins, losses: row.losses })),
   });
 };
 

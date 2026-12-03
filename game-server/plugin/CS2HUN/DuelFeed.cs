@@ -30,6 +30,9 @@ public sealed class DuelFeedItem
     [JsonPropertyName("bonus")] public int Bonus { get; set; }
     [JsonPropertyName("winnerElo")] public int WinnerElo { get; set; }
     [JsonPropertyName("loserElo")] public int LoserElo { get; set; }
+    // A megszerzett (védett) rang a párbaj után (0 = Silver I … 17 = Global Elite; a bot küldi, rangvédelem).
+    [JsonPropertyName("winnerTier")] public int? WinnerTier { get; set; }
+    [JsonPropertyName("loserTier")] public int? LoserTier { get; set; }
 }
 
 public sealed class DuelFeedResponse
@@ -145,22 +148,23 @@ public sealed partial class CS2HUNPlugin
         loser?.PrintToChat(Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
 
         // A táblán és a !elo-ban is azonnal az új érték (a következő frissítésig).
-        UpdateCachedElo(winner, duel.WinnerElo, won: true);
-        UpdateCachedElo(loser, duel.LoserElo, won: false);
+        UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true);
+        UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false);
     }
 
-    private void UpdateCachedElo(CounterStrikeSharp.API.Core.CCSPlayerController? player, int elo, bool won)
+    private void UpdateCachedElo(CounterStrikeSharp.API.Core.CCSPlayerController? player, int elo, int? tier, bool won)
     {
         if (player == null) return;
         if (_stats.TryGetValue(player.SteamID, out var stats))
         {
             stats.Elo = elo;
+            stats.Tier = tier;
             if (won) stats.Wins += 1;
             else stats.Losses += 1;
         }
         else
         {
-            _stats[player.SteamID] = new PlayerStats { Elo = elo, Wins = won ? 1 : 0, Losses = won ? 0 : 1 };
+            _stats[player.SteamID] = new PlayerStats { Elo = elo, Tier = tier, Wins = won ? 1 : 0, Losses = won ? 0 : 1 };
         }
         ApplyScoreboard(player);
     }
