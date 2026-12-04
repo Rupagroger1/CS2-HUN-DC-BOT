@@ -816,9 +816,8 @@ szezon* (top 3: ELO és rang, az összekötött tag Discord-említéssel, ami ne
 8 név, pont szerint); a láblécben a frissítés ideje. Két gomb: Csatlakozás, Toplista és profilok.
 Kibővítve (2026-12-04, a tulajdonos: „külön szobát kap, nyugodtan ki lehet tölteni hasznos infóval”): a toplista a top
 10 (alatta: hány játékos van a toplistán, és hány párbaj után kerülsz fel), *Legutóbbi párbajok* (az utolsó 5: győztes ›
-vesztes, fegyver, fejlövés, +ELO, mikor), egy sorban *Párbajok (24 óra)*, *Toplistán*, *Szezon*; és egy második, állandó
-rész: *Tudnivalók* (hogyan működik, ELO és rangok a rangvédelemmel, a játékbeli parancsok, szabályok – a weboldal 1v1
-oldalával egyezően; `GUIDE_FIELDS` az `arenaServer.js`-ben: ha a szabályok vagy a pontszámítás változik, itt is). Az 1v1 pályák olvasható
+vesztes, fegyver, fejlövés, +ELO, mikor), egy sorban *Párbajok (24 óra)*, *Toplistán*, *Szezon*. (Egy második,
+„Tudnivalók” rész is volt, a tulajdonos kérésére ugyanaznap lekerült.) Az 1v1 pályák olvasható
 nevei: `src/services/arenaMapNames.js` (pl. `am_map` → Aim Map).
 **Mindig egy kártya** (2026-12-04: egy átmeneti Discord-hiba után új kártya ment ki, a régi tovább frissült, így kettő
 lett): új kártya csak akkor megy ki, ha a régit tényleg törölték (Unknown Message, 10008); más hibánál a következő
