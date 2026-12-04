@@ -142,6 +142,8 @@ public sealed partial class CS2HUNPlugin
             });
         }
         AddTimer(0.25f, () => ArenaSafely(ArenaTick), TimerFlags.REPEAT);
+        // A CS2HUN.HU felirat csillanása (ArenaBranding.cs).
+        AddTimer(1f / 32f, BrandSparkleTick, TimerFlags.REPEAT);
         if (MapReady)
         {
             _mapStartedAt = Server.CurrentTime;
@@ -178,6 +180,7 @@ public sealed partial class CS2HUNPlugin
         _visibilityLoggedAt.Clear();
         // A pályaváltás az entitásokat úgyis törli; a lista ürül.
         _brandTexts.Clear();
+        _brandSparkles.Clear();
     }
 
     private void BuildArenas()

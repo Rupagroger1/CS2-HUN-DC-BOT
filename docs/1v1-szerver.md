@@ -447,27 +447,38 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           téli aréna-pályákon más közösségek logói vannak, „a legjobb az lenne, ha mi is fel tudnánk tüntetni a logónkat a
           pályákon”). A CS2 beépített 3D-szövege (`point_worldtext`); bármelyik pályán működik, a pályához nem kell nyúlni
           (kép-logó így nem lehet, azt a játékosok gépének le kellene töltenie).
-          - **Helye** (`Placement`): alapból `wall` – az aréna oldalfalán, fejmagasság fölött (`Height`, 110 egység a
-            legmagasabb kezdőpont fölött), a fal felől olvashatóan, a játékosok mellett (nem mögöttük, célzás közben nem
-            takar). **Minden arénában ugyanott** (2026-12-01, a tulajdonos: „mindegyik arénában máshol van”): a plugin
-            sugársorokkal (`Trace.TraceEndShape`, hét párhuzamos sugár) lemérni a terem négy egyenes falát (az oszlop, láda
-            kiesik), és a felirat a kezdőhelyek tengelyével párhuzamos falak közül mindig a világtengely pozitív felőlire
-            (+Y, illetve +X), a két végfal közé, középre kerül. Ez a terem alakjától függ, nem a kezdőhelyektől (azok
-            arénánként kicsit máshol vannak), így az egymás eltolt másolataiként épített arénákban mindenhol ugyanott van.
-            A magasság pályánként egy (Height, 80 vagy 56 egység: az első, amelyen az arénák háromnegyedében megvan a fal).
-            Elforgatott teremben (Redline) a falakat a kezdőhelyek tengelye mentén méri. A pont csak akkor jó, ha a kezdőhelyek
-            közti szakasz valamelyik pontjáról szemmagasságból látszik (a nagy középső fedezék mellett is; a szomszéd aréna
-            padlója alá került pont nem). Ha egy pályán az arénák több mint negyedében nincs oldalfal (am_india, am_arctic,
-            am_snow, am_iceworld: az arénák egy közös hosszú teremben állnak), az egész pályán a kezdőhely mögötti falra
-            kerül, a fejek fölé (170/140 egység). A napló az elhelyezés módját, két mintát és az első felirat nélküli aréna
-            sugarait is kiírja.
-            Korábbi változatok (2026-12-01, a tulajdonos visszajelzései alapján): `above` (az aréna közepe fölött lebegve:
-            „nagyon zavaró”), `floor` (a padlón a kezdőhelyek előtt: a ládák alá került).
+          - **Helye** (`Placement`): alapból `wall`, a hely keresése a `BrandGeometry.cs`-ben (CounterStrikeSharp nélkül,
+            kamu pályán kipróbálva: `scripts/arena-core-test`, `BrandScenarios.cs`). **2026-12-04 óta** (a tulajdonos három
+            képe: a felirat egy falmélyedés elé került és átlógott a fal kiugrására; egy ferde, görbe havas falba belelógott;
+            a középső nagy fedezékre került, mert azt vette végfalnak):
+            - a felirat **teljes területét** (egy kis ráhagyással) 9×5 sugárral letapogatja: mindenhol fal kell (nem lyuk,
+              nem kiugró tárgy), a pontokra illesztett síktól legfeljebb 8 egység eltéréssel. A felirat erre a síkra kerül
+              (**ha a fal dől, a felirat is vele dől**), a legjobban kiugró pont elé 1,5 egységgel – sosem lóg bele a falba;
+            - a **végfal a kezdőhely mögött** van (a kezdőhelytől kifelé mérve), így a középső fedezék nem lehet végfal;
+            - a felirat közepének és négy sarkának **látszania kell** az aréna legalább két pontjáról (a kezdőhelyek és a
+              köztük lévő szakasz negyedei, szemmagasságban), nem túl ferdén; és a **saját arénájához** kell a legközelebb
+              lennie (alacsony falú pályán ne a szomszéd aréna falára kerüljön);
+            - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 170 egységgel a padló
+              fölött, előbb a pozitív világtengely felőli oldalon), a kezdőhely mögötti fal (150–270 egység, hogy a középső
+              fedezék fölött is látsszon), végül az oldalfal a középtől eltolva –, az első, amely az arénák legalább
+              háromnegyedében jó. Ahol az nem jó, ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi,
+              mint egy hibás).
+            A helyet pályánként egyszer számolja (a kör eleji újrarakás ugyanoda teszi). A naplóban: az elhelyezés
+            („elhelyezés: oldalfal+ közép 110; 16/16 arénán; … sugár, … ms”), a jelöltek eredménye okokkal (pl. „egyenetlen”,
+            „lyuk”, „kiugrás”, „takarva”, „szomszéd aréna”), és az első két aréna felirata. Játékban a `!felirat` (root) a
+            legközelebbi felirat fajtáját, látszását és a fal–felirat hézagot is kiírja, a `!felirat oda` elé teleportál.
+            Korábbi változatok: `above` (az aréna közepe fölött lebegve: „nagyon zavaró”), `floor` (a padlón a kezdőhelyek
+            előtt: a ládák alá került), a 2026-12-01-es falmérés (csak a felirat közepén nézte a falat).
+          - **Kinézet** (2026-12-04, a tulajdonos: „legyen menőbb, komolyabb, profibb hatású, legyen benne valami
+            csillogás, legyen éles”): vastag betű (`FontName`, „Arial Black”; ha a játékos gépén nincs meg, a játék
+            alapbetűje), nagyobb felbontással rajzolva (`FontSize` 112 × `WorldUnitsPerPx` 0,16 ≈ 18 egység magas, éles
+            betűk), mögötte sötét árnyék (`Shadow`, `ShadowColor`, `ShadowAlpha` 170), és egy csillanás (`Sparkle`,
+            `SparkleText` ✦, `SparkleColor` `#FFF4C2`): 6,5 másodpercenként végigfut a betűkön, utána egy betűn felvillan
+            (arénánként kicsit eltolva, másodpercenként 32 lépésben).
           - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
             fölé egy piros (`TopColor`, `#CD2A3E`), alá egy zöld (`BottomColor`, `#436F4D`) sáv kerül (`BarText`, ▬ jelek):
             felülről piros, fehér, zöld. `Flag: false` = egyszínű (`Color`).
-          - Méret: `FontSize` (64) × `WorldUnitsPerPx` (0,25) = 16 egység magas betűk. Sok arénánál (`MaxEntities`, 300
-            sor felett) csak a CT oldal kap feliratot.
+          - Sok arénánál (`MaxEntities`, 300 sor felett) a padlós módban csak a CT oldal kap feliratot.
           - A kör újraindítása a plugin entitásait törli, ezért az arénák felépítése után és minden kör elején újra kikerül.
             A naplóban pályánként egyszer: „CS2HUN: felirat (CS2HUN.HU, fal) N sorban, M/K arénán.”
       - **Bot páratlan létszámnál** (`Arena.FillBot`): a plugin `bot_quota 1`-et állít, ha páratlan a játékosok száma

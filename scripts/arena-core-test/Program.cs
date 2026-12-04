@@ -544,5 +544,8 @@ Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem
     PlayerRoles.Resolve(null, false, false, isVip: true) != PlayerRole.None && PlayerRoles.Resolve("admin", false, false, false) != PlayerRole.None
     && PlayerRoles.Resolve(null, true, false, false) == PlayerRole.Owner && PlayerRoles.Resolve(null, false, false, false) == PlayerRole.None);
 
+// --- A CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs; kamu pályák: BrandScenarios.cs) --------------------------------
+BrandScenarios.Run(Check);
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;
