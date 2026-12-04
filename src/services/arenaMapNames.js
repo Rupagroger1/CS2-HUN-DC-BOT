@@ -15,6 +15,16 @@ const KNOWN = {
   am_pro_wf: 'Pro',
   am_winterbound: 'Winterbound',
   am_snowfall_wf: 'Snowfall',
+  // A gyűjtemény pályái (2026-12-04: az „am_map” a kártyán „Map”-ként látszott): az eredeti pályák ismert nevével.
+  am_map: 'Aim Map',
+  am_map2: 'Aim Map 2',
+  am_usp: 'Aim USP',
+  am_india: 'AWP India',
+  aim_redline: 'Redline',
+  am_aztec: 'Aztec',
+  am_arctic: 'Arctic',
+  am_snow: 'Snow',
+  am_iceworld: 'Iceworld',
 };
 
 const PREFIX = /^(am|aim|fy|awp|de|cs|ar|1v1|multi1v1)_/;
