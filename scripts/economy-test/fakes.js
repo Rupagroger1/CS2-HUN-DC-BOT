@@ -223,6 +223,11 @@ class FakeChannel {
       cache: new Collection(),
       fetch: async (arg) => {
         await world.apiCall('fetch', { channel: this });
+        // Lista: fetch({ limit }) – a legutóbbi (nem törölt) üzenetek, a legújabb elöl.
+        if (arg && typeof arg === 'object' && !arg.message && arg.limit) {
+          const recent = [...this.messages.cache.values()].filter((message) => !message.deleted).reverse().slice(0, arg.limit);
+          return new Collection(recent.map((message) => [message.id, message]));
+        }
         const id = typeof arg === 'string' ? arg : arg?.message;
         const message = this.messages.cache.get(id);
         if (!message || message.deleted) throw new DiscordLikeError('Unknown Message', 10008, 404);

@@ -215,12 +215,14 @@ async function settle(promise) {
     check('egy kártya a csatornában', card().length === 1);
     check('online, pálya (olvasható névvel: aim_redline_fp → Redline), létszám (bot nélkül), emoji nélkül', /\*\*Online\*\* · Redline · 2 \/ 20 játékos \(\+1 bot\)/.test(text)
       && !/aim_redline_fp/.test(text) && !/\p{Extended_Pictographic}/u.test(text), text);
-    check('a kártyán a kép (arena-1v1.png), az embed ezt mutatja', [...(message?.attachments?.values() ?? [])].some((file) => file.name === 'arena-1v1.png')
-      && message.embedJson[0]?.image?.url === 'attachment://arena-1v1.png', JSON.stringify(message?.embedJson?.[0]?.image));
-    const firstView = arena.cardView();
-    check('a képen a játékosok pont szerint, a még csatlakozó (üres nevű) nélkül', firstView.online && firstView.mapLabel === 'Redline'
-      && firstView.humans === 2 && firstView.maxPlayers === 20 && firstView.players[0]?.name === 'Kovács Bence' && firstView.players[0].score === 12
-      && firstView.players.every((player) => player.name.trim()), JSON.stringify(firstView));
+    // 2026-12-04: kép nélküli, letisztult kártya (a tulajdonos kérése).
+    check('kép nélkül (nincs csatolmány, nincs embed-kép)', [...(message?.attachments?.values() ?? [])].length === 0
+      && !message.embedJson[0]?.image, JSON.stringify(message?.embedJson?.[0]?.image));
+    const playing = message.field('Most a szerveren') ?? '';
+    check('a fent lévők pont szerint, a még csatlakozó (üres nevű) nélkül', /^`1\.` Kovács Bence · \*\*12\*\* pont/.test(playing)
+      && playing.split('\n').length === 2, playing);
+    check('csatlakozás mezőben a konzolparancs, a lábléc a frissítés idejével', /connect 127\.0\.0\.1:\d+/.test(message.field('Csatlakozás') ?? '')
+      && /frissítve/.test(message.embedJson[0]?.footer?.text ?? '') && Boolean(message.embedJson[0]?.timestamp), JSON.stringify(message.embedJson[0]));
     check('a konzolparancs a címmel', text.includes(`connect 127.0.0.1:${port}`), text);
     const buttons = message?.buttons() ?? [];
     check('két link gomb (csatlakozás, részletek)', buttons.length === 2 && buttons[0].url === 'https://cs2hun.hu/1v1#csatlakozas' && buttons[1].url === 'https://cs2hun.hu/1v1', JSON.stringify(buttons));
@@ -239,10 +241,9 @@ async function settle(promise) {
     await env.until(async () => { await tickReal(); return message.history.length > editsBefore && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     const updated = message.text();
     check('változáskor ugyanaz az üzenet frissül', card().length === 1 && message.history.length === editsBefore + 1, String(message.history.length));
-    const updatedView = arena.cardView();
-    check('az új sorrend és pontszám (a képen; a szövegben nincs játékosnév, így említés sem)', updatedView.players[0]?.score === 20
-      && updatedView.players[0].name.includes('Admin') && updatedView.players[1]?.name === 'Kovács Bence' && updatedView.players[1].score === 15
-      && !/@everyone|Admin/.test(updated), JSON.stringify(updatedView.players));
+    const updatedPlaying = message.field('Most a szerveren') ?? '';
+    check('az új sorrend és pontszám; a név formázása kikapcsolva, említés nincs', /^`1\.` \\\*\\\*Admin\\\*\\\* @everyone 'x' · \*\*20\*\* pont/.test(updatedPlaying)
+      && /`2\.` Kovács Bence · \*\*15\*\* pont/.test(updatedPlaying) && !/\*\*Admin\*\*(?!\\)/.test(updated), updatedPlaying);
   });
 
   await section('A6 egy elveszett válasz még nem offline, kettő már igen', async () => {
@@ -283,7 +284,26 @@ async function settle(promise) {
     await env.advance(60_000);
     const historyBefore = fresh.history.length;
     await env.until(async () => { await tickReal(); return fresh.history.length > historyBefore && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
-    check('a következő körben frissül', fresh.history.length > historyBefore && arena.cardView().players.some((player) => player.score === 17) && card().length === 1);
+    check('a következő körben frissül', fresh.history.length > historyBefore && /\*\*17\*\* pont/.test(fresh.text()) && card().length === 1);
+
+    // 2026-12-04: egy átmeneti hiba után új kártya ment ki, a régi tovább frissült – két kártya. Most átmeneti hibánál nem
+    // küld újat, és indításkor a bot korábbi kártyái lekerülnek.
+    world.failApi('fetch', { times: 1 });
+    server.players[0].score = 18;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return !arena.inflight && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('átmeneti lekérési hibánál nem küld új kártyát', card().length === 1 && card()[0].id === fresh.id, String(card().length));
+    await env.advance(60_000);
+    const before18 = fresh.history.length;
+    await env.until(async () => { await tickReal(); return /\*\*18\*\* pont/.test(fresh.text()) && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('a hiba után ugyanazt a kártyát frissíti', /\*\*18\*\* pont/.test(fresh.text()) && fresh.history.length > before18 && card().length === 1);
+    const stray = await statusChannel.send(arena.buildCardPayload());
+    check('(próba) egy ottfelejtett második kártya a csatornában', card().length === 2 && card().some((m) => m.id === stray.id));
+    arena.strayChecked = false;
+    server.players[0].score = 19;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return card().length === 1 && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('indítás után az ottfelejtett kártya lekerül, a nyilvántartott marad', card().length === 1 && card()[0].id === fresh.id && stray.deleted, String(card().length));
   });
 
   await section('A8b játékosnevek: link és meghívó nem kerül a kártyára', async () => {

@@ -809,11 +809,23 @@ Opcionális: `ARENA_POLL_INTERVAL_MS` (alap 60 000 = 1 perc, legalább 20 000), 
 `ARENA_PAGE_URL` és `ARENA_CONNECT_URL` (a két gomb címe). Indulás után a konzolban egy sor jelzi:
 `1v1 szerver: figyelés bekapcsolva (…)`. A kártya kb. 15 másodperccel az indulás után kerül ki.
 
+**A kártya** (2026-12-04 óta kép nélkül, a tulajdonos kérése: „a kép mégsem kell, csak a fontos infók; legyen letisztult,
+egyedi és nagyon profi”): a cím a weboldalra mutat; alatta egy sorban az állapot, a pálya és a létszám („**Online** ·
+Winterbound · 2 / 30 játékos”); mezők: *Csatlakozás · CS2 konzol (~)* (a `connect` parancs, másolható), *Toplista · 1.
+szezon* (top 3: ELO és rang, az összekötött tag Discord-említéssel, ami nem pingel), és ha van, *Most a szerveren* (legfeljebb
+8 név, pont szerint); a láblécben a frissítés ideje. Két gomb: Csatlakozás, Toplista és profilok. Az 1v1 pályák olvasható
+nevei: `src/services/arenaMapNames.js` (pl. `am_map` → Aim Map).
+**Mindig egy kártya** (2026-12-04: egy átmeneti Discord-hiba után új kártya ment ki, a régi tovább frissült, így kettő
+lett): új kártya csak akkor megy ki, ha a régit tényleg törölték (Unknown Message, 10008); más hibánál a következő
+percben újrapróbálja. Ha az új kártya azonosítója nem menthető, az új kártya törlődik. Indításkor (és új kártya után) a bot
+a csatorna utolsó 30 üzenetéből törli a saját korábbi, ottfelejtett 1v1 kártyáit.
+
 ### Próba
 
 `node scripts/arena-test/arena.js` – egy kamu CS2 szervert indít a gépen (UDP), és végigpróbálja a lekérdezést (challenge,
 több csomagos válasz, időtúllépés, szemét válasz), a kártyát (kikerül, csak változáskor szerkeszt, offline és vissza, törölt
-kártya helyett új, Discord-hiba), és a weboldalnak küldött adatot. A GitHub minden PR-nál lefuttatja.
+kártya helyett új, Discord-hiba, átmeneti hibánál nincs második kártya, az ottfelejtett kártya törlődik), és a weboldalnak
+küldött adatot. A GitHub minden PR-nál lefuttatja.
 
 ### Fájlok
 
