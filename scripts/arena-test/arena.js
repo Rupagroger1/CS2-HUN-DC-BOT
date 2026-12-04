@@ -221,8 +221,9 @@ async function settle(promise) {
     const playing = message.field('Most a szerveren') ?? '';
     check('a fent lévők pont szerint, a még csatlakozó (üres nevű) nélkül', /^`1\.` Kovács Bence · \*\*12\*\* pont/.test(playing)
       && playing.split('\n').length === 2, playing);
-    check('csatlakozás mezőben a konzolparancs, a lábléc a frissítés idejével', /connect 127\.0\.0\.1:\d+/.test(message.field('Csatlakozás') ?? '')
-      && /frissítve/.test(message.embedJson[0]?.footer?.text ?? '') && Boolean(message.embedJson[0]?.timestamp), JSON.stringify(message.embedJson[0]));
+    // 2026-12-05 óta lábléc nélkül (a tulajdonos: „ezt a részt töröld, nem kell”).
+    check('csatlakozás mezőben a konzolparancs, lábléc nélkül', /connect 127\.0\.0\.1:\d+/.test(message.field('Csatlakozás') ?? '')
+      && !message.embedJson[0]?.footer && !message.embedJson[0]?.timestamp, JSON.stringify(message.embedJson[0]));
     check('a konzolparancs a címmel', text.includes(`connect 127.0.0.1:${port}`), text);
     const buttons = message?.buttons() ?? [];
     check('két link gomb (csatlakozás, részletek)', buttons.length === 2 && buttons[0].url === 'https://cs2hun.hu/1v1#csatlakozas' && buttons[1].url === 'https://cs2hun.hu/1v1', JSON.stringify(buttons));
