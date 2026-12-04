@@ -45,6 +45,14 @@ public sealed class ArenaConfig
     // ennyi mp múlva (a chatben szól előtte) egy olyan pályára vált, ahol már volt bot. 0 = kikapcsolva (csak szól).
     [JsonPropertyName("NoBotSwitchSeconds")] public int NoBotSwitchSeconds { get; set; } = 10;
 
+    // A pálya ideje (mp_timelimit, 15 perc) végén pályaszavazás (2026-12-04, a tulajdonos: „egy pálya max. 15 percig
+    // tartson, és a végén minden felhasználó válasszon a pályák közül, mintha csak egy rtv lett volna; a mostani pályát is
+    // vissza lehessen választani”). A szavazást a RockTheVote tartja (a telepítő beállítja: ForceMapChange false, így a
+    // pálya idejének végén indul); a plugin addig megállítja az arénát (a párbajok döntetlenül véget érnek, új nem indul).
+    // Ha a „Maradjon ez a pálya” nyer, a RockTheVote 15 perccel megnöveli a pálya idejét, és az aréna megy tovább. Ha
+    // ennyi mp alatt sem jön pályaváltás (pl. nincs fent a RockTheVote), a plugin zárja le a pályát (mint eddig).
+    [JsonPropertyName("MapVoteWaitSeconds")] public int MapVoteWaitSeconds { get; set; } = 60;
+
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 

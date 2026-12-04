@@ -15,7 +15,7 @@
   "extendtime.vote-ended.passed2": "Vége a szavazásnak: a pálya {green}{0}{default} perccel meghosszabbodik.",
   "extendtime.vote-ended-no-votes": "Nem jött össze elég szavazat, a pálya nem hosszabbodik meg.",
   "extendtime.you-voted": "A szavazatod: {0}",
-  "extendtime.list-name": "Maradjon ez a pálya",
+  "extendtime.list-name": "Maradjon ez a pálya (+15 perc)",
   "extendtime.ui-question": "{0} perccel?",
   "extendtime.max-extensions-reached": "Ezt a pályát már nem lehet tovább hosszabbítani ({0} hosszabbítás volt).",
 

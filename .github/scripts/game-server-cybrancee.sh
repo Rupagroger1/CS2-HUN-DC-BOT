@@ -1035,9 +1035,16 @@ write_addon_configs() {
   map_count="$(grep -vc '^//' "$maplist" || true)"
   (( map_count > 0 )) || map_count=6
   echo "Pályaszavazás: mind a ${map_count} pálya választható, a gyűjtemény sorrendjében."
+  # A pálya végi szavazás a pálya idejének (15 perc) VÉGÉN indul, mindenkinek (a tulajdonos kérése, 2026-12-04: „a végén
+  # minden felhasználó válasszon a pályák közül, mintha csak egy rtv lett volna; a mostani pályát is vissza lehessen
+  # választani”): ForceMapChange false (a saját aréna köre nem ér véget magától: így a RockTheVote a 0:00-kor indít, és a
+  # szavazás végén vált), a mostani pálya a „Maradjon ez a pálya” sor (IncludeExtendCurrentMap: +15 perc, akárhányszor:
+  # MaxMapExtensions 0). Közben a CS2HUN plugin megállítja az arénát (Arena/InstantArena.cs, CheckMapTime).
   jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson shown "$map_count" '{ConfigVersion: 26,
-    General: {MapsInCoolDown: 0}, Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds, MapsToShow: $shown}, Nominate: {Permission: "", MenuType: "WasdMenu"},
-    EndOfMapVote: {MenuType: "WasdMenu", VoteDuration: $seconds, MapsToShow: $shown}, Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
+    General: {MapsInCoolDown: 0, ForceMapChange: false, MaxMapExtensions: 0, RoundTimeExtension: 15},
+    Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds, MapsToShow: $shown}, Nominate: {Permission: "", MenuType: "WasdMenu"},
+    EndOfMapVote: {Enabled: true, MenuType: "WasdMenu", VoteDuration: $seconds, MapsToShow: $shown, IncludeExtendCurrentMap: true, ChangeMapImmediately: false},
+    Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
     > "${WORK}/rtv.ours.json"
   if jq -e '(.ConfigVersion // 0) >= 26' <<<"$content" > /dev/null 2>&1; then
     jq -s '.[0] * .[1]' <(printf '%s' "$content") "${WORK}/rtv.ours.json" > "${WORK}/rtv.json"

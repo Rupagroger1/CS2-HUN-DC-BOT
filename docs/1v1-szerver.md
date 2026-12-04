@@ -193,7 +193,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   egy újraindítással:
   - **pályaszavazás** (a karbantartott M-archand-féle RockTheVote a CS2MenuManagerrel; az eredeti, 2024-es abnerfs-féle
     a mostani CounterStrikeSharp-pal nem töltődött be): `!rtv`, `!nominate` (bárki, gyárilag csak VIP), `!nextmap`,
-    `!timeleft`, `!maps`, és a pálya vége előtti szavazás (a K4-Arenas 15 perces pályaideje szerint). A `!rtv` a pálya
+    `!timeleft`, `!maps`, és a pálya végi szavazás. 2026-12-04 óta (a tulajdonos: „egy pálya max. 15 percig tartson, és
+    a végén minden felhasználó válasszon a pályák közül, mintha csak egy rtv lett volna; a mostani pályát is vissza
+    lehessen választani”) a 15. perc **végén** indul (`ForceMapChange: false`; korábban 3 perccel előtte, játék közben),
+    mindenkinek, 30 mp-ig: az összes többi pálya és a **„Maradjon ez a pálya (+15 perc)”** (akárhányszor,
+    `MaxMapExtensions: 0`). Közben a saját aréna áll: a párbajok döntetlenül (ELO nélkül) véget érnek, új nem indul, és
+    a chat szól, hogy szavazzanak. Ha a „Maradjon” nyer, az aréna megy tovább; különben a RockTheVote a szavazás végén
+    pályát vált. Ha 60 mp alatt sem jön pályaváltás (`Arena.MapVoteWaitSeconds`), a plugin zárja le a kört, mint eddig. A `!rtv` a pálya
     indulása után 1 perccel kérhető. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
     elég a gyűjteménybe tenni és újra futtatni. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
@@ -348,7 +354,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       CounterStrikeSharp az ottaniakat nem tölti be); „k4”-re visszaállítva onnan vissza.
       - **Működés** (`game-server/plugin/CS2HUN/Arena/`):
         - a CS2-kör nem ér véget (`cs2hun-arena.cfg`: `mp_ignore_round_win_conditions 1`, a plugin minden pálya
-          indulásakor lefuttatja); a pálya ideje (`mp_timelimit`) végén a plugin zárja le a kört;
+          indulásakor lefuttatja); a pálya ideje (`mp_timelimit`, 15 perc) végén az aréna megáll a pályaszavazás idejére
+          (fent, pályaszavazás), és ha nem jön pályaváltás, a plugin zárja le a kört;
         - az arénák a pálya kezdőpontjaiból (`ArenaLayout.cs`: a legközelebbi ellenséges kezdőpontok távolságának
           mediánja szerint csoportosít, a K4-Arenas elvével, saját kóddal). Mentőlépés (2026-12-01): ha egy arénára 16 vagy
           több kezdőpont jutna (a szorosan egymás mellé épített „[Multi1v1]” pályákon, pl. am_arctic, am_snow,

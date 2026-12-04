@@ -1125,6 +1125,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       rtvConfig.EndOfMapVote?.MenuType === 'WasdMenu' && rtvConfig.EndOfMapVote.VoteDuration === 30 && rtvConfig.Rtv.MapVoteDuration === 30
       && rtvConfig.Nominate.MenuType === 'WasdMenu' && rtvConfig.Votemap?.MenuType === 'WasdMenu' && rtvConfig.MapChooser?.MenuType === 'WasdMenu'
       && parseCssJson(panel.files.get(WP_CONFIG).content).MenuType === 'dynamic' && sa.MenuConfigs?.MenuType === 'dynamic', JSON.stringify({ rtv: rtvConfig, sa: sa.MenuConfigs }));
+    check('pályaszavazás: a pálya idejének végén indul, mindenkinek, a mostani pálya is választható (+15 perc, akárhányszor)',
+      rtvConfig.General?.ForceMapChange === false && rtvConfig.General.MaxMapExtensions === 0 && rtvConfig.General.RoundTimeExtension === 15
+      && rtvConfig.EndOfMapVote?.Enabled === true && rtvConfig.EndOfMapVote.IncludeExtendCurrentMap === true
+      && rtvConfig.EndOfMapVote.ChangeMapImmediately === false, JSON.stringify(rtvConfig.General));
     check('kiegészítők: aréna nélkül az aréna szövegeihez és játékmódjához nem nyúl', !panel.files.has(`${K4_LANG}/hu.json`)
       && !panel.files.has(`${CSS_DIR}/plugins/K4-Arenas/gameconfig.cfg`));
     // A tábla SZERVERHONLAP gombja a motd.txt címére visz.
