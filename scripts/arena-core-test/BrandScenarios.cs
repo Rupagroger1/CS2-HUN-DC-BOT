@@ -237,6 +237,10 @@ internal static class BrandScenarios
             check("felirat (ablak a fal közepén): az ablak alá kerül, középre, nem fölé (am_winterbound)",
                 ok && sign1 != null && sign1.Key.Contains("közép") && !sign1.Key.Contains("170") && sign1.Center.Z + Height / 2f <= 95f
                 && MathF.Abs(sign1.Center.Y) < 1f, Describe(sign1) + " " + detail + " / " + string.Join(" | ", planner.Notes));
+            // A falprofil a naplóban az ablakot mutatja (100 és 220 között nincs fal), alatta és fölötte 200-ra a fal.
+            var profile = planner.Profiles.FirstOrDefault() ?? "";
+            check("felirat (ablak a fal közepén): a falprofil mutatja az ablakot", planner.Profiles.Count == 2
+                && profile.Contains("10…90: 200") && profile.Contains("100…220: -") && profile.Contains("230…300: 200"), string.Join(" | ", planner.Profiles));
         }
 
         // 4. A 3. kép: alacsony (100 magas) oldalfalak, a középen a CT felé tolt nagy fedezék (240 × 240, 200 magas),

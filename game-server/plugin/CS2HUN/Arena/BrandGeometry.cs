@@ -126,17 +126,22 @@ internal sealed class BrandPlanner
     public string ChosenKey { get; private set; } = "";
     // A felirat nélküli arénák, okokkal (a naplóba).
     public List<string> Missing { get; } = new();
+    // A naplóba: az első két aréna oldalfalainak függőleges profilja a közép vonalában (2026-12-05, am_winterbound: így
+    // látszik, milyen magasan van az ablak, a párkány vagy a fal alja). „magasság a padló fölött: a fal távolsága”, a
+    // szomszédos egyforma értékek összevonva („-” = nincs fal 1200 egységen belül, „x” = a sugár falban indul).
+    public List<string> Profiles { get; } = new();
 
-    // A jelöltek a választás sorrendjében: az oldalfal közepe (110, 140, 90, 75, 60, 170 egységgel a padló fölött, előbb a
+    // A jelöltek a választás sorrendjében: az oldalfal közepe (110, 140, 90, 75, 60, 50, 40, 170 egységgel a padló fölött, előbb a
     // pozitív világtengely felőli oldalon; a 75 és a 60 2026-12-05 óta: am_winterbound, a tulajdonos képe: „ez még mindig
-    // rossz helyen van, kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat az ablak fölé, 170-re került), a kezdőhely mögötti fal (magasabban, hogy a középső fedezék fölött is
+    // rossz helyen van, kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat az ablak fölé, 170-re került; az 50 és a
+    // 40 2026-12-05 óta, mert a 75 és a 60 sem lett jó), a kezdőhely mögötti fal (magasabban, hogy a középső fedezék fölött is
     // látsszon), végül az oldalfal a középtől a kezdőhelyek felé eltolva.
     public static readonly IReadOnlyList<Candidate> Candidates = BuildCandidates();
 
     private static List<Candidate> BuildCandidates()
     {
         var list = new List<Candidate>();
-        foreach (var height in new[] { 110f, 140f, 90f, 75f, 60f, 170f })
+        foreach (var height in new[] { 110f, 140f, 90f, 75f, 60f, 50f, 40f, 170f })
         {
             foreach (var sign in new[] { 1, -1 })
             {
@@ -200,7 +205,8 @@ internal sealed class BrandPlanner
                 }
                 if (failed > usable - need) break;
             }
-            if (Notes.Count < 8 || valid >= need || !Candidates[c].Side)
+            // Az oldalfal közepének jelöltjei mindig a naplóba (2026-12-05: am_winterbound, a 75 és a 60 nem látszott, miért nem jó).
+            if (Notes.Count < 8 || valid >= need || !Candidates[c].Side || Candidates[c].Along == 0f)
             {
                 Notes.Add($"{Candidates[c].Key}: {valid} jó" + (reasons.Count == 0 ? "" : " (" + string.Join(", ", reasons.Select(r => $"{r.Key} {r.Value}")) + ")"));
             }
@@ -220,6 +226,11 @@ internal sealed class BrandPlanner
             }
         }
         ChosenKey = chosen >= 0 ? Candidates[chosen].Key : "";
+        Profiles.Clear();
+        foreach (var frame in _frames.Where(f => f != null).Take(2))
+        {
+            foreach (var sign in new[] { 1, -1 }) Profiles.Add(WallProfile(frame!, sign));
+        }
         Missing.Clear();
         for (var a = 0; a < _frames.Count; a++)
         {
@@ -248,6 +259,26 @@ internal sealed class BrandPlanner
             }
         }
         return plan;
+    }
+
+    private string WallProfile(Frame frame, int sign)
+    {
+        var dir = frame.E2 * sign;
+        var runs = new List<(int From, int To, string Value)>();
+        for (var h = -40; h <= 300; h += 10)
+        {
+            var origin = new V3(frame.Mid.X, frame.Mid.Y, frame.FloorZ + h);
+            var hit = Trace(origin, origin + dir * 1200f);
+            var value = hit.StartSolid ? "x" : !hit.Hit ? "-" : (hit.Fraction * 1200f).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+            if (runs.Count > 0 && Same(runs[^1].Value, value)) runs[^1] = (runs[^1].From, h, runs[^1].Value);
+            else runs.Add((h, h, value));
+        }
+        static bool Same(string a, string b) => a == b
+            || (float.TryParse(a, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)
+                && float.TryParse(b, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y)
+                && MathF.Abs(x - y) <= 2f);
+        return $"{frame.Index + 1}. aréna oldalfal{(sign > 0 ? "+" : "-")} (padló {frame.FloorZ:0}): "
+            + string.Join(", ", runs.Select(r => (r.From == r.To ? $"{r.From}" : $"{r.From}…{r.To}") + ": " + r.Value));
     }
 
     // Az arénák irányának egyeztetése (2026-12-04): ha egy aréna a többi tükörképe (vagy a CT és a T helye fordított), az
