@@ -530,8 +530,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             - a felirat közepének és négy sarkának **látszania kell** az aréna legalább két pontjáról (a kezdőhelyek és a
               köztük lévő szakasz negyedei, szemmagasságban), nem túl ferdén; és a **saját arénájához** kell a legközelebb
               lennie (alacsony falú pályán ne a szomszéd aréna falára kerüljön);
-            - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 170 egységgel a padló
-              fölött, előbb a CT→T iránytól balra eső oldalon), a kezdőhely mögötti fal (150–270 egység, hogy a középső
+            - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 75, 60, 170 egységgel a
+              padló fölött, előbb a CT→T iránytól balra eső oldalon; a 75 és a 60 2026-12-05 óta, am_winterbound, a
+              tulajdonos képe: „kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat eddig az ablak fölé, 170-re
+              került; a 75 és a 60 csak olyan falra mehet, amely a felirat fölött is folytatódik, alacsony válaszfalra nem), a kezdőhely mögötti fal (150–270 egység, hogy a középső
               fedezék fölött is látsszon), végül az oldalfal a középtől eltolva –, az első, amely az arénák legalább
               háromnegyedében jó; ha egyik sem, az, amelyik a legtöbb arénában jó (érdes fallal együtt). Ahol az nem jó,
               ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi, mint egy hibás).
