@@ -449,15 +449,11 @@ Check("különleges kör: fehér villanás, utána lüktet (két árnyalat); a b
     noscope[0].Html.Contains("#FFFFFF'><b>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'><b>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
     && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2 && noscope.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
 Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
-// 2026-11-10 és 11-11 (a tulajdonos képei: „ARÉNA 1 · AWP”, ellenfél nélkül): fejléc nélkül a CS2 az „Ellenfél” sort nem
-// mutatta; a fejléccel kezdődő különleges kártyán ugyanez a sor látszott. A sima kártya is fejléccel kezdődik.
-var headed = ArenaBanner.Frames(card with { Header = "1V1 PÁRBAJ" }, DuelKind.Normal, null, 4);
-Check("sima kártya: kis fejléccel kezdődik (mint a különleges), alatta az aréna és a fegyver, legalul az ellenfél (3 sor)",
-    headed.All(f => f.Html.StartsWith("<font class='fontSize-s'") && f.Html.Contains("1 V 1 · P Á R B A J</font><br>")
-        && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 2
-        && f.Html.IndexOf("ARÉNA 1") < f.Html.IndexOf("Ellenfél:") && f.Html.Contains("Matyi")), headed[1].Html);
-Check("különleges kártya: a sima kártya fejléce nincs benne", ArenaBanner.Frames(card with { Header = "1V1 PÁRBAJ" }, DuelKind.NoScope,
-    new SpecialText("NOSCOPE KÖR"), 4).All(f => !f.Html.Contains("1 V 1") && !f.Html.Contains("1V1")));
+// 2026-12-05, a tulajdonos: „1v1 párbaj, vedd ki a párbaj kártyából is”.
+Check("sima kártya: fejléc nélkül, fent az aréna és a fegyver, alatta az ellenfél (2 sor)",
+    normal.All(f => f.Html.StartsWith("<font class='fontSize-l'") && !f.Html.Contains("1V1") && !f.Html.Contains("1 V 1")
+        && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 1
+        && f.Html.IndexOf("ARÉNA 1") < f.Html.IndexOf("Ellenfél:") && f.Html.Contains("Matyi")), normal[1].Html);
 Check("kocka az időben: azonnal az első, 150 ms-tól a borostyán fegyvernév, a végén az utolsó", ArenaBanner.FrameAt(normal, 0) == normal[0].Html
     && ArenaBanner.FrameAt(normal, 149) == normal[0].Html && ArenaBanner.FrameAt(normal, 150) == normal[1].Html
     && ArenaBanner.FrameAt(normal, 7999) == normal[^1].Html && ArenaBanner.FrameAt(new List<BannerFrame>(), 5) == "");
@@ -482,9 +478,9 @@ Check("egyedi kör: noscope, csak fejlövés, kés, Zeus és R8 Revolver (az R8 
 Check("bot ellen nincs ELO a kártyán, csak „· BOT”", ArenaBanner.Frames(new DuelCard("ARÉNA 1", "AWP", "ELLENFÉL", "Orin", "BOT"), DuelKind.Normal, null, 8)
     .All(f => f.Html.Contains("·  BOT") && !f.Html.Contains("ELO")));
 // 2026-12-04, a tulajdonos képe: „középen ezek a dolgok nézhetnének ki jobban, komolyabban, kicsit élesebben, profibban”.
-var proCard = ArenaBanner.Frames(new DuelCard("ARÉNA 2", "M4A1-S", "ELLENFÉL", "Matyi", "1042 ELO", "1V1 PÁRBAJ", "", "Gold Nova II", "#E8BD54"), DuelKind.Normal, null, 4);
-Check("új kártya: ritkított fejléc, félkövér fegyver, az ellenfél félkövér fehér, mellette a rangja a csoport színében, zárójel nélkül",
-    proCard.All(f => f.Html.Contains("1 V 1 · P Á R B A J") && f.Html.Contains("<b>M4A1-S</b>") && f.Html.Contains("#FFFFFF'><b>Matyi</b>")
+var proCard = ArenaBanner.Frames(new DuelCard("ARÉNA 2", "M4A1-S", "ELLENFÉL", "Matyi", "1042 ELO", "Gold Nova II", "#E8BD54"), DuelKind.Normal, null, 4);
+Check("új kártya: félkövér fegyver, az ellenfél félkövér fehér, mellette a rangja a csoport színében, zárójel nélkül",
+    proCard.All(f => f.Html.Contains("<b>M4A1-S</b>") && f.Html.Contains("#FFFFFF'><b>Matyi</b>")
         && f.Html.Contains("#E8BD54'>  Gold Nova II") && f.Html.Contains("·  1042 ELO") && !f.Html.Contains("(")), proCard[^1].Html);
 Check("új kártya: rang nélkül (bot, új játékos) nincs üres rangrész", !normal[0].Html.Contains("'>  </font>"));
 Check("a játékosnévben a < > nem töri meg a HTML-t, a hosszú név levágva", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›"
@@ -583,12 +579,6 @@ Check("szezon: Mode auto a naptár szerint, xmas mindig, off soha (kis- és nagy
     && !SeasonCalendar.Active("auto", new DateTime(2026, 11, 5))
     && SeasonCalendar.Active("XMAS", new DateTime(2026, 6, 1)) && !SeasonCalendar.Active("off", new DateTime(2026, 12, 24))
     && SeasonCalendar.Active(null, new DateTime(2026, 12, 24)) && SeasonCalendar.Active("", new DateTime(2026, 12, 24)));
-var winterCard = new DuelCard("ARÉNA 1", "AWP", "Ellenfél:", "Matyi", "1042 ELO", "1V1 PÁRBAJ", SeasonCalendar.Frost);
-var winterHtml = ArenaBanner.Frames(winterCard, DuelKind.Normal, null, 8)[^1].Html;
-var plainHtml = ArenaBanner.Frames(winterCard with { HeaderColor = "" }, DuelKind.Normal, null, 8)[^1].Html;
-Check("párbaj-kártya: télen a fejléc jégkék, máskor szürke; a többi sor ugyanaz",
-    winterHtml.Contains($"color='{SeasonCalendar.Frost}'>1 V 1 · P Á R B A J") && plainHtml.Contains("color='#9AA0A6'>1 V 1 · P Á R B A J")
-    && winterHtml.Replace(SeasonCalendar.Frost, "#9AA0A6") == plainHtml, winterHtml);
 
 // --- Foglalt hely a VIP-eknek és az adminoknak (ReservedSlots.cs; 20 nyilvános + 2 foglalt hely) -------------------------
 Check("foglalt hely: amíg van nyilvános hely (19 másik ember), bárki belép",

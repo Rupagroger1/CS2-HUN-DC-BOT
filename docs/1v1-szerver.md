@@ -439,7 +439,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
           Zeus-kör is”):
           - 2026-12-04 óta letisztultabb (a tulajdonos: „nézhetnének ki jobban, komolyabban, kicsit élesebben,
-            profibban”): ritkított fejléc („1 V 1 · P Á R B A J”), halványabb aréna és félkövér borostyán fegyvernév, alatta
+            profibban”): halványabb aréna és félkövér borostyán fegyvernév, alatta
             „ELLENFÉL **Matyi** Gold Nova II · 1042 ELO” (a név félkövér fehér, a rang a rangcsoport színében; bot ellen
             „· BOT”), zárójel nélkül. Ugyanez a stílus minden középső kártyán (a tulajdonos: „legyen érvényes a különleges
             körökre is, mindenhol, ahol középső kártyát használunk”): a különleges körnél csak a kör neve félkövéren, a kör
@@ -451,8 +451,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             párbaj”). A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
-            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. Fölötte kis fejléc: „1V1 PÁRBAJ”. Fejléc nélkül a
-            CS2 az „Ellenfél” sort nem mutatta, csak az „ARÉNA 1 · USP-S” sort (2026-11-10 és 11-11, a tulajdonos képei),
+            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. 2026-11-11 és 12-05 között fölötte kis fejléc állt
+            („1V1 PÁRBAJ”); 2026-12-05 óta nincs (a tulajdonos: „1v1 párbaj, vedd ki a párbaj kártyából is”). Fejléc nélkül a
+            CS2 akkor az „Ellenfél” sort nem mutatta, csak az „ARÉNA 1 · USP-S” sort (2026-11-10 és 11-11, a tulajdonos képei),
             pedig a szerver elküldte; a fejléccel kezdődő különleges kártyán ugyanez a sor mindig látszott. (Az első
             próbálkozás, a sor árnyalatának másodpercenkénti változtatása, nem segített, kikerült.);
           - **egyedi kör** (noscope, csak fejlövés, kés, Zeus, R8 Revolver): a kör neve nagyban („REVOLVER-KÖR” …;
@@ -474,8 +475,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             játékosnév levágva;
           - leáll, ha a párbaj véget ér, vagy a játékos chat-parancsot ír (`!guns`, `!ws`, `!knife` …), hogy ne takarja
             a menüt (ugyanabban a dobozban jelenik meg);
-          - **télen** (nov. 15. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) a kis fejléc
-            („1V1 PÁRBAJ”) jégkék (`#A9D3FF`, a weboldal `--frost-2` színe), és 15 percenként (`Season.GreetingMinutes`;
+          - **télen** (nov. 15. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) 15 percenként (`Season.GreetingMinutes`;
             0 = nincs), ha van fent játékos, egy ünnepi sor megy a chatbe: „★ Kellemes ünnepeket kíván a CS2 HUN
             csapata!”, dec. 27-től „★ Boldog új évet…”. Belépéskor nincs külön sor (belépéskor csak egy sor), a szervernév
             nem változik (a tulajdonos döntése, 2026-11-13). `Season.Mode`: `auto` (a naptár szerint), `xmas` (mindig,

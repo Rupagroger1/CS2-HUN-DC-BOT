@@ -104,7 +104,6 @@
   "cs2hun.arena_no_bot": "No bot can join on this map right now, so you have no opponent. The duel starts as soon as another player joins; to change the map: {lime}rtv{default}",
   "cs2hun.arena_no_bot_switch": "You're alone and no bot can join on this map, so the map changes in {lime}{1} s{default}: {gold}{0}{default}.",
   "cs2hun.arena_no_bot_switch_cancel": "The map change is cancelled: you're no longer alone (or the bot arrived).",
-  "cs2hun.duel_card_header": "1V1 DUEL",
   "cs2hun.season_winter": "{lightblue}★ Winter has arrived{default} in the CS2 HUN arena! Good duels in the cold.",
   "cs2hun.season_xmas": "{lightblue}★ Happy holidays{default} from the CS2 HUN team!",
   "cs2hun.season_newyear": "{lightblue}★ Happy New Year{default} from the CS2 HUN team! Good duels in the new year too.",

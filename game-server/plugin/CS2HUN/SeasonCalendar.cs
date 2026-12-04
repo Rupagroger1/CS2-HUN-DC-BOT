@@ -7,9 +7,6 @@ namespace CS2HUN;
 
 internal static class SeasonCalendar
 {
-    // A párbaj-kártya fejlécének téli színe: a weboldal jégkékje (website/public/season.css, --frost-2).
-    public const string Frost = "#A9D3FF";
-
     public static bool IsXmas(DateTime hungary) =>
         (hungary.Month == 11 && hungary.Day >= 15) || hungary.Month == 12 || (hungary.Month == 1 && hungary.Day <= 6);
 

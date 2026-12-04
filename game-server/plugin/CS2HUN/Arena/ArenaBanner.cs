@@ -14,7 +14,8 @@
 // - A kockákat a plugin minden képkockán újraküldi (CenterShow.cs, FrameAt): a CS2 a középső dobozt magától hamar
 //   bezárja, és a ritkán (másodpercenként) újraküldött kártya ezért összecsukódott, kifehéredett és újra kinyílt
 //   (2026-11-10, a tulajdonos videója).
-// - A sima kártya fölött is kis fejléc („1V1 PÁRBAJ”): fejléc nélkül a CS2 az „Ellenfél” sort nem mutatta (lásd Frames).
+// - 2026-11-11 és 12-05 között a sima kártya fölött kis fejléc állt („1V1 PÁRBAJ”), mert nélküle a CS2 az „Ellenfél” sort
+//   akkor nem mutatta; 2026-12-05 óta nincs (a tulajdonos: „1v1 párbaj, vedd ki a párbaj kártyából is”).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -33,9 +34,8 @@ internal enum DuelKind
 
 // A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, „1042 ELO” (bot ellen „bot”: a botnak
 // nincs ELO-ja; 2026-11-10, átnézés: korábban „1000 ELO” állt).
-// Header: a sima kártya kis fejléce („1V1 PÁRBAJ”, lásd Frames); HeaderColor: a színe (üres: szürke; télen jégkék, Season.cs).
 // Rank, RankColor: az ellenfél rangja és a rangcsoport színe (2026-12-04; üres: nincs, pl. bot).
-internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail, string Header = "", string HeaderColor = "",
+internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail,
     string Rank = "", string RankColor = "");
 
 // A különleges kör neve: „NOSCOPE KÖR”. Magyarázó mondat nincs (a tulajdonos, 2026-11-10: „A távcső nem nyílik – csípőből
@@ -85,14 +85,12 @@ internal static class ArenaBanner
         holdSeconds = Math.Clamp(holdSeconds, 2, 30);
         if (kind == DuelKind.Normal || special == null)
         {
-            // Kis fejléc a kártya fölött, mint a különleges körnél („KÜLÖNLEGES KÖR”). Nélküle a CS2 csak az első sort
-            // mutatta, az „Ellenfél” sor nem látszott (2026-11-10 és 11-11, a tulajdonos képei: „ARÉNA 1 · AWP”, ellenfél
-            // nélkül), pedig a szerver elküldte; a fejléccel kezdődő különleges kártyán ugyanez a sor mindig látszott.
-            frames.Add(new BannerFrame(0, Normal(card, White), 2));
-            frames.Add(new BannerFrame(150, Normal(card, Amber), 2));
+            // Két sor: „ARÉNA 2 · M4A1-S”, alatta az ellenfél (2026-12-05 óta „1V1 PÁRBAJ” fejléc nélkül, a tulajdonos kérése).
+            frames.Add(new BannerFrame(0, Card(card, White), 2));
+            frames.Add(new BannerFrame(150, Card(card, Amber), 2));
             for (var at = HoldStepMs; at < holdSeconds * 1000; at += HoldStepMs)
             {
-                frames.Add(new BannerFrame(at, Normal(card, Amber), at + HoldStepMs >= holdSeconds * 1000 ? 1 : 2));
+                frames.Add(new BannerFrame(at, Card(card, Amber), at + HoldStepMs >= holdSeconds * 1000 ? 1 : 2));
             }
             return frames;
         }
@@ -141,12 +139,8 @@ internal static class ArenaBanner
     }
 
     // 2026-12-04, a tulajdonos képe: „középen ezek a dolgok nézhetnének ki jobban, komolyabban, kicsit élesebben,
-    // profibban”. Tisztább rangsor: a fejléc ritkított, halvány nagybetű („1 V 1 · P Á R B A J”, mint a ranglépésnél); az
-    // aréna halványabb, a fegyver félkövér és a kártya egyetlen kiemelő színe; az ellenfél neve fehér, mellette a rangja a
+    // profibban”. Tisztább rangsor: az aréna halványabb, a fegyver félkövér és a kártya egyetlen kiemelő színe; az ellenfél neve fehér, mellette a rangja a
     // rangcsoport színében és az ELO, zárójel nélkül. Kevesebb szín (eddig fehér, borostyán és arany is), mindenhol ugyanaz.
-    private static string Normal(DuelCard card, string weaponColor) =>
-        (card.Header.Length > 0 ? $"<font class='fontSize-s' color='{(card.HeaderColor.Length > 0 ? card.HeaderColor : Grey)}'>{RankUpBanner.Spaced(card.Header)}</font><br>" : "") + Card(card, weaponColor);
-
     private static string Card(DuelCard card, string weaponColor) =>
         $"<font class='fontSize-l' color='{Grey}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'>  ·  </font>"
         + $"<font class='fontSize-l' color='{weaponColor}'><b>{card.Weapon}</b></font><br>"
