@@ -415,9 +415,23 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const embedJson = arena.buildView().embeds[0].toJSON();
     const top = (embedJson.fields ?? []).find((field) => field.name.startsWith('Toplista'))?.value ?? '';
     check('a top 3: Cili az élen, Discord-említéssel, ELO-val és ranggal (győzelem–vereség mérleg nélkül)',
-      new RegExp(`^\`1\\.\` <@${cili.id}> · \\*\\*\\d+\\*\\* ELO · (Silver|Gold|Master|Distinguished|Legendary|Supreme|Global)`, 'm').test(top)
+      new RegExp(`^\` ?1\\.\` <@${cili.id}> · \\*\\*\\d+\\*\\* ELO · (Silver|Gold|Master|Distinguished|Legendary|Supreme|Global)`, 'm').test(top)
       && !/12–0/.test(top) && !/\p{Extended_Pictographic}/u.test(top + text), top);
     check('a kártya címe a weboldalra mutat (a teljes lista és a profilok)', embedJson.url === 'https://cs2hun.hu/1v1' && !/\/1v1 toplista/.test(text), JSON.stringify(embedJson.url));
+    // 2026-12-04: a csatorna csak a kártyáé – top 10, a legutóbbi párbajok, számok és egy állandó „Tudnivalók” rész.
+    const view = arena.buildView();
+    const fieldOf = (name) => (embedJson.fields ?? []).find((field) => field.name.startsWith(name))?.value ?? '';
+    check('a legutóbbi párbajok: győztes › vesztes, fegyver, ELO, idő', /^\*\*.+\*\* › .+ · .*<t:\d+:R>$/m.test(fieldOf('Legutóbbi párbajok')), fieldOf('Legutóbbi párbajok'));
+    check('számok: párbajok az elmúlt 24 órában, toplistás játékosok, szezon', /^\d+$/.test(fieldOf('Párbajok (24 óra)'))
+      && /^\d+ játékos$/.test(fieldOf('Toplistán')) && fieldOf('Szezon').length > 0, JSON.stringify(embedJson.fields));
+    const guide = view.embeds[1]?.toJSON();
+    check('a második rész: tudnivalók (működés, ELO és rangok, parancsok, szabályok), emoji nélkül', guide?.title === 'Tudnivalók'
+      && ['Hogyan működik', 'ELO és rangok', 'Parancsok a játékban', 'Szabályok'].every((name) => guide.fields.some((field) => field.name === name))
+      && !/\p{Extended_Pictographic}/u.test(JSON.stringify(guide)) && /\+8 ELO/.test(JSON.stringify(guide)), JSON.stringify(guide));
+    check('a kártya a Discord korlátain belül (embedenként 6000 karakter, mezőnként 1024)', view.embeds.every((embed) => {
+      const json = embed.toJSON();
+      return JSON.stringify(json).length < 6000 && (json.fields ?? []).every((field) => field.value.length <= 1024);
+    }));
   });
 
   // A tulajdonos kérése (2026-11-18): az 1v1 toplista a /toplista kategóriája lett.

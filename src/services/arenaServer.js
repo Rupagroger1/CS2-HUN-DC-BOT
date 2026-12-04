@@ -44,6 +44,44 @@ const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
 const DEFAULT_TITLE = 'CS2 HUN 1v1 Aréna';
 // A kártyán a most fent lévők közül ennyi név látszik (a többiről „…és még N”).
 const CARD_PLAYERS = 8;
+// A kártya toplistája és a legutóbbi párbajok (2026-12-04: a csatorna csak a kártyáé, „nyugodtan ki lehet tölteni hasznos
+// infóval”).
+const CARD_TOP = 10;
+const CARD_DUELS = 5;
+const DAY_MS = 24 * 60 * 60_000;
+// A fegyverek olvasható neve (ugyanaz, mint a weboldalon: website/public/site.js, WEAPONS).
+const WEAPONS = {
+  ak47: 'AK-47', m4a1: 'M4A4', m4a1_silencer: 'M4A1-S', awp: 'AWP', ssg08: 'SSG 08', deagle: 'Desert Eagle', usp_silencer: 'USP-S',
+  glock: 'Glock-18', p250: 'P250', hkp2000: 'P2000', fiveseven: 'Five-SeveN', tec9: 'Tec-9', cz75a: 'CZ75', revolver: 'R8',
+  elite: 'Dual Berettas', galilar: 'Galil AR', famas: 'FAMAS', sg556: 'SG 553', aug: 'AUG', mp9: 'MP9', mac10: 'MAC-10',
+  hegrenade: 'Gránát', taser: 'Zeus', feladta: 'feladta',
+};
+// A kártya második, állandó része (a működés, a rangok, a parancsok és a szabályok; a weboldal 1v1 oldalával egyezően).
+const GUIDE_FIELDS = [
+  {
+    name: 'Hogyan működik',
+    value: 'Egy az egy elleni párbajok, minden pályán 16 arénában egyszerre. Minden párbaj után rögtön jön egy hozzád hasonló '
+      + 'ELO-jú új ellenfél. A fegyvert a kör adja: mindketten ugyanazt kapjátok, a mindkettőtök által bekapcsoltak közül (`!guns`).',
+  },
+  {
+    name: 'ELO és rangok',
+    value: 'Mindenki 0 ELO-ról, Silver I-ről indul. Egyenlő ellenfél ellen egy győzelem +8 ELO (erősebb ellen több, gyengébb '
+      + 'ellen kevesebb), fejlövésért +1. 100 ELO-nként egy rang, 1700-tól Global Elite. Rangvédelem: csak akkor esel vissza, '
+      + 'ha 25 ponttal a rangod határa alá kerülsz.',
+  },
+  {
+    name: 'Parancsok a játékban',
+    value: '`!guns` fegyverek · `!rounds` körök · `!ws` `!knife` `!gloves` skinek · `!elo` ELO és helyezés · `!top` toplista · '
+      + '`rtv` pályaszavazás · `nominate` pálya ajánlása · `!afk` szünet · `!help` minden parancs',
+  },
+  {
+    name: 'Szabályok',
+    value: 'Csalás, script és bármilyen külső segítség tilos (VAC-védett szerver, a csalókat kitiltjuk). A Discord szabályzata a '
+      + 'játékban is érvényes: nincs sértegetés és spam. Párbaj közben ne állj AFK-ba (használd az `!afk`-t). Hibát találtál? '
+      + 'Nyiss ticketet.',
+  },
+];
+const GUIDE_COLOR = 0x2b2d31;
 // Indításkor ennyi legutóbbi üzenetben keresi a bot korábbi, ottfelejtett kártyáit.
 const STRAY_SCAN_LIMIT = 30;
 // A szerveren látott pályák (a weboldal pályalistájához, cs2hun.hu/1v1#palyak). A Workshop-gyűjtemény azonosítója csak a
@@ -62,6 +100,13 @@ const COLORS = {
 };
 
 const unix = (ms) => Math.floor(Number(ms) / 1000);
+
+function weaponLabel(weapon) {
+  if (typeof weapon !== 'string' || !weapon) return null;
+  const key = weapon.toLowerCase().replace(/^weapon_/, '');
+  if (key.startsWith('knife') || key === 'bayonet') return 'kés';
+  return WEAPONS[key] ?? clip(key.toUpperCase(), 14);
+}
 
 function clip(text, max) {
   const value = String(text ?? '');
@@ -151,6 +196,8 @@ class ArenaServerService {
     // Az ELO-toplista (arenaRatings.js): a kártyán a legjobb 3 játékos.
     this.ratings = options.ratings ?? null;
     this.topThree = [];
+    // A kártya toplistája (top 10), a toplistás játékosok száma, a legutóbbi párbajok és az elmúlt 24 óra párbajai.
+    this.board = { top: [], ranked: 0, latest: [], day: 0 };
     this.now = options.now ?? (() => Date.now());
     this.timer = null;
     this.firstRunTimer = null;
@@ -261,11 +308,18 @@ class ArenaServerService {
     return this.getStatus();
   }
 
-  // A kártya top 3-a; adatbázis-hiba esetén az előző marad.
+  // A kártya toplistája (a top 3 a weboldalnak is), a legutóbbi párbajok és a számok; adatbázis-hiba esetén az előző marad.
   async refreshTopThree() {
     if (!this.ratings) return;
     try {
-      this.topThree = await this.ratings.getLeaderboard(3);
+      const top = await this.ratings.getLeaderboard(CARD_TOP);
+      const [ranked, latest, day] = await Promise.all([
+        this.ratings.countRanked?.() ?? top.length,
+        this.ratings.getLatestDuels?.(CARD_DUELS) ?? [],
+        this.ratings.countDuelsSince?.(this.now() - DAY_MS) ?? 0,
+      ]);
+      this.topThree = top.slice(0, 3);
+      this.board = { top, ranked: Number(ranked) || 0, latest: Array.isArray(latest) ? latest : [], day: Number(day) || 0 };
     } catch {
       // marad az előző
     }
@@ -319,14 +373,18 @@ class ArenaServerService {
     const fields = [{ name: 'Csatlakozás · CS2 konzol (~)', value: `\`\`\`connect ${this.displayAddress}\`\`\`` }];
     const season = this.ratings?.currentSeason?.()?.label ?? null;
     if (this.ratings) {
-      const top = this.topThree.map((player, index) => {
+      const board = this.board.top.length ? this.board.top : this.topThree;
+      const top = board.slice(0, CARD_TOP).map((player, index) => {
         // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01); a rang a védett rang (arenaTiers.js).
         const tier = tierOf(player.elo, player.tier);
-        return `\`${index + 1}.\` ${playerLabel(player)} · **${player.elo}** ELO · ${tier.name}`;
+        return `\`${String(index + 1).padStart(2, ' ')}.\` ${playerLabel(player)} · **${player.elo}** ELO · ${tier.name}`;
       });
+      const minDuels = this.ratings.minDuels ?? 10;
       fields.push({
         name: season ? `Toplista · ${season}` : 'Toplista',
-        value: top.length ? top.join('\n') : `Még senki sincs a listán: ${this.ratings.minDuels ?? 10} párbaj után kerülsz fel.`,
+        value: top.length
+          ? [...top, `-# ${Math.max(this.board.ranked, top.length)} játékos a toplistán · ${minDuels} párbaj után kerülsz fel`].join('\n')
+          : `Még senki sincs a listán: ${minDuels} párbaj után kerülsz fel.`,
       });
     }
     if (online) {
@@ -338,10 +396,29 @@ class ArenaServerService {
         fields.push({ name: 'Most a szerveren', value: lines.join('\n') });
       }
     }
+    if (this.ratings && this.board.latest.length) {
+      const lines = this.board.latest.slice(0, CARD_DUELS).map((duel) => {
+        const weapon = weaponLabel(duel.weapon);
+        const extra = [weapon, duel.headshot ? 'fejlövés' : null].filter(Boolean).join(', ');
+        const change = duel.rated ? ` · +${duel.gain}` : '';
+        return `**${cleanName(duel.winnerName) || 'Játékos'}** › ${cleanName(duel.loserName) || 'Játékos'}`
+          + `${extra ? ` · ${extra}` : ''}${change} · <t:${unix(duel.occurredAt)}:R>`;
+      });
+      fields.push({ name: 'Legutóbbi párbajok', value: lines.join('\n') });
+    }
+    if (this.ratings) {
+      fields.push(
+        { name: 'Párbajok (24 óra)', value: String(this.board.day), inline: true },
+        { name: 'Toplistán', value: `${Math.max(this.board.ranked, this.board.top.length)} játékos`, inline: true },
+        { name: 'Szezon', value: season ?? '–', inline: true },
+      );
+    }
     embed.addFields(fields);
     embed.setFooter({ text: 'cs2hun.hu/1v1 · frissítve' });
     if (status.checkedAt) embed.setTimestamp(new Date(status.checkedAt));
-    return { embeds: [embed], components: [this.linkRow()] };
+    // A második, állandó rész: tudnivalók (a csatorna csak a kártyáé, ezért kitölthető hasznos infóval).
+    const guide = new EmbedBuilder().setColor(GUIDE_COLOR).setTitle('Tudnivalók').addFields(GUIDE_FIELDS);
+    return { embeds: [embed, guide], components: [this.linkRow()] };
   }
 
   linkRow() {
@@ -367,7 +444,11 @@ class ArenaServerService {
       locked: status.info?.passwordProtected ?? null,
       list: this.listedPlayers(status).slice(0, MAX_LISTED_PLAYERS).map((player) => [player.label, player.score, Math.floor(player.durationSeconds / 60)]),
       lastOnlineAt: status.state === 'offline' ? status.lastOnlineAt : null,
-      top: this.topThree.map((player) => [player.steamId64, player.elo, player.tier, player.wins, player.losses, player.discordId, player.name]),
+      top: (this.board.top.length ? this.board.top : this.topThree)
+        .map((player) => [player.steamId64, player.elo, player.tier, player.discordId, player.name]),
+      ranked: this.board.ranked,
+      day: this.board.day,
+      latest: this.board.latest.map((duel) => [duel.winnerId, duel.loserId, duel.occurredAt, duel.gain]),
       season: this.ratings?.currentSeason?.()?.label ?? null,
     });
   }
