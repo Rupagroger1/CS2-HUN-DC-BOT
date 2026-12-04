@@ -24,8 +24,7 @@ public sealed partial class CS2HUNPlugin
         var newName = RankUpBanner.NameOf(newTier);
         player.PrintToChat(Msg("cs2hun.rankup_chat", newName, RankUpBanner.NameOf(oldTier)));
         PlayRankUpSound(player);
-        var frames = RankUpBanner.Frames(oldTier, newTier, new RankUpText(
-            Localizer["cs2hun.rankup_header"].Value, Localizer["cs2hun.rankup_group_header"].Value));
+        var frames = RankUpBanner.Frames(oldTier, newTier, Localizer["cs2hun.rankup_header"].Value);
         if (ArenaOn) ShowCenter(player, frames, priority: true);
         else player.PrintToCenterHtml(frames[^1].Html, 5);
     }

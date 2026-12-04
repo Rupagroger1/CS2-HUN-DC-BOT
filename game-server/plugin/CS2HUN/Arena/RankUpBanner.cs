@@ -3,16 +3,14 @@
 //
 //   R A N G L É P É S                 (kis fejléc: szürkéből aranyba, utána arany–borostyán csillogás)
 //   Silver Elite Master               (nagy: az új rang a rangcsoport színében; két fehér villanás, utána lüktet)
-//   Silver Elite » Silver Elite Master   (kicsi: honnan hová)
 //
-// Mindhárom sor az első kockától kint van (csak a színük változik), hogy a CS2 doboza ne változtasson méretet (a párbaj
-// kártyájánál is így, ArenaBanner.cs). A kockákat a plugin minden képkockán újraküldi (CenterShow.cs). Új rangcsoportnál
-// (pl. Silverből Gold Nova) a fejléc más („Ú J · R A N G C S O P O R T”), és még egyszer felvillan.
+// Csak ez a két sor (2026-12-05, a tulajdonos: „alul nem kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi,
+// hogy ranglépés és a rang”; az „ÚJ RANGCSOPORT” fejléc is kikerült: „nagyon hülyén hangzik”). Mindkét sor az első kockától
+// kint van (csak a színük változik), hogy a CS2 doboza ne változtasson méretet (a párbaj kártyájánál is így, ArenaBanner.cs).
+// A kockákat a plugin minden képkockán újraküldi (CenterShow.cs). Új rangcsoportnál (pl. Silverből Gold Nova) a rang még
+// egyszer felvillan.
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
-
-// A szövegek a nyelvi fájlból: „RANGLÉPÉS”, „ÚJ RANGCSOPORT”.
-internal sealed record RankUpText(string Header, string GroupHeader);
 
 internal static class RankUpBanner
 {
@@ -28,7 +26,7 @@ internal static class RankUpBanner
         "Legendary Eagle", "Legendary Eagle Master", "Supreme Master First Class", "Global Elite",
     };
 
-    // Rövid nevek az alsó sorba (a weboldal is így rövidít, site.js: SHORT).
+    // Rövid nevek a párbaj kártyájának ellenfél-sorába (a weboldal is így rövidít, site.js: SHORT).
     private static readonly Dictionary<string, string> Short = new()
     {
         ["Distinguished Master Guardian"] = "Distinguished MG",
@@ -74,44 +72,43 @@ internal static class RankUpBanner
         before is int b && after is int a && a > b && b >= 0 && a < Names.Length;
 
     // A kockák időrendben (BannerFrame, mint a párbaj kártyájánál).
-    public static List<BannerFrame> Frames(int oldTier, int newTier, RankUpText text)
+    public static List<BannerFrame> Frames(int oldTier, int newTier, string headerText)
     {
         oldTier = Math.Clamp(oldTier, 0, Names.Length - 1);
         newTier = Math.Clamp(newTier, 0, Names.Length - 1);
         var (accent, light) = Colors(newTier);
         var newGroup = GroupOf(newTier) != GroupOf(oldTier);
-        var header = Spaced(newGroup ? text.GroupHeader : text.Header);
+        var header = Spaced(headerText);
         var title = NameOf(newTier);
         var size = title.Length <= 14 ? "fontSize-xl" : title.Length <= 22 ? "fontSize-l" : "fontSize-m";
-        var path = $"{ShortOf(NameOf(oldTier))} » {ShortOf(title)}";
 
         var frames = new List<BannerFrame>();
         var at = 0;
-        void Add(string headerColor, string titleColor, string pathColor, int stepMs)
+        void Add(string headerColor, string titleColor, int stepMs)
         {
-            frames.Add(new BannerFrame(at, Html(header, headerColor, title, size, titleColor, path, pathColor), 2));
+            frames.Add(new BannerFrame(at, Html(header, headerColor, title, size, titleColor), 2));
             at += stepMs;
         }
 
         // Belépő: a sötétből előtűnik, két fehér villanás (új rangcsoportnál három), utána a rang színe.
-        Add(Dim, Dim, Dim, StepMs);
-        Add(Grey, Grey, Dim, StepMs);
-        Add(Gold, White, Dim, StepMs);
-        Add(Gold, light, Dim, StepMs);
-        Add(Amber, accent, Dim, StepMs);
-        Add(Gold, White, Grey, StepMs);
-        Add(Amber, accent, Grey, StepMs);
+        Add(Dim, Dim, StepMs);
+        Add(Grey, Grey, StepMs);
+        Add(Gold, White, StepMs);
+        Add(Gold, light, StepMs);
+        Add(Amber, accent, StepMs);
+        Add(Gold, White, StepMs);
+        Add(Amber, accent, StepMs);
         if (newGroup)
         {
-            Add(White, White, Grey, StepMs);
-            Add(Gold, light, Grey, StepMs);
+            Add(White, White, StepMs);
+            Add(Gold, light, StepMs);
         }
         // Csillogás a kint maradás végéig: a fejléc arany–borostyán, a rang a csoport két árnyalata.
         var pulse = 0;
         while (at < TotalMs)
         {
             var even = pulse++ % 2 == 0;
-            Add(even ? Amber : Gold, even ? light : accent, Grey, ShimmerMs);
+            Add(even ? Amber : Gold, even ? light : accent, ShimmerMs);
         }
         frames[^1] = frames[^1] with { Seconds = 1 };
         return frames;
@@ -119,13 +116,12 @@ internal static class RankUpBanner
 
     public static string ShortOf(string name) => Short.TryGetValue(name, out var s) ? s : name;
 
-    // „RANGLÉPÉS” → „R A N G L É P É S”, „ÚJ RANGCSOPORT” → „Ú J · R A N G C S O P O R T” (a HTML a több szóközt egynek
+    // „RANGLÉPÉS” → „R A N G L É P É S”, „1V1 PÁRBAJ” → „1 V 1 · P Á R B A J” (a HTML a több szóközt egynek
     // veszi, ezért a szavak közé pont kerül).
     public static string Spaced(string text) =>
         string.Join(" · ", text.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => string.Join(" ", word.ToCharArray())));
 
-    private static string Html(string header, string headerColor, string title, string size, string titleColor, string path, string pathColor) =>
+    private static string Html(string header, string headerColor, string title, string size, string titleColor) =>
         $"<font class='fontSize-s' color='{headerColor}'>{header}</font><br>"
-        + $"<font class='{size}' color='{titleColor}'><b>{title}</b></font><br>"
-        + $"<font class='fontSize-s' color='{pathColor}'>{path}</font>";
+        + $"<font class='{size}' color='{titleColor}'><b>{title}</b></font>";
 }
