@@ -6,13 +6,25 @@
 // villogtak. Most a TAB lenyomásakor egyszer, és fél másodperc múlva még egyszer (ha a tábla az elsőnél még nem nyílt
 // meg), utána az elengedésig nem. A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen
 // (scripts/arena-core-test).
+//
+// 2026-12-04 (a tulajdonos: „ha hirtelen megnyomom a TAB-ot, még most is egy kicsit megvillannak a rangok”): a CS2 táblája
+// (scoreboard.js, „skillgroup”) a rangképet csak akkor mutatja, ha a játék a rangot „felfedettnek” tudja; enélkül elrejti.
+// A TAB lenyomásakor a tábla azonnal kinyílik, a felfedő üzenet viszont csak egy oda-vissza út (ping) múlva ér oda: addig a
+// rangképek rejtve vannak, utána előugranak – ez a villanás. (A szerver által küldött rangérték közben végig jó: a mérés
+// szerint „a küldés után is átírva: senkinél”.) Ezért most a TAB nélkül is megy egy felfedő üzenet másodpercenként: a
+// csukott táblán ez semmit nem rajzol (a rangkép csak értékváltozáskor rajzolódik újra), de a felfedés így már ott van,
+// mire a TAB-ot lenyomja. Lenyomva tartva marad a régi (lenyomáskor és fél mp múlva), mert a minden képkockás küldés idején
+// villogtak.
 namespace CS2HUN;
 
 internal sealed class RankRevealGate
 {
     public const long ResendAfterMs = 500;
+    // TAB nélkül ennyi időnként (a felfedés előre, hogy lenyomáskor ne ugorjanak elő a rangképek).
+    public const long IdleRevealMs = 1000;
 
     private readonly Dictionary<ulong, (long Since, bool Resent)> _held = new();
+    private readonly Dictionary<ulong, long> _lastSent = new();
 
     // true: most kell elküldeni ennek a játékosnak a felfedő üzenetet.
     public bool ShouldReveal(ulong id, bool holdsTab, long nowMs)
@@ -20,20 +32,44 @@ internal sealed class RankRevealGate
         if (!holdsTab)
         {
             _held.Remove(id);
-            return false;
+            if (_lastSent.TryGetValue(id, out var last) && nowMs - last < IdleRevealMs) return false;
+            return Sent(id, nowMs);
         }
         if (!_held.TryGetValue(id, out var hold))
         {
             _held[id] = (nowMs, false);
-            return true;
+            return Sent(id, nowMs);
         }
         if (!hold.Resent && nowMs - hold.Since >= ResendAfterMs)
         {
             _held[id] = (hold.Since, true);
-            return true;
+            return Sent(id, nowMs);
         }
         return false;
     }
 
-    public void Forget(ulong id) => _held.Remove(id);
+    private bool Sent(ulong id, long nowMs)
+    {
+        _lastSent[id] = nowMs;
+        return true;
+    }
+
+    public void Forget(ulong id)
+    {
+        _held.Remove(id);
+        _lastSent.Remove(id);
+    }
+}
+
+// Mi kerüljön a táblára rangként (CS2HUN.cs, ApplyScoreboard). 2026-12-04, a tulajdonos: „sokszor a botra is akar adni
+// rangot”: a CS2 a kilépett játékos helyét (a játékos-entitást) újra kiosztja, és a bot vagy az új belépő az előző rangját
+// örökölhette, mert ezeket a mezőket a plugin nem írta. Most a botnál és a még ELO nélküli játékosnál is írja: 0 (a tábla
+// 0-nál nem mutat rangképet).
+internal static class ScoreboardRanks
+{
+    public const int Wins = 10;
+
+    // (rang 1–18, győzelmek); (0, 0) = nincs rangkép.
+    public static (int Ranking, int Wins) For(bool isBot, int? tier) =>
+        isBot || tier is not int t ? (0, 0) : (Math.Clamp(t, 0, 17) + 1, Wins);
 }

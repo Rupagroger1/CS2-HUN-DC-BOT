@@ -330,15 +330,20 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     // A CS2 maga is írja ezeket a mezőket (pl. csapatváltáskor; a K4-Arenas minden körben csapatot vált): 2026-11-07-én a
     // csak frissítéskor és körkezdéskor beírt rang nem látszott. Ezért a képkocka-figyelő folyamatosan ellenőrzi, és csak
     // ha eltér, írja vissza (ahogy a működő rang-pluginok, pl. a partiusfabaa/cs2-ranks FakeRank modulja).
-    private const int ScoreboardWins = 10;
+    private const int ScoreboardWins = ScoreboardRanks.Wins;
 
     private void ApplyScoreboard(CCSPlayerController player)
     {
         if (!Config.ShowEloOnScoreboard || !player.IsValid) return;
-        if (!_stats.TryGetValue(player.SteamID, out var stats) || stats.Elo is not int elo) return;
+        // A bot és a még ELO nélküli játékos: nincs rangkép (ne maradjon ott a hely előző gazdájáé; RankRevealGate.cs).
+        if (player.IsBot || !_stats.TryGetValue(player.SteamID, out var stats) || stats.Elo is not int elo)
+        {
+            ClearScoreboardRank(player);
+            return;
+        }
         var premier = Config.ScoreboardRank == "premier";
         sbyte type = premier ? (sbyte)11 : (sbyte)12;
-        var value = premier ? elo : stats.Tier is int tier and >= 0 and <= 17 ? tier + 1 : SkillGroupOf(elo);
+        var value = premier ? elo : ScoreboardRanks.For(false, stats.Tier is int tier and >= 0 and <= 17 ? tier : SkillGroupOf(elo) - 1).Ranking;
         NoteRankOverwrite(player, type, value);
         if (player.CompetitiveRankType != type)
         {
@@ -353,6 +358,20 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (player.CompetitiveWins != ScoreboardWins)
         {
             player.CompetitiveWins = ScoreboardWins;
+            Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
+        }
+    }
+
+    private static void ClearScoreboardRank(CCSPlayerController player)
+    {
+        if (player.CompetitiveRanking != 0)
+        {
+            player.CompetitiveRanking = 0;
+            Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveRanking");
+        }
+        if (player.CompetitiveWins != 0)
+        {
+            player.CompetitiveWins = 0;
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_iCompetitiveWins");
         }
     }
@@ -436,6 +455,11 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
                     ApplyScoreboard(player);
                     ApplyRoleBadge(player);
                     ApplyIconTest(player);
+                }
+                // A bot sosem kap rangképet (2026-12-04, a tulajdonos képe: „sokszor a botra is akar adni rangot”).
+                foreach (var bot in Utilities.GetPlayers())
+                {
+                    if (bot is { IsValid: true, IsBot: true }) ApplyScoreboard(bot);
                 }
             }
             catch (Exception)
