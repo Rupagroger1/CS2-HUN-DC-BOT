@@ -127,15 +127,16 @@ internal sealed class BrandPlanner
     // A felirat nélküli arénák, okokkal (a naplóba).
     public List<string> Missing { get; } = new();
 
-    // A jelöltek a választás sorrendjében: az oldalfal közepe (110, 140, 90, 170 egységgel a padló fölött, előbb a
-    // pozitív világtengely felőli oldalon), a kezdőhely mögötti fal (magasabban, hogy a középső fedezék fölött is
+    // A jelöltek a választás sorrendjében: az oldalfal közepe (110, 140, 90, 75, 60, 170 egységgel a padló fölött, előbb a
+    // pozitív világtengely felőli oldalon; a 75 és a 60 2026-12-05 óta: am_winterbound, a tulajdonos képe: „ez még mindig
+    // rossz helyen van, kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat az ablak fölé, 170-re került), a kezdőhely mögötti fal (magasabban, hogy a középső fedezék fölött is
     // látsszon), végül az oldalfal a középtől a kezdőhelyek felé eltolva.
     public static readonly IReadOnlyList<Candidate> Candidates = BuildCandidates();
 
     private static List<Candidate> BuildCandidates()
     {
         var list = new List<Candidate>();
-        foreach (var height in new[] { 110f, 140f, 90f, 170f })
+        foreach (var height in new[] { 110f, 140f, 90f, 75f, 60f, 170f })
         {
             foreach (var sign in new[] { 1, -1 })
             {
@@ -501,6 +502,21 @@ internal sealed class BrandPlanner
         var spread = maxResidual - residuals.Min();
         if (spread > tolerance) return (null, "egyenetlen");
         if (MathF.Abs(b) > 0.36f || MathF.Abs(c) > 0.7f) return (null, "dőlés");
+
+        // Az alacsony jelöltek (75, 60) csak igazi falra mehetnek, nem egy alacsony válaszfalra vagy korlátra: a fal a felirat
+        // fölött is folytatódik (150, 200 vagy 250 egységgel a padló fölött legalább egy helyen fal van; az ablak fölötti
+        // falrész is számít). Különben a két arénát elválasztó alacsony falra kerülhetne (2026-12-05).
+        if (candidate.Side && candidate.Height < 90f)
+        {
+            var tall = false;
+            foreach (var above in new[] { 150f, 200f, 250f })
+            {
+                var point = hitPoint + up * (frame.FloorZ + above - z);
+                var hit = Trace(point + n0 * Probe, point - n0 * Probe);
+                if (hit.Hit && hit.Normal.Dot(n0) >= 0.3f) { tall = true; break; }
+            }
+            if (!tall) return (null, "alacsony fal");
+        }
 
         // A sík a fal dőlésével; a felirat a legjobban kiugró pont elé kerül, 1,5 egységgel.
         var axisRight = (right + n0 * b).Normalized();

@@ -217,6 +217,28 @@ internal static class BrandScenarios
                 Describe(sign));
         }
 
+        // 3b. am_winterbound (2026-12-05, a tulajdonos képe: „ez még mindig rossz helyen van, kerüljön lentebb, középre”): az
+        //     oldalfalak közepén ablak (95 és 230 között, 120 széles), a felirat ezért eddig az ablak fölé, 170-re került.
+        //     Most az ablak alá: középre, lentebb, az ablakba nem lóg bele.
+        {
+            var world = new FakeWorld().Room(0, 0, 200f, 800f, plusX: false, minusX: false);
+            foreach (var sign in new[] { 1f, -1f })
+            {
+                var (x0, x1) = sign > 0 ? (200f, 232f) : (-232f, -200f);
+                world.Add(Brush.Box(x0, -832f, 0f, x1, 832f, 95f));
+                world.Add(Brush.Box(x0, -832f, 230f, x1, 832f, 320f));
+                world.Add(Brush.Box(x0, -832f, 95f, x1, -60f, 230f));
+                world.Add(Brush.Box(x0, 60f, 95f, x1, 832f, 230f));
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(new[] { Arena(1, 0, 0, 800f) });
+            var sign1 = plan.GetValueOrDefault(0);
+            var (ok, detail) = sign1 == null ? (false, "nincs felirat") : Flush(world, sign1, 4f);
+            check("felirat (ablak a fal közepén): az ablak alá kerül, középre, nem fölé (am_winterbound)",
+                ok && sign1 != null && sign1.Key.Contains("közép") && !sign1.Key.Contains("170") && sign1.Center.Z + Height / 2f <= 95f
+                && MathF.Abs(sign1.Center.Y) < 1f, Describe(sign1) + " " + detail + " / " + string.Join(" | ", planner.Notes));
+        }
+
         // 4. A 3. kép: alacsony (100 magas) oldalfalak, a középen a CT felé tolt nagy fedezék (240 × 240, 200 magas),
         //    magas végfalak; az arénák egymás mellett 600 egységenként. A felirat nem kerülhet a fedezékre és a szomszéd
         //    aréna falára sem: a kezdőhely mögötti falra kerül, és a túloldali kezdőhelyről a fedezék fölött is látszik.
