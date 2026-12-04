@@ -56,32 +56,6 @@ const WEAPONS = {
   elite: 'Dual Berettas', galilar: 'Galil AR', famas: 'FAMAS', sg556: 'SG 553', aug: 'AUG', mp9: 'MP9', mac10: 'MAC-10',
   hegrenade: 'Gránát', taser: 'Zeus', feladta: 'feladta',
 };
-// A kártya második, állandó része (a működés, a rangok, a parancsok és a szabályok; a weboldal 1v1 oldalával egyezően).
-const GUIDE_FIELDS = [
-  {
-    name: 'Hogyan működik',
-    value: 'Egy az egy elleni párbajok, minden pályán 16 arénában egyszerre. Minden párbaj után rögtön jön egy hozzád hasonló '
-      + 'ELO-jú új ellenfél. A fegyvert a kör adja: mindketten ugyanazt kapjátok, a mindkettőtök által bekapcsoltak közül (`!guns`).',
-  },
-  {
-    name: 'ELO és rangok',
-    value: 'Mindenki 0 ELO-ról, Silver I-ről indul. Egyenlő ellenfél ellen egy győzelem +8 ELO (erősebb ellen több, gyengébb '
-      + 'ellen kevesebb), fejlövésért +1. 100 ELO-nként egy rang, 1700-tól Global Elite. Rangvédelem: csak akkor esel vissza, '
-      + 'ha 25 ponttal a rangod határa alá kerülsz.',
-  },
-  {
-    name: 'Parancsok a játékban',
-    value: '`!guns` fegyverek · `!rounds` körök · `!ws` `!knife` `!gloves` skinek · `!elo` ELO és helyezés · `!top` toplista · '
-      + '`rtv` pályaszavazás · `nominate` pálya ajánlása · `!afk` szünet · `!help` minden parancs',
-  },
-  {
-    name: 'Szabályok',
-    value: 'Csalás, script és bármilyen külső segítség tilos (VAC-védett szerver, a csalókat kitiltjuk). A Discord szabályzata a '
-      + 'játékban is érvényes: nincs sértegetés és spam. Párbaj közben ne állj AFK-ba (használd az `!afk`-t). Hibát találtál? '
-      + 'Nyiss ticketet.',
-  },
-];
-const GUIDE_COLOR = 0x2b2d31;
 // Indításkor ennyi legutóbbi üzenetben keresi a bot korábbi, ottfelejtett kártyáit.
 const STRAY_SCAN_LIMIT = 30;
 // A szerveren látott pályák (a weboldal pályalistájához, cs2hun.hu/1v1#palyak). A Workshop-gyűjtemény azonosítója csak a
@@ -416,9 +390,8 @@ class ArenaServerService {
     embed.addFields(fields);
     embed.setFooter({ text: 'cs2hun.hu/1v1 · frissítve' });
     if (status.checkedAt) embed.setTimestamp(new Date(status.checkedAt));
-    // A második, állandó rész: tudnivalók (a csatorna csak a kártyáé, ezért kitölthető hasznos infóval).
-    const guide = new EmbedBuilder().setColor(GUIDE_COLOR).setTitle('Tudnivalók').addFields(GUIDE_FIELDS);
-    return { embeds: [embed, guide], components: [this.linkRow()] };
+    // A „Tudnivalók” rész 2026-12-04-én lekerült (a tulajdonos: „ez a tudnivalók rész nem kell”).
+    return { embeds: [embed], components: [this.linkRow()] };
   }
 
   linkRow() {
