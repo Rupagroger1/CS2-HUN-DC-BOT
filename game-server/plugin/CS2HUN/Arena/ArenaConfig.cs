@@ -108,9 +108,24 @@ public sealed class ArenaBrandingConfig
     // szöveg közepe ennyire van, a zászló sávjai fölötte és alatta).
     [JsonPropertyName("Height")] public float Height { get; set; } = 110f;
 
-    // Betűméret (px) és méretarány (egység/px): 64 × 0,25 = 16 egység magas betűk.
-    [JsonPropertyName("FontSize")] public float FontSize { get; set; } = 64f;
-    [JsonPropertyName("WorldUnitsPerPx")] public float WorldUnitsPerPx { get; set; } = 0.25f;
+    // Betűméret (px) és méretarány (egység/px): 112 × 0,16 ≈ 18 egység magas betűk. A nagyobb px-méret élesebb betű
+    // (2026-12-04, a tulajdonos: „legyen éles”; előtte 64 × 0,25).
+    [JsonPropertyName("FontSize")] public float FontSize { get; set; } = 112f;
+    [JsonPropertyName("WorldUnitsPerPx")] public float WorldUnitsPerPx { get; set; } = 0.16f;
+
+    // A felirat (nem a sávok) betűtípusa; ha a játékos gépén nincs meg, a játék alapbetűje. Üres: az alapbetű.
+    [JsonPropertyName("FontName")] public string FontName { get; set; } = "Arial Black";
+
+    // Árnyék a felirat mögött (mélység): szín és átlátszatlanság (0–255).
+    [JsonPropertyName("Shadow")] public bool Shadow { get; set; } = true;
+    [JsonPropertyName("ShadowColor")] public string ShadowColor { get; set; } = "#000000";
+    [JsonPropertyName("ShadowAlpha")] public int ShadowAlpha { get; set; } = 170;
+
+    // Csillanás (2026-12-04, a tulajdonos: „legyen benne valami csillogás”): egy fénylő jel pár másodpercenként végigfut a
+    // betűkön, majd egy betűn felvillan.
+    [JsonPropertyName("Sparkle")] public bool Sparkle { get; set; } = true;
+    [JsonPropertyName("SparkleText")] public string SparkleText { get; set; } = "\u2726";
+    [JsonPropertyName("SparkleColor")] public string SparkleColor { get; set; } = "#FFF4C2";
 
     // A magyar zászló színei (a tulajdonos kérése, 2026-12-01: „felülről piros, utána fehér, alul zöld”): egy felirat csak
     // egyszínű lehet, ezért a fehér szöveg fölé egy piros, alá egy zöld sáv kerül (BarText). Flag: false = egyszínű (Color).

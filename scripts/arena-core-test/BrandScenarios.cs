@@ -1,0 +1,281 @@
+// A CS2HUN.HU falfelirat helyének próbája kamu pályákon (Arena/BrandGeometry.cs). A pálya domború testekből (síkokkal
+// határolt „brush”-okból) áll, a sugárkövetés ezeken fut, mint a játékban. A három hibás eset (2026-12-04, a tulajdonos
+// képei): mélyedés és kiugrás az oldalfalon, ferde (dőlő és görbe) havas fal, a középső nagy fedezék.
+using CS2HUN.Arena;
+
+internal sealed class Brush
+{
+    public readonly List<(V3 N, float D)> Planes = new();
+
+    public Brush Plane(V3 normal, V3 point)
+    {
+        var n = normal.Normalized();
+        Planes.Add((n, n.Dot(point)));
+        return this;
+    }
+
+    public static Brush Box(float x0, float y0, float z0, float x1, float y1, float z1) => new Brush()
+        .Plane(new V3(1, 0, 0), new V3(x1, 0, 0)).Plane(new V3(-1, 0, 0), new V3(x0, 0, 0))
+        .Plane(new V3(0, 1, 0), new V3(0, y1, 0)).Plane(new V3(0, -1, 0), new V3(0, y0, 0))
+        .Plane(new V3(0, 0, 1), new V3(0, 0, z1)).Plane(new V3(0, 0, -1), new V3(0, 0, z0));
+
+    public bool Contains(V3 p) => Planes.All(pl => pl.N.Dot(p) <= pl.D + 0.01f);
+
+    // A sugár (a → b) belépése: t ∈ [0, 1] és a belépő sík normálja, vagy null.
+    public (float T, V3 N)? Enter(V3 a, V3 b)
+    {
+        var d = b - a;
+        float enter = 0f, exit = 1f;
+        V3? normal = null;
+        foreach (var (n, dist) in Planes)
+        {
+            var denom = n.Dot(d);
+            var gap = dist - n.Dot(a);
+            if (MathF.Abs(denom) < 1e-6f)
+            {
+                if (gap < 0f) return null;
+                continue;
+            }
+            var t = gap / denom;
+            if (denom < 0f)
+            {
+                if (t > enter) { enter = t; normal = n; }
+            }
+            else if (t < exit) exit = t;
+            if (enter > exit) return null;
+        }
+        return normal is { } hitNormal ? (enter, hitNormal) : null;
+    }
+}
+
+internal sealed class FakeWorld
+{
+    public readonly List<Brush> Brushes = new();
+    public int Rays;
+
+    public FakeWorld Add(Brush brush)
+    {
+        Brushes.Add(brush);
+        return this;
+    }
+
+    public RayHit Trace(V3 a, V3 b)
+    {
+        Rays++;
+        if (Brushes.Any(brush => brush.Contains(a))) return new RayHit(true, 0f, new V3());
+        var best = 1f;
+        var normal = new V3();
+        foreach (var brush in Brushes)
+        {
+            if (brush.Enter(a, b) is { } hit && hit.T < best)
+            {
+                best = hit.T;
+                normal = hit.N;
+            }
+        }
+        return new RayHit(false, best, normal);
+    }
+
+    // Egy téglalap alakú terem (x: ±halfWidth, y: ±halfLength) a (cx, cy) körül: padló, négy fal, a kezdőhelyek az y
+    // tengelyen. A falak 32 vastagok; a walls dönti el, melyik falat rakja ki (a ferde/görbe falat a próba külön adja).
+    public FakeWorld Room(float cx, float cy, float halfWidth, float halfLength, float wallHeight = 320f, bool plusX = true,
+        bool minusX = true, float sideHeight = -1f)
+    {
+        var side = sideHeight < 0 ? wallHeight : sideHeight;
+        Add(Brush.Box(cx - halfWidth - 64, cy - halfLength - 64, -32, cx + halfWidth + 64, cy + halfLength + 64, 0));
+        if (plusX) Add(Brush.Box(cx + halfWidth, cy - halfLength - 32, 0, cx + halfWidth + 32, cy + halfLength + 32, side));
+        if (minusX) Add(Brush.Box(cx - halfWidth - 32, cy - halfLength - 32, 0, cx - halfWidth, cy + halfLength + 32, side));
+        Add(Brush.Box(cx - halfWidth - 32, cy + halfLength, 0, cx + halfWidth + 32, cy + halfLength + 32, wallHeight));
+        Add(Brush.Box(cx - halfWidth - 32, cy - halfLength - 32, 0, cx + halfWidth + 32, cy - halfLength, wallHeight));
+        return this;
+    }
+}
+
+internal static class BrandScenarios
+{
+    // A felirat mérete a játék alapbeállításával (112 × 0,16; zászlós sávokkal), ahogy az ArenaBranding.cs számolja.
+    private const float Em = 112f * 0.16f;
+    private static readonly float Width = MathF.Max(BrandGeometry.EstimateWidthEm("CS2HUN.HU"), BrandGeometry.EstimateWidthEm("▬▬▬▬▬▬▬")) * Em;
+    private static readonly float Height = 2f * Em * 0.9f + Em;
+
+    private static ArenaSpots Arena(int number, float x, float y, float halfLength, float spawnInset = 100f) =>
+        new(number, new[] { new SpawnSpot(number * 2, true, x, y + halfLength - spawnInset, 8f, 270f) },
+            new[] { new SpawnSpot(number * 2 + 1, false, x, y - halfLength + spawnInset, 8f, 90f) });
+
+    // A felirat nem lóg bele a falba (a síkja előtt a felirat területén semmi), és legfeljebb maxGap-re van a faltól.
+    private static (bool Ok, string Detail) Flush(FakeWorld world, SignPlacement sign, float maxGap)
+    {
+        for (var i = 0; i <= 10; i++)
+        {
+            for (var j = 0; j <= 4; j++)
+            {
+                var u = (i / 10f - 0.5f) * Width;
+                var v = (j / 4f - 0.5f) * Height;
+                var front = sign.At(u, v, 30f);
+                var behind = world.Trace(front, sign.At(u, v, 0f));
+                if (behind.StartSolid || behind.Hit) return (false, $"belelóg ({u:0},{v:0})");
+                var wall = world.Trace(front, sign.At(u, v, -maxGap));
+                if (!wall.Hit) return (false, $"messze a faltól ({u:0},{v:0})");
+            }
+        }
+        return (true, "");
+    }
+
+    private static string Describe(SignPlacement? sign) => sign == null ? "nincs" : $"{sign.Key} {sign.Center} n{sign.Normal.X:0.00},{sign.Normal.Y:0.00},{sign.Normal.Z:0.00} views {sign.Views} gap {sign.Gap:0.0}";
+
+    public static void Run(Action<string, bool, string> check)
+    {
+        // Szögek: a felirat síkjából számolt szög visszaadja ugyanazt a síkot (a játék így forgatja a point_worldtextet).
+        var angleOk = true;
+        var random = new Random(3);
+        for (var k = 0; k < 200 && angleOk; k++)
+        {
+            var right = new V3((float)random.NextDouble() * 2 - 1, (float)random.NextDouble() * 2 - 1, ((float)random.NextDouble() * 2 - 1) * 0.3f).Normalized();
+            var guess = new V3(0, 0, 1);
+            var up = (guess - right * guess.Dot(right)).Normalized();
+            var normal = right.Cross(up);
+            var (pitch, yaw, roll) = BrandGeometry.AnglesFor(right, up, normal);
+            var (f, l, u) = BrandGeometry.VectorsFor(pitch, yaw, roll);
+            angleOk = (f - right).Length < 1e-3f && (l - up).Length < 1e-3f && (u - normal).Length < 1e-3f;
+        }
+        var (wp, wy, wr) = BrandGeometry.AnglesFor(new V3(0, -1, 0), new V3(0, 0, 1), new V3(-1, 0, 0));
+        check("felirat: a szög visszaadja a felirat síkját; az x+ falon (néző +x felé) 0, -90, 90 (mint a régi változatban)",
+            angleOk && MathF.Abs(wp) < 0.01f && MathF.Abs(wy + 90f) < 0.01f && MathF.Abs(wr - 90f) < 0.01f, $"{wp} {wy} {wr}");
+
+        // 1. Sima terem, 16 egyforma aréna (4 × 4, 3000 egységenként): mindenhol ugyanott, az x+ oldalfal közepén.
+        {
+            var world = new FakeWorld();
+            var arenas = new List<ArenaSpots>();
+            for (var a = 0; a < 16; a++)
+            {
+                var (cx, cy) = (a % 4 * 3000f, a / 4 * 3000f);
+                world.Room(cx, cy, 200f, 800f);
+                arenas.Add(Arena(a + 1, cx, cy, 800f));
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(arenas);
+            var first = plan.GetValueOrDefault(0);
+            var same = plan.Count == 16 && plan.All(p => MathF.Abs(p.Value.Center.X - (p.Key % 4 * 3000f + 198.5f)) < 0.6f
+                && MathF.Abs(p.Value.Center.Y - p.Key / 4 * 3000f) < 0.6f && MathF.Abs(p.Value.Center.Z - 110f) < 0.6f
+                && p.Value.Key == "oldalfal+ közép 110");
+            check("felirat: sima teremben mind a 16 arénán ugyanott (az x+ oldalfal közepén, 110 magasan, 1,5-re a faltól)",
+                same && planner.ChosenKey == "oldalfal+ közép 110", Describe(first) + " / " + string.Join(" | ", planner.Notes));
+            var (ok, detail) = first == null ? (false, "nincs") : Flush(world, first, 4f);
+            check("felirat: sima falon a falra simul, nem lóg bele", ok, detail);
+            check($"felirat: a keresés gyors (16 arénán {planner.Traces} sugár)", planner.Traces < 20000, planner.Traces.ToString());
+        }
+
+        // 2. Az 1. kép: az oldalfalak alsó része 24 egységgel kiugrik (a lépcső 125 magasan), a fal közepén egy mélyedés,
+        //    a kezdőhely és a közép között egy pillér. A felirat nem lóghat át a lépcsőn, a mélyedésen vagy a pilléren.
+        {
+            var world = new FakeWorld().Room(0, 0, 200f, 800f);
+            foreach (var sign in new[] { 1f, -1f })
+            {
+                world.Add(Brush.Box(sign > 0 ? 176f : -200f, -800f, 0f, sign > 0 ? 200f : -176f, 800f, 125f));
+                // Pillér 300 egységre a középtől (mindkét irányban).
+                world.Add(Brush.Box(sign > 0 ? 170f : -200f, 280f, 0f, sign > 0 ? 200f : -170f, 330f, 320f));
+                world.Add(Brush.Box(sign > 0 ? 170f : -200f, -330f, 0f, sign > 0 ? 200f : -170f, -280f, 320f));
+            }
+            // A felső fal közepén egy 120 széles, 40 mély mélyedés (a falat kivágni nem tudjuk: a mélyedés két oldala
+            // kiugrásként: a közép 40-nel hátrébb van, mint a két szél).
+            var world2 = new FakeWorld().Room(0, 0, 240f, 800f);
+            world2.Add(Brush.Box(200f, -800f, 0f, 240f, -60f, 320f)).Add(Brush.Box(200f, 60f, 0f, 240f, 800f, 320f));
+            world2.Add(Brush.Box(-240f, -800f, 0f, -200f, -60f, 320f)).Add(Brush.Box(-240f, 60f, 0f, -200f, 800f, 320f));
+            foreach (var (name, w) in new[] { ("lépcsős fal + pillérek", world), ("mélyedés a fal közepén", world2) })
+            {
+                var planner = new BrandPlanner(w.Trace, Width, Height);
+                var plan = planner.Plan(new[] { Arena(1, 0, 0, 800f) });
+                var sign = plan.GetValueOrDefault(0);
+                var (ok, detail) = sign == null ? (false, "nincs felirat") : Flush(w, sign, 4f);
+                check($"felirat ({name}): sík falrészre kerül, nem lóg át a lépcsőn/mélyedésen", ok,
+                    Describe(sign) + " " + detail + " / " + string.Join(" | ", planner.Notes));
+            }
+        }
+
+        // 3. A 2. kép: ferde (dőlő) havas fal: az x+ fal alja jön be a terembe (alul 100-nál, 300 magasan 205-nél), és egy
+        //    görbe fal (sokszögként, a közepe 40-nel bejjebb) a másik oldalon. A felirat a dőlő falra simul, nem lóg bele.
+        {
+            var world = new FakeWorld().Room(0, 0, 200f, 800f, plusX: false, minusX: false);
+            // Dőlő fal: a fal síkja x = 100 + 0,35·z (alul van közelebb, mint egy hófal).
+            world.Add(new Brush().Plane(new V3(-1f, 0f, 0.35f), new V3(100f, 0f, 0f)).Plane(new V3(1, 0, 0), new V3(400f, 0, 0))
+                .Plane(new V3(0, 1, 0), new V3(0, 832f, 0)).Plane(new V3(0, -1, 0), new V3(0, -832f, 0))
+                .Plane(new V3(0, 0, 1), new V3(0, 0, 320f)).Plane(new V3(0, 0, -1), new V3(0, 0, 0)));
+            // Görbe fal a -x oldalon: 20 széles függőleges darabok, x = -200 + y²/(2·400) (a közepe jön legjobban be).
+            for (var y = -800f; y < 800f; y += 20f)
+            {
+                var mid = y + 10f;
+                var face = -160f - MathF.Min(mid * mid / 800f, 40f);
+                world.Add(Brush.Box(-420f, y, 0f, face, y + 20f, 320f));
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(new[] { Arena(1, 0, 0, 800f) });
+            var sign = plan.GetValueOrDefault(0);
+            var (ok, detail) = sign == null ? (false, "nincs felirat") : Flush(world, sign, 6f);
+            check("felirat (ferde és görbe havas fal): a falra simul, nem lóg bele", ok, Describe(sign) + " " + detail + " / " + string.Join(" | ", planner.Notes));
+            check("felirat (dőlő fal): a felirat a fallal együtt dől (a teteje hátrébb van)",
+                sign != null && sign.Key.StartsWith("oldalfal+") && sign.Up.X > 0.25f && sign.Up.X < 0.45f && MathF.Abs(sign.Normal.Z) > 0.25f,
+                Describe(sign));
+        }
+
+        // 4. A 3. kép: alacsony (100 magas) oldalfalak, a középen a CT felé tolt nagy fedezék (240 × 240, 200 magas),
+        //    magas végfalak; az arénák egymás mellett 600 egységenként. A felirat nem kerülhet a fedezékre és a szomszéd
+        //    aréna falára sem: a kezdőhely mögötti falra kerül, és a túloldali kezdőhelyről a fedezék fölött is látszik.
+        {
+            var world = new FakeWorld();
+            var arenas = new List<ArenaSpots>();
+            for (var a = 0; a < 4; a++)
+            {
+                var cx = a * 600f;
+                world.Room(cx, 0f, 200f, 700f, wallHeight: 420f, sideHeight: 100f);
+                world.Add(Brush.Box(cx - 120f, 60f, 0f, cx + 120f, 300f, 200f));
+                arenas.Add(Arena(a + 1, cx, 0f, 700f));
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(arenas);
+            var sign = plan.GetValueOrDefault(0);
+            var behindSpawn = plan.Count == 4 && plan.Values.All(s => MathF.Abs(s.Center.Y) > 690f && s.Key.StartsWith("végfal"));
+            check("felirat (középső fedezék, alacsony oldalfal): a kezdőhely mögötti falra kerül, nem a fedezékre",
+                behindSpawn, Describe(sign) + " / " + string.Join(" | ", planner.Notes));
+            var (ok, detail) = sign == null ? (false, "nincs felirat") : Flush(world, sign, 4f);
+            check("felirat (középső fedezék): a végfalra simul", ok, detail);
+            check("felirat (középső fedezék): az arénából legalább két pontról látszik", sign is { Views: >= 2 }, Describe(sign));
+        }
+
+        // 5. Elforgatott aréna (mint a Redline két arénája): 30°-kal elforgatott terem; a felirat a fal síkjára simul.
+        {
+            var world = new FakeWorld();
+            const float angle = 30f * MathF.PI / 180f;
+            var ex = new V3(MathF.Cos(angle), MathF.Sin(angle), 0f);
+            var ey = new V3(-MathF.Sin(angle), MathF.Cos(angle), 0f);
+            Brush Rotated(float x0, float y0, float x1, float y1, float z1) => new Brush()
+                .Plane(ex, ex * x1).Plane(-ex, ex * x0).Plane(ey, ey * y1).Plane(-ey, ey * y0)
+                .Plane(new V3(0, 0, 1), new V3(0, 0, z1)).Plane(new V3(0, 0, -1), new V3(0, 0, -32f));
+            world.Add(Rotated(-300, -900, 300, 900, 0f));
+            world.Add(Rotated(200, -832, 232, 832, 320f)).Add(Rotated(-232, -832, -200, 832, 320f));
+            world.Add(Rotated(-232, 800, 232, 832, 320f)).Add(Rotated(-232, -832, 232, -800, 320f));
+            var ct = ey * 700f;
+            var tt = ey * -700f;
+            var arena = new ArenaSpots(1, new[] { new SpawnSpot(0, true, ct.X, ct.Y, 8f, 0f) }, new[] { new SpawnSpot(1, false, tt.X, tt.Y, 8f, 0f) });
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var sign = planner.Plan(new[] { arena }).GetValueOrDefault(0);
+            var (ok, detail) = sign == null ? (false, "nincs felirat") : Flush(world, sign, 4f);
+            var aligned = sign != null && MathF.Abs(MathF.Abs(sign.Normal.Dot(ex)) - 1f) < 0.01f;
+            check("felirat (elforgatott terem): a fal síkjára simul", ok && aligned, Describe(sign) + " " + detail);
+        }
+
+        // 6. Ahol nincs sík fal (nyitott tér, csak görbe sziklák), ott nincs felirat – inkább semmi, mint egy hibás.
+        {
+            var world = new FakeWorld().Add(Brush.Box(-2000, -2000, -32, 2000, 2000, 0));
+            for (var k = 0; k < 40; k++)
+            {
+                var a = k * MathF.PI * 2 / 40f;
+                var r = 600f + 120f * MathF.Sin(k * 1.7f);
+                world.Add(Brush.Box(MathF.Cos(a) * r - 20, MathF.Sin(a) * r - 20, 0, MathF.Cos(a) * r + 20, MathF.Sin(a) * r + 20, 60f + k % 3 * 90f));
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(new[] { Arena(1, 0, 0, 500f) });
+            var ok = plan.Count == 0 || plan.Values.All(s => Flush(world, s, 8f).Ok);
+            check("felirat (nincs sík fal): nincs felirat, vagy ha van, a falra simul", ok, Describe(plan.GetValueOrDefault(0)));
+        }
+    }
+}
