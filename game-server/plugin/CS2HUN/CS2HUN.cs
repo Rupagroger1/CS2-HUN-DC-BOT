@@ -58,7 +58,7 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     public static List<int> DefaultSkillGroupElo() => new()
     {
-        100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700,
+        50, 100, 150, 200, 250, 350, 450, 550, 650, 750, 850, 950, 1050, 1150, 1250, 1350, 1450,
     };
     [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
 
@@ -107,6 +107,10 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // Párbaj után az ELO-változás a chatben mindkét játékosnak (DuelFeed.cs), és ilyen gyakran kéri le (mp, 1–30).
     [JsonPropertyName("ShowDuelElo")] public bool ShowDuelElo { get; set; } = true;
     [JsonPropertyName("DuelFeedSeconds")] public int DuelFeedSeconds { get; set; } = 2;
+    // Ranglépéskor hang és animáció a győztesnek (Arena/RankUp.cs). RankUpSound: a CS2 hangeseménye (a versenymód „új rang”
+    // hangja; ha a CS2 nem ismeri, az Arena.SpecialSound szól).
+    [JsonPropertyName("RankUpEffect")] public bool RankUpEffect { get; set; } = true;
+    [JsonPropertyName("RankUpSound")] public string RankUpSound { get; set; } = "UIPanorama.gameover_newskillgroup";
     // A /kihívás sorozatai: ilyen gyakran kéri le a plugin a bottól (és jelenti, kik játszanak) – Arena/ChallengeSync.cs.
     [JsonPropertyName("ChallengeSyncSeconds")] public int ChallengeSyncSeconds { get; set; } = 3;
 

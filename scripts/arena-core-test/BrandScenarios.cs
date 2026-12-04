@@ -325,5 +325,62 @@ internal static class BrandScenarios
             var ok = plan.Count == 0 || plan.Values.All(s => Flush(world, s, 8f).Ok);
             check("felirat (nincs sík fal): nincs felirat, vagy ha van, a falra simul", ok, Describe(plan.GetValueOrDefault(0)));
         }
+
+        // 7. Redline (2026-12-04, a tulajdonos képe: „minden arénában más helyen van a felirat, pedig csak ezen a helyen kéne”):
+        // 16 egyforma aréna (egy oszlop az egyik oldalfal mellett, a CT felőli végén), különböző szögekben elforgatva, néhány
+        // tükrözve, néhányban a CT és a T helye felcserélve. A felirat mindegyikben ugyanott legyen az arénához képest.
+        {
+            var world = new FakeWorld();
+            var arenas = new List<ArenaSpots>();
+            var pillars = new List<V3>();
+            for (var a = 0; a < 16; a++)
+            {
+                var angle = new[] { 0f, 90f, 180f, 270f, 18f, 107f, 200f, 333f }[a % 8] * MathF.PI / 180f;
+                var mirror = a % 5 == 3;
+                var swap = a % 7 == 5;
+                var (ox, oy) = (a % 4 * 4000f, a / 4 * 4000f);
+                V3 Dir(V3 l)
+                {
+                    var x = mirror ? -l.X : l.X;
+                    return new V3(x * MathF.Cos(angle) - l.Y * MathF.Sin(angle), x * MathF.Sin(angle) + l.Y * MathF.Cos(angle), l.Z);
+                }
+                V3 Pos(V3 l) => Dir(l) + new V3(ox, oy, 0f);
+                void Box(float x0, float y0, float z0, float x1, float y1, float z1) => world.Add(new Brush()
+                    .Plane(Dir(new V3(1, 0, 0)), Pos(new V3(x1, 0, 0))).Plane(Dir(new V3(-1, 0, 0)), Pos(new V3(x0, 0, 0)))
+                    .Plane(Dir(new V3(0, 1, 0)), Pos(new V3(0, y1, 0))).Plane(Dir(new V3(0, -1, 0)), Pos(new V3(0, y0, 0)))
+                    .Plane(new V3(0, 0, 1), new V3(0, 0, z1)).Plane(new V3(0, 0, -1), new V3(0, 0, z0)));
+                Box(-400, -960, -32, 400, 960, 0);
+                Box(250, -832, 0, 282, 832, 320);
+                Box(-282, -832, 0, -250, 832, 320);
+                Box(-282, 800, 0, 282, 832, 320);
+                Box(-282, -832, 0, 282, -800, 320);
+                Box(110, 380, 0, 250, 520, 300);
+                pillars.Add(Pos(new V3(180, 450, 0)));
+                var ct = Pos(new V3(0, swap ? -700 : 700, 8));
+                var t = Pos(new V3(0, swap ? 700 : -700, 8));
+                arenas.Add(new ArenaSpots(a + 1, new[] { new SpawnSpot(a * 2, true, ct.X, ct.Y, ct.Z, 0) }, new[] { new SpawnSpot(a * 2 + 1, false, t.X, t.Y, t.Z, 0) }));
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(arenas);
+            // Az aréna saját (elforgatás és tükrözés előtti) helyéhez képest: a felirat távolsága az oszloptól mindenhol ugyanannyi.
+            var distances = Enumerable.Range(0, 16).Select(a => plan.TryGetValue(a, out var sign)
+                ? new V3(sign.Center.X - pillars[a].X, sign.Center.Y - pillars[a].Y, 0f).Length : -1f).ToList();
+            var same = plan.Count == 16 && distances.All(d => MathF.Abs(d - distances[0]) < 2f);
+            check("felirat (Redline: elforgatott, tükrözött, felcserélt arénák): mind a 16 arénában ugyanott az arénához képest",
+                same, string.Join(" ", distances.Select(d => d.ToString("0"))) + " / " + string.Join(" | ", planner.Notes));
+        }
+
+        // 8. am_map (2026-12-04, a tulajdonos képe: „menjen balrább, ott, ahol régebben volt, pont középen”): a terem falai a
+        //    világtengelyekkel párhuzamosak, a kezdőhelyek kb. 17°-ban ferdén állnak. A felirat az oldalfal közepén legyen
+        //    (a ferde tengely mentén mért oldalfal kb. 150 egységgel a CT felé csúsztatta).
+        {
+            var world = new FakeWorld().Room(0, 0, 500f, 800f);
+            var arena = new ArenaSpots(1, new[] { new SpawnSpot(0, true, 170f, 560f, 8f, 0f) }, new[] { new SpawnSpot(1, false, -170f, -560f, 8f, 0f) });
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var sign = planner.Plan(new[] { arena }).GetValueOrDefault(0);
+            check("felirat (am_map: ferde kezdőhelyek egyenes teremben): az oldalfal közepén, a falra simulva",
+                sign != null && MathF.Abs(sign.Center.Y) < 2f && MathF.Abs(MathF.Abs(sign.Center.X) - 498.5f) < 1f && MathF.Abs(sign.Normal.Y) < 0.01f,
+                Describe(sign) + " / " + string.Join(" | ", planner.Notes));
+        }
     }
 }

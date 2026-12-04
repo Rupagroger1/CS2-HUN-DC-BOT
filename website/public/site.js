@@ -70,10 +70,10 @@
   }
 
   // --- Rangok (ugyanazok a határok, mint a játékszerver pluginjában: SkillGroupElo) ------------------------
-  // 2026-12-03 óta 100 pontonként. A bot a megszerzett (védett) rangot is küldi (tier, rangvédelem: 25 ponttal a határ
+  // 2026-12-04 óta Silver Elite Masterig 50, onnan 100 pontonként (src/services/arenaTiers.js). A bot a megszerzett (védett) rangot is küldi (tier, rangvédelem: 25 ponttal a határ
   // alatt esik csak vissza; src/services/arenaTiers.js): ha megvan, az számít, különben az ELO.
 
-  const TIER_LIMITS = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700];
+  const TIER_LIMITS = [50, 100, 150, 200, 250, 350, 450, 550, 650, 750, 850, 950, 1050, 1150, 1250, 1350, 1450];
   const TIERS = [
     ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
     ['Silver Elite', 'silver'], ['Silver Elite Master', 'silver'],

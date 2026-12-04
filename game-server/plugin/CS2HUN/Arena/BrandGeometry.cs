@@ -173,11 +173,16 @@ internal sealed class BrandPlanner
                 : (Flat(Avg(a.Ct)), Flat(Avg(a.T))))
             .ToList();
         _frames = arenas.Select((a, i) => BuildFrame(a, i)).ToList();
+        AlignFrames();
         var usable = _frames.Count(f => f != null);
         var plan = new Dictionary<int, SignPlacement>();
         if (usable == 0) return plan;
         var need = (int)MathF.Ceiling(usable * 0.75f);
         var chosen = -1;
+        // Ha egy hely sem jó az arénák háromnegyedében: az, amelyik a legtöbben jó (érdes fallal együtt), hogy a felirat
+        // minél több arénában ugyanott legyen (2026-12-04, Redline: „minden arénában más helyen”).
+        var bestCount = 0;
+        var best = -1;
         for (var c = 0; c < Candidates.Count && chosen < 0; c++)
         {
             int valid = 0, failed = 0;
@@ -200,14 +205,27 @@ internal sealed class BrandPlanner
             }
             if (valid >= need) chosen = c;
         }
+        if (chosen < 0)
+        {
+            for (var c = 0; c < Candidates.Count; c++)
+            {
+                var count = _frames.Count(f => f != null && (Evaluate(f, c).Placement ?? Evaluate(f, c, rough: true).Placement) != null);
+                if (count > bestCount) (bestCount, best) = (count, c);
+            }
+            if (bestCount >= 2)
+            {
+                chosen = best;
+                Notes.Add($"legtöbb arénában jó: {Candidates[best].Key} ({bestCount}/{usable})");
+            }
+        }
         ChosenKey = chosen >= 0 ? Candidates[chosen].Key : "";
         Missing.Clear();
         for (var a = 0; a < _frames.Count; a++)
         {
             if (_frames[a] is not { } frame) continue;
-            if (chosen >= 0 && Evaluate(frame, chosen).Placement is { } best)
+            if (chosen >= 0 && (Evaluate(frame, chosen).Placement ?? Evaluate(frame, chosen, rough: true).Placement) is { } same)
             {
-                plan[a] = best;
+                plan[a] = same;
                 continue;
             }
             for (var c = 0; c < Candidates.Count; c++)
@@ -231,6 +249,66 @@ internal sealed class BrandPlanner
         return plan;
     }
 
+    // Az arénák irányának egyeztetése (2026-12-04): ha egy aréna a többi tükörképe (vagy a CT és a T helye fordított), az
+    // oldalfal „+” és „−” oldala, illetve a „közép előtt/mögött” felcserélődne, és a felirat ott máshová kerülne. Az oldalfalak
+    // távolsága öt ponton (a terem „ujjlenyomata”) mutatja meg: ha a tükrözött vagy fordított változat sokkal jobban hasonlít
+    // a minta-arénára (az első), az aréna iránya megfordul.
+    private void AlignFrames()
+    {
+        var reference = _frames.FirstOrDefault(f => f != null);
+        if (reference == null) return;
+        var refProfile = Profile(reference);
+        for (var i = 0; i < _frames.Count; i++)
+        {
+            if (_frames[i] is not { } frame || frame == reference) continue;
+            var profile = Profile(frame);
+            var bestCost = Cost(refProfile, profile, false, false);
+            var identity = bestCost;
+            (bool Along, bool Side) flip = (false, false);
+            foreach (var option in new[] { (false, true), (true, false), (true, true) })
+            {
+                var cost = Cost(refProfile, profile, option.Item1, option.Item2);
+                if (cost < bestCost) (bestCost, flip) = (cost, option);
+            }
+            // Csak ha egyértelműen jobb (egy szimmetrikus teremben nem fordít).
+            if (flip == (false, false) || bestCost > identity * 0.6f - 40f) continue;
+            _frames[i] = frame with { E1 = flip.Along ? -frame.E1 : frame.E1, E2 = flip.Side ? -frame.E2 : frame.E2 };
+            Notes.Add($"{i + 1}. aréna {(flip.Along ? (flip.Side ? "fordított" : "fordított, tükrözött") : "tükrözött")}");
+        }
+    }
+
+    // Az oldalfalak távolsága szemmagasságban, a középtől a tengely mentén -0,6 … +0,6 fél-hossznyira (+ és − oldal).
+    private float[,] Profile(Frame frame)
+    {
+        var steps = new[] { -0.6f, -0.3f, 0f, 0.3f, 0.6f };
+        var result = new float[steps.Length, 2];
+        for (var k = 0; k < steps.Length; k++)
+        {
+            var at = frame.Mid + frame.E1 * (steps[k] * frame.HalfLength);
+            var origin = new V3(at.X, at.Y, frame.FloorZ + Eye);
+            for (var side = 0; side < 2; side++)
+            {
+                var hit = Trace(origin, origin + frame.E2 * ((side == 0 ? 1f : -1f) * 1200f));
+                result[k, side] = hit.StartSolid ? 0f : hit.Fraction * 1200f;
+            }
+        }
+        return result;
+    }
+
+    private static float Cost(float[,] a, float[,] b, bool flipAlong, bool flipSide)
+    {
+        var n = a.GetLength(0);
+        var cost = 0f;
+        for (var k = 0; k < n; k++)
+        {
+            for (var side = 0; side < 2; side++)
+            {
+                cost += MathF.Abs(a[k, side] - b[flipAlong ? n - 1 - k : k, flipSide ? 1 - side : side]);
+            }
+        }
+        return cost;
+    }
+
     private RayHit Trace(V3 from, V3 to)
     {
         Traces++;
@@ -250,13 +328,13 @@ internal sealed class BrandPlanner
         var axis = Flat(ct - t);
         var length = axis.Length;
         if (length < 64f) return null;
-        var dir = axis * (1f / length);
-        // A világtengelyhez igazítva, ha legfeljebb kb. 12°-ra tér el tőle (a legtöbb pálya), különben a kezdőhelyek
-        // tengelye (elforgatott aréna); az irány mindig a pozitív világtengely felé, hogy a tükrözött arénákban is egyezzen.
-        V3 e1 = MathF.Abs(dir.Y) <= 0.2f ? new V3(1, 0, 0) : MathF.Abs(dir.X) <= 0.2f ? new V3(0, 1, 0) : dir;
-        if ((MathF.Abs(e1.X) >= MathF.Abs(e1.Y) ? e1.X : e1.Y) < 0f) e1 = -e1;
+        // Az irány a CT kezdőhelytől a T felé (2026-12-04, Redline: az arénák különböző szögekben állnak; a korábbi „mindig a
+        // pozitív világtengely felé” irány az elforgatott arénákban a másik oldalfalat jelentette, így minden arénában máshová
+        // került a felirat). A világtengelyhez igazítva, ha legfeljebb kb. 12°-ra tér el tőle; e2 a CT→T iránytól balra.
+        // A tükrözött vagy fordított arénákat a Plan igazítja a többihez (AlignFrames).
+        var dir = axis * (-1f / length);
+        V3 e1 = MathF.Abs(dir.Y) <= 0.2f ? new V3(MathF.Sign(dir.X), 0, 0) : MathF.Abs(dir.X) <= 0.2f ? new V3(0, MathF.Sign(dir.Y), 0) : dir;
         var e2 = new V3(-e1.Y, e1.X, 0f);
-        if (e2.Y < -0.001f || (MathF.Abs(e2.Y) <= 0.001f && e2.X < 0f)) e2 = -e2;
 
         // A padló a kezdőhelyek alatt (a kezdőpont lehet kicsit a padló fölött).
         float FloorAt(SpawnSpot spot)
@@ -268,6 +346,17 @@ internal sealed class BrandPlanner
         var floorZ = MathF.Max(FloorAt(arena.Ct[0]), FloorAt(arena.T[0]));
         var ctEye = new V3(ct.X, ct.Y, floorZ + Eye);
         var tEye = new V3(t.X, t.Y, floorZ + Eye);
+
+        // A terem iránya az oldalfalakból (2026-12-04, am_map: a terem falai a világtengelyekkel párhuzamosak, a kezdőhelyek
+        // kb. 17°-ban ferdén állnak; a kezdőhelyek ferde tengelye mentén számolt „közép” a CT felé csúszott, a tulajdonos:
+        // „menjen balrább, ott, ahol régebben volt, pont középen”). Ha az oldalfal (vagy a két oldalfal egybehangzóan)
+        // legfeljebb kb. 35°-ra tér el a kezdőhelyek tengelyétől, a keret a falhoz igazodik.
+        var wall = SideWallDirection((ctEye + tEye) * 0.5f, e2);
+        if (wall is { } w2)
+        {
+            e2 = w2;
+            e1 = new V3(e2.Y, -e2.X, 0f);
+        }
 
         // A terem közepe a tengely mentén: a két kezdőhely mögötti fal között (a kezdőhelyektől kifelé mérve, így a középső
         // fedezék nem számít); ha valamelyik nincs meg, a két kezdőhely között.
@@ -288,6 +377,36 @@ internal sealed class BrandPlanner
             views.Add(new V3(at.X, at.Y, floorZ + Eye));
         }
         return new Frame(index, mid, floorZ, e1, e2, length / 2f, ctEye, tEye, views);
+    }
+
+    // Az oldalfal iránya (a középből a „+” oldalfal felé, vízszintes egységvektor), ha a fal elég egyenes és közel
+    // párhuzamos a kezdőhelyek tengelyével; két oldalfalnál csak akkor, ha egymással is párhuzamosak.
+    private V3? SideWallDirection(V3 center, V3 e2)
+    {
+        V3? Measure(float sign)
+        {
+            var dir = e2 * sign;
+            var normals = new List<V3>();
+            foreach (var offset in new[] { -48f, 0f, 48f })
+            {
+                var start = center + new V3(-e2.Y, e2.X, 0f) * offset;
+                var hit = Trace(start, start + dir * 1200f);
+                if (hit.Hit && Facing(hit.Normal, dir) >= 0.82f) normals.Add(Flat(hit.Normal).Normalized());
+            }
+            if (normals.Count < 2 || normals.Any(n => n.Dot(normals[0]) < 0.995f)) return null;
+            // A fal felé mutató irány: a normál ellentettje (a „−” oldalon a normál maga mutat a „+” oldal felé).
+            var avg = normals.Aggregate(new V3(), (x, y) => x + y).Normalized();
+            return sign > 0 ? -avg : avg;
+        }
+        var plus = Measure(1f);
+        var minus = Measure(-1f);
+        if (plus is { } p && minus is { } m && p.Dot(m) < 0.99f) return null;
+        var d = plus ?? minus;
+        if (d is not { } found) return null;
+        // A világtengelyre, ha szinte azon van (a mérési zaj ne fordítsa el).
+        if (MathF.Abs(found.X) >= 0.9995f) return new V3(MathF.Sign(found.X), 0, 0);
+        if (MathF.Abs(found.Y) >= 0.9995f) return new V3(0, MathF.Sign(found.Y), 0);
+        return found;
     }
 
     // A kezdőhelytől kifelé a fal távolsága (három párhuzamos sugár mediánja), vagy null.

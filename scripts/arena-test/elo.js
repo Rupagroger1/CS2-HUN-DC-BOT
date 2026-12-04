@@ -4,7 +4,9 @@
 // a weboldalnak küldött toplista és a régi párbajok törlése (90 nap). A data/ mappába nem ír.
 //
 //   node scripts/arena-test/elo.js
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const { Collection } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
 
@@ -193,22 +195,33 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('más ellenféllel közben is számít', other[0]?.rated === true);
   });
 
-  await section('E2b rangok és rangvédelem (a tulajdonos döntése, 2026-12-03: 100 pontonként, 25 pont védelem)', async () => {
+  await section('E2b rangok és rangvédelem (2026-12-04: Silver Elite Masterig 50, onnan 100 pontonként; 25 pont védelem)', async () => {
     const { protectedTierIndex, naturalTierIndex, tierOf, TIER_LIMITS } = require(src('services/arenaTiers.js'));
-    check('17 határ, 100 pontonként, Global Elite 1700-tól', TIER_LIMITS.length === 17 && TIER_LIMITS[0] === 100 && TIER_LIMITS[16] === 1700
-      && tierOf(1700).name === 'Global Elite' && tierOf(99).name === 'Silver I' && tierOf(100).name === 'Silver II');
-    check('feljebb lépni azonnal lehet', protectedTierIndex(600, 5) === 6 && protectedTierIndex(1250, 3) === 12);
-    check('a határ alatt 25 pontig marad a rang', protectedTierIndex(499, 5) === 5 && protectedTierIndex(475, 5) === 5);
-    check('25 ponttal a határ alatt esik', protectedTierIndex(474, 5) === 4 && naturalTierIndex(474) === 4);
-    check('nagy esésnél sem marad fent (csak egy sáv a védelem)', protectedTierIndex(380, 5) === 4 && protectedTierIndex(200, 5) === 2);
-    check('nincs még megszerzett rang (-1): az ELO dönt', protectedTierIndex(480, -1) === 4 && protectedTierIndex(480, undefined) === 4);
-    check('a megadott rang számít a megjelenítésben', tierOf(480, 5).name === 'Silver Elite Master' && tierOf(480).name === 'Silver Elite');
+    const steps = TIER_LIMITS.map((limit, i) => limit - (i > 0 ? TIER_LIMITS[i - 1] : 0));
+    check('17 határ: Silver Elite Masterig 50, onnan 100 pontonként, Global Elite 1450-től', TIER_LIMITS.length === 17
+      && steps.slice(0, 5).every((step) => step === 50) && steps.slice(5).every((step) => step === 100)
+      && tierOf(250).name === 'Silver Elite Master' && tierOf(349).name === 'Silver Elite Master' && tierOf(350).name === 'Gold Nova I'
+      && tierOf(1450).name === 'Global Elite' && tierOf(1449).name === 'Supreme Master First Class'
+      && tierOf(49).name === 'Silver I' && tierOf(50).name === 'Silver II', JSON.stringify(TIER_LIMITS));
+    const site = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', 'site.js'), 'utf8');
+    const arenaJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'game-server', 'configs', 'arena.json'), 'utf8'));
+    const plugin = fs.readFileSync(path.join(__dirname, '..', '..', 'game-server', 'plugin', 'CS2HUN', 'CS2HUN.cs'), 'utf8');
+    check('a weboldal, a játékszerver beállítása és a plugin alapértéke ugyanezek a határok',
+      site.includes(`const TIER_LIMITS = [${TIER_LIMITS.join(', ')}];`) && JSON.stringify(arenaJson.SkillGroupElo) === JSON.stringify(TIER_LIMITS)
+      && plugin.includes(`${TIER_LIMITS.join(', ')},`));
+    check('feljebb lépni azonnal lehet', protectedTierIndex(350, 5) === 6 && protectedTierIndex(1000, 3) === 12);
+    check('a határ alatt 25 pontig marad a rang', protectedTierIndex(249, 5) === 5 && protectedTierIndex(225, 5) === 5
+      && protectedTierIndex(325, 6) === 6);
+    check('25 ponttal a határ alatt esik', protectedTierIndex(224, 5) === 4 && naturalTierIndex(224) === 4 && protectedTierIndex(324, 6) === 5);
+    check('nagy esésnél sem marad fent (csak egy sáv a védelem)', protectedTierIndex(180, 5) === 4 && protectedTierIndex(100, 5) === 2);
+    check('nincs még megszerzett rang (-1): az ELO dönt', protectedTierIndex(230, -1) === 4 && protectedTierIndex(230, undefined) === 4);
+    check('a megadott rang számít a megjelenítésben', tierOf(230, 5).name === 'Silver Elite Master' && tierOf(230).name === 'Silver Elite');
 
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
     const guarded = new ArenaRatings({ guildId });
-    await seedPlayer(ID.anna, 505, 'Anna');
-    await seedPlayer(ID.bela, 505, 'Béla');
+    await seedPlayer(ID.anna, 255, 'Anna');
+    await seedPlayer(ID.bela, 255, 'Béla');
     const seen = [];
     for (let i = 0; i < 12; i += 1) {
       // eslint-disable-next-line no-await-in-loop
@@ -216,15 +229,30 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       // eslint-disable-next-line no-await-in-loop
       const anna = await guarded.getPlayer(ID.anna);
       seen.push([anna.elo, anna.tier, result.loserTier]);
-      if (anna.elo < 470) break;
+      if (anna.elo < 220) break;
     }
-    check('a vereségsorozatban 475-ig Silver Elite Master marad, alatta Silver Elite (a profil és a hírfolyam is)',
-      seen.length >= 4 && seen.every(([elo, tier, feedTier]) => tier === (elo >= 475 ? 5 : 4) && feedTier === tier)
-      && seen.some(([elo, tier]) => elo < 500 && tier === 5), JSON.stringify(seen));
+    check('a vereségsorozatban 225-ig Silver Elite Master marad, alatta Silver Elite (a profil és a hírfolyam is)',
+      seen.length >= 4 && seen.every(([elo, tier, feedTier]) => tier === (elo >= 225 ? 5 : 4) && feedTier === tier)
+      && seen.some(([elo, tier]) => elo < 250 && tier === 5), JSON.stringify(seen));
     const stored = await raw().get('SELECT rank_tier AS tier FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', guildId, ID.anna);
     check('a megszerzett rang az adatbázisban (rank_tier)', Number(stored?.tier) === seen[seen.length - 1][1], JSON.stringify(stored));
     const top = await guarded.getLeaderboard(5);
     check('a toplista is a védett rangot adja (tier)', top.every((row) => Number.isInteger(row.tier)), JSON.stringify(top));
+
+    // Ranglépés a hírfolyamban (2026-12-04): a játékszerver a winnerTierBefore és a winnerTier különbségéből tudja, hogy a
+    // győztes rangot lépett (hang és animáció, DuelFeed.cs).
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+    const stepper = new ArenaRatings({ guildId });
+    await seedPlayer(ID.anna, 245, 'Anna');
+    await seedPlayer(ID.bela, 245, 'Béla');
+    const before = stepper.getDuelFeed(-1).seq;
+    await stepper.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'up-1' });
+    await stepper.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'up-2' });
+    const [up, same] = stepper.getDuelFeed(before).duels;
+    check('ranglépés: a hírfolyamban az előző (Silver Elite) és az új rang (Silver Elite Master)',
+      up?.winnerElo === 253 && up.winnerTierBefore === 4 && up.winnerTier === 5, JSON.stringify(up));
+    check('rang marad: az előző és az új rang ugyanaz', same?.winnerTierBefore === 5 && same.winnerTier === 5, JSON.stringify(same));
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
   });

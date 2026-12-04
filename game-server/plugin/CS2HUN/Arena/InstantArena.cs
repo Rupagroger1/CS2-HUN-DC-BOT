@@ -54,6 +54,8 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<ulong, ulong> _lastOpponent = new();
     private float _mapStartedAt;
     private bool _mapEnding;
+    // A pálya ideje lejárt, pályaszavazás folyik (CheckMapTime): mióta (Server.CurrentTime), 0 = nincs.
+    private float _mapVoteSince;
     private readonly BotFiller _botFiller = new();
     private long _botNoTeamLoggedAt;
     private int _duelsStarted;
@@ -173,6 +175,7 @@ public sealed partial class CS2HUNPlugin
         _arenaHolder.Clear();
         _placeOnSpawn.Clear();
         _mapEnding = false;
+        _mapVoteSince = 0;
         // Pályaváltáskor a CS2 kiteszi a botot: nulláról indulunk, hogy a bot_quota tényleg változzon (BotFiller.cs).
         _botFiller.Reset();
         ResetNoBotMap();
@@ -278,7 +281,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (!MapReady || _arenaList.Count == 0) return;
         CheckMapTime();
-        if (_mapEnding) return;
+        if (_mapEnding || _mapVoteSince > 0) return;
         var now = NowMs;
         // A túl hosszú párbaj döntetlen: mindketten új ellenfelet kapnak.
         var limit = Math.Clamp(Config.Arena.DuelSeconds, 15, 600) * 1000L;
@@ -689,6 +692,7 @@ public sealed partial class CS2HUNPlugin
             _mapEnding = false;
             _mapStartedAt = Server.CurrentTime;
         }
+        _mapVoteSince = 0;
         // Új kör (pályaindítás, újraindítás): a CS2 mindenkit újraélesztett; minden párbaj újraindul.
         _duelOf.Clear();
         _arenaHolder.Clear();
@@ -746,17 +750,55 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    // A pálya ideje (mp_timelimit): a kör nem ér véget magától, ezért az idő végén a plugin zárja le (utána a szokásos
-    // pályaváltás jön).
+    // A pálya ideje (mp_timelimit): a kör nem ér véget magától. Az idő végén pályaszavazás (a RockTheVote tartja, lásd
+    // ArenaConfig.MapVoteWaitSeconds): addig az aréna áll; ha a „Maradjon ez a pálya” nyer (a RockTheVote megnöveli az
+    // mp_timelimit-et), megy tovább. Ha MapVoteWaitSeconds alatt sem jön pályaváltás, a plugin zárja le a kört (utána a
+    // CS2 pályaváltása jön).
     private void CheckMapTime()
     {
         if (_mapEnding) return;
         var minutes = ConVar.Find("mp_timelimit")?.GetPrimitiveValue<float>() ?? 0f;
-        if (minutes <= 0 || Server.CurrentTime - _mapStartedAt < minutes * 60f) return;
         var rules = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault()?.GameRules;
-        if (rules == null) return;
+        // A játszott idő ugyanúgy, mint a RockTheVote-nál (a meccs kezdetétől), hogy egyszerre járjon le.
+        var startedAt = rules is { GameStartTime: > 0 } ? rules.GameStartTime : _mapStartedAt;
+        var timeUp = minutes > 0 && Server.CurrentTime - startedAt >= minutes * 60f;
+        if (!timeUp)
+        {
+            if (_mapVoteSince > 0) ResumeAfterMapVote(minutes);
+            return;
+        }
+        if (_mapVoteSince <= 0)
+        {
+            StartMapVotePause(minutes);
+            return;
+        }
+        if (Server.CurrentTime - _mapVoteSince < Math.Clamp(Config.Arena.MapVoteWaitSeconds, 0, 600) || rules == null) return;
         _mapEnding = true;
-        Logger.LogInformation("CS2HUN: a pálya ideje lejárt ({Minutes} perc), a kör lezárva.", minutes);
+        Logger.LogInformation("CS2HUN: a pálya ideje lejárt ({Minutes} perc), a szavazás után sem jött pályaváltás: a kör lezárva.", minutes);
         rules.TerminateRound(5.0f, RoundEndReason.RoundDraw);
+    }
+
+    // Az idő vége: a párbajok döntetlenül véget érnek (ELO nélkül), új nem indul, amíg a szavazás tart.
+    private void StartMapVotePause(float minutes)
+    {
+        _mapVoteSince = Server.CurrentTime;
+        foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over).ToList()) EndDuel(duel, winner: null, requeueDelay: 0);
+        Logger.LogInformation("CS2HUN: a pálya ideje lejárt ({Minutes} perc): pályaszavazás, az aréna áll.", minutes);
+        foreach (var player in ArenaPlayers())
+        {
+            if (player is not { IsValid: true, IsBot: false }) continue;
+            StopCenter(player);
+            player.PrintToChat(Msg("cs2hun.arena_map_vote"));
+        }
+    }
+
+    private void ResumeAfterMapVote(float minutes)
+    {
+        _mapVoteSince = 0;
+        Logger.LogInformation("CS2HUN: a pálya marad (a pálya ideje most {Minutes:0.#} perc): az aréna megy tovább.", minutes);
+        foreach (var player in ArenaPlayers())
+        {
+            if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg("cs2hun.arena_map_stays"));
+        }
     }
 }

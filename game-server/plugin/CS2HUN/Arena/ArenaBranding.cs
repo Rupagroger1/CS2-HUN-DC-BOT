@@ -177,6 +177,9 @@ public sealed partial class CS2HUNPlugin
                 + (_teleportedSpawns > 0 ? $"; {_teleportedSpawns} kezdőpont a pálya teleportja után ({_teleportCount} teleport)" : "")
                 + (missing.Count > 0 ? $"; felirat nélkül: {string.Join(", ", missing)}. aréna" : ""));
             _brandSamples.Add("jelöltek: " + string.Join(" | ", planner.Notes));
+            // Melyik arénában melyik hely (2026-12-04, Redline: így látszik a naplóban, ha nem mindenhol ugyanott van).
+            _brandSamples.Add("helyek: " + string.Join(" | ", _brandSigns.GroupBy(s => s.Key).OrderByDescending(g => g.Count())
+                .Select(g => $"{g.Key}: {string.Join(",", g.Select(s => s.Arena + 1))}")));
             foreach (var line in planner.Missing.Take(3)) _brandSamples.Add("felirat nélkül: " + line);
             foreach (var sign in _brandSigns.Take(2))
             {
@@ -212,7 +215,10 @@ public sealed partial class CS2HUNPlugin
             }
             if (settings.Sparkle && !string.IsNullOrWhiteSpace(settings.SparkleText))
             {
-                var entity = SpawnBrandText(settings.SparkleText.Trim(), Color.FromArgb(0, sparkleColor.R, sparkleColor.G, sparkleColor.B),
+                // A „✦” (2026-12-04-ig az alapérték) a játékban üres, sötét négyzetként takarta a betűket és a zászló sávját
+                // (a tulajdonos képe: „CS2HU▯HU”): a betűkészletben nincs ilyen jel. Helyette „+”, ami mindenhol megvan.
+                var sparkleText = settings.SparkleText.Trim() == "\u2726" ? "+" : settings.SparkleText.Trim();
+                var entity = SpawnBrandText(sparkleText, Color.FromArgb(0, sparkleColor.R, sparkleColor.G, sparkleColor.B),
                     fontSize * 0.8f, unitsPerPx, ToVector(sign.At(-textWidth / 2f, em * 0.2f, 2.5f)), angles,
                     PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE, "");
                 if (entity != null)

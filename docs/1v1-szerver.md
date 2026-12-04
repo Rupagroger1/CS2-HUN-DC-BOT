@@ -193,7 +193,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   egy újraindítással:
   - **pályaszavazás** (a karbantartott M-archand-féle RockTheVote a CS2MenuManagerrel; az eredeti, 2024-es abnerfs-féle
     a mostani CounterStrikeSharp-pal nem töltődött be): `!rtv`, `!nominate` (bárki, gyárilag csak VIP), `!nextmap`,
-    `!timeleft`, `!maps`, és a pálya vége előtti szavazás (a K4-Arenas 15 perces pályaideje szerint). A `!rtv` a pálya
+    `!timeleft`, `!maps`, és a pálya végi szavazás. 2026-12-04 óta (a tulajdonos: „egy pálya max. 15 percig tartson, és
+    a végén minden felhasználó válasszon a pályák közül, mintha csak egy rtv lett volna; a mostani pályát is vissza
+    lehessen választani”) a 15. perc **végén** indul (`ForceMapChange: false`; korábban 3 perccel előtte, játék közben),
+    mindenkinek, 30 mp-ig: az összes többi pálya és a **„Maradjon ez a pálya (+15 perc)”** (akárhányszor,
+    `MaxMapExtensions: 0`). Közben a saját aréna áll: a párbajok döntetlenül (ELO nélkül) véget érnek, új nem indul, és
+    a chat szól, hogy szavazzanak. Ha a „Maradjon” nyer, az aréna megy tovább; különben a RockTheVote a szavazás végén
+    pályát vált. Ha 60 mp alatt sem jön pályaváltás (`Arena.MapVoteWaitSeconds`), a plugin zárja le a kört, mint eddig. A `!rtv` a pálya
     indulása után 1 perccel kérhető. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
     elég a gyűjteménybe tenni és újra futtatni. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
@@ -201,7 +207,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
   - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp, körbe:
     skin a kézben lévő fegyverre (`!ws` / `!skin`; a tulajdonos kérése, 2026-11-09: „időközönként hívd fel rá a
-    figyelmet”), Discord (`discord.gg/cs2hun`), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
+    figyelmet”), Discord (`discord.gg/cs2hun`), a szerver a kedvencek közé (2026-12-04, a tulajdonos kérése: „Adjátok
+    hozzá a szervert a kedvenceitek közé!”; a szerverkereső Kedvencek fülén, az IP-címmel), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
     `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. A K4-Arenas `!challenge` parancsa (a saját arénában nincs) 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
@@ -243,8 +250,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
-      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-03 óta 0-tól, **100 pontonként** – a tulajdonos:
-      „túl hamar lehet rangot lépni és túl hamar lehet lebukni”; 2026-12-01 és 12-03 között 35-ösével; a szerverre az
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-04 óta Silver Elite Masterig **50**, onnan **100 pontonként** – a
+      tulajdonos: „az elején hamarabb, könnyebben lehessen rangot lépni, mondjuk Silver Elite Masterig, utána maradhat
+      így”; 2026-12-03 és 12-04 között végig 100-asával – „túl hamar lehet rangot lépni és túl hamar lehet lebukni”;
+      2026-12-01 és 12-03 között 35-ösével; a szerverre az
       `install-addons` viszi fel a `game-server/configs/arena.json`-ból, hogy a bot és a weboldal határaival egyezzen).
       **Rangvédelem** (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja 25 ponttal a rang határa
       alá kerül (`src/services/arenaTiers.js`, `protectedTierIndex`; egy esésnél legfeljebb a védelmi sávig). A megszerzett
@@ -254,15 +263,25 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 
       | ELO | Rang | ELO | Rang |
       | --- | --- | --- | --- |
-      | 0– (kezdés) | Silver I | 900– | Gold Nova Master |
-      | 100– | Silver II | 1000– | Master Guardian I |
-      | 200– | Silver III | 1100– | Master Guardian II |
-      | 300– | Silver IV | 1200– | Master Guardian Elite |
-      | 400– | Silver Elite | 1300– | Distinguished Master Guardian |
-      | 500– | Silver Elite Master | 1400– | Legendary Eagle |
-      | 600– | Gold Nova I | 1500– | Legendary Eagle Master |
-      | 700– | Gold Nova II | 1600– | Supreme Master First Class |
-      | 800– | Gold Nova III | 1700– | Global Elite |
+      | 0– (kezdés) | Silver I | 650– | Gold Nova Master |
+      | 50– | Silver II | 750– | Master Guardian I |
+      | 100– | Silver III | 850– | Master Guardian II |
+      | 150– | Silver IV | 950– | Master Guardian Elite |
+      | 200– | Silver Elite | 1050– | Distinguished Master Guardian |
+      | 250– | Silver Elite Master | 1150– | Legendary Eagle |
+      | 350– | Gold Nova I | 1250– | Legendary Eagle Master |
+      | 450– | Gold Nova II | 1350– | Supreme Master First Class |
+      | 550– | Gold Nova III | 1450– | Global Elite |
+
+      **Ranglépés** (2026-12-04, a tulajdonos: „hívja fel a játékos figyelmét egy hanggal meg középen egy animációval
+      is”): a bot a párbajok hírfolyamában a győztes párbaj előtti rangját is küldi (`winnerTierBefore`); ha az új nagyobb,
+      a plugin (`Arena/RankUp.cs`, `Arena/RankUpBanner.cs`) a győztesnek:
+      - hangot játszik (`RankUpSound`, alapból `UIPanorama.gameover_newskillgroup`, a versenymód „új rang” hangja; ha a CS2
+        nem ismeri, az `Arena.SpecialSound`);
+      - a képernyő közepén 5 mp-es animációt mutat: „R A N G L É P É S” (új rangcsoportnál „Ú J · R A N G C S O P O R T”),
+        alatta nagyban az új rang a csoport színében (két fehér villanás, utána csillogás), alul „Silver Elite » Silver Elite
+        Master”. Elsőbbséges: a párbaj kártyája megáll, és utána ott folytatódik (`CenterShow.cs`);
+      - és egy sort ír a chatbe. Kikapcsolás: `RankUpEffect: false`. Kipróbálás (root): `!ranglepes [rang 1–17]`.
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
       - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
@@ -336,7 +355,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       CounterStrikeSharp az ottaniakat nem tölti be); „k4”-re visszaállítva onnan vissza.
       - **Működés** (`game-server/plugin/CS2HUN/Arena/`):
         - a CS2-kör nem ér véget (`cs2hun-arena.cfg`: `mp_ignore_round_win_conditions 1`, a plugin minden pálya
-          indulásakor lefuttatja); a pálya ideje (`mp_timelimit`) végén a plugin zárja le a kört;
+          indulásakor lefuttatja); a pálya ideje (`mp_timelimit`, 15 perc) végén az aréna megáll a pályaszavazás idejére
+          (fent, pályaszavazás), és ha nem jön pályaváltás, a plugin zárja le a kört;
         - az arénák a pálya kezdőpontjaiból (`ArenaLayout.cs`: a legközelebbi ellenséges kezdőpontok távolságának
           mediánja szerint csoportosít, a K4-Arenas elvével, saját kóddal). Mentőlépés (2026-12-01): ha egy arénára 16 vagy
           több kezdőpont jutna (a szorosan egymás mellé épített „[Multi1v1]” pályákon, pl. am_arctic, am_snow,
@@ -459,10 +479,22 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               köztük lévő szakasz negyedei, szemmagasságban), nem túl ferdén; és a **saját arénájához** kell a legközelebb
               lennie (alacsony falú pályán ne a szomszéd aréna falára kerüljön);
             - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 170 egységgel a padló
-              fölött, előbb a pozitív világtengely felőli oldalon), a kezdőhely mögötti fal (150–270 egység, hogy a középső
+              fölött, előbb a CT→T iránytól balra eső oldalon), a kezdőhely mögötti fal (150–270 egység, hogy a középső
               fedezék fölött is látsszon), végül az oldalfal a középtől eltolva –, az első, amely az arénák legalább
-              háromnegyedében jó. Ahol az nem jó, ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi,
-              mint egy hibás).
+              háromnegyedében jó; ha egyik sem, az, amelyik a legtöbb arénában jó (érdes fallal együtt). Ahol az nem jó,
+              ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi, mint egy hibás).
+            - **Az irány az arénához kötött** (2026-12-04, a tulajdonos képe a Redline-ról: „minden arénában más helyen van
+              a felirat”): a tengely a CT kezdőhelytől a T felé mutat, az oldalfal „+” oldala ettől balra. Korábban a pozitív
+              világtengely felé mutatott, és a különböző szögekben álló Redline-arénákban ugyanaz a hely egyszer „+”,
+              egyszer „−” volt, ezért mindegyik más helyet kapott. A tükrözött (vagy felcserélt CT/T-jű) arénákat a terem
+              „ujjlenyomata” igazítja a többihez: az oldalfalak távolsága öt ponton; ha a tükrözött vagy fordított változat
+              sokkal jobban hasonlít az első arénára, az aréna iránya megfordul (a naplóban: „3. aréna tükrözött”).
+              Kamu pályán kipróbálva (`BrandScenarios.cs`, 7.): 16 elforgatott, tükrözött és felcserélt aréna, mindben
+              ugyanott (a régi változattal két különböző helyen). A napló „helyek:” sora arénánként mutatja a helyet.
+            - **A terem iránya a falakból** (2026-12-04, am_map: „menjen balrább, ott, ahol régebben volt, pont
+              középen”): ha az oldalfal legfeljebb kb. 35°-ra tér el a kezdőhelyek tengelyétől, a „közép” és az oldalak a
+              falhoz igazodnak. Az am_map arénáiban a kezdőhelyek kb. 17°-ban ferdén állnak az egyenes teremben, és a ferde
+              tengely mentén mért oldalfal kb. 150 egységgel a CT felé csúsztatta a feliratot (kamu pályán: 8. próba).
             Az oldalfal legfeljebb 1200 egységre lehet, és legfeljebb kb. 53°-ban állhat a mérés irányához (a felirat a fal
             saját síkjára fordul); egy nézőpont legfeljebb 1200 egységről számít (2026-12-04, élesítés utáni próba: az
             am_map és a Redline széles, elforgatott arénáinak a fele nem kapott feliratot).
@@ -479,8 +511,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             csillogás, legyen éles”): vastag betű (`FontName`, „Arial Black”; ha a játékos gépén nincs meg, a játék
             alapbetűje), nagyobb felbontással rajzolva (`FontSize` 112 × `WorldUnitsPerPx` 0,16 ≈ 18 egység magas, éles
             betűk), mögötte sötét árnyék (`Shadow`, `ShadowColor`, `ShadowAlpha` 170), és egy csillanás (`Sparkle`,
-            `SparkleText` ✦, `SparkleColor` `#FFF4C2`): 6,5 másodpercenként végigfut a betűkön, utána egy betűn felvillan
-            (arénánként kicsit eltolva, másodpercenként 32 lépésben).
+            `SparkleText` „+”, `SparkleColor` `#FFF4C2`): 6,5 másodpercenként végigfut a betűkön, utána egy betűn felvillan
+            (arénánként kicsit eltolva, másodpercenként 32 lépésben). 2026-12-04-ig „✦” volt: a játék betűkészletében nincs
+            ilyen jel, és sötét négyzetként takarta a betűket (a tulajdonos képe: „CS2HU▯HU”); a régi beállítást is „+”-ra cseréli.
           - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
             fölé egy piros (`TopColor`, `#CD2A3E`), alá egy zöld (`BottomColor`, `#436F4D`) sáv kerül (`BarText`, ▬ jelek):
             felülről piros, fehér, zöld. `Flag: false` = egyszínű (`Color`).
@@ -628,7 +661,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     olyan tárgyat, ami nincs meg a játékosnak). A szerverbérlők szerint a Valve ezért a szerver tulajdonosát korlátozhatja:
     nem kérhet új GSLT-t, tiltják a telefonszámát, rövidebb játéktiltást kaphat. A tulajdonos ezt a kockázatot vállalta.
     - Parancsok: `!ws` / `!skin` (a kézben lévő fegyver skinjei, a CS2HUN-é; az alap késnél azt írja, hogy előbb a
-      `!knife`), `!skins` (a WeaponPaints teljes menüje), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
+      `!knife`; a választás után egyetlen csere és egy „Skin frissítve.” sor: a plugin előbb a WeaponPaints memóriájába
+      tölti az új skint, és csak utána kér `wp_refresh`-t – 2026-12-04-ig kettőt kért, mert a WeaponPaints az első kérésre
+      még a régi adattal adja újra a fegyvert; `WeaponPaintsBridge.cs`), `!skins` (a WeaponPaints teljes menüje), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
       a választást; `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill` ki van kapcsolva (az
       arénában a saját halál a másiknak adná a kört).
     - A weboldalon (`cs2hun.hu/skins`, Steam-belépéssel) is választható; a szerverre a saját plugin viszi át (fent).
