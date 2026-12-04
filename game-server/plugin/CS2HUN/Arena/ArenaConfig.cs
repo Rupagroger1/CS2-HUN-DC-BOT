@@ -8,11 +8,13 @@ public sealed class ArenaConfig
     // „k4” = a K4-Arenas (körönként párosít); „instant” = saját aréna, azonnali új ellenféllel (InstantArena.cs).
     [JsonPropertyName("Mode")] public string Mode { get; set; } = "k4";
 
-    // A párbaj vége után ennyi másodperccel jön az új ellenfél.
-    [JsonPropertyName("RespawnDelaySeconds")] public float RespawnDelaySeconds { get; set; } = 1.5f;
+    // A párbaj vége után ennyi másodperccel jön az új ellenfél (2026-12-04 óta 1 mp, előtte 1,5: a tulajdonos kérése,
+    // „gyorsabb, gördülékenyebb játékostalálás”).
+    [JsonPropertyName("RespawnDelaySeconds")] public float RespawnDelaySeconds { get; set; } = 1f;
 
-    // Az előző ellenfelet csak ennyi várakozás után kapja vissza valaki, ha közben senki más nem szabadult fel.
-    [JsonPropertyName("RematchWaitSeconds")] public float RematchWaitSeconds { get; set; } = 4f;
+    // Az előző ellenfelet csak ennyi várakozás után kapja vissza valaki, ha közben senki más nem szabadult fel (2026-12-04
+    // óta 2 mp, előtte 4); ha senki más nem játszik, rögtön (Matchmaker.cs).
+    [JsonPropertyName("RematchWaitSeconds")] public float RematchWaitSeconds { get; set; } = 2f;
 
     // Egy párbaj legfeljebb ennyi másodperc; utána döntetlen, és mindketten új ellenfelet kapnak.
     [JsonPropertyName("DuelSeconds")] public int DuelSeconds { get; set; } = 60;

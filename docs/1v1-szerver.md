@@ -375,7 +375,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           csak akkor egy aréna, ha a T-k és a CT-k is nagyon közel vannak; a megszokott pályákon ez nem fut;
         - ha valaki meghal (vagy a párbaj 60 mp alatt sem dől el), 1,5 mp múlva mindketten a várakozók közé kerülnek, és a
           párosító (`Matchmaker.cs`) a hozzájuk ELO-ban legközelebbi szabad játékost adja; az előző ellenfelet csak akkor,
-          ha 4 mp alatt senki más nem szabadult fel (két játékosnál így is folyamatos a játék);
+          ha 2 mp alatt senki más nem szabadult fel, és rögtön, ha senki más nem játszik (két játékosnál nincs üres
+          várakozás). A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a
+          várakozók közé kerül, nem csak a 0,25 mp-es ütemben (2026-12-04, a tulajdonos: „valamivel lehetne gyorsabb a
+          játékostalálás … gördülékenyebben”; előtte 1,5 mp és 4 mp, két játékosnál minden párbaj előtt ~5,5 mp;
+          `RespawnDelaySeconds`, `RematchWaitSeconds`);
         - a győztes az arénájában vár, az új ellenfél oda érkezik, kivéve ha van kisebb sorszámú szabad aréna: akkor
           mindketten oda kerülnek (lent); az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
@@ -432,6 +436,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
           Zeus-kör is”):
+          - 2026-12-04 óta letisztultabb (a tulajdonos: „nézhetnének ki jobban, komolyabban, kicsit élesebben,
+            profibban”): ritkított fejléc („1 V 1 · P Á R B A J”), halványabb aréna és félkövér borostyán fegyvernév, alatta
+            „ELLENFÉL **Matyi** Gold Nova II · 1042 ELO” (a név félkövér fehér, a rang a rangcsoport színében; bot ellen
+            „· BOT”), zárójel nélkül. A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
             „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. Fölötte kis fejléc: „1V1 PÁRBAJ”. Fejléc nélkül a
