@@ -448,7 +448,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             „R A N G L É P É S” és a rang neve félkövéren. 2026-12-05 óta a különleges körön, az ellenfélkeresésen és a
             ranglépésen nincs több szöveg (a tulajdonos: „elég csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II ·
             1042 ELO … nem kell a fölösleges írás”; „ellenfélkeresés: ott is elég csak ennyi, nem kell az is, hogy 1v1
-            párbaj”). A régi leírás:
+            párbaj”). **Fontos:** minden középső kártya első sora kicsi betűs. Ha nagy betűs (pl. „ARÉNA 1 · SSG 08”,
+            „KÉSKÖR”), a CS2 csak azt az egy sort mutatja, a többit levágja (2026-11-10/11, és újra 2026-12-05, a tulajdonos
+            képei). Ezért a párbaj- és a különleges kártya tetején egy rövid színes sáv (`▬▬▬▬▬`) van szöveg helyett, az
+            ellenfélkeresésen pedig a futó sávok vannak fent, a felirat alattuk. Az arena-core-test minden kártyán ellenőrzi.
+            A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
             „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. 2026-11-11 és 12-05 között fölötte kis fejléc állt
