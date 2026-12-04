@@ -16,8 +16,8 @@
 //   Ugyanaz a kulcs és ugyanaz az IP-szűrés védi, mint a naplót: csak a játékszerverről kérdezhető. Csak olvas,
 //   Discord-azonosítót nem ad ki.
 // - POST /cs2-api/<ARENA_LOG_TOKEN>/duel (JSON, ugyanúgy védve): a plugin jelzései (arenaLog.js):
-//   { "type": "start", "a": SteamID64, "b": SteamID64, "headshotOnly": bool } – a párbaj kezdete („csak fejlövés”
-//   körben nem jár fejlövés-bónusz), és { "type": "forfeit", "winner", "loser", "winnerName", "loserName", "id" } – a
+//   { "type": "start", "a": SteamID64, "b": SteamID64, "headshotOnly": bool, "at": "12/05/2026 - 21:40:01.123" } – a
+//   párbaj kezdete („csak fejlövés” körben nem jár fejlövés-bónusz; az „at” a játékszerver órája, a naplósor alakjában), és { "type": "forfeit", "winner", "loser", "winnerName", "loserName", "id" } – a
 //   párbajból sérülten kilépő játékos vereség.
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -288,7 +288,9 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
     return;
   }
   if (body.type === 'start') {
-    const ok = this.ingest.noteDuelStart({ a: body.a, b: body.b, headshotOnly: body.headshotOnly === true });
+    const ok = this.ingest.noteDuelStart({
+      a: body.a, b: body.b, headshotOnly: body.headshotOnly === true, serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
+    });
     this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
     return;
   }

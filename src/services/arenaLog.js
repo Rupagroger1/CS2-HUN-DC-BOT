@@ -27,6 +27,16 @@ const STEAM_ID64_PATTERN = /^7656\d{13}$/;
 // A „csak fejlövés” párbaj jelzése ennyi ideig érvényes (a párbaj legfeljebb 60 mp, a napló pár mp-cel később jön).
 const HEADSHOT_ONLY_TTL_MS = 120_000;
 const pairKey = (a, b) => [String(a), String(b)].sort().join(':');
+// A naplósor ideje („10/26/2026 - 21:40:01.123”) a játékszerver órája szerint, összehasonlítható számként (a plugin a párbaj
+// kezdetét ugyanígy, ugyanazzal az órával küldi; lásd noteDuelStart). Időzónát nem számol: mindkettő ugyanaz a helyi idő.
+const LOG_TIME = /^(?:L\s+)?(\d{2})\/(\d{2})\/(\d{4})\s+-\s+(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3})\d*)?/;
+function parseLogTime(text) {
+  const match = LOG_TIME.exec(String(text ?? '').trim());
+  if (!match) return null;
+  const [, month, day, year, hour, minute, second, ms = '0'] = match;
+  const time = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second), Number(ms.padEnd(3, '0')));
+  return Number.isFinite(time) ? time : null;
+}
 const TEAMS = new Set(['CT', 'TERRORIST']);
 
 // [U:1:N] vagy STEAM_X:Y:Z → 64 bites Steam-azonosító (szövegként, ahogy a user_steam_links is tárolja).
@@ -94,6 +104,8 @@ class ArenaLogIngest {
     this.queue = Promise.resolve();
     // A játékszerver pluginjának jelzése a párbaj kezdetén: pár -> lejárat, ha „csak fejlövés” kör (noteDuelStart).
     this.headshotOnly = new Map();
+    // Ugyanez a párbaj kezdetének idejével (a játékszerver órája szerint): pár -> [{ startedAt, headshotOnly, until }].
+    this.duelStarts = new Map();
     this.stats = { batches: 0, lines: 0, kills: 0, duels: 0, rated: 0, duplicates: 0, ignored: {}, errors: 0 };
     this.lastDataAt = null;
     this.lastError = null;
@@ -168,7 +180,11 @@ class ArenaLogIngest {
 
   // A plugin a két ember közti párbaj kezdetén szól (POST /cs2-api/<kulcs>/duel, type: start): „csak fejlövés” körben
   // a győzelemért nem jár fejlövés-bónusz (ott minden győzelem fejlövés). Egy pár új párbaja felülírja a régit.
-  noteDuelStart({ a, b, headshotOnly = false, at = this.now() } = {}) {
+  // serverTime: a párbaj kezdete a játékszerver órája szerint, a naplósor alakjában. 2026-12-05 óta a visszavágó kb. 1 mp
+  // múlva indul (a tulajdonos kérése), és az új párbaj jelzése (azonnali HTTP) megelőzheti az előző ölés naplósorát (a
+  // napló kötegekben jön): a jelzés így az előző párbaj ölésére vonatkozott volna. Ezért a kezdés idejét is megőrizzük,
+  // és az ölés a naplósor ideje szerint a hozzá tartozó (az utolsó előtte kezdődött) párbajt kapja (takeHeadshotOnly).
+  noteDuelStart({ a, b, headshotOnly = false, at = this.now(), serverTime = null } = {}) {
     if (!STEAM_ID64_PATTERN.test(String(a ?? '')) || !STEAM_ID64_PATTERN.test(String(b ?? '')) || a === b) return false;
     const key = pairKey(a, b);
     if (headshotOnly) this.headshotOnly.set(key, at + HEADSHOT_ONLY_TTL_MS);
@@ -176,12 +192,42 @@ class ArenaLogIngest {
     if (this.headshotOnly.size > 500) {
       for (const [pair, until] of this.headshotOnly) if (until < at) this.headshotOnly.delete(pair);
     }
+    const startedAt = parseLogTime(serverTime);
+    if (startedAt != null) {
+      const list = (this.duelStarts.get(key) ?? []).filter((entry) => entry.until >= at);
+      list.push({ startedAt, headshotOnly: headshotOnly === true, until: at + HEADSHOT_ONLY_TTL_MS });
+      list.sort((x, y) => x.startedAt - y.startedAt);
+      this.duelStarts.set(key, list.slice(-8));
+      if (this.duelStarts.size > 500) {
+        for (const [pair, entries] of this.duelStarts) if (entries.every((entry) => entry.until < at)) this.duelStarts.delete(pair);
+      }
+    }
     return true;
   }
 
   // Ha a párnak „csak fejlövés” párbaja fut: igaz, és a jelzés elhasználódik (egy párbaj, egy győzelem).
-  takeHeadshotOnly(a, b, at) {
+  // killTime: az ölés ideje a naplósorból (parseLogTime); vele a párbaj a kezdés ideje szerint (lásd noteDuelStart).
+  takeHeadshotOnly(a, b, at, killTime = null) {
     const key = pairKey(a, b);
+    const list = killTime == null ? null : this.duelStarts.get(key);
+    if (list?.length) {
+      let match = null;
+      for (const entry of list) {
+        if (entry.startedAt <= killTime && killTime - entry.startedAt <= HEADSHOT_ONLY_TTL_MS) match = entry;
+      }
+      if (match) {
+        // Ez és a korábbi párbajok elhasználódtak; az újabbaké (a következő párbaj) megmarad.
+        const later = list.filter((entry) => entry.startedAt > match.startedAt);
+        if (later.length > 0) {
+          this.duelStarts.set(key, later);
+        } else {
+          this.duelStarts.delete(key);
+          this.headshotOnly.delete(key);
+        }
+        return match.headshotOnly && match.until >= at;
+      }
+    }
+    // A régi út (a plugin nem küldött időt, vagy a két óra nem egyezik): az utolsó jelzés.
     const until = this.headshotOnly.get(key);
     if (until == null) return false;
     this.headshotOnly.delete(key);
@@ -220,7 +266,7 @@ class ArenaLogIngest {
     if (!this.inRound) return this.ignore('outside_round');
     const reason = duelRejectionReason(event);
     if (reason) return this.ignore(reason);
-    const headshotOnly = this.takeHeadshotOnly(event.attacker.steamId64, event.victim.steamId64, receivedAt);
+    const headshotOnly = this.takeHeadshotOnly(event.attacker.steamId64, event.victim.steamId64, receivedAt, parseLogTime(line));
     const result = await this.ratings.recordDuel({
       winner: { steamId64: event.attacker.steamId64, name: event.attacker.name },
       loser: { steamId64: event.victim.steamId64, name: event.victim.name },
@@ -243,6 +289,7 @@ class ArenaLogIngest {
 module.exports = {
   ArenaLogIngest,
   parseLogLine,
+  parseLogTime,
   toSteamId64,
   duelRejectionReason,
 };

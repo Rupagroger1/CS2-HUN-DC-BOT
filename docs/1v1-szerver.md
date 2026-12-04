@@ -381,7 +381,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           várakozás). A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a
           várakozók közé kerül, nem csak a 0,25 mp-es ütemben (2026-12-04, a tulajdonos: „valamivel lehetne gyorsabb a
           játékostalálás … gördülékenyebben”; előtte 1,5 mp és 4 mp, két játékosnál minden párbaj előtt ~5,5 mp;
-          `RespawnDelaySeconds`, `RematchWaitSeconds`);
+          `RespawnDelaySeconds`, `RematchWaitSeconds`). Átnézés a gyors váltások miatt (2026-12-05, a tulajdonos: „ne
+          menjen a szerver rovására … semmi bug ne keletkezzen ebből”): ha egy pár mégsem kap arénát (kevés arénás pályán
+          sok játékos), a régi helyére kerül vissza a sorban, és a negyedmásodperces ütemben jön az újabb próba (nem
+          képkockánként, és az „ellenfél keresése” kártya sem indul újra; `Requeue`);
         - a győztes az arénájában vár, az új ellenfél oda érkezik, kivéve ha van kisebb sorszámú szabad aréna: akkor
           mindketten oda kerülnek (lent); az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
@@ -432,7 +435,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Állítható: `Arena.NoScopeChance`,
           `Arena.HeadshotOnlyChance` (0 = soha). A „csak fejlövés” körben a győzelemért **nem jár +1 fejlövés-bónusz**
           (2026-11-10, átnézés; ott minden győzelem fejlövés): két ember párbajának elején a plugin szól a botnak
-          (`POST <ApiBase>/duel`, `type: start`, `headshotOnly`), és a bot az ölésnél ennek alapján dönt. A vesztes ugyanannyit
+          (`POST <ApiBase>/duel`, `type: start`, `headshotOnly`), és a bot az ölésnél ennek alapján dönt. 2026-12-05 óta a
+          jelzés a kezdés idejét is viszi (`at`, a szerver órája, a naplósor alakjában): a gyors visszavágó jelzése
+          megelőzheti az előző ölés naplósorát (a napló kötegekben jön), és a bot az ölést a naplósor ideje szerint a saját
+          párbajához köti (`arenaLog.js`, `takeHeadshotOnly`); ha a két óra nem egyezne, a régi út (az utolsó jelzés) marad. A vesztes ugyanannyit
           veszít, mint máskor;
         - **a párbaj kártyája középen** (`ArenaBanner.cs`; a tulajdonos, 2026-11-09, képpel: „ez a dolog jelenleg buggol,
           plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –

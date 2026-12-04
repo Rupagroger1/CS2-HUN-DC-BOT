@@ -850,6 +850,28 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const [cleared] = await signals.ingestText(kill(players.bela(), players.anna(), 'ak47', 'headshot'));
     check('az új, sima párbaj jelzése törli a régit (bármelyik sorrendben)', cleared.bonus === 1, JSON.stringify(cleared));
 
+    // 2026-12-05: a visszavágó kb. 1 mp múlva indul, így az új párbaj jelzése (azonnali HTTP) előbb érhet a bothoz, mint az
+    // előző ölés naplósora. A jelzés a kezdés idejét is viszi (a játékszerver órája, a naplósor alakjában), és az ölés a
+    // naplósor ideje szerinti párbajhoz tartozik.
+    const at = (time) => `12/05/2026 - ${time} - `;
+    const timedKill = (time, attacker, victim) => `${at(time)}${attacker} [1 2 3] killed ${victim} [4 5 6] with "deagle" (headshot)`;
+    signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true, serverTime: '12/05/2026 - 21:00:00.000' });
+    signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: false, serverTime: '12/05/2026 - 21:00:06.500' });
+    const [raceHs] = await signals.ingestText(timedKill('21:00:05.400', players.anna(), players.bela()));
+    const [raceNormal] = await signals.ingestText(timedKill('21:00:09.100', players.bela(), players.anna()));
+    check('gyors visszavágó: a „csak fejlövés” párbaj ölése bónusz nélkül, pedig a következő (sima) jelzés előbb jött',
+      raceHs.bonus === 0, JSON.stringify(raceHs));
+    check('gyors visszavágó: a következő, sima párbaj ölése bónusszal', raceNormal.bonus === 1, JSON.stringify(raceNormal));
+    signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: false, serverTime: '12/05/2026 - 21:01:00.000' });
+    signals.noteDuelStart({ a: ID.bela, b: ID.anna, headshotOnly: true, serverTime: '12/05/2026 - 21:01:04.200' });
+    const [raceNormal2] = await signals.ingestText(timedKill('21:01:03.000', players.anna(), players.bela()));
+    const [raceHs2] = await signals.ingestText(timedKill('21:01:08.000', players.anna(), players.bela()));
+    check('fordítva is: a sima párbaj ölése bónusszal, a „csak fejlövés” jelzése a saját párbajára marad',
+      raceNormal2.bonus === 1 && raceHs2.bonus === 0, JSON.stringify([raceNormal2, raceHs2]));
+    signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true, serverTime: '12/05/2026 - 23:30:00.000' });
+    const [skewed] = await signals.ingestText(timedKill('21:02:00.000', players.anna(), players.bela()));
+    check('ha a két óra nem egyezik (pl. más időzóna), a régi út: az utolsó jelzés számít', skewed.bonus === 0, JSON.stringify(skewed));
+
     const before = await signalRow(ID.dani);
     const forfeit = await signals.recordForfeit({ winner: ID.cili, loser: ID.dani, winnerName: 'Cili', loserName: 'Dani', id: 'p1-123' });
     const after = await signalRow(ID.dani);
