@@ -79,6 +79,18 @@ const COLORS = {
 
 const unix = (ms) => Math.floor(Number(ms) / 1000);
 
+// A plugin a TAB aréna szerinti rendezéséhez a pontszámot az arénából állítja (1000 − aréna: aréna 1 = 999; 2026-12-04,
+// game-server/plugin/CS2HUN/Arena/ArenaScoreboard.cs). Ilyen pontszámnál a kártya az arénát írja, nem a pontot.
+const ARENA_SCORE_BASE = 1000;
+const arenaOfScore = (score) => (Number.isInteger(score) && score > ARENA_SCORE_BASE - 100 && score < ARENA_SCORE_BASE ? ARENA_SCORE_BASE - score : null);
+
+// A „Most a szerveren” sor pontszám-része: „Aréna 1”, a régi pontszám („**12** pont”), vagy semmi (0: várakozik).
+function playerScoreLabel(score) {
+  const arena = arenaOfScore(score);
+  if (arena) return `Aréna ${arena}`;
+  return score ? `**${score}** pont` : null;
+}
+
 function weaponLabel(weapon) {
   if (typeof weapon !== 'string' || !weapon) return null;
   const key = weapon.toLowerCase().replace(/^weapon_/, '');
@@ -307,7 +319,8 @@ class ArenaServerService {
     return { ...this.status, configured: this.configured, address: this.displayAddress };
   }
 
-  // A kártyán megjelenő játékosok: név szerint üresek nélkül (még csatlakoznak), pontszám szerint csökkenőben.
+  // A kártyán megjelenő játékosok: név szerint üresek nélkül (még csatlakoznak), pontszám szerint csökkenőben (aréna
+  // szerinti pontszámnál ez az aréna szerint növekvő: aréna 1 felül, mint a TAB-on).
   listedPlayers(status) {
     return status.players
       .map((player) => ({ ...player, label: cleanName(player.name) }))
@@ -369,7 +382,8 @@ class ArenaServerService {
       const listed = this.listedPlayers(status);
       if (listed.length) {
         const lines = listed.slice(0, CARD_PLAYERS)
-          .map((player, index) => `\`${index + 1}.\` ${player.label} · **${player.score}** pont · ${formatDuration(player.durationSeconds)}`);
+          .map((player, index) => [`\`${index + 1}.\` ${player.label}`, playerScoreLabel(player.score), formatDuration(player.durationSeconds)]
+            .filter(Boolean).join(' · '));
         if (listed.length > CARD_PLAYERS) lines.push(`-# …és még ${listed.length - CARD_PLAYERS} játékos`);
         fields.push({ name: 'Most a szerveren', value: lines.join('\n') });
       }
@@ -675,5 +689,5 @@ module.exports = {
   cleanName,
   plainPlayerName,
   playerLabel,
-  _internal: { cleanName, formatDuration, mapKey },
+  _internal: { cleanName, formatDuration, mapKey, arenaOfScore, playerScoreLabel },
 };

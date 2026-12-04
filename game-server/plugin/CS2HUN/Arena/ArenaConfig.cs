@@ -23,6 +23,9 @@ public sealed class ArenaConfig
     // „ARÉNA 3” a név előtt (a CS2 szögletes zárójelbe teszi: „[ARÉNA 3] Rupa”).
     [JsonPropertyName("ClanTags")] public bool ClanTags { get; set; } = true;
 
+    // A TAB aréna szerint rendezve: a pontszám 1000 − aréna (ArenaScoreboard.cs; a tulajdonos kérése, 2026-12-04).
+    [JsonPropertyName("ScoreboardByArena")] public bool ScoreboardByArena { get; set; } = true;
+
     // Különleges kör (ArenaLoadout.cs): mesterlövész-fegyvernél (AWP, Scout) ennyi eséllyel noscope, bármelyik körben ennyi
     // eséllyel „csak fejlövés”. 0 = soha.
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;

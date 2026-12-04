@@ -155,6 +155,9 @@ Check("más győztes arénájába nem kerül senki (az 1-esben Anna vár, a pár
     ArenaRules.PairArena(arenaNums, Array.Empty<int>(), new Dictionary<int, ulong> { [1] = 5 }, 6, 7) == 2);
 Check("a győztes a saját arénájában marad, ha nincs kisebb szabad",
     ArenaRules.PairArena(arenaNums, new[] { 1, 2 }, new Dictionary<int, ulong> { [3] = 9 }, 9, 10) == 3);
+Check("TAB-sorrend: aréna 1 → 999, aréna 2 → 998 (felül az 1-es), aréna nélkül 0; csökkenő aréna = növekvő pont",
+    ArenaRules.ScoreboardScore(1) == 999 && ArenaRules.ScoreboardScore(2) == 998 && ArenaRules.ScoreboardScore(0) == 0
+    && Enumerable.Range(1, 30).Select(ArenaRules.ScoreboardScore).Zip(Enumerable.Range(2, 30).Select(ArenaRules.ScoreboardScore)).All(p => p.First > p.Second && p.Second > 0));
 Check("minden aréna foglalt: nincs aréna", ArenaRules.PairArena(new[] { 1, 2 }, new[] { 1 }, new Dictionary<int, ulong> { [2] = 5 }, 6, 7) == null);
 
 // --- Ki kerül a várakozók közé (ArenaRules.cs) ---

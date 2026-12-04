@@ -456,7 +456,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           arénája a párjának szabad, de csak akkor maradnak ott, ha nincs kisebb szabad (`ArenaRules.PairArena`; 2026-12-04,
           a tulajdonos képe: ketten játszottak, mégis a 2-esben, mert a győztes korábban ott nyert, és az aréna az övé
           maradt: „mindig a legkevesebb aréna legyen legfelül, vagyis aréna 1”). Más győztes arénájába nem kerül senki;
-          „[ARÉNA 3]” a név előtt (nézőnek váltva törlődik, hogy a TAB-on ne maradjon ott a régi aréna) (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
+          „[ARÉNA 3]” a név előtt (nézőnek váltva törlődik, hogy a TAB-on ne maradjon ott a régi aréna). **A TAB aréna szerint
+          rendezve** (`ArenaScoreboard.cs`, `Arena.ScoreboardByArena`; 2026-12-04, a tulajdonos: „mindig a legkevesebb aréna
+          legyen legfelül, vagyis aréna 1 … mikor majd sokan leszünk a szerveren, ez hogy fog akkor kinézni?”): a CS2 a
+          TAB-ot csak a pontszám („Pont” oszlop) szerint rendezi, ezért a párbajozó pontszáma 1000 − aréna (aréna 1: 999,
+          aréna 2: 998 …); felül az 1-es aréna két játékosa (a T és a CT részen), a várakozók (0) alul. Az ölés és a halál
+          oszlopa változatlan; a CS2 ölésért adott pontja a következő képkockán visszaáll. A Discord-kártya „Most a szerveren”
+          listája ilyenkor „Aréna 1”-et ír a pont helyett (`src/services/arenaServer.js`) (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
           adminnál és VIP-nél helyette a rang, lásd lent), középen az aréna, a kör és az ellenfél (ELO-val);
         - **nincs assist** (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, m.tamas egy másik arénából): a CS2
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi

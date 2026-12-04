@@ -84,7 +84,13 @@ public sealed partial class CS2HUNPlugin
             // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
             ArenaSafely(CenterTick);
         });
-        RegisterEventHandler<EventPlayerDeath>((@event, _) => { ArenaSafely(() => OnArenaDeath(@event)); return HookResult.Continue; });
+        RegisterEventHandler<EventPlayerDeath>((@event, _) =>
+        {
+            ArenaSafely(() => OnArenaDeath(@event));
+            // Az ölésért járó pont után a TAB-sorrend (ArenaScoreboard.cs).
+            Server.NextFrame(() => ArenaSafely(ReapplyArenaScores));
+            return HookResult.Continue;
+        });
         // Egy az egy ellen nincs assist: ha a CS2 mégis adna (lásd ResetDamageRecords), a halálhírből kivesszük,
         // mielőtt a játékosokhoz megy (Pre).
         RegisterEventHandler<EventPlayerDeath>((@event, _) =>
@@ -107,7 +113,11 @@ public sealed partial class CS2HUNPlugin
         });
         RegisterEventHandler<EventPlayerDisconnect>((@event, _) =>
         {
-            if (@event.Userid is { IsValid: true } player) ArenaSafely(() => LeaveArena(ArenaId(player)));
+            if (@event.Userid is { IsValid: true } player)
+            {
+                ArenaSafely(() => LeaveArena(ArenaId(player)));
+                _scoreArena.Remove(ArenaId(player));
+            }
             return HookResult.Continue;
         });
         RegisterEventHandler<EventPlayerTeam>((@event, _) =>
@@ -120,7 +130,7 @@ public sealed partial class CS2HUNPlugin
                 // amíg maga nem választ csapatot, nem is kerül vissza (ArenaRules.cs).
                 ArenaSafely(() => LeaveArena(ArenaId(player)));
                 // A néző TAB-ján ne maradjon ott a régi aréna („[ARÉNA 2] Rupa” nézőként; a tulajdonos képe, 2026-12-04).
-                Server.NextFrame(() => ArenaSafely(() => ClearArenaTag(player)));
+                Server.NextFrame(() => ArenaSafely(() => { ClearArenaTag(player); ClearArenaScore(player); }));
             }
             else
             {
@@ -176,6 +186,7 @@ public sealed partial class CS2HUNPlugin
         _duelOf.Clear();
         _arenaHolder.Clear();
         _placeOnSpawn.Clear();
+        _scoreArena.Clear();
         _mapEnding = false;
         _mapVoteSince = 0;
         // Pályaváltáskor a CS2 kiteszi a botot: nulláról indulunk, hogy a bot_quota tényleg változzon (BotFiller.cs).
@@ -519,6 +530,8 @@ public sealed partial class CS2HUNPlugin
             player.Clan = ClanTagFor(player, arena.Number);
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
         }
+        // A TAB aréna szerint: az 1-es aréna felül (ArenaScoreboard.cs).
+        SetArenaScore(player, arena.Number);
         if (!player.IsBot) ShowDuelCard(player, duel, arena.Number, opponent);
     }
 
