@@ -35,4 +35,18 @@ internal static class ArenaRules
 
     // Új belépő: csak akkor kap csapatot magától, ha még csapat nélküli (a belépés utáni 2 mp-ben nem ment nézőnek).
     public static bool AssignOnConnect(int team) => team == NoTeam;
+
+    // A TAB-on a pontszám (ArenaScoreboard.cs): 1000 − aréna (aréna 1: 999), így az 1-es aréna van felül; aréna nélkül 0.
+    public const int ScoreBase = 1000;
+    public static int ScoreboardScore(int arena) => arena is >= 1 and < 100 ? ScoreBase - arena : 0;
+
+    // Az új pár arénája: a legkisebb sorszámú, amelyben nem folyik párbaj, és nem vár benne más győztes (a pár saját
+    // győztesének arénája szabadnak számít, de csak akkor marad ott, ha nincs kisebb szabad). null: nincs szabad.
+    public static int? PairArena(IEnumerable<int> arenas, IEnumerable<int> dueling, IReadOnlyDictionary<int, ulong> holders, ulong a, ulong b)
+    {
+        var busy = dueling.ToHashSet();
+        busy.UnionWith(holders.Where(h => h.Value != a && h.Value != b).Select(h => h.Key));
+        var free = arenas.Where(n => !busy.Contains(n)).ToList();
+        return free.Count == 0 ? null : free.Min();
+    }
 }

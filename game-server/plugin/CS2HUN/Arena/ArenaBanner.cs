@@ -5,7 +5,7 @@
 //
 // - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
 //   borostyánra vált), utána kint marad (InfoSeconds, alapból 4 mp; különleges körnél 6).
-// - Különleges kör (noscope, csak fejlövés, kés, Zeus): fölötte saját színű fejléc és a kör neve nagyban (magyarázó
+// - Különleges kör (noscope, csak fejlövés, kés, Zeus, 2026-12-04 óta az R8 Revolver is): fölötte saját színű fejléc és a kör neve nagyban (magyarázó
 //   mondat nélkül, 2026-11-10). A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
 //   árnyalat), 2 mp-cel tovább marad kint, mint a sima kártya. A betűméret végig ugyanaz, hogy a doboz mérete ne
 //   változzon (2026-11-10: a korábbi „kicsiből nagyra nő” belépőnél a doboz is méretet váltott).
@@ -28,6 +28,7 @@ internal enum DuelKind
     HeadshotOnly,
     Knife,
     Zeus,
+    Revolver,
 }
 
 // A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, „1042 ELO” (bot ellen „bot”: a botnak
@@ -59,6 +60,7 @@ internal static class ArenaBanner
         ArenaSpecial.HeadshotOnly => DuelKind.HeadshotOnly,
         _ when loadout.Primary.Length == 0 && loadout.Secondary.Length == 0 => DuelKind.Knife,
         _ when loadout.Primary.Equals("weapon_taser", StringComparison.OrdinalIgnoreCase) => DuelKind.Zeus,
+        _ when loadout.Primary.Length == 0 && loadout.Secondary.Equals("weapon_revolver", StringComparison.OrdinalIgnoreCase) => DuelKind.Revolver,
         _ => DuelKind.Normal,
     };
 
@@ -69,6 +71,7 @@ internal static class ArenaBanner
         DuelKind.HeadshotOnly => ("#FF7A1A", "#FFB47A"),
         DuelKind.Knife => ("#38BDF8", "#A5E4FF"),
         DuelKind.Zeus => ("#FFD600", "#FFF08A"),
+        DuelKind.Revolver => ("#4ADE80", "#BBF7D0"),
         _ => (Amber, Gold),
     };
 

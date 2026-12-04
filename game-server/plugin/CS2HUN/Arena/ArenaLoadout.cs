@@ -125,6 +125,7 @@ internal static class ArenaLoadouts
             "weapon_p250" => "P250",
             "weapon_deagle" => "Desert Eagle",
             "weapon_taser" => "Zeus",
+            "weapon_revolver" => "R8 Revolver",
             "weapon_famas" => "FAMAS",
             "weapon_galilar" => "Galil AR",
             "" => "",

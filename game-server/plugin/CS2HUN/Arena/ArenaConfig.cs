@@ -23,6 +23,9 @@ public sealed class ArenaConfig
     // „ARÉNA 3” a név előtt (a CS2 szögletes zárójelbe teszi: „[ARÉNA 3] Rupa”).
     [JsonPropertyName("ClanTags")] public bool ClanTags { get; set; } = true;
 
+    // A TAB aréna szerint rendezve: a pontszám 1000 − aréna (ArenaScoreboard.cs; a tulajdonos kérése, 2026-12-04).
+    [JsonPropertyName("ScoreboardByArena")] public bool ScoreboardByArena { get; set; } = true;
+
     // Különleges kör (ArenaLoadout.cs): mesterlövész-fegyvernél (AWP, Scout) ennyi eséllyel noscope, bármelyik körben ennyi
     // eséllyel „csak fejlövés”. 0 = soha.
     [JsonPropertyName("NoScopeChance")] public double NoScopeChance { get; set; } = 0.2;
@@ -73,6 +76,8 @@ public sealed class ArenaConfig
     // veszti), új Pistol kör (USP-S, Desert Eagle, Glock-18), a Deagle-kör önálló marad; a játékos kategóriánként
     // kiválaszthatja a fegyvereit (!guns). Rifle 78 (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17, ahogy eddig),
     // Pistol 12, Deagle 10 (a Pistol körök Deagle-jével együtt a Deagle ugyanannyiszor jön, mint eddig), kés 5, Zeus 3.
+    // 2026-12-04, a tulajdonos: „Kevesebb legyen a különleges zeus kör és add hozzá különleges körként a R8 Revolver
+    // köröket is”: Zeus 1 (~1%), új R8 Revolver-kör 3 (~3%, csak R8, mint a Desert Eagle-kör; különleges kártyával).
     public static List<ArenaRoundConfig> DefaultRounds() => new()
     {
         Rifle("AK-47", "weapon_ak47", 22),
@@ -83,11 +88,13 @@ public sealed class ArenaConfig
         Pistol("weapon_usp_silencer", 4),
         Pistol("weapon_deagle", 4),
         Pistol("weapon_glock", 4),
-        // EGYÉB KÖRÖK (2026-11-10, a tulajdonos: a Desert Eagle-, a kés- és a Zeus-kör is kikapcsolható legyen a !guns-ban):
+        // EGYÉB KÖRÖK (2026-11-10, a tulajdonos: a Desert Eagle-, a kés- és a Zeus-kör is kikapcsolható legyen a !guns-ban;
+        // 2026-12-04 óta az R8 Revolver-kör is):
         // saját kulccsal, hogy a Pistol kör Desert Eagle-jétől külön kapcsolható legyen.
         new() { Name = "Desert Eagle", Category = "egyeb", Key = "round_deagle", T = "", Ct = "", TSecondary = "weapon_deagle", CtSecondary = "weapon_deagle", Weight = 10 },
         new() { Name = "Kés", Category = "egyeb", Key = "round_knife", T = "", Ct = "", TSecondary = "", CtSecondary = "", Weight = 5 },
-        new() { Name = "Zeus", Category = "egyeb", Key = "round_zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 3, Knife = false },
+        new() { Name = "Zeus", Category = "egyeb", Key = "round_zeus", T = "weapon_taser", Ct = "weapon_taser", TSecondary = "", CtSecondary = "", Weight = 1, Knife = false },
+        new() { Name = "R8 Revolver", Category = "egyeb", Key = "round_revolver", T = "", Ct = "", TSecondary = "weapon_revolver", CtSecondary = "weapon_revolver", Weight = 3 },
     };
 
     private static ArenaRoundConfig Rifle(string name, string weapon, int weight) =>

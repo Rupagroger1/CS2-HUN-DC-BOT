@@ -390,6 +390,11 @@ async function settle(promise) {
     check('létszám: a nyilvános helyeken belül változatlan', formatPlayerCount(14, 20) === '14 / 20' && formatPlayerCount(20, 20) === '20 / 20');
     check('létszám: foglalt helyen „20 / 20 (+1 foglalt helyen)”, nem „21 / 20”', formatPlayerCount(21, 20) === '20 / 20 (+1 foglalt helyen)', formatPlayerCount(21, 20));
     check('létszám: ismeretlen adatnál „– / –”', formatPlayerCount(null, 20) === '– / –');
+    // 2026-12-04: a TAB aréna szerint rendezve; a plugin pontszáma 1000 − aréna (ArenaScoreboard.cs).
+    check('kártya: az aréna szerinti pontszám „Aréna N” (999 → Aréna 1), a régi pontszám marad, 0-nál semmi',
+      _internal.playerScoreLabel(999) === 'Aréna 1' && _internal.playerScoreLabel(988) === 'Aréna 12'
+      && _internal.playerScoreLabel(46) === '**46** pont' && _internal.playerScoreLabel(0) === null
+      && _internal.arenaOfScore(1000) === null && _internal.arenaOfScore(900) === null && _internal.arenaOfScore(901) === 99);
     check('pályakulcs: Workshop-útvonal nélkül, kisbetűvel; szemét nem', _internal.mapKey('workshop/3148936897/AM_Winterbound') === 'am_winterbound'
       && _internal.mapKey('') === null && _internal.mapKey('<b>x</b>') === null && _internal.mapKey('a b') === null && _internal.mapKey('x'.repeat(65)) === null);
 
