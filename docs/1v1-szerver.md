@@ -530,10 +530,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             - a felirat közepének és négy sarkának **látszania kell** az aréna legalább két pontjáról (a kezdőhelyek és a
               köztük lévő szakasz negyedei, szemmagasságban), nem túl ferdén; és a **saját arénájához** kell a legközelebb
               lennie (alacsony falú pályán ne a szomszéd aréna falára kerüljön);
-            - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 75, 60, 170 egységgel a
+            - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 75, 60, 50, 40, 170 egységgel a
               padló fölött, előbb a CT→T iránytól balra eső oldalon; a 75 és a 60 2026-12-05 óta, am_winterbound, a
               tulajdonos képe: „kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat eddig az ablak fölé, 170-re
-              került; a 75 és a 60 csak olyan falra mehet, amely a felirat fölött is folytatódik, alacsony válaszfalra nem), a kezdőhely mögötti fal (150–270 egység, hogy a középső
+              került; a 75 és a 60 sem lett jó, ezért 2026-12-05 óta az 50 és a 40 is jelölt; a 90 alattiak csak olyan falra
+              mehetnek, amely a felirat fölött is folytatódik, alacsony válaszfalra nem), a kezdőhely mögötti fal (150–270 egység, hogy a középső
               fedezék fölött is látsszon), végül az oldalfal a középtől eltolva –, az első, amely az arénák legalább
               háromnegyedében jó; ha egyik sem, az, amelyik a legtöbb arénában jó (érdes fallal együtt). Ahol az nem jó,
               ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi, mint egy hibás).
@@ -557,7 +558,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             kiugró pont elé kerül, tehát nem lóg bele, csak helyenként kicsit távolabb van a faltól.
             A helyet pályánként egyszer számolja (a kör eleji újrarakás ugyanoda teszi). A naplóban: az elhelyezés
             („elhelyezés: oldalfal+ közép 110; 16/16 arénán; … sugár, … ms”), a jelöltek eredménye okokkal (pl. „egyenetlen”,
-            „lyuk”, „kiugrás”, „takarva”, „szomszéd aréna”), és az első két aréna felirata. Játékban a `!felirat` (root) a
+            „lyuk”, „kiugrás”, „takarva”, „szomszéd aréna”; az oldalfal közepének jelöltjei mindig), az első két aréna
+            felirata, és (2026-12-05 óta) az első két aréna oldalfalainak függőleges profilja a közép vonalában („falprofil:
+            1. aréna oldalfal- (padló 139): -40…90: 410, 100…190: -, …”: a padló fölötti magasságonként a fal távolsága, a
+            „-” nyílás, pl. ablak), így látszik, milyen magasan van az ablak vagy a párkány. Játékban a `!felirat` (root) a
             legközelebbi felirat fajtáját, látszását és a fal–felirat hézagot is kiírja, a `!felirat oda` elé teleportál.
             Korábbi változatok: `above` (az aréna közepe fölött lebegve: „nagyon zavaró”), `floor` (a padlón a kezdőhelyek
             előtt: a ládák alá került), a 2026-12-01-es falmérés (csak a felirat közepén nézte a falat).
