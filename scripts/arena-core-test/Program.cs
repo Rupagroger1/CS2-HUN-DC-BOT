@@ -433,7 +433,7 @@ Check("kártya: az első kocka azonnal, utána időrendben", normal[0].AtMs == 0
 Check("kártya: nincs a sor szélére tett jel (a „»» … ««” új sorba tört)", normal.Concat(ArenaBanner.Frames(card, DuelKind.NoScope,
     new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR"), 8)).All(f => !f.Html.Contains('»') && !f.Html.Contains('«')));
 var noscope = ArenaBanner.Frames(card, DuelKind.NoScope, new SpecialText("KÜLÖNLEGES KÖR", "NOSCOPE KÖR"), 8);
-Check("különleges kör: fejléc, a kör neve és a kártya minden kockán", noscope.All(f => f.Html.Contains("KÜLÖNLEGES KÖR")
+Check("különleges kör: fejléc (ritkítva, mint a sima kártyán), a kör neve és a kártya minden kockán", noscope.All(f => f.Html.Contains("K Ü L Ö N L E G E S · K Ö R")
     && f.Html.Contains("NOSCOPE KÖR") && f.Html.Contains("ARÉNA 1") && f.Html.Contains("Matyi")));
 // 2026-11-10, a tulajdonos: „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”.
 Check("különleges kör: nincs magyarázó mondat (csak a fejléc, a kör neve és a kártya: 4 sor)", noscope.All(f => !f.Html.Contains("csípőből")
@@ -444,7 +444,7 @@ Check("a kártya alapból 4 mp-ig kint (különleges körnél 6)", new ArenaConf
 // 2026-11-10 (a tulajdonos videója): a doboz ne váltson méretet; a kockák minden képkockán újraküldve (CenterShow.cs).
 static string Sizes(string html) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(html, "fontSize-[a-z]+").Select(m => m.Value));
 Check("különleges kör: fehér villanás, utána lüktet (két árnyalat); a betűméret (a doboz mérete) végig ugyanaz",
-    noscope[0].Html.Contains("#FFFFFF'>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
+    noscope[0].Html.Contains("#FFFFFF'><b>NOSCOPE") && noscope[3].Html.Contains("#FFFFFF'><b>NOSCOPE") && noscope.All(f => f.Html.Contains("fontSize-xl"))
     && noscope.Skip(5).Select(f => f.Html).Distinct().Count() == 2 && noscope.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
 Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
 // 2026-11-10 és 11-11 (a tulajdonos képei: „ARÉNA 1 · AWP”, ellenfél nélkül): fejléc nélkül a CS2 az „Ellenfél” sort nem
@@ -629,6 +629,19 @@ BrandScenarios.Run(Check);
     Check("hosszú rangnév kisebb betűvel, rövid név az alsó sorban", dmg[0].Html.Contains("fontSize-m") && dmg[0].Html.Contains("MG Elite » Distinguished MG")
         && RankUpBanner.Frames(0, 1, text)[0].Html.Contains("fontSize-xl"));
 }
+
+// --- Ellenfélkeresés középen (ArenaBanner.Waiting; 2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése
+// kártyát is”) ---
+var waitCard = ArenaBanner.Waiting("1V1 PÁRBAJ", "ELLENFÉL KERESÉSE", 120);
+Check("ellenfélkeresés: ritkított fejléc, félkövér cím, három sáv; 2 perc, a kockák között nincs rés",
+    waitCard.All(f => f.Html.StartsWith("<font class='fontSize-s'") && f.Html.Contains("1 V 1 · P Á R B A J") && f.Html.Contains("<b>ELLENFÉL KERESÉSE</b>")
+        && f.Html.Split("<br>").Length == 3 && f.Html.Split('▬').Length == 4)
+    && ArenaBanner.EndMs(waitCard) is >= 120_000 and <= 121_000 && waitCard.Zip(waitCard.Skip(1)).All(p => p.Second.AtMs - p.First.AtMs <= p.First.Seconds * 1000));
+Check("ellenfélkeresés: egy borostyán fény fut végig a sávokon (1., 2., 3., szünet), a doboz mérete nem változik",
+    waitCard.Take(4).Select(f => System.Text.RegularExpressions.Regex.Matches(f.Html, "#FFB000'>▬").Count).SequenceEqual(new[] { 1, 1, 1, 0 })
+    && waitCard.Take(4).Select(f => f.Html).Distinct().Count() == 4 && waitCard.Select(f => Sizes(f.Html)).Distinct().Count() == 1
+    && waitCard[4].Html == waitCard[0].Html);
+Check("ellenfélkeresés: télen jégkék fejléc", ArenaBanner.Waiting("1V1 PÁRBAJ", "X", 10, SeasonCalendar.Frost)[0].Html.Contains($"color='{SeasonCalendar.Frost}'>1 V 1"));
 
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

@@ -153,8 +153,33 @@ internal static class ArenaBanner
         + (card.Rank.Length > 0 ? $"<font class='fontSize-s' color='{(card.RankColor.Length > 0 ? card.RankColor : Grey)}'>  {card.Rank}</font>" : "")
         + $"<font class='fontSize-s' color='{Grey}'>  ·  {card.Detail}</font>";
 
+    // Különleges kör (2026-12-04, a tulajdonos: „legyen érvényes a különleges körökre is”): ugyanaz a stílus, a ritkított
+    // fejléc a kör színében, a kör neve félkövér.
     private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
-        $"<font class='fontSize-s' color='{accent}'>{special.Header}</font><br>"
-        + $"<font class='{size}' color='{titleColor}'>{special.Title}</font><br>"
+        $"<font class='fontSize-s' color='{accent}'>{RankUpBanner.Spaced(special.Header)}</font><br>"
+        + $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
         + Card(card, accent);
+
+    // Ellenfélkeresés (2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése kártyát is”): ritkított fejléc,
+    // félkövér cím, alatta három rövid sáv, amelyeken egy borostyán fény fut végig (a doboz mérete közben nem változik:
+    // mindig ugyanaz a három sáv, csak a színük más). Legfeljebb seconds másodpercig (a várakozás végén a plugin leállítja).
+    public const int WaitingStepMs = 300;
+
+    public static List<BannerFrame> Waiting(string header, string title, int seconds, string headerColor = "")
+    {
+        var frames = new List<BannerFrame>();
+        var end = Math.Clamp(seconds, 2, 600) * 1000;
+        var head = $"<font class='fontSize-s' color='{(headerColor.Length > 0 ? headerColor : Grey)}'>{RankUpBanner.Spaced(header)}</font><br>"
+            + $"<font class='fontSize-l' color='{White}'><b>{title}</b></font><br>";
+        // A fény útja: 1., 2., 3. sáv, utána egy üres ütem (mind halvány).
+        var step = 0;
+        for (var at = 0; at < end; at += WaitingStepMs, step++)
+        {
+            var lit = step % 4;
+            // A „▬” jel a falfeliratban is biztosan megjelenik (a CS2 betűtípusában megvan).
+            var dots = string.Join(" ", Enumerable.Range(0, 3).Select(i => $"<font class='fontSize-s' color='{(i == lit ? Amber : Dim)}'>▬</font>"));
+            frames.Add(new BannerFrame(at, head + dots, at + WaitingStepMs >= end ? 1 : 2));
+        }
+        return frames;
+    }
 }

@@ -255,7 +255,12 @@ public sealed partial class CS2HUNPlugin
         _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
         SchedulePairing();
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
-        if (!player.IsBot) ShowCenter(player, new[] { new BannerFrame(0, Localizer["cs2hun.arena_waiting"], 120) }, () => _matchmaker.Contains(id));
+        if (!player.IsBot)
+        {
+            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.duel_card_header"].Value, Localizer["cs2hun.arena_waiting"].Value, 120,
+                SeasonActive ? SeasonCalendar.Frost : "");
+            ShowCenter(player, waiting, () => _matchmaker.Contains(id));
+        }
     }
 
     private void LeaveArena(ulong id)

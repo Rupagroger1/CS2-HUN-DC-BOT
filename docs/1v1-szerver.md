@@ -439,7 +439,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           - 2026-12-04 óta letisztultabb (a tulajdonos: „nézhetnének ki jobban, komolyabban, kicsit élesebben,
             profibban”): ritkított fejléc („1 V 1 · P Á R B A J”), halványabb aréna és félkövér borostyán fegyvernév, alatta
             „ELLENFÉL **Matyi** Gold Nova II · 1042 ELO” (a név félkövér fehér, a rang a rangcsoport színében; bot ellen
-            „· BOT”), zárójel nélkül. A régi leírás:
+            „· BOT”), zárójel nélkül. Ugyanez a stílus minden középső kártyán (a tulajdonos: „legyen érvényes a különleges
+            körökre is, mindenhol, ahol középső kártyát használunk”): a különleges körnél a ritkított fejléc a kör színében,
+            a kör neve félkövér; az ellenfélkeresés („1 V 1 · P Á R B A J”, **ELLENFÉL KERESÉSE**, alatta három sáv, amelyeken
+            borostyán fény fut végig; `ArenaBanner.Waiting`); a szünet („S Z Ü N E T”, **NEM MOZDULTÁL**); a ranglépésnél a
+            rang neve félkövér. A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
             „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. Fölötte kis fejléc: „1V1 PÁRBAJ”. Fejléc nélkül a
