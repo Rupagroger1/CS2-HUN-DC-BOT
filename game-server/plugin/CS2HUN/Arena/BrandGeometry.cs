@@ -347,6 +347,17 @@ internal sealed class BrandPlanner
         var ctEye = new V3(ct.X, ct.Y, floorZ + Eye);
         var tEye = new V3(t.X, t.Y, floorZ + Eye);
 
+        // A terem iránya az oldalfalakból (2026-12-04, am_map: a terem falai a világtengelyekkel párhuzamosak, a kezdőhelyek
+        // kb. 17°-ban ferdén állnak; a kezdőhelyek ferde tengelye mentén számolt „közép” a CT felé csúszott, a tulajdonos:
+        // „menjen balrább, ott, ahol régebben volt, pont középen”). Ha az oldalfal (vagy a két oldalfal egybehangzóan)
+        // legfeljebb kb. 35°-ra tér el a kezdőhelyek tengelyétől, a keret a falhoz igazodik.
+        var wall = SideWallDirection((ctEye + tEye) * 0.5f, e2);
+        if (wall is { } w2)
+        {
+            e2 = w2;
+            e1 = new V3(e2.Y, -e2.X, 0f);
+        }
+
         // A terem közepe a tengely mentén: a két kezdőhely mögötti fal között (a kezdőhelyektől kifelé mérve, így a középső
         // fedezék nem számít); ha valamelyik nincs meg, a két kezdőhely között.
         var center = (ct + t) * 0.5f;
@@ -366,6 +377,36 @@ internal sealed class BrandPlanner
             views.Add(new V3(at.X, at.Y, floorZ + Eye));
         }
         return new Frame(index, mid, floorZ, e1, e2, length / 2f, ctEye, tEye, views);
+    }
+
+    // Az oldalfal iránya (a középből a „+” oldalfal felé, vízszintes egységvektor), ha a fal elég egyenes és közel
+    // párhuzamos a kezdőhelyek tengelyével; két oldalfalnál csak akkor, ha egymással is párhuzamosak.
+    private V3? SideWallDirection(V3 center, V3 e2)
+    {
+        V3? Measure(float sign)
+        {
+            var dir = e2 * sign;
+            var normals = new List<V3>();
+            foreach (var offset in new[] { -48f, 0f, 48f })
+            {
+                var start = center + new V3(-e2.Y, e2.X, 0f) * offset;
+                var hit = Trace(start, start + dir * 1200f);
+                if (hit.Hit && Facing(hit.Normal, dir) >= 0.82f) normals.Add(Flat(hit.Normal).Normalized());
+            }
+            if (normals.Count < 2 || normals.Any(n => n.Dot(normals[0]) < 0.995f)) return null;
+            // A fal felé mutató irány: a normál ellentettje (a „−” oldalon a normál maga mutat a „+” oldal felé).
+            var avg = normals.Aggregate(new V3(), (x, y) => x + y).Normalized();
+            return sign > 0 ? -avg : avg;
+        }
+        var plus = Measure(1f);
+        var minus = Measure(-1f);
+        if (plus is { } p && minus is { } m && p.Dot(m) < 0.99f) return null;
+        var d = plus ?? minus;
+        if (d is not { } found) return null;
+        // A világtengelyre, ha szinte azon van (a mérési zaj ne fordítsa el).
+        if (MathF.Abs(found.X) >= 0.9995f) return new V3(MathF.Sign(found.X), 0, 0);
+        if (MathF.Abs(found.Y) >= 0.9995f) return new V3(0, MathF.Sign(found.Y), 0);
+        return found;
     }
 
     // A kezdőhelytől kifelé a fal távolsága (három párhuzamos sugár mediánja), vagy null.

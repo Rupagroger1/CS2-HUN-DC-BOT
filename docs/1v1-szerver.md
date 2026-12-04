@@ -490,6 +490,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               sokkal jobban hasonlít az első arénára, az aréna iránya megfordul (a naplóban: „3. aréna tükrözött”).
               Kamu pályán kipróbálva (`BrandScenarios.cs`, 7.): 16 elforgatott, tükrözött és felcserélt aréna, mindben
               ugyanott (a régi változattal két különböző helyen). A napló „helyek:” sora arénánként mutatja a helyet.
+            - **A terem iránya a falakból** (2026-12-04, am_map: „menjen balrább, ott, ahol régebben volt, pont
+              középen”): ha az oldalfal legfeljebb kb. 35°-ra tér el a kezdőhelyek tengelyétől, a „közép” és az oldalak a
+              falhoz igazodnak. Az am_map arénáiban a kezdőhelyek kb. 17°-ban ferdén állnak az egyenes teremben, és a ferde
+              tengely mentén mért oldalfal kb. 150 egységgel a CT felé csúsztatta a feliratot (kamu pályán: 8. próba).
             Az oldalfal legfeljebb 1200 egységre lehet, és legfeljebb kb. 53°-ban állhat a mérés irányához (a felirat a fal
             saját síkjára fordul); egy nézőpont legfeljebb 1200 egységről számít (2026-12-04, élesítés utáni próba: az
             am_map és a Redline széles, elforgatott arénáinak a fele nem kapott feliratot).

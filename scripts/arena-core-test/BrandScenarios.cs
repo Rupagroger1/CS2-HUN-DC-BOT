@@ -369,5 +369,18 @@ internal static class BrandScenarios
             check("felirat (Redline: elforgatott, tükrözött, felcserélt arénák): mind a 16 arénában ugyanott az arénához képest",
                 same, string.Join(" ", distances.Select(d => d.ToString("0"))) + " / " + string.Join(" | ", planner.Notes));
         }
+
+        // 8. am_map (2026-12-04, a tulajdonos képe: „menjen balrább, ott, ahol régebben volt, pont középen”): a terem falai a
+        //    világtengelyekkel párhuzamosak, a kezdőhelyek kb. 17°-ban ferdén állnak. A felirat az oldalfal közepén legyen
+        //    (a ferde tengely mentén mért oldalfal kb. 150 egységgel a CT felé csúsztatta).
+        {
+            var world = new FakeWorld().Room(0, 0, 500f, 800f);
+            var arena = new ArenaSpots(1, new[] { new SpawnSpot(0, true, 170f, 560f, 8f, 0f) }, new[] { new SpawnSpot(1, false, -170f, -560f, 8f, 0f) });
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var sign = planner.Plan(new[] { arena }).GetValueOrDefault(0);
+            check("felirat (am_map: ferde kezdőhelyek egyenes teremben): az oldalfal közepén, a falra simulva",
+                sign != null && MathF.Abs(sign.Center.Y) < 2f && MathF.Abs(MathF.Abs(sign.Center.X) - 498.5f) < 1f && MathF.Abs(sign.Normal.Y) < 0.01f,
+                Describe(sign) + " / " + string.Join(" | ", planner.Notes));
+        }
     }
 }
