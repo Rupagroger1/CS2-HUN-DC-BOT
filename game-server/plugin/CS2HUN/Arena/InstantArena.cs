@@ -262,6 +262,15 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
+    // Vissza a várakozók közé a régi helyére (a várakozás kezdete marad), azonnali újrapróba és új kártya nélkül.
+    private void Requeue(CCSPlayerController player, long since)
+    {
+        if (!player.IsValid || _arenaList.Count == 0 || !InTeam(player)) return;
+        var id = ArenaId(player);
+        if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
+        _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, since, bot: player.IsBot);
+    }
+
     private void LeaveArena(ulong id)
     {
         // A tétlenség miatti szünet nem feladás (DuelWatch.cs).
@@ -338,9 +347,11 @@ public sealed partial class CS2HUNPlugin
         // A /kihívás párjai előre (ChallengeSync.cs); aki a párjára vár, nem kap más ellenfelet.
         var (challengePairs, challengeHold) = ChallengePairing();
         var othersPlaying = _duelOf.Values.Any(d => !d.Over);
+        // A várakozás kezdete: ha a pár mégsem kap arénát, ugyanezzel kerül vissza (lásd StartDuel).
+        var since = _matchmaker.Ids.ToDictionary(id => id, id => _matchmaker.SinceOf(id) ?? now);
         foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying))
         {
-            StartDuel(a, b);
+            StartDuel(a, b, since.GetValueOrDefault(a, now), since.GetValueOrDefault(b, now));
             if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
         }
     }
@@ -439,7 +450,7 @@ public sealed partial class CS2HUNPlugin
         return _arenaList.Where(a => !busy.Contains(a.Number)).ToList();
     }
 
-    private void StartDuel(ulong a, ulong b)
+    private void StartDuel(ulong a, ulong b, long sinceA, long sinceB)
     {
         var playerA = ArenaPlayer(a);
         var playerB = ArenaPlayer(b);
@@ -447,8 +458,8 @@ public sealed partial class CS2HUNPlugin
         {
             // Közben kilépett vagy nézőnek ment (pl. !hide): a másik visszamegy a várakozók közé. Csapaton kívüli
             // játékost nem teszünk párbajba: a T/CT-be váltott, de csapat nélküli testű játékost a többiek nem látták.
-            if (InTeam(playerA)) JoinArena(playerA);
-            if (InTeam(playerB)) JoinArena(playerB);
+            if (InTeam(playerA)) Requeue(playerA, sinceA);
+            if (InTeam(playerB)) Requeue(playerB, sinceB);
             return;
         }
         // Aréna: mindig a legkisebb sorszámú szabad (a tulajdonos, 2026-11-08: ketten az 5-ös arénában voltak, nem az
@@ -461,8 +472,12 @@ public sealed partial class CS2HUNPlugin
         var arena = number is int n ? _arenaList.FirstOrDefault(x => x.Number == n) : null;
         if (arena == null)
         {
-            JoinArena(playerA);
-            JoinArena(playerB);
+            // Nincs aréna ennek a párnak (pl. kevés arénás pályán sok játékos, és a szabadnak számolt aréna egy másik
+            // várakozó győztesé): vissza a várakozók közé, a helyükre a sorban. A következő próba a negyedmásodperces
+            // ütemben (ArenaTick) jön, nem a következő képkockán, és a „ellenfél keresése” kártya sem indul újra
+            // (2026-12-05, átnézés: különben képkockánként újrapróbálta volna).
+            Requeue(playerA, sinceA);
+            Requeue(playerB, sinceB);
             return;
         }
         // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül.

@@ -33,6 +33,9 @@ internal sealed class Matchmaker
 
     public IEnumerable<ulong> Ids => _waiting.Keys;
 
+    // Mióta vár (a párosítás előtt); null, ha nem vár.
+    public long? SinceOf(ulong id) => _waiting.TryGetValue(id, out var waiting) ? waiting.Since : null;
+
     // Várakozók közé (ha már ott van, a várakozás kezdete marad).
     public void Enqueue(ulong id, int elo, ulong? lastOpponent, long now, bool bot = false)
     {

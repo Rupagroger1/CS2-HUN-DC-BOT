@@ -216,6 +216,9 @@ public sealed partial class CS2HUNPlugin
             ["a"] = duel.A.ToString(),
             ["b"] = duel.B.ToString(),
             ["headshotOnly"] = duel.Loadout.Special == ArenaSpecial.HeadshotOnly,
+            // A kezdés ideje a szerver órája szerint, a naplósor alakjában: a bot ebből tudja, melyik párbajhoz tartozik egy
+            // ölés, ha a gyors visszavágó jelzése előbb ér oda, mint az előző ölés naplósora (arenaLog.js, 2026-12-05).
+            ["at"] = DateTime.Now.ToString("MM/dd/yyyy - HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
         });
     }
 

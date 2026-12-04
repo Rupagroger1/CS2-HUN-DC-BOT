@@ -66,6 +66,17 @@ var pairs = mm.TakePairs(freeArenas: 10, now: 100);
 Check("4 várakozó: 2 pár, a hasonló ELO-júak együtt (1000–1020, 1500–1480)",
     pairs.Count == 2 && pairs.Contains((1UL, 3UL)) && pairs.Contains((2UL, 4UL)), string.Join(" ", pairs));
 Check("a párba állítottak már nem várakoznak", mm.Count == 0);
+// 2026-12-05 (átnézés): ha a pár mégsem kap arénát, a régi várakozási idejével kerül vissza (InstantArena.Requeue), így a
+// sorban a helyén marad, és nem kerül a sor végére.
+var requeue = new Matchmaker(rematchWaitMs: 0);
+requeue.Enqueue(7, 1000, null, 5);
+requeue.Enqueue(8, 1000, null, 50);
+var since7 = requeue.SinceOf(7);
+requeue.TakePairs(freeArenas: 1, now: 100);
+requeue.Enqueue(7, 1000, null, since7 ?? 100);
+requeue.Enqueue(9, 1000, null, 60);
+Check("visszakerülés: a várakozás kezdete marad, és ő jön előbb", since7 == 5 && requeue.SinceOf(7) == 5 && requeue.SinceOf(8) == null
+    && requeue.TakePairs(freeArenas: 1, now: 200).Single().A == 7UL);
 
 mm.Enqueue(1, 1000, null, 0);
 mm.Enqueue(2, 1010, null, 0);
