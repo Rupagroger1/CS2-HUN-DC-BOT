@@ -8,7 +8,7 @@
   "wp_info_music": "Zenekészlet választása: {lime}!music",
   "wp_info_pin": "Kitűző választása: {lime}!pins",
   "wp_command_cooldown": "{lightred}Most még nem frissítheted a skineket, próbáld újra pár másodperc múlva.",
-  "wp_command_refresh_done": "{lime}Skinek frissítve.",
+  "wp_command_refresh_done": "{lime}Skin frissítve.",
   "wp_knife_menu_select": "A késed mostantól: {lime}{0}",
   "wp_knife_menu_kill": "",
   "wp_knife_menu_title": "Kés választása",

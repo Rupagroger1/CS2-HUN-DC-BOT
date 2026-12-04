@@ -13,6 +13,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Modules.Timers;
+using CS2HUN.Arena;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -32,6 +33,8 @@ public sealed class DuelFeedItem
     [JsonPropertyName("loserElo")] public int LoserElo { get; set; }
     // A megszerzett (védett) rang a párbaj után (0 = Silver I … 17 = Global Elite; a bot küldi, rangvédelem).
     [JsonPropertyName("winnerTier")] public int? WinnerTier { get; set; }
+    // A győztes rangja a párbaj előtt: ha a winnerTier nagyobb, rangot lépett (hang és animáció, Arena/RankUp.cs).
+    [JsonPropertyName("winnerTierBefore")] public int? WinnerTierBefore { get; set; }
     [JsonPropertyName("loserTier")] public int? LoserTier { get; set; }
 }
 
@@ -146,6 +149,10 @@ public sealed partial class CS2HUNPlugin
             ? Msg("cs2hun.duel_win_bonus", duel.WinnerElo, duel.Gain - duel.Bonus, duel.Bonus, loserName)
             : Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain, loserName));
         loser?.PrintToChat(Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
+
+        // Ranglépés (Arena/RankUp.cs): a bot küldi a párbaj előtti rangot is; régebbi bot esetén a tárolt rang.
+        var before = duel.WinnerTierBefore ?? (winner != null && _stats.TryGetValue(winner.SteamID, out var old) ? old.Tier : null);
+        if (RankUpBanner.IsRankUp(before, duel.WinnerTier)) ShowRankUp(winner, before!.Value, duel.WinnerTier!.Value);
 
         // A táblán és a !elo-ban is azonnal az új érték (a következő frissítésig).
         UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true);

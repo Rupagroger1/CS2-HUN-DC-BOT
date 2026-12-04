@@ -5,7 +5,8 @@
 //   menü nyílik, ugyanaz a menü, mint a WeaponPaints-é (MenuManager, WASD + E). Ha az nem érhető el, a CounterStrikeSharp
 //   saját menüje (!1–!9).
 // - A választás a WeaponPaints adatbázisába kerül, mindkét oldalra (T és CT: a saját aréna párbajonként oldalt cserél), és
-//   a WeaponPaints azonnal felteszi (wp_refresh; a fegyver tárában lévő lőszer megmarad). „Alap” = gyári kinézet.
+//   a WeaponPaints azonnal felteszi (egyetlen wp_refresh, WeaponPaintsBridge.cs; a fegyver tárában lévő lőszer megmarad).
+//   „Alap” = gyári kinézet.
 // - A teljes, fegyverenkénti menü a WeaponPaints !skins parancsa marad (a telepítő a !ws-t és a !skin-t ide irányítja).
 // A MenuManager felületét futás közben keresi meg (a szerveren fent van; a repóba nem kerül idegen bináris).
 using System.Reflection;
@@ -239,11 +240,39 @@ public sealed partial class CS2HUNPlugin
                 Server.NextFrame(() => Logger.LogWarning("CS2HUN: skinmenü: a skin mentése nem sikerült (adatbázis)."));
                 return;
             }
-            // A WeaponPaints az adatbázisból tölti be (a háttérben), és újraadja a fegyvert: a második kérésre már az újjal.
+            Server.NextFrame(() => RefreshChosenSkin(steamId, defindex, paint));
+        });
+    }
+
+    // A választott skin a fegyverre, egyetlen cserével (WeaponPaintsBridge.cs): előbb a WeaponPaints memóriájába töltjük,
+    // utána egy wp_refresh. Ha a WeaponPaints belseje nem érhető el: a régi mód (a WeaponPaints a háttérben tölt be, és
+    // rögtön újraadja a fegyvert, még a régivel; a második kérésre már az újjal).
+    private void RefreshChosenSkin(ulong steamId, int defindex, int paint)
+    {
+        var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
+        if (player == null) return;
+        if (paint == 0) WeaponPaintsBridge.ForgetSkin(player.Slot, defindex);
+        var load = WeaponPaintsBridge.LoadPlayer(player);
+        if (load == null)
+        {
+            Server.ExecuteCommand($"wp_refresh {steamId}");
+            AddTimer(1.0f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
+            return;
+        }
+        Task.Run(async () =>
+        {
+            try
+            {
+                await load.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            catch (Exception)
+            {
+                // Lassú vagy hibás betöltés: a wp_refresh akkor is lefut (a WeaponPaints maga is újratölt).
+            }
             Server.NextFrame(() =>
             {
+                if (paint == 0 && HumanPlayers().FirstOrDefault(p => p.SteamID == steamId) is { } again) WeaponPaintsBridge.ForgetSkin(again.Slot, defindex);
                 Server.ExecuteCommand($"wp_refresh {steamId}");
-                AddTimer(1.0f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
             });
         });
     }

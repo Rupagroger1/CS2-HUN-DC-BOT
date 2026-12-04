@@ -547,5 +547,31 @@ Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem
 // --- A CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs; kamu pályák: BrandScenarios.cs) --------------------------------
 BrandScenarios.Run(Check);
 
+// --- Ranglépés: hang és animáció (Arena/RankUpBanner.cs, 2026-12-04) ------------------------------------------------------
+{
+    var text = new RankUpText("Ranglépés", "Új rangcsoport");
+    Check("ranglépés: csak felfelé", RankUpBanner.IsRankUp(4, 5) && !RankUpBanner.IsRankUp(5, 5) && !RankUpBanner.IsRankUp(5, 4)
+        && !RankUpBanner.IsRankUp(null, 5) && !RankUpBanner.IsRankUp(4, null) && !RankUpBanner.IsRankUp(-1, 3) && !RankUpBanner.IsRankUp(16, 18));
+    Check("18 rang, Silver Elite Master az 5., Global Elite a 17.", RankUpBanner.Names.Length == 18
+        && RankUpBanner.NameOf(5) == "Silver Elite Master" && RankUpBanner.NameOf(17) == "Global Elite");
+    Check("a fejléc betűnként, a szavak között pont", RankUpBanner.Spaced("Ranglépés") == "R A N G L É P É S"
+        && RankUpBanner.Spaced("Új rangcsoport") == "Ú J · R A N G C S O P O R T");
+    var silver = RankUpBanner.Frames(4, 5, text);
+    var gold = RankUpBanner.Frames(5, 6, text);
+    Check("az animáció kockái időrendben, kb. 5 mp, az utolsó után eltűnik", silver.Count > 10
+        && silver.Zip(silver.Skip(1)).All(p => p.First.AtMs < p.Second.AtMs)
+        && ArenaBanner.EndMs(silver) is >= 4500 and <= 6500 && silver[^1].Seconds == 1, ArenaBanner.EndMs(silver).ToString());
+    Check("minden kockán három sor (a doboz mérete nem változik), az új rang neve és honnan hová",
+        silver.All(f => f.Html.Split("<br>").Length == 3 && f.Html.Contains("Silver Elite Master") && f.Html.Contains("Silver Elite » Silver Elite Master")));
+    Check("a rang a csoport színében (Silver szürkéskék, Gold Nova arany)", silver.Any(f => f.Html.Contains("#AAB5C5"))
+        && gold.Any(f => f.Html.Contains("#E8BD54")) && !silver.Any(f => f.Html.Contains("#E8BD54")));
+    Check("fehér villanás a belépőben", silver.Take(8).Count(f => f.Html.Contains("fontSize") && f.Html.Split("<br>")[1].Contains("#FFFFFF")) >= 2);
+    Check("új rangcsoportnál más fejléc", gold[0].Html.Contains("Ú J · R A N G C S O P O R T") && silver[0].Html.Contains("R A N G L É P É S")
+        && !silver[0].Html.Contains("Ú J"));
+    var dmg = RankUpBanner.Frames(12, 13, text);
+    Check("hosszú rangnév kisebb betűvel, rövid név az alsó sorban", dmg[0].Html.Contains("fontSize-m") && dmg[0].Html.Contains("MG Elite » Distinguished MG")
+        && RankUpBanner.Frames(0, 1, text)[0].Html.Contains("fontSize-xl"));
+}
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

@@ -518,7 +518,9 @@ class ArenaRatings {
       const newLoserElo = Math.max(0, loserElo - change);
       const loss = loserElo - newLoserElo;
       // A rang a védelemmel (arenaTiers.js): az előző rangból és az új ELO-ból.
-      const winnerTier = protectedTierIndex(newWinnerElo, storedTier(winnerRow?.rankTier, winnerElo));
+      // A győztes rangja a párbaj előtt (a játékszerver ebből látja, hogy rangot lépett-e: hang és animáció, DuelFeed.cs).
+      const winnerTierBefore = storedTier(winnerRow?.rankTier, winnerElo);
+      const winnerTier = protectedTierIndex(newWinnerElo, winnerTierBefore);
       const loserTier = protectedTierIndex(newLoserElo, storedTier(loserRow?.rankTier, loserElo));
       await db.run(
         `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?
@@ -543,6 +545,7 @@ class ArenaRatings {
         winnerElo: newWinnerElo,
         loserElo: newLoserElo,
         winnerTier,
+        winnerTierBefore,
         loserTier,
       };
     }).then((result) => {
@@ -574,6 +577,7 @@ class ArenaRatings {
       winnerElo: result.winnerElo,
       loserElo: result.loserElo,
       winnerTier: result.winnerTier ?? null,
+      winnerTierBefore: result.winnerTierBefore ?? null,
       loserTier: result.loserTier ?? null,
     });
     const cutoff = at - FEED_MAX_AGE_MS;

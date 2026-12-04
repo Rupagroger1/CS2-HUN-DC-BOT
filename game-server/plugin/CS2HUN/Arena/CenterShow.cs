@@ -5,6 +5,9 @@
 // késkör kártyájáról; előtte, 2026-11-09: „buggol, plusz hamar eltűnik”). Ezért, ahogy a CounterStrikeSharp saját középső
 // menüje is, minden képkockán újraküldjük az éppen aktuális kockát (ArenaBanner.FrameAt), amíg az üzenet kint van.
 // Csak annak megy, akinek épp üzenete van (egy párbaj elején 8–10 mp-ig), és nyitott menü (!ws, !guns) alatt kimarad.
+//
+// Elsőbbségi üzenet (ranglépés, 2026-12-04, RankUp.cs): ha közben a párbaj kártyája (vagy más üzenet) jön, az megvárja; ha
+// a kártya már kint volt, megáll, és a ranglépés után ott folytatódik, ahol abbahagyta (ha a párbaj még tart).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CS2HUN.Arena;
@@ -13,16 +16,31 @@ namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    private sealed record CenterShowState(ulong Owner, IReadOnlyList<BannerFrame> Frames, long StartMs, long EndMs, Func<bool>? StillValid);
+    private sealed record CenterShowState(ulong Owner, IReadOnlyList<BannerFrame> Frames, long StartMs, long EndMs, Func<bool>? StillValid,
+        bool Priority = false, long PausedAt = 0);
 
-    // Játékos-hely → a kint lévő üzenet.
+    // Játékos-hely → a kint lévő üzenet; és az elsőbbségi üzenet alatt várakozó (vagy megállított) üzenet.
     private readonly Dictionary<int, CenterShowState> _centerShows = new();
+    private readonly Dictionary<int, CenterShowState> _centerWaiting = new();
 
     // Kockák időrendben (ArenaBanner.Frames); stillValid: ha hamisat ad (pl. véget ért a párbaj), az üzenet megáll.
-    private void ShowCenter(CCSPlayerController player, IReadOnlyList<BannerFrame> frames, Func<bool>? stillValid = null)
+    // priority: elsőbbségi üzenet (ranglépés): a többi megvárja.
+    private void ShowCenter(CCSPlayerController player, IReadOnlyList<BannerFrame> frames, Func<bool>? stillValid = null, bool priority = false)
     {
         if (!player.IsValid || player.IsBot || frames.Count == 0) return;
-        var state = new CenterShowState(ArenaId(player), frames, NowMs, ArenaBanner.EndMs(frames), stillValid);
+        var now = NowMs;
+        var state = new CenterShowState(ArenaId(player), frames, now, ArenaBanner.EndMs(frames), stillValid, priority);
+        if (_centerShows.TryGetValue(player.Slot, out var current) && now - current.StartMs < current.EndMs)
+        {
+            if (current.Priority && !priority)
+            {
+                // Az elsőbbségi üzenet után indul (elölről).
+                _centerWaiting[player.Slot] = state with { PausedAt = -1 };
+                return;
+            }
+            // A kint lévő (nem elsőbbségi) üzenet megáll, és utána folytatódik.
+            if (priority && !current.Priority) _centerWaiting[player.Slot] = current with { PausedAt = now };
+        }
         _centerShows[player.Slot] = state;
         player.PrintToCenterHtml(frames[0].Html, 1);
     }
@@ -34,7 +52,9 @@ public sealed partial class CS2HUNPlugin
     // A játékos üzenete azonnal megáll (új kártya jön, vagy menüt nyit: a menü ugyanabban a dobozban jelenik meg).
     private void StopCenter(CCSPlayerController player)
     {
-        if (player.IsValid) _centerShows.Remove(player.Slot);
+        if (!player.IsValid) return;
+        _centerShows.Remove(player.Slot);
+        _centerWaiting.Remove(player.Slot);
     }
 
     // Minden képkockán (OnTick): a kint lévő üzenetek aktuális kockája.
@@ -64,6 +84,13 @@ public sealed partial class CS2HUNPlugin
             (done ??= new List<int>()).Add(slot);
         }
         if (done == null) return;
-        foreach (var slot in done) _centerShows.Remove(slot);
+        foreach (var slot in done)
+        {
+            _centerShows.Remove(slot);
+            // Az elsőbbségi üzenet alatt várakozó üzenet: elölről, vagy (ha megállt) ott folytatódik, ahol abbahagyta.
+            if (!_centerWaiting.Remove(slot, out var waiting)) continue;
+            var resumed = waiting.PausedAt < 0 ? waiting with { StartMs = now } : waiting with { StartMs = waiting.StartMs + (now - waiting.PausedAt) };
+            if (now - resumed.StartMs < resumed.EndMs) _centerShows[slot] = resumed with { PausedAt = 0 };
+        }
     }
 }

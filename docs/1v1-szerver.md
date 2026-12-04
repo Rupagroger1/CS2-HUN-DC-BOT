@@ -243,8 +243,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
-      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-03 óta 0-tól, **100 pontonként** – a tulajdonos:
-      „túl hamar lehet rangot lépni és túl hamar lehet lebukni”; 2026-12-01 és 12-03 között 35-ösével; a szerverre az
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-04 óta Silver Elite Masterig **50**, onnan **100 pontonként** – a
+      tulajdonos: „az elején hamarabb, könnyebben lehessen rangot lépni, mondjuk Silver Elite Masterig, utána maradhat
+      így”; 2026-12-03 és 12-04 között végig 100-asával – „túl hamar lehet rangot lépni és túl hamar lehet lebukni”;
+      2026-12-01 és 12-03 között 35-ösével; a szerverre az
       `install-addons` viszi fel a `game-server/configs/arena.json`-ból, hogy a bot és a weboldal határaival egyezzen).
       **Rangvédelem** (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja 25 ponttal a rang határa
       alá kerül (`src/services/arenaTiers.js`, `protectedTierIndex`; egy esésnél legfeljebb a védelmi sávig). A megszerzett
@@ -254,15 +256,25 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 
       | ELO | Rang | ELO | Rang |
       | --- | --- | --- | --- |
-      | 0– (kezdés) | Silver I | 900– | Gold Nova Master |
-      | 100– | Silver II | 1000– | Master Guardian I |
-      | 200– | Silver III | 1100– | Master Guardian II |
-      | 300– | Silver IV | 1200– | Master Guardian Elite |
-      | 400– | Silver Elite | 1300– | Distinguished Master Guardian |
-      | 500– | Silver Elite Master | 1400– | Legendary Eagle |
-      | 600– | Gold Nova I | 1500– | Legendary Eagle Master |
-      | 700– | Gold Nova II | 1600– | Supreme Master First Class |
-      | 800– | Gold Nova III | 1700– | Global Elite |
+      | 0– (kezdés) | Silver I | 650– | Gold Nova Master |
+      | 50– | Silver II | 750– | Master Guardian I |
+      | 100– | Silver III | 850– | Master Guardian II |
+      | 150– | Silver IV | 950– | Master Guardian Elite |
+      | 200– | Silver Elite | 1050– | Distinguished Master Guardian |
+      | 250– | Silver Elite Master | 1150– | Legendary Eagle |
+      | 350– | Gold Nova I | 1250– | Legendary Eagle Master |
+      | 450– | Gold Nova II | 1350– | Supreme Master First Class |
+      | 550– | Gold Nova III | 1450– | Global Elite |
+
+      **Ranglépés** (2026-12-04, a tulajdonos: „hívja fel a játékos figyelmét egy hanggal meg középen egy animációval
+      is”): a bot a párbajok hírfolyamában a győztes párbaj előtti rangját is küldi (`winnerTierBefore`); ha az új nagyobb,
+      a plugin (`Arena/RankUp.cs`, `Arena/RankUpBanner.cs`) a győztesnek:
+      - hangot játszik (`RankUpSound`, alapból `UIPanorama.gameover_newskillgroup`, a versenymód „új rang” hangja; ha a CS2
+        nem ismeri, az `Arena.SpecialSound`);
+      - a képernyő közepén 5 mp-es animációt mutat: „R A N G L É P É S” (új rangcsoportnál „Ú J · R A N G C S O P O R T”),
+        alatta nagyban az új rang a csoport színében (két fehér villanás, utána csillogás), alul „Silver Elite » Silver Elite
+        Master”. Elsőbbséges: a párbaj kártyája megáll, és utána ott folytatódik (`CenterShow.cs`);
+      - és egy sort ír a chatbe. Kikapcsolás: `RankUpEffect: false`. Kipróbálás (root): `!ranglepes [rang 1–17]`.
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
       - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
@@ -628,7 +640,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     olyan tárgyat, ami nincs meg a játékosnak). A szerverbérlők szerint a Valve ezért a szerver tulajdonosát korlátozhatja:
     nem kérhet új GSLT-t, tiltják a telefonszámát, rövidebb játéktiltást kaphat. A tulajdonos ezt a kockázatot vállalta.
     - Parancsok: `!ws` / `!skin` (a kézben lévő fegyver skinjei, a CS2HUN-é; az alap késnél azt írja, hogy előbb a
-      `!knife`), `!skins` (a WeaponPaints teljes menüje), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
+      `!knife`; a választás után egyetlen csere és egy „Skin frissítve.” sor: a plugin előbb a WeaponPaints memóriájába
+      tölti az új skint, és csak utána kér `wp_refresh`-t – 2026-12-04-ig kettőt kért, mert a WeaponPaints az első kérésre
+      még a régi adattal adja újra a fegyvert; `WeaponPaintsBridge.cs`), `!skins` (a WeaponPaints teljes menüje), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
       a választást; `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill` ki van kapcsolva (az
       arénában a saját halál a másiknak adná a kört).
     - A weboldalon (`cs2hun.hu/skins`, Steam-belépéssel) is választható; a szerverre a saját plugin viszi át (fent).
