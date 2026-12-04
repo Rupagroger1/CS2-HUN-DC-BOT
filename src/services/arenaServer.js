@@ -14,6 +14,7 @@ const {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  MessageFlags,
   escapeMarkdown,
 } = require('discord.js');
 const { getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
@@ -36,6 +37,9 @@ const QUERY_TIMEOUT_MS = 3000;
 const OFFLINE_AFTER_FAILURES = 2;
 // A kártya akkor is frissül ennyi időnként, ha semmi sem változott (a „frissítve” sor ne legyen nagyon régi).
 const CARD_REFRESH_MS = 10 * 60_000;
+// A kártya kinézetének változata: ha a mentett kártya régebbi, egyszer lekerül, és egy új, teljes kártya megy ki helyette
+// (2026-12-04: a régi, többször szerkesztett üzenetből az asztali Discordban csak a gombok látszottak).
+const CARD_LAYOUT_VERSION = 2;
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
@@ -469,14 +473,30 @@ class ArenaServerService {
         // újra próbálja. 2026-12-04: egy átmeneti hiba után új kártya ment ki, a régi pedig tovább frissült – két kártya.
         if (error?.code !== UNKNOWN_MESSAGE) throw error;
       }
+      if (message && state.layout !== CARD_LAYOUT_VERSION) {
+        // Előbb a régi kerül le (ha nem sikerül, a következő körben újra próbálja), így sosem lesz kint két kártya.
+        try {
+          await message.delete();
+        } catch (error) {
+          if (error?.code !== UNKNOWN_MESSAGE) throw error;
+        }
+        message = null;
+        console.log('1v1 szerver: az állapotkártya új kinézettel újra kiküldve.');
+      }
     }
     const posted = !message;
     if (message) {
       await message.edit(payload);
+      // Ha valaki a kártyán a „beágyazások eltávolítása” gombra kattintott, a Discord az embedet elrejti, és a szerkesztés
+      // sem hozza vissza (2026-12-04: a csatornában csak a két gomb látszott): visszakapcsoljuk.
+      if (message.flags?.has?.(MessageFlags.SuppressEmbeds)) {
+        await message.suppressEmbeds(false);
+        console.log('1v1 szerver: az állapotkártya embedje el volt rejtve; visszakapcsolva.');
+      }
     } else {
       message = await channel.send(payload);
       try {
-        await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, postedAt: now });
+        await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, postedAt: now, layout: CARD_LAYOUT_VERSION });
       } catch (error) {
         // Ha az új kártya azonosítója nem menthető, ne maradjon kint egy gazdátlan (frissülni nem fogó) példány.
         await message.delete().catch(() => {});

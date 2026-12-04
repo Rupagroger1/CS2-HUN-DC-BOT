@@ -304,6 +304,35 @@ async function settle(promise) {
     await env.advance(60_000);
     await env.until(async () => { await tickReal(); return card().length === 1 && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     check('indítás után az ottfelejtett kártya lekerül, a nyilvántartott marad', card().length === 1 && card()[0].id === fresh.id && stray.deleted, String(card().length));
+
+    // 2026-12-04: valaki a „beágyazások eltávolítása” gombbal elrejtette az embedet (csak a gombok látszottak).
+    let unsuppressed = null;
+    Object.defineProperty(fresh, 'flags', { configurable: true, get: () => ({ has: () => unsuppressed === null }) });
+    fresh.suppressEmbeds = async (value) => { unsuppressed = value; };
+    server.players[0].score = 21;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return unsuppressed !== null && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('az elrejtett embed a következő frissítésnél visszakapcsol', unsuppressed === false && card().length === 1, String(unsuppressed));
+    delete fresh.flags;
+
+    // A régebbi kinézetű (változat nélkül mentett) kártya egyszer lekerül, és egy új, teljes kártya megy ki helyette.
+    const { setJsonState } = require(src('database.js'));
+    const saved = await database.getJsonState(`arena_status_card:${world.guild.id}`);
+    check('(próba) a mentett kártyán ott a kinézet változata', Number.isInteger(saved?.layout), JSON.stringify(saved));
+    await setJsonState(`arena_status_card:${world.guild.id}`, { channelId: saved.channelId, messageId: saved.messageId, postedAt: saved.postedAt });
+    server.players[0].score = 22;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return fresh.deleted && card().length === 1 && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const reposted = card()[0];
+    const savedAgain = await database.getJsonState(`arena_status_card:${world.guild.id}`);
+    check('régi kinézetnél a kártya újra kimegy: a régi törölve, egy új van kint', fresh.deleted && card().length === 1 && reposted.id !== fresh.id
+      && savedAgain?.messageId === reposted.id && savedAgain?.layout === saved.layout, String(card().length));
+    check('az újraküldött kártyán ott a teljes embed', reposted.embeds?.length === 1 && /Csatlakozás/.test(reposted.text()) && /Most a szerveren/.test(reposted.text()), String(reposted.embeds?.length));
+    server.players[0].score = 23;
+    await env.advance(60_000);
+    const repostedHistory = reposted.history.length;
+    await env.until(async () => { await tickReal(); return reposted.history.length > repostedHistory && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('utána már ugyanazt az új kártyát frissíti', card().length === 1 && card()[0].id === reposted.id && /\*\*23\*\* pont/.test(reposted.text()));
   });
 
   await section('A8b játékosnevek: link és meghívó nem kerül a kártyára', async () => {

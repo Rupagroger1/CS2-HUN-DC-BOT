@@ -824,6 +824,14 @@ lett): új kártya csak akkor megy ki, ha a régit tényleg törölték (Unknown
 percben újrapróbálja. Ha az új kártya azonosítója nem menthető, az új kártya törlődik. Indításkor (és új kártya után) a bot
 a csatorna utolsó 30 üzenetéből törli a saját korábbi, ottfelejtett 1v1 kártyáit.
 
+**Újraküldés** (2026-12-04: a tulajdonos asztali Discordján a kártyából csak a két gomb látszott): a mentett kártyán ott
+a kinézet változata (`CARD_LAYOUT_VERSION` az `arenaServer.js`-ben). Ha ez régebbi, a bot egyszer törli a régi kártyát, és
+egy új, teljes kártyát küld (előbb törlés, utána küldés, így sosem lesz kint kettő). Ha a kártya kinézete lényegesen
+változik, elég a számot eggyel növelni, és a következő indításkor friss kártya megy ki. Ha valaki a kártyán a
+„beágyazások eltávolítása” gombbal elrejtette az embedet, a következő frissítésnél a bot visszakapcsolja. Ha az új
+kártyából is csak a gombok látszanak, a saját Discordodban kapcsold be: Beállítások → Csevegés → „Beágyazások és
+linkelőnézetek megjelenítése” (ez a botok kártyáit is elrejti).
+
 ### Próba
 
 `node scripts/arena-test/arena.js` – egy kamu CS2 szervert indít a gépen (UDP), és végigpróbálja a lekérdezést (challenge,
