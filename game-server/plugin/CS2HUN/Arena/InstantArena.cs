@@ -119,6 +119,8 @@ public sealed partial class CS2HUNPlugin
                 // Nézőnek vagy csapat nélkül (pl. az admin !hide-ja, a SimpleAdmin css_hide): kikerül a párosításból, és
                 // amíg maga nem választ csapatot, nem is kerül vissza (ArenaRules.cs).
                 ArenaSafely(() => LeaveArena(ArenaId(player)));
+                // A néző TAB-ján ne maradjon ott a régi aréna („[ARÉNA 2] Rupa” nézőként; a tulajdonos képe, 2026-12-04).
+                Server.NextFrame(() => ArenaSafely(() => ClearArenaTag(player)));
             }
             else
             {
@@ -259,6 +261,13 @@ public sealed partial class CS2HUNPlugin
         }
         // Aki kiszáll, annak a tétlen ideje nulláról indul, ha visszajön.
         _idleMs.Remove(id);
+    }
+
+    private void ClearArenaTag(CCSPlayerController player)
+    {
+        if (!Config.Arena.ClanTags || !player.IsValid || player.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist || player.Clan.Length == 0) return;
+        player.Clan = "";
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
     }
 
     private HookResult OnArenaJoinTeam(CCSPlayerController? player, CommandInfo info)
@@ -404,28 +413,19 @@ public sealed partial class CS2HUNPlugin
             if (InTeam(playerB)) JoinArena(playerB);
             return;
         }
-        // Aréna: ha valamelyikük a saját arénájában vár (győztes), oda; különben egy véletlen szabad.
-        ArenaSpots? arena = null;
-        foreach (var id in new[] { a, b })
-        {
-            var held = _arenaHolder.FirstOrDefault(h => h.Value == id);
-            if (held.Value == id)
-            {
-                arena ??= _arenaList.FirstOrDefault(x => x.Number == held.Key);
-                _arenaHolder.Remove(held.Key);
-            }
-        }
+        // Aréna: mindig a legkisebb sorszámú szabad (a tulajdonos, 2026-11-08: ketten az 5-ös arénában voltak, nem az
+        // 1-esben). A győztes arénája (ahol vár) is szabadnak számít ennél a párnál, de csak akkor marad ott, ha nincs
+        // kisebb szabad: 2026-12-04, a tulajdonos képe: ketten játszottak, mégis a 2-es arénában, mert a győztes korábban
+        // ott nyert, és az aréna az övé maradt („mindig a legkevesebb aréna legyen legfelül, vagyis aréna 1”). Más
+        // győztes arénájába nem kerül senki.
+        var number = ArenaRules.PairArena(_arenaList.Select(x => x.Number), _duelOf.Values.Where(d => !d.Over).Select(d => d.Arena.Number), _arenaHolder, a, b);
+        foreach (var held in _arenaHolder.Where(h => h.Value == a || h.Value == b).Select(h => h.Key).ToList()) _arenaHolder.Remove(held);
+        var arena = number is int n ? _arenaList.FirstOrDefault(x => x.Number == n) : null;
         if (arena == null)
         {
-            var free = FreeArenas();
-            if (free.Count == 0)
-            {
-                JoinArena(playerA);
-                JoinArena(playerB);
-                return;
-            }
-            // A legkisebb sorszámú szabad aréna (a tulajdonos, 2026-11-08: ketten az 5-ös arénában voltak, nem az 1-esben).
-            arena = free.OrderBy(x => x.Number).First();
+            JoinArena(playerA);
+            JoinArena(playerB);
+            return;
         }
         // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül.
         var round = ArenaLoadouts.PickRound(ArenaRounds, r => BothAllow(a, b, r), Random.Shared);
@@ -523,7 +523,7 @@ public sealed partial class CS2HUNPlugin
     }
 
     // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3 · AWP”, „Ellenfél: Matyi (1042 ELO)”; különleges körnél (noscope,
-    // csak fejlövés, kés, Zeus) fölötte a kör neve animálva, és egy rövid hang. Kint marad (Arena.InfoSeconds), amíg a párbaj
+    // csak fejlövés, kés, Zeus, R8 Revolver) fölötte a kör neve animálva, és egy rövid hang. Kint marad (Arena.InfoSeconds), amíg a párbaj
     // tart; ha közben véget ér, vagy a játékos menüt nyit (!guns, !ws), megáll, hogy ne takarja a következőt.
     private void ShowDuelCard(CCSPlayerController player, ArenaDuel duel, int arenaNumber, ulong opponent)
     {
@@ -544,6 +544,7 @@ public sealed partial class CS2HUNPlugin
             DuelKind.HeadshotOnly => Special("headshot"),
             DuelKind.Knife => Special("knife"),
             DuelKind.Zeus => Special("zeus"),
+            DuelKind.Revolver => Special("revolver"),
             _ => null,
         };
         var frames = ArenaBanner.Frames(card, kind, special, Config.Arena.InfoSeconds);

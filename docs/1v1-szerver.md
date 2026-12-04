@@ -365,7 +365,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - ha valaki meghal (vagy a párbaj 60 mp alatt sem dől el), 1,5 mp múlva mindketten a várakozók közé kerülnek, és a
           párosító (`Matchmaker.cs`) a hozzájuk ELO-ban legközelebbi szabad játékost adja; az előző ellenfelet csak akkor,
           ha 4 mp alatt senki más nem szabadult fel (két játékosnál így is folyamatos a játék);
-        - a győztes a saját arénájában marad, az új ellenfél oda érkezik; az egyik fél T, a másik CT, így a bot
+        - a győztes az arénájában vár, az új ellenfél oda érkezik, kivéve ha van kisebb sorszámú szabad aréna: akkor
+          mindketten oda kerülnek (lent); az egyik fél T, a másik CT, így a bot
           ELO-számolása változatlan (minden ölés két ellenkező csapatú játékos között egy párbaj);
         - más arénák játékosai nem sebezhetik egymást (a CounterStrikeSharp `OnPlayerTakeDamagePre` figyelője);
         - **csak népszerű fegyverek, mindkét játékosnak ugyanaz** (a tulajdonos kérése és javaslata, 2026-11-08;
@@ -373,20 +374,23 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           a körök az `Arena.Rounds`-ban (CS2HUN.json; `Category`, `Weight`). Előbb a kategória jön a köreinek összesített
           súlya szerint: **Rifle** ~72% (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17; csak a rifle, pisztoly
           nélkül), **Pistol** ~11% (USP-S, Desert Eagle, Glock-18, 4–4; csak a pisztoly), **Desert Eagle-kör** ~9% (10; a
-          Pistol körök Desert Eagle-jével együtt a Desert Eagle összesen ugyanannyiszor jön, mint eddig), kés ~5%, Zeus ~3%
-          (csak Zeus, kés nélkül: `Knife: false`; a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”).
+          Pistol körök Desert Eagle-jével együtt a Desert Eagle összesen ugyanannyiszor jön, mint eddig), kés ~5%,
+          **R8 Revolver-kör** ~3% (3; csak R8 Revolver, késsel), Zeus ~1% (1; csak Zeus, kés nélkül: `Knife: false`; a
+          tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”). 2026-12-04, a tulajdonos: „Kevesebb legyen a
+          különleges zeus kör és add hozzá különleges körként a R8 Revolver köröket is”: a Zeus súlya 3-ról 1-re csökkent, az
+          R8 Revolver-kör új (a Rifle esélye így ~72%, ahogy eddig).
           Utána a kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). Más lőfegyver nincs.
           Páncél, sisak (`ArenaLoadout.cs`). A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
-        - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és a Zeus-kör a `!guns` harmadik kategóriája
-          (`Category: "egyeb"`), egyenként kikapcsolható. Saját kulcsuk van (`Key`: `round_deagle`, `round_knife`,
-          `round_zeus`), így a Desert Eagle-kör a Pistol kör Desert Eagle-jétől külön kapcsolható. A sorsolásban mindegyik
+        - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
+          `!guns` harmadik kategóriája (`Category: "egyeb"`), egyenként kikapcsolható. Saját kulcsuk van (`Key`:
+          `round_deagle`, `round_knife`, `round_zeus`, `round_revolver`), így a Desert Eagle-kör a Pistol kör Desert Eagle-jétől külön kapcsolható. A sorsolásban mindegyik
           önálló csoport: aki a Zeus-kört kikapcsolja, annál a Zeus-kör esélye arányosan oszlik el az összes többi kör
           között (pl. a Rifle ~72%-ról ~74%-ra nő);
         - **fegyverválasztó: `!guns`** (`!fegyver`, `!rounds` is; `WeaponMenu.cs`, `ArenaWeapons.cs`; a tulajdonos kérése,
           2026-11-09: „a játékosok saját maguk választhassák ki, hogy az egyes kategóriákon belül mely fegyverekkel
           szeretnének játszani … lehessen akár egyetlen konkrét fegyvert is kiválasztani”):
-          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 bekapcsolva”, „PISTOL – 3/3 …”, „EGYÉB KÖRÖK – 3/3 …”,
+          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 bekapcsolva”, „PISTOL – 3/3 …”, „EGYÉB KÖRÖK – 4/4 …”,
             „Alapértelmezés (minden be)”; a kategóriában „Összes bekapcsolása”, „Összes kikapcsolása”, a fegyverek és
             körök egyenként „[BE] AK-47” / „[KI] Zeus-kör”, „« Vissza”. Minden változás után a menü frissül („– mentve” a
             címben), és a chatben egy sor mondja meg, mi maradt bekapcsolva (pl. „Mentve. RIFLE: AK-47, AWP bekapcsolva. A
@@ -423,8 +427,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             CS2 az „Ellenfél” sort nem mutatta, csak az „ARÉNA 1 · USP-S” sort (2026-11-10 és 11-11, a tulajdonos képei),
             pedig a szerver elküldte; a fejléccel kezdődő különleges kártyán ugyanez a sor mindig látszott. (Az első
             próbálkozás, a sor árnyalatának másodpercenkénti változtatása, nem segített, kikerült.);
-          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus): fölötte „KÜLÖNLEGES KÖR” és a kör neve nagyban, a kör saját
-            színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga); magyarázó mondat nincs (2026-11-10, a tulajdonos:
+          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus, R8 Revolver): fölötte „KÜLÖNLEGES KÖR” és a kör neve
+            nagyban („REVOLVER-KÖR” …), a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga, R8 zöld;
+            ha az R8-kör „csak fejlövés” is, a fejlövés-kártya jön); magyarázó mondat nincs (2026-11-10, a tulajdonos:
             „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”). A név fehérből
             a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy
             rövid hang szól (`Arena.SpecialSound`, üres = csendben). A betűméret végig ugyanaz, hogy a doboz ne váltson
@@ -447,8 +452,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             csapata!”, dec. 27-től „★ Boldog új évet…”. Belépéskor nincs külön sor (belépéskor csak egy sor), a szervernév
             nem változik (a tulajdonos döntése, 2026-11-13). `Season.Mode`: `auto` (a naptár szerint), `xmas` (mindig,
             kipróbáláshoz), `off`. A napok magyar idő szerint számítanak (UTC+1);
-        - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre; a győztes a saját
-          arénájában marad); „[ARÉNA 3]” a név előtt (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
+        - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre). A győztes
+          arénája a párjának szabad, de csak akkor maradnak ott, ha nincs kisebb szabad (`ArenaRules.PairArena`; 2026-12-04,
+          a tulajdonos képe: ketten játszottak, mégis a 2-esben, mert a győztes korábban ott nyert, és az aréna az övé
+          maradt: „mindig a legkevesebb aréna legyen legfelül, vagyis aréna 1”). Más győztes arénájába nem kerül senki;
+          „[ARÉNA 3]” a név előtt (nézőnek váltva törlődik, hogy a TAB-on ne maradjon ott a régi aréna) (a klán-tag „ARÉNA 3”, a zárójelet a CS2 teszi köré; tulajnál,
           adminnál és VIP-nél helyette a rang, lásd lent), középen az aréna, a kör és az ellenfél (ELO-val);
         - **nincs assist** (2026-11-08, a tulajdonos képe: „Rupa + m.tamas … betmön”, m.tamas egy másik arénából): a CS2
           a kör végéig őrzi a játékosok sebzésnaplóját, és ebből ad assistot; a mi körünk nem ér véget, így egy korábbi
