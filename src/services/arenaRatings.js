@@ -603,6 +603,17 @@ class ArenaRatings {
     return rows.map((row, index) => ({ rank: index + 1, ...mapPlayer(row) }));
   }
 
+  // A párbajok száma `since` óta (az állapotkártya „az elmúlt 24 órában” sorához; a futó szezonból).
+  async countDuelsSince(since = 0) {
+    if (!this.guildId) return 0;
+    const db = await initDatabase();
+    const row = await db.get(
+      'SELECT COUNT(*) AS count FROM arena_duels WHERE guild_id = ? AND occurred_at >= ?',
+      this.guildId, Math.max(toInt(since), this.seasonSince()),
+    );
+    return toInt(row?.count);
+  }
+
   async countRanked() {
     if (!this.guildId) return 0;
     const db = await initDatabase();
