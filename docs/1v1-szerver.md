@@ -207,7 +207,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
   - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp, körbe:
     skin a kézben lévő fegyverre (`!ws` / `!skin`; a tulajdonos kérése, 2026-11-09: „időközönként hívd fel rá a
-    figyelmet”), Discord (`discord.gg/cs2hun`), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
+    figyelmet”), Discord (`discord.gg/cs2hun`), a szerver a kedvencek közé (2026-12-04, a tulajdonos kérése: „Adjátok
+    hozzá a szervert a kedvenceitek közé!”; a szerverkereső Kedvencek fülén, az IP-címmel), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
     `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. A K4-Arenas `!challenge` parancsa (a saját arénában nincs) 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
@@ -510,8 +511,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             csillogás, legyen éles”): vastag betű (`FontName`, „Arial Black”; ha a játékos gépén nincs meg, a játék
             alapbetűje), nagyobb felbontással rajzolva (`FontSize` 112 × `WorldUnitsPerPx` 0,16 ≈ 18 egység magas, éles
             betűk), mögötte sötét árnyék (`Shadow`, `ShadowColor`, `ShadowAlpha` 170), és egy csillanás (`Sparkle`,
-            `SparkleText` ✦, `SparkleColor` `#FFF4C2`): 6,5 másodpercenként végigfut a betűkön, utána egy betűn felvillan
-            (arénánként kicsit eltolva, másodpercenként 32 lépésben).
+            `SparkleText` „+”, `SparkleColor` `#FFF4C2`): 6,5 másodpercenként végigfut a betűkön, utána egy betűn felvillan
+            (arénánként kicsit eltolva, másodpercenként 32 lépésben). 2026-12-04-ig „✦” volt: a játék betűkészletében nincs
+            ilyen jel, és sötét négyzetként takarta a betűket (a tulajdonos képe: „CS2HU▯HU”); a régi beállítást is „+”-ra cseréli.
           - **Színe** (`Flag`, alap): a magyar zászló – egy felirat csak egyszínű lehet, ezért a fehér szöveg (`TextColor`)
             fölé egy piros (`TopColor`, `#CD2A3E`), alá egy zöld (`BottomColor`, `#436F4D`) sáv kerül (`BarText`, ▬ jelek):
             felülről piros, fehér, zöld. `Flag: false` = egyszínű (`Color`).

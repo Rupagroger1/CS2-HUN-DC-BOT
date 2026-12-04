@@ -132,7 +132,7 @@ public sealed class ArenaBrandingConfig
     // Csillanás (2026-12-04, a tulajdonos: „legyen benne valami csillogás”): egy fénylő jel pár másodpercenként végigfut a
     // betűkön, majd egy betűn felvillan.
     [JsonPropertyName("Sparkle")] public bool Sparkle { get; set; } = true;
-    [JsonPropertyName("SparkleText")] public string SparkleText { get; set; } = "\u2726";
+    [JsonPropertyName("SparkleText")] public string SparkleText { get; set; } = "+";
     [JsonPropertyName("SparkleColor")] public string SparkleColor { get; set; } = "#FFF4C2";
 
     // A magyar zászló színei (a tulajdonos kérése, 2026-12-01: „felülről piros, utána fehér, alul zöld”): egy felirat csak

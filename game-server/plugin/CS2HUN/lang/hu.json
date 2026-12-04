@@ -106,7 +106,7 @@
   "cs2hun.arena_no_bot_switch_cancel": "A pályaváltás elmarad: már nem vagy egyedül (vagy megjött a bot).",
   "cs2hun.duel_card_header": "1V1 PÁRBAJ",
   "cs2hun.season_winter": "{lightblue}★ Beköszöntött a tél{default} a CS2 HUN arénában! Jó párbajokat a hidegben is.",
-  "cs2hun.season_xmas": "{lightblue}★ Kellemes ünnepeket{default} kíván a CS2 HUN csapata! Jó párbajokat a téli arénában.",
+  "cs2hun.season_xmas": "{lightblue}★ Kellemes ünnepeket{default} kíván a CS2 HUN csapata!",
   "cs2hun.season_newyear": "{lightblue}★ Boldog új évet{default} kíván a CS2 HUN csapata! Jó párbajokat az új évben is.",
   "cs2hun.reserved_full": "A szerver tele van ({0}/{0}). Foglalt hely a VIP-eknek és az adminoknak jut. VIP: a közösség támogatóinak köszönete – cs2hun.hu",
   "cs2hun.challenge_new": "{gold}KIHÍVÁS{default}: {lime}{0}{default} vs {lime}{1}{default} · első {2} győzelemig · tét: {gold}{3}{default} kredit/fő. A következő szabad arénában egymás ellen jöttök!",

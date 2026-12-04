@@ -215,7 +215,10 @@ public sealed partial class CS2HUNPlugin
             }
             if (settings.Sparkle && !string.IsNullOrWhiteSpace(settings.SparkleText))
             {
-                var entity = SpawnBrandText(settings.SparkleText.Trim(), Color.FromArgb(0, sparkleColor.R, sparkleColor.G, sparkleColor.B),
+                // A „✦” (2026-12-04-ig az alapérték) a játékban üres, sötét négyzetként takarta a betűket és a zászló sávját
+                // (a tulajdonos képe: „CS2HU▯HU”): a betűkészletben nincs ilyen jel. Helyette „+”, ami mindenhol megvan.
+                var sparkleText = settings.SparkleText.Trim() == "\u2726" ? "+" : settings.SparkleText.Trim();
+                var entity = SpawnBrandText(sparkleText, Color.FromArgb(0, sparkleColor.R, sparkleColor.G, sparkleColor.B),
                     fontSize * 0.8f, unitsPerPx, ToVector(sign.At(-textWidth / 2f, em * 0.2f, 2.5f)), angles,
                     PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE, "");
                 if (entity != null)
