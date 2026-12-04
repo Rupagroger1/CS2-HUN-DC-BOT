@@ -257,8 +257,7 @@ public sealed partial class CS2HUNPlugin
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
         if (!player.IsBot)
         {
-            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.duel_card_header"].Value, Localizer["cs2hun.arena_waiting"].Value, 120,
-                SeasonActive ? SeasonCalendar.Frost : "");
+            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting"].Value, 120);
             ShowCenter(player, waiting, () => _matchmaker.Contains(id));
         }
     }
@@ -600,9 +599,7 @@ public sealed partial class CS2HUNPlugin
         ShowCenter(player, frames, () => _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel) && !duel.Over);
     }
 
-    private SpecialText Special(string key) => new(
-        Localizer["cs2hun.arena_special_header"].Value,
-        Localizer[$"cs2hun.arena_special_{key}_title"].Value);
+    private SpecialText Special(string key) => new(Localizer[$"cs2hun.arena_special_{key}_title"].Value);
 
     // A kártya leállítása (a játékos menüt nyit: a menü ugyanabban a dobozban jelenik meg); CenterShow.cs.
     private void StopDuelCard(CCSPlayerController player) => StopCenter(player);

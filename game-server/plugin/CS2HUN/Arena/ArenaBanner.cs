@@ -5,8 +5,8 @@
 //
 // - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
 //   borostyánra vált), utána kint marad (InfoSeconds, alapból 4 mp; különleges körnél 6).
-// - Különleges kör (noscope, csak fejlövés, kés, Zeus, 2026-12-04 óta az R8 Revolver is): fölötte saját színű fejléc és a kör neve nagyban (magyarázó
-//   mondat nélkül, 2026-11-10). A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
+// - Különleges kör (noscope, csak fejlövés, kés, Zeus, 2026-12-04 óta az R8 Revolver is): csak a kör neve nagyban, a kör
+//   színében, alatta az ellenfél sora (2026-12-05 óta fejléc és aréna–fegyver sor nélkül). A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
 //   árnyalat), 2 mp-cel tovább marad kint, mint a sima kártya. A betűméret végig ugyanaz, hogy a doboz mérete ne
 //   változzon (2026-11-10: a korábbi „kicsiből nagyra nő” belépőnél a doboz is méretet váltott).
 // - Nincs a sor szélére tett jel (a „»» … ««” a CS2 dobozában új sorba tört, 2026-11-09, a tulajdonos képe), és minden sor
@@ -38,9 +38,10 @@ internal enum DuelKind
 internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail, string Header = "", string HeaderColor = "",
     string Rank = "", string RankColor = "");
 
-// A különleges kör szövegei: „KÜLÖNLEGES KÖR”, „NOSCOPE KÖR”. Magyarázó mondat nincs (a tulajdonos, 2026-11-10: „A távcső
-// nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”).
-internal sealed record SpecialText(string Header, string Title);
+// A különleges kör neve: „NOSCOPE KÖR”. Magyarázó mondat nincs (a tulajdonos, 2026-11-10: „A távcső nem nyílik – csípőből
+// lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”), és 2026-12-05 óta „KÜLÖNLEGES KÖR” fejléc és aréna–fegyver sor
+// sincs (a tulajdonos: „elég csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II · 1042 ELO … nem kell a fölösleges írás”).
+internal sealed record SpecialText(string Title);
 
 internal static class ArenaBanner
 {
@@ -102,7 +103,7 @@ internal static class ArenaBanner
         var at2 = 0;
         foreach (var color in intro)
         {
-            frames.Add(new BannerFrame(at2, Special(card, special, accent, big, color), 2));
+            frames.Add(new BannerFrame(at2, Special(card, special, big, color), 2));
             at2 += IntroStepMs;
         }
         // Lüktetés a kör két árnyalatában, amíg kint van.
@@ -111,7 +112,7 @@ internal static class ArenaBanner
         for (var at = PulseStepMs; at < end; at += PulseStepMs, pulse++)
         {
             var color = pulse % 2 == 0 ? light : accent;
-            frames.Add(new BannerFrame(at, Special(card, special, accent, big, color), at + PulseStepMs >= end ? 1 : 2));
+            frames.Add(new BannerFrame(at, Special(card, special, big, color), at + PulseStepMs >= end ? 1 : 2));
         }
         return frames;
     }
@@ -149,28 +150,31 @@ internal static class ArenaBanner
     private static string Card(DuelCard card, string weaponColor) =>
         $"<font class='fontSize-l' color='{Grey}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'>  ·  </font>"
         + $"<font class='fontSize-l' color='{weaponColor}'><b>{card.Weapon}</b></font><br>"
-        + $"<font class='fontSize-s' color='{Grey}'>{card.OpponentLabel}  </font><font class='fontSize-m' color='{White}'><b>{card.Opponent}</b></font>"
+        + OpponentLine(card);
+
+    // „ELLENFÉL Matyi Gold Nova II · 1042 ELO” (rang nélkül, pl. bot ellen: „ELLENFÉL Orin · BOT”).
+    private static string OpponentLine(DuelCard card) =>
+        $"<font class='fontSize-s' color='{Grey}'>{card.OpponentLabel}  </font><font class='fontSize-m' color='{White}'><b>{card.Opponent}</b></font>"
         + (card.Rank.Length > 0 ? $"<font class='fontSize-s' color='{(card.RankColor.Length > 0 ? card.RankColor : Grey)}'>  {card.Rank}</font>" : "")
         + $"<font class='fontSize-s' color='{Grey}'>  ·  {card.Detail}</font>";
 
-    // Különleges kör (2026-12-04, a tulajdonos: „legyen érvényes a különleges körökre is”): ugyanaz a stílus, a ritkított
-    // fejléc a kör színében, a kör neve félkövér.
-    private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
-        $"<font class='fontSize-s' color='{accent}'>{RankUpBanner.Spaced(special.Header)}</font><br>"
-        + $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
-        + Card(card, accent);
+    // Különleges kör: csak a kör neve (félkövér, a kör színében) és alatta az ellenfél sora (2026-12-05, a tulajdonos: „elég
+    // csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II · 1042 ELO … nem kell a fölösleges írás”).
+    private static string Special(DuelCard card, SpecialText special, string size, string titleColor) =>
+        $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
+        + OpponentLine(card);
 
-    // Ellenfélkeresés (2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése kártyát is”): ritkított fejléc,
-    // félkövér cím, alatta három rövid sáv, amelyeken egy borostyán fény fut végig (a doboz mérete közben nem változik:
-    // mindig ugyanaz a három sáv, csak a színük más). Legfeljebb seconds másodpercig (a várakozás végén a plugin leállítja).
+    // Ellenfélkeresés (2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése kártyát is”; 2026-12-05: „ott is elég
+    // csak ennyi, nem kell az is, hogy 1v1 párbaj”): félkövér „ELLENFÉL KERESÉSE”, alatta három rövid sáv, amelyeken egy
+    // borostyán fény fut végig (a doboz mérete közben nem változik: mindig ugyanaz a három sáv, csak a színük más).
+    // Legfeljebb seconds másodpercig (a várakozás végén a plugin leállítja).
     public const int WaitingStepMs = 300;
 
-    public static List<BannerFrame> Waiting(string header, string title, int seconds, string headerColor = "")
+    public static List<BannerFrame> Waiting(string title, int seconds)
     {
         var frames = new List<BannerFrame>();
         var end = Math.Clamp(seconds, 2, 600) * 1000;
-        var head = $"<font class='fontSize-s' color='{(headerColor.Length > 0 ? headerColor : Grey)}'>{RankUpBanner.Spaced(header)}</font><br>"
-            + $"<font class='fontSize-l' color='{White}'><b>{title}</b></font><br>";
+        var head = $"<font class='fontSize-l' color='{White}'><b>{title}</b></font><br>";
         // A fény útja: 1., 2., 3. sáv, utána egy üres ütem (mind halvány).
         var step = 0;
         for (var at = 0; at < end; at += WaitingStepMs, step++)
