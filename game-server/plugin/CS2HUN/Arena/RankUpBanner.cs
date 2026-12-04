@@ -126,6 +126,6 @@ internal static class RankUpBanner
 
     private static string Html(string header, string headerColor, string title, string size, string titleColor, string path, string pathColor) =>
         $"<font class='fontSize-s' color='{headerColor}'>{header}</font><br>"
-        + $"<font class='{size}' color='{titleColor}'>{title}</font><br>"
+        + $"<font class='{size}' color='{titleColor}'><b>{title}</b></font><br>"
         + $"<font class='fontSize-s' color='{pathColor}'>{path}</font>";
 }

@@ -3,7 +3,10 @@
 // Aki végzett egy párbajjal (vagy most lépett be), a várakozók közé kerül. A párosító:
 //   - a legrégebben várakozótól indul, és a többi várakozó közül a hozzá ELO-ban legközelebbit választja;
 //   - az előző ellenfelét csak akkor kapja újra, ha legalább RematchWait ideje vár, és nincs más (különben két
-//     párbaj játékosai mindig egymás ellen maradnának: aki végez, rögtön a saját ellenfelét kapná vissza);
+//     párbaj játékosai mindig egymás ellen maradnának: aki végez, rögtön a saját ellenfelét kapná vissza). Ha senki más
+//     nem játszik (nincs, aki közben felszabadulhatna, pl. ketten vannak a szerveren), rögtön (2026-12-04, a tulajdonos:
+//     „valamivel lehetne gyorsabb a játékostalálás … gördülékenyebben”: két játékosnál minden párbaj előtt 4 mp-et
+//     vártak a semmire);
 //   - legfeljebb annyi párt ad, ahány szabad aréna van;
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
 //     akinek nem jutott ember (2026-11-10, átnézés: a bot mindig 1000 ELO-nak számított, így az ELO szerint keresve egy
@@ -46,8 +49,9 @@ internal sealed class Matchmaker
     public void Clear() => _waiting.Clear();
 
     // A most induló párok (és kivéve őket a várakozók közül).
+    // othersPlaying: játszik-e más (párbajban) a várakozókon kívül; ha nem, az előző ellenfél rögtön jöhet.
     public List<(ulong A, ulong B)> TakePairs(int freeArenas, long now,
-        IReadOnlyCollection<(ulong A, ulong B)>? forced = null, IReadOnlySet<ulong>? hold = null)
+        IReadOnlyCollection<(ulong A, ulong B)>? forced = null, IReadOnlySet<ulong>? hold = null, bool othersPlaying = true)
     {
         var pairs = new List<(ulong, ulong)>();
         var taken = new HashSet<ulong>();
@@ -80,7 +84,7 @@ internal sealed class Matchmaker
             {
                 // Csak az előző ellenfél szabad: akkor kapja vissza, ha már mindketten eleget vártak egy másikra.
                 var rematch = others.FirstOrDefault();
-                if (rematch != null && now - a.Since >= RematchWaitMs && now - rematch.Since >= RematchWaitMs) pick = rematch;
+                if (rematch != null && (!othersPlaying || (now - a.Since >= RematchWaitMs && now - rematch.Since >= RematchWaitMs))) pick = rematch;
             }
             if (pick == null) continue;
             taken.Add(a.Id);

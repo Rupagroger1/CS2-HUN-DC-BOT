@@ -253,8 +253,14 @@ public sealed partial class CS2HUNPlugin
         _idleBreak.Remove(id);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
+        SchedulePairing();
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
-        if (!player.IsBot) ShowCenter(player, new[] { new BannerFrame(0, Localizer["cs2hun.arena_waiting"], 120) }, () => _matchmaker.Contains(id));
+        if (!player.IsBot)
+        {
+            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.duel_card_header"].Value, Localizer["cs2hun.arena_waiting"].Value, 120,
+                SeasonActive ? SeasonCalendar.Frost : "");
+            ShowCenter(player, waiting, () => _matchmaker.Contains(id));
+        }
     }
 
     private void LeaveArena(ulong id)
@@ -319,16 +325,38 @@ public sealed partial class CS2HUNPlugin
                 KeepVisible(player, pawn, checkModel: false);
             }
         }
+        PairWaiting(now);
+        FillBot();
+        ReportArena(now);
+    }
+
+    // A várakozók párosítása: a 0,25 mp-es ütemben és rögtön, amikor valaki a várakozók közé kerül (a következő
+    // képkockán; 2026-12-04, a tulajdonos: „gyorsabb, gördülékenyebb játékostalálás”).
+    private void PairWaiting(long now)
+    {
+        if (_mapEnding || _mapVoteSince > 0 || _matchmaker.Count < 2) return;
         var free = FreeArenas().Count;
         // A /kihívás párjai előre (ChallengeSync.cs); aki a párjára vár, nem kap más ellenfelet.
         var (challengePairs, challengeHold) = ChallengePairing();
-        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold))
+        var othersPlaying = _duelOf.Values.Any(d => !d.Over);
+        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying))
         {
             StartDuel(a, b);
             if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
         }
-        FillBot();
-        ReportArena(now);
+    }
+
+    private bool _pairScheduled;
+
+    private void SchedulePairing()
+    {
+        if (_pairScheduled) return;
+        _pairScheduled = true;
+        Server.NextFrame(() => ArenaSafely(() =>
+        {
+            _pairScheduled = false;
+            if (MapReady && _arenaList.Count > 0) PairWaiting(NowMs);
+        }));
     }
 
     // Páratlan létszámnál egy bot (hogy egyedül is legyen ellenfél); páros létszámnál nincs bot.
@@ -550,6 +578,11 @@ public sealed partial class CS2HUNPlugin
             other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value,
             Localizer["cs2hun.duel_card_header"].Value,
             SeasonActive ? SeasonCalendar.Frost : "");
+        // Az ellenfél rangja a rangcsoport színében (botnál és ELO nélkül nincs).
+        if (other is { IsBot: false } && _stats.TryGetValue(opponent, out var otherStats) && otherStats.Tier is int otherTier and >= 0)
+        {
+            card = card with { Rank = RankUpBanner.ShortOf(RankUpBanner.NameOf(otherTier)), RankColor = RankUpBanner.Colors(otherTier).Accent };
+        }
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
         {
