@@ -311,6 +311,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           nyomva volt, és a kliens minden alkalommal újrarajzolta a rangképeket. Most csak a TAB lenyomásakor, és fél
           másodperc múlva még egyszer (`RankRevealGate.cs`, próba: `scripts/arena-core-test`). Ha így a rangok nem
           jelennének meg a TAB-on, a felfedés ütemén kell állítani, nem a mezőkön.
+        - **Hirtelen TAB-nál felvillanó rangok** (2026-12-04, a tulajdonos: „ha hirtelen megnyomom a TAB-ot, még most is egy
+          kicsit megvillannak a rangok”): a CS2 táblája (`scoreboard.js`, „skillgroup”) a rangképet csak a felfedés után
+          mutatja, addig elrejti. A tábla a lenyomáskor azonnal kinyílik, a felfedő üzenet viszont csak egy ping múlva ér
+          oda: addig nincs rangkép, utána előugrik. A szerver által küldött érték közben végig jó volt (a naplósor szerint
+          „a küldés után is átírva: senkinél”). Most a TAB nélkül is megy egy felfedő üzenet másodpercenként (a csukott táblán
+          ez nem rajzol semmit, mert a rangkép csak értékváltozáskor rajzolódik újra), így a felfedés már ott van, mire a
+          TAB-ot lenyomja. Lenyomva tartva marad a régi ütem;
+        - **A bot rangja** (2026-12-04, a tulajdonos: „sokszor a botra is akar adni rangot”): a CS2 a kilépett játékos helyét
+          (a játékos-entitást) újra kiosztja, és a bot vagy az új belépő az előző gazda rangját örökölhette, mert ezeket a
+          mezőket a plugin nem írta. Most a botnál és a még ELO nélküli játékosnál is írja: 0, vagyis nincs rangkép
+          (`ScoreboardRanks`, `RankRevealGate.cs`).
 
       `ScoreboardRank: "premier"` esetén a régi Premier-féle szám (maga az ELO) látszik.
 

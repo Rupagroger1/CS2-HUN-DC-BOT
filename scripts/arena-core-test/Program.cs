@@ -174,23 +174,33 @@ Check("új belépő, aki 2 mp-en belül nézőnek ment: nem kap csapatot", !Aren
 Check("nézőből maga kér csapatot (jointeam, pl. a !hide vége): beáll", ArenaRules.Join(spec, assignTeam: true) == ArenaJoin.AssignTeamThenQueue);
 Check("csak T és CT játszik", ArenaRules.Playing(tTeam) && ArenaRules.Playing(ctTeam) && !ArenaRules.Playing(spec) && !ArenaRules.Playing(none));
 
-// --- A rangok felfedése TAB-ra (RankRevealGate.cs): lenyomáskor és fél mp múlva, nem minden képkockán ---
+// --- A rangok felfedése TAB-ra (RankRevealGate.cs): lenyomáskor és fél mp múlva, nem minden képkockán; 2026-12-04 óta TAB
+// nélkül is másodpercenként (előre), hogy hirtelen lenyomáskor ne ugorjanak elő a rangképek ---
 var gate = new RankRevealGate();
 const ulong rupa = 76561198272568412, kopy = 76561198151118618;
-Check("nem nyomja a TAB-ot: nincs üzenet", !gate.ShouldReveal(rupa, false, 0));
-Check("TAB lenyomva: azonnal megy", gate.ShouldReveal(rupa, true, 1000));
+Check("TAB nélkül: az első képkockán megy (előre felfed)", gate.ShouldReveal(rupa, false, 0));
+var idleSent = 0;
+for (var t = 16; t < 10000; t += 16) if (gate.ShouldReveal(rupa, false, t)) idleSent++;
+Check("TAB nélkül 10 mp alatt ~10 üzenet (másodpercenként egy, nem képkockánként)", idleSent is >= 9 and <= 10, idleSent.ToString());
+Check("TAB lenyomva: azonnal megy (akkor is, ha az előre felfedés épp most ment)", gate.ShouldReveal(rupa, true, 10001));
 var sentWhileHeld = 0;
-for (var t = 1016; t < 1500; t += 16) if (gate.ShouldReveal(rupa, true, t)) sentWhileHeld++;
+for (var t = 10017; t < 10501; t += 16) if (gate.ShouldReveal(rupa, true, t)) sentWhileHeld++;
 Check("az első fél mp-ben (30 képkocka) nem megy újra", sentWhileHeld == 0, sentWhileHeld.ToString());
-Check("fél mp múlva még egyszer", gate.ShouldReveal(rupa, true, 1500));
+Check("fél mp múlva még egyszer", gate.ShouldReveal(rupa, true, 10501));
 sentWhileHeld = 0;
-for (var t = 1516; t < 11000; t += 16) if (gate.ShouldReveal(rupa, true, t)) sentWhileHeld++;
+for (var t = 10517; t < 20500; t += 16) if (gate.ShouldReveal(rupa, true, t)) sentWhileHeld++;
 Check("utána 10 mp-ig nyomva tartva sem (régen ~600 üzenet)", sentWhileHeld == 0, sentWhileHeld.ToString());
-Check("elengedve nincs üzenet", !gate.ShouldReveal(rupa, false, 11016));
-Check("újra lenyomva: megint azonnal", gate.ShouldReveal(rupa, true, 11032));
-Check("két játékos egymástól függetlenül", gate.ShouldReveal(kopy, true, 11032) && !gate.ShouldReveal(rupa, true, 11048));
+Check("elengedve: rögtön újra az előre felfedés (a következő lenyomásra)", gate.ShouldReveal(rupa, false, 20516));
+Check("utána egy mp-ig nem", !gate.ShouldReveal(rupa, false, 21000) && gate.ShouldReveal(rupa, false, 21516));
+Check("hirtelen lenyomás az előre felfedés után: megint azonnal", gate.ShouldReveal(rupa, true, 21600));
+Check("két játékos egymástól függetlenül", gate.ShouldReveal(kopy, true, 21600) && !gate.ShouldReveal(rupa, true, 21616));
 gate.Forget(kopy);
-Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 20000));
+Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 30000));
+// A bot és a rang nélküli játékos rangja (CS2HUN.cs, ScoreboardRankFor): sosem kap rangképet (2026-12-04, a tulajdonos:
+// „sokszor a botra is akar adni rangot”).
+Check("rangkép: botnak soha; ELO nélkül nincs; ELO-val a rang (1–18)", ScoreboardRanks.For(isBot: true, tier: 5) == (0, 0)
+    && ScoreboardRanks.For(isBot: false, tier: null) == (0, 0) && ScoreboardRanks.For(isBot: false, tier: 5) == (6, 10)
+    && ScoreboardRanks.For(isBot: false, tier: 17) == (18, 10) && ScoreboardRanks.For(isBot: false, tier: 0) == (1, 10));
 
 // --- Egy párbaj fegyverei (ArenaLoadout.cs): mindkét játékosnak ugyanaz; csak népszerű fegyverek (a tulajdonos, 2026-11-08) ---
 // 2026-11-09: a Rifle körökben nincs Deagle, új Pistol kör (USP-S, Desert Eagle, Glock-18), a Deagle-kör önálló marad.
