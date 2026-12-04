@@ -463,6 +463,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               fedezék fölött is látsszon), végül az oldalfal a középtől eltolva –, az első, amely az arénák legalább
               háromnegyedében jó. Ahol az nem jó, ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi,
               mint egy hibás).
+            Az oldalfal legfeljebb 1200 egységre lehet, és legfeljebb kb. 53°-ban állhat a mérés irányához (a felirat a fal
+            saját síkjára fordul); egy nézőpont legfeljebb 1200 egységről számít (2026-12-04, élesítés utáni próba: az
+            am_map és a Redline széles, elforgatott arénáinak a fele nem kapott feliratot).
             A helyet pályánként egyszer számolja (a kör eleji újrarakás ugyanoda teszi). A naplóban: az elhelyezés
             („elhelyezés: oldalfal+ közép 110; 16/16 arénán; … sugár, … ms”), a jelöltek eredménye okokkal (pl. „egyenetlen”,
             „lyuk”, „kiugrás”, „takarva”, „szomszéd aréna”), és az első két aréna felirata. Játékban a `!felirat` (root) a

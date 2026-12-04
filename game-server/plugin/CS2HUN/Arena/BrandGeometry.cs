@@ -323,9 +323,9 @@ internal sealed class BrandPlanner
             var at = frame.Mid + frame.E1 * (candidate.Along * frame.HalfLength);
             origin = new V3(at.X, at.Y, z);
             dir = frame.E2 * candidate.Sign;
-            // 2026-12-04, Redline: a széles arénák oldalfala messzebb van (900-nál messzebb is); a szomszéd aréna falát a
-            // „saját aréna” feltétel szűri ki.
-            maxDistance = Math.Clamp(frame.HalfLength * 1.6f, 400f, 1400f);
+            // 2026-12-04 (am_map, Redline: a széles arénák fele nem kapott feliratot): az oldalfal messze is lehet; a szomszéd
+            // aréna falát a „saját aréna” feltétel, a túl messzit (olvashatatlan) a látszás-feltétel szűri ki.
+            maxDistance = 1200f;
         }
         else
         {
@@ -401,7 +401,8 @@ internal sealed class BrandPlanner
         {
             var toEye = eye - center;
             var distance = toEye.Length;
-            if (distance > 2200f || toEye.Dot(normal) < 24f || toEye.Dot(normal) / distance < 0.3f) continue;
+            // Legfeljebb 1200 egységről (az ~18 egység magas betű messzebbről már alig olvasható).
+            if (distance > 1200f || toEye.Dot(normal) < 24f || toEye.Dot(normal) / distance < 0.3f) continue;
             if (corners.All(point => Trace(eye, point) is var hit && !hit.StartSolid && (!hit.Hit || hit.Fraction >= 0.995f))) views++;
         }
         if (views < MinViews) return (null, "takarva");

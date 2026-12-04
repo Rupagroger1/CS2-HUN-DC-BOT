@@ -263,6 +263,27 @@ internal static class BrandScenarios
             check("felirat (elforgatott terem): a fal síkjára simul", ok && aligned, Describe(sign) + " " + detail);
         }
 
+        // 5b. Széles aréna (am_map, 2026-12-04: a fele kapott feliratot): az oldalfal 720 egységre a kezdőhelyek tengelyétől,
+        //     a kezdőhelyek 600 egységre egymástól. És egy terem, amelyben a kezdőhelyek átlósan állnak (Redline): a fal a
+        //     kezdőhelyek tengelyéhez képest ferde, a felirat a fal síkjára fordul.
+        {
+            var world = new FakeWorld().Room(0, 0, 720f, 500f);
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var sign = planner.Plan(new[] { Arena(1, 0, 0, 400f) }).GetValueOrDefault(0);
+            var (ok, detail) = sign == null ? (false, "nincs felirat") : Flush(world, sign, 4f);
+            check("felirat (széles aréna, messzi oldalfal): az oldalfalra kerül", ok && sign!.Key.StartsWith("oldalfal"), Describe(sign) + " " + detail
+                + " / " + string.Join(" | ", planner.Notes));
+
+            var diagonal = new FakeWorld().Room(0, 0, 500f, 500f);
+            var arena = new ArenaSpots(1, new[] { new SpawnSpot(0, true, 300f, 300f, 8f, 0f) }, new[] { new SpawnSpot(1, false, -300f, -300f, 8f, 0f) });
+            var diagonalPlanner = new BrandPlanner(diagonal.Trace, Width, Height);
+            var diagonalSign = diagonalPlanner.Plan(new[] { arena }).GetValueOrDefault(0);
+            var (dOk, dDetail) = diagonalSign == null ? (false, "nincs felirat") : Flush(diagonal, diagonalSign, 4f);
+            var wallAligned = diagonalSign != null && (MathF.Abs(MathF.Abs(diagonalSign.Normal.X) - 1f) < 0.01f || MathF.Abs(MathF.Abs(diagonalSign.Normal.Y) - 1f) < 0.01f);
+            check("felirat (átlós kezdőhelyek): a fal síkjára simul", dOk && wallAligned, Describe(diagonalSign) + " " + dDetail
+                + " / " + string.Join(" | ", diagonalPlanner.Notes));
+        }
+
         // 6. Ahol nincs sík fal (nyitott tér, csak görbe sziklák), ott nincs felirat – inkább semmi, mint egy hibás.
         {
             var world = new FakeWorld().Add(Brush.Box(-2000, -2000, -32, 2000, 2000, 0));
