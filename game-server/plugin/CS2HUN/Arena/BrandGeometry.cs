@@ -120,6 +120,8 @@ internal sealed class BrandPlanner
     public List<string> Notes { get; } = new();
     public int Traces { get; private set; }
     public string ChosenKey { get; private set; } = "";
+    // A felirat nélküli arénák, okokkal (a naplóba).
+    public List<string> Missing { get; } = new();
 
     // A jelöltek a választás sorrendjében: az oldalfal közepe (110, 140, 90, 170 egységgel a padló fölött, előbb a
     // pozitív világtengely felőli oldalon), a kezdőhely mögötti fal (magasabban, hogy a középső fedezék fölött is
@@ -188,13 +190,14 @@ internal sealed class BrandPlanner
                 }
                 if (failed > usable - need) break;
             }
-            if (Notes.Count < 8 || valid >= need)
+            if (Notes.Count < 8 || valid >= need || !Candidates[c].Side)
             {
                 Notes.Add($"{Candidates[c].Key}: {valid} jó" + (reasons.Count == 0 ? "" : " (" + string.Join(", ", reasons.Select(r => $"{r.Key} {r.Value}")) + ")"));
             }
             if (valid >= need) chosen = c;
         }
         ChosenKey = chosen >= 0 ? Candidates[chosen].Key : "";
+        Missing.Clear();
         for (var a = 0; a < _frames.Count; a++)
         {
             if (_frames[a] is not { } frame) continue;
@@ -208,6 +211,13 @@ internal sealed class BrandPlanner
                 if (Evaluate(frame, c).Placement is not { } other) continue;
                 plan[a] = other;
                 break;
+            }
+            // A naplóba: a felirat nélküli aréna jelöltjei miért nem jók (okonként).
+            if (!plan.ContainsKey(a))
+            {
+                var why = Enumerable.Range(0, Candidates.Count).Select(c => Evaluate(frame, c).Reason)
+                    .GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}");
+                Missing.Add($"{a + 1}. aréna (CT {frame.Ct}, T {frame.T}): {string.Join(", ", why)}");
             }
         }
         return plan;
@@ -313,7 +323,9 @@ internal sealed class BrandPlanner
             var at = frame.Mid + frame.E1 * (candidate.Along * frame.HalfLength);
             origin = new V3(at.X, at.Y, z);
             dir = frame.E2 * candidate.Sign;
-            maxDistance = Math.Clamp(frame.HalfLength * 1.2f, 300f, 900f);
+            // 2026-12-04, Redline: a széles arénák oldalfala messzebb van (900-nál messzebb is); a szomszéd aréna falát a
+            // „saját aréna” feltétel szűri ki.
+            maxDistance = Math.Clamp(frame.HalfLength * 1.6f, 400f, 1400f);
         }
         else
         {
@@ -326,7 +338,9 @@ internal sealed class BrandPlanner
         var first = Trace(origin, origin + dir * maxDistance);
         if (first.StartSolid) return (null, "falban");
         if (!first.Hit) return (null, "nincs fal");
-        if (Facing(first.Normal, dir) < 0.8f) return (null, "ferde fal");
+        // A fal legfeljebb kb. 53°-ban állhat a sugárhoz (Redline: az arénák a terem falához képest elforgatva); a felirat a
+        // fal saját síkjára fordul, és a látszás-feltétel szűri ki, ha a nézőpontokból túl ferdén látszana.
+        if (Facing(first.Normal, dir) < 0.6f) return (null, "ferde fal");
         var hitPoint = origin + dir * (first.Fraction * maxDistance);
         var measured = Flat(first.Normal).Normalized();
         // A világtengelyhez igazított falon pontosan a tengelyre (a mérési zaj ne fordítsa el a feliratot).
