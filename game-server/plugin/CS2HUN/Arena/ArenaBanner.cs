@@ -14,8 +14,10 @@
 // - A kockákat a plugin minden képkockán újraküldi (CenterShow.cs, FrameAt): a CS2 a középső dobozt magától hamar
 //   bezárja, és a ritkán (másodpercenként) újraküldött kártya ezért összecsukódott, kifehéredett és újra kinyílt
 //   (2026-11-10, a tulajdonos videója).
-// - 2026-11-11 és 12-05 között a sima kártya fölött kis fejléc állt („1V1 PÁRBAJ”), mert nélküle a CS2 az „Ellenfél” sort
-//   akkor nem mutatta; 2026-12-05 óta nincs (a tulajdonos: „1v1 párbaj, vedd ki a párbaj kártyából is”).
+// - FONTOS: minden középső kártya első sora kicsi (fontSize-s). Ha az első sor nagy betűs, a CS2 csak azt mutatja, a többi
+//   sort levágja: 2026-11-10/11-én („ARÉNA 1 · USP-S”, ellenfél nélkül) és 2026-12-05-én is (a tulajdonos képei: „ARÉNA 1 ·
+//   SSG 08”, „REVOLVER-KÖR”, „KÉSKÖR”, alattuk semmi). 2026-12-05 óta a szöveges fejléc („1V1 PÁRBAJ”, „KÜLÖNLEGES KÖR”)
+//   helyett egy rövid színes sáv az első sor (Bar; a tulajdonos: „nem kell a fölösleges írás”).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -85,7 +87,7 @@ internal static class ArenaBanner
         holdSeconds = Math.Clamp(holdSeconds, 2, 30);
         if (kind == DuelKind.Normal || special == null)
         {
-            // Két sor: „ARÉNA 2 · M4A1-S”, alatta az ellenfél (2026-12-05 óta „1V1 PÁRBAJ” fejléc nélkül, a tulajdonos kérése).
+            // A sáv, alatta „ARÉNA 2 · M4A1-S”, legalul az ellenfél (2026-12-05 óta „1V1 PÁRBAJ” fejléc nélkül).
             frames.Add(new BannerFrame(0, Card(card, White), 2));
             frames.Add(new BannerFrame(150, Card(card, Amber), 2));
             for (var at = HoldStepMs; at < holdSeconds * 1000; at += HoldStepMs)
@@ -101,7 +103,7 @@ internal static class ArenaBanner
         var at2 = 0;
         foreach (var color in intro)
         {
-            frames.Add(new BannerFrame(at2, Special(card, special, big, color), 2));
+            frames.Add(new BannerFrame(at2, Special(card, special, accent, big, color), 2));
             at2 += IntroStepMs;
         }
         // Lüktetés a kör két árnyalatában, amíg kint van.
@@ -110,7 +112,7 @@ internal static class ArenaBanner
         for (var at = PulseStepMs; at < end; at += PulseStepMs, pulse++)
         {
             var color = pulse % 2 == 0 ? light : accent;
-            frames.Add(new BannerFrame(at, Special(card, special, big, color), at + PulseStepMs >= end ? 1 : 2));
+            frames.Add(new BannerFrame(at, Special(card, special, accent, big, color), at + PulseStepMs >= end ? 1 : 2));
         }
         return frames;
     }
@@ -142,7 +144,8 @@ internal static class ArenaBanner
     // profibban”. Tisztább rangsor: az aréna halványabb, a fegyver félkövér és a kártya egyetlen kiemelő színe; az ellenfél neve fehér, mellette a rangja a
     // rangcsoport színében és az ELO, zárójel nélkül. Kevesebb szín (eddig fehér, borostyán és arany is), mindenhol ugyanaz.
     private static string Card(DuelCard card, string weaponColor) =>
-        $"<font class='fontSize-l' color='{Grey}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'>  ·  </font>"
+        Bar(Amber)
+        + $"<font class='fontSize-l' color='{Grey}'>{card.Arena}</font><font class='fontSize-l' color='{Dim}'>  ·  </font>"
         + $"<font class='fontSize-l' color='{weaponColor}'><b>{card.Weapon}</b></font><br>"
         + OpponentLine(card);
 
@@ -154,13 +157,21 @@ internal static class ArenaBanner
 
     // Különleges kör: csak a kör neve (félkövér, a kör színében) és alatta az ellenfél sora (2026-12-05, a tulajdonos: „elég
     // csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II · 1042 ELO … nem kell a fölösleges írás”).
-    private static string Special(DuelCard card, SpecialText special, string size, string titleColor) =>
-        $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
+    private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
+        Bar(accent)
+        + $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
         + OpponentLine(card);
 
+    // A kártya első sora: rövid sáv a kártya színében, kis betűvel (a CS2 csak így mutatja a többi sort, lásd fent).
+    // A „▬” jel a CS2 betűtípusában megvan (az ellenfélkeresés sávjai is ezek).
+    public const string BarText = "▬▬▬▬▬";
+
+    private static string Bar(string color) => $"<font class='fontSize-s' color='{color}'>{BarText}</font><br>";
+
     // Ellenfélkeresés (2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése kártyát is”; 2026-12-05: „ott is elég
-    // csak ennyi, nem kell az is, hogy 1v1 párbaj”): félkövér „ELLENFÉL KERESÉSE”, alatta három rövid sáv, amelyeken egy
-    // borostyán fény fut végig (a doboz mérete közben nem változik: mindig ugyanaz a három sáv, csak a színük más).
+    // csak ennyi, nem kell az is, hogy 1v1 párbaj”): fent három rövid sáv, amelyeken egy borostyán fény fut végig, alatta
+    // félkövéren „ELLENFÉL KERESÉSE” (a sávok vannak fent: a CS2 csak kis betűs első sor alatt mutatja a többit, lásd fent;
+    // a doboz mérete közben nem változik: mindig ugyanaz a három sáv, csak a színük más).
     // Legfeljebb seconds másodpercig (a várakozás végén a plugin leállítja).
     public const int WaitingStepMs = 300;
 
@@ -168,7 +179,7 @@ internal static class ArenaBanner
     {
         var frames = new List<BannerFrame>();
         var end = Math.Clamp(seconds, 2, 600) * 1000;
-        var head = $"<font class='fontSize-l' color='{White}'><b>{title}</b></font><br>";
+        var head = $"<br><font class='fontSize-l' color='{White}'><b>{title}</b></font>";
         // A fény útja: 1., 2., 3. sáv, utána egy üres ütem (mind halvány).
         var step = 0;
         for (var at = 0; at < end; at += WaitingStepMs, step++)
@@ -176,7 +187,7 @@ internal static class ArenaBanner
             var lit = step % 4;
             // A „▬” jel a falfeliratban is biztosan megjelenik (a CS2 betűtípusában megvan).
             var dots = string.Join(" ", Enumerable.Range(0, 3).Select(i => $"<font class='fontSize-s' color='{(i == lit ? Amber : Dim)}'>▬</font>"));
-            frames.Add(new BannerFrame(at, head + dots, at + WaitingStepMs >= end ? 1 : 2));
+            frames.Add(new BannerFrame(at, dots + head, at + WaitingStepMs >= end ? 1 : 2));
         }
         return frames;
     }
