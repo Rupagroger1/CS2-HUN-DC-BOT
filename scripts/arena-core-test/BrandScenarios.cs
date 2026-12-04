@@ -284,6 +284,33 @@ internal static class BrandScenarios
                 + " / " + string.Join(" | ", diagonalPlanner.Notes));
         }
 
+        // 5c. Érdes, sziklás fal (Redline, 2026-12-04): a falon 20 egységenként váltakozva 12 egységes kiugrások, sehol nincs
+        //     8 egységen belül sík rész. A második körben (legfeljebb 16 egység) kap feliratot, a kiugrások elé.
+        {
+            var world = new FakeWorld().Room(0, 0, 220f, 800f, plusX: false, minusX: false);
+            foreach (var sign in new[] { 1f, -1f })
+            {
+                world.Add(Brush.Box(sign > 0 ? 220f : -252f, -832f, 0f, sign > 0 ? 252f : -220f, 832f, 320f));
+                for (var y = -800f; y < 800f; y += 40f)
+                {
+                    world.Add(Brush.Box(sign > 0 ? 208f : -220f, y, 0f, sign > 0 ? 220f : -208f, y + 20f, 320f));
+                }
+            }
+            // A végfalak is érdesek.
+            foreach (var end in new[] { 1f, -1f })
+            {
+                for (var x = -220f; x < 220f; x += 40f)
+                {
+                    world.Add(Brush.Box(x, end > 0 ? 788f : -800f, 0f, x + 20f, end > 0 ? 800f : -788f, 320f));
+                }
+            }
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var sign0 = planner.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            var (ok, detail) = sign0 == null ? (false, "nincs felirat") : Flush(world, sign0, 16f);
+            check("felirat (érdes fal): a második körben kap helyet, a kiugrások elé (nem lóg bele)", ok && sign0!.Key.EndsWith("(érdes fal)"),
+                Describe(sign0) + " " + detail);
+        }
+
         // 6. Ahol nincs sík fal (nyitott tér, csak görbe sziklák), ott nincs felirat – inkább semmi, mint egy hibás.
         {
             var world = new FakeWorld().Add(Brush.Box(-2000, -2000, -32, 2000, 2000, 0));

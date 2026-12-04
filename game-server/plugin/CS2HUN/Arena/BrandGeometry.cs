@@ -90,6 +90,10 @@ internal sealed class BrandPlanner
 {
     // A fal a felirat területén legfeljebb ennyit térhet el egy síktól (egység).
     public const float FlatTolerance = 8f;
+    // Második kör (2026-12-04, Redline: három aréna sziklás, érdes falán sehol nem volt 8 egységen belül sík rész): ahol
+    // szigorúan nincs hely, ott legfeljebb ennyi egyenetlenség is jó – a felirat így is a legjobban kiugró pont elé kerül,
+    // tehát nem lóg bele, csak helyenként kicsit távolabb van a faltól.
+    public const float RoughTolerance = 16f;
     // A felirat körüli ráhagyás, amelyen belül szintén fal kell (egység).
     public const float MarginRight = 10f;
     public const float MarginUp = 8f;
@@ -105,7 +109,7 @@ internal sealed class BrandPlanner
     private readonly Func<V3, V3, RayHit> _trace;
     private readonly float _width;
     private readonly float _height;
-    private readonly Dictionary<(int Arena, int Candidate), (SignPlacement? Placement, string Reason)> _cache = new();
+    private readonly Dictionary<(int Arena, int Candidate, bool Rough), (SignPlacement? Placement, string Reason)> _cache = new();
     private List<Frame?> _frames = new();
     private List<(V3 A, V3 B)> _segments = new();
 
@@ -212,6 +216,10 @@ internal sealed class BrandPlanner
                 plan[a] = other;
                 break;
             }
+            for (var c = 0; c < Candidates.Count && !plan.ContainsKey(a); c++)
+            {
+                if (Evaluate(frame, c, rough: true).Placement is { } rough) plan[a] = rough;
+            }
             // A naplóba: a felirat nélküli aréna jelöltjei miért nem jók (okonként).
             if (!plan.ContainsKey(a))
             {
@@ -305,15 +313,15 @@ internal sealed class BrandPlanner
         return horizontal.Normalized().Dot(-dir);
     }
 
-    private (SignPlacement? Placement, string Reason) Evaluate(Frame frame, int candidate)
+    private (SignPlacement? Placement, string Reason) Evaluate(Frame frame, int candidate, bool rough = false)
     {
-        if (_cache.TryGetValue((frame.Index, candidate), out var cached)) return cached;
-        var result = EvaluateInternal(frame, Candidates[candidate]);
-        _cache[(frame.Index, candidate)] = result;
+        if (_cache.TryGetValue((frame.Index, candidate, rough), out var cached)) return cached;
+        var result = EvaluateInternal(frame, Candidates[candidate], rough ? RoughTolerance : FlatTolerance);
+        _cache[(frame.Index, candidate, rough)] = result;
         return result;
     }
 
-    private (SignPlacement? Placement, string Reason) EvaluateInternal(Frame frame, Candidate candidate)
+    private (SignPlacement? Placement, string Reason) EvaluateInternal(Frame frame, Candidate candidate, float tolerance)
     {
         V3 origin, dir;
         float maxDistance;
@@ -372,7 +380,7 @@ internal sealed class BrandPlanner
         var residuals = samples.Select(s => s.D - (a + b * s.U + c * s.V)).ToList();
         var maxResidual = residuals.Max();
         var spread = maxResidual - residuals.Min();
-        if (spread > FlatTolerance) return (null, "egyenetlen");
+        if (spread > tolerance) return (null, "egyenetlen");
         if (MathF.Abs(b) > 0.36f || MathF.Abs(c) > 0.7f) return (null, "dőlés");
 
         // A sík a fal dőlésével; a felirat a legjobban kiugró pont elé kerül, 1,5 egységgel.
@@ -406,7 +414,8 @@ internal sealed class BrandPlanner
             if (corners.All(point => Trace(eye, point) is var hit && !hit.StartSolid && (!hit.Hit || hit.Fraction >= 0.995f))) views++;
         }
         if (views < MinViews) return (null, "takarva");
-        return (new SignPlacement(frame.Index, candidate.Key, center, axisRight, axisUp, normal, views, spread + 1.5f), "");
+        var key = tolerance > FlatTolerance ? candidate.Key + " (érdes fal)" : candidate.Key;
+        return (new SignPlacement(frame.Index, key, center, axisRight, axisUp, normal, views, spread + 1.5f), "");
     }
 
     private static float SegmentDistance(V3 p, (V3 A, V3 B) segment)
