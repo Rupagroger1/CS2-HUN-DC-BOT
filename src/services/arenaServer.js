@@ -35,7 +35,7 @@ const FIRST_RUN_DELAY_MS = 15_000;
 const QUERY_TIMEOUT_MS = 3000;
 // Ennyi egymás utáni sikertelen lekérdezés után számít a szerver offline-nak (egy elveszett UDP-csomag még nem az).
 const OFFLINE_AFTER_FAILURES = 2;
-// A kártya akkor is frissül ennyi időnként, ha semmi sem változott (a „frissítve” sor ne legyen nagyon régi).
+// A kártya akkor is frissül ennyi időnként, ha semmi sem változott (pl. a fent lévők játékideje ne legyen nagyon régi).
 const CARD_REFRESH_MS = 10 * 60_000;
 // A kártya kinézetének változata: ha a mentett kártya régebbi, egyszer lekerül, és egy új, teljes kártya megy ki helyette
 // (2026-12-04: a régi, többször szerkesztett üzenetből az asztali Discordban csak a gombok látszottak).
@@ -329,7 +329,7 @@ class ArenaServerService {
   }
 
   // Az állapotkártya: kép nélküli, letisztult embed (2026-12-04). Fejléc: állapot · pálya · létszám; mezők: csatlakozás,
-  // a szezon top 3-a rangképpel, és ha van, a most fent lévők. A frissítés ideje a láblécben (a Discord helyi idővel írja).
+  // a szezon top 3-a rangképpel, és ha van, a most fent lévők (lábléc nélkül, 2026-12-05).
   buildView(status = this.getStatus()) {
     const embed = new EmbedBuilder().setTitle(this.title).setURL(this.pageUrl);
     if (!status.configured) {
@@ -398,17 +398,10 @@ class ArenaServerService {
       });
       fields.push({ name: 'Legutóbbi párbajok', value: lines.join('\n') });
     }
-    if (this.ratings) {
-      fields.push(
-        { name: 'Párbajok (24 óra)', value: String(this.board.day), inline: true },
-        { name: 'Toplistán', value: `${Math.max(this.board.ranked, this.board.top.length)} játékos`, inline: true },
-        { name: 'Szezon', value: season ?? '–', inline: true },
-      );
-    }
     embed.addFields(fields);
-    embed.setFooter({ text: 'cs2hun.hu/1v1 · frissítve' });
-    if (status.checkedAt) embed.setTimestamp(new Date(status.checkedAt));
-    // A „Tudnivalók” rész 2026-12-04-én lekerült (a tulajdonos: „ez a tudnivalók rész nem kell”).
+    // A „Tudnivalók” rész 2026-12-04-én lekerült (a tulajdonos: „ez a tudnivalók rész nem kell”), 2026-12-05-én pedig az
+    // alsó számok (párbajok 24 óra alatt, toplistán, szezon) és a „cs2hun.hu/1v1 · frissítve” lábléc (a tulajdonos képe:
+    // „ezt a részt töröld, nem kell”; a szezon a toplista címében, a toplistások száma a toplista alatt megmarad).
     return { embeds: [embed], components: [this.linkRow()] };
   }
 

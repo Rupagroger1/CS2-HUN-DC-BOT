@@ -898,7 +898,7 @@ szerverböngészője (A2S). Csak az kell, hogy a szerver UDP-portja (alapból 27
 
 | Rész | Mit csinál |
 | --- | --- |
-| Állapotkártya | Egy csatornában egyetlen, magától frissülő kártya: online/offline, pálya, létszám (botok nélkül), a fent lévő játékosok pontszám szerint (legfeljebb 15), a konzolba írható `connect` parancs, és két gomb (Csatlakozás, Részletek). A linket vagy Discord-meghívót tartalmazó játékosnév helyett „Játékos (link a névben)” látszik, hogy a névvel ne lehessen reklámozni. Percenként kérdezi le a szervert, de csak akkor szerkeszti a kártyát, ha valami változott (és legalább 10 percenként, hogy a „frissítve” sor ne legyen régi). |
+| Állapotkártya | Egy csatornában egyetlen, magától frissülő kártya: online/offline, pálya, létszám (botok nélkül), a fent lévő játékosok pontszám szerint (legfeljebb 15), a konzolba írható `connect` parancs, és két gomb (Csatlakozás, Részletek). A linket vagy Discord-meghívót tartalmazó játékosnév helyett „Játékos (link a névben)” látszik, hogy a névvel ne lehessen reklámozni. Percenként kérdezi le a szervert, de csak akkor szerkeszti a kártyát, ha valami változott (és legalább 10 percenként, hogy a fent lévők adatai ne legyenek régiek). |
 | `cs2hun.hu/1v1` | Élő állapot (a bot 5 percenként küldi a weboldalnak), csatlakozás gomb (`steam://connect/…`), a szerver címének (IP) és a konzolparancsnak az egy kattintásos másolása, a most futó pálya, a működés, a csatlakozás lépései és a szabályok. A főoldal 1v1 Arena oldala az állapotot, a létszámot és a pályát mutatja. Játékosnevek a weboldalon nincsenek, csak a Discordon. |
 | Csatlakozás gomb | A Discord link gombja `steam://` címet nem fogad el, ezért a gomb a `cs2hun.hu/1v1#csatlakozas` címre visz, ahonnan az oldal magától megnyitja a Steamet (ha a szerver online). |
 
@@ -923,11 +923,12 @@ Opcionális: `ARENA_POLL_INTERVAL_MS` (alap 60 000 = 1 perc, legalább 20 000), 
 egyedi és nagyon profi”): a cím a weboldalra mutat; alatta egy sorban az állapot, a pálya és a létszám („**Online** ·
 Winterbound · 2 / 30 játékos”); mezők: *Csatlakozás · CS2 konzol (~)* (a `connect` parancs, másolható), *Toplista · 1.
 szezon* (top 3: ELO és rang, az összekötött tag Discord-említéssel, ami nem pingel), és ha van, *Most a szerveren* (legfeljebb
-8 név, pont szerint); a láblécben a frissítés ideje. Két gomb: Csatlakozás, Toplista és profilok.
+8 név, pont szerint); lábléc nélkül (2026-12-05-ig a láblécben a frissítés ideje volt). Két gomb: Csatlakozás, Toplista és profilok.
 Kibővítve (2026-12-04, a tulajdonos: „külön szobát kap, nyugodtan ki lehet tölteni hasznos infóval”): a toplista a top
 10 (alatta: hány játékos van a toplistán, és hány párbaj után kerülsz fel), *Legutóbbi párbajok* (az utolsó 5: győztes ›
-vesztes, fegyver, fejlövés, +ELO, mikor), egy sorban *Párbajok (24 óra)*, *Toplistán*, *Szezon*. (Egy második,
-„Tudnivalók” rész is volt, a tulajdonos kérésére ugyanaznap lekerült.) Az 1v1 pályák olvasható
+vesztes, fegyver, fejlövés, +ELO, mikor). (Alul egy sorban *Párbajok (24 óra)*, *Toplistán*, *Szezon* is volt, és egy második,
+„Tudnivalók” rész; ez a tulajdonos kérésére ugyanaznap lekerült, a számok és a lábléc 2026-12-05-én: „ezt a részt
+töröld, nem kell”.) Az 1v1 pályák olvasható
 nevei: `src/services/arenaMapNames.js` (pl. `am_map` → Aim Map).
 **Mindig egy kártya** (2026-12-04: egy átmeneti Discord-hiba után új kártya ment ki, a régi tovább frissült, így kettő
 lett): új kártya csak akkor megy ki, ha a régit tényleg törölték (Unknown Message, 10008); más hibánál a következő
