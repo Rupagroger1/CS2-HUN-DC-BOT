@@ -478,10 +478,18 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               köztük lévő szakasz negyedei, szemmagasságban), nem túl ferdén; és a **saját arénájához** kell a legközelebb
               lennie (alacsony falú pályán ne a szomszéd aréna falára kerüljön);
             - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 170 egységgel a padló
-              fölött, előbb a pozitív világtengely felőli oldalon), a kezdőhely mögötti fal (150–270 egység, hogy a középső
+              fölött, előbb a CT→T iránytól balra eső oldalon), a kezdőhely mögötti fal (150–270 egység, hogy a középső
               fedezék fölött is látsszon), végül az oldalfal a középtől eltolva –, az első, amely az arénák legalább
-              háromnegyedében jó. Ahol az nem jó, ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi,
-              mint egy hibás).
+              háromnegyedében jó; ha egyik sem, az, amelyik a legtöbb arénában jó (érdes fallal együtt). Ahol az nem jó,
+              ott az első jó jelölt; **ahol egy sem, ott nincs felirat** (inkább semmi, mint egy hibás).
+            - **Az irány az arénához kötött** (2026-12-04, a tulajdonos képe a Redline-ról: „minden arénában más helyen van
+              a felirat”): a tengely a CT kezdőhelytől a T felé mutat, az oldalfal „+” oldala ettől balra. Korábban a pozitív
+              világtengely felé mutatott, és a különböző szögekben álló Redline-arénákban ugyanaz a hely egyszer „+”,
+              egyszer „−” volt, ezért mindegyik más helyet kapott. A tükrözött (vagy felcserélt CT/T-jű) arénákat a terem
+              „ujjlenyomata” igazítja a többihez: az oldalfalak távolsága öt ponton; ha a tükrözött vagy fordított változat
+              sokkal jobban hasonlít az első arénára, az aréna iránya megfordul (a naplóban: „3. aréna tükrözött”).
+              Kamu pályán kipróbálva (`BrandScenarios.cs`, 7.): 16 elforgatott, tükrözött és felcserélt aréna, mindben
+              ugyanott (a régi változattal két különböző helyen). A napló „helyek:” sora arénánként mutatja a helyet.
             Az oldalfal legfeljebb 1200 egységre lehet, és legfeljebb kb. 53°-ban állhat a mérés irányához (a felirat a fal
             saját síkjára fordul); egy nézőpont legfeljebb 1200 egységről számít (2026-12-04, élesítés utáni próba: az
             am_map és a Redline széles, elforgatott arénáinak a fele nem kapott feliratot).

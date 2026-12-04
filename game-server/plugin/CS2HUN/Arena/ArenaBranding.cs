@@ -177,6 +177,9 @@ public sealed partial class CS2HUNPlugin
                 + (_teleportedSpawns > 0 ? $"; {_teleportedSpawns} kezdőpont a pálya teleportja után ({_teleportCount} teleport)" : "")
                 + (missing.Count > 0 ? $"; felirat nélkül: {string.Join(", ", missing)}. aréna" : ""));
             _brandSamples.Add("jelöltek: " + string.Join(" | ", planner.Notes));
+            // Melyik arénában melyik hely (2026-12-04, Redline: így látszik a naplóban, ha nem mindenhol ugyanott van).
+            _brandSamples.Add("helyek: " + string.Join(" | ", _brandSigns.GroupBy(s => s.Key).OrderByDescending(g => g.Count())
+                .Select(g => $"{g.Key}: {string.Join(",", g.Select(s => s.Arena + 1))}")));
             foreach (var line in planner.Missing.Take(3)) _brandSamples.Add("felirat nélkül: " + line);
             foreach (var sign in _brandSigns.Take(2))
             {
