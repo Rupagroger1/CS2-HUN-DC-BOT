@@ -278,7 +278,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       a plugin (`Arena/RankUp.cs`, `Arena/RankUpBanner.cs`) a győztesnek:
       - hangot játszik (`RankUpSound`, alapból `UIPanorama.gameover_newskillgroup`, a versenymód „új rang” hangja; ha a CS2
         nem ismeri, az `Arena.SpecialSound`);
-      - a képernyő közepén 5 mp-es animációt mutat: „R A N G L É P É S”, alatta nagyban az új rang a csoport színében (két
+      - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animációt mutat: „R A N G L É P É S”, alatta nagyban az új rang a csoport színében (két
         fehér villanás, új rangcsoportnál még egy, utána csillogás). Más nincs rajta (2026-12-05, a tulajdonos: „alul nem
         kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi, hogy ranglépés és a rang”; az „ÚJ RANGCSOPORT”
         fejléc is kikerült: „nagyon hülyén hangzik”). Elsőbbséges: a párbaj kártyája megáll, és utána ott folytatódik
@@ -483,6 +483,26 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             legyen pl hogy: ARÉNA 2 - AK47 / ELLENFÉL Kovács Bence - 120 ELO”). A rang a ranglépés-kártyán és a
             Discordon továbbra is látszik.
             Az arena-core-test minden kártyán ellenőrzi.
+          - **2026-12-05 később: nagyobb szöveg, a CS2 körvégi feliratának betűjével** (a tulajdonos képei: „túl nagy a
+            kocka, és ahhoz képest kicsi a szöveg … valami profibb, komolyabb, élesebb betűstílus … 1 másodperccel rövidüljön a
+            megjelenésük”). A CS2 doboza (`CSGOHudAlerts`) a játék stílusa szerint mindig **300 px széles** (a CS2
+            `csgostyles.css`: `alert-width: 300px`; a magassága a szövegé), kisebbre nem vehető, ezért a szöveg lett nagyobb:
+            - a fő sor (a fegyver, a különleges kör neve, az ellenfélkeresés, a ranglépésnél a rang, a szünetnél a „NEM
+              MOZDULTÁL”) a CS2 saját körvégi feliratának betűjével: **Stratum2 Medium Condensed, félkövér** (a játék
+              `hudwinpanel.css`-e: `WinPanel__Result__Title`; az osztálya `stratum-medium-condensed`), egy font-címkében egy
+              osztály (`ArenaBanner.Title`). A keskenyebb betűvel a nagyobb szöveg is egy sorban marad;
+            - méret: `fontSize-xxl` (40 px; eddig `fontSize-xl`, 32 px), a 12 betűnél hosszabb `fontSize-xl` („CSAK FEJLÖVÉS”;
+              eddig `fontSize-l`); az ellenfélkeresés `fontSize-xl`; a ranglépésnél a 13 betűig `fontSize-xxl`, 18-ig
+              `fontSize-xl`, 22-ig `fontSize-l`, fölötte `fontSize-m`. Az ellenfél neve is ezzel a betűvel (`fontSize-l`);
+            - a sima kártyán az aréna a kis betűs első sorba került, betűnként (**„A R É N A · 2”**, mint a ranglépés
+              fejléce), alatta nagyban a fegyver (**AK-47**), alul az ellenfél. Így az első sor (amelynek kicsinek kell
+              lennie, lásd fent) nem üres hely, és a fegyver a saját sorában lehet nagy. A különleges körnél és a keresésnél az
+              első sor továbbra is üres;
+            - rövidebb: a párbaj kártyája 2 mp (eddig 3), a különleges körnél 3 (eddig 4), a ranglépés 4 mp (eddig 5), a
+              „NEM MOZDULTÁL” 7 mp (eddig 8);
+            - **kipróbálás (root admin): `!kartyak`** (`Arena/CardPreview.cs`): az összes középső kártya egymás után, magadon
+              (sima párbaj ember és bot ellen, az öt különleges kör, az ellenfélkeresés, a szünet és a ranglépés; kb. 30 mp,
+              elsőbbséggel, a saját párbajod kártyája megvárja).
             A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 3 mp, 2026-12-05 óta, a tulajdonos: „1-2 másodperccel
@@ -504,7 +524,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             Most, ahogy a CounterStrikeSharp saját középső menüje is, a plugin minden képkockán elküldi az aktuális kockát,
             amíg a kártya kint van (csak annak, akinek épp kártyája van). Nyitott menü (`!ws`, `!guns`, a WeaponPaints vagy a
             CounterStrikeSharp menüje) alatt kimarad, utána folytatódik. Ugyanígy marad kint a „Várakozás ellenfélre…”
-            (amíg nem jön ellenfél, legfeljebb 2 percig) és a tétlenség miatti „SZÜNET” (8 mp);
+            (amíg nem jön ellenfél, legfeljebb 2 percig) és a tétlenség miatti „SZÜNET” (7 mp; 2026-12-05-ig 8);
           - az első változat (2026-11-09) „»» NOSCOPE KÖR ««” sora a CS2 dobozában új sorba tört, és 4 mp után eltűnt;
             most nincs a sor szélére tett jel, a hosszabb név („CSAK FEJLÖVÉS”) egy fokkal kisebb, a 20 karakternél hosszabb
             játékosnév levágva;

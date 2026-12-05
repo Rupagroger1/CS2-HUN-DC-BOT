@@ -4,7 +4,7 @@
 // A bot a párbajok hírfolyamában (DuelFeed.cs) a győztes párbaj előtti és utáni rangját is küldi (winnerTierBefore,
 // winnerTier; a rangvédelemmel együtt, src/services/arenaRatings.js). Ha az új nagyobb: a győztesnek
 // - hang (RankUpSound; ha a CS2 nem ismeri, a különleges kör hangja),
-// - a képernyő közepén 5 mp-es animáció (Arena/RankUpBanner.cs; elsőbbséggel: a párbaj kártyája megvárja, CenterShow.cs),
+// - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animáció (Arena/RankUpBanner.cs; elsőbbséggel: a párbaj kártyája megvárja, CenterShow.cs),
 // - és egy sor a chatben.
 // Csak root admin: !ranglepes [rang] – kipróbálja magán (pl. !ranglepes 6: Silver Elite Master → Gold Nova I).
 using CounterStrikeSharp.API.Core;

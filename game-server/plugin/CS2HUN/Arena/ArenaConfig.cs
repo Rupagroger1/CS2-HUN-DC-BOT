@@ -35,8 +35,9 @@ public sealed class ArenaConfig
 
     // A párbaj kártyája (Aréna · fegyver, Ellenfél) ennyi másodpercig marad középen; különleges körnél 1 mp-cel tovább
     // (2026-11-10: 8 helyett 4, a tulajdonos szerint „túl hosszúnak tűnik”; 2026-12-05: 3, különleges körnél 6 helyett 4, a
-    // tulajdonos: „1-2 másodperccel hamarabb tűnjenek el”). Ha a párbaj előbb véget ér, a kártya is.
-    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 3;
+    // tulajdonos: „1-2 másodperccel hamarabb tűnjenek el”; aznap később 2, különleges körnél 3: „1 másodperccel rövidüljön a
+    // megjelenésük”). Ha a párbaj előbb véget ér, a kártya is.
+    [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 2;
 
     // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig egyáltalán nem mozdul
     // (nem nyom gombot, nem fordul, nem lép), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
