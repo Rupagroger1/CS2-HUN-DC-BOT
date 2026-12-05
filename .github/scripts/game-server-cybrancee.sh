@@ -2239,7 +2239,7 @@ brand_lines() {
   [[ -n "$name" && "$name" != "null" ]] || return 0
   read_file "${css_log_dir}/${name}" \
     | awk -v key="CS2HUN: ${map}: " '/CS2HUN: [^ ]+: [0-9]+ aréna \(/ { on = index($0, key) > 0; if (on) n = 0 } on { buf[++n] = $0 } END { for (i = 1; i <= n; i++) print buf[i] }' \
-    | grep -F "CS2HUN: felirat" | head -n 20 | sed -E 's/^.*CS2HUN: //' | cut -c1-3000 \
+    | grep -F "CS2HUN: felirat" | head -n 45 | sed -E 's/^.*CS2HUN: //' | cut -c1-3000 \
     | sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' | sed 's/^/    | /' || true
 }
 
