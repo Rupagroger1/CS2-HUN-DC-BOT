@@ -511,8 +511,16 @@ Check("kártya: félkövér fegyver, az ellenfél félkövér fehér, utána csa
 Check("a játékosnévben a < > nem töri meg a HTML-t, a hosszú név levágva", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›"
     && ArenaBanner.Safe(new string('x', 40)).Length == ArenaBanner.MaxNameLength && ArenaBanner.Safe(new string('x', 40)).EndsWith('…'));
 // 2026-12-05 később: az ellenfél sora egy sorban marad (a felirat 12 px, a név 20 px, az ELO 16 px, a név legfeljebb 14 betű).
-Check("az ellenfél sora kisebb: ELLENFÉL fontSize-s, név fontSize-ml, ELO fontSize-sm; név legfeljebb 14 betű",
-    proCard[^1].Html.Contains("<font class='fontSize-s' color='#9AA0A6'>ELLENFÉL  </font><font class='stratum-medium-condensed'><font class='fontSize-ml'")
+// Aznap később (a tulajdonos: „az ELLENFÉL feliratot csak akkor írja kicsibe, ha hosszú a név”): rövid sor rendes méretben.
+var shortCard = ArenaBanner.Frames(new DuelCard("ARÉNA 1", "AK-47", "ELLENFÉL", "Doc", "BOT"), DuelKind.Normal, null, 2)[^1].Html;
+var midCard = ArenaBanner.Frames(new DuelCard("ARÉNA 1", "AK-47", "ELLENFÉL", "Kopy™", "82 ELO"), DuelKind.Normal, null, 2)[^1].Html;
+Check("az ellenfél sora: rövid névnél rendes méret (ELLENFÉL fontSize-m, név fontSize-l, ELO fontSize-m)",
+    shortCard.Contains("<font class='fontSize-m' color='#9AA0A6'>ELLENFÉL  </font><font class='stratum-medium-condensed'><font class='fontSize-l'")
+    && shortCard.Contains("<font class='fontSize-m' color='#9AA0A6'>  ·  BOT</font>") && midCard.Contains("<font class='fontSize-m' color='#9AA0A6'>ELLENFÉL  </font>"), shortCard);
+Check("az ellenfél sora: hosszú névnél kisebb (Kovács Bence · 120 ELO: név fontSize-ml); a leghosszabb is elfér; név legfeljebb 14 betű",
+    proCard[^1].Html.Contains("<font class='fontSize-sm' color='#9AA0A6'>ELLENFÉL  </font><font class='stratum-medium-condensed'><font class='fontSize-ml'")
+    && ArenaBanner.OpponentSizes("ELLENFÉL", "Szabó Kriszti…", "1042 ELO") == ("fontSize-s", "fontSize-ml", "fontSize-sm")
+    && ArenaBanner.TextWidth("ELLENFÉL  ", 12, 0.5) + ArenaBanner.TextWidth("Szabó Kriszti…", 20, 0.38) + ArenaBanner.TextWidth("  ·  1042 ELO", 16, 0.5) <= ArenaBanner.LineWidth + 2
     && ArenaBanner.MaxNameLength == 14 && ArenaBanner.Safe("Szabó Krisztián") == "Szabó Kriszti…", proCard[^1].Html);
 
 // --- Zeus-kör: csak Zeus, kés nélkül (a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”) ---

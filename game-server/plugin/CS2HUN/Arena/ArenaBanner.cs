@@ -188,12 +188,40 @@ internal static class ArenaBanner
 
     // „ELLENFÉL Matyi · 1042 ELO” (bot ellen: „ELLENFÉL Orin · BOT”; 2026-12-05 óta rang nélkül). A név a fő sor betűjével.
     // 2026-12-05 később (a tulajdonos: „Igen javítsd!”, a mintaképen az „ELLENFÉL Kovács Bence · 1042 ELO” két sorba tört,
-    // az „ELO” új sorba került): a felirat kicsi (12 px), a név 20 px, az ELO 16 px, a név legfeljebb 14 betű. Így egy sorban
-    // marad, és a doboz alacsonyabb.
-    private static string OpponentLine(DuelCard card) =>
-        $"<font class='fontSize-s' color='{Grey}'>{card.OpponentLabel}  </font>"
-        + $"<font class='{TitleFont}'><font class='fontSize-ml' color='{White}'><b>{card.Opponent}</b></font></font>"
-        + $"<font class='fontSize-sm' color='{Grey}'>  ·  {card.Detail}</font>";
+    // az „ELO” új sorba került): a név legfeljebb 14 betű, és a hosszú sor kisebb betűvel egy sorban marad. Aznap még később
+    // (a tulajdonos képe: „Az ELLENFÉL feliratot csak akkor írja kicsibe, ha hosszú a név, de ha a név normális és jól kifér,
+    // akkor az maradjon rendes méretben, mert így nagyon kicsi és alig olvasható”): a méret a sor becsült szélességétől függ
+    // (OpponentSizes): ami elfér, az rendes méretben (felirat 18, név 24, ELO 18 px), csak a hosszú sor kisebb.
+    private static string OpponentLine(DuelCard card)
+    {
+        var (label, name, detail) = OpponentSizes(card.OpponentLabel, card.Opponent, card.Detail);
+        return $"<font class='{label}' color='{Grey}'>{card.OpponentLabel}  </font>"
+            + $"<font class='{TitleFont}'><font class='{name}' color='{White}'><b>{card.Opponent}</b></font></font>"
+            + $"<font class='{detail}' color='{Grey}'>  ·  {card.Detail}</font>";
+    }
+
+    // A CS2 dobozában (300 px, 24-24 px belső margó) ennyi fér el egy sorban.
+    public const double LineWidth = 248;
+
+    // Az ellenfél sorának betűméretei: a legnagyobb, amivel a sor becsült szélessége elfér (rendes → közepes → kicsi).
+    public static (string Label, string Name, string Detail) OpponentSizes(string label, string name, string detail)
+    {
+        var tiers = new[] { ("fontSize-m", 18, "fontSize-l", 24, "fontSize-m", 18), ("fontSize-sm", 16, "fontSize-l", 24, "fontSize-sm", 16),
+            ("fontSize-sm", 16, "fontSize-ml", 20, "fontSize-sm", 16) };
+        foreach (var (l, lp, n, np, d, dp) in tiers)
+        {
+            if (TextWidth(label + "  ", lp, Regular) + TextWidth(name, np, Condensed) + TextWidth("  ·  " + detail, dp, Regular) <= LineWidth) return (l, n, d);
+        }
+        return ("fontSize-s", "fontSize-ml", "fontSize-sm");
+    }
+
+    // Becsült szélesség (px): a betűk átlagos szélessége a betűméret arányában, a szóköz keskenyebb. Mérve a tulajdonos
+    // képein: „ELLENFÉL” 18 px-en 72 px (0,5), a félkövér keskeny betűs név kb. 0,34 (itt 0,38, hogy biztosan elférjen).
+    private const double Regular = 0.5;
+    private const double Condensed = 0.38;
+
+    public static double TextWidth(string text, int px, double perChar) =>
+        text.Sum(c => c == ' ' ? 0.3 : perChar) * px;
 
     // Különleges kör: csak a kör neve (félkövér, a kör színében) és alatta az ellenfél sora (2026-12-05, a tulajdonos: „elég
     // csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II · 1042 ELO … nem kell a fölösleges írás”).
