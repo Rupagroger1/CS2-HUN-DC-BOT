@@ -18,6 +18,7 @@ const websiteTools = require('../admin/websiteTools');
 const usageTools = require('../admin/usageTools');
 const pingTools = require('../admin/pingTools');
 const modeSetupTools = require('../admin/modeSetupTools');
+const arenaTools = require('../admin/arenaTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -33,6 +34,7 @@ const HANDLERS = {
   ...usageTools.handlers,
   ...pingTools.handlers,
   ...modeSetupTools.handlers,
+  ...arenaTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
@@ -359,6 +361,21 @@ const data = new SlashCommandBuilder()
     .setName('rush-beallitas')
     .setNameLocalization('hu', 'rush-beállítás')
     .setDescription('A Roham (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.'))
+  // --- 1v1 aréna ---
+  .addSubcommandGroup((group) => group
+    .setName('arena')
+    .setNameLocalization('hu', 'aréna')
+    .setDescription('Az 1v1 aréna nyilvános nyitása és versenye.')
+    .addSubcommand((sub) => sub
+      .setName('verseny-felhivas')
+      .setNameLocalization('hu', 'verseny-felhívás')
+      .setDescription('A nyitás és a decemberi verseny bejelentése: előnézet, vagy kiküldés egy szobába.')
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki. Alapból csak te látod.'))
+      .addBooleanOption((option) => option.setName('ping').setDescription('@everyone ping a bejelentés elején (csak csatornával).')))
+    .addSubcommand((sub) => sub
+      .setName('elo-nullazas')
+      .setNameLocalization('hu', 'elo-nullázás')
+      .setDescription('Mindenki ELO-jának nullázása (0 ELO, 0–0, Silver I), megerősítés után.')))
   // --- Előnézetek ---
   .addSubcommandGroup((group) => group
     .setName('teszt')
@@ -446,6 +463,7 @@ async function handleComponent(interaction) {
   try {
     if (kind === 'ws' || kind === 'wsx') await warnBoard.handleComponent(interaction);
     else if (kind === 'cf') await progressTools.handleConfirmation(interaction);
+    else if (kind === 'ar') await arenaTools.handleComponent(interaction);
     else await memberPanel.handleComponent(interaction);
   } catch (error) {
     if (isIgnorable(error)) return;

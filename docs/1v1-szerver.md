@@ -1149,6 +1149,27 @@ egy ellen.
   vannak, ezért a törlés nem változtat rajtuk; csak a játékosprofil „legutóbbi párbajok” listája és a napi párlimit
   használja a naplót, ezeknek elég a friss rész.
 
+### Nyilvános nyitás és decemberi verseny (2026. december)
+
+A tulajdonos kérése (2026-12-05): a szerver nyilvános nyitása egy versennyel együtt. Aki **2026. december 26. 23:59-kor**
+(magyar idő) az ELO-toplista első három helyén áll, nyer: 🥇 ★ Paracord Knife | Marble Fade, 🥈 ★ Specialist Gloves |
+Marble Fade, 🥉 AWP | Duality. Minimum párbajszám a nyereményhez nincs (a toplistán megjelenéshez az
+`ARENA_TOPLIST_MIN_DUELS` továbbra is kell).
+
+- **`/admin arena elo-nullazas`** (főadmin): mindenki 0 ELO, 0 legjobb ELO, 0–0, Silver I, **archív nélkül**
+  (`ArenaRatings.resetAllRatings`). Előbb megmutatja, hány játékost érint, és egy piros gombbal kell megerősíteni (5 percig
+  él, csak a kiadója nyomhatja meg). Előtte adatbázis-mentés készül. A nevek, a Steam-összekötések, a lezárt szezonok
+  és a párbajnapló megmaradnak, de a profil ELO-görbéje és „legutóbbi párbajai” a nullázástól számítanak (az ideje az
+  `app_state` `arena_manual_reset:<szerver>` kulcsában, induláskor visszatöltődik). A játékszerver a következő
+  frissítéskor (30 mp) már 0-t mutat.
+- **`/admin arena verseny-felhivas [csatorna] [ping]`** (admin): a bejelentés (`src/services/arenaLaunchAnnouncement.js`,
+  a banner `src/assets/event/arena-verseny-banner.png`). Csatorna nélkül csak te látod; csatornával oda megy ki; az
+  `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). Ha a toplistán még van valaki, az előnézet
+  figyelmeztet, hogy előbb nullázz (a felhívás „mindenki 0 ELO-ról indul”-t ír).
+- A banner újrarajzolása: `node scripts/render-arena-banner.js` (a skinképek: `assets/event/arena-verseny/`).
+
+Ajánlott sorrend: próba a config szobába ping nélkül → `elo-nullazas` → kiküldés a bejelentések csatornába pinggel.
+
 ## 4. Kihívás (`/kihívás`)
 
 Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a tulajdonos kérése, 2026-11-18).

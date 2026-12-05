@@ -32,6 +32,8 @@ const { protectedTierIndex } = require('./arenaTiers');
 const START_ELO = 0;
 // A 0-s kezdésre való egyszeri átállás jelzője (app_state), szerverenként: lásd ensureZeroBase.
 const ZERO_BASE_KEY = 'arena_zero_base';
+// A kézi nullázás ideje (app_state), szerverenként: lásd resetAllRatings.
+const MANUAL_RESET_KEY = 'arena_manual_reset';
 const K_FACTOR = 16;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 0 = nincs párkorlát (minden párbaj számít).
@@ -169,6 +171,8 @@ class ArenaRatings {
     this.season = positiveInt(season, DEFAULT_SEASON);
     this.seasonStart = seasonStart === undefined ? null : parseSeasonStart(seasonStart);
     this.backup = typeof backup === 'function' ? backup : null;
+    // A kézi nullázás ideje (resetAllRatings, loadManualReset); 0 = nem volt.
+    this.manualResetAt = 0;
     this.seasonReady = false;
     this.seasonSwitching = null;
     this.zeroBaseReady = false;
@@ -209,13 +213,85 @@ class ArenaRatings {
   }
 
   // A futó szezon kezdete (a párbajnapló szűréséhez); a váltás előtt 0 (minden párbaj).
+  // A kézi nullázás (resetAllRatings) után annak az ideje: a profil ELO-görbéje és legutóbbi párbajai attól számítanak.
   seasonSince(now = this.now()) {
-    return this.seasonStart !== null && now >= this.seasonStart ? this.seasonStart : 0;
+    const season = this.seasonStart !== null && now >= this.seasonStart ? this.seasonStart : 0;
+    return Math.max(season, this.manualResetAt ?? 0);
+  }
+
+  // A kézi nullázás ideje az adatbázisból (induláskor egyszer; a nullázás maga is beállítja).
+  async loadManualReset() {
+    if (!this.guildId) return 0;
+    const db = await initDatabase();
+    const row = await db.get('SELECT state_json AS json FROM app_state WHERE state_key = ?', `${MANUAL_RESET_KEY}:${this.guildId}`);
+    let at = 0;
+    try {
+      at = toInt(JSON.parse(row?.json ?? '{}')?.at);
+    } catch {
+      at = 0;
+    }
+    this.manualResetAt = Math.max(this.manualResetAt ?? 0, at);
+    return this.manualResetAt;
+  }
+
+  // Hány játékost érintene a nullázás (az /admin arena elo-nullazas megerősítő kártyájához).
+  async resetPreview() {
+    if (!this.guildId) return { players: 0, ranked: 0, topElo: 0 };
+    const db = await initDatabase();
+    const row = await db.get(
+      `SELECT COUNT(*) AS players, SUM(CASE WHEN wins + losses >= ? THEN 1 ELSE 0 END) AS ranked, MAX(elo) AS topElo
+       FROM arena_players WHERE guild_id = ?`,
+      this.minDuels, this.guildId,
+    );
+    return { players: toInt(row?.players), ranked: toInt(row?.ranked), topElo: toInt(row?.topElo) };
+  }
+
+  // Mindenki ELO-jának nullázása, archív nélkül (a tulajdonos kérése, 2026-12-05, a nyilvános nyitás és a decemberi
+  // verseny előtt: „mindenkinek nullázd le az ELO-ját, aki jelenleg megtalálható a toplistán”; archív nélkül). Előtte
+  // adatbázis-mentés; utána egy tranzakcióban mindenki 0 ELO, 0 legjobb ELO, 0–0, rang nélkül (Silver I). A nevek, a
+  // Steam-összekötések, a lezárt szezonok és a párbajnapló megmaradnak, de a profil ELO-görbéje és legutóbbi párbajai a
+  // nullázástól számítanak (seasonSince). Csak az /admin arena elo-nullazas megerősítése után fut.
+  async resetAllRatings({ reason = '1v1: ELO-nullázás', now = this.now() } = {}) {
+    if (!this.guildId) throw new Error('Nincs beállítva a szerver (guildId).');
+    let backup = 'nincs';
+    if (this.backup) {
+      try {
+        await this.backup(reason);
+        backup = 'kész';
+      } catch (error) {
+        backup = 'nem sikerült';
+        console.warn(`1v1: a nullázás előtti mentés nem sikerült (${error.message}); a nullázás így is megtörténik.`);
+      }
+    }
+    const guildId = this.guildId;
+    const result = await withTransaction('1v1 ELO-nullázás', async () => {
+      const db = await initDatabase();
+      const before = await db.get(
+        `SELECT COUNT(*) AS players, SUM(CASE WHEN wins + losses >= ? THEN 1 ELSE 0 END) AS ranked, MAX(elo) AS topElo
+         FROM arena_players WHERE guild_id = ?`,
+        this.minDuels, guildId,
+      );
+      await db.run(
+        'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0, rank_tier = -1 WHERE guild_id = ?',
+        START_ELO, START_ELO, guildId,
+      );
+      const key = `${MANUAL_RESET_KEY}:${guildId}`;
+      const json = JSON.stringify({ at: now, reason });
+      const updated = await db.run('UPDATE app_state SET state_json = ?, updated_at = ? WHERE state_key = ?', json, now, key);
+      if (!toInt(updated?.changes)) {
+        await db.run('INSERT INTO app_state (state_key, state_json, updated_at) VALUES (?, ?, ?)', key, json, now);
+      }
+      return { players: toInt(before?.players), ranked: toInt(before?.ranked), topElo: toInt(before?.topElo) };
+    });
+    this.manualResetAt = now;
+    console.log(`1v1: ELO-nullázás – ${result.players} játékos (ebből ${result.ranked} a toplistán) 0 ELO-ra és 0–0-ra állt.`);
+    return { ...result, backup, at: now };
   }
 
   // Percenként megnézi, eljött-e a szezonváltás ideje (indításkor rögtön is).
   startSeasonWatch() {
     if (this.seasonTimer || !this.guildId || this.seasonStart === null) return;
+    void this.loadManualReset().catch(() => {});
     const run = () => this.ensureSeason().then(() => this.ensureZeroBase()).catch((error) => {
       if (!isDatabaseUnavailableError(error)) console.warn(`1v1: a szezonváltás nem sikerült: ${error.message}`);
     });
