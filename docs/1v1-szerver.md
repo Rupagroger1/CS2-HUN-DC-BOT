@@ -463,6 +463,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             azóta a felirat színe lüktet (fehér, arany, borostyán). Ugyanakkor a betűk egy fokkal nagyobbak („valamivel
             lehetnek nagyobbak”): aréna és fegyver `fontSize-xl`, az ellenfél neve `fontSize-l`, a rang és az ELO `fontSize-m`,
             az ellenfélkeresés felirata `fontSize-xl`; a név a kártyán legfeljebb 16 betű (eddig 20), hogy ne törjön.
+            Alul is egy ugyanilyen üres, kis betűs sor van (`ArenaBanner.Tail`), így a szöveg függőlegesen a doboz közepén
+            van (2026-12-05, a tulajdonos: „középre helyezd a szövegeket … fontos az összkép”).
             Az arena-core-test minden kártyán ellenőrzi.
             A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
