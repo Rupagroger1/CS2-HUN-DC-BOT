@@ -244,6 +244,36 @@ internal static class BrandScenarios
                 && profile.Contains("10…90: 200") && profile.Contains("100…220: -") && profile.Contains("230…300: 200"), string.Join(" | ", planner.Profiles));
         }
 
+        // 3c. am_winterbound, a 7–16. aréna (2026-12-05): az aréna közepén egy 120 széles, 145 magas fedezék, a falon ablak
+        //     (a sugárnak sík fal), és a „−” oldalon a falnál is egy keskeny tárgy. Beállított hellyel (MapSigns: „oldalfal+ közép 80”) a felirat a fedezék mögé, a falra kerül 80-ra;
+        //     beállítás nélkül a régi viselkedés marad (a fedezék mögé nem néz, a felirat nem 80-ra kerül).
+        {
+            var world = new FakeWorld().Room(0, 0, 300f, 800f);
+            world.Add(Brush.Box(-60f, -60f, 0f, 60f, 60f, 145f));
+            world.Add(Brush.Box(-300f, -60f, 0f, -240f, 60f, 145f));
+            var planner = new BrandPlanner(world.Trace, Width, Height, "oldalfal+ közép 80");
+            var sign1 = planner.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            var (ok, detail) = sign1 == null ? (false, "nincs felirat") : Flush(world, sign1, 4f);
+            check("felirat (középső fedezék, MapSigns oldalfal+ közép 80): a fedezék mögött a falon, 80 magasan, középen (am_winterbound)",
+                ok && sign1 != null && sign1.Key.EndsWith("közép 80") && MathF.Abs(sign1.Center.Z - 80f) < 1f
+                && sign1.Key.Contains("+") && MathF.Abs(sign1.Center.X - 300f) < 3f && MathF.Abs(sign1.Center.Y) < 1f,
+                Describe(sign1) + " " + detail + " / " + string.Join(" | ", planner.Notes));
+            var plain = new BrandPlanner(world.Trace, Width, Height);
+            var sign2 = plain.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("felirat (középső fedezék, beállítás nélkül): a régi viselkedés, nem a fedezék mögé 80-ra",
+                sign2 != null && !sign2.Key.Contains("közép 80") && plain.Candidates[0].Key == "oldalfal+ közép 110",
+                Describe(sign2) + " / " + string.Join(" | ", plain.Notes));
+            // A „−” oldal beállítva: ez a jelölt kerül előre (am_winterbound: az ablakos fal a „−”).
+            var minus = new BrandPlanner(world.Trace, Width, Height, "oldalfal- közép 80");
+            var sign3 = minus.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("felirat (MapSigns oldalfal- közép 80): a „−” oldal 80-as jelöltje kerül előre, egyszer",
+                sign3 != null && minus.Candidates[0].Key == "oldalfal- közép 80" && minus.Candidates.Count(c => c.Key == "oldalfal- közép 80") == 1,
+                Describe(sign3) + " / " + string.Join(" | ", minus.Notes));
+            check("felirat: a MapSigns hibás értéke nem számít", BrandPlanner.ParsePreferred("oldalfal közép 80") == null
+                && BrandPlanner.ParsePreferred("végfal+ 150") == null && BrandPlanner.ParsePreferred("oldalfal- közép 5") == null
+                && BrandPlanner.ParsePreferred(" oldalfal- közép 80 ") == (-1, 80f), "");
+        }
+
         // 4. A 3. kép: alacsony (100 magas) oldalfalak, a középen a CT felé tolt nagy fedezék (240 × 240, 200 magas),
         //    magas végfalak; az arénák egymás mellett 600 egységenként. A felirat nem kerülhet a fedezékre és a szomszéd
         //    aréna falára sem: a kezdőhely mögötti falra kerül, és a túloldali kezdőhelyről a fedezék fölött is látszik.

@@ -107,14 +107,19 @@ internal sealed class BrandPlanner
     private sealed record Frame(int Index, V3 Mid, float FloorZ, V3 E1, V3 E2, float HalfLength, V3 Ct, V3 T, IReadOnlyList<V3> Views);
 
     private readonly Func<V3, V3, RayHit> _trace;
+    // Csak a külön beállított pályákon (MapSigns): a többi pálya bevált helye ne változzon.
+    private readonly bool _skipObstacles;
     private readonly float _width;
     private readonly float _height;
     private readonly Dictionary<(int Arena, int Candidate, bool Rough), (SignPlacement? Placement, string Reason)> _cache = new();
     private List<Frame?> _frames = new();
     private List<(V3 A, V3 B)> _segments = new();
 
-    public BrandPlanner(Func<V3, V3, RayHit> trace, float width, float height)
+    public BrandPlanner(Func<V3, V3, RayHit> trace, float width, float height, string? preferred = null)
     {
+        var parsed = ParsePreferred(preferred);
+        Candidates = BuildCandidates(parsed);
+        _skipObstacles = parsed != null;
         _trace = trace;
         _width = width;
         _height = height;
@@ -136,15 +141,28 @@ internal sealed class BrandPlanner
     // rossz helyen van, kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat az ablak fölé, 170-re került; az 50 és a
     // 40 2026-12-05 óta, mert a 75 és a 60 sem lett jó), a kezdőhely mögötti fal (magasabban, hogy a középső fedezék fölött is
     // látsszon), végül az oldalfal a középtől a kezdőhelyek felé eltolva.
-    public static readonly IReadOnlyList<Candidate> Candidates = BuildCandidates();
+    // Pályánként előre vehető egy hely az oldalfal közepén (ArenaBranding.MapSigns; 2026-12-05, am_winterbound:
+    // „oldalfal- közép 80”, az ablak alá).
+    public IReadOnlyList<Candidate> Candidates { get; }
 
-    private static List<Candidate> BuildCandidates()
+    // A beállított hely („oldalfal- közép 80”): oldal (+1 / −1) és magasság, vagy null, ha nem ilyen alakú.
+    public static (int Sign, float Height)? ParsePreferred(string? key)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match((key ?? "").Trim(), @"^oldalfal([+-]) közép (\d{2,3})$");
+        if (!match.Success) return null;
+        var height = float.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return height is >= 20f and <= 300f ? (match.Groups[1].Value == "+" ? 1 : -1, height) : null;
+    }
+
+    private static List<Candidate> BuildCandidates((int Sign, float Height)? preferred)
     {
         var list = new List<Candidate>();
+        if (preferred is { } p) list.Add(new Candidate($"oldalfal{(p.Sign > 0 ? "+" : "-")} közép {p.Height:0}", true, p.Sign, 0f, p.Height));
         foreach (var height in new[] { 110f, 140f, 90f, 75f, 60f, 50f, 40f, 170f })
         {
             foreach (var sign in new[] { 1, -1 })
             {
+                if (preferred is { } q && q.Sign == sign && q.Height == height) continue;
                 list.Add(new Candidate($"oldalfal{(sign > 0 ? "+" : "-")} közép {height:0}", true, sign, 0f, height));
             }
         }
@@ -514,8 +532,39 @@ internal sealed class BrandPlanner
             maxDistance = 700f;
         }
         var first = Trace(origin, origin + dir * maxDistance);
-        if (first.StartSolid) return (null, "falban");
-        if (!first.Hit) return (null, "nincs fal");
+        var skip = _skipObstacles && candidate.Side;
+        if (first.StartSolid && !skip) return (null, "falban");
+        if (!first.StartSolid && !first.Hit) return (null, "nincs fal");
+        var result = first.StartSolid ? (null, "falban") : EvaluateSurface(frame, candidate, tolerance, origin, dir, maxDistance, first, z);
+        // Az oldalfal előtt álló keskeny tárgy (pl. az aréna közepén a fedezék) mögé is nézünk (2026-12-05, am_winterbound:
+        // a 7–16. arénában a középső, kb. 145 magas fedezékbe ütközött minden alacsony mérés, a felirat ezért az ablak
+        // magasságába került). A tárgyon átlépve a következő felületen próbál; hogy onnan látszik-e, a látszás dönti el.
+        // Csak a MapSigns-ben szereplő pályákon.
+        // (Ha a mérés kezdőpontja maga is a tárgyban van, onnan lép ki.)
+        var hitDistance = first.StartSolid ? 0f : first.Fraction * maxDistance;
+        for (var hop = 0; hop < 2 && skip && result.Placement == null; hop++)
+        {
+            RayHit? next = null;
+            var nextStart = 0f;
+            for (var step = 8f; step <= 400f && hitDistance + step < maxDistance; step += 8f)
+            {
+                var probe = Trace(origin + dir * (hitDistance + step), origin + dir * maxDistance);
+                if (probe.StartSolid) continue;
+                if (probe.Hit) (next, nextStart) = (probe, hitDistance + step);
+                break;
+            }
+            if (next is not { } behind) break;
+            var remaining = maxDistance - nextStart;
+            var other = EvaluateSurface(frame, candidate, tolerance, origin + dir * nextStart, dir, remaining, behind, z);
+            if (other.Placement != null) return other;
+            hitDistance = nextStart + behind.Fraction * remaining;
+        }
+        return result;
+    }
+
+    private (SignPlacement? Placement, string Reason) EvaluateSurface(Frame frame, Candidate candidate, float tolerance, V3 origin, V3 dir,
+        float maxDistance, RayHit first, float z)
+    {
         // A fal legfeljebb kb. 53°-ban állhat a sugárhoz (Redline: az arénák a terem falához képest elforgatva); a felirat a
         // fal saját síkjára fordul, és a látszás-feltétel szűri ki, ha a nézőpontokból túl ferdén látszana.
         if (Facing(first.Normal, dir) < 0.6f) return (null, "ferde fal");

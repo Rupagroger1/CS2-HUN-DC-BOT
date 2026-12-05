@@ -530,6 +530,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             - a felirat közepének és négy sarkának **látszania kell** az aréna legalább két pontjáról (a kezdőhelyek és a
               köztük lévő szakasz negyedei, szemmagasságban), nem túl ferdén; és a **saját arénájához** kell a legközelebb
               lennie (alacsony falú pályán ne a szomszéd aréna falára kerüljön);
+            - **Pályánként beállítható hely** (`MapSigns`, 2026-12-05, am_winterbound: „ez még mindig rossz helyen van,
+              kerüljön lentebb középre”): pl. `"am_winterbound": "oldalfal- közép 80"` (a napló „jelöltek:” sorának nevei).
+              Ezt próbálja először, és ezen a pályán az oldalfal előtt álló keskeny tárgy (pl. az aréna közepén a fedezék)
+              mögé is néz: a tárgyon átlépve a következő felületen próbál, és a látszás dönti el, jó-e. Az am_winterbound
+              7–16. arénájában a középen álló, kb. 145 magas fedezékbe ütközött minden alacsony mérés, és a felirat 170-re,
+              az ablakra került (a falon kb. 115 és 235 között ablak van, a sugárnak sík fal; alul 75-ig lábazat). A többi
+              pálya helye nem változik.
             - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 75, 60, 50, 40, 170 egységgel a
               padló fölött, előbb a CT→T iránytól balra eső oldalon; a 75 és a 60 2026-12-05 óta, am_winterbound, a
               tulajdonos képe: „kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat eddig az ablak fölé, 170-re
