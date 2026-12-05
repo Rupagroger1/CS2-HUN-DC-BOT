@@ -456,12 +456,18 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             1042 ELO … nem kell a fölösleges írás”; „ellenfélkeresés: ott is elég csak ennyi, nem kell az is, hogy 1v1
             párbaj”). **Fontos:** minden középső kártya első sora kicsi betűs. Ha nagy betűs (pl. „ARÉNA 1 · SSG 08”,
             „KÉSKÖR”), a CS2 csak azt az egy sort mutatja, a többit levágja (2026-11-10/11, és újra 2026-12-05, a tulajdonos
-            képei). Ezért a párbaj- és a különleges kártya tetején egy rövid színes sáv (`▬▬▬▬▬`) van szöveg helyett, az
-            ellenfélkeresésen pedig a futó sávok vannak fent, a felirat alattuk. Az arena-core-test minden kártyán ellenőrzi.
+            képei). Ezért a párbaj- és a különleges kártya tetején egy rövid színes sáv (`▬▬▬▬▬`) volt szöveg helyett, az
+            ellenfélkeresésen pedig a futó sávok voltak fent. 2026-12-05 óta (a tulajdonos: „az összesből vegyük ki felülről
+            azt a kicsi vízszintes vonalat … maradjon ugyanilyen a mérete”) a sáv helyén egy üres, kis betűs sor van
+            (`ArenaBanner.Lead`): nem látszik, de a doboz ugyanakkora, és a CS2 a többi sort is mutatja. Az ellenfélkeresésen
+            azóta a felirat színe lüktet (fehér, arany, borostyán). Ugyanakkor a betűk egy fokkal nagyobbak („valamivel
+            lehetnek nagyobbak”): aréna és fegyver `fontSize-xl`, az ellenfél neve `fontSize-l`, a rang és az ELO `fontSize-m`,
+            az ellenfélkeresés felirata `fontSize-xl`; a név a kártyán legfeljebb 16 betű (eddig 20), hogy ne törjön.
+            Az arena-core-test minden kártyán ellenőrzi.
             A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
-            (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 4 mp, 2026-11-10 óta; előtte 8, a tulajdonos szerint
-            „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. 2026-11-11 és 12-05 között fölötte kis fejléc állt
+            (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 3 mp, 2026-12-05 óta, a tulajdonos: „1-2 másodperccel
+            hamarabb tűnjenek el”; 2026-11-10 és 12-05 között 4, előtte 8, a tulajdonos szerint „túl hosszúnak tűnik”), ha a párbaj előbb véget ér, addig. 2026-11-11 és 12-05 között fölötte kis fejléc állt
             („1V1 PÁRBAJ”); 2026-12-05 óta nincs (a tulajdonos: „1v1 párbaj, vedd ki a párbaj kártyából is”). Fejléc nélkül a
             CS2 akkor az „Ellenfél” sort nem mutatta, csak az „ARÉNA 1 · USP-S” sort (2026-11-10 és 11-11, a tulajdonos képei),
             pedig a szerver elküldte; a fejléccel kezdődő különleges kártyán ugyanez a sor mindig látszott. (Az első
@@ -470,7 +476,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             2026-12-05-ig fölötte „KÜLÖNLEGES KÖR”, alatta az aréna és a fegyver is), a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga, R8 zöld;
             ha az R8-kör „csak fejlövés” is, a fejlövés-kártya jön); magyarázó mondat nincs (2026-11-10, a tulajdonos:
             „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”). A név fehérből
-            a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 2 mp-cel tovább kint marad, és egy
+            a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 1 mp-cel tovább kint marad (2026-12-05-ig 2-vel), és egy
             rövid hang szól (`Arena.SpecialSound`, üres = csendben). A betűméret végig ugyanaz, hogy a doboz ne váltson
             méretet;
           - **minden képkockán újraküldve** (`Arena/CenterShow.cs`; 2026-11-10, a tulajdonos videója a késkör kártyájáról):
