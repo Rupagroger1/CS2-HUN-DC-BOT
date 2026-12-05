@@ -30,6 +30,7 @@ const BANNER_NAME = 'arena-verseny.png';
 const ACCENT_COLOR = 0xffc94a;
 // A verseny vége: 2026. december 26. 23:59, magyar idő (a tulajdonos döntése).
 const CONTEST_END_MS = Date.parse('2026-12-26T23:59:00+01:00');
+const END_LABEL = 'december 26., szombat 23:59';
 const PRIZES = Object.freeze([
   { medal: '🥇', place: '1.', prize: '★ Paracord Knife | Marble Fade' },
   { medal: '🥈', place: '2.', prize: '★ Specialist Gloves | Marble Fade' },
@@ -61,8 +62,9 @@ function serverInfo(arenaServer = null) {
 
 function buildTexts({ address, pageUrl } = {}, { endMs = CONTEST_END_MS } = {}) {
   const intro = [
-    '# 🎅 Mikulásra elkészült: itt a saját CS2 1v1 ARÉNÁNK!',
-    'Hónapok munkája után megnyitott a **CS2 HUN saját 1v1 aréna szervere**, és nem egy átlagos 1v1 szerver lett.',
+    '# 🎅 HO HO HO, elkészült a saját CS2 1v1 ARÉNÁNK!',
+    'Megnyitott a **CS2 HUN saját fejlesztésű 1v1 szervere**: itt minden a gyors, pörgős párbajokról szól, '
+      + 'és a legjobbak most skint is visznek haza.',
   ].join('\n');
   const features = [
     '### Miért lesz a kedvenced',
@@ -79,7 +81,9 @@ function buildTexts({ address, pageUrl } = {}, { endMs = CONTEST_END_MS } = {}) 
     'A nyitás alkalmából mindenki **0 ELO-ról indul**. Akik a verseny végén az ELO-toplista első három helyén állnak, '
       + 'ezeket a skineket viszik haza:',
     prizes,
-    `⏰ **Vége:** <t:${unix(endMs)}:F> (<t:${unix(endMs)}:R>)`,
+    // A határidő fix szöveggel (magyar idő): a Discord-időbélyeg <t:…:F> mindenkinek a saját gépe időzónájában
+    // jelenik meg, ezért egy rosszul beállított gépen (2026-12-05, a tulajdonos képernyőjén) december 27. 0:59 lett belőle.
+    `⏰ **Vége:** ${END_LABEL} (magyar idő), <t:${unix(endMs)}:R>`,
   ].join('\n');
   const join = [
     '### Csatlakozás',

@@ -31,11 +31,11 @@ const SCALE = 2.5;
 
 // A dobogó: a helyezés, a kép, a felirat, a szín és a hely (a kártya középpontja, szélessége és magassága).
 const PRIZES = [
-  { place: 2, file: 'specialist-gloves-marble-fade.png', star: true, name: 'Specialist Gloves', finish: 'Marble Fade', color: '#cfd8e6', cx: 868, w: 234, h: 330 },
-  { place: 1, file: 'paracord-marble-fade.png', star: true, name: 'Paracord Knife', finish: 'Marble Fade', color: '#ffc94a', cx: 1130, w: 272, h: 400 },
-  { place: 3, file: 'awp-duality.png', name: 'AWP', finish: 'Duality', color: '#e0975a', cx: 1392, w: 226, h: 300 },
+  { place: 2, file: 'specialist-gloves-marble-fade.png', star: true, name: 'Specialist Gloves', finish: 'Marble Fade', color: '#e3ebf7', cx: 840, w: 254, h: 372 },
+  { place: 1, file: 'paracord-marble-fade.png', star: true, name: 'Paracord Knife', finish: 'Marble Fade', color: '#ffd25e', cx: 1130, w: 290, h: 444 },
+  { place: 3, file: 'awp-duality.png', name: 'AWP', finish: 'Duality', color: '#ffad6b', cx: 1402, w: 236, h: 344 },
 ];
-const CARD_BOTTOM = 548;
+const CARD_BOTTOM = 566;
 
 function seeded(seed) {
   let state = seed >>> 0;
@@ -69,11 +69,11 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // Éjszakai, jeges háttér: sötétkék színátmenet, jobbra fent hideg fény, lent a havas talaj párája, hópelyhek.
 function drawBackground(ctx) {
-  ctx.fillStyle = linear(ctx, 0, 0, 0, H, [[0, '#060b16'], [0.55, '#0b1a2e'], [1, '#10243a']]);
+  ctx.fillStyle = linear(ctx, 0, 0, 0, H, [[0, '#0d1a30'], [0.55, '#15304f'], [1, '#1c3b5e']]);
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = radial(ctx, 1180, 170, 620, [[0, 'rgba(90,160,255,0.30)'], [0.5, 'rgba(60,110,200,0.10)'], [1, 'rgba(0,0,0,0)']]);
+  ctx.fillStyle = radial(ctx, 1180, 170, 620, [[0, 'rgba(110,175,255,0.42)'], [0.5, 'rgba(70,125,215,0.16)'], [1, 'rgba(0,0,0,0)']]);
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = radial(ctx, 260, 640, 520, [[0, 'rgba(120,180,255,0.16)'], [1, 'rgba(0,0,0,0)']]);
+  ctx.fillStyle = radial(ctx, 260, 640, 520, [[0, 'rgba(130,190,255,0.22)'], [1, 'rgba(0,0,0,0)']]);
   ctx.fillRect(0, 0, W, H);
   // Finom átlós csíkok (a CS2 menük hangulata).
   ctx.save();
@@ -89,14 +89,13 @@ function drawBackground(ctx) {
   ctx.restore();
   // Hópelyhek: kicsik és elmosottak, a mélység kedvéért kétféle méretben.
   const random = seeded(2612);
-  for (let i = 0; i < 260; i += 1) {
+  for (let i = 0; i < 200; i += 1) {
     const x = random() * W;
     const y = random() * H;
     const near = random() < 0.18;
     const r = near ? 1.4 + random() * 1.6 : 0.5 + random() * 0.9;
     ctx.save();
     ctx.globalAlpha = near ? 0.35 + random() * 0.3 : 0.25 + random() * 0.35;
-    if (near) ctx.filter = 'blur(1px)';
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -108,18 +107,12 @@ function drawBackground(ctx) {
   ctx.fillRect(0, H - 140, W, 140);
 }
 
-// A cím: dőlt, krómos, keskeny betű; alatta a VERSENY a 1. hely aranyával, aztán a dátum és a CS2HUN.HU.
+// A cím: dőlt, krómos, keskeny betű; alatta a VERSENY a 1. hely aranyával, aztán a dátum és a CS2HUN.HU
+// (a tulajdonos kérésére fejléc és magyarázó alcím nélkül).
 function drawTitle(ctx) {
   const x = 70;
   ctx.save();
   ctx.textBaseline = 'alphabetic';
-
-  // Kis fejléc: CS2 HUN · KÖZÖSSÉGI SZERVER
-  ctx.font = '22px "Inter Bold"';
-  ctx.fillStyle = '#8fb6ff';
-  ctx.letterSpacing = '6px';
-  ctx.fillText('CS2 HUN  —  SAJÁT SZERVER', x + 4, 118);
-  ctx.letterSpacing = '0px';
 
   const title = (text, y, size, fillStops, glow) => {
     ctx.save();
@@ -136,24 +129,21 @@ function drawTitle(ctx) {
     ctx.strokeText(text, 0, 0);
     ctx.restore();
   };
-  title('1V1 ARÉNA', 250, 150, [[0, '#ffffff'], [0.55, '#dbe8ff'], [1, '#8fb0e0']], 'rgba(120,170,255,0.55)');
-  title('VERSENY', 372, 128, [[0, '#fff1b8'], [0.5, '#ffc94a'], [1, '#e08a12']], 'rgba(255,180,40,0.45)');
+  title('1V1 ARÉNA', 222, 156, [[0, '#ffffff'], [0.55, '#dbe8ff'], [1, '#8fb0e0']], 'rgba(120,170,255,0.55)');
+  title('VERSENY', 352, 136, [[0, '#fff1b8'], [0.5, '#ffc94a'], [1, '#e08a12']], 'rgba(255,180,40,0.45)');
 
   // Arany vonal és a dátum.
   ctx.fillStyle = linear(ctx, x, 0, x + 420, 0, [[0, '#ffc94a'], [1, 'rgba(255,201,74,0)']]);
-  ctx.fillRect(x + 4, 404, 420, 3);
-  ctx.font = '34px "Saira Condensed"';
+  ctx.fillRect(x + 4, 390, 440, 3);
+  ctx.font = '40px "Saira Condensed"';
   ctx.fillStyle = '#ffffff';
   ctx.letterSpacing = '2px';
-  ctx.fillText('TOP 3 NYER  ·  DECEMBER 26-IG', x + 4, 452);
+  ctx.fillText('TOP 3 NYER  ·  DECEMBER 26-IG', x + 4, 446);
   ctx.letterSpacing = '0px';
-  ctx.font = '22px "Inter SemiBold"';
-  ctx.fillStyle = '#9fb3cf';
-  ctx.fillText('A toplista első három helyezettje viheti a skineket', x + 4, 490);
-  ctx.font = '24px "Inter Bold"';
-  ctx.fillStyle = '#8fb6ff';
+  ctx.font = '26px "Inter Bold"';
+  ctx.fillStyle = '#a9c8ff';
   ctx.letterSpacing = '4px';
-  ctx.fillText('CS2HUN.HU', x + 4, 548);
+  ctx.fillText('CS2HUN.HU', x + 4, 520);
   ctx.letterSpacing = '0px';
   ctx.restore();
 }
@@ -166,11 +156,11 @@ function drawPrize(ctx, prize, image) {
   const first = prize.place === 1;
   ctx.save();
   // Fény a kártya mögött.
-  ctx.fillStyle = radial(ctx, cx, y + h * 0.45, w * (first ? 1.05 : 0.8), [[0, hexAlpha(color, first ? 0.32 : 0.18)], [1, 'rgba(0,0,0,0)']]);
+  ctx.fillStyle = radial(ctx, cx, y + h * 0.45, w * (first ? 1.05 : 0.8), [[0, hexAlpha(color, first ? 0.42 : 0.26)], [1, 'rgba(0,0,0,0)']]);
   ctx.fillRect(cx - w * 1.2, y - 80, w * 2.4, h + 160);
   // Kártya.
   roundRect(ctx, x, y, w, h, 14);
-  ctx.fillStyle = linear(ctx, 0, y, 0, y + h, [[0, 'rgba(255,255,255,0.10)'], [0.6, 'rgba(255,255,255,0.04)'], [1, 'rgba(0,0,0,0.30)']]);
+  ctx.fillStyle = linear(ctx, 0, y, 0, y + h, [[0, 'rgba(255,255,255,0.17)'], [0.6, 'rgba(255,255,255,0.09)'], [1, 'rgba(10,20,40,0.35)']]);
   ctx.fill();
   ctx.shadowColor = hexAlpha(color, 0.8);
   ctx.shadowBlur = first ? 22 : 12;
@@ -189,9 +179,12 @@ function drawPrize(ctx, prize, image) {
   ctx.fillText('HELYEZETT', cx + 2, y + (first ? 94 : 82));
   ctx.letterSpacing = '0px';
   // A skin: a kártyánál szélesebb is lehet (kilóg a keretből), alatta árnyék.
-  const imgW = w * (first ? 1.4 : 1.36);
+  const imgW = w * (first ? 1.5 : 1.46);
   const imgH = imgW * (image.height / image.width);
-  const imgY = y + h * 0.5 - imgH / 2 + (first ? 6 : 4);
+  const imgY = y + h * 0.5 - imgH / 2 + (first ? 2 : 0);
+  // Világos folt a skin mögött, hogy a minta kiugorjon a kártyából.
+  ctx.fillStyle = radial(ctx, cx, imgY + imgH / 2, w * 0.55, [[0, 'rgba(255,255,255,0.20)'], [0.6, hexAlpha(color, 0.08)], [1, 'rgba(0,0,0,0)']]);
+  ctx.fillRect(x, y, w, h);
   ctx.save();
   ctx.translate(cx, imgY + imgH * 0.78);
   ctx.scale(1, 0.22);
@@ -200,21 +193,31 @@ function drawPrize(ctx, prize, image) {
   ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 8;
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 6;
+  ctx.filter = 'brightness(1.15) contrast(1.08) saturate(1.15)';
   ctx.drawImage(image, cx - imgW / 2, imgY, imgW, imgH);
+  ctx.filter = 'none';
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
   // A neve: a fegyver fehéren, a minta a helyezés színében.
-  ctx.font = `${first ? 30 : 26}px "Saira Condensed"`;
-  ctx.fillStyle = '#ffffff';
   const label = prize.name.toUpperCase();
-  const nameY = y + h - (first ? 50 : 44);
+  let nameSize = first ? 40 : 34;
+  const starR = first ? 11 : 9.5;
+  const starSpace = prize.star ? starR * 2.9 : 0;
+  ctx.font = `${nameSize}px "Saira Condensed"`;
+  while (nameSize > 20 && ctx.measureText(label).width + starSpace > w - 26) {
+    nameSize -= 1;
+    ctx.font = `${nameSize}px "Saira Condensed"`;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 6;
+  const nameY = y + h - (first ? 56 : 50);
   if (prize.star) {
     // A ★ (kés, kesztyű) rajzolva: a betűtípusban nincs ilyen jel.
-    const starR = first ? 10 : 8.5;
     const textW = ctx.measureText(label).width;
     const gap = starR * 0.9;
     const startX = cx - (textW + starR * 2 + gap) / 2;
@@ -225,9 +228,10 @@ function drawPrize(ctx, prize, image) {
   } else {
     ctx.fillText(label, cx, nameY);
   }
-  ctx.font = `${first ? 22 : 19}px "Inter Bold"`;
+  ctx.font = `${first ? 27 : 24}px "Inter Bold"`;
   ctx.fillStyle = color;
-  ctx.fillText(prize.finish, cx, y + h - (first ? 22 : 19));
+  ctx.fillText(prize.finish, cx, y + h - (first ? 22 : 20));
+  ctx.shadowBlur = 0;
   ctx.restore();
 }
 
