@@ -57,7 +57,9 @@ const CARD_REFRESH_MS = 10 * 60_000;
 // 6: 2026-12-05, egyetlen Components V2-es doboz, mint a bejelentések (a tulajdonos: „így nagyon nem jó, rossz minőségű a
 //    kép … egy embedben küldd, mint ahogy a bejelentésekben van”): felül a banner teljes szélességben, alatta a tartalom,
 //    alul a gombok.
-const CARD_LAYOUT_VERSION = 6;
+// 7: 2026-12-05, a banner csatolt PNG-ként, mint a felhívásban (a tulajdonos: „ha megvan, küldd majd újra, hogy az emberek
+//    kapjanak értesítést”).
+const CARD_LAYOUT_VERSION = 7;
 // A decemberi verseny bannere a kártya tetején, a verseny végéig (services/arenaLaunchAnnouncement.js). A weboldalról jön
 // (scripts/render-arena-banner.js készíti), így a kártya szerkesztésekor nem kell újra feltölteni.
 // A verseny bannere ugyanaz a 3840×1500-as PNG csatolmányként, mint a felhívásban (2026-12-05, a tulajdonos: a weboldalról
