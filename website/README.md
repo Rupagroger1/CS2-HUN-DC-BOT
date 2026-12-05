@@ -17,6 +17,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | `public/index.html` + `public/home.css` | a főoldal (`/`): a ferde piros penge két világra vágja a képernyőt (balra/fent Community, jobbra/lent 1v1 Arena), középen a „CS2 / HUN” felirat, mindkét oldalon élő adat; alatta röviden a márka három projektje. Lásd lent *A főoldal* |
 | `public/kozosseg.html` + `public/community.css` | a Community oldal (`/kozosseg`): bemutatkozás a Discord-szerver élő kártyájával, a közösség értékei, a CS2 HUN bot fülekkel váltható bemutatója, aktivitási toplista, GYIK és szabályzat. Lásd lent *Community* |
 | `public/1v1.html` + `public/arena.css` | az 1v1 Arena oldal (`/1v1`): élő szerverkártya (állapot, pálya, létszám, a cím egy kattintással másolható, csatlakozás), szerverinformációk, a létra és a négy kör, a most futó pálya és a pályaszavazás, ELO-toplista, rangok, csatlakozási útmutató, parancsok, szabályok, skinek; lásd lent *Az 1v1 oldal* |
+| `public/1v1-toplista.html` | az 1v1 Aréna saját toplistája (`/1v1-toplista`, 2026-12-05): az első 50 játékos ELO szerint, a toplistások száma, a szezon visszaszámlálása. A Discord 1v1-kártyájának „Toplista” gombja ide visz. Stílusa a `toplista.css` végén (`.tsingle`), lásd lent *Az 1v1 oldal* → Toplista |
 | `public/styles.css` | a közös dizájnrendszer: színek és betűk (`:root`), felső sáv és teljes képernyős menü, gombok, panelek, szekciófejlécek, címkék, állapotjelző, lenyílók, számsor, záró felhívás, aloldal-keret (`.doc`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
 | `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a főoldal kettéválásának állapota (`data-active`) és billentyűi, a bot-bemutató fülei, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, az aréna állapota, címe és ELO-toplistája (rangokkal, a nevek a játékosprofilra mutatnak), a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel, a legaktívabbak profilképei. A profiloldal a `window.cs2hun` segédeit használja |
 | `public/jatekos.html` + `public/player.css` + `public/player.js` | a játékosprofil (`/jatekos/<slug>`) sablonja és szkriptje; magában a `/jatekos` kezdőoldal. Lásd lent *Játékosprofilok* |
@@ -402,7 +403,10 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
   VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „30 / 30 +1 foglalt” (`site.js`:
   `playersText`; a Discord-kártyán „30 / 30 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
-- **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője, legfeljebb 10 sor:
+- **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője. A bot 2026-12-05 óta
+  az első 50 játékost küldi és a toplistások számát (`arena.ranked`); az `/1v1` és a `/toplista` oldal az első 10-et mutatja,
+  a külön **`/1v1-toplista`** oldal (`data-arena-limit="50"`) mind az 50-et, fölötte „63 játékos a toplistán”
+  (`data-arena-ranked`). A menüben ezen az oldalon az „1v1 Aréna” a jelölt, a láblécben az „ELO-toplista” ide mutat. Egy sor:
   `{ rank, name, elo, wins, losses, slug }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). A név a profilra
   mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
   döntése, 2026-11-01): helyezés, név, rang (az ELO-ból) és ELO. A név az összekötött tag Discord-neve (a

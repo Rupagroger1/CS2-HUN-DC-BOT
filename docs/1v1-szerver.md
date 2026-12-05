@@ -950,7 +950,7 @@ Opcionális: `ARENA_POLL_INTERVAL_MS` (alap 60 000 = 1 perc, legalább 20 000), 
 egyedi és nagyon profi”): a cím a weboldalra mutat; alatta egy sorban az állapot, a pálya és a létszám („**Online** ·
 Winterbound · 2 / 30 játékos”); mezők: *Csatlakozás · CS2 konzol (~)* (a `connect` parancs, másolható), *Toplista* (2026-12-05
 óta a szezon neve nélkül, a tulajdonos: „ne legyen ott sehol sem az, hogy: 1. szezon”; top 3: ELO és rang, az összekötött tag Discord-említéssel, ami nem pingel), és ha van, *Most a szerveren* (legfeljebb
-8 név, pont szerint); lábléc nélkül (2026-12-05-ig a láblécben a frissítés ideje volt). Két gomb: Csatlakozás, Toplista és profilok.
+8 név, pont szerint); lábléc nélkül (2026-12-05-ig a láblécben a frissítés ideje volt). Két gomb: Csatlakozás és Toplista; ez 2026-12-05 óta a weboldal külön 1v1-toplistájára visz (`cs2hun.hu/1v1-toplista`, az első 50 játékos; korábban „Toplista és profilok” néven az `/1v1` oldalra). A tulajdonos: „csak annyit írni, hogy Toplista, ami egyből a weboldalon az 1v1 aréna toplistájához vinne, ami egy külön oldal kéne legyen”.
 Kibővítve (2026-12-04, a tulajdonos: „külön szobát kap, nyugodtan ki lehet tölteni hasznos infóval”): a toplista a top
 10 (alatta: hány játékos van a toplistán, és hány párbaj után kerülsz fel), *Legutóbbi párbajok* (az utolsó 5: győztes ›
 vesztes, fegyver, fejlövés, +ELO, mikor). (Alul egy sorban *Párbajok (24 óra)*, *Toplistán*, *Szezon* is volt, és egy második,
