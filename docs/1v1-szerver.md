@@ -465,6 +465,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             az ellenfélkeresés felirata `fontSize-xl`; a név a kártyán legfeljebb 16 betű (eddig 20), hogy ne törjön.
             Alul is egy ugyanilyen üres, kis betűs sor van (`ArenaBanner.Tail`), így a szöveg függőlegesen a doboz közepén
             van (2026-12-05, a tulajdonos: „középre helyezd a szövegeket … fontos az összkép”).
+            2026-12-05 óta az ellenfél sorában nincs rang, csak a név és az ELO: „ELLENFÉL **Kovács Bence** · 120 ELO”
+            (bot ellen „· BOT”), minden középső kártyán (a tulajdonos: „a rang is nem kell felesleges … csak simán ennyi
+            legyen pl hogy: ARÉNA 2 - AK47 / ELLENFÉL Kovács Bence - 120 ELO”). A rang a ranglépés-kártyán és a
+            Discordon továbbra is látszik.
             Az arena-core-test minden kártyán ellenőrzi.
             A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi

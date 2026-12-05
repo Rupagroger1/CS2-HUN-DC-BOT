@@ -40,9 +40,9 @@ internal enum DuelKind
 
 // A kártya szövegei (a nyelvi fájlból): „ARÉNA 3”, „AWP”, „Ellenfél:”, „Matyi”, „1042 ELO” (bot ellen „bot”: a botnak
 // nincs ELO-ja; 2026-11-10, átnézés: korábban „1000 ELO” állt).
-// Rank, RankColor: az ellenfél rangja és a rangcsoport színe (2026-12-04; üres: nincs, pl. bot).
-internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail,
-    string Rank = "", string RankColor = "");
+// Az ellenfél rangja 2026-12-04 és 12-05 között a neve mellett állt; azóta nincs (a tulajdonos: „Ellenfél Matyi, elég csak
+// utána az ELO, … a rang nem kell, felesleges”).
+internal sealed record DuelCard(string Arena, string Weapon, string OpponentLabel, string Opponent, string Detail);
 
 // A különleges kör neve: „NOSCOPE KÖR”. Magyarázó mondat nincs (a tulajdonos, 2026-11-10: „A távcső nem nyílik – csípőből
 // lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”), és 2026-12-05 óta „KÜLÖNLEGES KÖR” fejléc és aréna–fegyver sor
@@ -154,10 +154,9 @@ internal static class ArenaBanner
         + $"<font class='fontSize-xl' color='{weaponColor}'><b>{card.Weapon}</b></font><br>"
         + OpponentLine(card) + Tail;
 
-    // „ELLENFÉL Matyi Gold Nova II · 1042 ELO” (rang nélkül, pl. bot ellen: „ELLENFÉL Orin · BOT”).
+    // „ELLENFÉL Matyi · 1042 ELO” (bot ellen: „ELLENFÉL Orin · BOT”; 2026-12-05 óta rang nélkül).
     private static string OpponentLine(DuelCard card) =>
         $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel}  </font><font class='fontSize-l' color='{White}'><b>{card.Opponent}</b></font>"
-        + (card.Rank.Length > 0 ? $"<font class='fontSize-m' color='{(card.RankColor.Length > 0 ? card.RankColor : Grey)}'>  {card.Rank}</font>" : "")
         + $"<font class='fontSize-m' color='{Grey}'>  ·  {card.Detail}</font>";
 
     // Különleges kör: csak a kör neve (félkövér, a kör színében) és alatta az ellenfél sora (2026-12-05, a tulajdonos: „elég

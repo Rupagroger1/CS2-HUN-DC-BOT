@@ -26,17 +26,6 @@ internal static class RankUpBanner
         "Legendary Eagle", "Legendary Eagle Master", "Supreme Master First Class", "Global Elite",
     };
 
-    // Rövid nevek a párbaj kártyájának ellenfél-sorába (a weboldal is így rövidít, site.js: SHORT).
-    private static readonly Dictionary<string, string> Short = new()
-    {
-        ["Distinguished Master Guardian"] = "Distinguished MG",
-        ["Master Guardian Elite"] = "MG Elite",
-        ["Master Guardian I"] = "MG I",
-        ["Master Guardian II"] = "MG II",
-        ["Legendary Eagle Master"] = "LE Master",
-        ["Supreme Master First Class"] = "Supreme",
-    };
-
     private const string White = "#FFFFFF";
     private const string Grey = "#9AA0A6";
     private const string Dim = "#5C6370";
@@ -114,7 +103,6 @@ internal static class RankUpBanner
         return frames;
     }
 
-    public static string ShortOf(string name) => Short.TryGetValue(name, out var s) ? s : name;
 
     // „RANGLÉPÉS” → „R A N G L É P É S”, „1V1 PÁRBAJ” → „1 V 1 · P Á R B A J” (a HTML a több szóközt egynek
     // veszi, ezért a szavak közé pont kerül).

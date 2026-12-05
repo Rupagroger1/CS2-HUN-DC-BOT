@@ -590,11 +590,7 @@ public sealed partial class CS2HUNPlugin
             Localizer["cs2hun.duel_card_opponent"].Value,
             ArenaBanner.Safe(other?.PlayerName ?? "?"),
             other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value);
-        // Az ellenfél rangja a rangcsoport színében (botnál és ELO nélkül nincs).
-        if (other is { IsBot: false } && _stats.TryGetValue(opponent, out var otherStats) && otherStats.Tier is int otherTier and >= 0)
-        {
-            card = card with { Rank = RankUpBanner.ShortOf(RankUpBanner.NameOf(otherTier)), RankColor = RankUpBanner.Colors(otherTier).Accent };
-        }
+        // Az ellenfél rangja 2026-12-05 óta nincs a kártyán (a tulajdonos: „elég csak utána az ELO … a rang nem kell”).
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
         {
