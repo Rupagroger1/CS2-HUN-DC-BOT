@@ -1098,8 +1098,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('verseny-felhívás: a kártya a bannerrel, a három nyereménnyel, a határidővel és a connect-paranccsal',
         built.files.length === 1 && built.files[0].name === 'arena-verseny.png' && json.includes('attachment://arena-verseny.png')
         && json.includes('Paracord Knife | Marble Fade') && json.includes('Specialist Gloves | Marble Fade') && json.includes('AWP | Duality')
-        && json.includes(`<t:${Math.floor(Date.parse('2026-12-26T23:59:00+01:00') / 1000)}:F>`) && json.includes('connect 136.243.151.176:60500')
-        && json.includes('Mikulásra') && !json.includes('@everyone') && built.allowedMentions.parse.length === 0);
+        && json.includes(`<t:${Math.floor(Date.parse('2026-12-26T23:59:00+01:00') / 1000)}:R>`) && json.includes('december 26., szombat 23:59 (magyar idő)') && json.includes('connect 136.243.151.176:60500')
+        && json.includes('HO HO HO, elkészült a saját CS2 1v1 ARÉNÁNK!') && !json.includes('@everyone') && built.allowedMentions.parse.length === 0);
       const pinged = launch.buildAnnouncement({ ping: true });
       check('verseny-felhívás pinggel: @everyone a kártya elején, és engedi a pinget; cím nélkül is működik (alap linkek)',
         flat(pinged).includes('"content":"@everyone"') && pinged.allowedMentions.parse.includes('everyone') && !flat(pinged).includes('connect ')
