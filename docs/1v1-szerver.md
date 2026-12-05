@@ -278,7 +278,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       a plugin (`Arena/RankUp.cs`, `Arena/RankUpBanner.cs`) a győztesnek:
       - hangot játszik (`RankUpSound`, alapból `UIPanorama.gameover_newskillgroup`, a versenymód „új rang” hangja; ha a CS2
         nem ismeri, az `Arena.SpecialSound`);
-      - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animációt mutat: „R A N G L É P É S”, alatta nagyban az új rang a csoport színében (két
+      - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animációt mutat: nagyban, aranyban „RANGLÉPÉS” (2026-12-05-ig kicsiben, betűnként, a tulajdonos: „lehetne nagyobb, kiemeltebb, mert most alig látszik”), alatta nagyban az új rang a csoport színében (két
         fehér villanás, új rangcsoportnál még egy, utána csillogás). Más nincs rajta (2026-12-05, a tulajdonos: „alul nem
         kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi, hogy ranglépés és a rang”; az „ÚJ RANGCSOPORT”
         fejléc is kikerült: „nagyon hülyén hangzik”). Elsőbbséges: a párbaj kártyája megáll, és utána ott folytatódik
@@ -492,7 +492,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               „NEM MOZDULTÁL” 7 mp (eddig 8);
             - **kipróbálás (root admin): `!kartyak`** (`Arena/CardPreview.cs`): az összes középső kártya egymás után, magadon
               (sima párbaj ember és bot ellen, az öt különleges kör, az ellenfélkeresés, a szünet és a ranglépés; kb. 30 mp,
-              elsőbbséggel, a saját párbajod kártyája megvárja).
+              elsőbbséggel, a saját párbajod kártyája megvárja);
+            - utána (a tulajdonos a mintaképek után: „Igen javítsd!”): az ellenfél sora („ELLENFÉL Kovács Bence · 1042 ELO”)
+              ember ellen két sorba tört (az „ELO” új sorba került). Azóta a felirat `fontSize-s` (12 px), a név
+              `fontSize-ml` (20 px), az ELO `fontSize-sm` (16 px), a név legfeljebb 14 betű (eddig 16): egy sorban marad, a
+              doboz alacsonyabb. A szünet alsó sora nagyobb (`fontSize-sm`, eddig `fontSize-s`) és rövidebb: „Mozdítsd meg
+              az egeret”.
             A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 3 mp, 2026-12-05 óta, a tulajdonos: „1-2 másodperccel

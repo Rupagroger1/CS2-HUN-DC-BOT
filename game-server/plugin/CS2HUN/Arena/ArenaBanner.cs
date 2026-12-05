@@ -63,8 +63,8 @@ internal static class ArenaBanner
     public const int HoldStepMs = 1000;
     public const int PulseStepMs = 500;
     public const int SpecialExtraSeconds = 1;
-    // 2026-12-05 óta 16 (eddig 20): a nagyobb betűkkel a hosszú név ne törje két sorba az ellenfél sorát.
-    public const int MaxNameLength = 16;
+    // 2026-12-05 óta 16 (eddig 20), aznap később 14: a nagyobb betűkkel a hosszú név ne törje két sorba az ellenfél sorát.
+    public const int MaxNameLength = 14;
 
     private const string White = "#FFFFFF";
     private const string Grey = "#9AA0A6";
@@ -187,10 +187,13 @@ internal static class ArenaBanner
         + OpponentLine(card) + Tail;
 
     // „ELLENFÉL Matyi · 1042 ELO” (bot ellen: „ELLENFÉL Orin · BOT”; 2026-12-05 óta rang nélkül). A név a fő sor betűjével.
+    // 2026-12-05 később (a tulajdonos: „Igen javítsd!”, a mintaképen az „ELLENFÉL Kovács Bence · 1042 ELO” két sorba tört,
+    // az „ELO” új sorba került): a felirat kicsi (12 px), a név 20 px, az ELO 16 px, a név legfeljebb 14 betű. Így egy sorban
+    // marad, és a doboz alacsonyabb.
     private static string OpponentLine(DuelCard card) =>
-        $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel}  </font>"
-        + $"<font class='{TitleFont}'><font class='fontSize-l' color='{White}'><b>{card.Opponent}</b></font></font>"
-        + $"<font class='fontSize-m' color='{Grey}'>  ·  {card.Detail}</font>";
+        $"<font class='fontSize-s' color='{Grey}'>{card.OpponentLabel}  </font>"
+        + $"<font class='{TitleFont}'><font class='fontSize-ml' color='{White}'><b>{card.Opponent}</b></font></font>"
+        + $"<font class='fontSize-sm' color='{Grey}'>  ·  {card.Detail}</font>";
 
     // Különleges kör: csak a kör neve (félkövér, a kör színében) és alatta az ellenfél sora (2026-12-05, a tulajdonos: „elég
     // csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II · 1042 ELO … nem kell a fölösleges írás”).
