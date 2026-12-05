@@ -274,6 +274,39 @@ internal static class BrandScenarios
                 && BrandPlanner.ParsePreferred(" oldalfal- közép 80 ") == (-1, 80f), "");
         }
 
+        // 3e. am_winterbound, 14. aréna (2026-12-05): az ablakos fal előtt 50 egységgel egy 145 magas, széles fal. A beállított
+        //     hely (80) erre kerül (a fal mögötte 128 egységen belül folytatódik), nem kap „alacsony fal” hibát.
+        {
+            var world = new FakeWorld().Room(0, 0, 300f, 800f);
+            world.Add(Brush.Box(220f, -400f, 0f, 250f, 400f, 145f));
+            var planner = new BrandPlanner(world.Trace, Width, Height, "oldalfal+ közép 80");
+            var sign1 = planner.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("felirat (MapSigns, a fal előtt alacsonyabb fal): a beállított helyre, az alacsonyabb fal elejére",
+                sign1 != null && sign1.Key == "oldalfal+ közép 80" && MathF.Abs(sign1.Center.X - 220f) < 3f && MathF.Abs(sign1.Center.Z - 80f) < 1f,
+                Describe(sign1) + " / " + string.Join(" | ", planner.Notes));
+        }
+
+        // 3d. Pályaátnézés (2026-12-05): nyolc egyforma aréna. A 2.-ban a „+” fal közepét két oszlop takarja a kezdőhelyek
+        //     felől (csak középről látszik): ott más hely kell, és a napló megmondja, melyik nézőpontból mi takarja. A 3.-ban
+        //     a fal előtt egy keskeny oszlop áll: a választott hely a mögötte lévő falra kerül (mint a többi arénában).
+        {
+            var world = new FakeWorld();
+            for (var i = 0; i < 8; i++) world.Room(i * 1000f, 0, 200f, 800f);
+            world.Add(Brush.Box(1100f, 100f, 0f, 1150f, 250f, 300f));
+            world.Add(Brush.Box(1100f, -250f, 0f, 1150f, -100f, 300f));
+            world.Add(Brush.Box(2100f, -30f, 0f, 2130f, 30f, 300f));
+            var planner = new BrandPlanner(world.Trace, Width, Height);
+            var plan = planner.Plan(Enumerable.Range(0, 8).Select(i => Arena(i + 1, i * 1000f, 0, 800f)).ToList());
+            var hidden = planner.Profiles.FirstOrDefault(p => p.Contains("takarva, 2. aréna")) ?? "";
+            check("felirat (pályaátnézés): a takart arénánál a napló megmondja, honnan mi takarja",
+                planner.ChosenKey == "oldalfal+ közép 110" && hidden.Contains("¼ takarja") && hidden.Contains("¾ takarja") && hidden.Contains("CT ferdén")
+                && plan.GetValueOrDefault(1)?.Key != "oldalfal+ közép 110", hidden + " / " + string.Join(" | ", planner.Profiles));
+            var third = plan.GetValueOrDefault(2);
+            check("felirat (pályaátnézés): a fal előtti keskeny oszlop mögé, a választott helyre kerül",
+                third != null && third.Key == "oldalfal+ közép 110" && MathF.Abs(third.Center.X - 2200f) < 3f,
+                Describe(third) + " / " + string.Join(" | ", planner.Profiles));
+        }
+
         // 4. A 3. kép: alacsony (100 magas) oldalfalak, a középen a CT felé tolt nagy fedezék (240 × 240, 200 magas),
         //    magas végfalak; az arénák egymás mellett 600 egységenként. A felirat nem kerülhet a fedezékre és a szomszéd
         //    aréna falára sem: a kezdőhely mögötti falra kerül, és a túloldali kezdőhelyről a fedezék fölött is látszik.

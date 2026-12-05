@@ -536,7 +536,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               mögé is néz: a tárgyon átlépve a következő felületen próbál, és a látszás dönti el, jó-e. Az am_winterbound
               7–16. arénájában a középen álló, kb. 145 magas fedezékbe ütközött minden alacsony mérés, és a felirat 170-re,
               az ablakra került (a falon kb. 115 és 235 között ablak van, a sugárnak sík fal; alul 75-ig lábazat). A többi
-              pálya helye nem változik.
+              pálya helye nem változik. A beállított helynél a 90 alatti „alacsony fal” feltétel 128 egységgel a fal mögé is
+              néz (a 14. arénában az ablakos ház előtt egy 145 magas fal áll, a felirat arra kerül).
+            - **Minden arénában ugyanott** (2026-12-05, a tulajdonos: „minden pályán nézd meg, … minden arénában ugyanott van-e”):
+              ha a választott hely egy arénában nem jó, előbb érdes fallal, majd az oldalfal előtt álló tárgy mögött is
+              próbálja, és csak ezután kap az aréna más helyet. A naplóban a „takarva” arénáknál nézőpontonként (CT, T, ¼, ½,
+              ¾) az ok: „messze”, „ferdén”, vagy „takarja … egységgel előtte, … magasan”.
             - **pályánként egy hely**: a jelöltek sorrendben – az oldalfal közepe (110, 140, 90, 75, 60, 50, 40, 170 egységgel a
               padló fölött, előbb a CT→T iránytól balra eső oldalon; a 75 és a 60 2026-12-05 óta, am_winterbound, a
               tulajdonos képe: „kerüljön lentebb, középre” – a fal közepén ablak van, és a felirat eddig az ablak fölé, 170-re
