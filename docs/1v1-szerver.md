@@ -559,7 +559,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             A helyet pályánként egyszer számolja (a kör eleji újrarakás ugyanoda teszi). A naplóban: az elhelyezés
             („elhelyezés: oldalfal+ közép 110; 16/16 arénán; … sugár, … ms”), a jelöltek eredménye okokkal (pl. „egyenetlen”,
             „lyuk”, „kiugrás”, „takarva”, „szomszéd aréna”; az oldalfal közepének jelöltjei mindig), az első két aréna
-            felirata, és (2026-12-05 óta) az első két aréna oldalfalainak függőleges profilja a közép vonalában („falprofil:
+            felirata, és (2026-12-05 óta) a választott oldalfal függőleges profilja minden arénában a közép vonalában, a
+            közép jelöltjeinek arénánkénti eredményével („oldalfal- közép 110 arénánként – jó: 1,2,…; lyuk: 3,…”; ha a hely nem
+            oldalfal, az első két aréna mindkét oldalfalának profilja) („falprofil:
             1. aréna oldalfal- (padló 139): -40…90: 410, 100…190: -, …”: a padló fölötti magasságonként a fal távolsága, a
             „-” nyílás, pl. ablak), így látszik, milyen magasan van az ablak vagy a párkány. A `try-map` a betöltött pálya
             feliratsorait is kiírja (a `console` csak a napló utolsó 25 sorát mutatja, és a visszaváltás kitolja őket). Játékban a `!felirat` (root) a

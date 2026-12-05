@@ -126,7 +126,7 @@ internal sealed class BrandPlanner
     public string ChosenKey { get; private set; } = "";
     // A felirat nélküli arénák, okokkal (a naplóba).
     public List<string> Missing { get; } = new();
-    // A naplóba: az első két aréna oldalfalainak függőleges profilja a közép vonalában (2026-12-05, am_winterbound: így
+    // A naplóba: az oldalfal függőleges profilja a közép vonalában (2026-12-05, am_winterbound: így
     // látszik, milyen magasan van az ablak, a párkány vagy a fal alja). „magasság a padló fölött: a fal távolsága”, a
     // szomszédos egyforma értékek összevonva („-” = nincs fal 1200 egységen belül, „x” = a sugár falban indul).
     public List<string> Profiles { get; } = new();
@@ -227,9 +227,28 @@ internal sealed class BrandPlanner
         }
         ChosenKey = chosen >= 0 ? Candidates[chosen].Key : "";
         Profiles.Clear();
-        foreach (var frame in _frames.Where(f => f != null).Take(2))
+        // A választott oldalfalon minden aréna profilja és a közép jelöltjeinek arénánkénti eredménye (2026-12-05,
+        // am_winterbound: öt arénában minden 140 alatti hely „lyuk”, és nem látszott, miért); más helynél az első két aréna
+        // mindkét oldala.
+        var chosenSide = chosen >= 0 && Candidates[chosen].Side ? Candidates[chosen].Sign : 0;
+        if (chosenSide != 0)
         {
-            foreach (var sign in new[] { 1, -1 }) Profiles.Add(WallProfile(frame!, sign));
+            foreach (var frame in _frames.Where(f => f != null)) Profiles.Add(WallProfile(frame!, chosenSide));
+            for (var c = 0; c < Candidates.Count; c++)
+            {
+                if (!Candidates[c].Side || Candidates[c].Along != 0f || Candidates[c].Sign != chosenSide) continue;
+                var groups = Enumerable.Range(0, _frames.Count).Where(a => _frames[a] != null)
+                    .GroupBy(a => Evaluate(_frames[a]!, c) is { Placement: not null } ? "jó" : Evaluate(_frames[a]!, c).Reason)
+                    .Select(g => $"{g.Key}: {string.Join(",", g.Select(a => a + 1))}");
+                Profiles.Add($"{Candidates[c].Key} arénánként – {string.Join("; ", groups)}");
+            }
+        }
+        else
+        {
+            foreach (var frame in _frames.Where(f => f != null).Take(2))
+            {
+                foreach (var sign in new[] { 1, -1 }) Profiles.Add(WallProfile(frame!, sign));
+            }
         }
         Missing.Clear();
         for (var a = 0; a < _frames.Count; a++)

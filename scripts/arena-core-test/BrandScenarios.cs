@@ -239,7 +239,8 @@ internal static class BrandScenarios
                 && MathF.Abs(sign1.Center.Y) < 1f, Describe(sign1) + " " + detail + " / " + string.Join(" | ", planner.Notes));
             // A falprofil a naplóban az ablakot mutatja (100 és 220 között nincs fal), alatta és fölötte 200-ra a fal.
             var profile = planner.Profiles.FirstOrDefault() ?? "";
-            check("felirat (ablak a fal közepén): a falprofil mutatja az ablakot", planner.Profiles.Count == 2
+            check("felirat (ablak a fal közepén): a falprofil mutatja az ablakot", planner.Profiles.Count == 9
+                && planner.Profiles.Contains("oldalfal+ közép 90 arénánként – lyuk: 1") && planner.Profiles.Count(p => p.Contains("arénánként – jó: 1")) >= 1
                 && profile.Contains("10…90: 200") && profile.Contains("100…220: -") && profile.Contains("230…300: 200"), string.Join(" | ", planner.Profiles));
         }
 
