@@ -127,7 +127,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
   });
 
   // A próbák nagy része a beállított párkorláttal (10) fut; az alapértelmezést (0 = nincs korlát) az E4b nézi.
-  const ratings = new ArenaRatings({ guildId, pairDailyLimit: 10 });
+  const ratings = new ArenaRatings({ guildId, pairDailyLimit: 10, minDuels: 10 });
   const ingest = new ArenaLogIngest({ ratings });
   const playerRow = (id) => raw().get('SELECT elo, wins, losses, name FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', guildId, id);
   const duelCount = async () => Number((await raw().get('SELECT COUNT(*) AS n FROM arena_duels'))?.n ?? 0);
@@ -908,7 +908,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const g = `${guildId}-szezon`;
     const backups = [];
     const start = Date.now() + 60_000;
-    const seasoned = (extra = {}) => new ArenaRatings({ guildId: g, seasonStart: String(start), backup: async (reason) => backups.push(reason), ...extra });
+    const seasoned = (extra = {}) => new ArenaRatings({ guildId: g, seasonStart: String(start), backup: async (reason) => backups.push(reason), minDuels: 10, ...extra });
     const s = seasoned();
     const A = { steamId64: ID.anna, name: 'Anna' };
     const B = { steamId64: ID.bela, name: 'Béla' };

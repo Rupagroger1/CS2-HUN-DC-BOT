@@ -38,7 +38,9 @@ const K_FACTOR = 16;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 0 = nincs párkorlát (minden párbaj számít).
 const DEFAULT_PAIR_DAILY_LIMIT = 0;
-const DEFAULT_MIN_DUELS = 10;
+// A toplistára kerülés feltétele: 1 párbaj (a tulajdonos, 2026-12-05, a nyitáskor: a „10 párbaj után kerülsz fel” már nem
+// igaz, nincs minimum). Az ARENA_TOPLIST_MIN_DUELS felülírhatja.
+const DEFAULT_MIN_DUELS = 1;
 const MAX_NAME_LENGTH = 64;
 const DEFAULT_RETENTION_DAYS = 90;
 const HEADSHOT_BONUS = 1;

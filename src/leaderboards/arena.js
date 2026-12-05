@@ -62,7 +62,9 @@ function buildPagerRow(page, hasNext) {
 
 function footerText(ratings, total) {
   const season = ratings.currentSeason?.()?.label;
-  const parts = [`${formatNumber(total)} játékos a listán`, `legalább ${formatNumber(ratings.minDuels ?? 10)} párbaj kell hozzá`];
+  const minDuels = ratings.minDuels ?? 1;
+  const parts = [`${formatNumber(total)} játékos a listán`];
+  if (minDuels > 1) parts.push(`legalább ${formatNumber(minDuels)} párbaj kell hozzá`);
   if (season) parts.unshift(season);
   return parts.join(' · ');
 }
@@ -82,7 +84,7 @@ async function buildPage(interaction, ratings, requestedPage) {
     embeds: [new EmbedBuilder()
       .setColor(0x5865f2)
       .setTitle(`⚔️ ${TITLE} – Oldal ${page}/${totalPages}`)
-      .setDescription(lines.length ? lines.join('\n') : `Még senki nincs a listán: legalább ${formatNumber(ratings.minDuels ?? 10)} párbaj kell hozzá.`)
+      .setDescription(lines.length ? lines.join('\n') : ((ratings.minDuels ?? 1) > 1 ? `Még senki nincs a listán: legalább ${formatNumber(ratings.minDuels)} párbaj kell hozzá.` : 'Még üres: az első párbajoddal felkerülsz.'))
       .setFooter({ text: `${footerText(ratings, total)} · cs2hun.hu/1v1` })],
     components: totalPages > 1 ? [buildPagerRow(page, hasNext)] : [],
   };
