@@ -99,6 +99,8 @@ internal sealed class BrandPlanner
     public const float MarginUp = 8f;
     // Ennyi nézőpontból kell látszania (a kezdőhelyek és a köztük lévő szakasz negyedei).
     public const int MinViews = 2;
+    // A nézőpontok nevei a naplóhoz (a BuildFrame sorrendjében: a két kezdőhely, majd a köztük lévő szakasz negyedei a T felől).
+    private static readonly string[] ViewLabels = { "CT", "T", "¼", "½", "¾" };
     private const float Eye = 64f;
     private const float Probe = 48f;
 
@@ -111,7 +113,9 @@ internal sealed class BrandPlanner
     private readonly bool _skipObstacles;
     private readonly float _width;
     private readonly float _height;
-    private readonly Dictionary<(int Arena, int Candidate, bool Rough), (SignPlacement? Placement, string Reason)> _cache = new();
+    private readonly Dictionary<(int Arena, int Candidate, bool Rough, bool Skip), (SignPlacement? Placement, string Reason)> _cache = new();
+    // A „takarva” jelöltek részletei (aréna, jelölt) szerint: melyik nézőpontból miért nem látszik (a naplóba).
+    private readonly Dictionary<(int Arena, string Key), string> _hidden = new();
     private List<Frame?> _frames = new();
     private List<(V3 A, V3 B)> _segments = new();
 
@@ -189,6 +193,7 @@ internal sealed class BrandPlanner
     public Dictionary<int, SignPlacement> Plan(IReadOnlyList<ArenaSpots> arenas)
     {
         _cache.Clear();
+        _hidden.Clear();
         Notes.Clear();
         Traces = 0;
         ChosenKey = "";
@@ -260,6 +265,11 @@ internal sealed class BrandPlanner
                     .Select(g => $"{g.Key}: {string.Join(",", g.Select(a => a + 1))}");
                 Profiles.Add($"{Candidates[c].Key} arénánként – {string.Join("; ", groups)}");
             }
+            // A választott hely „takarva” arénáinak részletei (legfeljebb 4).
+            foreach (var a in Enumerable.Range(0, _frames.Count).Where(a => _hidden.ContainsKey((a, Candidates[chosen].Key))).Take(4))
+            {
+                Profiles.Add($"{Candidates[chosen].Key} takarva, {a + 1}. aréna: {_hidden[(a, Candidates[chosen].Key)]}");
+            }
         }
         else
         {
@@ -272,7 +282,10 @@ internal sealed class BrandPlanner
         for (var a = 0; a < _frames.Count; a++)
         {
             if (_frames[a] is not { } frame) continue;
-            if (chosen >= 0 && (Evaluate(frame, chosen).Placement ?? Evaluate(frame, chosen, rough: true).Placement) is { } same)
+            // A választott hely, ha kell, érdes fallal, végül (2026-12-05: a pálya összes arénájának átnézése, a felirat minél
+            // több arénában ugyanott legyen) az oldalfal előtt álló tárgy mögött.
+            if (chosen >= 0 && (Evaluate(frame, chosen).Placement ?? Evaluate(frame, chosen, rough: true).Placement
+                    ?? Evaluate(frame, chosen, skip: true).Placement ?? Evaluate(frame, chosen, rough: true, skip: true).Placement) is { } same)
             {
                 plan[a] = same;
                 continue;
@@ -501,15 +514,18 @@ internal sealed class BrandPlanner
         return horizontal.Normalized().Dot(-dir);
     }
 
-    private (SignPlacement? Placement, string Reason) Evaluate(Frame frame, int candidate, bool rough = false)
+    // skip: az oldalfal előtt álló tárgy mögé is néz (a MapSigns pályáin mindig, máshol csak a választott helynél, ha az
+    // arénában különben máshová kerülne).
+    private (SignPlacement? Placement, string Reason) Evaluate(Frame frame, int candidate, bool rough = false, bool skip = false)
     {
-        if (_cache.TryGetValue((frame.Index, candidate, rough), out var cached)) return cached;
-        var result = EvaluateInternal(frame, Candidates[candidate], rough ? RoughTolerance : FlatTolerance);
-        _cache[(frame.Index, candidate, rough)] = result;
+        skip |= _skipObstacles;
+        if (_cache.TryGetValue((frame.Index, candidate, rough, skip), out var cached)) return cached;
+        var result = EvaluateInternal(frame, Candidates[candidate], rough ? RoughTolerance : FlatTolerance, skip);
+        _cache[(frame.Index, candidate, rough, skip)] = result;
         return result;
     }
 
-    private (SignPlacement? Placement, string Reason) EvaluateInternal(Frame frame, Candidate candidate, float tolerance)
+    private (SignPlacement? Placement, string Reason) EvaluateInternal(Frame frame, Candidate candidate, float tolerance, bool skipObstacles)
     {
         V3 origin, dir;
         float maxDistance;
@@ -532,7 +548,7 @@ internal sealed class BrandPlanner
             maxDistance = 700f;
         }
         var first = Trace(origin, origin + dir * maxDistance);
-        var skip = _skipObstacles && candidate.Side;
+        var skip = skipObstacles && candidate.Side;
         if (first.StartSolid && !skip) return (null, "falban");
         if (!first.StartSolid && !first.Hit) return (null, "nincs fal");
         var result = first.StartSolid ? (null, "falban") : EvaluateSurface(frame, candidate, tolerance, origin, dir, maxDistance, first, z);
@@ -608,10 +624,13 @@ internal sealed class BrandPlanner
         if (candidate.Side && candidate.Height < 90f)
         {
             var tall = false;
+            // A beállított helynél (MapSigns) a fal a tárgy mögött 128 egységen belül is lehet (2026-12-05, am_winterbound,
+            // 14. aréna: az ablakos ház előtt 73 egységgel egy 145 magas fal áll, a felirat arra kerül, mint a 90-es jelölt).
+            var depth = _skipObstacles && candidate == Candidates[0] ? Probe + 128f : Probe;
             foreach (var above in new[] { 150f, 200f, 250f })
             {
                 var point = hitPoint + up * (frame.FloorZ + above - z);
-                var hit = Trace(point + n0 * Probe, point - n0 * Probe);
+                var hit = Trace(point + n0 * Probe, point - n0 * depth);
                 if (hit.Hit && hit.Normal.Dot(n0) >= 0.3f) { tall = true; break; }
             }
             if (!tall) return (null, "alacsony fal");
@@ -639,15 +658,33 @@ internal sealed class BrandPlanner
             corners.Add(center + axisRight * (su * _width / 2f) + axisUp * (sv * _height / 2f) + normal * 2f);
         }
         var views = 0;
-        foreach (var eye in frame.Views)
+        var why = new List<string>();
+        for (var v = 0; v < frame.Views.Count; v++)
         {
+            var eye = frame.Views[v];
+            var label = ViewLabels.ElementAtOrDefault(v) ?? $"{v + 1}.";
             var toEye = eye - center;
             var distance = toEye.Length;
             // Legfeljebb 1200 egységről (az ~18 egység magas betű messzebbről már alig olvasható).
-            if (distance > 1200f || toEye.Dot(normal) < 24f || toEye.Dot(normal) / distance < 0.3f) continue;
-            if (corners.All(point => Trace(eye, point) is var hit && !hit.StartSolid && (!hit.Hit || hit.Fraction >= 0.995f))) views++;
+            if (distance > 1200f) { why.Add($"{label} messze {distance:0}"); continue; }
+            if (toEye.Dot(normal) < 24f || toEye.Dot(normal) / distance < 0.3f) { why.Add($"{label} ferdén ({toEye.Dot(normal) / distance:0.00})"); continue; }
+            string? blocked = null;
+            foreach (var point in corners)
+            {
+                var hit = Trace(eye, point);
+                if (!hit.StartSolid && (!hit.Hit || hit.Fraction >= 0.995f)) continue;
+                var at = eye + (point - eye) * hit.Fraction;
+                blocked = hit.StartSolid ? $"{label} falban" : $"{label} takarja {(point - at).Length:0} egységgel előtte, {at.Z - frame.FloorZ:0} magasan";
+                break;
+            }
+            if (blocked == null) views++;
+            else why.Add(blocked);
         }
-        if (views < MinViews) return (null, "takarva");
+        if (views < MinViews)
+        {
+            _hidden[(frame.Index, candidate.Key)] = string.Join(", ", why);
+            return (null, "takarva");
+        }
         var key = tolerance > FlatTolerance ? candidate.Key + " (érdes fal)" : candidate.Key;
         return (new SignPlacement(frame.Index, key, center, axisRight, axisUp, normal, views, spread + 1.5f), "");
     }
