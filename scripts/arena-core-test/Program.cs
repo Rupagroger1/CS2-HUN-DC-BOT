@@ -493,11 +493,12 @@ Check("egyedi kör: noscope, csak fejlövés, kés, Zeus és R8 Revolver (az R8 
 Check("bot ellen nincs ELO a kártyán, csak „· BOT”", ArenaBanner.Frames(new DuelCard("ARÉNA 1", "AWP", "ELLENFÉL", "Orin", "BOT"), DuelKind.Normal, null, 8)
     .All(f => f.Html.Contains("·  BOT") && !f.Html.Contains("ELO")));
 // 2026-12-04, a tulajdonos képe: „középen ezek a dolgok nézhetnének ki jobban, komolyabban, kicsit élesebben, profibban”.
-var proCard = ArenaBanner.Frames(new DuelCard("ARÉNA 2", "M4A1-S", "ELLENFÉL", "Matyi", "1042 ELO", "Gold Nova II", "#E8BD54"), DuelKind.Normal, null, 4);
-Check("új kártya: félkövér fegyver, az ellenfél félkövér fehér, mellette a rangja a csoport színében, zárójel nélkül",
-    proCard.All(f => f.Html.Contains("<b>M4A1-S</b>") && f.Html.Contains("#FFFFFF'><b>Matyi</b>")
-        && f.Html.Contains("#E8BD54'>  Gold Nova II") && f.Html.Contains("·  1042 ELO") && !f.Html.Contains("(")), proCard[^1].Html);
-Check("új kártya: rang nélkül (bot, új játékos) nincs üres rangrész", !normal[0].Html.Contains("'>  </font>"));
+var proCard = ArenaBanner.Frames(new DuelCard("ARÉNA 2", "M4A1-S", "ELLENFÉL", "Kovács Bence", "120 ELO"), DuelKind.Normal, null, 4);
+// 2026-12-05, a tulajdonos: „Ellenfél Matyi, elég csak utána az ELO … a rang nem kell, felesleges … ARÉNA 2 · AK47, ELLENFÉL
+// Kovács Bence · 120 ELO”.
+Check("kártya: félkövér fegyver, az ellenfél félkövér fehér, utána csak az ELO (rang nélkül, zárójel nélkül)",
+    proCard.All(f => f.Html.Contains("<b>M4A1-S</b>") && f.Html.Contains("#FFFFFF'><b>Kovács Bence</b></font><font class='fontSize-m' color='#9AA0A6'>  ·  120 ELO</font>")
+        && !f.Html.Contains("Silver") && !f.Html.Contains("Gold") && !f.Html.Contains("(")), proCard[^1].Html);
 Check("a játékosnévben a < > nem töri meg a HTML-t, a hosszú név levágva", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›"
     && ArenaBanner.Safe(new string('x', 40)).Length == ArenaBanner.MaxNameLength && ArenaBanner.Safe(new string('x', 40)).EndsWith('…'));
 
