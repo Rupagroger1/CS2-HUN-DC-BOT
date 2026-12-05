@@ -47,7 +47,8 @@ const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
 const LEADERBOARD_PATH = '/1v1-toplista';
 // A weboldal 1v1 oldala ezzel a horgonnyal magától megnyitja a Steamet (a Discord link gombja steam:// címet nem fogad el).
 const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
-const DEFAULT_TITLE = 'CS2 HUN 1v1 Aréna';
+// Csupa nagybetűvel (a tulajdonos, 2026-12-05: „A címet írd végig caps lockkal”).
+const DEFAULT_TITLE = 'CS2 HUN 1V1 ARÉNA';
 // A kártyán a most fent lévők közül ennyi név látszik (a többiről „…és még N”).
 const CARD_PLAYERS = 8;
 // A kártya toplistája és a legutóbbi párbajok (2026-12-04: a csatorna csak a kártyáé, „nyugodtan ki lehet tölteni hasznos
@@ -373,13 +374,15 @@ class ArenaServerService {
         const tier = tierOf(player.elo, player.tier);
         return `\`${String(index + 1).padStart(2, ' ')}.\` ${playerLabel(player)} · **${player.elo}** ELO · ${tier.name}`;
       });
-      const minDuels = this.ratings.minDuels ?? 10;
+      const minDuels = this.ratings.minDuels ?? 1;
+      // Minimum nélkül (1 párbaj) nem kell magyarázni, mikor kerül fel valaki.
+      const needs = minDuels > 1 ? ` · ${minDuels} párbaj után kerülsz fel` : '';
       fields.push({
         // A szezon neve nem látszik a kártyán (2026-12-05, a tulajdonos: „ne legyen ott sehol sem az, hogy: 1. szezon”).
         name: 'Toplista',
         value: top.length
-          ? [...top, `-# ${Math.max(this.board.ranked, top.length)} játékos a toplistán · ${minDuels} párbaj után kerülsz fel`].join('\n')
-          : `Még senki sincs a listán: ${minDuels} párbaj után kerülsz fel.`,
+          ? [...top, `-# ${Math.max(this.board.ranked, top.length)} játékos a toplistán${needs}`].join('\n')
+          : (minDuels > 1 ? `Még senki sincs a listán: ${minDuels} párbaj után kerülsz fel.` : 'Még üres: az első párbajoddal felkerülsz.'),
       });
     }
     if (online) {
