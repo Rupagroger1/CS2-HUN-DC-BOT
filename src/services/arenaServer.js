@@ -40,7 +40,8 @@ const CARD_REFRESH_MS = 10 * 60_000;
 // A kártya kinézetének változata: ha a mentett kártya régebbi, egyszer lekerül, és egy új, teljes kártya megy ki helyette
 // (2026-12-04: a régi, többször szerkesztett üzenetből az asztali Discordban csak a gombok látszottak).
 // 3: 2026-12-05, a szezon neve és az alsó számok nélkül (a tulajdonos: „küldd újra”).
-const CARD_LAYOUT_VERSION = 3;
+// 4: 2026-12-05, NAGYBETŰS cím, a nyitás után üres toplista (a tulajdonos: „ezt az üzenetet küld újra”).
+const CARD_LAYOUT_VERSION = 4;
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
@@ -545,7 +546,8 @@ class ArenaServerService {
     if (!botId) return 0;
     const recent = await Promise.resolve(channel.messages.fetch({ limit: STRAY_SCAN_LIMIT })).catch(() => null);
     if (!recent?.values) return 0;
-    const titles = new Set([this.title, DEFAULT_TITLE]);
+    // A régi, kisbetűs cím is (2026-12-05 előtt), hogy az akkori, ottfelejtett kártyák is lekerüljenek.
+    const titles = new Set([this.title, DEFAULT_TITLE, 'CS2 HUN 1v1 Aréna']);
     let removed = 0;
     for (const message of recent.values()) {
       if (message.id === keepId || message.author?.id !== botId) continue;
