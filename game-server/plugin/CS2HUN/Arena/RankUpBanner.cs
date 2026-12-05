@@ -16,7 +16,8 @@ internal static class RankUpBanner
 {
     public const int StepMs = 90;
     public const int ShimmerMs = 350;
-    public const int TotalMs = 5000;
+    // 2026-12-05 óta 4 mp (eddig 5; a tulajdonos: „1 másodperccel rövidüljön a megjelenésük a középső kártyáknak”).
+    public const int TotalMs = 4000;
 
     public static readonly string[] Names =
     {
@@ -69,7 +70,9 @@ internal static class RankUpBanner
         var newGroup = GroupOf(newTier) != GroupOf(oldTier);
         var header = Spaced(headerText);
         var title = NameOf(newTier);
-        var size = title.Length <= 14 ? "fontSize-xl" : title.Length <= 22 ? "fontSize-l" : "fontSize-m";
+        // 2026-12-05: egy fokkal nagyobb, a párbaj kártyájának fő sorával azonos betűvel (ArenaBanner.Title): a keskenyebb
+        // betűvel a hosszú rangnév is egy sorban marad.
+        var size = title.Length <= 13 ? "fontSize-xxl" : title.Length <= 18 ? "fontSize-xl" : title.Length <= 22 ? "fontSize-l" : "fontSize-m";
 
         var frames = new List<BannerFrame>();
         var at = 0;
@@ -111,5 +114,5 @@ internal static class RankUpBanner
 
     private static string Html(string header, string headerColor, string title, string size, string titleColor) =>
         $"<font class='fontSize-s' color='{headerColor}'>{header}</font><br>"
-        + $"<font class='{size}' color='{titleColor}'><b>{title}</b></font>";
+        + ArenaBanner.Title(title, size, titleColor);
 }

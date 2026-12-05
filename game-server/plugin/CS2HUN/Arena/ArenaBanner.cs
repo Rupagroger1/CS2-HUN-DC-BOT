@@ -4,8 +4,8 @@
 // még jobban emeld ki … egyedi kör a kés- és a Zeus-kör is”).
 //
 // - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
-//   borostyánra vált), utána kint marad (InfoSeconds, alapból 3 mp; különleges körnél 4; 2026-12-05 előtt 4 és 6, a
-//   tulajdonos: „1-2 másodperccel hamarabb tűnjenek el”).
+//   borostyánra vált), utána kint marad (InfoSeconds, alapból 2 mp; különleges körnél 3; 2026-12-05 előtt 4 és 6, a
+//   tulajdonos: „1-2 másodperccel hamarabb tűnjenek el”, aznap később 3 és 4: „1 másodperccel rövidüljön”).
 // - Különleges kör (noscope, csak fejlövés, kés, Zeus, 2026-12-04 óta az R8 Revolver is): csak a kör neve nagyban, a kör
 //   színében, alatta az ellenfél sora (2026-12-05 óta fejléc és aréna–fegyver sor nélkül). A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
 //   árnyalat), 1 mp-cel tovább marad kint, mint a sima kártya. A betűméret végig ugyanaz, hogy a doboz mérete ne
@@ -22,6 +22,14 @@
 //   maradjon ugyanilyen a mérete”) egy üres, kis betűs sor az első sor (Lead): nem látszik, de a doboz mérete ugyanaz, és
 //   a CS2 a többi sort is mutatja.
 // - 2026-12-05: a betűk egy fokkal nagyobbak (a tulajdonos: „valamivel lehetnek nagyobbak ezek a kártyák”).
+// - 2026-12-05, a tulajdonos képei: „túl nagy a kocka, és ahhoz képest kicsi a szöveg … valami profibb, komolyabb, élesebb
+//   betűstílus … 1 másodperccel rövidüljön a megjelenésük”. A CS2 doboza (CSGOHudAlerts) a játék stílusa szerint mindig
+//   300 px széles (csgostyles.css: alert-width), magassága a szövegé: kisebbre nem vehető, ezért a szöveg nagyobb. A fő sor
+//   (a fegyver, a különleges kör neve, a keresés) a CS2 saját körvégi feliratának betűjével: Stratum2 Medium Condensed,
+//   félkövér (hudwinpanel.css: WinPanel__Result__Title), fontSize-xxl (40 px; a 12 betűnél hosszabb fontSize-xl, 32 px). A
+//   keskenyebb betű miatt a nagyobb szöveg is kifér. A sima kártyán az aréna száma a kis betűs első sorba került, betűnként
+//   („A R É N A · 2”, mint a ranglépés fejléce), így az első sor nem üres hely, és a fegyver neve a saját sorában nagy
+//   lehet. Kint: sima kártya 2 mp, különleges kör 3 mp (eddig 3 és 4). Mind egyben, magadon: !kartyak (CardPreview.cs).
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -102,7 +110,7 @@ internal static class ArenaBanner
             return frames;
         }
         var (accent, light) = Colors(kind);
-        var big = special.Title.Length <= 11 ? "fontSize-xl" : "fontSize-l";
+        var big = TitleSize(special.Title);
         // Belépő: a név színe fehérből a kör színére vált, egy fehér villanás (a méret végig ugyanaz).
         var intro = new[] { White, light, accent, White, accent };
         var at2 = 0;
@@ -134,6 +142,20 @@ internal static class ArenaBanner
         return html;
     }
 
+    // Több kártya egymás után (a !kartyak próbája, CardPreview.cs): mindegyik a maga idejében, az előző vége után.
+    public static List<BannerFrame> Sequence(IEnumerable<IReadOnlyList<BannerFrame>> parts)
+    {
+        var all = new List<BannerFrame>();
+        var offset = 0;
+        foreach (var part in parts)
+        {
+            if (part.Count == 0) continue;
+            all.AddRange(part.Select(frame => frame with { AtMs = offset + frame.AtMs }));
+            offset += (int)EndMs(part);
+        }
+        return all;
+    }
+
     // Meddig van kint a kártya (ezredmásodperc az indulásától): az utolsó kocka ideje + a kint maradása.
     public static long EndMs(IReadOnlyList<BannerFrame> frames) =>
         frames.Count == 0 ? 0 : frames[^1].AtMs + frames[^1].Seconds * 1000L;
@@ -145,26 +167,35 @@ internal static class ArenaBanner
         return safe.Length > MaxNameLength ? safe[..(MaxNameLength - 1)].TrimEnd() + "…" : safe;
     }
 
+    // A fő sor betűje: a CS2 körvégi feliratáé (Stratum2 Medium Condensed, félkövér; a játék stílusfájljában
+    // „stratum-medium-condensed”). Egy font-címke egy osztály: a betűtípus kívül, a méret és a szín belül.
+    public const string TitleFont = "stratum-medium-condensed";
+
+    // A fő sor mérete: 40 px (fontSize-xxl), a 12 betűnél hosszabb 32 px (fontSize-xl), hogy a 300 px-es dobozban egy sorban maradjon.
+    public static string TitleSize(string text) => text.Length <= 12 ? "fontSize-xxl" : "fontSize-xl";
+
+    public static string Title(string text, string size, string color) =>
+        $"<font class='{TitleFont}'><font class='{size}' color='{color}'><b>{text}</b></font></font>";
+
     // 2026-12-04, a tulajdonos képe: „középen ezek a dolgok nézhetnének ki jobban, komolyabban, kicsit élesebben,
-    // profibban”. Tisztább rangsor: az aréna halványabb, a fegyver félkövér és a kártya egyetlen kiemelő színe; az ellenfél neve fehér, mellette a rangja a
-    // rangcsoport színében és az ELO, zárójel nélkül. Kevesebb szín (eddig fehér, borostyán és arany is), mindenhol ugyanaz.
+    // profibban”. Tisztább rangsor: az aréna halványabb, a fegyver félkövér és a kártya egyetlen kiemelő színe; az ellenfél
+    // neve fehér, utána az ELO, zárójel nélkül. 2026-12-05 óta: fölül kicsiben az aréna („A R É N A · 2”), alatta nagyban a
+    // fegyver, alul az ellenfél.
     private static string Card(DuelCard card, string weaponColor) =>
-        Lead
-        + $"<font class='fontSize-xl' color='{Grey}'>{card.Arena}</font><font class='fontSize-xl' color='{Dim}'>  ·  </font>"
-        + $"<font class='fontSize-xl' color='{weaponColor}'><b>{card.Weapon}</b></font><br>"
+        $"<font class='fontSize-s' color='{Grey}'>{RankUpBanner.Spaced(card.Arena)}</font><br>"
+        + Title(card.Weapon, TitleSize(card.Weapon), weaponColor) + "<br>"
         + OpponentLine(card) + Tail;
 
-    // „ELLENFÉL Matyi · 1042 ELO” (bot ellen: „ELLENFÉL Orin · BOT”; 2026-12-05 óta rang nélkül).
+    // „ELLENFÉL Matyi · 1042 ELO” (bot ellen: „ELLENFÉL Orin · BOT”; 2026-12-05 óta rang nélkül). A név a fő sor betűjével.
     private static string OpponentLine(DuelCard card) =>
-        $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel}  </font><font class='fontSize-l' color='{White}'><b>{card.Opponent}</b></font>"
+        $"<font class='fontSize-m' color='{Grey}'>{card.OpponentLabel}  </font>"
+        + $"<font class='{TitleFont}'><font class='fontSize-l' color='{White}'><b>{card.Opponent}</b></font></font>"
         + $"<font class='fontSize-m' color='{Grey}'>  ·  {card.Detail}</font>";
 
     // Különleges kör: csak a kör neve (félkövér, a kör színében) és alatta az ellenfél sora (2026-12-05, a tulajdonos: „elég
     // csak annyi, hogy NOSCOPE KÖR, ELLENFÉL Matyi Silver II · 1042 ELO … nem kell a fölösleges írás”).
     private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
-        Lead
-        + $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
-        + OpponentLine(card) + Tail;
+        Lead + Title(special.Title, size, titleColor) + "<br>" + OpponentLine(card) + Tail;
 
     // A kártya első sora: üres, kis betűs sor (a CS2 csak így mutatja a többi sort, lásd fent). Nem látszik, de ugyanakkora
     // helyet foglal, mint 2026-12-05-ig a rövid színes sáv, így a doboz mérete nem változott.
@@ -189,7 +220,7 @@ internal static class ArenaBanner
         var step = 0;
         for (var at = 0; at < end; at += WaitingStepMs, step++)
         {
-            var html = Lead + $"<font class='fontSize-xl' color='{colors[step % colors.Length]}'><b>{title}</b></font>" + Tail;
+            var html = Lead + Title(title, "fontSize-xl", colors[step % colors.Length]) + Tail;
             frames.Add(new BannerFrame(at, html, at + WaitingStepMs >= end ? 1 : 2));
         }
         return frames;

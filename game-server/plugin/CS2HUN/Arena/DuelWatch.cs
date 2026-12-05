@@ -124,7 +124,7 @@ public sealed partial class CS2HUNPlugin
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
         player.PrintToChat(Msg("cs2hun.arena_idle_moved", Config.Arena.AfkSeconds));
-        HoldCenter(player, Localizer["cs2hun.arena_idle_center"], 8);
+        HoldCenter(player, Localizer["cs2hun.arena_idle_center"], 7);
         _idleBreak[id] = new IdleBreak(NowMs);
     }
 
