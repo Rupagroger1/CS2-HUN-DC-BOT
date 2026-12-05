@@ -506,10 +506,14 @@ var proCard = ArenaBanner.Frames(new DuelCard("ARÉNA 2", "M4A1-S", "ELLENFÉL",
 // 2026-12-05, a tulajdonos: „Ellenfél Matyi, elég csak utána az ELO … a rang nem kell, felesleges … ARÉNA 2 · AK47, ELLENFÉL
 // Kovács Bence · 120 ELO”.
 Check("kártya: félkövér fegyver, az ellenfél félkövér fehér, utána csak az ELO (rang nélkül, zárójel nélkül)",
-    proCard.All(f => f.Html.Contains("<b>M4A1-S</b>") && f.Html.Contains("#FFFFFF'><b>Kovács Bence</b></font></font><font class='fontSize-m' color='#9AA0A6'>  ·  120 ELO</font>")
+    proCard.All(f => f.Html.Contains("<b>M4A1-S</b>") && f.Html.Contains("#FFFFFF'><b>Kovács Bence</b></font></font><font class='fontSize-sm' color='#9AA0A6'>  ·  120 ELO</font>")
         && !f.Html.Contains("Silver") && !f.Html.Contains("Gold") && !f.Html.Contains("(")), proCard[^1].Html);
 Check("a játékosnévben a < > nem töri meg a HTML-t, a hosszú név levágva", ArenaBanner.Safe("<b>Rupa</b>") == "‹b›Rupa‹/b›"
     && ArenaBanner.Safe(new string('x', 40)).Length == ArenaBanner.MaxNameLength && ArenaBanner.Safe(new string('x', 40)).EndsWith('…'));
+// 2026-12-05 később: az ellenfél sora egy sorban marad (a felirat 12 px, a név 20 px, az ELO 16 px, a név legfeljebb 14 betű).
+Check("az ellenfél sora kisebb: ELLENFÉL fontSize-s, név fontSize-ml, ELO fontSize-sm; név legfeljebb 14 betű",
+    proCard[^1].Html.Contains("<font class='fontSize-s' color='#9AA0A6'>ELLENFÉL  </font><font class='stratum-medium-condensed'><font class='fontSize-ml'")
+    && ArenaBanner.MaxNameLength == 14 && ArenaBanner.Safe("Szabó Krisztián") == "Szabó Kriszti…", proCard[^1].Html);
 
 // --- Zeus-kör: csak Zeus, kés nélkül (a tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”) ---
 Check("Zeus-kör: nincs kés", ArenaLoadouts.Pick(R("Zeus"), 0, 0, rng).Knife == false);
@@ -667,18 +671,19 @@ BrandScenarios.Run(Check);
         && ArenaBanner.EndMs(silver) is >= 3800 and <= 5000 && silver[^1].Seconds == 1, ArenaBanner.EndMs(silver).ToString());
     // 2026-12-05, a tulajdonos: „alul nem kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi, hogy ranglépés és a rang”.
     Check("minden kockán két sor (a doboz mérete nem változik): RANGLÉPÉS és az új rang, honnan hová nincs",
-        silver.All(f => f.Html.Split("<br>").Length == 2 && f.Html.Contains("R A N G L É P É S") && f.Html.Contains("<b>Silver Elite Master</b>") && !f.Html.Contains("»"))
+        silver.All(f => f.Html.Split("<br>").Length == 4 && f.Html.Contains("fontSize-xxl' color='") && f.Html.Contains("<b>RANGLÉPÉS</b>") && f.Html.Contains("<b>Silver Elite Master</b>") && !f.Html.Contains("»"))
         && silver.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
     Check("a rang a csoport színében (Silver szürkéskék, Gold Nova arany)", silver.Any(f => f.Html.Contains("#AAB5C5"))
         && gold.Any(f => f.Html.Contains("#E8BD54")) && !silver.Any(f => f.Html.Contains("#E8BD54")));
-    Check("fehér villanás a belépőben", silver.Take(8).Count(f => f.Html.Contains("fontSize") && f.Html.Split("<br>")[1].Contains("#FFFFFF")) >= 2);
+    Check("fehér villanás a belépőben", silver.Take(8).Count(f => f.Html.Contains("fontSize") && f.Html.Split("<br>")[2].Contains("#FFFFFF")) >= 2);
     // 2026-12-05, a tulajdonos: az „ÚJ RANGCSOPORT” „nagyon hülyén hangzik”, legyen csak ranglépés.
-    Check("új rangcsoportnál is RANGLÉPÉS a fejléc, csak a rang villan még egyszer", gold.All(f => f.Html.Contains("R A N G L É P É S") && !f.Html.Contains("C S O P O R T"))
-        && gold.Count(f => f.Html.Split("<br>")[1].Contains("#FFFFFF")) > silver.Count(f => f.Html.Split("<br>")[1].Contains("#FFFFFF")));
+    Check("új rangcsoportnál is RANGLÉPÉS a fejléc, csak a rang villan még egyszer", gold.All(f => f.Html.Contains("<b>RANGLÉPÉS</b>") && !f.Html.Contains("CSOPORT"))
+        && gold.Count(f => f.Html.Split("<br>")[2].Contains("#FFFFFF")) > silver.Count(f => f.Html.Split("<br>")[2].Contains("#FFFFFF")));
     var dmg = RankUpBanner.Frames(12, 13, text);
     Check("hosszú rangnév kisebb betűvel, a rövid nagyban (fontSize-xxl), a párbaj kártyájának betűjével", dmg[0].Html.Contains("fontSize-m") && dmg[0].Html.Contains("Distinguished Master Guardian")
-        && RankUpBanner.Frames(0, 1, text)[0].Html.Contains("fontSize-xxl") && RankUpBanner.Frames(0, 1, text)[0].Html.Contains("stratum-medium-condensed")
-        && RankUpBanner.Frames(8, 9, text)[0].Html.Contains("fontSize-xl'"));
+        && RankUpBanner.Frames(0, 1, text)[0].Html.Split("<br>")[2].Contains("fontSize-xxl") && RankUpBanner.Frames(0, 1, text)[0].Html.Contains("stratum-medium-condensed")
+        && RankUpBanner.Frames(8, 9, text)[0].Html.Split("<br>")[2].Contains("fontSize-l'") && RankUpBanner.Frames(13, 14, text)[0].Html.Split("<br>")[2].Contains("fontSize-xl'")
+        && RankUpBanner.Frames(15, 16, text)[0].Html.Split("<br>")[2].Contains("fontSize-ml'"));
 }
 
 // --- Ellenfélkeresés középen (ArenaBanner.Waiting; 2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése

@@ -1,8 +1,12 @@
 // Ranglépés a képernyő közepén (a tulajdonos kérése, 2026-12-04: „mikor valaki rangot lép, akkor arra hívja fel a játékos
 // figyelmét egy hanggal meg középen egy animációval is … menőn, profin”).
 //
-//   R A N G L É P É S                 (kis fejléc: szürkéből aranyba, utána arany–borostyán csillogás)
+//   RANGLÉPÉS                         (nagy, arany: szürkéből aranyba, utána arany–borostyán csillogás)
 //   Silver Elite Master               (nagy: az új rang a rangcsoport színében; két fehér villanás, utána lüktet)
+//
+// 2026-12-05 később (a tulajdonos: „A ranglépés lehetne nagyobb, kiemeltebb, mert most alig látszik”): a „RANGLÉPÉS” már nem
+// a kis betűs első sor („R A N G L É P É S”), hanem a fő sor betűjével nagyban (fontSize-xxl, 40 px); fölötte és alatta az üres
+// kis sor (ArenaBanner.Lead, Tail), mint a különleges köröknél: a CS2 csak így mutatja a nagy sorokat.
 //
 // Csak ez a két sor (2026-12-05, a tulajdonos: „alul nem kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi,
 // hogy ranglépés és a rang”; az „ÚJ RANGCSOPORT” fejléc is kikerült: „nagyon hülyén hangzik”). Mindkét sor az első kockától
@@ -68,11 +72,14 @@ internal static class RankUpBanner
         newTier = Math.Clamp(newTier, 0, Names.Length - 1);
         var (accent, light) = Colors(newTier);
         var newGroup = GroupOf(newTier) != GroupOf(oldTier);
-        var header = Spaced(headerText);
+        var header = headerText.ToUpperInvariant();
         var title = NameOf(newTier);
         // 2026-12-05: egy fokkal nagyobb, a párbaj kártyájának fő sorával azonos betűvel (ArenaBanner.Title): a keskenyebb
         // betűvel a hosszú rangnév is egy sorban marad.
-        var size = title.Length <= 13 ? "fontSize-xxl" : title.Length <= 18 ? "fontSize-xl" : title.Length <= 22 ? "fontSize-l" : "fontSize-m";
+        // Aznap később a mért szélességekhez igazítva (a 300 px-es dobozban kb. 250 px fér el): a „Master Guardian I” fontSize-xl
+        // méretben a szélén volt, a „Supreme Master First Class” fontSize-m méretben feleslegesen kicsi.
+        var size = title.Length <= 13 ? "fontSize-xxl" : title.Length <= 15 ? "fontSize-xl" : title.Length <= 21 ? "fontSize-l"
+            : title.Length <= 26 ? "fontSize-ml" : "fontSize-m";
 
         var frames = new List<BannerFrame>();
         var at = 0;
@@ -113,6 +120,6 @@ internal static class RankUpBanner
         string.Join(" · ", text.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => string.Join(" ", word.ToCharArray())));
 
     private static string Html(string header, string headerColor, string title, string size, string titleColor) =>
-        $"<font class='fontSize-s' color='{headerColor}'>{header}</font><br>"
-        + ArenaBanner.Title(title, size, titleColor);
+        ArenaBanner.Lead + ArenaBanner.Title(header, "fontSize-xxl", headerColor) + "<br>"
+        + ArenaBanner.Title(title, size, titleColor) + ArenaBanner.Tail;
 }

@@ -97,7 +97,7 @@
   "cs2hun.guns_item_round_zeus": "Zeus round",
   "cs2hun.guns_item_round_revolver": "R8 Revolver round",
   "cs2hun.arena_idle_moved": "You didn't move for {0} s in your duels, so you were put on a break (spectator). To come back, move your mouse, click or press a key.",
-  "cs2hun.arena_idle_center": "<font class='fontSize-s' color='#9AA0A6'>B R E A K</font><br><font class='stratum-medium-condensed'><font class='fontSize-xl' color='#FFB000'><b>YOU DIDN'T MOVE</b></font></font><br><font class='fontSize-s' color='#9AA0A6'>Move your mouse to come back</font>",
+  "cs2hun.arena_idle_center": "<font class='fontSize-s' color='#9AA0A6'>B R E A K</font><br><font class='stratum-medium-condensed'><font class='fontSize-xl' color='#FFB000'><b>YOU DIDN'T MOVE</b></font></font><br><font class='fontSize-sm' color='#9AA0A6'>Move your mouse</font>",
   "cs2hun.arena_idle_opponent": "Your opponent ({gold}{0}{default}) didn't move and was put on a break. You'll get a new opponent.",
   "cs2hun.arena_forfeit_win": "{gold}{0}{default} left the duel while hurt: the win is yours (in ELO too).",
   "cs2hun.arena_forfeit_loss": "You left the duel while hurt: it counts as a loss in ELO.",
