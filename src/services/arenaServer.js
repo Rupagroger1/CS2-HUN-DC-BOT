@@ -44,6 +44,7 @@ const CARD_LAYOUT_VERSION = 3;
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
+const LEADERBOARD_PATH = '/1v1-toplista';
 // A weboldal 1v1 oldala ezzel a horgonnyal magától megnyitja a Steamet (a Discord link gombja steam:// címet nem fogad el).
 const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
 const DEFAULT_TITLE = 'CS2 HUN 1v1 Aréna';
@@ -180,6 +181,8 @@ class ArenaServerService {
       : null;
     this.intervalMs = parseInterval(options.intervalMs);
     this.pageUrl = httpsUrl(options.pageUrl, DEFAULT_PAGE_URL);
+    // A weboldal külön 1v1-toplistája ugyanazon a címen (pl. https://cs2hun.hu/1v1-toplista).
+    this.leaderboardUrl = new URL(LEADERBOARD_PATH, this.pageUrl).toString();
     this.connectUrl = httpsUrl(options.connectUrl, DEFAULT_CONNECT_URL);
     this.title = clip(String(options.title ?? '').trim() || DEFAULT_TITLE, 80);
     this.queryInfo = options.queryInfo ?? defaultQueryInfo;
@@ -409,7 +412,9 @@ class ArenaServerService {
   linkRow() {
     return new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Csatlakozás').setURL(this.connectUrl),
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Toplista és profilok').setURL(this.pageUrl),
+      // 2026-12-05 óta „Toplista”, és a weboldal külön 1v1-toplista oldalára visz (a tulajdonos: „csak annyit írni, hogy
+      // Toplista, ami egyből a weboldalon az 1v1 aréna toplistájához vinne, ami egy külön oldal kéne legyen”).
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Toplista').setURL(this.leaderboardUrl),
     );
   }
 

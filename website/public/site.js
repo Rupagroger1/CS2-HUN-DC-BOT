@@ -613,7 +613,7 @@
   function validTop(top) {
     return (Array.isArray(top) ? top : [])
       .filter((row) => row && typeof row.name === 'string' && isNum(row.rank) && isNum(row.elo))
-      .slice(0, 10);
+      .slice(0, 50);
   }
 
   // Az első három a szerverkártyán.
@@ -719,7 +719,18 @@
     for (const link of $$('[data-connect-optional]')) link.hidden = !hasAddress;
     for (const node of $$('[data-arena-now]')) node.textContent = playersText(players, max) ?? '–';
     for (const host of $$('[data-arena-top3]')) renderTop3(host, rows);
-    for (const host of $$('[data-arena-rows]')) renderBoardRows(host, rows, { short: host.dataset.arenaRows !== 'full' });
+    // A bot az első 50-et küldi: a külön toplista-oldal (/1v1-toplista, data-arena-limit="50") mindet mutatja, a többi
+    // oldal az első 10-et.
+    for (const host of $$('[data-arena-rows]')) {
+      const limit = Number(host.dataset.arenaLimit) || 10;
+      renderBoardRows(host, rows.slice(0, limit), { short: host.dataset.arenaRows !== 'full' });
+    }
+    // Hányan vannak a toplistán (a bot küldi; régi pillanatképben nincs, ilyenkor a sorok száma).
+    const ranked = isNum(arena?.ranked) ? Math.max(arena.ranked, rows.length) : rows.length;
+    for (const node of $$('[data-arena-ranked]')) {
+      node.textContent = ranked ? `${ranked} játékos a toplistán` : '';
+      node.hidden = !ranked;
+    }
     // A futó ELO-szezon (pl. „1. szezon”) a toplista fejlécében.
     const season = typeof arena?.season === 'string' ? arena.season.trim().slice(0, 40) : '';
     for (const node of $$('[data-arena-season]')) node.textContent = season ? `ELO-toplista · ${season}` : 'ELO-toplista';

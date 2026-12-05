@@ -255,3 +255,38 @@
     padding: 10px 16px;
   }
 }
+
+/* --- Az 1v1 Aréna saját toplistája (1v1-toplista.html, 2026-12-05) ---------------------------------------------- */
+
+/* Egy oszlop, olvasható szélességben (a TAB-tábla így sem nyúlik szét). */
+.tsingle {
+  max-width: 880px;
+  padding-top: clamp(32px, 4vw, 56px);
+  padding-bottom: clamp(64px, 9vw, 120px);
+}
+
+/* Az aréna oldalán a füst csak vörös peremfényt kap (a Discord kékje nélkül). */
+.thero__smoke--arena {
+  background:
+    radial-gradient(45% 75% at 88% 100%, rgba(206, 41, 57, 0.34), transparent 70%),
+    linear-gradient(90deg, rgba(8, 8, 10, 0.94), rgba(8, 8, 10, 0.66) 55%, rgba(8, 8, 10, 0.86)),
+    linear-gradient(180deg, transparent 55%, var(--bg)),
+    var(--smoke) center 35% / cover no-repeat;
+}
+
+.tcol__count {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.tcol__count[hidden] {
+  display: none;
+}
+
+/* Telefonon rövidebb: „Élőben | 63 játékos a toplistán”, hogy egy sorban maradjon. */
+@media (max-width: 560px) {
+  .tcol__wide {
+    display: none;
+  }
+}

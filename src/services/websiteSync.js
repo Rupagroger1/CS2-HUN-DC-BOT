@@ -22,6 +22,8 @@ const MIN_INTERVAL_MS = 60_000;
 // Az első feltöltés előtt kivárjuk, hogy a teljes taglista betöltődjön (a rangsor szűréséhez kell).
 const FIRST_RUN_DELAY_MS = 45_000;
 const TOP_LIMIT = 10;
+// Az 1v1 ELO-toplista hossza a weboldalnak: a külön oldal (/1v1-toplista) mind az 50-et mutatja, a többi oldal az első 10-et.
+const ARENA_TOP_LIMIT = 50;
 const STEP_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 const WARN_AFTER_FAILURES = 3;
@@ -201,7 +203,7 @@ class WebsiteSyncService {
     };
   }
 
-  // Az 1v1 szerver állapota (arenaServer) és a legjobb 10 játékosa ELO szerint. Ha a toplista egyszer nem tölthető be, az
+  // Az 1v1 szerver állapota (arenaServer) és a legjobb 50 játékosa ELO szerint (a ranked: hányan vannak a toplistán). Ha a toplista egyszer nem tölthető be, az
   // előzőt küldjük tovább.
   async buildArena(guild) {
     const status = this.client.arenaServer?.toSnapshot?.() ?? null;
@@ -210,6 +212,8 @@ class WebsiteSyncService {
     if (ratings) {
       const top = await this.step('1v1 toplista', () => this.buildArenaTop(guild, ratings), null);
       if (top) this.lastArenaTop = top;
+      const ranked = await this.step('1v1 toplistások száma', () => ratings.countRanked?.() ?? null, null);
+      if (Number.isInteger(ranked)) this.lastArenaRanked = ranked;
     }
     // A futó ELO-szezon neve (pl. „1. szezon”; az 1. előtt „Tesztszezon”): a weboldal a toplista fejlécébe írja.
     // A következő szezon (amíg még nem indult): { key, label, startsAt } – a weboldal visszaszámlál a kezdetéig.
@@ -217,6 +221,7 @@ class WebsiteSyncService {
     return {
       ...status,
       top: this.lastArenaTop ?? [],
+      ranked: this.lastArenaRanked ?? null,
       season: ratings?.currentSeason?.().label ?? null,
       nextSeason: next ? { label: next.label, startsAt: next.startsAt } : null,
       // Az elmúlt 30 napban a szerveren látott pályák ({ name, label, lastSeenAt }), a weboldal pályalistájához.
@@ -227,7 +232,7 @@ class WebsiteSyncService {
   // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül). A slug a
   // weboldali játékosprofil címe (arenaWebsite.js tölti fel; a rejtett tagnak nincs profilja).
   async buildArenaTop(guild, ratings) {
-    const rows = await ratings.getLeaderboard(TOP_LIMIT);
+    const rows = await ratings.getLeaderboard(ARENA_TOP_LIMIT);
     return Promise.all(rows.map(async (row) => {
       let name = null;
       let hidden = false;

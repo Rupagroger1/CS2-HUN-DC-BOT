@@ -226,7 +226,9 @@ async function settle(promise) {
       && !message.embedJson[0]?.footer && !message.embedJson[0]?.timestamp, JSON.stringify(message.embedJson[0]));
     check('a konzolparancs a címmel', text.includes(`connect 127.0.0.1:${port}`), text);
     const buttons = message?.buttons() ?? [];
-    check('két link gomb (csatlakozás, részletek)', buttons.length === 2 && buttons[0].url === 'https://cs2hun.hu/1v1#csatlakozas' && buttons[1].url === 'https://cs2hun.hu/1v1', JSON.stringify(buttons));
+    check('két link gomb (Csatlakozás, Toplista: a weboldal külön 1v1-toplistája)', buttons.length === 2
+      && buttons[0].url === 'https://cs2hun.hu/1v1#csatlakozas'
+      && buttons[1].label === 'Toplista' && buttons[1].url === 'https://cs2hun.hu/1v1-toplista', JSON.stringify(buttons));
     const state = await database.getJsonState(`arena_status_card:${world.guild.id}`);
     check('a kártya azonosítója elmentve', state?.messageId === message?.id && state.channelId === statusChannel.id, JSON.stringify(state));
 

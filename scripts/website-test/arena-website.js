@@ -276,6 +276,16 @@ const DAY = 24 * HOUR;
       const annaRow = top.find((row) => row.slug === slug(1));
       check('VIP jelvény a toplistán: Annánál vip: true, Cilinél és a rejtett tagnál false', annaRow?.vip === true && cili?.vip === false
         && hidden?.vip === false, JSON.stringify(top.map((row) => [row.name, row.vip])));
+      // A pillanatkép aréna-része: az első 50 sor (a külön /1v1-toplista oldalnak) és a toplistások száma (2026-12-05).
+      site.client = { arenaServer: { toSnapshot: () => ({ state: 'online' }), recentMaps: () => [] }, arenaRatings: ratings };
+      const arena = await site.buildArena(world.guild);
+      const ranked = await ratings.countRanked();
+      check('a pillanatképben a toplista és a toplistások száma (ranked)', arena.top.length === top.length && arena.ranked === ranked && ranked >= top.length,
+        JSON.stringify({ top: arena.top.length, ranked: arena.ranked, count: ranked }));
+      const asked = [];
+      const spy = { ...ratings, getLeaderboard: (limit) => { asked.push(limit); return []; }, countRanked: () => 0 };
+      await site.buildArenaTop(world.guild, spy);
+      check('az 1v1 toplistából 50 sor megy a weboldalra', asked[0] === 50, JSON.stringify(asked));
     });
 
     await section('AW10 a VIP elvesztése: Anna profilja és profilképe újra felmegy, jelvény nélkül; a többieké nem', async () => {
