@@ -62,22 +62,21 @@ function serverInfo(arenaServer = null) {
 
 function buildTexts({ address, pageUrl } = {}, { endMs = CONTEST_END_MS } = {}) {
   const intro = [
-    '# 🎅 HO HO HO, elkészült a saját CS2 1v1 ARÉNÁNK!',
+    '# 🎅 HO HO HO, elkészült a saját CS2 1V1 ARÉNÁNK!',
     'Megnyitott a **CS2 HUN saját fejlesztésű 1v1 szervere**: itt minden a gyors, pörgős párbajokról szól, '
       + 'és a legjobbak most skint is visznek haza.',
   ].join('\n');
   const features = [
     '### Miért lesz a kedvenced',
-    '⚡ **Nincs várakozás:** a párbaj végén azonnal jön a következő ellenfél, nincs körvége, nincs halott idő.',
+    '⚡ **Nincs várakozás:** a párbaj végén azonnal jön az új ellenfél, nincs halott idő.',
     '📈 **Saját ELO és rangok** Silver I-től Global Elite-ig, ranglépés-animációval és élő toplistával.',
     '🎯 **Különleges körök:** noscope, csak fejlövés, kés, Zeus és R8 – sosem ugyanaz.',
-    '🔫 **A te fegyvereid:** `!guns`-szal választod ki, mivel játszol, a skinjeid (`!ws`) pedig veled vannak.',
+    '🔫 **A te fegyvereid:** `!guns` a fegyverválasztás, `!ws` a saját skinjeid.',
     '⚔️ **Kihívás:** a `/kihívás` paranccsal bárkit kihívhatsz egy párbajsorozatra.',
-    '❄️ **Téli pályák** és karácsonyi hangulat az egész szerveren.',
   ].join('\n');
   const prizes = PRIZES.map(({ medal, place, prize }) => `${medal} **${place} hely:** ${prize}`).join('\n');
   const contest = [
-    '## 🏆 1v1 ARÉNA VERSENY',
+    '## 🏆 1V1 ARÉNA VERSENY',
     'A nyitás alkalmából mindenki **0 ELO-ról indul**. Akik a verseny végén az ELO-toplista első három helyén állnak, '
       + 'ezeket a skineket viszik haza:',
     prizes,
