@@ -449,8 +449,8 @@ Check("különleges kör: üres első sor (sáv nélkül), a kör neve, alatta a
     && f.Html.Contains("<b>NOSCOPE KÖR</b></font><br>") && f.Html.Contains("Ellenfél:") && f.Html.Contains("Matyi") && f.Html.Contains("1042 ELO")
     && !f.Html.Contains("K Ü L Ö N") && !f.Html.Contains("ARÉNA") && !f.Html.Contains("AWP")), noscope[^1].Html);
 // 2026-11-10, a tulajdonos: „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”.
-Check("különleges kör: nincs magyarázó mondat (üres sor, a kör neve és az ellenfél: 3 sor)", noscope.All(f => !f.Html.Contains("csípőből")
-    && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 2));
+Check("különleges kör: nincs magyarázó mondat (üres sor, a kör neve, az ellenfél és egy üres sor: 4 sor)", noscope.All(f => !f.Html.Contains("csípőből")
+    && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 3));
 // 2026-12-05, a tulajdonos: „1-2 másodperccel hamarabb tűnjenek el” (eddig 4 és 6 mp).
 Check("a kártya alapból 3 mp-ig kint (különleges körnél 4)", new ArenaConfig().InfoSeconds == 3
     && ArenaBanner.EndMs(ArenaBanner.Frames(card, DuelKind.Normal, null, new ArenaConfig().InfoSeconds)) == 3000
@@ -464,9 +464,9 @@ Check("sima kártya: a betűméret végig ugyanaz", normal.Select(f => Sizes(f.H
 // 2026-12-05, a tulajdonos: „1v1 párbaj, vedd ki a párbaj kártyából is”.
 // 2026-12-05, a tulajdonos: „vegyük ki felülről azt a kicsi vízszintes vonalat … maradjon ugyanilyen a mérete”, és „valamivel
 // lehetnek nagyobbak”: az első sor üres és kis betűs (a doboz ugyanakkora), az aréna és a fegyver fontSize-xl.
-Check("sima kártya: szöveges fejléc és sáv nélkül; üres első sor, alatta az aréna és a fegyver (nagyobban), legalul az ellenfél (3 sor)",
+Check("sima kártya: szöveges fejléc és sáv nélkül; üres első sor, alatta az aréna és a fegyver (nagyobban), alatta az ellenfél, végül egy üres sor (4 sor)",
     normal.All(f => f.Html.StartsWith("<font class='fontSize-s'>&nbsp;</font><br><font class='fontSize-xl'") && !f.Html.Contains("▬") && !f.Html.Contains("1V1") && !f.Html.Contains("1 V 1")
-        && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 2
+        && System.Text.RegularExpressions.Regex.Matches(f.Html, "<br>").Count == 3
         && f.Html.IndexOf("ARÉNA 1") < f.Html.IndexOf("Ellenfél:") && f.Html.Contains("Matyi")), normal[1].Html);
 Check("kocka az időben: azonnal az első, 150 ms-tól a borostyán fegyvernév, a végén az utolsó", ArenaBanner.FrameAt(normal, 0) == normal[0].Html
     && ArenaBanner.FrameAt(normal, 149) == normal[0].Html && ArenaBanner.FrameAt(normal, 150) == normal[1].Html
@@ -647,8 +647,8 @@ var waitCard = ArenaBanner.Waiting("ELLENFÉL KERESÉSE", 120);
 // 2026-12-05 később: „az összesből vegyük ki felülről azt a kicsi vízszintes vonalat” – a sávok helyett üres első sor, a
 // cím nagyobb (fontSize-xl), és a színe lüktet.
 Check("ellenfélkeresés: üres első sor (sávok nélkül), alatta félkövéren a cím, fejléc nélkül; 2 perc, a kockák között nincs rés",
-    waitCard.All(f => f.Html.StartsWith("<font class='fontSize-s'>&nbsp;</font><br><font class='fontSize-xl'") && f.Html.EndsWith("<b>ELLENFÉL KERESÉSE</b></font>") && !f.Html.Contains("1 V 1")
-        && f.Html.Split("<br>").Length == 2 && !f.Html.Contains('▬'))
+    waitCard.All(f => f.Html.StartsWith("<font class='fontSize-s'>&nbsp;</font><br><font class='fontSize-xl'") && f.Html.EndsWith("<b>ELLENFÉL KERESÉSE</b></font><br><font class='fontSize-s'>&nbsp;</font>") && !f.Html.Contains("1 V 1")
+        && f.Html.Split("<br>").Length == 3 && !f.Html.Contains('▬'))
     && ArenaBanner.EndMs(waitCard) is >= 120_000 and <= 121_000 && waitCard.Zip(waitCard.Skip(1)).All(p => p.Second.AtMs - p.First.AtMs <= p.First.Seconds * 1000));
 Check("ellenfélkeresés: a cím színe lüktet (fehér, arany, borostyán, arany), a doboz mérete nem változik",
     waitCard[0].Html.Contains("#FFFFFF'><b>") && waitCard[1].Html.Contains("#FFD24A'><b>") && waitCard[2].Html.Contains("#FFB000'><b>")
@@ -657,6 +657,11 @@ Check("ellenfélkeresés: a cím színe lüktet (fehér, arany, borostyán, aran
 Check("középső kártyák: sehol nincs a felső kis sáv, az első sor üres és kis betűs (a doboz mérete nem változott)",
     ArenaBanner.Frames(card, DuelKind.Normal, null, 3).Concat(ArenaBanner.Frames(card, DuelKind.Knife, new SpecialText("KÉSKÖR"), 3)).Concat(waitCard)
         .All(f => f.Html.StartsWith("<font class='fontSize-s'>&nbsp;</font><br>") && !f.Html.Contains('▬')));
+// 2026-12-05, a tulajdonos: „középre helyezd a szövegeket”: alul is egy ugyanilyen üres, kis betűs sor, így a szöveg
+// függőlegesen a doboz közepén van.
+Check("középső kártyák: a szöveg függőlegesen középen (fent és lent ugyanaz az üres, kis betűs sor)",
+    ArenaBanner.Frames(card, DuelKind.Normal, null, 3).Concat(ArenaBanner.Frames(card, DuelKind.Zeus, new SpecialText("ZEUS-KÖR"), 3)).Concat(waitCard)
+        .All(f => f.Html.StartsWith(ArenaBanner.Lead) && f.Html.EndsWith(ArenaBanner.Tail)));
 
 // 2026-11-10/11 és 2026-12-05 (a tulajdonos képei): ha a középső kártya első sora nagy betűs, a CS2 a többi sort levágja.
 {

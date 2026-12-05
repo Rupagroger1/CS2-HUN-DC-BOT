@@ -152,7 +152,7 @@ internal static class ArenaBanner
         Lead
         + $"<font class='fontSize-xl' color='{Grey}'>{card.Arena}</font><font class='fontSize-xl' color='{Dim}'>  ·  </font>"
         + $"<font class='fontSize-xl' color='{weaponColor}'><b>{card.Weapon}</b></font><br>"
-        + OpponentLine(card);
+        + OpponentLine(card) + Tail;
 
     // „ELLENFÉL Matyi Gold Nova II · 1042 ELO” (rang nélkül, pl. bot ellen: „ELLENFÉL Orin · BOT”).
     private static string OpponentLine(DuelCard card) =>
@@ -165,11 +165,15 @@ internal static class ArenaBanner
     private static string Special(DuelCard card, SpecialText special, string accent, string size, string titleColor) =>
         Lead
         + $"<font class='{size}' color='{titleColor}'><b>{special.Title}</b></font><br>"
-        + OpponentLine(card);
+        + OpponentLine(card) + Tail;
 
     // A kártya első sora: üres, kis betűs sor (a CS2 csak így mutatja a többi sort, lásd fent). Nem látszik, de ugyanakkora
     // helyet foglal, mint 2026-12-05-ig a rövid színes sáv, így a doboz mérete nem változott.
     public const string Lead = "<font class='fontSize-s'>&nbsp;</font><br>";
+
+    // Az utolsó sor: ugyanilyen üres, kis betűs sor, hogy a szöveg függőlegesen is a doboz közepén legyen (2026-12-05, a
+    // tulajdonos: „középre helyezd a szövegeket … fontos az összkép”; a fenti üres sor miatt a szöveg lejjebb ült).
+    public const string Tail = "<br><font class='fontSize-s'>&nbsp;</font>";
 
     // Ellenfélkeresés (2026-12-04, a tulajdonos: „újítsd fel még az ellenfél keresése kártyát is”; 2026-12-05: „ott is elég
     // csak ennyi, nem kell az is, hogy 1v1 párbaj”): félkövéren „ELLENFÉL KERESÉSE”. Eddig fölötte három rövid sáv volt,
@@ -186,7 +190,7 @@ internal static class ArenaBanner
         var step = 0;
         for (var at = 0; at < end; at += WaitingStepMs, step++)
         {
-            var html = Lead + $"<font class='fontSize-xl' color='{colors[step % colors.Length]}'><b>{title}</b></font>";
+            var html = Lead + $"<font class='fontSize-xl' color='{colors[step % colors.Length]}'><b>{title}</b></font>" + Tail;
             frames.Add(new BannerFrame(at, html, at + WaitingStepMs >= end ? 1 : 2));
         }
         return frames;
