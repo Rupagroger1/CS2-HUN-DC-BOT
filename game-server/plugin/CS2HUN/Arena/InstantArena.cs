@@ -585,13 +585,15 @@ public sealed partial class CS2HUNPlugin
         _inBoxSince.Remove(ArenaId(player));
         pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
-        // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus).
-        if (loadout.Knife) player.GiveNamedItem("weapon_knife");
         // Mindkét játékos ugyanazt a fegyvert kapja (ArenaLoadout.cs).
         foreach (var weapon in new[] { loadout.Primary, loadout.Secondary })
         {
             if (!string.IsNullOrWhiteSpace(weapon)) player.GiveNamedItem(weapon);
         }
+        // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus). 2026-12-05 óta a fegyver után (a tulajdonos: „sokszor
+        // egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”): az elsőként
+        // kapott tárgy marad a kézben, és eddig a kés volt az első.
+        if (loadout.Knife) player.GiveNamedItem("weapon_knife");
         RedeployWeapon(player, duel, loadout);
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
@@ -620,7 +622,8 @@ public sealed partial class CS2HUNPlugin
     // plugin elveszi a játék adta fegyvereket, és odaadja a kör fegyverét; közben a skinplugin (WeaponPaints) is cseréli a
     // fegyvert, és a kézben tartott fegyver mozdulata a régi maradhat. Ezért kicsivel utána a kés kerül elő, majd a kör
     // fegyvere: a játék rendesen előhúzza, a saját mozdulatával. Csak embernél, és csak ha ugyanaz a párbaj megy még; a
-    // késkörben (nincs más fegyver) és a Zeus-körben (nincs kés) nem kell.
+    // késkörben (nincs más fegyver) és a Zeus-körben (nincs kés) nem kell. Ugyanez a végén a kör fegyverét teszi kézbe akkor is,
+    // ha a játék a kést vette elő (a tulajdonos: „sokszor egyből a kést veszi elő a rifle körökben is”).
     private void RedeployWeapon(CCSPlayerController player, ArenaDuel duel, ArenaLoadout loadout)
     {
         var main = !string.IsNullOrWhiteSpace(loadout.Primary) ? loadout.Primary : loadout.Secondary;

@@ -406,6 +406,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           A fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő van húzva (kés, majd a kör fegyvere;
           `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
           széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
+          A kés a fegyver után kerül a játékoshoz (eddig előtte), és a végén a kör fegyvere van kézben (a tulajdonos, aznap:
+          „sokszor egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”).
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
