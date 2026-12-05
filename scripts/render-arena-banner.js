@@ -21,6 +21,8 @@ const OUTPUT_PATH = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.join(ROOT, 'src', 'assets', 'event', 'arena-verseny-banner.png');
 
+const WEB_OUTPUT_PATH = path.join(ROOT, 'website', 'public', 'img', 'arena', 'verseny-banner-1.jpg');
+
 GlobalFonts.registerFromPath(path.join(FONT_DIR, 'SairaCondensed-Black.ttf'), 'Saira Condensed');
 GlobalFonts.registerFromPath(path.join(FONT_DIR, 'Inter-Bold.ttf'), 'Inter Bold');
 GlobalFonts.registerFromPath(path.join(FONT_DIR, 'Inter-SemiBold.ttf'), 'Inter SemiBold');
@@ -274,6 +276,15 @@ async function main() {
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
   fs.writeFileSync(OUTPUT_PATH, canvas.toBuffer('image/png'));
   console.log(`Kész: ${path.relative(ROOT, OUTPUT_PATH)} (${canvas.width}×${canvas.height})`);
+  // A weboldalra kisebb JPG is (a #1v1-szerver állapotkártyája innen mutatja a verseny alatt; src/services/arenaServer.js).
+  // A fájlnév sorszámos: ha a kép változik, új név kell (a Discord a régi URL-t gyorsítótárazza).
+  if (!process.argv[2]) {
+    const web = createCanvas(1920, 750);
+    web.getContext('2d').drawImage(canvas, 0, 0, 1920, 750);
+    fs.mkdirSync(path.dirname(WEB_OUTPUT_PATH), { recursive: true });
+    fs.writeFileSync(WEB_OUTPUT_PATH, web.toBuffer('image/jpeg', 90));
+    console.log(`Kész: ${path.relative(ROOT, WEB_OUTPUT_PATH)} (1920×750)`);
+  }
 }
 
 main().catch((error) => {
