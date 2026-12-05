@@ -400,21 +400,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           különleges zeus kör és add hozzá különleges körként a R8 Revolver köröket is”: a Zeus súlya 3-ról 1-re csökkent, az
           R8 Revolver-kör új (a Rifle esélye így ~72%, ahogy eddig).
           Utána a kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). Más lőfegyver nincs.
-          Páncél, sisak (`ArenaLoadout.cs`). A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
+          Páncél, sisak (`ArenaLoadout.cs`), a Pistol körök kivételével: ott nincs páncél és sisak (2026-12-05, a tulajdonos:
+          „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”; a USP-S és a Glock-18 fejlövése sisakkal nem
+          ölt). Aznap korábban (#307) a kérés félreértésével az ellenkezője ment ki (az első fejlövés nem ölt), az visszavonva.
+          A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
-        - **pisztolykörben az első fejlövés nem öl** (2026-12-05, a tulajdonos: „A pisztoly körökben ne legyen, hogy egy
-          fejlövésben meghaljanak az emberek”; `HeadshotRule.cs`, `PistolHeadshot.cs`): a három Pistol körben (USP-S,
-          Desert Eagle, Glock-18; `HeadshotOneShot: false`) az ellenfél első találata, ha fejlövés (lövés: a késszúrás nem az), legfeljebb 1 HP-ig
-          sebez; a második találat (fej vagy test) már a szokásos. A sebzés maga nem változik (a sisakon át egy USP-S-fejlövés
-          kb. 70, egy Glock-fejlövés kb. 56 marad), csak a halálos első fejlövés hagy 1 HP-t; ilyenkor a chat mindkét
-          játékosnak megmondja („Pisztolykör: … fejlövése nem ölt meg …”). A külön Desert Eagle- és R8 Revolver-kör nem
-          ilyen (ott egy fejlövés továbbra is öl; a kör `HeadshotOneShot` mezőjével bármelyik körre bekapcsolható).
-          Hogyan: a találat előtt az áldozat életereje 1000-rel nő, a játék a teljes sebzést levonja (a fejlövés-szorzót és a
-          sisakot úgy számolja, ahogy szokta), utána az életerő a valódi érték lesz, legalább 1; a `player_hurt` eseményt
-          (még a kiküldése előtt) is a valódi számra írja át, így a sebzésjelentés is a valódit mutatja. A naplóban
-          percenként legfeljebb egyszer: „aréna: pisztolykör, első fejlövés: A → B, 235 sebzés, 1 HP maradt (enélkül meghalt
-          volna)”, a percenkénti összesítőben „N túlélt első fejlövés (pisztolykör)”, induláskor „3 körben az első fejlövés
-          nem öl”;
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
           `!guns` harmadik kategóriája (`Category: "egyeb"`), egyenként kikapcsolható. Saját kulcsuk van (`Key`:
           `round_deagle`, `round_knife`, `round_zeus`, `round_revolver`), így a Desert Eagle-kör a Pistol kör Desert Eagle-jétől külön kapcsolható. A sorsolásban mindegyik

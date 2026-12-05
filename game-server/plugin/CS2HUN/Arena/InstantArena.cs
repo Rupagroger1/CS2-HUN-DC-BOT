@@ -163,8 +163,6 @@ public sealed partial class CS2HUNPlugin
         LoadWeaponMenu();
         // Feladás, tétlenség, a párbaj kezdetének jelzése a botnak (DuelWatch.cs).
         LoadDuelWatch();
-        // Pisztolykörben az első fejlövés nem öl (PistolHeadshot.cs).
-        LoadPistolHeadshot();
         // A pályák, ahol tud / nem tud bot belépni (NoBotMaps.cs).
         LoadBotMaps();
         foreach (var (name, key) in K4OnlyCommands)
@@ -182,8 +180,9 @@ public sealed partial class CS2HUNPlugin
             _mapStartedAt = Server.CurrentTime;
             Server.NextFrame(() => ArenaSafely(BuildArenas));
         }
-        Logger.LogInformation("CS2HUN: saját aréna bekapcsolva (azonnali új ellenfél, {Rounds} körtípus; {NoOneShot} körben az első fejlövés nem öl).",
-            Config.Arena.Rounds.Count, Config.Arena.Rounds.Count(r => !r.HeadshotOneShot));
+        // A páncél nélküli körök száma (alapból a 3 Pistol kör): a naplóból látszik, hogy a szerver a kód köreit használja.
+        Logger.LogInformation("CS2HUN: saját aréna bekapcsolva (azonnali új ellenfél, {Rounds} körtípus; {NoArmor} körben nincs páncél).",
+            Config.Arena.Rounds.Count, Config.Arena.Rounds.Count(r => !r.Armor));
     }
 
     private void ArenaSafely(Action action)
@@ -204,7 +203,6 @@ public sealed partial class CS2HUNPlugin
         _arenaList = new List<ArenaSpots>();
         _matchmaker.Clear();
         _duelOf.Clear();
-        _headshotGuard.Clear();
         _arenaHolder.Clear();
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
@@ -470,13 +468,12 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás, {Saves} túlélt első fejlövés (pisztolykör); most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _headshotSaves, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count);
         _duelsStarted = 0;
         _decalClears = 0;
         _rescued = 0;
         _commenceSkipped = 0;
-        _headshotSaves = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -940,8 +937,6 @@ public sealed partial class CS2HUNPlugin
             if (!_duelOf.TryGetValue(attackerId, out var duel) || duel.Over || duel.Other(attackerId) != victimId) return HookResult.Handled;
             // „Csak fejlövés” kör: más találat nem sebez.
             if (duel.Loadout.Special == ArenaSpecial.HeadshotOnly && info.GetHitGroup() != HitGroup_t.HITGROUP_HEAD) return HookResult.Handled;
-            // Pisztolykörben az első fejlövés nem öl (PistolHeadshot.cs).
-            GuardHeadshot(victimPawn, victimId, attackerId, duel, info);
             return HookResult.Continue;
         }
         catch (Exception)

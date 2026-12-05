@@ -55,8 +55,6 @@
   "cs2hun.arena_no_queue": "Itt nincs várólista: a párbaj után rögtön jön az új ellenfél. Szünet: {lime}!afk",
   "cs2hun.arena_special_noscope_title": "NOSCOPE KÖR",
   "cs2hun.arena_special_headshot_title": "CSAK FEJLÖVÉS",
-  "cs2hun.arena_headshot_saved_victim": "Pisztolykör: {gold}{0}{default} fejlövése nem ölt meg, az első fejlövés itt nem halálos. {red}{1} HP{default} maradt.",
-  "cs2hun.arena_headshot_saved_attacker": "Pisztolykör: az első fejlövés nem halálos, {gold}{0}{default} {red}{1} HP{default}-val túlélte. Még egy találat kell.",
   "cs2hun.role_clan": "★ {0}",
   "cs2hun.role_owner": "TULAJ",
   "cs2hun.role_admin": "ADMIN",

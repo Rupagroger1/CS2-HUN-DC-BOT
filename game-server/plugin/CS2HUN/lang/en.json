@@ -55,8 +55,6 @@
   "cs2hun.arena_no_queue": "There is no queue here: a new opponent comes right after each duel. Take a break: {lime}!afk",
   "cs2hun.arena_special_noscope_title": "NO SCOPE ROUND",
   "cs2hun.arena_special_headshot_title": "HEADSHOT ONLY",
-  "cs2hun.arena_headshot_saved_victim": "Pistol round: {gold}{0}{default}'s headshot didn't kill you, the first headshot isn't lethal here. You have {red}{1} HP{default} left.",
-  "cs2hun.arena_headshot_saved_attacker": "Pistol round: the first headshot isn't lethal, {gold}{0}{default} survived with {red}{1} HP{default}. One more hit needed.",
   "cs2hun.role_clan": "★ {0}",
   "cs2hun.role_owner": "OWNER",
   "cs2hun.role_admin": "ADMIN",
