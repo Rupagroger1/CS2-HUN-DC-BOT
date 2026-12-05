@@ -638,6 +638,42 @@ Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem
     Check("teleport nélküli pályán semmi sem változik", SpawnBoxes.Empty.Real(inBox, true) == (inBox, false) && SpawnBoxes.Empty.Contains(-1000, 0, -216, 0) == null);
 }
 
+// --- Pisztolykörben az első fejlövés nem öl (Arena/HeadshotRule.cs, PistolHeadshot.cs; a tulajdonos, 2026-12-05) -------------
+{
+    var all = ArenaConfig.DefaultRounds();
+    Check("fejlövés: csak a 3 Pistol körben nem öl az első fejlövés (a Desert Eagle- és az R8-kör marad)",
+        all.Where(r => !r.HeadshotOneShot).Select(r => r.TSecondary).SequenceEqual(new[] { "weapon_usp_silencer", "weapon_deagle", "weapon_glock" })
+        && all.Where(r => !r.HeadshotOneShot).All(r => r.Category == "pistol" && r.CtSecondary == r.TSecondary)
+        && all.Single(r => r.Name == "Desert Eagle").HeadshotOneShot && all.Single(r => r.Name == "R8 Revolver").HeadshotOneShot);
+    var fromJson = System.Text.Json.JsonSerializer.Deserialize<ArenaRoundConfig>("{\"Name\":\"AK-47\"}")!;
+    Check("fejlövés: a beállítófájl köre a mező nélkül a régi (egy fejlövés ölhet)", fromJson.HeadshotOneShot);
+
+    // A játék kamu változata: a megemelt életerőből levonja a sebzést (fejlövés-szorzó és sisak már benne), és meghal, ha 0 alá ér.
+    (bool Protected, int After, bool Saved, bool Died) Shot(bool oneShot, bool head, bool hurt, int before, int damage)
+    {
+        if (!HeadshotRule.Protects(oneShot, head, hurt, before)) return (false, Math.Max(0, before - damage), false, before - damage <= 0);
+        var raised = before + HeadshotRule.Buffer - damage;
+        var lost = HeadshotRule.Damage(before, raised);
+        return (true, HeadshotRule.After(before, lost), HeadshotRule.Saved(before, lost), raised <= 0);
+    }
+    var deagle = Shot(false, true, false, 100, 235);
+    Check("fejlövés: Desert Eagle-fejlövés (235) a pisztolykörben 1 HP-t hagy, és szól a chat", deagle == (true, 1, true, false), deagle.ToString());
+    var uspHs = Shot(false, true, false, 100, 70);
+    Check("fejlövés: a sisakon át nem halálos USP-S-fejlövés (70) változatlan: 30 HP, nincs chat", uspHs == (true, 30, false, false), uspHs.ToString());
+    var noHelmet = Shot(false, true, false, 100, 140);
+    Check("fejlövés: sisak nélküli USP-S-fejlövés (140) sem öl: 1 HP", noHelmet == (true, 1, true, false), noHelmet.ToString());
+    var second = Shot(false, true, true, 30, 70);
+    Check("fejlövés: a második találat (az ellenfél már eltalálta) a szokásos: megöl", second == (false, 0, false, true), second.ToString());
+    var body = Shot(false, false, false, 100, 40);
+    Check("fejlövés: testlövés a pisztolykörben is a szokásos", body == (false, 60, false, false), body.ToString());
+    var rifle = Shot(true, true, false, 100, 111);
+    Check("fejlövés: más körben (pl. AK-47) egy fejlövés továbbra is öl", rifle == (false, 0, false, true), rifle.ToString());
+    var r8Hs = Shot(false, true, false, 100, 344);
+    Check("fejlövés: a legnagyobb pisztolysebzés (R8, sisak nélkül 344) sem viszi 0 alá a megemelt életerőt", r8Hs == (true, 1, true, false), r8Hs.ToString());
+    Check("fejlövés: ha a sebzés elmarad (más plugin megállította), az életerő a régi", HeadshotRule.After(100, HeadshotRule.Damage(100, 100 + HeadshotRule.Buffer)) == 100);
+    Check("fejlövés: halott vagy 0 életerejű áldozatot nem véd", !HeadshotRule.Protects(false, true, false, 0));
+}
+
 // --- A CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs; kamu pályák: BrandScenarios.cs) --------------------------------
 BrandScenarios.Run(Check);
 
