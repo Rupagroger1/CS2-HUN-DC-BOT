@@ -592,6 +592,7 @@ public sealed partial class CS2HUNPlugin
         {
             if (!string.IsNullOrWhiteSpace(weapon)) player.GiveNamedItem(weapon);
         }
+        RedeployWeapon(player, duel, loadout);
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
         // A sebzésjelentés is az új párbajtól számol (DamageReport.cs).
@@ -613,6 +614,33 @@ public sealed partial class CS2HUNPlugin
         SetArenaScore(player, arena.Number);
         if (!player.IsBot) ShowDuelCard(player, duel, arena.Number, opponent);
     }
+
+    // A fegyver újra előhúzva (2026-12-05, a tulajdonos képe: „ahogy fogja az ssg fegyvert, az a buggos”: az SSG 08 csöve
+    // szembe nézett, a két kéz széttárva, mint az előző kör R8 Revolverénél). A párbaj elején a játékos újraszületik, a
+    // plugin elveszi a játék adta fegyvereket, és odaadja a kör fegyverét; közben a skinplugin (WeaponPaints) is cseréli a
+    // fegyvert, és a kézben tartott fegyver mozdulata a régi maradhat. Ezért kicsivel utána a kés kerül elő, majd a kör
+    // fegyvere: a játék rendesen előhúzza, a saját mozdulatával. Csak embernél, és csak ha ugyanaz a párbaj megy még; a
+    // késkörben (nincs más fegyver) és a Zeus-körben (nincs kés) nem kell.
+    private void RedeployWeapon(CCSPlayerController player, ArenaDuel duel, ArenaLoadout loadout)
+    {
+        var main = !string.IsNullOrWhiteSpace(loadout.Primary) ? loadout.Primary : loadout.Secondary;
+        if (player.IsBot || !loadout.Knife || string.IsNullOrWhiteSpace(main)) return;
+        var id = ArenaId(player);
+        bool Same() => player.IsValid && player.PawnIsAlive && _duelOf.TryGetValue(id, out var now) && ReferenceEquals(now, duel) && !duel.Over;
+        AddTimer(RedeployDelay, () => ArenaSafely(() =>
+        {
+            if (!Same()) return;
+            player.ExecuteClientCommandFromServer("slot3");
+            AddTimer(RedeploySwitch, () => ArenaSafely(() =>
+            {
+                if (Same()) player.ExecuteClientCommandFromServer($"use {main}");
+            }));
+        }));
+    }
+
+    // A skinplugin a fegyver megkapása után kb. egy képkockán belül cseréli a fegyvert; ennyi idő után már a végleges van kézben.
+    private const float RedeployDelay = 0.3f;
+    private const float RedeploySwitch = 0.1f;
 
     // A kezdőpont valódi helye (a pálya teleportja után); ha nincs ilyen, maga a kezdőpont.
     private SpawnSpot PlaySpot(ArenaSpots arena, SpawnSpot spot)

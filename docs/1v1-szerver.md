@@ -403,6 +403,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           Páncél, sisak (`ArenaLoadout.cs`), a Pistol körök kivételével: ott nincs páncél és sisak (2026-12-05, a tulajdonos:
           „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”; a USP-S és a Glock-18 fejlövése sisakkal nem
           ölt). Aznap korábban (#307) a kérés félreértésével az ellenkezője ment ki (az első fejlövés nem ölt), az visszavonva.
+          A fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő van húzva (kés, majd a kör fegyvere;
+          `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
+          széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
