@@ -129,30 +129,23 @@ function drawTitle(ctx) {
     ctx.strokeText(text, 0, 0);
     ctx.restore();
   };
-  title('1V1 ARÉNA', 222, 156, [[0, '#ffffff'], [0.55, '#dbe8ff'], [1, '#8fb0e0']], 'rgba(120,170,255,0.55)');
-  title('VERSENY', 352, 136, [[0, '#fff1b8'], [0.5, '#ffc94a'], [1, '#e08a12']], 'rgba(255,180,40,0.45)');
+  title('1V1 ARÉNA', 240, 156, [[0, '#ffffff'], [0.55, '#dbe8ff'], [1, '#8fb0e0']], 'rgba(120,170,255,0.55)');
+  title('VERSENY', 370, 136, [[0, '#fff1b8'], [0.5, '#ffc94a'], [1, '#e08a12']], 'rgba(255,180,40,0.45)');
 
   // Arany vonal és a dátum.
   ctx.fillStyle = linear(ctx, x, 0, x + 420, 0, [[0, '#ffc94a'], [1, 'rgba(255,201,74,0)']]);
-  ctx.fillRect(x + 4, 390, 440, 3);
+  ctx.fillRect(x + 4, 408, 440, 3);
   ctx.font = '40px "Saira Condensed"';
   ctx.fillStyle = '#ffffff';
   ctx.letterSpacing = '2px';
-  ctx.fillText('TOP 3 NYER  ·  DECEMBER 26-IG', x + 4, 446);
+  ctx.fillText('TOP 3 NYER  ·  DECEMBER 26-IG', x + 4, 464);
   ctx.letterSpacing = '0px';
-  // A CS2HUN.HU nagyobb, világosabb és élesebb (a tulajdonos, 2026-12-05: „jobban legyen látható, egy kicsivel élesebb”):
-  // sötét kontúr a háttér ellen, finom kék fény, fehérhez közeli kék betű.
-  ctx.font = '36px "Saira Condensed"';
-  ctx.letterSpacing = '5px';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(5,12,26,0.85)';
-  ctx.strokeText('CS2HUN.HU', x + 4, 522);
-  ctx.shadowColor = 'rgba(120,180,255,0.55)';
-  ctx.shadowBlur = 10;
-  ctx.fillStyle = '#e4efff';
-  ctx.fillText('CS2HUN.HU', x + 4, 522);
-  ctx.shadowBlur = 0;
+  // A CS2HUN.HU a TOP 3 NYER sorral egyező stílusban, kicsit kisebben (a tulajdonos, 2026-12-05: „legyen hasonló a
+  // TOP 3 NYER felirathoz, csak kicsivel kisebb … fontos az összhang”).
+  ctx.font = '31px "Saira Condensed"';
+  ctx.fillStyle = '#ffffff';
+  ctx.letterSpacing = '2px';
+  ctx.fillText('CS2HUN.HU', x + 4, 526);
   ctx.letterSpacing = '0px';
   ctx.restore();
 }
@@ -182,16 +175,11 @@ function drawPrize(ctx, prize, image) {
   ctx.font = `${first ? 64 : 52}px "Saira Condensed"`;
   ctx.fillStyle = linear(ctx, 0, y + 8, 0, y + 70, [[0, '#ffffff'], [1, color]]);
   ctx.fillText(`${prize.place}.`, cx, y + (first ? 70 : 60));
-  // A HELYEZETT nagyobb és élesebb (a tulajdonos, 2026-12-05: „nem lehet jól kiolvasni”): vastag, keskeny betű,
-  // a helyezés színénél világosabb, sötét kontúrral.
-  ctx.font = `${first ? 28 : 24}px "Saira Condensed"`;
-  ctx.letterSpacing = '4px';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(5,12,26,0.8)';
-  ctx.strokeText('HELYEZETT', cx + 2, y + (first ? 102 : 89));
-  ctx.fillStyle = linear(ctx, 0, y + 78, 0, y + 100, [[0, '#ffffff'], [1, color]]);
-  ctx.fillText('HELYEZETT', cx + 2, y + (first ? 102 : 89));
+  // A HELYEZETT a TOP 3 NYER sorral egyező stílusban (fehér, keskeny vastag betű), kisebben (a tulajdonos, 2026-12-05).
+  ctx.font = `${first ? 24 : 22}px "Saira Condensed"`;
+  ctx.fillStyle = '#ffffff';
+  ctx.letterSpacing = '2px';
+  ctx.fillText('HELYEZETT', cx + 1, y + (first ? 98 : 87));
   ctx.letterSpacing = '0px';
   // A skin: a kártyánál szélesebb is lehet (kilóg a keretből), alatta árnyék.
   const imgW = w * (first ? 1.5 : 1.46);
