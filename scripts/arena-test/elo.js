@@ -1162,6 +1162,52 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('nullázás után a felhívás-előnézet már nem figyelmeztet', !JSON.stringify(after5.replies.at(-1)).includes('elo-nullazas'));
     }
 
+    // A nyitási nullázás a bot indulásakor, egyszer (services/arenaLaunchReset.js; a tulajdonos, 2026-12-05: „mindenkinek
+    // nullázd az ELO-ját a toplistában mindenhol”), utána azonnali frissítés (állapotkártya, weboldal, profilok).
+    {
+      const { runLaunchResetOnce } = require(src('services/arenaLaunchReset.js'));
+      const g6 = `${guildId}-nyitasi-nullazas`;
+      const r6 = new ArenaRatings({ guildId: g6, seasonStart: String(Date.now() - 120_000), backup: async () => {} });
+      await r6.ensureSeason();
+      for (let i = 0; i < 11; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await r6.recordDuel({ winner: A, loser: B, weapon: 'ak47', eventKey: `nyn-${i}` });
+      }
+      const calls = [];
+      const fakeClient = {
+        arenaRatings: r6,
+        arenaServer: { refreshTopThree: async () => calls.push('top'), updateCard: async ({ force }) => calls.push(`card:${force}`) },
+        websiteSync: { runOnce: async () => calls.push('web') },
+        arenaWebsite: { profilesOnce: async () => { calls.push('profiles'); throw new Error('próba: a weboldal nem elérhető'); } },
+      };
+      await env.advance(1000);
+      const first = await runLaunchResetOnce(fakeClient);
+      const rows6 = await raw().all('SELECT elo, wins, losses FROM arena_players WHERE guild_id = ?', g6);
+      check('nyitási nullázás: indításkor mindenki 0 ELO, 0–0, és rögtön frissül a kártya, a weboldal és a profilok (hiba esetén is végigmegy)',
+        first.status === 'reset' && first.result.ranked === 2 && rows6.every((r) => Number(r.elo) === 0 && Number(r.wins) === 0 && Number(r.losses) === 0)
+        && calls.join(',') === 'top,card:true,web,profiles' && (await r6.getLeaderboard(10)).length === 0 && (await r6.getLatestDuels(8)).length === 0,
+        JSON.stringify({ first, calls }));
+      await env.advance(1000);
+      await r6.recordDuel({ winner: B, loser: A, weapon: 'ak47', eventKey: 'nyn-uj' });
+      const restarted6 = new ArenaRatings({ guildId: g6, seasonStart: String(Date.now() - 120_000), backup: async () => {} });
+      const second = await runLaunchResetOnce({ ...fakeClient, arenaRatings: restarted6 });
+      const bela6 = await raw().get('SELECT elo, wins FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g6, ID.bela);
+      check('nyitási nullázás: a következő újraindításkor már nem fut le (a nyitás utáni párbaj megmarad)',
+        second.status === 'already-done' && Number(bela6.wins) === 1 && Number(bela6.elo) > 0, JSON.stringify({ second, bela6 }));
+      const g7 = `${guildId}-kezi-utan`;
+      const r7 = new ArenaRatings({ guildId: g7, seasonStart: String(Date.now() - 120_000), backup: async () => {} });
+      await r7.ensureSeason();
+      await r7.recordDuel({ winner: A, loser: B, weapon: 'ak47', eventKey: 'ku-1' });
+      await r7.resetAllRatings({ reason: 'próba: kézi' });
+      await env.advance(1000);
+      await r7.recordDuel({ winner: A, loser: B, weapon: 'ak47', eventKey: 'ku-2' });
+      const fresh7 = new ArenaRatings({ guildId: g7, seasonStart: String(Date.now() - 120_000), backup: async () => {} });
+      const skipped = await runLaunchResetOnce({ arenaRatings: fresh7 });
+      const anna7 = await raw().get('SELECT wins FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g7, ID.anna);
+      check('nyitási nullázás: ha az /admin paranccsal már nulláztak, nem nulláz még egyszer', skipped.status === 'skipped-manual' && Number(anna7.wins) === 1,
+        JSON.stringify({ skipped, anna7 }));
+    }
+
   });
 
   finish();

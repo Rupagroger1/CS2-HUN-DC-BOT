@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { ButtonStyle, MessageFlags } = require('discord.js');
 const launchAnnouncement = require('../services/arenaLaunchAnnouncement');
+const { refreshEverywhere } = require('../services/arenaLaunchReset');
 const access = require('./access');
 const actions = require('./actions');
 const ui = require('./ui');
@@ -110,6 +111,7 @@ async function handleComponent(interaction) {
   await interaction.deferUpdate();
   try {
     const result = await ratings.resetAllRatings({ reason: '1v1: ELO-nullázás a nyilvános nyitás előtt' });
+    await refreshEverywhere(interaction.client);
     await actions.logAdmin(interaction.client, interaction.guild, interaction.user.id, 'arena elo-nullazas', {
       metadata: { players: result.players, ranked: result.ranked, topElo: result.topElo, backup: result.backup },
     }).catch(() => {});
@@ -120,7 +122,7 @@ async function handleComponent(interaction) {
         ui.line('Játékos', `${ui.formatNumber(result.players)} (ebből a toplistán volt: ${ui.formatNumber(result.ranked)})`),
         ui.line('Előtte a legjobb', `${ui.formatNumber(result.topElo)} ELO`),
         ui.line('Mentés', result.backup),
-        '-# A toplista és a weboldal a következő frissítéskor (pár perc) üres lesz; a játékszerveren a következő párbajtól 0-ról számol.',
+        '-# Az állapotkártya, a weboldal toplistája és a profilok frissítve; a játékszerver fél percen belül 0-t mutat.',
       ]],
     }));
   } catch (error) {

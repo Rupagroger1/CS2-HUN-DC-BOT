@@ -1170,6 +1170,12 @@ Marble Fade, 🥉 AWP | Duality. Minimum párbajszám a nyereményhez nincs (a t
 
 Ajánlott sorrend: próba a config szobába ping nélkül → `elo-nullazas` → kiküldés a bejelentések csatornába pinggel.
 
+**A nyitási nullázás megtörtént magától** (a tulajdonos kérése, 2026-12-05: „mindenkinek nullázd az ELO-ját a toplistában
+mindenhol”): a bot a telepítés utáni első indulásakor egyszer lefuttatja (`src/services/arenaLaunchReset.js`, jelzője az
+`app_state` `arena_launch_reset:<szerver>` kulcsa), utána azonnal frissíti az állapotkártyát, a weboldal toplistáját és a
+profilokat. Ha előtte már volt kézi nullázás, kimarad. Az `/admin aréna elo-nullázás` ezután is használható, és ugyanígy
+mindenhol azonnal frissít.
+
 ## 4. Kihívás (`/kihívás`)
 
 Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a tulajdonos kérése, 2026-11-18).

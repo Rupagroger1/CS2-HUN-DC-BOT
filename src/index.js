@@ -1462,6 +1462,7 @@ const websiteSync = new WebsiteSyncService(client, {
   hiddenUserIds: process.env.WEBSITE_HIDDEN_USER_IDS,
   runtimeState,
 });
+client.websiteSync = websiteSync;
 // A weboldalas rangkártya-szerkesztő (cs2hun.hu/kartya): ugyanaz a cím és titok, mint a weboldal-szinkroné.
 const cardEditor = new CardEditorRelay(client, {
   guildId: process.env.GUILD_ID ?? null,
@@ -2016,6 +2017,12 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
+  // A nyilvános nyitás előtti ELO-nullázás, egyszer (services/arenaLaunchReset.js; a tulajdonos kérése, 2026-12-05).
+  runStartupBackground('1v1 nyitási ELO-nullázás', async () => {
+    const { status, result } = await require('./services/arenaLaunchReset').runLaunchResetOnce(readyClient);
+    if (status === 'skipped-manual') console.log('1v1: a nyitási nullázás kimarad, az /admin paranccsal már megtörtént.');
+    else if (status === 'reset') console.log(`1v1: nyitási ELO-nullázás kész (${result.players} játékos, mentés: ${result.backup}).`);
+  });
   runStartupBackground('1v1 kihívások', async () => {
     require('./commands/kihivas').attach(readyClient, arenaChallenges);
     arenaChallenges.start();
