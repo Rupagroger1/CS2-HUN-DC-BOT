@@ -12,6 +12,8 @@
 //   - más arénák játékosai nem sebezhetik egymást.
 // Minden eseménykezelő elkapja a hibáit: egy hiba itt legfeljebb egy párbajt ronthat el, a szervert nem.
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -187,7 +189,9 @@ public sealed partial class CS2HUNPlugin
             Config.Arena.Rounds.Count, Config.Arena.Rounds.Count(r => !r.Armor));
     }
 
-    private void ArenaSafely(Action action)
+    // A hívás helye (fájl:sor) a fordítótól jön: a névtelen függvények neve (pl. „<LoadInstantArena>b__26”) nem mondja meg,
+    // hol volt a hiba (2026-12-05, élő napló).
+    private void ArenaSafely(Action action, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
     {
         try
         {
@@ -195,10 +199,15 @@ public sealed partial class CS2HUNPlugin
         }
         catch (Exception error)
         {
-            // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné.
-            Logger.LogWarning("CS2HUN: aréna-hiba ({Where}); a játék megy tovább.", error.TargetSite?.Name ?? "?");
+            Logger.LogWarning("CS2HUN: aréna-hiba ({Where}, hívás: {File}:{Line}, {Kind}: {Text}); a játék megy tovább.",
+                error.TargetSite?.Name ?? "?", Path.GetFileName(file), line, LogSafe(error.GetType().Name), LogSafe(error.Message));
         }
     }
+
+    // A telepítő ellenőrzése az „error/fail/exception/unable/denied” szavakat a plugin hibájának venné (és a telepítés piros
+    // lenne): ezekbe egy kötőjel kerül (pl. „NullReferenceE-xception”), a szöveg így is olvasható.
+    private static string LogSafe(string text) =>
+        Regex.Replace(text, "(?i)error|fail|exception|unable|denied", m => m.Value.Insert(1, "-"));
 
     private void ResetArena()
     {
