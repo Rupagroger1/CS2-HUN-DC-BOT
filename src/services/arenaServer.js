@@ -39,7 +39,8 @@ const OFFLINE_AFTER_FAILURES = 2;
 const CARD_REFRESH_MS = 10 * 60_000;
 // A kártya kinézetének változata: ha a mentett kártya régebbi, egyszer lekerül, és egy új, teljes kártya megy ki helyette
 // (2026-12-04: a régi, többször szerkesztett üzenetből az asztali Discordban csak a gombok látszottak).
-const CARD_LAYOUT_VERSION = 2;
+// 3: 2026-12-05, a szezon neve és az alsó számok nélkül (a tulajdonos: „küldd újra”).
+const CARD_LAYOUT_VERSION = 3;
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
@@ -362,7 +363,6 @@ class ArenaServerService {
     }
 
     const fields = [{ name: 'Csatlakozás · CS2 konzol (~)', value: `\`\`\`connect ${this.displayAddress}\`\`\`` }];
-    const season = this.ratings?.currentSeason?.()?.label ?? null;
     if (this.ratings) {
       const board = this.board.top.length ? this.board.top : this.topThree;
       const top = board.slice(0, CARD_TOP).map((player, index) => {
@@ -372,7 +372,8 @@ class ArenaServerService {
       });
       const minDuels = this.ratings.minDuels ?? 10;
       fields.push({
-        name: season ? `Toplista · ${season}` : 'Toplista',
+        // A szezon neve nem látszik a kártyán (2026-12-05, a tulajdonos: „ne legyen ott sehol sem az, hogy: 1. szezon”).
+        name: 'Toplista',
         value: top.length
           ? [...top, `-# ${Math.max(this.board.ranked, top.length)} játékos a toplistán · ${minDuels} párbaj után kerülsz fel`].join('\n')
           : `Még senki sincs a listán: ${minDuels} párbaj után kerülsz fel.`,
@@ -401,7 +402,7 @@ class ArenaServerService {
     embed.addFields(fields);
     // A „Tudnivalók” rész 2026-12-04-én lekerült (a tulajdonos: „ez a tudnivalók rész nem kell”), 2026-12-05-én pedig az
     // alsó számok (párbajok 24 óra alatt, toplistán, szezon) és a „cs2hun.hu/1v1 · frissítve” lábléc (a tulajdonos képe:
-    // „ezt a részt töröld, nem kell”; a szezon a toplista címében, a toplistások száma a toplista alatt megmarad).
+    // „ezt a részt töröld, nem kell”; a toplistások száma a toplista alatt megmarad).
     return { embeds: [embed], components: [this.linkRow()] };
   }
 
