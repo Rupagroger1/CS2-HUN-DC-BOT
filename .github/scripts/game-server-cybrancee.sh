@@ -2230,6 +2230,19 @@ arena_line() {
   read_file "${css_log_dir}/${name}" | grep -F "CS2HUN: ${map}: " | grep -E ' aréna \(' | tail -n 1 | sed -E 's/^.*CS2HUN: //' || true
 }
 
+# A CS2HUN.HU felirat naplósorai az adott pálya legutóbbi betöltése után (elhelyezés, jelöltek, falprofil), IP-címek nélkül.
+# 2026-12-05: a „console” csak a napló utolsó 25 sorát mutatja, és a kipróbálás utáni visszaváltás ezeket kitolta onnan.
+brand_lines() {
+  local map="$1" newest name
+  newest="$(newest_css_log)"
+  name="${newest%%$'\t'*}"
+  [[ -n "$name" && "$name" != "null" ]] || return 0
+  read_file "${css_log_dir}/${name}" \
+    | awk -v key="CS2HUN: ${map}: " '/CS2HUN: [^ ]+: [0-9]+ aréna \(/ { on = index($0, key) > 0; if (on) n = 0 } on { buf[++n] = $0 } END { for (i = 1; i <= n; i++) print buf[i] }' \
+    | grep -F "CS2HUN: felirat" | head -n 20 | sed -E 's/^.*CS2HUN: //' | cut -c1-3000 \
+    | sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' | sed 's/^/    | /' || true
+}
+
 try_map() {
   local ids="$VALUE" address info players bots humans id map from deadline line arenas collection nav problems
   if [[ ! "$ids" =~ ^[0-9]{6,12}(,[0-9]{6,12})*$ ]]; then
@@ -2297,6 +2310,7 @@ try_map() {
     [[ -z "$arenas" || "$arenas" -lt 4 ]] && problems+=" kevés aréna;"
     (( ${nav:-0} > 0 )) && problems+=" navigációs háló hibája (nem lép be bot);"
     echo "Pálya: ${map} (${id}) · ${line:-a CS2HUN nem írt aréna-sort} · navigációs háló hibasora: ${nav:-0}"
+    brand_lines "$map"
     # A talált sorok (legfeljebb 3, IP-címek nélkül), hogy látsszon, valódi hiba-e.
     if (( ${nav:-0} > 0 )); then
       grep -iE 're-export|nav ?mesh.*(differ|fail|missing|not found|out of date)|\.nav[^a-z].*(fail|missing|not found)' "$CONSOLE_CAPTURE" \
