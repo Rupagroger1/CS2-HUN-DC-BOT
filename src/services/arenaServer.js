@@ -28,6 +28,7 @@ const {
 } = require('./a2sQuery');
 const { mapLabel } = require('./arenaMapNames');
 const { tierOf } = require('./arenaTiers');
+const { CONTEST_END_MS } = require('./arenaLaunchAnnouncement');
 
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 20_000;
@@ -41,7 +42,11 @@ const CARD_REFRESH_MS = 10 * 60_000;
 // (2026-12-04: a régi, többször szerkesztett üzenetből az asztali Discordban csak a gombok látszottak).
 // 3: 2026-12-05, a szezon neve és az alsó számok nélkül (a tulajdonos: „küldd újra”).
 // 4: 2026-12-05, NAGYBETŰS cím, a nyitás után üres toplista (a tulajdonos: „ezt az üzenetet küld újra”).
-const CARD_LAYOUT_VERSION = 4;
+// 5: 2026-12-05, a tetején a verseny bannere (a tulajdonos: „küldd újra úgy, hogy a tetejébe belerakod ezt a képet”).
+const CARD_LAYOUT_VERSION = 5;
+// A decemberi verseny bannere a kártya tetején, a verseny végéig (services/arenaLaunchAnnouncement.js). A weboldalról jön
+// (scripts/render-arena-banner.js készíti), így a kártya szerkesztésekor nem kell újra feltölteni.
+const CONTEST_BANNER_PATH = '/img/arena/verseny-banner-1.jpg';
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
@@ -410,7 +415,20 @@ class ArenaServerService {
     // A „Tudnivalók” rész 2026-12-04-én lekerült (a tulajdonos: „ez a tudnivalók rész nem kell”), 2026-12-05-én pedig az
     // alsó számok (párbajok 24 óra alatt, toplistán, szezon) és a „cs2hun.hu/1v1 · frissítve” lábléc (a tulajdonos képe:
     // „ezt a részt töröld, nem kell”; a toplistások száma a toplista alatt megmarad).
-    return { embeds: [embed], components: [this.linkRow()] };
+    // A verseny alatt a tetején a banner (egy csak képből álló embed a kártya színében; az embedek sorrendben látszanak).
+    const banner = this.contestBannerUrl();
+    const embeds = banner ? [new EmbedBuilder().setColor(embed.data.color ?? null).setImage(banner), embed] : [embed];
+    return { embeds, components: [this.linkRow()] };
+  }
+
+  // A verseny bannerének címe a verseny végéig, utána null (a kártya magától kép nélkülire vált).
+  contestBannerUrl(now = this.now()) {
+    if (now >= CONTEST_END_MS) return null;
+    try {
+      return new URL(CONTEST_BANNER_PATH, this.pageUrl).toString();
+    } catch {
+      return null;
+    }
   }
 
   linkRow() {
@@ -444,6 +462,7 @@ class ArenaServerService {
       day: this.board.day,
       latest: this.board.latest.map((duel) => [duel.winnerId, duel.loserId, duel.occurredAt, duel.gain]),
       season: this.ratings?.currentSeason?.()?.label ?? null,
+      banner: this.contestBannerUrl(),
     });
   }
 
@@ -551,8 +570,8 @@ class ArenaServerService {
     let removed = 0;
     for (const message of recent.values()) {
       if (message.id === keepId || message.author?.id !== botId) continue;
-      const embed = message.embeds?.[0];
-      if (!embed || !titles.has(embed.title)) continue;
+      // A verseny alatt az első embed csak a banner: bármelyik embed címe számít.
+      if (!message.embeds?.some((embed) => titles.has(embed.title))) continue;
       // eslint-disable-next-line no-await-in-loop
       if (await message.delete().then(() => true).catch(() => false)) removed += 1;
     }
