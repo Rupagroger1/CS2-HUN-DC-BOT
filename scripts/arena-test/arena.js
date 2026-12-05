@@ -245,7 +245,7 @@ async function settle(promise) {
     const top = (message?.components ?? [])[0] ?? {};
     check('egyetlen V2-es doboz embed nélkül: felül a banner (a weboldalról), alatta a cím, csatolmány nincs', message.v2 === true
       && message.embedJson.length === 0 && (message.components ?? []).length === 1 && top.type === 17
-      && top.components?.[0]?.type === 12 && mediaUrls(message).join() === 'https://cs2hun.hu/img/arena/verseny-banner-1.jpg'
+      && top.components?.[0]?.type === 12 && mediaUrls(message).join() === 'https://cs2hun.hu/img/arena/verseny-banner-2.jpg'
       && textDisplays(message)[0]?.startsWith('## CS2 HUN 1V1 ARÉNA') && [...(message?.attachments?.values() ?? [])].length === 0,
       JSON.stringify(message?.components).slice(0, 400));
     {

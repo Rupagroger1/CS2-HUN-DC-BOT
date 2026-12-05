@@ -56,7 +56,7 @@ const CARD_REFRESH_MS = 10 * 60_000;
 const CARD_LAYOUT_VERSION = 6;
 // A decemberi verseny bannere a kártya tetején, a verseny végéig (services/arenaLaunchAnnouncement.js). A weboldalról jön
 // (scripts/render-arena-banner.js készíti), így a kártya szerkesztésekor nem kell újra feltölteni.
-const CONTEST_BANNER_PATH = '/img/arena/verseny-banner-1.jpg';
+const CONTEST_BANNER_PATH = '/img/arena/verseny-banner-2.jpg';
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
