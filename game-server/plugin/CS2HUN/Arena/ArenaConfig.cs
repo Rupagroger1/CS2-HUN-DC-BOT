@@ -12,9 +12,15 @@ public sealed class ArenaConfig
     // „gyorsabb, gördülékenyebb játékostalálás”).
     [JsonPropertyName("RespawnDelaySeconds")] public float RespawnDelaySeconds { get; set; } = 1f;
 
-    // Az előző ellenfelet csak ennyi várakozás után kapja vissza valaki, ha közben senki más nem szabadult fel (2026-12-04
-    // óta 2 mp, előtte 4); ha senki más nem játszik, rögtön (Matchmaker.cs).
+    // Régi beállítás (2026-12-05 óta nem használt; a szerver CS2HUN.json-jában maradhat): a visszavágó előtti várakozás
+    // 2 mp volt, ezért négy játékosnál mindig ugyanazok kerültek össze. Helyette: FreshOpponentWaitSeconds.
     [JsonPropertyName("RematchWaitSeconds")] public float RematchWaitSeconds { get; set; } = 2f;
+
+    // Az előző ellenfelet csak ennyi várakozás után kapja vissza valaki, ha közben senki más nem szabadult fel; ha már
+    // többször játszottak egymás ellen sorban, ennek a kétszerese (legfeljebb 10 mp; Matchmaker.cs). Ha senki más nem
+    // játszik (pl. ketten vannak), rögtön. 2026-12-05, a tulajdonos: „a párosítás fair legyen, de egy kicsit váltakozó,
+    // hogy ne mindig ugyanazzal dobjon össze”. Új kulcs, hogy a szerveren a régi 2 mp-es érték ne írja felül.
+    [JsonPropertyName("FreshOpponentWaitSeconds")] public float FreshOpponentWaitSeconds { get; set; } = 5f;
 
     // Egy párbaj legfeljebb ennyi másodperc; utána döntetlen, és mindketten új ellenfelet kapnak.
     [JsonPropertyName("DuelSeconds")] public int DuelSeconds { get; set; } = 60;

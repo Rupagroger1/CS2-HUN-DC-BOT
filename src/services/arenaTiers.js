@@ -1,6 +1,9 @@
 // Az 1v1 szerver rangjai az ELO-ból: ugyanazok a határok, mint a játékszerver pluginjában (SkillGroupElo) és a weboldalon
 // (website/public/site.js: TIER_LIMITS; a szerverre a game-server/configs/arena.json viszi fel). Ha a határok változnak,
-// mind a négyet frissíteni kell. 2026-12-04 óta az eleje gyorsabb: Silver I-től Silver Elite Masterig 50 pontonként (a
+// mind a négyet frissíteni kell. 2026-12-05 óta fokozatos (a tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver
+// Elite Masterig, utána már nehezedjen … szép fokozatosan, mint a játékban”): Silverben 40, Gold Novában 70, Master
+// Guardianben 90, Legendary Eagle-ben 110 pontonként, a Supreme 130, a Global Elite 150 ponttal feljebb (Gold Nova I 270-től,
+// Global Elite 1340-től); hozzá rangszorzó a pontokra (arenaRatings.js, scaledDelta). 2026-12-04 és 12-05 között: Silver I-től Silver Elite Masterig 50 pontonként (a
 // tulajdonos: „az elején hamarabb, könnyebben lehessen rangot lépni, mondjuk Silver Elite Masterig, utána maradhat így”),
 // onnan 100 pontonként (Gold Nova I 350-től, Global Elite 1450-től). 2026-12-03 és 12-04 között 0-tól, végig 100
 // pontonként (a tulajdonos: „túl hamar lehet rangot lépni és túl hamar lehet lebukni”; a párbaj is lassabb, K = 16);
@@ -9,7 +12,7 @@
 // Rangvédelem (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja RANK_PROTECTION ponttal a rang
 // határa alá kerül. A megszerzett rangot a bot tárolja (arena_players.rank_tier), és a játékos adataival együtt küldi a
 // weboldalnak és a játékszervernek (tier); a tierOf második paramétere ez.
-const TIER_LIMITS = [50, 100, 150, 200, 250, 350, 450, 550, 650, 750, 850, 950, 1050, 1150, 1250, 1350, 1450];
+const TIER_LIMITS = [40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 750, 840, 950, 1060, 1190, 1340];
 const RANK_PROTECTION = 25;
 const TIERS = [
   ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
