@@ -609,6 +609,35 @@ Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem
     PlayerRoles.Resolve(null, false, false, isVip: true) != PlayerRole.None && PlayerRoles.Resolve("admin", false, false, false) != PlayerRole.None
     && PlayerRoles.Resolve(null, true, false, false) == PlayerRole.Owner && PlayerRoles.Resolve(null, false, false, false) == PlayerRole.None);
 
+// --- A pálya alatti kezdődobozok (Arena/SpawnBoxes.cs): a játékos egyenesen az arénába kerül, és aki a dobozban
+// ragadt, kimenthető (2026-12-05, a tulajdonos képei, am_map: „fekete rubrikába rak, ahonnan nem tudok kimenni”) ----------
+{
+    // Mint az am_map-on: a kezdőpont a pálya alatt (z = −216) egy 64×64-es dobozban, a teleport célja az arénában (z = 32,
+    // 90°-os irány). A 2. teleport landmarkos, a 3. egy leesés elleni teleport az aréna alatt, kezdőpont nélkül.
+    var boxes = new SpawnBoxes(new[]
+    {
+        new SpawnBox(-1032, -32, -232, -968, 32, -160, -1000, 500, 32, 90),
+        new SpawnBox(968, -32, -232, 1032, 32, -160, 1000, 500, 32, 0, HasLandmark: true, LandmarkX: 1000, LandmarkY: 0, LandmarkZ: -216),
+        new SpawnBox(-2000, -2000, -900, 2000, 2000, -800, 0, 0, 32, 0),
+    });
+    var inBox = new SpawnSpot(1, true, -1000, 0, -216, 270);
+    var (real, moved) = boxes.Real(inBox, destYaw: true);
+    Check("kezdődoboz: a párbaj helye a teleport célja, a célentitás irányával", moved && real.X == -1000 && real.Y == 500 && real.Z == 32 && real.Yaw == 90 && real.Id == 1 && real.Ct,
+        $"{real}");
+    var (forSign, _) = boxes.Real(inBox, destYaw: false);
+    Check("kezdődoboz: a felirat a kezdőpont irányával számol (ahogy eddig)", forSign.Z == 32 && forSign.Yaw == 270, $"{forSign}");
+    var (landmarked, lm) = boxes.Real(new SpawnSpot(2, false, 1010, 5, -216, 180), destYaw: true);
+    Check("kezdődoboz landmarkkal: az eltolás és az irány marad", lm && landmarked.X == 1010 && landmarked.Y == 505 && landmarked.Z == 32 && landmarked.Yaw == 180, $"{landmarked}");
+    var (outside, notMoved) = boxes.Real(new SpawnSpot(3, true, 300, 300, 32, 0), destYaw: true);
+    Check("teleport-mezőn kívüli kezdőpont változatlan", !notMoved && outside.X == 300 && outside.Z == 32);
+    Check("kezdődoboz: aki a dobozban ragadt, megtalálható, és oda kerül, ahova a pálya teleportja tenné",
+        boxes.Contains(-990, 10, -216, 45) is { X: -1000, Y: 500, Z: 32, Yaw: 90 }, $"{boxes.Contains(-990, 10, -216, 45)}");
+    Check("kezdődoboz: az arénában álló játékos nincs dobozban", boxes.Contains(-1000, 500, 32, 0) == null);
+    Check("a leesés elleni teleport (kezdőpont nélkül) nem számít kezdődoboznak", boxes.Contains(0, 0, -850, 0) == null && boxes.WithSpawnCount == 2,
+        boxes.WithSpawnCount.ToString());
+    Check("teleport nélküli pályán semmi sem változik", SpawnBoxes.Empty.Real(inBox, true) == (inBox, false) && SpawnBoxes.Empty.Contains(-1000, 0, -216, 0) == null);
+}
+
 // --- A CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs; kamu pályák: BrandScenarios.cs) --------------------------------
 BrandScenarios.Run(Check);
 
