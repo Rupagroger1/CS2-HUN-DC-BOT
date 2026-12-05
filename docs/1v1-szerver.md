@@ -561,7 +561,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             „lyuk”, „kiugrás”, „takarva”, „szomszéd aréna”; az oldalfal közepének jelöltjei mindig), az első két aréna
             felirata, és (2026-12-05 óta) az első két aréna oldalfalainak függőleges profilja a közép vonalában („falprofil:
             1. aréna oldalfal- (padló 139): -40…90: 410, 100…190: -, …”: a padló fölötti magasságonként a fal távolsága, a
-            „-” nyílás, pl. ablak), így látszik, milyen magasan van az ablak vagy a párkány. Játékban a `!felirat` (root) a
+            „-” nyílás, pl. ablak), így látszik, milyen magasan van az ablak vagy a párkány. A `try-map` a betöltött pálya
+            feliratsorait is kiírja (a `console` csak a napló utolsó 25 sorát mutatja, és a visszaváltás kitolja őket). Játékban a `!felirat` (root) a
             legközelebbi felirat fajtáját, látszását és a fal–felirat hézagot is kiírja, a `!felirat oda` elé teleportál.
             Korábbi változatok: `above` (az aréna közepe fölött lebegve: „nagyon zavaró”), `floor` (a padlón a kezdőhelyek
             előtt: a ládák alá került), a 2026-12-01-es falmérés (csak a felirat közepén nézte a falat).
