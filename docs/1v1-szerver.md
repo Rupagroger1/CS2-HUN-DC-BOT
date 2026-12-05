@@ -502,7 +502,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               ember ellen két sorba tört (az „ELO” új sorba került). Azóta a felirat `fontSize-s` (12 px), a név
               `fontSize-ml` (20 px), az ELO `fontSize-sm` (16 px), a név legfeljebb 14 betű (eddig 16): egy sorban marad, a
               doboz alacsonyabb. A szünet alsó sora nagyobb (`fontSize-sm`, eddig `fontSize-s`) és rövidebb: „Mozdítsd meg
-              az egeret”.
+              az egeret”. Még aznap (a tulajdonos képe: „az ELLENFÉL feliratot csak akkor írja kicsibe, ha hosszú a név … így
+              nagyon kicsi és alig olvasható”): a méret a sor becsült szélességétől függ (`ArenaBanner.OpponentSizes`; a
+              tulajdonos képein mért betűszélességekkel): ami elfér, rendes méretben (felirat és ELO `fontSize-m`, név
+              `fontSize-l`), a hosszabb sor `fontSize-sm`, a még hosszabbnál a név `fontSize-ml`, a leghosszabbnál a felirat
+              `fontSize-s`.
             A régi leírás:
           - minden párbaj elején „ARÉNA 3 · AWP” (a fegyver neve fehérből borostyánra villan), alatta „Ellenfél: Matyi
             (1042 ELO)”; kint marad `Arena.InfoSeconds` ideig (alapból 3 mp, 2026-12-05 óta, a tulajdonos: „1-2 másodperccel
