@@ -111,7 +111,11 @@ class FakeMessage {
     if (initial || 'embeds' in body) this.embedJson = toJson(body.embeds ?? []);
     if (initial || 'components' in body) this.components = toJson(body.components ?? []);
     const files = body.files ?? [];
-    if (initial || Array.isArray(body.attachments)) this.attachments = new Collection();
+    // Mint a Discord: szerkesztéskor az `attachments` listában (id szerint) felsorolt régi csatolmányok megmaradnak, a többi lekerül.
+    if (initial || Array.isArray(body.attachments)) {
+      const keep = new Set((body.attachments ?? []).map((attachment) => attachment?.id).filter(Boolean));
+      this.attachments = new Collection([...this.attachments].filter(([id]) => keep.has(id)));
+    }
     for (const file of files) {
       const id = nextId();
       this.attachments.set(id, { id, name: file?.name ?? file?.data?.name ?? 'fajl', description: file?.description ?? null });
@@ -126,6 +130,11 @@ class FakeMessage {
     };
     const check = validatePayload(merged, `üzenet #${this.id}`);
     if (!check.ok) for (const problem of check.problems) this.world.problem(problem);
+    // Az `attachment://név` hivatkozásnak (képtár, bélyegkép, embed-kép) az üzenet egy csatolmányára kell mutatnia.
+    const names = new Set([...this.attachments.values()].map((file) => file.name));
+    for (const [, name] of JSON.stringify([this.components, this.embedJson]).matchAll(/"attachment:\/\/([^"]+)"/g)) {
+      if (!names.has(name)) this.world.problem(`üzenet #${this.id}: az attachment://${name} hivatkozáshoz nincs csatolmány`);
+    }
     this.history.push({ at: Date.now(), text: this.text() });
   }
 

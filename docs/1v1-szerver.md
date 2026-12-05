@@ -1167,6 +1167,9 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
   `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). Ha a toplistán még van valaki, az előnézet
   figyelmeztet, hogy előbb nullázz (a felhívás „mindenki 0 ELO-ról indul”-t ír).
 - A banner újrarajzolása: `node scripts/render-arena-banner.js` (a skinképek: `assets/event/arena-verseny/`).
+- A #1v1-szerver kártya tetején a verseny végéig ugyanez a PNG látszik csatolmányként (a weboldalról behúzott JPG a
+  tulajdonos szerint rosszabb minőségű volt). A fájlnévben a kép ujjlenyomata van: szerkesztéskor a feltöltött kép megmarad,
+  új banner telepítésekor magától cserélődik; december 26. 23:59 után a kép lekerül a kártyáról.
 
 Ajánlott sorrend: próba a config szobába ping nélkül → `elo-nullazas` → kiküldés a bejelentések csatornába pinggel.
 

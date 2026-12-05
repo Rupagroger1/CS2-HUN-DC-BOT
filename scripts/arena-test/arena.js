@@ -241,20 +241,29 @@ async function settle(promise) {
     check('online, pálya (olvasható névvel: aim_redline_fp → Redline), létszám (bot nélkül), emoji nélkül', /\*\*Online\*\* · Redline · 2 \/ 20 játékos \(\+1 bot\)/.test(text)
       && !/aim_redline_fp/.test(text) && !/\p{Extended_Pictographic}/u.test(text), text);
     // 2026-12-04: kép nélküli, letisztult kártya (a tulajdonos kérése); 2026-12-05-től egyetlen Components V2-es doboz, mint
-    // a bejelentések, a verseny végéig felül a verseny bannerével (a weboldalról; csatolmány nincs).
+    // a bejelentések, a verseny végéig felül a verseny bannerével: ugyanaz a PNG csatolmányként, mint a felhívásban (a weboldalról
+    // behúzott JPG a tulajdonos szerint rosszabb minőségű volt).
     const top = (message?.components ?? [])[0] ?? {};
-    check('egyetlen V2-es doboz embed nélkül: felül a banner (a weboldalról), alatta a cím, csatolmány nincs', message.v2 === true
+    const files = [...(message?.attachments?.values() ?? [])];
+    const bannerName = files[0]?.name ?? '';
+    check('egyetlen V2-es doboz embed nélkül: felül a banner csatolt PNG-ként, alatta a cím', message.v2 === true
       && message.embedJson.length === 0 && (message.components ?? []).length === 1 && top.type === 17
-      && top.components?.[0]?.type === 12 && mediaUrls(message).join() === 'https://cs2hun.hu/img/arena/verseny-banner-2.jpg'
-      && textDisplays(message)[0]?.startsWith('## CS2 HUN 1V1 ARÉNA') && [...(message?.attachments?.values() ?? [])].length === 0,
-      JSON.stringify(message?.components).slice(0, 400));
+      && top.components?.[0]?.type === 12 && files.length === 1 && /^arena-verseny-[0-9a-f]{10}\.png$/.test(bannerName)
+      && mediaUrls(message).join() === `attachment://${bannerName}`
+      && textDisplays(message)[0]?.startsWith('## CS2 HUN 1V1 ARÉNA'),
+      JSON.stringify({ files, components: message?.components }).slice(0, 400));
     {
+      const { BANNER_PATH } = require(src('services/arenaLaunchAnnouncement.js'));
+      const sent = arena.buildCardPayload();
+      const data = sent.files[0]?.attachment;
+      check('a csatolt kép a felhívás bannere (3840×1500-as PNG)', Buffer.isBuffer(data) && data.equals(require('node:fs').readFileSync(BANNER_PATH))
+        && data.readUInt32BE(16) === 3840 && data.readUInt32BE(20) === 1500);
       const realNow = arena.now;
       arena.now = () => Date.parse('2026-12-27T00:00:00+01:00');
-      const after = arena.buildCardPayload();
+      const after = arena.buildCardPayload(arena.getStatus(), { existing: message });
       arena.now = realNow;
-      check('a verseny vége (dec. 26. 23:59) után a banner magától lekerül', !JSON.stringify(after.components).includes('verseny-banner')
-        && arena.contestBannerUrl(Date.parse('2026-12-26T23:58:00+01:00')) !== null);
+      check('a verseny vége (dec. 26. 23:59) után a banner magától lekerül (a csatolmánnyal együtt)', !JSON.stringify(after.components).includes('attachment://')
+        && after.files.length === 0 && after.attachments.length === 0 && arena.contestBanner(Date.parse('2026-12-26T23:58:00+01:00')) !== null);
     }
     const playing = cardField(message, 'Most a szerveren') ?? '';
     check('a fent lévők pont szerint, a még csatlakozó (üres nevű) nélkül', /^`1\.` Kovács Bence · \*\*12\*\* pont/.test(playing)
@@ -282,9 +291,23 @@ async function settle(promise) {
     await env.until(async () => { await tickReal(); return message.history.length > editsBefore && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     const updated = message.text();
     check('változáskor ugyanaz az üzenet frissül', card().length === 1 && message.history.length === editsBefore + 1, String(message.history.length));
+    const keptFiles = [...message.attachments.values()];
+    check('szerkesztéskor a banner nem töltődik fel újra: ugyanaz a csatolmány marad', keptFiles.length === 1 && keptFiles[0].id === files[0]?.id
+      && mediaUrls(message).join() === `attachment://${bannerName}`, JSON.stringify(keptFiles));
     const updatedPlaying = cardField(message, 'Most a szerveren') ?? '';
     check('az új sorrend és pontszám; a név formázása kikapcsolva, említés nincs', /^`1\.` \\\*\\\*Admin\\\*\\\* @everyone 'x' · \*\*20\*\* pont/.test(updatedPlaying)
       && /`2\.` Kovács Bence · \*\*15\*\* pont/.test(updatedPlaying) && !/\*\*Admin\*\*(?!\\)/.test(updated), updatedPlaying);
+
+    // Ha a Discord a megtartott csatolmányra hivatkozó szerkesztést elutasítaná (Invalid Form Body), egyszer újrafeltölti.
+    world.failApi('edit', { times: 1, code: 50035, status: 400, message: 'Invalid Form Body' });
+    server.players[0].score = 14;
+    const editsMid = message.history.length;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return message.history.length > editsMid && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const reFiles = [...message.attachments.values()];
+    check('elutasított megtartásnál újrafeltöltés: egy (új) banner-csatolmány, a kártya frissült', reFiles.length === 1 && reFiles[0].id !== files[0]?.id
+      && reFiles[0].name === bannerName && /\*\*14\*\* pont/.test(message.text()) && card().length === 1
+      && warnings().some((line) => line.includes('újrafeltöltés')), JSON.stringify({ reFiles, warnings: warnings() }));
   });
 
   await section('A6 egy elveszett válasz még nem offline, kettő már igen', async () => {
