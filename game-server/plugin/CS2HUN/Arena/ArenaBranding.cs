@@ -163,7 +163,7 @@ public sealed partial class CS2HUNPlugin
                 if (!hitSomething) return new RayHit(hit.IsAllSolid, 1f, new V3());
                 var n = hit.Normal;
                 return new RayHit(false, hit.Fraction, new V3(n.X, n.Y, n.Z));
-            }, width, height);
+            }, width, height, settings.MapSigns != null && settings.MapSigns.TryGetValue(Server.MapName, out var preferred) ? preferred : null);
             var watch = Stopwatch.StartNew();
             var plan = planner.Plan(_brandArenas);
             _brandSigns = plan.OrderBy(p => p.Key).Select(p => p.Value).ToList();
