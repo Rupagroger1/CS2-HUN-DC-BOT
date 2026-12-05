@@ -61,6 +61,14 @@ public sealed partial class CS2HUNPlugin
     private int _duelsStarted;
     private long _arenaReportAt;
     private readonly Dictionary<ulong, long> _visibilityLoggedAt = new();
+    // A párbaj helyei a pálya teleportja után (aréna sorszáma → a valódi helyek; SpawnBoxes.cs), és ahova a párbajozót
+    // tettük (a kimentéshez). Kezdődobozban mióta van (a nem párbajozó játékosnál a pálya teleportjának 1 mp jár).
+    private Dictionary<int, ArenaSpots> _playArenas = new();
+    private readonly Dictionary<ulong, SpawnSpot> _duelTarget = new();
+    private readonly Dictionary<ulong, long> _inBoxSince = new();
+    private readonly Dictionary<ulong, long> _equipWaitSince = new();
+    private long _rescueLoggedAt;
+    private int _rescued;
     private static long NowMs => Environment.TickCount64;
 
     private void LoadInstantArena()
@@ -80,6 +88,8 @@ public sealed partial class CS2HUNPlugin
         RegisterListener<Listeners.OnTick>(() =>
         {
             if (!MapReady) return;
+            // A CS2 ne indítsa újra a meccset, amikor egy kiürült csapatba újra kerül valaki (lásd KeepMatchStarted).
+            KeepMatchStarted();
             NoScopeTick();
             // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
             ArenaSafely(CenterTick);
@@ -105,6 +115,13 @@ public sealed partial class CS2HUNPlugin
         }, HookMode.Pre);
         RegisterEventHandler<EventPlayerSpawn>((@event, _) => { ArenaSafely(() => OnArenaSpawn(@event)); return HookResult.Continue; });
         RegisterEventHandler<EventRoundStart>((_, _) => { ArenaSafely(OnArenaRoundStart); return HookResult.Continue; });
+        // A kör vége a naplóba (az okával): így kiderül, ha a CS2 mégis újraindítja a kört (pl. „Meccs kezdetéig”).
+        RegisterEventHandler<EventRoundEnd>((@event, _) =>
+        {
+            ArenaSafely(() => Logger.LogInformation("CS2HUN: aréna: kör vége (ok: {Reason}, {Message}), {Players} játékos.",
+                @event.Reason, @event.Message ?? "", ArenaPlayers().Count()));
+            return HookResult.Continue;
+        });
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             var player = @event.Userid;
@@ -194,6 +211,12 @@ public sealed partial class CS2HUNPlugin
         ResetNoBotMap();
         if (Config.Arena.FillBot) Server.ExecuteCommand("bot_quota 0");
         _visibilityLoggedAt.Clear();
+        _playArenas = new Dictionary<int, ArenaSpots>();
+        _spawnBoxes = SpawnBoxes.Empty;
+        _duelTarget.Clear();
+        _inBoxSince.Clear();
+        _equipWaitSince.Clear();
+        _rulesProxy = null;
         // A pályaváltás az entitásokat úgyis törli; a lista ürül.
         _brandTexts.Clear();
         _brandSparkles.Clear();
@@ -212,7 +235,11 @@ public sealed partial class CS2HUNPlugin
             }
         }
         _arenaList = ArenaLayout.Build(spots);
-        Logger.LogInformation("CS2HUN: {Map}: {Arenas} aréna ({Spots} kezdőpontból).", Server.MapName, _arenaList.Count, spots.Count);
+        // A párbajhoz a valódi helyek: ahol a kezdőpont a pálya alatti kezdődobozban van, ott oda, ahova a pálya
+        // teleportja dobná (SpawnBoxes.cs); a plugin egyenesen oda teszi a játékost.
+        _playArenas = EffectiveArenas(_arenaList, destYaw: true).ToDictionary(a => a.Number);
+        Logger.LogInformation("CS2HUN: {Map}: {Arenas} aréna ({Spots} kezdőpontból){Boxes}.", Server.MapName, _arenaList.Count, spots.Count,
+            _teleportedSpawns > 0 ? $"; {_teleportedSpawns} kezdőpont a pálya alatti dobozban ({_spawnBoxes.WithSpawnCount} kezdődoboz): a játékos egyenesen az arénába kerül" : "");
         // A CS2HUN.HU felirat az arénák fölé (ArenaBranding.cs).
         PlaceBranding();
         // Aki már fent van (pl. újratöltés), a várakozók közé.
@@ -326,6 +353,8 @@ public sealed partial class CS2HUNPlugin
         // Aki a párbajaiban sokáig nem mozdul, szünetre kerül (DuelWatch.cs).
         WatchIdle(now);
         WatchIdleReturn(now);
+        // Aki a pálya alatti kezdődobozban ragadt, a helyére (SpawnBoxes.cs).
+        RescueFromSpawnBoxes(now);
         foreach (var player in ArenaPlayers())
         {
             if (_duelOf.ContainsKey(ArenaId(player)) && player.PlayerPawn.Value is { IsValid: true } pawn && player.PawnIsAlive)
@@ -437,10 +466,12 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna.",
-            _duelsStarted, _decalClears, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count);
         _duelsStarted = 0;
         _decalClears = 0;
+        _rescued = 0;
+        _commenceSkipped = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -546,7 +577,11 @@ public sealed partial class CS2HUNPlugin
         KeepVisible(player, pawn, checkModel: true);
         // Új párbaj, tiszta fal: a régi vér és golyónyom eltűnik, ahogy régen a kör elején (ArenaDecals.cs).
         ClearDecals(player);
-        pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
+        // Egyenesen az arénába, nem a pálya alatti kezdődobozba (SpawnBoxes.cs).
+        var target = PlaySpot(arena, spot);
+        _duelTarget[ArenaId(player)] = target;
+        _inBoxSince.Remove(ArenaId(player));
+        pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
         player.RemoveWeapons();
         // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus).
         if (loadout.Knife) player.GiveNamedItem("weapon_knife");
@@ -575,6 +610,111 @@ public sealed partial class CS2HUNPlugin
         // A TAB aréna szerint: az 1-es aréna felül (ArenaScoreboard.cs).
         SetArenaScore(player, arena.Number);
         if (!player.IsBot) ShowDuelCard(player, duel, arena.Number, opponent);
+    }
+
+    // A kezdőpont valódi helye (a pálya teleportja után); ha nincs ilyen, maga a kezdőpont.
+    private SpawnSpot PlaySpot(ArenaSpots arena, SpawnSpot spot)
+    {
+        if (!_playArenas.TryGetValue(arena.Number, out var real)) return spot;
+        foreach (var candidate in spot.Ct ? real.Ct : real.T)
+        {
+            if (candidate.Id == spot.Id) return candidate;
+        }
+        return spot;
+    }
+
+    // Kimentés a kezdődobozból (2026-12-05, a tulajdonos képei: „fekete rubrikába rak, ahonnan nem tudok kimenni”; a bot
+    // „bent van, de mégsincs bent a pályán”). Negyedmásodpercenként: aki él, és egy kezdődobozban van, az a helyére kerül:
+    // a párbajozó az arénájába (rögtön), más oda, ahova a pálya teleportja dobta volna (1 mp után, hogy a pálya maga
+    // intézhesse). A naplóba percenként legfeljebb egyszer.
+    private void RescueFromSpawnBoxes(long now)
+    {
+        foreach (var player in ArenaPlayers())
+        {
+            var id = ArenaId(player);
+            if (!player.PawnIsAlive || player.PlayerPawn.Value is not { IsValid: true } pawn || pawn.AbsOrigin is not { } at)
+            {
+                _inBoxSince.Remove(id);
+                _equipWaitSince.Remove(id);
+                continue;
+            }
+            if (_placeOnSpawn.ContainsKey(id))
+            {
+                // A helyére tevés (Equip) a következő képkockán jön; ha 1 mp alatt sem jött (pl. elmaradt az újraéledés
+                // eseménye), most.
+                _inBoxSince.Remove(id);
+                if (!_equipWaitSince.TryGetValue(id, out var waiting)) { _equipWaitSince[id] = now; continue; }
+                if (now - waiting < 1000) continue;
+                _equipWaitSince.Remove(id);
+                Logger.LogWarning("CS2HUN: aréna: {Name} 1 mp után sem került a párbaja helyére; most odatéve.", player.PlayerName);
+                Equip(player);
+                continue;
+            }
+            _equipWaitSince.Remove(id);
+            if (_spawnBoxes.WithSpawnCount == 0) continue;
+            if (_spawnBoxes.Contains(at.X, at.Y, at.Z, pawn.AbsRotation?.Y ?? 0f) is not { } lifted)
+            {
+                _inBoxSince.Remove(id);
+                continue;
+            }
+            SpawnSpot target;
+            if (_duelOf.ContainsKey(id) && _duelTarget.TryGetValue(id, out var duelSpot))
+            {
+                target = duelSpot;
+            }
+            else
+            {
+                if (!_inBoxSince.TryGetValue(id, out var since)) { _inBoxSince[id] = now; continue; }
+                if (now - since < 1000) continue;
+                target = lifted;
+            }
+            _inBoxSince.Remove(id);
+            pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
+            _rescued += 1;
+            if (now - _rescueLoggedAt < 60_000) continue;
+            _rescueLoggedAt = now;
+            Logger.LogWarning("CS2HUN: aréna: {Name} a pálya alatti kezdődobozban volt ({X:0},{Y:0},{Z:0}); a helyére téve ({Where}).",
+                player.PlayerName, at.X, at.Y, at.Z, _duelOf.ContainsKey(id) ? "a párbaja arénájába" : "ahova a pálya teleportja tette volna");
+        }
+    }
+
+    // A CS2 „Game Commencing” szabálya: ha valamelyik csapat kiürül, a játék megjegyzi (m_bFirstConnected = false), és amikor
+    // újra mindkét csapatban van játékos, 3 mp-es visszaszámlálással („Meccs kezdetéig: 3…”) újraindítja a kört. Nálunk ez
+    // minden szünet (!afk, tétlenség) után megtörtént, amikor a bot visszajött (2026-12-05, a tulajdonos képe: „nem értem,
+    // miért van ilyen meccs kezdetéig való visszaszámláló”): a bot így kb. 10 mp-cel később érkezett, és a kör
+    // újraindulásakor mindenki a pálya alatti kezdődobozba került. Az arénában nincs „meccs”, ezért minden képkockán
+    // jelezzük a játéknak, hogy a meccs már elindult.
+    private CCSGameRulesProxy? _rulesProxy;
+    private long _rulesLookupAt;
+    private long _commenceLoggedAt;
+    private int _commenceSkipped;
+
+    private void KeepMatchStarted()
+    {
+        try
+        {
+            if (_rulesProxy is not { IsValid: true })
+            {
+                var now = NowMs;
+                if (now < _rulesLookupAt) return;
+                _rulesLookupAt = now + 1000;
+                _rulesProxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                if (_rulesProxy is not { IsValid: true }) return;
+            }
+            if (_rulesProxy.GameRules is not { } rules || rules.FirstConnected || rules.WarmupPeriod) return;
+            rules.FirstConnected = true;
+            // Csak akkor számít, ha mindkét csapatban van játékos (különben a játék úgysem indítaná újra).
+            if (rules.NumSpawnableTerrorist <= 0 || rules.NumSpawnableCT <= 0) return;
+            _commenceSkipped += 1;
+            var at = NowMs;
+            if (at - _commenceLoggedAt < 60_000) return;
+            _commenceLoggedAt = at;
+            Logger.LogInformation("CS2HUN: aréna: a CS2 újraindította volna a meccset (újra mindkét csapatban van játékos); kimarad.");
+        }
+        catch (Exception)
+        {
+            // Legfeljebb a CS2 újraindítja a kört; a kimentés (RescueFromSpawnBoxes) akkor is a helyére teszi a játékost.
+        }
     }
 
     // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3 · AWP”, „Ellenfél: Matyi (1042 ELO)”; különleges körnél (noscope,

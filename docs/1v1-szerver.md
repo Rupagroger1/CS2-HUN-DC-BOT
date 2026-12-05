@@ -630,6 +630,26 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         elmarad. Két automatikus váltás között legalább 2 perc. Két vagy több játékosnál ezek a pályák is maradnak (páros
         létszámnál bot nem is kell; háromnál a várakozó a chatben megtudja, és `rtv`-vel válthat). Ha egy rossz pályán
         később mégis jön bot, jó lesz.
+      - **Kezdődobozok és a „Meccs kezdetéig” visszaszámlálás** (`Arena/SpawnBoxes.cs`, `Arena/ArenaTeleports.cs`,
+        `KeepMatchStarted` és `RescueFromSpawnBoxes` az `InstantArena.cs`-ben; 2026-12-05, a tulajdonos képei az am_map-ról:
+        „nem akart botot bedobni … rá 10 másodpercre dobja be”, „TAB-on azt mutatja, hogy bent van a bot, de mégsincs bent a
+        pályán”, „egy fekete valamibe dobott, ahonnan nem tudok kimenni”, „nem értem, miért van ilyen Meccs kezdetéig
+        visszaszámláló”). Két ok együtt:
+        - Több Multi1v1 pályán (am_map, am_map2, am_aztec, am_usp …) a kezdőpontok egy sötét dobozban vannak a pálya
+          alatt, és a pálya `trigger_teleport`-ja dobja fel a játékost az arénába. A plugin a párbaj elején a kezdőpontra
+          (a dobozba) tette a játékost, és ha a pálya teleportja nem sült el, ott ragadt. **Most** a plugin egyenesen oda
+          teszi, ahova a pálya teleportja tenné (a cél helye és iránya; landmarkos teleportnál az eltolás), és
+          negyedmásodpercenként megnézi, van-e élő játékos kezdődobozban: a párbajozót rögtön az arénájába teszi, mást 1 mp
+          után oda, ahova a pálya teleportja tette volna (csak a kezdőpontot tartalmazó teleport-mezők számítanak, egy
+          leesés elleni teleport nem). Ha valakinek a helyére tevése 1 mp alatt sem jön meg, a plugin pótolja.
+        - A CS2 „Game Commencing” szabálya: ha valamelyik csapat kiürül (pl. az egyetlen ember szünetre megy, a bot kilép),
+          majd újra mindkét csapatban van játékos, a játék 3 mp-es visszaszámlálással („Meccs kezdetéig: 3…”) újraindítja
+          a kört, és mindenkit a kezdődobozokba tesz. Ezért érkezett a bot kb. 10 mp-cel később. **Most** a plugin minden
+          képkockán jelzi a játéknak, hogy a meccs már elindult (`m_bFirstConnected`), így ez az újraindítás elmarad
+          (a bemelegítés alatt nem nyúl hozzá).
+        A naplóban: „… a pálya alatti kezdődobozban volt …; a helyére téve”, „a CS2 újraindította volna a meccset …;
+        kimarad” (percenként legfeljebb egyszer), minden kör vége az okával („kör vége (ok: …)”), a percenkénti sorban a
+        kimentések és a kimaradt újraindítások száma, a pálya sorában pedig, hány kezdőpont van a pálya alatti dobozban.
       - **Napló:** percenként egy összesítő sor („aréna az utolsó percben: … párbaj indult, … folttörlés; most … párbaj, … várakozó,
         … játékos (… bot), … aréna”), és pályánként az arénák száma; a `console` művelet a CS2HUN sorait mutatja.
       - **Feladás** (`Arena/DuelWatch.cs`, `Arena.ForfeitCounts`; 2026-11-10, átnézés: az ELO-vesztés ne legyen
