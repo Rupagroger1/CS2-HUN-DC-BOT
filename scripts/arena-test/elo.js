@@ -153,11 +153,11 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('sorrend: körön kívül, párbaj, bot, csapattárs, körön kívül', JSON.stringify(statuses) === JSON.stringify(['outside_round', 'recorded', 'bot', 'teamkill', 'outside_round']), JSON.stringify(statuses));
     const anna = await playerRow(ID.anna);
     const bela = await playerRow(ID.bela);
-    // Fejlövéses győzelem: a győztes +8 és +1 fejlövés-bónusz (a tulajdonos döntése, 2026-11-01). Mindketten 0-ról
-    // indulnak (2026-12-01), a vesztes 0 alá nem eshet.
-    check('0-ról indulva: a győztes +8 +1 fejlövés = 9, a vesztes 0 marad (0 alá nem eshet)', Number(anna?.elo) === 9 && Number(bela?.elo) === 0, JSON.stringify([anna, bela]));
-    check('a naplóban: számított, fejlövés-bónusszal (rated = 2), az elo_change a vesztes vesztesége (16)',
-      Number((await raw().get('SELECT rated FROM arena_duels'))?.rated) === 2 && Number((await raw().get('SELECT elo_change FROM arena_duels'))?.elo_change) === 8);
+    // Fejlövéses győzelem: a győztes alapja +8, Silverben másfélszeres (+12, a rangszorzó 2026-12-05 óta), és +1
+    // fejlövés-bónusz (a tulajdonos döntése, 2026-11-01). Mindketten 0-ról indulnak (2026-12-01), a vesztes 0 alá nem eshet.
+    check('0-ról indulva: a győztes +8 × 1,5 +1 fejlövés = 13, a vesztes 0 marad (0 alá nem eshet)', Number(anna?.elo) === 13 && Number(bela?.elo) === 0, JSON.stringify([anna, bela]));
+    check('a naplóban: számított, rangszorzós, fejlövés-bónusszal (rated = 4), az elo_change az alap (8)',
+      Number((await raw().get('SELECT rated FROM arena_duels'))?.rated) === 4 && Number((await raw().get('SELECT elo_change FROM arena_duels'))?.elo_change) === 8);
     check('győzelem/vereség és a név', Number(anna.wins) === 1 && Number(bela.losses) === 1 && bela.name === 'Béla <3 "AWP"');
     check('egy párbaj a naplóban, fejlövéssel', await duelCount() === 1 && Number((await raw().get('SELECT headshot FROM arena_duels'))?.headshot) === 1);
 
@@ -173,9 +173,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
   await section('E4 beállított párkorlát (ARENA_ELO_PAIR_DAILY_LIMIT=10): ugyanaz a pár naponta legfeljebb 10 párbajért kap pontot', async () => {
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
-    // 500-ról: a 0-s padló messze van, így a pontok összege nem változik.
-    await seedPlayer(ID.anna, 500, 'Anna');
-    await seedPlayer(ID.bela, 500, 'Béla');
+    // 1000-ről: a 0-s padló messze van, és Master Guardianben nincs rangszorzó, így a pontok összege nem változik.
+    await seedPlayer(ID.anna, 1000, 'Anna');
+    await seedPlayer(ID.bela, 1000, 'Béla');
     const lines = [world('Round_Start')];
     for (let i = 0; i < 12; i += 1) {
       lines.push(i % 2 === 0 ? kill(players.anna(), players.bela()) : kill(players.bela(), players.anna()));
@@ -186,7 +186,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const anna = await playerRow(ID.anna);
     const bela = await playerRow(ID.bela);
     check('a győzelmek mind bekerültek (6–6)', Number(anna.wins) === 6 && Number(anna.losses) === 6 && Number(bela.wins) === 6);
-    check('a pontok összege nem változik (1000)', Number(anna.elo) + Number(bela.elo) === 1000, `${anna.elo} + ${bela.elo}`);
+    check('a pontok összege nem változik (2000)', Number(anna.elo) + Number(bela.elo) === 2000, `${anna.elo} + ${bela.elo}`);
     const beforeAnna = Number(anna.elo);
     await env.advance(24 * 60 * 60 * 1000 + 1000);
     const next = await ingest.ingestText([world('Round_Start'), kill(players.anna(), players.bela())].join('\n'));
@@ -195,33 +195,33 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('más ellenféllel közben is számít', other[0]?.rated === true);
   });
 
-  await section('E2b rangok és rangvédelem (2026-12-04: Silver Elite Masterig 50, onnan 100 pontonként; 25 pont védelem)', async () => {
+  await section('E2b rangok és rangvédelem (2026-12-05: fokozatos sávok, 40 → 150 pont; 25 pont védelem)', async () => {
     const { protectedTierIndex, naturalTierIndex, tierOf, TIER_LIMITS } = require(src('services/arenaTiers.js'));
     const steps = TIER_LIMITS.map((limit, i) => limit - (i > 0 ? TIER_LIMITS[i - 1] : 0));
-    check('17 határ: Silver Elite Masterig 50, onnan 100 pontonként, Global Elite 1450-től', TIER_LIMITS.length === 17
-      && steps.slice(0, 5).every((step) => step === 50) && steps.slice(5).every((step) => step === 100)
-      && tierOf(250).name === 'Silver Elite Master' && tierOf(349).name === 'Silver Elite Master' && tierOf(350).name === 'Gold Nova I'
-      && tierOf(1450).name === 'Global Elite' && tierOf(1449).name === 'Supreme Master First Class'
-      && tierOf(49).name === 'Silver I' && tierOf(50).name === 'Silver II', JSON.stringify(TIER_LIMITS));
+    check('17 határ, fokozatosan: Silverben 40, Gold Novában 70, MG-ben 90, LE-ben 110, Supreme 130, Global Elite 150 (1340-től)',
+      TIER_LIMITS.length === 17 && JSON.stringify(steps) === JSON.stringify([40, 40, 40, 40, 40, 70, 70, 70, 70, 90, 90, 90, 90, 110, 110, 130, 150])
+      && tierOf(200).name === 'Silver Elite Master' && tierOf(269).name === 'Silver Elite Master' && tierOf(270).name === 'Gold Nova I'
+      && tierOf(1340).name === 'Global Elite' && tierOf(1339).name === 'Supreme Master First Class'
+      && tierOf(39).name === 'Silver I' && tierOf(40).name === 'Silver II', JSON.stringify(TIER_LIMITS));
     const site = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', 'site.js'), 'utf8');
     const arenaJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'game-server', 'configs', 'arena.json'), 'utf8'));
     const plugin = fs.readFileSync(path.join(__dirname, '..', '..', 'game-server', 'plugin', 'CS2HUN', 'CS2HUN.cs'), 'utf8');
     check('a weboldal, a játékszerver beállítása és a plugin alapértéke ugyanezek a határok',
       site.includes(`const TIER_LIMITS = [${TIER_LIMITS.join(', ')}];`) && JSON.stringify(arenaJson.SkillGroupElo) === JSON.stringify(TIER_LIMITS)
       && plugin.includes(`${TIER_LIMITS.join(', ')},`));
-    check('feljebb lépni azonnal lehet', protectedTierIndex(350, 5) === 6 && protectedTierIndex(1000, 3) === 12);
-    check('a határ alatt 25 pontig marad a rang', protectedTierIndex(249, 5) === 5 && protectedTierIndex(225, 5) === 5
-      && protectedTierIndex(325, 6) === 6);
-    check('25 ponttal a határ alatt esik', protectedTierIndex(224, 5) === 4 && naturalTierIndex(224) === 4 && protectedTierIndex(324, 6) === 5);
-    check('nagy esésnél sem marad fent (csak egy sáv a védelem)', protectedTierIndex(180, 5) === 4 && protectedTierIndex(100, 5) === 2);
-    check('nincs még megszerzett rang (-1): az ELO dönt', protectedTierIndex(230, -1) === 4 && protectedTierIndex(230, undefined) === 4);
-    check('a megadott rang számít a megjelenítésben', tierOf(230, 5).name === 'Silver Elite Master' && tierOf(230).name === 'Silver Elite');
+    check('feljebb lépni azonnal lehet', protectedTierIndex(270, 5) === 6 && protectedTierIndex(750, 3) === 12);
+    check('a határ alatt 25 pontig marad a rang', protectedTierIndex(199, 5) === 5 && protectedTierIndex(175, 5) === 5
+      && protectedTierIndex(245, 6) === 6);
+    check('25 ponttal a határ alatt esik', protectedTierIndex(174, 5) === 4 && naturalTierIndex(174) === 4 && protectedTierIndex(244, 6) === 5);
+    check('nagy esésnél sem marad fent (csak egy sáv a védelem)', protectedTierIndex(140, 5) === 4 && protectedTierIndex(80, 5) === 2);
+    check('nincs még megszerzett rang (-1): az ELO dönt', protectedTierIndex(170, -1) === 4 && protectedTierIndex(170, undefined) === 4);
+    check('a megadott rang számít a megjelenítésben', tierOf(170, 5).name === 'Silver Elite Master' && tierOf(170).name === 'Silver Elite');
 
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
     const guarded = new ArenaRatings({ guildId });
-    await seedPlayer(ID.anna, 255, 'Anna');
-    await seedPlayer(ID.bela, 255, 'Béla');
+    await seedPlayer(ID.anna, 205, 'Anna');
+    await seedPlayer(ID.bela, 205, 'Béla');
     const seen = [];
     for (let i = 0; i < 12; i += 1) {
       // eslint-disable-next-line no-await-in-loop
@@ -229,11 +229,12 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       // eslint-disable-next-line no-await-in-loop
       const anna = await guarded.getPlayer(ID.anna);
       seen.push([anna.elo, anna.tier, result.loserTier]);
-      if (anna.elo < 220) break;
+      if (anna.elo < 170) break;
     }
-    check('a vereségsorozatban 225-ig Silver Elite Master marad, alatta Silver Elite (a profil és a hírfolyam is)',
-      seen.length >= 4 && seen.every(([elo, tier, feedTier]) => tier === (elo >= 225 ? 5 : 4) && feedTier === tier)
-      && seen.some(([elo, tier]) => elo < 250 && tier === 5), JSON.stringify(seen));
+    // Silverben a vereség fele annyit von le (rangszorzó), így a sorozat lassabban esik.
+    check('a vereségsorozatban 175-ig Silver Elite Master marad, alatta Silver Elite (a profil és a hírfolyam is)',
+      seen.length >= 4 && seen.every(([elo, tier, feedTier]) => tier === (elo >= 175 ? 5 : 4) && feedTier === tier)
+      && seen.some(([elo, tier]) => elo < 200 && tier === 5) && seen[seen.length - 1][0] < 175, JSON.stringify(seen));
     const stored = await raw().get('SELECT rank_tier AS tier FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', guildId, ID.anna);
     check('a megszerzett rang az adatbázisban (rank_tier)', Number(stored?.tier) === seen[seen.length - 1][1], JSON.stringify(stored));
     const top = await guarded.getLeaderboard(5);
@@ -244,15 +245,83 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
     const stepper = new ArenaRatings({ guildId });
-    await seedPlayer(ID.anna, 245, 'Anna');
-    await seedPlayer(ID.bela, 245, 'Béla');
+    await seedPlayer(ID.anna, 195, 'Anna');
+    await seedPlayer(ID.bela, 195, 'Béla');
     const before = stepper.getDuelFeed(-1).seq;
     await stepper.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'up-1' });
     await stepper.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'up-2' });
     const [up, same] = stepper.getDuelFeed(before).duels;
     check('ranglépés: a hírfolyamban az előző (Silver Elite) és az új rang (Silver Elite Master)',
-      up?.winnerElo === 253 && up.winnerTierBefore === 4 && up.winnerTier === 5, JSON.stringify(up));
+      up?.winnerElo === 207 && up.gain === 12 && up.loss === 4 && up.winnerTierBefore === 4 && up.winnerTier === 5, JSON.stringify(up));
     check('rang marad: az előző és az új rang ugyanaz', same?.winnerTierBefore === 5 && same.winnerTier === 5, JSON.stringify(same));
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+  });
+
+  // 2026-12-05 (a tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver Elite Masterig, utána már nehezedjen …
+  // szép fokozatosan, mint a játékban”): rangszorzó a pontokra, a párbaj előtti ELO-ból számolt rang szerint.
+  await section('E2c rangszorzó: Silverben 1,5 / 0,5, Gold Novában 1,25 / 0,75, Master Guardiantól 1 / 1', async () => {
+    const { scaledDelta } = require(src('services/arenaRatings.js'));
+    check('Silver (0 és 269 között): +12 / −4 egyenlő erőnél (alap 8)', JSON.stringify(scaledDelta(8, 100, 100)) === '{"gain":12,"loss":4}'
+      && JSON.stringify(scaledDelta(8, 269, 269)) === '{"gain":12,"loss":4}');
+    check('Gold Nova (270–569): +10 / −6', JSON.stringify(scaledDelta(8, 270, 270)) === '{"gain":10,"loss":6}'
+      && JSON.stringify(scaledDelta(8, 569, 569)) === '{"gain":10,"loss":6}');
+    check('Master Guardiantól (570-től): +8 / −8, a pontok összege nem változik', JSON.stringify(scaledDelta(8, 570, 570)) === '{"gain":8,"loss":8}'
+      && JSON.stringify(scaledDelta(8, 1400, 1400)) === '{"gain":8,"loss":8}');
+    check('vegyes: a győztes a saját, a vesztes a saját rangja szerint (Global Elite nyer Silver ellen: +1 / −1)',
+      JSON.stringify(scaledDelta(12, 100, 1400)) === '{"gain":18,"loss":12}' && JSON.stringify(scaledDelta(1, 1400, 100)) === '{"gain":1,"loss":1}');
+    check('legalább 1 pont, és a vesztes 0 alá nem mehet', JSON.stringify(scaledDelta(1, 0, 0)) === '{"gain":2,"loss":0}'
+      && JSON.stringify(scaledDelta(8, 0, 2)) === '{"gain":12,"loss":2}' && JSON.stringify(scaledDelta(0, 0, 0)) === '{"gain":0,"loss":0}');
+
+    // Silver Elite Masterig (200) 50%-os mérleggel: győzelem +12, vereség −4 körül, így ~20 párbaj kell.
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+    const climb = new ArenaRatings({ guildId });
+    let duels = 0;
+    let anna = { elo: 0 };
+    while (anna.elo < 200 && duels < 200) {
+      const annaWins = duels % 2 === 0;
+      const [w, l] = annaWins ? [ID.anna, ID.dani] : [ID.dani, ID.anna];
+      // Dani mindig Anna szintjén (egyenlő erő): a párbaj előtt Anna ELO-jára állítjuk.
+      // eslint-disable-next-line no-await-in-loop
+      await raw().run('UPDATE arena_players SET elo = ? WHERE guild_id = ? AND steam_id64 = ?', anna.elo, guildId, ID.dani);
+      // eslint-disable-next-line no-await-in-loop
+      await climb.recordDuel({ winner: { steamId64: w, name: 'W' }, loser: { steamId64: l, name: 'L' }, weapon: 'ak47', eventKey: `climb-${duels}` });
+      duels += 1;
+      // eslint-disable-next-line no-await-in-loop
+      anna = await climb.getPlayer(ID.anna);
+    }
+    check('50%-os mérleggel Silver Elite Masterig (200) kb. 40–60 párbaj (40-es sávok, +12 / −4)', duels >= 40 && duels <= 60, String(duels));
+
+    // A profil ELO-görbéje és a párbajlisták a naplóból számolnak: a régi (szorzó nélküli, rated 1/2) és az új (rated 3/4)
+    // sorokból is a valódi értéket adják.
+    await raw().run('DELETE FROM arena_duels');
+    await raw().run('DELETE FROM arena_players');
+    const mixed = new ArenaRatings({ guildId });
+    await seedPlayer(ID.anna, 100, 'Anna');
+    await seedPlayer(ID.bela, 300, 'Béla');
+    const t0 = Date.now() - 60_000;
+    // Egy régi sor (2026-12-05 előtt: rated 1, elo_change = a vesztes vesztesége), Anna nyert 100-ról: +9.
+    await raw().run(
+      `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change, rated, weapon, headshot, occurred_at)
+       VALUES (?, 'old-1', ?, ?, 91, 309, 9, 1, 'ak47', 0, ?)`, guildId, ID.anna, ID.bela, t0,
+    );
+    const r1 = await mixed.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', headshot: true, eventKey: 'new-1' });
+    const r2 = await mixed.recordDuel({ winner: { steamId64: ID.bela, name: 'Béla' }, loser: { steamId64: ID.anna, name: 'Anna' }, weapon: 'ak47', eventKey: 'new-2' });
+    const annaNow = await mixed.getPlayer(ID.anna);
+    const belaNow = await mixed.getPlayer(ID.bela);
+    const annaHist = await mixed.getEloHistory(ID.anna, 0);
+    const belaHist = await mixed.getEloHistory(ID.bela, 0);
+    check('a görbe a régi és az új sorokból is a valódi ELO-hoz ér (Anna, Béla)',
+      annaHist.map((p) => p.elo).join(',') === `91,100,${r1.winnerElo},${annaNow.elo}` && belaHist.at(-1)?.elo === belaNow.elo
+      && r1.change === Math.round(r1.base * 1.5) && r1.loss === Math.round(r1.base * 0.75) && r2.loss === Math.round(r2.base * 0.5),
+      JSON.stringify({ annaHist, belaHist, r1, r2, annaNow, belaNow }));
+    const recent = await mixed.getRecentDuels(ID.anna, 5);
+    const latest = await mixed.getLatestDuels(5);
+    check('a profil legutóbbi párbajai és a párbajfolyam a rangszorzós pontokat mutatja (és a régit is)',
+      recent[0]?.change === r2.loss && recent[1]?.change === r1.change + 1 && recent[1]?.bonus === 1 && recent[2]?.change === 9
+      && latest[0]?.gain === r2.change && latest[0]?.loss === r2.loss && latest[1]?.gain === r1.change + 1 && latest[1]?.loss === r1.loss,
+      JSON.stringify({ recent, latest }));
     await raw().run('DELETE FROM arena_duels');
     await raw().run('DELETE FROM arena_players');
   });
@@ -267,8 +336,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       && new ArenaRatings({ guildId, pairDailyLimit: '-3' }).pairDailyLimit === 0);
     check('a .env-ben 10: korlát 10', new ArenaRatings({ guildId, pairDailyLimit: '10' }).pairDailyLimit === 10);
     const free = new ArenaLogIngest({ ratings: unlimited });
-    await seedPlayer(ID.anna, 500, 'Anna');
-    await seedPlayer(ID.bela, 500, 'Béla');
+    await seedPlayer(ID.anna, 1000, 'Anna');
+    await seedPlayer(ID.bela, 1000, 'Béla');
     const lines = [world('Round_Start')];
     for (let i = 0; i < 25; i += 1) {
       lines.push(i % 2 === 0 ? kill(players.anna(), players.bela()) : kill(players.bela(), players.anna()));
@@ -277,16 +346,16 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('25 párbaj egymás ellen 24 órán belül: mind számít', results.length === 25 && results.every((result) => result.rated), JSON.stringify(results.map((r) => r.rated)));
     const anna = await playerRow(ID.anna);
     const bela = await playerRow(ID.bela);
-    check('a pontok összege nem változik (1000)', Number(anna.elo) + Number(bela.elo) === 1000, `${anna.elo} + ${bela.elo}`);
+    check('a pontok összege nem változik (2000)', Number(anna.elo) + Number(bela.elo) === 2000, `${anna.elo} + ${bela.elo}`);
     check('a hírfolyam 0-t küld a pluginnak (nem ír „nem számított” sort)', unlimited.getDuelFeed(-1).pairDailyLimit === 0);
   });
 
   await section('E5 toplista, helyezés, profil-adatok', async () => {
     // Cili 10 győzelme Dani ellen (két napra osztva a párlimit miatt): Cili az élre kerül, Dani a lista aljára.
-    // Cili és Dani is 500-ról, ahogy Anna és Béla (E4): a sorrend így a párbajokon múlik, nem a padlón.
-    await raw().run('UPDATE arena_players SET elo = 500, best_elo = 500 WHERE guild_id = ? AND steam_id64 IN (?, ?)', guildId, ID.cili, ID.dani);
-    if (!(await playerRow(ID.cili))) await seedPlayer(ID.cili, 500, 'Cili');
-    if (!(await playerRow(ID.dani))) await seedPlayer(ID.dani, 500, 'Dani');
+    // Cili és Dani is 1000-ről, ahogy Anna és Béla (E4): a sorrend így a párbajokon múlik, nem a padlón (és nincs rangszorzó).
+    await raw().run('UPDATE arena_players SET elo = 1000, best_elo = 1000 WHERE guild_id = ? AND steam_id64 IN (?, ?)', guildId, ID.cili, ID.dani);
+    if (!(await playerRow(ID.cili))) await seedPlayer(ID.cili, 1000, 'Cili');
+    if (!(await playerRow(ID.dani))) await seedPlayer(ID.dani, 1000, 'Dani');
     for (let day = 0; day < 2; day += 1) {
       const lines = [world('Round_Start')];
       for (let i = 0; i < 6; i += 1) lines.push(kill(players.cili(), players.dani()));
@@ -795,9 +864,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const daniRecent = await feedRatings.getRecentDuels(ID.dani, 5);
     check('Dani profilja: a fejlövéses vereség −8 (bónusz nélkül)', daniRecent.some((duel) => !duel.won && duel.rated && duel.change === 8 && duel.bonus === 0), JSON.stringify(daniRecent));
 
-    // A napi korlát a fejlövéses (rated = 2) párbajokat is számolja.
+    // A napi korlát a fejlövéses (rated = 4: rangszorzós, fejlövés-bónusszal) párbajokat is számolja.
     const pairRows = await raw().all('SELECT rated FROM arena_duels ORDER BY id');
-    check('napló: 2 (fejlövés-bónusz), 1, 0', pairRows.map((row) => Number(row.rated)).join(',') === '2,1,0', JSON.stringify(pairRows));
+    check('napló: 4 (rangszorzós, fejlövés-bónusz), 3 (rangszorzós), 0', pairRows.map((row) => Number(row.rated)).join(',') === '4,3,0', JSON.stringify(pairRows));
 
     // A végpont a pluginnak: ugyanaz a kulcs és IP-szűrés, mint a többi.
     const token = 'a'.repeat(20) + 'B_c-123456';
@@ -809,7 +878,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     let body = {};
     try { body = JSON.parse(res.body); } catch { /* a check jelzi */ }
     check('végpont: 200, az új párbaj fejlövés-bónusszal', res.status === 200 && body.duels?.length === 1 && body.duels[0].winner === ID.cili
-      && body.duels[0].bonus === 1 && body.duels[0].gain === 9 && body.boot === first.boot, res.body);
+      && body.duels[0].bonus === 1 && body.duels[0].gain === 13 && body.boot === first.boot, res.body);
     const firstCall = JSON.parse((await request(port, `/cs2-api/${token}/duels`, '', { method: 'GET' })).body);
     check('végpont „after” nélkül: csak a sorszám', firstCall.seq === 4 && firstCall.duels.length === 0, JSON.stringify(firstCall));
     check('rossz kulccsal: 404', (await request(port, '/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/duels', '', { method: 'GET' })).status === 404);
@@ -843,7 +912,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('rossz jelzés: elutasítva', signals.noteDuelStart({ a: 'x', b: ID.bela }) === false && signals.noteDuelStart({ a: ID.anna, b: ID.anna }) === false);
     check('„csak fejlövés” kör jelzése elfogadva', signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true }) === true);
     const [hsOnly] = await signals.ingestText(kill(players.anna(), players.bela(), 'deagle', 'headshot'));
-    check('„csak fejlövés” körben a fejlövéses győzelem +8, bónusz nélkül', hsOnly.status === 'recorded' && hsOnly.bonus === 0 && hsOnly.change === 8, JSON.stringify(hsOnly));
+    check('„csak fejlövés” körben a fejlövéses győzelem +8 × 1,5 (Silver) = 12, bónusz nélkül', hsOnly.status === 'recorded' && hsOnly.bonus === 0 && hsOnly.change === 12, JSON.stringify(hsOnly));
     const [normal] = await signals.ingestText(kill(players.anna(), players.bela(), 'deagle', 'headshot'));
     check('a következő (sima) párbajban újra jár a +1 (a jelzés egy párbajra szól)', normal.bonus === 1, JSON.stringify(normal));
     signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true });
@@ -876,7 +945,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const before = await signalRow(ID.dani);
     const forfeit = await signals.recordForfeit({ winner: ID.cili, loser: ID.dani, winnerName: 'Cili', loserName: 'Dani', id: 'p1-123' });
     const after = await signalRow(ID.dani);
-    check('feladás: a kilépő veszít, a másik nyer (vereség az ELO-ban)', forfeit.status === 'recorded' && forfeit.change === 8
+    check('feladás: a kilépő veszít, a másik nyer (vereség az ELO-ban)', forfeit.status === 'recorded' && forfeit.change === 12
       && Number(after.losses) === Number(before?.losses ?? 0) + 1, JSON.stringify([forfeit, before, after]));
     check('feladás: a naplóban „feladta”', (await raw().get(`SELECT weapon FROM arena_duels WHERE guild_id = ? ORDER BY id DESC LIMIT 1`, `${guildId}-jelzes`))?.weapon === 'feladta');
     check('ugyanaz a feladás másodszor nem számít', (await signals.recordForfeit({ winner: ID.cili, loser: ID.dani, id: 'p1-123' })).status === 'duplicate');
@@ -959,8 +1028,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
 
     const fresh = await duel(A, C);
     const annaNow = await row(ID.anna);
-    check('az új szezon első párbaja: 0-ról számol (a vesztes 0 marad)', fresh.status === 'recorded' && fresh.change === 8 && fresh.loss === 0
-      && Number(annaNow.elo) === 8
+    check('az új szezon első párbaja: 0-ról számol (a vesztes 0 marad)', fresh.status === 'recorded' && fresh.change === 12 && fresh.loss === 0
+      && Number(annaNow.elo) === 12
       && Number(annaNow.wins) === 1 && (await s.getRecentDuels(ID.anna, 5)).length === 1, JSON.stringify([fresh, annaNow]));
 
     // Ha a kezdés után az első esemény egy párbaj (a percenkénti ellenőrzés előtt), előbb a váltás fut le.
@@ -971,7 +1040,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     await late.recordDuel({ winner: B, loser: A, weapon: 'awp', eventKey: 'k-2' });
     const bela2 = await raw().get('SELECT elo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g2, ID.bela);
     check('a kezdés utáni első párbaj előtt is lefut a váltás (a párbaj már az új szezonba számít)', Number(bela2.wins) === 1 && Number(bela2.losses) === 0
-      && Number(bela2.elo) === 8 && (await late.getSeasonResults(ID.bela))[0]?.duels === 1, JSON.stringify(bela2));
+      && Number(bela2.elo) === 12 && (await late.getSeasonResults(ID.bela))[0]?.duels === 1, JSON.stringify(bela2));
     check('új szezonnál a 0-s átállás nem fut le külön (a váltás már 0-ról indít, nincs második mentés)',
       ['already', 'idle'].includes((await s.ensureZeroBase()).status) && await (async () => {
         const restarted = seasoned();
@@ -1006,17 +1075,19 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       await again.ensureSeason();
       check('átállás: újraindítás után sem fut le még egyszer', (await again.ensureZeroBase()).status === 'already' && zeroBackups.length === 1);
       const first = await again.recordDuel({ winner: { steamId64: ID.bela, name: 'Béla' }, loser: { steamId64: ID.anna, name: 'Anna' }, weapon: 'ak47', eventKey: 'z-1' });
-      check('0-s padló: a győztes +8, a vesztes 0 marad (veszteség 0)', first.winnerElo === 8 && first.loserElo === 0 && first.change === 8
+      check('0-s padló: a győztes +8 × 1,5 = 12, a vesztes 0 marad (veszteség 0)', first.winnerElo === 12 && first.loserElo === 0 && first.change === 12
         && first.loss === 0 && Number((await zr(ID.anna)).elo) === 0, JSON.stringify(first));
+      // Béla 3 ponttal (a Silver-vereség 4 lenne): legfeljebb annyit veszít, amennyije van.
+      await raw().run('UPDATE arena_players SET elo = 3 WHERE guild_id = ? AND steam_id64 = ?', g3, ID.bela);
       const second = await again.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'z-2' });
-      check('0-s padló: ha a vesztesnek van pontja, legfeljebb annyit veszít', second.loserElo === 0 && second.loss === 8
+      check('0-s padló: ha a vesztesnek van pontja, legfeljebb annyit veszít', second.loserElo === 0 && second.loss === 3
         && second.winnerElo === second.change, JSON.stringify(second));
       const feedLoss = again.getDuelFeed(0).duels.map((duel) => duel.loss);
       const annaHist = await again.getEloHistory(ID.anna, 0);
       const annaRecentZ = await again.getRecentDuels(ID.anna, 5);
       const latestZ = await again.getLatestDuels(5);
       check('a hírfolyam, a görbe, a profil és a párbajfolyam is a valódi veszteséget mutatja (0 alá sosem)',
-        JSON.stringify(feedLoss) === JSON.stringify([0, 8]) && annaHist.every((point) => point.elo >= 0)
+        JSON.stringify(feedLoss) === JSON.stringify([0, 3]) && annaHist.every((point) => point.elo >= 0)
         && annaRecentZ.find((duel) => !duel.won)?.change === 0 && latestZ.find((duel) => duel.loserId === ID.anna)?.loss === 0,
         JSON.stringify({ feedLoss, annaHist, annaRecentZ, latestZ }));
     }

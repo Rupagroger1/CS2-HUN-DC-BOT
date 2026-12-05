@@ -6,11 +6,15 @@
 //   (2026-12-03-ig K = 32; a tulajdonos: „túl hamar lehet rangot lépni és túl hamar lehet lebukni”).
 // - Rang és rangvédelem (arenaTiers.js): a megszerzett rang (rank_tier) csak akkor esik vissza, ha az ELO 25 ponttal a rang
 //   határa alá kerül; minden pontot érő párbajnál frissül, és a játékos adataival megy ki (tier).
-//   Amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont), de a vesztes 0 alá nem mehet (ilyenkor kevesebbet
-//   veszít; a győztes akkor is megkapja a pontját).
+//   Rangszorzó (2026-12-05, a tulajdonos: „az elején könnyen lépjenek rangot … utána már nehezedjen, mint a játékban”):
+//   Silverben a győztes másfélszer annyit kap, a vesztes fele annyit veszít; Gold Novában 1,25 és 0,75; Master Guardiantól
+//   amennyit a győztes kap, annyit veszít a vesztes (legalább 1 pont; scaledDelta). A vesztes 0 alá nem mehet (ilyenkor
+//   kevesebbet veszít; a győztes akkor is megkapja a pontját).
 // - Fejlövéses győzelemért a győztes +1 pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke mintájára); a
 //   vesztestől ezért nem von le többet. A párbajnaplóban a „rated” mező: 0 = nem számított, 1 = számított, 2 = számított,
-//   és fejlövés-bónusz is járt (így nem kellett új oszlop; az elo_change továbbra is a vesztes vesztesége).
+//   és fejlövés-bónusz is járt; 3 és 4 ugyanez a rangszorzóval (így nem kellett új oszlop). Az elo_change az alap
+//   pontváltozás; a 3-as és 4-es soroknál a valódi nyeremény és veszteség ebből és a két párbaj előtti ELO-ból számolható
+//   (duelDelta).
 // - A játékszerver pluginja a friss párbajokat (ki mennyit kapott) a memóriában tartott hírfolyamból kéri le
 //   (getDuelFeed, /cs2-api/<kulcs>/duels), és kiírja a játékosoknak a chatbe.
 // - Párkorlát: ARENA_ELO_PAIR_DAILY_LIMIT > 0 esetén ugyanaz a pár 24 órán belül legfeljebb ennyi párbajért kap pontot (a
@@ -27,7 +31,7 @@
 //   mindenki 0 ELO-ról és 0–0-ról indul (a név és a Steam-összekötés marad). A párbajnapló nem törlődik; a profil
 //   ELO-görbéje és a legutóbbi párbajok a szezon kezdetétől számítanak. Az 1. szezon előtti neve „Tesztszezon”.
 const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
-const { protectedTierIndex } = require('./arenaTiers');
+const { protectedTierIndex, naturalTierIndex } = require('./arenaTiers');
 
 const START_ELO = 0;
 // A 0-s kezdésre való egyszeri átállás jelzője (app_state), szerverenként: lásd ensureZeroBase.
@@ -44,10 +48,47 @@ const DEFAULT_MIN_DUELS = 1;
 const MAX_NAME_LENGTH = 64;
 const DEFAULT_RETENTION_DAYS = 90;
 const HEADSHOT_BONUS = 1;
-// A „rated” mező értékei a párbajnaplóban.
+// A „rated” mező értékei a párbajnaplóban. 3 és 4: a rangszorzóval számolt párbaj (2026-12-05 óta; lásd scaledDelta), a
+// 4 fejlövés-bónusszal. Az elo_change mindig az alap (szorzó nélküli) pontváltozás.
 const RATED_NO = 0;
 const RATED_YES = 1;
 const RATED_HEADSHOT_BONUS = 2;
+const RATED_SCALED = 3;
+const RATED_SCALED_HEADSHOT_BONUS = 4;
+
+// Rangfüggő szorzó (2026-12-05, a tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver Elite Masterig, utána
+// már nehezedjen … szép fokozatosan, mint a játékban”): a játékos párbaj előtti ELO-jából számolt rang szerint.
+// Silverben a győzelem másfélszeres, a vereség fele; Gold Novában 1,25-ös és 0,75-ös; Master Guardiantól a sima ELO.
+const RANK_SCALE = [
+  { upTo: 5, win: 1.5, loss: 0.5 }, // Silver I – Silver Elite Master
+  { upTo: 9, win: 1.25, loss: 0.75 }, // Gold Nova I – Gold Nova Master
+];
+
+function rankScale(elo) {
+  const tier = naturalTierIndex(elo);
+  return RANK_SCALE.find((band) => tier <= band.upTo) ?? { win: 1, loss: 1 };
+}
+
+// A győztes nyereménye és a vesztes vesztesége az alap pontváltozásból (base), a kettejük párbaj előtti ELO-ja szerint.
+// A vesztes 0 alá nem mehet (ilyenkor kevesebbet veszít). Legalább 1 pont, ha az alap is legalább 1.
+function scaledDelta(base, winnerElo, loserElo) {
+  if (!(base > 0)) return { gain: 0, loss: 0 };
+  const gain = Math.max(1, Math.round(base * rankScale(winnerElo).win));
+  const loss = Math.max(1, Math.round(base * rankScale(loserElo).loss));
+  return { gain, loss: Math.min(loss, Math.max(0, toInt(loserElo))) };
+}
+
+// Egy naplózott párbaj pontjai: { gain, loss, bonus } (a régi, 1-es és 2-es sorok szorzó nélkül).
+function duelDelta(row) {
+  const rated = toInt(row.rated);
+  const base = rated >= RATED_YES ? toInt(row.eloChange) : 0;
+  const bonus = rated === RATED_HEADSHOT_BONUS || rated === RATED_SCALED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+  if (rated >= RATED_SCALED) {
+    const { gain, loss } = scaledDelta(base, toInt(row.winnerElo), toInt(row.loserElo));
+    return { gain, loss, bonus };
+  }
+  return { gain: base, loss: lossOf(row), bonus };
+}
 // A plugin hírfolyama: az utolsó ennyi párbaj, legfeljebb ennyi ideig (a plugin pár másodpercenként kérdez).
 const FEED_MAX_ITEMS = 200;
 const FEED_MAX_AGE_MS = 10 * 60_000;
@@ -579,22 +620,23 @@ class ArenaRatings {
         pairCount = toInt(pair?.count);
         rated = pairCount < this.pairDailyLimit;
       }
-      const change = rated ? eloChange(winnerElo, loserElo) : 0;
+      // Az alap ELO-változás (ez kerül a naplóba), és belőle a rangszorzóval a győztes nyereménye és a vesztes vesztesége.
+      const base = rated ? eloChange(winnerElo, loserElo) : 0;
+      const { gain: change, loss } = scaledDelta(base, winnerElo, loserElo);
       const bonus = rated && headshot && headshotBonus ? HEADSHOT_BONUS : 0;
       let ratedValue = RATED_NO;
-      if (rated) ratedValue = bonus ? RATED_HEADSHOT_BONUS : RATED_YES;
+      if (rated) ratedValue = bonus ? RATED_SCALED_HEADSHOT_BONUS : RATED_SCALED;
 
       await db.run(
         `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change,
            rated, weapon, headshot, occurred_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        guildId, eventKey, winner.steamId64, loser.steamId64, winnerElo, loserElo, change,
+        guildId, eventKey, winner.steamId64, loser.steamId64, winnerElo, loserElo, base,
         ratedValue, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt,
       );
       const newWinnerElo = winnerElo + change + bonus;
-      // A vesztes 0 alá nem mehet: ilyenkor kevesebbet veszít.
-      const newLoserElo = Math.max(0, loserElo - change);
-      const loss = loserElo - newLoserElo;
+      // A vesztes 0 alá nem mehet: ilyenkor kevesebbet veszít (scaledDelta).
+      const newLoserElo = Math.max(0, loserElo - loss);
       // A rang a védelemmel (arenaTiers.js): az előző rangból és az új ELO-ból.
       // A győztes rangja a párbaj előtt (a játékszerver ebből látja, hogy rangot lépett-e: hang és animáció, DuelFeed.cs).
       const winnerTierBefore = storedTier(winnerRow?.rankTier, winnerElo);
@@ -615,8 +657,10 @@ class ArenaRatings {
       return {
         status: 'recorded',
         rated,
+        // change: a győztes nyereménye (a bónusz nélkül), loss: a vesztes vesztesége, base: az alap (a naplóban).
         change,
         loss,
+        base,
         bonus,
         headshot: Boolean(headshot),
         pairCount,
@@ -648,7 +692,7 @@ class ArenaRatings {
       loserName: cleanStoredName(loser.name),
       rated: result.rated,
       gain: result.change + result.bonus,
-      loss: result.loss ?? result.change,
+      loss: result.loss,
       bonus: result.bonus,
       headshot: result.headshot,
       weapon: weapon ? String(weapon).slice(0, 32) : null,
@@ -774,8 +818,8 @@ class ArenaRatings {
     for (const row of rows) {
       const won = String(row.winnerId) === String(steamId64);
       const before = won ? toInt(row.winnerElo) : toInt(row.loserElo);
-      const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
-      const after = won ? before + toInt(row.eloChange) + bonus : Math.max(0, before - toInt(row.eloChange));
+      const { gain, loss, bonus } = duelDelta(row);
+      const after = won ? before + gain + bonus : Math.max(0, before - loss);
       if (!points.length) points.push({ at: toInt(row.occurredAt) - 1, elo: before });
       points.push({ at: toInt(row.occurredAt), elo: after });
     }
@@ -788,7 +832,7 @@ class ArenaRatings {
     const db = await initDatabase();
     const rows = await db.all(
       `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
-              d.loser_elo AS loserElo,
+              d.winner_elo AS winnerElo, d.loser_elo AS loserElo,
               d.weapon AS weapon, d.headshot AS headshot, d.occurred_at AS occurredAt,
               w.name AS winnerName, lo.name AS loserName
        FROM arena_duels d
@@ -800,14 +844,14 @@ class ArenaRatings {
       this.guildId, Math.max(toInt(since), this.seasonSince()), Math.max(1, Math.min(20, toInt(limit) || 8)),
     );
     return rows.map((row) => {
-      const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+      const { gain, loss, bonus } = duelDelta(row);
       return {
         winnerId: String(row.winnerId),
         loserId: String(row.loserId),
         winnerName: row.winnerName ?? null,
         loserName: row.loserName ?? null,
-        gain: toInt(row.eloChange) + bonus,
-        loss: lossOf(row),
+        gain: gain + bonus,
+        loss,
         rated: toInt(row.rated) >= RATED_YES,
         weapon: row.weapon ?? null,
         headshot: toInt(row.headshot) === 1,
@@ -846,7 +890,7 @@ class ArenaRatings {
     const db = await initDatabase();
     const rows = await db.all(
       `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
-              d.loser_elo AS loserElo,
+              d.winner_elo AS winnerElo, d.loser_elo AS loserElo,
               d.weapon AS weapon, d.headshot AS headshot, d.occurred_at AS occurredAt,
               w.name AS winnerName, lo.name AS loserName
        FROM arena_duels d
@@ -859,13 +903,13 @@ class ArenaRatings {
     );
     return rows.map((row) => {
       const won = String(row.winnerId) === String(steamId64);
-      const bonus = toInt(row.rated) === RATED_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+      const { gain, loss, bonus } = duelDelta(row);
       return {
         won,
         opponentId: String(won ? row.loserId : row.winnerId),
         opponentName: (won ? row.loserName : row.winnerName) ?? null,
-        // A győztes a fejlövés-bónuszt is megkapta, a vesztes csak az alapot veszítette.
-        change: won ? toInt(row.eloChange) + bonus : lossOf(row),
+        // A győztes a fejlövés-bónuszt is megkapta, a vesztes csak a (rangszorzós) alapot veszítette.
+        change: won ? gain + bonus : loss,
         bonus: won ? bonus : 0,
         rated: toInt(row.rated) >= RATED_YES,
         weapon: row.weapon ?? null,
@@ -887,4 +931,6 @@ module.exports = {
   parseRetentionDays,
   expectedScore,
   eloChange,
+  scaledDelta,
+  rankScale,
 };

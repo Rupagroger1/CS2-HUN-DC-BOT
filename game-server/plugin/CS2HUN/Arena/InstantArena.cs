@@ -51,7 +51,9 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<ulong, ArenaDuel> _duelOf = new();
     private readonly Dictionary<int, ulong> _arenaHolder = new();
     private readonly Dictionary<ulong, (ArenaSpots Arena, SpawnSpot Spot, ArenaDuel Duel, ulong Opponent)> _placeOnSpawn = new();
-    private readonly Dictionary<ulong, ulong> _lastOpponent = new();
+    // A játékosok korábbi ellenfelei, a legutóbbi elöl (legfeljebb Matchmaker.RecentDepth): a párosító ebből tudja, kit
+    // kapott nemrég (Matchmaker.cs).
+    private readonly Dictionary<ulong, List<ulong>> _recentOpponents = new();
     private float _mapStartedAt;
     private bool _mapEnding;
     // A pálya ideje lejárt, pályaszavazás folyik (CheckMapTime): mióta (Server.CurrentTime), 0 = nincs.
@@ -74,7 +76,7 @@ public sealed partial class CS2HUNPlugin
     private void LoadInstantArena()
     {
         if (!ArenaOn) return;
-        _matchmaker = new Matchmaker((long)(Math.Clamp(Config.Arena.RematchWaitSeconds, 0f, 30f) * 1000));
+        _matchmaker = new Matchmaker((long)(Math.Clamp(Config.Arena.FreshOpponentWaitSeconds, 0f, 30f) * 1000));
         RegisterListener<Listeners.OnMapStart>(_ =>
         {
             ResetArena();
@@ -281,7 +283,7 @@ public sealed partial class CS2HUNPlugin
         var id = ArenaId(player);
         _idleBreak.Remove(id);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
-        _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, NowMs, bot: player.IsBot);
+        _matchmaker.Enqueue(id, ArenaElo(id), null, NowMs, bot: player.IsBot, recent: RecentOpponents(id));
         SchedulePairing();
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
         if (!player.IsBot)
@@ -297,7 +299,7 @@ public sealed partial class CS2HUNPlugin
         if (!player.IsValid || _arenaList.Count == 0 || !InTeam(player)) return;
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
-        _matchmaker.Enqueue(id, ArenaElo(id), _lastOpponent.TryGetValue(id, out var last) ? last : null, since, bot: player.IsBot);
+        _matchmaker.Enqueue(id, ArenaElo(id), null, since, bot: player.IsBot, recent: RecentOpponents(id));
     }
 
     private void LeaveArena(ulong id)
@@ -378,13 +380,24 @@ public sealed partial class CS2HUNPlugin
         // A /kihívás párjai előre (ChallengeSync.cs); aki a párjára vár, nem kap más ellenfelet.
         var (challengePairs, challengeHold) = ChallengePairing();
         var othersPlaying = _duelOf.Values.Any(d => !d.Over);
+        // A most párbajozó emberek ELO-ja: a fair párosításhoz (Matchmaker: érdemes-e pár mp-et várni egy közelebbire).
+        var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaElo(d.Key)).ToList();
         // A várakozás kezdete: ha a pár mégsem kap arénát, ugyanezzel kerül vissza (lásd StartDuel).
         var since = _matchmaker.Ids.ToDictionary(id => id, id => _matchmaker.SinceOf(id) ?? now);
-        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying))
+        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying, playingElos))
         {
             StartDuel(a, b, since.GetValueOrDefault(a, now), since.GetValueOrDefault(b, now));
             if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
         }
+    }
+
+    private IReadOnlyList<ulong>? RecentOpponents(ulong id) => _recentOpponents.TryGetValue(id, out var list) ? list : null;
+
+    private void RememberOpponent(ulong id, ulong opponent)
+    {
+        if (!_recentOpponents.TryGetValue(id, out var list)) _recentOpponents[id] = list = new List<ulong>();
+        list.Insert(0, opponent);
+        if (list.Count > Matchmaker.RecentDepth) list.RemoveRange(Matchmaker.RecentDepth, list.Count - Matchmaker.RecentDepth);
     }
 
     private bool _pairScheduled;
@@ -522,8 +535,8 @@ public sealed partial class CS2HUNPlugin
         // A botnak: „csak fejlövés” kör-e (ott nem jár fejlövés-bónusz; DuelWatch.cs).
         SignalDuelStart(duel);
         _duelsStarted += 1;
-        _lastOpponent[a] = b;
-        _lastOpponent[b] = a;
+        RememberOpponent(a, b);
+        RememberOpponent(b, a);
         ResetDamageRecords(playerA);
         ResetDamageRecords(playerB);
         // Az egyik T, a másik CT (véletlenül), a saját kezdőpontjukon.

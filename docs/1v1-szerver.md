@@ -250,9 +250,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
-      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-04 óta Silver Elite Masterig **50**, onnan **100 pontonként** – a
-      tulajdonos: „az elején hamarabb, könnyebben lehessen rangot lépni, mondjuk Silver Elite Masterig, utána maradhat
-      így”; 2026-12-03 és 12-04 között végig 100-asával – „túl hamar lehet rangot lépni és túl hamar lehet lebukni”;
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-05 óta **fokozatos**: Silverben 40, Gold Novában 70, Master
+      Guardianben 90, Legendary Eagle-ben 110 pontonként, a Supreme és a Global Elite 130 és 150 ponttal feljebb – a
+      tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver Elite Masterig, utána már nehezedjen … szép
+      fokozatosan, mint a játékban”; hozzá **rangszorzó** a pontokra (`src/services/arenaRatings.js`, `scaledDelta`, a
+      párbaj előtti ELO-ból számolt rang szerint): Silverben a győzelem 1,5-szörös, a vereség 0,5-szörös, Gold Novában 1,25
+      és 0,75, Master Guardiantól 1 és 1; a naplóban a `rated` 3 és 4 jelöli az így számolt párbajt, az `elo_change` az
+      alap. 2026-12-04 és 12-05 között Silver Elite Masterig 50, onnan 100 pontonként; 2026-12-03 és 12-04 között végig 100-asával – „túl hamar lehet rangot lépni és túl hamar lehet lebukni”;
       2026-12-01 és 12-03 között 35-ösével; a szerverre az
       `install-addons` viszi fel a `game-server/configs/arena.json`-ból, hogy a bot és a weboldal határaival egyezzen).
       **Rangvédelem** (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja 25 ponttal a rang határa
@@ -263,15 +267,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 
       | ELO | Rang | ELO | Rang |
       | --- | --- | --- | --- |
-      | 0– (kezdés) | Silver I | 650– | Gold Nova Master |
-      | 50– | Silver II | 750– | Master Guardian I |
-      | 100– | Silver III | 850– | Master Guardian II |
-      | 150– | Silver IV | 950– | Master Guardian Elite |
-      | 200– | Silver Elite | 1050– | Distinguished Master Guardian |
-      | 250– | Silver Elite Master | 1150– | Legendary Eagle |
-      | 350– | Gold Nova I | 1250– | Legendary Eagle Master |
-      | 450– | Gold Nova II | 1350– | Supreme Master First Class |
-      | 550– | Gold Nova III | 1450– | Global Elite |
+      | 0– (kezdés) | Silver I | 480– | Gold Nova Master |
+      | 40– | Silver II | 570– | Master Guardian I |
+      | 80– | Silver III | 660– | Master Guardian II |
+      | 120– | Silver IV | 750– | Master Guardian Elite |
+      | 160– | Silver Elite | 840– | Distinguished Master Guardian |
+      | 200– | Silver Elite Master | 950– | Legendary Eagle |
+      | 270– | Gold Nova I | 1060– | Legendary Eagle Master |
+      | 340– | Gold Nova II | 1190– | Supreme Master First Class |
+      | 410– | Gold Nova III | 1340– | Global Elite |
 
       **Ranglépés** (2026-12-04, a tulajdonos: „hívja fel a játékos figyelmét egy hanggal meg középen egy animációval
       is”): a bot a párbajok hírfolyamában a győztes párbaj előtti rangját is küldi (`winnerTierBefore`); ha az új nagyobb,
@@ -376,9 +380,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           aim_redline_snow, így 1 aréna lett), minden kezdőpont csak a legközelebbi ellenfeléhez kötődik, és két csoport
           csak akkor egy aréna, ha a T-k és a CT-k is nagyon közel vannak; a megszokott pályákon ez nem fut;
         - ha valaki meghal (vagy a párbaj 60 mp alatt sem dől el), 1,5 mp múlva mindketten a várakozók közé kerülnek, és a
-          párosító (`Matchmaker.cs`) a hozzájuk ELO-ban legközelebbi szabad játékost adja; az előző ellenfelet csak akkor,
-          ha 2 mp alatt senki más nem szabadult fel, és rögtön, ha senki más nem játszik (két játékosnál nincs üres
-          várakozás). A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a
+          párosító (`Matchmaker.cs`) a legjobb pontszámú szabad játékost adja. **Pontozós párosító** (2026-12-05, a
+          tulajdonos: „4-en játszottunk, és folyamatosan csak egy ember ellen dobott össze … fair legyen, de mégis egy
+          kicsit váltakozó”): pontszám = ELO-különbség + büntetés a friss ellenfelekért (az utolsó 5 ellenfélből, a
+          legutóbbi 600, utána 300, 150, 100, 50 pont, mindkét játékos listájából). Az előző ellenfelet csak akkor kapja
+          vissza, ha 5 mp alatt senki más nem szabadult fel (`Arena.FreshOpponentWaitSeconds`; ha már sorban többször
+          játszottak egymás ellen, 10 mp), és rögtön, ha senki más nem játszik (két játékosnál nincs üres várakozás). Fair
+          párosítás: ha a legjobb szabad ellenfél is 250 ELO-nál messzebb van, de egy épp párbajozó játékos feleannyira
+          sincs, legfeljebb 3 mp-et vár rá. A kamu adatos szimulációban (`scripts/arena-core-test`) 4 játékosnál a
+          visszavágók aránya 63%-ról ~25%-ra, a leghosszabb sorozat ugyanazzal 11-ről 3–4-re esett, az átlagos várakozás
+          ~2,5 mp. (2026-12-04 és 12-05 között a visszavágó 2 mp után jött, ezért négy játékosnál szinte mindig a saját
+          ellenfelét kapta vissza mindenki.) A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a
           várakozók közé kerül, nem csak a 0,25 mp-es ütemben (2026-12-04, a tulajdonos: „valamivel lehetne gyorsabb a
           játékostalálás … gördülékenyebben”; előtte 1,5 mp és 4 mp, két játékosnál minden párbaj előtt ~5,5 mp;
           `RespawnDelaySeconds`, `RematchWaitSeconds`). Átnézés a gyors váltások miatt (2026-12-05, a tulajdonos: „ne

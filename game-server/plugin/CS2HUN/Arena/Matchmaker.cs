@@ -1,16 +1,24 @@
-// Saját aréna: a szabad játékosok párosítása (a tulajdonos döntése, 2026-11-08: „hasonló ELO-jú” ellenfél).
+// Saját aréna: a szabad játékosok párosítása (a tulajdonos döntése, 2026-11-08: „hasonló ELO-jú” ellenfél; 2026-12-05 óta
+// pontozós párosító, a tulajdonos: „4-en játszottunk, és folyamatosan csak egy ember ellen dobott össze … a párosítás fair
+// legyen, de mégis egy kicsit váltakozó”).
 //
-// Aki végzett egy párbajjal (vagy most lépett be), a várakozók közé kerül. A párosító:
-//   - a legrégebben várakozótól indul, és a többi várakozó közül a hozzá ELO-ban legközelebbit választja;
-//   - az előző ellenfelét csak akkor kapja újra, ha legalább RematchWait ideje vár, és nincs más (különben két
-//     párbaj játékosai mindig egymás ellen maradnának: aki végez, rögtön a saját ellenfelét kapná vissza). Ha senki más
-//     nem játszik (nincs, aki közben felszabadulhatna, pl. ketten vannak a szerveren), rögtön (2026-12-04, a tulajdonos:
-//     „valamivel lehetne gyorsabb a játékostalálás … gördülékenyebben”: két játékosnál minden párbaj előtt 4 mp-et
-//     vártak a semmire);
+// Aki végzett egy párbajjal (vagy most lépett be), a várakozók közé kerül. A párosító a legrégebben várakozótól indul, és a
+// többi várakozó közül a legjobb pontszámút választja:
+//   - pontszám = ELO-különbség + büntetés a friss ellenfelekért (RecentPenalty: a legutóbbi 600, a 2–5. korábbi 300, 150,
+//     100, 50 pont, mindkettejük listájából), így nem ismétlődik se A–B–A–B, se körbe hármasban ugyanaz;
+//   - az előző ellenfél (visszavágó) csak akkor jöhet, ha mindketten legalább RematchWait × (hányszor játszottak egymás
+//     ellen sorban; legfeljebb 3), de legfeljebb 10 mp ideje várnak, és nincs más: négy játékosnál a két párbaj szinte
+//     sosem ér véget egyszerre,
+//     és régen 2 mp után mindig a saját ellenfelét kapta vissza mindenki. Ha senki más nem játszik (nincs, aki közben
+//     felszabadulhatna, pl. ketten vannak a szerveren), rögtön (2026-12-04, a tulajdonos: „gördülékenyebben”);
+//   - fair párosítás: ha a legjobb szabad ellenfél is GapElo-nál messzebb van ELO-ban, de egy most párbajozó játékos
+//     sokkal közelebb (feleakkora különbség), legfeljebb GapWait ideig megvárja; aki ennél tovább vár, a legjobb szabadot
+//     kapja (bővülő keresés: senki sem ragad bent);
+// Kamu adatos szimulációval (scripts/arena-core-test, 20 perc, 3–15 mp-es párbajok): 4 játékosnál a visszavágók aránya 63%-ról
+// ~23%-ra, a leghosszabb sorozat ugyanazzal 12-ről 3-ra csökkent, az átlagos várakozás ~2,4 mp (eddig ~1,5).
 //   - legfeljebb annyi párt ad, ahány szabad aréna van;
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
-//     akinek nem jutott ember (2026-11-10, átnézés: a bot mindig 1000 ELO-nak számított, így az ELO szerint keresve egy
-//     1000 körüli játékos akkor is a botot kapta, ha egy másik ember is szabad volt).
+//     akinek nem jutott ember (2026-11-10, átnézés).
 // Kihívás (/kihívás a Discordon, 2026-11-18): a kihívó párok (forced) előre kerülnek, és egymás ellen kapnak arénát, amint
 // mindketten várakoznak (az „előző ellenfél” szabály rájuk nem vonatkozik: a sorozatban újra és újra egymás ellen
 // játszanak). Akinek a párja épp egy másik párbajban van (hold), nem kap más ellenfelet: megvárja.
@@ -19,12 +27,26 @@ namespace CS2HUN.Arena;
 
 internal sealed class Matchmaker
 {
-    private sealed record Waiting(ulong Id, int Elo, ulong? LastOpponent, long Since, bool Bot);
+    // Ennyi korábbi ellenfelet néz (a legutóbbi elöl); a plugin is ennyit tárol (InstantArena: _recentOpponents).
+    public const int RecentDepth = 5;
+    // Egy friss ellenfél „ára” ELO-pontban, aszerint, hány párbajjal korábban volt (a legutóbbi a legdrágább), mindkét
+    // játékos listájából összeadva.
+    public static readonly int[] RecentPenalty = { 600, 300, 150, 100, 50 };
+    // A visszavágó-várakozás szorzója legfeljebb ennyi (sorban hányadszor játszanának egymás ellen), és összesen legfeljebb
+    // MaxRematchWaitMs.
+    public const int MaxStreakFactor = 3;
+    public const long MaxRematchWaitMs = 10_000;
+    // Fair párosítás: ekkora ELO-különbség fölött érdemes megvárni a közelebbi (most párbajozó) játékost, legfeljebb GapWaitMs-ig.
+    public const int GapElo = 250;
+    public const long GapWaitMs = 3000;
+
+    private sealed record Waiting(ulong Id, int Elo, IReadOnlyList<ulong> Recent, long Since, bool Bot);
 
     private readonly Dictionary<ulong, Waiting> _waiting = new();
 
     public Matchmaker(long rematchWaitMs) => RematchWaitMs = rematchWaitMs;
 
+    // A visszavágó-várakozás alapja (az első visszavágónál ennyi, utána ennek többszöröse).
     public long RematchWaitMs { get; }
 
     public int Count => _waiting.Count;
@@ -36,15 +58,18 @@ internal sealed class Matchmaker
     // Mióta vár (a párosítás előtt); null, ha nem vár.
     public long? SinceOf(ulong id) => _waiting.TryGetValue(id, out var waiting) ? waiting.Since : null;
 
-    // Várakozók közé (ha már ott van, a várakozás kezdete marad).
-    public void Enqueue(ulong id, int elo, ulong? lastOpponent, long now, bool bot = false)
+    // Várakozók közé (ha már ott van, a várakozás kezdete marad). recent: a korábbi ellenfelei, a legutóbbi elöl; ha nincs
+    // megadva, a lastOpponent az egyetlen.
+    public void Enqueue(ulong id, int elo, ulong? lastOpponent, long now, bool bot = false, IReadOnlyList<ulong>? recent = null)
     {
+        var list = recent?.Take(RecentDepth).ToList()
+            ?? (lastOpponent is ulong last ? new List<ulong> { last } : new List<ulong>());
         if (_waiting.TryGetValue(id, out var existing))
         {
-            _waiting[id] = existing with { Elo = elo, LastOpponent = lastOpponent ?? existing.LastOpponent, Bot = bot };
+            _waiting[id] = existing with { Elo = elo, Recent = list.Count > 0 ? list : existing.Recent, Bot = bot };
             return;
         }
-        _waiting[id] = new Waiting(id, elo, lastOpponent, now, bot);
+        _waiting[id] = new Waiting(id, elo, list, now, bot);
     }
 
     public void Remove(ulong id) => _waiting.Remove(id);
@@ -53,8 +78,10 @@ internal sealed class Matchmaker
 
     // A most induló párok (és kivéve őket a várakozók közül).
     // othersPlaying: játszik-e más (párbajban) a várakozókon kívül; ha nem, az előző ellenfél rögtön jöhet.
+    // playingElos: a most párbajozó emberek ELO-ja (a fair párosításhoz: van-e közelebbi, aki hamarosan felszabadul).
     public List<(ulong A, ulong B)> TakePairs(int freeArenas, long now,
-        IReadOnlyCollection<(ulong A, ulong B)>? forced = null, IReadOnlySet<ulong>? hold = null, bool othersPlaying = true)
+        IReadOnlyCollection<(ulong A, ulong B)>? forced = null, IReadOnlySet<ulong>? hold = null, bool othersPlaying = true,
+        IReadOnlyCollection<int>? playingElos = null)
     {
         var pairs = new List<(ulong, ulong)>();
         var taken = new HashSet<ulong>();
@@ -76,19 +103,10 @@ internal sealed class Matchmaker
         {
             if (pairs.Count >= freeArenas) break;
             if (taken.Contains(a.Id)) continue;
-            var others = order.Where(b => b.Id != a.Id && !taken.Contains(b.Id)).ToList();
-            var fresh = others.Where(b => !IsRematch(a, b)).ToList();
-            Waiting? pick = null;
-            if (fresh.Count > 0)
-            {
-                pick = fresh.OrderBy(b => b.Bot).ThenBy(b => Math.Abs(b.Elo - a.Elo)).ThenBy(b => b.Since).First();
-            }
-            else
-            {
-                // Csak az előző ellenfél szabad: akkor kapja vissza, ha már mindketten eleget vártak egy másikra.
-                var rematch = others.FirstOrDefault();
-                if (rematch != null && (!othersPlaying || (now - a.Since >= RematchWaitMs && now - rematch.Since >= RematchWaitMs))) pick = rematch;
-            }
+            var pick = order
+                .Where(b => b.Id != a.Id && !taken.Contains(b.Id) && Acceptable(a, b, now, othersPlaying, playingElos))
+                .OrderBy(b => b.Bot).ThenBy(b => Score(a, b)).ThenBy(b => b.Since).ThenBy(b => b.Id)
+                .FirstOrDefault();
             if (pick == null) continue;
             taken.Add(a.Id);
             taken.Add(pick.Id);
@@ -102,5 +120,53 @@ internal sealed class Matchmaker
         return pairs;
     }
 
-    private static bool IsRematch(Waiting a, Waiting b) => a.LastOpponent == b.Id || b.LastOpponent == a.Id;
+    // A pár „ára”: ELO-különbség + a friss ellenfelek büntetése (kisebb a jobb).
+    private static int Score(Waiting a, Waiting b) => Math.Abs(a.Elo - b.Elo) + Penalty(a, b.Id) + Penalty(b, a.Id);
+
+    private static int Penalty(Waiting w, ulong other)
+    {
+        var sum = 0;
+        for (var i = 0; i < w.Recent.Count && i < RecentPenalty.Length; i++)
+        {
+            if (w.Recent[i] == other) sum += RecentPenalty[i];
+        }
+        return sum;
+    }
+
+    private bool Acceptable(Waiting a, Waiting b, long now, bool othersPlaying, IReadOnlyCollection<int>? playingElos)
+    {
+        // Ha senki más nem játszik, nincs kire várni: bárki jöhet (ketten a szerveren: rögtön a visszavágó).
+        if (!othersPlaying) return true;
+        if (IsRematch(a, b))
+        {
+            var wait = Math.Min(MaxRematchWaitMs, RematchWaitMs * Math.Min(MaxStreakFactor, Math.Max(Streak(a, b), Streak(b, a))));
+            if (now - a.Since < wait || now - b.Since < wait) return false;
+        }
+        // Fair párosítás (csak két ember között): nagy ELO-különbségnél egy ideig a közelebbi, épp párbajozó játékosra vár
+        // (bármelyikük, akinek van ilyen; mindkettejük szemszögéből, különben a másik fél „elvinné”).
+        var gap = Math.Abs(a.Elo - b.Elo);
+        if (!a.Bot && !b.Bot && gap > GapElo && playingElos is { Count: > 0 })
+        {
+            foreach (var x in new[] { a, b })
+            {
+                if (now - x.Since < GapWaitMs && playingElos.Any(elo => Math.Abs(elo - x.Elo) * 2 <= gap)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsRematch(Waiting a, Waiting b) =>
+        (a.Recent.Count > 0 && a.Recent[0] == b.Id) || (b.Recent.Count > 0 && b.Recent[0] == a.Id);
+
+    // Hányszor játszott „a” sorban (a legutóbbitól visszafelé) „b” ellen.
+    private static int Streak(Waiting a, Waiting b)
+    {
+        var count = 0;
+        foreach (var id in a.Recent)
+        {
+            if (id != b.Id) break;
+            count += 1;
+        }
+        return count;
+    }
 }
