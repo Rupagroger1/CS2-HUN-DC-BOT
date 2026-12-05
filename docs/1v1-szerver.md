@@ -1154,7 +1154,7 @@ egy ellen.
 
 A tulajdonos kérése (2026-12-05): a szerver nyilvános nyitása egy versennyel együtt. Aki **2026. december 26. 23:59-kor**
 (magyar idő) az ELO-toplista első három helyén áll, nyer: 🥇 ★ Paracord Knife | Marble Fade, 🥈 ★ Specialist Gloves |
-Marble Fade, 🥉 AWP | Duality. Minimum párbajszám nincs: egy párbaj után mindenki a toplistán van.
+Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után mindenki a toplistán van.
 
 - **`/admin arena elo-nullazas`** (főadmin): mindenki 0 ELO, 0 legjobb ELO, 0–0, Silver I, **archív nélkül**
   (`ArenaRatings.resetAllRatings`). Előbb megmutatja, hány játékost érint, és egy piros gombbal kell megerősíteni (5 percig

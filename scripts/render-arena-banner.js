@@ -6,7 +6,7 @@
 //
 // Kép: éjszakai, havas, jeges kék háttér; balra a cím („1V1 ARÉNA”, alatta „VERSENY”), a dátum és a CS2HUN.HU; jobbra a
 // három nyeremény dobogón: középen, kiemelve az 1. hely (★ Paracord Knife | Marble Fade), balra a 2. (★ Specialist
-// Gloves | Marble Fade), jobbra a 3. (AWP | Duality). A skinek a Steam hivatalos 1024×768-as képei
+// Gloves | Marble Fade), jobbra a 3. (M4A4 | Temukau). A skinek a Steam hivatalos 1024×768-as képei
 // (assets/event/arena-verseny/), hátterük átlátszó.
 //
 // 1536×600-as logikai koordinátában, 2,5-szeres felbontásban (3840×1500), veszteségmentes PNG.
@@ -21,7 +21,7 @@ const OUTPUT_PATH = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.join(ROOT, 'src', 'assets', 'event', 'arena-verseny-banner.png');
 
-const WEB_OUTPUT_PATH = path.join(ROOT, 'website', 'public', 'img', 'arena', 'verseny-banner-1.jpg');
+const WEB_OUTPUT_PATH = path.join(ROOT, 'website', 'public', 'img', 'arena', 'verseny-banner-2.jpg');
 
 GlobalFonts.registerFromPath(path.join(FONT_DIR, 'SairaCondensed-Black.ttf'), 'Saira Condensed');
 GlobalFonts.registerFromPath(path.join(FONT_DIR, 'Inter-Bold.ttf'), 'Inter Bold');
@@ -35,7 +35,7 @@ const SCALE = 2.5;
 const PRIZES = [
   { place: 2, file: 'specialist-gloves-marble-fade.png', star: true, name: 'Specialist Gloves', finish: 'Marble Fade', color: '#e3ebf7', cx: 840, w: 254, h: 372 },
   { place: 1, file: 'paracord-marble-fade.png', star: true, name: 'Paracord Knife', finish: 'Marble Fade', color: '#ffd25e', cx: 1130, w: 290, h: 444 },
-  { place: 3, file: 'awp-duality.png', name: 'AWP', finish: 'Duality', color: '#ffad6b', cx: 1402, w: 236, h: 344 },
+  { place: 3, file: 'm4a4-temukau.png', name: 'M4A4', finish: 'Temukau', color: '#ffad6b', cx: 1402, w: 236, h: 344 },
 ];
 const CARD_BOTTOM = 566;
 
