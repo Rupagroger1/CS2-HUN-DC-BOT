@@ -34,7 +34,7 @@ const END_LABEL = 'december 26., szombat 23:59';
 const PRIZES = Object.freeze([
   { medal: '🥇', place: '1.', prize: '★ Paracord Knife | Marble Fade' },
   { medal: '🥈', place: '2.', prize: '★ Specialist Gloves | Marble Fade' },
-  { medal: '🥉', place: '3.', prize: 'AWP | Duality' },
+  { medal: '🥉', place: '3.', prize: 'M4A4 | Temukau' },
 ]);
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
 const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
@@ -100,7 +100,7 @@ function buildAnnouncement({ arenaServer = null, ping = false, endMs = CONTEST_E
   if (ping) container.addTextDisplayComponents(text('@everyone'));
   container
     .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-      new MediaGalleryItemBuilder().setURL(`attachment://${BANNER_NAME}`).setDescription('1v1 Aréna verseny: Paracord Knife, Specialist Gloves, AWP Duality'),
+      new MediaGalleryItemBuilder().setURL(`attachment://${BANNER_NAME}`).setDescription('1v1 Aréna verseny: Paracord Knife, Specialist Gloves, M4A4 Temukau'),
     ))
     .addTextDisplayComponents(text(texts.intro))
     .addTextDisplayComponents(text(texts.features))
