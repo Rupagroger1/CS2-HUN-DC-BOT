@@ -921,8 +921,8 @@ Opcionális: `ARENA_POLL_INTERVAL_MS` (alap 60 000 = 1 perc, legalább 20 000), 
 
 **A kártya** (2026-12-04 óta kép nélkül, a tulajdonos kérése: „a kép mégsem kell, csak a fontos infók; legyen letisztult,
 egyedi és nagyon profi”): a cím a weboldalra mutat; alatta egy sorban az állapot, a pálya és a létszám („**Online** ·
-Winterbound · 2 / 30 játékos”); mezők: *Csatlakozás · CS2 konzol (~)* (a `connect` parancs, másolható), *Toplista · 1.
-szezon* (top 3: ELO és rang, az összekötött tag Discord-említéssel, ami nem pingel), és ha van, *Most a szerveren* (legfeljebb
+Winterbound · 2 / 30 játékos”); mezők: *Csatlakozás · CS2 konzol (~)* (a `connect` parancs, másolható), *Toplista* (2026-12-05
+óta a szezon neve nélkül, a tulajdonos: „ne legyen ott sehol sem az, hogy: 1. szezon”; top 3: ELO és rang, az összekötött tag Discord-említéssel, ami nem pingel), és ha van, *Most a szerveren* (legfeljebb
 8 név, pont szerint); lábléc nélkül (2026-12-05-ig a láblécben a frissítés ideje volt). Két gomb: Csatlakozás, Toplista és profilok.
 Kibővítve (2026-12-04, a tulajdonos: „külön szobát kap, nyugodtan ki lehet tölteni hasznos infóval”): a toplista a top
 10 (alatta: hány játékos van a toplistán, és hány párbaj után kerülsz fel), *Legutóbbi párbajok* (az utolsó 5: győztes ›
