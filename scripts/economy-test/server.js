@@ -151,7 +151,7 @@ async function realWait(predicate, ms = 30_000) {
   await section('S4 CS2 szerver fül: az élő állapot, Csatlakozás gombbal', async () => {
     await press('cs2', () => (message()?.embedJson?.length ?? 0) > 0);
     const text = message()?.text() ?? '';
-    check('az aréna kártyája: online, pálya, connect sor', /1v1 Aréna/.test(text) && /Online/.test(text) && /connect 127\.0\.0\.1:27015/.test(text), text);
+    check('az aréna kártyája: online, pálya, connect sor', /1V1 ARÉNA/.test(text) && /Online/.test(text) && /connect 127\.0\.0\.1:27015/.test(text), text);
     check('kép nélkül (az előző fül képe lekerült)', fileName() === null);
     const links = (message()?.buttons() ?? []).filter((button) => button.url);
     check('Csatlakozás és Részletek gomb a fülek alatt', links.length === 2 && links[0].url === 'https://cs2hun.hu/1v1#csatlakozas', JSON.stringify(links));
