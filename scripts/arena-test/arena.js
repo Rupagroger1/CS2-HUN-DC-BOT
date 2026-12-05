@@ -215,9 +215,19 @@ async function settle(promise) {
     check('egy kártya a csatornában', card().length === 1);
     check('online, pálya (olvasható névvel: aim_redline_fp → Redline), létszám (bot nélkül), emoji nélkül', /\*\*Online\*\* · Redline · 2 \/ 20 játékos \(\+1 bot\)/.test(text)
       && !/aim_redline_fp/.test(text) && !/\p{Extended_Pictographic}/u.test(text), text);
-    // 2026-12-04: kép nélküli, letisztult kártya (a tulajdonos kérése).
-    check('kép nélkül (nincs csatolmány, nincs embed-kép)', [...(message?.attachments?.values() ?? [])].length === 0
-      && !message.embedJson[0]?.image, JSON.stringify(message?.embedJson?.[0]?.image));
+    // 2026-12-04: kép nélküli, letisztult kártya (a tulajdonos kérése); 2026-12-05-től a verseny végéig a tetején a verseny
+    // bannere a weboldalról (külön, csak képből álló embed; csatolmány nincs).
+    check('csatolmány nélkül; a verseny alatt felül a banner (a weboldalról), maga a kártya kép nélkül', [...(message?.attachments?.values() ?? [])].length === 0
+      && message.embedJson.length === 2 && message.embedJson[0]?.image?.url === 'https://cs2hun.hu/img/arena/verseny-banner-1.jpg'
+      && !message.embedJson[0]?.title && !message.embedJson.at(-1)?.image, JSON.stringify(message?.embedJson?.map((embed) => embed.image ?? null)));
+    {
+      const realNow = arena.now;
+      arena.now = () => Date.parse('2026-12-27T00:00:00+01:00');
+      const after = arena.buildView();
+      arena.now = realNow;
+      check('a verseny vége (dec. 26. 23:59) után a banner magától lekerül', after.embeds.length === 1 && !after.embeds[0].toJSON().image
+        && arena.contestBannerUrl(Date.parse('2026-12-26T23:58:00+01:00')) !== null, String(after.embeds.length));
+    }
     const playing = message.field('Most a szerveren') ?? '';
     check('a fent lévők pont szerint, a még csatlakozó (üres nevű) nélkül', /^`1\.` Kovács Bence · \*\*12\*\* pont/.test(playing)
       && playing.split('\n').length === 2, playing);
@@ -330,7 +340,7 @@ async function settle(promise) {
     const savedAgain = await database.getJsonState(`arena_status_card:${world.guild.id}`);
     check('régi kinézetnél a kártya újra kimegy: a régi törölve, egy új van kint', fresh.deleted && card().length === 1 && reposted.id !== fresh.id
       && savedAgain?.messageId === reposted.id && savedAgain?.layout === saved.layout, String(card().length));
-    check('az újraküldött kártyán ott a teljes embed', reposted.embeds?.length === 1 && /Csatlakozás/.test(reposted.text()) && /Most a szerveren/.test(reposted.text()), String(reposted.embeds?.length));
+    check('az újraküldött kártyán ott a teljes embed (felül a verseny bannere)', reposted.embeds?.length === 2 && /Csatlakozás/.test(reposted.text()) && /Most a szerveren/.test(reposted.text()), String(reposted.embeds?.length));
     server.players[0].score = 23;
     await env.advance(60_000);
     const repostedHistory = reposted.history.length;
@@ -406,7 +416,7 @@ async function settle(promise) {
     arena.stop();
     await settle(arena.refresh());
     const view = arena.buildView();
-    const text = view.embeds[0].data.description;
+    const text = view.embeds.at(-1).data.description;
     check('a kártyán „20 / 20 (+1 foglalt helyen)”', text.includes('20 / 20 (+1 foglalt helyen)') && !text.includes('21 / 20'), text.split('\n').find((line) => line.includes('Játékosok')));
 
     // Látott pályák: pályaváltáskor egyszer ír az adatbázisba, a lista név szerint, egy név egyszer.
