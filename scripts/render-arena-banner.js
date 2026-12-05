@@ -140,10 +140,19 @@ function drawTitle(ctx) {
   ctx.letterSpacing = '2px';
   ctx.fillText('TOP 3 NYER  ·  DECEMBER 26-IG', x + 4, 446);
   ctx.letterSpacing = '0px';
-  ctx.font = '26px "Inter Bold"';
-  ctx.fillStyle = '#a9c8ff';
-  ctx.letterSpacing = '4px';
-  ctx.fillText('CS2HUN.HU', x + 4, 520);
+  // A CS2HUN.HU nagyobb, világosabb és élesebb (a tulajdonos, 2026-12-05: „jobban legyen látható, egy kicsivel élesebb”):
+  // sötét kontúr a háttér ellen, finom kék fény, fehérhez közeli kék betű.
+  ctx.font = '36px "Saira Condensed"';
+  ctx.letterSpacing = '5px';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(5,12,26,0.85)';
+  ctx.strokeText('CS2HUN.HU', x + 4, 522);
+  ctx.shadowColor = 'rgba(120,180,255,0.55)';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#e4efff';
+  ctx.fillText('CS2HUN.HU', x + 4, 522);
+  ctx.shadowBlur = 0;
   ctx.letterSpacing = '0px';
   ctx.restore();
 }
@@ -173,10 +182,16 @@ function drawPrize(ctx, prize, image) {
   ctx.font = `${first ? 64 : 52}px "Saira Condensed"`;
   ctx.fillStyle = linear(ctx, 0, y + 8, 0, y + 70, [[0, '#ffffff'], [1, color]]);
   ctx.fillText(`${prize.place}.`, cx, y + (first ? 70 : 60));
-  ctx.font = `${first ? 16 : 14}px "Inter Bold"`;
-  ctx.fillStyle = hexAlpha(color, 0.9);
+  // A HELYEZETT nagyobb és élesebb (a tulajdonos, 2026-12-05: „nem lehet jól kiolvasni”): vastag, keskeny betű,
+  // a helyezés színénél világosabb, sötét kontúrral.
+  ctx.font = `${first ? 28 : 24}px "Saira Condensed"`;
   ctx.letterSpacing = '4px';
-  ctx.fillText('HELYEZETT', cx + 2, y + (first ? 94 : 82));
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(5,12,26,0.8)';
+  ctx.strokeText('HELYEZETT', cx + 2, y + (first ? 102 : 89));
+  ctx.fillStyle = linear(ctx, 0, y + 78, 0, y + 100, [[0, '#ffffff'], [1, color]]);
+  ctx.fillText('HELYEZETT', cx + 2, y + (first ? 102 : 89));
   ctx.letterSpacing = '0px';
   // A skin: a kártyánál szélesebb is lehet (kilóg a keretből), alatta árnyék.
   const imgW = w * (first ? 1.5 : 1.46);
