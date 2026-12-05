@@ -104,10 +104,12 @@ public sealed class ArenaConfig
     private static ArenaRoundConfig Rifle(string name, string weapon, int weight) =>
         new() { Name = name, Category = "rifle", T = weapon, Ct = weapon, TSecondary = "", CtSecondary = "", Weight = weight };
 
-    // 2026-12-05, a tulajdonos: „A pisztoly körökben ne legyen, hogy egy fejlövésben meghaljanak az emberek”: a Pistol
-    // körökben az első fejlövés nem öl (HeadshotOneShot = false, HeadshotRule.cs). A külön Desert Eagle- és R8-kör marad.
+    // 2026-12-05, a tulajdonos: „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”: a Pistol körökben
+    // (USP-S, Desert Eagle, Glock-18) nincs páncél és sisak, így a USP-S és a Glock-18 fejlövése is egy lövésből öl (sisakkal
+    // nem ölt). Aznap korábban (#307) a kérés félreértésével épp az ellenkezője ment ki (az első fejlövés nem ölt); az
+    // visszavonva. A külön Desert Eagle- és R8-kör marad páncéllal (ott a fejlövés sisakon át is öl).
     private static ArenaRoundConfig Pistol(string weapon, int weight) =>
-        new() { Name = "Pisztoly", Category = "pistol", T = "", Ct = "", TSecondary = weapon, CtSecondary = weapon, Weight = weight, HeadshotOneShot = false };
+        new() { Name = "Pisztoly", Category = "pistol", T = "", Ct = "", TSecondary = weapon, CtSecondary = weapon, Weight = weight, Armor = false, Helmet = false };
 }
 
 public sealed class ArenaBrandingConfig
@@ -191,7 +193,4 @@ public sealed class ArenaRoundConfig
     [JsonPropertyName("Knife")] public bool Knife { get; set; } = true;
     [JsonPropertyName("Armor")] public bool Armor { get; set; } = true;
     [JsonPropertyName("Helmet")] public bool Helmet { get; set; } = true;
-    // Ölhet-e egyetlen fejlövés. false (a Pistol körök): az ellenfél első találata, ha fejlövés, nem öl, legalább 1 HP
-    // marad; a második találat már a szokásos (HeadshotRule.cs, PistolHeadshot.cs).
-    [JsonPropertyName("HeadshotOneShot")] public bool HeadshotOneShot { get; set; } = true;
 }
