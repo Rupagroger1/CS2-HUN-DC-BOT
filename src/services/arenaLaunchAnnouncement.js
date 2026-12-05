@@ -61,11 +61,8 @@ function serverInfo(arenaServer = null) {
 }
 
 function buildTexts({ address, pageUrl } = {}, { endMs = CONTEST_END_MS } = {}) {
-  const intro = [
-    '# 🎅 HO HO HO, elkészült a saját CS2 1V1 ARÉNÁNK!',
-    'Megnyitott a **CS2 HUN saját fejlesztésű 1v1 szervere**: itt minden a gyors, pörgős párbajokról szól, '
-      + 'és a legjobbak most skint is visznek haza.',
-  ].join('\n');
+  // A bevezető mondat a tulajdonos kérésére kikerült (2026-12-05: „ezt vedd ki, mert nem kell”).
+  const intro = '# 🎅 HO HO HO, elkészült a saját CS2 1V1 ARÉNÁNK!';
   const features = [
     '### Miért lesz a kedvenced',
     '⚡ **Nincs várakozás:** a párbaj végén azonnal jön az új ellenfél, nincs halott idő.',
