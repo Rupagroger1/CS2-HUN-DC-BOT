@@ -2,7 +2,8 @@
 // - egy állandó, magától frissülő állapotkártyát tart fenn a beállított csatornában (ARENA_STATUS_CHANNEL_ID). A kártya
 //   2026-12-04 óta kép nélküli, letisztult embed (a tulajdonos kérése: „a kép mégsem kell, csak a fontos infók; legyen
 //   letisztult, egyedi és nagyon profi”): fejlécben az állapot, a pálya és a létszám, alatta a csatlakozás, a szezon top 3-a
-//   (rangképpel), és ha van, a most fent lévők. Mindig csak EGY kártya van: átmeneti Discord-hibánál nem küld újat, és
+//   (rangképpel), és ha van, a most fent lévők. 2026-12-05 óta a csatornában egyetlen Components V2-es doboz (mint a
+//   bejelentések), a verseny alatt felül a verseny bannerével (buildCardPayload). Mindig csak EGY kártya van: átmeneti Discord-hibánál nem küld újat, és
 //   indításkor a bot korábbi, ottfelejtett kártyáit törli (2026-12-04: egy átmeneti hiba után két kártya maradt kint),
 // - átadja az állapotot a weboldalnak (websiteSync → cs2hun.hu/1v1).
 // (Az /1v1 parancs 2026-11-18-án megszűnt, a tulajdonos kérésére: az állapot, a toplista és a profil a kártyán és a
@@ -13,8 +14,14 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ContainerBuilder,
   EmbedBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
   MessageFlags,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
   escapeMarkdown,
 } = require('discord.js');
 const { getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
@@ -43,7 +50,10 @@ const CARD_REFRESH_MS = 10 * 60_000;
 // 3: 2026-12-05, a szezon neve és az alsó számok nélkül (a tulajdonos: „küldd újra”).
 // 4: 2026-12-05, NAGYBETŰS cím, a nyitás után üres toplista (a tulajdonos: „ezt az üzenetet küld újra”).
 // 5: 2026-12-05, a tetején a verseny bannere (a tulajdonos: „küldd újra úgy, hogy a tetejébe belerakod ezt a képet”).
-const CARD_LAYOUT_VERSION = 5;
+// 6: 2026-12-05, egyetlen Components V2-es doboz, mint a bejelentések (a tulajdonos: „így nagyon nem jó, rossz minőségű a
+//    kép … egy embedben küldd, mint ahogy a bejelentésekben van”): felül a banner teljes szélességben, alatta a tartalom,
+//    alul a gombok.
+const CARD_LAYOUT_VERSION = 6;
 // A decemberi verseny bannere a kártya tetején, a verseny végéig (services/arenaLaunchAnnouncement.js). A weboldalról jön
 // (scripts/render-arena-banner.js készíti), így a kártya szerkesztésekor nem kell újra feltölteni.
 const CONTEST_BANNER_PATH = '/img/arena/verseny-banner-1.jpg';
@@ -87,6 +97,20 @@ const COLORS = {
 };
 
 const unix = (ms) => Math.floor(Number(ms) / 1000);
+
+// A bot egy üzenete állapotkártya-e: a régi (embedes) kártyán az embed címe, az új (Components V2) dobozon a fejléc szövege.
+function isCardMessage(message, titles) {
+  if (message.embeds?.some((embed) => titles.has(embed.title))) return true;
+  const found = [];
+  const walk = (node) => {
+    const json = typeof node?.toJSON === 'function' ? node.toJSON() : node;
+    if (!json) return;
+    if (json.type === 10 && typeof json.content === 'string') found.push(json.content);
+    for (const child of json.components ?? []) walk(child);
+  };
+  for (const node of message.components ?? []) walk(node);
+  return found.some((content) => [...titles].some((title) => content.startsWith(`## ${title}`)));
+}
 
 // A plugin a TAB aréna szerinti rendezéséhez a pontszámot az arénából állítja (1000 − aréna: aréna 1 = 999; 2026-12-04,
 // game-server/plugin/CS2HUN/Arena/ArenaScoreboard.cs). Ilyen pontszámnál a kártya az arénát írja, nem a pontot.
@@ -415,10 +439,7 @@ class ArenaServerService {
     // A „Tudnivalók” rész 2026-12-04-én lekerült (a tulajdonos: „ez a tudnivalók rész nem kell”), 2026-12-05-én pedig az
     // alsó számok (párbajok 24 óra alatt, toplistán, szezon) és a „cs2hun.hu/1v1 · frissítve” lábléc (a tulajdonos képe:
     // „ezt a részt töröld, nem kell”; a toplistások száma a toplista alatt megmarad).
-    // A verseny alatt a tetején a banner (egy csak képből álló embed a kártya színében; az embedek sorrendben látszanak).
-    const banner = this.contestBannerUrl();
-    const embeds = banner ? [new EmbedBuilder().setColor(embed.data.color ?? null).setImage(banner), embed] : [embed];
-    return { embeds, components: [this.linkRow()] };
+    return { embeds: [embed], components: [this.linkRow()] };
   }
 
   // A verseny bannerének címe a verseny végéig, utána null (a kártya magától kép nélkülire vált).
@@ -440,9 +461,29 @@ class ArenaServerService {
     );
   }
 
-  // A kártya üzenete (a korábbi kép helyén csak az embed; a régi kép lekerül: attachments: []).
+  // A csatorna kártyája: egyetlen Components V2-es doboz, mint a bejelentések (2026-12-05, a tulajdonos kérése). Ugyanaz a
+  // tartalom, mint a buildView embedjében (az /szerver parancs azt használja): a verseny alatt felül a banner teljes
+  // szélességben (a weboldalról, így szerkesztéskor nem kell újra feltölteni), alatta a cím és az állapot, a részek
+  // (csatlakozás, toplista, fent lévők, párbajok) vékony elválasztóval, alul a gombok. Csatolmány nincs (attachments: []).
   buildCardPayload(status = this.getStatus()) {
-    return { ...this.buildView(status), files: [], attachments: [] };
+    const view = this.buildView(status);
+    const data = view.embeds[0].toJSON();
+    const container = new ContainerBuilder();
+    if (Number.isInteger(data.color)) container.setAccentColor(data.color);
+    const banner = this.contestBannerUrl();
+    if (banner) {
+      container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder().setURL(banner).setDescription('1v1 Aréna verseny: a top 3 skint nyer'),
+      ));
+    }
+    const text = (content) => new TextDisplayBuilder().setContent(content);
+    container.addTextDisplayComponents(text([`## ${data.title}`, data.description].filter(Boolean).join('\n')));
+    for (const field of data.fields ?? []) {
+      container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+      container.addTextDisplayComponents(text(`**${field.name}**\n${field.value}`));
+    }
+    if (view.components.length) container.addActionRowComponents(this.linkRow());
+    return { components: [container], flags: MessageFlags.IsComponentsV2, files: [], attachments: [] };
   }
 
   // A kártya „tartalma” a frissítés ideje nélkül: ha ez nem változik, a kártyát nem kell szerkeszteni.
@@ -570,8 +611,7 @@ class ArenaServerService {
     let removed = 0;
     for (const message of recent.values()) {
       if (message.id === keepId || message.author?.id !== botId) continue;
-      // A verseny alatt az első embed csak a banner: bármelyik embed címe számít.
-      if (!message.embeds?.some((embed) => titles.has(embed.title))) continue;
+      if (!isCardMessage(message, titles)) continue;
       // eslint-disable-next-line no-await-in-loop
       if (await message.delete().then(() => true).catch(() => false)) removed += 1;
     }

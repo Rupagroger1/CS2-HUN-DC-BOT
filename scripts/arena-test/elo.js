@@ -453,8 +453,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     // 2026-12-05: az alsó számok és a lábléc lekerült (a tulajdonos: „ezt a részt töröld, nem kell”).
     check('nincsenek alsó számok (párbajok 24 óra, toplistán, szezon) és lábléc', !['Párbajok (24 óra)', 'Toplistán', 'Szezon'].some((name) => fieldOf(name))
       && !embedJson.footer && !embedJson.timestamp && !/szezon/i.test(JSON.stringify(embedJson)), JSON.stringify(embedJson));
-    check('csak a kártya embedje („Tudnivalók” nélkül, 2026-12-04), a verseny alatt felette a banner (2026-12-05)', view.embeds.length === 2
-      && Boolean(view.embeds[0].toJSON().image) && !view.embeds[0].toJSON().title, String(view.embeds.length));
+    check('csak egy embed („Tudnivalók” nélkül, a tulajdonos kérése, 2026-12-04)', view.embeds.length === 1, String(view.embeds.length));
     check('a kártya a Discord korlátain belül (embedenként 6000 karakter, mezőnként 1024)', view.embeds.every((embed) => {
       const json = embed.toJSON();
       return JSON.stringify(json).length < 6000 && (json.fields ?? []).every((field) => field.value.length <= 1024);
