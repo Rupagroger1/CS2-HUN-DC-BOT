@@ -3,15 +3,18 @@
 //   2026-12-04 óta kép nélküli, letisztult embed (a tulajdonos kérése: „a kép mégsem kell, csak a fontos infók; legyen
 //   letisztult, egyedi és nagyon profi”): fejlécben az állapot, a pálya és a létszám, alatta a csatlakozás, a szezon top 3-a
 //   (rangképpel), és ha van, a most fent lévők. 2026-12-05 óta a csatornában egyetlen Components V2-es doboz (mint a
-//   bejelentések), a verseny alatt felül a verseny bannerével (buildCardPayload). Mindig csak EGY kártya van: átmeneti Discord-hibánál nem küld újat, és
+//   bejelentések), a verseny alatt felül a verseny bannerével, csatolt PNG-ként (buildCardPayload). Mindig csak EGY kártya van: átmeneti Discord-hibánál nem küld újat, és
 //   indításkor a bot korábbi, ottfelejtett kártyáit törli (2026-12-04: egy átmeneti hiba után két kártya maradt kint),
 // - átadja az állapotot a weboldalnak (websiteSync → cs2hun.hu/1v1).
 // (Az /1v1 parancs 2026-11-18-án megszűnt, a tulajdonos kérésére: az állapot, a toplista és a profil a kártyán és a
 // cs2hun.hu/1v1 oldalon látszik.)
 // Amíg az ARENA_SERVER_ADDRESS nincs megadva, semmit sem kérdez le és nem tesz ki kártyát.
 // A szerver beállítása: docs/1v1-szerver.md.
+const fs = require('node:fs');
+const crypto = require('node:crypto');
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
@@ -27,6 +30,7 @@ const {
 const { getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
 // A Discord „Unknown Message” hibakódja: az üzenetet törölték (csak ilyenkor kell új kártya).
 const UNKNOWN_MESSAGE = 10008;
+const INVALID_FORM_BODY = 50035;
 const {
   parseServerAddress,
   formatServerAddress,
@@ -35,7 +39,7 @@ const {
 } = require('./a2sQuery');
 const { mapLabel } = require('./arenaMapNames');
 const { tierOf } = require('./arenaTiers');
-const { CONTEST_END_MS } = require('./arenaLaunchAnnouncement');
+const { CONTEST_END_MS, BANNER_PATH: CONTEST_BANNER_FILE } = require('./arenaLaunchAnnouncement');
 
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 20_000;
@@ -56,7 +60,22 @@ const CARD_REFRESH_MS = 10 * 60_000;
 const CARD_LAYOUT_VERSION = 6;
 // A decemberi verseny bannere a kártya tetején, a verseny végéig (services/arenaLaunchAnnouncement.js). A weboldalról jön
 // (scripts/render-arena-banner.js készíti), így a kártya szerkesztésekor nem kell újra feltölteni.
-const CONTEST_BANNER_PATH = '/img/arena/verseny-banner-2.jpg';
+// A verseny bannere ugyanaz a 3840×1500-as PNG csatolmányként, mint a felhívásban (2026-12-05, a tulajdonos: a weboldalról
+// behúzott kép „rossz a minősége, nem olyan, mint a bejelentésekben”). A fájlnévben a kép tartalmának ujjlenyomata van:
+// szerkesztéskor a már feltöltött csatolmány megmarad (nem tölti fel újra a ~5 MB-ot), új kép esetén pedig magától cserélődik.
+let cachedBannerName;
+function contestBannerName() {
+  if (cachedBannerName === undefined) {
+    try {
+      const hash = crypto.createHash('sha1').update(fs.readFileSync(CONTEST_BANNER_FILE)).digest('hex').slice(0, 10);
+      cachedBannerName = `arena-verseny-${hash}.png`;
+    } catch (error) {
+      console.warn(`1v1 szerver: a verseny bannere nem olvasható (${error.message}); a kártya kép nélkül megy ki.`);
+      cachedBannerName = null;
+    }
+  }
+  return cachedBannerName;
+}
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
@@ -442,14 +461,10 @@ class ArenaServerService {
     return { embeds: [embed], components: [this.linkRow()] };
   }
 
-  // A verseny bannerének címe a verseny végéig, utána null (a kártya magától kép nélkülire vált).
-  contestBannerUrl(now = this.now()) {
+  // A verseny bannerének csatolmányneve a verseny végéig, utána null (a kártya magától kép nélkülire vált).
+  contestBanner(now = this.now()) {
     if (now >= CONTEST_END_MS) return null;
-    try {
-      return new URL(CONTEST_BANNER_PATH, this.pageUrl).toString();
-    } catch {
-      return null;
-    }
+    return contestBannerName();
   }
 
   linkRow() {
@@ -463,18 +478,24 @@ class ArenaServerService {
 
   // A csatorna kártyája: egyetlen Components V2-es doboz, mint a bejelentések (2026-12-05, a tulajdonos kérése). Ugyanaz a
   // tartalom, mint a buildView embedjében (az /szerver parancs azt használja): a verseny alatt felül a banner teljes
-  // szélességben (a weboldalról, így szerkesztéskor nem kell újra feltölteni), alatta a cím és az állapot, a részek
-  // (csatlakozás, toplista, fent lévők, párbajok) vékony elválasztóval, alul a gombok. Csatolmány nincs (attachments: []).
-  buildCardPayload(status = this.getStatus()) {
+  // szélességben, alatta a cím és az állapot, a részek (csatlakozás, toplista, fent lévők, párbajok) vékony elválasztóval,
+  // alul a gombok. A banner a felhívás PNG-je csatolmányként; `existing` a szerkesztett kártya: ha már rajta van ugyanez a
+  // kép, csak megtartjuk (attachments: [{ id }]), különben feltöltjük. Más csatolmány nem marad a kártyán.
+  buildCardPayload(status = this.getStatus(), { existing = null } = {}) {
     const view = this.buildView(status);
     const data = view.embeds[0].toJSON();
     const container = new ContainerBuilder();
     if (Number.isInteger(data.color)) container.setAccentColor(data.color);
-    const banner = this.contestBannerUrl();
+    const banner = this.contestBanner();
+    const files = [];
+    const attachments = [];
     if (banner) {
       container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-        new MediaGalleryItemBuilder().setURL(banner).setDescription('1v1 Aréna verseny: a top 3 skint nyer'),
+        new MediaGalleryItemBuilder().setURL(`attachment://${banner}`).setDescription('1v1 Aréna verseny: a top 3 skint nyer'),
       ));
+      const kept = existing?.attachments?.find?.((attachment) => attachment.name === banner);
+      if (kept) attachments.push({ id: kept.id });
+      else files.push(new AttachmentBuilder(fs.readFileSync(CONTEST_BANNER_FILE), { name: banner, description: '1v1 Aréna verseny' }));
     }
     const text = (content) => new TextDisplayBuilder().setContent(content);
     container.addTextDisplayComponents(text([`## ${data.title}`, data.description].filter(Boolean).join('\n')));
@@ -483,7 +504,7 @@ class ArenaServerService {
       container.addTextDisplayComponents(text(`**${field.name}**\n${field.value}`));
     }
     if (view.components.length) container.addActionRowComponents(this.linkRow());
-    return { components: [container], flags: MessageFlags.IsComponentsV2, files: [], attachments: [] };
+    return { components: [container], flags: MessageFlags.IsComponentsV2, files, attachments };
   }
 
   // A kártya „tartalma” a frissítés ideje nélkül: ha ez nem változik, a kártyát nem kell szerkeszteni.
@@ -503,7 +524,7 @@ class ArenaServerService {
       day: this.board.day,
       latest: this.board.latest.map((duel) => [duel.winnerId, duel.loserId, duel.occurredAt, duel.gain]),
       season: this.ratings?.currentSeason?.()?.label ?? null,
-      banner: this.contestBannerUrl(),
+      banner: this.contestBanner(),
     });
   }
 
@@ -539,7 +560,7 @@ class ArenaServerService {
       if (isDatabaseUnavailableError(error)) throw error;
       return null;
     });
-    const payload = { ...this.buildCardPayload(status), allowedMentions: { parse: [] } };
+    const payload = (existing) => ({ ...this.buildCardPayload(status, { existing }), allowedMentions: { parse: [] } });
 
     let message = null;
     if (state?.messageId && state.channelId === channel.id) {
@@ -563,7 +584,15 @@ class ArenaServerService {
     }
     const posted = !message;
     if (message) {
-      await message.edit(payload);
+      try {
+        await message.edit(payload(message));
+      } catch (error) {
+        // Ha a Discord a megtartott csatolmányra hivatkozó tartalmat elutasítja (Invalid Form Body), egyszer újrafeltöltéssel
+        // próbáljuk; más (hálózati, átmeneti) hibánál a következő kör próbálja újra.
+        if (error?.code !== INVALID_FORM_BODY || !message.attachments?.size) throw error;
+        console.warn(`1v1 szerver: a kártya szerkesztése a megtartott bannerrel nem sikerült (${error.message}); újrafeltöltés.`);
+        await message.edit(payload(null));
+      }
       // Ha valaki a kártyán a „beágyazások eltávolítása” gombra kattintott, a Discord az embedet elrejti, és a szerkesztés
       // sem hozza vissza (2026-12-04: a csatornában csak a két gomb látszott): visszakapcsoljuk.
       if (message.flags?.has?.(MessageFlags.SuppressEmbeds)) {
@@ -571,7 +600,7 @@ class ArenaServerService {
         console.log('1v1 szerver: az állapotkártya embedje el volt rejtve; visszakapcsolva.');
       }
     } else {
-      message = await channel.send(payload);
+      message = await channel.send(payload(null));
       try {
         await setJsonState(stateKey, { channelId: channel.id, messageId: message.id, postedAt: now, layout: CARD_LAYOUT_VERSION });
       } catch (error) {
