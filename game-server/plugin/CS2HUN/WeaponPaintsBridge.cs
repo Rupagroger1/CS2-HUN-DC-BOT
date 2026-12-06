@@ -57,6 +57,34 @@ internal static class WeaponPaintsBridge
         }
     }
 
+    // Kettős fegyver-előhúzás (2026-12-06, a tulajdonos: „a játékos sok esetben kétszer veszi elő ugyanazt a fegyvert
+    // spawnolás után … a fegyverelővétel minden esetben pontosan egyszer történjen meg”): a WeaponPaints (build-466) minden
+    // kiosztott fegyverre KÉTSZER teszi rá a skint: egyszer rögtön (a GiveNamedItem utáni horogban, OnGiveNamedItemPost), és
+    // egyszer egy szerverütemmel később is (OnEntitySpawned → NextWorldUpdate → GivePlayerWeaponSkin). Mindkétszer új
+    // tárgy-azonosítót (ItemID) ad és újra beállítja a modellt (SetBodygroup); ha a második a fegyver kézbe kerülése után
+    // ér a játékos gépére, a játék újra előveszi a fegyvert. A saját arénában minden fegyver GiveNamedItem-mel jön (a
+    // CS2HUN-tól vagy a WeaponPaints-től), így az első rátétel elég: a késleltetett másodikat (az OnEntitySpawned-figyelőt)
+    // kivesszük. true: kivéve (vagy már nem volt bent); false: a WeaponPaints nem érhető el így (akkor marad a régi).
+    public static bool DisableDeferredSkin()
+    {
+        try
+        {
+            var main = MainType();
+            var instance = main?.GetProperty("Instance", Any)?.GetValue(null) as BasePlugin;
+            var method = main?.GetMethod("OnEntityCreated", Any, new[] { typeof(CEntityInstance) });
+            if (instance == null || method == null) return false;
+            var handler = Delegate.CreateDelegate(typeof(Listeners.OnEntitySpawned), instance, method);
+            instance.RemoveListener((Listeners.OnEntitySpawned)handler);
+            // Ellenőrzés: a CounterStrikeSharp a figyelőket a kezelő szerint tartja nyilván (BasePlugin.Listeners).
+            if (typeof(BasePlugin).GetField("Listeners", Any)?.GetValue(instance) is IDictionary listeners) return !listeners.Contains(handler);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     // A fegyver skinje kikerül a WeaponPaints memóriájából (mindkét oldalon): „Alap”.
     public static void ForgetSkin(int slot, int defindex)
     {

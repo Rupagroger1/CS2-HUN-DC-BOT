@@ -419,6 +419,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           Páncél, sisak (`ArenaLoadout.cs`), a Pistol körök kivételével: ott nincs páncél és sisak (2026-12-05, a tulajdonos:
           „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”; a USP-S és a Glock-18 fejlövése sisakkal nem
           ölt). Aznap korábban (#307) a kérés félreértésével az ellenkezője ment ki (az első fejlövés nem ölt), az visszavonva.
+          **Pontosan egy előhúzás** (2026-12-06, a tulajdonos: „a játékos sok esetben kétszer veszi elő ugyanazt a fegyvert
+          spawnolás után”): a WeaponPaints (build-466) minden kiosztott fegyverre kétszer tette rá a skint, rögtön
+          (`OnGiveNamedItemPost`) és egy szerverütemmel később (`OnEntitySpawned` → `NextWorldUpdate`), mindkétszer új
+          tárgy-azonosítóval (ItemID) és modell-beállítással; ha a második a kézbe kerülés után ért a gépre, a játék újra
+          elővette a fegyvert. A CS2HUN a késleltetett másodikat kiveszi (`WeaponPaintsBridge.DisableDeferredSkin`: a
+          WeaponPaints `OnEntitySpawned`-figyelője, betöltés után 3 mp-cel és minden pálya elején; a napló egyszer írja, hogy
+          sikerült-e). Az arénában minden fegyver GiveNamedItem-mel jön, ott az első rátétel adja a skint. Mérés: a percenkénti
+          naplósor „újra-előhúzás (N mért kiosztásból)”: hányszor változott a kézben lévő fegyver ItemID-je 0,5 mp-en belül.
           **Kés nélküli születés** (2026-12-06, a tulajdonos: „először automatikusan előveszi a kést, majd szinte azonnal
           átvált … ne legyen semmilyen dupla fegyverelővétel”): az ok a játék születéskor adott kése volt: a skinplugin
           (WeaponPaints, `OnItemPickup` → `GiveOnItemPickup`) lecseréli, és a játékos gépének `slot3`-at küld, ami a ping miatt
