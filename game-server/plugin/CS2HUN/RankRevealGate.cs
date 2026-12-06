@@ -32,6 +32,11 @@ internal sealed class RankRevealGate
     public const int ModeClassic = 1;
     public const int ModeIdleOnly = 2;
     public const int ModePressOnly = 3;
+    // 4 = csak játék közben (2026-12-06, a tulajdonos: „a TAB jól működik, de ha ESC-et nyomok, azzal már nem”): az ESC-es
+    // menüben is ott a tábla, a 2-es mód pedig közben is fél másodpercenként küld, és minden érkező felfedés újrarajzolja a
+    // rangokat. A szerver nem látja, hogy nyitva van-e az ESC-menü, de azt igen, hogy a játékos nyom-e mozgás- vagy
+    // lőgombot: menüben nem nyom. Ezért csak akkor megy előre felfedés, ha épp játszik (és nem a TAB-ot nyomja).
+    public const int ModeWhilePlaying = 4;
     public const int ModeDefault = ModeIdleOnly;
     public const long IdleOnlyRevealMs = 500;
     private readonly Dictionary<ulong, int> _mode = new();
@@ -51,9 +56,15 @@ internal sealed class RankRevealGate
     private readonly Dictionary<ulong, long> _lastSent = new();
 
     // true: most kell elküldeni ennek a játékosnak a felfedő üzenetet.
-    public bool ShouldReveal(ulong id, bool holdsTab, long nowMs)
+    public bool ShouldReveal(ulong id, bool holdsTab, long nowMs, bool playing = true)
     {
         var mode = ModeOf(id);
+        if (mode == ModeWhilePlaying)
+        {
+            if (holdsTab || !playing) return false;
+            if (_lastSent.TryGetValue(id, out var lastPlay) && nowMs - lastPlay < IdleOnlyRevealMs) return false;
+            return Sent(id, nowMs);
+        }
         if (mode == ModeIdleOnly)
         {
             if (holdsTab) return false;

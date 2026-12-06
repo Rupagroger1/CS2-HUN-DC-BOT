@@ -1045,6 +1045,15 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     for (var t = 6000; t < 8000; t += 16) if (modes.ShouldReveal(tester, true, t)) pressOnce++;
     var again = modes.ShouldReveal(tester, false, 8000) || !modes.ShouldReveal(tester, true, 8016);
     Check("3. mód (csak lenyomáskor): előre soha, lenyomásonként egyszer", idlePress == 0 && pressOnce == 1 && !again, $"{idlePress}/{pressOnce}");
+    modes.SetMode(tester, RankRevealGate.ModeWhilePlaying);
+    var menu = 0;
+    for (var t = 9000; t < 11000; t += 16) if (modes.ShouldReveal(tester, false, t, playing: false)) menu++;
+    var playingSent = 0;
+    for (var t = 11000; t < 13000; t += 16) if (modes.ShouldReveal(tester, false, t, playing: true)) playingSent++;
+    var tabWhilePlaying = 0;
+    for (var t = 13000; t < 14000; t += 16) if (modes.ShouldReveal(tester, true, t, playing: true)) tabWhilePlaying++;
+    Check("4. mód (csak játék közben): menüben (nincs gomb) soha, játék közben fél mp-enként, TAB-bal soha",
+        menu == 0 && playingSent == 4 && tabWhilePlaying == 0, $"{menu}/{playingSent}/{tabWhilePlaying}");
     modes.SetMode(tester, RankRevealGate.ModeClassic);
     Check("1. mód: a régi", modes.ModeOf(tester) == RankRevealGate.ModeClassic);
 }

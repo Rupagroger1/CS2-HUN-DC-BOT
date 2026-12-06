@@ -338,7 +338,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           megszűnik, a lenyomáskori felfedés rajzolta újra a rangokat), 3 = csak lenyomáskor (egyszer, előre nem). A
           kiválasztott mód kilépésig marad, a napló írja („rangfelfedés-próba”). A tulajdonos kipróbálta: „!rangfelfedes 2 jól
           működik” – 2026-12-06 óta **a 2-es az alap** mindenkinél (a lenyomáskori felfedés rajzolta újra a rangokat); az 1-es
-          („régi”) és a 3-as próbának megmaradt;
+          („régi”) és a 3-as próbának megmaradt. Utána: „a TAB jól működik, de ha ESC-et nyomok, azzal már nem” – az ESC-menü
+          tábláján a 2-es mód fél másodpercenkénti felfedése rajzolja újra a rangokat. Próbának a 4-es mód: csak akkor megy
+          előre felfedés, ha a játékos épp mozgás- vagy lőgombot nyom (ESC-menüben nem, TAB-bal nem);
         - **A bot rangja** (2026-12-04, a tulajdonos: „sokszor a botra is akar adni rangot”): a CS2 a kilépett játékos helyét
           (a játékos-entitást) újra kiosztja, és a bot vagy az új belépő az előző gazda rangját örökölhette, mert ezeket a
           mezőket a plugin nem írta. Most a botnál és a még ELO nélküli játékosnál is írja: 0, vagyis nincs rangkép
