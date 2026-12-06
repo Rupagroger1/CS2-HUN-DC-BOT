@@ -300,6 +300,7 @@ public sealed partial class CS2HUNPlugin
         _arenasUsed.Clear();
         _equipAlive.Clear();
         _equipInfo.Clear();
+        _ownKnifeAt.Clear();
         _mapEquipRemoved = 0;
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
@@ -747,14 +748,12 @@ public sealed partial class CS2HUNPlugin
         try
         {
             player.RemoveWeapons();
-            // Sorrend: kés, pisztoly, elsődleges fegyver – a kör fő fegyvere UTOLSÓ (2026-12-06, mérés az am_winterbound-on,
-            // a tulajdonos: „először a kést veszi elő … azt szeretném, hogy ezeket 100% ne csinálja”): újraéledés után a
-            // játék a legutoljára kapott tárgyat veszi kézbe. A kés-őr napló szerint, amikor a kés jött utoljára, minden
-            // újraéledésnél a kés volt a kézben 150 ms-mal a kiosztás után (tárgyai: a kör fegyvere és a kés, más nem).
-            // 2026-12-05 és 06 között a kés a fegyver után jött; előtte elöl, de akkor a játék is adott kést születéskor, és
-            // a skinplugin azt cserélte „slot3”-mal (lásd mp_*_default_melee és WeaponPaintsBridge).
+            // Sorrend: (kés,) pisztoly, elsődleges fegyver (ArenaRules.GiveOrder). Hogy mi kerül kézbe, azt nem a sorrend
+            // dönti el (2026-12-06, élesben mérve: a kés így is, úgy is a kézbe került): a skinplugin „lastinv”-je volt az
+            // ok, ezért embernél a kés később jön (RedeployWeapon).
             // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus). Mindkét játékos ugyanazt kapja (ArenaLoadout.cs).
-            foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife))
+            // Embernél fegyveres körben a kés 1 mp-cel később jön (LateKnife, lásd RedeployWeapon).
+            foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife && !LateKnife(player, loadout)))
             {
                 player.GiveNamedItem(weapon);
             }
@@ -796,10 +795,37 @@ public sealed partial class CS2HUNPlugin
     // ha a játék a kést vette elő (a tulajdonos: „sokszor egyből a kést veszi elő a rifle körökben is”).
     private void RedeployWeapon(CCSPlayerController player, ArenaDuel duel, ArenaLoadout loadout)
     {
-        var main = !string.IsNullOrWhiteSpace(loadout.Primary) ? loadout.Primary : loadout.Secondary;
-        if (player.IsBot || !loadout.Knife || string.IsNullOrWhiteSpace(main)) return;
+        if (!LateKnife(player, loadout)) return;
         var id = ArenaId(player);
         bool Same() => player.IsValid && player.PawnIsAlive && _duelOf.TryGetValue(id, out var now) && ReferenceEquals(now, duel) && !duel.Over;
+        var knownKnives = new HashSet<uint>();
+        // A kés később (2026-12-06, a tulajdonos: „először a kést veszi elő, vagy … kétszer veszi elő a fegyvert … 100% ne
+        // csinálja”). Élesben mérve: minden újraéledésnél kés volt a kézben 150 ms-mal a kiosztás után, bármilyen sorrendben
+        // kapta a kést és a fegyvert. Az ok: a skinplugin (WeaponPaints, OnPlayerSpawn → GivePlayerGloves) születéskor a
+        // játékos gépének „lastinv”-et küld (előző tárgy elő), és ha van kesztyű-skinje, 0,08 mp múlva még egyet: az első a
+        // kést veszi elő, a második vissza a fegyvert – ez a „kés először” és a „kétszer veszi elő”. Ha az első pillanatokban
+        // csak a kör fegyvere van nála, a „lastinv”-nek nincs mire váltania. A kést 1 mp múlva kapja, csendben (a kézben a
+        // fegyver marad); 0,4 mp után az azonosítóját a kés-őr is ismeri, így ha ő maga veszi elő, nem váltunk vissza.
+        AddTimer(LateKnifeSeconds, () => ArenaSafely(() =>
+        {
+            if (!Same()) return;
+            _inEquip = true;
+            try
+            {
+                _ownKnifeAt[id] = NowMs;
+                var knife = player.GiveNamedItem<CBasePlayerWeapon>("weapon_knife");
+                // 0,4 mp-ig nem „az övé”: ha a játék magától a kézbe venné, a kés-őr visszavált (és naplózza).
+                if (knife is { IsValid: true })
+                {
+                    var index = knife.Index;
+                    AddTimer(0.4f, () => knownKnives.Add(index));
+                }
+            }
+            finally
+            {
+                _inEquip = false;
+            }
+        }));
         // A fegyverváltást a játékos gépe végzi (a CS2-ben a gép választja ki a kézben lévő fegyvert): a parancs neki megy
         // (ExecuteClientCommand), ahogy a skinplugin is így teszi kézbe a kést. 2026-12-06-ig szerveroldali parancs volt
         // (ExecuteClientCommandFromServer), ami nem váltott: a naplóban 9 párbajra 37 sikertelen visszaváltás jutott.
@@ -810,9 +836,16 @@ public sealed partial class CS2HUNPlugin
         var until = NowMs + (long)(RedeployDelay * 1000) + KnifeGuardWindowMs;
         AddTimer(KnifeGuardEvery, () => ArenaSafely(() =>
         {
-            if (Same()) GuardAgainstKnife(player, duel, slot, until, new HashSet<uint>());
+            if (Same()) GuardAgainstKnife(player, duel, slot, until, knownKnives);
         }));
     }
+
+    // Embernél, fegyveres körben, ha kés is jár: a kés később jön (lásd RedeployWeapon). Késkörben a kés az egyetlen tárgy.
+    private static bool LateKnife(CCSPlayerController player, ArenaLoadout loadout) =>
+        !player.IsBot && loadout.Knife && (!string.IsNullOrWhiteSpace(loadout.Primary) || !string.IsNullOrWhiteSpace(loadout.Secondary));
+
+    private const float LateKnifeSeconds = 1.0f;
+    private readonly Dictionary<ulong, long> _ownKnifeAt = new();
 
     // Kés a kézben fegyveres körben (2026-12-06, a játékosok: „néha előfordul, hogy hiába M4-kör van, úgy spawnolok, hogy kés
     // van a kezemben”): a skinplugin (WeaponPaints) a kést néha később cseréli, mint a fenti visszaváltás, és az új kés kerül
@@ -945,7 +978,7 @@ public sealed partial class CS2HUNPlugin
         if (player is not { IsValid: true, IsBot: false } || !_duelOf.ContainsKey(ArenaId(player))) return;
         var info = _equipInfo.TryGetValue(ArenaId(player), out var i) ? i : (At: 0L, Alive: false, HeldBefore: "?");
         // Ha a játék az eseményt nem a GiveNamedItem-en belül, hanem kicsit később küldené, az még a mi kiosztásunk.
-        if (NowMs - info.At < 150) return;
+        if (NowMs - info.At < 150 || (_ownKnifeAt.TryGetValue(ArenaId(player), out var own) && NowMs - own < 150)) return;
         MapDraw().OtherKnives += 1;
         if (!DrawLogBudget()) return;
         Logger.LogInformation("CS2HUN: kés máshonnan: {Name} ({Map}): {Item}, {Ms} ms-mal az előző kiosztás után.",

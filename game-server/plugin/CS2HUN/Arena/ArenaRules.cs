@@ -89,8 +89,8 @@ internal static class ArenaRules
     public static KnifeGuardStep KnifeGuard(bool activeIsKnife, uint activeIndex, IReadOnlySet<uint> knownKnives) =>
         !activeIsKnife ? KnifeGuardStep.Remember : knownKnives.Contains(activeIndex) ? KnifeGuardStep.Stop : KnifeGuardStep.Switch;
 
-    // A kiosztás sorrendje (InstantArena.Equip): kés, pisztoly, elsődleges fegyver – a kör fő fegyvere utolsó, mert
-    // újraéledés után a játék a legutoljára kapott tárgyat veszi kézbe.
+    // A kiosztás sorrendje (InstantArena.Equip): kés, pisztoly, elsődleges fegyver. Embernél fegyveres körben a kés nincs
+    // benne (knife: false), az később jön (InstantArena.RedeployWeapon).
     public static List<string> GiveOrder(string? primary, string? secondary, bool knife)
     {
         var order = new List<string>();

@@ -442,7 +442,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           volt húzva (kés, majd a kör fegyvere; `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
           széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
           2026-12-05 és 06 között a kés a fegyver után került a játékoshoz (a tulajdonos: „sokszor egyből a kést veszi elő a
-          rifle körökben is”); 2026-12-06 óta ismét előtte, mert a mérés szerint a legutoljára kapott tárgy kerül kézbe (lent).
+          rifle körökben is”); 2026-12-06 óta embernél fegyveres körben 1 mp-cel később (lent: „A kés 1 mp-cel később”).
           **Kés-őr** (2026-12-06, a játékosok: „néha … hiába M4-kör van, úgy spawnolok, hogy kés van a kezemben”): a
           skinplugin a kést néha később cseréli, és az új kés kerül a kézbe. A születés után ~2,5 mp-ig 0,15 mp-enként
           figyeljük a kezet (`GuardAgainstKnife`, `ArenaRules.KnifeGuard`): újonnan kapott kés → vissza a kör fegyverére
@@ -465,10 +465,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           „dupla előhúzás: …”, „kés máshonnan: …” – ez a nem a CS2HUN-tól jövő kés), percenként legfeljebb 15; a percenkénti
           sor végén a pálya neve, a pálya végén pályánkénti összesítő („előhúzás-összesítő: am_winterbound: N mért kiosztás,
           N kés a kézben, N dupla előhúzás, N kés máshonnan”).
-          **A fő fegyver utolsóként** (2026-12-06, élesben mérve az am_winterbound-on): a pálya nem adott kést (0
-          `game_player_equip`), a skinplugin cseréje ki volt véve, mégis minden újraéledésnél a kés volt a kézben 150 ms-mal a
-          kiosztás után (tárgyai: a kör fegyvere és a kés). Újraéledés után a játék a legutoljára kapott tárgyat veszi kézbe,
-          ezért a sorrend: kés, pisztoly, elsődleges fegyver (`ArenaRules.GiveOrder`).
+          **A kés 1 mp-cel később** (2026-12-06, élesben mérve az am_winterbound-on): a pálya nem adott kést (0
+          `game_player_equip`), a skinplugin kés-cseréje ki volt véve, mégis minden újraéledésnél a kés volt a kézben 150
+          ms-mal a kiosztás után, akár a kés, akár a fegyver jött utoljára (`ArenaRules.GiveOrder`: kés, pisztoly, elsődleges).
+          Az ok a WeaponPaints születéskori kesztyű-rátétele (`OnPlayerSpawn` → `GivePlayerGloves`): a játékos gépének
+          „lastinv”-et küld (előző tárgy elő), kesztyű-skinnél 0,08 mp múlva még egyet – az első a kést veszi elő, a második
+          vissza a fegyvert („kés először” és „kétszer veszi elő”). Ezért embernél fegyveres körben először csak a kör fegyvere
+          van nála (a „lastinv”-nek nincs mire váltania), a kés 1 mp múlva jön csendben (`LateKnife`, `RedeployWeapon`; a
+          kés-őr ismeri, így ha a játékos maga veszi elő, nem váltunk vissza). Késkörben a kés az egyetlen tárgy, a Zeus-körben
+          nincs kés, botnál nincs késleltetés.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
