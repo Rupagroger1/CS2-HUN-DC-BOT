@@ -487,8 +487,8 @@ gate.Forget(kopy);
 gate.SetMode(kopy, RankRevealGate.ModeClassic);
 Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 30000));
 var defaultGate = new RankRevealGate();
-Check("alap (2026-12-06): csak előre – lenyomáskor nem megy", defaultGate.ModeOf(rupa) == RankRevealGate.ModeIdleOnly
-    && defaultGate.ShouldReveal(rupa, false, 0) && !defaultGate.ShouldReveal(rupa, true, 16) && !defaultGate.ShouldReveal(rupa, true, 600));
+Check("alap (2026-12-06 este): csak játék közben – lenyomáskor és menüben nem megy", defaultGate.ModeOf(rupa) == RankRevealGate.ModeWhilePlaying
+    && defaultGate.ShouldReveal(rupa, false, 0) && !defaultGate.ShouldReveal(rupa, true, 600) && !defaultGate.ShouldReveal(rupa, false, 1200, playing: false));
 // A bot és a rang nélküli játékos rangja (CS2HUN.cs, ScoreboardRankFor): sosem kap rangképet (2026-12-04, a tulajdonos:
 // „sokszor a botra is akar adni rangot”).
 Check("rangkép: botnak soha; ELO nélkül nincs; ELO-val a rang (1–18)", ScoreboardRanks.For(isBot: true, tier: 5) == (0, 0)

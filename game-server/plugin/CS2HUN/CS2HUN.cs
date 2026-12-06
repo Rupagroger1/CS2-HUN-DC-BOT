@@ -498,20 +498,20 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
     }
 
-    // Kipróbáláshoz (2026-12-06, a TAB-os rangvillanás): a rangfelfedés módja magadon (RankRevealGate: 1 alap, 2 csak előre,
-    // 3 csak lenyomáskor). Kilépéskor visszaáll az alapra.
-    [ConsoleCommand("css_rangfelfedes", "Próba: a rangok felfedésének módja magadon (1 régi, 2 csak előre – alap, 3 csak lenyomáskor)")]
+    // Kipróbáláshoz (2026-12-06, a TAB-os rangvillanás): a rangfelfedés módja magadon (RankRevealGate: 1 régi, 2 csak előre,
+    // 3 csak lenyomáskor, 4 csak játék közben – alap). Kilépéskor visszaáll az alapra.
+    [ConsoleCommand("css_rangfelfedes", "Próba: a rangok felfedésének módja magadon (1 régi, 2 csak előre, 3 csak lenyomáskor, 4 csak játék közben – alap)")]
     [CommandHelper(minArgs: 1, usage: "<1|2|3|4>", whoCanExecute: CommandUsage.CLIENT_ONLY)]
     [RequiresPermissions("@css/root")]
     public void OnRankRevealModeCommand(CCSPlayerController? caller, CommandInfo command)
     {
         if (caller is not { IsValid: true } || !int.TryParse(command.GetArg(1), out var mode) || mode < 1 || mode > 4)
         {
-            command.ReplyToCommand(" [CS2-HUN] Használat: !rangfelfedes 1 (régi), 2 (csak előre – alap), 3 (csak lenyomáskor), 4 (csak játék közben)");
+            command.ReplyToCommand(" [CS2-HUN] Használat: !rangfelfedes 1 (régi), 2 (csak előre), 3 (csak lenyomáskor), 4 (csak játék közben – alap)");
             return;
         }
         _rankReveal.SetMode(caller.SteamID, mode);
-        var name = mode switch { 2 => "csak előre (TAB nélkül fél másodpercenként) – alap", 3 => "csak lenyomáskor", 4 => "csak játék közben (mozgás/lövés alatt; ESC-menüben nem)", _ => "régi (lenyomáskor is)" };
+        var name = mode switch { 2 => "csak előre (TAB nélkül fél másodpercenként)", 3 => "csak lenyomáskor", 4 => "csak játék közben (mozgás/lövés alatt; ESC-menüben nem) – alap", _ => "régi (lenyomáskor is)" };
         command.ReplyToCommand($" [CS2-HUN] Rangfelfedés: {mode} – {name}. Nyomd meg röviden a TAB-ot többször, és figyeld a rangokat.");
         Logger.LogInformation("CS2HUN: rangfelfedés-próba: {Name} → {Mode}. mód.", caller.PlayerName, mode);
     }
