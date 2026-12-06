@@ -315,6 +315,115 @@ Check("TAB-sorrend: aréna 1 → 999, aréna 2 → 998 (felül az 1-es), aréna 
     && Enumerable.Range(1, 30).Select(ArenaRules.ScoreboardScore).Zip(Enumerable.Range(2, 30).Select(ArenaRules.ScoreboardScore)).All(p => p.First > p.Second && p.Second > 0));
 Check("minden aréna foglalt: nincs aréna", ArenaRules.PairArena(new[] { 1, 2 }, new[] { 1 }, new Dictionary<int, ulong> { [2] = 5 }, 6, 7) == null);
 
+// --- Váltakozó helyszín (ArenaRules.PickArena / PairSlot / PickSpot; 2026-12-06, a tulajdonos: „mindig csak egy helyre
+// dobja be az embereket, tudna ez váltakozni”) ---
+{
+    var rotRng = new Random(7);
+    var noUse = new Dictionary<int, long>();
+    var noRecent = Array.Empty<int>();
+    var sixteen = Enumerable.Range(1, 16).ToArray();
+    Check("helyszín: üres szerveren is bármelyik szabad aréna jöhet (nem mindig az 1-es)",
+        Enumerable.Range(0, 200).Select(_ => ArenaRules.PickArena(sixteen, Array.Empty<int>(), noHolders, 1, 2, noUse, noRecent, rotRng)).Distinct().Count() >= 3);
+    Check("helyszín: folyó párbaj arénájába soha", Enumerable.Range(0, 300).All(_ =>
+        ArenaRules.PickArena(arenaNums, new[] { 1, 3 }, noHolders, 1, 2, noUse, noRecent, rotRng) is 2 or 4));
+    Check("helyszín: más várakozó győztes arénájába soha, a saját győztesébe igen", Enumerable.Range(0, 300).All(_ =>
+        ArenaRules.PickArena(new[] { 1, 2 }, Array.Empty<int>(), new Dictionary<int, ulong> { [1] = 5, [2] = 6 }, 6, 7, noUse, noRecent, rotRng) == 2));
+    Check("helyszín: minden foglalt → nincs aréna",
+        ArenaRules.PickArena(new[] { 1, 2 }, new[] { 1 }, new Dictionary<int, ulong> { [2] = 5 }, 6, 7, noUse, noRecent, rotRng) == null);
+    Check("helyszín: a pár legutóbbi arénái kimaradnak, ha van más", Enumerable.Range(0, 300).All(_ =>
+        ArenaRules.PickArena(arenaNums, Array.Empty<int>(), noHolders, 1, 2, noUse, new[] { 1, 2, 3 }, rotRng) == 4));
+    Check("helyszín: ha csak a legutóbbi szabad, az jön (senki sem marad aréna nélkül)",
+        ArenaRules.PickArena(new[] { 1 }, Array.Empty<int>(), noHolders, 1, 2, noUse, new[] { 1 }, rotRng) == 1);
+    Check("helyszín: a legrégebben használtak közül választ (a 3 legrégebbi: 1, 2, 3)", Enumerable.Range(0, 300).All(_ =>
+        ArenaRules.PickArena(new[] { 1, 2, 3, 4, 5 }, Array.Empty<int>(), noHolders, 1, 2,
+            new Dictionary<int, long> { [1] = 1, [2] = 2, [3] = 3, [4] = 9, [5] = 8 }, noRecent, rotRng) is 1 or 2 or 3));
+    Check("kijelzett szám: a legkisebb szabad", ArenaRules.PairSlot(Array.Empty<int>()) == 1 && ArenaRules.PairSlot(new[] { 1, 3 }) == 2
+        && ArenaRules.PairSlot(new[] { 2, 3 }) == 1 && ArenaRules.PairSlot(new[] { 1, 2 }) == 3);
+    Check("kezdőpont: egy pontnál az az egy; több pontnál sosem ugyanaz, mint legutóbb",
+        ArenaRules.PickSpot(1, 0, rotRng) == 0 && ArenaRules.PickSpot(1, null, rotRng) == 0
+        && Enumerable.Range(0, 300).All(_ => ArenaRules.PickSpot(3, 1, rotRng) != 1)
+        && Enumerable.Range(0, 300).Select(_ => ArenaRules.PickSpot(3, 1, rotRng)).Distinct().Count() == 2
+        && Enumerable.Range(0, 300).All(_ => ArenaRules.PickSpot(2, 5, rotRng) is 0 or 1));
+
+    // Kamu játék a plugin könyvelésével (StartDuel/EndDuel/ReleaseHold mása): n játékos, sok párbaj. Sosem kerülhet két
+    // pár egy arénába, és várakozó győztes arénájába sem más; a kijelzett számok nem ütközhetnek és 1-től sűrűn számolnak.
+    (bool Ok, int Distinct, int SameTwice, int MaxSlot, string Detail) RotationRun(int players, int arenaCount, int duels, int seed)
+    {
+        var r = new Random(seed);
+        var arenas = Enumerable.Range(1, arenaCount).ToArray();
+        var holder = new Dictionary<int, ulong>();
+        var holderSlot = new Dictionary<ulong, int>();
+        var lastUsed = new Dictionary<int, long>();
+        var recent = new Dictionary<ulong, List<int>>();
+        var activeList = new List<(int Arena, int Slot, ulong A, ulong B, int EndsAt)>();
+        var waiting = Enumerable.Range(1, players).Select(i => (ulong)i).ToList();
+        long seq = 0;
+        int started = 0, sameTwice = 0, maxSlot = 0, t = 0;
+        var used = new HashSet<int>();
+        var lastArena = new Dictionary<ulong, int>();
+        void Release(ulong id)
+        {
+            foreach (var k in holder.Where(h => h.Value == id).Select(h => h.Key).ToList()) holder.Remove(k);
+            holderSlot.Remove(id);
+        }
+        while (started < duels && t < duels * 100)
+        {
+            t++;
+            // A lejárt párbajok vége: a győztes (véletlen) az arénájában vár.
+            foreach (var d in activeList.Where(d => d.EndsAt <= t).ToList())
+            {
+                activeList.Remove(d);
+                var win = r.Next(2) == 0 ? d.A : d.B;
+                Release(win);
+                holder[d.Arena] = win;
+                holderSlot[win] = d.Slot;
+                waiting.Add(d.A);
+                waiting.Add(d.B);
+            }
+            // Mint a plugin PairWaiting-je: akik most párt kapnak, azok kijelzett száma felszabadul.
+            foreach (var id in waiting.Take(waiting.Count - waiting.Count % 2)) holderSlot.Remove(id);
+            while (waiting.Count >= 2)
+            {
+                var i = r.Next(waiting.Count); var a = waiting[i]; waiting.RemoveAt(i);
+                var j = r.Next(waiting.Count); var b = waiting[j]; waiting.RemoveAt(j);
+                var n = ArenaRules.PickArena(arenas, activeList.Select(d => d.Arena), holder, a, b, lastUsed,
+                    (recent.GetValueOrDefault(a) ?? new()).Concat(recent.GetValueOrDefault(b) ?? new()).ToHashSet(), r);
+                var slot = ArenaRules.PairSlot(activeList.Select(d => d.Slot).Concat(holderSlot.Where(h => h.Key != a && h.Key != b).Select(h => h.Value)));
+                if (n is not int arena) { waiting.Add(a); waiting.Add(b); break; }
+                if (activeList.Any(d => d.Arena == arena)) return (false, 0, 0, 0, $"két pár egy arénában ({arena})");
+                if (holder.TryGetValue(arena, out var h) && h != a && h != b) return (false, 0, 0, 0, $"más győztes arénája ({arena})");
+                if (activeList.Any(d => d.Slot == slot) || holderSlot.Any(x => x.Key != a && x.Key != b && x.Value == slot))
+                    return (false, 0, 0, 0, $"ütköző kijelzett szám ({slot})");
+                Release(a);
+                Release(b);
+                lastUsed[arena] = ++seq;
+                foreach (var id in new[] { a, b })
+                {
+                    if (lastArena.TryGetValue(id, out var prev) && prev == arena) sameTwice++;
+                    lastArena[id] = arena;
+                    var list = recent.TryGetValue(id, out var l) ? l : recent[id] = new List<int>();
+                    list.Remove(arena); list.Insert(0, arena); if (list.Count > 2) list.RemoveRange(2, list.Count - 2);
+                }
+                used.Add(arena);
+                maxSlot = Math.Max(maxSlot, slot);
+                activeList.Add((arena, slot, a, b, t + 3 + r.Next(13)));
+                started++;
+            }
+        }
+        return (started >= duels, used.Count, sameTwice, maxSlot, $"{started} párbaj");
+    }
+    var four = RotationRun(4, 16, 400, 1);
+    Check("kamu játék, 4 játékos, 16 aréna: nincs ütközés, legalább 12 különböző aréna, sosem ugyanott kétszer egymás után, a szám legfeljebb 2",
+        four.Ok && four.Distinct >= 12 && four.SameTwice == 0 && four.MaxSlot <= 2, $"{four.Detail}, {four.Distinct} aréna, {four.SameTwice} ismétlés, max szám {four.MaxSlot}");
+    var full = RotationRun(30, 16, 2000, 2);
+    Check("kamu játék, 30 játékos, 16 aréna (telt ház): nincs ütközés, mind a 16 aréna használatban, a szám legfeljebb 16",
+        full.Ok && full.Distinct == 16 && full.MaxSlot <= 16, $"{full.Detail}, {full.Distinct} aréna, max szám {full.MaxSlot}");
+    var tiny = RotationRun(4, 2, 300, 3);
+    Check("kamu játék, kevés arénás pálya (2 aréna, 4 játékos): nincs ütközés, a játék megy", tiny.Ok, tiny.Detail);
+    var oneArena = RotationRun(2, 1, 100, 4);
+    Check("kamu játék, egy arénás pálya (2 játékos): mindig az az egy", oneArena.Ok && oneArena.Distinct == 1, oneArena.Detail);
+}
+
 // --- Ki kerül a várakozók közé (ArenaRules.cs) ---
 // Az admin !hide-ja (SimpleAdmin css_hide): megöli (a párbaj véget ér), nézőnek (1), majd csapat nélkülire (0) teszi.
 const int none = ArenaRules.NoTeam, spec = ArenaRules.Spectator, tTeam = 2, ctTeam = 3;

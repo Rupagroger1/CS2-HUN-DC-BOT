@@ -551,10 +551,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             csapata!”, dec. 27-től „★ Boldog új évet…”. Belépéskor nincs külön sor (belépéskor csak egy sor), a szervernév
             nem változik (a tulajdonos döntése, 2026-11-13). `Season.Mode`: `auto` (a naptár szerint), `xmas` (mindig,
             kipróbáláshoz), `off`. A napok magyar idő szerint számítanak (UTC+1);
-        - az új pár a **legkisebb sorszámú szabad arénába** kerül (ketten az 1-esbe, nem véletlen helyre). A győztes
-          arénája a párjának szabad, de csak akkor maradnak ott, ha nincs kisebb szabad (`ArenaRules.PairArena`; 2026-12-04,
-          a tulajdonos képe: ketten játszottak, mégis a 2-esben, mert a győztes korábban ott nyert, és az aréna az övé
-          maradt: „mindig a legkevesebb aréna legyen legfelül, vagyis aréna 1”). Más győztes arénájába nem kerül senki;
+        - **váltakozó helyszín, 1-től számolt aréna-szám** (2026-12-06, a tulajdonos: „mindig csak egy helyre dobja be az
+          embereket, tudna ez váltakozni”): a pár a pálya bármelyik szabad arénájába kerülhet (`ArenaRules.PickArena`): ahol
+          nem folyik párbaj és nem vár más győztes, ahol egyikük sem játszott a legutóbbi 2 párbajában (ha van ilyen), és a
+          legrégebben használt 3 közül véletlenszerűen; ha az oldalon több kezdőpont van, nem ugyanaz, mint legutóbb
+          (`PickSpot`). A **kijelzett szám** (TAB, „ARÉNA n”, a kártya, a Discord „Aréna 1”) ettől független: a legkisebb
+          szabad (`PairSlot`), így a TAB-on továbbra is az 1-es van felül (2026-12-04, a tulajdonos: „mindig a legkevesebb
+          aréna legyen legfelül, vagyis aréna 1”). Kikapcsolható: `Arena.RotateArenas: false` (akkor a legkisebb sorszámú
+          szabad aréna, `ArenaRules.PairArena`). A percenkénti naplósor írja, hány különböző arénában indult párbaj. Más
+          győztes arénájába nem kerül senki;
           „[ARÉNA 3]” a név előtt (nézőnek váltva törlődik, hogy a TAB-on ne maradjon ott a régi aréna). **A TAB aréna szerint
           rendezve** (`ArenaScoreboard.cs`, `Arena.ScoreboardByArena`; 2026-12-04, a tulajdonos: „mindig a legkevesebb aréna
           legyen legfelül, vagyis aréna 1 … mikor majd sokan leszünk a szerveren, ez hogy fog akkor kinézni?”): a CS2 a

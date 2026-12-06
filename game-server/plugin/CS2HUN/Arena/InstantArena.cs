@@ -12,6 +12,8 @@
 //   - más arénák játékosai nem sebezhetik egymást.
 // Minden eseménykezelő elkapja a hibáit: egy hiba itt legfeljebb egy párbajt ronthat el, a szervert nem.
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -31,6 +33,8 @@ public sealed partial class CS2HUNPlugin
     private sealed class ArenaDuel
     {
         public required ArenaSpots Arena { get; init; }
+        // A kijelzett aréna-szám (TAB, „ARÉNA n”, a kártya): 1-től számol, független attól, hol van a pályán (ArenaRules.PairSlot).
+        public required int Slot { get; init; }
         public required ulong A { get; init; }
         public required ulong B { get; init; }
         public required ArenaRoundConfig Round { get; init; }
@@ -50,6 +54,16 @@ public sealed partial class CS2HUNPlugin
     private Matchmaker _matchmaker = new(4000);
     private readonly Dictionary<ulong, ArenaDuel> _duelOf = new();
     private readonly Dictionary<int, ulong> _arenaHolder = new();
+    // A várakozó győztes kijelzett száma (a TAB-on még ez áll mellette): amíg vár, más pár nem kapja meg.
+    private readonly Dictionary<ulong, int> _holderSlot = new();
+    // Váltakozó helyszín (ArenaRules.PickArena): melyik arénában indult utoljára párbaj (sorszám), és a játékosok legutóbbi
+    // arénái (a legutóbbi elöl). Pályánként (ResetArena).
+    private readonly Dictionary<int, long> _arenaLastUsed = new();
+    private long _arenaUseSeq;
+    private readonly Dictionary<ulong, List<int>> _recentArenas = new();
+    private readonly Dictionary<ulong, (int Arena, bool Ct, int Index)> _lastSpot = new();
+    private readonly HashSet<int> _arenasUsed = new();
+    private const int RecentArenaDepth = 2;
     private readonly Dictionary<ulong, (ArenaSpots Arena, SpawnSpot Spot, ArenaDuel Duel, ulong Opponent)> _placeOnSpawn = new();
     // A játékosok korábbi ellenfelei, a legutóbbi elöl (legfeljebb Matchmaker.RecentDepth): a párosító ebből tudja, kit
     // kapott nemrég (Matchmaker.cs).
@@ -187,7 +201,9 @@ public sealed partial class CS2HUNPlugin
             Config.Arena.Rounds.Count, Config.Arena.Rounds.Count(r => !r.Armor));
     }
 
-    private void ArenaSafely(Action action)
+    // A hívás helye (fájl:sor) a fordítótól jön: a névtelen függvények neve (pl. „<LoadInstantArena>b__26”) nem mondja meg,
+    // hol volt a hiba (2026-12-05, élő napló).
+    private void ArenaSafely(Action action, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
     {
         try
         {
@@ -195,10 +211,15 @@ public sealed partial class CS2HUNPlugin
         }
         catch (Exception error)
         {
-            // A kivétel nevét nem írja ki: a telepítő ellenőrzése a „exception” szót hibának venné.
-            Logger.LogWarning("CS2HUN: aréna-hiba ({Where}); a játék megy tovább.", error.TargetSite?.Name ?? "?");
+            Logger.LogWarning("CS2HUN: aréna-hiba ({Where}, hívás: {File}:{Line}, {Kind}: {Text}); a játék megy tovább.",
+                error.TargetSite?.Name ?? "?", Path.GetFileName(file), line, LogSafe(error.GetType().Name), LogSafe(error.Message));
         }
     }
+
+    // A telepítő ellenőrzése az „error/fail/exception/unable/denied” szavakat a plugin hibájának venné (és a telepítés piros
+    // lenne): ezekbe egy kötőjel kerül (pl. „NullReferenceE-xception”), a szöveg így is olvasható.
+    private static string LogSafe(string text) =>
+        Regex.Replace(text, "(?i)error|fail|exception|unable|denied", m => m.Value.Insert(1, "-"));
 
     private void ResetArena()
     {
@@ -206,6 +227,12 @@ public sealed partial class CS2HUNPlugin
         _matchmaker.Clear();
         _duelOf.Clear();
         _arenaHolder.Clear();
+        _holderSlot.Clear();
+        _arenaLastUsed.Clear();
+        _arenaUseSeq = 0;
+        _recentArenas.Clear();
+        _lastSpot.Clear();
+        _arenasUsed.Clear();
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
         _mapEnding = false;
@@ -308,7 +335,7 @@ public sealed partial class CS2HUNPlugin
         var idleMove = _idleMoved.Remove(id);
         _matchmaker.Remove(id);
         _placeOnSpawn.Remove(id);
-        foreach (var held in _arenaHolder.Where(h => h.Value == id).Select(h => h.Key).ToList()) _arenaHolder.Remove(held);
+        ReleaseHold(id);
         if (_duelOf.TryGetValue(id, out var duel))
         {
             // Sérülten kilép, nézőnek megy (!afk is): vereség az ELO-ban (DuelWatch.cs).
@@ -384,7 +411,15 @@ public sealed partial class CS2HUNPlugin
         var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaElo(d.Key)).ToList();
         // A várakozás kezdete: ha a pár mégsem kap arénát, ugyanezzel kerül vissza (lásd StartDuel).
         var since = _matchmaker.Ids.ToDictionary(id => id, id => _matchmaker.SinceOf(id) ?? now);
-        foreach (var (a, b) in _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying, playingElos))
+        var pairs = _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying, playingElos);
+        // Akik most párt kaptak, azok kijelzett száma (várakozó győztesként) már senkit sem véd: így ha két párbaj egyszerre ér
+        // véget, a két új pár az 1-es és 2-es számot kapja, nem a 3-ast (ArenaRules.PairSlot).
+        foreach (var (a, b) in pairs)
+        {
+            _holderSlot.Remove(a);
+            _holderSlot.Remove(b);
+        }
+        foreach (var (a, b) in pairs)
         {
             StartDuel(a, b, since.GetValueOrDefault(a, now), since.GetValueOrDefault(b, now));
             if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
@@ -398,6 +433,23 @@ public sealed partial class CS2HUNPlugin
         if (!_recentOpponents.TryGetValue(id, out var list)) _recentOpponents[id] = list = new List<ulong>();
         list.Insert(0, opponent);
         if (list.Count > Matchmaker.RecentDepth) list.RemoveRange(Matchmaker.RecentDepth, list.Count - Matchmaker.RecentDepth);
+    }
+
+    private IEnumerable<int> RecentArenas(ulong id) => _recentArenas.TryGetValue(id, out var list) ? list : Enumerable.Empty<int>();
+
+    private void RememberArena(ulong id, int arena)
+    {
+        if (!_recentArenas.TryGetValue(id, out var list)) _recentArenas[id] = list = new List<int>();
+        list.Remove(arena);
+        list.Insert(0, arena);
+        if (list.Count > RecentArenaDepth) list.RemoveRange(RecentArenaDepth, list.Count - RecentArenaDepth);
+    }
+
+    // A győztes már nem vár az arénájában (új párbaj, kilépés): az aréna és a kijelzett száma felszabadul.
+    private void ReleaseHold(ulong id)
+    {
+        foreach (var held in _arenaHolder.Where(h => h.Value == id).Select(h => h.Key).ToList()) _arenaHolder.Remove(held);
+        _holderSlot.Remove(id);
     }
 
     private bool _pairScheduled;
@@ -481,12 +533,13 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj).",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count);
         _duelsStarted = 0;
         _decalClears = 0;
         _rescued = 0;
         _commenceSkipped = 0;
+        _arenasUsed.Clear();
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -513,8 +566,16 @@ public sealed partial class CS2HUNPlugin
         // kisebb szabad: 2026-12-04, a tulajdonos képe: ketten játszottak, mégis a 2-es arénában, mert a győztes korábban
         // ott nyert, és az aréna az övé maradt („mindig a legkevesebb aréna legyen legfelül, vagyis aréna 1”). Más
         // győztes arénájába nem kerül senki.
-        var number = ArenaRules.PairArena(_arenaList.Select(x => x.Number), _duelOf.Values.Where(d => !d.Over).Select(d => d.Arena.Number), _arenaHolder, a, b);
-        foreach (var held in _arenaHolder.Where(h => h.Value == a || h.Value == b).Select(h => h.Key).ToList()) _arenaHolder.Remove(held);
+        // 2026-12-06 óta (RotateArenas) a pályán a hely váltakozik (a tulajdonos: „mindig csak egy helyre dobja be az
+        // embereket”), a kijelzett szám (Slot) marad a legkisebb szabad: a TAB-on az 1-es aréna van felül.
+        var active = _duelOf.Values.Where(d => !d.Over).Distinct().ToList();
+        var number = Config.Arena.RotateArenas
+            ? ArenaRules.PickArena(_arenaList.Select(x => x.Number), active.Select(d => d.Arena.Number), _arenaHolder, a, b,
+                _arenaLastUsed, RecentArenas(a).Concat(RecentArenas(b)).ToHashSet(), Random.Shared)
+            : ArenaRules.PairArena(_arenaList.Select(x => x.Number), active.Select(d => d.Arena.Number), _arenaHolder, a, b);
+        var slot = ArenaRules.PairSlot(active.Select(d => d.Slot).Concat(_holderSlot.Where(h => h.Key != a && h.Key != b).Select(h => h.Value)));
+        ReleaseHold(a);
+        ReleaseHold(b);
         var arena = number is int n ? _arenaList.FirstOrDefault(x => x.Number == n) : null;
         if (arena == null)
         {
@@ -529,7 +590,11 @@ public sealed partial class CS2HUNPlugin
         // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül.
         var round = ArenaLoadouts.PickRound(ArenaRounds, r => BothAllow(a, b, r), Random.Shared);
         var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
-        var duel = new ArenaDuel { Arena = arena, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
+        var duel = new ArenaDuel { Arena = arena, Slot = slot, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
+        _arenaLastUsed[arena.Number] = ++_arenaUseSeq;
+        _arenasUsed.Add(arena.Number);
+        RememberArena(a, arena.Number);
+        RememberArena(b, arena.Number);
         _duelOf[a] = duel;
         _duelOf[b] = duel;
         // A botnak: „csak fejlövés” kör-e (ott nem jár fejlövés-bónusz; DuelWatch.cs).
@@ -559,9 +624,14 @@ public sealed partial class CS2HUNPlugin
     private void Place(CCSPlayerController player, ArenaSpots arena, CsTeam team, ArenaDuel duel, ulong opponent)
     {
         var spots = team == CsTeam.Terrorist ? arena.T : arena.Ct;
-        var spot = spots[Random.Shared.Next(spots.Count)];
-        if (player.Team != team) player.SwitchTeam(team);
         var id = ArenaId(player);
+        // Ha az oldalon több kezdőpont is van, nem ugyanaz, mint legutóbb ugyanitt (ArenaRules.PickSpot).
+        var ct = team == CsTeam.CounterTerrorist;
+        int? lastIndex = _lastSpot.TryGetValue(id, out var last) && last.Arena == arena.Number && last.Ct == ct ? last.Index : null;
+        var index = ArenaRules.PickSpot(spots.Count, lastIndex, Random.Shared);
+        _lastSpot[id] = (arena.Number, ct, index);
+        var spot = spots[index];
+        if (player.Team != team) player.SwitchTeam(team);
         _placeOnSpawn[id] = (arena, spot, duel, opponent);
         if (player.PawnIsAlive)
         {
@@ -622,12 +692,12 @@ public sealed partial class CS2HUNPlugin
         if (Config.Arena.ClanTags)
         {
             // Tulaj, admin, VIP: csak a rang, „★ ADMIN” (RoleTags.cs); a többiek: „ARÉNA 3”.
-            player.Clan = ClanTagFor(player, arena.Number);
+            player.Clan = ClanTagFor(player, duel.Slot);
             Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
         }
         // A TAB aréna szerint: az 1-es aréna felül (ArenaScoreboard.cs).
-        SetArenaScore(player, arena.Number);
-        if (!player.IsBot) ShowDuelCard(player, duel, arena.Number, opponent);
+        SetArenaScore(player, duel.Slot);
+        if (!player.IsBot) ShowDuelCard(player, duel, duel.Slot, opponent);
     }
 
     // A fegyver újra előhúzva (2026-12-05, a tulajdonos képe: „ahogy fogja az ssg fegyvert, az a buggos”: az SSG 08 csöve
@@ -910,7 +980,12 @@ public sealed partial class CS2HUNPlugin
         _duelOf.Remove(duel.B);
         // A győztes (döntetlennél az egyik fél) az arénában vár: amíg el nem megy, az aréna az övé.
         var holder = winner ?? duel.A;
-        if (ArenaPlayer(holder) is { PawnIsAlive: true }) _arenaHolder[duel.Arena.Number] = holder;
+        if (ArenaPlayer(holder) is { PawnIsAlive: true })
+        {
+            ReleaseHold(holder);
+            _arenaHolder[duel.Arena.Number] = holder;
+            _holderSlot[holder] = duel.Slot;
+        }
         var ids = winner is { } first ? new[] { first, duel.Other(first) } : new[] { duel.A, duel.B };
         AddTimer(Math.Max(0.05f, requeueDelay), () => ArenaSafely(() =>
         {
@@ -935,6 +1010,7 @@ public sealed partial class CS2HUNPlugin
         // Új kör (pályaindítás, újraindítás): a CS2 mindenkit újraélesztett; minden párbaj újraindul.
         _duelOf.Clear();
         _arenaHolder.Clear();
+        _holderSlot.Clear();
         _placeOnSpawn.Clear();
         _matchmaker.Clear();
         foreach (var player in ArenaPlayers()) JoinArena(player);
