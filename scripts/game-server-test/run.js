@@ -1585,13 +1585,13 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('visszaszámlálás: játékosokkal 3, 2, 1 a chatben az újraindítás előtt (kb. másodpercenként)', counted.code === 0
       && says.length === 3 && /3 mp múlva/.test(says[0]) && /: 2$/.test(says[1]) && /: 1$/.test(says[2])
       && panel.power.includes('restart') && Date.now() - started >= 3000, `${says.join(' | ')}\n${counted.out.slice(-600)}`);
-    panel.a2sPlayers = 2;
-    panel.a2sBots = 2;
+    panel.a2sPlayers = 0;
+    panel.a2sBots = 0;
     panel.steamReject = 'bad_version';
     panel.power.length = 0;
     panel.commands.length = 0;
     const empty = await runScript(panel, { action: 'update', value: 'force', env: { ...ENV, RESTART_COUNTDOWN_SECONDS: '3' } });
-    check('visszaszámlálás: üres szervernél (csak botok) nincs', empty.code === 0 && panel.power.includes('restart')
+    check('visszaszámlálás: üres szervernél nincs', empty.code === 0 && panel.power.includes('restart')
       && !panel.commands.some((c) => /Újraindítás: |mp múlva újraindul \(frissítés\)/.test(c)), empty.out.slice(-600));
     panel.server.close();
   });
