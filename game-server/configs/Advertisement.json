@@ -17,6 +17,12 @@
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Szünetet tartanál? {LIME}!afk{DEFAULT} – amíg AFK vagy, nem kapsz ellenfelet. A sérülten elhagyott párbaj vereség." },
         { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Tetszik a szerver?{DEFAULT} Támogathatsz minket havonta (VIP), egyszer, vagy akár egy skinnel: {LIME}cs2hun.hu/tamogatas" }
       ]
+    },
+    {
+      "Interval": 600,
+      "Messages": [
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Béta:{DEFAULT} a szerver jelenleg béta üzemben fut, ezért előfordulhatnak hibák. Ha hibát tapasztalsz, kérjük, jelezd a Discordon {LIME}Zsoltnak{DEFAULT} ({LIME}discord.gg/cs2hun{DEFAULT}). Köszönjük!" }
+      ]
     }
   ],
   "DefaultLang": "HU"

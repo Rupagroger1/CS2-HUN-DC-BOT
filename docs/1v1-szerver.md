@@ -216,7 +216,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     skin a kézben lévő fegyverre (`!ws` / `!skin`; a tulajdonos kérése, 2026-11-09: „időközönként hívd fel rá a
     figyelmet”), Discord (`discord.gg/cs2hun`), a szerver a kedvencek közé (2026-12-04, a tulajdonos kérése: „Adjátok
     hozzá a szervert a kedvenceitek közé!”; a szerverkereső Kedvencek fülén, az IP-címmel), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
-    `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. A K4-Arenas `!challenge` parancsa (a saját arénában nincs) 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
+    `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. Külön, 10 percenként a **béta-figyelmeztetés** (2026-12-06, a
+    tulajdonos kérése: „a szerver még béta módban van, ezért hibák előfordulhatnak … vegyétek fel a kapcsolatot Discordon
+    Zsolttal”): „a szerver jelenleg béta üzemben fut … jelezd a Discordon Zsoltnak”. A K4-Arenas `!challenge` parancsa (a saját arénában nincs) 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
     sortörés (2026-10-30-án ezért esett szét az első sor);
