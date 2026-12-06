@@ -248,6 +248,8 @@ public sealed partial class CS2HUNPlugin
         _recentArenas.Clear();
         _lastSpot.Clear();
         _arenasUsed.Clear();
+        _equipAlive.Clear();
+        _equipInfo.Clear();
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
         _mapEnding = false;
@@ -654,10 +656,12 @@ public sealed partial class CS2HUNPlugin
         if (player.PawnIsAlive)
         {
             // Élő játékos (a győztes): nem kell újraéleszteni, csak a helyére és felszerelni.
+            _equipAlive.Add(id);
             Server.NextFrame(() => ArenaSafely(() => Equip(player)));
         }
         else
         {
+            _equipAlive.Remove(id);
             player.Respawn();
         }
     }
@@ -685,6 +689,9 @@ public sealed partial class CS2HUNPlugin
         _duelTarget[ArenaId(player)] = target;
         _inBoxSince.Remove(ArenaId(player));
         pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
+        // A kés-őr naplójához: élve maradt győztes-e, és mi volt a kezében a kiosztás előtt.
+        var heldBefore = pawn.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
+        _equipInfo[ArenaId(player)] = (NowMs, _equipAlive.Remove(ArenaId(player)), heldBefore);
         player.RemoveWeapons();
         // Mindkét játékos ugyanazt a fegyvert kapja (ArenaLoadout.cs).
         foreach (var weapon in new[] { loadout.Primary, loadout.Secondary })
@@ -784,6 +791,7 @@ public sealed partial class CS2HUNPlugin
                 player.ExecuteClientCommand(slot);
                 _knifeFixes += 1;
                 next = KnifeGuardAfterSwitch;
+                LogKnifeGuard(player, services, active, knownKnives.Count);
             }
         }
         if (NowMs < until) AddTimer(next, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, knownKnives)));
@@ -808,6 +816,31 @@ public sealed partial class CS2HUNPlugin
     private const float RedrawCheckSeconds = 0.5f;
     private int _redraws;
     private int _redrawChecks;
+
+    // Kés-őr napló (2026-12-06: élesben percenként 1–2 visszaváltás; ebből derül ki, mikor kerül kés a kézbe): ki, hány
+    // ms-mal a kiosztás után, élve maradt győztesként vagy újraéledve, mi volt a kezében előtte, és milyen tárgyai vannak.
+    // Percenként legfeljebb 15 sor.
+    private readonly HashSet<ulong> _equipAlive = new();
+    private readonly Dictionary<ulong, (long At, bool Alive, string HeldBefore)> _equipInfo = new();
+    private long _knifeLogMinute;
+    private int _knifeLogCount;
+
+    private void LogKnifeGuard(CCSPlayerController player, CPlayer_WeaponServices services, CBasePlayerWeapon active, int known)
+    {
+        var minute = NowMs / 60_000;
+        if (minute != _knifeLogMinute)
+        {
+            _knifeLogMinute = minute;
+            _knifeLogCount = 0;
+        }
+        if (++_knifeLogCount > 15) return;
+        var info = _equipInfo.TryGetValue(ArenaId(player), out var i) ? i : (At: NowMs, Alive: false, HeldBefore: "?");
+        var items = string.Join(", ", services.MyWeapons.Select(h => h.Value).Where(w => w is { IsValid: true })
+            .Select(w => $"{w!.DesignerName}#{w.Index}/{w.AttributeManager.Item.ItemDefinitionIndex}"));
+        Logger.LogInformation("CS2HUN: kés-őr: {Name}: kés a kézben {Ms} ms-mal a kiosztás után ({How}, előtte a kezében: {Before}); kézben: {Active}#{Index}/{Def}, látott kések: {Known}; tárgyai: {Items}.",
+            player.PlayerName, NowMs - info.At, info.Alive ? "élve maradt győztesként" : "újraéledve", info.HeldBefore,
+            active.DesignerName, active.Index, active.AttributeManager.Item.ItemDefinitionIndex, known, items);
+    }
 
     private const float KnifeGuardEvery = 0.15f;
     private const float KnifeGuardAfterSwitch = 0.35f;
