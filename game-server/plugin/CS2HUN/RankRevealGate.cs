@@ -15,10 +15,31 @@
 // csukott táblán ez semmit nem rajzol (a rangkép csak értékváltozáskor rajzolódik újra), de a felfedés így már ott van,
 // mire a TAB-ot lenyomja. Lenyomva tartva marad a régi (lenyomáskor és fél mp múlva), mert a minden képkockás küldés idején
 // villogtak.
+//
+// 2026-12-06 (a tulajdonos: „ha csak egy kicsit nyomom meg a TAB-ot, megvillannak a rangok; ha hosszan tartom, nincs baj”):
+// a fenti előre felfedés nem segített. Kétféle ok lehet, és csak a játékban látszik, melyik: (a) a lenyomáskor küldött
+// felfedés maga rajzolja újra a rangképeket (akkor az „előre” mód javít), vagy (b) a kliens csak az adott TAB-nyomás alatt
+// érkezett felfedést veszi figyelembe (akkor az „előre” módban nem látszik rang, és a késés a pingből jön). Ezért
+// játékosonként választható mód (!rangfelfedes 1/2/3, csak tulajdonos/admin, kipróbáláshoz): 1 = alap (lenyomáskor, fél mp
+// múlva, és TAB nélkül másodpercenként), 2 = csak előre (TAB nélkül fél másodpercenként, lenyomáskor nem), 3 = csak
+// lenyomáskor (egyszer, előre nem).
 namespace CS2HUN;
 
 internal sealed class RankRevealGate
 {
+    public const int ModeDefault = 1;
+    public const int ModeIdleOnly = 2;
+    public const int ModePressOnly = 3;
+    public const long IdleOnlyRevealMs = 500;
+    private readonly Dictionary<ulong, int> _mode = new();
+
+    public void SetMode(ulong id, int mode)
+    {
+        if (mode == ModeDefault) _mode.Remove(id);
+        else _mode[id] = mode;
+    }
+
+    public int ModeOf(ulong id) => _mode.TryGetValue(id, out var mode) ? mode : ModeDefault;
     public const long ResendAfterMs = 500;
     // TAB nélkül ennyi időnként (a felfedés előre, hogy lenyomáskor ne ugorjanak elő a rangképek).
     public const long IdleRevealMs = 1000;
@@ -29,6 +50,24 @@ internal sealed class RankRevealGate
     // true: most kell elküldeni ennek a játékosnak a felfedő üzenetet.
     public bool ShouldReveal(ulong id, bool holdsTab, long nowMs)
     {
+        var mode = ModeOf(id);
+        if (mode == ModeIdleOnly)
+        {
+            if (holdsTab) return false;
+            if (_lastSent.TryGetValue(id, out var lastIdle) && nowMs - lastIdle < IdleOnlyRevealMs) return false;
+            return Sent(id, nowMs);
+        }
+        if (mode == ModePressOnly)
+        {
+            if (!holdsTab)
+            {
+                _held.Remove(id);
+                return false;
+            }
+            if (_held.ContainsKey(id)) return false;
+            _held[id] = (nowMs, true);
+            return Sent(id, nowMs);
+        }
         if (!holdsTab)
         {
             _held.Remove(id);
@@ -58,6 +97,7 @@ internal sealed class RankRevealGate
     {
         _held.Remove(id);
         _lastSent.Remove(id);
+        _mode.Remove(id);
     }
 }
 

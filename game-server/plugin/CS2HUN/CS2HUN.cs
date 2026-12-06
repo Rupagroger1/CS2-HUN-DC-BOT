@@ -18,6 +18,7 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
+using CounterStrikeSharp.API.Modules.Admin;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Timers;
 using CounterStrikeSharp.API.Modules.UserMessages;
@@ -495,6 +496,24 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             if (_rankReveal.ShouldReveal(player.SteamID, HoldsScoreboard(player), now)) (reveal ??= new()).Add(player);
         }
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
+    }
+
+    // Kipróbáláshoz (2026-12-06, a TAB-os rangvillanás): a rangfelfedés módja magadon (RankRevealGate: 1 alap, 2 csak előre,
+    // 3 csak lenyomáskor). Kilépéskor visszaáll az alapra.
+    [ConsoleCommand("css_rangfelfedes", "Próba: a rangok felfedésének módja magadon (1 alap, 2 csak előre, 3 csak lenyomáskor)")]
+    [CommandHelper(minArgs: 1, usage: "<1|2|3>", whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    [RequiresPermissions("@css/root")]
+    public void OnRankRevealModeCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (caller is not { IsValid: true } || !int.TryParse(command.GetArg(1), out var mode) || mode < 1 || mode > 3)
+        {
+            command.ReplyToCommand(" [CS2-HUN] Használat: !rangfelfedes 1 (alap), 2 (csak előre), 3 (csak lenyomáskor)");
+            return;
+        }
+        _rankReveal.SetMode(caller.SteamID, mode);
+        var name = mode switch { 2 => "csak előre (TAB nélkül fél másodpercenként)", 3 => "csak lenyomáskor", _ => "alap" };
+        command.ReplyToCommand($" [CS2-HUN] Rangfelfedés: {mode} – {name}. Nyomd meg röviden a TAB-ot többször, és figyeld a rangokat.");
+        Logger.LogInformation("CS2HUN: rangfelfedés-próba: {Name} → {Mode}. mód.", caller.PlayerName, mode);
     }
 
     // Nyomva tartja-e a TAB-ot (a halott, nézőként váró játékos is: a jelenlegi testének gombjai számítanak).
