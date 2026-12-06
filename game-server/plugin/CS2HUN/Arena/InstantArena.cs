@@ -182,7 +182,13 @@ public sealed partial class CS2HUNPlugin
                 // amíg maga nem választ csapatot, nem is kerül vissza (ArenaRules.cs).
                 ArenaSafely(() => LeaveArena(ArenaId(player)));
                 // A néző TAB-ján ne maradjon ott a régi aréna („[ARÉNA 2] Rupa” nézőként; a tulajdonos képe, 2026-12-04).
-                Server.NextFrame(() => ArenaSafely(() => { ClearArenaTag(player); ClearArenaScore(player); }));
+                // A következő képkockára a játékos ki is léphetett (2026-12-06, a naplóban: „Schema target points to null”).
+                Server.NextFrame(() => ArenaSafely(() =>
+                {
+                    if (!player.IsValid) return;
+                    ClearArenaTag(player);
+                    ClearArenaScore(player);
+                }));
             }
             else
             {
@@ -864,8 +870,10 @@ public sealed partial class CS2HUNPlugin
     // döntése: onnan nem figyeljük tovább.
     private void GuardAgainstKnife(CCSPlayerController player, ArenaDuel duel, string slot, long until, HashSet<uint> knownKnives)
     {
+        // Előbb az IsValid: a kilépett játékosnál az ArenaId (IsBot) kivételt dobna (2026-12-06, a naplóban).
+        if (!player.IsValid) return;
         var id = ArenaId(player);
-        if (!player.IsValid || !player.PawnIsAlive || !_duelOf.TryGetValue(id, out var now) || !ReferenceEquals(now, duel) || duel.Over) return;
+        if (!player.PawnIsAlive || !_duelOf.TryGetValue(id, out var now) || !ReferenceEquals(now, duel) || duel.Over) return;
         if (player.PlayerPawn.Value?.WeaponServices is not { } services) return;
         var active = services.ActiveWeapon.Value;
         var next = KnifeGuardEvery;
