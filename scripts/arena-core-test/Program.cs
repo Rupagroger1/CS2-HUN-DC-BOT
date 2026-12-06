@@ -1021,6 +1021,18 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("minden középső kártya első sora kicsi betűs (különben a CS2 a többi sort levágja)", bigFirst.Count == 0, string.Join(", ", bigFirst));
 }
 
+// --- Kiosztási sorrend (ArenaRules.GiveOrder; 2026-12-06: újraéledés után a legutoljára kapott tárgy kerül kézbe) ---
+{
+    var rifle = ArenaRules.GiveOrder("weapon_ak47", "weapon_glock", knife: true);
+    Check("kiosztás: puskakör – kés, pisztoly, a puska utolsó", rifle.SequenceEqual(new[] { "weapon_knife", "weapon_glock", "weapon_ak47" }), string.Join(",", rifle));
+    var pistol = ArenaRules.GiveOrder("", "weapon_deagle", knife: true);
+    Check("kiosztás: pisztolykör – kés, a pisztoly utolsó", pistol.SequenceEqual(new[] { "weapon_knife", "weapon_deagle" }), string.Join(",", pistol));
+    var zeus = ArenaRules.GiveOrder("weapon_taser", null, knife: false);
+    Check("kiosztás: Zeus-kör – csak a Zeus", zeus.SequenceEqual(new[] { "weapon_taser" }), string.Join(",", zeus));
+    var knifeOnly = ArenaRules.GiveOrder(null, " ", knife: true);
+    Check("kiosztás: késkör – csak a kés", knifeOnly.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", knifeOnly));
+}
+
 // --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
 {
     var gun = new ArenaRules.DrawWatch(knifeRound: false);

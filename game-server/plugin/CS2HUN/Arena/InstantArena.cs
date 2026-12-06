@@ -747,15 +747,17 @@ public sealed partial class CS2HUNPlugin
         try
         {
             player.RemoveWeapons();
-            // Mindkét játékos ugyanazt a fegyvert kapja (ArenaLoadout.cs).
-            foreach (var weapon in new[] { loadout.Primary, loadout.Secondary })
+            // Sorrend: kés, pisztoly, elsődleges fegyver – a kör fő fegyvere UTOLSÓ (2026-12-06, mérés az am_winterbound-on,
+            // a tulajdonos: „először a kést veszi elő … azt szeretném, hogy ezeket 100% ne csinálja”): újraéledés után a
+            // játék a legutoljára kapott tárgyat veszi kézbe. A kés-őr napló szerint, amikor a kés jött utoljára, minden
+            // újraéledésnél a kés volt a kézben 150 ms-mal a kiosztás után (tárgyai: a kör fegyvere és a kés, más nem).
+            // 2026-12-05 és 06 között a kés a fegyver után jött; előtte elöl, de akkor a játék is adott kést születéskor, és
+            // a skinplugin azt cserélte „slot3”-mal (lásd mp_*_default_melee és WeaponPaintsBridge).
+            // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus). Mindkét játékos ugyanazt kapja (ArenaLoadout.cs).
+            foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife))
             {
-                if (!string.IsNullOrWhiteSpace(weapon)) player.GiveNamedItem(weapon);
+                player.GiveNamedItem(weapon);
             }
-            // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus). 2026-12-05 óta a fegyver után (a tulajdonos: „sokszor
-            // egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”): az
-            // elsőként kapott tárgy marad a kézben, és eddig a kés volt az első.
-            if (loadout.Knife) player.GiveNamedItem("weapon_knife");
         }
         finally
         {

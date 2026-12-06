@@ -441,8 +441,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           kés-őr vált, ha kés került a kézbe. Előtte: a fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő
           volt húzva (kés, majd a kör fegyvere; `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
           széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
-          A kés a fegyver után kerül a játékoshoz (eddig előtte), és a végén a kör fegyvere van kézben (a tulajdonos, aznap:
-          „sokszor egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”).
+          2026-12-05 és 06 között a kés a fegyver után került a játékoshoz (a tulajdonos: „sokszor egyből a kést veszi elő a
+          rifle körökben is”); 2026-12-06 óta ismét előtte, mert a mérés szerint a legutoljára kapott tárgy kerül kézbe (lent).
           **Kés-őr** (2026-12-06, a játékosok: „néha … hiába M4-kör van, úgy spawnolok, hogy kés van a kezemben”): a
           skinplugin a kést néha később cseréli, és az új kés kerül a kézbe. A születés után ~2,5 mp-ig 0,15 mp-enként
           figyeljük a kezet (`GuardAgainstKnife`, `ArenaRules.KnifeGuard`): újonnan kapott kés → vissza a kör fegyverére
@@ -465,6 +465,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           „dupla előhúzás: …”, „kés máshonnan: …” – ez a nem a CS2HUN-tól jövő kés), percenként legfeljebb 15; a percenkénti
           sor végén a pálya neve, a pálya végén pályánkénti összesítő („előhúzás-összesítő: am_winterbound: N mért kiosztás,
           N kés a kézben, N dupla előhúzás, N kés máshonnan”).
+          **A fő fegyver utolsóként** (2026-12-06, élesben mérve az am_winterbound-on): a pálya nem adott kést (0
+          `game_player_equip`), a skinplugin cseréje ki volt véve, mégis minden újraéledésnél a kés volt a kézben 150 ms-mal a
+          kiosztás után (tárgyai: a kör fegyvere és a kés). Újraéledés után a játék a legutoljára kapott tárgyat veszi kézbe,
+          ezért a sorrend: kés, pisztoly, elsődleges fegyver (`ArenaRules.GiveOrder`).
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
