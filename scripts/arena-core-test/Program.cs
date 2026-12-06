@@ -462,8 +462,11 @@ Check("csak T és CT játszik", ArenaRules.Playing(tTeam) && ArenaRules.Playing(
 
 // --- A rangok felfedése TAB-ra (RankRevealGate.cs): lenyomáskor és fél mp múlva, nem minden képkockán; 2026-12-04 óta TAB
 // nélkül is másodpercenként (előre), hogy hirtelen lenyomáskor ne ugorjanak elő a rangképek ---
+// (2026-12-06 óta ez a „régi”, 1-es mód; az alap a 2-es, lent.)
 var gate = new RankRevealGate();
 const ulong rupa = 76561198272568412, kopy = 76561198151118618;
+gate.SetMode(rupa, RankRevealGate.ModeClassic);
+gate.SetMode(kopy, RankRevealGate.ModeClassic);
 Check("TAB nélkül: az első képkockán megy (előre felfed)", gate.ShouldReveal(rupa, false, 0));
 var idleSent = 0;
 for (var t = 16; t < 10000; t += 16) if (gate.ShouldReveal(rupa, false, t)) idleSent++;
@@ -481,7 +484,11 @@ Check("utána egy mp-ig nem", !gate.ShouldReveal(rupa, false, 21000) && gate.Sho
 Check("hirtelen lenyomás az előre felfedés után: megint azonnal", gate.ShouldReveal(rupa, true, 21600));
 Check("két játékos egymástól függetlenül", gate.ShouldReveal(kopy, true, 21600) && !gate.ShouldReveal(rupa, true, 21616));
 gate.Forget(kopy);
+gate.SetMode(kopy, RankRevealGate.ModeClassic);
 Check("kilépés után újra belépve: lenyomáskor megy", gate.ShouldReveal(kopy, true, 30000));
+var defaultGate = new RankRevealGate();
+Check("alap (2026-12-06): csak előre – lenyomáskor nem megy", defaultGate.ModeOf(rupa) == RankRevealGate.ModeIdleOnly
+    && defaultGate.ShouldReveal(rupa, false, 0) && !defaultGate.ShouldReveal(rupa, true, 16) && !defaultGate.ShouldReveal(rupa, true, 600));
 // A bot és a rang nélküli játékos rangja (CS2HUN.cs, ScoreboardRankFor): sosem kap rangképet (2026-12-04, a tulajdonos:
 // „sokszor a botra is akar adni rangot”).
 Check("rangkép: botnak soha; ELO nélkül nincs; ELO-val a rang (1–18)", ScoreboardRanks.For(isBot: true, tier: 5) == (0, 0)
@@ -1038,8 +1045,8 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     for (var t = 6000; t < 8000; t += 16) if (modes.ShouldReveal(tester, true, t)) pressOnce++;
     var again = modes.ShouldReveal(tester, false, 8000) || !modes.ShouldReveal(tester, true, 8016);
     Check("3. mód (csak lenyomáskor): előre soha, lenyomásonként egyszer", idlePress == 0 && pressOnce == 1 && !again, $"{idlePress}/{pressOnce}");
-    modes.SetMode(tester, RankRevealGate.ModeDefault);
-    Check("1. mód: vissza az alapra", modes.ModeOf(tester) == RankRevealGate.ModeDefault);
+    modes.SetMode(tester, RankRevealGate.ModeClassic);
+    Check("1. mód: a régi", modes.ModeOf(tester) == RankRevealGate.ModeClassic);
 }
 
 // --- Kiosztási sorrend (ArenaRules.GiveOrder; 2026-12-06: újraéledés után a legutoljára kapott tárgy kerül kézbe) ---
