@@ -493,7 +493,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         foreach (var player in HumanPlayers())
         {
             NoteRankLeak(player);
-            if (_rankReveal.ShouldReveal(player.SteamID, HoldsScoreboard(player), now)) (reveal ??= new()).Add(player);
+            if (_rankReveal.ShouldReveal(player.SteamID, HoldsScoreboard(player), now, IsPlaying(player))) (reveal ??= new()).Add(player);
         }
         if (reveal != null) UserMessage.FromPartialName("CCSUsrMsg_ServerRankRevealAll").Send(reveal);
     }
@@ -501,19 +501,35 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     // Kipróbáláshoz (2026-12-06, a TAB-os rangvillanás): a rangfelfedés módja magadon (RankRevealGate: 1 alap, 2 csak előre,
     // 3 csak lenyomáskor). Kilépéskor visszaáll az alapra.
     [ConsoleCommand("css_rangfelfedes", "Próba: a rangok felfedésének módja magadon (1 régi, 2 csak előre – alap, 3 csak lenyomáskor)")]
-    [CommandHelper(minArgs: 1, usage: "<1|2|3>", whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    [CommandHelper(minArgs: 1, usage: "<1|2|3|4>", whoCanExecute: CommandUsage.CLIENT_ONLY)]
     [RequiresPermissions("@css/root")]
     public void OnRankRevealModeCommand(CCSPlayerController? caller, CommandInfo command)
     {
-        if (caller is not { IsValid: true } || !int.TryParse(command.GetArg(1), out var mode) || mode < 1 || mode > 3)
+        if (caller is not { IsValid: true } || !int.TryParse(command.GetArg(1), out var mode) || mode < 1 || mode > 4)
         {
-            command.ReplyToCommand(" [CS2-HUN] Használat: !rangfelfedes 1 (régi), 2 (csak előre – alap), 3 (csak lenyomáskor)");
+            command.ReplyToCommand(" [CS2-HUN] Használat: !rangfelfedes 1 (régi), 2 (csak előre – alap), 3 (csak lenyomáskor), 4 (csak játék közben)");
             return;
         }
         _rankReveal.SetMode(caller.SteamID, mode);
-        var name = mode switch { 2 => "csak előre (TAB nélkül fél másodpercenként) – alap", 3 => "csak lenyomáskor", _ => "régi (lenyomáskor is)" };
+        var name = mode switch { 2 => "csak előre (TAB nélkül fél másodpercenként) – alap", 3 => "csak lenyomáskor", 4 => "csak játék közben (mozgás/lövés alatt; ESC-menüben nem)", _ => "régi (lenyomáskor is)" };
         command.ReplyToCommand($" [CS2-HUN] Rangfelfedés: {mode} – {name}. Nyomd meg röviden a TAB-ot többször, és figyeld a rangokat.");
         Logger.LogInformation("CS2HUN: rangfelfedés-próba: {Name} → {Mode}. mód.", caller.PlayerName, mode);
+    }
+
+    // Nyom-e épp mozgás- vagy lőgombot (az ESC-menüben nem): a 4-es rangfelfedés-módhoz (RankRevealGate).
+    private const PlayerButtons PlayButtons = PlayerButtons.Forward | PlayerButtons.Back | PlayerButtons.Moveleft | PlayerButtons.Moveright
+        | PlayerButtons.Attack | PlayerButtons.Attack2 | PlayerButtons.Jump | PlayerButtons.Duck;
+
+    private static bool IsPlaying(CCSPlayerController player)
+    {
+        try
+        {
+            return (player.Buttons & PlayButtons) != 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     // Nyomva tartja-e a TAB-ot (a halott, nézőként váró játékos is: a jelenlegi testének gombjai számítanak).
