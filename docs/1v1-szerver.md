@@ -475,7 +475,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           vissza a fegyvert („kés először” és „kétszer veszi elő”). Ezért embernél fegyveres körben először csak a kör fegyvere
           van nála (a „lastinv”-nek nincs mire váltania), a kés 1 mp múlva jön csendben (`LateKnife`, `RedeployWeapon`; a
           kés-őr ismeri, így ha a játékos maga veszi elő, nem váltunk vissza). Késkörben a kés az egyetlen tárgy, a Zeus-körben
-          nincs kés, botnál nincs késleltetés.
+          nincs kés, botnál nincs késleltetés. Ezután 751 kiosztásból 2-szer került mégis kés a kézbe, mindkétszer a kés
+          érkezésekor (a játékos gépe a korábban választott kést vette újra elő): ezért 0,5 mp-nél a gépnek a kör fegyverének
+          helye megy (`slot1`/`slot2`; a kézben lévő fegyvert nem húzza elő újra, csak a választást írja át), és a kés-őr
+          0,05 mp-enként néz (korábban 0,15).
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
