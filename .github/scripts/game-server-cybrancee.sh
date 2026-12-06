@@ -211,7 +211,7 @@ restart_server() {
 }
 
 # Visszaszámlálás a chatben az újraindítás előtt (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten
-# számolj vissza 10-től … ez egy nagyon zavaró dolog”): ha van fent ember (vagy nem tudni, mert a szerver nem válaszol),
+# számolj vissza 10-től … ez egy nagyon zavaró dolog”): ha van fent bárki (vagy nem tudni, mert a szerver nem válaszol),
 # RESTART_COUNTDOWN_SECONDS (alap 10) mp-ig másodpercenként egy sor. Üres szervernél és próbafutásnál kimarad.
 restart_countdown() {
   local seconds="${RESTART_COUNTDOWN_SECONDS:-10}" address info players bots humans="?" n next
@@ -220,10 +220,15 @@ restart_countdown() {
   address="$(server_address)"
   if [[ -n "$address" ]] && info="$(query_server "$address")"; then
     IFS=$'\t' read -r _ players _ bots _ <<<"$info"
-    humans=$(( ${players:-0} - ${bots:-0} ))
-    (( humans > 0 )) || return 0
+    # A botokat nem vonjuk le: 2026-12-06-án 1 ember és 1 bot volt fent, a lekérdezés szerint mégis „0 ember” lett
+    # (a CS2 a botokat nem mindig ugyanúgy számolja), és elmaradt a visszaszámlálás. Csak a teljesen üres szervernél marad ki.
+    humans="${players:-0} (ebből bot: ${bots:-0})"
+    if (( ${players:-0} <= 0 )); then
+      echo "Visszaszámlálás: nincs fent senki, kimarad."
+      return 0
+    fi
   fi
-  echo "Visszaszámlálás a chatben: ${seconds} mp (fent lévő játékos: ${humans})."
+  echo "Visszaszámlálás a chatben: ${seconds} mp (fent: ${humans})."
   send_command "say [CS2-HUN] A szerver ${seconds} mp múlva újraindul (frissítés), utána csatlakozz vissza!" || true
   next=$(( $(date +%s) + 1 ))
   for (( n = seconds - 1; n >= 1; n-- )); do

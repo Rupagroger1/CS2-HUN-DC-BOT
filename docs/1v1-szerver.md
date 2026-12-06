@@ -64,7 +64,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     - ha a frissítés kivette a `gameinfo.gi` Metamod-sorát, visszaírja, és még egyszer újraindítja;
     - ellenőrzi, hogy a pluginok betöltődtek, a szerver válaszol, és a Steam újra listázza.
   - **Visszaszámlálás újraindítás előtt** (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten számolj
-    vissza 10-től”): minden újraindítás (`restart_server`: telepítés, frissítés, gyűjtemény …) előtt, ha van fent ember,
+    vissza 10-től”): minden újraindítás (`restart_server`: telepítés, frissítés, gyűjtemény …) előtt, ha van fent bárki (a botokat nem vonja le),
     a chatbe „A szerver 10 mp múlva újraindul …”, majd másodpercenként „Újraindítás: 9 … 1” (`restart_countdown`,
     `RESTART_COUNTDOWN_SECONDS`, alap 10). Üres szervernél kimarad.
   - **Mikor nem indít újra:**
