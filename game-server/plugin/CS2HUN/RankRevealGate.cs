@@ -27,9 +27,12 @@ namespace CS2HUN;
 
 internal sealed class RankRevealGate
 {
-    public const int ModeDefault = 1;
+    // 2026-12-06 óta az alap a 2-es (a tulajdonos kipróbálta: „!rangfelfedes 2 jól működik”): a lenyomáskori felfedés
+    // rajzolta újra a rangokat, ettől villantak rövid TAB-nyomásra.
+    public const int ModeClassic = 1;
     public const int ModeIdleOnly = 2;
     public const int ModePressOnly = 3;
+    public const int ModeDefault = ModeIdleOnly;
     public const long IdleOnlyRevealMs = 500;
     private readonly Dictionary<ulong, int> _mode = new();
 
