@@ -229,11 +229,11 @@ restart_countdown() {
     fi
   fi
   echo "Visszaszámlálás a chatben: ${seconds} mp (fent: ${humans})."
-  send_command "say [CS2-HUN] A szerver ${seconds} mp múlva újraindul (frissítés), utána csatlakozz vissza!" || true
+  chat_message "A szerver ${seconds} másodperc múlva újraindul (frissítés), utána csatlakozz vissza!"
   next=$(( $(date +%s) + 1 ))
   for (( n = seconds - 1; n >= 1; n-- )); do
     while (( $(date +%s) < next )); do sleep 0.2; done
-    send_command "say [CS2-HUN] Újraindítás: ${n}" || true
+    chat_message "Újraindítás: ${n}"
     next=$(( next + 1 ))
   done
   while (( $(date +%s) < next )); do sleep 0.2; done
@@ -1967,7 +1967,7 @@ update_check() {
           echo "DRY_RUN: a figyelmeztetés és a frissítő újraindítás kimarad."
           return 0
         fi
-        send_command "say [CS2-HUN] CS2-frissítés: a szerver ${warn} mp múlva újraindul (kb. 2 perc). Utána csatlakozz vissza!" || true
+        chat_message "CS2-frissítés: a szerver ${warn} másodperc múlva újraindul (kb. 2 perc). Utána csatlakozz vissza!"
         sleep "$warn"
       else
         echo "::warning::${humans} játékos van fent: most nem indítom újra. A következő ellenőrzéskor újra megnézem. (Kézzel: update, value: force – figyelmeztetéssel újraindít.)"
@@ -2243,6 +2243,13 @@ retry_repair() {
 # A tulajdonos döntése (2026-11-13): decemberre havas aréna-pályák kerülhetnek a gyűjteménybe, de előbb ki kell próbálni őket
 # (a gyűjteményt csak ő szerkesztheti a Steamen). Egy rossz pálya: kevés vagy nincs aréna (a CS2HUN a kezdőpontokból
 # keresi őket), vagy hiányzik a navigációs háló (nav mesh), és akkor nem lép be bot (mint az am_anubis_p-n).
+
+# Üzenet a chatbe, ékezethelyesen (2026-12-06, a tulajdonos képe: a „say”-jel küldött „Újraindítás: 8” a játékban
+# „jraindts: 8” lett, a panel konzolja elhagyja a nem ASCII betűket). A szöveg base64-ben megy a CS2HUN css_uzenet
+# parancsának (ServerAnnounce.cs), az írja ki a „[CS2-HUN]” előtaggal.
+chat_message() {
+  send_command "css_uzenet $(printf '%s' "$1" | base64 -w0)" || true
+}
 
 # Egy konzolparancs a panelen át (a Pterodactyl „command” végpontja; a kimenete a konzolban látszik).
 send_command() {
