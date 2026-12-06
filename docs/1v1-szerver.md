@@ -66,7 +66,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **Visszaszámlálás újraindítás előtt** (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten számolj
     vissza 10-től”): minden újraindítás (`restart_server`: telepítés, frissítés, gyűjtemény …) előtt, ha van fent bárki (a botokat nem vonja le),
     a chatbe „A szerver 10 mp múlva újraindul …”, majd másodpercenként „Újraindítás: 9 … 1” (`restart_countdown`,
-    `RESTART_COUNTDOWN_SECONDS`, alap 10). Üres szervernél kimarad.
+    `RESTART_COUNTDOWN_SECONDS`, alap 10). Üres szervernél kimarad. **Ékezethelyesen** (2026-12-06, a tulajdonos képe:
+    „jraindts: 8” állt „Újraindítás: 8” helyett): a panel konzolja a `say`-ből elhagyja a nem ASCII betűket, ezért a
+    chat-üzenetek (`chat_message`) base64-ben mennek a CS2HUN `css_uzenet` parancsának (`ServerAnnounce.cs`, csak a
+    szerverkonzolból), az írja ki „[CS2-HUN]” előtaggal.
   - **Mikor nem indít újra:**
     - ha játékos van fent (a botok nem számítanak): a következő ellenőrzéskor újra megnézi. **Kényszerített frissítés**
       (2026-12-01, az 1v1 nyitásakor): kézzel futtatva `update`, `value: force` – ha a szerver elavult, a fent lévők a

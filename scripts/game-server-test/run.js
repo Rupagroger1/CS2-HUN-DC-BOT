@@ -686,6 +686,12 @@ fs.cpSync(path.join(ROOT, 'game-server'), K4_MODE_DIR, { recursive: true, filter
 fs.writeFileSync(path.join(K4_MODE_DIR, 'configs', 'arena.json'), JSON.stringify({ Mode: 'k4' }));
 process.on('exit', () => fs.rmSync(K4_MODE_DIR, { recursive: true, force: true }));
 
+// A chat-üzenet szövege a css_uzenet parancsból (base64 UTF-8), vagy null, ha nem ilyen parancs.
+function chatText(command) {
+  const match = /^css_uzenet ([A-Za-z0-9+/=]+)$/.exec(command);
+  return match ? Buffer.from(match[1], 'base64').toString('utf8') : null;
+}
+
 function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: extraEnv = {} }) {
   return new Promise((resolve) => {
     const env = {
@@ -1572,7 +1578,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && panel.commands.length === 0 && /Kényszerített frissítés: 1 játékos van fent/.test(dryForce.out), dryForce.out.slice(-800));
     const forced = await runScript(panel, { action: 'update', value: 'force', env: ENV });
     check('update force: 1 játékos fent, mégis újraindít, előtte figyelmeztetés a chatben, utána ellenőriz', forced.code === 0
-      && panel.power.includes('restart') && panel.commands.some((c) => /^say \[CS2-HUN\] CS2-frissítés: a szerver 0 mp múlva újraindul/.test(c))
+      && panel.power.includes('restart') && panel.commands.map(chatText).some((c) => /^CS2-frissítés: a szerver 0 másodperc múlva újraindul/.test(c ?? ''))
       && /Kényszerített frissítés: 1 játékos van fent/.test(forced.out) && /A szerver frissült/.test(forced.out), forced.out.slice(-1200));
     // Visszaszámlálás a chatben (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten számolj vissza
     // 10-től”): játékosokkal az újraindítás előtt másodpercenként egy sor, utána jön a restart; üres szervernél nincs.
@@ -1581,9 +1587,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.commands.length = 0;
     const started = Date.now();
     const counted = await runScript(panel, { action: 'update', value: 'force', env: { ...ENV, RESTART_COUNTDOWN_SECONDS: '3' } });
-    const says = panel.commands.filter((c) => /^say \[CS2-HUN\] (A szerver 3 mp múlva újraindul|Újraindítás: [12]$)/.test(c));
-    check('visszaszámlálás: játékosokkal 3, 2, 1 a chatben az újraindítás előtt (kb. másodpercenként)', counted.code === 0
-      && says.length === 3 && /3 mp múlva/.test(says[0]) && /: 2$/.test(says[1]) && /: 1$/.test(says[2])
+    // A szöveg base64-ben megy a CS2HUN css_uzenet parancsának (a panel konzolja elhagyná az ékezeteket).
+    const says = panel.commands.map(chatText).filter((c) => /^(A szerver 3 másodperc múlva újraindul|Újraindítás: [12]$)/.test(c ?? ''));
+    check('visszaszámlálás: játékosokkal 3, 2, 1 a chatben az újraindítás előtt, ékezethelyesen (kb. másodpercenként)', counted.code === 0
+      && says.length === 3 && /3 másodperc múlva/.test(says[0]) && says[1] === 'Újraindítás: 2' && says[2] === 'Újraindítás: 1'
+      && panel.commands.every((c) => /^[\x20-\x7e]*$/.test(c))
       && panel.power.includes('restart') && Date.now() - started >= 3000, `${says.join(' | ')}\n${counted.out.slice(-600)}`);
     panel.a2sPlayers = 0;
     panel.a2sBots = 0;
@@ -1592,7 +1600,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.commands.length = 0;
     const empty = await runScript(panel, { action: 'update', value: 'force', env: { ...ENV, RESTART_COUNTDOWN_SECONDS: '3' } });
     check('visszaszámlálás: üres szervernél nincs', empty.code === 0 && panel.power.includes('restart')
-      && !panel.commands.some((c) => /Újraindítás: |mp múlva újraindul \(frissítés\)/.test(c)), empty.out.slice(-600));
+      && !panel.commands.some((c) => /^css_uzenet /.test(c)), empty.out.slice(-600));
     panel.server.close();
   });
 
