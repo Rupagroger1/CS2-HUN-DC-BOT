@@ -806,6 +806,16 @@ public sealed partial class CS2HUNPlugin
         // kést veszi elő, a második vissza a fegyvert – ez a „kés először” és a „kétszer veszi elő”. Ha az első pillanatokban
         // csak a kör fegyvere van nála, a „lastinv”-nek nincs mire váltania. A kést 1 mp múlva kapja, csendben (a kézben a
         // fegyver marad); 0,4 mp után az azonosítóját a kés-őr is ismeri, így ha ő maga veszi elő, nem váltunk vissza.
+        // A játékos gépe megjegyzi, melyik fegyvert választotta utoljára; ha az a kés volt (pl. késsel futott a párbaj végén),
+        // a kés megérkezésekor magától újra elővette (2026-12-06, 2 eset 751 kiosztásból, mindkettő a kés érkezésekor; a
+        // tulajdonos: „ne legyen késeset egy se”). Ezért a kés előtt a gépnek a kör fegyverének helyét küldjük (slot1/slot2):
+        // a már kézben lévő fegyverre ez nem vált és nem húz elő újra, csak a választást írja át a kör fegyverére.
+        var gunSlot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
+        AddTimer(LateKnifeSeconds / 2, () => ArenaSafely(() =>
+        {
+            if (!Same() || player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } held) return;
+            if (!ArenaWeapons.IsKnife(held.AttributeManager.Item.ItemDefinitionIndex, held.DesignerName)) player.ExecuteClientCommand(gunSlot);
+        }));
         AddTimer(LateKnifeSeconds, () => ArenaSafely(() =>
         {
             if (!Same()) return;
@@ -1016,7 +1026,8 @@ public sealed partial class CS2HUNPlugin
             active.DesignerName, active.Index, active.AttributeManager.Item.ItemDefinitionIndex, known, items);
     }
 
-    private const float KnifeGuardEvery = 0.15f;
+    // 0,05 mp-enként (2026-12-06 óta, korábban 0,15): ha mégis kés kerülne a kézbe, a lehető leghamarabb vissza.
+    private const float KnifeGuardEvery = 0.05f;
     private const float KnifeGuardAfterSwitch = 0.35f;
     private const long KnifeGuardWindowMs = 2500;
     private int _knifeFixes;
