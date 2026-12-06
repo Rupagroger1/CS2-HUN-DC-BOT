@@ -714,16 +714,20 @@ public sealed partial class CS2HUNPlugin
         if (player.IsBot || !loadout.Knife || string.IsNullOrWhiteSpace(main)) return;
         var id = ArenaId(player);
         bool Same() => player.IsValid && player.PawnIsAlive && _duelOf.TryGetValue(id, out var now) && ReferenceEquals(now, duel) && !duel.Over;
+        // A fegyverváltást a játékos gépe végzi (a CS2-ben a gép választja ki a kézben lévő fegyvert): a parancs neki megy
+        // (ExecuteClientCommand), ahogy a skinplugin is így teszi kézbe a kést. 2026-12-06-ig szerveroldali parancs volt
+        // (ExecuteClientCommandFromServer), ami nem váltott: a naplóban 9 párbajra 37 sikertelen visszaváltás jutott.
+        var slot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
         AddTimer(RedeployDelay, () => ArenaSafely(() =>
         {
             if (!Same()) return;
-            player.ExecuteClientCommandFromServer("slot3");
+            player.ExecuteClientCommand("slot3");
             AddTimer(RedeploySwitch, () => ArenaSafely(() =>
             {
                 if (!Same()) return;
-                player.ExecuteClientCommandFromServer($"use {main}");
-                var slot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
-                AddTimer(KnifeGuardEvery, () => ArenaSafely(() => GuardAgainstKnife(player, duel, main, slot, KnifeGuardChecks, new HashSet<uint>())));
+                player.ExecuteClientCommand(slot);
+                var until = NowMs + KnifeGuardWindowMs;
+                AddTimer(KnifeGuardAfterSwitch, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, new HashSet<uint>())));
             }));
         }));
     }
@@ -733,12 +737,13 @@ public sealed partial class CS2HUNPlugin
     // a kézbe. A születés után ~2,5 mp-ig figyeljük a kezet: ha egy újonnan kapott kés van benne (amit még nem láttunk, amikor
     // a fegyver volt a kézben), visszaváltunk a kör fegyverére. Ha a játékos maga veszi elő a már meglévő kését, az az ő
     // döntése: onnan nem figyeljük tovább.
-    private void GuardAgainstKnife(CCSPlayerController player, ArenaDuel duel, string main, string slot, int left, HashSet<uint> knownKnives)
+    private void GuardAgainstKnife(CCSPlayerController player, ArenaDuel duel, string slot, long until, HashSet<uint> knownKnives)
     {
         var id = ArenaId(player);
         if (!player.IsValid || !player.PawnIsAlive || !_duelOf.TryGetValue(id, out var now) || !ReferenceEquals(now, duel) || duel.Over) return;
         if (player.PlayerPawn.Value?.WeaponServices is not { } services) return;
         var active = services.ActiveWeapon.Value;
+        var next = KnifeGuardEvery;
         if (active is { IsValid: true })
         {
             var step = ArenaRules.KnifeGuard(ArenaWeapons.IsKnife(active.AttributeManager.Item.ItemDefinitionIndex, active.DesignerName),
@@ -760,16 +765,19 @@ public sealed partial class CS2HUNPlugin
             }
             else
             {
-                // Felváltva a fegyver neve és a helye (slot1/slot2): ha az egyik nem működne, a másik igen.
-                player.ExecuteClientCommandFromServer(left % 2 == 0 ? $"use {main}" : slot);
+                // A játékos gépének (slot1: elsődleges fegyver, slot2: pisztoly); a váltás a ping miatt kicsit később látszik a
+                // szerveren, ezért a következő ellenőrzés is később jön.
+                player.ExecuteClientCommand(slot);
                 _knifeFixes += 1;
+                next = KnifeGuardAfterSwitch;
             }
         }
-        if (left > 1) AddTimer(KnifeGuardEvery, () => ArenaSafely(() => GuardAgainstKnife(player, duel, main, slot, left - 1, knownKnives)));
+        if (NowMs < until) AddTimer(next, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, knownKnives)));
     }
 
     private const float KnifeGuardEvery = 0.15f;
-    private const int KnifeGuardChecks = 16;
+    private const float KnifeGuardAfterSwitch = 0.35f;
+    private const long KnifeGuardWindowMs = 2500;
     private int _knifeFixes;
 
     // A skinplugin a fegyver megkapása után kb. egy képkockán belül cseréli a fegyvert; ennyi idő után már a végleges van kézben.
