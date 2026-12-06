@@ -37,7 +37,8 @@ internal sealed class RankRevealGate
     // rangokat. A szerver nem látja, hogy nyitva van-e az ESC-menü, de azt igen, hogy a játékos nyom-e mozgás- vagy
     // lőgombot: menüben nem nyom. Ezért csak akkor megy előre felfedés, ha épp játszik (és nem a TAB-ot nyomja).
     public const int ModeWhilePlaying = 4;
-    public const int ModeDefault = ModeIdleOnly;
+    // 2026-12-06 este óta a 4-es az alap (a tulajdonos kipróbálta: „a !rangfelfedes 4 is működött”, TAB-bal és ESC-cel).
+    public const int ModeDefault = ModeWhilePlaying;
     public const long IdleOnlyRevealMs = 500;
     private readonly Dictionary<ulong, int> _mode = new();
 
