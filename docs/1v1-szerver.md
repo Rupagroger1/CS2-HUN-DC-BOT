@@ -419,6 +419,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           Páncél, sisak (`ArenaLoadout.cs`), a Pistol körök kivételével: ott nincs páncél és sisak (2026-12-05, a tulajdonos:
           „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”; a USP-S és a Glock-18 fejlövése sisakkal nem
           ölt). Aznap korábban (#307) a kérés félreértésével az ellenkezője ment ki (az első fejlövés nem ölt), az visszavonva.
+          **Kés nélküli születés** (2026-12-06, a tulajdonos: „először automatikusan előveszi a kést, majd szinte azonnal
+          átvált … ne legyen semmilyen dupla fegyverelővétel”): az ok a játék születéskor adott kése volt: a skinplugin
+          (WeaponPaints, `OnItemPickup` → `GiveOnItemPickup`) lecseréli, és a játékos gépének `slot3`-at küld, ami a ping miatt
+          a kör fegyvere után ér oda. Ezért `mp_t_default_melee ""` / `mp_ct_default_melee ""` (`cs2hun-arena.cfg`): születéskor
+          nincs kés, a CS2HUN a kör fegyverét adja, utána a kést; ekkor már két tárgy van nála, és a skinplugin nem küld
+          `slot3`-at. A játékos rögtön a kör fegyverével (pisztolykörben a pisztollyal) születik, váltás nélkül.
           2026-12-06 óta **nincs** előre „kés, majd fegyver” újrahúzás (a tulajdonos: „spawnolásnál van, hogy kétszer veszi
           elő a fegyvert”; amióta a parancs a játékos gépének megy és tényleg hat, kétszer látszott az előhúzás), csak a lenti
           kés-őr vált, ha kés került a kézbe. Előtte: a fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő
