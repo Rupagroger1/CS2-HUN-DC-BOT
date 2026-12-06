@@ -1021,6 +1021,27 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("minden középső kártya első sora kicsi betűs (különben a CS2 a többi sort levágja)", bigFirst.Count == 0, string.Join(", ", bigFirst));
 }
 
+// --- Rangfelfedés-módok kipróbáláshoz (RankRevealGate.SetMode; 2026-12-06, a TAB-os rangvillanás) ---
+{
+    var modes = new RankRevealGate();
+    const ulong tester = 42;
+    modes.SetMode(tester, RankRevealGate.ModeIdleOnly);
+    var idleOnly = 0;
+    for (var t = 0; t < 2000; t += 16) if (modes.ShouldReveal(tester, false, t)) idleOnly++;
+    var pressed = 0;
+    for (var t = 2000; t < 4000; t += 16) if (modes.ShouldReveal(tester, true, t)) pressed++;
+    Check("2. mód (csak előre): TAB nélkül fél mp-enként, lenyomva soha", idleOnly == 4 && pressed == 0, $"{idleOnly}/{pressed}");
+    modes.SetMode(tester, RankRevealGate.ModePressOnly);
+    var idlePress = 0;
+    for (var t = 4000; t < 6000; t += 16) if (modes.ShouldReveal(tester, false, t)) idlePress++;
+    var pressOnce = 0;
+    for (var t = 6000; t < 8000; t += 16) if (modes.ShouldReveal(tester, true, t)) pressOnce++;
+    var again = modes.ShouldReveal(tester, false, 8000) || !modes.ShouldReveal(tester, true, 8016);
+    Check("3. mód (csak lenyomáskor): előre soha, lenyomásonként egyszer", idlePress == 0 && pressOnce == 1 && !again, $"{idlePress}/{pressOnce}");
+    modes.SetMode(tester, RankRevealGate.ModeDefault);
+    Check("1. mód: vissza az alapra", modes.ModeOf(tester) == RankRevealGate.ModeDefault);
+}
+
 // --- Kiosztási sorrend (ArenaRules.GiveOrder; 2026-12-06: újraéledés után a legutoljára kapott tárgy kerül kézbe) ---
 {
     var rifle = ArenaRules.GiveOrder("weapon_ak47", "weapon_glock", knife: true);

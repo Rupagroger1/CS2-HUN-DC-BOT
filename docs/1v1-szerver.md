@@ -332,7 +332,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           oda: addig nincs rangkép, utána előugrik. A szerver által küldött érték közben végig jó volt (a naplósor szerint
           „a küldés után is átírva: senkinél”). Most a TAB nélkül is megy egy felfedő üzenet másodpercenként (a csukott táblán
           ez nem rajzol semmit, mert a rangkép csak értékváltozáskor rajzolódik újra), így a felfedés már ott van, mire a
-          TAB-ot lenyomja. Lenyomva tartva marad a régi ütem;
+          TAB-ot lenyomja. Lenyomva tartva marad a régi ütem. 2026-12-06-án a tulajdonos szerint rövid TAB-nyomásra még
+          mindig megvillannak (hosszan tartva nem): kipróbáláshoz játékosonként választható mód, `!rangfelfedes 1|2|3`
+          (csak `@css/root`): 1 = alap (fent), 2 = csak előre (TAB nélkül fél másodpercenként, lenyomáskor nem; ha ettől
+          megszűnik, a lenyomáskori felfedés rajzolta újra a rangokat), 3 = csak lenyomáskor (egyszer, előre nem). A
+          kiválasztott mód kilépésig marad, a napló írja („rangfelfedés-próba”);
         - **A bot rangja** (2026-12-04, a tulajdonos: „sokszor a botra is akar adni rangot”): a CS2 a kilépett játékos helyét
           (a játékos-entitást) újra kiosztja, és a bot vagy az új belépő az előző gazda rangját örökölhette, mert ezeket a
           mezőket a plugin nem írta. Most a botnál és a még ELO nélküli játékosnál is írja: 0, vagyis nincs rangkép
