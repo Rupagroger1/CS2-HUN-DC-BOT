@@ -488,7 +488,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           nincs kés, botnál nincs késleltetés. Ezután 751 kiosztásból 2-szer került mégis kés a kézbe, mindkétszer a kés
           érkezésekor (a játékos gépe a korábban választott kést vette újra elő): ezért 0,5 mp-nél a gépnek a kör fegyverének
           helye megy (`slot1`/`slot2`; a kézben lévő fegyvert nem húzza elő újra, csak a választást írja át), és a kés-őr
-          0,05 mp-enként néz (korábban 0,15).
+          0,05 mp-enként néz (korábban 0,15). Ezután 337 kiosztásból 5 eset maradt, mind ugyanannál a játékosnál, mind 1061
+          ms-nál: a gépe a kés érkezésekor magától előveszi. Ezért a kés után a következő tickben és 0,03 mp múlva is a kör
+          fegyverének helye megy (a kézben lévő fegyvernél nem csinál semmit), így a visszaváltás nem a kés-őrre vár.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a

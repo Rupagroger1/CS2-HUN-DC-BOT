@@ -836,6 +836,13 @@ public sealed partial class CS2HUNPlugin
                     var index = knife.Index;
                     AddTimer(0.4f, () => knownKnives.Add(index));
                 }
+                // Egyes játékosok gépe a kés megérkezésekor magától a kést veszi elő (2026-12-06 este: 5 eset 337 kiosztásból,
+                // mind ugyanannál a játékosnál, mind 1061 ms-nál, azaz a kés érkezése után). A kés-őr ezt 50 ms-on belül
+                // észreveszi, de a visszaváltás a ping miatt még ~0,1 mp: egy villanásnyi kés. Ezért a kés után a következő
+                // tickben és 0,03 mp múlva előre elküldjük a kör fegyverének helyét: a már kézben lévő fegyvernél ez semmit
+                // nem csinál (nem húz elő újra), annál a gépnél viszont a kés érkezése után rögtön visszavált.
+                Server.NextFrame(() => ArenaSafely(() => { if (Same()) player.ExecuteClientCommand(gunSlot); }));
+                AddTimer(0.03f, () => ArenaSafely(() => { if (Same()) player.ExecuteClientCommand(gunSlot); }));
             }
             finally
             {
