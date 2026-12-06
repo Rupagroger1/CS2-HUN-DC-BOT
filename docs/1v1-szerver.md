@@ -450,6 +450,21 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           `ExecuteClientCommandFromServer` nem váltott, első élesítéskor 9 párbajra 37 sikertelen próba jutott); ha a játékos
           maga veszi elő a már meglévő kését, azt nem bántjuk. A
           percenkénti naplósor írja, hányszor kellett visszaváltani („késről fegyverre váltás”).
+          **Pálya adta kés, kés-felvételi csere** (2026-12-06, a tulajdonos: „am_winterbound pályán ritkán még előfordul,
+          hogy először a kést veszi elő, vagy … kétszer veszi elő a fegyvert … azt szeretném, hogy ezeket 100% ne
+          csinálja”): az aim-pályák gyakran tesznek a pályára `game_player_equip`-et, ami születéskor, a CS2HUN kiosztása
+          előtt kést ad; erre a WeaponPaints (`OnItemPickup` → `GiveOnItemPickup`, ha a kés az egyetlen tárgy: késkörben is)
+          USP-t ad, a kést újra cseréli és `slot3`-at küld a játékos gépének, ami a ping miatt a kör fegyvere után ér oda.
+          Ezért az arénában (1) a pálya `game_player_equip`-jei kikerülnek (a pálya elején és ha a kör újraindítása újra
+          létrehozza; a napló pályánként írja: „a pálya felszerelés-osztói: N game_player_equip (kivéve), … player_weaponstrip,
+          … point_clientcommand”), és (2) a WeaponPaints kés-felvételkori cseréje ki van véve
+          (`WeaponPaintsBridge.DisableKnifePickupRefresh`, a `DisableDeferredSkin` mellett; a skint, a kés típusát is, a
+          GiveNamedItem utáni horog már rátette). **Mérés pályánként**: a kiosztás után 2,5 mp-ig 0,1 mp-enként nézzük a
+          kezet (`ArenaRules.DrawWatch`): ha ugyanaz a fegyver új entitásként vagy új ItemID-vel kerül elő, az „dupla
+          előhúzás” (a játékos saját váltása ezt nem okozhatja). Minden esetről egy naplósor a pályával („kés-őr: …”,
+          „dupla előhúzás: …”, „kés máshonnan: …” – ez a nem a CS2HUN-tól jövő kés), percenként legfeljebb 15; a percenkénti
+          sor végén a pálya neve, a pálya végén pályánkénti összesítő („előhúzás-összesítő: am_winterbound: N mért kiosztás,
+          N kés a kézben, N dupla előhúzás, N kés máshonnan”).
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a

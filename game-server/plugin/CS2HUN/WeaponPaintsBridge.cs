@@ -12,6 +12,7 @@
 using System.Collections;
 using System.Reflection;
 using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Events;
 
 namespace CS2HUN;
 
@@ -78,6 +79,33 @@ internal static class WeaponPaintsBridge
             // Ellenőrzés: a CounterStrikeSharp a figyelőket a kezelő szerint tartja nyilván (BasePlugin.Listeners).
             if (typeof(BasePlugin).GetField("Listeners", Any)?.GetValue(instance) is IDictionary listeners) return !listeners.Contains(handler);
             return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    // Kés a kézben / kétszeri előhúzás (2026-12-06, a tulajdonos: „am_winterbound pályán ritkán még előfordul, hogy először a
+    // kést veszi elő, vagy … kétszer veszi elő a fegyvert … azt szeretném, hogy ezeket 100% ne csinálja”): a WeaponPaints
+    // minden kés felvételekor (item_pickup → GiveOnItemPickup) minden fegyverre újra ráteszi a skint, és ha a kés az egyetlen
+    // tárgy (késkör, vagy a pálya adott kést születéskor), ad egy USP-t, a kést megöli és újat ad, majd a játékos gépének
+    // „slot3”-at küld: ez a ping miatt a kör fegyvere után is odaérhet (kés kerül a kézbe), és a kés/pisztoly/fegyver többször
+    // kerül elő. A saját arénában minden tárgy GiveNamedItem-mel jön, és a skint (a kés típusát is) a GiveNamedItem utáni
+    // horog (OnGiveNamedItemPost) már rátette, mielőtt a gép látná: a felvételkori ismétlés felesleges, kivesszük.
+    // true: kivéve (vagy már nem volt bent); false: a WeaponPaints nem érhető el így (akkor marad a régi).
+    public static bool DisableKnifePickupRefresh()
+    {
+        try
+        {
+            var main = MainType();
+            var instance = main?.GetProperty("Instance", Any)?.GetValue(null) as BasePlugin;
+            var method = main?.GetMethod("OnItemPickup", Any, new[] { typeof(EventItemPickup), typeof(GameEventInfo) });
+            if (instance == null || method == null) return false;
+            var handler = (BasePlugin.GameEventHandler<EventItemPickup>)Delegate.CreateDelegate(typeof(BasePlugin.GameEventHandler<EventItemPickup>), instance, method);
+            instance.DeregisterEventHandler(handler, HookMode.Post);
+            // Ellenőrzés: a CounterStrikeSharp az eseménykezelőket a kezelő szerint tartja nyilván (BasePlugin.Handlers).
+            return !instance.Handlers.ContainsKey(handler);
         }
         catch (Exception)
         {
