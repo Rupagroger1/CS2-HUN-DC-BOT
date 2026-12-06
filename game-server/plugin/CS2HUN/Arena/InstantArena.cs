@@ -91,8 +91,12 @@ public sealed partial class CS2HUNPlugin
     {
         if (!ArenaOn) return;
         _matchmaker = new Matchmaker((long)(Math.Clamp(Config.Arena.FreshOpponentWaitSeconds, 0f, 30f) * 1000));
+        // A WeaponPaints késleltetett, második skin-rátétele ki (WeaponPaintsBridge.DisableDeferredSkin: ettől vette elő a
+        // játékos kétszer a fegyvert). Betöltés után (a WeaponPaints lehet, hogy utánunk töltődik be) és minden pálya elején.
+        AddTimer(3f, DisableDeferredSkin);
         RegisterListener<Listeners.OnMapStart>(_ =>
         {
+            AddTimer(1f, DisableDeferredSkin);
             ResetArena();
             _mapStartedAt = Server.CurrentTime;
             // A játékmód (köridő, pénz, csapatok…) a saját cfg-ből, a pálya indulása után (ahogy a K4-Arenas a sajátját, hogy
@@ -203,6 +207,17 @@ public sealed partial class CS2HUNPlugin
 
     // A hívás helye (fájl:sor) a fordítótól jön: a névtelen függvények neve (pl. „<LoadInstantArena>b__26”) nem mondja meg,
     // hol volt a hiba (2026-12-05, élő napló).
+    private bool? _deferredSkinOff;
+
+    private void DisableDeferredSkin()
+    {
+        var off = WeaponPaintsBridge.DisableDeferredSkin();
+        if (_deferredSkinOff == off) return;
+        _deferredSkinOff = off;
+        if (off) Logger.LogInformation("CS2HUN: a WeaponPaints késleltetett skin-rátétele kivéve (a fegyver egyszer kerül elő).");
+        else Logger.LogWarning("CS2HUN: a WeaponPaints késleltetett skin-rátételét nem sikerült kivenni; a fegyver kétszer kerülhet elő.");
+    }
+
     private void ArenaSafely(Action action, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
     {
         try
@@ -533,14 +548,16 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból).",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks);
         _duelsStarted = 0;
         _decalClears = 0;
         _rescued = 0;
         _commenceSkipped = 0;
         _arenasUsed.Clear();
         _knifeFixes = 0;
+        _redraws = 0;
+        _redrawChecks = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -678,6 +695,7 @@ public sealed partial class CS2HUNPlugin
         // egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”): az elsőként
         // kapott tárgy marad a kézben, és eddig a kés volt az első.
         if (loadout.Knife) player.GiveNamedItem("weapon_knife");
+        WatchRedraw(player, pawn, duel);
         RedeployWeapon(player, duel, loadout);
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
@@ -770,6 +788,26 @@ public sealed partial class CS2HUNPlugin
         }
         if (NowMs < until) AddTimer(next, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, knownKnives)));
     }
+
+    // Mérés: a kézben lévő fegyver tárgy-azonosítója (ItemID) a kiosztás után még megváltozik-e (ilyenkor a játék újra
+    // előveszi). A percenkénti naplósorban: „újra-előhúzás”; a WeaponPaints késleltetett rátétele nélkül 0 kell legyen.
+    private void WatchRedraw(CCSPlayerController player, CCSPlayerPawn pawn, ArenaDuel duel)
+    {
+        if (player.IsBot || pawn.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } first) return;
+        var index = first.Index;
+        var item = first.AttributeManager.Item.ItemID;
+        AddTimer(RedrawCheckSeconds, () => ArenaSafely(() =>
+        {
+            if (!player.IsValid || !player.PawnIsAlive || !_duelOf.TryGetValue(ArenaId(player), out var now) || !ReferenceEquals(now, duel)) return;
+            if (player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } active || active.Index != index) return;
+            _redrawChecks += 1;
+            if (active.AttributeManager.Item.ItemID != item) _redraws += 1;
+        }));
+    }
+
+    private const float RedrawCheckSeconds = 0.5f;
+    private int _redraws;
+    private int _redrawChecks;
 
     private const float KnifeGuardEvery = 0.15f;
     private const float KnifeGuardAfterSwitch = 0.35f;
