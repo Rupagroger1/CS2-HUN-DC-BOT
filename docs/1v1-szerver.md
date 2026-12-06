@@ -423,7 +423,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           **Kés-őr** (2026-12-06, a játékosok: „néha … hiába M4-kör van, úgy spawnolok, hogy kés van a kezemben”): a
           skinplugin a kést néha később cseréli, és az új kés kerül a kézbe. A születés után ~2,5 mp-ig 0,15 mp-enként
           figyeljük a kezet (`GuardAgainstKnife`, `ArenaRules.KnifeGuard`): újonnan kapott kés → vissza a kör fegyverére
-          (`use <fegyver>`, felváltva `slot1`/`slot2`); ha a játékos maga veszi elő a már meglévő kését, azt nem bántjuk. A
+          (`slot1`/`slot2`, a játékos gépének küldve: `ExecuteClientCommand`, ahogy a skinplugin a kést; a szerveroldali
+          `ExecuteClientCommandFromServer` nem váltott, első élesítéskor 9 párbajra 37 sikertelen próba jutott); ha a játékos
+          maga veszi elő a már meglévő kését, azt nem bántjuk. A
           percenkénti naplósor írja, hányszor kellett visszaváltani („késről fegyverre váltás”).
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
