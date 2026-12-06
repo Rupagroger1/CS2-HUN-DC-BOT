@@ -420,6 +420,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
           A kés a fegyver után kerül a játékoshoz (eddig előtte), és a végén a kör fegyvere van kézben (a tulajdonos, aznap:
           „sokszor egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”).
+          **Kés-őr** (2026-12-06, a játékosok: „néha … hiába M4-kör van, úgy spawnolok, hogy kés van a kezemben”): a
+          skinplugin a kést néha később cseréli, és az új kés kerül a kézbe. A születés után ~2,5 mp-ig 0,15 mp-enként
+          figyeljük a kezet (`GuardAgainstKnife`, `ArenaRules.KnifeGuard`): újonnan kapott kés → vissza a kör fegyverére
+          (`use <fegyver>`, felváltva `slot1`/`slot2`); ha a játékos maga veszi elő a már meglévő kését, azt nem bántjuk. A
+          percenkénti naplósor írja, hányszor kellett visszaváltani („késről fegyverre váltás”).
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
