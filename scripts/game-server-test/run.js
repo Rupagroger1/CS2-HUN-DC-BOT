@@ -1393,9 +1393,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     panel.commands.length = 0;
     panel.calls.length = 0;
     const countedInstall = await runScript(panel, { action: 'install-addons', env: { RESTART_COUNTDOWN_SECONDS: '2' } });
-    const firstChat = panel.calls.indexOf('POST /command');
+    const firstChat = panel.calls.findIndex((c) => c.startsWith('POST ') && c.endsWith('/command'));
     const firstUpload = panel.calls.indexOf('POST /upload/file');
-    const firstStop = panel.calls.indexOf('POST /power');
+    const firstStop = panel.calls.findIndex((c) => c.startsWith('POST ') && c.endsWith('/power'));
     const installSays = panel.commands.map(chatText).filter((c) => /^(A szerver 2 másodperc múlva újraindul|Újraindítás: 1$)/.test(c ?? ''));
     check('kiegészítők: játékosokkal előbb visszaszámlálás, utána leállítás és feltöltés, a végén egy indítás',
       installSays.length === 2 && firstChat >= 0 && firstUpload > firstStop && firstStop > firstChat
