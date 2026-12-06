@@ -708,6 +708,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       QUERY_TIMEOUT_SECONDS: '8',
       CAPTURE_TAIL_SECONDS: '1',
       GAME_FILES_DIR: K4_MODE_DIR,
+      // Az újraindítás előtti chat-visszaszámlálás (restart_countdown) a próbákban ki van kapcsolva, csak a sajátja kapcsolja be.
+      RESTART_COUNTDOWN_SECONDS: '0',
       ...extraEnv,
     };
     const child = spawn('bash', [SCRIPT], { env });
@@ -1572,6 +1574,25 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('update force: 1 játékos fent, mégis újraindít, előtte figyelmeztetés a chatben, utána ellenőriz', forced.code === 0
       && panel.power.includes('restart') && panel.commands.some((c) => /^say \[CS2-HUN\] CS2-frissítés: a szerver 0 mp múlva újraindul/.test(c))
       && /Kényszerített frissítés: 1 játékos van fent/.test(forced.out) && /A szerver frissült/.test(forced.out), forced.out.slice(-1200));
+    // Visszaszámlálás a chatben (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten számolj vissza
+    // 10-től”): játékosokkal az újraindítás előtt másodpercenként egy sor, utána jön a restart; üres szervernél nincs.
+    panel.steamReject = 'bad_version';
+    panel.power.length = 0;
+    panel.commands.length = 0;
+    const started = Date.now();
+    const counted = await runScript(panel, { action: 'update', value: 'force', env: { ...ENV, RESTART_COUNTDOWN_SECONDS: '3' } });
+    const says = panel.commands.filter((c) => /^say \[CS2-HUN\] (A szerver 3 mp múlva újraindul|Újraindítás: [12]$)/.test(c));
+    check('visszaszámlálás: játékosokkal 3, 2, 1 a chatben az újraindítás előtt (kb. másodpercenként)', counted.code === 0
+      && says.length === 3 && /3 mp múlva/.test(says[0]) && /: 2$/.test(says[1]) && /: 1$/.test(says[2])
+      && panel.power.includes('restart') && Date.now() - started >= 3000, `${says.join(' | ')}\n${counted.out.slice(-600)}`);
+    panel.a2sPlayers = 2;
+    panel.a2sBots = 2;
+    panel.steamReject = 'bad_version';
+    panel.power.length = 0;
+    panel.commands.length = 0;
+    const empty = await runScript(panel, { action: 'update', value: 'force', env: { ...ENV, RESTART_COUNTDOWN_SECONDS: '3' } });
+    check('visszaszámlálás: üres szervernél (csak botok) nincs', empty.code === 0 && panel.power.includes('restart')
+      && !panel.commands.some((c) => /Újraindítás: |mp múlva újraindul \(frissítés\)/.test(c)), empty.out.slice(-600));
     panel.server.close();
   });
 

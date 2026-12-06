@@ -717,18 +717,14 @@ public sealed partial class CS2HUNPlugin
         // A fegyverváltást a játékos gépe végzi (a CS2-ben a gép választja ki a kézben lévő fegyvert): a parancs neki megy
         // (ExecuteClientCommand), ahogy a skinplugin is így teszi kézbe a kést. 2026-12-06-ig szerveroldali parancs volt
         // (ExecuteClientCommandFromServer), ami nem váltott: a naplóban 9 párbajra 37 sikertelen visszaváltás jutott.
+        // 2026-12-06 óta nincs előre „kés, majd fegyver” váltás (a tulajdonos: „spawnolásnál van, hogy kétszer veszi elő a
+        // fegyvert”): amióta a parancs tényleg hat, a játékos kétszer látta az előhúzást. Csak a kés-őr marad: ha kés került
+        // a kézbe, egyszer a fegyverre vált.
         var slot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
-        AddTimer(RedeployDelay, () => ArenaSafely(() =>
+        var until = NowMs + (long)(RedeployDelay * 1000) + KnifeGuardWindowMs;
+        AddTimer(KnifeGuardEvery, () => ArenaSafely(() =>
         {
-            if (!Same()) return;
-            player.ExecuteClientCommand("slot3");
-            AddTimer(RedeploySwitch, () => ArenaSafely(() =>
-            {
-                if (!Same()) return;
-                player.ExecuteClientCommand(slot);
-                var until = NowMs + KnifeGuardWindowMs;
-                AddTimer(KnifeGuardAfterSwitch, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, new HashSet<uint>())));
-            }));
+            if (Same()) GuardAgainstKnife(player, duel, slot, until, new HashSet<uint>());
         }));
     }
 
@@ -782,7 +778,6 @@ public sealed partial class CS2HUNPlugin
 
     // A skinplugin a fegyver megkapása után kb. egy képkockán belül cseréli a fegyvert; ennyi idő után már a végleges van kézben.
     private const float RedeployDelay = 0.3f;
-    private const float RedeploySwitch = 0.1f;
 
     // A kezdőpont valódi helye (a pálya teleportja után); ha nincs ilyen, maga a kezdőpont.
     private SpawnSpot PlaySpot(ArenaSpots arena, SpawnSpot spot)

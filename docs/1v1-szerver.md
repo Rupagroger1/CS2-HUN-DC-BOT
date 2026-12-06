@@ -63,6 +63,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **Mit csinál:** megkérdezi a Steamet (`ISteamApps/GetServersAtAddress`). Ha a szerver elavult, újraindítja, és:
     - ha a frissítés kivette a `gameinfo.gi` Metamod-sorát, visszaírja, és még egyszer újraindítja;
     - ellenőrzi, hogy a pluginok betöltődtek, a szerver válaszol, és a Steam újra listázza.
+  - **Visszaszámlálás újraindítás előtt** (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten számolj
+    vissza 10-től”): minden újraindítás (`restart_server`: telepítés, frissítés, gyűjtemény …) előtt, ha van fent ember,
+    a chatbe „A szerver 10 mp múlva újraindul …”, majd másodpercenként „Újraindítás: 9 … 1” (`restart_countdown`,
+    `RESTART_COUNTDOWN_SECONDS`, alap 10). Üres szervernél kimarad.
   - **Mikor nem indít újra:**
     - ha játékos van fent (a botok nem számítanak): a következő ellenőrzéskor újra megnézi. **Kényszerített frissítés**
       (2026-12-01, az 1v1 nyitásakor): kézzel futtatva `update`, `value: force` – ha a szerver elavult, a fent lévők a
@@ -415,8 +419,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           Páncél, sisak (`ArenaLoadout.cs`), a Pistol körök kivételével: ott nincs páncél és sisak (2026-12-05, a tulajdonos:
           „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”; a USP-S és a Glock-18 fejlövése sisakkal nem
           ölt). Aznap korábban (#307) a kérés félreértésével az ellenkezője ment ki (az első fejlövés nem ölt), az visszavonva.
-          A fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő van húzva (kés, majd a kör fegyvere;
-          `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
+          2026-12-06 óta **nincs** előre „kés, majd fegyver” újrahúzás (a tulajdonos: „spawnolásnál van, hogy kétszer veszi
+          elő a fegyvert”; amióta a parancs a játékos gépének megy és tényleg hat, kétszer látszott az előhúzás), csak a lenti
+          kés-őr vált, ha kés került a kézbe. Előtte: a fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő
+          volt húzva (kés, majd a kör fegyvere; `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
           széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
           A kés a fegyver után kerül a játékoshoz (eddig előtte), és a végén a kör fegyvere van kézben (a tulajdonos, aznap:
           „sokszor egyből a kést veszi elő a rifle körökben is … a fegyver kell legyen az elsődleges és csak utána a kés”).

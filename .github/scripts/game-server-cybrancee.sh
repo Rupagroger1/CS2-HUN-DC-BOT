@@ -201,12 +201,37 @@ restart_server() {
   if [[ "$(state)" == "offline" ]]; then
     power start
   else
+    restart_countdown
     power restart
     [[ "$DRY_RUN" == "true" ]] && return 0
     wait_leave running "${LEAVE_TIMEOUT_SECONDS:-90}" || true
   fi
   [[ "$DRY_RUN" == "true" ]] && return 0
   wait_state running 300 || true
+}
+
+# Visszaszámlálás a chatben az újraindítás előtt (2026-12-06, a tulajdonos: „mindig mikor újraindul a szerver, a chaten
+# számolj vissza 10-től … ez egy nagyon zavaró dolog”): ha van fent ember (vagy nem tudni, mert a szerver nem válaszol),
+# RESTART_COUNTDOWN_SECONDS (alap 10) mp-ig másodpercenként egy sor. Üres szervernél és próbafutásnál kimarad.
+restart_countdown() {
+  local seconds="${RESTART_COUNTDOWN_SECONDS:-10}" address info players bots humans="?" n next
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  (( seconds > 0 )) || return 0
+  address="$(server_address)"
+  if [[ -n "$address" ]] && info="$(query_server "$address")"; then
+    IFS=$'\t' read -r _ players _ bots _ <<<"$info"
+    humans=$(( ${players:-0} - ${bots:-0} ))
+    (( humans > 0 )) || return 0
+  fi
+  echo "Visszaszámlálás a chatben: ${seconds} mp (fent lévő játékos: ${humans})."
+  send_command "say [CS2-HUN] A szerver ${seconds} mp múlva újraindul (frissítés), utána csatlakozz vissza!" || true
+  next=$(( $(date +%s) + 1 ))
+  for (( n = seconds - 1; n >= 1; n-- )); do
+    while (( $(date +%s) < next )); do sleep 0.2; done
+    send_command "say [CS2-HUN] Újraindítás: ${n}" || true
+    next=$(( next + 1 ))
+  done
+  while (( $(date +%s) < next )); do sleep 0.2; done
 }
 
 # --- A szerver lekérdezése (A2S_INFO) a GitHub-gépről ---------------------------------------------------------------
