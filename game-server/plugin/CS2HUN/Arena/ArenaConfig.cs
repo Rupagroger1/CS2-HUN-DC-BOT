@@ -22,6 +22,10 @@ public sealed class ArenaConfig
     // hogy ne mindig ugyanazzal dobjon össze”. Új kulcs, hogy a szerveren a régi 2 mp-es érték ne írja felül.
     [JsonPropertyName("FreshOpponentWaitSeconds")] public float FreshOpponentWaitSeconds { get; set; } = 5f;
 
+    // Váltakozó helyszín (2026-12-06, a tulajdonos kérése): a pár a pálya bármelyik szabad arénájába kerülhet, nem mindig a
+    // legkisebb sorszámúba (ArenaRules.PickArena); a TAB-on a kijelzett szám továbbra is 1-től számol. false: a régi mód.
+    [JsonPropertyName("RotateArenas")] public bool RotateArenas { get; set; } = true;
+
     // Egy párbaj legfeljebb ennyi másodperc; utána döntetlen, és mindketten új ellenfelet kapnak.
     [JsonPropertyName("DuelSeconds")] public int DuelSeconds { get; set; } = 60;
 

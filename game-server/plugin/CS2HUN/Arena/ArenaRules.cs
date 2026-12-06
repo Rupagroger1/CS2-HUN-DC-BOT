@@ -49,4 +49,44 @@ internal static class ArenaRules
         var free = arenas.Where(n => !busy.Contains(n)).ToList();
         return free.Count == 0 ? null : free.Min();
     }
+
+    // Váltakozó helyszín (2026-12-06, a tulajdonos: „mindig csak egy helyre dobja be az embereket, tudna ez váltakozni”):
+    // a pár a pálya bármelyik szabad arénájába kerülhet, nem mindig a legkisebb sorszámúba. A kijelzett szám (TAB, „ARÉNA n”,
+    // a kártya) ettől független: az PairSlot, így a TAB-on továbbra is az „aréna 1” van felül (a tulajdonos, 2026-12-04).
+    //   - szabad: nem folyik benne párbaj, és nem vár benne más győztes (ugyanaz, mint PairArena);
+    //   - ha lehet, egyikük sem játszott benne a legutóbbi párbajaiban (recentOfPair);
+    //   - ezek közül a legrégebben használtak (lastUsed: a párbaj sorszáma, a sosem használt elöl) közül véletlenszerűen
+    //     egy a legfeljebb `choice` darabból: körbejár az arénákon, de nem kiszámítható sorrendben.
+    // null: nincs szabad.
+    public static int? PickArena(IEnumerable<int> arenas, IEnumerable<int> dueling, IReadOnlyDictionary<int, ulong> holders, ulong a, ulong b,
+        IReadOnlyDictionary<int, long> lastUsed, IReadOnlyCollection<int> recentOfPair, Random rng, int choice = 3)
+    {
+        var busy = dueling.ToHashSet();
+        busy.UnionWith(holders.Where(h => h.Value != a && h.Value != b).Select(h => h.Key));
+        var free = arenas.Where(n => !busy.Contains(n)).Distinct().ToList();
+        if (free.Count == 0) return null;
+        var fresh = free.Where(n => !recentOfPair.Contains(n)).ToList();
+        if (fresh.Count == 0) fresh = free;
+        var oldest = fresh.OrderBy(n => lastUsed.TryGetValue(n, out var at) ? at : long.MinValue).ThenBy(n => n)
+            .Take(Math.Max(1, choice)).ToList();
+        return oldest[rng.Next(oldest.Count)];
+    }
+
+    // A kijelzett aréna-szám: a legkisebb pozitív, amelyet nem használ folyó párbaj vagy egy másik várakozó győztes.
+    public static int PairSlot(IEnumerable<int> usedSlots)
+    {
+        var used = usedSlots.ToHashSet();
+        var slot = 1;
+        while (used.Contains(slot)) slot += 1;
+        return slot;
+    }
+
+    // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.
+    public static int PickSpot(int count, int? lastIndex, Random rng)
+    {
+        if (count <= 1) return 0;
+        if (lastIndex is not int last || last < 0 || last >= count) return rng.Next(count);
+        var pick = rng.Next(count - 1);
+        return pick >= last ? pick + 1 : pick;
+    }
 }
