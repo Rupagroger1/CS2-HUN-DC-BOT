@@ -1057,7 +1057,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     ];
     const { code, out } = await runScript(panel, { action: 'install-addons' });
     panel.bootConsole = [];
-    check('kiegészítők: lefut, egy újraindítással, és betöltődtek', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['restart'])
+    // A telepítés előtt leáll (a futó szerverre kicsomagolt fájlok kidobták a játékosokat), a végén elindul (2026-12-06).
+    check('kiegészítők: lefut, leállít, telepít, elindít, és betöltődtek', code === 0 && JSON.stringify(panel.power) === JSON.stringify(['stop', 'start'])
       && /A pályaszavazás, a hirdetések, az admin és a skinek betöltődtek/.test(out), out.slice(-1200));
     const errorPart = out.slice(out.indexOf('a panel „Error” fülére került sorok ==='));
     check('újraindítás konzolja: a panel szabályával (az „error” betűsor) 4 sor, 3 féle; a CTMDBG-sorok egy fajta, magyarázattal',
@@ -1386,6 +1387,19 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const broken = await runScript(panel, { action: 'install-addons' });
     check('kiegészítők: adatbázis-hibánál piros, a hibasorral és az utána következő okkal', broken.code !== 0 && /Egy kiegészítő plugin hibát jelzett/.test(broken.out) && /CS2-SimpleAdmin/.test(broken.out)
       && /MySqlException: Access denied for user/.test(broken.out), broken.out.slice(-600));
+    // A tulajdonos (2026-12-06): „előbb egyszer kidob a szerverről és később számol vissza”. Játékosokkal a visszaszámlálás
+    // a legelső zavaró lépés (leállítás, feltöltés) előtt jön, és csak egy leállítás-indítás van.
+    panel.power.length = 0;
+    panel.commands.length = 0;
+    panel.calls.length = 0;
+    const countedInstall = await runScript(panel, { action: 'install-addons', env: { RESTART_COUNTDOWN_SECONDS: '2' } });
+    const firstChat = panel.calls.findIndex((c) => c.startsWith('POST ') && c.endsWith('/command'));
+    const firstUpload = panel.calls.indexOf('POST /upload/file');
+    const firstStop = panel.calls.findIndex((c) => c.startsWith('POST ') && c.endsWith('/power'));
+    const installSays = panel.commands.map(chatText).filter((c) => /^(A szerver 2 másodperc múlva újraindul|Újraindítás: 1$)/.test(c ?? ''));
+    check('kiegészítők: játékosokkal előbb visszaszámlálás, utána leállítás és feltöltés, a végén egy indítás',
+      installSays.length === 2 && firstChat >= 0 && firstUpload > firstStop && firstStop > firstChat
+      && JSON.stringify(panel.power) === JSON.stringify(['stop', 'start']), `${JSON.stringify(panel.calls.slice(0, 60))}\n${countedInstall.out.slice(-800)}`);
     panel.server.close();
   });
 

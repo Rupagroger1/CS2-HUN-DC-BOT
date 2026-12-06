@@ -197,7 +197,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   egy frissítés felülírja a nyelvi fájlokat. A körök listája a szkriptben (`K4_ROUNDS`) van; ha egy K4-frissítés
   átnevezné a köröket, semmit nem kapcsol ki, csak figyelmeztet.
 - `install-addons`: a kiegészítő pluginok rögzített, kipróbált kiadásai (a szkript `ADDONS` listája), egy feltöltéssel és
-  egy újraindítással:
+  egy újraindítással. Ha van fent valaki, előbb 10 mp-es visszaszámlálás a chatben, utána leáll a szerver, a fájlok a
+  leállított szerverre kerülnek, és a végén elindul (2026-12-06 óta; korábban a futó szerverre csomagolt ki, ami már a
+  visszaszámlálás előtt kidobta a játékosokat). Ha a telepítés közben hibával áll le, a szerver akkor is elindul. A pluginok:
   - **pályaszavazás** (a karbantartott M-archand-féle RockTheVote a CS2MenuManagerrel; az eredeti, 2024-es abnerfs-féle
     a mostani CounterStrikeSharp-pal nem töltődött be): `!rtv`, `!nominate` (bárki, gyárilag csak VIP), `!nextmap`,
     `!timeleft`, `!maps`, és a pálya végi szavazás. 2026-12-04 óta (a tulajdonos: „egy pálya max. 15 percig tartson, és

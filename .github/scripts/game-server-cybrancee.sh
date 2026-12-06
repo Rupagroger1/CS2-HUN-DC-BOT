@@ -134,9 +134,16 @@ WORK="$(mktemp -d)"
 # A konzol rögzítése (újraindításkor, lásd start_console_capture): ha a futás közben hibával áll le (pl. a pluginok nem
 # töltődtek be), a rögzített hibasorok akkor is kiíródnak – ilyenkor kellenek a leginkább.
 CAPTURE_PID=""
+# A telepítéshez leállított szerver (stop_for_install): ha a futás hibával áll le, mielőtt újraindult volna, a kilépéskor
+# elindul, hogy ne maradjon leállítva (azelőtt a futó szerveren maradt a félkész telepítés; ez ugyanaz, csak leállás után).
+STOPPED_FOR_INSTALL=""
 on_exit() {
   local code=$?
   if [[ -n "$CAPTURE_PID" ]]; then CAPTURE_TAIL_SECONDS=1 stop_console_capture || true; fi
+  if [[ -n "$STOPPED_FOR_INSTALL" && "$(state)" == "offline" ]]; then
+    echo "::warning::A telepítés félbeszakadt: a leállított szerver elindul."
+    power start || true
+  fi
   rm -rf "$WORK"
   exit "$code"
 }
@@ -200,6 +207,7 @@ wait_leave() {
 restart_server() {
   if [[ "$(state)" == "offline" ]]; then
     power start
+    STOPPED_FOR_INSTALL=""
   else
     restart_countdown
     power restart
@@ -237,6 +245,20 @@ restart_countdown() {
     next=$(( next + 1 ))
   done
   while (( $(date +%s) < next )); do sleep 0.2; done
+}
+
+# Leállítás a telepítés előtt (2026-12-06, a tulajdonos: „előbb egyszer kidob a szerverről és később számol vissza tehát
+# nem az első kidobás előtt”): a futó szerverre kicsomagolt fájlok (a pluginok cseréje) már az újraindítás előtt kidobták
+# a játékosokat, így a visszaszámlálás későn jött. Ezért előbb a visszaszámlálás, utána leállítás, és a fájlok a leállított
+# szerverre kerülnek; a végén a restart_server (restart_and_verify) indítja el. Így egyetlen kidobás van, a visszaszámlálás
+# után. Próbafutásnál és leállított szervernél nem csinál semmit.
+stop_for_install() {
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  [[ "$(state)" == "offline" ]] && return 0
+  restart_countdown
+  STOPPED_FOR_INSTALL=1
+  power stop
+  wait_state offline 120 || true
 }
 
 # --- A szerver lekérdezése (A2S_INFO) a GitHub-gépről ---------------------------------------------------------------
@@ -1405,6 +1427,7 @@ install_addons() {
   check_repo_files
   ensure_database
   zip="$(package_addons)"
+  stop_for_install
   write_weaponpaints_config
   install_archive "$zip"
   write_addon_configs
@@ -2056,6 +2079,8 @@ install_plugins() {
   summary "- Metamod: \`${mm_name}\`"
   summary "- CounterStrikeSharp: \`${css_name}\`"
   if [[ "$DRY_RUN" != "true" && "$(state)" != "offline" ]]; then
+    # Játékosokkal előbb visszaszámlálás, a leállítás is kidobja őket (2026-12-06).
+    restart_countdown
     power stop
     wait_state offline 120 || true
   fi
