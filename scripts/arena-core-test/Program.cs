@@ -424,6 +424,28 @@ Check("minden aréna foglalt: nincs aréna", ArenaRules.PairArena(new[] { 1, 2 }
     Check("kamu játék, egy arénás pálya (2 játékos): mindig az az egy", oneArena.Ok && oneArena.Distinct == 1, oneArena.Detail);
 }
 
+// --- Kés a kézben fegyveres körben (ArenaRules.KnifeGuard; 2026-12-06, a játékosok: „hiába M4-kör van, kés van a kezemben”) ---
+{
+    // Kamu idővonal, 0,15 mp-enként: mi van a kézben, és milyen kései vannak. A 3. ellenőrzésnél a skinplugin a régi kést (55)
+    // újra cseréli (77), és az kerül a kézbe; a plugin visszavált; a 6.-nál a játékos maga veszi elő a kését (77).
+    var hand = new (uint Active, bool ActiveKnife, uint Knife)[] { (10, false, 55), (10, false, 55), (77, true, 77), (10, false, 77), (10, false, 77), (77, true, 77), (77, true, 77) };
+    var known = new HashSet<uint>();
+    var guardSteps = new List<ArenaRules.KnifeGuardStep>();
+    foreach (var (active, activeKnife, ownKnife) in hand)
+    {
+        var step = ArenaRules.KnifeGuard(activeKnife, active, known);
+        guardSteps.Add(step);
+        if (step == ArenaRules.KnifeGuardStep.Remember) known.Add(ownKnife);
+        if (step == ArenaRules.KnifeGuardStep.Stop) break;
+    }
+    Check("kés-őr: fegyver a kézben → figyel tovább", guardSteps[0] == ArenaRules.KnifeGuardStep.Remember && guardSteps[1] == ArenaRules.KnifeGuardStep.Remember);
+    Check("kés-őr: a skinplugin új kése került a kézbe → vissza a fegyverre", guardSteps[2] == ArenaRules.KnifeGuardStep.Switch);
+    Check("kés-őr: a játékos maga vette elő a már látott kését → nem bántjuk, vége a figyelésnek",
+        guardSteps.Count == 6 && guardSteps[5] == ArenaRules.KnifeGuardStep.Stop);
+    Check("kés-őr: születéskor rögtön kés (még semmit sem láttunk) → vissza a fegyverre",
+        ArenaRules.KnifeGuard(true, 5, new HashSet<uint>()) == ArenaRules.KnifeGuardStep.Switch);
+}
+
 // --- Ki kerül a várakozók közé (ArenaRules.cs) ---
 // Az admin !hide-ja (SimpleAdmin css_hide): megöli (a párbaj véget ér), nézőnek (1), majd csapat nélkülire (0) teszi.
 const int none = ArenaRules.NoTeam, spec = ArenaRules.Spectator, tTeam = 2, ctTeam = 3;

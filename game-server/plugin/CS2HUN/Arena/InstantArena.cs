@@ -533,13 +533,14 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj).",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes);
         _duelsStarted = 0;
         _decalClears = 0;
         _rescued = 0;
         _commenceSkipped = 0;
         _arenasUsed.Clear();
+        _knifeFixes = 0;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -719,10 +720,57 @@ public sealed partial class CS2HUNPlugin
             player.ExecuteClientCommandFromServer("slot3");
             AddTimer(RedeploySwitch, () => ArenaSafely(() =>
             {
-                if (Same()) player.ExecuteClientCommandFromServer($"use {main}");
+                if (!Same()) return;
+                player.ExecuteClientCommandFromServer($"use {main}");
+                var slot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
+                AddTimer(KnifeGuardEvery, () => ArenaSafely(() => GuardAgainstKnife(player, duel, main, slot, KnifeGuardChecks, new HashSet<uint>())));
             }));
         }));
     }
+
+    // Kés a kézben fegyveres körben (2026-12-06, a játékosok: „néha előfordul, hogy hiába M4-kör van, úgy spawnolok, hogy kés
+    // van a kezemben”): a skinplugin (WeaponPaints) a kést néha később cseréli, mint a fenti visszaváltás, és az új kés kerül
+    // a kézbe. A születés után ~2,5 mp-ig figyeljük a kezet: ha egy újonnan kapott kés van benne (amit még nem láttunk, amikor
+    // a fegyver volt a kézben), visszaváltunk a kör fegyverére. Ha a játékos maga veszi elő a már meglévő kését, az az ő
+    // döntése: onnan nem figyeljük tovább.
+    private void GuardAgainstKnife(CCSPlayerController player, ArenaDuel duel, string main, string slot, int left, HashSet<uint> knownKnives)
+    {
+        var id = ArenaId(player);
+        if (!player.IsValid || !player.PawnIsAlive || !_duelOf.TryGetValue(id, out var now) || !ReferenceEquals(now, duel) || duel.Over) return;
+        if (player.PlayerPawn.Value?.WeaponServices is not { } services) return;
+        var active = services.ActiveWeapon.Value;
+        if (active is { IsValid: true })
+        {
+            var step = ArenaRules.KnifeGuard(ArenaWeapons.IsKnife(active.AttributeManager.Item.ItemDefinitionIndex, active.DesignerName),
+                active.Index, knownKnives);
+            if (step == ArenaRules.KnifeGuardStep.Remember)
+            {
+                // A fegyver van a kézben: megjegyezzük a mostani késeit (ha később ezek közül van kézben, azt ő vette elő).
+                foreach (var handle in services.MyWeapons)
+                {
+                    if (handle.Value is { IsValid: true } weapon && ArenaWeapons.IsKnife(weapon.AttributeManager.Item.ItemDefinitionIndex, weapon.DesignerName))
+                    {
+                        knownKnives.Add(weapon.Index);
+                    }
+                }
+            }
+            else if (step == ArenaRules.KnifeGuardStep.Stop)
+            {
+                return;
+            }
+            else
+            {
+                // Felváltva a fegyver neve és a helye (slot1/slot2): ha az egyik nem működne, a másik igen.
+                player.ExecuteClientCommandFromServer(left % 2 == 0 ? $"use {main}" : slot);
+                _knifeFixes += 1;
+            }
+        }
+        if (left > 1) AddTimer(KnifeGuardEvery, () => ArenaSafely(() => GuardAgainstKnife(player, duel, main, slot, left - 1, knownKnives)));
+    }
+
+    private const float KnifeGuardEvery = 0.15f;
+    private const int KnifeGuardChecks = 16;
+    private int _knifeFixes;
 
     // A skinplugin a fegyver megkapása után kb. egy képkockán belül cseréli a fegyvert; ennyi idő után már a végleges van kézben.
     private const float RedeployDelay = 0.3f;

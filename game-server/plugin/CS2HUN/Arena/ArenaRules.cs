@@ -81,6 +81,14 @@ internal static class ArenaRules
         return slot;
     }
 
+    // Kés a kézben fegyveres körben (InstantArena.GuardAgainstKnife): mi a teendő a mostani kézben lévő tárgy alapján.
+    // Remember: a fegyver van a kézben (a mostani kések megjegyezve); Stop: egy már látott kés, ezt a játékos vette elő;
+    // Switch: újonnan kapott kés (a skinplugin cseréje), vissza a fegyverre.
+    public enum KnifeGuardStep { Remember, Stop, Switch }
+
+    public static KnifeGuardStep KnifeGuard(bool activeIsKnife, uint activeIndex, IReadOnlySet<uint> knownKnives) =>
+        !activeIsKnife ? KnifeGuardStep.Remember : knownKnives.Contains(activeIndex) ? KnifeGuardStep.Stop : KnifeGuardStep.Switch;
+
     // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.
     public static int PickSpot(int count, int? lastIndex, Random rng)
     {
