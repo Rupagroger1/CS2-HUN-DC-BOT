@@ -89,6 +89,39 @@ internal static class ArenaRules
     public static KnifeGuardStep KnifeGuard(bool activeIsKnife, uint activeIndex, IReadOnlySet<uint> knownKnives) =>
         !activeIsKnife ? KnifeGuardStep.Remember : knownKnives.Contains(activeIndex) ? KnifeGuardStep.Stop : KnifeGuardStep.Switch;
 
+    // Dupla előhúzás mérése (2026-12-06, a tulajdonos: „am_winterbound pályán ritkán még előfordul … hogy kétszer veszi elő
+    // a fegyvert … ezeket tudnád figyelni, hogy hányszor, meg milyen pályán”): a kiosztás után a kézben lévő fegyvert
+    // mintavételezzük. Az első, a körhöz illő tárgy a mérce (fegyveres körben lőfegyver, késkörben kés). Ha később ugyanaz a
+    // fegyver (ugyanaz a név) van kézben, de másik entitás vagy másik tárgy-azonosító (ItemID), akkor a játék újra elővette:
+    // ezt a játékos maga nem tudja előidézni (a saját váltása ugyanazt az entitást veszi elő). Ha másik fegyverre vált (pl.
+    // pisztolyra), az az ő döntése, nem számít.
+    public enum DrawStep { Wait, Baseline, Same, Redraw }
+
+    public sealed class DrawWatch
+    {
+        private readonly bool _knifeRound;
+        public string? Name { get; private set; }
+        public uint Index { get; private set; }
+        public ulong Item { get; private set; }
+
+        public DrawWatch(bool knifeRound) => _knifeRound = knifeRound;
+
+        public DrawStep Step(bool isKnife, string name, uint index, ulong item)
+        {
+            if (isKnife != _knifeRound) return Name == null ? DrawStep.Wait : DrawStep.Same;
+            if (Name == null)
+            {
+                (Name, Index, Item) = (name, index, item);
+                return DrawStep.Baseline;
+            }
+            // Késkörben a skinplugin másik késtípusra (névre) is cserélhet: ott minden kés ugyanannak számít.
+            if (!_knifeRound && name != Name) return DrawStep.Same;
+            if (index == Index && item == Item) return DrawStep.Same;
+            (Name, Index, Item) = (name, index, item);
+            return DrawStep.Redraw;
+        }
+    }
+
     // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.
     public static int PickSpot(int count, int? lastIndex, Random rng)
     {

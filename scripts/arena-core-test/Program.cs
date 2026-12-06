@@ -1021,5 +1021,32 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("minden középső kártya első sora kicsi betűs (különben a CS2 a többi sort levágja)", bigFirst.Count == 0, string.Join(", ", bigFirst));
 }
 
+// --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
+{
+    var gun = new ArenaRules.DrawWatch(knifeRound: false);
+    var drawSteps = new[]
+    {
+        gun.Step(true, "weapon_knife", 7, 100),          // még a kés van kézben (a kés-őr dolga)
+        gun.Step(false, "weapon_ak47", 9, 200),          // a kör fegyvere: mérce
+        gun.Step(false, "weapon_ak47", 9, 200),          // ugyanaz
+        gun.Step(true, "weapon_knife", 7, 100),          // a játékos késre vált
+        gun.Step(false, "weapon_ak47", 9, 200),          // vissza: ugyanaz az entitás → nem dupla
+        gun.Step(false, "weapon_glock", 11, 300),        // pisztolyra vált: az ő döntése
+        gun.Step(false, "weapon_ak47", 9, 201),          // új ItemID ugyanarra → újra előhúzva
+        gun.Step(false, "weapon_ak47", 12, 201),         // új entitás → újra előhúzva
+    };
+    Check("előhúzás-mérés: kés a kézben a fegyver előtt → vár", drawSteps[0] == ArenaRules.DrawStep.Wait);
+    Check("előhúzás-mérés: az első fegyver a mérce", drawSteps[1] == ArenaRules.DrawStep.Baseline);
+    Check("előhúzás-mérés: saját váltás (kés, pisztoly, vissza) nem dupla",
+        drawSteps[2] == ArenaRules.DrawStep.Same && drawSteps[3] == ArenaRules.DrawStep.Same && drawSteps[4] == ArenaRules.DrawStep.Same && drawSteps[5] == ArenaRules.DrawStep.Same);
+    Check("előhúzás-mérés: új ItemID vagy új entitás ugyanarra a fegyverre → dupla",
+        drawSteps[6] == ArenaRules.DrawStep.Redraw && drawSteps[7] == ArenaRules.DrawStep.Redraw);
+    var knives = new ArenaRules.DrawWatch(knifeRound: true);
+    Check("előhúzás-mérés késkörben: a kés a mérce, a lecserélt kés dupla",
+        knives.Step(true, "weapon_knife", 5, 10) == ArenaRules.DrawStep.Baseline
+        && knives.Step(false, "weapon_usp_silencer", 6, 11) == ArenaRules.DrawStep.Same
+        && knives.Step(true, "weapon_knife_karambit", 8, 12) == ArenaRules.DrawStep.Redraw);
+}
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;
