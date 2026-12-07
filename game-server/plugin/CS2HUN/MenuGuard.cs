@@ -36,7 +36,7 @@ public sealed partial class CS2HUNPlugin
 
     private void LoadMenuGuard()
     {
-        AddTimer(0.1f, () =>
+        AddTimer(0.1f, Measure("menüőr", () =>
         {
             try
             {
@@ -49,7 +49,7 @@ public sealed partial class CS2HUNPlugin
                 _menuGuardLogged = true;
                 Logger.LogWarning("CS2HUN: menüőr: a nyitott menük nem kérdezhetők le.");
             }
-        }, TimerFlags.REPEAT);
+        }), TimerFlags.REPEAT);
     }
 
     private void MenuGuardTick()

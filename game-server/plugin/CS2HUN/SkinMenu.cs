@@ -256,7 +256,7 @@ public sealed partial class CS2HUNPlugin
         if (load == null)
         {
             Server.ExecuteCommand($"wp_refresh {steamId}");
-            AddTimer(1.0f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
+            After(1.0f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
             return;
         }
         Task.Run(async () =>

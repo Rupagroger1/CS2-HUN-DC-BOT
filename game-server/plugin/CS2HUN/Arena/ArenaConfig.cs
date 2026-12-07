@@ -20,7 +20,9 @@ public sealed class ArenaConfig
     // többször játszottak egymás ellen sorban, ennek a kétszerese (legfeljebb 10 mp; Matchmaker.cs). Ha senki más nem
     // játszik (pl. ketten vannak), rögtön. 2026-12-05, a tulajdonos: „a párosítás fair legyen, de egy kicsit váltakozó,
     // hogy ne mindig ugyanazzal dobjon össze”. Új kulcs, hogy a szerveren a régi 2 mp-es érték ne írja felül.
-    [JsonPropertyName("FreshOpponentWaitSeconds")] public float FreshOpponentWaitSeconds { get; set; } = 5f;
+    // 2026-12-07 óta 4,5 mp (előtte 5), és aki 5 mp óta vár, azt az ELO-szerinti fair-várakozás már nem tartja vissza
+    // (Matchmaker.cs; a tulajdonos: „a játékosok a lehető legrövidebb időn belül kapjanak megfelelő ellenfelet”).
+    [JsonPropertyName("FreshOpponentWaitSeconds")] public float FreshOpponentWaitSeconds { get; set; } = 4.5f;
 
     // Váltakozó helyszín (2026-12-06, a tulajdonos kérése): a pár a pálya bármelyik szabad arénájába kerülhet, nem mindig a
     // legkisebb sorszámúba (ArenaRules.PickArena); a TAB-on a kijelzett szám továbbra is 1-től számol. false: a régi mód.

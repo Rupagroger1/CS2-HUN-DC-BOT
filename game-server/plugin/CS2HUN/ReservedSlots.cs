@@ -28,7 +28,7 @@ public sealed partial class CS2HUNPlugin
             var player = @event.Userid;
             if (player is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
             var steamId = player.SteamID;
-            AddTimer(ReservedSlotCheckDelay, () => CheckReservedSlot(steamId));
+            After(ReservedSlotCheckDelay, () => CheckReservedSlot(steamId));
             return HookResult.Continue;
         });
         RegisterEventHandler<EventPlayerDisconnect>((@event, _) =>

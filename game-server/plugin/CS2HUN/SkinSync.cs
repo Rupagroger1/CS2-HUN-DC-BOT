@@ -318,7 +318,7 @@ public sealed partial class CS2HUNPlugin
         if (@event.Userid is { IsValid: true, IsBot: false } victim && _skinPending.Remove(victim.SteamID))
         {
             var steamId = victim.SteamID;
-            AddTimer(0.2f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
+            After(0.2f, () => Server.ExecuteCommand($"wp_refresh {steamId}"));
         }
         return HookResult.Continue;
     }
