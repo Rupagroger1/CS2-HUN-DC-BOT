@@ -404,10 +404,19 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           tulajdonos: „4-en játszottunk, és folyamatosan csak egy ember ellen dobott össze … fair legyen, de mégis egy
           kicsit váltakozó”): pontszám = ELO-különbség + büntetés a friss ellenfelekért (az utolsó 5 ellenfélből, a
           legutóbbi 600, utána 300, 150, 100, 50 pont, mindkét játékos listájából). Az előző ellenfelet csak akkor kapja
-          vissza, ha 5 mp alatt senki más nem szabadult fel (`Arena.FreshOpponentWaitSeconds`; ha már sorban többször
-          játszottak egymás ellen, 10 mp), és rögtön, ha senki más nem játszik (két játékosnál nincs üres várakozás). Fair
-          párosítás: ha a legjobb szabad ellenfél is 250 ELO-nál messzebb van, de egy épp párbajozó játékos feleannyira
-          sincs, legfeljebb 3 mp-et vár rá. A kamu adatos szimulációban (`scripts/arena-core-test`) 4 játékosnál a
+          vissza, ha 4,5 mp alatt senki más nem szabadult fel (`Arena.FreshOpponentWaitSeconds`, 2026-12-07-ig 5 mp; ha már
+          sorban többször játszottak egymás ellen, 9, legfeljebb 10 mp), és rögtön, ha senki más nem játszik (két játékosnál
+          nincs üres várakozás). Fair párosítás: ha a legjobb szabad ellenfél is 250 ELO-nál messzebb van, de egy épp
+          párbajozó játékos feleannyira sincs, legfeljebb 3 mp-et vár rá. **Elsőbbség** (2026-12-07, a tulajdonos: „bizonyos
+          esetekben indokolatlanul sokáig tart, mire a játékos megfelelő ellenfelet kap”): aki már 5 mp óta vár, azt a
+          fair-szabály nem tartja vissza, a legjobb szabad ellenfelet kapja. Az ok, amit a szimuláció megtalált: a
+          fair-szabályt a később érkező szemszögéből is nézte, így a régóta váró, eltérő ELO-jú játékost az újak rendre
+          „átugrották” (szétszórt ELO-nál 10–14,5 mp várakozás). Most (30 perces szimuláció, 4–12 játékos, 0–1200 és
+          150–1500 ELO): a leghosszabb várakozás 9–10 mp, a játékosok 90%-a legfeljebb 4,5–4,8 mp-et vár (eddig 5), az
+          átlag 3–8%-kal kevesebb; a párok ELO-különbsége legfeljebb 4%-kal, a visszavágók aránya 2–3 százalékponttal több,
+          a leghosszabb sorozat ugyanazzal nem nőtt. A plugin a betöltéskor kiírja a tényleges beállításokat („CS2HUN:
+          párosítás: …”), a percenkénti aréna-sorban pedig a várakozást is („várakozás a sorban: N párosítás, átlag, leghosszabb,
+          5 mp fölött”). A kamu adatos szimulációban (`scripts/arena-core-test`) 4 játékosnál a
           visszavágók aránya 63%-ról ~25%-ra, a leghosszabb sorozat ugyanazzal 11-ről 3–4-re esett, az átlagos várakozás
           ~2,5 mp. (2026-12-04 és 12-05 között a visszavágó 2 mp után jött, ezért négy játékosnál szinte mindig a saját
           ellenfelét kapta vissza mindenki.) A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a
@@ -1005,6 +1014,22 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   15 mp-enként a naplóba írja a tényleges tick/s-t, a leghosszabb ticket és az akadásokat (> 2 tick). A végén
   `css_terheles 0`, és a létszám vissza a `slots.json` szerint (set-slots). Az eredmény táblázata a futás összegzésében.
   A bot a gépnek többet dolgoztat, mint egy ember (útkeresés), a hálózatnak kevesebbet.
+
+**Saját ütemező és állandó teljesítménynapló** (2026-12-07, a tulajdonos: „memóriaszivárgás vagy indokolatlan
+CPU-terhelés … ne csak tüneti kezelés”; `Scheduler.cs`, `PerfMonitor.cs`). A CounterStrikeSharp (1.0.378 és a legfrissebb
+1.0.381 is) minden `AddTimer`-t a plugin `Timers` listájába tesz, és onnan sosem veszi ki, a visszahívást pedig „örökre”
+bejegyzi (`FunctionReference`, Permanent), az egyszeri időzítőt is. Párbajonként játékosonként ~85 egyszeri időzítő indult
+(kés-őr, előhúzás-mérés, késleltetett kés), forgalmas estén percenként ~4–5 ezer, a szerver újraindításáig megtartva
+mindazt, amit elértek (játékos, párbaj): a memória és a szemétgyűjtés ideje folyamatosan nőtt. Most minden egyszeri,
+késleltetett feladat (`After`, pályaváltáskor elmaradó: `AfterThisMap`) a saját sorba kerül, amit a plugin egyetlen
+képkocka-figyelője futtat le (a játék idejével mérve, mint az `AddTimer`: a pálya betöltése alatt áll), és utána nem marad
+belőle semmi; az ismétlődő időzítők (néhány darab) maradnak. Próba:
+`scripts/arena-core-test` (sorrend, azonos idő, hibatűrés, 200 ezer feladat 40 percen át). A plugin 5 percenként egy sort ír
+a naplóba (ha volt játékos): „CS2HUN: teljesítmény az utolsó 5 percben: … | tick X/s, leghosszabb képkocka-köz, akadás
+(>2 tick, ebből 100 ms fölött) | plugin: átlag ms/képkocka, a legtöbbet futó részei | .NET: GC, szünet, foglalás MB/perc,
+halom | memória | időzítők: CSS N, saját M várakozik (K lefutott)”. A „CSS N” állandó kell maradjon (eddig percenként
+ezrekkel nőtt). Ha 250 ms-nál tovább nem jön képkocka (játékos van fent, nem a pályaváltás körül), azonnal egy
+„CS2HUN: akadás: …” figyelmeztetés is megy, benne a plugin és a .NET szemétgyűjtésének ideje az előző képkockában.
 
 A munkafolyamat ugyanazt a `PANEL_API_KEY` secretet használja, mint a bot telepítése (a kulcs a Cybrancee-fiókhoz tartozik,
 így a játékszervert is eléri), a játékszerver azonosítója (`711efe60`) a munkafolyamatban van. A bot szerveréhez nem nyúl.

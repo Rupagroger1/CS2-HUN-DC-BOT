@@ -16,7 +16,7 @@ public sealed partial class CS2HUNPlugin
     private void LoadWarmupSkip()
     {
         if (!Config.SkipWarmup) return;
-        RegisterListener<Listeners.OnMapStart>(_ => AddTimer(1.0f, EndWarmup));
+        RegisterListener<Listeners.OnMapStart>(_ => After(1.0f, EndWarmup));
         RegisterEventHandler<EventPlayerConnectFull>((_, _) =>
         {
             Server.NextFrame(EndWarmup);

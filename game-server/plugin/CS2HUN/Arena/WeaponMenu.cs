@@ -198,7 +198,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (_weaponPrefsSavePending) return;
         _weaponPrefsSavePending = true;
-        AddTimer(2.0f, SaveWeaponPrefs);
+        After(2.0f, SaveWeaponPrefs);
     }
 
     private void SaveWeaponPrefs()

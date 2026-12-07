@@ -137,8 +137,9 @@ mm.Enqueue(2, 1000, lastOpponent: 1, now: 0);
 pairs = mm.TakePairs(10, now: 16, othersPlaying: true);
 Check("más is játszik: a visszavágó vár (közben más is felszabadulhat)", pairs.Count == 0 && mm.Count == 2, string.Join(" ", pairs));
 mm.Clear();
-Check("alapbeállítás: 1 mp az új ellenfélig, a visszavágó előtt 5 mp (sorozatnál 10)",
-    new ArenaConfig().RespawnDelaySeconds == 1f && new ArenaConfig().FreshOpponentWaitSeconds == 5f);
+Check("alapbeállítás (2026-12-07): 1 mp az új ellenfélig, a visszavágó előtt 4,5 mp (sorozatban 9, legfeljebb 10)",
+    new ArenaConfig().RespawnDelaySeconds == 1f && new ArenaConfig().FreshOpponentWaitSeconds == 4.5f
+    && new Matchmaker(4500).RematchWait(1) == 4500 && new Matchmaker(4500).RematchWait(2) == 9000 && new Matchmaker(4500).RematchWait(5) == 10_000);
 
 // Egy várakozó: nincs pár.
 mm.Clear();
@@ -218,6 +219,25 @@ pm.Enqueue(1, 1000, null, 0);
 pm.Enqueue(2, 900, null, 0);
 Check("kis ELO-különbségnél (100) sem vár", pm.TakePairs(10, 10, playingElos: new[] { 1000 }).Count == 1);
 pm.Clear();
+// Elsőbbség (2026-12-07, a tulajdonos: „bizonyos esetekben indokolatlanul sokáig tart, mire a játékos megfelelő ellenfelet
+// kap”): a régóta váró, eltérő ELO-jú játékost az újonnan érkező nem „ugorja át” azzal, hogy a hozzá közelebbi, épp
+// párbajozó játékosra vár. Régen az 1500-as 2 mp-enként érkező új ellenfelet hiába várt (10–14,5 mp a szimulációban).
+var starve = new Matchmaker(rematchWaitMs: 4000);
+starve.Enqueue(1, 1500, null, 0);
+starve.Enqueue(2, 200, null, 5000);
+Check("elsőbbség: az 5 mp óta váró 1500-as megkapja az épp érkező 200-ast, bár annak egy 250-es párbajozó közelebbi volna",
+    starve.TakePairs(10, 5000, playingElos: new[] { 250 }).Count == 1);
+starve.Enqueue(1, 1500, null, 1000);
+starve.Enqueue(2, 200, null, 5000);
+Check("elsőbbség előtt (4 mp várakozás) a fair-szabály még a közelebbire vár", starve.TakePairs(10, 5000, playingElos: new[] { 250 }).Count == 0);
+starve.Clear();
+starve = new Matchmaker(rematchWaitMs: (long)(new ArenaConfig().FreshOpponentWaitSeconds * 1000));
+starve.Enqueue(1, 1000, lastOpponent: 2, now: 0);
+starve.Enqueue(2, 1000, lastOpponent: 1, now: 0);
+Check("visszavágó (ha más is játszik, alapbeállítással): 4,5 mp-ig vár", starve.TakePairs(10, 4499).Count == 0 && starve.TakePairs(10, 4500).Count == 1);
+starve.Enqueue(1, 1000, null, 0, recent: new ulong[] { 2, 2 });
+starve.Enqueue(2, 1000, null, 0, recent: new ulong[] { 1, 1 });
+Check("sorozatban (harmadszor egymás után) 9 mp-ig vár, az elsőbbség sem rövidíti", starve.TakePairs(10, 8999).Count == 0 && starve.TakePairs(10, 9000).Count == 1);
 
 // Szimuláció: n játékos, véletlen hosszú (3–15 mp-es) párbajok, 1 mp a következőig; 20 perc. Mennyire forognak a párok,
 // mennyi a leghosszabb sorozat ugyanazzal, és mennyit várnak.
@@ -294,8 +314,79 @@ Check("10 játékos: legalább 6 különböző ellenfél, 10%-nál kevesebb viss
 // ELO-ban szétszórt játékosok: a párok ELO-különbsége kisebb, mint a régi szabállyal (fair), és így is forognak.
 var spreadOld = Simulate(10, 6, i => i * 150, oldRule: true);
 var spread = Simulate(10, 6, i => i * 150);
-Check("10 játékos 150–1500 ELO-val: kisebb ELO-különbségű párok, mint a régi szabállyal, 10%-nál kevesebb visszavágó",
-    spread.AvgGap < spreadOld.AvgGap * 0.8 && spread.RematchRate < 0.1, $"új: {spread}, régi: {spreadOld}");
+// 2026-12-07 (gyorsabb párosítás): a visszavágó előtt 5 helyett 4,5 mp, és aki 5 mp óta vár, elsőbbséget kap. Ennek ára
+// ~2 százalékpontnyi visszavágó (5 véletlen sorozat átlaga 8 → 10%), ezért a határ 10 helyett 12%; cserébe a régóta váró,
+// eltérő ELO-jú játékos sem vár 10 mp-nél tovább (eddig 12 mp is).
+Check("10 játékos 150–1500 ELO-val: kisebb ELO-különbségű párok, mint a régi szabállyal, legfeljebb 12% visszavágó, senki sem vár 10 mp-nél tovább",
+    spread.AvgGap < spreadOld.AvgGap * 0.8 && spread.RematchRate <= 0.12 && spread.MaxWaitMs <= 10_000, $"új: {spread}, régi: {spreadOld}");
+
+// --- Saját ütemező (Scheduler.cs, 2026-12-07): a CounterStrikeSharp egyszeri AddTimer-e helyett, mert az sosem engedi el
+// az időzítőt (szivárgás). Lefuttatja, aminek eljött az ideje, sorrendben, és utána nem marad benne semmi. ---------------
+var sched = new Scheduler();
+var schedLog = new List<string>();
+sched.At(300, () => schedLog.Add("c"));
+sched.At(100, () => schedLog.Add("a"));
+sched.At(200, () => schedLog.Add("b"));
+Check("ütemező: idő előtt semmi sem fut", sched.RunDue(99) == 0 && schedLog.Count == 0 && sched.Count == 3);
+Check("ütemező: az esedékesek az idejük sorrendjében, a későbbi vár", sched.RunDue(250) == 2 && string.Join("", schedLog) == "ab" && sched.Count == 1);
+Check("ütemező: a késve hívott futtatás is lefuttatja (nem vész el)", sched.RunDue(10_000) == 1 && string.Join("", schedLog) == "abc" && sched.Count == 0);
+schedLog.Clear();
+for (var i = 0; i < 5; i++)
+{
+    var k = i;
+    sched.At(500, () => schedLog.Add(k.ToString()));
+}
+sched.RunDue(500);
+Check("ütemező: azonos időre a bejegyzés sorrendjében", string.Join("", schedLog) == "01234");
+schedLog.Clear();
+sched.At(600, () =>
+{
+    schedLog.Add("első");
+    sched.At(600, () => schedLog.Add("újra"));
+});
+Check("ütemező: a futás közben 0 késleltetéssel bejegyzett feladat csak a következő képkockán fut (nem akaszt meg)",
+    sched.RunDue(600) == 1 && schedLog.SequenceEqual(new[] { "első" }) && sched.RunDue(600) == 1 && schedLog.Last() == "újra");
+var schedErrors = 0;
+schedLog.Clear();
+sched.At(700, () => throw new InvalidOperationException("kamu hiba"));
+sched.At(700, () => schedLog.Add("utána"));
+Check("ütemező: egy feladat hibája a többit nem állítja meg, a hiba a naplóba megy",
+    sched.RunDue(700, _ => schedErrors += 1) == 2 && schedErrors == 1 && schedLog.SequenceEqual(new[] { "utána" }) && sched.Count == 0);
+// Terhelés: egy forgalmas este feladatai (percenként ~5 ezer, mint a régi időzítők; itt 200 ezer), 64 képkocka/mp-es
+// futtatással: mind lefut, sorrendben, és a végén üres (a CounterStrikeSharp listája ugyanennyitől 200 ezer elemre nőtt volna).
+var heavy = new Scheduler();
+var heavyRng = new Random(11);
+var heavyDue = new long[200_000];
+var heavyRan = 0;
+var heavyLate = 0L;
+var heavyOrdered = true;
+var heavyLast = long.MinValue;
+long heavyNow = 0;
+for (var i = 0; i < heavyDue.Length; i++)
+{
+    var due = heavyRng.Next(0, 40 * 60_000);
+    heavyDue[i] = due;
+    heavy.At(due, () =>
+    {
+        heavyRan += 1;
+        if (due < heavyLast) heavyOrdered = false;
+        heavyLast = due;
+        heavyLate = Math.Max(heavyLate, heavyNow - due);
+    });
+}
+var heavyWatch = System.Diagnostics.Stopwatch.StartNew();
+long heavyMaxFrameTicks = 0;
+for (heavyNow = 0; heavyNow <= 40 * 60_000 + 16; heavyNow += 16)
+{
+    var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+    heavy.RunDue(heavyNow);
+    heavyMaxFrameTicks = Math.Max(heavyMaxFrameTicks, System.Diagnostics.Stopwatch.GetTimestamp() - t0);
+}
+heavyWatch.Stop();
+Check("ütemező, 200 ezer feladat 40 percen át: mind lefut, időrendben, legfeljebb egy képkockányit (16 ms) késve, és utána üres",
+    heavyRan == heavyDue.Length && heavyOrdered && heavyLate < 16 && heavy.Count == 0 && heavy.Ran == heavyDue.Length,
+    $"lefutott {heavyRan}, késés {heavyLate} ms, összesen {heavyWatch.ElapsedMilliseconds} ms, leghosszabb képkocka {heavyMaxFrameTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.00} ms");
+Console.WriteLine($"  (ütemező-terhelés: {heavyWatch.ElapsedMilliseconds} ms a 150 ezer képkockára, a leghosszabb {heavyMaxFrameTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.00} ms)");
 
 // --- Melyik arénába kerül az új pár (ArenaRules.PairArena; a tulajdonos, 2026-12-04: „mindig a legkevesebb aréna …
 // vagyis aréna 1”; ketten játszottak, mégis a 2-esben, mert a győztes ott nyert korábban) ---

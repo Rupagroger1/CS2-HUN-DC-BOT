@@ -100,7 +100,7 @@ public sealed partial class CS2HUNPlugin
             return;
         }
         AddTimer(Config.AdminSyncSeconds, () => SyncAdmins(), TimerFlags.REPEAT);
-        AddTimer(5f, () => SyncAdmins());
+        After(5f, () => SyncAdmins());
         Logger.LogInformation("CS2HUN: a játékszerver adminjai a Discord-rangból jönnek ({Seconds} mp-enként).", Config.AdminSyncSeconds);
     }
 

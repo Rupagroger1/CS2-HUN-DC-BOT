@@ -91,20 +91,24 @@ public sealed partial class CS2HUNPlugin
     {
         if (!ArenaOn) return;
         _matchmaker = new Matchmaker((long)(Math.Clamp(Config.Arena.FreshOpponentWaitSeconds, 0f, 30f) * 1000));
+        // A tényleges párosítási beállítások a naplóba (a szerver CS2HUN.json-ja felülírhatja a FreshOpponentWaitSeconds-ot).
+        Logger.LogInformation("CS2HUN: párosítás: a visszavágó előtt {Rematch:0.0} mp (sorozatban {Rematch2:0.0}, legfeljebb {RematchMax:0.0} mp), {Priority:0.0} mp várakozás után elsőbbség, fair-várakozás {Gap:0.0} mp ({GapElo} ELO fölött), az új párbaj a halál után {Respawn:0.0} mp.",
+            _matchmaker.RematchWait(1) / 1000.0, _matchmaker.RematchWait(2) / 1000.0, _matchmaker.RematchWait(Matchmaker.MaxStreakFactor) / 1000.0,
+            Matchmaker.PriorityWaitMs / 1000.0, Matchmaker.GapWaitMs / 1000.0, Matchmaker.GapElo, Math.Max(0.05f, Config.Arena.RespawnDelaySeconds));
         // A WeaponPaints késleltetett, második skin-rátétele és a kés felvételekori cseréje ki (WeaponPaintsBridge: ettől
         // vette elő a játékos kétszer a fegyvert, ill. került kés a kézbe). Betöltés után (a WeaponPaints lehet, hogy utánunk
         // töltődik be) és minden pálya elején.
-        AddTimer(3f, TuneWeaponPaints);
+        After(3f, TuneWeaponPaints);
         RegisterListener<Listeners.OnMapStart>(_ =>
         {
-            AddTimer(1f, TuneWeaponPaints);
-            AddTimer(1f, () => ArenaSafely(() => RemoveMapEquip(report: true)));
+            After(1f, TuneWeaponPaints);
+            After(1f, () => ArenaSafely(() => RemoveMapEquip(report: true)));
             ResetArena();
             _mapStartedAt = Server.CurrentTime;
             // A játékmód (köridő, pénz, csapatok…) a saját cfg-ből, a pálya indulása után (ahogy a K4-Arenas a sajátját, hogy
             // a játékmód alapbeállítása ne írja felül); a pálya entitásai a következő másodpercre készek.
-            AddTimer(0.1f, () => Server.ExecuteCommand("exec cs2hun-arena.cfg"));
-            AddTimer(1.0f, () => ArenaSafely(BuildArenas));
+            After(0.1f, () => Server.ExecuteCommand("exec cs2hun-arena.cfg"));
+            After(1.0f, () => ArenaSafely(BuildArenas));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
         // A pálya saját felszerelés-osztója (game_player_equip) ki, ha a kör újraindítása újra létrehozza (lásd RemoveMapEquip).
@@ -120,7 +124,7 @@ public sealed partial class CS2HUNPlugin
             ArenaSafely(() => OnArenaItemPickup(@event));
             return HookResult.Continue;
         });
-        RegisterListener<Listeners.OnTick>(() =>
+        RegisterListener<Listeners.OnTick>(Measure("aréna-képkocka", () =>
         {
             if (!MapReady) return;
             // A CS2 ne indítsa újra a meccset, amikor egy kiürült csapatba újra kerül valaki (lásd KeepMatchStarted).
@@ -128,7 +132,7 @@ public sealed partial class CS2HUNPlugin
             NoScopeTick();
             // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
             ArenaSafely(CenterTick);
-        });
+        }).Invoke);
         RegisterEventHandler<EventPlayerDeath>((@event, _) =>
         {
             ArenaSafely(() => OnArenaDeath(@event));
@@ -160,7 +164,7 @@ public sealed partial class CS2HUNPlugin
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             var player = @event.Userid;
-            if (player is { IsValid: true, IsHLTV: false }) AddTimer(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
+            if (player is { IsValid: true, IsHLTV: false }) After(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
             return HookResult.Continue;
         });
         RegisterEventHandler<EventPlayerDisconnect>((@event, _) =>
@@ -192,7 +196,7 @@ public sealed partial class CS2HUNPlugin
             }
             else
             {
-                AddTimer(0.5f, () => ArenaSafely(() => JoinArena(player)));
+                After(0.5f, () => ArenaSafely(() => JoinArena(player)));
             }
             return HookResult.Continue;
         });
@@ -213,9 +217,9 @@ public sealed partial class CS2HUNPlugin
                 if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg(key, name));
             });
         }
-        AddTimer(0.25f, () => ArenaSafely(ArenaTick), TimerFlags.REPEAT);
+        AddTimer(0.25f, Measure("aréna-ütem", () => ArenaSafely(ArenaTick)), TimerFlags.REPEAT);
         // A CS2HUN.HU felirat csillanása (ArenaBranding.cs).
-        AddTimer(1f / 32f, BrandSparkleTick, TimerFlags.REPEAT);
+        AddTimer(1f / 32f, Measure("csillanás", BrandSparkleTick), TimerFlags.REPEAT);
         if (MapReady)
         {
             _mapStartedAt = Server.CurrentTime;
@@ -440,7 +444,7 @@ public sealed partial class CS2HUNPlugin
         }
         if (player.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist) return HookResult.Handled;
         // Nézőből / csapat nélkül: beléphet (maga kérte), és a várakozók közé kerül.
-        AddTimer(0.5f, () => ArenaSafely(() => JoinArena(player, assignTeam: true)));
+        After(0.5f, () => ArenaSafely(() => JoinArena(player, assignTeam: true)));
         return HookResult.Continue;
     }
 
@@ -608,9 +612,14 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból); pálya: {Map}.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks, Server.MapName);
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból); várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Priority:0} mp fölött {WaitsLong}; pálya: {Map}.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks,
+            Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0, Matchmaker.PriorityWaitMs / 1000.0, _waitsLong, Server.MapName);
         _duelsStarted = 0;
+        _waits = 0;
+        _waitsLong = 0;
+        _waitSumMs = 0;
+        _waitMaxMs = 0;
         _decalClears = 0;
         _rescued = 0;
         _commenceSkipped = 0;
@@ -618,6 +627,22 @@ public sealed partial class CS2HUNPlugin
         _knifeFixes = 0;
         _redraws = 0;
         _redrawChecks = 0;
+    }
+
+    // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba).
+    private int _waits;
+    private int _waitsLong;
+    private long _waitSumMs;
+    private long _waitMaxMs;
+
+    private void NoteWait(CCSPlayerController player, long since)
+    {
+        if (player.IsBot) return;
+        var waited = Math.Max(0, NowMs - since);
+        _waits += 1;
+        _waitSumMs += waited;
+        if (waited > _waitMaxMs) _waitMaxMs = waited;
+        if (waited > Matchmaker.PriorityWaitMs) _waitsLong += 1;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -678,6 +703,8 @@ public sealed partial class CS2HUNPlugin
         // A botnak: „csak fejlövés” kör-e (ott nem jár fejlövés-bónusz; DuelWatch.cs).
         SignalDuelStart(duel);
         _duelsStarted += 1;
+        NoteWait(playerA, sinceA);
+        NoteWait(playerB, sinceB);
         RememberOpponent(a, b);
         RememberOpponent(b, a);
         ResetDamageRecords(playerA);
@@ -817,12 +844,12 @@ public sealed partial class CS2HUNPlugin
         // tulajdonos: „ne legyen késeset egy se”). Ezért a kés előtt a gépnek a kör fegyverének helyét küldjük (slot1/slot2):
         // a már kézben lévő fegyverre ez nem vált és nem húz elő újra, csak a választást írja át a kör fegyverére.
         var gunSlot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
-        AddTimer(LateKnifeSeconds / 2, () => ArenaSafely(() =>
+        After(LateKnifeSeconds / 2, () => ArenaSafely(() =>
         {
             if (!Same() || player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } held) return;
             if (!ArenaWeapons.IsKnife(held.AttributeManager.Item.ItemDefinitionIndex, held.DesignerName)) player.ExecuteClientCommand(gunSlot);
         }));
-        AddTimer(LateKnifeSeconds, () => ArenaSafely(() =>
+        After(LateKnifeSeconds, () => ArenaSafely(() =>
         {
             if (!Same()) return;
             _inEquip = true;
@@ -834,7 +861,7 @@ public sealed partial class CS2HUNPlugin
                 if (knife is { IsValid: true })
                 {
                     var index = knife.Index;
-                    AddTimer(0.4f, () => knownKnives.Add(index));
+                    After(0.4f, () => knownKnives.Add(index));
                 }
                 // Egyes játékosok gépe a kés megérkezésekor magától a kést veszi elő (2026-12-06 este: 5 eset 337 kiosztásból,
                 // mind ugyanannál a játékosnál, mind 1061 ms-nál, azaz a kés érkezése után). A kés-őr ezt 50 ms-on belül
@@ -842,7 +869,7 @@ public sealed partial class CS2HUNPlugin
                 // tickben és 0,03 mp múlva előre elküldjük a kör fegyverének helyét: a már kézben lévő fegyvernél ez semmit
                 // nem csinál (nem húz elő újra), annál a gépnél viszont a kés érkezése után rögtön visszavált.
                 Server.NextFrame(() => ArenaSafely(() => { if (Same()) player.ExecuteClientCommand(gunSlot); }));
-                AddTimer(0.03f, () => ArenaSafely(() => { if (Same()) player.ExecuteClientCommand(gunSlot); }));
+                After(0.03f, () => ArenaSafely(() => { if (Same()) player.ExecuteClientCommand(gunSlot); }));
             }
             finally
             {
@@ -857,7 +884,7 @@ public sealed partial class CS2HUNPlugin
         // a kézbe, egyszer a fegyverre vált.
         var slot = !string.IsNullOrWhiteSpace(loadout.Primary) ? "slot1" : "slot2";
         var until = NowMs + (long)(RedeployDelay * 1000) + KnifeGuardWindowMs;
-        AddTimer(KnifeGuardEvery, () => ArenaSafely(() =>
+        After(KnifeGuardEvery, () => ArenaSafely(() =>
         {
             if (Same()) GuardAgainstKnife(player, duel, slot, until, knownKnives);
         }));
@@ -914,7 +941,7 @@ public sealed partial class CS2HUNPlugin
                 LogKnifeGuard(player, services, active, knownKnives.Count);
             }
         }
-        if (NowMs < until) AddTimer(next, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, knownKnives)));
+        if (NowMs < until) After(next, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, knownKnives)));
     }
 
     // Mérés: a kiosztás után ~2,5 mp-ig 0,1 mp-enként nézzük a kezet (ArenaRules.DrawWatch): ha ugyanaz a fegyver új
@@ -956,9 +983,9 @@ public sealed partial class CS2HUNPlugin
                     return;
                 }
             }
-            if (NowMs < until) AddTimer(DrawWatchEvery, () => ArenaSafely(Sample));
+            if (NowMs < until) After(DrawWatchEvery, () => ArenaSafely(Sample));
         }
-        AddTimer(DrawWatchEvery, () => ArenaSafely(Sample));
+        After(DrawWatchEvery, () => ArenaSafely(Sample));
     }
 
     private const float DrawWatchEvery = 0.1f;
@@ -1309,7 +1336,7 @@ public sealed partial class CS2HUNPlugin
             _holderSlot[holder] = duel.Slot;
         }
         var ids = winner is { } first ? new[] { first, duel.Other(first) } : new[] { duel.A, duel.B };
-        AddTimer(Math.Max(0.05f, requeueDelay), () => ArenaSafely(() =>
+        After(Math.Max(0.05f, requeueDelay), () => ArenaSafely(() =>
         {
             foreach (var id in ids)
             {
@@ -1337,7 +1364,7 @@ public sealed partial class CS2HUNPlugin
         _matchmaker.Clear();
         foreach (var player in ArenaPlayers()) JoinArena(player);
         // A kör újraindítása a plugin entitásait is törli: a felirat újra (a pálya entitásai a következő pillanatra készek).
-        AddTimer(0.5f, () => ArenaSafely(PlaceBranding));
+        After(0.5f, () => ArenaSafely(PlaceBranding));
     }
 
     // Noscope kör: a mesterlövész-fegyver másodlagos „lövése” (a távcső) minden képkockán későbbre tolva, így nem nyílik ki.

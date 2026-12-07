@@ -200,6 +200,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
 
     public override void Load(bool hotReload)
     {
+        // Elsőként: a késleltetett feladatok ütemezője és a teljesítménynapló (PerfMonitor.cs).
+        LoadScheduler();
         AddTimer(Config.RefreshSeconds, () => Refresh(), TimerFlags.REPEAT);
         // Játékost/entitást csak a pálya betöltése után kérdezünk le (lásd MapReady).
         MapReady = hotReload;
@@ -446,7 +448,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         // (2026-11-08) a CS2 egy játékosnál percenként ~640-szer (6 képkockánként) 0-ra írja a rangot és a győzelmeket; az
         // OnTick-ben (a CounterStrikeSharp-ban a játék képkockája, a GameFrame után) visszaírt érték így is időnként
         // 0-ként ment ki, és a kliens tábláján a rangkép eltűnt–megjelent, váltakozott (több játékosnál feltűnőbben).
-        RegisterListener<Listeners.OnServerPostEntityThink>(() =>
+        RegisterListener<Listeners.OnServerPostEntityThink>(Measure("rangtábla", () =>
         {
             if (!MapReady) return;
             try
@@ -467,8 +469,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             {
                 // Egy pillanatnyi hiba (pl. épp kilépő játékos) miatt a következő képkockán újra próbálja.
             }
-        });
-        RegisterListener<Listeners.OnTick>(() =>
+        }).Invoke);
+        RegisterListener<Listeners.OnTick>(Measure("rangfelfedés", () =>
         {
             if (!MapReady) return;
             try
@@ -479,7 +481,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             {
                 // Lásd fent.
             }
-        });
+        }).Invoke);
     }
 
     // A rangok felfedése annak, aki most nyomta le a TAB-ot (RankRevealGate.cs: lenyomáskor és fél másodperc múlva, nem
@@ -576,9 +578,9 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         _streaks.TryAdd(player.SteamID, 0);
         Refresh(player.SteamID);
         // A weboldalon mentett skinek a belépés után (a WeaponPaints addigra betöltötte a régieket).
-        AddTimer(3f, () => SyncSkins());
+        After(3f, () => SyncSkins());
         var steamId = player.SteamID;
-        AddTimer(6f, () => GreetAdmin(steamId));
+        After(6f, () => GreetAdmin(steamId));
         return HookResult.Continue;
     }
 

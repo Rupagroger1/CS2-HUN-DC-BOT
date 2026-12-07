@@ -131,7 +131,7 @@ public sealed partial class CS2HUNPlugin
         var seconds = Config.Arena.NoBotSwitchSeconds;
         Logger.LogInformation("CS2HUN: aréna: egy játékos, a(z) {Map} pályán nincs bot: {Seconds} mp múlva pályaváltás ({Target}).", current, seconds, target.Name);
         foreach (var player in HumanPlayers()) player.PrintToChat(Msg("cs2hun.arena_no_bot_switch", target.Name, seconds));
-        AddTimer(seconds, () => ArenaSafely(() =>
+        AfterThisMap(seconds, () => ArenaSafely(() =>
         {
             _noBotSwitching = false;
             var bots = Utilities.GetPlayers().Count(p => p is { IsValid: true, IsBot: true, IsHLTV: false });
@@ -145,7 +145,7 @@ public sealed partial class CS2HUNPlugin
             _lastSwitchTarget = target.Name;
             _lastSwitchAt = NowMs;
             Server.ExecuteCommand($"host_workshop_map {target.Id}");
-        }), TimerFlags.STOP_ON_MAPCHANGE);
+        }));
         return true;
     }
 

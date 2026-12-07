@@ -27,5 +27,6 @@
     <Compile Include="../../game-server/plugin/CS2HUN/SeasonCalendar.cs" Link="SeasonCalendar.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/BrandGeometry.cs" Link="BrandGeometry.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/RankUpBanner.cs" Link="RankUpBanner.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Scheduler.cs" Link="Scheduler.cs" />
   </ItemGroup>
 </Project>
