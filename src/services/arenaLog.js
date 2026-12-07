@@ -106,7 +106,7 @@ class ArenaLogIngest {
     this.headshotOnly = new Map();
     // Ugyanez a párbaj kezdetének idejével (a játékszerver órája szerint): pár -> [{ startedAt, headshotOnly, until }].
     this.duelStarts = new Map();
-    this.stats = { batches: 0, lines: 0, kills: 0, duels: 0, rated: 0, duplicates: 0, ignored: {}, errors: 0 };
+    this.stats = { batches: 0, lines: 0, kills: 0, duels: 0, rated: 0, afk: 0, duplicates: 0, ignored: {}, errors: 0 };
     this.lastDataAt = null;
     this.lastError = null;
   }
@@ -194,20 +194,47 @@ class ArenaLogIngest {
     }
     const startedAt = parseLogTime(serverTime);
     if (startedAt != null) {
-      const list = (this.duelStarts.get(key) ?? []).filter((entry) => entry.until >= at);
-      list.push({ startedAt, headshotOnly: headshotOnly === true, until: at + HEADSHOT_ONLY_TTL_MS });
-      list.sort((x, y) => x.startedAt - y.startedAt);
-      this.duelStarts.set(key, list.slice(-8));
-      if (this.duelStarts.size > 500) {
-        for (const [pair, entries] of this.duelStarts) if (entries.every((entry) => entry.until < at)) this.duelStarts.delete(pair);
-      }
+      const entry = this.duelEntry(key, startedAt, at);
+      entry.headshotOnly = headshotOnly === true;
     }
     return true;
   }
 
-  // Ha a párnak „csak fejlövés” párbaja fut: igaz, és a jelzés elhasználódik (egy párbaj, egy győzelem).
+  // Egy párbaj bejegyzése a kezdés ideje szerint (ha még nincs, létrehozza; a régieket elhagyja).
+  duelEntry(key, startedAt, at) {
+    const list = (this.duelStarts.get(key) ?? []).filter((entry) => entry.until >= at);
+    let entry = list.find((item) => item.startedAt === startedAt);
+    if (!entry) {
+      entry = { startedAt, headshotOnly: false, idle: new Set(), until: at + HEADSHOT_ONLY_TTL_MS };
+      list.push(entry);
+      list.sort((x, y) => x.startedAt - y.startedAt);
+    }
+    this.duelStarts.set(key, list.slice(-8));
+    if (this.duelStarts.size > 500) {
+      for (const [pair, entries] of this.duelStarts) if (entries.every((item) => item.until < at)) this.duelStarts.delete(pair);
+    }
+    return entry;
+  }
+
+  // AFK (POST /cs2-api/<kulcs>/duel, type: idle; ELO 2, 2026-12-07): a plugin jelzi, ha egy párbaj egyik játékosa meg sem
+  // mozdult benne (és az előző párbajában sem), vagy ha mégis megmozdult (idle: false). Ha ő veszít, a párbaj nem számít
+  // (arenaRatings.recordDuel, afk). serverTime: a párbaj kezdete (ugyanaz, mint a start jelzésé), ebből tudjuk, melyik
+  // párbajról van szó. A jelzés jóval az ölés előtt jön (a játékos már legalább 1 mp-e áll), így megelőzi a naplósort.
+  noteDuelIdle({ a, b, player, idle = true, at = this.now(), serverTime = null } = {}) {
+    if (!STEAM_ID64_PATTERN.test(String(a ?? '')) || !STEAM_ID64_PATTERN.test(String(b ?? '')) || a === b) return false;
+    if (String(player) !== String(a) && String(player) !== String(b)) return false;
+    const startedAt = parseLogTime(serverTime);
+    if (startedAt == null) return false;
+    const entry = this.duelEntry(pairKey(a, b), startedAt, at);
+    if (idle) entry.idle.add(String(player));
+    else entry.idle.delete(String(player));
+    return true;
+  }
+
+  // A párbaj, amelyhez az ölés tartozik (a kezdés ideje szerint), és a jelzés elhasználódik (egy párbaj, egy győzelem):
+  // { headshotOnly, idle } – idle: a párbajban AFK-nak jelzett játékosok.
   // killTime: az ölés ideje a naplósorból (parseLogTime); vele a párbaj a kezdés ideje szerint (lásd noteDuelStart).
-  takeHeadshotOnly(a, b, at, killTime = null) {
+  takeDuel(a, b, at, killTime = null) {
     const key = pairKey(a, b);
     const list = killTime == null ? null : this.duelStarts.get(key);
     if (list?.length) {
@@ -224,14 +251,20 @@ class ArenaLogIngest {
           this.duelStarts.delete(key);
           this.headshotOnly.delete(key);
         }
-        return match.headshotOnly && match.until >= at;
+        const fresh = match.until >= at;
+        return { headshotOnly: match.headshotOnly && fresh, idle: fresh ? match.idle : new Set() };
       }
     }
     // A régi út (a plugin nem küldött időt, vagy a két óra nem egyezik): az utolsó jelzés.
     const until = this.headshotOnly.get(key);
-    if (until == null) return false;
+    if (until == null) return { headshotOnly: false, idle: new Set() };
     this.headshotOnly.delete(key);
-    return until >= at;
+    return { headshotOnly: until >= at, idle: new Set() };
+  }
+
+  // Ha a párnak „csak fejlövés” párbaja fut: igaz, és a jelzés elhasználódik (lásd takeDuel).
+  takeHeadshotOnly(a, b, at, killTime = null) {
+    return this.takeDuel(a, b, at, killTime).headshotOnly;
   }
 
   // Feladás (POST /cs2-api/<kulcs>/duel, type: forfeit): a párbajból sérülten kilépő, nézőnek menő vagy magát megölő
@@ -266,13 +299,14 @@ class ArenaLogIngest {
     if (!this.inRound) return this.ignore('outside_round');
     const reason = duelRejectionReason(event);
     if (reason) return this.ignore(reason);
-    const headshotOnly = this.takeHeadshotOnly(event.attacker.steamId64, event.victim.steamId64, receivedAt, parseLogTime(line));
+    const duel = this.takeDuel(event.attacker.steamId64, event.victim.steamId64, receivedAt, parseLogTime(line));
     const result = await this.ratings.recordDuel({
       winner: { steamId64: event.attacker.steamId64, name: event.attacker.name },
       loser: { steamId64: event.victim.steamId64, name: event.victim.name },
       weapon: event.weapon,
       headshot: event.headshot,
-      headshotBonus: !headshotOnly,
+      headshotBonus: !duel.headshotOnly,
+      afk: duel.idle.has(String(event.victim.steamId64)),
       occurredAt: receivedAt,
       // Ugyanaz a sor (az időbélyegével együtt) csak egyszer számít, ha a játékszerver újraküldené.
       eventKey: crypto.createHash('sha1').update(line.trim()).digest('hex'),
@@ -281,6 +315,7 @@ class ArenaLogIngest {
     else {
       this.stats.duels += 1;
       if (result.rated) this.stats.rated += 1;
+      if (result.afk) this.stats.afk += 1;
     }
     return result;
   }

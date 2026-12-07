@@ -264,10 +264,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-05 óta **fokozatos**: Silverben 40, Gold Novában 70, Master
       Guardianben 90, Legendary Eagle-ben 110 pontonként, a Supreme és a Global Elite 130 és 150 ponttal feljebb – a
       tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver Elite Masterig, utána már nehezedjen … szép
-      fokozatosan, mint a játékban”; hozzá **rangszorzó** a pontokra (`src/services/arenaRatings.js`, `scaledDelta`, a
-      párbaj előtti ELO-ból számolt rang szerint): Silverben a győzelem 1,5-szörös, a vereség 0,5-szörös, Gold Novában 1,25
-      és 0,75, Master Guardiantól 1 és 1; a naplóban a `rated` 3 és 4 jelöli az így számolt párbajt, az `elo_change` az
-      alap. 2026-12-04 és 12-05 között Silver Elite Masterig 50, onnan 100 pontonként; 2026-12-03 és 12-04 között végig 100-asával – „túl hamar lehet rangot lépni és túl hamar lehet lebukni”;
+      fokozatosan, mint a játékban”; 2026-12-05 és 12-07 között hozzá **rangszorzó** is volt a pontokra – Silverben a
+      győzelem 1,5-szörös, a vereség 0,5-szörös, Gold Novában 1,25 és 0,75 –, ezt az ELO 2 megszüntette, lásd
+      Pontszámítás). 2026-12-04 és 12-05 között Silver Elite Masterig 50, onnan 100 pontonként; 2026-12-03 és 12-04 között végig 100-asával – „túl hamar lehet rangot lépni és túl hamar lehet lebukni”;
       2026-12-01 és 12-03 között 35-ösével; a szerverre az
       `install-addons` viszi fel a `game-server/configs/arena.json`-ból, hogy a bot és a weboldal határaival egyezzen).
       **Rangvédelem** (2026-12-03): aki elért egy rangot, csak akkor esik vissza, ha az ELO-ja 25 ponttal a rang határa
@@ -841,8 +840,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       üresen kikapcsolva.
     - **Párbaj után az ELO-változás a chatben** (`DuelFeed.cs`, a tulajdonos kérése, 2026-11-01, a Cybershoke
       „Points: 944 [+2 for Kill]” sorainak mintájára): mindkét játékos pár másodpercen belül látja, pl. „ELO: 1017
-      [+16 győzelem · +1 fejlövés] · Ленгер ellen”, illetve „ELO: 984 [−16 vereség] · Rupa ellen”. Ha a napi párkorlát
-      miatt nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
+      [+8 győzelem · +1 fejlövés · +2 sorozat] · Ленгер ellen”, illetve „ELO: 984 [−8 vereség · −1 fejlövés] · Rupa
+      ellen”. Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2), nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
       (`GET /cs2-api/<ARENA_LOG_TOKEN>/duels?after=<sorszám>`; a bot a memóriában tartja az utolsó 10 perc párbajait, csak
       SteamID-vel, játékbeli névvel és ELO-val), és a táblán is azonnal frissíti az ELO-t. Az első kéréskor és a bot
       újraindulása után régi párbajt nem ír ki. Üres szervernél nem kérdez. Kikapcsolható: `ShowDuelElo: false`.
@@ -1181,16 +1180,33 @@ egy ellen.
 ### Pontszámítás
 
 - Mindenki **0** ponttal, **Silver I**-ről indul (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről).
-  Egy párbaj a klasszikus ELO-képlettel számol (K = 16, 2026-12-03 óta; előtte 32): egyenlő erőnél a győztes +8-at kap,
-  a vesztes −8-at veszít; az esélyes győzelme kevesebbet ér, a meglepetés többet (200 pont különbségnél 4, illetve 12).
-  Egyenlő ellenfél ellen így kb. 12 győzelem egy rang (100 pont). **0 alá senki nem eshet:** ha
-  a vesztesnek kevesebb pontja van, mint a veszteség, 0-ra áll (a győztes akkor is megkapja a teljes pontját, ezért a
-  pontok összege lassan nő).
+  **0 alá senki nem eshet:** ha a vesztesnek kevesebb pontja van, mint a veszteség, 0-ra áll.
+- **ELO 2 (2026-12-07):** a játékosok panaszai nyomán („vesztek 13-at, nyerek 3-at”, „pár mp AFK −60 ELO”, „a top 1 az
+  aktivitáson múlik”, „egy most érkezett erős játékos 15 párbajjal −200-at vesz el, 65 győzelem visszahozni”) a tulajdonos
+  döntései: nullázás nélkül, mostantól; a fejlövés +1-e a vesztestől jön; kis sorozatbónusz; új `loser_change` oszlop.
+  - **Alap:** klasszikus ELO (K = 16 a beszoktatás után): egyenlő erőnél +8 / −8, 200 pont különbségnél 4, illetve 12; a
+    győztes annyit kap, amennyit a vesztes veszít. Így a sok párbaj magában nem visz feljebb (a 2026-12-05 – 12-07 közötti
+    Silver- és Gold Nova-szorzó a győzelemért többet adott, mint amennyit a vereségért levont, és ez a sokat játszókat
+    emelte – a valódi adatokon a párbajszám és az ELO összefüggése 0,96 volt).
+  - **Beszoktatás:** a szezon első 30 párbajában a K 40-ről egyenletesen 16-ra csökken (`kFactor`), így az új játékos
+    hamar a tudása szerinti helyre kerül.
+  - **Bizonyosság:** az ellenfél eredménye `(n + 1) / 30` súllyal számít, ahol `n` az ellenfél szezonbeli párbajainak
+    száma (29-től teljesen; `certainty`). Ezért egy még beszoktatás alatt álló, erős új játékos elleni vereség keveset von
+    le (a próbában: 15 vereség egy új játékos ellen −63, a régi szabállyal −236), és két új játékos párbaja is keveset
+    számít (az új szezon első párbajai +1–2 pontot érnek, a pontok a következő 10–20 párbajban nyílnak szét).
+  - **Fejlövés:** a győztes **+1**-et kap, és ezt a +1-et a vesztes veszíti el (a tulajdonos döntése, 2026-12-07; 2026-11-01
+    és 12-07 között a győztes kapta a semmiből). A „csak fejlövés” körben nem jár.
+  - **Győzelmi sorozat:** zsinórban a 3. győzelemtől +1, az 5.-től +2, a 7.-től +3 a győztesnek (a vesztestől nem von le
+    többet), de csak annyi, amennyit az ellenfél erőssége indokol: `bónusz × min(1, 2 × (1 − várható eredmény))`, így egy
+    sokkal gyengébb ellenfél legyőzése nem hoz teljes bónuszt (a szimulációban a sima bónusz a top játékost 534-ről 708-ra
+    emelte, így csak 599-re). A sorozat a naplóból számol: a szezonban az utolsó számított vereség óta (`winStreak`).
+  - **AFK:** ha a vesztes az előző párbajában sem mozdult, és ebben is legalább 1 mp-e áll, a plugin jelzi (`type: idle`,
+    `DuelWatch.cs`, `IdleRules`), és a párbaj nem számít (sem pont, sem győzelem vagy vereség; a naplóban `rated = 0`).
+    Így a gép elől felállt játékos a szünetig (30 mp tétlenség) legfeljebb egy párbajt veszít, nem tízet. Ha mégis
+    megmozdul, a jelzés visszavonódik.
 - **Átállás (2026-12-01):** az 1. szezon éjfélkor 1000 ELO-val indult; a bot a 0-s kezdésre egyszer átállít mindenkit
   (0 ELO, 0–0; előtte adatbázis-mentés, `ensureZeroBase`, jelző: `app_state` `arena_zero_base:<szerver>`). A lezárt
   Tesztszezon eredménye marad.
-- **Fejlövés:** fejlövéses győzelemért a győztes **+1** pontot kap (a tulajdonos döntése, 2026-11-01, a Cybershoke
-  mintájára); a vesztestől ezért nem von le többet.
 - **Minden párbaj számít** (a tulajdonos döntése, 2026-11-08: „Ne írja ezt ki, minden párbaj számítson!”): nincs napi
   párkorlát. Korábban ugyanaz a két játékos 24 órán belül legfeljebb 10 párbajért kapott pontot, a többi után a játékban
   „Ez a párbaj … ellen nem számított az ELO-ba” sor jött. Visszakapcsolható: `ARENA_ELO_PAIR_DAILY_LIMIT=10` a bot
@@ -1255,8 +1271,10 @@ egy ellen.
 
 - `arena_players`: Steam-azonosító, utolsó játékbeli név, ELO, legjobb ELO, győzelem, vereség, első és utolsó párbaj ideje.
 - `arena_duels`: minden párbaj (győztes, vesztes, a pontjaik előtte, a pontváltozás, számított-e, fegyver, fejlövés, idő).
-  A `rated` mező: `0` = nem számított, `1` = számított, `2` = számított, és fejlövés-bónusz is járt (a győztes `+1`); az
-  `elo_change` a vesztes vesztesége (új oszlop nem kellett).
+  A `rated` mező: `0` = nem számított (párkorlát vagy AFK), `1` = számított, `2` = számított, és fejlövés-bónusz is járt
+  (a győztes `+1`; ezeknél az `elo_change` a vesztes vesztesége); `3` és `4` ugyanez a rangszorzóval (2026-12-05 – 12-07;
+  az `elo_change` az alap); `5` és `6` az ELO 2 (2026-12-07 óta; a `6` fejlövés-bónusszal): az `elo_change` a győztes
+  teljes nyereménye, a `loser_change` a vesztes valódi vesztesége (a régi soroknál üres).
 - Mindkettő bekerül a napi adatbázis-mentésbe.
 - **A párbajnaplóból a bot naponta törli a 90 napnál régebbi sorokat** (a tulajdonos döntése, 2026. október;
   `ARENA_DUEL_RETENTION_DAYS`, `0` = nincs törlés, legalább 2 nap). Az első takarítás 10 perccel az indulás után fut, és

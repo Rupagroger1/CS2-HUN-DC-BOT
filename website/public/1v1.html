@@ -345,7 +345,7 @@
         <header class="section__head" data-reveal>
           <p class="kicker">ELO-toplista</p>
           <h2 class="section__title" id="toplista-title">A szerver <em>legjobbjai.</em></h2>
-          <p class="section__sub">Élőben frissül. A listára az kerül, akinek legalább 10 párbaja van; a nevekre kattintva a játékos profilját látod (ELO-görbe, legutóbbi párbajok). A játékban a <code class="code">!top</code> paranccsal is megnézheted, az első 50 játékos pedig a <a class="link" href="/1v1-toplista">teljes toplistán</a> látszik.</p>
+          <p class="section__sub">Élőben frissül. A listára mindenki felkerül, aki már játszott; a nevekre kattintva a játékos profilját látod (ELO-görbe, legutóbbi párbajok). A játékban a <code class="code">!top</code> paranccsal is megnézheted, az első 50 játékos pedig a <a class="link" href="/1v1-toplista">teljes toplistán</a> látszik.</p>
         </header>
         <!-- Visszaszámlálás a következő ELO-szezonig (a bot küldi: arena.nextSeason; site.js: data-season-countdown). -->
         <div class="season-cd panel" data-season-countdown hidden data-reveal>
@@ -363,12 +363,15 @@
           </div>
           <aside class="elo-card panel" id="elo" data-reveal aria-labelledby="elo-card-title">
             <h3 id="elo-card-title">Így számít az ELO</h3>
-            <p class="chatline"><span class="chatline__tag">[CS2-HUN]</span> ELO: <b>9</b> <span class="chatline__plus">[+8 győzelem · +1 fejlövés]</span> · kovacs_b ellen</p>
+            <p class="chatline"><span class="chatline__tag">[CS2-HUN]</span> ELO: <b>418</b> <span class="chatline__plus">[+8 győzelem · +1 fejlövés · +1 sorozat]</span> · kovacs_b ellen</p>
             <p class="chatline__cap">Példa: minden párbaj után a chat kiírja, mennyit kaptál vagy veszítettél.</p>
             <ul class="facts">
               <li><b>0</b><span>ponttal indul mindenki (Silver I), és 0 alá senki nem eshet.</span></li>
-              <li><b>±</b><span>A győztes annyit kap, amennyit a vesztes veszít (klasszikus ELO-képlet): erősebb ellenfélért több jár, gyengébbért kevesebb.</span></li>
-              <li><b>+1</b><span>pont jár a fejlövéses győzelemért (a vesztestől ezért nem vonunk le többet).</span></li>
+              <li><b>±</b><span>A győztes annyit kap, amennyit a vesztes veszít (klasszikus ELO-képlet): erősebb ellenfélért több jár, gyengébbért kevesebb. A sok játék magában nem visz feljebb, csak a jó győzelmi arány.</span></li>
+              <li><b>30</b><span>Az első 30 párbajodban (a szezonban) nagyobbat lép a pontod, így hamar a tudásod szerinti helyre kerülsz; aki még ezekben tart, az ellen a vereség keveset von le.</span></li>
+              <li><b>+1</b><span>pont jár a fejlövéses győzelemért, és ezt a vesztes veszíti el.</span></li>
+              <li><b>+3</b><span>Sorozatbónusz: zsinórban a 3. győzelemtől +1, az 5.-től +2, a 7.-től +3 (egy sokkal gyengébb ellenfél ellen kevesebb).</span></li>
+              <li><b>AFK</b><span>Ha nem vagy a gépnél, az első párbaj után a vereségeid nem számítanak, amíg meg nem mozdulsz.</span></li>
               <li><b>∞</b><span>Minden párbaj számít, ugyanazon ellenfél ellen is: nincs napi korlát.</span></li>
             </ul>
             <p class="elo-card__note">A Discordon a <code class="code">/párosítás</code> paranccsal (Steam-belépéssel) összekötheted a Steam-fiókodat: így a toplistán a Discord-neveddel szerepelsz. A saját állásod: a játékban <code class="code">!elo</code>, a weboldalon Steammel belépve a felső sáv fiókgombjából (Profilom).</p>
@@ -393,7 +396,7 @@
         <header class="section__head section__head--wide" data-reveal>
           <p class="kicker">Rangok</p>
           <h2 class="section__title" id="rangok-title">Silvertől <em class="nowrap">Global Elite-ig.</em></h2>
-          <p class="section__sub">Az ELO-d alapján a CS2 versenymódjának 18 rangja közül kapsz egyet; a rangképet a játékban a TAB-táblán, a neved mellett látod. Mindenki Silver I-ről indul, és ahogy a játékban, az elején gyors a haladás, a vége felé egyre lassabb: Silverben 40 pontonként jön egy új rang, és egy győzelem másfélszer annyit ér, egy vereség csak feleannyit von le; Gold Novában 70 pontonként (1,25-szörös győzelem, 0,75-ös vereség); Master Guardiantól 90, Legendary Eagle-ben 110, a Supreme és a Global Elite 130 és 150 ponttal feljebb, már sima ELO-val. Ranglépéskor a játékban hang és animáció jelzi az új rangot. Rangvédelem: aki elért egy rangot, csak akkor esik vissza, ha 25 ponttal a határa alá kerül.</p>
+          <p class="section__sub">Az ELO-d alapján a CS2 versenymódjának 18 rangja közül kapsz egyet; a rangképet a játékban a TAB-táblán, a neved mellett látod. Mindenki Silver I-ről indul, és ahogy a játékban, az elején gyors a haladás, a vége felé egyre lassabb: Silverben 40 pontonként jön egy új rang, Gold Novában 70 pontonként, Master Guardianben 90, Legendary Eagle-ben 110, a Supreme és a Global Elite 130 és 150 ponttal feljebb. Ranglépéskor a játékban hang és animáció jelzi az új rangot. Rangvédelem: aki elért egy rangot, csak akkor esik vissza, ha 25 ponttal a határa alá kerül.</p>
         </header>
         <div class="tiers panel" data-reveal>
           <div class="tiers__track" aria-hidden="true">

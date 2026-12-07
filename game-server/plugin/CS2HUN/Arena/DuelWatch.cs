@@ -9,6 +9,10 @@
 //   type: forfeit), a bot rögzíti. Csak két ember párbajában; a tétlenség miatti szünet nem feladás.
 // - Párbaj kezdete (11.): két ember párbajának elején a plugin szól a botnak (type: start), hogy „csak fejlövés” kör-e;
 //   ilyen körben a győzelemért nem jár +1 fejlövés-bónusz (ott minden győzelem fejlövés).
+// - AFK-vereség (ELO 2, 2026-12-07; Azu panasza: „pár mp AFK −60 ELO”): aki az előző párbajában sem mozdult, és ebben is
+//   már 1 mp-e áll (IdleRules), arról a plugin szól a botnak (type: idle); ha ő veszít, a párbaj nem számít. Ha mégis
+//   megmozdul, a jelzés visszavonódik (idle: false). Így a gép elől felállt játékos legfeljebb egy párbajt veszít (az
+//   elsőt, amikor még nem lehet tudni, hogy nincs ott), és a szünetre kerülésig (AfkSeconds) a többi nem számít.
 // A bot elérhetetlensége a játékot nem zavarja: egy figyelmeztető sor a naplóban, utána csendben újrapróbál.
 using System.Net.Http.Json;
 using CounterStrikeSharp.API;
@@ -88,7 +92,14 @@ public sealed partial class CS2HUNPlugin
                     {
                         duel.Active.Add(id);
                         _idleMs.Remove(id);
+                        // Mégis itt van: az AFK-jelzés visszavonva (a veresége számít).
+                        if (duel.IdleSignaled.Remove(id)) SignalIdle(duel, id, idle: false);
                         continue;
+                    }
+                    // Az előző párbajában is végig tétlen volt (a tétlen ideje onnan jön), és most is áll: AFK (IdleRules).
+                    if (IdleRules.IsAfk(_idleMs.GetValueOrDefault(id), now - start.At) && duel.IdleSignaled.Add(id))
+                    {
+                        SignalIdle(duel, id, idle: true);
                     }
                     if (_idleMs.GetValueOrDefault(id) + (now - start.At) >= limit * 1000L) idle.Add((player, duel));
                 }
@@ -210,15 +221,32 @@ public sealed partial class CS2HUNPlugin
     private void SignalDuelStart(ArenaDuel duel)
     {
         if (!IsHumanId(duel.A) || !IsHumanId(duel.B)) return;
+        // A kezdés ideje a szerver órája szerint, a naplósor alakjában: a bot ebből tudja, melyik párbajhoz tartozik egy
+        // ölés, ha a gyors visszavágó jelzése előbb ér oda, mint az előző ölés naplósora (arenaLog.js, 2026-12-05).
+        duel.StartClock = DateTime.Now.ToString("MM/dd/yyyy - HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture);
         SendDuelSignal(new Dictionary<string, object?>
         {
             ["type"] = "start",
             ["a"] = duel.A.ToString(),
             ["b"] = duel.B.ToString(),
             ["headshotOnly"] = duel.Loadout.Special == ArenaSpecial.HeadshotOnly,
-            // A kezdés ideje a szerver órája szerint, a naplósor alakjában: a bot ebből tudja, melyik párbajhoz tartozik egy
-            // ölés, ha a gyors visszavágó jelzése előbb ér oda, mint az előző ölés naplósora (arenaLog.js, 2026-12-05).
-            ["at"] = DateTime.Now.ToString("MM/dd/yyyy - HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
+            ["at"] = duel.StartClock,
+        });
+    }
+
+    // AFK-jelzés (ELO 2): a párbaj (a kezdése szerint) egyik játékosa nem mozdul (idle), vagy mégis megmozdult.
+    private void SignalIdle(ArenaDuel duel, ulong player, bool idle)
+    {
+        if (!IsHumanId(duel.A) || !IsHumanId(duel.B) || duel.StartClock == null) return;
+        if (idle) Logger.LogInformation("CS2HUN: aréna: {Name} az előző párbajában sem mozdult: ha most veszít, nem számít (AFK).", ArenaPlayer(player)?.PlayerName ?? "?");
+        SendDuelSignal(new Dictionary<string, object?>
+        {
+            ["type"] = "idle",
+            ["a"] = duel.A.ToString(),
+            ["b"] = duel.B.ToString(),
+            ["player"] = player.ToString(),
+            ["idle"] = idle,
+            ["at"] = duel.StartClock,
         });
     }
 

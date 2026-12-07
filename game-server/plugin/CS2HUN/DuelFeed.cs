@@ -3,9 +3,10 @@
 //
 // A bot a naplóból számolja a párbajokat (arenaRatings.js), és a friss eredményeket a memóriában tartja: a plugin
 // FeedSeconds másodpercenként lekéri (GET <ApiBase>/duels?after=<sorszám>), és mindkét játékosnak kiírja:
-//   [ CS2-HUN ] ELO: 1017 [+16 győzelem · +1 fejlövés] · Ленгер ellen
-//   [ CS2-HUN ] ELO: 984 [−16 vereség] · Rupa ellen
-// Ha a napi párkorlát miatt a párbaj nem számított, azt írja ki. A táblán lévő ELO-t is azonnal frissíti.
+//   [ CS2-HUN ] ELO: 1017 [+8 győzelem · +1 fejlövés · +2 sorozat] · Ленгер ellen
+//   [ CS2-HUN ] ELO: 984 [−8 vereség · −1 fejlövés] · Rupa ellen
+// Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2, DuelWatch.cs), a párbaj nem számított, azt írja ki. A
+// táblán lévő ELO-t is azonnal frissíti.
 //
 // Az első kéréskor csak a sorszámot veszi át (régi párbajokat nem ír ki); ha a bot újraindult (más „boot”), elölről
 // számol. Ha a bot nem válaszol, egyszer figyelmeztet a naplóban, és később újrapróbálja.
@@ -29,6 +30,9 @@ public sealed class DuelFeedItem
     [JsonPropertyName("gain")] public int Gain { get; set; }
     [JsonPropertyName("loss")] public int Loss { get; set; }
     [JsonPropertyName("bonus")] public int Bonus { get; set; }
+    // ELO 2 (2026-12-07): a vesztes AFK volt (nem számított), és a győztes sorozatbónusza (a Gain része).
+    [JsonPropertyName("afk")] public bool Afk { get; set; }
+    [JsonPropertyName("streakBonus")] public int StreakBonus { get; set; }
     [JsonPropertyName("winnerElo")] public int WinnerElo { get; set; }
     [JsonPropertyName("loserElo")] public int LoserElo { get; set; }
     // A megszerzett (védett) rang a párbaj után (0 = Silver I … 17 = Global Elite; a bot küldi, rangvédelem).
@@ -137,6 +141,12 @@ public sealed partial class CS2HUNPlugin
         var winnerName = winner?.PlayerName ?? duel.WinnerName ?? "?";
         var loserName = loser?.PlayerName ?? duel.LoserName ?? "?";
 
+        if (duel.Afk)
+        {
+            winner?.PrintToChat(Msg("cs2hun.duel_afk_win", loserName));
+            loser?.PrintToChat(Msg("cs2hun.duel_afk_loss"));
+            return;
+        }
         if (!duel.Rated)
         {
             winner?.PrintToChat(Msg("cs2hun.duel_unrated", loserName, pairLimit));
@@ -144,11 +154,20 @@ public sealed partial class CS2HUNPlugin
             return;
         }
 
-        // Külön szöveg a fejlövéses győzelemhez (egy beillesztett színes darab elé a színkódcsere szóközt tenne).
-        winner?.PrintToChat(duel.Bonus > 0
-            ? Msg("cs2hun.duel_win_bonus", duel.WinnerElo, duel.Gain - duel.Bonus, duel.Bonus, loserName)
-            : Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain, loserName));
-        loser?.PrintToChat(Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
+        // Külön szöveg a fejlövéshez és a sorozathoz (egy beillesztett színes darab elé a színkódcsere szóközt tenne).
+        var streak = Math.Max(0, duel.StreakBonus);
+        var win = Math.Max(0, duel.Gain - duel.Bonus - streak);
+        winner?.PrintToChat((duel.Bonus > 0, streak > 0) switch
+        {
+            (true, true) => Msg("cs2hun.duel_win_bonus_streak", duel.WinnerElo, win, duel.Bonus, streak, loserName),
+            (true, false) => Msg("cs2hun.duel_win_bonus", duel.WinnerElo, win, duel.Bonus, loserName),
+            (false, true) => Msg("cs2hun.duel_win_streak", duel.WinnerElo, win, streak, loserName),
+            _ => Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain, loserName),
+        });
+        // A fejlövés +1-ét a vesztes veszíti (ELO 2); ha a 0-s padló miatt kevesebbet veszít, csak az összeg.
+        loser?.PrintToChat(duel.Bonus > 0 && duel.Loss > duel.Bonus
+            ? Msg("cs2hun.duel_loss_bonus", duel.LoserElo, duel.Loss - duel.Bonus, duel.Bonus, winnerName)
+            : Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
 
         // Ranglépés (Arena/RankUp.cs): a bot küldi a párbaj előtti rangot is; régebbi bot esetén a tárolt rang.
         var before = duel.WinnerTierBefore ?? (winner != null && _stats.TryGetValue(winner.SteamID, out var old) ? old.Tier : null);

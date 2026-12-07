@@ -22,3 +22,15 @@ internal sealed record IdlePose(long At, float X, float Y, float Z, float Pitch,
         return diff > 180f ? 360f - diff : diff;
     }
 }
+
+// AFK-vereség (ELO 2, 2026-12-07; DuelWatch.cs): ha a vesztes ilyen, a párbaj nem számít az ELO-ba.
+internal static class IdleRules
+{
+    // Ennyi tétlenség után a párbajban (ha az előzőben is végig tétlen volt).
+    public const long UnratedAfterMs = 1000;
+
+    // carriedMs: az előző párbaj(ok)ból hozott tétlen idő (csak az kerül ide, aki egy párbajban végig nem mozdult; bármilyen
+    // mozdulat nullázza), idleInDuelMs: ebben a párbajban mióta áll. Az első tétlen párbaj még számít: akkor még nem
+    // tudható, hogy a játékos nincs ott, vagy csak vár (pl. egy szöget tart).
+    public static bool IsAfk(long carriedMs, long idleInDuelMs) => carriedMs > 0 && idleInDuelMs >= UnratedAfterMs;
+}
