@@ -744,6 +744,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         végső eset (`Matchmaker.cs`, 2026-11-10, átnézés): ember mindig emberrel párosul, ha van szabad, és a botot csak az
         kapja, akinek nem jutott ember (korábban a bot 1000 ELO-nak számított, így egy 1000 körüli játékos akkor is a botot
         kapta, ha egy másik ember is szabad volt). A középső kártyán bot ellen „(bot)” áll, nem ELO.
+        **Erőssége** (2026-12-07, a tulajdonos: „erősebb botokat”): `bot_difficulty 3` (profi; 0 könnyű, 1 normál, 2
+        nehéz) a `cs2hun-arena.cfg`-ben, minden pálya indulásakor; addig nem volt beállítva (a játék alapértéke). Csak az
+        ezután belépő botra hat, ezért a pályaváltáskor újra belépő bot már ilyen.
         **Pályaváltás után** (`Arena/BotFiller.cs`; 2026-11-10, a tulajdonos: „felléptem a szerverre, de nem akar bedobni
         egyik csapatba sem”): a bot a szerver indulása után belépett, de ha az ember a pályaváltáskor fent maradt, a bot
         nem jött vissza (a napló szerint 18:06-kor és 18:58-kor: „1 várakozó, 1 játékos (0 bot)” perceken át). A CS2 a
