@@ -457,7 +457,8 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   csak ott kell átírni. A bot `/támogatás` parancsa (`src/commands/tamogatas.js`) ugyanezekre a linkekre mutat.
 - **A szerver parancsai és szabályai** az oldalon a játékszerver saját listáját követik (`game-server/plugin/CS2HUN/lang/hu.json`,
   `cs2hun.help.*`, és `game-server/configs/Advertisement.json`); ha ott változik, itt is frissíteni kell. Az ELO szabályai
-  (1000-es kezdés, +1 a fejlövésért, nincs napi párkorlát, legalább 10 párbaj a toplistához) a bot
+  (0-s kezdés; ELO 2: beszoktatás az első 30 párbajban, a fejlövés +1-e a vesztestől, sorozatbónusz, az AFK-vereség nem
+  számít; nincs napi párkorlát, legalább 1 párbaj a toplistához) a bot
   `src/services/arenaRatings.js`-éből és az `.env` alapértékeiből jönnek (`ARENA_ELO_PAIR_DAILY_LIMIT`, `ARENA_TOPLIST_MIN_DUELS`).
 - **Képek**: a körök és a skin-ízelítő képei helyben vannak (`img/arena/`), a skinválasztó a WeaponPaints nyilvános képeit
   használja.

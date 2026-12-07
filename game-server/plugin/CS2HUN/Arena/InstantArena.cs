@@ -45,6 +45,10 @@ public sealed partial class CS2HUNPlugin
         public HashSet<ulong> Hurt { get; } = new();
         public HashSet<ulong> Active { get; } = new();
         public Dictionary<ulong, IdlePose> Pose { get; } = new();
+        // Akiről a botnak jeleztük, hogy AFK (ELO 2: ha ő veszít, nem számít; DuelWatch.cs).
+        public HashSet<ulong> IdleSignaled { get; } = new();
+        // A kezdés ideje a szerver órája szerint, a naplósor alakjában (a bot ebből tudja, melyik párbajról szól a jelzés).
+        public string? StartClock { get; set; }
         public bool Forfeited { get; set; }
         public ulong Other(ulong id) => id == A ? B : A;
     }

@@ -18,7 +18,8 @@
 // - POST /cs2-api/<ARENA_LOG_TOKEN>/duel (JSON, ugyanúgy védve): a plugin jelzései (arenaLog.js):
 //   { "type": "start", "a": SteamID64, "b": SteamID64, "headshotOnly": bool, "at": "12/05/2026 - 21:40:01.123" } – a
 //   párbaj kezdete („csak fejlövés” körben nem jár fejlövés-bónusz; az „at” a játékszerver órája, a naplósor alakjában), és { "type": "forfeit", "winner", "loser", "winnerName", "loserName", "id" } – a
-//   párbajból sérülten kilépő játékos vereség.
+//   párbajból sérülten kilépő játékos vereség, és { "type": "idle", "a", "b", "player", "idle": bool, "at" } – a párbaj (a
+//   kezdete az „at”) egyik játékosa meg sem mozdult (és az előzőben sem): ha ő veszít, a párbaj nem számít (ELO 2, AFK).
 const http = require('node:http');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -250,7 +251,7 @@ class ArenaLogReceiver {
   }
 }
 
-// A plugin jelzései (POST /cs2-api/<kulcs>/duel): a párbaj kezdete és a feladás (arenaLog.js).
+// A plugin jelzései (POST /cs2-api/<kulcs>/duel): a párbaj kezdete, az AFK-jelzés és a feladás (arenaLog.js).
 ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res, path) {
   const rest = path.slice(API_PREFIX.length);
   const slash = rest.indexOf('/');
@@ -290,6 +291,13 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
   if (body.type === 'start') {
     const ok = this.ingest.noteDuelStart({
       a: body.a, b: body.b, headshotOnly: body.headshotOnly === true, serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
+    });
+    this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
+    return;
+  }
+  if (body.type === 'idle') {
+    const ok = this.ingest.noteDuelIdle({
+      a: body.a, b: body.b, player: body.player, idle: body.idle !== false, serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
     });
     this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
     return;

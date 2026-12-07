@@ -900,6 +900,24 @@ Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 1
     && !new IdlePose(0, 0, 0, 0, 0, 359).Moved(new IdlePose(1, 0, 0, 0, 0, 1), 24, 3));
 var arenaDefaults = new ArenaConfig();
 Check("alapbeállítás: 30 mp tétlenség után szünet, a sérült kilépése feladás", arenaDefaults.AfkSeconds == 30 && arenaDefaults.ForfeitCounts);
+// AFK-vereség (ELO 2, 2026-12-07; Azu panasza: „pár mp AFK −60 ELO”): az előző párbajában is végig tétlen, és ebben is 1 mp-e áll.
+Check("AFK: az első tétlen párbaj még számít (nem hozott tétlen időt)", !IdleRules.IsAfk(0, 5000) && !IdleRules.IsAfk(0, 29_000));
+Check("AFK: az előzőben is végig tétlen, és most 1 mp-e áll → nem számít; 1 mp alatt még igen",
+    IdleRules.IsAfk(2500, 1000) && IdleRules.IsAfk(1, 8000) && !IdleRules.IsAfk(2500, 999) && !IdleRules.IsAfk(2500, 0));
+{
+    // Egy gép elől felállt játékos: párbajonként 3 mp-en belül megölik (a tétlen ideje gyűlik), 30 mp-nél szünetre kerül.
+    long carried = 0;
+    var counted = 0;
+    var unrated = 0;
+    while (carried < arenaDefaults.AfkSeconds * 1000L)
+    {
+        if (IdleRules.IsAfk(carried, 2500)) unrated += 1;
+        else counted += 1;
+        carried += 2500;
+    }
+    Check("AFK: a gép elől felállt játékos a szünetig 12 párbajból csak az elsőt veszíti el (régen mind a 12-t, kb. −60 ELO)",
+        counted == 1 && unrated == 11, $"{counted} számít, {unrated} nem");
+}
 
 // --- Bot páratlan létszámnál (BotFiller.cs; 2026-11-10: pályaváltás után nem jött vissza a bot, a tulajdonos egyedül várt) ---
 var filler = new BotFiller();

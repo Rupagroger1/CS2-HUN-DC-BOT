@@ -3,7 +3,7 @@
 // mind a négyet frissíteni kell. 2026-12-05 óta fokozatos (a tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver
 // Elite Masterig, utána már nehezedjen … szép fokozatosan, mint a játékban”): Silverben 40, Gold Novában 70, Master
 // Guardianben 90, Legendary Eagle-ben 110 pontonként, a Supreme 130, a Global Elite 150 ponttal feljebb (Gold Nova I 270-től,
-// Global Elite 1340-től); hozzá rangszorzó a pontokra (arenaRatings.js, scaledDelta). 2026-12-04 és 12-05 között: Silver I-től Silver Elite Masterig 50 pontonként (a
+// Global Elite 1340-től); 2026-12-05 és 12-07 között hozzá rangszorzó is volt a pontokra (az ELO 2 megszüntette, arenaRatings.js). 2026-12-04 és 12-05 között: Silver I-től Silver Elite Masterig 50 pontonként (a
 // tulajdonos: „az elején hamarabb, könnyebben lehessen rangot lépni, mondjuk Silver Elite Masterig, utána maradhat így”),
 // onnan 100 pontonként (Gold Nova I 350-től, Global Elite 1450-től). 2026-12-03 és 12-04 között 0-tól, végig 100
 // pontonként (a tulajdonos: „túl hamar lehet rangot lépni és túl hamar lehet lebukni”; a párbaj is lassabb, K = 16);
