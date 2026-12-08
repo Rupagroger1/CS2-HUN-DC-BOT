@@ -135,6 +135,9 @@ public sealed class PlayerStats
     [JsonPropertyName("wins")] public int Wins { get; set; }
     [JsonPropertyName("losses")] public int Losses { get; set; }
     [JsonPropertyName("ranked")] public bool Ranked { get; set; }
+    // ELO 3 (2026-12-08): a párosítás értéke, a bot rejtett tudásértéke (src/services/arenaSkill.js; a még nem játszotté
+    // 500). Régebbi bot esetén nincs: akkor a látható ELO.
+    [JsonPropertyName("mmr")] public int? Mmr { get; set; }
 }
 
 public sealed class PlayersResponse

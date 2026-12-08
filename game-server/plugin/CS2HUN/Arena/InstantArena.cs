@@ -96,9 +96,9 @@ public sealed partial class CS2HUNPlugin
         if (!ArenaOn) return;
         _matchmaker = new Matchmaker();
         // A tényleges párosítási beállítások a naplóba (2026-12-08 óta állandók, Matchmaker.cs).
-        Logger.LogInformation("CS2HUN: párosítás: a visszavágó előtt {Rematch:0.0} mp (sorozatban {Rematch2:0.0} mp), legfeljebb {Max:0.0} mp várakozás (utána bárki jöhet), {Priority:0.0} mp várakozás után elsőbbség, fair-várakozás {Gap:0.0} mp ({GapElo} ELO fölött), az új párbaj a halál után {Respawn:0.0} mp.",
+        Logger.LogInformation("CS2HUN: párosítás: a visszavágó előtt {Rematch:0.0} mp (sorozatban {Rematch2:0.0} mp), legfeljebb {Max:0.0} mp várakozás (utána bárki jöhet), {Priority:0.0} mp várakozás után elsőbbség, fair-ablak {GapBase} ELO + {GapGrowth} ELO/mp (a tudásérték szerint), az új párbaj a halál után {Respawn:0.0} mp.",
             _matchmaker.RematchWait(1) / 1000.0, _matchmaker.RematchWait(2) / 1000.0, Matchmaker.MaxWaitMs / 1000.0,
-            Matchmaker.PriorityWaitMs / 1000.0, Matchmaker.GapWaitMs / 1000.0, Matchmaker.GapElo, Math.Max(0.05f, Config.Arena.RespawnDelaySeconds));
+            Matchmaker.PriorityWaitMs / 1000.0, Matchmaker.GapBaseElo, Matchmaker.GapGrowthEloPerSec, Math.Max(0.05f, Config.Arena.RespawnDelaySeconds));
         // A WeaponPaints késleltetett, második skin-rátétele és a kés felvételekori cseréje ki (WeaponPaintsBridge: ettől
         // vette elő a játékos kétszer a fegyvert, ill. került kés a kézbe). Betöltés után (a WeaponPaints lehet, hogy utánunk
         // töltődik be) és minden pálya elején.
@@ -376,6 +376,12 @@ public sealed partial class CS2HUNPlugin
 
     private int ArenaElo(ulong id) => _stats.TryGetValue(id, out var stats) && stats.Elo is int elo ? elo : 0;
 
+    // A párosítás értéke (ELO 3, 2026-12-08): a bot tudásértéke (mmr); régebbi botnál a látható ELO; akit még nem ismer
+    // (épp belépett, a statisztikája még úton van), az új játékosok kezdőértéke (500), nem a 0 (így nem a legkezdőbbek ellen).
+    public const int ArenaMmrDefault = 500;
+
+    private int ArenaMmr(ulong id) => _stats.TryGetValue(id, out var stats) ? stats.Mmr ?? stats.Elo ?? ArenaMmrDefault : ArenaMmrDefault;
+
     // A várakozók közé. Csapatot (T) csak az kap, aki most lépett be (és még nem választott nézőt), vagy maga kért csapatot
     // (assignTeam): a néző és a csapat nélküli játékos (pl. az admin !hide után) a párbaj végén nem kerül vissza magától.
     private void JoinArena(CCSPlayerController player, bool assignTeam = false)
@@ -393,7 +399,7 @@ public sealed partial class CS2HUNPlugin
         var id = ArenaId(player);
         _idleBreak.Remove(id);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
-        _matchmaker.Enqueue(id, ArenaElo(id), null, NowMs, bot: player.IsBot, recent: RecentOpponents(id));
+        _matchmaker.Enqueue(id, ArenaMmr(id), null, NowMs, bot: player.IsBot, recent: RecentOpponents(id));
         SchedulePairing();
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
         if (!player.IsBot)
@@ -409,7 +415,7 @@ public sealed partial class CS2HUNPlugin
         if (!player.IsValid || _arenaList.Count == 0 || !InTeam(player)) return;
         var id = ArenaId(player);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
-        _matchmaker.Enqueue(id, ArenaElo(id), null, since, bot: player.IsBot, recent: RecentOpponents(id));
+        _matchmaker.Enqueue(id, ArenaMmr(id), null, since, bot: player.IsBot, recent: RecentOpponents(id));
     }
 
     private void LeaveArena(ulong id)
@@ -490,8 +496,8 @@ public sealed partial class CS2HUNPlugin
         // A /kihívás párjai előre (ChallengeSync.cs); aki a párjára vár, nem kap más ellenfelet.
         var (challengePairs, challengeHold) = ChallengePairing();
         var othersPlaying = _duelOf.Values.Any(d => !d.Over);
-        // A most párbajozó emberek ELO-ja: a fair párosításhoz (Matchmaker: érdemes-e pár mp-et várni egy közelebbire).
-        var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaElo(d.Key)).ToList();
+        // A most párbajozó emberek párosítási értéke: a fair párosításhoz (Matchmaker: érdemes-e pár mp-et várni egy közelebbire).
+        var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaMmr(d.Key)).ToList();
         // A várakozás kezdete: ha a pár mégsem kap arénát, ugyanezzel kerül vissza (lásd StartDuel).
         var since = _matchmaker.Ids.ToDictionary(id => id, id => _matchmaker.SinceOf(id) ?? now);
         var pairs = _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying, playingElos);
