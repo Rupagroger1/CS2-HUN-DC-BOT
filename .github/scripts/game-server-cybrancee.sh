@@ -1945,7 +1945,7 @@ other_runs_active() {
   jq -e --arg me "${GITHUB_RUN_ID:-0}" --argjson now "$(date +%s)" '[.workflow_runs[]?
       | select((.status == "in_progress"
                 or ((.status == "queued" or .status == "waiting" or .status == "pending")
-                    and ($now - ((.created_at // "1970-01-01T00:00:00Z") | fromdateiso8601) < 10800)))
+                    and (.created_at == null or ($now - (.created_at | fromdateiso8601) < 10800))))
                and ((.id | tostring) != $me))] | length > 0' <<<"$runs" > /dev/null 2>&1 || {
     jq -e '.workflow_runs | type == "array"' <<<"$runs" > /dev/null 2>&1 && return 1
     return 0

@@ -1544,6 +1544,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const other = await runScript(panel, { action: 'update', env: ENV });
     check('update: ha egy másik futás vár vagy dolgozik a szerveren, nem indít újra (a saját futása nem számít)', other.code === 0
       && /másik futás épp a szerveren dolgozik/.test(other.out) && panel.power.length === 0, other.out.slice(-800));
+    // 2026-12-08: egy feladat nélkül napok óta „queued” futás ne tiltson le mindent (3 óránál régebbi sorban állót nem számol).
+    panel.ghRuns = [{ id: 775, status: 'queued', created_at: '2026-01-01T00:00:00Z' }, { id: 777, status: 'in_progress' }];
+    const stale = await runScript(panel, { action: 'update', env: ENV, dryRun: true });
+    check('update: a 3 óránál régebben sorban álló futás nem számít', stale.code === 0 && !/másik futás épp/.test(stale.out)
+      && /DRY_RUN: a frissítő újraindítás kimarad/.test(stale.out) && panel.power.length === 0, stale.out.slice(-600));
     panel.ghRuns = [{ id: 777, status: 'in_progress' }, { id: 700, status: 'completed' }];
     const dry = await runScript(panel, { action: 'update', env: ENV, dryRun: true });
     check('update, próbafutás: nem indít újra', dry.code === 0 && /DRY_RUN: a frissítő újraindítás kimarad/.test(dry.out) && panel.power.length === 0, dry.out.slice(-600));
