@@ -16,10 +16,10 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | --- | --- |
 | `public/index.html` + `public/home.css` | a főoldal (`/`): a ferde piros penge két világra vágja a képernyőt (balra/fent Community, jobbra/lent 1v1 Arena), középen a „CS2 / HUN” felirat, mindkét oldalon élő adat; alatta röviden a márka három projektje. Lásd lent *A főoldal* |
 | `public/kozosseg.html` + `public/community.css` | a Community oldal (`/kozosseg`): bemutatkozás a Discord-szerver élő kártyájával, a közösség értékei, a CS2 HUN bot fülekkel váltható bemutatója, aktivitási toplista, GYIK és szabályzat. Lásd lent *Community* |
-| `public/1v1.html` + `public/arena.css` | az 1v1 Arena oldal (`/1v1`): élő szerverkártya (állapot, pálya, létszám, a cím egy kattintással másolható, csatlakozás), szerverinformációk, a létra és a négy kör, a most futó pálya és a pályaszavazás, ELO-toplista, rangok, csatlakozási útmutató, parancsok, szabályok, skinek; lásd lent *Az 1v1 oldal* |
+| `public/1v1.html` + `public/arena.css` + `public/arena-hub.css` + `public/arena-hub.js` | az 1v1 Arena oldal (`/1v1`; 2026-12-07 óta teljesen új): az első képernyőn élő állapot, dobogó és a saját statisztikád (játékoskeresővel), alatta a toplista a heti, a legaktívabb és a legtöbbet játszó játékosokkal, a most futó arénák és a párbajfolyam, számok, tudnivalók; bármely névre kattintva a játékos adatlapja becsúszik. Lásd lent *Az 1v1 oldal* |
 | `public/1v1-toplista.html` | az 1v1 Aréna saját toplistája (`/1v1-toplista`, 2026-12-05): az első 50 játékos ELO szerint, a toplistások száma, a szezon visszaszámlálása. A Discord 1v1-kártyájának „Toplista” gombja ide visz. Stílusa a `toplista.css` végén (`.tsingle`), lásd lent *Az 1v1 oldal* → Toplista |
 | `public/styles.css` | a közös dizájnrendszer: színek és betűk (`:root`), felső sáv és teljes képernyős menü, gombok, panelek, szekciófejlécek, címkék, állapotjelző, lenyílók, számsor, záró felhívás, aloldal-keret (`.doc`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
-| `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a főoldal kettéválásának állapota (`data-active`) és billentyűi, a bot-bemutató fülei, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, az aréna állapota, címe és ELO-toplistája (rangokkal, a nevek a játékosprofilra mutatnak), a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel, a legaktívabbak profilképei. A profiloldal a `window.cs2hun` segédeit használja |
+| `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a főoldal kettéválásának állapota (`data-active`) és billentyűi, a bot-bemutató fülei, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, az aréna állapota, címe és ELO-toplistája (rangokkal, a nevek a játékosprofilra mutatnak), a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel, a legaktívabbak profilképei. A profiloldal a `window.cs2hun` segédeit használja. Minden lekérés után `cs2hun:stats` eseményt küld (`detail`: `{ data, now, stale, liveStale }`, hibánál `{ error: true }`), és a `window.cs2hun.stats`-ba is beteszi: az `arena-hub.js` ebből dolgozik, külön nem kér le semmit |
 | `public/jatekos.html` + `public/player.css` + `public/player.js` | a játékosprofil (`/jatekos/<slug>`) sablonja és szkriptje; magában a `/jatekos` kezdőoldal. Lásd lent *Játékosprofilok* |
 | `public/boot.js` | azonnal fut: `js` osztály + mozgás-mód (`data-motion`, `data-calm`), a főoldal nyitóanimációjának módja (`data-intro`) és az évszak – ettől nem villan fel a tartalom betöltéskor; kikapcsolt animációknál az oldalátmenetet is átugorja |
 | `public/img/bot/*.webp` | a bot saját kártyái (rang, kredit, szintlépés) a bot-bemutatóhoz: az `assets/kartyak-bemutato.png` kivágásai, kicsinyítve |
@@ -394,24 +394,72 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 A CS2 HUN | 1v1 Aréna szerver oldala (a szerver beállítása: `docs/1v1-szerver.md`). A főoldal 1v1 Arena fele ugyanebből az
 adatból dolgozik (`site.js`, `data-arena-*`).
 
+**Újratervezés (2026-12-07, a tulajdonos kérése):** kevés szöveg, élő adat, egyedi CS2 HUN arculat. Az első képernyőn három
+kártya (`.hub-deck`): **élő állapot** (`[data-arena]`: online/offline, létszám a helyekhez, telítettség – Üres, Csendes, Élénk,
+Pörgős, Telt ház –, a pálya, párbajok az elmúlt órában és napon, ki van fent), **dobogó** (az első három) és **Te** (a saját
+statisztikád). Alatta: toplista mellékes listákkal (`#toplista`), a most futó arénák és a párbajfolyam (`#arenak`), számok
+(`#szamok`), tudnivalók (`#tudnivalok`: három lépés, rangok, ELO, körök, parancsok, szabályok, VIP, skinek). A rajzolás az
+`arena-hub.js`-ben (a `site.js` `cs2hun:stats` eseményéből, külön lekérés nélkül), a stílus az `arena-hub.css`-ben; animáció
+csak `transform`/`opacity` (a csökkentett mozgás és az animációkapcsoló kikapcsolja). Az előző oldal a git-előzményben van.
+A régi horgonyok megmaradtak (`#szerver`, `#palyak`, `#utmutato`, `#hogyan-mukodik`, `#korok`, `#elo`, `#rangok`,
+`#parbajok`, `#parancsok`, `#szabalyok`, `#vip`, `#skinek`), így a régi linkek a megfelelő részre visznek.
+
 - **Élő állapot**: a bot a pillanatképben (`/api/push`) egy `arena` mezőt is küld: `{ address, state, name, map, players,
   maxPlayers, checkedAt, lastOnlineAt }` (`state`: `online` | `offline` | `unknown`), vagy `null`, amíg a botnál nincs megadva
-  az `ARENA_SERVER_ADDRESS`. A fent lévő játékosok nevei szándékosan nincsenek benne (azok csak a Discordon látszanak). A
+  az `ARENA_SERVER_ADDRESS`. A fent lévők listája 2026-12-07 óta (a tulajdonos kérése) az élő adatban van (`arena.roster`,
+  lásd lent *Most az arénákban*). A
   `site.js` ebből tölti ki a dobozokat (`[data-arena]`, `data-state`: `loading` | `soon` | `online` | `offline` | `unknown`);
   15 percnél régebbi pillanatképnél „Ismeretlen”, és ha az adat nem érhető el (pl. a Cloudflare épp nem futtatja a
   függvényeket), szintén „Ismeretlen”. „Hamarosan” állapotban (nincs szerver) a Csatlakozás gombok a Discordra visznek.
   **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
   VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „30 / 30 +1 foglalt” (`site.js`:
   `playersText`; a Discord-kártyán „30 / 30 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
-- **Toplista** (`/1v1#toplista`, a játék TAB-táblájának mintájára): a pillanatkép `arena.top` mezője. A bot 2026-12-05 óta
-  az első 50 játékost küldi és a toplistások számát (`arena.ranked`); az `/1v1` és a `/toplista` oldal az első 10-et mutatja,
+- **Toplista** (`/1v1#toplista`): a pillanatkép `arena.top` mezője. A bot 2026-12-05 óta
+  az első 50 játékost küldi és a toplistások számát (`arena.ranked`); az `/1v1` az első 10-et mutatja („Mind az 50” gombbal
+  kinyitható), a `/toplista` oldal az első 10-et,
   a külön **`/1v1-toplista`** oldal (`data-arena-limit="50"`) mind az 50-et, fölötte „63 játékos a toplistán”
   (`data-arena-ranked`). A menüben ezen az oldalon az „1v1 Aréna” a jelölt, a láblécben az „ELO-toplista” ide mutat. Egy sor:
-  `{ rank, name, elo, wins, losses, slug }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). A név a profilra
-  mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg nem jelenik meg** (a tulajdonos
-  döntése, 2026-11-01): helyezés, név, rang (az ELO-ból) és ELO. A név az összekötött tag Discord-neve (a
+  `{ rank, name, elo, tier, wins, losses, slug, vip }` (a `slug` a játékosprofil címe, ha van; SteamID nincs benne). 2026-12-07
+  óta még: `delta24` (ELO-változás 24 óra alatt), `prevRank` (a 24 órával korábbi helyezés; `null`: új a listán, „ÚJ”),
+  `hs` (a fejlövéses győzelmek aránya, %), `weapon` (a legtöbb győzelmet hozó fegyver), `playtime` (játékidő, mp), a
+  dobogósoknál `avatarUrl` (csak összekötött, nem rejtett tag Discord-képe). Az `/1v1` oszlopai: helyezés és mozgás (▲/▼/ÚJ),
+  játékos, ELO (és a 24 órás változás), Gy–V, arány (sávval), HS, játékidő; keskeny képernyőn a kevésbé fontosak eltűnnek.
+  A név a profilra mutat (`/jatekos/<slug>`). **A győzelem–vereség mérleg 2026-12-07 óta látszik** (a tulajdonos kérése;
+  2026-11-01 és 12-07 között szándékosan nem). A név az összekötött tag Discord-neve (a
   `WEBSITE_HIDDEN_USER_IDS`-ben lévőké „Rejtett tag”), a többieké a játékbeli név (linket tartalmazó név helyett „Játékos
-  (link a névben)”). A `site.js` textContent-ként írja be. A rangsávon a toplista első helyezettje is látszik.
+  (link a névben)”). A `site.js` és az `arena-hub.js` textContent-ként írja be. A rangsávon a toplista első helyezettje is látszik.
+- **Dobogó** (`[data-hub-podium]`): az első három arany, ezüst és bronz talapzaton, profilképpel (ha van), alatta „X ponttal
+  vezet Y előtt”. Csak akkor rajzolódik újra, ha a három vagy az ELO-juk változott (a talapzat ilyenkor újra felnő).
+- **Te** (`[data-hub-you]`): belépve (a közös Steam-belépés, `/api/account`) a saját helyezésed, ELO-d, Gy–V, arányod,
+  HS-ed és játékidőd (`/api/arena/profile`), gombbal az adatlaphoz és a profilhoz; belépés nélkül három lépés és a belépés
+  gombja; ha még nincs profilod (kevés párbaj), egy mondat. Alatta játékoskereső (`/api/arena/players`, csak az első
+  fókuszkor kéri le; ékezet és kis-nagybetű nélkül, nyilakkal és Enterrel).
+- **Mellékes listák** a toplista mellett (`arena.boards`, az 5 perces pillanatképben): *A hét legjobbjai* (`week`: a hét –
+  hétfő 0:00, magyar idő – óta szerzett ELO, a számított győzelmek és vereségek), *Legaktívabbak* (`active`: az elmúlt 7 nap
+  párbajai, a nem számítók is), *Legtöbbet játszók* (`playtime`: játékidő), mindegyik legfeljebb 5. Egy elem:
+  `{ name, slug, vip, elo, tier, rank }` + `delta, wins, losses` / `duels` / `seconds`; a név ugyanúgy, mint a toplistán. A
+  bot a párbajnaplóból számolja (`src/services/arenaSiteStats.js`): az elmúlt 7 nap párbajai a memóriában vannak, frissítéskor
+  csak az új sorokat kéri le; a szezon játékosonkénti adata (fejlövés, fegyver) egy csoportosított lekérdezés, 4 percig megőrizve.
+- **Most az arénákban** (`#arenak`, az élő adatból, 30 mp-enként): `arena.roster: [{ name, slug, elo, tier, rank, vip, since,
+  arena }]`, arénánként párba rendezve (az üres hely: „bot vagy új ellenfél”). A forrás a játékszerver pluginja: 3 mp-enként
+  elküldi az arénákban (T vagy CT) lévők SteamID-jét (`challenges?online=…`, `docs/1v1-szerver.md`), a nézők és az `!afk`-ban
+  lévők nincsenek benne; az aréna száma az A2S-lista pontszámából jön (név szerint párosítva, azonos nevűeknél nincs). Rejtett
+  tag: „Rejtett tag” profil nélkül, ismeretlen: „Új játékos”. Ha a plugin 20 mp-nél régebben jelentkezett, `null` (nem
+  tudjuk), ilyenkor nincs lista. SteamID nincs benne. Mellette: `arena.activity: { hour, day, players }` – párbajok az elmúlt
+  órában és 24 órában (az élő kártya sorai). Alatta a párbajfolyam (`#parbajok`).
+- **Számok** (`#szamok`): `arena.stats: { duels, headshots, day, week, players24, players7, playtimeSeconds }` – a szezon
+  párbajai és fejlövés-aránya (%), párbajok 24 óra alatt és a héten, aktív játékosok 24 óra és 7 nap alatt, összes játékidő;
+  alatta a pályák (`#palyak`).
+- **Játékidő** (a bot oldala: `src/services/arenaPresence.js`, az `arena_playtime` tábla a tulajdonos jóváhagyásával): két
+  egymás utáni plugin-jelzés közti időt annak írjuk jóvá, aki mindkettőben fent volt; a 20 mp-nél hosszabb kiesés (újraindulás,
+  hálózati hiba) nem számít. 2 percenként (és leálláskor) mentve. Kezdőérték (egyszer, a bevezetéskor; a tulajdonos döntése:
+  „becsléssel”): a megőrzött párbajnaplóból, ülésenként (5 percnél kisebb szünet egy ülés, plusz 1 perc a belépésre), külön
+  oszlopban (`estimated_seconds`), így látszik, mennyi a becslés. A kijelzett érték a mért és a becsült összege.
+- **Játékos-adatlap** (`<dialog data-hub-drawer>`): az oldalon bármely játékosnévre kattintva (sima kattintás; Ctrl- vagy
+  középső kattintás a profiloldalt nyitja) jobbról, telefonon alulról becsúszik: helyezés, ELO, Gy–V gyűrű, HS, fegyver,
+  játékidő, ELO-görbe, legutóbbi párbajok, link a teljes profilra. Adat: `GET /api/arena/profile?slug=<slug>` →
+  `{ ok, slug, rank, total, profile }` (a profiloldal adata, SteamID nélkül), a böngészőben és a peremen 2 percig
+  gyorsítótárazott; csak kattintásra kér. Esc, a háttér vagy a bezárás gomb zárja.
 - **Visszaszámlálás a következő szezonig** (`[data-season-countdown]`, az `/1v1#toplista`-n és a `/toplista` ELO-oszlopában):
   amíg a következő ELO-szezon nem indult el, a bot a pillanatképben küldi: `arena.nextSeason: { label, startsAt }`
   (`src/services/arenaRatings.js`: `nextSeason`, a kezdet az `ARENA_SEASON_START`). A doboz a kezdés napját és óráját
@@ -433,20 +481,20 @@ adatból dolgozik (`site.js`, `data-arena-*`).
   20 mp-ig gyorsítótárazott – a késés így legfeljebb kb. egy perc. A taglétszám és a toplisták továbbra is az 5 perces
   pillanatképből jönnek. 10 percnél régebbi élő adatnál (pl. a bot újraindul) csak a pillanatkép számít. A Cloudflare a
   játékszervert közvetlenül (UDP-n, A2S) nem tudja lekérdezni, WebSocket pedig a tulajdonos döntése szerint nincs.
-- **Pályák** (`#palyak`): a most futó pálya élőben (a pillanatkép `arena.map`), mellette a pályaváltás módja (15 perces pályák,
-  `rtv`, `nominate`, `!nextmap`, `!maps`). Alatta **az elmúlt 30 nap pályái** (`[data-arena-maps]`, 2026-11-15): a bot a
+- **Pályák** (`#palyak`, a *Számok* alatt): a most futó pálya élőben (a pillanatkép `arena.map`, az élő kártyán), a
+  pályaváltás módja a parancsok között (15 perces pályák, `rtv`, `nominate`, `!nextmap`, `!maps`). **Az elmúlt 30 nap pályái** (`[data-arena-maps]`, 2026-11-15): a bot a
   lekérdezések során látott pályákat jegyzi fel (`src/services/arenaServer.js`: `noteMap`, az `app_state` táblában
   `arena_map_history` kulccsal, pályaváltáskor mentve), és a pillanatképben küldi: `arena.maps: [{ name, label, lastSeenAt }]`
   (olvasható névvel, név szerint, egy név egyszer). A most futót az élő adat pályaneve jelöli („Most fut”), a többinél
   „Utoljára: 3 napja”. Képek nincsenek: a Workshop-gyűjtemény azonosítója csak a játékszerver panelján van
   (`docs/1v1-szerver.md`: `set-collection`), a bot nem ismeri; ha egyszer a bot `.env`-jébe kerül, a Steam nyilvános
   `GetCollectionDetails` / `GetPublishedFileDetails` API-ja kulcs nélkül megadja a teljes listát képekkel.
-- **Ugrósáv** (`.jumpnav`, a hero alatt): Játékmód · Pályák · Toplista · Rangok · Csatlakozás · VIP · Skinek. A felső sáv alatt
+- **Ugrósáv** (`.jumpnav`, a hero alatt): Élő · Toplista · Arénák · Számok · Tudnivalók. A felső sáv alatt
   ragad (a `body.has-jumpnav` a szekciók `scroll-margin-top`-ját a sáv magasságával megnöveli), telefonon vízszintesen
   görgethető (a jobb széle elhalványul), az aktív részt `aria-current` jelöli. Új szekciónál a sávba is vedd fel.
 - **VIP** (`#vip`, 2026-11-15, a tulajdonos döntése: a VIP a támogatók köszönete, játékbeli előny nélkül): a négy előny a bot
   köszönőüzenetének listája (`src/services/vipWelcome.js`, `VIP_PERKS`), a foglalt helyek száma a
-  `game-server/configs/slots.json`-ból (30 + 2; 2026-12-03-ig 20 + 2) – ha ott változik, itt (a szerverinformációk „Helyek” cellájában és a
+  `game-server/configs/slots.json`-ból (30 + 2; 2026-12-03-ig 20 + 2) – ha ott változik, itt (a *Tudnivalók* VIP-kártyáján és a
   `tamogatas.html`-ben) is. A támogatás a Patreonon megy (a #189 óta: `/tamogatas`, rövid link `/patreon`); a VIP-rész gombja
   a `/tamogatas` oldalra visz.
 - **Egyszeri támogatás és skin-adomány** (`/tamogatas#modok`, 2026-11-17, a tulajdonos kérése: jutalom nélkül is lehessen
@@ -475,7 +523,8 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   alapból 10), és nincs a `WEBSITE_HIDDEN_USER_IDS`-ben. Tartalma (a tulajdonos döntése): név és kép (összekötött tagnál a
   Discord-név és -kép, egyébként a játékbeli név), ELO, rang, helyezés, legjobb ELO, párbajok száma, a 90 napos ELO-görbe
   (napi záróértékek, rámutatásra a nap értéke, táblázatban is) és a legutóbbi 10 párbaj (ellenfél, fegyver, fejlövés, ±ELO).
-  **Győzelem–vereség összesítés nincs.** A cím nem a SteamID, hanem egy 10 jegyű kód: `HMAC-SHA256(WEBSITE_SYNC_TOKEN,
+  2026-12-07 óta (a tulajdonos kérése) a győzelmek és a vereségek száma, a győzelmi arány, a fejlövés-arány, a kedvenc
+  fegyver és a játékidő is (`[data-p-stats]`, `player.js`: `renderStats`; a törzsben `wins, losses, hs, weapon, playtime`). A cím nem a SteamID, hanem egy 10 jegyű kód: `HMAC-SHA256(WEBSITE_SYNC_TOKEN,
   'cs2hun-profile:' + SteamID)` első 10 hexa jegye (`src/services/arenaProfileSlug.js`) – állandó, de a SteamID nem fejthető
   vissza belőle. A profilok nem kerülnek a keresőkbe (`noindex`), és a sitemapben sincsenek.
 - **Feltöltés**: a bot 5 percenként (és másfél perccel indulás után) összegyűjti a profilokat, és csak a változottakat tölti
@@ -508,5 +557,7 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   böngészőben és a peremen 5 percig gyorsítótárazott, és csak az első kattintáskor kéri le az oldal (`player.js`:
   `setupSearch`); a keresés a böngészőben fut, ékezet és kis-nagybetű nélkül, a név elején kezdődő találatok előbb,
   legfeljebb 12 sor, Enterre az első találat. JS nélkül a kereső rejtve marad.
-- **Próba**: `node scripts/website-test/arena-site.mjs` (a weboldal oldala: végpontok memóriás SQLite-tal, kamu Steam) és
-  `node scripts/website-test/arena-website.js` (a bot oldala: kamu Discord, kamu weboldal).
+- **Próba**: `node scripts/website-test/arena-site.mjs` (a weboldal oldala: végpontok memóriás SQLite-tal, kamu Steam),
+  `node scripts/website-test/arena-website.js` (a bot oldala: kamu Discord, kamu weboldal) és
+  `node scripts/arena-test/site-stats.js` (az 1v1 oldal új adatai: játékidő, kik vannak fent, heti és aktív lista,
+  helyezésváltozás, dobogó, virtuális órával).

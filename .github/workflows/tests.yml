@@ -105,6 +105,9 @@ jobs:
       - name: 1v1 ELO (kamu naplósorok, napló-fogadó a gépen, toplista, profil)
         run: node scripts/arena-test/elo.js
 
+      - name: 1v1 weboldal adatai (játékidő, kik vannak fent, heti és aktív lista, helyezésváltozás; virtuális óra)
+        run: node scripts/arena-test/site-stats.js
+
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)

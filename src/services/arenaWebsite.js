@@ -11,9 +11,9 @@
 //    ARENA_TOPLIST_MIN_DUELS párbaja van, kivéve a rejtett tagokat. A címben (cs2hun.hu/jatekos/<slug>) a SteamID helyett
 //    egy rövid lenyomat áll (a titokkal képzett HMAC), így a SteamID nem kerül ki. A profilban: név, Discord-szint és -kép
 //    (összekötött tagnál), ELO, legjobb ELO, párbajok száma, a 90 napos ELO-görbe (napi zárás) és az utolsó 8 párbaj.
-//    A győzelem–vereség mérleg szándékosan nincs benne (a tulajdonos döntése). Csak a megváltozott profil megy fel.
-//    2026-12-07 óta (a tulajdonos kérése: győzelmi arány, játékidő) a profilban a győzelmek és vereségek száma, a
-//    fejlövés-arány, a kedvenc fegyver és a játékidő is (arenaSiteStats.js, arenaPresence.js).
+//    Csak a megváltozott profil megy fel. A győzelem–vereség mérleg eleinte szándékosan nem volt benne; 2026-12-07 óta
+//    (a tulajdonos kérése: győzelmi arány, játékidő) a profilban a győzelmek és vereségek száma, a fejlövés-arány, a
+//    kedvenc fegyver és a játékidő is (arenaSiteStats.js, arenaPresence.js).
 // 1b. Az élő adat aréna-részében (2026-12-07): roster – kik vannak most az arénákban (a plugin 3 mp-enkénti jelzéséből,
 //    SteamID szerint; az aréna száma az A2S-lekérdezés pontszámából, név szerint párosítva), és activity – a párbajok
 //    száma az elmúlt órában és 24 órában. A név ugyanúgy, mint a toplistán (rejtett tagnál „Rejtett tag”).

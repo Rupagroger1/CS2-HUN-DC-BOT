@@ -73,9 +73,9 @@
   <link rel="stylesheet" href="/styles.css?v=8e24c29a63">
   <link rel="stylesheet" href="/arena.css?v=aaaeb3a5db">
   <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
-  <link rel="stylesheet" href="/arena-hub.css">
-  <script src="/site.js?v=c2cdde0f18" defer></script>
-  <script src="/arena-hub.js" defer></script>
+  <link rel="stylesheet" href="/arena-hub.css?v=c1a253fd71">
+  <script src="/site.js?v=e6c2df1c5a" defer></script>
+  <script src="/arena-hub.js?v=d5e9d8d3dd" defer></script>
 </head>
 <body class="page-arena page-hub has-jumpnav">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -171,10 +171,10 @@
         <div class="hub-head">
           <div class="hub-head__copy">
             <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><span>1v1 Arena</span></nav>
-            <h1 class="hub-title" id="hub-title"><span class="hub-title__pre">CS2 HUN</span> 1v1 <em>Aréna</em></h1>
-            <p class="hub-lead">Egy az egy ellen, várakozás nélkül. Élő állás, toplista és a saját számaid, percre frissen.</p>
+            <h1 class="hub-title" id="hub-title"><span class="sr-only">CS2 HUN </span>1v1 <em>Aréna</em></h1>
           </div>
           <div class="hub-connect">
+            <p class="hub-lead">Egy az egy ellen, várakozás nélkül. Élő állás, toplista és a saját számaid, percre frissen.</p>
             <a class="btn btn--primary btn--lg hub-connect__go" href="/1v1#csatlakozas" data-connect>
               <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>
               <span data-arena-connect-label>Csatlakozás a szerverhez</span>
@@ -194,7 +194,7 @@
         <div class="hub-deck">
           <!-- A) Élő állapot: online/offline, létszám a helyekhez, telítettség, párbajok az elmúlt órában és napon, és hogy
                kik vannak fent (a plugin 3 mp-es jelzéséből; csak friss élő adatnál). -->
-          <article class="hub-live panel hud" data-arena data-state="loading" aria-labelledby="live-title">
+          <article class="hub-live panel hud" id="szerver" data-arena data-state="loading" aria-labelledby="live-title">
             <header class="hub-card__head">
               <h2 class="hub-card__title" id="live-title">Élő</h2>
               <span class="status" data-arena-badge>Betöltés</span>
@@ -206,8 +206,8 @@
             <div class="slots hub-live__slots" data-arena-slots aria-hidden="true"></div>
             <dl class="hub-live__facts">
               <div><dt>Pálya</dt><dd data-arena-map>–</dd></div>
-              <div><dt>Párbaj · 1 óra</dt><dd data-hub-act="hour">–</dd></div>
-              <div><dt>Párbaj · 24 óra</dt><dd data-hub-act="day">–</dd></div>
+              <div><dt>Elmúlt óra</dt><dd><b data-hub-act="hour">–</b> <small>párbaj</small></dd></div>
+              <div><dt>Elmúlt nap</dt><dd><b data-hub-act="day">–</b> <small>párbaj</small></dd></div>
             </dl>
             <div class="hub-live__who">
               <p class="hub-mini__title">Most az arénákban</p>
@@ -226,9 +226,9 @@
               <span class="hub-season" data-arena-season>ELO-toplista</span>
             </header>
             <ol class="pod" data-hub-podium>
-              <li class="pod__step pod__step--2 is-empty"><span class="pod__place">2</span></li>
-              <li class="pod__step pod__step--1 is-empty"><span class="pod__place">1</span></li>
-              <li class="pod__step pod__step--3 is-empty"><span class="pod__place">3</span></li>
+              <li class="pod__step pod__step--2 is-empty"><div class="pod__block"><span class="pod__place">2</span></div></li>
+              <li class="pod__step pod__step--1 is-empty"><div class="pod__block"><span class="pod__place">1</span></div></li>
+              <li class="pod__step pod__step--3 is-empty"><div class="pod__block"><span class="pod__place">3</span></div></li>
             </ol>
             <p class="hub-podium__lead" data-hub-lead>&nbsp;</p>
             <a class="textlink hub-podium__all" href="#toplista">Teljes toplista <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
@@ -242,7 +242,11 @@
               <span class="hub-you__rank" data-hub-you-rank></span>
             </header>
             <div class="hub-you__guest">
-              <p class="hub-you__text">Lépj be Steammel, és itt látod a saját helyezésed, ELO-d, győzelmi arányod és a játékidőd.</p>
+              <ol class="hub-you__how">
+                <li><b>01</b>Lépj be Steammel</li>
+                <li><b>02</b>Párbajozz: 10 párbaj után a toplistán vagy</li>
+                <li><b>03</b>Itt látod a helyezésed, ELO-d, győzelmi arányod és a játékidőd</li>
+              </ol>
               <button class="btn btn--dark hub-you__login" type="button" data-hub-login>
                 <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>Belépés Steammel
               </button>
@@ -361,9 +365,10 @@
           <li class="tile" data-reveal><b class="tile__n" data-hub-stat="players7">–</b><span class="tile__l">aktív játékos (7 nap)</span></li>
           <li class="tile" data-reveal><b class="tile__n" data-hub-stat="ranked">–</b><span class="tile__l">játékos a toplistán</span></li>
           <li class="tile" data-reveal><b class="tile__n" data-hub-stat="headshots">–</b><span class="tile__l">fejlövéses győzelem</span></li>
+          <li class="tile" data-reveal><b class="tile__n" data-hub-stat="players24">–</b><span class="tile__l">játékos 24 óra alatt</span></li>
           <li class="tile tile--wide" data-reveal><b class="tile__n" data-hub-stat="playtime">–</b><span class="tile__l">játékidő összesen</span></li>
         </ul>
-        <div class="maplist" data-arena-maps hidden>
+        <div class="maplist" id="palyak" data-arena-maps hidden>
           <h3 class="maplist__title">Pályák az elmúlt 30 napból <span class="maplist__count" data-arena-maps-count></span></h3>
           <ul class="maplist__grid" data-arena-maps-list></ul>
           <p class="maplist__note">Egy pálya 15 percig fut, utána szavazás jön (<code class="code">rtv</code>, <code class="code">nominate</code>). A teljes lista a játékban: <code class="code">!maps</code>.</p>
@@ -382,7 +387,7 @@
             <h2 class="section__title" id="tudnivalok-title">Három lépés <em>az arénáig.</em></h2>
           </div>
         </header>
-        <ol class="steps">
+        <ol class="steps" id="utmutato">
           <li class="step panel" data-reveal><span class="step__n">01</span><h3>Indítsd a CS2-t</h3><p>Ingyenes, csak a játék kell hozzá.</p></li>
           <li class="step panel" data-reveal><span class="step__n">02</span><h3>Csatlakozás</h3><p>Fent a gombbal, a Discordon a <code class="code">/1v1</code> paranccsal, vagy a konzolban: <code class="code">connect</code> + a cím.</p></li>
           <li class="step panel" data-reveal><span class="step__n">03</span><h3>Párbajozz</h3><p>Azonos fegyver, hozzád illő ellenfél, minden győzelem ELO-t ér. A párbaj után rögtön jön a következő.</p></li>
@@ -409,7 +414,7 @@
           </ol>
         </div>
 
-        <div class="faq">
+        <div class="faq" id="hogyan-mukodik">
           <details class="faq__item panel">
             <summary>Mind a 18 rang ELO-határa <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <div class="faq__body">
@@ -522,7 +527,7 @@
 
   <!-- A játékos adatlapja (arena-hub.js): egy sorra vagy névre kattintva nyílik, a /api/arena/profile adataiból. -->
   <dialog class="drawer" data-hub-drawer aria-labelledby="drawer-name">
-    <div class="drawer__panel">
+    <div class="drawer__panel" tabindex="-1" autofocus>
       <button class="drawer__close icon-btn" type="button" data-hub-close aria-label="Bezárás">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>

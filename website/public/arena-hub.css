@@ -5,6 +5,11 @@
    Akadásmentesség (README): animáció csak transform és opacity, semmi nem fut folyamatosan, nincs backdrop-filter,
    nincs görgetéshez kötött számolás; a html[data-motion="off"] mindent kikapcsol (styles.css). */
 
+/* A hidden attribútum mindig rejtsen (a .textlink, .btn saját display-e ne írja felül). */
+.page-hub [hidden] {
+  display: none !important;
+}
+
 .page-hub {
   --gold-1: #ffd36a;
   --silver-1: #d5dbe5;
@@ -59,21 +64,26 @@
 }
 
 .hub-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
   gap: 18px 32px;
-  margin-bottom: clamp(20px, 2.6vw, 32px);
+  margin-bottom: clamp(18px, 2.2vw, 28px);
+}
+
+@media (max-width: 1100px) {
+  .hub-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .hub-head .crumbs {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .hub-title {
   margin: 0;
-  font: 900 clamp(54px, 7.6vw, 116px)/0.84 var(--display);
+  font: 900 clamp(54px, 7vw, 108px)/0.84 var(--display);
   text-transform: uppercase;
 }
 
@@ -82,36 +92,48 @@
   color: var(--red);
 }
 
-.hub-title__pre {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  font: 600 14px/1 var(--display);
-  letter-spacing: 0.24em;
-  color: var(--red);
-}
-
-.hub-title__pre::before {
-  content: "";
-  width: 18px;
-  height: 2px;
-  background: currentColor;
-  transform: skewX(var(--blade));
-}
-
 .hub-lead {
-  max-width: 46ch;
-  margin: 14px 0 0;
+  flex-basis: 100%;
+  max-width: 52ch;
+  margin: 0 0 4px;
   color: var(--text-2);
-  font-size: clamp(16px, 1.3vw, 18px);
+  font-size: clamp(15px, 1.2vw, 17px);
 }
 
 .hub-connect {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
   gap: 10px;
+  max-width: 720px;
+}
+
+@media (max-width: 1100px) {
+  .hub-connect {
+    justify-content: flex-start;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .hub-connect {
+    justify-self: stretch;
+  }
+
+  .hub-connect__go,
+  .hub-addr {
+    flex: 1 1 100%;
+  }
+
+  .hub-connect__go {
+    justify-content: center;
+  }
+
+  .hub-addr__ip {
+    flex: 1;
+  }
 }
 
 .hub-addr {
@@ -296,7 +318,7 @@
 
 .hub-live__facts {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 14px 0;
@@ -323,6 +345,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.hub-live__facts dd small {
+  color: var(--mute);
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .hub-live__who {
@@ -487,11 +516,8 @@ a.hub-who__name:hover {
   pointer-events: none;
 }
 
-.pod__step.is-empty .pod__place {
-  position: static;
-  margin-top: auto;
-  padding-top: calc(var(--ph) - 60px);
-  opacity: 0.4;
+.pod__step.is-empty {
+  opacity: 0.35;
 }
 
 .js .pod.is-new .pod__block::before {
@@ -661,6 +687,29 @@ a.pod__name:hover {
 
 .hub-you__login {
   margin-bottom: 16px;
+}
+
+.hub-you__how {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.hub-you__how li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hub-you__how b {
+  font: 900 18px/1 var(--display);
+  color: transparent;
+  -webkit-text-stroke: 1px var(--red);
 }
 
 .me__head {
@@ -863,6 +912,11 @@ a.pod__name:hover {
   font: 600 14px/1 var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+/* Ha még senki sincs a toplistán, a számláló (és az élő pontja) nem látszik. */
+.hub-sec__note:has([data-arena-ranked][hidden]) {
+  display: none;
 }
 
 #toplista .season-cd {
@@ -1365,8 +1419,8 @@ a.lbx__name:hover {
 
 .arena__n {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
   margin: 0 0 8px;
   color: var(--dim);
   font: 600 12px/1 var(--display);
@@ -1740,12 +1794,12 @@ a.lbx__name:hover {
 
 .extra__art {
   position: absolute;
-  right: -30px;
-  bottom: -24px;
+  right: -56px;
+  bottom: -48px;
   z-index: -1;
-  width: 260px;
+  width: 250px;
   height: auto;
-  opacity: 0.32;
+  opacity: 0.22;
   transform: rotate(-12deg);
   transition: transform 0.4s var(--ease-out), opacity 0.3s;
 }
@@ -1754,8 +1808,12 @@ a.lbx__name:hover {
   isolation: isolate;
 }
 
+.extra--skins p {
+  max-width: 36ch;
+}
+
 .extra--skins:hover .extra__art {
-  opacity: 0.5;
+  opacity: 0.4;
   transform: rotate(-8deg) translateX(-6px);
 }
 
@@ -1778,6 +1836,10 @@ a.lbx__name:hover {
 
 .drawer::backdrop {
   background: rgba(0, 0, 0, 0.62);
+}
+
+.drawer__panel:focus {
+  outline: none;
 }
 
 .drawer__panel {
