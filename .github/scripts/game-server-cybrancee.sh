@@ -1940,8 +1940,12 @@ other_runs_active() {
   [[ -n "${GITHUB_REPOSITORY:-}" ]] || return 1
   runs="$(curl -fsS --retry 2 --max-time 30 -H "Authorization: Bearer ${GITHUB_TOKEN:-}" -H "Accept: application/vnd.github+json" \
     "${GITHUB_API}/repos/${GITHUB_REPOSITORY}/actions/workflows/game-server-cybrancee.yml/runs?per_page=30" 2>/dev/null)" || return 0
-  jq -e --arg me "${GITHUB_RUN_ID:-0}" '[.workflow_runs[]?
-      | select((.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending")
+  # A 3 óránál régebben sorban álló futást nem számolja (2026-12-08: egy 2026-12-07-i futás feladat nélkül „queued”
+  # maradt a GitHubon, és minden try-map/update elutasítva volt miatta); a ténylegesen futót (in_progress) mindig igen.
+  jq -e --arg me "${GITHUB_RUN_ID:-0}" --argjson now "$(date +%s)" '[.workflow_runs[]?
+      | select((.status == "in_progress"
+                or ((.status == "queued" or .status == "waiting" or .status == "pending")
+                    and ($now - ((.created_at // "1970-01-01T00:00:00Z") | fromdateiso8601) < 10800)))
                and ((.id | tostring) != $me))] | length > 0' <<<"$runs" > /dev/null 2>&1 || {
     jq -e '.workflow_runs | type == "array"' <<<"$runs" > /dev/null 2>&1 && return 1
     return 0
