@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>1v1 Arena – CS2 HUN | 1v1 Aréna szerver: élő állapot, csatlakozás, ELO-toplista</title>
-  <meta name="description" content="A CS2 HUN | 1v1 Aréna a közösség saját Counter-Strike 2 1v1 szervere: párbajok egy az egy ellen, több arénában egyszerre. Élő állapot, szervercím egy kattintással, ELO-toplista, rangok és csatlakozási útmutató.">
+  <title>1v1 Arena – CS2 HUN | 1v1 Aréna: élő állapot, ELO-toplista, játékosstatisztikák</title>
+  <meta name="description" content="A CS2 HUN | 1v1 Aréna a közösség saját Counter-Strike 2 1v1 szervere: élő állapot és ki játszik most, ELO-toplista dobogóval, a hét formája, játékidő, győzelmi és fejlövés-arány, csatlakozás egy kattintással.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#08080a">
   <meta name="color-scheme" content="dark">
@@ -42,13 +42,13 @@
         "@id": "https://cs2hun.hu/1v1#webpage",
         "url": "https://cs2hun.hu/1v1",
         "name": "1v1 Arena – CS2 HUN | 1v1 Aréna szerver",
-        "description": "A CS2 HUN | 1v1 Aréna a közösség saját Counter-Strike 2 1v1 szervere: párbajok egy az egy ellen, több arénában egyszerre. Élő állapot, szervercím egy kattintással, ELO-toplista, rangok és csatlakozási útmutató.",
+        "description": "A CS2 HUN | 1v1 Aréna a közösség saját Counter-Strike 2 1v1 szervere: élő állapot és ki játszik most, ELO-toplista dobogóval, a hét formája, játékidő, győzelmi és fejlövés-arány, csatlakozás egy kattintással.",
         "inLanguage": "hu-HU",
         "isPartOf": { "@id": "https://cs2hun.hu/#website" },
         "about": { "@id": "https://cs2hun.hu/1v1#server" },
         "breadcrumb": { "@id": "https://cs2hun.hu/1v1#breadcrumb" },
         "primaryImageOfPage": { "@type": "ImageObject", "url": "https://cs2hun.hu/img/og-1v1-2.jpg", "width": 2400, "height": 1260 },
-        "dateModified": "2026-11-15"
+        "dateModified": "2026-12-07"
       },
       {
         "@type": "GameServer",
@@ -73,9 +73,11 @@
   <link rel="stylesheet" href="/styles.css?v=8e24c29a63">
   <link rel="stylesheet" href="/arena.css?v=aaaeb3a5db">
   <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
+  <link rel="stylesheet" href="/arena-hub.css">
   <script src="/site.js?v=c2cdde0f18" defer></script>
+  <script src="/arena-hub.js" defer></script>
 </head>
-<body class="page-arena has-jumpnav">
+<body class="page-arena page-hub has-jumpnav">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- layout:sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -157,248 +159,236 @@
   </header>
   <!-- /layout:topbar -->
 
-  <main id="top">
-    <!-- Hero és élő állapot (#csatlakozas; site.js: data-arena-*). A Discord „Csatlakozás” gombja ide visz: ha a szerver
-         online, az oldal magától is megnyitja a Steamet (egyszer). A szerver adatai a bot pillanatképéből jönnek
-         (/api/stats → arena); amíg nincs beállítva szerver, „Hamarosan” látszik, és a gombok a Discordra visznek. -->
-    <section class="ahero" id="csatlakozas" aria-labelledby="ahero-title">
-      <div class="ahero__bg" aria-hidden="true"><i class="ahero__smoke"></i><i class="ahero__grid"></i><i class="ahero__scope"></i><i class="ahero__ghost">1V1</i></div>
-      <div class="container ahero__inner">
-        <div class="ahero__copy">
-          <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><span>1v1 Arena</span></nav>
-          <p class="kicker">02 · CS2 HUN | 1v1 Aréna</p>
-          <h1 class="ahero__title" id="ahero-title">1v1 <em>Arena</em></h1>
-          <p class="ahero__lead">A közösség saját Counter-Strike 2 szervere: párbajok egy az egy ellen, egyszerre több arénában. Minden párbaj után rögtön jön a hozzád hasonló ELO-jú új ellenfél, és minden győzelem ELO-pontot ér.</p>
-          <ul class="ahero__facts">
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Ingyenes</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Mindig van ellenfél</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Saját skinek</li>
-          </ul>
-        </div>
-
-        <div class="server panel" data-arena data-state="loading" aria-labelledby="server-title">
-          <div class="server__head">
-            <span class="status" data-arena-badge>Betöltés</span>
-            <h2 class="server__name" id="server-title" data-arena-name>CS2 HUN | 1v1 Aréna</h2>
+  <main id="top" data-hub>
+    <!-- Az 1v1 Aréna központja (2026-12-07, a tulajdonos kérésére teljesen újratervezve): az első képernyőn az élő
+         állapot, a dobogó és a látogató saját számai. Minden szám valódi: a bot pillanatképéből és élő adatából jön
+         (/api/stats, a site.js egyetlen lekérése; az arena-hub.js a cs2hun:stats eseményből rajzol). Amíg nincs adat,
+         a dobozok „–”-t mutatnak, kitalált érték sosem látszik. A Discord „Csatlakozás” gombja ide visz (#csatlakozas):
+         ha a szerver online, az oldal egyszer magától is megnyitja a Steamet. -->
+    <section class="hub-hero" id="csatlakozas" aria-labelledby="hub-title">
+      <div class="hub-hero__bg" aria-hidden="true"><i class="hub-hero__smoke"></i><i class="hub-hero__grid"></i><i class="hub-hero__ghost">1V1</i></div>
+      <div class="container">
+        <div class="hub-head">
+          <div class="hub-head__copy">
+            <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><span>1v1 Arena</span></nav>
+            <h1 class="hub-title" id="hub-title"><span class="hub-title__pre">CS2 HUN</span> 1v1 <em>Aréna</em></h1>
+            <p class="hub-lead">Egy az egy ellen, várakozás nélkül. Élő állás, toplista és a saját számaid, percre frissen.</p>
           </div>
-
-          <dl class="server__grid">
-            <div class="server__cell server__cell--map">
-              <dt><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Pálya</dt>
-              <dd data-arena-map>–</dd>
-            </div>
-            <div class="server__cell">
-              <dt><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Játékosok</dt>
-              <dd data-arena-players>– / –</dd>
-            </div>
-          </dl>
-          <div class="slots" data-arena-slots aria-hidden="true"></div>
-
-          <div class="addr">
-            <span class="addr__label">Szerver címe</span>
-            <div class="addr__row">
-              <code class="addr__ip" data-arena-ip>–</code>
-              <button class="addr__copy" type="button" data-arena-copy="ip" hidden>
-                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
-                <span data-arena-copy-label>IP másolása</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="server__actions">
-            <a class="btn btn--primary btn--lg" href="/1v1#csatlakozas" data-connect>
+          <div class="hub-connect">
+            <a class="btn btn--primary btn--lg hub-connect__go" href="/1v1#csatlakozas" data-connect>
               <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>
               <span data-arena-connect-label>Csatlakozás a szerverhez</span>
             </a>
-            <button class="btn btn--dark btn--lg" type="button" data-arena-copy hidden>
-              <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>
-              <span data-arena-copy-label>Konzolparancs</span>
-            </button>
+            <div class="hub-addr">
+              <code class="hub-addr__ip" data-arena-ip>–</code>
+              <button class="hub-addr__btn" type="button" data-arena-copy="ip" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-arena-copy-label>IP</span>
+              </button>
+              <button class="hub-addr__btn" type="button" data-arena-copy hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span data-arena-copy-label>Konzol</span>
+              </button>
+            </div>
           </div>
+        </div>
 
-          <p class="server__note" data-arena-note>Az állapot betöltése…</p>
-          <p class="server__updated" data-arena-updated></p>
+        <div class="hub-deck">
+          <!-- A) Élő állapot: online/offline, létszám a helyekhez, telítettség, párbajok az elmúlt órában és napon, és hogy
+               kik vannak fent (a plugin 3 mp-es jelzéséből; csak friss élő adatnál). -->
+          <article class="hub-live panel hud" data-arena data-state="loading" aria-labelledby="live-title">
+            <header class="hub-card__head">
+              <h2 class="hub-card__title" id="live-title">Élő</h2>
+              <span class="status" data-arena-badge>Betöltés</span>
+            </header>
+            <div class="hub-live__count">
+              <p class="hub-live__num"><b data-hub-now>–</b><span class="hub-live__of">/ <span data-hub-max>–</span></span></p>
+              <p class="hub-live__meta"><span>játékos</span><span class="hub-load" data-hub-load hidden></span></p>
+            </div>
+            <div class="slots hub-live__slots" data-arena-slots aria-hidden="true"></div>
+            <dl class="hub-live__facts">
+              <div><dt>Pálya</dt><dd data-arena-map>–</dd></div>
+              <div><dt>Párbaj · 1 óra</dt><dd data-hub-act="hour">–</dd></div>
+              <div><dt>Párbaj · 24 óra</dt><dd data-hub-act="day">–</dd></div>
+            </dl>
+            <div class="hub-live__who">
+              <p class="hub-mini__title">Most az arénákban</p>
+              <ol class="hub-who" data-hub-who><li class="hub-empty">Betöltés…</li></ol>
+              <a class="textlink hub-live__more" href="#arenak" data-hub-who-more hidden>Mind az arénákban <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+            <p class="hub-live__updated" data-arena-updated></p>
+            <p class="sr-only" data-arena-note>Az állapot betöltése…</p>
+          </article>
+
+          <!-- B) A dobogó: az első három (a toplista sorrendje, a bot getRankedPlayers-e), ki mennyivel vezet, és merre
+               mozdult 24 óra alatt. -->
+          <article class="hub-podium" aria-labelledby="podium-title">
+            <header class="hub-card__head hub-card__head--center">
+              <h2 class="hub-card__title" id="podium-title">Az élen</h2>
+              <span class="hub-season" data-arena-season>ELO-toplista</span>
+            </header>
+            <ol class="pod" data-hub-podium>
+              <li class="pod__step pod__step--2 is-empty"><span class="pod__place">2</span></li>
+              <li class="pod__step pod__step--1 is-empty"><span class="pod__place">1</span></li>
+              <li class="pod__step pod__step--3 is-empty"><span class="pod__place">3</span></li>
+            </ol>
+            <p class="hub-podium__lead" data-hub-lead>&nbsp;</p>
+            <a class="textlink hub-podium__all" href="#toplista">Teljes toplista <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </article>
+
+          <!-- C) A látogató saját számai: Steammel belépve (és ha van profilja) a saját statisztikája; különben kereső és
+               belépés. A profil a /api/arena/profile végpontról jön, csak ha kell (2 percig gyorsítótárazva). -->
+          <article class="hub-you panel" data-hub-you data-view="guest" aria-labelledby="you-title">
+            <header class="hub-card__head">
+              <h2 class="hub-card__title" id="you-title">Te</h2>
+              <span class="hub-you__rank" data-hub-you-rank></span>
+            </header>
+            <div class="hub-you__guest">
+              <p class="hub-you__text">Lépj be Steammel, és itt látod a saját helyezésed, ELO-d, győzelmi arányod és a játékidőd.</p>
+              <button class="btn btn--dark hub-you__login" type="button" data-hub-login>
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>Belépés Steammel
+              </button>
+            </div>
+            <p class="hub-you__text hub-you__nolink">Még nincs párbajod a szerveren (vagy ma játszottál először: a profil 5 percen belül elkészül). Lépj be, és az első párbaj után itt vagy.</p>
+            <div class="hub-you__me" data-hub-me></div>
+            <form class="hub-search" role="search" data-hub-search>
+              <label class="sr-only" for="hub-q">Játékos keresése</label>
+              <svg class="hub-search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input class="hub-search__input" id="hub-q" type="search" name="q" placeholder="Játékos keresése…" autocomplete="off" spellcheck="false" maxlength="40" data-hub-q>
+              <ul class="hub-search__list" data-hub-results hidden></ul>
+            </form>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- Ugrósáv: az oldal részei. A felső sáv alatt ragad (position: sticky, tömör háttérrel); nincs görgetéshez kötött
-         számolás: az aktív részt IntersectionObserver jelöli (site.js: setupJumpNav). Telefonon vízszintesen görgethető. -->
+    <!-- Ugrósáv: az oldal részei (site.js: setupJumpNav). -->
     <nav class="jumpnav" aria-label="Az oldal részei" data-jumpnav>
       <div class="container jumpnav__inner">
-        <a class="jumpnav__link" href="#hogyan-mukodik">Játékmód</a>
-        <a class="jumpnav__link" href="#palyak">Pályák</a>
+        <a class="jumpnav__link" href="#csatlakozas">Élő</a>
         <a class="jumpnav__link" href="#toplista">Toplista</a>
-        <a class="jumpnav__link" href="#rangok">Rangok</a>
-        <a class="jumpnav__link" href="#utmutato">Csatlakozás</a>
-        <a class="jumpnav__link" href="#vip">VIP</a>
-        <a class="jumpnav__link" href="#skinek">Skinek</a>
+        <a class="jumpnav__link" href="#arenak">Arénák</a>
+        <a class="jumpnav__link" href="#szamok">Számok</a>
+        <a class="jumpnav__link" href="#tudnivalok">Tudnivalók</a>
       </div>
     </nav>
 
-    <!-- Fontos szerverinformációk (a szerver beállításai: docs/1v1-szerver.md). -->
-    <section class="info" id="szerver" aria-label="Szerverinformációk">
+    <!-- A toplista (a bot az első 50-et küldi: arena.top). Soronként: helyezés és 24 órás mozgás, név (a profilra mutat),
+         rang, ELO és 24 órás változás, győzelem–vereség, győzelmi arány, fejlövés-arány, játékidő. Mellette a hét
+         formája, a legaktívabbak és a legtöbbet játszók (arena.boards). Egy sorra kattintva a játékos adatlapja nyílik. -->
+    <section class="section hub-sec" id="toplista" aria-labelledby="toplista-title">
       <div class="container">
-        <dl class="info__grid">
-          <div class="info__item" data-reveal><dt>Játékmód</dt><dd>1v1 aréna, azonnali új ellenfél</dd></div>
-          <div class="info__item" data-reveal><dt>Fegyverek</dt><dd>Rifle · Pistol · Desert Eagle · <code class="code">!guns</code></dd></div>
-          <div class="info__item" data-reveal><dt>Pontozás</dt><dd>ELO, 0-ról indul (Silver I)</dd></div>
-          <div class="info__item" data-reveal><dt>Rangok</dt><dd>Silver I – Global Elite</dd></div>
-          <div class="info__item" data-reveal><dt>Pályaidő</dt><dd>15 perc, szavazással vált</dd></div>
-          <div class="info__item" data-reveal><dt>Helyek</dt><dd>30 + 2 foglalt (<a class="textlink textlink--inline" href="#vip">VIP</a>)</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- Játékmód: a saját aréna menete (#hogyan-mukodik; game-server/plugin/CS2HUN/Arena/InstantArena.cs) és a körök (#korok;
-         ArenaConfig.cs, DefaultRounds). -->
-    <section class="section" id="hogyan-mukodik" aria-labelledby="how-title">
-      <div class="container">
-        <header class="section__head" data-reveal>
-          <p class="kicker">Játékmód</p>
-          <h2 class="section__title" id="how-title">Párbaj párbaj után, <em>várakozás nélkül.</em></h2>
-          <p class="section__sub">A pályán sok kis aréna van, mindegyikben egy párbaj zajlik. Nincs körvárás: amint eldőlt a párbaj, a rendszer rögtön a hozzád hasonló ELO-jú szabad játékost adja ellenfélnek. A győztes a saját arénájában marad, a vesztes másfél másodperc múlva már újra párbajozik. Ha páratlanul vagytok, egy bot ugrik be ellenfélnek.</p>
-        </header>
-
-        <div class="how">
-          <figure class="ladder panel" data-reveal>
-            <figcaption class="ladder__cap">Egy párbaj menete</figcaption>
-            <ol class="ladder__list" aria-hidden="true">
-              <li class="ladder__row ladder__row--you"><span class="ladder__n">1</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__tag ladder__tag--you">Azonos fegyver</span></li>
-              <li class="ladder__row"><span class="ladder__n">2</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__move ladder__move--up"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>Győzelem</span></li>
-              <li class="ladder__row ladder__row--top"><span class="ladder__n">3</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl"></i></span><span class="ladder__tag"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>Új ellenfél</span></li>
-              <li class="ladder__row"><span class="ladder__n">4</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl pl--b"></i></span><span class="ladder__move ladder__move--down"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Vereség</span></li>
-              <li class="ladder__row ladder__row--dim"><span class="ladder__n">5</span><span class="duel"><b class="pl pl--you">Te</b><em>vs</em><i class="pl"></i></span><span class="ladder__tag">1,5 mp, és újra</span></li>
-            </ol>
-            <p class="sr-only">Példa: mindkét fél ugyanazt a fegyvert kapja. Ha nyersz, az arénádban maradsz, és rögtön jön az új ellenfél; ha veszítesz, másfél másodperc múlva új párbajt kapsz.</p>
-          </figure>
-
-          <div class="rounds" id="korok">
-            <article class="round" data-reveal>
-              <span class="round__n">01</span>
-              <div class="round__art"><img src="/img/arena/puska.webp" alt="" width="494" height="242" loading="lazy" decoding="async"></div>
-              <h3>AK-47 és M4</h3>
-              <p>AK-47, M4A4 vagy M4A1-S, pisztoly nélkül: a párbajban mindkét fél ugyanazt a fegyvert kapja.</p>
-            </article>
-            <article class="round" data-reveal>
-              <span class="round__n">02</span>
-              <div class="round__art"><img src="/img/arena/awp.webp" alt="" width="507" height="217" loading="lazy" decoding="async"></div>
-              <h3>AWP</h3>
-              <p>Egy lövés, egy párbaj. Néha noscope kör jön: ilyenkor a távcső nem nyílik.</p>
-            </article>
-            <article class="round" data-reveal>
-              <span class="round__n">03</span>
-              <div class="round__art"><img src="/img/arena/pisztoly.webp" alt="" width="378" height="290" loading="lazy" decoding="async"></div>
-              <h3>Pisztoly és Desert Eagle</h3>
-              <p>Pistol körben USP-S, Desert Eagle vagy Glock-18; a külön Desert Eagle-körben csak Desert Eagle.</p>
-            </article>
-            <article class="round" data-reveal>
-              <span class="round__n">04</span>
-              <div class="round__art"><img src="/img/arena/scout.webp" alt="" width="512" height="241" loading="lazy" decoding="async"></div>
-              <h3>SSG 08</h3>
-              <p>Gyors mozgás, pontos lövések, és néha ez is noscope kör.</p>
-            </article>
+        <header class="hub-sec__head" data-reveal>
+          <div>
+            <p class="kicker">ELO-toplista</p>
+            <h2 class="section__title" id="toplista-title">Ki a <em>legjobb?</em></h2>
           </div>
-        </div>
-        <p class="rounds__note">A <code class="code">!guns</code> paranccsal kategóriánként (Rifle, Pistol, Egyéb körök) te döntöd el, mely fegyverekkel és körökkel játszol, akár csak AK-47-tel vagy csak AWP-vel; a választásod megmarad. A párbajban mindkét fél ugyanazt kapja, a közösen bekapcsoltak közül, így minden párbaj fair. Ritkábban kés-, R8 Revolver- és Zeus-kör is jön (az Egyéb körök között ezek is kikapcsolhatók), és bármelyik lőfegyveres körben előfordul a „csak fejlövés” különleges kör: a játék a képernyő közepén jelzi. Aki sérülten hagyja el a párbajt, veszít, és aki sokáig nem mozdul, szünetre kerül.</p>
-      </div>
-    </section>
-
-    <!-- Pályák: a most futó pálya élőben (data-arena), és a pályaváltás módja. A pályák a szerver Workshop-gyűjteményéből
-         jönnek (a panelen állítható, docs/1v1-szerver.md: set-collection); a teljes lista a játékban a !maps paranccsal
-         látszik. Alatta az elmúlt 30 napban a szerveren látott pályák (site.js: data-arena-maps; a bot küldi: arena.maps,
-         src/services/arenaServer.js), a most futó kiemelve. -->
-    <section class="section section--tight" id="palyak" aria-labelledby="maps-title">
-      <div class="container maps">
-        <div class="maps__copy" data-reveal>
-          <p class="kicker">Pályák</p>
-          <h2 class="section__title" id="maps-title">Aréna-pályák, <em>szavazással.</em></h2>
-          <p class="section__sub">Egy pálya 15 percig fut, utána a játékosok szavaznak a következőről. A pályák a szerver Workshop-gyűjteményéből jönnek: sok kis, egyforma aréna, mindegyikben egy T és egy CT kezdőpont.</p>
-          <ul class="cmds cmds--compact">
-            <li><code>rtv</code><span>pályaváltás szavazással</span></li>
-            <li><code>nominate</code><span>pálya ajánlása</span></li>
-            <li><code>!nextmap</code><span>a következő pálya</span></li>
-            <li><code>!maps</code><span>a teljes pályalista</span></li>
-          </ul>
-        </div>
-        <div class="nowmap panel" data-arena data-state="loading" data-reveal>
-          <span class="nowmap__label"><span class="status" data-arena-badge>Betöltés</span>Most fut</span>
-          <strong class="nowmap__map" data-arena-map>–</strong>
-          <span class="nowmap__players"><b data-arena-players>– / –</b> játékos</span>
-          <span class="nowmap__updated" data-arena-updated></span>
-        </div>
-      </div>
-      <div class="container">
-        <div class="maplist" data-arena-maps hidden>
-          <h3 class="maplist__title">Pályák az elmúlt 30 napból <span class="maplist__count" data-arena-maps-count></span></h3>
-          <ul class="maplist__grid" data-arena-maps-list></ul>
-          <p class="maplist__note">A lista a szerveren ténylegesen futott pályákból áll; a pályagyűjtemény friss listája a játékban: <code class="code">!maps</code>.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ELO-toplista (mint a játék TAB-táblája): a bot pillanatképének arena.top mezőjéből (legfeljebb 10 sor, név és
-         ELO; győzelem–vereség nélkül). A név a játékos profiljára mutat (/jatekos/<slug>), ha van. Alatta a párbajfolyam
-         (mint a játék killfeedje): a bot 30 mp-enként küldi az elmúlt órák párbajait (site.js: data-feed). -->
-    <section class="section" id="toplista" aria-labelledby="toplista-title">
-      <div class="container">
-        <header class="section__head" data-reveal>
-          <p class="kicker">ELO-toplista</p>
-          <h2 class="section__title" id="toplista-title">A szerver <em>legjobbjai.</em></h2>
-          <p class="section__sub">Élőben frissül. A listára mindenki felkerül, aki már játszott; a nevekre kattintva a játékos profilját látod (ELO-görbe, legutóbbi párbajok). A játékban a <code class="code">!top</code> paranccsal is megnézheted, az első 50 játékos pedig a <a class="link" href="/1v1-toplista">teljes toplistán</a> látszik.</p>
+          <p class="hub-sec__note"><span class="live-dot" aria-hidden="true"></span><span data-arena-ranked>&nbsp;</span></p>
         </header>
-        <!-- Visszaszámlálás a következő ELO-szezonig (a bot küldi: arena.nextSeason; site.js: data-season-countdown). -->
-        <div class="season-cd panel" data-season-countdown hidden data-reveal>
+        <div class="season-cd panel" data-season-countdown hidden>
           <svg class="icon season-cd__icon" aria-hidden="true"><use href="#i-clock"/></svg>
           <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 0 ELO-ról, Silver I-ről indul.</span></p>
           <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
         </div>
-        <div class="elo">
-          <div class="lb lb--tab panel" data-reveal>
-            <div class="lb__bar" aria-hidden="true"><span>CS2 HUN | 1v1 Aréna</span><span data-arena-season>ELO-toplista</span></div>
-            <div class="lb__head" aria-hidden="true"><span>#</span><span>Játékos</span><span>Rang</span><span>ELO</span></div>
-            <ol class="lb__rows" data-arena-rows="full">
-              <li class="lb__empty">A toplista betöltése…</li>
-            </ol>
+        <div class="hub-board">
+          <div class="lbx panel" data-reveal>
+            <div class="lbx__head" aria-hidden="true">
+              <span class="lbx__c lbx__c--rank">#</span><span class="lbx__c lbx__c--name">Játékos</span><span class="lbx__c lbx__c--elo">ELO</span>
+              <span class="lbx__c lbx__c--wl">Gy–V</span><span class="lbx__c lbx__c--wr">Arány</span><span class="lbx__c lbx__c--hs">HS</span><span class="lbx__c lbx__c--time">Játékidő</span>
+            </div>
+            <ol class="lbx__rows" data-hub-rows><li class="hub-empty">A toplista betöltése…</li></ol>
+            <div class="lbx__foot">
+              <button class="btn btn--ghost btn--sm" type="button" data-hub-more hidden aria-expanded="false">Mind a <span data-hub-more-n>50</span></button>
+              <p class="lbx__legend"><span class="mv mv--up">▲</span> 24 órás változás · Gy–V: győzelem–vereség · HS: fejlövéses győzelmek</p>
+            </div>
           </div>
-          <aside class="elo-card panel" id="elo" data-reveal aria-labelledby="elo-card-title">
-            <h3 id="elo-card-title">Így számít az ELO</h3>
-            <p class="chatline"><span class="chatline__tag">[CS2-HUN]</span> ELO: <b>418</b> <span class="chatline__plus">[+8 győzelem · +1 fejlövés · +1 sorozat]</span> · kovacs_b ellen</p>
-            <p class="chatline__cap">Példa: minden párbaj után a chat kiírja, mennyit kaptál vagy veszítettél.</p>
-            <ul class="facts">
-              <li><b>0</b><span>ponttal indul mindenki (Silver I), és 0 alá senki nem eshet.</span></li>
-              <li><b>±</b><span>A győztes annyit kap, amennyit a vesztes veszít (klasszikus ELO-képlet): erősebb ellenfélért több jár, gyengébbért kevesebb. A sok játék magában nem visz feljebb, csak a jó győzelmi arány.</span></li>
-              <li><b>30</b><span>Az első 30 párbajodban (a szezonban) nagyobbat lép a pontod, így hamar a tudásod szerinti helyre kerülsz; aki még ezekben tart, az ellen a vereség keveset von le.</span></li>
-              <li><b>+1</b><span>pont jár a fejlövéses győzelemért, és ezt a vesztes veszíti el.</span></li>
-              <li><b>+3</b><span>Sorozatbónusz: zsinórban a 3. győzelemtől +1, az 5.-től +2, a 7.-től +3 (egy sokkal gyengébb ellenfél ellen kevesebb).</span></li>
-              <li><b>AFK</b><span>Ha nem vagy a gépnél, az első párbaj után a vereségeid nem számítanak, amíg meg nem mozdulsz.</span></li>
-              <li><b>∞</b><span>Minden párbaj számít, ugyanazon ellenfél ellen is: nincs napi korlát.</span></li>
-            </ul>
-            <p class="elo-card__note">A Discordon a <code class="code">/párosítás</code> paranccsal (Steam-belépéssel) összekötheted a Steam-fiókodat: így a toplistán a Discord-neveddel szerepelsz. A saját állásod: a játékban <code class="code">!elo</code>, a weboldalon Steammel belépve a felső sáv fiókgombjából (Profilom).</p>
+          <aside class="hub-side" aria-label="További toplisták">
+            <section class="mini panel" data-reveal aria-labelledby="week-title">
+              <h3 class="mini__title" id="week-title"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg>A hét formája</h3>
+              <p class="mini__sub" data-hub-week-since>Hétfő óta szerzett ELO</p>
+              <ol class="mini__list" data-hub-board="week"><li class="hub-empty">–</li></ol>
+            </section>
+            <section class="mini panel" data-reveal aria-labelledby="active-title">
+              <h3 class="mini__title" id="active-title"><svg class="icon" aria-hidden="true"><use href="#i-swords"/></svg>Legaktívabbak</h3>
+              <p class="mini__sub">Párbajok az elmúlt 7 napban</p>
+              <ol class="mini__list" data-hub-board="active"><li class="hub-empty">–</li></ol>
+            </section>
+            <section class="mini panel" data-reveal aria-labelledby="time-title">
+              <h3 class="mini__title" id="time-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Legtöbb játékidő</h3>
+              <p class="mini__sub">Összesen a szerveren</p>
+              <ol class="mini__list" data-hub-board="playtime"><li class="hub-empty">–</li></ol>
+            </section>
           </aside>
-        </div>
-
-        <div class="killfeed panel" id="parbajok" data-reveal aria-labelledby="feed-title">
-          <header class="killfeed__head">
-            <h3 id="feed-title"><span class="live-dot" aria-hidden="true"></span>Párbajfolyam</h3>
-            <p>Az elmúlt órák párbajai, ahogy a játékban a jobb felső sarokban: a győztes, a fegyver, a fejlövés (HS), a vesztes és a kapott ELO. 30 másodpercenként frissül.</p>
-          </header>
-          <ol class="feed" data-feed="10" aria-live="off">
-            <li class="feed__empty">A párbajfolyam betöltése…</li>
-          </ol>
         </div>
       </div>
     </section>
 
-    <!-- A rangok határai a játékszerver pluginjából (SkillGroupElo): ugyanez látszik a játékban a TAB-táblán. -->
-    <section class="section" id="rangok" aria-labelledby="rangok-title">
+    <!-- Arénák: ki kivel párbajozik most (a plugin jelzése + a játékbeli táblázat aréna-száma), és a párbajfolyam. -->
+    <section class="section hub-sec" id="arenak" aria-labelledby="arenak-title">
       <div class="container">
-        <header class="section__head section__head--wide" data-reveal>
-          <p class="kicker">Rangok</p>
-          <h2 class="section__title" id="rangok-title">Silvertől <em class="nowrap">Global Elite-ig.</em></h2>
-          <p class="section__sub">Az ELO-d alapján a CS2 versenymódjának 18 rangja közül kapsz egyet; a rangképet a játékban a TAB-táblán, a neved mellett látod. Mindenki Silver I-ről indul, és ahogy a játékban, az elején gyors a haladás, a vége felé egyre lassabb: Silverben 40 pontonként jön egy új rang, Gold Novában 70 pontonként, Master Guardianben 90, Legendary Eagle-ben 110, a Supreme és a Global Elite 130 és 150 ponttal feljebb. Ranglépéskor a játékban hang és animáció jelzi az új rangot. Rangvédelem: aki elért egy rangot, csak akkor esik vissza, ha 25 ponttal a határa alá kerül.</p>
+        <header class="hub-sec__head" data-reveal>
+          <div>
+            <p class="kicker">Élőben</p>
+            <h2 class="section__title" id="arenak-title">Most az <em>arénákban.</em></h2>
+          </div>
+          <p class="hub-sec__note" data-hub-arenas-note>&nbsp;</p>
         </header>
-        <div class="tiers panel" data-reveal>
+        <div class="hub-live-grid">
+          <div class="arenas" data-hub-arenas><p class="hub-empty">Betöltés…</p></div>
+          <div class="killfeed panel hub-feed" id="parbajok" aria-labelledby="feed-title">
+            <header class="killfeed__head">
+              <h3 id="feed-title"><span class="live-dot" aria-hidden="true"></span>Párbajfolyam</h3>
+            </header>
+            <ol class="feed" data-feed="8" aria-live="off">
+              <li class="feed__empty">A párbajfolyam betöltése…</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Számok: a szezon és az elmúlt napok összesítői (arena.stats), és a futott pályák (arena.maps). -->
+    <section class="section hub-sec" id="szamok" aria-labelledby="szamok-title">
+      <div class="container">
+        <header class="hub-sec__head" data-reveal>
+          <div>
+            <p class="kicker">Számok</p>
+            <h2 class="section__title" id="szamok-title">Az aréna <em>számokban.</em></h2>
+          </div>
+        </header>
+        <ul class="tiles" data-hub-tiles>
+          <li class="tile tile--big" data-reveal><b class="tile__n" data-hub-stat="duels">–</b><span class="tile__l">párbaj a szezonban</span></li>
+          <li class="tile" data-reveal><b class="tile__n" data-hub-stat="day">–</b><span class="tile__l">párbaj 24 óra alatt</span></li>
+          <li class="tile" data-reveal><b class="tile__n" data-hub-stat="week">–</b><span class="tile__l">párbaj a héten</span></li>
+          <li class="tile" data-reveal><b class="tile__n" data-hub-stat="players7">–</b><span class="tile__l">aktív játékos (7 nap)</span></li>
+          <li class="tile" data-reveal><b class="tile__n" data-hub-stat="ranked">–</b><span class="tile__l">játékos a toplistán</span></li>
+          <li class="tile" data-reveal><b class="tile__n" data-hub-stat="headshots">–</b><span class="tile__l">fejlövéses győzelem</span></li>
+          <li class="tile tile--wide" data-reveal><b class="tile__n" data-hub-stat="playtime">–</b><span class="tile__l">játékidő összesen</span></li>
+        </ul>
+        <div class="maplist" data-arena-maps hidden>
+          <h3 class="maplist__title">Pályák az elmúlt 30 napból <span class="maplist__count" data-arena-maps-count></span></h3>
+          <ul class="maplist__grid" data-arena-maps-list></ul>
+          <p class="maplist__note">Egy pálya 15 percig fut, utána szavazás jön (<code class="code">rtv</code>, <code class="code">nominate</code>). A teljes lista a játékban: <code class="code">!maps</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tudnivalók: röviden, a részletek lenyitható blokkokban (a játékmód: game-server/plugin/CS2HUN/Arena; az ELO:
+         src/services/arenaRatings.js; a rangok: SkillGroupElo / src/services/arenaTiers.js; a parancsok:
+         game-server/plugin/CS2HUN/lang/hu.json; a VIP: src/services/vipWelcome.js és game-server/configs/slots.json). -->
+    <section class="section hub-sec" id="tudnivalok" aria-labelledby="tudnivalok-title">
+      <div class="container">
+        <header class="hub-sec__head" data-reveal>
+          <div>
+            <p class="kicker">Tudnivalók</p>
+            <h2 class="section__title" id="tudnivalok-title">Három lépés <em>az arénáig.</em></h2>
+          </div>
+        </header>
+        <ol class="steps">
+          <li class="step panel" data-reveal><span class="step__n">01</span><h3>Indítsd a CS2-t</h3><p>Ingyenes, csak a játék kell hozzá.</p></li>
+          <li class="step panel" data-reveal><span class="step__n">02</span><h3>Csatlakozás</h3><p>Fent a gombbal, a Discordon a <code class="code">/1v1</code> paranccsal, vagy a konzolban: <code class="code">connect</code> + a cím.</p></li>
+          <li class="step panel" data-reveal><span class="step__n">03</span><h3>Párbajozz</h3><p>Azonos fegyver, hozzád illő ellenfél, minden győzelem ELO-t ér. A párbaj után rögtön jön a következő.</p></li>
+        </ol>
+
+        <div class="tiers panel" id="rangok" data-reveal>
           <div class="tiers__track" aria-hidden="true">
             <i class="seg seg--silver"></i><i class="seg seg--silver"></i><i class="seg seg--silver"></i><i class="seg seg--silver"></i><i class="seg seg--silver"></i><i class="seg seg--silver"></i>
             <i class="seg seg--gold"></i><i class="seg seg--gold"></i><i class="seg seg--gold"></i><i class="seg seg--gold"></i>
@@ -417,132 +407,94 @@
             <li class="tg tg--smfc"><b>Supreme</b><em>1190–1339</em></li>
             <li class="tg tg--ge"><b>Global Elite</b><em>1340-tól</em></li>
           </ol>
-          <details class="ranks-more">
+        </div>
+
+        <div class="faq">
+          <details class="faq__item panel">
             <summary>Mind a 18 rang ELO-határa <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-            <ol class="ranks">
-              <li class="ranks__start"><span class="tier tier--silver">Silver I</span><em>0–39 · kezdés</em></li>
-              <li><span class="tier tier--silver">Silver II</span><em>40–79</em></li>
-              <li><span class="tier tier--silver">Silver III</span><em>80–119</em></li>
-              <li><span class="tier tier--silver">Silver IV</span><em>120–159</em></li>
-              <li><span class="tier tier--silver">Silver Elite</span><em>160–199</em></li>
-              <li><span class="tier tier--silver">Silver Elite Master</span><em>200–269</em></li>
-              <li><span class="tier tier--gold">Gold Nova I</span><em>270–339</em></li>
-              <li><span class="tier tier--gold">Gold Nova II</span><em>340–409</em></li>
-              <li><span class="tier tier--gold">Gold Nova III</span><em>410–479</em></li>
-              <li><span class="tier tier--gold">Gold Nova Master</span><em>480–569</em></li>
-              <li><span class="tier tier--mg">Master Guardian I</span><em>570–659</em></li>
-              <li><span class="tier tier--mg">Master Guardian II</span><em>660–749</em></li>
-              <li><span class="tier tier--mg">Master Guardian Elite</span><em>750–839</em></li>
-              <li><span class="tier tier--mg">Distinguished Master Guardian</span><em>840–949</em></li>
-              <li><span class="tier tier--eagle">Legendary Eagle</span><em>950–1059</em></li>
-              <li><span class="tier tier--eagle">Legendary Eagle Master</span><em>1060–1189</em></li>
-              <li><span class="tier tier--smfc">Supreme Master First Class</span><em>1190–1339</em></li>
-              <li><span class="tier tier--ge">Global Elite</span><em>1340-tól</em></li>
-            </ol>
+            <div class="faq__body">
+              <p>Mindenki 0 ELO-ról, Silver I-ről indul. Az elején gyors a haladás, a vége felé egyre lassabb. Rangvédelem: aki elért egy rangot, csak akkor esik vissza, ha 25 ponttal a határa alá kerül. Ranglépéskor a játékban hang és animáció jelzi az új rangot.</p>
+              <ol class="ranks">
+                <li class="ranks__start"><span class="tier tier--silver">Silver I</span><em>0–39 · kezdés</em></li>
+                <li><span class="tier tier--silver">Silver II</span><em>40–79</em></li>
+                <li><span class="tier tier--silver">Silver III</span><em>80–119</em></li>
+                <li><span class="tier tier--silver">Silver IV</span><em>120–159</em></li>
+                <li><span class="tier tier--silver">Silver Elite</span><em>160–199</em></li>
+                <li><span class="tier tier--silver">Silver Elite Master</span><em>200–269</em></li>
+                <li><span class="tier tier--gold">Gold Nova I</span><em>270–339</em></li>
+                <li><span class="tier tier--gold">Gold Nova II</span><em>340–409</em></li>
+                <li><span class="tier tier--gold">Gold Nova III</span><em>410–479</em></li>
+                <li><span class="tier tier--gold">Gold Nova Master</span><em>480–569</em></li>
+                <li><span class="tier tier--mg">Master Guardian I</span><em>570–659</em></li>
+                <li><span class="tier tier--mg">Master Guardian II</span><em>660–749</em></li>
+                <li><span class="tier tier--mg">Master Guardian Elite</span><em>750–839</em></li>
+                <li><span class="tier tier--mg">Distinguished Master Guardian</span><em>840–949</em></li>
+                <li><span class="tier tier--eagle">Legendary Eagle</span><em>950–1059</em></li>
+                <li><span class="tier tier--eagle">Legendary Eagle Master</span><em>1060–1189</em></li>
+                <li><span class="tier tier--smfc">Supreme Master First Class</span><em>1190–1339</em></li>
+                <li><span class="tier tier--ge">Global Elite</span><em>1340-tól</em></li>
+              </ol>
+            </div>
+          </details>
+          <details class="faq__item panel" id="elo">
+            <summary>Így számít az ELO <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq__body">
+              <ul class="facts">
+                <li><b>±</b><span>A győztes annyit kap, amennyit a vesztes veszít: erősebb ellenfélért több jár, gyengébbért kevesebb. A sok játék magában nem visz feljebb, csak a jó győzelmi arány.</span></li>
+                <li><b>30</b><span>Az első 30 párbajodban (a szezonban) nagyobbat lép a pontod, így hamar a helyedre kerülsz.</span></li>
+                <li><b>+1</b><span>pont jár a fejlövéses győzelemért, ezt a vesztes veszíti el.</span></li>
+                <li><b>+3</b><span>Sorozatbónusz: zsinórban a 3. győzelemtől +1, az 5.-től +2, a 7.-től +3.</span></li>
+                <li><b>AFK</b><span>Ha nem vagy a gépnél, az első párbaj után a vereségeid nem számítanak, amíg meg nem mozdulsz.</span></li>
+                <li><b>10</b><span>A toplistára 10 párbaj után kerülsz fel; a saját állásod a játékban: <code class="code">!elo</code>.</span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="faq__item panel" id="korok">
+            <summary>Fegyverek és körök <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq__body">
+              <p>AK-47 és M4, AWP, pisztoly, Desert Eagle és SSG 08 körök; ritkábban kés, R8 Revolver és Zeus, és bármelyikben jöhet a „csak fejlövés” kör. A párbajban mindkét fél ugyanazt a fegyvert kapja. A <code class="code">!guns</code> paranccsal te döntöd el, mivel játszol (akár csak AWP-vel); a választásod megmarad.</p>
+            </div>
+          </details>
+          <details class="faq__item panel" id="parancsok">
+            <summary>Parancsok a chatben <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq__body">
+              <ul class="cmds">
+                <li><code>!guns</code><span>fegyverek és körök be- és kikapcsolása</span></li>
+                <li><code>!ws</code><span>a kezedben lévő fegyver skinje; <code>!knife</code>, <code>!gloves</code>, <code>!skins</code></span></li>
+                <li><code>!elo</code><span>ELO és helyezés (más nevével is)</span></li>
+                <li><code>!top</code><span>ELO-toplista</span></li>
+                <li><code>rtv</code><span>pályaváltás szavazással; <code>nominate</code>: pálya ajánlása</span></li>
+                <li><code>!afk</code><span>szünet: nem kapsz ellenfelet</span></li>
+                <li><code>!dc</code><span>Discord, <code>!web</code> weboldal</span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="faq__item panel" id="szabalyok">
+            <summary>Szabályok <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq__body">
+              <ul class="arena-list">
+                <li><strong>Fair play:</strong> csalás, script és bármilyen külső segítség tilos. A szerver VAC-védett, a csalókat kitiltjuk.</li>
+                <li><strong>Tisztelet:</strong> a Discord-szerver <a class="textlink textlink--inline" href="/kozosseg#szabalyzat">szabályzata</a> itt is érvényes.</li>
+                <li><strong>Ne rontsd el mások játékát:</strong> ne állj AFK-ba aréna közben (<code class="code">!afk</code>), és ne húzd szándékosan a párbajt. Aki sérülten hagyja el a párbajt, veszít.</li>
+                <li><strong>Hiba vagy kérdés?</strong> Nyiss ticketet a Discordon.</li>
+              </ul>
+            </div>
           </details>
         </div>
-      </div>
-    </section>
 
-    <!-- Csatlakozási útmutató (#utmutato), a szerver parancsai (#parancsok; a játékszerver saját listája:
-         game-server/plugin/CS2HUN/lang/hu.json) és a szabályok (#szabalyok). -->
-    <section class="section" id="utmutato" aria-labelledby="guide-title">
-      <div class="container guide">
-        <div class="guide__main">
-          <header class="section__head" data-reveal>
-            <p class="kicker">Csatlakozás</p>
-            <h2 class="section__title" id="guide-title">Három lépés <em>a szerverig.</em></h2>
-          </header>
-          <ol class="guide__steps">
-            <li data-reveal><span class="guide__n">01</span><div><strong>Indítsd el a Counter-Strike 2-t.</strong><p>A szerver ingyenes, csak a játék kell hozzá.</p></div></li>
-            <li data-reveal><span class="guide__n">02</span><div><strong>Kattints a Csatlakozás gombra.</strong><p>Ezen az oldalon vagy a Discordon, a <code class="code">/1v1</code> paranccsal. A Steam megnyitja a játékot, és egyből a szerverre visz.</p></div></li>
-            <li data-reveal><span class="guide__n">03</span><div><strong>Vagy írd be a konzolba.</strong><p>Másold ki fent a szerver címét, nyisd meg a konzolt (<kbd class="code">~</kbd> billentyű), és írd be: <code class="code">connect</code>, utána a címet.</p></div></li>
-          </ol>
-          <ul class="arena-list" id="szabalyok" data-reveal>
-            <li><strong>Fair play:</strong> csalás, script és bármilyen külső segítség tilos. A szerver VAC-védett, a csalókat kitiltjuk.</li>
-            <li><strong>Tisztelet:</strong> a Discord-szerver <a class="textlink textlink--inline" href="/kozosseg#szabalyzat">szabályzata</a> a játékszerveren is érvényes: nincs sértegetés, és nincs spam a chatben.</li>
-            <li><strong>Ne rontsd el mások játékát:</strong> ne állj AFK-ba aréna közben (használd az <code class="code">!afk</code> parancsot), és ne húzd szándékosan a párbajt.</li>
-            <li><strong>Hibát találtál, vagy kérdésed van?</strong> Nyiss ticketet a Discordon.</li>
-          </ul>
-        </div>
-
-        <aside class="guide__cmds panel" id="parancsok" data-reveal aria-labelledby="cmd-title">
-          <h3 id="cmd-title">Írd a chatbe</h3>
-          <p>A <code class="code">!parancsok</code> (vagy <code class="code">!help</code>) a játékban is kiírja őket. A pályaszavazás szavai <code class="code">!</code> nélkül is működnek.</p>
-          <ul class="cmds">
-            <li><code>!guns</code><span>fegyverválasztó: Rifle és Pistol fegyverek be- és kikapcsolása</span></li>
-            <li><code>!ws</code><span>a kezedben lévő fegyver skinje (vagy <code>!skin</code>)</span></li>
-            <li><code>!knife</code><span>kés, <code>!gloves</code> kesztyű, <code>!skins</code> minden fegyver</span></li>
-            <li><code>!elo</code><span>ELO és helyezés (más nevével is)</span></li>
-            <li><code>!top</code><span>ELO-toplista</span></li>
-            <li><code>rtv</code><span>pályaváltás szavazással</span></li>
-            <li><code>nominate</code><span>pálya ajánlása a szavazásra</span></li>
-            <li><code>!afk</code><span>szünet: nem kapsz ellenfelet</span></li>
-            <li><code>!dc</code><span>Discord, <code>!web</code> weboldal</span></li>
-          </ul>
-        </aside>
-      </div>
-    </section>
-
-    <!-- VIP: a támogatók köszönete (a tulajdonos döntése, 2026-11-15; a támogatás a Patreonon, részletek: /tamogatas). Az
-         előnyök a bot köszönőüzenetének listája (src/services/vipWelcome.js, VIP_PERKS), a foglalt helyek száma a
-         game-server/configs/slots.json: ha ott változik, itt (és a tamogatas.html-ben) is. Játékbeli előny nem jár vele. -->
-    <section class="section" id="vip" aria-labelledby="vip-title">
-      <div class="container">
-        <header class="section__head" data-reveal>
-          <p class="kicker">VIP</p>
-          <h2 class="section__title" id="vip-title">Támogatás, <em>köszönettel.</em></h2>
-          <p class="section__sub">A szervereink fenntartása pénzbe kerül. Aki támogat minket, köszönetként VIP-rangot kap: külsőséget és kényelmet, játékbeli előnyt nem. A párbajban a VIP is ugyanazt a fegyvert kapja, mint az ellenfele.</p>
-        </header>
-        <ul class="vip-perks">
-          <li class="vip-perk panel" data-reveal>
-            <svg class="icon vip-perk__icon" aria-hidden="true"><use href="#i-users"/></svg>
-            <h3>Foglalt hely</h3>
-            <p>Telt háznál (30/30) is beléphetsz: 2 hely a VIP-eknek és az adminoknak van fenntartva.</p>
-          </li>
-          <li class="vip-perk panel" data-reveal>
-            <svg class="icon vip-perk__icon" aria-hidden="true"><use href="#i-star"/></svg>
-            <h3>[★ VIP] a játékban</h3>
-            <p>Címke a TAB-táblán és a kill-feedben, kék név a chatben és kiemelt belépési üzenet.</p>
-          </li>
-          <li class="vip-perk panel" data-reveal>
-            <span class="vip-badge vip-perk__badge" aria-hidden="true">VIP</span>
-            <h3>Jelvény a weboldalon</h3>
-            <p>A játékosprofilodon, a toplistán és a profilod megosztási képén.</p>
-          </li>
-          <li class="vip-perk panel" data-reveal>
-            <svg class="icon vip-perk__icon" aria-hidden="true"><use href="#i-headphones"/></svg>
-            <h3>Saját hangszoba</h3>
-            <p>Testreszabható VIP hangszoba a Discord-szerveren.</p>
-          </li>
-        </ul>
-        <div class="vip-how" data-reveal>
-          <p><b>Hogyan lehetsz VIP?</b> A Patreonon támogathatsz minket; a VIP-rangot a Discordon kapod meg. Hogy a CS2 szerveren is látszódjon, kösd össze a Steam-fiókodat a <code class="code">/párosítás</code> paranccsal.</p>
-          <a class="btn btn--ghost" href="/tamogatas">A támogatás részletei <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Skinek: a /skins skinválasztó (Steam-belépés), és a játékbeli parancsok. -->
-    <section class="section section--tight" id="skinek" aria-labelledby="skinek-title">
-      <div class="container skins-strip">
-        <div class="skins-strip__copy" data-reveal>
-          <p class="kicker">Skinek</p>
-          <h2 class="section__title" id="skinek-title">A te skinjeid, <em>nálunk.</em></h2>
-          <p class="section__sub">Kés, kesztyű, fegyverskinek kopással, mintával és StatTrakkal, ügynök, zenekészlet és kitűző, T és CT oldalra külön is. A skinek csak a mi szerverünkön látszanak, a Steam-leltáradhoz nem nyúlunk.</p>
-          <div class="skins-strip__actions">
-            <a class="btn btn--primary btn--lg" href="/skins">
-              <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>
-              Skinválasztó
-            </a>
-            <p class="skins-strip__cmds">A játékban: <code class="code">!ws</code> <code class="code">!knife</code> <code class="code">!gloves</code> <code class="code">!skins</code></p>
-          </div>
-        </div>
-        <div class="skins-strip__art" aria-hidden="true" data-reveal>
-          <div class="skin skin--gold"><img src="/img/arena/skin-kes.webp" alt="" width="467" height="329" loading="lazy" decoding="async"><span>★ Karambit · Halványulás</span></div>
-          <div class="skin"><img src="/img/arena/skin-ak47.webp" alt="" width="499" height="250" loading="lazy" decoding="async"><span>AK-47 · Asiimov</span></div>
-          <div class="skin"><img src="/img/arena/skin-awp.webp" alt="" width="492" height="184" loading="lazy" decoding="async"><span>AWP · Asiimov</span></div>
-          <div class="skin skin--gold"><img src="/img/arena/skin-kesztyu.webp" alt="" width="495" height="335" loading="lazy" decoding="async"><span>★ Sportkesztyű · Bűn</span></div>
+        <div class="extras">
+          <a class="extra panel" href="/tamogatas" id="vip" data-reveal>
+            <span class="vip-badge extra__badge" aria-hidden="true">VIP</span>
+            <h3>VIP, köszönettel</h3>
+            <p>Foglalt hely telt háznál (30 + 2), [★ VIP] címke, jelvény a weboldalon, saját hangszoba. Játékbeli előny nélkül.</p>
+            <span class="textlink">A támogatás részletei <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+          </a>
+          <a class="extra extra--skins panel" href="/skins" id="skinek" data-reveal>
+            <img class="extra__art" src="/img/arena/skin-kes.webp" alt="" width="467" height="329" loading="lazy" decoding="async">
+            <h3>A te skinjeid</h3>
+            <p>Kés, kesztyű, fegyverskinek, ügynök és zenekészlet, csak a mi szerverünkön. A játékban: <code class="code">!ws</code>.</p>
+            <span class="textlink">Skinválasztó <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+          </a>
         </div>
       </div>
     </section>
@@ -552,21 +504,31 @@
         <div class="cta__box" data-reveal>
           <p class="kicker kicker--center">CS2 HUN | 1v1 Aréna</p>
           <h2 class="cta__title" id="cta-title">Lépj be az <em>arénába.</em></h2>
-          <p class="cta__sub">Indítsd el a CS2-t, és egy kattintással a szerveren vagy. Kihívnál valakit? A Discordon látod, ki játszik éppen.</p>
+          <p class="cta__sub">Egy kattintás, és a szerveren vagy. Kihívnál valakit? A Discordon látod, ki játszik éppen.</p>
           <div class="cta__actions">
             <a class="btn btn--primary btn--xl" href="/1v1#csatlakozas" data-connect>
               <svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>
               <span data-arena-connect-label>Csatlakozás a szerverhez</span>
             </a>
-            <a class="btn btn--ghost btn--xl" href="/kozosseg">
-              Community
-              <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+            <a class="btn btn--ghost btn--xl" href="/discord?src=1v1-cta" rel="noopener">
+              <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
+              Discord
             </a>
           </div>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- A játékos adatlapja (arena-hub.js): egy sorra vagy névre kattintva nyílik, a /api/arena/profile adataiból. -->
+  <dialog class="drawer" data-hub-drawer aria-labelledby="drawer-name">
+    <div class="drawer__panel">
+      <button class="drawer__close icon-btn" type="button" data-hub-close aria-label="Bezárás">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+      <div class="drawer__body" data-hub-drawer-body></div>
+    </div>
+  </dialog>
 
   <!-- layout:footer -->
   <footer class="footer">

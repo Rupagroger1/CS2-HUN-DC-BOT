@@ -103,6 +103,10 @@ const LIVE_MAX_AGE_MS = 10 * 60_000;
 // Az élő adat 1v1-mezői (a toplista – top – a pillanatképből jön).
 // A mapLabel a pálya olvasható neve (pl. „Forgotten Yard”): a pályával együtt frissül.
 const ARENA_LIVE_FIELDS = ['address', 'state', 'name', 'map', 'mapLabel', 'players', 'maxPlayers', 'checkedAt', 'lastOnlineAt'];
+// Csak az élő adatban lévő mezők (2026-12-07): kik vannak most az arénákban (roster) és a párbajok száma (activity). Ezek
+// a friss élő adatból mindig átkerülnek, akkor is, ha a pillanatkép épp frissebb (különben a pillanatkép feltöltése után
+// fél percig eltűnnének).
+const ARENA_LIVE_ONLY_FIELDS = ['roster', 'activity'];
 
 // A pillanatkép és az élő adat összefésülése: az élő adat frissebb számai felülírják a pillanatképéit.
 export function mergeLive(snapshot, live, now = Date.now()) {
@@ -123,6 +127,10 @@ export function mergeLive(snapshot, live, now = Date.now()) {
       merged.arena = arena;
     }
     merged.generatedAt = live.generatedAt;
+  }
+  if (merged.arena && live.arena && typeof live.arena === 'object') {
+    merged.arena = { ...merged.arena };
+    for (const key of ARENA_LIVE_ONLY_FIELDS) if (key in live.arena) merged.arena[key] = live.arena[key];
   }
   if (Array.isArray(live.feed)) merged.feed = live.feed;
   // Az élő csapatkeresések csak friss élő adatból (fent: a régi élő adat nem kerül ide), így a lezárt keresés nem marad kint.

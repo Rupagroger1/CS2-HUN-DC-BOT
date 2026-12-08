@@ -1366,6 +1366,14 @@
   let lastKey = null;
   let lastLoadAt = 0;
 
+  // Az oldalak saját szkriptjei (pl. az 1v1 központ: arena-hub.js) ugyanebből az egy lekérésből dolgoznak: minden új adatnál
+  // egy cs2hun:stats esemény megy ki ({ data, now, stale } vagy { error: true }), és a legutóbbi a window.cs2hun.stats-ban
+  // is megvan (ha a szkript később indul). Így nincs második /api/stats-hívás.
+  function announce(detail) {
+    if (window.cs2hun) window.cs2hun.stats = detail;
+    document.dispatchEvent(new CustomEvent('cs2hun:stats', { detail }));
+  }
+
   async function load() {
     lastLoadAt = Date.now();
     try {
@@ -1373,6 +1381,7 @@
       if (!response.ok) {
         markArenaUnavailable();
         markLfgUnavailable();
+        announce({ error: true });
         return;
       }
       const data = await response.json();
@@ -1380,6 +1389,7 @@
       if (!data || data.empty) {
         renderArena(null, now, false);
         renderLfg(null, now, true);
+        announce({ data: null, now, stale: false });
         return;
       }
       const generatedAt = typeof data.generatedAt === 'number' ? data.generatedAt : Date.parse(data.generatedAt);
@@ -1393,10 +1403,13 @@
       renderArena(data.arena ?? null, now, stale);
       renderFeed(data.feed, now);
       renderLfg(data.lfg, now, stale || !data.liveAt || now - data.liveAt > STALE_LIVE_MS);
+      // Az élő rész (aki fent van, párbajok száma) csak friss élő adatnál számít élőnek.
+      announce({ data, now, stale, liveStale: stale || !data.liveAt || now - data.liveAt > STALE_LIVE_MS });
     } catch {
       // Hálózati hiba: marad a korábbi állapot (ha még nem volt, „Ismeretlen”), a következő körben újra próbáljuk.
       markArenaUnavailable();
       markLfgUnavailable();
+      announce({ error: true });
     }
   }
 
@@ -1418,7 +1431,8 @@
     root.dataset.ready = '1';
     // A profiloldal (player.js) segédei.
     window.cs2hun = {
-      tierOf, TIER_LIMITS, TIERS, formatNumber, ago, el, isNum, weaponName, playerName, avatarNode, vipBadge,
+      tierOf, TIER_LIMITS, TIERS, formatNumber, formatDuration, ago, el, isNum, weaponName, playerName, avatarNode, vipBadge,
+      tierNode, rowName, observeReveal, stats: null,
       account: {
         get token() { return account.token; },
         get info() { return account.info; },
@@ -1435,7 +1449,7 @@
     };
     document.dispatchEvent(new Event('cs2hun:ready'));
     // Élő adat csak ott kell, ahol van mit kirajzolni.
-    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed], [data-lfg-live]')) {
+    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed], [data-lfg-live], [data-hub]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => {

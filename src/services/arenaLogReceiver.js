@@ -73,6 +73,8 @@ class ArenaLogReceiver {
     this.admins = options.admins ?? null;
     // A /kihívás sorozatai (arenaChallenges.js): a plugin lekéri őket, és jelenti, kik vannak a szerveren.
     this.challenges = options.challenges ?? null;
+    // A jelenlét és a játékidő (arenaPresence.js): a challenges kérés online= listájából (3 mp-enként).
+    this.presence = options.presence ?? null;
     this.lookup = options.lookup ?? ((host) => dns.lookup(host, { all: true }));
     this.server = null;
     this.allowed = new Set(this.staticIps);
@@ -338,7 +340,7 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
   const slash = rest.indexOf('/');
   const token = slash === -1 ? rest : rest.slice(0, slash);
   const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
-  const source = endpoint === 'admins' ? this.admins : (endpoint === 'challenges' ? this.challenges : this.api);
+  const source = endpoint === 'admins' ? this.admins : (endpoint === 'challenges' ? this.challenges ?? this.presence : this.api);
   if (!source || !this.tokenMatches(token) || !['players', 'top', 'admins', 'duels', 'challenges'].includes(endpoint)) {
     this.reply(res, 404, 'Not found');
     return;
@@ -368,6 +370,16 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
     const online = [...new Set(String(parsed.searchParams.get('online') ?? '').split(',').map((id) => id.trim()))]
       .filter((id) => STEAM_ID64_PATTERN.test(id))
       .slice(0, MAX_API_IDS);
+    // A jelenlét (ki van az arénákban) és a játékidő: a kérés maga a jelzés, üres szerveren is jön.
+    try {
+      this.presence?.note(online);
+    } catch (error) {
+      console.warn(`1v1 jelenlét: a jelzés nem dolgozható fel: ${error.message}`);
+    }
+    if (!this.challenges) {
+      this.replyJson(res, 200, { challenges: [] });
+      return;
+    }
     await this.challenges.load?.();
     this.replyJson(res, 200, { challenges: this.challenges.pollFromServer(online) });
     return;
