@@ -28,7 +28,7 @@
 // - Párkorlát: ARENA_ELO_PAIR_DAILY_LIMIT > 0 esetén ugyanaz a pár 24 órán belül legfeljebb ennyi párbajért kap pontot (a
 //   többi is bekerül a naplóba és a győzelmek közé, csak pont nem jár érte). Alapból 0 = nincs korlát, minden párbaj
 //   számít (a tulajdonos döntése, 2026-11-08: „minden párbaj számítson”; korábban alapból 10 volt).
-// - A toplistán csak az szerepel, akinek legalább ARENA_TOPLIST_MIN_DUELS (alap 10) párbaja van.
+// - A toplistán csak az szerepel, akinek legalább ARENA_TOPLIST_MIN_DUELS (alap 1) párbaja van.
 // - A párbajnaplóból (arena_duels) a bot naponta törli az ARENA_DUEL_RETENTION_DAYS (alap 90) napnál régebbi sorokat
 //   (a tulajdonos döntése); az összesített pont, győzelem és vereség az arena_players táblában megmarad. 0 = nincs törlés.
 // - A játékost a Steam-azonosítója azonosítja; ha egy tag a /párosítás paranccsal összekötötte a Steam-fiókját, a toplistán
