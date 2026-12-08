@@ -353,9 +353,11 @@
     host.replaceChildren(...rows.map((row) => boardRow(row, you)));
   }
 
-  // A mellékes listák: a hét formája, a legaktívabbak (7 nap), a legtöbb játékidő.
+  // A mellékes listák: a hét formája, a heti sorozat- és fejlövéskirály, a legaktívabbak (7 nap), a legtöbb játékidő.
   const BOARD_EMPTY = {
     week: 'Ezen a héten még nincs pontszerző.',
+    streak: 'Ezen a héten még nincs legalább 3 győzelmes sorozat.',
+    headshot: 'Ezen a héten még nincs fejlövéses győzelem.',
     active: 'Az elmúlt 7 napban nem volt párbaj.',
     playtime: 'Még nincs mért játékidő.',
   };
@@ -368,7 +370,29 @@
       return node;
     }
     if (kind === 'active') return api.el('span', 'mini__val', `${num(entry.duels)} párbaj`);
+    if (kind === 'streak') return api.el('span', 'mini__val mini__val--up', `${num(entry.streak)} győzelem`);
+    if (kind === 'headshot') {
+      const node = api.el('span', 'mini__val', `${num(entry.headshots)} HS`);
+      if (api.isNum(entry.wins) && entry.wins > 0) {
+        node.title = `${entry.headshots} fejlövéses győzelem ${entry.wins} pontot érő győzelemből (${Math.round((entry.headshots / entry.wins) * 100)}%)`;
+      }
+      return node;
+    }
     return api.el('span', 'mini__val', hoursText(entry.seconds));
+  }
+
+  // A múlt hét királya a lista alatt (hétfőn hirdeti ki a bot a Discordon).
+  function renderLastKings(last) {
+    for (const host of $$('[data-hub-last-king]')) {
+      const king = last && last[host.dataset.hubLastKing];
+      if (!king || typeof king.name !== 'string') {
+        host.hidden = true;
+        continue;
+      }
+      const value = host.dataset.hubLastKing === 'streak' ? `${num(king.streak)} győzelem` : `${num(king.headshots)} fejlövés`;
+      host.textContent = `Múlt heti király: ${king.name} (${value})`;
+      host.hidden = false;
+    }
   }
 
   function renderBoards(boards) {
@@ -389,6 +413,7 @@
         return li;
       }));
     }
+    renderLastKings(boards ? boards.lastKings : null);
     const since = $('[data-hub-week-since]');
     if (since && boards && api.isNum(boards.weekStart)) since.textContent = `${weekStartFormat.format(new Date(boards.weekStart))} óta szerzett ELO`;
   }

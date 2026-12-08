@@ -1208,6 +1208,9 @@ egy ellen.
   80%-ot nyert, a párbaj nem ér pontot. Az új játékos ~25 párbaj alatt a helyére kerül. A meglévő ELO-k és rangok nem
   változtak. Részletek, összevetés és szimuláció: [`1v1-pontozas.md`](1v1-pontozas.md). Az alábbi ELO 2-leírás a
   történethez marad (a K, a beszoktatás, a bizonyosság és a sorozatbónusz már nem él).
+- **Győzelmi sorozat ELO nélkül (2026-12-08):** csak a pontot hozó győzelem viszi tovább, a számított vereség megszakítja.
+  5, 10, 15 … győzelemnél a szerveren mindenki látja (hanggal), és kredit jár (összekötött fióknak, napi kerettel); hétfőn
+  heti sorozat- és fejlövéskirály a Discordon és a weboldalon. Részletek: [`1v1-pontozas.md`](1v1-pontozas.md).
 - **ELO 2 (2026-12-07):** a játékosok panaszai nyomán („vesztek 13-at, nyerek 3-at”, „pár mp AFK −60 ELO”, „a top 1 az
   aktivitáson múlik”, „egy most érkezett erős játékos 15 párbajjal −200-at vesz el, 65 győzelem visszahozni”) a tulajdonos
   döntései: nullázás nélkül, mostantól; a fejlövés +1-e a vesztestől jön; kis sorozatbónusz; új `loser_change` oszlop.

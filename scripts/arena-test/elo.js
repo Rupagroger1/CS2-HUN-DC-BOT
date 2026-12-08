@@ -1,7 +1,8 @@
 // A közösségi 1v1 szerver ELO-rendszerének próbája kamu adatokkal: kamu CS2-naplósorok, a valódi értelmező
 // (src/services/arenaLog.js), a valódi ELO-számítás memóriás adatbázison (src/services/arenaRatings.js), a napló-fogadó
 // valódi HTTP-kérésekkel a gépen (src/services/arenaLogReceiver.js), az állapotkártya top 3-a,
-// a weboldalnak küldött toplista és a régi párbajok törlése (90 nap). A data/ mappába nem ír.
+// a weboldalnak küldött toplista, a régi párbajok törlése (90 nap) és a győzelmi sorozat (heti királyokkal). A data/ mappába
+// nem ír.
 //
 //   node scripts/arena-test/elo.js
 const fs = require('node:fs');
@@ -1581,6 +1582,135 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('ugyanaz az esemény másodszor nem számít (nincs dupla pontozás)', (await r.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' },
       loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'e3-back' })).status === 'duplicate'
       && Number((await row(ID.anna)).wins) === 1);
+  });
+
+  await section('E14 győzelmi sorozat ELO nélkül: számolás, megszakítás, hírfolyam, heti királyok (arenaStreaks.js)', async () => {
+    const streaks = require(src('services/arenaStreaks.js'));
+    const g = `${guildId}-streak`;
+    const r = new ArenaRatings({ guildId: g });
+    const others = ['76561197960262001', '76561197960262002', '76561197960262003', '76561197960262004', '76561197960262005'];
+    await seedPlayer(ID.anna, 1000, 'Anna', g, SETTLED);
+    for (const [i, id] of others.entries()) {
+      // eslint-disable-next-line no-await-in-loop
+      await seedPlayer(id, 1000, `Ellenfél ${i + 1}`, g, SETTLED);
+    }
+    let n = 0;
+    const duel = (winner, loser, extra = {}) => {
+      n += 1;
+      return r.recordDuel({ winner: { steamId64: winner, name: 'W' }, loser: { steamId64: loser, name: 'L' }, weapon: 'ak47', eventKey: `st-${n}`, ...extra });
+    };
+    // Anna 10-szer nyer egymás után, 5 különböző ellenfél ellen (páronként 2: a farmolás elleni szabály nem szól bele).
+    const run = [];
+    for (let i = 0; i < 10; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      run.push(await duel(ID.anna, others[i % 5]));
+    }
+    check('a sorozat a pontot hozó győzelmekkel nő: 1, 2, … 10 (mind számított, a nyeremény legalább 1)',
+      run.map((x) => x.streak).join(',') === '1,2,3,4,5,6,7,8,9,10' && run.every((x) => x.rated && x.streakCounted && x.change >= 1),
+      run.map((x) => `${x.streak}:${x.change}`).join(','));
+    check('a sorozat nem ad ELO-t (nincs sorozatbónusz), a nyeremény nem nő', run.every((x, i) => x.streakBonus === 0 && (i === 0 || x.change <= run[i - 1].change)),
+      run.map((x) => x.change).join(','));
+    const feed = r.getDuelFeed(0).duels;
+    check('hírfolyam: a győztes sorozata (streak), a megszakított sorozat 0, kredit nélkül (nincs streakRewards)',
+      feed.map((x) => x.streak).join(',') === '1,2,3,4,5,6,7,8,9,10' && feed.every((x) => x.brokenStreak === 0 && x.streakCredits === 0),
+      JSON.stringify(feed.at(-1)));
+
+    // Egy teljesen új ellenfél legyőzése 0 pont: nem viszi tovább a sorozatot (új fiókokkal nem lehet gyűjteni), de nem is szakítja meg.
+    const fresh = await duel(ID.anna, '76561197960262099');
+    check('új ellenfél (0 pont): a sorozat marad 10 (nem nő), a győzelem bekerül', fresh.rated && fresh.change === 0 && fresh.streakCounted === false
+      && fresh.streak === 10, JSON.stringify(fresh));
+    const fresh2 = await duel(ID.anna, '76561197960262098', { headshot: true });
+    check('új ellenfél fejlövéssel: a győzelem 0 pont, a sorozatba nem számít (a fejlövéskirályba sem: kingRow, lent)', fresh2.headshot && fresh2.change === 0
+      && fresh2.streak === 10 && fresh2.streakCounted === false, JSON.stringify(fresh2));
+
+    const freshFeed = r.getDuelFeed(0).duels.slice(-2);
+    check('a hírfolyamban ilyenkor a sorozat 0 (a plugin nem hirdeti ki újra a 10-et)', freshFeed.length === 2
+      && freshFeed.every((x) => x.streak === 0 && x.brokenStreak === 0), JSON.stringify(freshFeed.map((x) => x.streak)));
+
+    // AFK-vereség: nem szakítja meg.
+    await duel(others[0], ID.anna, { afk: true });
+    const afterAfk = await duel(ID.anna, others[1]);
+    check('AFK-vereség (nem számít) nem szakítja meg: a következő győzelem a 11.', afterAfk.streak === 11, JSON.stringify(afterAfk));
+
+    // A számított vereség megszakítja: a győztes hírfolyam-sorában a megszakított hossz.
+    const breaker = await duel(others[2], ID.anna);
+    check('megszakítás: a győztesnél brokenStreak = 11, a saját sorozata 1', breaker.rated && breaker.brokenStreak === 11 && breaker.streak === 1,
+      JSON.stringify(breaker));
+    const restart = await duel(ID.anna, others[3]);
+    check('a megszakítás után elölről: 1', restart.streak === 1 && r.getDuelFeed(0).duels.find((x) => x.brokenStreak === 11)?.streak === 1,
+      JSON.stringify(restart));
+
+    // Nem számított párbaj (párkorlát): sem nem növeli, sem nem szakítja meg.
+    const gl = `${guildId}-streak-limit`;
+    const limited = new ArenaRatings({ guildId: gl, pairDailyLimit: 1 });
+    await seedPlayer(ID.bela, 1000, 'Béla', gl, SETTLED);
+    await seedPlayer(ID.cili, 1000, 'Cili', gl, SETTLED);
+    await seedPlayer(ID.dani, 1000, 'Dani', gl, SETTLED);
+    const lim = (winner, loser) => {
+      n += 1;
+      return limited.recordDuel({ winner: { steamId64: winner, name: 'W' }, loser: { steamId64: loser, name: 'L' }, weapon: 'ak47', eventKey: `st-${n}` });
+    };
+    const l1 = await lim(ID.bela, ID.cili);
+    const l2 = await lim(ID.bela, ID.cili);
+    const l3 = await lim(ID.cili, ID.bela);
+    const l4 = await lim(ID.bela, ID.dani);
+    check('nem számított győzelem (párkorlát) nem növeli, nem számított vereség nem szakítja meg: 1, (1), –, 2',
+      l1.streak === 1 && l2.rated === false && l2.streakCounted === false && l3.rated === false && l3.brokenStreak === 0 && l4.streak === 2,
+      JSON.stringify([l1.streak, l2.streak, l3.brokenStreak, l4.streak]));
+
+    // Kézi nullázás (szezonváltás): a sorozat elölről indul.
+    await env.advance(60_000);
+    await limited.resetAllRatings({ reason: 'próba: sorozat nullázás' });
+    const afterReset = await lim(ID.bela, ID.dani);
+    check('nullázás után a sorozat elölről indul (1)', afterReset.streak === 1, JSON.stringify(afterReset));
+    check('ugyanaz az esemény másodszor: duplicate, a sorozat nem nő', (await limited.recordDuel({ winner: { steamId64: ID.bela, name: 'W' },
+      loser: { steamId64: ID.dani, name: 'L' }, weapon: 'ak47', eventKey: `st-${n}` })).status === 'duplicate');
+
+    // Mérföldkövek és kredit-tábla.
+    const table = streaks.parseCreditTable('');
+    check('mérföldkő: 5, 10, 15 …; az alap kredit-tábla 200/500/1000/1500, 20 fölött minden 5. 1500',
+      [4, 5, 6, 10, 15, 20, 25, 40].map((s) => streaks.creditsFor(s, table)).join(',') === '0,200,0,500,1000,1500,1500,1500'
+      && streaks.isMilestone(5) && !streaks.isMilestone(7) && !streaks.isMilestone(0), JSON.stringify(table));
+    check('kredit-tábla beállítása: „off” nincs kredit, hibás és nem 5-ös lépcső kimarad',
+      streaks.parseCreditTable('off').length === 0 && streaks.parseCreditTable('5:100,7:50,x,10:300').map((s) => `${s.at}:${s.credits}`).join(',') === '5:100,10:300');
+
+    // Heti királyok a napló soraiból.
+    const W = 1_000_000;
+    let id = 0;
+    const row = (w, l, at, { rated = true, pts = 5, hs = false } = {}) => {
+      id += 1;
+      return { id, w, l, rated, pts, hs, at };
+    };
+    const rows = [
+      // A hét előtt 2 győzelem: a hét elején futó sorozat teljes hosszával számít.
+      row('A', 'X', W - 10), row('A', 'Y', W - 5),
+      row('A', 'X', W + 1, { hs: true }), row('A', 'Y', W + 2, { hs: true }), row('A', 'Z', W + 3),
+      row('B', 'X', W + 4, { hs: true }), row('B', 'Y', W + 5, { hs: true }), row('B', 'Z', W + 6, { hs: true }),
+      row('B', 'X', W + 7), row('B', 'Y', W + 8),
+      row('C', 'A', W + 9), // A megszakítva (5)
+      row('C', 'X', W + 10, { rated: false, hs: true }), // nem számított: nem számít
+      row('C', 'X', W + 11, { pts: 0, hs: true }), // 0 pont: nem számít
+      row('D', 'X', W + 12, { hs: true }), row('D', 'Y', W + 13, { hs: true }), row('D', 'Z', W + 14, { hs: true }),
+    ];
+    const kings = streaks.weeklyKings(rows, { weekStart: W });
+    check('heti sorozatkirály: A 5 (a hét előtti 2-vel), B 5 később érte el, C és D 3-nál kevesebb → nincs a listán',
+      kings.streak.map((k) => `${k.steamId64}:${k.streak}`).join(',') === 'A:5,B:5,D:3', JSON.stringify(kings.streak));
+    check('heti fejlövéskirály: D és B 3-3, D a jobb arány miatt elöl (100% és 60%), A 2; a nem számított és a 0 pontos győzelem nem számít',
+      kings.headshot.map((k) => `${k.steamId64}:${k.headshots}/${k.wins}`).join(',') === 'D:3/3,B:3/5,A:2/3', JSON.stringify(kings.headshot));
+    const empty = streaks.weeklyKings([row('A', 'B', W + 1)], { weekStart: W });
+    check('heti királyok: 3-nál rövidebb sorozat nem kerül fel', empty.streak.length === 0 && empty.headshot.length === 0);
+    check('a napló sora (kingRow): a fejlövés +1-e nélkül (8-as sor: 6 → 5 pont; 7-es: 0 pont)',
+      streaks.kingRow({ id: 1, winnerId: 1, loserId: 2, rated: 8, eloChange: 6, headshot: 1, occurredAt: 5 }).pts === 5
+      && streaks.kingRow({ id: 2, winnerId: 1, loserId: 2, rated: 7, eloChange: 0, headshot: 0, occurredAt: 5 }).pts === 0
+      && streaks.kingRow({ id: 3, winnerId: 1, loserId: 2, rated: 0, eloChange: 0, headshot: 1, occurredAt: 5 }).rated === false);
+
+    // A weboldal statisztikái (memóriás ablak) a hét királyait is adják, ugyanabból a naplóból.
+    const { ArenaSiteStats } = require(src('services/arenaSiteStats.js'));
+    const site = new ArenaSiteStats({ ratings: r, guildId: g });
+    await site.refresh();
+    const board = site.board({ ranked: await r.getLeaderboard(10) });
+    check('weboldal: a hét sorozatkirálya Anna (11), a hírfolyammal egyezően', board.kings?.streak?.[0]?.steamId64 === ID.anna
+      && board.kings.streak[0].streak === 11, JSON.stringify(board.kings));
   });
 
   finish();

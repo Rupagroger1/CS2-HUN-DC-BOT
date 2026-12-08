@@ -77,6 +77,8 @@ class WebsiteSyncService {
     this.lastWeekly = null;
     // Az 1v1 oldal statisztikái (arenaSiteStats.js) és a játékidő (arenaPresence.js); nélkülük a toplista a régi alakú.
     this.siteStats = options.siteStats ?? null;
+    // A heti sorozat- és fejlövéskirályok (arenaStreaks.ArenaWeeklyKings): a múlt hét eredménye.
+    this.weeklyKings = options.weeklyKings ?? null;
     this.presence = options.presence ?? null;
   }
 
@@ -328,7 +330,11 @@ class WebsiteSyncService {
 
     // A mellékes listák nevei: a toplista sorai, a többieké egy lekérdezéssel.
     const rankOf = new Map(ranked.map((player) => [player.steamId64, player]));
-    const ids = [...board.week, ...board.active, ...(playtime?.top ?? [])].map((entry) => entry.steamId64);
+    const kings = board.kings ?? { streak: [], headshot: [] };
+    const lastKings = this.weeklyKings ? await this.weeklyKings.lastWeek().catch(() => null) : null;
+    const lastIds = lastKings ? [lastKings.streak?.[0], lastKings.headshot?.[0]].filter(Boolean) : [];
+    const ids = [...board.week, ...board.active, ...(playtime?.top ?? []), ...kings.streak, ...kings.headshot, ...lastIds]
+      .map((entry) => entry.steamId64);
     const missing = ids.filter((id) => !rankOf.has(id));
     const others = missing.length && ratings.getPlayersBrief ? await ratings.getPlayersBrief(missing) : new Map();
     const cache = new Map();
@@ -350,6 +356,18 @@ class WebsiteSyncService {
       }))),
       active: await Promise.all(board.active.map(async (entry) => ({ ...await person(entry.steamId64), duels: entry.duels }))),
       playtime: await Promise.all((playtime?.top ?? []).map(async (entry) => ({ ...await person(entry.steamId64), seconds: entry.seconds }))),
+      // A hét sorozat- és fejlövéskirályai eddig (arenaStreaks.js), és a múlt hét királyai (hétfőn hirdetve).
+      streak: await Promise.all(kings.streak.map(async (entry) => ({ ...await person(entry.steamId64), streak: entry.streak }))),
+      headshot: await Promise.all(kings.headshot.map(async (entry) => ({
+        ...await person(entry.steamId64), headshots: entry.headshots, wins: entry.wins,
+      }))),
+      lastKings: lastKings ? {
+        start: lastKings.start ?? null,
+        streak: lastKings.streak?.[0] ? { ...await person(lastKings.streak[0].steamId64), streak: lastKings.streak[0].streak } : null,
+        headshot: lastKings.headshot?.[0]
+          ? { ...await person(lastKings.headshot[0].steamId64), headshots: lastKings.headshot[0].headshots }
+          : null,
+      } : null,
     };
     return {
       top,
