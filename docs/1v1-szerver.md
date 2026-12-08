@@ -106,6 +106,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   kulcsát is) elrejti.
 - `console`: csak lekérdezés: a panel „Console” oldalának utolsó ~150 sora (a panel websocketjén át, ahogy a böngésző
   kapja) szétválogatva, és a CounterStrikeSharp mai naplójának (`log-all…txt`) hibái.
+  - **Teljesítmény és párosítás visszamenőleg** (2026-12-08): utána a napló összes 5 perces teljesítménysora táblázatban
+    (tick, akadás, plugin-idő, GC-szünet, memória, CSS-időzítők; `PerfMonitor.cs`), összesítve (a CSS-időzítők száma
+    nem nőhet folyamatosan: az szivárgás), az akadás-figyelmeztetések, és a percenkénti aréna-sorokból a párosítási idők
+    (átlag, leghosszabb, 5 mp fölött). Egy korábbi nap naplója: `value` = a nap (`20261207`), alapból a legfrissebb.
+    A számolás: `.github/scripts/panel_console.py perf`.
   - A konzol hibái két csoportba kerülnek. Az ismert, ártalmatlan motorzajt darabszámmal írja ki: a dedikált szervernek
     nincs grafikája és játékosfiókja, ezért hiányzik a textúra, a lightmap és a `librenderdoc.so`, és nem írható a
     `cs2_user_*.vcfg`. A többi hibasort figyelendőként szó szerint kiírja. A panel „Error” füle minden sort oda tesz,
