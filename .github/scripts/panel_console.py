@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """A Cybrancee (Pterodactyl) játékszerver konzoljának lekérése és a hibák szétválogatása a game-server-cybrancee.sh-hoz.
 
-Használat: panel_console.py [report | csslog | capture | errors]
+Használat: panel_console.py [report | csslog | perf | capture | errors]
   (paraméter nélkül) a konzol sorai, ahogy a panel „View All” fülén látszanak (színkódok és titkok nélkül)
   report             összesítés: hány hiba-jellegű sor van, ebből melyik ismert és ártalmatlan, és melyik figyelendő
   csslog             a standard bemeneten kapott CounterStrikeSharp-napló hibái ([EROR], [FATL]) csoportosítva, az ok
                      (a kivétel) sorával; NEW_HOURS (alapból 3): ennyi órán belüli hibák külön is számolva
+  perf               a standard bemeneten kapott CounterStrikeSharp-napló CS2HUN-teljesítménysorai (5 percenként: tick,
+                     akadás, plugin-idő, GC, memória, időzítők), az akadás-figyelmeztetések és a percenkénti párosítási
+                     idők, táblázatban és összesítve; PERF_ROWS (alapból 150): legfeljebb ennyi sor a táblázatban
   capture            a konzol élő rögzítése (előzmények nélkül) a standard kimenetre, soronként, amíg le nem állítják
                      (SIGTERM) vagy le nem telik CAPTURE_SECONDS (alapból 900); a kapcsolódás után létrehozza a
                      CAPTURE_READY fájlt (ha meg van adva), hogy a hívó csak utána indítsa újra a szervert
@@ -443,7 +446,96 @@ def css_report(text, new_hours):
     return new
 
 
+# A CS2HUN plugin teljesítménynaplója (PerfMonitor.cs, 2026-12-07): 5 percenként egy sor, ha volt játékos.
+PERF_LINE = re.compile(
+    r"CS2HUN: teljesítmény az utolsó (?P<minutes>\d+) percben: legfeljebb (?P<players>\d+) játékos \| "
+    r"tick (?P<tick>[\d.,]+)/s \(cél (?P<target>\d+)\), leghosszabb képkocka-köz (?P<gap>\d+) ms, "
+    r"akadás \(>2 tick\) (?P<hitches>\d+) db, ebből 100 ms fölött (?P<big>\d+) db \| "
+    r"plugin: átlag (?P<plugin>[\d.,]+) ms/képkocka \((?P<pct>[\d.,]+)%\), leghosszabb (?P<pmax>[\d.,]+) ms; .*? \| "
+    r"\.NET: GC (?P<g0>\d+)/(?P<g1>\d+)/(?P<g2>\d+), szünet (?P<pause>\d+) ms, foglalás (?P<alloc>[\d.,]+) MB/perc, "
+    r"halom (?P<heap>\d+) MB \| memória (?P<mem>\d+) MB \| "
+    r"időzítők: CSS (?P<css>\d+), saját (?P<pending>\d+) várakozik \((?P<ran>\d+) lefutott\)")
+# Az azonnali figyelmeztetés, ha 250 ms-nál tovább nem jött képkocka.
+HITCH_LINE = re.compile(
+    r"CS2HUN: akadás: (?P<gap>\d+) ms-ig nem jött képkocka \((?P<players>\d+) játékos\); az előző képkockában a plugin "
+    r"(?P<plugin>[\d.,]+) ms-ot futott, a \.NET szemétgyűjtése (?P<gc>[\d.,]+) ms szünetet tartott")
+# A percenkénti aréna-sor párosítási része (Arena: „várakozás a sorban …”).
+ARENA_LINE = re.compile(
+    r"CS2HUN: aréna az utolsó percben: (?P<duels>\d+) párbaj indult.*?"
+    r"várakozás a sorban \([^)]*\): (?P<pairs>\d+) párosítás, átlag (?P<avg>[\d.,]+) mp, "
+    r"leghosszabb (?P<max>[\d.,]+) mp, 5 mp fölött (?P<over>\d+)")
+
+
+def number(text):
+    return float(text.replace(",", "."))
+
+
+def perf_report(text, limit=150):
+    """A CS2HUN plugin teljesítmény-, akadás- és párosítási sorai egy CounterStrikeSharp-naplóból, összesítve."""
+    rows, hitches, arena = [], [], []
+    for line in text.splitlines():
+        entry = CSS_ENTRY.match(line)
+        if not entry:
+            continue
+        _day, clock, _level, message = entry.groups()
+        stamp = clock[:5]
+        match = PERF_LINE.search(message)
+        if match:
+            rows.append((stamp, {key: number(value) for key, value in match.groupdict().items()}))
+            continue
+        match = HITCH_LINE.search(message)
+        if match:
+            hitches.append((stamp, {key: number(value) for key, value in match.groupdict().items()}))
+            continue
+        match = ARENA_LINE.search(message)
+        if match:
+            arena.append((stamp, {key: number(value) for key, value in match.groupdict().items()}))
+
+    print("=== Teljesítmény (a CS2HUN plugin 5 perces sorai; az idő UTC, a magyar idő ennél 1 órával több) ===")
+    if not rows:
+        print("  (nincs teljesítménysor: ebben a naplóban nem volt játékos, vagy a plugin még a régebbi változat)")
+    else:
+        print(f"{len(rows)} sor, {rows[0][0]}–{rows[-1][0]}, legfeljebb {max(r['players'] for _, r in rows):.0f} játékos")
+        if len(rows) > limit:
+            print(f"  (az utolsó {limit} sor; a teljes nap összesítése lent)")
+        print("  idő    ját.  tick/s  max köz  akadás (100 ms+)  plugin ms/képkocka (max)  GC-szünet  halom  memória"
+              "  CSS-időzítők  saját")
+        for stamp, r in rows[-limit:]:
+            print(f"  {stamp}  {r['players']:4.0f}  {r['tick']:6.1f}  {r['gap']:4.0f} ms  {r['hitches']:5.0f} ({r['big']:.0f})"
+                  f"          {r['plugin']:6.3f} ({r['pmax']:5.1f})             {r['pause']:4.0f} ms  {r['heap']:3.0f} MB"
+                  f"  {r['mem']:5.0f} MB  {r['css']:7.0f}  {r['pending']:9.0f}")
+        ticks = [r["tick"] for _, r in rows]
+        first, last = rows[0][1], rows[-1][1]
+        print(f"Összesen: tick legkisebb {min(ticks):.1f}/s (átlag {sum(ticks) / len(ticks):.1f}, cél {last['target']:.0f}); "
+              f"akadás {sum(r['hitches'] for _, r in rows):.0f} db, ebből 100 ms fölött {sum(r['big'] for _, r in rows):.0f}; "
+              f"leghosszabb képkocka-köz {max(r['gap'] for _, r in rows):.0f} ms")
+        print(f"Plugin: átlag {sum(r['plugin'] for _, r in rows) / len(rows):.3f} ms/képkocka "
+              f"(legfeljebb {max(r['plugin'] for _, r in rows):.3f}), egy képkocka leghosszabb plugin-ideje "
+              f"{max(r['pmax'] for _, r in rows):.1f} ms; GC-szünet összesen {sum(r['pause'] for _, r in rows):.0f} ms")
+        print(f"Memória: {first['mem']:.0f} → {last['mem']:.0f} MB (legfeljebb {max(r['mem'] for _, r in rows):.0f}), "
+              f".NET-halom {first['heap']:.0f} → {last['heap']:.0f} MB; CSS-időzítők {first['css']:.0f} → {last['css']:.0f} "
+              f"(legfeljebb {max(r['css'] for _, r in rows):.0f}; ha folyamatosan nő, szivárgás)")
+    print(f"Akadás-figyelmeztetés (250 ms-nál hosszabb szünet, játékossal): {len(hitches)} db")
+    for stamp, h in hitches[-10:]:
+        print(f"  {stamp}  {h['gap']:.0f} ms, {h['players']:.0f} játékos; plugin {h['plugin']:.1f} ms, GC {h['gc']:.1f} ms")
+
+    print("=== Párosítás (a percenkénti aréna-sorok, emberek; a halál utáni 1 mp nélkül) ===")
+    busy = [(stamp, a) for stamp, a in arena if a["pairs"] > 0]
+    if not busy:
+        print("  (nincs párosítás ebben a naplóban)")
+        return
+    pairs = sum(a["pairs"] for _, a in busy)
+    worst = max(busy, key=lambda item: item[1]["max"])
+    print(f"{len(busy)} perc párosítással, {pairs:.0f} párosítás; átlagos várakozás "
+          f"{sum(a['avg'] * a['pairs'] for _, a in busy) / pairs:.1f} mp; leghosszabb {worst[1]['max']:.1f} mp ({worst[0]}); "
+          f"5 mp fölött {sum(a['over'] for _, a in busy):.0f}; a legtöbb párbaj egy perc alatt "
+          f"{max(a['duels'] for _, a in arena):.0f}")
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "perf":
+        perf_report(sys.stdin.read(), int(os.environ.get("PERF_ROWS", "150")))
+        return 0
     if len(sys.argv) > 1 and sys.argv[1] == "csslog":
         new = css_report(sys.stdin.read(), float(os.environ.get("NEW_HOURS", "3")))
         if new:

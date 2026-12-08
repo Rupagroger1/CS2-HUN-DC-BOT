@@ -37,6 +37,8 @@
 #   console          - csak lekérdezés: a panel konzoljának hibái szétválogatva (ismert, ártalmatlan motorzaj vagy
 #                      figyelendő), és a CounterStrikeSharp mai naplójának hibái csoportosítva, az okukkal. Ütemezve
 #                      3 óránként fut (FAIL_ON_NEW=true): piros, ha az utolsó 3 órában új hiba került a naplóba.
+#                      Utána a napló teljesítménysorai (5 percenként), az akadások és a párosítási idők összesítve.
+#                      VALUE: egy korábbi nap naplója (ÉÉÉÉHHNN, pl. 20261207), alapból a legfrissebb.
 #   try-map          - Workshop-pályák kipróbálása (VALUE: egy vagy több azonosító, vesszővel), mielőtt a gyűjteménybe
 #                      kerülnének: csak üres szerveren; egyenként betölti, kiírja az arénák számát (a CS2HUN naplójából)
 #                      és a konzol hibáit (a navigációs háló hibája: ott nem lesz bot), utána visszavált a gyűjteményre.
@@ -1827,10 +1829,17 @@ console_report() {
   fi
 
   echo "=== CounterStrikeSharp-napló ==="
+  local day=""
+  if [[ "${VALUE:-}" =~ ^20[0-9]{6}$ ]]; then
+    day="$VALUE"
+  elif [[ -n "${VALUE:-}" ]]; then
+    echo "::warning::A VALUE a console műveletnél egy nap (ÉÉÉÉHHNN, pl. 20261207); most: '${VALUE}' – a legfrissebb napló jön."
+  fi
   logs="$(api GET "${API}/files/list?directory=$(uri "$css_log_dir")" 2>/dev/null \
-    | jq -r '[.data[].attributes | select(.is_file and (.name | startswith("log-all")))] | sort_by(.modified_at) | last | .name // empty' 2>/dev/null || true)"
+    | jq -r --arg day "$day" '[.data[].attributes | select(.is_file and (.name | startswith("log-all")))
+        | select($day == "" or .name == ("log-all" + $day + ".txt"))] | sort_by(.modified_at) | last | .name // empty' 2>/dev/null || true)"
   if [[ -z "$logs" ]]; then
-    echo "  (nincs napló: ${css_log_dir})"
+    echo "  (nincs napló: ${css_log_dir}${day:+, log-all${day}.txt})"
   else
     name="$logs"
     content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
@@ -1840,6 +1849,7 @@ console_report() {
     summary "- $(head -n 1 <<<"$out")"
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
     show_cs2hun_lines "$content"
+    python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
 
   if [[ "${FAIL_ON_NEW:-false}" == "true" && "$new_css" == "1" ]]; then

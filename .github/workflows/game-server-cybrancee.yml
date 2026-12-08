@@ -40,7 +40,7 @@ on:
         options: [status, show-config, console, watch, update, install-plugins, patch-gameinfo, install-arena, configure-arena, install-addons, set-collection, try-map, set-slots, load-test]
         default: status
       value:
-        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen; try-map: a kipróbálandó pályák azonosítói, vesszővel; update: force = játékosokkal is, figyelmeztetéssel; load-test: a lépcsők, botok száma vesszővel, alapból 10,20,30,40,50,60)'
+        description: 'Érték (set-collection: a Workshop-gyűjtemény azonosítója; watch: hány percig figyeljen; try-map: a kipróbálandó pályák azonosítói, vesszővel; update: force = játékosokkal is, figyelmeztetéssel; load-test: a lépcsők, botok száma vesszővel, alapból 10,20,30,40,50,60; console: egy korábbi nap naplója, pl. 20261207)'
         type: string
         required: false
       dry_run:
