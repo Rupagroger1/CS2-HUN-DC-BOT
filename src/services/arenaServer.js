@@ -102,9 +102,9 @@ const WEAPONS = {
 };
 // Indításkor ennyi legutóbbi üzenetben keresi a bot korábbi, ottfelejtett kártyáit.
 const STRAY_SCAN_LIMIT = 30;
-// A szerveren látott pályák (a weboldal pályalistájához, cs2hun.hu/1v1#palyak). A Workshop-gyűjtemény azonosítója csak a
-// játékszerver panelján van, a bot nem ismeri, ezért azt listázzuk, amit a lekérdezések során ténylegesen láttunk futni
-// (az app_state táblában, pályaváltáskor mentve). 30 napnál régebben látott pálya kikerül.
+// A szerveren látott pályák (a weboldal pályalistájához, cs2hun.hu/1v1#palyak, a Számok részben). A Workshop-gyűjtemény
+// azonosítója csak a játékszerver panelján van, a bot nem ismeri, ezért azt listázzuk, amit a lekérdezések során
+// ténylegesen láttunk futni (az app_state táblában, pályaváltáskor mentve). 30 napnál régebben látott pálya kikerül.
 const MAP_HISTORY_KEY = 'arena_map_history';
 const MAP_HISTORY_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const MAP_HISTORY_MAX = 60;

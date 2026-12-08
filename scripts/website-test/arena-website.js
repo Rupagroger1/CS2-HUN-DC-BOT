@@ -4,7 +4,8 @@
 //   node scripts/website-test/arena-website.js
 //
 // Végigjárja: az élő adatot (online, hangban, az aréna, a párbajfolyam nevei a toplista szabályai szerint), a profilokat
-// (ki kap profilt, helyezés, nincs győzelem–vereség mérleg, ELO-görbe, utolsó párbajok, a SteamID nincs a profilban),
+// (ki kap profilt, helyezés, a győzelem–vereség mérleg – 2026-12-07 óta van, a tulajdonos kérésére –, ELO-görbe, utolsó
+// párbajok, a SteamID nincs a profilban),
 // a csak-változás feltöltést, a rejtett tag eltávolítását, a profilképeket (a valódi rajzolóval, JPEG), a profilból kért
 // rangkártya-szerkesztő jelzését (pollSoon), és a weboldal kiesését.
 const { boot, createRunner, src } = require('../economy-test/harness.js');
@@ -160,8 +161,10 @@ const DAY = 24 * HOUR;
         body.vip === true && profiles.filter((item) => item.slug !== slug(1)).every((item) => item.body.vip === false),
         JSON.stringify(profiles.map((item) => [item.slug, item.body.vip])));
       check('a SteamID csak külön mezőben megy, a nyilvános profilban nincs', annaProfile.steamid === ID(1) && !JSON.stringify(body).includes(ID(1)));
-      check('a profilban nincs győzelem–vereség mérleg', !('wins' in body) && !('losses' in body) && !('winRate' in body));
       const player = await ratings.getPlayer(ID(1));
+      // 2026-12-07 óta (a tulajdonos kérésére, a 2026-11-01-i döntést felülírva) a profilban van győzelem–vereség.
+      check('a profilban a győzelem–vereség mérleg a játékosé', body.wins === player.wins && body.losses === player.losses
+        && body.wins + body.losses === player.duels, JSON.stringify({ body: [body.wins, body.losses], player: [player.wins, player.losses, player.duels] }));
       check('ELO, legjobb ELO, párbajok száma', body.elo === player.elo && body.bestElo === player.bestElo && body.duels === player.duels,
         JSON.stringify({ body: [body.elo, body.bestElo, body.duels], player: [player.elo, player.bestElo, player.duels] }));
       check('az ELO-görbe az első párbaj előtti állással indul (0, a kezdés 2026-12-01 óta), és a mostani ELO-val zárul', body.history?.[0]?.[1] === 0

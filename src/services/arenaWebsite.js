@@ -11,12 +11,17 @@
 //    ARENA_TOPLIST_MIN_DUELS párbaja van, kivéve a rejtett tagokat. A címben (cs2hun.hu/jatekos/<slug>) a SteamID helyett
 //    egy rövid lenyomat áll (a titokkal képzett HMAC), így a SteamID nem kerül ki. A profilban: név, Discord-szint és -kép
 //    (összekötött tagnál), ELO, legjobb ELO, párbajok száma, a 90 napos ELO-görbe (napi zárás) és az utolsó 8 párbaj.
-//    A győzelem–vereség mérleg szándékosan nincs benne (a tulajdonos döntése). Csak a megváltozott profil megy fel.
+//    Csak a megváltozott profil megy fel. A győzelem–vereség mérleg eleinte szándékosan nem volt benne; 2026-12-07 óta
+//    (a tulajdonos kérése: győzelmi arány, játékidő) a profilban a győzelmek és vereségek száma, a fejlövés-arány, a
+//    kedvenc fegyver és a játékidő is (arenaSiteStats.js, arenaPresence.js).
+// 1b. Az élő adat aréna-részében (2026-12-07): roster – kik vannak most az arénákban (a plugin 3 mp-enkénti jelzéséből,
+//    SteamID szerint; az aréna száma az A2S-lekérdezés pontszámából, név szerint párosítva), és activity – a párbajok
+//    száma az elmúlt órában és 24 órában. A név ugyanúgy, mint a toplistán (rejtett tagnál „Rejtett tag”).
 // 3. Megosztási kép (/api/arena/card): a profil képe (arenaProfileCard.js), ha a tartalma (ELO, helyezés, név, kép)
 //    változott; egy körben legfeljebb MAX_CARDS_PER_RUN, a helyezés sorrendjében.
 const crypto = require('node:crypto');
 const { countVoiceNow, parseIdList, HIDDEN_NAME } = require('./websiteSync');
-const { plainPlayerName } = require('./arenaServer');
+const { plainPlayerName, _internal: { arenaOfScore } } = require('./arenaServer');
 const { initDatabase, isDatabaseUnavailableError } = require('../database');
 const { withTimeout } = require('./asyncUtils');
 const { profileSlug } = require('./arenaProfileSlug');
@@ -74,6 +79,11 @@ class ArenaWebsiteSync {
     this.ratings = options.ratings ?? null;
     this.arenaServer = options.arenaServer ?? null;
     this.cardEditor = options.cardEditor ?? null;
+    // A jelenlét és a játékidő (arenaPresence.js), a weboldal statisztikái (arenaSiteStats.js); nélkülük a régi alak.
+    this.presence = options.presence ?? null;
+    this.siteStats = options.siteStats ?? null;
+    // SteamID → helyezés (a profilok gyűjtésekor, 5 percenként): a „Most az arénákban” sorokhoz.
+    this.rankById = new Map();
     this.runtimeState = options.runtimeState ?? null;
     this.renderCard = options.renderCard
       ?? ((data) => require('./arenaProfileCard').renderArenaProfileCard(data));
@@ -191,6 +201,46 @@ class ArenaWebsiteSync {
     return feed;
   }
 
+  // A most az arénákban lévők (a plugin jelzéséből): [{ name, slug, elo, tier, rank, vip, since, arena }], aréna szerint,
+  // azon belül ELO szerint; null, ha a jelzés nem friss (nem tudjuk, ki van fent).
+  async buildRoster(guild, now = Date.now()) {
+    const list = this.presence?.roster?.(now) ?? null;
+    if (!list) return null;
+    if (!list.length) return [];
+    const ids = list.map((entry) => entry.steamId64);
+    const players = this.ratings.getPlayersBrief ? await this.ratings.getPlayersBrief(ids) : new Map();
+    const unknown = ids.filter((id) => !players.has(id));
+    const links = unknown.length ? await this.ratings.getLinkedDiscordIds(unknown) : new Map();
+    // Az aréna száma az A2S-lista pontszámából (a plugin az aréna szerint állítja), a játékbeli név szerint párosítva;
+    // azonos nevű játékosoknál nem tudjuk, ki melyik, ilyenkor nincs szám.
+    const arenaByName = new Map();
+    for (const player of this.arenaServer?.getStatus?.().players ?? []) {
+      const key = plainPlayerName(player.name).toLowerCase();
+      if (!key) continue;
+      arenaByName.set(key, arenaByName.has(key) ? null : arenaOfScore(player.score));
+    }
+    const cache = new Map();
+    const roster = [];
+    for (const { steamId64, since } of list) {
+      const player = players.get(steamId64) ?? null;
+      const discordId = player?.discordId ?? links.get(steamId64) ?? null;
+      // eslint-disable-next-line no-await-in-loop
+      const who = await this.describePlayer(guild, player?.name ?? null, discordId, cache);
+      const nameKey = player?.name ? plainPlayerName(player.name).toLowerCase() : '';
+      roster.push({
+        name: !player && !who.member && !who.hidden ? 'Új játékos' : who.name,
+        slug: who.hidden ? null : this.eligible.get(steamId64) ?? null,
+        elo: player ? player.elo : null,
+        tier: player ? player.tier ?? null : null,
+        rank: who.hidden ? null : this.rankById.get(steamId64) ?? null,
+        vip: !who.hidden && hasVipRole(who.member),
+        since,
+        arena: nameKey ? arenaByName.get(nameKey) ?? null : null,
+      });
+    }
+    return roster.sort((a, b) => (a.arena ?? 999) - (b.arena ?? 999) || (b.elo ?? -1) - (a.elo ?? -1));
+  }
+
   async buildLive(guild) {
     const arena = this.arenaServer?.toSnapshot?.() ?? null;
     let feed = [];
@@ -199,6 +249,21 @@ class ArenaWebsiteSync {
         feed = await withTimeout(() => this.buildFeed(guild), STEP_TIMEOUT_MS, 'Weboldal: párbajfolyam');
       } catch (error) {
         if (!isDatabaseUnavailableError(error)) this.lastError = `párbajfolyam: ${error.message}`;
+      }
+      if (this.presence) {
+        try {
+          arena.roster = await withTimeout(() => this.buildRoster(guild), STEP_TIMEOUT_MS, 'Weboldal: kik vannak fent');
+        } catch (error) {
+          if (!isDatabaseUnavailableError(error)) this.lastError = `kik vannak fent: ${error.message}`;
+        }
+      }
+      if (this.siteStats) {
+        try {
+          await withTimeout(() => this.siteStats.refresh(), STEP_TIMEOUT_MS, 'Weboldal: párbajok száma');
+          arena.activity = this.siteStats.activity();
+        } catch (error) {
+          if (!isDatabaseUnavailableError(error)) this.lastError = `párbajok száma: ${error.message}`;
+        }
       }
     }
     // Az élő csapatkeresések (lfgManager.publicSnapshot): a weboldal csapattárs-oldalán jelennek meg.
@@ -295,6 +360,7 @@ class ArenaWebsiteSync {
         total: result.total,
       }))
       : [];
+    const extra = entry.extra ?? {};
     return {
       v: 1,
       name: info.name,
@@ -306,6 +372,13 @@ class ArenaWebsiteSync {
       tier: player.tier ?? null,
       bestElo: player.bestElo,
       duels: player.duels,
+      // 2026-12-07 óta (a tulajdonos kérése): győzelmek, vereségek, fejlövés-arány (a szezon győzelmeiből), kedvenc
+      // fegyver (a legtöbb győzelem), játékidő (másodperc, a becsült kezdőértékkel).
+      wins: player.wins,
+      losses: player.losses,
+      hs: extra.hs ?? null,
+      weapon: extra.weapon ?? null,
+      playtime: extra.playtime ?? null,
       lastDuelAt: player.lastDuelAt,
       history,
       recent,
@@ -330,6 +403,11 @@ class ArenaWebsiteSync {
     const archived = this.ratings.getArchivedOnlyPlayers ? await this.ratings.getArchivedOnlyPlayers() : [];
     const players = [...ranked, ...archived];
     const levels = await this.getLevels(players.map((player) => player.discordId));
+    const season = this.siteStats ? await this.siteStats.seasonStats(now).catch(() => null) : null;
+    const times = this.presence
+      ? await this.presence.playtimeOf(players.map((player) => player.steamId64)).catch(() => new Map())
+      : new Map();
+    const rankById = new Map();
     const eligible = new Map();
     const ranks = {};
     const entries = [];
@@ -350,11 +428,20 @@ class ArenaWebsiteSync {
         // VIP jelvény (a támogatók köszönete, vipWelcome.js): csak a Discord-taghoz kötött, VIP-rangú játékosnál.
         vip: hasVipRole(who.member),
       };
+      const own = season?.players.get(player.steamId64);
+      const extra = {
+        hs: own && own.wins > 0 ? Math.round((own.headshots / own.wins) * 100) : null,
+        weapon: own?.weapon ?? null,
+        playtime: times.has(player.steamId64) ? times.get(player.steamId64) : null,
+      };
+      if (player.rank) rankById.set(player.steamId64, player.rank);
+      // A játékidő félórás lépésekben számít változásnak (különben minden aktív profil percenként változna).
       const signature = JSON.stringify([player.elo, player.bestElo, player.duels, player.lastDuelAt, info,
-        this.ratings.currentSeason?.().label ?? null]);
-      entries.push({ player, slug, info, signature });
+        this.ratings.currentSeason?.().label ?? null, extra.hs, extra.weapon, Math.floor((extra.playtime ?? 0) / 1800)]);
+      entries.push({ player, slug, info, signature, extra });
     }
     this.eligible = eligible;
+    this.rankById = rankById;
     return { entries, ranks: { generatedAt: now, total: ranked.length, ranks } };
   }
 

@@ -1309,6 +1309,19 @@ const SQLITE_SCHEMA_STATEMENTS = [
     CREATE INDEX IF NOT EXISTS idx_arena_duels_time
     ON arena_duels (guild_id, occurred_at)
   `,
+  // 1v1: a játékidő (a tulajdonos jóváhagyásával, 2026-12-07; src/services/arenaPresence.js): a mért másodpercek (a
+  // játékszerver pluginjának 3 mp-enkénti jelenlétjelzéséből) és a bevezetéskor a régi párbajokból becsült kezdőérték.
+  `
+    CREATE TABLE IF NOT EXISTS arena_playtime (
+      guild_id TEXT NOT NULL,
+      steam_id64 TEXT NOT NULL,
+      seconds INTEGER NOT NULL DEFAULT 0,
+      estimated_seconds INTEGER NOT NULL DEFAULT 0,
+      first_seen_at INTEGER NOT NULL,
+      last_seen_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, steam_id64)
+    )
+  `,
   `
     CREATE TABLE IF NOT EXISTS audit_log_archive (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1761,6 +1774,17 @@ const MYSQL_SCHEMA_STATEMENTS = [
       losses INT NOT NULL,
       final_rank INT NULL,
       PRIMARY KEY (guild_id, season_key, steam_id64)
+    )${mysqlEngineSuffix()}
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS arena_playtime (
+      guild_id VARCHAR(32) NOT NULL,
+      steam_id64 VARCHAR(20) NOT NULL,
+      seconds BIGINT NOT NULL DEFAULT 0,
+      estimated_seconds BIGINT NOT NULL DEFAULT 0,
+      first_seen_at BIGINT NOT NULL,
+      last_seen_at BIGINT NOT NULL,
+      PRIMARY KEY (guild_id, steam_id64)
     )${mysqlEngineSuffix()}
   `,
   `

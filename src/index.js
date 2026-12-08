@@ -84,6 +84,8 @@ const inventoryPanel = require('./services/inventoryPanel');
 const eventLeaderboard = require('./leaderboards/event');
 const { LEADERBOARD_BUTTON_ID: EVENT_LEADERBOARD_BUTTON_ID } = require('./commands/event');
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
+const { ArenaPresence } = require('./services/arenaPresence');
+const { ArenaSiteStats } = require('./services/arenaSiteStats');
 const { withHungarianNames } = require('./services/commandLocales');
 const { buildSecurityHoldMessage } = require('./services/securityNotice');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -676,6 +678,7 @@ function registerProcessGuards() {
     arenaWebsite.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
+    arenaPresence.stop();
     arenaRatings.stopRetention();
     arenaRatings.stopSeasonWatch();
     arenaChallenges.stop();
@@ -684,7 +687,7 @@ function registerProcessGuards() {
     nukeGuard.stop();
     backupHealth.stop();
     // Előbb a még nem mentett védelmi állapot, napló- és aktivitás-adatok, utána az adatbázis-flush.
-    void flushPendingLogData().then(() => flushPendingStats()).then(() => flushDatabase()).catch((error) => {
+    void flushPendingLogData().then(() => flushPendingStats()).then(() => arenaPresence.flush()).then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
     });
   });
@@ -701,6 +704,7 @@ function registerProcessGuards() {
     arenaWebsite.stop();
     arenaServer.stop();
     arenaLogReceiver.stop();
+    arenaPresence.stop();
     arenaRatings.stopRetention();
     arenaRatings.stopSeasonWatch();
     arenaChallenges.stop();
@@ -708,7 +712,7 @@ function registerProcessGuards() {
     raidGuard.stop();
     nukeGuard.stop();
     backupHealth.stop();
-    void flushPendingLogData().then(() => flushPendingStats()).then(() => flushDatabase()).catch((error) => {
+    void flushPendingLogData().then(() => flushPendingStats()).then(() => arenaPresence.flush()).then(() => flushDatabase()).catch((error) => {
       console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
     });
   });
@@ -1426,6 +1430,12 @@ client.arenaRatings = arenaRatings;
 const arenaChallenges = new ArenaChallenges({ guildId: process.env.GUILD_ID ?? null });
 client.arenaChallenges = arenaChallenges;
 arenaRatings.onDuelRecorded((duel) => arenaChallenges.onDuel(duel));
+// A jelenlét és a játékidő (a plugin 3 mp-enkénti jelzéséből, arena_playtime), és a weboldal statisztikái (a párbajnapló
+// memóriás 7 napos ablaka): a weboldal élő adata és pillanatképe használja őket.
+const arenaPresence = new ArenaPresence({ guildId: process.env.GUILD_ID ?? null });
+client.arenaPresence = arenaPresence;
+const arenaSiteStats = new ArenaSiteStats({ ratings: arenaRatings, guildId: process.env.GUILD_ID ?? null });
+client.arenaSiteStats = arenaSiteStats;
 const arenaLogReceiver = new ArenaLogReceiver({
   token: process.env.ARENA_LOG_TOKEN,
   // A Pterodactyl (Cybrancee) a szerver saját portját a SERVER_PORT változóban adja át.
@@ -1439,6 +1449,7 @@ const arenaLogReceiver = new ArenaLogReceiver({
   admins: new ArenaAdmins(client, { guildId: process.env.GUILD_ID ?? null }),
   // A futó kihívások a pluginnak (párosítás) és a jelenlét (ki van a szerveren).
   challenges: arenaChallenges,
+  presence: arenaPresence,
 });
 const arenaServer = new ArenaServerService(client, {
   ratings: arenaRatings,
@@ -1460,6 +1471,8 @@ const websiteSync = new WebsiteSyncService(client, {
   intervalMs: process.env.WEBSITE_SYNC_INTERVAL_MS,
   afkChannelIds: AFK_CHANNEL_IDS,
   hiddenUserIds: process.env.WEBSITE_HIDDEN_USER_IDS,
+  presence: arenaPresence,
+  siteStats: arenaSiteStats,
   runtimeState,
 });
 client.websiteSync = websiteSync;
@@ -1496,6 +1509,8 @@ const arenaWebsite = new ArenaWebsiteSync(client, {
   ratings: arenaRatings,
   arenaServer,
   cardEditor,
+  presence: arenaPresence,
+  siteStats: arenaSiteStats,
   runtimeState,
 });
 client.arenaWebsite = arenaWebsite;
@@ -2015,6 +2030,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Weboldal: élő adat és profilok', () => arenaWebsite.init());
   runStartupBackground('1v1 szerver', () => arenaServer.init());
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
+  runStartupBackground('1v1 játékidő', () => arenaPresence.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
   // A nyilvános nyitás előtti ELO-nullázás, egyszer (services/arenaLaunchReset.js; a tulajdonos kérése, 2026-12-05).

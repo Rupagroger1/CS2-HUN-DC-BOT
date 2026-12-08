@@ -912,6 +912,33 @@ class ArenaRatings {
     return result;
   }
 
+  // Több játékos egyetlen lekérdezéssel, helyezés nélkül (a weboldal élő adatához és heti listáihoz): Map(SteamID →
+  // játékos). Az összekötött Discord-tag a legutóbbi összekötés (mint a getRankedPlayers-nél).
+  async getPlayersBrief(steamIds) {
+    const ids = [...new Set((steamIds ?? []).map(String))].filter((id) => /^\d{17}$/.test(id));
+    const result = new Map();
+    if (!this.guildId || !ids.length) return result;
+    const db = await initDatabase();
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200);
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await db.all(
+        `SELECT p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins,
+                p.losses AS losses, p.last_duel_at AS lastDuelAt, p.rank_tier AS rankTier,
+                (SELECT l.discord_id FROM user_steam_links l WHERE l.steam_id64 = p.steam_id64
+                 ORDER BY l.updated_at DESC LIMIT 1) AS discordId
+         FROM arena_players p
+         WHERE p.guild_id = ? AND p.steam_id64 IN (${part.map(() => '?').join(', ')})`,
+        this.guildId, ...part,
+      );
+      for (const row of rows) {
+        const player = mapPlayer(row);
+        result.set(player.steamId64, { ...player, listed: player.duels >= this.minDuels });
+      }
+    }
+    return result;
+  }
+
   // A weboldal profiljaihoz: mindenki, akinek legalább minDuels párbaja van, a toplista sorrendjében (helyezéssel). Ha
   // ugyanahhoz a Steam-fiókhoz több tag is összekötötte magát (/párosítás), a legutóbbi számít (így egy játékos egyszer szerepel).
   async getRankedPlayers() {

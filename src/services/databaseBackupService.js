@@ -35,6 +35,7 @@ const DEFAULT_BACKUP_TABLES = [
   'arena_duels',
   'arena_seasons',
   'arena_season_results',
+  'arena_playtime',
   'user_active_effects',
   'credit_transfer_daily_totals',
 ];

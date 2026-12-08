@@ -1,6 +1,7 @@
 // A játékosprofil oldala (cs2hun.hu/jatekos/<slug>; sablon: jatekos.html). Az adatokat a functions/jatekos/[slug].js
 // írja a main data-profile attribútumába (a CSP miatt nincs beágyazott szkript): név, kép, ELO, legjobb ELO, párbajok
-// száma, a 90 napos ELO-görbe napi záróértékei és a legutóbbi párbajok. Győzelem–vereség összesítés szándékosan nincs.
+// száma, a 90 napos ELO-görbe napi záróértékei és a legutóbbi párbajok. 2026-12-07 óta (a tulajdonos kérése, a korábbi
+// döntést felülírva) a szezon győzelem–vereség mérlege, győzelmi és fejlövés-aránya, kedvenc fegyvere és játékideje is.
 // Állapotok: data-profile="" (a /jatekos kezdőoldal), "missing" (nincs ilyen játékos), egyébként JSON (a profil).
 // A saját profilon (Steammel belépve, a fiók slugja egyezik) a rangkártya-szerkesztő gombja: a bot a /párosítás paranccsal
 // összekötött Discord-tagnak küldi el privát üzenetben a linket (a böngésző a linket nem kapja meg).
@@ -76,6 +77,35 @@
     if (h.isNum(profile.updatedAt)) meta.push(`frissítve ${h.ago(profile.updatedAt, now)}`);
     $('[data-p-meta]').textContent = meta.join(' · ');
     $('[data-p-actions]').hidden = false;
+  }
+
+  // --- A szezon számai (győzelem, vereség, arány, fejlövés, kedvenc fegyver, játékidő) -----------------------------
+  // A bot 2026-12-07 óta küldi őket; régi (még nem frissült) profilnál a sor rejtve marad, kitalált érték nincs.
+
+  function playtimeText(h, seconds) {
+    if (!h.isNum(seconds) || seconds < 0) return '–';
+    if (seconds < 3600) return `${Math.round(seconds / 60)} perc`;
+    const hours = seconds / 3600;
+    return hours < 10 ? `${hours.toFixed(1).replace('.', ',')} óra` : `${h.formatNumber(hours)} óra`;
+  }
+
+  function renderStats(h, profile) {
+    const box = $('[data-p-stats]');
+    if (!box || !h.isNum(profile.wins) || !h.isNum(profile.losses)) return;
+    const total = profile.wins + profile.losses;
+    const rate = total > 0 ? profile.wins / total : null;
+    const values = {
+      wins: h.formatNumber(profile.wins),
+      losses: h.formatNumber(profile.losses),
+      rate: rate === null ? '–' : `${Math.round(rate * 100)}%`,
+      hs: h.isNum(profile.hs) ? `${profile.hs}%` : '–',
+      weapon: h.weaponName(profile.weapon) ?? '–',
+      playtime: playtimeText(h, profile.playtime),
+    };
+    for (const node of box.querySelectorAll('[data-p-stat]')) node.textContent = values[node.dataset.pStat] ?? '–';
+    const bar = $('[data-p-rate]', box);
+    if (bar) bar.style.setProperty('--rate', rate === null ? '0' : rate.toFixed(3));
+    box.hidden = false;
   }
 
   // --- ELO-görbe (napi záróértékek; egy vonal, rámutatásra függőleges jelölő és érték) ---------------------------
@@ -622,7 +652,7 @@
     }
     $('[data-p-index]').hidden = true;
     $('[data-p-body]').hidden = false;
-    const steps = [renderHead, renderChart, renderTrack, renderRecent, renderSeasons, setupShare, setupOwn];
+    const steps = [renderHead, renderStats, renderChart, renderTrack, renderRecent, renderSeasons, setupShare, setupOwn];
     for (const step of steps) {
       try {
         step(h, profile);

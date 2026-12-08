@@ -1341,7 +1341,8 @@ Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a t
 - **A szerver oldala:** a CS2HUN plugin `ChallengeSyncSeconds` (alapból 3) másodpercenként lekéri a futó kihívásokat
   (`GET /cs2-api/<kulcs>/challenges?online=<SteamID,...>`, ugyanaz a kulcs és IP-szűrés, mint a többi végpontnál), és
   közben megmondja, kik játszanak. A válaszban nincs Discord-azonosító. Kihívás csak akkor indítható, ha a plugin az
-  elmúlt 2 percben jelentkezett.
+  elmúlt 2 percben jelentkezett. Ugyanebből a jelzésből számolja a bot 2026-12-07 óta a weboldal játékidejét és a „Most az
+  arénákban” listát (`src/services/arenaPresence.js`, `arena_playtime` tábla; lásd `website/README.md`, *Az 1v1 oldal*).
 - **Fájlok:** `src/commands/kihivas.js`, `src/services/arenaChallenges.js`, `src/services/challengeCard.js`,
   `game-server/plugin/CS2HUN/Arena/ChallengeSync.cs`, `Arena/Matchmaker.cs` (a kihívó párok előre).
 - **Próbák:** `node scripts/economy-test/challenge.js`, `node scripts/arena-test/elo.js` (a végpont),

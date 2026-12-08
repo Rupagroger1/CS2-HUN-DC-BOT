@@ -75,6 +75,9 @@ class WebsiteSyncService {
     this.lastTopLevels = [];
     this.weeklyBoard = options.weeklyBoard ?? new WeeklyBoard({ guildId: this.guildId });
     this.lastWeekly = null;
+    // Az 1v1 oldal statisztikái (arenaSiteStats.js) és a játékidő (arenaPresence.js); nélkülük a toplista a régi alakú.
+    this.siteStats = options.siteStats ?? null;
+    this.presence = options.presence ?? null;
   }
 
   get enabled() {
@@ -203,17 +206,22 @@ class WebsiteSyncService {
     };
   }
 
-  // Az 1v1 szerver állapota (arenaServer) és a legjobb 50 játékosa ELO szerint (a ranked: hányan vannak a toplistán). Ha a toplista egyszer nem tölthető be, az
-  // előzőt küldjük tovább.
+  // Az 1v1 szerver állapota (arenaServer) és a legjobb 50 játékosa ELO szerint (a ranked: hányan vannak a toplistán). Ha a
+  // toplista egyszer nem tölthető be, az előzőt küldjük tovább. 2026-12-07 óta (a tulajdonos kérése, az 1v1 oldal
+  // újratervezése) a sorokban a 24 órás változás és a fejlövés-arány is, mellettük a heti és a legaktívabb játékosok, a
+  // legtöbbet játszók és a szezon számai (arena.stats, arena.boards; arenaSiteStats.js, arenaPresence.js).
   async buildArena(guild) {
     const status = this.client.arenaServer?.toSnapshot?.() ?? null;
     if (!status) return null;
     const ratings = this.client.arenaRatings ?? null;
     if (ratings) {
-      const top = await this.step('1v1 toplista', () => this.buildArenaTop(guild, ratings), null);
-      if (top) this.lastArenaTop = top;
-      const ranked = await this.step('1v1 toplistások száma', () => ratings.countRanked?.() ?? null, null);
-      if (Number.isInteger(ranked)) this.lastArenaRanked = ranked;
+      const result = await this.step('1v1 toplista', () => this.buildArenaBoards(guild, ratings), null);
+      if (result) {
+        this.lastArenaTop = result.top;
+        this.lastArenaRanked = result.ranked;
+        this.lastArenaStats = result.stats;
+        this.lastArenaBoards = result.boards;
+      }
     }
     // A futó ELO-szezon neve (pl. „1. szezon”; az 1. előtt „Tesztszezon”): a weboldal a toplista fejlécébe írja.
     // A következő szezon (amíg még nem indult): { key, label, startsAt } – a weboldal visszaszámlál a kezdetéig.
@@ -226,40 +234,137 @@ class WebsiteSyncService {
       nextSeason: next ? { label: next.label, startsAt: next.startsAt } : null,
       // Az elmúlt 30 napban a szerveren látott pályák ({ name, label, lastSeenAt }), a weboldal pályalistájához.
       maps: this.client.arenaServer?.recentMaps?.() ?? [],
+      stats: this.lastArenaStats ?? null,
+      boards: this.lastArenaBoards ?? null,
     };
   }
 
-  // Név: az összekötött tag Discord-neve (aki kérte, név nélkül), a többieké a játékbeli név (link nélkül). A slug a
+  // Név: az összekötött tag Discord-neve (aki kérte, „Rejtett tag”), a többieké a játékbeli név (link nélkül). A slug a
   // weboldali játékosprofil címe (arenaWebsite.js tölti fel; a rejtett tagnak nincs profilja).
-  async buildArenaTop(guild, ratings) {
-    const rows = await ratings.getLeaderboard(ARENA_TOP_LIMIT);
-    return Promise.all(rows.map(async (row) => {
-      let name = null;
-      let hidden = false;
-      let vip = false;
-      if (row.discordId) {
-        if (this.hiddenUserIds.has(row.discordId)) {
-          name = HIDDEN_NAME;
-          hidden = true;
-        } else {
-          const member = guild.members.cache.get(row.discordId)
-            ?? await guild.members.fetch(row.discordId).catch(() => null);
-          name = member?.displayName ?? null;
-          // VIP jelvény a toplistán (a támogatók köszönete, vipWelcome.js).
-          vip = hasVipRole(member);
-        }
+  async describeArenaPlayer(guild, player) {
+    let name = null;
+    let hidden = false;
+    let vip = false;
+    let member = null;
+    if (player.discordId) {
+      if (this.hiddenUserIds.has(player.discordId)) {
+        name = HIDDEN_NAME;
+        hidden = true;
+      } else {
+        member = guild.members.cache.get(player.discordId)
+          ?? await guild.members.fetch(player.discordId).catch(() => null);
+        name = member?.displayName ?? null;
+        // VIP jelvény a toplistán (a támogatók köszönete, vipWelcome.js).
+        vip = hasVipRole(member);
       }
-      return {
+    }
+    return {
+      name: name ?? (plainPlayerName(player.name) || 'Névtelen játékos'),
+      slug: hidden || player.listed === false ? null : profileSlug(this.token, player.steamId64),
+      vip,
+      member,
+    };
+  }
+
+  // A toplista sorai (a próbáknak és a régi hívóknak).
+  async buildArenaTop(guild, ratings) {
+    return (await this.buildArenaBoards(guild, ratings)).top;
+  }
+
+  // A toplista (az első ARENA_TOP_LIMIT), a toplistások száma, és ha van statisztika-szolgáltatás, a sorok bővítése
+  // és a mellékes listák.
+  async buildArenaBoards(guild, ratings) {
+    const stats = this.siteStats;
+    const ranked = stats && ratings.getRankedPlayers ? await ratings.getRankedPlayers() : await ratings.getLeaderboard(ARENA_TOP_LIMIT);
+    const rows = ranked.slice(0, ARENA_TOP_LIMIT);
+    let total = ranked.length;
+    if (!stats) total = await ratings.countRanked?.() ?? total;
+    let board = null;
+    let season = null;
+    let playtime = null;
+    if (stats) {
+      const now = Date.now();
+      await stats.refresh(now);
+      board = stats.board({ ranked, minDuels: ratings.minDuels ?? 1, now });
+      season = await stats.seasonStats(now);
+    }
+    if (this.presence) {
+      playtime = await this.presence.summary(5).catch(() => null);
+    }
+    const times = this.presence
+      ? await this.presence.playtimeOf(rows.map((row) => row.steamId64)).catch(() => new Map())
+      : new Map();
+    const top = await Promise.all(rows.map(async (row) => {
+      const who = await this.describeArenaPlayer(guild, row);
+      const entry = {
         rank: row.rank,
-        name: name ?? (plainPlayerName(row.name) || 'Névtelen játékos'),
+        name: who.name,
         elo: row.elo,
         tier: row.tier ?? null,
         wins: row.wins,
         losses: row.losses,
-        slug: hidden ? null : profileSlug(this.token, row.steamId64),
-        vip,
+        slug: who.slug,
+        vip: who.vip,
       };
+      // A dobogó (az első három) profilképe: csak az összekötött, nem rejtett tagé (Discord-kép).
+      if (board && row.rank <= 3 && who.member) {
+        entry.avatarUrl = who.member.displayAvatarURL?.({ extension: 'webp', size: 128 })
+          ?? who.member.user?.displayAvatarURL?.({ extension: 'webp', size: 128 }) ?? null;
+      }
+      if (board) {
+        const move = board.moves.get(row.steamId64);
+        entry.delta24 = move?.delta ?? 0;
+        entry.prevRank = move?.prevRank ?? null;
+      }
+      const own = season?.players.get(row.steamId64);
+      if (own) {
+        entry.hs = own.wins > 0 ? Math.round((own.headshots / own.wins) * 100) : 0;
+        entry.weapon = own.weapon;
+      }
+      if (times.has(row.steamId64)) entry.playtime = times.get(row.steamId64);
+      return entry;
     }));
+    if (!board) return { top, ranked: total, stats: null, boards: null };
+
+    // A mellékes listák nevei: a toplista sorai, a többieké egy lekérdezéssel.
+    const rankOf = new Map(ranked.map((player) => [player.steamId64, player]));
+    const ids = [...board.week, ...board.active, ...(playtime?.top ?? [])].map((entry) => entry.steamId64);
+    const missing = ids.filter((id) => !rankOf.has(id));
+    const others = missing.length && ratings.getPlayersBrief ? await ratings.getPlayersBrief(missing) : new Map();
+    const cache = new Map();
+    const person = async (steamId64) => {
+      if (cache.has(steamId64)) return cache.get(steamId64);
+      const player = rankOf.get(steamId64) ?? others.get(steamId64) ?? null;
+      let value = { name: 'Névtelen játékos', slug: null, vip: false, elo: null, tier: null, rank: null };
+      if (player) {
+        const { member, ...who } = await this.describeArenaPlayer(guild, player);
+        value = { ...who, elo: player.elo, tier: player.tier ?? null, rank: player.rank ?? null };
+      }
+      cache.set(steamId64, value);
+      return value;
+    };
+    const boards = {
+      weekStart: board.weekStart,
+      week: await Promise.all(board.week.map(async (entry) => ({
+        ...await person(entry.steamId64), delta: entry.delta, wins: entry.wins, losses: entry.losses,
+      }))),
+      active: await Promise.all(board.active.map(async (entry) => ({ ...await person(entry.steamId64), duels: entry.duels }))),
+      playtime: await Promise.all((playtime?.top ?? []).map(async (entry) => ({ ...await person(entry.steamId64), seconds: entry.seconds }))),
+    };
+    return {
+      top,
+      ranked: total,
+      boards,
+      stats: {
+        duels: season?.duels ?? null,
+        headshots: season?.duels ? Math.round((season.headshots / season.duels) * 100) : null,
+        day: board.totals.day,
+        week: board.totals.week,
+        players24: board.totals.players24,
+        players7: board.totals.players7,
+        playtimeSeconds: playtime?.totalSeconds ?? null,
+      },
+    };
   }
 
   // Élő voice-létszám: botok és az AFK-csatornák nélkül.

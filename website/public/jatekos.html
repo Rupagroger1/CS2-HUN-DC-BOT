@@ -36,10 +36,10 @@
   <script src="/boot.js?v=c698230a12"></script>
   <link rel="stylesheet" href="/styles.css?v=8e24c29a63">
   <link rel="stylesheet" href="/arena.css?v=aaaeb3a5db">
-  <link rel="stylesheet" href="/player.css?v=d57a690697">
+  <link rel="stylesheet" href="/player.css?v=c8e441b2d5">
   <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
-  <script src="/site.js?v=c2cdde0f18" defer></script>
-  <script src="/player.js?v=aa7bedef84" defer></script>
+  <script src="/site.js?v=e6c2df1c5a" defer></script>
+  <script src="/player.js?v=91644e891e" defer></script>
 </head>
 <body class="page-arena">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -179,6 +179,19 @@
     </section>
 
     <div class="container pbody" data-p-body hidden>
+      <!-- A szezon számai (2026-12-07 óta küldi a bot: győzelem, vereség, fejlövés-arány, kedvenc fegyver, játékidő);
+           régi profilnál rejtve marad (player.js: renderStats). -->
+      <section class="pstats" data-p-stats hidden aria-label="A szezon számai">
+        <dl class="pstats__grid">
+          <div class="pstat"><dt>Győzelem</dt><dd data-p-stat="wins">–</dd></div>
+          <div class="pstat"><dt>Vereség</dt><dd data-p-stat="losses">–</dd></div>
+          <div class="pstat pstat--rate"><dt>Győzelmi arány</dt><dd data-p-stat="rate">–</dd><span class="pstat__bar" data-p-rate aria-hidden="true"></span></div>
+          <div class="pstat"><dt>Fejlövés</dt><dd data-p-stat="hs">–</dd></div>
+          <div class="pstat"><dt>Kedvenc fegyver</dt><dd data-p-stat="weapon">–</dd></div>
+          <div class="pstat"><dt>Játékidő</dt><dd data-p-stat="playtime">–</dd></div>
+        </dl>
+      </section>
+
       <section class="pchart panel" aria-labelledby="chart-title">
         <header class="pchart__head">
           <h2 id="chart-title">ELO az elmúlt 90 napban</h2>
