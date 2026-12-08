@@ -824,9 +824,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - **Próba:** `dotnet run --project scripts/arena-core-test` (a CI-ban is): arénakeresés kamu pályákon (16, 12, 20
         aréna, szórt kezdőpontokkal, egy közös tér), párosítás (hasonló ELO, szabad arénák száma, visszavágó csak ha
         nincs más), és ki kerül a várakozók közé a csapata szerint (a `!hide` menete, új belépő, néző, `!afk`).
-    - **A győzelem–vereség mérleg sehol nem jelenik meg** (a tulajdonos döntése, 2026-11-01): sem a Discordon
-      (az állapotkártya), sem a weboldalon, sem a játékban (`!elo`, `!top`); csak az ELO
-      és a helyezés. (Az adatbázisban megmarad, a toplista-feltétel – legalább 10 párbaj – ebből számol.)
+    - **A győzelem–vereség mérleg** (a tulajdonos döntése, 2026-11-01) nem jelenik meg a Discordon (az állapotkártya)
+      és a játékban (`!elo`, `!top`); csak az ELO és a helyezés. A weboldalon 2026-12-07 óta látszik (a tulajdonos
+      kérése, az 1v1 oldal újratervezése). (Az adatbázisban megvan, a toplista-feltétel – `ARENA_TOPLIST_MIN_DUELS`,
+      2026-12-05 óta alapból 1 párbaj – ebből számol.)
     - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
       „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
       túlsebzés nélkül (egy 448-as AWP-lövés is csak annyit ér, amennyi élete a másiknak volt); bot ellen is megy,
@@ -1228,7 +1229,7 @@ egy ellen.
   megnézi, eljött-e a kezdés. Ha igen, egyszer:
   1. adatbázis-mentés (`data/backups/database`, az ok: „1v1 szezonváltás: Tesztszezon → 1. szezon”);
   2. egy tranzakcióban a mostani állás a lezárt szezon végeredménye lesz (`arena_season_results`: ELO, legjobb ELO,
-     győzelem, vereség, helyezés – ahogy a toplistán volt, a 10 párbaj alattiak helyezés nélkül), és bekerül a két
+     győzelem, vereség, helyezés – ahogy a toplistán volt, a toplistához kellő párbajszám alattiak helyezés nélkül), és bekerül a két
      szezon az `arena_seasons` táblába;
   3. mindenki 0 ELO-ról (Silver I), 0–0-ról indul. A nevek, a Steam-összekötések és a párbajnapló megmaradnak.
   A szezon sora jelzi, hogy a váltás megtörtént: újraindítás után sem fut le még egyszer.
@@ -1238,7 +1239,7 @@ egy ellen.
   - a profil ELO-görbéje és legutóbbi párbajai a szezon kezdetétől számítanak;
   - a weboldal játékosprofilja „Korábbi szezonok” alatt mutatja a lezárt szezont („Tesztszezon:
     1182 ELO · 1. hely (34 játékosból)”). Aki a lezárt szezon toplistáján szerepelt, annak a weboldali profilja a
-    váltás után is megmarad (helyezés nélkül, amíg az új szezonban nincs meg a 10 párbaja).
+    váltás után is megmarad (helyezés nélkül, amíg az új szezonban nincs meg a toplistához kellő párbajszáma).
 - **Következő szezon:** `ARENA_SEASON=2` és az új `ARENA_SEASON_START` a bot `.env`-jében; az 1. szezon akkor zárul le
   ugyanígy.
 

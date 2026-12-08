@@ -273,7 +273,7 @@
     if (!lead) return;
     const [one, two] = top;
     if (!one) {
-      lead.textContent = 'Még senki sincs a toplistán: 10 párbaj után kerülsz fel.';
+      lead.textContent = 'Még senki sincs a toplistán: az első párbaj után felkerülsz.';
       return;
     }
     const name = api.el('b', null, text(one.name));
@@ -347,7 +347,7 @@
     if (key === state.rowsKey) return;
     state.rowsKey = key;
     if (!rows.length) {
-      host.replaceChildren(api.el('li', 'hub-empty', 'Még senki sincs a toplistán: az kerül fel, akinek legalább 10 párbaja van.'));
+      host.replaceChildren(api.el('li', 'hub-empty', 'Még senki sincs a toplistán: az első párbaj után bárki felkerül.'));
       return;
     }
     host.replaceChildren(...rows.map((row) => boardRow(row, you)));

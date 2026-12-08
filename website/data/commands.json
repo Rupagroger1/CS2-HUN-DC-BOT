@@ -56,7 +56,7 @@
       "summary": "Minden toplista egy helyen: szint, kredit, 1v1, meghívó és event toplista. Lapozható.",
       "details": [
         "A `kategória` kötelező: ezzel választod ki a listát. Oldalanként 10 tag látszik, a lapozó gombokkal léphetsz tovább.",
-        "**Szint toplista:** profilszint szerint. **Kredit toplista:** egyenleg szerint. **1v1 toplista:** az 1v1 Aréna legjobbjai ELO szerint (a futó szezon, legalább 10 párbajjal; legfeljebb 50 játékos). **Meghívó toplista:** ki hozta a legtöbb, a szerveren maradt tagot. **Event toplista:** a Community Event pontgyűjtői, és hogy ki van már bent a sorsolásban (csak amíg fut az event)."
+        "**Szint toplista:** profilszint szerint. **Kredit toplista:** egyenleg szerint. **1v1 toplista:** az 1v1 Aréna legjobbjai ELO szerint (a futó szezon, mindenki, aki már párbajozott; legfeljebb 50 játékos). **Meghívó toplista:** ki hozta a legtöbb, a szerveren maradt tagot. **Event toplista:** a Community Event pontgyűjtői, és hogy ki van már bent a sorsolásban (csak amíg fut az event)."
       ],
       "options": {
         "kategoria": "Szint toplista, Kredit toplista, 1v1 toplista, Meghívó toplista vagy Event toplista (kötelező).",

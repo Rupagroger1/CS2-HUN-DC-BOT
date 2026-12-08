@@ -520,7 +520,7 @@ nem kerül ki a netre: a weboldal csak azt látja, amit a bot feltölt (`src/ser
 ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Discordon: `/admin weboldal`.
 
 - **Profil** (`/jatekos/<slug>`): annak van, akinek legalább annyi párbaja van, amennyi a toplistához kell (`ARENA_TOPLIST_MIN_DUELS`,
-  alapból 10), és nincs a `WEBSITE_HIDDEN_USER_IDS`-ben. Tartalma (a tulajdonos döntése): név és kép (összekötött tagnál a
+  alapból 1: aki már párbajozott; az oldalak szövegei is ezt mondják, ha változik, ott is át kell írni), és nincs a `WEBSITE_HIDDEN_USER_IDS`-ben. Tartalma (a tulajdonos döntése): név és kép (összekötött tagnál a
   Discord-név és -kép, egyébként a játékbeli név), ELO, rang, helyezés, legjobb ELO, párbajok száma, a 90 napos ELO-görbe
   (napi záróértékek, rámutatásra a nap értéke, táblázatban is) és a legutóbbi 10 párbaj (ellenfél, fegyver, fejlövés, ±ELO).
   2026-12-07 óta (a tulajdonos kérése) a győzelmek és a vereségek száma, a győzelmi arány, a fejlövés-arány, a kedvenc

@@ -619,7 +619,7 @@
   // Az első három a szerverkártyán.
   function renderTop3(host, rows) {
     if (!rows.length) {
-      host.replaceChildren(el('li', 'mini-top__empty', 'Még senki sincs a toplistán: az kerül fel, akinek legalább 10 párbaja van.'));
+      host.replaceChildren(el('li', 'mini-top__empty', 'Még senki sincs a toplistán: az első párbaj után bárki felkerül.'));
       return;
     }
     host.replaceChildren(...rows.slice(0, 3).map((row) => {
@@ -637,7 +637,7 @@
   // A teljes toplista (legfeljebb 10 sor): helyezés, név, rang, ELO – győzelem–vereség nélkül (a tulajdonos döntése).
   function renderBoardRows(host, rows, { short = true } = {}) {
     if (!rows.length) {
-      host.replaceChildren(el('li', 'lb__empty', 'Még senki sincs a toplistán: az kerül fel, akinek legalább 10 párbaja van.'));
+      host.replaceChildren(el('li', 'lb__empty', 'Még senki sincs a toplistán: az első párbaj után bárki felkerül.'));
       return;
     }
     host.replaceChildren(...rows.map((row) => {
@@ -1274,7 +1274,7 @@
         return a;
       };
       if (info?.slug) items.push(link(`/jatekos/${info.slug}`, 'Profilom'));
-      else items.push(el('p', 'account-menu__note', 'Profilod 10 párbaj után lesz az 1v1 szerveren.'));
+      else items.push(el('p', 'account-menu__note', 'Profilod az első 1v1 párbajod után lesz (5 percen belül).'));
       items.push(link('/skins', 'Skinjeim'));
       const out = el('button', 'account-menu__item account-menu__item--out', 'Kilépés');
       out.type = 'button';

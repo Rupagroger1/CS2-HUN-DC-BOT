@@ -530,7 +530,7 @@
     if (missing) {
       $('[data-p-name]').textContent = 'Nincs ilyen játékos';
       title.textContent = 'Ezt a profilt nem találjuk.';
-      text.textContent = 'Lehet, hogy elírás van a linkben, a játékos elrejtette a profilját, vagy még nincs meg a 10 párbaja. A toplistán a nevekre kattintva biztosan jó profilra jutsz.';
+      text.textContent = 'Lehet, hogy elírás van a linkben, a játékos elrejtette a profilját, vagy még nem párbajozott a szerveren. A toplistán a nevekre kattintva biztosan jó profilra jutsz.';
     }
     const ownLink = h.el('a', 'btn btn--ghost', 'Profilom');
     ownLink.hidden = true;
@@ -545,7 +545,7 @@
       ownLink.hidden = !(signedIn && info?.slug);
       if (info?.slug) ownLink.href = `/jatekos/${info.slug}`;
       note.hidden = !(signedIn && info && !info.slug);
-      note.textContent = 'A Steam-fiókodhoz még nincs profil: az 1v1 szerveren 10 párbaj után jön létre (a következő frissítéskor).';
+      note.textContent = 'A Steam-fiókodhoz még nincs profil: az 1v1 szerveren az első párbajod után jön létre (5 percen belül).';
     };
     h.account.onChange(sync);
     sync(h.account.info);
@@ -622,7 +622,7 @@
         .filter((p) => p.key.includes(query))
         .sort((a, b) => Number(!a.key.startsWith(query)) - Number(!b.key.startsWith(query)));
       results.replaceChildren(...found.slice(0, SEARCH_LIMIT).map(row));
-      if (!found.length) status.textContent = 'Nincs ilyen nevű játékos. Profilja annak van, akinek legalább 10 párbaja van.';
+      if (!found.length) status.textContent = 'Nincs ilyen nevű játékos. Profilja annak van, aki már párbajozott a szerveren.';
       else if (found.length > SEARCH_LIMIT) status.textContent = `${found.length} találat, az első ${SEARCH_LIMIT} látszik: írj be többet a névből.`;
       else status.textContent = `${found.length} találat.`;
     }
