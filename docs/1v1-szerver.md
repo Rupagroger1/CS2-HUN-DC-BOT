@@ -109,8 +109,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **Teljesítmény és párosítás visszamenőleg** (2026-12-08): utána a napló összes 5 perces teljesítménysora táblázatban
     (tick, akadás, plugin-idő, GC-szünet, memória, CSS-időzítők; `PerfMonitor.cs`), összesítve (a CSS-időzítők száma
     nem nőhet folyamatosan: az szivárgás), az akadás-figyelmeztetések, és a percenkénti aréna-sorokból a párosítási idők
-    (átlag, leghosszabb, 5 mp fölött). Egy korábbi nap naplója: `value` = a nap (`20261207`), alapból a legfrissebb.
-    A számolás: `.github/scripts/panel_console.py perf`.
+    (átlag, leghosszabb, 2026-12-08 óta 2 mp fölött is, és 5 mp fölött), az 5 mp fölötti várakozású percek listája a perc
+    végi állapottal (párbajok, várakozók, játékosok, bot). Egy korábbi nap naplója: `value` = a nap (`20261207`), alapból
+    a legfrissebb. A számolás: `.github/scripts/panel_console.py perf`.
   - A konzol hibái két csoportba kerülnek. Az ismert, ártalmatlan motorzajt darabszámmal írja ki: a dedikált szervernek
     nincs grafikája és játékosfiókja, ezért hiányzik a textúra, a lightmap és a `librenderdoc.so`, és nem írható a
     `cs2_user_*.vcfg`. A többi hibasort figyelendőként szó szerint kiírja. A panel „Error” füle minden sort oda tesz,
@@ -408,19 +409,30 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           tulajdonos: „4-en játszottunk, és folyamatosan csak egy ember ellen dobott össze … fair legyen, de mégis egy
           kicsit váltakozó”): pontszám = ELO-különbség + büntetés a friss ellenfelekért (az utolsó 5 ellenfélből, a
           legutóbbi 600, utána 300, 150, 100, 50 pont, mindkét játékos listájából). Az előző ellenfelet csak akkor kapja
-          vissza, ha 4,5 mp alatt senki más nem szabadult fel (`Arena.FreshOpponentWaitSeconds`, 2026-12-07-ig 5 mp; ha már
-          sorban többször játszottak egymás ellen, 9, legfeljebb 10 mp), és rögtön, ha senki más nem játszik (két játékosnál
-          nincs üres várakozás). Fair párosítás: ha a legjobb szabad ellenfél is 250 ELO-nál messzebb van, de egy épp
-          párbajozó játékos feleannyira sincs, legfeljebb 3 mp-et vár rá. **Elsőbbség** (2026-12-07, a tulajdonos: „bizonyos
-          esetekben indokolatlanul sokáig tart, mire a játékos megfelelő ellenfelet kap”): aki már 5 mp óta vár, azt a
-          fair-szabály nem tartja vissza, a legjobb szabad ellenfelet kapja. Az ok, amit a szimuláció megtalált: a
+          vissza, ha 2 mp alatt senki más nem szabadult fel (ha már sorban játszottak egymás ellen, 4,5 mp; 2026-12-07-ig 5,
+          12-08-ig 4,5 mp, sorozatban 9–10 mp, `Arena.FreshOpponentWaitSeconds`), és rögtön, ha senki más nem játszik (két
+          játékosnál nincs üres várakozás). Fair párosítás: ha a legjobb szabad ellenfél is 250 ELO-nál messzebb van, de egy
+          épp párbajozó játékos feleannyira sincs, legfeljebb 2 mp-et vár rá (12-08-ig 3). **Elsőbbség** (2026-12-07, a
+          tulajdonos: „bizonyos esetekben indokolatlanul sokáig tart, mire a játékos megfelelő ellenfelet kap”): aki már 3 mp
+          (12-08-ig 5 mp) óta vár, azt a fair-szabály nem tartja vissza, a legjobb szabad ellenfelet kapja. **Felső határ**
+          (2026-12-08, a tulajdonos: „ne menjen 5 mp fölé, sőt jó lenne, ha mindig 1,5–2 mp lenne”): aki 4,5 mp óta vár, a
+          legjobb szabad ellenfelet kapja, akkor is, ha az visszavágó, a bot vagy messze van ELO-ban (`Matchmaker.MaxWaitMs`;
+          az értékek 12-08 óta állandók, nem beállítások). Az ok a 2026-12-07-i naplóból: 1112 párosításból 127 várt 5 mp
+          fölött, szinte mind 3–4 játékosnál (3 ember és a bot, vagy 4 ember), 9–10,2 mp-es csúccsal: a sorozatban
+          kétszeresére, háromszorosára nőtt visszavágó-várakozás. A két 33 mp-es várakozás (20:13, 21:11) a pályaszavazás
+          volt: amíg tart, nincs párosítás, és ha a pálya maradt, a várakozás a szavazás idejét is tartalmazta; most a
+          szavazás után újraindul (`Matchmaker.Restart`). Szimulációval (2–12 mp-es párbajok, 2–10 játékos, páratlan
+          létszámnál a bottal, 4 × 60 perc): a leghosszabb várakozás 7,5–9,8 → 4,5 mp, 5 mp fölött 1,4–4,8% → 0, 2 mp fölött
+          43–52% → 17–23%, az átlag 1,9–2,2 → 1,4–1,7 mp. Az ára: több visszavágó (3–4 játékosnál 21–22 → 45%, 8–10
+          játékosnál 6–9 → 25–27%), és a harmadik egymás utáni ugyanazzal 3–4 játékosnál 1,5 → 12–14% (ez is csak 4,5 mp
+          várakozás után). Az ok, amit a szimuláció megtalált: a
           fair-szabályt a később érkező szemszögéből is nézte, így a régóta váró, eltérő ELO-jú játékost az újak rendre
           „átugrották” (szétszórt ELO-nál 10–14,5 mp várakozás). Most (30 perces szimuláció, 4–12 játékos, 0–1200 és
           150–1500 ELO): a leghosszabb várakozás 9–10 mp, a játékosok 90%-a legfeljebb 4,5–4,8 mp-et vár (eddig 5), az
           átlag 3–8%-kal kevesebb; a párok ELO-különbsége legfeljebb 4%-kal, a visszavágók aránya 2–3 százalékponttal több,
           a leghosszabb sorozat ugyanazzal nem nőtt. A plugin a betöltéskor kiírja a tényleges beállításokat („CS2HUN:
           párosítás: …”), a percenkénti aréna-sorban pedig a várakozást is („várakozás a sorban: N párosítás, átlag, leghosszabb,
-          5 mp fölött”). A kamu adatos szimulációban (`scripts/arena-core-test`) 4 játékosnál a
+          2 mp fölött, 5 mp fölött”). A kamu adatos szimulációban (`scripts/arena-core-test`) 4 játékosnál a
           visszavágók aránya 63%-ról ~25%-ra, a leghosszabb sorozat ugyanazzal 11-ről 3–4-re esett, az átlagos várakozás
           ~2,5 mp. (2026-12-04 és 12-05 között a visszavágó 2 mp után jött, ezért négy játékosnál szinte mindig a saját
           ellenfelét kapta vissza mindenki.) A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a

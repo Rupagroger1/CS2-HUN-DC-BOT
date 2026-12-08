@@ -16,12 +16,10 @@ public sealed class ArenaConfig
     // 2 mp volt, ezért négy játékosnál mindig ugyanazok kerültek össze. Helyette: FreshOpponentWaitSeconds.
     [JsonPropertyName("RematchWaitSeconds")] public float RematchWaitSeconds { get; set; } = 2f;
 
-    // Az előző ellenfelet csak ennyi várakozás után kapja vissza valaki, ha közben senki más nem szabadult fel; ha már
-    // többször játszottak egymás ellen sorban, ennek a kétszerese (legfeljebb 10 mp; Matchmaker.cs). Ha senki más nem
-    // játszik (pl. ketten vannak), rögtön. 2026-12-05, a tulajdonos: „a párosítás fair legyen, de egy kicsit váltakozó,
-    // hogy ne mindig ugyanazzal dobjon össze”. Új kulcs, hogy a szerveren a régi 2 mp-es érték ne írja felül.
-    // 2026-12-07 óta 4,5 mp (előtte 5), és aki 5 mp óta vár, azt az ELO-szerinti fair-várakozás már nem tartja vissza
-    // (Matchmaker.cs; a tulajdonos: „a játékosok a lehető legrövidebb időn belül kapjanak megfelelő ellenfelet”).
+    // Régi beállítás (2026-12-08 óta nem használt; a szerver CS2HUN.json-jában maradhat): a visszavágó előtti várakozás
+    // (2026-12-05-től 5, 12-07-től 4,5 mp, sorozatban a kétszerese, legfeljebb 10 mp). Helyette a Matchmaker.cs állandói:
+    // az első visszavágó előtt 2 mp, és senki sem vár 4,5 mp-nél tovább (a tulajdonos: „ne menjen 5 mp fölé”). Állandó,
+    // nem beállítás, hogy a szerver CS2HUN.json-jában maradt régi érték ne írja felül.
     [JsonPropertyName("FreshOpponentWaitSeconds")] public float FreshOpponentWaitSeconds { get; set; } = 4.5f;
 
     // Váltakozó helyszín (2026-12-06, a tulajdonos kérése): a pár a pálya bármelyik szabad arénájába kerülhet, nem mindig a

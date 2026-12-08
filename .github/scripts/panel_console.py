@@ -459,11 +459,12 @@ PERF_LINE = re.compile(
 HITCH_LINE = re.compile(
     r"CS2HUN: akadás: (?P<gap>\d+) ms-ig nem jött képkocka \((?P<players>\d+) játékos\); az előző képkockában a plugin "
     r"(?P<plugin>[\d.,]+) ms-ot futott, a \.NET szemétgyűjtése (?P<gc>[\d.,]+) ms szünetet tartott")
-# A percenkénti aréna-sor párosítási része (Arena: „várakozás a sorban …”).
+# A percenkénti aréna-sor párosítási része (Arena: „várakozás a sorban …”). A „2 mp fölött” 2026-12-08 óta van benne
+# (a tulajdonos célja: 1,5–2 mp; a régebbi naplókban nincs).
 ARENA_LINE = re.compile(
     r"CS2HUN: aréna az utolsó percben: (?P<duels>\d+) párbaj indult.*?"
     r"várakozás a sorban \([^)]*\): (?P<pairs>\d+) párosítás, átlag (?P<avg>[\d.,]+) mp, "
-    r"leghosszabb (?P<max>[\d.,]+) mp, 5 mp fölött (?P<over>\d+)")
+    r"leghosszabb (?P<max>[\d.,]+) mp, (?:2 mp fölött (?P<target>\d+), )?5 mp fölött (?P<over>\d+)")
 
 
 # A percsor állapota a perc végén: „most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1)”.
@@ -493,7 +494,7 @@ def perf_report(text, limit=150):
             continue
         match = ARENA_LINE.search(message)
         if match:
-            values = {key: number(value) for key, value in match.groupdict().items()}
+            values = {key: number(value) for key, value in match.groupdict().items() if value is not None}
             now = ARENA_NOW.search(message)
             values["now"] = now.group(0) if now else ""
             arena.append((stamp, values))
@@ -539,9 +540,12 @@ def perf_report(text, limit=150):
         for stamp, a in slow[-40:]:
             print(f"  {stamp}  {a['pairs']:.0f} párosítás, átlag {a['avg']:.1f} mp, leghosszabb {a['max']:.1f} mp, "
                   f"5 mp fölött {a['over']:.0f}; {a['now']}")
+    counted = [a for _, a in busy if "target" in a]
+    target = (f"2 mp fölött {sum(a['target'] for a in counted):.0f} ({sum(a['pairs'] for a in counted):.0f} párosításból); "
+              if counted else "")
     print(f"{len(busy)} perc párosítással, {pairs:.0f} párosítás; átlagos várakozás "
           f"{sum(a['avg'] * a['pairs'] for _, a in busy) / pairs:.1f} mp; leghosszabb {worst[1]['max']:.1f} mp ({worst[0]}); "
-          f"5 mp fölött {sum(a['over'] for _, a in busy):.0f}; a legtöbb párbaj egy perc alatt "
+          f"{target}5 mp fölött {sum(a['over'] for _, a in busy):.0f}; a legtöbb párbaj egy perc alatt "
           f"{max(a['duels'] for _, a in arena):.0f}")
 
 
