@@ -505,6 +505,36 @@ async function settle(promise) {
     await arena.mapNoting;
     check('30 napnál régebben látott pálya kikerül', JSON.stringify(arena.recentMaps().map((entry) => entry.label)) === JSON.stringify(['Blackline']), JSON.stringify(arena.recentMaps()));
     check('(a próba kezdete óta telt idő)', Date.now() > start);
+    check('pályalista nélkül a lista a látott pályákból jön', arena.mapsFromRotation() === false);
+
+    // A szerver pályalistája (2026-12-08): ha a plugin elküldte, csak ezek a pályák, az utolsó látással (ha volt).
+    check('üres vagy hibás pályalista: elutasítva', await arena.noteRotation([]) === false && await arena.noteRotation('x') === false
+      && await arena.noteRotation([{ name: '<b>' }]) === false && arena.mapsFromRotation() === false);
+    const rotation = [
+      { name: 'AM_Blackline', id: '3100000001' }, { name: 'am_blackline', id: '3100000009' }, { name: 'am_new_map', id: 'nem szám' },
+      { name: 'redline', id: '3100000002' }, 'am_szoveg', { name: 'a b', id: '1' },
+    ];
+    check('pályalista elfogadva', await arena.noteRotation(rotation) === true && arena.mapsFromRotation() === true);
+    const cleaned = require(src('services/arenaServer.js'))._internal.cleanRotation(rotation);
+    check('a pályalista tisztítva: kisbetű, egy név egyszer, rossz azonosító nélkül, hibás név kihagyva',
+      JSON.stringify(cleaned) === JSON.stringify([{ name: 'am_blackline', id: '3100000001' }, { name: 'am_new_map', id: null }, { name: 'redline', id: '3100000002' }, { name: 'am_szoveg', id: null }]),
+      JSON.stringify(cleaned));
+    const rotated = arena.recentMaps();
+    check('a weboldal listája csak a pályalista pályái (név szerint)',
+      JSON.stringify(rotated.map((entry) => entry.label)) === JSON.stringify(['Blackline', 'New Map', 'Redline', 'Szoveg']), JSON.stringify(rotated));
+    check('a látott pályánál az utolsó látás, a még nem futottnál null',
+      rotated.find((entry) => entry.label === 'Blackline')?.lastSeenAt === arena.status.checkedAt && rotated.find((entry) => entry.label === 'New Map')?.lastSeenAt === null,
+      JSON.stringify(rotated));
+    const storedRotation = await getJsonState('arena_map_rotation');
+    check('a pályalista az adatbázisba került', storedRotation?.maps?.length === 4, JSON.stringify(storedRotation));
+    check('ugyanaz a lista újra: elfogadva', await arena.noteRotation(rotation) === true);
+    const reloaded = new ArenaServerService(world.client, { address: `127.0.0.1:${port}` });
+    await settle(reloaded.refresh());
+    await reloaded.mapNoting;
+    check('újraindítás után az első lekérdezés betölti a pályalistát', reloaded.mapsFromRotation() === true
+      && JSON.stringify(reloaded.recentMaps().map((entry) => entry.label)) === JSON.stringify(['Blackline', 'New Map', 'Redline', 'Szoveg']),
+      JSON.stringify(reloaded.recentMaps()));
+    reloaded.stop();
 
     // A feltöltésben: a pályák és a következő szezon.
     const { WebsiteSyncService } = require(src('services/websiteSync.js'));

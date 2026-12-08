@@ -737,7 +737,7 @@
     renderLeaderPin(rows);
     renderNextSeason(hasAddress ? arena.nextSeason : null, season, now);
     const nowLabel = online && typeof arena?.mapLabel === 'string' ? arena.mapLabel.trim() : '';
-    renderMaps(hasAddress ? arena.maps : null, nowLabel, now);
+    renderMaps(hasAddress ? arena.maps : null, nowLabel, now, arena.mapsFromRotation === true);
 
     // Amíg a szerver nincs beállítva, a „Csatlakozás” a Discordra visz.
     if (hasAddress) setConnectLinks(arenaAddress);
@@ -816,23 +816,28 @@
     if (!countdown.timer) countdown.timer = setInterval(() => { if (!document.hidden) tickCountdown(); }, 30_000);
   }
 
-  // --- Az elmúlt 30 nap pályái ([data-arena-maps]; a bot küldi: arena.maps) ----------------------------------------
+  // --- A szerver pályái ([data-arena-maps]; a bot küldi: arena.maps) ----------------------------------------------
+  // fromRotation: a lista a szerver mostani pályalistája (a Workshop-gyűjtemény), ilyenkor a még nem futott pályáé
+  // lastSeenAt: null; különben (régebbi bot) az elmúlt 30 napban látott pályák.
 
-  function renderMaps(maps, currentLabel, now) {
+  function renderMaps(maps, currentLabel, now, fromRotation) {
     const box = $('[data-arena-maps]');
     if (!box) return;
     const list = (Array.isArray(maps) ? maps : [])
-      .filter((entry) => entry && typeof entry.label === 'string' && entry.label.trim() && isNum(entry.lastSeenAt))
+      .filter((entry) => entry && typeof entry.label === 'string' && entry.label.trim() && (isNum(entry.lastSeenAt) || (fromRotation && entry.lastSeenAt == null)))
       .slice(0, 40);
     box.hidden = list.length === 0;
     if (!list.length) return;
+    const title = $('[data-arena-maps-title]', box);
+    if (title) title.textContent = fromRotation ? 'Pályák a szerveren' : 'Pályák az elmúlt 30 napból';
     const host = $('[data-arena-maps-list]', box);
     host.replaceChildren(...list.map((entry) => {
       const label = entry.label.trim().slice(0, 40);
       const isNow = Boolean(currentLabel) && label === currentLabel;
       const item = el('li', isNow ? 'maptile is-now' : 'maptile');
       item.append(el('span', 'maptile__name', label));
-      item.append(el('span', 'maptile__meta', isNow ? 'Most fut' : `Utoljára: ${ago(entry.lastSeenAt, now)}`));
+      const meta = isNow ? 'Most fut' : (isNum(entry.lastSeenAt) ? `Utoljára: ${ago(entry.lastSeenAt, now)}` : 'Új a listán');
+      item.append(el('span', 'maptile__meta', meta));
       return item;
     }));
     const count = $('[data-arena-maps-count]', box);

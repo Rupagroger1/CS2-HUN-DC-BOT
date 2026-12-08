@@ -216,7 +216,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     a chat szól, hogy szavazzanak. Ha a „Maradjon” nyer, az aréna megy tovább; különben a RockTheVote a szavazás végén
     pályát vált. Ha 60 mp alatt sem jön pályaváltás (`Arena.MapVoteWaitSeconds`), a plugin zárja le a kört, mint eddig. A `!rtv` a pálya
     indulása után 1 perccel kérhető. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
-    elég a gyűjteménybe tenni és újra futtatni. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
+    elég a gyűjteménybe tenni és újra futtatni. Ugyanezt a listát a CS2HUN plugin pályaváltáskor elküldi a botnak
+    (`Arena/MapRotation.cs`, 2026-12-08), és a weboldal (cs2hun.hu/1v1, „Pályák a szerveren”) csak ezeket mutatja. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);

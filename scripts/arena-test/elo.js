@@ -1074,6 +1074,15 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('POST forfeit: 200, rögzítve', forfeitRes.status === 200 && forfeitRes.body.includes('recorded'), JSON.stringify(forfeitRes));
     check('rossz kulcs: 404', (await post({ type: 'start', a: ID.anna, b: ID.bela }, '/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/duel')).status === 404);
     check('rossz JSON vagy típus: 400', (await post('{nem json')).status === 400 && (await post({ type: 'valami' })).status === 400);
+    // A szerver pályalistája (2026-12-08): a plugin pályaváltáskor küldi, a bot (arenaServer.noteRotation) menti.
+    check('POST maps pályalista-fogadó nélkül: 400', (await post({ type: 'maps', maps: [{ name: 'am_x', id: '1' }] })).status === 400);
+    const rotations = [];
+    receiver.rotation = { noteRotation: async (maps) => { rotations.push(maps); return Array.isArray(maps) && maps.length > 0; } };
+    const bigList = Array.from({ length: 100 }, (_, index) => ({ name: `am_nagyon_hosszu_palyanev_${index}`, id: String(3100000000 + index) }));
+    const mapsRes = await post({ type: 'maps', maps: bigList });
+    check('POST maps 100 pályával (a 4 KB-os korlát fölött): 200, továbbadva', mapsRes.status === 200 && rotations.length === 1 && rotations[0].length === 100,
+      JSON.stringify([mapsRes.status, rotations.length]));
+    check('POST maps üres listával: 400', (await post({ type: 'maps', maps: [] })).status === 400);
     receiver.stop();
     const port2 = await freePort();
     const foreign = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '10.9.8.7:27015', ingest: signals, api: signalRatings });

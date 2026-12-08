@@ -33,7 +33,8 @@ const MAX_API_IDS = 64;
 const MAX_API_TOP = 20;
 const STEAM_ID64_PATTERN = /^7656\d{13}$/;
 const MAX_BODY_BYTES = 512 * 1024;
-const MAX_API_BODY_BYTES = 4 * 1024;
+// 16 KB a pályalista (type: maps, legfeljebb 100 pálya) miatt; a többi jelzés ennél jóval kisebb.
+const MAX_API_BODY_BYTES = 16 * 1024;
 const MIN_TOKEN_LENGTH = 24;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
 const ALLOWED_REFRESH_MS = 10 * 60_000;
@@ -76,6 +77,8 @@ class ArenaLogReceiver {
     this.challenges = options.challenges ?? null;
     // A jelenlét és a játékidő (arenaPresence.js): a challenges kérés online= listájából (3 mp-enként).
     this.presence = options.presence ?? null;
+    // A szerver pályalistája (arenaServer.js: noteRotation): a plugin pályaváltáskor küldi (type: 'maps').
+    this.rotation = options.rotation ?? null;
     this.lookup = options.lookup ?? ((host) => dns.lookup(host, { all: true }));
     this.server = null;
     this.allowed = new Set(this.staticIps);
@@ -302,6 +305,12 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
     const ok = this.ingest.noteDuelIdle({
       a: body.a, b: body.b, player: body.player, idle: body.idle !== false, serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
     });
+    this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
+    return;
+  }
+  if (body.type === 'maps') {
+    // A pályaszavazás listája (név és Workshop-azonosító); a weboldal pályalistája ebből készül.
+    const ok = this.rotation ? await this.rotation.noteRotation(body.maps).catch(() => false) : false;
     this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
     return;
   }
