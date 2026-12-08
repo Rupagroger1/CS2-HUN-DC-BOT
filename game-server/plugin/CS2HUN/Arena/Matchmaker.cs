@@ -6,25 +6,38 @@
 // többi várakozó közül a legjobb pontszámút választja:
 //   - pontszám = ELO-különbség + büntetés a friss ellenfelekért (RecentPenalty: a legutóbbi 600, a 2–5. korábbi 300, 150,
 //     100, 50 pont, mindkettejük listájából), így nem ismétlődik se A–B–A–B, se körbe hármasban ugyanaz;
-//   - az előző ellenfél (visszavágó) csak akkor jöhet, ha mindketten legalább RematchWait × (hányszor játszottak egymás
-//     ellen sorban; legfeljebb 3), de legfeljebb 10 mp ideje várnak, és nincs más: négy játékosnál a két párbaj szinte
-//     sosem ér véget egyszerre, és régen 2 mp után mindig a saját ellenfelét kapta vissza mindenki. Ha senki más nem
+//   - az előző ellenfél (visszavágó) csak akkor jöhet, ha mindketten legalább RematchWait ideje várnak (az elsőnél 2 mp,
+//     ha már sorozatban játszottak egymás ellen, 4,5 mp; 2026-12-08 előtt az alap × a sorozat, legfeljebb 10 mp), és nincs
+//     más: négy játékosnál a két párbaj szinte sosem ér véget egyszerre, és régen 2 mp után mindig a saját ellenfelét
+//     kapta vissza mindenki. Ha senki más nem
 //     játszik (nincs, aki közben felszabadulhatna, pl. ketten vannak a szerveren), rögtön (2026-12-04, a tulajdonos:
 //     „gördülékenyebben”). Kamu adatos szimulációval (scripts/arena-core-test, 20 perc, 3–15 mp-es párbajok): 4 játékosnál a
 //     visszavágók aránya 63%-ról ~23%-ra, a leghosszabb sorozat ugyanazzal 12-ről 4-re csökkent;
 //   - fair párosítás: ha a legjobb szabad ellenfél is GapElo-nál messzebb van ELO-ban, de egy most párbajozó játékos
 //     sokkal közelebb (feleakkora különbség), legfeljebb GapWait ideig megvárja;
 //   - elsőbbség (2026-12-07, a tulajdonos: „bizonyos esetekben indokolatlanul sokáig tart, mire a játékos megfelelő
-//     ellenfelet kap”): aki már PriorityWaitMs (5 mp) óta vár, azt a fair-szabály nem tartja vissza, a legjobb szabadot
-//     kapja (a visszavágó-szabály marad). Az ok (szimulációval megtalálva): a fair-szabályt a később érkező szemszögéből is
-//     nézte, így a régóta váró, eltérő ELO-jú játékost az újak rendre „átugrották”, és egymással párosultak: szétszórt
-//     ELO-nál 10–14,5 mp várakozás, jóval a 3 mp-es fair-várakozás fölött. Emellett a visszavágó előtti várakozás 5 mp-ről
-//     4,5-re csökkent (FreshOpponentWaitSeconds; sorozatban 9, legfeljebb 10): a legrövidebb párbaj (~3 mp) és az újraéledés
-//     (1 mp) után a vele együtt indult párbaj is épp véget érhet. Szimulációval (30 perc, 3–15 mp-es párbajok, 0–1200 és
-//     150–1500 ELO, 4–12 játékos): a leghosszabb várakozás 10–14,5 → 9–10 mp, a játékosok 90%-a 5 helyett legfeljebb
-//     4,5–4,8 mp-et vár, az átlag 3–8%-kal kevesebb; a párok ELO-különbsége legfeljebb 4%-kal nagyobb, a visszavágók aránya
-//     2–3 százalékponttal több (4 játékosnál 21 → 24%), a leghosszabb sorozat ugyanazzal nem nőtt (4). Rövidebb
-//     elsőbbséggel (3 mp) a várakozás tovább csökkenne, de a párok ELO-különbsége 10–20%-kal nőne: az a minőség rovására menne.
+//     ellenfelet kap”): aki már PriorityWaitMs (5, 2026-12-08 óta 3 mp) óta vár, azt a fair-szabály nem tartja vissza, a
+//     legjobb szabadot kapja (a visszavágó-szabály marad). Az ok (szimulációval megtalálva): a fair-szabályt a később
+//     érkező szemszögéből is nézte, így a régóta váró, eltérő ELO-jú játékost az újak rendre „átugrották”, és egymással
+//     párosultak: szétszórt ELO-nál 10–14,5 mp várakozás, jóval a 3 mp-es fair-várakozás fölött. Emellett a visszavágó
+//     előtti várakozás 5 mp-ről 4,5-re csökkent (FreshOpponentWaitSeconds; sorozatban 9, legfeljebb 10): a legrövidebb
+//     párbaj (~3 mp) és az újraéledés (1 mp) után a vele együtt indult párbaj is épp véget érhet. Szimulációval (30 perc,
+//     3–15 mp-es párbajok, 0–1200 és 150–1500 ELO, 4–12 játékos): a leghosszabb várakozás 10–14,5 → 9–10 mp, a játékosok
+//     90%-a 5 helyett legfeljebb 4,5–4,8 mp-et vár, az átlag 3–8%-kal kevesebb; a párok ELO-különbsége legfeljebb 4%-kal
+//     nagyobb, a visszavágók aránya 2–3 százalékponttal több (4 játékosnál 21 → 24%), a leghosszabb sorozat ugyanazzal
+//     nem nőtt (4). Rövidebb elsőbbséggel (3 mp) a várakozás tovább csökkenne, de a párok ELO-különbsége 10–20%-kal nőne:
+//     az a minőség rovására menne.
+//   - felső határ (2026-12-08, a tulajdonos: „ne menjen 5 mp fölé, sőt jó lenne, ha mindig 1,5–2 mp lenne”): aki MaxWaitMs
+//     (4,5 mp) óta vár, a legjobb szabad ellenfelet kapja, akkor is, ha az visszavágó, a bot vagy messze van ELO-ban. Az
+//     első visszavágó 2 mp után jöhet (QuickRematchWaitMs), a sorozatban következő 4,5 mp után; az elsőbbség 3 mp, a
+//     fair-várakozás 2 mp. Az ok a 2026-12-07-i naplóból: 1112 párosításból 127 várt 5 mp fölött, szinte mind 3–4
+//     játékosnál (3 ember és a bot, vagy 4 ember), 9–10,2 mp-es csúccsal: a sorozatban kétszeresére, háromszorosára nőtt
+//     visszavágó-várakozás (4,5 → 9 → 10 mp). Szimulációval (2–12 mp-es párbajok, 2–10 játékos, páratlan létszámnál a
+//     bottal, 4 × 60 perc, szétszórt ELO): a leghosszabb várakozás 7,5–9,8 → 4,5 mp, 5 mp fölött 1,4–4,8% → 0, 2 mp fölött
+//     43–52% → 17–23%, az átlag 1,9–2,2 → 1,4–1,7 mp. Az ára: több visszavágó (3–4 játékosnál 21–22 → 45%, 8–10 játékosnál
+//     6–9 → 25–27%), és a harmadik egymás utáni ugyanazzal 3–4 játékosnál 1,5 → 12–14% (ez is csak 4,5 mp várakozás után).
+//     Az elsőbbség 3 mp-ével a párok ELO-különbsége csak 3–6%-kal nagyobb, mint 4,5 mp-ével (a fenti 10–20%-os becslés még
+//     a hosszú visszavágó-várakozással készült);
 //   - legfeljebb annyi párt ad, ahány szabad aréna van;
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
 //     akinek nem jutott ember (2026-11-10, átnézés).
@@ -41,27 +54,29 @@ internal sealed class Matchmaker
     // Egy friss ellenfél „ára” ELO-pontban, aszerint, hány párbajjal korábban volt (a legutóbbi a legdrágább), mindkét
     // játékos listájából összeadva.
     public static readonly int[] RecentPenalty = { 600, 300, 150, 100, 50 };
-    // A visszavágó-várakozás szorzója legfeljebb ennyi (sorban hányadszor játszanának egymás ellen), és összesen legfeljebb
-    // MaxRematchWaitMs.
-    public const int MaxStreakFactor = 3;
-    public const long MaxRematchWaitMs = 10_000;
+    // Senki sem vár ennél tovább, ha van szabad ellenfél: utána a legjobb szabadot kapja (visszavágó, bot, bármilyen ELO).
+    // A sorozatban következő visszavágó is legfeljebb ennyit vár (lásd fent).
+    public const long MaxWaitMs = 4500;
+    // Az első visszavágó előtti várakozás (ha közben más is felszabadulhat).
+    public const long QuickRematchWaitMs = 2000;
     // Aki ennyi ideje vár, elsőbbséget kap: a fair-szabály (GapWaitMs) már nem tartja vissza (lásd fent).
-    public const long PriorityWaitMs = 5000;
+    public const long PriorityWaitMs = 3000;
     // Fair párosítás: ekkora ELO-különbség fölött érdemes megvárni a közelebbi (most párbajozó) játékost, legfeljebb GapWaitMs-ig.
     public const int GapElo = 250;
-    public const long GapWaitMs = 3000;
+    public const long GapWaitMs = 2000;
 
     private sealed record Waiting(ulong Id, int Elo, IReadOnlyList<ulong> Recent, long Since, bool Bot);
 
     private readonly Dictionary<ulong, Waiting> _waiting = new();
 
-    public Matchmaker(long rematchWaitMs) => RematchWaitMs = rematchWaitMs;
+    public Matchmaker(long rematchWaitMs = QuickRematchWaitMs) => RematchWaitMs = Math.Clamp(rematchWaitMs, 0, MaxWaitMs);
 
-    // A visszavágó-várakozás alapja (az első visszavágónál ennyi, utána ennek többszöröse).
+    // Az első visszavágó előtti várakozás (legfeljebb MaxWaitMs).
     public long RematchWaitMs { get; }
 
-    // Mennyit vár a visszavágó előtt az, aki már ennyiszer játszott sorban ugyanazzal (1: az első visszavágó).
-    public long RematchWait(int streak) => Math.Min(MaxRematchWaitMs, RematchWaitMs * Math.Clamp(streak, 1, MaxStreakFactor));
+    // Mennyit vár a visszavágó előtt az, aki már ennyiszer játszott sorban ugyanazzal (1: az első visszavágó, utána a
+    // felső határ).
+    public long RematchWait(int streak) => streak <= 1 ? RematchWaitMs : MaxWaitMs;
 
     public int Count => _waiting.Count;
 
@@ -89,6 +104,13 @@ internal sealed class Matchmaker
     public void Remove(ulong id) => _waiting.Remove(id);
 
     public void Clear() => _waiting.Clear();
+
+    // A várakozás újraindul mindenkinek (a pályaszavazás után: amíg a szavazás tartott, nem volt párosítás, ezt nem a
+    // párosító várakoztatta; különben a „4,5 mp után bárki” szabály és a napló is 30–60 mp-es várakozást látna).
+    public void Restart(long now)
+    {
+        foreach (var id in _waiting.Keys.ToList()) _waiting[id] = _waiting[id] with { Since = now };
+    }
 
     // A most induló párok (és kivéve őket a várakozók közül).
     // othersPlaying: játszik-e más (párbajban) a várakozókon kívül; ha nem, az előző ellenfél rögtön jöhet.
@@ -151,13 +173,17 @@ internal sealed class Matchmaker
     {
         // Ha senki más nem játszik, nincs kire várni: bárki jöhet (ketten a szerveren: rögtön a visszavágó).
         if (!othersPlaying) return true;
+        // Felső határ: aki már MaxWaitMs óta vár, a legjobb szabadot kapja (a pontszám szerint, tehát ha van friss ellenfél,
+        // azt; ha nincs, a visszavágót vagy a botot).
+        if (now - a.Since >= MaxWaitMs || now - b.Since >= MaxWaitMs) return true;
         if (IsRematch(a, b))
         {
             var wait = RematchWait(Math.Max(Streak(a, b), Streak(b, a)));
             if (now - a.Since < wait || now - b.Since < wait) return false;
         }
         // Elsőbbség: ha bármelyikük már PriorityWaitMs óta vár, a fair-szabály nem tartja tovább vissza (különben a régóta
-        // váró, eltérő ELO-jú játékost az újonnan érkezők rendre „átugorhatnák”). A visszavágóra nem vonatkozik.
+        // váró, eltérő ELO-jú játékost az újonnan érkezők rendre „átugorhatnák”). A visszavágóra nem vonatkozik (arra a
+        // felső határ).
         if (now - a.Since >= PriorityWaitMs || now - b.Since >= PriorityWaitMs) return true;
         // Fair párosítás (csak két ember között): nagy ELO-különbségnél egy ideig a közelebbi, épp párbajozó játékosra vár
         // (bármelyikük, akinek van ilyen; mindkettejük szemszögéből, különben a másik fél „elvinné”).

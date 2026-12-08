@@ -94,10 +94,10 @@ public sealed partial class CS2HUNPlugin
     private void LoadInstantArena()
     {
         if (!ArenaOn) return;
-        _matchmaker = new Matchmaker((long)(Math.Clamp(Config.Arena.FreshOpponentWaitSeconds, 0f, 30f) * 1000));
-        // A tényleges párosítási beállítások a naplóba (a szerver CS2HUN.json-ja felülírhatja a FreshOpponentWaitSeconds-ot).
-        Logger.LogInformation("CS2HUN: párosítás: a visszavágó előtt {Rematch:0.0} mp (sorozatban {Rematch2:0.0}, legfeljebb {RematchMax:0.0} mp), {Priority:0.0} mp várakozás után elsőbbség, fair-várakozás {Gap:0.0} mp ({GapElo} ELO fölött), az új párbaj a halál után {Respawn:0.0} mp.",
-            _matchmaker.RematchWait(1) / 1000.0, _matchmaker.RematchWait(2) / 1000.0, _matchmaker.RematchWait(Matchmaker.MaxStreakFactor) / 1000.0,
+        _matchmaker = new Matchmaker();
+        // A tényleges párosítási beállítások a naplóba (2026-12-08 óta állandók, Matchmaker.cs).
+        Logger.LogInformation("CS2HUN: párosítás: a visszavágó előtt {Rematch:0.0} mp (sorozatban {Rematch2:0.0} mp), legfeljebb {Max:0.0} mp várakozás (utána bárki jöhet), {Priority:0.0} mp várakozás után elsőbbség, fair-várakozás {Gap:0.0} mp ({GapElo} ELO fölött), az új párbaj a halál után {Respawn:0.0} mp.",
+            _matchmaker.RematchWait(1) / 1000.0, _matchmaker.RematchWait(2) / 1000.0, Matchmaker.MaxWaitMs / 1000.0,
             Matchmaker.PriorityWaitMs / 1000.0, Matchmaker.GapWaitMs / 1000.0, Matchmaker.GapElo, Math.Max(0.05f, Config.Arena.RespawnDelaySeconds));
         // A WeaponPaints késleltetett, második skin-rátétele és a kés felvételekori cseréje ki (WeaponPaintsBridge: ettől
         // vette elő a játékos kétszer a fegyvert, ill. került kés a kézbe). Betöltés után (a WeaponPaints lehet, hogy utánunk
@@ -616,11 +616,13 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból); várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Priority:0} mp fölött {WaitsLong}; pálya: {Map}.",
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból); várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; pálya: {Map}.",
             _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks,
-            Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0, Matchmaker.PriorityWaitMs / 1000.0, _waitsLong, Server.MapName);
+            Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
+            TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, Server.MapName);
         _duelsStarted = 0;
         _waits = 0;
+        _waitsOverTarget = 0;
         _waitsLong = 0;
         _waitSumMs = 0;
         _waitMaxMs = 0;
@@ -633,8 +635,12 @@ public sealed partial class CS2HUNPlugin
         _redrawChecks = 0;
     }
 
-    // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba).
+    // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
+    // „ne menjen 5 mp fölé, sőt jó lenne, ha mindig 1,5–2 mp lenne”.
+    private const long TargetWaitMs = 2000;
+    private const long LongWaitMs = 5000;
     private int _waits;
+    private int _waitsOverTarget;
     private int _waitsLong;
     private long _waitSumMs;
     private long _waitMaxMs;
@@ -646,7 +652,8 @@ public sealed partial class CS2HUNPlugin
         _waits += 1;
         _waitSumMs += waited;
         if (waited > _waitMaxMs) _waitMaxMs = waited;
-        if (waited > Matchmaker.PriorityWaitMs) _waitsLong += 1;
+        if (waited > TargetWaitMs) _waitsOverTarget += 1;
+        if (waited > LongWaitMs) _waitsLong += 1;
     }
 
     private List<ArenaSpots> FreeArenas()
@@ -1463,6 +1470,9 @@ public sealed partial class CS2HUNPlugin
     private void ResumeAfterMapVote(float minutes)
     {
         _mapVoteSince = 0;
+        // A szavazás alatt nem volt párosítás: a várakozás most indul (különben 30–60 mp-es várakozásnak látszana, a
+        // 2026-12-07-i napló 33 mp-e ez volt). A párosítás ugyanebben az ütemben jön (ArenaTick).
+        _matchmaker.Restart(NowMs);
         Logger.LogInformation("CS2HUN: a pálya marad (a pálya ideje most {Minutes:0.#} perc): az aréna megy tovább.", minutes);
         foreach (var player in ArenaPlayers())
         {
