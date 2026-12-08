@@ -466,6 +466,10 @@ ARENA_LINE = re.compile(
     r"leghosszabb (?P<max>[\d.,]+) mp, 5 mp fölött (?P<over>\d+)")
 
 
+# A percsor állapota a perc végén: „most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1)”.
+ARENA_NOW = re.compile(r"most \d+ párbaj, \d+ várakozó, \d+ játékos \([^)]*\)")
+
+
 def number(text):
     return float(text.replace(",", "."))
 
@@ -489,7 +493,10 @@ def perf_report(text, limit=150):
             continue
         match = ARENA_LINE.search(message)
         if match:
-            arena.append((stamp, {key: number(value) for key, value in match.groupdict().items()}))
+            values = {key: number(value) for key, value in match.groupdict().items()}
+            now = ARENA_NOW.search(message)
+            values["now"] = now.group(0) if now else ""
+            arena.append((stamp, values))
 
     print("=== Teljesítmény (a CS2HUN plugin 5 perces sorai; az idő UTC, a magyar idő ennél 1 órával több) ===")
     if not rows:
@@ -526,6 +533,12 @@ def perf_report(text, limit=150):
         return
     pairs = sum(a["pairs"] for _, a in busy)
     worst = max(busy, key=lambda item: item[1]["max"])
+    slow = [(stamp, a) for stamp, a in busy if a["over"] > 0]
+    if slow:
+        print(f"Percek 5 mp fölötti várakozással: {len(slow)} (az utolsó {min(len(slow), 40)}; a percsor végi állapottal):")
+        for stamp, a in slow[-40:]:
+            print(f"  {stamp}  {a['pairs']:.0f} párosítás, átlag {a['avg']:.1f} mp, leghosszabb {a['max']:.1f} mp, "
+                  f"5 mp fölött {a['over']:.0f}; {a['now']}")
     print(f"{len(busy)} perc párosítással, {pairs:.0f} párosítás; átlagos várakozás "
           f"{sum(a['avg'] * a['pairs'] for _, a in busy) / pairs:.1f} mp; leghosszabb {worst[1]['max']:.1f} mp ({worst[0]}); "
           f"5 mp fölött {sum(a['over'] for _, a in busy):.0f}; a legtöbb párbaj egy perc alatt "
