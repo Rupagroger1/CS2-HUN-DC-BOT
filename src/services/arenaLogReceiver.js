@@ -25,6 +25,7 @@ const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
 const net = require('node:net');
 const { parseServerAddress } = require('./a2sQuery');
+const { SKILL_PRIOR } = require('./arenaSkill');
 
 const PATH_PREFIX = '/cs2-log/';
 const API_PREFIX = '/cs2-api/';
@@ -320,10 +321,13 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
 };
 
 // A közös rész a játékos-adatokban: a plugin ennyit kap (nevet és Discord-azonosítót nem).
+// mmr: a párosítás értéke (ELO 3, a rejtett tudásérték; src/services/arenaSkill.js): a még nem játszott játékosé az
+// újoncok kezdőértéke.
 function publicPlayer(player) {
-  if (!player) return { elo: null, tier: null, rank: null, wins: 0, losses: 0, ranked: false };
+  if (!player) return { elo: null, tier: null, rank: null, wins: 0, losses: 0, ranked: false, mmr: SKILL_PRIOR };
   return {
     elo: player.elo,
+    mmr: Number.isFinite(player.matchRating) ? player.matchRating : SKILL_PRIOR,
     // A megszerzett (védett) rang: 0 = Silver I … 17 = Global Elite (arenaTiers.js).
     tier: player.tier ?? null,
     rank: player.rank ?? null,

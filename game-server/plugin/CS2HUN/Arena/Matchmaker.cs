@@ -14,7 +14,8 @@
 //     „gördülékenyebben”). Kamu adatos szimulációval (scripts/arena-core-test, 20 perc, 3–15 mp-es párbajok): 4 játékosnál a
 //     visszavágók aránya 63%-ról ~23%-ra, a leghosszabb sorozat ugyanazzal 12-ről 4-re csökkent;
 //   - fair párosítás: ha a legjobb szabad ellenfél is GapElo-nál messzebb van ELO-ban, de egy most párbajozó játékos
-//     sokkal közelebb (feleakkora különbség), legfeljebb GapWait ideig megvárja;
+//     sokkal közelebb (feleakkora különbség), legfeljebb GapWait ideig megvárja (2026-12-08 óta a várakozással bővülő
+//     ablak, lásd lent);
 //   - elsőbbség (2026-12-07, a tulajdonos: „bizonyos esetekben indokolatlanul sokáig tart, mire a játékos megfelelő
 //     ellenfelet kap”): aki már PriorityWaitMs (5, 2026-12-08 óta 3 mp) óta vár, azt a fair-szabály nem tartja vissza, a
 //     legjobb szabadot kapja (a visszavágó-szabály marad). Az ok (szimulációval megtalálva): a fair-szabályt a később
@@ -38,7 +39,19 @@
 //     6–9 → 25–27%), és a harmadik egymás utáni ugyanazzal 3–4 játékosnál 1,5 → 12–14% (ez is csak 4,5 mp várakozás után).
 //     Az elsőbbség 3 mp-ével a párok ELO-különbsége csak 3–6%-kal nagyobb, mint 4,5 mp-ével (a fenti 10–20%-os becslés még
 //     a hosszú visszavágó-várakozással készült);
-//   - legfeljebb annyi párt ad, ahány szabad aréna van;
+//   - ELO 3 (2026-12-08, a tulajdonos: „hasonló tudású ellenfél, a várakozás növelésével fokozatosan bővülő ELO-ablak,
+//     több várakozó közül a legjobb párosítás, a kezdők ne a profikkal”): az „ELO” itt a párosítási érték (a bot
+//     tudásértéke, src/services/arenaSkill.js: az új játékos 500, nem 0, így az első párbajaiban sem a legkezdőbbek
+//     ellen; a látható ELO a nullázás után 0-ról indul, a tudásérték marad). A fair-szabály ablaka a várakozással nő
+//     (GapBaseElo + GapGrowthEloPerSec × mp: 100, 1 mp után 200, 2 mp után 300; 3 mp után elsőbbség; eddig 2 mp-ig
+//     250), és a várakozók közül nem érkezési sorrendben, mohón párosít, hanem a legjobb összpárosítást keresi
+//     (BestPairs: a lehető legtöbb pár, a különbségek négyzetösszege a legkisebb, így egy nagyon egyenlőtlen pár helyett
+//     két kicsit egyenlőtlen; akinek már elsőbbsége van, az kap párt). Szimulációval (2–12 mp-es párbajok, 550 ± 220-as
+//     tudásértékek, 4/6/8/12 játékos, 6 × 60 perc): a párok átlagos különbsége 197/254/252/177 → 196/237/231/158, a
+//     300 fölöttieké 27/33/32/17 → 26/30/27/15%, a kezdő (350 alatt) a profival (850 fölött) 0/4,9/3,6/3,0 →
+//     0/3,9/3,2/2,3%; az átlagos várakozás 1,67/1,50/1,37/0,99 → 1,72/1,62/1,48/1,13 mp, a leghosszabb továbbra is 4,5 mp.
+//     Szűkebb ablakkal tovább javulna a párok különbsége, de 2 mp fölé nőne az átlagos várakozás;
+//   - legfeljebb annyi párt ad, ahány szabad aréna van (a régebben várakozók párjai előbb);
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
 //     akinek nem jutott ember (2026-11-10, átnézés).
 // Kihívás (/kihívás a Discordon, 2026-11-18): a kihívó párok (forced) előre kerülnek, és egymás ellen kapnak arénát, amint
@@ -59,11 +72,17 @@ internal sealed class Matchmaker
     public const long MaxWaitMs = 4500;
     // Az első visszavágó előtti várakozás (ha közben más is felszabadulhat).
     public const long QuickRematchWaitMs = 2000;
-    // Aki ennyi ideje vár, elsőbbséget kap: a fair-szabály (GapWaitMs) már nem tartja vissza (lásd fent).
+    // Aki ennyi ideje vár, elsőbbséget kap: a fair-szabály (GapWindow) már nem tartja vissza (lásd fent).
     public const long PriorityWaitMs = 3000;
-    // Fair párosítás: ekkora ELO-különbség fölött érdemes megvárni a közelebbi (most párbajozó) játékost, legfeljebb GapWaitMs-ig.
-    public const int GapElo = 250;
-    public const long GapWaitMs = 2000;
+    // Fair párosítás: ekkora különbség fölött érdemes megvárni a közelebbi (most párbajozó) játékost; az ablak a várakozással
+    // nő (másodpercenként GapGrowthEloPerSec), és PriorityWaitMs után már senkit sem tart vissza.
+    public const int GapBaseElo = 100;
+    public const int GapGrowthEloPerSec = 100;
+    // A legjobb összpárosítás legfeljebb ennyi várakozó emberig (2^n állapot); fölötte a régi, mohó párosítás.
+    public const int OptimalMax = 12;
+
+    // A fair-ablak annak, aki waitMs óta vár.
+    public static int GapWindow(long waitMs) => GapBaseElo + (int)(GapGrowthEloPerSec * Math.Max(0, waitMs) / 1000);
 
     private sealed record Waiting(ulong Id, int Elo, IReadOnlyList<ulong> Recent, long Since, bool Bot);
 
@@ -135,6 +154,18 @@ internal sealed class Matchmaker
         var order = _waiting.Values
             .Where(w => !taken.Contains(w.Id) && (hold == null || !hold.Contains(w.Id)))
             .OrderBy(w => w.Bot).ThenBy(w => w.Since).ThenBy(w => w.Id).ToList();
+        var humans = order.Where(w => !w.Bot).ToList();
+        if (pairs.Count < freeArenas && humans.Count >= 2 && humans.Count <= OptimalMax)
+        {
+            // Az emberek legjobb összpárosítása; a szabad arénák a régebben várakozók párjainak jutnak.
+            foreach (var (a, b) in BestPairs(humans, now, othersPlaying, playingElos))
+            {
+                if (pairs.Count >= freeArenas) break;
+                taken.Add(a.Id);
+                taken.Add(b.Id);
+                pairs.Add((a.Id, b.Id));
+            }
+        }
         foreach (var a in order)
         {
             if (pairs.Count >= freeArenas) break;
@@ -154,6 +185,73 @@ internal sealed class Matchmaker
             _waiting.Remove(y);
         }
         return pairs;
+    }
+
+    // A várakozó emberek legjobb összpárosítása (a várakozás sorrendjében érkeznek; a pár régebben váró tagja elöl), a
+    // régebben várakozók párjai elöl. Elsőbbség szerint: (1) a lehető legtöbb pár; (2) akinek már elsőbbsége van
+    // (PriorityWaitMs), az kapjon párt; (3) a pontszámok (Score) négyzetösszege a legkisebb. Részhalmazonkénti dinamikus
+    // programozás (legfeljebb 2^12 állapot), csak a megengedett (Acceptable) párokkal.
+    private List<(Waiting A, Waiting B)> BestPairs(List<Waiting> people, long now, bool othersPlaying, IReadOnlyCollection<int>? playingElos)
+    {
+        var n = people.Count;
+        var ok = new bool[n, n];
+        var cost = new double[n, n];
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = i + 1; j < n; j++)
+            {
+                ok[i, j] = Acceptable(people[i], people[j], now, othersPlaying, playingElos);
+                double score = Score(people[i], people[j]);
+                cost[i, j] = score * score;
+            }
+        }
+        var full = (1 << n) - 1;
+        // best[mask]: a mask-beli játékosok legjobb párosítása: (párok, elsőbbséggel kimaradók, költség), és a döntés.
+        var pairCount = new int[full + 1];
+        var leftOut = new int[full + 1];
+        var total = new double[full + 1];
+        var partner = new int[full + 1];
+        for (var mask = 1; mask <= full; mask++)
+        {
+            var i = System.Numerics.BitOperations.TrailingZeroCount(mask);
+            var rest = mask & ~(1 << i);
+            // i kimarad.
+            var bestPairs = pairCount[rest];
+            var bestLeft = leftOut[rest] + (now - people[i].Since >= PriorityWaitMs ? 1 : 0);
+            var bestCost = total[rest];
+            var bestPartner = -1;
+            for (var j = i + 1; j < n; j++)
+            {
+                if ((rest & (1 << j)) == 0 || !ok[i, j]) continue;
+                var sub = rest & ~(1 << j);
+                var p = pairCount[sub] + 1;
+                var l = leftOut[sub];
+                var c = total[sub] + cost[i, j];
+                // Egyenlőségnél inkább párt kap a régebben váró (i), mint hogy kimaradjon.
+                if (p > bestPairs || (p == bestPairs && (l < bestLeft || (l == bestLeft && (c < bestCost || (c == bestCost && bestPartner < 0))))))
+                {
+                    bestPairs = p;
+                    bestLeft = l;
+                    bestCost = c;
+                    bestPartner = j;
+                }
+            }
+            pairCount[mask] = bestPairs;
+            leftOut[mask] = bestLeft;
+            total[mask] = bestCost;
+            partner[mask] = bestPartner;
+        }
+        var result = new List<(Waiting, Waiting)>();
+        for (var mask = full; mask != 0;)
+        {
+            var i = System.Numerics.BitOperations.TrailingZeroCount(mask);
+            var j = partner[mask];
+            mask &= ~(1 << i);
+            if (j < 0) continue;
+            mask &= ~(1 << j);
+            result.Add((people[i], people[j]));
+        }
+        return result;
     }
 
     // A pár „ára”: ELO-különbség + a friss ellenfelek büntetése (kisebb a jobb).
@@ -185,14 +283,15 @@ internal sealed class Matchmaker
         // váró, eltérő ELO-jú játékost az újonnan érkezők rendre „átugorhatnák”). A visszavágóra nem vonatkozik (arra a
         // felső határ).
         if (now - a.Since >= PriorityWaitMs || now - b.Since >= PriorityWaitMs) return true;
-        // Fair párosítás (csak két ember között): nagy ELO-különbségnél egy ideig a közelebbi, épp párbajozó játékosra vár
-        // (bármelyikük, akinek van ilyen; mindkettejük szemszögéből, különben a másik fél „elvinné”).
+        // Fair párosítás (csak két ember között): ha a különbség nagyobb, mint a várakozással bővülő ablak (GapWindow), egy
+        // ideig a közelebbi (feleakkora különbségű), épp párbajozó játékosra vár (bármelyikük, akinek van ilyen;
+        // mindkettejük szemszögéből, különben a másik fél „elvinné”).
         var gap = Math.Abs(a.Elo - b.Elo);
-        if (!a.Bot && !b.Bot && gap > GapElo && playingElos is { Count: > 0 })
+        if (!a.Bot && !b.Bot && playingElos is { Count: > 0 })
         {
             foreach (var x in new[] { a, b })
             {
-                if (now - x.Since < GapWaitMs && playingElos.Any(elo => Math.Abs(elo - x.Elo) * 2 <= gap)) return false;
+                if (gap > GapWindow(now - x.Since) && playingElos.Any(elo => Math.Abs(elo - x.Elo) * 2 <= gap)) return false;
             }
         }
         return true;

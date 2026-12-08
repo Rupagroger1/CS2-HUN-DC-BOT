@@ -140,7 +140,7 @@ mm.Clear();
 // 2026-12-08, a tulajdonos: „ne menjen 5 mp fölé, sőt jó lenne, ha mindig 1,5–2 mp lenne”.
 Check("alapbeállítás (2026-12-08): 1 mp az új ellenfélig, a visszavágó előtt 2 mp, sorozatban 4,5 mp, és senki sem vár 4,5 mp-nél tovább",
     new ArenaConfig().RespawnDelaySeconds == 1f && Matchmaker.MaxWaitMs == 4500 && Matchmaker.PriorityWaitMs == 3000
-    && Matchmaker.GapWaitMs == 2000 && new Matchmaker().RematchWait(1) == 2000 && new Matchmaker().RematchWait(2) == 4500
+    && Matchmaker.GapWindow(0) == 100 && Matchmaker.GapWindow(1000) == 200 && Matchmaker.GapWindow(2000) == 300 && new Matchmaker().RematchWait(1) == 2000 && new Matchmaker().RematchWait(2) == 4500
     && new Matchmaker().RematchWait(5) == 4500);
 
 // Egy várakozó: nincs pár.
@@ -209,8 +209,18 @@ Check("ha négyen várnak (két pár egyszerre végzett), cserélnek: egyik pár
 pm.Clear();
 pm.Enqueue(1, 1000, null, 0);
 pm.Enqueue(2, 100, null, 0);
-Check("1000 és 100 ELO vár, egy 1050-es épp párbajozik: legfeljebb 2 mp-ig várnak rá", pm.TakePairs(10, 1999, playingElos: new[] { 1050 }).Count == 0);
-Check("2 mp után a legjobb szabad ellenfél jön (senki sem ragad bent)", pm.TakePairs(10, 2000, playingElos: new[] { 1050 }).Count == 1);
+// ELO 3 (2026-12-08): az ablak a várakozással bővül (100, 1 mp után 200, 2 mp után 300), 3 mp után elsőbbség.
+Check("1000 és 100 vár, egy 1050-es épp párbajozik: a 900-as különbségnél legfeljebb 3 mp-ig (az elsőbbségig) várnak rá",
+    pm.TakePairs(10, 2999, playingElos: new[] { 1050 }).Count == 0);
+Check("3 mp után a legjobb szabad ellenfél jön (senki sem ragad bent)", pm.TakePairs(10, 3000, playingElos: new[] { 1050 }).Count == 1);
+pm.Enqueue(1, 1000, null, 0);
+pm.Enqueue(2, 700, null, 0);
+Check("bővülő ablak: a 300-as különbség 2 mp-ig vár a közelebbire, utána az ablakba fér",
+    pm.TakePairs(10, 1999, playingElos: new[] { 1000 }).Count == 0 && pm.TakePairs(10, 2000, playingElos: new[] { 1000 }).Count == 1);
+pm.Enqueue(1, 1000, null, 0);
+pm.Enqueue(2, 850, null, 0);
+Check("bővülő ablak: a 150-es különbség csak 0,5 mp-ig vár", pm.TakePairs(10, 499, playingElos: new[] { 1000 }).Count == 0
+    && pm.TakePairs(10, 500, playingElos: new[] { 1000 }).Count == 1);
 pm.Enqueue(1, 1000, null, 0);
 pm.Enqueue(2, 100, null, 0);
 Check("ha a párbajozók egyiküknél sem sokkal közelebbiek (2000), nincs értelme várni: rögtön párosít", pm.TakePairs(10, 10, playingElos: new[] { 2000 }).Count == 1);
@@ -376,6 +386,57 @@ var spread = Simulate(10, 6, i => i * 150);
 // aránya így ebben a sorozatban 26% (a régi, 2 mp-es szabállyal is annyi), a párok mégis közelebbiek ELO-ban.
 Check("10 játékos 150–1500 ELO-val: kisebb ELO-különbségű párok, mint a régi szabállyal, legfeljebb 30% visszavágó, senki sem vár 4,5 mp-nél tovább",
     spread.AvgGap < spreadOld.AvgGap * 0.85 && spread.RematchRate <= 0.3 && spread.MaxWaitMs <= 4500, $"új: {spread}, régi: {spreadOld}");
+
+// Legjobb összpárosítás (ELO 3, 2026-12-08): nem érkezési sorrendben, mohón (a legrégebben váró a hozzá legközelebbit),
+// hanem a különbségek négyzetösszege szerint: két kicsit egyenlőtlen pár egy nagyon egyenlőtlen helyett.
+var best = new Matchmaker();
+best.Enqueue(1, 500, null, 0);
+best.Enqueue(2, 520, null, 10);
+best.Enqueue(3, 900, null, 20);
+best.Enqueue(4, 100, null, 30);
+var bestPairs = best.TakePairs(10, 100);
+Check("4 várakozó (500, 520, 900, 100): 500–100 és 520–900 (400 és 380), nem 500–520 és 900–100 (20 és 800)",
+    bestPairs.Count == 2 && bestPairs.Contains((1UL, 4UL)) && bestPairs.Contains((2UL, 3UL)), string.Join(" ", bestPairs));
+best.Enqueue(1, 500, null, 0);
+best.Enqueue(2, 510, null, 1900);
+best.Enqueue(3, 1500, null, 0);
+bestPairs = best.TakePairs(10, 2000);
+Check("3 várakozó, elsőbbség előtt: a két közeli (500–510) párt kap, az 1500-as vár egy közelebbire", bestPairs.Count == 1 && bestPairs[0] == (1UL, 2UL)
+    && best.Contains(3), string.Join(" ", bestPairs));
+best.Clear();
+best.Enqueue(1, 500, null, 0);
+best.Enqueue(2, 510, null, 1900);
+best.Enqueue(3, 1500, null, 0);
+bestPairs = best.TakePairs(10, 3000);
+Check("3 várakozó, a két régóta váró (3 mp, elsőbbség) egymást kapja, az épp érkezett vár", bestPairs.Count == 1 && bestPairs[0] == (1UL, 3UL),
+    string.Join(" ", bestPairs));
+best.Clear();
+best.Enqueue(1, 0, null, 0);
+best.Enqueue(2, 0, null, 10);
+best.Enqueue(3, 0, null, 20);
+bestPairs = best.TakePairs(10, 100);
+Check("egyenlő értékeknél a régebben várók kapnak párt (1–2), az utolsó vár", bestPairs.Count == 1 && bestPairs[0] == (1UL, 2UL), string.Join(" ", bestPairs));
+best.Clear();
+best.Enqueue(1, 500, null, 0);
+best.Enqueue(2, 520, null, 10);
+best.Enqueue(3, 900, null, 20);
+best.Enqueue(4, 100, null, 30);
+bestPairs = best.TakePairs(1, 100);
+Check("1 szabad aréna: a legjobb összpárosításból a legrégebben váró párja indul (500–100)", bestPairs.Count == 1 && bestPairs[0] == (1UL, 4UL)
+    && best.Count == 2, string.Join(" ", bestPairs));
+best.Clear();
+best.Enqueue(1, 500, null, 0);
+best.Enqueue(2, 520, null, 10);
+best.Enqueue(3, 900, null, 20);
+best.Enqueue(50, 0, null, 0, bot: true);
+bestPairs = best.TakePairs(10, 100);
+Check("páratlan létszám a bottal: az emberek egymással (500–520), a botot az kapja, akinek nem jutott ember (900)",
+    bestPairs.Count == 2 && bestPairs.Contains((1UL, 2UL)) && bestPairs.Contains((3UL, 50UL)), string.Join(" ", bestPairs));
+best.Clear();
+var many = new Matchmaker();
+for (var i = 1; i <= 16; i++) many.Enqueue((ulong)i, i * 37 % 1000, null, i);
+var manyPairs = many.TakePairs(20, 100);
+Check("12-nél több várakozó: a régi (mohó) párosítással mindenki párt kap", manyPairs.Count == 8 && many.Count == 0, string.Join(" ", manyPairs));
 
 // --- Saját ütemező (Scheduler.cs, 2026-12-07): a CounterStrikeSharp egyszeri AddTimer-e helyett, mert az sosem engedi el
 // az időzítőt (szivárgás). Lefuttatja, aminek eljött az ideje, sorrendben, és utána nem marad benne semmi. ---------------

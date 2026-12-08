@@ -2,27 +2,31 @@
 // készül a toplista (az állapotkártya, cs2hun.hu/1v1) és a játékosprofil (cs2hun.hu/jatekos).
 //
 // - Mindenki 0 ponttal indul, Silver I-ről (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről).
-// - ELO 2 (2026-12-07, a játékosok panaszai nyomán: „vesztek 13-at, nyerek 3-at”, „pár mp AFK −60”, „a top 1 az aktivitáson
-//   múlik”, „egy új, erős játékos 15 párbajjal −200-at vesz el”; a tulajdonos döntései: nullázás nélkül, mostantól):
-//   - Az alap a klasszikus ELO (várható eredmény 400-as skálával): az esélyesebb győzelme kevesebbet ér, a meglepetés többet.
-//   - Beszoktatás: a szezon első 30 párbajában nagyobbat lép a pont (K 40-ről 16-ra csökken; kFactor), így az új játékos
-//     hamar a tudása szerinti helyre kerül, nem a játszott párbajok száma szerint.
-//   - Bizonyosság: egy még beszoktatás alatt álló ellenfél elleni eredmény kevesebbet számít (certainty): az új játékos
-//     elleni vereség keveset von le (a pontja még nem mutatja a tudását), és a „még semmit sem játszott” ellenfél sem ad
-//     teljes nyereményt. 30 párbaj után mindkettő a sima ELO, ahol a győztes annyit kap, amennyit a vesztes veszít.
-//   - Fejlövés: a győztes +1-et kap, és ezt a +1-et a vesztes veszíti el (nem a semmiből jön, így nem fújja fel a pontokat;
-//     a rangfüggő szorzó, 2026-12-05 – 12-07, ugyanezért megszűnt). „Csak fejlövés” körben nem jár.
-//   - Győzelmi sorozat: a játékos sorozatban 3. győzelmétől +1, 5.-től +2, 7.-től +3 (streakBonus), de csak annyi, amennyit
-//     az ellenfél erőssége indokol: egy sokkal gyengébb ellenfél legyőzése nem hoz teljes bónuszt (így nem lehet farmolni).
-//     A sorozatbónusz a győztesé, a vesztestől nem von le többet.
-//   - A vesztes 0 alá nem mehet (ilyenkor kevesebbet veszít).
-//   - AFK: ha a vesztes a párbajban meg sem mozdult, és az előzőben sem, a párbaj nem számít (a plugin jelzi, arenaLog.js):
-//     a gép elől felállt játékos legfeljebb egy párbajt veszít, nem tízet.
+// - ELO 3 (2026-12-08, a tulajdonos kérése: „aránytalan pontvesztés, túl kevés pontszerzés, nagy különbségű párok, a
+//   kezdők a profikkal”; a részletek és a szimuláció: src/services/arenaSkill.js, docs/1v1-pontozas.md):
+//   - Rejtett tudásérték (Glicko-2: skill, skill_rd, skill_vol, skill_at): az új játékos 500-ról, nagy bizonytalansággal
+//     indul, és ~20–30 párbaj alatt a helyére kerül; a párosítás ezt használja. A meglévő játékosoké az első párbajukkor
+//     a mostani ELO-jukból indul (senki ELO-ja és rangja nem változik).
+//   - A látható ELO (és a rang) 0-ról indul, egy párbajban annyit lép, amennyit a tudásérték (legfeljebb ±20), és
+//     felzárkózik hozzá. Egy teljesen új ellenfél elleni eredmény a rutinos játékosnak alig számít.
+//   - Fejlövés: +1 a vesztestől (nullaösszegű). Győzelmi sorozat bónusza nincs (a tulajdonos döntése, 2026-12-08: ez
+//     fújta fel hosszú távon a pontokat).
+//   - Farmolás ellen: ha a pár 24 órán (vagy 7 napon) belül már legalább 10-szer játszott, és valamelyikük ezek
+//     legalább 80%-át nyerte, a párbaj nem ér pontot, akárki nyer (a győzelem és a vereség számít; a tulajdonos döntése,
+//     2026-12-08; a 7 nap és a „mindkét irányban” a szimuláció nyomán). A felzárkózás egy ellenfél ellen 60 napon belül
+//     csak az első 10 számított párbajban jár.
+//   - A vesztes 0 alá nem mehet (ilyenkor kevesebbet veszít). AFK: ha a vesztes a párbajban meg sem mozdult, és az
+//     előzőben sem, a párbaj nem számít (a plugin jelzi, arenaLog.js).
+//   - Szezonváltáskor és kézi nullázáskor a látható ELO 0 lesz, a tudásérték marad (bizonytalanabbnak jelölve), így a
+//     párosítás az első perctől jó, és mindenki gyorsan visszaér a helyére (a tulajdonos döntése, 2026-12-08).
+//   - Korábban (ELO 2, 2026-12-07 – 12-08): klasszikus ELO beszoktató K-val (40 → 16), bizonyossággal és
+//     győzelmi sorozat bónusszal; előtte (2026-12-05 – 12-07) rangfüggő szorzó; előtte sima ELO, K = 16.
 // - Rang és rangvédelem (arenaTiers.js): a megszerzett rang (rank_tier) csak akkor esik vissza, ha az ELO 25 ponttal a rang
 //   határa alá kerül; minden pontot érő párbajnál frissül, és a játékos adataival megy ki (tier).
 // - A párbajnaplóban a „rated” mező: 0 = nem számított; 1 és 2 a régi, sima ELO (2: fejlövés-bónusszal), 3 és 4 a rangszorzós
-//   (2026-12-05 – 12-07; a valódi nyeremény és veszteség az elo_change-ből és a két ELO-ból számolható); 5 és 6 az ELO 2 (6:
-//   fejlövés-bónusszal): itt az elo_change a győztes teljes nyereménye, a loser_change a vesztes valódi vesztesége (duelDelta).
+//   (2026-12-05 – 12-07; a valódi nyeremény és veszteség az elo_change-ből és a két ELO-ból számolható); 5 és 6 az ELO 2,
+//   7 és 8 az ELO 3 (6 és 8: fejlövés-bónusszal): itt az elo_change a győztes teljes nyereménye, a loser_change a vesztes
+//   valódi vesztesége (duelDelta).
 // - A játékszerver pluginja a friss párbajokat (ki mennyit kapott) a memóriában tartott hírfolyamból kéri le
 //   (getDuelFeed, /cs2-api/<kulcs>/duels), és kiírja a játékosoknak a chatbe.
 // - Párkorlát: ARENA_ELO_PAIR_DAILY_LIMIT > 0 esetén ugyanaz a pár 24 órán belül legfeljebb ennyi párbajért kap pontot (a
@@ -40,13 +44,13 @@
 //   ELO-görbéje és a legutóbbi párbajok a szezon kezdetétől számítanak. Az 1. szezon előtti neve „Tesztszezon”.
 const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
 const { protectedTierIndex, naturalTierIndex } = require('./arenaTiers');
+const arenaSkill = require('./arenaSkill');
 
 const START_ELO = 0;
 // A 0-s kezdésre való egyszeri átállás jelzője (app_state), szerverenként: lásd ensureZeroBase.
 const ZERO_BASE_KEY = 'arena_zero_base';
 // A kézi nullázás ideje (app_state), szerverenként: lásd resetAllRatings.
 const MANUAL_RESET_KEY = 'arena_manual_reset';
-const K_FACTOR = 16;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 0 = nincs párkorlát (minden párbaj számít).
 const DEFAULT_PAIR_DAILY_LIMIT = 0;
@@ -55,7 +59,7 @@ const DEFAULT_PAIR_DAILY_LIMIT = 0;
 const DEFAULT_MIN_DUELS = 1;
 const MAX_NAME_LENGTH = 64;
 const DEFAULT_RETENTION_DAYS = 90;
-const HEADSHOT_BONUS = 1;
+const { HEADSHOT_BONUS } = arenaSkill;
 // A „rated” mező értékei a párbajnaplóban. 3 és 4: a rangszorzóval számolt párbaj (2026-12-05 óta; lásd scaledDelta), a
 // 4 fejlövés-bónusszal. Az elo_change mindig az alap (szorzó nélküli) pontváltozás.
 const RATED_NO = 0;
@@ -63,20 +67,12 @@ const RATED_YES = 1;
 const RATED_HEADSHOT_BONUS = 2;
 const RATED_SCALED = 3;
 const RATED_SCALED_HEADSHOT_BONUS = 4;
-// ELO 2 (2026-12-07): az elo_change a győztes teljes nyereménye, a loser_change a vesztes vesztesége; a 6 fejlövés-bónusszal.
+// ELO 2 (2026-12-07 – 12-08): az elo_change a győztes teljes nyereménye, a loser_change a vesztes vesztesége; a 6
+// fejlövés-bónusszal. ELO 3 (2026-12-08 óta, arenaSkill.js): ugyanígy, a 8 fejlövés-bónusszal.
 const RATED_V2 = 5;
 const RATED_V2_HEADSHOT_BONUS = 6;
-
-// ELO 2: a beszoktatás hossza (párbaj a szezonban), és ennyivel nagyobb a K az első párbajnál (40 → 16, egyenletesen).
-const PLACEMENT_DUELS = 30;
-const PLACEMENT_K_EXTRA = 24;
-// ELO 2: győzelmi sorozat bónusza (a sorozat hossza a mostani győzelemmel együtt → pont), a legnagyobbtól.
-const STREAK_BONUS = [
-  { from: 7, points: 3 },
-  { from: 5, points: 2 },
-  { from: 3, points: 1 },
-];
-const MAX_STREAK_COUNTED = STREAK_BONUS[0].from;
+const RATED_V3 = 7;
+const RATED_V3_HEADSHOT_BONUS = 8;
 
 // Rangfüggő szorzó (2026-12-05 – 12-07, csak a 3-as és 4-es naplósorok visszaszámolásához; az ELO 2-ben már nincs, mert a
 // győztes többet kapott, mint amennyit a vesztes veszített, és ez a sok párbajt játszókat emelte a jobbak fölé):
@@ -101,11 +97,11 @@ function scaledDelta(base, winnerElo, loserElo) {
 }
 
 // Egy naplózott párbaj pontjai: { gain, loss, bonus }; a győztes nyereménye gain + bonus (bonus: a fejlövésé).
-// A régi, 1-es és 2-es sorok szorzó nélkül, a 3-as és 4-es a rangszorzóval, az 5-ös és 6-os (ELO 2) a tárolt értékekből.
+// A régi, 1-es és 2-es sorok szorzó nélkül, a 3-as és 4-es a rangszorzóval, az 5–8 (ELO 2 és 3) a tárolt értékekből.
 function duelDelta(row) {
   const rated = toInt(row.rated);
   if (rated >= RATED_V2) {
-    const bonus = rated === RATED_V2_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+    const bonus = rated === RATED_V2_HEADSHOT_BONUS || rated === RATED_V3_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
     const total = toInt(row.eloChange);
     return { gain: Math.max(0, total - bonus), loss: row.loserChange == null ? 0 : toInt(row.loserChange), bonus };
   }
@@ -157,50 +153,6 @@ function parseRetentionDays(value) {
   return Math.max(MIN_RETENTION_DAYS, number);
 }
 
-function expectedScore(rating, opponent) {
-  return 1 / (1 + 10 ** ((opponent - rating) / 400));
-}
-
-// A győztes nyereménye (= a vesztes vesztesége).
-function eloChange(winnerElo, loserElo, k = K_FACTOR) {
-  return Math.max(1, Math.round(k * (1 - expectedScore(winnerElo, loserElo))));
-}
-
-// ELO 2: a játékos K-ja a szezonban már lejátszott párbajai (n) szerint: 40-ről 30 párbaj alatt egyenletesen 16-ra.
-function kFactor(duels) {
-  const n = Math.max(0, toInt(duels));
-  return K_FACTOR + PLACEMENT_K_EXTRA * Math.max(0, 1 - n / PLACEMENT_DUELS);
-}
-
-// ELO 2: mennyire számít az ellenfél eredménye: (n + 1) / 30, vagyis 0 párbajnál 1/30, 29 párbajtól teljesen.
-function certainty(duels) {
-  const n = Math.max(0, toInt(duels));
-  return Math.min(1, (n + 1) / PLACEMENT_DUELS);
-}
-
-// ELO 2: a győzelmi sorozat bónusza. streak: a sorozat hossza a mostani győzelemmel; expected: a győztes várható eredménye
-// (expectedScore). Egyenlő ellenfélnél (0,5) a teljes bónusz, a sokkal gyengébb ellen arányosan kevesebb.
-function streakBonus(streak, expected = 0.5) {
-  const step = STREAK_BONUS.find((entry) => toInt(streak) >= entry.from);
-  if (!step) return 0;
-  const weight = Math.min(1, 2 * (1 - Number(expected)));
-  return Math.max(0, Math.round(step.points * weight));
-}
-
-// ELO 2: egy párbaj pontjai a két párbaj előtti ELO-ból, a két játékos szezonbeli párbajszámából (beszoktatás), a fejlövésből
-// és a győztes sorozatából. { gain, loss, base, bonus, streakBonus, lossBase } – gain: a győztes teljes nyereménye,
-// loss: a vesztes valódi vesztesége (a 0-s padlóval), base: a győzelem alapja, bonus: a fejlövésé (a vesztestől).
-function duelPoints({ winnerElo, loserElo, winnerDuels = PLACEMENT_DUELS, loserDuels = PLACEMENT_DUELS, headshotBonus = false, streak = 0 }) {
-  const expected = expectedScore(toInt(winnerElo), toInt(loserElo));
-  const surprise = 1 - expected;
-  const base = Math.max(1, Math.round(kFactor(winnerDuels) * surprise * certainty(loserDuels)));
-  const lossBase = Math.max(0, Math.round(kFactor(loserDuels) * surprise * certainty(winnerDuels)));
-  const bonus = headshotBonus ? HEADSHOT_BONUS : 0;
-  const streakPoints = streakBonus(streak, expected);
-  const loss = Math.min(lossBase + bonus, Math.max(0, toInt(loserElo)));
-  return { gain: base + bonus + streakPoints, loss, base, bonus, streakBonus: streakPoints, lossBase };
-}
-
 // A vesztes vesztesége egy naplózott párbajban: a pontváltozás, de legfeljebb annyi, amennyije volt (0 alá nem mehet).
 function lossOf(row) {
   const change = toInt(row.eloChange);
@@ -245,6 +197,11 @@ function mapPlayer(row) {
     discordId: row.discordId ? String(row.discordId) : null,
     // A megszerzett (védett) rang indexe, 0 = Silver I … 17 = Global Elite; ha még nincs eltárolva, az ELO-ból.
     tier: storedTier(row.rankTier, toInt(row.elo)),
+    // A párosítás értéke (ELO 3): a rejtett tudásérték egészre kerekítve (ha még nincs: a mostani ELO-ból).
+    matchRating: arenaSkill.matchRating({
+      elo: row.elo, duels: wins + losses, lastDuelAt: row.lastDuelAt, skill: row.skill, skillRd: row.skillRd,
+      skillVol: row.skillVol, skillAt: row.skillAt,
+    }),
   };
 }
 
@@ -255,7 +212,8 @@ function storedTier(value, elo) {
 
 const PLAYER_COLUMNS = `
   p.steam_id64 AS steamId64, p.name AS name, p.elo AS elo, p.best_elo AS bestElo, p.wins AS wins, p.losses AS losses,
-  p.last_duel_at AS lastDuelAt, p.rank_tier AS rankTier, l.discord_id AS discordId
+  p.last_duel_at AS lastDuelAt, p.rank_tier AS rankTier, l.discord_id AS discordId, p.skill AS skill, p.skill_rd AS skillRd,
+  p.skill_vol AS skillVol, p.skill_at AS skillAt
 `;
 
 class ArenaRatings {
@@ -377,6 +335,7 @@ class ArenaRatings {
          FROM arena_players WHERE guild_id = ?`,
         this.minDuels, guildId,
       );
+      await this.keepSkills(db, guildId);
       await db.run(
         'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0, rank_tier = -1 WHERE guild_id = ?',
         START_ELO, START_ELO, guildId,
@@ -392,6 +351,29 @@ class ArenaRatings {
     this.manualResetAt = now;
     console.log(`1v1: ELO-nullázás – ${result.players} játékos (ebből ${result.ranked} a toplistán) 0 ELO-ra és 0–0-ra állt.`);
     return { ...result, backup, at: now };
+  }
+
+  // ELO 3: nullázás előtt (szezonváltás, kézi nullázás) a még tudásérték nélküli játékosoké a mostani ELO-jukból és
+  // párbajaik számából (utána a párbajszám 0 lesz), majd mindenkié bizonytalanabb lesz (RD_AFTER_RESET), hogy a 0-ról
+  // induló látható ELO gyorsan visszaérjen. A tudásérték megmarad (a tulajdonos döntése, 2026-12-08). A tranzakción belül.
+  async keepSkills(db, guildId) {
+    const rows = await db.all(
+      `SELECT steam_id64 AS steamId64, elo, wins, losses, last_duel_at AS lastDuelAt FROM arena_players
+       WHERE guild_id = ? AND skill IS NULL AND wins + losses > 0`,
+      guildId,
+    );
+    for (const row of rows) {
+      const start = arenaSkill.initialSkill({ elo: row.elo, duels: toInt(row.wins) + toInt(row.losses), lastDuelAt: row.lastDuelAt });
+      // eslint-disable-next-line no-await-in-loop
+      await db.run(
+        'UPDATE arena_players SET skill = ?, skill_rd = ?, skill_vol = ?, skill_at = ? WHERE guild_id = ? AND steam_id64 = ?',
+        start.skill, start.rd, start.vol, start.at, guildId, row.steamId64,
+      );
+    }
+    await db.run(
+      'UPDATE arena_players SET skill_rd = ? WHERE guild_id = ? AND skill IS NOT NULL AND (skill_rd IS NULL OR skill_rd < ?)',
+      arenaSkill.RD_AFTER_RESET, guildId, arenaSkill.RD_AFTER_RESET,
+    );
   }
 
   // Percenként megnézi, eljött-e a szezonváltás ideje (indításkor rögtön is).
@@ -467,6 +449,7 @@ class ArenaRatings {
           'UPDATE arena_seasons SET ended_at = ? WHERE guild_id = ? AND season_key = ? AND ended_at IS NULL',
           this.seasonStart, guildId, previous.key,
         );
+        await this.keepSkills(db, guildId);
         await db.run(
           'UPDATE arena_players SET elo = ?, best_elo = ?, wins = 0, losses = 0, rank_tier = -1 WHERE guild_id = ?',
           START_ELO, START_ELO, guildId,
@@ -665,7 +648,9 @@ class ArenaRatings {
         );
       }
       const load = (steamId64) => db.get(
-        'SELECT elo, best_elo AS bestElo, wins, losses, rank_tier AS rankTier FROM arena_players WHERE guild_id = ? AND steam_id64 = ?',
+        `SELECT elo, best_elo AS bestElo, wins, losses, rank_tier AS rankTier, last_duel_at AS lastDuelAt, skill,
+           skill_rd AS skillRd, skill_vol AS skillVol, skill_at AS skillAt
+         FROM arena_players WHERE guild_id = ? AND steam_id64 = ?`,
         guildId, steamId64,
       );
       const [winnerRow, loserRow] = [await load(winner.steamId64), await load(loser.steamId64)];
@@ -693,7 +678,6 @@ class ArenaRatings {
           loss: 0,
           base: 0,
           bonus: 0,
-          streak: 0,
           streakBonus: 0,
           headshot: Boolean(headshot),
           pairCount: 0,
@@ -705,69 +689,105 @@ class ArenaRatings {
         };
       }
 
-      // A pár 24 órán belül már számított párbajai (csak párkorlátnál kérdezzük le; korlát nélkül 0).
-      let pairCount = 0;
-      let rated = true;
-      if (this.pairDailyLimit > 0) {
-        const pair = await db.get(
-          `SELECT COUNT(*) AS count FROM arena_duels
-           WHERE guild_id = ? AND rated >= 1 AND occurred_at > ?
-             AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
-          guildId, occurredAt - DAY_MS, winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
-        );
-        pairCount = toInt(pair?.count);
-        rated = pairCount < this.pairDailyLimit;
-      }
-      // ELO 2 (duelPoints): a két játékos szezonbeli párbajszáma (beszoktatás), a fejlövés és a győztes sorozata.
-      const streak = rated ? await this.winStreak(db, winner.steamId64) + 1 : 0;
+      // A pár korábbi párbajai a szezon (vagy a kézi nullázás) óta: 24 órán belül a párkorlát (ARENA_ELO_PAIR_DAILY_LIMIT,
+      // alapból nincs) a számítottakat; a farmolás elleni szabály (arenaSkill.oneSided) 24 órán és 7 napon belül mindet,
+      // és hogy ebből mennyit nyert a mostani győztes; a felzárkózás (arenaSkill.PULL_PAIR_DUELS) a számítottakat 60
+      // napon belül.
+      const since = this.seasonSince(occurredAt) - 1;
+      const dayFrom = Math.max(occurredAt - arenaSkill.ONE_SIDED_WINDOW_MS, since);
+      const weekFrom = Math.max(occurredAt - arenaSkill.ONE_SIDED_LONG_WINDOW_MS, since);
+      const pullFrom = Math.max(occurredAt - arenaSkill.PULL_PAIR_WINDOW_MS, since);
+      const pair = await db.get(
+        `SELECT SUM(CASE WHEN occurred_at > ? THEN 1 ELSE 0 END) AS count,
+           SUM(CASE WHEN occurred_at > ? AND rated >= 1 THEN 1 ELSE 0 END) AS rated,
+           SUM(CASE WHEN occurred_at > ? AND winner_steam_id64 = ? THEN 1 ELSE 0 END) AS wins,
+           SUM(CASE WHEN occurred_at > ? THEN 1 ELSE 0 END) AS weekCount,
+           SUM(CASE WHEN occurred_at > ? AND winner_steam_id64 = ? THEN 1 ELSE 0 END) AS weekWins,
+           SUM(CASE WHEN rated >= 1 THEN 1 ELSE 0 END) AS pullRated
+         FROM arena_duels
+         WHERE guild_id = ? AND occurred_at > ?
+           AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
+        dayFrom, dayFrom, dayFrom, winner.steamId64, weekFrom, weekFrom, winner.steamId64,
+        guildId, Math.min(weekFrom, pullFrom),
+        winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
+      );
+      const pairCount = toInt(pair?.rated);
+      let unratedReason = null;
+      if (this.pairDailyLimit > 0 && pairCount >= this.pairDailyLimit) unratedReason = 'pair-limit';
+      else if (arenaSkill.oneSided(toInt(pair?.count), toInt(pair?.wins))
+        || arenaSkill.oneSided(toInt(pair?.weekCount), toInt(pair?.weekWins))) unratedReason = 'one-sided';
+      const rated = unratedReason === null;
       const bonusApplies = rated && headshot && headshotBonus;
+      // ELO 3 (arenaSkill.duelPoints): a két tudásérték (ha még nincs: a mostani ELO-ból és a párbajok számából), a
+      // látható ELO és a fejlövés.
+      const asPlayer = (row, elo) => ({
+        elo,
+        skill: row?.skill,
+        skillRd: row?.skillRd,
+        skillVol: row?.skillVol,
+        skillAt: row?.skillAt,
+        duels: toInt(row?.wins) + toInt(row?.losses),
+        lastDuelAt: row?.lastDuelAt,
+      });
       const points = rated
-        ? duelPoints({
-          winnerElo,
-          loserElo,
-          winnerDuels: toInt(winnerRow?.wins) + toInt(winnerRow?.losses),
-          loserDuels: toInt(loserRow?.wins) + toInt(loserRow?.losses),
+        ? arenaSkill.duelPoints({
+          winner: asPlayer(winnerRow, winnerElo),
+          loser: asPlayer(loserRow, loserElo),
           headshotBonus: bonusApplies,
-          streak,
+          now: occurredAt,
+          pairRated: toInt(pair?.pullRated),
         })
-        : { gain: 0, loss: 0, base: 0, bonus: 0, streakBonus: 0 };
+        : { gain: 0, loss: 0, base: 0, bonus: 0, winnerSkill: null, loserSkill: null };
       let ratedValue = RATED_NO;
-      if (rated) ratedValue = points.bonus ? RATED_V2_HEADSHOT_BONUS : RATED_V2;
+      if (rated) ratedValue = points.bonus ? RATED_V3_HEADSHOT_BONUS : RATED_V3;
       await insertDuel(points.gain, points.loss, ratedValue);
 
       const newWinnerElo = winnerElo + points.gain;
-      // A vesztes 0 alá nem mehet: ilyenkor kevesebbet veszít (duelPoints).
+      // A vesztes 0 alá nem mehet: ilyenkor kevesebbet veszít (arenaSkill.duelPoints).
       const newLoserElo = Math.max(0, loserElo - points.loss);
       // A rang a védelemmel (arenaTiers.js): az előző rangból és az új ELO-ból.
       // A győztes rangja a párbaj előtt (a játékszerver ebből látja, hogy rangot lépett-e: hang és animáció, DuelFeed.cs).
       const winnerTier = protectedTierIndex(newWinnerElo, winnerTierBefore);
       const loserTier = protectedTierIndex(newLoserElo, loserTierBefore);
+      // A tudásérték csak számított párbajnál változik (a nem számított párbaj a győzelmek és vereségek közé kerül).
+      const skillSet = (value) => (value
+        ? [value.skill, value.rd, value.vol, occurredAt]
+        : [null, null, null, null]);
+      const [ws, wrd, wvol, wat] = skillSet(points.winnerSkill);
+      const [ls, lrd, lvol, lat] = skillSet(points.loserSkill);
       await db.run(
-        `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?
+        `UPDATE arena_players SET elo = ?, best_elo = ?, wins = wins + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?,
+           skill = COALESCE(?, skill), skill_rd = COALESCE(?, skill_rd), skill_vol = COALESCE(?, skill_vol),
+           skill_at = COALESCE(?, skill_at)
          WHERE guild_id = ? AND steam_id64 = ?`,
         newWinnerElo, Math.max(toInt(winnerRow?.bestElo ?? START_ELO), newWinnerElo), cleanStoredName(winner.name), occurredAt,
-        winnerTier, guildId, winner.steamId64,
+        winnerTier, ws, wrd, wvol, wat, guildId, winner.steamId64,
       );
       await db.run(
-        `UPDATE arena_players SET elo = ?, losses = losses + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?
+        `UPDATE arena_players SET elo = ?, losses = losses + 1, name = COALESCE(?, name), last_duel_at = ?, rank_tier = ?,
+           skill = COALESCE(?, skill), skill_rd = COALESCE(?, skill_rd), skill_vol = COALESCE(?, skill_vol),
+           skill_at = COALESCE(?, skill_at)
          WHERE guild_id = ? AND steam_id64 = ?`,
         newLoserElo, cleanStoredName(loser.name), occurredAt,
-        loserTier, guildId, loser.steamId64,
+        loserTier, ls, lrd, lvol, lat, guildId, loser.steamId64,
       );
       return {
         status: 'recorded',
         rated,
         afk: false,
-        // change: a győztes nyereménye a fejlövés-bónusz nélkül (a sorozatbónusszal együtt), bonus: a fejlövésé (a
-        // vesztestől), loss: a vesztes valódi vesztesége, base: a győzelem alapja, streak: a győztes sorozata ezzel együtt.
+        // change: a győztes nyereménye a fejlövés-bónusz nélkül, bonus: a fejlövésé (a vesztestől), loss: a vesztes valódi
+        // vesztesége, base: a győzelem alapja; unratedReason: 'pair-limit' (párkorlát) vagy 'one-sided' (farmolás elleni
+        // szabály), ha nem számított; winnerSkill/loserSkill: az új tudásérték egészre kerekítve (a párosításhoz).
         change: points.gain - points.bonus,
         loss: points.loss,
         base: points.base,
         bonus: points.bonus,
-        streak,
-        streakBonus: points.streakBonus,
+        streakBonus: 0,
         headshot: Boolean(headshot),
         pairCount,
+        unratedReason,
+        winnerSkill: points.winnerSkill ? Math.round(points.winnerSkill.skill) : null,
+        loserSkill: points.loserSkill ? Math.round(points.loserSkill.skill) : null,
         winnerElo: newWinnerElo,
         loserElo: newLoserElo,
         winnerTier,
@@ -782,25 +802,6 @@ class ArenaRatings {
       }
       return result;
     });
-  }
-
-  // A játékos mostani győzelmi sorozata (ELO 2): a szezonban az utolsó számított veresége óta számított győzelmei (legfeljebb
-  // annyi, amennyi a legnagyobb bónuszhoz kell). A sorrend a napló sorszáma (az egy kötegben jött ölések ideje azonos).
-  async winStreak(db, steamId64) {
-    const since = this.seasonSince();
-    const lastLoss = await db.get(
-      'SELECT MAX(id) AS id FROM arena_duels WHERE guild_id = ? AND loser_steam_id64 = ? AND rated >= 1 AND occurred_at >= ?',
-      this.guildId, steamId64, since,
-    );
-    const wins = await db.get(
-      `SELECT COUNT(*) AS count FROM (
-         SELECT id FROM arena_duels
-         WHERE guild_id = ? AND winner_steam_id64 = ? AND rated >= 1 AND occurred_at >= ? AND id > ?
-         LIMIT ${MAX_STREAK_COUNTED}
-       ) recent`,
-      this.guildId, steamId64, since, toInt(lastLoss?.id),
-    );
-    return toInt(wins?.count);
   }
 
   // Egy rögzített párbaj a plugin hírfolyamába (a régieket és a túl sokat elhagyja).
@@ -820,9 +821,12 @@ class ArenaRatings {
       gain: result.change + result.bonus,
       loss: result.loss,
       bonus: result.bonus,
-      // A győztes sorozata (a mostani győzelemmel) és a sorozatbónusz (a gain része).
-      streak: result.streak ?? 0,
-      streakBonus: result.streakBonus ?? 0,
+      // A győzelmi sorozat bónusza (ELO 2) megszűnt: mindig 0 (a régebbi plugin miatt marad a mező).
+      streakBonus: 0,
+      // Miért nem számított ('pair-limit' vagy 'one-sided'), és a két új tudásérték (a plugin párosításához).
+      unratedReason: result.unratedReason ?? null,
+      winnerSkill: result.winnerSkill ?? null,
+      loserSkill: result.loserSkill ?? null,
       headshot: result.headshot,
       weapon: weapon ? String(weapon).slice(0, 32) : null,
       winnerElo: result.winnerElo,
@@ -1082,17 +1086,11 @@ module.exports = {
   TEST_SEASON,
   DEFAULT_SEASON_START,
   parseSeasonStart,
-  K_FACTOR,
   HEADSHOT_BONUS,
   parseRetentionDays,
-  expectedScore,
-  eloChange,
   scaledDelta,
   rankScale,
-  kFactor,
-  certainty,
-  streakBonus,
-  duelPoints,
   duelDelta,
-  PLACEMENT_DUELS,
+  RATED_V3,
+  RATED_V3_HEADSHOT_BONUS,
 };

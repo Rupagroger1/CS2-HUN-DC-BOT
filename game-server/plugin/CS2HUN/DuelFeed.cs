@@ -40,6 +40,11 @@ public sealed class DuelFeedItem
     // A győztes rangja a párbaj előtt: ha a winnerTier nagyobb, rangot lépett (hang és animáció, Arena/RankUp.cs).
     [JsonPropertyName("winnerTierBefore")] public int? WinnerTierBefore { get; set; }
     [JsonPropertyName("loserTier")] public int? LoserTier { get; set; }
+    // ELO 3 (2026-12-08): miért nem számított ('pair-limit': a napi párkorlát, 'one-sided': túl egyoldalú a pár), és a két
+    // új tudásérték (a párosításhoz; a nem számított párbajnál nincs, mert nem változott).
+    [JsonPropertyName("unratedReason")] public string? UnratedReason { get; set; }
+    [JsonPropertyName("winnerSkill")] public int? WinnerSkill { get; set; }
+    [JsonPropertyName("loserSkill")] public int? LoserSkill { get; set; }
 }
 
 public sealed class DuelFeedResponse
@@ -149,8 +154,12 @@ public sealed partial class CS2HUNPlugin
         }
         if (!duel.Rated)
         {
-            winner?.PrintToChat(Msg("cs2hun.duel_unrated", loserName, pairLimit));
-            loser?.PrintToChat(Msg("cs2hun.duel_unrated", winnerName, pairLimit));
+            // ELO 3: a farmolás elleni szabály (24 órán vagy 7 napon belül legalább 10 párbajból 80% ugyanazé).
+            var key = duel.UnratedReason == "one-sided" ? "cs2hun.duel_unrated_onesided" : "cs2hun.duel_unrated";
+            winner?.PrintToChat(Msg(key, loserName, pairLimit));
+            loser?.PrintToChat(Msg(key, winnerName, pairLimit));
+            UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true, null);
+            UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false, null);
             return;
         }
 
@@ -174,23 +183,25 @@ public sealed partial class CS2HUNPlugin
         if (RankUpBanner.IsRankUp(before, duel.WinnerTier)) ShowRankUp(winner, before!.Value, duel.WinnerTier!.Value);
 
         // A táblán és a !elo-ban is azonnal az új érték (a következő frissítésig).
-        UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true);
-        UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false);
+        UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true, duel.WinnerSkill);
+        UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false, duel.LoserSkill);
     }
 
-    private void UpdateCachedElo(CounterStrikeSharp.API.Core.CCSPlayerController? player, int elo, int? tier, bool won)
+    // mmr: az új párosítási érték (ELO 3), ha változott; különben a régi marad.
+    private void UpdateCachedElo(CounterStrikeSharp.API.Core.CCSPlayerController? player, int elo, int? tier, bool won, int? mmr)
     {
         if (player == null) return;
         if (_stats.TryGetValue(player.SteamID, out var stats))
         {
             stats.Elo = elo;
             stats.Tier = tier;
+            if (mmr is int value) stats.Mmr = value;
             if (won) stats.Wins += 1;
             else stats.Losses += 1;
         }
         else
         {
-            _stats[player.SteamID] = new PlayerStats { Elo = elo, Tier = tier, Wins = won ? 1 : 0, Losses = won ? 0 : 1 };
+            _stats[player.SteamID] = new PlayerStats { Elo = elo, Tier = tier, Mmr = mmr, Wins = won ? 1 : 0, Losses = won ? 0 : 1 };
         }
         ApplyScoreboard(player);
     }

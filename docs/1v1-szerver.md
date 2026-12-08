@@ -1202,6 +1202,12 @@ egy ellen.
 
 - Mindenki **0** ponttal, **Silver I**-ről indul (a tulajdonos döntése, 2026-12-01; korábban 1000-ről, Gold Nova II-ről).
   **0 alá senki nem eshet:** ha a vesztesnek kevesebb pontja van, mint a veszteség, 0-ra áll.
+- **ELO 3 (2026-12-08, a mostani):** rejtett tudásérték (Glicko-2; a párosítás ezt használja) és a belőle számolt látható
+  ELO (a rang és a toplista ebből). Egyenlő erőnél továbbra is +8 / −8, a fejlövés +1-e a vesztestől. A sorozatbónusz
+  megszűnt. Farmolás ellen: ha egy pár 24 órán vagy 7 napon belül legalább 10-szer játszott, és valamelyikük legalább
+  80%-ot nyert, a párbaj nem ér pontot. Az új játékos ~25 párbaj alatt a helyére kerül. A meglévő ELO-k és rangok nem
+  változtak. Részletek, összevetés és szimuláció: [`1v1-pontozas.md`](1v1-pontozas.md). Az alábbi ELO 2-leírás a
+  történethez marad (a K, a beszoktatás, a bizonyosság és a sorozatbónusz már nem él).
 - **ELO 2 (2026-12-07):** a játékosok panaszai nyomán („vesztek 13-at, nyerek 3-at”, „pár mp AFK −60 ELO”, „a top 1 az
   aktivitáson múlik”, „egy most érkezett erős játékos 15 párbajjal −200-at vesz el, 65 győzelem visszahozni”) a tulajdonos
   döntései: nullázás nélkül, mostantól; a fejlövés +1-e a vesztestől jön; kis sorozatbónusz; új `loser_change` oszlop.

@@ -49,6 +49,7 @@
   "cs2hun.rankup_header": "Rank up",
   "cs2hun.rankup_chat": "{gold}RANK UP!{default} Your new rank: {lime}{0}{default} (was: {silver}{1}{default})",
   "cs2hun.duel_unrated": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen naponta {lime}{1}{default} párbaj számít.",
+  "cs2hun.duel_unrated_onesided": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen túl egyoldalú az állás (az utóbbi 10+ párbajból legalább 80% ugyanazé).",
   "cs2hun.damage_report": "{gold}{0}{default} {lime}{1} HP{default}-val maradt · te: {lime}{2}{default} találat, {lime}{3}{default} sebzés · ő: {lime}{4}{default} találat, {lime}{5}{default} sebzés",
   "cs2hun.arena_map_vote": "{gold}Lejárt a pálya ideje!{default} Szavazz a menüben a következő pályára – a mostani is választható: {lime}Maradjon ez a pálya{default}.",
   "cs2hun.arena_map_stays": "{lime}A pálya marad{default} még 15 percig, mehet tovább a párbaj!",

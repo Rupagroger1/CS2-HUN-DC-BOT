@@ -1246,6 +1246,10 @@ const SQLITE_SCHEMA_STATEMENTS = [
       first_seen_at INTEGER NOT NULL,
       last_duel_at INTEGER NOT NULL,
       rank_tier INTEGER NOT NULL DEFAULT -1,
+      skill REAL,
+      skill_rd REAL,
+      skill_vol REAL,
+      skill_at INTEGER,
       PRIMARY KEY (guild_id, steam_id64)
     )
   `,
@@ -1730,6 +1734,10 @@ const MYSQL_SCHEMA_STATEMENTS = [
       first_seen_at BIGINT NOT NULL,
       last_duel_at BIGINT NOT NULL,
       rank_tier INT NOT NULL DEFAULT -1,
+      skill DOUBLE NULL,
+      skill_rd DOUBLE NULL,
+      skill_vol DOUBLE NULL,
+      skill_at BIGINT NULL,
       PRIMARY KEY (guild_id, steam_id64)
     )${mysqlEngineSuffix()}
   `,
@@ -2543,6 +2551,14 @@ async function ensureSqliteColumns(dbInstanceRef) {
   if (arenaPlayerColumns.length > 0 && !arenaPlayerColumns.some((column) => column.name === 'rank_tier')) {
     await dbInstanceRef.run('ALTER TABLE arena_players ADD COLUMN rank_tier INTEGER NOT NULL DEFAULT -1;');
   }
+  // Az 1v1 rejtett tudásértéke (ELO 3, Glicko-2, 2026-12-08; src/services/arenaSkill.js): üres = még nincs (az első
+  // párbajnál a mostani ELO-ból indul).
+  for (const [name, type] of [['skill', 'REAL'], ['skill_rd', 'REAL'], ['skill_vol', 'REAL'], ['skill_at', 'INTEGER']]) {
+    if (arenaPlayerColumns.length > 0 && !arenaPlayerColumns.some((column) => column.name === name)) {
+      // eslint-disable-next-line no-await-in-loop
+      await dbInstanceRef.run(`ALTER TABLE arena_players ADD COLUMN ${name} ${type};`);
+    }
+  }
   // Az 1v1 vesztesének valódi vesztesége (ELO 2, 2026-12-07; src/services/arenaRatings.js): a régi soroknál üres.
   const arenaDuelColumns = await dbInstanceRef.all('PRAGMA table_info(arena_duels);');
   if (arenaDuelColumns.length > 0 && !arenaDuelColumns.some((column) => column.name === 'loser_change')) {
@@ -2860,6 +2876,10 @@ async function ensureMysqlIndex(dbInstanceRef, tableName, indexName, definition)
 
 async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'rank_tier', 'rank_tier INT NOT NULL DEFAULT -1');
+  await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill', 'skill DOUBLE NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill_rd', 'skill_rd DOUBLE NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill_vol', 'skill_vol DOUBLE NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill_at', 'skill_at BIGINT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'arena_duels', 'loser_change', 'loser_change INT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'temp_voice_configs', 'allow_customization', 'allow_customization TINYINT(1) NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'tickets', 'close_reason', 'close_reason TEXT NULL');

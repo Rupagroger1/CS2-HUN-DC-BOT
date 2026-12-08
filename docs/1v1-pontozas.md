@@ -1,0 +1,202 @@
+# 1v1 aréna: pontozás és párosítás (ELO 3, 2026-12-08)
+
+A tulajdonos kérése (2026-12-08): az ELO-, a rang- és a párosítási rendszer teljes átvizsgálása. A kérés pontjai:
+- aránytalan pontvesztés, túl kevés pontszerzés;
+- nagy ELO-különbségű párok, és ne kerüljenek kezdők profik ellen;
+- az ELO és a Glicko-2 összevetése próbákkal;
+- se dupla pontozás, se felfúvódás;
+- a meglévő játékosadatok és rangok nem nullázódnak.
+
+A tulajdonos döntései (2026-12-08):
+- a tudásérték új adatbázis-oszlopokban;
+- a győzelmi sorozat bónusza megszűnik;
+- farmolás elleni szabály;
+- nullázáskor (szezon, kézi) a látható ELO 0-ra áll, a tudásérték megmarad.
+
+Kód:
+- pontozás: `src/services/arenaSkill.js`;
+- rögzítés: `src/services/arenaRatings.js`, `recordDuel`;
+- párosítás: `game-server/plugin/CS2HUN/Arena/Matchmaker.cs`.
+
+## Mi változott röviden
+
+| | ELO 2 (2026-12-07) | ELO 3 (2026-12-08) |
+|---|---|---|
+| Számítás | egy szám (ELO), K = 16, beszoktatás 40-ről | két szám: rejtett tudásérték (Glicko-2) és látható ELO (rang, toplista) |
+| Új játékos | 0-ról, 100+ párbaj, mire a helyére ér | a látható ELO 0-ról (marad), a tudásérték 500-ról; ~25 párbaj alatt a helyén |
+| Párosítás | a látható ELO szerint (az új játékos a legkezdőbbek ellen) | a tudásérték szerint, várakozással bővülő ablak, legjobb összpárosítás |
+| Győzelmi sorozat | +1–3 pont | nincs (felfújta az ELO-t) |
+| Farmolás | két friss fiók 129–0: ~500 ELO | ~180, napi vagy heti farmolással sem sokkal több |
+| Fejlövés | +1 a vesztestől | változatlan |
+| Rangok | 100 ELO-s sávok, rangvédelem | változatlan |
+
+## Miért (a gyökérokok)
+
+A szimulációban (`scripts/arena-test/rating-sim.js`) egy évnyi közösség, a valódi pontozó kóddal. Az ELO 2 hibái:
+
+- **Felfúvódás.** A sorozatbónusz, a 0-s padló és a legalább +1-es győzelem a semmiből teremtett pontot.
+  - Az átlag fél év alatt +47-et kúszott.
+  - Egy erős és egy gyenge rendszeres játékos 30 napos közös játékából az erősebb +113 ELO-t kapott, pedig a tudása nem változott.
+- **Az új játékos 0-ról indult, és a látható ELO szerint párosított.** Egy erős újonc 110–130 párbaj alatt ért a helyére. Közben:
+  - a kezdőket verte;
+  - a rutinosaktól pontot vitt el (ez volt a „15 párbajjal −200” panasz);
+  - a kezdők az első 30 párbajukban gyakrabban kaptak náluk sokkal erősebbet.
+- **Farmolás.** Két friss fiók egymás ellen (a 2026-12-08-i éles adatokban 129–0):
+  - egy nap alatt ~520 ELO;
+  - 30 napig napi 10 párbajjal ~860.
+
+## Az összevetés: ELO, Glicko-2, ELO 3
+
+`node scripts/arena-test/rating-sim.js --valtozatok`. A szimuláció felépítése:
+- 30 rendszeres és 90 új játékos (fele kezdő, harmada átlagos, a többi erős), 365 este;
+- esténként 2–12 ember a szerveren;
+- a valódi tudás naponta kicsit változik;
+- a párosító a rendszer saját párosítási értéke szerint párosít.
+
+| | ELO 2 | tiszta Glicko-2 | ELO 3 |
+|---|---|---|---|
+| Rangkorreláció (látható érték és valódi tudás) | 0,955 | 0,963 | 0,967 |
+| ELO-kúszás az év második felében | +47 | +7 | −1 |
+| Új erős játékos a helyén (párbaj) | 112 | 22 | 28 |
+| Farmolás: 129–0 egy nap | 518 | 975 | 184 |
+| Farmolás: 30 napig napi 10 | 860 | 1041 | 184 |
+| Farmolás: 3 hónapig 8 naponta 10 | 500 | 985 | 365 |
+| Erős–gyenge rendszeres pár, 30 nap (az erősebb ELO-ja) | +113 | +54 | +11 |
+| Nem számított párbaj (rendes játékban) | 0% | 0% | 2,0% |
+
+**A tiszta Glicko-2 pontosabb, de két okból nem jó önmagában:**
+- a látható érték 500-ról indulna, nem 0-ról (a tulajdonos döntése, 2026-12-01: 0-ról, Silver I-ről);
+- két friss fiókkal egy nap alatt ~975 farmolható.
+
+**Ezért ELO 3:** a Glicko-2 pontosságát a rejtett tudásérték adja, a látható ELO lépésről lépésre követi.
+
+## A választott algoritmus (ELO 3)
+
+### 1. Tudásérték (rejtett; `skill`, `skill_rd`, `skill_vol`, `skill_at`)
+
+- Glicko-2 (Glickman, 2012), párbajonként egy lépés. Ezt használja a párosítás.
+- Az új játékos 500-ról indul, 300-as bizonytalansággal, így gyorsan a helyére kerül.
+- A bizonytalanság legalább 52, és tétlenséggel nő (naponta 10², vagyis egy hónap után 75, egy év után ~198).
+- Volatilitás: 0,03, τ = 0,3.
+- **Bizonyosság-megosztás:** egy párbaj meglepetése főleg a bizonytalanabb játékos értékét mozdítja.
+  - Egy rutinos játékos egy teljesen új ellen alig veszít és alig nyer.
+  - Két egyformán ismert játékos között a sima Glicko-2 érvényes.
+
+### 2. Látható ELO (`elo`; a rang, a toplista és a weboldal ebből)
+
+- 0-ról indul. Egy párbajban annyit lép, amennyit a tudásérték, legfeljebb ±20-at.
+- **Felzárkózás:** a látható ELO közben a tudásérték felé húz.
+  - Ha alatta van, a győzelem többet ér, a vereség kevesebbet visz (legfeljebb +60 párbajonként).
+  - Ha fölötte van, fordítva (legfeljebb 10).
+  - A cél a „biztos” érték: tudásérték − (bizonytalanság − 52). Így az új játékos ELO-ja a mérés pontosságával együtt nő.
+- A felzárkózás csak ismert ellenfél ellen jár: 100-as bizonytalanságig teljesen, 200 fölött semmi.
+- Egy ellenfél ellen 60 napon belül (a szezonon vagy a nullázáson belül) csak az első 10 számított párbajban jár felzárkózás.
+  - Enélkül két fiók hetente 10 párbajjal 6 hét alatt ~800-ig farmolhatott volna.
+- Fejlövés: +1, a vesztestől (nullaösszegű), csak ha a vesztes ki tudja fizetni.
+- A győzelem legalább +1, ha a győztes esélye 75% alatt volt.
+- 0 alá senki sem esik.
+
+Két ismert (nem új) játékos között, a helyükön (az esélyes győz / az esélyes veszít):
+
+| Különbség | 0 | 100 | 200 | 300 | 400 |
+|---|---|---|---|---|---|
+| Pontok | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −13 | +1 / −14 |
+
+Fejlövéssel egyenlő erőnél: +9 / −9.
+
+Egy új játékos (valódi tudás 950, a saját szintjén játszik) látható ELO-ja:
+
+| Párbaj után | 10 | 20 | 60 |
+|---|---|---|---|
+| ELO | ~620 | ~770 | ~930 |
+
+### 3. Farmolás elleni szabály
+
+**Az alapszabály (a tulajdonos döntése):**
+- Ha a pár 24 órán belül már legalább 10-szer játszott, és valamelyikük ezek legalább 80%-át megnyerte, a párbaj nem ér pontot.
+- A győzelem és a vereség ilyenkor is bekerül.
+- A játékban: „nem számított … túl egyoldalú az állás”.
+
+**Két kiegészítés a próbák alapján:**
+- **Mindkét irányban.** Ha csak a győztesre nézné, egy erős és egy gyenge rendszeres játékos között az erősebb csak veszíteni tudna.
+  - A szimulációban 30 nap alatt −413 ELO lett belőle.
+  - Mindkét irányban +11 (torzítás nélkül).
+- **7 napra is.** Különben napi 10 párbajjal egy hónap alatt ~960 farmolható.
+
+A szabály csak a szezon (vagy a kézi nullázás) óta lejátszott párbajokat nézi. Az `ARENA_ELO_PAIR_DAILY_LIMIT` párkorlát (alapból ki) változatlan.
+
+### 4. Meglévő adatok, átállás, nullázás
+
+- **Senki ELO-ja és rangja nem változik az átálláskor.** Aki még nem játszott ELO 3-mal, annak a tudásértéke az első párbajakor jön létre:
+  - az érték a mostani ELO-ja;
+  - a bizonytalanság a szezonbeli párbajai számából (600 párbaj: 52, 12 párbaj: ~240).
+- **Szezonváltáskor és kézi nullázáskor** a látható ELO 0-ra áll (mint eddig), a tudásérték megmarad, 150-es bizonytalansággal.
+  - A párosítás így az első perctől tudás szerinti.
+  - A látható ELO gyorsan visszaér: egy 900-as tudású játékos 10 párbaj után ~400-on, 20 után ~790-en, 30 után ~850-en áll.
+- **A párbajnapló:** az ELO 3 párbajai `rated = 7` (fejlövés-bónusszal `8`). A régi sorok (1–6) változatlanul olvashatók (`duelDelta`).
+- **Dupla pontozás nincs:** ugyanaz a naplósor (`event_key`) másodszor nem számít; a próba ezt is nézi.
+- **Új oszlopok** (`arena_players`): `skill`, `skill_rd`, `skill_vol`, `skill_at`.
+  - SQLite-on és MySQL-en is induláskor jönnek létre (`src/database.js`).
+  - A meglévő sorokban üresek, amíg a játékos nem játszik.
+
+### 5. Párosítás (a játékszerver pluginja)
+
+- **A párosítás értéke a tudásérték.** A bot `GET /players` válaszában `mmr` mezőként jön.
+  - A még nem játszotté 500. Régebbi bot esetén a látható ELO.
+  - A párbaj után a hírfolyam (`winnerSkill`, `loserSkill`) frissíti.
+  - Az új játékos így nem a legkezdőbbek ellen kezd. A kártyán és a táblán továbbra is a látható ELO látszik.
+- **Bővülő ablak.** A fair-szabály ablaka a várakozással nő: 100, 1 mp után 200, 2 mp után 300 (eddig fixen 250, legfeljebb 2 mp).
+  - Ha a különbség ennél nagyobb, és egy épp párbajozó ember feleakkora különbségre van, megvárja.
+  - 3 mp után elsőbbség, 4,5 mp után bárki (felső határ, mint eddig).
+- **Legjobb összpárosítás.** A várakozók között nem érkezési sorrendben párosít (a legrégebben váró a hozzá legközelebbit). Helyette ezt keresi, ebben a sorrendben:
+  1. a lehető legtöbb pár;
+  2. akinek már elsőbbsége van, az kapjon párt;
+  3. a különbségek négyzetösszege a legkisebb legyen.
+  - Így egy nagyon egyenlőtlen pár helyett két kicsit egyenlőtlen jön létre (pl. 500, 520, 900, 100: 500–100 és 520–900, nem 500–520 és 900–100).
+  - 12 várakozó emberig így párosít, fölötte mohón, mint eddig.
+
+Szimuláció az előző párosítóval szemben (2–12 mp-es párbajok, 550 ± 220-as tudásértékek, 6 × 60 perc):
+
+| Játékos | 4 | 6 | 8 | 12 |
+|---|---|---|---|---|
+| Átlagos különbség | 197 → 196 | 254 → 237 | 252 → 231 | 177 → 158 |
+| 300 fölötti párok | 27 → 26% | 33 → 30% | 32 → 27% | 17 → 15% |
+| Kezdő (350 alatt) profi (850 fölött) ellen | 0 → 0% | 4,9 → 3,9% | 3,6 → 3,2% | 3,0 → 2,3% |
+| Átlagos várakozás (mp) | 1,67 → 1,72 | 1,50 → 1,62 | 1,37 → 1,48 | 0,99 → 1,13 |
+| Leghosszabb várakozás (mp) | 4,5 → 4,5 | 4,5 → 4,5 | 4,5 → 4,5 | 4,5 → 4,5 |
+
+- Szűkebb ablakkal a párok tovább javulnának, de az átlagos várakozás 2 mp fölé nőne (a tulajdonos kérése 2026-12-08-án: 1,5–2 mp, soha 5 fölött).
+- Kis létszámnál (3–4 ember) a párok minőségét a létszám dönti el: ott nincs miből választani.
+
+### 6. Rangok
+
+A rangsávok (`TIER_LIMITS` és társai) nem változtak:
+- a látható ELO skálája ugyanaz maradt, mindenki ELO-ja és rangja megmarad;
+- a sávok átírása mindenkit átrangsorolna, ezt a tulajdonos kifejezetten nem kérte („ne nullázd le”);
+- a rangvédelem is változatlan.
+
+## Próbák
+
+- `node scripts/arena-test/elo.js` (353 eset). Az ELO 3 részei:
+  - a pontok táblája;
+  - új és rutinos játékos;
+  - felzárkózás, padló, fejlövés;
+  - átállás a meglévő adatokkal (az ELO nem ugrik);
+  - farmolás (két friss fiók, 129 párbaj);
+  - az egyoldalú szabály mindkét irányban, 24 órán és 7 napon belül;
+  - felzárkózás egy ellenfél ellen;
+  - a hírfolyam mezői;
+  - a párosítási érték;
+  - kézi nullázás (a tudásérték marad);
+  - dupla esemény;
+  - az adatbázis-oszlopok.
+- `node scripts/arena-test/rating-sim.js` (11 ellenőrzés, ~2 mp). Ellenőrzi:
+  - a sorrendet (rangkorreláció ≥ 0,9, jobb, mint az ELO 2);
+  - hogy nincs felfúvódás (|kúszás| ≤ 25) és aktivitás-torzítás (≤ 0,3);
+  - a gyors beérkezést (≤ 60 párbaj);
+  - hogy a kezdők és a párok jobbak, mint az ELO 2-ben;
+  - a nem számított párbajokat (≤ 15%);
+  - a farmolást (≤ 250 / 250 / 400);
+  - az erős–gyenge pár torzítását (≤ 30).
+- `scripts/arena-core-test` (C#): a bővülő ablak, a legjobb összpárosítás (egyenlőség, elsőbbség, kevés aréna, bot, 12 fölött mohó), és a régi szimulációk (várakozás ≤ 4,5 mp).
+- `scripts/arena-test/arena.js`, `site-stats.js`, `scripts/website-test/arena-website.js`, `node scripts/economy-test/run-all.js` (a kihívás a `recordDuel`-t használja): változatlanul átmennek.
