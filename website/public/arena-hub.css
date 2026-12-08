@@ -2195,3 +2195,10 @@ html[data-calm="on"] .drawer__panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* A múlt hét királya a heti sorozat- és fejlövéslista alatt (2026-12-08). */
+.mini__last {
+  margin: 10px 0 0;
+  padding: 8px 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}

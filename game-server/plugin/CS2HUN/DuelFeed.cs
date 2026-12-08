@@ -5,6 +5,7 @@
 // FeedSeconds másodpercenként lekéri (GET <ApiBase>/duels?after=<sorszám>), és mindkét játékosnak kiírja:
 //   [ CS2-HUN ] ELO: 1017 [+8 győzelem · +1 fejlövés · +2 sorozat] · Ленгер ellen
 //   [ CS2-HUN ] ELO: 984 [−8 vereség · −1 fejlövés] · Rupa ellen
+// 2026-12-08 óta a győzelmi sorozatot is (ELO nélkül; kihirdetés és kredit, Arena/Streak.cs).
 // Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2, DuelWatch.cs), a párbaj nem számított, azt írja ki. A
 // táblán lévő ELO-t is azonnal frissíti.
 //
@@ -45,6 +46,11 @@ public sealed class DuelFeedItem
     [JsonPropertyName("unratedReason")] public string? UnratedReason { get; set; }
     [JsonPropertyName("winnerSkill")] public int? WinnerSkill { get; set; }
     [JsonPropertyName("loserSkill")] public int? LoserSkill { get; set; }
+    // Győzelmi sorozat ELO nélkül (2026-12-08, Arena/Streak.cs): a győztes sorozata a párbaj után (0, ha nem számított), a
+    // vesztes megszakított sorozata, és a mérföldkőért jóváírt kredit (összekötött Discord-tagnak).
+    [JsonPropertyName("streak")] public int Streak { get; set; }
+    [JsonPropertyName("brokenStreak")] public int BrokenStreak { get; set; }
+    [JsonPropertyName("streakCredits")] public int StreakCredits { get; set; }
 }
 
 public sealed class DuelFeedResponse
@@ -185,6 +191,9 @@ public sealed partial class CS2HUNPlugin
         // A táblán és a !elo-ban is azonnal az új érték (a következő frissítésig).
         UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true, duel.WinnerSkill);
         UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false, duel.LoserSkill);
+
+        // Győzelmi sorozat: kihirdetés, megszakítás, kredit (Arena/Streak.cs).
+        ShowStreak(duel, winner, winnerName, loserName);
     }
 
     // mmr: az új párosítási érték (ELO 3), ha változott; különben a régi marad.

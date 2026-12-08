@@ -175,9 +175,43 @@ A rangsávok (`TIER_LIMITS` és társai) nem változtak:
 - a sávok átírása mindenkit átrangsorolna, ezt a tulajdonos kifejezetten nem kérte („ne nullázd le”);
 - a rangvédelem is változatlan.
 
+## Győzelmi sorozat ELO nélkül (2026-12-08)
+
+A top játékosok panasza az ELO 3 után: „megöltem 10-szer egymás után fejjel, ő 1 killel elvette mindet, a sorozatért se
+kaptam pontot”. A tulajdonos döntése: a sorozat jutalmat kap, de ELO-t nem (a sorozatbónusz hosszú távon felfújta a
+pontokat). Kód: `src/services/arenaStreaks.js`, a számolás `arenaRatings.recordDuel`, a játékszerver oldala
+`game-server/plugin/CS2HUN/Arena/Streak.cs`.
+
+**A sorozat** a párbajnaplóból számolódik, a szezon (vagy a kézi nullázás) kezdetétől:
+- csak a **pontot hozó győzelem** viszi tovább: a számított párbaj, ahol a győztes a fejlövés +1-e nélkül is legalább 1
+  pontot kapott;
+- így nem számít a farmolás elleni szabály miatt nem számított győzelem, és egy teljesen új ellenfél legyőzése sem
+  (0 pont). Új fiókokkal vagy egy gyengébb ismerős ellen nem lehet sorozatot gyűjteni;
+- a **számított vereség** megszakítja, a nem számított (AFK, túl egyoldalú pár) nem.
+
+**Jutalom:**
+- **Kihirdetés a szerveren:** 5, 10, 15 … győzelemnél mindenki látja a chatben, hanggal („X 10 győzelmes sorozaton
+  van!”). Ha valaki legalább 5-ös sorozatot szakít meg, azt is mindenki látja. 3-tól a játékos a saját sorozatát is látja.
+  Kipróbálás (root admin): `!sorozatproba 10`.
+- **Kredit a mérföldkövekért**, ha a Steam-fiók össze van kötve (`/párosítás`): 5 → 200, 10 → 500, 15 → 1000, 20-tól
+  minden 5. → 1500. Tagonként naponta legfeljebb 3000. Ugyanaz az esemény kétszer nem fizet.
+- **Heti sorozatkirály** (a hét leghosszabb sorozata; a hét elején futó sorozat a teljes hosszával) és
+  **fejlövéskirály** (a legtöbb fejlövéses, pontot érő győzelem; egyenlőségnél a jobb arány):
+  - hétfőn a Discordon (alapból az 1v1 állapotkártya csatornájában), a két királynak 1000-1000 kredit;
+  - a weboldalon (cs2hun.hu/1v1) a hét állása élőben, alatta a múlt heti király;
+  - az első indításkor a múlt hétért nem hirdet és nem fizet.
+
+Beállítás (`.env`, mind elhagyható): `ARENA_STREAK_CREDITS`, `ARENA_STREAK_CREDIT_DAILY_CAP`, `ARENA_WEEKLY_CHANNEL_ID`,
+`ARENA_WEEKLY_KING_CREDITS`. Adatbázis-séma nem változott: a napi keret és a heti eredmény az `app_state` táblában van.
+
 ## Próbák
 
-- `node scripts/arena-test/elo.js` (353 eset). Az ELO 3 részei:
+- `node scripts/arena-test/elo.js` (376 eset; az E14 a győzelmi sorozat: számolás, új ellenfél, AFK, megszakítás,
+  párkorlát, nullázás, mérföldkövek, heti királyok, a weboldal statisztikái).
+- `node scripts/economy-test/arena-streak.js` (45 eset, a `run-all.js` része): a sorozat kreditje a valódi rögzítésen át,
+  összekötés nélkül, napi keret, egyszerre jött mérföldkövek, „off”, jóváírási hiba, a heti királyok kihirdetése és
+  egyszeri kifizetése (újraindulás után is), csatorna nélkül.
+- Az `elo.js` ELO 3-részei:
   - a pontok táblája;
   - új és rutinos játékos;
   - felzárkózás, padló, fejlövés;

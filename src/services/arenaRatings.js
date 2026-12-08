@@ -10,7 +10,8 @@
 //   - A látható ELO (és a rang) 0-ról indul, egy párbajban annyit lép, amennyit a tudásérték (legfeljebb ±20), és
 //     felzárkózik hozzá. Egy teljesen új ellenfél elleni eredmény a rutinos játékosnak alig számít.
 //   - Fejlövés: +1 a vesztestől (nullaösszegű). Győzelmi sorozat bónusza nincs (a tulajdonos döntése, 2026-12-08: ez
-//     fújta fel hosszú távon a pontokat).
+//     fújta fel hosszú távon a pontokat). A sorozat ELO nélkül jutalmaz (arenaStreaks.js): a recordDuel kiszámolja, a
+//     plugin 5, 10, 15 … győzelemnél kihirdeti, és a mérföldkövekért kredit jár (streakRewards).
 //   - Farmolás ellen: ha a pár 24 órán (vagy 7 napon) belül már legalább 10-szer játszott, és valamelyikük ezek
 //     legalább 80%-át nyerte, a párbaj nem ér pontot, akárki nyer (a győzelem és a vereség számít; a tulajdonos döntése,
 //     2026-12-08; a 7 nap és a „mindkét irányban” a szimuláció nyomán). A felzárkózás egy ellenfél ellen 60 napon belül
@@ -45,8 +46,11 @@
 const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('../database');
 const { protectedTierIndex, naturalTierIndex } = require('./arenaTiers');
 const arenaSkill = require('./arenaSkill');
+const { isMilestone } = require('./arenaStreaks');
 
 const START_ELO = 0;
+// A győzelmi sorozat lekérdezésének felső korlátja (ennél hosszabb sorozatot ennyinek lát; a gyakorlatban elérhetetlen).
+const MAX_STREAK_COUNTED = 1000;
 // A 0-s kezdésre való egyszeri átállás jelzője (app_state), szerverenként: lásd ensureZeroBase.
 const ZERO_BASE_KEY = 'arena_zero_base';
 // A kézi nullázás ideje (app_state), szerverenként: lásd resetAllRatings.
@@ -217,8 +221,10 @@ const PLAYER_COLUMNS = `
 `;
 
 class ArenaRatings {
-  constructor({ guildId, pairDailyLimit, minDuels, retentionDays, now, season, seasonStart, backup } = {}) {
+  constructor({ guildId, pairDailyLimit, minDuels, retentionDays, now, season, seasonStart, backup, streakRewards } = {}) {
     this.guildId = guildId ?? null;
+    // A sorozat mérföldköveinek kreditje (arenaStreaks.ArenaStreakRewards); nélküle csak a kihirdetés van.
+    this.streakRewards = streakRewards ?? null;
     this.pairDailyLimit = nonNegativeInt(pairDailyLimit, DEFAULT_PAIR_DAILY_LIMIT);
     this.minDuels = positiveInt(minDuels, DEFAULT_MIN_DUELS);
     this.retentionDays = parseRetentionDays(retentionDays);
@@ -717,6 +723,10 @@ class ArenaRatings {
       else if (arenaSkill.oneSided(toInt(pair?.count), toInt(pair?.wins))
         || arenaSkill.oneSided(toInt(pair?.weekCount), toInt(pair?.weekWins))) unratedReason = 'one-sided';
       const rated = unratedReason === null;
+      // A győzelmi sorozat (arenaStreaks.js) a párbaj előtt: a győztesé és a vesztesé (a nem számított párbaj egyiket sem
+      // változtatja, ezért ott le sem kérdezzük).
+      const winnerStreakBefore = rated ? await this.winStreak(db, winner.steamId64, occurredAt) : 0;
+      const loserStreakBefore = rated ? await this.winStreak(db, loser.steamId64, occurredAt) : 0;
       const bonusApplies = rated && headshot && headshotBonus;
       // ELO 3 (arenaSkill.duelPoints): a két tudásérték (ha még nincs: a mostani ELO-ból és a párbajok számából), a
       // látható ELO és a fejlövés.
@@ -740,6 +750,11 @@ class ArenaRatings {
         : { gain: 0, loss: 0, base: 0, bonus: 0, winnerSkill: null, loserSkill: null };
       let ratedValue = RATED_NO;
       if (rated) ratedValue = points.bonus ? RATED_V3_HEADSHOT_BONUS : RATED_V3;
+      // A sorozatot csak a pontot hozó győzelem viszi tovább (a fejlövés +1-e nélkül legalább 1); a számított vereség
+      // megszakítja (a vesztes sorozata 0 lesz, a brokenStreak a megszakított hossz).
+      const streakCounted = rated && points.gain - points.bonus >= 1;
+      const streak = streakCounted ? winnerStreakBefore + 1 : winnerStreakBefore;
+      const brokenStreak = rated ? loserStreakBefore : 0;
       await insertDuel(points.gain, points.loss, ratedValue);
 
       const newWinnerElo = winnerElo + points.gain;
@@ -788,20 +803,57 @@ class ArenaRatings {
         unratedReason,
         winnerSkill: points.winnerSkill ? Math.round(points.winnerSkill.skill) : null,
         loserSkill: points.loserSkill ? Math.round(points.loserSkill.skill) : null,
+        // A győztes sorozata a párbaj után (streakCounted: ez a győzelem növelte-e), és a vesztes megszakított sorozata.
+        streak,
+        streakCounted,
+        brokenStreak,
+        streakCredits: 0,
         winnerElo: newWinnerElo,
         loserElo: newLoserElo,
         winnerTier,
         winnerTierBefore,
         loserTier,
       };
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.status === 'recorded') {
+        // A sorozat mérföldkövének kreditje (összekötött Steam-fióknál, a napi kereten belül) a hírfolyam előtt, hogy a
+        // plugin a jóváírt összeget is kiírhassa. Hiba esetén a párbaj attól még rögzítve van.
+        if (result.streakCounted && this.streakRewards && isMilestone(result.streak)) {
+          const reward = await this.streakRewards.reward({ steamId64: winner.steamId64, streak: result.streak }).catch((error) => {
+            console.warn(`1v1 sorozat: a kredit nem írható jóvá: ${error.message}`);
+            return null;
+          });
+          result.streakCredits = reward?.credits ?? 0;
+        }
         this.pushFeed({ winner, loser, weapon, result });
         // Az AFK-párbaj nem igazi párbaj: a kihívások sorozatába sem számít.
         if (!result.afk) this.notifyDuel({ winner, loser, weapon, occurredAt });
       }
       return result;
     });
+  }
+
+  // A játékos győzelmi sorozata a mostani párbaj előtt (arenaStreaks.js): a szezonban (vagy a kézi nullázás óta) az utolsó
+  // számított veresége óta a pontot hozó győzelmei (legfeljebb MAX_STREAK_COUNTED). A sorrend a napló sorszáma (az egy
+  // kötegben jött ölések ideje azonos).
+  async winStreak(db, steamId64, occurredAt = this.now()) {
+    const since = this.seasonSince(occurredAt);
+    const lastLoss = await db.get(
+      `SELECT id FROM arena_duels
+       WHERE guild_id = ? AND loser_steam_id64 = ? AND rated >= 1 AND occurred_at >= ?
+       ORDER BY occurred_at DESC, id DESC LIMIT 1`,
+      this.guildId, steamId64, since,
+    );
+    const wins = await db.get(
+      `SELECT COUNT(*) AS count FROM (
+         SELECT id FROM arena_duels
+         WHERE guild_id = ? AND winner_steam_id64 = ? AND occurred_at >= ? AND id > ? AND rated >= 1
+           AND elo_change - CASE WHEN rated IN (${RATED_V2_HEADSHOT_BONUS}, ${RATED_V3_HEADSHOT_BONUS}) THEN 1 ELSE 0 END >= 1
+         LIMIT ${MAX_STREAK_COUNTED}
+       ) recent`,
+      this.guildId, steamId64, since, toInt(lastLoss?.id),
+    );
+    return toInt(wins?.count);
   }
 
   // Egy rögzített párbaj a plugin hírfolyamába (a régieket és a túl sokat elhagyja).
@@ -823,6 +875,11 @@ class ArenaRatings {
       bonus: result.bonus,
       // A győzelmi sorozat bónusza (ELO 2) megszűnt: mindig 0 (a régebbi plugin miatt marad a mező).
       streakBonus: 0,
+      // A győzelmi sorozat ELO nélkül (arenaStreaks.js): a győztes sorozata, ha ez a győzelem növelte (különben 0, hogy a
+      // plugin ne hirdesse ki újra ugyanazt a mérföldkövet), a vesztes megszakított sorozata, és a mérföldkőért jóváírt kredit.
+      streak: result.streakCounted ? result.streak : 0,
+      brokenStreak: result.brokenStreak ?? 0,
+      streakCredits: result.streakCredits ?? 0,
       // Miért nem számított ('pair-limit' vagy 'one-sided'), és a két új tudásérték (a plugin párosításához).
       unratedReason: result.unratedReason ?? null,
       winnerSkill: result.winnerSkill ?? null,

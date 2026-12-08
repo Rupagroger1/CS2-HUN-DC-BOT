@@ -9,6 +9,7 @@
 const { initDatabase } = require('../database');
 const { duelDelta } = require('./arenaRatings');
 const { weekKeyOf, weekBounds } = require('./weeklyBoard');
+const { weeklyKings } = require('./arenaStreaks');
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -35,7 +36,8 @@ class ArenaSiteStats {
     this.ratings = ratings ?? null;
     this.guildId = guildId ?? ratings?.guildId ?? null;
     this.now = now ?? (() => Date.now());
-    // [{ id, w, l, rated, gain, loss, hs, at }] id szerint növekvő sorrendben.
+    // [{ id, w, l, rated, gain, loss, pts, hs, at }] id szerint növekvő sorrendben (pts: a győzelem pontja a fejlövés
+    // nélkül, a heti királyokhoz).
     this.rows = null;
     this.lastId = 0;
     this.since = null;
@@ -107,6 +109,7 @@ class ArenaSiteStats {
         rated,
         gain: rated ? gain + bonus : 0,
         loss: rated ? loss : 0,
+        pts: rated ? gain : 0,
         hs: toInt(row.headshot) === 1,
         at: toInt(row.occurredAt),
       });
@@ -137,6 +140,8 @@ class ArenaSiteStats {
   //  - week: a hét (hétfő 0:00-tól, budapesti idő) legtöbb ELO-t szerzői, a mérlegükkel
   //  - active: az elmúlt 7 nap legtöbb párbajt vívói
   //  - totals: párbajok 24 óra / a héten / 7 nap, és hányan játszottak 24 óra / 7 nap alatt
+  //  - kings: a hét sorozat- és fejlövéskirályai eddig (arenaStreaks.weeklyKings; a hét előtti, ablakban lévő párbajok a
+  //    hét elején futó sorozatot is teljes hosszával számolják)
   board({ ranked = [], minDuels = 1, now = this.now() } = {}) {
     const rows = this.rows ?? [];
     const dayStart = now - DAY_MS;
@@ -203,6 +208,7 @@ class ArenaSiteStats {
       active: topOf(active, (entry) => entry.duels, (entry) => entry.duels > 0)
         .map(({ steamId64, duels }) => ({ steamId64, duels })),
       weekStart,
+      kings: weeklyKings(rows, { weekStart }),
       totals: { day: duels24, week: duelsWeek, days7: rows.length, players24: players24.size, players7: active.size },
     };
   }

@@ -379,6 +379,25 @@ const DAY = 24 * HOUR;
     compare(result.boards.playtime, summary.top, 'seconds');
     check('mellékes listák: heti, legaktívabbak, legtöbbet játszók – nevek, profil (rejtett és toplistán kívüli: nincs)',
       boardWrong.length === 0 && result.boards.weekStart === WEEK_START, JSON.stringify(boardWrong));
+    // A heti sorozat- és fejlövéskirályok (arenaStreaks.weeklyKings): ugyanazok a nevek, mint a többi listán.
+    const kingWrong = [];
+    const before = boardWrong.length;
+    compare(result.boards.streak, board.kings.streak, 'streak');
+    compare(result.boards.headshot, board.kings.headshot, 'headshots');
+    kingWrong.push(...boardWrong.slice(before));
+    check('heti királyok a pillanatképben: sorozat és fejlövés, nevekkel; múlt hét nélkül (nincs heti szolgáltatás) null',
+      kingWrong.length === 0 && board.kings.headshot.length > 0 && result.boards.lastKings === null
+        && result.boards.headshot.every((entry, i) => entry.wins === board.kings.headshot[i].wins), JSON.stringify([kingWrong, board.kings]));
+    const lastWeek = { week: '2026-11-30', start: 1, end: 2, streak: [{ steamId64: ID(1), streak: 9 }], headshot: [{ steamId64: ID(3), headshots: 12, wins: 20 }] };
+    const withKings = new WebsiteSyncService(world.client, {
+      guildId, url: 'https://cs2hun.pages.dev/api/push', token: 'titok', hiddenUserIds: hiddenUser.id, siteStats: stats, presence,
+      weeklyKings: { lastWeek: async () => lastWeek },
+    });
+    const kingsResult = await withKings.buildArenaBoards(world.guild, ratings);
+    const last = kingsResult.boards.lastKings;
+    check('a múlt hét királyai: név (a rejtett tag „Rejtett tag”, profil nélkül), érték; a Discord-tag objektuma nincs benne',
+      last?.start === 1 && last.streak?.name === 'Anna' && last.streak.streak === 9 && last.headshot?.name === 'Rejtett tag'
+        && last.headshot.slug === null && last.headshot.headshots === 12 && !('member' in last.streak), JSON.stringify(last));
     const foxtrot = result.boards.week.find((entry) => entry.name === 'Foxtrot');
     check('a toplistán kívüli játékos is megkapja a nevét és az ELO-ját (egy lekérdezéssel)', foxtrot && foxtrot.slug === null && foxtrot.rank === null
       && foxtrot.elo === (await eloMap()).get(ID(6)).elo, JSON.stringify(foxtrot));
@@ -394,7 +413,8 @@ const DAY = 24 * HOUR;
     };
     check('a szezon számai a pillanatképben', JSON.stringify(result.stats) === JSON.stringify(expectedStats),
       `${JSON.stringify(result.stats)} != ${JSON.stringify(expectedStats)}`);
-    const everything = [...result.top, ...result.boards.week, ...result.boards.active, ...result.boards.playtime];
+    const everything = [...result.top, ...result.boards.week, ...result.boards.active, ...result.boards.playtime, ...result.boards.streak,
+      ...result.boards.headshot];
     check('a Discord-tag objektuma nem kerül a pillanatképbe', everything.every((entry) => !('member' in entry)));
 
     site.client = { arenaServer: { toSnapshot: () => ({ state: 'online' }), recentMaps: () => [] }, arenaRatings: ratings };

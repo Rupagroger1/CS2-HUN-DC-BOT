@@ -19,6 +19,7 @@ const FILES = [
   ['profile.js', '/profil kártya'],
   ['shop.js', '/bolt (kirakat, napi ajánlat, vásárlás, nyugta, felpróbálás, Gyűjteményem)'],
   ['challenge.js', '/kihívás'],
+  ['arena-streak.js', '1v1 győzelmi sorozat kreditje és a heti királyok'],
   ['parositas.js', '/párosítás'],
   ['usage.js', '/admin parancshasználat és ping'],
   ['server.js', '/szerver (aktivitás, csúcsok, CS2 szerver, adatlap)'],

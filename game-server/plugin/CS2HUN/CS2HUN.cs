@@ -112,6 +112,10 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // hangja; ha a CS2 nem ismeri, az Arena.SpecialSound szól).
     [JsonPropertyName("RankUpEffect")] public bool RankUpEffect { get; set; } = true;
     [JsonPropertyName("RankUpSound")] public string RankUpSound { get; set; } = "UIPanorama.gameover_newskillgroup";
+    // Győzelmi sorozat ELO nélkül (Arena/Streak.cs): 5, 10, 15 … győzelemnél és egy legalább 5-ös sorozat megszakításakor az
+    // egész szerver látja, hanggal. StreakSound: a CS2 hangeseménye (ha a CS2 nem ismeri, az Arena.SpecialSound szól).
+    [JsonPropertyName("StreakAnnounce")] public bool StreakAnnounce { get; set; } = true;
+    [JsonPropertyName("StreakSound")] public string StreakSound { get; set; } = "UI.ArmsRace.BecomeMatchLeader";
     // A /kihívás sorozatai: ilyen gyakran kéri le a plugin a bottól (és jelenti, kik játszanak) – Arena/ChallengeSync.cs.
     [JsonPropertyName("ChallengeSyncSeconds")] public int ChallengeSyncSeconds { get; set; } = 3;
 

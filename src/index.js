@@ -86,6 +86,7 @@ const { LEADERBOARD_BUTTON_ID: EVENT_LEADERBOARD_BUTTON_ID } = require('./comman
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { ArenaPresence } = require('./services/arenaPresence');
 const { ArenaSiteStats } = require('./services/arenaSiteStats');
+const { ArenaStreakRewards, ArenaWeeklyKings } = require('./services/arenaStreaks');
 const { withHungarianNames } = require('./services/commandLocales');
 const { buildSecurityHoldMessage } = require('./services/securityNotice');
 const { sendProfileLevelUpNotification } = require('./services/levelUpNotification');
@@ -1424,8 +1425,25 @@ const arenaRatings = new ArenaRatings({
   season: process.env.ARENA_SEASON,
   seasonStart: process.env.ARENA_SEASON_START ?? '',
   backup: (reason) => databaseBackupService.runBackup(reason),
+  // Győzelmi sorozat ELO nélkül (a tulajdonos döntése, 2026-12-08): a mérföldkövekért kredit, napi kerettel
+  // (src/services/arenaStreaks.js).
+  streakRewards: new ArenaStreakRewards({
+    guildId: process.env.GUILD_ID ?? null,
+    credits: process.env.ARENA_STREAK_CREDITS,
+    dailyCap: process.env.ARENA_STREAK_CREDIT_DAILY_CAP,
+  }),
 });
 client.arenaRatings = arenaRatings;
+// A heti sorozat- és fejlövéskirály: hétfőn a Discordon (alapból az 1v1 állapotkártya csatornájában), jutalommal, és a
+// weboldalon.
+const arenaWeeklyKings = new ArenaWeeklyKings(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  channelId: process.env.ARENA_WEEKLY_CHANNEL_ID || process.env.ARENA_STATUS_CHANNEL_ID,
+  ratings: arenaRatings,
+  credits: process.env.ARENA_WEEKLY_KING_CREDITS,
+  pageUrl: process.env.ARENA_PAGE_URL,
+});
+client.arenaWeeklyKings = arenaWeeklyKings;
 // A /kihívás sorozatai (1v1 a CS2 szerveren, kreditre): a letét és az állás; minden rögzített párbaj beleszámít.
 const arenaChallenges = new ArenaChallenges({ guildId: process.env.GUILD_ID ?? null });
 client.arenaChallenges = arenaChallenges;
@@ -1473,6 +1491,7 @@ const websiteSync = new WebsiteSyncService(client, {
   hiddenUserIds: process.env.WEBSITE_HIDDEN_USER_IDS,
   presence: arenaPresence,
   siteStats: arenaSiteStats,
+  weeklyKings: arenaWeeklyKings,
   runtimeState,
 });
 client.websiteSync = websiteSync;
@@ -2033,6 +2052,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 játékidő', () => arenaPresence.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
+  runStartupBackground('1v1 heti királyok', () => arenaWeeklyKings.start());
   // A nyilvános nyitás előtti ELO-nullázás, egyszer (services/arenaLaunchReset.js; a tulajdonos kérése, 2026-12-05).
   runStartupBackground('1v1 nyitási ELO-nullázás', async () => {
     const { status, result } = await require('./services/arenaLaunchReset').runLaunchResetOnce(readyClient);
