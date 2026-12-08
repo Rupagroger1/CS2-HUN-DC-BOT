@@ -237,6 +237,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadLoadTest();
         LoadSeason();
         LoadReservedSlots();
+        LoadMapRotation();
     }
 
     public override void Unload(bool hotReload)

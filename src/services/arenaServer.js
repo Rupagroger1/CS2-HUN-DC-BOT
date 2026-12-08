@@ -109,6 +109,10 @@ const MAP_HISTORY_KEY = 'arena_map_history';
 const MAP_HISTORY_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const MAP_HISTORY_MAX = 60;
 const MAP_LIST_MAX = 40;
+// A szerver pályalistája (a pályaszavazás maplist.txt-je, vagyis a Workshop-gyűjtemény): a CS2HUN plugin küldi
+// pályaváltáskor (arenaLogReceiver.js, type: 'maps'). Ha ismert, a weboldal csak ezeket mutatja.
+const MAP_ROTATION_KEY = 'arena_map_rotation';
+const MAP_ROTATION_MAX = 100;
 
 const COLORS = {
   online: 0x22c55e,
@@ -208,6 +212,22 @@ function mapKey(raw) {
   return /^[a-z0-9_.-]{1,64}$/.test(name) ? name : null;
 }
 
+// A plugin küldte pályalista: [{ name, id }] – érvényes név (mapKey), Workshop-azonosító (szám, ha van), egy név egyszer.
+function cleanRotation(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const names = new Set();
+  for (const entry of raw.slice(0, MAP_ROTATION_MAX * 2)) {
+    const name = mapKey(typeof entry === 'string' ? entry : entry?.name);
+    if (!name || names.has(name)) continue;
+    names.add(name);
+    const id = String(entry?.id ?? '').trim();
+    out.push({ name, id: /^[0-9]{1,20}$/.test(id) ? id : null });
+    if (out.length >= MAP_ROTATION_MAX) break;
+  }
+  return out;
+}
+
 function httpsUrl(value, fallback) {
   try {
     const url = new URL(String(value ?? '').trim());
@@ -260,6 +280,9 @@ class ArenaServerService {
     this.currentMapKey = null;
     this.mapHistoryWarned = false;
     this.mapNoting = null;
+    // A szerver pályalistája ({ maps: [{ name, id }], at }); null, amíg az adatbázisból be nem töltöttük.
+    this.mapRotation = null;
+    this.mapRotationLoading = null;
     this.status = {
       state: 'unknown',
       info: null,
@@ -690,6 +713,8 @@ class ArenaServerService {
     let history;
     try {
       history = await this.loadMapHistory();
+      // A szerver pályalistája is (a weboldalnak), újraindítás után az első lekérdezéskor.
+      if (!this.mapRotation) await this.loadMapRotation().catch(() => null);
     } catch (error) {
       this.noteMapHistoryFailure(error);
       return;
@@ -722,21 +747,83 @@ class ArenaServerService {
     console.warn(`1v1 szerver: a látott pályák nem menthetők: ${error.message}`);
   }
 
-  // A weboldal pályalistája: az elmúlt 30 napban látott pályák olvasható névvel, név szerint, egy név egyszer (két
-  // változat ugyanazzal a névvel a legutóbb látottként). A most futó pályát a weboldal az élő adatból jelöli.
+  async loadMapRotation() {
+    if (this.mapRotation) return this.mapRotation;
+    if (!this.mapRotationLoading) {
+      this.mapRotationLoading = getJsonState(MAP_ROTATION_KEY)
+        .then((stored) => {
+          this.mapRotation = { maps: cleanRotation(stored?.maps), at: Number.isFinite(stored?.at) ? stored.at : null };
+          return this.mapRotation;
+        })
+        .finally(() => {
+          this.mapRotationLoading = null;
+        });
+    }
+    return this.mapRotationLoading;
+  }
+
+  // A plugin jelzése: a szerver mostani pályalistája. Csak változáskor ír az adatbázisba. Üres listát nem fogad el
+  // (pl. a fájl épp íródik): ilyenkor a régi marad.
+  async noteRotation(rawMaps, at = this.now()) {
+    const maps = cleanRotation(rawMaps);
+    if (!maps.length) return false;
+    let current;
+    try {
+      current = await this.loadMapRotation();
+    } catch (error) {
+      this.noteMapHistoryFailure(error);
+      current = null;
+    }
+    const same = current && JSON.stringify(current.maps) === JSON.stringify(maps);
+    this.mapRotation = { maps, at };
+    if (same) return true;
+    console.log(`1v1 szerver: a pályalista frissült (${maps.length} pálya): ${maps.map((entry) => entry.name).join(', ')}.`);
+    try {
+      await setJsonState(MAP_ROTATION_KEY, this.mapRotation);
+    } catch (error) {
+      this.noteMapHistoryFailure(error);
+    }
+    return true;
+  }
+
+  // A weboldal pályalistája. Ha a plugin már elküldte a szerver pályalistáját, akkor csak azok (a mostani gyűjtemény),
+  // az utolsó látással, ha volt (különben lastSeenAt: null); ha még nem, az elmúlt 30 napban látott pályák. Olvasható
+  // névvel, név szerint, egy név egyszer (két változat ugyanazzal a névvel a legutóbb látottként). A most futó pályát a
+  // weboldal az élő adatból jelöli.
   recentMaps(now = this.now()) {
-    if (!this.mapHistory) return [];
-    const byLabel = new Map();
-    for (const [key, value] of Object.entries(this.mapHistory)) {
+    const seen = new Map();
+    for (const [key, value] of Object.entries(this.mapHistory ?? {})) {
       const lastSeenAt = key === this.currentMapKey && this.status.state === 'online' ? Math.max(value.lastSeenAt, this.status.checkedAt ?? 0) : value.lastSeenAt;
-      if (now - lastSeenAt > MAP_HISTORY_MAX_AGE_MS) continue;
-      const label = mapLabel(key) ?? key;
+      seen.set(key, lastSeenAt);
+    }
+    const byLabel = new Map();
+    const keep = (name, lastSeenAt) => {
+      const label = mapLabel(name) ?? name;
       const previous = byLabel.get(label);
-      if (!previous || previous.lastSeenAt < lastSeenAt) byLabel.set(label, { name: key, label, lastSeenAt });
+      if (!previous || (previous.lastSeenAt ?? -1) < (lastSeenAt ?? -1)) byLabel.set(label, { name, label, lastSeenAt });
+    };
+    const rotation = this.mapRotation?.maps ?? [];
+    if (rotation.length) {
+      // A gyűjtemény neve a Workshop-címből készül, a futó pályáé a fájlnévből: ha a kettő eltér, az olvasható név köti össze.
+      const seenByLabel = new Map();
+      for (const [key, lastSeenAt] of seen) {
+        const label = mapLabel(key) ?? key;
+        if ((seenByLabel.get(label) ?? -1) < lastSeenAt) seenByLabel.set(label, lastSeenAt);
+      }
+      for (const { name } of rotation) keep(name, seen.get(name) ?? seenByLabel.get(mapLabel(name) ?? name) ?? null);
+    } else {
+      for (const [key, lastSeenAt] of seen) {
+        if (now - lastSeenAt <= MAP_HISTORY_MAX_AGE_MS) keep(key, lastSeenAt);
+      }
     }
     return [...byLabel.values()]
       .sort((a, b) => a.label.localeCompare(b.label, 'hu'))
       .slice(0, MAP_LIST_MAX);
+  }
+
+  // Igaz, ha a pályalista a szerver mostani pályáiból jön (nem az elmúlt 30 nap látott pályáiból).
+  mapsFromRotation() {
+    return Boolean(this.mapRotation?.maps?.length);
   }
 
   // A weboldalnak (cs2hun.hu/1v1): csak a létszám, a pálya és a cím – játékosnevek nélkül.
@@ -783,5 +870,5 @@ module.exports = {
   cleanName,
   plainPlayerName,
   playerLabel,
-  _internal: { cleanName, formatDuration, mapKey, arenaOfScore, playerScoreLabel },
+  _internal: { cleanName, formatDuration, mapKey, cleanRotation, arenaOfScore, playerScoreLabel },
 };

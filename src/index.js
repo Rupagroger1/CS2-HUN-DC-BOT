@@ -1480,6 +1480,8 @@ const arenaServer = new ArenaServerService(client, {
   connectUrl: process.env.ARENA_CONNECT_URL,
 });
 client.arenaServer = arenaServer;
+// A plugin pályaváltáskor elküldi a szerver pályalistáját (a weboldal pályalistájához).
+arenaLogReceiver.rotation = arenaServer;
 presenceArena = arenaServer;
 // A weboldal (cs2hun.pages.dev) élő számai és toplistája: néhány percenként feltöltött pillanatkép.
 const websiteSync = new WebsiteSyncService(client, {

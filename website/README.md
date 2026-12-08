@@ -482,13 +482,16 @@ A régi horgonyok megmaradtak (`#szerver`, `#palyak`, `#utmutato`, `#hogyan-muko
   pillanatképből jönnek. 10 percnél régebbi élő adatnál (pl. a bot újraindul) csak a pillanatkép számít. A Cloudflare a
   játékszervert közvetlenül (UDP-n, A2S) nem tudja lekérdezni, WebSocket pedig a tulajdonos döntése szerint nincs.
 - **Pályák** (`#palyak`, a *Számok* alatt): a most futó pálya élőben (a pillanatkép `arena.map`, az élő kártyán), a
-  pályaváltás módja a parancsok között (15 perces pályák, `rtv`, `nominate`, `!nextmap`, `!maps`). **Az elmúlt 30 nap pályái** (`[data-arena-maps]`, 2026-11-15): a bot a
-  lekérdezések során látott pályákat jegyzi fel (`src/services/arenaServer.js`: `noteMap`, az `app_state` táblában
-  `arena_map_history` kulccsal, pályaváltáskor mentve), és a pillanatképben küldi: `arena.maps: [{ name, label, lastSeenAt }]`
-  (olvasható névvel, név szerint, egy név egyszer). A most futót az élő adat pályaneve jelöli („Most fut”), a többinél
-  „Utoljára: 3 napja”. Képek nincsenek: a Workshop-gyűjtemény azonosítója csak a játékszerver panelján van
-  (`docs/1v1-szerver.md`: `set-collection`), a bot nem ismeri; ha egyszer a bot `.env`-jébe kerül, a Steam nyilvános
-  `GetCollectionDetails` / `GetPublishedFileDetails` API-ja kulcs nélkül megadja a teljes listát képekkel.
+  pályaváltás módja a parancsok között (15 perces pályák, `rtv`, `nominate`, `!nextmap`, `!maps`). **A szerver pályái** (`[data-arena-maps]`; 2026-11-15, 2026-12-08 óta a mostani pályalistából): a CS2HUN plugin
+  pályaváltáskor elküldi a botnak a pályaszavazás listáját (RockTheVote `maplist.txt`, a telepítő írja a
+  Workshop-gyűjteményből; `game-server/plugin/CS2HUN/Arena/MapRotation.cs` → `POST /cs2-api/<kulcs>/duel`
+  `{ type: "maps" }`), a bot az `app_state` táblában `arena_map_rotation` kulccsal menti (`src/services/arenaServer.js`:
+  `noteRotation`), és a pillanatképben csak ezeket küldi: `arena.maps: [{ name, label, lastSeenAt }]` és
+  `arena.mapsFromRotation: true`. A `lastSeenAt` a lekérdezések során látott pályákból jön (`noteMap`,
+  `arena_map_history`); a még nem futott pályánál `null` („Új a listán”). Amíg a plugin nem küldött listát (régebbi
+  plugin), az elmúlt 30 napban látott pályák látszanak („Pályák az elmúlt 30 napból”). A most futót az élő adat
+  pályaneve jelöli („Most fut”), a többinél „Utoljára: 3 napja”. Képek nincsenek (a Workshop-azonosító már megvan a
+  listában, a Steam nyilvános `GetPublishedFileDetails` API-ja kulcs nélkül megadná őket).
 - **Ugrósáv** (`.jumpnav`, a hero alatt): Élő · Toplista · Arénák · Számok · Tudnivalók. A felső sáv alatt
   ragad (a `body.has-jumpnav` a szekciók `scroll-margin-top`-ját a sáv magasságával megnöveli), telefonon vízszintesen
   görgethető (a jobb széle elhalványul), az aktív részt `aria-current` jelöli. Új szekciónál a sávba is vedd fel.

@@ -234,8 +234,10 @@ class WebsiteSyncService {
       ranked: this.lastArenaRanked ?? null,
       season: ratings?.currentSeason?.().label ?? null,
       nextSeason: next ? { label: next.label, startsAt: next.startsAt } : null,
-      // Az elmúlt 30 napban a szerveren látott pályák ({ name, label, lastSeenAt }), a weboldal pályalistájához.
+      // A szerver pályái ({ name, label, lastSeenAt }), a weboldal pályalistájához: a plugin küldte pályalista (a
+      // Workshop-gyűjtemény; lastSeenAt: null, ha még nem futott), amíg az nincs meg, az elmúlt 30 napban látott pályák.
       maps: this.client.arenaServer?.recentMaps?.() ?? [],
+      mapsFromRotation: Boolean(this.client.arenaServer?.mapsFromRotation?.()),
       stats: this.lastArenaStats ?? null,
       boards: this.lastArenaBoards ?? null,
     };
