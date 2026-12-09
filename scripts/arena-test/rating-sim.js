@@ -363,8 +363,12 @@ const now = summary(() => elo3(), seeds);
 console.log(`ELO 2:\n    ${fmt(old)}\nELO 3:\n    ${fmt(now)}`);
 check('a sorrend: a látható ELO és a valódi tudás rangkorrelációja ≥ 0,9, és jobb, mint az ELO 2-é', now.rho >= 0.9 && now.rho > old.rho, `${now.rho} / ${old.rho}`);
 check('nincs felfúvódás: az év második felében az átlag legfeljebb 25-öt kúszik', Math.abs(now.drift) <= 25, now.drift);
-check('nem a sok játék visz előre: az aktivitás-torzítás ≤ 0,3, és kisebb, mint az ELO 2-é', now.activity <= 0.3 && now.activity < old.activity, `${now.activity} / ${old.activity}`);
-check('az új erős játékos legfeljebb 60 párbaj alatt a helyén (ELO 2: 100+)', now.convStrong <= 60 && now.convStrong < old.convStrong, `${now.convStrong} / ${old.convStrong}`);
+// 2026-12-09 óta a felzárkózás lassabb (a tulajdonos döntése): a sokat játszó hamarabb a helyén, így a torzítás kicsit nő
+// (0,00 → ~0,2), de a 0,3-as határ alatt marad.
+check('nem a sok játék visz előre: az aktivitás-torzítás ≤ 0,3', now.activity <= 0.3, `${now.activity} / ${old.activity}`);
+// A tulajdonos döntése (2026-12-09, „Google” 0-ról 11 perc, 69 párbaj alatt top 1 lett): az erős új játékos ne 20–30,
+// hanem kb. 100 párbaj alatt érjen a helyére (a tudásérték és a párosítás ettől még rögtön felér).
+check('az új erős játékos 80–160 párbaj alatt a helyén (nem túl gyorsan, de nem is ragad lent)', now.convStrong >= 80 && now.convStrong <= 160, `${now.convStrong} / ${old.convStrong}`);
 check('a kezdő az első 30 párbajában ritkábban kap 300+-zal erősebbet, mint az ELO 2-ben', now.stomp < old.stomp, `${now.stomp} / ${old.stomp}`);
 check('a párok átlagos valódi különbsége kisebb, mint az ELO 2-ben', now.gap < old.gap, `${now.gap} / ${old.gap}`);
 check('a rendes játékban a párbajok legfeljebb 15%-a nem számít (egyoldalú pár)', now.unrated <= 0.15, now.unrated);

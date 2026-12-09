@@ -133,23 +133,23 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const hs = points(settled(1000), settled(1000), true);
     check('fejlövés: a győztes +9, a vesztes −9 (a +1 a vesztestől jön, nem a semmiből)', hs.gain === 9 && hs.loss === 9 && hs.bonus === 1, JSON.stringify(hs));
     const table = [0, 100, 200, 300, 400].map((gap) => [points(settled(600 + gap), settled(600)), points(settled(600), settled(600 + gap))]);
-    check('az ellenfél erőssége számít: az esélyes győzelme kevesebbet ér, a veresége többet visz (0–400 különbség: +8/−8, +5/−10, +4/−12, +2/−13, +1/−14)',
-      table.map(([w, l]) => `+${w.gain}/-${l.loss}`).join(' ') === '+8/-8 +5/-10 +4/-12 +2/-13 +1/-14'
+    check('az ellenfél erőssége számít: az esélyes győzelme kevesebbet ér, a veresége többet visz (0–400 különbség: +8/−8, +5/−10, +4/−12, +2/−12, +1/−12; a lépés legfeljebb 12)',
+      table.map(([w, l]) => `+${w.gain}/-${l.loss}`).join(' ') === '+8/-8 +5/-10 +4/-12 +2/-12 +1/-12'
       && table.every(([w, l]) => w.gain === w.loss && l.gain === l.loss), table.map(([w, l]) => `+${w.gain}/-${l.loss}`).join(' '));
     const vetBeatsNew = points(settled(1000), fresh());
     const newBeatsVet = points(fresh(), settled(1000));
-    check('egy teljesen új játékos elleni eredmény a rutinosnak alig számít (győzelem +0, vereség −1), az újnak sokat (+80)',
-      vetBeatsNew.gain === 0 && vetBeatsNew.loss === 0 && newBeatsVet.loss <= 1 && newBeatsVet.gain === 80, JSON.stringify([vetBeatsNew, newBeatsVet]));
+    check('egy teljesen új játékos elleni eredmény a rutinosnak alig számít (győzelem +0, vereség −1), az újnak többet (+20: 12 lépés + 8 felzárkózás; 2026-12-09 előtt +80)',
+      vetBeatsNew.gain === 0 && vetBeatsNew.loss === 0 && newBeatsVet.loss <= 1 && newBeatsVet.gain === 20, JSON.stringify([vetBeatsNew, newBeatsVet]));
     check('az új játékos tudásértéke nagyot mozdul (500-ról ±), a rutinosé alig', Math.abs(newBeatsVet.winnerSkill.skill - 500) > 300
       && Math.abs(newBeatsVet.loserSkill.skill - 1000) < 1 && Math.abs(vetBeatsNew.loserSkill.skill - 500) > 20, JSON.stringify(newBeatsVet));
     const twoNew = points(fresh(), fresh(), true);
-    check('két új játékos: a győztes +20 (legfeljebb ennyit lép a tudásértékkel; felzárkózás nincs, mert az ellenfél ismeretlen), a vesztes 0 alá nem eshet',
-      twoNew.gain === 20 && twoNew.loss === 0 && twoNew.bonus === 0, JSON.stringify(twoNew));
+    check('két új játékos: a győztes +12 (legfeljebb ennyit lép a tudásértékkel; felzárkózás nincs, mert az ellenfél ismeretlen), a vesztes 0 alá nem eshet',
+      twoNew.gain === 12 && twoNew.loss === 0 && twoNew.bonus === 0, JSON.stringify(twoNew));
     check('a 0-s padló: a vesztes legfeljebb annyit veszít, amennyije van', points(settled(3), settled(3)).loss === 3);
     const behind = points(settled(300, 700), settled(700));
     const behindLoss = points(settled(700), settled(300, 700));
-    check('felzárkózás: aki a tudásértéke alatt áll, győzelemért többet kap (legfeljebb +60-nal), vereségért kevesebbet veszít',
-      behind.gain > 60 && behind.gain <= 8 + 60 && behindLoss.loss === 0, JSON.stringify([behind, behindLoss]));
+    check('felzárkózás: aki a tudásértéke alatt áll, győzelemért többet kap (legfeljebb +8-cal), vereségért kevesebbet veszít',
+      behind.gain > 8 && behind.gain <= 8 + 8 && behindLoss.loss === 0, JSON.stringify([behind, behindLoss]));
     const above = points(settled(700), settled(900, 700));
     check('aki a tudásértéke fölött áll, vereségért többet veszít (legfeljebb 10-zel)', above.loss > 8 && above.loss <= 8 + 10, JSON.stringify(above));
 
@@ -168,9 +168,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       arenaSkill.oneSided(10, 8) && arenaSkill.oneSided(10, 2) && !arenaSkill.oneSided(10, 7) && !arenaSkill.oneSided(10, 3)
       && !arenaSkill.oneSided(9, 9) && arenaSkill.oneSided(40, 32));
     const settledPair = { winner: settled(700), loser: settled(700), now };
-    check('felzárkózás egy ellenfél ellen csak az első 10 számított párbajban (60 nap): utána csak a tudásérték lépése',
-      points(settled(300, 700), settled(700)).gain > 60 && arenaSkill.duelPoints({ ...settledPair, winner: settled(300, 700), pairRated: 9 }).gain > 60
-      && arenaSkill.duelPoints({ ...settledPair, winner: settled(300, 700), pairRated: 10 }).gain === 8
+    check('felzárkózás egy ellenfél ellen csak az első 30 számított párbajban (60 nap; 2026-12-09 előtt 10): utána csak a tudásérték lépése',
+      points(settled(300, 700), settled(700)).gain > 8 && arenaSkill.duelPoints({ ...settledPair, winner: settled(300, 700), pairRated: 29 }).gain > 8
+      && arenaSkill.duelPoints({ ...settledPair, winner: settled(300, 700), pairRated: 30 }).gain === 8
       && arenaSkill.duelPoints({ ...settledPair, pairRated: 50 }).gain === 8);
     // A naplósorok visszaszámolása: az 5–8 a tárolt értékekből, a régiek a régi szabállyal.
     check('naplósor: ELO 2 és 3 (5–8) a tárolt nyereményből és veszteségből; a régiek (1–4) változatlanul',
@@ -191,8 +191,10 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       smurf = { elo: smurf.elo + p.gain, skill: p.winnerSkill.skill, skillRd: p.winnerSkill.rd, skillVol: p.winnerSkill.vol, skillAt: now, duels: i + 1 };
       top = { ...top, elo: top.elo - p.loss, skill: p.loserSkill.skill, skillRd: p.loserSkill.rd, skillVol: p.loserSkill.vol };
     }
-    check('az új, erős játékos 15-ször legyőzi a top 1-et: a top 1 legfeljebb 40-et veszít (ELO 2: ~120), az új 500 fölé ér, a tudásértéke 1000 fölé',
-      1000 - top.elo <= 40 && smurf.elo >= 500 && smurf.skill > 1000, `top −${1000 - top.elo}, új: ${smurf.elo} (tudás ${Math.round(smurf.skill)})`);
+    // 2026-12-09 óta (a tulajdonos döntése: „Google” 11 perc alatt top 1 lett) a látható ELO lassabban jön fel: 15 győzelem
+    // után 250–400 között, a tudásérték (a párosítás) ugyanúgy rögtön felér.
+    check('az új, erős játékos 15-ször legyőzi a top 1-et: a top 1 legfeljebb 40-et veszít (ELO 2: ~120), az új 250–400 közé ér, a tudásértéke 1000 fölé',
+      1000 - top.elo <= 40 && smurf.elo >= 250 && smurf.elo <= 400 && smurf.skill > 1000, `top −${1000 - top.elo}, új: ${smurf.elo} (tudás ${Math.round(smurf.skill)})`);
     // Kezdő (a valódi szintje ~150): az első 20 párbajában 1-et nyer 4-ből egy 300-as ellen; a tudásértéke gyorsan lemegy,
     // így a párosítás a hozzá illőket hozza, az ELO-ja pedig a szintje körül marad (nem ugrik fel).
     let beginner = fresh();
@@ -241,11 +243,11 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const bela = await playerRow(ID.bela);
     // Fejlövéses győzelem két új játékos között (ELO 3): a győztes a tudásértékével lép (legfeljebb 20), felzárkózás nincs
     // (az ellenfél ismeretlen); a fejlövés +1-ét a vesztes adná, de 0 alá nem eshet, így nincs bónusz.
-    check('két új játékos: a győztes +20, a vesztes 0 marad (0 alá nem eshet)', Number(anna?.elo) === 20 && Number(bela?.elo) === 0, JSON.stringify([anna, bela]));
+    check('két új játékos: a győztes +12, a vesztes 0 marad (0 alá nem eshet)', Number(anna?.elo) === 12 && Number(bela?.elo) === 0, JSON.stringify([anna, bela]));
     const firstRow = await raw().get(`SELECT rated, elo_change AS eloChange, loser_change AS loserChange, skill_check.skill AS skill
       FROM arena_duels, (SELECT skill FROM arena_players WHERE steam_id64 = '${ID.anna}') skill_check`);
-    check('a naplóban: ELO 3 (rated = 7), az elo_change a teljes nyeremény (20), a loser_change a valódi veszteség (0); a tudásérték eltárolva',
-      Number(firstRow?.rated) === 7 && Number(firstRow?.eloChange) === 20 && Number(firstRow?.loserChange) === 0 && Number(firstRow?.skill) > 600,
+    check('a naplóban: ELO 3 (rated = 7), az elo_change a teljes nyeremény (12), a loser_change a valódi veszteség (0); a tudásérték eltárolva',
+      Number(firstRow?.rated) === 7 && Number(firstRow?.eloChange) === 12 && Number(firstRow?.loserChange) === 0 && Number(firstRow?.skill) > 600,
       JSON.stringify(firstRow));
     check('győzelem/vereség és a név', Number(anna.wins) === 1 && Number(bela.losses) === 1 && bela.name === 'Béla <3 "AWP"');
     check('egy párbaj a naplóban, fejlövéssel', await duelCount() === 1 && Number((await raw().get('SELECT headshot FROM arena_duels'))?.headshot) === 1);
@@ -1316,9 +1318,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       await again.ensureSeason();
       check('átállás: újraindítás után sem fut le még egyszer', (await again.ensureZeroBase()).status === 'already' && zeroBackups.length === 1);
       const first = await again.recordDuel({ winner: { steamId64: ID.bela, name: 'Béla' }, loser: { steamId64: ID.anna, name: 'Anna' }, weapon: 'ak47', eventKey: 'z-1' });
-      // A tudásértékük (1000) megmaradt: a győztes 8-at lép, és felzárkózik (+60), a vesztes 0 alá nem eshet.
-      check('0-s padló: a győztes +68 (8 + 60 felzárkózás a megmaradt tudásértékhez), a vesztes 0 marad (veszteség 0)', first.winnerElo === 68
-        && first.loserElo === 0 && first.change === 68 && first.loss === 0 && Number((await zr(ID.anna)).elo) === 0, JSON.stringify(first));
+      // A tudásértékük (1000) megmaradt: a győztes 8-at lép, és felzárkózik (+8), a vesztes 0 alá nem eshet.
+      check('0-s padló: a győztes +16 (8 + 8 felzárkózás a megmaradt tudásértékhez), a vesztes 0 marad (veszteség 0)', first.winnerElo === 16
+        && first.loserElo === 0 && first.change === 16 && first.loss === 0 && Number((await zr(ID.anna)).elo) === 0, JSON.stringify(first));
       // Béla 3 ponttal, mindketten a tudásértékükön (a vereség 6 lenne): legfeljebb annyit veszít, amennyije van.
       await raw().run('UPDATE arena_players SET elo = 3, skill = 3, skill_rd = 52, wins = 20, losses = 20 WHERE guild_id = ? AND steam_id64 = ?', g3, ID.bela);
       await raw().run('UPDATE arena_players SET elo = 0, skill = 68, skill_rd = 52, wins = 20, losses = 20 WHERE guild_id = ? AND steam_id64 = ?', g3, ID.anna);
@@ -1588,8 +1590,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       Number(annaAfter.elo) === 0 && Number(annaAfter.wins) === 0 && Math.abs(Number(annaAfter.skill) - Number(annaBefore.skill)) < 1e-6
       && Number(annaAfter.rd) >= 150 && Number(belaAfter.skill) === Number(belaBefore.elo) && Number(belaAfter.rd) >= 150, JSON.stringify([annaAfter, belaAfter]));
     const back = await r.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' }, loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'e3-back' });
-    check('nullázás után a látható ELO gyorsan felzárkózik (az első győzelem +20 fölött), a párosítás az első perctől a tudásérték szerint',
-      back.change > 20 && (await r.getPlayer(ID.anna)).matchRating > 850, JSON.stringify(back));
+    check('nullázás után a látható ELO felzárkózik (az első győzelem +12 fölött), a párosítás az első perctől a tudásérték szerint',
+      back.change > 12 && (await r.getPlayer(ID.anna)).matchRating > 850, JSON.stringify(back));
     check('ugyanaz az esemény másodszor nem számít (nincs dupla pontozás)', (await r.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' },
       loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'e3-back' })).status === 'duplicate'
       && Number((await row(ID.anna)).wins) === 1);
