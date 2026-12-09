@@ -10,6 +10,7 @@
 // 2. Aim Map …): a szám az egész listában egyedi, nem lapfüggő, így a 7-es a 2. lapon is a 7. sor. A szám a sor
 // szövegébe kerül (ItemOption.Text); a szavazó a sor választásához a pálya nevét a saját lambdájában tartja, így a
 // felirat változása a szavazatot nem érinti. A választás a menü saját útján megy (Choose: letiltott sor, hang, bezárás).
+// A kattintható szavazásban (PanoramaVote.cs) ugyanez a szám a panel sorára szavaz.
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 
@@ -42,6 +43,7 @@ public sealed partial class CS2HUNPlugin
         {
             _voteNumberHintShown.Clear();
             _voteNumberAt.Clear();
+            ResetPanoramaVote();
         });
     }
 
@@ -61,6 +63,8 @@ public sealed partial class CS2HUNPlugin
     {
         try
         {
+            // A kattintható (panorámás) szavazásban a RockTheVote panelje a menü (PanoramaVote.cs).
+            if (PanoramaVoteByNumber(player, number) is { } panorama) return panorama;
             var methods = VoteMenuMethods();
             if (methods.Count == 0) return false;
             var instance = ActiveVoteMenu(methods, player);

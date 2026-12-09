@@ -122,6 +122,22 @@ const ADDON_ZIPS = {
     [`${CSS_ROOT}/gamedata/weaponpaints.json`]: '{}',
   }),
 };
+// A MultiAddonManager kiadása (tar.gz, a valódi szerkezettel: addons/metamod/*.vdf, addons/multiaddonmanager/bin, cfg).
+function buildTarGz(name, files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'addon-tar-'));
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), content);
+  }
+  const roots = [...new Set(Object.keys(files).map((file) => file.split('/')[0]))];
+  execFileSync('tar', ['-czf', name, ...roots], { cwd: dir });
+  return fs.readFileSync(path.join(dir, name));
+}
+ADDON_ZIPS['/ghdl/Source2ZE/MultiAddonManager/releases/download/v1.7.5/MultiAddonManager-v1.7.5-steamrt3.tar.gz'] = buildTarGz('mam.tar.gz', {
+  'addons/metamod/multiaddonmanager.vdf': '"Metamod Plugin"\n{\n\t"alias"\t"multiaddonmanager"\n\t"file"\t"addons/multiaddonmanager/bin/multiaddonmanager"\n}\n',
+  'addons/multiaddonmanager/bin/multiaddonmanager.so': 'kamu-so',
+  'cfg/multiaddonmanager/multiaddonmanager.cfg': 'mm_extra_addons ""\n',
+});
 // A tulajdonos gyűjteménye a kamu Steamen (a pályák címével).
 const COLLECTION_ID = '3828356540';
 const COLLECTION_ITEMS = { 3139172262: 'Redline (1v1 Multi Arena)', 3172439876: 'am_blackline', 3356301765: '[Multi 1v1] Am Forgotten Yard' };
@@ -539,6 +555,11 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           }
           // A saját plugin csak akkor van a csomagban, ha a munkafolyamat lefordította.
           if ((panel.uploads.filter((u) => u.name === file).pop()?.raw ?? '').includes('plugins/CS2HUN/CS2HUN.dll')) addDir(`${CSS_DIR}/plugins/CS2HUN`);
+          // A MultiAddonManager csak a kattintható szavazómenühöz (vote_panorama.json WorkshopId) van a csomagban.
+          if ((panel.uploads.filter((u) => u.name === file).pop()?.raw ?? '').includes('addons/metamod/multiaddonmanager.vdf')) {
+            addFile(`${root}/addons/metamod/multiaddonmanager.vdf`, 'vdf');
+            addFile(`${root}/addons/multiaddonmanager/bin/multiaddonmanager.so`, 'so');
+          }
         }
         if (/^k4-arenas/.test(file)) {
           addDir(`${root}/addons/counterstrikesharp/shared/K4-ArenaSharedApi`);
@@ -1132,8 +1153,16 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && /FreezePlayer = true/.test(cs2mm) && /ForceConfigSettings = true/.test(cs2mm), cs2mm.slice(0, 300));
     check('menük: a szavazó minden menüje WASD-menü, a szavazás 30 mp; a skinek és az admin menüje is mindig WASD-menü',
       rtvConfig.EndOfMapVote?.MenuType === 'WasdMenu' && rtvConfig.EndOfMapVote.VoteDuration === 30 && rtvConfig.Rtv.MapVoteDuration === 30
+      && rtvConfig.PanoramaMenu === undefined
       && rtvConfig.Nominate.MenuType === 'WasdMenu' && rtvConfig.Votemap?.MenuType === 'WasdMenu' && rtvConfig.MapChooser?.MenuType === 'WasdMenu'
       && parseCssJson(panel.files.get(WP_CONFIG).content).MenuType === 'dynamic' && sa.MenuConfigs?.MenuType === 'dynamic', JSON.stringify({ rtv: rtvConfig, sa: sa.MenuConfigs }));
+    {
+      // A „Maradjon” sor is egy hely a MapsToShow-ból: a pálya végi szavazásban eggyel több, így minden pálya benne van.
+      const mapCount = maplist.split('\n').filter((l) => l && !l.startsWith('//')).length;
+      check('pályaszavazás: minden pálya a pálya végi szavazásban (MapsToShow = pályák + a „Maradjon” sor), az !rtv-ben is mind',
+        mapCount > 0 && rtvConfig.EndOfMapVote?.MapsToShow === mapCount + 1 && rtvConfig.Rtv?.MapsToShow === mapCount,
+        JSON.stringify({ mapCount, end: rtvConfig.EndOfMapVote?.MapsToShow, rtv: rtvConfig.Rtv?.MapsToShow }));
+    }
     check('pályaszavazás: a pálya idejének végén indul, mindenkinek, a mostani pálya is választható (+15 perc, akárhányszor)',
       rtvConfig.General?.ForceMapChange === false && rtvConfig.General.MaxMapExtensions === 0 && rtvConfig.General.RoundTimeExtension === 15
       && rtvConfig.EndOfMapVote?.Enabled === true && rtvConfig.EndOfMapVote.IncludeExtendCurrentMap === true
@@ -1305,6 +1334,78 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       fs.rmSync(badDir, { recursive: true, force: true });
       check('aréna: ismeretlen mód („gyors”): piros, érthető üzenettel, és semmi nem kerül fel',
         bad.code !== 0 && /a Mode „k4” vagy „instant” legyen/.test(bad.out) && panel.uploads.length === uploadsBefore, bad.out.slice(-600));
+    }
+    // A kattintható pályaszavazó menü (vote_panorama.json, 2026-12-09): ha a WorkshopId be van írva, a MultiAddonManager
+    // (Metamod-bővítmény) a többi mellé kerül, a beállítása a Workshop-csomaggal, és a RockTheVote „panorama” menüt használ
+    // (9 pálya + „Maradjon”); üresen a MultiAddonManager lekerül, és minden marad WASD-menü.
+    {
+      const MAM_VDF = '/game/csgo/addons/metamod/multiaddonmanager.vdf';
+      const MAM_CFG = '/game/csgo/cfg/multiaddonmanager/multiaddonmanager.cfg';
+      const RTV_JSON = `${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`;
+      const WORKSHOP_ID = '3851234567';
+      const voteDir = (settings) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-vote-'));
+        fs.cpSync(K4_MODE_DIR, dir, { recursive: true });
+        const base = JSON.parse(fs.readFileSync(path.join(dir, 'configs', 'vote_panorama.json'), 'utf8'));
+        fs.writeFileSync(path.join(dir, 'configs', 'vote_panorama.json'), JSON.stringify({ ...base, ...settings }));
+        return dir;
+      };
+      const repoVote = JSON.parse(REPO_FILE('configs', 'vote_panorama.json'));
+      check('szavazómenü: a repóban a WorkshopId üres vagy szám, a Layout a csomag fájlja (game-server/workshop/cs2hun_vote)',
+        /^([0-9]{6,12})?$/.test(repoVote.WorkshopId) && fs.existsSync(path.join(ROOT, 'game-server', 'workshop', 'cs2hun_vote', repoVote.Layout))
+        && /s2r:\/\/panorama\/styles\/custom_game\/cs2hun_vote\.vcss_c/.test(REPO_FILE('workshop', 'cs2hun_vote', 'panorama', 'layout', 'custom_game', 'cs2hun_vote.xml'))
+        && fs.existsSync(path.join(ROOT, 'game-server', 'workshop', 'cs2hun_vote', 'panorama', 'styles', 'custom_game', 'cs2hun_vote.css')),
+        JSON.stringify(repoVote));
+      const onDir = voteDir({ WorkshopId: WORKSHOP_ID });
+      panel.bootConsole = [
+        '[MultiAddonManager] Plugin loaded successfully!',
+        '[MultiAddonManager] Executing config',
+        `[MultiAddonManager] Addon ${WORKSHOP_ID} is not installed, queuing a download`,
+        `[MultiAddonManager] Addon ${WORKSHOP_ID} downloaded successfully`,
+      ];
+      const on = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: onDir } });
+      const onZip = panel.uploads.filter((u) => /^cs2hun-addons/.test(u.name)).pop()?.raw ?? '';
+      const onRtv = JSON.parse(panel.files.get(RTV_JSON)?.content ?? '{}');
+      const mamCfg = panel.files.get(MAM_CFG)?.content ?? '';
+      check('szavazómenü be: a MultiAddonManager a csomagban (vdf és .so), a beállítása a Workshop-csomaggal, néma újracsatlakozással',
+        on.code === 0 && onZip.includes('addons/metamod/multiaddonmanager.vdf') && onZip.includes('addons/multiaddonmanager/bin/multiaddonmanager.so')
+        && new RegExp(`^mm_extra_addons\\s+"${WORKSHOP_ID}"$`, 'm').test(mamCfg) && /^mm_client_extra_addons\s+""$/m.test(mamCfg)
+        && /^mm_block_disconnect_messages\s+1$/m.test(mamCfg) && /^mm_cache_clients_with_addons\s+0$/m.test(mamCfg)
+        && /Kattintható szavazómenü: bekapcsolva \(Workshop: 3851234567/.test(on.out), `${on.out.slice(-1500)}\n${mamCfg}`);
+      check('szavazómenü be: a RockTheVote „panorama” menüje (9 pálya + „Maradjon”, kattintással, a repó Layout-ja), a jelölés WASD marad',
+        onRtv.EndOfMapVote?.MenuType === 'panorama' && onRtv.EndOfMapVote.MapsToShow === Math.min(maplist.split('\n').filter((l) => l && !l.startsWith('//')).length + 1, 10)
+        && onRtv.Rtv.MapsToShow <= 10 && onRtv.PanoramaMenu?.AddonName === repoVote.Layout && onRtv.PanoramaMenu.EnableClickVoting === true
+        && onRtv.PanoramaMenu.MapVoteMenuPosition === repoVote.Position && onRtv.Nominate.MenuType === 'WasdMenu'
+        && /Pályaszavazás: kattintható menü \(Workshop: 3851234567\)/.test(on.out), JSON.stringify(onRtv));
+      check('szavazómenü be: az újraindítás konzoljából a MultiAddonManager sorai (betöltődött, letöltötte a csomagot)',
+        /--- MultiAddonManager \(a konzolból\)/.test(on.out) && /\| \[MultiAddonManager\] Addon 3851234567 downloaded successfully/.test(on.out)
+        && !/::warning::A MultiAddonManager betöltése nem látszik/.test(on.out), on.out.slice(-1500));
+      panel.bootConsole = ['[MultiAddonManager] Plugin loaded successfully!',
+        `[MultiAddonManager] Addon ${WORKSHOP_ID} download failed with reason "File not found" (9)`];
+      const failed = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: onDir } });
+      check('szavazómenü be: ha a csomag letöltése nem sikerül, a futás piros, és megmondja, hogyan kell visszaállítani',
+        failed.code !== 0 && /::error::A MultiAddonManager hibát jelzett/.test(failed.out) && /WorkshopId-t üresre/.test(failed.out), failed.out.slice(-1200));
+      panel.bootConsole = [];
+      fs.rmSync(onDir, { recursive: true, force: true });
+      const badVote = voteDir({ WorkshopId: 'abc' });
+      const uploadsBeforeVote = panel.uploads.length;
+      const badRun = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: badVote } });
+      fs.rmSync(badVote, { recursive: true, force: true });
+      check('szavazómenü: hibás WorkshopId („abc”): piros, érthető üzenettel, és semmi nem kerül fel',
+        badRun.code !== 0 && /vote_panorama\.json: a WorkshopId üres vagy csak számjegy/.test(badRun.out) && panel.uploads.length === uploadsBeforeVote, badRun.out.slice(-600));
+      check('szavazómenü be után: a MultiAddonManager fent van (a következő próba ezt veszi le)', panel.files.has(MAM_VDF), [...panel.files.keys()].filter((f) => /multiaddon/.test(f)).join(', '));
+      // A kikapcsolás a repó beállításával (üres WorkshopId), de K4 módban, mint a többi próba.
+      const offDir = voteDir({ WorkshopId: '' });
+      const off = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: offDir } });
+      const offRtv = JSON.parse(panel.files.get(RTV_JSON)?.content ?? '{}');
+      check('szavazómenü ki (üres WorkshopId): a MultiAddonManager lekerül (vdf és mappa), a szavazás újra WASD-menü, minden pályával',
+        off.code === 0 && !panel.files.has(MAM_VDF) && ![...panel.files.keys()].some((f) => f.startsWith('/game/csgo/addons/multiaddonmanager/'))
+        && offRtv.EndOfMapVote?.MenuType === 'WasdMenu' && offRtv.EndOfMapVote.MapsToShow === maplist.split('\n').filter((l) => l && !l.startsWith('//')).length + 1
+        && /Kattintható szavazómenü: kikapcsolva, a MultiAddonManager lekerül/.test(off.out)
+        && !(panel.uploads.filter((u) => /^cs2hun-addons/.test(u.name)).pop()?.raw ?? '').includes('multiaddonmanager'), off.out.slice(-1200));
+      const offAgain = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: offDir } });
+      fs.rmSync(offDir, { recursive: true, force: true });
+      check('szavazómenü ki ismét: nincs mit levenni, nem is ír róla', offAgain.code === 0 && !/Kattintható szavazómenü/.test(offAgain.out), offAgain.out.slice(-600));
     }
     // A játéknapló nem íródik a panel konzoljába (a tulajdonos döntése, 2026-10-30): a panel „Error” füle a „TERRORIST”
     // szót is hibának számolja. A server.cfg többi sora (a napló-továbbítás is) marad, a bot ugyanúgy megkapja a naplót.

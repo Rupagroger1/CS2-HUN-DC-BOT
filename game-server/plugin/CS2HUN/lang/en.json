@@ -122,5 +122,9 @@
   "cs2hun.challenge_duel": "{gold}CHALLENGE{default} · {0} {lime}{1}–{2}{default} {3} · first to {4} wins",
   "cs2hun.menu_closed_for_vote": "The map vote opened, so your other menu was closed. Open it again after voting.",
   "cs2hun.vote_numbers_hint": "{lime}You can vote by number:{default} type the map's number in chat (e.g. {gold}!3{default} or {gold}3{default}). As a key: {gold}bind 3 \"slot3;css_3\"{default} – the full line is in your console (~).",
-  "cs2hun.vote_numbers_console": "CS2 HUN – number voting. Paste this line into the console: keys 1–9 still switch weapons, and during a map vote they vote for that row."
+  "cs2hun.vote_numbers_console": "CS2 HUN – number voting. Paste this line into the console: keys 1–9 still switch weapons, and during a map vote they vote for that row.",
+  "cs2hun.vote_panorama_hint": "{lime}Map vote:{default} click a map in the menu, or type its number in chat (e.g. {gold}!3{default}). The maps:",
+  "cs2hun.vote_panorama_voted": "Your vote: {gold}{0}{default}.",
+  "cs2hun.vote_panorama_same": "You already voted for this map: {gold}{0}{default}.",
+  "cs2hun.vote_panorama_locked": "You already voted ({gold}{0}{default}); votes can't be changed."
 }
