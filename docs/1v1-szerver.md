@@ -859,7 +859,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       2026-12-05 óta alapból 1 párbaj – ebből számol.)
     - **Tiszta chat** (a tulajdonos kérése, 2026-12-09: „tisztább, letisztultabb, profibb legyen a chat”): a halálkori
       sebzésjelentés (2026-11-01 óta) megszűnt; párbajonként egyetlen ELO-sor jön, a nem számító párbajnál is (pl.
-      „ELO: 822 [nem számított · túl nagy különbség] · X ellen”); a győzelmi sorozatot csak 5, 10, 15 … győzelemnél
+      „Nem számított X ellen · túl nagy különbség · ELO-d: 822”); a győzelmi sorozatot csak 5, 10, 15 … győzelemnél
       hirdeti ki (a régi, ölésszámláló 3-as/5-ös kihirdetése és a mérföldkövek közötti saját sorozat-sor kikerült).
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
       (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
@@ -870,9 +870,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       parancsot nem lehet lefuttatni. A beállításban (`ChatTriggers`) bővíthető, csak `css_` kezdetű parancs lehet;
       üresen kikapcsolva.
     - **Párbaj után az ELO-változás a chatben** (`DuelFeed.cs`, a tulajdonos kérése, 2026-11-01, a Cybershoke
-      „Points: 944 [+2 for Kill]” sorainak mintájára): mindkét játékos pár másodpercen belül látja, pl. „ELO: 1017
-      [+8 győzelem · +1 fejlövés · +2 sorozat] · Ленгер ellen”, illetve „ELO: 984 [−8 vereség · −1 fejlövés] · Rupa
-      ellen”. Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2), nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
+      „Points: 944 [+2 for Kill]” sorainak mintájára): mindkét játékos pár másodpercen belül látja, 2026-12-09 óta pl.
+      „Győzelem Ленгер ellen · +8 ELO · fejlövés +1 · ELO-d: 1017”, illetve „Vereség Rupa ellen · −8 ELO · fejlövés −1 ·
+      ELO-d: 984”. Előtte „ELO: 1017 [+8 győzelem · +1 fejlövés] · Ленгер ellen” volt, de a tulajdonos képén (2026-12-09)
+      az „1017 [+8” rész csillagokká vált: valószínűleg a játékos gépén a Steam szövegszűrője a szóközzel, zárójellel, pluszjellel
+      elválasztott számsort (telefonszámnak, linknek nézve) kitakarja. Azóta két szám között mindig szó áll („ELO”,
+      „fejlövés”, „ELO-d”). Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2), nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
       (`GET /cs2-api/<ARENA_LOG_TOKEN>/duels?after=<sorszám>`; a bot a memóriában tartja az utolsó 10 perc párbajait, csak
       SteamID-vel, játékbeli névvel és ELO-val), és a táblán is azonnal frissíti az ELO-t. Az első kéréskor és a bot
       újraindulása után régi párbajt nem ír ki. Üres szervernél nem kérdez. Kikapcsolható: `ShowDuelElo: false`.
