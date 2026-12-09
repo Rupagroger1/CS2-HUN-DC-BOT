@@ -153,7 +153,7 @@ class ArenaSiteStats {
     let duels24 = 0;
     let duelsWeek = 0;
     const bump = (map, id, field, value) => {
-      const entry = map.get(id) ?? { delta: 0, wins: 0, losses: 0, duels: 0 };
+      const entry = map.get(id) ?? { delta: 0, wins: 0, losses: 0, duels: 0, all: 0 };
       entry[field] += value;
       map.set(id, entry);
     };
@@ -173,6 +173,9 @@ class ArenaSiteStats {
         duels24 += 1;
         players24.add(row.w);
         players24.add(row.l);
+        // Minden párbaj (a nem számított is) benne van a játékos párbajszámában: a 24 órával korábbi listához mind le kell vonni.
+        bump(day, row.w, 'all', 1);
+        bump(day, row.l, 'all', 1);
         if (row.rated) {
           bump(day, row.w, 'delta', row.gain);
           bump(day, row.w, 'duels', 1);
@@ -186,7 +189,7 @@ class ArenaSiteStats {
     const previous = ranked
       .map((player) => {
         const entry = day.get(player.steamId64);
-        const duelsBefore = player.duels - (entry?.duels ?? 0);
+        const duelsBefore = player.duels - (entry?.all ?? 0);
         return { id: player.steamId64, elo: Math.max(0, player.elo - (entry?.delta ?? 0)), wins: player.wins, listed: duelsBefore >= minDuels };
       })
       .filter((player) => player.listed)

@@ -312,7 +312,9 @@ const DAY = 24 * HOUR;
     }
     check('játékosonként a számított győzelmek, a fejlövéses győzelmek és a legtöbb győzelmet hozó fegyver',
       problems.length === 0 && weaponChecks >= 3, JSON.stringify({ problems, weaponChecks }));
-    check('Echo kései egy fegyvernek számítanak', season.players.get(ID(5))?.weapon === 'knife' && season.players.get(ID(5))?.weaponWins === 3,
+    // Echo késes győzelmei (karambit, bayonet) a naplóból: a nagy különbség miatt nem számított győzelem kimarad (2026-12-09).
+    const echoKnives = log.filter((row) => row.rated && row.w === ID(5) && weaponKey(row.weapon) === 'knife').length;
+    check('Echo kései egy fegyvernek számítanak', echoKnives >= 2 && season.players.get(ID(5))?.weapon === 'knife' && season.players.get(ID(5))?.weaponWins === echoKnives,
       JSON.stringify(season.players.get(ID(5))));
   });
 

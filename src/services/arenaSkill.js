@@ -26,7 +26,7 @@
 //      első 10 számított párbajban: két fiók egymás ellen nem tudja egymást felhúzni (naponta vagy hetente 10
 //      párbajjal sem; enélkül egy hónap alatt ~850-ig lehetett volna, rating-sim.js).
 //   - Fejlövés: +1, a vesztestől (nullaösszegű). Győzelmi sorozat bónusza nincs (a volatilitás követi a valódi
-//     fejlődést). A győzelem legalább +1, ha a győztes esélye 75% alatt volt (egy sokkal gyengébb ellen 0 is lehet).
+//     fejlődést). A győzelem legalább +1, ha a győztes esélye 85% alatt volt; 85%-tól a párbaj nem számít (mismatch).
 // - A meglévő játékosok tudásértéke az első párbajukkor a mostani ELO-jukból indul, a bizonytalanság a párbajaik
 //   számából (initialSkill): senki ELO-ja és rangja nem változik az átálláskor.
 
@@ -51,7 +51,15 @@ const PULL_UP_MAX = 60;
 const PULL_DOWN_MAX = 10;
 // Felzárkózás csak ismert ellenfél ellen: bizonytalanság ≤ 100 → teljes, ≥ 200 → semmi.
 const PULL_SURE_RD = [100, 200];
-const MIN_GAIN_BELOW = 0.75;
+// A számított győzelem mindig legalább +1 (2026-12-09: eddig 75% alatt; a nagy különbségű párbaj azóta nem számít, lásd
+// MISMATCH_SHARE, így a 75–85%-os sávban sem lehet 0 a győzelem).
+const MIN_GAIN_BELOW = 0.85;
+// Nagy különbség (a tulajdonos döntése, 2026-12-09, a top játékosok panasza nyomán: „csomószor nyer, és 0 vagy +1 pontot
+// kap, ha veszít, −17”): ha a párbaj előtt valamelyik fél esélye a két tudásértékből legalább 85% (egyformán ismert
+// játékosoknál ~300 pont különbség), a párbaj nem számít az ELO-ba, egyik irányban sem (a győzelem és a vereség igen).
+// Ok: az esélyes a kerekítés miatt 0-t kapott a győzelemért (a 91%-os esélyű győzelem valódi értéke ~1,4 pont), a
+// vereségért ~14-et vesztett, így az esélyes gyengébb ellenfelek ellen hosszú távon csak veszíthetett.
+const MISMATCH_SHARE = 0.85;
 const HEADSHOT_BONUS = 1;
 // Felzárkózás egy ellenfél ellen: 60 napon belül (a szezon vagy a nullázás óta) csak az első ennyi számított párbajban
 // (a farmolás ellen; a rendszeres játékos ELO-ja már a helyén van, neki a felzárkózás amúgy is ~0). 7 napos ablakkal a
@@ -207,6 +215,13 @@ function oneSided(pairDuels, wins) {
   return n >= ONE_SIDED_DUELS && Math.max(a, n - a) / n >= ONE_SIDED_SHARE;
 }
 
+// Túl nagy-e a különbség (MISMATCH_SHARE): a párbaj előtti esélyek a két tudásértékből (a tétlenséggel nőtt
+// bizonytalansággal; egy még bizonytalan játékosnál az esély közelebb van 50%-hoz, így ritkábban teljesül).
+function mismatch({ winner, loser, now = Date.now() }) {
+  const expected = expectedScore(skillOf(winner, now), skillOf(loser, now));
+  return Math.max(expected, 1 - expected) >= MISMATCH_SHARE;
+}
+
 // A párosításhoz (a plugin): a tudásérték egészre kerekítve.
 function matchRating(player, now = Date.now()) {
   return Math.round(skillOf(player, now).skill);
@@ -225,6 +240,8 @@ module.exports = {
   ONE_SIDED_SHARE,
   ONE_SIDED_WINDOW_MS,
   ONE_SIDED_LONG_WINDOW_MS,
+  MISMATCH_SHARE,
+  MIN_GAIN_BELOW,
   PULL_PAIR_DUELS,
   PULL_PAIR_WINDOW_MS,
   currentRd,
@@ -234,5 +251,6 @@ module.exports = {
   glicko2,
   duelPoints,
   oneSided,
+  mismatch,
   matchRating,
 };

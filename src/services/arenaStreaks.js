@@ -5,7 +5,7 @@
 //   - csak a pontot hozó győzelem viszi tovább (számított párbaj, és a győztes legalább 1 pontot kapott a fejlövés nélkül):
 //     a farmolás elleni szabály miatt nem számított győzelem, és egy teljesen új ellenfél legyőzése (0 pont) nem számít,
 //     így új fiókokkal vagy egy gyengébb ismerős ellen nem lehet sorozatot gyűjteni;
-//   - a számított vereség megszakítja; a nem számított (AFK vagy túl egyoldalú pár) nem.
+//   - a számított vereség megszakítja; a nem számított (AFK, túl egyoldalú pár vagy túl nagy különbség) nem.
 // Jutalom:
 //   - 5, 10, 15 … győzelemnél a játékszerveren mindenki látja (hanggal), és ha valaki legalább 5-ös sorozatot szakít meg,
 //     azt is (game-server/plugin/CS2HUN/DuelFeed.cs);
