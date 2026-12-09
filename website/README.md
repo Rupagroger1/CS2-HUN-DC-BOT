@@ -157,8 +157,8 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 ## Frissítések (`/frissitesek`)
 
 - Az oldal a bot, az 1v1 Aréna és a weboldal újdonságairól szól (2026-11-15 óta; előtte csak a botéról). Legfelül a kiemelt
-  kártya (`.upd-feature`) a következő nagy esemény (most: december 1-jén indul az 1. ELO-szezon, az `/1v1#toplista`-ra mutat;
-  ha lezajlott, cseréld a következő nagy újdonságra). Alatta a **dátumos napló** (`.updlog`, „Legutóbbi frissítések”, a
+  kártya (`.upd-feature`) a mostani vagy következő nagy esemény (most: fut az 1. ELO-szezon, az `/1v1#toplista`-ra mutat;
+  ha jön a következő nagy újdonság, cseréld le). Alatta az **1v1 Aréna heti naplója** (lásd lent), utána a **dátumos napló** (`.updlog`, „Legutóbbi frissítések”, a
   legújabb elöl): dátum (`<time datetime>`), címke (Weboldal / 1v1 Aréna / Bot: `updlog__tag--web|arena|bot`), cím, egy-két
   mondat. A dátumok a git előzményeiből (a PR-ok összevonásának napja); a 2026. november előtti előzmények nincsenek meg, ezért
   a napló november 1-jével kezdődik. Végül „A bot nagy frissítése” (a 6 000. tag ünneplésére): 15 újdonság egyszerű kártyákon
@@ -168,6 +168,14 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   szöveg); ha nagy újdonság, a kiemelt kártyát (`.upd-feature`) is cseréld. A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek
   (`scripts/render-szint-skala.js`, `src/services/cardThemeShop.js`, `data/crates.json`, `src/services/pugManager.js`); ha ott
   változnak, itt is frissíteni kell. Az oldal leírását a `llms.txt` is tartalmazza.
+- **1v1 Aréna – heti napló** (`#arena-naplo`, 2026-12-09, a tulajdonos kérése: „minden héten legyen egy frissítési napló”):
+  hetente egy kártya (`article.weeklog__week`, a legújabb elöl) az előző hét (hétfő–vasárnap, magyar idő) 1v1-es
+  változásairól: a hét száma (ISO), a dátumtartomány (`<time datetime>`), és 4–8 rövid sor (`<b>Cím.</b>` + egy mondat,
+  játékosnyelven, belső részletek nélkül). A még tartó hét címkéje „folyamatban” (`.weeklog__live`). Hét, amelyen az
+  1v1-en nem változott semmi, kimarad. **Forrás**: az `audit` ág összevont PR-jai, amelyek a `game-server/`, a
+  `src/services/arena*`, a `src/commands/kihivas.js`, az `/1v1` oldal vagy a játékszerver munkafolyamata fájljaihoz nyúltak
+  (`git log --since … -- <útvonalak>`, a PR-ok leírása). **Hétfőnként** egy ütemezett Claude-munkamenet megírja az előző
+  hetet (PR, összevonás, a telepítés automatikus). 8 hétnél régebbi kártyák törölhetők.
 
 ## Heti toplista (`#heti-toplista`)
 

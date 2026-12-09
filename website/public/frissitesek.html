@@ -47,7 +47,7 @@
         "about": { "@id": "https://cs2hun.hu/#org" },
         "primaryImageOfPage": { "@type": "ImageObject", "url": "https://cs2hun.hu/img/og-frissitesek-3.jpg", "width": 2400, "height": 1260 },
         "breadcrumb": { "@id": "https://cs2hun.hu/frissitesek#breadcrumb" },
-        "dateModified": "2026-11-29"
+        "dateModified": "2026-12-09"
       },
       {
         "@type": "BreadcrumbList",
@@ -62,7 +62,7 @@
   </script>
   <script src="/boot.js?v=c698230a12"></script>
   <link rel="stylesheet" href="/styles.css?v=b48b3a070b">
-  <link rel="stylesheet" href="/updates.css?v=ee58294121">
+  <link rel="stylesheet" href="/updates.css?v=93f0427927">
   <link rel="stylesheet" href="/season.css?v=3e84388531">
   <script src="/site.js?v=33e9833410" defer></script>
 </head>
@@ -167,22 +167,87 @@
       <h1>Mi újság <em>nálunk?</em></h1>
       <p class="doc__lead">A CS2 HUN újdonságai egy helyen: a Discord-bot, az 1v1 Aréna szerver és a weboldal frissítései, a legújabbal kezdve.</p>
 
-      <!-- Kiemelt: a következő nagy esemény (az 1. ELO-szezon, dec. 1.). Ha lezajlott, cseréld a következő nagy újdonságra
+      <!-- Kiemelt: a mostani nagy esemény (az 1. ELO-szezon fut, dec. 1. óta). Ha jön a következő nagy újdonság, cseréld le
            (README: Frissítések). -->
       <article class="upd-feature panel hud" data-reveal>
         <div class="upd-feature__copy">
-          <p class="kicker">Hamarosan · december 1.</p>
-          <h2>Indul az 1. ELO-szezon</h2>
-          <p>December 1-jén 0:00-kor lezárul a Tesztszezon az 1v1 Aréna szerveren. A végeredményed a profilodon megmarad, utána mindenki 0 ELO-ról, Silver I-ről, tiszta lappal indul az 1. szezon toplistájáért.</p>
+          <p class="kicker">Fut · december 1. óta</p>
+          <h2>Megy az 1. ELO-szezon</h2>
+          <p>December 1-jén lezárult a Tesztszezon az 1v1 Aréna szerveren. A végeredményed a profilodon megmaradt, az 1. szezonban mindenki 0 ELO-ról, Silver I-ről, tiszta lappal indult a toplistáért.</p>
           <a class="btn btn--primary" href="/1v1#toplista">Az ELO-toplista <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
         <ul class="upd-feature__list">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span><b>Visszaszámlálás</b> az 1v1 oldalon és a Toplisták oldalon</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span><b>A Tesztszezon helyezésed</b> a játékosprofilodon megmarad</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg><span><b>Új toplista:</b> mindenki 0 ELO-ról indul (Silver I), 0 alá senki nem eshet</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg><span><b>Heti királyok:</b> a hét sorozat- és fejlövéskirálya 1000-1000 kreditet kap</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span><b>A Tesztszezon helyezésed</b> a játékosprofilodon megmaradt</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span><b>Gyors párosítás:</b> senki sem vár 4,5 mp-nél tovább ellenfélre</span></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-crosshair"/></svg><span><b>Minden párbaj számít,</b> +1 ELO a fejlövéses győzelemért</span></li>
         </ul>
       </article>
+
+      <!-- 1v1 Aréna – heti napló (2026-12-09, a tulajdonos kérése): minden hétfőn egy bejegyzés az előző hét (hétfő–vasárnap)
+           1v1-es változásairól, a legújabb elöl. Új hét: másolj le egy article.weeklog__week-et a lista elejére (hét száma,
+           dátum, 4–8 rövid sor: félkövér cím + egy mondat). Lásd README: Frissítések → Heti napló. -->
+      <section class="weeklog" id="arena-naplo" aria-labelledby="arena-naplo-title">
+        <h2 class="updpage__title" id="arena-naplo-title">1v1 Aréna · heti napló</h2>
+        <p class="updpage__sub">Minden hétfőn összefoglaljuk, mi változott az 1v1 Aréna szerveren az elmúlt héten.</p>
+        <div class="weeklog__list">
+          <article class="weeklog__week" data-reveal>
+            <header class="weeklog__head">
+              <p class="weeklog__num">50. hét</p>
+              <p class="weeklog__range"><time datetime="2026-12-07">dec. 7.</time>–<time datetime="2026-12-13">13.</time> <span class="weeklog__live">folyamatban</span></p>
+            </header>
+            <ul class="weeklog__items">
+              <li><b>Igazságosabb ELO.</b> A rendszer a háttérben a tudásodat is méri, egyenlő ellenfél ellen továbbra is ±8, a fejlövés +1-e a vesztestől jön. Az AFK miatt elvesztett párbaj nem számít.</li>
+              <li><b>Farmolás ellen.</b> Ha egy pár nagyon sokszor játszik egymással, és mindig ugyanaz nyer, a párbajaik nem érnek pontot.</li>
+              <li><b>Gyorsabb párosítás.</b> Senki sem vár 4,5 mp-nél tovább, és a párosító a tudás szerint keres ellenfelet.</li>
+              <li><b>Győzelmi sorozatok.</b> 5, 10, 15… győzelemnél az egész szerver látja, hanggal, és kredit jár (200–1500). Hétfőnként a hét sorozat- és fejlövéskirálya 1000-1000 kreditet kap.</li>
+              <li><b>Erősebb bot.</b> Páratlan létszámnál a beálló bot a legnehezebb fokozaton játszik (ellene nem jár ELO).</li>
+              <li><b>Szavazás számmal.</b> A pályaszavazásnál a <code>!1</code>–<code>!9</code> is működik a chatben.</li>
+              <li><b>Simább szerver.</b> A plugin saját ütemezőt kapott, így megszűnt a hosszú estéken felgyűlő lassulás.</li>
+              <li><b>Új weboldal.</b> Az <a class="textlink textlink--inline" href="/1v1">1v1 oldal</a> teljesen megújult: élő állapot, dobogó, saját statisztikák, a szerver mostani pályái.</li>
+            </ul>
+          </article>
+          <article class="weeklog__week" data-reveal>
+            <header class="weeklog__head">
+              <p class="weeklog__num">49. hét</p>
+              <p class="weeklog__range"><time datetime="2026-11-30">nov. 30.</time>–<time datetime="2026-12-06">dec. 6.</time></p>
+            </header>
+            <ul class="weeklog__items">
+              <li><b>Nyilvános nyitás.</b> Indult az 1. ELO-szezon: mindenki 0 ELO-ról, Silver I-ről, és verseny-felhívás ment ki a Discordon.</li>
+              <li><b>Rangok.</b> Az elején gyorsan lehet lépni, utána fokozatosan nehezedik, mint a játékban. A rangvédelem miatt nem esel vissza azonnal, a ranglépést hang és animáció jelzi.</li>
+              <li><b>15 perces pályák.</b> A pálya végén mindenki szavaz, és a mostani pálya is maradhat (+15 perc). A gyűjtemény minden pályája választható.</li>
+              <li><b>Új körök.</b> Bekerült az R8 Revolver-kör, a Zeus-kör ritkább lett, a pisztolykörökben nincs páncél, így egy fejlövés elég.</li>
+              <li><b>Párosítás.</b> Kevesebb visszavágó ugyanazzal az ellenféllel, és az arénák is váltakoznak.</li>
+              <li><b>Javítások.</b> Nincs többé beragadás a pálya alatti kezdődobozba, és a kör fegyvere van a kezedben, nem a kés.</li>
+              <li><b>Kényelem.</b> Egységes menük (W/S, E, választás közben állsz), 30 + 2 hely, és újraindítás előtt 10 mp-es visszaszámlálás a chatben.</li>
+              <li><b>CS2HUN.HU felirat</b> került minden aréna falára.</li>
+            </ul>
+          </article>
+          <article class="weeklog__week" data-reveal>
+            <header class="weeklog__head">
+              <p class="weeklog__num">47. hét</p>
+              <p class="weeklog__range"><time datetime="2026-11-16">nov. 16.</time>–<time datetime="2026-11-22">22.</time></p>
+            </header>
+            <ul class="weeklog__items">
+              <li><b>/kihívás.</b> Párbaj-sorozatra hívhatsz ki valakit a Discordon, kreditben a tét, a meccs a szerveren zajlik.</li>
+              <li><b>/párosítás.</b> A Discord- és a Steam-fiókodat hivatalos Steam-belépéssel kötheted össze.</li>
+              <li><b>Kártya a parancs helyett.</b> Az <code>/1v1</code> parancs megszűnt: az aréna állapota, toplistája és a profilod a Discord-kártyán és a weboldalon látszik.</li>
+            </ul>
+          </article>
+          <article class="weeklog__week" data-reveal>
+            <header class="weeklog__head">
+              <p class="weeklog__num">46. hét</p>
+              <p class="weeklog__range"><time datetime="2026-11-09">nov. 9.</time>–<time datetime="2026-11-15">15.</time></p>
+            </header>
+            <ul class="weeklog__items">
+              <li><b>ELO-szezonok.</b> Kiderült, hogy december 1-jén indul az 1. szezon, a tesztidőszak „Tesztszezon” néven megmarad.</li>
+              <li><b>Foglalt helyek.</b> A VIP-eknek és az adminoknak saját helyük van, a VIP-jelvény a weboldalon is látszik.</li>
+              <li><b>Téli hangulat.</b> Jégkék párbajfejléc és ünnepi chatsor a szerveren.</li>
+              <li><b>Olvasható pályanevek</b> a Discord-kártyán és a weboldalon.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
 
       <!-- Dátumos napló, a legújabb elöl. Új bejegyzés: másolj le egy li-t a lista elejére (dátum, címke: Weboldal /
            1v1 Aréna / Bot, cím, egy-két mondat). -->
