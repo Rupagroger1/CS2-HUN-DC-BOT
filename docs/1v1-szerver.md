@@ -451,10 +451,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           súlya szerint: **Rifle** ~72% (AK-47 22, M4A1-S 11, M4A4 11, AWP 17, SSG 08 17; csak a rifle, pisztoly
           nélkül), **Pistol** ~11% (USP-S, Desert Eagle, Glock-18, 4–4; csak a pisztoly), **Desert Eagle-kör** ~9% (10; a
           Pistol körök Desert Eagle-jével együtt a Desert Eagle összesen ugyanannyiszor jön, mint eddig), kés ~5%,
-          **R8 Revolver-kör** ~3% (3; csak R8 Revolver, késsel), Zeus ~1% (1; csak Zeus, kés nélkül: `Knife: false`; a
-          tulajdonos, 2026-11-09: „a zeus körökben kés is van nálad, ez hiba”). 2026-12-04, a tulajdonos: „Kevesebb legyen a
-          különleges zeus kör és add hozzá különleges körként a R8 Revolver köröket is”: a Zeus súlya 3-ról 1-re csökkent, az
-          R8 Revolver-kör új (a Rifle esélye így ~72%, ahogy eddig).
+          **R8 Revolver-kör** ~3% (3; csak R8 Revolver, késsel). 2026-12-04, a tulajdonos: „Kevesebb legyen a különleges zeus
+          kör és add hozzá különleges körként a R8 Revolver köröket is”: az R8 Revolver-kör új. **Zeus-kör nincs** (2026-12-09,
+          a tulajdonos: „a zeus köröket vedd ki teljesen nem kell zeus mostantól”; előtte ~1%): a sorsolás és a `!guns` egy
+          régi szerveroldali kör-lista Zeus-körét is kihagyja (`ArenaWeapons.ActiveRounds`), és ha valakihez mégis Zeus
+          kerülne, a plugin elveszi (`EnforceLoadout`).
           Utána a kategórián belül egy fegyver, amit mindkét játékos bekapcsolt (`!guns`, lent). Más lőfegyver nincs.
           Páncél, sisak (`ArenaLoadout.cs`), a Pistol körök kivételével: ott nincs páncél és sisak (2026-12-05, a tulajdonos:
           „A pisztoly körökben ne legyen pajzs, tehát egy fejlövés legyen elég”; a USP-S és a Glock-18 fejlövése sisakkal nem
@@ -509,8 +510,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           „lastinv”-et küld (előző tárgy elő), kesztyű-skinnél 0,08 mp múlva még egyet – az első a kést veszi elő, a második
           vissza a fegyvert („kés először” és „kétszer veszi elő”). Ezért embernél fegyveres körben először csak a kör fegyvere
           van nála (a „lastinv”-nek nincs mire váltania), a kés 1 mp múlva jön csendben (`LateKnife`, `RedeployWeapon`; a
-          kés-őr ismeri, így ha a játékos maga veszi elő, nem váltunk vissza). Késkörben a kés az egyetlen tárgy, a Zeus-körben
-          nincs kés, botnál nincs késleltetés. Ezután 751 kiosztásból 2-szer került mégis kés a kézbe, mindkétszer a kés
+          kés-őr ismeri, így ha a játékos maga veszi elő, nem váltunk vissza). Késkörben a kés az egyetlen tárgy, botnál nincs
+          késleltetés. Ezután 751 kiosztásból 2-szer került mégis kés a kézbe, mindkétszer a kés
           érkezésekor (a játékos gépe a korábban választott kést vette újra elő): ezért 0,5 mp-nél a gépnek a kör fegyverének
           helye megy (`slot1`/`slot2`; a kézben lévő fegyvert nem húzza elő újra, csak a választást írja át), és a kés-őr
           0,05 mp-enként néz (korábban 0,15). Ezután 337 kiosztásból 5 eset maradt, mind ugyanannál a játékosnál, mind 1061
@@ -518,37 +519,49 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           fegyverének helye megy (a kézben lévő fegyvernél nem csinál semmit), így a visszaváltás nem a kés-őrre vár.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
-        - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés-, a Zeus- és (2026-12-04 óta) az R8 Revolver-kör a
-          `!guns` harmadik kategóriája (`Category: "egyeb"`), egyenként kikapcsolható. Saját kulcsuk van (`Key`:
-          `round_deagle`, `round_knife`, `round_zeus`, `round_revolver`), így a Desert Eagle-kör a Pistol kör Desert Eagle-jétől külön kapcsolható. A sorsolásban mindegyik
-          önálló csoport: aki a Zeus-kört kikapcsolja, annál a Zeus-kör esélye arányosan oszlik el az összes többi kör
-          között (pl. a Rifle ~72%-ról ~74%-ra nő);
+        - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a
+          `!guns` harmadik kategóriája (`Category: "egyeb"`), egyenként kikapcsolható (a Zeus-kör 2026-12-09-ig volt itt).
+          Saját kulcsuk van (`Key`: `round_deagle`, `round_knife`, `round_revolver`), így a Desert Eagle-kör a Pistol kör
+          Desert Eagle-jétől külön kapcsolható. A sorsolásban mindegyik önálló csoport: aki a késkört kikapcsolja, annál a
+          késkör esélye arányosan oszlik el az összes többi kör között (pl. a Rifle ~72%-ról ~76%-ra nő);
         - **fegyverválasztó: `!guns`** (`!fegyver`, `!rounds` is; `WeaponMenu.cs`, `ArenaWeapons.cs`; a tulajdonos kérése,
           2026-11-09: „a játékosok saját maguk választhassák ki, hogy az egyes kategóriákon belül mely fegyverekkel
           szeretnének játszani … lehessen akár egyetlen konkrét fegyvert is kiválasztani”):
-          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 bekapcsolva”, „PISTOL – 3/3 …”, „EGYÉB KÖRÖK – 4/4 …”,
+          - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 bekapcsolva”, „PISTOL – 3/3 …”, „EGYÉB KÖRÖK – 3/3 …”,
             „Alapértelmezés (minden be)”; a kategóriában „Összes bekapcsolása”, „Összes kikapcsolása”, a fegyverek és
-            körök egyenként „[BE] AK-47” / „[KI] Zeus-kör”, „« Vissza”. Minden változás után a menü frissül („– mentve” a
+            körök egyenként „[BE] AK-47” / „[KI] Késkör”, „« Vissza”. Minden változás után a menü frissül („– mentve” a
             címben), és a chatben egy sor mondja meg, mi maradt bekapcsolva (pl. „Mentve. RIFLE: AK-47, AWP bekapcsolva. A
             következő párbajtól érvényes.”);
-          - alapból mindenkinél minden be; aki egy kategóriában mindent kikapcsol, ilyen kört nem kap;
+          - alapból mindenkinél minden be; aki egy kategóriában mindent kikapcsol, ilyen kört nem kap. Mindent kikapcsolni
+            nem lehet (2026-12-09): ha a kattintás után egy kör sem maradna, a választás nem mentődik („Legalább egy kör
+            maradjon bekapcsolva”);
           - a párbaj fegyvere a két játékos **közösen bekapcsolt** fegyverei közül jön (mindketten ugyanazt kapják). A
             kategóriák esélye ettől nem változik: aki a Rifle-ben csak az AWP-t hagyja, a Rifle körökben mindig AWP-t kap.
             Ha nincs közös fegyver egy kategóriában, abból a kategóriából nem jön kör annál a párnál;
+          - **közös kör nélkül** (2026-12-09, a tulajdonos: „ha kikapcsolnak adott köröket mondjuk zeus, ssg akkor tényleg ne
+            dobjon be olyan köröket, mert mostmár többen is szóltak”): az ok az volt, hogy ha két játékosnak egyáltalán
+            nem volt közös bekapcsolt köre (pl. az egyik csak AK-47-et, a másik csak AWP-t hagyott), a plugin az összes
+            körből sorsolt, a kikapcsoltakat is beleértve. Azóta (`ArenaLoadouts.ChooseRound`): a **párosító** az ilyen
+            párt `IncompatiblePenalty`-val (500, mint egy 500 ELO-s különbség) drágábbnak veszi, így ha van más szabad
+            ellenfél, azt kapják (a várakozás nem nő); ha mégis összekerülnek, a kör véletlenül **az egyikük bekapcsolt
+            köreiből** jön (sosem olyan, amit mindketten kikapcsoltak), és a másik egy chat-sort kap: „X és te nem
+            kapcsoltatok be közös kört (!guns), ezért ez a kör az ő választásából jött.” (ugyanazzal az ellenféllel 10
+            percenként legfeljebb egyszer). Kamu adatos próba: 3000 véletlen beállításpárral egyszer sem jött a választás
+            által nem engedett kör (`scripts/arena-core-test`);
           - mentés: `plugins/CS2HUN/weapon-prefs.json` (SteamID → a kikapcsolt fegyverek és egyéb körök), változáskor, 2 mp-es
             késleltetéssel; indításkor egyszer beolvasva. Kilépés, visszalépés, pályaváltás, újraindítás és
             újratelepítés után is megmarad (a telepítő nem írja felül). Adatbázis nem kell;
           - szerveroldali ellenőrzés: ha a párbajozóhoz bármilyen úton a párbaj fegyverén kívüli lőfegyver kerül
             (felvétel, más plugin), a plugin a következő képkockán elveszi (a tárgy azonosítója szerint: az M4A1-S és az
             M4A4, az USP-S és a P2000 is külön számít), és percenként legfeljebb egyszer a naplóba írja („… a párbajon
-            kívüli fegyvert kapott …; elvéve”). A gránátok és a Zeus maradnak, a kés is, kivéve a Zeus-kört (ott a
-            WeaponPaints által újra adott kést is elveszi). Vásárolni amúgy sem lehet
+            kívüli fegyvert kapott …; elvéve”). A gránátok maradnak, a kés is, kivéve a kés nélküli kört (ott a
+            WeaponPaints által újra adott kést is elveszi); Zeust 2026-12-09 óta senki sem tarthat meg. Vásárolni amúgy sem lehet
             (`mp_buytime 0`), és a halott fegyvere nem esik le (`mp_death_drop_gun 0`);
           - új fegyver vagy kategória: egy új kör az `Arena.Rounds`-ban (`Category` = pl. `smg`), kódváltozás nélkül
             megjelenik a menüben;
         - **különleges kör** (ritkán, a tulajdonos ötlete): AWP- és SSG 08-párbajban 20% eséllyel **noscope** (a távcső nem
           nyílik ki: a fegyver másodlagos lövése minden képkockán későbbre tolva), lőfegyveres párbajban 7% eséllyel **csak
-          fejlövés** (más találat nem sebez; kés- és Zeus-körben nincs). Állítható: `Arena.NoScopeChance`,
+          fejlövés** (más találat nem sebez; késkörben nincs). Állítható: `Arena.NoScopeChance`,
           `Arena.HeadshotOnlyChance` (0 = soha). A „csak fejlövés” körben a győzelemért **nem jár +1 fejlövés-bónusz**
           (2026-11-10, átnézés; ott minden győzelem fejlövés): két ember párbajának elején a plugin szól a botnak
           (`POST <ApiBase>/duel`, `type: start`, `headshotOnly`), és a bot az ölésnél ennek alapján dönt. 2026-12-05 óta a
@@ -623,8 +636,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             CS2 akkor az „Ellenfél” sort nem mutatta, csak az „ARÉNA 1 · USP-S” sort (2026-11-10 és 11-11, a tulajdonos képei),
             pedig a szerver elküldte; a fejléccel kezdődő különleges kártyán ugyanez a sor mindig látszott. (Az első
             próbálkozás, a sor árnyalatának másodpercenkénti változtatása, nem segített, kikerült.);
-          - **egyedi kör** (noscope, csak fejlövés, kés, Zeus, R8 Revolver): a kör neve nagyban („REVOLVER-KÖR” …;
-            2026-12-05-ig fölötte „KÜLÖNLEGES KÖR”, alatta az aréna és a fegyver is), a kör saját színével (noscope piros, fejlövés narancs, kés kék, Zeus sárga, R8 zöld;
+          - **egyedi kör** (noscope, csak fejlövés, kés, R8 Revolver; a Zeus-kör 2026-12-09-ig): a kör neve nagyban („REVOLVER-KÖR” …;
+            2026-12-05-ig fölötte „KÜLÖNLEGES KÖR”, alatta az aréna és a fegyver is), a kör saját színével (noscope piros, fejlövés narancs, kés kék, R8 zöld;
             ha az R8-kör „csak fejlövés” is, a fejlövés-kártya jön); magyarázó mondat nincs (2026-11-10, a tulajdonos:
             „A távcső nem nyílik – csípőből lőj! … meg az ehhez hasonló szövegeket töröld, felesleges”). A név fehérből
             a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet; 1 mp-cel tovább kint marad (2026-12-05-ig 2-vel), és egy

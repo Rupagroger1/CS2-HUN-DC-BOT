@@ -509,7 +509,9 @@ public sealed partial class CS2HUNPlugin
         var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaMmr(d.Key)).ToList();
         // A várakozás kezdete: ha a pár mégsem kap arénát, ugyanezzel kerül vissza (lásd StartDuel).
         var since = _matchmaker.Ids.ToDictionary(id => id, id => _matchmaker.SinceOf(id) ?? now);
-        var pairs = _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying, playingElos);
+        // A !guns választás (2026-12-09): akinek nincs közös bekapcsolt köre, azt lehetőleg nem párosítja össze.
+        var pairs = _matchmaker.TakePairs(free + _arenaHolder.Count, now, challengePairs, challengeHold, othersPlaying, playingElos,
+            compatible: (x, y) => ArenaLoadouts.AnyCommon(ArenaRounds, r => AllowsRound(x, r), r => AllowsRound(y, r)));
         // Akik most párt kaptak, azok kijelzett száma (várakozó győztesként) már senkit sem véd: így ha két párbaj egyszerre ér
         // véget, a két új pár az 1-es és 2-es számot kapja, nem a 3-ast (ArenaRules.PairSlot).
         foreach (var (a, b) in pairs)
@@ -717,8 +719,11 @@ public sealed partial class CS2HUNPlugin
             Requeue(playerB, sinceB);
             return;
         }
-        // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül.
-        var round = ArenaLoadouts.PickRound(ArenaRounds, r => BothAllow(a, b, r), Random.Shared);
+        // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül; ha
+        // nincs ilyen, az egyikük bekapcsolt köreiből, és a másik megtudja, miért (TellRoundCompromise).
+        var choice = ArenaLoadouts.ChooseRound(ArenaRounds, r => AllowsRound(a, r), r => AllowsRound(b, r), Random.Shared);
+        var round = choice.Round;
+        TellRoundCompromise(choice, playerA, playerB);
         var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
         var duel = new ArenaDuel { Arena = arena, Slot = slot, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs };
         _arenaLastUsed[arena.Number] = ++_arenaUseSeq;
@@ -811,7 +816,7 @@ public sealed partial class CS2HUNPlugin
             // Sorrend: (kés,) pisztoly, elsődleges fegyver (ArenaRules.GiveOrder). Hogy mi kerül kézbe, azt nem a sorrend
             // dönti el (2026-12-06, élesben mérve: a kés így is, úgy is a kézbe került): a skinplugin „lastinv”-je volt az
             // ok, ezért embernél a kés később jön (RedeployWeapon).
-            // Kés minden körben, a Zeus-kört kivéve (ott csak a Zeus). Mindkét játékos ugyanazt kapja (ArenaLoadout.cs).
+            // Kés minden körben (a kör Knife beállítása szerint). Mindkét játékos ugyanazt kapja (ArenaLoadout.cs).
             // Embernél fegyveres körben a kés 1 mp-cel később jön (LateKnife, lásd RedeployWeapon).
             foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife && !LateKnife(player, loadout)))
             {
@@ -849,7 +854,7 @@ public sealed partial class CS2HUNPlugin
     // plugin elveszi a játék adta fegyvereket, és odaadja a kör fegyverét; közben a skinplugin (WeaponPaints) is cseréli a
     // fegyvert, és a kézben tartott fegyver mozdulata a régi maradhat. Ezért kicsivel utána a kés kerül elő, majd a kör
     // fegyvere: a játék rendesen előhúzza, a saját mozdulatával. Csak embernél, és csak ha ugyanaz a párbaj megy még; a
-    // késkörben (nincs más fegyver) és a Zeus-körben (nincs kés) nem kell. Ugyanez a végén a kör fegyverét teszi kézbe akkor is,
+    // késkörben (nincs más fegyver) és kés nélküli körben nem kell. Ugyanez a végén a kör fegyverét teszi kézbe akkor is,
     // ha a játék a kést vette elő (a tulajdonos: „sokszor egyből a kést veszi elő a rifle körökben is”).
     private void RedeployWeapon(CCSPlayerController player, ArenaDuel duel, ArenaLoadout loadout)
     {
@@ -1208,7 +1213,7 @@ public sealed partial class CS2HUNPlugin
     }
 
     // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3 · AWP”, „Ellenfél: Matyi (1042 ELO)”; különleges körnél (noscope,
-    // csak fejlövés, kés, Zeus, R8 Revolver) fölötte a kör neve animálva, és egy rövid hang. Kint marad (Arena.InfoSeconds), amíg a párbaj
+    // csak fejlövés, kés, R8 Revolver) fölötte a kör neve animálva, és egy rövid hang. Kint marad (Arena.InfoSeconds), amíg a párbaj
     // tart; ha közben véget ér, vagy a játékos menüt nyit (!guns, !ws), megáll, hogy ne takarja a következőt.
     private void ShowDuelCard(CCSPlayerController player, ArenaDuel duel, int arenaNumber, ulong opponent)
     {
@@ -1227,7 +1232,6 @@ public sealed partial class CS2HUNPlugin
             DuelKind.NoScope => Special("noscope"),
             DuelKind.HeadshotOnly => Special("headshot"),
             DuelKind.Knife => Special("knife"),
-            DuelKind.Zeus => Special("zeus"),
             DuelKind.Revolver => Special("revolver"),
             _ => null,
         };

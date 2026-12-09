@@ -67,7 +67,7 @@ function buildTexts({ address, pageUrl } = {}, { endMs = CONTEST_END_MS } = {}) 
     '### Miért lesz a kedvenced',
     '⚡ **Nincs várakozás:** a párbaj végén azonnal jön az új ellenfél, nincs halott idő.',
     '📈 **Saját ELO és rangok** Silver I-től Global Elite-ig, ranglépés-animációval és élő toplistával.',
-    '🎯 **Különleges körök:** noscope, csak fejlövés, kés, Zeus és R8 – sosem ugyanaz.',
+    '🎯 **Különleges körök:** noscope, csak fejlövés, kés és R8 – sosem ugyanaz.',
     '🔫 **A te fegyvereid:** `!guns` a fegyverválasztás, `!ws` a saját skinjeid.',
     '⚔️ **Kihívás:** a `/kihívás` paranccsal bárkit kihívhatsz egy párbajsorozatra.',
   ].join('\n');

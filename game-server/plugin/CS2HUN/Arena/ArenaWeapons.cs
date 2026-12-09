@@ -8,7 +8,8 @@
 // - A párbaj fegyverét a két játékos közösen engedélyezett fegyverei közül sorsoljuk (ArenaLoadouts.PickRound), így
 //   továbbra is mindketten ugyanazt kapják.
 // - Szerveroldali ellenőrzés: a CS2 minden lőfegyverének azonosítója (Defindex), hogy a párbaj fegyverén kívül más ne
-//   maradhasson a játékosnál (WeaponMenu.cs). A kés, a gránátok és a Zeus nem lőfegyver: azokat nem érinti.
+//   maradhasson a játékosnál (WeaponMenu.cs). A kés és a gránátok nem lőfegyverek: azokat nem érinti; Zeus 2026-12-09 óta
+//   egyáltalán nem maradhat nála.
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 using System.Text.Json;
 
@@ -35,6 +36,10 @@ internal static class ArenaWeapons
 
     public static bool IsGun(int defindex) => GunDefindexes.Contains(defindex);
 
+    // Zeus x27 (2026-12-09 óta nincs Zeus-kör: ha valahonnan mégis kapna, elvesszük).
+    public static bool IsZeus(int defindex, string designerName) =>
+        defindex == 31 || designerName.Contains("taser", StringComparison.OrdinalIgnoreCase);
+
     // Kés (az alap kések, az aranykés és a választható kések, 500–526), vagy a nevében kés / bajonett.
     public static bool IsKnife(int defindex, string designerName) =>
         defindex is 41 or 42 or 59 or (>= 500 and <= 526)
@@ -54,12 +59,19 @@ internal static class ArenaWeapons
         return allowed;
     }
 
-    // A választható körök (0 súlyú kimarad; ha mind 0, mind).
+    // A választható körök (0 súlyú kimarad; ha mind 0, mind). Zeus-kör sosem (2026-12-09, a tulajdonos: „a zeus köröket
+    // vedd ki teljesen”): akkor sem, ha a szerver CS2HUN.json-jában egy régi kör-lista még tartalmazná.
     public static List<ArenaRoundConfig> ActiveRounds(IReadOnlyList<ArenaRoundConfig> rounds)
     {
-        var active = rounds.Where(r => r.Weight > 0).ToList();
-        return active.Count > 0 ? active : rounds.ToList();
+        var usable = rounds.Where(r => !IsZeusRound(r)).ToList();
+        if (usable.Count == 0) usable = ArenaConfig.DefaultRounds();
+        var active = usable.Where(r => r.Weight > 0).ToList();
+        return active.Count > 0 ? active : usable;
     }
+
+    public static bool IsZeusRound(ArenaRoundConfig round) =>
+        string.Equals(round.Key?.Trim(), "round_zeus", StringComparison.OrdinalIgnoreCase)
+        || new[] { round.T, round.Ct, round.TSecondary, round.CtSecondary }.Any(w => string.Equals(w?.Trim(), "weapon_taser", StringComparison.OrdinalIgnoreCase));
 
     public static string CategoryOf(ArenaRoundConfig round) =>
         string.IsNullOrWhiteSpace(round.Category) ? "" : round.Category.Trim().ToLowerInvariant();
@@ -96,7 +108,7 @@ internal static class ArenaWeapons
     public static string MenuName(string weapon) => ArenaLoadouts.WeaponName(new ArenaLoadout(weapon.ToLowerInvariant(), "", ArenaSpecial.None));
 }
 
-// A játékosok fegyverválasztása: SteamID → a kikapcsolt fegyverek (és egyéb körök, pl. „round_zeus”). Aki nem állított semmit, annál minden be van
+// A játékosok fegyverválasztása: SteamID → a kikapcsolt fegyverek (és egyéb körök, pl. „round_knife”). Aki nem állított semmit, annál minden be van
 // kapcsolva (nincs bejegyzése). A fájl (plugins/CS2HUN/weapon-prefs.json) csak változáskor íródik.
 internal sealed class WeaponPrefs
 {
@@ -140,7 +152,7 @@ internal sealed class WeaponPrefs
         _off.OrderBy(p => p.Key).ToDictionary(p => p.Key.ToString(), p => p.Value.OrderBy(w => w, StringComparer.Ordinal).ToList()),
         new JsonSerializerOptions { WriteIndented = true });
 
-    // Érvényes kulcs: kisbetű, szám, aláhúzás (pl. „weapon_ak47”, „round_zeus”).
+    // Érvényes kulcs: kisbetű, szám, aláhúzás (pl. „weapon_ak47”, „round_knife”).
     private static bool IsPrefKey(string key) =>
         key.Length is >= 3 and <= 40 && key.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
 

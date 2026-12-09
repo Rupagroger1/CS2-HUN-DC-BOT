@@ -4,10 +4,14 @@
 //   véletlenszerűen kapják, de mindig azonos legyen”): a kör T és CT fegyvere közül (pl. M4A1-S / M4A4) véletlenül egy,
 //   és azt mindkét játékos megkapja; ugyanígy a pisztoly.
 // - Különleges kör (ritkán; a tulajdonos ötlete): mesterlövész-fegyvernél (AWP, SSG 08) noscope (nem lehet távcsövezni),
-//   lőfegyveres körben „csak fejlövés” (más találat nem sebez; kés- és Zeus-körben nincs). Az esélyük a CS2HUN.json „Arena”
+//   lőfegyveres körben „csak fejlövés” (más találat nem sebez; késkörben nincs). Az esélyük a CS2HUN.json „Arena”
 //   részében állítható.
 // - A kör a súlya szerinti eséllyel jön (PickRound; ArenaConfig.DefaultRounds: AK-47, M4, AWP, SSG 08, Pistol,
-//   Desert Eagle, néha kés, ritkán Zeus).
+//   Desert Eagle, néha kés és R8 Revolver). Zeus-kör 2026-12-09 óta nincs (a tulajdonos: „nem kell zeus mostantól”).
+// - A két játékos választása (!guns) szerint (ChooseRound, 2026-12-09, a tulajdonos: „ha kikapcsolnak adott köröket …
+//   tényleg ne dobjon be olyan köröket”): olyan kör, amit valamelyikük kikapcsolt, csak akkor jöhet, ha nincs közös
+//   bekapcsolt körük; akkor is csak az egyikük bekapcsolt köreiből (sosem olyan, amit mindketten kikapcsoltak), és a
+//   játék szól, miért. A párosító (Matchmaker) eleve a közös körrel rendelkező ellenfelet keresi.
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
@@ -18,8 +22,20 @@ internal enum ArenaSpecial
     HeadshotOnly,
 }
 
-// Knife: kap-e kést (a Zeus-körben nem: a tulajdonos, 2026-11-09, „a zeus körökben kés is van nálad, ez hiba”).
+// Knife: kap-e kést (a kör beállítása; 2026-12-09 óta minden alapkörben van).
 internal sealed record ArenaLoadout(string Primary, string Secondary, ArenaSpecial Special, bool Knife = true);
+
+// Kinek a választásából jött a kör: mindkettejükéből (a szokásos), csak az egyikükéből (nincs közös bekapcsolt körük), vagy
+// egyikükéből sem (mindketten mindent kikapcsoltak: a menü ezt már nem engedi, csak régi mentésnél fordulhat elő).
+internal enum RoundAgreement
+{
+    Both,
+    OnlyA,
+    OnlyB,
+    Nobody,
+}
+
+internal sealed record RoundChoice(ArenaRoundConfig Round, RoundAgreement Agreement);
 
 internal static class ArenaLoadouts
 {
@@ -50,12 +66,38 @@ internal static class ArenaLoadouts
     }
 
     // A két játékos fegyverválasztásával (!guns, ArenaWeapons.cs): előbb a csoport (Rifle, Pistol, Desert Eagle-, kés-,
-    // Zeus-kör) a beállított súlyok szerint, utána a csoporton belül egy olyan fegyver, amit mindketten bekapcsoltak
-    // (allowed). A Rifle és a Pistol esélye nem függ attól, hány fegyvert kapcsolt be valaki: aki a Rifle-ben csak az
-    // AWP-t hagyta, a Rifle-körökben mindig AWP-t kap. A kikapcsolt egyéb kör (pl. Zeus) kimarad, az esélye a többi körre
-    // oszlik. Kategória nélküli kör mindig választható. Ha egyik kör sem engedélyezett (mindketten mindent kikapcsoltak), a
-    // választás nélküli sorsolás.
-    public static ArenaRoundConfig PickRound(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowed, Random random)
+    // R8-kör) a beállított súlyok szerint, utána a csoporton belül egy olyan kör, amit mindketten bekapcsoltak. A Rifle és
+    // a Pistol esélye nem függ attól, hány fegyvert kapcsolt be valaki: aki a Rifle-ben csak az AWP-t hagyta, a
+    // Rifle-körökben mindig AWP-t kap. A kikapcsolt egyéb kör kimarad, az esélye a többi körre oszlik.
+    // Ha nincs közös bekapcsolt kör (pl. az egyik csak AK-47-et, a másik csak AWP-t hagyott): 2026-12-09 előtt ilyenkor
+    // bármelyik kör jöhetett, a kikapcsoltak is (Zeus, SSG …: a játékosok panasza). Azóta véletlenül az egyikük választása
+    // dönt (az ő bekapcsolt köreiből, ugyanígy csoportonként), így olyan kör, amit mindketten kikapcsoltak, sosem jön.
+    public static RoundChoice ChooseRound(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowA,
+        Func<ArenaRoundConfig, bool> allowB, Random random)
+    {
+        if (TryPick(rounds, r => allowA(r) && allowB(r), random) is { } both) return new RoundChoice(both, RoundAgreement.Both);
+        var aFirst = random.Next(2) == 0;
+        foreach (var useA in aFirst ? new[] { true, false } : new[] { false, true })
+        {
+            if (TryPick(rounds, useA ? allowA : allowB, random) is { } own)
+            {
+                return new RoundChoice(own, useA ? RoundAgreement.OnlyA : RoundAgreement.OnlyB);
+            }
+        }
+        return new RoundChoice(PickRound(ArenaWeapons.ActiveRounds(rounds), random), RoundAgreement.Nobody);
+    }
+
+    // Egy közös választás (a régi hívóknak és a próbáknak): ha nincs engedélyezett kör, a választás nélküli sorsolás.
+    public static ArenaRoundConfig PickRound(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowed, Random random) =>
+        TryPick(rounds, allowed, random) ?? PickRound(ArenaWeapons.ActiveRounds(rounds), random);
+
+    // Van-e a két játékosnak legalább egy közös bekapcsolt köre (a párosító ezt keresi, Matchmaker).
+    public static bool AnyCommon(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowA, Func<ArenaRoundConfig, bool> allowB) =>
+        ArenaWeapons.ActiveRounds(rounds).Any(r => string.IsNullOrWhiteSpace(r.Category) || (allowA(r) && allowB(r)));
+
+    // Csoportonként a súlyok szerint, csak az engedélyezett körökből; null, ha egy sem engedélyezett. Kategória nélküli
+    // kör mindig engedélyezett.
+    private static ArenaRoundConfig? TryPick(IReadOnlyList<ArenaRoundConfig> rounds, Func<ArenaRoundConfig, bool> allowed, Random random)
     {
         var active = ArenaWeapons.ActiveRounds(rounds);
         var groups = active.Select((round, index) => (Round: round, Key: GroupOf(round, index)))
@@ -63,7 +105,7 @@ internal static class ArenaLoadouts
             .Select(g => (Weight: g.Sum(x => Math.Max(0, x.Round.Weight)), Allowed: g.Select(x => x.Round).Where(r => string.IsNullOrWhiteSpace(r.Category) || allowed(r)).ToList()))
             .Where(g => g.Allowed.Count > 0)
             .ToList();
-        if (groups.Count == 0) return PickRound(rounds, random);
+        if (groups.Count == 0) return null;
         var total = groups.Sum(g => g.Weight);
         var chosen = groups[^1].Allowed;
         if (total <= 0)
@@ -86,9 +128,9 @@ internal static class ArenaLoadouts
         return PickRound(chosen, random);
     }
 
-    // A sorsolás csoportja: a fegyveres kategória (Rifle, Pistol) együtt; a saját kulcsú kör (Desert Eagle-, kés-, Zeus-kör)
-    // és a kategória nélküli kör külön. Így aki a Zeus-kört kikapcsolja, annál a Zeus-kör esélye arányosan oszlik el az
-    // összes többi kör között (nem csak a kés- és a Desert Eagle-kör kapja meg).
+    // A sorsolás csoportja: a fegyveres kategória (Rifle, Pistol) együtt; a saját kulcsú kör (Desert Eagle-, kés-, R8-kör)
+    // és a kategória nélküli kör külön. Így aki pl. a késkört kikapcsolja, annál a késkör esélye arányosan oszlik el az
+    // összes többi kör között (nem csak a Desert Eagle- és az R8-kör kapja meg).
     private static string GroupOf(ArenaRoundConfig round, int index) =>
         string.IsNullOrWhiteSpace(round.Key) && ArenaWeapons.CategoryOf(round) is { Length: > 0 } category ? category : $"#{index}";
 

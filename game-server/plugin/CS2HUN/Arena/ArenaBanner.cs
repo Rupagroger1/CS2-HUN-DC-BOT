@@ -1,12 +1,12 @@
 // A párbaj kártyája a képernyő közepén (a tulajdonos kérései, 2026-11-09: „az egyedi körök legyenek kiemelve középen valami
 // menő animációval”; utána, képpel: „ez a dolog jelenleg buggol, plusz hamar eltűnik … legyen letisztult, komoly, de mégis
 // egyedi … minden új kör elején legyen kiemelve: Aréna 1 – AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket
-// még jobban emeld ki … egyedi kör a kés- és a Zeus-kör is”).
+// még jobban emeld ki … egyedi kör a kés- és a Zeus-kör is”; Zeus-kör 2026-12-09 óta nincs).
 //
 // - Minden párbaj elején: „ARÉNA 3 · AWP”, alatta „Ellenfél: Matyi (1042 ELO)”. Rövid felvillanás (a fegyver neve fehérből
 //   borostyánra vált), utána kint marad (InfoSeconds, alapból 2 mp; különleges körnél 3; 2026-12-05 előtt 4 és 6, a
 //   tulajdonos: „1-2 másodperccel hamarabb tűnjenek el”, aznap később 3 és 4: „1 másodperccel rövidüljön”).
-// - Különleges kör (noscope, csak fejlövés, kés, Zeus, 2026-12-04 óta az R8 Revolver is): csak a kör neve nagyban, a kör
+// - Különleges kör (noscope, csak fejlövés, kés, 2026-12-04 óta az R8 Revolver is): csak a kör neve nagyban, a kör
 //   színében, alatta az ellenfél sora (2026-12-05 óta fejléc és aréna–fegyver sor nélkül). A név színe fehérből a kör színére vált, egyszer fehéren villan, utána fél másodpercenként lüktet (két
 //   árnyalat), 1 mp-cel tovább marad kint, mint a sima kártya. A betűméret végig ugyanaz, hogy a doboz mérete ne
 //   változzon (2026-11-10: a korábbi „kicsiből nagyra nő” belépőnél a doboz is méretet váltott).
@@ -42,7 +42,6 @@ internal enum DuelKind
     NoScope,
     HeadshotOnly,
     Knife,
-    Zeus,
     Revolver,
 }
 
@@ -77,7 +76,6 @@ internal static class ArenaBanner
         ArenaSpecial.NoScope => DuelKind.NoScope,
         ArenaSpecial.HeadshotOnly => DuelKind.HeadshotOnly,
         _ when loadout.Primary.Length == 0 && loadout.Secondary.Length == 0 => DuelKind.Knife,
-        _ when loadout.Primary.Equals("weapon_taser", StringComparison.OrdinalIgnoreCase) => DuelKind.Zeus,
         _ when loadout.Primary.Length == 0 && loadout.Secondary.Equals("weapon_revolver", StringComparison.OrdinalIgnoreCase) => DuelKind.Revolver,
         _ => DuelKind.Normal,
     };
@@ -88,7 +86,6 @@ internal static class ArenaBanner
         DuelKind.NoScope => ("#FF3B3B", "#FF9090"),
         DuelKind.HeadshotOnly => ("#FF7A1A", "#FFB47A"),
         DuelKind.Knife => ("#38BDF8", "#A5E4FF"),
-        DuelKind.Zeus => ("#FFD600", "#FFF08A"),
         DuelKind.Revolver => ("#4ADE80", "#BBF7D0"),
         _ => (Amber, Gold),
     };
