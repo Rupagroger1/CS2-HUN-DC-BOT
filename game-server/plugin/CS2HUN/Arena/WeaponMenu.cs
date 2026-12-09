@@ -9,11 +9,14 @@
 // - Mentés: SteamID szerint a plugins/CS2HUN/weapon-prefs.json-ba (csak a kikapcsolt fegyverek), változáskor, 2 mp-es
 //   késleltetéssel (több kattintás egy írás). Indításkor egyszer olvassa be; kilépés, visszalépés, pályaváltás után is
 //   megmarad. Adatbázis nem kell.
-// - A választás a következő párbajtól érvényes (StartDuel, ArenaLoadouts.PickRound): mindkét játékos ugyanazt a fegyvert
-//   kapja, a közösen bekapcsoltak közül.
+// - A választás a következő párbajtól érvényes (StartDuel, ArenaLoadouts.ChooseRound): mindkét játékos ugyanazt a fegyvert
+//   kapja, a közösen bekapcsoltak közül. 2026-12-09 óta (a tulajdonos: „ha kikapcsolnak adott köröket … tényleg ne dobjon
+//   be olyan köröket”): a párosító a közös körrel rendelkező ellenfelet keresi; ha mégsincs közös kör, a kör az egyikük
+//   bekapcsolt köreiből jön (sosem olyan, amit mindketten kikapcsoltak), és a másik egy chat-sorból megtudja, miért
+//   (előtte ilyenkor bármelyik kör jöhetett, a kikapcsoltak is). Mindent kikapcsolni nem lehet: egy kör bekapcsolva marad.
 // - Szerveroldali ellenőrzés: ha a párbajozóhoz bármilyen úton (felvétel, más plugin) a párbaj fegyverén kívüli lőfegyver
-//   kerül, a következő képkockán elvesszük tőle (EnforceLoadout). A gránátok és a Zeus maradnak, a kés is (a Zeus-kört
-//   kivéve: ott csak Zeus van, a WeaponPaints újra adott kését is elvesszük).
+//   kerül, a következő képkockán elvesszük tőle (EnforceLoadout). A gránátok maradnak, a kés is (kés nélküli körben a
+//   WeaponPaints újra adott kését is elvesszük); Zeust 2026-12-09 óta senki sem tarthat meg (nincs Zeus-kör).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -71,11 +74,27 @@ public sealed partial class CS2HUNPlugin
         return HookResult.Continue;
     }
 
-    // A párbajozók engedélyezése egy körre: kategória nélküli kör mindig, különben ha mindketten bekapcsolták a fegyverét.
-    private bool BothAllow(ulong a, ulong b, ArenaRoundConfig round)
+    // Egy játékos bekapcsolta-e a kört (a bot és aki nem állított semmit: mindent).
+    private bool AllowsRound(ulong player, ArenaRoundConfig round) => _weaponPrefs.Enabled(player, ArenaWeapons.PrefKey(round));
+
+    // Nincs közös bekapcsolt kör: a kör az egyikük választásából jött. Akinek a választása nem számított, annak egy sor a
+    // chatben (ugyanazzal az ellenféllel 10 percenként legfeljebb egyszer, hogy ne ismétlődjön).
+    private readonly Dictionary<(ulong, ulong), long> _compromiseToldAt = new();
+
+    private void TellRoundCompromise(RoundChoice choice, CCSPlayerController a, CCSPlayerController b)
     {
-        var key = ArenaWeapons.PrefKey(round);
-        return _weaponPrefs.Enabled(a, key) && _weaponPrefs.Enabled(b, key);
+        var (told, chooser) = choice.Agreement switch
+        {
+            RoundAgreement.OnlyA => (b, a),
+            RoundAgreement.OnlyB => (a, b),
+            _ => (null, null),
+        };
+        if (told is not { IsValid: true, IsBot: false } || chooser is not { IsValid: true }) return;
+        var key = (ArenaId(told), ArenaId(chooser));
+        var now = NowMs;
+        if (_compromiseToldAt.TryGetValue(key, out var last) && now - last < 600_000) return;
+        _compromiseToldAt[key] = now;
+        told.PrintToChat(Msg("cs2hun.guns_no_common", chooser.PlayerName));
     }
 
     // --- Menü ---------------------------------------------------------------------------------------------------------
@@ -142,7 +161,17 @@ public sealed partial class CS2HUNPlugin
         {
             if (!player.IsValid) return;
             var id = player.SteamID;
-            if (_weaponPrefs.SetAll(id, weapons, on)) ScheduleWeaponPrefsSave();
+            var list = weapons.ToList();
+            var wereOn = list.Where(w => _weaponPrefs.Enabled(id, w)).ToList();
+            var changed = _weaponPrefs.SetAll(id, list, on);
+            // Legalább egy kör maradjon bekapcsolva (2026-12-09): ha minden ki lenne, a választás nem érvényes, visszaáll.
+            if (!on && changed && !ArenaWeapons.ActiveRounds(ArenaRounds).Any(r => string.IsNullOrWhiteSpace(r.Category) || AllowsRound(id, r)))
+            {
+                _weaponPrefs.SetAll(id, wereOn, true);
+                player.PrintToChat(Msg("cs2hun.guns_keep_one"));
+                return;
+            }
+            if (changed) ScheduleWeaponPrefsSave();
             var enabled = category.Weapons.Where(w => _weaponPrefs.Enabled(id, w)).Select(ItemName).ToList();
             var name = CategoryName(category.Id);
             player.PrintToChat(enabled.Count == 0
@@ -223,7 +252,7 @@ public sealed partial class CS2HUNPlugin
     }
 
     // --- Szerveroldali ellenőrzés --------------------------------------------------------------------------------------
-    // A párbaj fegyverén kívüli lőfegyvert elveszi (a gránát és a Zeus marad; a kés is, kivéve a Zeus-kört, ahol nincs kés).
+    // A párbaj fegyverén kívüli lőfegyvert és a Zeust elveszi (a gránát marad; a kés is, kivéve a kés nélküli kört).
     // Percenként egyszer a naplóba írja.
     private void EnforceLoadout(CCSPlayerController player)
     {
@@ -239,7 +268,7 @@ public sealed partial class CS2HUNPlugin
             int defindex = weapon.AttributeManager.Item.ItemDefinitionIndex;
             var forbidden = ArenaWeapons.IsGun(defindex)
                 ? !allowed.Contains(defindex)
-                : !duel.Loadout.Knife && ArenaWeapons.IsKnife(defindex, weapon.DesignerName);
+                : ArenaWeapons.IsZeus(defindex, weapon.DesignerName) || (!duel.Loadout.Knife && ArenaWeapons.IsKnife(defindex, weapon.DesignerName));
             if (!forbidden) continue;
             weapon.AddEntityIOEvent("Kill", weapon, null, "", 0.1f);
             removed.Add(weapon.DesignerName);

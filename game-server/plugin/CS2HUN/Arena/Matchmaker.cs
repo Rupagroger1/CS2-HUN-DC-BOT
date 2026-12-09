@@ -51,6 +51,10 @@
 //     300 fölöttieké 27/33/32/17 → 26/30/27/15%, a kezdő (350 alatt) a profival (850 fölött) 0/4,9/3,6/3,0 →
 //     0/3,9/3,2/2,3%; az átlagos várakozás 1,67/1,50/1,37/0,99 → 1,72/1,62/1,48/1,13 mp, a leghosszabb továbbra is 4,5 mp.
 //     Szűkebb ablakkal tovább javulna a párok különbsége, de 2 mp fölé nőne az átlagos várakozás;
+//   - !guns (2026-12-09, a tulajdonos: „ha kikapcsolnak adott köröket … tényleg ne dobjon be olyan köröket”): akinek nincs
+//     közös bekapcsolt köre (pl. az egyik csak AK-47-et, a másik csak AWP-t hagyott), annak a párja IncompatiblePenalty-val
+//     drágább, így ha van más szabad ellenfél, azt kapja. A várakozást ez nem növeli (a felső határ és a „minél több pár”
+//     marad): ha nincs más, mégis összekerülnek, és a kör az egyikük választásából jön (ArenaLoadouts.ChooseRound);
 //   - legfeljebb annyi párt ad, ahány szabad aréna van (a régebben várakozók párjai előbb);
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
 //     akinek nem jutott ember (2026-11-10, átnézés).
@@ -67,6 +71,8 @@ internal sealed class Matchmaker
     // Egy friss ellenfél „ára” ELO-pontban, aszerint, hány párbajjal korábban volt (a legutóbbi a legdrágább), mindkét
     // játékos listájából összeadva.
     public static readonly int[] RecentPenalty = { 600, 300, 150, 100, 50 };
+    // A közös bekapcsolt kör nélküli pár ára (mint egy 500 ELO-s különbség).
+    public const int IncompatiblePenalty = 500;
     // Senki sem vár ennél tovább, ha van szabad ellenfél: utána a legjobb szabadot kapja (visszavágó, bot, bármilyen ELO).
     // A sorozatban következő visszavágó is legfeljebb ennyit vár (lásd fent).
     public const long MaxWaitMs = 4500;
@@ -87,6 +93,8 @@ internal sealed class Matchmaker
     private sealed record Waiting(ulong Id, int Elo, IReadOnlyList<ulong> Recent, long Since, bool Bot);
 
     private readonly Dictionary<ulong, Waiting> _waiting = new();
+    // Az éppen futó TakePairs-hívás: van-e két játékosnak közös bekapcsolt köre (null: mindenki mindenkivel).
+    private Func<ulong, ulong, bool>? _compatible;
 
     public Matchmaker(long rematchWaitMs = QuickRematchWaitMs) => RematchWaitMs = Math.Clamp(rematchWaitMs, 0, MaxWaitMs);
 
@@ -136,8 +144,9 @@ internal sealed class Matchmaker
     // playingElos: a most párbajozó emberek ELO-ja (a fair párosításhoz: van-e közelebbi, aki hamarosan felszabadul).
     public List<(ulong A, ulong B)> TakePairs(int freeArenas, long now,
         IReadOnlyCollection<(ulong A, ulong B)>? forced = null, IReadOnlySet<ulong>? hold = null, bool othersPlaying = true,
-        IReadOnlyCollection<int>? playingElos = null)
+        IReadOnlyCollection<int>? playingElos = null, Func<ulong, ulong, bool>? compatible = null)
     {
+        _compatible = compatible;
         var pairs = new List<(ulong, ulong)>();
         var taken = new HashSet<ulong>();
         // Előbb a kihívó párok, ha mindketten várakoznak.
@@ -254,8 +263,9 @@ internal sealed class Matchmaker
         return result;
     }
 
-    // A pár „ára”: ELO-különbség + a friss ellenfelek büntetése (kisebb a jobb).
-    private static int Score(Waiting a, Waiting b) => Math.Abs(a.Elo - b.Elo) + Penalty(a, b.Id) + Penalty(b, a.Id);
+    // A pár „ára”: ELO-különbség + a friss ellenfelek büntetése + a közös kör hiánya (kisebb a jobb).
+    private int Score(Waiting a, Waiting b) => Math.Abs(a.Elo - b.Elo) + Penalty(a, b.Id) + Penalty(b, a.Id)
+        + (_compatible != null && !_compatible(a.Id, b.Id) ? IncompatiblePenalty : 0);
 
     private static int Penalty(Waiting w, ulong other)
     {

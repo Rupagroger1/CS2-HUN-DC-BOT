@@ -1,6 +1,6 @@
 // Próba: az összes középső kártya egymás után, magadon (2026-12-05, a tulajdonos: „tökéletes középső kártyáink legyenek”).
 // Csak root admin: !kartyak. Sorban: sima párbaj (ARÉNA 2 · AK-47, ember ellen), sima párbaj bot ellen (Desert Eagle), a
-// különleges körök (noscope, csak fejlövés, kés, Zeus, R8 Revolver), az ellenfélkeresés, a tétlenség és a ranglépés;
+// különleges körök (noscope, csak fejlövés, kés, R8 Revolver), az ellenfélkeresés, a tétlenség és a ranglépés;
 // mindegyik a valódi idejéig (összesen kb. 30 mp). Elsőbbséggel megy: közben a saját párbajod kártyája megvárja.
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
@@ -29,7 +29,6 @@ public sealed partial class CS2HUNPlugin
             ArenaBanner.Frames(human, DuelKind.NoScope, Special("noscope"), seconds),
             ArenaBanner.Frames(bot, DuelKind.HeadshotOnly, Special("headshot"), seconds),
             ArenaBanner.Frames(human, DuelKind.Knife, Special("knife"), seconds),
-            ArenaBanner.Frames(bot, DuelKind.Zeus, Special("zeus"), seconds),
             ArenaBanner.Frames(human, DuelKind.Revolver, Special("revolver"), seconds),
             ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting"].Value, 3),
             new[] { new BannerFrame(0, Localizer["cs2hun.arena_idle_center"].Value, 3) },
