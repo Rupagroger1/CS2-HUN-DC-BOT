@@ -50,6 +50,7 @@
   "cs2hun.rankup_chat": "{gold}RANK UP!{default} Your new rank: {lime}{0}{default} (was: {silver}{1}{default})",
   "cs2hun.duel_unrated": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen naponta {lime}{1}{default} párbaj számít.",
   "cs2hun.duel_unrated_onesided": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: egymás ellen túl egyoldalú az állás (az utóbbi 10+ párbajból legalább 80% ugyanazé).",
+  "cs2hun.duel_unrated_gap": "Ez a párbaj {gold}{0}{default} ellen nem számított az ELO-ba: túl nagy köztetek a különbség (az egyik fél esélye 85% fölött), így se nem kap, se nem veszít pontot senki.",
   "cs2hun.streak_announce": "{gold}{0}{default} {lime}{1} győzelmes sorozaton{default} van! Ki állítja meg?",
   "cs2hun.streak_progress": "Győzelmi sorozat: {lime}{0}{default} (az egész szerver {lime}{1}{default} győzelemnél látja)",
   "cs2hun.streak_credits": "{lime}+{0} kredit{default} jár a sorozatodért ({gold}{1}{default} győzelem egymás után), a Discordon jóváírva.",

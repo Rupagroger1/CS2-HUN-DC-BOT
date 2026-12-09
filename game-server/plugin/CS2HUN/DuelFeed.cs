@@ -160,8 +160,14 @@ public sealed partial class CS2HUNPlugin
         }
         if (!duel.Rated)
         {
-            // ELO 3: a farmolás elleni szabály (24 órán vagy 7 napon belül legalább 10 párbajból 80% ugyanazé).
-            var key = duel.UnratedReason == "one-sided" ? "cs2hun.duel_unrated_onesided" : "cs2hun.duel_unrated";
+            // ELO 3: a farmolás elleni szabály (24 órán vagy 7 napon belül legalább 10 párbajból 80% ugyanazé), illetve
+            // a túl nagy különbség (valamelyik fél esélye legalább 85%): ilyenkor egyik irányban sem mozdul az ELO.
+            var key = duel.UnratedReason switch
+            {
+                "one-sided" => "cs2hun.duel_unrated_onesided",
+                "gap" => "cs2hun.duel_unrated_gap",
+                _ => "cs2hun.duel_unrated",
+            };
             winner?.PrintToChat(Msg(key, loserName, pairLimit));
             loser?.PrintToChat(Msg(key, winnerName, pairLimit));
             UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true, null);

@@ -281,7 +281,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const next = await ingest.ingestText([world('Round_Start'), kill(players.anna(), players.bela())].join('\n'));
     check('24 óra múlva újra számít', next[0]?.rated === true && Number((await playerRow(ID.anna)).elo) > beforeAnna, JSON.stringify(next));
     const other = await ingest.ingestText(kill(players.anna(), players.dani()));
-    check('más ellenféllel közben is számít', other[0]?.rated === true);
+    // Dani új játékos: Anna (1000) ellen a nagy különbség miatt nem számíthat ('gap', 2026-12-09), de a párkorlát nem fogja.
+    check('más ellenféllel közben a párkorlát nem fogja', other[0]?.status === 'recorded' && other[0]?.unratedReason !== 'pair-limit', JSON.stringify(other));
   });
 
   await section('E2b rangok és rangvédelem (2026-12-05: fokozatos sávok, 40 → 150 pont; 25 pont védelem)', async () => {
@@ -1506,7 +1507,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       const second = await runLaunchResetOnce({ ...fakeClient, arenaRatings: restarted6 });
       const bela6 = await raw().get('SELECT elo, wins FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g6, ID.bela);
       check('nyitási nullázás: a következő újraindításkor már nem fut le (a nyitás utáni párbaj megmarad)',
-        second.status === 'already-done' && Number(bela6.wins) === 1 && Number(bela6.elo) > 0, JSON.stringify({ second, bela6 }));
+        second.status === 'already-done' && Number(bela6.wins) === 1, JSON.stringify({ second, bela6 }));
       const g7 = `${guildId}-kezi-utan`;
       const r7 = new ArenaRatings({ guildId: g7, seasonStart: String(Date.now() - 120_000), backup: async () => {} });
       await r7.ensureSeason();
@@ -1560,15 +1561,16 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       farm.push(await r.recordDuel({ winner: { steamId64: farmer, name: 'Farm I' }, loser: { steamId64: alt, name: 'Farm II' }, weapon: 'deagle', headshot: true, eventKey: `farm-${i}` }));
     }
     const farmRow = await row(farmer);
-    check('farmolás (két friss fiók, 129–0): csak az első 10 számít, a győztes ELO-ja 250 alatt (ELO 2: ~490), a győzelmek mind bekerülnek',
-      farm.slice(0, 10).every((x) => x.rated) && farm.slice(10).every((x) => !x.rated && x.unratedReason === 'one-sided')
-      && Number(farmRow.elo) < 250 && Number(farmRow.wins) === 129, `${farmRow.elo} ELO, ${farmRow.wins} győzelem`);
+    // 2026-12-09 óta a nagy különbség szabálya ('gap') már a 10. előtt megállítja: amint a győztes tudásértéke elhúz.
+    check('farmolás (két friss fiók, 129–0): legfeljebb az első 10 számít, utána egyoldalú vagy nagy különbség, a győztes ELO-ja 250 alatt (ELO 2: ~490), a győzelmek mind bekerülnek',
+      farm.filter((x) => x.rated).length <= 10 && farm.slice(10).every((x) => !x.rated && ['one-sided', 'gap'].includes(x.unratedReason))
+      && Number(farmRow.elo) < 250 && Number(farmRow.wins) === 129, `${farmRow.elo} ELO, ${farmRow.wins} győzelem, számított: ${farm.filter((x) => x.rated).length}`);
     await env.advance(25 * 60 * 60 * 1000);
     const nextDay = await r.recordDuel({ winner: { steamId64: farmer, name: 'Farm I' }, loser: { steamId64: alt, name: 'Farm II' }, weapon: 'deagle', eventKey: 'farm-next' });
     await env.advance(8 * 24 * 60 * 60 * 1000);
     const nextWeek = await r.recordDuel({ winner: { steamId64: farmer, name: 'Farm I' }, loser: { steamId64: alt, name: 'Farm II' }, weapon: 'deagle', eventKey: 'farm-week' });
     check('másnap sem számít (7 napos ablak); 8 nap múlva igen, de felzárkózás nélkül (60 napon belül már 10 számított) alig ér valamit',
-      nextDay.unratedReason === 'one-sided' && nextWeek.rated && nextWeek.change <= 10, JSON.stringify([nextDay, nextWeek]));
+      ['one-sided', 'gap'].includes(nextDay.unratedReason) && (!nextWeek.rated || nextWeek.change <= 10), JSON.stringify([nextDay, nextWeek]));
 
     // A párosítás értéke a pluginnak (GET /players): a tudásérték, a még nem játszotté az újoncok kezdőértéke (500).
     const players = await r.getPlayers([farmer, alt, '76561197960269999']);
@@ -1591,6 +1593,50 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('ugyanaz az esemény másodszor nem számít (nincs dupla pontozás)', (await r.recordDuel({ winner: { steamId64: ID.anna, name: 'Anna' },
       loser: { steamId64: ID.bela, name: 'Béla' }, weapon: 'ak47', eventKey: 'e3-back' })).status === 'duplicate'
       && Number((await row(ID.anna)).wins) === 1);
+  });
+
+  // A top játékos panasza (2026-12-09, BATSHIT 849 vs. 425): „csomószor nyer, 0 vagy +1, ha veszít, −17”. Azóta, ha
+  // valamelyik fél esélye legalább 85%, a párbaj nem számít az ELO-ba (a tudásérték tanul), és a számított győzelem
+  // mindig legalább +1.
+  await section('E13b nagy különbség: 85% fölötti esélynél nem számít, a győzelem mindig legalább +1', async () => {
+    const g = `${guildId}-gap`;
+    const r = new ArenaRatings({ guildId: g });
+    const row = (id) => raw().get('SELECT elo, wins, losses, skill FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g, id);
+    const top = '76561197960263001';
+    const weak = '76561197960263002';
+    const mid = '76561197960263003';
+    await seedPlayer(top, 849, 'Top', g, SETTLED);
+    await seedPlayer(weak, 425, 'Gyenge', g, SETTLED);
+    await seedPlayer(mid, 650, 'Közép', g, SETTLED);
+    const duelOf = (w, l, key, extra = {}) => r.recordDuel({ winner: { steamId64: w }, loser: { steamId64: l }, weapon: 'ak47', eventKey: key, ...extra });
+
+    const win = await duelOf(top, weak, 'gap-1', { headshot: true });
+    const loss = await duelOf(weak, top, 'gap-2');
+    const topRow = await row(top);
+    const weakRow = await row(weak);
+    check('849 vs 425: a győzelem és a vereség sem mozdítja a látható ELO-t (nincs többé 0 / −17), a győzelmek és vereségek bekerülnek',
+      !win.rated && win.unratedReason === 'gap' && win.change === 0 && win.loss === 0 && !loss.rated && loss.unratedReason === 'gap'
+      && Number(topRow.elo) === 849 && Number(weakRow.elo) === 425 && Number(topRow.wins) === 1 + Math.floor(SETTLED / 2)
+      && Number(topRow.losses) === 1 + SETTLED - Math.floor(SETTLED / 2), JSON.stringify([win, loss, topRow, weakRow]));
+    check('a tudásérték nagy különbségnél is tanul (a meglepetés-vereség lejjebb viszi az esélyest)', Number(topRow.skill) < 849 && Number(weakRow.skill) > 425,
+      JSON.stringify([topRow.skill, weakRow.skill]));
+    const feedItem = r.getDuelFeed(0).duels.find((duel) => duel.unratedReason === 'gap');
+    check('a hírfolyamban az ok (gap) a pluginnak', feedItem?.rated === false, JSON.stringify(feedItem));
+
+    // 200 pont különbség (~76%): számít, az esélyes győzelme legalább +1 (eddig 75% fölött 0 is lehetett).
+    const close = await duelOf(top, mid, 'gap-3');
+    check('849 vs 650: számít, az esélyes győzelme legalább +1', close.rated && close.change >= 1 && close.loss >= 1, JSON.stringify(close));
+    const upset = await duelOf(mid, top, 'gap-4');
+    check('849 vs 650, meglepetés: számít, az esélyes vereségéért legfeljebb 14 jár (a táblázat: 200-nál −12, a felzárkózással)', upset.rated
+      && upset.loss <= 14 && upset.change >= 1, JSON.stringify(upset));
+
+    // Közvetlenül a pontozó: a határ szimmetrikus, egy még bizonytalan játékosnál ritkábban teljesül.
+    const known = (skill) => ({ elo: skill, skill, skillRd: arenaSkill.RD_MIN, skillVol: arenaSkill.VOL_START, skillAt: Date.now() });
+    check('a határ (ismert játékosok, 85% ≈ 310 pont): 320 pont különbség már nem számít, 300 még igen; mindkét sorrendben ugyanaz',
+      arenaSkill.mismatch({ winner: known(900), loser: known(580) }) && arenaSkill.mismatch({ winner: known(580), loser: known(900) })
+      && !arenaSkill.mismatch({ winner: known(900), loser: known(600) }) && !arenaSkill.mismatch({ winner: known(600), loser: known(900) }));
+    check('bizonytalan újonc (500, ±300) egy 800-as ellen még számít (az esély közelebb van 50%-hoz)',
+      !arenaSkill.mismatch({ winner: known(800), loser: { elo: 0, skill: 500, skillRd: 300, skillVol: arenaSkill.VOL_START, skillAt: Date.now() } }));
   });
 
   await section('E14 győzelmi sorozat ELO nélkül: számolás, megszakítás, hírfolyam, heti királyok (arenaStreaks.js)', async () => {
@@ -1624,10 +1670,11 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       feed.map((x) => x.streak).join(',') === '1,2,3,4,5,6,7,8,9,10' && feed.every((x) => x.brokenStreak === 0 && x.streakCredits === 0),
       JSON.stringify(feed.at(-1)));
 
-    // Egy teljesen új ellenfél legyőzése 0 pont: nem viszi tovább a sorozatot (új fiókokkal nem lehet gyűjteni), de nem is szakítja meg.
+    // Egy teljesen új ellenfél legyőzése (2026-12-09 óta a nagy különbség miatt nem számít, 'gap'): nem viszi tovább a
+    // sorozatot (új fiókokkal nem lehet gyűjteni), de nem is szakítja meg.
     const fresh = await duel(ID.anna, '76561197960262099');
-    check('új ellenfél (0 pont): a sorozat marad 10 (nem nő), a győzelem bekerül', fresh.rated && fresh.change === 0 && fresh.streakCounted === false
-      && fresh.streak === 10, JSON.stringify(fresh));
+    check('új ellenfél (nagy különbség, nem számít): a sorozat marad 10 (nem nő), a győzelem bekerül', !fresh.rated && fresh.unratedReason === 'gap'
+      && fresh.change === 0 && fresh.streakCounted === false && fresh.streak === 10, JSON.stringify(fresh));
     const fresh2 = await duel(ID.anna, '76561197960262098', { headshot: true });
     check('új ellenfél fejlövéssel: a győzelem 0 pont, a sorozatba nem számít (a fejlövéskirályba sem: kingRow, lent)', fresh2.headshot && fresh2.change === 0
       && fresh2.streak === 10 && fresh2.streakCounted === false, JSON.stringify(fresh2));

@@ -93,14 +93,18 @@ A szimulációban (`scripts/arena-test/rating-sim.js`) egy évnyi közösség, a
 - Egy ellenfél ellen 60 napon belül (a szezonon vagy a nullázáson belül) csak az első 10 számított párbajban jár felzárkózás.
   - Enélkül két fiók hetente 10 párbajjal 6 hét alatt ~800-ig farmolhatott volna.
 - Fejlövés: +1, a vesztestől (nullaösszegű), csak ha a vesztes ki tudja fizetni.
-- A győzelem legalább +1, ha a győztes esélye 75% alatt volt.
+- A győzelem legalább +1, ha a győztes esélye 85% alatt volt.
+- **Túl nagy különbség (a tulajdonos döntése, 2026-12-09):** ha valamelyik fél esélye legalább 85% (kb. 310 pont
+  különbség a tudásértékben), a párbaj egyik irányban sem mozdítja az ELO-t. A győzelem és a vereség bekerül, a rejtett
+  tudásérték tanul belőle. Oka: a top1 sorra 0 / +1 pontot kapott a gyengébbek ellen, egy vereségért viszont −17-et.
+  A játékban: „nem számított … túl nagy köztetek a különbség”. A szimulációban a párbajok ~16%-a ilyen.
 - 0 alá senki sem esik.
 
 Két ismert (nem új) játékos között, a helyükön (az esélyes győz / az esélyes veszít):
 
 | Különbség | 0 | 100 | 200 | 300 | 400 |
 |---|---|---|---|---|---|
-| Pontok | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −13 | +1 / −14 |
+| Pontok | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −13 | nem számít |
 
 Fejlövéssel egyenlő erőnél: +9 / −9.
 
@@ -187,7 +191,7 @@ pontokat). Kód: `src/services/arenaStreaks.js`, a számolás `arenaRatings.reco
   pontot kapott;
 - így nem számít a farmolás elleni szabály miatt nem számított győzelem, és egy teljesen új ellenfél legyőzése sem
   (0 pont). Új fiókokkal vagy egy gyengébb ismerős ellen nem lehet sorozatot gyűjteni;
-- a **számított vereség** megszakítja, a nem számított (AFK, túl egyoldalú pár) nem.
+- a **számított vereség** megszakítja, a nem számított (AFK, túl egyoldalú pár, túl nagy különbség) nem.
 
 **Jutalom:**
 - **Kihirdetés a szerveren:** 5, 10, 15 … győzelemnél mindenki látja a chatben, hanggal („X 10 győzelmes sorozaton
@@ -218,18 +222,19 @@ Beállítás (`.env`, mind elhagyható): `ARENA_STREAK_CREDITS`, `ARENA_STREAK_C
   - átállás a meglévő adatokkal (az ELO nem ugrik);
   - farmolás (két friss fiók, 129 párbaj);
   - az egyoldalú szabály mindkét irányban, 24 órán és 7 napon belül;
+  - a túl nagy különbség (E13b: 85%-os határ, mindkét irányban, a tudásérték tanul, a bizonytalan új játékos számít);
   - felzárkózás egy ellenfél ellen;
   - a hírfolyam mezői;
   - a párosítási érték;
   - kézi nullázás (a tudásérték marad);
   - dupla esemény;
   - az adatbázis-oszlopok.
-- `node scripts/arena-test/rating-sim.js` (11 ellenőrzés, ~2 mp). Ellenőrzi:
+- `node scripts/arena-test/rating-sim.js` (12 ellenőrzés, ~2 mp). Ellenőrzi:
   - a sorrendet (rangkorreláció ≥ 0,9, jobb, mint az ELO 2);
   - hogy nincs felfúvódás (|kúszás| ≤ 25) és aktivitás-torzítás (≤ 0,3);
   - a gyors beérkezést (≤ 60 párbaj);
   - hogy a kezdők és a párok jobbak, mint az ELO 2-ben;
-  - a nem számított párbajokat (≤ 15%);
+  - a nem számított párbajokat (egyoldalú pár ≤ 15%, túl nagy különbség ≤ 25%);
   - a farmolást (≤ 250 / 250 / 400);
   - az erős–gyenge pár torzítását (≤ 30).
 - `scripts/arena-core-test` (C#): a bővülő ablak, a legjobb összpárosítás (egyenlőség, elsőbbség, kevés aréna, bot, 12 fölött mohó), és a régi szimulációk (várakozás ≤ 4,5 mp).

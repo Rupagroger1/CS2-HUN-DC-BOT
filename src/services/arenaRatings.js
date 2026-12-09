@@ -722,12 +722,7 @@ class ArenaRatings {
       if (this.pairDailyLimit > 0 && pairCount >= this.pairDailyLimit) unratedReason = 'pair-limit';
       else if (arenaSkill.oneSided(toInt(pair?.count), toInt(pair?.wins))
         || arenaSkill.oneSided(toInt(pair?.weekCount), toInt(pair?.weekWins))) unratedReason = 'one-sided';
-      const rated = unratedReason === null;
-      // A győzelmi sorozat (arenaStreaks.js) a párbaj előtt: a győztesé és a vesztesé (a nem számított párbaj egyiket sem
-      // változtatja, ezért ott le sem kérdezzük).
-      const winnerStreakBefore = rated ? await this.winStreak(db, winner.steamId64, occurredAt) : 0;
-      const loserStreakBefore = rated ? await this.winStreak(db, loser.steamId64, occurredAt) : 0;
-      const bonusApplies = rated && headshot && headshotBonus;
+      const rated0 = unratedReason === null;
       // ELO 3 (arenaSkill.duelPoints): a két tudásérték (ha még nincs: a mostani ELO-ból és a párbajok számából), a
       // látható ELO és a fejlövés.
       const asPlayer = (row, elo) => ({
@@ -739,7 +734,21 @@ class ArenaRatings {
         duels: toInt(row?.wins) + toInt(row?.losses),
         lastDuelAt: row?.lastDuelAt,
       });
-      const points = rated
+      // Nagy különbség (2026-12-09): ha valamelyik fél esélye legalább 85%, a párbaj nem számít (arenaSkill.mismatch).
+      if (rated0 && arenaSkill.mismatch({ winner: asPlayer(winnerRow, winnerElo), loser: asPlayer(loserRow, loserElo), now: occurredAt })) {
+        unratedReason = 'gap';
+      }
+      const rated = unratedReason === null;
+      // A győzelmi sorozat (arenaStreaks.js) a párbaj előtt: a győztesé és a vesztesé (a nem számított párbaj egyiket sem
+      // változtatja, ezért ott le sem kérdezzük).
+      // A nagy különbség miatt nem számított győzelem ('gap') sem viszi tovább, sem nem szakítja meg a sorozatot, de a győztes
+      // sorozata ilyenkor is visszajön (mint a 0 pontos győzelemnél).
+      const winnerStreakBefore = rated0 ? await this.winStreak(db, winner.steamId64, occurredAt) : 0;
+      const loserStreakBefore = rated ? await this.winStreak(db, loser.steamId64, occurredAt) : 0;
+      const bonusApplies = rated && headshot && headshotBonus;
+      // Nagy különbségnél ('gap') a látható ELO nem mozdul, de a rejtett tudásérték tanul (különben egy új játékos, akit a
+      // kevés fent lévő miatt rutinosak ellen párosítanak, nem kerülne a helyére); a többi nem számított párbajnál egyik sem.
+      const scored = rated0
         ? arenaSkill.duelPoints({
           winner: asPlayer(winnerRow, winnerElo),
           loser: asPlayer(loserRow, loserElo),
@@ -747,7 +756,10 @@ class ArenaRatings {
           now: occurredAt,
           pairRated: toInt(pair?.pullRated),
         })
-        : { gain: 0, loss: 0, base: 0, bonus: 0, winnerSkill: null, loserSkill: null };
+        : null;
+      const points = rated
+        ? scored
+        : { gain: 0, loss: 0, base: 0, bonus: 0, winnerSkill: scored?.winnerSkill ?? null, loserSkill: scored?.loserSkill ?? null };
       let ratedValue = RATED_NO;
       if (rated) ratedValue = points.bonus ? RATED_V3_HEADSHOT_BONUS : RATED_V3;
       // A sorozatot csak a pontot hozó győzelem viszi tovább (a fejlövés +1-e nélkül legalább 1); a számított vereség
@@ -764,7 +776,8 @@ class ArenaRatings {
       // A győztes rangja a párbaj előtt (a játékszerver ebből látja, hogy rangot lépett-e: hang és animáció, DuelFeed.cs).
       const winnerTier = protectedTierIndex(newWinnerElo, winnerTierBefore);
       const loserTier = protectedTierIndex(newLoserElo, loserTierBefore);
-      // A tudásérték csak számított párbajnál változik (a nem számított párbaj a győzelmek és vereségek közé kerül).
+      // A tudásérték a számított és a nagy különbség miatt nem számított ('gap') párbajnál változik (a többi nem számított
+      // párbaj csak a győzelmek és vereségek közé kerül).
       const skillSet = (value) => (value
         ? [value.skill, value.rd, value.vol, occurredAt]
         : [null, null, null, null]);
@@ -791,8 +804,8 @@ class ArenaRatings {
         rated,
         afk: false,
         // change: a győztes nyereménye a fejlövés-bónusz nélkül, bonus: a fejlövésé (a vesztestől), loss: a vesztes valódi
-        // vesztesége, base: a győzelem alapja; unratedReason: 'pair-limit' (párkorlát) vagy 'one-sided' (farmolás elleni
-        // szabály), ha nem számított; winnerSkill/loserSkill: az új tudásérték egészre kerekítve (a párosításhoz).
+        // vesztesége, base: a győzelem alapja; unratedReason: 'pair-limit' (párkorlát), 'one-sided' (farmolás elleni
+        // szabály) vagy 'gap' (túl nagy a különbség), ha nem számított; winnerSkill/loserSkill: az új tudásérték egészre kerekítve (a párosításhoz).
         change: points.gain - points.bonus,
         loss: points.loss,
         base: points.base,
@@ -880,7 +893,7 @@ class ArenaRatings {
       streak: result.streakCounted ? result.streak : 0,
       brokenStreak: result.brokenStreak ?? 0,
       streakCredits: result.streakCredits ?? 0,
-      // Miért nem számított ('pair-limit' vagy 'one-sided'), és a két új tudásérték (a plugin párosításához).
+      // Miért nem számított ('pair-limit', 'one-sided' vagy 'gap'), és a két új tudásérték (a plugin párosításához).
       unratedReason: result.unratedReason ?? null,
       winnerSkill: result.winnerSkill ?? null,
       loserSkill: result.loserSkill ?? null,

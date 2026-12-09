@@ -68,13 +68,16 @@ function elo3(rules = FINAL_RULES, name = 'ELO 3') {
       const history = (pairs.get(key) ?? []).filter((x) => x.at > now - Math.max(rules.pullWindow, 7 * DAY));
       const day = history.filter((x) => x.at > now - arenaSkill.ONE_SIDED_WINDOW_MS);
       const week = history.filter((x) => x.at > now - arenaSkill.ONE_SIDED_LONG_WINDOW_MS);
-      const unrated = oneSided(day, w.id) || (rules.longWindow && oneSided(week, w.id));
+      const oneSidedNow = oneSided(day, w.id) || (rules.longWindow && oneSided(week, w.id));
+      // Túl nagy különbség (valamelyik fél esélye ≥ 85%): a tudásérték tanul, a látható ELO nem mozdul.
+      const gap = !oneSidedNow && rules.gap !== false && arenaSkill.mismatch({ winner: asPlayer(w), loser: asPlayer(l), now });
+      const unrated = oneSidedNow || gap;
       const pairRated = rules.pullWindow ? history.filter((x) => x.rated && x.at > now - rules.pullWindow).length : 0;
       let gain = 0;
       let loss = 0;
-      if (!unrated) {
+      if (!oneSidedNow) {
         const points = arenaSkill.duelPoints({ winner: asPlayer(w), loser: asPlayer(l), headshotBonus: headshot, now, pairRated });
-        ({ gain, loss } = points);
+        if (!gap) ({ gain, loss } = points);
         for (const [p, skill] of [[w, points.winnerSkill], [l, points.loserSkill]]) Object.assign(p, { skill: skill.skill, rd: skill.rd, vol: skill.vol, skillAt: now });
       }
       w.display += gain;
@@ -82,7 +85,7 @@ function elo3(rules = FINAL_RULES, name = 'ELO 3') {
       for (const p of [w, l]) Object.assign(p, { n: p.n + 1, lastAt: now });
       history.push({ at: now, w: w.id, rated: !unrated });
       pairs.set(key, history);
-      return { gain, loss, rated: !unrated };
+      return { gain, loss, rated: !unrated, reason: oneSidedNow ? 'one-sided' : gap ? 'gap' : null };
     },
   };
 }
@@ -178,7 +181,7 @@ function run(system, { seed = 1, days = 365, rounds = 24, walk = 0 } = {}) {
     system.init(p);
     Object.assign(p, { last: null, firstOpps: [], trace: [] });
   }
-  const stats = { duels: 0, unrated: 0, gap: 0, offset: [] };
+  const stats = { duels: 0, unrated: 0, mismatched: 0, gap: 0, offset: [] };
   for (let d = 0; d < days; d += 1) {
     const active = pop.filter((p) => p.join <= d && p.leave > d);
     // walk: a valódi tudás naponta ennyi szórással változik (fejlődés, visszaesés).
@@ -225,7 +228,8 @@ function run(system, { seed = 1, days = 365, rounds = 24, walk = 0 } = {}) {
         const l = aWins ? b : a;
         const res = system.duel(w, l, { headshot: r() < 0.55, now });
         stats.duels += 1;
-        if (!res.rated) stats.unrated += 1;
+        if (!res.rated && res.reason !== 'gap') stats.unrated += 1;
+        if (res.reason === 'gap') stats.mismatched += 1;
         stats.gap += Math.abs(w.T - l.T);
         for (const [x, y] of [[w, l], [l, w]]) {
           if (x.n <= 30) x.firstOpps.push(y.T - x.T);
@@ -261,6 +265,7 @@ function report({ pop, stats, days }) {
     stomp: mean(beginners.map((p) => p.firstOpps.filter((x) => x > 300).length / p.firstOpps.length)),
     gap: stats.gap / stats.duels,
     unrated: stats.unrated / stats.duels,
+    mismatched: stats.mismatched / stats.duels,
     duels: stats.duels,
   };
 }
@@ -309,6 +314,7 @@ function summary(make, seeds) {
     stomp: avg('stomp'),
     gap: avg('gap'),
     unrated: avg('unrated'),
+    mismatched: avg('mismatched'),
     farmDay: farm(make(), 129, 1),
     farmMonth: farm(make(), 10, 30),
     farmWeekly: farm(make(), 10, 12, 8),
@@ -323,7 +329,7 @@ const fmt = (row) => [
   `új erős a helyén ${row.convStrong.toFixed(0)} párbaj után (átlagos: ${row.convAverage.toFixed(0)})`,
   `kezdő a 300+-zal erősebbel (első 30) ${(100 * row.stomp).toFixed(1)}%`,
   `párok valódi különbsége ${row.gap.toFixed(0)}`,
-  `nem számított ${(100 * row.unrated).toFixed(1)}%`,
+  `nem számított: egyoldalú pár ${(100 * row.unrated).toFixed(1)}%, túl nagy különbség ${(100 * (row.mismatched ?? 0)).toFixed(1)}%`,
   `farmolás 129–0 egy nap: ${row.farmDay}, 30 napig napi 10: ${row.farmMonth}, 3 hónapig 8 naponta 10: ${row.farmWeekly}`,
   `erős–gyenge pár 30 nap: tudás ${Number.isNaN(row.lopsided.skill) ? '–' : row.lopsided.skill.toFixed(0)}, ELO ${row.lopsided.display.toFixed(0)}`,
 ].join('\n    ');
@@ -362,6 +368,7 @@ check('az új erős játékos legfeljebb 60 párbaj alatt a helyén (ELO 2: 100+
 check('a kezdő az első 30 párbajában ritkábban kap 300+-zal erősebbet, mint az ELO 2-ben', now.stomp < old.stomp, `${now.stomp} / ${old.stomp}`);
 check('a párok átlagos valódi különbsége kisebb, mint az ELO 2-ben', now.gap < old.gap, `${now.gap} / ${old.gap}`);
 check('a rendes játékban a párbajok legfeljebb 15%-a nem számít (egyoldalú pár)', now.unrated <= 0.15, now.unrated);
+check('túl nagy különbség (≥ 85% esély) miatt legfeljebb a párbajok 25%-a nem számít', now.mismatched <= 0.25, now.mismatched);
 check('farmolás egy nap (129–0): legfeljebb 250 ELO (ELO 2: ~490)', now.farmDay <= 250 && now.farmDay < old.farmDay, `${now.farmDay} / ${old.farmDay}`);
 check('farmolás 30 napig naponta 10: legfeljebb 250 ELO (ELO 2: ~860)', now.farmMonth <= 250 && now.farmMonth < old.farmMonth, `${now.farmMonth} / ${old.farmMonth}`);
 check('farmolás 3 hónapig 8 naponta 10: legfeljebb 400 ELO (a ritkított farmolás sem éri meg)', now.farmWeekly <= 400, now.farmWeekly);
