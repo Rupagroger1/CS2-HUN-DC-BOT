@@ -367,6 +367,16 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         }
     }
 
+    // A név előtti XP-ikon (a CS2 „XP-csíkja”, a heti XP-korláton túl szerzett pont jele) ki a tábláról: a nevek így egy
+    // vonalban kezdődnek (2026-12-09, a tulajdonos képe: „ne lógjon ki a sorból senki se a tab-on”). Csak ha nem 0,
+    // akkor ír (a CS2 vissza-visszaírhatja; a figyelő minden képkocka után ellenőrzi).
+    private static void ClearXpTrail(CCSPlayerController player)
+    {
+        if (player.InventoryServices is not { } inventory || inventory.PersonaDataXpTrailLevel == 0) return;
+        inventory.PersonaDataXpTrailLevel = 0;
+        Utilities.SetStateChanged(player, "CCSPlayerController", "m_pInventoryServices");
+    }
+
     private static void ClearScoreboardRank(CCSPlayerController player)
     {
         if (player.CompetitiveRanking != 0)
@@ -457,6 +467,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             {
                 foreach (var player in HumanPlayers())
                 {
+                    ClearXpTrail(player);
                     ApplyScoreboard(player);
                     ApplyRoleBadge(player);
                     ApplyIconTest(player);
