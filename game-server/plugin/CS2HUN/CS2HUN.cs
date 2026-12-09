@@ -778,7 +778,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
 
     private static readonly string[] InstantCommandHelpKeys =
     {
-        "cs2hun.help.arena", "cs2hun.help.guns_menu", "cs2hun.help.ws", "cs2hun.help.skins_more", "cs2hun.help.afk", "cs2hun.help.elo",
+        "cs2hun.help.arena", "cs2hun.help.guns_menu", "cs2hun.help.duel", "cs2hun.help.ws", "cs2hun.help.skins_more", "cs2hun.help.afk", "cs2hun.help.elo",
         "cs2hun.help.top", "cs2hun.help.rtv", "cs2hun.help.dc",
     };
 

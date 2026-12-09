@@ -1163,6 +1163,9 @@ VoteMenuScenarios.Run(Check);
 // --- Kattintható pályaszavazás (PanoramaVoteBridge.cs; kamu RockTheVote: PanoramaVoteScenarios.cs) ----------------------
 PanoramaVoteScenarios.Run(Check);
 
+// --- !párbaj (DuelInvites.cs; DuelInviteScenarios.cs) -------------------------------------------------------------------
+DuelInviteScenarios.Run(Check);
+
 // --- Ranglépés: hang és animáció (Arena/RankUpBanner.cs, 2026-12-04) ------------------------------------------------------
 {
     var text = "Ranglépés";

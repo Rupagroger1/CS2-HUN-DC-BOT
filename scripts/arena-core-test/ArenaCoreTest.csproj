@@ -13,6 +13,7 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaLayout.cs" Link="ArenaLayout.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/SpawnBoxes.cs" Link="SpawnBoxes.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/Matchmaker.cs" Link="Matchmaker.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/DuelInvites.cs" Link="DuelInvites.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaRules.cs" Link="ArenaRules.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/RankRevealGate.cs" Link="RankRevealGate.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaConfig.cs" Link="ArenaConfig.cs" />
