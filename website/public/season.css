@@ -58,7 +58,7 @@ html[data-season="xmas"] .ahero__bg > .ahero__scope {
 /* --- Deres derengés a nyitóképek tetején (statikus) -------------------------------------------------------------- */
 
 html[data-season="xmas"] .ahero::after,
-html[data-season="xmas"] .chero::after,
+html[data-season="xmas"] .cx-hero::after,
 html[data-season="xmas"] .split::after {
   content: "";
   position: absolute;

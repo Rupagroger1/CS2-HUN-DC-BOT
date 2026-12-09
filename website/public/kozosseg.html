@@ -48,7 +48,7 @@
         "about": { "@id": "https://cs2hun.hu/#org" },
         "breadcrumb": { "@id": "https://cs2hun.hu/kozosseg#breadcrumb" },
         "primaryImageOfPage": { "@type": "ImageObject", "url": "https://cs2hun.hu/img/og-kozosseg-1.jpg", "width": 2400, "height": 1260 },
-        "dateModified": "2026-11-02"
+        "dateModified": "2026-12-09"
       },
       {
         "@type": "BreadcrumbList",
@@ -116,12 +116,14 @@
   }
   </script>
   <script src="/boot.js?v=c698230a12"></script>
-  <link rel="stylesheet" href="/styles.css?v=8e24c29a63">
-  <link rel="stylesheet" href="/community.css?v=28d0bbb67f">
-  <link rel="stylesheet" href="/season.css?v=64e7b6aee5">
-  <script src="/site.js?v=d963a0900b" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=b48b3a070b">
+  <link rel="stylesheet" href="/community.css?v=63d18e41f6">
+  <link rel="stylesheet" href="/community-hub.css?v=9f666aa8fd">
+  <link rel="stylesheet" href="/season.css?v=3e84388531">
+  <script src="/site.js?v=33e9833410" defer></script>
+  <script src="/community-hub.js?v=14454ed155" defer></script>
 </head>
-<body>
+<body class="page-chub has-jumpnav">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- layout:sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -200,116 +202,243 @@
   </header>
   <!-- /layout:topbar -->
 
-  <main id="top">
-    <!-- Bemutatkozás (#rolunk): bal oldalt a cím és a csatlakozás, jobb oldalt a Discord-szerver élő kártyája
-         (site.js: data-stat, data-faces). A régi rövid linkek horgonyai ezen az oldalon vannak: #rolunk, #miert, #modok,
-         #bot, #toplista, #heti-toplista, #szabalyzat, #gyik. -->
-    <section class="chero" id="rolunk" aria-labelledby="chero-title">
-      <div class="chero__bg" aria-hidden="true"><i class="chero__dots"></i><i class="chero__light"></i><i class="chero__ghost">Community</i></div>
-      <div class="container chero__inner">
-        <div class="chero__copy">
-          <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><span>Community</span></nav>
-          <p class="kicker">01 · Community</p>
-          <h1 class="chero__title" id="chero-title"><span class="nowrap">Counter-Strike 2</span> <em>Hungary</em></h1>
-          <p class="chero__lead">Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta. A nap bármelyik órájában akad csapattárs Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz (Rush) és Faceithez – teljesen ingyen.</p>
-          <p class="chero__motto"><span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>Csatlakozz, és soha többé ne játssz egyedül.</p>
-          <div class="chero__actions">
-            <a class="btn btn--primary btn--xl" href="/discord?src=kozosseg" rel="noopener">
-              <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
-              Csatlakozom a Discordhoz
-            </a>
-            <a class="btn btn--ghost btn--xl" href="#bot">
-              A CS2 HUN bot
-              <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
-            </a>
+  <main id="top" data-chub>
+    <!-- A Community központja (2026-12-09, a tulajdonos kérésére az 1v1 oldal mintájára újratervezve): az első képernyőn
+         az élő Discord, a hét dobogója és a nyitott csapatkeresések. Minden szám valódi: a bot pillanatképéből (5 percenként)
+         és élő adatából (30 mp-enként) jön (/api/stats, a site.js egyetlen lekérése; a community-hub.js a cs2hun:stats
+         eseményből rajzol). Amíg nincs adat, „–” látszik, kitalált érték sosem. A régi rövid linkek horgonyai ezen az oldalon
+         vannak: #rolunk, #miert, #modok, #bot, #toplista, #heti-toplista, #szabalyzat, #gyik. -->
+    <section class="cx-hero" id="rolunk" aria-labelledby="cx-title">
+      <div class="cx-hero__bg" aria-hidden="true"><i class="cx-hero__dots"></i><i class="cx-hero__light"></i><i class="cx-hero__ghost">Community</i></div>
+      <div class="container">
+        <div class="cx-head">
+          <div class="cx-head__copy">
+            <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><span>Community</span></nav>
+            <h1 class="cx-title" id="cx-title"><span class="nowrap">Counter-Strike 2</span> <em>Hungary</em></h1>
+          </div>
+          <div class="cx-join">
+            <p class="cx-lead">Magyarország legnagyobb és legaktívabb CS2-közössége. Élőben: kik vannak fent, ki keres csapatot, és ki a hét legaktívabbja.</p>
+            <p class="cx-motto"><span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>Csatlakozz, és soha többé ne játssz egyedül.</p>
+            <div class="cx-join__row">
+              <a class="btn btn--primary btn--lg cx-join__go" href="/discord?src=kozosseg" rel="noopener">
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
+                Csatlakozom a Discordhoz
+              </a>
+              <div class="cx-invite">
+                <code class="cx-invite__code">discord.gg/cs2hun</code>
+                <button class="cx-invite__btn" type="button" data-copy="https://discord.gg/cs2hun">
+                  <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>Másolás</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <aside class="guild panel hud" aria-label="A Discord-szerver élő adatai">
-          <div class="guild__head">
-            <img class="guild__icon" src="/img/apple-touch-icon.png" alt="" width="56" height="56">
-            <div>
-              <strong>Counter-Strike 2 Hungary</strong>
-              <span>discord.gg/cs2hun</span>
+        <div class="cx-deck">
+          <!-- A) Élő Discord: online most, tagok, hangban (hány szobában), mai üzenetek és új tagok, és hogy melyik
+               csatornacsoportban hányan vannak a hangban (csak a nyilvános kategóriák neve, szoba- és tagnév nélkül). -->
+          <article class="cx-live panel hud" data-cx-live data-state="loading" aria-labelledby="cx-live-title">
+            <header class="cx-card__head">
+              <h2 class="cx-card__title" id="cx-live-title">Élő</h2>
+              <span class="cx-pill" data-cx-pill><i class="live-dot" aria-hidden="true"></i><span data-cx-pill-label>Betöltés</span></span>
+            </header>
+            <div class="cx-live__count">
+              <p class="cx-live__num"><b data-stat="online">–</b></p>
+              <p class="cx-live__meta"><span>online most</span><span class="cx-live__of"><b data-stat="members">–</b> tag</span></p>
             </div>
-          </div>
-          <dl class="guild__stats">
-            <div>
-              <dt>Tag</dt>
-              <dd data-stat="members">–</dd>
+            <dl class="cx-live__facts">
+              <div><dt>Hangban</dt><dd><b data-stat="voiceNow">–</b> <small data-cx-rooms></small></dd></div>
+              <div><dt>Üzenet ma</dt><dd><b data-stat="messagesToday">–</b> <small class="cx-delta" data-cx-msg-delta></small></dd></div>
+              <div><dt>Új tag ma</dt><dd><b data-cx-joins>–</b></dd></div>
+            </dl>
+            <div class="cx-where">
+              <p class="cx-mini">Hol vannak most a hangban</p>
+              <ol class="cx-where__list" data-cx-where><li class="cx-empty">Betöltés…</li></ol>
             </div>
-            <div>
-              <dt><i class="live-dot" aria-hidden="true"></i>Online most</dt>
-              <dd data-stat="online">–</dd>
-            </div>
-            <div>
-              <dt>Hangcsatornában</dt>
-              <dd data-stat="voiceNow">–</dd>
-            </div>
-            <div>
-              <dt>Üzenet ma</dt>
-              <dd data-stat="messagesToday">–</dd>
-            </div>
-          </dl>
-          <div class="guild__faces" data-faces-box hidden>
-            <span class="guild__label" data-faces-label>A legaktívabbak</span>
-            <div class="faces" data-faces></div>
-          </div>
-          <a class="btn btn--primary btn--lg guild__join" href="/discord?src=kozosseg" rel="noopener">
-            Csatlakozás
-            <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
-          </a>
-        </aside>
+            <p class="cx-updated" data-cx-updated></p>
+          </article>
+
+          <!-- B) A hét dobogója: az e heti XP első három tagja (a bot heti toplistája, hétfő 00:00-tól). Az oszlopok magassága
+               a valódi heti XP aránya az elsőéhez képest. -->
+          <article class="cx-podium" aria-labelledby="cx-pod-title">
+            <header class="cx-card__head cx-card__head--center">
+              <h2 class="cx-card__title" id="cx-pod-title">A hét dobogója</h2>
+              <span class="cx-sub" data-cx-week-left>Heti XP</span>
+            </header>
+            <ol class="cpod" data-cx-podium>
+              <li class="cpod__step cpod__step--2 is-empty"><div class="cpod__bar"><span class="cpod__place">2</span></div></li>
+              <li class="cpod__step cpod__step--1 is-empty"><div class="cpod__bar"><span class="cpod__place">1</span></div></li>
+              <li class="cpod__step cpod__step--3 is-empty"><div class="cpod__bar"><span class="cpod__place">3</span></div></li>
+            </ol>
+            <p class="cx-podium__lead" data-cx-pod-lead>&nbsp;</p>
+            <a class="textlink cx-podium__all" href="#heti-toplista">Heti toplista <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </article>
+
+          <!-- C) Csapatot keresnek: a nyitott /csapattárs-keresések száma módonként és a legfrissebbek (élő adat). -->
+          <article class="cx-lfg panel" data-cx-lfg data-state="loading" aria-labelledby="cx-lfg-title">
+            <header class="cx-card__head">
+              <h2 class="cx-card__title" id="cx-lfg-title">Csapatot keresnek</h2>
+              <span class="cx-lfg__total" data-cx-lfg-total>–</span>
+            </header>
+            <ul class="cx-modes" aria-label="Nyitott keresések módonként">
+              <li class="cx-mode cx-mode--premier" data-cx-mode="premier"><span>Premier</span><b>–</b></li>
+              <li class="cx-mode cx-mode--versengo" data-cx-mode="versengo"><span>Versengő</span><b>–</b></li>
+              <li class="cx-mode cx-mode--szarnyseged" data-cx-mode="szarnyseged"><span>Szárnysegéd</span><b>–</b></li>
+              <li class="cx-mode cx-mode--rush" data-cx-mode="rush"><span>Roham</span><b>–</b></li>
+              <li class="cx-mode cx-mode--faceit" data-cx-mode="faceit"><span>Faceit</span><b>–</b></li>
+            </ul>
+            <ol class="cx-lfg__list" data-cx-lfg-list><li class="cx-empty">Betöltés…</li></ol>
+            <a class="btn btn--dark cx-lfg__go" href="/discord?src=kozosseg-lfg" rel="noopener">
+              <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Keresés indítása: /csapattárs
+            </a>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- Értékek (#miert): négy rövid állítás, nagy jellel. -->
-    <section class="section values" id="miert" aria-labelledby="values-title">
+    <!-- Ugrósáv: az oldal részei (site.js: setupJumpNav). -->
+    <nav class="jumpnav" aria-label="Az oldal részei" data-jumpnav>
+      <div class="container jumpnav__inner">
+        <a class="jumpnav__link" href="#rolunk">Élő</a>
+        <a class="jumpnav__link" href="#csapatkereses">Csapatkeresés</a>
+        <a class="jumpnav__link" href="#toplista">Toplista</a>
+        <a class="jumpnav__link" href="#szamok">Számok</a>
+        <a class="jumpnav__link" href="#bot">Bot</a>
+        <a class="jumpnav__link" href="#tudnivalok">Tudnivalók</a>
+      </div>
+    </nav>
+
+    <!-- Élő csapatkeresések (site.js: renderLfg, ugyanaz, mint a csapattárs-oldalon) és a három lépés. -->
+    <section class="section cx-sec" id="csapatkereses" aria-labelledby="lfg-title">
       <div class="container">
-        <header class="section__head" data-reveal>
-          <p class="kicker">Amiért itt vagyunk</p>
-          <h2 class="section__title" id="values-title">Közösség, <em>nem csak egy szerver.</em></h2>
+        <header class="cx-sec__head" data-reveal>
+          <div>
+            <p class="kicker">Élő csapatkeresések</p>
+            <h2 class="section__title" id="lfg-title">Keresnek <em>most.</em></h2>
+          </div>
+          <ol class="cx-steps" aria-label="Így működik a csapatkereső">
+            <li><b>01</b><span><code class="code">/csapattárs</code> a Discordon</span></li>
+            <li><b>02</b><span>A többiek egy gombbal jelentkeznek</span></li>
+            <li><b>03</b><span>Saját hangszoba nektek</span></li>
+          </ol>
         </header>
-        <ol class="values__list">
-          <li class="value" data-reveal>
-            <span class="value__mark" aria-hidden="true">0–24</span>
-            <h3>Mindig van kivel</h3>
-            <p>A nap bármelyik órájában akad csapattárs, bármelyik módhoz. Nem kell egyedül sorba állni.</p>
-          </li>
-          <li class="value" data-reveal>
-            <span class="value__mark" aria-hidden="true">HU</span>
-            <h3>Magyarul, magyaroknak</h3>
-            <p>Magyar csatornák, CS2-hírek magyarul, közösségi programok és nyereményjátékok.</p>
-          </li>
-          <li class="value" data-reveal>
-            <span class="value__mark" aria-hidden="true">Fair</span>
-            <h3>Tiszta játék</h3>
-            <p>Csalás és mérgező viselkedés nélkül. Többrétegű védelem és aktív adminisztrátorok vigyáznak a közösségre.</p>
-          </li>
-          <li class="value" data-reveal>
-            <span class="value__mark" aria-hidden="true">0 Ft</span>
-            <h3>Teljesen ingyen</h3>
-            <p>A Discord-szerver és az 1v1 szerver is ingyenes: elég egy Discord-fiók és a Counter-Strike 2.</p>
-          </li>
-        </ol>
+        <div class="lfg-live cx-lfgboard" data-lfg-live>
+          <p class="lfg-live__sub cx-lfgboard__status" data-lfg-status aria-live="polite"><span class="live-dot" aria-hidden="true"></span>Betöltés…</p>
+          <div class="lfg-live__list" data-lfg-list></div>
+        </div>
+        <p class="cx-note">A „Megnyitom a Discordon” gomb a hirdetésre visz, ott a <strong>Csatlakozom</strong> gombbal jelentkezhetsz. <a class="textlink" href="/csapattars-keresese">Részletes útmutató</a></p>
       </div>
     </section>
 
-    <!-- A CS2 HUN bot (#bot): fülekkel váltható „jelenetek”. JS nélkül mind egymás alatt látszik. A képek a bot saját
+    <!-- Aktivitási toplista (Discord): ez a hét, múlt hét, összesített (site.js: renderBoard; alapból a heti nézet). Mellette
+         a hét hang- és chatkirályai (weekly.voice, weekly.chat). A #heti-toplista cím a heti nézetet nyitja. -->
+    <section class="section cx-sec" id="toplista" aria-labelledby="activity-title">
+      <div class="container">
+        <header class="cx-sec__head" data-reveal>
+          <div>
+            <p class="kicker">Aktivitási toplista</p>
+            <h2 class="section__title" id="activity-title">A szerver <em>legaktívabbjai.</em></h2>
+          </div>
+          <div class="board-bar" id="heti-toplista" data-board-bar>
+            <div class="tabs" role="tablist" aria-label="Toplista időszaka" data-board-tabs hidden>
+              <button class="tab" type="button" role="tab" id="board-tab-week" aria-selected="true" aria-controls="board-panel" data-board-view="week">Ez a hét</button>
+              <button class="tab" type="button" role="tab" id="board-tab-last" aria-selected="false" aria-controls="board-panel" tabindex="-1" data-board-view="last" hidden>Múlt hét</button>
+              <button class="tab" type="button" role="tab" id="board-tab-all" aria-selected="false" aria-controls="board-panel" tabindex="-1" data-board-view="all">Összesített</button>
+            </div>
+            <p class="board-bar__period" data-board-period hidden></p>
+          </div>
+        </header>
+        <div class="cx-board">
+          <div class="board panel" id="board-panel" data-board data-board-default="week" data-reveal>
+            <div class="board__head" aria-hidden="true">
+              <span>#</span><span>Tag</span><span class="c-msg">Üzenet</span><span class="c-voice">Hang</span><span data-board-metric>Szint</span>
+            </div>
+            <ol class="board__rows" data-board-rows>
+              <li class="board__empty" data-board-empty>A toplista betöltése…</li>
+            </ol>
+          </div>
+          <aside class="cx-kings" aria-label="A hét királyai">
+            <article class="cx-king panel" data-reveal>
+              <header class="cx-king__head">
+                <svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg>
+                <div><h3>A hét hangja</h3><p>Legtöbb idő a hangban, hétfő óta</p></div>
+              </header>
+              <ol class="cx-king__list" data-cx-king="voice"><li class="cx-empty">Hamarosan.</li></ol>
+            </article>
+            <article class="cx-king panel" data-reveal>
+              <header class="cx-king__head">
+                <svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>
+                <div><h3>A hét chatje</h3><p>Legtöbb üzenet, hétfő óta</p></div>
+              </header>
+              <ol class="cx-king__list" data-cx-king="chat"><li class="cx-empty">Hamarosan.</li></ol>
+            </article>
+          </aside>
+        </div>
+        <p class="cx-note">Az XP az üzenetekért és a hangban töltött percekért jár. Nem szeretnél szerepelni a weboldalon? Nyiss egy ticketet a Discordon. Az 1v1 Aréna ELO-toplistájával együtt: <a class="link" href="/toplista">cs2hun.hu/toplista</a>.</p>
+      </div>
+    </section>
+
+    <!-- Számok: a mai nap (óránként) és az elmúlt 7 nap (naponként) a bot aktivitás-statisztikájából (activity.today,
+         activity.week), csak összegek. A grafikonok mellett egy rejtett táblázat is (képernyőolvasónak). -->
+    <section class="section cx-sec cx-nums" id="szamok" aria-labelledby="nums-title">
+      <div class="container">
+        <header class="cx-sec__head" data-reveal>
+          <div>
+            <p class="kicker">Számok</p>
+            <h2 class="section__title" id="nums-title">A szerver <em data-cx-range-title>ma.</em></h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Időszak" data-cx-range-tabs hidden>
+            <button class="tab" type="button" role="tab" id="range-tab-today" aria-selected="true" aria-controls="range-panel" data-cx-range="today">Ma</button>
+            <button class="tab" type="button" role="tab" id="range-tab-week" aria-selected="false" aria-controls="range-panel" tabindex="-1" data-cx-range="week">Elmúlt 7 nap</button>
+          </div>
+        </header>
+        <div class="cx-range" id="range-panel" data-cx-range-panel>
+          <dl class="cx-kpis" data-reveal>
+            <div class="cx-kpi cx-kpi--lead"><dt>Üzenet</dt><dd><b data-cx-kpi="messages">–</b><small class="cx-delta" data-cx-kpi-delta="messages"></small></dd></div>
+            <div class="cx-kpi"><dt>Írt a chatbe</dt><dd><b data-cx-kpi="chatters">–</b><small>tag</small></dd></div>
+            <div class="cx-kpi cx-kpi--lead"><dt>Hangban töltött idő</dt><dd><b data-cx-kpi="voiceHours">–</b><small class="cx-delta" data-cx-kpi-delta="voice"></small></dd></div>
+            <div class="cx-kpi"><dt>Járt a hangban</dt><dd><b data-cx-kpi="voiceUsers">–</b><small>tag</small></dd></div>
+            <div class="cx-kpi"><dt>Csúcs a hangban</dt><dd><b data-cx-kpi="peak">–</b><small data-cx-kpi-note="peak">fő egyszerre</small></dd></div>
+            <div class="cx-kpi"><dt>Új tag</dt><dd><b data-cx-kpi="joins">–</b><small>csatlakozott</small></dd></div>
+          </dl>
+          <div class="cx-charts">
+            <figure class="cx-chart panel" data-reveal>
+              <figcaption class="cx-chart__cap"><b>Üzenetek</b><span data-cx-chart-sub="m">óránként</span></figcaption>
+              <div class="cx-chart__plot" data-cx-chart="m" aria-hidden="true"></div>
+              <div class="cx-chart__axis" data-cx-axis="m" aria-hidden="true"></div>
+              <table class="sr-only" data-cx-table="m"></table>
+            </figure>
+            <figure class="cx-chart panel" data-reveal>
+              <figcaption class="cx-chart__cap"><b>A hangban egyszerre</b><span data-cx-chart-sub="v">a legtöbb, óránként</span></figcaption>
+              <div class="cx-chart__plot" data-cx-chart="v" aria-hidden="true"></div>
+              <div class="cx-chart__axis" data-cx-axis="v" aria-hidden="true"></div>
+              <table class="sr-only" data-cx-table="v"></table>
+            </figure>
+          </div>
+          <p class="cx-note" data-cx-range-note>A mai nap éjféltől, magyar idő szerint. A változás a tegnapihoz képest, ugyaneddig az időpontig.</p>
+        </div>
+        <div class="cx-tip" data-cx-tip hidden></div>
+      </div>
+    </section>
+
+    <!-- A CS2 HUN bot (#bot): fülekkel váltható „jelenetek”. JS nélkül mind egymás alatt látszik. A fejlécben a mai
+         parancsok száma (activity.today.commands). A képek a bot saját
          kártyái (assets/kartyak-bemutato.png kivágásai),
          a szintjutalmak a bot valódi számai (scripts/render-szint-skala.js). -->
-    <section class="section bot" id="bot" aria-labelledby="bot-title">
+    <section class="section cx-sec bot" id="bot" aria-labelledby="bot-title">
       <div class="container">
-        <header class="section__head section__head--split" data-reveal>
+        <header class="cx-sec__head" data-reveal>
           <div>
-            <p class="kicker">02 · A saját botunk</p>
+            <p class="kicker">A saját botunk</p>
             <h2 class="section__title" id="bot-title">CS2 HUN <em>bot.</em></h2>
-            <p class="section__sub">Saját fejlesztés, kizárólag a Counter-Strike 2 Hungary közösségnek. Írd be a Discordon a <code class="code">/</code> jelet, és már ott is van.</p>
           </div>
-          <a class="btn btn--ghost" href="/parancsok">
-            Összes parancs
-            <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
-          </a>
+          <div class="cx-bothead">
+            <p class="cx-bothead__live" data-cx-commands hidden><span class="live-dot" aria-hidden="true"></span><span>Ma <b data-cx-commands-n>–</b> parancs</span></p>
+            <a class="btn btn--ghost" href="/parancsok">
+              Összes parancs
+              <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+            </a>
+          </div>
         </header>
 
         <div class="showcase" data-showcase data-reveal>
@@ -459,119 +588,122 @@
       </div>
     </section>
 
-    <!-- Aktivitási toplista (Discord): összesített, ez a hét, múlt hét. A #heti-toplista cím a heti nézetet nyitja. -->
-    <section class="section activity" id="toplista" aria-labelledby="activity-title">
+    <!-- Tudnivalók: az értékek (#miert), a GYIK és a szabályzat. A GYIK szövege szó szerint egyezik a fenti JSON-LD
+         FAQPage szövegével. -->
+    <section class="section cx-sec cx-info" id="tudnivalok" aria-labelledby="values-title">
       <div class="container">
-        <header class="section__head section__head--split" data-reveal>
-          <div>
-            <p class="kicker">Aktivitási toplista</p>
-            <h2 class="section__title" id="activity-title">A szerver <em>legaktívabbjai.</em></h2>
-            <p class="section__sub">Üzenetek és hangban töltött idő alapján, élőben frissítve.</p>
-          </div>
-          <div class="board-bar" id="heti-toplista" data-board-bar>
-            <div class="tabs" role="tablist" aria-label="Toplista időszaka" data-board-tabs hidden>
-              <button class="tab" type="button" role="tab" id="board-tab-all" aria-selected="true" aria-controls="board-panel" data-board-view="all">Összesített</button>
-              <button class="tab" type="button" role="tab" id="board-tab-week" aria-selected="false" aria-controls="board-panel" tabindex="-1" data-board-view="week">Ez a hét</button>
-              <button class="tab" type="button" role="tab" id="board-tab-last" aria-selected="false" aria-controls="board-panel" tabindex="-1" data-board-view="last" hidden>Múlt hét</button>
+        <div class="values" id="miert">
+          <header class="cx-sec__head" data-reveal>
+            <div>
+              <p class="kicker">Amiért itt vagyunk</p>
+              <h2 class="section__title" id="values-title">Közösség, <em>nem csak egy szerver.</em></h2>
             </div>
-            <p class="board-bar__period" data-board-period hidden></p>
-          </div>
-        </header>
-        <div class="board panel" id="board-panel" data-board data-reveal>
-          <div class="board__head" aria-hidden="true">
-            <span>#</span><span>Tag</span><span class="c-msg">Üzenet</span><span class="c-voice">Hang</span><span data-board-metric>Szint</span>
-          </div>
-          <ol class="board__rows" data-board-rows>
-            <li class="board__empty" data-board-empty>A toplista betöltése…</li>
+          </header>
+          <ol class="values__list">
+            <li class="value" data-reveal>
+              <span class="value__mark" aria-hidden="true">0–24</span>
+              <h3>Mindig van kivel</h3>
+              <p>A nap bármelyik órájában akad csapattárs, bármelyik módhoz. Nem kell egyedül sorba állni.</p>
+            </li>
+            <li class="value" data-reveal>
+              <span class="value__mark" aria-hidden="true">HU</span>
+              <h3>Magyarul, magyaroknak</h3>
+              <p>Magyar csatornák, CS2-hírek magyarul, közösségi programok és nyereményjátékok.</p>
+            </li>
+            <li class="value" data-reveal>
+              <span class="value__mark" aria-hidden="true">Fair</span>
+              <h3>Tiszta játék</h3>
+              <p>Csalás és mérgező viselkedés nélkül. Többrétegű védelem és aktív adminisztrátorok vigyáznak a közösségre.</p>
+            </li>
+            <li class="value" data-reveal>
+              <span class="value__mark" aria-hidden="true">0 Ft</span>
+              <h3>Teljesen ingyen</h3>
+              <p>A Discord-szerver és az 1v1 szerver is ingyenes: elég egy Discord-fiók és a Counter-Strike 2.</p>
+            </li>
           </ol>
         </div>
-        <p class="board__note">Nem szeretnél szerepelni a weboldalon? Nyiss egy ticketet a Discordon. Az 1v1 Aréna ELO-toplistájával együtt: <a class="link" href="/toplista">cs2hun.hu/toplista</a>.</p>
-      </div>
-    </section>
-
-    <!-- GYIK és szabályzat egymás mellett. A GYIK szövege szó szerint egyezik a fenti JSON-LD FAQPage szövegével. -->
-    <section class="section" id="gyik" aria-labelledby="gyik-title">
-      <div class="container qa">
-        <div class="qa__col">
-          <header class="section__head" data-reveal>
-            <p class="kicker">GYIK</p>
-            <h2 class="section__title" id="gyik-title">Gyakori <em>kérdések.</em></h2>
-          </header>
-          <div class="acc" data-reveal>
-            <details class="acc__item" open>
-              <summary>Mi az a Counter-Strike 2 Hungary? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>A Counter-Strike 2 Hungary Magyarország legnagyobb és legaktívabb CS2-közössége a Discordon. A nap bármelyik órájában csapattársat találhatsz Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz (Rush) és Faceithez; a közösséghez tartozik a saját fejlesztésű CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver is.</p>
-            </details>
-            <details class="acc__item">
-              <summary>Hogyan csatlakozhatok a Discordhoz? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Kattints a Discord gombra, vagy nyisd meg a <a class="textlink" href="/discord?src=kozosseg" rel="noopener">cs2hun.hu/discord</a> linket, és fogadd el a Discord-meghívót.</p>
-            </details>
-            <details class="acc__item">
-              <summary>Hogyan találok csapattársat CS2-höz magyarul? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Lépj be a Discord-szerverre, írd be a /csapattárs parancsot, és válaszd ki a módot (Premier, Versengő, Szárnysegéd, Roham vagy Faceit). Add meg, hány társat keresel, mi a rangod, milyen rangú társat vársz, és mikor játszanátok; a megjegyzésbe (nem kötelező) írhatsz például nyelvet, vagy hogy kell-e mikrofon. A keresésed megjelenik az adott mód csatornájában egy „Csatlakozom” gombbal, a jelentkezőkről pedig értesítést kapsz. <a class="textlink" href="/csapattars-keresese">Részletes útmutató</a></p>
-            </details>
-            <details class="acc__item">
-              <summary>Van saját Discord-bot a szerveren? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Igen, a CS2 HUN a szerver saját botja, kizárólag a Counter-Strike 2 Hungary közösségnek készült. Tőle jön a csapatkereső, a szintek és rangok, a kreditrendszer és a minijátékok (blackjack, nyerőgép), a CS2-statisztika, a CS2-hírek magyarul, a nyereményjátékok és a szerver védelme. A parancsait a / jel begépelésével éred el, a /help pedig a weboldal részletes <a class="textlink" href="/parancsok">parancsleírásához</a> visz.</p>
-            </details>
-            <details class="acc__item">
-              <summary>Mennyire biztonságos a szerver? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Többrétegű, automatikus védelem működik az adathalász linkek, a feltört fiókok, a tömeges belépések és a szerver elleni támadások ellen, a háttérben pedig a szerver adminisztrátorai felügyelnek. Az adminisztrátori lépések naplózottak, az adatkezelés átlátható. Részletek a <a class="textlink" href="/biztonsag">Biztonság</a> oldalon.</p>
-            </details>
-            <details class="acc__item">
-              <summary>Ingyenes? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Igen. A Discord-szerver és az 1v1 szerver is ingyenes: a Discordhoz egy (szintén ingyenes) Discord-fiók, a szerverhez csak a Counter-Strike 2 kell.</p>
-            </details>
-            <details class="acc__item">
-              <summary>Hogyan csatlakozhatok az 1v1 szerverhez? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <p>Indítsd el a Counter-Strike 2-t, és kattints az 1v1 Aréna oldalán (<a class="textlink" href="/1v1">cs2hun.hu/1v1</a>) a Csatlakozás gombra: a Steam megnyitja a játékot, és egyből a szerverre visz. A szerver címét ugyanott egy kattintással kimásolhatod a konzolba (~ billentyű); a Discordon a magától frissülő 1v1-kártya is megmutatja.</p>
-            </details>
+        <div class="qa" id="gyik">
+          <div class="qa__col">
+            <header class="section__head" data-reveal>
+              <p class="kicker">GYIK</p>
+              <h2 class="section__title" id="gyik-title">Gyakori <em>kérdések.</em></h2>
+            </header>
+            <div class="acc" data-reveal>
+              <details class="acc__item" open>
+                <summary>Mi az a Counter-Strike 2 Hungary? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>A Counter-Strike 2 Hungary Magyarország legnagyobb és legaktívabb CS2-közössége a Discordon. A nap bármelyik órájában csapattársat találhatsz Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz (Rush) és Faceithez; a közösséghez tartozik a saját fejlesztésű CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver is.</p>
+              </details>
+              <details class="acc__item">
+                <summary>Hogyan csatlakozhatok a Discordhoz? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>Kattints a Discord gombra, vagy nyisd meg a <a class="textlink" href="/discord?src=kozosseg" rel="noopener">cs2hun.hu/discord</a> linket, és fogadd el a Discord-meghívót.</p>
+              </details>
+              <details class="acc__item">
+                <summary>Hogyan találok csapattársat CS2-höz magyarul? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>Lépj be a Discord-szerverre, írd be a /csapattárs parancsot, és válaszd ki a módot (Premier, Versengő, Szárnysegéd, Roham vagy Faceit). Add meg, hány társat keresel, mi a rangod, milyen rangú társat vársz, és mikor játszanátok; a megjegyzésbe (nem kötelező) írhatsz például nyelvet, vagy hogy kell-e mikrofon. A keresésed megjelenik az adott mód csatornájában egy „Csatlakozom” gombbal, a jelentkezőkről pedig értesítést kapsz. <a class="textlink" href="/csapattars-keresese">Részletes útmutató</a></p>
+              </details>
+              <details class="acc__item">
+                <summary>Van saját Discord-bot a szerveren? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>Igen, a CS2 HUN a szerver saját botja, kizárólag a Counter-Strike 2 Hungary közösségnek készült. Tőle jön a csapatkereső, a szintek és rangok, a kreditrendszer és a minijátékok (blackjack, nyerőgép), a CS2-statisztika, a CS2-hírek magyarul, a nyereményjátékok és a szerver védelme. A parancsait a / jel begépelésével éred el, a /help pedig a weboldal részletes <a class="textlink" href="/parancsok">parancsleírásához</a> visz.</p>
+              </details>
+              <details class="acc__item">
+                <summary>Mennyire biztonságos a szerver? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>Többrétegű, automatikus védelem működik az adathalász linkek, a feltört fiókok, a tömeges belépések és a szerver elleni támadások ellen, a háttérben pedig a szerver adminisztrátorai felügyelnek. Az adminisztrátori lépések naplózottak, az adatkezelés átlátható. Részletek a <a class="textlink" href="/biztonsag">Biztonság</a> oldalon.</p>
+              </details>
+              <details class="acc__item">
+                <summary>Ingyenes? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>Igen. A Discord-szerver és az 1v1 szerver is ingyenes: a Discordhoz egy (szintén ingyenes) Discord-fiók, a szerverhez csak a Counter-Strike 2 kell.</p>
+              </details>
+              <details class="acc__item">
+                <summary>Hogyan csatlakozhatok az 1v1 szerverhez? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p>Indítsd el a Counter-Strike 2-t, és kattints az 1v1 Aréna oldalán (<a class="textlink" href="/1v1">cs2hun.hu/1v1</a>) a Csatlakozás gombra: a Steam megnyitja a játékot, és egyből a szerverre visz. A szerver címét ugyanott egy kattintással kimásolhatod a konzolba (~ billentyű); a Discordon a magától frissülő 1v1-kártya is megmutatja.</p>
+              </details>
+            </div>
           </div>
-        </div>
 
-        <div class="qa__col" id="szabalyzat">
-          <header class="section__head" data-reveal>
-            <p class="kicker">Szabályzat</p>
-            <h2 class="section__title">Fair play, <em>mindenhol.</em></h2>
-          </header>
-          <div class="acc" data-reveal>
-            <details class="acc__item">
-              <summary>Általános szabályzat <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <ol>
-                <li>Tilos bármilyen csalás használata vagy annak népszerűsítése (wallhack, aimbot, script).</li>
-                <li>Tilos több fiók (multiaccount) használata a szerveren való jelenlét növelésére.</li>
-                <li>Tilos politikai, etnikai, pornográf vagy erősen zavaró tartalmak megosztása.</li>
-                <li>Tilos mindenféle diszkrimináció: nyelvi, nemi, vallási vagy etnikai alapon.</li>
-                <li>Tilos a durva, obszcén, trágár vagy gyűlöletkeltő kifejezések használata.</li>
-                <li>Tilos más felhasználók privát adatainak közzététele vagy felhasználása.</li>
-                <li>Törekedj arra, hogy a tartalmakat mindig a megfelelő csatornába küldd.</li>
-                <li>Tilos a hirdetés vagy bármilyen promóció, privát üzenet formájában is.</li>
-                <li>Tilos a floodolás, a spamelés, valamint a túlzott pingelés és emojihasználat.</li>
-                <li>Tilos a provokáció, a személyeskedés és a viták mesterséges szítása.</li>
-                <li>Tilos másokat privátban zaklatni, kéretlen tartalmat küldeni.</li>
-                <li>Tilos az adminok félrevezetése, provokálása vagy lejáratása.</li>
-                <li>Tilos visszaélni bármilyen ranggal vagy jogosultsággal.</li>
-              </ol>
-            </details>
-            <details class="acc__item">
-              <summary>Hangszobákra vonatkozó szabályok <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <ol>
-                <li>Zenelejátszót (botot vagy Spotifyt) csak a többiekkel egyeztetve használj.</li>
-                <li>Soundboard használata csak akkor megengedett, ha az másokat nem zavar.</li>
-                <li>Tilos a hangtorzítók vagy más zavaró külső programok használata.</li>
-                <li>Tilos a hangcsatornákból való szándékos ki-be lépegetés.</li>
-                <li>Ne maradj aktív hangcsatornában, ha nem vagy a gépnél (AFK).</li>
-              </ol>
-            </details>
-            <details class="acc__item">
-              <summary>Az 1v1 szerveren <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-              <ol>
-                <li>Csalás, script és bármilyen külső segítség tilos. A szerver VAC-védett, a csalókat kitiltjuk.</li>
-                <li>A Discord-szerver szabályzata a játékszerveren is érvényes: nincs sértegetés, és nincs spam a chatben.</li>
-                <li>Ne rontsd el mások játékát: ne állj AFK-ba aréna közben (használd az <code class="code">!afk</code> parancsot), és ne húzd szándékosan a kört.</li>
-              </ol>
-            </details>
-            <p class="acc__terms">A szabályzat ismeretének hiánya nem mentesít a következmények alól. Tartsd be a <a class="textlink" href="https://discord.com/terms" rel="noopener" target="_blank">Discord</a> és a <a class="textlink" href="https://store.steampowered.com/online_conduct/" rel="noopener" target="_blank">Steam</a> feltételeit is.</p>
+          <div class="qa__col" id="szabalyzat">
+            <header class="section__head" data-reveal>
+              <p class="kicker">Szabályzat</p>
+              <h2 class="section__title">Fair play, <em>mindenhol.</em></h2>
+            </header>
+            <div class="acc" data-reveal>
+              <details class="acc__item">
+                <summary>Általános szabályzat <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <ol>
+                  <li>Tilos bármilyen csalás használata vagy annak népszerűsítése (wallhack, aimbot, script).</li>
+                  <li>Tilos több fiók (multiaccount) használata a szerveren való jelenlét növelésére.</li>
+                  <li>Tilos politikai, etnikai, pornográf vagy erősen zavaró tartalmak megosztása.</li>
+                  <li>Tilos mindenféle diszkrimináció: nyelvi, nemi, vallási vagy etnikai alapon.</li>
+                  <li>Tilos a durva, obszcén, trágár vagy gyűlöletkeltő kifejezések használata.</li>
+                  <li>Tilos más felhasználók privát adatainak közzététele vagy felhasználása.</li>
+                  <li>Törekedj arra, hogy a tartalmakat mindig a megfelelő csatornába küldd.</li>
+                  <li>Tilos a hirdetés vagy bármilyen promóció, privát üzenet formájában is.</li>
+                  <li>Tilos a floodolás, a spamelés, valamint a túlzott pingelés és emojihasználat.</li>
+                  <li>Tilos a provokáció, a személyeskedés és a viták mesterséges szítása.</li>
+                  <li>Tilos másokat privátban zaklatni, kéretlen tartalmat küldeni.</li>
+                  <li>Tilos az adminok félrevezetése, provokálása vagy lejáratása.</li>
+                  <li>Tilos visszaélni bármilyen ranggal vagy jogosultsággal.</li>
+                </ol>
+              </details>
+              <details class="acc__item">
+                <summary>Hangszobákra vonatkozó szabályok <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <ol>
+                  <li>Zenelejátszót (botot vagy Spotifyt) csak a többiekkel egyeztetve használj.</li>
+                  <li>Soundboard használata csak akkor megengedett, ha az másokat nem zavar.</li>
+                  <li>Tilos a hangtorzítók vagy más zavaró külső programok használata.</li>
+                  <li>Tilos a hangcsatornákból való szándékos ki-be lépegetés.</li>
+                  <li>Ne maradj aktív hangcsatornában, ha nem vagy a gépnél (AFK).</li>
+                </ol>
+              </details>
+              <details class="acc__item">
+                <summary>Az 1v1 szerveren <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <ol>
+                  <li>Csalás, script és bármilyen külső segítség tilos. A szerver VAC-védett, a csalókat kitiltjuk.</li>
+                  <li>A Discord-szerver szabályzata a játékszerveren is érvényes: nincs sértegetés, és nincs spam a chatben.</li>
+                  <li>Ne rontsd el mások játékát: ne állj AFK-ba aréna közben (használd az <code class="code">!afk</code> parancsot), és ne húzd szándékosan a kört.</li>
+                </ol>
+              </details>
+              <p class="acc__terms">A szabályzat ismeretének hiánya nem mentesít a következmények alól. Tartsd be a <a class="textlink" href="https://discord.com/terms" rel="noopener" target="_blank">Discord</a> és a <a class="textlink" href="https://store.steampowered.com/online_conduct/" rel="noopener" target="_blank">Steam</a> feltételeit is.</p>
+            </div>
           </div>
         </div>
       </div>
