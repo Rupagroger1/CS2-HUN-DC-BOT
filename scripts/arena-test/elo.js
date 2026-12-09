@@ -1524,6 +1524,75 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         JSON.stringify({ skipped, anna7 }));
     }
 
+    // A tesztidőszak törlése indításkor, egyszer (services/arenaTestPurge.js; a tulajdonos, 2026-12-10: „A tesztszezont meg
+    // a régi elokat … töröld”; a mostani ELO marad, a rejtett tudásérték törlődik).
+    {
+      const { runTestPurgeOnce, LIVE_FROM_MS } = require(src('services/arenaTestPurge.js'));
+      const { ArenaPresence } = require(src('services/arenaPresence.js'));
+      const g8 = `${guildId}-teszt-torles`;
+      const r8 = new ArenaRatings({ guildId: g8, seasonStart: String(Date.now() + 60_000), backup: async () => {} });
+      // Tesztidőszak: Cili csak itt játszik.
+      await r8.recordDuel({ winner: A, loser: C, weapon: 'ak47', eventKey: 'tt-1' });
+      await r8.recordDuel({ winner: A, loser: B, weapon: 'ak47', eventKey: 'tt-2' });
+      await env.advance(120_000);
+      await r8.ensureSeason();
+      const archived = await raw().get('SELECT COUNT(*) AS n FROM arena_season_results WHERE guild_id = ?', g8);
+      await r8.resetAllRatings({ reason: 'próba: nyitás' });
+      await env.advance(60_000);
+      await r8.recordDuel({ winner: B, loser: A, weapon: 'awp', eventKey: 'tt-3' });
+      await r8.recordDuel({ winner: A, loser: B, weapon: 'awp', eventKey: 'tt-4' });
+      const before = await raw().all('SELECT steam_id64 AS id, elo, best_elo AS bestElo, wins, losses, skill FROM arena_players WHERE guild_id = ? ORDER BY steam_id64', g8);
+      // Játékidő: Annának mért 100 mp, mindhármuknak (a régi becslés) 9999 mp becsült; a mérés a párbajok után indult.
+      for (const [id, seconds] of [[ID.anna, 100], [ID.bela, 0], [ID.cili, 0]]) {
+        // eslint-disable-next-line no-await-in-loop
+        await raw().run(`INSERT INTO arena_playtime (guild_id, steam_id64, seconds, estimated_seconds, first_seen_at, last_seen_at)
+          VALUES (?, ?, ?, 9999, ?, ?)`, g8, id, seconds, Date.now(), Date.now());
+      }
+      await raw().run('DELETE FROM app_state WHERE state_key = ?', 'arena_playtime_seed');
+      await raw().run('INSERT INTO app_state (state_key, state_json, updated_at) VALUES (?, ?, ?)', 'arena_playtime_seed',
+        JSON.stringify({ at: Date.now() + 1000 }), Date.now());
+      const kingsKey = `arena:weekly-kings:${g8}`;
+      await raw().run('INSERT INTO app_state (state_key, state_json, updated_at) VALUES (?, ?, ?)', kingsKey,
+        JSON.stringify({ week: '2026-11-30', result: { week: '2026-11-30', start: LIVE_FROM_MS - 7 * 86_400_000, streak: [] } }), Date.now());
+      const kingsHolder = { stateKey: kingsKey, lastResult: { week: '2026-11-30' } };
+      const website = { lastFullAt: Date.now(), profilesOnce: async () => { website.full = website.lastFullAt === 0; } };
+      const fakeClient = { arenaRatings: r8, arenaPresence: new ArenaPresence({ guildId: g8 }), arenaWeeklyKings: kingsHolder, arenaWebsite: website };
+      await env.advance(1000);
+      const purge = await runTestPurgeOnce(fakeClient);
+      const after = await raw().all('SELECT steam_id64 AS id, elo, best_elo AS bestElo, wins, losses, skill, skill_rd AS rd FROM arena_players WHERE guild_id = ? ORDER BY steam_id64', g8);
+      const seasons = await raw().all('SELECT season_key AS k FROM arena_seasons WHERE guild_id = ?', g8);
+      const results = await raw().get('SELECT COUNT(*) AS n FROM arena_season_results WHERE guild_id = ?', g8);
+      const duels = await raw().all('SELECT event_key AS k FROM arena_duels WHERE guild_id = ? ORDER BY id', g8);
+      check('tesztidőszak törlése: a Tesztszezon és az eredményei törlődnek (az 1. szezon marad), a profilon nincs „Korábbi szezonok”',
+        Number(archived.n) === 3 && purge.status === 'purged' && Number(results.n) === 0 && seasons.map((s) => s.k).join(',') === '1'
+        && (await r8.getSeasonResults(ID.anna)).length === 0 && (await r8.getArchivedOnlyPlayers()).length === 0,
+        JSON.stringify({ archived, purge, seasons, results }));
+      const keep = (rows) => JSON.stringify(rows.filter((row) => row.id !== ID.cili).map(({ id, elo, bestElo, wins, losses }) => [id, elo, bestElo, wins, losses]));
+      check('tesztidőszak törlése: a csak a tesztben játszó törlődik, a többiek ELO-ja és mérlege változatlan',
+        after.length === 2 && !after.some((row) => row.id === ID.cili) && keep(before) === keep(after) && before.length === 3,
+        JSON.stringify({ before, after }));
+      check('tesztidőszak törlése: a tesztpárbajok naplója törlődik, a nyitás utániak maradnak; a rejtett tudásérték mindenkinél üres',
+        duels.map((d) => d.k).join(',') === 'tt-3,tt-4' && before.some((row) => row.skill !== null) && after.every((row) => row.skill === null && row.rd === null),
+        JSON.stringify({ duels, after }));
+      const time = await raw().all('SELECT steam_id64 AS id, seconds, estimated_seconds AS est FROM arena_playtime WHERE guild_id = ? ORDER BY steam_id64', g8);
+      const live = Date.now() > LIVE_FROM_MS;
+      const anna = time.find((row) => row.id === ID.anna);
+      const bela = time.find((row) => row.id === ID.bela);
+      check('tesztidőszak törlése: a játékidő becsült része csak a dec. 7. óta játszott párbajokból (a mért marad), az üres sor törlődik',
+        !time.some((row) => row.id === ID.cili) && Number(anna?.seconds) === 100
+        && (live ? Number(anna?.est) > 0 && Number(anna?.est) < 9999 && Number(bela?.est) > 0 : Number(anna?.est) === 0 && !bela),
+        JSON.stringify({ time, playtime: purge.playtime }));
+      const kingsState = JSON.parse((await raw().get('SELECT state_json AS j FROM app_state WHERE state_key = ?', kingsKey)).j);
+      check('tesztidőszak törlése: a teszthét királya eltűnik (a hét lezárt marad), és teljes profilszinkron indul',
+        kingsState.result === null && kingsState.week === '2026-11-30' && kingsHolder.lastResult === null && purge.kings === true && website.full === true,
+        JSON.stringify({ kingsState, website }));
+      await r8.recordDuel({ winner: B, loser: A, weapon: 'awp', eventKey: 'tt-5' });
+      const again = await runTestPurgeOnce(fakeClient);
+      const skilled = await raw().get('SELECT skill FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g8, ID.bela);
+      check('tesztidőszak törlése: csak egyszer fut, a törlés utáni párbaj új tudásértéket kap',
+        again.status === 'already-done' && skilled.skill !== null, JSON.stringify({ again, skilled }));
+    }
+
   });
 
   // ELO 3 (2026-12-08): a meglévő adatok megtartása, farmolás, a párosítás értéke, nullázás, séma.

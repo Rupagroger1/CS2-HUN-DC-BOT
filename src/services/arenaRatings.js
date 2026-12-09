@@ -370,6 +370,60 @@ class ArenaRatings {
     return { ...result, backup, at: now };
   }
 
+  // A tesztidőszak törlése (a tulajdonos kérése, 2026-12-10: „A tesztszezont meg a régi elokat … töröld. Az 1v1 szerver
+  // 2026. 12. 07. számít csak … azok az elok nem számítanak meg az a szezon se”). A tulajdonos döntése szerint a mostani
+  // ELO-k (a 2026-12-05-i nullázás óta) maradnak; törlődik:
+  // - a „Tesztszezon” (arena_seasons, arena_season_results): a profilok „Korábbi szezonok” része;
+  // - akik a nullázás óta nem játszottak (0–0, csak a tesztben szerepeltek): a sorukkal együtt a weboldalas profiljuk is;
+  // - a nullázás előtti párbajnapló (a tesztpárbajok);
+  // - a rejtett tudásérték (a tesztből a nullázásokon át öröklődött, keepSkills): a következő párbajnál a mostani
+  //   ELO-ból és párbajszámból indul újra (arenaSkill.initialSkill).
+  // Előtte adatbázis-mentés. Egy tranzakcióban; a visszatérési érték a törölt sorok száma.
+  async purgeTestSeason({ reason = '1v1: a tesztidőszak törlése' } = {}) {
+    if (!this.guildId) throw new Error('Nincs beállítva a szerver (guildId).');
+    let backup = 'nincs';
+    if (this.backup) {
+      try {
+        await this.backup(reason);
+        backup = 'kész';
+      } catch (error) {
+        backup = 'nem sikerült';
+        console.warn(`1v1: a tesztidőszak törlése előtti mentés nem sikerült (${error.message}); a törlés így is megtörténik.`);
+      }
+    }
+    const resetAt = await this.loadManualReset();
+    const guildId = this.guildId;
+    const result = await withTransaction('1v1 tesztidőszak törlése', async () => {
+      const db = await initDatabase();
+      const results = await db.run('DELETE FROM arena_season_results WHERE guild_id = ? AND season_key = ?', guildId, TEST_SEASON.key);
+      const seasons = await db.run('DELETE FROM arena_seasons WHERE guild_id = ? AND season_key = ?', guildId, TEST_SEASON.key);
+      let players = { changes: 0 };
+      let duels = { changes: 0 };
+      if (resetAt > 0) {
+        players = await db.run(
+          'DELETE FROM arena_players WHERE guild_id = ? AND wins + losses = 0 AND last_duel_at < ?',
+          guildId, resetAt,
+        );
+        duels = await db.run('DELETE FROM arena_duels WHERE guild_id = ? AND occurred_at < ?', guildId, resetAt);
+      }
+      const skills = await db.run(
+        `UPDATE arena_players SET skill = NULL, skill_rd = NULL, skill_vol = NULL, skill_at = NULL
+         WHERE guild_id = ? AND skill IS NOT NULL`,
+        guildId,
+      );
+      return {
+        seasonResults: toInt(results?.changes),
+        seasons: toInt(seasons?.changes),
+        players: toInt(players?.changes),
+        duels: toInt(duels?.changes),
+        skills: toInt(skills?.changes),
+      };
+    });
+    console.log(`1v1: tesztidőszak törölve – ${result.seasonResults} szezoneredmény, ${result.players} csak teszt-játékos, `
+      + `${result.duels} tesztpárbaj, ${result.skills} rejtett tudásérték (mentés: ${backup}).`);
+    return { ...result, backup, resetAt };
+  }
+
   // ELO 3: nullázás előtt (szezonváltás, kézi nullázás) a még tudásérték nélküli játékosoké a mostani ELO-jukból és
   // párbajaik számából (utána a párbajszám 0 lesz), majd mindenkié bizonytalanabb lesz (RD_AFTER_RESET), hogy a 0-ról
   // induló látható ELO gyorsan visszaérjen. A tudásérték megmarad (a tulajdonos döntése, 2026-12-08). A tranzakción belül.

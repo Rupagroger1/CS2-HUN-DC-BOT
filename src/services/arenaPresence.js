@@ -16,7 +16,7 @@
 //   a becslés); az app_state ARENA_PLAYTIME_SEED_KEY kulcsa jelzi, hogy lefutott.
 // - Jelenlét (a weboldal „Most az arénákban” része): a legutóbbi jelzés SteamID-jei és hogy ki mióta van fent; ha a
 //   jelzés FRESH_MS-nál régebbi, nem tudjuk (null).
-const { initDatabase, isDatabaseUnavailableError } = require('../database');
+const { initDatabase, isDatabaseUnavailableError, withTransaction } = require('../database');
 
 const MAX_BEAT_GAP_MS = 20_000;
 const FRESH_MS = 20_000;
@@ -222,6 +222,65 @@ class ArenaPresence {
     );
     console.log(`1v1 játékidő: becsült kezdőérték ${rows.length} játékosnak a párbajnaplóból.`);
     return rows.length;
+  }
+
+  // A becsült rész újraszámolása csak a fromMs óta játszott párbajokból (a tulajdonos kérése, 2026-12-10: az 1v1 szerver
+  // 2026-12-07 óta számít, a tesztidőszak játékideje ne látszódjon). A mérés kezdete (a becslés lefutása, app_state) utáni
+  // időt a mért rész adja, azt nem bántjuk; akinek így semmi sem marad, annak a sora törlődik. Vissza: { players, removed }
+  // vagy null, ha a becslés még le sem futott.
+  async reestimateSince(fromMs) {
+    if (!this.guildId) return null;
+    const db = await initDatabase();
+    const seed = await db.get('SELECT state_json AS json FROM app_state WHERE state_key = ?', ARENA_PLAYTIME_SEED_KEY);
+    if (!seed) return null;
+    let seedAt = 0;
+    try {
+      seedAt = toInt(JSON.parse(seed.json ?? '{}')?.at);
+    } catch {
+      seedAt = 0;
+    }
+    if (seedAt <= 0) return null;
+    const times = new Map();
+    let lastId = 0;
+    for (;;) {
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await db.all(
+        `SELECT id, winner_steam_id64 AS winnerId, loser_steam_id64 AS loserId, occurred_at AS at
+         FROM arena_duels WHERE guild_id = ? AND id > ? AND occurred_at >= ? AND occurred_at <= ? ORDER BY id ASC LIMIT ${SEED_PAGE}`,
+        this.guildId, lastId, fromMs, seedAt,
+      );
+      for (const row of rows) {
+        const at = toInt(row.at);
+        for (const id of [String(row.winnerId), String(row.loserId)]) {
+          if (!times.has(id)) times.set(id, []);
+          times.get(id).push(at);
+        }
+        lastId = Math.max(lastId, toInt(row.id));
+      }
+      if (rows.length < SEED_PAGE) break;
+    }
+    return withTransaction('1v1 játékidő újrabecslése', async () => {
+      const tx = await initDatabase();
+      await tx.run('UPDATE arena_playtime SET estimated_seconds = 0 WHERE guild_id = ?', this.guildId);
+      let players = 0;
+      for (const [id, list] of times) {
+        if (!STEAM_ID64_PATTERN.test(id)) continue;
+        list.sort((a, b) => a - b);
+        const seconds = Math.round(estimateFromDuels(list) / 1000);
+        if (seconds <= 0) continue;
+        // eslint-disable-next-line no-await-in-loop
+        const updated = await tx.run(
+          'UPDATE arena_playtime SET estimated_seconds = ? WHERE guild_id = ? AND steam_id64 = ?',
+          seconds, this.guildId, id,
+        );
+        if (toInt(updated?.changes)) players += 1;
+      }
+      const removed = await tx.run(
+        'DELETE FROM arena_playtime WHERE guild_id = ? AND seconds = 0 AND estimated_seconds = 0',
+        this.guildId,
+      );
+      return { players, removed: toInt(removed?.changes), seedAt };
+    });
   }
 
   // Játékidő másodpercben (mért + becsült, a még nem mentett résszel együtt): Map(SteamID → másodperc).

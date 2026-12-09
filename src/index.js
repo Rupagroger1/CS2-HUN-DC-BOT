@@ -2060,6 +2060,8 @@ client.once(Events.ClientReady, async (readyClient) => {
     const { status, result } = await require('./services/arenaLaunchReset').runLaunchResetOnce(readyClient);
     if (status === 'skipped-manual') console.log('1v1: a nyitási nullázás kimarad, az /admin paranccsal már megtörtént.');
     else if (status === 'reset') console.log(`1v1: nyitási ELO-nullázás kész (${result.players} játékos, mentés: ${result.backup}).`);
+    // A tesztidőszak törlése, egyszer (services/arenaTestPurge.js; a tulajdonos kérése, 2026-12-10).
+    await require('./services/arenaTestPurge').runTestPurgeOnce(readyClient);
   });
   runStartupBackground('1v1 kihívások', async () => {
     require('./commands/kihivas').attach(readyClient, arenaChallenges);
