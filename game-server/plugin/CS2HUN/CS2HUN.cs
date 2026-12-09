@@ -230,6 +230,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadWarmupSkip();
         LoadServerWebsite();
         LoadInstantArena();
+        LoadBotTakeoverGuard();
         LoadChallengeSync();
         LoadRoleTags();
         LoadSkinMenu();

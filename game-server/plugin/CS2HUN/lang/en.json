@@ -69,6 +69,7 @@
   "cs2hun.pd_cooldown": "Várj pár másodpercet az újabb párbajkéréssel.",
   "cs2hun.pd_busy_self": "Már van elfogadott párbajod: {gold}{0}{default} ellen.",
   "cs2hun.pd_busy_target": "{gold}{0}{default} már egy másik kért párbajra vár.",
+  "cs2hun.bot_takeover_blocked": "A bot átvétele nem engedélyezett ezen a szerveren.",
   "cs2hun.pd_spectator": "Nézőként nem lehet párbajt kérni. Vissza a játékba: {lime}!afk",
   "cs2hun.pd_target_away": "{gold}{0}{default} most nem játszik (néző vagy szünetel).",
   "cs2hun.pd_challenge_running": "Fut a kreditre szóló kihívásod (/kihívás), addig a !párbaj nem használható.",
