@@ -92,14 +92,6 @@
   color: var(--red);
 }
 
-.hub-lead {
-  flex-basis: 100%;
-  max-width: 52ch;
-  margin: 0 0 4px;
-  color: var(--text-2);
-  font-size: clamp(15px, 1.2vw, 17px);
-}
-
 .hub-connect {
   display: flex;
   flex-wrap: wrap;
