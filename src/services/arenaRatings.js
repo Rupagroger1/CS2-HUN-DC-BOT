@@ -77,6 +77,17 @@ const RATED_V2 = 5;
 const RATED_V2_HEADSHOT_BONUS = 6;
 const RATED_V3 = 7;
 const RATED_V3_HEADSHOT_BONUS = 8;
+// ELO 3 a stílusbónuszokkal (2026-12-09; késes ölés, noscope, tiszta győzelem, fejlövés): 10 + a bónuszok összege (2–9).
+// Az 1 pontos bónusz továbbra is a 8 (a fejlövés vagy a tiszta győzelem; a pontok szempontjából mindegy, melyik).
+const RATED_V3_BONUS_BASE = 10;
+// A naplósor bónusza a rated mezőből (a győzelem pontja e nélkül számít a sorozatba).
+function bonusOfRated(rated) {
+  if (rated > RATED_V3_BONUS_BASE) return rated - RATED_V3_BONUS_BASE;
+  return rated === RATED_V2_HEADSHOT_BONUS || rated === RATED_V3_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+}
+// Ugyanez SQL-ben (a sorozat lekérdezéséhez).
+const BONUS_OF_RATED_SQL = `CASE WHEN rated > ${RATED_V3_BONUS_BASE} THEN rated - ${RATED_V3_BONUS_BASE}
+  WHEN rated IN (${RATED_V2_HEADSHOT_BONUS}, ${RATED_V3_HEADSHOT_BONUS}) THEN ${HEADSHOT_BONUS} ELSE 0 END`;
 
 // Rangfüggő szorzó (2026-12-05 – 12-07, csak a 3-as és 4-es naplósorok visszaszámolásához; az ELO 2-ben már nincs, mert a
 // győztes többet kapott, mint amennyit a vesztes veszített, és ez a sok párbajt játszókat emelte a jobbak fölé):
@@ -105,7 +116,7 @@ function scaledDelta(base, winnerElo, loserElo) {
 function duelDelta(row) {
   const rated = toInt(row.rated);
   if (rated >= RATED_V2) {
-    const bonus = rated === RATED_V2_HEADSHOT_BONUS || rated === RATED_V3_HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+    const bonus = bonusOfRated(rated);
     const total = toInt(row.eloChange);
     return { gain: Math.max(0, total - bonus), loss: row.loserChange == null ? 0 : toInt(row.loserChange), bonus };
   }
@@ -625,7 +636,7 @@ class ArenaRatings {
   // döntése, 2026-11-10: ott ne járjon a +1).
   // afk: igaz, ha a vesztes a párbajban meg sem mozdult, és az előzőben sem (a plugin jelzi, arenaLog.js): a párbaj bekerül
   // a naplóba, de nem számít (sem pont, sem győzelem vagy vereség; ELO 2, 2026-12-07).
-  async recordDuel({ winner, loser, weapon = null, headshot = false, headshotBonus = true, afk = false, occurredAt = Date.now(), eventKey }) {
+  async recordDuel({ winner, loser, weapon = null, headshot = false, headshotBonus = true, style = null, afk = false, occurredAt = Date.now(), eventKey }) {
     if (!this.guildId) throw new Error('1v1 ELO: hiányzik a GUILD_ID.');
     if (!winner?.steamId64 || !loser?.steamId64 || winner.steamId64 === loser.steamId64) {
       throw new Error('1v1 ELO: érvénytelen párbaj.');
@@ -753,15 +764,19 @@ class ArenaRatings {
           winner: asPlayer(winnerRow, winnerElo),
           loser: asPlayer(loserRow, loserElo),
           headshotBonus: bonusApplies,
+          style: rated ? style : null,
           now: occurredAt,
           pairRated: toInt(pair?.pullRated),
         })
         : null;
       const points = rated
         ? scored
-        : { gain: 0, loss: 0, base: 0, bonus: 0, winnerSkill: scored?.winnerSkill ?? null, loserSkill: scored?.loserSkill ?? null };
+        : { gain: 0, loss: 0, base: 0, bonus: 0, bonuses: null, winnerSkill: scored?.winnerSkill ?? null, loserSkill: scored?.loserSkill ?? null };
       let ratedValue = RATED_NO;
-      if (rated) ratedValue = points.bonus ? RATED_V3_HEADSHOT_BONUS : RATED_V3;
+      if (rated) {
+        if (points.bonus > HEADSHOT_BONUS) ratedValue = RATED_V3_BONUS_BASE + points.bonus;
+        else ratedValue = points.bonus ? RATED_V3_HEADSHOT_BONUS : RATED_V3;
+      }
       // A sorozatot csak a pontot hozó győzelem viszi tovább (a fejlövés +1-e nélkül legalább 1); a számított vereség
       // megszakítja (a vesztes sorozata 0 lesz, a brokenStreak a megszakított hossz).
       const streakCounted = rated && points.gain - points.bonus >= 1;
@@ -810,6 +825,8 @@ class ArenaRatings {
         loss: points.loss,
         base: points.base,
         bonus: points.bonus,
+        // A bónusz részei (knife, noscope, headshot, flawless; a plugin ebből írja ki), ha volt.
+        bonuses: points.bonus ? points.bonuses ?? null : null,
         streakBonus: 0,
         headshot: Boolean(headshot),
         pairCount,
@@ -861,7 +878,7 @@ class ArenaRatings {
       `SELECT COUNT(*) AS count FROM (
          SELECT id FROM arena_duels
          WHERE guild_id = ? AND winner_steam_id64 = ? AND occurred_at >= ? AND id > ? AND rated >= 1
-           AND elo_change - CASE WHEN rated IN (${RATED_V2_HEADSHOT_BONUS}, ${RATED_V3_HEADSHOT_BONUS}) THEN 1 ELSE 0 END >= 1
+           AND elo_change - ${BONUS_OF_RATED_SQL} >= 1
          LIMIT ${MAX_STREAK_COUNTED}
        ) recent`,
       this.guildId, steamId64, since, toInt(lastLoss?.id),
@@ -886,6 +903,9 @@ class ArenaRatings {
       gain: result.change + result.bonus,
       loss: result.loss,
       bonus: result.bonus,
+      // A bónusz részei (2026-12-09): { knife, noscope, headshot, flawless } pontokban, vagy null (a régi plugin a bonus-t
+      // fejlövésnek írja ki).
+      bonuses: result.bonuses ?? null,
       // A győzelmi sorozat bónusza (ELO 2) megszűnt: mindig 0 (a régebbi plugin miatt marad a mező).
       streakBonus: 0,
       // A győzelmi sorozat ELO nélkül (arenaStreaks.js): a győztes sorozata, ha ez a győzelem növelte (különben 0, hogy a
@@ -1163,4 +1183,5 @@ module.exports = {
   duelDelta,
   RATED_V3,
   RATED_V3_HEADSHOT_BONUS,
+  RATED_V3_BONUS_BASE,
 };

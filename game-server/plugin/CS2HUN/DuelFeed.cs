@@ -51,6 +51,17 @@ public sealed class DuelFeedItem
     [JsonPropertyName("streak")] public int Streak { get; set; }
     [JsonPropertyName("brokenStreak")] public int BrokenStreak { get; set; }
     [JsonPropertyName("streakCredits")] public int StreakCredits { get; set; }
+    // A bónusz részei pontokban (2026-12-09): késes ölés, noscope, fejlövés, tiszta győzelem; régebbi botnál null (akkor a
+    // Bonus a fejlövésé).
+    [JsonPropertyName("bonuses")] public DuelBonuses? Bonuses { get; set; }
+}
+
+public sealed class DuelBonuses
+{
+    [JsonPropertyName("knife")] public int Knife { get; set; }
+    [JsonPropertyName("noscope")] public int Noscope { get; set; }
+    [JsonPropertyName("headshot")] public int Headshot { get; set; }
+    [JsonPropertyName("flawless")] public int Flawless { get; set; }
 }
 
 public sealed class DuelFeedResponse
@@ -178,17 +189,29 @@ public sealed partial class CS2HUNPlugin
         // Külön szöveg a fejlövéshez és a sorozathoz (egy beillesztett színes darab elé a színkódcsere szóközt tenne).
         var streak = Math.Max(0, duel.StreakBonus);
         var win = Math.Max(0, duel.Gain - duel.Bonus - streak);
-        winner?.PrintToChat((duel.Bonus > 0, streak > 0) switch
+        // A stílusbónuszok (késes ölés, noscope, tiszta győzelem) neve egy sima szövegként („késes ölés + tiszta győzelem”).
+        var extra = duel.Bonus > 0 ? BonusLabel(duel.Bonuses) : null;
+        if (extra != null)
         {
-            (true, true) => Msg("cs2hun.duel_win_bonus_streak", duel.WinnerElo, win, duel.Bonus, streak, loserName),
-            (true, false) => Msg("cs2hun.duel_win_bonus", duel.WinnerElo, win, duel.Bonus, loserName),
-            (false, true) => Msg("cs2hun.duel_win_streak", duel.WinnerElo, win, streak, loserName),
-            _ => Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain, loserName),
-        });
-        // A fejlövés +1-ét a vesztes veszíti (ELO 2); ha a 0-s padló miatt kevesebbet veszít, csak az összeg.
-        loser?.PrintToChat(duel.Bonus > 0 && duel.Loss > duel.Bonus
-            ? Msg("cs2hun.duel_loss_bonus", duel.LoserElo, duel.Loss - duel.Bonus, duel.Bonus, winnerName)
-            : Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
+            winner?.PrintToChat(Msg("cs2hun.duel_win_extra", duel.WinnerElo, win, duel.Bonus, extra, loserName));
+            loser?.PrintToChat(duel.Loss > duel.Bonus
+                ? Msg("cs2hun.duel_loss_extra", duel.LoserElo, duel.Loss - duel.Bonus, duel.Bonus, extra, winnerName)
+                : Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
+        }
+        else
+        {
+            winner?.PrintToChat((duel.Bonus > 0, streak > 0) switch
+            {
+                (true, true) => Msg("cs2hun.duel_win_bonus_streak", duel.WinnerElo, win, duel.Bonus, streak, loserName),
+                (true, false) => Msg("cs2hun.duel_win_bonus", duel.WinnerElo, win, duel.Bonus, loserName),
+                (false, true) => Msg("cs2hun.duel_win_streak", duel.WinnerElo, win, streak, loserName),
+                _ => Msg("cs2hun.duel_win", duel.WinnerElo, duel.Gain, loserName),
+            });
+            // A fejlövés +1-ét a vesztes veszíti (ELO 2); ha a 0-s padló miatt kevesebbet veszít, csak az összeg.
+            loser?.PrintToChat(duel.Bonus > 0 && duel.Loss > duel.Bonus
+                ? Msg("cs2hun.duel_loss_bonus", duel.LoserElo, duel.Loss - duel.Bonus, duel.Bonus, winnerName)
+                : Msg("cs2hun.duel_loss", duel.LoserElo, duel.Loss, winnerName));
+        }
 
         // Ranglépés (Arena/RankUp.cs): a bot küldi a párbaj előtti rangot is; régebbi bot esetén a tárolt rang.
         var before = duel.WinnerTierBefore ?? (winner != null && _stats.TryGetValue(winner.SteamID, out var old) ? old.Tier : null);
@@ -200,6 +223,18 @@ public sealed partial class CS2HUNPlugin
 
         // Győzelmi sorozat: kihirdetés, megszakítás, kredit (Arena/Streak.cs).
         ShowStreak(duel, winner, winnerName, loserName);
+    }
+
+    // A bónusz részeinek neve; null, ha csak fejlövés volt (arra a régi, külön szöveg való) vagy a bot nem küldte.
+    private string? BonusLabel(DuelBonuses? bonuses)
+    {
+        if (bonuses == null || bonuses.Knife + bonuses.Noscope + bonuses.Flawless <= 0) return null;
+        var parts = new List<string>();
+        if (bonuses.Knife > 0) parts.Add(Localizer["cs2hun.bonus_knife"].Value);
+        if (bonuses.Noscope > 0) parts.Add(Localizer["cs2hun.bonus_noscope"].Value);
+        if (bonuses.Headshot > 0) parts.Add(Localizer["cs2hun.bonus_headshot"].Value);
+        if (bonuses.Flawless > 0) parts.Add(Localizer["cs2hun.bonus_flawless"].Value);
+        return string.Join(" + ", parts);
     }
 
     // mmr: az új párosítási érték (ELO 3), ha változott; különben a régi marad.

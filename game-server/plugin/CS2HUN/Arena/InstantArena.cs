@@ -1332,6 +1332,7 @@ public sealed partial class CS2HUNPlugin
         // Nem az ellenfele ölte meg (megölte magát, leesett): ha már sérült volt, feladás (DuelWatch.cs).
         var attacker = @event.Attacker;
         if (attacker is not { IsValid: true } || ArenaId(attacker) != duel.Other(id)) TryForfeit(duel, id);
+        else SignalDuelKill(duel, ArenaId(attacker), @event.Weapon ?? "", @event.Noscope);
         EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
     }
 

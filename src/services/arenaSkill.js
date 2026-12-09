@@ -61,6 +61,12 @@ const MIN_GAIN_BELOW = 0.85;
 // vereségért ~14-et vesztett, így az esélyes gyengébb ellenfelek ellen hosszú távon csak veszíthetett.
 const MISMATCH_SHARE = 0.85;
 const HEADSHOT_BONUS = 1;
+// Stílusbónuszok (a tulajdonos kérése, 2026-12-09), a fejlövéshez hasonlóan a vesztestől (nullaösszegű), csak számított
+// párbajban: késes ölés lőfegyveres körben +3, noscope a mesterlövész-fegyverrel (nem noscope körben) +2, tiszta győzelem
+// (az ellenfél nem sebezte meg a győztest) +1. A plugin dönti el, mi jár (a kör fajtája szerint, DuelWatch.cs).
+const KNIFE_BONUS = 3;
+const NOSCOPE_BONUS = 2;
+const FLAWLESS_BONUS = 1;
 // Felzárkózás egy ellenfél ellen: 60 napon belül (a szezon vagy a nullázás óta) csak az első ennyi számított párbajban
 // (a farmolás ellen; a rendszeres játékos ELO-ja már a helyén van, neki a felzárkózás amúgy is ~0). 7 napos ablakkal a
 // hetente 10 párbajos farmolás 6 hét alatt ~800-ig vitt volna, 60 nappal 3 hónap alatt ~365-ig.
@@ -180,7 +186,7 @@ function sureOf(rd) {
 // Vissza: { gain, loss, bonus, base, expected, winnerSkill, loserSkill } – gain: a győztes teljes nyereménye (a fejlövéssel),
 // loss: a vesztes valódi vesztesége (a 0-s padlóval), bonus: a fejlövésé (a vesztestől), base: a győzelem a fejlövés nélkül,
 // expected: a győztes esélye a párbaj előtt, winnerSkill/loserSkill: az új tudásértékek ({ skill, rd, vol }).
-function duelPoints({ winner, loser, headshotBonus = false, now = Date.now(), pairRated = 0 }) {
+function duelPoints({ winner, loser, headshotBonus = false, style = null, now = Date.now(), pairRated = 0 }) {
   const w = skillOf(winner, now);
   const l = skillOf(loser, now);
   const winnerElo = Math.max(0, Math.trunc(finite(winner?.elo, 0)));
@@ -202,9 +208,22 @@ function duelPoints({ winner, loser, headshotBonus = false, now = Date.now(), pa
   const down = downStep - pull(loserElo - downStep, loserSkill) * sureOf(w.rd) * fresh;
   const base = Math.max(expected < MIN_GAIN_BELOW ? 1 : 0, Math.round(up));
   let loss = Math.max(0, Math.round(down));
-  const bonus = headshotBonus && loserElo - loss >= HEADSHOT_BONUS ? HEADSHOT_BONUS : 0;
+  // A bónuszokat a vesztes fizeti, mindegyiket csak egészben (ha a 0-s padló miatt nem tudja, az kimarad).
+  const bonuses = { knife: 0, noscope: 0, headshot: 0, flawless: 0 };
+  let bonus = 0;
+  for (const [key, value, on] of [
+    ['knife', KNIFE_BONUS, style?.knife],
+    ['noscope', NOSCOPE_BONUS, style?.noscope],
+    ['headshot', HEADSHOT_BONUS, headshotBonus],
+    ['flawless', FLAWLESS_BONUS, style?.flawless],
+  ]) {
+    if (on && loserElo - loss - bonus >= value) {
+      bonuses[key] = value;
+      bonus += value;
+    }
+  }
   loss = Math.min(loss + bonus, loserElo);
-  return { gain: base + bonus, loss, bonus, base, expected, winnerSkill, loserSkill };
+  return { gain: base + bonus, loss, bonus, bonuses, base, expected, winnerSkill, loserSkill };
 }
 
 // Egyoldalú-e a pár (farmolás elleni szabály): pairDuels a pár korábbi párbajai (24 órán, ill. 7 napon belül), wins ebből
@@ -236,6 +255,9 @@ module.exports = {
   RD_AFTER_RESET,
   STEP_MAX,
   HEADSHOT_BONUS,
+  KNIFE_BONUS,
+  NOSCOPE_BONUS,
+  FLAWLESS_BONUS,
   ONE_SIDED_DUELS,
   ONE_SIDED_SHARE,
   ONE_SIDED_WINDOW_MS,

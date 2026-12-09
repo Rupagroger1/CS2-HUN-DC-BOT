@@ -296,7 +296,25 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
   }
   if (body.type === 'start') {
     const ok = this.ingest.noteDuelStart({
-      a: body.a, b: body.b, headshotOnly: body.headshotOnly === true, serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
+      a: body.a,
+      b: body.b,
+      headshotOnly: body.headshotOnly === true,
+      styleSignal: body.styleSignal === true,
+      serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
+    });
+    this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
+    return;
+  }
+  if (body.type === 'kill') {
+    // Stílusbónusz (késes ölés, noscope, tiszta győzelem; arenaLog.noteDuelKill).
+    const ok = this.ingest.noteDuelKill({
+      a: body.a,
+      b: body.b,
+      winner: body.winner,
+      knife: body.knife === true,
+      noscope: body.noscope === true,
+      flawless: body.flawless === true,
+      serverTime: typeof body.at === 'string' ? body.at.slice(0, 40) : null,
     });
     this.replyJson(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'invalid' });
     return;
