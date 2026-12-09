@@ -230,6 +230,31 @@ public sealed partial class CS2HUNPlugin
             ["a"] = duel.A.ToString(),
             ["b"] = duel.B.ToString(),
             ["headshotOnly"] = duel.Loadout.Special == ArenaSpecial.HeadshotOnly,
+            // Az ölésnél jön a stílusjelzés (SignalDuelKill): a bot rövid ideig vár rá.
+            ["styleSignal"] = true,
+            ["at"] = duel.StartClock,
+        });
+    }
+
+    // Stílusbónusz (a tulajdonos kérése, 2026-12-09; a bot adja a vesztestől): késes ölés lőfegyveres körben (+3, a késkörben
+    // nem), noscope ölés mesterlövész-fegyverrel (+2, a noscope körben nem), és tiszta győzelem: az ellenfél egyszer sem
+    // sebezte meg a győztest (+1). A kör fajtáját csak a plugin tudja, ezért itt dől el, mi jár.
+    private void SignalDuelKill(ArenaDuel duel, ulong winner, string weapon, bool noscope)
+    {
+        if (!IsHumanId(duel.A) || !IsHumanId(duel.B) || duel.StartClock == null) return;
+        var loadout = duel.Loadout;
+        var firearmRound = ArenaLoadouts.IsFirearm(loadout.Primary) || ArenaLoadouts.IsFirearm(loadout.Secondary);
+        var knifeKill = weapon.Contains("knife", StringComparison.OrdinalIgnoreCase) || weapon.Contains("bayonet", StringComparison.OrdinalIgnoreCase);
+        var sniperKill = ArenaLoadouts.IsSniper(weapon.StartsWith("weapon_", StringComparison.OrdinalIgnoreCase) ? weapon : $"weapon_{weapon}");
+        SendDuelSignal(new Dictionary<string, object?>
+        {
+            ["type"] = "kill",
+            ["a"] = duel.A.ToString(),
+            ["b"] = duel.B.ToString(),
+            ["winner"] = winner.ToString(),
+            ["knife"] = knifeKill && firearmRound,
+            ["noscope"] = noscope && sniperKill && loadout.Special != ArenaSpecial.NoScope,
+            ["flawless"] = !duel.Hurt.Contains(winner),
             ["at"] = duel.StartClock,
         });
     }

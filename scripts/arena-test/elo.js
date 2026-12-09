@@ -1639,6 +1639,100 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       !arenaSkill.mismatch({ winner: known(800), loser: { elo: 0, skill: 500, skillRd: 300, skillVol: arenaSkill.VOL_START, skillAt: Date.now() } }));
   });
 
+  await section('E13c stílusbónusz: késes ölés +3, noscope +2, tiszta győzelem +1 (a vesztestől), a plugin jelzéséből', async () => {
+    const g = `${guildId}-style`;
+    const r = new ArenaRatings({ guildId: g });
+    const ingest = new ArenaLogIngest({ ratings: r });
+    ingest.styleWaitMs = 300;
+    for (const [id, name] of [[ID.anna, 'Anna'], [ID.bela, 'Béla'], [ID.cili, 'Cili'], [ID.dani, 'Dani']]) {
+      // eslint-disable-next-line no-await-in-loop
+      await seedPlayer(id, 1000, name, g, SETTLED);
+    }
+    const eloOf = async (id) => Number((await raw().get('SELECT elo FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g, id)).elo);
+    const at = (time) => `12/09/2026 - ${time} - `;
+    const startAt = (time) => `12/09/2026 - ${time}`;
+    const timedKill = (time, attacker, victim, weapon = 'ak47', mods = '') => `${at(time)}${attacker} [1 2 3] killed ${victim} [4 5 6] with "${weapon}"${mods ? ` (${mods})` : ''}`;
+    await ingest.ingestText(world('Round_Start'));
+
+    check('rossz kill-jelzés: elutasítva (nem a pár tagja nyert, nincs idő)',
+      ingest.noteDuelKill({ a: ID.anna, b: ID.bela, winner: ID.cili, knife: true, serverTime: startAt('19:00:00.000') }) === false
+      && ingest.noteDuelKill({ a: ID.anna, b: ID.bela, winner: ID.anna, knife: true }) === false);
+
+    // 1. Késes ölés lőfegyveres körben, sebzés nélkül: +3 +1 a vesztestől; a jelzés a naplósor előtt jön.
+    const anna0 = await eloOf(ID.anna);
+    const bela0 = await eloOf(ID.bela);
+    ingest.noteDuelStart({ a: ID.anna, b: ID.bela, styleSignal: true, serverTime: startAt('19:00:00.000') });
+    ingest.noteDuelKill({ a: ID.anna, b: ID.bela, winner: ID.anna, knife: true, flawless: true, serverTime: startAt('19:00:00.000') });
+    const [knife] = await ingest.ingestText(timedKill('19:00:04.000', players.anna(), players.bela(), 'knife'));
+    check('késes ölés + tiszta győzelem: +3 +1 bónusz, a vesztes fizeti (nullaösszegű)', knife.rated && knife.bonus === 4
+      && knife.bonuses?.knife === 3 && knife.bonuses?.flawless === 1 && knife.bonuses?.noscope === 0
+      && (await eloOf(ID.anna)) - anna0 === knife.change + 4 && bela0 - (await eloOf(ID.bela)) === knife.loss
+      && knife.loss >= 4 + 1, JSON.stringify(knife));
+    const logged = await raw().get('SELECT rated, elo_change AS eloChange FROM arena_duels WHERE guild_id = ? ORDER BY id DESC LIMIT 1', g);
+    check('a naplóban: rated = 10 + 4, az elo_change a bónusszal együtt', Number(logged.rated) === 14 && Number(logged.eloChange) === knife.change + 4,
+      JSON.stringify(logged));
+    const feed = r.getDuelFeed(0).duels.at(-1);
+    check('a hírfolyamban a bónusz részei (a plugin így írja ki)', feed.bonus === 4 && feed.bonuses?.knife === 3 && feed.gain === knife.change + 4,
+      JSON.stringify(feed));
+
+    // 2. Noscope + fejlövés; a jelzés a naplósor UTÁN jön (a feldolgozás megvárja).
+    ingest.noteDuelStart({ a: ID.cili, b: ID.dani, styleSignal: true, serverTime: startAt('19:01:00.000') });
+    const pending = ingest.ingestText(timedKill('19:01:03.000', players.cili(), players.dani(), 'awp', 'headshot'));
+    await env.advance(50);
+    ingest.noteDuelKill({ a: ID.cili, b: ID.dani, winner: ID.cili, noscope: true, serverTime: startAt('19:01:00.000') });
+    const [noscope] = await pending;
+    check('noscope + fejlövés, késve érkező jelzéssel: +2 +1', noscope.rated && noscope.bonus === 3 && noscope.bonuses?.noscope === 2
+      && noscope.bonuses?.headshot === 1 && noscope.bonuses?.flawless === 0, JSON.stringify(noscope));
+
+    // 3. Nem jön jelzés (elveszett): legfeljebb styleWaitMs várakozás, utána bónusz nélkül (a fejlövés marad).
+    ingest.noteDuelStart({ a: ID.anna, b: ID.cili, styleSignal: true, serverTime: startAt('19:02:00.000') });
+    const lostPending = ingest.ingestText(timedKill('19:02:03.000', players.anna(), players.cili('TERRORIST'), 'ak47', 'headshot'));
+    await env.advance(400);
+    const [lost] = await lostPending;
+    check('elveszett jelzés: rövid várakozás után számít, csak a fejlövés-bónusszal', lost.rated && lost.bonus === 1,
+      JSON.stringify(lost));
+
+    // 4. Régi plugin (nincs styleSignal): nem vár, nincs stílusbónusz.
+    ingest.noteDuelStart({ a: ID.bela, b: ID.dani, serverTime: startAt('19:03:00.000') });
+    // (Ha várna, a virtuális óra miatt a próba itt elakadna.)
+    const [old] = await ingest.ingestText(timedKill('19:03:03.000', players.bela(), players.dani('CT')));
+    check('régi plugin: nem vár, nincs bónusz', old.rated && old.bonus === 0, JSON.stringify(old));
+
+    // 5. A jelzés a másik játékost mondja győztesnek: nem erről az ölésről szól, nem jár.
+    ingest.noteDuelStart({ a: ID.anna, b: ID.dani, styleSignal: true, serverTime: startAt('19:04:00.000') });
+    ingest.noteDuelKill({ a: ID.anna, b: ID.dani, winner: ID.dani, knife: true, serverTime: startAt('19:04:00.000') });
+    const [mismatchWinner] = await ingest.ingestText(timedKill('19:04:03.000', players.anna(), players.dani()));
+    check('más győztesre szóló jelzés: nincs bónusz', mismatchWinner.rated && mismatchWinner.bonus === 0, JSON.stringify(mismatchWinner));
+
+    // 6. Közvetlenül a pontozó: a vesztes csak egészben fizetheti a bónuszt (a 0-s padlónál kimarad).
+    const known = (elo) => ({ elo, skill: 1000, skillRd: arenaSkill.RD_MIN, skillVol: arenaSkill.VOL_START, skillAt: Date.now() });
+    const poor = arenaSkill.duelPoints({ winner: known(1000), loser: known(4), style: { knife: true, flawless: true }, headshotBonus: true });
+    check('a padlón: amit a vesztes nem tud egészben kifizetni, kimarad (4 ELO: a győzelem és a kés nem fér bele mind)',
+      poor.loss <= 4 && poor.gain === poor.base + poor.bonus && poor.bonus === poor.bonuses.knife + poor.bonuses.noscope + poor.bonuses.headshot + poor.bonuses.flawless,
+      JSON.stringify(poor));
+
+    // 7. Nem számított párbajban (nagy különbség) nincs bónusz.
+    await seedPlayer('76561197960264001', 300, 'Gyenge', g, SETTLED);
+    const gap = await r.recordDuel({ winner: { steamId64: ID.anna }, loser: { steamId64: '76561197960264001' }, weapon: 'knife', eventKey: 'style-gap',
+      style: { knife: true, flawless: true }, headshot: true });
+    check('nagy különbségnél (nem számít) nincs bónusz', !gap.rated && gap.bonus === 0 && gap.change === 0, JSON.stringify(gap));
+
+    // 8. A sorozat a bónusz nélküli győzelmi ponttal számol (a 14-es sor: elo_change − 4).
+    const streaks = require(src('services/arenaStreaks.js'));
+    check('sorozat / heti király: a stílusbónuszos sor pontja a bónusz nélkül', streaks.kingRow({ id: 9, winnerId: 1, loserId: 2, rated: 14, eloChange: 9, headshot: 0, occurredAt: 5 }).pts === 5);
+
+    // A végpont: POST kill.
+    const token = 'k'.repeat(20) + 'B_c-123456';
+    const port = await freePort();
+    const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest, api: r });
+    await settle(receiver.start());
+    const post = (body) => request(port, `/cs2-api/${token}/duel`, JSON.stringify(body));
+    check('POST kill: 200; rossz győztes: 400',
+      (await post({ type: 'kill', a: ID.anna, b: ID.bela, winner: ID.anna, knife: true, at: startAt('19:05:00.000') })).status === 200
+      && (await post({ type: 'kill', a: ID.anna, b: ID.bela, winner: ID.cili, at: startAt('19:05:00.000') })).status === 400);
+    await receiver.stop();
+  });
+
   await section('E14 győzelmi sorozat ELO nélkül: számolás, megszakítás, hírfolyam, heti királyok (arenaStreaks.js)', async () => {
     const streaks = require(src('services/arenaStreaks.js'));
     const g = `${guildId}-streak`;

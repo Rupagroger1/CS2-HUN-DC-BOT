@@ -38,6 +38,8 @@ const FIRST_TICK_MS = 2 * 60_000;
 const GRANT_RETRY_DELAY_MS = 400;
 // Az ELO 2 (5, 6) és az ELO 3 (7, 8) naplósoraiban az elo_change a fejlövés +1-ével együtt értendő (arenaRatings.js).
 const HEADSHOT_INCLUDED = new Set([6, 8]);
+// A stílusbónuszos ELO 3-sorok (2026-12-09): rated = 10 + a bónuszok összege, az elo_change ezzel együtt értendő.
+const STYLE_BONUS_BASE = 10;
 
 function toInt(value) {
   const number = Number(value);
@@ -91,6 +93,7 @@ function creditsFor(streak, table) {
 function winPoints(row) {
   const rated = toInt(row.rated);
   if (rated < 1) return 0;
+  if (rated > STYLE_BONUS_BASE) return toInt(row.eloChange) - (rated - STYLE_BONUS_BASE);
   return toInt(row.eloChange) - (HEADSHOT_INCLUDED.has(rated) ? 1 : 0);
 }
 

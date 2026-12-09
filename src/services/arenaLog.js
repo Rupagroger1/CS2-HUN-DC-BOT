@@ -106,6 +106,10 @@ class ArenaLogIngest {
     this.headshotOnly = new Map();
     // Ugyanez a párbaj kezdetének idejével (a játékszerver órája szerint): pár -> [{ startedAt, headshotOnly, until }].
     this.duelStarts = new Map();
+    // Stílusbónusz (2026-12-09): ennyi ideig vár az ölés feldolgozása a plugin „kill” jelzésére (noteDuelKill), ha a
+    // párbaj kezdetén a plugin jelezte, hogy küldeni fogja (styleSignal). A jelzés azonnali HTTP, a napló kötegekben jön,
+    // így szinte mindig előbb ér ide; ha mégsem jön meg, a párbaj bónusz nélkül számít.
+    this.styleWaitMs = 1500;
     this.stats = { batches: 0, lines: 0, kills: 0, duels: 0, rated: 0, afk: 0, duplicates: 0, ignored: {}, errors: 0 };
     this.lastDataAt = null;
     this.lastError = null;
@@ -184,7 +188,7 @@ class ArenaLogIngest {
   // múlva indul (a tulajdonos kérése), és az új párbaj jelzése (azonnali HTTP) megelőzheti az előző ölés naplósorát (a
   // napló kötegekben jön): a jelzés így az előző párbaj ölésére vonatkozott volna. Ezért a kezdés idejét is megőrizzük,
   // és az ölés a naplósor ideje szerint a hozzá tartozó (az utolsó előtte kezdődött) párbajt kapja (takeHeadshotOnly).
-  noteDuelStart({ a, b, headshotOnly = false, at = this.now(), serverTime = null } = {}) {
+  noteDuelStart({ a, b, headshotOnly = false, styleSignal = false, at = this.now(), serverTime = null } = {}) {
     if (!STEAM_ID64_PATTERN.test(String(a ?? '')) || !STEAM_ID64_PATTERN.test(String(b ?? '')) || a === b) return false;
     const key = pairKey(a, b);
     if (headshotOnly) this.headshotOnly.set(key, at + HEADSHOT_ONLY_TTL_MS);
@@ -196,8 +200,46 @@ class ArenaLogIngest {
     if (startedAt != null) {
       const entry = this.duelEntry(key, startedAt, at);
       entry.headshotOnly = headshotOnly === true;
+      entry.styleSignal = styleSignal === true;
     }
     return true;
+  }
+
+  // Stílusbónusz (POST /cs2-api/<kulcs>/duel, type: kill; a tulajdonos kérése, 2026-12-09): a plugin a párbaj végén
+  // jelzi, mivel nyert a győztes: késes ölés lőfegyveres körben (knife), noscope a mesterlövész-fegyverrel nem noscope
+  // körben (noscope), és hogy az ellenfele nem sebezte meg (flawless). A plugin dönti el, hogy a kör megengedi-e.
+  noteDuelKill({ a, b, winner, knife = false, noscope = false, flawless = false, at = this.now(), serverTime = null } = {}) {
+    if (!STEAM_ID64_PATTERN.test(String(a ?? '')) || !STEAM_ID64_PATTERN.test(String(b ?? '')) || a === b) return false;
+    if (String(winner) !== String(a) && String(winner) !== String(b)) return false;
+    const startedAt = parseLogTime(serverTime);
+    if (startedAt == null) return false;
+    const entry = this.duelEntry(pairKey(a, b), startedAt, at);
+    entry.style = { winner: String(winner), knife: knife === true, noscope: noscope === true, flawless: flawless === true };
+    entry.styleWaiter?.();
+    return true;
+  }
+
+  // A párbaj bejegyzése, amelyhez az ölés tartozik (lásd takeDuel), elhasználás nélkül.
+  peekDuel(a, b, killTime) {
+    if (killTime == null) return null;
+    let match = null;
+    for (const entry of this.duelStarts.get(pairKey(a, b)) ?? []) {
+      if (entry.startedAt <= killTime && killTime - entry.startedAt <= HEADSHOT_ONLY_TTL_MS) match = entry;
+    }
+    return match;
+  }
+
+  // Ha a plugin stílusjelzést ígért, de még nem jött meg: legfeljebb styleWaitMs-ig vár rá.
+  async waitForStyle(entry) {
+    if (!entry?.styleSignal || entry.style || !(this.styleWaitMs > 0)) return;
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, this.styleWaitMs);
+      entry.styleWaiter = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    entry.styleWaiter = null;
   }
 
   // Egy párbaj bejegyzése a kezdés ideje szerint (ha még nincs, létrehozza; a régieket elhagyja).
@@ -252,14 +294,14 @@ class ArenaLogIngest {
           this.headshotOnly.delete(key);
         }
         const fresh = match.until >= at;
-        return { headshotOnly: match.headshotOnly && fresh, idle: fresh ? match.idle : new Set() };
+        return { headshotOnly: match.headshotOnly && fresh, idle: fresh ? match.idle : new Set(), style: fresh ? match.style ?? null : null };
       }
     }
     // A régi út (a plugin nem küldött időt, vagy a két óra nem egyezik): az utolsó jelzés.
     const until = this.headshotOnly.get(key);
-    if (until == null) return { headshotOnly: false, idle: new Set() };
+    if (until == null) return { headshotOnly: false, idle: new Set(), style: null };
     this.headshotOnly.delete(key);
-    return { headshotOnly: until >= at, idle: new Set() };
+    return { headshotOnly: until >= at, idle: new Set(), style: null };
   }
 
   // Ha a párnak „csak fejlövés” párbaja fut: igaz, és a jelzés elhasználódik (lásd takeDuel).
@@ -299,13 +341,18 @@ class ArenaLogIngest {
     if (!this.inRound) return this.ignore('outside_round');
     const reason = duelRejectionReason(event);
     if (reason) return this.ignore(reason);
-    const duel = this.takeDuel(event.attacker.steamId64, event.victim.steamId64, receivedAt, parseLogTime(line));
+    const killTime = parseLogTime(line);
+    await this.waitForStyle(this.peekDuel(event.attacker.steamId64, event.victim.steamId64, killTime));
+    const duel = this.takeDuel(event.attacker.steamId64, event.victim.steamId64, receivedAt, killTime);
+    // A stílusbónusz csak a jelzett győztesnek (ha a napló szerint más nyert, a jelzés nem erről az ölésről szól).
+    const style = duel.style?.winner === String(event.attacker.steamId64) ? duel.style : null;
     const result = await this.ratings.recordDuel({
       winner: { steamId64: event.attacker.steamId64, name: event.attacker.name },
       loser: { steamId64: event.victim.steamId64, name: event.victim.name },
       weapon: event.weapon,
       headshot: event.headshot,
       headshotBonus: !duel.headshotOnly,
+      style: style ? { knife: style.knife, noscope: style.noscope, flawless: style.flawless } : null,
       afk: duel.idle.has(String(event.victim.steamId64)),
       occurredAt: receivedAt,
       // Ugyanaz a sor (az időbélyegével együtt) csak egyszer számít, ha a játékszerver újraküldené.

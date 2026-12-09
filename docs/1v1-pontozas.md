@@ -93,6 +93,14 @@ A szimulációban (`scripts/arena-test/rating-sim.js`) egy évnyi közösség, a
 - Egy ellenfél ellen 60 napon belül (a szezonon vagy a nullázáson belül) csak az első 10 számított párbajban jár felzárkózás.
   - Enélkül két fiók hetente 10 párbajjal 6 hét alatt ~800-ig farmolhatott volna.
 - Fejlövés: +1, a vesztestől (nullaösszegű), csak ha a vesztes ki tudja fizetni.
+- **Stílusbónuszok (a tulajdonos kérése, 2026-12-09)**, ugyanígy a vesztestől, csak számított párbajban, mindegyik csak egészben:
+  - késes ölés lőfegyveres körben: +3 (a késkörben nem);
+  - noscope ölés mesterlövész-fegyverrel: +2 (a noscope körben nem);
+  - tiszta győzelem (az ellenfél egyszer sem sebezte meg a győztest): +1.
+  - A kör fajtáját csak a plugin tudja: a párbaj végén „kill” jelzést küld (DuelWatch.cs, SignalDuelKill), a bot az ölés
+    naplósorát legfeljebb 1,5 mp-ig várakoztatja rá (arenaLog.js, waitForStyle). Ha elveszik, a párbaj bónusz nélkül számít.
+  - A naplóban rated = 10 + a bónuszok összege (2–9; az 1 pontos bónusz a 8-as); a sorozatba a bónusz nélküli pont számít.
+  - A chatben: „+5 győzelem · +4 késes ölés + tiszta győzelem”.
 - A győzelem legalább +1, ha a győztes esélye 85% alatt volt.
 - **Túl nagy különbség (a tulajdonos döntése, 2026-12-09):** ha valamelyik fél esélye legalább 85% (kb. 310 pont
   különbség a tudásértékben), a párbaj egyik irányban sem mozdítja az ELO-t. A győzelem és a vereség bekerül, a rejtett
