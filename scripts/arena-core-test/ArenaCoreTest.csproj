@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- A saját aréna CounterStrikeSharp-tól független részeinek próbája kamu adatokkal: arénakeresés a kezdőpontokból
        (Arena/ArenaLayout.cs), a szabad játékosok párosítása (Arena/Matchmaker.cs), és hogy a csapata szerint ki kerül a
-       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), az admin/VIP rang (PlayerRoles.cs), és a !ws skinlistája (SkinCatalog.cs), a CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs, kamu pályán: BrandScenarios.cs), és a ranglépés animációja (Arena/RankUpBanner.cs). Futtatás:
+       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), az admin/VIP rang (PlayerRoles.cs), és a !ws skinlistája (SkinCatalog.cs), a CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs, kamu pályán: BrandScenarios.cs), a ranglépés animációja (Arena/RankUpBanner.cs), és a számos pályaszavazás (VoteMenuRows.cs, kamu menüvel: VoteMenuScenarios.cs). Futtatás:
        dotnet run, a projekt: scripts/arena-core-test -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -28,5 +28,6 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/BrandGeometry.cs" Link="BrandGeometry.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/RankUpBanner.cs" Link="RankUpBanner.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Scheduler.cs" Link="Scheduler.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/VoteMenuRows.cs" Link="VoteMenuRows.cs" />
   </ItemGroup>
 </Project>

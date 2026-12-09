@@ -15,6 +15,7 @@
 // őr a szavazó minden frissen nyílt menüjében a sorokat a pályalista (plugins/RockTheVote/maplist.txt, a gyűjtemény
 // sorrendjében, install-addons) szerint rendezi, és újrarajzolja. Minden sor a saját választásával együtt mozog, így a
 // szavazat a kiírt pályára megy; a listában nem szereplő sor (pl. „hosszabbítás”) a végére kerül.
+// Rendezés után a sorok sorszámot kapnak, és számmal is lehet szavazni (VoteNumbers.cs, 2026-12-09).
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CounterStrikeSharp.API.Core;
@@ -62,7 +63,7 @@ public sealed partial class CS2HUNPlugin
         {
             var instance = ActiveVoteMenu(voteMenu, player);
             if (instance == null) continue;
-            SortVoteMenu(instance);
+            PrepareVoteMenu(instance, player);
             if (_menuApi == null || _menuApiHasOpened == null || _menuApiClose == null) continue;
             if (_menuApiHasOpened.Invoke(_menuApi, new object?[] { player }) is not true) continue;
             _menuApiClose.Invoke(_menuApi, new object?[] { player });
@@ -86,8 +87,9 @@ public sealed partial class CS2HUNPlugin
         return null;
     }
 
-    // A menü sorai a pályalista sorrendjében (egyszer menüpéldányonként), majd újrarajzolás.
-    private void SortVoteMenu(object instance)
+    // Egyszer menüpéldányonként: a pályamenü sorai a pályalista sorrendjébe, majd sorszámot kapnak (VoteNumbers.cs), és
+    // a menü újrarajzolódik.
+    private void PrepareVoteMenu(object instance, CCSPlayerController player)
     {
         if (_voteMenuSorted.TryGetValue(instance, out _)) return;
         _voteMenuSorted.Add(instance, instance);
@@ -105,15 +107,17 @@ public sealed partial class CS2HUNPlugin
         // Csak a pályamenüket rendezi (legalább két sor a pályalistából); a LINQ-rendezés stabil.
         if (rows.Count(row => Rank(row) != int.MaxValue) < 2) return;
         var sorted = rows.OrderBy(Rank).ToList();
-        if (sorted.SequenceEqual(rows)) return;
-        items.Clear();
-        foreach (var row in sorted) items.Add(row);
+        if (!sorted.SequenceEqual(rows))
+        {
+            items.Clear();
+            foreach (var row in sorted) items.Add(row);
+        }
+        var numbered = NumberVoteRows(instance, sorted);
         instance.GetType().GetMethod("Display", Type.EmptyTypes)?.Invoke(instance, null);
+        if (numbered) ShowVoteNumberHint(player);
     }
 
-    // A sor szövege a színkódok ({Grey} vagy vezérlőkarakter) nélkül.
-    private static string MenuRowName(string? text) =>
-        System.Text.RegularExpressions.Regex.Replace(text ?? "", @"\{[A-Za-z]+\}|[\x00-\x1F]", "").Trim();
+    private static string MenuRowName(string? text) => VoteMenuRows.RowName(text);
 
     // A RockTheVote pályalistája (név:workshop-azonosító soronként, a gyűjtemény sorrendjében); változáskor újraolvassa.
     private string[] MapOrder()

@@ -1157,6 +1157,9 @@ Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem
 // --- A CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs; kamu pályák: BrandScenarios.cs) --------------------------------
 BrandScenarios.Run(Check);
 
+// --- Számos pályaszavazás (VoteMenuRows.cs; kamu menü: VoteMenuScenarios.cs) ------------------------------------------
+VoteMenuScenarios.Run(Check);
+
 // --- Ranglépés: hang és animáció (Arena/RankUpBanner.cs, 2026-12-04) ------------------------------------------------------
 {
     var text = "Ranglépés";
