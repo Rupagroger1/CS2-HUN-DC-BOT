@@ -320,6 +320,18 @@
 .give-card__actions .btn {
   width: 100%;
   justify-content: center;
+  /* Keskeny telefonon a hosszú felirat két sorba törhet, ne lógjon ki a kártyából. */
+  height: auto;
+  min-height: 56px;
+  padding-block: 10px;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .give-card {
+    padding: 26px 18px 20px;
+  }
 }
 
 /* A három lépés (egyszeri támogatás, skin-adomány) három oszlopban. */

@@ -293,7 +293,7 @@ p {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgba(8, 8, 10, 0.94);
+  background: rgb(8, 8, 10);
   border-bottom: 1px solid var(--line);
   opacity: 0;
   transition: opacity 0.25s;
@@ -313,6 +313,7 @@ p {
 .brand {
   position: relative;
   z-index: 2;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -429,7 +430,9 @@ p {
   background: var(--line-2);
 }
 
-@media (min-width: 1024px) and (max-width: 1239px) {
+/* 1280 px-en a „Belépés” és a „Támogatás” felirata is megjelenik: a menüpontok 1359 px-ig sűrűbbek, különben a
+   „CS2 HUN” felirat rácsúszna a menüre. */
+@media (min-width: 1024px) and (max-width: 1359px) {
   .nav__link {
     padding: 0 10px;
     letter-spacing: 0.08em;
@@ -1641,6 +1644,8 @@ a.kf__name:hover {
   isolation: isolate;
   overflow: hidden;
   display: grid;
+  /* Egy oszlop, ami nem nőhet a doboz fölé (a hosszú gomb miatt telefonon kilógott és levágódott a cím és a gomb). */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 18px;
   padding: clamp(48px, 7vw, 96px) clamp(20px, 5vw, 64px);
@@ -1690,6 +1695,14 @@ a.kf__name:hover {
   .cta__actions,
   .cta__actions .btn {
     width: 100%;
+  }
+
+  .cta__actions .btn {
+    height: auto;
+    min-height: 56px;
+    padding-block: 10px;
+    white-space: normal;
+    text-align: center;
   }
 }
 
@@ -2273,7 +2286,7 @@ html[data-motion="off"] *::after {
   top: var(--nav-h);
   z-index: 40;
   height: var(--jump-h);
-  background: rgba(8, 8, 10, 0.97);
+  background: rgb(8, 8, 10);
   border-block: 1px solid var(--line);
 }
 
