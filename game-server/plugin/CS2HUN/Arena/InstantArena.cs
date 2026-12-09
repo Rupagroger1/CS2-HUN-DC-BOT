@@ -212,6 +212,8 @@ public sealed partial class CS2HUNPlugin
         LoadWeaponMenu();
         // Feladás, tétlenség, a párbaj kezdetének jelzése a botnak (DuelWatch.cs).
         LoadDuelWatch();
+        // !párbaj, !duel, !challenge: kihívás a játékban (DuelChallenge.cs).
+        LoadDuelChallenge();
         // A pályák, ahol tud / nem tud bot belépni (NoBotMaps.cs).
         LoadBotMaps();
         foreach (var (name, key) in K4OnlyCommands)
@@ -422,6 +424,8 @@ public sealed partial class CS2HUNPlugin
     {
         // A tétlenség miatti szünet nem feladás (DuelWatch.cs).
         var idleMove = _idleMoved.Remove(id);
+        // A !párbaj-kérései elmaradnak (DuelChallenge.cs).
+        DropInvites(id);
         _matchmaker.Remove(id);
         _placeOnSpawn.Remove(id);
         ReleaseHold(id);
@@ -464,6 +468,7 @@ public sealed partial class CS2HUNPlugin
         CheckMapTime();
         if (_mapEnding || _mapVoteSince > 0) return;
         var now = NowMs;
+        ExpireInvites(now);
         // A túl hosszú párbaj döntetlen: mindketten új ellenfelet kapnak.
         var limit = Math.Clamp(Config.Arena.DuelSeconds, 15, 600) * 1000L;
         foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over && now - d.StartedAt > limit).ToList())
@@ -495,6 +500,10 @@ public sealed partial class CS2HUNPlugin
         var free = FreeArenas().Count;
         // A /kihívás párjai előre (ChallengeSync.cs); aki a párjára vár, nem kap más ellenfelet.
         var (challengePairs, challengeHold) = ChallengePairing();
+        // Utánuk a !párbaj-jal kért párok (DuelChallenge.cs).
+        var (invitePairs, inviteHold) = InvitePairing();
+        challengePairs.AddRange(invitePairs);
+        challengeHold.UnionWith(inviteHold);
         var othersPlaying = _duelOf.Values.Any(d => !d.Over);
         // A most párbajozó emberek párosítási értéke: a fair párosításhoz (Matchmaker: érdemes-e pár mp-et várni egy közelebbire).
         var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaMmr(d.Key)).ToList();
@@ -511,7 +520,8 @@ public sealed partial class CS2HUNPlugin
         foreach (var (a, b) in pairs)
         {
             StartDuel(a, b, since.GetValueOrDefault(a, now), since.GetValueOrDefault(b, now));
-            if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
+            if (invitePairs.Contains((a, b)) || invitePairs.Contains((b, a))) AnnounceInviteDuel(a, b);
+            else if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
         }
     }
 
@@ -1320,7 +1330,7 @@ public sealed partial class CS2HUNPlugin
     // (WeaponMenu.cs).
     private static readonly (string Name, string Key)[] K4OnlyCommands =
     {
-        ("challenge", "cs2hun.arena_no_challenge"), ("duel", "cs2hun.arena_no_challenge"), ("queue", "cs2hun.arena_no_queue"),
+        ("queue", "cs2hun.arena_no_queue"),
     };
 
     private void OnArenaDeath(EventPlayerDeath @event)
