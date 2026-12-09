@@ -20,7 +20,7 @@
 // 3. Megosztási kép (/api/arena/card): a profil képe (arenaProfileCard.js), ha a tartalma (ELO, helyezés, név, kép)
 //    változott; egy körben legfeljebb MAX_CARDS_PER_RUN, a helyezés sorrendjében.
 const crypto = require('node:crypto');
-const { countVoiceNow, parseIdList, HIDDEN_NAME } = require('./websiteSync');
+const { countVoiceNow, describeVoice, parseIdList, HIDDEN_NAME } = require('./websiteSync');
 const { plainPlayerName, _internal: { arenaOfScore } } = require('./arenaServer');
 const { initDatabase, isDatabaseUnavailableError } = require('../database');
 const { withTimeout } = require('./asyncUtils');
@@ -276,10 +276,17 @@ class ArenaWebsiteSync {
         if (!isDatabaseUnavailableError(error)) this.lastError = `csapatkeresések: ${error.message}`;
       }
     }
+    // A hangban lévők csatornacsoportonként (Community oldal: „Hol vannak most”), név nélkül; lásd websiteSync.describeVoice.
+    const voice = describeVoice(guild, this.afkChannelIds);
     return {
       v: 1,
       generatedAt: Date.now(),
-      stats: { online: await this.getOnline(guild), voiceNow: countVoiceNow(guild, this.afkChannelIds) },
+      stats: {
+        online: await this.getOnline(guild),
+        voiceNow: countVoiceNow(guild, this.afkChannelIds),
+        voiceRooms: voice.rooms,
+        voiceGroups: voice.groups,
+      },
       arena,
       feed,
       lfg,

@@ -221,6 +221,90 @@ const DAY = 24 * HOUR;
     check('a feltöltés jóval a weboldal 64 KB-os korlátja alatt', JSON.stringify(body).length < 16 * 1024, String(JSON.stringify(body).length));
   });
 
+  // A Community oldal adatai (2026-12-09): a hét hang- és chatkirályai, a mai és a heti aktivitás összege, és hogy a
+  // hangban lévők melyik csatornacsoportban vannak (csak a nyilvános kategóriák neve; szoba- és tagnév soha).
+  await section('W10b Community oldal: heti királyok, aktivitás, hangcsatorna-csoportok', async () => {
+    const talker = await env.user('Beszedes');
+    const listener = await env.user('Hallgatag');
+    await addXp(talker, 200);
+    await addMessages(talker, 30);
+    await addXp(listener, 100, leveling.XP_TYPES.VOICE);
+    await addVoice(listener, 5_400);
+    for (const user of [talker, listener]) guild.members.cache.get(user.id).displayAvatarURL = () => user.displayAvatarURL();
+
+    // Kamu aktivitás-összesítő (a valódi alakja: activityStats.summarizeActivity), tagazonosítókkal a top-listákban.
+    const summaryCalls = [];
+    const fakeSummary = (key) => ({
+      messages: key === 'ma' ? 1234 : 9876,
+      chatters: 55,
+      voiceMinutes: 3_000,
+      voiceUsers: 40,
+      peak: { count: 17, at: Date.now() - HOUR },
+      joins: 6,
+      leaves: 2,
+      commands: 321,
+      partialCoverage: false,
+      deltas: { messagesPercent: 12, voiceMinutesPercent: -5, peakDiff: 3 },
+      series: key === 'ma'
+        ? Array.from({ length: 24 }, (_, hour) => ({ key: String(hour), hour, messages: hour * 2, voice: hour, future: hour > 13, partial: hour === 13, untracked: hour === 0 }))
+        : Array.from({ length: 7 }, (_, index) => ({ key: `2026-11-0${index + 1}`, day: `2026-11-0${index + 1}`, messages: 100 + index, voice: 10 + index, future: false, partial: index === 6, untracked: false })),
+      topChatters: [{ id: talker.id, value: 30 }],
+      topVoice: [{ id: listener.id, value: 90 }],
+    });
+    world.client.activityStats = { getSummary: async (key) => { summaryCalls.push(key); return fakeSummary(key); } };
+
+    // Hangban: két nyilvános kategória (díszített névvel), egy zárt (admin), egy kategória nélküli szoba, az AFK és egy bot.
+    const everyone = { id: guild.id };
+    guild.roles = { ...(guild.roles ?? {}), everyone, cache: guild.roles?.cache ?? new Map([[everyone.id, everyone]]) };
+    const category = (id, name, visible) => ({ id, name, permissionsFor: (role) => ({ has: () => role === everyone && visible }) });
+    const premier = category('900000000000000001', '━━ 🎮 𝐏𝐑𝐄𝐌𝐈𝐄𝐑 ━━', true);
+    const chill = category('900000000000000002', '🎧 | Chill & beszélgetés', true);
+    const admin = category('900000000000000003', '🔒 Admin', false);
+    const room = (id, parent) => ({ id, parent });
+    const rooms = {
+      p1: room('910000000000000001', premier), p2: room('910000000000000002', premier),
+      c1: room('910000000000000003', chill), a1: room('910000000000000004', admin), loose: room('910000000000000005', null),
+      afk: room('910000000000000006', null),
+    };
+    guild.afkChannelId = rooms.afk.id;
+    const people = [['p1', false], ['p1', false], ['p2', false], ['c1', false], ['a1', false], ['loose', false], ['afk', false], ['p2', true]];
+    guild.voiceStates = { cache: new Map(people.map(([key, bot], index) => [`u${index}`, {
+      channelId: rooms[key].id, channel: rooms[key], member: { user: { bot } },
+    }])) };
+
+    await service.runOnce();
+    const body = pushes.at(-1)?.body;
+    const weekly = body?.weekly;
+    check('a hét hangja: a legtöbb hangidő elöl, névvel', weekly?.voice?.[0]?.name === listener.username && weekly.voice[0].voiceSeconds === 5_400 && weekly.voice[0].rank === 1,
+      JSON.stringify(weekly?.voice));
+    check('a hét chatje: a legtöbb üzenet elöl', weekly?.chat?.[0]?.name === talker.username && weekly.chat[0].messages === 30, JSON.stringify(weekly?.chat));
+    check('legfeljebb 3-3 tag, és csak akinek van hangideje / üzenete', weekly.voice.length <= 3 && weekly.chat.length <= 3
+      && weekly.voice.every((row) => row.voiceSeconds > 0) && weekly.chat.every((row) => row.messages > 0));
+    const today = body?.activity?.today;
+    const week = body?.activity?.week;
+    check('a mai aktivitás összegei', today?.messages === 1234 && today.chatters === 55 && today.voiceMinutes === 3_000 && today.peak === 17
+      && today.joins === 6 && today.commands === 321, JSON.stringify(today));
+    check('a változás a tegnapihoz képest', today?.change?.messages === 12 && today.change.voice === -5, JSON.stringify(today?.change));
+    check('óránként, a még el nem kezdett órák nélkül; a mérés előtti óra „nincs adat”', today?.series.length === 14 && today.series[13].h === 13
+      && today.series[5].m === 10 && today.series[0].m === null, JSON.stringify(today?.series));
+    check('az elmúlt 7 nap naponként', week?.messages === 9876 && week.series.length === 7 && week.series[6].day === '2026-11-07' && week.series[6].m === 106,
+      JSON.stringify(week?.series));
+    check('a mai üzenetszám a régi helyén is megvan', body?.stats?.messagesToday === 1234);
+    check('az aktivitásban nincs tagazonosító', !JSON.stringify(body.activity).includes(talker.id) && !JSON.stringify(body.activity).includes(listener.id));
+    const voice = body?.stats;
+    check('a hangban: 6 ember (az AFK és a bot nélkül), 5 foglalt szobában', voice?.voiceNow === 6 && voice.voiceRooms === 5, JSON.stringify(voice));
+    check('csoportok: a nyilvános kategóriák, díszítés nélkül, létszám szerint', JSON.stringify(voice?.voiceGroups)
+      === JSON.stringify([{ name: 'PREMIER', people: 3, rooms: 2 }, { name: 'Chill & beszélgetés', people: 1, rooms: 1 }]), JSON.stringify(voice?.voiceGroups));
+    check('a zárt kategória neve és a szobák neve nem kerül ki', !JSON.stringify(body.stats).includes('Admin'));
+
+    await env.advance(5 * 60_000);
+    await service.runOnce();
+    check('a 7 napos összesítő negyedóráig megmarad (a mai minden körben friss)', summaryCalls.filter((key) => key === '7nap').length === 1
+      && summaryCalls.filter((key) => key === 'ma').length === 2, JSON.stringify(summaryCalls));
+    guild.voiceStates = { cache: new Map() };
+    guild.afkChannelId = null;
+  });
+
   await section('W11 hétfő 00:00-kor soron kívüli feltöltés a lezárt héttel', async () => {
     guild.members.cache.set(leaver.id, { id: leaver.id, user: leaver, displayName: leaver.username, displayAvatarURL: () => leaver.displayAvatarURL() });
     await setTo(Date.UTC(2026, 10, 8, 22, 55, 0)); // vasárnap 23:55

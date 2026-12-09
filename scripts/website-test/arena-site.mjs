@@ -132,7 +132,7 @@ section('Élő adat (/api/live) és a /api/stats');
 {
   const liveBody = () => ({
     v: 1, generatedAt: clock,
-    stats: { online: 1500, voiceNow: 60 },
+    stats: { online: 1500, voiceNow: 60, voiceRooms: 14, voiceGroups: [{ name: 'Premier', people: 31, rooms: 7 }] },
     arena: { state: 'online', map: 'am_aim_redline', mapLabel: 'Aim Redline', players: 9, maxPlayers: 20, address: '1.2.3.4:27015' },
     feed: [{ at: clock - 30_000, winner: { name: 'Anna', slug: SLUG_A }, loser: { name: 'Rejtett tag', slug: null }, gain: 12, loss: 12, rated: true, hs: true, weapon: 'awp' }],
     // Az élő csapatkeresések (2026-11-29): a csapattárs-oldal mutatja.
@@ -167,6 +167,8 @@ section('Élő adat (/api/live) és a /api/stats');
     && data.arena.map === 'am_aim_redline' && data.arena.players === 9 && data.arena.top?.[0]?.slug === SLUG_A
     && data.topLevels.length === 1, JSON.stringify(data));
   check('E6b az olvasható pályanév is az élő adatból jön (a pályával együtt)', data.arena.mapLabel === 'Aim Redline', JSON.stringify(data.arena));
+  check('E6d a hangcsatorna-csoportok és a foglalt szobák száma is az élő adatból (Community oldal)', data.stats.voiceRooms === 14
+    && data.stats.voiceGroups?.[0]?.name === 'Premier' && data.stats.voiceGroups[0].people === 31, JSON.stringify(data.stats));
   const { mergeLive } = await load('lib/arenaApi.js');
   const noLabel = mergeLive(JSON.parse(kvSnapshot), { v: 1, generatedAt: clock, stats: {}, arena: { state: 'online', map: 'uj_palya' } }, clock);
   check('E6c új pálya olvasható név nélkül: a régi pálya neve nem marad mellette', noLabel.arena.map === 'uj_palya' && !('mapLabel' in noLabel.arena), JSON.stringify(noLabel.arena));

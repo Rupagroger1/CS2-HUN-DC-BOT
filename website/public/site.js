@@ -354,7 +354,7 @@
   // prefers-reduced-motion mellett nincs. A stílus a season.css-ben (.snow).
   function letItSnow() {
     if (root.dataset.motion === 'off' || root.dataset.calm === 'on') return;
-    const hero = $('.split, .ahero, .chero');
+    const hero = $('.split, .ahero, .cx-hero');
     if (!hero) return;
     const layer = el('div', 'snow');
     layer.setAttribute('aria-hidden', 'true');
@@ -932,7 +932,9 @@
   const momentFormat = new Intl.DateTimeFormat('hu-HU', {
     timeZone: TIME_ZONE, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
   });
-  const board = { all: [], week: null, last: null, view: location.hash === WEEK_HASH ? 'week' : 'all', key: '' };
+  // Alapból az összesített nézet; a Community oldalon (data-board-default="week") a heti, ha a bot már küld heti adatot.
+  const boardDefault = document.querySelector('[data-board]')?.dataset.boardDefault === 'week' ? 'week' : 'all';
+  const board = { all: [], week: null, last: null, view: location.hash === WEEK_HASH ? 'week' : boardDefault, key: '' };
 
   function avatarNode(entry) {
     const url = typeof entry.avatarUrl === 'string' && entry.avatarUrl.startsWith(AVATAR_ORIGIN) ? entry.avatarUrl : null;

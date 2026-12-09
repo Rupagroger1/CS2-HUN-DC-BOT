@@ -16,6 +16,7 @@ const { isDatabaseUnavailableError } = require('../database');
 const { plainPlayerName } = require('./arenaServer');
 const { profileSlug } = require('./arenaProfileSlug');
 const { hasVipRole } = require('./vipReward');
+const { PermissionFlagsBits } = require('discord.js');
 
 const DEFAULT_INTERVAL_MS = 5 * 60_000;
 const MIN_INTERVAL_MS = 60_000;
@@ -30,6 +31,12 @@ const WARN_AFTER_FAILURES = 3;
 // A hétváltás utáni feltöltés ennyivel éjfél után fut (biztosan már az új héten).
 const WEEK_TURN_DELAY_MS = 5_000;
 const HIDDEN_NAME = 'Rejtett tag';
+// A Community oldal (2026-12-09, a tulajdonos kérésére újratervezve): hány csatornacsoport (Discord-kategória) kerül ki a
+// „Hol vannak most a hangban” listába, és a hét hang- és chatkirályainak száma.
+const VOICE_GROUP_LIMIT = 6;
+const WEEK_KINGS_LIMIT = 3;
+// Az elmúlt 7 nap összesítője 14 napnyi rekordot olvas; elég negyedóránként frissíteni (a mai nap minden körben friss).
+const WEEK_ACTIVITY_TTL_MS = 15 * 60_000;
 const USER_AGENT = 'CS2HUN-Bot (website-sync)';
 
 function parseIdList(value) {
@@ -50,6 +57,79 @@ function countVoiceNow(guild, afkChannelIds = new Set()) {
 function toCount(value) {
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? Math.floor(number) : null;
+}
+
+// Egy csatornacsoport (Discord-kategória) neve a weboldalnak: a díszítés (emoji, vonalak, keretjelek) nélkül, a „fancy”
+// betűk sima betűként (NFKC). Ha nem marad benne betű, üres.
+function cleanGroupName(value) {
+  const text = String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N}\s&+'’.\-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.\-'’&+]+|[\s.\-'’&+]+$/g, '')
+    .slice(0, 32)
+    .trim();
+  return /\p{L}/u.test(text) ? text : '';
+}
+
+// A hangban lévők csatornacsoportonként (a Discord-kategória neve szerint): { rooms, groups: [{ name, people, rooms }] }.
+// Csak a mindenki számára látható kategóriák neve kerül ki (a zárt, pl. adminkategóriák nem), szoba- és tagnév sosem: egy
+// ideiglenes hangszoba nevében tagnév is lehet. Botok és AFK-csatornák nélkül, mint a voiceNow; a rooms a foglalt szobák
+// száma (a csoportba nem sorolt szobákkal együtt).
+function describeVoice(guild, afkChannelIds = new Set(), limit = VOICE_GROUP_LIMIT) {
+  const everyone = guild.roles?.everyone ?? null;
+  const rooms = new Set();
+  const groups = new Map();
+  for (const state of guild.voiceStates.cache.values()) {
+    if (!state.channelId || state.channelId === guild.afkChannelId || afkChannelIds.has(state.channelId)) continue;
+    if (state.member?.user?.bot) continue;
+    rooms.add(state.channelId);
+    const channel = state.channel ?? guild.channels?.cache?.get(state.channelId) ?? null;
+    const parent = channel?.parent ?? null;
+    if (!parent || !everyone || parent.permissionsFor?.(everyone)?.has?.(PermissionFlagsBits.ViewChannel) !== true) continue;
+    const name = cleanGroupName(parent.name);
+    if (!name) continue;
+    const group = groups.get(parent.id) ?? { name, people: 0, rooms: new Set() };
+    group.people += 1;
+    group.rooms.add(state.channelId);
+    groups.set(parent.id, group);
+  }
+  return {
+    rooms: rooms.size,
+    groups: [...groups.values()]
+      .map((group) => ({ name: group.name, people: group.people, rooms: group.rooms.size }))
+      .sort((left, right) => right.people - left.people || left.name.localeCompare(right.name, 'hu'))
+      .slice(0, limit),
+  };
+}
+
+// Az aktivitás-összesítő (activityStats.getSummary) a weboldalnak: csak összegek, tagazonosító és név nélkül. A sorozat a
+// mai napnál óránként (a még el nem kezdett órák nélkül), több napnál naponként: m = üzenet, v = a legtöbb ember egyszerre
+// a hangban. A change a hasonló előző időszakhoz képest (százalék), ha az is teljesen mért.
+function describeActivity(summary) {
+  if (!summary || typeof summary !== 'object') return null;
+  const series = (Array.isArray(summary.series) ? summary.series : [])
+    .filter((slot) => !slot.future)
+    .map((slot) => ({
+      ...(slot.day ? { day: slot.day } : { h: slot.hour }),
+      m: slot.untracked ? null : toCount(slot.messages),
+      v: slot.untracked ? null : toCount(slot.voice),
+    }));
+  return {
+    messages: toCount(summary.messages),
+    chatters: toCount(summary.chatters),
+    voiceMinutes: toCount(summary.voiceMinutes),
+    voiceUsers: toCount(summary.voiceUsers),
+    peak: toCount(summary.peak?.count),
+    peakAt: Number.isFinite(summary.peak?.at) ? summary.peak.at : null,
+    joins: toCount(summary.joins),
+    commands: toCount(summary.commands),
+    change: summary.deltas
+      ? { messages: summary.deltas.messagesPercent ?? null, voice: summary.deltas.voiceMinutesPercent ?? null }
+      : null,
+    partial: Boolean(summary.partialCoverage),
+    series,
+  };
 }
 
 class WebsiteSyncService {
@@ -75,6 +155,7 @@ class WebsiteSyncService {
     this.lastTopLevels = [];
     this.weeklyBoard = options.weeklyBoard ?? new WeeklyBoard({ guildId: this.guildId });
     this.lastWeekly = null;
+    this.lastWeekActivity = null;
     // Az 1v1 oldal statisztikái (arenaSiteStats.js) és a játékidő (arenaPresence.js); nélkülük a toplista a régi alakú.
     this.siteStats = options.siteStats ?? null;
     // A heti sorozat- és fejlövéskirályok (arenaStreaks.ArenaWeeklyKings): a múlt hét eredménye.
@@ -172,15 +253,17 @@ class WebsiteSyncService {
 
   async buildSnapshot(guild) {
     this.lastStepError = null;
-    const [online, messagesToday, topLevels, weekly] = await Promise.all([
+    const [online, today, week, topLevels, weekly] = await Promise.all([
       this.step('online létszám', async () => {
         const fetched = await guild.client.guilds.fetch({ guild: guild.id, force: true, withCounts: true });
         return toCount(fetched?.approximatePresenceCount);
       }),
-      this.step('mai üzenetek', async () => toCount((await this.client.activityStats?.getSummary('ma'))?.messages)),
+      this.step('mai aktivitás', async () => (await this.client.activityStats?.getSummary('ma')) ?? null),
+      this.step('heti aktivitás', () => this.weekActivity()),
       this.step('toplista', () => this.buildTopLevels(guild), null),
       this.step('heti toplista', () => this.buildWeekly(guild), null),
     ]);
+    const messagesToday = toCount(today?.messages);
     if (topLevels) {
       this.lastTopLevels = topLevels;
     }
@@ -188,6 +271,7 @@ class WebsiteSyncService {
       this.lastWeekly = weekly;
     }
     const arena = await this.buildArena(guild);
+    const voice = describeVoice(guild, this.afkChannelIds);
     return {
       v: 1,
       generatedAt: Date.now(),
@@ -199,13 +283,25 @@ class WebsiteSyncService {
         members: toCount(guild.memberCount),
         online,
         voiceNow: this.countVoiceNow(guild),
+        voiceRooms: voice.rooms,
+        voiceGroups: voice.groups,
         messagesToday,
       },
+      // A Community oldal „Számok” része: a mai nap (óránként) és az elmúlt 7 nap (naponként), csak összegek.
+      activity: today || week ? { today: describeActivity(today), week: describeActivity(week) } : null,
       topLevels: this.lastTopLevels,
       weekly: this.lastWeekly,
       // A közösségi 1v1 szerver állapota és ELO-toplistája (cs2hun.hu/1v1); null, amíg a szerver nincs beállítva.
       arena,
     };
+  }
+
+  // Az elmúlt 7 nap összesítője, WEEK_ACTIVITY_TTL_MS-ig megőrizve. Hibánál a legutóbbit adja (ha van).
+  async weekActivity(now = Date.now()) {
+    if (this.lastWeekActivity && now - this.lastWeekActivity.at < WEEK_ACTIVITY_TTL_MS) return this.lastWeekActivity.summary;
+    const summary = (await this.client.activityStats?.getSummary('7nap', now)) ?? null;
+    if (summary) this.lastWeekActivity = { at: now, summary };
+    return summary;
   }
 
   // Az 1v1 szerver állapota (arenaServer) és a legjobb 50 játékosa ELO szerint (a ranked: hányan vannak a toplistán). Ha a
@@ -407,22 +503,35 @@ class WebsiteSyncService {
   }
 
   // A heti toplista: az e heti és (ha van) a múlt heti első TOP_LIMIT tag, ugyanúgy szűrve és névvel, mint fent.
+  // 2026-12-09 óta (Community oldal) a hét hang- és chatkirályai is: az e heti legtöbb hangidő (voice) és üzenet (chat)
+  // első WEEK_KINGS_LIMIT tagja, ugyanabból a szűrt listából, mint a heti XP-sorrend.
   async buildWeekly(guild) {
     const week = await this.weeklyBoard.getStandings();
-    const [top, lastTop] = await Promise.all([
-      this.describeWeekly(guild, week.entries),
-      week.lastWeek ? this.describeWeekly(guild, week.lastWeek.entries) : null,
+    const [real, lastReal] = await Promise.all([
+      filterRealMembers(guild, week.entries),
+      week.lastWeek ? filterRealMembers(guild, week.lastWeek.entries) : null,
+    ]);
+    const kings = (field) => real.filter((entry) => entry[field] > 0)
+      .sort((left, right) => right[field] - left[field] || right.xp - left.xp)
+      .slice(0, WEEK_KINGS_LIMIT);
+    const [top, lastTop, voice, chat] = await Promise.all([
+      this.describeWeekly(guild, real.slice(0, TOP_LIMIT)),
+      lastReal ? this.describeWeekly(guild, lastReal.slice(0, TOP_LIMIT)) : null,
+      this.describeWeekly(guild, kings('voiceSeconds')),
+      this.describeWeekly(guild, kings('messages')),
     ]);
     const period = ({ start, end, measuredFrom }) => ({ start, end, measuredFrom });
     return {
       ...period(week),
       top,
+      voice,
+      chat,
       lastWeek: week.lastWeek ? { ...period(week.lastWeek), top: lastTop } : null,
     };
   }
 
-  async describeWeekly(guild, entries) {
-    const members = (await filterRealMembers(guild, entries)).slice(0, TOP_LIMIT);
+  // A sorok névvel és képpel (a bemenet már szűrt és sorba rendezett; a rank a sorszám).
+  async describeWeekly(guild, members) {
     return Promise.all(members.map(async (entry, index) => ({
       rank: index + 1,
       xp: entry.xp,
@@ -494,6 +603,9 @@ class WebsiteSyncService {
 module.exports = {
   WebsiteSyncService,
   countVoiceNow,
+  describeVoice,
+  describeActivity,
+  cleanGroupName,
   parseIdList,
   HIDDEN_NAME,
 };

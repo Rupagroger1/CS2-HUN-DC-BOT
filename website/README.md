@@ -15,7 +15,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | Fájl | Mit csinál |
 | --- | --- |
 | `public/index.html` + `public/home.css` | a főoldal (`/`): a ferde piros penge két világra vágja a képernyőt (balra/fent Community, jobbra/lent 1v1 Arena), középen a „CS2 / HUN” felirat, mindkét oldalon élő adat; alatta röviden a márka három projektje. Lásd lent *A főoldal* |
-| `public/kozosseg.html` + `public/community.css` | a Community oldal (`/kozosseg`): bemutatkozás a Discord-szerver élő kártyájával, a közösség értékei, a CS2 HUN bot fülekkel váltható bemutatója, aktivitási toplista, GYIK és szabályzat. Lásd lent *Community* |
+| `public/kozosseg.html` + `public/community.css` + `public/community-hub.css` + `public/community-hub.js` | a Community oldal (`/kozosseg`; 2026-12-09 óta teljesen új): az első képernyőn a Discord élő állapota (online, hangban, hol vannak), a hét dobogója és a nyitott csapatkeresések, alatta az élő keresések, a toplista a hét hangjával és chatjével, a szerver napi és heti számai grafikonnal, a bot bemutatója, értékek, GYIK és szabályzat. A `community.css` a bot-bemutatót, az értékeket, a toplistát (ezt a `/toplista` is betölti) és a GYIK-ot adja, a `community-hub.*` az új részeket. Lásd lent *Community* |
 | `public/1v1.html` + `public/arena.css` + `public/arena-hub.css` + `public/arena-hub.js` | az 1v1 Arena oldal (`/1v1`; 2026-12-07 óta teljesen új): az első képernyőn élő állapot, dobogó és a saját statisztikád (játékoskeresővel), alatta a toplista a heti, a legaktívabb és a legtöbbet játszó játékosokkal, a most futó arénák és a párbajfolyam, számok, tudnivalók; bármely névre kattintva a játékos adatlapja becsúszik. Lásd lent *Az 1v1 oldal* |
 | `public/1v1-toplista.html` | az 1v1 Aréna saját toplistája (`/1v1-toplista`, 2026-12-05): az első 50 játékos ELO szerint, a toplistások száma, a szezon visszaszámlálása. A Discord 1v1-kártyájának „Toplista” gombja ide visz. Stílusa a `toplista.css` végén (`.tsingle`), lásd lent *Az 1v1 oldal* → Toplista |
 | `public/styles.css` | a közös dizájnrendszer: színek és betűk (`:root`), felső sáv és teljes képernyős menü, gombok, panelek, szekciófejlécek, címkék, állapotjelző, lenyílók, számsor, záró felhívás, aloldal-keret (`.doc`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
@@ -80,7 +80,7 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   játékoshelyek feltöltődése új adatnál, a rámutatás (hover), a menü megnyitása és az oldalátmenet. Az online pont
   háromszor pulzál, utána áll. **Folyamatosan nem fut semmi.**
 - **Görgetéskor** a JS csak egy osztályt vált a felső sávon (amikor átlépi a 8 px-t); nincs görgetéshez kötött számolás.
-  Az 1v1 oldal ugrósávja (`.jumpnav`) `position: sticky`, tömör háttérrel; az aktív részt IntersectionObserver jelöli
+  Az 1v1 és a Community oldal ugrósávja (`.jumpnav`, a `styles.css`-ben) `position: sticky`, tömör háttérrel; az aktív részt IntersectionObserver jelöli
   (`site.js`: `setupJumpNav`), a csík csak `opacity`-vel jelenik meg. A szezon-visszaszámlálás csak szöveget cserél
   félpercenként (látható fülön), animáció nincs.
 - **SVG belsejét ne animáld** (`<animate>`, vagy CSS-animáció egy `<g>`/`<path>` elemen): az a processzoron fut.
@@ -121,10 +121,33 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   csapattárs. Mottó: „Csatlakozz, és soha többé ne játssz egyedül.” Ne „az egyik legnagyobb” – ez a szövegekre, a
   meta-leírásokra, a strukturált adatokra (JSON-LD, GYIK), a `llms.txt`-re és a megosztási képekre is vonatkozik. A márka
   neve **CS2 HUN**; a három projekt: Counter-Strike 2 Hungary (Discord-közösség), CS2 HUN (bot), CS2 HUN | 1v1 Aréna (szerver).
-- **Az oldal**: bemutatkozás (`#rolunk`) a Discord-szerver élő kártyájával (tagok, online, hangban, mai üzenetek, a hét
-  legaktívabbjainak profilképei), értékek (`#miert`), a bot (`#bot`, a csapatkereső jelenete `#modok`), aktivitási toplista
-  (`#toplista`, `#heti-toplista`), GYIK (`#gyik`) és szabályzat (`#szabalyzat`), záró felhívás. A régi rövid linkek
-  (`cs2hun.hu/rolunk` …) ezekre a horgonyokra visznek. A `/community` cím a `/kozosseg`-re irányít (`_redirects`).
+- **Újratervezés (2026-12-09, a tulajdonos kérése, az 1v1 oldal mintájára):** kevés szöveg, élő adat elöl. A rajzolás a
+  `community-hub.js`-ben (a `site.js` `cs2hun:stats` eseményéből, külön lekérés nélkül), a stílus a `community-hub.css`-ben;
+  animáció csak `transform`/`opacity`, egyszer (új adatnál), kikapcsolt mozgásnál semmi.
+- **Az oldal**:
+  - **Hero** (`#rolunk`): „Counter-Strike 2 / Hungary”, a mottó, a Discord-gomb és a meghívó másolása (`data-copy`).
+  - **Három kártya** (`.cx-deck`): **Élő** (`[data-cx-live]`: online, tagok, hangban hány csatornában, mai üzenetek a tegnapi
+    ugyanennyi órához mérve, mai új tagok, és **hol vannak most a hangban**: a hangcsatornák kategóriái szerint), **a hét
+    dobogója** (az első három heti XP szerint, a pillér magassága a valódi XP-arány), **csapatot keresnek** (a nyitott
+    `/csapattárs`-keresések módonként és a legújabb három).
+  - **Ugrósáv**: Élő · Csapatkeresés · Toplista · Számok · Bot · Tudnivalók.
+  - **Csapatkeresés** (`#csapatkereses`): a nyitott keresések teljes listája (`[data-lfg-live]`, lásd *Élő csapatkeresések*).
+  - **Toplista** (`#toplista`, `#heti-toplista`): a heti nézet az alapértelmezett (`data-board-default="week"`), mellette
+    **a hét hangja** és **a hét chatje** (a legtöbb hangidő és üzenet a héten, 3–3 fő).
+  - **Számok** (`#szamok`): Ma / 7 nap fül; üzenetek, írók, hangidő, hangban járt tagok, csúcs egyszerre, új tagok
+    (változás a tegnaphoz / előző héthez), és két oszlopgrafikon (üzenetek, a legtöbb ember egyszerre a hangban) óránként
+    vagy naponként, rámutatásra pontos érték, a képernyőolvasónak táblázat. Amíg nincs adat, a grafikonok nem látszanak.
+  - **Bot** (`#bot`, a csapatkereső jelenete `#modok`; fölötte „Ma N parancs”), **Tudnivalók** (`#tudnivalok`: értékek
+    `#miert`, GYIK `#gyik`, szabályzat `#szabalyzat`), záró felhívás.
+  - A régi rövid linkek (`cs2hun.hu/rolunk` …) ezekre a horgonyokra visznek. A `/community` cím a `/kozosseg`-re irányít
+    (`_redirects`).
+- **Az adat** (`src/services/websiteSync.js`): a pillanatkép `activity: { today, week }` mezője az `/aktivitas` összesítője
+  (`getSummary('ma'|'7nap')`; a 7 napos 15 percig gyorsítótárazott): `messages`, `chatters`, `voiceMinutes`, `voiceUsers`,
+  `peak`, `peakAt`, `joins`, `commands`, `change: { messages, voice }` (százalék), `partial`, és `series` (`{ h | day, m, v }`,
+  a jövőbeli órák nélkül, a nem mért óra `null`). A `weekly` mellé `voice` és `chat` (a hét hangja és chatje) került. Az élő
+  adatban (30 mp-enként, `src/services/arenaWebsite.js` → `stats`) a `voiceRooms` (hány hangcsatornában vannak) és a
+  `voiceGroups: [{ name, people, rooms }]`: csak a **mindenki által látható** kategóriák neve (szűrt, legfeljebb 32 karakter),
+  csatorna- és tagnév nincs benne; az AFK-csatorna és a botok nem számítanak. Felhasználói azonosító sehol nincs.
 - **A bot bemutatója**: hét fül (csapatkereső, PUG, szintek, kredit, láda, CS2-hírek, védelem), mindegyikhez egy kis
   „jelenet”: a bot saját kártyái (`img/bot/`), a /pug alap pályalistája (`src/services/pugManager.js`), a szintjutalmak
   (`scripts/render-szint-skala.js`), a skinek képei. JS nélkül a jelenetek egymás alatt látszanak. A „Példa” feliratú részek
@@ -148,11 +171,11 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 
 ## Heti toplista (`#heti-toplista`)
 
-A Community oldal aktivitási toplistája fölött három fül van: **Összesített** (szint szerint, mint a `/toplista`), **Ez a hét** és **Múlt hét**. A heti
+A Community oldal aktivitási toplistája fölött három fül van: **Ez a hét** (2026-12-09 óta ez nyílik meg, `data-board-default="week"`), **Múlt hét** és **Összesített** (szint szerint, mint a `/toplista`). A heti
 lista a hét eleje (hétfő 00:00, magyar idő) óta szerzett XP szerint rendez, mellette a heti üzenetek és a heti hangidő látszik.
 A `https://cs2hun.hu/kozosseg#heti-toplista` (rövid link: `cs2hun.hu/heti-toplista`) cím egyből a heti nézetet nyitja meg (eseményekhez megosztható).
 
-- **Az adat** a bot pillanatképének `weekly` mezője: `{ start, end, measuredFrom, top: [...], lastWeek }` (a sorokban
+- **Az adat** a bot pillanatképének `weekly` mezője: `{ start, end, measuredFrom, top: [...], voice: [...], chat: [...], lastWeek }` (a sorokban
   `rank`, `name`, `avatarUrl`, `xp`, `messages`, `voiceSeconds`). A bot oldala: `src/services/weeklyBoard.js` – a hét elején
   elmenti mindenki állását, a heti érték a mostani és az akkori különbsége; hétváltáskor a lezárt hét végeredménye lesz a
   „Múlt hét”. Hétfő 00:00 után 5 mp-cel a bot soron kívül is feltölt.

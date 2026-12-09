@@ -114,9 +114,11 @@ export function mergeLive(snapshot, live, now = Date.now()) {
   const base = snapshot && !snapshot.empty ? snapshot : { v: 1, generatedAt: live.generatedAt, stats: {}, topLevels: [], arena: null };
   const merged = { ...base, stats: { ...(base.stats ?? {}) }, liveAt: live.generatedAt };
   if (live.generatedAt > (base.generatedAt ?? 0)) {
-    for (const key of ['online', 'voiceNow']) {
+    for (const key of ['online', 'voiceNow', 'voiceRooms']) {
       if (typeof live.stats?.[key] === 'number') merged.stats[key] = live.stats[key];
     }
+    // A hangban lévők csatornacsoportonként (Community oldal), a voiceNow-val együtt frissül.
+    if (Array.isArray(live.stats?.voiceGroups)) merged.stats.voiceGroups = live.stats.voiceGroups;
     if (live.arena === null) {
       merged.arena = null;
     } else if (live.arena && typeof live.arena === 'object') {
