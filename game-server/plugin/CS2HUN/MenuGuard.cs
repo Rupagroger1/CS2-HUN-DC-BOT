@@ -56,6 +56,7 @@ public sealed partial class CS2HUNPlugin
     private void MenuGuardTick()
     {
         if (!MapReady) return;
+        PanoramaVoteTick();
         var voteMenu = VoteMenuMethods();
         if (voteMenu.Count == 0) return;
         ResolveMenuApi();

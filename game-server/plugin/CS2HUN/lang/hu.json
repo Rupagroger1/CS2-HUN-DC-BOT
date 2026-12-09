@@ -122,5 +122,9 @@
   "cs2hun.challenge_duel": "{gold}KIHÍVÁS{default} · {0} {lime}{1}–{2}{default} {3} · első {4} győzelemig",
   "cs2hun.menu_closed_for_vote": "Megnyílt a pályaszavazás, ezért a másik menüd bezárult. Szavazás után nyisd meg újra.",
   "cs2hun.vote_numbers_hint": "{lime}Számmal is szavazhatsz:{default} írd a chatbe a pálya számát (pl. {gold}!3{default} vagy {gold}3{default}). Gombra kötve: {gold}bind 3 \"slot3;css_3\"{default} – a teljes sort a konzolodba (~) írtuk.",
-  "cs2hun.vote_numbers_console": "CS2 HUN – számos pályaszavazás. Másold be ezt a sort a konzolba: az 1–9 gomb ugyanúgy fegyvert vált, és szavazáskor a sor számára szavaz."
+  "cs2hun.vote_numbers_console": "CS2 HUN – számos pályaszavazás. Másold be ezt a sort a konzolba: az 1–9 gomb ugyanúgy fegyvert vált, és szavazáskor a sor számára szavaz.",
+  "cs2hun.vote_panorama_hint": "{lime}Pályaszavazás:{default} kattints a pályára a menüben, vagy írd be a számát a chatbe (pl. {gold}!3{default}). A pályák:",
+  "cs2hun.vote_panorama_voted": "A szavazatod: {gold}{0}{default}.",
+  "cs2hun.vote_panorama_same": "Már erre a pályára szavaztál: {gold}{0}{default}.",
+  "cs2hun.vote_panorama_locked": "Már szavaztál ({gold}{0}{default}), a szavazat nem módosítható."
 }

@@ -116,6 +116,15 @@ ADDONS=(
 )
 # A SimpleAdmin csomagjának nem kellő részei: szórakoztató parancsok (slap, noclip…) és a rejtőzködés (Metamod-modul kell hozzá).
 ADDON_SKIP_PLUGINS=(CS2-SimpleAdmin_FunCommands CS2-SimpleAdmin_StealthModule)
+# A kattintható pályaszavazó menü (a tulajdonos kérése, 2026-12-09; game-server/configs/vote_panorama.json): a menü
+# kinézete egy Workshop-csomag (game-server/workshop/cs2hun_vote), amelyet a játékosok gépére a MultiAddonManager
+# (Metamod-bővítmény) tölt le csatlakozáskor. Csak akkor kerül fel és kapcsol be, ha a WorkshopId be van írva; üresen a
+# MultiAddonManager lekerül, és a szavazás a WASD-menüé (a CS2HUN számos szavazásával).
+MAM_REPO="Source2ZE/MultiAddonManager"
+MAM_TAG="v1.7.5"
+MAM_FILE="MultiAddonManager-${MAM_TAG}-steamrt3.tar.gz"
+MAM_VDF="${CSGO_DIR}/addons/metamod/multiaddonmanager.vdf"
+MAM_CFG="${CSGO_DIR}/cfg/multiaddonmanager/multiaddonmanager.cfg"
 GITHUB_DOWNLOAD="${GITHUB_DOWNLOAD:-https://github.com}"
 STEAM_API="${STEAM_API:-https://api.steampowered.com}"
 SA_DIR="${CSS_DIR}/plugins/CS2-SimpleAdmin"
@@ -771,6 +780,7 @@ check_repo_files() {
     || { echo "::error::${GAME_FILES_DIR}/lang/MenuManagerCore/hu.json: a menumanager.selected_item-ből hiányzik a [MENUITEM]."; exit 1; }
   check_kitsune_menu
   check_menu_controls
+  check_vote_panorama
   for file in "${GAME_FILES_DIR}"/plugin/CS2HUN/lang/*.json; do
     check_lang_file "$file"
   done
@@ -957,6 +967,7 @@ package_addons() {
     summary "- ${repo}: \`${tag}\`"
   done
   for skip in "${ADDON_SKIP_PLUGINS[@]}"; do rm -rf "${stage}/addons/counterstrikesharp/plugins/${skip}"; done
+  if [[ -n "$(vote_panorama_id)" ]]; then package_multiaddonmanager "$stage"; fi
   # A WeaponPaints tárgy-adatai 28 nyelven (~90 MB): csak a magyar és az angol kell (6 MB).
   if [[ -d "${stage}/addons/counterstrikesharp/plugins/WeaponPaints/data" ]]; then
     find "${stage}/addons/counterstrikesharp/plugins/WeaponPaints/data" -type f -name '*.json' \
@@ -1088,17 +1099,31 @@ write_addon_configs() {
   local map_count
   map_count="$(grep -vc '^//' "$maplist" || true)"
   (( map_count > 0 )) || map_count=6
-  echo "Pályaszavazás: mind a ${map_count} pálya választható, a gyűjtemény sorrendjében."
+  if [[ -n "$(vote_panorama_id)" ]]; then
+    echo "Pályaszavazás: kattintható menü (Workshop: $(vote_panorama_id)), egyszerre 9 pálya + „Maradjon”; a ${map_count} pálya többi !nominate-tel."
+  else
+    echo "Pályaszavazás: mind a ${map_count} pálya választható, a gyűjtemény sorrendjében."
+  fi
   # A pálya végi szavazás a pálya idejének (15 perc) VÉGÉN indul, mindenkinek (a tulajdonos kérése, 2026-12-04: „a végén
   # minden felhasználó válasszon a pályák közül, mintha csak egy rtv lett volna; a mostani pályát is vissza lehessen
   # választani”): ForceMapChange false (a saját aréna köre nem ér véget magától: így a RockTheVote a 0:00-kor indít, és a
   # szavazás végén vált), a mostani pálya a „Maradjon ez a pálya” sor (IncludeExtendCurrentMap: +15 perc, akárhányszor:
   # MaxMapExtensions 0). Közben a CS2HUN plugin megállítja az arénát (Arena/InstantArena.cs, CheckMapTime).
-  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson shown "$map_count" '{ConfigVersion: 26,
+  # A pálya végi szavazásban a „Maradjon” sor is egy hely a MapsToShow-ból: ezért eggyel több (különben egy pálya kimaradt).
+  # A kattintható (panorámás) menü legfeljebb 10 sort rajzol: 9 pálya + „Maradjon”, a többi !nominate-tel jöhet be.
+  local panorama_id
+  panorama_id="$(vote_panorama_id)"
+  jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson shown "$map_count" \
+    --arg panorama "$panorama_id" --slurpfile vp "$VOTE_PANORAMA" '{ConfigVersion: 26,
     General: {MapsInCoolDown: 0, ForceMapChange: false, MaxMapExtensions: 0, RoundTimeExtension: 15},
     Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds, MapsToShow: $shown}, Nominate: {Permission: "", MenuType: "WasdMenu"},
-    EndOfMapVote: {Enabled: true, MenuType: "WasdMenu", VoteDuration: $seconds, MapsToShow: $shown, IncludeExtendCurrentMap: true, ChangeMapImmediately: false},
-    Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}' \
+    EndOfMapVote: {Enabled: true, MenuType: "WasdMenu", VoteDuration: $seconds, MapsToShow: ($shown + 1), IncludeExtendCurrentMap: true, ChangeMapImmediately: false},
+    Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}
+    | if $panorama == "" then . else
+        .EndOfMapVote.MenuType = "panorama" | .EndOfMapVote.MapsToShow = ([$shown + 1, 10] | min)
+        | .Rtv.MapsToShow = ([$shown, 10] | min)
+        | .PanoramaMenu = {AddonName: $vp[0].Layout, EnableClickVoting: true, MapVoteMenuPosition: $vp[0].Position}
+      end' \
     > "${WORK}/rtv.ours.json"
   if jq -e '(.ConfigVersion // 0) >= 26' <<<"$content" > /dev/null 2>&1; then
     jq -s '.[0] * .[1]' <(printf '%s' "$content") "${WORK}/rtv.ours.json" > "${WORK}/rtv.json"
@@ -1141,6 +1166,7 @@ write_addon_configs() {
   write_weaponpaints_lang
   write_menumanager_lang
   write_menu_controls
+  write_vote_panorama
 }
 
 # Skinek (WeaponPaints): a játékszerver MySQL-adatbázisa (a táblákat a plugin maga hozza létre: wp_player_*), magyar
@@ -1212,6 +1238,95 @@ MMC_CONFIG="${CSS_DIR}/configs/plugins/MenuManagerCore/MenuManagerCore.json"
 # A PlayerButtons értékei (MenuManagerCore) és a CS2MenuManager gombnevei.
 MENU_BUTTON_VALUES='{"Attack":1,"Jump":2,"Duck":4,"Forward":8,"Back":16,"Use":32,"Moveleft":512,"Moveright":1024,"Attack2":2048,"Reload":8192,"Speed":65536,"Walk":131072}'
 MENU_BUTTON_KEYS='{"Forward":"W","Back":"S","Moveleft":"A","Moveright":"D","Use":"E","Reload":"R","Speed":"Shift","Duck":"Duck","Jump":"Space","Attack":"Attack","Attack2":"Attack2","Walk":"Walk"}'
+
+# --- Kattintható pályaszavazó menü (vote_panorama.json) ------------------------------------------------------------------
+# A RockTheVote „panorama” menüje egy custom_hud_layout panel: a szerver csak a sorok szövegét és a kattintást kezeli, a
+# panel kinézetét (cs2hun_vote.xml/.css) a játékos gépének kell ismernie. Ezt a Workshop-csomagot (WorkshopId) a
+# MultiAddonManager tölti le a játékosoknak (mm_extra_addons; csatlakozáskor és pályaváltáskor egy gyors újracsatlakozás,
+# a kilépés-üzenet ilyenkor néma). A tulajdonos jóváhagyta (2026-12-09). Visszaállítás: a WorkshopId üresre, és
+# install-addons (a MultiAddonManager lekerül, a szavazás újra WASD-menü).
+VOTE_PANORAMA="${GAME_FILES_DIR}/configs/vote_panorama.json"
+
+# A Workshop-azonosító, vagy üres (kikapcsolva).
+vote_panorama_id() { jq -r '.WorkshopId // ""' "$VOTE_PANORAMA"; }
+
+check_vote_panorama() {
+  local f="$VOTE_PANORAMA"
+  [[ -f "$f" ]] || { echo "::error::Hiányzik a repóból: ${f}"; exit 1; }
+  jq -e '(.WorkshopId | type == "string" and test("^([0-9]{6,12})?$"))
+      and (.Layout | type == "string" and test("^panorama/layout/custom_game/[a-z0-9_]+\\.xml$"))
+      and (.Position | IN("CenterTop", "CenterMiddle", "CenterBottom", "TopLeftCorner", "TopRightCorner",
+                          "BottomLeftCorner", "BottomRightCorner", "CenterLeft", "CenterRight"))' "$f" > /dev/null 2>&1 \
+    || { echo "::error::${f}: a WorkshopId üres vagy csak számjegy, a Layout panorama/layout/custom_game/<név>.xml, a Position a RockTheVote egyik helye legyen."; exit 1; }
+  # A Layout a repó csomagjának fájlja legyen (ugyanazzal a névvel kerül a Workshopra).
+  [[ -f "${GAME_FILES_DIR}/workshop/cs2hun_vote/$(jq -r '.Layout' "$f")" ]] \
+    || { echo "::error::${f}: a Layout ($(jq -r '.Layout' "$f")) nincs meg a game-server/workshop/cs2hun_vote mappában."; exit 1; }
+}
+
+# A MultiAddonManager (Metamod-bővítmény) a csomagba: addons/metamod/multiaddonmanager.vdf és a Linuxos .so.
+package_multiaddonmanager() {
+  local stage="$1" dir="${WORK}/unpacked-mam"
+  curl -fsSL --retry 3 --max-time 300 -o "${WORK}/${MAM_FILE}" "${GITHUB_DOWNLOAD}/${MAM_REPO}/releases/download/${MAM_TAG}/${MAM_FILE}"
+  mkdir -p "$dir"
+  tar -xzf "${WORK}/${MAM_FILE}" -C "$dir"
+  if [[ ! -f "${dir}/addons/metamod/multiaddonmanager.vdf" || -z "$(find "${dir}/addons/multiaddonmanager" -name '*.so' -print -quit 2>/dev/null)" ]]; then
+    echo "::error::A(z) ${MAM_REPO} ${MAM_TAG} csomagjában (${MAM_FILE}) nincs addons/metamod/multiaddonmanager.vdf vagy .so: megváltozott a szerkezete?" >&2
+    exit 1
+  fi
+  cp -r "${dir}/addons/." "${stage}/addons/"
+  echo "Metamod-bővítmény: ${MAM_REPO} ${MAM_TAG} (a kattintható szavazómenü csomagjához)" >&2
+  summary "- ${MAM_REPO}: \`${MAM_TAG}\`"
+}
+
+# A MultiAddonManager beállítása (bekapcsolva), vagy a lekerülése (kikapcsolva). A beállítófájlt a bővítmény induláskor
+# egyszer olvassa (a játékszerver újraindul utána).
+write_vote_panorama() {
+  local id
+  id="$(vote_panorama_id)"
+  if [[ -z "$id" ]]; then
+    if exists "${CSGO_DIR}/addons/metamod" multiaddonmanager.vdf || exists "${CSGO_DIR}/addons" multiaddonmanager; then
+      echo "Kattintható szavazómenü: kikapcsolva, a MultiAddonManager lekerül."
+      [[ "$DRY_RUN" == "true" ]] || { delete_files "${CSGO_DIR}/addons/metamod" multiaddonmanager.vdf; delete_files "${CSGO_DIR}/addons" multiaddonmanager; }
+    fi
+    return 0
+  fi
+  cat > "${WORK}/mam.cfg" <<CFG
+// A CS2 HUN telepítője írja (game-server/configs/vote_panorama.json); kézzel ne írd át, a következő install-addons felülírja.
+// mm_extra_addons: a kattintható pályaszavazó menü Workshop-csomagja (a játékosok csatlakozáskor letöltik).
+mm_extra_addons					"${id}"
+mm_client_extra_addons			""
+mm_extra_addons_timeout			10
+mm_addon_connection_timeout		30
+mm_addon_mount_download			0
+mm_cache_clients_with_addons	0
+mm_cache_clients_duration		0
+// Az addon miatti gyors újracsatlakozásnál ne jelenjen meg „kilépett” üzenet.
+mm_block_disconnect_messages	1
+mm_addon_debug					0
+CFG
+  echo "Kattintható szavazómenü: bekapcsolva (Workshop: ${id}, MultiAddonManager ${MAM_TAG}, mm_extra_addons)."
+  [[ "$DRY_RUN" == "true" ]] || write_text "$MAM_CFG" "${WORK}/mam.cfg"
+}
+
+# Az újraindítás konzoljából: betöltődött-e a MultiAddonManager, és letöltötte-e a csomagot. Hiba esetén piros.
+check_vote_panorama_console() {
+  local id capture="${CONSOLE_CAPTURE:-}" lines
+  id="$(vote_panorama_id)"
+  [[ -n "$id" && -n "$capture" && -f "$capture" ]] || return 0
+  lines="$(grep -aF '[MultiAddonManager]' "$capture" | tail -n 20 || true)"
+  echo "--- MultiAddonManager (a konzolból)"
+  if [[ -z "$lines" ]]; then
+    echo "::warning::A konzolban nincs MultiAddonManager-sor: nézd meg a panelen a „meta list” kimenetét."
+    return 0
+  fi
+  sed 's/^/  | /' <<<"$lines"
+  if grep -qiE 'download failed|failed to start|not found at|Unable to open|Failed to lookup' <<<"$lines"; then
+    echo "::error::A MultiAddonManager hibát jelzett (fent). A szavazás a WASD-menüre áll vissza, ha a WorkshopId-t üresre írod és újra futtatod az install-addons-t."
+    exit 1
+  fi
+  grep -qF 'Plugin loaded successfully' <<<"$lines" \
+    || echo "::warning::A MultiAddonManager betöltése nem látszik a konzolban."
+}
 
 # toml_value <fájl> <szakasz> <kulcs> – egy egyszerű TOML-érték (idézőjel nélkül), vagy üres.
 toml_value() {
@@ -1453,6 +1568,7 @@ install_addons() {
   mark="$(css_log_mark)"
   restart_and_verify
   addons_check_log "$mark"
+  check_vote_panorama_console
 }
 
 # --- Terheléses próba (load-test) ----------------------------------------------------------------------------------------

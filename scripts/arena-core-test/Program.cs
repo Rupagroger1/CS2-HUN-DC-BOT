@@ -1160,6 +1160,9 @@ BrandScenarios.Run(Check);
 // --- Számos pályaszavazás (VoteMenuRows.cs; kamu menü: VoteMenuScenarios.cs) ------------------------------------------
 VoteMenuScenarios.Run(Check);
 
+// --- Kattintható pályaszavazás (PanoramaVoteBridge.cs; kamu RockTheVote: PanoramaVoteScenarios.cs) ----------------------
+PanoramaVoteScenarios.Run(Check);
+
 // --- Ranglépés: hang és animáció (Arena/RankUpBanner.cs, 2026-12-04) ------------------------------------------------------
 {
     var text = "Ranglépés";

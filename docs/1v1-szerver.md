@@ -963,7 +963,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - A `!guns` kategóriáiból a Shift (vagy a „« Vissza” sor) a főmenübe visz.
     - **Pályaszavazás: minden pálya, a gyűjtemény sorrendjében** (a tulajdonos kérése, 2026-12-01): nincs pihentetett
       pálya (`General.MapsInCoolDown: 0`, gyárilag 3 – 4 pályánál így csak egy maradt a menüben), és a szavazás az összes
-      pályát mutatja (`MapsToShow` = a pályalista mérete). A pályalista (`maplist.txt`) a Workshop-gyűjtemény
+      pályát mutatja (`MapsToShow` = a pályalista mérete; a pálya végi szavazásban eggyel több, mert a „Maradjon” sor is
+      egy hely – 2026-12-09-ig így egy pálya kimaradt). A pályalista (`maplist.txt`) a Workshop-gyűjtemény
       sorrendjében készül. A RockTheVote a szavazás pályáit mindig véletlenszerűen keveri (nem állítható): a CS2HUN
       menüőre (`MenuGuard.cs`) minden frissen nyílt szavazómenü sorait a pályalista sorrendjébe rendezi (a sor a saját
       választásával együtt mozog, a szavazat a kiírt pályára megy; a „hosszabbítás” a végére kerül).
@@ -978,6 +979,27 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         választásában tartja, a felirat változása nem számít). Próba: `scripts/arena-core-test` (kamu menüvel).
       - **Ami nem megy:** a menükezelő (MenuManagerCore 1.4.1, a legfrissebb) a címet változatlanul írja ki, és nem
         rajzol oldalszámlálót („2/21”) vagy „↓” nyilakat. Ezekhez a pluginon kellene változtatni.
+      - **Kattintható szavazómenü** (a tulajdonos kérése, 2026-12-09; `game-server/configs/vote_panorama.json`): ha a
+        `WorkshopId` be van írva, a pálya végi és az `!rtv`-szavazás egy egérrel kattintható panel (a RockTheVote 2.4.0
+        „panorama” menüje, `EndOfMapVote.MenuType: panorama`, `PanoramaMenu`) a WASD-menü helyett; a `!nominate` marad
+        WASD-menü. A panel kinézete egy saját Workshop-csomag (`game-server/workshop/cs2hun_vote`: a RockTheVote
+        panorámás forrása saját névvel és magyar „Bezárás” gombbal; fordítás és feltöltés a mappa `README.md`-je szerint,
+        Windowson, a CS2 Workshop Toolsszal). A játékosok gépére a **MultiAddonManager** (Source2ZE, v1.7.5,
+        Metamod-bővítmény) tölti le: az `install-addons` ilyenkor a többi mellé csomagolja, és megírja a beállítását
+        (`cfg/multiaddonmanager/multiaddonmanager.cfg`: `mm_extra_addons "<WorkshopId>"`, `mm_block_disconnect_messages 1`).
+        Csatlakozáskor és pályaváltáskor a játékos egyszer gyorsan újracsatlakozik (így tölti le a csomagot; „kilépett”
+        üzenet nélkül). Egyszerre legfeljebb 10 sor: 9 pálya + „Maradjon” (a RockTheVote panelje ennyit rajzol; a többi
+        pálya `!nominate`-tel kerülhet be). A CS2HUN (`PanoramaVote.cs`, `PanoramaVoteBridge.cs`, a RockTheVote 2.4.0
+        belső neveivel, reflexióval) a szavazás első tizedmásodpercében a panel sorait a gyűjtemény sorrendjébe rendezi
+        (csak amíg senki nem szavazott; a panel szövegét a RockTheVote saját rajzolója frissíti, hiba esetén minden
+        visszaáll), a chatbe is kiírja a sorokat számmal, és a `!3` / `3` / `css_3` a panel 3. sorára szavaz (annak is,
+        akinél a panel nem jelent meg), visszajelzéssel („A szavazatod: …”; a RockTheVote alapból nem enged
+        újraszavazást). Ha a RockTheVote belső nevei nem stimmelnek (másik változat), mindez kimarad, a panel a
+        RockTheVote saját útján megy. Az `install-addons` az újraindítás konzoljából kiírja a MultiAddonManager sorait,
+        és piros, ha a csomag letöltése nem sikerült. Próba: `scripts/arena-core-test` (kamu RockTheVote-tal) és a
+        telepítő próbája (be, ki, letöltési hiba, hibás azonosító).
+        **Visszaállítás:** a `WorkshopId` üresre (`""`), és `install-addons`: a MultiAddonManager lekerül, a szavazás
+        újra a számozott WASD-menü.
     - **A `!guns` és a `!rounds` menüje ugyanígy működik** (a tulajdonos kérése, 2026-11-07): ezt a K4-Arenas a saját
       menükönyvtárával (KitsuneMenu, `shared/KitsuneMenu`) rajzolja, gyárilag angolul és más gombokkal („Move: WASD |
       Select: Jump | Exit: TAB”). A repó két fájlja (`game-server/configs/KitsuneMenu/`) a dll mellé kerül:

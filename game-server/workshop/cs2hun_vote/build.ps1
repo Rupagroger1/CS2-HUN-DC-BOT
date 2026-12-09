@@ -1,0 +1,128 @@
+﻿# CS2 HUN – a kattintható pályaszavazó menü Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
+#
+# Mit csinál:
+#   1. megkeresi a CS2 telepítését (Steam-könyvtárak), vagy a -Cs2Path paraméterből veszi;
+#   2. a menü forrását (panorama\...) bemásolja ide: <CS2>\content\csgo_addons\cs2hun_vote\panorama\...;
+#   3. a Valve saját fordítójával (game\bin\win64\resourcecompiler.exe) lefordítja:
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote.vxml_c
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote.vcss_c
+#   4. ellenőrzi, hogy mindkét fájl létrejött, és kitörli a fordító gyorsítótárát (az ne kerüljön a csomagba).
+# Utána a Workshop Toolsban a „cs2hun_vote” kiegészítőt kell feltölteni (README.md).
+#
+# Futtatás: dupla kattintás a build.bat-ra, vagy PowerShellből: .\build.ps1 [-Cs2Path "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"]
+param([string]$Cs2Path = "")
+
+$ErrorActionPreference = "Stop"
+$Addon = "cs2hun_vote"
+$Here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Sources = @(
+    "panorama\layout\custom_game\cs2hun_vote.xml",
+    "panorama\styles\custom_game\cs2hun_vote.css"
+)
+$Outputs = @(
+    "panorama\layout\custom_game\cs2hun_vote.vxml_c",
+    "panorama\styles\custom_game\cs2hun_vote.vcss_c"
+)
+
+function Fail([string]$Message) {
+    Write-Host ""
+    Write-Host "HIBA: $Message" -ForegroundColor Red
+    exit 1
+}
+
+function Test-Cs2([string]$Path) {
+    return ($Path -and (Test-Path -LiteralPath (Join-Path $Path "game\csgo")))
+}
+
+# A Steam-könyvtárak (a fő telepítés és a libraryfolders.vdf többi könyvtára).
+function Get-SteamLibraries {
+    $roots = @()
+    foreach ($key in @("HKCU:\Software\Valve\Steam", "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam", "HKLM:\SOFTWARE\Valve\Steam")) {
+        $props = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+        if ($props -and $props.SteamPath) { $roots += ($props.SteamPath -replace "/", "\") }
+        if ($props -and $props.InstallPath) { $roots += $props.InstallPath }
+    }
+    $roots += "${env:ProgramFiles(x86)}\Steam"
+    $libraries = @()
+    foreach ($root in ($roots | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        $libraries += $root
+        $vdf = Join-Path $root "steamapps\libraryfolders.vdf"
+        if (Test-Path -LiteralPath $vdf) {
+            foreach ($match in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
+                $libraries += ($match.Groups[1].Value -replace "\\\\", "\")
+            }
+        }
+    }
+    return $libraries | Select-Object -Unique
+}
+
+function Find-Cs2 {
+    if ($Cs2Path) {
+        if (Test-Cs2 $Cs2Path) { return (Resolve-Path -LiteralPath $Cs2Path).Path }
+        Fail "A megadott mappában nincs CS2 (nincs game\csgo): $Cs2Path"
+    }
+    foreach ($library in Get-SteamLibraries) {
+        $candidate = Join-Path $library "steamapps\common\Counter-Strike Global Offensive"
+        if (Test-Cs2 $candidate) { return $candidate }
+    }
+    Fail "Nem találom a CS2 telepítését. Add meg kézzel: .\build.ps1 -Cs2Path ""D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"""
+}
+
+Write-Host "CS2 HUN – pályaszavazó menü (cs2hun_vote) fordítása" -ForegroundColor Cyan
+$cs2 = Find-Cs2
+Write-Host "CS2: $cs2"
+
+$compiler = Join-Path $cs2 "game\bin\win64\resourcecompiler.exe"
+if (-not (Test-Path -LiteralPath $compiler)) {
+    Fail "Nincs fent a Counter-Strike 2 Workshop Tools (hiányzik: $compiler). Steam → Counter-Strike 2 → jobb klikk → Tulajdonságok → DLC → pipáld be a „Counter-Strike 2 Workshop Tools”-t, várd meg a letöltést, és futtasd újra."
+}
+
+$contentDir = Join-Path $cs2 "content\csgo_addons\$Addon"
+$gameDir = Join-Path $cs2 "game\csgo_addons\$Addon"
+foreach ($source in $Sources) {
+    $from = Join-Path $Here $source
+    if (-not (Test-Path -LiteralPath $from)) { Fail "Hiányzik a forrásfájl: $from (az egész cs2hun_vote mappát másold le)" }
+    $to = Join-Path $contentDir $source
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+    Copy-Item -LiteralPath $from -Destination $to -Force
+}
+New-Item -ItemType Directory -Force -Path $gameDir | Out-Null
+Write-Host "Forrás bemásolva: $contentDir"
+
+# A régi fordítás törlése, hogy az ellenőrzés csak a mostanit lássa.
+foreach ($output in $Outputs) {
+    $old = Join-Path $gameDir $output
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+}
+
+foreach ($source in $Sources) {
+    $sourceFile = Join-Path $contentDir $source
+    Write-Host ""
+    Write-Host "Fordítás: $source" -ForegroundColor Cyan
+    & $compiler -nop4 -i $sourceFile
+    if ($LASTEXITCODE -ne 0) { Fail "A resourcecompiler hibával állt le ($LASTEXITCODE) ennél: $source" }
+}
+
+$missing = @()
+foreach ($output in $Outputs) {
+    $path = Join-Path $gameDir $output
+    if (Test-Path -LiteralPath $path) {
+        Write-Host ("Kész: {0} ({1} bájt)" -f $path, (Get-Item -LiteralPath $path).Length) -ForegroundColor Green
+    } else {
+        $missing += $path
+    }
+}
+if ($missing.Count -gt 0) { Fail ("Nem jött létre: " + ($missing -join ", ")) }
+
+# A fordító és az eszközök gyorsítótára ne kerüljön a Workshop-csomagba.
+foreach ($junk in @("_bakeresourcecache", "tools_thumbnail_cache.sqlite3")) {
+    $path = Join-Path $gameDir $junk
+    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+}
+
+Write-Host ""
+Write-Host "Minden kész. A csomag mappája: $gameDir" -ForegroundColor Green
+Write-Host "Következő lépés (README.md, „Feltöltés”): Steam → Counter-Strike 2 → Indítás → Workshop Tools →"
+Write-Host "a listában a cs2hun_vote → Launch Tools → Asset Browser → Workshop Manager (Tools menü) → New."
+Write-Host "Előnézeti kép: $(Join-Path $Here 'preview.png')"
