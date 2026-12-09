@@ -243,11 +243,13 @@
     const meta = api.el('span', 'pod__meta');
     const rate = winRate(row.wins, row.losses);
     if (rate !== null) meta.append(api.el('span', null, `${percent(rate)} győzelem`));
+    const trend = api.el('span', 'pod__trend');
     if (api.isNum(row.delta24) && row.delta24 !== 0) {
-      meta.append(api.el('span', row.delta24 > 0 ? 'mv mv--up' : 'mv mv--down', `${signed(row.delta24)} ma`));
+      trend.append(api.el('span', row.delta24 > 0 ? 'mv mv--up' : 'mv mv--down', `${signed(row.delta24)} ma`));
     }
     const move = moveNode(row);
-    if (move && !move.classList.contains('mv--same')) meta.append(move);
+    if (move && !move.classList.contains('mv--same')) trend.append(move);
+    if (trend.childNodes.length) meta.append(trend);
     who.append(face, nameNode(text(row.name), row.slug, 'pod__name'), tierOf(row), elo, meta);
     const block = api.el('div', 'pod__block');
     block.append(api.el('span', 'pod__place', String(place)));

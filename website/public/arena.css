@@ -1348,10 +1348,13 @@ a.lb-row__name:focus-visible {
 }
 
 .ranks .tier {
+  min-width: 0;
   font-size: 15px;
+  white-space: normal;
 }
 
 .ranks em {
+  flex-shrink: 0;
   font: 600 15px/1 var(--display);
   font-style: normal;
   letter-spacing: 0.08em;

@@ -940,7 +940,11 @@
     const url = typeof entry.avatarUrl === 'string' && entry.avatarUrl.startsWith(AVATAR_ORIGIN) ? entry.avatarUrl : null;
     const monogram = () => {
       // Az első látható karakter (a láthatatlan és formázó jeleket kihagyjuk, az összetett emojit nem vágjuk ketté).
-      const clean = (entry.name || '').replace(/[\p{Cf}\p{Z}\p{M}]/gu, '');
+      // Az első betű vagy szám jön (a fonetikus jeleket, pl. „ʖ”, kihagyjuk); ha egy sincs, és a név írásjellel
+      // kezdődik (pl. „( ͡° ͜ʖ ͡°)”), egy semleges „?” – így nem egy magányos zárójel áll a körben.
+      const raw = (entry.name || '').replace(/[\p{Cf}\p{Z}\p{M}]/gu, '');
+      const letter = raw.search(/(?![\u0250-\u02ff])[\p{L}\p{N}]/u);
+      const clean = letter >= 0 ? raw.slice(letter) : /^[\p{P}\p{S}]/u.test(raw) && !/^\p{Extended_Pictographic}/u.test(raw) ? '?' : raw;
       const first = (typeof Intl.Segmenter === 'function'
         ? new Intl.Segmenter('hu', { granularity: 'grapheme' }).segment(clean)[Symbol.iterator]().next().value?.segment
         : Array.from(clean)[0]) ?? '?';

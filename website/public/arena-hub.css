@@ -25,7 +25,6 @@
 .hub-hero {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
   padding: calc(var(--nav-h) + clamp(20px, 3.2vw, 44px)) 0 clamp(36px, 4.5vw, 64px);
   border-bottom: 1px solid var(--line);
 }
@@ -36,6 +35,16 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
+}
+
+/* A háttér (füst, rács, nagy körvonalas felirat) itt van levágva, nem a hero-n: így a kereső lenyíló listája
+   kilóghat a hero alá. Amíg a lista nyitva van, a hero a ragadós részsáv (z-index 40) fölé kerül. */
+.hub-hero__bg {
+  overflow: hidden;
+}
+
+.hub-hero:has(.hub-search__list:not([hidden])) {
+  z-index: 41;
 }
 
 .hub-hero__smoke {
@@ -112,6 +121,15 @@
 @media (max-width: 560px) {
   .hub-connect {
     justify-self: stretch;
+  }
+
+  .hub-connect__go {
+    min-width: 0;
+    height: auto;
+    min-height: 56px;
+    padding-block: 10px;
+    white-space: normal;
+    text-align: center;
   }
 
   .hub-connect__go,
@@ -623,11 +641,23 @@ a.pod__name:hover {
 
 .pod__meta {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 8px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 34px;
   color: var(--mute);
   font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+/* Második sor: a mai változás és a helyezésváltozás (pl. ÚJ) mindig egy sorban, nem törik szét. */
+.pod__trend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .hub-podium__lead {
@@ -926,7 +956,9 @@ a.pod__name:hover {
   align-items: start;
 }
 
-@media (max-width: 1020px) {
+/* 1200 px alatt a toplista teljes szélességű, a heti listák alá kerülnek: keskenyebben a nevek és a rangok
+   (pl. „Distinguished MG”) nem fértek ki az oszlopban. */
+@media (max-width: 1200px) {
   .hub-board {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1089,8 +1121,9 @@ a.lbx__name:hover {
 
 .lbx__sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 3px 10px;
   min-width: 0;
   color: var(--mute);
   font-size: 12px;
@@ -1200,7 +1233,7 @@ a.lbx__name:hover {
   font-size: 12px;
 }
 
-@media (max-width: 1200px) and (min-width: 1021px) {
+@media (max-width: 1020px) and (min-width: 861px) {
   .lbx {
     --cols: 70px minmax(0, 1fr) 84px 72px 100px 82px;
   }
@@ -1264,9 +1297,24 @@ a.lbx__name:hover {
   gap: clamp(12px, 1.4vw, 16px);
 }
 
-@media (max-width: 1020px) and (min-width: 640px) {
+/* A toplista mellett csak a két heti lista áll (nagyjából olyan magasak, mint a tíz sor), a másik három alatta,
+   egy sorban: így egyik oldalon sem marad nagy üres hely. */
+.hub-more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 16px);
+  margin-top: clamp(14px, 1.6vw, 20px);
+}
+
+@media (max-width: 1200px) and (min-width: 640px) {
   .hub-side {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .hub-more {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2193,4 +2241,21 @@ html[data-calm="on"] .drawer__panel {
   margin: 10px 0 0;
   padding: 8px 6px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Keskeny telefonon (2026-12-10): a dobogón a hosszú rangnév (Distinguished MG) két sorba törhet, az élő kártya
+   számai alatt a mértékegység (párbaj) új sorba kerülhet – így semmi sem lóg ki és nem vágódik le. */
+@media (max-width: 720px) {
+  .pod__step .tier {
+    justify-content: center;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 420px) {
+  .hub-live__facts dd {
+    white-space: normal;
+  }
 }
