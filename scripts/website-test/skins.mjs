@@ -306,7 +306,8 @@ section('Katalógus és séma');
     side.knife = catalog.knives.at(-1).n;
     side.glove = catalog.gloves.at(-1).d;
     side.agent = catalog.agents[team].at(-1)[0];
-    side.music = catalog.music.at(-1)[0];
+    // A katalógusban 2026-12-10 óta nincs zenekészlet (az 1v1-ben nem hallani); a szerver API így is elfogadja.
+    side.music = 1;
     side.pin = catalog.pins.at(-1)[0];
     return side;
   };
@@ -316,6 +317,11 @@ section('Katalógus és séma');
   const knivesOk = catalog.knives.every((knife) => parseLoadout({ t: { knife: knife.n } }));
   const agentsOk = [...catalog.agents.t, ...catalog.agents.ct].every((agent) => parseLoadout({ t: { agent: agent[0] } }));
   check('K2 minden kés és ügynök neve átmegy a szerver ellenőrzésén', knivesOk && agentsOk);
+  // Csak az aréna fegyverei (2026-12-10): AK-47 7, M4A4 16, M4A1-S 60, AWP 9, SSG 08 40, USP-S 61, Glock-18 4,
+  // Desert Eagle 1, R8 64; Zeus, Negev, Nova stb. nincs, és zenekészlet sincs.
+  const defs = catalog.groups.flatMap((group) => group.weapons.map((weapon) => weapon.d)).sort((x, y) => x - y);
+  check('K0 a katalógusban pontosan az aréna 9 fegyvere van, zenekészlet nélkül',
+    JSON.stringify(defs) === JSON.stringify([1, 4, 7, 9, 16, 40, 60, 61, 64]) && !('music' in catalog), JSON.stringify(defs));
   const images = [...catalog.groups.flatMap((group) => group.weapons), ...catalog.knives].every((weapon) => weapon.img && weapon.skins.every((skin) => skin[2]));
   check('K3 minden fegyvernek és skinnek van képe', images && catalog.img.startsWith('https://raw.githubusercontent.com/'));
   const statementsBefore = env.CARD_DB.statements;

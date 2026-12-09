@@ -1,7 +1,7 @@
 // A skinválasztó (/skins) katalógusa: public/skin-data/catalog.json.
 // Forrás: a játékszerveren futó WeaponPaints plugin saját adatfájljai (data/*_hu.json), ugyanabból a kiadásból, amelyet a
 // telepítő feltesz (.github/scripts/game-server-cybrancee.sh, ADDONS: Nereziel/cs2-WeaponPaints). Így a weboldalon
-// pontosan azok a skinek, kések, kesztyűk, ügynökök, zenekészletek és kitűzők választhatók, amelyeket a szerver ismer,
+// az aréna fegyvereinek skinjei, a kések, kesztyűk, ügynökök és kitűzők választhatók (amelyeket a szerver ismer),
 // ugyanazokkal a magyar nevekkel, mint a játékbeli !ws menüben. Ahol az angol név más, az is bekerül (a játékosok a
 // skineket többnyire angolul ismerik: „Redline”, „Case Hardened”), és arra is lehet keresni.
 //
@@ -18,15 +18,18 @@ const SOURCE = 'Nereziel/cs2-WeaponPaints build-466';
 const IMAGE_BASE = 'https://raw.githubusercontent.com/Nereziel/cs2-WeaponPaints/main/website/img/skins/';
 const outFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'skin-data', 'catalog.json');
 
-// A vásárlómenü sorrendje és csoportjai.
+// A vásárlómenü sorrendje és csoportjai – csak az 1v1 arénában használt fegyverek (a tulajdonos kérése, 2026-12-10:
+// „csomó minden felesleges … zeus, zenekészlet, csomó fegyver ami nincs bent”). A körök: AK-47, M4A4, M4A1-S, AWP,
+// SSG 08 (puskakörök), USP-S, Glock-18, Desert Eagle (pisztolykörök), Desert Eagle- és R8 Revolver-kör, késkör
+// (game-server/plugin/CS2HUN/Arena/ArenaConfig.cs, DefaultRounds). Ha új kör jön, a fegyverét ide is fel kell venni.
 const GROUPS = [
-  ['pistol', 'Pisztolyok', ['glock', 'hkp2000', 'usp_silencer', 'elite', 'p250', 'tec9', 'fiveseven', 'cz75a', 'deagle', 'revolver']],
-  ['smg', 'Gépkarabélyok', ['mac10', 'mp9', 'mp7', 'mp5sd', 'ump45', 'p90', 'bizon']],
-  ['rifle', 'Puskák', ['galilar', 'famas', 'ak47', 'm4a1', 'm4a1_silencer', 'sg556', 'aug']],
-  ['sniper', 'Mesterlövész-puskák', ['ssg08', 'awp', 'g3sg1', 'scar20']],
-  ['heavy', 'Nehézfegyverek', ['nova', 'xm1014', 'sawedoff', 'mag7', 'm249', 'negev']],
-  ['gear', 'Felszerelés', ['taser']],
+  ['rifle', 'Puskák', ['ak47', 'm4a1', 'm4a1_silencer']],
+  ['sniper', 'Mesterlövész-puskák', ['awp', 'ssg08']],
+  ['pistol', 'Pisztolyok', ['usp_silencer', 'glock', 'deagle', 'revolver']],
 ];
+// A WeaponPaints többi fegyvere (P250, Nova, Negev, Zeus …) az arénában nem kerül a kézbe: kimarad.
+const UNUSED = ['hkp2000', 'elite', 'p250', 'tec9', 'fiveseven', 'cz75a', 'mac10', 'mp9', 'mp7', 'mp5sd', 'ump45', 'p90', 'bizon',
+  'galilar', 'famas', 'sg556', 'aug', 'g3sg1', 'scar20', 'nova', 'xm1014', 'sawedoff', 'mag7', 'm249', 'negev', 'taser'];
 
 const dataDir = process.argv[2];
 if (!dataDir || !fs.existsSync(path.join(dataDir, 'skins_hu.json'))) {
@@ -114,6 +117,7 @@ const groups = GROUPS.map(([id, label, names]) => ({
     return weapon;
   }),
 }));
+for (const name of UNUSED) weapons.delete(`weapon_${name}`);
 const knives = [...weapons.values()].filter((weapon) => /^weapon_(?:knife_|bayonet)/.test(weapon.n));
 for (const knife of knives) weapons.delete(knife.n);
 if (weapons.size) throw new Error(`Besorolatlan fegyver(ek): ${[...weapons.keys()].join(', ')}`);
@@ -161,7 +165,7 @@ const catalog = {
   knives,
   gloves,
   agents,
-  music: simple('music'),
+  // Zenekészlet nincs: az 1v1-ben nem hallani (nincs MVP), a tulajdonos kérésére kimarad (2026-12-10).
   pins: simple('collectibles'),
 };
 
@@ -169,5 +173,5 @@ fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, `${JSON.stringify(catalog)}\n`);
 const skinCount = [...groups.flatMap((group) => group.weapons), ...knives].reduce((sum, weapon) => sum + weapon.skins.length, 0);
 console.log(`Kész: ${path.relative(process.cwd(), outFile)} (${skinCount} skin, ${knives.length} kés, ${gloves.length} kesztyűtípus, `
-  + `${agents.t.length + agents.ct.length} ügynök, ${catalog.music.length} zenekészlet, ${catalog.pins.length} kitűző; `
+  + `${agents.t.length + agents.ct.length} ügynök, ${catalog.pins.length} kitűző; `
   + `${Math.round(fs.statSync(outFile).size / 1024)} KB)`);

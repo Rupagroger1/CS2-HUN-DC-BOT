@@ -8,7 +8,8 @@
 //
 // A választás (loadout) oldalanként: { t: {...}, ct: {...} }, mezői: skins (fegyverenként p = festés, w = kopás,
 // s = minta, st = StatTrak), knife, glove, agent, music, pin. Ami nincs benne, azt a weboldal nem állítja: a szerveren
-// a játékban választott marad. A mentés előtti választás is megmarad a böngészőben (pl. belépés közben).
+// a játékban választott marad. 2026-12-10 óta csak az aréna fegyverei látszanak, zenekészlet nélkül (a katalógusban
+// sincsenek benne); a korábban mentett zenekészlet vagy más fegyver skinje változatlanul megmarad. A mentés előtti választás is megmarad a böngészőben (pl. belépés közben).
 (() => {
   'use strict';
 
@@ -125,7 +126,7 @@
     }
     for (const glove of catalog.gloves) index.gloves.set(glove.d, glove);
     for (const team of ['t', 'ct']) for (const agent of catalog.agents[team]) index.agents.set(agent[0], agent);
-    for (const kit of catalog.music) index.music.set(kit[0], kit);
+    for (const kit of catalog.music ?? []) index.music.set(kit[0], kit);
     for (const pin of catalog.pins) index.pins.set(pin[0], pin);
 
     const add = (kind, owner, skin) => index.search.push({
@@ -465,8 +466,6 @@
     const agentCT = index.agents.get(get('ct', 'agent'));
     nodes.push(navItem('Ügynök', `T: ${agentT ? agentT[1].split(' | ')[0] : 'gyári'} · CT: ${agentCT ? agentCT[1].split(' | ')[0] : 'gyári'}`,
       (agentT ?? agentCT)?.[2] ?? '', Boolean(agentT || agentCT), { type: 'agents' }));
-    const kit = index.music.get(get(key, 'music'));
-    nodes.push(navItem('Zenekészlet', kit ? kit[1] : 'Gyári', kit?.[2] ?? '', Boolean(kit), { type: 'music' }));
     const pin = index.pins.get(get(key, 'pin'));
     nodes.push(navItem('Kitűző', pin ? pin[1] : 'Nincs', pin?.[2] ?? '', Boolean(pin), { type: 'pins' }));
 
@@ -735,7 +734,6 @@
       case 'knife': return renderKnife();
       case 'gloves': return renderGloves();
       case 'agents': return renderAgents();
-      case 'music': return renderList('music', catalog.music, 'Zenekészlet', 'Gyári zene');
       case 'pins': return renderList('pin', catalog.pins, 'Kitűző', 'Nincs kitűző');
       default: return renderWeapon(index.weapons.get(view.key) ?? index.weapons.get('weapon_ak47'));
     }
