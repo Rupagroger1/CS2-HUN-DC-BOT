@@ -826,8 +826,6 @@ public sealed partial class CS2HUNPlugin
         RedeployWeapon(player, duel, loadout);
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
-        // A sebzésjelentés is az új párbajtól számol (DamageReport.cs).
-        ResetDamageReport(player);
         pawn.ArmorValue = round.Armor ? 100 : 0;
         Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_ArmorValue");
         if (pawn.ItemServices?.As<CCSPlayer_ItemServices>() is { } items)

@@ -221,13 +221,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
-  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2 percenként egy magyar tipp, körbe:
-    skin a kézben lévő fegyverre (`!ws` / `!skin`; a tulajdonos kérése, 2026-11-09: „időközönként hívd fel rá a
-    figyelmet”), Discord (`discord.gg/cs2hun`), a szerver a kedvencek közé (2026-12-04, a tulajdonos kérése: „Adjátok
-    hozzá a szervert a kedvenceitek közé!”; a szerverkereső Kedvencek fülén, az IP-címmel), a fegyverválasztó (`!guns`), `rtv`, kés/kesztyű/
-    `!skins`, ELO (`!elo`, `!top`, `!parancsok`), `!afk`. Külön, 10 percenként a **béta-figyelmeztetés** (2026-12-06, a
-    tulajdonos kérése: „a szerver még béta módban van, ezért hibák előfordulhatnak … vegyétek fel a kapcsolatot Discordon
-    Zsolttal”): „a szerver jelenleg béta üzemben fut … jelezd a Discordon Zsoltnak”. A K4-Arenas `!challenge` parancsa (a saját arénában nincs) 2026-11-09 óta nincs benne. **Üdvözlés nincs** (`"WelcomeMessage":
+  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 5 percenként egy rövid magyar tipp, körbe
+    (2026-12-09 óta, a tulajdonos kérése: kevesebb üzenet; előtte 2 percenként, hosszabb szövegekkel, és külön 10
+    percenként a béta-figyelmeztetés): skinek (`!ws`, `!knife`, `!gloves`, cs2hun.hu/skins), `!guns`, `!párbaj`, ELO
+    (`!elo`, `!top`, `!parancsok`), `rtv`/`nominate`, `!afk`, Discord (`/párosítás`, hibát Zsoltnak), kedvencek (IP),
+    támogatás. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
     sortörés (2026-10-30-án ezért esett szét az első sor);
@@ -846,12 +844,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       és a játékban (`!elo`, `!top`); csak az ELO és a helyezés. A weboldalon 2026-12-07 óta látszik (a tulajdonos
       kérése, az 1v1 oldal újratervezése). (Az adatbázisban megvan, a toplista-feltétel – `ARENA_TOPLIST_MIN_DUELS`,
       2026-12-05 óta alapból 1 párbaj – ebből számol.)
-    - **Sebzésjelentés halálkor** (`DamageReport.cs`, a tulajdonos döntése, 2026-11-01): a meghaltnak a chatben
-      „Ленгер 34 HP-val maradt · te: 2 találat, 66 sebzés · ő: 3 találat, 100 sebzés”. A kör sebzéseit páronként gyűjti,
-      túlsebzés nélkül (egy 448-as AWP-lövés is csak annyit ér, amennyi élete a másiknak volt); bot ellen is megy,
-      öngyilkosságnál és zuhanásnál nem. A saját arénában minden párbaj elején tiszta lappal, 100 HP-ról indul, a
-      győztesnél is (2026-11-10, átnézés: a győztes nem éled újra, és a régi, sérült életével számolt, így az új párbaj első
-      találata kevesebbnek látszott). `DamageReport: false`-szal kikapcsolható.
+    - **Tiszta chat** (a tulajdonos kérése, 2026-12-09: „tisztább, letisztultabb, profibb legyen a chat”): a halálkori
+      sebzésjelentés (2026-11-01 óta) megszűnt; párbajonként egyetlen ELO-sor jön, a nem számító párbajnál is (pl.
+      „ELO: 822 [nem számított · túl nagy különbség] · X ellen”); a győzelmi sorozatot csak 5, 10, 15 … győzelemnél
+      hirdeti ki (a régi, ölésszámláló 3-as/5-ös kihirdetése és a mérföldkövek közötti saját sorozat-sor kikerült).
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
       (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
     - **Előtag nélküli chat-parancsok** (`ChatTriggers.cs`, a tulajdonos kérése, 2026-11-01): ahogy a nagy szervereken,

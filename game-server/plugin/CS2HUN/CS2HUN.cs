@@ -4,9 +4,9 @@
 // - belépési üzenet névvel, országgal (GeoIp.cs), ELO-val és helyezéssel – SteamID és IP nélkül; a gyári be-/kilépő és
 //   csapatváltó üzenetek helyett (a K4-Arenas minden körben csapatot vált, ezek teleírnák a chatet);
 // - !elo / !rank [név], !top, !dc / !discord, !web, !parancsok / !help;
-// - párbaj után az ELO-változás (DuelFeed.cs), halálkor sebzésjelentés (DamageReport.cs), rtv/nominate ! nélkül
+// - párbaj után az ELO-változás (DuelFeed.cs), rtv/nominate ! nélkül
 //   (ChatTriggers.cs); belépéskor legfeljebb két chat-sor (ChatFilter.cs);
-// - győzelmi sorozatok és az új toplista-első bejelentése;
+// - az új toplista-első bejelentése (a győzelmi sorozatok: Arena/Streak.cs);
 // - a weboldali skinválasztó (cs2hun.hu/skins) választásainak átvitele a WeaponPaints tábláiba (SkinSync.cs);
 // - a játékszerver adminjai a Discord-rangból (AdminSync.cs).
 // Az adatokat a bot olvasó végpontjáról kéri (GET <ApiBase>/players?ids=..., GET <ApiBase>/top?limit=N); ha a bot nem
@@ -54,9 +54,6 @@ public sealed class CS2HUNConfig : BasePluginConfig
     [JsonPropertyName("ShowCountry")] public bool ShowCountry { get; set; } = true;
     [JsonPropertyName("GeoIpDatabase")] public string GeoIpDatabase { get; set; } = "../Advertisement/GeoLite2-Country.mmdb";
 
-    // Halálkor a sebzésjelentés a meghaltnak (DamageReport.cs).
-    [JsonPropertyName("DamageReport")] public bool DamageReport { get; set; } = true;
-
     public static List<int> DefaultSkillGroupElo() => new()
     {
         40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 750, 840, 950, 1060, 1190, 1340,
@@ -85,9 +82,6 @@ public sealed class CS2HUNConfig : BasePluginConfig
     // !ws / !skin: a kézben lévő fegyver skinjei (SkinMenu.cs); a teljes menü a WeaponPaints !skins parancsa.
     [JsonPropertyName("SkinMenu")] public bool SkinMenu { get; set; } = true;
     [JsonPropertyName("HideDefaultJoinLeave")] public bool HideDefaultJoinLeave { get; set; } = true;
-
-    // Ennyi egymás utáni győzelemnél jön a sorozat-üzenet.
-    [JsonPropertyName("StreakSteps")] public List<int> StreakSteps { get; set; } = new() { 3, 5, 10, 15, 20, 30 };
 
     // A !top ennyi sort ír (1–10).
     [JsonPropertyName("TopCount")] public int TopCount { get; set; } = 5;
@@ -178,7 +172,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
 
     // A szerveren lévők adatai (SteamID64 -> a bot adata). A háttérszál írja, a fő szál olvassa.
     private readonly ConcurrentDictionary<ulong, PlayerStats> _stats = new();
-    private readonly Dictionary<ulong, int> _streaks = new();
     private readonly HashSet<ulong> _welcomed = new();
     private string? _leader;
     private int _minDuels = 10;
@@ -224,7 +217,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadAdminSync();
         LoadDuelFeed();
         LoadChatTriggers();
-        LoadDamageReport();
         LoadRankReveal();
         LoadChatFilter();
         LoadWarmupSkip();
@@ -584,8 +576,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         var player = @event.Userid;
         if (player is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
-        // Pályaváltáskor a CS2 mindenkire újra jelzi a belépést: a futó sorozat ettől nem nullázódik.
-        _streaks.TryAdd(player.SteamID, 0);
         Refresh(player.SteamID);
         // A weboldalon mentett skinek a belépés után (a WeaponPaints addigra betöltötte a régieket).
         After(3f, () => SyncSkins());
@@ -610,7 +600,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (player is { IsValid: true, IsBot: false, IsHLTV: false })
         {
             var steamId = player.SteamID;
-            _streaks.Remove(steamId);
             _stats.TryRemove(steamId, out _);
             _rankWritten.Remove(steamId);
             _rankOverwrites.Remove(steamId);
@@ -638,36 +627,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         foreach (var player in HumanPlayers()) ApplyScoreboard(player);
         return HookResult.Continue;
-    }
-
-    // Győzelmi sorozat: egy aréna-párbajban a győztes a gyilkos; bot elleni győzelem nem számít (az ELO-ba sem).
-    [GameEventHandler]
-    public HookResult OnPlayerDeath(EventPlayerDeath @event, GameEventInfo info)
-    {
-        var victim = @event.Userid;
-        var attacker = @event.Attacker;
-        if (victim is { IsValid: true, IsBot: false }) _streaks[victim.SteamID] = 0;
-        if (attacker is not { IsValid: true, IsBot: false, IsHLTV: false } || victim is not { IsValid: true, IsBot: false }
-            || attacker.Slot == victim.Slot)
-        {
-            return HookResult.Continue;
-        }
-        AddStreakWin(attacker);
-        return HookResult.Continue;
-    }
-
-    private void AddStreakWin(CCSPlayerController winner)
-    {
-        var count = _streaks.GetValueOrDefault(winner.SteamID) + 1;
-        _streaks[winner.SteamID] = count;
-        if (Config.StreakSteps.Contains(count)) Server.PrintToChatAll(Msg("cs2hun.streak", winner.PlayerName, count));
-    }
-
-    // Feladás (Arena/DuelWatch.cs): a győztesnek győzelem, a vesztesnek vége a sorozatnak (mint egy ölésnél).
-    private void ForfeitStreak(ulong winner, ulong loser)
-    {
-        if (_streaks.ContainsKey(loser)) _streaks[loser] = 0;
-        if (ArenaPlayer(winner) is { IsValid: true, IsBot: false } player) AddStreakWin(player);
     }
 
     // --- Parancsok ------------------------------------------------------------------------------------------------------

@@ -3,26 +3,17 @@
   "WelcomeMessage": null,
   "Ads": [
     {
-      "Interval": 120,
+      "Interval": 300,
       "Messages": [
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Skinek:{DEFAULT} vedd a kezedbe a fegyvert, és írd be: {LIME}!ws{DEFAULT} vagy {LIME}!skin{DEFAULT}. A menü mindig annak a fegyvernek a skinjeit mutatja, amelyik épp a kezedben van." },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Csatlakozz a Discordunkhoz: {LIME}discord.gg/cs2hun" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Kedvencek:{DEFAULT} add hozzá a szervert a kedvenceidhez, hogy egy kattintással visszatalálj! A szerverkereső {LIME}Kedvencek{DEFAULT} fülén: Szerver hozzáadása → {LIME}136.243.151.176:60500" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Fegyverválasztó:{DEFAULT} írd be: {LIME}!guns{DEFAULT}, és kategóriánként (Rifle, Pistol, Egyéb körök) kapcsold be vagy ki, mely fegyverekkel és körökkel játszol. A párbajban mindkét fél ugyanazt kapja, a választás megmarad." },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Pályaváltás szavazással: írd be: {LIME}rtv{DEFAULT} · pálya ajánlása: {LIME}nominate <pálya>" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Tipp:{DEFAULT} kést a {LIME}!knife{DEFAULT}, kesztyűt a {LIME}!gloves{DEFAULT} paranccsal választasz; a kés skinjét utána a kezedben a {LIME}!ws{DEFAULT}. Minden fegyver egy helyen: {LIME}!skins{DEFAULT} vagy {LIME}cs2hun.hu/skins" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}ELO-d és helyezésed: {LIME}!elo{DEFAULT} · a legjobbak: {LIME}!top{DEFAULT} vagy {LIME}cs2hun.hu/1v1{DEFAULT} · minden parancs: {LIME}!parancsok" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}1. szezon:{DEFAULT} mindenki {LIME}0 ELO{DEFAULT}-ról, Silver I-ről indul, minden győzelem feljebb visz. Az állás: {LIME}!elo{DEFAULT} · {LIME}!top{DEFAULT} · {LIME}cs2hun.hu/1v1" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Kösd össze a Steam-fiókodat a Discordon: {LIME}/párosítás{DEFAULT} – így a toplistán a Discord-neveddel szerepelsz, és a {LIME}/kihívás{DEFAULT} paranccsal párbajra hívhatnak." },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Párbajkérés:{DEFAULT} hívj ki bárkit: {LIME}!párbaj <név>{DEFAULT} · elfogadás: {LIME}!párbaj{DEFAULT} · a párbaj ugyanúgy számít az ELO-ba." },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {DEFAULT}Szünetet tartanál? {LIME}!afk{DEFAULT} – amíg AFK vagy, nem kapsz ellenfelet. A sérülten elhagyott párbaj vereség." },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Tetszik a szerver?{DEFAULT} Támogathatsz minket havonta (VIP), egyszer, vagy akár egy skinnel: {LIME}cs2hun.hu/tamogatas" }
-      ]
-    },
-    {
-      "Interval": 600,
-      "Messages": [
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Béta:{DEFAULT} a szerver jelenleg béta üzemben fut, ezért előfordulhatnak hibák. Ha hibát tapasztalsz, kérjük, jelezd a Discordon {LIME}Zsoltnak{DEFAULT} ({LIME}discord.gg/cs2hun{DEFAULT}). Köszönjük!" }
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Skinek:{DEFAULT} fegyver a kézben, aztán {LIME}!ws{DEFAULT} · kés: {LIME}!knife{DEFAULT} · kesztyű: {LIME}!gloves{DEFAULT} · minden: {LIME}cs2hun.hu/skins" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Fegyverek:{DEFAULT} válaszd ki, mivel és milyen körökben játszol: {LIME}!guns" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Párbajkérés:{DEFAULT} {LIME}!párbaj <név>{DEFAULT} · elfogadás: {LIME}!párbaj{DEFAULT} · ez is számít az ELO-ba" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}ELO:{DEFAULT} {LIME}!elo{DEFAULT} · {LIME}!top{DEFAULT} · {LIME}cs2hun.hu/1v1{DEFAULT} · minden parancs: {LIME}!parancsok" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Pályaváltás:{DEFAULT} {LIME}rtv{DEFAULT} · pálya ajánlása: {LIME}nominate <pálya>" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Szünet:{DEFAULT} {LIME}!afk{DEFAULT} – addig nem kapsz ellenfelet · sérülten kilépni vereség" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Discord:{DEFAULT} {LIME}discord.gg/cs2hun{DEFAULT} · fiók összekötése: {LIME}/párosítás{DEFAULT} · hibát {LIME}Zsoltnak{DEFAULT} jelezz" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Kedvencek:{DEFAULT} add hozzá a szervert: {LIME}136.243.151.176:60500" },
+        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Támogatás:{DEFAULT} VIP vagy egyszeri támogatás: {LIME}cs2hun.hu/tamogatas" }
       ]
     }
   ],

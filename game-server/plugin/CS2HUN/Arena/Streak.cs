@@ -7,8 +7,8 @@
 // - 5, 10, 15 … győzelemnél az egész szerver látja a chatben, hanggal (StreakSound; ha a CS2 nem ismeri, a különleges kör
 //   hangja);
 // - ha valaki legalább 5-ös sorozatot szakít meg, azt is mindenki látja (hanggal);
-// - a győztesnek a jóváírt kredit (ha a Steam-fiókja össze van kötve a Discorddal), és 3-tól a sorozata a következő
-//   kihirdetésig.
+// - a győztesnek a jóváírt kredit (ha a Steam-fiókja össze van kötve a Discorddal).
+// A mérföldkövek közötti győzelmeknél nincs külön sor (a tulajdonos, 2026-12-09: tisztább chat).
 // Csak root admin: !sorozatproba [hossz] – a kihirdetés szövege és hangja magadon (pl. !sorozatproba 10).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -23,8 +23,6 @@ public sealed partial class CS2HUNPlugin
 {
     // A kihirdetés ettől a hossztól, és utána minden ennyiedik győzelemnél (a bot ugyanígy számol: arenaStreaks.js).
     private const int StreakStep = 5;
-    // Ettől a hossztól látja a játékos a saját sorozatát a chatben (a kihirdetések között).
-    private const int StreakProgressFrom = 3;
 
     internal static bool IsStreakMilestone(int streak) => streak >= StreakStep && streak % StreakStep == 0;
 
@@ -42,10 +40,6 @@ public sealed partial class CS2HUNPlugin
         {
             Server.PrintToChatAll(Msg("cs2hun.streak_announce", winnerName, streak));
             loud = true;
-        }
-        else if (streak >= StreakProgressFrom)
-        {
-            winner?.PrintToChat(Msg("cs2hun.streak_progress", streak, NextStreakMilestone(streak)));
         }
         if (duel.StreakCredits > 0)
         {
