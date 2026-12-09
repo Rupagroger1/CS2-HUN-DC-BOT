@@ -23,7 +23,7 @@ Kód:
 | | ELO 2 (2026-12-07) | ELO 3 (2026-12-08) |
 |---|---|---|
 | Számítás | egy szám (ELO), K = 16, beszoktatás 40-ről | két szám: rejtett tudásérték (Glicko-2) és látható ELO (rang, toplista) |
-| Új játékos | 0-ról, 100+ párbaj, mire a helyére ér | a látható ELO 0-ról (marad), a tudásérték 500-ról; ~25 párbaj alatt a helyén |
+| Új játékos | 0-ról, 100+ párbaj, mire a helyére ér | a látható ELO 0-ról (marad), a tudásérték 500-ról; ~100 párbaj alatt a helyén (2026-12-09 előtt ~25) |
 | Párosítás | a látható ELO szerint (az új játékos a legkezdőbbek ellen) | a tudásérték szerint, várakozással bővülő ablak, legjobb összpárosítás |
 | Győzelmi sorozat | +1–3 pont | nincs (felfújta az ELO-t) |
 | Farmolás | két friss fiók 129–0: ~500 ELO | ~180, napi vagy heti farmolással sem sokkal több |
@@ -84,13 +84,17 @@ A szimulációban (`scripts/arena-test/rating-sim.js`) egy évnyi közösség, a
 
 ### 2. Látható ELO (`elo`; a rang, a toplista és a weboldal ebből)
 
-- 0-ról indul. Egy párbajban annyit lép, amennyit a tudásérték, legfeljebb ±20-at.
+- 0-ról indul. Egy párbajban annyit lép, amennyit a tudásérték, legfeljebb ±12-t.
+- **Lassabb felzárkózás (a tulajdonos döntése, 2026-12-09):** „Google” 0-ról kb. 11 perc, 69 párbaj alatt lett top 1.
+  Azóta a lépés legfeljebb ±12 (eddig ±20), a felzárkózás 0,03-as arányú és legfeljebb +8 (eddig 0,2 és +60),
+  ellenfelenként 30 párbajig (eddig 10). Egy erős új játékos így ~100 párbaj alatt ér a helyére; a tudásérték és a
+  párosítás nem lassul. A szimulációban egy Google-szerű játékos 800-at ~80 párbaj után ér el (eddig 15 után).
 - **Felzárkózás:** a látható ELO közben a tudásérték felé húz.
-  - Ha alatta van, a győzelem többet ér, a vereség kevesebbet visz (legfeljebb +60 párbajonként).
+  - Ha alatta van, a győzelem többet ér, a vereség kevesebbet visz (legfeljebb +8 párbajonként).
   - Ha fölötte van, fordítva (legfeljebb 10).
   - A cél a „biztos” érték: tudásérték − (bizonytalanság − 52). Így az új játékos ELO-ja a mérés pontosságával együtt nő.
 - A felzárkózás csak ismert ellenfél ellen jár: 100-as bizonytalanságig teljesen, 200 fölött semmi.
-- Egy ellenfél ellen 60 napon belül (a szezonon vagy a nullázáson belül) csak az első 10 számított párbajban jár felzárkózás.
+- Egy ellenfél ellen 60 napon belül (a szezonon vagy a nullázáson belül) csak az első 30 számított párbajban jár felzárkózás.
   - Enélkül két fiók hetente 10 párbajjal 6 hét alatt ~800-ig farmolhatott volna.
 - Fejlövés: +1, a vesztestől (nullaösszegű), csak ha a vesztes ki tudja fizetni.
 - **Stílusbónuszok (a tulajdonos kérése, 2026-12-09)**, ugyanígy a vesztestől, csak számított párbajban, mindegyik csak egészben:
@@ -112,15 +116,16 @@ Két ismert (nem új) játékos között, a helyükön (az esélyes győz / az e
 
 | Különbség | 0 | 100 | 200 | 300 | 400 |
 |---|---|---|---|---|---|
-| Pontok | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −13 | nem számít |
+| Pontok | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −12 | nem számít |
 
 Fejlövéssel egyenlő erőnél: +9 / −9.
 
 Egy új játékos (valódi tudás 950, a saját szintjén játszik) látható ELO-ja:
 
-| Párbaj után | 10 | 20 | 60 |
-|---|---|---|---|
-| ELO | ~620 | ~770 | ~930 |
+| Párbaj után | 10 | 20 | 60 | 100 | 150 |
+|---|---|---|---|---|---|
+| ELO (2026-12-09 óta) | ~70 | ~150 | ~450 | ~740 | ~900 |
+| ELO (előtte) | ~330 | ~700 | ~930 | | |
 
 ### 3. Farmolás elleni szabály
 
@@ -240,7 +245,7 @@ Beállítás (`.env`, mind elhagyható): `ARENA_STREAK_CREDITS`, `ARENA_STREAK_C
 - `node scripts/arena-test/rating-sim.js` (12 ellenőrzés, ~2 mp). Ellenőrzi:
   - a sorrendet (rangkorreláció ≥ 0,9, jobb, mint az ELO 2);
   - hogy nincs felfúvódás (|kúszás| ≤ 25) és aktivitás-torzítás (≤ 0,3);
-  - a gyors beérkezést (≤ 60 párbaj);
+  - a beérkezést (80–160 párbaj: nem túl gyors, de nem ragad lent);
   - hogy a kezdők és a párok jobbak, mint az ELO 2-ben;
   - a nem számított párbajokat (egyoldalú pár ≤ 15%, túl nagy különbség ≤ 25%);
   - a farmolást (≤ 250 / 250 / 400);

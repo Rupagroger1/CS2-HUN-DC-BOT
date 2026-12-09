@@ -18,12 +18,15 @@
 //      játékos alig veszít egy teljesen új ellen, és alig nyer rajta), a két egyformán ismert játékos között a sima
 //      Glicko-2.
 //   2. Látható ELO (elo, a rang ebből, rangvédelemmel): 0-ról indul (a tulajdonos döntése, 2026-12-01). Egy párbajban
-//      annyit lép, amennyit a tudásérték (legfeljebb ±20), és közben felzárkózik a tudásértékhez: ha alatta van, a
-//      győzelem többet, a vereség kevesebbet ér (legfeljebb +60 párbajonként); ha fölötte, fordítva (legfeljebb 10).
+//      annyit lép, amennyit a tudásérték (legfeljebb ±12), és közben felzárkózik a tudásértékhez: ha alatta van, a
+//      győzelem többet, a vereség kevesebbet ér (legfeljebb +8 párbajonként); ha fölötte, fordítva (legfeljebb 10).
+//      2026-12-09 óta lassabban (a tulajdonos döntése: „Google” 0-ról 11 perc, 69 párbaj alatt lett top 1; eddig ±20,
+//      +60, 0,2-es arány, ellenfelenként 10 párbaj): egy erős új játékos ~100 párbaj alatt ér a helyére (rating-sim.js).
+//      A tudásérték és vele a párosítás ettől nem lassul.
 //      A felzárkózás célja a „biztos” érték (tudásérték − a bizonytalanság 52 fölötti része), így az új játékos ELO-ja
 //      a mérés pontosságával együtt nő, nem ugrik. Felzárkózás csak ismert ellenfél ellen jár (bizonytalanság ≤ 100
 //      teljesen, 200 fölött semmi), és egy ellenfél ellen 60 nap alatt (a szezonon vagy a nullázáson belül) csak az
-//      első 10 számított párbajban: két fiók egymás ellen nem tudja egymást felhúzni (naponta vagy hetente 10
+//      első 30 számított párbajban: két fiók egymás ellen nem tudja egymást felhúzni (naponta vagy hetente 10
 //      párbajjal sem; enélkül egy hónap alatt ~850-ig lehetett volna, rating-sim.js).
 //   - Fejlövés: +1, a vesztestől (nullaösszegű). Győzelmi sorozat bónusza nincs (a volatilitás követi a valódi
 //     fejlődést). A győzelem legalább +1, ha a győztes esélye 85% alatt volt; 85%-tól a párbaj nem számít (mismatch).
@@ -45,9 +48,9 @@ const RD_GROWTH_PER_DAY = 10;
 // Szezonváltás és kézi nullázás után legalább ekkora bizonytalanság (a látható ELO 0-ról indul, a tudásérték marad).
 const RD_AFTER_RESET = 150;
 // A látható ELO: egy párbajban legfeljebb ennyit lép a tudásértékkel, és a felzárkózás része és határai.
-const STEP_MAX = 20;
-const PULL_SHARE = 0.2;
-const PULL_UP_MAX = 60;
+const STEP_MAX = 12;
+const PULL_SHARE = 0.03;
+const PULL_UP_MAX = 8;
 const PULL_DOWN_MAX = 10;
 // Felzárkózás csak ismert ellenfél ellen: bizonytalanság ≤ 100 → teljes, ≥ 200 → semmi.
 const PULL_SURE_RD = [100, 200];
@@ -69,8 +72,9 @@ const NOSCOPE_BONUS = 2;
 const FLAWLESS_BONUS = 1;
 // Felzárkózás egy ellenfél ellen: 60 napon belül (a szezon vagy a nullázás óta) csak az első ennyi számított párbajban
 // (a farmolás ellen; a rendszeres játékos ELO-ja már a helyén van, neki a felzárkózás amúgy is ~0). 7 napos ablakkal a
-// hetente 10 párbajos farmolás 6 hét alatt ~800-ig vitt volna, 60 nappal 3 hónap alatt ~365-ig.
-const PULL_PAIR_DUELS = 10;
+// hetente 10 párbajos farmolás 6 hét alatt ~800-ig vitt volna, 60 nappal 3 hónap alatt ~365-ig. 2026-12-09 óta 30 (eddig
+// 10): a lassabb felzárkózással egy erős új játékos kevés ellenfél ellen 10 párbajonként ~550-nél megrekedt volna.
+const PULL_PAIR_DUELS = 30;
 const PULL_PAIR_WINDOW_MS = 60 * DAY_MS;
 // Farmolás elleni szabály (a tulajdonos döntése, 2026-12-08): ha a pár 24 órán belül már legalább 10-szer játszott, és
 // valamelyikük ezek legalább 80%-át megnyerte, a párbaj nem ér pontot, akárki nyer (a győzelem és a vereség számít).
@@ -200,7 +204,7 @@ function duelPoints({ winner, loser, headshotBonus = false, style = null, now = 
   const shareL = Math.min(1, (2 * l.rd * l.rd) / total);
   const winnerSkill = { skill: w.skill + (nw.skill - w.skill) * shareW, rd: Math.max(RD_MIN, nw.rd), vol: nw.vol };
   const loserSkill = { skill: l.skill + (nl.skill - l.skill) * shareL, rd: Math.max(RD_MIN, nl.rd), vol: nl.vol };
-  // A látható ELO: a tudásérték lépése (legfeljebb ±20), és a felzárkózás a lépés utáni különbségből.
+  // A látható ELO: a tudásérték lépése (legfeljebb ±12), és a felzárkózás a lépés utáni különbségből.
   const upStep = clamp(winnerSkill.skill - w.skill, 0, STEP_MAX);
   const downStep = clamp(l.skill - loserSkill.skill, 0, STEP_MAX);
   const fresh = finite(pairRated, 0) < PULL_PAIR_DUELS ? 1 : 0;
