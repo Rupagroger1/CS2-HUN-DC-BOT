@@ -203,7 +203,6 @@ public sealed partial class CS2HUNPlugin
         Logger.LogInformation("CS2HUN: aréna: {Loser} sérülten hagyta el a párbajt {Winner} ellen: feladás (vereség).", loserName, winnerPlayer?.PlayerName ?? "?");
         winnerPlayer?.PrintToChat(Msg("cs2hun.arena_forfeit_win", loserName));
         if (loserPlayer is { IsValid: true, IsBot: false }) loserPlayer.PrintToChat(Msg("cs2hun.arena_forfeit_loss"));
-        ForfeitStreak(winner, loser);
         SendDuelSignal(new Dictionary<string, object?>
         {
             ["type"] = "forfeit",

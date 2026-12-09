@@ -163,10 +163,11 @@ public sealed partial class CS2HUNPlugin
         var winnerName = winner?.PlayerName ?? duel.WinnerName ?? "?";
         var loserName = loser?.PlayerName ?? duel.LoserName ?? "?";
 
+        // A nem számító párbaj is egyetlen rövid ELO-sor, mint a többi (a tulajdonos, 2026-12-09: tisztább chat).
         if (duel.Afk)
         {
-            winner?.PrintToChat(Msg("cs2hun.duel_afk_win", loserName));
-            loser?.PrintToChat(Msg("cs2hun.duel_afk_loss"));
+            winner?.PrintToChat(Msg("cs2hun.duel_afk_win", duel.WinnerElo, loserName));
+            loser?.PrintToChat(Msg("cs2hun.duel_afk_loss", duel.LoserElo));
             return;
         }
         if (!duel.Rated)
@@ -179,8 +180,8 @@ public sealed partial class CS2HUNPlugin
                 "gap" => "cs2hun.duel_unrated_gap",
                 _ => "cs2hun.duel_unrated",
             };
-            winner?.PrintToChat(Msg(key, loserName, pairLimit));
-            loser?.PrintToChat(Msg(key, winnerName, pairLimit));
+            winner?.PrintToChat(Msg(key, duel.WinnerElo, loserName, pairLimit));
+            loser?.PrintToChat(Msg(key, duel.LoserElo, winnerName, pairLimit));
             UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true, null);
             UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false, null);
             return;
