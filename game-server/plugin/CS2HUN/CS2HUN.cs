@@ -234,6 +234,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadRoleTags();
         LoadSkinMenu();
         LoadMenuGuard();
+        LoadVoteNumbers();
         LoadLoadTest();
         LoadSeason();
         LoadReservedSlots();

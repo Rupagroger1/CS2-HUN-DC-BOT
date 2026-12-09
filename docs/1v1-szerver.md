@@ -967,6 +967,15 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       sorrendjében készül. A RockTheVote a szavazás pályáit mindig véletlenszerűen keveri (nem állítható): a CS2HUN
       menüőre (`MenuGuard.cs`) minden frissen nyílt szavazómenü sorait a pályalista sorrendjébe rendezi (a sor a saját
       választásával együtt mozog, a szavazat a kiírt pályára megy; a „hosszabbítás” a végére kerül).
+      - **Szavazás számmal** (a tulajdonos kérése, 2026-12-09: „sokan ahhoz vannak szokva, hogy a számokkal válasszák
+        ki a mappokat”; `VoteNumbers.cs`, `VoteMenuRows.cs`): a menüőr a pályamenü sorait sorszámmal látja el („1. am_redline”,
+        a szám az egész listában egyedi, a 2. lapon is). A CS2 a szám-gombokat nem küldi el a szervernek (azokkal a kliens
+        fegyvert vált), ezért – ahogy a nagy szervereken – kétféleképpen lehet számmal szavazni: a chatbe írva (`!3` vagy
+        csak `3`; a sor nem jelenik meg a chatben), vagy gombra kötve: `bind 3 "slot3;css_3"` (a gomb így fegyvert is vált,
+        szavazáskor a 3. sorra szavaz; `css_1`…`css_9`). A szavazás elején a chat pályánként egyszer szól erről, és a
+        teljes 1–9-es bind-sort a játékos konzoljába írja. A W/S + E ugyanúgy megy. A választás a menü saját útján megy
+        (`Choose`: letiltott sor, hang, bezárás), a szavazat a sorhoz kötött pályára (a RockTheVote a nevet a sor
+        választásában tartja, a felirat változása nem számít). Próba: `scripts/arena-core-test` (kamu menüvel).
       - **Ami nem megy:** a menükezelő (MenuManagerCore 1.4.1, a legfrissebb) a címet változatlanul írja ki, és nem
         rajzol oldalszámlálót („2/21”) vagy „↓” nyilakat. Ezekhez a pluginon kellene változtatni.
     - **A `!guns` és a `!rounds` menüje ugyanígy működik** (a tulajdonos kérése, 2026-11-07): ezt a K4-Arenas a saját
