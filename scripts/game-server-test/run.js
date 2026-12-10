@@ -1320,7 +1320,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
           badElo.code !== 0 && /SkillGroupElo 17 növekvő/.test(badElo.out)
           && JSON.stringify(afterBad.SkillGroupElo) === JSON.stringify(repoArena.SkillGroupElo), badElo.out.slice(-600));
         // A neon tábla (2026-12-10) a repóból kapcsol: a modell és az igazítás a CS2HUN Arena.Branding-jába kerül, a felirat
-        // többi, szerveren átírt beállítása marad; a repóban most üres (a Workshop-csomag frissítéséig a régi felirat).
+        // többi, szerveren átírt beállítása marad. A repóban üres (a régi felirat) vagy a csomag egyik modellje (2026-12-10
+        // óta a neon tábla, a Workshop-csomag frissítése után).
         const repoBrand = JSON.parse(REPO_FILE('configs', 'arena.json'));
         const brandConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
         panel.addFile(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`,
@@ -1330,7 +1331,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         const neon = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: eloDir } });
         const neonConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
         check('neon tábla: a repó BrandModel-je, igazítása és mérete a CS2HUN beállításába kerül, a felirat többi beállítása marad',
-          neon.code === 0 && repoBrand.BrandModel === '' && neonConfig.Arena?.Branding?.Model === 'models/cs2hun/neon_sign.vmdl'
+          neon.code === 0 && (repoBrand.BrandModel === '' || fs.existsSync(path.join(ROOT, 'game-server', 'workshop', 'cs2hun_vote', repoBrand.BrandModel))) && neonConfig.Arena?.Branding?.Model === 'models/cs2hun/neon_sign.vmdl'
           && JSON.stringify(neonConfig.Arena?.Branding?.ModelRotation) === '[0,90,0]' && neonConfig.Arena?.Branding?.ModelScale === 1.25
           && neonConfig.Arena?.Branding?.FontSize === 99 && neonConfig.Arena?.Branding?.Text === 'CS2HUN.HU' && neonConfig.Arena?.Mode === 'instant',
           `${neon.out.slice(-600)}\n${JSON.stringify(neonConfig.Arena)}`);

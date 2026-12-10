@@ -97,6 +97,9 @@ logói is ott vannak). Mivel ezt a csomagot minden játékos letölti, a logó i
 - Bekapcsolás: a csomag frissítése (lent: „Frissítés”) után a szerver beállításaiba kerül az
   `mp_teamlogo_1 "cs2hun"` és `mp_teamlogo_2 "cs2hun"`. Előbb nem, mert aki még a régi csomagot töltötte le, annál
   nincs meg a kép.
+- **Nincs bekapcsolva** (2026-12-10): a Workshop Manager a lefordított logót (`cs2hun.vsvg_c`) nem teszi bele a
+  feltöltött csomagba. A „Contents” listában csak 5 fájl volt (vxml_c, vcss_c, vmat_c, vmdl_c, vtex_c), a vsvg_c
+  nem, pedig a fordítás elkészítette. Ehhez más út kell.
 
 ## Neon tábla
 
