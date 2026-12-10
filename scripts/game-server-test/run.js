@@ -1319,6 +1319,34 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         check('rangok: hibás ELO-határ lista esetén érthető hiba, a szerver beállítása nem változik',
           badElo.code !== 0 && /SkillGroupElo 17 növekvő/.test(badElo.out)
           && JSON.stringify(afterBad.SkillGroupElo) === JSON.stringify(repoArena.SkillGroupElo), badElo.out.slice(-600));
+        // A neon tábla (2026-12-10) a repóból kapcsol: a modell és az igazítás a CS2HUN Arena.Branding-jába kerül, a felirat
+        // többi, szerveren átírt beállítása marad; a repóban most üres (a Workshop-csomag frissítéséig a régi felirat).
+        const repoBrand = JSON.parse(REPO_FILE('configs', 'arena.json'));
+        const brandConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        panel.addFile(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`,
+          JSON.stringify({ ...brandConfig, Arena: { ...brandConfig.Arena, Branding: { Text: 'CS2HUN.HU', FontSize: 99 } } }));
+        fs.writeFileSync(path.join(eloDir, 'configs', 'arena.json'), JSON.stringify({ Mode: 'instant', SkillGroupElo: repoArena.SkillGroupElo,
+          BrandModel: 'models/cs2hun/neon_sign.vmdl', BrandModelRotation: [0, 90, 0], BrandModelScale: 1.25 }));
+        const neon = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: eloDir } });
+        const neonConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        check('neon tábla: a repó BrandModel-je, igazítása és mérete a CS2HUN beállításába kerül, a felirat többi beállítása marad',
+          neon.code === 0 && repoBrand.BrandModel === '' && neonConfig.Arena?.Branding?.Model === 'models/cs2hun/neon_sign.vmdl'
+          && JSON.stringify(neonConfig.Arena?.Branding?.ModelRotation) === '[0,90,0]' && neonConfig.Arena?.Branding?.ModelScale === 1.25
+          && neonConfig.Arena?.Branding?.FontSize === 99 && neonConfig.Arena?.Branding?.Text === 'CS2HUN.HU' && neonConfig.Arena?.Mode === 'instant',
+          `${neon.out.slice(-600)}\n${JSON.stringify(neonConfig.Arena)}`);
+        fs.writeFileSync(path.join(eloDir, 'configs', 'arena.json'), JSON.stringify({ Mode: 'instant', SkillGroupElo: repoArena.SkillGroupElo,
+          BrandModel: 'models/cs2hun/nincs_ilyen.vmdl' }));
+        const badNeon = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: eloDir } });
+        const afterBadNeon = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        check('neon tábla: a csomagban nem létező modell érthető hibával megállítja a telepítést, a szerver beállítása nem változik',
+          badNeon.code !== 0 && /BrandModel \(models\/cs2hun\/nincs_ilyen\.vmdl\) nincs meg/.test(badNeon.out)
+          && afterBadNeon.Arena?.Branding?.Model === 'models/cs2hun/neon_sign.vmdl', badNeon.out.slice(-600));
+        fs.writeFileSync(path.join(eloDir, 'configs', 'arena.json'), JSON.stringify({ Mode: 'instant', SkillGroupElo: repoArena.SkillGroupElo }));
+        const offNeon = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: eloDir } });
+        const offConfig = JSON.parse(panel.files.get(`${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json`)?.content ?? '{}');
+        check('neon tábla: BrandModel nélkül üres a modell (a régi felirat), alap igazítással',
+          offNeon.code === 0 && offConfig.Arena?.Branding?.Model === '' && JSON.stringify(offConfig.Arena?.Branding?.ModelRotation) === '[0,0,0]'
+          && offConfig.Arena?.Branding?.ModelScale === 1 && offConfig.Arena?.Branding?.FontSize === 99, offNeon.out.slice(-600));
       }
       // Újra „instant”, K4 nélkül a plugins mappában: a K4 szövegei nem kerülnek fel (nem jön létre csonka mappa), a
       // kikapcsolt példány érintetlen marad.
@@ -1379,13 +1407,29 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         const logo = REPO_FILE('workshop', 'cs2hun_vote', 'panorama', 'images', 'tournaments', 'teams', 'cs2hun.svg');
         const tags = [...logo.matchAll(/<([a-zA-Z]+)/g)].map((m) => m[1]);
         const build = fs.readFileSync(path.join(pkg, 'build.ps1'), 'utf8');
-        const sources = [...build.matchAll(/^\s*"(panorama\\[^"]+\.(?:xml|css|svg))"/gm)].map((m) => m[1]);
+        const sources = [...build.matchAll(/^\s*"((?:panorama|materials|models)\\[^"]+\.(?:xml|css|svg|vmat|vmdl|png|smd))"/gm)].map((m) => m[1]);
         check('csapatlogó: a csomagban van (tournaments/teams/cs2hun.svg, 512×512, csak rect és path), és a build.ps1 fordítja',
           /^<svg [^>]*viewBox="0 0 512 512"/.test(logo) && tags[0] === 'svg' && tags.slice(1).every((t) => t === 'rect' || t === 'path')
-          && tags.includes('path') && sources.length === 3 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
+          && tags.includes('path') && sources.length === 7 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
           && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))
           && build.includes('"panorama\\images\\tournaments\\teams\\cs2hun.vsvg_c"'),
           `${tags.join(',')} | ${sources.join(', ')}`);
+        // A neon tábla (2026-12-10) ugyanebben a csomagban: az anyag (saját fényű, additív, a képpel), a modell (a lap az
+        // SMD-ből, az anyaggal), a kép és a lap, és a build.ps1 mindkettőt fordítja (a kép .vtex_c-jét is keresi).
+        const vmat = REPO_FILE('workshop', 'cs2hun_vote', 'materials', 'cs2hun', 'neon_sign.vmat');
+        const vmdl = REPO_FILE('workshop', 'cs2hun_vote', 'models', 'cs2hun', 'neon_sign.vmdl');
+        const smd = REPO_FILE('workshop', 'cs2hun_vote', 'models', 'cs2hun', 'neon_sign.smd');
+        const png = fs.readFileSync(path.join(pkg, 'materials', 'cs2hun', 'neon_sign.png'));
+        check('neon tábla: anyag, modell, kép és lap a csomagban, a build.ps1 fordítja őket',
+          /shader "csgo_unlitgeneric\.vfx"/.test(vmat) && /F_BLEND_MODE 4/.test(vmat) && /TextureColor "materials\/cs2hun\/neon_sign\.png"/.test(vmat)
+          && /^<!-- kv3 encoding:text:version\{[0-9a-f-]+\} format:modeldoc\d+:version\{[0-9a-f-]+\} -->/.test(vmdl)
+          && vmdl.includes('filename = "models/cs2hun/neon_sign.smd"') && vmdl.includes('"materials/cs2hun/neon_sign.vmat"')
+          && /^version 1\b/.test(smd) && /\ntriangles\n/.test(smd) && (smd.match(/\nneon_sign\n/g) || []).length === 4
+          && png.readUInt32BE(16) === 2048 && png.readUInt32BE(20) === 512
+          && ['materials\\cs2hun\\neon_sign.vmat', 'models\\cs2hun\\neon_sign.vmdl', 'materials\\cs2hun\\neon_sign.png', 'models\\cs2hun\\neon_sign.smd'].every((s) => sources.includes(s))
+          && build.includes('"materials\\cs2hun\\neon_sign.vmat_c"') && build.includes('"models\\cs2hun\\neon_sign.vmdl_c"')
+          && build.includes('$TextureFilter = "neon_sign*.vtex_c"'),
+          sources.join(', '));
       }
       const onDir = voteDir({ WorkshopId: WORKSHOP_ID });
       panel.bootConsole = [

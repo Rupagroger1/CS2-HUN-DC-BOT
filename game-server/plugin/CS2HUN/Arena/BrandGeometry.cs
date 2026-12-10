@@ -48,6 +48,16 @@ internal sealed record SignPlacement(int Arena, string Key, V3 Center, V3 Right,
 
     // A point_worldtext szöge (pitch, yaw, roll): a helyi X a betűk iránya, Y a betűk teteje, Z a néző felé.
     public (float Pitch, float Yaw, float Roll) Angles => BrandGeometry.AnglesFor(Right, Up, Normal);
+
+    // A neon tábla modelljének szöge: a modell lapja a helyi Y–Z síkban van és +X felé néz (a néző felé), a betűk +Y
+    // irányban futnak (scripts/render-neon-sign.js). Így helyi X = Normal, Y = Right, Z = Up. Az offset (pitch, yaw, roll)
+    // ezen felül a modell saját tengelyei körül forgat (ha a ModelDoc másképp fordítja be).
+    public (float Pitch, float Yaw, float Roll) ModelAngles(float pitch = 0f, float yaw = 0f, float roll = 0f)
+    {
+        var (f, l, u) = BrandGeometry.VectorsFor(pitch, yaw, roll);
+        V3 ToWorld(V3 local) => Normal * local.X + Right * local.Y + Up * local.Z;
+        return BrandGeometry.AnglesFor(ToWorld(f), ToWorld(l), ToWorld(u));
+    }
 }
 
 internal static class BrandGeometry

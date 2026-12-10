@@ -1,4 +1,4 @@
-﻿# CS2 HUN – a kattintható pályaszavazó menü (és a csapatlogó) Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
+﻿# CS2 HUN – a kattintható pályaszavazó menü, a csapatlogó és a neon tábla Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
 #
 # Mit csinál:
 #   1. megkeresi a CS2 telepítését (Steam-könyvtárak), vagy a -Cs2Path paraméterből veszi;
@@ -7,7 +7,9 @@
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote.vxml_c
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote.vcss_c
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\images\tournaments\teams\cs2hun.vsvg_c (a csapatlogó)
-#   4. ellenőrzi, hogy mindhárom fájl létrejött, és kitörli a fordító gyorsítótárát (az ne kerüljön a csomagba).
+#      <CS2>\game\csgo_addons\cs2hun_vote\materials\cs2hun\neon_sign.vmat_c (+ a képe, .vtex_c) és
+#      <CS2>\game\csgo_addons\cs2hun_vote\models\cs2hun\neon_sign.vmdl_c (a pályák neon táblája);
+#   4. ellenőrzi, hogy minden fájl létrejött, és kitörli a fordító gyorsítótárát (az ne kerüljön a csomagba).
 # Utána a Workshop Toolsban a „cs2hun_vote” kiegészítőt kell feltölteni (README.md).
 #
 # Futtatás: dupla kattintás a build.bat-ra, vagy PowerShellből: .\build.ps1 [-Cs2Path "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"]
@@ -19,13 +21,25 @@ $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Sources = @(
     "panorama\layout\custom_game\cs2hun_vote.xml",
     "panorama\styles\custom_game\cs2hun_vote.css",
-    "panorama\images\tournaments\teams\cs2hun.svg"
+    "panorama\images\tournaments\teams\cs2hun.svg",
+    "materials\cs2hun\neon_sign.vmat",
+    "models\cs2hun\neon_sign.vmdl"
+)
+# A fordítandók mellé csak bemásolandók (a fenti anyag és modell ezekből készül).
+$Inputs = @(
+    "materials\cs2hun\neon_sign.png",
+    "models\cs2hun\neon_sign.smd"
 )
 $Outputs = @(
     "panorama\layout\custom_game\cs2hun_vote.vxml_c",
     "panorama\styles\custom_game\cs2hun_vote.vcss_c",
-    "panorama\images\tournaments\teams\cs2hun.vsvg_c"
+    "panorama\images\tournaments\teams\cs2hun.vsvg_c",
+    "materials\cs2hun\neon_sign.vmat_c",
+    "models\cs2hun\neon_sign.vmdl_c"
 )
+# A tábla képe: a fordító maga nevezi el és helyezi el (pl. materials\cs2hun\neon_sign_png_….vtex_c), ezért a csomagban
+# bárhol keressük.
+$TextureFilter = "neon_sign*.vtex_c"
 
 function Fail([string]$Message) {
     Write-Host ""
@@ -72,7 +86,7 @@ function Find-Cs2 {
     Fail "Nem találom a CS2 telepítését. Add meg kézzel: .\build.ps1 -Cs2Path ""D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"""
 }
 
-Write-Host "CS2 HUN – pályaszavazó menü és csapatlogó (cs2hun_vote) fordítása" -ForegroundColor Cyan
+Write-Host "CS2 HUN – pályaszavazó menü, csapatlogó és neon tábla (cs2hun_vote) fordítása" -ForegroundColor Cyan
 $cs2 = Find-Cs2
 Write-Host "CS2: $cs2"
 
@@ -83,7 +97,7 @@ if (-not (Test-Path -LiteralPath $compiler)) {
 
 $contentDir = Join-Path $cs2 "content\csgo_addons\$Addon"
 $gameDir = Join-Path $cs2 "game\csgo_addons\$Addon"
-foreach ($source in $Sources) {
+foreach ($source in ($Sources + $Inputs)) {
     $from = Join-Path $Here $source
     if (-not (Test-Path -LiteralPath $from)) { Fail "Hiányzik a forrásfájl: $from (az egész cs2hun_vote mappát másold le)" }
     $to = Join-Path $contentDir $source
@@ -98,6 +112,7 @@ foreach ($output in $Outputs) {
     $old = Join-Path $gameDir $output
     if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
 }
+Get-ChildItem -LiteralPath $gameDir -Recurse -File -Filter $TextureFilter -ErrorAction SilentlyContinue | Remove-Item -Force
 
 foreach ($source in $Sources) {
     $sourceFile = Join-Path $contentDir $source
@@ -115,6 +130,12 @@ foreach ($output in $Outputs) {
     } else {
         $missing += $path
     }
+}
+$vtex = @(Get-ChildItem -LiteralPath $gameDir -Recurse -File -Filter $TextureFilter -ErrorAction SilentlyContinue)
+if ($vtex.Count -gt 0) {
+    foreach ($file in $vtex) { Write-Host ("Kész: {0} ({1} bájt)" -f $file.FullName, $file.Length) -ForegroundColor Green }
+} else {
+    $missing += (Join-Path $gameDir "materials\cs2hun\$TextureFilter (a tábla képe)")
 }
 if ($missing.Count -gt 0) { Fail ("Nem jött létre: " + ($missing -join ", ")) }
 

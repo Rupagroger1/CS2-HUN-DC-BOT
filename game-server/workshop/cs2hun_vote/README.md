@@ -1,11 +1,11 @@
-# CS2 HUN – kattintható pályaszavazó menü és csapatlogó (Workshop-csomag)
+# CS2 HUN – kattintható pályaszavazó menü, csapatlogó és neon tábla (Workshop-csomag)
 
 A 1v1 szerver pálya végi és `!rtv`-szavazása ezzel a csomaggal egy egérrel kattintható panel lesz (a WASD-menü
 helyett). A panel kinézete ez a csomag: a játékosok gépére a szerver tölti le (MultiAddonManager), nekik semmit nem
 kell tenniük, és feliratkozniuk sem kell.
 
 Ugyanebben a csomagban van a szerver logója is (a zászlós CS-logó), a T és a CT csapatlogójaként (lent:
-„Csapatlogó”).
+„Csapatlogó”), és a pályák falán világító neon CS2HUN.HU tábla (lent: „Neon tábla”).
 
 A fájlok a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
 RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A változások: saját fájlnév (`cs2hun_vote`), magyar
@@ -16,6 +16,10 @@ cs2hun_vote/
   panorama/layout/custom_game/cs2hun_vote.xml   a panel felépítése
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a zászlós CS-logó)
+  materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, additív)
+  materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
+  models/cs2hun/neon_sign.vmdl                  a neon tábla modellje (ModelDoc)
+  models/cs2hun/neon_sign.smd                   a modell lapja (egy téglalap, 204,8 × 51,2 egység)
   build.bat, build.ps1                          fordítás (Windows)
   preview.png                                   előnézeti kép a Workshopra (512×512)
 ```
@@ -31,7 +35,8 @@ cs2hun_vote/
 1. Dupla kattintás a **`build.bat`**-ra.
    - Ha a Windows rákérdez („A Windows megvédte a számítógépét”), **További információ** → **Futtatás mindenképp**.
 2. Megkeresi a CS2-t, bemásolja a forrást a CS2 mappájába (`content\csgo_addons\cs2hun_vote`), és a Valve saját
-   fordítójával lefordítja (`game\csgo_addons\cs2hun_vote\...vxml_c`, `...vcss_c` és a logó: `...cs2hun.vsvg_c`).
+   fordítójával lefordítja (`game\csgo_addons\cs2hun_vote\...vxml_c`, `...vcss_c`, a logó: `...cs2hun.vsvg_c`, és a
+   neon tábla: `...neon_sign.vmat_c`, `...neon_sign.vmdl_c` és a képe, `...neon_sign_png_….vtex_c`).
 3. A végén zölddel: **„Minden kész.”** Ha pirossal hibát ír, küldd el a teljes ablak szövegét (képernyőkép is jó).
    - Ha nem találja a CS2-t (másik meghajtón van):
      `powershell -ExecutionPolicy Bypass -File build.ps1 -Cs2Path "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"`
@@ -92,6 +97,29 @@ logói is ott vannak). Mivel ezt a csomagot minden játékos letölti, a logó i
 - Bekapcsolás: a csomag frissítése (lent: „Frissítés”) után a szerver beállításaiba kerül az
   `mp_teamlogo_1 "cs2hun"` és `mp_teamlogo_2 "cs2hun"`. Előbb nem, mert aki még a régi csomagot töltötte le, annál
   nincs meg a kép.
+
+## Neon tábla
+
+A pályák falán eddig a CS2 beépített 3D-szövege volt a felirat (`point_worldtext`): egyszínű betűk, a zászló két
+külön szövegsávból. A neon tábla egy kép (`materials/cs2hun/neon_sign.png`): a CS2HUN.HU fehér neonbetűkkel, alatta a
+magyar zászló három neoncsöve, körülöttük izzással. A modell egyetlen téglalap ezzel a képpel.
+
+- Az anyag saját fényű és additív (`csgo_unlitgeneric`, `F_BLEND_MODE 4`): sötét falon világít, a kép fekete része
+  átlátszó, csak az izzás látszik. Világos (havas) falon halványabb.
+- A kép újrarajzolása (ha a felirat vagy a színek változnak): `node scripts/render-neon-sign.js` (a modell lapját,
+  `neon_sign.smd`, is újraírja), utána `build.bat` és **Update**.
+- A helyét ugyanaz a falkereső adja, mint a régi feliratét (sík fal a tábla mögött, látható helyen); a tábla magja
+  (betűk és csövek, izzás nélkül) kb. 136 × 30 egység.
+- Bekapcsolás: a csomag frissítése után a `game-server/configs/arena.json` `BrandModel` mezőjébe kerül a
+  `models/cs2hun/neon_sign.vmdl`, és `install-addons`. Előbb nem, mert akinél a régi csomag van, annál a tábla helyén
+  hibás („ERROR”) modell lenne.
+- A szerver is ellenőrzi: csak akkor rakja ki, ha a pálya betöltésekor előtöltötte, és a szerver letöltött
+  Workshop-csomagjában tényleg benne van a modell. Különben a régi felirat marad, és a napló megírja, miért
+  (`CS2HUN: neon tábla: …`).
+- Ha a tábla rossz irányba néz vagy rossz méretű (a ModelDoc másképp fordította be, mint várjuk): a
+  `BrandModelRotation` (`[pitch, yaw, roll]` fokban; élével a fal felé: `[0, 90, 0]`; fejjel lefelé: `[180, 0, 0]`;
+  tükrözve: `[0, 180, 0]`) és a `BrandModelScale` (szorzó) javítja, a csomag újrafordítása nélkül.
+- Visszaállítás: a `BrandModel` újra üres (`""`), és `install-addons`.
 
 ## Amit a szerver hozzátesz (nem a csomag része)
 

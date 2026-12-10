@@ -134,6 +134,27 @@ public sealed class ArenaBrandingConfig
     // A felirat szövege (egy sor).
     [JsonPropertyName("Text")] public string Text { get; set; } = "CS2HUN.HU";
 
+    // Neon tábla (a tulajdonos választása, 2026-12-10: „3 · Neon”, alsó sor nélkül): ha meg van adva, a falon a szöveg
+    // helyett ez a modell (a Workshop-csomag része, game-server/workshop/cs2hun_vote; a játékosok gépére a
+    // MultiAddonManager tölti le). A repó állítja (game-server/configs/arena.json → BrandModel), csak a csomag frissítése
+    // után; üresen a régi felirat. Csak „wall” elhelyezésnél.
+    [JsonPropertyName("Model")] public string Model { get; set; } = "";
+
+    // A tábla „magja” (a betűk és a csövek, izzás nélkül) egységben: ekkora sík falat keres neki (az izzás túlnyúlhat).
+    // A modell lapja 204,8 × 51,2 egység, a közepe a mag közepe (scripts/render-neon-sign.js).
+    [JsonPropertyName("ModelWidth")] public float ModelWidth { get; set; } = 136f;
+    [JsonPropertyName("ModelHeight")] public float ModelHeight { get; set; } = 30f;
+
+    // A tábla ennyivel a fal előtt (egység), hogy ne olvadjon bele.
+    [JsonPropertyName("ModelForward")] public float ModelForward { get; set; } = 1.5f;
+
+    // Utólagos igazítás, ha a ModelDoc másképp fordítja be a modellt, mint várjuk (a Workshop-csomag újrafordítása nélkül;
+    // a repó állítja: arena.json → BrandModelRotation, BrandModelScale). Rotation: [pitch, yaw, roll] fokban a tábla
+    // saját tengelyei körül (pl. [0, 90, 0], ha élével áll a fal felé; [180, 0, 0], ha fejjel lefelé van); Scale: a méret
+    // szorzója (a falkeresés is ezzel számol).
+    [JsonPropertyName("ModelRotation")] public float[] ModelRotation { get; set; } = [0f, 0f, 0f];
+    [JsonPropertyName("ModelScale")] public float ModelScale { get; set; } = 1f;
+
     // Hol: „wall” (alap; a tulajdonos, 2026-12-01: „a falon, ahol semmi fontosat nem takar el, de mégis látható helyen”) =
     // az aréna oldalfalán, fejmagasság fölött (Height); „floor” = a padlón a kezdőhelyek előtt (a ládák alá kerülhet);
     // „above” = az aréna közepe fölött lebegve (zavaró volt).
