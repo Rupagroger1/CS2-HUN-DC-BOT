@@ -1,0 +1,184 @@
+// A neon CS2HUN.HU tábla (a tulajdonos választása, 2026-12-10: „3 · Neon”): a falfelirat helyén egy saját fényű modell
+// (Arena.Branding.Model, a Workshop-csomagból: game-server/workshop/cs2hun_vote/models/cs2hun/neon_sign.vmdl). A helyét
+// ugyanaz a falkereső adja, mint a szövegnek (BrandGeometry.cs), a tábla magjának méretével (ModelWidth × ModelHeight).
+//
+// Csak akkor kerül ki, ha
+//   - a modell a pálya betöltésekor elő lett töltve (OnServerPrecacheResources; ha a plugin a pálya után indult, csak a
+//     következő pályától), és
+//   - a szerver letöltött Workshop-csomagjai közül valamelyikben tényleg benne van (AddonVpk.cs).
+// Különben a régi felirat marad (és a napló megírja, miért): a játékos sose lásson „ERROR” modellt.
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Utils;
+using CS2HUN.Arena;
+using Microsoft.Extensions.Logging;
+using Vector = CounterStrikeSharp.API.Modules.Utils.Vector;
+
+namespace CS2HUN;
+
+public sealed partial class CS2HUNPlugin
+{
+    private readonly List<CDynamicProp> _brandProps = new();
+    private bool _brandModelPrecached;
+    private string _brandModelCheckedFor = "";
+    private bool _brandModelOk;
+    // A Workshop-csomagok jegyzékéből: fájl → (méret, módosítás ideje, benne van-e); a változatlan csomagot nem olvassa újra.
+    private readonly Dictionary<string, (long Size, DateTime Changed, bool Has)> _brandAddonCache = new();
+
+    private void LoadBrandModel()
+    {
+        RegisterListener<Listeners.OnServerPrecacheResources>(manifest =>
+        {
+            var model = BrandModelPath();
+            if (model.Length == 0) return;
+            manifest.AddResource(model);
+            _brandModelPrecached = true;
+        });
+        // Az előtöltés pályánként: a régi pálya végén törölve, a következő pálya betöltése előtt újra.
+        RegisterListener<Listeners.OnMapEnd>(() => _brandModelPrecached = false);
+    }
+
+    private string BrandModelPath() => (Config.Arena.Branding?.Model ?? "").Trim().Replace('\\', '/');
+
+    // Kirakható-e most a modell (pályánként egyszer nézi meg, és egyszer írja a naplóba).
+    private bool BrandModelReady(string model)
+    {
+        var key = $"{Server.MapName}|{model}|{_brandModelPrecached}";
+        if (key == _brandModelCheckedFor) return _brandModelOk;
+        _brandModelCheckedFor = key;
+        string why;
+        if (!model.StartsWith("models/", StringComparison.OrdinalIgnoreCase) || !model.EndsWith(".vmdl", StringComparison.OrdinalIgnoreCase))
+        {
+            why = "a Model egy models/….vmdl útvonal legyen";
+        }
+        else if (!_brandModelPrecached)
+        {
+            why = "a pálya betöltésekor még nem volt előtöltve (a plugin a pálya után indult); a következő pályától megy";
+        }
+        else if (FindAddonWith(model + "_c", out var searched) is { } found)
+        {
+            _brandModelOk = true;
+            Logger.LogInformation("CS2HUN: neon tábla: {Model} ({Found}).", model, found);
+            return true;
+        }
+        else
+        {
+            why = $"nincs benne a szerver letöltött Workshop-csomagjaiban ({searched}); a csomag frissítése után megy";
+        }
+        _brandModelOk = false;
+        Logger.LogWarning("CS2HUN: neon tábla: {Model} nem rakható ki: {Why}. Helyette a régi felirat.", model, why);
+        return false;
+    }
+
+    // A szerver Workshop-letöltései (game/bin/linuxsteamrt64/steamapps/workshop/content/730/<azonosító>/*.vpk): melyikben
+    // van meg a fájl. Csak a fejlécet és a tartalomjegyzéket olvassa (a pályák nagy VPK-it sem egészben).
+    private string? FindAddonWith(string compiledFile, out string searched)
+    {
+        var csgo = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", ".."));
+        var roots = new[]
+        {
+            Path.Combine(csgo, "..", "bin", "linuxsteamrt64", "steamapps", "workshop", "content", "730"),
+            Path.Combine(Server.GameDirectory, "bin", "linuxsteamrt64", "steamapps", "workshop", "content", "730"),
+            Path.Combine(Server.GameDirectory, "..", "bin", "linuxsteamrt64", "steamapps", "workshop", "content", "730"),
+        }.Select(Path.GetFullPath).Distinct().Where(Directory.Exists).ToList();
+        var count = 0;
+        foreach (var root in roots)
+        {
+            foreach (var file in Directory.EnumerateFiles(root, "*.vpk", SearchOption.AllDirectories))
+            {
+                // A több részes VPK-k számozott darabjaiban (…_000.vpk) nincs tartalomjegyzék.
+                var name = Path.GetFileNameWithoutExtension(file);
+                if (name.Length > 4 && name[^4] == '_' && name[^3..].All(char.IsDigit)) continue;
+                count++;
+                try
+                {
+                    var info = new FileInfo(file);
+                    var cacheKey = file + "|" + compiledFile;
+                    if (_brandAddonCache.TryGetValue(cacheKey, out var cached) && cached.Size == info.Length && cached.Changed == info.LastWriteTimeUtc)
+                    {
+                        if (!cached.Has) continue;
+                        searched = $"{count} csomag";
+                        return Path.GetRelativePath(root, file);
+                    }
+                    _brandAddonCache[cacheKey] = (info.Length, info.LastWriteTimeUtc, false);
+                    using var stream = File.OpenRead(file);
+                    var header = new byte[28];
+                    if (stream.Read(header, 0, header.Length) < 12) continue;
+                    var size = AddonVpk.HeaderAndTreeSize(header);
+                    if (size == 0 || size > stream.Length) continue;
+                    var data = new byte[size];
+                    stream.Position = 0;
+                    stream.ReadExactly(data, 0, size);
+                    if (AddonVpk.Contains(data, compiledFile))
+                    {
+                        _brandAddonCache[cacheKey] = (info.Length, info.LastWriteTimeUtc, true);
+                        searched = $"{count} csomag";
+                        return Path.GetRelativePath(root, file);
+                    }
+                }
+                catch (IOException)
+                {
+                    // Olvashatatlan fájl: a következő.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        searched = roots.Count == 0 ? "nincs Workshop-mappa" : $"{count} csomag";
+        return null;
+    }
+
+    // A neon táblák a falon: a hely ugyanaz a falkereső, mint a feliraté, a tábla magjának méretével.
+    private int PlaceWallModels(ArenaBrandingConfig settings, string model)
+    {
+        var scale = Math.Clamp(settings.ModelScale, 0.25f, 4f);
+        var width = Math.Clamp(settings.ModelWidth * scale, 10f, 1000f);
+        var height = Math.Clamp(settings.ModelHeight * scale, 5f, 500f);
+        PlanWallSigns(settings, width, height, $"modell:{model}|{width}|{height}");
+        var forward = Math.Clamp(settings.ModelForward, 0f, 20f);
+        var rotation = settings.ModelRotation ?? [];
+        float Turn(int i) => i < rotation.Length && float.IsFinite(rotation[i]) ? rotation[i] : 0f;
+        foreach (var sign in _brandSigns)
+        {
+            var (pitch, yaw, roll) = sign.ModelAngles(Turn(0), Turn(1), Turn(2));
+            SpawnBrandModel(model, ToVector(sign.At(0f, 0f, forward)), new QAngle(pitch, yaw, roll), scale);
+        }
+        return _brandSigns.Count;
+    }
+
+    private void SpawnBrandModel(string model, Vector position, QAngle angles, float scale)
+    {
+        var prop = Utilities.CreateEntityByName<CDynamicProp>("prop_dynamic");
+        if (prop == null) return;
+        if (prop.Entity != null) prop.Entity.Name = "cs2hun_neon";
+        // Nem akad meg rajta semmi (a modellnek nincs is ütközési alakja), és árnyékot sem vet a falra.
+        prop.Collision.SolidType = SolidType_t.SOLID_NONE;
+        prop.ShadowStrength = 0f;
+        prop.SetModel(model);
+        prop.DispatchSpawn();
+        prop.Teleport(position, angles, new Vector(0, 0, 0));
+        if (MathF.Abs(scale - 1f) > 0.001f && prop.CBodyComponent?.SceneNode?.GetSkeletonInstance() is { } skeleton)
+        {
+            skeleton.Scale = scale;
+            Utilities.SetStateChanged(prop, "CBaseEntity", "m_CBodyComponent");
+        }
+        _brandProps.Add(prop);
+    }
+
+    private void RemoveBrandModels()
+    {
+        foreach (var prop in _brandProps)
+        {
+            try
+            {
+                if (prop.IsValid) prop.Remove();
+            }
+            catch (Exception)
+            {
+                // Már nincs meg (pl. a kör újraindítása törölte).
+            }
+        }
+        _brandProps.Clear();
+    }
+}

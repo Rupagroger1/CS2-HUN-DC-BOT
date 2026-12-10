@@ -107,6 +107,8 @@ public sealed partial class CS2HUNPlugin
         // vette elő a játékos kétszer a fegyvert, ill. került kés a kézbe). Betöltés után (a WeaponPaints lehet, hogy utánunk
         // töltődik be) és minden pálya elején.
         After(3f, TuneWeaponPaints);
+        // A neon tábla modelljének előtöltése (BrandModel.cs).
+        LoadBrandModel();
         RegisterListener<Listeners.OnMapStart>(_ =>
         {
             After(1f, TuneWeaponPaints);

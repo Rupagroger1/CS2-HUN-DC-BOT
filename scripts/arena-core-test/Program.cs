@@ -1231,6 +1231,9 @@ Check("foglalt hely: a rang: VIP, admin és tulaj jogosult, a sima játékos nem
 // --- A CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs; kamu pályák: BrandScenarios.cs) --------------------------------
 BrandScenarios.Run(Check);
 
+// --- A neon CS2HUN.HU tábla (Arena/AddonVpk.cs, SignPlacement.ModelAngles; NeonSignScenarios.cs) ----------------------
+NeonSignScenarios.Run(Check);
+
 // --- Számos pályaszavazás (VoteMenuRows.cs; kamu menü: VoteMenuScenarios.cs) ------------------------------------------
 VoteMenuScenarios.Run(Check);
 

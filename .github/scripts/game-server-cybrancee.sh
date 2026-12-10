@@ -794,6 +794,26 @@ check_repo_files() {
       and (.SkillGroupElo == (.SkillGroupElo | sort)) and ((.SkillGroupElo | unique | length) == 17))' \
     "${GAME_FILES_DIR}/configs/arena.json" > /dev/null 2>&1 \
     || { echo "::error::${GAME_FILES_DIR}/configs/arena.json: a SkillGroupElo 17 növekvő, különböző, nem negatív egész szám legyen."; exit 1; }
+  check_brand_model
+}
+
+# A neon CS2HUN.HU tábla (arena.json → BrandModel, 2026-12-10): üres (a régi felirat), vagy a Workshop-csomag egyik
+# modellje (game-server/workshop/cs2hun_vote/models/….vmdl). A csomagot a MultiAddonManager tölti le a játékosoknak, ezért
+# a szavazómenü WorkshopId-ja is kell. Az igazítás: BrandModelRotation [pitch, yaw, roll] fokban, BrandModelScale szorzó.
+check_brand_model() {
+  local f="${GAME_FILES_DIR}/configs/arena.json" model
+  jq -e '((.BrandModel // "") | type == "string" and test("^(models/[a-z0-9_/]+\\.vmdl)?$"))
+      and ((.BrandModelRotation == null) or ((.BrandModelRotation | type) == "array" and (.BrandModelRotation | length) == 3
+           and all(.BrandModelRotation[]; type == "number" and . >= -360 and . <= 360)))
+      and ((.BrandModelScale == null) or ((.BrandModelScale | type) == "number" and .BrandModelScale >= 0.25 and .BrandModelScale <= 4))' \
+    "$f" > /dev/null 2>&1 \
+    || { echo "::error::${f}: a BrandModel üres vagy models/<név>.vmdl, a BrandModelRotation 3 szám (fok, -360…360), a BrandModelScale 0,25…4 legyen."; exit 1; }
+  model="$(jq -r '.BrandModel // ""' "$f")"
+  [[ -z "$model" ]] && return 0
+  [[ -f "${GAME_FILES_DIR}/workshop/cs2hun_vote/${model}" ]] \
+    || { echo "::error::${f}: a BrandModel (${model}) nincs meg a game-server/workshop/cs2hun_vote mappában."; exit 1; }
+  [[ -n "$(vote_panorama_id)" ]] \
+    || { echo "::error::${f}: a BrandModel a Workshop-csomagban van, de a vote_panorama.json WorkshopId-ja üres (a játékosok nem töltenék le)."; exit 1; }
 }
 
 # A játékmód a repóból: tempó (2 mp fagyasztás), pályaváltás (csak a RockTheVote), márka (a tábla csapatnevei, a magyar
@@ -1000,8 +1020,8 @@ cs2hun_built() { [[ -n "${PLUGIN_BUILD_DIR:-}" && -f "${PLUGIN_BUILD_DIR}/CS2HUN
 # A saját plugin beállítása: a bot olvasó végpontja a server.cfg napló-továbbításából (ugyanaz a cím és kulcs, csak
 # /cs2-log/ helyett /cs2-api/). Új titok nem kell; a kulcs nem kerül a kimenetbe. Ha nincs napló-továbbítás, a plugin
 # ELO nélkül működik (parancsok, tiszta chat, sorozatok). A rangképek ELO-határai (SkillGroupElo) 2026-12-01 óta a
-# repóból jönnek (game-server/configs/arena.json), hogy a bot és a weboldal határaival egyezzenek. A plugin többi, szerveren
-# átírt beállítása megmarad.
+# repóból jönnek (game-server/configs/arena.json), hogy a bot és a weboldal határaival egyezzenek; 2026-12-10 óta a neon tábla
+# is (BrandModel, BrandModelRotation, BrandModelScale → Arena.Branding). A plugin többi, szerveren átírt beállítása megmarad.
 write_cs2hun_config() {
   local cfg url api token content
   cfg="$(read_file "$SERVER_CFG")"
@@ -1021,11 +1041,17 @@ write_cs2hun_config() {
   if jq -e 'type == "object"' <<<"$content" > /dev/null 2>&1; then
     jq --arg api "$api" --slurpfile arena "${GAME_FILES_DIR}/configs/arena.json" \
       '. + {ApiBase: $api} | .Arena = ((.Arena // {}) + {Mode: $arena[0].Mode})
-       | if $arena[0].SkillGroupElo then .SkillGroupElo = $arena[0].SkillGroupElo else . end' <<<"$content" > "${WORK}/cs2hun.json"
+       | if $arena[0].SkillGroupElo then .SkillGroupElo = $arena[0].SkillGroupElo else . end
+       | .Arena.Branding = ((.Arena.Branding // {}) + {Model: ($arena[0].BrandModel // ""),
+           ModelRotation: ($arena[0].BrandModelRotation // [0, 0, 0]), ModelScale: ($arena[0].BrandModelScale // 1)})' \
+      <<<"$content" > "${WORK}/cs2hun.json"
   else
     jq -n --arg api "$api" --slurpfile arena "${GAME_FILES_DIR}/configs/arena.json" \
       '{ApiBase: $api, Arena: {Mode: $arena[0].Mode}, ConfigVersion: 1}
-       | if $arena[0].SkillGroupElo then .SkillGroupElo = $arena[0].SkillGroupElo else . end' > "${WORK}/cs2hun.json"
+       | if $arena[0].SkillGroupElo then .SkillGroupElo = $arena[0].SkillGroupElo else . end
+       | .Arena.Branding = {Model: ($arena[0].BrandModel // ""),
+           ModelRotation: ($arena[0].BrandModelRotation // [0, 0, 0]), ModelScale: ($arena[0].BrandModelScale // 1)}' \
+      > "${WORK}/cs2hun.json"
   fi
   write_text "$CS2HUN_CONFIG" "${WORK}/cs2hun.json"
 }

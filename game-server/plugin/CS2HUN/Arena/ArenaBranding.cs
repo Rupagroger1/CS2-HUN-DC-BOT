@@ -2,7 +2,8 @@
 // legjobb az lenne, ha mi is fel tudnánk tüntetni a logónkat a pályákon”).
 //
 // A CS2 beépített 3D-szövege (point_worldtext), a pályához nem kell nyúlni, bármelyik pályán működik. Kép-logó így nem lehet
-// (azt a játékosok gépének le kellene töltenie), szöveg igen.
+// (azt a játékosok gépének le kellene töltenie), szöveg igen. A falon 2026-12-10 óta lehet neon tábla is (BrandModel.cs): az
+// a mindenkinek letöltődő Workshop-csomagban van; ha a szerveren nincs meg, marad a szöveg.
 //   - „wall” (alap): a falon, a hely keresése a BrandGeometry.cs-ben (a felirat teljes területén sík fal, a fal dőlésével,
 //     látható helyen, pályánként egy helyen).
 //   - „floor”: a padlón, laposan, a kezdőhelyek előtt (2026-12-01: a ládák alá került).
@@ -83,12 +84,15 @@ public sealed partial class CS2HUNPlugin
         var placement = (settings.Placement ?? "wall").Trim().ToLowerInvariant();
         var floor = placement == "floor";
         var wallsPlaced = 0;
+        var model = BrandModelPath();
+        var neon = false;
         _brandSamples.Clear();
         try
         {
             if (placement == "wall")
             {
-                wallsPlaced = PlaceWallSigns(settings, lines, fontSize, unitsPerPx);
+                neon = model.Length > 0 && BrandModelReady(model);
+                wallsPlaced = neon ? PlaceWallModels(settings, model) : PlaceWallSigns(settings, lines, fontSize, unitsPerPx);
             }
             else if (floor)
             {
@@ -121,13 +125,20 @@ public sealed partial class CS2HUNPlugin
                 }
             }
             // Pályánként egyszer a naplóba (a kör eleji újrarakás ne töltse tele).
-            var key = $"{Server.MapName}:{_brandTexts.Count}";
+            var key = $"{Server.MapName}:{_brandTexts.Count}:{_brandProps.Count}";
             if (key != _brandLoggedFor)
             {
                 _brandLoggedFor = key;
-                Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Placed}/{Arenas} arénán.",
-                    settings.Text.Trim(), placement == "wall" ? "fal" : floor ? "padló" : "lebegő", _brandTexts.Count,
-                    placement == "wall" ? wallsPlaced : _brandArenas.Count, _brandArenas.Count);
+                if (neon)
+                {
+                    Logger.LogInformation("CS2HUN: neon tábla ({Model}) a falon, {Placed}/{Arenas} arénán.", model, wallsPlaced, _brandArenas.Count);
+                }
+                else
+                {
+                    Logger.LogInformation("CS2HUN: felirat ({Text}, {Placement}) {Count} sorban, {Placed}/{Arenas} arénán.",
+                        settings.Text.Trim(), placement == "wall" ? "fal" : floor ? "padló" : "lebegő", _brandTexts.Count,
+                        placement == "wall" ? wallsPlaced : _brandArenas.Count, _brandArenas.Count);
+                }
                 foreach (var sample in _brandSamples) Logger.LogInformation("CS2HUN: felirat – {Sample}", sample);
             }
         }
@@ -147,50 +158,7 @@ public sealed partial class CS2HUNPlugin
         var mainText = settings.Text.Trim();
         var width = lines.Max(line => BrandGeometry.EstimateWidthEm(line.Text)) * em;
         var height = lines.Max(line => line.Offset) - lines.Min(line => line.Offset) + em;
-        var planKey = $"{Server.MapName}|{fontSize}|{unitsPerPx}|{string.Join("/", lines.Select(l => l.Text))}|"
-            + string.Join(";", _brandArenas.Select(a => a.Ct.Count == 0 || a.T.Count == 0 ? "-" : $"{a.Ct[0].X:0},{a.Ct[0].Y:0},{a.Ct[0].Z:0},{a.T[0].X:0},{a.T[0].Y:0}"));
-        if (planKey != _brandPlanKey)
-        {
-            var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
-            var from = new Vector(0, 0, 0);
-            var to = new Vector(0, 0, 0);
-            var planner = new BrandPlanner((a, b) =>
-            {
-                from.X = a.X; from.Y = a.Y; from.Z = a.Z;
-                to.X = b.X; to.Y = b.Y; to.Z = b.Z;
-                var hit = Trace.TraceEndShape(from, to, null!, options);
-                var hitSomething = hit.DidHit() && !hit.IsAllSolid && hit.Fraction < 1f;
-                if (!hitSomething) return new RayHit(hit.IsAllSolid, 1f, new V3());
-                var n = hit.Normal;
-                return new RayHit(false, hit.Fraction, new V3(n.X, n.Y, n.Z));
-            }, width, height, settings.MapSigns != null && settings.MapSigns.TryGetValue(Server.MapName, out var preferred) ? preferred : null);
-            var watch = Stopwatch.StartNew();
-            var plan = planner.Plan(_brandArenas);
-            _brandSigns = plan.OrderBy(p => p.Key).Select(p => p.Value).ToList();
-            _brandPlanKey = planKey;
-            var others = _brandSigns.Count(s => s.Key != planner.ChosenKey);
-            _brandPlanMode = planner.ChosenKey.Length > 0
-                ? planner.ChosenKey + (others > 0 ? $" (+{others} arénán más hely)" : "")
-                : "arénánként külön";
-            var missing = Enumerable.Range(0, _brandArenas.Count).Where(a => !plan.ContainsKey(a)).Select(a => (a + 1).ToString()).ToList();
-            _brandSamples.Add($"elhelyezés: {_brandPlanMode}; {_brandSigns.Count}/{_brandArenas.Count} arénán; {planner.Traces} sugár, {watch.ElapsedMilliseconds} ms"
-                + (_teleportedSpawns > 0 ? $"; {_teleportedSpawns} kezdőpont a pálya teleportja után ({_teleportCount} teleport)" : "")
-                + (missing.Count > 0 ? $"; felirat nélkül: {string.Join(", ", missing)}. aréna" : ""));
-            _brandSamples.Add("jelöltek: " + string.Join(" | ", planner.Notes));
-            foreach (var profile in planner.Profiles) _brandSamples.Add((profile.Contains("arénánként") ? "" : "falprofil: ") + profile);
-            // Melyik arénában melyik hely (2026-12-04, Redline: így látszik a naplóban, ha nem mindenhol ugyanott van).
-            _brandSamples.Add("helyek: " + string.Join(" | ", _brandSigns.GroupBy(s => s.Key).OrderByDescending(g => g.Count())
-                .Select(g => $"{g.Key}: {string.Join(",", g.Select(s => s.Arena + 1))}")));
-            foreach (var line in planner.Missing.Take(3)) _brandSamples.Add("felirat nélkül: " + line);
-            foreach (var sign in _brandSigns.Take(2))
-            {
-                var arena = _brandArenas[sign.Arena];
-                var (pitch, yaw, roll) = sign.Angles;
-                _brandSamples.Add($"{sign.Arena + 1}. aréna: CT ({arena.Ct[0].X:0},{arena.Ct[0].Y:0},{arena.Ct[0].Z:0}) → felirat {sign.Center} "
-                    + $"[{sign.Key}, {sign.Views} nézőpontból látszik, hézag ≤ {sign.Gap:0.0}, szög {pitch:0},{yaw:0},{roll:0}]");
-            }
-        }
-
+        PlanWallSigns(settings, width, height, $"{fontSize}|{unitsPerPx}|{string.Join("/", lines.Select(l => l.Text))}");
         var shadow = ParseBrandColor(settings.ShadowColor, Color.Black);
         var shadowColor = Color.FromArgb(Math.Clamp(settings.ShadowAlpha, 0, 255), shadow.R, shadow.G, shadow.B);
         var sparkleColor = ParseBrandColor(settings.SparkleColor, Color.FromArgb(255, 0xFF, 0xF4, 0xC2));
@@ -238,6 +206,52 @@ public sealed partial class CS2HUNPlugin
             }
         }
         return _brandSigns.Count;
+    }
+
+    // A falon a hely (width × height egység sík fal) pályánként egyszer; a felirat és a neon tábla is ezt használja.
+    private void PlanWallSigns(ArenaBrandingConfig settings, float width, float height, string signature)
+    {
+        var planKey = $"{Server.MapName}|{signature}|"
+            + string.Join(";", _brandArenas.Select(a => a.Ct.Count == 0 || a.T.Count == 0 ? "-" : $"{a.Ct[0].X:0},{a.Ct[0].Y:0},{a.Ct[0].Z:0},{a.T[0].X:0},{a.T[0].Y:0}"));
+        if (planKey == _brandPlanKey) return;
+        var options = new TraceOptions { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+        var from = new Vector(0, 0, 0);
+        var to = new Vector(0, 0, 0);
+        var planner = new BrandPlanner((a, b) =>
+        {
+            from.X = a.X; from.Y = a.Y; from.Z = a.Z;
+            to.X = b.X; to.Y = b.Y; to.Z = b.Z;
+            var hit = Trace.TraceEndShape(from, to, null!, options);
+            var hitSomething = hit.DidHit() && !hit.IsAllSolid && hit.Fraction < 1f;
+            if (!hitSomething) return new RayHit(hit.IsAllSolid, 1f, new V3());
+            var n = hit.Normal;
+            return new RayHit(false, hit.Fraction, new V3(n.X, n.Y, n.Z));
+        }, width, height, settings.MapSigns != null && settings.MapSigns.TryGetValue(Server.MapName, out var preferred) ? preferred : null);
+        var watch = Stopwatch.StartNew();
+        var plan = planner.Plan(_brandArenas);
+        _brandSigns = plan.OrderBy(p => p.Key).Select(p => p.Value).ToList();
+        _brandPlanKey = planKey;
+        var others = _brandSigns.Count(s => s.Key != planner.ChosenKey);
+        _brandPlanMode = planner.ChosenKey.Length > 0
+            ? planner.ChosenKey + (others > 0 ? $" (+{others} arénán más hely)" : "")
+            : "arénánként külön";
+        var missing = Enumerable.Range(0, _brandArenas.Count).Where(a => !plan.ContainsKey(a)).Select(a => (a + 1).ToString()).ToList();
+        _brandSamples.Add($"elhelyezés: {_brandPlanMode}; {_brandSigns.Count}/{_brandArenas.Count} arénán; {planner.Traces} sugár, {watch.ElapsedMilliseconds} ms"
+            + (_teleportedSpawns > 0 ? $"; {_teleportedSpawns} kezdőpont a pálya teleportja után ({_teleportCount} teleport)" : "")
+            + (missing.Count > 0 ? $"; felirat nélkül: {string.Join(", ", missing)}. aréna" : ""));
+        _brandSamples.Add("jelöltek: " + string.Join(" | ", planner.Notes));
+        foreach (var profile in planner.Profiles) _brandSamples.Add((profile.Contains("arénánként") ? "" : "falprofil: ") + profile);
+        // Melyik arénában melyik hely (2026-12-04, Redline: így látszik a naplóban, ha nem mindenhol ugyanott van).
+        _brandSamples.Add("helyek: " + string.Join(" | ", _brandSigns.GroupBy(s => s.Key).OrderByDescending(g => g.Count())
+            .Select(g => $"{g.Key}: {string.Join(",", g.Select(s => s.Arena + 1))}")));
+        foreach (var line in planner.Missing.Take(3)) _brandSamples.Add("felirat nélkül: " + line);
+        foreach (var sign in _brandSigns.Take(2))
+        {
+            var arena = _brandArenas[sign.Arena];
+            var (pitch, yaw, roll) = sign.Angles;
+            _brandSamples.Add($"{sign.Arena + 1}. aréna: CT ({arena.Ct[0].X:0},{arena.Ct[0].Y:0},{arena.Ct[0].Z:0}) → felirat {sign.Center} "
+                + $"[{sign.Key}, {sign.Views} nézőpontból látszik, hézag ≤ {sign.Gap:0.0}, szög {pitch:0},{yaw:0},{roll:0}]");
+        }
     }
 
     // A csillanás (másodpercenként 32-szer): végigfut a betűkön, majd egy betűn felvillan; közben rejtve.
@@ -346,6 +360,7 @@ public sealed partial class CS2HUNPlugin
 
     private void RemoveBranding()
     {
+        RemoveBrandModels();
         _brandSparkles.Clear();
         foreach (var text in _brandTexts)
         {
