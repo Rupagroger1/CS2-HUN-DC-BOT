@@ -1447,6 +1447,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         on.code === 0 && onZip.includes('addons/metamod/multiaddonmanager.vdf') && onZip.includes('addons/multiaddonmanager/bin/multiaddonmanager.so')
         && new RegExp(`^mm_extra_addons\\s+"${WORKSHOP_ID}"$`, 'm').test(mamCfg) && /^mm_client_extra_addons\s+""$/m.test(mamCfg)
         && /^mm_block_disconnect_messages\s+1$/m.test(mamCfg) && /^mm_cache_clients_with_addons\s+0$/m.test(mamCfg)
+        && /^mm_addon_mount_download\s+1$/m.test(mamCfg)
         && /Kattintható szavazómenü: bekapcsolva \(Workshop: 3851234567/.test(on.out), `${on.out.slice(-1500)}\n${mamCfg}`);
       check('szavazómenü be: a RockTheVote „panorama” menüje (9 pálya + „Maradjon”, kattintással, a repó Layout-ja), a jelölés WASD marad',
         onRtv.EndOfMapVote?.MenuType === 'panorama' && onRtv.EndOfMapVote.MapsToShow === Math.min(maplist.split('\n').filter((l) => l && !l.startsWith('//')).length + 1, 10)
