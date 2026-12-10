@@ -32,9 +32,14 @@ cs2hun_vote/
 3. A csapatlogó miatt: a CS2 mappájában a `game\csgo\gameinfo.gi` → `AddonConfig` → `"VpkDirectories"` listájába egy
    új sor: `"include" "panorama/images/tournaments/teams"`. A Workshop Manager csak az itt felsorolt mappákat teszi a
    feltöltött csomagba, és ez alapból nincs benne (a logó nélküle kimarad). Jegyzettömbbel, mentésnél „Fájl típusa:
-   Minden fájl”, különben `gameinfo.gi.txt` lesz belőle. Az eredetit érdemes megtartani (`gameinfo.gi.eredeti`).
-   A Workshop Tools csak induláskor olvassa be. Egy CS2-frissítés visszaírhatja: ha a „Contents” listában (lent) nincs
-   `vsvg_c`, ezt kell újra megcsinálni.
+   Minden fájl”, különben `gameinfo.gi.txt` lesz belőle. A módosított fájl neve a feltöltések között
+   `gameinfo.gi.logo`, az eredeti marad `gameinfo.gi`.
+   - **Csak a feltöltés idejére** kerül a helyére (az eredeti → `gameinfo.gi.eredeti`, a `gameinfo.gi.logo` →
+     `gameinfo.gi`), utána vissza. A módosított `gameinfo.gi`-vel a CS2 védetlen módban indul, akkor is, ha a Steamből
+     indítod, és egyik VAC-védett szerverre sem enged fel („Lekapcsolódva … Védetlen módban indítottad a játékot”;
+     2026-12-10).
+   - A Workshop Tools csak induláskor olvassa be. Ha a „Contents” listában (lent) nincs `vsvg_c`, a módosított fájl nincs
+     a helyén.
 
 ## 2. Fordítás
 
@@ -88,6 +93,8 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
    **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 6 fájl
    kell (vxml_c, vcss_c, vsvg_c, vmat_c, vmdl_c, vtex_c). Ha a vsvg_c hiányzik, lásd az Előkészület 3. pontját.
+   A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi` vissza a helyére (Előkészület 3.), különben
+   a játék nem enged fel a szerverre.
 4. A szerver a frissítést magától letölti (a MultiAddonManager `mm_addon_mount_download 1`: pályaváltáskor kéri a
    frissítést, 2026-12-10 óta), és a következő pályától használja. Előtte ez ki volt kapcsolva, és a szerver a régi
    csomagnál maradt.
