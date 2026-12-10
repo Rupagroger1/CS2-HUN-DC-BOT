@@ -827,6 +827,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: a chat-szűrő bekapcsolt (TextMsg, azonosító: 124).`,
       `${stamp(2)} [WARN] plugin:CS2HUN CS2HUN: a bot ELO-végpontja nem válaszol (Connection refused (10.20.30.40:5015) http://10.20.30.40:5015/cs2-api/titkos-kulcs-77); ELO nélkül megy tovább.`,
       `${stamp(1)} [INFO] plugin:CS2HUN CS2HUN: a bemelegítés kimarad (mp_warmup_end), a meccs rögtön indul.`,
+      // A fegyverkiosztás mérései (a percenkénti aréna-sor és az eseti sorok): összesítve és szó szerint.
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: 4 párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1), 16 aréna (ebből 2 különbözőben indult párbaj), 1 késről fegyverre váltás, 2 újra-előhúzás (7 mért kiosztásból); pálya: aim_redline.`,
+      `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: 3 párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1), 16 aréna (ebből 1 különbözőben indult párbaj), 0 késről fegyverre váltás, 1 újra-előhúzás (5 mért kiosztásból); pálya: aim_redline.`,
+      `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: dupla előhúzás: Kamu (aim_redline): weapon_ak47#311/9001 → weapon_ak47#311/9002, 412 ms-mal a kiosztás után (újraéledve).`,
+      `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: kés-őr: Kamu (aim_redline): kés a kézben 380 ms-mal a kiosztás után (élve maradt győztesként, előtte a kezében: weapon_knife).`,
       '',
     ].join('\n'), Date.now() - 1000);
     const calls = panel.calls.length;
@@ -845,6 +850,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('napló: a CS2HUN saját sorai is látszanak (chat-szűrő, bemelegítés), IP-cím és végpont-kulcs nélkül',
       /--- A CS2HUN plugin legutóbbi sorai\n(?: {2}\| .*\n){3}/.test(out) && /\| .*CS2HUN: a chat-szűrő bekapcsolt \(TextMsg, azonosító: 124\)/.test(out)
       && /\| .*CS2HUN: a bemelegítés kimarad/.test(out) && !out.includes('10.20.30.40') && !out.includes('titkos-kulcs-77') && /cs2-api\/••••/.test(out), out.slice(-1500));
+    check('napló: a fegyverkiosztás mérései összesítve (a percenkénti sorokból), az eseti sorok szó szerint',
+      /--- Fegyverkiosztás \(a mai napló\)\n {2}2 perc: 12 mért kiosztás, 3 dupla előhúzás, 1 késről fegyverre váltás\n/.test(out)
+      && /\| .*CS2HUN: dupla előhúzás: Kamu \(aim_redline\): weapon_ak47#311\/9001 → weapon_ak47#311\/9002, 412 ms-mal a kiosztás után \(újraéledve\)/.test(out)
+      && /\| .*CS2HUN: kés-őr: Kamu \(aim_redline\): kés a kézben 380 ms/.test(out), out.slice(-2500));
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
     const quiet = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true', NEW_HOURS: '0.01' } });

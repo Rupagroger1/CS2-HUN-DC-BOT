@@ -1970,6 +1970,7 @@ console_report() {
     summary "- $(head -n 1 <<<"$out")"
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
     show_cs2hun_lines "$content"
+    show_draw_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
 
@@ -1994,6 +1995,22 @@ show_cs2hun_lines() {
   fi
   sed -E -e 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' -e 's#(/cs2-(api|log)/)[^[:space:])]+#\1••••#g' <<<"$lines" \
     | mask_secrets | sed 's/^/  | /'
+}
+
+# A fegyverkiosztás mérései a mai naplóból (2026-12-10, a tulajdonos: „továbbra is előfordul a fegyver kétszeri elővétele”):
+# a percenkénti aréna-sorok összege (mért kiosztás, dupla előhúzás, késről fegyverre váltás), és a CS2HUN eseti sorai
+# (dupla előhúzás: kinél, mennyivel a kiosztás után, győztesként vagy újraéledve; kés-őr; a WeaponPaints hangolása).
+show_draw_lines() {
+  local totals lines
+  totals="$(grep -F 'aréna az utolsó percben' <<<"$1" \
+    | grep -oE '[0-9]+ késről fegyverre váltás, [0-9]+ újra-előhúzás \([0-9]+ mért kiosztásból\)' \
+    | awk '{ k += $1; r += $5; gsub(/\(/, "", $7); m += $7 }
+        END { if (NR) printf "%d perc: %d mért kiosztás, %d dupla előhúzás, %d késről fegyverre váltás\n", NR, m, r, k }' || true)"
+  lines="$(grep -E 'CS2HUN: (dupla előhúzás|kés-őr|előhúzás-összesítő|a WeaponPaints)' <<<"$1" | tail -n 40 || true)"
+  echo "--- Fegyverkiosztás (a mai napló)"
+  echo "  ${totals:-nincs percenkénti mérés}"
+  [[ -n "$lines" ]] || return 0
+  sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
 }
 
 status() {
