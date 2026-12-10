@@ -1320,7 +1320,12 @@ check_vote_panorama_console() {
     return 0
   fi
   sed 's/^/  | /' <<<"$lines"
-  if grep -qiE 'download failed|failed to start|not found at|Unable to open|Failed to lookup' <<<"$lines"; then
+  # Hiba az, amit nem követ sikeres letöltés vagy a csomag betöltése (2026-12-10 élesben: indításkor, a Steam-bejelentkezés
+  # előtt egyszer „failed to start … server is not logged on Steam”, utána magától újrapróbálta, és letöltötte).
+  local fail_at ok_at
+  fail_at="$(grep -naiE 'download failed|failed to start|not found at|Unable to open|Failed to lookup' <<<"$lines" | tail -n 1 | cut -d: -f1 || true)"
+  ok_at="$(grep -naE "Addon ${id} downloaded successfully|Adding search path: .*/${id}/" <<<"$lines" | tail -n 1 | cut -d: -f1 || true)"
+  if [[ -n "$fail_at" && ( -z "$ok_at" || "$ok_at" -lt "$fail_at" ) ]]; then
     echo "::error::A MultiAddonManager hibát jelzett (fent). A szavazás a WASD-menüre áll vissza, ha a WorkshopId-t üresre írod és újra futtatod az install-addons-t."
     exit 1
   fi

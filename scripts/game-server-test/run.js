@@ -1384,7 +1384,26 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       check('szavazómenü be: az újraindítás konzoljából a MultiAddonManager sorai (betöltődött, letöltötte a csomagot)',
         /--- MultiAddonManager \(a konzolból\)/.test(on.out) && /\| \[MultiAddonManager\] Addon 3851234567 downloaded successfully/.test(on.out)
         && !/::warning::A MultiAddonManager betöltése nem látszik/.test(on.out), on.out.slice(-1500));
+      // 2026-12-10 élesben: a Steam-bejelentkezés előtt egyszer nem indul el a letöltés, utána magától újrapróbálja.
+      panel.bootConsole = [
+        '[MultiAddonManager] Plugin loaded successfully!',
+        `[MultiAddonManager] MountAddon: Addon ${WORKSHOP_ID} is not installed, queuing a download`,
+        `[MultiAddonManager] DownloadAddon: Addon download for ${WORKSHOP_ID} failed to start, addon ID is invalid or server is not logged on Steam`,
+        '[MultiAddonManager] Logged on to Steam',
+        '[MultiAddonManager] Retrying 1 pending addon download(s)',
+        `[MultiAddonManager] Addon ${WORKSHOP_ID} downloaded successfully`,
+        `[MultiAddonManager] Adding search path: /home/container/game/bin/linuxsteamrt64/steamapps/workshop/content/730/${WORKSHOP_ID}/${WORKSHOP_ID}.vpk`,
+      ];
+      const retried = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: onDir } });
+      check('szavazómenü be: a Steam-bejelentkezés előtti sikertelen indítás után letöltötte – zöld',
+        retried.code === 0 && !/::error::A MultiAddonManager hibát jelzett/.test(retried.out)
+        && /\| \[MultiAddonManager\] Addon 3851234567 downloaded successfully/.test(retried.out), retried.out.slice(-1500));
       panel.bootConsole = ['[MultiAddonManager] Plugin loaded successfully!',
+        `[MultiAddonManager] Adding search path: /home/container/game/bin/linuxsteamrt64/steamapps/workshop/content/730/${WORKSHOP_ID}/${WORKSHOP_ID}.vpk`];
+      const mounted = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: onDir } });
+      check('szavazómenü be: a csomag már fent volt (csak betölti) – zöld', mounted.code === 0 && !/::error::/.test(mounted.out), mounted.out.slice(-1200));
+      panel.bootConsole = ['[MultiAddonManager] Plugin loaded successfully!',
+        `[MultiAddonManager] Addon ${WORKSHOP_ID} downloaded successfully`,
         `[MultiAddonManager] Addon ${WORKSHOP_ID} download failed with reason "File not found" (9)`];
       const failed = await runScript(panel, { action: 'install-addons', env: { PLUGIN_BUILD_DIR: buildDir, GAME_FILES_DIR: onDir } });
       check('szavazómenü be: ha a csomag letöltése nem sikerül, a futás piros, és megmondja, hogyan kell visszaállítani',
