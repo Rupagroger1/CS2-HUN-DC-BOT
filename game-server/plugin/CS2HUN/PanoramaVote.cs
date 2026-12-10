@@ -40,25 +40,8 @@ public sealed partial class CS2HUNPlugin
         _panoramaVoteLookedUp = true;
         try
         {
-            const BindingFlags members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            var app = typeof(BasePlugin).Assembly.GetType("CounterStrikeSharp.API.Core.Application")
-                ?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-            // A mező típusa az IPluginManager felület: a metódust onnan kérjük (a példány osztálya rejtve is megvalósíthatja).
-            var field = app?.GetType().GetField("_pluginManager", members);
-            var manager = field?.GetValue(app);
-            var getLoaded = field?.FieldType.GetMethod("GetLoadedPlugins", members, Type.EmptyTypes)
-                ?? manager?.GetType().GetMethod("GetLoadedPlugins", members, Type.EmptyTypes);
-            if (manager != null && getLoaded?.Invoke(manager, null) is IEnumerable contexts)
-            {
-                foreach (var context in contexts)
-                {
-                    var plugin = context?.GetType().GetProperty("Plugin", members)?.GetValue(context);
-                    if (plugin?.GetType().FullName != "cs2_rockthevote.Plugin") continue;
-                    var vote = plugin.GetType().GetField("_endMapVoteManager", members)?.GetValue(plugin);
-                    _panoramaVote = vote == null ? null : RtvPanoramaVote.Create(vote);
-                    break;
-                }
-            }
+            var vote = RtvEndMapVoteManager();
+            _panoramaVote = vote == null ? null : RtvPanoramaVote.Create(vote);
         }
         catch (Exception)
         {
@@ -70,6 +53,28 @@ public sealed partial class CS2HUNPlugin
             Logger.LogInformation("CS2HUN: kattintható szavazás: a RockTheVote szavazója nem érhető el (a számos szavazás a WASD-menüben megy).");
         }
         return _panoramaVote;
+    }
+
+    // A RockTheVote EndMapVoteManager-e a CounterStrikeSharp betöltött pluginjai közül; null, ha a RockTheVote nincs fent.
+    // A kattintható szavazás hídja (fent) és a szavazás alatti aréna-szünet (Arena/MapVotePause.cs) is ezt használja.
+    private static object? RtvEndMapVoteManager()
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var app = typeof(BasePlugin).Assembly.GetType("CounterStrikeSharp.API.Core.Application")
+            ?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+        // A mező típusa az IPluginManager felület: a metódust onnan kérjük (a példány osztálya rejtve is megvalósíthatja).
+        var field = app?.GetType().GetField("_pluginManager", members);
+        var manager = field?.GetValue(app);
+        var getLoaded = field?.FieldType.GetMethod("GetLoadedPlugins", members, Type.EmptyTypes)
+            ?? manager?.GetType().GetMethod("GetLoadedPlugins", members, Type.EmptyTypes);
+        if (manager == null || getLoaded?.Invoke(manager, null) is not IEnumerable contexts) return null;
+        foreach (var context in contexts)
+        {
+            var plugin = context?.GetType().GetProperty("Plugin", members)?.GetValue(context);
+            if (plugin?.GetType().FullName != "cs2_rockthevote.Plugin") continue;
+            return plugin.GetType().GetField("_endMapVoteManager", members)?.GetValue(plugin);
+        }
+        return null;
     }
 
     // A menüőr tizedmásodperces ütemében (MenuGuard.cs): a kattintható szavazás kezdete.

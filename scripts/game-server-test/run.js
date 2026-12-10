@@ -1176,6 +1176,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         mapCount > 0 && rtvConfig.EndOfMapVote?.MapsToShow === mapCount + 1 && rtvConfig.Rtv?.MapsToShow === mapCount,
         JSON.stringify({ mapCount, end: rtvConfig.EndOfMapVote?.MapsToShow, rtv: rtvConfig.Rtv?.MapsToShow }));
     }
+    check('pályaszavazás: a szavazás után rögtön vált (az !rtv után sincs külön várakozás, és nem a kör végén: MapChangeDelay 0)',
+      rtvConfig.Rtv?.MapChangeDelay === 0 && rtvConfig.Rtv.ChangeAtRoundEnd === false, JSON.stringify(rtvConfig.Rtv));
     check('pályaszavazás: a pálya idejének végén indul, mindenkinek, a mostani pálya is választható (+15 perc, akárhányszor)',
       rtvConfig.General?.ForceMapChange === false && rtvConfig.General.MaxMapExtensions === 0 && rtvConfig.General.RoundTimeExtension === 15
       && rtvConfig.EndOfMapVote?.Enabled === true && rtvConfig.EndOfMapVote.IncludeExtendCurrentMap === true

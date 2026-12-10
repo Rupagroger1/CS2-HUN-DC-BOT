@@ -215,10 +215,19 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `MaxMapExtensions: 0`). Közben a saját aréna áll: a párbajok döntetlenül (ELO nélkül) véget érnek, új nem indul, és
     a chat szól, hogy szavazzanak. Ha a „Maradjon” nyer, az aréna megy tovább; különben a RockTheVote a szavazás végén
     pályát vált. Ha 60 mp alatt sem jön pályaváltás (`Arena.MapVoteWaitSeconds`), a plugin zárja le a kört, mint eddig. A `!rtv` a pálya
-    indulása után 1 perccel kérhető. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
+    indulása után 1 perccel kérhető. **Szavazás alatt** (2026-12-10, a tulajdonos: „30 másodperc után egyből dobja is be
+    őket a választott pályára, aki hamarább választ az pedig ne tudjon mozogni a pályaválasztásig”, és a döntése: az
+    aréna álljon): az `!rtv`-vel indult szavazás alatt is ugyanúgy áll az aréna, mint a 15. perc végén (a párbajok
+    döntetlenül, ELO nélkül véget érnek), és **aki már szavazott, nem mozoghat** (körülnézni tud), amíg el nem dől, hol
+    megy tovább a játék: új pálya nyert → a pályaváltásig; a „Maradjon” nyert → mindenki újra mozoghat, az aréna indul
+    (`Arena/MapVotePause.cs`, `MapVoteState.cs`: a RockTheVote 2.4.0 belső neveivel, reflexióval; ha nem olvasható,
+    csak a 15. perc végén áll meg az aréna, fagyasztás nélkül). Ha mindenki szavazott, a szavazás a 30 mp előtt véget ér
+    (a RockTheVote így működik). A szavazás vége után a RockTheVote 3 mp-cel vált (ennyi idő alatt mindenki látja, melyik
+    pálya nyert); az `!rtv` után eddig ez elé jött még 5 mp (`Rtv.MapChangeDelay`), most 0. Ha 30 mp alatt sem jön a
+    váltás (`Arena.MapChangeWaitSeconds`), a fagyasztás feloldódik, és az aréna megy tovább. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
     elég a gyűjteménybe tenni és újra futtatni. Ugyanezt a listát a CS2HUN plugin pályaváltáskor elküldi a botnak
     (`Arena/MapRotation.cs`, 2026-12-08), és a weboldal (cs2hun.hu/1v1, „Pályák a szerveren”) csak ezeket mutatja. A szavazó többi beállítása (pl. a szavazási arány) a szerveren
-    módosítható, az újrafuttatás csak a fenti két értéket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
+    módosítható, az újrafuttatás csak a fenti értékeket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
   - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 5 percenként egy rövid magyar tipp, körbe
@@ -527,6 +536,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           mp-cel jön, a 0,2 mp-es kiosztásnál már az előhúzás közben, és a gépen a kéz újraépül. Ha a párbaj valamelyik
           játékosa kesztyű-skinnel éled újra (`WeaponPaintsBridge.GloveOf`, a WeaponPaints memóriájából; ha nem olvasható,
           igennek veszi), a tárgyak mindkettejüknek `ArenaRules.GloveLoadoutDelay` (0,4 mp) múlva jönnek.
+          **Elővételek sorrendje** (2026-12-10, a tulajdonos: „továbbra is előfordul … nekem is többször egymás után”): a
+          `console` lekérdezés aznap külön kiírja a fegyverkiosztás méréseit („--- Fegyverkiosztás (a mai napló)”), és
+          794 kiosztásból 0 dupla előhúzás és 0 kés a kézben jött ki: a szerveren a fegyver nem cserélődött. Ezért a
+          kiosztás után 2,5 mp-ig a játék minden elővétele (az `item_equip` esemény, mintavétel nélkül) is mérve van
+          (`Arena/DeployWatch.cs`, `ArenaRules.DeployRepeats`): ha egy tárgy kétszer kerül elő (ugyanaz a fegyver újra, vagy
+          váltás és vissza), a teljes sorrend a naplóba kerül ms-mal („dupla előhúzás (elővételek): … 0 ms knife, 0 ms deagle,
+          0 ms ak47, 312 ms ak47 (élve maradt győztesként, kör: …)”), az első 6 kiosztás sorrendje mintaként ismétlés nélkül
+          is; a percenkénti sorban és az előhúzás-összesítőben „N ismételt elővétel”.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

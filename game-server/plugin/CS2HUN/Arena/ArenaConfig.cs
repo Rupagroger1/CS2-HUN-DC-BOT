@@ -70,6 +70,11 @@ public sealed class ArenaConfig
     // ennyi mp alatt sem jön pályaváltás (pl. nincs fent a RockTheVote), a plugin zárja le a pályát (mint eddig).
     [JsonPropertyName("MapVoteWaitSeconds")] public int MapVoteWaitSeconds { get; set; } = 60;
 
+    // Ha a szavazáson új pálya nyert (az !rtv-n vagy a pálya idejének végén), az aréna a pályaváltásig áll, és aki szavazott,
+    // nem mozoghat (2026-12-10, a tulajdonos: „aki hamarább választ az pedig ne tudjon mozogni a pályaválasztásig”; a
+    // RockTheVote 3 mp-cel a szavazás vége után vált). Ha ennyi mp alatt sem jön a váltás, az aréna megy tovább.
+    [JsonPropertyName("MapChangeWaitSeconds")] public int MapChangeWaitSeconds { get; set; } = 30;
+
     // Különleges körnél a középső felirat mellé egy rövid hang (a CS2 hangeseménye; üres = csendben).
     [JsonPropertyName("SpecialSound")] public string SpecialSound { get; set; } = "UIPanorama.popup_accept_match_beep";
 

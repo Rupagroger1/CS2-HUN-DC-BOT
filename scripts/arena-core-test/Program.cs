@@ -1236,6 +1236,7 @@ VoteMenuScenarios.Run(Check);
 
 // --- Kattintható pályaszavazás (PanoramaVoteBridge.cs; kamu RockTheVote: PanoramaVoteScenarios.cs) ----------------------
 PanoramaVoteScenarios.Run(Check);
+MapVoteStateScenarios.Run(Check);
 
 // --- !párbaj (DuelInvites.cs; DuelInviteScenarios.cs) -------------------------------------------------------------------
 DuelInviteScenarios.Run(Check);
@@ -1392,6 +1393,13 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("kiosztás: a párbaj várakozása kesztyűs újraéledésnél a hosszabb, különben a rövid",
         ArenaRules.LoadoutDelayFor(true) == ArenaRules.GloveLoadoutDelay && ArenaRules.LoadoutDelayFor(false) == ArenaRules.LoadoutDelay);
 }
+
+// --- Ismételt elővétel az item_equip-sorrendből (ArenaRules.DeployRepeats; 2026-12-10, Arena/DeployWatch.cs) ---
+Check("elővétel: kés, pisztoly, fegyver egyszer-egyszer: nem ismétlés", !ArenaRules.DeployRepeats(new[] { "knife", "deagle", "ak47" }), "");
+Check("elővétel: csak a fegyver, vagy semmi: nem ismétlés", !ArenaRules.DeployRepeats(new[] { "ak47" }) && !ArenaRules.DeployRepeats(Array.Empty<string>()), "");
+Check("elővétel: ugyanaz a fegyver kétszer: ismétlés", ArenaRules.DeployRepeats(new[] { "knife", "deagle", "ak47", "ak47" }), "");
+Check("elővétel: a fegyverről késre és vissza: ismétlés (a fegyver kétszer)", ArenaRules.DeployRepeats(new[] { "ak47", "knife", "ak47" }), "");
+Check("elővétel: kis- és nagybetű mindegy", ArenaRules.DeployRepeats(new[] { "AK47", "ak47" }), "");
 
 // --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
 {
