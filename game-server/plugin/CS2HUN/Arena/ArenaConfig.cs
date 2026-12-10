@@ -207,12 +207,13 @@ public sealed class ArenaBrandingConfig
     // keskeny tárgy (pl. középső fedezék) mögé is néz. 2026-12-05, am_winterbound (a tulajdonos képe: „ez még mindig rossz
     // helyen van, kerüljön lentebb középre”): az ablakos fal az „−” oldal, a falon kb. 115 és 235 között ablak van, és a
     // felirat 170-re, az ablakra került; a 80 az ablak alatt van (a fal alján 75-ig lábazat).
-    // 2026-12-10, am_banana_kat (a tulajdonos képe): a neon tábla a kezdőhely mögötti fehér falra, „végfal+ 170” (a fal előtti
-    // zsákrakás fölé; a „+” a CT→T irányban, a hosszú alacsony fal ott jobb kéz felől van).
+    // 2026-12-10, am_banana_kat (a tulajdonos képe): a neon tábla a kezdőhely mögötti fehér falra, „végfal+ 250” (a „+” a CT→T
+    // irányban, a hosszú alacsony fal ott jobb kéz felől van). 170-en minden nézőpontból takarta valami (a T ládája 76, a ¼
+    // felől egy tárgy 125, középről a fedezék 96 magasan), ezért feljebb; a beállított helynek egy nézőpont is elég.
     [JsonPropertyName("MapSigns")] public Dictionary<string, string> MapSigns { get; set; } = new()
     {
         ["am_winterbound"] = "oldalfal- közép 80",
-        ["am_banana_kat"] = "végfal+ 170",
+        ["am_banana_kat"] = "végfal+ 250",
     };
 
     // Legfeljebb ennyi feliratsor egy pályán (nagyon sok arénánál csak arénánként egy kezdőhely kap feliratot).

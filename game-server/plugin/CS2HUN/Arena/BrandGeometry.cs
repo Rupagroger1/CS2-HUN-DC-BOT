@@ -719,7 +719,9 @@ internal sealed class BrandPlanner
             if (blocked == null) views++;
             else why.Add(blocked);
         }
-        if (views < MinViews)
+        // A beállított helynek (MapSigns) elég egy nézőpont (2026-12-10, am_banana_kat: a tulajdonos által kért fehér fal elé a
+        // kezdőhelyek ládái és a középső fedezék takar, a CT messze van; a táblát a fal felé fordulva látni kell, nem mindenhonnan).
+        if (views < (candidate.Key == _preferredKey ? 1 : MinViews))
         {
             _hidden[(frame.Index, candidate.Key)] = string.Join(", ", why) + $" (a fal pontja: {center.X:0},{center.Y:0},{center.Z:0})";
             return (null, "takarva");
