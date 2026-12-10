@@ -174,7 +174,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     a Steam eltávolított, mert sértette a közösségi szabályokat.
   - **Kísérlet:** `!ikonteszt <szint> [érme]` (csak root admin, `ScoreboardIconTest.cs`) a saját soron beállítja a
     profilszintet és a kitett érmét (`InventoryServices.Rank[5]`); `!ikonteszt ki` visszaállít.
-  - **Csapatlogó** (a tulajdonos kérése, 2026-12-10: a T és a CT logója a szerver zászlós CS-logója): a kattintható
+  - **Csapatlogó** (a tulajdonos kérése, 2026-12-10: a T és a CT logója a szerver logója; 2026-12-10 óta a hatszög-jelvény:
+    sötét hatszög, fent piros, oldalt fehér, lent zöld perem, üres közép a pontszámnak): a kattintható
     szavazómenü Workshop-csomagja (`game-server/workshop/cs2hun_vote`, lent) amúgy is felkerül minden játékos gépére,
     ezért a logó ebben utazik: `panorama/images/tournaments/teams/cs2hun.svg` (ezen az útvonalon keresi a játék a
     csapatlogókat, `file://{images}/tournaments/teams/<mp_teamlogo>.svg`; a profi csapatoké is itt van

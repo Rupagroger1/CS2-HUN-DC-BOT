@@ -4,7 +4,7 @@ A 1v1 szerver pálya végi és `!rtv`-szavazása ezzel a csomaggal egy egérrel 
 helyett). A panel kinézete ez a csomag: a játékosok gépére a szerver tölti le (MultiAddonManager), nekik semmit nem
 kell tenniük, és feliratkozniuk sem kell.
 
-Ugyanebben a csomagban van a szerver logója is (a zászlós CS-logó), a T és a CT csapatlogójaként (lent:
+Ugyanebben a csomagban van a szerver logója is (a hatszög-jelvény), a T és a CT csapatlogójaként (lent:
 „Csapatlogó”), és a pályák falán világító neon CS2HUN.HU tábla (lent: „Neon tábla”).
 
 A fájlok a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
@@ -15,7 +15,7 @@ RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A változások:
 cs2hun_vote/
   panorama/layout/custom_game/cs2hun_vote.xml   a panel felépítése
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
-  panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a zászlós CS-logó)
+  panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a hatszög-jelvény)
   materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
   models/cs2hun/neon_sign.vmdl                  a neon tábla modellje (ModelDoc)
@@ -105,9 +105,10 @@ A CS2 a csapatlogót (`mp_teamlogo_1` / `mp_teamlogo_2`) mindig a játékos saj�
 nevét küldi, a képet nem. A játék a `panorama/images/tournaments/teams/<név>.svg` fájlt keresi (a profi csapatok
 logói is ott vannak). Mivel ezt a csomagot minden játékos letölti, a logó is vele érkezik.
 
-- A logó: `panorama/images/tournaments/teams/cs2hun.svg`, a neve a szerveren `cs2hun`. A forrása az
-  `assets/branding/cs2hun-icon-512.png` (a weboldal és a Discord-szerver ikonja): a három sáv sima téglalap, a fekete
-  „CS” és a katona a képről körberajzolt vektor (potrace). Kinézetre egyezik a PNG-vel.
+- A logó: `panorama/images/tournaments/teams/cs2hun.svg`, a neve a szerveren `cs2hun`. Hatszög-jelvény (a tulajdonos
+  választása, 2026-12-10, tíz változat közül): sötét hatszög, a pereme fent piros, oldalt fehér, lent zöld, enyhe
+  izzással. A közepe szándékosan üres: a Tab-táblán a csapat pontszáma pont a logó közepére kerül, és a korábbi
+  zászlós CS-logónál a szám mögött átlátszott a katona. Csak `rect` és `path` van benne (a próba ezt nézi).
 - Hol látszik: a Tab-táblán, a két csapat oszlopában (pontszám, csapatnév) halvány háttérként. A játék ott 20%-os
   átlátszósággal rajzolja, ezt a szerver nem tudja állítani. A képernyő tetején lévő sávon és a kör végi
   panelen a CS2 a saját T/CT jelét mutatja, csapatlogót nem.
