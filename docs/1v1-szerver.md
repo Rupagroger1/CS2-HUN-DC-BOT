@@ -174,6 +174,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     a Steam eltávolított, mert sértette a közösségi szabályokat.
   - **Kísérlet:** `!ikonteszt <szint> [érme]` (csak root admin, `ScoreboardIconTest.cs`) a saját soron beállítja a
     profilszintet és a kitett érmét (`InventoryServices.Rank[5]`); `!ikonteszt ki` visszaállít.
+  - **Csapatlogó** (a tulajdonos kérése, 2026-12-10: a T és a CT logója a szerver zászlós CS-logója): a kattintható
+    szavazómenü Workshop-csomagja (`game-server/workshop/cs2hun_vote`, lent) amúgy is felkerül minden játékos gépére,
+    ezért a logó ebben utazik: `panorama/images/tournaments/teams/cs2hun.svg` (ezen az útvonalon keresi a játék a
+    csapatlogókat, `file://{images}/tournaments/teams/<mp_teamlogo>.svg`; a profi csapatoké is itt van
+    `.vsvg_c`-ként). A Tab-táblán, a csapatok pontszáma és neve mögött látszik, halványan (a játék 20%-os
+    átlátszósággal rajzolja, `scoreboard.css` → `.sb-team-logo-bg`). Az `mp_teamlogo_1/2 "cs2hun"` csak a csomag
+    Workshop-frissítése után kerül a beállításokba; részletek: a csomag `README.md`-je („Csapatlogó”).
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a

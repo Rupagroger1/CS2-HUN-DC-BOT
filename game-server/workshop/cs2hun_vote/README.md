@@ -1,8 +1,11 @@
-# CS2 HUN – kattintható pályaszavazó menü (Workshop-csomag)
+# CS2 HUN – kattintható pályaszavazó menü és csapatlogó (Workshop-csomag)
 
 A 1v1 szerver pálya végi és `!rtv`-szavazása ezzel a csomaggal egy egérrel kattintható panel lesz (a WASD-menü
 helyett). A panel kinézete ez a csomag: a játékosok gépére a szerver tölti le (MultiAddonManager), nekik semmit nem
 kell tenniük, és feliratkozniuk sem kell.
+
+Ugyanebben a csomagban van a szerver logója is (a zászlós CS-logó), a T és a CT csapatlogójaként (lent:
+„Csapatlogó”).
 
 A fájlok a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
 RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A változások: saját fájlnév (`cs2hun_vote`), magyar
@@ -12,6 +15,7 @@ RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A változások:
 cs2hun_vote/
   panorama/layout/custom_game/cs2hun_vote.xml   a panel felépítése
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
+  panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a zászlós CS-logó)
   build.bat, build.ps1                          fordítás (Windows)
   preview.png                                   előnézeti kép a Workshopra (512×512)
 ```
@@ -27,7 +31,7 @@ cs2hun_vote/
 1. Dupla kattintás a **`build.bat`**-ra.
    - Ha a Windows rákérdez („A Windows megvédte a számítógépét”), **További információ** → **Futtatás mindenképp**.
 2. Megkeresi a CS2-t, bemásolja a forrást a CS2 mappájába (`content\csgo_addons\cs2hun_vote`), és a Valve saját
-   fordítójával lefordítja (`game\csgo_addons\cs2hun_vote\...vxml_c` és `...vcss_c`).
+   fordítójával lefordítja (`game\csgo_addons\cs2hun_vote\...vxml_c`, `...vcss_c` és a logó: `...cs2hun.vsvg_c`).
 3. A végén zölddel: **„Minden kész.”** Ha pirossal hibát ír, küldd el a teljes ablak szövegét (képernyőkép is jó).
    - Ha nem találja a CS2-t (másik meghajtón van):
      `powershell -ExecutionPolicy Bypass -File build.ps1 -Cs2Path "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"`
@@ -72,6 +76,22 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 2. Újra `build.bat`.
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
    **Update** (az azonosító marad, a szerveren nem kell semmit átírni).
+
+## Csapatlogó
+
+A CS2 a csapatlogót (`mp_teamlogo_1` / `mp_teamlogo_2`) mindig a játékos saját gépéről tölti be: a szerver csak a
+nevét küldi, a képet nem. A játék a `panorama/images/tournaments/teams/<név>.svg` fájlt keresi (a profi csapatok
+logói is ott vannak). Mivel ezt a csomagot minden játékos letölti, a logó is vele érkezik.
+
+- A logó: `panorama/images/tournaments/teams/cs2hun.svg`, a neve a szerveren `cs2hun`. A forrása az
+  `assets/branding/cs2hun-icon-512.png` (a weboldal és a Discord-szerver ikonja): a három sáv sima téglalap, a fekete
+  „CS” és a katona a képről körberajzolt vektor (potrace). Kinézetre egyezik a PNG-vel.
+- Hol látszik: a Tab-táblán, a két csapat oszlopában (pontszám, csapatnév) halvány háttérként. A játék ott 20%-os
+  átlátszósággal rajzolja, ezt a szerver nem tudja állítani. A képernyő tetején lévő sávon és a kör végi
+  panelen a CS2 a saját T/CT jelét mutatja, csapatlogót nem.
+- Bekapcsolás: a csomag frissítése (lent: „Frissítés”) után a szerver beállításaiba kerül az
+  `mp_teamlogo_1 "cs2hun"` és `mp_teamlogo_2 "cs2hun"`. Előbb nem, mert aki még a régi csomagot töltötte le, annál
+  nincs meg a kép.
 
 ## Amit a szerver hozzátesz (nem a csomag része)
 
