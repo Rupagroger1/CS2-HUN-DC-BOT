@@ -274,6 +274,37 @@ internal static class BrandScenarios
                 && BrandPlanner.ParsePreferred(" oldalfal- közép 80 ") == (-1, 80f), "");
         }
 
+        // 3f. am_banana_kat (2026-12-10, a tulajdonos képe): a tábla a kezdőhely mögötti falra kerüljön („végfal+ 170”). A „+”
+        //     a CT→T irányban van: a T kezdőhely mögötti fal (itt y = −800). Beállítás nélkül az oldalfalra kerülne; ahol a
+        //     végfal túl alacsony, a szokásos sorrend dönt.
+        {
+            var world = new FakeWorld().Room(0, 0, 300f, 800f);
+            var planner = new BrandPlanner(world.Trace, Width, Height, "végfal+ 170");
+            var sign1 = planner.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            var (ok, detail) = sign1 == null ? (false, "nincs felirat") : Flush(world, sign1, 4f);
+            check("neon tábla (MapSigns végfal+ 170): a T kezdőhely mögötti falon, 170 magasan, középen (am_banana_kat)",
+                ok && sign1 != null && sign1.Key == "végfal+ 170" && MathF.Abs(sign1.Center.Y + 800f) < 3f
+                && MathF.Abs(sign1.Center.Z - 170f) < 1f && MathF.Abs(sign1.Center.X) < 1f && planner.Candidates[0].Key == "végfal+ 170"
+                && planner.Candidates.Count(c => c.Key == "végfal+ 170") == 1,
+                Describe(sign1) + " " + detail + " / " + string.Join(" | ", planner.Notes));
+            var minus = new BrandPlanner(world.Trace, Width, Height, "végfal- 150");
+            var sign2 = minus.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("neon tábla (MapSigns végfal- 150): a CT kezdőhely mögötti falon; a 150-es végfal-jelölt csak egyszer szerepel",
+                sign2 != null && sign2.Key == "végfal- 150" && MathF.Abs(sign2.Center.Y - 800f) < 3f
+                && minus.Candidates.Count(c => c.Key == "végfal- 150") == 1, Describe(sign2));
+            var plain = new BrandPlanner(world.Trace, Width, Height);
+            var sign3 = plain.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("neon tábla (beállítás nélkül): a régi viselkedés, az oldalfalra", sign3 != null && sign3.Key.StartsWith("oldalfal"), Describe(sign3));
+            var low = new FakeWorld().Room(0, 0, 300f, 800f, wallHeight: 100f, sideHeight: 320f);
+            var fallback = new BrandPlanner(low.Trace, Width, Height, "végfal+ 170");
+            var sign4 = fallback.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("neon tábla (MapSigns végfal+ 170, alacsony végfal): a szokásos sorrend, az oldalfalra",
+                sign4 != null && sign4.Key.StartsWith("oldalfal"), Describe(sign4) + " / " + string.Join(" | ", fallback.Notes));
+            check("neon tábla: a végfal-beállítás értelmezése", BrandPlanner.ParsePreferredEndWall(" végfal+ 170 ") == (1, 170f)
+                && BrandPlanner.ParsePreferredEndWall("végfal- 150") == (-1, 150f) && BrandPlanner.ParsePreferredEndWall("végfal 170") == null
+                && BrandPlanner.ParsePreferredEndWall("végfal+ 5") == null && BrandPlanner.ParsePreferredEndWall("oldalfal- közép 80") == null, "");
+        }
+
         // 3e. am_winterbound, 14. aréna (2026-12-05): az ablakos fal előtt 50 egységgel egy 145 magas, széles fal. A beállított
         //     hely (80) erre kerül (a fal mögötte 128 egységen belül folytatódik), nem kap „alacsony fal” hibát.
         {

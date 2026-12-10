@@ -132,7 +132,7 @@ internal sealed class BrandPlanner
     public BrandPlanner(Func<V3, V3, RayHit> trace, float width, float height, string? preferred = null)
     {
         var parsed = ParsePreferred(preferred);
-        Candidates = BuildCandidates(parsed);
+        Candidates = BuildCandidates(parsed, ParsePreferredEndWall(preferred));
         _skipObstacles = parsed != null;
         _trace = trace;
         _width = width;
@@ -168,10 +168,23 @@ internal sealed class BrandPlanner
         return height is >= 20f and <= 300f ? (match.Groups[1].Value == "+" ? 1 : -1, height) : null;
     }
 
-    private static List<Candidate> BuildCandidates((int Sign, float Height)? preferred)
+    // A beállított hely a kezdőhely mögötti falon („végfal+ 170” vagy „végfal- 170”): oldal és magasság, vagy null.
+    // 2026-12-10, am_banana_kat (a tulajdonos képe: a neon tábla a hosszú alacsony fal fölött, a messzi házon volt, „át kéne
+    // rakd ide”: a kezdőhely mögötti fehér falra). A „+” a CT→T irányban, a T kezdőhely mögött; a „−” a CT mögött. Ha egy
+    // arénában ott nincs jó hely, a szokásos sorrend dönt (a tárgyak mögé nézés nélkül, mint a beállítatlan pályákon).
+    public static (int Sign, float Height)? ParsePreferredEndWall(string? key)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match((key ?? "").Trim(), @"^végfal([+-]) (\d{2,3})$");
+        if (!match.Success) return null;
+        var height = float.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return height is >= 20f and <= 300f ? (match.Groups[1].Value == "+" ? 1 : -1, height) : null;
+    }
+
+    private static List<Candidate> BuildCandidates((int Sign, float Height)? preferred, (int Sign, float Height)? preferredEnd = null)
     {
         var list = new List<Candidate>();
         if (preferred is { } p) list.Add(new Candidate($"oldalfal{(p.Sign > 0 ? "+" : "-")} közép {p.Height:0}", true, p.Sign, 0f, p.Height));
+        if (preferredEnd is { } e) list.Add(new Candidate($"végfal{(e.Sign > 0 ? "+" : "-")} {e.Height:0}", false, e.Sign, 0f, e.Height));
         foreach (var height in new[] { 110f, 140f, 90f, 75f, 60f, 50f, 40f, 170f })
         {
             foreach (var sign in new[] { 1, -1 })
@@ -184,6 +197,7 @@ internal sealed class BrandPlanner
         {
             foreach (var sign in new[] { 1, -1 })
             {
+                if (preferredEnd is { } q && q.Sign == sign && q.Height == height) continue;
                 list.Add(new Candidate($"végfal{(sign > 0 ? "+" : "-")} {height:0}", false, sign, 0f, height));
             }
         }

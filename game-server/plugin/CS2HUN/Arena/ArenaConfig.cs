@@ -201,12 +201,19 @@ public sealed class ArenaBrandingConfig
     // Egyszínű feliratnál (Flag: false) a szín.
     [JsonPropertyName("Color")] public string Color { get; set; } = "#FFD36A";
 
-    // Pályánként a felirat helye, ha ott a szokásos sorrend rossz helyet ad: „oldalfal+ közép N” vagy „oldalfal- közép N”
-    // (a napló „jelöltek:” sorának nevei; N a padló fölötti magasság). Ezt próbálja először, és az oldalfal előtt álló
+    // Pályánként a felirat helye, ha ott a szokásos sorrend rossz helyet ad: „oldalfal+ közép N” vagy „oldalfal- közép N”,
+    // 2026-12-10 óta „végfal+ N” vagy „végfal- N” is (a kezdőhely mögötti fal; a napló „jelöltek:” sorának nevei; N a padló
+    // fölötti magasság). Ezt próbálja először, és az oldalfal előtt álló
     // keskeny tárgy (pl. középső fedezék) mögé is néz. 2026-12-05, am_winterbound (a tulajdonos képe: „ez még mindig rossz
     // helyen van, kerüljön lentebb középre”): az ablakos fal az „−” oldal, a falon kb. 115 és 235 között ablak van, és a
     // felirat 170-re, az ablakra került; a 80 az ablak alatt van (a fal alján 75-ig lábazat).
-    [JsonPropertyName("MapSigns")] public Dictionary<string, string> MapSigns { get; set; } = new() { ["am_winterbound"] = "oldalfal- közép 80" };
+    // 2026-12-10, am_banana_kat (a tulajdonos képe): a neon tábla a kezdőhely mögötti fehér falra, „végfal+ 170” (a fal előtti
+    // zsákrakás fölé; a „+” a CT→T irányban, a hosszú alacsony fal ott jobb kéz felől van).
+    [JsonPropertyName("MapSigns")] public Dictionary<string, string> MapSigns { get; set; } = new()
+    {
+        ["am_winterbound"] = "oldalfal- közép 80",
+        ["am_banana_kat"] = "végfal+ 170",
+    };
 
     // Legfeljebb ennyi feliratsor egy pályán (nagyon sok arénánál csak arénánként egy kezdőhely kap feliratot).
     [JsonPropertyName("MaxEntities")] public int MaxEntities { get; set; } = 300;
