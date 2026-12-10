@@ -121,6 +121,8 @@ internal sealed class BrandPlanner
     private readonly Func<V3, V3, RayHit> _trace;
     // Csak a külön beállított pályákon (MapSigns): a többi pálya bevált helye ne változzon.
     private readonly bool _skipObstacles;
+    // A MapSigns-ben beállított jelölt neve (vagy null): ha nem az lett, a napló megmondja, miért.
+    private readonly string? _preferredKey;
     private readonly float _width;
     private readonly float _height;
     private readonly Dictionary<(int Arena, int Candidate, bool Rough, bool Skip), (SignPlacement? Placement, string Reason)> _cache = new();
@@ -133,6 +135,7 @@ internal sealed class BrandPlanner
     {
         var parsed = ParsePreferred(preferred);
         Candidates = BuildCandidates(parsed, ParsePreferredEndWall(preferred));
+        _preferredKey = parsed != null || ParsePreferredEndWall(preferred) != null ? Candidates[0].Key : null;
         _skipObstacles = parsed != null;
         _trace = trace;
         _width = width;
@@ -274,6 +277,18 @@ internal sealed class BrandPlanner
         }
         ChosenKey = chosen >= 0 ? Candidates[chosen].Key : "";
         Profiles.Clear();
+        // A beállított hely (MapSigns), ha nem az lett: az első három arénában miért nem, és hol találta a falat (2026-12-10,
+        // am_banana_kat: a „végfal+ 170” mind az öt mért arénában „takarva” volt, és nem látszott, honnan mi takarja).
+        if (_preferredKey != null && ChosenKey != _preferredKey)
+        {
+            var index = Candidates.ToList().FindIndex(c => c.Key == _preferredKey);
+            foreach (var frame in _frames.Where(f => f != null).Take(3))
+            {
+                var result = Evaluate(frame!, index);
+                Profiles.Add($"beállított hely ({_preferredKey}), {frame!.Index + 1}. aréna: {(result.Placement != null ? "jó" : result.Reason)}"
+                    + (_hidden.TryGetValue((frame.Index, _preferredKey), out var detail) ? " – " + detail : ""));
+            }
+        }
         // A választott oldalfalon minden aréna profilja és a közép jelöltjeinek arénánkénti eredménye (2026-12-05,
         // am_winterbound: öt arénában minden 140 alatti hely „lyuk”, és nem látszott, miért); más helynél az első két aréna
         // mindkét oldala.
@@ -706,7 +721,7 @@ internal sealed class BrandPlanner
         }
         if (views < MinViews)
         {
-            _hidden[(frame.Index, candidate.Key)] = string.Join(", ", why);
+            _hidden[(frame.Index, candidate.Key)] = string.Join(", ", why) + $" (a fal pontja: {center.X:0},{center.Y:0},{center.Z:0})";
             return (null, "takarva");
         }
         var key = tolerance > FlatTolerance ? candidate.Key + " (érdes fal)" : candidate.Key;
