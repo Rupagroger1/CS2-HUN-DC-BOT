@@ -155,6 +155,10 @@ public sealed class ArenaBrandingConfig
     [JsonPropertyName("ModelRotation")] public float[] ModelRotation { get; set; } = [0f, 0f, 0f];
     [JsonPropertyName("ModelScale")] public float ModelScale { get; set; } = 1f;
 
+    // Neonvillanás (a tulajdonos kérése, 2026-12-10: „egy megvillanás vagy valami effekt”, ha nem lassítja a szervert):
+    // átlagosan ennyi másodpercenként (±30%) a tábla egy pillanatra megremeg, mint egy neoncső. 0 = nincs.
+    [JsonPropertyName("ModelFlickerSeconds")] public float ModelFlickerSeconds { get; set; } = 20f;
+
     // Hol: „wall” (alap; a tulajdonos, 2026-12-01: „a falon, ahol semmi fontosat nem takar el, de mégis látható helyen”) =
     // az aréna oldalfalán, fejmagasság fölött (Height); „floor” = a padlón a kezdőhelyek előtt (a ládák alá kerülhet);
     // „above” = az aréna közepe fölött lebegve (zavaró volt).

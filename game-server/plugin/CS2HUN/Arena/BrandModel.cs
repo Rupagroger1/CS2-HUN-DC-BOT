@@ -7,6 +7,7 @@
 //     következő pályától), és
 //   - a szerver letöltött Workshop-csomagjai közül valamelyikben tényleg benne van (AddonVpk.cs).
 // Különben a régi felirat marad (és a napló megírja, miért): a játékos sose lásson „ERROR” modellt.
+using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
@@ -36,6 +37,44 @@ public sealed partial class CS2HUNPlugin
         });
         // Az előtöltés pályánként: a régi pálya végén törölve, a következő pálya betöltése előtt újra.
         RegisterListener<Listeners.OnMapEnd>(() => _brandModelPrecached = false);
+        ScheduleBrandFlicker();
+    }
+
+    // A neonvillanás: a tábla színét (m_clrRender, a modell színszorzója) állítja pár lépésben, mint egy akadozó neoncső,
+    // majd vissza fehérre. Villanásonként 6 apró változás táblánként (a játékos csak a saját arénájáét látja): a
+    // szervernek és a hálózatnak elhanyagolható. A lépések: (ezredmásodperc a villanás kezdetétől, fényerő 0–255).
+    private static readonly (int Ms, int Level)[] BrandFlickerSteps = [(0, 30), (50, 255), (120, 20), (200, 200), (260, 40), (380, 255)];
+
+    private void ScheduleBrandFlicker()
+    {
+        var seconds = Config.Arena.Branding.ModelFlickerSeconds;
+        var wait = seconds > 0 ? Math.Max(3f, seconds * (0.7f + 0.6f * Random.Shared.NextSingle())) : 30f;
+        After(wait, () =>
+        {
+            if (Config.Arena.Branding.ModelFlickerSeconds > 0 && _brandProps.Count > 0)
+            {
+                foreach (var (ms, level) in BrandFlickerSteps)
+                    After(ms / 1000f, () => SetBrandBrightness(level));
+            }
+            ScheduleBrandFlicker();
+        });
+    }
+
+    private void SetBrandBrightness(int level)
+    {
+        foreach (var prop in _brandProps)
+        {
+            try
+            {
+                if (!prop.IsValid) continue;
+                prop.Render = Color.FromArgb(255, level, level, level);
+                Utilities.SetStateChanged(prop, "CBaseModelEntity", "m_clrRender");
+            }
+            catch (Exception)
+            {
+                // Közben törölték (pályaváltás, a tábla újrarakása).
+            }
+        }
     }
 
     private string BrandModelPath() => (Config.Arena.Branding?.Model ?? "").Trim().Replace('\\', '/');

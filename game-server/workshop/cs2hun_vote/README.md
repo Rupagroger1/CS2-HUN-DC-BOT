@@ -143,6 +143,9 @@ ezzel a képpel.
 - Ha a tábla rossz irányba néz vagy rossz méretű: a `BrandModelRotation` (`[pitch, yaw, roll]` fokban, a fenti
   `[0, -90, 0]`-hoz képest: ±90 yaw az élével fordítja, 180 pitch fejjel lefelé, 180 yaw hátulról) és a
   `BrandModelScale` (szorzó) javítja, a csomag újrafordítása nélkül.
+- Neonvillanás (2026-12-10): átlagosan 20 másodpercenként a tábla egy pillanatra megremeg, mint egy akadozó neoncső. A
+  plugin a modell színét állítja pár lépésben (`Arena/BrandModel.cs`, `ModelFlickerSeconds`, 0 = nincs), ezért nem kell
+  hozzá a csomagot újrafordítani, és a szervert sem terheli (villanásonként táblánként 6 apró változás).
 - Visszaállítás: a `BrandModel` újra üres (`""`), és `install-addons`.
 
 ## Amit a szerver hozzátesz (nem a csomag része)
