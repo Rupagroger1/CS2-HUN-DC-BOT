@@ -308,8 +308,8 @@ internal static class BrandScenarios
                 && BrandPlanner.ParsePreferredEndWall("végfal+ 5") == null && BrandPlanner.ParsePreferredEndWall("oldalfal- közép 80") == null, "");
         }
 
-        // 3g. am_banana_kat (2026-12-10): a beállított végfal elé fal áll, csak a T kezdőhelyről látszik (egy nézőpont). A beállított
-        //     helynek ez elég; a többi jelöltnek továbbra is kettő kell.
+        // 3g. am_banana_kat (2026-12-10): a beállított végfal elé fal áll, csak a T kezdőhelyről látszik (egy nézőpont), majd
+        //     sehonnan. A beállított helyen nincs láthatósági feltétel; a többi jelöltnek továbbra is kettő kell.
         {
             var world = new FakeWorld().Room(0, 0, 300f, 800f);
             world.Add(Brush.Box(-300f, -500f, 0f, 300f, -480f, 320f));
@@ -321,6 +321,12 @@ internal static class BrandScenarios
             var plain = new BrandPlanner(world.Trace, Width, Height);
             var sign2 = plain.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
             check("neon tábla (beállítás nélkül, ugyanott): egy nézőpontú helyre nem kerül", sign2 == null || sign2.Views >= 2, Describe(sign2));
+            world.Add(Brush.Box(-300f, -730f, 0f, 300f, -720f, 160f));
+            var hiddenAll = new BrandPlanner(world.Trace, Width, Height, "végfal+ 170");
+            var sign3 = hiddenAll.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("neon tábla (MapSigns végfal+ 170, sehonnan nem látszik): a beállított helyre így is kikerül",
+                sign3 != null && sign3.Key == "végfal+ 170" && sign3.Views == 0 && MathF.Abs(sign3.Center.Y + 800f) < 3f,
+                Describe(sign3) + " / " + string.Join(" | ", hiddenAll.Notes));
         }
 
         // 3e. am_winterbound, 14. aréna (2026-12-05): az ablakos fal előtt 50 egységgel egy 145 magas, széles fal. A beállított
