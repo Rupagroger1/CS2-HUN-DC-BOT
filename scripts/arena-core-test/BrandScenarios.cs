@@ -300,6 +300,9 @@ internal static class BrandScenarios
             var sign4 = fallback.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
             check("neon tábla (MapSigns végfal+ 170, alacsony végfal): a szokásos sorrend, az oldalfalra",
                 sign4 != null && sign4.Key.StartsWith("oldalfal"), Describe(sign4) + " / " + string.Join(" | ", fallback.Notes));
+            check("neon tábla (MapSigns, nem az lett): a napló megmondja, miért nem a beállított hely",
+                fallback.Profiles.Contains("beállított hely (végfal+ 170), 1. aréna: nincs fal")
+                && !planner.Profiles.Any(p => p.StartsWith("beállított hely")), string.Join(" | ", fallback.Profiles));
             check("neon tábla: a végfal-beállítás értelmezése", BrandPlanner.ParsePreferredEndWall(" végfal+ 170 ") == (1, 170f)
                 && BrandPlanner.ParsePreferredEndWall("végfal- 150") == (-1, 150f) && BrandPlanner.ParsePreferredEndWall("végfal 170") == null
                 && BrandPlanner.ParsePreferredEndWall("végfal+ 5") == null && BrandPlanner.ParsePreferredEndWall("oldalfal- közép 80") == null, "");
