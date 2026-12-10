@@ -1,10 +1,9 @@
 // CS2 HUN – a pályák neon CS2HUN.HU táblája (scripts/render-neon-sign.js rajzolja a képet).
-// Saját fényű és additív: a kép fekete része semmit nem ad a falhoz, az izzás világosítja (a pálya fényeitől független).
-// A beállítások a Valve additív anyagai szerint (csgo_unlitgeneric, F_BLEND_MODE 4 = additív).
+// Saját fényű és nem átlátszó: sötét táblán az izzó felirat, így minden falon olvasható, a pálya fényeitől függetlenül.
+// 2026-12-10-ig additív volt (F_BLEND_MODE 4): világos falon (homok, hó, ég) alig látszott.
 Layer0
 {
 	shader "csgo_unlitgeneric.vfx"
-	F_BLEND_MODE 4
 	F_UNLIT 1
 	TextureColor "materials/cs2hun/neon_sign.png"
 }

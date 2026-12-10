@@ -1,12 +1,14 @@
 // A pályákon lévő neon CS2HUN.HU tábla (a tulajdonos választása, 2026-12-10: „3 · Neon”, alsó sor nélkül) textúrája és
 // lapja a Workshop-csomagba (game-server/workshop/cs2hun_vote):
-//   materials/cs2hun/neon_sign.png  2048 × 512, fekete háttéren az izzó CS2HUN.HU, alatta piros, fehér és zöld neoncső
-//   models/cs2hun/neon_sign.smd     a lap: 204,8 × 51,2 egység (0,1 egység/képpont), a közepe az origó, +X felé néz
-// A textúra additív anyagon van (neon_sign.vmat): a fekete semmit nem ad a falhoz, az izzás világosítja. A lap mindkét
-// körüljárási iránnyal benne van (kétoldalú), így biztosan látszik elölről; hátulról a fal takarja.
+//   materials/cs2hun/neon_sign.png  2048 × 512, sötét táblán az izzó CS2HUN.HU, alatta piros, fehér és zöld neoncső
+//   models/cs2hun/neon_sign.smd     a lap (a tábla): 160 × 40 egység, a közepe az origó, +X felé néz
+// A tábla nem átlátszó, saját fényű anyagon van (neon_sign.vmat). 2026-12-10-ig fekete háttérrel, additív anyagon volt:
+// világos falon (homok, hó, ég) alig látszott, mert a fehér izzás a világos falhoz adódva nem üt el (a tulajdonos
+// képei). A sötét tábla minden falon ugyanúgy olvasható. A lap mindkét körüljárási iránnyal benne van (kétoldalú), így
+// biztosan látszik elölről; hátulról a fal takarja.
 //
 // Futtatás (fejlesztői gépen): node scripts/render-neon-sign.js
-// A plugin a tábla méretét a NeonSign* értékekből tudja (ArenaConfig.cs): ha itt változik a méret, ott is kell.
+// A plugin a tábla méretét a ModelWidth × ModelHeight-ból tudja (ArenaConfig.cs): ha itt változik a méret, ott is kell.
 const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
@@ -18,17 +20,28 @@ const SMD_OUT = path.join(PKG, 'models', 'cs2hun', 'neon_sign.smd');
 
 const W = 2048;
 const H = 512;
-const UNITS_PER_PX = 0.1;
+// A tábla 160 × 40 egység (a plugin ModelWidth × ModelHeight-ja, ArenaConfig.cs): ekkora sík fal kell mögé.
+const BOARD_UNITS = 160;
+const UNITS_PER_PX = BOARD_UNITS / W;
+// A felirat 124 egység széles (a tábla 160), a betűméret ebből számolódik.
+const TEXT_UNITS = 124;
 const TEXT = 'CS2HUN.HU';
-const FONT_SIZE = 300;
-const LETTER_SPACING = 10;
-const TUBE_W = 330;
-const TUBE_H = 22;
-const TUBE_GAP = 40;
-const TEXT_TUBE_GAP = 44;
+const LETTER_SPACING = 26;
+const PX = 1 / (UNITS_PER_PX * 10); // a régi 0,1 egység/képponthoz mért méretek szorzója
+const TUBE_W = Math.round(330 * PX);
+const TUBE_H = Math.round(22 * PX);
+const TUBE_GAP = Math.round(40 * PX);
+const TEXT_TUBE_GAP = Math.round(44 * PX);
+// A tábla: majdnem fekete, kékes, alig látható keret (a széle) és egy halvány belső vonal.
+const BOARD_TOP = '#111720';
+const BOARD_BOTTOM = '#080b10';
+const BOARD_EDGE = '#2a3442';
+const BOARD_EDGE_W = 10;
+const BOARD_INNER = 'rgba(120,140,170,0.16)';
+const BOARD_INNER_INSET = 26;
 
 // Az izzás rétegei (szórás képpontban, szín), belülről kifelé; a mag fehér.
-const WHITE_GLOW = [[6, '#ffffff'], [14, '#ffffff'], [28, 'rgba(235,242,255,0.95)'], [56, 'rgba(215,228,255,0.75)'], [100, 'rgba(200,218,255,0.5)']];
+const WHITE_GLOW = [[4, '#ffffff'], [10, 'rgba(240,246,255,0.95)'], [24, 'rgba(200,220,255,0.7)'], [48, 'rgba(150,185,255,0.45)']];
 const tubeGlow = (rgb, core) => [[6, core], [16, `rgb(${rgb})`], [36, `rgb(${rgb})`], [70, `rgba(${rgb},0.75)`]];
 const TUBES = [
   { fill: '#ffd0d6', glow: tubeGlow('255,42,68', '#ff6577') },
@@ -41,12 +54,31 @@ GlobalFonts.registerFromPath(path.join(ROOT, 'assets', 'fonts', 'SairaCondensed-
 function renderTexture() {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#000';
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, BOARD_TOP);
+  bg.addColorStop(1, BOARD_BOTTOM);
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = BOARD_EDGE;
+  ctx.lineWidth = BOARD_EDGE_W;
+  ctx.strokeRect(BOARD_EDGE_W / 2, BOARD_EDGE_W / 2, W - BOARD_EDGE_W, H - BOARD_EDGE_W);
+  ctx.strokeStyle = BOARD_INNER;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(BOARD_INNER_INSET, BOARD_INNER_INSET, W - 2 * BOARD_INNER_INSET, H - 2 * BOARD_INNER_INSET, 18);
+  ctx.stroke();
 
-  ctx.font = `${FONT_SIZE}px "Saira Condensed"`;
+  // A betűméret: a felirat (a végi betűköz nélkül) TEXT_UNITS széles legyen.
   ctx.letterSpacing = `${LETTER_SPACING}px`;
   ctx.textBaseline = 'alphabetic';
+  const targetW = TEXT_UNITS / UNITS_PER_PX;
+  let fontSize = 300;
+  for (let i = 0; i < 6; i++) {
+    ctx.font = `${fontSize}px "Saira Condensed"`;
+    const glyphs = ctx.measureText(TEXT).width - LETTER_SPACING * TEXT.length; // a betűköz nem nő a mérettel
+    fontSize = Math.round((fontSize * (targetW - LETTER_SPACING * (TEXT.length - 1))) / glyphs);
+  }
+  ctx.font = `${fontSize}px "Saira Condensed"`;
   const m = ctx.measureText(TEXT);
   // A betűköz a szöveg végére is kerül: azt levonva lesz középen.
   const textW = m.width - LETTER_SPACING;
@@ -85,7 +117,7 @@ function renderTexture() {
 
   return {
     png: canvas.toBuffer('image/png'),
-    // A tábla „magja” (a betűk és a csövek, izzás nélkül) egységben: ehhez keres sík falat a plugin.
+    // A felirat (a betűk és a csövek, izzás nélkül) egységben; a plugin a teljes táblához keres sík falat.
     core: { width: Math.max(textW, tubesW) * UNITS_PER_PX, height: blockH * UNITS_PER_PX },
   };
 }
@@ -127,5 +159,5 @@ fs.mkdirSync(path.dirname(SMD_OUT), { recursive: true });
 fs.writeFileSync(PNG_OUT, png);
 fs.writeFileSync(SMD_OUT, renderSmd());
 console.log(`Kész: ${path.relative(ROOT, PNG_OUT)} (${Math.round(png.length / 1024)} KB), ${path.relative(ROOT, SMD_OUT)}`);
-console.log(`A lap: ${(W * UNITS_PER_PX).toFixed(1)} × ${(H * UNITS_PER_PX).toFixed(1)} egység; a mag (betűk + csövek): `
+console.log(`A tábla: ${(W * UNITS_PER_PX).toFixed(1)} × ${(H * UNITS_PER_PX).toFixed(1)} egység; a felirat (betűk + csövek): `
   + `${core.width.toFixed(1)} × ${core.height.toFixed(1)} egység`);
