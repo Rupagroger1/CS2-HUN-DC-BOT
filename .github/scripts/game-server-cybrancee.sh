@@ -1111,12 +1111,17 @@ write_addon_configs() {
   # MaxMapExtensions 0). Közben a CS2HUN plugin megállítja az arénát (Arena/InstantArena.cs, CheckMapTime).
   # A pálya végi szavazásban a „Maradjon” sor is egy hely a MapsToShow-ból: ezért eggyel több (különben egy pálya kimaradt).
   # A kattintható (panorámás) menü legfeljebb 10 sort rajzol: 9 pálya + „Maradjon”, a többi !nominate-tel jöhet be.
+  # A szavazás vége után a váltás (2026-12-10, a tulajdonos: „30 másodperc után egyből dobja is be őket a választott
+  # pályára”): a RockTheVote 3 mp-cel később vált (ennyi idő alatt mindenki látja, melyik pálya nyert); az !rtv után eddig
+  # ez elé jött még 5 mp (Rtv.MapChangeDelay, gyárilag 5): most 0, és nem a kör végén (a saját aréna köre nem ér véget).
+  # A szavazás alatt a CS2HUN megállítja az arénát, és aki szavazott, a pályaváltásig nem mozoghat (Arena/MapVotePause.cs).
   local panorama_id
   panorama_id="$(vote_panorama_id)"
   jq -n --argjson seconds "$(jq '.MapVoteSeconds' "$MENU_CONTROLS")" --argjson shown "$map_count" \
     --arg panorama "$panorama_id" --slurpfile vp "$VOTE_PANORAMA" '{ConfigVersion: 26,
     General: {MapsInCoolDown: 0, ForceMapChange: false, MaxMapExtensions: 0, RoundTimeExtension: 15},
-    Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds, MapsToShow: $shown}, Nominate: {Permission: "", MenuType: "WasdMenu"},
+    Rtv: {MapStartDelay: 60, MapVoteDuration: $seconds, MapsToShow: $shown, MapChangeDelay: 0, ChangeAtRoundEnd: false},
+    Nominate: {Permission: "", MenuType: "WasdMenu"},
     EndOfMapVote: {Enabled: true, MenuType: "WasdMenu", VoteDuration: $seconds, MapsToShow: ($shown + 1), IncludeExtendCurrentMap: true, ChangeMapImmediately: false},
     Votemap: {MenuType: "WasdMenu"}, MapChooser: {MenuType: "WasdMenu"}}
     | if $panorama == "" then . else

@@ -15,6 +15,14 @@ namespace FakeRtv
         public bool EofVoteHappening { get; set; }
     }
 
+    // A RockTheVote pályaváltója: a nyertes pálya a pályaváltásig (az új pálya indulásakor üres).
+    internal sealed class ChangeMapManager
+    {
+        public string? NextMap { get; private set; }
+        public void ScheduleMapChange(string map) => NextMap = map;
+        public void OnMapStart() => NextMap = null;
+    }
+
     internal sealed class StringLocalizer
     {
         public string Localize(string key, params object[] args) => key == "emv.hud.menu-title" ? "Szavazz a következő pályára:" : key;
@@ -54,6 +62,7 @@ namespace FakeRtv
         private readonly PluginState _pluginState = new();
         private readonly CustomHud _customHud = new();
         private readonly StringLocalizer _localizer = new();
+        private readonly ChangeMapManager _changeMapManager = new();
         private readonly Dictionary<int, string> _playerVotes = new();
         private readonly List<string> _currentVoteOptions = new();
         private bool _activeVoteUsesPanorama;
@@ -61,6 +70,8 @@ namespace FakeRtv
         private object? Timer;
 
         public bool EnableRevote { get; set; }
+        public ISet<int> VotedPlayers { get; private set; } = new HashSet<int>();
+        public ChangeMapManager Changer => _changeMapManager;
         public Dictionary<string, int> Votes { get; } = new();
         public CustomHud Hud => _customHud;
         public List<string> CurrentOptions => _currentVoteOptions;
@@ -69,6 +80,7 @@ namespace FakeRtv
         public void StartVote(IEnumerable<string> options, bool isRtv, bool panorama = true)
         {
             _playerVotes.Clear();
+            VotedPlayers.Clear();
             _currentVoteOptions.Clear();
             Votes.Clear();
             _activeVoteIsRtv = isRtv;
@@ -99,6 +111,10 @@ namespace FakeRtv
             {
                 if (!revote || previous == mapName) return;
                 Votes[previous] -= 1;
+            }
+            else
+            {
+                VotedPlayers.Add(player.Slot);
             }
             _playerVotes[player.Slot] = mapName;
             Votes[mapName] += 1;

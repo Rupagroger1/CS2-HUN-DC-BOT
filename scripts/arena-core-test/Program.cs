@@ -1236,6 +1236,7 @@ VoteMenuScenarios.Run(Check);
 
 // --- Kattintható pályaszavazás (PanoramaVoteBridge.cs; kamu RockTheVote: PanoramaVoteScenarios.cs) ----------------------
 PanoramaVoteScenarios.Run(Check);
+MapVoteStateScenarios.Run(Check);
 
 // --- !párbaj (DuelInvites.cs; DuelInviteScenarios.cs) -------------------------------------------------------------------
 DuelInviteScenarios.Run(Check);

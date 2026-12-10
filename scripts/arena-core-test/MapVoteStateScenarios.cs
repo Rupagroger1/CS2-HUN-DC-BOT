@@ -1,0 +1,43 @@
+// A pályaszavazás állapotának próbája kamu RockTheVote-tal (MapVoteState.cs; a kamu típusok: PanoramaVoteScenarios.cs):
+// fut-e a szavazás, kik szavaztak (a szavazás után is, a pályaváltásig ők állnak), és van-e nyertes pálya.
+using CS2HUN;
+
+internal static class MapVoteStateScenarios
+{
+    public static void Run(Action<string, bool, string> check)
+    {
+        check("szavazás-szünet: az állapot a RockTheVote 2.4.0 neveivel létrejön, más objektumon nem",
+            RtvVoteState.Create(new FakeRtv.EndMapVoteManager()) != null && RtvVoteState.Create(new object()) == null
+            && RtvVoteState.Create(new FakeRtv.OtherManager()) == null, "");
+
+        var manager = new FakeRtv.EndMapVoteManager();
+        var state = RtvVoteState.Create(manager)!;
+        check("szavazás-szünet: szavazás nélkül nem fut, nincs szavazó, nincs nyertes pálya",
+            !state.Voting && state.VotedSlots.Count == 0 && state.NextMap == null, "");
+
+        // !rtv-szavazás, kattintható menüvel (a fagyasztás a menü fajtájától független).
+        manager.StartVote(new[] { "redline", "am_water", "am_banana" }, isRtv: true);
+        check("szavazás-szünet: a szavazás alatt fut, még senki nem szavazott", state.Voting && state.VotedSlots.Count == 0, "");
+        manager.MapVoted(new FakeRtv.FakePlayer(3), "am_water", isRtv: true);
+        manager.MapVoted(new FakeRtv.FakePlayer(7), "redline", isRtv: true);
+        check("szavazás-szünet: akik szavaztak (slot), és mire",
+            state.VotedSlots.OrderBy(x => x).SequenceEqual(new[] { 3, 7 }) && state.VoteOf(3) == "am_water" && state.VoteOf(7) == "redline"
+            && state.VoteOf(5) == null, string.Join(",", state.VotedSlots));
+
+        // A szavazás vége: új pálya nyert. A szavazók listája a pályaváltásig megmarad (ők állnak tovább).
+        manager.EndVote();
+        manager.Changer.ScheduleMapChange("am_water");
+        check("szavazás-szünet: a szavazás vége után nem fut, a nyertes pálya ismert, a szavazók megmaradnak",
+            !state.Voting && state.NextMap == "am_water" && state.VotedSlots.Count == 2, $"{state.NextMap} {state.VotedSlots.Count}");
+        manager.Changer.OnMapStart();
+        check("szavazás-szünet: az új pálya indulása után nincs nyertes pálya", state.NextMap == null, "");
+
+        // A pálya végi szavazás: a „Maradjon” nyert (nincs pályaváltás); az új szavazás üres szavazólistával indul.
+        manager.StartVote(new[] { "redline", "Maradjon ez a pálya (+15 perc)" }, isRtv: false);
+        check("szavazás-szünet: új szavazásnál a régi szavazók kikerülnek", state.Voting && state.VotedSlots.Count == 0, "");
+        manager.MapVoted(new FakeRtv.FakePlayer(3), "Maradjon ez a pálya (+15 perc)", isRtv: false);
+        manager.EndVote();
+        check("szavazás-szünet: ha a „Maradjon” nyert, nincs következő pálya (az aréna indulhat)",
+            !state.Voting && state.NextMap == null && state.VotedSlots.SequenceEqual(new[] { 3 }), "");
+    }
+}
