@@ -96,6 +96,15 @@ internal static class ArenaRules
     // még legalább ~6 képkocka tartalék; ennyi a teleport és az előhúzás kezdete közti üres kéz.
     public const float LoadoutDelay = 0.2f;
 
+    // Ha a párbaj valamelyik játékosa kesztyű-skinnel éled újra (2026-12-10, a tulajdonos: „nem mindig de még mindig van
+    // olyan hogy ugyanúgy duplán veszi elő a fegyvert”): a skinplugin a második „lastinv”-vel együtt a játékosmodell
+    // „first_or_third_person” részét 0-ra állítja, és 0,2 mp-es időzítővel vissza 1-re (WeaponPaints GivePlayerGloves). Ez
+    // a születés után legfeljebb ~0,33 mp-cel jön, 0,2 mp-es kiosztásnál már a fegyver előhúzása közben, és a játékos
+    // gépén a kéz újraépül: a fegyver újra előkerül. Ilyenkor a tárgyak ez után jönnek, mindkét játékosnál egyszerre.
+    public const float GloveLoadoutDelay = 0.4f;
+
+    public static float LoadoutDelayFor(bool respawnWithGloves) => respawnWithGloves ? GloveLoadoutDelay : LoadoutDelay;
+
     // A kiosztás sorrendje (InstantArena.GiveLoadout): kés, pisztoly, elsődleges fegyver, egyszerre (az utoljára kapott kerül
     // kézbe). 2026-12-06 és 2026-12-10 között embernél fegyveres körben a kés 1 mp-cel később jött; azóta nem (LoadoutDelay).
     public static List<string> GiveOrder(string? primary, string? secondary, bool knife)

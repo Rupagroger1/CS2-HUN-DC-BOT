@@ -13,6 +13,7 @@ using System.Collections;
 using System.Reflection;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Events;
+using CounterStrikeSharp.API.Modules.Utils;
 
 namespace CS2HUN;
 
@@ -110,6 +111,22 @@ internal static class WeaponPaintsBridge
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    // A játékos kesztyű-skinje a WeaponPaints memóriájában az adott oldalon (a tárgy azonosítója): 0, ha nincs; null, ha a
+    // WeaponPaints nem olvasható így. A párbaj tárgyainak időzítéséhez (ArenaRules.LoadoutDelayFor).
+    public static ushort? GloveOf(int slot, CsTeam team)
+    {
+        try
+        {
+            if (MainType()?.GetField("GPlayersGlove", Any)?.GetValue(null) is not IDictionary players) return null;
+            if (players[slot] is not IDictionary teams) return 0;
+            return teams[team] is ushort glove ? glove : (ushort)0;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

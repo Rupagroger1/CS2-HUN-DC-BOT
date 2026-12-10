@@ -1384,6 +1384,13 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("kiosztás: a tárgyak a skinplugin második „lastinv”-je után jönnek, legalább 4 képkocka tartalékkal",
         ArenaRules.LoadoutDelay >= tick + 0.08f + tick + 4 * tick, $"{ArenaRules.LoadoutDelay}");
     Check("kiosztás: a teleport és a fegyverek közti üres kéz legfeljebb 0,25 mp", ArenaRules.LoadoutDelay <= 0.25f, $"{ArenaRules.LoadoutDelay}");
+    // Kesztyű-skinnel újraéledőnél a skinplugin a modell „first_or_third_person” részét 0,08 + 0,2 mp-es időzítőkkel
+    // (mindkettő legfeljebb egy képkockát késhet) állítja vissza, a születés utáni képkockától számolva.
+    Check("kiosztás: kesztyűs újraéledésnél a tárgyak a skinplugin modell-visszaállítása után jönnek, legalább 4 képkocka tartalékkal",
+        ArenaRules.GloveLoadoutDelay >= (0.08f + tick) + (0.2f + tick) + 4 * tick, $"{ArenaRules.GloveLoadoutDelay}");
+    Check("kiosztás: kesztyűs újraéledésnél is legfeljebb 0,5 mp az üres kéz", ArenaRules.GloveLoadoutDelay <= 0.5f, $"{ArenaRules.GloveLoadoutDelay}");
+    Check("kiosztás: a párbaj várakozása kesztyűs újraéledésnél a hosszabb, különben a rövid",
+        ArenaRules.LoadoutDelayFor(true) == ArenaRules.GloveLoadoutDelay && ArenaRules.LoadoutDelayFor(false) == ArenaRules.LoadoutDelay);
 }
 
 // --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
