@@ -179,8 +179,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     ezért a logó ebben utazik: `panorama/images/tournaments/teams/cs2hun.svg` (ezen az útvonalon keresi a játék a
     csapatlogókat, `file://{images}/tournaments/teams/<mp_teamlogo>.svg`; a profi csapatoké is itt van
     `.vsvg_c`-ként). A Tab-táblán, a csapatok pontszáma és neve mögött látszik, halványan (a játék 20%-os
-    átlátszósággal rajzolja, `scoreboard.css` → `.sb-team-logo-bg`). Az `mp_teamlogo_1/2 "cs2hun"` csak a csomag
-    Workshop-frissítése után kerül a beállításokba; részletek: a csomag `README.md`-je („Csapatlogó”).
+    átlátszósággal rajzolja, `scoreboard.css` → `.sb-team-logo-bg`). Az `mp_teamlogo_1/2 "cs2hun"` 2026-12-10 óta be
+    van kapcsolva (a csomag Workshop-frissítése után); részletek: a csomag `README.md`-je („Csapatlogó”).
   - **Neon tábla** (a tulajdonos választása, 2026-12-10: „3 · Neon”, alsó sor nélkül): a falfelirat helyén egy saját fényű
     modell ugyanebből a csomagból (`models/cs2hun/neon_sign.vmdl`, a képét a `scripts/render-neon-sign.js` rajzolja). A
     plugin (`Arena/BrandModel.cs`) előtölti, és csak akkor rakja ki, ha a szerver letöltött Workshop-csomagjában benne van

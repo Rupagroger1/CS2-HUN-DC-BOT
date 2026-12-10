@@ -1415,6 +1415,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
           && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))
           && build.includes('"panorama\\images\\tournaments\\teams\\cs2hun.vsvg_c"'),
           `${tags.join(',')} | ${sources.join(', ')}`);
+        // 2026-12-10 óta be is van kapcsolva: mindkét játékmód (K4 és saját aréna) a csomag logóját nevezi meg.
+        check('csapatlogó: bekapcsolva mindkét játékmódban (mp_teamlogo_1/2 "cs2hun", a csomag logójának neve)',
+          ['k4-gameconfig.cfg', 'cs2hun-arena.cfg'].every((cfg) => /^mp_teamlogo_1 "cs2hun"$/m.test(REPO_FILE('configs', cfg))
+            && /^mp_teamlogo_2 "cs2hun"$/m.test(REPO_FILE('configs', cfg)))
+          && fs.existsSync(path.join(pkg, 'panorama', 'images', 'tournaments', 'teams', 'cs2hun.svg')));
         // A neon tábla (2026-12-10) ugyanebben a csomagban: az anyag (saját fényű, additív, a képpel), a modell (a lap az
         // SMD-ből, az anyaggal), a kép és a lap, és a build.ps1 mindkettőt fordítja (a kép .vtex_c-jét is keresi).
         const vmat = REPO_FILE('workshop', 'cs2hun_vote', 'materials', 'cs2hun', 'neon_sign.vmat');

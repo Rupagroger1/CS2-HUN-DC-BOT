@@ -29,6 +29,12 @@ cs2hun_vote/
 1. Steam → Könyvtár → jobb klikk a **Counter-Strike 2**-n → **Tulajdonságok** → **DLC** (letölthető tartalom) →
    pipáld be a **Counter-Strike 2 Workshop Tools**-t, és várd meg, amíg letölti (több GB).
 2. Másold a `cs2hun_vote` mappát a gépedre (pl. az Asztalra). Mindegy, hova, csak egyben legyen.
+3. A csapatlogó miatt: a CS2 mappájában a `game\csgo\gameinfo.gi` → `AddonConfig` → `"VpkDirectories"` listájába egy
+   új sor: `"include" "panorama/images/tournaments/teams"`. A Workshop Manager csak az itt felsorolt mappákat teszi a
+   feltöltött csomagba, és ez alapból nincs benne (a logó nélküle kimarad). Jegyzettömbbel, mentésnél „Fájl típusa:
+   Minden fájl”, különben `gameinfo.gi.txt` lesz belőle. Az eredetit érdemes megtartani (`gameinfo.gi.eredeti`).
+   A Workshop Tools csak induláskor olvassa be. Egy CS2-frissítés visszaírhatja: ha a „Contents” listában (lent) nincs
+   `vsvg_c`, ezt kell újra megcsinálni.
 
 ## 2. Fordítás
 
@@ -80,7 +86,8 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`.
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
-   **Update** (az azonosító marad, a szerveren nem kell semmit átírni).
+   **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 6 fájl
+   kell (vxml_c, vcss_c, vsvg_c, vmat_c, vmdl_c, vtex_c). Ha a vsvg_c hiányzik, lásd az Előkészület 3. pontját.
 4. A szerver a frissítést magától letölti (a MultiAddonManager `mm_addon_mount_download 1`: pályaváltáskor kéri a
    frissítést, 2026-12-10 óta), és a következő pályától használja. Előtte ez ki volt kapcsolva, és a szerver a régi
    csomagnál maradt.
@@ -97,12 +104,11 @@ logói is ott vannak). Mivel ezt a csomagot minden játékos letölti, a logó i
 - Hol látszik: a Tab-táblán, a két csapat oszlopában (pontszám, csapatnév) halvány háttérként. A játék ott 20%-os
   átlátszósággal rajzolja, ezt a szerver nem tudja állítani. A képernyő tetején lévő sávon és a kör végi
   panelen a CS2 a saját T/CT jelét mutatja, csapatlogót nem.
-- Bekapcsolás: a csomag frissítése (lent: „Frissítés”) után a szerver beállításaiba kerül az
-  `mp_teamlogo_1 "cs2hun"` és `mp_teamlogo_2 "cs2hun"`. Előbb nem, mert aki még a régi csomagot töltötte le, annál
-  nincs meg a kép.
-- **Nincs bekapcsolva** (2026-12-10): a Workshop Manager a lefordított logót (`cs2hun.vsvg_c`) nem teszi bele a
-  feltöltött csomagba. A „Contents” listában csak 5 fájl volt (vxml_c, vcss_c, vmat_c, vmdl_c, vtex_c), a vsvg_c
-  nem, pedig a fordítás elkészítette. Ehhez más út kell.
+- **Bekapcsolva** (2026-12-10): `mp_teamlogo_1 "cs2hun"` és `mp_teamlogo_2 "cs2hun"` mindkét játékmódban
+  (`game-server/configs/k4-gameconfig.cfg`, `cs2hun-arena.cfg`). Előbb a Workshop Manager kihagyta a lefordított logót
+  (`cs2hun.vsvg_c`) a csomagból: a „Contents” listában csak 5 fájl volt. Az ok: a helyi `gameinfo.gi`
+  `VpkDirectories` listájában nem volt benne a `panorama/images/tournaments/teams` (lásd az Előkészület 3. pontját).
+  Azóta 6 fájl (487 KB).
 
 ## Neon tábla
 
