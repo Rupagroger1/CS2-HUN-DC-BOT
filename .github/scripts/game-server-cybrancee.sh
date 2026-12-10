@@ -2001,6 +2001,7 @@ console_report() {
     summary "- $(head -n 1 <<<"$out")"
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
     show_cs2hun_lines "$content"
+    show_brand_lines "$content"
     show_draw_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
@@ -2026,6 +2027,19 @@ show_cs2hun_lines() {
   fi
   sed -E -e 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' -e 's#(/cs2-(api|log)/)[^[:space:])]+#\1••••#g' <<<"$lines" \
     | mask_secrets | sed 's/^/  | /'
+}
+
+# A pályák felirata a mai naplóból (2026-12-10, neon tábla): pályánként a döntés (neon tábla vagy a régi felirat, és ha a
+# régi, miért), és hány arénában került ki. A tervező mintasorai („felirat – …”) nélkül, azok a fenti sorok között vannak.
+show_brand_lines() {
+  local lines
+  lines="$(grep -E 'CS2HUN: (neon tábla|felirat \()' <<<"$1" | tail -n 12 || true)"
+  echo "--- Felirat és neon tábla (a mai napló)"
+  if [[ -z "$lines" ]]; then
+    echo "  (nincs ilyen sor a mai naplóban)"
+    return 0
+  fi
+  sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
 }
 
 # A fegyverkiosztás mérései a mai naplóból (2026-12-10, a tulajdonos: „továbbra is előfordul a fegyver kétszeri elővétele”):
