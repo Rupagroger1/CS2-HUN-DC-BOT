@@ -521,6 +521,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           +0,08 mp) még üres kézre érnek a géphez, a tárgyak csak utánuk (ugyanazon a csatornán, sorban): nincs mire váltani.
           Előre küldött `slot1`/`slot2` nincs; a gépnek csak a kés-őr küld parancsot, ha a fegyver megjelenése előtt kés van
           a kézben. Ha a játékos maga veszi elő a kését (akár rögtön), az az ő döntése: a kés-őr ezt nem bántja.
+          **Kesztyűs újraéledés** (2026-12-10, a tulajdonos: „nem mindig de még mindig van olyan hogy ugyanúgy duplán veszi
+          elő a fegyvert”): a skinplugin kesztyű-skinnél a második „lastinv”-vel együtt a játékosmodell
+          `first_or_third_person` részét 0-ra, 0,2 mp-es időzítővel vissza 1-re állítja; ez a születés után legfeljebb ~0,33
+          mp-cel jön, a 0,2 mp-es kiosztásnál már az előhúzás közben, és a gépen a kéz újraépül. Ha a párbaj valamelyik
+          játékosa kesztyű-skinnel éled újra (`WeaponPaintsBridge.GloveOf`, a WeaponPaints memóriájából; ha nem olvasható,
+          igennek veszi), a tárgyak mindkettejüknek `ArenaRules.GloveLoadoutDelay` (0,4 mp) múlva jönnek.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

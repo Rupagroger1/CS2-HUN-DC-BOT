@@ -41,6 +41,8 @@ public sealed partial class CS2HUNPlugin
         public required ArenaLoadout Loadout { get; init; }
         public required long StartedAt { get; init; }
         public bool Over { get; set; }
+        // A tárgyak ennyivel a helyére tevés után jönnek, mindkét játékosnál ugyanannyival (ArenaRules.LoadoutDelayFor).
+        public float LoadoutDelay { get; set; } = ArenaRules.LoadoutDelay;
         // Akit az ellenfele már eltalált (a kilépése feladás), és aki már mozdult (nem tétlen); DuelWatch.cs.
         public HashSet<ulong> Hurt { get; } = new();
         public HashSet<ulong> Active { get; } = new();
@@ -744,9 +746,17 @@ public sealed partial class CS2HUNPlugin
         ResetDamageRecords(playerB);
         // Az egyik T, a másik CT (véletlenül), a saját kezdőpontjukon.
         var aIsT = Random.Shared.Next(2) == 0;
-        Place(playerA, arena, aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist, duel, b);
-        Place(playerB, arena, aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist, duel, a);
+        var teamA = aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist;
+        var teamB = aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist;
+        duel.LoadoutDelay = ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
+        Place(playerA, arena, teamA, duel, b);
+        Place(playerB, arena, teamB, duel, a);
     }
+
+    // Újraéled-e a párbajra (nem élve maradt győztes), és van-e a skinpluginban kesztyű-skinje arra az oldalra. Ha a
+    // skinplugin nem olvasható, igen (a hosszabb várakozás biztonságos).
+    private static bool RespawnsWithGloves(CCSPlayerController player, CsTeam team) =>
+        !player.IsBot && !player.PawnIsAlive && WeaponPaintsBridge.GloveOf(player.Slot, team) is not (ushort)0;
 
     // A CS2 a kör végéig őrzi, ki kit mennyire sebzett (a játékos sebzésnaplója), és ebből ad assistot annak, aki
     // a halott játékost korábban legalább 40-nel megsebezte. A mi körünk nem ér véget, ezért egy korábbi ellenfél is
@@ -810,11 +820,11 @@ public sealed partial class CS2HUNPlugin
         var heldBefore = pawn.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
         var alive = _equipAlive.Remove(ArenaId(player));
         // Az előző párbaj fegyverei rögtön elkerülnek (az élve maradt győztes ne lőhessen a régivel az új arénában); a kör
-        // összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelay).
+        // összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor).
         player.RemoveWeapons();
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
-        After(ArenaRules.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore)));
+        After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore)));
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
         pawn.ArmorValue = round.Armor ? 100 : 0;
