@@ -1328,7 +1328,9 @@ mm_extra_addons					"${id}"
 mm_client_extra_addons			""
 mm_extra_addons_timeout			10
 mm_addon_connection_timeout		30
-mm_addon_mount_download			0
+// Pályaváltáskor a már letöltött csomag frissítését is kéri a Steamtől (2026-12-10: e nélkül a Workshop-frissítés, pl. a
+// neon tábla, nem jutott el a szerverre: a régi csomag maradt). A frissítés a következő pályától él, újraindítás nélkül.
+mm_addon_mount_download			1
 mm_cache_clients_with_addons	0
 mm_cache_clients_duration		0
 // Az addon miatti gyors újracsatlakozásnál ne jelenjen meg „kilépett” üzenet.

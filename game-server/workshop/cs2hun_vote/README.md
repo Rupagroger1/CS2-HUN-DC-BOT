@@ -81,6 +81,9 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 2. Újra `build.bat`.
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
    **Update** (az azonosító marad, a szerveren nem kell semmit átírni).
+4. A szerver a frissítést magától letölti (a MultiAddonManager `mm_addon_mount_download 1`: pályaváltáskor kéri a
+   frissítést, 2026-12-10 óta), és a következő pályától használja. Előtte ez ki volt kapcsolva, és a szerver a régi
+   csomagnál maradt.
 
 ## Csapatlogó
 
