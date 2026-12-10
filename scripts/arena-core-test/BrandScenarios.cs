@@ -308,6 +308,21 @@ internal static class BrandScenarios
                 && BrandPlanner.ParsePreferredEndWall("végfal+ 5") == null && BrandPlanner.ParsePreferredEndWall("oldalfal- közép 80") == null, "");
         }
 
+        // 3g. am_banana_kat (2026-12-10): a beállított végfal elé fal áll, csak a T kezdőhelyről látszik (egy nézőpont). A beállított
+        //     helynek ez elég; a többi jelöltnek továbbra is kettő kell.
+        {
+            var world = new FakeWorld().Room(0, 0, 300f, 800f);
+            world.Add(Brush.Box(-300f, -500f, 0f, 300f, -480f, 320f));
+            var planner = new BrandPlanner(world.Trace, Width, Height, "végfal+ 170");
+            var sign1 = planner.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("neon tábla (MapSigns végfal+ 170, csak a T felől látszik): a beállított helynek egy nézőpont is elég",
+                sign1 != null && sign1.Key == "végfal+ 170" && sign1.Views == 1 && MathF.Abs(sign1.Center.Y + 800f) < 3f,
+                Describe(sign1) + " / " + string.Join(" | ", planner.Notes));
+            var plain = new BrandPlanner(world.Trace, Width, Height);
+            var sign2 = plain.Plan(new[] { Arena(1, 0, 0, 800f) }).GetValueOrDefault(0);
+            check("neon tábla (beállítás nélkül, ugyanott): egy nézőpontú helyre nem kerül", sign2 == null || sign2.Views >= 2, Describe(sign2));
+        }
+
         // 3e. am_winterbound, 14. aréna (2026-12-05): az ablakos fal előtt 50 egységgel egy 145 magas, széles fal. A beállított
         //     hely (80) erre kerül (a fal mögötte 128 egységen belül folytatódik), nem kap „alacsony fal” hibát.
         {

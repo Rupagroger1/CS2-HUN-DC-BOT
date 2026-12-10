@@ -189,8 +189,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `game-server/configs/arena.json` → `BrandModel` (igazítás: `BrandModelRotation`, `BrandModelScale`), csak a csomag
     Workshop-frissítése után; részletek: a csomag `README.md`-je („Neon tábla”). Pályánként előre vehető a hely
     (`ArenaConfig.cs` → `MapSigns`): az am_winterbound-on „oldalfal- közép 80”, az am_banana_kat-on 2026-12-10 óta
-    „végfal+ 170” (a tulajdonos képe: a T kezdőhely mögötti fehér falra, a zsákrakás fölé; a hosszú alacsony fal fölötti
-    messzi ház helyett).
+    „végfal+ 250” (a tulajdonos képe: a T kezdőhely mögötti fehér falra, a hosszú alacsony fal fölötti messzi ház helyett;
+    170-en a ládák és a fedezék minden nézőpontból takarták). A beállított helynek egy nézőpont is elég, a többinek kettő.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
   (`…_arena`), feltölti a plugint a CounterStrikeSharp mappáiba, egy első indítással elkészítteti vele a beállítófájlt,
   beírja az adatbázis adatait, kiveszi a 2v2/3v3 köröket (az ELO csak egy az egy elleni párbajt számol), újraindít, és a
