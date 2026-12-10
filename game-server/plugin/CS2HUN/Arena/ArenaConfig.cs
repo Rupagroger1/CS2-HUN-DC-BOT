@@ -140,10 +140,10 @@ public sealed class ArenaBrandingConfig
     // után; üresen a régi felirat. Csak „wall” elhelyezésnél.
     [JsonPropertyName("Model")] public string Model { get; set; } = "";
 
-    // A tábla „magja” (a betűk és a csövek, izzás nélkül) egységben: ekkora sík falat keres neki (az izzás túlnyúlhat).
-    // A modell lapja 204,8 × 51,2 egység, a közepe a mag közepe (scripts/render-neon-sign.js).
-    [JsonPropertyName("ModelWidth")] public float ModelWidth { get; set; } = 136f;
-    [JsonPropertyName("ModelHeight")] public float ModelHeight { get; set; } = 30f;
+    // A tábla mérete egységben: ekkora sík falat keres neki. 2026-12-10 óta a modell lapja maga a sötét tábla (160 × 40,
+    // scripts/render-neon-sign.js); előtte 204,8 × 51,2-es fekete lap volt, amelyből csak a 136 × 30-as felirat látszott.
+    [JsonPropertyName("ModelWidth")] public float ModelWidth { get; set; } = 160f;
+    [JsonPropertyName("ModelHeight")] public float ModelHeight { get; set; } = 40f;
 
     // A tábla ennyivel a fal előtt (egység), hogy ne olvadjon bele.
     [JsonPropertyName("ModelForward")] public float ModelForward { get; set; } = 1.5f;

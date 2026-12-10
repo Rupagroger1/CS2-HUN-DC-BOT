@@ -103,6 +103,7 @@ internal static class NeonSignScenarios
         var random = new Random(11);
         var plainOk = true;
         var turnOk = true;
+        var compiledOk = true;
         var detail = "";
         for (var k = 0; k < 200; k++)
         {
@@ -133,9 +134,21 @@ internal static class NeonSignScenarios
                 turnOk = false;
                 detail = $"igazítás: {normal} {right} {up}";
             }
+            // A ModelDoc az SMD-t +90°-kal elforgatva fordítja be (2026-12-10, a játékban: a tábla merőlegesen állt ki a
+            // falból, a felirat eleje kint, a vége a falban): a lefordított lap a helyi +Y felé néz, a betűk -X felé
+            // futnak. Az arena.json BrandModelRotation [0, -90, 0] ezt fordítja vissza: +Y → Normal, -X → Right.
+            var (p4, y4, r4) = sign.ModelAngles(0f, -90f, 0f);
+            var (f4, l4, u4) = BrandGeometry.VectorsFor(p4, y4, r4);
+            if ((l4 - normal).Length > 1e-3f || (f4 + right).Length > 1e-3f || (u4 - up).Length > 1e-3f)
+            {
+                compiledOk = false;
+                detail = $"befordított modell: {normal} {right} {up} → {f4} {l4} {u4}";
+            }
         }
         Check("neon tábla: a modell a fal felé néz (helyi X = a fal normálja, Y = a betűk iránya, Z = fel), ferde falon is", plainOk, detail);
         Check("neon tábla: az utólagos igazítás (pitch, yaw, roll) a tábla saját tengelyei körül forgat", turnOk, detail);
+        Check("neon tábla: a befordított modell (lap +Y, betűk -X) a [0, -90, 0] igazítással a falra simul, olvasható irányban",
+            compiledOk, detail);
         var wall = new SignPlacement(0, "x+", new V3(0, 0, 0), new V3(0, -1, 0), new V3(0, 0, 1), new V3(-1, 0, 0), 3, 1f);
         var (wp, wy, wr) = wall.ModelAngles();
         Check("neon tábla: az x+ falon (néző -x felől, a fal normálja -x) a szög 0, 180, 0",

@@ -2,6 +2,6 @@
   "Mode": "instant",
   "SkillGroupElo": [40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 750, 840, 950, 1060, 1190, 1340],
   "BrandModel": "models/cs2hun/neon_sign.vmdl",
-  "BrandModelRotation": [0, 0, 0],
+  "BrandModelRotation": [0, -90, 0],
   "BrandModelScale": 1
 }

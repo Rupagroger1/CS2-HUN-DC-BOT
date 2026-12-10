@@ -16,10 +16,10 @@ cs2hun_vote/
   panorama/layout/custom_game/cs2hun_vote.xml   a panel felépítése
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a zászlós CS-logó)
-  materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, additív)
+  materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
   models/cs2hun/neon_sign.vmdl                  a neon tábla modellje (ModelDoc)
-  models/cs2hun/neon_sign.smd                   a modell lapja (egy téglalap, 204,8 × 51,2 egység)
+  models/cs2hun/neon_sign.smd                   a modell lapja (egy téglalap, 160 × 40 egység)
   build.bat, build.ps1                          fordítás (Windows)
   preview.png                                   előnézeti kép a Workshopra (512×512)
 ```
@@ -120,24 +120,29 @@ logói is ott vannak). Mivel ezt a csomagot minden játékos letölti, a logó i
 ## Neon tábla
 
 A pályák falán eddig a CS2 beépített 3D-szövege volt a felirat (`point_worldtext`): egyszínű betűk, a zászló két
-külön szövegsávból. A neon tábla egy kép (`materials/cs2hun/neon_sign.png`): a CS2HUN.HU fehér neonbetűkkel, alatta a
-magyar zászló három neoncsöve, körülöttük izzással. A modell egyetlen téglalap ezzel a képpel.
+külön szövegsávból. A neon tábla egy kép (`materials/cs2hun/neon_sign.png`): sötét táblán a CS2HUN.HU fehér
+neonbetűkkel, alatta a magyar zászló három neoncsöve, körülöttük izzással. A modell egyetlen téglalap (160 × 40 egység)
+ezzel a képpel.
 
-- Az anyag saját fényű és additív (`csgo_unlitgeneric`, `F_BLEND_MODE 4`): sötét falon világít, a kép fekete része
-  átlátszó, csak az izzás látszik. Világos (havas) falon halványabb.
+- Az anyag saját fényű és nem átlátszó (`csgo_unlitgeneric`, `F_UNLIT 1`): a sötét tábla minden falon ugyanúgy
+  olvasható. 2026-12-10-ig fekete háttérrel, additív anyagon (`F_BLEND_MODE 4`) volt: a fekete átlátszott, és világos
+  falon (homok, hó, ég) a fehér izzás alig látszott (a tulajdonos képei).
 - A kép újrarajzolása (ha a felirat vagy a színek változnak): `node scripts/render-neon-sign.js` (a modell lapját,
   `neon_sign.smd`, is újraírja), utána `build.bat` és **Update**.
-- A helyét ugyanaz a falkereső adja, mint a régi feliratét (sík fal a tábla mögött, látható helyen); a tábla magja
-  (betűk és csövek, izzás nélkül) kb. 136 × 30 egység.
+- A helyét ugyanaz a falkereső adja, mint a régi feliratét (sík fal a tábla mögött, látható helyen), a tábla teljes
+  méretével (160 × 40 egység; a pluginban `ModelWidth` × `ModelHeight`).
 - Bekapcsolás: a csomag frissítése után a `game-server/configs/arena.json` `BrandModel` mezőjébe kerül a
   `models/cs2hun/neon_sign.vmdl`, és `install-addons`. Előbb nem, mert akinél a régi csomag van, annál a tábla helyén
   hibás („ERROR”) modell lenne.
 - A szerver is ellenőrzi: csak akkor rakja ki, ha a pálya betöltésekor előtöltötte, és a szerver letöltött
   Workshop-csomagjában tényleg benne van a modell. Különben a régi felirat marad, és a napló megírja, miért
   (`CS2HUN: neon tábla: …`).
-- Ha a tábla rossz irányba néz vagy rossz méretű (a ModelDoc másképp fordította be, mint várjuk): a
-  `BrandModelRotation` (`[pitch, yaw, roll]` fokban; élével a fal felé: `[0, 90, 0]`; fejjel lefelé: `[180, 0, 0]`;
-  tükrözve: `[0, 180, 0]`) és a `BrandModelScale` (szorzó) javítja, a csomag újrafordítása nélkül.
+- A ModelDoc a lapot +90°-kal elforgatva fordítja be (az SMD-ben +X felé néz, a lefordított modellben +Y felé, a
+  betűk -X felé futnak). Ezért az `arena.json`-ban `"BrandModelRotation": [0, -90, 0]`: e nélkül a tábla merőlegesen
+  állt ki a falból, a felirat vége a falban (2026-12-10, a tulajdonos képei).
+- Ha a tábla rossz irányba néz vagy rossz méretű: a `BrandModelRotation` (`[pitch, yaw, roll]` fokban, a fenti
+  `[0, -90, 0]`-hoz képest: ±90 yaw az élével fordítja, 180 pitch fejjel lefelé, 180 yaw hátulról) és a
+  `BrandModelScale` (szorzó) javítja, a csomag újrafordítása nélkül.
 - Visszaállítás: a `BrandModel` újra üres (`""`), és `install-addons`.
 
 ## Amit a szerver hozzátesz (nem a csomag része)

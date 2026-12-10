@@ -119,6 +119,7 @@ public sealed partial class CS2HUNPlugin
             // a játékmód alapbeállítása ne írja felül); a pálya entitásai a következő másodpercre készek.
             After(0.1f, () => Server.ExecuteCommand("exec cs2hun-arena.cfg"));
             After(1.0f, () => ArenaSafely(BuildArenas));
+            After(3f, () => ArenaSafely(LogTeamLogos));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
         // A pálya saját felszerelés-osztója (game_player_equip) ki, ha a kör újraindítása újra létrehozza (lásd RemoveMapEquip).

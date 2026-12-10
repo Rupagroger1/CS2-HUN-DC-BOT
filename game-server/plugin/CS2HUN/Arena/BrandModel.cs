@@ -1,6 +1,6 @@
 // A neon CS2HUN.HU tábla (a tulajdonos választása, 2026-12-10: „3 · Neon”): a falfelirat helyén egy saját fényű modell
 // (Arena.Branding.Model, a Workshop-csomagból: game-server/workshop/cs2hun_vote/models/cs2hun/neon_sign.vmdl). A helyét
-// ugyanaz a falkereső adja, mint a szövegnek (BrandGeometry.cs), a tábla magjának méretével (ModelWidth × ModelHeight).
+// ugyanaz a falkereső adja, mint a szövegnek (BrandGeometry.cs), a tábla méretével (ModelWidth × ModelHeight).
 //
 // Csak akkor kerül ki, ha
 //   - a modell a pálya betöltésekor elő lett töltve (OnServerPrecacheResources; ha a plugin a pálya után indult, csak a
@@ -164,6 +164,22 @@ public sealed partial class CS2HUNPlugin
             Utilities.SetStateChanged(prop, "CBaseEntity", "m_CBodyComponent");
         }
         _brandProps.Add(prop);
+    }
+
+    // A csapatlogó (mp_teamlogo_1/2 a cs2hun-arena.cfg-ben) a csapat entitásán (CCSTeam.m_szTeamLogoImage): a játékos gépe
+    // ebből rakja össze a Tab-tábla logójának útvonalát (/tournaments/teams/<név>.svg). Pályánként egy naplósor, hogy
+    // kiderüljön, a szerver beállította-e (2026-12-10: a tulajdonos nem látta a logót).
+    private void LogTeamLogos()
+    {
+        string Describe(byte team)
+        {
+            var entity = Utilities.FindAllEntitiesByDesignerName<CCSTeam>("cs_team_manager")
+                .FirstOrDefault(t => t.IsValid && t.TeamNum == team);
+            if (entity == null) return "nincs csapat";
+            var logo = entity.TeamLogoImage ?? "";
+            return $"„{logo}” ({entity.ClanTeamname})";
+        }
+        Logger.LogInformation("CS2HUN: csapatlogó: CT {Ct}, T {T}.", Describe(3), Describe(2));
     }
 
     private void RemoveBrandModels()

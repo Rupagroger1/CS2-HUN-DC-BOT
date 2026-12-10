@@ -2035,7 +2035,7 @@ show_cs2hun_lines() {
 # régi, miért), és hány arénában került ki. A tervező mintasorai („felirat – …”) nélkül, azok a fenti sorok között vannak.
 show_brand_lines() {
   local lines
-  lines="$(grep -E 'CS2HUN: (neon tábla|felirat \()' <<<"$1" | tail -n 12 || true)"
+  lines="$(grep -E 'CS2HUN: (neon tábla|felirat \(|csapatlogó)' <<<"$1" | tail -n 14 || true)"
   echo "--- Felirat és neon tábla (a mai napló)"
   if [[ -z "$lines" ]]; then
     echo "  (nincs ilyen sor a mai naplóban)"
