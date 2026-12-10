@@ -161,6 +161,7 @@ public sealed partial class CS2HUNPlugin
             return HookResult.Continue;
         }, HookMode.Pre);
         RegisterEventHandler<EventPlayerSpawn>((@event, _) => { ArenaSafely(() => OnArenaSpawn(@event)); return HookResult.Continue; });
+        RegisterEventHandler<EventItemEquip>((@event, _) => { ArenaSafely(() => OnArenaItemEquip(@event)); return HookResult.Continue; });
         RegisterEventHandler<EventRoundStart>((_, _) => { ArenaSafely(OnArenaRoundStart); return HookResult.Continue; });
         // A kör vége a naplóba (az okával): így kiderül, ha a CS2 mégis újraindítja a kört (pl. „Meccs kezdetéig”).
         RegisterEventHandler<EventRoundEnd>((@event, _) =>
@@ -321,6 +322,7 @@ public sealed partial class CS2HUNPlugin
         _equipAlive.Clear();
         _equipInfo.Clear();
         _equipToken.Clear();
+        _deploySeq.Clear();
         _mapEquipRemoved = 0;
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
@@ -640,8 +642,8 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból); várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; pálya: {Map}.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks,
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból), {Repeats} ismételt elővétel; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; pálya: {Map}.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks, _deployRepeats,
             Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
             TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, Server.MapName);
         _duelsStarted = 0;
@@ -657,6 +659,7 @@ public sealed partial class CS2HUNPlugin
         _knifeFixes = 0;
         _redraws = 0;
         _redrawChecks = 0;
+        _deployRepeats = 0;
     }
 
     // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
@@ -870,6 +873,7 @@ public sealed partial class CS2HUNPlugin
         _equipToken.Remove(id);
         var loadout = duel.Loadout;
         _equipInfo[id] = (NowMs, alive, heldBefore);
+        StartDeployWatch(player, duel, alive);
         _inEquip = true;
         try
         {
@@ -1008,6 +1012,8 @@ public sealed partial class CS2HUNPlugin
         public int KnifeFirst;
         public int Redraws;
         public int OtherKnives;
+        // Ismételt elővétel az item_equip szerint (Arena/DeployWatch.cs).
+        public int DeployRepeats;
     }
 
     private readonly Dictionary<string, DrawStats> _drawStats = new();
@@ -1023,8 +1029,8 @@ public sealed partial class CS2HUNPlugin
     {
         foreach (var (map, stats) in _drawStats.OrderBy(x => x.Key))
         {
-            Logger.LogInformation("CS2HUN: előhúzás-összesítő: {Map}: {Equips} mért kiosztás, {Knife} kés a kézben, {Redraws} dupla előhúzás, {Other} kés máshonnan (a plugin indulása óta).",
-                map, stats.Equips, stats.KnifeFirst, stats.Redraws, stats.OtherKnives);
+            Logger.LogInformation("CS2HUN: előhúzás-összesítő: {Map}: {Equips} mért kiosztás, {Knife} kés a kézben, {Redraws} dupla előhúzás, {Repeats} ismételt elővétel (item_equip), {Other} kés máshonnan (a plugin indulása óta).",
+                map, stats.Equips, stats.KnifeFirst, stats.Redraws, stats.DeployRepeats, stats.OtherKnives);
         }
     }
 

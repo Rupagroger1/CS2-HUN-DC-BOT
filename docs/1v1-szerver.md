@@ -536,6 +536,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           mp-cel jön, a 0,2 mp-es kiosztásnál már az előhúzás közben, és a gépen a kéz újraépül. Ha a párbaj valamelyik
           játékosa kesztyű-skinnel éled újra (`WeaponPaintsBridge.GloveOf`, a WeaponPaints memóriájából; ha nem olvasható,
           igennek veszi), a tárgyak mindkettejüknek `ArenaRules.GloveLoadoutDelay` (0,4 mp) múlva jönnek.
+          **Elővételek sorrendje** (2026-12-10, a tulajdonos: „továbbra is előfordul … nekem is többször egymás után”): a
+          `console` lekérdezés aznap külön kiírja a fegyverkiosztás méréseit („--- Fegyverkiosztás (a mai napló)”), és
+          794 kiosztásból 0 dupla előhúzás és 0 kés a kézben jött ki: a szerveren a fegyver nem cserélődött. Ezért a
+          kiosztás után 2,5 mp-ig a játék minden elővétele (az `item_equip` esemény, mintavétel nélkül) is mérve van
+          (`Arena/DeployWatch.cs`, `ArenaRules.DeployRepeats`): ha egy tárgy kétszer kerül elő (ugyanaz a fegyver újra, vagy
+          váltás és vissza), a teljes sorrend a naplóba kerül ms-mal („dupla előhúzás (elővételek): … 0 ms knife, 0 ms deagle,
+          0 ms ak47, 312 ms ak47 (élve maradt győztesként, kör: …)”), az első 6 kiosztás sorrendje mintaként ismétlés nélkül
+          is; a percenkénti sorban és az előhúzás-összesítőben „N ismételt elővétel”.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

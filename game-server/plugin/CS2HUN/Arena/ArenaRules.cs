@@ -149,6 +149,12 @@ internal static class ArenaRules
         }
     }
 
+    // Az item_equip-sorrend a kiosztás után (Arena/DeployWatch.cs): ismétlés, ha egy tárgy kétszer került elő (ugyanaz a
+    // fegyver újra, vagy váltás és vissza: a kéz a fegyverről máshova és vissza). A kiosztásban egyszer-egyszer előkerülő
+    // kés, pisztoly és fegyver rendben van.
+    public static bool DeployRepeats(IReadOnlyList<string> items) =>
+        items.GroupBy(item => item, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1);
+
     // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.
     public static int PickSpot(int count, int? lastIndex, Random rng)
     {
