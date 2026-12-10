@@ -189,7 +189,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `game-server/configs/arena.json` → `BrandModel` (igazítás: `BrandModelRotation`, `BrandModelScale`), csak a csomag
     Workshop-frissítése után; részletek: a csomag `README.md`-je („Neon tábla”). Pályánként előre vehető a hely
     (`ArenaConfig.cs` → `MapSigns`): az am_winterbound-on „oldalfal- közép 80”, az am_banana_kat-on 2026-12-10 óta
-    „végfal+ 200” (a tulajdonos képe: a T kezdőhely mögötti fehér falra, a zsákrakás fölé, a hosszú alacsony fal fölötti
+    „végfal+ 170” (a tulajdonos képe: a T kezdőhely mögötti fehér falra, a zsákrakás fölé; 200-on ferde a fal, a hosszú alacsony fal fölötti
     messzi ház helyett). A ládák és a fedezék minden nézőpontból takarják, ezért a beállított helyen nincs láthatósági
     feltétel (a takarás a naplóban marad); a többi jelöltnek két nézőpontból kell látszania.
 - `install-arena`: a K4-Arenas legfrissebb kiadása. Ha a játékszervernek még nincs, a panelen létrehoz egy MySQL-adatbázist
