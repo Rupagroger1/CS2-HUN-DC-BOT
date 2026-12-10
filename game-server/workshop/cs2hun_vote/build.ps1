@@ -1,4 +1,4 @@
-﻿# CS2 HUN – a kattintható pályaszavazó menü Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
+﻿# CS2 HUN – a kattintható pályaszavazó menü (és a csapatlogó) Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
 #
 # Mit csinál:
 #   1. megkeresi a CS2 telepítését (Steam-könyvtárak), vagy a -Cs2Path paraméterből veszi;
@@ -6,7 +6,8 @@
 #   3. a Valve saját fordítójával (game\bin\win64\resourcecompiler.exe) lefordítja:
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote.vxml_c
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote.vcss_c
-#   4. ellenőrzi, hogy mindkét fájl létrejött, és kitörli a fordító gyorsítótárát (az ne kerüljön a csomagba).
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\images\tournaments\teams\cs2hun.vsvg_c (a csapatlogó)
+#   4. ellenőrzi, hogy mindhárom fájl létrejött, és kitörli a fordító gyorsítótárát (az ne kerüljön a csomagba).
 # Utána a Workshop Toolsban a „cs2hun_vote” kiegészítőt kell feltölteni (README.md).
 #
 # Futtatás: dupla kattintás a build.bat-ra, vagy PowerShellből: .\build.ps1 [-Cs2Path "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"]
@@ -17,11 +18,13 @@ $Addon = "cs2hun_vote"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Sources = @(
     "panorama\layout\custom_game\cs2hun_vote.xml",
-    "panorama\styles\custom_game\cs2hun_vote.css"
+    "panorama\styles\custom_game\cs2hun_vote.css",
+    "panorama\images\tournaments\teams\cs2hun.svg"
 )
 $Outputs = @(
     "panorama\layout\custom_game\cs2hun_vote.vxml_c",
-    "panorama\styles\custom_game\cs2hun_vote.vcss_c"
+    "panorama\styles\custom_game\cs2hun_vote.vcss_c",
+    "panorama\images\tournaments\teams\cs2hun.vsvg_c"
 )
 
 function Fail([string]$Message) {
@@ -69,7 +72,7 @@ function Find-Cs2 {
     Fail "Nem találom a CS2 telepítését. Add meg kézzel: .\build.ps1 -Cs2Path ""D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"""
 }
 
-Write-Host "CS2 HUN – pályaszavazó menü (cs2hun_vote) fordítása" -ForegroundColor Cyan
+Write-Host "CS2 HUN – pályaszavazó menü és csapatlogó (cs2hun_vote) fordítása" -ForegroundColor Cyan
 $cs2 = Find-Cs2
 Write-Host "CS2: $cs2"
 
@@ -123,6 +126,7 @@ foreach ($junk in @("_bakeresourcecache", "tools_thumbnail_cache.sqlite3")) {
 
 Write-Host ""
 Write-Host "Minden kész. A csomag mappája: $gameDir" -ForegroundColor Green
-Write-Host "Következő lépés (README.md, „Feltöltés”): Steam → Counter-Strike 2 → Indítás → Workshop Tools →"
-Write-Host "a listában a cs2hun_vote → Launch Tools → Asset Browser → Workshop Manager (Tools menü) → New."
+Write-Host "Következő lépés (README.md): Steam → Counter-Strike 2 → Indítás → Workshop Tools → a listában a cs2hun_vote →"
+Write-Host "Launch Tools → Asset Browser → Workshop Manager (Tools menü) → a meglévő tétel kijelölése → Update"
+Write-Host "(az első feltöltésnél New)."
 Write-Host "Előnézeti kép: $(Join-Path $Here 'preview.png')"

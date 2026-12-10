@@ -1371,6 +1371,22 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         && /s2r:\/\/panorama\/styles\/custom_game\/cs2hun_vote\.vcss_c/.test(REPO_FILE('workshop', 'cs2hun_vote', 'panorama', 'layout', 'custom_game', 'cs2hun_vote.xml'))
         && fs.existsSync(path.join(ROOT, 'game-server', 'workshop', 'cs2hun_vote', 'panorama', 'styles', 'custom_game', 'cs2hun_vote.css')),
         JSON.stringify(repoVote));
+      // A csapatlogó ugyanebben a csomagban: a játék a panorama/images/tournaments/teams/<mp_teamlogo>.svg-t keresi.
+      // Csak egyszerű elemek (téglalap, útvonal), hogy a Panorama SVG-rajzolója biztosan értse; a build.ps1 minden
+      // forrása megvan, és a logót is fordítja.
+      {
+        const pkg = path.join(ROOT, 'game-server', 'workshop', 'cs2hun_vote');
+        const logo = REPO_FILE('workshop', 'cs2hun_vote', 'panorama', 'images', 'tournaments', 'teams', 'cs2hun.svg');
+        const tags = [...logo.matchAll(/<([a-zA-Z]+)/g)].map((m) => m[1]);
+        const build = fs.readFileSync(path.join(pkg, 'build.ps1'), 'utf8');
+        const sources = [...build.matchAll(/^\s*"(panorama\\[^"]+\.(?:xml|css|svg))"/gm)].map((m) => m[1]);
+        check('csapatlogó: a csomagban van (tournaments/teams/cs2hun.svg, 512×512, csak rect és path), és a build.ps1 fordítja',
+          /^<svg [^>]*viewBox="0 0 512 512"/.test(logo) && tags[0] === 'svg' && tags.slice(1).every((t) => t === 'rect' || t === 'path')
+          && tags.includes('path') && sources.length === 3 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
+          && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))
+          && build.includes('"panorama\\images\\tournaments\\teams\\cs2hun.vsvg_c"'),
+          `${tags.join(',')} | ${sources.join(', ')}`);
+      }
       const onDir = voteDir({ WorkshopId: WORKSHOP_ID });
       panel.bootConsole = [
         '[MultiAddonManager] Plugin loaded successfully!',
