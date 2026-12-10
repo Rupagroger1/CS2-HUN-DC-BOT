@@ -89,8 +89,15 @@ internal static class ArenaRules
     public static KnifeGuardStep KnifeGuard(bool activeIsKnife, uint activeIndex, IReadOnlySet<uint> knownKnives) =>
         !activeIsKnife ? KnifeGuardStep.Remember : knownKnives.Contains(activeIndex) ? KnifeGuardStep.Stop : KnifeGuardStep.Switch;
 
-    // A kiosztás sorrendje (InstantArena.Equip): kés, pisztoly, elsődleges fegyver. Embernél fegyveres körben a kés nincs
-    // benne (knife: false), az később jön (InstantArena.RedeployWeapon).
+    // A párbaj tárgyai ennyivel a helyére tevés (teleport) után jönnek, embernél és botnál egyformán (InstantArena.GiveLoadout).
+    // A skinplugin (WeaponPaints) születéskor a következő képkockán „lastinv”-et küld a játékos gépének, kesztyű-skinnél még
+    // egyet 0,08 mp-es időzítővel (64 tickes szerveren legfeljebb ~0,1 mp-cel a születés után). A tárgyaknak ezek után kell a
+    // géphez érniük (a csatornán sorban érkeznek), különben a „lastinv” a kést veszi elő. 0,2 mp: a második „lastinv” után
+    // még legalább ~6 képkocka tartalék; ennyi a teleport és az előhúzás kezdete közti üres kéz.
+    public const float LoadoutDelay = 0.2f;
+
+    // A kiosztás sorrendje (InstantArena.GiveLoadout): kés, pisztoly, elsődleges fegyver, egyszerre (az utoljára kapott kerül
+    // kézbe). 2026-12-06 és 2026-12-10 között embernél fegyveres körben a kés 1 mp-cel később jött; azóta nem (LoadoutDelay).
     public static List<string> GiveOrder(string? primary, string? secondary, bool knife)
     {
         var order = new List<string>();
