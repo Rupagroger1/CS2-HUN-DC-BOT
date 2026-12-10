@@ -1378,6 +1378,12 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("kiosztás: kés nélküli kör – csak a kör fegyvere", noKnifeGive.SequenceEqual(new[] { "weapon_awp" }), string.Join(",", noKnifeGive));
     var knifeOnly = ArenaRules.GiveOrder(null, " ", knife: true);
     Check("kiosztás: késkör – csak a kés", knifeOnly.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", knifeOnly));
+    // 2026-12-10: a kés a fegyverrel együtt jön, a skinplugin születéskori „lastinv”-jei (a következő képkocka, kesztyűnél
+    // +0,08 mp, 64 tickes időzítővel legfeljebb ~0,11 mp) után; a tartalék legalább 4 képkocka, de ne legyen érezhető várakozás.
+    const float tick = 1f / 64f;
+    Check("kiosztás: a tárgyak a skinplugin második „lastinv”-je után jönnek, legalább 4 képkocka tartalékkal",
+        ArenaRules.LoadoutDelay >= tick + 0.08f + tick + 4 * tick, $"{ArenaRules.LoadoutDelay}");
+    Check("kiosztás: a teleport és a fegyverek közti üres kéz legfeljebb 0,25 mp", ArenaRules.LoadoutDelay <= 0.25f, $"{ArenaRules.LoadoutDelay}");
 }
 
 // --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
