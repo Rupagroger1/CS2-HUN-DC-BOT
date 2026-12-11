@@ -1403,6 +1403,18 @@ Check("elővétel: csak a fegyver, vagy semmi: nem ismétlés", !ArenaRules.Depl
 Check("elővétel: ugyanaz a fegyver kétszer: ismétlés", ArenaRules.DeployRepeats(new[] { "knife", "deagle", "ak47", "ak47" }), "");
 Check("elővétel: a fegyverről késre és vissza: ismétlés (a fegyver kétszer)", ArenaRules.DeployRepeats(new[] { "ak47", "knife", "ak47" }), "");
 Check("elővétel: kis- és nagybetű mindegy", ArenaRules.DeployRepeats(new[] { "AK47", "ak47" }), "");
+{
+    var r = new Random(1);
+    Check("oldal: az élő győztes (T) T marad, az újraéledő ellenfél CT", ArenaRules.ATerrorist(2, true, 2, false, r) && ArenaRules.ATerrorist(2, true, 3, false, r), "");
+    Check("oldal: az élő győztes (CT) CT marad", !ArenaRules.ATerrorist(3, true, 3, false, r) && !ArenaRules.ATerrorist(3, true, 2, false, r), "");
+    Check("oldal: B az élő győztes, ő marad (CT → A a T)", ArenaRules.ATerrorist(3, false, 3, true, r) && !ArenaRules.ATerrorist(2, false, 2, true, r), "");
+    Check("oldal: két élő, különböző oldalon: mindketten maradnak", ArenaRules.ATerrorist(2, true, 3, true, r) && !ArenaRules.ATerrorist(3, true, 2, true, r), "");
+    Check("oldal: két újraéledő, különböző oldalon: maradnak", ArenaRules.ATerrorist(2, false, 3, false, r) && !ArenaRules.ATerrorist(3, false, 2, false, r), "");
+    var both = Enumerable.Range(0, 200).Select(_ => ArenaRules.ATerrorist(2, true, 2, true, r)).ToList();
+    Check("oldal: két élő ugyanazon az oldalon: véletlen, mindkét eset előfordul", both.Contains(true) && both.Contains(false), "");
+    var noTeam = Enumerable.Range(0, 200).Select(_ => ArenaRules.ATerrorist(1, false, 0, false, r)).ToList();
+    Check("oldal: nézőből/csapat nélkül: véletlen", noTeam.Contains(true) && noTeam.Contains(false), "");
+}
 Check("korai ismétlés: győztesnél 124 ms-nál kés, 514 ms-nál újra AK: hiba", ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "ak47"), (124, "knife"), (514, "ak47") }), "");
 Check("késői váltás: 1,7 mp-nél kés (a játékos maga): nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "awp"), (1765, "knife") }), "");
 Check("késői váltás és vissza (1,8 és 1,9 mp): nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (0, "ssg08"), (1703, "knife"), (1843, "ssg08") }), "");

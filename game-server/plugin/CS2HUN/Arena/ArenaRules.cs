@@ -38,6 +38,23 @@ internal static class ArenaRules
 
     // A TAB-on a pontszám (ArenaScoreboard.cs): 1000 − aréna (aréna 1: 999), így az 1-es aréna van felül; aréna nélkül 0.
     public const int ScoreBase = 1000;
+    // Az oldalak a párbajban (2026-12-11, a tulajdonos videója: győztesként az AK előkerül, majd ~0,45 mp múlva újra). A videón
+    // az első előhúzás még a régi oldal kesztyűjével megy, a második már az újéval: az élve maradt győztes oldalváltásakor
+    // (SwitchTeam, újraéledés nélkül) a játékos gépe a kéz modelljét később cseréli, és ezzel a fegyvert is újra előveszi.
+    // Ezért aki élve marad, marad a saját oldalán (az ellenfele kerül a másikra); ha mindkettő él, vagy egyik sem, és már
+    // különböző oldalon állnak, mindketten maradnak; különben véletlen. A csapat: 2 = T, 3 = CT. true: „A” lesz a T.
+    public static bool ATerrorist(int teamA, bool aliveA, int teamB, bool aliveB, Random rng)
+    {
+        var keepA = aliveA && Playing(teamA);
+        var keepB = aliveB && Playing(teamB);
+        // Két élő ugyanazon az oldalon: egyiküknek váltania kell, véletlen, melyiknek.
+        if (keepA && keepB && teamA == teamB) return rng.Next(2) == 0;
+        if (keepA) return teamA == 2;
+        if (keepB) return teamB != 2;
+        if (Playing(teamA) && Playing(teamB) && teamA != teamB) return teamA == 2;
+        return rng.Next(2) == 0;
+    }
+
     public static int ScoreboardScore(int arena) => arena is >= 1 and < 100 ? ScoreBase - arena : 0;
 
     // Az új pár arénája: a legkisebb sorszámú, amelyben nem folyik párbaj, és nem vár benne más győztes (a pár saját

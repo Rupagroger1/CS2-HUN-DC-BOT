@@ -570,6 +570,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           A mérés is pontosabb: hiba csak az 1 mp-en belüli ismétlés (`ArenaRules.DeployRepeatsEarly`); az 1 mp utáni
           (a játékos maga veszi elő a kést futáshoz) „saját váltás”-ként külön számolódik, és a naplósorban az is ott van,
           mi volt a kézben előtte.
+          **A győztes nem vált oldalt** (2026-12-11, a tulajdonos videója): győztesként az AK előkerült, ~0,45 mp múlva
+          eltűnt és újra előkerült, az első előhúzás még a régi oldal kesztyűjével, a második már az újéval. A szerver ezt
+          nem látja (egy `item_equip`), a játékos gépe a kéz modelljét az oldalváltás (`SwitchTeam` újraéledés nélkül)
+          után később cseréli, és ezzel a fegyvert is újra előveszi. Azóta aki élve marad, a saját oldalán marad, az ellenfele
+          kerül a másikra (`ArenaRules.ATerrorist`); ha mindketten élnek és egy oldalon állnak, véletlen, ki vált.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

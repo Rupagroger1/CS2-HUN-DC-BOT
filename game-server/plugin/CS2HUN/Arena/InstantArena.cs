@@ -753,8 +753,8 @@ public sealed partial class CS2HUNPlugin
         RememberOpponent(b, a);
         ResetDamageRecords(playerA);
         ResetDamageRecords(playerB);
-        // Az egyik T, a másik CT (véletlenül), a saját kezdőpontjukon.
-        var aIsT = Random.Shared.Next(2) == 0;
+        // Az egyik T, a másik CT, a saját kezdőpontjukon. Az élve maradt győztes nem vált oldalt (ArenaRules.ATerrorist).
+        var aIsT = ArenaRules.ATerrorist((int)playerA.Team, playerA.PawnIsAlive, (int)playerB.Team, playerB.PawnIsAlive, Random.Shared);
         var teamA = aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist;
         var teamB = aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist;
         duel.LoadoutDelay = ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
