@@ -575,6 +575,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           nem látja (egy `item_equip`), a játékos gépe a kéz modelljét az oldalváltás (`SwitchTeam` újraéledés nélkül)
           után később cseréli, és ezzel a fegyvert is újra előveszi. Azóta aki élve marad, a saját oldalán marad, az ellenfele
           kerül a másikra (`ArenaRules.ATerrorist`); ha mindketten élnek és egy oldalon állnak, véletlen, ki vált.
+          **A győztes is újraéled** (2026-12-11, a tulajdonos második videója, am_winterbound, SSG 08 után M4A1-S-kör): a
+          győztesnél (oldalváltás nélkül) az M4A1-S előkerült, ~0,2 mp múlva a kéz eltűnt, és újra előkerült. A napló
+          szerint a szerver ekkor is egy elővételt látott (0 ismétlés): a második előhúzást a játékos gépe csinálja, ha egy
+          élő játékos kezéből a szerver elveszi a fegyvert és újat ad (sem az oldalváltás, sem az üres kéz kivétele nem
+          segített). Az újraéledő vesztesnél ez nem jött elő. Ezért a győztes is újraéled (`InstantArena.Place`: a régi
+          fegyverei rögtön elkerülnek, `Respawn`), és ugyanúgy kapja a tárgyakat, mint a vesztes; a tűzzár (`LockOldWeapons`)
+          megszűnt. A kesztyű-skines várakozás (0,4 mp) így a győztesre is számít. A naplóban továbbra is „élve maradt
+          győztesként” áll, és az, hogy mi volt a kezében az újraéledés előtt.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

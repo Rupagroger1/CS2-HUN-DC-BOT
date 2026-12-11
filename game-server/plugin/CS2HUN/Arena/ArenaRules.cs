@@ -187,9 +187,6 @@ internal static class ArenaRules
         return false;
     }
 
-    // Az élve maradt győztes régi fegyvereinek tűzzárja (InstantArena.Equip): a kiosztásig (késleltetés + tartalék), ütemben.
-    public static int AttackLockTicks(float delaySeconds, int tickRate = 64) => (int)Math.Ceiling(delaySeconds * tickRate) + 8;
-
     // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.
     public static int PickSpot(int count, int? lastIndex, Random rng)
     {
