@@ -762,10 +762,10 @@ public sealed partial class CS2HUNPlugin
         Place(playerB, arena, teamB, duel, a);
     }
 
-    // Újraéled-e a párbajra (nem élve maradt győztes), és van-e a skinpluginban kesztyű-skinje arra az oldalra. Ha a
-    // skinplugin nem olvasható, igen (a hosszabb várakozás biztonságos).
+    // Van-e a skinpluginban kesztyű-skinje arra az oldalra (a párbajra mindenki újraéled, az élve maradt győztes is: Place).
+    // Ha a skinplugin nem olvasható, igen (a hosszabb várakozás biztonságos).
     private static bool RespawnsWithGloves(CCSPlayerController player, CsTeam team) =>
-        !player.IsBot && !player.PawnIsAlive && WeaponPaintsBridge.GloveOf(player.Slot, team) is not (ushort)0;
+        !player.IsBot && WeaponPaintsBridge.GloveOf(player.Slot, team) is not (ushort)0;
 
     // A CS2 a kör végéig őrzi, ki kit mennyire sebzett (a játékos sebzésnaplója), és ebből ad assistot annak, aki
     // a halott játékost korábban legalább 40-nel megsebezte. A mi körünk nem ér véget, ezért egy korábbi ellenfél is
@@ -790,10 +790,19 @@ public sealed partial class CS2HUNPlugin
         var spot = spots[index];
         if (player.Team != team) player.SwitchTeam(team);
         _placeOnSpawn[id] = (arena, spot, duel, opponent);
+        // Az élve maradt győztes is újraéled, ugyanúgy, mint a vesztes (2026-12-11, a tulajdonos második videója: győztesként
+        // az M4A1-S előkerült, ~0,2 mp múlva a kéz eltűnt, és újra előkerült). A szerver ekkor is csak egy elővételt látott
+        // (item_equip: kés, M4A1-S; a mért kiosztásban 0 ismétlés): a második előhúzást a játékos gépe csinálja, amikor egy
+        // élő játékos kezéből a szerver elveszi a fegyvert és újat ad. Hogy oldalt váltott-e (#401), vagy üres kézzel várt
+        // (#400), nem számított. Az újraéledő vesztesnél ilyen nem jött: születéskor a gép mindent újrakezd, és a fegyver
+        // egyszer kerül elő. Ezért a győztes régi fegyverei most rögtön elkerülnek, és ő is újraéled: a két játékos útja egy.
         if (player.PawnIsAlive)
         {
-            // Élő játékos (a győztes): nem kell újraéleszteni, csak a helyére és felszerelni.
-            _equipAlive.Add(id);
+            _equipAlive[id] = player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
+            player.RemoveWeapons();
+            player.Respawn();
+            // Ha az élő test újraélesztése valamiért nem küldene player_spawn-t, a helyére tevés akkor is megtörténik
+            // (az Equip csak egyszer fut: a _placeOnSpawn bejegyzését az első hívás veszi ki).
             Server.NextFrame(() => ArenaSafely(() => Equip(player)));
         }
         else
@@ -825,18 +834,12 @@ public sealed partial class CS2HUNPlugin
         _duelTarget[ArenaId(player)] = target;
         _inBoxSince.Remove(ArenaId(player));
         pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
-        // A kés-őr naplójához: élve maradt győztes-e, és mi volt a kezében a kiosztás előtt.
-        var heldBefore = pawn.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
-        var alive = _equipAlive.Remove(ArenaId(player));
-        // A kör összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor).
-        // Újraéledő játékosnál nincs mit elvenni. Az élve maradt győztesnél (2026-12-11, a tulajdonos: „40-es pingnél
-        // többet csinálta”; a napló: csak győztesnél, a kiosztás után 124–469 ms-mal kés, majd újra a fegyver) a régi
-        // fegyverek eddig rögtön elkerültek, és a kéz a kiosztásig üres volt: ezalatt a játékos gépe (a ping miatt a még
-        // régi állapot szerint) a kést választotta. Most a régi fegyverek a kiosztásig nála maradnak, de nem lőnek
-        // (tűzzár, LockOldWeapons), és a GiveLoadout ugyanabban a szerverütemben veszi el őket, amelyben az újakat adja:
-        // a gép egyetlen állapotot kap (régi fegyver → új fegyver a kézben), üres kéz nélkül.
-        if (alive) LockOldWeapons(pawn, duel.LoadoutDelay);
-        else player.RemoveWeapons();
+        // A kés-őr naplójához: élve maradt győztes volt-e (Place: ő is újraéledt), és mi volt a kezében az újraéledés előtt.
+        var alive = _equipAlive.Remove(ArenaId(player), out var heldBefore);
+        heldBefore ??= "-";
+        // A kör összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor). Születéskor
+        // a szerver semmit nem ad; ha mégis lenne nála valami (pl. a pálya adta), az most elkerül.
+        player.RemoveWeapons();
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
         After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore)));
@@ -872,7 +875,7 @@ public sealed partial class CS2HUNPlugin
     // kés került elő. A szerver születéskor semmit nem ad (mp_*_default_* üres, a pálya game_player_equip-je kivéve), így
     // ha a tárgyak a „lastinv”-ek UTÁN érnek a géphez, a „lastinv”-nek nincs mire váltania: a teleport rögtön, a tárgyak
     // ArenaRules.LoadoutDelay múlva jönnek (a „lastinv” és a fegyverek ugyanazon a csatornán, sorban érnek oda). Az élve
-    // maradt győztes ugyanígy (a régi fegyverei az Equip-ben rögtön elkerülnek), így a két játékos egyszerre kap fegyvert.
+    // maradt győztes ugyanígy (a Place-ben ő is újraéled), így a két játékos egyszerre kap fegyvert.
     // A token: ha közben új helyre került (új Equip), ez a kiosztás elmarad.
     private void GiveLoadout(CCSPlayerController player, ArenaDuel duel, long token, bool alive, string heldBefore)
     {
@@ -886,8 +889,6 @@ public sealed partial class CS2HUNPlugin
         _inEquip = true;
         try
         {
-            // Élve maradt győztes: a régi fegyverek most, az újakkal egy ütemben mennek el (lásd Equip).
-            if (alive) player.RemoveWeapons();
             // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
             foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife))
             {
@@ -900,21 +901,6 @@ public sealed partial class CS2HUNPlugin
         }
         WatchDraw(player, duel, loadout);
         StartKnifeGuard(player, duel, loadout);
-    }
-
-    // Az élve maradt győztes régi fegyverei a kiosztásig nem lőnek (se elsődleges, se másodlagos támadás, a kés sem).
-    private static void LockOldWeapons(CCSPlayerPawn pawn, float delaySeconds)
-    {
-        if (pawn.WeaponServices is not { } services) return;
-        var until = Server.TickCount + ArenaRules.AttackLockTicks(delaySeconds);
-        foreach (var handle in services.MyWeapons)
-        {
-            if (handle.Value is not { IsValid: true } weapon) continue;
-            weapon.NextPrimaryAttackTick = Math.Max(weapon.NextPrimaryAttackTick, until);
-            weapon.NextSecondaryAttackTick = Math.Max(weapon.NextSecondaryAttackTick, until);
-            Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_nNextPrimaryAttackTick");
-            Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_nNextSecondaryAttackTick");
-        }
     }
 
     private readonly Dictionary<ulong, long> _equipToken = new();
@@ -1080,7 +1066,8 @@ public sealed partial class CS2HUNPlugin
     // Kés-őr napló (2026-12-06: élesben percenként 1–2 visszaváltás; ebből derül ki, mikor kerül kés a kézbe): ki, hány
     // ms-mal a kiosztás után, élve maradt győztesként vagy újraéledve, mi volt a kezében előtte, és milyen tárgyai vannak.
     // Percenként legfeljebb 15 sor.
-    private readonly HashSet<ulong> _equipAlive = new();
+    // Az élve maradt győztesek (Place → Equip), és mi volt a kezükben az újraéledés előtt.
+    private readonly Dictionary<ulong, string> _equipAlive = new();
     private readonly Dictionary<ulong, (long At, bool Alive, string HeldBefore)> _equipInfo = new();
     private long _knifeLogMinute;
     private int _knifeLogCount;

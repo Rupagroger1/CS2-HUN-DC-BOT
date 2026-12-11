@@ -1419,7 +1419,6 @@ Check("korai ismétlés: győztesnél 124 ms-nál kés, 514 ms-nál újra AK: hi
 Check("késői váltás: 1,7 mp-nél kés (a játékos maga): nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "awp"), (1765, "knife") }), "");
 Check("késői váltás és vissza (1,8 és 1,9 mp): nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (0, "ssg08"), (1703, "knife"), (1843, "ssg08") }), "");
 Check("rendes sorrend: nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "deagle"), (2, "ak47") }), "");
-Check("tűzzár: 0,2 mp → 13+8 ütem, 0,4 mp → 26+8", ArenaRules.AttackLockTicks(0.2f) == 21 && ArenaRules.AttackLockTicks(0.4f) == 34, "");
 
 // --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
 {
