@@ -620,6 +620,18 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('a top 3: Cili az élen, Discord-említéssel, ELO-val és ranggal (győzelem–vereség mérleg nélkül)',
       new RegExp(`^\` ?1\\.\` <@${cili.id}> · \\*\\*\\d+\\*\\* ELO · (Silver|Gold|Master|Distinguished|Legendary|Supreme|Global)`, 'm').test(top)
       && !/12–0/.test(top) && !/\p{Extended_Pictographic}/u.test(top + text), top);
+    {
+      const { playerLabel } = require(src('services/arenaServer.js'));
+      const left = { discordId: '999000000000000001', name: 'Kilépett_Béla', elo: 800 };
+      check('kilépett (nem tag) összekötött játékos: a neve, említés nélkül (nem „@ismeretlen-felhasználó”)',
+        playerLabel(left, () => false) === 'Kilépett\\_Béla' && playerLabel(left, () => true) === '<@999000000000000001>', playerLabel(left, () => false));
+      const realGuild = discord.client.guilds.cache.get(guildId);
+      const savedMember = realGuild.members.cache.get(cili.id);
+      realGuild.members.cache.delete(cili.id);
+      const topGone = (arena.buildView().embeds.at(-1).toJSON().fields ?? []).find((field) => field.name.startsWith('Toplista'))?.value ?? '';
+      realGuild.members.cache.set(cili.id, savedMember);
+      check('a kártyán: ha Cili nincs a szerveren, a neve áll, nem az említése', !topGone.includes(`<@${cili.id}>`) && /` ?1\.` Cili · /m.test(topGone), topGone);
+    }
     check('a kártya címe a weboldalra mutat (a teljes lista és a profilok)', embedJson.url === 'https://cs2hun.hu/1v1' && !/\/1v1 toplista/.test(text), JSON.stringify(embedJson.url));
     // 2026-12-04: a csatorna csak a kártyáé – top 10, a legutóbbi párbajok és számok (a „Tudnivalók” rész kérésre lekerült).
     const view = arena.buildView();

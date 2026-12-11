@@ -28,6 +28,7 @@ const {
   escapeMarkdown,
 } = require('discord.js');
 const { getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
+const { ensureMemberDirectory } = require('./memberDirectory');
 // A Discord „Unknown Message” hibakódja: az üzenetet törölték (csak ilyenkor kell új kártya).
 const UNKNOWN_MESSAGE = 10008;
 const INVALID_FORM_BODY = 50035;
@@ -183,9 +184,11 @@ function cleanName(name) {
   return escapeMarkdown(text);
 }
 
-// Egy toplistás játékos neve: az összekötött tag Discord-említéssel (nem pingel), a többiek a játékbeli nevükkel.
-function playerLabel(player) {
-  if (player?.discordId) return `<@${player.discordId}>`;
+// Egy toplistás játékos neve: az összekötött, a szerveren lévő tag Discord-említéssel (nem pingel), a többiek a játékbeli
+// nevükkel. 2026-12-11, a tulajdonos: akinél az említés csak „@ismeretlen-felhasználó” lenne (kilépett a szerverről, vagy a
+// bot nem ismeri), ott inkább a neve álljon, említés nélkül. isMember(discordId): true, ha biztosan tag.
+function playerLabel(player, isMember = () => true) {
+  if (player?.discordId && isMember(String(player.discordId))) return `<@${player.discordId}>`;
   return cleanName(player?.name) || 'Névtelen játékos';
 }
 
@@ -443,10 +446,13 @@ class ArenaServerService {
     const fields = [{ name: 'Csatlakozás · CS2 konzol (~)', value: `\`\`\`connect ${this.displayAddress}\`\`\`` }];
     if (this.ratings) {
       const board = this.board.top.length ? this.board.top : this.topThree;
+      // Csak a szerveren lévő (a bot által ismert, nem bot) tagot említjük; a többieknél a név áll.
+      const members = this.client?.guilds?.cache?.get?.(this.guildId)?.members?.cache;
+      const isMember = (id) => Boolean(members?.get?.(id) && !members.get(id).user?.bot);
       const top = board.slice(0, CARD_TOP).map((player, index) => {
         // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01); a rang a védett rang (arenaTiers.js).
         const tier = tierOf(player.elo, player.tier);
-        return `\`${String(index + 1).padStart(2, ' ')}.\` ${playerLabel(player)} · **${player.elo}** ELO · ${tier.name}`;
+        return `\`${String(index + 1).padStart(2, ' ')}.\` ${playerLabel(player, isMember)} · **${player.elo}** ELO · ${tier.name}`;
       });
       const minDuels = this.ratings.minDuels ?? 1;
       // Minimum nélkül (1 párbaj) nem kell magyarázni, mikor kerül fel valaki.
@@ -574,6 +580,8 @@ class ArenaServerService {
 
     const guild = this.client.guilds.cache.get(this.guildId);
     if (!guild) return { status: 'missing_guild' };
+    // A toplista említéseihez a teljes taglista (memberDirectory: guildenként egy közös, ritkán frissülő lekérés).
+    await ensureMemberDirectory(guild).catch(() => false);
     const channel = guild.channels.cache.get(this.statusChannelId)
       ?? await Promise.resolve(guild.channels.fetch?.(this.statusChannelId)).catch(() => null);
     if (!channel?.isTextBased?.()) {
