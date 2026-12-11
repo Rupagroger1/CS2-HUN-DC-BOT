@@ -828,9 +828,15 @@ public sealed partial class CS2HUNPlugin
         // A kés-őr naplójához: élve maradt győztes-e, és mi volt a kezében a kiosztás előtt.
         var heldBefore = pawn.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
         var alive = _equipAlive.Remove(ArenaId(player));
-        // Az előző párbaj fegyverei rögtön elkerülnek (az élve maradt győztes ne lőhessen a régivel az új arénában); a kör
-        // összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor).
-        player.RemoveWeapons();
+        // A kör összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor).
+        // Újraéledő játékosnál nincs mit elvenni. Az élve maradt győztesnél (2026-12-11, a tulajdonos: „40-es pingnél
+        // többet csinálta”; a napló: csak győztesnél, a kiosztás után 124–469 ms-mal kés, majd újra a fegyver) a régi
+        // fegyverek eddig rögtön elkerültek, és a kéz a kiosztásig üres volt: ezalatt a játékos gépe (a ping miatt a még
+        // régi állapot szerint) a kést választotta. Most a régi fegyverek a kiosztásig nála maradnak, de nem lőnek
+        // (tűzzár, LockOldWeapons), és a GiveLoadout ugyanabban a szerverütemben veszi el őket, amelyben az újakat adja:
+        // a gép egyetlen állapotot kap (régi fegyver → új fegyver a kézben), üres kéz nélkül.
+        if (alive) LockOldWeapons(pawn, duel.LoadoutDelay);
+        else player.RemoveWeapons();
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
         After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore)));
@@ -876,10 +882,12 @@ public sealed partial class CS2HUNPlugin
         _equipToken.Remove(id);
         var loadout = duel.Loadout;
         _equipInfo[id] = (NowMs, alive, heldBefore);
-        StartDeployWatch(player, duel, alive);
+        StartDeployWatch(player, duel, alive, heldBefore);
         _inEquip = true;
         try
         {
+            // Élve maradt győztes: a régi fegyverek most, az újakkal egy ütemben mennek el (lásd Equip).
+            if (alive) player.RemoveWeapons();
             // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
             foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife))
             {
@@ -892,6 +900,21 @@ public sealed partial class CS2HUNPlugin
         }
         WatchDraw(player, duel, loadout);
         StartKnifeGuard(player, duel, loadout);
+    }
+
+    // Az élve maradt győztes régi fegyverei a kiosztásig nem lőnek (se elsődleges, se másodlagos támadás, a kés sem).
+    private static void LockOldWeapons(CCSPlayerPawn pawn, float delaySeconds)
+    {
+        if (pawn.WeaponServices is not { } services) return;
+        var until = Server.TickCount + ArenaRules.AttackLockTicks(delaySeconds);
+        foreach (var handle in services.MyWeapons)
+        {
+            if (handle.Value is not { IsValid: true } weapon) continue;
+            weapon.NextPrimaryAttackTick = Math.Max(weapon.NextPrimaryAttackTick, until);
+            weapon.NextSecondaryAttackTick = Math.Max(weapon.NextSecondaryAttackTick, until);
+            Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_nNextPrimaryAttackTick");
+            Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_nNextSecondaryAttackTick");
+        }
     }
 
     private readonly Dictionary<ulong, long> _equipToken = new();
@@ -1017,6 +1040,8 @@ public sealed partial class CS2HUNPlugin
         public int OtherKnives;
         // Ismételt elővétel az item_equip szerint (Arena/DeployWatch.cs).
         public int DeployRepeats;
+        // Késői ismétlés (1 mp után): a játékos saját váltása, nem hiba.
+        public int LateSwitches;
     }
 
     private readonly Dictionary<string, DrawStats> _drawStats = new();
@@ -1032,8 +1057,8 @@ public sealed partial class CS2HUNPlugin
     {
         foreach (var (map, stats) in _drawStats.OrderBy(x => x.Key))
         {
-            Logger.LogInformation("CS2HUN: előhúzás-összesítő: {Map}: {Equips} mért kiosztás, {Knife} kés a kézben, {Redraws} dupla előhúzás, {Repeats} ismételt elővétel (item_equip), {Other} kés máshonnan (a plugin indulása óta).",
-                map, stats.Equips, stats.KnifeFirst, stats.Redraws, stats.DeployRepeats, stats.OtherKnives);
+            Logger.LogInformation("CS2HUN: előhúzás-összesítő: {Map}: {Equips} mért kiosztás, {Knife} kés a kézben, {Redraws} dupla előhúzás, {Repeats} ismételt elővétel 1 mp-en belül (item_equip), {Late} saját váltás 1 mp után, {Other} kés máshonnan (a plugin indulása óta).",
+                map, stats.Equips, stats.KnifeFirst, stats.Redraws, stats.DeployRepeats, stats.LateSwitches, stats.OtherKnives);
         }
     }
 

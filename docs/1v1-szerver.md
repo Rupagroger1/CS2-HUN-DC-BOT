@@ -562,6 +562,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           váltás és vissza), a teljes sorrend a naplóba kerül ms-mal („dupla előhúzás (elővételek): … 0 ms knife, 0 ms deagle,
           0 ms ak47, 312 ms ak47 (élve maradt győztesként, kör: …)”), az első 6 kiosztás sorrendje mintaként ismétlés nélkül
           is; a percenkénti sorban és az előhúzás-összesítőben „N ismételt elővétel”.
+          **Győztesnél nincs üres kéz** (2026-12-11, a tulajdonos: „40-es pingnél többet csinálta”): a mai naplóban a
+          valódi ismétlés csak élve maradt győztesnél jött (124–469 ms-nál kés, majd újra a fegyver), mert a régi fegyverek
+          a helyére tevéskor elkerültek, és a kiosztásig üres kézzel a játékos gépe (a ping miatt a régi állapot szerint) a
+          kést választotta. Azóta a győztes régi fegyverei a kiosztásig nála maradnak tűzzárral (`LockOldWeapons`,
+          `ArenaRules.AttackLockTicks`), és a `GiveLoadout` ugyanabban az ütemben veszi el őket, amelyben az újakat adja.
+          A mérés is pontosabb: hiba csak az 1 mp-en belüli ismétlés (`ArenaRules.DeployRepeatsEarly`); az 1 mp utáni
+          (a játékos maga veszi elő a kést futáshoz) „saját váltás”-ként külön számolódik, és a naplósorban az is ott van,
+          mi volt a kézben előtte.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

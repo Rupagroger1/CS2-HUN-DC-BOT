@@ -25,6 +25,7 @@ public sealed partial class CS2HUNPlugin
         public long GiveAt;
         public bool Alive;
         public string Round = "";
+        public string HeldBefore = "-";
         public readonly List<(long Ms, string Item)> Items = new();
     }
 
@@ -33,11 +34,11 @@ public sealed partial class CS2HUNPlugin
     private int _deploySamplesLogged;
 
     // A GiveLoadout hívja, a tárgyak kiosztása ELŐTT (az item_equip a GiveNamedItem alatt is jöhet).
-    private void StartDeployWatch(CCSPlayerController player, ArenaDuel duel, bool alive)
+    private void StartDeployWatch(CCSPlayerController player, ArenaDuel duel, bool alive, string heldBefore)
     {
         if (player.IsBot) return;
         var id = ArenaId(player);
-        var seq = new DeploySequence { GiveAt = NowMs, Alive = alive, Round = duel.Round.Name };
+        var seq = new DeploySequence { GiveAt = NowMs, Alive = alive, Round = duel.Round.Name, HeldBefore = heldBefore };
         _deploySeq[id] = seq;
         After(DeployWatchMs / 1000f, () => ArenaSafely(() => FinishDeployWatch(player, id, seq)));
     }
@@ -54,11 +55,17 @@ public sealed partial class CS2HUNPlugin
     {
         if (!_deploySeq.TryGetValue(id, out var current) || !ReferenceEquals(current, seq)) return;
         _deploySeq.Remove(id);
-        var repeated = ArenaRules.DeployRepeats(seq.Items.Select(x => x.Item).ToList());
+        // Hiba csak az 1 mp-en belüli ismétlés; a későbbi a játékos saját váltása (pl. kés futáshoz), az csak számolva.
+        var repeated = ArenaRules.DeployRepeatsEarly(seq.Items);
         if (repeated)
         {
             _deployRepeats += 1;
             MapDraw().DeployRepeats += 1;
+        }
+        else if (ArenaRules.DeployRepeats(seq.Items.Select(x => x.Item).ToList()))
+        {
+            MapDraw().LateSwitches += 1;
+            return;
         }
         var sample = !repeated && _deploySamplesLogged < DeploySamples;
         if (sample) _deploySamplesLogged += 1;
@@ -66,8 +73,8 @@ public sealed partial class CS2HUNPlugin
         if (repeated && !DrawLogBudget()) return;
         var name = player.IsValid ? player.PlayerName : id.ToString();
         var order = seq.Items.Count == 0 ? "nem jött item_equip" : string.Join(", ", seq.Items.Select(x => $"{x.Ms} ms {x.Item}"));
-        Logger.LogInformation("CS2HUN: dupla előhúzás{Kind}: {Name} ({Map}): elővételek a kiosztás után: {Order} ({How}, kör: {Round}).",
-            repeated ? " (elővételek)" : " – minta, ismétlés nélkül", name, Server.MapName, order,
-            seq.Alive ? "élve maradt győztesként" : "újraéledve", seq.Round);
+        Logger.LogInformation("CS2HUN: dupla előhúzás{Kind}: {Name} ({Map}): elővételek a kiosztás után: {Order} ({How}, előtte a kézben: {Held}, kör: {Round}).",
+            repeated ? " (elővételek, 1 mp-en belül)" : " – minta, ismétlés nélkül", name, Server.MapName, order,
+            seq.Alive ? "élve maradt győztesként" : "újraéledve", seq.HeldBefore, seq.Round);
     }
 }

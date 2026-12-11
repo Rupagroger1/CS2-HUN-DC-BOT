@@ -155,6 +155,24 @@ internal static class ArenaRules
     public static bool DeployRepeats(IReadOnlyList<string> items) =>
         items.GroupBy(item => item, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1);
 
+    // Korai ismétlés (2026-12-11, a mai napló): a kiosztás után 1–2,5 mp-cel a játékos maga veszi elő a kést (futáshoz),
+    // majd vissza a fegyvert; ez nem hiba, de a fenti mérés ismétlésnek számolta. Hibának csak az számít, ha egy tárgy
+    // DeployEarlyMs-en belül kerül elő másodszor (a korábbi elővétele után, ugyanabban a sorban).
+    public const long DeployEarlyMs = 1000;
+
+    public static bool DeployRepeatsEarly(IReadOnlyList<(long Ms, string Item)> items, long earlyMs = DeployEarlyMs)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (ms, item) in items)
+        {
+            if (!seen.Add(item) && ms < earlyMs) return true;
+        }
+        return false;
+    }
+
+    // Az élve maradt győztes régi fegyvereinek tűzzárja (InstantArena.Equip): a kiosztásig (késleltetés + tartalék), ütemben.
+    public static int AttackLockTicks(float delaySeconds, int tickRate = 64) => (int)Math.Ceiling(delaySeconds * tickRate) + 8;
+
     // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.
     public static int PickSpot(int count, int? lastIndex, Random rng)
     {
