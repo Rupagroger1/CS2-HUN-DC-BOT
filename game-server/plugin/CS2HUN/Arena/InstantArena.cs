@@ -144,6 +144,8 @@ public sealed partial class CS2HUNPlugin
             NoScopeTick();
             // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
             ArenaSafely(CenterTick);
+            // Újraéledés idővonala képkockánként (DrawTimeline.cs).
+            ArenaSafely(TimelineTick);
         }).Invoke);
         RegisterEventHandler<EventPlayerDeath>((@event, _) =>
         {
@@ -190,6 +192,7 @@ public sealed partial class CS2HUNPlugin
                 ArenaSafely(() => LeaveArena(ArenaId(player)));
                 _scoreArena.Remove(ArenaId(player));
                 ForgetSpawnLook(ArenaId(player));
+                ForgetTimeline(ArenaId(player));
             }
             return HookResult.Continue;
         });
@@ -803,6 +806,8 @@ public sealed partial class CS2HUNPlugin
         var index = ArenaRules.PickSpot(spots.Count, lastIndex, Random.Shared);
         _lastSpot[id] = (arena.Number, ct, index);
         var spot = spots[index];
+        // Képkockánkénti idővonal a kiosztás utánig (DrawTimeline.cs).
+        StartTimeline(player, id, player.PawnIsAlive);
         if (player.Team != team) player.SwitchTeam(team);
         _placeOnSpawn[id] = (arena, spot, duel, opponent);
         // Az élve maradt győztes is újraéled, ugyanúgy, mint a vesztes (2026-12-11, a tulajdonos második videója: győztesként
@@ -816,6 +821,7 @@ public sealed partial class CS2HUNPlugin
             _equipAlive[id] = player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
             player.RemoveWeapons();
             player.Respawn();
+            MarkTimeline(id, "Respawn után");
             // Ha az élő test újraélesztése valamiért nem küldene player_spawn-t, a helyére tevés akkor is megtörténik
             // (az Equip csak egyszer fut: a _placeOnSpawn bejegyzését az első hívás veszi ki).
             Server.NextFrame(() => ArenaSafely(() => Equip(player)));
@@ -824,6 +830,7 @@ public sealed partial class CS2HUNPlugin
         {
             _equipAlive.Remove(id);
             player.Respawn();
+            MarkTimeline(id, "Respawn után");
         }
     }
 
@@ -831,6 +838,7 @@ public sealed partial class CS2HUNPlugin
     {
         var player = @event.Userid;
         if (player is not { IsValid: true } || !_placeOnSpawn.ContainsKey(ArenaId(player))) return;
+        MarkTimeline(ArenaId(player), "player_spawn");
         Server.NextFrame(() => ArenaSafely(() => Equip(player)));
     }
 
@@ -855,6 +863,7 @@ public sealed partial class CS2HUNPlugin
         // A kör összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor). Születéskor
         // a szerver semmit nem ad; ha mégis lenne nála valami (pl. a pálya adta), az most elkerül.
         player.RemoveWeapons();
+        MarkTimeline(ArenaId(player), "helyén");
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
         var placedAt = NowMs;
@@ -910,6 +919,7 @@ public sealed partial class CS2HUNPlugin
         var loadout = duel.Loadout;
         _equipInfo[id] = (NowMs, alive, heldBefore);
         StartDeployWatch(player, duel, alive, heldBefore);
+        MarkTimeline(id, "kiosztás", give: true);
         _inEquip = true;
         try
         {
@@ -923,6 +933,7 @@ public sealed partial class CS2HUNPlugin
         {
             _inEquip = false;
         }
+        MarkTimeline(id, "kiosztás után");
         WatchDraw(player, duel, loadout);
         StartKnifeGuard(player, duel, loadout);
     }
