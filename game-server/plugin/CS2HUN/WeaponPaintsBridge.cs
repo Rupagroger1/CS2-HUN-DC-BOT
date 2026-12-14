@@ -14,6 +14,7 @@ using System.Reflection;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Events;
 using CounterStrikeSharp.API.Modules.Utils;
+using CS2HUN.Arena;
 
 namespace CS2HUN;
 
@@ -127,6 +128,143 @@ internal static class WeaponPaintsBridge
         catch (Exception)
         {
             return null;
+        }
+    }
+
+    // A játékos kesztyűje a WeaponPaints szerint az adott oldalon: típus és festés (a GPlayerWeaponsInfo-ból, ahonnan a
+    // WeaponPaints is veszi). null: nincs kesztyűje ezen az oldalon. Ha a festése nem olvasható, Paint 0 (a döntés ekkor a
+    // WeaponPaints-re hagyja, ArenaRules.GloveAtSpawn).
+    public static ArenaRules.GloveLook? WantedGlove(int slot, CsTeam team)
+    {
+        if (GloveOf(slot, team) is not { } def || def == 0) return null;
+        try
+        {
+            if (MainType()?.GetField("GPlayerWeaponsInfo", Any)?.GetValue(null) is IDictionary players
+                && players[slot] is IDictionary teams && teams[team] is IDictionary weapons && weapons[(int)def] is { } info)
+            {
+                var type = info.GetType();
+                return new ArenaRules.GloveLook(def,
+                    type.GetProperty("Paint", Any)?.GetValue(info) is int paint ? paint : 0,
+                    type.GetProperty("Seed", Any)?.GetValue(info) is int seed ? seed : 0,
+                    type.GetProperty("Wear", Any)?.GetValue(info) is float wear ? wear : 0f);
+            }
+        }
+        catch (Exception)
+        {
+            // Lent: festés nélkül.
+        }
+        return new ArenaRules.GloveLook(def, 0, 0, 0f);
+    }
+
+    // A játékos ügynökmodellje a WeaponPaints szerint az adott oldalon, ahogy a WeaponPaints beállítaná
+    // („agents/models/….vmdl”, GivePlayerAgent); null: nincs (a játék adja a modellt).
+    public static string? WantedAgent(int slot, CsTeam team)
+    {
+        try
+        {
+            if (MainType()?.GetField("GPlayersAgent", Any)?.GetValue(null) is not IDictionary players || players[slot] is not { } agents) return null;
+            var type = agents.GetType();
+            // (string? CT, string? T): futás közben Item1 = CT, Item2 = T.
+            var model = type.GetField(team == CsTeam.CounterTerrorist ? "Item1" : "Item2")?.GetValue(agents) as string;
+            return string.IsNullOrEmpty(model) ? null : $"agents/models/{model}.vmdl";
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // A WeaponPaints születéskori lépései (OnPlayerSpawn: zenekészlet, ügynök, a következő képkockán kesztyű, kitűző), hogy
+    // a CS2HUN hívhassa őket egyenként (SpawnLook.cs).
+    public sealed class SpawnParts
+    {
+        public required BasePlugin Instance { get; init; }
+        public required BasePlugin.GameEventHandler<EventPlayerSpawn> Handler { get; init; }
+        public required Action<CCSPlayerController> MusicKit { get; init; }
+        public required Action<CCSPlayerController> Agent { get; init; }
+        public required Action<CCSPlayerController> Gloves { get; init; }
+        public required Action<CCSPlayerController> Pin { get; init; }
+        // A WeaponPaints OnPlayerSpawn-ja semmit nem csinál, ha a kés és a kesztyű is ki van kapcsolva a beállításában.
+        public required Func<bool> Enabled { get; init; }
+    }
+
+    private static SpawnParts? ResolveSpawnParts()
+    {
+        var main = MainType();
+        var instance = main?.GetProperty("Instance", Any)?.GetValue(null) as BasePlugin;
+        var spawn = main?.GetMethod("OnPlayerSpawn", Any, new[] { typeof(EventPlayerSpawn), typeof(GameEventInfo) });
+        var music = main?.GetMethod("GivePlayerMusicKit", Any, new[] { typeof(CCSPlayerController) });
+        var agent = main?.GetMethod("GivePlayerAgent", Any, new[] { typeof(CCSPlayerController) });
+        var gloves = main?.GetMethod("GivePlayerGloves", Any, new[] { typeof(CCSPlayerController) });
+        var pin = main?.GetMethod("GivePlayerPin", Any, new[] { typeof(CCSPlayerController) });
+        var config = main?.GetProperty("Config", Any);
+        if (instance == null || spawn == null || music == null || agent == null || gloves == null || pin == null || config == null) return null;
+        Action<CCSPlayerController> Bind(MethodInfo method) => method.IsStatic
+            ? (Action<CCSPlayerController>)Delegate.CreateDelegate(typeof(Action<CCSPlayerController>), method)
+            : (Action<CCSPlayerController>)Delegate.CreateDelegate(typeof(Action<CCSPlayerController>), instance, method);
+        bool Enabled()
+        {
+            var additional = config.GetValue(instance) is { } cfg ? cfg.GetType().GetProperty("Additional", Any)?.GetValue(cfg) : null;
+            if (additional == null) return true;
+            var type = additional.GetType();
+            return !(type.GetProperty("KnifeEnabled", Any)?.GetValue(additional) is false
+                && type.GetProperty("GloveEnabled", Any)?.GetValue(additional) is false);
+        }
+        return new SpawnParts
+        {
+            Instance = instance,
+            Handler = (BasePlugin.GameEventHandler<EventPlayerSpawn>)Delegate.CreateDelegate(
+                typeof(BasePlugin.GameEventHandler<EventPlayerSpawn>), instance, spawn),
+            MusicKit = Bind(music),
+            Agent = Bind(agent),
+            Gloves = Bind(gloves),
+            Pin = Bind(pin),
+            Enabled = Enabled,
+        };
+    }
+
+    // A WeaponPaints születéskori eseménykezelője ki, a lépései a CS2HUN-hoz (SpawnLook.cs). null: a WeaponPaints nem
+    // érhető el így (akkor a sajátja marad, a régi módon).
+    public static SpawnParts? TakeOverSpawn()
+    {
+        try
+        {
+            var parts = ResolveSpawnParts();
+            if (parts == null) return null;
+            parts.Instance.DeregisterEventHandler(parts.Handler, HookMode.Post);
+            // Ellenőrzés: a CounterStrikeSharp az eseménykezelőket a kezelő szerint tartja nyilván (BasePlugin.Handlers).
+            return parts.Instance.Handlers.ContainsKey(parts.Handler) ? null : parts;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // Még ugyanaz a WeaponPaints fut-e, amelyiktől átvettük (újratöltés után az új a sajátját futtatná, a régi már nem él).
+    public static bool StillCurrent(SpawnParts parts)
+    {
+        try
+        {
+            return ReferenceEquals(MainType()?.GetProperty("Instance", Any)?.GetValue(null), parts.Instance);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    // A WeaponPaints születéskori eseménykezelője vissza (a CS2HUN leállásakor), ha a WeaponPaints még ugyanaz.
+    public static void GiveBackSpawn(SpawnParts parts)
+    {
+        try
+        {
+            if (MainType()?.GetProperty("Instance", Any)?.GetValue(null) is not BasePlugin current || !ReferenceEquals(current, parts.Instance)) return;
+            if (!parts.Instance.Handlers.ContainsKey(parts.Handler)) parts.Instance.RegisterEventHandler(parts.Handler, HookMode.Post);
+        }
+        catch (Exception)
+        {
+            // Leálláskor: nincs mit tenni.
         }
     }
 

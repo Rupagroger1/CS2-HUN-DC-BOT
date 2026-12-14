@@ -238,6 +238,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         UnloadGeoIp();
         SaveWeaponPrefsIfPending();
+        // A WeaponPaints születéskori kezelőjét visszaadja (SpawnLook.cs), hogy a CS2HUN nélkül is a régi módon működjön.
+        GiveBackSpawnLook();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;

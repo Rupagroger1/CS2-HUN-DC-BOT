@@ -26,6 +26,8 @@ public sealed partial class CS2HUNPlugin
         public bool Alive;
         public string Round = "";
         public string HeldBefore = "-";
+        // A születéskori kesztyű-döntés (SpawnLook.cs), hogy egy ismétlésnél látsszon, mi történt a kesztyűvel.
+        public string Glove = "-";
         public readonly List<(long Ms, string Item)> Items = new();
     }
 
@@ -38,7 +40,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (player.IsBot) return;
         var id = ArenaId(player);
-        var seq = new DeploySequence { GiveAt = NowMs, Alive = alive, Round = duel.Round.Name, HeldBefore = heldBefore };
+        var seq = new DeploySequence { GiveAt = NowMs, Alive = alive, Round = duel.Round.Name, HeldBefore = heldBefore, Glove = SpawnLookName(id) };
         _deploySeq[id] = seq;
         After(DeployWatchMs / 1000f, () => ArenaSafely(() => FinishDeployWatch(player, id, seq)));
     }
@@ -73,8 +75,8 @@ public sealed partial class CS2HUNPlugin
         if (repeated && !DrawLogBudget()) return;
         var name = player.IsValid ? player.PlayerName : id.ToString();
         var order = seq.Items.Count == 0 ? "nem jött item_equip" : string.Join(", ", seq.Items.Select(x => $"{x.Ms} ms {x.Item}"));
-        Logger.LogInformation("CS2HUN: dupla előhúzás{Kind}: {Name} ({Map}): elővételek a kiosztás után: {Order} ({How}, előtte a kézben: {Held}, kör: {Round}).",
+        Logger.LogInformation("CS2HUN: dupla előhúzás{Kind}: {Name} ({Map}): elővételek a kiosztás után: {Order} ({How}, előtte a kézben: {Held}, kör: {Round}, kesztyű: {Glove}).",
             repeated ? " (elővételek, 1 mp-en belül)" : " – minta, ismétlés nélkül", name, Server.MapName, order,
-            seq.Alive ? "élve maradt győztesként" : "újraéledve", seq.HeldBefore, seq.Round);
+            seq.Alive ? "élve maradt győztesként" : "újraéledve", seq.HeldBefore, seq.Round, seq.Glove);
     }
 }
