@@ -184,12 +184,13 @@ function cleanName(name) {
   return escapeMarkdown(text);
 }
 
-// Egy toplistás játékos neve: az összekötött, a szerveren lévő tag Discord-említéssel (nem pingel), a többiek a játékbeli
-// nevükkel. 2026-12-11, a tulajdonos: akinél az említés csak „@ismeretlen-felhasználó” lenne (kilépett a szerverről, vagy a
-// bot nem ismeri), ott inkább a neve álljon, említés nélkül. isMember(discordId): true, ha biztosan tag.
-function playerLabel(player, isMember = () => true) {
-  if (player?.discordId && isMember(String(player.discordId))) return `<@${player.discordId}>`;
-  return cleanName(player?.name) || 'Névtelen játékos';
+// Egy toplistás játékos neve, mindig sima szövegként (említés nélkül). 2026-12-11/14, a tulajdonos: a kártyán (embedben)
+// az említést a Discord csak akkor írja ki névvel, ha az olvasó gépe már ismeri az illetőt; különben
+// „@ismeretlen-felhasználó” látszik, a szerveren lévő tagnál is. Ezért az összekötött tagnál a szerverbeli neve
+// (displayName), ha a bot ismeri, különben (és a többieknél) a játékbeli név. nameOf(discordId): a szerverbeli név vagy null.
+function playerLabel(player, nameOf = () => null) {
+  const discordName = player?.discordId ? nameOf(String(player.discordId)) : null;
+  return cleanName(discordName) || cleanName(player?.name) || 'Névtelen játékos';
 }
 
 function formatDuration(seconds) {
@@ -446,13 +447,16 @@ class ArenaServerService {
     const fields = [{ name: 'Csatlakozás · CS2 konzol (~)', value: `\`\`\`connect ${this.displayAddress}\`\`\`` }];
     if (this.ratings) {
       const board = this.board.top.length ? this.board.top : this.topThree;
-      // Csak a szerveren lévő (a bot által ismert, nem bot) tagot említjük; a többieknél a név áll.
+      // Az összekötött tag szerverbeli neve (a bot taglistájából), említés helyett.
       const members = this.client?.guilds?.cache?.get?.(this.guildId)?.members?.cache;
-      const isMember = (id) => Boolean(members?.get?.(id) && !members.get(id).user?.bot);
+      const nameOf = (id) => {
+        const member = members?.get?.(id);
+        return member && !member.user?.bot ? (member.displayName ?? member.user?.globalName ?? member.user?.username ?? null) : null;
+      };
       const top = board.slice(0, CARD_TOP).map((player, index) => {
         // A győzelem–vereség mérleg nem jelenik meg (a tulajdonos döntése, 2026-11-01); a rang a védett rang (arenaTiers.js).
         const tier = tierOf(player.elo, player.tier);
-        return `\`${String(index + 1).padStart(2, ' ')}.\` ${playerLabel(player, isMember)} · **${player.elo}** ELO · ${tier.name}`;
+        return `\`${String(index + 1).padStart(2, ' ')}.\` ${playerLabel(player, nameOf)} · **${player.elo}** ELO · ${tier.name}`;
       });
       const minDuels = this.ratings.minDuels ?? 1;
       // Minimum nélkül (1 párbaj) nem kell magyarázni, mikor kerül fel valaki.
