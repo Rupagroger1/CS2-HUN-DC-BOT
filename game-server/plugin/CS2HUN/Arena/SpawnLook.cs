@@ -152,6 +152,23 @@ public sealed partial class CS2HUNPlugin
         parts.Pin(player);
     }
 
+    // Az ügynökmodell rögtön az újraélesztés után, ugyanabban a szerver-képkockában (Place, a Respawn után). A játék a
+    // születéskor a csapat alapmodelljét teszi a testre, a WeaponPaints csak a következő képkockán az ügynököt: a játékos
+    // gépe így minden életben egy modellcserét (ügynök → alap → ügynök) kap, és a kezet (amit a modellből épít) újraépítheti.
+    // Ha a csere már a Respawn alatt megtörtént, itt még ugyanabban a képkockában visszakerül az ügynök (és a beépített
+    // kesztyű rejtése), így a gép nem lát cserét; a WeaponPaints következő képkockás SetModel-je ekkor már ugyanarra a
+    // modellre állít. Ha a játék később cserél, ez nem árt (a képkockánkénti idővonal mutatja: DrawTimeline.cs).
+    private void SpawnLookNow(CCSPlayerController player, ulong id)
+    {
+        if (_spawnLook is not { } parts || !player.IsValid || player.IsBot || !player.PawnIsAlive || !parts.Enabled()) return;
+        if (player.PlayerPawn.Value is not { IsValid: true } pawn) return;
+        var agent = WeaponPaintsBridge.WantedAgent(player.Slot, player.Team);
+        if (agent == null || ArenaRules.SameModel(agent, ModelOf(pawn))) return;
+        pawn.SetModel(agent);
+        if (WeaponPaintsBridge.WantedGlove(player.Slot, player.Team) is not null) HideModelGloves(pawn);
+        MarkTimeline(id, "ügynök rögtön");
+    }
+
     private void ApplySpawnLook(CCSPlayerController player, ulong id, long serial, ArenaRules.GloveStep step,
         ArenaRules.WornGlove worn, ArenaRules.GloveLook? wanted, string why, string modelAtSpawn, ulong? maskAtSpawn)
     {

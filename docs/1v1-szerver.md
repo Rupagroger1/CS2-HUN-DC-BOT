@@ -614,6 +614,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           testre, így minden második életben az alapmodell maradt. Mindkettő javítva (2026-12-14 este): a döntés a
           tulajdonságok darabszámán és a saját feljegyzésen múlik, az ügynök mindig, és egyik döntésnél sincs 0,4 mp-nél
           hosszabb várakozás (a tulajdonos: „A szerver értelme és az egyedisége még mindig a pörgős gyors körök”).
+          **Ügynök rögtön** (2026-12-14 este, `SpawnLookNow`): a játék születéskor a csapat alapmodelljét teszi a testre, a
+          WeaponPaints csak a következő képkockán az ügynököt, így a játékos gépe minden életben modellcserét kapott (ügynök →
+          alap → ügynök), és a kezet, amit a modellből épít, újraépíthette. Ezért a Respawn után, még ugyanabban a
+          képkockában visszakerül az ügynök (és kesztyű-skinnél a beépített kesztyű rejtése); a botos próbán (4 bot,
+          am_winterbound) a szerver kiosztásonként egy elővételt mutatott (DEPLOY, ~1 mp múlva IDLE), modell- és
+          kesztyűváltás nélkül – a botokra a WeaponPaints nem tesz skint, kesztyűt, ügynököt.
           **Idővonal** (`Arena/DrawTimeline.cs`): a helyére tevéstől a kiosztás utáni 1,5 mp-ig minden szerver-képkockán
           feljegyzi, amiből a játékos gépe a kezet és a fegyvert építi (modell, testrész-maszk, kesztyű és a váltás-számlálója,
           a tárgyak száma, a kézben lévő fegyver és az elővételi állapota: `m_iWeaponGameplayAnimState` + időbélyeg); csak a
