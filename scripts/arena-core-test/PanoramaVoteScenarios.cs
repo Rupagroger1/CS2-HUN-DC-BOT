@@ -13,6 +13,8 @@ namespace FakeRtv
     internal sealed class PluginState
     {
         public bool EofVoteHappening { get; set; }
+        public bool MapChangeScheduled { get; set; }
+        public bool RtvVoteHappening { get; set; }
     }
 
     // A RockTheVote pályaváltója: a nyertes pálya a pályaváltásig (az új pálya indulásakor üres).
@@ -76,6 +78,18 @@ namespace FakeRtv
         public CustomHud Hud => _customHud;
         public List<string> CurrentOptions => _currentVoteOptions;
         public bool? LastIsRtv { get; private set; }
+        public PluginState State => _pluginState;
+        // A valódi RockTheVote StartVote(isRtv)-je (a pálya végi szavazás indítása); ha fut már szavazás, nem csinál semmit.
+        public bool FailStart { get; set; }
+        public int StartCalls { get; private set; }
+
+        public void StartVote(bool isRtv)
+        {
+            StartCalls += 1;
+            if (FailStart) throw new InvalidOperationException("kamu hiba");
+            if (_pluginState.EofVoteHappening) return;
+            StartVote(new[] { "redline", "am_water", "Maradjon ez a pálya (+15 perc)" }, isRtv, panorama: false);
+        }
 
         public void StartVote(IEnumerable<string> options, bool isRtv, bool panorama = true)
         {
@@ -119,6 +133,16 @@ namespace FakeRtv
             _playerVotes[player.Slot] = mapName;
             Votes[mapName] += 1;
         }
+    }
+
+    // A szavazás állapota megvan, de StartVote(bool) nincs (másik RockTheVote-változat).
+    internal sealed class NoStartManager
+    {
+        private readonly PluginState _pluginState = new();
+        private readonly ChangeMapManager _changeMapManager = new();
+        private readonly Dictionary<int, string> _playerVotes = new();
+        public ISet<int> VotedPlayers { get; } = new HashSet<int>();
+        public bool Touch => _pluginState.EofVoteHappening || _changeMapManager.NextMap != null || _playerVotes.Count > 0;
     }
 
     internal sealed class OtherManager

@@ -67,8 +67,14 @@ public sealed class ArenaConfig
     // vissza lehessen választani”). A szavazást a RockTheVote tartja (a telepítő beállítja: ForceMapChange false, így a
     // pálya idejének végén indul); a plugin addig megállítja az arénát (a párbajok döntetlenül véget érnek, új nem indul).
     // Ha a „Maradjon ez a pálya” nyer, a RockTheVote 15 perccel megnöveli a pálya idejét, és az aréna megy tovább. Ha
-    // ennyi mp alatt sem jön pályaváltás (pl. nincs fent a RockTheVote), a plugin zárja le a pályát (mint eddig).
+    // ennyi mp alatt sem jön pályaváltás (pl. nincs fent a RockTheVote), a plugin vált egy másik pályára a szavazás listájából
+    // (2026-12-14 előtt csak lezárta a kört, és a CS2 ugyanazt a pályát töltötte be újra); ha nincs lista, lezárja a kört.
     [JsonPropertyName("MapVoteWaitSeconds")] public int MapVoteWaitSeconds { get; set; } = 60;
+
+    // Ha a pálya ideje lejárt, de a RockTheVote ennyi mp alatt sem indította el a szavazást, a plugin indítja (a RockTheVote
+    // saját StartVote-jával; Arena/MapVotePause.cs, KickMapVote). 2026-12-14: a RockTheVote időzítője órákon át nem indított
+    // szavazást, és ugyanaz a pálya ment újra és újra („nem sikerült pályát választaniuk a játékosoknak”). 0 = azonnal.
+    [JsonPropertyName("MapVoteStartSeconds")] public int MapVoteStartSeconds { get; set; } = 5;
 
     // Ha a szavazáson új pálya nyert (az !rtv-n vagy a pálya idejének végén), az aréna a pályaváltásig áll, és aki szavazott,
     // nem mozoghat (2026-12-10, a tulajdonos: „aki hamarább választ az pedig ne tudjon mozogni a pályaválasztásig”; a
