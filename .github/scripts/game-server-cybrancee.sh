@@ -2005,6 +2005,7 @@ console_report() {
     show_cs2hun_lines "$content"
     show_brand_lines "$content"
     show_draw_lines "$content"
+    show_vote_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
 
@@ -2058,6 +2059,24 @@ show_draw_lines() {
   echo "  ${totals:-nincs percenkénti mérés}"
   [[ -n "$lines" ]] || return 0
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
+}
+
+# A pályaszavazás és a pályaváltások a mai naplóból (2026-12-14, a tulajdonos: „nem sikerült pályát választaniuk a
+# játékosoknak”): a pályák indulása sorban (a pálya eleji „felszerelés-osztói” sor), a CS2HUN szavazással kapcsolatos
+# sorai (az idő vége, !rtv, a szavazás vége, elmaradt pályaváltás) és a RockTheVote saját sorai.
+show_vote_lines() {
+  local starts lines
+  starts="$(grep -F 'a pálya felszerelés-osztói' <<<"$1" \
+    | sed -E 's/^([0-9-]+ )?([0-9]{2}:[0-9]{2}).*CS2HUN: ([^:]+):.*/\2 \3/' | tail -n 30 | paste -sd ',' - | sed 's/,/, /g' || true)"
+  lines="$(grep -E 'CS2HUN: (a pálya ideje|pályaszavazás|a szavazás|kattintható szavazás|a pályaszavazás|aréna: egy játékos|aréna: pályaváltás|aréna: a pályaváltás|aréna: a\(z\) .* pályán)|plugin:[^ ]*([Rr]ock[Tt]he[Vv]ote|[Rr][Tt][Vv])' <<<"$1" \
+    | tail -n 60 || true)"
+  echo "--- Pályaszavazás és pályaváltás (a mai napló)"
+  echo "  Pályaindulások (UTC): ${starts:-nincs}"
+  if [[ -z "$lines" ]]; then
+    echo "  (nincs szavazással kapcsolatos sor a mai naplóban)"
+    return 0
+  fi
+  sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | cut -c1-400 | sed 's/^/  | /'
 }
 
 status() {
