@@ -136,9 +136,16 @@ internal static class ArenaRules
     public readonly record struct GloveLook(ushort Def, int Paint, int Seed, float Wear);
 
     // A testen lévő kesztyű (CCSPlayerPawn.m_EconGloves): típus, tárgy-azonosító, fiók (a játékos saját, Steames kesztyűjén
-    // ott a fiókja; a WeaponPaints-é 0), kész-e, és a festés tulajdonságai (NetworkedDynamicAttributes, sorrendben).
-    public readonly record struct WornGlove(ushort Def, ulong ItemId, uint AccountId, bool Initialized,
-        IReadOnlyList<(ushort Index, float Value)> Attributes);
+    // ott a fiókja; a WeaponPaints-é 0), kész-e, és hány festés-tulajdonsága van (NetworkedDynamicAttributes). A tulajdonságok
+    // értékét a CounterStrikeSharp nem tudja kiolvasni (a NetworkedVector csak CHandle-t ad vissza, minden mást kivétellel
+    // dob: 2026-12-14 este így lett minden újraéledés „nincs kesztyű” → újraírva), ezért csak a darabszámuk.
+    public readonly record struct WornGlove(ushort Def, ulong ItemId, uint AccountId, bool Initialized, int Attributes);
+
+    // Amit a WeaponPaints legutóbb ráírt, ahogy fél másodperccel utána a testen mértük: ez a tárgy (típus, tárgy-azonosító,
+    // tulajdonságok száma) ezzel a kinézettel. Ha a következő születéskor ugyanez a tárgy van rajta, és ugyanez a kinézet
+    // jár, akkor senki nem nyúlt hozzá: a kesztyű a jó (ezt a WeaponPaints újabb változata is írja: „the pawn keeps it
+    // across respawns”).
+    public readonly record struct GloveRecord(ushort Def, ulong ItemId, int Attributes, GloveLook Look);
 
     // Mi változott a testen az előző újraéledés vége óta: semmi; csak a testrész-beállítás (a modell beépített kesztyűjét
     // rejtő first_or_third_person, a testrész-maszkban); vagy a modell (oldalváltás, ügynök), illetve nem tudjuk.
@@ -151,50 +158,34 @@ internal static class ArenaRules
     // és testrész-beállítással: nem nyúlunk hozzá. KeepHands: a jó kesztyű, ugyanaz a modell, de a testrész-beállítás
     // visszaállt: a beépített kesztyű újra rejtve (first_or_third_person 1), a kesztyű marad (ahogy a ready-up plugin teszi
     // a már rajta lévő kesztyűnél: „Already on: only the default-gloves bodygroup”). KeepNewModel: a jó kesztyű van rajta,
-    // de a modell más lett (oldalváltás, ügynök): a kesztyű marad (ugyanaz a tárgy), a beépített rejtve; a kezet a gép a
-    // modellváltáskor magától újraépíti, a születéskor, jóval a fegyverek előtt (a WeaponPaints és a ready-up is
-    // modellváltással kényszeríti ki a kesztyű újraépítését). Apply: más kesztyű jár (első újraéledés, másik oldal más
-    // kesztyűvel, új választás): a WeaponPaints írja újra, a régi módon. Strip: ezen az oldalon nincs kesztyűje, de a
-    // WeaponPaints festett kesztyűje van rajta: a WeaponPaints veszi le a festést, a régi módon.
+    // de a modell más lett (oldalváltás, ügynök): a kesztyű marad (ugyanaz a tárgy), a beépített rejtve. Apply: más kesztyű
+    // jár, vagy nem tudjuk (első újraéledés, másik oldal más kesztyűvel, új választás): a WeaponPaints írja újra, a régi
+    // módon. Strip: ezen az oldalon nincs kesztyűje, de a WeaponPaints festett kesztyűje van rajta: a WeaponPaints veszi le
+    // a festést, a régi módon.
     public enum GloveStep { None, Keep, KeepHands, KeepNewModel, Apply, Strip }
 
-    // A „set item texture prefab / seed / wear” tulajdonság sorszáma (items_game). A WeaponPaints ebben a sorrendben írja.
-    public const ushort GlovePaintAttribute = 6, GloveSeedAttribute = 7, GloveWearAttribute = 8;
+    // A testen még az a tárgy van-e, amit a WeaponPaints legutóbb ráírt, és ugyanez a kinézet jár-e most is.
+    public static bool StillWears(WornGlove worn, GloveRecord? record, GloveLook look) =>
+        record is { } r && r.Look == look && look.Paint > 0 && worn.Def == look.Def && worn.Def == r.Def
+        && worn.ItemId != 0 && worn.ItemId == r.ItemId && worn.Initialized && worn.Attributes > 0 && worn.Attributes == r.Attributes;
 
-    // A testen lévő kesztyű pontosan az, ami jár-e (típus, kész, van tárgy-azonosítója, festés, minta, kopás).
-    public static bool WearsLook(WornGlove worn, GloveLook look)
-    {
-        if (worn.Def != look.Def || !worn.Initialized || worn.ItemId == 0 || look.Paint <= 0) return false;
-        float? Find(ushort index)
-        {
-            foreach (var (i, value) in worn.Attributes)
-            {
-                if (i == index) return value;
-            }
-            return null;
-        }
-        var paint = Find(GlovePaintAttribute);
-        var seed = Find(GloveSeedAttribute);
-        var wear = Find(GloveWearAttribute);
-        if (paint is null || seed is null || wear is null)
-        {
-            // Ha a sorszámok mások lennének: a WeaponPaints sorrendje szerint (festés, minta, kopás).
-            if (worn.Attributes.Count != 3) return false;
-            (paint, seed, wear) = (worn.Attributes[0].Value, worn.Attributes[1].Value, worn.Attributes[2].Value);
-        }
-        return paint.Value == look.Paint && seed.Value == look.Seed && Math.Abs(wear.Value - look.Wear) < 1e-6f;
-    }
+    // Fél másodperccel a WeaponPaints írása után: ha a testen a várt típusú, kész, festett kesztyű van, ez a feljegyzés
+    // (különben nincs: a következő születéskor újraírja).
+    public static GloveRecord? RecordAfterWrite(WornGlove worn, GloveLook? look) =>
+        look is { } l && l.Paint > 0 && worn.Def == l.Def && worn.ItemId != 0 && worn.Initialized && worn.Attributes > 0
+            ? new GloveRecord(worn.Def, worn.ItemId, worn.Attributes, l)
+            : null;
 
     // A WeaponPaints-é a testen lévő kesztyű (típusa van, fiókja nincs); a játékos saját, Steames kesztyűjén ott a fiókja.
     public static bool PluginGlove(WornGlove worn) => worn.Def != 0 && worn.AccountId == 0;
 
-    // A döntés újraéledéskor. wanted: a WeaponPaints szerint ezen az oldalon járó kesztyű (null: nincs). change: mi változott
-    // a testen az előző újraéledés vége óta (LookChangeAt).
-    public static GloveStep GloveAtSpawn(WornGlove worn, GloveLook? wanted, LookChange change)
+    // A döntés újraéledéskor. wanted: a WeaponPaints szerint ezen az oldalon járó kesztyű (null: nincs). record: amit a
+    // WeaponPaints legutóbb ráírt (null: nincs adat). change: mi változott a testen az előző újraéledés vége óta.
+    public static GloveStep GloveAtSpawn(WornGlove worn, GloveLook? wanted, GloveRecord? record, LookChange change)
     {
         // A WeaponPaints (build-466) levételkor csak a festést törli: ha az már nincs rajta, nincs mit levenni.
-        if (wanted is not { } look) return PluginGlove(worn) && worn.Attributes.Count > 0 ? GloveStep.Strip : GloveStep.None;
-        if (!WearsLook(worn, look)) return GloveStep.Apply;
+        if (wanted is not { } look) return PluginGlove(worn) && worn.Attributes > 0 ? GloveStep.Strip : GloveStep.None;
+        if (!StillWears(worn, record, look)) return GloveStep.Apply;
         return change switch
         {
             LookChange.Model => GloveStep.KeepNewModel,
@@ -203,19 +194,15 @@ internal static class ArenaRules
         };
     }
 
-    // Ha a kesztyű tényleg más lesz (Apply, Strip), a gép a kezet újraépíti, és ez a tulajdonos videóin a kesztyű
-    // írása után ~0,75 mp-cel lett kész (2026-12-11, 12-14: a második előhúzás mindig ~0,4 mp-cel az első után, az első a
-    // születés után 0,4 mp-cel). Ilyenkor a fegyverek ez után jönnek, mindkét játékosnál egyszerre. Ez csak akkor van, ha a
-    // kesztyű tényleg változik (első újraéledés, oldalváltás más kesztyűvel, új választás); a rendes újraéledésnél nem.
-    public const float GloveApplyLoadoutDelay = 1.0f;
-
-    // A fegyverek várakozása a születéskori kesztyű-döntés szerint (SpawnLook.cs): ha semmihez nem nyúlunk (Keep, None), a
-    // rendes LoadoutDelay; ha csak a testrészhez vagy a modell változott (KeepHands, KeepNewModel), GloveLoadoutDelay (a kéz
-    // a születéskor épül újra); ha a kesztyű tényleg más lesz (Apply, Strip), GloveApplyLoadoutDelay.
+    // A fegyverek várakozása a születéskori kesztyű-döntés szerint (SpawnLook.cs). A szerver lényege a pörgős, gyors kör
+    // (2026-12-14, a tulajdonos: „ezt a lassú fegyver elővételt pedig kerüljük el … A szerver értelme és az egyedisége még
+    // mindig a pörgős gyors körök”): sosem több, mint a #407 előtt volt. Ha a kesztyű marad (Keep, KeepHands, None), a rendes
+    // LoadoutDelay; ha a WeaponPaints írja újra vagy a modell változik (Apply, Strip, KeepNewModel), GloveLoadoutDelay (a
+    // WeaponPaints időzítői, 0,08 + 0,2 mp, ekkor már lefutottak). A #407 1 mp-es várakozása (Apply) visszavéve: a
+    // tulajdonos szerint lassú lett, és a második előhúzás így is megmaradt.
     public static float LoadoutDelayAfter(GloveStep step) => step switch
     {
-        GloveStep.Apply or GloveStep.Strip => GloveApplyLoadoutDelay,
-        GloveStep.KeepHands or GloveStep.KeepNewModel => GloveLoadoutDelay,
+        GloveStep.Apply or GloveStep.Strip or GloveStep.KeepNewModel => GloveLoadoutDelay,
         _ => LoadoutDelay,
     };
 

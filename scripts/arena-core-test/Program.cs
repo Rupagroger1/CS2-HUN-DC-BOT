@@ -1448,51 +1448,63 @@ Check("rendes sorrend: nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, stri
 }
 
 // --- Kesztyű újraéledéskor (ArenaRules.GloveAtSpawn; 2026-12-14, a tulajdonos két videója: vesztesként és győztesként is
-// kétszer került elő a fegyver; a WeaponPaints minden újraéledéskor új tárgy-azonosítóval újraírta a kesztyűt: SpawnLook.cs) ---
+// kétszer került elő a fegyver; a WeaponPaints minden újraéledéskor új tárgy-azonosítóval újraírta a kesztyűt: SpawnLook.cs).
+// A festés-tulajdonságokat a CounterStrikeSharp nem adja ki (csak a darabszámukat): a döntés a saját feljegyzésünkön múlik. ---
 {
-    const float frame = 1f / 64f;
     var look = new ArenaRules.GloveLook(5030, 10037, 412, 0.15f);
-    static ArenaRules.WornGlove Worn(ushort def, ulong id, uint account, bool init, params (ushort, float)[] attrs) => new(def, id, account, init, attrs);
-    var same = Worn(5030, 65590, 0, true, (6, 10037f), (7, 412f), (8, 0.15f));
-    var bare = Worn(0, 0, 0, false);
-    Check("kesztyű: a testen ugyanaz (típus, festés, minta, kopás) → rajta van", ArenaRules.WearsLook(same, look));
-    Check("kesztyű: más festés → nincs rajta", !ArenaRules.WearsLook(Worn(5030, 65590, 0, true, (6, 10038f), (7, 412f), (8, 0.15f)), look));
-    Check("kesztyű: más minta vagy kopás → nincs rajta",
-        !ArenaRules.WearsLook(Worn(5030, 65590, 0, true, (6, 10037f), (7, 413f), (8, 0.15f)), look)
-        && !ArenaRules.WearsLook(Worn(5030, 65590, 0, true, (6, 10037f), (7, 412f), (8, 0.2f)), look));
-    Check("kesztyű: más típus → nincs rajta", !ArenaRules.WearsLook(Worn(5027, 65590, 0, true, (6, 10037f), (7, 412f), (8, 0.15f)), look));
-    Check("kesztyű: festés nélkül (a WeaponPaints épp törölte) → nincs rajta", !ArenaRules.WearsLook(Worn(5030, 65590, 0, true), look));
-    Check("kesztyű: nem kész, vagy nincs tárgy-azonosítója → nincs rajta",
-        !ArenaRules.WearsLook(same with { Initialized = false }, look) && !ArenaRules.WearsLook(same with { ItemId = 0 }, look));
-    Check("kesztyű: a tulajdonság sorszáma számít, nem a helye", ArenaRules.WearsLook(Worn(5030, 65590, 0, true, (8, 0.15f), (6, 10037f), (7, 412f)), look));
-    Check("kesztyű: ha a sorszámok mások, a WeaponPaints sorrendje (festés, minta, kopás)",
-        ArenaRules.WearsLook(Worn(5030, 65590, 0, true, (60, 10037f), (61, 412f), (62, 0.15f)), look)
-        && !ArenaRules.WearsLook(Worn(5030, 65590, 0, true, (60, 412f), (61, 10037f), (62, 0.15f)), look));
-    Check("kesztyű: festés nélküli választásnál (0) sosem „rajta van” (a WeaponPaints dönt)", !ArenaRules.WearsLook(same, look with { Paint = 0 }));
+    var same = new ArenaRules.WornGlove(5030, 65590, 0, true, 3);
+    var bare = new ArenaRules.WornGlove(0, 0, 0, false, 0);
+    var record = new ArenaRules.GloveRecord(5030, 65590, 3, look);
+
+    Check("feljegyzés: a WeaponPaints írása után kész, festett, a várt típusú kesztyű → feljegyezve",
+        ArenaRules.RecordAfterWrite(same, look) == record);
+    Check("feljegyzés: ha az írás nem látszik (nincs festés, nem kész, más típus, nincs tárgy-azonosító) → nincs",
+        ArenaRules.RecordAfterWrite(same with { Attributes = 0 }, look) is null
+        && ArenaRules.RecordAfterWrite(same with { Initialized = false }, look) is null
+        && ArenaRules.RecordAfterWrite(same with { Def = 5027 }, look) is null
+        && ArenaRules.RecordAfterWrite(same with { ItemId = 0 }, look) is null
+        && ArenaRules.RecordAfterWrite(bare, look) is null);
+    Check("feljegyzés: festés nélküli választásnál (0) vagy kesztyű nélkül nincs (a WeaponPaints dönt)",
+        ArenaRules.RecordAfterWrite(same, look with { Paint = 0 }) is null && ArenaRules.RecordAfterWrite(same, null) is null);
+
+    Check("rajta van: ugyanaz a tárgy (típus, tárgy-azonosító, tulajdonságok) és ugyanaz a kinézet jár",
+        ArenaRules.StillWears(same, record, look));
+    Check("rajta van: nincs feljegyzés → nem tudjuk (újraírja)", !ArenaRules.StillWears(same, null, look));
+    Check("rajta van: más tárgy-azonosító (valaki újraírta), más típus, kevesebb tulajdonság, nem kész → nem",
+        !ArenaRules.StillWears(same with { ItemId = 65591 }, record, look)
+        && !ArenaRules.StillWears(same with { Def = 5027 }, record, look)
+        && !ArenaRules.StillWears(same with { Attributes = 0 }, record, look)
+        && !ArenaRules.StillWears(same with { Initialized = false }, record, look)
+        && !ArenaRules.StillWears(bare, record, look));
+    Check("rajta van: más festés, minta vagy kopás jár (új választás) → nem",
+        !ArenaRules.StillWears(same, record, look with { Paint = 10038 })
+        && !ArenaRules.StillWears(same, record, look with { Seed = 413 })
+        && !ArenaRules.StillWears(same, record, look with { Wear = 0.2f }));
     Check("kesztyű: a WeaponPaints-é (fiók nélkül), a játékos saját Steames kesztyűje nem",
         ArenaRules.PluginGlove(same) && !ArenaRules.PluginGlove(same with { AccountId = 123 }) && !ArenaRules.PluginGlove(bare));
 
     Check("kesztyű-döntés: ugyanaz, semmi nem változott → megtartva (senki nem nyúl hozzá)",
-        ArenaRules.GloveAtSpawn(same, look, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Keep);
+        ArenaRules.GloveAtSpawn(same, look, record, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Keep);
     Check("kesztyű-döntés: ugyanaz, a testrész-beállítás visszaállt → megtartva, a beépített kesztyű újra rejtve",
-        ArenaRules.GloveAtSpawn(same, look, ArenaRules.LookChange.Hands) == ArenaRules.GloveStep.KeepHands);
+        ArenaRules.GloveAtSpawn(same, look, record, ArenaRules.LookChange.Hands) == ArenaRules.GloveStep.KeepHands);
     Check("kesztyű-döntés: ugyanaz, új modell (oldalváltás, ügynök) → megtartva, új modellel",
-        ArenaRules.GloveAtSpawn(same, look, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.KeepNewModel);
+        ArenaRules.GloveAtSpawn(same, look, record, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.KeepNewModel);
     var other = look with { Paint = 10038 };
     Check("kesztyű-döntés: más kesztyű jár (új választás, másik oldal más kesztyűvel) → újraírva, bármi változott",
         new[] { ArenaRules.LookChange.None, ArenaRules.LookChange.Hands, ArenaRules.LookChange.Model }
-            .All(c => ArenaRules.GloveAtSpawn(same, other, c) == ArenaRules.GloveStep.Apply));
-    Check("kesztyű-döntés: nincs rajta kesztyű (első újraéledés, új pálya) → újraírva",
-        ArenaRules.GloveAtSpawn(bare, look, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.Apply);
+            .All(c => ArenaRules.GloveAtSpawn(same, other, record, c) == ArenaRules.GloveStep.Apply));
+    Check("kesztyű-döntés: nincs feljegyzés (első újraéledés, új pálya) → újraírva",
+        ArenaRules.GloveAtSpawn(same, look, null, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Apply
+        && ArenaRules.GloveAtSpawn(bare, look, null, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.Apply);
     Check("kesztyű-döntés: a játékos saját Steames kesztyűje van rajta, a WeaponPaints-é jár → újraírva",
-        ArenaRules.GloveAtSpawn(Worn(5034, 4_000_000_001, 99, true, (6, 10050f)), look, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Apply);
+        ArenaRules.GloveAtSpawn(new ArenaRules.WornGlove(5034, 4_000_000_001, 99, true, 1), look, record, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Apply);
     Check("kesztyű-döntés: nem jár kesztyű, a WeaponPaints festett kesztyűje van rajta → levéve",
-        ArenaRules.GloveAtSpawn(same, null, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Strip);
-    Check("kesztyű-döntés: nem jár kesztyű, a festés már lekerült → nincs teendő (nem vár hosszabban minden újraéledéskor)",
-        ArenaRules.GloveAtSpawn(Worn(5030, 65590, 0, true), null, ArenaRules.LookChange.None) == ArenaRules.GloveStep.None);
+        ArenaRules.GloveAtSpawn(same, null, record, ArenaRules.LookChange.None) == ArenaRules.GloveStep.Strip);
+    Check("kesztyű-döntés: nem jár kesztyű, a festés már lekerült → nincs teendő",
+        ArenaRules.GloveAtSpawn(same with { Attributes = 0 }, null, null, ArenaRules.LookChange.None) == ArenaRules.GloveStep.None);
     Check("kesztyű-döntés: nem jár kesztyű, a saját Steames kesztyűje vagy semmi sincs rajta → nincs teendő",
-        ArenaRules.GloveAtSpawn(same with { AccountId = 99 }, null, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.None
-        && ArenaRules.GloveAtSpawn(bare, null, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.None);
+        ArenaRules.GloveAtSpawn(same with { AccountId = 99 }, null, null, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.None
+        && ArenaRules.GloveAtSpawn(bare, null, null, ArenaRules.LookChange.Model) == ArenaRules.GloveStep.None);
 
     Check("változás: új ügynök, nincs előző adat vagy más modell → modell",
         ArenaRules.LookChangeAt(true, true, true, true) == ArenaRules.LookChange.Model
@@ -1501,24 +1513,14 @@ Check("rendes sorrend: nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, stri
     Check("változás: ugyanaz a modell, más testrész-maszk → testrész", ArenaRules.LookChangeAt(false, true, true, false) == ArenaRules.LookChange.Hands);
     Check("változás: ugyanaz a modell és a maszk → semmi", ArenaRules.LookChangeAt(false, true, true, true) == ArenaRules.LookChange.None);
 
-    // Több egymás utáni újraéledés ugyanazzal a kesztyűvel: csak az első írja a kesztyűt, utána mindig megtartja.
-    var lifeSteps = new List<ArenaRules.GloveStep>();
-    var onPawn = bare;
-    for (var life = 0; life < 6; life++)
-    {
-        var step = ArenaRules.GloveAtSpawn(onPawn, look, life == 0 ? ArenaRules.LookChange.Model : ArenaRules.LookChange.None);
-        lifeSteps.Add(step);
-        if (step == ArenaRules.GloveStep.Apply) onPawn = Worn(look.Def, 65578 + (ulong)life, 0, true, (6, look.Paint), (7, look.Seed), (8, look.Wear));
-    }
-    Check("kesztyű-döntés: 6 újraéledés ugyanazon az oldalon: az első újraírja, a többi megtartja",
-        lifeSteps[0] == ArenaRules.GloveStep.Apply && lifeSteps.Skip(1).All(st => st == ArenaRules.GloveStep.Keep), string.Join(",", lifeSteps));
-
-    // Újraéledések sora oldalváltással (a test a kesztyűt és a modellt megtartja, az oldalváltáskor a játék másik modellt
-    // ad): mit dönt, és mennyit várnak a fegyverek. Ugyanaz a kesztyű mindkét oldalon, majd oldalanként más kesztyű.
+    // Újraéledések sora, ahogy a SpawnLook csinálja: születéskor döntés, Apply-nál a WeaponPaints új tárgy-azonosítóval ír,
+    // fél másodperc múlva feljegyzés (RecordAfterWrite); megtartásnál a feljegyzés marad. A test a kesztyűt és a modellt
+    // megtartja, oldalváltáskor a játék másik modellt ad.
     List<(ArenaRules.GloveStep Step, float Delay)> Lives(ArenaRules.GloveLook tLook, ArenaRules.GloveLook ctLook, (bool Ct, bool MaskReset)[] lives)
     {
         var result = new List<(ArenaRules.GloveStep, float)>();
         var glove = bare;
+        ArenaRules.GloveRecord? written = null;
         (string Model, ulong Mask)? end = null;
         ulong nextId = 65578;
         foreach (var (ct, maskReset) in lives)
@@ -1528,38 +1530,41 @@ Check("rendes sorrend: nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, stri
             var known = end is not null;
             var change = ArenaRules.LookChangeAt(false, known, known && ArenaRules.SameModel(end!.Value.Model, model), known && end!.Value.Mask == mask);
             var wantedLook = ct ? ctLook : tLook;
-            var step = ArenaRules.GloveAtSpawn(glove, wantedLook, change);
+            var step = ArenaRules.GloveAtSpawn(glove, wantedLook, written, change);
             result.Add((step, ArenaRules.LoadoutDelayAfter(step)));
             if (step == ArenaRules.GloveStep.Apply)
-                glove = Worn(wantedLook.Def, nextId++, 0, true, (6, wantedLook.Paint), (7, wantedLook.Seed), (8, wantedLook.Wear));
+            {
+                glove = new ArenaRules.WornGlove(wantedLook.Def, nextId++, 0, true, 3);
+                written = ArenaRules.RecordAfterWrite(glove, wantedLook);
+            }
             end = (model, 0x3UL);
         }
         return result;
     }
+    var sixLives = Lives(look, look, Enumerable.Repeat((false, false), 6).ToArray());
+    Check("6 újraéledés ugyanazon az oldalon: az első újraírja, a többi megtartja",
+        sixLives[0].Step == ArenaRules.GloveStep.Apply && sixLives.Skip(1).All(l => l.Step == ArenaRules.GloveStep.Keep), string.Join(",", sixLives.Select(l => l.Step)));
     var sameBoth = Lives(look, look, new[] { (false, false), (false, false), (true, false), (true, false), (true, true), (false, false), (false, false) });
     Check("újraéledések, mindkét oldalon ugyanaz a kesztyű: csak az első írja, oldalváltáskor megtartja (új modellel)",
         sameBoth.Select(l => l.Step).SequenceEqual(new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepNewModel,
             ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepHands, ArenaRules.GloveStep.KeepNewModel, ArenaRules.GloveStep.Keep }),
         string.Join(",", sameBoth.Select(l => l.Step)));
-    Check("újraéledések, mindkét oldalon ugyanaz: a fegyverek 1 / 0,2 / 0,4 / 0,2 / 0,4 / 0,4 / 0,2 mp múlva",
-        sameBoth.Select(l => l.Delay).SequenceEqual(new[] { 1f, 0.2f, 0.4f, 0.2f, 0.4f, 0.4f, 0.2f }), string.Join(",", sameBoth.Select(l => l.Delay)));
+    Check("újraéledések, mindkét oldalon ugyanaz: a fegyverek 0,4 / 0,2 / 0,4 / 0,2 / 0,2 / 0,4 / 0,2 mp múlva (sosem több, mint a #407 előtt)",
+        sameBoth.Select(l => l.Delay).SequenceEqual(new[] { 0.4f, 0.2f, 0.4f, 0.2f, 0.2f, 0.4f, 0.2f }), string.Join(",", sameBoth.Select(l => l.Delay)));
     var perSide = Lives(look, look with { Def = 5027, Paint = 10006 }, new[] { (false, false), (false, false), (true, false), (true, false), (false, false), (false, false) });
     Check("újraéledések, oldalanként más kesztyű: oldalváltáskor újraírja, utána ugyanazon az oldalon megtartja",
         perSide.Select(l => l.Step).SequenceEqual(new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.Apply,
             ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Keep }),
         string.Join(",", perSide.Select(l => l.Step)));
 
-    Check("várakozás: megtartott kesztyűnél és kesztyű nélkül a rendes",
-        ArenaRules.LoadoutDelayAfter(ArenaRules.GloveStep.Keep) == ArenaRules.LoadoutDelay && ArenaRules.LoadoutDelayAfter(ArenaRules.GloveStep.None) == ArenaRules.LoadoutDelay);
-    Check("várakozás: ha csak a testrész vagy a modell változott, a kesztyűs",
-        ArenaRules.LoadoutDelayAfter(ArenaRules.GloveStep.KeepHands) == ArenaRules.GloveLoadoutDelay
-        && ArenaRules.LoadoutDelayAfter(ArenaRules.GloveStep.KeepNewModel) == ArenaRules.GloveLoadoutDelay);
-    // A videókon a második előhúzás a születés után ~0,84 mp-cel jött (az első 0,4 + ~0,44 mp): a kéz ekkor lett kész.
-    Check("várakozás: újraírt vagy levett kesztyűnél a kéz újraépítése után (~0,84 mp), de legfeljebb 1 mp",
-        ArenaRules.LoadoutDelayAfter(ArenaRules.GloveStep.Apply) == ArenaRules.GloveApplyLoadoutDelay
-        && ArenaRules.LoadoutDelayAfter(ArenaRules.GloveStep.Strip) == ArenaRules.GloveApplyLoadoutDelay
-        && ArenaRules.GloveApplyLoadoutDelay >= 0.84f + 4 * frame && ArenaRules.GloveApplyLoadoutDelay <= 1f, $"{ArenaRules.GloveApplyLoadoutDelay}");
-    Check("várakozás: rendes < kesztyűs < újraírt", ArenaRules.LoadoutDelay < ArenaRules.GloveLoadoutDelay && ArenaRules.GloveLoadoutDelay < ArenaRules.GloveApplyLoadoutDelay);
+    Check("várakozás: megtartott kesztyűnél (a testrész vissza is) és kesztyű nélkül a rendes",
+        new[] { ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepHands, ArenaRules.GloveStep.None }
+            .All(st => ArenaRules.LoadoutDelayAfter(st) == ArenaRules.LoadoutDelay));
+    Check("várakozás: újraírt, levett kesztyűnél vagy új modellnél a kesztyűs (mint a #407 előtt)",
+        new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Strip, ArenaRules.GloveStep.KeepNewModel }
+            .All(st => ArenaRules.LoadoutDelayAfter(st) == ArenaRules.GloveLoadoutDelay));
+    Check("várakozás: a pörgős kör (a tulajdonos, 2026-12-14): semmilyen döntésnél nem több 0,4 mp-nél",
+        Enum.GetValues<ArenaRules.GloveStep>().All(st => ArenaRules.LoadoutDelayAfter(st) <= 0.4f));
 
     Check("modell: ugyanaz kis- és nagybetűtől, perjeltől és a „_c” végtől függetlenül",
         ArenaRules.SameModel("characters/models/ctm_sas/ctm_sas.vmdl", "Characters\\Models\\CTM_SAS\\ctm_sas.vmdl_c"));

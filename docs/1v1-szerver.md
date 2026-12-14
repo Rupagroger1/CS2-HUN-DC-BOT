@@ -591,29 +591,42 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           (build-466) születéskori kesztyű-rátétele (`OnPlayerSpawn` → `GivePlayerGloves`): MINDEN újraéledéskor törli a
           kesztyű festését, 0,08 mp múlva új tárgy-azonosítóval (ItemID) újraírja, „lastinv”-et küld és a
           `first_or_third_person` testrészt 0-ra, majd 1-re állítja, akkor is, ha a játékoson már pontosan ez a kesztyű van
-          (a test újraéledéskor megtartja a kesztyűt és a modellt). A gép az új azonosítójú kesztyűt új tárgyként kezeli, és
-          a kéz a születés után ~0,84 mp-cel lesz kész, a 0,4 mp-kor kapott fegyver előhúzása után: újra előkerül. A korábbi
+          (a test újraéledéskor megtartja a kesztyűt). A gép az új azonosítójú kesztyűt új tárgyként kezeli, és
+          a kezet újraépíti. A korábbi
           javítások (#380–#402) a fegyverek időzítését és a győztes kezelését változtatták, a kesztyű újraírása mindvégig
           megmaradt; a WeaponPaints legújabb kiadása is minden újraéledéskor újraírja, a frissítése nem segítene.
           Ezért a WeaponPaints születéskori eseménykezelőjét a CS2HUN átveszi (`Arena/SpawnLook.cs`,
-          `WeaponPaintsBridge.TakeOverSpawn`, a `TuneWeaponPaints`-ben; leálláskor visszaadja): a zenekészlet és a kitűző a
-          WeaponPaints saját függvényeivel, az ügynökmodell csak ha más, mint ami a testen van, a kesztyű pedig
-          (`ArenaRules.GloveAtSpawn`): **megtartva**, ha a testen már a jó kesztyű van (típus, festés, minta, kopás) és a
-          modell sem változott – senki nem nyúl hozzá, a fegyverek 0,2 mp múlva jönnek; **megtartva, testrész vissza / új
-          modellel**, ha csak a beépített kesztyűt rejtő testrész állt vissza, vagy oldalváltáskor a modell lett más (a
-          kesztyű ugyanaz): a beépített kesztyű rejtve, a fegyverek 0,4 mp múlva; **újraírva**, ha más kesztyű jár (első
-          újraéledés, oldalanként más kesztyű, új választás) vagy a festést le kell venni: a WeaponPaints a régi módon, és a
-          fegyverek a kéz elkészülte után, `ArenaRules.GloveApplyLoadoutDelay` (1 mp) múlva jönnek. A párbaj két játékosa
-          mindig egyszerre kap fegyvert (a hosszabbik várakozás számít; ha a döntés a helyére tevés után jönne, a
-          `GiveLoadout` a különbséget még kivárja). Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól
-          („…nem sikerült átvenni…”), és minden a régi módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a
-          WeaponPaints születéskori kesztyű-újraírása kivéve”; újraéledésenként (döntésfajtánként a pálya első 8-a, percenként
-          legfeljebb 15, hogy a „dupla előhúzás” sorok ne szoruljanak ki) „a WeaponPaints kesztyűje újraéledéskor: Név (pálya, oldal):
-          megtartva …; volt: …, kell: …, most: …; modell: …; testrész-maszk …” – ha a megtartott kesztyű közben mégis
-          megváltozott, „A KESZTYŰ KÖZBEN MEGVÁLTOZOTT”; a percenkénti sorban „kesztyű újraéledéskor: N megtartva, N új
-          modellel, N újraírva”; a „dupla előhúzás” sorokban „kesztyű: megtartva / újraírva …”; ha a megtartott kesztyű
-          közben mégis megváltozott, az mindig a naplóba kerül. A `console` lekérdezés Fegyverkiosztás része ezeket a
-          sorokat is kiírja.
+          `WeaponPaintsBridge.TakeOverSpawn`, a `TuneWeaponPaints`-ben; leálláskor visszaadja): a zenekészlet, az ügynökmodell
+          és a kitűző minden születéskor a WeaponPaints saját függvényeivel, a kesztyű pedig (`ArenaRules.GloveAtSpawn`):
+          **megtartva**, ha a testen még az a tárgy van (típus, tárgy-azonosító, tulajdonságok száma), amit a WeaponPaints
+          legutóbb ráírt, és ugyanaz a kinézet jár (a saját feljegyzésünk, `ArenaRules.GloveRecord`, fél másodperccel az
+          írás után) – a kesztyűhöz senki nem nyúl, csak a modell beépített kesztyűjét rejtő testrész (`first_or_third_person`
+          1) kerül vissza, a fegyverek 0,2 mp múlva jönnek (oldalváltáskor, más modellnél 0,4 mp); **újraírva**, ha más
+          kesztyű jár vagy nincs feljegyzés (első újraéledés, oldalanként más kesztyű, új választás), vagy a festést le kell
+          venni: a WeaponPaints a régi módon, a fegyverek 0,4 mp múlva (mint a #407 előtt). A párbaj két játékosa mindig
+          egyszerre kap fegyvert (a hosszabbik várakozás számít; ha a döntés a helyére tevés után jönne, a `GiveLoadout` a
+          különbséget még kivárja).
+          **A #407 (2026-12-14 délután) nem működött**: a festés-tulajdonságokat olvasta ki, de a CounterStrikeSharp
+          `NetworkedVector`-a csak `CHandle`-t ad vissza, minden mást kivétellel dob – így minden újraéledés „nincs kesztyű →
+          újraírva” lett, és az ehhez tartozó 1 mp-es várakozással a fegyverek lassan jöttek (a tulajdonos 22:33-as videója:
+          ~1 mp üres kéz, és a második előhúzás ~0,5 mp-cel az első után így is megvolt, a saját kesztyűvel mindkettőben).
+          Ugyanekkor az ügynökmodellt csak „más modell” esetén adta: a játék a születés után a csapat alapmodelljét teszi a
+          testre, így minden második életben az alapmodell maradt. Mindkettő javítva (2026-12-14 este): a döntés a
+          tulajdonságok darabszámán és a saját feljegyzésen múlik, az ügynök mindig, és egyik döntésnél sincs 0,4 mp-nél
+          hosszabb várakozás (a tulajdonos: „A szerver értelme és az egyedisége még mindig a pörgős gyors körök”).
+          **Idővonal** (`Arena/DrawTimeline.cs`): a helyére tevéstől a kiosztás utáni 1,5 mp-ig minden szerver-képkockán
+          feljegyzi, amiből a játékos gépe a kezet és a fegyvert építi (modell, testrész-maszk, kesztyű és a váltás-számlálója,
+          a tárgyak száma, a kézben lévő fegyver és az elővételi állapota: `m_iWeaponGameplayAnimState` + időbélyeg); csak a
+          változások, ms-mal: „dupla előhúzás – idővonal: Név (pálya, oldal, újraéledő/élve maradt győztes[, bot], kesztyű: …,
+          kiosztás +N ms[, SZERVER: N elővétel]): +0 előtte … | +1 Respawn után, modell … | …”. Percenként legfeljebb 10
+          ember és 3 bot (a botokkal a szerveroldali menet a tulajdonos nélkül is látszik).
+          Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
+          módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a WeaponPaints születéskori kesztyű-újraírása kivéve”;
+          újraéledésenként (döntésfajtánként a pálya első 8-a, percenként legfeljebb 15) „a WeaponPaints kesztyűje
+          újraéledéskor: Név (pálya, oldal): megtartva …; volt: …, kell: …, most: …; modell: …; testrész-maszk …” – ha a
+          megtartott kesztyű közben mégis megváltozott, „A KESZTYŰ KÖZBEN MEGVÁLTOZOTT” (ez mindig a naplóba kerül); a
+          percenkénti sorban „kesztyű újraéledéskor: N megtartva, N új modellel, N újraírva”; a „dupla előhúzás” sorokban
+          „kesztyű: megtartva / újraírva …”. A `console` lekérdezés Fegyverkiosztás része ezeket a sorokat is kiírja.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a
