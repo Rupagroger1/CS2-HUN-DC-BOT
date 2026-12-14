@@ -1,0 +1,302 @@
+// Kesztyű és modell újraéledéskor (2026-12-14, a tulajdonos: „újraéledéskor a fegyver kétszer kerül előhúzásra … a
+// szerver indulása óta jelen van … keresd meg a probléma valódi kiváltó okát … szüntesd meg a hiba forrását”).
+//
+// A tulajdonos 21:34-es videóján (újraéledő győztes, SSG 08) az első előhúzásnál sötét, alap kesztyű látszik, a
+// másodiknál már a saját fehér-türkiz kesztyűje; a szerver mindkét videón egy elővételt látott (item_equip). A második
+// előhúzást a játékos gépe csinálja, amikor a kesztyűt, és vele a kezet újraépíti. Ennek az oka a WeaponPaints
+// születéskori kesztyű-rátétele (build-466, OnPlayerSpawn → GivePlayerGloves): minden újraéledéskor törli a kesztyű
+// festését, 0,08 mp múlva új tárgy-azonosítóval (ItemID) újraírja, „lastinv”-et küld, és a testrészt (first_or_third_person)
+// 0-ra, 0,2 mp múlva 1-re állítja, akkor is, ha a játékoson már pontosan ez a kesztyű van (a test újraéledéskor megtartja a
+// kesztyűt, a WeaponPaints újabb változata is ezt írja: „the pawn keeps it across respawns”). Az új azonosítójú kesztyűt a
+// gép új tárgyként kezeli, és a kezet a fegyver előhúzása után építi újra. A WeaponPaints legújabb kiadása is így csinálja,
+// ezért a frissítése nem segítene. A korábbi javítások (#380–#402) a fegyverek időzítését és a győztes kezelését
+// változtatták; a kesztyű újraírása mindvégig megmaradt.
+//
+// Ezért a WeaponPaints születéskori eseménykezelője helyett ez fut (WeaponPaintsBridge.TakeOverSpawn): a zenekészlet és a
+// kitűző ugyanúgy (a WeaponPaints saját függvényeivel), az ügynökmodell csak akkor, ha más, mint ami a testen van, a
+// kesztyű pedig (ArenaRules.GloveAtSpawn):
+//   - megtartva: a testen már a jó kesztyű van (típus, festés, minta, kopás), és a modell sem változott: a kesztyűhöz és a
+//     testhez senki nem nyúl, a gépnek nincs mit újraépítenie, a fegyver egyszer kerül elő; ha csak a modell beépített
+//     kesztyűjét rejtő testrész-beállítás (first_or_third_person) állt vissza, az újra 1 lesz, a kesztyű marad (ahogy a
+//     ready-up plugin teszi a már rajta lévő kesztyűnél);
+//   - új modellel (oldalváltás, ügynök, vagy nincs előző adat): a kesztyű marad (ugyanaz a tárgy, a gép már ismeri), a
+//     modell beépített kesztyűje rejtve (first_or_third_person 1); a kezet a gép a modellváltáskor, a születéskor építi
+//     újra, a fegyverek GloveLoadoutDelay múlva jönnek;
+//   - újraírva: más kesztyű jár (első újraéledés, másik oldalon más kesztyű, új választás), vagy a festést le kell venni: a
+//     WeaponPaints a régi módon, és a fegyverek a kéz újraépítése után jönnek (GloveApplyLoadoutDelay, 1 mp).
+// A döntés, a modell és a testrész-maszk fél másodperc múlva a naplóba kerül („a WeaponPaints kesztyűje újraéledéskor: …”,
+// a console Fegyverkiosztás része mutatja; döntésfajtánként a pálya első 8-a, és minden, ahol a megtartott kesztyű közben
+// mégis megváltozott); percenként az összesítő.
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Utils;
+using CS2HUN.Arena;
+using Microsoft.Extensions.Logging;
+
+namespace CS2HUN;
+
+public sealed partial class CS2HUNPlugin
+{
+    // Nem null: a WeaponPaints születéskori eseménykezelője helyett a CS2HUN dönt (TuneWeaponPaints).
+    private WeaponPaintsBridge.SpawnParts? _spawnLook;
+    private bool _spawnLookWarned;
+    // A test modellje és testrész-maszkja az előző újraéledés végén (fél másodperccel utána), játékosonként.
+    private readonly Dictionary<ulong, (string Model, ulong? Mask)> _lookEnd = new();
+    // A legutóbbi döntés játékosonként (az elővételek naplósorába, DeployWatch.cs).
+    private readonly Dictionary<ulong, ArenaRules.GloveStep> _lookStep = new();
+    // Hányadik újraéledés (a fél másodperces ellenőrzés csak a sajátját nézi).
+    private readonly Dictionary<ulong, long> _lookSerial = new();
+    private long _lookSerials;
+    // A percenkénti összesítőbe (ReportArena).
+    private int _gloveKept, _gloveNewModel, _gloveApplied;
+    // Döntésfajtánként (megtartva; testrész vissza; új modellel; újraírva vagy levéve) a pálya első pár újraéledése kerül a
+    // naplóba, meg minden, ahol a megtartott kesztyű közben mégis megváltozott: a console csak a nap utolsó 40 sorát
+    // mutatja, a „dupla előhúzás” sorok ne szoruljanak ki. A darabszámok a percenkénti sorban (ReportArena).
+    private const int LookSamples = 8;
+    private readonly Dictionary<ArenaRules.GloveStep, int> _lookSamplesLogged = new();
+    private long _lookLogMinute;
+    private int _lookLogCount;
+
+    // A TuneWeaponPaints hívja (betöltés után és minden pálya elején).
+    private void TakeOverSpawnLook()
+    {
+        var parts = WeaponPaintsBridge.TakeOverSpawn();
+        if (parts != null)
+        {
+            if (_spawnLook == null || !ReferenceEquals(_spawnLook.Instance, parts.Instance))
+                Logger.LogInformation("CS2HUN: a WeaponPaints születéskori kesztyű-újraírása kivéve: a kesztyűhöz csak akkor nyúl, ha más jár (a fegyver egyszer kerül elő).");
+            _spawnLook = parts;
+            _spawnLookWarned = false;
+            return;
+        }
+        // Nem sikerült (a WeaponPaints nem érhető el így, vagy a kezelője bent maradt): a WeaponPaints a sajátját futtatja,
+        // a CS2HUN-é nem csinál semmit (különben kétszer történne).
+        _spawnLook = null;
+        if (_spawnLookWarned) return;
+        _spawnLookWarned = true;
+        Logger.LogWarning("CS2HUN: a WeaponPaints születéskori kesztyű-újraírását nem sikerült átvenni; minden újraéledéskor újraírja a kesztyűt (a fegyver kétszer kerülhet elő).");
+    }
+
+    // A CS2HUN leállásakor a WeaponPaints visszakapja a sajátját.
+    private void GiveBackSpawnLook()
+    {
+        if (_spawnLook is { } parts) WeaponPaintsBridge.GiveBackSpawn(parts);
+        _spawnLook = null;
+    }
+
+    // Pálya elején: új testek, a régi adatok nem érvényesek.
+    private void ResetSpawnLook()
+    {
+        _lookEnd.Clear();
+        _lookStep.Clear();
+        _lookSerial.Clear();
+        _lookSamplesLogged.Clear();
+    }
+
+    private void ForgetSpawnLook(ulong id)
+    {
+        _lookEnd.Remove(id);
+        _lookStep.Remove(id);
+        _lookSerial.Remove(id);
+    }
+
+    // A WeaponPaints OnPlayerSpawn-ja helyett (ugyanabban a sorrendben: zenekészlet, ügynök, a következő képkockán kesztyű,
+    // kitűző). A döntés itt, születéskor; a párbaj fegyvereinek ideje (Duel.LoadoutDelay) is itt nő, ha kell: az Equip a
+    // következő képkockán olvassa, mindkét játékos születése után.
+    private void OnSpawnLook(EventPlayerSpawn @event)
+    {
+        var parts = _spawnLook;
+        if (parts == null) return;
+        if (!WeaponPaintsBridge.StillCurrent(parts))
+        {
+            // A WeaponPaints újratöltődött: az új példánytól is átvesszük (ha nem sikerül, az új a sajátját futtatja).
+            TakeOverSpawnLook();
+            if ((parts = _spawnLook) == null) return;
+        }
+        var player = @event.Userid;
+        if (player is not { IsValid: true } || !parts.Enabled()) return;
+        if (player.PlayerPawn.Value is not { IsValid: true } pawn) return;
+        var id = ArenaId(player);
+        var team = player.Team;
+        parts.MusicKit(player);
+        var modelAtSpawn = ModelOf(pawn);
+        var maskAtSpawn = MaskOf(pawn);
+        var agent = WeaponPaintsBridge.WantedAgent(player.Slot, team);
+        var newAgent = agent != null && !ArenaRules.SameModel(agent, modelAtSpawn);
+        // A WeaponPaints a következő képkockán állítja be (SetModel); ha a testen már ez a modell van, nem kell.
+        if (newAgent) parts.Agent(player);
+        var worn = WornGloveOf(pawn);
+        var wanted = WeaponPaintsBridge.WantedGlove(player.Slot, team);
+        var known = _lookEnd.TryGetValue(id, out var end);
+        var sameModel = known && ArenaRules.SameModel(end.Model, modelAtSpawn);
+        var sameMask = known && end.Mask is not null && end.Mask == maskAtSpawn;
+        var change = ArenaRules.LookChangeAt(newAgent, known, sameModel, sameMask);
+        var step = ArenaRules.GloveAtSpawn(worn, wanted, change);
+        _lookStep[id] = step;
+        // A párbaj, amelyikbe most kerül (Place); ha a születés valamiért a helyére tevés után jönne, a folyamatban lévő.
+        var duel = _placeOnSpawn.TryGetValue(id, out var place) ? place.Duel : _duelOf.TryGetValue(id, out var current) && !current.Over ? current : null;
+        if (duel != null) duel.LoadoutDelay = Math.Max(duel.LoadoutDelay, ArenaRules.LoadoutDelayAfter(step));
+        var serial = ++_lookSerials;
+        _lookSerial[id] = serial;
+        var why = newAgent ? "ügynök" : !known ? "nincs előző adat" : !sameModel ? "oldalváltás vagy más modell"
+            : !sameMask ? "a testrész-beállítás visszaállt" : "";
+        Server.NextFrame(() => ArenaSafely(() => ApplySpawnLook(player, id, serial, step, worn, wanted, why, modelAtSpawn, maskAtSpawn)));
+        parts.Pin(player);
+    }
+
+    private void ApplySpawnLook(CCSPlayerController player, ulong id, long serial, ArenaRules.GloveStep step,
+        ArenaRules.WornGlove worn, ArenaRules.GloveLook? wanted, string why, string modelAtSpawn, ulong? maskAtSpawn)
+    {
+        if (!player.IsValid || !player.PawnIsAlive || player.PlayerPawn.Value is not { IsValid: true } pawn) return;
+        if (!_lookSerial.TryGetValue(id, out var current) || current != serial) return;
+        switch (step)
+        {
+            case ArenaRules.GloveStep.KeepHands:
+            case ArenaRules.GloveStep.KeepNewModel:
+                // A kesztyű marad; a modell beépített kesztyűje rejtve. Ha az új modell ebben a képkockában még nem töltődött
+                // be, a beállítás elmaradhat: 0,15 mp múlva még egyszer (ugyanarra az értékre már nem küld semmit).
+                HideModelGloves(pawn);
+                After(0.15f, () => ArenaSafely(() =>
+                {
+                    if (player.IsValid && player.PawnIsAlive && _lookSerial.TryGetValue(id, out var again) && again == serial
+                        && player.PlayerPawn.Value is { IsValid: true } later)
+                        HideModelGloves(later);
+                }));
+                break;
+            case ArenaRules.GloveStep.Apply:
+            case ArenaRules.GloveStep.Strip:
+                // A régi mód: a WeaponPaints írja újra (vagy veszi le).
+                _spawnLook?.Gloves(player);
+                break;
+        }
+        if (player.IsBot) return;
+        switch (step)
+        {
+            case ArenaRules.GloveStep.Keep:
+            case ArenaRules.GloveStep.KeepHands: _gloveKept += 1; break;
+            case ArenaRules.GloveStep.KeepNewModel: _gloveNewModel += 1; break;
+            case ArenaRules.GloveStep.Apply:
+            case ArenaRules.GloveStep.Strip: _gloveApplied += 1; break;
+        }
+        // Fél másodperc múlva (a WeaponPaints időzítői, 0,08 + 0,2 mp, ekkor már lefutottak): a modell és a maszk feljegyezve,
+        // és a naplóba.
+        After(0.5f, () => ArenaSafely(() => FinishSpawnLook(player, id, serial, step, worn, wanted, why, modelAtSpawn, maskAtSpawn)));
+    }
+
+    private void FinishSpawnLook(CCSPlayerController player, ulong id, long serial, ArenaRules.GloveStep step,
+        ArenaRules.WornGlove worn, ArenaRules.GloveLook? wanted, string why, string modelAtSpawn, ulong? maskAtSpawn)
+    {
+        if (!player.IsValid || !player.PawnIsAlive || player.PlayerPawn.Value is not { IsValid: true } pawn) return;
+        if (!_lookSerial.TryGetValue(id, out var current) || current != serial) return;
+        var model = ModelOf(pawn);
+        var mask = MaskOf(pawn);
+        _lookEnd[id] = (model, mask);
+        if (step == ArenaRules.GloveStep.None) return;
+        var now = WornGloveOf(pawn);
+        // Megtartott kesztyűnél: ugyanaz maradt-e (típus, tárgy-azonosító, festés). Ha nem, valami más is írja.
+        var kept = step is ArenaRules.GloveStep.Keep or ArenaRules.GloveStep.KeepHands or ArenaRules.GloveStep.KeepNewModel;
+        var changed = kept && (now.Def != worn.Def || now.ItemId != worn.ItemId || wanted is not { } look || !ArenaRules.WearsLook(now, look));
+        var kind = step == ArenaRules.GloveStep.Strip ? ArenaRules.GloveStep.Apply : step;
+        var logged = _lookSamplesLogged.GetValueOrDefault(kind);
+        if (!changed && logged >= LookSamples) return;
+        if (!LookLogBudget()) return;
+        if (!changed) _lookSamplesLogged[kind] = logged + 1;
+        var what = step switch
+        {
+            ArenaRules.GloveStep.Keep => "megtartva, a testen már ez volt, a modell sem változott",
+            ArenaRules.GloveStep.KeepHands => $"megtartva ({why}): a kesztyű ugyanaz, a beépített kesztyű újra rejtve",
+            ArenaRules.GloveStep.KeepNewModel => $"megtartva, új modellel ({why}): a kesztyű ugyanaz, a beépített kesztyű rejtve",
+            ArenaRules.GloveStep.Apply => "újraírja a WeaponPaints (más kesztyű jár)",
+            _ => "leveszi a WeaponPaints (ezen az oldalon nincs kesztyűje)",
+        };
+        Logger.LogInformation("CS2HUN: a WeaponPaints kesztyűje újraéledéskor: {Name} ({Map}, {Team}): {What}; volt: {Worn}, kell: {Wanted}, most: {Now}{Changed}; modell: {Model}{ModelChange}; testrész-maszk születéskor {MaskSpawn}, utána {Mask}.",
+            player.PlayerName, Server.MapName, player.Team == CsTeam.CounterTerrorist ? "CT" : "T", what, Describe(worn), Describe(wanted), Describe(now),
+            changed ? " – A KESZTYŰ KÖZBEN MEGVÁLTOZOTT" : "", model, ArenaRules.SameModel(model, modelAtSpawn) ? "" : $" (születéskor: {modelAtSpawn})",
+            Hex(maskAtSpawn), Hex(mask));
+    }
+
+    // A modell beépített kesztyűje rejtve (first_or_third_person 1: thirdperson_hide_default_gloves), ahogy a WeaponPaints is
+    // állítja (SetBodygroup bemenet: a CT-modelleken a testrész-maszk bitjei mások).
+    private static void HideModelGloves(CCSPlayerPawn pawn) => pawn.AcceptInput("SetBodygroup", value: "first_or_third_person,1");
+
+    // Percenként legfeljebb 15 sor (mint a többi előhúzás-sor).
+    private bool LookLogBudget()
+    {
+        var minute = NowMs / 60_000;
+        if (minute != _lookLogMinute)
+        {
+            _lookLogMinute = minute;
+            _lookLogCount = 0;
+        }
+        return ++_lookLogCount <= 15;
+    }
+
+    private static ArenaRules.WornGlove WornGloveOf(CCSPlayerPawn pawn)
+    {
+        try
+        {
+            var item = pawn.EconGloves;
+            var attributes = new List<(ushort Index, float Value)>();
+            foreach (var attribute in item.NetworkedDynamicAttributes.Attributes)
+            {
+                attributes.Add((attribute.AttributeDefinitionIndex, attribute.Value));
+            }
+            return new ArenaRules.WornGlove(item.ItemDefinitionIndex, item.ItemID, item.AccountID, item.Initialized, attributes);
+        }
+        catch (Exception)
+        {
+            // Nem olvasható: mintha nem lenne rajta (a döntés a WeaponPaints-re hagyja).
+            return new ArenaRules.WornGlove(0, 0, 0, false, Array.Empty<(ushort, float)>());
+        }
+    }
+
+    private static string ModelOf(CCSPlayerPawn pawn)
+    {
+        try
+        {
+            return pawn.CBodyComponent?.SceneNode?.GetSkeletonInstance()?.ModelState.ModelName ?? "";
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    private static ulong? MaskOf(CCSPlayerPawn pawn)
+    {
+        try
+        {
+            return pawn.CBodyComponent?.SceneNode?.GetSkeletonInstance()?.ModelState.MeshGroupMask;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static string Hex(ulong? mask) => mask is { } m ? $"0x{m:X}" : "?";
+
+    private static string Describe(ArenaRules.WornGlove glove)
+    {
+        if (glove.Def == 0) return "nincs kesztyű";
+        var paint = string.Join("/", glove.Attributes.Select(a => $"{a.Index}={a.Value:0.###}"));
+        return $"kesztyű {glove.Def} [{(paint.Length == 0 ? "festés nélkül" : paint)}] ItemID {glove.ItemId}{(glove.AccountId != 0 ? ", saját (Steam)" : "")}{(glove.Initialized ? "" : ", nem kész")}";
+    }
+
+    private static string Describe(ArenaRules.GloveLook? look) =>
+        look is { } l ? $"kesztyű {l.Def} [festés {l.Paint}, minta {l.Seed}, kopás {l.Wear:0.###}]" : "nincs kesztyű";
+
+    // Az elővételek naplósorába: mi történt a kesztyűvel ennél az újraéledésnél.
+    private string SpawnLookName(ulong id) =>
+        _spawnLook == null ? "a WeaponPaints újraírta (régi mód)"
+        : !_lookStep.TryGetValue(id, out var step) ? "-"
+        : step switch
+        {
+            ArenaRules.GloveStep.None => "nincs",
+            ArenaRules.GloveStep.Keep => "megtartva",
+            ArenaRules.GloveStep.KeepHands => "megtartva, testrész vissza",
+            ArenaRules.GloveStep.KeepNewModel => "megtartva, új modellel",
+            ArenaRules.GloveStep.Apply => "újraírva",
+            _ => "levéve",
+        };
+}
