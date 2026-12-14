@@ -39,5 +39,33 @@ internal static class MapVoteStateScenarios
         manager.EndVote();
         check("szavazás-szünet: ha a „Maradjon” nyert, nincs következő pálya (az aréna indulhat)",
             !state.Voting && state.NextMap == null && state.VotedSlots.SequenceEqual(new[] { 3 }), "");
+
+        // 2026-12-14: a pálya ideje lejárt, a RockTheVote nem indított szavazást; a plugin indítja (KickMapVote).
+        var stuck = new FakeRtv.EndMapVoteManager();
+        var stuckState = RtvVoteState.Create(stuck)!;
+        stuck.State.MapChangeScheduled = true;
+        check("szavazás-indítás: a RockTheVote StartVote-ja megvan, az állapotjelzők a naplóba kerülnek",
+            stuckState.CanStart && stuckState.Describe().Contains("EofVoteHappening=False") && stuckState.Describe().Contains("MapChangeScheduled=True")
+            && stuckState.Describe().Contains("NextMap=-"), stuckState.Describe());
+        var startedNow = stuckState.StartEndOfMapVote();
+        check("szavazás-indítás: a plugin indítására a pálya végi szavazás fut (nem !rtv-ként), a „Maradjon” is ott van",
+            startedNow && stuckState.Voting && stuck.CurrentOptions.Contains("Maradjon ez a pálya (+15 perc)") && stuck.StartCalls == 1, "");
+        check("szavazás-indítás: ha már fut, a második indítás nem kezdi újra (a szavazatok maradnak)",
+            Act(() => { stuck.MapVoted(new FakeRtv.FakePlayer(2), "am_water", isRtv: false); stuckState.StartEndOfMapVote(); })
+            && stuckState.VoteOf(2) == "am_water" && stuck.StartCalls == 2, "");
+        var failing = new FakeRtv.EndMapVoteManager { FailStart = true };
+        var failingState = RtvVoteState.Create(failing)!;
+        var threw = false;
+        try { failingState.StartEndOfMapVote(); } catch (System.Reflection.TargetInvocationException) { threw = true; }
+        check("szavazás-indítás: a RockTheVote hibája kivételként jön vissza (a plugin elkapja és naplózza), a szavazás nem fut",
+            threw && !failingState.Voting, "");
+        check("szavazás-indítás: StartVote nélküli RockTheVote-nál az állapot megvan, de indítani nem tud",
+            RtvVoteState.Create(new FakeRtv.NoStartManager()) is { CanStart: false } noStart && !noStart.StartEndOfMapVote(), "");
+    }
+
+    private static bool Act(Action action)
+    {
+        action();
+        return true;
     }
 }

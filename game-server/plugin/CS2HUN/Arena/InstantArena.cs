@@ -1465,8 +1465,16 @@ public sealed partial class CS2HUNPlugin
             if (_mapVoteSince <= 0) StartMapVotePause(minutes, timeUp);
             _mapVoteDoneAt = 0;
             FreezeVoters(vote);
+            if (timeUp && !voting && nextMap == null && !_mapVoteKicked
+                && Server.CurrentTime - _mapVoteSince >= Math.Clamp(Config.Arena.MapVoteStartSeconds, 0, 60))
+            {
+                _mapVoteKicked = true;
+                KickMapVote(vote, rules, minutes, startedAt);
+                voting = vote?.Voting == true;
+            }
             if (voting || !timeUp || Server.CurrentTime - _mapVoteSince < Math.Clamp(Config.Arena.MapVoteWaitSeconds, 0, 600) || rules == null) return;
             _mapEnding = true;
+            if (SwitchToRotationMap(minutes, vote)) return;
             Logger.LogInformation("CS2HUN: a pálya ideje lejárt ({Minutes} perc), a szavazás után sem jött pályaváltás: a kör lezárva.", minutes);
             rules.TerminateRound(5.0f, RoundEndReason.RoundDraw);
             return;
@@ -1494,6 +1502,7 @@ public sealed partial class CS2HUNPlugin
     {
         _mapVoteSince = Server.CurrentTime;
         _mapVoteTimeUp = timeUp;
+        _mapVoteKicked = false;
         foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over).ToList()) EndDuel(duel, winner: null, requeueDelay: 0);
         if (timeUp) Logger.LogInformation("CS2HUN: a pálya ideje lejárt ({Minutes} perc): pályaszavazás, az aréna áll.", minutes);
         else Logger.LogInformation("CS2HUN: pályaszavazás (!rtv): az aréna áll.");
