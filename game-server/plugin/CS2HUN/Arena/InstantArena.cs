@@ -822,6 +822,7 @@ public sealed partial class CS2HUNPlugin
             player.RemoveWeapons();
             player.Respawn();
             MarkTimeline(id, "Respawn után");
+            SpawnLookNow(player, id);
             // Ha az élő test újraélesztése valamiért nem küldene player_spawn-t, a helyére tevés akkor is megtörténik
             // (az Equip csak egyszer fut: a _placeOnSpawn bejegyzését az első hívás veszi ki).
             Server.NextFrame(() => ArenaSafely(() => Equip(player)));
@@ -831,6 +832,7 @@ public sealed partial class CS2HUNPlugin
             _equipAlive.Remove(id);
             player.Respawn();
             MarkTimeline(id, "Respawn után");
+            SpawnLookNow(player, id);
         }
     }
 
