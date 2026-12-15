@@ -299,11 +299,14 @@ Check("pályaszavazás után: a várakozás újraindul (a szavazás 33 mp-e nem 
     && starve.TakePairs(10, 33_100).Count == 1 && starve.Count == 1 && starve.Contains(1) == false);
 starve.Clear();
 
-// Szimuláció: n játékos, véletlen hosszú (3–15 mp-es) párbajok, 1 mp a következőig; 20 perc. Mennyire forognak a párok,
+// Szimuláció: n játékos, véletlen hosszú (3–15 mp-es) párbajok, 1 mp a következőig (újraéledés; közben a játékos se nem
+// párbajozik, se nem vár: ReturningPlayers; gapBlind: a 2026-12-15 előtti plugin, amely ezt az 1 mp-et nem látta); 20 perc. Mennyire forognak a párok,
 // mennyi a leghosszabb sorozat ugyanazzal, és mennyit várnak. withBot: egy bot is (mint páratlan létszámnál a szerveren);
 // a számok az emberekéi (a bottal játszott párbaj nem visszavágó, és a sorozatot is megszakítja).
-(int Distinct, int MaxStreak, double AvgWaitMs, double MaxWaitMs, double AvgGap, int Duels, double RematchRate) Simulate(int n, int seed, Func<int, int>? eloOf = null, bool oldRule = false, bool withBot = false)
+(int Distinct, int MaxStreak, double AvgWaitMs, double MaxWaitMs, double AvgGap, int Duels, double RematchRate) Simulate(int n, int seed, Func<int, int>? eloOf = null, bool oldRule = false, bool withBot = false, bool gapBlind = false)
 {
+    var returning = new ReturningPlayers();
+    var back = new Dictionary<ulong, long>();
     const ulong Bot = 999;
     var rng = new Random(seed);
     var sim = oldRule ? new Matchmaker(rematchWaitMs: 2000) : new Matchmaker();
@@ -336,11 +339,18 @@ starve.Clear();
         foreach (var id in ends.Where(e => e.Value <= now).Select(e => e.Key).ToList())
         {
             ends.Remove(id);
+            back[id] = now + 1000;
+            returning.Add(id, now + 1000);
+        }
+        foreach (var id in back.Where(e => e.Value <= now).Select(e => e.Key).ToList())
+        {
+            back.Remove(id);
+            returning.Remove(id);
             sim.Enqueue(id, elo[id], null, now, bot: id == Bot, recent: oldRule ? recent[id].Take(1).ToList() : recent[id]);
         }
         var playing = ends.Keys.Where(id => id != Bot).Select(id => elo[id]).ToList();
         var since = sim.Ids.ToDictionary(id => id, id => sim.SinceOf(id) ?? now);
-        foreach (var (a, b) in sim.TakePairs(n, now, othersPlaying: ends.Count > 0, playingElos: oldRule ? null : playing))
+        foreach (var (a, b) in sim.TakePairs(n, now, othersPlaying: ends.Count > 0 || (!gapBlind && returning.Any(now, sim.Contains)), playingElos: oldRule ? null : playing))
         {
             var human = a != Bot && b != Bot;
             if (human)
@@ -362,7 +372,7 @@ starve.Clear();
                 recent[x].Insert(0, y);
                 if (recent[x].Count > Matchmaker.RecentDepth) recent[x].RemoveAt(recent[x].Count - 1);
             }
-            var end = now + rng.Next(3000, 15001) + 1000;
+            var end = now + rng.Next(3000, 15001);
             ends[a] = end;
             ends[b] = end;
         }
@@ -383,6 +393,30 @@ Check("4 játékos: mindenki mind a 3 másikkal, kevesebb visszavágó és rövi
 // (1,78 → 1,73 mp), a leghosszabb a másik párbaj végéig tart (itt 13,3 mp).
 Check("4 játékos: legfeljebb kétszer egymás után ugyanazzal, átlagosan 2 mp-nél kevesebb várakozás, senki sem vár 20 mp-nél tovább",
     new4.MaxStreak <= 2 && new4.AvgWaitMs < 2000 && new4.MaxWaitMs <= 20_000, new4.ToString());
+// 2026-12-15 este, élesben (4 ember, majd 3 ember és a bot): a párok 82%-a legalább a harmadik volt egymás után ugyanazzal,
+// mert a másik párbaj vége utáni 1 mp-ben a párosító senkit sem látott (ReturningPlayers.cs): a két pár sosem keveredett.
+var blind4 = Simulate(4, 1, gapBlind: true);
+var blind3Bot = Simulate(3, 7, withBot: true, gapBlind: true);
+Check("a hiba megismételve: ha az 1 mp-es újraéledést nem látja, 4 játékosnál és 3 ember + botnál is hosszú sorozatok ugyanazzal",
+    blind4.MaxStreak > 4 && blind3Bot.MaxStreak > 4, $"4: {blind4}, 3+bot: {blind3Bot}");
+Console.WriteLine($"  (szimuláció, 1 mp-es újraéledéssel: 4 játékos {new4}, régen {blind4}; 3 ember + bot {Simulate(3, 7, withBot: true)}, régen {blind3Bot})");
+var back = new ReturningPlayers();
+back.Add(5, 1000);
+Check("visszatérő: az újraéledésig és utána 3 mp-ig számít, aztán nem (ha a visszatérés elmaradna)",
+    back.Contains(5, 500) && back.Contains(5, 4000) && !back.Contains(5, 4001) && back.Any(500) && !back.Any(500, id => id == 5) && !back.Any(4001));
+back.Remove(5);
+Check("visszatérő: a várakozók közé kerülve már nem", !back.Contains(5, 500) && !back.Any(500));
+// A !párbaj párja (2026-12-15, a tulajdonos: „elfogadta, mégsem minket rakott össze”): aki a párjára vár, az a párja
+// újraéledése alatt sem kap mást (InPlay → hold), utána egymás ellen.
+var inv = new Matchmaker();
+inv.Enqueue(1, 1000, null, 0);
+inv.Enqueue(3, 1000, null, 0);
+var held = inv.TakePairs(10, 6000, new[] { ((ulong)1, (ulong)2) }, new HashSet<ulong> { 1 });
+inv.Enqueue(2, 1000, null, 6000);
+var invPairs = inv.TakePairs(10, 6100, new[] { ((ulong)1, (ulong)2) });
+Check("!párbaj: a párjára váró (hold) nem kap mást, és amint a párja visszajön, egymás ellen",
+    held.Count == 0 && invPairs.Count >= 1 && invPairs[0] == (1UL, 2UL), $"{held.Count}, {string.Join(",", invPairs)}");
+
 var duo = Simulate(2, 2);
 Check("2 játékos: folyamatos visszavágó, várakozás nélkül", duo.AvgWaitMs == 0 && duo.Duels > 50, duo.ToString());
 var three = Simulate(3, 3);

@@ -131,8 +131,9 @@ public sealed partial class CS2HUNPlugin
             var b = ulong.Parse(challenge.B);
             if (!InTeam(ArenaPlayer(a)) || !InTeam(ArenaPlayer(b))) continue;
             pairs.Add((a, b));
-            var aBusy = _duelOf.TryGetValue(a, out var duelA) && !duelA.Over;
-            var bBusy = _duelOf.TryGetValue(b, out var duelB) && !duelB.Over;
+            // Párbajban, vagy a párbaja után az 1 mp-es szünetben (InPlay): addig a párja nem kap mást.
+            var aBusy = InPlay(a, NowMs);
+            var bBusy = InPlay(b, NowMs);
             if (_matchmaker.Contains(a) && bBusy) hold.Add(a);
             if (_matchmaker.Contains(b) && aBusy) hold.Add(b);
         }
