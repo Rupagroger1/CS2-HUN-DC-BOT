@@ -183,11 +183,30 @@ Check("a nemrég (2 párbajjal korábban) kapott ellenfél helyett a kicsit táv
 pm.Clear();
 pm.Enqueue(1, 500, null, 0, recent: new ulong[] { 2, 2 });
 pm.Enqueue(2, 500, null, 0, recent: new ulong[] { 1, 1 });
-Check("másodszor egymás után: a visszavágó előtt a felső határig, 4,5 mp-ig vár (4,4-nél még vár, 4,5-nél jön)",
-    pm.TakePairs(10, 4499).Count == 0 && pm.TakePairs(10, 4500).Count == 1);
+// 2026-12-15 (a tulajdonos: „négy játékosnál … ugyanaz a két játékos kerül egymás ellen, és a párok egyáltalán nem
+// váltakoznak”): harmadszor egymás után csak akkor, ha 20 mp alatt sem szabadult fel senki más (a 4,5 mp-es felső határ itt
+// nem érvényes; a tulajdonos döntése).
+Check("harmadszor egymás után (más is játszik): 20 mp-ig vár, a 4,5 mp-es felső határ itt nem érvényes (19,9-nél még vár, 20-nál jön)",
+    pm.TakePairs(10, 4500).Count == 0 && pm.TakePairs(10, 19_999).Count == 0 && pm.TakePairs(10, 20_000).Count == 1);
 pm.Enqueue(1, 500, null, 0, recent: new ulong[] { 2, 2, 2, 2, 2 });
 pm.Enqueue(2, 500, null, 0, recent: new ulong[] { 1, 1, 1, 1, 1 });
-Check("sokadszor egymás után sem vár 4,5 mp-nél tovább (régen 9–10 mp)", pm.TakePairs(10, 4499).Count == 0 && pm.TakePairs(10, 4500).Count == 1);
+Check("sokadszor egymás után is legfeljebb 20 mp", pm.TakePairs(10, 19_999).Count == 0 && pm.TakePairs(10, 20_000).Count == 1);
+pm.Enqueue(1, 500, null, 0, recent: new ulong[] { 2, 2 });
+pm.Enqueue(2, 500, null, 0, recent: new ulong[] { 1, 1 });
+pm.Enqueue(3, 500, null, 4000);
+pairs = pm.TakePairs(10, 4500, othersPlaying: false);
+Check("harmadszor egymás után nem, ha egy harmadik ember szabad (más nem játszik): rögtön vele kap párt",
+    pairs.Count == 1 && pairs[0].A + pairs[0].B != 3 && pm.Count == 1, string.Join(" ", pairs));
+pm.Clear();
+pm.Enqueue(1, 500, null, 0, recent: new ulong[] { 100, 100 });
+pm.Enqueue(100, 500, null, 0, bot: true, recent: new ulong[] { 1, 1 });
+Check("a bottal játszott sorozatra nem vonatkozik: 4,5 mp után harmadszor is a bot", pm.TakePairs(10, 4500).Count == 1);
+pm.Clear();
+var firstRematch = new Matchmaker();
+firstRematch.Enqueue(1, 500, null, 0, recent: new ulong[] { 2, 3 });
+firstRematch.Enqueue(2, 500, null, 0, recent: new ulong[] { 1, 4 });
+Check("az első visszavágó (másodszor egymás után) marad: 2 mp után jöhet",
+    firstRematch.TakePairs(10, 1999).Count == 0 && firstRematch.TakePairs(10, 2000).Count == 1);
 var slow = new Matchmaker(rematchWaitMs: 10_000);
 slow.Enqueue(1, 500, null, 0, recent: new ulong[] { 2 });
 slow.Enqueue(2, 500, null, 0, recent: new ulong[] { 1 });
@@ -250,7 +269,8 @@ starve.Enqueue(2, 1000, lastOpponent: 1, now: 0);
 Check("visszavágó (ha más is játszik, alapbeállítással): 2 mp-ig vár", starve.TakePairs(10, 1999).Count == 0 && starve.TakePairs(10, 2000).Count == 1);
 starve.Enqueue(1, 1000, null, 0, recent: new ulong[] { 2, 2 });
 starve.Enqueue(2, 1000, null, 0, recent: new ulong[] { 1, 1 });
-Check("sorozatban (harmadszor egymás után) 4,5 mp-ig vár, tovább nem", starve.TakePairs(10, 4499).Count == 0 && starve.TakePairs(10, 4500).Count == 1);
+Check("sorozatban (harmadszor egymás után) 20 mp-ig vár, tovább nem (2026-12-15 óta; előtte 4,5 mp)",
+    starve.TakePairs(10, 4500).Count == 0 && starve.TakePairs(10, 20_000).Count == 1);
 // Felső határ (2026-12-08): a 2026-12-07-i naplóban 3–4 játékosnál 9–10,2 mp-es várakozások (a sorozatban megnövelt
 // visszavágó-várakozás), és a pályaszavazás után 33 mp.
 starve.Clear();
@@ -359,33 +379,35 @@ Check("4 játékos (régi szabály): a hiba megismételve – a párbajok többs
 // régi, 2 mp-es szabállyal 0,64), de a harmadik egymás után ugyanazzal csak 4,5 mp várakozás után jöhet.
 Check("4 játékos: mindenki mind a 3 másikkal, kevesebb visszavágó és rövidebb sorozat ugyanazzal, mint a régi szabállyal (0,64; 11)",
     new4.Distinct == 3 && new4.RematchRate < old4.RematchRate - 0.1 && new4.MaxStreak < old4.MaxStreak, $"új: {new4}, régi: {old4}");
-Check("4 játékos: átlagosan 2 mp-nél kevesebb várakozás, senki sem vár 4,5 mp-nél tovább (eddig 10 mp)",
-    new4.AvgWaitMs < 2000 && new4.MaxWaitMs <= 4500, new4.ToString());
+// 2026-12-15: harmadszor egymás után nem (ebben a sorozatban 6 → 2, a visszavágók 47 → 37%); a várakozás átlaga nem nő
+// (1,78 → 1,73 mp), a leghosszabb a másik párbaj végéig tart (itt 13,3 mp).
+Check("4 játékos: legfeljebb kétszer egymás után ugyanazzal, átlagosan 2 mp-nél kevesebb várakozás, senki sem vár 20 mp-nél tovább",
+    new4.MaxStreak <= 2 && new4.AvgWaitMs < 2000 && new4.MaxWaitMs <= 20_000, new4.ToString());
 var duo = Simulate(2, 2);
 Check("2 játékos: folyamatos visszavágó, várakozás nélkül", duo.AvgWaitMs == 0 && duo.Duels > 50, duo.ToString());
 var three = Simulate(3, 3);
 Check("3 játékos: mindenki mindkét másikkal, legfeljebb 4-szer egymás után ugyanazzal", three.Distinct == 2 && three.MaxStreak <= 4, three.ToString());
 // 3 ember és a bot (páratlan létszám a szerveren): 2026-12-07-én ez volt a leglassabb (9–10,2 mp-es várakozások).
 var threeBot = Simulate(3, 7, withBot: true);
-Check("3 ember és a bot: mindenki mindkét másikkal, átlag 2 mp alatt, senki sem vár 4,5 mp-nél tovább",
-    threeBot.Distinct == 2 && threeBot.AvgWaitMs < 2000 && threeBot.MaxWaitMs <= 4500, threeBot.ToString());
+Check("3 ember és a bot: mindenki mindkét másikkal, legfeljebb kétszer egymás után ugyanazzal (eddig 5), átlag 2,2 mp alatt, legfeljebb 20 mp",
+    threeBot.Distinct == 2 && threeBot.MaxStreak <= 2 && threeBot.AvgWaitMs < 2200 && threeBot.MaxWaitMs <= 20_000, threeBot.ToString());
 var fiveBot = Simulate(5, 8, withBot: true);
-Check("5 ember és a bot: legalább 3 különböző ellenfél, átlag 2 mp alatt, senki sem vár 4,5 mp-nél tovább",
-    fiveBot.Distinct >= 3 && fiveBot.AvgWaitMs < 2000 && fiveBot.MaxWaitMs <= 4500, fiveBot.ToString());
+Check("5 ember és a bot: legalább 3 különböző ellenfél, legfeljebb kétszer egymás után, átlag 2 mp alatt, legfeljebb 20 mp",
+    fiveBot.Distinct >= 3 && fiveBot.MaxStreak <= 2 && fiveBot.AvgWaitMs < 2000 && fiveBot.MaxWaitMs <= 20_000, fiveBot.ToString());
 var six = Simulate(6, 4);
-Check("6 játékos: legalább 4 különböző ellenfél, 40%-nál kevesebb visszavágó, legfeljebb 5-ször egymás után, átlag 2 mp alatti várakozás, legfeljebb 4,5 mp",
-    six.Distinct >= 4 && six.RematchRate < 0.4 && six.MaxStreak <= 5 && six.AvgWaitMs < 2000 && six.MaxWaitMs <= 4500, six.ToString());
+Check("6 játékos: legalább 4 különböző ellenfél, 40%-nál kevesebb visszavágó, legfeljebb kétszer egymás után (eddig 5), átlag 2 mp alatti várakozás, legfeljebb 20 mp",
+    six.Distinct >= 4 && six.RematchRate < 0.4 && six.MaxStreak <= 2 && six.AvgWaitMs < 2000 && six.MaxWaitMs <= 20_000, six.ToString());
 var ten = Simulate(10, 5);
-Check("10 játékos: legalább 6 különböző ellenfél, 25%-nál kevesebb visszavágó, legfeljebb 3-szor egymás után, legfeljebb 4,5 mp várakozás",
-    ten.Distinct >= 6 && ten.RematchRate < 0.25 && ten.MaxStreak <= 3 && ten.MaxWaitMs <= 4500, ten.ToString());
+Check("10 játékos: legalább 6 különböző ellenfél, 25%-nál kevesebb visszavágó, legfeljebb kétszer egymás után, legfeljebb 20 mp várakozás",
+    ten.Distinct >= 6 && ten.RematchRate < 0.25 && ten.MaxStreak <= 2 && ten.MaxWaitMs <= 20_000, ten.ToString());
 // ELO-ban szétszórt játékosok: a párok ELO-különbsége kisebb, mint a régi szabállyal (fair), és így is forognak.
 var spreadOld = Simulate(10, 6, i => i * 150, oldRule: true);
 var spread = Simulate(10, 6, i => i * 150);
 // 2026-12-07 (gyorsabb párosítás): a visszavágó előtt 5 helyett 4,5 mp, és aki 5 mp óta vár, elsőbbséget kap. 2026-12-08:
 // az első visszavágó 2 mp után, az elsőbbség 3 mp, a fair-várakozás 2 mp, és senki sem vár 4,5 mp-nél tovább; a visszavágók
 // aránya így ebben a sorozatban 26% (a régi, 2 mp-es szabállyal is annyi), a párok mégis közelebbiek ELO-ban.
-Check("10 játékos 150–1500 ELO-val: kisebb ELO-különbségű párok, mint a régi szabállyal, legfeljebb 30% visszavágó, senki sem vár 4,5 mp-nél tovább",
-    spread.AvgGap < spreadOld.AvgGap * 0.85 && spread.RematchRate <= 0.3 && spread.MaxWaitMs <= 4500, $"új: {spread}, régi: {spreadOld}");
+Check("10 játékos 150–1500 ELO-val: kisebb ELO-különbségű párok, mint a régi szabállyal, legfeljebb 30% visszavágó, legfeljebb kétszer egymás után, legfeljebb 20 mp",
+    spread.AvgGap < spreadOld.AvgGap * 0.85 && spread.RematchRate <= 0.3 && spread.MaxStreak <= 2 && spread.MaxWaitMs <= 20_000, $"új: {spread}, régi: {spreadOld}");
 
 // Legjobb összpárosítás (ELO 3, 2026-12-08): nem érkezési sorrendben, mohón (a legrégebben váró a hozzá legközelebbit),
 // hanem a különbségek négyzetösszege szerint: két kicsit egyenlőtlen pár egy nagyon egyenlőtlen helyett.
