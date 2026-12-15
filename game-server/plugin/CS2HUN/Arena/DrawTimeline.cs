@@ -177,11 +177,13 @@ public sealed partial class CS2HUNPlugin
                 var gun = active.As<CCSWeaponBase>();
                 var state = gun.WeaponGameplayAnimState;
                 var stamp = gun.WeaponGameplayAnimStateTimestamp;
-                var anim = $"{AnimName(state)}@{stamp:0.000}";
+                // Elővételnél a fegyver elővételi tickje (m_nDeployTick) is, és hogy a játékos órájához (tickbase) képest hol van.
+                var deploy = state == WeaponGameplayAnimState.WPN_ANIMSTATE_DEPLOY;
+                var anim = deploy ? $"{AnimName(state)}@{stamp:0.000} t{DeployTickOf(gun)}" : $"{AnimName(state)}@{stamp:0.000}";
                 if (anim != line.Anim)
                 {
                     line.Anim = anim;
-                    parts.Add(anim);
+                    parts.Add(deploy ? $"{anim} (szerver t{Server.TickCount}, játékos óra t{player.TickBase})" : anim);
                     // Elővétel: DEPLOY állapot új időbélyeggel (vagy új fegyveren), a kiosztástól számolva.
                     if (state == WeaponGameplayAnimState.WPN_ANIMSTATE_DEPLOY && line.GiveAt >= 0
                         && (active.Index != line.DeployWeapon || stamp != line.DeployStamp))
@@ -227,6 +229,18 @@ public sealed partial class CS2HUNPlugin
     }
 
     private void ForgetTimeline(ulong id) => _timelines.Remove(id);
+
+    private static string DeployTickOf(CCSWeaponBase gun)
+    {
+        try
+        {
+            return gun.DeployTick.ToString();
+        }
+        catch (Exception)
+        {
+            return "?";
+        }
+    }
 
     private static string ShortModel(string model)
     {
