@@ -652,7 +652,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           WeaponPaints minden kiosztásnál újat ad). `!dupla` (bárki): „most kétszer vette elő” – a naplóba: „dupla jelzés:
           Név (…): N ms-mal a kiosztás után, változat: …, kesztyű: …”; a próba végén „húzás-próba vége: A: 6 párbaj, 2 jelzés;
           …”. Ha B-nél nincs dupla, a több elővétel az ok; ha C-nél nincs, a skin; ha D-nél sincs, az új tárgy-azonosító (és
-          D a javítás). A `console` „Skinek és a dupla előhúzás próbája” része mutatja.
+          D a javítás). A `console` „Dupla előhúzás: jelzések (!dupla) és a próba (!huzas)” része mutatja a nap összes
+          ilyen sorát (az utolsó 60-at) és a jelzések számát játékosonként; a kesztyűsorok külön részben vannak.
           Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
           módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a WeaponPaints születéskori kesztyű-újraírása kivéve”;
           újraéledésenként (döntésfajtánként a pálya első 8-a, percenként legfeljebb 15) „a WeaponPaints kesztyűje
