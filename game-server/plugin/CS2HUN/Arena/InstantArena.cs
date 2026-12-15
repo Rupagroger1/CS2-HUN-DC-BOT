@@ -117,6 +117,7 @@ public sealed partial class CS2HUNPlugin
             After(1f, () => ArenaSafely(() => RemoveMapEquip(report: true)));
             ResetArena();
             ResetSpawnLook();
+            ResetDrawNotes();
             _mapStartedAt = Server.CurrentTime;
             // A játékmód (köridő, pénz, csapatok…) a saját cfg-ből, a pálya indulása után (ahogy a K4-Arenas a sajátját, hogy
             // a játékmód alapbeállítása ne írja felül); a pálya entitásai a következő másodpercre készek.
@@ -184,6 +185,7 @@ public sealed partial class CS2HUNPlugin
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             var player = @event.Userid;
+            if (player is { IsValid: true, IsHLTV: false, IsBot: false }) NoteJoined(ArenaId(player));
             if (player is { IsValid: true, IsHLTV: false }) After(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
             return HookResult.Continue;
         });

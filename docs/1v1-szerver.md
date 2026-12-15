@@ -652,7 +652,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           WeaponPaints minden kiosztásnál újat ad). `!dupla` (bárki): „most kétszer vette elő” – a naplóba: „dupla jelzés:
           Név (…): N ms-mal a kiosztás után, változat: …, kesztyű: …”; a próba végén „húzás-próba vége: A: 6 párbaj, 2 jelzés;
           …”. Ha B-nél nincs dupla, a több elővétel az ok; ha C-nél nincs, a skin; ha D-nél sincs, az új tárgy-azonosító (és
-          D a javítás). A `console` „Dupla előhúzás: jelzések (!dupla) és a próba (!huzas)” része mutatja a nap összes
+          D a javítás). Eredmény (2026-12-15): 24 párbaj, mind a négy változatnál 0 jelzés; a nap 3 jelzése a tulajdonostól, a
+          felcsatlakozása utáni első percekben. Ezért a „dupla jelzés” sorban az is szerepel: oldalváltás (az előző
+          kiosztáshoz képest; más T/CT kesztyűnél a kesztyű újraírása), „fent: N mp-e” (a player_connect_full óta, ami
+          pályaváltáskor is újra jön), mióta megy a pálya, „ezen a pályán a N. kiosztása, ezzel a fegyverrel és skinnel a
+          M.”, és a ping. Ha a jelzések a fent töltött első percekre vagy egy fegyver első kiosztásaira esnek, a játékos gépe
+          még tölti a skineket (nem a szerver). A `console` „Dupla előhúzás: jelzések (!dupla) és a próba (!huzas)” része mutatja a nap összes
           ilyen sorát (az utolsó 60-at) és a jelzések számát játékosonként; a kesztyűsorok külön részben vannak.
           Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
           módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a WeaponPaints születéskori kesztyű-újraírása kivéve”;
