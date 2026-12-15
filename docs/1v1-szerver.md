@@ -657,7 +657,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           kiosztáshoz képest; más T/CT kesztyűnél a kesztyű újraírása), „fent: N mp-e” (a player_connect_full óta, ami
           pályaváltáskor is újra jön), mióta megy a pálya, „ezen a pályán a N. kiosztása, ezzel a fegyverrel és skinnel a
           M.”, és a ping. Ha a jelzések a fent töltött első percekre vagy egy fegyver első kiosztásaira esnek, a játékos gépe
-          még tölti a skineket (nem a szerver). A `console` „Dupla előhúzás: jelzések (!dupla) és a próba (!huzas)” része mutatja a nap összes
+          még tölti a skineket (nem a szerver).
+          A 2026-12-15 22:35-ös videón (minden kozmetika kikapcsolva) kockánként: győztesként a fegyver előhúzás nélkül,
+          nyugalmi helyzetben jelenik meg, ~0,25 mp múlva lecsúszik, és onnan jön a teljes előhúzás. Feltevés: a gép a
+          saját fegyvereit a játékos órája (tickbase) szerint jósolja, a kiosztás viszont a szerver órájával jelöli az
+          elővétel kezdetét; ha a játékos órája a szerveré mögött van, az előhúzás a gépén „a jövőben” kezdődik. Ezért
+          kiosztáskor mérjük a késést (szerver tick − a játékos tickbase-e): a „dupla jelzés” sorban („óra-késés a
+          kiosztáskor”), az idővonalban („óra-késés N”), és percenként, emberek és botok külön („óra-késés a kiosztáskor
+          (az utolsó percben…)”; a botoké a mérce). A `console` külön részben mutatja. A `console` „Dupla előhúzás: jelzések (!dupla) és a próba (!huzas)” része mutatja a nap összes
           ilyen sorát (az utolsó 60-at) és a jelzések számát játékosonként; a kesztyűsorok külön részben vannak.
           Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
           módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a WeaponPaints születéskori kesztyű-újraírása kivéve”;

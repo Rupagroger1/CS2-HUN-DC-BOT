@@ -43,6 +43,8 @@ public sealed partial class CS2HUNPlugin
         public uint DeployWeapon;
         public float DeployStamp = float.NaN;
         public int Deploys;
+        // A játékos órájának késése a szerverétől (tick; ClockLagOf), ahogy legutóbb a sorba került.
+        public int Clock = int.MinValue;
         // A dupla előhúzás próbájának változata ennél a kiosztásnál ('-': nincs próba; DrawProbe.cs).
         public char Variant = '-';
         public readonly StringBuilder Text = new();
@@ -120,6 +122,13 @@ public sealed partial class CS2HUNPlugin
                 return Note(line, parts);
             }
             if (label.Length == 0 && line.GiveAt >= 0 && !player.PawnIsAlive) return false;
+            // A játékos órája (2026-12-15 este, DrawProbe.cs): csak ha legalább 2 tickkel változott.
+            var clock = ClockLagOf(player);
+            if (clock is int lag && (line.Clock == int.MinValue || Math.Abs(lag - line.Clock) >= 2))
+            {
+                line.Clock = lag;
+                parts.Add($"óra-késés {lag}");
+            }
             var model = ShortModel(ModelOf(pawn));
             if (model != line.Model)
             {
