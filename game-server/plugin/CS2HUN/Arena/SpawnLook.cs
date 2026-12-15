@@ -28,6 +28,9 @@
 // A döntés, a modell és a testrész-maszk fél másodperc múlva a naplóba kerül („a WeaponPaints kesztyűje újraéledéskor: …”,
 // a console Fegyverkiosztás része mutatja; döntésfajtánként a pálya első 8-a, és minden, ahol a megtartott kesztyű közben
 // mégis megváltozott); percenként az összesítő. A születéstől a kiosztás utánig képkockánként: DrawTimeline.cs.
+// 2026-12-15: a tulajdonos szerint a dupla előhúzás kesztyű nélkül is előjön (a weboldalon levett kesztyűvel – bár a
+// weboldali változás akkor még nem mindig jutott be, SkinSync.cs), így a kesztyű nem az egyetlen ok: a többi feltevést a
+// !huzas próba választja szét (DrawProbe.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;

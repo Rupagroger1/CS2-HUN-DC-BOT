@@ -228,13 +228,44 @@ internal static class ArenaRules
 
     // A kiosztás sorrendje (InstantArena.GiveLoadout): kés, pisztoly, elsődleges fegyver, egyszerre (az utoljára kapott kerül
     // kézbe). 2026-12-06 és 2026-12-10 között embernél fegyveres körben a kés 1 mp-cel később jött; azóta nem (LoadoutDelay).
-    public static List<string> GiveOrder(string? primary, string? secondary, bool knife)
+    // mainOnly (a dupla előhúzás próbájának „B” változata, Arena/DrawProbe.cs): csak a kör fő fegyvere (ami a sorrendben
+    // utolsó, és így kézbe kerül), kés és pisztoly nélkül: egyetlen GiveNamedItem, egyetlen elővétel a szerveren is.
+    public static List<string> GiveOrder(string? primary, string? secondary, bool knife, bool mainOnly = false)
     {
         var order = new List<string>();
         if (knife) order.Add("weapon_knife");
         if (!string.IsNullOrWhiteSpace(secondary)) order.Add(secondary);
         if (!string.IsNullOrWhiteSpace(primary)) order.Add(primary);
+        if (mainOnly && order.Count > 1) order.RemoveRange(0, order.Count - 1);
         return order;
+    }
+
+    // A dupla előhúzás próbájának változatai (Arena/DrawProbe.cs), mindegyik egy dolgot változtat a mostanihoz képest.
+    public const string ProbeVariants = "ABCD";
+
+    public static string ProbeVariantName(char variant) => variant switch
+    {
+        'A' => "mostani",
+        'B' => "egy elővétel (csak a kör fegyvere, kés és pisztoly nélkül)",
+        'C' => "skin nélkül",
+        'D' => "állandó tárgy-azonosító",
+        _ => "-",
+    };
+
+    // A próba sorrendje: négyes blokkok, blokkonként mind a négy változat egyszer, véletlen sorrendben (így egyenlő arányban
+    // jönnek, és nem esnek egybe más ismétlődéssel, pl. a győztes / vesztes váltakozásával). A darabszám felfelé kerekítve
+    // a 4 többszörösére.
+    public static List<char> ProbePlan(int duels, Random random)
+    {
+        var blocks = Math.Max(1, (duels + ProbeVariants.Length - 1) / ProbeVariants.Length);
+        var plan = new List<char>(blocks * ProbeVariants.Length);
+        for (var b = 0; b < blocks; b++)
+        {
+            var block = ProbeVariants.ToCharArray();
+            random.Shuffle(block);
+            plan.AddRange(block);
+        }
+        return plan;
     }
 
     // Dupla előhúzás mérése (2026-12-06, a tulajdonos: „am_winterbound pályán ritkán még előfordul … hogy kétszer veszi elő

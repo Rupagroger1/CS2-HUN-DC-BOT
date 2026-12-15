@@ -637,7 +637,22 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           a tárgyak száma, a kézben lévő fegyver és az elővételi állapota: `m_iWeaponGameplayAnimState` + időbélyeg); csak a
           változások, ms-mal: „dupla előhúzás – idővonal: Név (pálya, oldal, újraéledő/élve maradt győztes[, bot], kesztyű: …,
           kiosztás +N ms[, SZERVER: N elővétel]): +0 előtte … | +1 Respawn után, modell … | …”. Percenként legfeljebb 10
-          ember és 3 bot (a botokkal a szerveroldali menet a tulajdonos nélkül is látszik).
+          ember és 3 bot (a botokkal a szerveroldali menet a tulajdonos nélkül is látszik). 2026-12-15 óta az idővonalon az
+          `item_equip` események is ott vannak („item_equip knife”, …: hány elővétel jön egy kiosztásból), és a próbázó
+          játékos (lent) minden párbaja bekerül, a változattal („próba: C”).
+          **Próba a játékos szemével** (2026-12-15, a tulajdonos: „a fegyvert még mindig kétszer húzza elő … ne csak
+          találomra módosíts a kódon, hanem derítsd ki … a tényleges kiváltó okát”; `Arena/DrawProbe.cs`): a szerver
+          kiosztásonként egy elővételt lát, a kiosztás után a modell, a maszk és a kesztyű már nem változik, így a második
+          előhúzást a gép játssza le, és a szerver nem látja; a botok nem kapnak skint. Ami maradt, azt csak a játékos szeme
+          választhatja szét: `!huzas` (root admin; `!huzas 40`: 40 párbaj, `!huzas ki`: leállítás) a hívó következő 24
+          párbajában négy változatot váltogat (négyes blokkokban, véletlen sorrendben; a kiosztáskor a chat kiírja), mindegyik
+          egy dologban tér el: **A** mostani (mérce); **B** csak a kör fő fegyvere, kés és pisztoly nélkül (egy elővétel a
+          három helyett); **C** skin nélkül (a WeaponPaints erre a kiosztásra nem tesz skint és tárgy-azonosítót, a kés gyári);
+          **D** skinnel, de ugyanaz a fegyver ugyanazzal a skinnel ugyanazt a tárgy-azonosítót kapja, mint legutóbb (a
+          WeaponPaints minden kiosztásnál újat ad). `!dupla` (bárki): „most kétszer vette elő” – a naplóba: „dupla jelzés:
+          Név (…): N ms-mal a kiosztás után, változat: …, kesztyű: …”; a próba végén „húzás-próba vége: A: 6 párbaj, 2 jelzés;
+          …”. Ha B-nél nincs dupla, a több elővétel az ok; ha C-nél nincs, a skin; ha D-nél sincs, az új tárgy-azonosító (és
+          D a javítás). A `console` „Skinek és a dupla előhúzás próbája” része mutatja.
           Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
           módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a WeaponPaints születéskori kesztyű-újraírása kivéve”;
           újraéledésenként (döntésfajtánként a pálya első 8-a, percenként legfeljebb 15) „a WeaponPaints kesztyűje
@@ -1046,8 +1061,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - `RoleTags: false` kikapcsolja.
     - **Weboldali skinek** (`SkinSync.cs`): 15 mp-enként és belépés után lekéri a fent lévők weboldalon mentett választását
       (`https://cs2hun.hu/api/skins/loadouts?ids=…`, a `SkinApi` beállítás), és ami azóta változott, beírja a WeaponPaints
-      tábláiba (ugyanúgy, mint a játékbeli `!ws` menü). Utána a WeaponPaints újratölti a skineket (`wp_refresh`): halott
-      játékosnál azonnal, élőnél a kör végén (a fegyvert is újraosztja, ami párbaj közben zavarna; a játékos szól erről).
+      tábláiba (ugyanúgy, mint a játékbeli `!ws` menü). A saját arénában utána a CS2HUN maga tölti be a WeaponPaints
+      memóriájába (a WeaponPaints `GetPlayerData`-ja, háttérszálon), `wp_refresh` nélkül: minden párbaj elején (a
+      győztesnek is) a fegyverek, a kesztyű és az ügynök ebből jön, így a következő párbajtól látszik; a naplóba
+      „weboldali skinek betöltve: Név (most T) – T oldalon kesztyű …, CT oldalon …”. Ok (2026-12-15, a tulajdonos: „A
+      weboldalon beállított kesztyűskinemet nem mindig tölti be … egy másik kesztyűskint … a szerver egyáltalán nem
+      töltötte be”): a `wp_refresh`-t a WeaponPaints egy kör vége után a következő kör kezdetéig csendben eldobja (a saját
+      arénában a kör végtelen), élő játékosnál a halálát várta (győztesnél a következő vereségig), és a kesztyűt rögtön
+      még a régi adattal írta újra. Figyelem: a weboldal a T és a CT oldalt külön tárolja („Mindkét oldal” módban
+      egyszerre állítja); 2026-12-15-én a tulajdonosnál a két oldal kesztyűje különbözött. Máshol (nem a saját aréna)
+      maradt a `wp_refresh`: halott játékosnál azonnal, élőnél a kör végén (a fegyvert is újraosztja, ami párbaj közben
+      zavarna; a játékos szól erről). Ha a betöltés nem sikerül, a régi út.
       Az adatbázist a WeaponPaints beállításából olvassa (új titok nem kell). Hogy mit vitt már át, a
       `plugins/CS2HUN/skin-sync.json` őrzi, így újraindítás után sem írja felül újra a játékban azóta választottat. Ha a
       weboldal vagy az adatbázis nem érhető el, egyszer figyelmeztet a naplóban, és később újrapróbálja. A pluginnal

@@ -3,7 +3,22 @@
 // SkinSyncSeconds másodpercenként (és belépés után) lekéri a fent lévő játékosok weboldalon mentett választását
 // (GET <SkinApi>?ids=...), és ami azóta változott, beírja a WeaponPaints tábláiba (wp_player_skins, _knife, _gloves,
 // _agents, _music, _pins) – ugyanúgy, ahogy a játékbeli !ws menü is menti. Utána a WeaponPaints újratölti a játékos
-// skinjeit (wp_refresh): halott játékosnál azonnal, élőnél a kör végén, hogy párbaj közben ne cserélje a fegyverét.
+// skinjeit: a saját arénában csak a memóriájába (a következő párbajtól látszik), máshol wp_refresh-sel (halott játékosnál
+// azonnal, élőnél a kör végén, hogy párbaj közben ne cserélje a fegyverét).
+//
+// Kesztyű a weboldalról (2026-12-15, a tulajdonos: „A weboldalon beállított kesztyűskinemet nem mindig tölti be … beállítottam
+// egy másik kesztyűskint, de azt a szerver egyáltalán nem töltötte be”). Eddig az arénában is a wp_refresh hozta be, és ez
+// három ponton hagyhatta ki a változást, nyom nélkül:
+//   - a WeaponPaints (build-466) a wp_refresh-t csendben eldobja egy kör vége (round_end) után a következő kör kezdetéig
+//     (_gBCommandsAllowed); a saját arénában a kör végtelen, így egy pálya végi vagy bemelegítés utáni kör vége után a
+//     következő pályáig egy weboldali változás sem jutott be (csak újracsatlakozáskor, ami mindig betölt);
+//   - élő játékosnál a halálát várta: aki nyert, annak a következő vereségéig nem jött meg;
+//   - a wp_refresh a betöltést a háttérben csak elindítja, a kesztyűt, az ügynököt és a fegyvereket rögtön, még a régi
+//     adattal adja újra (WeaponPaintsBridge.cs eleje).
+// Most az arénában a CS2HUN maga tölti be a WeaponPaints memóriájába (a WeaponPaints GetPlayerData-ja, háttérszálon), és
+// wp_refresh nincs: minden párbaj elején (a győztesnek is) új fegyvereket kap a memóriából, a kesztyűt és az ügynököt pedig a
+// SpawnLook adja ugyanonnan, és ha a memória szerinti kesztyű más, mint ami rajta van, újraírja. A betöltés eredménye a
+// naplóba kerül (oldalanként a kesztyűvel: „weboldali skinek betöltve: …”), a console Skinek részében látszik.
 //
 // Az adatbázist a WeaponPaints saját beállításából olvassa (configs/plugins/WeaponPaints/WeaponPaints.json): új titok
 // nem kell. Hogy egy választás mikor került át, azt a skin-sync.json őrzi (SteamID -> a weboldali mentés ideje), így
@@ -16,6 +31,7 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Timers;
+using CounterStrikeSharp.API.Modules.Utils;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 
@@ -290,24 +306,70 @@ public sealed partial class CS2HUNPlugin
         await transaction.CommitAsync();
     }
 
-    // A WeaponPaints újratölti a játékos skinjeit az adatbázisból. Élő játékosnál a kör végén (a fegyverét is
-    // újraosztja, ami párbaj közben zavarna), halottnál vagy nézőnél azonnal.
+    // A WeaponPaints újratölti a játékos skinjeit az adatbázisból. A saját arénában csak a memóriájába (lásd fent); máshol
+    // wp_refresh: élő játékosnál a kör végén (a fegyverét is újraosztja, ami párbaj közben zavarna), halottnál vagy
+    // nézőnél azonnal.
     private void ReloadSkins(IEnumerable<ulong> steamIds)
     {
         foreach (var steamId in steamIds)
         {
             var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
             if (player == null) continue;
-            if (player.PawnIsAlive)
+            if (ArenaOn && WeaponPaintsBridge.LoadPlayer(player) is { } load)
             {
-                // A saját arénában nincs kör vége: a következő halálkor (a következő párbajra) kerül fel.
-                if (_skinPending.Add(steamId)) player.PrintToChat(Msg(ArenaOn ? "cs2hun.skins_next_duel" : "cs2hun.skins_next_round"));
+                LoadSkinsForNextDuel(steamId, load);
+                continue;
             }
-            else
-            {
-                Server.ExecuteCommand($"wp_refresh {steamId}");
-            }
+            ReloadSkinsByRefresh(player, steamId);
         }
+    }
+
+    private void ReloadSkinsByRefresh(CCSPlayerController player, ulong steamId)
+    {
+        if (player.PawnIsAlive)
+        {
+            // A saját arénában nincs kör vége: a következő halálkor (a következő párbajra) kerül fel.
+            if (_skinPending.Add(steamId)) player.PrintToChat(Msg(ArenaOn ? "cs2hun.skins_next_duel" : "cs2hun.skins_next_round"));
+        }
+        else
+        {
+            Server.ExecuteCommand($"wp_refresh {steamId}");
+        }
+    }
+
+    // Az arénában: a betöltés megvárva (legfeljebb 10 mp), utána a naplóba, mi van most a WeaponPaints memóriájában
+    // (oldalanként a kesztyű), és a játékosnak, hogy a következő párbajától látszik. Ha a betöltés nem sikerült: a régi út.
+    private void LoadSkinsForNextDuel(ulong steamId, Task load)
+    {
+        Task.Run(async () =>
+        {
+            var ok = true;
+            try
+            {
+                await load.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (Exception)
+            {
+                ok = false;
+            }
+            Server.NextFrame(() =>
+            {
+                var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
+                if (player == null) return;
+                if (!ok)
+                {
+                    Logger.LogWarning("CS2HUN: a weboldali skinek betöltése nem sikerült ({Name}): a WeaponPaints frissítésével próbálja (wp_refresh).",
+                        player.PlayerName);
+                    ReloadSkinsByRefresh(player, steamId);
+                    return;
+                }
+                Logger.LogInformation("CS2HUN: weboldali skinek betöltve: {Name} (most {Team}) – T oldalon {T}, CT oldalon {CT}; a következő párbajától látszik.",
+                    player.PlayerName, player.Team == CsTeam.CounterTerrorist ? "CT" : player.Team == CsTeam.Terrorist ? "T" : "néző",
+                    Describe(WeaponPaintsBridge.WantedGlove(player.Slot, CsTeam.Terrorist)),
+                    Describe(WeaponPaintsBridge.WantedGlove(player.Slot, CsTeam.CounterTerrorist)));
+                player.PrintToChat(Msg("cs2hun.skins_next_duel"));
+            });
+        });
     }
 
     // A saját arénában (végtelen kör) a függő skinek a játékos halálakor töltődnek be, a következő párbajára.

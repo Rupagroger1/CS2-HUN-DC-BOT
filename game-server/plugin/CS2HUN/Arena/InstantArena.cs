@@ -193,6 +193,7 @@ public sealed partial class CS2HUNPlugin
                 _scoreArena.Remove(ArenaId(player));
                 ForgetSpawnLook(ArenaId(player));
                 ForgetTimeline(ArenaId(player));
+                ForgetDrawProbe(ArenaId(player));
             }
             return HookResult.Continue;
         });
@@ -924,20 +925,26 @@ public sealed partial class CS2HUNPlugin
         var loadout = duel.Loadout;
         _equipInfo[id] = (NowMs, alive, heldBefore);
         StartDeployWatch(player, duel, alive, heldBefore);
+        // A dupla előhúzás próbája (!huzas, DrawProbe.cs): '-' a szokásos kiosztás.
+        var variant = NextProbeVariant(player, id);
         MarkTimeline(id, "kiosztás", give: true);
         _inEquip = true;
         try
         {
             // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
-            foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife))
+            using (variant == 'C' ? WeaponPaintsBridge.HideWeaponSkins(player.Slot) : null)
             {
-                player.GiveNamedItem(weapon);
+                foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife, mainOnly: variant == 'B'))
+                {
+                    player.GiveNamedItem(weapon);
+                }
             }
         }
         finally
         {
             _inEquip = false;
         }
+        AfterProbeGive(player, id, variant, alive);
         MarkTimeline(id, "kiosztás után");
         WatchDraw(player, duel, loadout);
         StartKnifeGuard(player, duel, loadout);
