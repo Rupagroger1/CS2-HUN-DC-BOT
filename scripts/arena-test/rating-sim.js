@@ -1,4 +1,4 @@
-// Az 1v1 aréna pontozásának szimulációja (ELO 3, 2026-12-08): kitalált játékosok valódi tudással, esténként 2–12 ember a
+// Az 1v1 aréna pontozásának szimulációja (ELO 3, 2026-12-08; ELO 4: tizedes pont, 2026-12-15): kitalált játékosok valódi tudással, esténként 2–12 ember a
 // szerveren, a párosító a pontozás párosítási értéke szerint párosít, a párbajt a valódi tudás dönti el. A valódi
 // pontozást (src/services/arenaSkill.js) a recordDuel szabályaival (egyoldalú pár, felzárkózás egy ellenfél ellen)
 // veti össze a régivel (ELO 2, 2026-12-07–08), és ellenőrzi:
@@ -49,7 +49,10 @@ const elo2 = (() => {
 // ---- ELO 3: a valódi arenaSkill, a recordDuel párszabályaival (a pár korábbi párbajai: { at, w, rated }) ----
 // rules: symmetric (az egyoldalú szabály mindkét irányban), longWindow (a 7 napos ablak is), pullWindow (a felzárkózás
 // egy ellenfél ellen: ennyi ms alatt az első PULL_PAIR_DUELS számított párbajban; 0: mindig).
-const FINAL_RULES = { symmetric: true, longWindow: true, pullWindow: arenaSkill.PULL_PAIR_WINDOW_MS };
+// ELO 4 (2026-12-15): a nagy különbségű (≥ 85% esélyű) párbaj is számít, tizedes ponttal (gap: false); 2026-12-09 és 12-15
+// között nem számított (gap: true, csak az összevetéshez).
+const FINAL_RULES = { symmetric: true, longWindow: true, pullWindow: arenaSkill.PULL_PAIR_WINDOW_MS, gap: false };
+const ELO3_GAP_RULES = { ...FINAL_RULES, gap: true };
 function elo3(rules = FINAL_RULES, name = 'ELO 3') {
   const pairs = new Map();
   const asPlayer = (p) => ({ elo: p.display, duels: p.n, lastDuelAt: p.lastAt, skill: p.skill, skillRd: p.rd, skillVol: p.vol, skillAt: p.skillAt });
@@ -69,8 +72,9 @@ function elo3(rules = FINAL_RULES, name = 'ELO 3') {
       const day = history.filter((x) => x.at > now - arenaSkill.ONE_SIDED_WINDOW_MS);
       const week = history.filter((x) => x.at > now - arenaSkill.ONE_SIDED_LONG_WINDOW_MS);
       const oneSidedNow = oneSided(day, w.id) || (rules.longWindow && oneSided(week, w.id));
-      // Túl nagy különbség (valamelyik fél esélye ≥ 85%): a tudásérték tanul, a látható ELO nem mozdul.
-      const gap = !oneSidedNow && rules.gap !== false && arenaSkill.mismatch({ winner: asPlayer(w), loser: asPlayer(l), now });
+      // Túl nagy különbség (valamelyik fél esélye ≥ 85%): ELO 3-ban (gap: true) a tudásérték tanult, a látható ELO nem
+      // mozdult; ELO 4-ben (gap: false) ez is számít, a pontozó tizedes pontjával.
+      const gap = !oneSidedNow && rules.gap === true && arenaSkill.mismatch({ winner: asPlayer(w), loser: asPlayer(l), now });
       const unrated = oneSidedNow || gap;
       const pairRated = rules.pullWindow ? history.filter((x) => x.rated && x.at > now - rules.pullWindow).length : 0;
       let gain = 0;
@@ -330,7 +334,7 @@ const fmt = (row) => [
   `kezdő a 300+-zal erősebbel (első 30) ${(100 * row.stomp).toFixed(1)}%`,
   `párok valódi különbsége ${row.gap.toFixed(0)}`,
   `nem számított: egyoldalú pár ${(100 * row.unrated).toFixed(1)}%, túl nagy különbség ${(100 * (row.mismatched ?? 0)).toFixed(1)}%`,
-  `farmolás 129–0 egy nap: ${row.farmDay}, 30 napig napi 10: ${row.farmMonth}, 3 hónapig 8 naponta 10: ${row.farmWeekly}`,
+  `farmolás 129–0 egy nap: ${Math.round(row.farmDay)}, 30 napig napi 10: ${Math.round(row.farmMonth)}, 3 hónapig 8 naponta 10: ${Math.round(row.farmWeekly)}`,
   `erős–gyenge pár 30 nap: tudás ${Number.isNaN(row.lopsided.skill) ? '–' : row.lopsided.skill.toFixed(0)}, ELO ${row.lopsided.display.toFixed(0)}`,
 ].join('\n    ');
 
@@ -343,7 +347,8 @@ if (process.argv.includes('--valtozatok')) {
     ['ELO 3, mindkét irányban, 24 óra', () => elo3({ symmetric: true, longWindow: false, pullWindow: 0 })],
     ['ELO 3, + 7 napos egyoldalú ablak', () => elo3({ symmetric: true, longWindow: true, pullWindow: 0 })],
     ['ELO 3, + felzárkózás ellenfelenként 7 napig 10', () => elo3({ symmetric: true, longWindow: true, pullWindow: 7 * DAY })],
-    ['ELO 3 (végleges: felzárkózás ellenfelenként 60 napig 10)', () => elo3()],
+    ['ELO 3 (felzárkózás ellenfelenként 60 napig 10; 85% fölött nem számít)', () => elo3(ELO3_GAP_RULES)],
+    ['ELO 4 (végleges: tizedes pont, 85% fölött is számít)', () => elo3()],
   ];
   for (const [name, make] of variants) console.log(`${name}\n    ${fmt(summary(make, seeds))}`);
   process.exit(0);
@@ -360,7 +365,7 @@ function check(name, ok, detail = '') {
 const seeds = [1, 2];
 const old = summary(() => elo2, seeds);
 const now = summary(() => elo3(), seeds);
-console.log(`ELO 2:\n    ${fmt(old)}\nELO 3:\n    ${fmt(now)}`);
+console.log(`ELO 2:\n    ${fmt(old)}\nELO 4:\n    ${fmt(now)}`);
 check('a sorrend: a látható ELO és a valódi tudás rangkorrelációja ≥ 0,9, és jobb, mint az ELO 2-é', now.rho >= 0.9 && now.rho > old.rho, `${now.rho} / ${old.rho}`);
 check('nincs felfúvódás: az év második felében az átlag legfeljebb 25-öt kúszik', Math.abs(now.drift) <= 25, now.drift);
 // 2026-12-09 óta a felzárkózás lassabb (a tulajdonos döntése): a sokat játszó hamarabb a helyén, így a torzítás kicsit nő
@@ -372,7 +377,8 @@ check('az új erős játékos 80–160 párbaj alatt a helyén (nem túl gyorsan
 check('a kezdő az első 30 párbajában ritkábban kap 300+-zal erősebbet, mint az ELO 2-ben', now.stomp < old.stomp, `${now.stomp} / ${old.stomp}`);
 check('a párok átlagos valódi különbsége kisebb, mint az ELO 2-ben', now.gap < old.gap, `${now.gap} / ${old.gap}`);
 check('a rendes játékban a párbajok legfeljebb 15%-a nem számít (egyoldalú pár)', now.unrated <= 0.15, now.unrated);
-check('túl nagy különbség (≥ 85% esély) miatt legfeljebb a párbajok 25%-a nem számít', now.mismatched <= 0.25, now.mismatched);
+// ELO 4: a nagy különbség (≥ 85% esély) miatt egy párbaj sem marad pont nélkül (ELO 3-ban a profik győzelmeinek ~fele).
+check('ELO 4: túl nagy különbség miatt egy párbaj sem marad pont nélkül', now.mismatched === 0, now.mismatched);
 check('farmolás egy nap (129–0): legfeljebb 250 ELO (ELO 2: ~490)', now.farmDay <= 250 && now.farmDay < old.farmDay, `${now.farmDay} / ${old.farmDay}`);
 check('farmolás 30 napig naponta 10: legfeljebb 250 ELO (ELO 2: ~860)', now.farmMonth <= 250 && now.farmMonth < old.farmMonth, `${now.farmMonth} / ${old.farmMonth}`);
 check('farmolás 3 hónapig 8 naponta 10: legfeljebb 400 ELO (a ritkított farmolás sem éri meg)', now.farmWeekly <= 400, now.farmWeekly);

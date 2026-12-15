@@ -56,7 +56,7 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     public static List<int> DefaultSkillGroupElo() => new()
     {
-        40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 750, 840, 950, 1060, 1190, 1340,
+        40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 740, 810, 870, 920, 960, 1000,
     };
     [JsonPropertyName("AnnounceConnect")] public bool AnnounceConnect { get; set; } = true;
 

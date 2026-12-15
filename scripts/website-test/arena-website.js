@@ -180,6 +180,10 @@ const DAY = 24 * HOUR;
       const vsBela = body.recent.find((item) => item.opponent.slug === slug(2));
       check('a profilos ellenfélre link mutat (slug)', Boolean(vsBela) && vsBela.opponent.name === 'Bela');
       check('a párbajoknál ±ELO, fejlövés és fegyver', body.recent.every((item) => Number.isFinite(item.change) && typeof item.hs === 'boolean' && typeof item.won === 'boolean'));
+      // ELO 4 (2026-12-15): a várható pont egyenlő erős ellenféllel (a győzelem és a vereség, tizedre kerek, nem negatív).
+      check('várható pont: győzelem > 0, vereség ≥ 0, tizedre kerekítve, kalibrálódik-e',
+        body.even && body.even.win > 0 && body.even.loss >= 0 && typeof body.even.calibrating === 'boolean'
+        && [body.even.win, body.even.loss].every((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9), JSON.stringify(body.even));
     });
 
     await section('AW3 profilképek: a valódi rajzolóval, JPEG-ben, a helyezés sorrendjében', async () => {

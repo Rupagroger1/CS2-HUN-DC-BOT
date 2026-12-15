@@ -42,7 +42,9 @@
   // --- Segédek -------------------------------------------------------------------------------------------------
 
   const num = (value) => (api.isNum(value) ? api.formatNumber(value) : '–');
-  const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `${MINUS}${Math.abs(value)}` : '0');
+  // Az ELO 4 óta (2026-12-15) a pont tizedesre pontos: magyar tizedesvesszővel (site.js: formatPoints).
+  const points = (value) => (typeof api?.formatPoints === 'function' ? api.formatPoints(value) : String(Math.abs(value)));
+  const signed = (value) => (value > 0 ? `+${points(value)}` : value < 0 ? `${MINUS}${points(value)}` : '0');
   // A határozott névelő egy szám előtt: „az 1”, „az 5”, „az 50”, de „a 10”, „a 12”, „a 30” (a kiejtés első hangja szerint).
   const articleFor = (n) => {
     const digits = String(Math.trunc(Math.abs(n)));

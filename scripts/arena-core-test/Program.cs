@@ -1300,6 +1300,9 @@ MapVoteStateScenarios.Run(Check);
 // --- !párbaj (DuelInvites.cs; DuelInviteScenarios.cs) -------------------------------------------------------------------
 DuelInviteScenarios.Run(Check);
 
+// --- A párbaj utáni chatsor számai (DuelPointsText.cs, ELO 4: tizedes pont, esély; DuelPointsTextScenarios.cs) ---------
+DuelPointsTextScenarios.Run(Check);
+
 // --- Ranglépés: hang és animáció (Arena/RankUpBanner.cs, 2026-12-04) ------------------------------------------------------
 {
     var text = "Ranglépés";

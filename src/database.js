@@ -1250,6 +1250,7 @@ const SQLITE_SCHEMA_STATEMENTS = [
       skill_rd REAL,
       skill_vol REAL,
       skill_at INTEGER,
+      elo_frac REAL,
       PRIMARY KEY (guild_id, steam_id64)
     )
   `,
@@ -1738,6 +1739,7 @@ const MYSQL_SCHEMA_STATEMENTS = [
       skill_rd DOUBLE NULL,
       skill_vol DOUBLE NULL,
       skill_at BIGINT NULL,
+      elo_frac DOUBLE NULL,
       PRIMARY KEY (guild_id, steam_id64)
     )${mysqlEngineSuffix()}
   `,
@@ -2553,7 +2555,8 @@ async function ensureSqliteColumns(dbInstanceRef) {
   }
   // Az 1v1 rejtett tudásértéke (ELO 3, Glicko-2, 2026-12-08; src/services/arenaSkill.js): üres = még nincs (az első
   // párbajnál a mostani ELO-ból indul).
-  for (const [name, type] of [['skill', 'REAL'], ['skill_rd', 'REAL'], ['skill_vol', 'REAL'], ['skill_at', 'INTEGER']]) {
+  // A látható ELO tört része (ELO 4, 2026-12-15): a pontok tizedesre pontosan gyűlnek, az elo az egész része; üres = 0.
+  for (const [name, type] of [['skill', 'REAL'], ['skill_rd', 'REAL'], ['skill_vol', 'REAL'], ['skill_at', 'INTEGER'], ['elo_frac', 'REAL']]) {
     if (arenaPlayerColumns.length > 0 && !arenaPlayerColumns.some((column) => column.name === name)) {
       // eslint-disable-next-line no-await-in-loop
       await dbInstanceRef.run(`ALTER TABLE arena_players ADD COLUMN ${name} ${type};`);
@@ -2880,6 +2883,7 @@ async function ensureMysqlColumns(dbInstanceRef) {
   await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill_rd', 'skill_rd DOUBLE NULL');
   await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill_vol', 'skill_vol DOUBLE NULL');
   await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'skill_at', 'skill_at BIGINT NULL');
+  await ensureMysqlColumn(dbInstanceRef, 'arena_players', 'elo_frac', 'elo_frac DOUBLE NULL');
   await ensureMysqlColumn(dbInstanceRef, 'arena_duels', 'loser_change', 'loser_change INT NULL');
   await ensureMysqlColumn(dbInstanceRef, 'temp_voice_configs', 'allow_customization', 'allow_customization TINYINT(1) NOT NULL DEFAULT 0');
   await ensureMysqlColumn(dbInstanceRef, 'tickets', 'close_reason', 'close_reason TEXT NULL');

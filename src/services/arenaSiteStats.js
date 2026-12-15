@@ -7,7 +7,8 @@
 // ablakból; szezonváltáskor (vagy kézi nullázáskor) az ablak újraépül. A szezon egészére vonatkozó játékosonkénti adat
 // (győzelmek fegyverenként, fejlövések) egy csoportosított lekérdezés, SEASON_CACHE_MS-ig megőrizve.
 const { initDatabase } = require('../database');
-const { duelDelta } = require('./arenaRatings');
+const { duelDelta, RATED_V4_FAR_BASE } = require('./arenaRatings');
+const { roundPoints } = require('./arenaSkill');
 const { weekKeyOf, weekBounds } = require('./weeklyBoard');
 const { weeklyKings } = require('./arenaStreaks');
 
@@ -102,6 +103,8 @@ class ArenaSiteStats {
     for (const row of rows) {
       const rated = toInt(row.rated) >= 1;
       const { gain, loss, bonus } = duelDelta(row);
+      // A távoli ELO 4-párbaj (≥ 85% esély; arenaRatings.js): az ELO-ba számít, a győzelmi sorozatba nem.
+      const far = toInt(row.rated) >= RATED_V4_FAR_BASE && toInt(row.rated) < RATED_V4_FAR_BASE + 10;
       this.rows.push({
         id: toInt(row.id),
         w: String(row.winnerId),
@@ -110,6 +113,7 @@ class ArenaSiteStats {
         gain: rated ? gain + bonus : 0,
         loss: rated ? loss : 0,
         pts: rated ? gain : 0,
+        far,
         hs: toInt(row.headshot) === 1,
         at: toInt(row.occurredAt),
       });
@@ -197,7 +201,8 @@ class ArenaSiteStats {
     const prevRank = new Map(previous.map((player, index) => [player.id, index + 1]));
     const moves = new Map();
     for (const player of ranked) {
-      moves.set(player.steamId64, { delta: day.get(player.steamId64)?.delta ?? 0, prevRank: prevRank.get(player.steamId64) ?? null });
+      // Az ELO 4 óta a pontok tizedesre pontosak: a mérleg is 0,1-re kerekítve (lebegőpontos maradék nélkül).
+      moves.set(player.steamId64, { delta: roundPoints(day.get(player.steamId64)?.delta ?? 0), prevRank: prevRank.get(player.steamId64) ?? null });
     }
     const topOf = (map, score, filter) => [...map]
       .filter(([, entry]) => filter(entry))
@@ -207,11 +212,12 @@ class ArenaSiteStats {
     return {
       moves,
       week: topOf(week, (entry) => entry.delta, (entry) => entry.delta > 0)
-        .map(({ steamId64, delta, wins, losses }) => ({ steamId64, delta, wins, losses })),
+        .map(({ steamId64, delta, wins, losses }) => ({ steamId64, delta: roundPoints(delta), wins, losses })),
       active: topOf(active, (entry) => entry.duels, (entry) => entry.duels > 0)
         .map(({ steamId64, duels }) => ({ steamId64, duels })),
       weekStart,
-      kings: weeklyKings(rows, { weekStart }),
+      // A távoli párbaj a sorozatban nem számít (sem győzelemként, sem vereségként; arenaStreaks.kingRow ugyanígy).
+      kings: weeklyKings(rows.map((row) => (row.far ? { ...row, rated: false, pts: 0 } : row)), { weekStart }),
       totals: { day: duels24, week: duelsWeek, days7: rows.length, players24: players24.size, players7: active.size },
     };
   }

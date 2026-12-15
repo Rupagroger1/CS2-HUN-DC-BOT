@@ -40,6 +40,13 @@ const GRANT_RETRY_DELAY_MS = 400;
 const HEADSHOT_INCLUDED = new Set([6, 8]);
 // A stílusbónuszos ELO 3-sorok (2026-12-09): rated = 10 + a bónuszok összege, az elo_change ezzel együtt értendő.
 const STYLE_BONUS_BASE = 10;
+// ELO 4 (2026-12-15, arenaRatings.js): rated = 20 + a bónuszok összege (a győzelem 85% alatti esélynél mindig legalább +1,
+// így pontot hozó), illetve 30 + a bónuszok összege a távoli (≥ 85% esélyű) párbajnál: az ELO-ba számít, a sorozatba nem
+// (sem tovább nem viszi, sem nem szakítja meg). Az elo_change itt tized pontokban.
+const V4_BASE = 20;
+const V4_FAR_BASE = 30;
+const V4_END = 40;
+const isFar = (rated) => rated >= V4_FAR_BASE && rated < V4_END;
 
 function toInt(value) {
   const number = Number(value);
@@ -92,7 +99,8 @@ function creditsFor(streak, table) {
 // A párbajnapló egy sorának pontja a fejlövés +1-e nélkül (a sorozatba csak az számít, ami legalább 1).
 function winPoints(row) {
   const rated = toInt(row.rated);
-  if (rated < 1) return 0;
+  if (rated < 1 || isFar(rated)) return 0;
+  if (rated >= V4_BASE && rated < V4_FAR_BASE) return toInt(row.eloChange) / 10 - (rated - V4_BASE);
   if (rated > STYLE_BONUS_BASE) return toInt(row.eloChange) - (rated - STYLE_BONUS_BASE);
   return toInt(row.eloChange) - (HEADSHOT_INCLUDED.has(rated) ? 1 : 0);
 }
@@ -150,7 +158,8 @@ function kingRow(row) {
     id: toInt(row.id),
     w: String(row.winnerId),
     l: String(row.loserId),
-    rated: toInt(row.rated) >= 1,
+    // A távoli ELO 4-párbaj a sorozatban nem számít (a vesztes sorozatát sem szakítja meg).
+    rated: toInt(row.rated) >= 1 && !isFar(toInt(row.rated)),
     pts: winPoints(row),
     hs: toInt(row.headshot) === 1,
     at: toInt(row.occurredAt),

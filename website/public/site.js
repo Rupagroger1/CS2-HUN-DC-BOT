@@ -39,6 +39,14 @@
     return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
+  // ELO-pont (az ELO 4 óta, 2026-12-15, tizedesre pontos) magyar tizedesvesszővel, a felesleges ,0 nélkül, előjel nélkül:
+  // 7,6; 8; 1 234,5.
+  function formatPoints(value) {
+    const tenths = Math.round(Math.abs(Number(value) || 0) * 10);
+    const rest = tenths % 10;
+    return `${formatNumber(Math.floor(tenths / 10))}${rest ? `,${rest}` : ''}`;
+  }
+
   function formatDuration(seconds) {
     const minutes = Math.floor(seconds / 60);
     const hours = Math.floor(minutes / 60);
@@ -70,10 +78,10 @@
   }
 
   // --- Rangok (ugyanazok a határok, mint a játékszerver pluginjában: SkillGroupElo) ------------------------
-  // 2026-12-04 óta Silver Elite Masterig 50, onnan 100 pontonként (src/services/arenaTiers.js). A bot a megszerzett (védett) rangot is küldi (tier, rangvédelem: 25 ponttal a határ
+  // A határokról és a történetükről: src/services/arenaTiers.js (2026-12-15 óta Global Elite 1000-től). A bot a megszerzett (védett) rangot is küldi (tier, rangvédelem: 25 ponttal a határ
   // alatt esik csak vissza; src/services/arenaTiers.js): ha megvan, az számít, különben az ELO.
 
-  const TIER_LIMITS = [40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 750, 840, 950, 1060, 1190, 1340];
+  const TIER_LIMITS = [40, 80, 120, 160, 200, 270, 340, 410, 480, 570, 660, 740, 810, 870, 920, 960, 1000];
   const TIERS = [
     ['Silver I', 'silver'], ['Silver II', 'silver'], ['Silver III', 'silver'], ['Silver IV', 'silver'],
     ['Silver Elite', 'silver'], ['Silver Elite Master', 'silver'],
@@ -497,7 +505,7 @@
       mid.append(hs);
     }
     li.append(mid, playerName(item.loser?.name ?? '?', slugOf(item.loser), 'kf__name kf__name--lose'));
-    const delta = el('span', 'kf__delta', item.rated === false ? 'nem számított' : `+${item.gain}`);
+    const delta = el('span', 'kf__delta', item.rated === false ? 'nem számított' : `+${formatPoints(item.gain)}`);
     if (item.rated === false) delta.classList.add('kf__delta--off');
     li.append(delta, el('span', 'kf__ago', isNum(item.at) ? ago(item.at, now) : ''));
     return li;
@@ -1442,7 +1450,7 @@
     root.dataset.ready = '1';
     // A profiloldal (player.js) segédei.
     window.cs2hun = {
-      tierOf, TIER_LIMITS, TIERS, formatNumber, formatDuration, ago, el, isNum, weaponName, playerName, avatarNode, vipBadge,
+      tierOf, TIER_LIMITS, TIERS, formatNumber, formatPoints, formatDuration, ago, el, isNum, weaponName, playerName, avatarNode, vipBadge,
       tierNode, rowName, observeReveal, stats: null,
       account: {
         get token() { return account.token; },
