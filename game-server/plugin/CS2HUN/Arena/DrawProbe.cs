@@ -18,8 +18,16 @@
 // !huzas (root admin): a hívó következő 24 párbajában (!huzas 40: 40-ben) a négy változat váltakozik, négyes blokkokban
 // véletlen sorrendben; a kiosztáskor a chatben látszik, melyik jön. !dupla (bárki): „most kétszer vette elő” – a naplóba
 // kerül, melyik változatnál, hány ms-mal a kiosztás után. A végén (vagy !huzas ki) változatonként: párbaj és jelzés.
-// A naplósorok („húzás-próba”, „dupla jelzés”) a console Skinek és a dupla előhúzás próbája részében látszanak; a próbázó
+// A naplósorok („húzás-próba”, „dupla jelzés”) a console „Dupla előhúzás: jelzések” részében látszanak; a próbázó
 // játékos minden párbajának idővonala is (a perces korlát nélkül), a változattal.
+//
+// Az eredmény (2026-12-15 este): 24 párbaj, mind a négy változatnál 0 jelzés; a nap 3 jelzése mind a tulajdonostól jött,
+// a szerver újraindítása és a felcsatlakozása utáni első percekben, megtartott kesztyűvel. Senki más nem jelzett. Új
+// feltevés: a játékos gépe a csatlakozás (pályaváltás) után még tölti a skinek, a kesztyű és az ügynök fájljait, addig a
+// régit (gyárit) mutatja, majd újraépíti a fegyvert. Ezért a !dupla sorba az is bekerül, hány mp-e van fent a pályán
+// (player_connect_full óta, ami pályaváltáskor is újra jön), mióta megy a pálya, hányadik kiosztása ez a pályán, és
+// hányadszor kapja ugyanezt a fegyvert ugyanezzel a skinnel; az oldalváltás (más T/CT kesztyűnél a kesztyűt újra kell
+// írni) és a ping. Ha a jelzések a fent töltött első percekre, ill. a fegyver első kiosztásaira esnek, a betöltés az ok.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
@@ -48,7 +56,7 @@ public sealed partial class CS2HUNPlugin
     // Próbázók (ArenaId szerint).
     private readonly Dictionary<ulong, DrawProbe> _probes = new();
     // Minden ember legutóbbi két kiosztása a !dupla-hoz: mikor, melyik változat, mi került a kézbe, élve maradt győztes-e.
-    private readonly record struct GiveNote(long Serial, long At, char Variant, string Weapon, bool Alive);
+    private readonly record struct GiveNote(long Serial, long At, char Variant, string Weapon, bool Alive, bool Ct, int MapGive, int WeaponGive);
     private readonly Dictionary<ulong, (GiveNote Last, GiveNote? Before)> _gives = new();
     private readonly Dictionary<ulong, long> _reportedGive = new();
     private readonly Dictionary<ulong, long> _reportAt = new();
@@ -57,6 +65,11 @@ public sealed partial class CS2HUNPlugin
     private int _reportCount;
     // „D”: játékosonként és fegyver+skin szerint az első kapott tárgy-azonosító.
     private readonly Dictionary<(ulong Player, ushort Def, int Paint, int Seed, int Wear, int Quality), ulong> _stableItemIds = new();
+    // Mikor jött a játékos player_connect_full-ja (pályaváltáskor is újra jön: ekkortól tölti a gépe a pályát és a skineket).
+    private readonly Dictionary<ulong, long> _joinedAt = new();
+    // Ezen a pályán: játékosonként a kiosztások száma, és fegyver+skin szerint (pálya elején nullázódik).
+    private readonly Dictionary<ulong, int> _mapGives = new();
+    private readonly Dictionary<(ulong Player, string Weapon, int Paint), int> _mapWeaponGives = new();
 
     [ConsoleCommand("css_huzas", "Próba: a dupla előhúzás okának keresése – változatok a következő párbajaidban (!huzas [szám|ki])")]
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
@@ -110,9 +123,13 @@ public sealed partial class CS2HUNPlugin
         if (_reportCount++ < DoubleReportsPerMinute)
         {
             var before = gives.Before is { } b ? $"{Variant(b.Variant)}, {now - b.At} ms-mal ezelőtt" : "-";
-            Logger.LogInformation("CS2HUN: dupla jelzés: {Name} ({Map}, {Team}): {Ms} ms-mal a kiosztás után, változat: {Variant}, kézbe: {Weapon}, {How}, kesztyű: {Glove}{Repeat}; az előző kiosztás: {Before}.",
+            var side = gives.Before is { } p ? (p.Ct == give.Ct ? "nem" : "igen") : "-";
+            var online = _joinedAt.TryGetValue(id, out var joined) ? $"{(now - joined) / 1000} mp-e" : "?";
+            var mapAge = _mapStartedAt > 0 ? $"{Math.Max(0, Server.CurrentTime - _mapStartedAt):0} mp-e" : "?";
+            Logger.LogInformation("CS2HUN: dupla jelzés: {Name} ({Map}, {Team}): {Ms} ms-mal a kiosztás után, változat: {Variant}, kézbe: {Weapon}, {How}, kesztyű: {Glove}, oldalváltás: {Side}{Repeat}; fent: {Online} (a pálya {MapAge} megy), ezen a pályán a {MapGive}. kiosztása, ezzel a fegyverrel és skinnel a {WeaponGive}., ping: {Ping} ms; az előző kiosztás: {Before}.",
                 caller.PlayerName, Server.MapName, caller.Team == CsTeam.CounterTerrorist ? "CT" : "T", ms, Variant(give.Variant), give.Weapon,
-                give.Alive ? "élve maradt győztes" : "újraéledő", SpawnLookName(id), first ? "" : " (ugyanerre a kiosztásra már jelezte)", before);
+                give.Alive ? "élve maradt győztes" : "újraéledő", SpawnLookName(id), side, first ? "" : " (ugyanerre a kiosztásra már jelezte)",
+                online, mapAge, give.MapGive, give.WeaponGive, caller.Ping, before);
         }
         var label = give.Variant == '-' ? "" : $"{give.Variant} változat, ";
         caller.PrintToChat($" \x04[Próba]\x01 Feljegyezve: dupla előhúzás ({label}{ms / 1000.0:0.0} mp-cel a kiosztás után). Köszi!");
@@ -166,8 +183,12 @@ public sealed partial class CS2HUNPlugin
                 }
             }
         }
-        var active = weapons?.ActiveWeapon.Value is { IsValid: true } held ? $"{held.DesignerName.Replace("weapon_", "")}/{held.AttributeManager.Item.ItemID}" : "-";
-        var note = new GiveNote(++_giveSerial, NowMs, variant, active, alive);
+        var held = weapons?.ActiveWeapon.Value is { IsValid: true } h ? h : null;
+        var active = held != null ? $"{held.DesignerName.Replace("weapon_", "")}/{held.AttributeManager.Item.ItemID}" : "-";
+        var mapGive = _mapGives[id] = _mapGives.GetValueOrDefault(id) + 1;
+        var weaponKey = (id, held?.DesignerName ?? "-", held?.FallbackPaintKit ?? 0);
+        var weaponGive = _mapWeaponGives[weaponKey] = _mapWeaponGives.GetValueOrDefault(weaponKey) + 1;
+        var note = new GiveNote(++_giveSerial, NowMs, variant, active, alive, player.Team == CsTeam.CounterTerrorist, mapGive, weaponGive);
         _gives[id] = (note, _gives.TryGetValue(id, out var previous) ? previous.Last : null);
         if (_timelines.TryGetValue(id, out var line)) line.Variant = variant;
     }
@@ -187,11 +208,26 @@ public sealed partial class CS2HUNPlugin
 
     private bool InDrawProbe(ulong id) => _probes.ContainsKey(id);
 
+    // player_connect_full (pályaváltáskor is): innen számít a „fent” a !dupla sorban.
+    private void NoteJoined(ulong id) => _joinedAt[id] = NowMs;
+
+    // Pálya elején: a pályán belüli számlálók nullázása (a játékosok gépe a pályát és a skineket újra tölti).
+    private void ResetDrawNotes()
+    {
+        _mapGives.Clear();
+        _mapWeaponGives.Clear();
+        _gives.Clear();
+        _reportedGive.Clear();
+    }
+
     private void ForgetDrawProbe(ulong id)
     {
         _probes.Remove(id);
         _gives.Remove(id);
         _reportedGive.Remove(id);
         _reportAt.Remove(id);
+        _joinedAt.Remove(id);
+        _mapGives.Remove(id);
+        foreach (var key in _mapWeaponGives.Keys.Where(k => k.Player == id).ToList()) _mapWeaponGives.Remove(key);
     }
 }
