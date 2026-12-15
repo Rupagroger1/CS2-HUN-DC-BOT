@@ -656,12 +656,15 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból), {Repeats} ismételt elővétel, kesztyű újraéledéskor: {GloveKept} megtartva ({GloveRestored} a Respawn után visszaírva), {GloveNewModel} új modellel, {GloveApplied} újraírva; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; pálya: {Map}.",
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból), {Repeats} ismételt elővétel, kesztyű újraéledéskor: {GloveKept} megtartva ({GloveRestored} a Respawn után visszaírva), {GloveNewModel} új modellel, {GloveApplied} újraírva; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
             _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks, _deployRepeats,
             _gloveKept, _gloveRestored, _gloveNewModel, _gloveApplied,
             Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
-            TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, Server.MapName);
+            TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, _rematches, _thirdInRow, _humanDuels, Server.MapName);
         _duelsStarted = 0;
+        _rematches = 0;
+        _thirdInRow = 0;
+        _humanDuels = 0;
         _waits = 0;
         _waitsOverTarget = 0;
         _waitsLong = 0;
@@ -684,6 +687,11 @@ public sealed partial class CS2HUNPlugin
     // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
     // „ne menjen 5 mp fölé, sőt jó lenne, ha mindig 1,5–2 mp lenne”.
     private const long TargetWaitMs = 2000;
+    // A párok váltakozása (2026-12-15, a tulajdonos: „négy játékosnál … ugyanaz a két játékos kerül egymás ellen”): két ember
+    // párbajai közül hány volt visszavágó (ugyanaz, mint az előző), és ebből hány legalább a harmadik egymás után.
+    private int _humanDuels;
+    private int _rematches;
+    private int _thirdInRow;
     private const long LongWaitMs = 5000;
     private int _waits;
     private int _waitsOverTarget;
@@ -765,6 +773,16 @@ public sealed partial class CS2HUNPlugin
         _duelsStarted += 1;
         NoteWait(playerA, sinceA);
         NoteWait(playerB, sinceB);
+        if (!playerA.IsBot && !playerB.IsBot)
+        {
+            _humanDuels += 1;
+            var before = RecentOpponents(a);
+            if (before is { Count: > 0 } && before[0] == b)
+            {
+                _rematches += 1;
+                if (before.Count > 1 && before[1] == b) _thirdInRow += 1;
+            }
+        }
         RememberOpponent(a, b);
         RememberOpponent(b, a);
         ResetDamageRecords(playerA);

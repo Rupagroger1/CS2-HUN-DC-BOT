@@ -55,6 +55,11 @@
 //     közös bekapcsolt köre (pl. az egyik csak AK-47-et, a másik csak AWP-t hagyott), annak a párja IncompatiblePenalty-val
 //     drágább, így ha van más szabad ellenfél, azt kapja. A várakozást ez nem növeli (a felső határ és a „minél több pár”
 //     marad): ha nincs más, mégis összekerülnek, és a kör az egyikük választásából jön (ArenaLoadouts.ChooseRound);
+//   - harmadszor egymás után nem (2026-12-15, a tulajdonos: „négy játékosnál … ugyanaz a két játékos kerül egymás ellen,
+//     és a párok egyáltalán nem váltakoznak”): két ember, aki már kétszer egymás után játszott, csak akkor kerül harmadszor
+//     össze, ha senki más nem játszik, vagy StreakBreakMaxWaitMs (20 mp) alatt sem szabadult fel senki más. Ez a felső
+//     határ (4,5 mp) kivétele: így néha 5 mp-nél tovább is várnak (a tulajdonos döntése). A bottal játszott sorozatra
+//     nem vonatkozik (páratlan létszámnál a bot a töltelék);
 //   - legfeljebb annyi párt ad, ahány szabad aréna van (a régebben várakozók párjai előbb);
 //   - a bot (páratlan létszámnál) csak végső eset: ember mindig emberrel párosul, ha van szabad, és a bot csak azt kapja,
 //     akinek nem jutott ember (2026-11-10, átnézés).
@@ -78,6 +83,10 @@ internal sealed class Matchmaker
     public const long MaxWaitMs = 4500;
     // Az első visszavágó előtti várakozás (ha közben más is felszabadulhat).
     public const long QuickRematchWaitMs = 2000;
+    // Harmadszor egymás után ugyanaz a két ember nem kerül össze, amíg más párbaj fut: megvárják, amíg valaki más felszabadul
+    // (2026-12-15, a tulajdonos: „amikor négy játékos tartózkodik a szerveren … ugyanaz a két játékos kerül egymás ellen, és a
+    // párok egyáltalán nem váltakoznak”; és a döntése: ezért néha 5 mp-nél tovább is várhatnak). Legfeljebb ennyi ideig.
+    public const long StreakBreakMaxWaitMs = 20000;
     // Aki ennyi ideje vár, elsőbbséget kap: a fair-szabály (GapWindow) már nem tartja vissza (lásd fent).
     public const long PriorityWaitMs = 3000;
     // Fair párosítás: ekkora különbség fölött érdemes megvárni a közelebbi (most párbajozó) játékost; az ablak a várakozással
@@ -95,6 +104,8 @@ internal sealed class Matchmaker
     private readonly Dictionary<ulong, Waiting> _waiting = new();
     // Az éppen futó TakePairs-hívás: van-e két játékosnak közös bekapcsolt köre (null: mindenki mindenkivel).
     private Func<ulong, ulong, bool>? _compatible;
+    // Az éppen futó TakePairs-hívás: hány ember várakozik (a sorozat-tilalomhoz: van-e szabad harmadik).
+    private int _humansWaiting;
 
     public Matchmaker(long rematchWaitMs = QuickRematchWaitMs) => RematchWaitMs = Math.Clamp(rematchWaitMs, 0, MaxWaitMs);
 
@@ -164,6 +175,7 @@ internal sealed class Matchmaker
             .Where(w => !taken.Contains(w.Id) && (hold == null || !hold.Contains(w.Id)))
             .OrderBy(w => w.Bot).ThenBy(w => w.Since).ThenBy(w => w.Id).ToList();
         var humans = order.Where(w => !w.Bot).ToList();
+        _humansWaiting = humans.Count;
         if (pairs.Count < freeArenas && humans.Count >= 2 && humans.Count <= OptimalMax)
         {
             // Az emberek legjobb összpárosítása; a szabad arénák a régebben várakozók párjainak jutnak.
@@ -279,6 +291,15 @@ internal sealed class Matchmaker
 
     private bool Acceptable(Waiting a, Waiting b, long now, bool othersPlaying, IReadOnlyCollection<int>? playingElos)
     {
+        // Harmadszor egymás után (két ember): csak ha senki más nem játszik és nem is vár, vagy StreakBreakMaxWaitMs alatt
+        // sem szabadult fel senki más. A felső határ előtt áll, mert a négy játékos két párja ritkán végez 4,5 mp-en belül
+        // egymás után, és így mindig a saját ellenfelét kapta vissza mindenki (szimulációval: 4 játékosnál a párbajok 19%-a
+        // volt legalább a harmadik egymás után ugyanazzal, leghosszabb sorozat 8 → 0%, 2; az átlagos várakozás 1,9 → 1,8 mp, a
+        // 90%-a 4,5 → 3,6 mp alatt, mert a két pár ettől összehangolódik; az ára: a várakozások ~7%-a 5 mp fölött, legfeljebb
+        // a másik párbaj végéig). Ha egy harmadik ember is szabad (pl. 3 ember és a bot, mindenki egyszerre végzett), vele
+        // kapnak párt, várakozás nélkül.
+        if (!a.Bot && !b.Bot && (othersPlaying || _humansWaiting > 2) && IsRematch(a, b) && Math.Max(Streak(a, b), Streak(b, a)) >= 2
+            && (now - a.Since < StreakBreakMaxWaitMs || now - b.Since < StreakBreakMaxWaitMs)) return false;
         // Ha senki más nem játszik, nincs kire várni: bárki jöhet (ketten a szerveren: rögtön a visszavágó).
         if (!othersPlaying) return true;
         // Felső határ: aki már MaxWaitMs óta vár, a legjobb szabadot kapja (a pontszám szerint, tehát ha van friss ellenfél,

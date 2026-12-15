@@ -464,7 +464,8 @@ HITCH_LINE = re.compile(
 ARENA_LINE = re.compile(
     r"CS2HUN: aréna az utolsó percben: (?P<duels>\d+) párbaj indult.*?"
     r"várakozás a sorban \([^)]*\): (?P<pairs>\d+) párosítás, átlag (?P<avg>[\d.,]+) mp, "
-    r"leghosszabb (?P<max>[\d.,]+) mp, (?:2 mp fölött (?P<target>\d+), )?5 mp fölött (?P<over>\d+)")
+    r"leghosszabb (?P<max>[\d.,]+) mp, (?:2 mp fölött (?P<target>\d+), )?5 mp fölött (?P<over>\d+)"
+    r"(?:; visszavágó (?P<rematch>\d+) \((?P<third>\d+) harmadszor egymás után, (?P<human>\d+) emberi párbajból\))?")
 
 
 # A percsor állapota a perc végén: „most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1)”.
@@ -547,6 +548,14 @@ def perf_report(text, limit=150):
           f"{sum(a['avg'] * a['pairs'] for _, a in busy) / pairs:.1f} mp; leghosszabb {worst[1]['max']:.1f} mp ({worst[0]}); "
           f"{target}5 mp fölött {sum(a['over'] for _, a in busy):.0f}; a legtöbb párbaj egy perc alatt "
           f"{max(a['duels'] for _, a in arena):.0f}")
+    # A párok váltakozása (2026-12-15 óta a percsorban): hány visszavágó, és hány legalább a harmadik egymás után.
+    rated = [a for _, a in arena if "human" in a]
+    human = sum(a["human"] for a in rated)
+    if human:
+        rematch = sum(a["rematch"] for a in rated)
+        third = sum(a["third"] for a in rated)
+        print(f"Párok váltakozása: {human:.0f} emberi párbajból {rematch:.0f} visszavágó ({rematch / human:.0%}), ebből "
+              f"{third:.0f} legalább a harmadik egymás után ugyanazzal ({third / human:.0%})")
 
 
 def main():
