@@ -901,7 +901,9 @@ public sealed partial class CS2HUNPlugin
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
         var placedAt = NowMs;
-        After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore, placedAt)));
+        // A dupla előhúzás próbája (DrawProbe.cs): E – azonnal (ebben a képkockában, lent), K – kártya nélkül.
+        var probe = PeekProbeVariant(player, ArenaId(player));
+        if (probe != 'E') After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore, placedAt)));
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
         pawn.ArmorValue = round.Armor ? 100 : 0;
@@ -919,7 +921,8 @@ public sealed partial class CS2HUNPlugin
         }
         // A TAB aréna szerint: az 1-es aréna felül (ArenaScoreboard.cs).
         SetArenaScore(player, duel.Slot);
-        if (!player.IsBot) ShowDuelCard(player, duel, duel.Slot, opponent);
+        if (!player.IsBot && probe != 'K') ShowDuelCard(player, duel, duel.Slot, opponent);
+        if (probe == 'E') GiveLoadout(player, duel, token, alive, heldBefore, placedAt, immediate: true);
     }
 
     // A kör fegyverei és a kés egyszerre (2026-12-10, a tulajdonos videója: „előbb megkapod a fegyvert (ak) és rá 1
@@ -938,13 +941,13 @@ public sealed partial class CS2HUNPlugin
     // A token: ha közben új helyre került (új Equip), ez a kiosztás elmarad.
     // A párbaj várakozása a helyére tevés után még nőhet (a kesztyű döntése a születéskor: SpawnLook.cs, a másik játékosé is):
     // a különbséget még kivárja, hogy a két játékos tárgyai együtt jöjjenek, és a kesztyű a fegyver előtt kész legyen.
-    private void GiveLoadout(CCSPlayerController player, ArenaDuel duel, long token, bool alive, string heldBefore, long placedAt)
+    private void GiveLoadout(CCSPlayerController player, ArenaDuel duel, long token, bool alive, string heldBefore, long placedAt, bool immediate = false)
     {
         if (!player.IsValid || !player.PawnIsAlive) return;
         var id = ArenaId(player);
         if (!_equipToken.TryGetValue(id, out var current) || current != token) return;
         var left = duel.LoadoutDelay - (NowMs - placedAt) / 1000f;
-        if (left >= 0.02f)
+        if (!immediate && left >= 0.02f)
         {
             After(left, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore, placedAt)));
             return;
@@ -960,12 +963,9 @@ public sealed partial class CS2HUNPlugin
         try
         {
             // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
-            using (variant == 'C' ? WeaponPaintsBridge.HideWeaponSkins(player.Slot) : null)
+            foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife, mainOnly: variant == 'B'))
             {
-                foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife, mainOnly: variant == 'B'))
-                {
-                    player.GiveNamedItem(weapon);
-                }
+                player.GiveNamedItem(weapon);
             }
         }
         finally
