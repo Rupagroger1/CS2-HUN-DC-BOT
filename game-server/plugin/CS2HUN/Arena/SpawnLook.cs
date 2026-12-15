@@ -6,8 +6,8 @@
 // előhúzást a játékos gépe csinálja, amikor a kesztyűt, és vele a kezet újraépíti. Ennek az oka a WeaponPaints
 // születéskori kesztyű-rátétele (build-466, OnPlayerSpawn → GivePlayerGloves): minden újraéledéskor törli a kesztyű
 // festését, 0,08 mp múlva új tárgy-azonosítóval (ItemID) újraírja, „lastinv”-et küld, és a testrészt (first_or_third_person)
-// 0-ra, 0,2 mp múlva 1-re állítja, akkor is, ha a játékoson már pontosan ez a kesztyű van (a test újraéledéskor megtartja a
-// kesztyűt, a WeaponPaints újabb változata is ezt írja: „the pawn keeps it across respawns”). Az új azonosítójú kesztyűt a
+// 0-ra, 0,2 mp múlva 1-re állítja, akkor is, ha a játékoson az előző életben már pontosan ez a kesztyű volt (a játék a
+// Respawn alatt lenullázza, lásd SpawnLookNow). Az új azonosítójú kesztyűt a
 // gép új tárgyként kezeli, és a kezet a fegyver előhúzása után építi újra. A WeaponPaints legújabb kiadása is így csinálja,
 // ezért a frissítése nem segítene. A korábbi javítások (#380–#402) a fegyverek időzítését és a győztes kezelését
 // változtatták; a kesztyű újraírása mindvégig megmaradt.
@@ -51,7 +51,7 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<ulong, long> _lookSerial = new();
     private long _lookSerials;
     // A percenkénti összesítőbe (ReportArena).
-    private int _gloveKept, _gloveNewModel, _gloveApplied;
+    private int _gloveKept, _gloveNewModel, _gloveApplied, _gloveRestored;
     // Döntésfajtánként (megtartva; testrész vissza; új modellel; újraírva vagy levéve) a pálya első pár újraéledése kerül a
     // naplóba, meg minden, ahol a megtartott kesztyű közben mégis megváltozott: a console csak a nap utolsó 40 sorát
     // mutatja, a „dupla előhúzás” sorok ne szoruljanak ki. A darabszámok a percenkénti sorban (ReportArena).
@@ -152,21 +152,94 @@ public sealed partial class CS2HUNPlugin
         parts.Pin(player);
     }
 
-    // Az ügynökmodell rögtön az újraélesztés után, ugyanabban a szerver-képkockában (Place, a Respawn után). A játék a
-    // születéskor a csapat alapmodelljét teszi a testre, a WeaponPaints csak a következő képkockán az ügynököt: a játékos
-    // gépe így minden életben egy modellcserét (ügynök → alap → ügynök) kap, és a kezet (amit a modellből épít) újraépítheti.
-    // Ha a csere már a Respawn alatt megtörtént, itt még ugyanabban a képkockában visszakerül az ügynök (és a beépített
-    // kesztyű rejtése), így a gép nem lát cserét; a WeaponPaints következő képkockás SetModel-je ekkor már ugyanarra a
-    // modellre állít. Ha a játék később cserél, ez nem árt (a képkockánkénti idővonal mutatja: DrawTimeline.cs).
-    private void SpawnLookNow(CCSPlayerController player, ulong id)
+    // A test állapota közvetlenül az újraélesztés előtt (Place): a kesztyű, a kesztyű-váltás számlálója
+    // (m_nEconGlovesChanged), és hányadik születési döntésnél tartunk (ebből látszik, hogy a Respawn alatt lefutott-e).
+    private readonly record struct PriorLook(ArenaRules.WornGlove Glove, byte GlovesChanged, long Serial, bool Known);
+
+    private PriorLook PriorLookOf(CCSPlayerController player, ulong id)
+    {
+        var serial = _lookSerial.TryGetValue(id, out var s) ? s : 0;
+        if (!player.IsValid || player.PlayerPawn.Value is not { IsValid: true } pawn) return new PriorLook(default, 0, serial, false);
+        return new PriorLook(WornGloveOf(pawn), pawn.EconGlovesChanged, serial, true);
+    }
+
+    // Rögtön az újraélesztés után, ugyanabban a szerver-képkockában (Place, a Respawn után). A képkockánkénti idővonal
+    // (2026-12-15, a tulajdonos próbája, am_winterbound és am_nuke_kat) szerint a játék a Respawn alatt, a player_spawn
+    // esemény UTÁN a testre a csapat alapmodelljét teszi (ctm_sas), a kesztyűt lenullázza (típus, tárgy-azonosító 0), és a
+    // kesztyű-váltás számlálóját (m_nEconGlovesChanged) eggyel lépteti. A WeaponPaints újabb változatának állítása („the
+    // pawn keeps it across respawns”) nálunk nem igaz: a „megtartott” életekben így nem volt saját kesztyű, és a játékos
+    // gépe minden életben modell- és kesztyűváltást kapott (ebből építi a kezet). Ezért itt, mielőtt a képkocka a gépre
+    // menne, minden visszakerül, ami az előző életben volt: az ügynök (SetModel), a beépített kesztyű rejtése, a megtartott
+    // kesztyű ugyanazzal a tárgy-azonosítóval és festéssel (a WeaponPaints tulajdonság-írójával), és a számláló az előző
+    // értékére. A gép így nem lát változást. Ha a kesztyű más lesz (Apply), azt a WeaponPaints írja, a régi módon.
+    private void SpawnLookNow(CCSPlayerController player, ulong id, PriorLook prior)
     {
         if (_spawnLook is not { } parts || !player.IsValid || player.IsBot || !player.PawnIsAlive || !parts.Enabled()) return;
         if (player.PlayerPawn.Value is not { IsValid: true } pawn) return;
-        var agent = WeaponPaintsBridge.WantedAgent(player.Slot, player.Team);
-        if (agent == null || ArenaRules.SameModel(agent, ModelOf(pawn))) return;
-        pawn.SetModel(agent);
-        if (WeaponPaintsBridge.WantedGlove(player.Slot, player.Team) is not null) HideModelGloves(pawn);
-        MarkTimeline(id, "ügynök rögtön");
+        var team = player.Team;
+        var agent = WeaponPaintsBridge.WantedAgent(player.Slot, team);
+        var wanted = WeaponPaintsBridge.WantedGlove(player.Slot, team);
+        if (agent != null && !ArenaRules.SameModel(agent, ModelOf(pawn)))
+        {
+            pawn.SetModel(agent);
+            MarkTimeline(id, "ügynök rögtön");
+        }
+        // A születési döntés ennél a Respawn-nál futott-e (OnSpawnLook, a player_spawn alatt).
+        var decided = _lookSerial.TryGetValue(id, out var serial) && serial != prior.Serial && _lookStep.TryGetValue(id, out _);
+        var step = decided ? _lookStep[id] : ArenaRules.GloveStep.Apply;
+        var now = WornGloveOf(pawn);
+        if (decided && prior.Known && (step is ArenaRules.GloveStep.Keep or ArenaRules.GloveStep.KeepHands or ArenaRules.GloveStep.KeepNewModel)
+            && _gloveRecord.TryGetValue(id, out var record) && prior.Glove.Def == record.Def && prior.Glove.ItemId == record.ItemId)
+        {
+            if (!ArenaRules.StillWears(now, record, record.Look))
+            {
+                if (!RestoreGlove(pawn, record, prior.Glove.AccountId))
+                {
+                    // Nem sikerült visszaírni: a WeaponPaints írja újra (a régi mód), a következő születéskor újra feljegyezzük.
+                    _lookStep[id] = ArenaRules.GloveStep.Apply;
+                    _gloveRecord.Remove(id);
+                    parts.Gloves(player);
+                    MarkTimeline(id, "kesztyű: visszaírás nem sikerült, WeaponPaints");
+                    return;
+                }
+                _gloveRestored += 1;
+            }
+            pawn.EconGlovesChanged = prior.GlovesChanged;
+            HideModelGloves(pawn);
+            MarkTimeline(id, "kesztyű vissza");
+            return;
+        }
+        if (wanted is null && prior.Known && prior.Glove.Def == 0 && now.Def == 0 && pawn.EconGlovesChanged != prior.GlovesChanged)
+        {
+            // Nincs kesztyű-skinje, és nem is volt rajta: a számláló léptetése csak a kéz fölösleges újraépítése lenne.
+            pawn.EconGlovesChanged = prior.GlovesChanged;
+            MarkTimeline(id, "számláló vissza");
+            return;
+        }
+        if (wanted != null) HideModelGloves(pawn);
+    }
+
+    // A megtartott kesztyű vissza a testre, ahogy a WeaponPaints írta (GivePlayerGloves): típus, tárgy-azonosító, festés,
+    // minta, kopás (a hálózati és a belső tulajdonságlistába is), kész. false: a WeaponPaints tulajdonság-írója nem érhető el.
+    private static bool RestoreGlove(CCSPlayerPawn pawn, ArenaRules.GloveRecord record, uint accountId)
+    {
+        if (WeaponPaintsBridge.AttributeSetter() is not { } set) return false;
+        var item = pawn.EconGloves;
+        item.ItemDefinitionIndex = record.Def;
+        item.ItemID = record.ItemId;
+        item.ItemIDLow = (uint)(record.ItemId & 0xFFFFFFFF);
+        item.ItemIDHigh = (uint)(record.ItemId >> 32);
+        item.AccountID = accountId;
+        item.NetworkedDynamicAttributes.Attributes.RemoveAll();
+        set(item.NetworkedDynamicAttributes.Handle, "set item texture prefab", record.Look.Paint);
+        set(item.NetworkedDynamicAttributes.Handle, "set item texture seed", record.Look.Seed);
+        set(item.NetworkedDynamicAttributes.Handle, "set item texture wear", record.Look.Wear);
+        item.AttributeList.Attributes.RemoveAll();
+        set(item.AttributeList.Handle, "set item texture prefab", record.Look.Paint);
+        set(item.AttributeList.Handle, "set item texture seed", record.Look.Seed);
+        set(item.AttributeList.Handle, "set item texture wear", record.Look.Wear);
+        item.Initialized = true;
+        return true;
     }
 
     private void ApplySpawnLook(CCSPlayerController player, ulong id, long serial, ArenaRules.GloveStep step,

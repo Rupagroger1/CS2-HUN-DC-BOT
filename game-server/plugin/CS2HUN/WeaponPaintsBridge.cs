@@ -13,6 +13,7 @@ using System.Collections;
 using System.Reflection;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Events;
+using CounterStrikeSharp.API.Modules.Memory.DynamicFunctions;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Arena;
 
@@ -167,6 +168,22 @@ internal static class WeaponPaintsBridge
             // (string? CT, string? T): futás közben Item1 = CT, Item2 = T.
             var model = type.GetField(team == CsTeam.CounterTerrorist ? "Item1" : "Item2")?.GetValue(agents) as string;
             return string.IsNullOrEmpty(model) ? null : $"agents/models/{model}.vmdl";
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // A WeaponPaints tulajdonság-író függvénye (CAttributeList_SetOrAddAttributeValueByName, a saját gamedata-jából): ezzel
+    // írja a kesztyű festését („set item texture prefab / seed / wear”). null: nem érhető el így.
+    public static Action<nint, string, float>? AttributeSetter()
+    {
+        try
+        {
+            var field = MainType()?.GetField("CAttributeListSetOrAddAttributeValueByName", Any);
+            if (field?.GetValue(null) is not MemoryFunctionVoid<nint, string, float> function) return null;
+            return (handle, name, value) => function.Invoke(handle, name, value);
         }
         catch (Exception)
         {
