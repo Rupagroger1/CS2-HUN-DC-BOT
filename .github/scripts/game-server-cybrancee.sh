@@ -2005,6 +2005,7 @@ console_report() {
     show_cs2hun_lines "$content"
     show_brand_lines "$content"
     show_draw_lines "$content"
+    show_skin_lines "$content"
     show_vote_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
@@ -2059,6 +2060,22 @@ show_draw_lines() {
   echo "  ${totals:-nincs percenkénti mérés}"
   [[ -n "$lines" ]] || return 0
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
+}
+
+# A skinek és a dupla előhúzás próbája a mai naplóból (2026-12-15, a tulajdonos: „A weboldalon beállított kesztyűskinemet
+# nem mindig tölti be … vizsgáld meg külön a fegyverelőhúzással és a kesztyűskinek betöltésével kapcsolatos folyamatokat”):
+# a weboldali skinek betöltése (oldalanként a kesztyűvel), a kesztyű újraéledéskor (megtartva / újraírva), a kör végei (a
+# WeaponPaints addig nem frissít), és a !huzas próba: változatonként a párbajok és a !dupla jelzések.
+show_skin_lines() {
+  local lines
+  lines="$(grep -E 'CS2HUN: (weboldali skinek|a weboldali skinek|a WeaponPaints kesztyűje újraéledéskor|aréna: kör vége|dupla jelzés|húzás-próba)' <<<"$1" \
+    | tail -n 40 || true)"
+  echo "--- Skinek és a dupla előhúzás próbája (a mai napló)"
+  if [[ -z "$lines" ]]; then
+    echo "  (nincs ilyen sor a mai naplóban)"
+    return 0
+  fi
+  sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
 }
 
 # A pályaszavazás és a pályaváltások a mai naplóból (2026-12-14, a tulajdonos: „nem sikerült pályát választaniuk a

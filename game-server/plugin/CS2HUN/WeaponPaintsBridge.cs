@@ -35,7 +35,9 @@ internal static class WeaponPaintsBridge
         return null;
     }
 
-    // A játékos skinjei az adatbázisból a WeaponPaints memóriájába; null, ha a WeaponPaints nem érhető el így.
+    // A játékos skinjei az adatbázisból a WeaponPaints memóriájába; null, ha a WeaponPaints nem érhető el így. A játékos
+    // adatai itt, a hívó (fő) szálon kerülnek ki; maga a betöltés háttérszálon fut: a WeaponPaints GetPlayerData-ja az
+    // adatbázist szinkron lekérdezésekkel olvassa, a fő szálon a szerver képkockáit tartaná fel.
     public static Task? LoadPlayer(CCSPlayerController player)
     {
         try
@@ -53,11 +55,51 @@ internal static class WeaponPaintsBridge
             Set("SteamId", player.SteamID.ToString());
             Set("Name", player.PlayerName);
             Set("IpAddress", player.IpAddress?.Split(':')[0]);
-            return load.Invoke(sync, new[] { info }) as Task;
+            var args = new[] { info };
+            return Task.Run(() => load.Invoke(sync, args) as Task ?? Task.CompletedTask);
         }
         catch (Exception)
         {
             return null;
+        }
+    }
+
+    // Dupla előhúzás próba (Arena/DrawProbe.cs, „C – skin nélkül”): a játékos fegyverskinjei (és a kése) egy kiosztás
+    // idejére kivéve a WeaponPaints memóriájából. A WeaponPaints a GiveNamedItem utáni horogban (ugyanabban a hívásban)
+    // nézi meg; ha a játékos helye hiányzik, a fegyverhez nem nyúl (tárgy-azonosítót sem ad). A Dispose visszateszi.
+    public static IDisposable? HideWeaponSkins(int slot)
+    {
+        try
+        {
+            if (MainType()?.GetField("GPlayerWeaponsInfo", Any)?.GetValue(null) is not IDictionary players) return null;
+            if (players[slot] is not { } saved) return null;
+            players.Remove(slot);
+            return new Restore(() =>
+            {
+                if (players[slot] == null) players[slot] = saved;
+            });
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        private Action? _undo = undo;
+
+        public void Dispose()
+        {
+            try
+            {
+                _undo?.Invoke();
+            }
+            catch (Exception)
+            {
+                // A WeaponPaints közben újratöltötte a játékost: az új adat marad.
+            }
+            _undo = null;
         }
     }
 

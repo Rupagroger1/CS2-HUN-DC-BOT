@@ -43,6 +43,8 @@ public sealed partial class CS2HUNPlugin
         public uint DeployWeapon;
         public float DeployStamp = float.NaN;
         public int Deploys;
+        // A dupla előhúzás próbájának változata ennél a kiosztásnál ('-': nincs próba; DrawProbe.cs).
+        public char Variant = '-';
         public readonly StringBuilder Text = new();
     }
 
@@ -61,9 +63,11 @@ public sealed partial class CS2HUNPlugin
             _timelineHumans = 0;
             _timelineBots = 0;
         }
-        if (player.IsBot ? _timelineBots >= TimelineBotsPerMinute : _timelineHumans >= TimelinePerMinute) return;
+        // A próbázó játékos (!huzas) minden párbaja bekerül, a perces korlát nélkül.
+        var probing = !player.IsBot && InDrawProbe(id);
+        if (!probing && (player.IsBot ? _timelineBots >= TimelineBotsPerMinute : _timelineHumans >= TimelinePerMinute)) return;
         if (player.IsBot) _timelineBots += 1;
-        else _timelineHumans += 1;
+        else if (!probing) _timelineHumans += 1;
         var line = new DrawTimeline
         {
             Player = player,
@@ -207,9 +211,9 @@ public sealed partial class CS2HUNPlugin
         _timelines.Remove(line.Id);
         var name = line.Player.IsValid ? line.Player.PlayerName : line.Id.ToString();
         var giveMs = line.GiveAt >= 0 ? (line.GiveAt - line.Start).ToString() : "-";
-        Logger.LogInformation("CS2HUN: dupla előhúzás – idővonal: {Name} ({Map}, {Team}, {How}{Bot}, kesztyű: {Glove}, kiosztás +{Give} ms{Server}): {Text}",
+        Logger.LogInformation("CS2HUN: dupla előhúzás – idővonal: {Name} ({Map}, {Team}, {How}{Bot}, kesztyű: {Glove}, kiosztás +{Give} ms{Variant}{Server}): {Text}",
             name, Server.MapName, line.Team, line.Alive ? "élve maradt győztes" : "újraéledő", line.Player.IsValid && line.Player.IsBot ? ", bot" : "",
-            SpawnLookName(line.Id), giveMs, line.Deploys > 1 ? $", SZERVER: {line.Deploys} elővétel" : "",
+            SpawnLookName(line.Id), giveMs, line.Variant == '-' ? "" : $", próba: {line.Variant}", line.Deploys > 1 ? $", SZERVER: {line.Deploys} elővétel" : "",
             line.Text.Length > TimelineMaxText ? line.Text.ToString(0, TimelineMaxText) + " …" : line.Text.ToString());
     }
 

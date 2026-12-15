@@ -1382,6 +1382,18 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("kiosztás: kés nélküli kör – csak a kör fegyvere", noKnifeGive.SequenceEqual(new[] { "weapon_awp" }), string.Join(",", noKnifeGive));
     var knifeOnly = ArenaRules.GiveOrder(null, " ", knife: true);
     Check("kiosztás: késkör – csak a kés", knifeOnly.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", knifeOnly));
+    // 2026-12-15: a dupla előhúzás próbájának „B” változata: csak a kör fő fegyvere (egyetlen elővétel).
+    var mainRifle = ArenaRules.GiveOrder("weapon_ak47", "weapon_glock", knife: true, mainOnly: true);
+    Check("kiosztás (próba B): puskakör – csak a puska", mainRifle.SequenceEqual(new[] { "weapon_ak47" }), string.Join(",", mainRifle));
+    var mainPistol = ArenaRules.GiveOrder("", "weapon_deagle", knife: true, mainOnly: true);
+    Check("kiosztás (próba B): pisztolykör – csak a pisztoly", mainPistol.SequenceEqual(new[] { "weapon_deagle" }), string.Join(",", mainPistol));
+    var mainKnife = ArenaRules.GiveOrder(null, null, knife: true, mainOnly: true);
+    Check("kiosztás (próba B): késkör – a kés marad", mainKnife.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", mainKnife));
+    var plan = ArenaRules.ProbePlan(22, new Random(7));
+    var blocksOk = Enumerable.Range(0, plan.Count / 4).All(b => new string(plan.Skip(b * 4).Take(4).OrderBy(c => c).ToArray()) == ArenaRules.ProbeVariants);
+    Check("próba: 22 párbaj → 24 (négyes blokkok), blokkonként mind a négy változat egyszer", plan.Count == 24 && blocksOk, new string(plan.ToArray()));
+    Check("próba: legalább egy blokk", ArenaRules.ProbePlan(0, new Random(1)).Count == 4);
+    Check("próba: minden változatnak van neve", ArenaRules.ProbeVariants.All(v => ArenaRules.ProbeVariantName(v) != "-"));
     // 2026-12-10: a kés a fegyverrel együtt jön, a skinplugin születéskori „lastinv”-jei (a következő képkocka, kesztyűnél
     // +0,08 mp, 64 tickes időzítővel legfeljebb ~0,11 mp) után; a tartalék legalább 4 képkocka, de ne legyen érezhető várakozás.
     const float tick = 1f / 64f;

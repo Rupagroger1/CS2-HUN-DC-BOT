@@ -48,6 +48,8 @@ public sealed partial class CS2HUNPlugin
     private void OnArenaItemEquip(EventItemEquip @event)
     {
         var player = @event.Userid;
+        // Az idővonalba is (botnál is): hány elővétel jön egy kiosztásból, és milyen sorrendben (2026-12-15).
+        if (player is { IsValid: true }) MarkTimeline(ArenaId(player), $"item_equip {@event.Item ?? "?"}");
         if (player is not { IsValid: true, IsBot: false } || !_deploySeq.TryGetValue(ArenaId(player), out var seq)) return;
         var ms = NowMs - seq.GiveAt;
         if (ms <= DeployWatchMs) seq.Items.Add((ms, @event.Item ?? "?"));
