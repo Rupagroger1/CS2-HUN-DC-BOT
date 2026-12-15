@@ -205,6 +205,42 @@ const { boot, createRunner } = require('./harness.js');
       JSON.stringify(lonely));
   });
 
+  // ELO 4 (2026-12-15): a nagy különbségű (≥ 85% esélyű, „távoli”) párbaj is ad tizedes ELO-pontot, de a sorozatba és a
+  // heti királyokba nem számít: új fiókok legyőzésével nem lehet kreditet gyűjteni.
+  await section('S4b ELO 4: a távoli győzelem (új fiókok ellen) nem ad sorozat-kreditet, és a heti királyba sem számít', async () => {
+    const rewards = new ArenaStreakRewards({ guildId });
+    const ratings = new ArenaRatings({ guildId, streakRewards: rewards });
+    const kings = new ArenaWeeklyKings(world.client, { guildId, channelId: null, ratings, credits: '500' });
+    const farmer = await player('Újfiók-gyűjtő', { balance: 0 });
+    const honest = await player('Becsületes', { balance: 0 });
+    const before = await totalCredits();
+    // 10 vadonatúj fiók (még nincs a táblában: 500-as tudásérték, nagy bizonytalanság) ellen, fejlövéssel.
+    const fresh = [];
+    for (let i = 0; i < 10; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      fresh.push(await duel(ratings, farmer, { steamId64: nextSteam(), name: `Új ${i + 1}` }, { headshot: true }));
+    }
+    check('10 győzelem új fiókok ellen: mind számít (kis tört pont), de távoli: a sorozat 0, kredit nincs, bónusz nincs',
+      fresh.every((x) => x.rated && x.far && x.change > 0 && x.bonus === 0 && !x.streakCounted && x.streakCredits === 0)
+      && await env.balance(farmer.user) === 0, fresh.map((x) => `${x.change}:${x.far}:${x.streak}`).join(','));
+    // A becsületes 3-szor nyer hozzá közeli ellenfelek ellen, fejlövéssel: ez a hét sorozat- és fejlövéskirálya.
+    const opponents = await opponentsFor('S4b');
+    const honestRun = await winRun(ratings, honest, opponents, 3, { headshot: true });
+    check('közeli ellenfelek ellen a sorozat nő (1, 2, 3)', honestRun.map((x) => x.streak).join(',') === '1,2,3' && honestRun.every((x) => !x.far),
+      honestRun.map((x) => `${x.streak}:${x.far}`).join(','));
+    const end = weekBounds(weekKeyOf(Date.now())).end;
+    await env.advance(end - Date.now() + 10 * 60_000);
+    const closed = await kings.tick();
+    const week = await kings.lastWeek();
+    check('a heti királyok: a becsületes (3), az újfiók-gyűjtő sem a sorozat-, sem a fejlövéslistán',
+      closed.status === 'posted' && week.streak?.[0]?.name === 'Becsületes' && week.streak[0].streak === 3
+      && !week.streak.some((x) => x.name === 'Újfiók-gyűjtő') && !(week.headshot ?? []).some((x) => x.name === 'Újfiók-gyűjtő')
+      && (week.headshot ?? [])[0]?.name === 'Becsületes', JSON.stringify(week));
+    check('kredit csak a becsületesnek jár (a két királyi jutalom, 500 + 500), az újfiók-gyűjtőnek semmi',
+      await env.balance(farmer.user) === 0 && await env.balance(honest.user) === 1000 && await totalCredits() - before === 1000,
+      `${await env.balance(farmer.user)} / ${await env.balance(honest.user)} / ${await totalCredits() - before}`);
+  });
+
   await section('S5 senki egyenlege nem negatív', async () => {
     check('nincs negatív egyenleg', (await env.negativeBalances()).length === 0);
   });

@@ -36,10 +36,10 @@
   <script src="/boot.js?v=c698230a12"></script>
   <link rel="stylesheet" href="/styles.css?v=5d83e777a0">
   <link rel="stylesheet" href="/arena.css?v=0972e73160">
-  <link rel="stylesheet" href="/player.css?v=c8e441b2d5">
+  <link rel="stylesheet" href="/player.css?v=ad137a6ca0">
   <link rel="stylesheet" href="/season.css?v=3e84388531">
-  <script src="/site.js?v=600ab80907" defer></script>
-  <script src="/player.js?v=136980b115" defer></script>
+  <script src="/site.js?v=1d8bf89842" defer></script>
+  <script src="/player.js?v=0f889fba1b" defer></script>
 </head>
 <body class="page-arena">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -190,6 +190,9 @@
           <div class="pstat"><dt>Kedvenc fegyver</dt><dd data-p-stat="weapon">–</dd></div>
           <div class="pstat"><dt>Játékidő</dt><dd data-p-stat="playtime">–</dd></div>
         </dl>
+        <!-- Várható pont (ELO 4, 2026-12-15; player.js: renderStats): egyenlő erős ellenféllel most mennyit érne a győzelem
+             és mennyibe kerülne a vereség (a felzárkózással együtt). -->
+        <p class="pstats__even" data-p-even hidden title="Egy veled egyenlő erős, ismert ellenfél ellen, bónusz nélkül. Aki a tudása alatt áll (például szezonkezdés után), győzelemért többet kap, vereségért kevesebbet veszít."></p>
       </section>
 
       <section class="pchart panel" aria-labelledby="chart-title">

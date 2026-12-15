@@ -29,7 +29,12 @@
 //      első 30 számított párbajban: két fiók egymás ellen nem tudja egymást felhúzni (naponta vagy hetente 10
 //      párbajjal sem; enélkül egy hónap alatt ~850-ig lehetett volna, rating-sim.js).
 //   - Fejlövés: +1, a vesztestől (nullaösszegű). Győzelmi sorozat bónusza nincs (a volatilitás követi a valódi
-//     fejlődést). A győzelem legalább +1, ha a győztes esélye 85% alatt volt; 85%-tól a párbaj nem számít (mismatch).
+//     fejlődést). A győzelem legalább +1, ha a győztes esélye 85% alatt volt.
+//   - ELO 4 (2026-12-15, a tulajdonos: a profik panasza, „ha egy kezdőt legyőz, gyakran egyáltalán nem kap pontot”): a pontok
+//     tizedesre pontosan járnak (0,1 pontonként; a látható ELO az egész része, a tört rész az elo_frac oszlopban gyűlik), és
+//     a 85%-os esélytől sem marad el a párbaj: egy kezdő legyőzése kevés, de mindig valamennyi pont (pl. 93%-nál +0,6), a
+//     váratlan vereség pedig ugyanúgy számít. Eddig 85%-tól egyik irányban sem mozdult az ELO, és a szimulációban a profik
+//     győzelmeinek ~50%-a így elveszett. A 85% fölötti („távoli”) párbaj a győzelmi sorozatba továbbra sem számít (far).
 // - A meglévő játékosok tudásértéke az első párbajukkor a mostani ELO-jukból indul, a bizonytalanság a párbajaik
 //   számából (initialSkill): senki ELO-ja és rangja nem változik az átálláskor.
 
@@ -57,12 +62,17 @@ const PULL_SURE_RD = [100, 200];
 // A számított győzelem mindig legalább +1 (2026-12-09: eddig 75% alatt; a nagy különbségű párbaj azóta nem számít, lásd
 // MISMATCH_SHARE, így a 75–85%-os sávban sem lehet 0 a győzelem).
 const MIN_GAIN_BELOW = 0.85;
-// Nagy különbség (a tulajdonos döntése, 2026-12-09, a top játékosok panasza nyomán: „csomószor nyer, és 0 vagy +1 pontot
-// kap, ha veszít, −17”): ha a párbaj előtt valamelyik fél esélye a két tudásértékből legalább 85% (egyformán ismert
-// játékosoknál ~300 pont különbség), a párbaj nem számít az ELO-ba, egyik irányban sem (a győzelem és a vereség igen).
-// Ok: az esélyes a kerekítés miatt 0-t kapott a győzelemért (a 91%-os esélyű győzelem valódi értéke ~1,4 pont), a
-// vereségért ~14-et vesztett, így az esélyes gyengébb ellenfelek ellen hosszú távon csak veszíthetett.
+// Nagy különbség: ha a párbaj előtt valamelyik fél esélye a két tudásértékből legalább 85% (egyformán ismert játékosoknál
+// ~310 pont különbség). 2026-12-09 és 12-15 között az ilyen párbaj nem számított az ELO-ba (a top játékosok panasza: a
+// kerekítés miatt 0-t kaptak a győzelemért, a vereségért ~14-et vesztettek). Az ELO 4 óta a pontok tizedesre pontosak, így a
+// párbaj számít (a valódi, kicsi érték jár), csak a győzelmi sorozatba nem (sem tovább nem viszi, sem nem szakítja meg; a
+// sorozat kreditet ér, és nem lehet kezdők vagy új fiókok ellen gyűjteni).
 const MISMATCH_SHARE = 0.85;
+// A pontok felbontása (ELO 4): 0,1.
+const POINT_STEP = 0.1;
+// Kalibrálódó (még új) játékos: ekkora bizonytalanság fölött (az ellene elért eredmény alig mozdítja a rutinos ellenfél
+// ELO-ját; a chat ezt jelzi, hogy ne tűnjön hibának; 200 fölött a felzárkózás sem jár ellene, lásd PULL_SURE_RD).
+const CALIBRATING_RD = 200;
 const HEADSHOT_BONUS = 1;
 // Stílusbónuszok (a tulajdonos kérése, 2026-12-09), a fejlövéshez hasonlóan a vesztestől (nullaösszegű), csak számított
 // párbajban: késes ölés lőfegyveres körben +3, noscope a mesterlövész-fegyverrel (nem noscope körben) +2, tiszta győzelem
@@ -187,14 +197,17 @@ function sureOf(rd) {
 
 // Egy párbaj pontjai. winner/loser: { elo (látható), skill, skillRd, skillVol, skillAt, duels, lastDuelAt }; pairRated: a
 // pár számított párbajai az elmúlt 60 napban, a szezon vagy a nullázás óta (a felzárkózáshoz, PULL_PAIR_DUELS).
-// Vissza: { gain, loss, bonus, base, expected, winnerSkill, loserSkill } – gain: a győztes teljes nyereménye (a fejlövéssel),
-// loss: a vesztes valódi vesztesége (a 0-s padlóval), bonus: a fejlövésé (a vesztestől), base: a győzelem a fejlövés nélkül,
-// expected: a győztes esélye a párbaj előtt, winnerSkill/loserSkill: az új tudásértékek ({ skill, rd, vol }).
+// Vissza: { gain, loss, bonus, base, expected, winnerSkill, loserSkill, far, winnerCalibrating, loserCalibrating } – gain: a
+// győztes teljes nyereménye (a bónuszokkal), loss: a vesztes valódi vesztesége (a 0-s padlóval), bonus: a bónuszoké (a
+// vesztestől), base: a győzelem a bónuszok nélkül (ELO 4: mind tizedesre pontosan, 0,1), expected: a győztes esélye a párbaj
+// előtt, winnerSkill/loserSkill: az új tudásértékek ({ skill, rd, vol }), far: távoli párbaj (≥ 85%), winnerCalibrating/
+// loserCalibrating: még új játékos (bizonytalanság ≥ CALIBRATING_RD).
 function duelPoints({ winner, loser, headshotBonus = false, style = null, now = Date.now(), pairRated = 0 }) {
   const w = skillOf(winner, now);
   const l = skillOf(loser, now);
-  const winnerElo = Math.max(0, Math.trunc(finite(winner?.elo, 0)));
-  const loserElo = Math.max(0, Math.trunc(finite(loser?.elo, 0)));
+  // A látható ELO a tört résszel (ELO 4: elo + elo_frac); a vesztes ebből fizet, 0 alá nem mehet.
+  const winnerElo = Math.max(0, finite(winner?.elo, 0));
+  const loserElo = Math.max(0, finite(loser?.elo, 0));
   const expected = expectedScore(w, l);
   const nw = glicko2(w, l, 1);
   const nl = glicko2(l, w, 0);
@@ -210,12 +223,16 @@ function duelPoints({ winner, loser, headshotBonus = false, style = null, now = 
   const fresh = finite(pairRated, 0) < PULL_PAIR_DUELS ? 1 : 0;
   const up = upStep + pull(winnerElo + upStep, winnerSkill) * sureOf(l.rd) * fresh;
   const down = downStep - pull(loserElo - downStep, loserSkill) * sureOf(w.rd) * fresh;
-  const base = Math.max(expected < MIN_GAIN_BELOW ? 1 : 0, Math.round(up));
-  let loss = Math.max(0, Math.round(down));
-  // A bónuszokat a vesztes fizeti, mindegyiket csak egészben (ha a 0-s padló miatt nem tudja, az kimarad).
+  // ELO 4: tizedesre pontosan (0,1), kerekítés miatti 0 nélkül; 85% alatt a győzelem legalább +1 (mint eddig).
+  const base = Math.max(expected < MIN_GAIN_BELOW ? 1 : 0, roundPoints(up));
+  let loss = Math.max(0, roundPoints(down));
+  // A bónuszokat a vesztes fizeti, mindegyiket csak egészben (ha a 0-s padló miatt nem tudja, az kimarad). Távoli párbajban
+  // (≥ 85% esély) nincs bónusz (mint 2026-12-09 és 12-15 között, amikor az ilyen párbaj nem számított): egy kezdő vagy egy új
+  // fiók ellen nem lehet késes öléssel vagy fejlövéssel pontot gyűjteni.
+  const far = Math.max(expected, 1 - expected) >= MISMATCH_SHARE;
   const bonuses = { knife: 0, noscope: 0, headshot: 0, flawless: 0 };
   let bonus = 0;
-  for (const [key, value, on] of [
+  for (const [key, value, on] of far ? [] : [
     ['knife', KNIFE_BONUS, style?.knife],
     ['noscope', NOSCOPE_BONUS, style?.noscope],
     ['headshot', HEADSHOT_BONUS, headshotBonus],
@@ -226,8 +243,45 @@ function duelPoints({ winner, loser, headshotBonus = false, style = null, now = 
       bonus += value;
     }
   }
-  loss = Math.min(loss + bonus, loserElo);
-  return { gain: base + bonus, loss, bonus, bonuses, base, expected, winnerSkill, loserSkill };
+  loss = roundPoints(Math.min(loss + bonus, loserElo));
+  return {
+    gain: roundPoints(base + bonus),
+    loss,
+    bonus,
+    bonuses,
+    base,
+    expected,
+    winnerSkill,
+    loserSkill,
+    // Távoli párbaj (≥ 85% esély): számít, de bónusz nélkül, és a győzelmi sorozatba nem (MISMATCH_SHARE).
+    far,
+    // Kalibrálódik-e a két játékos (a párbaj előtti bizonytalanság, CALIBRATING_RD).
+    winnerCalibrating: w.rd >= CALIBRATING_RD,
+    loserCalibrating: l.rd >= CALIBRATING_RD,
+  };
+}
+
+// A pont 0,1-re kerekítve (ELO 4).
+function roundPoints(value) {
+  const steps = Math.round(finite(value, 0) / POINT_STEP);
+  return steps === 0 ? 0 : steps / Math.round(1 / POINT_STEP);
+}
+
+// Várható pont (ELO 4, a profilhoz): egy egyenlő erős, már beállt (ismert) ellenféllel szemben most mennyit kapna a
+// játékos a győzelemért és mennyit veszítene a vereségért, bónusz nélkül, mint egy új ellenfél ellen (a felzárkózással
+// együtt: aki a tudása alatt áll, többet kap). calibrating: a játékos még kalibrálódik (ilyenkor nagyobbakat lép).
+function evenPoints(player, now = Date.now()) {
+  const self = skillOf(player, now);
+  const opponent = { elo: Math.max(0, Math.round(self.skill)), skill: self.skill, skillRd: RD_MIN, skillVol: VOL_START, skillAt: now };
+  const win = duelPoints({ winner: player, loser: opponent, now });
+  const loss = duelPoints({ winner: opponent, loser: player, now });
+  return { win: win.gain, loss: loss.loss, calibrating: self.rd >= CALIBRATING_RD };
+}
+
+// A pont kiírása magyar tizedesvesszővel, a felesleges ,0 nélkül (7,6; 8; 0,1).
+function formatPoints(value) {
+  const rounded = roundPoints(value);
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
 }
 
 // Egyoldalú-e a pár (farmolás elleni szabály): pairDuels a pár korábbi párbajai (24 órán, ill. 7 napon belül), wins ebből
@@ -238,7 +292,7 @@ function oneSided(pairDuels, wins) {
   return n >= ONE_SIDED_DUELS && Math.max(a, n - a) / n >= ONE_SIDED_SHARE;
 }
 
-// Túl nagy-e a különbség (MISMATCH_SHARE): a párbaj előtti esélyek a két tudásértékből (a tétlenséggel nőtt
+// Távoli-e a pár (MISMATCH_SHARE; az ELO 4 óta csak a győzelmi sorozathoz): a párbaj előtti esélyek a két tudásértékből (a tétlenséggel nőtt
 // bizonytalansággal; egy még bizonytalan játékosnál az esély közelebb van 50%-hoz, így ritkábban teljesül).
 function mismatch({ winner, loser, now = Date.now() }) {
   const expected = expectedScore(skillOf(winner, now), skillOf(loser, now));
@@ -268,6 +322,8 @@ module.exports = {
   ONE_SIDED_LONG_WINDOW_MS,
   MISMATCH_SHARE,
   MIN_GAIN_BELOW,
+  POINT_STEP,
+  CALIBRATING_RD,
   PULL_PAIR_DUELS,
   PULL_PAIR_WINDOW_MS,
   currentRd,
@@ -276,6 +332,9 @@ module.exports = {
   expectedScore,
   glicko2,
   duelPoints,
+  roundPoints,
+  formatPoints,
+  evenPoints,
   oneSided,
   mismatch,
   matchRating,

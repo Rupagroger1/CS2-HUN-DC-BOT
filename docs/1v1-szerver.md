@@ -293,7 +293,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       `dotnet run --project scripts/geoip-test -c Release -- <GeoLite2-Country.mmdb>`.
     - **Rangkép a táblán** (a tulajdonos döntése, 2026-11-01): a bot ELO-jából (ugyanaz, mint az állapotkártyán és a
       cs2hun.hu/1v1 oldalon) a CS2 versenymódjának 18 fokozatú rangképe a név mellett (`CompetitiveRankType = 12`). A név
-      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-05 óta **fokozatos**: Silverben 40, Gold Novában 70, Master
+      elé nem kerül címke. A határok (`SkillGroupElo`, 17 szám; 2026-12-15 óta a felső hat határ lejjebb került – ELO 4, a
+      tulajdonos jóváhagyásával: a legjobb ELO 940 volt, így a felső négy rangot senki sem érhette el –: Master Guardian Elite 740,
+      Distinguished 810, Legendary Eagle 870, Legendary Eagle Master 920, Supreme 960, Global Elite 1000-től; a sávok középen a
+      legszélesebbek, felfelé szűkülnek, csak lejjebb kerültek, így senki sem esett vissza. 2026-12-05 és 12-15 között **fokozatos**: Silverben 40, Gold Novában 70, Master
       Guardianben 90, Legendary Eagle-ben 110 pontonként, a Supreme és a Global Elite 130 és 150 ponttal feljebb – a
       tulajdonos: „az elején könnyen lépjenek rangot az emberek Silver Elite Masterig, utána már nehezedjen … szép
       fokozatosan, mint a játékban”; 2026-12-05 és 12-07 között hozzá **rangszorzó** is volt a pontokra – Silverben a
@@ -312,12 +315,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       | 0– (kezdés) | Silver I | 480– | Gold Nova Master |
       | 40– | Silver II | 570– | Master Guardian I |
       | 80– | Silver III | 660– | Master Guardian II |
-      | 120– | Silver IV | 750– | Master Guardian Elite |
-      | 160– | Silver Elite | 840– | Distinguished Master Guardian |
-      | 200– | Silver Elite Master | 950– | Legendary Eagle |
-      | 270– | Gold Nova I | 1060– | Legendary Eagle Master |
-      | 340– | Gold Nova II | 1190– | Supreme Master First Class |
-      | 410– | Gold Nova III | 1340– | Global Elite |
+      | 120– | Silver IV | 740– | Master Guardian Elite |
+      | 160– | Silver Elite | 810– | Distinguished Master Guardian |
+      | 200– | Silver Elite Master | 870– | Legendary Eagle |
+      | 270– | Gold Nova I | 920– | Legendary Eagle Master |
+      | 340– | Gold Nova II | 960– | Supreme Master First Class |
+      | 410– | Gold Nova III | 1000– | Global Elite |
 
       **Ranglépés** (2026-12-04, a tulajdonos: „hívja fel a játékos figyelmét egy hanggal meg középen egy animációval
       is”): a bot a párbajok hírfolyamában a győztes párbaj előtti rangját is küldi (`winnerTierBefore`); ha az új nagyobb,

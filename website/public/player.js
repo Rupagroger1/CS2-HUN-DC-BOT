@@ -40,7 +40,10 @@
     return node;
   }
 
-  const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '±0');
+  // Az ELO 4 óta (2026-12-15) a pont tizedesre pontos: magyar tizedesvesszővel (a site.js formatPoints-a; régi site.js-nél
+  // a szám maga).
+  const points = (value) => (typeof window.cs2hun?.formatPoints === 'function' ? window.cs2hun.formatPoints(value) : String(Math.abs(value)));
+  const signed = (value) => (value > 0 ? `+${points(value)}` : value < 0 ? `−${points(value)}` : '±0');
 
   // --- Fejléc -------------------------------------------------------------------------------------------------
 
@@ -105,6 +108,20 @@
     for (const node of box.querySelectorAll('[data-p-stat]')) node.textContent = values[node.dataset.pStat] ?? '–';
     const bar = $('[data-p-rate]', box);
     if (bar) bar.style.setProperty('--rate', rate === null ? '0' : rate.toFixed(3));
+    // Várható pont (ELO 4, 2026-12-15): egyenlő erős ellenféllel most mennyit érne a győzelem és mennyibe kerülne a vereség.
+    const even = $('[data-p-even]', box);
+    if (even) {
+      const ok = profile.even && h.isNum(profile.even.win) && h.isNum(profile.even.loss);
+      even.hidden = !ok;
+      if (ok) {
+        even.replaceChildren(
+          h.el('span', 'pstats__even-label', 'Egyenlő erős ellenféllel most'),
+          h.el('span', 'pstats__even-win', `győzelem ${signed(profile.even.win)}`),
+          h.el('span', 'pstats__even-loss', `vereség ${signed(-profile.even.loss)}`),
+        );
+        if (profile.even.calibrating === true) even.append(h.el('span', 'pstats__even-note', 'még kalibrálódsz: nagyobbakat lépsz'));
+      }
+    }
     box.hidden = false;
   }
 

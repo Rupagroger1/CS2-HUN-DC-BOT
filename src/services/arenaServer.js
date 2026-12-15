@@ -40,6 +40,7 @@ const {
 } = require('./a2sQuery');
 const { mapLabel } = require('./arenaMapNames');
 const { tierOf } = require('./arenaTiers');
+const { formatPoints } = require('./arenaSkill');
 const { CONTEST_END_MS, BANNER_PATH: CONTEST_BANNER_FILE } = require('./arenaLaunchAnnouncement');
 
 const DEFAULT_INTERVAL_MS = 60_000;
@@ -483,7 +484,7 @@ class ArenaServerService {
       const lines = this.board.latest.slice(0, CARD_DUELS).map((duel) => {
         const weapon = weaponLabel(duel.weapon);
         const extra = [weapon, duel.headshot ? 'fejlövés' : null].filter(Boolean).join(', ');
-        const change = duel.rated ? ` · +${duel.gain}` : '';
+        const change = duel.rated ? ` · +${formatPoints(duel.gain)}` : '';
         return `**${cleanName(duel.winnerName) || 'Játékos'}** › ${cleanName(duel.loserName) || 'Játékos'}`
           + `${extra ? ` · ${extra}` : ''}${change} · <t:${unix(duel.occurredAt)}:R>`;
       });

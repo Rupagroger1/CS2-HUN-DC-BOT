@@ -65,7 +65,16 @@ const DAY = 24 * HOUR;
   const goTo = async (timestamp) => {
     if (timestamp > Date.now()) await env.advance(timestamp - Date.now());
   };
-  const eloMap = async () => new Map([...(await ratings.getPlayersBrief(ALL))].map(([id, player]) => [id, player]));
+  // A játékosok a látható ELO-val (elo) és a tört résszel együtt (exact; ELO 4, 2026-12-15: a pontok tizedesre pontosak, a
+  // 24 órás és a heti mérleg a pontok összege, nem a látható egészek különbsége).
+  const eloMap = async () => {
+    const brief = await ratings.getPlayersBrief(ALL);
+    const rows = await raw().all(`SELECT steam_id64 AS id, elo, elo_frac AS frac FROM arena_players WHERE guild_id = ?
+      AND steam_id64 IN (${ALL.map(() => '?').join(', ')})`, guildId, ...ALL);
+    const exact = new Map(rows.map((row) => [String(row.id), Math.round((Number(row.elo) + Number(row.frac ?? 0)) * 10) / 10]));
+    return new Map([...brief].map(([id, player]) => [id, { ...player, exact: exact.get(id) ?? player.elo }]));
+  };
+  const tenth = (value) => Math.round(value * 10) / 10;
 
   // --- A párbajok ---
   // Hétfő (nov. 30.): egy régi párbaj, ami a 7 napos ablakon kívül esik.
@@ -234,9 +243,10 @@ const DAY = 24 * HOUR;
     const ranked = await ratings.getRankedPlayers();
     const board = fresh.board({ ranked, minDuels: MIN_DUELS, now: NOW });
     const nowElo = await eloMap();
-    const wrongDelta = ranked.filter((p) => at24.has(p.steamId64) && board.moves.get(p.steamId64)?.delta !== p.elo - at24.get(p.steamId64).elo);
-    check('a 24 órás ELO-változás = a mostani ELO − a 24 órával korábbi', wrongDelta.length === 0,
-      JSON.stringify(wrongDelta.map((p) => [p.name, board.moves.get(p.steamId64)?.delta, p.elo - at24.get(p.steamId64).elo])));
+    const wrongDelta = ranked.filter((p) => at24.has(p.steamId64)
+      && board.moves.get(p.steamId64)?.delta !== tenth(nowElo.get(p.steamId64).exact - at24.get(p.steamId64).exact));
+    check('a 24 órás ELO-változás = a mostani ELO − a 24 órával korábbi (a tört résszel, tizedre)', wrongDelta.length === 0,
+      JSON.stringify(wrongDelta.map((p) => [p.name, board.moves.get(p.steamId64)?.delta, tenth(nowElo.get(p.steamId64).exact - at24.get(p.steamId64).exact)])));
     const previous = ranked24.map((p) => ({ id: p.steamId64, elo: p.elo, wins: nowElo.get(p.steamId64).wins }))
       .sort((a, b) => b.elo - a.elo || b.wins - a.wins || (a.id < b.id ? -1 : 1));
     const prevRank = new Map(previous.map((p, i) => [p.id, i + 1]));
@@ -250,7 +260,7 @@ const DAY = 24 * HOUR;
     const weekExpected = ALL
       .map((id) => ({
         steamId64: id,
-        delta: nowElo.get(id).elo - (atWeekStart.get(id)?.elo ?? 0),
+        delta: tenth(nowElo.get(id).exact - (atWeekStart.get(id)?.exact ?? 0)),
         wins: weekRows.filter((row) => row.rated && row.w === id).length,
         losses: weekRows.filter((row) => row.rated && row.l === id).length,
       }))

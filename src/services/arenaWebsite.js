@@ -355,6 +355,8 @@ class ArenaWebsiteSync {
       });
     }
     const history = dailyHistory(points);
+    // Várható pont (ELO 4, 2026-12-15): egyenlő erős ellenféllel most mennyit érne a győzelem és mennyibe kerülne a vereség.
+    const even = this.ratings.getEvenPoints ? await this.ratings.getEvenPoints(player.steamId64, now) : null;
     // A futó szezon neve és a játékos lezárt szezonjai (pl. „Tesztszezon: 1182 ELO, 1. hely”).
     const season = this.ratings.currentSeason?.().label ?? null;
     const seasons = this.ratings.getSeasonResults
@@ -389,6 +391,7 @@ class ArenaWebsiteSync {
       lastDuelAt: player.lastDuelAt,
       history,
       recent,
+      even: even ? { win: even.win, loss: even.loss, calibrating: even.calibrating } : null,
       season,
       seasons,
       updatedAt: now,

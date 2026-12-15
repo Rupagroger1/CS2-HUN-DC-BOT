@@ -1,4 +1,44 @@
-# 1v1 aréna: pontozás és párosítás (ELO 3, 2026-12-08)
+# 1v1 aréna: pontozás és párosítás (ELO 3, 2026-12-08; ELO 4, 2026-12-15)
+
+## ELO 4 (2026-12-15): tizedes pontok, a 85%-os szakadék vége, elérhető felső rangok, átlátható pontozás
+
+A tulajdonos kérése (2026-12-15): az ELO-rendszer teljes felülvizsgálata, előbb elemzés, változtatás nélkül. Az elemzés
+három javaslatcsomagjából a tulajdonos döntése: „Az első három mehet” (az adatbázis-oszloppal együtt).
+
+**1. Tizedes pontok, a „nem számít” szakadék helyett** (`arenaSkill.duelPoints`, `arenaRatings.recordDuel`):
+- A pont 0,1-re pontos (`POINT_STEP`). A látható ELO egész marad (`elo`, a rang, a toplista ebből), a tört rész egy új
+  oszlopban gyűlik (`arena_players.elo_frac`, 0–0,9 vagy NULL; SQLite és MySQL is, magától jön létre). Szezonváltáskor
+  és kézi nullázáskor ez is törlődik.
+- A 85%-nál nagyobb esélyű („távoli”) párbaj 2026-12-09 óta nem számított: a szimulációban a profik győzelmeinek 49,5%-a
+  így elveszett. Most ez is számít, a valódi, tört értékével: egy 91%-os győzelem +1,4, a meglepetés-vereség −12,1 (nem −17).
+- A távoli párbaj a győzelmi sorozatba és a heti királyokba nem számít (se nem növeli, se nem szakítja meg, mint eddig):
+  új fiókok legyőzésével nem lehet kreditet gyűjteni. Bónusz (fejlövés, kés, noscope, tiszta győzelem) sem jár benne.
+- 85% alatt a győzelem továbbra is legalább +1.
+- A naplóban (`arena_duels`) új kódok: `rated` = 20 + a bónuszok összege (közeli), 30 + a bónuszok összege (távoli); az
+  `elo_change` és a `loser_change` ezekben a sorokban tized pontban (76 = 7,6). A régi sorok (1–17) változatlanul olvashatók
+  (`duelDelta`).
+- A plugin hírfolyamában a `gain` / `loss` a látható (egész) ELO változása marad (a régebbi plugin ezt írja ki); az új
+  mezők: `points`, `lossPoints` (tizedes), `chance` (a győztes esélye), `far`, `winnerCalibrating`, `loserCalibrating`.
+
+| | ELO 3 | ELO 4 (szimuláció) |
+|---|---|---|
+| A profik nem számító győzelme | 49,5% | 0% |
+| A profik átlagos győzelme / veresége | +3,80 / −6,81 | +4,11 / −9,40 |
+| Rangkorreláció | 0,964 | 0,967 |
+| Erős új játékos a helyén | 154 párbaj | ~85 párbaj |
+| Farmolás (129–0 egy nap) | 36 | 113 (a határ 250) |
+
+**2. Rangsávok** (`arenaTiers.js`, a plugin, az `arena.json` és a weboldal): a legjobb élő ELO 940 volt (a szezon csúcsa 967),
+így a Legendary Eagle (950) fölötti négy rangot senki sem érhette el. A felső hat határ lejjebb került, a többi változatlan:
+Master Guardian Elite 740, Distinguished 810, Legendary Eagle 870, Legendary Eagle Master 920, Supreme 960, Global Elite
+1000. Egyik határ sem lett magasabb, így senki sem esett vissza, legfeljebb feljebb lépett.
+
+**3. Átláthatóság:**
+- A játékban (DuelFeed.cs, DuelPointsText.cs): „Győzelem Rupa ellen · +7,6 ELO · fejlövés +1 · esély 50% · ELO-d: 1008”;
+  ha az ellenfél még kalibrálódik (bizonytalanság ≥ 200, `CALIBRATING_RD`): „ellenfeled még kalibrálódik”.
+- A weboldalon a pontok tizedesvesszővel (párbajfolyam, profil, toplista 24 órás és heti mérlege), a profilon „Egyenlő
+  erős ellenféllel most: győzelem +7,6 · vereség −7,6” (`arenaSkill.evenPoints`, a felzárkózással együtt).
+- A Discord állapotkártyáján a legutóbbi párbajoknál ugyanígy (+7,6).
 
 A tulajdonos kérése (2026-12-08): az ELO-, a rang- és a párosítási rendszer teljes átvizsgálása. A kérés pontjai:
 - aránytalan pontvesztés, túl kevés pontszerzés;
@@ -106,7 +146,7 @@ A szimulációban (`scripts/arena-test/rating-sim.js`) egy évnyi közösség, a
   - A naplóban rated = 10 + a bónuszok összege (2–9; az 1 pontos bónusz a 8-as); a sorozatba a bónusz nélküli pont számít.
   - A chatben: „+5 győzelem · +4 késes ölés + tiszta győzelem”.
 - A győzelem legalább +1, ha a győztes esélye 85% alatt volt.
-- **Túl nagy különbség (a tulajdonos döntése, 2026-12-09):** ha valamelyik fél esélye legalább 85% (kb. 310 pont
+- **Túl nagy különbség (2026-12-09 – 12-15; az ELO 4 óta számít, tizedes ponttal, lásd fent):** ha valamelyik fél esélye legalább 85% (kb. 310 pont
   különbség a tudásértékben), a párbaj egyik irányban sem mozdítja az ELO-t. A győzelem és a vereség bekerül, a rejtett
   tudásérték tanul belőle. Oka: a top1 sorra 0 / +1 pontot kapott a gyengébbek ellen, egy vereségért viszont −17-et.
   A játékban: „nem számított … túl nagy köztetek a különbség”. A szimulációban a párbajok ~16%-a ilyen.
@@ -116,9 +156,10 @@ Két ismert (nem új) játékos között, a helyükön (az esélyes győz / az e
 
 | Különbség | 0 | 100 | 200 | 300 | 400 |
 |---|---|---|---|---|---|
-| Pontok | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −12 | nem számít |
+| Pontok (ELO 4) | +7,6 / −7,6 | +5,5 / −9,7 | +3,7 / −11,6 | +2,4 / −12 | +1,4 / −12,1 |
+| Pontok (ELO 3) | +8 / −8 | +5 / −10 | +4 / −12 | +2 / −12 | nem számít |
 
-Fejlövéssel egyenlő erőnél: +9 / −9.
+Fejlövéssel egyenlő erőnél: +8,6 / −8,6 (ELO 3: +9 / −9).
 
 Egy új játékos (valódi tudás 950, a saját szintjén játszik) látható ELO-ja:
 
@@ -187,7 +228,7 @@ Szimuláció az előző párosítóval szemben (2–12 mp-es párbajok, 550 ± 2
 
 ### 6. Rangok
 
-A rangsávok (`TIER_LIMITS` és társai) nem változtak:
+Az ELO 3-ban a rangsávok (`TIER_LIMITS` és társai) nem változtak (az ELO 4 óta a felső hat határ lejjebb van, lásd fent):
 - a látható ELO skálája ugyanaz maradt, mindenki ELO-ja és rangja megmarad;
 - a sávok átírása mindenkit átrangsorolna, ezt a tulajdonos kifejezetten nem kérte („ne nullázd le”);
 - a rangvédelem is változatlan.
@@ -223,7 +264,10 @@ Beállítás (`.env`, mind elhagyható): `ARENA_STREAK_CREDITS`, `ARENA_STREAK_C
 
 ## Próbák
 
-- `node scripts/arena-test/elo.js` (376 eset; az E14 a győzelmi sorozat: számolás, új ellenfél, AFK, megszakítás,
+- ELO 4: az `elo.js` E13d része (a tört pontok gyűlnek, a távoli párbaj a sorozaton kívül, a napló kódjai), az
+  `arena-streak.js` S4b része (új fiókok ellen nincs sorozat-kredit és heti király), a `scripts/arena-core-test`
+  DuelPointsText-próbái (tizedesvessző, saját esély), és a `scripts/website-test/arena-website.js` várható pontja.
+- `node scripts/arena-test/elo.js` (2026-12-15: 434 eset; az E14 a győzelmi sorozat: számolás, új ellenfél, AFK, megszakítás,
   párkorlát, nullázás, mérföldkövek, heti királyok, a weboldal statisztikái).
 - `node scripts/economy-test/arena-streak.js` (45 eset, a `run-all.js` része): a sorozat kreditje a valódi rögzítésen át,
   összekötés nélkül, napi keret, egyszerre jött mérföldkövek, „off”, jóváírási hiba, a heti királyok kihirdetése és
@@ -247,7 +291,7 @@ Beállítás (`.env`, mind elhagyható): `ARENA_STREAK_CREDITS`, `ARENA_STREAK_C
   - hogy nincs felfúvódás (|kúszás| ≤ 25) és aktivitás-torzítás (≤ 0,3);
   - a beérkezést (80–160 párbaj: nem túl gyors, de nem ragad lent);
   - hogy a kezdők és a párok jobbak, mint az ELO 2-ben;
-  - a nem számított párbajokat (egyoldalú pár ≤ 15%, túl nagy különbség ≤ 25%);
+  - a nem számított párbajokat (egyoldalú pár ≤ 15%; ELO 4: túl nagy különbség miatt 0%, ELO 3-ban ≤ 25% volt);
   - a farmolást (≤ 250 / 250 / 400);
   - az erős–gyenge pár torzítását (≤ 30).
 - `scripts/arena-core-test` (C#): a bővülő ablak, a legjobb összpárosítás (egyenlőség, elsőbbség, kevés aréna, bot, 12 fölött mohó), és a régi szimulációk (várakozás ≤ 4,5 mp).

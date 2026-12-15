@@ -324,6 +324,35 @@
   transform-origin: left;
 }
 
+/* Várható pont (ELO 4): a számok alatt egy halk sor. */
+.pstats__even {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+  margin: 10px 2px 0;
+  font-size: 14px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.pstats__even[hidden] {
+  display: none;
+}
+
+.pstats__even-win,
+.pstats__even-loss {
+  font-weight: 700;
+}
+
+.pstats__even-win {
+  color: var(--green);
+}
+
+.pstats__even-loss {
+  color: var(--red-2);
+}
+
 @media (max-width: 860px) {
   .pstats__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
