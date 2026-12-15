@@ -2062,15 +2062,27 @@ show_draw_lines() {
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
 }
 
-# A skinek és a dupla előhúzás próbája a mai naplóból (2026-12-15, a tulajdonos: „A weboldalon beállított kesztyűskinemet
+# A skinek és a dupla előhúzás jelzései a mai naplóból (2026-12-15, a tulajdonos: „A weboldalon beállított kesztyűskinemet
 # nem mindig tölti be … vizsgáld meg külön a fegyverelőhúzással és a kesztyűskinek betöltésével kapcsolatos folyamatokat”):
 # a weboldali skinek betöltése (oldalanként a kesztyűvel), a kesztyű újraéledéskor (megtartva / újraírva), a kör végei (a
 # WeaponPaints addig nem frissít), és a !huzas próba: változatonként a párbajok és a !dupla jelzések.
+# A jelzések és a próba külön, a nap összes ilyen sora (2026-12-15 este: a sok kesztyűsor a 40 soros közös részből
+# kiszorította őket); játékosonként összesítve is.
 show_skin_lines() {
-  local lines
-  lines="$(grep -E 'CS2HUN: (weboldali skinek|a weboldali skinek|a WeaponPaints kesztyűje újraéledéskor|aréna: kör vége|dupla jelzés|húzás-próba)' <<<"$1" \
-    | tail -n 40 || true)"
-  echo "--- Skinek és a dupla előhúzás próbája (a mai napló)"
+  local reports per_player lines
+  reports="$(grep -E 'CS2HUN: (dupla jelzés|húzás-próba)' <<<"$1" | tail -n 60 || true)"
+  echo "--- Dupla előhúzás: jelzések (!dupla) és a próba (!huzas) (a mai napló)"
+  if [[ -z "$reports" ]]; then
+    echo "  (ma még nem jött !dupla jelzés és nem volt !huzas próba)"
+  else
+    per_player="$(sed -nE 's/.*CS2HUN: dupla jelzés: (.*) \([^,()]+, (T|CT)\): .*/\1/p' <<<"$reports" \
+      | sort | uniq -c | sort -rn | awk '{ n = $1; $1 = ""; printf "%s%s: %d", (NR > 1 ? ", " : ""), substr($0, 2), n }' || true)"
+    echo "  Jelzések játékosonként: ${per_player:-nincs}"
+    sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$reports" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
+  fi
+  lines="$(grep -E 'CS2HUN: (weboldali skinek|a weboldali skinek|a WeaponPaints kesztyűje újraéledéskor|aréna: kör vége)' <<<"$1" \
+    | tail -n 25 || true)"
+  echo "--- Skinek: weboldali betöltés és a kesztyű újraéledéskor (a mai napló)"
   if [[ -z "$lines" ]]; then
     echo "  (nincs ilyen sor a mai naplóban)"
     return 0
