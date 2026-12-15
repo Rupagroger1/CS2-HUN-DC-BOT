@@ -241,14 +241,15 @@ internal static class ArenaRules
     }
 
     // A dupla előhúzás próbájának változatai (Arena/DrawProbe.cs), mindegyik egy dolgot változtat a mostanihoz képest.
-    public const string ProbeVariants = "ABCD";
+    // 2026-12-15 este: a skines C és D helyett (a tulajdonos minden kozmetikát kikapcsolt, a dupla maradt) E és K.
+    public const string ProbeVariants = "ABEK";
 
     public static string ProbeVariantName(char variant) => variant switch
     {
         'A' => "mostani",
         'B' => "egy elővétel (csak a kör fegyvere, kés és pisztoly nélkül)",
-        'C' => "skin nélkül",
-        'D' => "állandó tárgy-azonosító",
+        'E' => "azonnali kiosztás (a 0,2 mp üres kéz nélkül)",
+        'K' => "kártya nélkül (nincs párbaj-kártya középen)",
         _ => "-",
     };
 

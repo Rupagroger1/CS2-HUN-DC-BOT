@@ -5,16 +5,17 @@
 // fegyvert elővételi (DEPLOY) állapotba, a kiosztás után a test modellje, testrész-maszkja és kesztyűje már nem változik, és
 // kesztyű nélkül is előjön. A második előhúzást tehát a játékos gépe játssza le, a szerver nem látja. A botok nem kapnak
 // skint, és a szerver a játékos képernyőjét nem látja, ezért ami maradt, azt csak a játékos szeme tudja szétválasztani.
-// Három feltevés maradt, mindegyikhez egy változat, ami csak abban az egyben tér el a mostanitól:
+// A feltevések, mindegyikhez egy változat, ami csak abban az egyben tér el a mostanitól:
 //   A – mostani: kés, pisztoly, fegyver egy képkockában (a szerver mindegyiket sorban elő is veszi: kés, pisztoly, fegyver),
 //       skinnel; ez a mérce.
 //   B – egy elővétel: csak a kör fő fegyvere, kés és pisztoly nélkül (egyetlen GiveNamedItem: a szerver is csak egyszer
 //       vesz elő). Ha a gép a képkockán belüli több elővételből (kés, pisztoly, fegyver) játssza le kétszer, B-nél nincs dupla.
-//   C – skin nélkül: a mostani sorrend, de erre a kiosztásra a WeaponPaints nem tesz skint (és tárgy-azonosítót sem ad;
-//       a kés gyári). Ha a gép a skin (festés, új tárgy) miatt építi újra a fegyvert, C-nél nincs dupla.
-//   D – állandó tárgy-azonosító: a mostani sorrend, skinnel, de ugyanaz a fegyver ugyanazzal a skinnel ugyanazt a
-//       tárgy-azonosítót (ItemID) kapja, mint legutóbb (a WeaponPaints minden kiosztásnál újat ad; a gép a skin festését
-//       tárgyanként készíti el). Ha C-nél nincs dupla, D mutatja meg, hogy az új azonosító-e az ok (és akkor ez a javítás).
+//   C, D – skin nélkül, ill. állandó tárgy-azonosító: 2026-12-15 18:37–18:41 mind a négy változat 0 jelzés; azóta a
+//       tulajdonos minden kozmetikát kikapcsolt, és a dupla maradt (22:44–22:47: 25 kiosztásból 14 jelzés), így kivéve.
+//   E – azonnali kiosztás (2026-12-15 este): a tárgyak a helyére tevés képkockájában jönnek, a 0,2 mp üres kéz nélkül.
+//       Ha a gép az üres kézből érkező fegyvernél indítja kétszer az előhúzást, E-nél nincs dupla.
+//   K – kártya nélkül: a párbaj-kártya (középen, minden képkockán újraküldve: CenterShow.cs) erre a párbajra nem jön. A
+//       videón a második előhúzás akkor indul, amikor a kártya fehér dobozából szöveg lesz; ha a kártya az ok, K-nál nincs.
 // !huzas (root admin): a hívó következő 24 párbajában (!huzas 40: 40-ben) a négy változat váltakozik, négyes blokkokban
 // véletlen sorrendben; a kiosztáskor a chatben látszik, melyik jön. !dupla (bárki): „most kétszer vette elő” – a naplóba
 // kerül, melyik változatnál, hány ms-mal a kiosztás után. A végén (vagy !huzas ki) változatonként: párbaj és jelzés.
@@ -75,8 +76,6 @@ public sealed partial class CS2HUNPlugin
     private long _giveSerial;
     private long _reportMinute;
     private int _reportCount;
-    // „D”: játékosonként és fegyver+skin szerint az első kapott tárgy-azonosító.
-    private readonly Dictionary<(ulong Player, ushort Def, int Paint, int Seed, int Wear, int Quality), ulong> _stableItemIds = new();
     // Mikor jött a játékos player_connect_full-ja (pályaváltáskor is újra jön: ekkortól tölti a gépe a pályát és a skineket).
     private readonly Dictionary<ulong, long> _joinedAt = new();
     // Ezen a pályán: játékosonként a kiosztások száma, és fegyver+skin szerint (pálya elején nullázódik).
@@ -159,9 +158,8 @@ public sealed partial class CS2HUNPlugin
         var duels = int.TryParse(arg, out var n) ? Math.Clamp(n, 4, 80) : ProbeDefaultDuels;
         var probe = new DrawProbe { Plan = ArenaRules.ProbePlan(duels, Random.Shared) };
         _probes[id] = probe;
-        _stableItemIds.Clear();
         Logger.LogInformation("CS2HUN: húzás-próba indul: {Name}, {Duels} párbaj, sorrend: {Plan}.", caller.PlayerName, probe.Plan.Count, new string(probe.Plan.ToArray()));
-        caller.PrintToChat($" \x04[Próba]\x01 Dupla előhúzás próba: a következő {probe.Plan.Count} párbajodban 4 változat váltakozik (A, B, C, D), a kiosztáskor kiírom, melyik jön.");
+        caller.PrintToChat($" \x04[Próba]\x01 Dupla előhúzás próba: a következő {probe.Plan.Count} párbajodban 4 változat váltakozik (A, B, E, K), a kiosztáskor kiírom, melyik jön.");
         caller.PrintToChat(" \x04[Próba]\x01 Ha a fegyvert kétszer veszi elő, írd be: \x04!dupla\x01 (gyorsabb: a konzolba egyszer bind p \"say !dupla\", utána csak P). Leállítás: !huzas ki");
     }
 
@@ -210,6 +208,10 @@ public sealed partial class CS2HUNPlugin
 
     private static string Variant(char variant) => variant == '-' ? "nincs próba" : $"{variant} ({ArenaRules.ProbeVariantName(variant)})";
 
+    // Az Equip hívja a helyére tevéskor: melyik változat jön a következő kiosztásnál (nem lépteti; E és K már itt számít).
+    private char PeekProbeVariant(CCSPlayerController player, ulong id) =>
+        !player.IsBot && _probes.TryGetValue(id, out var probe) && !probe.Finishing && probe.Next < probe.Plan.Count ? probe.Plan[probe.Next] : '-';
+
     // A GiveLoadout hívja a kiosztás előtt: melyik változat jön ennél a játékosnál ('-': nincs próba).
     private char NextProbeVariant(CCSPlayerController player, ulong id)
     {
@@ -238,26 +240,6 @@ public sealed partial class CS2HUNPlugin
         NoteClock(player, clock);
         if (player.IsBot) return;
         var weapons = player.PlayerPawn.Value?.WeaponServices;
-        if (variant == 'D' && weapons != null)
-        {
-            foreach (var handle in weapons.MyWeapons)
-            {
-                if (handle.Value is not { IsValid: true } weapon) continue;
-                var item = weapon.AttributeManager.Item;
-                if (item.ItemID == 0) continue;
-                var key = (id, item.ItemDefinitionIndex, weapon.FallbackPaintKit, weapon.FallbackSeed, BitConverter.SingleToInt32Bits(weapon.FallbackWear), item.EntityQuality);
-                if (_stableItemIds.TryGetValue(key, out var stable))
-                {
-                    item.ItemID = stable;
-                    item.ItemIDLow = (uint)(stable & 0xFFFFFFFF);
-                    item.ItemIDHigh = (uint)(stable >> 32);
-                }
-                else
-                {
-                    _stableItemIds[key] = item.ItemID;
-                }
-            }
-        }
         var held = weapons?.ActiveWeapon.Value is { IsValid: true } h ? h : null;
         var active = held != null ? $"{held.DesignerName.Replace("weapon_", "")}/{held.AttributeManager.Item.ItemID}" : "-";
         var mapGive = _mapGives[id] = _mapGives.GetValueOrDefault(id) + 1;
@@ -271,10 +253,9 @@ public sealed partial class CS2HUNPlugin
     private void FinishProbe(CCSPlayerController player, ulong id)
     {
         if (!_probes.Remove(id, out var probe)) return;
-        _stableItemIds.Clear();
         var parts = ArenaRules.ProbeVariants.Select(v => $"{v}: {probe.Counts[v].Duels} párbaj, {probe.Counts[v].Reports} jelzés").ToList();
         var name = player.IsValid ? player.PlayerName : id.ToString();
-        Logger.LogInformation("CS2HUN: húzás-próba vége: {Name}: {Counts} (A mostani, B egy elővétel, C skin nélkül, D állandó tárgy-azonosító; {Done}/{Total} párbaj lement).",
+        Logger.LogInformation("CS2HUN: húzás-próba vége: {Name}: {Counts} (A mostani, B egy elővétel, E azonnali kiosztás, K kártya nélkül; {Done}/{Total} párbaj lement).",
             name, string.Join("; ", parts), probe.Next, probe.Plan.Count);
         if (!player.IsValid) return;
         player.PrintToChat($" \x04[Próba]\x01 Vége. {string.Join("; ", parts)}.");
