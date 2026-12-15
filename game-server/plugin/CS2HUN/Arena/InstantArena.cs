@@ -661,6 +661,7 @@ public sealed partial class CS2HUNPlugin
     // Percenként egy összesítő sor a naplóba (a console művelet mutatja): hány párbaj indult, ki vár, hány aréna van.
     private void ReportArena(long now)
     {
+        ReportClock(now);
         if (now < _arenaReportAt) return;
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();

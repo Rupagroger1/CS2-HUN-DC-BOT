@@ -2080,6 +2080,12 @@ show_skin_lines() {
     echo "  Jelzések játékosonként: ${per_player:-nincs}"
     sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$reports" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
   fi
+  # A játékos órájának késése a kiosztáskor, percenként (DrawProbe.cs, 2026-12-15 este).
+  lines="$(grep -F 'CS2HUN: óra-késés a kiosztáskor' <<<"$1" | tail -n 15 || true)"
+  if [[ -n "$lines" ]]; then
+    echo "--- Óra-késés a kiosztáskor (percenként, szerver tick − a játékos tickbase-e)"
+    cut -c1-700 <<<"$lines" | sed 's/^/  | /'
+  fi
   lines="$(grep -E 'CS2HUN: (weboldali skinek|a weboldali skinek|a WeaponPaints kesztyűje újraéledéskor|aréna: kör vége)' <<<"$1" \
     | tail -n 25 || true)"
   echo "--- Skinek: weboldali betöltés és a kesztyű újraéledéskor (a mai napló)"

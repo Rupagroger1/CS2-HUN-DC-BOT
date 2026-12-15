@@ -28,6 +28,18 @@
 // (player_connect_full óta, ami pályaváltáskor is újra jön), mióta megy a pálya, hányadik kiosztása ez a pályán, és
 // hányadszor kapja ugyanezt a fegyvert ugyanezzel a skinnel; az oldalváltás (más T/CT kesztyűnél a kesztyűt újra kell
 // írni) és a ping. Ha a jelzések a fent töltött első percekre, ill. a fegyver első kiosztásaira esnek, a betöltés az ok.
+//
+// A 2026-12-15 22:35-ös videó (minden kozmetika kikapcsolva, a tulajdonos: „egymás után kétszer is előfordul”), kockánként:
+// győztesként a teleport után 0,2 mp üres kéz, aztán az M4A4 előhúzás NÉLKÜL, nyugalmi helyzetben jelenik meg, ~0,25 mp-ig
+// így marad, lecsúszik a képernyő alá, és onnan lejátszódik a teljes előhúzás. Újraéledőként (Glock) ugyanott egy rendes
+// előhúzás. A szerver mindkettőnél egy elővételt lát (DEPLOY, az időbélyege a kiosztás pillanata). Ez a minta azt mutatja,
+// hogy a gép az elővétel kezdetét eleinte „a jövőben” látta, és csak akkor játszotta le, amikor az órája odaért. A gép a
+// saját fegyvereit a játékos órája (tickbase: a feldolgozott parancsai szerint) szerint jósolja, a kiosztás viszont a
+// szerver órájával (a CounterStrikeSharp időzítője, a parancsain kívül) jelöli az elővétel kezdetét. Ha a játékos órája
+// a szerveré mögött van (a parancsai késve, csomókban érnek be: ingadozó kapcsolat, csomagvesztés), az elővétel kezdete a
+// gépén a jövőbe esik. Ezért minden kiosztásnál feljegyezzük a késést (szerver tick − a játékos tickbase-e): a !dupla
+// sorban, az idővonalban („óra-késés”), és percenként összesítve („óra-késés a kiosztáskor”). Botnál a parancsok minden
+// tickben a szerveren futnak: az ő értékük a mérce.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
@@ -56,7 +68,7 @@ public sealed partial class CS2HUNPlugin
     // Próbázók (ArenaId szerint).
     private readonly Dictionary<ulong, DrawProbe> _probes = new();
     // Minden ember legutóbbi két kiosztása a !dupla-hoz: mikor, melyik változat, mi került a kézbe, élve maradt győztes-e.
-    private readonly record struct GiveNote(long Serial, long At, char Variant, string Weapon, bool Alive, bool Ct, int MapGive, int WeaponGive);
+    private readonly record struct GiveNote(long Serial, long At, char Variant, string Weapon, bool Alive, bool Ct, int MapGive, int WeaponGive, int? Clock);
     private readonly Dictionary<ulong, (GiveNote Last, GiveNote? Before)> _gives = new();
     private readonly Dictionary<ulong, long> _reportedGive = new();
     private readonly Dictionary<ulong, long> _reportAt = new();
@@ -70,6 +82,65 @@ public sealed partial class CS2HUNPlugin
     // Ezen a pályán: játékosonként a kiosztások száma, és fegyver+skin szerint (pálya elején nullázódik).
     private readonly Dictionary<ulong, int> _mapGives = new();
     private readonly Dictionary<(ulong Player, string Weapon, int Paint), int> _mapWeaponGives = new();
+    // Az óra-késés a kiosztáskor, percenként (emberek és botok külön): darab, ≥4 és ≥12 tick, legnagyobb és legkisebb.
+    private sealed class ClockStats
+    {
+        public int Gives, Behind4, Behind12;
+        public int Max = int.MinValue, Min = int.MaxValue;
+        public string MaxName = "", MinName = "";
+    }
+    private ClockStats _clockHumans = new(), _clockBots = new();
+    private long _clockReportAt;
+
+    // A játékos órájának késése a szerverétől, tickben: a szerver tickje − a játékos tickbase-e (a feldolgozott parancsai
+    // szerint járó órája). Pozitív: a játékos órája a szerveré mögött van. null, ha nem olvasható.
+    private static int? ClockLagOf(CCSPlayerController player)
+    {
+        try
+        {
+            return player.IsValid ? Server.TickCount - (int)player.TickBase : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private void NoteClock(CCSPlayerController player, int? clock)
+    {
+        if (clock is not int lag) return;
+        var stats = player.IsBot ? _clockBots : _clockHumans;
+        stats.Gives += 1;
+        if (lag >= 4) stats.Behind4 += 1;
+        if (lag >= 12) stats.Behind12 += 1;
+        if (lag > stats.Max)
+        {
+            stats.Max = lag;
+            stats.MaxName = player.PlayerName;
+        }
+        if (lag < stats.Min)
+        {
+            stats.Min = lag;
+            stats.MinName = player.PlayerName;
+        }
+    }
+
+    // Percenként (az aréna-ütem hívja): ha volt kiosztás, egy sor a naplóba.
+    private void ReportClock(long now)
+    {
+        if (now < _clockReportAt) return;
+        _clockReportAt = now + 60_000;
+        string Describe(ClockStats s) => s.Gives == 0
+            ? "nem volt kiosztás"
+            : $"{s.Gives} kiosztás, ≥4 tick ({4 * Server.TickInterval * 1000:0} ms) mögött: {s.Behind4}, ≥12 tick ({12 * Server.TickInterval * 1000:0} ms) mögött: {s.Behind12}, legnagyobb késés {s.Max} tick ({s.MaxName}), legkisebb {s.Min} tick ({s.MinName})";
+        if (_clockHumans.Gives > 0 || _clockBots.Gives > 0)
+        {
+            Logger.LogInformation("CS2HUN: óra-késés a kiosztáskor (az utolsó percben, szerver tick − a játékos tickbase-e): emberek: {Humans}; botok: {Bots}.",
+                Describe(_clockHumans), Describe(_clockBots));
+        }
+        _clockHumans = new ClockStats();
+        _clockBots = new ClockStats();
+    }
 
     [ConsoleCommand("css_huzas", "Próba: a dupla előhúzás okának keresése – változatok a következő párbajaidban (!huzas [szám|ki])")]
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
@@ -126,10 +197,12 @@ public sealed partial class CS2HUNPlugin
             var side = gives.Before is { } p ? (p.Ct == give.Ct ? "nem" : "igen") : "-";
             var online = _joinedAt.TryGetValue(id, out var joined) ? $"{(now - joined) / 1000} mp-e" : "?";
             var mapAge = _mapStartedAt > 0 ? $"{Math.Max(0, Server.CurrentTime - _mapStartedAt):0} mp-e" : "?";
-            Logger.LogInformation("CS2HUN: dupla jelzés: {Name} ({Map}, {Team}): {Ms} ms-mal a kiosztás után, változat: {Variant}, kézbe: {Weapon}, {How}, kesztyű: {Glove}, oldalváltás: {Side}{Repeat}; fent: {Online} (a pálya {MapAge} megy), ezen a pályán a {MapGive}. kiosztása, ezzel a fegyverrel és skinnel a {WeaponGive}., ping: {Ping} ms; az előző kiosztás: {Before}.",
+            var clockNow = ClockLagOf(caller) is int lagNow ? $"{lagNow} tick" : "?";
+            var clockGive = give.Clock is int lagGive ? $"{lagGive} tick ({lagGive * Server.TickInterval * 1000:0} ms)" : "?";
+            Logger.LogInformation("CS2HUN: dupla jelzés: {Name} ({Map}, {Team}): {Ms} ms-mal a kiosztás után, változat: {Variant}, kézbe: {Weapon}, {How}, kesztyű: {Glove}, oldalváltás: {Side}{Repeat}; óra-késés a kiosztáskor: {ClockGive}, most: {ClockNow}; fent: {Online} (a pálya {MapAge} megy), ezen a pályán a {MapGive}. kiosztása, ezzel a fegyverrel és skinnel a {WeaponGive}., ping: {Ping} ms; az előző kiosztás: {Before}.",
                 caller.PlayerName, Server.MapName, caller.Team == CsTeam.CounterTerrorist ? "CT" : "T", ms, Variant(give.Variant), give.Weapon,
                 give.Alive ? "élve maradt győztes" : "újraéledő", SpawnLookName(id), side, first ? "" : " (ugyanerre a kiosztásra már jelezte)",
-                online, mapAge, give.MapGive, give.WeaponGive, caller.Ping, before);
+                clockGive, clockNow, online, mapAge, give.MapGive, give.WeaponGive, caller.Ping, before);
         }
         var label = give.Variant == '-' ? "" : $"{give.Variant} változat, ";
         caller.PrintToChat($" \x04[Próba]\x01 Feljegyezve: dupla előhúzás ({label}{ms / 1000.0:0.0} mp-cel a kiosztás után). Köszi!");
@@ -161,6 +234,8 @@ public sealed partial class CS2HUNPlugin
     // A kiosztás után (ugyanabban a képkockában): a !dupla-hoz, és „D”-nél az állandó tárgy-azonosító.
     private void AfterProbeGive(CCSPlayerController player, ulong id, char variant, bool alive)
     {
+        var clock = ClockLagOf(player);
+        NoteClock(player, clock);
         if (player.IsBot) return;
         var weapons = player.PlayerPawn.Value?.WeaponServices;
         if (variant == 'D' && weapons != null)
@@ -188,7 +263,7 @@ public sealed partial class CS2HUNPlugin
         var mapGive = _mapGives[id] = _mapGives.GetValueOrDefault(id) + 1;
         var weaponKey = (id, held?.DesignerName ?? "-", held?.FallbackPaintKit ?? 0);
         var weaponGive = _mapWeaponGives[weaponKey] = _mapWeaponGives.GetValueOrDefault(weaponKey) + 1;
-        var note = new GiveNote(++_giveSerial, NowMs, variant, active, alive, player.Team == CsTeam.CounterTerrorist, mapGive, weaponGive);
+        var note = new GiveNote(++_giveSerial, NowMs, variant, active, alive, player.Team == CsTeam.CounterTerrorist, mapGive, weaponGive, clock);
         _gives[id] = (note, _gives.TryGetValue(id, out var previous) ? previous.Last : null);
         if (_timelines.TryGetValue(id, out var line)) line.Variant = variant;
     }

@@ -43,6 +43,8 @@ public sealed partial class CS2HUNPlugin
         public uint DeployWeapon;
         public float DeployStamp = float.NaN;
         public int Deploys;
+        // A játékos órájának késése a szerverétől (tick; ClockLagOf), ahogy legutóbb a sorba került.
+        public int Clock = int.MinValue;
         // A dupla előhúzás próbájának változata ennél a kiosztásnál ('-': nincs próba; DrawProbe.cs).
         public char Variant = '-';
         public readonly StringBuilder Text = new();
@@ -120,6 +122,13 @@ public sealed partial class CS2HUNPlugin
                 return Note(line, parts);
             }
             if (label.Length == 0 && line.GiveAt >= 0 && !player.PawnIsAlive) return false;
+            // A játékos órája (2026-12-15 este, DrawProbe.cs): csak ha legalább 2 tickkel változott.
+            var clock = ClockLagOf(player);
+            if (clock is int lag && (line.Clock == int.MinValue || Math.Abs(lag - line.Clock) >= 2))
+            {
+                line.Clock = lag;
+                parts.Add($"óra-késés {lag}");
+            }
             var model = ShortModel(ModelOf(pawn));
             if (model != line.Model)
             {
@@ -168,11 +177,13 @@ public sealed partial class CS2HUNPlugin
                 var gun = active.As<CCSWeaponBase>();
                 var state = gun.WeaponGameplayAnimState;
                 var stamp = gun.WeaponGameplayAnimStateTimestamp;
-                var anim = $"{AnimName(state)}@{stamp:0.000}";
+                // Elővételnél a fegyver elővételi tickje (m_nDeployTick) is, és hogy a játékos órájához (tickbase) képest hol van.
+                var deploy = state == WeaponGameplayAnimState.WPN_ANIMSTATE_DEPLOY;
+                var anim = deploy ? $"{AnimName(state)}@{stamp:0.000} t{DeployTickOf(gun)}" : $"{AnimName(state)}@{stamp:0.000}";
                 if (anim != line.Anim)
                 {
                     line.Anim = anim;
-                    parts.Add(anim);
+                    parts.Add(deploy ? $"{anim} (szerver t{Server.TickCount}, játékos óra t{player.TickBase})" : anim);
                     // Elővétel: DEPLOY állapot új időbélyeggel (vagy új fegyveren), a kiosztástól számolva.
                     if (state == WeaponGameplayAnimState.WPN_ANIMSTATE_DEPLOY && line.GiveAt >= 0
                         && (active.Index != line.DeployWeapon || stamp != line.DeployStamp))
@@ -218,6 +229,18 @@ public sealed partial class CS2HUNPlugin
     }
 
     private void ForgetTimeline(ulong id) => _timelines.Remove(id);
+
+    private static string DeployTickOf(CCSWeaponBase gun)
+    {
+        try
+        {
+            return gun.DeployTick.ToString();
+        }
+        catch (Exception)
+        {
+            return "?";
+        }
+    }
 
     private static string ShortModel(string model)
     {
