@@ -74,6 +74,8 @@ public sealed partial class CS2HUNPlugin
     // A játékosok korábbi ellenfelei, a legutóbbi elöl (legfeljebb Matchmaker.RecentDepth): a párosító ebből tudja, kit
     // kapott nemrég (Matchmaker.cs).
     private readonly Dictionary<ulong, List<ulong>> _recentOpponents = new();
+    // A párbaj vége utáni újraéledési szünetben lévők (ReturningPlayers.cs): a párosító nekik is „játszóként” számol.
+    private readonly ReturningPlayers _returning = new();
     private float _mapStartedAt;
     private bool _mapEnding;
     // A pálya ideje lejárt, vagy !rtv-szavazás folyik (CheckMapTime): mióta (Server.CurrentTime), 0 = nincs.
@@ -448,6 +450,7 @@ public sealed partial class CS2HUNPlugin
         // A !párbaj-kérései elmaradnak (DuelChallenge.cs).
         DropInvites(id);
         _matchmaker.Remove(id);
+        _returning.Remove(id);
         _placeOnSpawn.Remove(id);
         _equipToken.Remove(id);
         ReleaseHold(id);
@@ -526,7 +529,8 @@ public sealed partial class CS2HUNPlugin
         var (invitePairs, inviteHold) = InvitePairing();
         challengePairs.AddRange(invitePairs);
         challengeHold.UnionWith(inviteHold);
-        var othersPlaying = _duelOf.Values.Any(d => !d.Over);
+        // A párbaj vége utáni 1 mp-es szünetben lévők is (ReturningPlayers.cs): különben ilyenkor úgy tűnik, senki más nincs.
+        var othersPlaying = _duelOf.Values.Any(d => !d.Over) || _returning.Any(now, _matchmaker.Contains);
         // A most párbajozó emberek párosítási értéke: a fair párosításhoz (Matchmaker: érdemes-e pár mp-et várni egy közelebbire).
         var playingElos = _duelOf.Where(d => !d.Value.Over && ArenaPlayer(d.Key) is { IsBot: false }).Select(d => ArenaMmr(d.Key)).ToList();
         // A várakozás kezdete: ha a pár mégsem kap arénát, ugyanezzel kerül vissza (lásd StartDuel).
@@ -548,6 +552,9 @@ public sealed partial class CS2HUNPlugin
             else if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
         }
     }
+
+    // Párbajban van, vagy a párbaja után mindjárt visszajön (a !párbaj és a /kihívás párja erre vár, nem kap mást).
+    private bool InPlay(ulong id, long now) => (_duelOf.TryGetValue(id, out var duel) && !duel.Over) || _returning.Contains(id, now);
 
     private IReadOnlyList<ulong>? RecentOpponents(ulong id) => _recentOpponents.TryGetValue(id, out var list) ? list : null;
 
@@ -1425,8 +1432,11 @@ public sealed partial class CS2HUNPlugin
             _holderSlot[holder] = duel.Slot;
         }
         var ids = winner is { } first ? new[] { first, duel.Other(first) } : new[] { duel.A, duel.B };
-        After(Math.Max(0.05f, requeueDelay), () => ArenaSafely(() =>
+        var delay = Math.Max(0.05f, requeueDelay);
+        foreach (var id in ids) _returning.Add(id, NowMs + (long)(delay * 1000));
+        After(delay, () => ArenaSafely(() =>
         {
+            foreach (var id in ids) _returning.Remove(id);
             foreach (var id in ids)
             {
                 if (ArenaPlayer(id) is { } player) JoinArena(player);
@@ -1452,6 +1462,7 @@ public sealed partial class CS2HUNPlugin
         _duelOf.Clear();
         _arenaHolder.Clear();
         _holderSlot.Clear();
+        _returning.Clear();
         _placeOnSpawn.Clear();
         _equipToken.Clear();
         _matchmaker.Clear();
