@@ -591,7 +591,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           (build-466) születéskori kesztyű-rátétele (`OnPlayerSpawn` → `GivePlayerGloves`): MINDEN újraéledéskor törli a
           kesztyű festését, 0,08 mp múlva új tárgy-azonosítóval (ItemID) újraírja, „lastinv”-et küld és a
           `first_or_third_person` testrészt 0-ra, majd 1-re állítja, akkor is, ha a játékoson már pontosan ez a kesztyű van
-          (a test újraéledéskor megtartja a kesztyűt). A gép az új azonosítójú kesztyűt új tárgyként kezeli, és
+          (az előző életben már ez volt rajta). A gép az új azonosítójú kesztyűt új tárgyként kezeli, és
           a kezet újraépíti. A korábbi
           javítások (#380–#402) a fegyverek időzítését és a győztes kezelését változtatták, a kesztyű újraírása mindvégig
           megmaradt; a WeaponPaints legújabb kiadása is minden újraéledéskor újraírja, a frissítése nem segítene.
@@ -614,6 +614,18 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           testre, így minden második életben az alapmodell maradt. Mindkettő javítva (2026-12-14 este): a döntés a
           tulajdonságok darabszámán és a saját feljegyzésen múlik, az ügynök mindig, és egyik döntésnél sincs 0,4 mp-nél
           hosszabb várakozás (a tulajdonos: „A szerver értelme és az egyedisége még mindig a pörgős gyors körök”).
+          **Minden vissza, ugyanabban a képkockában** (2026-12-15, a tulajdonos próbájának idővonala, am_winterbound és
+          am_nuke_kat, 12 újraéledés): a játék a Respawn alatt, a player_spawn esemény UTÁN nemcsak a modellt cseréli a csapat
+          alapmodelljére (ctm_sas), hanem a kesztyűt is lenullázza (típus, tárgy-azonosító 0), és a kesztyű-váltás
+          számlálóját (`m_nEconGlovesChanged`) eggyel lépteti – a WeaponPaints újabb változatának állítása („the pawn keeps it
+          across respawns”) nálunk nem igaz. Ezért a „megtartott” életekben (a #408 óta minden második) nem volt saját
+          kesztyű, és a gép minden életben kesztyű- és számlálóváltást kapott. A szerver minden kiosztásnál egy elővételt
+          mutatott (DEPLOY, ~1 mp múlva IDLE). Most a `SpawnLookNow` a Respawn után, még ugyanabban a képkockában
+          visszaírja a megtartott kesztyűt ugyanazzal a tárgy-azonosítóval és festéssel (a WeaponPaints tulajdonság-írójával,
+          `WeaponPaintsBridge.AttributeSetter`), a számlálót az előző értékére, és a beépített kesztyű rejtését; kesztyű-skin
+          nélkül csak a számlálót. A gép így két élet között semmilyen változást nem lát a kézen. Az idővonalon: „kesztyű
+          vissza”, „számláló vissza”; a percenkénti sorban „N megtartva (N a Respawn után visszaírva)”. Ha a visszaírás nem
+          sikerül (a WeaponPaints tulajdonság-írója nem érhető el), a WeaponPaints írja újra, a régi módon.
           **Ügynök rögtön** (2026-12-14 este, `SpawnLookNow`): a játék születéskor a csapat alapmodelljét teszi a testre, a
           WeaponPaints csak a következő képkockán az ügynököt, így a játékos gépe minden életben modellcserét kapott (ügynök →
           alap → ügynök), és a kezet, amit a modellből épít, újraépíthette. Ezért a Respawn után, még ugyanabban a

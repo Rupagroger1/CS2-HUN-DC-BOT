@@ -655,9 +655,9 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból), {Repeats} ismételt elővétel, kesztyű újraéledéskor: {GloveKept} megtartva, {GloveNewModel} új modellel, {GloveApplied} újraírva; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; pálya: {Map}.",
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból), {Repeats} ismételt elővétel, kesztyű újraéledéskor: {GloveKept} megtartva ({GloveRestored} a Respawn után visszaírva), {GloveNewModel} új modellel, {GloveApplied} újraírva; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; pálya: {Map}.",
             _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks, _deployRepeats,
-            _gloveKept, _gloveNewModel, _gloveApplied,
+            _gloveKept, _gloveRestored, _gloveNewModel, _gloveApplied,
             Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
             TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, Server.MapName);
         _duelsStarted = 0;
@@ -677,6 +677,7 @@ public sealed partial class CS2HUNPlugin
         _gloveKept = 0;
         _gloveNewModel = 0;
         _gloveApplied = 0;
+        _gloveRestored = 0;
     }
 
     // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
@@ -820,9 +821,10 @@ public sealed partial class CS2HUNPlugin
         {
             _equipAlive[id] = player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
             player.RemoveWeapons();
+            var prior = PriorLookOf(player, id);
             player.Respawn();
             MarkTimeline(id, "Respawn után");
-            SpawnLookNow(player, id);
+            SpawnLookNow(player, id, prior);
             // Ha az élő test újraélesztése valamiért nem küldene player_spawn-t, a helyére tevés akkor is megtörténik
             // (az Equip csak egyszer fut: a _placeOnSpawn bejegyzését az első hívás veszi ki).
             Server.NextFrame(() => ArenaSafely(() => Equip(player)));
@@ -830,9 +832,10 @@ public sealed partial class CS2HUNPlugin
         else
         {
             _equipAlive.Remove(id);
+            var prior = PriorLookOf(player, id);
             player.Respawn();
             MarkTimeline(id, "Respawn után");
-            SpawnLookNow(player, id);
+            SpawnLookNow(player, id, prior);
         }
     }
 

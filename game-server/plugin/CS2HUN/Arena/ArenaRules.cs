@@ -143,8 +143,8 @@ internal static class ArenaRules
 
     // Amit a WeaponPaints legutóbb ráírt, ahogy fél másodperccel utána a testen mértük: ez a tárgy (típus, tárgy-azonosító,
     // tulajdonságok száma) ezzel a kinézettel. Ha a következő születéskor ugyanez a tárgy van rajta, és ugyanez a kinézet
-    // jár, akkor senki nem nyúlt hozzá: a kesztyű a jó (ezt a WeaponPaints újabb változata is írja: „the pawn keeps it
-    // across respawns”).
+    // jár (a player_spawn idején mérve, az előző élet végén), akkor a kesztyű a jó. A játék a Respawn alatt, a player_spawn
+    // után lenullázza: ezt a SpawnLookNow ugyanabban a képkockában erről a feljegyzésről írja vissza.
     public readonly record struct GloveRecord(ushort Def, ulong ItemId, int Attributes, GloveLook Look);
 
     // Mi változott a testen az előző újraéledés vége óta: semmi; csak a testrész-beállítás (a modell beépített kesztyűjét
