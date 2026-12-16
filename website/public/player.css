@@ -353,6 +353,19 @@
   color: var(--red-2);
 }
 
+.pstats__even-how {
+  margin-left: auto;
+  color: var(--mute);
+  text-decoration: underline;
+  text-decoration-color: rgba(244, 63, 82, 0.55);
+  text-underline-offset: 3px;
+  transition: color 0.2s;
+}
+
+.pstats__even-how:hover {
+  color: var(--text);
+}
+
 @media (max-width: 860px) {
   .pstats__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

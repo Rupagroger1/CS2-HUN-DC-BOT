@@ -18,6 +18,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 | `public/kozosseg.html` + `public/community.css` + `public/community-hub.css` + `public/community-hub.js` | a Community oldal (`/kozosseg`; 2026-12-09 óta teljesen új): az első képernyőn a Discord élő állapota (online, hangban, hol vannak), a hét dobogója és a nyitott csapatkeresések, alatta az élő keresések, a toplista a hét hangjával és chatjével, a szerver napi és heti számai grafikonnal, a bot bemutatója, értékek, GYIK és szabályzat. A `community.css` a bot-bemutatót, az értékeket, a toplistát (ezt a `/toplista` is betölti) és a GYIK-ot adja, a `community-hub.*` az új részeket. Lásd lent *Community* |
 | `public/1v1.html` + `public/arena.css` + `public/arena-hub.css` + `public/arena-hub.js` | az 1v1 Arena oldal (`/1v1`; 2026-12-07 óta teljesen új): az első képernyőn élő állapot, dobogó és a saját statisztikád (játékoskeresővel), alatta a toplista a heti, a legaktívabb és a legtöbbet játszó játékosokkal, a most futó arénák és a párbajfolyam, számok, tudnivalók; bármely névre kattintva a játékos adatlapja becsúszik. Lásd lent *Az 1v1 oldal* |
 | `public/1v1-toplista.html` | az 1v1 Aréna saját toplistája (`/1v1-toplista`, 2026-12-05): az első 50 játékos ELO szerint, a toplistások száma, a szezon visszaszámlálása. A Discord 1v1-kártyájának „Toplista” gombja ide visz. Stílusa a `toplista.css` végén (`.tsingle`), lásd lent *Az 1v1 oldal* → Toplista |
+| `public/1v1-elo.html` + `public/elo.css` | „Így működik az ELO” (`/1v1-elo`, 2026-12-16): az ELO-rendszer magyarázata röviden, a szerver valódi számaival (miért annyi a pont, a chat sora, bónuszok, nem számító párbajok, rangok, kérdések). Statikus, élő adat nélkül; a fejléce a `toplista.css` `.thero`-ja. Lásd lent *Az 1v1 oldal* → ELO-oldal |
 | `public/styles.css` | a közös dizájnrendszer: színek és betűk (`:root`), felső sáv és teljes képernyős menü, gombok, panelek, szekciófejlécek, címkék, állapotjelző, lenyílók, számsor, záró felhívás, aloldal-keret (`.doc`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
 | `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a főoldal kettéválásának állapota (`data-active`) és billentyűi, a bot-bemutató fülei, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, az aréna állapota, címe és ELO-toplistája (rangokkal, a nevek a játékosprofilra mutatnak), a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel, a legaktívabbak profilképei. A profiloldal a `window.cs2hun` segédeit használja. Minden lekérés után `cs2hun:stats` eseményt küld (`detail`: `{ data, now, stale, liveStale }`, hibánál `{ error: true }`), és a `window.cs2hun.stats`-ba is beteszi: az `arena-hub.js` ebből dolgozik, külön nem kér le semmit |
 | `public/jatekos.html` + `public/player.css` + `public/player.js` | a játékosprofil (`/jatekos/<slug>`) sablonja és szkriptje; magában a `/jatekos` kezdőoldal. Lásd lent *Játékosprofilok* |
@@ -55,7 +56,8 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 - **Rangjelzés**: a toplistákon a rang neve és egy színes rombusz (`.tier tier--silver|gold|mg|eagle|smfc|ge`), saját
   jelöléssel – a játék rangképei a Valve tulajdonai, ezért nem kerülnek az oldalra. A rang az ELO-ból a játékszerver
   pluginjával azonos határok szerint jön (`site.js`: `TIER_LIMITS`, ugyanaz, mint a `game-server/plugin/CS2HUN` `SkillGroupElo`
-  alapértéke). Ha a szerveren a határokat átírják, a `site.js`-t és az `1v1.html` rangsávját és táblázatát is frissíteni kell.
+  alapértéke). Ha a szerveren a határokat átírják, a `site.js`-t, az `1v1.html` rangsávját és táblázatát, valamint az
+  `1v1-elo.html` rangtábláját is frissíteni kell.
 
 ## Akadásmentesség: animációs szabályok
 
@@ -459,6 +461,15 @@ A régi horgonyok megmaradtak (`#szerver`, `#palyak`, `#utmutato`, `#hogyan-muko
   2026-11-01 és 12-07 között szándékosan nem). A név az összekötött tag Discord-neve (a
   `WEBSITE_HIDDEN_USER_IDS`-ben lévőké „Rejtett tag”), a többieké a játékbeli név (linket tartalmazó név helyett „Játékos
   (link a névben)”). A `site.js` és az `arena-hub.js` textContent-ként írja be. A rangsávon a toplista első helyezettje is látszik.
+- **ELO-oldal** (`/1v1-elo`, 2026-12-16, a tulajdonos kérése: „ha valaki megkérdi, hogyan működik az ELO-rendszer, miért
+  kapott ennyit, miért vont le annyit … röviden és tömören, érthetően … profi, prémium hatású”): hat szabály (esély, két szám,
+  tizedre pontos, felzárkózás, új ellenfél, nagy különbség), pontok a tudáskülönbség szerint, a játékbeli chat sora
+  magyarázattal, bónuszok, mikor nem mozdul, a 18 rang a rangvédelemmel, gyakori kérdések (ugyanezek a JSON-LD
+  `FAQPage`-ben). A táblázat és a példák számai az `src/services/arenaSkill.js` `duelPoints` valódi kimenetei (két beállt
+  játékos, bizonytalanság 52, a saját szintjén): **ha a pontozás vagy a rangok változnak, ezt az oldalt is frissíteni kell.**
+  Ide mutat az `/1v1` „Így számít az ELO” blokkjának „Részletesen, példákkal” linkje, a `/1v1-toplista` fejléce, a lábléc
+  („Így működik az ELO”), a profil várható pontja („Hogyan számol?”) és a profil „nem számított” megjegyzése. A menüben itt is
+  az „1v1 Aréna” a jelölt (`layout.mjs`: `PARENT`).
 - **Dobogó** (`[data-hub-podium]`): az első három arany, ezüst és bronz talapzaton, profilképpel (ha van), alatta „X ponttal
   vezet Y előtt”. Csak akkor rajzolódik újra, ha a három vagy az ELO-juk változott (a talapzat ilyenkor újra felnő).
 - **Te** (`[data-hub-you]`): belépve (a közös Steam-belépés, `/api/account`) a saját helyezésed, ELO-d, Gy–V, arányod,

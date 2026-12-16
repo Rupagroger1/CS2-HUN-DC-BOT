@@ -73,7 +73,7 @@
   <link rel="stylesheet" href="/styles.css?v=5d83e777a0">
   <link rel="stylesheet" href="/arena.css?v=0972e73160">
   <link rel="stylesheet" href="/season.css?v=3e84388531">
-  <link rel="stylesheet" href="/arena-hub.css?v=f3dfe376b4">
+  <link rel="stylesheet" href="/arena-hub.css?v=7a7f70b61c">
   <script src="/site.js?v=1d8bf89842" defer></script>
   <script src="/arena-hub.js?v=eaefc0b5d9" defer></script>
 </head>
@@ -421,10 +421,10 @@
           <ol class="tiers__groups">
             <li class="tg tg--silver"><b>Silver</b><em>270 alatt</em></li>
             <li class="tg tg--gold"><b>Gold Nova</b><em>270–569</em></li>
-            <li class="tg tg--mg"><b>Master Guardian</b><em>570–949</em></li>
-            <li class="tg tg--eagle"><b>Legendary Eagle</b><em>950–1189</em></li>
-            <li class="tg tg--smfc"><b>Supreme</b><em>1190–1339</em></li>
-            <li class="tg tg--ge"><b>Global Elite</b><em>1340-tól</em></li>
+            <li class="tg tg--mg"><b>Master Guardian</b><em>570–869</em></li>
+            <li class="tg tg--eagle"><b>Legendary Eagle</b><em>870–959</em></li>
+            <li class="tg tg--smfc"><b>Supreme</b><em>960–999</em></li>
+            <li class="tg tg--ge"><b>Global Elite</b><em>1000-től</em></li>
           </ol>
         </div>
 
@@ -445,13 +445,13 @@
                 <li><span class="tier tier--gold">Gold Nova III</span><em>410–479</em></li>
                 <li><span class="tier tier--gold">Gold Nova Master</span><em>480–569</em></li>
                 <li><span class="tier tier--mg">Master Guardian I</span><em>570–659</em></li>
-                <li><span class="tier tier--mg">Master Guardian II</span><em>660–749</em></li>
-                <li><span class="tier tier--mg">Master Guardian Elite</span><em>750–839</em></li>
-                <li><span class="tier tier--mg">Distinguished Master Guardian</span><em>840–949</em></li>
-                <li><span class="tier tier--eagle">Legendary Eagle</span><em>950–1059</em></li>
-                <li><span class="tier tier--eagle">Legendary Eagle Master</span><em>1060–1189</em></li>
-                <li><span class="tier tier--smfc">Supreme Master First Class</span><em>1190–1339</em></li>
-                <li><span class="tier tier--ge">Global Elite</span><em>1340-tól</em></li>
+                <li><span class="tier tier--mg">Master Guardian II</span><em>660–739</em></li>
+                <li><span class="tier tier--mg">Master Guardian Elite</span><em>740–809</em></li>
+                <li><span class="tier tier--mg">Distinguished Master Guardian</span><em>810–869</em></li>
+                <li><span class="tier tier--eagle">Legendary Eagle</span><em>870–919</em></li>
+                <li><span class="tier tier--eagle">Legendary Eagle Master</span><em>920–959</em></li>
+                <li><span class="tier tier--smfc">Supreme Master First Class</span><em>960–999</em></li>
+                <li><span class="tier tier--ge">Global Elite</span><em>1000-től</em></li>
               </ol>
             </div>
           </details>
@@ -459,15 +459,15 @@
             <summary>Így számít az ELO <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <div class="faq__body">
               <ul class="facts">
-                <li><b>±</b><span>A győztes annyit kap, amennyit a vesztes veszít: erősebb ellenfélért több jár, gyengébbért kevesebb. A sok játék magában nem visz feljebb, csak a jó győzelmi arány.</span></li>
-                <li><b>100</b><span>A rendszer a háttérben a tudásodat is méri, és erős ellenfeleket ad, ha jó vagy. A pontod fokozatosan jön fel: egy erős új játékos kb. 100 párbaj alatt ér a helyére.</span></li>
+                <li><b>%</b><span>A párbaj előtt a rendszer kiszámolja az esélyedet: minél kisebb, annál többet ér a győzelem, és annál kevesebbe kerül a vereség. Egyenlő erőnél ±7,6, a favorit győzelme kevesebb (200-as különbségnél +3,7), a meglepetés több (+11,6).</span></li>
+                <li><b>0,1</b><span>Minden párbaj tizedre pontosan számít, a könnyű győzelem is (például +0,6). Az esélyt a rejtett tudásértékből számoljuk, nem a rangotokból; ha az ELO-d a tudásod alatt van (például szezonkezdéskor), a győzelem többet ér, a vereség kevesebbe kerül.</span></li>
                 <li><b>+3</b><span>Késes ölés fegyveres körben (a késkörben nem jár).</span></li>
                 <li><b>+2</b><span>Noscope ölés AWP-vel vagy SSG 08-cal (a noscope körben nem jár).</span></li>
-                <li><b>+1</b><span>Fejlövéses győzelem, és még +1 a tiszta győzelemért, ha az ellenfeled egyszer sem talált el. Minden bónuszt a vesztes fizet.</span></li>
-                <li><b>85%</b><span>Ha valamelyikőtök esélye 85% fölött van (túl nagy a különbség), a párbaj nem mozdítja az ELO-t, egyik irányban sem.</span></li>
-                <li><b>AFK</b><span>Ha nem vagy a gépnél, az első párbaj után a vereségeid nem számítanak, amíg meg nem mozdulsz.</span></li>
-                <li><b>1</b><span>A toplistára már az első párbajod után felkerülsz; a saját állásod a játékban: <code class="code">!elo</code>.</span></li>
+                <li><b>+1</b><span>Fejlövéses győzelem, és még +1 a tiszta győzelemért, ha az ellenfeled egyszer sem talált el. Minden bónuszt a vesztes fizet; 85% fölötti esélynél nincs bónusz.</span></li>
+                <li><b>AFK</b><span>Ha nem vagy a gépnél, az első párbaj után a vereségeid nem számítanak, amíg meg nem mozdulsz. Ha egy pár 24 óra (vagy 7 nap) alatt legalább 10-szer játszott, és valamelyikük legalább 80%-ot nyert, a további párbajaik sem érnek pontot.</span></li>
+                <li><b>1</b><span>A toplistára már az első párbajod után felkerülsz; a saját állásod a játékban: <code class="code">!elo</code>. A chat minden párbaj után kiírja a pontot és az esélyedet.</span></li>
               </ul>
+              <a class="textlink faq__more" href="/1v1-elo">Részletesen, példákkal <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
             </div>
           </details>
           <details class="faq__item panel" id="korok">
@@ -586,6 +586,7 @@
           <ul>
             <li><a href="/1v1" aria-current="page">A szerver</a></li>
             <li><a href="/1v1-toplista">ELO-toplista</a></li>
+            <li><a href="/1v1-elo">Így működik az ELO</a></li>
             <li><a href="/jatekos">Játékosprofilok</a></li>
             <li><a href="#rangok">Rangok</a></li>
             <li><a href="/skins">Skinválasztó</a></li>
