@@ -2080,6 +2080,12 @@ show_skin_lines() {
     echo "  Jelzések játékosonként: ${per_player:-nincs}"
     sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$reports" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
   fi
+  # Egy játékos adatainak törlése (PlayerErasure.cs, 2026-12-16): táblánként mi törlődött / névtelenedett.
+  lines="$(grep -F 'CS2HUN: adattörlés' <<<"$1" | tail -n 40 || true)"
+  if [[ -n "$lines" ]]; then
+    echo "--- Adattörlés (a mai napló)"
+    cut -c1-700 <<<"$lines" | sed 's/^/  | /'
+  fi
   # A játékos órájának késése a kiosztáskor, percenként (DrawProbe.cs, 2026-12-15 este).
   lines="$(grep -F 'CS2HUN: óra-késés a kiosztáskor' <<<"$1" | tail -n 15 || true)"
   if [[ -n "$lines" ]]; then
