@@ -12,6 +12,11 @@
 //       vesz elő). Ha a gép a képkockán belüli több elővételből (kés, pisztoly, fegyver) játssza le kétszer, B-nél nincs dupla.
 //   C, D – skin nélkül, ill. állandó tárgy-azonosító: 2026-12-15 18:37–18:41 mind a négy változat 0 jelzés; azóta a
 //       tulajdonos minden kozmetikát kikapcsolt, és a dupla maradt (22:44–22:47: 25 kiosztásból 14 jelzés), így kivéve.
+//   2026-12-16, újra C és D: a B, E, K próbája (32 párbaj) A 4/8, B 3/8, E 2/8, K 2/8 jelzés – egyik sem szünteti meg.
+//       Közös bennük, hogy a WeaponPaints minden fegyverre saját tárgy-azonosítót tesz (a 0-s, gyári festésre is: a
+//       tulajdonos weboldali választása minden fegyverre kifejezett „gyári”), és ugyanez volt a kesztyűs duplánál is (új
+//       azonosítójú kesztyű → a gép újraépíti a kezet). C: erre a kiosztásra a WeaponPaints nem nyúl a fegyverekhez
+//       (azonosító 0, ill. a játékos saját Steam-tárgya); D: ugyanaz a fegyver ugyanazzal a skinnel ugyanazt az azonosítót kapja.
 //   E – azonnali kiosztás (2026-12-15 este): a tárgyak a helyére tevés képkockájában jönnek, a 0,2 mp üres kéz nélkül.
 //       Ha a gép az üres kézből érkező fegyvernél indítja kétszer az előhúzást, E-nél nincs dupla.
 //   K – kártya nélkül: a párbaj-kártya (középen, minden képkockán újraküldve: CenterShow.cs) erre a párbajra nem jön. A
@@ -81,6 +86,8 @@ public sealed partial class CS2HUNPlugin
     // Ezen a pályán: játékosonként a kiosztások száma, és fegyver+skin szerint (pálya elején nullázódik).
     private readonly Dictionary<ulong, int> _mapGives = new();
     private readonly Dictionary<(ulong Player, string Weapon, int Paint), int> _mapWeaponGives = new();
+    // „D”: játékosonként és fegyver+skin szerint az első kapott tárgy-azonosító.
+    private readonly Dictionary<(ulong Player, ushort Def, int Paint, int Seed, int Wear, int Quality), ulong> _stableItemIds = new();
     // Az óra-késés a kiosztáskor, percenként (emberek és botok külön): darab, ≥4 és ≥12 tick, legnagyobb és legkisebb.
     private sealed class ClockStats
     {
@@ -158,8 +165,9 @@ public sealed partial class CS2HUNPlugin
         var duels = int.TryParse(arg, out var n) ? Math.Clamp(n, 4, 80) : ProbeDefaultDuels;
         var probe = new DrawProbe { Plan = ArenaRules.ProbePlan(duels, Random.Shared) };
         _probes[id] = probe;
+        _stableItemIds.Clear();
         Logger.LogInformation("CS2HUN: húzás-próba indul: {Name}, {Duels} párbaj, sorrend: {Plan}.", caller.PlayerName, probe.Plan.Count, new string(probe.Plan.ToArray()));
-        caller.PrintToChat($" \x04[Próba]\x01 Dupla előhúzás próba: a következő {probe.Plan.Count} párbajodban 4 változat váltakozik (A, B, E, K), a kiosztáskor kiírom, melyik jön.");
+        caller.PrintToChat($" \x04[Próba]\x01 Dupla előhúzás próba: a következő {probe.Plan.Count} párbajodban {ArenaRules.ProbeVariants.Length} változat váltakozik ({string.Join(", ", ArenaRules.ProbeVariants.ToCharArray())}), a kiosztáskor kiírom, melyik jön.");
         caller.PrintToChat(" \x04[Próba]\x01 Ha a fegyvert kétszer veszi elő, írd be: \x04!dupla\x01 (gyorsabb: a konzolba egyszer bind p \"say !dupla\", utána csak P). Leállítás: !huzas ki");
     }
 
@@ -240,6 +248,26 @@ public sealed partial class CS2HUNPlugin
         NoteClock(player, clock);
         if (player.IsBot) return;
         var weapons = player.PlayerPawn.Value?.WeaponServices;
+        if (variant == 'D' && weapons != null)
+        {
+            foreach (var handle in weapons.MyWeapons)
+            {
+                if (handle.Value is not { IsValid: true } weapon) continue;
+                var item = weapon.AttributeManager.Item;
+                if (item.ItemID == 0) continue;
+                var key = (id, item.ItemDefinitionIndex, weapon.FallbackPaintKit, weapon.FallbackSeed, BitConverter.SingleToInt32Bits(weapon.FallbackWear), item.EntityQuality);
+                if (_stableItemIds.TryGetValue(key, out var stable))
+                {
+                    item.ItemID = stable;
+                    item.ItemIDLow = (uint)(stable & 0xFFFFFFFF);
+                    item.ItemIDHigh = (uint)(stable >> 32);
+                }
+                else
+                {
+                    _stableItemIds[key] = item.ItemID;
+                }
+            }
+        }
         var held = weapons?.ActiveWeapon.Value is { IsValid: true } h ? h : null;
         var active = held != null ? $"{held.DesignerName.Replace("weapon_", "")}/{held.AttributeManager.Item.ItemID}" : "-";
         var mapGive = _mapGives[id] = _mapGives.GetValueOrDefault(id) + 1;
@@ -253,9 +281,10 @@ public sealed partial class CS2HUNPlugin
     private void FinishProbe(CCSPlayerController player, ulong id)
     {
         if (!_probes.Remove(id, out var probe)) return;
+        _stableItemIds.Clear();
         var parts = ArenaRules.ProbeVariants.Select(v => $"{v}: {probe.Counts[v].Duels} párbaj, {probe.Counts[v].Reports} jelzés").ToList();
         var name = player.IsValid ? player.PlayerName : id.ToString();
-        Logger.LogInformation("CS2HUN: húzás-próba vége: {Name}: {Counts} (A mostani, B egy elővétel, E azonnali kiosztás, K kártya nélkül; {Done}/{Total} párbaj lement).",
+        Logger.LogInformation("CS2HUN: húzás-próba vége: {Name}: {Counts} (A mostani, C WeaponPaints nélkül, D állandó tárgy-azonosító; {Done}/{Total} párbaj lement).",
             name, string.Join("; ", parts), probe.Next, probe.Plan.Count);
         if (!player.IsValid) return;
         player.PrintToChat($" \x04[Próba]\x01 Vége. {string.Join("; ", parts)}.");

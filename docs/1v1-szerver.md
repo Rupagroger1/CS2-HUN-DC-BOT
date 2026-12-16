@@ -648,7 +648,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           kiosztásonként egy elővételt lát, a kiosztás után a modell, a maszk és a kesztyű már nem változik, így a második
           előhúzást a gép játssza le, és a szerver nem látja; a botok nem kapnak skint. Ami maradt, azt csak a játékos szeme
           választhatja szét: `!huzas` (root admin; `!huzas 40`: 40 párbaj, `!huzas ki`: leállítás) a hívó következő 24
-          párbajában négy változatot váltogat (négyes blokkokban, véletlen sorrendben; a kiosztáskor a chat kiírja), mindegyik
+          párbajában a változatokat váltogatja (blokkokban, mindegyiket egyszer, véletlen sorrendben; a kiosztáskor a chat kiírja), mindegyik
           egy dologban tér el: **A** mostani (mérce); **B** csak a kör fő fegyvere, kés és pisztoly nélkül (egy elővétel a
           három helyett); **C** skin nélkül (a WeaponPaints erre a kiosztásra nem tesz skint és tárgy-azonosítót, a kés gyári);
           **D** skinnel, de ugyanaz a fegyver ugyanazzal a skinnel ugyanazt a tárgy-azonosítót kapja, mint legutóbb (a
@@ -665,7 +665,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           betöltés és az óra. A duplázó és a rendben lévő kiosztás idővonala a szerveren egyforma. Ezért a próba C és D
           változata (skin) helyett: **E** azonnali kiosztás (a tárgyak a helyére tevés képkockájában, a 0,2 mp üres kéz
           nélkül), **K** kártya nélkül (a párbaj-kártya, amit a szerver minden képkockán újraküld, erre a párbajra nem jön);
-          a próba most A, B, E, K.
+          a próba most A, B, E, K. Eredmény (2026-12-16 19:07–19:11, 32 párbaj): A 4/8, B 3/8, E 2/8, K 2/8 jelzés – egyik
+          sem szünteti meg, tehát nem a kés/pisztoly, nem az üres kéz és nem a kártya. Közös bennük: a WeaponPaints minden
+          fegyverre saját tárgy-azonosítót (ItemID, 65…) tesz, a 0-s (gyári) festésre is, ha a játékosnak van weboldali
+          választása (a tulajdonosnak minden fegyverre van, kifejezett „gyári”-val); a többiek fegyvere 0-s azonosítóval
+          marad. A kesztyűs dupla is így nézett ki (új azonosítójú kesztyű → a gép újraépíti a kezet). Ezért a próba most
+          **A**, **C** (a WeaponPaints erre a kiosztásra nem nyúl a fegyverekhez) és **D** (állandó tárgy-azonosító).
           A 2026-12-15 22:35-ös videón (minden kozmetika kikapcsolva) kockánként: győztesként a fegyver előhúzás nélkül,
           nyugalmi helyzetben jelenik meg, ~0,25 mp múlva lecsúszik, és onnan jön a teljes előhúzás. Feltevés: a gép a
           saját fegyvereit a játékos órája (tickbase) szerint jósolja, a kiosztás viszont a szerver órájával jelöli az

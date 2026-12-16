@@ -1449,9 +1449,11 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     var mainKnife = ArenaRules.GiveOrder(null, null, knife: true, mainOnly: true);
     Check("kiosztás (próba B): késkör – a kés marad", mainKnife.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", mainKnife));
     var plan = ArenaRules.ProbePlan(22, new Random(7));
-    var blocksOk = Enumerable.Range(0, plan.Count / 4).All(b => new string(plan.Skip(b * 4).Take(4).OrderBy(c => c).ToArray()) == ArenaRules.ProbeVariants);
-    Check("próba: 22 párbaj → 24 (négyes blokkok), blokkonként mind a négy változat egyszer", plan.Count == 24 && blocksOk, new string(plan.ToArray()));
-    Check("próba: legalább egy blokk", ArenaRules.ProbePlan(0, new Random(1)).Count == 4);
+    var size = ArenaRules.ProbeVariants.Length;
+    var blocksOk = Enumerable.Range(0, plan.Count / size).All(b => new string(plan.Skip(b * size).Take(size).OrderBy(c => c).ToArray()) == ArenaRules.ProbeVariants);
+    var expected = (22 + size - 1) / size * size;
+    Check($"próba: 22 párbaj → {expected} ({size}-es blokkok), blokkonként minden változat egyszer", plan.Count == expected && blocksOk, new string(plan.ToArray()));
+    Check("próba: legalább egy blokk", ArenaRules.ProbePlan(0, new Random(1)).Count == size);
     Check("próba: minden változatnak van neve", ArenaRules.ProbeVariants.All(v => ArenaRules.ProbeVariantName(v) != "-"));
     // 2026-12-10: a kés a fegyverrel együtt jön, a skinplugin születéskori „lastinv”-jei (a következő képkocka, kesztyűnél
     // +0,08 mp, 64 tickes időzítővel legfeljebb ~0,11 mp) után; a tartalék legalább 4 képkocka, de ne legyen érezhető várakozás.
