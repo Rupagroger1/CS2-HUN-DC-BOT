@@ -609,7 +609,12 @@ class ArenaServerService {
         // újra próbálja. 2026-12-04: egy átmeneti hiba után új kártya ment ki, a régi pedig tovább frissült – két kártya.
         if (error?.code !== UNKNOWN_MESSAGE) throw error;
       }
-      if (message && state.layout !== CARD_LAYOUT_VERSION) {
+      // Új kinézetnél, és ha az ELO-magyarázat (services/arenaEloGuide.js) a kártya alatt van, a kártya újra kimegy: a
+      // magyarázat után jön (a tulajdonos, 2026-12-16: „ez után jöjjön csak a CS2 HUN 1V1 ARÉNA rész”).
+      const reason = !message ? null
+        : state.layout !== CARD_LAYOUT_VERSION ? 'új kinézettel újra kiküldve'
+          : (await this.guideBelow(guild.id, channel.id, message.id)) ? 'újra kiküldve az ELO-magyarázat alá' : null;
+      if (reason) {
         // Előbb a régi kerül le (ha nem sikerül, a következő körben újra próbálja), így sosem lesz kint két kártya.
         try {
           await message.delete();
@@ -617,7 +622,7 @@ class ArenaServerService {
           if (error?.code !== UNKNOWN_MESSAGE) throw error;
         }
         message = null;
-        console.log('1v1 szerver: az állapotkártya új kinézettel újra kiküldve.');
+        console.log(`1v1 szerver: az állapotkártya ${reason}.`);
       }
     }
     const posted = !message;
@@ -665,6 +670,13 @@ class ArenaServerService {
       this.cardWarned = false;
     }
     return { status: posted ? 'posted' : 'updated', messageId: message.id };
+  }
+
+  // Az ELO-magyarázat ugyanebben a csatornában, a kártya alatt (újabb üzenet: nagyobb Discord-azonosító)? Hibánál nem.
+  async guideBelow(guildId, channelId, cardId) {
+    const guideId = await require('./arenaEloGuide').trackedGuideId(guildId, channelId).catch(() => null);
+    if (!/^\d{1,25}$/.test(String(guideId ?? '')) || !/^\d{1,25}$/.test(String(cardId ?? ''))) return false;
+    return BigInt(guideId) > BigInt(cardId);
   }
 
   // A csatorna legutóbbi üzenetei közül a bot minden más állapotkártyája törlődik (csak a sajátja, csak az 1v1 kártya).

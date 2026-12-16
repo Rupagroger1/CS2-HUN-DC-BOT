@@ -62,26 +62,32 @@ async function eloGuidePost(interaction, res) {
   const ping = interaction.options.getBoolean('ping') === true;
   if (ping && !channel) actions.fail('A pinghez add meg a csatornát is (az előnézet senkit nem pingel).');
   await res.loading('ELO-magyarázat…');
-  const payload = eloGuide.buildGuide({ arenaServer: interaction.client.arenaServer, ping });
+  const { client } = interaction;
   let message = null;
-  if (channel) message = await channel.send(payload);
-  else await interaction.followUp({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
+  let tracked = false;
   if (channel) {
-    await actions.logAdmin(interaction.client, interaction.guild, interaction.user.id, 'arena elo-magyarazat', {
-      metadata: { channelId: channel.id, ping },
+    // A #1v1-szerver csatornába küldött példány lesz a magától frissülő (a korábbi lekerül), és az állapotkártya alá kerül.
+    ({ tracked, message = null } = await eloGuide.postTracked(client, channel, { ping }));
+    if (tracked) await Promise.resolve(client.arenaServer?.updateCard?.({ force: true })).catch(() => {});
+    else message = await channel.send(eloGuide.buildGuide({ arenaServer: client.arenaServer, ping }));
+    await actions.logAdmin(client, interaction.guild, interaction.user.id, 'arena elo-magyarazat', {
+      metadata: { channelId: channel.id, ping, tracked },
     }).catch(() => {});
+  } else {
+    const payload = eloGuide.buildGuide({ arenaServer: client.arenaServer });
+    await interaction.followUp({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
   }
   const where = channel
     ? `kiküldve ide: <#${channel.id}>${message?.url ? ` ([ugrás](${message.url}))` : ''}, ${ping ? '**@everyone pinggel**' : 'ping nélkül'}`
     : 'lent, csak te látod';
+  const note = tracked
+    ? '-# Ez a magától frissülő példány: a korábbi lekerült, és az állapotkártya alá került.'
+    : '-# A #1v1-szerver csatornában a bot magától is kint tartja (és a szabályok változásakor frissíti); máshová kiküldött '
+      + 'példányt nem frissít.';
   await res.show(ui.card({
     color: ui.COLORS.info,
     title: '📈 ELO-magyarázat',
-    sections: [[
-      ui.line('Hol', where),
-      '-# A #1v1-szerver csatornában a bot magától is kint tartja (és a szabályok változásakor frissíti); az ide kiküldött '
-        + 'példányt nem frissíti.',
-    ]],
+    sections: [[ui.line('Hol', where), note]],
   }));
 }
 

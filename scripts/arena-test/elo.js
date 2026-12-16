@@ -1561,11 +1561,11 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('ELO-magyarázat: a gombok a cs2hun.hu/1v1-elo oldalra és a toplistára visznek',
         buttons.map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo https://cs2hun.hu/1v1-toplista' && all.includes('cs2hun.hu/1v1-elo'));
       const rows = eloGuide.TABLE_GAPS.map((gap) => eloGuide.pointsRow(gap));
-      check('ELO-magyarázat: a táblázat a valódi pontozásból jön (50% ±7,6 … 400 különbség: ±1,4 / ±12,1)',
-        all.includes('esély 50% → **±7,6**') && all.includes('**100** különbség · esély 64% → favorit nyer **±5,5** · meglepetés **±9,7**')
-        && all.includes('**200** különbség · esély 75% → favorit nyer **±3,7** · meglepetés **±11,6**')
-        && all.includes('**400** különbség · esély 90% → favorit nyer **±1,4** · meglepetés **±12,1**')
-        && rows.slice(1).every((r) => all.includes(`**${r.gap}** különbség · esély ${r.chance}% → favorit nyer **±${formatPoints(r.favorite)}** · meglepetés **±${formatPoints(r.upset)}**`)),
+      check('ELO-magyarázat: a táblázat a valódi pontozásból jön (50% ±7,6 … 300 különbség: ±2,4 / ±12)',
+        all.includes('**Egyenlő erő** (50%) → **±7,6**') && all.includes('**100** különbség (64%) → favorit **±5,5** · meglepetés **±9,7**')
+        && all.includes('**200** különbség (75%) → favorit **±3,7** · meglepetés **±11,6**')
+        && all.includes('**300** különbség (84%) → favorit **±2,4** · meglepetés **±12**')
+        && rows.slice(1).every((r) => all.includes(`**${r.gap}** különbség (${r.chance}%) → favorit **±${formatPoints(r.favorite)}** · meglepetés **±${formatPoints(r.upset)}**`)),
         JSON.stringify(rows));
       // A weboldal (cs2hun.hu/1v1-elo) táblázata is ugyanezt mutassa: ha a pontozás változik, ez a próba szól.
       const eloPage = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', '1v1-elo.html'), 'utf8');
@@ -1576,13 +1576,12 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
           const real = eloGuide.pointsRow(r.gap);
           return real.chance === r.chance && formatPoints(real.favorite) === r.favorite && formatPoints(real.upset) === r.upset;
         }), JSON.stringify(pageRows));
-      check('ELO-magyarázat: a bónuszok, a 0-s padló, az egyoldalú pár és a chat példája (7,6 + 1 fejlövés)',
-        all.includes('Késes ölés **+3**') && all.includes('Noscope **+2**') && all.includes('Fejlövés **+1**') && all.includes('Tiszta győzelem **+1**')
-        && all.includes('legalább 10 párbajt') && all.includes('legalább 80%') && all.includes('senki nem megy 0 alá')
-        && all.includes('**+8,6** ELO · fejlövés +1 · esély 50%') && all.includes('+8,6 = 7,6 alap + 1 fejlövés'));
-      check('ELO-magyarázat: a rangcsoportok a valódi határokból (Gold Nova 270, Global Elite 1000), 25 pont rangvédelem',
-        all.includes(`Gold Nova **${TIER_LIMITS[5]}**`) && all.includes(`Global Elite **${TIER_LIMITS[16]}**`) && all.includes('Gold Nova **270**') && all.includes('Master Guardian **570**')
-        && all.includes('Legendary Eagle **870**') && all.includes('Supreme **960**') && all.includes('Global Elite **1000**') && all.includes('25 pontnál'));
+      check('ELO-magyarázat: a bónuszok, a 85%-os határ, az egyoldalú pár, a 0-s padló, a rangvédelem és a Global Elite a valódi állandókból',
+        all.includes('Kés **+3**') && all.includes('Noscope **+2**') && all.includes('Fejlövés **+1**') && all.includes('Tiszta győzelem **+1**')
+        && all.includes('**85% fölött:**') && all.includes('10+ párbaj, 80%-ban ugyanaz nyer') && all.includes('0 alá senki nem megy')
+        && all.includes('25 pontnál többel') && all.includes(`Global Elite: ${TIER_LIMITS.at(-1)}.`) && all.includes('Global Elite: 1000.'));
+      check('ELO-magyarázat: rövid (a tulajdonos, 2026-12-16: „legyen rövidebb”): legfeljebb 1500 karakter, öt szövegblokk',
+        total <= 1500 && texts.length === 5, `${total} karakter, ${texts.length} blokk`);
       check('ELO-magyarázat: az állapotkártya „ottfelejtett kártya” takarítása nem törli (más a címe)',
         texts.every((t) => !t.startsWith('## CS2 HUN')) && texts[0].startsWith('## Miért annyi a pont?'));
       const pingedGuide = eloGuide.buildGuide({ arenaServer, ping: true });
@@ -1694,12 +1693,12 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         sub && sub.options.map((o) => o.name).join(',') === 'csatorna,ping' && requiredLevel('arena elo-magyarazat') === STAFF_LEVELS.ADMIN,
         JSON.stringify(sub?.options?.map((o) => o.name)));
       const manual = makeChannel('1440000000000000003');
-      const fakeInteraction = ({ ch = null, ping = null } = {}) => ({
+      const fakeInteraction = ({ ch = null, ping = null, client: itClient = { arenaServer } } = {}) => ({
         guildId: arenaServer.guildId,
         guild: { id: arenaServer.guildId, members: { cache: new Map() } },
         user: { id: 'u-admin' },
         member: { permissions: { has: (flag) => flag === PermissionFlagsBits.Administrator }, roles: { cache: new Map() } },
-        client: { arenaServer },
+        client: itClient,
         options: { getChannel: () => ch, getBoolean: (name) => (name === 'ping' ? ping : null) },
         replied: false,
         deferred: false,
@@ -1728,6 +1727,28 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       await handler(live, ui.createResponder(live));
       check('elo-magyarázat pinggel: @everyone-nal megy ki', manual.log.sent.length === 2 && manual.log.sent[1].allowedMentions.parse.includes('everyone')
         && textsOf(manual.log.sent[1])[0] === '@everyone');
+
+      // A #1v1-szerver csatornába kézzel küldött példány lesz a követett (frissülő) példány, és az állapotkártya alá kerül
+      // (a tulajdonos, 2026-12-16: „ez után jöjjön csak a CS2 HUN 1V1 ARÉNA rész”). Itt a korábbi példányt már törölték.
+      const cardCalls = [];
+      const trackedClient = { arenaServer: { ...arenaServer, updateCard: async ({ force }) => { cardCalls.push(force); } }, guilds: client.guilds };
+      const sentBeforeTracked = ch1.log.sent.length;
+      const adopt = fakeInteraction({ ch: ch1, client: trackedClient });
+      await handler(adopt, ui.createResponder(adopt));
+      const adoptedId = await eloGuide.trackedGuideId(arenaServer.guildId, ch1.id);
+      check('elo-magyarázat a #1v1-szerver csatornába: ez lesz a frissülő példány (a „törölve” jelző megszűnik), és a kártya alá kerül',
+        ch1.log.sent.length === sentBeforeTracked + 1 && adoptedId && ch1.store.has(adoptedId) && cardCalls.join(',') === 'true'
+        && (await eloGuide.ensureGuide(trackedClient, { env: noEnv })).status === 'unchanged'
+        && JSON.stringify(adopt.replies.at(-1)).includes('magától frissülő'), JSON.stringify({ adoptedId, cardCalls }));
+      const again = fakeInteraction({ ch: ch1, client: trackedClient });
+      await handler(again, ui.createResponder(again));
+      const againId = await eloGuide.trackedGuideId(arenaServer.guildId, ch1.id);
+      check('elo-magyarázat újra a #1v1-szerver csatornába: az előző példány lekerül, csak egy marad',
+        againId && againId !== adoptedId && !ch1.store.has(adoptedId) && ch1.store.has(againId) && ch1.store.size === 1 && cardCalls.length === 2,
+        JSON.stringify({ adoptedId, againId, size: ch1.store.size }));
+      check('elo-magyarázat másik csatornába: nem a követett példány (a #1v1-szerver példánya marad)',
+        (await eloGuide.postTracked(trackedClient, manual, {})).tracked === false && (await eloGuide.trackedGuideId(arenaServer.guildId, ch1.id)) === againId
+        && (await eloGuide.trackedGuideId(arenaServer.guildId, manual.id)) === null);
     }
 
     // A nyitási nullázás a bot indulásakor, egyszer (services/arenaLaunchReset.js; a tulajdonos, 2026-12-05: „mindenkinek
