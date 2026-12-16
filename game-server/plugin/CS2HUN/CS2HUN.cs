@@ -232,6 +232,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadSeason();
         LoadReservedSlots();
         LoadMapRotation();
+        // Utoljára: a !guns-beállítások és a skin-szinkron állapota már betöltve (PlayerErasure.cs).
+        LoadPlayerErasure();
     }
 
     public override void Unload(bool hotReload)

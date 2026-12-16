@@ -20,7 +20,8 @@ admin-naplójába, azzal együtt, hogy az összekötés Steam-belépéssel igazo
 így csak a saját fiókodat kötheted; a régi, a `/stat`-tal kézzel beírt összekötés önbevallás, ezt a tulajdonos a naplóban
 ellenőrzi. Ha még ilyen van, erősítsd meg: `/párosítás` → Megerősítés Steammel.
 
-A tulajdonos a szerver beállításában (`configs/admins.json`) is szerepel, a Discord-rangtól függetlenül.
+A szerver beállításában (`configs/admins.json`) 2026-12-16 óta senki nem szerepel (a tulajdonos kérésére a bejegyzése
+kikerült); a játékbeli jog csak a Discord-rangból és a Steam-összekötésből jön.
 
 ## 2. Rangok és jogok
 

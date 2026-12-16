@@ -1652,5 +1652,51 @@ Check("rendes sorrend: nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, stri
         !ArenaRules.SameModel(null, "x.vmdl") && !ArenaRules.SameModel("", "") && !ArenaRules.SameModel(" ", "x.vmdl") && !ArenaRules.SameModel("x.vmdl", null));
 }
 
+// --- Egy játékos adatainak törlése a játékszerveren (PlayerErasureRules.cs; a tulajdonos kérése, 2026-12-16) ---
+{
+    var forms = PlayerErasureRules.SteamIdForms(76561198272568412UL);
+    Check("törlés: a SteamID minden alakja (64 bites, Steam2 mindkét előtaggal, Steam3)",
+        forms.SequenceEqual(new[] { "76561198272568412", "STEAM_0:0:156151342", "STEAM_1:0:156151342", "[U:1:312302684]" }), string.Join(" ", forms));
+    var odd = PlayerErasureRules.SteamIdForms(76561197960265729UL);
+    Check("törlés: páratlan fiókszám (Y = 1)", odd.Contains("STEAM_1:1:0") && odd.Contains("[U:1:1]"), string.Join(" ", odd));
+    Check("törlés: a „steam” oszlopok sora törlődik (WeaponPaints, SimpleAdmin játékos, PlayerSettings, K4)",
+        new[] { "steamid", "SteamID", "player_steamid", "steam_id", "steamid64", "steam" }.All(c => PlayerErasureRules.ColumnAction(c) == ErasureColumnAction.Delete));
+    Check("törlés: az admin-oszlop (ki adta a büntetést) csak névtelenítve", PlayerErasureRules.ColumnAction("admin_steamid") == ErasureColumnAction.Anonymize
+        && PlayerErasureRules.ColumnAction("ADMIN_STEAMID") == ErasureColumnAction.Anonymize);
+    Check("törlés: a többi oszlophoz nem nyúl", new[] { "id", "player_name", "admin_name", "ip", "address", "weapon_defindex" }
+        .All(c => PlayerErasureRules.ColumnAction(c) == ErasureColumnAction.Skip));
+    Check("törlés: az admin neve oszlop felismerése", PlayerErasureRules.IsAdminNameColumn("admin_name") && !PlayerErasureRules.IsAdminNameColumn("player_name"));
+    Check("törlés: szám-oszlopba 0 kerül, szövegbe „Console”", PlayerErasureRules.IsNumericType("bigint") && PlayerErasureRules.IsNumericType("INT")
+        && !PlayerErasureRules.IsNumericType("varchar") && PlayerErasureRules.AnonymousAdmin == "Console");
+    Check("törlés: MySQL-név idézése (kötőjel, visszafelé idézőjel)", PlayerErasureRules.Quote("k4-arenas") == "`k4-arenas`" && PlayerErasureRules.Quote("a`b") == "`a``b`");
+
+    const string adminsJson = """
+    {
+      // megjegyzés
+      "Rupa (tulajdonos)": { "identity": "76561198272568412", "flags": ["@css/root"], "immunity": 100 },
+      "Régi alak": { "identity": "STEAM_1:0:156151342", "flags": ["@css/generic"] },
+      "Haver": { "identity": "76561190000000001", "flags": ["@css/generic"], "immunity": 10 },
+    }
+    """;
+    var (erasedJson, removed) = PlayerErasureRules.RemoveAdmin(adminsJson, 76561198272568412UL);
+    var afterNames = erasedJson == null ? new List<string>()
+        : System.Text.Json.JsonDocument.Parse(erasedJson).RootElement.EnumerateObject().Select(p => p.Name).ToList();
+    var haverImmunity = erasedJson == null ? -1
+        : System.Text.Json.JsonDocument.Parse(erasedJson).RootElement.GetProperty("Haver").GetProperty("immunity").GetInt32();
+    Check("törlés: admins.json – a játékos minden bejegyzése kikerül (bármelyik alakban), a többi admin marad",
+        removed.SequenceEqual(new[] { "Rupa (tulajdonos)", "Régi alak" }) && afterNames.SequenceEqual(new[] { "Haver" }) && haverImmunity == 10,
+        erasedJson ?? "null");
+    var (untouched, untouchedRemoved) = PlayerErasureRules.RemoveAdmin("""{ "Haver": { "identity": "76561190000000001" } }""", 76561198272568412UL);
+    Check("törlés: admins.json – ha nincs benne, nem írja át", untouched == null && untouchedRemoved.Count == 0);
+    Check("törlés: admins.json – olvashatatlan fájlhoz nem nyúl", PlayerErasureRules.RemoveAdmin("{ nem json", 76561198272568412UL).Json == null);
+
+    // A kérések ugyanazok, mint a botban (src/services/arenaPlayerErasure.js): azonos azonosító, azonos SteamID.
+    var botFile = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "services", "arenaPlayerErasure.js"));
+    var botSource = File.Exists(botFile) ? File.ReadAllText(botFile) : "";
+    Check("törlés: a plugin kérései a botéval egyeznek", botSource.Length > 0 && PlayerErasureRules.Requests.Count > 0
+        && PlayerErasureRules.Requests.All(r => botSource.Contains($"{{ id: '{r.Id}', steamId64: '{r.SteamId}' }}")), botFile);
+    Check("törlés: a kérések azonosítója egyedi", PlayerErasureRules.Requests.Select(r => r.Id).Distinct().Count() == PlayerErasureRules.Requests.Count);
+}
+
 Console.WriteLine(fails == 0 ? "Minden próba rendben." : $"{fails} hiba");
 return fails == 0 ? 0 : 1;

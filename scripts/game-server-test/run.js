@@ -1110,9 +1110,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('kiegészítők: a fölösleges részek kimaradtak (FunCommands, Stealth, Windows/ARM natív, .pdb)',
       !/FunCommands|StealthModule|runtimes\/win|linux-arm64|\.pdb|RockTheVote-v2\.4\.0/.test(raw), (raw.match(/addons\/[^\s\u0000]*/g) ?? []).join(' ').slice(0, 800));
     const admins = JSON.parse(panel.files.get(ADMINS).content);
-    check('kiegészítők: a tulajdonos teljes jogú admin, a legnagyobb védettséggel, a meglévő admin megmaradt',
-      admins['Rupa (tulajdonos)']?.identity === '76561198272568412' && admins['Rupa (tulajdonos)'].flags.includes('@css/root')
-      && admins['Rupa (tulajdonos)'].immunity === 100 && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
+    // 2026-12-16: a tulajdonos kérésére a repó admins.json-ja üres (a szerveren lévő bejegyzését a CS2HUN plugin veszi ki:
+    // PlayerErasure.cs); a szerveren felvett admin megmarad.
+    check('kiegészítők: a repó listája a meglévő adminok mellé kerül, a szerveren felvett admin megmaradt',
+      JSON.stringify(Object.keys(admins)) === JSON.stringify(['Haver']) && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
     check('kiegészítők: a hirdetések a repó magyar szövegei (nem a plugin angolja)', panel.files.get(ADV_CONFIG)?.content === REPO_FILE('configs', 'Advertisement.json')
       && /discord\.gg\/cs2hun/.test(panel.files.get(ADV_CONFIG).content));
     const maplist = panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/maplist.txt`)?.content ?? '';

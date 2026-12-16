@@ -441,5 +441,52 @@ section('Steam-belépés visszatérési címe (to)');
   check('T4 nem engedélyezett visszatérési útvonal: a skinoldalra megy', (odd.headers.get('location') ?? '').startsWith(`${ORIGIN}/skins#`), odd.headers.get('location'));
 }
 
+// --- Egy játékos adatainak törlése (/api/arena/erase; a tulajdonos kérése, 2026-12-16) -------------------------------
+section('Egy játékos adatainak törlése (/api/arena/erase)');
+{
+  const erase = await load('functions/api/arena/erase.js');
+  const linkApi = await load('lib/linkApi.js');
+  const db = env.CARD_DB;
+  await arenaApi.ensureArenaSchema(db);
+  await skinsApi.ensureSchema(db);
+  await linkApi.ensureLinkSchema(db);
+  const ERASED = '76561198000000099';
+  const KEPT = '76561198000000098';
+  const SLUG_E = 'eeeeee0099';
+  const SLUG_K = 'eeeeee0098';
+  for (const [steamid, slug] of [[ERASED, SLUG_E], [KEPT, SLUG_K]]) {
+    db.raw.prepare('INSERT INTO skin_selections (steamid, loadout, updated_at) VALUES (?, ?, ?)').run(steamid, '{"weapons":{}}', clock);
+    db.raw.prepare('INSERT INTO skin_sessions (token_hash, steamid, name, avatar, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(`h-${steamid}`, steamid, 'Név', null, clock, clock + 86_400_000);
+    db.raw.prepare('INSERT INTO arena_profiles (slug, steamid, body, updated_at) VALUES (?, ?, ?, ?)').run(slug, steamid, '{}', clock);
+    db.raw.prepare('INSERT INTO arena_cards (slug, version, image, updated_at) VALUES (?, ?, ?, ?)').run(slug, 'v1', 'kep', clock);
+    db.raw.prepare('INSERT INTO card_requests (request_id, steamid, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(`r-${steamid}`, steamid, 'sent', clock, clock);
+    db.raw.prepare(`INSERT INTO steam_link_sessions (code_hash, user_id, discord_name, status, steamid, created_at, updated_at, expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(`c-${steamid}`, '123456789012345678', 'Tag', 'linked', steamid, clock, clock, clock + 60_000);
+  }
+  const count = (table, steamid) => Number(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE steamid = ?`).get(steamid).n);
+  const cardCount = (slug) => Number(db.raw.prepare('SELECT COUNT(*) AS n FROM arena_cards WHERE slug = ?').get(slug).n);
+  const send = (body, extra) => erase.onRequestPost({ request: request('/api/arena/erase', bot(body, extra)), env });
+
+  const noAuth = await erase.onRequestPost({ request: request('/api/arena/erase', { method: 'POST', body: JSON.stringify({ v: 1, steamid: ERASED }) }), env });
+  check('E1 kulcs nélkül 401, és semmi nem törlődik', noAuth.status === 401 && count('skin_selections', ERASED) === 1, noAuth.status);
+  const wrong = await send({ v: 1, steamid: ERASED }, { authorization: 'Bearer rossz' });
+  check('E2 rossz kulccsal 401', wrong.status === 401, wrong.status);
+  const bad = await jsonOf(await send({ v: 1, steamid: 'nem-steam' }));
+  check('E3 érvénytelen SteamID: 400', bad.status === 400 && bad.data.error === 'invalid_request', JSON.stringify(bad));
+  const ok = await jsonOf(await send({ v: 1, steamid: ERASED }));
+  check('E4 sikeres törlés, a számok egyenként', ok.status === 200 && ok.data.ok
+    && JSON.stringify(ok.data.removed) === JSON.stringify({ selections: 1, sessions: 1, profiles: 1, cards: 1, cardRequests: 1, linkSessions: 1 }),
+  JSON.stringify(ok));
+  const tables = ['skin_selections', 'skin_sessions', 'arena_profiles', 'card_requests', 'steam_link_sessions'];
+  check('E5 a törölt játékosnak sehol nincs sora (kép sem)', tables.every((table) => count(table, ERASED) === 0) && cardCount(SLUG_E) === 0,
+    tables.map((table) => `${table}=${count(table, ERASED)}`).join(', '));
+  check('E6 a másik játékos minden sora megvan', tables.every((table) => count(table, KEPT) === 1) && cardCount(SLUG_K) === 1,
+    tables.map((table) => `${table}=${count(table, KEPT)}`).join(', '));
+  const again = await jsonOf(await send({ v: 1, steamid: ERASED }));
+  check('E7 másodszor: rendben, nincs mit törölni', again.status === 200 && Object.values(again.data.removed).every((n) => n === 0), JSON.stringify(again));
+}
+
 console.log(`\n${passed} sikeres, ${failed} hibás próba.`);
 process.exit(failed ? 1 : 0);

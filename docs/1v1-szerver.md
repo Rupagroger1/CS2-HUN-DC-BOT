@@ -261,8 +261,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `game-server/lang/CS2-SimpleAdmin/hu.json`, és a `!adminhelp` magyar súgója: `game-server/configs/admin_help.txt`.
     **Az adminok a Discord-rangból jönnek** (a tulajdonos döntése, 2026-10-30): a saját plugin (CS2HUN, lent) percenként
     lekéri a bottól, ki admin, és a rangja szerint ad jogot. A rangok jogai és a parancsok: `docs/admin-kezikonyv.md`.
-    A tulajdonos ezen felül a `game-server/configs/admins.json`-ban is szerepel (`@css/root`, védettség 100); a szerveren
-    kézzel felvett adminok megmaradnak. A parancsjogok a jóváhagyott lépcsőhöz igazítva
+    A `game-server/configs/admins.json` 2026-12-16 óta üres (a tulajdonos kérésére kikerült belőle, lásd „Egy játékos
+    adatainak törlése”); a telepítő a szerveren lévő mellé teszi, így a szerveren kézzel felvett adminok megmaradnak. A parancsjogok a jóváhagyott lépcsőhöz igazítva
     (`game-server/configs/admin_overrides.json`: a `!rr` és a `!vote` Admintól, az átnevezés és az IP-kitiltás
     FőAdmintól); a szerveren felvett egyéb felülírások megmaradnak;
   - **saját plugin (CS2HUN)**, `game-server/plugin/CS2HUN` (C#, CounterStrikeSharp 1.0.378, .NET 10). A munkafolyamat
@@ -1533,6 +1533,35 @@ egy ellen.
   ha volt mit törölni, egy sor jelzi a konzolban. A pontok, a győzelmek és a vereségek az `arena_players` táblában
   vannak, ezért a törlés nem változtat rajtuk; csak a játékosprofil „legutóbbi párbajok” listája és a napi párlimit
   használja a naplót, ezeknek elég a friss rész.
+
+### Egy játékos adatainak törlése (2026. december)
+
+A tulajdonos kérése (2026-12-16): „teljesen törölnéd az összes hozzám kapcsolódó szerveradatot: az ELO-pontjaimat,
+rangomat, statisztikáimat, játékidőmet, előzményeimet, valamint minden tulajdonosi, adminisztrátori és egyéb
+jogosultságomat … amikor legközelebb felcsatlakozom a szerverre, a rendszer teljesen új játékosként kezeljen … más
+játékosok adatait természetesen ne érintse.” A döntései: csak a játékszerver adatai (a Discord-oldali kredit, szint,
+tárgyak maradnak); a közös párbajok névtelenítve maradnak; a Steam-összekötés is törlődik.
+
+- **A bot** (`src/services/arenaPlayerErasure.js`, a kérések az `ERASURE_REQUESTS` listában; induláskor, kérésenként
+  egyszer, jelző: `app_state` `arena_player_erasure:<kérés>`, a SteamID nincs benne): egy tranzakcióban törlődik az
+  ELO-sor (`arena_players`: ELO, rang, győzelmek, vereségek, rejtett tudásérték), a szezoneredmények
+  (`arena_season_results`), a játékidő (`arena_playtime`) és a Steam-összekötés (`user_steam_links`, az igazolással és a
+  megosztással együtt; a Discord-szerver tulajdonosa ezen át kapja a játékban a tulajdonosi rangot). A párbajnaplóban
+  (`arena_duels`) a SteamID helyére `0` kerül (`src/services/arenaAnonymous.js`): a sor a másik játékos előzményében névtelen
+  ellenfélként marad, az ő ELO-ja és győzelem/vereség-száma nem változik; a névtelen „játékos” egyik listán sincs (heti
+  és aktív lista, heti királyok, hányan játszottak, játékidő-becslés). Ha a játékos a múlt hét királya volt, a heti
+  eredményből a sora kikerül. Utána teljes profilszinkron (a weboldalról a profil és a rangkártya is törlődik).
+- **A weboldal** (`POST /api/arena/erase`, a bot szinkronkulcsával): a skinválasztás, a skinválasztó belépései, a
+  profil és a rangkártya, a rangkártya-kérések, a Steam-párosítás munkamenetei. Ha a weboldal nem érhető el, a bot
+  10 percenként újrapróbálja (és a következő induláskor is).
+- **A játékszerver**: a tulajdonosi root-jog a `game-server/configs/admins.json`-ból kikerült; a CS2HUN plugin a
+  saját fájljaiból (`!guns`-beállítás, skin-szinkron) és a játékszerver adatbázisából (WeaponPaints, SimpleAdmin és a többi
+  plugin táblái) törli a játékost (`game-server/plugin/CS2HUN/PlayerErasure.cs`).
+- A régi adatbázis-mentésekhez (`data/backups`) és a naplókhoz egyik sem nyúl; a Discordon már kiküldött üzenetek
+  (párbajfolyam, heti királyok) is maradnak.
+- Utána a játékos új játékosként kezd: az első párbajától új ELO-sor, előzmények nélkül; egy újraindulás ezt már nem
+  törli. Ha újra összeköti a Steam-fiókját (/párosítás), a Discord-rangja szerinti jog (a tulajdonosé is) visszajön.
+- Próba: `node scripts/arena-test/erasure.js` (bot), `node scripts/website-test/arena-site.mjs` (weboldal).
 
 ### Nyilvános nyitás és decemberi verseny (2026. december)
 
