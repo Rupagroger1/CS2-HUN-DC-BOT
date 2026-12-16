@@ -2004,7 +2004,7 @@ console_report() {
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
     show_cs2hun_lines "$content"
     show_brand_lines "$content"
-    show_draw_lines "$content"
+    show_erasure_lines "$content"
     show_skin_lines "$content"
     show_vote_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
@@ -2046,55 +2046,21 @@ show_brand_lines() {
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
 }
 
-# A fegyverkiosztás mérései a mai naplóból (2026-12-10, a tulajdonos: „továbbra is előfordul a fegyver kétszeri elővétele”):
-# a percenkénti aréna-sorok összege (mért kiosztás, dupla előhúzás, késről fegyverre váltás), és a CS2HUN eseti sorai
-# (dupla előhúzás: kinél, mennyivel a kiosztás után, győztesként vagy újraéledve; kés-őr; a WeaponPaints hangolása).
-show_draw_lines() {
-  local totals lines
-  totals="$(grep -F 'aréna az utolsó percben' <<<"$1" \
-    | grep -oE '[0-9]+ késről fegyverre váltás, [0-9]+ újra-előhúzás \([0-9]+ mért kiosztásból\)' \
-    | awk '{ k += $1; r += $5; gsub(/\(/, "", $7); m += $7 }
-        END { if (NR) printf "%d perc: %d mért kiosztás, %d dupla előhúzás, %d késről fegyverre váltás\n", NR, m, r, k }' || true)"
-  lines="$(grep -E 'CS2HUN: (dupla előhúzás|kés-őr|előhúzás-összesítő|a WeaponPaints)' <<<"$1" | tail -n 40 || true)"
-  echo "--- Fegyverkiosztás (a mai napló)"
-  echo "  ${totals:-nincs percenkénti mérés}"
+# Egy játékos adatainak törlése a mai naplóból (PlayerErasure.cs, 2026-12-16): táblánként mi törlődött / névtelenedett.
+show_erasure_lines() {
+  local lines
+  lines="$(grep -F 'CS2HUN: adattörlés' <<<"$1" | tail -n 40 || true)"
   [[ -n "$lines" ]] || return 0
-  sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | sed 's/^/  | /'
+  echo "--- Adattörlés (a mai napló)"
+  cut -c1-700 <<<"$lines" | sed 's/^/  | /'
 }
 
-# A skinek és a dupla előhúzás jelzései a mai naplóból (2026-12-15, a tulajdonos: „A weboldalon beállított kesztyűskinemet
-# nem mindig tölti be … vizsgáld meg külön a fegyverelőhúzással és a kesztyűskinek betöltésével kapcsolatos folyamatokat”):
-# a weboldali skinek betöltése (oldalanként a kesztyűvel), a kesztyű újraéledéskor (megtartva / újraírva), a kör végei (a
-# WeaponPaints addig nem frissít), és a !huzas próba: változatonként a párbajok és a !dupla jelzések.
-# A jelzések és a próba külön, a nap összes ilyen sora (2026-12-15 este: a sok kesztyűsor a 40 soros közös részből
-# kiszorította őket); játékosonként összesítve is.
+# A weboldali skinek betöltése a mai naplóból (2026-12-15, a tulajdonos: „A weboldalon beállított kesztyűskinemet nem mindig
+# tölti be”): oldalanként a kesztyűvel, és a kör végei (a WeaponPaints addig nem frissít).
 show_skin_lines() {
-  local reports per_player lines
-  reports="$(grep -E 'CS2HUN: (dupla jelzés|húzás-próba)' <<<"$1" | tail -n 60 || true)"
-  echo "--- Dupla előhúzás: jelzések (!dupla) és a próba (!huzas) (a mai napló)"
-  if [[ -z "$reports" ]]; then
-    echo "  (ma még nem jött !dupla jelzés és nem volt !huzas próba)"
-  else
-    per_player="$(sed -nE 's/.*CS2HUN: dupla jelzés: (.*) \([^,()]+, (T|CT)\): .*/\1/p' <<<"$reports" \
-      | sort | uniq -c | sort -rn | awk '{ n = $1; $1 = ""; printf "%s%s: %d", (NR > 1 ? ", " : ""), substr($0, 2), n }' || true)"
-    echo "  Jelzések játékosonként: ${per_player:-nincs}"
-    sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$reports" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
-  fi
-  # Egy játékos adatainak törlése (PlayerErasure.cs, 2026-12-16): táblánként mi törlődött / névtelenedett.
-  lines="$(grep -F 'CS2HUN: adattörlés' <<<"$1" | tail -n 40 || true)"
-  if [[ -n "$lines" ]]; then
-    echo "--- Adattörlés (a mai napló)"
-    cut -c1-700 <<<"$lines" | sed 's/^/  | /'
-  fi
-  # A játékos órájának késése a kiosztáskor, percenként (DrawProbe.cs, 2026-12-15 este).
-  lines="$(grep -F 'CS2HUN: óra-késés a kiosztáskor' <<<"$1" | tail -n 15 || true)"
-  if [[ -n "$lines" ]]; then
-    echo "--- Óra-késés a kiosztáskor (percenként, szerver tick − a játékos tickbase-e)"
-    cut -c1-700 <<<"$lines" | sed 's/^/  | /'
-  fi
-  lines="$(grep -E 'CS2HUN: (weboldali skinek|a weboldali skinek|a WeaponPaints kesztyűje újraéledéskor|aréna: kör vége)' <<<"$1" \
-    | tail -n 25 || true)"
-  echo "--- Skinek: weboldali betöltés és a kesztyű újraéledéskor (a mai napló)"
+  local lines
+  lines="$(grep -E 'CS2HUN: (weboldali skinek|a weboldali skinek|aréna: kör vége)' <<<"$1" | tail -n 25 || true)"
+  echo "--- Skinek: weboldali betöltés (a mai napló)"
   if [[ -z "$lines" ]]; then
     echo "  (nincs ilyen sor a mai naplóban)"
     return 0

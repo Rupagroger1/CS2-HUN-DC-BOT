@@ -64,45 +64,6 @@ internal static class WeaponPaintsBridge
         }
     }
 
-    // Dupla előhúzás próba (Arena/DrawProbe.cs, „C – skin nélkül”): a játékos fegyverskinjei (és a kése) egy kiosztás
-    // idejére kivéve a WeaponPaints memóriájából. A WeaponPaints a GiveNamedItem utáni horogban (ugyanabban a hívásban)
-    // nézi meg; ha a játékos helye hiányzik, a fegyverhez nem nyúl (tárgy-azonosítót sem ad). A Dispose visszateszi.
-    public static IDisposable? HideWeaponSkins(int slot)
-    {
-        try
-        {
-            if (MainType()?.GetField("GPlayerWeaponsInfo", Any)?.GetValue(null) is not IDictionary players) return null;
-            if (players[slot] is not { } saved) return null;
-            players.Remove(slot);
-            return new Restore(() =>
-            {
-                if (players[slot] == null) players[slot] = saved;
-            });
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    private sealed class Restore(Action undo) : IDisposable
-    {
-        private Action? _undo = undo;
-
-        public void Dispose()
-        {
-            try
-            {
-                _undo?.Invoke();
-            }
-            catch (Exception)
-            {
-                // A WeaponPaints közben újratöltötte a játékost: az új adat marad.
-            }
-            _undo = null;
-        }
-    }
-
     // Kettős fegyver-előhúzás (2026-12-06, a tulajdonos: „a játékos sok esetben kétszer veszi elő ugyanazt a fegyvert
     // spawnolás után … a fegyverelővétel minden esetben pontosan egyszer történjen meg”): a WeaponPaints (build-466) minden
     // kiosztott fegyverre KÉTSZER teszi rá a skint: egyszer rögtön (a GiveNamedItem utáni horogban, OnGiveNamedItemPost), és

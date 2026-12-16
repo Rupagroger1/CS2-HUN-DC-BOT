@@ -228,103 +228,13 @@ internal static class ArenaRules
 
     // A kiosztás sorrendje (InstantArena.GiveLoadout): kés, pisztoly, elsődleges fegyver, egyszerre (az utoljára kapott kerül
     // kézbe). 2026-12-06 és 2026-12-10 között embernél fegyveres körben a kés 1 mp-cel később jött; azóta nem (LoadoutDelay).
-    // mainOnly (a dupla előhúzás próbájának „B” változata, Arena/DrawProbe.cs): csak a kör fő fegyvere (ami a sorrendben
-    // utolsó, és így kézbe kerül), kés és pisztoly nélkül: egyetlen GiveNamedItem, egyetlen elővétel a szerveren is.
-    public static List<string> GiveOrder(string? primary, string? secondary, bool knife, bool mainOnly = false)
+    public static List<string> GiveOrder(string? primary, string? secondary, bool knife)
     {
         var order = new List<string>();
         if (knife) order.Add("weapon_knife");
         if (!string.IsNullOrWhiteSpace(secondary)) order.Add(secondary);
         if (!string.IsNullOrWhiteSpace(primary)) order.Add(primary);
-        if (mainOnly && order.Count > 1) order.RemoveRange(0, order.Count - 1);
         return order;
-    }
-
-    // A dupla előhúzás próbájának változatai (Arena/DrawProbe.cs), mindegyik egy dolgot változtat a mostanihoz képest.
-    // 2026-12-15 este B, E, K (a tulajdonos minden kozmetikát kikapcsolt, a dupla maradt); 2026-12-16: A 4/8, B 3/8, E 2/8,
-    // K 2/8 jelzés – egyik sem szünteti meg. Ami mindegyikben közös: a WeaponPaints minden fegyverére saját tárgy-azonosítót
-    // (ItemID) tesz, a gyári (0-s festésű) választásra is. Ezért újra C (WeaponPaints nélkül) és D (állandó azonosító).
-    public const string ProbeVariants = "ACD";
-
-    public static string ProbeVariantName(char variant) => variant switch
-    {
-        'A' => "mostani",
-        'B' => "egy elővétel (csak a kör fegyvere, kés és pisztoly nélkül)",
-        'C' => "WeaponPaints nélkül (nincs saját tárgy-azonosító és skin)",
-        'D' => "állandó tárgy-azonosító",
-        'E' => "azonnali kiosztás (a 0,2 mp üres kéz nélkül)",
-        'K' => "kártya nélkül (nincs párbaj-kártya középen)",
-        _ => "-",
-    };
-
-    // A próba sorrendje: blokkok, blokkonként minden változat egyszer, véletlen sorrendben (így egyenlő arányban jönnek, és
-    // nem esnek egybe más ismétlődéssel, pl. a győztes / vesztes váltakozásával). A darabszám felfelé kerekítve a változatok
-    // számának többszörösére.
-    public static List<char> ProbePlan(int duels, Random random)
-    {
-        var blocks = Math.Max(1, (duels + ProbeVariants.Length - 1) / ProbeVariants.Length);
-        var plan = new List<char>(blocks * ProbeVariants.Length);
-        for (var b = 0; b < blocks; b++)
-        {
-            var block = ProbeVariants.ToCharArray();
-            random.Shuffle(block);
-            plan.AddRange(block);
-        }
-        return plan;
-    }
-
-    // Dupla előhúzás mérése (2026-12-06, a tulajdonos: „am_winterbound pályán ritkán még előfordul … hogy kétszer veszi elő
-    // a fegyvert … ezeket tudnád figyelni, hogy hányszor, meg milyen pályán”): a kiosztás után a kézben lévő fegyvert
-    // mintavételezzük. Az első, a körhöz illő tárgy a mérce (fegyveres körben lőfegyver, késkörben kés). Ha később ugyanaz a
-    // fegyver (ugyanaz a név) van kézben, de másik entitás vagy másik tárgy-azonosító (ItemID), akkor a játék újra elővette:
-    // ezt a játékos maga nem tudja előidézni (a saját váltása ugyanazt az entitást veszi elő). Ha másik fegyverre vált (pl.
-    // pisztolyra), az az ő döntése, nem számít.
-    public enum DrawStep { Wait, Baseline, Same, Redraw }
-
-    public sealed class DrawWatch
-    {
-        private readonly bool _knifeRound;
-        public string? Name { get; private set; }
-        public uint Index { get; private set; }
-        public ulong Item { get; private set; }
-
-        public DrawWatch(bool knifeRound) => _knifeRound = knifeRound;
-
-        public DrawStep Step(bool isKnife, string name, uint index, ulong item)
-        {
-            if (isKnife != _knifeRound) return Name == null ? DrawStep.Wait : DrawStep.Same;
-            if (Name == null)
-            {
-                (Name, Index, Item) = (name, index, item);
-                return DrawStep.Baseline;
-            }
-            // Késkörben a skinplugin másik késtípusra (névre) is cserélhet: ott minden kés ugyanannak számít.
-            if (!_knifeRound && name != Name) return DrawStep.Same;
-            if (index == Index && item == Item) return DrawStep.Same;
-            (Name, Index, Item) = (name, index, item);
-            return DrawStep.Redraw;
-        }
-    }
-
-    // Az item_equip-sorrend a kiosztás után (Arena/DeployWatch.cs): ismétlés, ha egy tárgy kétszer került elő (ugyanaz a
-    // fegyver újra, vagy váltás és vissza: a kéz a fegyverről máshova és vissza). A kiosztásban egyszer-egyszer előkerülő
-    // kés, pisztoly és fegyver rendben van.
-    public static bool DeployRepeats(IReadOnlyList<string> items) =>
-        items.GroupBy(item => item, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1);
-
-    // Korai ismétlés (2026-12-11, a mai napló): a kiosztás után 1–2,5 mp-cel a játékos maga veszi elő a kést (futáshoz),
-    // majd vissza a fegyvert; ez nem hiba, de a fenti mérés ismétlésnek számolta. Hibának csak az számít, ha egy tárgy
-    // DeployEarlyMs-en belül kerül elő másodszor (a korábbi elővétele után, ugyanabban a sorban).
-    public const long DeployEarlyMs = 1000;
-
-    public static bool DeployRepeatsEarly(IReadOnlyList<(long Ms, string Item)> items, long earlyMs = DeployEarlyMs)
-    {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (ms, item) in items)
-        {
-            if (!seen.Add(item) && ms < earlyMs) return true;
-        }
-        return false;
     }
 
     // A kezdőpont az arénán belül: ha több is van az oldalon, nem ugyanaz, mint legutóbb (lastSpot), véletlenszerűen.

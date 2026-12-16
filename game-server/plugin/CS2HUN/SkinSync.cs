@@ -372,6 +372,9 @@ public sealed partial class CS2HUNPlugin
         });
     }
 
+    private static string Describe(CS2HUN.Arena.ArenaRules.GloveLook? look) =>
+        look is { } l ? $"kesztyű {l.Def} [festés {l.Paint}, minta {l.Seed}, kopás {l.Wear:0.###}]" : "nincs kesztyű";
+
     // A saját arénában (végtelen kör) a függő skinek a játékos halálakor töltődnek be, a következő párbajára.
     [GameEventHandler]
     public HookResult OnSkinPendingDeath(EventPlayerDeath @event, GameEventInfo info)

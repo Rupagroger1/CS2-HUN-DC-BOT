@@ -1441,20 +1441,6 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
     Check("kiosztás: kés nélküli kör – csak a kör fegyvere", noKnifeGive.SequenceEqual(new[] { "weapon_awp" }), string.Join(",", noKnifeGive));
     var knifeOnly = ArenaRules.GiveOrder(null, " ", knife: true);
     Check("kiosztás: késkör – csak a kés", knifeOnly.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", knifeOnly));
-    // 2026-12-15: a dupla előhúzás próbájának „B” változata: csak a kör fő fegyvere (egyetlen elővétel).
-    var mainRifle = ArenaRules.GiveOrder("weapon_ak47", "weapon_glock", knife: true, mainOnly: true);
-    Check("kiosztás (próba B): puskakör – csak a puska", mainRifle.SequenceEqual(new[] { "weapon_ak47" }), string.Join(",", mainRifle));
-    var mainPistol = ArenaRules.GiveOrder("", "weapon_deagle", knife: true, mainOnly: true);
-    Check("kiosztás (próba B): pisztolykör – csak a pisztoly", mainPistol.SequenceEqual(new[] { "weapon_deagle" }), string.Join(",", mainPistol));
-    var mainKnife = ArenaRules.GiveOrder(null, null, knife: true, mainOnly: true);
-    Check("kiosztás (próba B): késkör – a kés marad", mainKnife.SequenceEqual(new[] { "weapon_knife" }), string.Join(",", mainKnife));
-    var plan = ArenaRules.ProbePlan(22, new Random(7));
-    var size = ArenaRules.ProbeVariants.Length;
-    var blocksOk = Enumerable.Range(0, plan.Count / size).All(b => new string(plan.Skip(b * size).Take(size).OrderBy(c => c).ToArray()) == ArenaRules.ProbeVariants);
-    var expected = (22 + size - 1) / size * size;
-    Check($"próba: 22 párbaj → {expected} ({size}-es blokkok), blokkonként minden változat egyszer", plan.Count == expected && blocksOk, new string(plan.ToArray()));
-    Check("próba: legalább egy blokk", ArenaRules.ProbePlan(0, new Random(1)).Count == size);
-    Check("próba: minden változatnak van neve", ArenaRules.ProbeVariants.All(v => ArenaRules.ProbeVariantName(v) != "-"));
     // 2026-12-10: a kés a fegyverrel együtt jön, a skinplugin születéskori „lastinv”-jei (a következő képkocka, kesztyűnél
     // +0,08 mp, 64 tickes időzítővel legfeljebb ~0,11 mp) után; a tartalék legalább 4 képkocka, de ne legyen érezhető várakozás.
     const float tick = 1f / 64f;
@@ -1470,12 +1456,6 @@ Check("középső kártyák: a fő sor a CS2 körvégi feliratának betűjével 
         ArenaRules.LoadoutDelayFor(true) == ArenaRules.GloveLoadoutDelay && ArenaRules.LoadoutDelayFor(false) == ArenaRules.LoadoutDelay);
 }
 
-// --- Ismételt elővétel az item_equip-sorrendből (ArenaRules.DeployRepeats; 2026-12-10, Arena/DeployWatch.cs) ---
-Check("elővétel: kés, pisztoly, fegyver egyszer-egyszer: nem ismétlés", !ArenaRules.DeployRepeats(new[] { "knife", "deagle", "ak47" }), "");
-Check("elővétel: csak a fegyver, vagy semmi: nem ismétlés", !ArenaRules.DeployRepeats(new[] { "ak47" }) && !ArenaRules.DeployRepeats(Array.Empty<string>()), "");
-Check("elővétel: ugyanaz a fegyver kétszer: ismétlés", ArenaRules.DeployRepeats(new[] { "knife", "deagle", "ak47", "ak47" }), "");
-Check("elővétel: a fegyverről késre és vissza: ismétlés (a fegyver kétszer)", ArenaRules.DeployRepeats(new[] { "ak47", "knife", "ak47" }), "");
-Check("elővétel: kis- és nagybetű mindegy", ArenaRules.DeployRepeats(new[] { "AK47", "ak47" }), "");
 {
     var r = new Random(1);
     Check("oldal: az élő győztes (T) T marad, az újraéledő ellenfél CT", ArenaRules.ATerrorist(2, true, 2, false, r) && ArenaRules.ATerrorist(2, true, 3, false, r), "");
@@ -1488,38 +1468,6 @@ Check("elővétel: kis- és nagybetű mindegy", ArenaRules.DeployRepeats(new[] {
     var noTeam = Enumerable.Range(0, 200).Select(_ => ArenaRules.ATerrorist(1, false, 0, false, r)).ToList();
     Check("oldal: nézőből/csapat nélkül: véletlen", noTeam.Contains(true) && noTeam.Contains(false), "");
 }
-Check("korai ismétlés: győztesnél 124 ms-nál kés, 514 ms-nál újra AK: hiba", ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "ak47"), (124, "knife"), (514, "ak47") }), "");
-Check("késői váltás: 1,7 mp-nél kés (a játékos maga): nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "awp"), (1765, "knife") }), "");
-Check("késői váltás és vissza (1,8 és 1,9 mp): nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (0, "ssg08"), (1703, "knife"), (1843, "ssg08") }), "");
-Check("rendes sorrend: nem hiba", !ArenaRules.DeployRepeatsEarly(new (long, string)[] { (0, "knife"), (1, "deagle"), (2, "ak47") }), "");
-
-// --- Dupla előhúzás mérése (ArenaRules.DrawWatch; 2026-12-06, a tulajdonos: „hányszor, meg milyen pályán”) ---
-{
-    var gun = new ArenaRules.DrawWatch(knifeRound: false);
-    var drawSteps = new[]
-    {
-        gun.Step(true, "weapon_knife", 7, 100),          // még a kés van kézben (a kés-őr dolga)
-        gun.Step(false, "weapon_ak47", 9, 200),          // a kör fegyvere: mérce
-        gun.Step(false, "weapon_ak47", 9, 200),          // ugyanaz
-        gun.Step(true, "weapon_knife", 7, 100),          // a játékos késre vált
-        gun.Step(false, "weapon_ak47", 9, 200),          // vissza: ugyanaz az entitás → nem dupla
-        gun.Step(false, "weapon_glock", 11, 300),        // pisztolyra vált: az ő döntése
-        gun.Step(false, "weapon_ak47", 9, 201),          // új ItemID ugyanarra → újra előhúzva
-        gun.Step(false, "weapon_ak47", 12, 201),         // új entitás → újra előhúzva
-    };
-    Check("előhúzás-mérés: kés a kézben a fegyver előtt → vár", drawSteps[0] == ArenaRules.DrawStep.Wait);
-    Check("előhúzás-mérés: az első fegyver a mérce", drawSteps[1] == ArenaRules.DrawStep.Baseline);
-    Check("előhúzás-mérés: saját váltás (kés, pisztoly, vissza) nem dupla",
-        drawSteps[2] == ArenaRules.DrawStep.Same && drawSteps[3] == ArenaRules.DrawStep.Same && drawSteps[4] == ArenaRules.DrawStep.Same && drawSteps[5] == ArenaRules.DrawStep.Same);
-    Check("előhúzás-mérés: új ItemID vagy új entitás ugyanarra a fegyverre → dupla",
-        drawSteps[6] == ArenaRules.DrawStep.Redraw && drawSteps[7] == ArenaRules.DrawStep.Redraw);
-    var knives = new ArenaRules.DrawWatch(knifeRound: true);
-    Check("előhúzás-mérés késkörben: a kés a mérce, a lecserélt kés dupla",
-        knives.Step(true, "weapon_knife", 5, 10) == ArenaRules.DrawStep.Baseline
-        && knives.Step(false, "weapon_usp_silencer", 6, 11) == ArenaRules.DrawStep.Same
-        && knives.Step(true, "weapon_knife_karambit", 8, 12) == ArenaRules.DrawStep.Redraw);
-}
-
 // --- Kesztyű újraéledéskor (ArenaRules.GloveAtSpawn; 2026-12-14, a tulajdonos két videója: vesztesként és győztesként is
 // kétszer került elő a fegyver; a WeaponPaints minden újraéledéskor új tárgy-azonosítóval újraírta a kesztyűt: SpawnLook.cs).
 // A festés-tulajdonságokat a CounterStrikeSharp nem adja ki (csak a darabszámukat): a döntés a saját feljegyzésünkön múlik. ---
