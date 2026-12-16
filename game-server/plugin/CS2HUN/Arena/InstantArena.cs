@@ -117,7 +117,6 @@ public sealed partial class CS2HUNPlugin
             After(1f, () => ArenaSafely(() => RemoveMapEquip(report: true)));
             ResetArena();
             ResetSpawnLook();
-            ResetDrawNotes();
             _mapStartedAt = Server.CurrentTime;
             // A játékmód (köridő, pénz, csapatok…) a saját cfg-ből, a pálya indulása után (ahogy a K4-Arenas a sajátját, hogy
             // a játékmód alapbeállítása ne írja felül); a pálya entitásai a következő másodpercre készek.
@@ -131,14 +130,6 @@ public sealed partial class CS2HUNPlugin
         {
             if (entity.DesignerName == MapEquipClass) Server.NextFrame(() => ArenaSafely(() => RemoveMapEquip(report: false)));
         });
-        // Pályánkénti előhúzás-összesítő a pálya végén (lásd DrawStats).
-        RegisterListener<Listeners.OnMapEnd>(() => ArenaSafely(LogDrawSummary));
-        // Kés, ami nem a CS2HUN kiosztásából jön (pl. a pálya adja születéskor): pályánként számolva, a naplóba.
-        RegisterEventHandler<EventItemPickup>((@event, _) =>
-        {
-            ArenaSafely(() => OnArenaItemPickup(@event));
-            return HookResult.Continue;
-        });
         RegisterListener<Listeners.OnTick>(Measure("aréna-képkocka", () =>
         {
             if (!MapReady) return;
@@ -147,8 +138,6 @@ public sealed partial class CS2HUNPlugin
             NoScopeTick();
             // A középső üzenetek minden képkockán újraküldve, hogy ne csukódjanak össze (CenterShow.cs).
             ArenaSafely(CenterTick);
-            // Újraéledés idővonala képkockánként (DrawTimeline.cs).
-            ArenaSafely(TimelineTick);
         }).Invoke);
         RegisterEventHandler<EventPlayerDeath>((@event, _) =>
         {
@@ -173,7 +162,6 @@ public sealed partial class CS2HUNPlugin
         // ideje (Duel.LoadoutDelay) a következő képkockán, az Equip-ben már ehhez igazodjon.
         RegisterEventHandler<EventPlayerSpawn>((@event, _) => { ArenaSafely(() => OnSpawnLook(@event)); return HookResult.Continue; });
         RegisterEventHandler<EventPlayerSpawn>((@event, _) => { ArenaSafely(() => OnArenaSpawn(@event)); return HookResult.Continue; });
-        RegisterEventHandler<EventItemEquip>((@event, _) => { ArenaSafely(() => OnArenaItemEquip(@event)); return HookResult.Continue; });
         RegisterEventHandler<EventRoundStart>((_, _) => { ArenaSafely(OnArenaRoundStart); return HookResult.Continue; });
         // A kör vége a naplóba (az okával): így kiderül, ha a CS2 mégis újraindítja a kört (pl. „Meccs kezdetéig”).
         RegisterEventHandler<EventRoundEnd>((@event, _) =>
@@ -185,7 +173,6 @@ public sealed partial class CS2HUNPlugin
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             var player = @event.Userid;
-            if (player is { IsValid: true, IsHLTV: false, IsBot: false }) NoteJoined(ArenaId(player));
             if (player is { IsValid: true, IsHLTV: false }) After(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
             return HookResult.Continue;
         });
@@ -196,8 +183,6 @@ public sealed partial class CS2HUNPlugin
                 ArenaSafely(() => LeaveArena(ArenaId(player)));
                 _scoreArena.Remove(ArenaId(player));
                 ForgetSpawnLook(ArenaId(player));
-                ForgetTimeline(ArenaId(player));
-                ForgetDrawProbe(ArenaId(player));
             }
             return HookResult.Continue;
         });
@@ -337,10 +322,7 @@ public sealed partial class CS2HUNPlugin
         _recentArenas.Clear();
         _lastSpot.Clear();
         _arenasUsed.Clear();
-        _equipAlive.Clear();
-        _equipInfo.Clear();
         _equipToken.Clear();
-        _deploySeq.Clear();
         _mapEquipRemoved = 0;
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
@@ -661,14 +643,12 @@ public sealed partial class CS2HUNPlugin
     // Percenként egy összesítő sor a naplóba (a console művelet mutatja): hány párbaj indult, ki vár, hány aréna van.
     private void ReportArena(long now)
     {
-        ReportClock(now);
         if (now < _arenaReportAt) return;
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Redraws} újra-előhúzás ({RedrawChecks} mért kiosztásból), {Repeats} ismételt elővétel, kesztyű újraéledéskor: {GloveKept} megtartva ({GloveRestored} a Respawn után visszaírva), {GloveNewModel} új modellel, {GloveApplied} újraírva; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _redraws, _redrawChecks, _deployRepeats,
-            _gloveKept, _gloveRestored, _gloveNewModel, _gloveApplied,
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes,
             Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
             TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, _rematches, _thirdInRow, _humanDuels, Server.MapName);
         _duelsStarted = 0;
@@ -685,13 +665,6 @@ public sealed partial class CS2HUNPlugin
         _commenceSkipped = 0;
         _arenasUsed.Clear();
         _knifeFixes = 0;
-        _redraws = 0;
-        _redrawChecks = 0;
-        _deployRepeats = 0;
-        _gloveKept = 0;
-        _gloveNewModel = 0;
-        _gloveApplied = 0;
-        _gloveRestored = 0;
     }
 
     // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
@@ -836,8 +809,6 @@ public sealed partial class CS2HUNPlugin
         var index = ArenaRules.PickSpot(spots.Count, lastIndex, Random.Shared);
         _lastSpot[id] = (arena.Number, ct, index);
         var spot = spots[index];
-        // Képkockánkénti idővonal a kiosztás utánig (DrawTimeline.cs).
-        StartTimeline(player, id, player.PawnIsAlive);
         if (player.Team != team) player.SwitchTeam(team);
         _placeOnSpawn[id] = (arena, spot, duel, opponent);
         // Az élve maradt győztes is újraéled, ugyanúgy, mint a vesztes (2026-12-11, a tulajdonos második videója: győztesként
@@ -848,11 +819,9 @@ public sealed partial class CS2HUNPlugin
         // is): a második előhúzást a WeaponPaints születéskori kesztyű-újraírása okozta (SpawnLook.cs).
         if (player.PawnIsAlive)
         {
-            _equipAlive[id] = player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is { IsValid: true } held ? held.DesignerName : "-";
             player.RemoveWeapons();
             var prior = PriorLookOf(player, id);
             player.Respawn();
-            MarkTimeline(id, "Respawn után");
             SpawnLookNow(player, id, prior);
             // Ha az élő test újraélesztése valamiért nem küldene player_spawn-t, a helyére tevés akkor is megtörténik
             // (az Equip csak egyszer fut: a _placeOnSpawn bejegyzését az első hívás veszi ki).
@@ -860,10 +829,8 @@ public sealed partial class CS2HUNPlugin
         }
         else
         {
-            _equipAlive.Remove(id);
             var prior = PriorLookOf(player, id);
             player.Respawn();
-            MarkTimeline(id, "Respawn után");
             SpawnLookNow(player, id, prior);
         }
     }
@@ -872,7 +839,6 @@ public sealed partial class CS2HUNPlugin
     {
         var player = @event.Userid;
         if (player is not { IsValid: true } || !_placeOnSpawn.ContainsKey(ArenaId(player))) return;
-        MarkTimeline(ArenaId(player), "player_spawn");
         Server.NextFrame(() => ArenaSafely(() => Equip(player)));
     }
 
@@ -891,19 +857,13 @@ public sealed partial class CS2HUNPlugin
         _duelTarget[ArenaId(player)] = target;
         _inBoxSince.Remove(ArenaId(player));
         pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
-        // A kés-őr naplójához: élve maradt győztes volt-e (Place: ő is újraéledt), és mi volt a kezében az újraéledés előtt.
-        var alive = _equipAlive.Remove(ArenaId(player), out var heldBefore);
-        heldBefore ??= "-";
         // A kör összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor). Születéskor
         // a szerver semmit nem ad; ha mégis lenne nála valami (pl. a pálya adta), az most elkerül.
         player.RemoveWeapons();
-        MarkTimeline(ArenaId(player), "helyén");
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
         var placedAt = NowMs;
-        // A dupla előhúzás próbája (DrawProbe.cs): E – azonnal (ebben a képkockában, lent), K – kártya nélkül.
-        var probe = PeekProbeVariant(player, ArenaId(player));
-        if (probe != 'E') After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore, placedAt)));
+        After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, placedAt)));
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
         pawn.ArmorValue = round.Armor ? 100 : 0;
@@ -921,8 +881,7 @@ public sealed partial class CS2HUNPlugin
         }
         // A TAB aréna szerint: az 1-es aréna felül (ArenaScoreboard.cs).
         SetArenaScore(player, duel.Slot);
-        if (!player.IsBot && probe != 'K') ShowDuelCard(player, duel, duel.Slot, opponent);
-        if (probe == 'E') GiveLoadout(player, duel, token, alive, heldBefore, placedAt, immediate: true);
+        if (!player.IsBot) ShowDuelCard(player, duel, duel.Slot, opponent);
     }
 
     // A kör fegyverei és a kés egyszerre (2026-12-10, a tulajdonos videója: „előbb megkapod a fegyvert (ak) és rá 1
@@ -941,44 +900,24 @@ public sealed partial class CS2HUNPlugin
     // A token: ha közben új helyre került (új Equip), ez a kiosztás elmarad.
     // A párbaj várakozása a helyére tevés után még nőhet (a kesztyű döntése a születéskor: SpawnLook.cs, a másik játékosé is):
     // a különbséget még kivárja, hogy a két játékos tárgyai együtt jöjjenek, és a kesztyű a fegyver előtt kész legyen.
-    private void GiveLoadout(CCSPlayerController player, ArenaDuel duel, long token, bool alive, string heldBefore, long placedAt, bool immediate = false)
+    private void GiveLoadout(CCSPlayerController player, ArenaDuel duel, long token, long placedAt)
     {
         if (!player.IsValid || !player.PawnIsAlive) return;
         var id = ArenaId(player);
         if (!_equipToken.TryGetValue(id, out var current) || current != token) return;
         var left = duel.LoadoutDelay - (NowMs - placedAt) / 1000f;
-        if (!immediate && left >= 0.02f)
+        if (left >= 0.02f)
         {
-            After(left, () => ArenaSafely(() => GiveLoadout(player, duel, token, alive, heldBefore, placedAt)));
+            After(left, () => ArenaSafely(() => GiveLoadout(player, duel, token, placedAt)));
             return;
         }
         _equipToken.Remove(id);
         var loadout = duel.Loadout;
-        _equipInfo[id] = (NowMs, alive, heldBefore);
-        StartDeployWatch(player, duel, alive, heldBefore);
-        // A dupla előhúzás próbája (!huzas, DrawProbe.cs): '-' a szokásos kiosztás.
-        var variant = NextProbeVariant(player, id);
-        MarkTimeline(id, "kiosztás", give: true);
-        _inEquip = true;
-        try
+        // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
+        foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife))
         {
-            // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
-            // C: a WeaponPaints erre a kiosztásra nem nyúl a fegyverekhez (WeaponPaintsBridge.HideWeaponSkins).
-            using (variant == 'C' ? WeaponPaintsBridge.HideWeaponSkins(player.Slot) : null)
-            {
-                foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife, mainOnly: variant == 'B'))
-                {
-                    player.GiveNamedItem(weapon);
-                }
-            }
+            player.GiveNamedItem(weapon);
         }
-        finally
-        {
-            _inEquip = false;
-        }
-        AfterProbeGive(player, id, variant, alive);
-        MarkTimeline(id, "kiosztás után");
-        WatchDraw(player, duel, loadout);
         StartKnifeGuard(player, duel, loadout);
     }
 
@@ -1037,141 +976,10 @@ public sealed partial class CS2HUNPlugin
                 // szerveren, ezért a következő ellenőrzés is később jön.
                 player.ExecuteClientCommand(slot);
                 _knifeFixes += 1;
-                MapDraw().KnifeFirst += 1;
                 next = KnifeGuardAfterSwitch;
-                LogKnifeGuard(player, services, active, knownKnives.Count);
             }
         }
         if (NowMs < until) After(next, () => ArenaSafely(() => GuardAgainstKnife(player, duel, slot, until, knownKnives)));
-    }
-
-    // Mérés: a kiosztás után ~2,5 mp-ig 0,1 mp-enként nézzük a kezet (ArenaRules.DrawWatch): ha ugyanaz a fegyver új
-    // entitásként vagy új tárgy-azonosítóval (ItemID) kerül elő, a játék újra elővette („dupla előhúzás”). A percenkénti
-    // naplósorban „újra-előhúzás (N mért kiosztásból)”, pályánként a DrawStats-ban; minden esetről egy sor a naplóba.
-    private void WatchDraw(CCSPlayerController player, ArenaDuel duel, ArenaLoadout loadout)
-    {
-        if (player.IsBot) return;
-        var knifeRound = string.IsNullOrWhiteSpace(loadout.Primary) && string.IsNullOrWhiteSpace(loadout.Secondary);
-        if (knifeRound && !loadout.Knife) return;
-        var watch = new ArenaRules.DrawWatch(knifeRound);
-        var id = ArenaId(player);
-        var until = NowMs + DrawWatchWindowMs;
-        void Sample()
-        {
-            if (!player.IsValid || !player.PawnIsAlive || !_duelOf.TryGetValue(id, out var now) || !ReferenceEquals(now, duel) || duel.Over) return;
-            if (player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is { IsValid: true } active)
-            {
-                var item = active.AttributeManager.Item;
-                var oldName = watch.Name;
-                var (oldIndex, oldItem) = (watch.Index, watch.Item);
-                var step = watch.Step(ArenaWeapons.IsKnife(item.ItemDefinitionIndex, active.DesignerName), active.DesignerName, active.Index, item.ItemID);
-                if (step == ArenaRules.DrawStep.Baseline)
-                {
-                    _redrawChecks += 1;
-                    MapDraw().Equips += 1;
-                }
-                else if (step == ArenaRules.DrawStep.Redraw)
-                {
-                    _redraws += 1;
-                    MapDraw().Redraws += 1;
-                    if (DrawLogBudget())
-                    {
-                        var info = _equipInfo.TryGetValue(id, out var i) ? i : (At: NowMs, Alive: false, HeldBefore: "?");
-                        Logger.LogInformation("CS2HUN: dupla előhúzás: {Name} ({Map}): {Old}#{OldIndex}/{OldItem} → {New}#{NewIndex}/{NewItem}, {Ms} ms-mal a kiosztás után ({How}).",
-                            player.PlayerName, Server.MapName, oldName, oldIndex, oldItem, active.DesignerName, active.Index, item.ItemID,
-                            NowMs - info.At, info.Alive ? "élve maradt győztesként" : "újraéledve");
-                    }
-                    return;
-                }
-            }
-            if (NowMs < until) After(DrawWatchEvery, () => ArenaSafely(Sample));
-        }
-        After(DrawWatchEvery, () => ArenaSafely(Sample));
-    }
-
-    private const float DrawWatchEvery = 0.1f;
-    private const long DrawWatchWindowMs = 2500;
-    private int _redraws;
-    private int _redrawChecks;
-    private bool _inEquip;
-
-    // Pályánkénti mérés (2026-12-06, a tulajdonos: „ezeket tudnád figyelni, hogy hányszor, meg milyen pályán csinálja?”): a
-    // plugin indulása óta, pályanév szerint. A pálya végén egy sor a naplóba (LogDrawSummary), és minden eset külön sorban.
-    private sealed class DrawStats
-    {
-        public int Equips;
-        public int KnifeFirst;
-        public int Redraws;
-        public int OtherKnives;
-        // Ismételt elővétel az item_equip szerint (Arena/DeployWatch.cs).
-        public int DeployRepeats;
-        // Késői ismétlés (1 mp után): a játékos saját váltása, nem hiba.
-        public int LateSwitches;
-    }
-
-    private readonly Dictionary<string, DrawStats> _drawStats = new();
-
-    private DrawStats MapDraw()
-    {
-        var map = Server.MapName ?? "?";
-        if (!_drawStats.TryGetValue(map, out var stats)) _drawStats[map] = stats = new DrawStats();
-        return stats;
-    }
-
-    private void LogDrawSummary()
-    {
-        foreach (var (map, stats) in _drawStats.OrderBy(x => x.Key))
-        {
-            Logger.LogInformation("CS2HUN: előhúzás-összesítő: {Map}: {Equips} mért kiosztás, {Knife} kés a kézben, {Redraws} dupla előhúzás, {Repeats} ismételt elővétel 1 mp-en belül (item_equip), {Late} saját váltás 1 mp után, {Other} kés máshonnan (a plugin indulása óta).",
-                map, stats.Equips, stats.KnifeFirst, stats.Redraws, stats.DeployRepeats, stats.LateSwitches, stats.OtherKnives);
-        }
-    }
-
-    // Kés, ami nem a CS2HUN kiosztásából jön (a GiveNamedItem-en kívül), párbajozó embernél: pl. a pálya adja születéskor.
-    private void OnArenaItemPickup(EventItemPickup @event)
-    {
-        if (_inEquip || !@event.Item.Contains("knife", StringComparison.OrdinalIgnoreCase)) return;
-        var player = @event.Userid;
-        if (player is not { IsValid: true, IsBot: false } || !_duelOf.ContainsKey(ArenaId(player))) return;
-        var info = _equipInfo.TryGetValue(ArenaId(player), out var i) ? i : (At: 0L, Alive: false, HeldBefore: "?");
-        // Ha a játék az eseményt nem a GiveNamedItem-en belül, hanem kicsit később küldené, az még a mi kiosztásunk.
-        if (NowMs - info.At < 150) return;
-        MapDraw().OtherKnives += 1;
-        if (!DrawLogBudget()) return;
-        Logger.LogInformation("CS2HUN: kés máshonnan: {Name} ({Map}): {Item}, {Ms} ms-mal az előző kiosztás után.",
-            player.PlayerName, Server.MapName, @event.Item, NowMs - info.At);
-    }
-
-    // Kés-őr napló (2026-12-06: élesben percenként 1–2 visszaváltás; ebből derül ki, mikor kerül kés a kézbe): ki, hány
-    // ms-mal a kiosztás után, élve maradt győztesként vagy újraéledve, mi volt a kezében előtte, és milyen tárgyai vannak.
-    // Percenként legfeljebb 15 sor.
-    // Az élve maradt győztesek (Place → Equip), és mi volt a kezükben az újraéledés előtt.
-    private readonly Dictionary<ulong, string> _equipAlive = new();
-    private readonly Dictionary<ulong, (long At, bool Alive, string HeldBefore)> _equipInfo = new();
-    private long _knifeLogMinute;
-    private int _knifeLogCount;
-
-    // A kés-őr, a dupla előhúzás és a „kés máshonnan” sorai együtt percenként legfeljebb 15 sort írnak.
-    private bool DrawLogBudget()
-    {
-        var minute = NowMs / 60_000;
-        if (minute != _knifeLogMinute)
-        {
-            _knifeLogMinute = minute;
-            _knifeLogCount = 0;
-        }
-        return ++_knifeLogCount <= 15;
-    }
-
-    private void LogKnifeGuard(CCSPlayerController player, CPlayer_WeaponServices services, CBasePlayerWeapon active, int known)
-    {
-        if (!DrawLogBudget()) return;
-        var info = _equipInfo.TryGetValue(ArenaId(player), out var i) ? i : (At: NowMs, Alive: false, HeldBefore: "?");
-        var items = string.Join(", ", services.MyWeapons.Select(h => h.Value).Where(w => w is { IsValid: true })
-            .Select(w => $"{w!.DesignerName}#{w.Index}/{w.AttributeManager.Item.ItemDefinitionIndex}"));
-        Logger.LogInformation("CS2HUN: kés-őr: {Name} ({Map}): kés a kézben {Ms} ms-mal a kiosztás után ({How}, előtte a kezében: {Before}); kézben: {Active}#{Index}/{Def}, látott kések: {Known}; tárgyai: {Items}.",
-            player.PlayerName, Server.MapName, NowMs - info.At, info.Alive ? "élve maradt győztesként" : "újraéledve", info.HeldBefore,
-            active.DesignerName, active.Index, active.AttributeManager.Item.ItemDefinitionIndex, known, items);
     }
 
     // 0,05 mp-enként (2026-12-06 óta, korábban 0,15): ha mégis kés kerülne a kézbe, a lehető leghamarabb vissza.

@@ -496,8 +496,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           tárgy-azonosítóval (ItemID) és modell-beállítással; ha a második a kézbe kerülés után ért a gépre, a játék újra
           elővette a fegyvert. A CS2HUN a késleltetett másodikat kiveszi (`WeaponPaintsBridge.DisableDeferredSkin`: a
           WeaponPaints `OnEntitySpawned`-figyelője, betöltés után 3 mp-cel és minden pálya elején; a napló egyszer írja, hogy
-          sikerült-e). Az arénában minden fegyver GiveNamedItem-mel jön, ott az első rátétel adja a skint. Mérés: a percenkénti
-          naplósor „újra-előhúzás (N mért kiosztásból)”: hányszor változott a kézben lévő fegyver ItemID-je 0,5 mp-en belül.
+          sikerült-e). Az arénában minden fegyver GiveNamedItem-mel jön, ott az első rátétel adja a skint.
           **Kés nélküli születés** (2026-12-06, a tulajdonos: „először automatikusan előveszi a kést, majd szinte azonnal
           átvált … ne legyen semmilyen dupla fegyverelővétel”): az ok a játék születéskor adott kése volt: a skinplugin
           (WeaponPaints, `OnItemPickup` → `GiveOnItemPickup`) lecseréli, és a játékos gépének `slot3`-at küld, ami a ping miatt
@@ -528,12 +527,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           létrehozza; a napló pályánként írja: „a pálya felszerelés-osztói: N game_player_equip (kivéve), … player_weaponstrip,
           … point_clientcommand”), és (2) a WeaponPaints kés-felvételkori cseréje ki van véve
           (`WeaponPaintsBridge.DisableKnifePickupRefresh`, a `DisableDeferredSkin` mellett; a skint, a kés típusát is, a
-          GiveNamedItem utáni horog már rátette). **Mérés pályánként**: a kiosztás után 2,5 mp-ig 0,1 mp-enként nézzük a
-          kezet (`ArenaRules.DrawWatch`): ha ugyanaz a fegyver új entitásként vagy új ItemID-vel kerül elő, az „dupla
-          előhúzás” (a játékos saját váltása ezt nem okozhatja). Minden esetről egy naplósor a pályával („kés-őr: …”,
-          „dupla előhúzás: …”, „kés máshonnan: …” – ez a nem a CS2HUN-tól jövő kés), percenként legfeljebb 15; a percenkénti
-          sor végén a pálya neve, a pálya végén pályánkénti összesítő („előhúzás-összesítő: am_winterbound: N mért kiosztás,
-          N kés a kézben, N dupla előhúzás, N kés máshonnan”).
+          GiveNamedItem utáni horog már rátette).
           **A kés 1 mp-cel később** (2026-12-06 és 10 között; élesben mérve az am_winterbound-on): a pálya nem adott kést, a
           skinplugin kés-cseréje ki volt véve, mégis minden újraéledésnél a kés volt a kézben 150 ms-mal a kiosztás után. Az
           ok a WeaponPaints születéskori kesztyű-rátétele (`OnPlayerSpawn` → `GivePlayerGloves`): a játékos gépének
@@ -558,21 +552,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           játékosa kesztyű-skinnel éled újra (`WeaponPaintsBridge.GloveOf`, a WeaponPaints memóriájából; ha nem olvasható,
           igennek veszi), a tárgyak mindkettejüknek `ArenaRules.GloveLoadoutDelay` (0,4 mp) múlva jönnek.
           **Elővételek sorrendje** (2026-12-10, a tulajdonos: „továbbra is előfordul … nekem is többször egymás után”): a
-          `console` lekérdezés aznap külön kiírja a fegyverkiosztás méréseit („--- Fegyverkiosztás (a mai napló)”), és
-          794 kiosztásból 0 dupla előhúzás és 0 kés a kézben jött ki: a szerveren a fegyver nem cserélődött. Ezért a
-          kiosztás után 2,5 mp-ig a játék minden elővétele (az `item_equip` esemény, mintavétel nélkül) is mérve van
-          (`Arena/DeployWatch.cs`, `ArenaRules.DeployRepeats`): ha egy tárgy kétszer kerül elő (ugyanaz a fegyver újra, vagy
-          váltás és vissza), a teljes sorrend a naplóba kerül ms-mal („dupla előhúzás (elővételek): … 0 ms knife, 0 ms deagle,
-          0 ms ak47, 312 ms ak47 (élve maradt győztesként, kör: …)”), az első 6 kiosztás sorrendje mintaként ismétlés nélkül
-          is; a percenkénti sorban és az előhúzás-összesítőben „N ismételt elővétel”.
+          mérés szerint 794 kiosztásból 0 dupla előhúzás és 0 kés a kézben jött ki: a szerveren a fegyver nem cserélődött.
           **Győztesnél nincs üres kéz** (2026-12-11, a tulajdonos: „40-es pingnél többet csinálta”): a mai naplóban a
           valódi ismétlés csak élve maradt győztesnél jött (124–469 ms-nál kés, majd újra a fegyver), mert a régi fegyverek
           a helyére tevéskor elkerültek, és a kiosztásig üres kézzel a játékos gépe (a ping miatt a régi állapot szerint) a
           kést választotta. Azóta a győztes régi fegyverei a kiosztásig nála maradnak tűzzárral (`LockOldWeapons`,
           `ArenaRules.AttackLockTicks`), és a `GiveLoadout` ugyanabban az ütemben veszi el őket, amelyben az újakat adja.
-          A mérés is pontosabb: hiba csak az 1 mp-en belüli ismétlés (`ArenaRules.DeployRepeatsEarly`); az 1 mp utáni
-          (a játékos maga veszi elő a kést futáshoz) „saját váltás”-ként külön számolódik, és a naplósorban az is ott van,
-          mi volt a kézben előtte.
           **A győztes nem vált oldalt** (2026-12-11, a tulajdonos videója): győztesként az AK előkerült, ~0,45 mp múlva
           eltűnt és újra előkerült, az első előhúzás még a régi oldal kesztyűjével, a második már az újéval. A szerver ezt
           nem látja (egy `item_equip`), a játékos gépe a kéz modelljét az oldalváltás (`SwitchTeam` újraéledés nélkül)
@@ -584,8 +569,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           élő játékos kezéből a szerver elveszi a fegyvert és újat ad (sem az oldalváltás, sem az üres kéz kivétele nem
           segített). Akkor úgy tűnt, az újraéledő vesztesnél ez nem jön elő; ez téves volt (lent: kesztyű újraéledéskor).
           Ezért a győztes is újraéled (`InstantArena.Place`: a régi fegyverei rögtön elkerülnek, `Respawn`), és ugyanúgy
-          kapja a tárgyakat, mint a vesztes; a tűzzár (`LockOldWeapons`) megszűnt. A naplóban továbbra is „élve maradt
-          győztesként” áll, és az, hogy mi volt a kezében az újraéledés előtt.
+          kapja a tárgyakat, mint a vesztes; a tűzzár (`LockOldWeapons`) megszűnt.
           **Kesztyű újraéledéskor – a kiváltó ok** (2026-12-14, a tulajdonos: „régóta fennálló, többször jelzett hiba …
           keresd meg a probléma valódi kiváltó okát”; két videó: újraéledő vesztesként AK-val, újraéledő győztesként SSG
           08-cal, mindkettőben a második előhúzás ~0,4 mp-cel az első után, és a szerver mindkétszer egy elővételt látott).
@@ -626,8 +610,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           mutatott (DEPLOY, ~1 mp múlva IDLE). Most a `SpawnLookNow` a Respawn után, még ugyanabban a képkockában
           visszaírja a megtartott kesztyűt ugyanazzal a tárgy-azonosítóval és festéssel (a WeaponPaints tulajdonság-írójával,
           `WeaponPaintsBridge.AttributeSetter`), a számlálót az előző értékére, és a beépített kesztyű rejtését; kesztyű-skin
-          nélkül csak a számlálót. A gép így két élet között semmilyen változást nem lát a kézen. Az idővonalon: „kesztyű
-          vissza”, „számláló vissza”; a percenkénti sorban „N megtartva (N a Respawn után visszaírva)”. Ha a visszaírás nem
+          nélkül csak a számlálót. A gép így két élet között semmilyen változást nem lát a kézen. Ha a visszaírás nem
           sikerül (a WeaponPaints tulajdonság-írója nem érhető el), a WeaponPaints írja újra, a régi módon.
           **Ügynök rögtön** (2026-12-14 este, `SpawnLookNow`): a játék születéskor a csapat alapmodelljét teszi a testre, a
           WeaponPaints csak a következő képkockán az ügynököt, így a játékos gépe minden életben modellcserét kapott (ügynök →
@@ -635,57 +618,22 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           képkockában visszakerül az ügynök (és kesztyű-skinnél a beépített kesztyű rejtése); a botos próbán (4 bot,
           am_winterbound) a szerver kiosztásonként egy elővételt mutatott (DEPLOY, ~1 mp múlva IDLE), modell- és
           kesztyűváltás nélkül – a botokra a WeaponPaints nem tesz skint, kesztyűt, ügynököt.
-          **Idővonal** (`Arena/DrawTimeline.cs`): a helyére tevéstől a kiosztás utáni 1,5 mp-ig minden szerver-képkockán
-          feljegyzi, amiből a játékos gépe a kezet és a fegyvert építi (modell, testrész-maszk, kesztyű és a váltás-számlálója,
-          a tárgyak száma, a kézben lévő fegyver és az elővételi állapota: `m_iWeaponGameplayAnimState` + időbélyeg); csak a
-          változások, ms-mal: „dupla előhúzás – idővonal: Név (pálya, oldal, újraéledő/élve maradt győztes[, bot], kesztyű: …,
-          kiosztás +N ms[, SZERVER: N elővétel]): +0 előtte … | +1 Respawn után, modell … | …”. Percenként legfeljebb 10
-          ember és 3 bot (a botokkal a szerveroldali menet a tulajdonos nélkül is látszik). 2026-12-15 óta az idővonalon az
-          `item_equip` események is ott vannak („item_equip knife”, …: hány elővétel jön egy kiosztásból), és a próbázó
-          játékos (lent) minden párbaja bekerül, a változattal („próba: C”).
-          **Próba a játékos szemével** (2026-12-15, a tulajdonos: „a fegyvert még mindig kétszer húzza elő … ne csak
-          találomra módosíts a kódon, hanem derítsd ki … a tényleges kiváltó okát”; `Arena/DrawProbe.cs`): a szerver
-          kiosztásonként egy elővételt lát, a kiosztás után a modell, a maszk és a kesztyű már nem változik, így a második
-          előhúzást a gép játssza le, és a szerver nem látja; a botok nem kapnak skint. Ami maradt, azt csak a játékos szeme
-          választhatja szét: `!huzas` (root admin; `!huzas 40`: 40 párbaj, `!huzas ki`: leállítás) a hívó következő 24
-          párbajában a változatokat váltogatja (blokkokban, mindegyiket egyszer, véletlen sorrendben; a kiosztáskor a chat kiírja), mindegyik
-          egy dologban tér el: **A** mostani (mérce); **B** csak a kör fő fegyvere, kés és pisztoly nélkül (egy elővétel a
-          három helyett); **C** skin nélkül (a WeaponPaints erre a kiosztásra nem tesz skint és tárgy-azonosítót, a kés gyári);
-          **D** skinnel, de ugyanaz a fegyver ugyanazzal a skinnel ugyanazt a tárgy-azonosítót kapja, mint legutóbb (a
-          WeaponPaints minden kiosztásnál újat ad). `!dupla` (bárki): „most kétszer vette elő” – a naplóba: „dupla jelzés:
-          Név (…): N ms-mal a kiosztás után, változat: …, kesztyű: …”; a próba végén „húzás-próba vége: A: 6 párbaj, 2 jelzés;
-          …”. Ha B-nél nincs dupla, a több elővétel az ok; ha C-nél nincs, a skin; ha D-nél sincs, az új tárgy-azonosító (és
-          D a javítás). Eredmény (2026-12-15): 24 párbaj, mind a négy változatnál 0 jelzés; a nap 3 jelzése a tulajdonostól, a
-          felcsatlakozása utáni első percekben. Ezért a „dupla jelzés” sorban az is szerepel: oldalváltás (az előző
-          kiosztáshoz képest; más T/CT kesztyűnél a kesztyű újraírása), „fent: N mp-e” (a player_connect_full óta, ami
-          pályaváltáskor is újra jön), mióta megy a pálya, „ezen a pályán a N. kiosztása, ezzel a fegyverrel és skinnel a
-          M.”, és a ping. Ha a jelzések a fent töltött első percekre vagy egy fegyver első kiosztásaira esnek, a játékos gépe
-          még tölti a skineket (nem a szerver). Kizárva (2026-12-15 22:44–22:47, újraindítás után, kozmetika nélkül: 25
-          kiosztásból 14 jelzés, a fegyver 1.–5. kiosztásánál, 17–161 mp-cel a csatlakozás után, ping 39, óra-késés 0): a
-          betöltés és az óra. A duplázó és a rendben lévő kiosztás idővonala a szerveren egyforma. Ezért a próba C és D
-          változata (skin) helyett: **E** azonnali kiosztás (a tárgyak a helyére tevés képkockájában, a 0,2 mp üres kéz
-          nélkül), **K** kártya nélkül (a párbaj-kártya, amit a szerver minden képkockán újraküld, erre a párbajra nem jön);
-          a próba most A, B, E, K. Eredmény (2026-12-16 19:07–19:11, 32 párbaj): A 4/8, B 3/8, E 2/8, K 2/8 jelzés – egyik
-          sem szünteti meg, tehát nem a kés/pisztoly, nem az üres kéz és nem a kártya. Közös bennük: a WeaponPaints minden
-          fegyverre saját tárgy-azonosítót (ItemID, 65…) tesz, a 0-s (gyári) festésre is, ha a játékosnak van weboldali
-          választása (a tulajdonosnak minden fegyverre van, kifejezett „gyári”-val); a többiek fegyvere 0-s azonosítóval
-          marad. A kesztyűs dupla is így nézett ki (új azonosítójú kesztyű → a gép újraépíti a kezet). Ezért a próba most
-          **A**, **C** (a WeaponPaints erre a kiosztásra nem nyúl a fegyverekhez) és **D** (állandó tárgy-azonosító).
-          A 2026-12-15 22:35-ös videón (minden kozmetika kikapcsolva) kockánként: győztesként a fegyver előhúzás nélkül,
-          nyugalmi helyzetben jelenik meg, ~0,25 mp múlva lecsúszik, és onnan jön a teljes előhúzás. Feltevés: a gép a
-          saját fegyvereit a játékos órája (tickbase) szerint jósolja, a kiosztás viszont a szerver órájával jelöli az
-          elővétel kezdetét; ha a játékos órája a szerveré mögött van, az előhúzás a gépén „a jövőben” kezdődik. Ezért
-          kiosztáskor mérjük a késést (szerver tick − a játékos tickbase-e): a „dupla jelzés” sorban („óra-késés a
-          kiosztáskor”), az idővonalban („óra-késés N”), és percenként, emberek és botok külön („óra-késés a kiosztáskor
-          (az utolsó percben…)”; a botoké a mérce). A `console` külön részben mutatja. A `console` „Dupla előhúzás: jelzések (!dupla) és a próba (!huzas)” része mutatja a nap összes
-          ilyen sorát (az utolsó 60-at) és a jelzések számát játékosonként; a kesztyűsorok külön részben vannak.
+          **A nyomozás vége** (2026-12-15–16): a kiosztás után a szerver minden esetben egy elővételt látott, a modell, a
+          maszk és a kesztyű már nem változott, a botoknál sem; a második előhúzást a játékos gépe játszotta le. A
+          tulajdonos próbáján (`!huzas`, `!dupla`) egyik változat sem szüntette meg (mostani; csak a kör fegyvere; a
+          WeaponPaints nélkül; állandó tárgy-azonosító; azonnali kiosztás; párbaj-kártya nélkül), a játékos órája sem késett,
+          és a jelzések szinte mind a tulajdonostól jöttek. 2026-12-16-án a tulajdonos minden játékszerver-adatát töröltük
+          (lent: „Egy játékos adatainak törlése”), és utána a dupla előhúzás nagyjából megszűnt: az ok a fiókjához kötött
+          szerveradat volt (a WeaponPaints sorai: 42 fegyverskin, kesztyű, kés, ügynök, zene, kitűző; a K4-Arenas sora; a
+          SimpleAdmin sorai; a tulajdonosi jog). Ha a Steam-fiók újbóli összekötése (és vele a tulajdonosi jog) után
+          visszajön, az a jogra utal. Ezért 2026-12-16-án a nyomozás minden eszköze kikerült: a `!huzas` próba és a `!dupla`
+          jelzés (`Arena/DrawProbe.cs`), a képkockánkénti idővonal (`Arena/DrawTimeline.cs`), az elővételek mérése
+          (`Arena/DeployWatch.cs`), a kézfigyelő mérés és a pályánkénti előhúzás-összesítő, a „kés máshonnan” és a kés-őr
+          eseti sorai, az óra-késés, a kesztyű újraéledéskori naplósorai, a percenkénti sor ezekhez tartozó számai, és a
+          `console` „Fegyverkiosztás”, „Dupla előhúzás: jelzések…”, „Óra-késés…” része. A javítások maradnak: a gyors
+          kiosztás (0,2 mp, kesztyű-újraírásnál 0,4 mp), a kés-őr, a kesztyű megtartása és visszaírása, az ügynök rögtön.
           Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
-          módon megy (kesztyű-skinnél 0,4 mp). A napló: indításkor „a WeaponPaints születéskori kesztyű-újraírása kivéve”;
-          újraéledésenként (döntésfajtánként a pálya első 8-a, percenként legfeljebb 15) „a WeaponPaints kesztyűje
-          újraéledéskor: Név (pálya, oldal): megtartva …; volt: …, kell: …, most: …; modell: …; testrész-maszk …” – ha a
-          megtartott kesztyű közben mégis megváltozott, „A KESZTYŰ KÖZBEN MEGVÁLTOZOTT” (ez mindig a naplóba kerül); a
-          percenkénti sorban „kesztyű újraéledéskor: N megtartva, N új modellel, N újraírva”; a „dupla előhúzás” sorokban
-          „kesztyű: megtartva / újraírva …”. A `console` lekérdezés Fegyverkiosztás része ezeket a sorokat is kiírja.
+          módon megy (kesztyű-skinnél 0,4 mp). A napló indításkor: „a WeaponPaints születéskori kesztyű-újraírása kivéve”.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a
@@ -1556,7 +1504,10 @@ tárgyak maradnak); a közös párbajok névtelenítve maradnak; a Steam-összek
   10 percenként újrapróbálja (és a következő induláskor is).
 - **A játékszerver**: a tulajdonosi root-jog a `game-server/configs/admins.json`-ból kikerült; a CS2HUN plugin a
   saját fájljaiból (`!guns`-beállítás, skin-szinkron) és a játékszerver adatbázisából (WeaponPaints, SimpleAdmin és a többi
-  plugin táblái) törli a játékost (`game-server/plugin/CS2HUN/PlayerErasure.cs`).
+  plugin táblái) törli a játékost (`game-server/plugin/CS2HUN/PlayerErasure.cs`). A `console` „Adattörlés (a mai
+  napló)” része táblánként mutatja, mi törlődött. 2026-12-16 (`2026-12-16-1`): az admins.json 1 bejegyzése, 16 oszlop
+  átnézve, 59 sor törölve (WeaponPaints: 42 fegyverskin, 2 kesztyű, 2 kés, 2 zene, 2 kitűző, 1 ügynök; K4-Arenas: 1;
+  SimpleAdmin: 5 IP-sor, 2 kapott figyelmeztetés), 4 sor névtelenítve (az általa kiadott figyelmeztetések, másoknál).
 - A régi adatbázis-mentésekhez (`data/backups`) és a naplókhoz egyik sem nyúl; a Discordon már kiküldött üzenetek
   (párbajfolyam, heti királyok) is maradnak.
 - Utána a játékos új játékosként kezd: az első párbajától új ELO-sor, előzmények nélkül; egy újraindulás ezt már nem
