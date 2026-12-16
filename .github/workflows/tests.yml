@@ -182,6 +182,8 @@ jobs:
             scripts/geoip-test
             scripts/website-button-test
             scripts/arena-core-test
+            # A játékos-törlés kéréslistája: a plugin próbája összeveti a botéval (src/services/arenaPlayerErasure.js).
+            src/services
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
