@@ -405,7 +405,8 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   táblázatában, majd a két szkript futtatása). A régi fájlt töröld. Most használatban: `og-12.jpg` (főoldal),
   `og-kozosseg-1.jpg`, `og-1v1-2.jpg` (`1v1.html` és `jatekos.html`, a saját kép nélküli profilok is), `og-frissitesek-3.jpg`,
   `og-biztonsag-3.jpg`, `og-parancsok-3.jpg`, `og-csapattars-3.jpg`, `og-toplista-3.jpg`, `og-tamogatas-1.jpg`,
-  `og-skins-1.jpg`, és a rövid linkeké (lent). A
+  `og-skins-1.jpg`, `og-elo-1.jpg` (`1v1-elo.html`; a bot Discordra kitett ELO-magyarázata is ezt használja,
+  másolata: `src/assets/arena/elo-guide-banner.jpg`), és a rövid linkeké (lent). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/kozosseg#bot` a
   Community oldal képét mutatja – a szekciókhoz ezért vannak rövid linkek.
 - **Toplisták** (`/toplista`, `public/toplista.html` + `toplista.css`; 2026. november, a tulajdonos kérésére): a két toplista

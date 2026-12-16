@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { ButtonStyle, MessageFlags } = require('discord.js');
 const launchAnnouncement = require('../services/arenaLaunchAnnouncement');
+const eloGuide = require('../services/arenaEloGuide');
 const { refreshEverywhere } = require('../services/arenaLaunchReset');
 const access = require('./access');
 const actions = require('./actions');
@@ -10,6 +11,8 @@ const ui = require('./ui');
 //   - verseny-felhivas [csatorna] [ping]: a nyitás és a decemberi verseny bejelentése (services/arenaLaunchAnnouncement.js).
 //     Csatorna nélkül csak te látod; csatornával oda megy ki; @everyone csak a "ping" bepipálásával.
 //   - elo-nullazas: mindenki ELO-ja 0, archív nélkül (services/arenaRatings.js resetAllRatings), megerősítés után.
+//   - elo-magyarazat [csatorna] [ping]: az ELO-rendszer magyarázata (services/arenaEloGuide.js; 2026-12-16). A bot
+//     magától is kiteszi egyszer a #1v1-szerver csatornába; ezzel máshova (pl. a bejelentésekbe) is kiküldhető.
 
 const CONFIRM_TTL_MS = 5 * 60 * 1000;
 const pendingResets = new Map();
@@ -51,6 +54,34 @@ async function contestAnnouncement(interaction, res) {
           + 'az éles kiküldés előtt futtasd az /admin arena elo-nullazas parancsot.'
         : null,
     ].filter(Boolean)],
+  }));
+}
+
+async function eloGuidePost(interaction, res) {
+  const channel = previewChannel(interaction);
+  const ping = interaction.options.getBoolean('ping') === true;
+  if (ping && !channel) actions.fail('A pinghez add meg a csatornát is (az előnézet senkit nem pingel).');
+  await res.loading('ELO-magyarázat…');
+  const payload = eloGuide.buildGuide({ arenaServer: interaction.client.arenaServer, ping });
+  let message = null;
+  if (channel) message = await channel.send(payload);
+  else await interaction.followUp({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
+  if (channel) {
+    await actions.logAdmin(interaction.client, interaction.guild, interaction.user.id, 'arena elo-magyarazat', {
+      metadata: { channelId: channel.id, ping },
+    }).catch(() => {});
+  }
+  const where = channel
+    ? `kiküldve ide: <#${channel.id}>${message?.url ? ` ([ugrás](${message.url}))` : ''}, ${ping ? '**@everyone pinggel**' : 'ping nélkül'}`
+    : 'lent, csak te látod';
+  await res.show(ui.card({
+    color: ui.COLORS.info,
+    title: '📈 ELO-magyarázat',
+    sections: [[
+      ui.line('Hol', where),
+      '-# A #1v1-szerver csatornában a bot magától is kint tartja (és a szabályok változásakor frissíti); az ide kiküldött '
+        + 'példányt nem frissíti.',
+    ]],
   }));
 }
 
@@ -135,6 +166,7 @@ module.exports = {
   handlers: {
     'arena verseny-felhivas': contestAnnouncement,
     'arena elo-nullazas': resetElo,
+    'arena elo-magyarazat': eloGuidePost,
   },
   handleComponent,
 };

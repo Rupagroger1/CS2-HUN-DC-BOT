@@ -365,7 +365,7 @@ const data = new SlashCommandBuilder()
   .addSubcommandGroup((group) => group
     .setName('arena')
     .setNameLocalization('hu', 'aréna')
-    .setDescription('Az 1v1 aréna nyilvános nyitása és versenye.')
+    .setDescription('Az 1v1 aréna: nyitás, verseny, ELO-nullázás és az ELO-magyarázat.')
     .addSubcommand((sub) => sub
       .setName('verseny-felhivas')
       .setNameLocalization('hu', 'verseny-felhívás')
@@ -375,7 +375,13 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('elo-nullazas')
       .setNameLocalization('hu', 'elo-nullázás')
-      .setDescription('Mindenki ELO-jának nullázása (0 ELO, 0–0, Silver I), megerősítés után.')))
+      .setDescription('Mindenki ELO-jának nullázása (0 ELO, 0–0, Silver I), megerősítés után.'))
+    .addSubcommand((sub) => sub
+      .setName('elo-magyarazat')
+      .setNameLocalization('hu', 'elo-magyarázat')
+      .setDescription('Az ELO-rendszer magyarázata: előnézet, vagy kiküldés egy szobába.')
+      .addChannelOption(textChannelOption('Ha megadod, ide küldi ki. Alapból csak te látod.'))
+      .addBooleanOption((option) => option.setName('ping').setDescription('@everyone ping a kártya elején (csak csatornával).'))))
   // --- Előnézetek ---
   .addSubcommandGroup((group) => group
     .setName('teszt')

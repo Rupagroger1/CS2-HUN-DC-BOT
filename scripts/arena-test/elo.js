@@ -1468,8 +1468,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('verseny-felhívás: belefér a Components V2 4000 karakteres szöveghatárába', totalText < 4000, String(totalText));
       const commandJson = adminCommand.data.toJSON();
       const arenaGroup = commandJson.options.find((o) => o.name === 'arena');
-      check('/admin arena: a parancs felépíthető, benne a verseny-felhivas és az elo-nullazas',
-        arenaGroup && arenaGroup.options.map((o) => o.name).join(',') === 'verseny-felhivas,elo-nullazas' && commandJson.options.length <= 25);
+      check('/admin arena: a parancs felépíthető, benne a verseny-felhivas, az elo-nullazas és az elo-magyarazat',
+        arenaGroup && arenaGroup.options.map((o) => o.name).join(',') === 'verseny-felhivas,elo-nullazas,elo-magyarazat' && commandJson.options.length <= 25);
 
       const preview = fakeInteraction();
       await arenaTools.handlers['arena verseny-felhivas'](preview, ui.createResponder(preview));
@@ -1520,6 +1520,214 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       const after5 = fakeInteraction();
       await arenaTools.handlers['arena verseny-felhivas'](after5, ui.createResponder(after5));
       check('nullázás után a felhívás-előnézet már nem figyelmeztet', !JSON.stringify(after5.replies.at(-1)).includes('elo-nullazas'));
+    }
+
+    // Az ELO-magyarázat a Discordon (services/arenaEloGuide.js; a tulajdonos, 2026-12-16: „Tedd ki a Discordra is az
+    // ELO-magyarázatot”): a számok a valódi pontozásból, egyszeri kiküldés a #1v1-szerver csatornába, frissítés szerkesztéssel.
+    {
+      const { ContainerBuilder, MessageFlags, PermissionFlagsBits, TextDisplayBuilder } = require('discord.js');
+      const ui = require(src('admin/ui.js'));
+      const arenaTools = require(src('admin/arenaTools.js'));
+      const eloGuide = require(src('services/arenaEloGuide.js'));
+      const { ArenaServerService } = require(src('services/arenaServer.js'));
+      const { STAFF_LEVELS, requiredLevel } = require(src('admin/access.js'));
+      const { TIER_LIMITS } = require(src('services/arenaTiers.js'));
+      const { formatPoints } = require(src('services/arenaSkill.js'));
+      const nodes = (payload) => {
+        const out = [];
+        const walk = (node) => {
+          const json = typeof node?.toJSON === 'function' ? node.toJSON() : node;
+          if (!json) return;
+          out.push(json);
+          for (const child of json.components ?? []) walk(child);
+          for (const child of json.items ?? []) walk(child);
+        };
+        for (const node of payload.components ?? []) walk(node);
+        return out;
+      };
+      const textsOf = (payload) => nodes(payload).filter((n) => n.type === 10).map((n) => n.content);
+      const arenaServer = { guildId: `${guildId}-elo-guide`, statusChannelId: '1440000000000000001', pageUrl: 'https://cs2hun.hu/1v1', leaderboardUrl: 'https://cs2hun.hu/1v1-toplista' };
+
+      const guide = eloGuide.buildGuide({ arenaServer });
+      const texts = textsOf(guide);
+      const all = texts.join('\n');
+      const total = texts.reduce((n, t) => n + t.length, 0);
+      const gallery = nodes(guide).find((n) => n.type === 12);
+      const buttons = nodes(guide).filter((n) => n.type === 2);
+      check('ELO-magyarázat: a kártya a fejlécképpel, a Components V2 4000 karakteres határán belül, ping nélkül',
+        guide.files.length === 1 && /^elo-magyarazat-[0-9a-f]{10}\.jpg$/.test(guide.files[0].name)
+        && gallery?.items?.[0]?.media?.url === `attachment://${guide.files[0].name}` && (guide.flags & MessageFlags.IsComponentsV2)
+        && total < 4000 && guide.allowedMentions.parse.length === 0 && !all.includes('@everyone'), String(total));
+      check('ELO-magyarázat: a gombok a cs2hun.hu/1v1-elo oldalra és a toplistára visznek',
+        buttons.map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo https://cs2hun.hu/1v1-toplista' && all.includes('cs2hun.hu/1v1-elo'));
+      const rows = eloGuide.TABLE_GAPS.map((gap) => eloGuide.pointsRow(gap));
+      check('ELO-magyarázat: a táblázat a valódi pontozásból jön (50% ±7,6 … 400 különbség: ±1,4 / ±12,1)',
+        all.includes('esély 50% → **±7,6**') && all.includes('**100** különbség · esély 64% → favorit nyer **±5,5** · meglepetés **±9,7**')
+        && all.includes('**200** különbség · esély 75% → favorit nyer **±3,7** · meglepetés **±11,6**')
+        && all.includes('**400** különbség · esély 90% → favorit nyer **±1,4** · meglepetés **±12,1**')
+        && rows.slice(1).every((r) => all.includes(`**${r.gap}** különbség · esély ${r.chance}% → favorit nyer **±${formatPoints(r.favorite)}** · meglepetés **±${formatPoints(r.upset)}**`)),
+        JSON.stringify(rows));
+      // A weboldal (cs2hun.hu/1v1-elo) táblázata is ugyanezt mutassa: ha a pontozás változik, ez a próba szól.
+      const eloPage = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', '1v1-elo.html'), 'utf8');
+      const pageRows = [...eloPage.matchAll(/<tr[^>]*><th scope="row">(\d+)(?:<span[^<]*<\/span>)?<\/th><td>.*?(\d+)%<\/td><td class="eval">±([\d,]+)<\/td><td class="eval eval--hot">±([\d,]+)<\/td><\/tr>/g)]
+        .map((m) => ({ gap: Number(m[1]), chance: Number(m[2]), favorite: m[3], upset: m[4] }));
+      check('ELO-magyarázat: a weboldal táblázata egyezik a valódi pontozással (0–500 különbség)',
+        pageRows.length === 6 && pageRows.every((r) => {
+          const real = eloGuide.pointsRow(r.gap);
+          return real.chance === r.chance && formatPoints(real.favorite) === r.favorite && formatPoints(real.upset) === r.upset;
+        }), JSON.stringify(pageRows));
+      check('ELO-magyarázat: a bónuszok, a 0-s padló, az egyoldalú pár és a chat példája (7,6 + 1 fejlövés)',
+        all.includes('Késes ölés **+3**') && all.includes('Noscope **+2**') && all.includes('Fejlövés **+1**') && all.includes('Tiszta győzelem **+1**')
+        && all.includes('legalább 10 párbajt') && all.includes('legalább 80%') && all.includes('senki nem megy 0 alá')
+        && all.includes('**+8,6** ELO · fejlövés +1 · esély 50%') && all.includes('+8,6 = 7,6 alap + 1 fejlövés'));
+      check('ELO-magyarázat: a rangcsoportok a valódi határokból (Gold Nova 270, Global Elite 1000), 25 pont rangvédelem',
+        all.includes(`Gold Nova **${TIER_LIMITS[5]}**`) && all.includes(`Global Elite **${TIER_LIMITS[16]}**`) && all.includes('Gold Nova **270**') && all.includes('Master Guardian **570**')
+        && all.includes('Legendary Eagle **870**') && all.includes('Supreme **960**') && all.includes('Global Elite **1000**') && all.includes('25 pontnál'));
+      check('ELO-magyarázat: az állapotkártya „ottfelejtett kártya” takarítása nem törli (más a címe)',
+        texts.every((t) => !t.startsWith('## CS2 HUN')) && texts[0].startsWith('## Miért annyi a pont?'));
+      const pingedGuide = eloGuide.buildGuide({ arenaServer, ping: true });
+      check('ELO-magyarázat pinggel: @everyone a kártya elején, és engedi a pinget',
+        textsOf(pingedGuide)[0] === '@everyone' && pingedGuide.allowedMentions.parse.includes('everyone'));
+      check('ELO-magyarázat: cím nélkül is működik (alap linkek)',
+        nodes(eloGuide.buildGuide({})).filter((n) => n.type === 2).map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo https://cs2hun.hu/1v1-toplista');
+      const v1 = eloGuide.guideVersion({ arenaServer });
+      check('ELO-magyarázat: a változat időben állandó (nem szerkeszt minden induláskor), de a tartalommal változik',
+        v1 === eloGuide.guideVersion({ arenaServer, now: Date.now() + 30 * 86_400_000 })
+        && v1 !== eloGuide.guideVersion({ arenaServer: { ...arenaServer, leaderboardUrl: 'https://cs2hun.hu/masik' } }));
+
+      // Kamu Discord: egy szerver két szöveges csatornával; a törölt üzenet lekérése 10008-as hibát dob, mint a valódi.
+      const makeChannel = (id) => {
+        const store = new Map();
+        const log = { sent: [], edits: [], deleted: [] };
+        let seq = 0;
+        const channel = {
+          id,
+          store,
+          log,
+          isTextBased: () => true,
+          async send(payload) {
+            seq += 1;
+            const msgId = `${id}-${seq}`;
+            const attachments = new Collection((payload.files ?? []).map((file, i) => [`${msgId}-a${i}`, { id: `${msgId}-a${i}`, name: file.name }]));
+            const message = {
+              id: msgId,
+              url: `https://discord.com/channels/g/${id}/${msgId}`,
+              attachments,
+              payload,
+              async edit(next) { log.edits.push(next); message.payload = next; return message; },
+              async delete() { log.deleted.push(msgId); store.delete(msgId); },
+            };
+            store.set(msgId, message);
+            log.sent.push(payload);
+            return message;
+          },
+          messages: {
+            async fetch(msgId) {
+              if (!store.has(msgId)) throw Object.assign(new Error('Unknown Message'), { code: 10008 });
+              return store.get(msgId);
+            },
+          },
+        };
+        return channel;
+      };
+      const ch1 = makeChannel('1440000000000000001');
+      const ch2 = makeChannel('1440000000000000002');
+      const guild = { id: arenaServer.guildId, channels: { cache: new Map([[ch1.id, ch1], [ch2.id, ch2]]), fetch: async () => null } };
+      const client = { arenaServer: { ...arenaServer }, guilds: { cache: new Map([[guild.id, guild]]) } };
+      const noEnv = {};
+      const first = await eloGuide.ensureGuide(client, { env: noEnv });
+      const second = await eloGuide.ensureGuide(client, { env: noEnv });
+      check('ELO-magyarázat indításkor: egyszer kimegy a #1v1-szerver csatornába, a második indulás nem küld újat',
+        first.status === 'posted' && second.status === 'unchanged' && second.messageId === first.messageId
+        && ch1.log.sent.length === 1 && ch1.log.edits.length === 0 && ch1.log.sent[0].allowedMentions.parse.length === 0,
+        JSON.stringify({ first, second }));
+      client.arenaServer.leaderboardUrl = 'https://cs2hun.hu/1v1-toplista?uj=1';
+      const third = await eloGuide.ensureGuide(client, { env: noEnv });
+      const edited = ch1.log.edits.at(-1);
+      check('ELO-magyarázat: ha a tartalom változik, a kint lévő üzenetet szerkeszti (a képet nem tölti fel újra)',
+        third.status === 'updated' && third.messageId === first.messageId && ch1.log.sent.length === 1 && ch1.log.edits.length === 1
+        && edited.files.length === 0 && edited.attachments.length === 1 && edited.attachments[0].id === [...ch1.store.get(first.messageId).attachments.keys()][0]
+        && JSON.stringify(nodes(edited)).includes('1v1-toplista?uj=1'), JSON.stringify(third));
+      check('ELO-magyarázat: szerkesztés után megint nem nyúl hozzá', (await eloGuide.ensureGuide(client, { env: noEnv })).status === 'unchanged' && ch1.log.edits.length === 1);
+      await ch1.store.get(first.messageId).delete();
+      const afterDelete = await eloGuide.ensureGuide(client, { env: noEnv });
+      const afterDelete2 = await eloGuide.ensureGuide(client, { env: noEnv });
+      check('ELO-magyarázat: ha valaki törölte, a bot nem teszi ki újra (a következő induláskor sem)',
+        afterDelete.status === 'removed' && afterDelete2.status === 'removed' && ch1.log.sent.length === 1 && ch1.store.size === 0);
+      check('ELO-magyarázat: ARENA_ELO_GUIDE_CHANNEL_ID=off kikapcsolja; csatorna vagy szerver nélkül nem küld',
+        (await eloGuide.ensureGuide(client, { env: { ARENA_ELO_GUIDE_CHANNEL_ID: 'off' } })).status === 'disabled'
+        && (await eloGuide.ensureGuide({ ...client, arenaServer: { ...arenaServer, statusChannelId: null } }, { env: noEnv })).status === 'disabled'
+        && (await eloGuide.ensureGuide({ ...client, guilds: { cache: new Map() } }, { env: noEnv })).status === 'missing_guild');
+      let notText = '';
+      await eloGuide.ensureGuide(client, { env: { ARENA_ELO_GUIDE_CHANNEL_ID: '1440000000000000009' } }).catch((e) => { notText = e.message; });
+      check('ELO-magyarázat: nem létező csatornánál hibát jelez (nem küld)', notText.includes('1440000000000000009'));
+
+      // Másik szerver: kint van az 1. csatornában, aztán ARENA_ELO_GUIDE_CHANNEL_ID-val a 2.-ba költözik.
+      const moveServer = { ...arenaServer, guildId: `${guildId}-elo-guide-2` };
+      const guild2 = { id: moveServer.guildId, channels: guild.channels };
+      const client2 = { arenaServer: moveServer, guilds: { cache: new Map([[guild2.id, guild2]]) } };
+      const sentBefore = ch1.log.sent.length;
+      const posted1 = await eloGuide.ensureGuide(client2, { env: noEnv });
+      const moved = await eloGuide.ensureGuide(client2, { env: { ARENA_ELO_GUIDE_CHANNEL_ID: ch2.id } });
+      check('ELO-magyarázat: másik csatornára állítva oda megy ki, és a régi példány törlődik',
+        posted1.status === 'posted' && moved.status === 'posted' && ch1.log.sent.length === sentBefore + 1 && ch2.log.sent.length === 1
+        && ch1.log.deleted.includes(posted1.messageId) && ch2.store.has(moved.messageId),
+        JSON.stringify({ posted1, moved }));
+
+      // A „ottfelejtett kártya” takarítás valódi kódja: a bot magyarázó üzenete a csatornában marad.
+      const status = new ArenaServerService({ user: { id: 'bot' } }, { guildId: arenaServer.guildId, statusChannelId: ch2.id });
+      const wiped = [];
+      const botMessage = (id, components) => ({ id, author: { id: 'bot' }, components, embeds: [], delete: async () => { wiped.push(id); } });
+      const strayCard = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('## CS2 HUN 1V1 ARÉNA\nrégi kártya'));
+      const removedCards = await status.removeStrayCards({ messages: { fetch: async () => new Collection([
+        ['m-guide', botMessage('m-guide', ch2.store.get(moved.messageId).payload.components)],
+        ['m-regi', botMessage('m-regi', [strayCard])],
+      ]) } }, 'm-card');
+      check('ELO-magyarázat: az állapotkártya takarítása a bot magyarázó üzenetét nem törli (a régi kártyát igen)',
+        removedCards === 1 && wiped.join(',') === 'm-regi', JSON.stringify(wiped));
+
+      // /admin aréna elo-magyarázat kamu interakcióval.
+      const adminCommand = require(src('commands/admin.js'));
+      const arenaGroup = adminCommand.data.toJSON().options.find((o) => o.name === 'arena');
+      const sub = arenaGroup.options.find((o) => o.name === 'elo-magyarazat');
+      check('/admin aréna elo-magyarázat: a parancs felépíthető (csatorna, ping), csak adminnak',
+        sub && sub.options.map((o) => o.name).join(',') === 'csatorna,ping' && requiredLevel('arena elo-magyarazat') === STAFF_LEVELS.ADMIN,
+        JSON.stringify(sub?.options?.map((o) => o.name)));
+      const manual = makeChannel('1440000000000000003');
+      const fakeInteraction = ({ ch = null, ping = null } = {}) => ({
+        guildId: arenaServer.guildId,
+        guild: { id: arenaServer.guildId, members: { cache: new Map() } },
+        user: { id: 'u-admin' },
+        member: { permissions: { has: (flag) => flag === PermissionFlagsBits.Administrator }, roles: { cache: new Map() } },
+        client: { arenaServer },
+        options: { getChannel: () => ch, getBoolean: (name) => (name === 'ping' ? ping : null) },
+        replied: false,
+        deferred: false,
+        replies: [],
+        async reply(payload) { this.replied = true; this.replies.push(payload); },
+        async editReply(payload) { this.replies.push(payload); },
+        async followUp(payload) { this.replies.push(payload); },
+      });
+      const handler = arenaTools.handlers['arena elo-magyarazat'];
+      const preview = fakeInteraction();
+      await handler(preview, ui.createResponder(preview));
+      const previewCard = preview.replies.find((p) => p.files?.length === 1);
+      check('elo-magyarázat csatorna nélkül: csak a kiadó látja (ephemeral), a teljes kártya a képpel',
+        manual.log.sent.length === 0 && previewCard && (previewCard.flags & MessageFlags.Ephemeral) && (previewCard.flags & MessageFlags.IsComponentsV2)
+        && textsOf(previewCard).join('\n').includes('±7,6') && JSON.stringify(preview.replies.at(-1)).includes('csak te látod'));
+      const toChannel = fakeInteraction({ ch: manual });
+      await handler(toChannel, ui.createResponder(toChannel));
+      check('elo-magyarázat csatornával: oda megy ki ping nélkül, és a válasz linkel rá',
+        manual.log.sent.length === 1 && manual.log.sent[0].allowedMentions.parse.length === 0 && !(manual.log.sent[0].flags & MessageFlags.Ephemeral)
+        && JSON.stringify(toChannel.replies.at(-1)).includes('<#1440000000000000003>'));
+      let refused = '';
+      const pingNoChannel = fakeInteraction({ ping: true });
+      await handler(pingNoChannel, ui.createResponder(pingNoChannel)).catch((e) => { refused = e.message; });
+      check('elo-magyarázat: ping csatorna nélkül nem megy, hibaüzenettel', refused.includes('csatornát') && manual.log.sent.length === 1);
+      const live = fakeInteraction({ ch: manual, ping: true });
+      await handler(live, ui.createResponder(live));
+      check('elo-magyarázat pinggel: @everyone-nal megy ki', manual.log.sent.length === 2 && manual.log.sent[1].allowedMentions.parse.includes('everyone')
+        && textsOf(manual.log.sent[1])[0] === '@everyone');
     }
 
     // A nyitási nullázás a bot indulásakor, egyszer (services/arenaLaunchReset.js; a tulajdonos, 2026-12-05: „mindenkinek

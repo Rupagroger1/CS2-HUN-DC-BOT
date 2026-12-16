@@ -40,6 +40,8 @@ const PAGES = {
   toplista: 'og-toplista-3.jpg',
   tamogatas: 'og-tamogatas-1.jpg',
   skins: 'og-skins-1.jpg',
+  // Az ELO-rendszer oldala (/1v1-elo); a bot a Discord-kártyához a src/assets/arena/elo-guide-banner.jpg másolatát küldi.
+  elo: 'og-elo-1.jpg',
   // A Community oldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
   rolunk: 'og-rolunk-4.jpg',
   miert: 'og-miert-3.jpg',
