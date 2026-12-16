@@ -397,6 +397,34 @@ async function settle(promise) {
     const repostedHistory = reposted.history.length;
     await env.until(async () => { await tickReal(); return reposted.history.length > repostedHistory && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     check('utána már ugyanazt az új kártyát frissíti', card().length === 1 && card()[0].id === reposted.id && /\*\*23\*\* pont/.test(reposted.text()));
+
+    // 2026-12-16: az ELO-magyarázat (services/arenaEloGuide.js) a kártya fölött áll (a tulajdonos: „ez után jöjjön csak a
+    // CS2 HUN 1V1 ARÉNA rész”). Ha a magyarázat újabb (alatta van), a kártya egyszer újra kimegy alá.
+    const eloGuide = require(src('services/arenaEloGuide.js'));
+    const guideKey = `arena_elo_guide:${world.guild.id}`;
+    const guidePosted = await eloGuide.ensureGuide({ guilds: world.client.guilds, arenaServer: arena }, { env: {} });
+    const guideMessage = statusChannel.messages.cache.get(guidePosted.messageId);
+    const cardsOnly = () => card().filter((m) => m.id !== guideMessage?.id);
+    check('(próba) az ELO-magyarázat a kártya alá került ki', guidePosted.status === 'posted' && Boolean(guideMessage)
+      && BigInt(guideMessage.id) > BigInt(reposted.id), JSON.stringify(guidePosted));
+    server.players[0].score = 24;
+    await env.advance(60_000);
+    await env.until(async () => { await tickReal(); return reposted.deleted && cardsOnly().length === 1 && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const underGuide = cardsOnly()[0];
+    const savedUnder = await database.getJsonState(`arena_status_card:${world.guild.id}`);
+    check('ha az ELO-magyarázat alatta van, a kártya újra kimegy alá: a régi törölve, egy kártya, a magyarázat marad fölötte',
+      reposted.deleted && cardsOnly().length === 1 && BigInt(underGuide.id) > BigInt(guideMessage.id) && !guideMessage.deleted
+      && savedUnder?.messageId === underGuide.id && /\*\*24\*\* pont/.test(underGuide.text()), String(cardsOnly().length));
+    server.players[0].score = 25;
+    await env.advance(60_000);
+    const underHistory = underGuide.history.length;
+    await env.until(async () => { await tickReal(); return underGuide.history.length > underHistory && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    check('utána nem küldi újra (nincs körbe-körbe): ugyanazt a kártyát frissíti', cardsOnly().length === 1 && cardsOnly()[0].id === underGuide.id
+      && /\*\*25\*\* pont/.test(underGuide.text()) && !guideMessage.deleted);
+    // Takarítás a további lépésekhez: a magyarázat le, a jelző „törölve”.
+    guideMessage.markDeleted();
+    await setJsonState(guideKey, { removed: true });
+    check('(próba) törölt magyarázatnál a kártya nem mozdul', !(await arena.guideBelow(world.guild.id, statusChannel.id, '1')));
   });
 
   await section('A8b játékosnevek: link és meghívó nem kerül a kártyára', async () => {
