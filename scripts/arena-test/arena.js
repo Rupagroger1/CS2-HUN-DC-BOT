@@ -421,8 +421,25 @@ async function settle(promise) {
     await env.until(async () => { await tickReal(); return underGuide.history.length > underHistory && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
     check('utána nem küldi újra (nincs körbe-körbe): ugyanazt a kártyát frissíti', cardsOnly().length === 1 && cardsOnly()[0].id === underGuide.id
       && /\*\*25\*\* pont/.test(underGuide.text()) && !guideMessage.deleted);
+    // 2026-12-16: „Küld újra mind a kettőt mert nem szeretném hogy azt írja hogy módosítva”: ha a magyarázat változik, nem
+    // szerkesztődik, hanem újra kimegy (a régi törlődik), és utána a kártya is újra kimegy alá.
+    const savedGuide = await database.getJsonState(guideKey);
+    await setJsonState(guideKey, { ...savedGuide, version: 'regi-valtozat' });
+    const guideEdits = guideMessage.history.length;
+    const resent = await eloGuide.ensureGuide({ guilds: world.client.guilds, arenaServer: arena }, { env: {} });
+    const newGuide = statusChannel.messages.cache.get(resent.messageId);
+    const cardsNow = () => card().filter((m) => m.id !== newGuide?.id);
+    check('változott magyarázat: új üzenetként megy ki (nem „módosítva”), a régi törölve',
+      resent.status === 'reposted' && guideMessage.deleted && Boolean(newGuide) && !newGuide.deleted && guideMessage.history.length === guideEdits
+      && BigInt(newGuide.id) > BigInt(underGuide.id), JSON.stringify(resent));
+    await arena.updateCard({ force: true });
+    await env.until(async () => { await tickReal(); return underGuide.deleted && cardsNow().length === 1 && !arena.cardInflight; }, { maxMs: 5_000, stepMs: 10 });
+    const finalCard = cardsNow()[0];
+    check('utána a kártya is újra kimegy, az új magyarázat alá: sorrendben magyarázat, kártya',
+      underGuide.deleted && cardsNow().length === 1 && BigInt(finalCard.id) > BigInt(newGuide.id) && !newGuide.deleted
+      && (await database.getJsonState(`arena_status_card:${world.guild.id}`))?.messageId === finalCard.id, String(cardsNow().length));
     // Takarítás a további lépésekhez: a magyarázat le, a jelző „törölve”.
-    guideMessage.markDeleted();
+    newGuide.markDeleted();
     await setJsonState(guideKey, { removed: true });
     check('(próba) törölt magyarázatnál a kártya nem mozdul', !(await arena.guideBelow(world.guild.id, statusChannel.id, '1')));
   });

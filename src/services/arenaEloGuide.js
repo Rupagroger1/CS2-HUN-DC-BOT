@@ -2,7 +2,7 @@
 // ELO-magyarázatot”, majd: „legyen rövidebb, és ez után jöjjön csak a CS2 HUN 1V1 ARÉNA rész”). A weboldal
 // cs2hun.hu/1v1-elo oldalának rövid változata egy Components V2-es kártyán: fejléckép (src/assets/arena/elo-guide-banner.jpg,
 // ugyanaz, mint az oldal megosztási képe: website/scripts/render-og.mjs elo), mennyit ér egy párbaj, a bónuszok, a
-// tudnivalók röviden, két gomb.
+// tudnivalók röviden, a Részletesen gomb (az oldalra).
 //
 // A számok nem kézzel írottak: a táblázat az arenaSkill.duelPoints valódi kimenete (két beállt játékos a saját szintjén,
 // bónusz nélkül), a bónuszok és a határok az arenaSkill és az arenaTiers állandói. Ha ezek változnak, a kártya is.
@@ -10,8 +10,9 @@
 // Kiküldés:
 //   - magától, egyszer: a bot indulásakor a #1v1-szerver csatornába (ARENA_STATUS_CHANNEL_ID; másik csatorna:
 //     ARENA_ELO_GUIDE_CHANNEL_ID, „off”: nincs). Az üzenet azonosítója az app_state `arena_elo_guide:<szerver>` kulcsában
-//     van; ha a kártya tartalma (vagy a kép) később változik, a bot a kint lévő üzenetet szerkeszti, nem küld újat. Ha
-//     valaki törli az üzenetet, a bot nem teszi ki újra (a jelző megmarad); kézzel: /admin aréna elo-magyarázat.
+//     van; ha a kártya tartalma (vagy a kép) később változik, a bot újra kiküldi, és a régit törli: nem szerkeszti, hogy
+//     ne legyen rajta „(módosítva)” (a tulajdonos, 2026-12-16). Ha valaki törli az üzenetet, a bot nem teszi ki újra (a
+//     jelző megmarad); kézzel: /admin aréna elo-magyarázat.
 //   - Az állapotkártya („CS2 HUN 1V1 ARÉNA”) mindig a magyarázat alatt van: ha a magyarázat újabb, a kártya újra kimegy
 //     (src/services/arenaServer.js, trackedGuideId).
 //   - kézzel: /admin aréna elo-magyarázat [csatorna] [ping] (src/admin/arenaTools.js): csatorna nélkül csak a kiadója
@@ -43,7 +44,9 @@ const STATE_KEY = 'arena_elo_guide';
 const UNKNOWN_MESSAGE = 10008;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
 const GUIDE_PATH = '/1v1-elo';
-const LEADERBOARD_PATH = '/1v1-toplista';
+// A kártya elrendezésének (gombok, blokkok) változata: ha nő, a kint lévő kártya újra kimegy (2: csak a Részletesen gomb,
+// a tulajdonos, 2026-12-16: „a Toplistát kiveheted … elég csak a Részletesen rész”).
+const GUIDE_LAYOUT = 2;
 // A táblázat sorai: a két játékos tudásértékének különbsége.
 const TABLE_GAPS = Object.freeze([0, 100, 200, 300]);
 
@@ -81,10 +84,7 @@ function urls(arenaServer = null) {
   } catch {
     pageUrl = DEFAULT_PAGE_URL;
   }
-  return {
-    guideUrl: new URL(GUIDE_PATH, pageUrl).toString(),
-    leaderboardUrl: arenaServer?.leaderboardUrl || new URL(LEADERBOARD_PATH, pageUrl).toString(),
-  };
+  return { guideUrl: new URL(GUIDE_PATH, pageUrl).toString() };
 }
 
 function buildTexts({ guideUrl = new URL(GUIDE_PATH, DEFAULT_PAGE_URL).toString(), now = Date.now() } = {}) {
@@ -122,10 +122,10 @@ function buildTexts({ guideUrl = new URL(GUIDE_PATH, DEFAULT_PAGE_URL).toString(
   return { intro, table, bonuses, rules, small, rows };
 }
 
-// A kártya (Components V2). ping: @everyone a kártya elején (csak ha a parancs kiadója kéri). existing: a szerkesztett
-// üzenet; ha már rajta van ugyanez a kép, megtartjuk (attachments: [{ id }]), különben feltöltjük.
-function buildGuide({ arenaServer = null, ping = false, existing = null, now = Date.now() } = {}) {
-  const { guideUrl, leaderboardUrl } = urls(arenaServer);
+// A kártya (Components V2). ping: @everyone a kártya elején (csak ha a parancs kiadója kéri). Mindig új üzenetként megy ki
+// (a bot nem szerkeszti), így a kép is mindig feltöltődik.
+function buildGuide({ arenaServer = null, ping = false, now = Date.now() } = {}) {
+  const { guideUrl } = urls(arenaServer);
   const texts = buildTexts({ guideUrl, now });
   const image = banner();
   const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
@@ -142,23 +142,21 @@ function buildGuide({ arenaServer = null, ping = false, existing = null, now = D
     .addTextDisplayComponents(text(texts.small))
     .addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Részletesen').setEmoji('📖').setURL(guideUrl),
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Toplista').setEmoji('🏆').setURL(leaderboardUrl),
     ));
-  const kept = existing?.attachments?.find?.((attachment) => attachment.name === image.name);
   return {
     components: [container],
-    files: kept ? [] : [new AttachmentBuilder(image.bytes, { name: image.name, description: 'CS2 HUN | Így működik az ELO' })],
-    attachments: kept ? [{ id: kept.id }] : [],
+    files: [new AttachmentBuilder(image.bytes, { name: image.name, description: 'CS2 HUN | Így működik az ELO' })],
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: ping ? { parse: ['everyone'] } : { parse: [] },
   };
 }
 
-// A kártya „változata”: a szöveg és a kép ujjlenyomata. Ha változik, a kint lévő üzenet szerkesztődik.
+// A kártya „változata”: a szöveg, a link, az elrendezés és a kép ujjlenyomata. Ha változik, a kártya újra kimegy.
 function guideVersion({ arenaServer = null, now = Date.now() } = {}) {
-  const { guideUrl, leaderboardUrl } = urls(arenaServer);
+  const { guideUrl } = urls(arenaServer);
   const { rows, ...texts } = buildTexts({ guideUrl, now });
-  return crypto.createHash('sha1').update(JSON.stringify({ texts, leaderboardUrl, banner: banner().hash })).digest('hex').slice(0, 16);
+  return crypto.createHash('sha1').update(JSON.stringify({ texts, guideUrl, layout: GUIDE_LAYOUT, banner: banner().hash }))
+    .digest('hex').slice(0, 16);
 }
 
 // A csatorna: ARENA_ELO_GUIDE_CHANNEL_ID, ha meg van adva („off”: nincs kiküldés), különben az állapotkártyáé.
@@ -203,7 +201,7 @@ async function sendTracked({ client, guild, channel, state, ping = false, now = 
   return message;
 }
 
-// Egyszeri kiküldés és frissítés a bot indulásakor. { status: 'posted' | 'updated' | 'unchanged' | 'removed' | 'disabled'
+// Egyszeri kiküldés és frissítés a bot indulásakor. { status: 'posted' | 'reposted' | 'unchanged' | 'removed' | 'disabled'
 // | 'missing_guild' }; Discord- vagy adatbázishibánál kivételt dob (a következő induláskor újra próbálja).
 async function ensureGuide(client, { env = process.env, now = Date.now() } = {}) {
   const channelId = guideChannelId(client, env);
@@ -233,9 +231,10 @@ async function ensureGuide(client, { env = process.env, now = Date.now() } = {})
       return { status: 'removed' };
     }
     if (state.version === version) return { status: 'unchanged', messageId: message.id };
-    await message.edit(buildGuide({ arenaServer: client.arenaServer, existing: message, now }));
-    await setJsonState(stateKey, { ...state, version, updatedAt: now });
-    return { status: 'updated', messageId: message.id };
+    // Változott: nem szerkesztjük (a tulajdonos, 2026-12-16: ne legyen rajta „módosítva”), hanem újra kimegy, a régi
+    // lekerül; az állapotkártya utána alá kerül.
+    const fresh = await sendTracked({ client, guild, channel, state, now });
+    return { status: 'reposted', messageId: fresh.id, previousId: message.id };
   }
 
   // Ha a csatorna megváltozott, a régi példány ne maradjon ott (sendTracked törli).
