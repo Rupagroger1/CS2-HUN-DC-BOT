@@ -241,21 +241,25 @@ internal static class ArenaRules
     }
 
     // A dupla előhúzás próbájának változatai (Arena/DrawProbe.cs), mindegyik egy dolgot változtat a mostanihoz képest.
-    // 2026-12-15 este: a skines C és D helyett (a tulajdonos minden kozmetikát kikapcsolt, a dupla maradt) E és K.
-    public const string ProbeVariants = "ABEK";
+    // 2026-12-15 este B, E, K (a tulajdonos minden kozmetikát kikapcsolt, a dupla maradt); 2026-12-16: A 4/8, B 3/8, E 2/8,
+    // K 2/8 jelzés – egyik sem szünteti meg. Ami mindegyikben közös: a WeaponPaints minden fegyverére saját tárgy-azonosítót
+    // (ItemID) tesz, a gyári (0-s festésű) választásra is. Ezért újra C (WeaponPaints nélkül) és D (állandó azonosító).
+    public const string ProbeVariants = "ACD";
 
     public static string ProbeVariantName(char variant) => variant switch
     {
         'A' => "mostani",
         'B' => "egy elővétel (csak a kör fegyvere, kés és pisztoly nélkül)",
+        'C' => "WeaponPaints nélkül (nincs saját tárgy-azonosító és skin)",
+        'D' => "állandó tárgy-azonosító",
         'E' => "azonnali kiosztás (a 0,2 mp üres kéz nélkül)",
         'K' => "kártya nélkül (nincs párbaj-kártya középen)",
         _ => "-",
     };
 
-    // A próba sorrendje: négyes blokkok, blokkonként mind a négy változat egyszer, véletlen sorrendben (így egyenlő arányban
-    // jönnek, és nem esnek egybe más ismétlődéssel, pl. a győztes / vesztes váltakozásával). A darabszám felfelé kerekítve
-    // a 4 többszörösére.
+    // A próba sorrendje: blokkok, blokkonként minden változat egyszer, véletlen sorrendben (így egyenlő arányban jönnek, és
+    // nem esnek egybe más ismétlődéssel, pl. a győztes / vesztes váltakozásával). A darabszám felfelé kerekítve a változatok
+    // számának többszörösére.
     public static List<char> ProbePlan(int duels, Random random)
     {
         var blocks = Math.Max(1, (duels + ProbeVariants.Length - 1) / ProbeVariants.Length);

@@ -963,9 +963,13 @@ public sealed partial class CS2HUNPlugin
         try
         {
             // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
-            foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife, mainOnly: variant == 'B'))
+            // C: a WeaponPaints erre a kiosztásra nem nyúl a fegyverekhez (WeaponPaintsBridge.HideWeaponSkins).
+            using (variant == 'C' ? WeaponPaintsBridge.HideWeaponSkins(player.Slot) : null)
             {
-                player.GiveNamedItem(weapon);
+                foreach (var weapon in ArenaRules.GiveOrder(loadout.Primary, loadout.Secondary, loadout.Knife, mainOnly: variant == 'B'))
+                {
+                    player.GiveNamedItem(weapon);
+                }
             }
         }
         finally
