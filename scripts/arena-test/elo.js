@@ -312,6 +312,26 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('a weboldal, a játékszerver beállítása és a plugin alapértéke ugyanezek a határok',
       site.includes(`const TIER_LIMITS = [${TIER_LIMITS.join(', ')}];`) && JSON.stringify(arenaJson.SkillGroupElo) === JSON.stringify(TIER_LIMITS)
       && plugin.includes(`${TIER_LIMITS.join(', ')},`));
+    // A weboldal rangtáblái (az /1v1 „Mind a 18 rang” listája és csoportsávja, az /1v1-elo rangjai) ugyanezekkel a határokkal
+    // (2026-12-16: a #418 után az /1v1 táblázata még a régi határokat mutatta).
+    const expectedRanges = TIER_LIMITS.map((limit, i) => `${i === 0 ? 0 : TIER_LIMITS[i - 1]}–${limit - 1}`)
+      .concat(`${TIER_LIMITS[TIER_LIMITS.length - 1]}-tól`);
+    const groupEnds = [5, 9, 13, 15, 16];
+    const expectedGroups = [`0–${TIER_LIMITS[groupEnds[0]] - 1}`]
+      .concat(groupEnds.slice(1).map((end, i) => `${TIER_LIMITS[groupEnds[i]]}–${TIER_LIMITS[end] - 1}`))
+      .concat(`${TIER_LIMITS[16]}-tól`);
+    const fixSuffix = (text) => text.replace(/-t[óő]l$/, '-tól');
+    for (const file of ['1v1.html', '1v1-elo.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', file), 'utf8');
+      const ranks = (html.match(/<ol class="ranks">([\s\S]*?)<\/ol>/) || [])[1] || '';
+      const ranges = [...ranks.matchAll(/<em>([^<]*)<\/em>/g)].map((m) => fixSuffix(m[1].replace(' · kezdés', '')));
+      check(`${file}: a 18 rang ELO-határa ugyanaz, mint a szerveren`, JSON.stringify(ranges) === JSON.stringify(expectedRanges), JSON.stringify(ranges));
+      const groups = (html.match(/<ol class="tiers__groups">([\s\S]*?)<\/ol>/) || [])[1] || '';
+      const groupRanges = [...groups.matchAll(/<em>([^<]*)<\/em>/g)].map((m) => fixSuffix(m[1]));
+      // Az /1v1 csoportsávján az első „270 alatt”, az /1v1-elo oldalon „0–269”.
+      if (groupRanges[0] === `${TIER_LIMITS[groupEnds[0]]} alatt`) groupRanges[0] = expectedGroups[0];
+      check(`${file}: a rangcsoportok sávjai is`, JSON.stringify(groupRanges) === JSON.stringify(expectedGroups), JSON.stringify(groupRanges));
+    }
     check('feljebb lépni azonnal lehet', protectedTierIndex(270, 5) === 6 && protectedTierIndex(740, 3) === 12 && protectedTierIndex(1000, 13) === 17);
     check('a határ alatt 25 pontig marad a rang', protectedTierIndex(199, 5) === 5 && protectedTierIndex(175, 5) === 5
       && protectedTierIndex(245, 6) === 6);

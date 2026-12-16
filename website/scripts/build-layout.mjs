@@ -18,6 +18,7 @@ export const PAGES = {
   'kozosseg.html': 'kozosseg',
   '1v1.html': '1v1',
   '1v1-toplista.html': '1v1-toplista',
+  '1v1-elo.html': '1v1-elo',
   'skins.html': 'skins',
   'frissitesek.html': 'frissitesek',
   'biztonsag.html': 'biztonsag',

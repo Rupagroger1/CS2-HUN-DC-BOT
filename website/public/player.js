@@ -120,6 +120,10 @@
           h.el('span', 'pstats__even-loss', `vereség ${signed(-profile.even.loss)}`),
         );
         if (profile.even.calibrating === true) even.append(h.el('span', 'pstats__even-note', 'még kalibrálódsz: nagyobbakat lépsz'));
+        // A magyarázó oldal (2026-12-16): miért annyi a pont.
+        const how = h.el('a', 'pstats__even-how', 'Hogyan számol?');
+        how.href = '/1v1-elo#pontok';
+        even.append(how);
       }
     }
     box.hidden = false;

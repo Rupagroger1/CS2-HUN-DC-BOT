@@ -3,7 +3,7 @@
 // generált /parancsok oldalba. Ha itt változik valami, futtasd: node scripts/build-layout.mjs (és a parancsok oldalához:
 // node scripts/build-commands.mjs).
 //
-// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', '1v1-toplista', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
+// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', '1v1-toplista', '1v1-elo', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
 // 'kartya', 'parositas', 'jatekos' (a játékosprofil sablonja).
 // A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 // A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
@@ -52,10 +52,10 @@ export function sprite() {
 }
 
 // Az aréna oldalain (1v1, skinek) a fő gomb a szerverhez csatlakoztat, a többi oldalon a Discordra visz.
-const ARENA_PAGES = new Set(['1v1', '1v1-toplista', 'skins', 'jatekos']);
+const ARENA_PAGES = new Set(['1v1', '1v1-toplista', '1v1-elo', 'skins', 'jatekos']);
 
-// Az aloldalakon a menüben a szülőoldal kapja az aria-current jelölést (az 1v1 toplistáján az „1v1 Aréna”).
-const PARENT = { '1v1-toplista': '1v1' };
+// Az aloldalakon a menüben a szülőoldal kapja az aria-current jelölést (az 1v1 toplistáján és ELO-oldalán az „1v1 Aréna”).
+const PARENT = { '1v1-toplista': '1v1', '1v1-elo': '1v1' };
 
 // A kattintásmérés forrásneve (a functions/discord.js csak kisbetűt, számot és kötőjelet fogad el).
 export const discordHref = (page, where) => `/discord?src=${page}-${where}`;
@@ -161,6 +161,7 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'A szerver', href: '/1v1', key: '1v1' },
       { label: 'ELO-toplista', href: '/1v1-toplista', key: '1v1-toplista' },
+      { label: 'Így működik az ELO', href: '/1v1-elo', key: '1v1-elo' },
       { label: 'Játékosprofilok', href: '/jatekos', key: 'jatekos' },
       { label: 'Rangok', href: '/1v1#rangok', page: '1v1' },
       { label: 'Skinválasztó', href: '/skins', key: 'skins' },

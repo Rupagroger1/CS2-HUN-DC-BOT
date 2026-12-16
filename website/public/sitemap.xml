@@ -37,6 +37,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://cs2hun.hu/1v1-elo</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://cs2hun.hu/toplista</loc>
     <lastmod>2026-11-07</lastmod>
     <changefreq>daily</changefreq>

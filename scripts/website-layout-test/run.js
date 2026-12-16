@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 const path = require('path'); const fs = require('fs');
 const root = process.argv[2] || path.join(__dirname, '..', '..', 'website', 'public');
 const IGNORE = /showcase__tabs|div\.chips|Transition was aborted/;
-const pages = (process.env.PAGES || '/,/1v1,/1v1-toplista,/toplista,/heti-toplista,/kozosseg,/skins,/parancsok,/frissitesek,/gyik,/bot,/discord,/miert,/modok,/rolunk,/szabalyzat,/tamogatas,/biztonsag,/csapattars-keresese,/parositas,/kartya,/jatekos/ronin,/nincs-ilyen').split(',');
+const pages = (process.env.PAGES || '/,/1v1,/1v1-toplista,/1v1-elo,/toplista,/heti-toplista,/kozosseg,/skins,/parancsok,/frissitesek,/gyik,/bot,/discord,/miert,/modok,/rolunk,/szabalyzat,/tamogatas,/biztonsag,/csapattars-keresese,/parositas,/kartya,/jatekos/ronin,/nincs-ilyen').split(',');
 const widths = (process.env.WIDTHS || '360,390,430,768,1024,1100,1280,1366,1440,2400').split(',').map(Number);
 const cache = new Map();
 async function live(url) { if (!cache.has(url)) { const r = await fetch(url); cache.set(url, { status: r.status, body: Buffer.from(await r.arrayBuffer()), ct: r.headers.get('content-type') }); } return cache.get(url); }
