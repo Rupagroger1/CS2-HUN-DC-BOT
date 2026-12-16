@@ -2063,6 +2063,13 @@ client.once(Events.ClientReady, async (readyClient) => {
     // A tesztidőszak törlése, egyszer (services/arenaTestPurge.js; a tulajdonos kérése, 2026-12-10).
     await require('./services/arenaTestPurge').runTestPurgeOnce(readyClient);
   });
+  // Az ELO-rendszer magyarázata a #1v1-szerver csatornában: egyszer kiküldi, változáskor szerkeszti (services/arenaEloGuide.js;
+  // a tulajdonos kérése, 2026-12-16).
+  runStartupBackground('1v1 ELO-magyarázat', async () => {
+    const { status } = await require('./services/arenaEloGuide').ensureGuide(readyClient);
+    if (status === 'posted') console.log('1v1: az ELO-magyarázat kiküldve a csatornába.');
+    else if (status === 'updated') console.log('1v1: az ELO-magyarázat frissítve (szerkesztve).');
+  });
   runStartupBackground('1v1 kihívások', async () => {
     require('./commands/kihivas').attach(readyClient, arenaChallenges);
     arenaChallenges.start();

@@ -1552,6 +1552,30 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
 
 Ajánlott sorrend: próba a config szobába ping nélkül → `elo-nullazas` → kiküldés a bejelentések csatornába pinggel.
 
+### Az ELO-magyarázat a Discordon (2026. december)
+
+A tulajdonos kérése (2026-12-16): „Tedd ki a Discordra is az ELO-magyarázatot”. A
+[cs2hun.hu/1v1-elo](https://cs2hun.hu/1v1-elo) oldal rövid változata egy Components V2-es kártyán
+(`src/services/arenaEloGuide.js`): fejléckép, *Mennyit ér egy párbaj* (táblázat), *A szabályok*, *Bónuszok*, *Amikor nem
+mozdul*, *Így olvasd a chatet*, *Rangok*, alul a **Részletesen** (az oldal) és a **Toplista** gomb.
+
+- **A számok nem kézzel írottak:** a táblázat az `arenaSkill.duelPoints` valódi kimenete (két beállt játékos a saját
+  szintjén, bónusz nélkül), a bónuszok az `arenaSkill`, a rangok az `arenaTiers` állandóiból jönnek. Ha a pontozás változik,
+  a kártya is. Az `elo.js` próba azt is nézi, hogy a weboldal táblázata egyezik-e a valódi pontozással.
+- **Magától, egyszer:** a bot indulásakor kikerül az állapotkártya csatornájába (`ARENA_STATUS_CHANNEL_ID`, a
+  #1v1-szerver). Másik csatorna: `ARENA_ELO_GUIDE_CHANNEL_ID`, `off`: nincs kiküldés. Az üzenet azonosítója az `app_state`
+  `arena_elo_guide:<szerver>` kulcsában van. Ha a kártya tartalma vagy a képe később változik, a bot a kint lévő üzenetet
+  **szerkeszti**, nem küld újat. Csatornaváltáskor a régit törli.
+- **Ha valaki törli**, a bot nem teszi ki újra (a jelző megmarad). Újra kitenni a parancssal lehet.
+- Az állapotkártya „ottfelejtett kártya” takarítása nem törli: az csak a `## <kártyacím>` kezdetű bot-üzeneteket nézi, ez
+  pedig `## Miért annyi a pont?`-tal kezdődik.
+- **Kézzel: `/admin aréna elo-magyarázat [csatorna] [ping]`** (admin): csatorna nélkül csak te látod (előnézet),
+  csatornával oda megy ki, `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). Az így kiküldött
+  példányt a bot **nem** frissíti magától.
+- A fejléckép ugyanaz, mint az oldal megosztási képe (`website/public/img/og-elo-1.jpg`; rajzolás:
+  `node website/scripts/render-og.mjs elo`), a bot példánya `src/assets/arena/elo-guide-banner.jpg`. Új kép után ezt is
+  másold át: a csatolmány nevében a kép ujjlenyomata van, így a kint lévő kártya a következő induláskor magától cserél.
+
 **A nyitási nullázás megtörtént magától** (a tulajdonos kérése, 2026-12-05: „mindenkinek nullázd az ELO-ját a toplistában
 mindenhol”): a bot a telepítés utáni első indulásakor egyszer lefuttatja (`src/services/arenaLaunchReset.js`, jelzője az
 `app_state` `arena_launch_reset:<szerver>` kulcsa), utána azonnal frissíti az állapotkártyát, a weboldal toplistáját és a
