@@ -2063,6 +2063,8 @@ client.once(Events.ClientReady, async (readyClient) => {
     // A tesztidőszak törlése, egyszer (services/arenaTestPurge.js; a tulajdonos kérése, 2026-12-10).
     await require('./services/arenaTestPurge').runTestPurgeOnce(readyClient);
   });
+  // Egy játékos 1v1-adatainak törlése, kérésenként egyszer (services/arenaPlayerErasure.js; a tulajdonos kérése, 2026-12-16).
+  runStartupBackground('1v1 játékos adatainak törlése', () => require('./services/arenaPlayerErasure').runPlayerErasures(readyClient));
   // Az ELO-rendszer magyarázata a #1v1-szerver csatornában: egyszer kiküldi, változáskor újra kiküldi (nem szerkeszti;
   // services/arenaEloGuide.js, a tulajdonos kérése, 2026-12-16). Utána az állapotkártya frissül: újra kimegy alá.
   runStartupBackground('1v1 ELO-magyarázat', async () => {

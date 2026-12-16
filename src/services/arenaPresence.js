@@ -17,6 +17,7 @@
 // - Jelenlét (a weboldal „Most az arénákban” része): a legutóbbi jelzés SteamID-jei és hogy ki mióta van fent; ha a
 //   jelzés FRESH_MS-nál régebbi, nem tudjuk (null).
 const { initDatabase, isDatabaseUnavailableError, withTransaction } = require('../database');
+const { isAnonymous } = require('./arenaAnonymous');
 
 const MAX_BEAT_GAP_MS = 20_000;
 const FRESH_MS = 20_000;
@@ -190,6 +191,8 @@ class ArenaPresence {
       for (const row of rows) {
         const at = toInt(row.at);
         for (const id of [String(row.winnerId), String(row.loserId)]) {
+          // A törölt játékos névtelenített párbajai (arenaAnonymous.js): neki nincs játékideje.
+          if (isAnonymous(id)) continue;
           if (!times.has(id)) times.set(id, []);
           times.get(id).push(at);
         }
@@ -252,6 +255,8 @@ class ArenaPresence {
       for (const row of rows) {
         const at = toInt(row.at);
         for (const id of [String(row.winnerId), String(row.loserId)]) {
+          // A törölt játékos névtelenített párbajai (arenaAnonymous.js): neki nincs játékideje.
+          if (isAnonymous(id)) continue;
           if (!times.has(id)) times.set(id, []);
           times.get(id).push(at);
         }

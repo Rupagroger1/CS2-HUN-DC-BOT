@@ -21,6 +21,7 @@ const { initDatabase, getJsonState, setJsonState, isDatabaseUnavailableError } =
 const { addCredits } = require('./economy');
 const { weekKeyOf, weekBounds } = require('./weeklyBoard');
 const { getZonedParts, shiftDayKey } = require('./activityStats');
+const { isAnonymous } = require('./arenaAnonymous');
 
 const STREAK_STEP = 5;
 // A kihirdetés és a jutalom ettől a hossztól (és utána minden STREAK_STEP-nél).
@@ -136,13 +137,14 @@ function weeklyKings(rows, { weekStart, weekEnd = Infinity, limit = KING_LIMIT }
       }
     }
   }
+  // A törölt játékos névtelenített párbajai (arenaAnonymous.js) a másik félnek számítanak, de ő maga nem lehet király.
   const streak = [...best]
-    .filter(([, entry]) => entry.streak >= KING_MIN_STREAK)
+    .filter(([steamId64, entry]) => entry.streak >= KING_MIN_STREAK && !isAnonymous(steamId64))
     .sort(([idA, a], [idB, b]) => b.streak - a.streak || a.id - b.id || (idA < idB ? -1 : 1))
     .slice(0, limit)
     .map(([steamId64, entry]) => ({ steamId64, streak: entry.streak }));
   const headshot = [...heads]
-    .filter(([, entry]) => entry.headshots > 0)
+    .filter(([steamId64, entry]) => entry.headshots > 0 && !isAnonymous(steamId64))
     .sort(([idA, a], [idB, b]) => b.headshots - a.headshots
       || b.headshots / b.wins - a.headshots / a.wins
       || a.id - b.id

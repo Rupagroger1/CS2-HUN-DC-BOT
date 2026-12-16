@@ -108,6 +108,9 @@ jobs:
       - name: 1v1 weboldal adatai (játékidő, kik vannak fent, heti és aktív lista, helyezésváltozás; virtuális óra)
         run: node scripts/arena-test/site-stats.js
 
+      - name: 1v1 – egy játékos adatainak törlése (ELO, játékidő, összekötés, névtelenített párbajok, weboldal; virtuális óra)
+        run: node scripts/arena-test/erasure.js
+
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)
@@ -179,6 +182,8 @@ jobs:
             scripts/geoip-test
             scripts/website-button-test
             scripts/arena-core-test
+            # A játékos-törlés kéréslistája: a plugin próbája összeveti a botéval (src/services/arenaPlayerErasure.js).
+            src/services
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4

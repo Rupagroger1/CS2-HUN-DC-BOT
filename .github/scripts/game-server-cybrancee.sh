@@ -29,7 +29,7 @@
 #   install-addons   - a kiegészítő pluginok rögzített kiadásai: pályaszavazás (RockTheVote, a pályalista a Workshop-
 #                      gyűjteményből), üdvözlő és hirdető üzenetek (Advertisement), admin (CS2-SimpleAdmin a
 #                      MenuManager/PlayerSettings/AnyBaseLib függőségekkel, MySQL-lel). Magyar szövegek és üzenetek
-#                      (game-server/), [CS2-HUN] előtag, a tulajdonos admin (game-server/configs/admins.json), a
+#                      (game-server/), [CS2-HUN] előtag, a repó adminlistája (game-server/configs/admins.json), a
 #                      játéknapló nem íródik a konzolba (server.cfg: sv_logecho 0). Újraindítással és ellenőrzéssel. Ismételt futtatásra frissíti a pályalistát és a beállításokat.
 #   show-config      - csak lekérdezés: a beállítófájlok (server.cfg, a CounterStrikeSharp core.json, a K4-Arenas
 #                      beállításai), a pluginok és beállítómappák listája, a letöltött Workshop-pályák, a .NET-futtató

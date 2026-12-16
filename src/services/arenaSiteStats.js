@@ -11,6 +11,7 @@ const { duelDelta, RATED_V4_FAR_BASE } = require('./arenaRatings');
 const { roundPoints } = require('./arenaSkill');
 const { weekKeyOf, weekBounds } = require('./weeklyBoard');
 const { weeklyKings } = require('./arenaStreaks');
+const { isAnonymous } = require('./arenaAnonymous');
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -132,8 +133,9 @@ class ArenaSiteStats {
       if (row.at < now - DAY_MS) continue;
       day += 1;
       if (row.at >= now - HOUR_MS) hour += 1;
-      players.add(row.w);
-      players.add(row.l);
+      // A törölt játékos névtelenített párbajai (arenaAnonymous.js): a párbaj számít, ő nem játékos.
+      if (!isAnonymous(row.w)) players.add(row.w);
+      if (!isAnonymous(row.l)) players.add(row.l);
     }
     return { hour, day, players: players.size };
   }
@@ -156,7 +158,9 @@ class ArenaSiteStats {
     const players24 = new Set();
     let duels24 = 0;
     let duelsWeek = 0;
+    // A törölt játékos névtelenített párbajai (arenaAnonymous.js): a másik félnek számítanak, ő maga egyik listán sincs.
     const bump = (map, id, field, value) => {
+      if (isAnonymous(id)) return;
       const entry = map.get(id) ?? { delta: 0, wins: 0, losses: 0, duels: 0, all: 0 };
       entry[field] += value;
       map.set(id, entry);
@@ -175,8 +179,8 @@ class ArenaSiteStats {
       }
       if (row.at >= dayStart) {
         duels24 += 1;
-        players24.add(row.w);
-        players24.add(row.l);
+        if (!isAnonymous(row.w)) players24.add(row.w);
+        if (!isAnonymous(row.l)) players24.add(row.l);
         // Minden párbaj (a nem számított is) benne van a játékos párbajszámában: a 24 órával korábbi listához mind le kell vonni.
         bump(day, row.w, 'all', 1);
         bump(day, row.l, 'all', 1);
