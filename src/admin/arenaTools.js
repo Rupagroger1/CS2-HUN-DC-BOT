@@ -82,8 +82,8 @@ async function eloGuidePost(interaction, res) {
     : 'lent, csak te látod';
   const note = tracked
     ? '-# Ez a magától frissülő példány: a korábbi lekerült, és az állapotkártya alá került.'
-    : '-# A #1v1-szerver csatornában a bot magától is kint tartja (és a szabályok változásakor frissíti); máshová kiküldött '
-      + 'példányt nem frissít.';
+    : '-# A #1v1-szerver csatornában a bot magától is kint tartja (és a szabályok változásakor újra kiküldi); máshová '
+      + 'kiküldött példányt nem frissít.';
   await res.show(ui.card({
     color: ui.COLORS.info,
     title: '📈 ELO-magyarázat',

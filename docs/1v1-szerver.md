@@ -1558,19 +1558,21 @@ A tulajdonos kérése (2026-12-16): „Tedd ki a Discordra is az ELO-magyarázat
 csak a CS2 HUN 1V1 ARÉNA rész”. A [cs2hun.hu/1v1-elo](https://cs2hun.hu/1v1-elo) oldal rövid változata egy Components
 V2-es kártyán (`src/services/arenaEloGuide.js`, kb. 1300 karakter): fejléckép, *Miért annyi a pont?*, *Mennyit ér egy
 párbaj* (négysoros táblázat), *Bónusz*, *Jó tudni* (rejtett tudás, felzárkózás, új ellenfél, 85% fölött, mi nem számít,
-rangvédelem), alul a **Részletesen** (az oldal) és a **Toplista** gomb.
+rangvédelem), alul a **Részletesen** gomb (az oldal; a Toplista gomb 2026-12-16 óta nincs rajta, a tulajdonos: „elég csak
+a Részletesen rész”).
 
 - **A számok nem kézzel írottak:** a táblázat az `arenaSkill.duelPoints` valódi kimenete (két beállt játékos a saját
   szintjén, bónusz nélkül), a bónuszok és a határok az `arenaSkill` és az `arenaTiers` állandóiból jönnek. Ha a pontozás
   változik, a kártya is. Az `elo.js` próba azt is nézi, hogy a weboldal táblázata egyezik-e a valódi pontozással.
 - **Magától, egyszer:** a bot indulásakor kikerül az állapotkártya csatornájába (`ARENA_STATUS_CHANNEL_ID`, a
   #1v1-szerver). Másik csatorna: `ARENA_ELO_GUIDE_CHANNEL_ID`, `off`: nincs kiküldés. Az üzenet azonosítója az `app_state`
-  `arena_elo_guide:<szerver>` kulcsában van. Ha a kártya tartalma vagy a képe később változik, a bot a kint lévő üzenetet
-  **szerkeszti**, nem küld újat. Csatornaváltáskor a régit törli.
+  `arena_elo_guide:<szerver>` kulcsában van. Ha a kártya tartalma, a képe vagy az elrendezése (`GUIDE_LAYOUT`) később
+  változik, a bot **nem szerkeszti** (a tulajdonos, 2026-12-16: „nem szeretném hogy azt írja hogy módosítva”), hanem új
+  üzenetként küldi ki, és a régit törli. Csatornaváltáskor is a régit törli.
 - **Sorrend:** az állapotkártya („CS2 HUN 1V1 ARÉNA”) mindig a magyarázat **alatt** van. Ha a magyarázat újabb üzenet
   (alatta van), a kártya a következő frissítéskor egyszer újra kimegy (a régi törlődik; `ArenaServerService.guideBelow`,
-  a konzolban: `az állapotkártya újra kiküldve az ELO-magyarázat alá`). A magyarázat kiküldése vagy szerkesztése után a
-  bot azonnal frissíti a kártyát.
+  a konzolban: `az állapotkártya újra kiküldve az ELO-magyarázat alá`). A magyarázat kiküldése vagy újraküldése után a
+  bot azonnal frissíti a kártyát. Az állapotkártyán a „(módosítva)” jelzés nem kerülhető el: percenként frissül.
 - **Ha valaki törli**, a bot nem teszi ki újra (a jelző megmarad). Újra kitenni a parancssal lehet.
 - Az állapotkártya „ottfelejtett kártya” takarítása nem törli: az csak a `## <kártyacím>` kezdetű bot-üzeneteket nézi, ez
   pedig `## Miért annyi a pont?`-tal kezdődik.

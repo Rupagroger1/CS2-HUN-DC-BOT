@@ -1558,8 +1558,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         guide.files.length === 1 && /^elo-magyarazat-[0-9a-f]{10}\.jpg$/.test(guide.files[0].name)
         && gallery?.items?.[0]?.media?.url === `attachment://${guide.files[0].name}` && (guide.flags & MessageFlags.IsComponentsV2)
         && total < 4000 && guide.allowedMentions.parse.length === 0 && !all.includes('@everyone'), String(total));
-      check('ELO-magyarázat: a gombok a cs2hun.hu/1v1-elo oldalra és a toplistára visznek',
-        buttons.map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo https://cs2hun.hu/1v1-toplista' && all.includes('cs2hun.hu/1v1-elo'));
+      check('ELO-magyarázat: egy gomb, a Részletesen, a cs2hun.hu/1v1-elo oldalra (a Toplista kikerült; a tulajdonos, 2026-12-16)',
+        buttons.map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo' && buttons[0].label === 'Részletesen' && all.includes('cs2hun.hu/1v1-elo'));
       const rows = eloGuide.TABLE_GAPS.map((gap) => eloGuide.pointsRow(gap));
       check('ELO-magyarázat: a táblázat a valódi pontozásból jön (50% ±7,6 … 300 különbség: ±2,4 / ±12)',
         all.includes('**Egyenlő erő** (50%) → **±7,6**') && all.includes('**100** különbség (64%) → favorit **±5,5** · meglepetés **±9,7**')
@@ -1588,11 +1588,11 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('ELO-magyarázat pinggel: @everyone a kártya elején, és engedi a pinget',
         textsOf(pingedGuide)[0] === '@everyone' && pingedGuide.allowedMentions.parse.includes('everyone'));
       check('ELO-magyarázat: cím nélkül is működik (alap linkek)',
-        nodes(eloGuide.buildGuide({})).filter((n) => n.type === 2).map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo https://cs2hun.hu/1v1-toplista');
+        nodes(eloGuide.buildGuide({})).filter((n) => n.type === 2).map((b) => b.url).join(' ') === 'https://cs2hun.hu/1v1-elo');
       const v1 = eloGuide.guideVersion({ arenaServer });
       check('ELO-magyarázat: a változat időben állandó (nem szerkeszt minden induláskor), de a tartalommal változik',
         v1 === eloGuide.guideVersion({ arenaServer, now: Date.now() + 30 * 86_400_000 })
-        && v1 !== eloGuide.guideVersion({ arenaServer: { ...arenaServer, leaderboardUrl: 'https://cs2hun.hu/masik' } }));
+        && v1 !== eloGuide.guideVersion({ arenaServer: { ...arenaServer, pageUrl: 'https://uj.cs2hun.hu/1v1' } }));
 
       // Kamu Discord: egy szerver két szöveges csatornával; a törölt üzenet lekérése 10008-as hibát dob, mint a valódi.
       const makeChannel = (id) => {
@@ -1640,19 +1640,22 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         first.status === 'posted' && second.status === 'unchanged' && second.messageId === first.messageId
         && ch1.log.sent.length === 1 && ch1.log.edits.length === 0 && ch1.log.sent[0].allowedMentions.parse.length === 0,
         JSON.stringify({ first, second }));
-      client.arenaServer.leaderboardUrl = 'https://cs2hun.hu/1v1-toplista?uj=1';
+      // A tulajdonos, 2026-12-16: „nem szeretném hogy azt írja hogy módosítva”: változáskor új üzenet, a régi törlődik.
+      client.arenaServer.pageUrl = 'https://uj.cs2hun.hu/1v1';
       const third = await eloGuide.ensureGuide(client, { env: noEnv });
-      const edited = ch1.log.edits.at(-1);
-      check('ELO-magyarázat: ha a tartalom változik, a kint lévő üzenetet szerkeszti (a képet nem tölti fel újra)',
-        third.status === 'updated' && third.messageId === first.messageId && ch1.log.sent.length === 1 && ch1.log.edits.length === 1
-        && edited.files.length === 0 && edited.attachments.length === 1 && edited.attachments[0].id === [...ch1.store.get(first.messageId).attachments.keys()][0]
-        && JSON.stringify(nodes(edited)).includes('1v1-toplista?uj=1'), JSON.stringify(third));
-      check('ELO-magyarázat: szerkesztés után megint nem nyúl hozzá', (await eloGuide.ensureGuide(client, { env: noEnv })).status === 'unchanged' && ch1.log.edits.length === 1);
-      await ch1.store.get(first.messageId).delete();
+      const resent = ch1.store.get(third.messageId);
+      check('ELO-magyarázat: ha a tartalom változik, nem szerkeszti („módosítva”), hanem újra kiküldi (képpel), a régit törli',
+        third.status === 'reposted' && third.previousId === first.messageId && third.messageId !== first.messageId
+        && ch1.log.sent.length === 2 && ch1.log.edits.length === 0 && ch1.log.deleted.includes(first.messageId) && ch1.store.size === 1
+        && resent?.payload.files.length === 1 && JSON.stringify(nodes(resent.payload)).includes('https://uj.cs2hun.hu/1v1-elo')
+        && (await eloGuide.trackedGuideId(arenaServer.guildId, ch1.id)) === third.messageId, JSON.stringify(third));
+      check('ELO-magyarázat: újraküldés után megint nem nyúl hozzá', (await eloGuide.ensureGuide(client, { env: noEnv })).status === 'unchanged'
+        && ch1.log.sent.length === 2 && ch1.log.edits.length === 0);
+      await ch1.store.get(third.messageId).delete();
       const afterDelete = await eloGuide.ensureGuide(client, { env: noEnv });
       const afterDelete2 = await eloGuide.ensureGuide(client, { env: noEnv });
       check('ELO-magyarázat: ha valaki törölte, a bot nem teszi ki újra (a következő induláskor sem)',
-        afterDelete.status === 'removed' && afterDelete2.status === 'removed' && ch1.log.sent.length === 1 && ch1.store.size === 0);
+        afterDelete.status === 'removed' && afterDelete2.status === 'removed' && ch1.log.sent.length === 2 && ch1.store.size === 0);
       check('ELO-magyarázat: ARENA_ELO_GUIDE_CHANNEL_ID=off kikapcsolja; csatorna vagy szerver nélkül nem küld',
         (await eloGuide.ensureGuide(client, { env: { ARENA_ELO_GUIDE_CHANNEL_ID: 'off' } })).status === 'disabled'
         && (await eloGuide.ensureGuide({ ...client, arenaServer: { ...arenaServer, statusChannelId: null } }, { env: noEnv })).status === 'disabled'
