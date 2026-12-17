@@ -10,7 +10,10 @@
 // 2. Állandó teljesítménynapló: 5 percenként egy sor (ha közben volt játékos a szerveren):
 //    „CS2HUN: teljesítmény az utolsó 5 percben: … | tick X/s (cél 64), leghosszabb képkocka-köz Y ms, akadás (>2 tick) A db,
 //    ebből 100 ms fölött B db | plugin: átlag C ms/képkocka (D%), leghosszabb E ms; a legtöbbet futók … | .NET: GC …, szünet
-//    … ms, foglalás … MB/perc, halom … MB | memória … MB | időzítők: CSS N, saját M várakozik (K lefutott)”.
+//    … ms, foglalás … MB/perc, halom … MB | memória … MB | időzítők: CSS N, saját M várakozik (K lefutott) | ping: …”.
+//    A ping (2026-12-17, a tulajdonos: „Hogy lehetne gyorsabb a szerver”): másodpercenként minden ember pingje (a
+//    tabellán látható érték, ms), az 5 perc átlaga, mediánja, 90%-a és legnagyobbja, és ugyanez a magyar IP-ről
+//    játszókra külön (az országadatbázisból): ebből látszik, mennyit hozna egy közelebbi (budapesti) szerver.
 //    A plugin ideje: a képkockánként (OnTick, OnServerPostEntityThink) és a sűrűn ismétlődve futó részei (Measure), meg az
 //    ütemező feladatai együtt. Ha a képkockák között 250 ms-nál több telik el (játékos van fent, és nem a pályaváltás körül),
 //    rögtön egy figyelmeztetés is megy (percenként legfeljebb egy), benne az előző képkockában a plugin ideje és a .NET
@@ -64,6 +67,13 @@ public sealed partial class CS2HUNPlugin
     private long _monHumansAt;
     private int _monHumans;
     private int _monMaxHumans;
+    // A ping-minták az 5 perces ablakban (ms; minden ember másodpercenként egyszer), és a magyar IP-ről játszóké külön.
+    private readonly List<int> _monPings = new();
+    private readonly List<int> _monPingsHu = new();
+    private readonly HashSet<ulong> _monPingPlayers = new();
+    private readonly HashSet<ulong> _monPingPlayersHu = new();
+    // Játékosonként egyszer nézzük meg, magyar IP-ről játszik-e (SteamID → igen/nem).
+    private readonly Dictionary<ulong, bool> _pingHungarian = new();
     private long _monLastPause;
     private int _monGc0, _monGc1, _monGc2;
     private long _monAllocated;
@@ -171,7 +181,7 @@ public sealed partial class CS2HUNPlugin
         if (nowMs >= _monHumansAt)
         {
             _monHumansAt = nowMs + 1000;
-            _monHumans = HumanPlayers().Count();
+            _monHumans = SamplePings();
             if (_monHumans > _monMaxHumans) _monMaxHumans = _monHumans;
         }
         var last = _monLastFrame;
@@ -213,6 +223,11 @@ public sealed partial class CS2HUNPlugin
         _monPluginTicks = 0;
         _monPluginMax = 0;
         _monMaxHumans = _monHumans;
+        _monPings.Clear();
+        _monPingsHu.Clear();
+        _monPingPlayers.Clear();
+        _monPingPlayersHu.Clear();
+        if (_pingHungarian.Count > 500) _pingHungarian.Clear();
         foreach (var slot in _monSlots)
         {
             slot.Ticks = 0;
@@ -225,6 +240,38 @@ public sealed partial class CS2HUNPlugin
         _monPause = GC.GetTotalPauseDuration();
     }
 
+    // Másodpercenként: az emberek száma, és mindegyikük pingje (a még csatlakozó, 0 pingű játékos kimarad).
+    private int SamplePings()
+    {
+        var humans = 0;
+        foreach (var player in HumanPlayers())
+        {
+            humans += 1;
+            var ping = (int)Math.Min(player.Ping, 999u);
+            if (ping <= 0) continue;
+            _monPings.Add(ping);
+            _monPingPlayers.Add(player.SteamID);
+            if (!_pingHungarian.TryGetValue(player.SteamID, out var hungarian))
+            {
+                hungarian = Config.ShowCountry && CountryOf(player.IpAddress) == "Magyarország";
+                _pingHungarian[player.SteamID] = hungarian;
+            }
+            if (!hungarian) continue;
+            _monPingsHu.Add(ping);
+            _monPingPlayersHu.Add(player.SteamID);
+        }
+        return humans;
+    }
+
+    // „átlag A ms, medián M ms, 90% alatt P ms, legnagyobb X ms (N játékos)”, vagy „-”, ha nincs minta.
+    private static string PingSummary(List<int> samples, int players)
+    {
+        if (samples.Count == 0) return "-";
+        var sorted = samples.OrderBy(v => v).ToArray();
+        int At(double q) => sorted[Math.Min(sorted.Length - 1, (int)Math.Floor(q * (sorted.Length - 1)))];
+        return $"átlag {sorted.Average():0} ms, medián {At(0.5)} ms, 90% alatt {At(0.9)} ms, legnagyobb {sorted[^1]} ms ({players} játékos)";
+    }
+
     private void ReportPerf(long nowMs)
     {
         double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
@@ -234,13 +281,14 @@ public sealed partial class CS2HUNPlugin
         var top = string.Join(", ", _monSlots.Where(s => s.Ticks > 0).OrderByDescending(s => s.Ticks).Take(4)
             .Select(s => $"{s.Name} {Ms(s.Ticks) / _monFrames:0.000} (max {Ms(s.Max):0.0})"));
         Logger.LogInformation(
-            "CS2HUN: teljesítmény az utolsó {Minutes:0} percben: legfeljebb {Players} játékos | tick {Rate:0.0}/s (cél {Target:0}), leghosszabb képkocka-köz {MaxGap:0} ms, akadás (>2 tick) {Hitches} db, ebből 100 ms fölött {Big} db | plugin: átlag {PluginAvg:0.000} ms/képkocka ({PluginPct:0.0}%), leghosszabb {PluginMax:0.0} ms; {Top} | .NET: GC {G0}/{G1}/{G2}, szünet {Pause:0} ms, foglalás {Alloc:0.0} MB/perc, halom {Heap:0} MB | memória {Memory:0} MB | időzítők: CSS {CssTimers}, saját {Pending} várakozik ({Ran} lefutott)",
+            "CS2HUN: teljesítmény az utolsó {Minutes:0} percben: legfeljebb {Players} játékos | tick {Rate:0.0}/s (cél {Target:0}), leghosszabb képkocka-köz {MaxGap:0} ms, akadás (>2 tick) {Hitches} db, ebből 100 ms fölött {Big} db | plugin: átlag {PluginAvg:0.000} ms/képkocka ({PluginPct:0.0}%), leghosszabb {PluginMax:0.0} ms; {Top} | .NET: GC {G0}/{G1}/{G2}, szünet {Pause:0} ms, foglalás {Alloc:0.0} MB/perc, halom {Heap:0} MB | memória {Memory:0} MB | időzítők: CSS {CssTimers}, saját {Pending} várakozik ({Ran} lefutott) | ping: {Ping}; magyar IP: {PingHu}",
             minutes, _monMaxHumans, _monFrames / Math.Max(0.001, _monCountedMs / 1000.0), 1000.0 / tickMs, _monMaxGapMs,
             _monHitches, _monBigHitches, pluginAvg, pluginAvg / tickMs * 100.0, Ms(_monPluginMax), top.Length > 0 ? top : "-",
             GC.CollectionCount(0) - _monGc0, GC.CollectionCount(1) - _monGc1, GC.CollectionCount(2) - _monGc2,
             (GC.GetTotalPauseDuration() - _monPause).TotalMilliseconds,
             (GC.GetTotalAllocatedBytes(false) - _monAllocated) / 1048576.0 / minutes,
             GC.GetTotalMemory(false) / 1048576.0, Environment.WorkingSet / 1048576.0,
-            Timers.Count, _later.Count, _later.Ran);
+            Timers.Count, _later.Count, _later.Ran, PingSummary(_monPings, _monPingPlayers.Count),
+            PingSummary(_monPingsHu, _monPingPlayersHu.Count));
     }
 }

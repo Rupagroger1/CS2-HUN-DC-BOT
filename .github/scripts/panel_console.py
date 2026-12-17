@@ -455,6 +455,10 @@ PERF_LINE = re.compile(
     r"\.NET: GC (?P<g0>\d+)/(?P<g1>\d+)/(?P<g2>\d+), szünet (?P<pause>\d+) ms, foglalás (?P<alloc>[\d.,]+) MB/perc, "
     r"halom (?P<heap>\d+) MB \| memória (?P<mem>\d+) MB \| "
     r"időzítők: CSS (?P<css>\d+), saját (?P<pending>\d+) várakozik \((?P<ran>\d+) lefutott\)")
+# A teljesítménysor vége 2026-12-17 óta: a játékosok pingje (mind, és a magyar IP-ről játszók külön; „-”, ha nincs minta).
+PING_PART = (r"átlag (?P<{p}avg>\d+) ms, medián (?P<{p}med>\d+) ms, 90% alatt (?P<{p}p90>\d+) ms, "
+             r"legnagyobb (?P<{p}max>\d+) ms \((?P<{p}n>\d+) játékos\)")
+PING_LINE = re.compile(r"\| ping: (?:" + PING_PART.format(p="") + r"|-); magyar IP: (?:" + PING_PART.format(p="hu") + r"|-)")
 # Az azonnali figyelmeztetés, ha 250 ms-nál tovább nem jött képkocka.
 HITCH_LINE = re.compile(
     r"CS2HUN: akadás: (?P<gap>\d+) ms-ig nem jött képkocka \((?P<players>\d+) játékos\); az előző képkockában a plugin "
@@ -476,6 +480,26 @@ def number(text):
     return float(text.replace(",", "."))
 
 
+def ping_cell(row):
+    """A táblázat ping-oszlopa: „23 ms (21)” (átlag, és a magyar IP-ről játszóké), vagy „-”."""
+    if "avg" not in row:
+        return "-"
+    return f"{row['avg']:.0f} ms ({row['huavg']:.0f})" if "huavg" in row else f"{row['avg']:.0f} ms (-)"
+
+
+def ping_total(rows):
+    """A ping összesítése a sorok átlagából (a játékosszámmal súlyozva), külön a magyar IP-ről játszókra."""
+    def part(prefix):
+        rated = [r for _, r in rows if f"{prefix}avg" in r]
+        if not rated:
+            return "nincs adat"
+        weight = sum(r[f"{prefix}n"] for r in rated)
+        avg = sum(r[f"{prefix}avg"] * r[f"{prefix}n"] for r in rated) / weight
+        return (f"átlag {avg:.0f} ms, a sorok mediánja {sorted(r[f'{prefix}med'] for r in rated)[len(rated) // 2]:.0f} ms, "
+                f"legrosszabb 90% {max(r[f'{prefix}p90'] for r in rated):.0f} ms, legnagyobb {max(r[f'{prefix}max'] for r in rated):.0f} ms")
+    return f"Ping (a játékosok, 5 perces sorokból): {part('')}; magyar IP-ről: {part('hu')}"
+
+
 def perf_report(text, limit=150):
     """A CS2HUN plugin teljesítmény-, akadás- és párosítási sorai egy CounterStrikeSharp-naplóból, összesítve."""
     rows, hitches, arena = [], [], []
@@ -487,7 +511,11 @@ def perf_report(text, limit=150):
         stamp = clock[:5]
         match = PERF_LINE.search(message)
         if match:
-            rows.append((stamp, {key: number(value) for key, value in match.groupdict().items()}))
+            values = {key: number(value) for key, value in match.groupdict().items()}
+            ping = PING_LINE.search(message)
+            if ping:
+                values.update({key: number(value) for key, value in ping.groupdict().items() if value is not None})
+            rows.append((stamp, values))
             continue
         match = HITCH_LINE.search(message)
         if match:
@@ -508,11 +536,11 @@ def perf_report(text, limit=150):
         if len(rows) > limit:
             print(f"  (az utolsó {limit} sor; a teljes nap összesítése lent)")
         print("  idő    ját.  tick/s  max köz  akadás (100 ms+)  plugin ms/képkocka (max)  GC-szünet  halom  memória"
-              "  CSS-időzítők  saját")
+              "  CSS-időzítők  saját  ping (magyar IP)")
         for stamp, r in rows[-limit:]:
             print(f"  {stamp}  {r['players']:4.0f}  {r['tick']:6.1f}  {r['gap']:4.0f} ms  {r['hitches']:5.0f} ({r['big']:.0f})"
                   f"          {r['plugin']:6.3f} ({r['pmax']:5.1f})             {r['pause']:4.0f} ms  {r['heap']:3.0f} MB"
-                  f"  {r['mem']:5.0f} MB  {r['css']:7.0f}  {r['pending']:9.0f}")
+                  f"  {r['mem']:5.0f} MB  {r['css']:7.0f}  {r['pending']:9.0f}  {ping_cell(r)}")
         ticks = [r["tick"] for _, r in rows]
         first, last = rows[0][1], rows[-1][1]
         print(f"Összesen: tick legkisebb {min(ticks):.1f}/s (átlag {sum(ticks) / len(ticks):.1f}, cél {last['target']:.0f}); "
@@ -521,6 +549,7 @@ def perf_report(text, limit=150):
         print(f"Plugin: átlag {sum(r['plugin'] for _, r in rows) / len(rows):.3f} ms/képkocka "
               f"(legfeljebb {max(r['plugin'] for _, r in rows):.3f}), egy képkocka leghosszabb plugin-ideje "
               f"{max(r['pmax'] for _, r in rows):.1f} ms; GC-szünet összesen {sum(r['pause'] for _, r in rows):.0f} ms")
+        print(ping_total(rows))
         print(f"Memória: {first['mem']:.0f} → {last['mem']:.0f} MB (legfeljebb {max(r['mem'] for _, r in rows):.0f}), "
               f".NET-halom {first['heap']:.0f} → {last['heap']:.0f} MB; CSS-időzítők {first['css']:.0f} → {last['css']:.0f} "
               f"(legfeljebb {max(r['css'] for _, r in rows):.0f}; ha folyamatosan nő, szivárgás)")
