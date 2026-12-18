@@ -1,4 +1,4 @@
-// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <ticket|rangvalaszto|szabalyzat|bejelentes|ursus|ursus-partner> [kimenet.png]`
+// A panelek fejlécképeinek előállítása: `node scripts/render-banner.js <bejelentes|ursus|ursus-partner> [kimenet.png]`
 // Alapértelmezett kimenet a preset képe az assets mappában; a bot ezt a kész képet küldi a panelbe.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren: a képösszeállítás nehéz (pixelenkénti kivágás, elmosások), a
@@ -25,23 +25,9 @@ let SCALE = 2;
 let PW = W * SCALE;
 let PH = H * SCALE;
 
+// A ticket-, a rangválasztó- és a szabályzatpanel fejléce 2026-12-18 óta az új arculatban a scripts/render-brand.js-ből
+// készül (panels); itt a többi kép maradt.
 const PRESETS = {
-  ticket: {
-    title: 'TICKETNYITÁS',
-    words: ['KÉRDÉS', 'JELENTÉS', 'PARTNERSÉG'],
-    output: 'ticket-banner.png',
-  },
-  rangvalaszto: {
-    title: 'RANGVÁLASZTÓ',
-    words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'],
-    output: 'selfroles-banner.png',
-  },
-  // A #szabályzat panel fejléce (src/services/rulesMessages.js).
-  szabalyzat: {
-    title: 'SZABÁLYZAT',
-    words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'],
-    output: path.join('rules', 'szabalyzat-banner.png'),
-  },
   // A 6.000 tagos bejelentés (scripts/announce-6000.js) fejléce: csak a szám és egy pipa, alcím nélkül.
   bejelentes: {
     title: '6.000',

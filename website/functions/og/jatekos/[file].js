@@ -26,7 +26,7 @@ export async function onRequestGet({ request, params, env, waitUntil }) {
   }
   if (!row) {
     // Még nincs saját kép: az 1v1 oldal általános képe.
-    return Response.redirect(new URL('/img/og-1v1-2.jpg', request.url).toString(), 302);
+    return Response.redirect(new URL('/img/og-1v1-3.jpg', request.url).toString(), 302);
   }
   const response = new Response(decodeBase64(row.image), {
     headers: {

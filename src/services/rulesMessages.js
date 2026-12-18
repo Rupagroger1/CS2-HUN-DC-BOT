@@ -1,12 +1,13 @@
-// A #szabályzat szabályzata (fejléckép + szöveg), az assets/rules mappából. A rangválasztó panel része
+// A #szabályzat szabályzata (fejléckép: src/assets/panels, szöveg: assets/rules). A rangválasztó panel része
 // (selfRoles.js): egyetlen üzenetben, felül a fejléckép és a szabályzat, alatta a rangválasztó. Ha a szöveget vagy a
 // képet átírjuk, a panel magától újra kimegy.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const RULES_DIR = path.join(__dirname, '..', '..', 'assets', 'rules');
-// A fejlécet a `node scripts/render-banner.js szabalyzat` állítja elő, a rangválasztóéval azonos stílusban.
-const BANNER_PATH = path.join(RULES_DIR, 'szabalyzat-banner.png');
+// A fejlécet a `node scripts/render-brand.js panels` állítja elő, a rangválasztóéval azonos sablonból. A src/ alatt
+// van, hogy a telepítés felvigye.
+const BANNER_PATH = path.join(__dirname, '..', 'assets', 'panels', 'szabalyzat-banner.png');
 const TEXT_PATH = path.join(RULES_DIR, 'szabalyzat.md');
 // Egy Components V2 üzenet összesen 4000 karakter szöveget bír; a rangválasztó részének is marad hely.
 const MAX_TEXT_LENGTH = 3000;
