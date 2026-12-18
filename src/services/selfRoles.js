@@ -39,8 +39,9 @@ const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PANEL_VERSION = 5;
 const AUDIT_REASON = 'Rangválasztó';
 const PANEL_INTRO = 'Állítsd be, mit játszol és milyen rangod van: így könnyebben találsz csapattársat, és a profilodon is látszik, hol tartasz.';
-// Előre renderelt fejléckép (scripts/render-banner.js rangvalaszto): a szerveren nem rajzolunk vektorgrafikát.
-const BANNER_PATH = path.join(__dirname, '..', '..', 'assets', 'selfroles-banner.png');
+// Előre renderelt fejléckép (scripts/render-brand.js panels): a szerveren nem rajzolunk vektorgrafikát. A src/ alatt
+// van, hogy a telepítés felvigye.
+const BANNER_PATH = path.join(__dirname, '..', 'assets', 'panels', 'rangvalaszto-banner.png');
 // Saját kategória-ikonok (scripts/render-selfroles-icons.js). A bot a saját (alkalmazás-) emojijai közé tölti
 // fel őket, így a szerver emojihelyeiből nem vesznek el. A név a kép hash-ét is tartalmazza: ha egy ikont
 // újrarajzolunk, új emoji kerül fel, a régi változat pedig törlődik.

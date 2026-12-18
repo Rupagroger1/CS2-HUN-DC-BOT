@@ -186,8 +186,8 @@ const PANEL_VERSION = 1;
 const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PANEL_INTRO = 'Kérdésed van, jelentenél valakit, vagy együttműködést ajánlanál? Válaszd ki a témát, töltsd ki a rövid űrlapot, és nyílik egy privát csatorna, amelyet csak te és az adminisztrátorok láttok.';
 const PANEL_FOOTER = 'Egy ügyre egy ticketet nyiss · Egyszerre egy nyitott ticketed lehet · A válaszidő az adminisztrátorok elérhetőségétől függ';
-// Előre renderelt fejléckép (scripts/render-banner.js ticket).
-const BANNER_PATH = path.join(__dirname, '..', 'assets', 'ticket-banner.png');
+// Előre renderelt fejléckép (scripts/render-brand.js panels); a src/ alatt van, hogy a telepítés felvigye.
+const BANNER_PATH = path.join(__dirname, 'assets', 'panels', 'ticket-banner.png');
 const CLOSED_ACCENT = 0x64748b;
 const CLOSE_DELETE_DELAY_MS = 8000;
 const MAX_MODAL_TITLE_LENGTH = 45;

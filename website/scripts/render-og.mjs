@@ -30,26 +30,26 @@ const splitFile = path.join(here, 'og-split.html');
 // A kulcsok az og-split.html PAGES (a főoldal, a Community és az 1v1) és DOCS (az aloldalak) táblázatának kulcsai.
 const PAGES = {
   home: 'og-12.jpg',
-  kozosseg: 'og-kozosseg-1.jpg',
-  '1v1': 'og-1v1-2.jpg',
+  kozosseg: 'og-kozosseg-2.jpg',
+  '1v1': 'og-1v1-3.jpg',
   // Aloldalak (2026-11-15: az új arculatra rajzolva, ezért mind új fájlnév)
-  frissitesek: 'og-frissitesek-3.jpg',
-  biztonsag: 'og-biztonsag-3.jpg',
-  parancsok: 'og-parancsok-3.jpg',
-  csapattars: 'og-csapattars-3.jpg',
-  toplista: 'og-toplista-3.jpg',
-  tamogatas: 'og-tamogatas-1.jpg',
-  skins: 'og-skins-1.jpg',
+  frissitesek: 'og-frissitesek-4.jpg',
+  biztonsag: 'og-biztonsag-4.jpg',
+  parancsok: 'og-parancsok-4.jpg',
+  csapattars: 'og-csapattars-4.jpg',
+  toplista: 'og-toplista-4.jpg',
+  tamogatas: 'og-tamogatas-2.jpg',
+  skins: 'og-skins-2.jpg',
   // Az ELO-rendszer oldala (/1v1-elo); a bot a Discord-kártyához a src/assets/arena/elo-guide-banner.jpg másolatát küldi.
-  elo: 'og-elo-1.jpg',
+  elo: 'og-elo-2.jpg',
   // A Community oldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
-  rolunk: 'og-rolunk-4.jpg',
-  miert: 'og-miert-3.jpg',
-  modok: 'og-modok-3.jpg',
-  bot: 'og-bot-3.jpg',
-  'heti-toplista': 'og-heti-toplista-3.jpg',
-  szabalyzat: 'og-szabalyzat-3.jpg',
-  gyik: 'og-gyik-3.jpg',
+  rolunk: 'og-rolunk-5.jpg',
+  miert: 'og-miert-4.jpg',
+  modok: 'og-modok-4.jpg',
+  bot: 'og-bot-4.jpg',
+  'heti-toplista': 'og-heti-toplista-4.jpg',
+  szabalyzat: 'og-szabalyzat-4.jpg',
+  gyik: 'og-gyik-4.jpg',
 };
 const outDir = process.env.OG_OUT ? path.resolve(process.env.OG_OUT) : path.join(publicDir, 'img');
 fs.mkdirSync(outDir, { recursive: true });

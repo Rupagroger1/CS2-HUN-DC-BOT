@@ -61,7 +61,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 | `website/` | A cs2hun.hu weboldal ([website/README.md](website/README.md)). |
 | `scripts/` | Próbák (tesztek) és egyszeri eszközök (képek előállítása, AutoMod-beállítás, 6000-es bejelentés). |
 | `docs/` | Leírások (lent a listájuk). |
-| `assets/` | A bot képei és betűkészletei (bannerek, nyerőgép-szimbólumok, szabályzat). |
+| `assets/` | A bot képei és betűkészletei (logó, nyerőgép-szimbólumok, szabályzat). A bot által küldött panelfejlécek a `src/assets/` alatt vannak, mert csak a `src/` kerül fel a szerverre. Az arculat: [docs/arculat.md](docs/arculat.md). |
 | `data/` | Kezdő adatok (ládák tartalma, ideiglenes szobák alapbeállítása, az adatbázis tanúsítványa). A szerveren lévő `data/` mappát (mentések, állapot) a telepítés sosem írja felül. |
 | `.github/` | Az automatikus munkafolyamatok: telepítés, szerver-ellenőrzés, próbák, `.env`-szerkesztés, weboldal. |
 | `.env.example` | **Az összes beállítás magyarázattal.** Az igazi `.env` (titkokkal) csak a szerveren van. |
@@ -189,5 +189,6 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az ELO-toplista és a `/kihívás` |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
+| [arculat.md](docs/arculat.md) | Az arculat (trikolór H, színek, bannerek): a képek előállítása és amit a Discordban kézzel kell cserélni |
 
 A régebbi jelentések és átállási útmutatók a git-előzményekben megtalálhatók.
