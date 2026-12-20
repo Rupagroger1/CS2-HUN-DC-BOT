@@ -881,7 +881,7 @@ public sealed partial class CS2HUNPlugin
         }
         // A TAB aréna szerint: az 1-es aréna felül (ArenaScoreboard.cs).
         SetArenaScore(player, duel.Slot);
-        if (!player.IsBot) ShowDuelCard(player, duel, duel.Slot, opponent);
+        if (!player.IsBot) ShowDuelCard(player, duel, opponent);
     }
 
     // A kör fegyverei és a kés egyszerre (2026-12-10, a tulajdonos videója: „előbb megkapod a fegyvert (ak) és rá 1
@@ -1093,11 +1093,11 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3”, nagyban a fegyver (különleges körnél a kör neve a kör színében,
-    // és egy rövid hang), „VS Matyi”, alatta az ELO és az egymás elleni mérleg. Kint marad (Arena.InfoSeconds), amíg a párbaj
+    // A párbaj kártyája középen (ArenaBanner.cs): nagyban a fegyver (különleges körnél a kör neve a kör színében, és egy rövid
+    // hang), „VS Matyi”, alatta az ELO és az egymás elleni mérleg (az aréna száma 2026-12-20 óta nincs kint). Kint marad (Arena.InfoSeconds), amíg a párbaj
     // tart; ha közben véget ér, vagy a játékos menüt nyit (!guns, !ws), megáll, hogy ne takarja a következőt. Ranglépés után
     // a kettő egy panel (CenterShow.cs, RankUp.cs).
-    private void ShowDuelCard(CCSPlayerController player, ArenaDuel duel, int arenaNumber, ulong opponent)
+    private void ShowDuelCard(CCSPlayerController player, ArenaDuel duel, ulong opponent)
     {
         var other = ArenaPlayer(opponent);
         var weapon = ArenaLoadouts.WeaponName(duel.Loadout);
@@ -1106,7 +1106,6 @@ public sealed partial class CS2HUNPlugin
         // Az ellenfél ELO-ja a bottól (CS2HUN.cs): ha még nem játszott, „ÚJ JÁTÉKOS”; ha az adata még úton van, semmi.
         var known = _stats.TryGetValue(opponent, out var stats);
         var card = new DuelCard(
-            Localizer["cs2hun.duel_card_arena", arenaNumber].Value,
             weapon.Length > 0 ? weapon : duel.Round.Name,
             ArenaBanner.Safe(other?.PlayerName ?? "?"),
             bot ? null : stats?.Elo,
