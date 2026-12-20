@@ -38,13 +38,13 @@ internal static class CenterPanelScenarios
     {
         void check(string name, bool ok, string detail = "") => report(name, ok, detail);
         var labels = CardLabels.Hungarian;
-        var card = new DuelCard("ARÉNA 1", "AWP", "Matyi", 1042, false, (3, 1), labels);
+        var card = new DuelCard("AWP", "Matyi", 1042, false, (3, 1), labels);
 
         // --- A párbaj kártyája ---------------------------------------------------------------------------------------
         var normal = ArenaBanner.Frames(card, DuelKind.Normal, null, 8);
         var last = Lines(normal[^1].Html);
-        check("kártya: négy sor: fölül kicsiben „A R É N A · 1”, nagyban az AWP, „VS Matyi”, alul „1042 ELO · MÉRLEG 3–1”",
-            normal.All(f => Lines(f.Html).Length == 4 && f.Html.StartsWith("<font class='fontSize-s' color='#9AA0A6'>A R É N A · 1</font><br>"))
+        check("kártya: négy sor: fölül üres kis sor (az aréna nincs kint), nagyban az AWP, „VS Matyi”, alul „1042 ELO · MÉRLEG 3–1”",
+            normal.All(f => Lines(f.Html).Length == 4 && f.Html.StartsWith(ArenaBanner.Lead))
             && Plain(last[1]) == "AWP" && Plain(last[2]) == "VS  Matyi" && Plain(last[3]) == "1042 ELO  ·  MÉRLEG 3–1", normal[^1].Html);
         check("kártya: az ELO-szám világos, a felirat szürke, a mérleg győzelme zöld, a vesztesége piros",
             last[3].Contains($"color='{ArenaBanner.Light}'>1042</font>") && last[3].Contains($"color='{ArenaBanner.Grey}'>MÉRLEG&nbsp;</font>")
@@ -66,16 +66,15 @@ internal static class CenterPanelScenarios
         // --- Különleges körök -----------------------------------------------------------------------------------------
         var noscope = ArenaBanner.Frames(card with { Weapon = "SSG 08" }, DuelKind.NoScope, new SpecialText("NOSCOPE KÖR"), 8);
         var (red, redLight) = ArenaBanner.Colors(DuelKind.NoScope);
-        check("noscope: fölül az aréna és a fegyver a kör színében, nagyban a kör neve pirosan, alatta ugyanaz, mint a sima kártyán",
-            noscope.All(f => Lines(f.Html).Length == 4) && Plain(Lines(noscope[^1].Html)[0]) == "A R É N A · 1  ·  SSG 08"
-            && Lines(noscope[^1].Html)[0].Contains($"color='{redLight}'>SSG&nbsp;08</font>") && Lines(noscope[^1].Html)[1] == ArenaBanner.Title("NOSCOPE&nbsp;KÖR", "fontSize-xxl", red)
+        check("noscope: fölül kicsiben csak a fegyver a kör színében, nagyban a kör neve pirosan, alatta ugyanaz, mint a sima kártyán",
+            noscope.All(f => Lines(f.Html).Length == 4) && Lines(noscope[^1].Html)[0] == $"<font class='fontSize-s' color='{redLight}'>SSG&nbsp;08</font>" && Lines(noscope[^1].Html)[1] == ArenaBanner.Title("NOSCOPE&nbsp;KÖR", "fontSize-xxl", red)
             && Plain(Lines(noscope[^1].Html)[3]) == "1042 ELO  ·  MÉRLEG 3–1", noscope[^1].Html);
         check("noscope: 9 mp (1 mp-cel tovább), a doboz mérete végig ugyanaz, kint maradás alatt is újra végigfut a fénycsík",
             Ordered(noscope) && ArenaBanner.EndMs(noscope) == 9000 && Steady(noscope)
             && noscope.Count(f => f.AtMs > 2000 && Lines(f.Html)[1].Contains(ArenaBanner.White)) >= 10, ArenaBanner.EndMs(noscope).ToString());
         var knife = ArenaBanner.Frames(card, DuelKind.Knife, new SpecialText("KÉSKÖR"), 3)[^1].Html;
-        check("kés és R8: fölül csak az aréna (a kör neve úgyis mondja a fegyvert)", Plain(Lines(knife)[0]) == "A R É N A · 1"
-            && Plain(Lines(ArenaBanner.Frames(card with { Weapon = "R8 Revolver" }, DuelKind.Revolver, new SpecialText("REVOLVER-KÖR"), 3)[^1].Html)[0]) == "A R É N A · 1");
+        check("kés és R8: fölül üres kis sor (a kör neve úgyis mondja a fegyvert)", Lines(knife)[0] == ArenaBanner.Blank
+            && Lines(ArenaBanner.Frames(card with { Weapon = "R8 Revolver" }, DuelKind.Revolver, new SpecialText("REVOLVER-KÖR"), 3)[^1].Html)[0] == ArenaBanner.Blank);
         var colors = new[] { DuelKind.NoScope, DuelKind.HeadshotOnly, DuelKind.Knife, DuelKind.Revolver }.Select(k => ArenaBanner.Colors(k).Accent).ToList();
         check("különleges körök saját színnel (noscope, fejlövés, kés, R8 mind más, és nem a sima borostyán)", colors.Distinct().Count() == 4 && !colors.Contains(ArenaBanner.Amber));
         var longTitle = ArenaBanner.Frames(card, DuelKind.HeadshotOnly, new SpecialText("CSAK FEJLÖVÉS"), 8);
@@ -206,6 +205,10 @@ internal static class CenterPanelScenarios
         check("nyelvi fájl: a panelek feliratai magyarul és angolul is megvannak, a régi HTML-es szünet-szöveg nincs",
             keys.All(k => lang.TryGetProperty(k, out _) && en.TryGetProperty(k, out _)) && !lang.TryGetProperty("cs2hun.arena_idle_center", out _)
             && lang.GetProperty("cs2hun.duel_card_record").GetString() == labels.Record && lang.GetProperty("cs2hun.duel_card_first").GetString() == labels.First);
+        // 2026-12-20, a tulajdonos: „Az arénát vedd ki mindegyikből azt felesleges kiirni”.
+        var arenaShown = panels.Where(x => Regex.IsMatch(Plain(x.Html).Replace(" ", ""), "ARÉNA|ARENA", RegexOptions.IgnoreCase)).Select(x => x.Name).Distinct().ToList();
+        check("egyik panelen sincs kint az aréna (és a nyelvi fájlban sincs már a felirata)", arenaShown.Count == 0
+            && !lang.TryGetProperty("cs2hun.duel_card_arena", out _) && !en.TryGetProperty("cs2hun.duel_card_arena", out _), string.Join(", ", arenaShown));
 
         // !kartyak (CardPreview.cs): a panelek egymás után, mindegyik a maga idejében.
         var first = ArenaBanner.Frames(card, DuelKind.Normal, null, 2);

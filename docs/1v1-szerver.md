@@ -698,8 +698,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             profibb és letisztultabb megjelenést szeretnék. Ne legyenek zsúfoltak … A párbajpaneleknél szeretném, ha az
             ellenfél neve és a fontosabb adatok mellett az egymás elleni mérlegünk is megjelenne … ne foglaljon el túl sok
             helyet”). Minden panel ugyanaz a négysoros váz, minden sornak egy dolga van (`ArenaBanner.cs` fejléce):
-            - kis felső sor: hol („A R É N A · 2”; noscope és csak fejlövés körnél mellette a fegyver a kör színében;
-              ranglépés után az új rang: „▲ MASTER GUARDIAN I”);
+            - kis felső sor: noscope és csak fejlövés körnél a fegyver a kör színében, ranglépés után az új rang
+              („▲ MASTER GUARDIAN I”), különben üres (a CS2 miatt az első sornak kicsinek kell lennie). Az aréna száma
+              (eredetileg „A R É N A · 2”) **2026-12-20 óta egyik panelen sincs kint** (a tulajdonos: „Az arénát vedd ki
+              mindegyikből azt felesleges kiirni”; a TAB-on és a klán-tagben marad);
             - fő sor: mi (a fegyver borostyánban, a különleges kör neve a kör színében), nagyban, a CS2 körvégi betűjével;
             - kivel: „VS **Kovács Bence**” (az „ELLENFÉL” felirat helyett a rövid, szürke VS; a név 24 px);
             - adatsor: „1042 ELO · MÉRLEG 3–1” (a szám világos, a felirat szürke, a győzelem zöld, a vereség piros; első
@@ -721,7 +723,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               nincs mérleg a kártyán.
             - `!kartyak`: tíz panel (a ranglépés egyedül és a párbaj kártyájával egy panelben is). Az arena-core-test
               (`CenterPanelScenarios.cs`) minden panelt ellenőriz: négy sor, kis első sor, minden sor elfér, a doboz mérete a
-              kockák között (és a ranglépésből a kártyába váltáskor) nem változik, a mérleg nem számol kétszer.
+              kockák között (és a ranglépésből a kártyába váltáskor) nem változik, a mérleg nem számol kétszer, és egyik
+              panelen sincs kint az aréna.
             Az alábbi régebbi leírás a korábbi állapotokat őrzi.
           - 2026-12-04 óta letisztultabb (a tulajdonos: „nézhetnének ki jobban, komolyabban, kicsit élesebben,
             profibban”): halványabb aréna és félkövér borostyán fegyvernév, alatta
@@ -814,7 +817,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           embereket, tudna ez váltakozni”): a pár a pálya bármelyik szabad arénájába kerülhet (`ArenaRules.PickArena`): ahol
           nem folyik párbaj és nem vár más győztes, ahol egyikük sem játszott a legutóbbi 2 párbajában (ha van ilyen), és a
           legrégebben használt 3 közül véletlenszerűen; ha az oldalon több kezdőpont van, nem ugyanaz, mint legutóbb
-          (`PickSpot`). A **kijelzett szám** (TAB, „ARÉNA n”, a kártya, a Discord „Aréna 1”) ettől független: a legkisebb
+          (`PickSpot`). A **kijelzett szám** (TAB, „ARÉNA n”, a Discord „Aréna 1”; a kártyán 2026-12-20 óta nincs) ettől független: a legkisebb
           szabad (`PairSlot`), így a TAB-on továbbra is az 1-es van felül (2026-12-04, a tulajdonos: „mindig a legkevesebb
           aréna legyen legfelül, vagyis aréna 1”). Kikapcsolható: `Arena.RotateArenas: false` (akkor a legkisebb sorszámú
           szabad aréna, `ArenaRules.PairArena`). A percenkénti naplósor írja, hány különböző arénában indult párbaj. Más

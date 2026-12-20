@@ -6,7 +6,9 @@
 // … az egymás elleni mérlegünk is megjelenne … ne foglaljon el túl sok helyet”). Egy közös váz, négy sor, mindegyiknek
 // egyetlen dolga van:
 //
-//   A R É N A · 2                     kis felső sor: hol (különleges körnél mellette a fegyver a kör színében)
+//   (üres kis sor)                    felső sor: noscope és csak fejlövés körnél a fegyver a kör színében, ranglépés után
+//                                     az új rang; különben üres (az aréna száma 2026-12-20 óta nincs kint, a tulajdonos:
+//                                     „Az arénát vedd ki mindegyikből azt felesleges kiirni”)
 //   AK-47                             fő sor: mi (a fegyver, a különleges kör neve), a CS2 körvégi betűjével, nagyban
 //   VS  Kovács Bence                  kivel: a név fehéren, nagyban
 //   1042 ELO  ·  MÉRLEG 3–1           az adatsor: az ellenfél ELO-ja és az egymás elleni mérleg (zöld győzelem, piros vereség;
@@ -59,7 +61,7 @@ internal sealed record CardLabels(string Versus, string EloUnit, string Record, 
 // A párbaj kártyájának adatai. Elo: az ellenfél ELO-ja (null: még nem tudjuk; NewPlayer: még nem játszott). Record: az
 // egymás elleni mérleg a néző szemszögéből (null: nincs adat, pl. régebbi bot). Ribbon: ranglépés után a felső sorban az
 // új rang (RankUpBanner.Ribbon).
-internal sealed record DuelCard(string Arena, string Weapon, string Opponent, int? Elo, bool Bot, (int Wins, int Losses)? Record,
+internal sealed record DuelCard(string Weapon, string Opponent, int? Elo, bool Bot, (int Wins, int Losses)? Record,
     CardLabels Labels, bool NewPlayer = false, RankRibbon? Ribbon = null);
 
 // A különleges kör neve: „NOSCOPE KÖR” (magyarázó mondat nélkül; a tulajdonos, 2026-11-10 és 2026-12-05).
@@ -183,17 +185,16 @@ internal static class ArenaBanner
 
     private static string Nbsp(string text) => text.Replace(" ", "&nbsp;");
 
-    // A felső kis sor: „A R É N A · 2”; noscope és csak fejlövés körnél mellette a fegyver a kör színében (a késnél és az
-    // R8-nál a kör neve úgyis mondja); ranglépés után az új rang („▲ MASTER GUARDIAN I”) áll a helyén.
+    // A felső kis sor: noscope és csak fejlövés körnél a fegyver a kör színében (a késnél és az R8-nál a kör neve úgyis
+    // mondja); ranglépés után az új rang („▲ MASTER GUARDIAN I”); különben üres (Blank: a CS2 miatt kell egy kis első sor).
     private static string Eyebrow(DuelCard card, DuelKind kind, string accentLight)
     {
         if (card.Ribbon is { } ribbon) return RankUpBanner.RibbonHtml(ribbon);
-        var html = Span(RankUpBanner.Spaced(card.Arena), "fontSize-s", Grey);
         if (kind is DuelKind.NoScope or DuelKind.HeadshotOnly && card.Weapon.Length > 0)
         {
-            html += Span(Gap + "·" + Gap, "fontSize-s", Dim) + Span(Nbsp(card.Weapon.ToUpperInvariant()), "fontSize-s", accentLight);
+            return Span(Nbsp(card.Weapon.ToUpperInvariant()), "fontSize-s", accentLight);
         }
-        return html;
+        return Blank;
     }
 
     private const string Gap = "&nbsp;&nbsp;";
@@ -329,7 +330,8 @@ internal static class ArenaBanner
         text.Sum(c => c == ' ' ? 0.3 : perChar) * px;
 
     // Az üres első sor (ahol nincs mit fölé írni): a CS2 csak így mutatja a többi sort (lásd fent).
-    public const string Lead = "<font class='fontSize-s'>&nbsp;</font><br>";
+    public const string Blank = "<font class='fontSize-s'>&nbsp;</font>";
+    public const string Lead = Blank + "<br>";
 
     // Az üres utolsó sor, hogy a szöveg függőlegesen a doboz közepén legyen.
     public const string Tail = "<br><font class='fontSize-s'>&nbsp;</font>";

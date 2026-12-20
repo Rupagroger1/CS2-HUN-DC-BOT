@@ -20,7 +20,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (caller is not { IsValid: true } || caller.IsBot) return;
         var seconds = Config.Arena.InfoSeconds;
-        var human = new DuelCard(Localizer["cs2hun.duel_card_arena", 2].Value, "AK-47", "Kovács Bence", 1042, false, (3, 1), CardLabels());
+        var human = new DuelCard("AK-47", "Kovács Bence", 1042, false, (3, 1), CardLabels());
         var bot = human with { Weapon = "Desert Eagle", Opponent = "Akani", Elo = null, Bot = true, Record = null };
         var rank = new RankUpShow(9, 10, Localizer["cs2hun.rankup_header"].Value);
         var merged = human with { Weapon = "AWP", Ribbon = RankUpBanner.Ribbon(rank.NewTier) };
