@@ -4,7 +4,8 @@
 // A bot a párbajok hírfolyamában (DuelFeed.cs) a győztes párbaj előtti és utáni rangját is küldi (winnerTierBefore,
 // winnerTier; a rangvédelemmel együtt, src/services/arenaRatings.js). Ha az új nagyobb: a győztesnek
 // - hang (RankUpSound; ha a CS2 nem ismeri, a különleges kör hangja),
-// - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animáció (Arena/RankUpBanner.cs; elsőbbséggel: a párbaj kártyája megvárja, CenterShow.cs),
+// - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animáció (Arena/RankUpBanner.cs); ha a párbaj kártyája is kint van, vagy
+//   közben jön, a kettő egy panel (2026-12-20: előbb a ranglépés, utána a kártya az új ranggal; CenterShow.cs),
 // - és egy sor a chatben.
 // Csak root admin: !ranglepes [rang] – kipróbálja magán (pl. !ranglepes 6: Silver Elite Master → Gold Nova I).
 using CounterStrikeSharp.API.Core;
@@ -24,9 +25,33 @@ public sealed partial class CS2HUNPlugin
         var newName = RankUpBanner.NameOf(newTier);
         player.PrintToChat(Msg("cs2hun.rankup_chat", newName, RankUpBanner.NameOf(oldTier)));
         PlayRankUpSound(player);
-        var frames = RankUpBanner.Frames(oldTier, newTier, Localizer["cs2hun.rankup_header"].Value);
-        if (ArenaOn) ShowCenter(player, frames, priority: true);
-        else player.PrintToCenterHtml(frames[^1].Html, 5);
+        var rank = new RankUpShow(oldTier, newTier, Localizer["cs2hun.rankup_header"].Value);
+        var frames = RankUpBanner.Frames(oldTier, newTier, rank.Header);
+        if (!ArenaOn)
+        {
+            player.PrintToCenterHtml(frames[^1].Html, 5);
+            return;
+        }
+        // A párbaj kártyája kint van (a következő párbaj már elindult): egy panel, a ranglépés most indul.
+        if (ActiveCenter(player) is { Duel: { } duel } && duel.Valid())
+        {
+            ShowRankUpWithDuel(player, rank, NowMs, duel);
+            return;
+        }
+        ShowCenter(player, frames, priority: true, rankUp: rank);
+        // Ha a ranglépés alatt jön a párbaj kártyája, vagy utána, de még RibbonMs-on belül: a kártya felső sorában az új rang.
+        _rankRibbons[ArenaId(player)] = (rank, NowMs);
+    }
+
+    // Ranglépés után az első párbaj kártyáján (RibbonMs-on belül) a felső sorban az új rang (CenterShow.cs).
+    private const long RibbonMs = 15_000;
+    private readonly Dictionary<ulong, (RankUpShow Rank, long AtMs)> _rankRibbons = new();
+
+    // A ranglépés, ha a kártyára még rá kell kerülnie (egyszer: a következő kártyán már nincs).
+    private RankUpShow? TakeRankRibbon(ulong id)
+    {
+        if (!_rankRibbons.Remove(id, out var entry)) return null;
+        return NowMs - entry.AtMs <= RibbonMs ? entry.Rank : null;
     }
 
     private void PlayRankUpSound(CCSPlayerController player)

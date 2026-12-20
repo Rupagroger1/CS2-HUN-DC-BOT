@@ -23,6 +23,7 @@ using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Timers;
 using CounterStrikeSharp.API.Modules.UserMessages;
 using CounterStrikeSharp.API.Modules.Utils;
+using CS2HUN.Arena;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -142,6 +143,22 @@ public sealed class PlayersResponse
 {
     [JsonPropertyName("players")] public Dictionary<string, PlayerStats>? Players { get; set; }
     [JsonPropertyName("minDuels")] public int? MinDuels { get; set; }
+    // Az egymás elleni mérleg a fent lévők között (2026-12-20, Arena/HeadToHead.cs); régebbi botnál nincs.
+    [JsonPropertyName("h2h")] public HeadToHeadResponse? HeadToHead { get; set; }
+}
+
+public sealed class HeadToHeadResponse
+{
+    // A bot naplójának legnagyobb azonosítója, ameddig számolt (az ennél újabb párbajokat a hírfolyam hozza).
+    [JsonPropertyName("upTo")] public long UpTo { get; set; }
+    [JsonPropertyName("pairs")] public List<HeadToHeadPair>? Pairs { get; set; }
+}
+
+public sealed class HeadToHeadPair
+{
+    [JsonPropertyName("w")] public string Winner { get; set; } = "";
+    [JsonPropertyName("l")] public string Loser { get; set; } = "";
+    [JsonPropertyName("n")] public int Count { get; set; }
 }
 
 public sealed class TopEntry
@@ -172,6 +189,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
 
     // A szerveren lévők adatai (SteamID64 -> a bot adata). A háttérszál írja, a fő szál olvassa.
     private readonly ConcurrentDictionary<ulong, PlayerStats> _stats = new();
+    // Az egymás elleni mérleg (Arena/HeadToHead.cs): csak a fő szál írja és olvassa.
+    private readonly HeadToHead _headToHead = new();
     private readonly HashSet<ulong> _welcomed = new();
     private string? _leader;
     private int _minDuels = 10;
@@ -279,6 +298,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (ids.Count == 0) return;
         var playersUrl = $"{Config.ApiBase}/players?ids={string.Join(',', ids)}";
         var topUrl = $"{Config.ApiBase}/top?limit=1";
+        var requestedAt = Environment.TickCount64;
         Task.Run(async () =>
         {
             PlayersResponse? players = null;
@@ -309,11 +329,11 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
                     Logger.LogWarning("CS2HUN: a bot ELO-végpontja nem válaszol ({Reason}); ELO nélkül megy tovább.", reason);
                 }
             }
-            Server.NextFrame(() => Apply(players, leader, announceFor));
+            Server.NextFrame(() => Apply(players, leader, announceFor, requestedAt));
         });
     }
 
-    private void Apply(PlayersResponse? response, string? leader, ulong? announceFor)
+    private void Apply(PlayersResponse? response, string? leader, ulong? announceFor, long requestedAt)
     {
         if (response?.Players != null)
         {
@@ -321,6 +341,13 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             {
                 if (ulong.TryParse(id, out var steamId)) _stats[steamId] = stats;
             }
+        }
+        if (response?.HeadToHead is { } h2h)
+        {
+            var pairs = (h2h.Pairs ?? new())
+                .Where(pair => ulong.TryParse(pair.Winner, out _) && ulong.TryParse(pair.Loser, out _))
+                .Select(pair => (ulong.Parse(pair.Winner), ulong.Parse(pair.Loser), pair.Count));
+            _headToHead.SetBase(h2h.UpTo, pairs, requestedAt);
         }
         if (response?.MinDuels is int minDuels && minDuels > 0) _minDuels = minDuels;
         foreach (var player in HumanPlayers()) ApplyScoreboard(player);

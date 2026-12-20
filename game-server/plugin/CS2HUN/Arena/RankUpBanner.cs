@@ -1,27 +1,32 @@
 // Ranglépés a képernyő közepén (a tulajdonos kérése, 2026-12-04: „mikor valaki rangot lép, akkor arra hívja fel a játékos
 // figyelmét egy hanggal meg középen egy animációval is … menőn, profin”).
 //
-//   RANGLÉPÉS                         (nagy, arany: szürkéből aranyba, utána arany–borostyán csillogás)
-//   Silver Elite Master               (nagy: az új rang a rangcsoport színében; két fehér villanás, utána lüktet)
+//   (üres kis sor)
+//   RANGLÉPÉS                         (nagy, arany; a sötétből előtűnik, fehéren villan, végigfut rajta a fénycsík)
+//   Master Guardian I                 (az új rang a rangcsoport színében; utána rajta is végigfut a fénycsík)
+//   (üres kis sor)
 //
-// 2026-12-05 később (a tulajdonos: „A ranglépés lehetne nagyobb, kiemeltebb, mert most alig látszik”): a „RANGLÉPÉS” már nem
-// a kis betűs első sor („R A N G L É P É S”), hanem a fő sor betűjével nagyban (fontSize-xxl, 40 px); fölötte és alatta az üres
-// kis sor (ArenaBanner.Lead, Tail), mint a különleges köröknél: a CS2 csak így mutatja a nagy sorokat.
-//
-// Csak ez a két sor (2026-12-05, a tulajdonos: „alul nem kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi,
-// hogy ranglépés és a rang”; az „ÚJ RANGCSOPORT” fejléc is kikerült: „nagyon hülyén hangzik”). Mindkét sor az első kockától
-// kint van (csak a színük változik), hogy a CS2 doboza ne változtasson méretet (a párbaj kártyájánál is így, ArenaBanner.cs).
-// A kockákat a plugin minden képkockán újraküldi (CenterShow.cs). Új rangcsoportnál (pl. Silverből Gold Nova) a rang még
+// Csak ez a két sor (2026-12-05, a tulajdonos: „elég csak annyi, hogy ranglépés és a rang”; „ÚJ RANGCSOPORT” fejléc nincs),
+// a „RANGLÉPÉS” nagyban (2026-12-05: „lehetne nagyobb, kiemeltebb”). Új rangcsoportnál (pl. Silverből Gold Nova) a rang még
 // egyszer felvillan.
+//
+// 2026-12-20 (a tulajdonos: „A ranglépésnél jelenleg két középső panelt küld a rendszer … jelenjenek meg egymás mellett vagy
+// egymással harmonizáló, egységes formában”): a ranglépés ugyanaz a négysoros váz, mint a párbaj kártyája (ArenaBanner.cs:
+// kis felső sor, nagy fő sor, a 24 px-es harmadik sor, kis alsó sor), ezért ugyanabban a dobozban, méretváltás nélkül
+// mehet át a párbaj kártyájába. Ha a párbaj kártyája is kint van (vagy közben jön), a kettő egy panel (CenterShow.cs):
+// MergedMs-ig a ranglépés, utána a kártya, a felső sorában az új ranggal (Ribbon: „▲ MASTER GUARDIAN I”). Egyedül 4 mp.
+// Minden kocka ugyanakkora (csak a színek változnak); a kockákat a plugin minden képkockán újraküldi.
 // A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
 namespace CS2HUN.Arena;
 
 internal static class RankUpBanner
 {
     public const int StepMs = 90;
-    public const int ShimmerMs = 350;
-    // 2026-12-05 óta 4 mp (eddig 5; a tulajdonos: „1 másodperccel rövidüljön a megjelenésük a középső kártyáknak”).
+    public const int GlintEveryMs = 1200;
+    // Egyedül ennyi ideig van kint (2026-12-05 óta 4 mp; a tulajdonos: „1 másodperccel rövidüljön”); a párbaj kártyájával
+    // egy panelben ennyi a ranglépés része (utána a kártya jön).
     public const int TotalMs = 4000;
+    public const int MergedMs = 1800;
 
     public static readonly string[] Names =
     {
@@ -31,11 +36,11 @@ internal static class RankUpBanner
         "Legendary Eagle", "Legendary Eagle Master", "Supreme Master First Class", "Global Elite",
     };
 
-    private const string White = "#FFFFFF";
-    private const string Grey = "#9AA0A6";
-    private const string Dim = "#5C6370";
-    private const string Amber = "#FFB000";
-    private const string Gold = "#FFD24A";
+    private const string White = ArenaBanner.White;
+    private const string Grey = ArenaBanner.Grey;
+    private const string Dim = ArenaBanner.Dim;
+    private const string Gold = ArenaBanner.Gold;
+    private const string GoldLight = "#FFF1B8";
 
     public static string NameOf(int tier) => Names[Math.Clamp(tier, 0, Names.Length - 1)];
 
@@ -65,8 +70,9 @@ internal static class RankUpBanner
     public static bool IsRankUp(int? before, int? after) =>
         before is int b && after is int a && a > b && b >= 0 && a < Names.Length;
 
-    // A kockák időrendben (BannerFrame, mint a párbaj kártyájánál).
-    public static List<BannerFrame> Frames(int oldTier, int newTier, string headerText)
+    // A kockák időrendben (BannerFrame, mint a párbaj kártyájánál). heroSize és tailSize: a fő sor és az alsó üres sor
+    // mérete; a párbaj kártyájával egy panelben a kártyáéval egyezik, hogy a doboz ne váltson méretet.
+    public static List<BannerFrame> Frames(int oldTier, int newTier, string headerText, string heroSize = "fontSize-xxl", string tailSize = "fontSize-m")
     {
         oldTier = Math.Clamp(oldTier, 0, Names.Length - 1);
         newTier = Math.Clamp(newTier, 0, Names.Length - 1);
@@ -74,52 +80,62 @@ internal static class RankUpBanner
         var newGroup = GroupOf(newTier) != GroupOf(oldTier);
         var header = headerText.ToUpperInvariant();
         var title = NameOf(newTier);
-        // 2026-12-05: egy fokkal nagyobb, a párbaj kártyájának fő sorával azonos betűvel (ArenaBanner.Title): a keskenyebb
-        // betűvel a hosszú rangnév is egy sorban marad.
-        // Aznap később a mért szélességekhez igazítva (a 300 px-es dobozban kb. 250 px fér el): a „Master Guardian I” fontSize-xl
-        // méretben a szélén volt, a „Supreme Master First Class” fontSize-m méretben feleslegesen kicsi.
-        var size = title.Length <= 13 ? "fontSize-xxl" : title.Length <= 15 ? "fontSize-xl" : title.Length <= 21 ? "fontSize-l"
-            : title.Length <= 26 ? "fontSize-ml" : "fontSize-m";
+        var size = TitleSize(title);
+        var tail = $"<br><font class='{tailSize}'>&nbsp;</font>";
+        string Html(string top, string rank) => ArenaBanner.Lead + top + "<br>" + rank + tail;
+        string Head(string color, int glint = int.MinValue) => ArenaBanner.Glint(header, heroSize, color, GoldLight, glint);
+        string Rank(string color, int glint = int.MinValue) => ArenaBanner.Glint(title, size, color, light, glint);
 
         var frames = new List<BannerFrame>();
         var at = 0;
-        void Add(string headerColor, string titleColor, int stepMs)
+        void Add(string html, int stepMs)
         {
-            frames.Add(new BannerFrame(at, Html(header, headerColor, title, size, titleColor), 2));
+            frames.Add(new BannerFrame(at, html, 2));
             at += stepMs;
         }
 
-        // Belépő: a sötétből előtűnik, két fehér villanás (új rangcsoportnál három), utána a rang színe.
-        Add(Dim, Dim, StepMs);
-        Add(Grey, Grey, StepMs);
-        Add(Gold, White, StepMs);
-        Add(Gold, light, StepMs);
-        Add(Amber, accent, StepMs);
-        Add(Gold, White, StepMs);
-        Add(Amber, accent, StepMs);
+        // Belépő: a sötétből előtűnik, fehéren villan, utána az arany fejlécen, majd a rangon végigfut a fénycsík.
+        Add(Html(Head(Dim), Rank(Dim)), StepMs);
+        Add(Html(Head(Grey), Rank(Grey)), StepMs);
+        Add(Html(Head(White), Rank(White)), StepMs);
+        Add(Html(Head(Gold), Rank(light)), StepMs);
+        foreach (var position in ArenaBanner.GlintPositions(header)) Add(Html(Head(Gold, position), Rank(accent)), ArenaBanner.GlintStepMs);
+        foreach (var position in ArenaBanner.GlintPositions(title)) Add(Html(Head(Gold), Rank(accent, position)), ArenaBanner.GlintStepMs);
         if (newGroup)
         {
-            Add(White, White, StepMs);
-            Add(Gold, light, StepMs);
+            Add(Html(Head(Gold), Rank(White)), StepMs);
+            Add(Html(Head(Gold), Rank(light)), StepMs);
         }
-        // Csillogás a kint maradás végéig: a fejléc arany–borostyán, a rang a csoport két árnyalata.
-        var pulse = 0;
-        while (at < TotalMs)
+        // Kint maradás: arany fejléc, a rang a csoport színében; GlintEveryMs-onként a rangon újra végigfut a fénycsík.
+        var steady = Html(Head(Gold), Rank(accent));
+        var last = TotalMs - 1000;
+        while (at < last)
         {
-            var even = pulse++ % 2 == 0;
-            Add(even ? Amber : Gold, even ? light : accent, ShimmerMs);
+            Add(steady, GlintEveryMs);
+            foreach (var position in ArenaBanner.GlintPositions(title))
+            {
+                if (at >= last) break;
+                Add(Html(Head(Gold), Rank(accent, position)), ArenaBanner.GlintStepMs);
+            }
         }
-        frames[^1] = frames[^1] with { Seconds = 1 };
+        frames.RemoveAll(frame => frame.AtMs >= last);
+        frames.Add(new BannerFrame(last, steady, 1));
         return frames;
     }
 
+    // Az új rang sora: 24 px (fontSize-l), ami nem fér el, kisebb (a párbaj kártyáján az ellenfél sora is 24 px).
+    public static string TitleSize(string title) =>
+        ArenaBanner.TextWidth(title, 24, ArenaBanner.Condensed) <= ArenaBanner.LineWidth ? "fontSize-l"
+        : ArenaBanner.TextWidth(title, 20, ArenaBanner.Condensed) <= ArenaBanner.LineWidth ? "fontSize-ml" : "fontSize-m";
+
+    // Ranglépés után a párbaj kártyájának felső sora: „▲ MASTER GUARDIAN I” (a háromszög arany, a rang a csoport színében).
+    public static RankRibbon Ribbon(int tier) => new(NameOf(tier).ToUpperInvariant(), Colors(tier).Accent);
+
+    public static string RibbonHtml(RankRibbon ribbon) =>
+        ArenaBanner.Span("▲&nbsp;&nbsp;", "fontSize-s", Gold) + ArenaBanner.Span(ribbon.Name.Replace(" ", "&nbsp;"), "fontSize-s", ribbon.Color);
 
     // „RANGLÉPÉS” → „R A N G L É P É S”, „1V1 PÁRBAJ” → „1 V 1 · P Á R B A J” (a HTML a több szóközt egynek
     // veszi, ezért a szavak közé pont kerül).
     public static string Spaced(string text) =>
         string.Join(" · ", text.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => string.Join(" ", word.ToCharArray())));
-
-    private static string Html(string header, string headerColor, string title, string size, string titleColor) =>
-        ArenaBanner.Lead + ArenaBanner.Title(header, "fontSize-xxl", headerColor) + "<br>"
-        + ArenaBanner.Title(title, size, titleColor) + ArenaBanner.Tail;
 }

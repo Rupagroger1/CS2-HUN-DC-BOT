@@ -9,7 +9,8 @@
 //   megadottak). Így a titok önmagában (a kapcsolat titkosítatlan) sem elég ahhoz, hogy valaki hamis párbajt küldjön.
 // - Amíg nincs ARENA_LOG_TOKEN, a fogadó nem indul el, és a bot nem nyit portot.
 // - Ugyanitt egy olvasó végpont is van a játékszerver saját pluginjának (CS2HUN): GET /cs2-api/<ARENA_LOG_TOKEN>/players
-//   ?ids=<SteamID64,...> a játékosok ELO-ja és helyezése (a táblához, a belépési üzenethez, a !elo parancshoz), és
+//   ?ids=<SteamID64,...> a játékosok ELO-ja és helyezése (a táblához, a belépési üzenethez, a !elo parancshoz) és az egymás
+//   elleni mérlegük (h2h: a párbaj kártyájához, 2026-12-20; arenaRatings.js, getHeadToHead), és
 //   GET /cs2-api/<ARENA_LOG_TOKEN>/top?limit=N a toplista eleje (!top), és GET /cs2-api/<ARENA_LOG_TOKEN>/admins (és a VIP-ek) a
 //   játékszerver adminjai a Discord-rangból (SteamID és rang, arenaAdmins.js), és GET /cs2-api/<ARENA_LOG_TOKEN>/duels
 //   ?after=<sorszám> a friss párbajok ELO-változása (a plugin kiírja a chatbe; csak a játékbeli név szerepel benne).
@@ -432,7 +433,19 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
     const found = ids.length ? await this.api.getPlayers(ids) : new Map();
     const players = {};
     for (const id of ids) players[id] = publicPlayer(found.get(id) ?? null);
-    this.replyJson(res, 200, { players, minDuels: this.api.minDuels ?? null });
+    // Az egymás elleni mérleg a fent lévők között (a párbaj kártyáján, Arena/HeadToHead.cs): hiba esetén null, a plugin
+    // ilyenkor a mérleget nem mutatja (az ELO attól még megy).
+    let h2h = null;
+    if (typeof this.api.getHeadToHead === 'function') {
+      h2h = await this.api.getHeadToHead(ids).then(({ upTo, pairs }) => ({
+        upTo,
+        pairs: pairs.map(({ winner, loser, count }) => ({ w: winner, l: loser, n: count })),
+      })).catch((error) => {
+        console.warn(`1v1 plugin-végpont: az egymás elleni mérleg nem kérdezhető le: ${error.message}`);
+        return null;
+      });
+    }
+    this.replyJson(res, 200, { players, minDuels: this.api.minDuels ?? null, h2h });
     return;
   }
   const limit = Math.max(1, Math.min(MAX_API_TOP, Number.parseInt(parsed.searchParams.get('limit') ?? '', 10) || 5));

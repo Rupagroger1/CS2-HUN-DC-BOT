@@ -573,6 +573,10 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       && body.players[unknown].ranked === false, res.body);
     check('rossz azonosító kimarad, az ismétlés egyszer szerepel', Object.keys(body.players ?? {}).length === 3, res.body);
     check('a válaszban nincs név és Discord-azonosító', !/name|discord/i.test(res.body), res.body);
+    const expected = await ratings.getHeadToHead([ID.cili, ID.dani, unknown]);
+    const sent = (body.h2h?.pairs ?? []).map((p) => `${p.w}>${p.l}:${p.n}`).sort().join(',');
+    check('egymás elleni mérleg a fent lévők között (upTo, párok: w, l, n)', Number.isInteger(body.h2h?.upTo) && body.h2h.upTo === expected.upTo
+      && sent === expected.pairs.map((p) => `${p.winner}>${p.loser}:${p.count}`).sort().join(','), JSON.stringify({ h2h: body.h2h, expected }));
     const top = await get(`/cs2-api/${token}/top?limit=2`);
     let topBody = {};
     try { topBody = JSON.parse(top.body); } catch { /* a check jelzi */ }
@@ -1004,6 +1008,17 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('a napi korlát fölött: nem számított, nincs ELO-változás', unrated.rated === false && unrated.gain === 0 && unrated.loss === 0 && unrated.bonus === 0
       && unrated.points === 0 && unrated.lossPoints === 0, JSON.stringify(unrated));
     check('a hírfolyamban a játékbeli név van, Discord-azonosító nincs', hs.winnerName === 'Anna' && !JSON.stringify(feed).includes('discord'), JSON.stringify(hs));
+    // Az egymás elleni mérleg (a párbaj kártyáján, 2026-12-20): a hírfolyamban a napló azonosítója, a mérleg addig számol.
+    const duelIds = feed.duels.map((d) => d.duelId);
+    check('mérleg: a hírfolyam tételeiben a napló azonosítója (növekvő egész)', duelIds.every((id) => Number.isInteger(id) && id > 0)
+      && duelIds[0] < duelIds[1] && duelIds[1] < duelIds[2], JSON.stringify(duelIds));
+    const h2h = await feedRatings.getHeadToHead([ID.anna, ID.dani, ID.bela, 'rossz', ID.anna]);
+    const pairOf = (w, l) => h2h.pairs.find((p) => p.winner === w && p.loser === l)?.count ?? 0;
+    check('mérleg: Anna 2 győzelem Dani ellen (a nem számított is), Dani 1; a bot és Béla nincs benne',
+      pairOf(ID.anna, ID.dani) === 2 && pairOf(ID.dani, ID.anna) === 1 && h2h.pairs.length === 2, JSON.stringify(h2h));
+    check('mérleg: az upTo a legutóbbi napló-azonosító (a plugin az ennél újabbat adja hozzá)', h2h.upTo === duelIds[2], JSON.stringify(h2h));
+    const lone = await feedRatings.getHeadToHead([ID.anna]);
+    check('mérleg: egy játékosnál nincs pár, de az upTo megvan', lone.pairs.length === 0 && lone.upTo === duelIds[2], JSON.stringify(lone));
     check('a következő kérés csak az újakat adja', feedRatings.getDuelFeed(3).duels.length === 0 && feedRatings.getDuelFeed(2).duels.length === 1);
     await env.advance(11 * 60 * 1000);
     check('10 percnél régebbi párbaj nincs a hírfolyamban', feedRatings.getDuelFeed(0).duels.length === 0);
@@ -1031,6 +1046,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('végpont: 200, az új párbaj fejlövés-bónusszal', res.status === 200 && body.duels?.length === 1 && body.duels[0].winner === ID.cili
       && body.duels[0].bonus === 1 && body.duels[0].points === 7.6 && body.duels[0].lossPoints === 8.6 && body.duels[0].gain === 8 && body.duels[0].loss === 9
       && body.boot === first.boot, res.body);
+    const later = await feedRatings.getHeadToHead([ID.cili, ID.bela, ID.anna]);
+    check('mérleg: az új párbaj után Cili 1 győzelem Béla ellen, az upTo az új sor', later.pairs.find((p) => p.winner === ID.cili)?.count === 1
+      && later.pairs.length === 1 && later.upTo === body.duels?.[0]?.duelId && later.upTo > duelIds[2], JSON.stringify({ later, duel: body.duels?.[0] }));
     const firstCall = JSON.parse((await request(port, `/cs2-api/${token}/duels`, '', { method: 'GET' })).body);
     check('végpont „after” nélkül: csak a sorszám', firstCall.seq === 4 && firstCall.duels.length === 0, JSON.stringify(firstCall));
     check('rossz kulccsal: 404', (await request(port, '/cs2-api/rossz-kulcs-aaaaaaaaaaaaaaaaaaaa/duels', '', { method: 'GET' })).status === 404);
