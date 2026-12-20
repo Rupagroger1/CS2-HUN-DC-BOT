@@ -135,9 +135,13 @@ public sealed partial class CS2HUNPlugin
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
         player.PrintToChat(Msg("cs2hun.arena_idle_moved", Config.Arena.AfkSeconds));
-        HoldCenter(player, Localizer["cs2hun.arena_idle_center"], 7);
+        HoldCenter(player, IdleCenter(), 7);
         _idleBreak[id] = new IdleBreak(NowMs);
     }
+
+    // A szünet panelje (ArenaBanner.Idle): „SZÜNET”, „NEM MOZDULTÁL”, „Mozdulj a folytatáshoz”.
+    private string IdleCenter() => ArenaBanner.Idle(Localizer["cs2hun.arena_idle_eyebrow"].Value, Localizer["cs2hun.arena_idle_title"].Value,
+        Localizer["cs2hun.arena_idle_hint"].Value);
 
     // Negyedmásodpercenként (ArenaTick): a tétlenség miatt nézővé tett játékos bármilyen mozdulatára (egér, kattintás,
     // gomb) visszajön a várakozók közé – nem kell beírnia, hogy !afk, és csapatot sem kell választania.
@@ -203,6 +207,8 @@ public sealed partial class CS2HUNPlugin
         Logger.LogInformation("CS2HUN: aréna: {Loser} sérülten hagyta el a párbajt {Winner} ellen: feladás (vereség).", loserName, winnerPlayer?.PlayerName ?? "?");
         winnerPlayer?.PrintToChat(Msg("cs2hun.arena_forfeit_win", loserName));
         if (loserPlayer is { IsValid: true, IsBot: false }) loserPlayer.PrintToChat(Msg("cs2hun.arena_forfeit_loss"));
+        // Az egymás elleni mérlegben azonnal (Arena/HeadToHead.cs): a következő párbaj kártyája már ezzel számol.
+        _headToHead.Local(winner, loser, NowMs);
         SendDuelSignal(new Dictionary<string, object?>
         {
             ["type"] = "forfeit",

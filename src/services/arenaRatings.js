@@ -775,19 +775,28 @@ class ArenaRatings {
 
       const winnerTierBefore = storedTier(winnerRow?.rankTier, winnerElo);
       const loserTierBefore = storedTier(loserRow?.rankTier, loserElo);
-      const insertDuel = (eloChangeValue, loserChange, ratedValue) => db.run(
-        `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change,
-           rated, weapon, headshot, occurred_at, loser_change)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        guildId, eventKey, winner.steamId64, loser.steamId64, winnerElo, loserElo, eloChangeValue,
-        ratedValue, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt, loserChange,
-      );
+      // A párbaj sora a naplóban; az azonosítója (duelId) a hírfolyamba is bekerül: a plugin ebből tudja, hogy az egymás
+      // elleni mérleg (getHeadToHead, upTo) már számolta-e (Arena/HeadToHead.cs).
+      let duelId = null;
+      const insertDuel = async (eloChangeValue, loserChange, ratedValue) => {
+        const inserted = await db.run(
+          `INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change,
+             rated, weapon, headshot, occurred_at, loser_change)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          guildId, eventKey, winner.steamId64, loser.steamId64, winnerElo, loserElo, eloChangeValue,
+          ratedValue, weapon ? String(weapon).slice(0, 32) : null, headshot ? 1 : 0, occurredAt, loserChange,
+        );
+        const id = Number(inserted?.lastID);
+        duelId = Number.isFinite(id) && id > 0 ? id : null;
+        return inserted;
+      };
 
       // AFK-vesztes: csak a napló (a párbaj nem számít: sem pont, sem győzelem vagy vereség).
       if (afk) {
         await insertDuel(0, 0, RATED_NO);
         return {
           status: 'recorded',
+          duelId,
           rated: false,
           afk: true,
           change: 0,
@@ -912,6 +921,7 @@ class ArenaRatings {
       );
       return {
         status: 'recorded',
+        duelId,
         rated,
         afk: false,
         // change: a győztes nyereménye a bónuszok nélkül, bonus: a bónuszoké (a vesztestől), loss: a vesztes valódi
@@ -998,6 +1008,8 @@ class ArenaRatings {
     this.feed.push({
       seq: this.feedSeq,
       at,
+      // A párbaj sora a naplóban (arena_duels.id): az egymás elleni mérleg ehhez igazodik (getHeadToHead, upTo).
+      duelId: result.duelId ?? null,
       winner: String(winner.steamId64),
       loser: String(loser.steamId64),
       winnerName: cleanStoredName(winner.name),
@@ -1118,6 +1130,34 @@ class ArenaRatings {
       result.set(String(id), await this.getPlayer(id));
     }
     return result;
+  }
+
+  // Az egymás elleni mérleg a játékszerver pluginjának (a párbaj kártyáján: „MÉRLEG 3–1”; a tulajdonos kérése, 2026-12-20):
+  // a megadott játékosok egymás közti párbajai a futó szezonban (a megőrzött naplóból), irányonként (ki kit hányszor győzött
+  // le): { upTo, pairs: [{ winner, loser, count }] }. Az upTo a napló legnagyobb azonosítója a lekérdezéskor: csak az eddigi
+  // sorokat számolja, így a plugin pontosan tudja, melyik párbajt kell még a hírfolyamból hozzáadnia (duelId > upTo).
+  // Minden rögzített párbaj számít (a nem számított és az AFK-párbaj is: a naplóban ugyanúgy győztes és vesztes van).
+  async getHeadToHead(steamIds) {
+    const ids = [...new Set((steamIds ?? []).map(String))].filter((id) => /^\d{17}$/.test(id)).slice(0, 64);
+    if (!this.guildId) return { upTo: 0, pairs: [] };
+    const db = await initDatabase();
+    const top = await db.get('SELECT MAX(id) AS maxId FROM arena_duels');
+    const upTo = toInt(top?.maxId);
+    if (ids.length < 2 || upTo <= 0) return { upTo, pairs: [] };
+    const marks = ids.map(() => '?').join(', ');
+    const rows = await db.all(
+      `SELECT winner_steam_id64 AS winner, loser_steam_id64 AS loser, COUNT(*) AS count
+       FROM arena_duels
+       WHERE guild_id = ? AND id <= ? AND occurred_at >= ? AND winner_steam_id64 IN (${marks}) AND loser_steam_id64 IN (${marks})
+       GROUP BY winner_steam_id64, loser_steam_id64`,
+      this.guildId, upTo, this.seasonSince(), ...ids, ...ids,
+    );
+    return {
+      upTo,
+      pairs: rows
+        .map((row) => ({ winner: String(row.winner), loser: String(row.loser), count: toInt(row.count) }))
+        .filter((pair) => pair.count > 0 && pair.winner !== pair.loser),
+    };
   }
 
   // Több játékos egyetlen lekérdezéssel, helyezés nélkül (a weboldal élő adatához és heti listáihoz): Map(SteamID →

@@ -413,7 +413,7 @@ public sealed partial class CS2HUNPlugin
         // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
         if (!player.IsBot)
         {
-            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting"].Value, 120);
+            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting_eyebrow"].Value, Localizer["cs2hun.arena_waiting"].Value, 120);
             ShowCenter(player, waiting, () => _matchmaker.Contains(id));
         }
     }
@@ -1093,20 +1093,27 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3 · AWP”, „Ellenfél: Matyi (1042 ELO)”; különleges körnél (noscope,
-    // csak fejlövés, kés, R8 Revolver) fölötte a kör neve animálva, és egy rövid hang. Kint marad (Arena.InfoSeconds), amíg a párbaj
-    // tart; ha közben véget ér, vagy a játékos menüt nyit (!guns, !ws), megáll, hogy ne takarja a következőt.
+    // A párbaj kártyája középen (ArenaBanner.cs): „ARÉNA 3”, nagyban a fegyver (különleges körnél a kör neve a kör színében,
+    // és egy rövid hang), „VS Matyi”, alatta az ELO és az egymás elleni mérleg. Kint marad (Arena.InfoSeconds), amíg a párbaj
+    // tart; ha közben véget ér, vagy a játékos menüt nyit (!guns, !ws), megáll, hogy ne takarja a következőt. Ranglépés után
+    // a kettő egy panel (CenterShow.cs, RankUp.cs).
     private void ShowDuelCard(CCSPlayerController player, ArenaDuel duel, int arenaNumber, ulong opponent)
     {
         var other = ArenaPlayer(opponent);
         var weapon = ArenaLoadouts.WeaponName(duel.Loadout);
+        var id = ArenaId(player);
+        var bot = other is { IsBot: true } || !IsHumanId(opponent);
+        // Az ellenfél ELO-ja a bottól (CS2HUN.cs): ha még nem játszott, „ÚJ JÁTÉKOS”; ha az adata még úton van, semmi.
+        var known = _stats.TryGetValue(opponent, out var stats);
         var card = new DuelCard(
             Localizer["cs2hun.duel_card_arena", arenaNumber].Value,
             weapon.Length > 0 ? weapon : duel.Round.Name,
-            Localizer["cs2hun.duel_card_opponent"].Value,
             ArenaBanner.Safe(other?.PlayerName ?? "?"),
-            other is { IsBot: true } ? Localizer["cs2hun.duel_card_bot"].Value : Localizer["cs2hun.duel_card_elo", ArenaElo(opponent)].Value);
-        // Az ellenfél rangja 2026-12-05 óta nincs a kártyán (a tulajdonos: „elég csak utána az ELO … a rang nem kell”).
+            bot ? null : stats?.Elo,
+            bot,
+            bot ? null : _headToHead.Record(id, opponent, NowMs),
+            CardLabels(),
+            NewPlayer: !bot && known && stats?.Elo == null);
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
         {
@@ -1116,12 +1123,29 @@ public sealed partial class CS2HUNPlugin
             DuelKind.Revolver => Special("revolver"),
             _ => null,
         };
-        var frames = ArenaBanner.Frames(card, kind, special, Config.Arena.InfoSeconds);
-        var id = ArenaId(player);
         if (special != null) PlaySpecialSound(player);
         // Minden képkockán az aktuális kocka (CenterShow.cs), amíg ez a párbaj tart.
-        ShowCenter(player, frames, () => _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel) && !duel.Over);
+        var show = new DuelCardShow(card, kind, special, Config.Arena.InfoSeconds,
+            () => _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel) && !duel.Over);
+        if (TakeRankRibbon(id) is { } rank)
+        {
+            // Épp kint van a ranglépés: folytatódik, és ugyanabban a dobozban jön utána a kártya; ha már lement, a kártya
+            // felső sorában az új rang.
+            if (ActiveCenter(player) is { RankUp: { } shown, Duel: null } current && shown == rank)
+            {
+                ShowRankUpWithDuel(player, rank, current.StartMs, show);
+                return;
+            }
+            show = show with { Card = card with { Ribbon = RankUpBanner.Ribbon(rank.NewTier) } };
+        }
+        ShowCenter(player, ArenaBanner.Frames(show.Card, kind, special, show.HoldSeconds), show.Valid, duel: show);
     }
+
+    // A kártya feliratai a nyelvi fájlból.
+    private CardLabels CardLabels() => new(
+        Localizer["cs2hun.duel_card_vs"].Value, Localizer["cs2hun.duel_card_elo_unit"].Value, Localizer["cs2hun.duel_card_record"].Value,
+        Localizer["cs2hun.duel_card_first"].Value, Localizer["cs2hun.duel_card_bot"].Value, Localizer["cs2hun.duel_card_bot_note"].Value,
+        Localizer["cs2hun.duel_card_new"].Value);
 
     private SpecialText Special(string key) => new(Localizer[$"cs2hun.arena_special_{key}_title"].Value);
 
@@ -1225,7 +1249,13 @@ public sealed partial class CS2HUNPlugin
         // Nem az ellenfele ölte meg (megölte magát, leesett): ha már sérült volt, feladás (DuelWatch.cs).
         var attacker = @event.Attacker;
         if (attacker is not { IsValid: true } || ArenaId(attacker) != duel.Other(id)) TryForfeit(duel, id);
-        else SignalDuelKill(duel, ArenaId(attacker), @event.Weapon ?? "", @event.Noscope);
+        else
+        {
+            SignalDuelKill(duel, ArenaId(attacker), @event.Weapon ?? "", @event.Noscope);
+            // Az egymás elleni mérlegben azonnal (két ember párbaja; Arena/HeadToHead.cs): a következő párbaj 1 mp múlva
+            // indul, a bot hírfolyama addig még nem hozza.
+            if (IsHumanId(id) && IsHumanId(ArenaId(attacker))) _headToHead.Local(ArenaId(attacker), id, NowMs);
+        }
         EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
     }
 

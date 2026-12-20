@@ -330,8 +330,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animációt mutat: nagyban, aranyban „RANGLÉPÉS” (2026-12-05-ig kicsiben, betűnként, a tulajdonos: „lehetne nagyobb, kiemeltebb, mert most alig látszik”), alatta nagyban az új rang a csoport színében (két
         fehér villanás, új rangcsoportnál még egy, utána csillogás). Más nincs rajta (2026-12-05, a tulajdonos: „alul nem
         kell kiírni, hogy melyik rangból melyikbe lépett, elég csak annyi, hogy ranglépés és a rang”; az „ÚJ RANGCSOPORT”
-        fejléc is kikerült: „nagyon hülyén hangzik”). Elsőbbséges: a párbaj kártyája megáll, és utána ott folytatódik
-        (`CenterShow.cs`);
+        fejléc is kikerült: „nagyon hülyén hangzik”). 2026-12-20 óta (a tulajdonos: „két középső panelt küld a rendszer … jelenjenek meg
+        … egymással harmonizáló, egységes formában”) a ranglépés és a párbaj kártyája **egy panel**: ha a kártya kint van,
+        vagy közben jön, ugyanabban a dobozban, méretváltás nélkül előbb 1,8 mp ranglépés, utána a kártya, a felső sorában
+        az új ranggal („▲ MASTER GUARDIAN I”; `CenterShow.cs`, `ShowRankUpWithDuel`). Egyedül 4 mp; ha utána 15 mp-en belül
+        jön a következő kártya, annak a felső sorában is ott az új rang. Eddig a kártya megállt, és a 4 mp-es ranglépés után
+        folytatódott: két külön panel egymás után;
       - és egy sort ír a chatbe. Kikapcsolás: `RankUpEffect: false`. Kipróbálás (root): `!ranglepes [rang 1–17]`.
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
@@ -690,6 +694,35 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a
           Zeus-kör is”):
+          - **2026-12-20: teljes megújítás és az egymás elleni mérleg** (a tulajdonos: „sokkal prémiumabb, modernebb,
+            profibb és letisztultabb megjelenést szeretnék. Ne legyenek zsúfoltak … A párbajpaneleknél szeretném, ha az
+            ellenfél neve és a fontosabb adatok mellett az egymás elleni mérlegünk is megjelenne … ne foglaljon el túl sok
+            helyet”). Minden panel ugyanaz a négysoros váz, minden sornak egy dolga van (`ArenaBanner.cs` fejléce):
+            - kis felső sor: hol („A R É N A · 2”; noscope és csak fejlövés körnél mellette a fegyver a kör színében;
+              ranglépés után az új rang: „▲ MASTER GUARDIAN I”);
+            - fő sor: mi (a fegyver borostyánban, a különleges kör neve a kör színében), nagyban, a CS2 körvégi betűjével;
+            - kivel: „VS **Kovács Bence**” (az „ELLENFÉL” felirat helyett a rövid, szürke VS; a név 24 px);
+            - adatsor: „1042 ELO · MÉRLEG 3–1” (a szám világos, a felirat szürke, a győzelem zöld, a vereség piros; első
+              párbajnál „ELSŐ TALÁLKOZÁS”, még nem játszott ellenfélnél „ÚJ JÁTÉKOS”, bot ellen „BOT · NEM SZÁMÍT AZ
+              ELO-BA”). A doboz ugyanolyan magas, mint eddig (az eddigi üres alsó sor helyén van az adatsor).
+            - Animáció: belépéskor egy fénycsík fut végig a fő soron (`ArenaBanner.Glint`: csak a betűk színe változik, a
+              méretük nem, így a doboz sem); különleges körnél kint maradás alatt is 0,9 mp-enként újra. A ranglépésen a
+              sötétből előtűnik, fehéren villan, a fénycsík a „RANGLÉPÉS”-en, majd a rangon is végigfut.
+            - Ellenfélkeresés: fölül „P Á R O S Í T Á S · 0:07” (mióta keres), alatta a lüktető „ELLENFÉL KERESÉSE”. Szünet:
+              „S Z Ü N E T”, **NEM MOZDULTÁL**, „Mozdulj a folytatáshoz” (a nyelvi fájlban sima szövegként, a HTML-t a plugin
+              rakja össze: `ArenaBanner.Idle`).
+            - **A mérleg adata** (`Arena/HeadToHead.cs`): a bot a `/players` válaszban (30 mp-enként) a fent lévők egymás
+              közti párbajait küldi a futó szezonból, irányonként, és hogy a naplója melyik soráig számolt (`h2h.upTo`;
+              `arenaRatings.js`, `getHeadToHead`; séma-módosítás nélkül, az `arena_duels` táblából). Az ennél újabb párbajokat
+              a hírfolyam hozza (a tételben a napló azonosítója: `duelId`). A következő párbaj 1 mp múlva indul, a hírfolyam
+              addig még nem hozza, ezért a plugin a párbaj végén (ölés vagy sérült kilépés) azonnal fel is jegyzi; amint a
+              hírfolyam hozza, a feljegyzés helyett az számít (kétszer nem), ha nem hozza, 60 mp után elévül. Minden rögzített
+              párbaj számít (a nem számított és az AFK-párbaj is: a naplóban ugyanúgy győztes és vesztes van). Régebbi botnál
+              nincs mérleg a kártyán.
+            - `!kartyak`: tíz panel (a ranglépés egyedül és a párbaj kártyájával egy panelben is). Az arena-core-test
+              (`CenterPanelScenarios.cs`) minden panelt ellenőriz: négy sor, kis első sor, minden sor elfér, a doboz mérete a
+              kockák között (és a ranglépésből a kártyába váltáskor) nem változik, a mérleg nem számol kétszer.
+            Az alábbi régebbi leírás a korábbi állapotokat őrzi.
           - 2026-12-04 óta letisztultabb (a tulajdonos: „nézhetnének ki jobban, komolyabban, kicsit élesebben,
             profibban”): halványabb aréna és félkövér borostyán fegyvernév, alatta
             „ELLENFÉL **Matyi** Gold Nova II · 1042 ELO” (a név félkövér fehér, a rang a rangcsoport színében; bot ellen

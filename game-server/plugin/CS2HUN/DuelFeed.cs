@@ -27,6 +27,8 @@ namespace CS2HUN;
 public sealed class DuelFeedItem
 {
     [JsonPropertyName("seq")] public long Seq { get; set; }
+    // A párbaj sora a bot naplójában (2026-12-20): az egymás elleni mérleg ehhez igazodik (Arena/HeadToHead.cs). Régebbi botnál nincs.
+    [JsonPropertyName("duelId")] public long? DuelId { get; set; }
     [JsonPropertyName("winner")] public string Winner { get; set; } = "";
     [JsonPropertyName("loser")] public string Loser { get; set; } = "";
     [JsonPropertyName("winnerName")] public string? WinnerName { get; set; }
@@ -163,6 +165,10 @@ public sealed partial class CS2HUNPlugin
         }
         foreach (var duel in (feed.Duels ?? new()).Where(d => d.Seq > _feedSeq).OrderBy(d => d.Seq))
         {
+            if (ulong.TryParse(duel.Winner, out var winnerId) && ulong.TryParse(duel.Loser, out var loserId))
+            {
+                _headToHead.Feed(duel.DuelId ?? 0, winnerId, loserId);
+            }
             ShowDuel(duel, feed.PairDailyLimit);
         }
         _feedSeq = Math.Max(_feedSeq, feed.Seq);
