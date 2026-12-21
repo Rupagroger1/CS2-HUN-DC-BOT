@@ -365,7 +365,7 @@ const data = new SlashCommandBuilder()
   .addSubcommandGroup((group) => group
     .setName('arena')
     .setNameLocalization('hu', 'aréna')
-    .setDescription('Az 1v1 aréna: nyitás, verseny, ELO-nullázás és az ELO-magyarázat.')
+    .setDescription('Az 1v1 aréna: nyitás, verseny, ELO-nullázás (mindenki vagy egy játékos) és az ELO-magyarázat.')
     .addSubcommand((sub) => sub
       .setName('verseny-felhivas')
       .setNameLocalization('hu', 'verseny-felhívás')
@@ -376,6 +376,16 @@ const data = new SlashCommandBuilder()
       .setName('elo-nullazas')
       .setNameLocalization('hu', 'elo-nullázás')
       .setDescription('Mindenki ELO-jának nullázása (0 ELO, 0–0, Silver I), megerősítés után.'))
+    .addSubcommand((sub) => sub
+      .setName('jatekos-nullazas')
+      .setNameLocalization('hu', 'játékos-nullázás')
+      .setDescription('Egy játékos ELO-jának nullázása (pl. csalás miatt) és privát figyelmeztetése, megerősítés után.')
+      .addStringOption((option) => option.setName('jatekos').setNameLocalization('hu', 'játékos')
+        .setDescription('A játékos (keress a nevére, a Discord-nevére vagy a SteamID-jére).').setRequired(true).setAutocomplete(true))
+      .addBooleanOption((option) => option.setName('figyelmeztetes').setNameLocalization('hu', 'figyelmeztetés')
+        .setDescription('Privát figyelmeztetés neki, hogy ha folytatja, kitiltjuk (alapból igen).'))
+      .addStringOption((option) => option.setName('indok')
+        .setDescription('Az indok a figyelmeztetésben és a naplóban (alapból: csalás).').setMaxLength(300)))
     .addSubcommand((sub) => sub
       .setName('elo-magyarazat')
       .setNameLocalization('hu', 'elo-magyarázat')
@@ -445,9 +455,9 @@ async function autocomplete(interaction) {
   const key = commandKey(interaction);
   let choices = [];
   try {
-    choices = key?.startsWith('nyeremenyjatek ')
-      ? await giveawayTools.autocomplete(interaction, key)
-      : await moderation.autocomplete(interaction, key);
+    if (key === 'arena jatekos-nullazas') choices = await arenaTools.autocomplete(interaction);
+    else if (key?.startsWith('nyeremenyjatek ')) choices = await giveawayTools.autocomplete(interaction, key);
+    else choices = await moderation.autocomplete(interaction, key);
   } catch (error) {
     if (!isIgnorable(error)) console.warn(`/admin ${key} autocomplete hiba: ${error.message}`);
   }
