@@ -86,9 +86,9 @@
   </script>
   <script src="/boot.js?v=fe5e2d3df6"></script>
   <link rel="stylesheet" href="/styles.css?v=09f570d2d0">
-  <link rel="stylesheet" href="/home.css?v=cf7e853a9e">
-  <link rel="stylesheet" href="/season.css?v=edcafa902b">
-  <script src="/site.js?v=5ff4e9df0f" defer></script>
+  <link rel="stylesheet" href="/home.css?v=33c0e54b61">
+  <link rel="stylesheet" href="/season.css?v=a60dc256ff">
+  <script src="/site.js?v=27eaa2ee70" defer></script>
 </head>
 <body class="page-home">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -170,26 +170,28 @@
   <!-- /layout:topbar -->
 
   <main id="top">
-    <!-- A nyitó rész (2026. decemberi áttervezés, a tulajdonos leírása alapján): balra a cím, a két fő gomb és a számok,
-         jobbra két élő kártya (Közösség, 1v1 Aréna). Telefonon a sorrend: cím → szöveg → gombok → számok → Közösség → Aréna.
-         Minden szám a site.js élő adatából jön (/api/stats, 30 mp-enként: renderHome), beégetett szám nincs. -->
-    <section class="hh" aria-labelledby="hh-title">
-      <div class="hh__bg" aria-hidden="true">
-        <img class="hh__smoke" src="/img/smoke-mono.webp?v=7a19f0f1f8" alt="" fetchpriority="high" decoding="async">
-        <i class="hh__tint"></i>
-        <i class="hh__blade"></i>
-        <i class="hh__fade"></i>
+    <!-- A főoldal (2026-12-21, második áttervezés: „modern, prémium, letisztult”). Nyitó rész: balra a cím, a két fő gomb és
+         a számok, jobbra egy élő panel két részre osztva (Közösség, 1v1 Aréna). Telefonon egy hasáb, ugyanebben a sorrendben.
+         Minden szám a site.js élő adatából jön (/api/stats, 30 mp-enként: renderHome), beégetett szám nincs.
+         A nyitóanimáció egyszeri, csak transform és opacity (home.css, .hx). -->
+    <section class="hx" aria-labelledby="hx-title">
+      <div class="hx__bg" aria-hidden="true">
+        <img class="hx__smoke" src="/img/smoke-mono.webp?v=7a19f0f1f8" alt="" fetchpriority="high" decoding="async">
+        <i class="hx__grid"></i>
+        <i class="hx__glow"></i>
+        <i class="hx__blade"></i>
+        <i class="hx__fade"></i>
       </div>
-      <div class="container hh__grid">
-        <div class="hh__copy">
-          <p class="hlabel hlabel--red">Magyarország legnagyobb és legaktívabb CS2-közössége</p>
-          <h1 class="hh__title" id="hh-title">CS2 <em>HUN</em></h1>
-          <p class="hh__lead">Csapattársak a nap bármelyik órájában a Discordon, és párbajok egy az egy ellen a saját 1v1 Aréna szerverünkön. Magyarul, ingyen.</p>
-          <div class="hbtns">
+      <div class="container hx__inner">
+        <div class="hx__copy">
+          <p class="hx__eyebrow hx-in" data-i="0"><i class="hx__eyebrow-dot" aria-hidden="true"></i>Magyarország legnagyobb CS2-közössége</p>
+          <h1 class="hx__title" id="hx-title"><span class="hx__line"><span class="hx-up" data-i="1">CS2</span></span> <span class="hx__line"><em class="hx-up" data-i="2">HUN</em></span></h1>
+          <p class="hx__lead hx-in" data-i="3">Csapattársak a nap bármelyik órájában a Discordon, és párbajok egy az egy ellen a saját 1v1 Aréna szerverünkön. Magyarul, ingyen.</p>
+          <div class="hbtns hx-in" data-i="4">
             <a class="hbtn hbtn--red" href="/discord?src=home-hero" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
             <a class="hbtn hbtn--line" href="/1v1">Belépés az arénába<svg class="icon hbtn__arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           </div>
-          <dl class="hnums">
+          <dl class="hnums hx-in" data-i="5">
             <div><dt>tag</dt><dd data-stat="members">–</dd></div>
             <div><dt>üzenet ma</dt><dd data-stat="messagesToday">–</dd></div>
             <div><dt>hangban</dt><dd data-stat="voiceNow">–</dd></div>
@@ -197,7 +199,7 @@
           </dl>
         </div>
 
-        <div class="hh__cards">
+        <div class="hlive hx-rise" data-i="3">
           <article class="hcard hcard--community" aria-labelledby="hc-community" data-home-community data-state="loading">
             <header class="hcard__head">
               <h2 class="hlabel hcard__label" id="hc-community"><svg class="icon hcard__icon" aria-hidden="true"><use href="#i-users"/></svg>Közösség · Discord</h2>
@@ -209,7 +211,7 @@
             </ul>
             <footer class="hcard__foot">
               <p class="hcard__lfg" data-home-lfg>&nbsp;</p>
-              <a class="hlink" href="/kozosseg">Közösség megnyitása<span aria-hidden="true"> →</span></a>
+              <a class="hlink" href="/kozosseg">Közösség<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
             </footer>
           </article>
 
@@ -226,6 +228,7 @@
               <!-- A szerver címe kiemelve (a tulajdonos kérése, 2026-12-01: az 1v1 Aréna IP-címét kell promózni); a site.js a
                    pillanatképből frissíti (data-arena-address), JavaScript nélkül is látszik. Kattintásra a vágólapra másol. -->
               <button class="hconnect" type="button" data-arena-copy data-copy-ms="2000" aria-label="A connect parancs másolása">
+                <svg class="icon hconnect__term" aria-hidden="true"><use href="#i-terminal"/></svg>
                 <span class="hconnect__text" data-arena-address>connect 136.243.151.176:60500</span>
                 <svg class="icon hconnect__copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon hconnect__done" aria-hidden="true"><use href="#i-check"/></svg>
@@ -236,62 +239,67 @@
           </article>
         </div>
       </div>
+      <a class="hx__scroll hx-in" data-i="7" href="#projektek" aria-label="Tovább: a CS2 HUN három projektje"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></a>
     </section>
 
-    <!-- A márka három projektje. -->
-    <section class="heco" id="projektek" aria-labelledby="eco-title">
+    <!-- A márka három projektje: egy nagy (Közösség) és két kisebb kártya. -->
+    <section class="hsec heco" id="projektek" aria-labelledby="eco-title">
       <div class="container">
-        <header class="heco__head" data-reveal>
-          <p class="hlabel hlabel--red">Egy márka · három projekt</p>
-          <h2 class="heco__title" id="eco-title">Ez a <em>CS2 HUN.</em></h2>
+        <header class="hsec__head" data-reveal>
+          <p class="hkicker">Egy márka · három projekt</p>
+          <h2 class="hsec__title" id="eco-title">Ez a <em>CS2 HUN.</em></h2>
+          <p class="hsec__lead">Egy közösség, egy saját bot és egy saját szerver. Mind ingyenes, mind magyar, és mind nektek készül.</p>
         </header>
         <ol class="heco__list">
-          <li data-reveal>
+          <li class="heco__cell heco__cell--main" data-reveal>
             <a class="heco__item" href="/kozosseg">
-              <span class="heco__n">01</span>
-              <span class="hlabel heco__type">Discord-közösség</span>
+              <svg class="icon heco__art" aria-hidden="true"><use href="#i-users"/></svg>
+              <span class="heco__top"><span class="heco__n">01</span><span class="heco__type">Discord-közösség</span></span>
+              <span class="heco__meta"><span><b data-stat="members">–</b>tag</span><span><b data-stat="online">–</b>online most</span></span>
               <h3 class="heco__name">Counter-Strike 2 Hungary</h3>
               <p>Csapattársak a nap bármelyik órájában Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz (Rush) és Faceithez, közösségi programok, CS2-hírek magyarul.</p>
               <span class="heco__go">A közösség<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
             </a>
           </li>
-          <li data-reveal>
+          <li class="heco__cell" data-reveal>
             <a class="heco__item" href="/kozosseg#bot">
-              <span class="heco__n">02</span>
-              <span class="hlabel heco__type">Saját Discord-bot</span>
+              <svg class="icon heco__art" aria-hidden="true"><use href="#i-zap"/></svg>
+              <span class="heco__top"><span class="heco__n">02</span><span class="heco__type">Saját Discord-bot</span></span>
               <h3 class="heco__name">CS2 HUN bot</h3>
               <p>Csapatkereső, 1v1 kihívások kreditre, szintek és rangok, kredit és ládanyitás, a szerver védelme – kizárólag a közösségnek fejlesztve.</p>
               <span class="heco__go">A bot funkciói<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
             </a>
           </li>
-          <li data-reveal>
+          <li class="heco__cell" data-reveal>
             <a class="heco__item" href="/1v1">
-              <span class="heco__n">03</span>
-              <span class="hlabel heco__type">Saját CS2-szerver</span>
+              <svg class="icon heco__art" aria-hidden="true"><use href="#i-crosshair"/></svg>
+              <span class="heco__top"><span class="heco__n">03</span><span class="heco__type">Saját CS2-szerver</span></span>
               <h3 class="heco__name">1v1 Aréna</h3>
               <p>Párbajok egy az egy ellen, egyszerre több arénában: ELO-pont minden győzelemért, élő toplista, CS2-rangok és saját skinek.</p>
               <span class="heco__go">A szerver<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
             </a>
           </li>
         </ol>
+      </div>
+    </section>
 
-        <!-- Támogatás (a tulajdonos kérésére jól látható helyen, 2026-11-15): a /tamogatas oldal írja le (Patreon, köszönetként
-             VIP). A VIP előnyei a bot köszönőüzenetének listája (src/services/vipWelcome.js, VIP_PERKS). -->
-        <aside class="hsupport" aria-labelledby="support-title" data-reveal>
+    <!-- Támogatás (a tulajdonos kérésére jól látható helyen, 2026-11-15): a /tamogatas oldal írja le (Patreon, köszönetként
+         VIP). A VIP előnyei a bot köszönőüzenetének listája (src/services/vipWelcome.js, VIP_PERKS). -->
+    <section class="hsec hsec--tight" aria-labelledby="support-title">
+      <div class="container">
+        <aside class="hsupport" data-reveal>
           <div class="hsupport__copy">
-            <p class="hlabel hlabel--red">Támogatás</p>
+            <p class="hkicker">Támogatás</p>
             <h2 class="hsupport__title" id="support-title">Támogasd a <em class="nowrap">CS2 HUN-t.</em></h2>
             <p>A CS2 Hungary ingyenes, és az is marad. A játékszerver, a bot és a weboldal viszont havonta pénzbe kerül: ha szeretnéd, támogathatsz minket havonta a Patreonon (köszönetként VIP-et adunk, játékbeli előny nélkül), egyszer, bármekkora összeggel, vagy akár egy skinnel.</p>
-          </div>
-          <div class="hsupport__side">
-            <ul class="hsupport__perks">
-              <li><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Foglalt hely telt háznál</li>
-              <li><svg class="icon icon--fill" aria-hidden="true"><use href="#i-star"/></svg>[★ VIP] címke a szerveren</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>VIP jelvény a weboldalon</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg>Saját VIP hangszoba</li>
-            </ul>
             <a class="hbtn hbtn--line" href="/tamogatas"><svg class="icon icon--fill hsupport__heart" aria-hidden="true"><use href="#i-heart"/></svg>Támogatás</a>
           </div>
+          <ul class="hsupport__perks" aria-label="A VIP előnyei">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span>Foglalt hely telt háznál</span></li>
+            <li><svg class="icon icon--fill" aria-hidden="true"><use href="#i-star"/></svg><span>[★ VIP] címke a szerveren</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg><span>VIP jelvény a weboldalon</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg><span>Saját VIP hangszoba</span></li>
+          </ul>
         </aside>
       </div>
     </section>
@@ -300,7 +308,8 @@
     <section class="hcta" aria-labelledby="cta-title">
       <div class="container">
         <div class="hcta__box" data-reveal>
-          <i class="hcta__blade" aria-hidden="true"></i>
+          <i class="hcta__glow" aria-hidden="true"></i>
+          <p class="hkicker hkicker--center">Csatlakozz</p>
           <h2 class="hcta__title" id="cta-title">Soha többé <em>egyedül.</em></h2>
           <p class="hcta__lead">Lépj be, írd be a /csapattárs parancsot, és a bot már ott is van. A csapattársad valószínűleg már online.</p>
           <div class="hbtns hbtns--center">

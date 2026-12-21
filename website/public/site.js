@@ -319,13 +319,13 @@
     letItSnow();
   }
 
-  // Egyszeri, rövid hóesés a három fő oldal nyitóképén (főoldal, 1v1, Community). Kevés, kicsi pehely; mind csak transform
+  // Egyszeri, rövid hóesés az 1v1 és a Community nyitóképén (a főoldalon nincs, a tulajdonos kérése, 2026-12-21). Kevés, kicsi pehely; mind csak transform
   // és opacity animál (a videokártya futtatja), a nagyobb pehely közelebb van: fényesebb és gyorsabb. Legfeljebb 9 mp,
   // utána a réteg el is tűnik (az akadásmentességi szabály: betöltés után 9 mp-cel semmi nem fut). Kikapcsolt mozgásnál és
   // prefers-reduced-motion mellett nincs. A stílus a season.css-ben (.snow).
   function letItSnow() {
     if (root.dataset.motion === 'off' || root.dataset.calm === 'on') return;
-    const hero = $('.hh, .ahero, .cx-hero');
+    const hero = $('.ahero, .cx-hero');
     if (!hero) return;
     const layer = el('div', 'snow');
     layer.setAttribute('aria-hidden', 'true');

@@ -1,22 +1,30 @@
-/* A főoldal (/) – 2026. decemberi áttervezés (a tulajdonos leírása alapján).
-   Kéthasábos nyitó rész: balra a cím, a két fő gomb és a számok, jobbra két élő kártya (Közösség, 1v1 Aréna). Alatta
-   „Ez a CS2 HUN.” (a márka három projektje), a támogatás-sáv és a záró felhívás. Csak sötét téma.
+/* A főoldal (/) – 2026-12-21, második áttervezés (a tulajdonos kérése: „modern, prémium, letisztult, menő átmenetekkel,
+   de ne legyen sok”).
+   Nyitó rész (.hx): balra a cím, a két fő gomb és a számok, jobbra egy élő panel (Közösség + 1v1 Aréna). Alatta a márka
+   három projektje (egy nagy és két kisebb kártya), a támogatás és a záró felhívás. Csak sötét téma.
    A tartalom színei a saját tokenjeiből jönnek (oklch, a main-en). A felső sáv és a lábléc szándékosan a közös
    (styles.css, scripts/layout.mjs) – a tulajdonos kérése, 2026-12-21: a fejléc minden oldalon egyforma legyen.
-   Animáció csak transform és opacity (README, Akadásmentesség); folyamatosan nem fut semmi. */
+   Mozgás (README, Akadásmentesség): csak transform és opacity; egyszeri nyitóanimáció (kb. 1,2 mp), egyszeri beúszás
+   görgetéskor, rámutatás. Folyamatosan nem fut semmi, nincs backdrop-filter, nincs fixed háttér. */
 
 .page-home main {
   --h-bg: oklch(0.13 0.006 285);
+  --h-bg-2: oklch(0.155 0.007 285);
   --h-text: oklch(0.97 0.002 285);
-  --h-card: oklch(0.175 0.007 285);
-  --h-mute: oklch(0.76 0.01 285);
-  --h-track: oklch(0.2 0.007 285);
-  --h-border: oklch(1 0 0 / 11%);
+  --h-card: oklch(0.17 0.007 285);
+  --h-card-2: oklch(0.2 0.008 285);
+  --h-mute: oklch(0.74 0.01 285);
+  --h-dim: oklch(0.6 0.01 285);
+  --h-track: oklch(0.23 0.008 285);
+  --h-border: oklch(1 0 0 / 9%);
+  --h-border-2: oklch(1 0 0 / 16%);
   --h-red: oklch(0.6 0.225 22);
   --h-red-2: oklch(0.69 0.2 18);
+  --h-red-soft: oklch(0.6 0.225 22 / 14%);
   --h-green: oklch(0.8 0.19 150);
   --h-gold: oklch(0.87 0.13 90);
-  --h-shadow: 0 12px 40px -12px oklch(0.6 0.225 22 / 70%);
+  --h-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --h-radius: 18px;
 
   /* A közös tokenek a főoldal tartalmában (a felső sáv és a lábléc a többi oldaléval azonos marad). */
   --bg: var(--h-bg);
@@ -25,7 +33,7 @@
   --panel-2: var(--h-card);
   --surface: var(--h-track);
   --line: var(--h-border);
-  --line-2: oklch(1 0 0 / 18%);
+  --line-2: var(--h-border-2);
   --text: var(--h-text);
   --text-2: var(--h-mute);
   --mute: var(--h-mute);
@@ -40,32 +48,51 @@
   background: var(--h-bg);
 }
 
-/* --- Közös elemek ------------------------------------------------------------------------------------------- */
-
-/* Címke: Saira Condensed, 14px, 20px sormagasság, 0.12em betűköz, nagybetűs. (A Saira Condensed 600-as és 900-as
-   vastagságban van meg saját tárhelyen; a 700 helyett a 600-as fut, hogy ne ugorjon 900-ra.) */
-.hlabel {
-  margin: 0;
-  font: 600 14px/20px var(--display);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--h-mute);
-}
-
-.hlabel--red {
-  color: var(--h-red-2);
-}
-
 .page-home main em {
   font-style: normal;
   color: var(--h-red-2);
 }
 
-/* Gombok: 52px magas, 18px, nagybetűs, 0.05em betűköz, 6px lekerekítés. */
+/* --- Közös elemek ------------------------------------------------------------------------------------------- */
+
+/* Címke: Saira Condensed 600 (a 700 helyett, lásd a betűkészletet), nagybetűs, széles betűköz. */
+.hlabel {
+  margin: 0;
+  font: 600 13px/20px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--h-mute);
+}
+
+/* Szakaszcímke: rövid piros vonal + piros felirat. */
+.hkicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font: 600 13px/20px var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--h-red-2);
+}
+
+.hkicker::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+}
+
+.hkicker--center {
+  justify-content: center;
+}
+
+/* Gombok: 52px magas, 10px lekerekítés. A kiemelés egy előre megrajzolt réteg (::before) átlátszósága. */
 .hbtns {
   display: grid;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 36px;
 }
 
 @media (min-width: 640px) {
@@ -87,15 +114,15 @@
   justify-content: center;
   gap: 10px;
   height: 52px;
-  padding: 0 24px;
+  padding: 0 26px;
   border: 1px solid transparent;
-  border-radius: 6px;
-  font: 600 18px/1 var(--display);
-  letter-spacing: 0.05em;
+  border-radius: 10px;
+  font: 600 17px/1 var(--display);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--h-text);
-  transition: border-color 0.2s, color 0.2s;
+  transition: transform 0.3s var(--h-ease), border-color 0.2s;
 }
 
 .hbtn::before {
@@ -105,7 +132,16 @@
   z-index: -1;
   border-radius: inherit;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.25s;
+}
+
+.hbtn:hover,
+.hbtn:focus-visible {
+  transform: translateY(-2px);
+}
+
+.hbtn:active {
+  transform: translateY(0);
 }
 
 .hbtn:hover::before,
@@ -119,40 +155,46 @@
 }
 
 .hbtn__arrow {
-  transition: transform 0.25s var(--ease);
+  transition: transform 0.3s var(--h-ease);
 }
 
 .hbtn:hover .hbtn__arrow {
   transform: translateX(4px);
 }
 
+/* A fő gomb: zászlóvörös töltés, felül halvány fénycsík, alatta statikus piros árnyék. */
 .hbtn--red {
   color: #fff;
-  background: var(--h-red);
-  box-shadow: var(--h-shadow);
+  background:
+    linear-gradient(180deg, oklch(1 0 0 / 14%), oklch(1 0 0 / 0%) 55%),
+    var(--h-red);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 22%),
+    0 14px 36px -14px oklch(0.6 0.225 22 / 80%);
 }
 
 .hbtn--red::before {
-  background: var(--h-red-2);
+  background:
+    linear-gradient(180deg, oklch(1 0 0 / 18%), oklch(1 0 0 / 0%) 60%),
+    var(--h-red-2);
 }
 
 .hbtn--line {
-  border-color: oklch(0.97 0.002 285 / 25%);
-  background: oklch(0.13 0.006 285 / 40%);
-  backdrop-filter: blur(8px);
+  border-color: var(--h-border-2);
+  background: oklch(1 0 0 / 3%);
 }
 
 .hbtn--line:hover,
 .hbtn--line:focus-visible {
-  border-color: oklch(0.97 0.002 285 / 55%);
+  border-color: oklch(1 0 0 / 34%);
 }
 
 .hbtn--line::before {
-  background: oklch(1 0 0 / 5%);
+  background: oklch(1 0 0 / 6%);
 }
 
 .hbtn--outline {
-  border-color: var(--h-border);
+  border-color: var(--h-border-2);
 }
 
 .hbtn--outline:hover,
@@ -165,8 +207,8 @@
 }
 
 .hbtn--sm {
-  height: 40px;
-  font-size: 16px;
+  height: 42px;
+  font-size: 15px;
 }
 
 .hbtn--sm .icon {
@@ -177,152 +219,217 @@
 .hbtn:focus-visible,
 .hlink:focus-visible,
 .hconnect:focus-visible,
-.heco__item:focus-visible {
+.heco__item:focus-visible,
+.hx__scroll:focus-visible {
   outline: 2px solid var(--h-red-2);
   outline-offset: 3px;
 }
 
 .hlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font: 600 14px/20px var(--body);
-  color: var(--h-red-2);
+  color: var(--h-text);
   white-space: nowrap;
 }
 
-.hlink:hover {
-  color: var(--h-text);
+.hlink .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--h-red-2);
+  transition: transform 0.3s var(--h-ease);
+}
+
+.hlink:hover .icon {
+  transform: translateX(3px);
 }
 
 /* --- Nyitó rész ------------------------------------------------------------------------------------------- */
 
-.hh {
+.hx {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-block: calc(var(--nav-h) + 48px) 48px;
+  padding: calc(var(--nav-h) + 48px) 0 64px;
 }
 
-@media (min-width: 640px) {
-  .hh {
-    padding-block: calc(var(--nav-h) + 64px) 64px;
+@media (min-width: 1100px) {
+  .hx {
+    display: flex;
+    align-items: center;
+    min-height: min(100svh, 940px);
+    padding: calc(var(--nav-h) + 56px) 0 96px;
   }
 }
 
-@media (min-width: 1024px) {
-  .hh {
-    padding-block: calc(var(--nav-h) + 80px) 80px;
-  }
-}
-
-.hh__bg {
+.hx__bg {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
 }
 
-.hh__smoke {
+.hx__bg > * {
   position: absolute;
   inset: 0;
-  width: 100%;
+}
+
+/* A fekete-fehér füst csak halványan, jobbra, a bal szél felé elhalványulva. */
+.hx__smoke {
+  left: auto;
+  width: 78%;
   height: 100%;
-  max-width: none;
   object-fit: cover;
-  opacity: 0.3;
+  opacity: 0.28;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%);
+  mask-image: linear-gradient(90deg, transparent, #000 45%);
 }
 
-.hh__tint,
-.hh__fade,
-.hh__blade {
-  position: absolute;
-  display: block;
+/* Finom 72px-es vonalrács, középről kifelé elhalványulva. */
+.hx__grid {
+  background-image:
+    linear-gradient(oklch(1 0 0 / 4.5%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 4.5%) 1px, transparent 1px);
+  background-size: 72px 72px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(70% 70% at 60% 35%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(70% 70% at 60% 35%, #000 10%, transparent 75%);
 }
 
-.hh__tint {
-  inset: 0;
-  background: linear-gradient(90deg, var(--h-bg), oklch(0.13 0.006 285 / 85%), oklch(0.6 0.225 22 / 25%));
+/* Piros derengés a panel mögött és egy halványabb a cím fölött. */
+.hx__glow {
+  background:
+    radial-gradient(38% 46% at 78% 42%, oklch(0.6 0.225 22 / 26%), transparent 70%),
+    radial-gradient(30% 34% at 12% 20%, oklch(0.6 0.225 22 / 9%), transparent 70%);
 }
 
-.hh__fade {
-  inset: auto 0 0;
-  height: 160px;
-  background: linear-gradient(to bottom, oklch(0.13 0.006 285 / 0%), var(--h-bg));
-}
-
-/* A piros penge (1024px felett): 2px széles, a rész 120%-a magas, 11 fokkal döntve. Nem a képernyő 55%-ánál áll (ott
-   szélességtől függően átvágta a számsor vonalát és a Közösség kártya sarkát), hanem a két hasáb közti réshez igazítva:
-   a számsor vonala után halad el, és a kártyák mögött sarkaiktól távol vág át (minden szélességen mérve, 1024–2400 px). A tartalom jobb széle:
-   min(100% - gutter, 50% + 620px); a jobb hasáb 480px, a rés 64px. */
-.hh__blade {
+/* A márka pengéje: vékony ferde fényvonal (csak széles képernyőn). */
+.hx__blade {
   display: none;
 }
 
-@media (min-width: 1024px) {
-  .hh__blade {
+@media (min-width: 1100px) {
+  .hx__blade {
     display: block;
-    left: calc(min(100% - var(--gutter), 50% + 620px) - 480px - 32px + 68px);
+    left: 58%;
+    right: auto;
+    width: 1px;
     top: -10%;
-    width: 2px;
-    height: 120%;
-    /* A teteje átlátszó a felső sáv magasságáig, hogy ne vágja át a fejléc gombjait. */
-    background: linear-gradient(to bottom, transparent 16%, var(--h-red-2) 26%, var(--h-red) 82%, transparent);
-    box-shadow: 0 0 24px oklch(0.6 0.225 22 / 80%);
-    transform: rotate(11deg);
+    bottom: -10%;
+    background: linear-gradient(180deg, transparent, oklch(0.69 0.2 18 / 55%) 40%, oklch(0.69 0.2 18 / 10%) 85%, transparent);
+    transform: rotate(12deg);
   }
 }
 
-.hh__grid {
-  position: relative;
-  z-index: 1;
+.hx__fade {
+  top: auto;
+  height: 40%;
+  background: linear-gradient(180deg, transparent, var(--h-bg));
+}
+
+.hx__inner {
   display: grid;
-  gap: 40px;
+  gap: 48px;
+  width: 100%;
 }
 
-@media (min-width: 1024px) {
-  .hh__grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
-    gap: 64px;
+@media (min-width: 1100px) {
+  .hx__inner {
+    grid-template-columns: minmax(0, 1fr) 440px;
     align-items: center;
-  }
-}
-
-.hh__copy {
-  min-width: 0;
-}
-
-.hh__title {
-  margin: 12px 0 0;
-  font: 900 88px/0.85 var(--display);
-  letter-spacing: 0;
-  text-transform: uppercase;
-  color: var(--h-text);
-}
-
-@media (min-width: 640px) {
-  .hh__title {
-    font-size: 144px;
+    gap: 64px;
   }
 }
 
 @media (min-width: 1280px) {
-  .hh__title {
-    font-size: 176px;
+  .hx__inner {
+    grid-template-columns: minmax(0, 1fr) 460px;
+    gap: 96px;
   }
 }
 
-.hh__lead {
-  max-width: 576px;
+.hx__copy {
+  min-width: 0;
+}
+
+.hx__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 14px 7px 12px;
+  border: 1px solid var(--h-border-2);
+  border-radius: 999px;
+  background: oklch(1 0 0 / 3%);
+  font: 600 12px/16px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--h-text);
+}
+
+.hx__eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--h-red-2);
+  box-shadow: 0 0 0 4px oklch(0.69 0.2 18 / 18%);
+}
+
+.hx__title {
   margin: 24px 0 0;
-  font: 400 18px/1.6 var(--body);
+  font: 900 clamp(84px, 19vw, 132px)/0.86 var(--display);
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+  color: var(--h-text);
+}
+
+@media (min-width: 1100px) {
+  .hx__title {
+    font-size: clamp(132px, 12vw, 176px);
+  }
+}
+
+/* Soronként maszk: a szó alulról csúszik be a saját sávjába (transform). */
+.hx__line {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.04em 0.02em 0.02em;
+  margin: -0.04em -0.02em -0.02em;
+  vertical-align: bottom;
+}
+
+.hx__line > * {
+  display: inline-block;
+}
+
+.hx__title em {
+  background: linear-gradient(180deg, var(--h-red-2) 10%, var(--h-red) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hx__lead {
+  max-width: 34em;
+  margin: 28px 0 0;
+  font: 400 17px/1.65 var(--body);
   color: var(--h-mute);
 }
 
-/* Számsor: telefonon 2, 640px felett 4 oszlop. */
+@media (min-width: 640px) {
+  .hx__lead {
+    font-size: 18px;
+  }
+}
+
+/* Számsor: négy szám, vékony elválasztókkal. */
 .hnums {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 16px;
-  margin: 40px 0 0;
-  padding-top: 24px;
+  gap: 24px 0;
+  margin: 48px 0 0;
+  padding-top: 28px;
   border-top: 1px solid var(--h-border);
 }
 
@@ -335,44 +442,105 @@
 .hnums > div {
   display: flex;
   flex-direction: column-reverse;
+  gap: 6px;
   min-width: 0;
+  padding-right: 16px;
+}
+
+@media (min-width: 640px) {
+  .hnums > div + div {
+    padding-left: 20px;
+    border-left: 1px solid var(--h-border);
+  }
 }
 
 .hnums dd {
   margin: 0;
-  font: 900 36px/1 var(--display);
+  font: 900 clamp(32px, 4vw, 40px)/1 var(--display);
   color: var(--h-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .hnums dt {
-  margin-top: 6px;
-  font: 400 14px/20px var(--body);
+  font: 400 14px/18px var(--body);
   color: var(--h-mute);
 }
 
-/* --- Élő kártyák -------------------------------------------------------------------------------------------- */
+/* Lefelé mutató kör (csak széles képernyőn). */
+.hx__scroll {
+  display: none;
+}
 
-.hh__cards {
-  display: grid;
-  gap: 16px;
+@media (min-width: 1100px) and (min-height: 760px) {
+  .hx__scroll {
+    position: absolute;
+    left: 50%;
+    bottom: 28px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    border: 1px solid var(--h-border-2);
+    border-radius: 50%;
+    color: var(--h-mute);
+    transition: transform 0.3s var(--h-ease), border-color 0.2s, color 0.2s;
+  }
+
+  .hx__scroll:hover {
+    transform: translateY(3px);
+    border-color: oklch(1 0 0 / 34%);
+    color: var(--h-text);
+  }
+
+  .hx__scroll .icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* --- Élő panel ---------------------------------------------------------------------------------------------- */
+
+/* Egy panel, két rész. Keret: színátmenetes szegély (felül világosabb), belül tömör háttér; nincs elmosás. */
+.hlive {
+  position: relative;
   min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--h-radius);
+  background:
+    linear-gradient(180deg, oklch(0.185 0.008 285), oklch(0.155 0.007 285)) padding-box,
+    linear-gradient(180deg, oklch(1 0 0 / 20%), oklch(1 0 0 / 6%) 40%, oklch(0.6 0.225 22 / 30%)) border-box;
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 4%) inset,
+    0 40px 80px -40px oklch(0 0 0 / 90%),
+    0 30px 90px -50px oklch(0.6 0.225 22 / 50%);
+}
+
+/* Felső fénycsík a panel tetején. */
+.hlive::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, oklch(0.69 0.2 18 / 90%), transparent);
 }
 
 .hcard {
   min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--h-border);
-  border-radius: 12px;
-  background: oklch(0.175 0.007 285 / 85%);
-  backdrop-filter: blur(12px);
+  padding: 22px 20px;
 }
 
 @media (min-width: 640px) {
   .hcard {
-    padding: 24px;
+    padding: 26px 28px;
   }
+}
+
+.hcard + .hcard {
+  border-top: 1px solid var(--h-border);
 }
 
 .hcard__head {
@@ -390,44 +558,48 @@
 }
 
 .hcard__icon {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   color: var(--h-red-2);
 }
 
-/* Kapszula: címke stílus 12px-en, szegéllyel, 8px-es pöttyel. */
+/* Állapotkapszula: pötty + felirat. */
 .hpill {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  height: 26px;
+  gap: 7px;
+  height: 24px;
   padding: 0 10px;
   border: 1px solid var(--h-border);
   border-radius: 999px;
-  font: 600 12px/1 var(--display);
-  letter-spacing: 0.12em;
+  background: oklch(1 0 0 / 3%);
+  font: 600 11px/1 var(--display);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--h-mute);
   white-space: nowrap;
 }
 
 .hpill__dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--h-mute);
   opacity: 0.6;
 }
 
 .hpill.is-live {
+  border-color: oklch(0.8 0.19 150 / 28%);
+  background: oklch(0.8 0.19 150 / 8%);
   color: var(--h-text);
 }
 
 .hpill.is-live .hpill__dot {
   background: var(--h-green);
   opacity: 1;
-  box-shadow: 0 0 8px oklch(0.8 0.19 150 / 70%);
+  box-shadow: 0 0 0 3px oklch(0.8 0.19 150 / 20%);
 }
 
 .hcard__big {
@@ -435,18 +607,18 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  margin: 16px 0 0;
+  margin: 14px 0 0;
 }
 
 .hcard__big b {
-  font: 900 60px/1 var(--display);
+  font: 900 56px/1 var(--display);
   color: var(--h-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .hcard__big span {
-  font: 400 16px/1.4 var(--body);
+  font: 400 15px/1.4 var(--body);
   color: var(--h-mute);
 }
 
@@ -456,18 +628,18 @@
   color: var(--h-mute);
 }
 
-/* Hangszobák: név (104px) | sáv | „10 fő” (48px, jobbra zárt). */
+/* Hangszobák: név | sáv | „10 fő”. */
 .hvoice {
   display: grid;
   gap: 10px;
-  margin: 20px 0 0;
+  margin: 18px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .hvoice__row {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) 48px;
+  grid-template-columns: 96px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 12px;
   font: 400 14px/20px var(--body);
@@ -481,7 +653,7 @@
 }
 
 .hvoice__track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: var(--h-track);
   overflow: hidden;
@@ -491,7 +663,8 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--h-red);
+  background: linear-gradient(90deg, var(--h-red), var(--h-red-2));
+  transform-origin: left center;
 }
 
 .hvoice__n {
@@ -507,9 +680,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--h-border);
+  margin-top: 18px;
 }
 
 .hcard__lfg {
@@ -525,17 +696,17 @@
 
 /* Toplista első 3 helye: helyezés | név + rang | ELO. */
 .htop {
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .htop__row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  padding: 9px 0;
   border-top: 1px solid var(--h-border);
 }
 
@@ -544,8 +715,8 @@
 }
 
 .htop__rank {
-  font: 900 20px/1 var(--display);
-  color: var(--h-mute);
+  font: 900 18px/1 var(--display);
+  color: var(--h-dim);
 }
 
 .htop__row:first-child .htop__rank {
@@ -581,11 +752,11 @@ a.htop__name:hover {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--h-mute);
+  color: var(--h-dim);
 }
 
 .htop__elo {
-  font: 600 18px/1 var(--display);
+  font: 600 17px/1 var(--display);
   color: var(--h-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -593,43 +764,43 @@ a.htop__name:hover {
 
 .htop__elo small {
   margin-left: 4px;
-  font: 600 11px/1 var(--display);
-  letter-spacing: 0.1em;
-  color: var(--h-mute);
+  font: 600 10px/1 var(--display);
+  letter-spacing: 0.12em;
+  color: var(--h-dim);
 }
 
 .hcard__actions {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--h-border);
 }
 
-/* A connect parancs gombként: arany szöveg, 40%-os arany szegély, kódbetű; kattintásra másol, az ikon 2 mp-re pipa. */
+
+/* A connect parancs gombként: arany kódbetű, halvány arany keret; kattintásra másol, az ikon 2 mp-re pipa. */
 .hconnect {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 14px;
-  border: 1px solid oklch(0.87 0.13 90 / 40%);
-  border-radius: 6px;
-  background: oklch(0.87 0.13 90 / 6%);
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid oklch(0.87 0.13 90 / 26%);
+  border-radius: 10px;
+  background: oklch(0.87 0.13 90 / 5%);
   color: var(--h-gold);
-  font: 400 14px/20px var(--mono);
+  font: 400 13px/20px var(--mono);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.2s;
 }
 
 .hconnect:hover {
-  border-color: oklch(0.87 0.13 90 / 70%);
+  border-color: oklch(0.87 0.13 90 / 60%);
 }
 
 .hconnect__text {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -637,8 +808,13 @@ a.htop__name:hover {
 }
 
 .hconnect .icon {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.hconnect__term {
+  opacity: 0.6;
 }
 
 .hconnect__done,
@@ -654,86 +830,232 @@ a.htop__name:hover {
   display: none;
 }
 
-/* --- „Ez a CS2 HUN.” ------------------------------------------------------------------------------------------ */
+/* --- Szakaszok ----------------------------------------------------------------------------------------------- */
 
-.heco {
-  padding-block: 64px;
+.hsec {
+  position: relative;
+  padding-block: 88px;
 }
 
-@media (min-width: 640px) {
-  .heco {
-    padding-block: 80px;
+@media (min-width: 1024px) {
+  .hsec {
+    padding-block: 128px;
   }
 }
 
-.heco__title,
+.hsec--tight {
+  padding-top: 0;
+}
+
+.hsec__head {
+  max-width: 640px;
+}
+
+.hsec__title,
 .hsupport__title,
 .hcta__title {
-  margin: 8px 0 0;
-  font: 900 48px/0.95 var(--display);
+  margin: 16px 0 0;
+  font: 900 clamp(44px, 7vw, 72px)/0.95 var(--display);
   text-transform: uppercase;
   color: var(--h-text);
 }
 
-@media (min-width: 640px) {
-  .heco__title {
-    font-size: 60px;
-  }
+.hsec__lead {
+  margin: 20px 0 0;
+  font: 400 17px/1.6 var(--body);
+  color: var(--h-mute);
 }
+
+/* --- „Ez a CS2 HUN.” – egy nagy és két kisebb kártya ------------------------------------------------------- */
 
 .heco__list {
   display: grid;
   gap: 16px;
-  margin: 40px 0 0;
+  margin: 56px 0 0;
   padding: 0;
   list-style: none;
 }
 
 @media (min-width: 768px) {
   .heco__list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .heco__cell--main {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .heco__list {
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 20px;
+  }
+
+  .heco__cell--main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
   }
 }
 
 .heco__list > li {
   display: flex;
+  min-width: 0;
+}
+
+.js .heco__list > li:nth-child(2) {
+  --d: 0.08s;
+}
+
+.js .heco__list > li:nth-child(3) {
+  --d: 0.16s;
 }
 
 .heco__item {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding: 24px;
+  padding: 28px;
   border: 1px solid var(--h-border);
-  border-radius: 12px;
-  background: var(--h-card);
-  transition: border-color 0.2s;
+  border-radius: var(--h-radius);
+  background: linear-gradient(180deg, var(--h-card), var(--h-bg-2));
+  color: var(--h-text);
+  transition: transform 0.45s var(--h-ease), border-color 0.3s;
+}
+
+@media (min-width: 640px) {
+  .heco__item {
+    padding: 36px;
+  }
+}
+
+/* A rámutatás fénye: előre megrajzolt piros derengés, csak az átlátszósága változik. */
+.heco__item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(80% 70% at 100% 0%, oklch(0.6 0.225 22 / 18%), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+
+/* Felső fénycsík, rámutatásra jelenik meg. */
+.heco__item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, oklch(0.69 0.2 18 / 90%), transparent);
+  opacity: 0;
+  transition: opacity 0.45s;
 }
 
 .heco__item:hover,
 .heco__item:focus-visible {
-  border-color: oklch(0.69 0.2 18 / 60%);
+  transform: translateY(-4px);
+  border-color: var(--h-border-2);
+}
+
+.heco__item:hover::before,
+.heco__item:focus-visible::before,
+.heco__item:hover::after,
+.heco__item:focus-visible::after {
+  opacity: 1;
+}
+
+/* Nagy, halvány körvonalas ikon a jobb felső sarokban; rámutatásra kicsit elfordul. */
+.heco__art {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: -1;
+  width: 120px;
+  height: 120px;
+  stroke-width: 0.9;
+  color: oklch(1 0 0 / 6%);
+  transition: transform 0.6s var(--h-ease);
+}
+
+.heco__cell--main .heco__art {
+  width: 200px;
+  height: 200px;
+  top: 28px;
+  right: 28px;
+}
+
+.heco__item:hover .heco__art {
+  transform: rotate(-6deg) scale(1.04);
+}
+
+/* A nagy kártya élő számai (data-stat, a site.js tölti ki). */
+.heco__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin-top: 28px;
+  font: 400 14px/1.3 var(--body);
+  color: var(--h-mute);
+}
+
+.heco__meta > span {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heco__meta b {
+  font: 900 40px/1 var(--display);
+  color: var(--h-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.heco__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .heco__n {
-  font: 900 48px/1 var(--display);
+  font: 400 13px/1 var(--mono);
   color: var(--h-red-2);
 }
 
 .heco__type {
-  margin-top: 16px;
+  font: 600 13px/20px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--h-mute);
 }
 
 .heco__name {
-  margin: 4px 0 0;
-  font: 900 30px/1.05 var(--display);
+  margin: 20px 0 0;
+  font: 900 clamp(32px, 4vw, 40px)/1 var(--display);
   text-transform: uppercase;
   color: var(--h-text);
 }
 
+.heco__cell--main .heco__name {
+  font-size: clamp(36px, 5vw, 56px);
+}
+
+@media (min-width: 1024px) {
+  .heco__cell--main .heco__name {
+    margin-top: auto;
+    padding-top: 120px;
+  }
+}
+
 .heco__item p {
-  margin: 12px 0 0;
-  font: 400 15px/1.6 var(--body);
+  max-width: 36em;
+  margin: 14px 0 0;
+  font: 400 16px/1.6 var(--body);
   color: var(--h-mute);
 }
 
@@ -741,9 +1063,10 @@ a.htop__name:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: auto;
-  padding-top: 20px;
-  font: 600 15px/1 var(--body);
+  margin-top: 28px;
+  font: 600 15px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--h-text);
 }
 
@@ -751,70 +1074,88 @@ a.htop__name:hover {
   width: 18px;
   height: 18px;
   color: var(--h-red-2);
-  transition: transform 0.25s var(--ease);
+  transition: transform 0.35s var(--h-ease);
 }
 
 .heco__item:hover .heco__go .icon {
-  transform: translateX(4px);
+  transform: translateX(5px);
 }
 
-/* --- Támogatás -------------------------------------------------------------------------------------------------- */
+/* --- Támogatás --------------------------------------------------------------------------------------------- */
 
 .hsupport {
+  position: relative;
+  overflow: hidden;
   display: grid;
-  gap: 24px;
-  margin-top: 16px;
-  padding: 24px;
+  gap: 36px;
+  padding: 32px 24px;
   border: 1px solid var(--h-border);
-  border-radius: 12px;
-  background: var(--h-card);
+  border-radius: var(--h-radius);
+  background:
+    radial-gradient(60% 90% at 0% 100%, oklch(0.6 0.225 22 / 12%), transparent 70%),
+    linear-gradient(180deg, var(--h-card), var(--h-bg-2));
+}
+
+@media (min-width: 640px) {
+  .hsupport {
+    padding: 48px;
+  }
 }
 
 @media (min-width: 1024px) {
   .hsupport {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 48px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: center;
-    padding: 32px;
+    gap: 64px;
+    padding: 56px 64px;
   }
 }
 
 .hsupport__title {
-  font-size: 36px;
+  font-size: clamp(40px, 5.5vw, 56px);
 }
 
-.hsupport__copy p:last-child {
-  max-width: 620px;
-  margin: 12px 0 0;
-  font: 400 15px/1.6 var(--body);
+.hsupport__copy > p:not(.hkicker) {
+  max-width: 36em;
+  margin: 18px 0 0;
+  font: 400 16px/1.65 var(--body);
   color: var(--h-mute);
 }
 
-.hsupport__side {
-  display: grid;
-  gap: 20px;
-  justify-items: start;
+.hsupport__copy .hbtn {
+  margin-top: 28px;
 }
 
 .hsupport__perks {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font: 400 15px/1.4 var(--body);
-  color: var(--h-text);
+}
+
+@media (min-width: 560px) {
+  .hsupport__perks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .hsupport__perks li {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--h-border);
+  border-radius: 14px;
+  background: oklch(1 0 0 / 2.5%);
+  font: 500 15px/1.4 var(--body);
+  color: var(--h-text);
 }
 
 .hsupport__perks .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: var(--h-red-2);
 }
 
@@ -822,64 +1163,119 @@ a.htop__name:hover {
   color: var(--h-red-2);
 }
 
-/* --- Záró felhívás ------------------------------------------------------------------------------------------- */
+/* --- Záró felhívás ------------------------------------------------------------------------------------------ */
 
 .hcta {
-  padding-bottom: 80px;
+  padding-bottom: 112px;
 }
 
 .hcta__box {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 56px 20px;
+  padding: 72px 24px;
   border: 1px solid var(--h-border);
-  border-radius: 16px;
-  background: var(--h-card);
+  border-radius: 24px;
+  background: var(--h-bg-2);
   text-align: center;
 }
 
 @media (min-width: 640px) {
   .hcta__box {
-    padding-block: 80px;
+    padding: 104px 48px;
   }
 }
 
-.hcta__blade {
+/* Piros derengés alulról és finom vonalrács, a széleken elhalványulva. */
+.hcta__glow {
   position: absolute;
-  left: 50%;
-  top: -10%;
+  inset: 0;
   z-index: -1;
-  width: 2px;
-  height: 120%;
-  background: linear-gradient(to bottom, transparent, var(--h-red-2) 18%, var(--h-red) 82%, transparent);
-  box-shadow: 0 0 24px oklch(0.6 0.225 22 / 80%);
-  opacity: 0.35;
-  transform: rotate(11deg);
+  background:
+    radial-gradient(50% 70% at 50% 110%, oklch(0.6 0.225 22 / 34%), transparent 70%),
+    linear-gradient(oklch(1 0 0 / 4%) 1px, transparent 1px) center / 56px 56px,
+    linear-gradient(90deg, oklch(1 0 0 / 4%) 1px, transparent 1px) center / 56px 56px;
+  -webkit-mask-image: radial-gradient(80% 90% at 50% 60%, #000 30%, transparent 90%);
+  mask-image: radial-gradient(80% 90% at 50% 60%, #000 30%, transparent 90%);
 }
 
 .hcta__title {
-  margin: 0;
-  font-size: 60px;
-}
-
-@media (min-width: 640px) {
-  .hcta__title {
-    font-size: 72px;
-  }
+  font-size: clamp(48px, 9vw, 104px);
 }
 
 .hcta__lead {
-  max-width: 448px;
-  margin: 20px auto 0;
-  font: 400 18px/1.6 var(--body);
+  max-width: 34em;
+  margin: 22px auto 0;
+  font: 400 17px/1.6 var(--body);
   color: var(--h-mute);
 }
 
-/* --- Kikapcsolt mozgás -------------------------------------------------------------------------------------- */
+.hcta .hbtns {
+  margin-top: 40px;
+}
 
-html[data-motion="off"] .page-home main *,
-html[data-calm="on"] .hbtn__arrow,
-html[data-calm="on"] .heco__go .icon {
-  transition: none !important;
+/* --- Nyitóanimáció (egyszeri, kb. 1,2 mp; csak transform és opacity) ---------------------------------------- */
+
+[data-i="1"] { --i: 1; }
+[data-i="2"] { --i: 2; }
+[data-i="3"] { --i: 3; }
+[data-i="4"] { --i: 4; }
+[data-i="5"] { --i: 5; }
+[data-i="7"] { --i: 7; }
+
+.js .hx-in {
+  animation: hx-in 0.9s var(--h-ease) both;
+  animation-delay: calc(0.1s + var(--i, 0) * 0.08s);
+}
+
+.js .hx-up {
+  animation: hx-up 1s var(--h-ease) both;
+  animation-delay: calc(0.05s + var(--i, 0) * 0.08s);
+}
+
+.js .hx-rise {
+  animation: hx-rise 1.1s var(--h-ease) both;
+  animation-delay: calc(0.1s + var(--i, 0) * 0.08s);
+}
+
+@keyframes hx-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes hx-up {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes hx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+}
+
+/* Csökkentett mozgásnál csak áttűnés, elmozdulás nélkül; kikapcsolt animációknál a styles.css mindent leállít. */
+html[data-calm="on"] .hx-in,
+html[data-calm="on"] .hx-rise,
+html[data-calm="on"] .hx-up {
+  animation-name: hx-fade;
+}
+
+@keyframes hx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+html[data-calm="on"] .hbtn:hover,
+html[data-calm="on"] .heco__item:hover,
+html[data-calm="on"] .hx__scroll:hover,
+html[data-calm="on"] .heco__item:hover .heco__art,
+html[data-calm="on"] .heco__go .icon,
+html[data-calm="on"] .hbtn__arrow {
+  transform: none;
 }
