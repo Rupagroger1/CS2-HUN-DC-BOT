@@ -22,7 +22,8 @@ A rajza egy helyen van: `scripts/brand/crosshair.js`; a képek: `node scripts/re
 (`assets/branding/celkereszt/`). Az ikon animációjában a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg
 (mint a játékban), a villanások bevilágítják a füstöt, utána fémes csillanás fut végig. A banneren a tulajdonos
 kérésére nincs rajta a célkereszt (a Discord mindenhol mellé teszi az ikont): csak a „CS2 // HUN” felirat és alatta a
-CS2HUN.HU. A háttér füst, bal felülről piros, jobb alulról zöld fénynyaláb, felszálló szikrák; a sorozatra a felirat
+CS2HUN.HU (nagy, világos betűkkel, hogy a kis bannerképen is olvasható legyen). A felirat a közép alatt van, mert a
+csatornalista tetején a Discord a szerver nevét a banner felső részére írja. A háttér füst, bal felülről piros, jobb alulról zöld fénynyaláb, felszálló szikrák; a sorozatra a felirat
 három perjele villan fel egymás után (piros, fehér, zöld), utána csillanás. Minden lényeges a középső sávban van, mert
 a Discord a felfedezés kártyáján a bal alsó sarkot az ikonnal, a jobb felsőt a nagyítás gombjával takarja, a
 profil-előugró ablak pedig csak a középső sávot mutatja. A GIF-ek első kockája nyugodt (a listákban ez látszik). A füst csak minden ötödik kockán lép

@@ -364,8 +364,13 @@ function iconScene() {
 // A Discord a bannert több helyen mást-mást mutat belőle: a profil-előugró ablak a középső sávját, a felfedezés
 // kártyáján a bal alsó sarkot az ikon, a jobb felsőt a nagyítás gombja takarja. Ezért minden lényeges a középső
 // sávban van, a két sarokban csak háttér. A célkereszt a tulajdonos kérésére nincs a banneren (az ikon mindenhol
-// mellette van): csak a „CS2 // HUN” felirat és alatta a weboldal címe.
-const BANNER = { W: 960, H: 540, FRAMES: 80, SMOKE_STEP: 5, SHOTS: [30, 33, 36], SHEEN: [48, 68], CAP: 136, CENTER_Y: 244 };
+// mellette van): csak a „CS2 // HUN” felirat és alatta a weboldal címe. A csatornalista tetején a Discord a szerver
+// nevét a banner felső negyedére írja, ezért a felirat a közép alatt van (CENTER_Y: a nagybetűk közepe), a cím
+// (SITE) pedig elég nagy, hogy a kis bannerképen is olvasható legyen.
+const BANNER = {
+  W: 960, H: 540, FRAMES: 80, SMOKE_STEP: 5, SHOTS: [30, 33, 36], SHEEN: [48, 68], CAP: 136, CENTER_Y: 278,
+  SITE: { size: 38, spacing: 11, gap: 64 },
+};
 
 function bannerScene() {
   const { W, H, CAP } = BANNER;
@@ -458,16 +463,16 @@ function bannerScene() {
     // Alatta a weboldal címe, ritkított betűkkel.
     const text = 'CS2HUN.HU';
     ctx.save();
-    ctx.font = '700 21px Inter';
-    const spacing = 8.5;
+    const { size, spacing, gap } = BANNER.SITE;
+    ctx.font = `800 ${size}px Inter`;
     const widths = [...text].map((ch) => ctx.measureText(ch).width);
     const total = widths.reduce((a, v) => a + v, 0) + spacing * (text.length - 1);
     let x = W / 2 - total / 2;
-    const y = word.baseline + 62;
-    ctx.shadowColor = 'rgba(0,0,0,0.8)';
-    ctx.shadowBlur = 8 * scale;
+    const y = word.baseline + gap;
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 12 * scale;
     [...text].forEach((ch, i) => {
-      ctx.fillStyle = i >= 6 ? COLORS.red : '#b4bac6';
+      ctx.fillStyle = i >= 6 ? COLORS.red : '#e9edf3';
       ctx.fillText(ch, x, y);
       x += widths[i] + spacing;
     });
