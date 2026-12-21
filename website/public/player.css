@@ -1,198 +1,94 @@
-/* A játékosprofil oldala (jatekos.html, player.js). Az arena.css rangszíneire és a styles.css közös elemeire épül.
-   Animáció nincs: a görbe egyszer rajzolódik ki, a rámutatás csak egy jelölőt mozgat. */
+/* A játékosprofil (/jatekos/<slug>, player.js): a fejlécben a név és pontokból az ELO, alatta a számok, az ELO-görbe, a
+   legutóbbi párbajok és a korábbi szezonok; a /jatekos kezdőoldalon a kereső. */
 
-.ppage {
-  min-height: 70vh;
-}
+/* --- Fejléc ------------------------------------------------------------------------------------------------------------ */
 
-/* --- Fejléc ---------------------------------------------------------------------------------------------------- */
-
-.phero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: calc(var(--nav-h) + clamp(28px, 5vw, 64px)) 0 clamp(32px, 4.5vw, 56px);
-  border-bottom: 1px solid var(--line);
-}
-
-.phero__bg,
-.phero__bg > i {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.phero__smoke {
-  background:
-    radial-gradient(45% 70% at 90% 100%, rgba(206, 41, 57, 0.34), transparent 70%),
-    linear-gradient(90deg, rgba(8, 8, 10, 0.94), rgba(8, 8, 10, 0.6) 60%, rgba(8, 8, 10, 0.82)),
-    linear-gradient(180deg, transparent 55%, var(--bg)),
-    var(--smoke) center 35% / cover no-repeat;
-}
-
-.phero__grid {
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 64px 64px,
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 64px 64px;
-  -webkit-mask-image: radial-gradient(55% 80% at 75% 40%, #000, transparent 75%);
-  mask-image: radial-gradient(55% 80% at 75% 40%, #000, transparent 75%);
-}
-
-.phero__inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 28px 48px;
-  margin-top: clamp(18px, 3vw, 32px);
-}
-
-.phero__who {
+.phead {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 2.4vw, 28px);
-  min-width: 0;
+  gap: clamp(16px, 2vw, 28px);
+  max-width: 100%;
+  margin-top: auto;
+  padding-top: 28px;
 }
 
-.phero__who > div {
-  min-width: 0;
-}
-
-.phero__avatar {
-  flex: none;
-  width: clamp(72px, 9vw, 104px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-2);
-}
-
-.phero__avatar:empty {
+.phead__avatar:empty {
   display: none;
 }
 
-.phero__avatar .avatar {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.phead__avatar .avatar {
+  width: clamp(64px, 7vw, 104px);
+  height: clamp(64px, 7vw, 104px);
+  font-size: clamp(26px, 3vw, 42px);
 }
 
-.phero__avatar .monogram {
-  display: grid;
-  place-items: center;
-  font: 900 clamp(34px, 4.4vw, 50px)/1 var(--display);
-  color: var(--text-2);
-}
-
-.phero .kicker {
-  margin-bottom: 10px;
-}
-
-.phero__name {
+.phead__name {
+  min-width: 0;
   margin: 0;
-  font: 900 clamp(40px, 6.6vw, 84px)/0.92 var(--display);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  padding: 0;
+  font-size: clamp(34px, 4.9vw, 72px);
+}
+
+/* A játékosok neve hosszú is lehet: kisebb betű, és bárhol törhet. */
+.ppage[data-state="profile"] .phead__name {
+  font-size: clamp(30px, 4.2vw, 62px);
   overflow-wrap: anywhere;
 }
 
-.phero__tier {
+.phead__tier {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin: 14px 0 0;
+  gap: 8px 14px;
+  margin-top: 20px;
 }
 
-.phero__tier:empty {
+.phead__tier:empty {
   display: none;
 }
 
-.phero__tier .tier {
-  font-size: 16px;
+.phead__tier .tier {
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
 }
 
-.phero__alias {
-  font-size: 13px;
-  color: var(--dim);
+.phead__tier .tier::before {
+  width: 13px;
+  height: 13px;
+  outline: 2px solid rgba(255, 255, 255, 0.9);
 }
 
-/* A számok: ELO nagyban, mellette helyezés, legjobb, párbajok (mint a játék TAB-tábláján). */
-.phero__elo {
-  display: grid;
-  grid-template-columns: auto repeat(3, minmax(0, auto));
-  align-items: end;
-  gap: 0;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: rgba(12, 12, 15, 0.72);
-}
-
-.phero__elo[hidden] {
-  display: none;
-}
-
-.phero__elo > div {
-  padding: 16px 22px;
-  border-left: 1px solid var(--line);
-}
-
-.phero__elo > div:first-child {
-  border-left: 0;
-}
-
-.phero__elo dt {
-  font: 600 12px/1 var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.phero__elo dd {
-  margin: 8px 0 0;
-  font: 900 30px/1 var(--display);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.phero__elo dd small {
-  font-size: 0.6em;
-  color: var(--dim);
-}
-
-.phero__big dd {
-  font-size: clamp(44px, 5vw, 60px);
-  color: var(--red);
-}
-
-.phero__meta {
-  margin: 18px 0 0;
+.phead__alias {
   color: var(--mute);
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.phero__meta:empty {
-  display: none;
-}
-
-.phero__actions {
+.pdots {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 22px;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
 }
 
-.phero__actions[hidden] {
-  display: none;
+.pdots .slot {
+  flex: 1 1 auto;
 }
 
-/* --- Saját profil --------------------------------------------------------------------------------------------- */
+.pdots figcaption {
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.pdots figcaption b {
+  color: var(--text);
+}
+
+/* --- Saját profil -------------------------------------------------------------------------------------------------------- */
 
 .pown {
-  padding-top: clamp(24px, 3vw, 36px);
+  padding: 26px 0;
 }
 
 .pown__box {
@@ -200,231 +96,153 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px 32px;
-  padding: clamp(20px, 2.6vw, 28px);
-  border-color: rgba(244, 63, 82, 0.3);
-}
-
-.pown .kicker {
-  margin-bottom: 8px;
+  gap: 18px 40px;
 }
 
 .pown__title {
   margin: 0;
-  font: 900 clamp(26px, 3vw, 34px)/1 var(--display);
-  text-transform: uppercase;
+  font: 700 21px/1.2 var(--display);
+  letter-spacing: -0.02em;
 }
 
 .pown__text {
-  max-width: 640px;
-  margin: 10px 0 0;
+  max-width: 68ch;
+  margin-top: 4px;
   color: var(--text-2);
-  font-size: 15px;
 }
 
-.pown[data-status="sent"] .pown__text {
-  color: var(--green);
-}
-
-.pown[data-status="unlinked"] .pown__text,
-.pown[data-status="ambiguous"] .pown__text,
-.pown[data-status="dm_closed"] .pown__text,
-.pown[data-status="error"] .pown__text,
-.pown[data-status="expired"] .pown__text,
-.pown[data-status="offline"] .pown__text,
-.pown[data-status="unauthorized"] .pown__text {
-  color: var(--ember);
-}
-
-.pown__actions {
+.pown__actions,
+.pindex__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
-.pown__actions .btn[disabled] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-/* --- Görbe és legutóbbi párbajok -------------------------------------------------------------------------------- */
+/* --- Számok ----------------------------------------------------------------------------------------------------------------- */
 
 .pbody {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(18px, 2.4vw, 28px);
-  padding-top: clamp(24px, 3vw, 36px);
-  padding-bottom: clamp(56px, 8vw, 104px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(56px, 6.5vw, 96px);
+  padding-block: clamp(36px, 4.4vw, 64px) clamp(64px, 8vw, 112px);
 }
 
-.pbody[hidden] {
-  display: none;
+.pnums dd small {
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mute);
 }
 
-/* A szezon számai: hat cella egy sorban (telefonon 3 × 2); a győzelmi arány alatt egy sáv (scaleX, a --rate 0–1). */
+.pnums__meta {
+  margin-top: 22px;
+  color: var(--mute);
+  font-size: 15px;
+}
+
 .pstats {
-  grid-column: 1 / -1;
+  margin-top: calc(clamp(56px, 6.5vw, 96px) * -0.45);
 }
 
-.pstats[hidden] {
-  display: none;
+/* Győzelem és vereség aránya egy sávban. */
+.pstats__bar {
+  display: block;
+  height: 14px;
+  background: var(--flag-red);
 }
 
-.pstats__grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--line);
-}
-
-.pstat {
-  position: relative;
-  padding: 16px 18px;
-  background: var(--panel);
-}
-
-.pstat dt {
-  font: 600 12px/1 var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.pstat dd {
-  margin: 8px 0 0;
-  overflow: hidden;
-  font: 900 28px/1 var(--display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.pstat__bar {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 10px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.pstat__bar::after {
+.pstats__bar::before {
   content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #1f9d5a, var(--green));
+  display: block;
+  height: 100%;
+  background: var(--accent);
   transform: scaleX(var(--rate, 0));
   transform-origin: left;
 }
 
-/* Várható pont (ELO 4): a számok alatt egy halk sor. */
-.pstats__even {
+.pstats__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 22px clamp(16px, 2.4vw, 36px);
+  margin: 22px 0 0;
+}
+
+.pstat {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  align-items: baseline;
-  margin: 10px 2px 0;
-  font-size: 14px;
-  color: var(--dim);
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.pstat dt {
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.pstat dd {
+  margin: 0;
+  font: 700 clamp(19px, 1.9vw, 27px)/1.15 var(--display);
+  letter-spacing: -0.022em;
   font-variant-numeric: tabular-nums;
 }
 
-.pstats__even[hidden] {
-  display: none;
+.pstats__even {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
 }
 
-.pstats__even-win,
-.pstats__even-loss {
-  font-weight: 700;
-}
+.pstats__even-win { font-weight: 600; color: var(--green); }
+.pstats__even-loss { font-weight: 600; color: var(--red); }
 
-.pstats__even-win {
-  color: var(--green);
-}
-
-.pstats__even-loss {
-  color: var(--red-2);
+.pstats__even-note {
+  color: var(--mute);
 }
 
 .pstats__even-how {
-  margin-left: auto;
-  color: var(--mute);
   text-decoration: underline;
-  text-decoration-color: rgba(244, 63, 82, 0.55);
+  text-decoration-color: var(--line-2);
   text-underline-offset: 3px;
-  transition: color 0.2s;
 }
 
 .pstats__even-how:hover {
-  color: var(--text);
+  text-decoration-color: currentColor;
 }
 
-@media (max-width: 860px) {
-  .pstats__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 420px) {
-  .pstat {
-    padding: 14px 12px;
-  }
-
-  .pstat dd {
-    font-size: 22px;
-  }
-
-  .pstat__bar {
-    left: 12px;
-    right: 12px;
-  }
-}
-
-.pbody h2 {
+.ptitle {
   margin: 0;
-  font: 900 22px/1.1 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 700 clamp(24px, 2.6vw, 38px)/1.05 var(--display);
+  letter-spacing: -0.024em;
 }
 
-.pchart,
-.precent {
-  padding: clamp(18px, 2.4vw, 26px);
-}
+/* --- ELO-görbe (player.js: drawChart, SVG) --------------------------------------------------------------------------------------- */
 
 .pchart__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px 18px;
-  margin-bottom: 14px;
+  gap: 6px 24px;
+  margin-bottom: 18px;
 }
 
 .pchart__range {
-  margin: 0;
   color: var(--mute);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+}
+
+.pchart__empty {
+  padding: 26px 0;
+  border-block: 1px solid var(--line);
+  color: var(--mute);
 }
 
 .pchart__frame {
   position: relative;
-  border-radius: var(--radius-sm);
   touch-action: pan-y;
-  cursor: crosshair;
-}
-
-.pchart__frame:focus-visible {
-  outline: 2px solid var(--red);
-  outline-offset: 4px;
 }
 
 .pchart__svg {
@@ -433,68 +251,48 @@
   overflow: visible;
 }
 
-/* Asztali nézetben a görbe a görgetés közben is látszik a hosszabb párbajlista mellett. */
-@media (min-width: 981px) {
-  .pchart {
-    position: sticky;
-    top: calc(var(--nav-h) + 16px);
-  }
-}
-
 .pchart__grid line {
-  stroke: rgba(255, 255, 255, 0.07);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--line);
 }
 
 .pchart__grid .pchart__base {
-  stroke: rgba(255, 255, 255, 0.16);
+  stroke: var(--line-2);
 }
 
 .pchart__ylabel,
-.pchart__xlabel,
-.pchart__tier {
-  font: 500 12px/1 var(--body);
+.pchart__xlabel {
+  fill: var(--mute);
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
-  fill: var(--dim);
 }
 
 .pchart__tier {
-  font: 600 11px/1 var(--display);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  fill: #7c7c86;
+  fill: var(--text-2);
+  stroke: var(--bg);
+  stroke-width: 4;
   paint-order: stroke;
-  stroke: var(--panel);
-  stroke-width: 4px;
-  stroke-linejoin: round;
+  font-size: 13.5px;
 }
 
 .pchart__area {
-  fill: var(--red);
-  fill-opacity: 0.1;
+  fill: var(--flag-green);
+  opacity: 0.38;
 }
 
 .pchart__line {
   fill: none;
-  stroke: var(--red);
-  stroke-width: 2;
+  stroke: var(--accent);
+  stroke-width: 3;
   stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
 }
 
 .pchart__end,
 .pchart__cursor circle {
-  fill: var(--red);
-  stroke: var(--panel);
-  stroke-width: 2;
+  fill: var(--flag-white);
 }
 
 .pchart__cursor line {
-  stroke: rgba(255, 255, 255, 0.35);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--line-2);
 }
 
 .pchart__tip {
@@ -502,55 +300,38 @@
   left: 0;
   top: 0;
   display: grid;
-  gap: 2px;
   padding: 8px 12px;
-  border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
-  background: rgba(12, 12, 15, 0.94);
-  box-shadow: var(--shadow);
-  pointer-events: none;
+  background: var(--flag-white);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
   white-space: nowrap;
-  will-change: transform;
-}
-
-.pchart__tip[hidden] {
-  display: none;
-}
-
-.pchart__tip strong {
-  font: 900 20px/1 var(--display);
-  font-variant-numeric: tabular-nums;
-}
-
-.pchart__tip span {
-  color: var(--mute);
-  font-size: 13px;
-}
-
-.pchart__empty {
-  margin: 0;
-  padding: 40px 0;
-  color: var(--mute);
-  text-align: center;
+  pointer-events: none;
 }
 
 .pchart__table {
-  margin-top: 10px;
-  font-size: 14px;
+  margin-top: 12px;
   color: var(--mute);
+  font-size: 15px;
 }
 
 .pchart__table summary {
+  display: inline-block;
+  padding: 4px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
   cursor: pointer;
-  width: max-content;
+  list-style: none;
 }
 
-.pchart__table summary:hover {
-  color: var(--text);
+.pchart__table summary::-webkit-details-marker {
+  display: none;
 }
 
 .pchart__table table {
-  width: 100%;
+  width: min(100%, 380px);
   margin-top: 10px;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
@@ -558,9 +339,10 @@
 
 .pchart__table th,
 .pchart__table td {
-  padding: 6px 4px;
+  padding: 7px 0;
   border-top: 1px solid var(--line);
   text-align: left;
+  color: var(--text-2);
 }
 
 .pchart__table th:last-child,
@@ -568,161 +350,71 @@
   text-align: right;
 }
 
-/* A következő rangig hátralévő ELO. A kitöltés csak transform (scaleX). */
 .ptrack {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
+  margin-top: 28px;
 }
 
 .ptrack__bar {
-  height: 6px;
-  border-radius: 3px;
+  height: 8px;
   background: var(--surface);
-  overflow: hidden;
 }
 
 .ptrack__fill {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--red-deep), var(--red));
-  transform-origin: left center;
-  transform: scaleX(0);
-}
-
-.ptrack__fill--full {
-  transform: none;
-  background: linear-gradient(90deg, var(--red), var(--gold));
+  background: var(--accent);
+  transform-origin: left;
 }
 
 .ptrack__next {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 12px 0 0;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-top: 10px;
   color: var(--text-2);
-  font-size: 14px;
 }
 
 .ptrack__next .tier {
-  font-size: 13px;
+  font-size: inherit;
 }
 
-.precent h2 {
-  margin-bottom: 12px;
-}
+/* --- Legutóbbi párbajok -------------------------------------------------------------------------------------------------------------- */
 
-/* Korábbi ELO-szezonok (pl. a Tesztszezon végeredménye), a legutóbbi elöl. */
-.pseasons {
-  grid-column: 1 / -1;
-  padding: clamp(18px, 2.4vw, 26px);
-}
-
-.pseasons[hidden] {
-  display: none;
-}
-
-.pseasons h2 {
-  margin-bottom: 12px;
-}
-
-.pseasons__list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pseason {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 18px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-}
-
-.pseason__label {
-  font: 600 15px/1.2 var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.pseason__elo {
-  font: 900 20px/1 var(--display);
-  color: var(--text);
-}
-
-.pseason__rank,
-.pseason__best {
-  color: var(--mute);
-  font-size: 14px;
-}
-
-.feed--profile {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.precent .feed {
+  margin-top: 18px;
 }
 
 .pduel {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto 70px;
-  grid-template-areas: "res who how elo" "res ago ago elo";
+  grid-template-columns: 96px minmax(0, 1fr) auto 124px 92px;
   align-items: center;
-  column-gap: 12px;
-  row-gap: 2px;
-  padding: 12px 0;
+  gap: 16px;
+  min-height: 56px;
   border-top: 1px solid var(--line);
 }
 
-.pduel:first-child {
-  border-top: 0;
-}
-
 .pduel__res {
-  grid-area: res;
-  justify-self: start;
-  padding: 5px 9px;
-  border-radius: 4px;
-  font: 700 12px/1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  background: var(--surface);
+  font-weight: 700;
+  color: var(--red);
 }
 
-.pduel--win .pduel__res {
-  color: #dff7e9;
-  background: rgba(61, 220, 132, 0.16);
-}
-
-.pduel--loss .pduel__res {
-  color: #ffd9dd;
-  background: rgba(244, 63, 82, 0.16);
+.pduel--win .pduel__res,
+.pduel--win .pduel__elo {
+  color: var(--green);
 }
 
 .pduel__who {
-  grid-area: who;
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .pduel__vs {
-  flex: none;
   color: var(--dim);
-  font-size: 13px;
 }
 
 .pduel__name {
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -730,92 +422,89 @@
 }
 
 a.pduel__name:hover {
-  color: var(--red-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .pduel__how {
-  grid-area: how;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .pduel__elo {
-  grid-area: elo;
   text-align: right;
-  font: 900 22px/1 var(--display);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.pduel--win .pduel__elo {
-  color: var(--green);
-}
-
-.pduel--loss .pduel__elo {
-  color: var(--red);
-}
-
 .pduel .pduel__elo--off {
-  font: 500 12px/1.2 var(--body);
+  font-size: 14px;
+  font-weight: 400;
   color: var(--dim);
 }
 
 .pduel__ago {
-  grid-area: ago;
+  text-align: right;
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14.5px;
 }
 
 .precent__note {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  color: var(--dim);
-  font-size: 13px;
+  max-width: 82ch;
+  margin-top: 18px;
+  color: var(--mute);
+  font-size: 15px;
 }
 
-/* --- Kezdőoldal és „nincs ilyen” ---------------------------------------------------------------------------------- */
+/* --- Korábbi szezonok ----------------------------------------------------------------------------------------------------------------------- */
+
+.pseasons__list {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.pseason {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 180px));
+  gap: 4px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pseason__label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pseason__elo {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* --- Kezdőoldal és kereső ---------------------------------------------------------------------------------------------------------------------- */
 
 .pindex {
-  padding: clamp(28px, 4vw, 48px) 0 clamp(72px, 10vw, 128px);
-}
-
-.pindex[hidden] {
-  display: none;
+  padding: clamp(48px, 6vw, 88px) 0 clamp(72px, 9vw, 128px);
 }
 
 .pindex__box {
-  max-width: 760px;
-  padding: clamp(24px, 3.4vw, 40px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 40px clamp(36px, 6vw, 104px);
+  align-items: start;
 }
 
-.pindex__title {
-  margin: 0 0 12px;
-  font: 900 clamp(28px, 3.6vw, 40px)/1 var(--display);
-  text-transform: uppercase;
+.pindex__actions {
+  margin-top: 26px;
 }
 
-.pindex__box p {
-  margin: 0;
-  color: var(--text-2);
-}
-
-/* Játékoskereső: mező, élő állapotsor, találatok (a toplista sorainak mintájára, egyszerűsítve). */
-.psearch {
-  margin-top: 22px;
-}
-
-.psearch[hidden] {
-  display: none;
-}
-
-.psearch__label {
-  display: block;
-  margin-bottom: 8px;
+.pindex__note {
+  margin-top: 16px;
   color: var(--mute);
-  font: 600 13px/1 var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
 }
 
 .psearch__field {
@@ -824,46 +513,45 @@ a.pduel__name:hover {
 
 .psearch__icon {
   position: absolute;
+  left: 20px;
   top: 50%;
-  left: 16px;
-  width: 20px;
-  height: 20px;
-  color: var(--red);
-  transform: translateY(-50%);
-  pointer-events: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -13px;
+  fill: none;
+  stroke: #4c5a52;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .psearch__input {
   width: 100%;
-  height: 54px;
-  padding: 0 16px 0 48px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-sm);
-  background: #0a0a0c;
-  color: var(--text);
-  font: 500 17px/1 var(--body);
+  height: 72px;
+  padding: 0 20px 0 62px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--flag-white);
+  color: var(--ink);
+  font: 600 clamp(19px, 1.7vw, 23px)/1 var(--body);
 }
 
 .psearch__input::placeholder {
-  color: var(--dim);
+  color: #5b6961;
+  opacity: 1;
 }
 
 .psearch__input:focus {
-  outline: 2px solid var(--red);
-  outline-offset: 1px;
-  border-color: transparent;
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
 }
 
-.pindex__box .psearch__status {
-  min-height: 1.4em;
-  margin-top: 10px;
+.psearch__status {
+  min-height: 1.55em;
+  margin-top: 12px;
   color: var(--mute);
-  font-size: 14px;
 }
 
 .psearch__results {
-  display: grid;
-  gap: 6px;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
@@ -873,36 +561,19 @@ a.pduel__name:hover {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) auto 64px;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.psearch__row:hover,
-.psearch__row:focus-visible {
-  border-color: rgba(244, 63, 82, 0.5);
-}
-
-.psearch__row:focus-visible {
-  outline: 2px solid var(--red);
-  outline-offset: 1px;
+  gap: 14px;
+  min-height: 58px;
+  border-top: 1px solid var(--line);
 }
 
 .psearch__rank {
   color: var(--mute);
-  font: 900 20px/1 var(--display);
-  font-variant-numeric: tabular-nums;
 }
 
 .psearch__who {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -910,101 +581,86 @@ a.pduel__name:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 17px;
   font-weight: 600;
+}
+
+.psearch__row:hover .psearch__name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .psearch__elo {
   text-align: right;
-  font: 900 22px/1 var(--display);
-  font-variant-numeric: tabular-nums;
+  font: 700 18px/1 var(--display);
+  letter-spacing: -0.02em;
 }
 
-@media (max-width: 560px) {
-  .psearch__row {
-    grid-template-columns: 44px minmax(0, 1fr) 56px;
+@media (max-width: 960px) {
+  .pstats__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .psearch__tier {
-    display: none;
-  }
-}
-
-.pindex__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.pindex__actions [hidden] {
-  display: none;
-}
-
-.pindex__box .pindex__note {
-  margin-top: 16px;
-  color: var(--mute);
-  font-size: 14px;
-}
-
-.ppage[data-state="index"] .phero__who,
-.ppage[data-state="missing"] .phero__who {
-  align-items: flex-end;
-}
-
-/* --- Kisebb kijelzők ---------------------------------------------------------------------------------------------- */
-
-@media (max-width: 980px) {
-  .pbody {
+  .pindex__box {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 640px) {
-  .phero__elo {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
+@media (max-width: 760px) {
+  .phead {
+    margin-top: 0;
+    padding-top: 0;
   }
 
-  .phero__elo > .phero__big {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .phero__elo > div {
-    padding: 12px 14px;
-  }
-
-  .phero__elo > div:nth-child(2) {
-    border-left: 0;
-  }
-
-  .phero__elo dd {
-    font-size: 24px;
-  }
-
-  .phero__elo .phero__big dd {
-    font-size: 44px;
-  }
-
-  .phero__actions .btn {
-    flex: 1 1 auto;
-    justify-content: center;
+  .pnums .nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .pduel {
-    grid-template-columns: 82px minmax(0, 1fr) auto;
-    grid-template-areas: "res who elo" "how ago elo";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "who elo" "how ago";
+    gap: 5px 14px;
+    padding: 12px 0 12px 14px;
+    box-shadow: inset 4px 0 0 var(--flag-red);
   }
 
-  .pduel__how:empty {
-    display: none;
+  .pduel--win {
+    box-shadow: inset 4px 0 0 var(--accent);
+  }
+
+  .pduel__res {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .pduel__who { grid-area: who; }
+  .pduel__elo { grid-area: elo; }
+  .pduel__how { grid-area: how; }
+  .pduel__ago { grid-area: ago; }
+
+  .pseason {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pown__actions {
+    width: 100%;
+  }
+
+  .pown__actions .btn {
+    flex: 1 1 auto;
   }
 }
 
-@media (max-width: 380px) {
-  .phero__actions .btn {
-    padding-inline: 12px;
-    font-size: 14px;
-    letter-spacing: 0.06em;
+@media (max-width: 480px) {
+  .pstats__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .psearch__row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+
+  .psearch__tier {
+    display: none;
   }
 }

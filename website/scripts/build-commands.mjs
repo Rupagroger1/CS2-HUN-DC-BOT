@@ -165,7 +165,7 @@ function cardHtml(key, doc, command) {
       ? `<h4 class="cmd__label">Jó tudni</h4><ul class="cmd__notes">${doc.notes.map((note) => `<li>${inline(note)}</li>`).join('')}</ul>`
       : '',
   ];
-  return `<article class="cmd panel" id="${slug}" data-card data-cat="${doc.category}" data-search="${esc(searchText)}" aria-labelledby="${slug}-nev">${parts.filter(Boolean).join('')}</article>`;
+  return `<article class="cmd" id="${slug}" data-card data-cat="${doc.category}" data-search="${esc(searchText)}" aria-labelledby="${slug}-nev">${parts.filter(Boolean).join('')}</article>`;
 }
 
 // --- ellenőrzések -------------------------------------------------------------------------------------
@@ -221,10 +221,10 @@ const index = categoriesInUse.map((category) => {
   return `<div class="cmdindex__group" data-cat-section="${category.id}"><p class="cmdindex__title">${esc(category.title)}</p><ul class="cmdchips">${keys.map((key) => `<li><a href="#${slugOf(byName.get(key))}">/${esc(byName.get(key).hu)}</a></li>`).join('')}</ul></div>`;
 }).join('\n          ');
 
-const chips = [`<button class="chip is-active" type="button" data-filter="all" aria-pressed="true">Mind <span>${shown.length}</span></button>`]
+const chips = [`<button class="cmdfilter is-active" type="button" data-filter="all" aria-pressed="true">Mind <span>${shown.length}</span></button>`]
   .concat(categoriesInUse.map((category) => {
     const count = Object.values(docs.commands).filter((doc) => doc.category === category.id).length;
-    return `<button class="chip" type="button" data-filter="${category.id}" aria-pressed="false">${esc(category.title)} <span>${count}</span></button>`;
+    return `<button class="cmdfilter" type="button" data-filter="${category.id}" aria-pressed="false">${esc(category.title)} <span>${count}</span></button>`;
   })).join('\n            ');
 
 const itemList = [...cards.keys()].map((key, position) => {
@@ -259,31 +259,31 @@ const html = `<!doctype html>
   <title>${esc(TITLE)} | CS2 Hungary</title>
   <meta name="description" content="${esc(DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#08080a">
+  <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="hu" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="x-default" href="${ORIGIN}${PAGE_PATH}">
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-  <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/archivo-wide.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/archivo-text.woff2" as="font" type="font/woff2" crossorigin>
 
   <meta property="og:type" content="article">
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-6.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-7.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
-  <meta property="og:image:alt" content="CS2 HUN | Parancsok – „A bot parancsai.” felirat nagy perjellel, a ferde piros penge mögött fekete-fehér CS2-füstben">
+  <meta property="og:image:alt" content="CS2 HUN – Parancsok, nagy perjellel">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-6.jpg">
-  <meta name="twitter:image:alt" content="CS2 HUN | Parancsok – „A bot parancsai.” felirat nagy perjellel, a ferde piros penge mögött fekete-fehér CS2-füstben">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-7.jpg">
+  <meta name="twitter:image:alt" content="CS2 HUN – Parancsok, nagy perjellel">
 
   <script type="application/ld+json">
 ${JSON.stringify(jsonLd, null, 2)}
@@ -291,8 +291,8 @@ ${JSON.stringify(jsonLd, null, 2)}
   <script src="/boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/commands.css">
-  <link rel="stylesheet" href="/season.css">
   <script src="/site.js" defer></script>
+  <script src="/dots.js" defer></script>
   <script src="/commands.js" defer></script>
 </head>
 <body>
@@ -302,67 +302,64 @@ ${JSON.stringify(jsonLd, null, 2)}
   ${topbar('parancsok')}
 
   <main class="cmdpage" id="top">
-    <div class="container cmdpage__inner">
-      <nav class="doc__crumbs" aria-label="Morzsamenü">
-        <a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span>
-      </nav>
-
-      <p class="kicker">Bot · Parancsok</p>
-      <h1>A CS2 HUN bot <em>parancsai</em></h1>
-      <p class="cmdpage__lead">A bot összes parancsa egy helyen: mit csinál, hogyan kell használni, és mire érdemes figyelni. A parancsok a Counter-Strike 2 Hungary Discord-szerveren működnek: írj be egy <code>/</code> jelet, és a Discord felkínálja őket.</p>
-
-      <ol class="cmdsteps" aria-label="Így használd a parancsokat">
-        <li><strong>Írj egy <code>/</code> jelet.</strong><span>A #bot-parancsok csatornában (a /csapattárs és a /help bárhol működik, a /pug a csapatkereső csatornákban is). A Discord kilistázza a parancsokat, a CS2 HUN bot parancsai a logójával jelennek meg.</span></li>
-        <li><strong>Válaszd ki a parancsot.</strong><span>Kezdd el begépelni a nevét, majd válaszd ki a listából, vagy nyomj Entert.</span></li>
-        <li><strong>Töltsd ki a mezőket.</strong><span>A <em class="legend legend--req">sárga</em> mezők kötelezők, a <em class="legend legend--opt">szürke, szaggatott keretesek</em> elhagyhatók. Küldd el, és a bot válaszol.</span></li>
-      </ol>
-
-      <div class="cmdtools" data-tools>
-        <div class="cmdtools__row">
-          <label class="cmdsearch">
-            <span class="sr-only">Keresés a parancsok között</span>
-            <svg class="cmdsearch__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" data-search-input placeholder="Keresés: pl. rank, kredit, nyerőgép" autocomplete="off" spellcheck="false" enterkeyhint="search">
-            <kbd aria-hidden="true">/</kbd>
-          </label>
-          <div class="chips" role="group" aria-label="Szűrés kategóriára">
-            ${chips}
-          </div>
+    <header class="band cmdband" data-field data-band="paper" data-count="700" aria-labelledby="cmd-title">
+      <div class="container band__inner">
+        <div class="band__copy">
+          <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span></nav>
+          <h1 class="band__title" id="cmd-title">Parancsok</h1>
+          <p class="band__lead">Írj egy <code class="code">/</code> jelet a Discord <strong>#bot-parancsok</strong> csatornájába, és válassz a listából. Itt megtalálod, melyik mit csinál.</p>
         </div>
-        <p class="cmdtools__status" data-status role="status" aria-live="polite"></p>
+        <div class="slot" data-dots="slash"></div>
       </div>
+    </header>
 
-      <nav class="cmdindex" aria-label="Az összes parancs egy pillantásra" data-index>
-        <div class="cmdindex__grid">
-          ${index}
+    <!-- Kereső: úgy néz ki, mint a parancssor a Discordon. Görgetéskor a felső sáv alatt marad (commands.js). -->
+    <div class="cmdtools" data-tools data-band="paper">
+      <div class="container cmdtools__row">
+        <label class="cmdsearch">
+          <span class="sr-only">Keresés a parancsok között</span>
+          <span class="cmdsearch__slash" aria-hidden="true">/</span>
+          <input type="search" data-search-input placeholder="profil, kredit, csapat…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        </label>
+        <p class="cmdtools__status" data-status role="status" aria-live="polite"></p>
+        <div class="cmdfilters" role="group" aria-label="Szűrés kategóriára">
+            ${chips}
         </div>
+      </div>
+    </div>
+
+    <div class="container cmdpage__inner">
+      <nav class="cmdindex" aria-label="Az összes parancs" data-index>
+          ${index}
       </nav>
+
+      <div class="cmdlist">
+      <p class="cmdlegend">A mezők közül a <span class="arg arg--req"><i>kitöltött</i></span> kötelező, a <span class="arg arg--opt"><i>szaggatott</i></span> elhagyható.</p>
 
       ${sections}
 
-      <p class="cmdempty" data-empty hidden>Nincs a keresésnek megfelelő parancs. Próbálj rövidebb szót, vagy nézd meg a teljes listát a szűrők törlésével.</p>
+      <p class="cmdempty" data-empty hidden>Nincs ilyen parancs. Próbálj rövidebb szót, vagy válaszd a „Mind” szűrőt.</p>
 
       <section class="cmdgood" aria-labelledby="jo-tudni">
         <h2 id="jo-tudni">Jó tudni</h2>
         <ul class="cmd__notes">
-          <li><strong>Csak a szerveren működnek.</strong> A parancsok privát üzenetben nem érhetők el.</li>
-          <li><strong>Ugyanazt a parancsot pár másodpercenként használhatod.</strong> Ha túl gyorsan ismétled, a bot megírja, hány másodpercet kell még várnod.</li>
-          <li><strong>Nem találsz egy parancsot?</strong> Használd a fenti keresőt, vagy kérdezz az adminoktól a Discordon.</li>
+          <li><strong>Csak a szerveren működnek.</strong> Privát üzenetben nem érhetők el. A /csapattárs és a /help bármelyik csatornában megy.</li>
+          <li><strong>Pár másodperc szünet kell</strong> ugyanannak a parancsnak két használata között. A bot kiírja, mennyit kell még várnod.</li>
           <li><strong>A bot soha nem kéri a jelszavadat, a tokenedet vagy a bankkártyád adatait.</strong> Ne add meg senkinek, akárki is kéri.</li>
+          <li><strong>Elakadtál?</strong> Kérdezz az adminoktól a Discordon.</li>
         </ul>
       </section>
-
-      <aside class="doc__cta panel" data-spot>
-        <div>
-          <strong>Még nem vagy a szerveren?</strong>
-          <span>Lépj be, és próbáld ki a parancsokat: a rangod, a krediteid és a csapattársad már várnak.</span>
-        </div>
-        <a class="btn btn--primary btn--lg" href="/discord?src=parancsok" rel="noopener">
-          <svg class="icon icon--fill"><use href="#i-discord"/></svg>
-          Csatlakozom a szerverhez
-        </a>
-      </aside>
+      </div>
     </div>
+
+    <section class="cta" data-band="paper" aria-labelledby="cta-title">
+      <div class="container cta__box">
+        <h2 class="cta__title" id="cta-title">Próbáld ki a szerveren</h2>
+        <div class="cta__actions">
+          <a class="btn btn--primary btn--xl" href="/discord?src=parancsok" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a szerverhez</a>
+        </div>
+      </div>
+    </section>
   </main>
 
   ${footer('parancsok')}

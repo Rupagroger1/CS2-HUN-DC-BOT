@@ -1,5 +1,5 @@
 // Azonnal fut (nem halasztott), hogy a beúszó elemek ne villanjanak fel betöltéskor: jelzi, hogy van JS, beállítja a mozgás-módot,
-// és bekapcsolja az évszakos (karácsonyi) díszítést, ha épp annak az ideje van.
+// és jelzi a telet (a pontokból álló ábrák ilyenkor hóesésként állnak össze, dots.js).
 (() => {
   const root = document.documentElement;
   root.classList.add('js');
@@ -23,8 +23,8 @@
     window.addEventListener('pagereveal', skip);
   }
 
-  // Téli-karácsonyi hangulat: november 15-től január 6-ig automatikusan (a tulajdonos kérése, 2026-11-16: ne várjunk
-  // december 1-ig). Kipróbálni bármikor lehet a ?xmas címmel, kikapcsolni a ?xmas=0-val.
+  // Tél: november 15-től január 6-ig. Más évszakos díszítés nincs (a tulajdonos kérése, 2026-12-21).
+  // Kipróbálni bármikor lehet a ?xmas címmel, kikapcsolni a ?xmas=0-val.
   const now = new Date();
   let xmas = (now.getMonth() === 10 && now.getDate() >= 15) || now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
   const flag = new URLSearchParams(location.search).get('xmas');

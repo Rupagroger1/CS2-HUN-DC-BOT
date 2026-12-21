@@ -326,9 +326,17 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       const ranks = (html.match(/<ol class="ranks">([\s\S]*?)<\/ol>/) || [])[1] || '';
       const ranges = [...ranks.matchAll(/<em>([^<]*)<\/em>/g)].map((m) => fixSuffix(m[1].replace(' · kezdés', '')));
       check(`${file}: a 18 rang ELO-határa ugyanaz, mint a szerveren`, JSON.stringify(ranges) === JSON.stringify(expectedRanges), JSON.stringify(ranges));
-      const groups = (html.match(/<ol class="tiers__groups">([\s\S]*?)<\/ol>/) || [])[1] || '';
-      const groupRanges = [...groups.matchAll(/<em>([^<]*)<\/em>/g)].map((m) => fixSuffix(m[1]));
-      // Az /1v1 csoportsávján az első „270 alatt”, az /1v1-elo oldalon „0–269”.
+      // A lépcső (2026-12-21): 18 fok, a rangcsoport színével.
+      const steps = [...html.matchAll(/<i class="stairs__s tier--(\w+)"><\/i>/g)].map((m) => m[1]);
+      const expectedSteps = ['silver', 'gold', 'mg', 'eagle', 'smfc', 'ge'].flatMap((tone, i, tones) => {
+        const end = i === tones.length - 1 ? TIER_LIMITS.length : groupEnds[i];
+        return new Array(end - (i === 0 ? -1 : groupEnds[i - 1])).fill(tone);
+      });
+      check(`${file}: a lépcső 18 foka a rangcsoportok színével`, JSON.stringify(steps) === JSON.stringify(expectedSteps), JSON.stringify(steps));
+      if (file !== '1v1.html') continue;
+      // A csoportok határai csak az /1v1 lépcsője alatt vannak kiírva; az első „270 alatt”.
+      const groups = (html.match(/<ol class="stairs__groups">([\s\S]*?)<\/ol>/) || [])[1] || '';
+      const groupRanges = [...groups.matchAll(/<span>([^<]*)<\/span>/g)].map((m) => fixSuffix(m[1]));
       if (groupRanges[0] === `${TIER_LIMITS[groupEnds[0]]} alatt`) groupRanges[0] = expectedGroups[0];
       check(`${file}: a rangcsoportok sávjai is`, JSON.stringify(groupRanges) === JSON.stringify(expectedGroups), JSON.stringify(groupRanges));
     }
@@ -1722,13 +1730,22 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         JSON.stringify(rows));
       // A weboldal (cs2hun.hu/1v1-elo) táblázata is ugyanezt mutassa: ha a pontozás változik, ez a próba szól.
       const eloPage = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', '1v1-elo.html'), 'utf8');
-      const pageRows = [...eloPage.matchAll(/<tr[^>]*><th scope="row">(\d+)(?:<span[^<]*<\/span>)?<\/th><td>.*?(\d+)%<\/td><td class="eval">±([\d,]+)<\/td><td class="eval eval--hot">±([\d,]+)<\/td><\/tr>/g)]
+      const pageRows = [...eloPage.matchAll(/<tr><th scope="row">(\d+)<\/th><td>(\d+)%<\/td><td>±([\d,]+)<\/td><td>±([\d,]+)<\/td><\/tr>/g)]
         .map((m) => ({ gap: Number(m[1]), chance: Number(m[2]), favorite: m[3], upset: m[4] }));
       check('ELO-magyarázat: a weboldal táblázata egyezik a valódi pontozással (0–500 különbség)',
         pageRows.length === 6 && pageRows.every((r) => {
           const real = eloGuide.pointsRow(r.gap);
           return real.chance === r.chance && formatPoints(real.favorite) === r.favorite && formatPoints(real.upset) === r.upset;
         }), JSON.stringify(pageRows));
+      // Az oldal kalkulátora (elo.js) ugyanennek a pontozásnak a kimeneteit tartja, 25 pontonként.
+      const calcSource = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', 'elo.js'), 'utf8');
+      const calcStep = Number((calcSource.match(/const STEP = (\d+);/) || [])[1]);
+      const calcRows = JSON.parse(`[${((calcSource.match(/const POINTS = \[([\s\S]*?)\n  \];/) || [])[1] || '').trim().replace(/,$/, '')}]`);
+      const calcOff = calcRows.map(([chance, favorite, upset], i) => ({ real: eloGuide.pointsRow(i * calcStep), chance, favorite, upset }))
+        .filter(({ real, chance, favorite, upset }) => real.chance !== chance
+          || formatPoints(real.favorite) !== formatPoints(favorite) || formatPoints(real.upset) !== formatPoints(upset));
+      check('ELO-magyarázat: a weboldal kalkulátora minden fokon a valódi pontozást mutatja (0–500 különbség)',
+        calcStep === 25 && calcRows.length === 21 && !calcOff.length, JSON.stringify(calcOff));
       check('ELO-magyarázat: a bónuszok, a 85%-os határ, az egyoldalú pár, a 0-s padló, a rangvédelem és a Global Elite a valódi állandókból',
         all.includes('Kés **+3**') && all.includes('Noscope **+2**') && all.includes('Fejlövés **+1**') && all.includes('Tiszta győzelem **+1**')
         && all.includes('**85% fölött:**') && all.includes('10+ párbaj, 80%-ban ugyanaz nyer') && all.includes('0 alá senki nem megy')

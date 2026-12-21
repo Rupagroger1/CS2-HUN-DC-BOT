@@ -58,7 +58,7 @@
       tierLine.replaceChildren(chip);
       // VIP: a közösség támogatója (a bot küldi; régi gyorsítótárazott profilban nincs, akkor nincs jelvény).
       if (profile.vip === true && typeof h.vipBadge === 'function') tierLine.append(h.vipBadge());
-      if (!profile.linked) tierLine.append(h.el('span', 'phero__alias', 'játékbeli név'));
+      if (!profile.linked) tierLine.append(h.el('span', 'phead__alias', 'játékbeli név'));
     }
     $('[data-p-elo]').textContent = h.formatNumber(profile.elo);
     const rank = $('[data-p-rank]');
@@ -71,6 +71,7 @@
     $('[data-p-best]').textContent = h.isNum(profile.bestElo) ? h.formatNumber(profile.bestElo) : '–';
     $('[data-p-duels]').textContent = h.isNum(profile.duels) ? h.formatNumber(profile.duels) : '–';
     $('[data-p-numbers]').hidden = false;
+    renderDots(h, profile);
 
     const now = Date.now();
     const meta = [];
@@ -80,6 +81,23 @@
     if (h.isNum(profile.updatedAt)) meta.push(`frissítve ${h.ago(profile.updatedAt, now)}`);
     $('[data-p-meta]').textContent = meta.join(' · ');
     $('[data-p-actions]').hidden = false;
+  }
+
+  // A fejléc pontjai az ELO-t írják ki, egy pont egy párbaj. Kevés párbajnál a szám nem lenne olvasható, ezért ott több pont
+  // van, és a felirat elmarad (ahogy a nagyon sok párbajnál is, ahol már kevesebb pont rajzolja ki).
+  const DOTS_MIN = 320;
+  const DOTS_MAX = 5000;
+
+  function renderDots(h, profile) {
+    const slot = $('[data-p-dots]');
+    const field = slot?.closest('[data-field]');
+    if (!field) return;
+    const duels = h.isNum(profile.duels) ? profile.duels : 0;
+    slot.dataset.text = String(profile.elo);
+    slot.dataset.dots = 'text';
+    field.dataset.count = String(Math.min(DOTS_MAX, Math.max(DOTS_MIN, duels)));
+    const note = $('[data-p-dots-note]');
+    if (note && duels >= DOTS_MIN && duels <= DOTS_MAX) note.textContent = '. Egy pont egy párbaj.';
   }
 
   // --- A szezon számai (győzelem, vereség, arány, fejlövés, kedvenc fegyver, játékidő) -----------------------------
@@ -105,7 +123,7 @@
       weapon: h.weaponName(profile.weapon) ?? '–',
       playtime: playtimeText(h, profile.playtime),
     };
-    for (const node of box.querySelectorAll('[data-p-stat]')) node.textContent = values[node.dataset.pStat] ?? '–';
+    for (const node of main.querySelectorAll('[data-p-stat]')) node.textContent = values[node.dataset.pStat] ?? '–';
     const bar = $('[data-p-rate]', box);
     if (bar) bar.style.setProperty('--rate', rate === null ? '0' : rate.toFixed(3));
     // Várható pont (ELO 4, 2026-12-15): egyenlő erős ellenféllel most mennyit érne a győzelem és mennyibe kerülne a vereség.
@@ -349,9 +367,8 @@
     track.replaceChildren(fill);
     const nextTier = h.tierOf(to);
     next.replaceChildren(
-      document.createTextNode(`Még ${h.formatNumber(to - profile.elo)} ELO a `),
+      document.createTextNode(`Még ${h.formatNumber(to - profile.elo)} ELO: `),
       h.el('span', `tier tier--${nextTier.group}`, nextTier.name),
-      document.createTextNode(' rangig'),
     );
   }
 
@@ -550,8 +567,8 @@
     const actions = $('.pindex__actions');
     if (missing) {
       $('[data-p-name]').textContent = 'Nincs ilyen játékos';
-      title.textContent = 'Ezt a profilt nem találjuk.';
-      text.textContent = 'Lehet, hogy elírás van a linkben, a játékos elrejtette a profilját, vagy még nem párbajozott a szerveren. A toplistán a nevekre kattintva biztosan jó profilra jutsz.';
+      title.textContent = 'Ezt a profilt nem találjuk';
+      text.textContent = 'Lehet, hogy elírás van a linkben, a játékos elrejtette a profilját, vagy még nem párbajozott a szerveren.';
     }
     const ownLink = h.el('a', 'btn btn--ghost', 'Profilom');
     ownLink.hidden = true;
