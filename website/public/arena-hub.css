@@ -1446,6 +1446,10 @@ a.lbx__name:hover {
   gap: 10px;
 }
 
+.arenas > .hub-empty + .arena--wait {
+  grid-column: 1 / -1;
+}
+
 .arenas > .hub-empty {
   grid-column: 1 / -1;
   margin: 0;
@@ -1609,19 +1613,6 @@ a.lbx__name:hover {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
-}
-
-/* Egy ferde penge a csempe jobb felső sarkában (statikus). */
-.tile::before {
-  content: "";
-  position: absolute;
-  right: 18px;
-  top: 18px;
-  width: 22px;
-  height: 3px;
-  background: var(--red);
-  transform: skewX(var(--blade));
-  opacity: 0.8;
 }
 
 .tile--big {

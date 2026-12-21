@@ -360,13 +360,11 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   parancsok oldalának kódcímkéi (`a.cmdref`) és a Toplisták „tovább” linkjei láthatatlan belső margóval nagyobbak, a sorok
   magassága nem változik. A mondaton belüli szövegközi linkekre a szabály kivételt ad.
 - **Felső sáv** (2026. november, a tulajdonos kérésére profibbra): a tetején átlátszó, görgetve tömör sötét hátteret kap
-  (`.topbar.is-scrolled`). Asztalon a menüpontok egy vékony, sötét sávban vannak (mint a toplisták fülei): Community,
+  (`.topbar.is-scrolled`). Asztalon a menüpontok egy vékony, sötét sávban vannak (mint a toplisták fülei): Közösség (2026-12-21-ig „Community”),
   1v1 Aréna, Toplista, egy elválasztó után Skinek, Parancsok, Frissítések; rámutatáskor egy előre megrajzolt réteg tűnik fel,
   a mostani oldal kitöltést és piros alsó csíkot kap. A sorszámok (01–03) csak a telefonos menüben látszanak. Utána a
   fiókgomb (kilépve Steam-ikon és „Belépés”, belépve kerek profilkép, név és nyíl; 1280 px alatt csak az ikon / a kép), végül a
-  fő gomb, amely oldalfüggő (`layout.mjs`, `ARENA_PAGES`): az aréna oldalain (1v1, skinek, profilok) „Csatlakozás” a
-  szerverhez (alapból a `/1v1#csatlakozas` címre visz, ahol az oldal amúgy is lekéri az élő adatot, a `site.js` közvetlen
-  `steam://connect/…` linkre cseréli), máshol „Discord”. A fiókgomb előtt a **Támogatás** gomb (2026-11-15, a tulajdonos
+  fő gomb: minden oldalon „Discord” (2026-12-21 óta, a tulajdonos döntése: a fejléc mindenhol egyforma; előtte az aréna oldalain „Csatlakozás” volt; a szerverhez csatlakozás az aréna oldalain a nyitókép gombjával, máshol a telefonos menü alján érhető el). A fiókgomb előtt a **Támogatás** gomb (2026-11-15, a tulajdonos
   kérésére jól látható helyen): piros szív és „Támogatás” felirat, 1280 px alatt csak a szív, 1024 px alatt a telefonos
   menüben a Frissítések után („Támogatás ♥”, `NAV`: `mobile: true`); a `/tamogatas` oldalra visz. A szív ikon a közös
   ikonkészletben van (`layout.mjs`: `heart`).

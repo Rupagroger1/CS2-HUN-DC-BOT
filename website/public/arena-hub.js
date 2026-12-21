@@ -117,9 +117,13 @@
     return node;
   }
 
+  // A név elején/végén álló szóköz és láthatatlan formázójel (Unicode Cf, pl. a „tag” karakterek).
+  const EDGE_BLANK = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
+
   function validTop(top) {
     return (Array.isArray(top) ? top : [])
-      .filter((row) => row && typeof row.name === 'string' && api.isNum(row.rank) && api.isNum(row.elo))
+      .filter((row) => row && typeof row.name === 'string' && row.name.replace(EDGE_BLANK, '') && api.isNum(row.rank) && api.isNum(row.elo))
+      .map((row) => ({ ...row, name: row.name.replace(EDGE_BLANK, '') }))
       .slice(0, 50);
   }
 
@@ -494,6 +498,8 @@
       card.append(head, ...waiting.map(arenaPlayer));
       cards.push(card);
     }
+    // Ha most nem fut párbaj (mindenki vár), a széles hasáb ne maradjon üres: egy sor elmondja, mi a helyzet.
+    if (!byArena.size) cards.unshift(api.el('p', 'hub-empty', `Most nem fut párbaj: ${waiting.length} játékos vár ellenfélre. Lépj be, és játssz velük!`));
     host.replaceChildren(...cards);
     if (note) note.textContent = `${roster.length} játékos · ${byArena.size} aréna`;
   }

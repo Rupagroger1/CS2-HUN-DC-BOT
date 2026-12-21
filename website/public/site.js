@@ -579,9 +579,14 @@
     }
   }
 
+  // A név elején/végén álló szóköz és láthatatlan formázójel (Unicode Cf, pl. a „tag” karakterek).
+  const EDGE_BLANK = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
+
   function validTop(top) {
     return (Array.isArray(top) ? top : [])
-      .filter((row) => row && typeof row.name === 'string' && isNum(row.rank) && isNum(row.elo))
+      .filter((row) => row && typeof row.name === 'string' && row.name.replace(EDGE_BLANK, '') && isNum(row.rank) && isNum(row.elo))
+      // A név eleji/végi szóköze és láthatatlan jele (pl. „\u{E0073} brownie666”) elcsúsztatná a sort.
+      .map((row) => ({ ...row, name: row.name.replace(EDGE_BLANK, '') }))
       .slice(0, 50);
   }
 

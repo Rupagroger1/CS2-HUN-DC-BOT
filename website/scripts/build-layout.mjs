@@ -28,6 +28,7 @@ export const PAGES = {
   'parositas.html': 'parositas',
   'jatekos.html': 'jatekos',
   'toplista.html': 'toplista',
+  '404.html': '404',
 };
 
 export const LAYOUT_FIX_HINT = 'futtasd: cd website && node scripts/build-layout.mjs, majd commitold az átírt HTML-fájlokat';

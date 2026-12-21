@@ -48,6 +48,11 @@
   gap: 24px;
 }
 
+/* A szerkesztő tartalmát a kartya.js tölti be: addig is foglalja a képernyőt, hogy a lábléc ne ugorjon lejjebb (CLS). */
+.editor {
+  min-height: 88svh;
+}
+
 .editor [hidden] {
   display: none !important;
 }

@@ -1,10 +1,6 @@
 /* A „Biztonság” oldal (/biztonsag): alapelvek-sáv, védelmi rétegek kártyái, támadás-útvonal, adatkezelési táblázat.
    A közös oldalvázat a sections.css „.doc” szabályai adják; itt csak a biztonsági oldal sajátosságai vannak. */
 
-.sec__inner {
-  max-width: calc(1180px + var(--gutter) * 2);
-}
-
 .sec .doc__lead {
   max-width: 70ch;
 }
