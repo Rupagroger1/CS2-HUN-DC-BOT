@@ -121,7 +121,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | A bot profilképe (piros alapon a célkereszt: a függőleges szárak sötéten, a vízszintesek és a pont fehéren) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
-| Ticket-, rangválasztó- és szabályzatpanel fejléce (jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
+| Ticket-, rangválasztó- és szabályzatpanel fejléce (1920×425, alacsony csík; balra a cím, jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | A weboldal ikonjai (favicon, fejléc-logó, Apple-ikon; a célkereszt sötét alapon) | `website/public/img/favicon-64.png`, `logo-96.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
 | A weboldal megosztási képei (a márkasorban a weboldal Apple-ikonja, azaz a célkereszt) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
