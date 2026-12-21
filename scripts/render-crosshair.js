@@ -3,7 +3,7 @@
 // háttere (állókép, PNG). A jel és a felirat: scripts/brand/crosshair.js.
 //
 //   node scripts/render-crosshair.js [kimeneti mappa]     (alapból assets/branding/celkereszt)
-//   ONLY=logo,ikon,banner,profil,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
+//   ONLY=logo,ikon,banner,profil,utmutato,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
 //
 // A GIF-ekhez ffmpeg kell (palettegen/paletteuse: közös, a teljes animációból számolt paletta).
 //
@@ -384,6 +384,11 @@ const BANNER = {
 // STILL a kimenet nagyítása (960×540 · 8/3 = 2560×1440), a füst ekkora textúrából készül.
 const PROFILE = { ...BANNER, CAP: 100, CENTER_Y: 248, CENTER_X: 480, STILL: 8 / 3 };
 
+// A szerverútmutató bannere (a Discord 4:1-et kér, legalább 1920×480-at): ugyanaz a jelenet, csak a CS2HUN.HU. Az
+// útmutatóban egészben látszik, a bal alsó sarkára lóg az ikon; a beállításokban az előnézet csak a középső, kb. 2:1-es
+// részt mutatja. Ezért a felirat középen van, és a középső felébe fér (960-as rácson 74 px magas betű, ~450 px széles).
+const GUIDE = { ...BANNER, H: 240, CAP: 74, CENTER_Y: 116, CENTER_X: 480, STILL: 2 };
+
 function bannerScene(cfg = BANNER) {
   const { W, H, CAP } = cfg;
   const cy = cfg.CENTER_Y;
@@ -661,6 +666,10 @@ function main() {
     writePng(path.join(OUT_DIR, 'banner-nagy.png'), renderFrame(BANNER.W, BANNER.H, 2, paint, 0));
     writeGif(path.join(OUT_DIR, 'banner.gif'), BANNER.W, BANNER.H, BANNER.FRAMES, paint);
   }
+  if (want('utmutato')) {
+    const paint = bannerScene(GUIDE);
+    writePng(path.join(OUT_DIR, 'utmutato-banner.png'), renderFrame(GUIDE.W, GUIDE.H, GUIDE.STILL, paint, 0));
+  }
   if (want('profil')) {
     const paint = bannerScene(PROFILE);
     writePng(path.join(OUT_DIR, 'profil-banner.png'), renderFrame(PROFILE.W, PROFILE.H, PROFILE.STILL, paint, 0));
@@ -672,4 +681,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, PROFILE, INVITE };
+module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, PROFILE, GUIDE, INVITE };
