@@ -108,9 +108,8 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
   nyitott csapatkeresések száma (`lfg`). **Aréna kártya**: ha van játékos, „12 / 30” játékos most; ha üres vagy nem elérhető, az
   elmúlt nap párbajai (`arena.activity.day`, ha nincs, `arena.stats.day`). Alatta a toplista első három helye, a connect parancs
   (kattintásra másol, az ikon 2 mp-re pipa) és a Steam-csatlakozás. A rajzolás a `site.js` `renderHome`-ja; beégetett szám nincs.
-- **Saját színek** (`home.css`, `oklch`): a `styles.css` tokenjeit csak a főoldalon írja felül, így a felső sáv, a menü és a lábléc
-  is ezeket kapja. A felső sáv itt ragadós, elmosott hátterű; a menüpontok magyarul („Közösség”), sorszám nélkül
-  (`scripts/layout.mjs`: `HOME_LABELS`, csak a `home` oldalon); 1024 px alatt jobbról becsúszó, 288 px-es panel.
+- **Saját színek** (`home.css`, `oklch`): a `styles.css` tokenjeit csak a főoldal tartalmában (`main`) írja felül. A felső sáv és
+  a lábléc minden oldalon ugyanaz (a tulajdonos kérése, 2026-12-21: a főoldal fejléce ne térjen el a többiétől).
 - **Alatta**: „Ez a CS2 HUN.” (a márka három projektje egy-egy kattintható kártyán), a **támogatás-sáv** (`.hsupport`; a VIP négy
   előnye a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a záró felhívás („Soha többé egyedül.”).
   A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
