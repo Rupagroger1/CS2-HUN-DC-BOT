@@ -248,7 +248,10 @@
   background: linear-gradient(to bottom, oklch(0.13 0.006 285 / 0%), var(--h-bg));
 }
 
-/* A piros penge (1024px felett): 2px széles, a rész 120%-a magas, balról 55%-nál, 11 fokkal döntve. */
+/* A piros penge (1024px felett): 2px széles, a rész 120%-a magas, 11 fokkal döntve. Nem a képernyő 55%-ánál áll (ott
+   szélességtől függően átvágta a számsor vonalát és a Közösség kártya sarkát), hanem a két hasáb közti réshez igazítva:
+   a számsor vonala után halad el, és a kártyák mögött sarkaiktól távol vág át (minden szélességen mérve, 1024–2400 px). A tartalom jobb széle:
+   min(100% - gutter, 50% + 620px); a jobb hasáb 480px, a rés 64px. */
 .hh__blade {
   display: none;
 }
@@ -256,11 +259,12 @@
 @media (min-width: 1024px) {
   .hh__blade {
     display: block;
-    left: 55%;
+    left: calc(min(100% - var(--gutter), 50% + 620px) - 480px - 32px + 68px);
     top: -10%;
     width: 2px;
     height: 120%;
-    background: linear-gradient(to bottom, transparent, var(--h-red-2) 18%, var(--h-red) 82%, transparent);
+    /* A teteje átlátszó a felső sáv magasságáig, hogy ne vágja át a fejléc gombjait. */
+    background: linear-gradient(to bottom, transparent 16%, var(--h-red-2) 26%, var(--h-red) 82%, transparent);
     box-shadow: 0 0 24px oklch(0.6 0.225 22 / 80%);
     transform: rotate(11deg);
   }
