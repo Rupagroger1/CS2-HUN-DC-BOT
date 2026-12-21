@@ -1,8 +1,9 @@
 // A célkeresztes arculat képei (2026-12-21): a logó SVG-ben és PNG-ben, az animált Discord-szerverikon és az animált
-// szerverbanner (a csatornalista tetejére), mindkettő GIF-ben és állóképként (PNG) is, és a meghívó háttere (PNG). A jel és a felirat: scripts/brand/crosshair.js.
+// szerverbanner (a csatornalista tetejére), a szerverprofil bannere, ezek GIF-ben és állóképként (PNG) is, és a meghívó
+// háttere (PNG). A jel és a felirat: scripts/brand/crosshair.js.
 //
 //   node scripts/render-crosshair.js [kimeneti mappa]     (alapból assets/branding/celkereszt)
-//   ONLY=logo,ikon,banner,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
+//   ONLY=logo,ikon,banner,profil,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
 //
 // A GIF-ekhez ffmpeg kell (palettegen/paletteuse: közös, a teljes animációból számolt paletta).
 //
@@ -372,11 +373,22 @@ const BANNER = {
   SITE: { size: 38, spacing: 11, gap: 64 },
 };
 
-function bannerScene() {
-  const { W, H, CAP } = BANNER;
-  const cy = BANNER.CENTER_Y;
+// A szerverprofil bannere (a meghívó-előnézet a csevegésben és a szerver profilkártyája): ugyanaz a jelenet, más
+// elrendezéssel. A profilkártya a kép középső 5:2-es sávját mutatja, a csevegésbeli meghívó-előnézet ennél is
+// keskenyebb, kb. 4,2:1-es csíkot (a közép körül, kicsit lejjebb: a tulajdonos képernyőképein a 188–419. és a 167–385.
+// sor látszott). Mindkettőn az ikon a bal alsó részre lóg (a szélesség ~30%-áig). Ezért itt a felirat kisebb, a
+// 210–375. sor közé fér, és jobbra tolva, az ikontól távol áll.
+const PROFILE = {
+  ...BANNER, CAP: 100, CENTER_Y: 268, CENTER_X: 600,
+  SITE: { size: 27, spacing: 8, gap: 46 },
+};
+
+function bannerScene(cfg = BANNER) {
+  const { W, H, CAP } = cfg;
+  const cy = cfg.CENTER_Y;
+  const cx = cfg.CENTER_X ?? W / 2;
   const wordW = X.wordmarkWidth(CAP);
-  const word = { x: (W - wordW) / 2, baseline: cy + CAP / 2 };
+  const word = { x: cx - wordW / 2, baseline: cy + CAP / 2 };
   // A három perjel (piros, fehér, zöld) a felirat saját koordinátáiban és a képen: a sorozat lövésenként egyet villant.
   const slashes = X.wordmarkShapes(CAP).shapes.filter((sh) => sh.pts).map((sh) => {
     const [mx, my] = sh.pts.reduce(([ax, ay], [x, y]) => [ax + x / 4, ay + y / 4], [0, 0]);
@@ -392,7 +404,7 @@ function bannerScene() {
   // A fény: bal felülről piros, jobb alulról zöld nyaláb, a kettő a felirat mögött ér össze, ott hideg fehér
   // (átlósan, fentről lefelé olvasva a zászló). A két sarok, amit a Discord kártyáján az ikon és a gomb takar,
   // ezekben a nyalábokban csak füst.
-  const center = [W * 0.5, cy];
+  const center = [cx, cy];
   const lights = [
     { from: [-W * 0.08, -H * 0.25], to: center, w0: 120, w1: 520, color: COLORS.red, a: 1 },
     { from: [W * 1.08, H * 1.25], to: center, w0: 120, w1: 520, color: COLORS.green, a: 1 },
@@ -407,11 +419,11 @@ function bannerScene() {
   const embers = makeEmbers(42, W, H, 3, { rise: 0.8, minR: 1.1, maxR: 3.2 });
 
   return (ctx, t, scale) => {
-    const frame = t * BANNER.FRAMES;
+    const frame = t * cfg.FRAMES;
     // Lövésenként a saját perjele villan (0–1), az összeg világítja be a füstöt.
-    const pulses = BANNER.SHOTS.map((s) => (frame >= s ? Math.exp(-(frame - s) / 1.2) : 0));
+    const pulses = cfg.SHOTS.map((s) => (frame >= s ? Math.exp(-(frame - s) / 1.2) : 0));
     const flash = Math.min(1.4, pulses.reduce((a, v) => a + v, 0));
-    const bg = ctx.createRadialGradient(W / 2, cy, 0, W / 2, cy, W * 0.75);
+    const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.75);
     bg.addColorStop(0, '#121318');
     bg.addColorStop(1, '#030304');
     ctx.fillStyle = bg;
@@ -422,14 +434,14 @@ function bannerScene() {
     ctx.globalAlpha = 0.18;
     ctx.drawImage(direct, 0, 0, W, H);
     ctx.restore();
-    const ts = smokeTime(frame, BANNER);
+    const ts = smokeTime(frame, cfg);
     litSmoke(ctx, W, H, scale, tex, ts, 110, map, 0.95);
     if (flash > 0.02) litSmoke(ctx, W, H, scale, tex, ts, 110, flashMap, 0.7 * flash);
 
     // A felirat mögötti fénymag; lövéskor a villanó perjel mögött a saját színében izzik, és vízszintes becsillanás fut.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    radial(ctx, W / 2, cy, W * 0.34, '#dfe6f5', 0.07);
+    radial(ctx, cx, cy, W * 0.34, '#dfe6f5', 0.07);
     slashes.forEach((sl, i) => {
       if (pulses[i] > 0.01) radial(ctx, sl.x, sl.y, W * 0.2, sl.key === 'white' ? '#ffe6c8' : COLORS[sl.key], 0.55 * pulses[i]);
     });
@@ -437,10 +449,10 @@ function bannerScene() {
     slashes.forEach((sl, i) => streak(ctx, sl.x, sl.y, W * 0.42, 1.6, '#e6eeff', 0.6 * pulses[i]));
 
     drawEmbers(ctx, embers, t, 0.6 * flash);
-    vignette(ctx, W, H, W / 2, cy, W * 0.3, W * 0.75, 0.6);
+    vignette(ctx, W, H, cx, cy, W * 0.3, W * 0.75, 0.6);
 
     // A felirat, alatta lágy árnyék, hogy a fényekből kiváljon; a villanó perjel kifehéredik, utána csillanás.
-    const p = (frame - BANNER.SHEEN[0]) / (BANNER.SHEEN[1] - BANNER.SHEEN[0]);
+    const p = (frame - cfg.SHEEN[0]) / (cfg.SHEEN[1] - cfg.SHEEN[0]);
     withShadow(ctx, W, H, scale, 26, 0.75, (l) => {
       X.drawWordmark(l, word.x, word.baseline, CAP, {
         paint: (c, width) => {
@@ -463,11 +475,11 @@ function bannerScene() {
     // Alatta a weboldal címe, ritkított betűkkel.
     const text = 'CS2HUN.HU';
     ctx.save();
-    const { size, spacing, gap } = BANNER.SITE;
+    const { size, spacing, gap } = cfg.SITE;
     ctx.font = `800 ${size}px Inter`;
     const widths = [...text].map((ch) => ctx.measureText(ch).width);
     const total = widths.reduce((a, v) => a + v, 0) + spacing * (text.length - 1);
-    let x = W / 2 - total / 2;
+    let x = cx - total / 2;
     const y = word.baseline + gap;
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 12 * scale;
@@ -659,6 +671,11 @@ function main() {
     writePng(path.join(OUT_DIR, 'banner-nagy.png'), renderFrame(BANNER.W, BANNER.H, 2, paint, 0));
     writeGif(path.join(OUT_DIR, 'banner.gif'), BANNER.W, BANNER.H, BANNER.FRAMES, paint);
   }
+  if (want('profil')) {
+    const paint = bannerScene(PROFILE);
+    writePng(path.join(OUT_DIR, 'profil-banner.png'), renderFrame(PROFILE.W, PROFILE.H, 2, paint, 0));
+    writeGif(path.join(OUT_DIR, 'profil-banner.gif'), PROFILE.W, PROFILE.H, PROFILE.FRAMES, paint);
+  }
   if (want('meghivo')) {
     writePng(path.join(OUT_DIR, 'meghivo-hatter.png'), renderFrame(INVITE.W, INVITE.H, 1, inviteScene(), 0.37));
   }
@@ -666,4 +683,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, INVITE };
+module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, PROFILE, INVITE };

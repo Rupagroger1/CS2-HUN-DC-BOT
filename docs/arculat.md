@@ -30,6 +30,11 @@ profil-előugró ablak pedig csak a középső sávot mutatja. A GIF-ek első ko
 (a banneren; az ikonon minden másodikon): a lassú, lágy füstön ez nem látszik, a banner GIF viszont így 5 MB alatt marad
 (a Discord animált bannerre kb. 10 MB-ot enged).
 
+A szerverprofil bannerére (ez látszik a csevegésbe küldött meghívó előnézetén és a szerver profilkártyáján) szintén külön
+kép készült. A profilkártya a kép középső 5:2-es sávját mutatja, a meghívó-előnézet ennél is keskenyebb, kb. 4,2:1-es
+csíkot, és mindkettőn az ikon a bal alsó részre lóg. A csatornalista bannerén ezért a „C”-t az ikon takarta, a CS2HUN.HU
+pedig levágódott; a profilbanneren a felirat kisebb, a középső csíkba fér, és jobbra tolva, az ikontól távol áll.
+
 A meghívó hátterére (a böngészőben megnyitott meghívó, a megerősítő ablakok és a beléptetés mögött, egész oldalon,
 középen a meghívókártyával) külön kép készült: felirat nélkül, mert a kártya kitakarná. Rajta a célkereszt nagyban,
 szétnyílt állásban, úgy, hogy a kártya a középső résébe essen, és a négy szár keretezze; telefonon a piros és a zöld
@@ -94,6 +99,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a felirat: füst, fénynyalábok, szikrák, a perjelek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** a szerverprofil bannere (960×540, a felirat a középső csíkban, jobbra tolva; animált és állókép 1920×1080-ban) | `assets/branding/celkereszt/profil-banner.gif`, `profil-banner.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** a meghívó háttere (1920×1080, felirat nélkül, a szétnyílt célkereszt keretezi a meghívókártyát) | `assets/branding/celkereszt/meghivo-hatter.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
@@ -119,6 +125,9 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    `assets/branding/celkereszt/banner.gif` (3. szintű boost kell hozzá), állóképként `banner.png`; a korábbi:
    `assets/branding/server-banner.png` (2. szintű boost kell hozzá). Karácsonykor `assets/branding/winter/banner-tel.png`, vagy animálva a `banner-tel.gif`
    (3. szintű boost kell hozzá).
-3. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/celkereszt/meghivo-hatter.png`
+3. **Szerverprofil bannere:** Szerverbeállítások → Szerverprofil → Banner: `assets/branding/celkereszt/profil-banner.gif`
+   (ha nem fogadja el animálva, a `profil-banner.png`). Ide ne a csatornalista bannerét tegyük: annak a feliratát az
+   ikon takarja, és a meghívó-előnézet levágja.
+4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/celkereszt/meghivo-hatter.png`
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
-4. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
+5. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
