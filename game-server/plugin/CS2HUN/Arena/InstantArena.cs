@@ -52,10 +52,10 @@ public sealed partial class CS2HUNPlugin
         // A kezdés ideje a szerver órája szerint, a naplósor alakjában (a bot ebből tudja, melyik párbajról szól a jelzés).
         public string? StartClock { get; set; }
         public bool Forfeited { get; set; }
-        // Csak próbaüzemben más, mint A (RoundTest.cs): az új kör elején indult-e (a CS2 éleszt újra, nem a plugin), kellett-e
-        // javítani, és a két játékos kiosztása a próba számlálójában.
+        // Csak próbaüzemben más, mint A (RoundTest.cs, DrawTest.cs): a párbaj módja; az új kör elején indult-e (a CS2 éleszt
+        // újra, nem a plugin); kellett-e javítani; és a két játékos kiosztása a próba számlálójában.
         public DrawMode Mode { get; init; } = DrawMode.A;
-        public bool ByRound => Mode != DrawMode.A;
+        public bool ByRound => Mode == DrawMode.K;
         public bool Repaired { get; set; }
         public Dictionary<ulong, DrawTest.Give> TestGives { get; } = new();
         public ulong Other(ulong id) => id == A ? B : A;
@@ -226,7 +226,7 @@ public sealed partial class CS2HUNPlugin
         LoadDuelWatch();
         // !párbaj, !duel, !challenge: kihívás a játékban (DuelChallenge.cs).
         LoadDuelChallenge();
-        // Próbaüzemben a dupla fegyverelővétel A/K próbája (RoundTest.cs); élesben semmit nem csinál.
+        // Próbaüzemben a dupla fegyverelővétel próbája (RoundTest.cs); élesben semmit nem csinál.
         LoadRoundTest();
         // A pályák, ahol tud / nem tud bot belépni (NoBotMaps.cs).
         LoadBotMaps();
@@ -755,7 +755,7 @@ public sealed partial class CS2HUNPlugin
         var round = choice.Round;
         TellRoundCompromise(choice, playerA, playerB);
         var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
-        var duel = new ArenaDuel { Arena = arena, Slot = slot, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs, Mode = _placeMode };
+        var duel = new ArenaDuel { Arena = arena, Slot = slot, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs, Mode = TestModeFor(playerA, playerB) };
         _arenaLastUsed[arena.Number] = ++_arenaUseSeq;
         _arenasUsed.Add(arena.Number);
         RememberArena(a, arena.Number);
@@ -793,8 +793,15 @@ public sealed partial class CS2HUNPlugin
         duel.LoadoutDelay = _spawnLook is not null || !WeaponPaintsBridge.Loaded
             ? ArenaRules.SpawnLoadoutDelay
             : ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
-        Place(playerA, arena, teamA, duel, b);
-        Place(playerB, arena, teamB, duel, a);
+        void PlaceBoth() => PlaceDuel(duel, playerA, teamA, playerB, teamB);
+        // Próbaüzemben egy mód a következő képkocka elejére vár (RoundTest.cs); élesben rögtön.
+        if (!PlaceAtFrameStart(duel, PlaceBoth)) PlaceBoth();
+    }
+
+    private void PlaceDuel(ArenaDuel duel, CCSPlayerController playerA, CsTeam teamA, CCSPlayerController playerB, CsTeam teamB)
+    {
+        Place(playerA, duel.Arena, teamA, duel, duel.B);
+        Place(playerB, duel.Arena, teamB, duel, duel.A);
         // Az új kör elején (RoundTest.cs) még a régi testük él: a CS2 most éleszti újra őket, a fegyver a player_spawn alatt jön.
         if (duel.ByRound) return;
         // Mindkettő újraéledt (a kesztyű-döntésük, és vele a párbaj várakozása, kész): a helyükre és a fegyvereik még ebben
@@ -802,6 +809,7 @@ public sealed partial class CS2HUNPlugin
         // player_spawn utáni képkocka teszi a helyére (OnArenaSpawn), ahogy eddig.
         EquipAtSpawn(playerA);
         EquipAtSpawn(playerB);
+        AfterTestPlaced(duel, playerA, playerB);
     }
 
     private void EquipAtSpawn(CCSPlayerController player)
@@ -849,7 +857,7 @@ public sealed partial class CS2HUNPlugin
         {
             player.RemoveWeapons();
             var prior = PriorLookOf(player, id);
-            player.Respawn();
+            RespawnFor(player, duel);
             SpawnLookNow(player, id, prior);
             // Ha az élő test újraélesztése valamiért nem küldene player_spawn-t, a helyére tevés akkor is megtörténik
             // (az Equip csak egyszer fut: a _placeOnSpawn bejegyzését az első hívás veszi ki).
@@ -858,7 +866,7 @@ public sealed partial class CS2HUNPlugin
         else
         {
             var prior = PriorLookOf(player, id);
-            player.Respawn();
+            RespawnFor(player, duel);
             SpawnLookNow(player, id, prior);
         }
     }
@@ -867,8 +875,8 @@ public sealed partial class CS2HUNPlugin
     {
         var player = @event.Userid;
         if (player is not { IsValid: true } || !_placeOnSpawn.TryGetValue(ArenaId(player), out var place)) return;
-        // Az új kör elején a CS2 élesztette újra: rögtön, az esemény alatt, ahogy a K4-Arenas (RoundTest.cs).
-        if (place.Duel.ByRound) Equip(player);
+        // Próbaüzemben egyes módoknál rögtön, az esemény alatt, ahogy a K4-Arenas (RoundTest.cs).
+        if (DrawTest.InSpawn(place.Duel.Mode)) Equip(player);
         else Server.NextFrame(() => ArenaSafely(() => Equip(player)));
     }
 
@@ -936,7 +944,7 @@ public sealed partial class CS2HUNPlugin
     private void GiveLoadout(CCSPlayerController player, ArenaDuel duel, long token, long placedAt)
     {
         // A player_spawn alatt (RoundTest.cs) a játékos „él” jelzése még a régi lehet: ott a test életereje számít.
-        if (!player.IsValid || !(player.PawnIsAlive || (duel.ByRound && player.PlayerPawn.Value is { IsValid: true, Health: > 0 }))) return;
+        if (!player.IsValid || !(player.PawnIsAlive || (DrawTest.InSpawn(duel.Mode) && player.PlayerPawn.Value is { IsValid: true, Health: > 0 }))) return;
         var id = ArenaId(player);
         if (!_equipToken.TryGetValue(id, out var current) || current != token) return;
         var left = duel.LoadoutDelay - (NowMs - placedAt) / 1000f;
@@ -1314,7 +1322,7 @@ public sealed partial class CS2HUNPlugin
         var delay = Math.Max(0.05f, requeueDelay);
         foreach (var id in ids) _returning.Add(id, NowMs + (long)(delay * 1000));
         NoteTestEnd(ids);
-        // Próbaüzemben a párbajok fele után az új kör párosít, nem a plugin időzítője (RoundTest.cs).
+        // Próbaüzemben egyes párbajok után az új kör párosít, nem a plugin időzítője (RoundTest.cs).
         if (byDeath && TryRoundRestart(ids, delay)) return;
         After(delay, () => ArenaSafely(() =>
         {
