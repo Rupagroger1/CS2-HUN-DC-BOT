@@ -122,6 +122,15 @@ internal static class ArenaRules
 
     public static float LoadoutDelayFor(bool respawnWithGloves) => respawnWithGloves ? GloveLoadoutDelay : LoadoutDelay;
 
+    // A születés képkockájában (2026-12-21, a tulajdonos: „ez a fegyveres duplikáció bugg végre el tünne … ezt mindenkinél
+    // csinálja”). Eddig a tárgyak mindig a születés UTÁN jöttek (0,2 mp, ill. a 2026-12-16-i „azonnali” próbán egy képkockával
+    // később), így a játékos gépe egy már élő, általa jósolt testen kapta a szerver elővételét, és a két idővonal (a szerveré
+    // és a gép jóslása) néha kétszer játszotta le az előhúzást: a szerver mindig egyet látott, a gép kb. minden második
+    // kiosztásnál kettőt, nagyobb pingnél gyakrabban, skin, kártya, kés és újraéledés nélkül is. A hivatalos játék és a
+    // deathmatch pluginok a fegyvert a születés képkockájában adják: a gép a születést és a kézben lévő fegyvert egy
+    // frissítésben kapja. Ha a születéskor a kesztyűhöz nem kell a WeaponPaints-nek nyúlnia (nincs „lastinv”), így megy.
+    public const float SpawnLoadoutDelay = 0f;
+
     // Kesztyű újraéledéskor (2026-12-14, a tulajdonos két videója: újraéledő vesztesként és újraéledő győztesként is
     // kétszer vette elő a fegyvert, a szerver ekkor is egy elővételt látott). A 21:34-es videón az első előhúzásnál még
     // sötét, alap kesztyű látszik, a másodiknál már a saját kesztyűje: a második előhúzást a játékos gépe csinálja, amikor
@@ -196,14 +205,16 @@ internal static class ArenaRules
 
     // A fegyverek várakozása a születéskori kesztyű-döntés szerint (SpawnLook.cs). A szerver lényege a pörgős, gyors kör
     // (2026-12-14, a tulajdonos: „ezt a lassú fegyver elővételt pedig kerüljük el … A szerver értelme és az egyedisége még
-    // mindig a pörgős gyors körök”): sosem több, mint a #407 előtt volt. Ha a kesztyű marad (Keep, KeepHands, None), a rendes
-    // LoadoutDelay; ha a WeaponPaints írja újra vagy a modell változik (Apply, Strip, KeepNewModel), GloveLoadoutDelay (a
-    // WeaponPaints időzítői, 0,08 + 0,2 mp, ekkor már lefutottak). A #407 1 mp-es várakozása (Apply) visszavéve: a
+    // mindig a pörgős gyors körök”): sosem több, mint a #407 előtt volt. Ha a kesztyű marad, nincs, vagy csak a modell más
+    // (Keep, KeepHands, None, KeepNewModel: a modellt a SpawnLookNow még a születés képkockájában visszaírja), a születés
+    // képkockájában (SpawnLoadoutDelay, 2026-12-21; előtte 0,2, új modellnél 0,4 mp); ha a WeaponPaints írja újra vagy veszi
+    // le (Apply, Strip), GloveLoadoutDelay: a WeaponPaints ilyenkor a következő képkockán és 0,08 mp múlva „lastinv”-et küld
+    // a gépnek, és ha a fegyverek már ott vannak, az a kést venné elő. A #407 1 mp-es várakozása (Apply) visszavéve: a
     // tulajdonos szerint lassú lett, és a második előhúzás így is megmaradt.
     public static float LoadoutDelayAfter(GloveStep step) => step switch
     {
-        GloveStep.Apply or GloveStep.Strip or GloveStep.KeepNewModel => GloveLoadoutDelay,
-        _ => LoadoutDelay,
+        GloveStep.Apply or GloveStep.Strip => GloveLoadoutDelay,
+        _ => SpawnLoadoutDelay,
     };
 
     // Ugyanaz a modell-e: a „models/” mappa utáni rész szerint (a WeaponPaints „agents/models/…”-t ír, a játék régebben

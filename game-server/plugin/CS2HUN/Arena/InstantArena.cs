@@ -774,13 +774,24 @@ public sealed partial class CS2HUNPlugin
         var aIsT = ArenaRules.ATerrorist((int)playerA.Team, playerA.PawnIsAlive, (int)playerB.Team, playerB.PawnIsAlive, Random.Shared);
         var teamA = aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist;
         var teamB = aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist;
-        // A tárgyak várakozása: ha a CS2HUN dönt a születéskori kesztyűről (SpawnLook.cs), az alap, és a döntés emeli meg, ha
-        // a kesztyűhöz hozzá kell nyúlni; ha nem (a régi mód), a kesztyű-skin szerint, előre.
+        // A tárgyak várakozása: ha a CS2HUN dönt a születéskori kesztyűről (SpawnLook.cs), a születés képkockája, és a döntés
+        // emeli meg, ha a WeaponPaints-nek a kesztyűhöz hozzá kell nyúlnia; ha nem (a régi mód: a WeaponPaints saját
+        // születéskori kezelője fut, „lastinv”-vel), a kesztyű-skin szerint, előre.
         duel.LoadoutDelay = _spawnLook is not null
-            ? ArenaRules.LoadoutDelay
+            ? ArenaRules.SpawnLoadoutDelay
             : ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
         Place(playerA, arena, teamA, duel, b);
         Place(playerB, arena, teamB, duel, a);
+        // Mindkettő újraéledt (a kesztyű-döntésük, és vele a párbaj várakozása, kész): a helyükre és a fegyvereik még ebben
+        // a képkockában (2026-12-21, ArenaRules.SpawnLoadoutDelay), nem a következőben. Ha valamelyik teste mégsem él, a
+        // player_spawn utáni képkocka teszi a helyére (OnArenaSpawn), ahogy eddig.
+        EquipAtSpawn(playerA);
+        EquipAtSpawn(playerB);
+    }
+
+    private void EquipAtSpawn(CCSPlayerController player)
+    {
+        if (player.IsValid && player.PawnIsAlive) Equip(player);
     }
 
     // Van-e a skinpluginban kesztyű-skinje arra az oldalra (a párbajra mindenki újraéled, az élve maradt győztes is: Place).
@@ -857,13 +868,16 @@ public sealed partial class CS2HUNPlugin
         _duelTarget[ArenaId(player)] = target;
         _inBoxSince.Remove(ArenaId(player));
         pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
-        // A kör összes tárgya (a kés is) egyszerre, kicsivel később jön (GiveLoadout, ArenaRules.LoadoutDelayFor). Születéskor
-        // a szerver semmit nem ad; ha mégis lenne nála valami (pl. a pálya adta), az most elkerül.
+        // A kör összes tárgya (a kés is) egyszerre jön (GiveLoadout): a születés képkockájában, vagy ha a kesztyű miatt várni
+        // kell, kicsivel később (ArenaRules.LoadoutDelayAfter). Születéskor a szerver semmit nem ad; ha mégis lenne nála
+        // valami (pl. a pálya adta), az most elkerül.
         player.RemoveWeapons();
         var token = ++_equipSerial;
         _equipToken[ArenaId(player)] = token;
         var placedAt = NowMs;
-        After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, placedAt)));
+        // A születés képkockájában (SpawnLoadoutDelay), ha a kesztyű miatt nem kell várni; különben ennyivel később.
+        if (duel.LoadoutDelay <= 0f) GiveLoadout(player, duel, token, placedAt);
+        else After(duel.LoadoutDelay, () => ArenaSafely(() => GiveLoadout(player, duel, token, placedAt)));
         pawn.Health = 100;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
         pawn.ArmorValue = round.Armor ? 100 : 0;
