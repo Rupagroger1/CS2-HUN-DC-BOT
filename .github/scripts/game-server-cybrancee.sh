@@ -2020,6 +2020,7 @@ console_report() {
     show_erasure_lines "$content"
     show_skin_lines "$content"
     show_vote_lines "$content"
+    show_probe_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
 
@@ -2033,10 +2034,10 @@ console_report() {
 }
 
 # A CS2HUN plugin saját naplósorai (pl. „a chat-szűrő bekapcsolt”, „a bemelegítés kimarad”) a mai naplóból, az utolsók: a
-# hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül.
+# hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül. A próba sorai külön: show_probe_lines.
 show_cs2hun_lines() {
   local lines
-  lines="$(grep -F 'CS2HUN:' <<<"$1" | tail -n 15 || true)"
+  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vF 'CS2HUN: próba:' | tail -n 15 || true)"
   echo "--- A CS2HUN plugin legutóbbi sorai"
   if [[ -z "$lines" ]]; then
     echo "  (nincs CS2HUN-sor a mai naplóban)"
@@ -2079,6 +2080,17 @@ show_skin_lines() {
     return 0
   fi
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
+}
+
+# A dupla fegyverelővétel A/K próbája a mai naplóból (RoundTest.cs, csak próbaüzemben ír): az utolsó állás, utána a
+# kiosztások és a jelzések. A napló egész napos: újraindítás után a számozás elölről kezdődik.
+show_probe_lines() {
+  local lines
+  lines="$(grep -F 'CS2HUN: próba:' <<<"$1" || true)"
+  [[ -n "$lines" ]] || return 0
+  echo "--- Dupla fegyverelővétel: próba (a mai napló)"
+  echo "  Állás: $(sed -nE 's/.*CS2HUN: próba: állás: //p' <<<"$lines" | tail -n 1 | grep . || echo 'még nincs (10 kiosztásonként és minden jelzésnél)')"
+  grep -vF 'próba: állás:' <<<"$lines" | tail -n 150 | mask_secrets | cut -c1-300 | sed 's/^/  | /'
 }
 
 # A pályaszavazás és a pályaváltások a mai naplóból (2026-12-14, a tulajdonos: „nem sikerült pályát választaniuk a

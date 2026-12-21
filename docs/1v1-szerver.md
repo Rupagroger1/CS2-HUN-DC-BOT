@@ -119,6 +119,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - Mindkettő kiírja, mely pluginok töltődtek be az újraindítás után.
   - Próbaüzem alatt az `install-addons` piros, és nem telepít (különben a félretett pluginokat újra feltenné).
   - WeaponPaints nélkül a CS2HUN is a születés képkockájában adja a fegyvert (`InstantArena.cs`), ahogy élesben.
+  - Próbaüzemben magától fut a dupla fegyverelővétel A/K próbája (`RoundTest.cs`): a párbajok fele körös, ahogy a
+    K4-Arenas csinálja. Jelzés: `!dupla` vagy `css_dupla`; az eredmény a `console` művelet „Dupla fegyverelővétel: próba”
+    részében.
 - `show-config`: csak lekérdezés: a `server.cfg`, a CounterStrikeSharp `core.json`-ja, az `admins.json` és a K4-Arenas
   beállításai, a pluginok és beállítómappák listája, a letöltött Workshop-pályák (azonosító → pályanév és méret), a
   CounterStrikeSharp .NET-futtatójának verziója és a lemezhasználat. A jelszavakat, tokeneket (a napló-továbbítás
