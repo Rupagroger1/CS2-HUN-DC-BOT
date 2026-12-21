@@ -1,18 +1,18 @@
 // A dupla fegyverelővétel próbájának számlálója (2026-12-21, docs/ujraepites.md). A CounterStrikeSharp-tól független, hogy
-// kamu adatokkal kipróbálható legyen (scripts/arena-core-test); a játékba a RoundTest.cs köti be, csak próbaüzemben.
+// kamu adatokkal kipróbálható legyen (scripts/arena-core-test); a játékba a RoundTest.cs köti be, csak annak a párbajaiban,
+// aki a próbát magának bekapcsolta (!proba).
 //
-// Az első menet eredménye (2026-12-21 este, az első jelzéstől számolva): A 6 dupla / 18, K 0 / 17. A második menet azt
-// keresi, mitől jó a K, hogy az azonnali új ellenfél megmaradhasson. A módok:
+// Az első menet (2026-12-21 este, az első jelzéstől számolva): a mostani mód 6 dupla / 18, a körös (a CS2 új kört indít, és
+// ő éleszt újra mindenkit) 0 / 17. A módok azt keresik, a körös út melyik része számít, azonnali új ellenféllel:
 //   A – ahogy élesben: a plugin éleszt újra és ad fegyvert, a játék képkockája UTÁN (a CounterStrikeSharp minden időzítője és
 //       NextFrame-je a GameFrame utóhorgában fut);
-//   P – ugyanez a képkocka ELEJÉN, a játék saját lépésén belül (OnServerPreEntityThink): ahogy a K-nál is a játék lépésében
-//       történik minden;
-//   E – mint az A, de a játékos gépe megkapja az új kör eseményét (round_start), ahogy a K-nál;
-//   N – mint az A, de a fegyver a player_spawn alatt jön, és az élve maradt győztes testét a plugin nem rendeli hozzá újra
-//       (a CounterStrikeSharp Respawn-ja előbb SetPawn-t hív), ahogy a K-nál;
-//   M – P, E és N együtt;
-//   K – körös: a párbaj végén a kör lezárul, a CS2 indít új kört és éleszt újra mindenkit (a K4-Arenas útja).
-// Kieséses: az A végig marad (ő a mérce), a többi a DropAfter. duplája után kiesik. Előbb P, E, N; ha mind kiesett, M és K.
+//   P – ugyanez a képkocka ELEJÉN, a játék saját lépésén belül (OnServerPreEntityThink), ahogy a körösnél;
+//   E – mint az A, de a játékos gépe megkapja az új kör eseményét (round_start);
+//   N – mint az A, de az új kör értékeivel: az élve maradt győztes testét a plugin nem rendeli hozzá újra (a
+//       CounterStrikeSharp Respawn-ja előbb SetPawn-t hív), és a játékos következő lövésének ideje (NextAttack) nulla;
+//   M – P, E és N együtt.
+// Előbb A, P, M: a legerősebb jelölt és a „minden együtt”. A DropAfter. duplánál egy mód kiesik (az A soha, ő a mérce). Ha a
+// P kiesett, de az M nem, jön az E és az N: melyik kell a P mellé, vagy helyette. Ha az M is kiesett, a próba véget ért.
 // A módok blokkokban, azon belül véletlen sorrendben jönnek: mindegyik közel ugyanannyi párbajt kap.
 using System.Globalization;
 
@@ -25,7 +25,6 @@ internal enum DrawMode
     E,
     N,
     M,
-    K,
 }
 
 internal enum TestFlag
@@ -50,14 +49,11 @@ internal sealed class DrawTest
 
     // Ennyi idő alatt senki nem látja meg és jelzi a duplát (a második előhúzás ~0,25 mp-cel a fegyver után kezdődik): ami
     // ennél hamarabb jön, az még az előző kiosztásról szól.
-    public const long ReactionMs = 600;
+    public const long ReactionMs = 400;
     // Ennél régebbi kiosztásra nem vesz fel jelzést.
     public const long FlagWindowMs = 90_000;
     // Ennyi dupla után esik ki egy mód (egy téves jelzés még nem ejti ki).
     public const int DropAfter = 2;
-
-    private static readonly DrawMode[] FirstStage = { DrawMode.P, DrawMode.E, DrawMode.N };
-    private static readonly DrawMode[] LastStage = { DrawMode.M, DrawMode.K };
 
     private readonly Random _random;
     private readonly Queue<DrawMode> _plan = new();
@@ -72,50 +68,32 @@ internal sealed class DrawTest
 
     public static bool RoundEvent(DrawMode mode) => mode is DrawMode.E or DrawMode.M;
 
-    public static bool InSpawn(DrawMode mode) => mode is DrawMode.N or DrawMode.M or DrawMode.K;
+    public static bool RoundValues(DrawMode mode) => mode is DrawMode.N or DrawMode.M;
 
     public bool Dropped(DrawMode mode) => mode != DrawMode.A && _gives.Count(g => g.Counts && g.Flagged && g.Mode == mode) >= DropAfter;
 
-    // A most versenyben lévő módok, az A-val együtt.
+    // A most versenyben lévő módok, az A-val együtt. Csak az A maradt: a próba véget ért.
     public List<DrawMode> Active()
     {
-        var left = FirstStage.Where(m => !Dropped(m)).ToList();
-        if (left.Count == 0) left = LastStage.Where(m => !Dropped(m)).ToList();
-        left.Insert(0, DrawMode.A);
-        return left;
+        var modes = Dropped(DrawMode.P) && !Dropped(DrawMode.M)
+            ? new[] { DrawMode.A, DrawMode.M, DrawMode.E, DrawMode.N }
+            : new[] { DrawMode.A, DrawMode.P, DrawMode.M };
+        return modes.Where(m => !Dropped(m)).ToList();
     }
 
-    // A következő párbaj módja (egy elemet elhasznál a tervből). A közben kiesett módokat átugorja.
-    private DrawMode Peek()
+    // A következő párbaj módja. A tervből átugorja azokat, amelyek közben kiestek vagy már nincsenek versenyben.
+    public DrawMode Next()
     {
+        var active = Active();
         while (true)
         {
-            while (_plan.TryPeek(out var next))
+            while (_plan.TryDequeue(out var next))
             {
-                if (!Dropped(next)) return next;
-                _plan.Dequeue();
+                if (active.Contains(next)) return next;
             }
-            var block = Active().ToArray();
+            var block = active.ToArray();
             _random.Shuffle(block);
             foreach (var mode in block) _plan.Enqueue(mode);
-        }
-    }
-
-    // Igaz: a következő párbaj a körös (és a tervből elhasználva). Csak akkor kérdezzük, ha a kör most újraindítható.
-    public bool TakeRound()
-    {
-        if (Peek() != DrawMode.K) return false;
-        _plan.Dequeue();
-        return true;
-    }
-
-    // A következő, kör közben induló párbaj módja: ha a K jönne, de a kör most nem indítható újra, a K kimarad.
-    public DrawMode NextInstant()
-    {
-        while (true)
-        {
-            Peek();
-            if (_plan.Dequeue() is var mode and not DrawMode.K) return mode;
         }
     }
 
