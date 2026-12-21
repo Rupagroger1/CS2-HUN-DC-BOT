@@ -131,7 +131,7 @@ A rögzített változatok a `.github/scripts/game-server-cybrancee.sh` `ADDONS` 
      - **Eredmény (2026-12-21 este):** a dupla így is előjött, győztesként és vesztesként is. A külső pluginok tehát nem
        okozzák.
    - **A fegyverelővétel próbája** (a tulajdonos: „Készítsd el a próbát”): lásd lent, „A fegyverelővétel próbája”. Az első
-     menete szerint a körös újraélesztésnél nincs dupla; a második azt keresi, annak melyik része számít. Az eredménye
+     menete szerint a körös újraélesztésnél nincs dupla; a harmadik azt keresi, annak melyik része számít. Az eredménye
      dönti el, kell-e a második kör.
    - **Második kör, ha kell:** friss Metamod és CounterStrikeSharp, és egy újonnan írt, kicsi aréna-mag: párosítás,
      születés, fegyver, párbaj vége. Más bővítmény nincs fent.
@@ -167,8 +167,8 @@ azzal vetettük össze a miénket:
 
 A fegyverosztás tehát ugyanaz, az újraélesztés más.
 
-A próba a `test-mode` `csak-sajat` alatt magától fut (`RoundTest.cs`, a számláló: `DrawTest.cs`); élesben nem csinál
-semmit. A párbajok blokkokban, véletlen sorrendben kapják a módot, így mindegyik közel ugyanannyi párbajt kap.
+A próba kódja a `RoundTest.cs`, a számlálója a `DrawTest.cs`. A párbajok blokkokban, véletlen sorrendben kapják a módot,
+így mindegyik közel ugyanannyi párbajt kap.
 
 ### Az első menet eredménye (2026-12-21 este)
 
@@ -188,47 +188,57 @@ ismerni a kiírt döntetlen körről.
 A K-t nem kapcsoljuk be élesben: a kör újraindítása mindenkit újraéleszt, ezért aki hamarabb végez, annak várnia kellene
 a többi arénára. A tulajdonos feltétele, hogy a gyors párbajok megmaradjanak.
 
-### A második menet: a K melyik része számít
+### A második menet: nem döntött el semmit (2026-12-21 este)
 
-A K négy dologban tér el az A-tól. Mindegyik megoldható kör közben is, azonnali új ellenféllel, ezért külön mérjük őket:
+Próbaüzemben 281 kiosztás ment le a mostani és három új móddal, de egyetlen jelzés sem jött, a mostani módnál sem (0 / 70).
+A kiosztások nagy része két másik játékosé volt. A tulajdonos látott duplát, de nem jelezte, ezért nem tudni, melyik
+módnál. **Ebből a menetből a duplákról nem lehet következtetni.** Ami kiderült:
+
+- az új módok a kiolvasott kb. 200 kiosztásnál javítás nélkül működtek, a gyors párbajok megmaradtak;
+- a szerver a kiosztás utáni 20 képkockában minden mért esetben egyszer vette elő a kapott fegyvert. A második előhúzás tehát
+  valószínűleg a játékos gépén keletkezik;
+- a P-nél a test születési jelzője (`IsSpawning`) még a kiosztás képkockájában lezárul, a többinél csak a következőben: ott a
+  játékos gépe egy köztes állapotot is kaphat, amelyben a test épp születik, de a fegyver már a kezében van. A körösről
+  nincs ilyen mérés. Ezért a P a legerősebb jelölt, de ez még nincs bizonyítva.
+
+### A harmadik menet: az éles szerveren, csak a tulajdonos párbajaiban
+
+A külső pluginokat nem kell kikapcsolni (nélkülük is előjött a dupla), így nem kell próbaablak. A próba annál fut, aki
+bekapcsolja: `!proba` (root admin), újra beírva vége. A többiek egymás elleni párbajai az éles úton mennek.
 
 - **A:** ahogy élesben, ez a mérce;
 - **P:** az újraélesztés és a fegyver a képkocka **elején**, a játék saját lépésén belül jön. A CounterStrikeSharp minden
   időzítője és `NextFrame`-je a képkocka szimulációja **után** fut (`Hook_GameFrame`, utóhorog), így élesben az
-  újraéledés is; a K-nál a játék a saját lépésében végzi;
+  újraéledés is; a körösnél a játék a saját lépésében végzi;
 - **E:** mint az A, de a játékos gépe megkapja az új kör eseményét (`round_start`). Csak ő kapja: a szerver, a napló és a
   bot szerint nincs új kör;
-- **N:** a fegyver a `player_spawn` alatt jön, és az élve maradt győztes testét a plugin nem rendeli hozzá újra (a
-  CounterStrikeSharp `Respawn`-ja előbb `SetPawn`-t hív);
-- **M:** P, E és N együtt;
-- **K:** körös, mint az első menetben.
+- **N:** mint az A, de az új kör értékeivel: az élve maradt győztes testét a plugin nem rendeli hozzá újra (a
+  CounterStrikeSharp `Respawn`-ja előbb `SetPawn`-t hív), és a játékos `NextAttack` ideje nulla;
+- **M:** P, E és N együtt.
 
-A `SetPawn` önmagában nem valószínű ok: 2026-12-11 előtt az élve maradt győztest a plugin újra sem élesztette, és akkor is
-volt dupla. A legerősebb jelölt a képkocka pontja (P), de ez még nincs bizonyítva.
+**Kieséses.** Előbb A, P, M megy. Amelyik két duplát kap (az A kivételével), kiesik. Ha a P kiesik, de az M nem, jön az E
+és az N is.
 
-**Kieséses.** Előbb A, P, E, N megy. Amelyik két duplát kap (az A kivételével), kiesik. Ha P, E és N is kiesett, jön az M és
-a K. A K csak akkor jöhet, ha más párbaj épp nem fut.
+A körös mód (K) kikerült: élesben mindenkit újraélesztene. A fegyver a `player_spawn` alatt sem jön már: a játékos gépe
+szempontjából ugyanaz a képkocka, a skinek visszaírását (`SpawnLook.cs`) viszont megelőzné.
 
-**Jelzés:** ha a fegyver kétszer jön elő, `!dupla` a chatbe, vagy gombra téve a konzolban: `bind F6 css_dupla`. A jelzés a
-legutóbbi kiosztáshoz kerül; ha az 0,6 mp-nél frissebb, az előzőhöz. Minden duplát jelezni kell, az elsőtől.
+**Jelzés:** kattintás az egérgörgővel (alapból a jelölés gombja), `!dupla`, vagy `bind F6 css_dupla`. A számlálás csak egy
+próbakattintás után indul, és minden 10. párbajnál a chat kiírja, hány duplát jelzett. A jelzés a legutóbbi kiosztáshoz
+kerül; ha az 0,4 mp-nél frissebb, az előzőhöz.
 
-**Hogyan játsszuk:** egy vagy két ember kell (egy ember mellé jön a bot), kb. 50 párbaj. Kb. minden harmadikat veszítse el
-a játékos, hogy a halál utáni eset is mérhető legyen.
+**Nem számít** az a kiosztás, amelyiknél a kesztyű-skin átírása miatt a fegyver később jön, amelyiket javítani kellett,
+és amelyik közvetlenül egy új kör után van.
 
-**Az eredmény** a `console` művelet „Dupla fegyverelővétel: próba” részében:
-
-- **állás:** módonként a duplák és a kiosztások száma, külön győztesként és halál után, és hogy melyik esett ki;
-- **mérés:** kiosztásonként a képkocka pontja, a kézben lévő fegyver elővételi állapota és időbélyege, és ezek változásai
-  20 képkockán át. Ebből látszik, miben tér el a szerveren egy duplás és egy hibátlan kiosztás.
+**Az eredmény** a `console` művelet „Dupla fegyverelővétel: próba” részében: az állás módonként, és kiosztásonként a mérés
+(a képkocka pontja, a fegyver elővételi állapota). Kb. 30 párbaj kell; nagyjából minden harmadikat veszítse el a játékos.
 
 Hogyan döntünk:
 
-- **P, E vagy N dupla nélkül marad, az A-nál közben van:** az a rész az ok. Az új arénamag azt használja, a gyors párbajok
-  maradnak. Az élesítés előtt hosszabb próba kell csak ezzel az eggyel, több játékossal és pályával.
-- **Csak az M marad dupla nélkül:** több rész együtt számít; az új mag mindhármat használja.
-- **Csak a K marad dupla nélkül:** a kör újraindításának egy eddig nem utánzott része számít; a mérések alapján keressük
-  tovább.
-- **A K-nál is előjön:** az újraélesztés nem ok; jön a második kör (friss Metamod és CounterStrikeSharp, kicsi arénamag).
+- **A P dupla nélkül marad, az A-nál közben van:** a képkocka pontja az ok. A P lesz az éles út mindenkinek, a kesztyű
+  miatt később jövő fegyvereknél is.
+- **A P kiesik, az M nem:** az E és az N mutatja meg, melyik rész kell még.
+- **Az M is kiesik:** a kör újraindításának egy eddig nem utánzott része számít; a mérések alapján keressük tovább, és
+  jöhet a csupasz próba második köre.
 
 ## Visszaállítás
 
