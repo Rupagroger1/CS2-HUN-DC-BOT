@@ -5,7 +5,39 @@ három javasolt logóirány közül a **trikolór H**-t választotta. Korábban 
 (kerek célkereszt-logó, zászlós ikon a hivatalos CS-figurával, lángos Discord-banner, narancs ügynökös panelbannerek,
 trikolór „Counter Strike 2” felirat). Az új képeken nincs hivatalos CS2-grafika (ügynök, logó): minden saját rajz.
 
-## Az új jel: trikolór célkereszt (2026-12-21)
+## Discord-arculat: a tulipánkés (2026-12-21, este)
+
+A tulajdonos a szerverprofil 3D-s bannerét és a C4-es ikont élőben látva teljesen tiszta lapot kért: új ikon és új, álló
+banner, egy közös, prémium vizuális nyelven, a korábbi képek egyetlen elemének felhasználása nélkül. Több irány vázlata
+(szegmenses és pályarajzos H, huszárcsákós maszk, tulipánok) közül egy színben, 24 px-es körben ez működött a legjobban:
+
+**A jel egy félig nyitott pillangókés, ami egyben magyar tulipán.** A penge a középső szirom, a két markolat a két
+szélső: balról jobbra piros, fehér (acél), zöld. A CS egyik legismertebb kése és a magyar népi díszítés egyik legismertebb
+motívuma ugyanabban a formában. Szöveg nincs benne.
+
+**A felirat (CS2 HUN) saját rajz, nem betűkészlet**, és a jel maga a HUN „U” betűje. A többi betű a jel formáiból épül: a
+markolat vastagsága, pengehegyben kifutó végek, és ugyanazok a keskeny csatornák (H, N), amik a markolatot a pengétől is
+elválasztják. A feliratban csak az U színes.
+
+**Az ikon és a banner ugyanannak a tárgynak a képe.** Anyagok: szatén acél, eloxált piros és zöld markolat, majdnem fekete
+lap. A banner bal oldalán a jel fekete acélból, óriásméretben is ott van, csak a peremén futnak végig a zászló színei; a
+lapon alig látható dombornyomás az apró jelekből, fél lépéssel eltolva, a kékfestő rendje szerint. Nincs füst, szikra,
+hüvely vagy ragyogás.
+
+**A Discord vágásai szerint van elrendezve.** A tulajdonos képernyőképein az ikon a banner bal 30%-ára lóg, a profilkártya a
+kép 2,44:1-es, a csevegésbe küldött meghívó csak a 4,17:1-es középső sávját mutatja. Ezért a felirat a szélesség
+33–96%-a közé, függőlegesen középre került: semmi nem takarja és semmi nem vágja le. Az ikon hátteréből kör alakú vágásban is
+marad levegő a szirmok hegye körül.
+
+**Az animált ikon** nyugalmi képe pontosan az állókép, és ez az első kockája is. 5,5 másodpercenként egy lassú csillanás fut
+végig rajta, közben a szirmok 2,6 fokot a penge felé hajlanak, majd visszanyílnak. Villogás nincs.
+
+A rajz egy helyen van (`scripts/brand/tulipan.py`), a 3D-s testek és anyagok a `scripts/brand/dombormu.py`-ban, a jelenetek a
+`scripts/render-tulipan.py`-ban (Blender Cycles, a `bpy` Python-csomagból; a telepítés a fájl elején van leírva, `--proba`
+kapcsolóval pár másodperces próbakép készül). Ez egyelőre a Discord-szerver ikonja és bannere; a weboldalon, a bot
+profilképén, a paneleken, a meghívó hátterén és a szerverútmutatón még a lentebb leírt célkereszt van.
+
+## A korábbi jel: trikolór célkereszt (2026-12-21)
 
 A tulajdonos 2026-12-21-én teljes, „prémium” arculatmegújítást kért (új logó, mozis banner, mindkettő animálva is),
 a térdelő lövészt pedig elvetette („túl gagyi”). A cél egy olyan jel lett, amire az ember ránéz, és azonnal beugrik,
@@ -120,10 +152,14 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 
 | Kép | Hol | Parancs |
 | --- | --- | --- |
+| **Tulipánkés:** a szerverikon állóképe (1024×1024) | `assets/branding/tulipan/discord/szerver-ikon.png` | `python scripts/render-tulipan.py ikon` (Blender: lásd a fájl elején) |
+| **Tulipánkés:** az animált szerverikon (512×512, 5,5 mp) | `assets/branding/tulipan/discord/szerver-ikon-animalt.gif` | `python scripts/render-tulipan.py animacio` |
+| **Tulipánkés:** a szerverbanner és a szerverprofil bannere (állókép, 2560×1440) | `assets/branding/tulipan/discord/szerver-banner.png` | `python scripts/render-tulipan.py banner` |
+| **Tulipánkés:** a síkbeli jel és felirat: színes sötét háttérre, `-vilagos-hatterre`, és egyszínű `-feher`, `-fekete` (SVG és átlátszó PNG) | `assets/branding/tulipan/logo/jel*`, `felirat*` | `python scripts/render-tulipan.py logo` |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
-| A szerverprofil bannere (állókép, 2560×1440, 3D-s jelenet: CS2HUN.HU felirat nedves padlón, piros–fehér–zöld reflektorok, hüvelyek, szikrák) | `assets/branding/celkereszt/profil-banner.png` | `python scripts/render-banner-3d.py` (Blender: `pip install bpy numpy pillow`) |
+| A szerverprofil korábbi bannere (állókép, 2560×1440, 3D-s jelenet: CS2HUN.HU felirat nedves padlón, piros–fehér–zöld reflektorok, hüvelyek, szikrák) | `assets/branding/celkereszt/profil-banner.png` | `python scripts/render-banner-3d.py` (Blender: `pip install bpy numpy pillow`) |
 | **Célkereszt:** a szerverútmutató bannere (állókép, 1920×480, 4:1; csak a CS2HUN.HU felirat, középen, a beállítások 2:1-es előnézetébe is belefér) | `assets/branding/celkereszt/utmutato-banner.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** a meghívó háttere (1920×1080, felirat nélkül, a szétnyílt célkereszt keretezi a meghívókártyát) | `assets/branding/celkereszt/meghivo-hatter.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
@@ -143,17 +179,14 @@ ujjlenyomatát a panel tartalmához számolja, így új kép után a következő
 
 Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi fel:
 
-1. **Szerverikon:** Szerverbeállítások → Áttekintés → ikon: a célkereszt, `assets/branding/celkereszt/ikon.gif`
-   (boost nélkül az `ikon.png`); a korábbi, lövészes: `assets/branding/cs2hun-logo.gif`. Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je; ünnepek után vissza az alapra.
-   A régi, zászlós ikon animálva: `assets/branding/zaszlos/ikon-lobogo.gif` vagy `ikon-sotet.gif`.
-2. **Szerverbanner:** Szerverbeállítások → Áttekintés → szerverbanner: a célkereszt, animálva
-   `assets/branding/celkereszt/banner.gif` (3. szintű boost kell hozzá), állóképként `banner.png`; a korábbi:
-   `assets/branding/server-banner.png` (2. szintű boost kell hozzá). Karácsonykor `assets/branding/winter/banner-tel.png`, vagy animálva a `banner-tel.gif`
-   (3. szintű boost kell hozzá).
-3. **Szerverprofil bannere:** Szerverbeállítások → Szerverprofil → Banner: `assets/branding/celkereszt/profil-banner.png`
+1. **Szerverikon:** Szerverbeállítások → Szerverprofil → Ikon: `assets/branding/tulipan/discord/szerver-ikon-animalt.gif`
+   (boost nélkül a `szerver-ikon.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je is feltehető. A korábbiak:
+   célkereszt (`celkereszt/ikon.gif`), lövész (`cs2hun-logo.gif`), zászlós (`zaszlos/ikon-*.gif`).
+2. **Szerverprofil bannere:** Szerverbeállítások → Szerverprofil → Banner: `assets/branding/tulipan/discord/szerver-banner.png`
    (állókép, a tulajdonos kérésére nem animált). Ez látszik a felfedezésben, a szerverkártyán, a profilkártyán és a
-   csevegésbe küldött meghívón. Ide ne a csatornalista bannerét tegyük: annak a feliratát az ikon takarja, és a
-   meghívó-előnézet levágja.
+   csevegésbe küldött meghívón.
+3. **Szerverbanner a csatornalista tetején** (2. szintű boost kell hozzá): ugyanez a kép. Karácsonykor
+   `assets/branding/winter/banner-tel.png`, animálva a `banner-tel.gif` (3. szintű boost kell hozzá).
 4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/celkereszt/meghivo-hatter.png`
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
 5. **Szerverútmutató bannere:** Szerverbeállítások → Bemutatkozás (Szerverútmutató) → Szerverútmutató bannere:
