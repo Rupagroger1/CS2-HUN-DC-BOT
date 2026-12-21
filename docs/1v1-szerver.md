@@ -1580,6 +1580,14 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
   és a párbajnapló megmaradnak, de a profil ELO-görbéje és „legutóbbi párbajai” a nullázástól számítanak (az ideje az
   `app_state` `arena_manual_reset:<szerver>` kulcsában, induláskor visszatöltődik). A játékszerver a következő
   frissítéskor (30 mp) már 0-t mutat.
+- **`/admin arena jatekos-nullazas <játékos> [figyelmeztetes] [indok]`** (főadmin; 2026-12-21, csalás miatt): egy
+  játékos nullázása (`ArenaRatings.resetPlayer`). A játékos a listából választható (keres a játékbeli és a Discord-névre és
+  a SteamID-re), vagy a pontos neve is beírható. Megerősítés után, előtte adatbázis-mentéssel: 0 ELO, 0 legjobb ELO, 0–0,
+  Silver I, a rejtett tudásértéke is újraindul (különben a felzárkózás visszahúzná), és a futó szezonban vívott pontot
+  érő párbajai „nem számított”-ra állnak, így a weboldal heti toplistájáról, a profil ELO-görbéjéből és a szezon
+  győzelmei közül is eltűnik. Az ellenfelek ELO-ja nem változik, a párbajnapló sorai megmaradnak. Ha összekötötte a
+  Discord-fiókját, a bot privátban figyelmezteti (indok, és hogy ha folytatja, kitiltjuk); ha nem, vagy zárva vannak a
+  privát üzenetei, a kártya kiírja, hogy nem ment el. Napló: `arena jatekos-nullazas` a #log-ban.
 - **`/admin arena verseny-felhivas [csatorna] [ping]`** (admin): a bejelentés (`src/services/arenaLaunchAnnouncement.js`,
   a banner `src/assets/event/arena-verseny-banner.png`). Csatorna nélkül csak te látod; csatornával oda megy ki; az
   `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). Ha a toplistán még van valaki, az előnézet

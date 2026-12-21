@@ -486,7 +486,9 @@ module.exports = {
   ActionError,
   addNote,
   banUser,
+  appealHint,
   consequenceLabel,
+  dmCard,
   fail,
   fetchBan,
   issueWarn,
@@ -497,6 +499,7 @@ module.exports = {
   removeWarn,
   requireModeratable,
   requirePermission,
+  sendDm,
   timeoutMember,
   unbanUser,
 };

@@ -45,7 +45,7 @@ const LEVELS = Object.freeze({
   'teszt event-utolso-hivas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'arena verseny-felhivas': STAFF_LEVELS.ADMIN,
   'arena elo-magyarazat': STAFF_LEVELS.ADMIN,
-  // 'arena elo-nullazas': főadmin (alapértelmezés).
+  // 'arena elo-nullazas', 'arena jatekos-nullazas': főadmin (alapértelmezés).
   weboldal: STAFF_LEVELS.ADMIN,
   parancshasznalat: STAFF_LEVELS.ADMIN,
   ping: STAFF_LEVELS.PROBAIDOS_ADMIN,

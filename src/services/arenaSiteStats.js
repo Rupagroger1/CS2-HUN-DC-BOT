@@ -51,6 +51,19 @@ class ArenaSiteStats {
     return Math.max(this.ratings?.seasonSince?.(now) ?? 0, now - WINDOW_MS);
   }
 
+  // A memóriás ablak és a szezonadat eldobása (egy játékos nullázása után a régi párbajai már nem számítanak; a
+  // következő frissítés újraolvassa az ablakot). Futó frissítés közben annak a végét megvárja (az épp a sorokat tölti).
+  invalidate() {
+    const reset = () => {
+      this.rows = null;
+      this.lastId = 0;
+      this.season = null;
+    };
+    if (this.inflight) return this.inflight.then(reset, reset);
+    reset();
+    return Promise.resolve();
+  }
+
   // Az ablak frissítése (egyszerre egy fut; a többi hívó ugyanazt várja).
   refresh(now = this.now()) {
     if (!this.inflight) {

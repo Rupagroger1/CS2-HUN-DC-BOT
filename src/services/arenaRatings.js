@@ -412,6 +412,93 @@ class ArenaRatings {
     return { ...result, backup, at: now };
   }
 
+  // Játékosok a nullázandó kiválasztásához (/admin aréna játékos-nullázás): ELO szerint csökkenő sorrendben, a Discord-
+  // összekötéssel. A szűrést (név, Discord-név, SteamID) a hívó végzi, mert a Discord-név nincs az adatbázisban.
+  async listPlayersForAdmin(limit = 300) {
+    if (!this.guildId) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT ${PLAYER_COLUMNS}
+       FROM arena_players p LEFT JOIN user_steam_links l ON l.steam_id64 = p.steam_id64
+       WHERE p.guild_id = ?
+       ORDER BY p.elo DESC, p.wins DESC, p.steam_id64 ASC
+       LIMIT ?`,
+      this.guildId, Math.max(1, Math.min(1000, toInt(limit) || 300)),
+    );
+    return rows.map((row, index) => ({ position: index + 1, ...mapPlayer(row) }));
+  }
+
+  // Egy játékos nullázásának előnézete: a játékos (helyezéssel) és a futó szezonban (a kézi nullázás óta) pontot érő
+  // párbajainak száma, amelyek a nullázással „nem számított” jelölést kapnak.
+  async playerResetPreview(steamId64, now = this.now()) {
+    const player = await this.getPlayer(steamId64);
+    if (!player) return null;
+    const db = await initDatabase();
+    const row = await db.get(
+      `SELECT COUNT(*) AS count FROM arena_duels
+       WHERE guild_id = ? AND occurred_at >= ? AND rated >= 1 AND (winner_steam_id64 = ? OR loser_steam_id64 = ?)`,
+      this.guildId, this.seasonSince(now), player.steamId64, player.steamId64,
+    );
+    return { player, ratedDuels: toInt(row?.count) };
+  }
+
+  // Egy játékos nullázása (a tulajdonos kérése, 2026-12-21: „nullázd le az elo-ját mindenhol, mert csalással szerzett
+  // annyi elo-t”). Előtte adatbázis-mentés; utána egy tranzakcióban:
+  // - a játékos 0 ELO, 0 legjobb ELO, 0–0, Silver I, és a rejtett tudásértéke is újraindul (különben a látható ELO a
+  //   felzárkózással gyorsan visszakúszna a csalással felhúzott tudásértékhez);
+  // - a futó szezonban (a kézi nullázás óta) vívott, pontot érő párbajai „nem számított”-ra állnak (rated = 0): így a
+  //   weboldal heti toplistájáról, a profil ELO-görbéjéből és a szezon győzelmei közül is eltűnik a csalással szerzett
+  //   rész. Az ellenfelek ELO-ja nem változik (amit tőle nyertek vagy neki vesztettek, az marad).
+  // A párbajnapló sorai megmaradnak (a győzelem és a vereség ténye, az egymás elleni mérleg).
+  async resetPlayer(steamId64, { reason = '1v1: egy játékos ELO-jának nullázása', now = this.now() } = {}) {
+    if (!this.guildId) throw new Error('Nincs beállítva a szerver (guildId).');
+    const id = String(steamId64 ?? '');
+    if (!/^\d{17}$/.test(id)) throw new Error('Érvénytelen SteamID64.');
+    let backup = 'nincs';
+    if (this.backup) {
+      try {
+        await this.backup(reason);
+        backup = 'kész';
+      } catch (error) {
+        backup = 'nem sikerült';
+        console.warn(`1v1: a játékosnullázás előtti mentés nem sikerült (${error.message}); a nullázás így is megtörténik.`);
+      }
+    }
+    const guildId = this.guildId;
+    const since = this.seasonSince(now);
+    const result = await withTransaction('1v1 játékosnullázás', async () => {
+      const db = await initDatabase();
+      const before = await db.get(
+        `SELECT name, elo, best_elo AS bestElo, wins, losses FROM arena_players WHERE guild_id = ? AND steam_id64 = ?`,
+        guildId, id,
+      );
+      if (!before) return null;
+      await db.run(
+        `UPDATE arena_players SET elo = ?, elo_frac = NULL, best_elo = ?, wins = 0, losses = 0, rank_tier = -1,
+           skill = NULL, skill_rd = NULL, skill_vol = NULL, skill_at = NULL
+         WHERE guild_id = ? AND steam_id64 = ?`,
+        START_ELO, START_ELO, guildId, id,
+      );
+      const voided = await db.run(
+        `UPDATE arena_duels SET rated = ?
+         WHERE guild_id = ? AND occurred_at >= ? AND rated >= 1 AND (winner_steam_id64 = ? OR loser_steam_id64 = ?)`,
+        RATED_NO, guildId, since, id, id,
+      );
+      return {
+        name: before.name ?? null,
+        elo: toInt(before.elo),
+        bestElo: toInt(before.bestElo),
+        wins: toInt(before.wins),
+        losses: toInt(before.losses),
+        voidedDuels: toInt(voided?.changes),
+      };
+    });
+    if (!result) return null;
+    console.log(`1v1: játékosnullázás – ${id} (${result.name ?? 'névtelen'}): ${result.elo} ELO, ${result.wins}–${result.losses} → 0; `
+      + `${result.voidedDuels} párbaj nem számítottra állítva (mentés: ${backup}).`);
+    return { ...result, steamId64: id, backup, at: now };
+  }
+
   // A tesztidőszak törlése (a tulajdonos kérése, 2026-12-10: „A tesztszezont meg a régi elokat … töröld. Az 1v1 szerver
   // 2026. 12. 07. számít csak … azok az elok nem számítanak meg az a szezon se”). A tulajdonos döntése szerint a mostani
   // ELO-k (a 2026-12-05-i nullázás óta) maradnak; törlődik:
