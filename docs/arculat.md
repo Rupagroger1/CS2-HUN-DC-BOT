@@ -50,7 +50,8 @@ kérésére állókép („nem kell animált legyen”), nagy felbontásban (256
 Ezt a képet a Blender számolja (Cycles, a `bpy` Python-csomagból, külön Blender telepítése nélkül), nem a többi kép
 Node-os rajzolója. A csomag nincs a repo függőségei között, csak a fejlesztői gépen kell; a telepítés és a gyors próba
 (`--proba`) a `scripts/render-banner-3d.py` elején van leírva. A jelenet számai (betűméret, fények, hüvelyek helye)
-ugyanott, névvel ellátva; módosítás után a négy fenti vágást érdemes megnézni.
+ugyanott vannak; a közös rész (betűk, anyagok, fények, füst) a `scripts/brand/blender3d.py`. Módosítás után a négy fenti
+vágást érdemes megnézni.
 
 A meghívó hátterére (a böngészőben megnyitott meghívó, a megerősítő ablakok és a beléptetés mögött, egész oldalon,
 középen a meghívókártyával) külön kép készült: felirat nélkül, mert a kártya kitakarná. Rajta a célkereszt nagyban,
