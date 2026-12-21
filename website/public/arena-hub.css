@@ -419,6 +419,12 @@ a.hub-who__name:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.hub-who__outside {
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
 .hub-live__more {
   margin-top: 8px;
   font-size: 14px;
