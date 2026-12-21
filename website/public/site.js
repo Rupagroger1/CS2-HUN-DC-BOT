@@ -300,22 +300,11 @@
     });
   }
 
-  // Évszakos díszítés (tél és karácsony, a boot.js jelzi): üdvözlet a láblécben és egy rövid hóesés a nyitóképen; a többi
-  // (sapka a logón, hópehely-jelek, deres derengés) a season.css-ben van.
+  // Évszakos díszítés (tél és karácsony, a boot.js jelzi): egy rövid hóesés az 1v1 és a Community nyitóképén; a többi
+  // (hópehely-jelek, deres derengés) a season.css-ben van. A lábléc ünnepi üdvözlete a tulajdonos kérésére (2026-12-21,
+  // „zsúfolt”) kikerült.
   function setupSeason() {
     if (root.dataset.season !== 'xmas') return;
-    // Három szakasz (mint a szerveren, SeasonCalendar.cs): novemberben téli köszöntés, december 1-től karácsonyi, karácsony
-    // után (dec. 27-től) újévi.
-    const now = new Date();
-    const newYear = (now.getMonth() === 11 && now.getDate() >= 27) || now.getMonth() === 0;
-    const winter = now.getMonth() === 10;
-    const greeting = newYear
-      ? 'Boldog új évet kíván a CS2 Hungary csapata!'
-      : winter
-        ? 'Beköszöntött a tél: jó játékot kíván a CS2 Hungary csapata!'
-        : 'Boldog karácsonyt és sikeres új évet kíván a CS2 Hungary csapata!';
-    const bottom = $('.footer__bottom');
-    if (bottom) bottom.before(el('p', 'footer__season', greeting));
     letItSnow();
   }
 
@@ -571,7 +560,7 @@
       host.hidden = plain && !items.length;
       if (!items.length) {
         if (plain) host.replaceChildren();
-        else host.replaceChildren(el('li', 'feed__empty', 'Az elmúlt órákban nem volt párbaj. Lépj be, és légy te az első!'));
+        else host.replaceChildren(el('li', 'feed__empty', 'Az elmúlt órákban nem volt párbaj.'));
         continue;
       }
       const you = account.info?.slug ?? null;
@@ -756,7 +745,7 @@
       const total = isNum(stats?.voiceNow) ? stats.voiceNow : 0;
       host.replaceChildren(el('li', 'hcard__empty', total > 0
         ? `${formatNumber(total)} tag beszélget most a hangcsatornákban.`
-        : 'Most senki sincs a hangban. Lépj be elsőként!'));
+        : 'Most senki sincs a hangban.'));
       return;
     }
     const max = Math.max(...groups.map((group) => group.people));

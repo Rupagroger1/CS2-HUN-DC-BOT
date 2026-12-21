@@ -63,15 +63,6 @@
   mask-image: radial-gradient(70% 60% at 50% 45%, #000, transparent 78%);
 }
 
-.hub-hero__bg > .hub-hero__ghost {
-  inset: auto -0.05em -0.2em auto;
-  font: 900 clamp(180px, 30vw, 480px)/0.8 var(--display);
-  font-style: normal;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.05);
-  white-space: nowrap;
-}
-
 .hub-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

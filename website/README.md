@@ -40,6 +40,9 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 
 ## Kinézet
 
+- **2026-12-21**: a tulajdonos kérésére az egész oldal a főoldal letisztult, prémium stílusát követi: nagyobb lekerekítés (16 px),
+  vékony vonalas kickerek, finomabb panelek, egyszerűsített lábléc, rövid, tárgyszerű szövegek (töltelék és marketinges
+  közhely nélkül).
 - **Irány**: prémium, minimalista gaming márka, nem „RGB-s” gamer oldal. Fekete és grafit alapok (alap `#08080a`, panel
   `#111114`), visszafogott, karakteres piros: a kiemelés (szöveg, vonal, ikon) `--red` = `#f43f52` (5,4:1 a háttéren), a
   gombok töltése a magyar zászló vöröse, `--red-fill` = `#ce2939`, rajta fehér szöveg (5,2:1). Egy nézetben egy fő (piros)
@@ -48,7 +51,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
   `--panel`, `--surface`, `--line` …) megmaradtak és a pirosra mutatnak, mert a skinválasztó, a kártyaszerkesztő, a parancsok
   és a biztonsági oldal saját stílusai is ezeket használják.
 - **Geometria**: a „penge” (ferde piros vonal, `--blade` = −12°) a márka jele: a főoldal kettéválása, a kickerek előtti rövid
-  vonal, a felsorolásjelek, a lábléc teteje, a rangsáv szeletei. Mellette célkereszt-gyűrű és -sarkok (`.hud`), körvonalas
+  vonal, a felsorolásjelek, a lábléc teteje, a rangsáv szeletei. Mellette célkereszt-gyűrű (a `.hud` sarkai 2026-12-21 óta rejtve), körvonalas
   óriásszámok és -feliratok.
 - **A két világ**: a Community tisztább, „világosabb” grafit pontráccsal (sokan vagyunk), az 1v1 Arena sötétebb, fekete-fehér
   füsttel, vörös peremfénnyel, célzórácsal. Ugyanaz a rendszer, saját karakterrel.
@@ -299,9 +302,9 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
 - `season.css` + `boot.js` + `site.js`: **téli-karácsonyi téma** (nov. 15. – jan. 6. automatikusan, vagy `?xmas`; kikapcsolás:
   `?xmas=0`). A tulajdonos kérése (2026-11-13): egységes téli hangulat a weboldalon és a szerveren, igényesen, zsúfoltság és
   giccs nélkül, a teljesítmény rovása nélkül. A fekete–piros márka marad, mellé jégfehér és fagykék (`--frost`) kerül:
-  - a márka jelei télire váltanak: a kickerek ferde pengéje jégfehér hópehely, a célkereszt-gyűrű (főoldal, 1v1) hat
-    hópehely-ágat kap; (a logón nincs mikulássapka, a tulajdonos kérése, 2026-12-21); deres derengés a nyitóképek tetején; a záró felhívásban piros és jégkék fény;
-  - a láblécben üdvözlet (`site.js`): dec. 26-ig „Boldog karácsonyt és sikeres új évet…”, utána „Boldog új évet…”;
+  - az 1v1 célkereszt-gyűrűje hat hópehely-ágat kap, a nyitóképek tetején deres derengés. A tulajdonos kérésére
+    (2026-12-21: „ami nem illik, ne legyen rajta”, „zsúfolt”) nincs mikulássapka a logón, hópehely a kickereken, jégkék fény
+    a záró felhívásban és ünnepi üdvözlet a láblécben;
   - **hóesés** (`site.js`, `letItSnow`): az 1v1 és a Community nyitóképén egyszer (a főoldalon nincs), 44 (telefonon 22) apró pehely, csak
     `transform` és `opacity`, legfeljebb 9 mp, utána a réteg el is tűnik; kikapcsolt mozgásnál és
     `prefers-reduced-motion` mellett nincs. Mérve (2026-11-13, 4× lassított processzor, GPU nélkül): a főoldal, az 1v1

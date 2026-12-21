@@ -3,13 +3,13 @@
    a szerveren is; igényes, modern, nem zsúfolt és nem giccses, és nem mehet a teljesítmény rovására.
 
    Az irány: a fekete–piros márka marad, mellé jégfehér és fagykék kerül (a szerver chatje és párbaj-kártyája is ezeket a
-   színeket kapja ugyanezekben a napokban). A márka jelei télire váltanak: a kickerek ferde pengéje hópehely, a célkereszt-
-   gyűrű hópehely-ágakat kap. Mellette deres derengés a nyitóképek tetején, és a záró felhívásban
-   piros–jégkék fény. Ami mozog: egy rövid, egyszeri hóesés az 1v1 és a Community nyitóképén (site.js, letItSnow), csak
+   színeket kapja ugyanezekben a napokban). Az 1v1 célkereszt-gyűrűje hópehely-ágakat kap, a
+   nyitóképek tetején deres derengés. Ami mozog: egy rövid, egyszeri hóesés az 1v1 és a Community nyitóképén (site.js, letItSnow), csak
    transform és opacity, legfeljebb 9 mp, utána a réteg el is tűnik; kikapcsolt mozgásnál és prefers-reduced-motion mellett
    nincs. Minden más statikus.
    A tulajdonos kérése (2026-12-21): a logón (célkereszt) nincs mikulássapka, és a főoldal letisztult nyitóképén sincs
-   hóesés vagy dér – ami nem illik a márkához, az ne kerüljön rá. */
+   hóesés vagy dér, a láblécben nincs ünnepi felirat, a kickerek jele nem hópehely, és a záró felhívás sem kap jégkék
+   fényt – ami nem illik a márkához vagy zsúfolt, az ne kerüljön rá. */
 
 :root {
   --xmas-red: #d6202e;
@@ -17,21 +17,9 @@
   --frost: #d9edff;
   --frost-2: #a9d3ff;
   --frost-glow: rgba(160, 205, 255, 0.11);
-  /* Hópehely (hat ág, a végükön kis „V”): a kickerek jele és a lábléc üdvözlete maszkként használja. */
-  --snowflake: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/><path transform='rotate(60 12 12)' d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/><path transform='rotate(120 12 12)' d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/></svg>");
 }
 
 /* --- A márka jelei télire váltanak -------------------------------------------------------------------------------- */
-
-/* A kicker jele (a rövid ferde penge) helyett jégfehér hópehely; a szöveg piros marad. */
-html[data-season="xmas"] .kicker::before {
-  width: 13px;
-  height: 13px;
-  background: var(--frost);
-  -webkit-mask: var(--snowflake) center / contain no-repeat;
-  mask: var(--snowflake) center / contain no-repeat;
-  transform: none;
-}
 
 /* A célkereszt-gyűrű (1v1 nyitókép): a négy célzóvonal helyett hat hópehely-ág. */
 html[data-season="xmas"] .ahero__bg > .ahero__scope {
@@ -100,32 +88,4 @@ html[data-season="xmas"] .cx-hero::after {
 html[data-motion="off"] .snow,
 html[data-calm="on"] .snow {
   display: none;
-}
-
-/* --- Záró felhívás: piros és jégkék fény ------------------------------------------------------------------------- */
-
-html[data-season="xmas"] .cta__box::before {
-  background:
-    linear-gradient(102deg, transparent 44%, rgba(206, 41, 57, 0.2) 49.5%, rgba(244, 63, 82, 0.46) 50%, rgba(206, 41, 57, 0.2) 50.5%, transparent 56%),
-    radial-gradient(42% 90% at 12% 110%, rgba(206, 41, 57, 0.26), transparent 70%),
-    radial-gradient(42% 90% at 88% -10%, rgba(160, 205, 255, 0.16), transparent 70%);
-}
-
-/* --- Lábléc: ünnepi üdvözlet (a site.js teszi be) ---------------------------------------------------------------- */
-
-html[data-season="xmas"] .footer__season {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--frost);
-}
-
-html[data-season="xmas"] .footer__season::before {
-  content: "";
-  flex: none;
-  width: 16px;
-  height: 16px;
-  background: var(--red);
-  -webkit-mask: var(--snowflake) center / contain no-repeat;
-  mask: var(--snowflake) center / contain no-repeat;
 }

@@ -141,9 +141,9 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'Discord-szerver', href: '/discord' },
       { label: 'A közösség', href: '/kozosseg', key: 'kozosseg' },
-      { label: 'A CS2 HUN bot', href: '/kozosseg#bot', page: 'kozosseg' },
-      { label: 'A bot parancsai', href: '/parancsok', key: 'parancsok' },
-      { label: 'Csapattárs keresése', href: '/csapattars-keresese', key: 'csapattars' },
+      { label: 'A bot', href: '/kozosseg#bot', page: 'kozosseg' },
+      { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
+      { label: 'Csapattárs-keresés', href: '/csapattars-keresese', key: 'csapattars' },
     ],
   },
   {
@@ -151,9 +151,8 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'A szerver', href: '/1v1', key: '1v1' },
       { label: 'ELO-toplista', href: '/1v1-toplista', key: '1v1-toplista' },
-      { label: 'Így működik az ELO', href: '/1v1-elo', key: '1v1-elo' },
+      { label: 'Az ELO-rendszer', href: '/1v1-elo', key: '1v1-elo' },
       { label: 'Játékosprofilok', href: '/jatekos', key: 'jatekos' },
-      { label: 'Rangok', href: '/1v1#rangok', page: '1v1' },
       { label: 'Skinválasztó', href: '/skins', key: 'skins' },
     ],
   },
@@ -161,7 +160,6 @@ const FOOTER_COLUMNS = [
     title: 'Tudnivalók',
     links: [
       { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
-      { label: 'Aktivitási toplista', href: '/toplista#discord' },
       { label: 'Szabályzat', href: '/kozosseg#szabalyzat', page: 'kozosseg' },
       { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag' },
       { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas' },
@@ -193,7 +191,7 @@ ${items}
             <img class="brand__logo" src="/img/logo-96.png" alt="" width="32" height="32">
             <span class="brand__name">CS2 <b>HUN</b></span>
           </a>
-          <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
+          <p>Magyar Counter-Strike 2 közösség: Discord-szerver, saját bot és 1v1 Aréna szerver.</p>
           <div class="footer__social">
             <a class="social" href="${discordHref(page, 'footer')}" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
@@ -206,7 +204,7 @@ ${items}
 ${columns}
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a Discord-gombok kattintásait pedig csak naponta, oldalanként összesítve számoljuk. A toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. Sütiket nem használunk, a látogatókat nem követjük (<a href="/biztonsag#adatkezeles">adatkezelés</a>).</p>
         <button class="motion-toggle" type="button" data-motion-toggle>
           <span data-motion-label>Animációk kikapcsolása</span>
         </button>

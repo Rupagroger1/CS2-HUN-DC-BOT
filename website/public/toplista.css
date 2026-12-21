@@ -26,9 +26,8 @@
 
 .thero__smoke {
   background:
-    radial-gradient(40% 70% at 12% 100%, rgba(88, 101, 242, 0.16), transparent 70%),
-    radial-gradient(40% 70% at 92% 100%, rgba(206, 41, 57, 0.3), transparent 70%),
-    linear-gradient(90deg, rgba(8, 8, 10, 0.94), rgba(8, 8, 10, 0.66) 55%, rgba(8, 8, 10, 0.86)),
+    radial-gradient(40% 70% at 88% 20%, rgba(206, 41, 57, 0.18), transparent 70%),
+    linear-gradient(90deg, rgba(8, 8, 10, 0.95), rgba(8, 8, 10, 0.78) 55%, rgba(8, 8, 10, 0.9)),
     linear-gradient(180deg, transparent 55%, var(--bg)),
     var(--smoke) center 35% / cover no-repeat;
 }
