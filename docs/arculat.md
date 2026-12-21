@@ -19,7 +19,7 @@ körvonalaiból készül (`scripts/brand/glyphs.js`), így a PNG, a GIF és az S
 nem kell betűkészlet.
 
 A rajza egy helyen van: `scripts/brand/crosshair.js`; a képek: `node scripts/render-crosshair.js`
-(`assets/branding/celkereszt/`). Az ikon animációjában a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg
+(`assets/branding/celkereszt/`), a szerverprofil 3D-s bannere kivételével (lásd lentebb). Az ikon animációjában a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg
 (mint a játékban), a villanások bevilágítják a füstöt, utána fémes csillanás fut végig. A banneren a tulajdonos
 kérésére nincs rajta a célkereszt (a Discord mindenhol mellé teszi az ikont), és 2026-12-21 óta a „CS2 // HUN” felirat
 sem: csak a weboldal címe, CS2HUN.HU, a logó betűjével (Saira Condensed Black, dőlve), nagyban, a „.HU” pirossal. Így a
@@ -32,15 +32,25 @@ profil-előugró ablak pedig csak a középső sávot mutatja. A GIF-ek első ko
 (a banneren; az ikonon minden másodikon): a lassú, lágy füstön ez nem látszik, a banner GIF viszont így 5 MB alatt marad
 (a Discord animált bannerre kb. 10 MB-ot enged).
 
-A szerverprofil bannerére (ez látszik a csevegésbe küldött meghívó előnézetén és a szerver profilkártyáján) szintén külön
-kép készült. Ugyanezt a képet a felfedezés / keresés kártyája és a szerverkártya szinte egészben mutatja (16:9, 2:1), a
-profilkártya a középső 5:2-es sávját, a meghívó-előnézet ennél is keskenyebb, kb. 4,2:1-es csíkot, és mindegyiken az ikon a
-bal alsó részre lóg. A csatornalista bannerén ezért a „C”-t az ikon takarta, a CS2HUN.HU pedig levágódott. Az első
-profilbanneren a felirat kicsi volt és jobbra tolva állt: a meghívóban ez jó volt, de a felfedezés és a szerverkártya
-kisképén elveszett. Most itt is csak a CS2HUN.HU van, vízszintesen középen, a 960×540-es rácson 100 px magas betűkkel, a
-198–298. sorban: így a kártyákon nagy és hangsúlyos, a meghívó-előnézet csíkjába is belefér, és az ikon fölött marad (az a 309. sortól,
-a szélesség ~28%-áig takar). A tulajdonos kérésére ez állókép („nem kell animált legyen”), nagy felbontásban (2560×1440)
-és élesen: a füst nem egy kis textúrából nagyítódik, hanem teljes felbontásban, több zajszinttel készül.
+A szerverprofil bannerére (ez látszik a felfedezésben, a szerverkártyán, a szerver profilkártyáján és a csevegésbe küldött
+meghívó előnézetén) külön kép készült. A tulajdonos 2026-12-21-én azt kérte, hogy ezzel tűnjünk ki a többi szerver közül
+(„még valamivel extrázd … vagy csinálj jobbat”), ezért ez a banner **valódi 3D-s jelenet**: sötét, nedves padlón áll a
+CS2HUN.HU kiemelt, letört élű betűkkel, mögötte füstben piros, fehér és zöld reflektorok legyezője (balról jobbra a
+zászló színei), körülötte kiömlött és röpülő 7,62-es hüvelyek és szikrák. Minden saját modell. A felfedezés kártyáin a
+többi szerver képe jellemzően sötét vagy sík; itt a három telt színű fény, a nagy fehér felirat és az arany hüvelyek
+kis méretben is elütnek tőlük.
+
+A Discord ugyanezt a képet a felfedezés / keresés kártyáján és a szerverkártyán szinte egészben mutatja (16:9, 2:1), a
+profilkártyán a középső 5:2-es sávját, a meghívó-előnézeten ennél is keskenyebb, kb. 4,2:1-es csíkot (a 960×540-es rácson
+a tulajdonos képernyőképein a 188–419. és a 167–385. sor látszott), és mindegyiken az ikon a bal alsó részre lóg (a 309.
+sortól, a szélesség ~28%-áig). Ezért csak a CS2HUN.HU van rajta, vízszintesen középen, 115 px magas betűkkel, a 193–307.
+sorban: a kártyákon nagy és hangsúlyos, a meghívó-előnézet csíkjába is belefér, és az ikon fölött marad. A tulajdonos
+kérésére állókép („nem kell animált legyen”), nagy felbontásban (2560×1440) és élesen.
+
+Ezt a képet a Blender számolja (Cycles, a `bpy` Python-csomagból, külön Blender telepítése nélkül), nem a többi kép
+Node-os rajzolója. A csomag nincs a repo függőségei között, csak a fejlesztői gépen kell; a telepítés és a gyors próba
+(`--proba`) a `scripts/render-banner-3d.py` elején van leírva. A jelenet számai (betűméret, fények, hüvelyek helye)
+ugyanott, névvel ellátva; módosítás után a négy fenti vágást érdemes megnézni.
 
 A meghívó hátterére (a böngészőben megnyitott meghívó, a megerősítő ablakok és a beléptetés mögött, egész oldalon,
 középen a meghívókártyával) külön kép készült: felirat nélkül, mert a kártya kitakarná. Rajta a célkereszt nagyban,
@@ -112,7 +122,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
-| **Célkereszt:** a szerverprofil bannere (állókép, 2560×1440, éles, teljes felbontású füsttel; csak a CS2HUN.HU felirat, középen, a meghívó-előnézet csíkjában, az ikon fölött) | `assets/branding/celkereszt/profil-banner.png` | `node scripts/render-crosshair.js` |
+| A szerverprofil bannere (állókép, 2560×1440, 3D-s jelenet: CS2HUN.HU felirat nedves padlón, piros–fehér–zöld reflektorok, hüvelyek, szikrák) | `assets/branding/celkereszt/profil-banner.png` | `python scripts/render-banner-3d.py` (Blender: `pip install bpy numpy pillow`) |
 | **Célkereszt:** a szerverútmutató bannere (állókép, 1920×480, 4:1; csak a CS2HUN.HU felirat, középen, a beállítások 2:1-es előnézetébe is belefér) | `assets/branding/celkereszt/utmutato-banner.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** a meghívó háttere (1920×1080, felirat nélkül, a szétnyílt célkereszt keretezi a meghívókártyát) | `assets/branding/celkereszt/meghivo-hatter.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |

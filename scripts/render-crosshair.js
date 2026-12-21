@@ -1,9 +1,10 @@
 // A célkeresztes arculat képei (2026-12-21): a logó SVG-ben és PNG-ben, az animált Discord-szerverikon és az animált
-// szerverbanner (a csatornalista tetejére), ezek GIF-ben és állóképként (PNG) is, a szerverprofil bannere és a meghívó
-// háttere (állókép, PNG). A jel és a felirat: scripts/brand/crosshair.js.
+// szerverbanner (a csatornalista tetejére), ezek GIF-ben és állóképként (PNG) is, a szerverútmutató bannere és a
+// meghívó háttere (állókép, PNG). A jel és a felirat: scripts/brand/crosshair.js. A szerverprofil bannere 3D-ben
+// készül: scripts/render-banner-3d.py.
 //
 //   node scripts/render-crosshair.js [kimeneti mappa]     (alapból assets/branding/celkereszt)
-//   ONLY=logo,ikon,banner,profil,utmutato,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
+//   ONLY=logo,ikon,banner,utmutato,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
 //
 // A GIF-ekhez ffmpeg kell (palettegen/paletteuse: közös, a teljes animációból számolt paletta).
 //
@@ -373,20 +374,10 @@ const BANNER = {
   W: 960, H: 540, FRAMES: 80, SMOKE_STEP: 5, SHOTS: [30, 33, 36], SHEEN: [48, 68], CAP: 116, CENTER_Y: 300,
 };
 
-// A szerverprofil bannere: ugyanaz a jelenet, más elrendezéssel. Ezt a képet a Discord sok helyen, más-más vágással
-// mutatja, és mindenhol a bal alsó részre lóg az ikon:
-//   - a felfedezés / keresés kártyáján és a szerverkártyán szinte egészben (16:9, 2:1), jobb felül a nagyítás gombja;
-//   - a profilkártyán a középső 5:2-es sávot;
-//   - a csevegésbe küldött meghívó előnézetén egy kb. 4,2:1-es csíkot (a tulajdonos képernyőképein a 188–419. és a
-//     167–385. sor látszott), ahol az ikon a csík alsó felét takarja a szélesség ~28%-áig (a 309. sortól lefelé).
-// Ezért a felirat vízszintesen középen van (a kártyákon így nagy és hangsúlyos), a 198–298. sorban, vagyis a meghívó-
-// előnézet csíkjában, az ikon fölött. A tulajdonos kérésére állókép (nem kell animálni), nagy felbontásban és élesen:
-// STILL a kimenet nagyítása (960×540 · 8/3 = 2560×1440), a füst ekkora textúrából készül.
-const PROFILE = { ...BANNER, CAP: 100, CENTER_Y: 248, CENTER_X: 480, STILL: 8 / 3 };
-
 // A szerverútmutató bannere (a Discord 4:1-et kér, legalább 1920×480-at): ugyanaz a jelenet, csak a CS2HUN.HU. Az
 // útmutatóban egészben látszik, a bal alsó sarkára lóg az ikon; a beállításokban az előnézet csak a középső, kb. 2:1-es
 // részt mutatja. Ezért a felirat középen van, és a középső felébe fér (960-as rácson 74 px magas betű, ~450 px széles).
+// Állókép, STILL a kimenet nagyítása (960×240 · 2 = 1920×480); a füst ekkora textúrából készül.
 const GUIDE = { ...BANNER, H: 240, CAP: 74, CENTER_Y: 116, CENTER_X: 480, STILL: 2 };
 
 function bannerScene(cfg = BANNER) {
@@ -670,10 +661,6 @@ function main() {
     const paint = bannerScene(GUIDE);
     writePng(path.join(OUT_DIR, 'utmutato-banner.png'), renderFrame(GUIDE.W, GUIDE.H, GUIDE.STILL, paint, 0));
   }
-  if (want('profil')) {
-    const paint = bannerScene(PROFILE);
-    writePng(path.join(OUT_DIR, 'profil-banner.png'), renderFrame(PROFILE.W, PROFILE.H, PROFILE.STILL, paint, 0));
-  }
   if (want('meghivo')) {
     writePng(path.join(OUT_DIR, 'meghivo-hatter.png'), renderFrame(INVITE.W, INVITE.H, 1, inviteScene(), 0.37));
   }
@@ -681,4 +668,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, PROFILE, GUIDE, INVITE };
+module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, GUIDE, INVITE };
