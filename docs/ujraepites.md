@@ -47,7 +47,8 @@ van: `…-leiras.txt`.
 
 A rögzített változatok a `.github/scripts/game-server-cybrancee.sh` `ADDONS` listájában vannak.
 
-- **Metamod:Source 2.0, CounterStrikeSharp 1.0.378** (a .NET-futtatóval)
+- **Metamod:Source 2.0, CounterStrikeSharp** (a .NET-futtatóval): a mentéskor a szerveren a git1494-es Metamod és az
+  1.0.381-es CounterStrikeSharp volt (az automatikus javítás tette fel); a saját plugin az 1.0.378-ra fordul
 - **MultiAddonManager** v1.7.5 (Metamod-bővítmény): a kattintható szavazómenü Workshop-csomagjához
 - **RockTheVote-CSS** v2.4.0 (pályaszavazás) és **CS2MenuManager** v1.0.43
 - **CS2-SimpleAdmin** 1.9.1 (admin, tiltás, némítás), mellette **MenuManagerCS2** 1.4.1, **PlayerSettingsCS2**
@@ -118,8 +119,17 @@ A rögzített változatok a `.github/scripts/game-server-cybrancee.sh` `ADDONS` 
    - ha a csomag enged, zárolt panel-mentés is készül erről a mappáról.
 
    A napló csak neveket, méreteket és sorszámokat mutat, mert a repó nyilvános.
-1. **Csupasz próba.** Friss Metamod és CounterStrikeSharp, és egy újonnan írt, kicsi aréna-mag: párosítás, születés,
-   fegyver, párbaj vége. Más bővítmény nincs fent.
+1. **Csupasz próba.** Két körben.
+   - **Első kör: csak a saját plugin** (2026-12-21 este, a tulajdonos kérésére még aznap). A `test-mode` művelet
+     `csak-sajat` értékkel a CS2HUN-on kívül minden CounterStrikeSharp-plugint a `plugins/disabled` mappába tesz:
+     WeaponPaints, SimpleAdmin, RockTheVote, menük, Advertisement. Utána újraindít.
+     - Az aréna közben mindenkinek megy tovább. Skin, admin-parancs, pályaszavazás és hirdetés ilyenkor nincs; a pálya
+       ideje végén a CS2HUN maga vált pályát.
+     - A fegyver WeaponPaints nélkül is a születés képkockájában jár, mint élesben: a próba csak a külső pluginok
+       hiányában tér el.
+     - Vége: `test-mode` `vissza` (újraindítással). Próbaüzem alatt az `install-addons` nem fut.
+   - **Második kör, ha kell:** friss Metamod és CounterStrikeSharp, és egy újonnan írt, kicsi aréna-mag: párosítás,
+     születés, fegyver, párbaj vége. Más bővítmény nincs fent.
    - A régi pluginok nem törlődnek, csak félrekerülnek, és egy művelettel visszaállnak.
    - Próbaablak kevés játékos idején: legalább 30–45 perc, 2–4 emberrel, több pályaváltással (a hiba 2026-12-21-én
      csak ~10 párbaj után jött elő).
@@ -139,7 +149,8 @@ A rögzített változatok a `.github/scripts/game-server-cybrancee.sh` `ADDONS` 
 
 ## Visszaállítás
 
-- **Próbaablak után:** a félretett régi pluginok egy művelettel visszakerülnek. Ezt az 1. lépéshez írjuk meg.
+- **Próbaablak után:** `test-mode` `vissza`: a félretett pluginok a jelölőfájl
+  (`plugins/disabled/cs2hun-proba.txt`) szerint visszakerülnek, és a szerver újraindul.
 - **A régi kód és beállítás:** a repóban van. Az `install-addons` az `audit` ágról újra felteszi.
 - **Ha a szerveren lévő fájlok is kellenek:** a `cs2hun-mentes` mappában vannak.
   - Az `…-addons-cfg.tar.gz` a `game/csgo` mappába bontható ki.

@@ -2106,6 +2106,63 @@ printf 'sa_bans\\t3\\nwp_player_skins\\t12\\n'
     panel.server.close();
   });
 
+  block(async () => {
+    // Próbaüzem (test-mode, 2026-12-21): csak a CS2HUN fut, a többi CounterStrikeSharp-plugin a plugins/disabled-be kerül
+    // (jelölőfájllal), és vissza. Semmit nem töröl; próbaüzem alatt az install-addons nem fut.
+    const panel = await createPanel();
+    await runScript(panel, { action: 'install-plugins' });
+    for (const name of ['CS2HUN', 'RockTheVote', 'WeaponPaints', 'Advertisement', 'CS2-SimpleAdmin', 'MenuManagerCore', 'PlayerSettings', 'CS2MenuManager_MenuManager']) {
+      panel.addFile(`${CSS_DIR}/plugins/${name}/${name}.dll`, 'dll');
+    }
+    panel.addFile(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`, 'dll');
+    const MARKER = `${CSS_DIR}/plugins/disabled/cs2hun-proba.txt`;
+    const OTHERS = ['Advertisement', 'CS2-SimpleAdmin', 'CS2MenuManager_MenuManager', 'MenuManagerCore', 'PlayerSettings', 'RockTheVote', 'WeaponPaints'];
+
+    const bad = await runScript(panel, { action: 'test-mode', value: 'valami' });
+    check('test-mode: ismeretlen érték → piros, érthető üzenettel, nem mozdít semmit', bad.code !== 0 && /csak-sajat .* vagy vissza/.test(bad.out)
+      && panel.renames.length === 0, bad.out.slice(-400));
+    const dry = await runScript(panel, { action: 'test-mode', value: 'csak-sajat', dryRun: true });
+    check('test-mode, próbafutás: kiírja, mi kerülne félre, de nem mozdít és nem indít újra', dry.code === 0
+      && /Félrekerül \(plugins\/disabled\): Advertisement, CS2-SimpleAdmin, CS2MenuManager_MenuManager, MenuManagerCore, PlayerSettings, RockTheVote, WeaponPaints/.test(dry.out)
+      && panel.renames.length === 0 && !panel.files.has(MARKER), dry.out.slice(-600));
+
+    const power = panel.power.length;
+    const on = await runScript(panel, { action: 'test-mode', value: 'csak-sajat' });
+    check('test-mode csak-sajat: a CS2HUN marad, a többi a plugins/disabled-be, a K4-Arenas is ott marad', on.code === 0
+      && panel.dirs.has(`${CSS_DIR}/plugins/CS2HUN`) && OTHERS.every((n) => !panel.dirs.has(`${CSS_DIR}/plugins/${n}`) && panel.files.has(`${CSS_DIR}/plugins/disabled/${n}/${n}.dll`))
+      && panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`), on.out.slice(-1200));
+    check('test-mode csak-sajat: a jelölőben a félretett pluginok', (panel.files.get(MARKER)?.content ?? '').trim().split('\n').join(',') === OTHERS.join(','),
+      panel.files.get(MARKER)?.content);
+    check('test-mode csak-sajat: újraindít, és csak a CS2HUN töltődött be', panel.power.length === power + 1 && panel.power.at(-1) === 'restart'
+      && /Az újraindítás után betöltött pluginok: CS2HUN\n/.test(on.out), on.out.slice(-1200));
+    const again = await runScript(panel, { action: 'test-mode', value: 'csak-sajat' });
+    check('test-mode csak-sajat másodszor: piros (már próbaüzem), nem indít újra', again.code !== 0 && /már próbaüzemben van/.test(again.out)
+      && panel.power.length === power + 1, again.out.slice(-400));
+    const uploads = panel.uploads.length;
+    const install = await runScript(panel, { action: 'install-addons' });
+    check('install-addons próbaüzem alatt: piros, nem tölt fel, nem indít újra', install.code !== 0 && /próbaüzemben van .* előbb a test-mode vissza/.test(install.out)
+      && panel.uploads.length === uploads && panel.power.length === power + 1, install.out.slice(-400));
+
+    const off = await runScript(panel, { action: 'test-mode', value: 'vissza' });
+    check('test-mode vissza: minden a helyére, a jelölő törölve, a K4-Arenas kikapcsolva marad', off.code === 0
+      && OTHERS.every((n) => panel.files.has(`${CSS_DIR}/plugins/${n}/${n}.dll`) && !panel.dirs.has(`${CSS_DIR}/plugins/disabled/${n}`))
+      && !panel.files.has(MARKER) && panel.files.has(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`), off.out.slice(-1200));
+    check('test-mode vissza: újraindít, és a pluginok újra betöltődnek', panel.power.length === power + 2
+      && /Az újraindítás után betöltött pluginok: .*CS2HUN.*RockTheVote/.test(off.out), off.out.slice(-1200));
+    const none = await runScript(panel, { action: 'test-mode', value: 'vissza' });
+    check('test-mode vissza próbaüzem nélkül: nincs teendő, nem indít újra', none.code === 0 && /Nincs próbaüzem/.test(none.out)
+      && panel.power.length === power + 2, none.out.slice(-400));
+
+    // CS2HUN nélkül nincs értelme (csak az futna): piros, semmi nem mozdul.
+    panel.files.delete(`${CSS_DIR}/plugins/CS2HUN/CS2HUN.dll`);
+    panel.dirs.delete(`${CSS_DIR}/plugins/CS2HUN`);
+    const renames = panel.renames.length;
+    const noOwn = await runScript(panel, { action: 'test-mode', value: 'csak-sajat' });
+    check('test-mode csak-sajat CS2HUN nélkül: piros, nem mozdít', noOwn.code !== 0 && /A CS2HUN plugin nincs fent/.test(noOwn.out)
+      && panel.renames.length === renames, noOwn.out.slice(-400));
+    panel.server.close();
+  });
+
   await runBlocks();
 
   console.log(failures ? `\n${failures} hiba` : '\nMinden próba rendben.');

@@ -50,6 +50,10 @@
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
 #                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
 #                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
+#   test-mode        - próbaüzem a dupla fegyverelővétel kereséséhez (docs/ujraepites.md, 2026-12-21). VALUE:
+#                      csak-sajat: a CS2HUN-on kívül minden CounterStrikeSharp-plugin félrekerül (plugins/disabled,
+#                      jelölőfájllal: TEST_MARKER), újraindítással; vissza: a félretett pluginok vissza, újraindítással.
+#                      Semmit nem töröl. Próbaüzem alatt az install-addons nem fut (előbb: vissza).
 #   backup           - mentés a szerver újraépítése előtt (és bármikor): a játékszerver adatbázisa (mysqldump), az addons
 #                      és cfg mappa és a gameinfo.gi becsomagolva, mind a szerver BACKUP_DIR mappájába; ha a csomag enged,
 #                      egy zárolt panel-mentés is erről a mappáról. Nem töröl, nem ír felül, nem indít újra. A naplóba
@@ -1579,6 +1583,11 @@ addons_check_log() {
 
 install_addons() {
   local zip mark
+  # Próbaüzemben a telepítés a félretett pluginokat újra feltenné (a jelölő szerint a vissza is összekeveredne).
+  if test_mode_active; then
+    echo "::error::A szerver próbaüzemben van (test-mode csak-sajat): előbb a test-mode vissza, utána a telepítés."
+    exit 1
+  fi
   if ! exists "${CSGO_DIR}/addons" counterstrikesharp; then
     echo "::error::Előbb a CounterStrikeSharp kell (install-plugins)."
     exit 1
@@ -2636,6 +2645,110 @@ try_map() {
   fi
 }
 
+# --- Próbaüzem (test-mode) ------------------------------------------------------------------------------------------
+# A dupla fegyverelővétel keresése (a tulajdonos döntése, 2026-12-21, docs/ujraepites.md): a csupasz próba első köre
+# csak a saját pluginnal (CS2HUN), a külső CounterStrikeSharp-pluginok (WeaponPaints, SimpleAdmin, RockTheVote, menük,
+# Advertisement) nélkül. Az aréna közben megy tovább. A pluginok nem törlődnek: a plugins/disabled mappába kerülnek (a
+# CounterStrikeSharp azt nem tölti be), és hogy mi került oda, a jelölőfájl őrzi; a „vissza” ez alapján teszi vissza.
+# A Metamod-bővítmények (MultiAddonManager) maradnak.
+TEST_MARKER="${CSS_DIR}/plugins/disabled/cs2hun-proba.txt"
+TEST_KEEP_RE='^(CS2HUN|disabled)$'
+
+test_mode_active() { exists "${CSS_DIR}/plugins/disabled" "$(basename "$TEST_MARKER")"; }
+
+test_mode_own() {
+  local names name mark marker="${WORK}/proba.txt"
+  if test_mode_active; then
+    echo "::error::A szerver már próbaüzemben van (${TEST_MARKER#"${CSGO_DIR}"/} megvan): előbb a test-mode vissza."
+    exit 1
+  fi
+  if ! exists "${CSS_DIR}/plugins" CS2HUN; then
+    echo "::error::A CS2HUN plugin nincs fent: a próbaüzemben csak az futna (előbb install-addons)."
+    exit 1
+  fi
+  names="$(api GET "${API}/files/list?directory=$(uri "${CSS_DIR}/plugins")" \
+    | jq -r '.data[].attributes | select(.is_file | not) | .name' | grep -vE "$TEST_KEEP_RE" | sort || true)"
+  if [[ -z "$names" ]]; then
+    echo "Nincs mit félretenni: a CS2HUN-on kívül nincs más plugin."
+    return 0
+  fi
+  for name in $names; do
+    if exists "${CSS_DIR}/plugins/disabled" "$name"; then
+      echo "::error::A plugins/disabled mappában már van ${name}: nem írom felül, nézd meg kézzel."
+      exit 1
+    fi
+  done
+  echo "Próbaüzem: csak a CS2HUN fut. Félrekerül (plugins/disabled): $(paste -sd, - <<<"$names" | sed 's/,/, /g')"
+  summary "- Próbaüzem: csak a CS2HUN; félre: $(paste -sd, - <<<"$names" | sed 's/,/, /g')"
+  if [[ "$DRY_RUN" == "true" ]]; then echo "DRY_RUN: semmi nem mozdul, nincs újraindítás."; return 0; fi
+  # Előbb a jelölő (ha közben megszakadna, a „vissza” akkor is tudja, mit keressen).
+  api POST "${API}/files/create-folder" -H "Content-Type: application/json" \
+    -d "$(jq -cn --arg r "${CSS_DIR}/plugins" '{root: $r, name: "disabled"}')" > /dev/null 2>&1 || true
+  printf '%s\n' "$names" > "$marker"
+  write_text "$TEST_MARKER" "$marker"
+  for name in $names; do
+    rename_path "${CSS_DIR}/plugins" "$name" "disabled/${name}"
+  done
+  mark="$(css_log_mark)"
+  restart_and_verify
+  test_mode_loaded "$mark"
+}
+
+test_mode_restore() {
+  local names name mark missing=()
+  if ! test_mode_active; then
+    echo "Nincs próbaüzem (nincs jelölő): nincs mit visszatenni."
+    return 0
+  fi
+  names="$(read_file "$TEST_MARKER" | tr -d '\r' | grep -E '^[A-Za-z0-9._-]+$' || true)"
+  echo "Vissza a helyére: $(paste -sd, - <<<"$names" | sed 's/,/, /g')"
+  summary "- Próbaüzem vége: vissza: $(paste -sd, - <<<"$names" | sed 's/,/, /g')"
+  if [[ "$DRY_RUN" == "true" ]]; then echo "DRY_RUN: semmi nem mozdul, nincs újraindítás."; return 0; fi
+  for name in $names; do
+    if ! exists "${CSS_DIR}/plugins/disabled" "$name"; then
+      missing+=("$name")
+      continue
+    fi
+    if exists "${CSS_DIR}/plugins" "$name"; then
+      echo "::warning::A(z) ${name} már a helyén van: a félretett példány a plugins/disabled mappában marad."
+      continue
+    fi
+    rename_path "${CSS_DIR}/plugins" "disabled/${name}" "$name"
+  done
+  delete_files "${CSS_DIR}/plugins/disabled" "$(basename "$TEST_MARKER")"
+  if (( ${#missing[@]} > 0 )); then
+    echo "::warning::Nem volt a plugins/disabled mappában: ${missing[*]} (ezt az install-addons teszi fel újra)."
+  fi
+  mark="$(css_log_mark)"
+  restart_and_verify
+  test_mode_loaded "$mark"
+}
+
+# Melyik plugin töltődött be az újraindítás után: a CounterStrikeSharp naplójának „Finished loading plugin” sorai a
+# jelölő (css_log_mark, az újraindítás előtt) utánról.
+test_mode_loaded() {
+  local mark="$1" newest name content loaded
+  newest="$(newest_css_log)"
+  name="${newest%%$'\t'*}"
+  [[ -n "$name" && "$name" != "null" ]] || return 0
+  content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
+  if [[ "${mark%%$'\t'*}" == "$name" ]]; then content="$(printf '%s\n' "$content" | tail -n "+$((${mark#*$'\t'} + 1))")"; fi
+  loaded="$(sed -nE 's/.*Finished loading plugin ([A-Za-z0-9._-]+).*/\1/p' <<<"$content" | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
+  echo "Az újraindítás után betöltött pluginok: ${loaded:-nem látszik a naplóban}"
+  summary "- Betöltött pluginok: ${loaded:-?}"
+}
+
+test_mode() {
+  case "${VALUE:-}" in
+    csak-sajat) test_mode_own ;;
+    vissza) test_mode_restore ;;
+    *)
+      echo "::error::A test-mode értéke: csak-sajat (csak a CS2HUN fut, a többi plugin félrekerül) vagy vissza."
+      exit 1
+      ;;
+  esac
+}
+
 # --- Mentés (backup) ------------------------------------------------------------------------------------------------
 # A tulajdonos kérése (2026-12-21): a szerver újraépítése előtt mentés, és leltár arról, mi van most a szerveren. Semmit
 # nem töröl és nem ír felül, a szervert nem indítja újra. A mentés a szerveren marad, a BACKUP_DIR mappában: a repó
@@ -2914,6 +3027,9 @@ case "$ACTION" in
     ;;
   backup)
     backup
+    ;;
+  test-mode)
+    test_mode
     ;;
   *)
     echo "::error::Ismeretlen művelet: ${ACTION}"

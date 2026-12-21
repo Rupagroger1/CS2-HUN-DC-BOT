@@ -777,7 +777,9 @@ public sealed partial class CS2HUNPlugin
         // A tárgyak várakozása: ha a CS2HUN dönt a születéskori kesztyűről (SpawnLook.cs), a születés képkockája, és a döntés
         // emeli meg, ha a WeaponPaints-nek a kesztyűhöz hozzá kell nyúlnia; ha nem (a régi mód: a WeaponPaints saját
         // születéskori kezelője fut, „lastinv”-vel), a kesztyű-skin szerint, előre.
-        duel.LoadoutDelay = _spawnLook is not null
+        // WeaponPaints nélkül (próbaüzem, 2026-12-21) a kesztyűhöz senki nem nyúl: a fegyver ugyanúgy a születés
+        // képkockájában jár, mint élesben, hogy a próba csak a WeaponPaints hiányában térjen el.
+        duel.LoadoutDelay = _spawnLook is not null || !WeaponPaintsBridge.Loaded
             ? ArenaRules.SpawnLoadoutDelay
             : ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
         Place(playerA, arena, teamA, duel, b);

@@ -35,6 +35,9 @@ internal static class WeaponPaintsBridge
         return null;
     }
 
+    // Fent van-e (betöltve) a WeaponPaints. A próbaüzemben (test-mode csak-sajat, 2026-12-21) félre van téve.
+    public static bool Loaded => MainType() != null;
+
     // A játékos skinjei az adatbázisból a WeaponPaints memóriájába; null, ha a WeaponPaints nem érhető el így. A játékos
     // adatai itt, a hívó (fő) szálon kerülnek ki; maga a betöltés háttérszálon fut: a WeaponPaints GetPlayerData-ja az
     // adatbázist szinkron lekérdezésekkel olvassa, a fő szálon a szerver képkockáit tartaná fel.
