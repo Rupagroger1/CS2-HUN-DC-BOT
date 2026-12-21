@@ -14,7 +14,7 @@ több minőség; látványos, de akadásmentes (lásd *Akadásmentesség*).
 
 | Fájl | Mit csinál |
 | --- | --- |
-| `public/index.html` + `public/home.css` | a főoldal (`/`): a ferde piros penge két világra vágja a képernyőt (balra/fent Community, jobbra/lent 1v1 Arena), középen a „CS2 / HUN” felirat, mindkét oldalon élő adat; alatta röviden a márka három projektje. Lásd lent *A főoldal* |
+| `public/index.html` + `public/home.css` | a főoldal (`/`): kéthasábos nyitó rész (cím, gombok, számok, mellette a Közösség és az 1v1 Aréna élő kártyája), alatta a márka három projektje, a támogatás és a záró felhívás. Lásd lent *A főoldal* |
 | `public/kozosseg.html` + `public/community.css` + `public/community-hub.css` + `public/community-hub.js` | a Community oldal (`/kozosseg`; 2026-12-09 óta teljesen új): az első képernyőn a Discord élő állapota (online, hangban, hol vannak), a hét dobogója és a nyitott csapatkeresések, alatta az élő keresések, a toplista a hét hangjával és chatjével, a szerver napi és heti számai grafikonnal, a bot bemutatója, értékek, GYIK és szabályzat. A `community.css` a bot-bemutatót, az értékeket, a toplistát (ezt a `/toplista` is betölti) és a GYIK-ot adja, a `community-hub.*` az új részeket. Lásd lent *Community* |
 | `public/1v1.html` + `public/arena.css` + `public/arena-hub.css` + `public/arena-hub.js` | az 1v1 Arena oldal (`/1v1`; 2026-12-07 óta teljesen új): az első képernyőn élő állapot, dobogó és a saját statisztikád (játékoskeresővel), alatta a toplista a heti, a legaktívabb és a legtöbbet játszó játékosokkal, a most futó arénák és a párbajfolyam, számok, tudnivalók; bármely névre kattintva a játékos adatlapja becsúszik. Lásd lent *Az 1v1 oldal* |
 | `public/1v1-toplista.html` | az 1v1 Aréna saját toplistája (`/1v1-toplista`, 2026-12-05): az első 50 játékos ELO szerint, a toplistások száma, a szezon visszaszámlálása. A Discord 1v1-kártyájának „Toplista” gombja ide visz. Stílusa a `toplista.css` végén (`.tsingle`), lásd lent *Az 1v1 oldal* → Toplista |
@@ -99,22 +99,21 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 
 ## A főoldal (`/`)
 
-- **A kettéválás**: az 1v1 Arena teljes képernyős alsó réteg (`.side--arena`, link az `/1v1`-re), fölötte a Community egy
-  ferdére döntött panel (`.side--community`, link a `/kozosseg`-re), amelynek jobb széle (telefonon alsó széle) a piros penge.
-  A kattintható terület így pontosan a ferde forma. Rámutatáskor, vagy billentyűzettel (Tab, illetve ← és →) az aktív
-  világ „megnő”: a penge 56 px-t tolódik (egész pixel, hogy a betűk élesek maradjanak), a másik oldal elsötétül.
-- **A „CS2 / HUN” felirat**: a két szó között a penge a perjel. A nyitóanimációban a penge megrajzolódik, a két szó a pengéből
-  csúszik ki, utána beúsznak a világok és a két oldal szövege (≈1,8 mp, munkamenetenként egyszer; `boot.js`: `data-intro`).
-- **Élő adat**: a Community oldalon az online létszám és a taglétszám (óriás körvonalas számként is), az aréna oldalán a szerver
-  állapota, létszáma és pályája – ugyanabból a pillanatképből, mint a többi oldal.
-- **Telefon és álló tablet**: fent a Community, lent az aréna, a penge vízszintesen ferde; a leírás és a billentyű-tipp nem
-  látszik. Alacsony laptop-kijelzőn (840 px magasság alatt) a felirat feljebb és kisebb, a két oldal leírása nélkül.
-- **Alatta**: „Egy márka · három projekt” – a Counter-Strike 2 Hungary, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna egy-egy rövid
-  kártyán. Utána a **támogatás-sáv** (`.support-band`, `home.css`; 2026-11-15): „Támogasd a CS2 HUN-t.”, rövid indoklás (a
-  szerver, a bot és a weboldal havonta pénzbe kerül; havonta Patreon, köszönetként VIP játékbeli előny nélkül, vagy egyszer,
-  bármekkora összeggel, vagy skinnel), a VIP négy előnye
-  (a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a „Támogatás” gomb a `/tamogatas` oldalra; a szöveget
-  és az előnyöket a penge választja el (telefonon egymás alatt). A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
+2026 decemberében a tulajdonos leírása alapján újratervezve (a kettéváló, ferde nyitófelület helyett):
+
+- **Nyitó rész** (`.hh`): 1024 px felett két hasáb, balra címke, „CS2 HUN” cím, rövid szöveg, két nagy gomb (Discord, aréna) és a
+  számsor (tag, online most, hangban, párbaj 24 óra alatt), jobbra két élő kártya. Telefonon egy hasáb, ugyanebben a sorrendben.
+  Háttér: a füst (`smoke-mono.webp`), vízszintes átmenet, alul elhalványulás, 1024 px felett a piros penge.
+- **Közösség kártya**: online létszám, a hangszobák (`stats.voiceGroups`, a sáv a legnépesebbhez arányítva, szélessége JS-ből) és a
+  nyitott csapatkeresések száma (`lfg`). **Aréna kártya**: ha van játékos, „12 / 30” játékos most; ha üres vagy nem elérhető, az
+  elmúlt nap párbajai (`arena.activity.day`, ha nincs, `arena.stats.day`). Alatta a toplista első három helye, a connect parancs
+  (kattintásra másol, az ikon 2 mp-re pipa) és a Steam-csatlakozás. A rajzolás a `site.js` `renderHome`-ja; beégetett szám nincs.
+- **Saját színek** (`home.css`, `oklch`): a `styles.css` tokenjeit csak a főoldalon írja felül, így a felső sáv, a menü és a lábléc
+  is ezeket kapja. A felső sáv itt ragadós, elmosott hátterű; a menüpontok magyarul („Közösség”), sorszám nélkül
+  (`scripts/layout.mjs`: `HOME_LABELS`, csak a `home` oldalon); 1024 px alatt jobbról becsúszó, 288 px-es panel.
+- **Alatta**: „Ez a CS2 HUN.” (a márka három projektje egy-egy kattintható kártyán), a **támogatás-sáv** (`.hsupport`; a VIP négy
+  előnye a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a záró felhívás („Soha többé egyedül.”).
+  A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
 
 ## Community (`/kozosseg`) és a szóhasználat
 
