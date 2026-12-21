@@ -84,7 +84,8 @@ const WORDMARK = [
 const WORD = { tracking: -14, slashW: 0.12, slashGap: 0.055, slashLean: 0.8, slashBefore: 0.025, slashAfter: 0.182 };
 
 // A felirat alakzatai dőlés előtt: (0, 0) az alapvonal bal vége, cap a nagybetű-magasság. A dőlést a rajzoló adja
-// hozzá (x' = x − SLANT·y). Visszaad: { shapes: [{ d, key }], width }. A key: 'text', 'red', 'white', 'green'.
+// hozzá (x' = x − SLANT·y). Visszaad: { shapes: [{ d, key, pts? }], width }. A key: 'text', 'red', 'white', 'green';
+// a perjeleknél a pts a négy sarokpont (dőlés előtt).
 function wordmarkShapes(cap) {
   const shapes = [];
   let x = 0;
@@ -96,7 +97,8 @@ function wordmarkShapes(cap) {
       ['red', 'white', 'green'].forEach((key, i) => {
         const x0 = x + i * (w + g);
         const top = WORD.slashLean * SLANT * cap;
-        shapes.push({ key, d: `M${x0} 0L${x0 + w} 0L${x0 + w + top} ${-cap}L${x0 + top} ${-cap}Z` });
+        const pts = [[x0, 0], [x0 + w, 0], [x0 + w + top, -cap], [x0 + top, -cap]];
+        shapes.push({ key, pts, d: `M${pts.map((pt) => pt.join(' ')).join('L')}Z` });
       });
       x += 3 * w + 2 * g + cap * WORD.slashAfter;
       continue;

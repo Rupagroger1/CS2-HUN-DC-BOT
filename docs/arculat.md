@@ -19,11 +19,13 @@ körvonalaiból készül (`scripts/brand/glyphs.js`), így a PNG, a GIF és az S
 nem kell betűkészlet.
 
 A rajza egy helyen van: `scripts/brand/crosshair.js`; a képek: `node scripts/render-crosshair.js`
-(`assets/branding/celkereszt/`). Az animációban a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg (mint a
-játékban), a villanások bevilágítják a füstöt, utána fémes csillanás fut végig. A banneren a háttér füst, bal felülről
-piros, jobb alulról zöld fénynyaláb, felszálló szikrák; minden lényeges a középső sávban, mert a Discord a felfedezés
-kártyáján a bal alsó sarkot az ikonnal, a jobb felsőt a nagyítás gombjával takarja, a profil-előugró ablak pedig csak
-a középső sávot mutatja. A GIF-ek első kockája nyugodt (a listákban ez látszik). A füst csak minden ötödik kockán lép
+(`assets/branding/celkereszt/`). Az ikon animációjában a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg
+(mint a játékban), a villanások bevilágítják a füstöt, utána fémes csillanás fut végig. A banneren a tulajdonos
+kérésére nincs rajta a célkereszt (a Discord mindenhol mellé teszi az ikont): csak a „CS2 // HUN” felirat és alatta a
+CS2HUN.HU. A háttér füst, bal felülről piros, jobb alulról zöld fénynyaláb, felszálló szikrák; a sorozatra a felirat
+három perjele villan fel egymás után (piros, fehér, zöld), utána csillanás. Minden lényeges a középső sávban van, mert
+a Discord a felfedezés kártyáján a bal alsó sarkot az ikonnal, a jobb felsőt a nagyítás gombjával takarja, a
+profil-előugró ablak pedig csak a középső sávot mutatja. A GIF-ek első kockája nyugodt (a listákban ez látszik). A füst csak minden ötödik kockán lép
 (a banneren; az ikonon minden másodikon): a lassú, lágy füstön ez nem látszik, a banner GIF viszont így 5 MB alatt marad
 (a Discord animált bannerre kb. 10 MB-ot enged).
 
@@ -85,7 +87,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | --- | --- | --- |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
-| **Célkereszt:** animált szerverbanner (960×540, 4 mp: füst, fénynyalábok, szikrák, sorozat, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** animált szerverbanner (960×540, 4 mp, csak a felirat: füst, fénynyalábok, szikrák, a perjelek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
 | Téli szerverbanner (hóesés, hósapkás CS2HUN.HU felirat; 2026-12-21 óta a „Boldog karácsonyt” és a „Magyarország CS2-közössége” sor nélkül, mert a Discordban úgysem látszott): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
