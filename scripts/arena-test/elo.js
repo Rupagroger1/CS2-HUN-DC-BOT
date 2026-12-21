@@ -1668,6 +1668,10 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       await arenaTools.handleComponent(yes8);
       check('játékosnullázás figyelmeztetés nélkül: nullázza, de nem küld üzenetet', Number((await pr(ID.cili)).elo) === 0 && dms.length === 1
         && JSON.stringify(yes8.replies.at(-1)).includes('kikapcsoltad'));
+      const { STAFF_LEVELS, requiredLevel } = require(src('admin/access.js'));
+      check('játékosnullázás: adminnak is elérhető (próbaidős adminnak nem), a mindenkit nullázó csak főadminnak',
+        requiredLevel('arena jatekos-nullazas') === STAFF_LEVELS.ADMIN && STAFF_LEVELS.PROBAIDOS_ADMIN < STAFF_LEVELS.ADMIN
+        && requiredLevel('arena elo-nullazas') === STAFF_LEVELS.FOADMIN);
       check('játékosnullázás: ismeretlen SteamID-re nincs változás', (await r6.resetPlayer('76561197960299999')) === null);
     }
 
