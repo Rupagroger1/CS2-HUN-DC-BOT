@@ -2116,6 +2116,9 @@ printf 'sa_bans\\t3\\nwp_player_skins\\t12\\n'
     }
     panel.addFile(`${CSS_DIR}/plugins/disabled/K4-Arenas/K4-Arenas.dll`, 'dll');
     const MARKER = `${CSS_DIR}/plugins/disabled/cs2hun-proba.txt`;
+    // Mint élesben: a log-all… mellett van egy log-cssharp… napló is, és az a frissebb (a jelölő ne arra essen).
+    panel.addFile(`${CSS_DIR}/logs/log-all20261027.txt`, '[INFO] (cssharp:PluginContext) Finished loading plugin WeaponPaints\n[INFO] (cssharp:PluginContext) Finished loading plugin RockTheVote\n', Date.now() - 60_000);
+    panel.addFile(`${CSS_DIR}/logs/log-cssharp20261027.txt`, '[INFO] (cssharp:Core) betöltve\n', Date.now());
     const OTHERS = ['Advertisement', 'CS2-SimpleAdmin', 'CS2MenuManager_MenuManager', 'MenuManagerCore', 'PlayerSettings', 'RockTheVote', 'WeaponPaints'];
 
     const bad = await runScript(panel, { action: 'test-mode', value: 'valami' });
