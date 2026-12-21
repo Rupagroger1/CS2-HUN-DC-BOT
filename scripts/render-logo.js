@@ -7,14 +7,15 @@
 // Fejlesztői gépen futtatandó, nem a szerveren: a képkockákat a @napi-rs/canvas rajzolja, a GIF-et az ImageMagick
 // (`convert`) fűzi össze, ennek telepítve kell lennie. A kimenet determinisztikus.
 //
-// A jel a 2026. decemberi arculat „trikolór H”-ja (scripts/brand/brand.js): sötét alapon a ferde piros–fehér–zöld H.
+// A jel a 2026. decemberi arculat „trikolór H”-ja (scripts/brand/brand.js): a szerverbanner mélyfekete alapján a ferde
+// piros–fehér–zöld H, a banner sávjaihoz hasonlóan a saját színeiben derengve (2026-12-21, a tulajdonos kérése).
 // Minden a 512 px-es körön belül van, mert a Discord az ikont körbe vágja.
 //
 // Az animáció egy hurok (LOOP_FRAMES kocka). A Discord a szerverlistán az első kockát mutatja, ezért az első és az
 // utolsó kocka a teljes H:
+//   - a derengés lassan erősödik és halványul (a hurok elején a legerősebb);
 //   - az elején egy fénycsík fut át a H-n a penge dőlésével;
-//   - a közepén a három sáv egymás után kiúszik, majd ugyanabban a sorrendben visszaúszik (piros felülről, fehér
-//     balról, zöld alulról), és a H visszaáll.
+//   - a második felében a három rész egymás után felragyog (piros, fehér, zöld), mint a banner fényei.
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -33,22 +34,46 @@ const ease = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2);
 // 0 → 1 a [a, b] szakaszon, simítva.
 const ramp = (t, a, b) => ease(clamp((t - a) / (b - a)));
 
+// Az alap a szerverbanneré (scripts/render-brand.js, server-banner): mélyfekete, középen alig világosabb.
 function background(ctx) {
-  const g = ctx.createRadialGradient(S / 2, S * 0.45, 0, S / 2, S / 2, S * 0.62);
-  g.addColorStop(0, '#1b1b21');
-  g.addColorStop(1, COLORS.bg);
+  const g = ctx.createRadialGradient(S / 2, S * 0.46, 0, S / 2, S / 2, S * 0.7);
+  g.addColorStop(0, '#15151a');
+  g.addColorStop(1, '#040405');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
-  // Halvány pontrács, ahogy a weboldal Community-felén.
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let y = 16; y < S; y += 32) for (let x = 16; x < S; x += 32) ctx.fillRect(x - 1, y - 1, 2, 2);
 }
 
-// Egy sáv láthatósága a hurok t pillanatában: kiúszás 0,50–0,62, visszaúszás 0,66–0,90, egymás után.
-function part(t, index) {
-  const out = ramp(t, 0.5 + index * 0.03, 0.56 + index * 0.03);
-  const back = ramp(t, 0.66 + index * 0.07, 0.8 + index * 0.07);
-  return t < 0.63 ? 1 - out : back;
+// A H, mint a banner sávjai: minden rész a saját színében dereng. glows: részenként a derengés ereje (0–1,5).
+function glowingMark(ctx, glows) {
+  const x = (S - MARK) / 2;
+  for (const key of ['white', 'red', 'green']) {
+    const only = { red: 0, white: 0, green: 0, [key]: 1 };
+    ctx.save();
+    ctx.shadowColor = COLORS[key];
+    ctx.shadowBlur = 46 * glows[key];
+    drawMark(ctx, x, x, MARK, { parts: only });
+    ctx.shadowBlur = 18 * glows[key];
+    drawMark(ctx, x, x, MARK, { parts: only });
+    ctx.restore();
+  }
+  // A színek tisztán, a derengés fölött (a keresztléc alul, ahogy a jelben).
+  drawMark(ctx, x, x, MARK);
+  // Felragyogáskor a rész maga is kivilágosodik.
+  for (const key of ['white', 'red', 'green']) {
+    const extra = glows[key] - 1;
+    if (extra <= 0.02) continue;
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.28, extra * 0.4);
+    drawMark(ctx, x, x, MARK, { parts: { red: 0, white: 0, green: 0, [key]: 1 }, colors: { [key]: '#ffffff' } });
+    ctx.restore();
+  }
+}
+
+// Egy rész felragyogása a hurok t pillanatában (0–1): harang alakú dudor a középpontja körül, a részek egymás után
+// (piros 0,58, fehér 0,68, zöld 0,78 körül).
+function surge(t, index) {
+  const d = (t - (0.58 + index * 0.1)) / 0.07;
+  return Math.exp(-d * d);
 }
 
 function sweep(ctx, t, scale) {
@@ -76,8 +101,10 @@ function drawFrame(scale, t) {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
   background(ctx);
-  const parts = { red: part(t, 0), white: part(t, 1), green: part(t, 2) };
-  drawMark(ctx, (S - MARK) / 2, (S - MARK) / 2, MARK, { parts });
+  // A derengés lassan „lélegzik” (a hurok elején a legerősebb: az első kockát mutatja a Discord nyugalomban), a hurok
+  // második felében pedig a részek egymás után felragyognak.
+  const base = 0.75 + 0.25 * Math.cos(2 * Math.PI * t);
+  glowingMark(ctx, { red: base + 0.75 * surge(t, 0), white: base + 0.75 * surge(t, 1), green: base + 0.75 * surge(t, 2) });
   sweep(ctx, t, scale);
   return canvas;
 }
