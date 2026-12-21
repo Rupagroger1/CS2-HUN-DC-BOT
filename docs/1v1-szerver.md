@@ -111,6 +111,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   A repó nyilvános, ezért a mentés a szerveren marad, a naplóba csak nevek, méretek és a táblák sorainak száma kerül.
   A végén leltár: a Metamod-bővítmények, a pluginok (a kikapcsoltak is), a megosztott könyvtárak és a
   plugin-beállítások.
+- `test-mode` (2026-12-21, a dupla fegyverelővétel kereséséhez, lásd `docs/ujraepites.md`): próbaüzem.
+  - `value: csak-sajat`: a CS2HUN-on kívül minden CounterStrikeSharp-plugin a `plugins/disabled` mappába kerül, utána
+    újraindul a szerver. Hogy mi került oda, a `plugins/disabled/cs2hun-proba.txt` jelölő őrzi. A Metamod-bővítmények
+    maradnak, és semmi nem törlődik.
+  - `value: vissza`: a jelölő szerint minden visszakerül, utána újraindul a szerver.
+  - Mindkettő kiírja, mely pluginok töltődtek be az újraindítás után.
+  - Próbaüzem alatt az `install-addons` piros, és nem telepít (különben a félretett pluginokat újra feltenné).
+  - WeaponPaints nélkül a CS2HUN is a születés képkockájában adja a fegyvert (`InstantArena.cs`), ahogy élesben.
 - `show-config`: csak lekérdezés: a `server.cfg`, a CounterStrikeSharp `core.json`-ja, az `admins.json` és a K4-Arenas
   beállításai, a pluginok és beállítómappák listája, a letöltött Workshop-pályák (azonosító → pályanév és méret), a
   CounterStrikeSharp .NET-futtatójának verziója és a lemezhasználat. A jelszavakat, tokeneket (a napló-továbbítás
