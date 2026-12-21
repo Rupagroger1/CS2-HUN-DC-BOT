@@ -2082,7 +2082,7 @@ show_skin_lines() {
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
 }
 
-# A dupla fegyverelővétel próbája a mai naplóból (RoundTest.cs, csak próbaüzemben ír): az utolsó állás, utána a
+# A dupla fegyverelővétel próbája a mai naplóból (RoundTest.cs, csak !proba után ír): az utolsó állás, utána a
 # kiosztások, a jelzések és a mérések. A napló egész napos: újraindítás után a számozás elölről kezdődik.
 show_probe_lines() {
   local lines
