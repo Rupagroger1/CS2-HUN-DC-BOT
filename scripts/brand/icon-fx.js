@@ -173,6 +173,6 @@ function writeGif(file, w, h, paint, { dither = 'FloydSteinberg' } = {}) {
 
 module.exports = {
   frame, writeGif,
-  S, FRAMES, DELAY_CS, MARK, OFFSET, K, toIcon, seeded, ramp,
+  S, FRAMES, DELAY_CS, MARK, OFFSET, K, SHOTS, toIcon, seeded, ramp,
   background, burst, drawFlash, drawCasings, sweepPaint, soldier,
 };

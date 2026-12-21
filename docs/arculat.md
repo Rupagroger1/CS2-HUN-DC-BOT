@@ -29,6 +29,14 @@ Két ferde szár (bal piros, jobb zöld) és köztük a fehér keresztléc: egys
 mint a weboldal „pengéjéé” (`website/public/styles.css`: `--blade`), így a H és a penge egy rendszer. Szöveg nélkül is
 működik, 16–24 px-en is felismerhető (favicon, emoji, profilkép). A rajza egy helyen van: `scripts/brand/brand.js`.
 
+## A régi, zászlós ikon animálva (2026-12-21)
+
+A tulajdonos kérésére („ezt csináld meg animálva, és úgy, hogy passzoljon a mostani bannerhez is”) a 2026. december
+előtti szerverikon is elkészült animálva, két változatban (lásd a táblázatot). Ez a régi ikon feliratát (a hivatalos
+Counter-Strike-logó C✕S jelét a katonával, a Valve védjegye) használja: a felirat a régi ikon képéből jön, nem
+újrarajzolva. A katona külön réteg, lövéskor csak ő rúg hátra. A szerverikonnak a tulajdonos választja ki, melyiket teszi
+fel (a lövészes, a karácsonyi vagy a zászlós).
+
 ## Színek
 
 | Név | Érték | Mire |
@@ -52,7 +60,8 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | --- | --- | --- |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
-| Téli szerverbanner (hóesés, hósapkás felirat, „Boldog karácsonyt”): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
+| Téli szerverbanner (hóesés, hósapkás CS2HUN.HU felirat; 2026-12-21 óta a „Boldog karácsonyt” és a „Magyarország CS2-közössége” sor nélkül, mert a Discordban úgysem látszott): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
+| A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | A bot profilképe (piros alapon a lövész sötéten, fehér középső sávval) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (jobbra a lövész) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
@@ -68,6 +77,7 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
 
 1. **Szerverikon:** Szerverbeállítások → Áttekintés → ikon: `assets/branding/cs2hun-logo.gif` (boost nélkül a
    `cs2hun-logo.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je; ünnepek után vissza az alapra.
+   A régi, zászlós ikon animálva: `assets/branding/zaszlos/ikon-lobogo.gif` vagy `ikon-sotet.gif`.
 2. **Szerverbanner:** Szerverbeállítások → Áttekintés → szerverbanner: `assets/branding/server-banner.png` (2. szintű
    boost kell hozzá). Karácsonykor `assets/branding/winter/banner-tel.png`, vagy animálva a `banner-tel.gif`
    (3. szintű boost kell hozzá).

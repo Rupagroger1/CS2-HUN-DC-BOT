@@ -6,7 +6,7 @@
 //     csillagszóró:  a puskacsövön csillagszóró sziporkázik;
 //     sorozat:       a logó hármas sorozata (torkolattűz, hüvelyek, fénycsík), karácsonyi kiadásban;
 //   banner-tel.png – a szerverbanner (scripts/render-brand.js, server-banner) téli változata hóeséssel és hósapkás
-//   felirattal (1920×1080); banner-tel.gif – ugyanez animálva, eső hóval (960×540, 3. szintű boost kell).
+//   CS2HUN.HU felirattal (1920×1080); banner-tel.gif – ugyanez animálva, eső hóval (960×540, 3. szintű boost kell).
 // 2026-12-21, a tulajdonos kérése: „mivel tél van meg karácsony, legyen kissé téli meg karácsonyos a banner meg az
 // animált ikon is, az animált ikonból készíts több változatot is”.
 //
@@ -245,14 +245,6 @@ const BW = 960;
 const BH = 540;
 const BANNER_FLAKES = makeFlakes(170, BW, BH, 5, { minR: 0.8, maxR: 5.5 });
 
-function spaced(ctx, text, x, y, sp) {
-  let cx = x;
-  for (const ch of text) {
-    ctx.fillText(ch, cx, y);
-    cx += ctx.measureText(ch).width + sp;
-  }
-}
-
 // Hó a felirat betűinek tetején: a kirajzolt felirat minden oszlopában megkeressük a legfelső pontot, és ahol a
 // betű teteje vízszintes (a szomszéd oszlopoké is ott van), oda hóréteg kerül.
 function snowOnText(ctx, drawText, scale, seed) {
@@ -338,10 +330,12 @@ function drawBannerText(ctx) {
   const left = 64;
   ctx.font = '900 104px "Saira Condensed"';
   ctx.fillStyle = COLORS.text;
-  ctx.fillText('CS2HUN', left, 300);
+  // A felirat függőlegesen középen (2026-12-21 óta a „Boldog karácsonyt” és a „Magyarország CS2-közössége” sor nélkül:
+  // a tulajdonos kérésére, mert a Discordban úgysem látszott).
+  ctx.fillText('CS2HUN', left, 312);
   const nameWidth = ctx.measureText('CS2HUN').width;
   ctx.fillStyle = COLORS.red;
-  ctx.fillText('.HU', left + nameWidth, 300);
+  ctx.fillText('.HU', left + nameWidth, 312);
 }
 
 function drawBanner(ctx, t, scale, withText = true) {
@@ -350,12 +344,6 @@ function drawBanner(ctx, t, scale, withText = true) {
   if (withText) {
     drawBannerText(ctx);
     snowOnText(ctx, drawBannerText, scale, 31);
-    ctx.font = '600 15px "Inter"';
-    ctx.fillStyle = 'rgba(238,242,247,0.62)';
-    spaced(ctx, 'BOLDOG KARÁCSONYT', 68, 336, 4);
-    ctx.fillStyle = 'rgba(238,242,247,0.38)';
-    ctx.font = '600 13px "Inter"';
-    spaced(ctx, 'MAGYARORSZÁG CS2-KÖZÖSSÉGE', 68, 360, 3.4);
   }
   drawFlakes(ctx, BANNER_FLAKES.filter((f) => f.r >= 2.6), BW, BH, t);
 }
