@@ -12,12 +12,12 @@
 // Fejlesztői gépen futtatandó, nem a szerveren. A kimenet determinisztikus.
 //
 // A panelbanner sablonja mindhárom panelen ugyanaz, csak a cím és az alcím változik: sötét alap halvány ráccsal,
-// három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a logó (a célkereszt),
+// három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a panel témájának ikonja (könyv, jegy, rangjelzés),
 // balra a „CS2 HUN” felső sor, a cím (Saira Condensed) és az alcím, lent a cím és a meghívó. Hivatalos CS2-kép
 // (ügynök, logó) nincs rajta.
 const path = require('node:path');
 const fs = require('node:fs');
-const { createCanvas } = require('@napi-rs/canvas');
+const { createCanvas, Path2D } = require('@napi-rs/canvas');
 const { ASSET_DIR, COLORS, SLANT, roundRect, registerFonts } = require('./brand/brand');
 const { drawCrosshair, CROSS_REACH } = require('./brand/crosshair');
 
@@ -26,10 +26,126 @@ const WEB_IMG = path.join(__dirname, '..', 'website', 'public', 'img');
 const PANEL_DIR = path.join(__dirname, '..', 'src', 'assets', 'panels');
 
 const PANELS = {
-  ticket: { title: 'TICKETNYITÁS', words: ['KÉRDÉS', 'JELENTÉS', 'PARTNERSÉG'], output: 'ticket-banner.png' },
-  rangvalaszto: { title: 'RANGVÁLASZTÓ', words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'], output: 'rangvalaszto-banner.png' },
-  szabalyzat: { title: 'SZABÁLYZAT', words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'], output: 'szabalyzat-banner.png' },
+  ticket: { title: 'TICKETNYITÁS', words: ['KÉRDÉS', 'JELENTÉS', 'PARTNERSÉG'], icon: 'ticket', output: 'ticket-banner.png' },
+  rangvalaszto: { title: 'RANGVÁLASZTÓ', words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'], icon: 'rank', output: 'rangvalaszto-banner.png' },
+  szabalyzat: { title: 'SZABÁLYZAT', words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'], icon: 'book', output: 'szabalyzat-banner.png' },
 };
+
+// A panelek jobb oldalán a tulajdonos kérésére (2026-12-21) nem a logó, hanem a panel témájának ikonja áll, a logó
+// stílusában: tömör, egyszerű formák a zászló színeiben, vékony fekete körvonallal (mint a célkereszt). Mindegyik a
+// (cx, cy) középpel, kb. 300×300-as helyen.
+const INK = '#0b0b0e';
+const LINE = '#aab2c0';
+
+// Kitöltés körvonallal: előbb a fekete körvonal, rá a kitöltés (a körvonal fele látszik, mint a célkereszten).
+function solid(ctx, path, fill, outline = 9) {
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = outline;
+  ctx.strokeStyle = INK;
+  ctx.stroke(path);
+  ctx.fillStyle = fill;
+  ctx.fill(path);
+}
+
+function poly(points) {
+  const p = new Path2D();
+  points.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  p.closePath();
+  return p;
+}
+
+// Szabályzat: nyitott könyv; a borító bal fele piros, jobb fele zöld, a lapok fehérek, rajtuk szövegsorok.
+function drawBook(ctx, cx, cy) {
+  const y = cy - 10;
+  solid(ctx, poly([[cx, y - 78], [cx - 158, y - 98], [cx - 158, y + 112], [cx, y + 136]]), COLORS.red);
+  solid(ctx, poly([[cx, y - 78], [cx + 158, y - 98], [cx + 158, y + 112], [cx, y + 136]]), COLORS.green);
+  solid(ctx, poly([[cx - 6, y - 92], [cx - 140, y - 112], [cx - 140, y + 92], [cx - 6, y + 114]]), COLORS.white);
+  solid(ctx, poly([[cx + 6, y - 92], [cx + 140, y - 112], [cx + 140, y + 92], [cx + 6, y + 114]]), COLORS.white);
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const t = -64 + i * 34;
+      const short = i === 4 ? 40 : 0;
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 28, y + t + 3);
+      ctx.lineTo(cx + side * (118 - short), y + t - 13 + (short ? 4 : 0));
+      ctx.stroke();
+    }
+  }
+}
+
+// Ticket: belépőjegy a két oldalán félkör alakú bevágással; a törzse fehér (rajta szövegsorok), a letéphető vége
+// piros (rajta fehér csillag), köztük szaggatott perforáció. Kicsit megdöntve, a penge irányába.
+function drawTicket(ctx, cx, cy) {
+  const w = 300;
+  const h = 176;
+  const r = 24;
+  const x0 = -w / 2;
+  const y0 = -h / 2;
+  const cut = x0 + w * 0.68;
+  const p = new Path2D();
+  p.moveTo(x0, y0);
+  p.lineTo(-x0, y0);
+  p.lineTo(-x0, -r);
+  p.arc(-x0, 0, r, -Math.PI / 2, Math.PI / 2, true);
+  p.lineTo(-x0, -y0);
+  p.lineTo(x0, -y0);
+  p.lineTo(x0, r);
+  p.arc(x0, 0, r, Math.PI / 2, -Math.PI / 2, true);
+  p.closePath();
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.21);
+  solid(ctx, p, COLORS.white);
+  ctx.save();
+  ctx.clip(p);
+  ctx.fillStyle = COLORS.red;
+  ctx.fillRect(cut, y0, -x0 - cut, h);
+  ctx.restore();
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = INK;
+  ctx.stroke(p);
+  ctx.setLineDash([14, 12]);
+  ctx.beginPath();
+  ctx.moveTo(cut, y0 + 14);
+  ctx.lineTo(cut, -y0 - 14);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 12;
+  [[-40, 150], [0, 110], [40, 130]].forEach(([dy, len]) => {
+    ctx.beginPath();
+    ctx.moveTo(x0 + 40, dy);
+    ctx.lineTo(x0 + 40 + len, dy);
+    ctx.stroke();
+  });
+  const star = (sx, sy, R) => poly([...Array(10)].map((_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? R * 0.45 : R;
+    return [sx + rr * Math.cos(a), sy + rr * Math.sin(a)];
+  }));
+  solid(ctx, star((cut + -x0) / 2, 0, 34), COLORS.white, 7);
+  ctx.restore();
+}
+
+// Rangválasztó: rangjelzés, három egymás fölötti csúcsos sáv (fentről lefelé piros, fehér, zöld, mint a zászló).
+function drawRank(ctx, cx, cy) {
+  const half = 132;
+  const rise = 74;
+  const t = 50;
+  const step = 82;
+  const top = cy - (rise + t + 2 * step) / 2;
+  ['red', 'white', 'green'].forEach((key, i) => {
+    const y = top + i * step;
+    solid(ctx, poly([[cx - half, y + rise], [cx, y], [cx + half, y + rise], [cx + half, y + rise + t], [cx, y + t],
+      [cx - half, y + rise + t]]), COLORS[key]);
+  });
+}
+
+const PANEL_ICONS = { book: drawBook, ticket: drawTicket, rank: drawRank };
 
 // A logó (a trikolór célkereszt, 2026-12-21 óta; addig a térdelő lövész volt) a (cx, cy) középpel, a szárak vége a
 // középtől reach pixelre. opts: a drawCrosshair beállításai (colors, outline).
@@ -130,13 +246,13 @@ function renderPanel(preset) {
   grid(ctx, W, H, 48);
   vignette(ctx, W, H);
   bands(ctx, 900, H, 46, 64);
-  // A célkereszt mögött halvány fénymag, hogy a sötét panelen kiváljon.
+  // Az ikon mögött halvány fénymag, hogy a sötét panelen kiváljon.
   const glow = ctx.createRadialGradient(1345, H / 2, 0, 1345, H / 2, 260);
   glow.addColorStop(0, 'rgba(220,228,245,0.10)');
   glow.addColorStop(1, 'rgba(220,228,245,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(1085, 0, W - 1085, H);
-  markAt(ctx, 1345, H / 2, 148);
+  PANEL_ICONS[preset.icon](ctx, 1345, H / 2);
 
   const left = 96;
   ctx.textBaseline = 'alphabetic';
