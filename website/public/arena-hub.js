@@ -199,20 +199,31 @@
       host.replaceChildren(api.el('li', 'hub-empty', 'A névsor most nem érhető el.'));
       return;
     }
+    // A létszám (fent) a szerver lekérdezéséből jön: minden csatlakozott ember, a még betöltő, a néző és az !afk is.
+    // A névsor csak a T/CT-ben, arénában lévőket mutatja (a plugin jelzéséből), ezért a kettő eltérhet; a különbséget
+    // kiírjuk, hogy ne tűnjön hibának (a tulajdonos, 2026-12-21: „5/3 játékost mutat … miért van csak 3?”).
+    const outside = players === null ? 0 : Math.max(0, players - roster.length);
+    const outsideNote = () => api.el('li', 'hub-empty hub-who__outside', roster.length
+      ? `+${outside} játékos most lép be, vagy nézőként / AFK-ban van fent.`
+      : `${outside} játékos most lép be, vagy nézőként / AFK-ban van fent.`);
     if (!roster.length) {
-      host.replaceChildren(api.el('li', 'hub-empty', 'Most senki sincs bent. Lépj be, és légy te az első!'));
+      host.replaceChildren(outside
+        ? outsideNote()
+        : api.el('li', 'hub-empty', 'Most senki sincs bent. Lépj be, és légy te az első!'));
       return;
     }
     // Az előnézetben a legerősebbek (ELO szerint); a teljes névsor arénánként lent, az Arénák részben.
     const best = [...roster].sort((a, b) => (b.elo ?? -1) - (a.elo ?? -1)).slice(0, WHO_LIMIT);
-    host.replaceChildren(...best.map((entry) => {
+    const rows = best.map((entry) => {
       const li = api.el('li');
       const arenaNo = api.isNum(entry.arena) ? `#${entry.arena}` : '–';
       const tag = api.el('span', 'hub-who__arena', arenaNo);
       tag.title = api.isNum(entry.arena) ? `${entry.arena}. aréna` : 'Várakozik';
       li.append(tag, nameNode(text(entry.name), entry.slug, 'hub-who__name'), api.el('span', 'hub-who__elo', api.isNum(entry.elo) ? String(entry.elo) : ''));
       return li;
-    }));
+    });
+    if (outside) rows.push(outsideNote());
+    host.replaceChildren(...rows);
   }
 
   // B) A dobogó: 2–1–3 sorrendben; az első helyezett nagyobb, koronával. Csak akkor rajzolódik újra, ha változott.
