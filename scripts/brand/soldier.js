@@ -218,4 +218,4 @@ function drawSoldier(ctx, x, y, size, { pixelRatio = 1, fill = 'tricolor', color
   ctx.drawImage(layer, x, y, size, size);
 }
 
-module.exports = { drawSoldier, POINTS, SHIFT };
+module.exports = { drawSoldier, POINTS, SHIFT, GEOMETRY: { J, PARTS, AK, RIFLE } };

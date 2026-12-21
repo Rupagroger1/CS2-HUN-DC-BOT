@@ -2,6 +2,8 @@
 // JS/CSS fájlokat alapból 4 órára gyorsítótárazza, a HTML viszont mindig friss – ujjlenyomat nélkül egy új HTML mellé
 // a böngésző akár órákig a régi app.js-t használta (és pl. a régi mérföldkő-számot mutatta). Az ujjlenyomattal minden
 // módosított fájl új címet kap, így egy sima újratöltés is elég.
+// 2026-12-21 óta a közvetlenül az /img mappában lévő képek (a fejléc logója, a favicon, az Apple-ikon) is kapnak
+// ujjlenyomatot: a _headers szerint a böngésző egy napig tárolja őket, és az új logó helyett a telefonokon a régi látszott.
 //   node scripts/stamp-assets.mjs           átírja a public/*.html fájlokat
 //   node scripts/stamp-assets.mjs --check   csak ellenőriz (hiba esetén 1-es kilépési kód)
 // A weboldal feltöltése előtt a .github/scripts/website-check.mjs is ezzel ellenőriz: elavult ujjlenyomattal nincs deploy.
@@ -11,20 +13,30 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const REFERENCE = /\b(href|src)="(\/[A-Za-z0-9._-]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"/g;
+const REFERENCE = /\b(href|src)="(\/(?:img\/)?[A-Za-z0-9._-]+\.(?:css|js|png|jpg|webp|svg))(?:\?v=[0-9a-f]+)?"/g;
+const TEXT = /\.(?:css|js|svg)$/;
 
 export const FIX_HINT = 'futtasd: cd website && node scripts/stamp-assets.mjs, majd commitold az átírt HTML-fájlokat';
 
 export function fingerprint(file) {
   // A sorvégek nem számítanak: egy Windowsos (CRLF) munkapéldányban számolt ujjlenyomat is egyezzen a GitHubon (LF) számolttal.
-  const content = fs.readFileSync(path.join(publicDir, file), 'utf8').replace(/\r\n/g, '\n');
+  // A képek (png, jpg, webp) bájtra, ahogy vannak.
+  const content = TEXT.test(file)
+    ? fs.readFileSync(path.join(publicDir, file), 'utf8').replace(/\r\n/g, '\n')
+    : fs.readFileSync(path.join(publicDir, file));
   return crypto.createHash('sha1').update(content).digest('hex').slice(0, 10);
 }
 
 export function stampHtml(html) {
-  return html.replace(REFERENCE, (_, attr, url) => {
-    if (!fs.existsSync(path.join(publicDir, url))) throw new Error(`Hiányzó fájl: ${url}`);
-    return `${attr}="${url}?v=${fingerprint(url)}"`;
+  return html.replace(/<[^>]+>/g, (tag) => {
+    // Az előtöltött kép (pl. a füst) címe ujjlenyomat nélkül marad: a CSS is így kéri, és csak az egyező cím használja
+    // az előtöltést (különben kétszer töltődne le).
+    const preload = /\brel="preload"/.test(tag);
+    return tag.replace(REFERENCE, (_, attr, url) => {
+      if (!fs.existsSync(path.join(publicDir, url))) throw new Error(`Hiányzó fájl: ${url}`);
+      if (preload && !/\.(?:css|js)$/.test(url)) return `${attr}="${url}"`;
+      return `${attr}="${url}?v=${fingerprint(url)}"`;
+    });
   });
 }
 

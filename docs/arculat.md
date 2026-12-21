@@ -5,7 +5,52 @@ három javasolt logóirány közül a **trikolór H**-t választotta. Korábban 
 (kerek célkereszt-logó, zászlós ikon a hivatalos CS-figurával, lángos Discord-banner, narancs ügynökös panelbannerek,
 trikolór „Counter Strike 2” felirat). Az új képeken nincs hivatalos CS2-grafika (ügynök, logó): minden saját rajz.
 
-## A logó: térdelő lövész (2026-12-21)
+## Az új jel: trikolór célkereszt (2026-12-21)
+
+A tulajdonos 2026-12-21-én teljes, „prémium” arculatmegújítást kért (új logó, mozis banner, mindkettő animálva is),
+a térdelő lövészt pedig elvetette („túl gagyi”). A cél egy olyan jel lett, amire az ember ránéz, és azonnal beugrik,
+hogy ez a CS2 Hungary. Két irány közül (töltényzászló, trikolór célkereszt) a **trikolór célkeresztet** választotta.
+
+A jel a játék célkeresztje: négy szár középső réssel, középen pont, vékony sötét körvonal. A felső szár piros, az
+oldalsók és a pont fehér, az alsó zöld: fentről lefelé olvasva a zászló (nem balról jobbra, mert úgy az olasz zászlót
+idézné). Síkszínek; 32 px-es körben is felismerhető. Mellette a felirat: **CS2 // HUN** (Saira Condensed Black, 12°-os
+dőléssel, a két szó között trikolór hármas perjel, amely a betűknél meredekebb). A felirat a betűkészlet saját
+körvonalaiból készül (`scripts/brand/glyphs.js`), így a PNG, a GIF és az SVG betűre pontosan egyforma, az SVG-hez
+nem kell betűkészlet.
+
+A rajza egy helyen van: `scripts/brand/crosshair.js`; a képek: `node scripts/render-crosshair.js`
+(`assets/branding/celkereszt/`). Az ikon animációjában a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg
+(mint a játékban), a villanások bevilágítják a füstöt, utána fémes csillanás fut végig. A banneren a tulajdonos
+kérésére nincs rajta a célkereszt (a Discord mindenhol mellé teszi az ikont), és 2026-12-21 óta a „CS2 // HUN” felirat
+sem: csak a weboldal címe, CS2HUN.HU, a logó betűjével (Saira Condensed Black, dőlve), nagyban, a „.HU” pirossal. Így a
+kis bannerképen is jól olvasható. A felirat a közép alatt van, mert a csatornalista tetején a Discord a szerver nevét a
+banner felső részére írja. A háttér füst, bal felülről piros, jobb alulról zöld fénynyaláb, felszálló szikrák; a
+sorozatra a felirat három része villan fel egymás után (CS2, HUN, .HU; mögöttük piros, fehér, zöld izzás), utána
+csillanás. Minden lényeges a középső sávban van, mert
+a Discord a felfedezés kártyáján a bal alsó sarkot az ikonnal, a jobb felsőt a nagyítás gombjával takarja, a
+profil-előugró ablak pedig csak a középső sávot mutatja. A GIF-ek első kockája nyugodt (a listákban ez látszik). A füst csak minden ötödik kockán lép
+(a banneren; az ikonon minden másodikon): a lassú, lágy füstön ez nem látszik, a banner GIF viszont így 5 MB alatt marad
+(a Discord animált bannerre kb. 10 MB-ot enged).
+
+A szerverprofil bannerére (ez látszik a csevegésbe küldött meghívó előnézetén és a szerver profilkártyáján) szintén külön
+kép készült. Ugyanezt a képet a felfedezés / keresés kártyája és a szerverkártya szinte egészben mutatja (16:9, 2:1), a
+profilkártya a középső 5:2-es sávját, a meghívó-előnézet ennél is keskenyebb, kb. 4,2:1-es csíkot, és mindegyiken az ikon a
+bal alsó részre lóg. A csatornalista bannerén ezért a „C”-t az ikon takarta, a CS2HUN.HU pedig levágódott. Az első
+profilbanneren a felirat kicsi volt és jobbra tolva állt: a meghívóban ez jó volt, de a felfedezés és a szerverkártya
+kisképén elveszett. Most itt is csak a CS2HUN.HU van, vízszintesen középen, a 960×540-es rácson 100 px magas betűkkel, a
+198–298. sorban: így a kártyákon nagy és hangsúlyos, a meghívó-előnézet csíkjába is belefér, és az ikon fölött marad (az a 309. sortól,
+a szélesség ~28%-áig takar). A tulajdonos kérésére ez állókép („nem kell animált legyen”), nagy felbontásban (2560×1440)
+és élesen: a füst nem egy kis textúrából nagyítódik, hanem teljes felbontásban, több zajszinttel készül.
+
+A meghívó hátterére (a böngészőben megnyitott meghívó, a megerősítő ablakok és a beléptetés mögött, egész oldalon,
+középen a meghívókártyával) külön kép készült: felirat nélkül, mert a kártya kitakarná. Rajta a célkereszt nagyban,
+szétnyílt állásban, úgy, hogy a kártya a középső résébe essen, és a négy szár keretezze; telefonon a piros és a zöld
+szár marad a kártya fölött és alatt. Ez állókép, a meghívó háttere nem animálható.
+
+A bot profilképe, a panelek és a weboldal ikonjai egyelőre a lövészt mutatják; ha a tulajdonos kéri, ezek is
+átállíthatók a célkeresztre.
+
+## A korábbi logó: térdelő lövész (2026-12-21)
 
 A tulajdonos 2026-12-21-én új logót kért („ha ránéz az ember, tudja, hogy ez egy Counter-Strike magyar Discord-szerver”,
 legyen „prémiumabb hatású”). Több kör után ezt választotta: **térdelő lövész AK-val, piros–fehér–zöld kitöltéssel**, a
@@ -29,6 +74,14 @@ Két ferde szár (bal piros, jobb zöld) és köztük a fehér keresztléc: egys
 mint a weboldal „pengéjéé” (`website/public/styles.css`: `--blade`), így a H és a penge egy rendszer. Szöveg nélkül is
 működik, 16–24 px-en is felismerhető (favicon, emoji, profilkép). A rajza egy helyen van: `scripts/brand/brand.js`.
 
+## A régi, zászlós ikon animálva (2026-12-21)
+
+A tulajdonos kérésére („ezt csináld meg animálva, és úgy, hogy passzoljon a mostani bannerhez is”) a 2026. december
+előtti szerverikon is elkészült animálva, két változatban (lásd a táblázatot). Ez a régi ikon feliratát (a hivatalos
+Counter-Strike-logó C✕S jelét a katonával, a Valve védjegye) használja: a felirat a régi ikon képéből jön, nem
+újrarajzolva. A katona külön réteg, lövéskor csak ő rúg hátra. A szerverikonnak a tulajdonos választja ki, melyiket teszi
+fel (a lövészes, a karácsonyi vagy a zászlós).
+
 ## Színek
 
 | Név | Érték | Mire |
@@ -50,9 +103,15 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 
 | Kép | Hol | Parancs |
 | --- | --- | --- |
+| **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
+| **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** a szerverprofil bannere (állókép, 2560×1440, éles, teljes felbontású füsttel; csak a CS2HUN.HU felirat, középen, a meghívó-előnézet csíkjában, az ikon fölött) | `assets/branding/celkereszt/profil-banner.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** a meghívó háttere (1920×1080, felirat nélkül, a szétnyílt célkereszt keretezi a meghívókártyát) | `assets/branding/celkereszt/meghivo-hatter.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
-| Téli szerverbanner (hóesés, hósapkás felirat, „Boldog karácsonyt”): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
+| Téli szerverbanner (hóesés, hósapkás CS2HUN.HU felirat; 2026-12-21 óta a „Boldog karácsonyt” és a „Magyarország CS2-közössége” sor nélkül, mert a Discordban úgysem látszott): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
+| A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | A bot profilképe (piros alapon a lövész sötéten, fehér középső sávval) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (jobbra a lövész) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
@@ -66,9 +125,17 @@ ujjlenyomatát a panel tartalmához számolja, így új kép után a következő
 
 Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi fel:
 
-1. **Szerverikon:** Szerverbeállítások → Áttekintés → ikon: `assets/branding/cs2hun-logo.gif` (boost nélkül a
-   `cs2hun-logo.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je; ünnepek után vissza az alapra.
-2. **Szerverbanner:** Szerverbeállítások → Áttekintés → szerverbanner: `assets/branding/server-banner.png` (2. szintű
-   boost kell hozzá). Karácsonykor `assets/branding/winter/banner-tel.png`, vagy animálva a `banner-tel.gif`
+1. **Szerverikon:** Szerverbeállítások → Áttekintés → ikon: a célkereszt, `assets/branding/celkereszt/ikon.gif`
+   (boost nélkül az `ikon.png`); a korábbi, lövészes: `assets/branding/cs2hun-logo.gif`. Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je; ünnepek után vissza az alapra.
+   A régi, zászlós ikon animálva: `assets/branding/zaszlos/ikon-lobogo.gif` vagy `ikon-sotet.gif`.
+2. **Szerverbanner:** Szerverbeállítások → Áttekintés → szerverbanner: a célkereszt, animálva
+   `assets/branding/celkereszt/banner.gif` (3. szintű boost kell hozzá), állóképként `banner.png`; a korábbi:
+   `assets/branding/server-banner.png` (2. szintű boost kell hozzá). Karácsonykor `assets/branding/winter/banner-tel.png`, vagy animálva a `banner-tel.gif`
    (3. szintű boost kell hozzá).
-3. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
+3. **Szerverprofil bannere:** Szerverbeállítások → Szerverprofil → Banner: `assets/branding/celkereszt/profil-banner.png`
+   (állókép, a tulajdonos kérésére nem animált). Ez látszik a felfedezésben, a szerverkártyán, a profilkártyán és a
+   csevegésbe küldött meghívón. Ide ne a csatornalista bannerét tegyük: annak a feliratát az ikon takarja, és a
+   meghívó-előnézet levágja.
+4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/celkereszt/meghivo-hatter.png`
+   (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
+5. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
