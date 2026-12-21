@@ -80,14 +80,20 @@ function current(item, page, { parent = true } = {}) {
 
 const ICON = (name, extra = '') => `<svg class="icon${extra}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
+// A főoldalon (a 2026. decemberi áttervezés óta, a tulajdonos kérése) egységesen magyar elnevezések és sorszám nélküli menü:
+// „Community” helyett „Közösség”. A többi oldal menüje és lábléce változatlan.
+const HOME_LABELS = { Community: 'Közösség' };
+const labelFor = (label, page) => (page === 'home' ? HOME_LABELS[label] ?? label : label);
+
 export function topbar(page) {
-  const homeLabel = page === 'home' ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
+  const home = page === 'home';
+  const homeLabel = home ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
   const links = NAV.map((item) => {
-    const idx = item.idx ? `<span class="nav__idx" aria-hidden="true">${item.idx}</span>` : '';
+    const idx = item.idx && !home ? `<span class="nav__idx" aria-hidden="true">${item.idx}</span>` : '';
     const icon = item.icon ? ICON(item.icon, ' icon--fill nav__icon') : '';
     const cls = item.mobile ? 'nav__link nav__link--mobile' : 'nav__link';
-    const link = `        <a class="${cls}" href="${item.href}"${current(item, page)}>${idx}${item.label}${icon}</a>`;
-    return item.group ? `${link}\n        <span class="nav__sep" aria-hidden="true"></span>` : link;
+    const link = `        <a class="${cls}" href="${item.href}"${current(item, page)}>${idx}${labelFor(item.label, page)}${icon}</a>`;
+    return item.group && !home ? `${link}\n        <span class="nav__sep" aria-hidden="true"></span>` : link;
   }).join('\n');
   const arena = ARENA_PAGES.has(page);
   // Közös Steam-belépés (site.js: setupAccount): kilépve „Belépés”, belépve a profilkép, a név és egy kis menü (Profilom,
@@ -188,8 +194,9 @@ export function footer(page) {
       const rel = local === '/discord' ? ' rel="noopener"' : '';
       return `            <li><a href="${href}"${rel}${current(link, page, { parent: false })}>${link.label}</a></li>`;
     }).join('\n');
-    return `        <nav class="footer__col" aria-label="${column.title}">
-          <h2>${column.title}</h2>
+    const title = labelFor(column.title, page);
+    return `        <nav class="footer__col" aria-label="${title}">
+          <h2>${title}</h2>
           <ul>
 ${items}
           </ul>

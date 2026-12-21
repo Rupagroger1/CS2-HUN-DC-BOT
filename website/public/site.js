@@ -1,5 +1,5 @@
 // A weboldal közös szkriptje (minden oldal betölti): felső sáv és teljes képernyős menü, a Steam-fiók gombja (közös
-// belépés: profil, skinek, rangkártya), egyszeri beúszások, animációkapcsoló, a főoldal kettéválásának billentyűi, a
+// belépés: profil, skinek, rangkártya), egyszeri beúszások, animációkapcsoló, a főoldal élő kártyái (renderHome), a
 // Community oldal bot-bemutatójának fülei, és ahol van mit kirajzolni, az élő adatok (/api/stats, 30 mp-enként): a Discord
 // számai, az 1v1 szerver állapota, címe, ELO-toplistája (a nevek a játékosprofilra mutatnak) és a párbajfolyam, valamint a
 // Discord aktivitási toplistája. Minden név és szöveg textContent-ként kerül be. A profiloldal (player.js) a
@@ -149,6 +149,10 @@
     nav.addEventListener('click', (event) => {
       if (event.target.closest('a')) setOpen(false);
     });
+    // A főoldalon a menü egy keskeny, jobbról becsúszó panel: a mellette lévő sötétített részre kattintva bezárul.
+    document.addEventListener('click', (event) => {
+      if (bar.classList.contains('is-open') && !bar.contains(event.target)) setOpen(false);
+    });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && bar.classList.contains('is-open')) {
         setOpen(false);
@@ -157,47 +161,6 @@
     });
     window.matchMedia('(min-width: 1024px)').addEventListener('change', (event) => {
       if (event.matches && bar.classList.contains('is-open')) setOpen(false);
-    });
-  }
-
-  // A főoldal kettéválása. Az aktív oldalt (egérrel rámutatva vagy billentyűzetes fókusznál) a .split data-active
-  // jelölése mondja meg a CSS-nek: ettől tolódik el a penge, és sötétül el a másik oldal. (Nem :has(:hover): az a penge
-  // mozgása alatt minden képkockánál újraszámoltatta a stílust.) A ← és → billentyű a Community, illetve az 1v1 Arena
-  // oldalra viszi a fókuszt; Enter nyitja meg.
-  function setupSplit() {
-    const split = $('[data-split]');
-    if (!split) return;
-    const setActive = (name) => {
-      if (name) split.dataset.active = name;
-      else delete split.dataset.active;
-    };
-    for (const side of $$('[data-side]', split)) {
-      const name = side.dataset.side;
-      side.addEventListener('pointerenter', (event) => {
-        if (event.pointerType !== 'touch') setActive(name);
-      });
-      side.addEventListener('pointerleave', () => {
-        if (split.dataset.active === name) setActive(split.dataset.focus);
-      });
-      side.addEventListener('focus', () => {
-        if (!side.matches(':focus-visible')) return;
-        split.dataset.focus = name;
-        setActive(name);
-      });
-      side.addEventListener('blur', () => {
-        delete split.dataset.focus;
-        if (split.dataset.active === name) setActive(null);
-      });
-    }
-    const sides = { ArrowLeft: $('[data-side="community"]', split), ArrowRight: $('[data-side="arena"]', split) };
-    document.addEventListener('keydown', (event) => {
-      if (!(event.key in sides) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const active = document.activeElement;
-      const free = !active || active === document.body || split.contains(active);
-      if (!free || root.classList.contains('menu-open')) return;
-      if (window.scrollY > split.offsetHeight / 2) return;
-      event.preventDefault();
-      sides[event.key]?.focus();
     });
   }
 
@@ -362,7 +325,7 @@
   // prefers-reduced-motion mellett nincs. A stílus a season.css-ben (.snow).
   function letItSnow() {
     if (root.dataset.motion === 'off' || root.dataset.calm === 'on') return;
-    const hero = $('.split, .ahero, .cx-hero');
+    const hero = $('.hh, .ahero, .cx-hero');
     if (!hero) return;
     const layer = el('div', 'snow');
     layer.setAttribute('aria-hidden', 'true');
@@ -408,8 +371,6 @@
     if (isNum(stats?.members) && stats.members >= 100) {
       $$('[data-members-round]').forEach((node) => { node.textContent = membersPhrase(stats.members); });
     }
-    // A főoldal Community-oldalán az óriás, körvonalas háttérszám (csak valódi adattal).
-    for (const node of $$('[data-ghost-members]')) node.textContent = isNum(stats?.members) ? formatNumber(stats.members) : '';
   }
 
   // --- 1v1 szerver ---------------------------------------------------------------------------------------------
@@ -764,6 +725,127 @@
 
   // Ha a pillanatkép nem érhető el (pl. a Cloudflare épp nem futtatja a függvényeket), a dobozok ne maradjanak
   // „Betöltés” állapotban.
+  // --- A főoldal élő kártyái ([data-home-*]; 2026. decemberi áttervezés) ------------------------------------------
+  // A Közösség kártya: online létszám (data-stat), a hangszobák (stats.voiceGroups) sávval a legnépesebbhez arányítva, és
+  // hány nyitott csapatkeresés van (lfg). Az Aréna kártya fő száma: ha van játékos, „12 / 30” játékos most; ha üres (vagy
+  // nem elérhető), az elmúlt nap párbajai. Alatta a toplista első három helye. Minden szám valódi, ha hiányzik: „–”.
+  const HOME_VOICE_SHOWN = 4;
+
+  function setPill(card, live, label) {
+    const pill = $('[data-home-pill]', card);
+    if (!pill) return;
+    pill.classList.toggle('is-live', live);
+    const text = $('[data-home-pill-label]', pill);
+    if (text) text.textContent = label;
+  }
+
+  function renderHomeVoice(host, stats, live) {
+    if (!live) {
+      host.replaceChildren(el('li', 'hcard__empty', 'A hangszobák élő adata most nem érhető el.'));
+      return;
+    }
+    const groups = (Array.isArray(stats?.voiceGroups) ? stats.voiceGroups : [])
+      .filter((group) => group && typeof group.name === 'string' && group.name.trim() && isNum(group.people) && group.people > 0)
+      .slice(0, HOME_VOICE_SHOWN);
+    if (!groups.length) {
+      const total = isNum(stats?.voiceNow) ? stats.voiceNow : 0;
+      host.replaceChildren(el('li', 'hcard__empty', total > 0
+        ? `${formatNumber(total)} tag beszélget most a hangcsatornákban.`
+        : 'Most senki sincs a hangban. Lépj be elsőként!'));
+      return;
+    }
+    const max = Math.max(...groups.map((group) => group.people));
+    host.replaceChildren(...groups.map((group) => {
+      const li = el('li', 'hvoice__row');
+      const name = el('span', 'hvoice__name', group.name.trim().slice(0, 40));
+      name.title = name.textContent;
+      const track = el('span', 'hvoice__track');
+      const fill = el('i', 'hvoice__fill');
+      fill.style.width = `${Math.max(4, Math.round((group.people / max) * 100))}%`;
+      track.append(fill);
+      li.append(name, track, el('span', 'hvoice__n', `${formatNumber(group.people)} fő`));
+      return li;
+    }));
+  }
+
+  function renderHomeTop(host, rows, failed) {
+    if (!rows.length) {
+      host.replaceChildren(el('li', 'hcard__empty', failed
+        ? 'A toplista most nem érhető el.'
+        : 'Még senki sincs a toplistán: az első párbaj után bárki felkerül.'));
+      return;
+    }
+    host.replaceChildren(...rows.slice(0, 3).map((row) => {
+      const li = el('li', 'htop__row');
+      const who = el('span', 'htop__who');
+      const tier = tierOf(row.elo, row.tier);
+      const tierText = el('span', 'htop__tier', tier.name);
+      tierText.title = tier.name;
+      who.append(playerName(row.name, row.slug, 'htop__name'), tierText);
+      const elo = el('span', 'htop__elo', formatPoints(row.elo));
+      elo.append(el('small', '', 'ELO'));
+      li.append(el('span', 'htop__rank', String(row.rank)), who, elo);
+      return li;
+    }));
+  }
+
+  function renderHome(data, { stale = false, liveStale = true, failed = false } = {}) {
+    const community = $('[data-home-community]');
+    const arenaCard = $('[data-home-arena]');
+    if (!community && !arenaCard && !$('[data-home-duels]')) return;
+    const stats = data?.stats ?? null;
+    const arena = data?.arena ?? null;
+
+    if (community) {
+      const live = Boolean(data) && !stale && isNum(stats?.online);
+      community.dataset.state = live ? 'live' : data ? 'stale' : 'off';
+      setPill(community, live, live ? 'Élő' : data ? 'Nem friss' : 'Nem elérhető');
+      const voice = $('[data-home-voice]', community);
+      if (voice) renderHomeVoice(voice, stats, live);
+      const lfg = $('[data-home-lfg]', community);
+      if (lfg) {
+        const posts = Array.isArray(data?.lfg) ? data.lfg.length : null;
+        if (posts === null || liveStale) {
+          lfg.textContent = 'A csapatkeresések a Közösség oldalon.';
+        } else if (posts === 0) {
+          lfg.textContent = 'Most nincs nyitott csapatkeresés.';
+        } else {
+          lfg.replaceChildren(el('b', '', `${formatNumber(posts)} csapat`), document.createTextNode(' keres most játékost'));
+        }
+      }
+    }
+
+    // Párbajok az elmúlt napban: az élő adat (arena.activity.day), ha nincs, a pillanatkép összesítője (arena.stats.day).
+    const liveDay = !liveStale && isNum(arena?.activity?.day) ? arena.activity.day : null;
+    const duels = liveDay ?? (isNum(arena?.stats?.day) ? arena.stats.day : null);
+    for (const node of $$('[data-home-duels]')) node.textContent = duels === null ? '–' : formatNumber(duels);
+
+    if (arenaCard) {
+      const hasAddress = arena && typeof arena.address === 'string' && ADDRESS_RE.test(arena.address);
+      const online = Boolean(hasAddress) && !stale && arena.state === 'online';
+      const players = online && isNum(arena.players) ? arena.players : null;
+      const max = online && isNum(arena.maxPlayers) ? arena.maxPlayers : null;
+      const busy = players !== null && players > 0;
+      arenaCard.dataset.state = !data ? 'off' : busy ? 'busy' : online ? 'empty' : 'offline';
+      const big = $('[data-home-arena-big]', arenaCard);
+      const unit = $('[data-home-arena-unit]', arenaCard);
+      if (busy) {
+        if (big) big.textContent = playersText(players, max) ?? formatNumber(players);
+        if (unit) unit.textContent = 'játékos most az arénákban';
+        setPill(arenaCard, true, 'Játék folyik');
+      } else {
+        if (big) big.textContent = duels === null ? '–' : formatNumber(duels);
+        if (unit) unit.textContent = 'párbaj az elmúlt napban';
+        let label = 'Szabad az aréna';
+        if (!data) label = failed ? 'Nem elérhető' : 'Betöltés';
+        else if (hasAddress && !online) label = stale ? 'Nem friss' : 'Szerver offline';
+        setPill(arenaCard, false, label);
+      }
+      const top = $('[data-home-top]', arenaCard);
+      if (top && (data || failed)) renderHomeTop(top, hasAddress ? validTop(arena.top) : [], failed && !data);
+    }
+  }
+
   // --- Visszaszámlálás a következő ELO-szezonig ([data-season-countdown]; a bot küldi: arena.nextSeason) ---------
 
   const SEASON_DATE = new Intl.DateTimeFormat('hu-HU', {
@@ -884,6 +966,7 @@
       const label = $('[data-arena-copy-label]', button);
       const original = label?.textContent ?? '';
       const ipOnly = button.dataset.arenaCopy === 'ip';
+      const holdMs = Number(button.dataset.copyMs) || 2500;
       let timer = 0;
       button.addEventListener('click', async () => {
         if (!arenaAddress) return;
@@ -900,7 +983,7 @@
         timer = setTimeout(() => {
           button.classList.remove('is-copied');
           if (label) label.textContent = original;
-        }, 2500);
+        }, holdMs);
       });
     }
   }
@@ -1400,6 +1483,7 @@
       if (!response.ok) {
         markArenaUnavailable();
         markLfgUnavailable();
+        if (!lastKey) renderHome(null, { failed: true });
         announce({ error: true });
         return;
       }
@@ -1408,6 +1492,7 @@
       if (!data || data.empty) {
         renderArena(null, now, false);
         renderLfg(null, now, true);
+        renderHome(null, { failed: true });
         announce({ data: null, now, stale: false });
         return;
       }
@@ -1422,12 +1507,14 @@
       renderArena(data.arena ?? null, now, stale);
       renderFeed(data.feed, now);
       renderLfg(data.lfg, now, stale || !data.liveAt || now - data.liveAt > STALE_LIVE_MS);
+      renderHome(data, { stale, liveStale: stale || !data.liveAt || now - data.liveAt > STALE_LIVE_MS });
       // Az élő rész (aki fent van, párbajok száma) csak friss élő adatnál számít élőnek.
       announce({ data, now, stale, liveStale: stale || !data.liveAt || now - data.liveAt > STALE_LIVE_MS });
     } catch {
       // Hálózati hiba: marad a korábbi állapot (ha még nem volt, „Ismeretlen”), a következő körben újra próbáljuk.
       markArenaUnavailable();
       markLfgUnavailable();
+      if (!lastKey) renderHome(null, { failed: true });
       announce({ error: true });
     }
   }
@@ -1436,7 +1523,7 @@
 
   function init() {
     const steps = [
-      setupHashGuard, setupReveal, setupTopbar, setupAccount, setupSplit, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy, setupCopyText,
+      setupHashGuard, setupReveal, setupTopbar, setupAccount, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy, setupCopyText,
       setupMotionToggle, setupSeason, setupJumpNav,
     ];
     for (const step of steps) {
@@ -1468,7 +1555,7 @@
     };
     document.dispatchEvent(new Event('cs2hun:ready'));
     // Élő adat csak ott kell, ahol van mit kirajzolni.
-    if ($('main [data-stat], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed], [data-lfg-live], [data-hub]')) {
+    if ($('main [data-stat], [data-home-arena], [data-board-rows], [data-members-round], [data-arena], [data-arena-rows], [data-faces], [data-feed], [data-lfg-live], [data-hub]')) {
       load();
       setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => {
