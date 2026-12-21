@@ -2082,15 +2082,15 @@ show_skin_lines() {
   sed -E 's/\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b/•.•.•.•/g' <<<"$lines" | mask_secrets | cut -c1-700 | sed 's/^/  | /'
 }
 
-# A dupla fegyverelővétel A/K próbája a mai naplóból (RoundTest.cs, csak próbaüzemben ír): az utolsó állás, utána a
-# kiosztások és a jelzések. A napló egész napos: újraindítás után a számozás elölről kezdődik.
+# A dupla fegyverelővétel próbája a mai naplóból (RoundTest.cs, csak próbaüzemben ír): az utolsó állás, utána a
+# kiosztások, a jelzések és a mérések. A napló egész napos: újraindítás után a számozás elölről kezdődik.
 show_probe_lines() {
   local lines
   lines="$(grep -F 'CS2HUN: próba:' <<<"$1" || true)"
   [[ -n "$lines" ]] || return 0
   echo "--- Dupla fegyverelővétel: próba (a mai napló)"
   echo "  Állás: $(sed -nE 's/.*CS2HUN: próba: állás: //p' <<<"$lines" | tail -n 1 | grep . || echo 'még nincs (10 kiosztásonként és minden jelzésnél)')"
-  grep -vF 'próba: állás:' <<<"$lines" | tail -n 150 | mask_secrets | cut -c1-300 | sed 's/^/  | /'
+  grep -vF 'próba: állás:' <<<"$lines" | tail -n 400 | mask_secrets | cut -c1-1400 | sed 's/^/  | /'
 }
 
 # A pályaszavazás és a pályaváltások a mai naplóból (2026-12-14, a tulajdonos: „nem sikerült pályát választaniuk a

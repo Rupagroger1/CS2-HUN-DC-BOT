@@ -1224,7 +1224,7 @@ MapVoteStateScenarios.Run(Check);
 // --- !párbaj (DuelInvites.cs; DuelInviteScenarios.cs) -------------------------------------------------------------------
 DuelInviteScenarios.Run(Check);
 
-// A dupla fegyverelővétel A/K próbájának számlálója (csak próbaüzemben fut).
+// A dupla fegyverelővétel próbájának számlálója (csak próbaüzemben fut).
 DrawTestScenarios.Run(Check);
 
 // --- A párbaj utáni chatsor számai (DuelPointsText.cs, ELO 4: tizedes pont, esély; DuelPointsTextScenarios.cs) ---------

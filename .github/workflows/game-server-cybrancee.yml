@@ -24,7 +24,7 @@ name: Game server (Cybrancee)
 #                      nem ír felül, nem indít újra. A „value” a mentés neve (pl. regi-szerver).
 #   test-mode        - próbaüzem (a dupla fegyverelővétel kereséséhez): „csak-sajat” = csak a CS2HUN plugin fut, a többi
 #                      CounterStrikeSharp-plugin félrekerül (nem törlődik); „vissza” = minden vissza. Mindkettő újraindít. Közben a
-#                      plugin A/K próbája is fut (RoundTest.cs); az eredménye a „console” kimenetében.
+#                      plugin próbája is fut (RoundTest.cs); az eredménye a „console” kimenetében.
 #   watch            - a konzol élő rögzítése a „value” mezőben megadott percig (alapból 10, legfeljebb 25), amíg valaki
 #                      csatlakozik: ha a szerver közben összeomlik, kiírja a konzol utolsó sorait (titkok és IP-címek
 #                      nélkül). Leállított szervert elindít; mást nem ír.
