@@ -638,6 +638,24 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           kiosztás (0,2 mp, kesztyű-újraírásnál 0,4 mp), a kés-őr, a kesztyű megtartása és visszaírása, az ügynök rögtön.
           Ha az átvétel nem sikerül (más WeaponPaints-változat), a napló szól („…nem sikerült átvenni…”), és minden a régi
           módon megy (kesztyű-skinnél 0,4 mp). A napló indításkor: „a WeaponPaints születéskori kesztyű-újraírása kivéve”.
+          **A fegyver a születés képkockájában** (2026-12-21, a tulajdonos: „ez a fegyveres duplikáció bugg végre el tünne
+          … ez miatt vesztettunk a jatekosokbol”, és: „Korábban azt hittem csak nekem csinálja de nem, sajnos ezt mindenkinél
+          csinálja” – a 12-16-i magyarázat, a tulajdonos fiókjához kötött adat, tehát téves volt). Ami az összes eddigi
+          próbában közös volt: a tárgyak mindig a születés UTÁN jöttek (0,2 mp-cel, új modellnél 0,4-gyel; a 12-16-i „E”
+          próbán, az „azonnali kiosztáson” is egy képkockával később, a helyére tevés képkockájában), vagyis a játékos gépe
+          egy már élő, általa jósolt testen kapta a szerver elővételét, a saját parancsain kívül. A mérések ehhez illenek: a
+          szerver mindig egy elővételt látott, a gép kb. minden második kiosztásnál kettőt (a 12-15-i videón a fegyver előbb
+          előhúzás nélkül, nyugalmi helyzetben jelent meg, majd ~0,25 mp múlva jött a teljes előhúzás), nagyobb pingnél
+          gyakrabban, és skin, kártya, kés, sőt újraéledés nélkül (a győztesnél 12-11 előtt) is. A hivatalos játék (kör eleje,
+          deathmatch) és a deathmatch pluginok (pl. a NockyCZ/CS2-Deathmatch a `player_spawn` alatt adja) a fegyvert a
+          születés képkockájában adják: a gép a születést és a kézben lévő fegyvert egy frissítésben kapja. Azóta így megy
+          (`InstantArena`: a két játékos újraéledése után, még ugyanabban a képkockában `EquipAtSpawn` → `Equip` →
+          `GiveLoadout`, `ArenaRules.SpawnLoadoutDelay` = 0): a helyére tevés és a kés, a pisztoly, a fegyver egyszerre, üres
+          kéz nélkül. Kivétel, ha a WeaponPaints-nek a kesztyűhöz hozzá kell nyúlnia (`Apply`, `Strip`: a pálya első
+          újraéledése, oldalanként más kesztyű, új választás): ő a következő képkockán és 0,08 mp múlva „lastinv”-et küld a
+          gépnek, ami a már ott lévő kést venné elő, ezért ilyenkor maradt a 0,4 mp (mindkét játékosnál). Ha a WeaponPaints
+          születéskori kezelőjének átvétele nem sikerül, minden a régi módon (0,2 / 0,4 mp). Ha a teste valamiért mégsem él
+          a Respawn után, a `player_spawn` utáni képkocka teszi a helyére, ahogy eddig.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

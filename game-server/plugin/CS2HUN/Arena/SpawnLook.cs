@@ -93,8 +93,8 @@ public sealed partial class CS2HUNPlugin
     }
 
     // A WeaponPaints OnPlayerSpawn-ja helyett (ugyanabban a sorrendben: zenekészlet, ügynök, a következő képkockán kesztyű,
-    // kitűző). A döntés itt, születéskor; a párbaj fegyvereinek ideje (Duel.LoadoutDelay) is itt nő, ha kell: az Equip a
-    // következő képkockán olvassa, mindkét játékos születése után.
+    // kitűző). A döntés itt, születéskor; a párbaj fegyvereinek ideje (Duel.LoadoutDelay) is itt nő, ha kell: az Equip
+    // mindkét játékos születése után olvassa, még ugyanabban a képkockában (InstantArena: EquipAtSpawn).
     private void OnSpawnLook(EventPlayerSpawn @event)
     {
         var parts = _spawnLook;

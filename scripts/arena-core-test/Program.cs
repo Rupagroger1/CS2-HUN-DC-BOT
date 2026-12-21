@@ -1412,19 +1412,19 @@ DuelPointsTextScenarios.Run(Check);
         sameBoth.Select(l => l.Step).SequenceEqual(new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepNewModel,
             ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepHands, ArenaRules.GloveStep.KeepNewModel, ArenaRules.GloveStep.Keep }),
         string.Join(",", sameBoth.Select(l => l.Step)));
-    Check("újraéledések, mindkét oldalon ugyanaz: a fegyverek 0,4 / 0,2 / 0,4 / 0,2 / 0,2 / 0,4 / 0,2 mp múlva (sosem több, mint a #407 előtt)",
-        sameBoth.Select(l => l.Delay).SequenceEqual(new[] { 0.4f, 0.2f, 0.4f, 0.2f, 0.2f, 0.4f, 0.2f }), string.Join(",", sameBoth.Select(l => l.Delay)));
+    Check("újraéledések, mindkét oldalon ugyanaz: csak az első (újraírt kesztyű) vár 0,4 mp-et, a többi a születés képkockájában kapja a fegyvert (2026-12-21)",
+        sameBoth.Select(l => l.Delay).SequenceEqual(new[] { 0.4f, 0f, 0f, 0f, 0f, 0f, 0f }), string.Join(",", sameBoth.Select(l => l.Delay)));
     var perSide = Lives(look, look with { Def = 5027, Paint = 10006 }, new[] { (false, false), (false, false), (true, false), (true, false), (false, false), (false, false) });
     Check("újraéledések, oldalanként más kesztyű: oldalváltáskor újraírja, utána ugyanazon az oldalon megtartja",
         perSide.Select(l => l.Step).SequenceEqual(new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.Apply,
             ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Keep }),
         string.Join(",", perSide.Select(l => l.Step)));
 
-    Check("várakozás: megtartott kesztyűnél (a testrész vissza is) és kesztyű nélkül a rendes",
-        new[] { ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepHands, ArenaRules.GloveStep.None }
-            .All(st => ArenaRules.LoadoutDelayAfter(st) == ArenaRules.LoadoutDelay));
-    Check("várakozás: újraírt, levett kesztyűnél vagy új modellnél a kesztyűs (mint a #407 előtt)",
-        new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Strip, ArenaRules.GloveStep.KeepNewModel }
+    Check("várakozás: megtartott kesztyűnél (a testrész vissza is, új modellel is) és kesztyű nélkül a születés képkockájában (nincs várakozás)",
+        ArenaRules.SpawnLoadoutDelay == 0f && new[] { ArenaRules.GloveStep.Keep, ArenaRules.GloveStep.KeepHands, ArenaRules.GloveStep.None, ArenaRules.GloveStep.KeepNewModel }
+            .All(st => ArenaRules.LoadoutDelayAfter(st) == ArenaRules.SpawnLoadoutDelay));
+    Check("várakozás: ha a WeaponPaints írja újra vagy veszi le a kesztyűt („lastinv”), a kesztyűs (a fegyverek utána jönnek)",
+        new[] { ArenaRules.GloveStep.Apply, ArenaRules.GloveStep.Strip }
             .All(st => ArenaRules.LoadoutDelayAfter(st) == ArenaRules.GloveLoadoutDelay));
     Check("várakozás: a pörgős kör (a tulajdonos, 2026-12-14): semmilyen döntésnél nem több 0,4 mp-nél",
         Enum.GetValues<ArenaRules.GloveStep>().All(st => ArenaRules.LoadoutDelayAfter(st) <= 0.4f));
