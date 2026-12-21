@@ -81,16 +81,17 @@ internal sealed class DrawTest
         return modes.Where(m => !Dropped(m)).ToList();
     }
 
-    // A következő párbaj módja. A tervből a közben kiesett módokat átugorja.
+    // A következő párbaj módja. A tervből átugorja azokat, amelyek közben kiestek vagy már nincsenek versenyben.
     public DrawMode Next()
     {
+        var active = Active();
         while (true)
         {
             while (_plan.TryDequeue(out var next))
             {
-                if (!Dropped(next)) return next;
+                if (active.Contains(next)) return next;
             }
-            var block = Active().ToArray();
+            var block = active.ToArray();
             _random.Shuffle(block);
             foreach (var mode in block) _plan.Enqueue(mode);
         }
