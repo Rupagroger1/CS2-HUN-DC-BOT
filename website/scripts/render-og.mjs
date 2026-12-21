@@ -28,29 +28,31 @@ const publicDir = path.resolve(here, '..', 'public');
 const splitFile = path.join(here, 'og-split.html');
 // Oldal → kép fájlneve (public/img). Új kinézetnél a számot növeld, és írd át az oldal og:image címkéit is.
 // 2026-12-21: az új logó (a térdelő lövész, a márkasorban és a Rólunk képén) miatt a főoldalé kivételével mind új szám.
+// 2026-12-21 (később): a logó a trikolór célkereszt lett (a márkasorban és a Rólunk képén), ezért ismét a főoldalé kivételével
+// mind új szám (a főoldal képén nincs logó).
 // A kulcsok az og-split.html PAGES (a főoldal, a Community és az 1v1) és DOCS (az aloldalak) táblázatának kulcsai.
 const PAGES = {
   home: 'og-12.jpg',
-  kozosseg: 'og-kozosseg-3.jpg',
-  '1v1': 'og-1v1-4.jpg',
+  kozosseg: 'og-kozosseg-4.jpg',
+  '1v1': 'og-1v1-5.jpg',
   // Aloldalak (2026-11-15: az új arculatra rajzolva, ezért mind új fájlnév)
-  frissitesek: 'og-frissitesek-5.jpg',
-  biztonsag: 'og-biztonsag-5.jpg',
-  parancsok: 'og-parancsok-5.jpg',
-  csapattars: 'og-csapattars-5.jpg',
-  toplista: 'og-toplista-5.jpg',
-  tamogatas: 'og-tamogatas-3.jpg',
-  skins: 'og-skins-3.jpg',
+  frissitesek: 'og-frissitesek-6.jpg',
+  biztonsag: 'og-biztonsag-6.jpg',
+  parancsok: 'og-parancsok-6.jpg',
+  csapattars: 'og-csapattars-6.jpg',
+  toplista: 'og-toplista-6.jpg',
+  tamogatas: 'og-tamogatas-4.jpg',
+  skins: 'og-skins-4.jpg',
   // Az ELO-rendszer oldala (/1v1-elo); a bot a Discord-kártyához a src/assets/arena/elo-guide-banner.jpg másolatát küldi.
-  elo: 'og-elo-3.jpg',
+  elo: 'og-elo-4.jpg',
   // A Community oldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
-  rolunk: 'og-rolunk-6.jpg',
-  miert: 'og-miert-5.jpg',
-  modok: 'og-modok-5.jpg',
-  bot: 'og-bot-5.jpg',
-  'heti-toplista': 'og-heti-toplista-5.jpg',
-  szabalyzat: 'og-szabalyzat-5.jpg',
-  gyik: 'og-gyik-5.jpg',
+  rolunk: 'og-rolunk-7.jpg',
+  miert: 'og-miert-6.jpg',
+  modok: 'og-modok-6.jpg',
+  bot: 'og-bot-6.jpg',
+  'heti-toplista': 'og-heti-toplista-6.jpg',
+  szabalyzat: 'og-szabalyzat-6.jpg',
+  gyik: 'og-gyik-6.jpg',
 };
 const outDir = process.env.OG_OUT ? path.resolve(process.env.OG_OUT) : path.join(publicDir, 'img');
 fs.mkdirSync(outDir, { recursive: true });

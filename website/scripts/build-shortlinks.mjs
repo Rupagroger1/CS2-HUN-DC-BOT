@@ -25,25 +25,25 @@ const LINKS = [
     name: 'rolunk', hash: 'rolunk', heading: 'Rólunk', button: 'Tovább a bemutatkozáshoz',
     title: 'Counter-Strike 2 Hungary bemutatkozás',
     description: 'Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta: csapattársak, CS2-hírek magyarul, rangok, saját hangszobák és nyereményjátékok egy helyen.',
-    image: 'og-rolunk-6.jpg', alt: 'CS2 HUN | Rólunk – „Mi az a CS2 Hungary?” felirat a CS2 Hungary logójával, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-rolunk-7.jpg', alt: 'CS2 HUN | Rólunk – „Mi az a CS2 Hungary?” felirat a CS2 Hungary logójával, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
   {
     name: 'miert', hash: 'miert', heading: 'Miért itt?', button: 'Tovább: miért itt?',
     title: 'Counter-Strike 2 Hungary funkciók',
     description: 'Csapat percek alatt, CS2-hírek magyarul, SZINT-rangok, saját hangszobák és nyereményjátékok: ezért érdemes a CS2 Hungary Discord-szerverén játszani.',
-    image: 'og-miert-5.jpg', alt: 'CS2 HUN | Community – „Közösség, nem csak szerver.” felirat „0–24” jellel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-miert-6.jpg', alt: 'CS2 HUN | Community – „Közösség, nem csak szerver.” felirat „0–24” jellel, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
   {
     name: 'modok', hash: 'modok', heading: 'Módok', button: 'Tovább a módokhoz',
     title: 'Counter-Strike 2 Hungary játékmódok',
     description: 'Bármelyik CS2-módhoz percek alatt találsz csapattársat a CS2 Hungary Discord-szerverén.',
-    image: 'og-modok-5.jpg', alt: 'CS2 HUN | Csapatkereső – „Bármelyik módhoz.” felirat célkereszttel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-modok-6.jpg', alt: 'CS2 HUN | Csapatkereső – „Bármelyik módhoz.” felirat célkereszttel, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
   {
     name: 'bot', hash: 'bot', heading: 'A CS2 HUN bot', button: 'Tovább a bothoz',
     title: 'Counter-Strike 2 Hungary bot',
     description: 'A CS2 Hungary saját Discord-botja: csapatot keres, szintet és rangot oszt, kreditet számol, magyarul hírt ad a CS2-ről, és vigyáz a szerverre.',
-    image: 'og-bot-5.jpg', alt: 'CS2 HUN | Bot – „CS2 HUN bot.” felirat robotfejjel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-bot-6.jpg', alt: 'CS2 HUN | Bot – „CS2 HUN bot.” felirat robotfejjel, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
   // A /toplista 2026 novembere óta önálló oldal (public/toplista.html: a Discord és az 1v1 Aréna toplistája); a heti nézete
   // innen nyílik.
@@ -51,19 +51,19 @@ const LINKS = [
     name: 'heti-toplista', hash: 'heti-toplista', target: '/toplista#heti-toplista', heading: 'Heti toplista', button: 'Tovább a heti toplistához',
     title: 'Counter-Strike 2 Hungary heti toplista',
     description: 'Ki volt a legaktívabb a héten? Üzenetek és hangban töltött idő alapján, élőben frissítve, minden héten újra.',
-    image: 'og-heti-toplista-5.jpg', alt: 'CS2 HUN | Heti toplista – „A hét legaktívabbjai.” felirat naptárral, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-heti-toplista-6.jpg', alt: 'CS2 HUN | Heti toplista – „A hét legaktívabbjai.” felirat naptárral, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
   {
     name: 'szabalyzat', hash: 'szabalyzat', heading: 'Szabályzat', button: 'Tovább a szabályzathoz',
     title: 'Counter-Strike 2 Hungary szabályzat',
     description: 'A CS2 Hungary Discord-szerver szabályai: csalás, többfiókozás, diszkrimináció és mérgező viselkedés nélkül, egymást tisztelve.',
-    image: 'og-szabalyzat-5.jpg', alt: 'CS2 HUN | Szabályzat – „Fair play, mindenhol.” felirat mérleggel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-szabalyzat-6.jpg', alt: 'CS2 HUN | Szabályzat – „Fair play, mindenhol.” felirat mérleggel, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
   {
     name: 'gyik', hash: 'gyik', heading: 'Gyakori kérdések', button: 'Tovább a kérdésekhez',
     title: 'Counter-Strike 2 Hungary GYIK',
     description: 'Minden, amit a magyar CS2-közösségről és a csapattársak kereséséről tudni érdemes.',
-    image: 'og-gyik-5.jpg', alt: 'CS2 HUN | GYIK – „Kérdésed van?” felirat nagy kérdőjellel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-gyik-6.jpg', alt: 'CS2 HUN | GYIK – „Kérdésed van?” felirat nagy kérdőjellel, a ferde piros penge mögött fekete-fehér CS2-füstben',
   },
 ];
 

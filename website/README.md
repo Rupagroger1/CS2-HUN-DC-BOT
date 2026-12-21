@@ -402,9 +402,9 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   oldal `og:image` / `twitter:image` (és `og:image:alt`, JSON-LD `primaryImageOfPage`) címkéit is át kell írni (a kézzel
   írt oldalakban; a `/parancsok` oldalé a `scripts/build-commands.mjs`-ben, a rövid linkeké a `scripts/build-shortlinks.mjs`
   táblázatában, majd a két szkript futtatása). A régi fájlt töröld. Most használatban: `og-12.jpg` (főoldal),
-  `og-kozosseg-3.jpg`, `og-1v1-4.jpg` (`1v1.html` és `jatekos.html`, a saját kép nélküli profilok is), `og-frissitesek-5.jpg`,
-  `og-biztonsag-5.jpg`, `og-parancsok-5.jpg`, `og-csapattars-5.jpg`, `og-toplista-5.jpg`, `og-tamogatas-3.jpg`,
-  `og-skins-3.jpg`, `og-elo-3.jpg` (`1v1-elo.html`; a bot Discordra kitett ELO-magyarázata is ezt használja,
+  `og-kozosseg-4.jpg`, `og-1v1-5.jpg` (`1v1.html` és `jatekos.html`, a saját kép nélküli profilok is), `og-frissitesek-6.jpg`,
+  `og-biztonsag-6.jpg`, `og-parancsok-6.jpg`, `og-csapattars-6.jpg`, `og-toplista-6.jpg`, `og-tamogatas-4.jpg`,
+  `og-skins-4.jpg`, `og-elo-4.jpg` (`1v1-elo.html`; a bot Discordra kitett ELO-magyarázata is ezt használja,
   másolata: `src/assets/arena/elo-guide-banner.jpg`), és a rövid linkeké (lent). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/kozosseg#bot` a
   Community oldal képét mutatja – a szekciókhoz ezért vannak rövid linkek.
@@ -415,7 +415,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   oldal (`site.js`: `data-board-*`, `data-arena-rows`); a Community és az arena stílusát is betölti. A menüben az 1v1 Aréna után.
 - **Rövid linkek a Community oldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`,
   `/heti-toplista` (ez a `/toplista#heti-toplista`-ra visz), `/szabalyzat`, `/gyik` (a `/frissitesek` és a `/toplista` önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
-  (`og-<név>-5.jpg`, a Rólunké `og-rolunk-6.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
+  (`og-<név>-5.jpg`, a Rólunké `og-rolunk-7.jpg`) és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
   heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
   szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a
   `public/_routes.json` `include` listájába is vegyél fel (a www → cs2hun.hu átirányítás miatt).
