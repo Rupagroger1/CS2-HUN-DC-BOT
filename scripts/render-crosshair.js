@@ -1,6 +1,6 @@
 // A célkeresztes arculat képei (2026-12-21): a logó SVG-ben és PNG-ben, az animált Discord-szerverikon és az animált
-// szerverbanner (a csatornalista tetejére), a szerverprofil bannere, ezek GIF-ben és állóképként (PNG) is, és a meghívó
-// háttere (PNG). A jel és a felirat: scripts/brand/crosshair.js.
+// szerverbanner (a csatornalista tetejére), ezek GIF-ben és állóképként (PNG) is, a szerverprofil bannere és a meghívó
+// háttere (állókép, PNG). A jel és a felirat: scripts/brand/crosshair.js.
 //
 //   node scripts/render-crosshair.js [kimeneti mappa]     (alapból assets/branding/celkereszt)
 //   ONLY=logo,ikon,banner,profil,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
@@ -84,7 +84,7 @@ function fbm(x, y, period, s, octaves = 5) {
 
 // Füsttextúra: fehér, az átlátszóság a sűrűség. w×h pixeles, x-ben varrat nélkül csempézhető; cells: hány zajcella
 // fér a szélességre (kisebb = nagyobb gomolyok). profile(y01): a függőleges sűrűség (0–1).
-function smokeTexture(w, h, { seed, cells = 5, warp = 1.1, lo = 0.4, hi = 0.82, profile = () => 1 }) {
+function smokeTexture(w, h, { seed, cells = 5, warp = 1.1, lo = 0.4, hi = 0.82, octaves = 5, profile = () => 1 }) {
   const canvas = createCanvas(w, h);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(w, h);
@@ -93,9 +93,9 @@ function smokeTexture(w, h, { seed, cells = 5, warp = 1.1, lo = 0.4, hi = 0.82, 
     for (let px = 0; px < w; px++) {
       const x = (px / w) * cells;
       const y = (py / w) * cells;
-      const qx = fbm(x, y, cells, seed + 11, 4);
-      const qy = fbm(x + 3.1, y + 7.7, cells, seed + 23, 4);
-      const n = fbm(x + warp * (qx - 0.5) * 2, y + warp * (qy - 0.5) * 2, cells, seed, 5);
+      const qx = fbm(x, y, cells, seed + 11, octaves - 1);
+      const qy = fbm(x + 3.1, y + 7.7, cells, seed + 23, octaves - 1);
+      const n = fbm(x + warp * (qx - 0.5) * 2, y + warp * (qy - 0.5) * 2, cells, seed, octaves);
       const a = Math.pow(smooth(lo, hi, n), 1.5) * dens;
       const i = (py * w + px) * 4;
       img.data[i] = 255;
@@ -114,6 +114,7 @@ function smokeFrame(ctx, w, h, textures, t, drift) {
   textures.forEach((tex, i) => {
     const phase = frac(t + i / textures.length);
     const weight = 1 - Math.abs(2 * phase - 1);
+    if (!tex || weight <= 0) return;
     const ox = drift * (phase - 0.5) * (i % 2 ? -0.7 : 1);
     ctx.globalAlpha = weight;
     let x = mod(ox, w) - w;
@@ -373,14 +374,19 @@ const BANNER = {
   SITE: { size: 38, spacing: 11, gap: 64 },
 };
 
-// A szerverprofil bannere (a meghívó-előnézet a csevegésben és a szerver profilkártyája): ugyanaz a jelenet, más
-// elrendezéssel. A profilkártya a kép középső 5:2-es sávját mutatja, a csevegésbeli meghívó-előnézet ennél is
-// keskenyebb, kb. 4,2:1-es csíkot (a közép körül, kicsit lejjebb: a tulajdonos képernyőképein a 188–419. és a 167–385.
-// sor látszott). Mindkettőn az ikon a bal alsó részre lóg (a szélesség ~30%-áig). Ezért itt a felirat kisebb, a
-// 210–375. sor közé fér, és jobbra tolva, az ikontól távol áll.
+// A szerverprofil bannere: ugyanaz a jelenet, más elrendezéssel. Ezt a képet a Discord sok helyen, más-más vágással
+// mutatja, és mindenhol a bal alsó részre lóg az ikon:
+//   - a felfedezés / keresés kártyáján és a szerverkártyán szinte egészben (16:9, 2:1), jobb felül a nagyítás gombja;
+//   - a profilkártyán a középső 5:2-es sávot;
+//   - a csevegésbe küldött meghívó előnézetén egy kb. 4,2:1-es csíkot (a tulajdonos képernyőképein a 188–419. és a
+//     167–385. sor látszott), ahol az ikon a csík alsó felét takarja a szélesség ~28%-áig (a 309. sortól lefelé).
+// Ezért a felirat vízszintesen középen van (a kártyákon így nagy és hangsúlyos), a 195–299. sorban, vagyis a meghívó-
+// előnézet ikonja fölött; a cím alatta középen, ahol az ikon már nem ér el. A tulajdonos kérésére állókép (nem kell
+// animálni), nagy felbontásban és élesen: STILL a kimenet nagyítása (960×540 · 8/3 = 2560×1440), a füst ekkora
+// textúrából készül.
 const PROFILE = {
-  ...BANNER, CAP: 100, CENTER_Y: 268, CENTER_X: 600,
-  SITE: { size: 27, spacing: 8, gap: 46 },
+  ...BANNER, CAP: 104, CENTER_Y: 247, CENTER_X: 480, STILL: 8 / 3,
+  SITE: { size: 28, spacing: 9, gap: 48 },
 };
 
 function bannerScene(cfg = BANNER) {
@@ -398,8 +404,12 @@ function bannerScene(cfg = BANNER) {
 
   const profile = (y) => 0.55 + 0.45 * smooth(0.05, 0.95, y);
   const tex = [
-    smokeTexture(480, 270, { seed: 11, cells: 3, lo: 0.34, hi: 0.8, profile }),
-    smokeTexture(480, 270, { seed: 37, cells: 3, lo: 0.34, hi: 0.8, profile }),
+    // Állóképnél (STILL) csak a t = 0-ban látszó réteg kell, az viszont teljes felbontásban, több zajszinttel: a füst
+    // így a nagy képen is éles, nem egy kis textúra felnagyítva.
+    cfg.STILL ? null : smokeTexture(480, 270, { seed: 11, cells: 3, lo: 0.34, hi: 0.8, profile }),
+    cfg.STILL
+      ? smokeTexture(Math.round(W * cfg.STILL), Math.round(H * cfg.STILL), { seed: 37, cells: 3, lo: 0.34, hi: 0.8, octaves: 7, profile })
+      : smokeTexture(480, 270, { seed: 37, cells: 3, lo: 0.34, hi: 0.8, profile }),
   ];
   // A fény: bal felülről piros, jobb alulról zöld nyaláb, a kettő a felirat mögött ér össze, ott hideg fehér
   // (átlósan, fentről lefelé olvasva a zászló). A két sarok, amit a Discord kártyáján az ikon és a gomb takar,
@@ -673,8 +683,7 @@ function main() {
   }
   if (want('profil')) {
     const paint = bannerScene(PROFILE);
-    writePng(path.join(OUT_DIR, 'profil-banner.png'), renderFrame(PROFILE.W, PROFILE.H, 2, paint, 0));
-    writeGif(path.join(OUT_DIR, 'profil-banner.gif'), PROFILE.W, PROFILE.H, PROFILE.FRAMES, paint);
+    writePng(path.join(OUT_DIR, 'profil-banner.png'), renderFrame(PROFILE.W, PROFILE.H, PROFILE.STILL, paint, 0));
   }
   if (want('meghivo')) {
     writePng(path.join(OUT_DIR, 'meghivo-hatter.png'), renderFrame(INVITE.W, INVITE.H, 1, inviteScene(), 0.37));
