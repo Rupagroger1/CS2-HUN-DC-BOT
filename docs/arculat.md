@@ -49,9 +49,12 @@ szár marad a kártya fölött és alatt. Ez állókép, a meghívó háttere ne
 
 2026-12-21 óta, a tulajdonos kérésére („frissítsd mindenhol a logónkat”), mindenhol a célkereszt van: a bot profilképén
 (piros alapon, a függőleges szárak sötéten, a vízszintesek és a pont fehéren, hogy a bot a szerver ikonjától
-megkülönböztethető legyen), a ticket-, a rangválasztó- és a szabályzatpanel fejlécén, a weboldal ikonjain (favicon,
+megkülönböztethető legyen), a weboldal ikonjain (favicon,
 fejléc-logó, Apple-ikon) és a weboldal megosztási képein (a márkasorban és a Rólunk képén; a főoldal képén nincs logó,
 az maradt). A megosztási képek ezért új fájlnevet kaptak, mert a Discord a régi címhez a régi előnézetet tárolja.
+A ticket-, a rangválasztó- és a szabályzatpanel fejlécén a tulajdonos kérésére nem a logó, hanem a panel témájának ikonja
+áll, a logó stílusában (tömör formák a zászló színeiben, vékony fekete körvonallal): belépőjegy piros letéphető véggel,
+három csúcsos rangsáv (piros, fehér, zöld), nyitott könyv piros–zöld borítóval.
 
 ## A korábbi logó: térdelő lövész (2026-12-21)
 
@@ -117,7 +120,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | A bot profilképe (piros alapon a célkereszt: a függőleges szárak sötéten, a vízszintesek és a pont fehéren) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
-| Ticket-, rangválasztó- és szabályzatpanel fejléce (jobbra a célkereszt) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
+| Ticket-, rangválasztó- és szabályzatpanel fejléce (jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | A weboldal ikonjai (favicon, fejléc-logó, Apple-ikon; a célkereszt sötét alapon) | `website/public/img/favicon-64.png`, `logo-96.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
 | A weboldal megosztási képei (a márkasorban a weboldal Apple-ikonja, azaz a célkereszt) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
