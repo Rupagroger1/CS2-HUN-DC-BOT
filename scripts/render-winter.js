@@ -1,32 +1,28 @@
 // A téli (karácsonyi) kiadás képei: `node scripts/render-winter.js [kimeneti-mappa]`
 // Kimenet (alapból assets/branding/winter/):
-//   ikon-hoeses.gif, ikon-sapka.gif, ikon-fenyfuzer.gif, ikon-csillogas.gif – az animált szerverikon négy téli
-//   változata (512×512, 3 mp-es hurok), mind a scripts/render-logo.js derengő H-jára építve;
-//   banner-tel.png – a szerverbanner (scripts/render-brand.js, server-banner) téli változata hóeséssel és
-//   hósapkás felirattal (1920×1080); banner-tel.gif – ugyanez animálva, eső hóval (960×540, 3. szintű boost kell).
+//   ikon-hoeses.gif, ikon-csillagszoro.gif, ikon-sorozat.gif – az animált szerverikon (scripts/render-logo.js) három
+//   karácsonyi változata: a térdelő lövész Mikulás-sapkában, hóesésben, a lábánál hókupac (512×512, 3 mp-es hurok);
+//     hóesés:        csak a hó esik és a sapka bojtja leng;
+//     csillagszóró:  a puskacsövön csillagszóró sziporkázik;
+//     sorozat:       a logó hármas sorozata (torkolattűz, hüvelyek, fénycsík), karácsonyi kiadásban;
+//   banner-tel.png – a szerverbanner (scripts/render-brand.js, server-banner) téli változata hóeséssel és hósapkás
+//   felirattal (1920×1080); banner-tel.gif – ugyanez animálva, eső hóval (960×540, 3. szintű boost kell).
 // 2026-12-21, a tulajdonos kérése: „mivel tél van meg karácsony, legyen kissé téli meg karácsonyos a banner meg az
-// animált ikon is”. Az alap (sötét háttér, derengő trikolór) marad, a téli elemek csak rákerülnek.
+// animált ikon is, az animált ikonból készíts több változatot is”.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren; a GIF-eket az ImageMagick (`convert`) fűzi össze. Determinisztikus.
+// A Discord a szerverlistán az első kockát mutatja: azon a teljes alak látszik, sapkával.
 const path = require('node:path');
 const fs = require('node:fs');
-const os = require('node:os');
-const { execFileSync } = require('node:child_process');
 const { createCanvas } = require('@napi-rs/canvas');
-const { ASSET_DIR, COLORS, SLANT, POLYGONS, drawMark, registerFonts } = require('./brand/brand');
+const { ASSET_DIR, COLORS, SLANT, registerFonts } = require('./brand/brand');
+const fx = require('./brand/icon-fx');
+const { POINTS } = require('./brand/soldier');
 
 const OUT_DIR = process.argv[2] || path.join(ASSET_DIR, 'branding', 'winter');
-const FRAMES = 60;
-const DELAY_CS = 5; // 3 mp-es hurok
-const GOLD = '#f2c35b';
-
-function seeded(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
+const { S, FRAMES, seeded } = fx;
+const SNOW = '#f4f7fb';
+const SNOW_SHADE = '#c9d6e8';
 
 // --- Hó --------------------------------------------------------------------------------------------------------
 
@@ -56,20 +52,16 @@ function drawFlakes(ctx, flakes, w, h, t) {
     const span = h + 2 * margin;
     const y = ((f.y + t * f.speed * span) % span) - margin;
     const x = f.x + f.sway * Math.sin(2 * Math.PI * (t + f.phase));
-    const g = ctx.createRadialGradient(x, y, 0, x, y, f.r * 1.8);
-    g.addColorStop(0, `rgba(255,255,255,${f.alpha})`);
-    g.addColorStop(0.55, `rgba(240,246,255,${f.alpha * 0.6})`);
-    g.addColorStop(1, 'rgba(240,246,255,0)');
-    ctx.fillStyle = g;
+    ctx.globalAlpha = f.alpha;
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(x, y, f.r * 1.8, 0, Math.PI * 2);
+    ctx.arc(x, y, f.r, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 }
 
-// Hósapka egy vízszintes felület tetején, x0-tól x1-ig, y magasságban: hullámos teteje, kicsit túllóg a széleken,
-// alján halvány kékes árnyék.
+// Hósapka egy vízszintes felület tetején, x0-tól x1-ig, y magasságban: hullámos teteje, kicsit túllóg a széleken.
 function snowCap(ctx, x0, x1, y, height, seed) {
   const random = seeded(seed);
   const over = height * 0.45;
@@ -81,244 +73,170 @@ function snowCap(ctx, x0, x1, y, height, seed) {
   ctx.moveTo(a, y + height * 0.35);
   for (let i = 0; i <= steps; i++) {
     const x = a + ((b - a) * i) / steps;
-    // A szélek felé elvékonyodik.
     const edge = Math.sin((Math.PI * i) / steps);
-    const top = y - height * (0.35 + 0.65 * edge) - random() * height * 0.25 * edge;
-    ctx.lineTo(x, top);
+    ctx.lineTo(x, y - height * (0.35 + 0.65 * edge) - random() * height * 0.25 * edge);
   }
   ctx.lineTo(b, y + height * 0.35);
-  // Alul enyhén ívelt, a felületre simul.
   ctx.quadraticCurveTo((a + b) / 2, y + height * 0.7, a, y + height * 0.35);
   ctx.closePath();
-  const g = ctx.createLinearGradient(0, y - height, 0, y + height * 0.6);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.7, '#f1f5fb');
-  g.addColorStop(1, '#c9d6e8');
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 6;
-  ctx.shadowOffsetY = 2;
-  ctx.fillStyle = g;
+  ctx.fillStyle = SNOW;
   ctx.fill();
   ctx.restore();
 }
 
-// --- Az ikon alapja (a scripts/render-logo.js derengő H-ja) ---------------------------------------------------
+// --- A karácsonyi logó ---------------------------------------------------------------------------------------------
 
-const S = 512;
-const MARK = 430;
-const MX = (S - MARK) / 2;
-const K = MARK / 200;
-// A jel egy pontja a 200-as négyzetből a 512-es képre.
-const at = ([x, y]) => [MX + x * K, MX + y * K];
+// A sapka a logó 200-as négyzetében: a sisakot borító rész és a hátrafelé lelógó csúcs (ezek a sziluetthez tartoznak,
+// így a trikolór piros sávjába esnek), valamint a fehér szőrmeszegély és a bojt (ezek a kitöltés fölé kerülnek).
+const HAT_PIVOT = [86, 14];
+const swayAngle = (t) => 0.12 * Math.sin(2 * Math.PI * t);
+// A csúcs vége (a bojt helye), az elforgatás előtt.
+const TIP = [57, 37];
 
-function iconBackground(ctx) {
-  const g = ctx.createRadialGradient(S / 2, S * 0.46, 0, S / 2, S / 2, S * 0.7);
-  g.addColorStop(0, '#15151a');
-  g.addColorStop(1, '#040405');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, S, S);
-}
-
-function glowingMark(ctx, glow) {
-  for (const key of ['white', 'red', 'green']) {
-    const only = { red: 0, white: 0, green: 0, [key]: 1 };
-    ctx.save();
-    ctx.shadowColor = COLORS[key];
-    ctx.shadowBlur = 46 * glow;
-    drawMark(ctx, MX, MX, MARK, { parts: only });
-    ctx.shadowBlur = 18 * glow;
-    drawMark(ctx, MX, MX, MARK, { parts: only });
-    ctx.restore();
-  }
-  drawMark(ctx, MX, MX, MARK);
-}
-
-// A két szár teteje a képen: [bal x, jobb x, y].
-function stemTop(key) {
-  const [l, r] = [at(POLYGONS[key][0]), at(POLYGONS[key][1])];
-  return [l[0], r[0], l[1]];
-}
-
-const breathe = (t) => 0.8 + 0.2 * Math.cos(2 * Math.PI * t);
-
-// --- Az ikon változatai ------------------------------------------------------------------------------------------
-
-const ICON_FLAKES = makeFlakes(46, S, S, 21, { minR: 1.2, maxR: 4.2 });
-
-// 1 · Hóesés: hó esik, a szárak tetején és a keresztlécen hósapka.
-function iconSnow(ctx, t) {
-  iconBackground(ctx);
-  drawFlakes(ctx, ICON_FLAKES.filter((f) => f.r < 2.4), S, S, t); // a távoli pelyhek a H mögött
-  glowingMark(ctx, breathe(t));
-  for (const [key, seed] of [['red', 3], ['green', 5]]) {
-    const [x0, x1, y] = stemTop(key);
-    snowCap(ctx, x0, x1, y + 1, 15, seed);
-  }
-  const bar = POLYGONS.white;
-  const [bx0, by] = at(bar[0]);
-  const [bx1] = at(bar[1]);
-  snowCap(ctx, bx0 + 6, bx1 - 6, by + 1, 9, 9);
-  drawFlakes(ctx, ICON_FLAKES.filter((f) => f.r >= 2.4), S, S, t); // a közeliek előtte
-}
-
-// Mikulássapka: a talpa (a szőrme) középen cx, y magasságban, w széles; a csúcsa jobbra lelóg, a bojt himbálózik.
-function santaHat(ctx, cx, y, w, t) {
-  const swing = 0.06 * Math.sin(2 * Math.PI * t);
-  ctx.save();
-  ctx.translate(cx, y);
-  ctx.rotate(-0.12);
-  // A süveg.
-  const tipX = w * 0.62 + Math.cos(swing) * 8;
-  const tipY = -w * 0.62 + Math.sin(swing) * 20;
-  ctx.beginPath();
-  ctx.moveTo(-w * 0.46, -8);
-  ctx.bezierCurveTo(-w * 0.36, -w * 0.62, w * 0.08, -w * 0.86, tipX, tipY);
-  ctx.bezierCurveTo(w * 0.2, -w * 0.5, w * 0.42, -w * 0.3, w * 0.46, -8);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(-w / 2, -w * 0.8, w / 2, 0);
-  g.addColorStop(0, '#ff5566');
-  g.addColorStop(1, '#b8182b');
-  ctx.shadowColor = 'rgba(229,57,74,0.55)';
-  ctx.shadowBlur = 24;
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  // Szőrme a talpán.
-  ctx.beginPath();
-  const h = w * 0.2;
-  ctx.moveTo(-w / 2 + h / 2, -h / 2 - 6);
-  ctx.arcTo(w / 2, -h / 2 - 6, w / 2, h / 2 - 6, h / 2);
-  ctx.arcTo(w / 2, h / 2 - 6, -w / 2, h / 2 - 6, h / 2);
-  ctx.arcTo(-w / 2, h / 2 - 6, -w / 2, -h / 2 - 6, h / 2);
-  ctx.arcTo(-w / 2, -h / 2 - 6, w / 2, -h / 2 - 6, h / 2);
-  ctx.closePath();
-  const fur = ctx.createLinearGradient(0, -h - 6, 0, h);
-  fur.addColorStop(0, '#ffffff');
-  fur.addColorStop(1, '#d9e2ee');
-  ctx.shadowColor = 'rgba(0,0,0,0.4)';
-  ctx.shadowBlur = 8;
-  ctx.fillStyle = fur;
-  ctx.fill();
-  // Bojt.
-  ctx.beginPath();
-  ctx.arc(tipX, tipY, w * 0.11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-// 2 · Mikulássapka: a jobb (zöld) szár tetején sapka, közben hó esik.
-function iconHat(ctx, t) {
-  iconBackground(ctx);
-  drawFlakes(ctx, ICON_FLAKES.filter((f) => f.r < 2.4), S, S, t);
-  glowingMark(ctx, breathe(t));
-  const [x0, x1, y] = stemTop('green');
-  santaHat(ctx, (x0 + x1) / 2 - 2, y + 4, (x1 - x0) * 1.5, t);
-  const [r0, r1, ry] = stemTop('red');
-  snowCap(ctx, r0, r1, ry + 1, 13, 3);
-  drawFlakes(ctx, ICON_FLAKES.filter((f) => f.r >= 2.4), S, S, t);
-}
-
-// 3 · Fényfüzér: a két szár teteje között belógó égősor, az égők felváltva, hullámban villognak.
-function iconLights(ctx, t) {
-  iconBackground(ctx);
-  glowingMark(ctx, 0.75 + 0.1 * Math.cos(2 * Math.PI * t));
-  const [, rx1, ry] = stemTop('red');
-  const [gx0, gx1] = stemTop('green');
-  const a = [60, ry - 18];
-  const b = [S - 54, ry - 18];
-  const sag = 92;
-  const point = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + sag * 4 * u * (1 - u)];
-  // A vezeték.
-  ctx.save();
-  ctx.beginPath();
-  for (let i = 0; i <= 40; i++) {
-    const [x, y] = point(i / 40);
-    if (i) ctx.lineTo(x, y);
-    else ctx.moveTo(x, y);
-  }
-  ctx.strokeStyle = '#1d2a22';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.restore();
-  const colors = [COLORS.red, GOLD, COLORS.green, '#ffffff'];
-  const bulbs = 11;
-  for (let i = 0; i < bulbs; i++) {
-    const u = (i + 0.5) / bulbs;
-    const [x, y] = point(u);
-    const color = colors[i % colors.length];
-    // Hullámban fut végig a fény (2 kör a hurok alatt), mindig egész periódus.
-    const on = 0.5 + 0.5 * Math.cos(2 * Math.PI * (2 * t - i / 4));
-    const lit = 0.35 + 0.65 * on;
-    ctx.save();
-    ctx.translate(x, y);
-    // Foglalat.
-    ctx.fillStyle = '#2a332d';
-    ctx.fillRect(-4, 0, 8, 6);
-    // Az égő (lefelé lógó csepp).
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 26 * lit;
-    ctx.globalAlpha = 0.45 + 0.55 * lit;
+function hatShape(t) {
+  return (ctx) => {
     ctx.beginPath();
-    ctx.ellipse(0, 15, 7.5, 11, 0, 0, Math.PI * 2);
-    ctx.fillStyle = color;
+    ctx.moveTo(73, 37);
+    ctx.bezierCurveTo(71, 21, 81, 9, 96, 8);
+    ctx.bezierCurveTo(109, 7, 118, 16, 118, 30);
+    ctx.lineTo(119, 37);
+    ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 0.6 * lit;
+    ctx.save();
+    ctx.translate(...HAT_PIVOT);
+    ctx.rotate(swayAngle(t));
+    ctx.translate(-HAT_PIVOT[0], -HAT_PIVOT[1]);
     ctx.beginPath();
-    ctx.ellipse(-2.5, 11, 2.2, 4, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.moveTo(92, 10);
+    ctx.bezierCurveTo(76, 7, 62, 16, 55, 33);
+    ctx.lineTo(61, 37);
+    ctx.bezierCurveTo(66, 28, 74, 22, 88, 21);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
-  }
-  // A szárak tetején egy kis hó.
-  snowCap(ctx, stemTop('red')[0], rx1, ry + 1, 11, 3);
-  snowCap(ctx, gx0, gx1, ry + 1, 11, 5);
+  };
 }
 
-// Négyágú csillag (szikra) középen x, y; r a sugara.
-function sparkle(ctx, x, y, r, alpha) {
+// A logó négyzetébe rajzol (eltolással a hátrarúgáshoz).
+function inMark(ctx, dx, draw) {
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.translate(x, y);
-  ctx.shadowColor = GOLD;
-  ctx.shadowBlur = r * 1.2;
-  ctx.fillStyle = '#fff4d6';
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const ang = (Math.PI / 4) * i - Math.PI / 2;
-    const rr = i % 2 ? r * 0.18 : r;
-    ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
-  }
-  ctx.closePath();
-  ctx.fill();
+  ctx.translate(fx.OFFSET, fx.OFFSET);
+  ctx.scale(fx.K, fx.K);
+  ctx.translate(dx, 0);
+  draw(ctx);
   ctx.restore();
 }
 
-const SPARKLES = (() => {
-  const random = seeded(77);
-  const spots = [[118, 140], [402, 108], [430, 300], [96, 360], [250, 70], [300, 448], [160, 450], [455, 420],
-    [70, 230], [370, 200], [205, 300], [330, 330]];
-  return spots.map(([x, y]) => ({ x, y, r: 8 + random() * 14, phase: random() }));
-})();
+function hatTrim(ctx, t, dx) {
+  inMark(ctx, dx, (c) => {
+    // Szőrmeszegély a sisak pereme fölött.
+    c.beginPath();
+    c.moveTo(71, 30);
+    c.lineTo(120, 28);
+    c.quadraticCurveTo(124, 33, 120, 38);
+    c.lineTo(72, 41);
+    c.quadraticCurveTo(67, 36, 71, 30);
+    c.closePath();
+    c.fillStyle = SNOW;
+    c.fill();
+    c.beginPath();
+    c.moveTo(72, 41);
+    c.lineTo(120, 38);
+    c.lineTo(120, 36.4);
+    c.lineTo(72, 39.4);
+    c.closePath();
+    c.fillStyle = SNOW_SHADE;
+    c.fill();
+    // Bojt a csúcs végén (a csúccsal együtt leng).
+    c.save();
+    c.translate(...HAT_PIVOT);
+    c.rotate(swayAngle(t));
+    c.translate(-HAT_PIVOT[0], -HAT_PIVOT[1]);
+    c.beginPath();
+    c.arc(TIP[0], TIP[1], 6.5, 0, Math.PI * 2);
+    c.fillStyle = SNOW;
+    c.fill();
+    c.restore();
+  });
+}
 
-// 4 · Csillogás: arany szikrák csillannak fel a H körül, egymás után, közben finom hó szitál.
-function iconSparkle(ctx, t) {
-  iconBackground(ctx);
-  drawFlakes(ctx, ICON_FLAKES.filter((f) => f.r < 2), S, S, t);
-  glowingMark(ctx, breathe(t));
-  for (const s of SPARKLES) {
-    const v = Math.max(0, Math.sin(2 * Math.PI * (t + s.phase)));
-    const a = v ** 3;
-    if (a < 0.02) continue;
-    sparkle(ctx, s.x, s.y, s.r * (0.6 + 0.4 * a), a);
-  }
+// Hókupac a talajon: a térd és a lábfejek kicsit belesüppednek (a hátrarúgás nem mozdítja).
+function drift(ctx) {
+  inMark(ctx, 0, (c) => {
+    c.beginPath();
+    c.moveTo(4, 204);
+    c.bezierCurveTo(12, 190, 30, 180, 52, 180);
+    c.bezierCurveTo(72, 180, 82, 177, 100, 178);
+    c.bezierCurveTo(118, 179, 128, 182, 146, 179);
+    c.bezierCurveTo(168, 177, 188, 188, 196, 204);
+    c.closePath();
+    c.fillStyle = SNOW;
+    c.fill();
+    c.beginPath();
+    c.moveTo(4, 204);
+    c.bezierCurveTo(8, 197, 14, 193, 22, 192);
+    c.bezierCurveTo(70, 188, 140, 190, 180, 193);
+    c.bezierCurveTo(188, 195, 193, 199, 196, 204);
+    c.closePath();
+    c.fillStyle = SNOW_SHADE;
+    c.fill();
+  });
+}
+
+// Csillagszóró a csövön: szikrák minden irányba, kockánként újrasorsolva (a sziporkázás amúgy is vibrál).
+function sparkler(ctx, t) {
+  const random = seeded(1000 + Math.round(t * FRAMES));
+  inMark(ctx, 0, (c) => {
+    const [x0, y0] = POINTS.muzzle;
+    const cx = x0 + 3;
+    c.lineCap = 'round';
+    for (let i = 0; i < 34; i++) {
+      const a = random() * Math.PI * 2;
+      const r0 = 2 + random() * 16;
+      const len = 2 + random() * 5;
+      c.strokeStyle = random() < 0.6 ? COLORS.gold : '#ffffff';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(a) * r0, y0 + Math.sin(a) * r0);
+      c.lineTo(cx + Math.cos(a) * (r0 + len), y0 + Math.sin(a) * (r0 + len));
+      c.stroke();
+    }
+    c.fillStyle = COLORS.gold;
+    c.beginPath();
+    c.arc(cx, y0, 4.2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#fff8e6';
+    c.beginPath();
+    c.arc(cx, y0, 2.4, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
+const ICON_FLAKES = makeFlakes(54, S, S, 21, { minR: 1.4, maxR: 4.6 });
+const BACK = ICON_FLAKES.filter((f) => f.r < 2.6);
+const FRONT = ICON_FLAKES.filter((f) => f.r >= 2.6);
+
+function xmasIcon({ shots = false, spark = false } = {}) {
+  return (ctx, t, scale) => {
+    fx.background(ctx);
+    drawFlakes(ctx, BACK, S, S, t);
+    const { recoil, flash } = shots ? fx.burst(t) : { recoil: 0, flash: null };
+    fx.soldier(ctx, scale, { dx: recoil, extra: hatShape(t), paint: shots ? fx.sweepPaint(t) : null });
+    hatTrim(ctx, t, recoil);
+    drift(ctx);
+    if (shots) {
+      fx.drawFlash(ctx, flash, recoil);
+      fx.drawCasings(ctx, t, recoil);
+    }
+    if (spark) sparkler(ctx, t);
+    drawFlakes(ctx, FRONT, S, S, t);
+  };
 }
 
 const ICONS = {
-  'ikon-hoeses': iconSnow,
-  'ikon-sapka': iconHat,
-  'ikon-fenyfuzer': iconLights,
-  'ikon-csillogas': iconSparkle,
+  'ikon-hoeses': xmasIcon(),
+  'ikon-csillagszoro': xmasIcon({ spark: true }),
+  'ikon-sorozat': xmasIcon({ shots: true }),
 };
 
 // --- Banner --------------------------------------------------------------------------------------------------
@@ -444,50 +362,20 @@ function drawBanner(ctx, t, scale, withText = true) {
 
 // --- Kimenet -----------------------------------------------------------------------------------------------------
 
-function frame(w, h, scale, paint, t) {
-  const canvas = createCanvas(w * scale, h * scale);
-  const ctx = canvas.getContext('2d');
-  ctx.scale(scale, scale);
-  paint(ctx, t, scale);
-  return canvas;
-}
-
-function writeGif(file, w, h, paint, { dither = 'FloydSteinberg' } = {}) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cs2hun-winter-'));
-  try {
-    const frames = [];
-    for (let i = 0; i < FRAMES; i++) {
-      const f = path.join(tmp, `f${String(i).padStart(3, '0')}.png`);
-      fs.writeFileSync(f, frame(w, h, 1, paint, i / FRAMES).toBuffer('image/png'));
-      frames.push(f);
-    }
-    const palette = path.join(tmp, 'palette.png');
-    execFileSync('convert', [...frames, '-append', '-colors', '256', '-unique-colors', palette]);
-    execFileSync('convert', [
-      '-delay', String(DELAY_CS), '-loop', '0', ...frames,
-      '-dither', dither, '-remap', palette,
-      '-fuzz', '1.5%', '-layers', 'OptimizeTransparency', file,
-    ]);
-    console.log(`Kész: ${path.relative(process.cwd(), file)} (${Math.round(fs.statSync(file).size / 1024)} KB)`);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
 (function main() {
   registerFonts();
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   for (const [name, paint] of Object.entries(ICONS)) {
     if (only && !only.includes(name)) continue;
-    writeGif(path.join(OUT_DIR, `${name}.gif`), S, S, paint);
+    fx.writeGif(path.join(OUT_DIR, `${name}.gif`), S, S, paint);
   }
   if (!only || only.includes('banner')) {
     const png = path.join(OUT_DIR, 'banner-tel.png');
-    fs.writeFileSync(png, frame(BW, BH, 2, (ctx, t, scale) => drawBanner(ctx, t, scale), 0.37).toBuffer('image/png'));
+    fs.writeFileSync(png, fx.frame(BW, BH, 2, (ctx, t, scale) => drawBanner(ctx, t, scale), 0.37).toBuffer('image/png'));
     console.log(`Kész: ${path.relative(process.cwd(), png)}`);
     // Az animált banner: a hó esik, minden más áll. Szórás (dither) nélkül, hogy a kockák közti különbség csak a hó
     // legyen (így kisebb a fájl).
-    writeGif(path.join(OUT_DIR, 'banner-tel.gif'), BW, BH, (ctx, t) => drawBanner(ctx, t, 1), { dither: 'None' });
+    fx.writeGif(path.join(OUT_DIR, 'banner-tel.gif'), BW, BH, (ctx, t) => drawBanner(ctx, t, 1), { dither: 'None' });
   }
 })();

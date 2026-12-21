@@ -189,6 +189,6 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az ELO-toplista és a `/kihívás` |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
-| [arculat.md](docs/arculat.md) | Az arculat (trikolór H, színek, bannerek): a képek előállítása és amit a Discordban kézzel kell cserélni |
+| [arculat.md](docs/arculat.md) | Az arculat (logó: térdelő lövész; színek, bannerek, karácsonyi kiadás): a képek előállítása és amit a Discordban kézzel kell cserélni |
 
 A régebbi jelentések és átállási útmutatók a git-előzményekben megtalálhatók.

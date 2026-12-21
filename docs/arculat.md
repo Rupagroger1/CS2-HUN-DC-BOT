@@ -5,7 +5,22 @@ három javasolt logóirány közül a **trikolór H**-t választotta. Korábban 
 (kerek célkereszt-logó, zászlós ikon a hivatalos CS-figurával, lángos Discord-banner, narancs ügynökös panelbannerek,
 trikolór „Counter Strike 2” felirat). Az új képeken nincs hivatalos CS2-grafika (ügynök, logó): minden saját rajz.
 
-## A jel
+## A logó: térdelő lövész (2026-12-21)
+
+A tulajdonos 2026-12-21-én új logót kért („ha ránéz az ember, tudja, hogy ez egy Counter-Strike magyar Discord-szerver”,
+legyen „prémiumabb hatású”). Több kör után ezt választotta: **térdelő lövész AK-val, piros–fehér–zöld kitöltéssel**, a
+sávok az arculat 12°-os dőlésével. Saját rajz: a hivatalos CS-logó katonáját (a Valve védjegye) szándékosan nem vettük át,
+és nem is rajzoltuk körbe; ez a figura más pózban (térdelő céllövő-tartás, az első könyök a térden) és más fegyverrel
+(AK) van. Síkszínek, árnyék és ragyogás nélkül, egy színben is működik (fekete világos alapon, fehér piros alapon).
+
+A rajza egy helyen van: `scripts/brand/soldier.js` (csontvázból felépítve: az ízületek közti végtagok elvékonyodó
+formák, az első láb és az első kar körül vékony rés). Az animált ikonok közös része (háttér, hármas sorozat
+torkolattűzzel és hüvelyekkel, fénycsík, GIF-készítés): `scripts/brand/icon-fx.js`.
+
+A logó most a szerverikonon van (és a karácsonyi ikonokon). A bot profilképe, a panelek fejléce és a weboldal ikonjai
+még a korábbi „trikolór H”-t mutatják (lent), amíg azokat is át nem tesszük.
+
+## A korábbi jel: trikolór H (2026-12-18)
 
 Két ferde szár (bal piros, jobb zöld) és köztük a fehér keresztléc: egyszerre a zászló és a „HUN”. A dőlése −12°, ugyanaz,
 mint a weboldal „pengéjéé” (`website/public/styles.css`: `--blade`), így a H és a penge egy rendszer. Szöveg nélkül is
@@ -32,7 +47,9 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 
 | Kép | Hol | Parancs |
 | --- | --- | --- |
-| Szerverikon (animált, 512×512) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
+| Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
+| Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
+| Téli szerverbanner (hóesés, hósapkás felirat, „Boldog karácsonyt”): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | A bot profilképe (piros alapon sötét H) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
@@ -47,7 +64,8 @@ ujjlenyomatát a panel tartalmához számolja, így új kép után a következő
 Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi fel:
 
 1. **Szerverikon:** Szerverbeállítások → Áttekintés → ikon: `assets/branding/cs2hun-logo.gif` (boost nélkül a
-   `cs2hun-logo.png`).
+   `cs2hun-logo.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je; ünnepek után vissza az alapra.
 2. **Szerverbanner:** Szerverbeállítások → Áttekintés → szerverbanner: `assets/branding/server-banner.png` (2. szintű
-   boost kell hozzá).
+   boost kell hozzá). Karácsonykor `assets/branding/winter/banner-tel.png`, vagy animálva a `banner-tel.gif`
+   (3. szintű boost kell hozzá).
 3. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
