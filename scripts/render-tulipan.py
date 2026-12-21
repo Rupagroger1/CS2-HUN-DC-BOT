@@ -11,9 +11,9 @@ Csak a fejlesztői gépen (vagy a felhőben) fut, a szervernek nem kell. Előtte
 Futtatás (ffmpeg csak az animációhoz kell):
 
     ~/blender-venv/bin/python scripts/render-tulipan.py logo       a síkbeli jel és felirat (SVG, PNG), pár másodperc
-    ~/blender-venv/bin/python scripts/render-tulipan.py ikon       a szerverikon (1024x1024), kb. 1 perc
+    ~/blender-venv/bin/python scripts/render-tulipan.py ikon       a szerverikon (1024x1024), kb. 3 perc
     ~/blender-venv/bin/python scripts/render-tulipan.py animacio   az animált ikon (512x512 GIF), kb. 5 perc
-    ~/blender-venv/bin/python scripts/render-tulipan.py banner     a szerverbanner (2560x1440), kb. 5 perc
+    ~/blender-venv/bin/python scripts/render-tulipan.py banner     a szerverbanner (2560x1440), kb. 12 perc
 
     --proba       kicsi, gyors próbakép
     --ki=mappa    ide írjon az assets/branding/tulipan helyett
@@ -43,6 +43,12 @@ def save(img, *path):
     full = target(*path)
     img.save(full, optimize=True)
     print(f'{os.path.relpath(full, ROOT)}  {img.width}x{img.height}  {os.path.getsize(full) / 1e6:.2f} MB')
+
+
+def halved(img):
+    """Az állóképek dupla felbontáson készülnek: így a vakítóan fényes fémélek sem lesznek lépcsősek."""
+    from PIL import Image
+    return img.resize((img.width // 2, img.height // 2), Image.Resampling.BOX)
 
 
 # --- Síkbeli jel és felirat --------------------------------------------------------------------------------------------------------
@@ -126,9 +132,9 @@ def icon_scene(size, samples):
 
 def icon():
     from blender3d import finish, render
-    size, samples = (400, 16) if DRAFT else (1024, 96)
-    icon_scene(size, samples)
-    save(finish(render(), size / 512, glow=((4, .10),), sharpen=30), 'discord', 'szerver-ikon.png')
+    size, samples = (400, 8) if DRAFT else (1024, 48)
+    icon_scene(size * 2, samples)
+    save(finish(halved(render()), size / 512, glow=((4, .10),), sharpen=30), 'discord', 'szerver-ikon.png')
 
 
 def animation():
@@ -169,8 +175,8 @@ def banner():
     from dombormu import card, center, chamfer, emblem, enamel, group, metal, relief, smoothstep, stamped_plate
     import numpy as np
 
-    width, samples = (960, 16) if DRAFT else (2560, 96)
-    scene = new_scene(width, width * 9 // 16, samples, (.006, .007, .009))
+    width, samples = (960, 8) if DRAFT else (2560, 36)
+    scene = new_scene(width * 2, width * 9 // 8, samples, (.006, .007, .009))
     camera = bpy.data.cameras.new('kamera')
     camera.lens, camera.sensor_width = 70, 36
     eye = add('kamera', camera)
@@ -221,7 +227,7 @@ def banner():
     area((11, 4, 6), (4, 0, 0), 3, (.86, .92, 1), 520, only=others)
     area((3.5, 9.5, 6.5), (2.5, .4, 0), 7, (.93, .96, 1), 380, 2)
     area((3, -10.5, 5), (3.5, -1.5, 0), 9, (.84, .90, 1), 900, 2)
-    save(finish(render(), width / 960, glow=((5, .08),), sharpen=30), 'discord', 'szerver-banner.png')
+    save(finish(halved(render()), width / 960, glow=((5, .08),), sharpen=30), 'discord', 'szerver-banner.png')
 
 
 if __name__ == '__main__':
