@@ -99,20 +99,25 @@ oldalon sem fut semmilyen animáció. Ezt így lehet megtartani:
 
 ## A főoldal (`/`)
 
-2026 decemberében a tulajdonos leírása alapján újratervezve (a kettéváló, ferde nyitófelület helyett):
+2026-12-21-én másodszor újratervezve (a tulajdonos kérése: „modern, prémium, letisztult, menő átmenetekkel, de ne legyen sok”):
 
-- **Nyitó rész** (`.hh`): 1024 px felett két hasáb, balra címke, „CS2 HUN” cím, rövid szöveg, két nagy gomb (Discord, aréna) és a
-  számsor (tag, online most, hangban, párbaj 24 óra alatt), jobbra két élő kártya. Telefonon egy hasáb, ugyanebben a sorrendben.
-  Háttér: a füst (`smoke-mono.webp`), vízszintes átmenet, alul elhalványulás, 1024 px felett a piros penge.
-- **Közösség kártya**: online létszám, a hangszobák (`stats.voiceGroups`, a sáv a legnépesebbhez arányítva, szélessége JS-ből) és a
-  nyitott csapatkeresések száma (`lfg`). **Aréna kártya**: ha van játékos, „12 / 30” játékos most; ha üres vagy nem elérhető, az
+- **Nyitó rész** (`.hx`): 1100 px felett két hasáb, balra kapszula-címke, a „CS2 HUN” cím (soronként maszkolt, alulról
+  becsúszó szavak), rövid szöveg, két gomb és a számsor (tag, üzenet ma, hangban, párbaj 24 óra alatt), jobbra egy élő panel
+  (`.hlive`) két részre osztva: Közösség és 1v1 Aréna. Telefonon egy hasáb, ugyanebben a sorrendben. Háttér: halvány
+  füst, finom vonalrács, piros derengés a panel mögött, vékony ferde fényvonal (a penge), alul elhalványulás.
+- **Közösség rész**: online létszám, a hangszobák (`stats.voiceGroups`, a sáv a legnépesebbhez arányítva, szélessége JS-ből) és a
+  nyitott csapatkeresések száma (`lfg`). **Aréna rész**: ha van játékos, „12 / 30” játékos most; ha üres vagy nem elérhető, az
   elmúlt nap párbajai (`arena.activity.day`, ha nincs, `arena.stats.day`). Alatta a toplista első három helye, a connect parancs
-  (kattintásra másol, az ikon 2 mp-re pipa) és a Steam-csatlakozás. A rajzolás a `site.js` `renderHome`-ja; beégetett szám nincs.
+  (teljes szélességben, kattintásra másol, az ikon 2 mp-re pipa) és a Steam-csatlakozás. A rajzolás a `site.js` `renderHome`-ja;
+  beégetett szám nincs.
+- **Mozgás**: egyszeri nyitóanimáció (kb. 1,2 mp, lépcsőzetes beúszás, `hx-in`/`hx-up`/`hx-rise`), görgetéskor egyszeri
+  beúszás, rámutatásra a kártyák emelkedése és egy előre megrajzolt piros fény átlátszósága. Csak `transform` és `opacity`;
+  betöltés után semmi sem fut. Csökkentett mozgásnál csak áttűnés. A főoldalon nincs hóesés és dér (a tulajdonos kérése).
 - **Saját színek** (`home.css`, `oklch`): a `styles.css` tokenjeit csak a főoldal tartalmában (`main`) írja felül. A felső sáv és
   a lábléc minden oldalon ugyanaz (a tulajdonos kérése, 2026-12-21: a főoldal fejléce ne térjen el a többiétől).
-- **Alatta**: „Ez a CS2 HUN.” (a márka három projektje egy-egy kattintható kártyán), a **támogatás-sáv** (`.hsupport`; a VIP négy
-  előnye a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a záró felhívás („Soha többé egyedül.”).
-  A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
+- **Alatta**: „Ez a CS2 HUN.” (a márka három projektje: egy nagy Közösség-kártya élő számokkal és két kisebb), a
+  **támogatás-sáv** (`.hsupport`; a VIP négy előnye a bot köszönőüzenetének listája, `src/services/vipWelcome.js`) és a záró
+  felhívás („Soha többé egyedül.”). A főoldalon nincs GYIK és toplista: azok a Community oldalon vannak.
 
 ## Community (`/kozosseg`) és a szóhasználat
 
@@ -295,9 +300,9 @@ A Discordos `/help` (`src/commands/help.js`) minden parancsnál link-gombot ad a
   `?xmas=0`). A tulajdonos kérése (2026-11-13): egységes téli hangulat a weboldalon és a szerveren, igényesen, zsúfoltság és
   giccs nélkül, a teljesítmény rovása nélkül. A fekete–piros márka marad, mellé jégfehér és fagykék (`--frost`) kerül:
   - a márka jelei télire váltanak: a kickerek ferde pengéje jégfehér hópehely, a célkereszt-gyűrű (főoldal, 1v1) hat
-    hópehely-ágat kap; mikulássapka a logón; deres derengés a nyitóképek tetején; a záró felhívásban piros és jégkék fény;
+    hópehely-ágat kap; (a logón nincs mikulássapka, a tulajdonos kérése, 2026-12-21); deres derengés a nyitóképek tetején; a záró felhívásban piros és jégkék fény;
   - a láblécben üdvözlet (`site.js`): dec. 26-ig „Boldog karácsonyt és sikeres új évet…”, utána „Boldog új évet…”;
-  - **hóesés** (`site.js`, `letItSnow`): a három fő oldal nyitóképén egyszer, 44 (telefonon 22) apró pehely, csak
+  - **hóesés** (`site.js`, `letItSnow`): az 1v1 és a Community nyitóképén egyszer (a főoldalon nincs), 44 (telefonon 22) apró pehely, csak
     `transform` és `opacity`, legfeljebb 9 mp, utána a réteg el is tűnik; kikapcsolt mozgásnál és
     `prefers-reduced-motion` mellett nincs. Mérve (2026-11-13, 4× lassított processzor, GPU nélkül): a főoldal, az 1v1
     és a Community oldal képkockája telefonon és asztalon is 16,7 ms (medián), mint a téma nélkül; 10 mp után nem fut

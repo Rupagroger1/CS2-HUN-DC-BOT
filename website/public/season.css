@@ -4,10 +4,12 @@
 
    Az irány: a fekete–piros márka marad, mellé jégfehér és fagykék kerül (a szerver chatje és párbaj-kártyája is ezeket a
    színeket kapja ugyanezekben a napokban). A márka jelei télire váltanak: a kickerek ferde pengéje hópehely, a célkereszt-
-   gyűrű hópehely-ágakat kap. Mellette mikulássapka a logón, deres derengés a nyitóképek tetején, és a záró felhívásban
-   piros–jégkék fény. Ami mozog: egy rövid, egyszeri hóesés a három fő oldal nyitóképén (site.js, letItSnow), csak
+   gyűrű hópehely-ágakat kap. Mellette deres derengés a nyitóképek tetején, és a záró felhívásban
+   piros–jégkék fény. Ami mozog: egy rövid, egyszeri hóesés az 1v1 és a Community nyitóképén (site.js, letItSnow), csak
    transform és opacity, legfeljebb 9 mp, utána a réteg el is tűnik; kikapcsolt mozgásnál és prefers-reduced-motion mellett
-   nincs. Minden más statikus. */
+   nincs. Minden más statikus.
+   A tulajdonos kérése (2026-12-21): a logón (célkereszt) nincs mikulássapka, és a főoldal letisztult nyitóképén sincs
+   hóesés vagy dér – ami nem illik a márkához, az ne kerüljön rá. */
 
 :root {
   --xmas-red: #d6202e;
@@ -15,23 +17,8 @@
   --frost: #d9edff;
   --frost-2: #a9d3ff;
   --frost-glow: rgba(160, 205, 255, 0.11);
-  --santa-hat: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48'><path d='M9 36C12 16 26 6 43 9c4 1 8 4 10 8l5 19z' fill='%23d6202e'/><rect x='3' y='33' width='56' height='11' rx='5.5' fill='%23f4f1ea'/><circle cx='52' cy='9' r='6.5' fill='%23f4f1ea'/></svg>");
   /* Hópehely (hat ág, a végükön kis „V”): a kickerek jele és a lábléc üdvözlete maszkként használja. */
   --snowflake: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/><path transform='rotate(60 12 12)' d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/><path transform='rotate(120 12 12)' d='M12 2v20M8.6 4.6 12 7.6l3.4-3M8.6 19.4l3.4-3 3.4 3'/></svg>");
-}
-
-/* --- Logó: mikulássapka ------------------------------------------------------------------------------------------ */
-
-html[data-season="xmas"] .brand::after {
-  content: "";
-  position: absolute;
-  left: -8px;
-  top: -12px;
-  width: 28px;
-  height: 21px;
-  background: var(--santa-hat) center / contain no-repeat;
-  transform: rotate(-16deg);
-  pointer-events: none;
 }
 
 /* --- A márka jelei télire váltanak -------------------------------------------------------------------------------- */
@@ -54,8 +41,7 @@ html[data-season="xmas"] .ahero__bg > .ahero__scope {
 /* --- Deres derengés a nyitóképek tetején (statikus) -------------------------------------------------------------- */
 
 html[data-season="xmas"] .ahero::after,
-html[data-season="xmas"] .cx-hero::after,
-html[data-season="xmas"] .hh::after {
+html[data-season="xmas"] .cx-hero::after {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -67,12 +53,6 @@ html[data-season="xmas"] .hh::after {
   pointer-events: none;
 }
 
-/* A főoldalon a háttér fölé, a tartalom alá kerül. */
-html[data-season="xmas"] .hh::after {
-  z-index: 0;
-  pointer-events: none;
-}
-
 /* --- Hóesés (site.js, letItSnow) --------------------------------------------------------------------------------- */
 
 .snow {
@@ -81,10 +61,6 @@ html[data-season="xmas"] .hh::after {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-}
-
-.hh > .snow {
-  z-index: 0;
 }
 
 /* Egy pehely: puha szélű fehér pont (a radial-gradient egyszer rajzolódik, utána csak mozog és halványul). */
