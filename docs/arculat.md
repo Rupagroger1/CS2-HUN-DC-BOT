@@ -33,7 +33,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | Kép | Hol | Parancs |
 | --- | --- | --- |
 | Szerverikon (animált, 512×512) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
-| Discord-szerverbanner (1920×1080) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
+| Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | A bot profilképe (piros alapon sötét H) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | A weboldal ikonjai (favicon, fejléc-logó, Apple-ikon) | `website/public/img/favicon-64.png`, `logo-96.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
