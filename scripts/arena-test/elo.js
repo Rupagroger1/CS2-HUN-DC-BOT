@@ -1486,8 +1486,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('verseny-felhívás: belefér a Components V2 4000 karakteres szöveghatárába', totalText < 4000, String(totalText));
       const commandJson = adminCommand.data.toJSON();
       const arenaGroup = commandJson.options.find((o) => o.name === 'arena');
-      check('/admin arena: a parancs felépíthető, benne a verseny-felhivas, az elo-nullazas és az elo-magyarazat',
-        arenaGroup && arenaGroup.options.map((o) => o.name).join(',') === 'verseny-felhivas,elo-nullazas,elo-magyarazat' && commandJson.options.length <= 25);
+      check('/admin arena: a parancs felépíthető, benne a verseny-felhivas, az elo-nullazas, a jatekos-nullazas és az elo-magyarazat',
+        arenaGroup && arenaGroup.options.map((o) => o.name).join(',') === 'verseny-felhivas,elo-nullazas,jatekos-nullazas,elo-magyarazat' && commandJson.options.length <= 25);
 
       const preview = fakeInteraction();
       await arenaTools.handlers['arena verseny-felhivas'](preview, ui.createResponder(preview));
@@ -1538,6 +1538,137 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       const after5 = fakeInteraction();
       await arenaTools.handlers['arena verseny-felhivas'](after5, ui.createResponder(after5));
       check('nullázás után a felhívás-előnézet már nem figyelmeztet', !JSON.stringify(after5.replies.at(-1)).includes('elo-nullazas'));
+    }
+
+    // Egy játékos nullázása (/admin arena jatekos-nullazas; a tulajdonos, 2026-12-21: „nullázd le az elo-ját mindenhol mert
+    // csalással szerzett … és küldj neki privátban felszólítást”).
+    {
+      const { PermissionFlagsBits } = require('discord.js');
+      const ui = require(src('admin/ui.js'));
+      const arenaTools = require(src('admin/arenaTools.js'));
+      const { ArenaSiteStats } = require(src('services/arenaSiteStats.js'));
+      const g6 = `${guildId}-jatekos-nullazas`;
+      const backups6 = [];
+      const r6 = new ArenaRatings({ guildId: g6, seasonStart: String(Date.now() - 120_000), backup: async (reason) => backups6.push(reason) });
+      await r6.ensureSeason();
+      const Anna = { steamId64: ID.anna, name: 'Anna' };
+      const Bela = { steamId64: ID.bela, name: 'Béla' };
+      const Cili = { steamId64: ID.cili, name: 'Cili' };
+      for (let i = 0; i < 8; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await r6.recordDuel({ winner: Anna, loser: Bela, weapon: 'ak47', eventKey: `jn-ab-${i}` });
+        // eslint-disable-next-line no-await-in-loop
+        await env.advance(1000);
+      }
+      for (let i = 0; i < 3; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await r6.recordDuel({ winner: Cili, loser: Bela, weapon: 'ak47', eventKey: `jn-cb-${i}` });
+        // eslint-disable-next-line no-await-in-loop
+        await env.advance(1000);
+      }
+      await r6.recordDuel({ winner: Cili, loser: Anna, weapon: 'ak47', eventKey: 'jn-ca' });
+      await raw().run('INSERT INTO user_steam_links (discord_id, steam_id64, linked_at, updated_at) VALUES (?, ?, ?, ?)', 'd-anna', ID.anna, Date.now(), Date.now());
+      const pr = (id) => raw().get('SELECT elo, best_elo AS bestElo, wins, losses, rank_tier AS tier, skill FROM arena_players WHERE guild_id = ? AND steam_id64 = ?', g6, id);
+      const annaPre = await pr(ID.anna);
+      const belaPre = await pr(ID.bela);
+      const ciliPre = await pr(ID.cili);
+      const site6 = new ArenaSiteStats({ ratings: r6, guildId: g6 });
+      await site6.refresh();
+      const weekPre = site6.board({ ranked: await r6.getLeaderboard(10) }).week.map((e) => e.steamId64);
+      check('játékosnullázás előtt: Annának van ELO-ja, és a heti toplistán is szerepel', Number(annaPre.elo) > 0 && Number(annaPre.wins) === 8
+        && weekPre.includes(ID.anna), JSON.stringify({ annaPre, weekPre }));
+
+      const dms = [];
+      const member6 = { permissions: { has: (flag) => flag === PermissionFlagsBits.Administrator }, roles: { cache: new Map() } };
+      const users = new Map([['d-anna', { id: 'd-anna', bot: false, send: async (payload) => { dms.push(payload); } }]]);
+      const annaMember = { displayName: 'kaposgepesz033', user: { bot: false, username: 'kaposgepesz033' } };
+      const fake6 = ({ jatekos = null, focused = '', warn = null, indok = null } = {}) => {
+        const replies = [];
+        return {
+          guildId: g6,
+          guild: { id: g6, name: 'CS2 HUN', iconURL: () => null, members: { cache: new Map([['d-anna', annaMember]]) } },
+          user: { id: 'u-admin' },
+          member: member6,
+          client: { arenaRatings: r6, arenaSiteStats: site6, users: { fetch: async (id) => users.get(id) ?? null } },
+          options: {
+            getString: (name) => (name === 'jatekos' ? jatekos : name === 'indok' ? indok : null),
+            getBoolean: (name) => (name === 'figyelmeztetes' ? warn : null),
+            getFocused: () => focused,
+          },
+          replies,
+          async reply(payload) { replies.push(payload); },
+          async editReply(payload) { replies.push(payload); },
+          async followUp(payload) { replies.push(payload); },
+          async update(payload) { replies.push(payload); },
+          async deferUpdate() {},
+        };
+      };
+      const choices = await arenaTools.autocomplete(fake6({ focused: 'kapos' }));
+      check('játékosnullázás: a listában a Discord-nevére is megtalálható, a SteamID-je az érték',
+        choices.length === 1 && choices[0].value === ID.anna && choices[0].name.includes('kaposgepesz033') && choices[0].name.includes('játékban: Anna'),
+        JSON.stringify(choices));
+      check('játékosnullázás: üres kereséssel mindenki, ELO szerint', (await arenaTools.autocomplete(fake6())).length === 3);
+
+      let unknown = '';
+      const bad = fake6({ jatekos: 'senkise' });
+      await arenaTools.handlers['arena jatekos-nullazas'](bad, ui.createResponder(bad)).catch((e) => { unknown = e.message; });
+      check('játékosnullázás: ismeretlen névre hibaüzenet, semmi nem változik', unknown.includes('Nincs ilyen nevű') && Number((await pr(ID.anna)).elo) === Number(annaPre.elo));
+
+      const ask6 = fake6({ jatekos: 'KaposGepesz033' });
+      await arenaTools.handlers['arena jatekos-nullazas'](ask6, ui.createResponder(ask6));
+      const ask6Json = JSON.stringify(ask6.replies.at(-1));
+      const token6 = (ask6Json.match(/admin:ar:([0-9a-f]+):yes/) ?? [])[1];
+      check('játékosnullázás: a beírt névre (kis-nagybetű mindegy) megerősítést kér, és még nem nulláz',
+        token6 && ask6Json.includes('kaposgepesz033') && ask6Json.includes('9 párbaj') && ask6Json.includes('<@d-anna>')
+        && Number((await pr(ID.anna)).elo) === Number(annaPre.elo) && dms.length === 0, ask6Json.slice(0, 600));
+      const no6 = fake6();
+      no6.customId = `admin:ar:${token6}:no`;
+      await arenaTools.handleComponent(no6);
+      check('játékosnullázás: a Mégse nem nulláz és nem küld üzenetet', Number((await pr(ID.anna)).elo) === Number(annaPre.elo) && dms.length === 0);
+
+      const ask7 = fake6({ jatekos: ID.anna });
+      await arenaTools.handlers['arena jatekos-nullazas'](ask7, ui.createResponder(ask7));
+      const token7 = (JSON.stringify(ask7.replies.at(-1)).match(/admin:ar:([0-9a-f]+):yes/) ?? [])[1];
+      const yes7 = fake6();
+      yes7.customId = `admin:ar:${token7}:yes`;
+      await arenaTools.handleComponent(yes7);
+      const annaPost = await pr(ID.anna);
+      const belaPost = await pr(ID.bela);
+      const ciliPost = await pr(ID.cili);
+      check('játékosnullázás megerősítve: előtte mentés, Anna 0 ELO, 0 legjobb, 0–0, rang nélkül, a tudásértéke is újraindul',
+        backups6.filter((r) => r.includes('kaposgepesz033 ELO-jának nullázása (csalás)')).length === 1 && Number(annaPost.elo) === 0 && Number(annaPost.bestElo) === 0 && Number(annaPost.wins) === 0
+        && Number(annaPost.losses) === 0 && Number(annaPost.tier) === -1 && annaPost.skill === null, JSON.stringify({ annaPost, backups6 }));
+      check('játékosnullázás: a többiek ELO-ja és mérlege nem változik',
+        JSON.stringify([belaPre, ciliPre]) === JSON.stringify([belaPost, ciliPost]), JSON.stringify({ belaPre, belaPost, ciliPre, ciliPost }));
+      const annaRated = await raw().get('SELECT COUNT(*) AS n FROM arena_duels WHERE guild_id = ? AND rated >= 1 AND (winner_steam_id64 = ? OR loser_steam_id64 = ?)', g6, ID.anna, ID.anna);
+      const otherRated = await raw().get('SELECT COUNT(*) AS n FROM arena_duels WHERE guild_id = ? AND rated >= 1', g6);
+      const allDuels = await raw().get('SELECT COUNT(*) AS n FROM arena_duels WHERE guild_id = ?', g6);
+      check('játékosnullázás: Anna párbajai nem számítottak lettek, a többieké marad, a napló sorai megvannak',
+        Number(annaRated.n) === 0 && Number(otherRated.n) === 3 && Number(allDuels.n) === 12, JSON.stringify({ annaRated, otherRated, allDuels }));
+      await site6.refresh();
+      const weekPost = site6.board({ ranked: await r6.getLeaderboard(10) }).week.map((e) => e.steamId64);
+      check('játékosnullázás: a weboldal heti toplistáján és a profil ELO-görbéjén sincs már a régi pontja',
+        !weekPost.includes(ID.anna) && weekPost.includes(ID.cili) && (await r6.getEloHistory(ID.anna, 0)).length === 0
+        && !(await r6.getLeaderboard(10)).some((p) => p.steamId64 === ID.anna), JSON.stringify(weekPost));
+      const dmJson = JSON.stringify(dms.map((p) => p.components.map((c) => c.toJSON())));
+      const doneJson = JSON.stringify(yes7.replies.at(-1));
+      check('játékosnullázás: privátban figyelmezteti (csalás, kitiltás), és a kártya kiírja, hogy elment',
+        dms.length === 1 && dmJson.includes('ki leszel tiltva a szerverről') && dmJson.includes('csalás') && dms[0].allowedMentions.parse.length === 0
+        && doneJson.includes('nullázva') && doneJson.includes('elküldve'), `${dmJson.slice(0, 400)} ${doneJson.slice(0, 300)}`);
+      await env.advance(1000);
+      const fresh = await r6.recordDuel({ winner: Anna, loser: Bela, weapon: 'ak47', eventKey: 'jn-uj' });
+      check('játékosnullázás után az új párbaja 0-ról számol (nem kúszik vissza a régi tudásértékhez)',
+        fresh.status === 'recorded' && fresh.winnerElo < 40 && Number((await pr(ID.anna)).wins) === 1, JSON.stringify(fresh));
+
+      const ask8 = fake6({ jatekos: ID.cili, warn: false });
+      await arenaTools.handlers['arena jatekos-nullazas'](ask8, ui.createResponder(ask8));
+      const token8 = (JSON.stringify(ask8.replies.at(-1)).match(/admin:ar:([0-9a-f]+):yes/) ?? [])[1];
+      const yes8 = fake6();
+      yes8.customId = `admin:ar:${token8}:yes`;
+      await arenaTools.handleComponent(yes8);
+      check('játékosnullázás figyelmeztetés nélkül: nullázza, de nem küld üzenetet', Number((await pr(ID.cili)).elo) === 0 && dms.length === 1
+        && JSON.stringify(yes8.replies.at(-1)).includes('kikapcsoltad'));
+      check('játékosnullázás: ismeretlen SteamID-re nincs változás', (await r6.resetPlayer('76561197960299999')) === null);
     }
 
     // Az ELO-magyarázat a Discordon (services/arenaEloGuide.js; a tulajdonos, 2026-12-16: „Tedd ki a Discordra is az
