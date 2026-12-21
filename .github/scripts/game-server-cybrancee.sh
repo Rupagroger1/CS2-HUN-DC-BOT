@@ -50,6 +50,10 @@
 #   set-collection   - a Workshop-gyűjtemény (VALUE: a gyűjtemény azonosítója) beállítása a szerver indítási adatai közé:
 #                      a szerver ennek a pályáiról indul. Újraindítással; utána megvárja, hogy a szerver (a pályák
 #                      letöltése után) válaszoljon a lekérdezésre, és kiírja a futó pályát.
+#   backup           - mentés a szerver újraépítése előtt (és bármikor): a játékszerver adatbázisa (mysqldump), az addons
+#                      és cfg mappa és a gameinfo.gi becsomagolva, mind a szerver BACKUP_DIR mappájába; ha a csomag enged,
+#                      egy zárolt panel-mentés is erről a mappáról. Nem töröl, nem ír felül, nem indít újra. A naplóba
+#                      csak nevek, méretek és sorszámok kerülnek (a repó nyilvános). VALUE: a mentés neve (pl. regi-szerver).
 #
 # A szerver lekérdezése (A2S_INFO, UDP) a GitHub-gépről megy, az a2s_info.py segédszkripttel (Python 3, csomag nélkül).
 #
@@ -2632,6 +2636,230 @@ try_map() {
   fi
 }
 
+# --- Mentés (backup) ------------------------------------------------------------------------------------------------
+# A tulajdonos kérése (2026-12-21): a szerver újraépítése előtt mentés, és leltár arról, mi van most a szerveren. Semmit
+# nem töröl és nem ír felül, a szervert nem indítja újra. A mentés a szerveren marad, a BACKUP_DIR mappában: a repó
+# nyilvános, ezért az adatbázis tartalma nem kerülhet a GitHub naplójába vagy letölthető fájlba.
+#  1. A játékszerver MySQL-adatbázisa (skinválasztások, tiltások, némítások…) mysqldump-pal, tömörítve, feltöltve – a
+#     naplóba csak a táblák neve és a soraik száma kerül.
+#  2. Az addons és a cfg mappa és a gameinfo.gi a szerveren becsomagolva (a panel tömörítésével).
+#  3. Ha a csomag enged panel-mentést, és van szabad helye, egy zárolt (véletlenül nem törölhető) panel-mentés, csak a
+#     BACKUP_DIR mappáról (a CS2 játékfájljai a Steamről bármikor letölthetők). Régi panel-mentést nem töröl.
+# A plugin- és beállításváltozat a repóban van: a futás commitja (GITHUB_SHA) a mentés mellé kerül (a .txt fájlba).
+BACKUP_DIR="/cs2hun-mentes"
+MYSQLDUMP="${MYSQLDUMP:-mysqldump}"
+MYSQL_CLIENT="${MYSQL_CLIENT:-mysql}"
+BACKUP_TIMEOUT_SECONDS="${BACKUP_TIMEOUT_SECONDS:-1200}"
+BACKUP_PROBLEMS=()
+
+# A játékszerver adatbázisának adatai (DB_*), létrehozás nélkül (az ensure_database létrehozná); 1, ha nincs.
+read_database() {
+  local list db
+  list="$(api GET "${API}/databases?include=password" 2>/dev/null)" || return 1
+  db="$(jq -c '[.data[] | select(.attributes.name | test("arena$"))][0] // empty' <<<"$list")"
+  [[ -n "$db" ]] || return 1
+  DB_HOST="$(jq -r '.attributes.host.address' <<<"$db")"
+  DB_PORT="$(jq -r '.attributes.host.port // 3306' <<<"$db")"
+  DB_NAME="$(jq -r '.attributes.name' <<<"$db")"
+  DB_USER="$(jq -r '.attributes.username' <<<"$db")"
+  DB_PASS="$(jq -r '.attributes.relationships.password.attributes.password // empty' <<<"$db")"
+  [[ -n "$DB_PASS" ]] && echo "::add-mask::${DB_PASS}"
+  [[ -n "$DB_HOST" && "$DB_HOST" != "null" && -n "$DB_PASS" ]]
+}
+
+backup_problem() {
+  echo "::warning::$1"
+  BACKUP_PROBLEMS+=("$1")
+}
+
+# A mysqldump/mysql beállítófájlja (a jelszó így nem látszik a folyamatlistában); a fájl csak a futás mappájában van.
+backup_mysql_cnf() {
+  local pass="${DB_PASS//\\/\\\\}"
+  pass="${pass//\"/\\\"}"
+  ( umask 077; printf '[client]\nhost=%s\nport=%s\nuser=%s\npassword="%s"\n' "$DB_HOST" "$DB_PORT" "$DB_USER" "$pass" > "$1" )
+}
+
+backup_database() {
+  local stamp="$1" cnf dump name last tables count query counts extra=()
+  if ! read_database; then
+    echo "Adatbázis: a játékszervernek nincs adatbázisa a panelen – kimarad."
+    summary "- Adatbázis: nincs"
+    return 0
+  fi
+  echo "Adatbázis: ${DB_NAME} (${DB_HOST}:${DB_PORT})"
+  if ! command -v "$MYSQLDUMP" > /dev/null; then
+    backup_problem "Az adatbázis mentése kimaradt: nincs mysqldump a gépen."
+    return 0
+  fi
+  cnf="${WORK}/mentes.cnf"
+  backup_mysql_cnf "$cnf"
+  # A MySQL 8-as mysqldump MariaDB-szervernél a hiányzó oszlopstatisztikán elakadna.
+  if "$MYSQLDUMP" --help 2>/dev/null | grep -q -- '--column-statistics'; then extra+=(--column-statistics=0); fi
+  name="${stamp}-adatbazis.sql.gz"
+  dump="${WORK}/${name}"
+  if ! timeout 600 "$MYSQLDUMP" --defaults-extra-file="$cnf" --single-transaction --quick --no-tablespaces --skip-lock-tables \
+      "${extra[@]}" "$DB_NAME" 2> "${WORK}/mysqldump.err" | gzip -9 > "$dump"; then
+    rm -f "$cnf" "$dump"
+    backup_problem "Az adatbázis mentése nem sikerült: $(head -n 3 "${WORK}/mysqldump.err" | tr '\n' ' ' | cut -c1-300)"
+    return 0
+  fi
+  # Ép-e: a tömörítés hibátlan, és a mysqldump végig ért (az utolsó sora „-- Dump completed …”).
+  last="$(gzip -dc "$dump" | tail -n 1)"
+  if ! gzip -t "$dump" || [[ "$last" != *"Dump completed"* ]]; then
+    rm -f "$cnf" "$dump"
+    backup_problem "Az adatbázis mentése hiányos (a mysqldump nem ért a végére)."
+    return 0
+  fi
+  tables="$(gzip -dc "$dump" | sed -nE 's/^CREATE TABLE `([^`]+)`.*/\1/p' | sort)"
+  count="$(grep -c . <<<"$tables" || true)"
+  echo "Adatbázis-mentés: ${name} ($(du -h "$dump" | cut -f1)), ${count} tábla"
+  # A táblák sorainak száma (pontos COUNT(*)), hogy a leltárban látsszon, mi mennyi; tartalom nem kerül a naplóba.
+  if [[ -n "$tables" ]] && command -v "$MYSQL_CLIENT" > /dev/null; then
+    query="$(sed -E "s/.*/SELECT '&', COUNT(*) FROM \`&\`/" <<<"$tables" | awk 'NR > 1 { printf " UNION ALL " } { printf "%s", $0 }')"
+    if counts="$(timeout 120 "$MYSQL_CLIENT" --defaults-extra-file="$cnf" -N -B -e "$query" "$DB_NAME" 2>/dev/null)"; then
+      awk -F'\t' '{ printf "  - %s: %s sor\n", $1, $2 }' <<<"$counts"
+    else
+      sed 's/^/  - /' <<<"$tables"
+    fi
+  else
+    sed 's/^/  - /' <<<"$tables"
+  fi
+  rm -f "$cnf"
+  summary "- Adatbázis-mentés: \`${BACKUP_DIR}/${name}\` (${count} tábla)"
+  if [[ "$DRY_RUN" == "true" ]]; then echo "Próbafutás: a(z) ${name} nem kerül fel a szerverre."; rm -f "$dump"; return 0; fi
+  if ! upload_file "$dump" "$BACKUP_DIR"; then
+    backup_problem "Az adatbázis-mentés feltöltése nem sikerült."
+  fi
+  rm -f "$dump"
+}
+
+backup_files() {
+  local stamp="$1" body name target
+  target="${stamp}-addons-cfg.tar.gz"
+  echo "Becsomagolás a szerveren: addons, cfg, gameinfo.gi → ${BACKUP_DIR}/${target}"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  if ! body="$(API_MAX_TIME=1800 api POST "${API}/files/compress" -H "Content-Type: application/json" \
+      -d "$(jq -cn --arg r "$CSGO_DIR" '{root: $r, files: ["addons", "cfg", "gameinfo.gi"]}')")"; then
+    backup_problem "Az addons/cfg becsomagolása nem sikerült."
+    return 0
+  fi
+  name="$(jq -r '.attributes.name // empty' <<<"$body" 2>/dev/null || true)"
+  if [[ -z "$name" ]]; then
+    backup_problem "A becsomagolt fájl neve nem olvasható ki a panel válaszából (a ${CSGO_DIR} mappában maradt)."
+    return 0
+  fi
+  if ! rename_path "/" "${CSGO_DIR#/}/${name}" "${BACKUP_DIR#/}/${target}"; then
+    backup_problem "A becsomagolt fájl (${name}) nem került át a ${BACKUP_DIR} mappába (a ${CSGO_DIR} mappában maradt)."
+    return 0
+  fi
+  summary "- Beállítások: \`${BACKUP_DIR}/${target}\`"
+}
+
+# A mentés mellé egy rövid leírás: mikor, melyik repóváltozatból (a pluginok és beállítások forrása), mi van benne.
+backup_note() {
+  local stamp="$1" file="${BACKUP_DIR}/${1}-leiras.txt" note="${WORK}/leiras.txt"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  printf '%s\n' "CS2HUN mentés: ${stamp} (UTC)" \
+    "A repó változata (audit): ${GITHUB_SHA:-ismeretlen}" \
+    "A telepített Metamod és CounterStrikeSharp: $(installed_plugins)" \
+    "${stamp}-adatbazis.sql.gz: a játékszerver MySQL-adatbázisa (mysqldump)" \
+    "${stamp}-addons-cfg.tar.gz: az addons és a cfg mappa és a gameinfo.gi (a game/csgo mappából)" \
+    "Visszaállítás: docs/ujraepites.md" > "$note"
+  write_text "$file" "$note" || backup_problem "A leírás (${file}) nem íródott ki."
+}
+
+backup_panel() {
+  local stamp="$1" info limit list count ignored body uuid deadline backup finished
+  info="$(api GET "${API}" 2>/dev/null || echo '{}')"
+  limit="$(jq -r '.attributes.feature_limits.backups // 0' <<<"$info" 2>/dev/null || echo 0)"
+  list="$(api GET "${API}/backups" 2>/dev/null || echo '{"data":[]}')"
+  count="$(jq '.data | length' <<<"$list" 2>/dev/null || echo 0)"
+  echo "Panel-mentések: ${count} (a csomag legfeljebb ${limit}-et enged)"
+  jq -r '.data[].attributes | "  - \(.name): \((.bytes // 0) / 1048576 | floor) MB, \(.created_at // "?")\(if .is_locked then ", zárolt" else "" end)\(if .is_successful == false then ", SIKERTELEN" else "" end)"' \
+    <<<"$list" 2>/dev/null || true
+  if (( limit == 0 )); then
+    echo "A csomag nem enged panel-mentést: a mentés a szerver ${BACKUP_DIR} mappájában van."
+    summary "- Panel-mentés: a csomag nem enged"
+    return 0
+  fi
+  if (( count >= limit )); then
+    backup_problem "Nincs szabad hely panel-mentésnek (${count}/${limit}); régit nem törlök – a mentés a ${BACKUP_DIR} mappában van."
+    return 0
+  fi
+  # Csak a mentés mappája: minden más gyökérbeli elem kimarad (a CS2 játékfájljai több tíz GB-ot tennének ki).
+  ignored="$(api GET "${API}/files/list?directory=$(uri "/")" 2>/dev/null \
+    | jq -r --arg keep "${BACKUP_DIR#/}" '.data[].attributes.name | select(. != $keep) | "/" + .' 2>/dev/null || true)"
+  echo "Panel-mentés: cs2hun-${stamp} (csak a ${BACKUP_DIR} mappa, zárolva)"
+  [[ "$DRY_RUN" == "true" ]] && return 0
+  if ! body="$(api POST "${API}/backups" -H "Content-Type: application/json" \
+      -d "$(jq -cn --arg n "cs2hun-${stamp}" --arg i "$ignored" '{name: $n, ignored: $i, is_locked: true}')")"; then
+    backup_problem "A panel-mentés nem indult el."
+    return 0
+  fi
+  uuid="$(jq -r '.attributes.uuid // empty' <<<"$body")"
+  deadline=$((SECONDS + BACKUP_TIMEOUT_SECONDS))
+  while (( SECONDS < deadline )); do
+    backup="$(api GET "${API}/backups/${uuid}" 2>/dev/null || echo '{}')"
+    finished="$(jq -r '.attributes.completed_at // empty' <<<"$backup" 2>/dev/null || true)"
+    if [[ -n "$finished" ]]; then
+      if [[ "$(jq -r '.attributes.is_successful' <<<"$backup")" == "true" ]]; then
+        echo "Panel-mentés kész: $(jq -r '(.attributes.bytes // 0) / 1048576 | floor' <<<"$backup") MB"
+        summary "- Panel-mentés: \`cs2hun-${stamp}\` (zárolt)"
+      else
+        backup_problem "A panel-mentés nem sikerült (a panel szerint)."
+      fi
+      return 0
+    fi
+    sleep "$POLL_SECONDS"
+  done
+  backup_problem "A panel-mentés ${BACKUP_TIMEOUT_SECONDS} mp alatt nem készült el (a panelen még befejeződhet)."
+}
+
+# Leltár: ami most a szerveren van (pluginok, könyvtárak, Metamod-bővítmények, plugin-beállítások).
+backup_inventory() {
+  echo "=== Leltár (a szerveren most) ==="
+  echo "Metamod és CounterStrikeSharp: $(installed_plugins)"
+  echo "--- Metamod-bővítmények (addons/metamod)"
+  list_dir "${CSGO_DIR}/addons/metamod"
+  echo "--- CounterStrikeSharp-pluginok (plugins)"
+  list_dir "${CSS_DIR}/plugins"
+  echo "--- Kikapcsolt pluginok (plugins/disabled)"
+  list_dir "${CSS_DIR}/plugins/disabled"
+  echo "--- Megosztott könyvtárak (shared)"
+  list_dir "${CSS_DIR}/shared"
+  echo "--- Plugin-beállítások (configs/plugins)"
+  list_dir "${CSS_DIR}/configs/plugins"
+  echo "--- A cfg mappa saját fájljai"
+  list_dir "${CSGO_DIR}/cfg" | grep -viE '^  - (gamemode_|game_mode|default|config_default|cs2_|valve)' || true
+}
+
+backup() {
+  local stamp label
+  # A név a VALUE-ból, ékezet nélkül, kisbetűvel, a többi jel helyén kötőjel (a sed bájtsorként cserél, nyelvi beállítástól függetlenül).
+  label="$(printf '%s' "${VALUE:-mentes}" \
+    | sed -e 's/á/a/g; s/Á/a/g; s/é/e/g; s/É/e/g; s/í/i/g; s/Í/i/g; s/ó/o/g; s/Ó/o/g; s/ö/o/g; s/Ö/o/g; s/ő/o/g; s/Ő/o/g' \
+          -e 's/ú/u/g; s/Ú/u/g; s/ü/u/g; s/Ü/u/g; s/ű/u/g; s/Ű/u/g' \
+    | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-' | sed -E 's/-+/-/g; s/^-|-$//g' | cut -c1-40)"
+  stamp="$(date -u +%Y%m%d-%H%M%S)-${label:-mentes}"
+  echo "Mentés: ${stamp} → a szerver ${BACKUP_DIR} mappája"
+  summary "### Mentés: \`${stamp}\`"
+  show_disk
+  [[ "$DRY_RUN" == "true" ]] || api POST "${API}/files/create-folder" -H "Content-Type: application/json" \
+    -d "$(jq -cn --arg n "${BACKUP_DIR#/}" '{root: "/", name: $n}')" > /dev/null 2>&1 || true
+  backup_database "$stamp"
+  backup_files "$stamp"
+  backup_note "$stamp"
+  backup_panel "$stamp"
+  echo "--- A mentés mappája (${BACKUP_DIR})"
+  list_dir "$BACKUP_DIR"
+  backup_inventory
+  if (( ${#BACKUP_PROBLEMS[@]} > 0 )); then
+    echo "::error::A mentés nem teljes: $(IFS='; '; echo "${BACKUP_PROBLEMS[*]}")"
+    exit 1
+  fi
+  echo "A mentés kész."
+}
+
 # --- Futtatás -------------------------------------------------------------------------------------------------------
 check_access
 case "$ACTION" in
@@ -2683,6 +2911,9 @@ case "$ACTION" in
     ;;
   set-slots)
     set_slots
+    ;;
+  backup)
+    backup
     ;;
   *)
     echo "::error::Ismeretlen művelet: ${ACTION}"
