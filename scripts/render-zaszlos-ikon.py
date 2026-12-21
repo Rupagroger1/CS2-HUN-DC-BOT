@@ -123,10 +123,10 @@ def icon():
 FPS, FRAMES = 20, 112             # 5,6 másodperces kör
 FLY = (14, 32)                    # a gránát repülése
 BLAST = (32, 36)                  # a robbanás: ennyi kocka alatt lesz fehér a kép
-BLIND = (40, 60)                  # a vakság: eddig teljesen fehér, aztán lassan tisztul
-RED_IN, GREEN_IN = (41, 54), (43, 56)       # a két színes sáv becsúszik, balról és jobbról
-SOLDIER_IN, LETTERS_IN = (49, 63), (56, 70)  # a katona, aztán a betűk kiemelkednek a fehér lapból
-GLINT = (66, 88)                  # végül egy csillanás fut végig az éleken
+BLIND = (40, 59)                  # a vakság: eddig teljesen fehér, aztán lassan tisztul
+RED_IN, GREEN_IN = (41, 51), (42, 52)       # a két színes sáv becsúszik, balról és jobbról
+SOLDIER_IN, LETTERS_IN = (52, 65), (58, 72)  # a katona, aztán a betűk kiemelkednek a fehér lapból
+GLINT = (68, 90)                  # végül egy csillanás fut végig az éleken
 LANDING = (.04, .02, .62)         # itt robban a gránát
 
 
@@ -152,7 +152,7 @@ def move(frame, stage, grenade, lamp):
     red, green = (1, 1) if before else (settle(RED_IN), settle(GREEN_IN))
     stage['flag']['piros'].location.x = -2.65 * (1 - red)
     stage['flag']['zold'].location.x = 2.65 * (1 - green)
-    white = 0 if before else 1 - ease((GREEN_IN[1] - 3, GREEN_IN[1] + 5))
+    white = 0 if before else 1 - ease((GREEN_IN[1] - 3, GREEN_IN[1] + 1))
     stage['backdrop']['Base Color'].default_value = (.01 + .85 * white, .01 + .86 * white, .012 + .87 * white, 1)
     up = 1 if before else ease(SOLDIER_IN)
     for o in stage['parts']['katona']:
@@ -190,6 +190,22 @@ def blinded(img, frame):
     return Image.fromarray((base * (1 - a) + np.array((252, 252, 253)) * a + .5).astype(np.uint8))
 
 
+def gif(frames, out, step):
+    """Összefűzés. A villanás kockái saját palettát kapnak (a fehérbe oldódó színek 256-ba nem férnének), a többi egy közöset."""
+    from PIL import Image
+    pattern = os.path.join(frames, '%03d.png')
+    own = f'between(n,{BLAST[0] // step},{BLIND[1] // step})'
+    use = 'paletteuse=dither=bayer:bayer_scale=4'
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, graph in (('kozos', f"split[a][b];[a]select='not({own})',palettegen=max_colors=255:reserve_transparent=0[p];[b][p]{use}"),
+                            ('sajat', f'split[a][b];[a]palettegen=max_colors=255:reserve_transparent=0:stats_mode=single[p];[b][p]{use}:new=1')):
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', pattern, '-filter_complex', graph, '-pix_fmt', 'pal8',
+                            os.path.join(tmp, f'{name}-%03d.png')], check=True)
+        count = len([f for f in os.listdir(tmp) if f.startswith('kozos')])
+        images = [Image.open(os.path.join(tmp, f"{'sajat' if BLAST[0] <= i * step < BLIND[1] else 'kozos'}-{i + 1:03}.png")) for i in range(count)]
+        images[0].save(out, save_all=True, append_images=images[1:], duration=round(1000 * step / FPS), loop=0, optimize=False)
+
+
 def animation():
     from blender3d import add
     from villanogranat import grenade
@@ -220,15 +236,13 @@ def animation():
             else:
                 img = blinded(picture(size * up, size), frame)
                 still = still or img
-                # ahol alig változott valami, ott is a nyugalmi kép marad: a háttér így nem vibrál
-                change = ImageChops.difference(img, still).convert('L').filter(ImageFilter.GaussianBlur(size / 256))
-                img = Image.composite(img, still, change.point(lambda v: min(255, max(0, v - 2) * 85)))
+                if not BLAST[0] <= frame < LETTERS_IN[1]:  # ahol alig változott valami, ott is a nyugalmi kép marad: a háttér így nem vibrál
+                    change = ImageChops.difference(img, still).convert('L').filter(ImageFilter.GaussianBlur(size / 256))
+                    img = Image.composite(img, still, change.point(lambda v: min(255, max(0, v - 2) * 85)))
             img.save(path)
         out = os.path.join(OUT, 'ikon-cs.gif')
         os.makedirs(OUT, exist_ok=True)
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS / step), '-i', os.path.join(frames, '%03d.png'), '-filter_complex',
-                        'split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
-                        '-loop', '0', out], check=True)
+        gif(frames, out, step)
         print(f'{out}  {size}x{size}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
