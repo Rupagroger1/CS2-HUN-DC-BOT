@@ -946,6 +946,10 @@ strong {
   max-width: none;
 }
 
+figcaption {
+  text-wrap: balance;
+}
+
 /* Az ábra helye. Fölötte az egér célkeresztté válik (.xhair), kattintásra a pontok szétugranak. */
 .slot {
   position: relative;
