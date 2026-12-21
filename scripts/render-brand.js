@@ -1,4 +1,4 @@
-// A 2026. decemberi arculat képei egy helyről (a logó: scripts/brand/soldier.js, a paletta: scripts/brand/brand.js):
+// A 2026. decemberi arculat képei egy helyről (a logó: scripts/brand/crosshair.js, a paletta: scripts/brand/brand.js):
 //   node scripts/render-brand.js [cél …]
 // Cél nélkül mindet elkészíti. A célok:
 //   panels         – a panelek fejlécei (3072×1200) a src/assets/panels/ mappába: ticket-banner.png,
@@ -7,19 +7,19 @@
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
 //   avatar         – a bot profilképe (1024×1024): assets/branding/bot-avatar.png
 //   web            – a weboldal ikonjai: website/public/img/favicon-64.png, logo-96.png és apple-touch-icon.png
-// A szerverikont (animált GIF) a scripts/render-logo.js rajzolja.
+// A szerverikont, a bannereket és a logófájlokat (a célkereszt, 2026-12-21) a scripts/render-crosshair.js rajzolja.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren. A kimenet determinisztikus.
 //
 // A panelbanner sablonja mindhárom panelen ugyanaz, csak a cím és az alcím változik: sötét alap halvány ráccsal,
-// három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a logó (a lövész),
+// három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a logó (a célkereszt),
 // balra a „CS2 HUN” felső sor, a cím (Saira Condensed) és az alcím, lent a cím és a meghívó. Hivatalos CS2-kép
 // (ügynök, logó) nincs rajta.
 const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas } = require('@napi-rs/canvas');
 const { ASSET_DIR, COLORS, SLANT, roundRect, registerFonts } = require('./brand/brand');
-const { drawSoldier } = require('./brand/soldier');
+const { drawCrosshair, CROSS_REACH } = require('./brand/crosshair');
 
 const WEB_IMG = path.join(__dirname, '..', 'website', 'public', 'img');
 // A bot által küldött képek a src/ alá kerülnek: a telepítés csak a src/ mappát viszi fel a szerverre.
@@ -31,10 +31,10 @@ const PANELS = {
   szabalyzat: { title: 'SZABÁLYZAT', words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'], output: 'szabalyzat-banner.png' },
 };
 
-// A logó (térdelő lövész) középre igazítva: az alak befoglaló doboza a 200-as négyzetben x 18–178, y 17–183, a közepe
-// tehát (98, 100). (cx, cy) a doboz közepe a célon, size a 200-as négyzet mérete.
-function soldierAt(ctx, cx, cy, size, opts = {}) {
-  drawSoldier(ctx, cx - (98 / 200) * size, cy - (100 / 200) * size, size, opts);
+// A logó (a trikolór célkereszt, 2026-12-21 óta; addig a térdelő lövész volt) a (cx, cy) középpel, a szárak vége a
+// középtől reach pixelre. opts: a drawCrosshair beállításai (colors, outline).
+function markAt(ctx, cx, cy, reach, opts = {}) {
+  drawCrosshair(ctx, cx, cy, (512 * reach) / CROSS_REACH, opts);
 }
 
 const saira = (size) => `900 ${size}px "Saira Condensed"`;
@@ -130,7 +130,13 @@ function renderPanel(preset) {
   grid(ctx, W, H, 48);
   vignette(ctx, W, H);
   bands(ctx, 900, H, 46, 64);
-  soldierAt(ctx, 1330, H / 2, 430, { pixelRatio: SCALE });
+  // A célkereszt mögött halvány fénymag, hogy a sötét panelen kiváljon.
+  const glow = ctx.createRadialGradient(1345, H / 2, 0, 1345, H / 2, 260);
+  glow.addColorStop(0, 'rgba(220,228,245,0.10)');
+  glow.addColorStop(1, 'rgba(220,228,245,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(1085, 0, W - 1085, H);
+  markAt(ctx, 1345, H / 2, 148);
 
   const left = 96;
   ctx.textBaseline = 'alphabetic';
@@ -269,8 +275,8 @@ function renderServerBanner() {
 }
 
 function renderAvatar() {
-  // A bot profilképe: piros alapon a lövész sötéten, a középső sáv fehér, hogy a tagok a szerver ikonjától
-  // megkülönböztessék.
+  // A bot profilképe: piros alapon a célkereszt, a függőleges szárak sötéten, a vízszintesek és a pont fehéren, hogy a
+  // tagok a szerver ikonjától (sötét alapon a trikolór célkereszt) megkülönböztessék.
   const S = 1024;
   const canvas = createCanvas(S, S);
   const ctx = canvas.getContext('2d');
@@ -280,11 +286,11 @@ function renderAvatar() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
   const dark = '#0e0e12';
-  soldierAt(ctx, S / 2, S / 2, 840, { colors: { red: dark, white: '#ffffff', green: dark } });
+  markAt(ctx, S / 2, S / 2, S * 0.4, { colors: { top: dark, bottom: dark, side: '#ffffff', dot: '#ffffff' }, outline: null });
   return canvas;
 }
 
-// Kis ikon a weboldalnak: lekerekített sötét négyzet, benne a lövész (szinte kitölti, hogy kicsiben is olvasható legyen).
+// Kis ikon a weboldalnak: lekerekített sötét négyzet, benne a célkereszt (szinte kitölti, hogy kicsiben is olvasható legyen).
 function renderWebIcon(size, { rounded = true } = {}) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
@@ -296,7 +302,7 @@ function renderWebIcon(size, { rounded = true } = {}) {
     ctx.fillStyle = COLORS.panel;
     ctx.fillRect(0, 0, size, size);
   }
-  soldierAt(ctx, size / 2, size / 2, size * 1.04);
+  markAt(ctx, size / 2, size / 2, size * 0.42, { outline: null });
   return canvas;
 }
 

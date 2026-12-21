@@ -1,7 +1,8 @@
 // A CS2 HUN arculatának közös része a képelőállító szkripteknek: a paletta, a dőlés (SLANT), a betűk és a korábbi jel.
 // Az új jel (2026-12-21, a tulajdonos választása) a trikolór célkereszt: scripts/brand/crosshair.js, a képei
-// scripts/render-crosshair.js. A bot profilképe, a panelbannerek és a weboldal ikonjai egyelőre a korábbi logóval, a
-// térdelő lövésszel készülnek (scripts/brand/soldier.js; scripts/render-logo.js, scripts/render-brand.js).
+// scripts/render-crosshair.js; a bot profilképe, a panelbannerek és a weboldal ikonjai is ezzel készülnek
+// (scripts/render-brand.js). A korábbi logó, a térdelő lövész (scripts/brand/soldier.js) már csak a régi
+// szerverikonokon (scripts/render-logo.js, a karácsonyi és a zászlós ikonok) van.
 // Ha egy szín változik, itt kell, utána a képelőállító szkripteket újra kell futtatni.
 //
 // A korábbi jel (2026-12-18, „trikolór H”; ma egyik kép sem használja, a drawMark megmaradt): két ferde szár (bal piros, jobb zöld) és köztük a fehér keresztléc, mind a weboldal „pengéjének” dőlésével

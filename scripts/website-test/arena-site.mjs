@@ -220,7 +220,7 @@ section('Játékosprofilok (/api/arena/profiles, /jatekos/<slug>)');
   check('P7 a név mindenhol kódolva (nincs beinjektált szkript)', !html.includes('<script>alert') && html.includes('id="p-name" data-p-name>Anna &lt;script&gt;'));
   check('P8 saját kanonikus cím és megosztási cím', html.includes(`<link rel="canonical" href="https://cs2hun.hu/jatekos/${SLUG_A}">`)
     && html.includes(`<meta property="og:url" content="https://cs2hun.hu/jatekos/${SLUG_A}">`));
-  check('P9 saját kép még nincs: az 1v1 oldal általános képe', html.includes('<meta property="og:image" content="https://cs2hun.hu/img/og-1v1-4.jpg">'));
+  check('P9 saját kép még nincs: az 1v1 oldal általános képe', html.includes('<meta property="og:image" content="https://cs2hun.hu/img/og-1v1-5.jpg">'));
   check('P10 a leírásban a helyezés', html.includes('#1 / 2 a toplistán'));
   const attr = /data-profile="([^"]*)"/.exec(html)?.[1] ?? '';
   let parsed = null;
@@ -297,7 +297,7 @@ section('Megosztási kép (/api/arena/card, /og/jatekos/<slug>.jpg)');
   check('K6 a kép: image/jpeg, a feltöltött bájtok', image.status === 200 && image.headers.get('content-type') === 'image/jpeg'
     && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.length === 10);
   const none = await og.onRequestGet({ request: request(`/og/jatekos/${SLUG_B}.jpg`), params: { file: `${SLUG_B}.jpg` }, env, waitUntil });
-  check('K7 kép nélküli profil: átirányítás az általános képre', none.status === 302 && none.headers.get('location') === `${ORIGIN}/img/og-1v1-4.jpg`);
+  check('K7 kép nélküli profil: átirányítás az általános képre', none.status === 302 && none.headers.get('location') === `${ORIGIN}/img/og-1v1-5.jpg`);
   const wrong = await og.onRequestGet({ request: request('/og/jatekos/x.png'), params: { file: 'x.png' }, env, waitUntil });
   check('K8 hibás fájlnév: 404', wrong.status === 404);
 }

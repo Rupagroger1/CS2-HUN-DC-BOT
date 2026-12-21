@@ -274,7 +274,7 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-5.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-6.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
@@ -282,7 +282,7 @@ const html = `<!doctype html>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-5.jpg">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-6.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN | Parancsok – „A bot parancsai.” felirat nagy perjellel, a ferde piros penge mögött fekete-fehér CS2-füstben">
 
   <script type="application/ld+json">
