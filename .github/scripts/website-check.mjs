@@ -2,7 +2,7 @@
 //   * minden JSON-LD blokk érvényes JSON
 //   * nincs beágyazott stílus / script (a szigorú CSP miatt tiltott): style="...", <style>, <script> src nélkül (a JSON-LD kivétel)
 //   * minden helyi hivatkozás (href / src) létező fájlra, oldalra vagy függvényre mutat
-//   * a CSS/JS hivatkozások ?v= ujjlenyomata naprakész (ugyanaz, mint a website/scripts/stamp-assets.mjs --check)
+//   * a CSS/JS (és az /img mappa képeire mutató) hivatkozások ?v= ujjlenyomata naprakész (ugyanaz, mint a website/scripts/stamp-assets.mjs --check)
 //   * az oldalak közös része (felső sáv, lábléc, ikonok) naprakész (ugyanaz, mint a website/scripts/build-layout.mjs --check)
 //   * a játékosprofil függvényének tartalék CSP-je (website/lib/arenaApi.js: FALLBACK_CSP) ugyanaz, mint a _headers-é
 // Használat: node .github/scripts/website-check.mjs [website-mappa]   (alapból: website)
@@ -87,7 +87,7 @@ try {
 } catch (error) {
   problems.push(`ujjlenyomat-ellenőrzés: ${error.message}`);
 }
-for (const name of staleStamps) problems.push(`public/${name}: elavult vagy hiányzó ?v= ujjlenyomat egy CSS/JS hivatkozásban`);
+for (const name of staleStamps) problems.push(`public/${name}: elavult vagy hiányzó ?v= ujjlenyomat egy CSS/JS/kép hivatkozásban`);
 
 // A közös felső sáv, lábléc és ikonkészlet (website/scripts/layout.mjs) minden kézzel szerkesztett oldalon ugyanaz legyen.
 const layoutScript = resolve(root, 'scripts', 'build-layout.mjs');
