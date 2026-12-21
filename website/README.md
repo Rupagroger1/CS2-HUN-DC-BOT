@@ -365,7 +365,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   `scripts/build-commands.mjs`-ben, a rövid linkekét a `scripts/build-shortlinks.mjs` táblázatában, a saját kép nélküli
   játékosprofilokét a `lib/arenaApi.js`-ben és a `functions/og/jatekos/[file].js`-ben. A használt fájlnevek a `render-og.mjs`
   `PAGES` táblázatában vannak. A bot Discordra kitett ELO-magyarázata a kép másolatát használja
-  (`src/assets/arena/elo-guide-banner.jpg`; még a régi kép: cseréje után a bot a kártyát újra kiküldi). A
+  (`src/assets/arena/elo-guide-banner.jpg`; új kép után ezt is másold át, a bot ilyenkor a kártyát újra kiküldi). A
   `#horgony` utáni rész a megosztásnál nem számít (a Discord nem kapja meg), ezért például a `cs2hun.hu/kozosseg#bot` a
   Community oldal képét mutatja – a szekciókhoz ezért vannak rövid linkek.
 - **Toplisták** (`/toplista`, `public/toplista.html` + `toplista.css`; 2026. november, a tulajdonos kérésére): a két toplista
