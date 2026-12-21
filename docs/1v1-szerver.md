@@ -1580,7 +1580,7 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
   és a párbajnapló megmaradnak, de a profil ELO-görbéje és „legutóbbi párbajai” a nullázástól számítanak (az ideje az
   `app_state` `arena_manual_reset:<szerver>` kulcsában, induláskor visszatöltődik). A játékszerver a következő
   frissítéskor (30 mp) már 0-t mutat.
-- **`/admin arena jatekos-nullazas <játékos> [figyelmeztetes] [indok]`** (főadmin; 2026-12-21, csalás miatt): egy
+- **`/admin arena jatekos-nullazas <játékos> [figyelmeztetes] [indok]`** (admin; 2026-12-21, csalás miatt): egy
   játékos nullázása (`ArenaRatings.resetPlayer`). A játékos a listából választható (keres a játékbeli és a Discord-névre és
   a SteamID-re), vagy a pontos neve is beírható. Megerősítés után, előtte adatbázis-mentéssel: 0 ELO, 0 legjobb ELO, 0–0,
   Silver I, a rejtett tudásértéke is újraindul (különben a felzárkózás visszahúzná), és a futó szezonban vívott pontot
