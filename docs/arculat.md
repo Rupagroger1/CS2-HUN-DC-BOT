@@ -21,10 +21,12 @@ nem kell betűkészlet.
 A rajza egy helyen van: `scripts/brand/crosshair.js`; a képek: `node scripts/render-crosshair.js`
 (`assets/branding/celkereszt/`). Az ikon animációjában a hármas sorozatra a szárak szétnyílnak és a kereszt felrúg
 (mint a játékban), a villanások bevilágítják a füstöt, utána fémes csillanás fut végig. A banneren a tulajdonos
-kérésére nincs rajta a célkereszt (a Discord mindenhol mellé teszi az ikont): csak a „CS2 // HUN” felirat és alatta a
-CS2HUN.HU (nagy, világos betűkkel, hogy a kis bannerképen is olvasható legyen). A felirat a közép alatt van, mert a
-csatornalista tetején a Discord a szerver nevét a banner felső részére írja. A háttér füst, bal felülről piros, jobb alulról zöld fénynyaláb, felszálló szikrák; a sorozatra a felirat
-három perjele villan fel egymás után (piros, fehér, zöld), utána csillanás. Minden lényeges a középső sávban van, mert
+kérésére nincs rajta a célkereszt (a Discord mindenhol mellé teszi az ikont), és 2026-12-21 óta a „CS2 // HUN” felirat
+sem: csak a weboldal címe, CS2HUN.HU, a logó betűjével (Saira Condensed Black, dőlve), nagyban, a „.HU” pirossal. Így a
+kis bannerképen is jól olvasható. A felirat a közép alatt van, mert a csatornalista tetején a Discord a szerver nevét a
+banner felső részére írja. A háttér füst, bal felülről piros, jobb alulról zöld fénynyaláb, felszálló szikrák; a
+sorozatra a felirat három része villan fel egymás után (CS2, HUN, .HU; mögöttük piros, fehér, zöld izzás), utána
+csillanás. Minden lényeges a középső sávban van, mert
 a Discord a felfedezés kártyáján a bal alsó sarkot az ikonnal, a jobb felsőt a nagyítás gombjával takarja, a
 profil-előugró ablak pedig csak a középső sávot mutatja. A GIF-ek első kockája nyugodt (a listákban ez látszik). A füst csak minden ötödik kockán lép
 (a banneren; az ikonon minden másodikon): a lassú, lágy füstön ez nem látszik, a banner GIF viszont így 5 MB alatt marad
@@ -35,8 +37,8 @@ kép készült. Ugyanezt a képet a felfedezés / keresés kártyája és a szer
 profilkártya a középső 5:2-es sávját, a meghívó-előnézet ennél is keskenyebb, kb. 4,2:1-es csíkot, és mindegyiken az ikon a
 bal alsó részre lóg. A csatornalista bannerén ezért a „C”-t az ikon takarta, a CS2HUN.HU pedig levágódott. Az első
 profilbanneren a felirat kicsi volt és jobbra tolva állt: a meghívóban ez jó volt, de a felfedezés és a szerverkártya
-kisképén elveszett. Most a felirat vízszintesen középen van, a 960×540-es rácson 104 px magas betűkkel, a 195–299. sorban:
-így a kártyákon nagy és hangsúlyos, a meghívó-előnézet csíkjába is belefér, és az ikon fölött marad (az a 309. sortól,
+kisképén elveszett. Most itt is csak a CS2HUN.HU van, vízszintesen középen, a 960×540-es rácson 100 px magas betűkkel, a
+198–298. sorban: így a kártyákon nagy és hangsúlyos, a meghívó-előnézet csíkjába is belefér, és az ikon fölött marad (az a 309. sortól,
 a szélesség ~28%-áig takar). A tulajdonos kérésére ez állókép („nem kell animált legyen”), nagy felbontásban (2560×1440)
 és élesen: a füst nem egy kis textúrából nagyítódik, hanem teljes felbontásban, több zajszinttel készül.
 
@@ -103,8 +105,8 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | --- | --- | --- |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
-| **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a felirat: füst, fénynyalábok, szikrák, a perjelek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
-| **Célkereszt:** a szerverprofil bannere (állókép, 2560×1440, éles, teljes felbontású füsttel; a felirat középen, a meghívó-előnézet csíkjában, az ikon fölött) | `assets/branding/celkereszt/profil-banner.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** a szerverprofil bannere (állókép, 2560×1440, éles, teljes felbontású füsttel; csak a CS2HUN.HU felirat, középen, a meghívó-előnézet csíkjában, az ikon fölött) | `assets/branding/celkereszt/profil-banner.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** a meghívó háttere (1920×1080, felirat nélkül, a szétnyílt célkereszt keretezi a meghívókártyát) | `assets/branding/celkereszt/meghivo-hatter.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |

@@ -17,7 +17,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { createCanvas } = require('@napi-rs/canvas');
+const { createCanvas, Path2D } = require('@napi-rs/canvas');
 const { ASSET_DIR, COLORS, SLANT, registerFonts } = require('./brand/brand');
 const X = require('./brand/crosshair');
 
@@ -366,12 +366,11 @@ function iconScene() {
 // A Discord a bannert több helyen mást-mást mutat belőle: a profil-előugró ablak a középső sávját, a felfedezés
 // kártyáján a bal alsó sarkot az ikon, a jobb felsőt a nagyítás gombja takarja. Ezért minden lényeges a középső
 // sávban van, a két sarokban csak háttér. A célkereszt a tulajdonos kérésére nincs a banneren (az ikon mindenhol
-// mellette van): csak a „CS2 // HUN” felirat és alatta a weboldal címe. A csatornalista tetején a Discord a szerver
-// nevét a banner felső negyedére írja, ezért a felirat a közép alatt van (CENTER_Y: a nagybetűk közepe), a cím
-// (SITE) pedig elég nagy, hogy a kis bannerképen is olvasható legyen.
+// mellette van), és felirat is csak egy: a weboldal címe, CS2HUN.HU, a logó betűjével, nagyban. A csatornalista
+// tetején a Discord a szerver nevét a banner felső negyedére írja, ezért a felirat a közép alatt van (CENTER_Y: a
+// nagybetűk közepe).
 const BANNER = {
-  W: 960, H: 540, FRAMES: 80, SMOKE_STEP: 5, SHOTS: [30, 33, 36], SHEEN: [48, 68], CAP: 136, CENTER_Y: 278,
-  SITE: { size: 38, spacing: 11, gap: 64 },
+  W: 960, H: 540, FRAMES: 80, SMOKE_STEP: 5, SHOTS: [30, 33, 36], SHEEN: [48, 68], CAP: 116, CENTER_Y: 300,
 };
 
 // A szerverprofil bannere: ugyanaz a jelenet, más elrendezéssel. Ezt a képet a Discord sok helyen, más-más vágással
@@ -380,27 +379,27 @@ const BANNER = {
 //   - a profilkártyán a középső 5:2-es sávot;
 //   - a csevegésbe küldött meghívó előnézetén egy kb. 4,2:1-es csíkot (a tulajdonos képernyőképein a 188–419. és a
 //     167–385. sor látszott), ahol az ikon a csík alsó felét takarja a szélesség ~28%-áig (a 309. sortól lefelé).
-// Ezért a felirat vízszintesen középen van (a kártyákon így nagy és hangsúlyos), a 195–299. sorban, vagyis a meghívó-
-// előnézet ikonja fölött; a cím alatta középen, ahol az ikon már nem ér el. A tulajdonos kérésére állókép (nem kell
-// animálni), nagy felbontásban és élesen: STILL a kimenet nagyítása (960×540 · 8/3 = 2560×1440), a füst ekkora
-// textúrából készül.
-const PROFILE = {
-  ...BANNER, CAP: 104, CENTER_Y: 247, CENTER_X: 480, STILL: 8 / 3,
-  SITE: { size: 28, spacing: 9, gap: 48 },
-};
+// Ezért a felirat vízszintesen középen van (a kártyákon így nagy és hangsúlyos), a 198–298. sorban, vagyis a meghívó-
+// előnézet csíkjában, az ikon fölött. A tulajdonos kérésére állókép (nem kell animálni), nagy felbontásban és élesen:
+// STILL a kimenet nagyítása (960×540 · 8/3 = 2560×1440), a füst ekkora textúrából készül.
+const PROFILE = { ...BANNER, CAP: 100, CENTER_Y: 248, CENTER_X: 480, STILL: 8 / 3 };
 
 function bannerScene(cfg = BANNER) {
   const { W, H, CAP } = cfg;
   const cy = cfg.CENTER_Y;
   const cx = cfg.CENTER_X ?? W / 2;
-  const wordW = X.wordmarkWidth(CAP);
-  const word = { x: cx - wordW / 2, baseline: cy + CAP / 2 };
-  // A három perjel (piros, fehér, zöld) a felirat saját koordinátáiban és a képen: a sorozat lövésenként egyet villant.
-  const slashes = X.wordmarkShapes(CAP).shapes.filter((sh) => sh.pts).map((sh) => {
-    const [mx, my] = sh.pts.reduce(([ax, ay], [x, y]) => [ax + x / 4, ay + y / 4], [0, 0]);
-    return { key: sh.key, pts: sh.pts, x: word.x + mx - SLANT * my, y: word.baseline + my };
+  const word = { x: cx - X.wordmarkWidth(CAP, X.SITEMARK) / 2, baseline: cy + CAP / 2 };
+  // A felirat három része (CS2, HUN, .HU): a körvonaluk a felirat saját koordinátáiban (dőlés előtt), a közepük a
+  // képen. A sorozat lövésenként egyet villant, balról jobbra, a két fénynyaláb színeivel: piros, fehér, zöld.
+  const { shapes } = X.wordmarkShapes(CAP, X.SITEMARK);
+  const GLOW = [COLORS.red, '#ffe6c8', COLORS.green];
+  const parts = X.SITEMARK.map((_, i) => {
+    const own = shapes.filter((sh) => sh.part === i);
+    const path = new Path2D();
+    own.forEach((sh) => path.addPath(new Path2D(sh.d)));
+    const mid = (Math.min(...own.map((sh) => sh.x0)) + Math.max(...own.map((sh) => sh.x1))) / 2;
+    return { path, glow: GLOW[i], x: word.x + mid + (SLANT * CAP) / 2, y: cy };
   });
-  const flashAt = slashes[1];
 
   const profile = (y) => 0.55 + 0.45 * smooth(0.05, 0.95, y);
   const tex = [
@@ -425,12 +424,12 @@ function bannerScene(cfg = BANNER) {
   const map = lightMap(W, H, lights);
   // A nyalábok közvetlen fénye (füst nélkül is látszik, halványan).
   const direct = lightMap(W, H, lights.slice(0, 2));
-  const flashMap = lightMap(W, H, [{ x: flashAt.x, y: flashAt.y, r: W * 0.38, color: '#ffe0b8', a: 1 }]);
+  const flashMap = lightMap(W, H, [{ x: cx, y: cy, r: W * 0.38, color: '#ffe0b8', a: 1 }]);
   const embers = makeEmbers(42, W, H, 3, { rise: 0.8, minR: 1.1, maxR: 3.2 });
 
   return (ctx, t, scale) => {
     const frame = t * cfg.FRAMES;
-    // Lövésenként a saját perjele villan (0–1), az összeg világítja be a füstöt.
+    // Lövésenként a felirat egy része villan (0–1), az összeg világítja be a füstöt.
     const pulses = cfg.SHOTS.map((s) => (frame >= s ? Math.exp(-(frame - s) / 1.2) : 0));
     const flash = Math.min(1.4, pulses.reduce((a, v) => a + v, 0));
     const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.75);
@@ -448,59 +447,40 @@ function bannerScene(cfg = BANNER) {
     litSmoke(ctx, W, H, scale, tex, ts, 110, map, 0.95);
     if (flash > 0.02) litSmoke(ctx, W, H, scale, tex, ts, 110, flashMap, 0.7 * flash);
 
-    // A felirat mögötti fénymag; lövéskor a villanó perjel mögött a saját színében izzik, és vízszintes becsillanás fut.
+    // A felirat mögötti fénymag; lövéskor a villanó rész mögött a saját színében izzik, és vízszintes becsillanás fut.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     radial(ctx, cx, cy, W * 0.34, '#dfe6f5', 0.07);
-    slashes.forEach((sl, i) => {
-      if (pulses[i] > 0.01) radial(ctx, sl.x, sl.y, W * 0.2, sl.key === 'white' ? '#ffe6c8' : COLORS[sl.key], 0.55 * pulses[i]);
+    parts.forEach((pt, i) => {
+      if (pulses[i] > 0.01) radial(ctx, pt.x, pt.y, W * 0.2, pt.glow, 0.55 * pulses[i]);
     });
     ctx.restore();
-    slashes.forEach((sl, i) => streak(ctx, sl.x, sl.y, W * 0.42, 1.6, '#e6eeff', 0.6 * pulses[i]));
+    parts.forEach((pt, i) => streak(ctx, pt.x, pt.y, W * 0.42, 1.6, '#e6eeff', 0.6 * pulses[i]));
 
     drawEmbers(ctx, embers, t, 0.6 * flash);
     vignette(ctx, W, H, cx, cy, W * 0.3, W * 0.75, 0.6);
 
-    // A felirat, alatta lágy árnyék, hogy a fényekből kiváljon; a villanó perjel kifehéredik, utána csillanás.
+    // A felirat, alatta lágy árnyék, hogy a fényekből kiváljon; a villanó rész kifehéredik, utána csillanás.
     const p = (frame - cfg.SHEEN[0]) / (cfg.SHEEN[1] - cfg.SHEEN[0]);
     withShadow(ctx, W, H, scale, 26, 0.75, (l) => {
       X.drawWordmark(l, word.x, word.baseline, CAP, {
+        parts: X.SITEMARK,
         paint: (c, width) => {
           c.save();
           c.globalCompositeOperation = 'source-atop';
-          slashes.forEach((sl, i) => {
+          parts.forEach((pt, i) => {
             if (pulses[i] <= 0.01) return;
             c.fillStyle = `rgba(255,255,255,${0.5 * Math.min(1, pulses[i])})`;
-            c.beginPath();
-            sl.pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
-            c.closePath();
-            c.fill();
+            c.fill(pt.path);
           });
           c.restore();
           sheen(c, p, 0, width + CAP * 0.3, -CAP, 0, 0.8);
         },
       });
     });
-
-    // Alatta a weboldal címe, ritkított betűkkel.
-    const text = 'CS2HUN.HU';
-    ctx.save();
-    const { size, spacing, gap } = cfg.SITE;
-    ctx.font = `800 ${size}px Inter`;
-    const widths = [...text].map((ch) => ctx.measureText(ch).width);
-    const total = widths.reduce((a, v) => a + v, 0) + spacing * (text.length - 1);
-    let x = cx - total / 2;
-    const y = word.baseline + gap;
-    ctx.shadowColor = 'rgba(0,0,0,0.9)';
-    ctx.shadowBlur = 12 * scale;
-    [...text].forEach((ch, i) => {
-      ctx.fillStyle = i >= 6 ? COLORS.red : '#e9edf3';
-      ctx.fillText(ch, x, y);
-      x += widths[i] + spacing;
-    });
-    ctx.restore();
   };
 }
+
 
 // --- Meghívó háttere (1920×1080, állókép) --------------------------------------------------------------------------
 

@@ -83,13 +83,22 @@ const WORDMARK = [
 ];
 const WORD = { tracking: -14, slashW: 0.12, slashGap: 0.055, slashLean: 0.8, slashBefore: 0.025, slashAfter: 0.182 };
 
+// A weboldal címe ugyanezzel a betűvel: a bannereken a tulajdonos kérésére csak ez szerepel. Három része a lövés-
+// sorozat három villanása (a „.HU” piros, mint a weboldal címében mindenhol).
+const SITEMARK = [
+  { text: 'CS2', key: 'text' },
+  { text: 'HUN', key: 'text' },
+  { text: '.HU', key: 'red' },
+];
+
 // A felirat alakzatai dőlés előtt: (0, 0) az alapvonal bal vége, cap a nagybetű-magasság. A dőlést a rajzoló adja
 // hozzá (x' = x − SLANT·y). Visszaad: { shapes: [{ d, key, pts? }], width }. A key: 'text', 'red', 'white', 'green';
-// a perjeleknél a pts a négy sarokpont (dőlés előtt).
-function wordmarkShapes(cap) {
+// a perjeleknél a pts a négy sarokpont (dőlés előtt). parts: a felirat részei (alapból a CS2//HUN); a betűk a
+// részük sorszámát (part) és a vízszintes helyüket (x0…x1, a betű előrelépésével) is megkapják.
+function wordmarkShapes(cap, parts = WORDMARK) {
   const shapes = [];
   let x = 0;
-  for (const part of WORDMARK) {
+  for (const [pi, part] of parts.entries()) {
     if (part.slash) {
       const w = cap * WORD.slashW;
       const g = cap * WORD.slashGap;
@@ -105,7 +114,7 @@ function wordmarkShapes(cap) {
     }
     for (const ch of part.text) {
       const g = glyph(ch, x, 0, cap);
-      shapes.push({ key: part.key, d: g.d });
+      shapes.push({ key: part.key, d: g.d, part: pi, x0: x, x1: x + g.advance });
       x += g.advance + (WORD.tracking * cap) / 688;
     }
   }
@@ -113,18 +122,18 @@ function wordmarkShapes(cap) {
 }
 
 // A felirat szélessége a dőléssel együtt (a jobb felső sarok a dőlés miatt cap·SLANT-tal kijjebb van).
-function wordmarkWidth(cap) {
-  return wordmarkShapes(cap).width + SLANT * cap;
+function wordmarkWidth(cap, parts = WORDMARK) {
+  return wordmarkShapes(cap, parts).width + SLANT * cap;
 }
 
 const WORD_COLORS = { text: COLORS.white, red: COLORS.red, white: COLORS.white, green: COLORS.green };
 
 // A felirat a vásznon: (x, baseline) a bal alsó sarok. colors: a négy szín felülírása; a text lehet színátmenet is
 // (CanvasGradient, a felirat saját koordinátáiban: 0…width, −cap…0). paint(ctx, width): a kitöltés után, a betűk
-// vágásában fut (csillanás).
-function drawWordmark(ctx, x, baseline, cap, { colors = {}, paint = null } = {}) {
+// vágásában fut (csillanás). parts: mint a wordmarkShapes-nél.
+function drawWordmark(ctx, x, baseline, cap, { colors = {}, paint = null, parts = WORDMARK } = {}) {
   const fills = { ...WORD_COLORS, ...colors };
-  const { shapes, width } = wordmarkShapes(cap);
+  const { shapes, width } = wordmarkShapes(cap, parts);
   ctx.save();
   ctx.translate(x, baseline);
   ctx.transform(1, 0, -SLANT, 1, 0, 0);
@@ -179,6 +188,6 @@ function lockupLayout(cap) {
 
 module.exports = {
   CROSS, CROSS_REACH, MARK_COLORS, crossRects, drawCrosshair, crosshairSvg,
-  WORDMARK, wordmarkShapes, wordmarkWidth, drawWordmark, wordmarkSvg,
+  WORDMARK, SITEMARK, wordmarkShapes, wordmarkWidth, drawWordmark, wordmarkSvg,
   LOCKUP, lockupLayout,
 };
