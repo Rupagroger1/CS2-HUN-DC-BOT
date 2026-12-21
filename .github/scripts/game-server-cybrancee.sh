@@ -2689,7 +2689,7 @@ test_mode_own() {
   for name in $names; do
     rename_path "${CSS_DIR}/plugins" "$name" "disabled/${name}"
   done
-  mark="$(css_log_mark)"
+  mark="$(test_mode_mark)"
   restart_and_verify
   test_mode_loaded "$mark"
 }
@@ -2719,18 +2719,32 @@ test_mode_restore() {
   if (( ${#missing[@]} > 0 )); then
     echo "::warning::Nem volt a plugins/disabled mappában: ${missing[*]} (ezt az install-addons teszi fel újra)."
   fi
-  mark="$(css_log_mark)"
+  mark="$(test_mode_mark)"
   restart_and_verify
   test_mode_loaded "$mark"
 }
 
-# Melyik plugin töltődött be az újraindítás után: a CounterStrikeSharp naplójának „Finished loading plugin” sorai a
-# jelölő (css_log_mark, az újraindítás előtt) utánról.
+# A CounterStrikeSharp két naplót ír (log-all… és log-cssharp…), és a legutóbb írt nem mindig ugyanaz: a plugin-sorok a
+# log-all…-ban vannak, ezért a jelölő és a kiolvasás is azt nézi (2026-12-21: a jelölő a log-cssharp…-ra esett, a
+# kiolvasás a log-all…-ra, és az egész napi betöltések látszottak). Ha nincs log-all…, a legutóbbi napló.
+newest_all_log() {
+  api GET "${API}/files/list?directory=$(uri "$css_log_dir")" 2>/dev/null \
+    | jq -r '[.data[].attributes | select(.is_file)] | sort_by(.modified_at) | ([.[] | select(.name | startswith("log-all"))] | last) // last | .name // empty' 2>/dev/null || true
+}
+
+test_mode_mark() {
+  local name
+  name="$(newest_all_log)"
+  [[ -n "$name" ]] || { printf '\t0'; return 0; }
+  printf '%s\t%s' "$name" "$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null | grep -c '' || true)"
+}
+
+# Melyik plugin töltődött be az újraindítás után: a log-all… napló „Finished loading plugin” sorai a jelölő
+# (test_mode_mark, az újraindítás előtt) utánról; ha közben új nap (új fájl) kezdődött, az egész új fájl.
 test_mode_loaded() {
-  local mark="$1" newest name content loaded
-  newest="$(newest_css_log)"
-  name="${newest%%$'\t'*}"
-  [[ -n "$name" && "$name" != "null" ]] || return 0
+  local mark="$1" name content loaded
+  name="$(newest_all_log)"
+  [[ -n "$name" ]] || return 0
   content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
   if [[ "${mark%%$'\t'*}" == "$name" ]]; then content="$(printf '%s\n' "$content" | tail -n "+$((${mark#*$'\t'} + 1))")"; fi
   loaded="$(sed -nE 's/.*Finished loading plugin ([A-Za-z0-9._-]+).*/\1/p' <<<"$content" | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
