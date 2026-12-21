@@ -1,11 +1,11 @@
 /* A főoldal (/) – 2026. decemberi áttervezés (a tulajdonos leírása alapján).
    Kéthasábos nyitó rész: balra a cím, a két fő gomb és a számok, jobbra két élő kártya (Közösség, 1v1 Aréna). Alatta
    „Ez a CS2 HUN.” (a márka három projektje), a támogatás-sáv és a záró felhívás. Csak sötét téma.
-   A színek ezen az oldalon a saját tokenjeiből jönnek (oklch); a közös részek (felső sáv, lábléc, gombok) is ezeket
-   kapják, mert a styles.css változóit itt, csak a főoldalra írjuk felül. A többi oldal változatlan.
+   A tartalom színei a saját tokenjeiből jönnek (oklch, a main-en). A felső sáv és a lábléc szándékosan a közös
+   (styles.css, scripts/layout.mjs) – a tulajdonos kérése, 2026-12-21: a fejléc minden oldalon egyforma legyen.
    Animáció csak transform és opacity (README, Akadásmentesség); folyamatosan nem fut semmi. */
 
-:root:has(> body.page-home) {
+.page-home main {
   --h-bg: oklch(0.13 0.006 285);
   --h-text: oklch(0.97 0.002 285);
   --h-card: oklch(0.175 0.007 285);
@@ -18,7 +18,7 @@
   --h-gold: oklch(0.87 0.13 90);
   --h-shadow: 0 12px 40px -12px oklch(0.6 0.225 22 / 70%);
 
-  /* A közös tokenek a főoldalon: a felső sáv, a menü, a lábléc és a gombok is az új színeket kapják. */
+  /* A közös tokenek a főoldal tartalmában (a felső sáv és a lábléc a többi oldaléval azonos marad). */
   --bg: var(--h-bg);
   --bg-2: var(--h-bg);
   --panel: var(--h-card);
@@ -36,14 +36,8 @@
   --red-fill-2: var(--h-red-2);
   --green: var(--h-green);
   --gold: var(--h-gold);
-  --container: 1280px;
-  --gutter: 16px;
-}
-
-@media (min-width: 640px) {
-  :root:has(> body.page-home) {
-    --gutter: 24px;
-  }
+  display: block;
+  background: var(--h-bg);
 }
 
 /* --- Közös elemek ------------------------------------------------------------------------------------------- */
@@ -62,7 +56,7 @@
   color: var(--h-red-2);
 }
 
-.page-home em {
+.page-home main em {
   font-style: normal;
   color: var(--h-red-2);
 }
@@ -198,206 +192,24 @@
   color: var(--h-text);
 }
 
-/* --- Felső sáv (csak a főoldalon) --------------------------------------------------------------------------- */
-
-.page-home .topbar {
-  position: sticky;
-  top: 0;
-  height: 64px;
-}
-
-.page-home .topbar::before {
-  opacity: 1;
-  background: oklch(0.13 0.006 285 / 80%);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--h-border);
-}
-
-.page-home .topbar__inner {
-  gap: 24px;
-}
-
-.page-home .brand__logo {
-  width: 36px;
-  height: 36px;
-}
-
-.page-home .brand__name {
-  font-size: 24px;
-  letter-spacing: 0.04em;
-}
-
-.page-home .brand__name b {
-  color: var(--h-red-2);
-}
-
-@media (min-width: 1024px) {
-  .page-home .nav {
-    gap: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .page-home .nav__link {
-    height: 36px;
-    padding: 0 12px;
-    font: 500 14px/1 var(--body);
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--h-mute);
-  }
-
-  .page-home .nav__link::before,
-  .page-home .nav__link::after {
-    display: none;
-  }
-
-  .page-home .nav__link:hover,
-  .page-home .nav__link:focus-visible {
-    color: var(--h-text);
-  }
-}
-
-/* Támogatás: keret nélkül, csak 1280px felett. */
-.page-home .support-btn {
-  width: auto;
-  padding: 0 8px;
-  border: 0;
-  font: 500 14px/1 var(--body);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--h-mute);
-}
-
-.page-home .support-btn:hover {
-  color: var(--h-text);
-}
-
-.page-home .support-btn::before {
-  display: none;
-}
-
-.page-home .support-btn__icon {
-  width: 16px;
-  height: 16px;
-  color: var(--h-red-2);
-}
-
-.page-home .support-btn__label {
-  display: inline;
-}
-
-@media (max-width: 1279px) {
-  .page-home .support-btn {
-    display: none;
-  }
-}
-
-/* Belépés: keretes, Steam-ikonnal, 640px felett (felirattal). */
-.page-home .account-btn {
-  width: auto;
-  padding: 0 14px 0 12px;
-  border-color: var(--h-border);
-  border-radius: 6px;
-  font: 500 14px/1 var(--body);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.page-home .account-btn.is-in {
-  width: auto;
-  padding: 0 10px 0 8px;
-}
-
-.page-home .account-btn__label {
-  display: inline;
-}
-
-.page-home .account-btn.is-in .account-btn__chev {
-  display: block;
-}
-
-@media (max-width: 639px) {
-  .page-home .account {
-    display: none;
-  }
-}
-
-.page-home .topbar__cta {
-  border-radius: 6px;
-  box-shadow: var(--h-shadow);
-}
-
-/* 1024px alatt: hamburger, jobbról becsúszó 288px-es panel a menüpontokkal és a Támogatással. */
-@media (max-width: 1023px) {
-  .js .page-home .nav {
-    inset: 0 0 0 auto;
-    width: 288px;
-    max-width: 100%;
-    padding: 80px 24px max(24px, env(safe-area-inset-bottom));
-    border-left: 1px solid var(--h-border);
-    background: var(--h-card);
-    box-shadow: 0 0 0 100vmax oklch(0 0 0 / 55%);
-    opacity: 1;
-    transform: translateX(100%);
-    transition: transform 0.3s var(--ease-out), visibility 0s 0.3s;
-  }
-
-  .js .page-home .topbar.is-open .nav {
-    transform: none;
-    transition: transform 0.3s var(--ease-out), visibility 0s;
-  }
-
-  .js .page-home .nav__link {
-    gap: 10px;
-    padding: 14px 0;
-    font: 600 20px/1.2 var(--display);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--h-text);
-    border-bottom: 1px solid var(--h-border);
-    opacity: 1;
-    transform: none;
-    transition: color 0.2s;
-  }
-
-  .js .page-home .nav__link:hover {
-    color: var(--h-red-2);
-  }
-
-  .js .page-home .nav__extra {
-    display: none;
-  }
-
-  .page-home .topbar.is-open .topbar__cta {
-    visibility: visible;
-  }
-
-  .page-home .menu-btn {
-    border-color: var(--h-border);
-    border-radius: 6px;
-  }
-}
-
 /* --- Nyitó rész ------------------------------------------------------------------------------------------- */
 
 .hh {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-block: 48px;
+  padding-block: calc(var(--nav-h) + 48px) 48px;
 }
 
 @media (min-width: 640px) {
   .hh {
-    padding-block: 64px;
+    padding-block: calc(var(--nav-h) + 64px) 64px;
   }
 }
 
 @media (min-width: 1024px) {
   .hh {
-    padding-block: 80px;
+    padding-block: calc(var(--nav-h) + 80px) 80px;
   }
 }
 
@@ -1062,7 +874,7 @@ a.htop__name:hover {
 
 /* --- Kikapcsolt mozgás -------------------------------------------------------------------------------------- */
 
-html[data-motion="off"] .page-home *,
+html[data-motion="off"] .page-home main *,
 html[data-calm="on"] .hbtn__arrow,
 html[data-calm="on"] .heco__go .icon {
   transition: none !important;
