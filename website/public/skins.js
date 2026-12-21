@@ -22,6 +22,8 @@
   const VIEW_KEY = 'cs2hun-skins-view';
   const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
   const DEFAULT_KNIFE = 'weapon_knife';
+  // A gyári kés képe a katalógus képtárából (a gyári kesztyűnek ott nincs képe: helyette „Gyári” felirat).
+  const DEFAULT_KNIFE_IMG = 'weapon_knife.png';
   const NEW_SKIN = { w: 0.01, s: 0, st: false };
   const WEAR_PRESETS = [['Gyári új', 0.01], ['Alig használt', 0.1], ['Terepen tesztelt', 0.25], ['Kopott', 0.41], ['Harcedzett', 0.6]];
   const WEAR_NAMES = [[0.07, 'Gyári új'], [0.15, 'Alig használt'], [0.38, 'Terepen tesztelt'], [0.45, 'Kopott'], [Infinity, 'Harcedzett']];
@@ -419,7 +421,7 @@
     button.setAttribute('aria-current', String(current && !query));
     const text = el('span', 'sk__item-text');
     text.append(el('b', '', label), el('span', '', sub));
-    button.append(picture(file, ''), text);
+    button.append(picture(file, 'Gyári'), text);
     button.addEventListener('click', () => {
       query = '';
       ui.search.value = '';
@@ -447,7 +449,7 @@
     const knifeName = get(key, 'knife');
     const knife = knifeName && knifeName !== DEFAULT_KNIFE ? index.knives.get(knifeName) : null;
     const [knifeSkin, knifeFile] = skinSummary(knife, knife ? getSkin(key, knife.d) : null);
-    nodes.push(navItem('Kés', knife ? `${knife.l.replace('★ ', '')} · ${knifeSkin}` : 'Gyári kés', knife ? knifeFile : '', Boolean(knife), { type: 'knife' }));
+    nodes.push(navItem('Kés', knife ? `${knife.l.replace('★ ', '')} · ${knifeSkin}` : 'Gyári kés', knife ? knifeFile : DEFAULT_KNIFE_IMG, Boolean(knife), { type: 'knife' }));
     const gloveDef = get(key, 'glove');
     const glove = gloveDef ? index.gloves.get(gloveDef) : null;
     const [gloveSkin, gloveFile] = skinSummary(glove, glove ? getSkin(key, glove.d) : null);
@@ -606,7 +608,7 @@
     head('Kés', `${knife ? `${knife.l} · ${skinSummary(knife, getSkin(key, knife.d))[0]}` : 'Gyári kés'} · ${sideNote()}`,
       differs((sideKey) => [get(sideKey, 'knife'), knife ? getSkin(sideKey, knife.d) : null]));
     const nodes = [el('h3', 'sk__sub', 'Késtípus')];
-    nodes.push(card({ file: '', imgLabel: 'Gyári', title: 'Gyári kés', sub: 'alapértelmezett', pressed: !knife, onSelect: () => setField('knife', DEFAULT_KNIFE) }));
+    nodes.push(card({ file: DEFAULT_KNIFE_IMG, imgLabel: 'Gyári', title: 'Gyári kés', sub: 'alapértelmezett', pressed: !knife, onSelect: () => setField('knife', DEFAULT_KNIFE) }));
     for (const item of catalog.knives) {
       nodes.push(card({
         file: item.img,

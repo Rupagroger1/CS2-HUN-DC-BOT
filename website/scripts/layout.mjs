@@ -4,8 +4,8 @@
 // node scripts/build-commands.mjs).
 //
 // Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', '1v1-toplista', '1v1-elo', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
-// 'kartya', 'parositas', 'jatekos' (a játékosprofil sablonja).
-// A két fő irány: Community (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
+// 'kartya', 'parositas', 'jatekos' (a játékosprofil sablonja), '404' (a nem létező címek oldala).
+// A két fő irány: Közösség (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 // A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
 // megszámolja, honnan jönnek a kattintások (a Discordon: /admin weboldal).
 
@@ -51,9 +51,6 @@ export function sprite() {
   ].join('\n');
 }
 
-// Az aréna oldalain (1v1, skinek) a fő gomb a szerverhez csatlakoztat, a többi oldalon a Discordra visz.
-const ARENA_PAGES = new Set(['1v1', '1v1-toplista', '1v1-elo', 'skins', 'jatekos']);
-
 // Az aloldalakon a menüben a szülőoldal kapja az aria-current jelölést (az 1v1 toplistáján és ELO-oldalán az „1v1 Aréna”).
 const PARENT = { '1v1-toplista': '1v1', '1v1-elo': '1v1' };
 
@@ -63,7 +60,7 @@ export const discordHref = (page, where) => `/discord?src=${page}-${where}`;
 // A menü: a két fő irány és a közös toplista, egy elválasztó után a gyakori aloldalak. key: ezen az oldalon
 // aria-current="page". A sorszám (idx) csak a telefonos (teljes képernyős) menüben látszik.
 const NAV = [
-  { label: 'Community', href: '/kozosseg', key: 'kozosseg', idx: '01' },
+  { label: 'Közösség', href: '/kozosseg', key: 'kozosseg', idx: '01' },
   { label: '1v1 Aréna', href: '/1v1', key: '1v1', idx: '02' },
   { label: 'Toplista', href: '/toplista', key: 'toplista', idx: '03', group: true },
   { label: 'Skinek', href: '/skins', key: 'skins' },
@@ -89,7 +86,6 @@ export function topbar(page) {
     const link = `        <a class="${cls}" href="${item.href}"${current(item, page)}>${idx}${item.label}${icon}</a>`;
     return item.group ? `${link}\n        <span class="nav__sep" aria-hidden="true"></span>` : link;
   }).join('\n');
-  const arena = ARENA_PAGES.has(page);
   // Közös Steam-belépés (site.js: setupAccount): kilépve „Belépés”, belépve a profilkép, a név és egy kis menü (Profilom,
   // Skinjeim, Kilépés). Szűkebb kijelzőn csak az ikon / a profilkép. A skinválasztón a saját belépőgombja van, ott nem kell.
   const account = page === 'skins' ? '' : `        <div class="account">
@@ -109,15 +105,9 @@ export function topbar(page) {
           ${ICON('heart', ' icon--fill support-btn__icon')}<span class="support-btn__label">Támogatás</span>
         </a>
 `;
-  const actions = arena
-    ? `        <a class="icon-btn topbar__discord" href="${discordHref(page, 'nav')}" rel="noopener" aria-label="Discord-szerver" title="Discord">
-          ${ICON('discord', ' icon--fill')}
-        </a>
-        <a class="btn btn--primary btn--sm topbar__cta" href="/1v1#csatlakozas" data-connect>
-          ${ICON('steam', ' icon--fill')}
-          <span class="btn__long">Csatlakozás</span><span class="btn__short">Játék</span>
-        </a>`
-    : `        <a class="btn btn--primary btn--sm topbar__cta" href="${discordHref(page, 'nav')}" rel="noopener">
+  // A fő gomb minden oldalon a Discordra visz (a tulajdonos döntése, 2026-12-21: a fejléc mindenhol egyforma). A szerverhez
+  // csatlakozás az aréna oldalain a nyitókép gombjával, máshol a telefonos menü alján érhető el.
+  const actions = `        <a class="btn btn--primary btn--sm topbar__cta" href="${discordHref(page, 'nav')}" rel="noopener">
           ${ICON('discord', ' icon--fill')}
           <span class="btn__long">Discord</span><span class="btn__short">Discord</span>
         </a>`;
@@ -147,7 +137,7 @@ ${support}${account}${actions}
 // A lábléc oszlopai. onPage: ha a link az adott oldalon belüli horgony, ott csak a #horgony kell.
 const FOOTER_COLUMNS = [
   {
-    title: 'Community',
+    title: 'Közösség',
     links: [
       { label: 'Discord-szerver', href: '/discord' },
       { label: 'A közösség', href: '/kozosseg', key: 'kozosseg' },

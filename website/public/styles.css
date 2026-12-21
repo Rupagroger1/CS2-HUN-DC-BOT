@@ -921,13 +921,6 @@ p {
   color: var(--mute);
 }
 
-@media (max-width: 420px) {
-  /* Szűk telefonon az aréna oldalain a Discord-ikon elfér a menüben (ott is van Discord gomb). */
-  .topbar__discord {
-    display: none;
-  }
-}
-
 /* ---------------------------------------------------------------------------------------------------
    Párbajfolyam (mint a játék killfeedje): győztes, fegyver, fejlövés, vesztes, ELO
    --------------------------------------------------------------------------------------------------- */
@@ -1733,10 +1726,6 @@ a.kf__name:hover {
     var(--smoke) center 30% / cover no-repeat;
   -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent);
   mask-image: linear-gradient(180deg, #000 10%, transparent);
-}
-
-.doc__inner {
-  max-width: calc(920px + var(--gutter) * 2);
 }
 
 .doc__crumbs,

@@ -377,7 +377,7 @@ if (errors.length) {
   process.exit(1);
 }
 if (checkOnly) {
-  console.log(`Rendben: ${shown.length} parancs (${hidden.size} rejtett), a Community oldal, az llms.txt és a sitemap naprakész.`);
+  console.log(`Rendben: ${shown.length} parancs (${hidden.size} rejtett), a Közösség oldal, az llms.txt és a sitemap naprakész.`);
 } else {
   fs.writeFileSync(path.join(site, 'public/parancsok.html'), stampHtml(html));
   console.log(`public/parancsok.html kész: ${shown.length} parancs, ${(html.length / 1024).toFixed(0)} kB.`);
