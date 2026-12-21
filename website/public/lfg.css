@@ -1,0 +1,417 @@
+/* ---------------------------------------------------------------------------------------------------
+   Élő csapatkeresések (Közösség és csapattárs-oldal, site.js: renderLfg): egy keresés egy sor, benne a csapat helyei
+   --------------------------------------------------------------------------------------------------- */
+
+.lfg-live__sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mute);
+}
+
+.lfg-live__list {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.lfg-live__list > :only-child {
+  grid-column: 1 / -1;
+}
+
+.lfg-live__list:empty {
+  display: none;
+}
+
+.lfg-live__note {
+  max-width: 76ch;
+  margin-top: 18px;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.lfg-card {
+  padding: clamp(18px, 2vw, 26px);
+}
+
+.lfg-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.lfg-card__mode {
+  font: 700 clamp(20px, 1.9vw, 26px)/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.lfg-card__need {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.lfg-card__count {
+  font: 700 clamp(20px, 1.9vw, 26px)/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.lfg-card__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lfg-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+
+.lfg-slot--empty {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.lfg-slot .avatar,
+.lfg-slot__plus {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-bottom: 8px;
+  border-radius: 50%;
+}
+
+.lfg-slot__plus {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.lfg-slot--empty .lfg-slot__plus {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.lfg-slot__tag {
+  position: absolute;
+  right: 12px;
+  top: 14px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.lfg-slot__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.lfg-slot__name--muted {
+  color: var(--mute);
+  font-weight: 500;
+}
+
+.lfg-rank {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+/* A CS2 Premier rangtáblák színei (ugyanazok, mint a bot képein: src/services/premierTiers.js). */
+.lfg-rank--grey { background: #b0c3d9; color: #0b1830; }
+.lfg-rank--lightblue { background: #7fc4ff; color: #0b1830; }
+.lfg-rank--blue { background: #4f69f5; color: #ffffff; }
+.lfg-rank--purple { background: #8f45e8; color: #ffffff; }
+.lfg-rank--pink { background: #c036cf; color: #ffffff; }
+.lfg-rank--red { background: #d32a3c; color: #ffffff; }
+.lfg-rank--gold { background: #fed700; color: #2b2100; }
+
+.lfg-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 18px;
+}
+
+.lfg-card__facts {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+@media (max-width: 640px) {
+  .lfg-card__slots {
+    grid-template-columns: 1fr;
+  }
+
+  .lfg-slot {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .lfg-slot .avatar,
+  .lfg-slot__plus {
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+
+  .lfg-slot__name {
+    flex: 1;
+  }
+
+  .lfg-slot__tag {
+    position: static;
+    order: 2;
+  }
+
+  .lfg-rank {
+    order: 3;
+    max-width: 46%;
+  }
+
+  .lfg-card__join {
+    width: 100%;
+  }
+}
+
+.lfgboard[data-state="on"] .lfg-live__list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr));
+}
+
+.lfgboard:not([data-state="on"]) .lfg-live__sub {
+  padding: 22px 0;
+  border-block: 1px solid var(--line);
+}
+
+.lfgboard:not([data-state="on"]) .live-dot {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* Telefonon a szabad helyekből csak egy látszik: hogy hány kell még, a kártya fejléce mondja. */
+  .lfgboard .lfg-slot--empty + .lfg-slot--empty {
+    display: none;
+  }
+}
+
+@media (min-width: 641px) {
+  .lfgboard .lfg-card__slots {
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  }
+
+  .lfgboard .lfg-slot {
+    padding: 12px 10px;
+  }
+
+  .lfgboard .lfg-rank {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+
+  .lfgboard .lfg-slot__tag {
+    display: none;
+  }
+}
+
+/* --- A csapattárs-oldal (/csapattars-keresese) ------------------------------------------------------------------------ */
+
+.lfg-art {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+}
+
+.lfg-art .slot {
+  flex: 1 1 auto;
+}
+
+.lfg-art figcaption {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.lfg-art figcaption b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A módok: név, a csapat annyi figurával, ahány fős (az első te vagy), leírás. */
+.modes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.mode {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 6fr);
+  align-items: center;
+  gap: 8px clamp(24px, 4vw, 64px);
+  padding: clamp(20px, 2.2vw, 30px) 0;
+  border-top: 1px solid var(--line);
+}
+
+.mode__name {
+  margin: 0;
+  color: var(--text);
+  font: 700 clamp(28px, 3.5vw, 52px)/1 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.mode__size {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  color: var(--mute);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mode__team {
+  display: flex;
+  gap: 7px;
+}
+
+.mode__team i {
+  position: relative;
+  width: 22px;
+  height: 40px;
+  color: var(--line-2);
+  transition: color 0.35s var(--ease), transform 0.45s var(--ease);
+}
+
+.mode__team i::before,
+.mode__team i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  background: currentColor;
+}
+
+.mode__team i::before {
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+}
+
+.mode__team i::after {
+  bottom: 0;
+  width: 22px;
+  height: 23px;
+  margin-left: -11px;
+  border-radius: 11px 11px 0 0;
+}
+
+.mode__team i:first-child {
+  color: var(--accent);
+}
+
+.mode__text {
+  color: var(--text-2);
+}
+
+@media (hover: hover) {
+  .mode:hover .mode__team i:not(:first-child) {
+    color: var(--text);
+  }
+
+  .mode__team i:nth-child(3) { transition-delay: 0.05s; }
+  .mode__team i:nth-child(4) { transition-delay: 0.1s; }
+  .mode__team i:nth-child(5) { transition-delay: 0.15s; }
+}
+
+.lfg-how {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 40px clamp(40px, 7vw, 110px);
+}
+
+.lfg-tips {
+  align-self: start;
+  padding: clamp(22px, 2.4vw, 32px);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.doc .lfg-tips h3 {
+  margin: 0;
+  font: 700 22px/1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.lfg-tips__more {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+}
+
+@media (max-width: 900px) {
+  .mode {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mode__text {
+    grid-column: 1 / -1;
+  }
+
+  .lfg-how {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .mode__size > span:last-child {
+    display: none;
+  }
+
+  .mode__team {
+    gap: 5px;
+  }
+
+  .mode__team i {
+    width: 18px;
+    height: 34px;
+  }
+
+  .mode__team i::after {
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+  }
+}

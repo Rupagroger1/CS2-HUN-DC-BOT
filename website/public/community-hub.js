@@ -143,6 +143,30 @@
     }
   }
 
+  // A fejléc ábrája: egy pont egy üzenet az elmúlt 7 napból, naponként egy oszlop, a mai kiemelve (dots.js: columns). Ha a hét
+  // üzenetei 5000 fölé mennek, egy pont többet jelent, és a felirat ezt mondja.
+  function renderWeekDots(activity) {
+    const slot = $('[data-cx-week]');
+    const days = (Array.isArray(activity?.week?.series) ? activity.week.series : [])
+      .filter((day) => typeof day?.day === 'string' && isNum(day.m)).slice(-7);
+    const total = days.reduce((sum, day) => sum + day.m, 0);
+    if (!slot || days.length < 7 || total < 100) return;
+    if (!changed('week-dots', days)) return;
+    const per = Math.ceil(total / 5000);
+    const values = days.map((day) => Math.round(day.m / per));
+    slot.dataset.values = values.join(',');
+    slot.dataset.dots = 'columns';
+    slot.closest('[data-field]').dataset.count = String(values.reduce((sum, value) => sum + value, 0));
+    const axis = $('[data-cx-week-axis]');
+    if (axis) {
+      axis.replaceChildren(...days.map((day, i) => api.el('span', '', i === days.length - 1
+        ? 'ma'
+        : dayKeyShort.format(new Date(`${day.day}T12:00:00Z`)).replace('.', ''))));
+    }
+    const note = $('[data-cx-week-note]');
+    if (note) note.textContent = `${num(total)} üzenet az elmúlt 7 napban. Egy pont ${per === 1 ? 'egy' : num(per)} üzenet.`;
+  }
+
   // Hol vannak most a hangban: a legnépesebb csatornacsoportok, a többi „Egyéb” (a hangban lévők összesen mínusz a listázottak).
   function renderWhere(stats, hasData) {
     const host = $('[data-cx-where]');
@@ -167,7 +191,7 @@
       host.replaceChildren(api.el('li', 'cx-empty', `${num(total)} tag beszélget most a hangcsatornákban.`));
       return;
     }
-    const rows = groups.map((group) => ({ name: text(group.name, 32), people: group.people, rooms: group.rooms }));
+    const rows = groups.map((group) => ({ name: api.sentenceCase(text(group.name, 32)), people: group.people, rooms: group.rooms }));
     if (other > 0) rows.push({ name: 'Egyéb csatornák', people: other, rooms: null, other: true });
     const max = Math.max(...rows.map((row) => row.people));
     const first = !host.querySelector('.cx-where__row');
@@ -205,28 +229,28 @@
     if (left) left.textContent = period && period.end > now ? `Heti XP · zárás ${remaining(period.end - now)} múlva` : 'Heti XP';
 
     if (!changed('podium', top.map((entry) => [entry.name, entry.avatarUrl, entry.xp, entry.messages, entry.voiceSeconds]))) return;
-    const first = !host.querySelector('.cpod__who');
+    const first = !host.querySelector('.pod__who');
     const best = top[0]?.xp || 1;
     for (const place of [1, 2, 3]) {
-      const step = $(`.cpod__step--${place}`, host);
+      const step = $(`.pod__step--${place}`, host);
       if (!step) continue;
       const entry = top[place - 1];
-      $('.cpod__who', step)?.remove();
+      $('.pod__who', step)?.remove();
       step.classList.toggle('is-empty', !entry);
       if (!entry) {
         step.style.removeProperty('--r');
         continue;
       }
       step.style.setProperty('--r', String(Math.max(0.28, Math.min(1, entry.xp / best)).toFixed(3)));
-      const who = api.el('div', 'cpod__who');
-      const face = api.el('span', 'cpod__face');
+      const who = api.el('div', 'pod__who');
+      const face = api.el('span', 'pod__face');
       face.append(api.avatarNode(entry));
-      const xp = api.el('span', 'cpod__xp', `+${num(entry.xp)}`);
+      const xp = api.el('span', 'pod__xp', `+${num(entry.xp)}`);
       xp.append(api.el('small', '', 'XP'));
       const meta = [isNum(entry.messages) ? `${num(entry.messages)} üzenet` : '', isNum(entry.voiceSeconds) ? hoursText(entry.voiceSeconds) : '']
         .filter(Boolean).join(' · ');
-      who.append(face, api.el('span', 'cpod__name', entry.name), xp);
-      if (meta) who.append(api.el('span', 'cpod__meta', meta));
+      who.append(face, api.el('span', 'pod__name', entry.name), xp);
+      if (meta) who.append(api.el('span', 'pod__meta', meta));
       step.prepend(who);
     }
     if (first && top.length && !reduced) {
@@ -237,7 +261,7 @@
     const lead = $('[data-cx-pod-lead]');
     if (lead) {
       if (!period) lead.textContent = ' ';
-      else if (!top.length) lead.textContent = 'Ezen a héten még senki nem szerzett XP-t. Lehetsz te az első!';
+      else if (!top.length) lead.textContent = 'Ezen a héten még senki nem szerzett XP-t.';
       else if (top.length === 1) lead.replaceChildren(api.el('b', '', top[0].name), ' vezet a héten.');
       else {
         const gap = top[0].xp - top[1].xp;
@@ -354,13 +378,13 @@
 
   const RANGES = {
     today: {
-      title: 'ma.',
+      title: 'ma',
       compare: 'a tegnapihoz képest, ugyaneddig',
       note: 'A mai nap éjféltől, magyar idő szerint. A változás a tegnapihoz képest, ugyaneddig az időpontig.',
       sub: { m: 'óránként', v: 'a legtöbb egyszerre, óránként' },
     },
     week: {
-      title: '7 nap alatt.',
+      title: 'az elmúlt 7 napban',
       compare: 'az előző 7 naphoz képest',
       note: 'Az elmúlt 7 nap a maival együtt, magyar idő szerint. A változás az előző 7 naphoz képest.',
       sub: { m: 'naponként', v: 'a legtöbb egyszerre, naponként' },
@@ -613,6 +637,7 @@
     renderNumbers();
     for (const plot of $$('[data-cx-chart]')) if (plot.childElementCount) grow(plot);
     renderCommands(stale ? null : activity?.today ?? null);
+    renderWeekDots(activity);
   }
 
   function start() {

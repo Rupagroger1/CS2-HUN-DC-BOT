@@ -1,566 +1,377 @@
-/* A „Biztonság” oldal (/biztonsag): alapelvek-sáv, védelmi rétegek kártyái, támadás-útvonal, adatkezelési táblázat.
-   A közös oldalvázat a sections.css „.doc” szabályai adják; itt csak a biztonsági oldal sajátosságai vannak. */
+/* A Biztonság (/biztonsag) és a Támogatás (/tamogatas) közös stílusa: sorok, lépések, két hasáb, és a támogatási módok. */
 
-.sec .doc__lead {
-  max-width: 70ch;
-}
+/* --- Sorok: balra a cím, jobbra a leírás --------------------------------------------------------------------------------- */
 
-.sec h2 + p,
-.sec .sec-note,
-.sec .doc__more,
-.sec .tips {
-  max-width: 76ch;
-}
-
-/* Alapelvek-sáv ------------------------------------------------------------------------------------ */
-
-.sec-pillars {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  margin: clamp(32px, 4vw, 52px) 0 0;
+.rows {
+  margin: 0;
   padding: 0;
   list-style: none;
-  overflow: hidden;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-bottom: 1px solid var(--line);
 }
 
-.sec-pillar {
+.row {
   display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 22px 22px 24px;
-  background: linear-gradient(180deg, rgba(255, 106, 43, 0.06), transparent 70%), var(--panel);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 8px clamp(32px, 6vw, 96px);
+  padding: clamp(20px, 2.2vw, 30px) 0;
+  border-top: 1px solid var(--line);
 }
 
-.sec-pillar__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 8px;
-  color: var(--amber);
-  background: rgba(255, 106, 43, 0.105);
-  border: 1px solid rgba(255, 106, 43, 0.33);
-  border-radius: 10px;
-}
-
-.sec-pillar strong {
-  font: 900 24px/1.05 var(--display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+.doc .row h3 {
+  margin: 0;
   color: var(--text);
+  font: 700 clamp(19px, 1.7vw, 25px)/1.15 var(--display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
-.sec-pillar span:last-child {
-  color: var(--mute);
-  font-size: 15px;
-  line-height: 1.55;
+.row p {
+  max-width: 72ch;
 }
 
-/* Védelmi rétegek ---------------------------------------------------------------------------------- */
+/* --- Lépések egymás mellett: a sorrendet a szám és a felső vonalon futó pont mutatja ---------------------------------------- */
 
-.sec-grid {
+.flow {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 22px);
+  gap: 36px clamp(20px, 2.6vw, 40px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: flow;
+}
+
+.flow--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.flow li {
+  position: relative;
+  counter-increment: flow;
+  padding-top: 26px;
+  border-top: 1px solid var(--line-2);
+}
+
+.flow li::before {
+  content: counter(flow);
+  display: block;
+  color: var(--accent);
+  font: 800 clamp(34px, 3.4vw, 48px)/1 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.flow li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.doc .flow h3 {
+  margin: 16px 0 8px;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* --- Két hasáb: tartalom és kiemelt oldalsáv --------------------------------------------------------------------------------- */
+
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  align-items: start;
+  gap: 40px clamp(36px, 6vw, 96px);
+}
+
+.duo__side {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: clamp(22px, 2.4vw, 32px);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.doc .duo__side h3 {
+  margin: 0;
+  font: 700 22px/1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.duo__side .btn {
+  margin-top: 8px;
+}
+
+.duo__side .btn + .btn {
+  margin-top: 0;
+}
+
+.sec-notes {
+  display: grid;
+  gap: 14px;
+  max-width: 82ch;
+  margin-top: 32px;
+}
+
+.doc .sec-notes p + p {
+  margin: 0;
+}
+
+/* Az adatkezelési táblázat szövegei hosszúak: az oszlopok aránya rögzített. */
+@media (min-width: 761px) {
+  .doc .sec-table {
+    table-layout: fixed;
+    min-width: 820px;
+  }
+
+  .sec-table th:first-child {
+    width: 21%;
+  }
+
+  .doc .sec-table tbody th {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 760px) {
+  .doc .sec-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .sec-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mute);
+    font-size: 14px;
+  }
+}
+
+/* --- Támogatási módok ---------------------------------------------------------------------------------------------------------- */
+
+.give {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  gap: 12px;
+}
+
+.give__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(22px, 2.6vw, 36px);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.give__card--main {
+  grid-row: span 2;
+  background: var(--band);
+}
+
+.give__via {
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.give__name {
+  margin: 8px 0 10px;
+  font: 700 clamp(22px, 2.2vw, 32px)/1.05 var(--display);
+  letter-spacing: -0.022em;
+}
+
+.give__card--main .give__name {
+  margin-top: 12px;
+  font-size: clamp(34px, 4.6vw, 68px);
+  font-weight: 800;
+  letter-spacing: -0.032em;
+}
+
+.doc .give__card p:not([class]) {
+  max-width: 52ch;
+  margin: 0;
+}
+
+.give__card--main p:not([class]) {
+  font-size: clamp(16px, 1.3vw, 19px);
+}
+
+.give__card .btn {
   margin-top: 26px;
 }
 
-.sec-card {
+.give__card--main .btn {
+  margin-top: auto;
+}
+
+.give__note {
+  margin-top: 20px;
+  color: var(--mute);
+}
+
+.give__sub {
+  margin: clamp(44px, 5vw, 72px) 0 26px;
+  font: 700 clamp(22px, 2.1vw, 30px)/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.give__safe {
+  margin-top: clamp(44px, 5vw, 72px);
+}
+
+.give__safe .give__sub {
+  margin: 0;
+}
+
+.give__who {
+  font: 800 clamp(34px, 3.4vw, 48px)/1 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.give__id {
+  color: var(--mute);
+}
+
+.doc .duo__side p + p {
+  margin: 0;
+}
+
+/* --- A VIP előnyei: mindegyik fölött egy minta ------------------------------------------------------------------------------- */
+
+.perks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perk__demo {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 28px 26px 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 150px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 17px;
+  white-space: nowrap;
 }
 
-.sec-card__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  color: var(--amber);
-  background: rgba(255, 106, 43, 0.105);
-  border: 1px solid rgba(255, 106, 43, 0.33);
-  border-radius: 10px;
+.perk__tag {
+  color: var(--gold);
+  font-weight: 700;
 }
 
-.sec-card__icon .icon {
+.perk__nick {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.perk__big {
+  font: 800 52px/1 var(--display);
+  letter-spacing: -0.04em;
+}
+
+.perk__big i {
+  color: var(--dim);
+  font-style: normal;
+}
+
+.perk__demo .icon {
   width: 22px;
   height: 22px;
 }
 
-.sec-card h3 {
-  margin: 0;
-  font: 900 clamp(24px, 2.1vw, 30px)/1.02 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.doc .perk h3 {
+  margin: 18px 0 6px;
   color: var(--text);
+  font-size: 19px;
+  font-weight: 600;
 }
 
-.sec-card p {
-  margin: 0;
-  color: var(--mute);
-  font-size: 15.5px;
-  line-height: 1.65;
+.perk p {
+  padding-right: 16px;
 }
 
-.sec-card__tag {
-  margin-top: auto;
-  padding-top: 14px;
-  font: 600 13px/1.3 var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--amber);
-}
-
-/* Egy támadás útja --------------------------------------------------------------------------------- */
-
-.sec-flow {
+.qa {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 22px);
-  margin: 26px 0 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 28px clamp(32px, 6vw, 96px);
 }
 
-.sec-flow__step {
-  position: relative;
-  padding: 26px 24px 28px;
-}
+@media (max-width: 1000px) {
+  .flow,
+  .flow--4,
+  .perks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.sec-flow__step:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 44px;
-  right: calc(clamp(14px, 1.6vw, 22px) / -2 - 5px);
-  width: 10px;
-  height: 10px;
-  background: var(--amber);
-  transform: rotate(45deg);
-}
-
-.sec-flow__n {
-  display: block;
-  margin-bottom: 8px;
-  font: 900 56px/1 var(--display);
-  color: transparent;
-  -webkit-text-stroke: 1.5px rgba(255, 106, 43, 0.7);
-}
-
-.sec-flow h3 {
-  margin: 0 0 8px;
-  font: 900 clamp(22px, 1.9vw, 27px)/1.05 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.sec-flow p {
-  margin: 0;
-  color: var(--mute);
-  font-size: 15.5px;
-  line-height: 1.65;
-}
-
-/* Adatkezelési táblázat ---------------------------------------------------------------------------- */
-
-.sec .sec-table {
-  min-width: 720px;
-}
-
-.sec .sec-table tbody th {
-  width: 24%;
-  white-space: normal;
-  font-size: 20px;
-}
-
-.sec .sec-table td:nth-child(2) {
-  font: inherit;
-  letter-spacing: normal;
-  color: var(--text-2);
-  white-space: normal;
-}
-
-.sec .sec-table td:last-child {
-  color: var(--text);
-}
-
-.sec-note {
-  margin: 20px 0 0;
-  padding: 14px 18px;
-  color: var(--mute);
-  font-size: 15px;
-  line-height: 1.6;
-  border-left: 3px solid var(--amber);
-  border-radius: 0 10px 10px 0;
-  background: rgba(255, 106, 43, 0.075);
-}
-
-.sec-note--final {
-  margin-top: clamp(30px, 4vw, 44px);
-}
-
-/* A Támogatás oldal gombsora a bevezető alatt (tamogatas.html). */
-.sec-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 24px 0 8px;
-}
-
-@media (max-width: 520px) {
-  .sec-actions .btn {
-    flex: 1 1 100%;
-    justify-content: center;
+  .duo,
+  .qa {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* A Támogatás oldal: a három támogatási mód kártyái (tamogatas.html, #modok). A havi (VIP) kártya kap piros keretet és
-   derengést; a másik kettő ugyanolyan felépítésű, visszafogottabb. A gombsor a kártyák aljára igazodik. */
-.give-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 22px);
-  margin-top: 26px;
-}
-
-.give-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 30px 26px 26px;
-}
-
-.give-card--vip {
-  border-color: rgba(244, 63, 82, 0.45);
-  background:
-    radial-gradient(120% 70% at 100% 0%, rgba(244, 63, 82, 0.16), transparent 60%),
-    linear-gradient(180deg, var(--panel-2), var(--panel) 70%);
-  box-shadow: var(--shadow), 0 0 0 1px rgba(244, 63, 82, 0.12), 0 24px 60px -36px var(--red-glow);
-}
-
-.give-card__badge {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  padding: 5px 10px 4px;
-  font: 700 12px/1 var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #fff;
-  background: var(--red-fill);
-  border-radius: 999px;
-}
-
-.give-card__badge--plain {
-  color: var(--text-2);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--line-2);
-}
-
-.give-card__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 4px;
-  color: var(--amber);
-  background: rgba(255, 106, 43, 0.105);
-  border: 1px solid rgba(255, 106, 43, 0.33);
-  border-radius: 12px;
-}
-
-.give-card__icon .icon {
-  width: 24px;
-  height: 24px;
-}
-
-.give-card h3 {
-  margin: 0;
-  font: 900 clamp(28px, 2.4vw, 34px)/1 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.give-card__via {
-  margin: 0;
-  font: 600 13px/1.3 var(--display);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--amber);
-}
-
-.give-card p:not(.give-card__via) {
-  margin: 0;
-  color: var(--mute);
-  font-size: 15.5px;
-  line-height: 1.65;
-}
-
-.give-card__actions {
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-  margin-top: auto;
-  padding-top: 16px;
-}
-
-.give-card__actions .btn {
-  width: 100%;
-  justify-content: center;
-  /* Keskeny telefonon a hosszú felirat két sorba törhet, ne lógjon ki a kártyából. */
-  height: auto;
-  min-height: 56px;
-  padding-block: 10px;
-  white-space: normal;
-  text-align: center;
-}
-
-@media (max-width: 420px) {
-  .give-card {
-    padding: 26px 18px 20px;
-  }
-}
-
-/* A három lépés (egyszeri támogatás, skin-adomány) három oszlopban. */
-.sec-flow--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* Az adományt fogadó Steam-fiók: ellenőrizhető adatok, gomb és a cserelink másolása (#skin). */
-.give-verify {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  margin-top: clamp(18px, 2vw, 26px);
-  padding: clamp(22px, 2.6vw, 30px);
-}
-
-.give-verify__who {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-
-.give-verify__icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  color: var(--text);
-  background: linear-gradient(160deg, #1b2838, #2a475e);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-}
-
-.give-verify__icon .icon {
-  width: 28px;
-  height: 28px;
-}
-
-.give-verify__label {
-  margin: 0 0 4px;
-  font: 600 13px/1.3 var(--display);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
-
-.give-verify .give-verify__name {
-  margin: 0;
-  font: 900 30px/1 var(--display);
-  letter-spacing: 0.02em;
-  color: var(--text);
-}
-
-.give-verify__name span {
-  font: 500 15px/1.3 var(--body);
-  letter-spacing: normal;
-  color: var(--mute);
-}
-
-.give-verify__meta {
-  margin: 6px 0 0;
-  color: var(--mute);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.give-verify__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-}
-
-.give-verify .btn.is-copied {
-  color: var(--green);
-}
-
-.give-safety__title {
-  margin: clamp(30px, 4vw, 40px) 0 0;
-  font: 900 clamp(24px, 2.2vw, 30px)/1.05 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-/* A záró felhívás három gombja egy sorban, keskeny képernyőn egymás alatt (a .doc__cta div rácsát felülírja). */
-.doc__cta .give-cta__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-/* A lépések kódrészlete (pl. a /stat parancs) keskeny kártyában is törjön, ne lógjon ki. */
-.sec-flow code {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 1080px) {
-  .give-grid {
+@media (max-width: 820px) {
+  .give {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .give-card {
-    padding: 28px 24px 24px;
+  .give__card--main .btn {
+    margin-top: 28px;
   }
+}
 
-  .give-card__actions .btn {
-    width: auto;
-  }
-
-  .sec-flow--3 {
+@media (max-width: 640px) {
+  .row {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sec-flow--3 .sec-flow__step::after {
+  /* A lépések egymás alatt: balra a szám, jobbra a szöveg. */
+  .flow,
+  .flow--4 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .flow li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 18px 0 20px;
+    border-color: var(--line);
+  }
+
+  .flow li::before {
+    grid-row: span 2;
+    font-size: 30px;
+  }
+
+  .flow li::after {
     display: none;
   }
-}
 
-@media (max-width: 620px) {
-  .give-card__actions,
-  .give-card__actions .btn,
-  .give-verify__actions,
-  .give-verify__actions .btn,
-  .doc__cta .give-cta__actions,
-  .give-cta__actions .btn {
+  .doc .flow h3 {
+    margin: 2px 0 4px;
+  }
+
+  .perks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .perk__demo {
+    height: 108px;
+  }
+
+  .give__card .btn,
+  .duo__side .btn {
     width: 100%;
-  }
-
-  .give-verify__actions .btn,
-  .give-cta__actions .btn {
-    justify-content: center;
-  }
-}
-
-/* Az egymás melletti kártyák címei (egy- és kétsoros) ugyanonnan kezdjék a szöveget. */
-@media (min-width: 1081px) {
-  .sec-card h3 {
-    min-height: 2.04em;
-  }
-}
-
-/* Reszponzív --------------------------------------------------------------------------------------- */
-
-@media (max-width: 1080px) {
-  .sec-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sec-flow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sec-flow__step:nth-child(2)::after {
-    display: none;
-  }
-}
-
-@media (max-width: 860px) {
-  .sec-pillars {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 620px) {
-  .sec-pillars,
-  .sec-grid,
-  .sec-flow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sec-flow__step::after {
-    display: none;
-  }
-
-  .sec-card {
-    padding: 24px 22px 22px;
-  }
-
-  /* Az adatkezelési táblázat telefonon kártyákká alakul (nincs vízszintes görgetés). */
-  .sec .sec-table {
-    min-width: 0;
-  }
-
-  .sec .sec-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .sec .sec-table,
-  .sec .sec-table tbody,
-  .sec .sec-table tr,
-  .sec .sec-table th,
-  .sec .sec-table td {
-    display: block;
-    width: auto;
-  }
-
-  .sec .sec-table tr {
-    padding: 16px 18px 6px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .sec .sec-table tr:last-child {
-    border-bottom: 0;
-  }
-
-  .sec .sec-table th,
-  .sec .sec-table td {
-    padding: 0 0 10px;
-    border: 0;
-  }
-
-  .sec .sec-table tbody th {
-    width: auto;
-    font-size: 21px;
-  }
-
-  .sec .sec-table td::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
-    font: 600 12px/1.2 var(--display);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--amber);
   }
 }

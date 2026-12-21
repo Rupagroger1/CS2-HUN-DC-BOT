@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/seasonDecor.js, src/services/leaderboardCard.js, src/services/cardText.js) a böngészőben. Forrás-ujjlenyomat: 0abcda7f20c3
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/seasonDecor.js, src/services/leaderboardCard.js, src/services/cardText.js) a böngészőben. Forrás-ujjlenyomat: 7314842103a8
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -3054,7 +3054,7 @@ function envMode() {
   return typeof process !== 'undefined' && process.env ? process.env.SEASON_THEME : undefined;
 }
 
-// A weboldal jégkékje (website/public/season.css: --frost, --frost-2).
+// A téli jégkék (a weboldal 2026. novemberi téli témájából).
 const FROST = '#d9edff';
 const FROST_2 = '#a9d3ff';
 
@@ -3239,7 +3239,7 @@ function drawWinterOverlay(ctx, width, height, options = {}) {
 }
 
 // Ünnepi fény (a tulajdonos kérése, 2026-11-16: „az egésznek legyen téli karácsonyi hangulata”): a weboldal záró
-// felhívásának piros–jégkék fénye (website/public/season.css, .cta__box) a kártyán is. Bal alul meleg, piros derengés,
+// felhívásának piros–jégkék fénye (a weboldal 2026. novemberi téli témájából) a kártyán is. Bal alul meleg, piros derengés,
 // jobb fent jégkék; mindkettő a kártya szélén, a tartalom alatt alig érezhető.
 function drawHolidayGlow(ctx, width, height, { strength = 1 } = {}) {
   ctx.save();
@@ -4304,7 +4304,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "0abcda7f20c3",
+    version: "7314842103a8",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,

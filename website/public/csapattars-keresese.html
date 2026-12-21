@@ -6,31 +6,29 @@
   <title>CS2-csapattárs keresése magyarul – útmutató | CS2 Hungary</title>
   <meta name="description" content="Hogyan találsz magyar csapattársat CS2-höz? Premier, Versengő, Szárnysegéd, Roham (Rush) és Faceit: melyiket válaszd, és hogyan keress csapatot a CS2 Hungary Discordon.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="theme-color" content="#08080a">
+  <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://cs2hun.hu/csapattars-keresese">
   <link rel="alternate" hreflang="hu" href="https://cs2hun.hu/csapattars-keresese">
   <link rel="alternate" hreflang="x-default" href="https://cs2hun.hu/csapattars-keresese">
   <link rel="icon" type="image/png" href="/img/favicon-64.png?v=e83b96b4ad">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png?v=fa95ce1ec3">
-  <link rel="preload" href="/fonts/saira-condensed-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
 
   <meta property="og:type" content="article">
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="https://cs2hun.hu/csapattars-keresese">
   <meta property="og:title" content="Counter-Strike 2 Hungary csapattárs-keresés">
   <meta property="og:description" content="Premier, Versengő, Szárnysegéd, Roham vagy Faceit: melyik módhoz milyen csapattársat érdemes keresni, és hogyan megy a CS2 Hungary Discord-szerveren.">
-  <meta property="og:image" content="https://cs2hun.hu/img/og-csapattars-6.jpg">
+  <meta property="og:image" content="https://cs2hun.hu/img/og-csapattars-7.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
-  <meta property="og:image:alt" content="CS2 HUN | Útmutató – „Csapattárs percek alatt.” felirat, a ferde piros penge mögött fekete-fehér CS2-füstben">
+  <meta property="og:image:alt" content="CS2 HUN – Csapattárs-keresés, ötfős csapattal, amelyből egy hiányzik">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Counter-Strike 2 Hungary csapattárs-keresés">
   <meta name="twitter:description" content="Melyik módhoz milyen csapattársat érdemes keresni, és hogyan megy a CS2 Hungary Discord-szerveren.">
-  <meta name="twitter:image" content="https://cs2hun.hu/img/og-csapattars-6.jpg">
-  <meta name="twitter:image:alt" content="CS2 HUN | Útmutató – „Csapattárs percek alatt.” felirat, a ferde piros penge mögött fekete-fehér CS2-füstben">
+  <meta name="twitter:image" content="https://cs2hun.hu/img/og-csapattars-7.jpg">
+  <meta name="twitter:image:alt" content="CS2 HUN – Csapattárs-keresés, ötfős csapattal, amelyből egy hiányzik">
 
   <script type="application/ld+json">
   {
@@ -73,12 +71,15 @@
     ]
   }
   </script>
-  <script src="/boot.js?v=fe5e2d3df6"></script>
-  <link rel="stylesheet" href="/styles.css?v=c557de9933">
-  <link rel="stylesheet" href="/season.css?v=33e9d5baea">
-  <script src="/site.js?v=4d45b9bb46" defer></script>
+  <link rel="preload" href="/fonts/archivo-wide.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/archivo-text.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/boot.js?v=44ab644e00"></script>
+  <link rel="stylesheet" href="/styles.css?v=6234dba739">
+  <link rel="stylesheet" href="/lfg.css?v=0b09e1147a">
+  <script src="/site.js?v=c5f46b39e3" defer></script>
+  <script src="/dots.js?v=d9a46ad270" defer></script>
 </head>
-<body>
+<body data-tone="red">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- layout:sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -117,24 +118,37 @@
     <div class="container topbar__inner">
       <a class="brand" href="/" aria-label="CS2 HUN – főoldal">
         <img class="brand__logo" src="/img/logo-96.png?v=acadeb778a" alt="" width="32" height="32">
-        <span class="brand__name">CS2 <b>HUN</b></span>
+        <span class="brand__name">CS2 HUN</span>
       </a>
       <nav class="nav" id="site-nav" aria-label="Fő navigáció">
-        <a class="nav__link" href="/kozosseg"><span class="nav__idx" aria-hidden="true">01</span>Közösség</a>
-        <a class="nav__link" href="/1v1"><span class="nav__idx" aria-hidden="true">02</span>1v1 Aréna</a>
-        <a class="nav__link" href="/toplista"><span class="nav__idx" aria-hidden="true">03</span>Toplista</a>
-        <span class="nav__sep" aria-hidden="true"></span>
-        <a class="nav__link" href="/skins">Skinek</a>
-        <a class="nav__link" href="/parancsok">Parancsok</a>
-        <a class="nav__link" href="/frissitesek">Frissítések</a>
-        <a class="nav__link nav__link--mobile" href="/tamogatas">Támogatás<svg class="icon icon--fill nav__icon" aria-hidden="true"><use href="#i-heart"/></svg></a>
-        <div class="nav__extra">
+        <div class="nav__group nav__group--red">
+          <a class="nav__link nav__link--main" href="/kozosseg">Közösség</a>
+          <a class="nav__link nav__link--menu" href="/csapattars-keresese" aria-current="page">Csapattárs-keresés</a>
+          <a class="nav__link nav__link--menu" href="/kozosseg#gyik">GYIK</a>
+        </div>
+        <div class="nav__group nav__group--green">
+          <a class="nav__link nav__link--main" href="/1v1">1v1 Aréna</a>
+          <a class="nav__link nav__link--menu" href="/1v1-toplista">ELO-toplista</a>
+          <a class="nav__link" href="/skins">Skinek</a>
+          <a class="nav__link nav__link--menu" href="/jatekos">Profilok</a>
+        </div>
+        <div class="nav__group nav__group--paper">
+          <a class="nav__link nav__link--main nav__link--menu" href="/kozosseg#bot">Bot</a>
+          <a class="nav__link" href="/parancsok">Parancsok</a>
+          <a class="nav__link" href="/frissitesek">Frissítések</a>
+        </div>
+        <div class="nav__group nav__group--more">
+          <a class="nav__link" href="/toplista">Toplisták</a>
+          <a class="nav__link nav__link--menu" href="/tamogatas">Támogatás</a>
+          <a class="nav__link nav__link--menu" href="/biztonsag">Biztonság</a>
+        </div>
+        <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="/discord?src=csapattars-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
-        <a class="support-btn" href="/tamogatas" aria-label="Támogatás – Patreon, egyszeri támogatás vagy skin" title="Támogass minket: Patreon, egyszeri támogatás vagy skin">
+        <a class="support-btn" href="/tamogatas" aria-label="Támogatás" title="Támogatás">
           <svg class="icon icon--fill support-btn__icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="support-btn__label">Támogatás</span>
         </a>
         <div class="account">
@@ -146,12 +160,9 @@
           </button>
           <div class="account-menu" data-account-menu hidden></div>
         </div>
-        <a class="btn btn--primary btn--sm topbar__cta" href="/discord?src=csapattars-nav" rel="noopener">
-          <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>
-          <span class="btn__long">Discord</span><span class="btn__short">Discord</span>
-        </a>
+        <a class="btn btn--primary btn--sm topbar__cta" href="/discord?src=csapattars-nav" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Discord</a>
         <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü" data-menu>
-          <span class="menu-btn__bars" aria-hidden="true"><i></i></span>
+          <span class="menu-btn__bars" aria-hidden="true"></span>
         </button>
       </div>
     </div>
@@ -159,71 +170,109 @@
   <!-- /layout:topbar -->
 
   <main class="doc" id="top">
-    <article class="container doc__inner">
-      <nav class="doc__crumbs" aria-label="Morzsamenü">
-        <a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg">Közösség</a><span aria-hidden="true">/</span><span>Csapattárs keresése</span>
-      </nav>
-
-      <p class="kicker">Közösség · Útmutató</p>
-      <h1>CS2-csapattárs keresése <em>magyarul</em></h1>
-      <p class="doc__lead">Véletlenszerűen összesorsolt játékosokkal ritkán áll össze jó csapat. A Counter-Strike 2 Hungary Discord-szerverén a csapatkeresővel magyar társakat találsz bármelyik módhoz.</p>
-
-      <section class="lfg-live" id="elo" aria-labelledby="elo-cim" data-lfg-live>
-        <div class="lfg-live__head">
-          <h2 id="elo-cim"><span class="live-dot" aria-hidden="true"></span>Élő csapatkeresések</h2>
-          <p class="lfg-live__sub" data-lfg-status aria-live="polite">Betöltés…</p>
+    <header class="band" data-field data-band="red" data-count="900" aria-labelledby="lfg-title">
+      <div class="container band__inner">
+        <div class="band__copy">
+          <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg">Közösség</a><span aria-hidden="true">/</span><span>Csapattárs keresése</span></nav>
+          <h1 class="band__title" id="lfg-title">CS2-csapattárs keresése</h1>
+          <p class="band__lead">Magyar társak bármelyik módhoz, a rangodhoz igazítva. A keresést a Discordon indítod, és ott is gyűlik össze a csapat.</p>
+          <div class="band__actions">
+            <a class="btn btn--primary btn--lg" href="/discord?src=csapattars" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Belépek a Discordra</a>
+            <a class="btn btn--ghost btn--lg" href="#lepesek">Így működik</a>
+          </div>
         </div>
-        <div class="lfg-live__list" data-lfg-list></div>
-        <p class="lfg-live__note">Ezek most nyitott keresések a Discord-szerverünkön. A „Megnyitom a Discordon” gomb a hirdetésre visz: ott a <strong>Csatlakozom</strong> gombbal jelentkezhetsz. Ha még nem vagy tag, előbb <a class="textlink" href="/discord?src=elo-kereses" rel="noopener">lépj be a szerverre</a>.</p>
-      </section>
-
-      <h2>Melyik módhoz milyen csapattársat keress?</h2>
-      <p>A közösségünkben öt módhoz lehet csapattársat keresni. Mindegyikhez külön csatorna tartozik, így a keresések nem keverednek.</p>
-      <div class="doc__table-wrap">
-        <table>
-          <thead>
-            <tr><th scope="col">Mód</th><th scope="col">Létszám</th><th scope="col">Mit érdemes tudni?</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Premier</th><td>5v5</td><td>Rangsorolt mód saját CS Ratinggel. Érdemes hasonló szintű társakat keresni, és együtt feljebb mászni. A keresőben a CS Rating sávját adhatod meg (1 000-től 35 000-ig).</td></tr>
-<tr><th scope="row">Versengő</th><td>5v5</td><td>A klasszikus 5v5 mód rangokkal. Add meg a rangodat, hogy a hozzád hasonló szintű játékosok jelentkezzenek.</td></tr>
-<tr><th scope="row">Szárnysegéd</th><td>2v2</td><td>Kettesben játszol, ezért egyetlen társ kell. Rövid meccsek.</td></tr>
-<tr><th scope="row">Roham</th><td>3v3</td><td>A CS2 gyors 3v3-as Rush módja, ahol a tornyok elfoglalásáért megy a harc. Saját rangja nincs, ezért itt nem kell rangot megadni: elég, hány társ kell és mikor játszanátok.</td></tr>
-<tr><th scope="row">Faceit</th><td>5v5</td><td>Külön platform saját szintekkel és ELO-val, komolyabb, kiegyenlítettebb meccsekkel. Itt a Faceit-szinted alapján keress társat.</td></tr>
-          </tbody>
-        </table>
+        <figure class="lfg-art">
+          <div class="slot" data-dots="squad" data-stack="2" data-size="5" data-filled="4" data-lfg-squad></div>
+          <figcaption data-lfg-squad-note>Egy csapat öt helye.</figcaption>
+        </figure>
       </div>
+    </header>
 
-      <h2>Csapattárs keresése lépésről lépésre</h2>
-      <ol class="steps">
-        <li><div><strong>Lépj be a szerverre.</strong> Nyisd meg a <a class="textlink" href="/discord?src=csapattars" rel="noopener">cs2hun.hu/discord</a> linket, és fogadd el a Discord-meghívót. Csak egy ingyenes Discord-fiók kell hozzá.</div></li>
-        <li><div><strong>Válaszd ki a módot.</strong> Írd be a /csapattárs parancsot, és válaszd ki azt a módot, amelyikhez társat keresel: Premier, Versengő, Szárnysegéd, Roham vagy Faceit.</div></li>
-        <li><div><strong>Töltsd ki az űrlapot.</strong> Add meg, hány társat keresel, mi a rangod, milyen rangú társat vársz, és mikor játszanátok. A megjegyzésbe (nem kötelező) írhatsz például nyelvet, vagy hogy kell-e mikrofon.</div></li>
-        <li><div><strong>Várd meg a jelentkezőket.</strong> A keresésed megjelenik az adott mód csatornájában egy „Csatlakozom” gombbal. Ha valaki jelentkezik, értesítést kapsz.</div></li>
-        <li><div><strong>Játsszatok együtt.</strong> Ha megvan a csapat, a bot saját, zárt hangszobát nyit nektek – ott megbeszélhetitek a részleteket.</div></li>
-      </ol>
+    <!-- Élő csapatkeresések (site.js: renderLfg). -->
+    <section class="section lfg-live lfgboard" id="elo" aria-labelledby="elo-cim" data-lfg-live>
+      <div class="container">
+        <header class="head">
+          <div>
+            <h2 class="section__title" id="elo-cim">Nyitott keresések</h2>
+          </div>
+          <p class="lfg-live__sub"><span class="live-dot" aria-hidden="true"></span><span data-lfg-status aria-live="polite">Betöltés…</span></p>
+        </header>
+        <div class="lfg-live__list" data-lfg-list></div>
+        <p class="lfg-live__note">A „Megnyitom a Discordon” gomb a hirdetésre visz, ott a <strong>Csatlakozom</strong> gombbal jelentkezhetsz. Ha még nem vagy tag, előbb <a class="textlink textlink--inline" href="/discord?src=elo-kereses" rel="noopener">lépj be a szerverre</a>.</p>
+      </div>
+    </section>
 
-      <h2>Tippek, hogy gyorsabban összeálljon a csapat</h2>
-      <ul class="tips">
-        <li><strong>Add meg a rangodat</strong> (Faceitnél a szintedet), hogy hasonló szintű játékosok jelentkezzenek.</li>
-        <li><strong>Válaszd ki az időpontot</strong> (például 20:00), így csak azok jelentkeznek, akiknek az is megfelel.</li>
-        <li><strong>Jelezd, ha mikrofon kell,</strong> és milyen nyelven játszotok.</li>
-        <li><strong>Ha nehéz öt embert összeszedni,</strong> próbáld ki a Szárnysegédet: ott elég egyetlen társ.</li>
-      </ul>
+    <section class="section" id="modok" aria-labelledby="modok-cim">
+      <div class="container">
+        <header class="head">
+          <div>
+            <h2 class="section__title" id="modok-cim">Öt mód, öt csatorna</h2>
+            <p class="section__sub">Minden módnak saját csatornája van, így a keresések nem keverednek. A piros figura te vagy, a többi helyre keresel.</p>
+          </div>
+        </header>
+        <ul class="modes">
+          <li class="mode">
+            <h3 class="mode__name">Premier</h3>
+            <p class="mode__size"><span class="mode__team" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>5v5</span></p>
+            <p class="mode__text">Rangsorolt mód saját CS Ratinggel. A keresőben megadod a CS Rating sávját (1 000 és 35 000 között), így a hozzád hasonló szintű játékosok jelentkeznek.</p>
+          </li>
+          <li class="mode">
+            <h3 class="mode__name">Versengő</h3>
+            <p class="mode__size"><span class="mode__team" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>5v5</span></p>
+            <p class="mode__text">A klasszikus 5v5 mód rangokkal. A rangodat megadva hasonló szintű társakat kapsz.</p>
+          </li>
+          <li class="mode">
+            <h3 class="mode__name">Szárnysegéd</h3>
+            <p class="mode__size"><span class="mode__team" aria-hidden="true"><i></i><i></i></span><span>2v2</span></p>
+            <p class="mode__text">Kettesben játszol, ezért egyetlen társ kell. Rövid meccsek.</p>
+          </li>
+          <li class="mode">
+            <h3 class="mode__name">Roham</h3>
+            <p class="mode__size"><span class="mode__team" aria-hidden="true"><i></i><i></i><i></i></span><span>3v3</span></p>
+            <p class="mode__text">A CS2 gyors 3v3-as Rush módja, tornyok elfoglalásával. Saját rangja nincs: elég megadni, hány társ kell és mikor játszanátok.</p>
+          </li>
+          <li class="mode">
+            <h3 class="mode__name">Faceit</h3>
+            <p class="mode__size"><span class="mode__team" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>5v5</span></p>
+            <p class="mode__text">Külön platform saját szintekkel és ELO&#8209;val. Itt a Faceit-szinted alapján keresel társat.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
 
-      <p class="doc__more">További kérdésekre a <a class="textlink" href="/kozosseg#gyik">gyakori kérdések</a> között találsz választ, a közösség többi funkcióját (CS2-hírek magyarul, szintek, nyereményjátékok) pedig a <a class="textlink" href="/kozosseg">Közösség oldalon</a> mutatjuk be.</p>
-
-      <aside class="doc__cta panel" data-spot>
+    <section class="section" id="lepesek" aria-labelledby="lepesek-cim">
+      <div class="container lfg-how">
         <div>
-          <strong>Készen állsz?</strong>
-          <span>Lépj be a szerverre, és keresd meg az ötödik játékosodat.</span>
+          <h2 class="section__title" id="lepesek-cim">Így indítasz keresést</h2>
+          <ol class="steps">
+            <li><div><strong>Lépj be a szerverre.</strong> A <a class="textlink textlink--inline" href="/discord?src=csapattars" rel="noopener">cs2hun.hu/discord</a> link a meghívóra visz.</div></li>
+            <li><div><strong>Válaszd ki a módot.</strong> Írd be a <code>/csapattárs</code> parancsot, és válassz: Premier, Versengő, Szárnysegéd, Roham vagy Faceit.</div></li>
+            <li><div><strong>Töltsd ki az űrlapot.</strong> Hány társat keresel, mi a rangod, milyen rangút vársz, és mikor játszanátok. A megjegyzés nem kötelező.</div></li>
+            <li><div><strong>Várd meg a jelentkezőket.</strong> A keresésed a mód csatornájában jelenik meg egy „Csatlakozom” gombbal. Minden jelentkezésről értesítést kapsz.</div></li>
+            <li><div><strong>Játsszatok.</strong> Ha megvan a csapat, a bot saját, zárt hangszobát nyit nektek.</div></li>
+          </ol>
         </div>
-        <a class="btn btn--primary btn--lg" href="/discord?src=csapattars" rel="noopener">
-          <svg class="icon icon--fill"><use href="#i-discord"/></svg>
-          Csatlakozom a szerverhez
-        </a>
-      </aside>
-    </article>
+        <aside class="lfg-tips" aria-labelledby="tippek-cim">
+          <h3 id="tippek-cim">Hogy gyorsabban összeálljon</h3>
+          <ul class="tips">
+            <li><strong>Add meg a rangodat,</strong> Faceitnél a szintedet: így hasonló szintűek jelentkeznek.</li>
+            <li><strong>Írj időpontot</strong> (például 20:00), hogy csak az jelentkezzen, akinek megfelel.</li>
+            <li><strong>Jelezd, ha mikrofon kell,</strong> és azt is, milyen nyelven játszotok.</li>
+            <li><strong>Nehéz öt embert összeszedni?</strong> A Szárnysegédhez egyetlen társ is elég.</li>
+          </ul>
+          <p class="lfg-tips__more">Más kérdésed van? <a class="textlink textlink--inline" href="/kozosseg#gyik">Gyakori kérdések</a></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="cta" data-band="red" aria-labelledby="cta-title">
+      <div class="container cta__box">
+        <h2 class="cta__title" id="cta-title">Keresd meg az ötödiket</h2>
+        <div class="cta__actions">
+          <a class="btn btn--primary btn--xl" href="/discord?src=csapattars" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a szerverhez</a>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- layout:footer -->
@@ -233,7 +282,7 @@
         <div class="footer__about">
           <a class="brand" href="/" aria-label="CS2 HUN – főoldal">
             <img class="brand__logo" src="/img/logo-96.png?v=acadeb778a" alt="" width="32" height="32">
-            <span class="brand__name">CS2 <b>HUN</b></span>
+            <span class="brand__name">CS2 HUN</span>
           </a>
           <p>Magyar Counter-Strike 2 közösség: Discord-szerver, saját bot és 1v1 Aréna szerver.</p>
           <div class="footer__social">
@@ -245,7 +294,7 @@
             </a>
           </div>
         </div>
-        <nav class="footer__col" aria-label="Közösség">
+        <nav class="footer__col footer__col--red" aria-label="Közösség">
           <h2>Közösség</h2>
           <ul>
             <li><a href="/discord?src=csapattars-footer" rel="noopener">Discord-szerver</a></li>
@@ -255,7 +304,7 @@
             <li><a href="/csapattars-keresese" aria-current="page">Csapattárs-keresés</a></li>
           </ul>
         </nav>
-        <nav class="footer__col" aria-label="1v1 Aréna">
+        <nav class="footer__col footer__col--green" aria-label="1v1 Aréna">
           <h2>1v1 Aréna</h2>
           <ul>
             <li><a href="/1v1">A szerver</a></li>

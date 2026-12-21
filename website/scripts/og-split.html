@@ -1,395 +1,194 @@
 <!doctype html>
-<html lang="hu">
+<!-- data-motion="off": a pontmező állóképet rajzol (dots.js). -->
+<html lang="hu" data-motion="off">
 <head>
   <meta charset="utf-8">
-  <title>Megosztási képek – a 2026. novemberi arculat</title>
-  <!-- A weboldal összes megosztási képének sablonja (nem kerül fel az oldalra). A scripts/render-og.mjs rajzolja le
+  <title>Megosztási képek</title>
+  <!-- A weboldal megosztási képeinek közös sablonja (nem kerül fel az oldalra). A scripts/render-og.mjs rajzolja le
        2400×1260-as képekké (1200×630, kétszeres felbontás), oldalanként (?page=home|kozosseg|1v1|frissitesek|…).
-       Ugyanaz a világ, mint a weboldal főoldalán: fekete-grafit alap, ferde piros penge, balra a Community (pontrács),
-       jobbra az aréna (fekete-fehér füst, célkereszt). A Discord kb. 400 px szélesen mutatja a képet, ezért kevés, nagy,
-       kemény szélű elem: elmosott ragyogás helyett rétegzett, éles árnyék.
-       Aloldalak (layout: 'doc', 2026-11-15): balra a pontrácsos panelen a márka a rész nevével, a kétszínű főcím (ha nem
-       fér el, magától kisebb) és egy rövid alcím; a penge mögött, a füstben a célkereszt-gyűrű közepén az oldal jele (piros
-       vonalas ikon, nagy írásjel vagy kép). -->
+       Ugyanaz, mint az oldalak fejléce: fent a sötét márkasáv, alatta az oldal színe, balra a neve, jobbra a pontokból
+       rajzolt jele. A pontokat a weboldal saját dots.js-e rajzolja, a színek is onnan és a styles.css-ből jönnek.
+       A Discord kb. 400 képpont szélesen mutatja a képet, ezért kevés és nagy elem van rajta. -->
+  <link rel="stylesheet" href="/styles.css">
   <style>
-    @font-face {
-      font-family: "Saira Condensed";
-      src: url("/fonts/saira-condensed-black.woff2") format("woff2");
-      font-weight: 900;
-    }
-
-    @font-face {
-      font-family: "Inter";
-      src: url("/fonts/inter-var.woff2") format("woff2");
-      font-weight: 100 900;
-    }
-
-    :root {
-      --red: #f43f52;
-      --red-fill: #ce2939;
-      --display: "Saira Condensed", "Arial Narrow", Impact, sans-serif;
-      --body: "Inter", system-ui, sans-serif;
-      /* Oldalanként: hol metszi a penge a kép közepét (a kép szélességének aránya). */
-      --cut: 50%;
-    }
-
-    html,
     body {
-      margin: 0;
-      background: #08080a;
-    }
-
-    .card {
-      position: relative;
       width: 1200px;
       height: 630px;
+      margin: 0;
       overflow: hidden;
-      isolation: isolate;
-      background: #08080a;
+      background: var(--bg);
     }
 
-    /* Az aréna világa: a teljes kép alatt. */
-    .arena {
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(45% 60% at 100% 100%, rgba(206, 41, 57, 0.5), transparent 70%),
-        radial-gradient(30% 50% at var(--cut) 50%, rgba(206, 41, 57, 0.22), transparent 70%),
-        linear-gradient(90deg, rgba(8, 8, 10, 0.6), rgba(8, 8, 10, 0.15) 70%, rgba(8, 8, 10, 0.5)),
-        url("/img/smoke-mono.webp") 70% 40% / cover no-repeat;
+    .og {
+      display: grid;
+      grid-template-rows: 104px 1fr;
+      height: 630px;
     }
 
-    .ring {
-      position: absolute;
-      left: calc(var(--cut) + (100% - var(--cut)) / 2);
-      top: 50%;
-      width: 560px;
-      height: 560px;
-      transform: translate(-50%, -50%);
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23ffffff' stroke-opacity='.16'%3E%3Ccircle cx='100' cy='100' r='96'/%3E%3Ccircle cx='100' cy='100' r='64' stroke-dasharray='2 6'/%3E%3Cpath d='M100 0v30M100 170v30M0 100h30M170 100h30'/%3E%3C/svg%3E") center / contain no-repeat;
-    }
-
-    /* A Community világa: ferde panel a penge bal oldalán. */
-    .community {
-      position: absolute;
-      top: -40px;
-      bottom: -40px;
-      left: -300px;
-      width: calc(var(--cut) + 300px);
-      overflow: hidden;
-      transform: skewX(-12deg);
-      background:
-        radial-gradient(36% 50% at 64% 86%, rgba(255, 255, 255, 0.06), transparent 70%),
-        radial-gradient(20% 70% at 96% 40%, rgba(206, 41, 57, 0.22), transparent 72%),
-        #0f0f12;
-      box-shadow: 0 0 0 0 transparent;
-    }
-
-    .community::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1.4px, transparent 2px) 0 0 / 26px 26px;
-      -webkit-mask-image: radial-gradient(50% 60% at 70% 60%, #000, transparent 78%);
-      mask-image: radial-gradient(50% 60% at 70% 60%, #000, transparent 78%);
-    }
-
-    .community::after {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      right: 0;
-      width: 4px;
-      background: var(--red);
-    }
-
-    .brand {
-      position: absolute;
-      left: 56px;
-      top: 44px;
+    .og__bar {
       display: flex;
       align-items: center;
-      gap: 16px;
-      font: 900 34px/1 var(--display);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #fff;
-      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
+      gap: 18px;
+      padding: 0 60px;
+      font: 800 32px/1 var(--display);
+      letter-spacing: -0.01em;
+      color: var(--text);
     }
 
-    .brand b {
-      color: var(--red);
+    .og__bar img {
+      width: 48px;
+      height: 48px;
     }
 
-    .brand img {
-      width: 52px;
-      height: 52px;
-      border-radius: 12px;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 4px 0 2px rgba(0, 0, 0, 0.6);
+    .og__bar span {
+      margin-left: auto;
+      font: 500 25px/1 var(--body);
+      letter-spacing: 0;
+      color: var(--mute);
     }
 
-    .brand span {
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 26px;
-      letter-spacing: 0.16em;
+    .og__band {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 460px;
+      gap: 40px;
+      padding: 52px 60px 54px;
     }
 
-    .headline {
-      position: absolute;
+    .og__copy {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    .og h1 {
       margin: 0;
-      font: 900 132px/0.94 var(--display);
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      color: #fff;
-      text-shadow:
-        0 0.022em 0 #9a9aa3,
-        0 0.044em 0 #3a3a42,
-        0 0.066em 0 #121215,
-        0 0.1em 0.06em rgba(0, 0, 0, 0.7);
+      font: 800 112px/0.96 var(--display);
+      letter-spacing: -0.035em;
+      white-space: nowrap;
     }
 
-    .headline em {
-      font-style: normal;
-      color: var(--red);
-      text-shadow:
-        0 0.022em 0 #a01c2b,
-        0 0.044em 0 #5a0f18,
-        0 0.066em 0 #121215,
-        0 0.1em 0.06em rgba(0, 0, 0, 0.7);
+    .og p {
+      margin: 26px 0 0;
+      font: 500 30px/1.3 var(--body);
+      color: var(--text-2);
+      text-wrap: balance;
     }
 
-    .sub {
-      position: absolute;
-      margin: 0;
-      font: 700 30px/1.2 var(--body);
-      color: #e8e8ec;
-      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
-    }
-
-    .label {
-      position: absolute;
-      font: 900 64px/0.9 var(--display);
-      text-transform: uppercase;
-      color: #fff;
-      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.85);
-    }
-
-    .label small {
+    /* Főoldal: a térkép a cím mögé is benyúlik, mint az oldalon. */
+    .og[data-page="home"] .og__band {
       display: block;
-      margin-bottom: 10px;
-      font: 900 22px/1 var(--display);
-      letter-spacing: 0.22em;
-      color: var(--red);
-      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
     }
 
-    .label em {
-      font-style: normal;
-      color: var(--red);
+    .og[data-page="home"] .og__copy {
+      height: 100%;
+      justify-content: flex-start;
     }
 
-    /* Főoldal: a „CS2 / HUN” felirat a pengén, két oldalt a két irány. */
-    [data-page="home"] .headline {
-      left: 0;
-      right: 0;
-      top: 168px;
-      display: grid;
-      grid-template-columns: 1fr 70px 1fr;
-      font-size: 216px;
-      line-height: 0.82;
-    }
-
-    [data-page="home"] .headline span:first-child { justify-self: end; }
-    [data-page="home"] .headline span:last-child { justify-self: start; }
-
-    [data-page="home"] .brand {
-      display: none;
-    }
-
-    [data-page="home"] .label--l { left: 56px; bottom: 56px; }
-    [data-page="home"] .label--r { right: 56px; bottom: 56px; text-align: right; }
-
-    /* Community: a penge jobbra tolva, a közösség világa nagyobb. */
-    [data-page="kozosseg"] { --cut: 72%; }
-    [data-page="kozosseg"] .headline { left: 56px; top: 170px; font-size: 128px; }
-    [data-page="kozosseg"] .sub { left: 56px; bottom: 58px; max-width: 700px; }
-
-    /* Aloldalak: a Community-panel a kép kétharmadáig, a jobb harmadban a füst, a gyűrű és az oldal jele. */
-    [data-layout="doc"] { --cut: 63%; }
-    [data-layout="doc"] .brand { top: 46px; }
-    [data-layout="doc"] .headline { left: 56px; top: 150px; max-width: 640px; font-size: 124px; }
-    [data-layout="doc"] .sub { left: 56px; bottom: 60px; max-width: 610px; font-size: 29px; text-wrap: balance; }
-    [data-layout="doc"] .ring { width: 430px; height: 430px; }
-
-    .emblem {
+    .og[data-page="home"] .slot {
       position: absolute;
-      left: calc(var(--cut) + (100% - var(--cut)) / 2 + 14px);
-      top: 50%;
-      display: grid;
-      place-items: center;
-      width: 360px;
-      height: 360px;
-      transform: translate(-50%, -50%);
+      inset: 62px 40px 26px 396px;
     }
 
-    /* Vonalas ikon (a weboldal ikonkészletéből): piros, kemény, rétegzett árnyékkal, mint a főcím kiemelése. */
-    .emblem svg {
-      width: 212px;
-      height: 212px;
-      fill: none;
-      stroke: var(--red);
-      stroke-width: 1.9;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      filter: drop-shadow(0 4px 0 #5a0f18) drop-shadow(0 8px 0 #121215) drop-shadow(0 16px 14px rgba(0, 0, 0, 0.75));
+    .og[data-page="home"] h1 {
+      font-size: 78px;
+      text-shadow: 0 0 10px var(--bg), 0 0 10px var(--bg), 0 0 18px var(--bg);
     }
 
-    /* Írásjel („/”, „?”, „0–24”): a display-betűvel, a főcím kiemelésének árnyékával. */
-    .emblem b {
-      font: 900 300px/0.8 var(--display);
-      letter-spacing: 0.01em;
-      color: var(--red);
-      text-shadow:
-        0 0.022em 0 #a01c2b,
-        0 0.044em 0 #5a0f18,
-        0 0.066em 0 #121215,
-        0 0.1em 0.06em rgba(0, 0, 0, 0.75);
+    .og[data-page="home"] p {
+      margin: auto 0 0;
+      max-width: 330px;
+      text-wrap: wrap;
     }
-
-    .emblem b.small {
-      font-size: 150px;
-    }
-
-    .emblem img {
-      max-width: 100%;
-      filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 18px 18px rgba(0, 0, 0, 0.7));
-    }
-
-    .emblem img.logo {
-      width: 168px;
-      border-radius: 34px;
-      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.9), 0 8px 0 4px rgba(0, 0, 0, 0.6), 0 22px 30px rgba(0, 0, 0, 0.7);
-      filter: none;
-    }
-
-    .emblem img.knife {
-      width: 360px;
-      transform: rotate(-14deg);
-    }
-
-    /* 1v1 Arena: a penge balra tolva, az aréna világa nagyobb. */
-    [data-page="1v1"] { --cut: 22%; }
-    [data-page="1v1"] .brand { left: auto; right: 56px; }
-    [data-page="1v1"] .headline { right: 56px; top: 170px; font-size: 136px; text-align: right; }
-    [data-page="1v1"] .sub { right: 56px; bottom: 58px; text-align: right; }
   </style>
 </head>
 <body>
-  <div class="card" id="card">
-    <div class="arena"><i class="ring"></i></div>
-    <div class="community"></div>
-    <div class="brand"><img src="/img/apple-touch-icon.png" alt="">CS2 <b>HUN</b><span id="brand-part"></span></div>
-    <div id="main"></div>
-    <div class="emblem" id="emblem" hidden></div>
+  <div class="og" id="og">
+    <div class="og__bar"><img src="/img/logo-96.png" alt="">CS2 HUN<span>cs2hun.hu</span></div>
+    <div class="og__band" id="band">
+      <div class="og__copy"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="slot" id="slot"></div>
+    </div>
   </div>
   <script>
+    // Oldalanként: a sáv színe, a cím (\n: új sor), egy ténysor, és az ábra (dots.js: SHAPES). Ha egy oldal címe változik,
+    // itt is írd át, és készíts új képet új fájlnévvel (scripts/render-og.mjs).
     const PAGES = {
-      home: {
-        html: '<h1 class="headline"><span>CS2</span><span></span><span>HUN</span></h1>'
-          + '<div class="label label--l"><small>01 · Discord</small>Community</div>'
-          + '<div class="label label--r"><small>02 · Szerver</small>1v1 <em>Arena</em></div>',
-      },
-      kozosseg: {
-        part: 'Community',
-        html: '<h1 class="headline">Soha többé<br><em>egyedül.</em></h1>'
-          + '<p class="sub">Counter-Strike 2 Hungary – Discord-közösség és a saját CS2 HUN bot</p>',
-      },
-      '1v1': {
-        part: '1v1 Arena',
-        html: '<h1 class="headline">Egy az egy<br><em>ellen.</em></h1>'
-          + '<p class="sub">CS2 HUN | 1v1 Aréna · ELO-toplista · CS2-rangok</p>',
-      },
+      home: { band: 'dark', title: 'Magyarország\nCS2-közössége', sub: 'Discord-szerver, saját bot és 1v1 szerver', dots: 'hungary' },
+      kozosseg: { band: 'red', title: 'Közösség', sub: 'Counter-Strike 2 Hungary Discord-szerver', dots: 'chat' },
+      '1v1': { band: 'green', title: '1v1 Aréna', sub: 'Saját CS2-szerver, ELO-toplistával', dots: 'duel' },
+      frissitesek: { band: 'paper', title: 'Frissítések', sub: 'Változások a weboldalon, az Arénában és a botban', dots: 'text', text: 'Új' },
+      biztonsag: { band: 'paper', title: 'Biztonság', sub: 'Hogyan védjük a szervert és az adataidat', dots: 'shield' },
+      parancsok: { band: 'paper', title: 'Parancsok', sub: 'A CS2 HUN bot összes parancsa', dots: 'slash' },
+      csapattars: { band: 'red', title: 'Csapattárs-\nkeresés', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'squad' },
+      toplista: { band: 'dark', title: 'Toplisták', sub: 'Discord-aktivitás és 1v1 Aréna ELO', dots: 'podium' },
+      tamogatas: { band: 'red', title: 'Támogatás', sub: 'Patreon, egyszeri összeg vagy skin', dots: 'heart' },
+      skins: { band: 'green', title: 'Skinválasztó', sub: 'Kés, kesztyű és fegyverskinek az 1v1 Arénában', dots: 'knife', count: 2600 },
+      elo: { band: 'green', title: 'Az ELO-\nrendszer', sub: 'Esély, pontok, bónuszok és rangok', dots: 'curve' },
+      rolunk: { band: 'dark', title: 'Rólunk', sub: 'Magyar CS2-közösség 2023 óta', dots: 'logo' },
+      miert: { band: 'red', title: 'Miért itt?', sub: 'Csapattársak, hírek, rangok, saját hangszobák', dots: 'chat' },
+      modok: { band: 'red', title: 'Játékmódok', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'text', text: '5v5' },
+      bot: { band: 'paper', title: 'CS2 HUN bot', sub: 'Csapatkeresés, szintek, kredit, CS2-hírek', dots: 'card' },
+      'heti-toplista': { band: 'red', title: 'Heti toplista', sub: 'A hét legaktívabb tagjai. Hétfőnként újraindul.', dots: 'podium' },
+      szabalyzat: { band: 'paper', title: 'Szabályzat', sub: 'A Discord-szerver szabályai', dots: 'text', text: '§' },
+      gyik: { band: 'red', title: 'Gyakori\nkérdések', sub: 'A közösségről, a botról és az 1v1 Arénáról', dots: 'text', text: '?' },
     };
-    // Az aloldalak ikonjai (a weboldal ikonkészletéből, 24×24-es rácson).
-    const ICONS = {
-      zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
-      shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
-      users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-      trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
-      calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 15 2 2 4-4"/>',
-      bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
-      crosshair: '<circle cx="12" cy="12" r="9"/><path d="M22 12h-4"/><path d="M6 12H2"/><path d="M12 6V2"/><path d="M12 22v-4"/><circle cx="12" cy="12" r="1.2"/>',
-      scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
-      heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-      chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
-    };
-    const icon = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
-
-    // Aloldalak: rész neve (a márka után), főcím (a második sor piros), alcím, jel. A szövegek az oldalak mostani
-    // tartalmát követik; ha egy oldal üzenete változik, itt is írd át, és készíts új képet (új fájlnévvel).
-    const DOCS = {
-      frissitesek: { part: 'Frissítések', headline: 'Mi újság<br><em>nálunk?</em>', sub: 'Bot · 1v1 Aréna · weboldal – minden újdonság', emblem: icon('zap') },
-      biztonsag: { part: 'Biztonság', headline: 'Védett<br><em>közösség.</em>', sub: 'Többrétegű védelem, emberi döntés', emblem: icon('shield') },
-      parancsok: { part: 'Parancsok', headline: 'A bot<br><em>parancsai.</em>', sub: 'A CS2 HUN bot minden parancsa, magyarul', emblem: '<b>/</b>' },
-      csapattars: { part: 'Útmutató', headline: 'Csapattárs<br><em>percek alatt.</em>', sub: 'Premier · Versengő · Szárnysegéd · Faceit', emblem: icon('users') },
-      toplista: { part: 'Toplisták', headline: 'A legjobbak,<br><em>élőben.</em>', sub: 'Discord-aktivitás és 1v1 Aréna ELO-toplista', emblem: icon('trophy') },
-      'heti-toplista': { part: 'Heti toplista', headline: 'A hét<br><em>legaktívabbjai.</em>', sub: 'Minden hétfőn újraindul – lépj szintet!', emblem: icon('calendar') },
-      bot: { part: 'Bot', headline: 'CS2 HUN<br><em>bot.</em>', sub: 'Csapatkereső, PUG, szintek, kredit, hírek', emblem: icon('bot') },
-      gyik: { part: 'GYIK', headline: 'Kérdésed<br><em>van?</em>', sub: 'Gyakori kérdések és válaszok', emblem: '<b>?</b>' },
-      miert: { part: 'Community', headline: 'Közösség,<br><em>nem csak szerver.</em>', sub: 'A nap bármelyik órájában van kivel játszani', emblem: '<b class="small">0–24</b>' },
-      modok: { part: 'Csapatkereső', headline: 'Bármelyik<br><em>módhoz.</em>', sub: 'Premier · Versengő · Szárnysegéd · Faceit', emblem: icon('crosshair') },
-      rolunk: { part: 'Rólunk', headline: 'Mi az a<br><em>CS2 Hungary?</em>', sub: 'Magyarország legnagyobb és legaktívabb CS2-közössége', emblem: '<img class="logo" src="/img/apple-touch-icon.png" alt="">' },
-      szabalyzat: { part: 'Szabályzat', headline: 'Fair play,<br><em>mindenhol.</em>', sub: 'A Discord és az 1v1 szerver szabályai', emblem: icon('scale') },
-      tamogatas: { part: 'Támogatás', headline: 'Támogatás,<br><em>köszönettel.</em>', sub: 'Patreon – köszönetként VIP-et adunk', emblem: icon('heart') },
-      // Az ELO-rendszer magyarázata (/1v1-elo, 2026-12-16); ugyanez a kép a Discord-kártya fejléce (src/services/arenaEloGuide.js).
-      elo: { part: 'ELO-rendszer', headline: 'Így működik<br><em>az ELO.</em>', sub: 'Esély, pontok, bónuszok és rangok, röviden', emblem: icon('chart') },
-      skins: { part: 'Skinválasztó', headline: 'A te skinjeid,<br><em>nálunk.</em>', sub: 'Kés, kesztyű, skinek – T és CT oldalra', emblem: '<img class="knife" src="/img/arena/skin-kes.webp" alt="">' },
-    };
-    for (const [key, doc] of Object.entries(DOCS)) {
-      PAGES[key] = {
-        layout: 'doc',
-        part: doc.part,
-        html: '<h1 class="headline">' + doc.headline + '</h1><p class="sub">' + doc.sub + '</p>',
-        emblem: doc.emblem,
-      };
-    }
-
     const id = new URLSearchParams(location.search).get('page') || 'home';
     const page = PAGES[id];
     if (!page) throw new Error('Ismeretlen oldal: ' + id);
-    const card = document.getElementById('card');
-    card.dataset.page = id;
-    if (page.layout) card.dataset.layout = page.layout;
-    document.getElementById('main').innerHTML = page.html;
-    document.getElementById('brand-part').textContent = page.part ? '| ' + page.part : '';
-    if (page.emblem) {
-      const emblem = document.getElementById('emblem');
-      emblem.innerHTML = page.emblem;
-      emblem.hidden = false;
+    const at = (name) => document.getElementById(name);
+    at('og').dataset.page = id;
+    Object.assign(at('band').dataset, { band: page.band, field: id === 'home' ? 'members' : '', count: String(page.count ?? 1300) });
+    at('title').style.whiteSpace = 'pre';
+    at('title').textContent = page.title;
+    at('sub').textContent = page.sub;
+    at('slot').dataset.dots = page.dots;
+    if (page.text) at('slot').dataset.text = page.text;
+    // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
+    if (id === 'home') {
+      const crowd = { stale: false, data: { stats: { members: 6400, online: 2300, voiceNow: 28 } } };
+      window.cs2hun = { stats: crowd };
     }
-    // Ha a főcím leghosszabb sora nem fér el (a pengéig), a betű kisebb lesz (legfeljebb 84 px-ig).
+    // Hosszú címnél a betű addig kisebb, amíg a leghosszabb sor elfér a hasábjában.
     const fit = () => {
-      for (const node of document.querySelectorAll('[data-layout="doc"] .headline, [data-layout="doc"] .sub')) {
-        const max = parseFloat(getComputedStyle(node).maxWidth);
-        const min = node.classList.contains('sub') ? 22 : 84;
-        let size = parseFloat(getComputedStyle(node).fontSize);
-        node.style.whiteSpace = 'nowrap';
-        if (node.classList.contains('sub')) node.style.whiteSpace = 'normal';
-        while (node.scrollWidth > max + 1 && size > min) {
-          size -= 2;
-          node.style.fontSize = size + 'px';
-        }
+      const title = at('title');
+      const room = title.parentElement.clientWidth;
+      let size = parseFloat(getComputedStyle(title).fontSize);
+      title.style.width = 'max-content';
+      while (title.offsetWidth > room && size > 60) {
+        size -= 2;
+        title.style.fontSize = size + 'px';
       }
     };
-    const images = [...document.images].map((img) => img.decode().catch(() => {}));
-    const smoke = new Image();
-    smoke.src = '/img/smoke-mono.webp';
-    images.push(smoke.decode().catch(() => {}));
-    Promise.all([document.fonts.ready, ...images])
-      .then(fit)
-      .then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      .then(() => { window.__ready = true; })
+    const frames = (n) => new Promise((resolve) => {
+      const next = () => (n-- > 0 ? requestAnimationFrame(next) : resolve());
+      next();
+    });
+    Promise.all([
+      document.fonts.load('800 100px "Archivo Wide"'),
+      document.fonts.load('500 30px "Archivo"'),
+      ...[...document.images].map((image) => image.decode()),
+    ])
+      .then(() => {
+        fit();
+        // A pontmező csak a kész elrendezésre épülhet.
+        const script = document.createElement('script');
+        script.src = '/dots.js';
+        document.body.append(script);
+        return new Promise((resolve, reject) => {
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('dots.js'));
+        });
+      })
+      .then(async () => {
+        for (let i = 0; i < 200 && !at('band').classList.contains('has-field'); i += 1) await frames(2);
+        if (!at('band').classList.contains('has-field')) throw new Error('A pontmező nem készült el');
+        await frames(20);
+        window.__ready = true;
+      })
       .catch((error) => { window.__error = String(error && error.message || error); });
   </script>
 </body>
