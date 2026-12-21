@@ -113,6 +113,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** a szerverprofil bannere (állókép, 2560×1440, éles, teljes felbontású füsttel; csak a CS2HUN.HU felirat, középen, a meghívó-előnézet csíkjában, az ikon fölött) | `assets/branding/celkereszt/profil-banner.png` | `node scripts/render-crosshair.js` |
+| **Célkereszt:** a szerverútmutató bannere (állókép, 1920×480, 4:1; csak a CS2HUN.HU felirat, középen, a beállítások 2:1-es előnézetébe is belefér) | `assets/branding/celkereszt/utmutato-banner.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** a meghívó háttere (1920×1080, felirat nélkül, a szétnyílt célkereszt keretezi a meghívókártyát) | `assets/branding/celkereszt/meghivo-hatter.png` | `node scripts/render-crosshair.js` |
 | Szerverikon: a térdelő lövész (animált, 512×512: hármas sorozat, fénycsík) és állókép (1024) | `assets/branding/cs2hun-logo.gif`, `cs2hun-logo.png`, `cs2hun-icon-512.png` | `node scripts/render-logo.js` |
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
@@ -144,4 +145,6 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    meghívó-előnézet levágja.
 4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/celkereszt/meghivo-hatter.png`
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
-5. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
+5. **Szerverútmutató bannere:** Szerverbeállítások → Bemutatkozás (Szerverútmutató) → Szerverútmutató bannere:
+   `assets/branding/celkereszt/utmutato-banner.png`.
+6. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
