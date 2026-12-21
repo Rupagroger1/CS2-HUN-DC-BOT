@@ -6,7 +6,7 @@
 //   node scripts/build-shortlinks.mjs      → public/<név>.html (a Cloudflare Pages /<név> címen szolgálja ki)
 //
 // Az oldalak nem kerülnek a keresőkbe (noindex), a Community oldal a kanonikus. A megosztási képek a scripts/og-split.html
-// sablonból készülnek (DOCS táblázat; node scripts/render-og.mjs <név>); a kép neve minden cseréhez új legyen (a Discord URL szerint
+// sablonból készülnek (PAGES táblázat; node scripts/render-og.mjs <név>); a kép neve minden cseréhez új legyen (a Discord URL szerint
 // gyorsítótáraz). Új rövid linknél a public/_routes.json "include" listájába is vedd fel (a www → cs2hun.hu átirányítás miatt).
 // A /frissitesek nem rövid link, hanem önálló oldal (public/frissitesek.html, mind a 15 frissítés): azt kézzel szerkeszd.
 import fs from 'node:fs';
@@ -24,46 +24,46 @@ const LINKS = [
   {
     name: 'rolunk', hash: 'rolunk', heading: 'Rólunk', button: 'Tovább a bemutatkozáshoz',
     title: 'Counter-Strike 2 Hungary bemutatkozás',
-    description: 'Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta: csapattársak, CS2-hírek magyarul, rangok, saját hangszobák és nyereményjátékok egy helyen.',
-    image: 'og-rolunk-7.jpg', alt: 'CS2 HUN | Rólunk – „Mi az a CS2 Hungary?” felirat a CS2 Hungary logójával, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    description: 'Magyarország legnagyobb és legaktívabb CS2-közössége, 2023 óta: Discord-szerver, saját bot és 1v1 szerver.',
+    image: 'og-rolunk-8.jpg', alt: 'CS2 HUN – Rólunk, a célkereszt logóval',
   },
   {
     name: 'miert', hash: 'miert', heading: 'Miért itt?', button: 'Tovább: miért itt?',
     title: 'Counter-Strike 2 Hungary funkciók',
-    description: 'Csapat percek alatt, CS2-hírek magyarul, SZINT-rangok, saját hangszobák és nyereményjátékok: ezért érdemes a CS2 Hungary Discord-szerverén játszani.',
-    image: 'og-miert-6.jpg', alt: 'CS2 HUN | Community – „Közösség, nem csak szerver.” felirat „0–24” jellel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    description: 'Csapattárs-keresés, CS2-hírek magyarul, szintek és rangok, saját hangszobák és nyereményjátékok.',
+    image: 'og-miert-7.jpg', alt: 'CS2 HUN – Miért itt?, két szövegbuborékkal',
   },
   {
     name: 'modok', hash: 'modok', heading: 'Módok', button: 'Tovább a módokhoz',
     title: 'Counter-Strike 2 Hungary játékmódok',
-    description: 'Bármelyik CS2-módhoz percek alatt találsz csapattársat a CS2 Hungary Discord-szerverén.',
-    image: 'og-modok-6.jpg', alt: 'CS2 HUN | Csapatkereső – „Bármelyik módhoz.” felirat célkereszttel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    description: 'Csapattárs-keresés Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz és Faceithez.',
+    image: 'og-modok-7.jpg', alt: 'CS2 HUN – Játékmódok, „5v5” felirattal',
   },
   {
     name: 'bot', hash: 'bot', heading: 'A CS2 HUN bot', button: 'Tovább a bothoz',
     title: 'Counter-Strike 2 Hungary bot',
-    description: 'A CS2 Hungary saját Discord-botja: csapatot keres, szintet és rangot oszt, kreditet számol, magyarul hírt ad a CS2-ről, és vigyáz a szerverre.',
-    image: 'og-bot-6.jpg', alt: 'CS2 HUN | Bot – „CS2 HUN bot.” felirat robotfejjel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    description: 'A szerver saját Discord-botja: csapatkeresés, szintek és rangok, kredit, CS2-hírek magyarul, moderáció.',
+    image: 'og-bot-7.jpg', alt: 'CS2 HUN – A bot, profilkártyával',
   },
   // A /toplista 2026 novembere óta önálló oldal (public/toplista.html: a Discord és az 1v1 Aréna toplistája); a heti nézete
   // innen nyílik.
   {
     name: 'heti-toplista', hash: 'heti-toplista', target: '/toplista#heti-toplista', heading: 'Heti toplista', button: 'Tovább a heti toplistához',
     title: 'Counter-Strike 2 Hungary heti toplista',
-    description: 'Ki volt a legaktívabb a héten? Üzenetek és hangban töltött idő alapján, élőben frissítve, minden héten újra.',
-    image: 'og-heti-toplista-6.jpg', alt: 'CS2 HUN | Heti toplista – „A hét legaktívabbjai.” felirat naptárral, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    description: 'A hét legaktívabb tagjai, üzenetek és hangban töltött idő alapján. Hétfőnként újraindul.',
+    image: 'og-heti-toplista-7.jpg', alt: 'CS2 HUN – Heti toplista, dobogóval',
   },
   {
     name: 'szabalyzat', hash: 'szabalyzat', heading: 'Szabályzat', button: 'Tovább a szabályzathoz',
     title: 'Counter-Strike 2 Hungary szabályzat',
     description: 'A CS2 Hungary Discord-szerver szabályai: csalás, többfiókozás, diszkrimináció és mérgező viselkedés nélkül, egymást tisztelve.',
-    image: 'og-szabalyzat-6.jpg', alt: 'CS2 HUN | Szabályzat – „Fair play, mindenhol.” felirat mérleggel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    image: 'og-szabalyzat-7.jpg', alt: 'CS2 HUN – Szabályzat, paragrafusjellel',
   },
   {
     name: 'gyik', hash: 'gyik', heading: 'Gyakori kérdések', button: 'Tovább a kérdésekhez',
     title: 'Counter-Strike 2 Hungary GYIK',
-    description: 'Minden, amit a magyar CS2-közösségről és a csapattársak kereséséről tudni érdemes.',
-    image: 'og-gyik-6.jpg', alt: 'CS2 HUN | GYIK – „Kérdésed van?” felirat nagy kérdőjellel, a ferde piros penge mögött fekete-fehér CS2-füstben',
+    description: 'Gyakori kérdések a közösségről, a botról és az 1v1 Arénáról.',
+    image: 'og-gyik-7.jpg', alt: 'CS2 HUN – Gyakori kérdések, kérdőjellel',
   },
 ];
 
@@ -84,7 +84,7 @@ function page(link) {
   <title>${esc(link.title.includes('Counter-Strike 2 Hungary') ? link.title : `${link.title} | CS2 Hungary`)}</title>
   <meta name="description" content="${esc(link.description)}">
   <meta name="robots" content="noindex, follow">
-  <meta name="theme-color" content="#08080a">
+  <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
@@ -110,7 +110,7 @@ function page(link) {
 </head>
 <body>
   <main class="notfound">
-    <p class="kicker kicker--center">Counter-Strike 2 Hungary</p>
+    <img src="/img/logo-96.png" alt="" width="56" height="56">
     <h1 class="notfound__title">${esc(link.heading)}</h1>
     <p class="section__sub">Ha nem visz tovább magától, kattints a gombra.</p>
     <a class="btn btn--primary btn--lg" href="${esc(target)}">${esc(link.button)}</a>

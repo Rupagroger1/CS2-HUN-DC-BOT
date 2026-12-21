@@ -167,7 +167,7 @@ export function renderProfilePage(template, { slug, profile, rank = null, total 
   const title = `${name} – ${formatThousands(elo)} ELO · CS2 HUN | 1v1 Aréna`;
   const description = `${name} a CS2 HUN | 1v1 Aréna szerveren: ${formatThousands(elo)} ELO, ${place}. ELO-görbe és a legutóbbi párbajok.`;
   const url = `${ORIGIN}/jatekos/${slug}`;
-  const image = cardVersion ? `${ORIGIN}/og/jatekos/${slug}.jpg?v=${encodeURIComponent(cardVersion)}` : `${ORIGIN}/img/og-1v1-5.jpg`;
+  const image = cardVersion ? `${ORIGIN}/og/jatekos/${slug}.jpg?v=${encodeURIComponent(cardVersion)}` : `${ORIGIN}/img/og-1v1-6.jpg`;
   const alt = `${name} profilkártyája – CS2 HUN | 1v1 Aréna`;
   const data = { ...profile, slug, rank, total, card: cardVersion };
   let html = template.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
@@ -187,7 +187,7 @@ export function renderProfilePage(template, { slug, profile, rank = null, total 
     html = setMeta(html, 'name', key, value);
   }
   html = html.replace('data-profile=""', `data-profile="${escapeHtml(JSON.stringify(data))}"`);
-  html = html.replace('<h1 class="phero__name" id="p-name" data-p-name>Játékosprofilok</h1>', `<h1 class="phero__name" id="p-name" data-p-name>${escapeHtml(name)}</h1>`);
+  html = html.replace(/(<h1 [^>]*data-p-name>)[^<]*(<\/h1>)/, (_, open, close) => `${open}${escapeHtml(name)}${close}`);
   return html;
 }
 

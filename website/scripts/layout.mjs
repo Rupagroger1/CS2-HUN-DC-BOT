@@ -57,21 +57,49 @@ const PARENT = { '1v1-toplista': '1v1', '1v1-elo': '1v1' };
 // A kattintásmérés forrásneve (a functions/discord.js csak kisbetűt, számot és kötőjelet fogad el).
 export const discordHref = (page, where) => `/discord?src=${page}-${where}`;
 
-// A menü: a két fő irány és a közös toplista, egy elválasztó után a gyakori aloldalak. key: ezen az oldalon
-// aria-current="page". A sorszám (idx) csak a telefonos (teljes képernyős) menüben látszik.
+// A menü csoportjai a három projekt szerint: piros a Közösség, zöld az 1v1 Aréna, fehér a bot. Asztalon egyetlen sor, a
+// menüpontok alatt a csoport színével; telefonon a menü maga a zászló (styles.css): sávonként a projekt nagy betűvel,
+// alatta a hozzá tartozó oldalak. menu: csak a telefonos menüben látszik, main: ott a sáv nagy felirata.
+// Az aktuális oldal linkje aria-current="page"-et kap.
 const NAV = [
-  { label: 'Közösség', href: '/kozosseg', key: 'kozosseg', idx: '01' },
-  { label: '1v1 Aréna', href: '/1v1', key: '1v1', idx: '02' },
-  { label: 'Toplista', href: '/toplista', key: 'toplista', idx: '03', group: true },
-  { label: 'Skinek', href: '/skins', key: 'skins' },
-  { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
-  { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
-  // Csak a telefonos menüben (asztalon a felső sáv szíves gombja látszik helyette).
-  { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas', mobile: true, icon: 'heart' },
+  {
+    tone: 'red',
+    links: [
+      { label: 'Közösség', href: '/kozosseg', key: 'kozosseg', main: true },
+      { label: 'Csapattárs-keresés', href: '/csapattars-keresese', key: 'csapattars', menu: true },
+      { label: 'GYIK', href: '/kozosseg#gyik', menu: true },
+    ],
+  },
+  {
+    tone: 'green',
+    links: [
+      { label: '1v1 Aréna', href: '/1v1', key: '1v1', main: true },
+      { label: 'ELO-toplista', href: '/1v1-toplista', key: '1v1-toplista', menu: true },
+      { label: 'Skinek', href: '/skins', key: 'skins' },
+      { label: 'Profilok', href: '/jatekos', key: 'jatekos', menu: true },
+    ],
+  },
+  {
+    tone: 'paper',
+    links: [
+      { label: 'Bot', href: '/kozosseg#bot', main: true, menu: true },
+      { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
+      { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
+    ],
+  },
+  {
+    tone: 'more',
+    links: [
+      { label: 'Toplisták', href: '/toplista', key: 'toplista' },
+      { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas', menu: true },
+      { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag', menu: true },
+    ],
+  },
 ];
 
+// A menüpont akkor is aktív, ha az oldal a szülője alá tartozik (PARENT), kivéve ha az oldalnak saját menüpontja van.
 function current(item, page, { parent = true } = {}) {
-  const match = item.key === page || (parent && item.key === PARENT[page]);
+  const match = item.key === page || (parent && !item.menu && item.key === PARENT[page]);
   return item.key && match ? ' aria-current="page"' : '';
 }
 
@@ -79,12 +107,12 @@ const ICON = (name, extra = '') => `<svg class="icon${extra}" aria-hidden="true"
 
 export function topbar(page) {
   const homeLabel = page === 'home' ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
-  const links = NAV.map((item) => {
-    const idx = item.idx ? `<span class="nav__idx" aria-hidden="true">${item.idx}</span>` : '';
-    const icon = item.icon ? ICON(item.icon, ' icon--fill nav__icon') : '';
-    const cls = item.mobile ? 'nav__link nav__link--mobile' : 'nav__link';
-    const link = `        <a class="${cls}" href="${item.href}"${current(item, page)}>${idx}${item.label}${icon}</a>`;
-    return item.group ? `${link}\n        <span class="nav__sep" aria-hidden="true"></span>` : link;
+  const groups = NAV.map((group) => {
+    const links = group.links.map((item) => {
+      const cls = ['nav__link', item.main && 'nav__link--main', item.menu && 'nav__link--menu'].filter(Boolean).join(' ');
+      return `          <a class="${cls}" href="${item.href}"${current(item, page)}>${item.label}</a>`;
+    }).join('\n');
+    return `        <div class="nav__group nav__group--${group.tone}">\n${links}\n        </div>`;
   }).join('\n');
   // Közös Steam-belépés (site.js: setupAccount): kilépve „Belépés”, belépve a profilkép, a név és egy kis menü (Profilom,
   // Skinjeim, Kilépés). Szűkebb kijelzőn csak az ikon / a profilkép. A skinválasztón a saját belépőgombja van, ott nem kell.
@@ -98,36 +126,31 @@ export function topbar(page) {
           <div class="account-menu" data-account-menu hidden></div>
         </div>
 `;
-  // Támogatás (a tulajdonos kérésére jól látható helyen, 2026-11-15): szív és felirat a felső sávban, 1280 px alatt csak a
-  // szív, 1024 px alatt a menüben (nav__extra). A /tamogatas oldal írja le (havonta Patreon, köszönetként VIP; egyszeri
-  // támogatás Revoluton; skin-adomány Steam-cserével).
-  const support = `        <a class="support-btn" href="/tamogatas"${page === 'tamogatas' ? ' aria-current="page"' : ''} aria-label="Támogatás – Patreon, egyszeri támogatás vagy skin" title="Támogass minket: Patreon, egyszeri támogatás vagy skin">
+  // Támogatás (a tulajdonos kérésére jól látható helyen, 2026-11-15): szív és felirat a felső sávban, 1240 px alatt csak a
+  // szív, 1024 px alatt a menüben.
+  const support = `        <a class="support-btn" href="/tamogatas"${page === 'tamogatas' ? ' aria-current="page"' : ''} aria-label="Támogatás" title="Támogatás">
           ${ICON('heart', ' icon--fill support-btn__icon')}<span class="support-btn__label">Támogatás</span>
         </a>
 `;
   // A fő gomb minden oldalon a Discordra visz (a tulajdonos döntése, 2026-12-21: a fejléc mindenhol egyforma). A szerverhez
-  // csatlakozás az aréna oldalain a nyitókép gombjával, máshol a telefonos menü alján érhető el.
-  const actions = `        <a class="btn btn--primary btn--sm topbar__cta" href="${discordHref(page, 'nav')}" rel="noopener">
-          ${ICON('discord', ' icon--fill')}
-          <span class="btn__long">Discord</span><span class="btn__short">Discord</span>
-        </a>`;
+  // csatlakozás az aréna oldalain a fejléc gombjával, máshol a telefonos menü alján érhető el.
   return `<header class="topbar" data-topbar>
     <div class="container topbar__inner">
       <a class="brand" href="/" aria-label="${homeLabel}">
         <img class="brand__logo" src="/img/logo-96.png" alt="" width="32" height="32">
-        <span class="brand__name">CS2 <b>HUN</b></span>
+        <span class="brand__name">CS2 HUN</span>
       </a>
       <nav class="nav" id="site-nav" aria-label="Fő navigáció">
-${links}
-        <div class="nav__extra">
+${groups}
+        <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="${discordHref(page, 'menu')}" rel="noopener">${ICON('discord', ' icon--fill')}Csatlakozom a Discordhoz</a>
           <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional>${ICON('steam', ' icon--fill')}<span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
-${support}${account}${actions}
+${support}${account}        <a class="btn btn--primary btn--sm topbar__cta" href="${discordHref(page, 'nav')}" rel="noopener">${ICON('discord', ' icon--fill')}Discord</a>
         <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü" data-menu>
-          <span class="menu-btn__bars" aria-hidden="true"><i></i></span>
+          <span class="menu-btn__bars" aria-hidden="true"></span>
         </button>
       </div>
     </div>
@@ -138,6 +161,7 @@ ${support}${account}${actions}
 const FOOTER_COLUMNS = [
   {
     title: 'Közösség',
+    tone: 'red',
     links: [
       { label: 'Discord-szerver', href: '/discord' },
       { label: 'A közösség', href: '/kozosseg', key: 'kozosseg' },
@@ -148,6 +172,7 @@ const FOOTER_COLUMNS = [
   },
   {
     title: '1v1 Aréna',
+    tone: 'green',
     links: [
       { label: 'A szerver', href: '/1v1', key: '1v1' },
       { label: 'ELO-toplista', href: '/1v1-toplista', key: '1v1-toplista' },
@@ -176,7 +201,7 @@ export function footer(page) {
       const rel = local === '/discord' ? ' rel="noopener"' : '';
       return `            <li><a href="${href}"${rel}${current(link, page, { parent: false })}>${link.label}</a></li>`;
     }).join('\n');
-    return `        <nav class="footer__col" aria-label="${column.title}">
+    return `        <nav class="footer__col${column.tone ? ` footer__col--${column.tone}` : ''}" aria-label="${column.title}">
           <h2>${column.title}</h2>
           <ul>
 ${items}
@@ -189,7 +214,7 @@ ${items}
         <div class="footer__about">
           <a class="brand" href="/" aria-label="CS2 HUN – főoldal">
             <img class="brand__logo" src="/img/logo-96.png" alt="" width="32" height="32">
-            <span class="brand__name">CS2 <b>HUN</b></span>
+            <span class="brand__name">CS2 HUN</span>
           </a>
           <p>Magyar Counter-Strike 2 közösség: Discord-szerver, saját bot és 1v1 Aréna szerver.</p>
           <div class="footer__social">

@@ -30,7 +30,8 @@
   const state = {
     now: Date.now(),
     top: [],
-    showAll: false,
+    // A külön toplista-oldalon (data-hub-rows="all") alapból mind az 50 sor látszik.
+    showAll: Boolean(document.querySelector('[data-hub-rows="all"]')),
     rowsKey: '',
     podiumKey: '',
     loaded: false,
@@ -148,6 +149,7 @@
     renderBoards(arena?.boards ?? null);
     renderArenas(arena, online, live);
     renderTiles(arena?.stats ?? null, arena);
+    renderDuelDots(arena?.stats ?? null);
     renderYou();
   }
 
@@ -163,8 +165,24 @@
     if (arenas) arenas.replaceChildren(api.el('p', 'hub-empty', 'Az arénák állapota most nem érhető el.'));
   }
 
+  // A fejléc pontjai: egy pont egy párbaj az elmúlt 24 órából (arena.stats.day; a „week” hétfőn nulláról indul). A dots.js a data-count változását figyeli;
+  // túl sok pontnál (gyenge gép) egy pont több párbajt jelent, és ezt a felirat is kiírja.
+  const DUEL_DOTS_MAX = 5000;
+  const DUEL_DOTS_MIN = 120;
+
+  function renderDuelDots(stats) {
+    const slot = $('[data-hub-duels]');
+    if (!slot || !api.isNum(stats?.day) || stats.day < DUEL_DOTS_MIN) return;
+    const per = Math.ceil(stats.day / DUEL_DOTS_MAX);
+    const count = String(Math.round(stats.day / per));
+    const field = slot.closest('[data-field]');
+    if (field && field.dataset.count !== count) field.dataset.count = count;
+    const note = $('[data-hub-duels-note]');
+    if (note) note.textContent = `${num(stats.day)} párbaj az elmúlt 24 órában. Egy pont ${per === 1 ? 'egy' : num(per)} párbaj.`;
+  }
+
   // A) Élő állapot: létszám, telítettség, párbajok az elmúlt órában és 24 órában, és kik vannak fent.
-  const LOAD_LABELS = ['Üres', 'Csendes', 'Élénk', 'Pörgős', 'Telt ház'];
+  const LOAD_LABELS = ['üres', 'csendes', 'élénk', 'pörgős', 'telt ház'];
 
   function renderLive(arena, online, live) {
     const players = online && api.isNum(arena.players) ? arena.players : null;
@@ -178,8 +196,7 @@
       } else {
         const ratio = players / max;
         const level = players === 0 ? 0 : ratio < 0.25 ? 1 : ratio < 0.6 ? 2 : ratio < 0.9 ? 3 : 4;
-        load.dataset.level = String(level);
-        load.textContent = LOAD_LABELS[level];
+        load.textContent = `· ${LOAD_LABELS[level]}`;
         load.title = `Telítettség: ${Math.round(Math.min(1, ratio) * 100)}%`;
         load.hidden = false;
       }
@@ -230,31 +247,19 @@
     host.replaceChildren(...rows);
   }
 
-  // B) A dobogó: 2–1–3 sorrendben; az első helyezett nagyobb, koronával. Csak akkor rajzolódik újra, ha változott.
-  function crown() {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'pod__crown');
-    svg.setAttribute('viewBox', '0 0 30 20');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M2 18h26l2-13-8 6-7-10-7 10-8-6z');
-    svg.append(path);
-    return svg;
-  }
-
+  // B) A dobogó: 2–1–3 sorrendben. Csak akkor rajzolódik újra, ha változott.
   function podiumStep(place, row) {
     const li = api.el('li', `pod__step pod__step--${place}`);
     if (!row) {
       li.classList.add('is-empty');
-      const block = api.el('div', 'pod__block');
-      block.append(api.el('span', 'pod__place', String(place)));
-      li.append(block);
+      const bar = api.el('div', 'pod__bar');
+      bar.append(api.el('span', 'pod__place', String(place)));
+      li.append(bar);
       return li;
     }
     const who = api.el('div', 'pod__who');
     const face = api.el('span', 'pod__face');
     face.append(api.avatarNode({ name: row.name, avatarUrl: row.avatarUrl }));
-    if (place === 1) face.append(crown());
     const elo = api.el('span', 'pod__elo', String(row.elo));
     elo.append(api.el('small', null, 'ELO'));
     const meta = api.el('span', 'pod__meta');
@@ -268,9 +273,9 @@
     if (move && !move.classList.contains('mv--same')) trend.append(move);
     if (trend.childNodes.length) meta.append(trend);
     who.append(face, nameNode(text(row.name), row.slug, 'pod__name'), tierOf(row), elo, meta);
-    const block = api.el('div', 'pod__block');
-    block.append(api.el('span', 'pod__place', String(place)));
-    li.append(who, block);
+    const bar = api.el('div', 'pod__bar');
+    bar.append(api.el('span', 'pod__place', String(place)));
+    li.append(who, bar);
     return li;
   }
 
@@ -625,6 +630,22 @@
     }
   }
 
+  // A toplista-oldal fejléce: egy pont egy játékos, rangonként egy oszlop, a jobb szélső a Global Elite.
+  async function setupRankDots() {
+    const slot = $('[data-hub-ranks]');
+    if (!slot) return;
+    const players = await loadPlayers();
+    const elos = (players ?? []).map((row) => row.elo).filter(api.isNum);
+    if (elos.length < 20) return;
+    const values = new Array(api.TIERS.length).fill(0);
+    for (const elo of elos) values[api.tierOf(elo).index] += 1;
+    slot.dataset.values = values.join(',');
+    slot.dataset.dots = 'columns';
+    slot.closest('[data-field]').dataset.count = String(elos.length);
+    const note = $('[data-hub-ranks-note]');
+    if (note) note.textContent = `${num(elos.length)} játékos rang szerint. Egy pont egy játékos.`;
+  }
+
   function setupSearch() {
     const form = $('[data-hub-search]');
     if (!form) return;
@@ -920,7 +941,7 @@
     api = window.cs2hun;
     if (!api || start.done) return;
     start.done = true;
-    for (const step of [setupDrawer, setupPlayerClicks, setupMore, setupSearch, setupLogin]) {
+    for (const step of [setupDrawer, setupPlayerClicks, setupMore, setupRankDots, setupSearch, setupLogin]) {
       try {
         step();
       } catch (error) {

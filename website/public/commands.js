@@ -113,6 +113,35 @@
       apply();
     }
     revealHash();
+
+    // Széles képernyőn a bal oldali listában az éppen olvasott parancs van kiemelve.
+    if (typeof IntersectionObserver === 'function') {
+      const linkOf = new Map(indexLinks.map((link) => [link.getAttribute('href').slice(1), link]));
+      const list = $('[data-index]');
+      let current = null;
+      const seen = new Set();
+      const mark = () => {
+        const card = cards.find((item) => seen.has(item) && !item.hidden);
+        const link = card ? linkOf.get(card.id) : null;
+        if (!link || link === current) return;
+        current?.removeAttribute('aria-current');
+        link.setAttribute('aria-current', 'true');
+        current = link;
+        // Ha a lista maga is görgethető (alacsony képernyő), a kiemelt sor maradjon benne látható.
+        if (list && list.scrollHeight > list.clientHeight + 4) {
+          const top = link.offsetTop - list.offsetTop;
+          if (top < list.scrollTop || top > list.scrollTop + list.clientHeight - 40) list.scrollTop = top - list.clientHeight / 2;
+        }
+      };
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) seen.add(entry.target);
+          else seen.delete(entry.target);
+        }
+        mark();
+      }, { rootMargin: '-180px 0px -55% 0px' });
+      for (const card of cards) observer.observe(card);
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

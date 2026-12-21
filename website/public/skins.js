@@ -392,6 +392,8 @@
 
   function renderSaveBar() {
     const count = changes();
+    // Amíg nincs mit menteni, a sáv nem ragad a képernyő aljára.
+    $('[data-savebar]').classList.toggle('is-idle', count === 0 && !busy && !notice);
     ui.discard.hidden = count === 0 || busy;
     ui.save.disabled = busy || count === 0;
     if (busy) {
@@ -410,7 +412,7 @@
     ui.save.textContent = user ? 'Mentés' : 'Belépés és mentés';
     ui.saveText.replaceChildren(el('b', '', what), document.createTextNode(user
       ? ' még nincs mentve.'
-      : ' – a mentéshez lépj be Steammel (a választásod megmarad).'));
+      : ' még nincs mentve. A mentéshez lépj be Steammel, a választásod megmarad.'));
     if (notice) ui.saveText.append(document.createTextNode(` ${notice}`));
   }
 
@@ -485,13 +487,30 @@
     return button;
   }
 
-  function head(title, subtitle, diff) {
-    const box = el('div');
+  // A színpad: a megnyitott fegyver neve, a kiválasztott skin nagyban. Új képnél a kép egyszer beúszik.
+  let stageFile = null;
+
+  function head(title, { chosen = '', note = '', diff = false, file = '' } = {}) {
+    const box = el('div', 'sk__stage-text');
     const h2 = el('h2', '', title);
-    if (diff) h2.append(el('span', 'sk__diff', 'T és CT eltér'));
-    box.append(h2);
-    if (subtitle) box.append(el('p', '', subtitle));
-    ui.mainHead.replaceChildren(box);
+    if (chosen) box.append(h2, el('p', 'sk__chosen', chosen));
+    else box.append(h2);
+    if (diff) box.append(el('p', 'sk__diff', 'A T és a CT oldalon más van kiválasztva'));
+    if (note) box.append(el('p', 'sk__note', note));
+    ui.mainHead.classList.toggle('sk__main-head--plain', !file);
+    if (!file) {
+      stageFile = null;
+      ui.mainHead.replaceChildren(box);
+      return;
+    }
+    let img = ui.mainHead.querySelector('.sk__stage-img');
+    if (!img || stageFile !== file) {
+      img = picture(file, 'Nincs kép');
+      img.classList.add('sk__stage-img');
+      img.loading = 'eager';
+      stageFile = file;
+    }
+    ui.mainHead.replaceChildren(box, img);
   }
 
   function sideNote() {
@@ -595,8 +614,8 @@
 
   function renderWeapon(weapon) {
     const entry = getSkin(primary(), weapon.d);
-    const [name] = skinSummary(weapon, entry);
-    head(weapon.l, `${name} · ${sideNote()}`, differs((key) => getSkin(key, weapon.d)));
+    const [name, file] = skinSummary(weapon, entry);
+    head(weapon.l, { chosen: name, note: sideNote(), diff: differs((key) => getSkin(key, weapon.d)), file: file || weapon.img });
     renderDetail(weapon.d);
     ui.grid.replaceChildren(...skinGrid(weapon, (paint) => setPaint(weapon.d, paint)));
   }
@@ -605,8 +624,13 @@
     const key = primary();
     const chosen = get(key, 'knife');
     const knife = chosen && chosen !== DEFAULT_KNIFE ? index.knives.get(chosen) : null;
-    head('Kés', `${knife ? `${knife.l} · ${skinSummary(knife, getSkin(key, knife.d))[0]}` : 'Gyári kés'} · ${sideNote()}`,
-      differs((sideKey) => [get(sideKey, 'knife'), knife ? getSkin(sideKey, knife.d) : null]));
+    const [knifeSkin, knifeFile] = skinSummary(knife, knife ? getSkin(key, knife.d) : null);
+    head(knife ? knife.l.replace('★ ', '') : 'Kés', {
+      chosen: knife ? knifeSkin : 'Gyári kés',
+      note: sideNote(),
+      diff: differs((sideKey) => [get(sideKey, 'knife'), knife ? getSkin(sideKey, knife.d) : null]),
+      file: knife ? knifeFile : DEFAULT_KNIFE_IMG,
+    });
     const nodes = [el('h3', 'sk__sub', 'Késtípus')];
     nodes.push(card({ file: DEFAULT_KNIFE_IMG, imgLabel: 'Gyári', title: 'Gyári kés', sub: 'alapértelmezett', pressed: !knife, onSelect: () => setField('knife', DEFAULT_KNIFE) }));
     for (const item of catalog.knives) {
@@ -633,8 +657,13 @@
     const chosenDef = get(key, 'glove') ?? 0;
     const glove = index.gloves.get(chosenDef);
     const paint = glove ? getSkin(key, glove.d)?.p : 0;
-    head('Kesztyű', `${glove ? `${glove.l} · ${skinSummary(glove, getSkin(key, glove.d))[0]}` : 'Gyári kesztyű'} · ${sideNote()}`,
-      differs((sideKey) => [get(sideKey, 'glove') ?? 0, glove ? getSkin(sideKey, glove.d) : null]));
+    const [gloveSkin, gloveFile] = skinSummary(glove, glove ? getSkin(key, glove.d) : null);
+    head(glove ? glove.l.replace('★ ', '') : 'Kesztyű', {
+      chosen: glove ? gloveSkin : 'Gyári kesztyű',
+      note: sideNote(),
+      diff: differs((sideKey) => [get(sideKey, 'glove') ?? 0, glove ? getSkin(sideKey, glove.d) : null]),
+      file: glove ? gloveFile : '',
+    });
     const nodes = [card({ file: '', imgLabel: 'Gyári', title: 'Gyári kesztyű', sub: 'alapértelmezett', pressed: !glove, onSelect: () => setGlove(0, 0) })];
     for (const item of catalog.gloves) {
       nodes.push(el('h3', 'sk__sub', item.l.replace('★ ', '')));
@@ -655,7 +684,7 @@
   }
 
   function renderAgents() {
-    head('Ügynök', 'A T és a CT oldal ügynöke külön választható.', false);
+    head('Ügynök', { note: 'A T és a CT oldal ügynöke külön választható.' });
     renderDetail(-1);
     const nodes = [];
     for (const team of ['t', 'ct']) {
@@ -672,7 +701,7 @@
   function renderList(field, list, title, defaultLabel) {
     const current = get(primary(), field) ?? 0;
     const chosen = list.find((item) => item[0] === current);
-    head(title, `${chosen ? chosen[1] : defaultLabel} · ${sideNote()}`, differs((key) => get(key, field) ?? 0));
+    head(title, { chosen: chosen ? chosen[1] : defaultLabel, note: sideNote(), diff: differs((key) => get(key, field) ?? 0), file: chosen?.[2] ?? '' });
     renderDetail(-1);
     const nodes = [card({ file: '', imgLabel: 'Nincs', title: defaultLabel, sub: 'alapértelmezett', pressed: !chosen, onSelect: () => setField(field, 0) })];
     // A kiválasztott mindig látszik, a többi lapozva (a kitűzőkből több száz van).
@@ -696,7 +725,10 @@
   function renderSearch() {
     const words = fold(query).split(/\s+/).filter(Boolean);
     const hits = index.search.filter((entry) => words.every((word) => entry.text.includes(word)));
-    head('Keresés', hits.length ? `${hits.length} találat${hits.length > SEARCH_LIMIT ? `, az első ${SEARCH_LIMIT} látszik` : ''} · ${sideNote()}` : 'Nincs találat.', false);
+    head('Keresés', {
+      chosen: hits.length ? `${hits.length} találat${hits.length > SEARCH_LIMIT ? `, az első ${SEARCH_LIMIT} látszik` : ''}` : 'Nincs találat',
+      note: hits.length ? sideNote() : '',
+    });
     renderDetail(-1);
     const key = primary();
     const nodes = hits.slice(0, SEARCH_LIMIT).map(({ kind, owner, skin }) => {

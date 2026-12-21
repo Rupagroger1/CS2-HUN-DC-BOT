@@ -1,20 +1,32 @@
 // Weboldal-elrendezés próba (2026-12-10): minden oldalt több képernyőszélességen betölt (telefon, tablet, laptop, 80%-os
 // nagyítás), és kigyűjti, hol lóg ki vagy vágódik le valami: vízszintes görgetés, a dobozából vagy a szülőjéből kilógó
 // elem, egy overflow: hidden ős által levágott szöveg, JS-hibák. A helyi website/public fájljait szolgálja ki, az
-// /api/ és /jatekos/ kéréseket az élő cs2hun.hu-ról veszi (valódi nevekkel, hosszú rangokkal).
+// /api/ kéréseket az élő cs2hun.hu-ról veszi (valódi nevekkel, hosszú rangokkal).
 //
 //   node scripts/website-layout-test/run.js                 (minden oldal, alapszélességek)
 //   PAGES=/1v1,/ WIDTHS=360,1280 node scripts/website-layout-test/run.js
 //
-// A szándékosan oldalra görgethető sávok (pl. .showcase__tabs, .chips telefonon) kimaradnak. Kilépési kód: 1, ha van hiba.
+// A szándékosan oldalra görgethető sávok (pl. .showcase__tabs, .chips, a skinválasztó .sk__nav sávja telefonon) kimaradnak. Kilépési kód: 1, ha van hiba.
 const { chromium } = require('playwright');
 const path = require('path'); const fs = require('fs');
 const root = process.argv[2] || path.join(__dirname, '..', '..', 'website', 'public');
-const IGNORE = /showcase__tabs|div\.chips|Transition was aborted/;
+const IGNORE = /showcase__tabs|div\.chips|SZÜLŐBŐL: nav\.sk__nav|Transition was aborted/;
 const pages = (process.env.PAGES || '/,/1v1,/1v1-toplista,/1v1-elo,/toplista,/heti-toplista,/kozosseg,/skins,/parancsok,/frissitesek,/gyik,/bot,/discord,/miert,/modok,/rolunk,/szabalyzat,/tamogatas,/biztonsag,/csapattars-keresese,/parositas,/kartya,/jatekos/ronin,/nincs-ilyen').split(',');
 const widths = (process.env.WIDTHS || '360,390,430,768,1024,1100,1280,1366,1440,2400').split(',').map(Number);
 const cache = new Map();
 async function live(url) { if (!cache.has(url)) { const r = await fetch(url); cache.set(url, { status: r.status, body: Buffer.from(await r.arrayBuffer()), ct: r.headers.get('content-type') }); } return cache.get(url); }
+// A játékosprofil: a helyi sablon a toplista első helyezettjének élő adataival (a /jatekos/<bármi> ezt mutatja).
+let profile;
+function profilePage() {
+  profile ??= (async () => {
+    const { renderProfilePage } = await import(path.join(root, '..', 'lib', 'arenaApi.js'));
+    const stats = JSON.parse((await live('https://cs2hun.hu/api/stats')).body);
+    const { slug } = stats.arena.top[0];
+    const data = JSON.parse((await live(`https://cs2hun.hu/api/arena/profile?slug=${slug}`)).body);
+    return renderProfilePage(fs.readFileSync(path.join(root, 'jatekos.html'), 'utf8'), { slug, ...data });
+  })();
+  return profile;
+}
 (async () => {
   const b = await chromium.launch();
   const results = [];
@@ -23,7 +35,8 @@ async function live(url) { if (!cache.has(url)) { const r = await fetch(url); ca
     await ctx.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       if (u.hostname !== 'cs2hun.local') return route.abort();
-      if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/jatekos/') || u.pathname.startsWith('/og/')) {
+      if (u.pathname.startsWith('/jatekos/')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: await profilePage() });
+      if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/og/')) {
         const r = await live('https://cs2hun.hu' + u.pathname + u.search);
         let body = r.body;
         return route.fulfill({ status: r.status, body, headers: { 'content-type': r.ct || 'application/json' } });

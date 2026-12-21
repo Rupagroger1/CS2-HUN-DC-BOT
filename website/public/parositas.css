@@ -1,97 +1,98 @@
-/* Discord–Steam párosítás (/parositas): a két fiók egymás mellett, köztük az állapot (lánc → pipa), alatta a lépés. */
+/* Discord–Steam párosítás (/parositas, parositas.js). A két fiók két tömör lap, köztük rés: kész állapotban összezárnak. */
 
-.pair [hidden] {
-  display: none !important;
-}
-
-.pair__inner {
-  display: flex;
-  flex-direction: column;
-}
-
-.pair__lead {
-  max-width: 720px;
-  margin: 18px 0 32px;
-  font-size: 18px;
-  line-height: 1.6;
-  color: #c9c9d1;
-}
-
-.pair__lead b {
-  color: var(--text);
+.pair__wrap {
+  padding-block: clamp(40px, 5vw, 72px) clamp(70px, 9vw, 120px);
 }
 
 .pair__card {
-  padding: clamp(24px, 4vw, 44px);
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  align-items: center;
+  gap: 36px clamp(32px, 5vw, 80px);
 }
 
-/* --- A két fiók és a híd ------------------------------------------------------------------------------------ */
+/* --- A két fiók ------------------------------------------------------------------------------------------------------- */
+
 .pair__duo {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(56px, 16vw, 200px) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  max-width: 760px;
-  margin: 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .pair__side {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 18px;
   min-width: 0;
-  text-align: center;
-}
-
-.pair__avatar,
-.pair__steam-face,
-.pair__discord-face {
-  flex: none;
-  width: 96px;
-  max-width: none;
-  height: 96px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.16);
-  background: var(--surface);
-  object-fit: cover;
-  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
-}
-
-.pair__steam-face,
-.pair__discord-face {
-  display: grid;
-  place-items: center;
-  color: #c7d5e0;
-  background: linear-gradient(160deg, #1b2838, #0f1724);
-}
-
-.pair__discord-face {
+  padding: 20px 20px 34px;
+  border-radius: var(--radius);
   color: #fff;
-  background: linear-gradient(160deg, #6b7cff, #4752c4);
+  text-align: center;
+  transition: transform 0.7s var(--ease-out);
 }
 
-.pair__steam-face .icon,
-.pair__discord-face .icon {
-  width: 46px;
-  height: 46px;
+.pair__side--discord {
+  background: #4c58d8;
+}
+
+.pair__side--steam {
+  background: #1f3447;
+}
+
+.pair[data-state="working"] .pair__side--discord {
+  transform: translateX(5px);
+}
+
+.pair[data-state="working"] .pair__side--steam {
+  transform: translateX(-5px);
+}
+
+.pair[data-state="done"] .pair__side--discord {
+  border-radius: var(--radius) 0 0 var(--radius);
+  transform: translateX(9px);
+}
+
+.pair[data-state="done"] .pair__side--steam {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  transform: translateX(-9px);
 }
 
 .pair__label {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  white-space: nowrap;
-  font: 600 13px/1 var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--mute);
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .pair__label .icon {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
+}
+
+.pair__avatar,
+.pair__face {
+  flex: none;
+  width: clamp(84px, 10vw, 128px);
+  height: clamp(84px, 10vw, 128px);
+  margin-top: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.pair__face {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.pair__face .icon {
+  width: 46%;
+  height: 46%;
 }
 
 .pair__name {
@@ -99,261 +100,217 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 20px/1.25 var(--body);
-  color: var(--text);
-}
-
-.pair__bridge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 56px;
-}
-
-.pair__line {
-  flex: 1;
-  height: 2px;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0 8px, transparent 8px 14px);
+  font: 700 clamp(17px, 1.7vw, 22px)/1.25 var(--display);
+  letter-spacing: -0.015em;
 }
 
 .pair__knot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  flex: none;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  background: var(--panel-2);
+  background: var(--bg);
   color: var(--text);
 }
 
 .pair__knot .icon {
+  grid-area: 1 / 1;
   width: 24px;
   height: 24px;
-  grid-area: 1 / 1;
+  transition: opacity 0.3s, transform 0.5s var(--ease-out);
 }
 
 .pair__knot-check,
 .pair__knot-x {
-  display: none;
-}
-
-.pair[data-state="done"] .pair__line {
-  background: var(--green);
+  opacity: 0;
+  transform: scale(0.4);
 }
 
 .pair[data-state="done"] .pair__knot {
-  border-color: var(--green);
-  background: rgba(61, 220, 132, 0.14);
   color: var(--green);
-  box-shadow: 0 0 0 6px rgba(61, 220, 132, 0.08);
+}
+
+.pair[data-state="failed"] .pair__knot,
+.pair[data-state="expired"] .pair__knot {
+  color: var(--red);
 }
 
 .pair[data-state="done"] .pair__knot-link,
 .pair[data-state="failed"] .pair__knot-link,
 .pair[data-state="expired"] .pair__knot-link {
-  display: none;
+  opacity: 0;
+  transform: scale(0.4);
 }
 
-.pair[data-state="done"] .pair__knot-check {
-  display: block;
-}
-
-.pair[data-state="failed"] .pair__knot,
-.pair[data-state="expired"] .pair__knot {
-  border-color: var(--red);
-  color: var(--red);
-}
-
+.pair[data-state="done"] .pair__knot-check,
 .pair[data-state="failed"] .pair__knot-x,
 .pair[data-state="expired"] .pair__knot-x {
-  display: block;
+  opacity: 1;
+  transform: none;
 }
 
-.pair[data-state="working"] .pair__knot {
-  border-color: var(--blue);
-  color: var(--blue);
-}
+/* --- A lépés szövege ------------------------------------------------------------------------------------------------- */
 
-/* --- A lépés szövege és gombjai ------------------------------------------------------------------------------- */
-.pair__body {
-  max-width: 680px;
-  margin: 34px auto 0;
-  text-align: center;
-}
-
-.pair__body h2 {
-  margin: 0 0 12px;
-  font: 800 clamp(26px, 3.4vw, 36px)/1.1 var(--display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.pair__body h2:not([class]) {
+  margin: 0 0 14px;
+  font-size: clamp(26px, 2.8vw, 40px);
 }
 
 .pair__body p {
-  margin: 0 0 14px;
-  font-size: 17px;
-  line-height: 1.6;
-  color: #c9c9d1;
-}
-
-.pair__body b {
-  color: var(--text);
+  max-width: 54ch;
+  color: var(--text-2);
 }
 
 .pair__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 14px 18px;
-  margin-top: 24px;
-}
-
-.btn--steam {
-  color: #fff;
-  background: linear-gradient(180deg, #2a475e, #1b2838);
-  border-color: rgba(102, 192, 244, 0.45);
-  box-shadow: 0 14px 32px -18px rgba(102, 192, 244, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-.btn--steam::before {
-  background: linear-gradient(180deg, #33597a, #213449);
-  box-shadow: 0 0 0 1px rgba(102, 192, 244, 0.6);
+  gap: 14px 20px;
+  margin-top: 26px;
 }
 
 .pair__timer {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 600 15px/1 var(--body);
   color: var(--mute);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
 .pair__timer .icon {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
-.pair__alert {
+.doc .pair__alert {
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border: 1px solid rgba(244, 63, 82, 0.45);
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px 16px;
   border-radius: var(--radius-sm);
-  background: rgba(244, 63, 82, 0.1);
-  color: #ffd3d8 !important;
-  text-align: left;
+  background: rgba(255, 100, 115, 0.14);
+  color: var(--text);
 }
 
 .pair__alert .icon {
+  flex: none;
   width: 20px;
   height: 20px;
-  flex: none;
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--red);
 }
 
-.pair__spinner {
-  display: inline-block;
-  width: 34px;
-  height: 34px;
-  margin-top: 8px;
-  border: 3px solid rgba(255, 255, 255, 0.14);
-  border-top-color: var(--blue);
-  border-radius: 50%;
-  animation: pair-spin 0.9s linear infinite;
+/* A mentés ideje: végigfutó csík (a bot válaszára várunk, a hossza nem ismert). */
+.pair__progress {
+  position: relative;
+  display: block;
+  width: min(320px, 100%);
+  height: 3px;
+  margin-top: 26px;
+  overflow: hidden;
+  background: var(--line-2);
 }
 
-@keyframes pair-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.pair__progress i {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--text);
+  animation: pair-run 1.3s var(--ease) infinite alternate;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pair__spinner {
-    animation-duration: 3s;
-  }
+@keyframes pair-run {
+  from { transform: none; }
+  to { transform: translateX(150%); }
 }
 
-/* --- Tudnivalók ---------------------------------------------------------------------------------------------- */
-.pair__facts {
+/* --- Tudnivalók ------------------------------------------------------------------------------------------------------ */
+
+.pair__info {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 24px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 52px clamp(32px, 6vw, 100px);
+  margin-top: clamp(64px, 8vw, 116px);
+  padding-top: clamp(48px, 6vw, 84px);
+  border-top: 1px solid var(--line);
 }
 
-.pair__fact {
-  padding: 22px 22px 18px;
+.pair__info .section__title {
+  font-size: clamp(26px, 2.8vw, 40px);
 }
 
-.pair__fact .icon {
-  width: 24px;
-  height: 24px;
-  color: var(--red);
+.pair__uses {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.pair__fact h2 {
-  margin: 12px 0 8px;
-  font: 800 19px/1.2 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.pair__uses li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
 }
 
-.pair__fact p {
+.pair__uses b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pair__facts {
+  margin: 24px 0 0;
+}
+
+.pair__facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 4fr);
+  gap: 6px 28px;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--line);
+}
+
+.pair__facts dt {
+  font-weight: 600;
+}
+
+.pair__facts dd {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.6;
-  color: #bdbdc6;
+  color: var(--text-2);
 }
 
-@media (max-width: 760px) {
-  .pair__facts {
-    grid-template-columns: 1fr;
+@media (max-width: 900px) {
+  .pair__card,
+  .pair__info {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .pair__side {
+    gap: 14px;
+    padding: 14px 12px 22px;
   }
 
   .pair__avatar,
-  .pair__steam-face,
-  .pair__discord-face {
-    width: 72px;
-    height: 72px;
-  }
-
-  .pair__steam-face .icon,
-  .pair__discord-face .icon {
-    width: 34px;
-    height: 34px;
-  }
-
-  .pair__label {
-    gap: 4px;
-    font-size: 11px;
-    letter-spacing: 0.12em;
-  }
-
-  .pair__label .icon {
-    display: none;
-  }
-
-  .pair__name {
-    font-size: 16px;
-  }
-
-  .pair__bridge {
-    margin-bottom: 48px;
+  .pair__face {
+    margin-top: 10px;
   }
 
   .pair__knot {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
   }
 
-  .pair__knot .icon {
-    width: 20px;
-    height: 20px;
+  .pair__actions .btn {
+    width: 100%;
+  }
+
+  .pair__facts > div {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
