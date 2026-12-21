@@ -1,8 +1,8 @@
 // A célkeresztes arculat képei (2026-12-21): a logó SVG-ben és PNG-ben, az animált Discord-szerverikon és az animált
-// szerverbanner, mindkettő GIF-ben és állóképként (PNG) is. A jel és a felirat: scripts/brand/crosshair.js.
+// szerverbanner (a csatornalista tetejére), mindkettő GIF-ben és állóképként (PNG) is, és a meghívó háttere (PNG). A jel és a felirat: scripts/brand/crosshair.js.
 //
 //   node scripts/render-crosshair.js [kimeneti mappa]     (alapból assets/branding/celkereszt)
-//   ONLY=logo,ikon,banner node scripts/render-crosshair.js   (csak a felsoroltak)
+//   ONLY=logo,ikon,banner,meghivo node scripts/render-crosshair.js   (csak a felsoroltak)
 //
 // A GIF-ekhez ffmpeg kell (palettegen/paletteuse: közös, a teljes animációból számolt paletta).
 //
@@ -480,6 +480,67 @@ function bannerScene() {
   };
 }
 
+// --- Meghívó háttere (1920×1080, állókép) --------------------------------------------------------------------------
+
+// A Discord a meghívó hátterét a böngészőben megnyitott meghívó, a megerősítő ablakok és a beléptetés mögött mutatja,
+// egész oldalon, középen a meghívókártyával. Ezért ide nem kerül felirat (a kártya kitakarná): a célkereszt van rajta
+// nagyban, szétnyílt állásban (mint lövés után), úgy, hogy a kártya a középső résébe essen, és a négy szár keretezze.
+// Telefonon a kép közepéből csak egy keskeny álló sáv látszik: ott a piros és a zöld szár marad a kártya fölött és
+// alatt. Animálni itt nem lehet, ezért csak PNG.
+const INVITE = { W: 1920, H: 1080, ARM: 58, GAP: 290 };
+
+function inviteScene() {
+  const { W, H } = INVITE;
+  const cx = W / 2;
+  const cy = H / 2;
+  const k = INVITE.ARM / X.CROSS.T;
+  const size = 512 * k;
+  const spread = INVITE.GAP / k - X.CROSS.G;
+
+  const profile = (y) => 0.55 + 0.45 * smooth(0.05, 0.95, y);
+  const tex = [smokeTexture(960, 540, { seed: 37, cells: 3, lo: 0.3, hi: 0.8, profile })];
+  const lights = [
+    { from: [-W * 0.08, -H * 0.25], to: [cx, cy], w0: 240, w1: 1040, color: COLORS.red, a: 1 },
+    { from: [W * 1.08, H * 1.25], to: [cx, cy], w0: 240, w1: 1040, color: COLORS.green, a: 1 },
+    { x: W * 0.12, y: 0, r: W * 0.4, color: COLORS.red, a: 0.7 },
+    { x: W * 0.88, y: H, r: W * 0.4, color: COLORS.green, a: 0.7 },
+    { x: cx, y: cy, r: W * 0.38, color: '#c9d3ea', a: 0.35 },
+  ];
+  const map = lightMap(W, H, lights);
+  const direct = lightMap(W, H, lights.slice(0, 2));
+  const embers = makeEmbers(110, W, H, 5, { rise: 0.8, minR: 1.6, maxR: 4.6 });
+
+  return (ctx, t, scale) => {
+    const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.75);
+    bg.addColorStop(0, '#121318');
+    bg.addColorStop(1, '#030304');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.18;
+    ctx.drawImage(direct, 0, 0, W, H);
+    ctx.restore();
+    // Egy füstréteg elég (nem mozog).
+    litSmoke(ctx, W, H, scale, tex, 0.5, 0, map, 1);
+
+    // A szárak mögött a saját színük halvány izzása, középen fénymag.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const mid = INVITE.GAP + (X.CROSS.L * k) / 2;
+    radial(ctx, cx, cy - mid, 260, COLORS.red, 0.22);
+    radial(ctx, cx, cy + mid, 260, COLORS.green, 0.22);
+    radial(ctx, cx - mid, cy, 240, '#dfe6f5', 0.1);
+    radial(ctx, cx + mid, cy, 240, '#dfe6f5', 0.1);
+    radial(ctx, cx, cy, W * 0.3, '#dfe6f5', 0.08);
+    ctx.restore();
+
+    drawEmbers(ctx, embers, t);
+    vignette(ctx, W, H, cx, cy, W * 0.3, W * 0.75, 0.6);
+    withShadow(ctx, W, H, scale, 40, 0.75, (l) => X.drawCrosshair(l, cx, cy, size, { spread }));
+  };
+}
+
 // --- Kimenet -------------------------------------------------------------------------------------------------------
 
 function renderFrame(w, h, scale, paint, t) {
@@ -598,8 +659,11 @@ function main() {
     writePng(path.join(OUT_DIR, 'banner-nagy.png'), renderFrame(BANNER.W, BANNER.H, 2, paint, 0));
     writeGif(path.join(OUT_DIR, 'banner.gif'), BANNER.W, BANNER.H, BANNER.FRAMES, paint);
   }
+  if (want('meghivo')) {
+    writePng(path.join(OUT_DIR, 'meghivo-hatter.png'), renderFrame(INVITE.W, INVITE.H, 1, inviteScene(), 0.37));
+  }
 }
 
 if (require.main === module) main();
 
-module.exports = { iconScene, bannerScene, renderFrame, ICON, BANNER };
+module.exports = { iconScene, bannerScene, inviteScene, renderFrame, ICON, BANNER, INVITE };
