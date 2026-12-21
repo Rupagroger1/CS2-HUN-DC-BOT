@@ -1,7 +1,7 @@
 // A 2026. decemberi arculat képei egy helyről (a logó: scripts/brand/crosshair.js, a paletta: scripts/brand/brand.js):
 //   node scripts/render-brand.js [cél …]
 // Cél nélkül mindet elkészíti. A célok:
-//   panels         – a panelek fejlécei (3072×1200) a src/assets/panels/ mappába: ticket-banner.png,
+//   panels         – a panelek fejlécei (1920×425) a src/assets/panels/ mappába: ticket-banner.png,
 //                    rangvalaszto-banner.png, szabalyzat-banner.png (ezeket küldi a bot a ticket-, a rangválasztó- és
 //                    a szabályzatpanel tetején; a src/ alatt vannak, mert a telepítés csak azt viszi fel)
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
@@ -13,7 +13,7 @@
 //
 // A panelbanner sablonja mindhárom panelen ugyanaz, csak a cím és az alcím változik: sötét alap halvány ráccsal,
 // három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a panel témájának ikonja (könyv, jegy, rangjelzés),
-// balra a „CS2 HUN” felső sor, a cím (Saira Condensed) és az alcím, lent a cím és a meghívó. Hivatalos CS2-kép
+// balra a „CS2 HUN” felső sor, a cím (Saira Condensed) és az alcím. Hivatalos CS2-kép
 // (ügynök, logó) nincs rajta.
 const path = require('node:path');
 const fs = require('node:fs');
@@ -235,8 +235,10 @@ function spaced(ctx, text, x, y, spacing) {
 
 function renderPanel(preset) {
   const W = 1536;
-  const H = 600;
-  const SCALE = 2;
+  // 2026-12-21: a tulajdonos kérésére alacsonyabb csík (600 helyett 340), kisebb kép (1920×425), a lenti „cs2hun.hu ·
+  // discord.gg/cs2hun” sor nélkül; a felirat és az ikon függőlegesen középen.
+  const H = 340;
+  const SCALE = 1.25;
   const canvas = createCanvas(W * SCALE, H * SCALE);
   const ctx = canvas.getContext('2d');
   ctx.scale(SCALE, SCALE);
@@ -247,12 +249,16 @@ function renderPanel(preset) {
   vignette(ctx, W, H);
   bands(ctx, 900, H, 46, 64);
   // Az ikon mögött halvány fénymag, hogy a sötét panelen kiváljon.
-  const glow = ctx.createRadialGradient(1345, H / 2, 0, 1345, H / 2, 260);
+  const glow = ctx.createRadialGradient(1345, H / 2, 0, 1345, H / 2, 210);
   glow.addColorStop(0, 'rgba(220,228,245,0.10)');
   glow.addColorStop(1, 'rgba(220,228,245,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(1085, 0, W - 1085, H);
-  PANEL_ICONS[preset.icon](ctx, 1345, H / 2);
+  ctx.save();
+  ctx.translate(1345, H / 2);
+  ctx.scale(0.8, 0.8);
+  PANEL_ICONS[preset.icon](ctx, 0, 0);
+  ctx.restore();
 
   const left = 96;
   ctx.textBaseline = 'alphabetic';
@@ -260,22 +266,22 @@ function renderPanel(preset) {
   ['red', 'white', 'green'].forEach((key, i) => {
     const x0 = left + i * 34;
     ctx.beginPath();
-    ctx.moveTo(x0 + SLANT * 7, 190);
-    ctx.lineTo(x0 + 28 + SLANT * 7, 190);
-    ctx.lineTo(x0 + 28, 197);
-    ctx.lineTo(x0, 197);
+    ctx.moveTo(x0 + SLANT * 7, 57);
+    ctx.lineTo(x0 + 28 + SLANT * 7, 57);
+    ctx.lineTo(x0 + 28, 64);
+    ctx.lineTo(x0, 64);
     ctx.closePath();
     ctx.fillStyle = COLORS[key];
     ctx.fill();
   });
   ctx.fillStyle = COLORS.muted;
   ctx.font = inter(700, 21);
-  spaced(ctx, 'CS2 HUN', left + 118, 198, 5);
+  spaced(ctx, 'CS2 HUN', left + 118, 65, 5);
 
   const size = fitFont(ctx, preset.title, 150, 760);
   ctx.fillStyle = COLORS.text;
   ctx.font = saira(size);
-  const titleBase = 360;
+  const titleBase = 227;
   ctx.fillText(preset.title, left - 4, titleBase);
 
   ctx.font = inter(600, 30);
@@ -289,10 +295,6 @@ function renderPanel(preset) {
     ctx.fillStyle = '#c9ced8';
     x = spaced(ctx, word, x, titleBase + 62, 2);
   });
-
-  ctx.fillStyle = COLORS.muted;
-  ctx.font = inter(600, 20);
-  spaced(ctx, 'cs2hun.hu  ·  discord.gg/cs2hun', left, H - 44, 1);
   return canvas;
 }
 
