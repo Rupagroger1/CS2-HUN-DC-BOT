@@ -17,8 +17,11 @@ A rajza egy helyen van: `scripts/brand/soldier.js` (csontvázból felépítve: a
 formák, az első láb és az első kar körül vékony rés). Az animált ikonok közös része (háttér, hármas sorozat
 torkolattűzzel és hüvelyekkel, fénycsík, GIF-készítés): `scripts/brand/icon-fx.js`.
 
-A logó most a szerverikonon van (és a karácsonyi ikonokon). A bot profilképe, a panelek fejléce és a weboldal ikonjai
-még a korábbi „trikolór H”-t mutatják (lent), amíg azokat is át nem tesszük.
+A logó van a szerverikonon (és a karácsonyi ikonokon), és a tulajdonos kérésére 2026-12-21 óta mindenhol, ahol
+korábban a H volt: a bot profilképén (piros alapon sötéten, a középső sáv fehér, hogy a szerver ikonjától
+megkülönböztethető legyen), a ticket-, rangválasztó- és szabályzatpanel fejlécén, a weboldal ikonjain (favicon,
+fejléc-logó, Apple-ikon) és a weboldal megosztási képein (a márkasorban, a Rólunk képén nagyban). A korábbi H rajza
+(`brand.js`: `drawMark`) megmaradt, de egyik kép sem használja.
 
 ## A korábbi jel: trikolór H (2026-12-18)
 
@@ -32,10 +35,10 @@ működik, 16–24 px-en is felismerhető (favicon, emoji, profilkép). A rajza 
 | --- | --- | --- |
 | Alap | `#08080a` | háttér (a weboldal `--bg`-je) |
 | Panel | `#111114` | kártyák, ikonok alapja (a weboldal `--panel`-je) |
-| Szöveg | `#eef2f7` | címek, a H keresztléce |
+| Szöveg | `#eef2f7` | címek, a logó középső sávja |
 | Halvány | `#9a9aa3` | másodlagos szöveg |
-| Piros | `#e5394a` | a H bal szára, kiemelés, fő akció |
-| Zöld | `#2db56e` | a H jobb szára, siker |
+| Piros | `#e5394a` | a logó felső sávja, kiemelés, fő akció |
+| Zöld | `#2db56e` | a logó alsó sávja, siker |
 | Arany | `#f2b84b` | kredit, jutalom |
 | Kék | `#5b8cff` | információ |
 
@@ -51,10 +54,10 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | Karácsonyi szerverikonok (Mikulás-sapka, hóesés): hóesés, csillagszóró, sorozat | `assets/branding/winter/ikon-hoeses.gif`, `ikon-csillagszoro.gif`, `ikon-sorozat.gif` | `node scripts/render-winter.js` |
 | Téli szerverbanner (hóesés, hósapkás felirat, „Boldog karácsonyt”): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
-| A bot profilképe (piros alapon sötét H) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
-| Ticket-, rangválasztó- és szabályzatpanel fejléce | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
+| A bot profilképe (piros alapon a lövész sötéten, fehér középső sávval) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
+| Ticket-, rangválasztó- és szabályzatpanel fejléce (jobbra a lövész) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | A weboldal ikonjai (favicon, fejléc-logó, Apple-ikon) | `website/public/img/favicon-64.png`, `logo-96.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
-| A weboldal megosztási képei | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
+| A weboldal megosztási képei (a márkasorban a weboldal Apple-ikonja, azaz a lövész) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
 A panelfejlécek a `src/` alatt vannak, mert a telepítés csak a `src/` mappát viszi fel a szerverre. A bot a kép
 ujjlenyomatát a panel tartalmához számolja, így új kép után a következő induláskor a panel magától újra kimegy.

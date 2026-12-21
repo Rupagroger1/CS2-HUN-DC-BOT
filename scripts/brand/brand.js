@@ -1,10 +1,9 @@
-// A CS2 HUN arculatának közös része a képelőállító szkripteknek (2026-12-18, a tulajdonos választása: „trikolór H”).
-// Itt van a jel (a ferde, piros–fehér–zöld H) rajzolása és a paletta; a bot profilképe, a panelbannerek, a
-// Discord-szerverbanner és a weboldal ikonjai ebből készülnek (scripts/render-brand.js). A szerverikon 2026-12-21 óta
-// az új logó, a térdelő lövész (scripts/brand/soldier.js, scripts/render-logo.js); a paletta közös.
+// A CS2 HUN arculatának közös része a képelőállító szkripteknek: a paletta, a dőlés (SLANT), a betűk és a korábbi jel.
+// A logó 2026-12-21 óta a térdelő lövész (scripts/brand/soldier.js); a szerverikon, a bot profilképe, a panelbannerek és
+// a weboldal ikonjai azzal készülnek (scripts/render-logo.js, scripts/render-brand.js).
 // Ha egy szín változik, itt kell, utána a képelőállító szkripteket újra kell futtatni.
 //
-// A jel: két ferde szár (bal piros, jobb zöld) és köztük a fehér keresztléc, mind a weboldal „pengéjének” dőlésével
+// A korábbi jel (2026-12-18, „trikolór H”; ma egyik kép sem használja, a drawMark megmaradt): két ferde szár (bal piros, jobb zöld) és köztük a fehér keresztléc, mind a weboldal „pengéjének” dőlésével
 // (−12°, website/public/styles.css: --blade), így a H és a penge egy rendszer. A H a 200×200-as négyzet közepén ül.
 const path = require('node:path');
 const { GlobalFonts } = require('@napi-rs/canvas');

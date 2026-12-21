@@ -27,29 +27,30 @@ const publicDir = path.resolve(here, '..', 'public');
 // A 2026. novemberi arculat sablonja: fekete alap, ferde piros penge, nincs WebGL.
 const splitFile = path.join(here, 'og-split.html');
 // Oldal → kép fájlneve (public/img). Új kinézetnél a számot növeld, és írd át az oldal og:image címkéit is.
+// 2026-12-21: az új logó (a térdelő lövész, a márkasorban és a Rólunk képén) miatt a főoldalé kivételével mind új szám.
 // A kulcsok az og-split.html PAGES (a főoldal, a Community és az 1v1) és DOCS (az aloldalak) táblázatának kulcsai.
 const PAGES = {
   home: 'og-12.jpg',
-  kozosseg: 'og-kozosseg-2.jpg',
-  '1v1': 'og-1v1-3.jpg',
+  kozosseg: 'og-kozosseg-3.jpg',
+  '1v1': 'og-1v1-4.jpg',
   // Aloldalak (2026-11-15: az új arculatra rajzolva, ezért mind új fájlnév)
-  frissitesek: 'og-frissitesek-4.jpg',
-  biztonsag: 'og-biztonsag-4.jpg',
-  parancsok: 'og-parancsok-4.jpg',
-  csapattars: 'og-csapattars-4.jpg',
-  toplista: 'og-toplista-4.jpg',
-  tamogatas: 'og-tamogatas-2.jpg',
-  skins: 'og-skins-2.jpg',
+  frissitesek: 'og-frissitesek-5.jpg',
+  biztonsag: 'og-biztonsag-5.jpg',
+  parancsok: 'og-parancsok-5.jpg',
+  csapattars: 'og-csapattars-5.jpg',
+  toplista: 'og-toplista-5.jpg',
+  tamogatas: 'og-tamogatas-3.jpg',
+  skins: 'og-skins-3.jpg',
   // Az ELO-rendszer oldala (/1v1-elo); a bot a Discord-kártyához a src/assets/arena/elo-guide-banner.jpg másolatát küldi.
-  elo: 'og-elo-2.jpg',
+  elo: 'og-elo-3.jpg',
   // A Community oldal szekcióinak rövid linkjei (scripts/build-shortlinks.mjs)
-  rolunk: 'og-rolunk-5.jpg',
-  miert: 'og-miert-4.jpg',
-  modok: 'og-modok-4.jpg',
-  bot: 'og-bot-4.jpg',
-  'heti-toplista': 'og-heti-toplista-4.jpg',
-  szabalyzat: 'og-szabalyzat-4.jpg',
-  gyik: 'og-gyik-4.jpg',
+  rolunk: 'og-rolunk-6.jpg',
+  miert: 'og-miert-5.jpg',
+  modok: 'og-modok-5.jpg',
+  bot: 'og-bot-5.jpg',
+  'heti-toplista': 'og-heti-toplista-5.jpg',
+  szabalyzat: 'og-szabalyzat-5.jpg',
+  gyik: 'og-gyik-5.jpg',
 };
 const outDir = process.env.OG_OUT ? path.resolve(process.env.OG_OUT) : path.join(publicDir, 'img');
 fs.mkdirSync(outDir, { recursive: true });

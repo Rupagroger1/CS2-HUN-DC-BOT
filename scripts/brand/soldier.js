@@ -172,12 +172,13 @@ function silhouette(ctx, { extra } = {}) {
 }
 
 // A trikolór: három egyforma sáv a sziluett magasságában (y 16–184), 12°-ban jobbra emelkedve.
-function tricolor(ctx) {
+function tricolor(ctx, colors = {}) {
+  const fills = { red: COLORS.red, white: COLORS.white, green: COLORS.green, ...colors };
   const top = 16;
   const h = (184 - top) / 3;
   ctx.save();
   ctx.transform(1, -SLANT, 0, 1, 0, SLANT * 100);
-  [COLORS.red, COLORS.white, COLORS.green].forEach((color, i) => {
+  [fills.red, fills.white, fills.green].forEach((color, i) => {
     ctx.fillStyle = color;
     ctx.fillRect(-100, i === 0 ? -200 : top + i * h, 400, i === 2 ? 400 : i === 0 ? 200 + top + h : h);
   });
@@ -185,10 +186,11 @@ function tricolor(ctx) {
 }
 
 // A logó rárajzolása: (x, y) a 200-as négyzet bal felső sarka a célon, size a mérete. pixelRatio: a cél vászon
-// nagyítása (a köztes réteg ekkora felbontású). fill: 'tricolor' vagy egy szín. dx, dy: az egész alak eltolása a
+// nagyítása (a köztes réteg ekkora felbontású). fill: 'tricolor' vagy egy szín; colors: a trikolór színei felülírva
+// (pl. sötét alak fehér sávval a piros profilképen). dx, dy: az egész alak eltolása a
 // négyzet egységeiben (hátrarúgás). extra: a sziluetthez adott formák (lásd silhouette). paint(lctx): a kitöltött
 // alakra rajzol, csak a sziluetten belül (pl. fénycsík).
-function drawSoldier(ctx, x, y, size, { pixelRatio = 1, fill = 'tricolor', dx = 0, dy = 0, extra, paint } = {}) {
+function drawSoldier(ctx, x, y, size, { pixelRatio = 1, fill = 'tricolor', colors, dx = 0, dy = 0, extra, paint } = {}) {
   const px = Math.ceil(size * pixelRatio);
   const shape = createCanvas(px, px);
   const sctx = shape.getContext('2d');
@@ -199,7 +201,7 @@ function drawSoldier(ctx, x, y, size, { pixelRatio = 1, fill = 'tricolor', dx = 
   const layer = createCanvas(px, px);
   const lctx = layer.getContext('2d');
   lctx.scale(px / 200, px / 200);
-  if (fill === 'tricolor') tricolor(lctx);
+  if (fill === 'tricolor') tricolor(lctx, colors);
   else {
     lctx.fillStyle = fill;
     lctx.fillRect(0, 0, 200, 200);

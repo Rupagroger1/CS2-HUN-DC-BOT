@@ -1,4 +1,4 @@
-// A 2026. decemberi arculat képei egy helyről (a jel és a paletta: scripts/brand/brand.js):
+// A 2026. decemberi arculat képei egy helyről (a logó: scripts/brand/soldier.js, a paletta: scripts/brand/brand.js):
 //   node scripts/render-brand.js [cél …]
 // Cél nélkül mindet elkészíti. A célok:
 //   panels         – a panelek fejlécei (3072×1200) a src/assets/panels/ mappába: ticket-banner.png,
@@ -12,13 +12,14 @@
 // Fejlesztői gépen futtatandó, nem a szerveren. A kimenet determinisztikus.
 //
 // A panelbanner sablonja mindhárom panelen ugyanaz, csak a cím és az alcím változik: sötét alap halvány ráccsal,
-// három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a H,
+// három ferde sáv a zászló színeiben (a weboldal pengéjének −12°-os dőlésével), jobbra a ferdén levágott panelen a logó (a lövész),
 // balra a „CS2 HUN” felső sor, a cím (Saira Condensed) és az alcím, lent a cím és a meghívó. Hivatalos CS2-kép
 // (ügynök, logó) nincs rajta.
 const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas } = require('@napi-rs/canvas');
-const { ASSET_DIR, COLORS, SLANT, drawMark, roundRect, registerFonts } = require('./brand/brand');
+const { ASSET_DIR, COLORS, SLANT, roundRect, registerFonts } = require('./brand/brand');
+const { drawSoldier } = require('./brand/soldier');
 
 const WEB_IMG = path.join(__dirname, '..', 'website', 'public', 'img');
 // A bot által küldött képek a src/ alá kerülnek: a telepítés csak a src/ mappát viszi fel a szerverre.
@@ -29,6 +30,12 @@ const PANELS = {
   rangvalaszto: { title: 'RANGVÁLASZTÓ', words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'], output: 'rangvalaszto-banner.png' },
   szabalyzat: { title: 'SZABÁLYZAT', words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'], output: 'szabalyzat-banner.png' },
 };
+
+// A logó (térdelő lövész) középre igazítva: az alak befoglaló doboza a 200-as négyzetben x 18–178, y 17–183, a közepe
+// tehát (98, 100). (cx, cy) a doboz közepe a célon, size a 200-as négyzet mérete.
+function soldierAt(ctx, cx, cy, size, opts = {}) {
+  drawSoldier(ctx, cx - (98 / 200) * size, cy - (100 / 200) * size, size, opts);
+}
 
 const saira = (size) => `900 ${size}px "Saira Condensed"`;
 const inter = (weight, size) => `${weight} ${size}px "Inter"`;
@@ -123,7 +130,7 @@ function renderPanel(preset) {
   grid(ctx, W, H, 48);
   vignette(ctx, W, H);
   bands(ctx, 900, H, 46, 64);
-  drawMark(ctx, W - 430, H / 2 - 215, 430);
+  soldierAt(ctx, 1330, H / 2, 430, { pixelRatio: SCALE });
 
   const left = 96;
   ctx.textBaseline = 'alphabetic';
@@ -262,7 +269,8 @@ function renderServerBanner() {
 }
 
 function renderAvatar() {
-  // A bot profilképe: piros alapon sötét H, hogy a tagok a szerver ikonjától megkülönböztessék.
+  // A bot profilképe: piros alapon a lövész sötéten, a középső sáv fehér, hogy a tagok a szerver ikonjától
+  // megkülönböztessék.
   const S = 1024;
   const canvas = createCanvas(S, S);
   const ctx = canvas.getContext('2d');
@@ -272,11 +280,11 @@ function renderAvatar() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
   const dark = '#0e0e12';
-  drawMark(ctx, (S - 860) / 2, (S - 860) / 2, 860, { colors: { red: dark, white: '#ffffff', green: dark } });
+  soldierAt(ctx, S / 2, S / 2, 840, { colors: { red: dark, white: '#ffffff', green: dark } });
   return canvas;
 }
 
-// Kis ikon a weboldalnak: lekerekített sötét négyzet, benne a H (kicsiben a H nagyobb arányban, hogy olvasható legyen).
+// Kis ikon a weboldalnak: lekerekített sötét négyzet, benne a lövész (szinte kitölti, hogy kicsiben is olvasható legyen).
 function renderWebIcon(size, { rounded = true } = {}) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
@@ -288,8 +296,7 @@ function renderWebIcon(size, { rounded = true } = {}) {
     ctx.fillStyle = COLORS.panel;
     ctx.fillRect(0, 0, size, size);
   }
-  const mark = size * 1.18;
-  drawMark(ctx, (size - mark) / 2, (size - mark) / 2, mark);
+  soldierAt(ctx, size / 2, size / 2, size * 1.04);
   return canvas;
 }
 
