@@ -239,6 +239,8 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     // A try-map próbájához: a panel konzolparancsai, és a Workshop-pályák (azonosító → belső név, arénák száma, a betöltés
     // konzolsorai). Ismeretlen azonosítónál a pálya nem töltődik be.
     commands: [], workshopMaps: {},
+    // A mentés (backup) próbájához: a csomag panel-mentés kerete, a panel-mentések és a szerveren tömörítések.
+    backupLimit: 2, backups: [], compresses: [],
   };
   const addDir = (dir) => {
     let current = '';
@@ -435,9 +437,36 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
     }
     const route = url.pathname.slice(prefix.length) || '/';
     const payload = () => JSON.parse(body.toString('utf8') || '{}');
+    const backupView = (b) => ({ object: 'backup', attributes: { uuid: b.uuid, name: b.name, ignored_files: b.ignored.split('\n').filter(Boolean),
+      is_successful: b.completedAt ? true : false, is_locked: b.isLocked, bytes: b.completedAt ? 5 * 1048576 : 0,
+      created_at: '2026-12-21T19:00:00+00:00', completed_at: b.completedAt ?? null } });
+    const backupMatch = /^\/backups\/([0-9a-f-]+)$/.exec(route);
+    if (req.method === 'GET' && backupMatch) {
+      const found = panel.backups.find((b) => b.uuid === backupMatch[1]);
+      if (!found) { json(res, 404, { errors: [] }); return; }
+      json(res, 200, backupView(found)); return;
+    }
     switch (`${req.method} ${route}`) {
+      case 'GET /backups': json(res, 200, { object: 'list', data: panel.backups.map(backupView) }); return;
+      case 'POST /backups': {
+        if (panel.backups.length >= panel.backupLimit) { json(res, 400, { errors: [{ detail: 'backup limit' }] }); return; }
+        const { name, ignored = '', is_locked: isLocked = false } = payload();
+        const backup = { uuid: crypto.randomUUID(), name, ignored, isLocked, completedAt: null };
+        panel.backups.push(backup);
+        // Mint az igazi panel: a mentés a háttérben készül, kicsit később lesz kész.
+        setTimeout(() => { backup.completedAt = '2026-12-21T19:01:00+00:00'; }, 1500);
+        json(res, 200, backupView(backup)); return;
+      }
+      case 'POST /files/compress': {
+        const { root, files: names } = payload();
+        panel.compresses.push({ root, files: names });
+        const name = `archive-2026-12-21T190000Z-${panel.compresses.length}.tar.gz`;
+        const inside = [...files.keys()].filter((file) => names.some((n) => file === `${root}/${n}` || file.startsWith(`${root}/${n}/`)));
+        addFile(`${root}/${name}`, `tar:${inside.join(',')}`);
+        json(res, 200, { object: 'file_object', attributes: { name, size: 1024, is_file: true } }); return;
+      }
       case 'GET /websocket': json(res, 200, { data: { token: 'kamu-jwt', socket: `ws://127.0.0.1:${panel.port}/api/servers/uuid-kamu/ws` } }); return;
-      case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID, limits: { disk: 61440, memory: 6144 }, relationships: { allocations: { object: 'list', data: [
+      case 'GET /': json(res, 200, { attributes: { name: 'CSGO 2', identifier: SERVER_ID, limits: { disk: 61440, memory: 6144 }, feature_limits: { databases: 1, backups: panel.backupLimit, allocations: 2 }, relationships: { allocations: { object: 'list', data: [
         { object: 'allocation', attributes: { id: 2, ip: '10.0.0.9', ip_alias: null, port: 27020, is_default: false } },
         { object: 'allocation', attributes: { id: 1, ip: '127.0.0.1', ip_alias: null, port: panel.a2sPort, is_default: true } },
       ] } } } }); return;
@@ -598,8 +627,9 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
       case 'PUT /files/rename': {
         const { root, files: moves } = payload();
         for (const { from, to } of moves) {
-          const source = `${root}/${from}`;
-          const target = `${root}/${to}`;
+          // A gyökérből („/”) is lehet áthelyezni: path.posix.join, hogy ne legyen „//” az útvonal elején.
+          const source = path.posix.join(root, from);
+          const target = path.posix.join(root, to);
           if (files.has(target) || dirs.has(target)) { json(res, 400, { errors: [{ detail: 'a cél már létezik' }] }); return; }
           panel.renames.push(`${from} -> ${to}`);
           for (const [file, info] of [...files]) {
@@ -1992,6 +2022,87 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /Pálya: am_snowfall_wf \(3231391250\) · am_snowfall_wf: 12 aréna .* · navigációs háló hibasora: 1\n {4}\| Nav mesh version 35 for maps\/am_snowfall_wf differ from defaults\. Please re-export the map\.\n=== 3473261828/.test(run.out), run.out.slice(-2500));
     check('try-map: a kevés arénájú és a be nem töltődő pályát is jelzi', /Pálya: am_snow \(3473261828\) · am_snow: 2 aréna/.test(run.out)
       && /A\(z\) 999999999 pálya 6 mp alatt sem töltődött be/.test(run.out), run.out.slice(-2500));
+    panel.server.close();
+  });
+
+  block(async () => {
+    // Mentés (backup, 2026-12-21, az újraépítés előtt): adatbázis (mysqldump, a jelszó fájlban, nem a parancssorban),
+    // az addons/cfg becsomagolva a szerveren, leírás, zárolt panel-mentés csak a mentés mappájáról. Nem indít újra, nem töröl.
+    const panel = await createPanel();
+    await runScript(panel, { action: 'install-plugins' });
+    await runScript(panel, { action: 'install-arena' });
+    panel.addFile('/game/csgo/cfg/server.cfg', 'hostname "CS2 HUN"\n');
+    panel.addFile('/game/csgo/addons/counterstrikesharp/configs/plugins/CS2HUN/CS2HUN.json', '{}');
+    panel.addDir('/steamcmd');
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-backup-'));
+    const argvLog = path.join(bin, 'argv.txt');
+    // Kamu mysqldump és mysql: a beállítófájlból olvassák a jelszót (ellenőrzik), a parancssoruk a naplóba kerül.
+    const fakeDump = path.join(bin, 'mysqldump');
+    fs.writeFileSync(fakeDump, `#!/usr/bin/env bash
+if [[ "$1" == "--help" ]]; then echo "  --column-statistics  Add column statistics"; exit 0; fi
+echo "mysqldump $*" >> "${argvLog}"
+cnf="\${1#--defaults-extra-file=}"
+grep -q 'password="${DB_PASSWORD}"' "$cnf" || { echo "Access denied for user" >&2; exit 2; }
+[[ -n "\${DUMP_FAIL:-}" ]] && { echo "mysqldump: Got error: 2003: Can't connect to MySQL server" >&2; exit 2; }
+printf -- '-- MySQL dump\\nCREATE TABLE \`wp_player_skins\` (\\n  id int\\n);\\nINSERT INTO \`wp_player_skins\` VALUES (1);\\nCREATE TABLE \`sa_bans\` (\\n  id int\\n);\\n-- Dump completed on 2026-12-21 19:00:00\\n'
+`, { mode: 0o755 });
+    const fakeMysql = path.join(bin, 'mysql');
+    fs.writeFileSync(fakeMysql, `#!/usr/bin/env bash
+echo "mysql $*" >> "${argvLog}"
+printf 'sa_bans\\t3\\nwp_player_skins\\t12\\n'
+`, { mode: 0o755 });
+    const ENV = { MYSQLDUMP: fakeDump, MYSQL_CLIENT: fakeMysql, GITHUB_SHA: 'abc1234def', BACKUP_TIMEOUT_SECONDS: '10' };
+
+    const before = panel.calls.length;
+    const dry = await runScript(panel, { action: 'backup', env: ENV, dryRun: true });
+    const writes = panel.calls.slice(before).filter((c) => !c.startsWith('GET'));
+    check('mentés, próbafutás: lefut, csak olvas (a mysqldump igen, feltöltés, tömörítés, panel-mentés nem)', dry.code === 0
+      && writes.length === 0 && /Próbafutás: a\(z\) \d{8}-\d{6}-mentes-adatbazis\.sql\.gz nem kerül fel/.test(dry.out), dry.out.slice(-1500));
+
+    const calls = panel.calls.length;
+    const power = panel.power.length;
+    const run = await runScript(panel, { action: 'backup', value: 'régi szerver!', env: ENV });
+    const stamp = /Mentés: (\d{8}-\d{6}-regi-szerver) →/.exec(run.out)?.[1];
+    check('mentés: lefut, a név a VALUE-ból (ékezet és jel nélkül)', run.code === 0 && Boolean(stamp), run.out.slice(-2500));
+    check('mentés: az adatbázis feltöltve a mentés mappájába',
+      panel.uploads.some((u) => u.dir === '/cs2hun-mentes' && u.name === `${stamp}-adatbazis.sql.gz`) && panel.dirs.has('/cs2hun-mentes'), JSON.stringify(panel.uploads.map((u) => [u.dir, u.name])));
+    const uploaded = panel.uploads.find((u) => u.name === `${stamp}-adatbazis.sql.gz`)?.raw ?? '';
+    check('mentés: a feltöltött adatbázis tömörített (gzip)', uploaded.includes('\x1f\x8b'), uploaded.slice(0, 200));
+    check('mentés: a táblák és soraik száma a naplóban', /2 tábla/.test(run.out) && /- sa_bans: 3 sor/.test(run.out) && /- wp_player_skins: 12 sor/.test(run.out), run.out);
+    const argv = fs.readFileSync(argvLog, 'utf8');
+    check('mentés: a jelszó nincs a parancssorban és a kimenetben (csak a GitHub elrejtő sorában); a MariaDB-hez a column-statistics ki', !argv.includes(DB_PASSWORD)
+      && !run.out.replace(/^::add-mask::.*$/gm, '').includes(DB_PASSWORD)
+      && /mysqldump --defaults-extra-file=\S+ --single-transaction .*--column-statistics=0 s7_arena/.test(argv), argv);
+    check('mentés: a beállítófájl (a jelszóval) nem marad a gépen', !/mentes\.cnf/.test(fs.readdirSync(os.tmpdir()).join(',')), '');
+    check('mentés: az addons, cfg és gameinfo.gi becsomagolva a game/csgo-ban, és átkerült a mentés mappájába',
+      JSON.stringify(panel.compresses) === JSON.stringify([{ root: '/game/csgo', files: ['addons', 'cfg', 'gameinfo.gi'] }])
+      && panel.files.has(`/cs2hun-mentes/${stamp}-addons-cfg.tar.gz`) && ![...panel.files.keys()].some((f) => /^\/game\/csgo\/archive-/.test(f))
+      && panel.files.get(`/cs2hun-mentes/${stamp}-addons-cfg.tar.gz`).content.includes('/game/csgo/cfg/server.cfg'), JSON.stringify(panel.renames));
+    const note = panel.files.get(`/cs2hun-mentes/${stamp}-leiras.txt`)?.content ?? '';
+    check('mentés: leírás a mentés mellett (a repó változatával)', /A repó változata \(audit\): abc1234def/.test(note) && note.includes(`${stamp}-adatbazis.sql.gz`), note);
+    const backup = panel.backups[0];
+    check('mentés: zárolt panel-mentés, csak a mentés mappájáról', panel.backups.length === 1 && backup.isLocked === true && backup.name === `cs2hun-${stamp}`
+      && backup.ignored.split('\n').includes('/game') && backup.ignored.split('\n').includes('/steamcmd') && !backup.ignored.includes('cs2hun-mentes')
+      && /Panel-mentés kész: 5 MB/.test(run.out), JSON.stringify(backup) + run.out.slice(-800));
+    check('mentés: nem indít újra, nem töröl', panel.power.length === power && !panel.calls.slice(calls).some((c) => c === 'POST /files/delete' || c === 'POST /power'), JSON.stringify(panel.calls.slice(calls)));
+    check('mentés: leltár a pluginokról', /=== Leltár/.test(run.out) && /CounterStrikeSharp-pluginok/.test(run.out) && /- K4-Arenas\//.test(run.out), run.out.slice(-1500));
+
+    // Ha a csomag nem enged több panel-mentést, régit nem töröl: piros, de a szerveren lévő mentés elkészül.
+    panel.backupLimit = 1;
+    const full = await runScript(panel, { action: 'backup', env: ENV });
+    check('mentés: tele a panel-mentés keret → régit nem töröl, jelzi (piros), a mappába a mentés elkészül', full.code !== 0
+      && /Nincs szabad hely panel-mentésnek \(1\/1\); régit nem törlök/.test(full.out) && panel.backups.length === 1
+      && panel.uploads.filter((u) => u.dir === '/cs2hun-mentes').length === 2, full.out.slice(-1200));
+    panel.backupLimit = 0;
+    const none = await runScript(panel, { action: 'backup', env: ENV });
+    check('mentés: ha a csomag nem enged panel-mentést, az nem hiba', none.code === 0 && /A csomag nem enged panel-mentést/.test(none.out), none.out.slice(-800));
+
+    // Ha az adatbázis nem érhető el, a többi rész elkészül, de a futás piros (nem teljes a mentés).
+    const fail = await runScript(panel, { action: 'backup', env: { ...ENV, DUMP_FAIL: '1' } });
+    check('mentés: elérhetetlen adatbázis → piros, érthető üzenettel, a beállítások becsomagolva', fail.code !== 0
+      && /Az adatbázis mentése nem sikerült: mysqldump: Got error: 2003/.test(fail.out) && /A mentés nem teljes/.test(fail.out)
+      && panel.compresses.length === 4, fail.out.slice(-1200));
+    fs.rmSync(bin, { recursive: true, force: true });
     panel.server.close();
   });
 

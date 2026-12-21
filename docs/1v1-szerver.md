@@ -100,6 +100,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 - `status`: csak lekérdezés: mi van fent, a CounterStrikeSharp legutóbbi naplósorai, a szerver válasza a nyilvános
   lekérdezésre (A2S: pálya, játékosok, botok), és az indítási parancs sablonja a pályás változókkal. A titkos értékeket
   (pl. a GSLT-tokent) nem írja ki.
+- `backup` (2026-12-21, a szerver újraépítése előtt, lásd `docs/ujraepites.md`): mentés a szerver `cs2hun-mentes`
+  mappájába. Nem töröl, nem ír felül, és nem indít újra. A `value` a mentés neve (pl. `regi-szerver`). Ezek készülnek:
+  - a játékszerver MySQL-adatbázisa (mysqldump, a jelszó egy ideiglenes beállítófájlban, nem a parancssorban);
+  - az `addons` és a `cfg` mappa és a `gameinfo.gi` becsomagolva (a panel tömörítésével);
+  - egy rövid leírás a repó változatával;
+  - ha a csomag enged, egy zárolt panel-mentés is, csak erről a mappáról. Régi panel-mentést nem töröl: ha nincs szabad
+    hely, jelzi.
+
+  A repó nyilvános, ezért a mentés a szerveren marad, a naplóba csak nevek, méretek és a táblák sorainak száma kerül.
+  A végén leltár: a Metamod-bővítmények, a pluginok (a kikapcsoltak is), a megosztott könyvtárak és a
+  plugin-beállítások.
 - `show-config`: csak lekérdezés: a `server.cfg`, a CounterStrikeSharp `core.json`-ja, az `admins.json` és a K4-Arenas
   beállításai, a pluginok és beállítómappák listája, a letöltött Workshop-pályák (azonosító → pályanév és méret), a
   CounterStrikeSharp .NET-futtatójának verziója és a lemezhasználat. A jelszavakat, tokeneket (a napló-továbbítás
