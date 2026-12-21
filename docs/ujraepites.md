@@ -128,6 +128,10 @@ A rögzített változatok a `.github/scripts/game-server-cybrancee.sh` `ADDONS` 
      - A fegyver WeaponPaints nélkül is a születés képkockájában jár, mint élesben: a próba csak a külső pluginok
        hiányában tér el.
      - Vége: `test-mode` `vissza` (újraindítással). Próbaüzem alatt az `install-addons` nem fut.
+     - **Eredmény (2026-12-21 este):** a dupla így is előjött, győztesként és vesztesként is. A külső pluginok tehát nem
+       okozzák.
+   - **Az A/K próba** (a tulajdonos: „Készítsd el a próbát”): lásd lent, „Az A/K próba”. Az eredménye dönti el, kell-e a
+     második kör.
    - **Második kör, ha kell:** friss Metamod és CounterStrikeSharp, és egy újonnan írt, kicsi aréna-mag: párosítás,
      születés, fegyver, párbaj vége. Más bővítmény nincs fent.
    - A régi pluginok nem törlődnek, csak félrekerülnek, és egy művelettel visszaállnak.
@@ -146,6 +150,43 @@ A rögzített változatok a `.github/scripts/game-server-cybrancee.sh` `ADDONS` 
    - utána, a tulajdonos döntése szerint, a többi rész.
 3. **Átállás.** Ha minden működik, az új lesz az éles. A régi pluginok és a mentés még legalább egy hétig megmaradnak,
    és csak a tulajdonos jóváhagyásával törlődnek.
+
+## Az A/K próba
+
+A tulajdonos megfigyelése (2026-12-21): az xplay.gg 1v1 arénáján, ahol a játékosok akkor kapnak új ellenfelet, amikor
+mindenki végzett, nincs dupla. Az xplay kódja nem nyilvános. A nyílt forrású K4-Arenas viszont ugyanígy működik, ezért
+azzal vetettük össze a miénket:
+
+| | K4-Arenas | CS2HUN (éles) |
+|---|---|---|
+| Ki éleszti újra a játékost | A CS2, az új kör elején | A plugin, kör közben (`player.Respawn`) |
+| Mikor jár a fegyver | A `player_spawn` alatt | A születés képkockájában |
+| Hogyan jár a fegyver | `RemoveWeapons`, majd `GiveNamedItem` | Ugyanígy |
+| Kezdeti fagyasztás | 3 mp (`mp_freezetime`) | Nincs |
+
+A fegyverosztás tehát ugyanaz, az újraélesztés más. Hogy ez okozza-e a duplát, még nincs bizonyítva: ezt méri a próba.
+
+**Hogyan megy.** A `test-mode` `csak-sajat` alatt magától fut (`RoundTest.cs`, a számláló: `DrawTest.cs`); élesben nem
+csinál semmit. A párbajok kettes blokkokban, véletlen sorrendben kapják a módot:
+
+- **A:** ahogy élesben;
+- **K:** az ölés után a plugin lezárja a kört, a CS2 új kört indít és mindenkit újraéleszt, a fegyver a `player_spawn`
+  alatt jön. A szünet ugyanannyi, mint az A-nál (`RespawnDelaySeconds`, 1 mp);
+- **F:** mint a K, 1 mp kezdeti fagyasztással. Csak akkor jön (az A helyett), ha a K-nál is volt már 3 dupla.
+
+A kör újraindítása mindenkit újraéleszt, ezért K csak akkor jöhet, ha más párbaj épp nem fut. A próbához egy vagy két
+ember kell (egy ember mellé jön a bot). A körös párbajok előtt a játék kiírja a döntetlen kört: ez a próba része.
+
+**Jelzés:** ha a fegyver kétszer jön elő, `!dupla` a chatbe, vagy gombra téve a konzolban: `bind F6 css_dupla`. A jelzés a
+legutóbbi kiosztáshoz kerül; ha az 0,6 mp-nél frissebb, az előzőhöz.
+
+**Az eredmény** a `console` művelet „Dupla fegyverelővétel: próba” részében: módonként a duplák és a kiosztások száma,
+külön győztesként és halál után. Kb. 30 párbaj kell.
+
+- **A-nál van, K-nál nincs:** az újraélesztés módja az ok. Az új arénamag a CS2-re bízza az újraélesztést, úgy, hogy a
+  gyors párbajok megmaradjanak.
+- **K-nál is van, F-nél nincs:** a kezdeti fagyasztás hiánya számít.
+- **Mindháromnál van:** az újraélesztés nem ok; jön a második kör (friss Metamod és CounterStrikeSharp, kicsi arénamag).
 
 ## Visszaállítás
 

@@ -860,6 +860,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       // Egy játékos adatainak törlése (PlayerErasure.cs) és a weboldali skinek betöltése: külön részben, szó szerint.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: adattörlés (2026-12-16-1): adatbázis kész – 16 oszlop átnézve, 59 sor törölve, 4 sor névtelenítve.`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: adattörlés (2026-12-16-1):   s70004_arena.wp_player_skins.steamid: 42 sor törölve`,
+      // A dupla fegyverelővétel próbája (RoundTest.cs): külön részben, a legutóbbi állással.
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A (mostani): 0 dupla / 5 kiosztás`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: 11. kiosztás: K, 1. játékos, győztesként, oldalváltás: nem, AK-47, ping 12 ms, az előző párbaj után 1.02 mp.`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: DUPLA a 11. kiosztásnál: K, 1. játékos, győztesként, 1200 ms-mal utána jelezve.`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A (mostani): 1 dupla / 6 kiosztás`,
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: 3 párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1), 16 aréna (ebből 1 különbözőben indult párbaj), 0 késről fegyverre váltás; pálya: aim_redline.`,
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: weboldali skinek betöltve: Kamu (most T) – T oldalon nincs kesztyű, CT oldalon kesztyű 5030 [festés 10006, minta 0, kopás 0.01]; a következő párbajától látszik.`,
       '',
@@ -884,6 +889,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /--- Adattörlés \(a mai napló\)\n {2}\| .*CS2HUN: adattörlés \(2026-12-16-1\): adatbázis kész – 16 oszlop átnézve, 59 sor törölve, 4 sor névtelenítve\.\n {2}\| .*wp_player_skins\.steamid: 42 sor törölve\n/.test(out)
       && /--- Skinek: weboldali betöltés \(a mai napló\)\n {2}\| .*CS2HUN: weboldali skinek betöltve: Kamu \(most T\)/.test(out)
       && !/Fegyverkiosztás|Dupla előhúzás|Óra-késés/.test(out), out.slice(-2500));
+    const probe = out.slice(out.indexOf('--- Dupla fegyverelővétel'));
+    check('napló: a dupla fegyverelővétel próbája külön részben, a legutóbbi állással',
+      /^--- Dupla fegyverelővétel: próba \(a mai napló\)\n {2}Állás: A \(mostani\): 1 dupla \/ 6 kiosztás\n {2}\| .*11\. kiosztás: K, .*\n {2}\| .*DUPLA a 11\. kiosztásnál: K/.test(probe)
+      && !/próba:/.test(out.slice(out.indexOf('--- A CS2HUN plugin legutóbbi sorai'), out.indexOf('--- Felirat és neon tábla'))), probe.slice(0, 800));
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
     const quiet = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true', NEW_HOURS: '0.01' } });
