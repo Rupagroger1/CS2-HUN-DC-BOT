@@ -34,11 +34,11 @@
   <meta name="twitter:image:alt" content="CS2 HUN | 1v1 Aréna – „Egy az egy ellen.” felirat célkereszttel">
 
   <script src="/boot.js?v=fe5e2d3df6"></script>
-  <link rel="stylesheet" href="/styles.css?v=09f570d2d0">
+  <link rel="stylesheet" href="/styles.css?v=c557de9933">
   <link rel="stylesheet" href="/arena.css?v=0972e73160">
   <link rel="stylesheet" href="/player.css?v=f282968450">
-  <link rel="stylesheet" href="/season.css?v=a60dc256ff">
-  <script src="/site.js?v=27eaa2ee70" defer></script>
+  <link rel="stylesheet" href="/season.css?v=33e9d5baea">
+  <script src="/site.js?v=4d45b9bb46" defer></script>
   <script src="/player.js?v=f85117a4d5" defer></script>
 </head>
 <body class="page-arena">
@@ -161,7 +161,7 @@
         <div class="pown__box panel">
           <div>
             <p class="kicker">Ez a te profilod</p>
-            <h2 class="pown__title" id="own-title">Tedd a sajátoddá.</h2>
+            <h2 class="pown__title" id="own-title">Profil és megjelenés</h2>
             <p class="pown__text" data-p-own-text aria-live="polite">A rangkártyádat a Discordon kapott privát linkkel szerkesztheted, a skinjeidet itt a weboldalon.</p>
           </div>
           <div class="pown__actions">
@@ -220,7 +220,7 @@
     <section class="pindex" data-p-index aria-labelledby="index-title">
       <div class="container">
         <div class="pindex__box panel">
-          <h2 class="pindex__title" id="index-title" data-p-index-title>Keresd meg magad.</h2>
+          <h2 class="pindex__title" id="index-title" data-p-index-title>Játékoskereső</h2>
           <p data-p-index-text>Profilja mindenkinek van, aki már párbajozott a CS2 HUN | 1v1 Aréna szerveren (az első párbaj után 5 percen belül elkészül). Keress rá a nevére, vagy lépj be Steammel, és a felső sáv fiókgombjából eléred a sajátodat.</p>
           <!-- Játékoskereső (player.js: setupSearch; a lista: /api/arena/players, csak az első kattintáskor kéri le). JS nélkül
                rejtve marad (a CSP a form küldését úgyis tiltja), a toplista linkje akkor is működik. -->
@@ -254,7 +254,7 @@
             <img class="brand__logo" src="/img/logo-96.png?v=acadeb778a" alt="" width="32" height="32">
             <span class="brand__name">CS2 <b>HUN</b></span>
           </a>
-          <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
+          <p>Magyar Counter-Strike 2 közösség: Discord-szerver, saját bot és 1v1 Aréna szerver.</p>
           <div class="footer__social">
             <a class="social" href="/discord?src=jatekos-footer" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
@@ -269,9 +269,9 @@
           <ul>
             <li><a href="/discord?src=jatekos-footer" rel="noopener">Discord-szerver</a></li>
             <li><a href="/kozosseg">A közösség</a></li>
-            <li><a href="/kozosseg#bot">A CS2 HUN bot</a></li>
-            <li><a href="/parancsok">A bot parancsai</a></li>
-            <li><a href="/csapattars-keresese">Csapattárs keresése</a></li>
+            <li><a href="/kozosseg#bot">A bot</a></li>
+            <li><a href="/parancsok">Parancsok</a></li>
+            <li><a href="/csapattars-keresese">Csapattárs-keresés</a></li>
           </ul>
         </nav>
         <nav class="footer__col" aria-label="1v1 Aréna">
@@ -279,9 +279,8 @@
           <ul>
             <li><a href="/1v1">A szerver</a></li>
             <li><a href="/1v1-toplista">ELO-toplista</a></li>
-            <li><a href="/1v1-elo">Így működik az ELO</a></li>
+            <li><a href="/1v1-elo">Az ELO-rendszer</a></li>
             <li><a href="/jatekos" aria-current="page">Játékosprofilok</a></li>
-            <li><a href="/1v1#rangok">Rangok</a></li>
             <li><a href="/skins">Skinválasztó</a></li>
           </ul>
         </nav>
@@ -289,7 +288,6 @@
           <h2>Tudnivalók</h2>
           <ul>
             <li><a href="/frissitesek">Frissítések</a></li>
-            <li><a href="/toplista#discord">Aktivitási toplista</a></li>
             <li><a href="/kozosseg#szabalyzat">Szabályzat</a></li>
             <li><a href="/biztonsag">Biztonság</a></li>
             <li><a href="/tamogatas">Támogatás</a></li>
@@ -298,7 +296,7 @@
         </nav>
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a Discord-gombok kattintásait pedig csak naponta, oldalanként összesítve számoljuk. A toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. Sütiket nem használunk, a látogatókat nem követjük (<a href="/biztonsag#adatkezeles">adatkezelés</a>).</p>
         <button class="motion-toggle" type="button" data-motion-toggle>
           <span data-motion-label>Animációk kikapcsolása</span>
         </button>

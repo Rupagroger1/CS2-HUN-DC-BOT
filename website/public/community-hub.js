@@ -160,7 +160,7 @@
       return;
     }
     if (total === 0) {
-      host.replaceChildren(api.el('li', 'cx-empty', 'Most senki sincs a hangban. Lépj be elsőként!'));
+      host.replaceChildren(api.el('li', 'cx-empty', 'Most senki sincs a hangban.'));
       return;
     }
     if (!groups.length) {

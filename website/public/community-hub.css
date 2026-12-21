@@ -53,22 +53,11 @@
   mask-image: radial-gradient(70% 70% at 60% 30%, #000, transparent 78%);
 }
 
-/* Fehér derengés felül és a piros penge fénycsíkja (a főoldal motívuma), alul piros parázs a kártyák mögött. */
+/* Fehér derengés felül, alul halvány piros derengés a kártyák mögött. */
 .cx-hero__light {
   background:
     radial-gradient(38% 44% at 14% 0%, rgba(255, 255, 255, 0.07), transparent 72%),
-    radial-gradient(46% 40% at 50% 100%, rgba(206, 41, 57, 0.2), transparent 75%),
-    linear-gradient(102deg, transparent 70%, rgba(206, 41, 57, 0.16) 73.4%, rgba(244, 63, 82, 0.42) 73.6%, rgba(206, 41, 57, 0.12) 73.9%, transparent 77%);
-}
-
-.cx-hero__bg > .cx-hero__ghost {
-  inset: auto -0.04em -0.18em auto;
-  font: 900 clamp(120px, 22vw, 360px)/0.8 var(--display);
-  font-style: normal;
-  text-transform: uppercase;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.05);
-  white-space: nowrap;
+    radial-gradient(46% 40% at 50% 100%, rgba(206, 41, 57, 0.16), transparent 75%);
 }
 
 .cx-head {
@@ -128,16 +117,6 @@
   }
 }
 
-.cx-motto {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  font: 600 14px/1.3 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text);
-}
 
 /* Széles képernyőn a gomb és a meghívó egymás alatt, egyforma szélesen (a cím mellett nem férnek el egy sorban). */
 .cx-join__row {

@@ -213,7 +213,7 @@
     if (!roster.length) {
       host.replaceChildren(outside
         ? outsideNote()
-        : api.el('li', 'hub-empty', 'Most senki sincs bent. Lépj be, és légy te az első!'));
+        : api.el('li', 'hub-empty', 'Most senki sincs bent.'));
       return;
     }
     // Az előnézetben a legerősebbek (ELO szerint); a teljes névsor arénánként lent, az Arénák részben.
@@ -461,7 +461,7 @@
     }
     if (!roster.length) {
       if (note) note.textContent = '0 játékos';
-      host.replaceChildren(api.el('p', 'hub-empty', 'Most senki sincs az arénákban. Lépj be, és légy te az első!'));
+      host.replaceChildren(api.el('p', 'hub-empty', 'Most senki sincs az arénákban.'));
       return;
     }
     const byArena = new Map();
@@ -499,7 +499,7 @@
       cards.push(card);
     }
     // Ha most nem fut párbaj (mindenki vár), a széles hasáb ne maradjon üres: egy sor elmondja, mi a helyzet.
-    if (!byArena.size) cards.unshift(api.el('p', 'hub-empty', `Most nem fut párbaj: ${waiting.length} játékos vár ellenfélre. Lépj be, és játssz velük!`));
+    if (!byArena.size) cards.unshift(api.el('p', 'hub-empty', `Most nem fut párbaj: ${waiting.length} játékos vár ellenfélre.`));
     host.replaceChildren(...cards);
     if (note) note.textContent = `${roster.length} játékos · ${byArena.size} aréna`;
   }

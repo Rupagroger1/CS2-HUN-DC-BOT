@@ -60,10 +60,10 @@
   }
   </script>
   <script src="/boot.js?v=fe5e2d3df6"></script>
-  <link rel="stylesheet" href="/styles.css?v=09f570d2d0">
+  <link rel="stylesheet" href="/styles.css?v=c557de9933">
   <link rel="stylesheet" href="/security.css?v=76833dc757">
-  <link rel="stylesheet" href="/season.css?v=a60dc256ff">
-  <script src="/site.js?v=27eaa2ee70" defer></script>
+  <link rel="stylesheet" href="/season.css?v=33e9d5baea">
+  <script src="/site.js?v=4d45b9bb46" defer></script>
 </head>
 <body>
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -165,7 +165,7 @@
 
       <p class="kicker">Közösség · Biztonság</p>
       <h1>Így védjük <em>a közösséget.</em></h1>
-      <p class="doc__lead">Egy közösség akkor működik jól, ha a tagjai biztonságban érzik magukat. A CS2 Hungary védelme ezért többrétegű: a belépéstől az adminisztrátori intézkedésekig automatikus rendszerek figyelnek, a döntéseket pedig a szerver adminisztrátorai hozzák meg. Itt összefoglaljuk, mit védünk, hogyan, és milyen adatot kezelünk.</p>
+      <p class="doc__lead">A CS2 Hungary védelme többrétegű: automatikus rendszerek figyelik a szervert a belépéstől kezdve, a döntéseket az adminisztrátorok hozzák meg. Itt összefoglaljuk, mit védünk, hogyan, és milyen adatot kezelünk.</p>
 
       <ul class="sec-pillars" aria-label="A védelem alapelvei">
         <li class="sec-pillar">
@@ -288,6 +288,7 @@
             <tr><th scope="row">Lezárt ticketek</th><td data-label="Mire használjuk?">A segítségkérések és panaszok utólagos kivizsgálása.</td><td data-label="Megőrzés">A lezáráskor a beszélgetés szöveges átirata az adminisztrátorok ticket-naplócsatornájába kerül, és ott marad, amíg az adminisztrátorok nem törlik; automatikus törlés nincs.</td></tr>
             <tr><th scope="row">Steam-összekötés (/párosítás)</th><td data-label="Mire használjuk?">Statisztikák megjelenítése a /stat paranccsal, az 1v1 Aréna profil és a /kihívás, és a Faceit-szint feltüntetése a Faceit-keresés hirdetésén („nem igazolt” jelzéssel). Az admin rangú tagoknál ehhez a Steam-fiókhoz kötődik az 1v1 szerver admin-joga is; ki, milyen ranggal és melyik Steam-fiókkal kap ilyen jogot, azt az adminisztrátorok naplója rögzíti. Az összekötés a Steam hivatalos belépésével történik: a jelszavadat nem látjuk, a Steam csak a SteamID-det igazolja. A párosítás idejére (legfeljebb fél óráig, utána törlődik) a weboldal a Discord-nevedet és -profilképedet is tárolja, hogy megmutassa, melyik fiókot kötöd össze.</td><td data-label="Megőrzés">Csak a te kérésedre jön létre; az azonosítót és a profilt mások csak az engedélyeddel kérhetik le; a /párosítás paranccsal bármikor törölheted vagy másik fiókra cserélheted.</td></tr>
             <tr><th scope="row">Skinválasztó (Steam-belépés)</th><td data-label="Mire használjuk?">A <a class="textlink" href="/skins">skinválasztóban</a> mentett skinjeid (fegyver, kés, kesztyű, ügynök, zene, kitűző) eljuttatása az 1v1 szerverre. A Steam csak azt igazolja, hogy a fiók a tiéd (a SteamID-t adja meg, a jelszavadat nem látjuk); a nevedet és a profilképedet a nyilvános Steam-profilodból vesszük. Süti nincs: a böngésződ egy belépési kulcsot tárol, mi csak annak lenyomatát.</td><td data-label="Megőrzés">A belépés 30 napig él, vagy amíg ki nem lépsz (egyszerre legfeljebb 5 eszközön). A választásod addig marad meg, amíg át nem írod; a teljes törlését egy adminisztrátortól kérheted a Discordon.</td></tr>
+            <tr><th scope="row">A weboldal (cs2hun.hu)</th><td data-label="Mire használjuk?">Sütiket nem használunk, és a látogatókat nem követjük. A látogatottságot a Cloudflare sütimentes, név nélküli összesítője méri; a Discord-gombok kattintásait naponta, oldalanként összesítve számoljuk. A toplistákon a Discord-profilképek a Discord saját szerveréről töltődnek be.</td><td data-label="Megőrzés">Személyhez köthető adat nem keletkezik.</td></tr>
             <tr><th scope="row">Adatmentés</th><td data-label="Mire használjuk?">Helyreállítás meghibásodás esetén.</td><td data-label="Megőrzés">Rendszeresen frissülő mentések; a régebbiek automatikusan törlődnek.</td></tr>
           </tbody>
         </table>
@@ -312,8 +313,8 @@
 
       <aside class="doc__cta panel" data-spot>
         <div>
-          <strong>A meccsre figyelj, a védelmet mi intézzük</strong>
-          <span>Lépj be a szerverre, és csak a játékkal foglalkozz.</span>
+          <strong>Csatlakozz a szerverhez</strong>
+          <span>A védelem a háttérben fut, neked nincs vele teendőd.</span>
         </div>
         <a class="btn btn--primary btn--lg" href="/discord?src=biztonsag" rel="noopener">
           <svg class="icon icon--fill"><use href="#i-discord"/></svg>
@@ -332,7 +333,7 @@
             <img class="brand__logo" src="/img/logo-96.png?v=acadeb778a" alt="" width="32" height="32">
             <span class="brand__name">CS2 <b>HUN</b></span>
           </a>
-          <p>Egy márka, három projekt: a Counter-Strike 2 Hungary Discord-közösség, a CS2 HUN bot és a CS2 HUN | 1v1 Aréna szerver.</p>
+          <p>Magyar Counter-Strike 2 közösség: Discord-szerver, saját bot és 1v1 Aréna szerver.</p>
           <div class="footer__social">
             <a class="social" href="/discord?src=biztonsag-footer" rel="noopener" aria-label="CS2 HUN a Discordon" title="Discord">
               <svg class="icon icon--fill" aria-hidden="true" focusable="false"><use href="#i-discord"/></svg>
@@ -347,9 +348,9 @@
           <ul>
             <li><a href="/discord?src=biztonsag-footer" rel="noopener">Discord-szerver</a></li>
             <li><a href="/kozosseg">A közösség</a></li>
-            <li><a href="/kozosseg#bot">A CS2 HUN bot</a></li>
-            <li><a href="/parancsok">A bot parancsai</a></li>
-            <li><a href="/csapattars-keresese">Csapattárs keresése</a></li>
+            <li><a href="/kozosseg#bot">A bot</a></li>
+            <li><a href="/parancsok">Parancsok</a></li>
+            <li><a href="/csapattars-keresese">Csapattárs-keresés</a></li>
           </ul>
         </nav>
         <nav class="footer__col" aria-label="1v1 Aréna">
@@ -357,9 +358,8 @@
           <ul>
             <li><a href="/1v1">A szerver</a></li>
             <li><a href="/1v1-toplista">ELO-toplista</a></li>
-            <li><a href="/1v1-elo">Így működik az ELO</a></li>
+            <li><a href="/1v1-elo">Az ELO-rendszer</a></li>
             <li><a href="/jatekos">Játékosprofilok</a></li>
-            <li><a href="/1v1#rangok">Rangok</a></li>
             <li><a href="/skins">Skinválasztó</a></li>
           </ul>
         </nav>
@@ -367,7 +367,6 @@
           <h2>Tudnivalók</h2>
           <ul>
             <li><a href="/frissitesek">Frissítések</a></li>
-            <li><a href="/toplista#discord">Aktivitási toplista</a></li>
             <li><a href="/kozosseg#szabalyzat">Szabályzat</a></li>
             <li><a href="/biztonsag" aria-current="page">Biztonság</a></li>
             <li><a href="/tamogatas">Támogatás</a></li>
@@ -376,7 +375,7 @@
         </nav>
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">Az oldal nem használ sütiket, és nem követi a látogatókat: a látogatottságot csak a Cloudflare sütimentes, név nélküli összesítője méri, a Discord-gombok kattintásait pedig csak naponta, oldalanként összesítve számoljuk. A toplistán a Discord-profilképek a Discord saját szerveréről töltődnek be. Független, rajongói közösség. A Counter-Strike 2 és a játék grafikái a Valve Corporation tulajdonát képezik; a közösség nem áll kapcsolatban a Valve-vel.</p>
+        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. Sütiket nem használunk, a látogatókat nem követjük (<a href="/biztonsag#adatkezeles">adatkezelés</a>).</p>
         <button class="motion-toggle" type="button" data-motion-toggle>
           <span data-motion-label>Animációk kikapcsolása</span>
         </button>
