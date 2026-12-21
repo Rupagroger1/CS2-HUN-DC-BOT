@@ -167,32 +167,97 @@ function renderPanel(preset) {
   return canvas;
 }
 
+// Determinisztikus álvéletlen (a szemcséhez).
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+// Finom filmszemcse a teljes képen (overlay módban), hogy a sötét felület ne legyen „sima digitális”.
+function grain(ctx, canvas, amount, seed) {
+  const noise = createCanvas(canvas.width, canvas.height);
+  const nctx = noise.getContext('2d');
+  const img = nctx.createImageData(canvas.width, canvas.height);
+  const random = seeded(seed);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = random() * 255;
+    img.data[i] = v;
+    img.data[i + 1] = v;
+    img.data[i + 2] = v;
+    img.data[i + 3] = 255 * amount;
+  }
+  nctx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.drawImage(noise, 0, 0);
+  ctx.restore();
+}
+
 function renderServerBanner() {
-  // Discord: 960×540-es (16:9) bannert kér, kétszeres felbontásban adjuk. A bal felső sarkot a Discord a szerver
-  // nevével takarja, ezért ott nincs semmi fontos.
+  // A Discord-szerver bannere („Penge”, a tulajdonos választása 2026-12-21-én): sötét alapon a három trikolór sáv
+  // fényként vág át, lágy derengéssel; balra nagy „CS2HUN.HU” (a .HU pirossal) és egy alcím. A Discord 960×540-es
+  // (16:9) képet kér, kétszeres felbontásban adjuk. A bal felső sarokban gépen a szerver neve, a bal alsóban
+  // telefonon a szerverikon van, ezért a felirat középmagasságban áll, ott semmi nem takarja.
   const W = 960;
   const H = 540;
   const SCALE = 2;
   const canvas = createCanvas(W * SCALE, H * SCALE);
   const ctx = canvas.getContext('2d');
   ctx.scale(SCALE, SCALE);
-  ctx.fillStyle = COLORS.bg;
+
+  const center = W * 0.7;
+  const bg = ctx.createRadialGradient(center, H / 2, 0, center, H / 2, W * 0.9);
+  bg.addColorStop(0, '#121216');
+  bg.addColorStop(1, '#040405');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-  grid(ctx, W, H, 40, 0.04);
-  vignette(ctx, W, H);
-  bands(ctx, 520, H, 32, 46);
-  drawMark(ctx, W - 290, H / 2 - 130, 260);
+
+  // A sávok: függőlegesen a két végükön elhalványulnak, és a saját színükben derengenek.
+  const bandW = 46;
+  const step = 70;
+  const x0 = W * 0.6;
+  ['red', 'white', 'green'].forEach((key, i) => {
+    const x = x0 + i * step;
+    ctx.save();
+    ctx.shadowColor = COLORS[key];
+    ctx.shadowBlur = 60;
+    const fade = ctx.createLinearGradient(0, 0, 0, H);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(0.25, COLORS[key]);
+    fade.addColorStop(0.8, COLORS[key]);
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fade;
+    ctx.beginPath();
+    ctx.moveTo(x + SLANT * H, 0);
+    ctx.lineTo(x + bandW + SLANT * H, 0);
+    ctx.lineTo(x + bandW, H);
+    ctx.lineTo(x, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+  const vig = ctx.createRadialGradient(center, H / 2, 80, center, H / 2, W * 0.7);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.75)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
 
   const left = 64;
+  ctx.font = saira(104);
   ctx.fillStyle = COLORS.text;
-  ctx.font = saira(132);
-  ctx.fillText('CS2 HUN', left - 3, 320);
-  ctx.fillStyle = '#c9ced8';
-  ctx.font = inter(700, 22);
-  spaced(ctx, 'MAGYAR CS2 KÖZÖSSÉG', left, 366, 4);
-  ctx.fillStyle = COLORS.muted;
-  ctx.font = inter(600, 18);
-  spaced(ctx, 'cs2hun.hu  ·  discord.gg/cs2hun', left, H - 40, 1);
+  ctx.fillText('CS2HUN', left, 300);
+  const nameWidth = ctx.measureText('CS2HUN').width;
+  ctx.fillStyle = COLORS.red;
+  ctx.fillText('.HU', left + nameWidth, 300);
+  ctx.font = inter(600, 15);
+  ctx.fillStyle = 'rgba(238,242,247,0.55)';
+  spaced(ctx, 'MAGYARORSZÁG CS2-KÖZÖSSÉGE', left + 4, 336, 4);
+
+  grain(ctx, canvas, 0.07, 11);
   return canvas;
 }
 
