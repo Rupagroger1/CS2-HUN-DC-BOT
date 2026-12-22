@@ -871,8 +871,10 @@ class ArenaServerService {
   }
 }
 
-// A bot állapotszövege az 1v1 Aréna reklámjával (a tulajdonos kérése, 2026-12-01: „a Boldog karácsony helyett az 1v1
-// aréna IP-címét kell promóznunk, legyen feltűnő”): „⚔️ 1v1 Aréna · connect <cím>”, ha fent vannak, a létszámmal.
+// A bot állapotszövege az 1v1 Aréna reklámjával (a tulajdonos kérése, 2026-12-01: „az 1v1 aréna IP-címét kell promóznunk”).
+// 2026-12-22 óta (kérése: letisztult, ne vágódjon le) „1v1 · 5/20 · <cím>”, üres vagy nem elérhető szervernél „1v1 Aréna · <cím>”.
+// A Discord taglistája egy sort mutat, kb. 187 képpontot: ennél hosszabb szövegnél (pl. „connect”, „15 online”) a cím vége
+// levágódna. A profilkártya két sorba töri: az első a létszám, a második a cím. Foglalt helyen lévőkkel is legfeljebb „20/20”.
 // Érvénytelen vagy hiányzó címnél null (ilyenkor marad az évszakos szöveg).
 function arenaPromoText(rawAddress, status = null) {
   let address = null;
@@ -885,7 +887,9 @@ function arenaPromoText(rawAddress, status = null) {
   if (!address) return null;
   const info = status?.state === 'online' ? status.info : null;
   const humans = info ? Math.max(0, (Number(info.players) || 0) - (Number(info.bots) || 0)) : 0;
-  return `⚔️ 1v1 Aréna${humans > 0 ? ` (${humans} fent)` : ''} · connect ${address}`;
+  if (humans === 0) return `1v1 Aréna · ${address}`;
+  const max = Math.max(0, Number(info.maxPlayers) || 0);
+  return `1v1 · ${max > 0 ? `${Math.min(humans, max)}/${max}` : `${humans} online`} · ${address}`;
 }
 
 module.exports = {

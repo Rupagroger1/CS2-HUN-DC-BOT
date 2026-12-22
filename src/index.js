@@ -1021,7 +1021,7 @@ function clearShardReconnectState(shardId, eventType) {
 // Télen (nov. 15. – jan. 6., seasonDecor.js) az alap szöveg helyett „❄️ Téli szezon · cs2hun.hu”, decemberben
 // „🎄 Boldog karácsonyt! · cs2hun.hu”, dec. 27-től „🎆 Boldog új évet! · cs2hun.hu”; saját BOT_STATUS_TEXT-hez nem nyúl.
 // 2026-12-01 óta (a tulajdonos kérése: az 1v1 aréna IP-címét kell promóznunk) ha az 1v1 szerver be van állítva
-// (ARENA_SERVER_ADDRESS), az évszakos szöveg helyett „⚔️ 1v1 Aréna · connect <cím>”, fent lévő játékosoknál a létszámmal.
+// (ARENA_SERVER_ADDRESS), az évszakos szöveg helyett „1v1 Aréna · <cím>”, fent lévő játékosoknál „1v1 · 5/20 · <cím>”.
 let presenceArena = null;
 function buildBotPresence() {
   const promo = BOT_STATUS_TEXT === DEFAULT_BOT_STATUS_TEXT
