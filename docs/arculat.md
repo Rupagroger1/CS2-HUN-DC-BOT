@@ -34,8 +34,8 @@ végig rajta, közben a szirmok 2,6 fokot a penge felé hajlanak, majd visszany�
 
 A rajz egy helyen van (`scripts/brand/tulipan.py`), a 3D-s testek és anyagok a `scripts/brand/dombormu.py`-ban, a jelenetek a
 `scripts/render-tulipan.py`-ban (Blender Cycles, a `bpy` Python-csomagból; a telepítés a fájl elején van leírva, `--proba`
-kapcsolóval pár másodperces próbakép készül). Ebből a szerver bannere él; az ikont a lenti, zászlós szerverikon váltotta
-le. A weboldalon, a paneleken, a meghívó hátterén és a szerverútmutatón még a lentebb leírt célkereszt van.
+kapcsolóval pár másodperces próbakép készül). Ez egyelőre a Discord-szerver ikonja és bannere; a weboldalon, a bot
+profilképén, a paneleken, a meghívó hátterén és a szerverútmutatón még a lentebb leírt célkereszt van.
 
 ## A végleges, zászlós szerverikon (2026-12-22)
 
@@ -62,20 +62,6 @@ a git előzményeiben van meg.
   állókép.
 
 A jelenet és az időzítés: `scripts/render-zaszlos-ikon.py`.
-
-### A bot profilképe (2026-12-22)
-
-A tulajdonos a szerverikon után a botnak is új ikont kért. Ugyanaz a világ, közelről: a selyemzászló előtt a katona
-mellképe, betűk nélkül. A profilkép kör alakú és kicsi, a teljes C – katona – S sor ott olvashatatlan lenne, így viszont a
-bot a szerver ikonjától is első ránézésre megkülönböztethető.
-
-- **A bot a csapat rádiósa:** fejhallgató mikrofonnal, antenna a hátán, a szemüvege borostyán fénnyel világít (ez az a pont,
-  ami 24–40 képponton is megfogja a szemet), a vállán arany tulipán. Saját rajz: `scripts/brand/mellkep.py`.
-- **A kör alakú vágásra van szerkesztve:** a sisak és az AK a fehér sáv előtt van, a csőszájnak marad hely a kör szélén, a
-  jobb alsó állapotpont csak a zöld selymet takarja.
-- **Az animáció** 4,2 mp, az első kockája az állókép: a selyem hullámzik, a katona lélegzik; a szemüveg fénye egy pillanatra
-  elhalkul, aztán felfénylik, a fejhallgatóból rádiójel-gyűrű fut végig a zászlón, a nyomában felizzanak a tulipánok; a
-  végén fénycsík megy át a fémen. Lövés nincs benne, az a szerverikoné.
 
 ## A korábbi jel: trikolór célkereszt (2026-12-21)
 
@@ -197,7 +183,6 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **Tulipánkés:** a szerverbanner és a szerverprofil bannere (állókép, 2560×1440) | `assets/branding/tulipan/discord/szerver-banner.png` | `python scripts/render-tulipan.py banner` |
 | **Tulipánkés:** a síkbeli jel és felirat: színes sötét háttérre, `-vilagos-hatterre`, és egyszínű `-feher`, `-fekete` (SVG és átlátszó PNG) | `assets/branding/tulipan/logo/jel*`, `felirat*` | `python scripts/render-tulipan.py logo` |
 | **A végleges, zászlós szerverikon:** animálva (512×512, 4,2 mp: lobogó selyem, egy lövés, a hullámától felizzó tulipánok) és állóképként (1024×1024) | `assets/branding/zaszlos/szerverikon.gif`, `szerverikon.png` | `python scripts/render-zaszlos-ikon.py animacio`, illetve `ikon` (Blender) |
-| **A bot profilképe:** a rádiós katona mellképe a selyemzászló előtt, animálva (512×512, 4,2 mp) és állóképként (1024×1024) | `assets/branding/zaszlos/bot-ikon.gif`, `bot-ikon.png` | `python scripts/render-zaszlos-ikon.py bot-animacio`, illetve `bot` (Blender) |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
@@ -209,7 +194,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | Téli szerverbanner (hóesés, hósapkás CS2HUN.HU felirat; 2026-12-21 óta a „Boldog karácsonyt” és a „Magyarország CS2-közössége” sor nélkül, mert a Discordban úgysem látszott): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
 | A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
-| A bot korábbi profilképe (piros alapon a célkereszt: a függőleges szárak sötéten, a vízszintesek és a pont fehéren) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
+| A bot profilképe (piros alapon a célkereszt: a függőleges szárak sötéten, a vízszintesek és a pont fehéren) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (1920×425, alacsony csík; balra a cím, jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | A weboldal ikonjai (favicon, fejléc-logó, Apple-ikon; a célkereszt sötét alapon) | `website/public/img/favicon-64.png`, `logo-96.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
 | A weboldal megosztási képei (a márkasorban a weboldal Apple-ikonja, azaz a célkereszt) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
@@ -234,5 +219,4 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
 5. **Szerverútmutató bannere:** Szerverbeállítások → Bemutatkozás (Szerverútmutató) → Szerverútmutató bannere:
    `assets/branding/celkereszt/utmutato-banner.png`.
-6. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/zaszlos/bot-ikon.gif`
-   (állóképként a `bot-ikon.png`). A korábbi: `assets/branding/bot-avatar.png`.
+6. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot-avatar.png`.
