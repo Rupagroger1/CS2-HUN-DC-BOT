@@ -1,16 +1,25 @@
-"""A zászlós ikon álló katonája, rétegekben: saját rajz (2026-12-21).
+"""A szerverikon jele: C, álló katona, S, saját rajz (2026-12-21, végleges változat: 2026-12-22).
 
 A hivatalos CS-logó katonáját (a Valve védjegye) szándékosan nem vettük át és nem is rajzoltuk körbe: ennek más a fegyvere
-(AK, ívelt tárral), a sisakja (magasan vágott, fülhallgatóval), a felszerelése és a lépése.
+(AK, ívelt tárral), a sisakja (magasan vágott, fülhallgatóval), a felszerelése és a lépése. A betűk a CS2 HUN felirat
+betűinek (tulipan.py) széles, megdöntött változatai.
 
-Egység: a sisak teteje kb. 0, a talp 190; y lefelé nő, a katona jobbra céloz. A rétegek hátulról előre sorakoznak; a
-3D-s képen mindegyik a maga magasságában áll, így a sziluetten belül is látszik, mi van elöl.
+Egység: az ikon 512 képpontja (x jobbra, y lefelé). Az arányok a régi szerverikonéi, mert azok a szerverlista 40
+képpontos méretében is működnek: a fehér sáv 150–362, a katona és a betűk teljes egészükben ezen belül vannak.
 """
 import math
 
 import shapely
 import shapely.affinity
 from shapely.geometry import Point, Polygon
+
+from tulipan import trace, turn
+
+BANDS = (150, 362)      # a fehér sáv teteje és alja
+LETTERS = (211, 327)    # a betűk teteje és alja
+SLANT = 19              # a betűk dőlése (fok)
+FEET = (240, 159)       # a katona rajzának (0, 0) pontja az ikonon
+MUZZLE = (341, 193)     # a fegyver csövének vége
 
 
 def curve(points, n=14):
@@ -57,93 +66,109 @@ def tilt(shape, degrees, origin):
     return shapely.affinity.rotate(shape, degrees, origin)
 
 
-# --- Rétegek hátulról előre -------------------------------------------------------------------------------------------------------
-
-def lean(shape, k=.17, y=104):
-    """Előredőlés: a csípő fölötti részek a magasságukkal arányosan jobbra tolódnak."""
-    return shapely.affinity.affine_transform(shape, [1, -k, 0, 1, k * y, 0])
-
-
 def move(shape, dx, dy):
     return shapely.affinity.translate(shape, dx, dy)
 
 
+# --- A katona rétegei, hátulról előre ------------------------------------------------------------------------------------------------
+
 def layers():
-    """[(név, alakzat, magasság)]; a magasság a rétegek sorrendje a 3D-s képen."""
-    # lábak: a nadrág a bakancs szára fölött kicsit kibuggyan, a hátsó sarok elemelkedik
-    far_leg = curve([(4, 98, 1), (13, 105), (24, 116), (35, 129), (39, 138), (36.5, 148), (33.5, 160), (32.5, 171), (24, 174.5), (15, 172.5), (13.5, 161),
-                     (14.5, 149), (12, 139), (2, 128), (-10, 116, 1)])
-    far_boot = curve([(16, 168, 1), (15.4, 180), (14.4, 190, 1), (45, 190, 1), (45.6, 186), (41, 182.4), (34, 179), (31, 174), (31, 167, 1)])
-    near_leg = curve([(-28, 98, 1), (-31, 110), (-34.5, 125), (-42, 139), (-50.5, 152), (-56, 165), (-50, 172.5), (-41, 175), (-34, 170), (-27, 160), (-16.5, 148),
-                      (-9.5, 136), (-1, 121), (3, 104, 1)])
-    near_boot = tilt(curve([(-55, 164, 1), (-57, 176), (-58.6, 187.5, 1), (-28.5, 189.5, 1), (-27.6, 185), (-32.5, 181), (-38.5, 177), (-40.5, 166, 1)]),
-                     7, (-29, 189))
-    # törzs, hátizsák, öv
-    pack = lean(curve([(-20, 43, 1), (-28.5, 45, 1), (-32, 49), (-32.5, 60), (-32.5, 72), (-30, 76.5, 1), (-20, 78, 1)]))
-    torso = lean(curve([(-8, 33.5), (-18, 38.5), (-25, 48), (-25.5, 64), (-24, 82), (-26.5, 97), (-28, 107, 1), (6, 107, 1), (8, 95), (11.5, 79),
-                        (15, 63), (14.5, 47), (7, 38), (0, 34.5)]))
-    belt = lean(curve([(-27, 91.5, 1), (9.6, 89.5, 1), (9, 97.6, 1), (-28, 99.6, 1)]))
-    pouch = lean(tilt(box(-1.5, 75.5, 13.5, 91.5, 2.4), 3, (4, 84)))
-    holster = tilt(box(-29, 103, -15.5, 129, 3), 17, (-20, 103))
-    knee_near = tilt(box(-30.5, 138, -13.5, 154, 5), 36, (-20, 146))
-    knee_far = tilt(box(22, 129.5, 39.2, 146, 5), -12, (30, 138))
-    # fej: az arca a tusán, a szeme az irányzék vonalában
-    head = curve([(-9, 14, 1), (-9.5, 25), (-13, 36, 1), (5, 40, 1), (6, 34), (11, 32), (13.2, 28), (13, 25.2), (15.2, 22.6), (15.4, 17), (14, 11, 1)])
-    helmet = shapely.union_all([
-        curve([(16.8, 13, 1), (15, 6.8), (9.5, 1.2), (.5, -.8), (-8.6, 1.8), (-14, 8.2), (-15.8, 16.5), (-15.4, 24, 1), (-9.6, 24, 1), (-7.4, 17.2),
-               (-1.6, 14.8), (8, 14.2)]),
-        tilt(box(12, 2.6, 18.4, 9.4, .9), 14, (15, 6))])
-    cup = tilt(box(-8.2, 16.4, 1.8, 28.4, 4), -6, (-3, 22))
-    head, helmet, cup = (move(tilt(s, 5, (0, 30)), 13, 3.4) for s in (head, helmet, cup))
-    # fegyver és karok
-    rifle = shapely.union_all([
-        curve([(-5, 30.5, 1), (-5.5, 42.8, 1), (-2, 43.3, 1), (18, 38, 1), (19, 31, 1), (8, 31)]),      # tus
-        curve([(17, 30, 1), (19, 28, 1), (43, 27.6, 1), (46, 25.6, 1), (50, 25.6, 1), (51, 28.4, 1), (51, 37.4, 1), (17, 38, 1)]),  # tok
-        curve([(50, 28.4, 1), (68, 29, 1), (68, 36.4, 1), (60, 38), (50, 37.4, 1)]),                    # előagy
-        box(67, 30.5, 87, 34.1, .3), box(85.5, 29.6, 93, 35, .6),                                        # cső, csőszájfék
-        Polygon([(76, 32), (78, 23.6), (81.4, 23.6), (83, 32)]),                                         # célgömb
-        curve([(33, 36, 1), (43.6, 36, 1), (45.8, 49), (52, 61, 1), (43.6, 66.8, 1), (36.4, 54)]),       # tár
-        curve([(20.5, 37, 1), (27, 37, 1), (24, 50, 1), (17, 49, 1)]),                                   # markolat
-    ])
-    far_arm = soften(shapely.union_all([limb((6, 52, 9), (26, 65, 7), (55, 39, 4.8)), box(49, 32, 62.5, 42, 3.6)]), 1.2)
-    near_arm = soften(shapely.union_all([limb((-8, 47, 10.6), (-3.5, 70.5, 7.8), (20, 47, 5.2)), box(16.5, 39.5, 28, 50, 4)]), 2)
-    elbow = tilt(box(-13, 62.5, 2.6, 78.5, 5), 32, (-4, 70))
-    rifle, far_arm, near_arm, elbow = (move(s, 8, 3.5) for s in (rifle, far_arm, near_arm, elbow))
-    return [('hatso kar', far_arm, 0), ('elso bakancs', far_boot, 0), ('elso lab', far_leg, 1), ('hatizsak', pack, 0), ('fej', head, 0),
+    """[(név, alakzat, magasság)]; a magasság a rétegek sorrendje a 3D-s képen. A katona 190 magas, a talpa y = 190."""
+    far_leg = curve([(-3, 97, 1), (9, 101), (19, 113), (29, 126), (33.5, 135), (31.5, 146), (28.5, 158), (27.5, 170), (20, 173.5), (12.5, 171.5), (11.5, 160),
+                     (13, 148), (10.5, 138), (1, 127), (-12, 113, 1)])
+    far_boot = curve([(13.5, 167, 1), (12.8, 180), (11.8, 190, 1), (39.5, 190, 1), (40, 186), (35, 182), (28.5, 178), (26, 173), (26.2, 166, 1)])
+    near_leg = curve([(-31, 96, 1), (-32.5, 108), (-35, 122), (-41, 136), (-48.5, 149), (-54.5, 164), (-49.5, 170.5), (-42.5, 172.5), (-37, 168), (-29.5, 156),
+                      (-20, 143), (-14.5, 131), (-6.5, 117), (-1, 100, 1)])
+    near_boot = tilt(curve([(-54, 162, 1), (-56.5, 176), (-58.5, 188.5, 1), (-31.5, 190, 1), (-30.8, 186), (-35.5, 181.5), (-40.5, 177), (-42.4, 165, 1)]), 6,
+                     (-31, 190))
+    torso = curve([(3, 35), (-7, 39), (-15, 48), (-19.5, 62), (-24, 78), (-30, 92), (-31.5, 103, 1), (-1, 104, 1), (3.5, 91), (10, 77), (17, 61), (20.5, 47),
+                   (17, 39), (10, 36)])
+    belt = curve([(-29.5, 88.5, 1), (5, 88, 1), (2.6, 96, 1), (-32, 97.5, 1)])
+    pouch = tilt(box(-1.5, 73, 11.5, 88.5, 2.2), 17, (4, 80))
+    holster = tilt(box(-33, 100, -21.5, 123, 2.6), 13, (-25, 100))
+    knee_near = tilt(box(-36, 134, -20.5, 149, 4.6), 32, (-28, 141))
+    knee_far = tilt(box(18.6, 126.5, 33.8, 141.5, 4.6), -14, (26, 134))
+    head = move(curve([(-8, 14, 1), (-8, 25), (-10.5, 34, 1), (4, 37, 1), (5.4, 32.4), (10, 30.4), (12.2, 26.6), (12, 24.2), (14, 21.6), (14.2, 16), (13, 11, 1)]), 14, 3)
+    helmet = move(shapely.union_all([
+        curve([(15.6, 13, 1), (13.8, 7), (8.8, 1.8), (.5, 0), (-7.8, 2.2), (-12.8, 8.2), (-14.4, 16), (-14, 22.6, 1), (-8.8, 22.6, 1), (-6.8, 16.6),
+               (-1.6, 14.4), (7.4, 13.9)]),
+        tilt(box(11, 3, 17, 9.4, .9), 14, (14, 6))]), 14, 3)
+    cup = move(tilt(box(-7.4, 15.8, 1.6, 26.8, 3.6), -6, (-3, 21)), 14, 3)
+    rifle = move(shapely.union_all([
+        curve([(-4, 30, 1), (-4.6, 43.5, 1), (-1, 44, 1), (18, 38.6, 1), (19, 30.4, 1), (8, 30.6)]),       # tus
+        curve([(17, 29.4, 1), (19, 27, 1), (43, 26.6, 1), (46, 24.4, 1), (50, 24.4, 1), (51, 27.4, 1), (51, 38, 1), (17, 38.6, 1)]),  # tok
+        curve([(50, 27.4, 1), (67, 28, 1), (67, 37.4, 1), (59, 38.8), (50, 38, 1)]),                       # előagy
+        box(66, 29.8, 86, 34.8, .4), box(84.6, 28.6, 92.5, 36, .8),                                         # cső, csőszájfék
+        Polygon([(75.6, 31), (77.6, 22.6), (81.4, 22.6), (83, 31)]),                                        # célgömb
+        curve([(33, 37, 1), (43.6, 37, 1), (45.6, 49), (51.4, 60, 1), (43, 65.6, 1), (36.2, 54)]),          # tár
+        curve([(20.5, 38, 1), (27, 38, 1), (24.4, 50.5, 1), (17.4, 49.5, 1)]),                              # markolat
+    ]), 8.5, 2.5)
+    far_arm = move(soften(shapely.union_all([limb((9, 50, 7.6), (27, 64, 5.8), (54, 40, 4.6)), box(48.5, 33, 61.5, 43, 3.6)]), 1.2), 8.5, 2.5)
+    near_arm = move(soften(shapely.union_all([limb((-4, 47.5, 9.2), (-1.5, 69, 6.6), (20.5, 47, 4.8)), box(17, 40, 28, 50.5, 4)]), 2), 8.5, 2.5)
+    elbow = move(tilt(box(-9, 62, 4.6, 76, 4.4), 32, (-2, 69)), 8.5, 2.5)
+    return [('hatso kar', far_arm, 0), ('elso bakancs', far_boot, 0), ('elso lab', far_leg, 1), ('fej', head, 0),
             ('elso terd', knee_far, 2), ('torzs', torso, 1), ('hatso bakancs', near_boot, 1), ('hatso lab', near_leg, 2), ('ov', belt, 3), ('taska', pouch, 3),
             ('tok', holster, 3), ('hatso terd', knee_near, 3), ('sisak', helmet, 2), ('fulhallgato', cup, 3), ('fegyver', rifle, 3), ('kar', near_arm, 4),
             ('konyok', elbow, 5)]
 
 
+def details():
+    """Apró, alig kiemelkedő részletek a rétegeken: [(név, alakzat, magasság)]. A körvonalon nem változtatnak."""
+    gun = lambda shape: move(shape, 8.5, 2.5)
+    out = [('gazcso', gun(box(51.5, 28.4, 65.5, 31, .5)), 3.5),                                    # gázcső az előagy fölött
+           ('elozar', gun(box(29, 29.2, 41, 32, .5)), 3.5),                                         # zár
+           ('tus', gun(curve([(-2.6, 32.2, 1), (-3, 41.6, 1), (13, 37.4, 1), (13.4, 32.2, 1)])), 3.5)]
+    for i in range(3):                                                                               # a tár bordái
+        x, y = 37.6 + i * 1.9 + i * i * .35, 43.5 + i * 5.8
+        out.append(('borda', gun(tilt(box(x, y, x + 6.6, y + 1.7, .6), -14 - 9 * i, (x + 3.3, y))), 3.4))
+    out += [('talp', tilt(box(-57.4, 185.6, -33, 188.4, .8), 6, (-31, 190)), 1.4),
+            ('talp', box(13.4, 185.8, 37.4, 188.4, .8), .4),
+            ('fedel', tilt(box(-31.8, 101.4, -22.7, 106.6, 1.6), 13, (-25, 100)), 3.5),
+            ('fedel', tilt(box(-.2, 74.4, 10.2, 79.4, 1.4), 17, (4, 80)), 3.5),
+            ('csat', tilt(box(-13.5, 89.6, -7, 95, 1.2), -3, (-10, 92)), 3.5),
+            ('sin', move(tilt(box(-9.6, 9.6, 5.2, 12.2, .8), -3, (0, 11)), 14, 3), 2.5)]
+    return out
+
+
+def soldier():
+    """A rétegek az ikonon elfoglalt helyükön."""
+    return [(name, move(shape, *FEET), level) for name, shape, level in layers()]
+
+
+def soldier_details():
+    return [(name, move(shape, *FEET), level) for name, shape, level in details()]
+
+
 def silhouette():
-    return shapely.union_all([s for _, s, _ in layers()])
+    return shapely.union_all([s for _, s, _ in soldier()])
 
 
-# --- Az ikon jele: C, katona, S -----------------------------------------------------------------------------------------------------
+# --- A betűk ------------------------------------------------------------------------------------------------------------------------
 
-SLANT = 14                    # a betűk dőlése: ugyanannyi, amennyit a katona előredől
-LETTER, TOP = 1.28, 51        # a betűk nagyítása a feliratéhoz képest, és hogy hol van a tetejük (a fehér sáv közepére esnek)
-GAP_C, GAP_S = 14, 12         # ekkora hely marad a katona és a betűk közt; a C-nél több, mert az árnyéka is a résbe esik
-CENTER = (6.3, 97)            # ez kerül az ikon közepére
+def _c(w=80, stem=21, bar=20):
+    """A felirat C-je szélesebben: pengehegyben kifutó végek. 80 magas."""
+    top = trace((w, 0), (29, 0), (9, 0, 0, 10, 0, 29), (0, 40))
+    under = trace((stem, 40), (stem, 32), (stem, 23, 24, bar, 32, bar), (w - 24, bar), (w - 12, bar, w - 6, 12, w, 0))
+    flip = lambda p: [(x, 80 - y) for x, y in p[::-1]]
+    return top + flip(top)[1:] + flip(under)[1:] + under[1:-1]
+
+
+def _s(w=81, bar=20):
+    """A felirat S-e szélesebben: a két fele egymás 180 fokos elforgatottja."""
+    side = trace((w, 0), (25, 0), (8, 0, 0, 9, 0, 24), (0, 40, 9, 49.5, 25, 49.5), (w - 29, 49.5), (w - 22.5, 49.5, w - 20.5, 51.5, w - 20.5, 54.8),
+                 (w - 20.5, 58.2, w - 22.5, 80 - bar, w - 29, 80 - bar), (24, 80 - bar), (12, 80 - bar, 6, 68, 0, 80))
+    return side + turn(side, w / 2, 40)[1:-1]
+
+
+C_X, S_X = 50.5, 287  # a betűk bal széle a talpvonalukon; így mindkettő 16 egységre van a katonától
 
 
 def letters():
-    """A CS2 HUN felirat C és S betűje megdöntve, a katonától pontosan a megadott távolságra; ugyanabban az egységben."""
-    from tulipan import CAP, _c, _s
-    k = math.tan(math.radians(SLANT))
-    soldier = silhouette()
-    out = {}
-    for name, make, side, gap in (('C', _c, -1, GAP_C), ('S', _s, 1, GAP_S)):
-        shape = Polygon([(LETTER * (x + (CAP - y) * k), TOP + LETTER * y) for x, y in make()[0][0]])
-        near, far = 0, 400
-        for _ in range(40):  # felezéssel: a legkisebb eltolás, aminél már megvan a rés
-            middle = (near + far) / 2
-            if move(shape, side * middle, 0).distance(soldier) < gap:
-                near = middle
-            else:
-                far = middle
-        out[name] = move(shape, side * far, 0)
-    return out
+    """A két betű az ikonon: {'C': alakzat, 'S': alakzat}."""
+    top, bottom = LETTERS
+    k, lean = (bottom - top) / 80, math.tan(math.radians(SLANT))
+    place = lambda loop, x0: Polygon([(x0 + k * (x + (80 - y) * lean), top + k * y) for x, y in loop]).buffer(0)
+    return {'C': place(_c(), C_X), 'S': place(_s(), S_X)}
 
 
 def loops(shape):
