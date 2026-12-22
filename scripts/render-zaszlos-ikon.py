@@ -33,7 +33,8 @@ UNIT = 1 / 256              # az ikon egy képpontja térben (a kép 2 egység s
 AT = (-1, 1)                # az ikon bal felső sarka térben
 FRONT = .24                 # ennyivel lebeg a jel a selyem előtt (a hullámok teteje is alatta marad)
 LAYER = 2.5                 # a katona rétegei közti lépcső, képpontban
-GLOSS = 1.3                 # a fekete lapokon tükröződő fénysáv ereje
+GLOSS = 1.3                 # a fekete lapokon tükröződő puha fény ereje
+AWAY = -1.15                # itt a jelen átfutó fénycsík még a képen kívül van
 
 
 def place(x, y):
@@ -42,7 +43,10 @@ def place(x, y):
 
 
 def black_steel():
-    """Szatén fekete acél, polírozott letört élekkel: ahol a felület ferde, ott világos a fém."""
+    """Szatén fekete acél, polírozott letört élekkel: ahol a felület ferde, ott világos a fém.
+
+    Vissza: az anyag és a rajta átfutó, a betűkkel egy irányba dőlő fénycsík helye (x, a jel közepén mérve).
+    """
     from blender3d import Nodes, shader
     from dombormu import metal
     m = metal('fekete', (.007, .0075, .010), .27, .55, .12, spread=.02)
@@ -54,7 +58,14 @@ def black_steel():
     n.put(polished.inputs[1], n.remap(slope, .30, .55, 0, 1))
     n.put(b.inputs['Base Color'], n.mix(polished.outputs[0], (.007, .0075, .010, 1), (.40, .41, .44, 1)))
     n.put(b.inputs['Metallic'], n.remap(polished.outputs[0], 0, 1, .2, 1))
-    return m
+    x, y = n.new('SeparateXYZ', Vector=n.coords()).outputs[:2]
+    where = n.new('Value').outputs[0]
+    where.default_value = AWAY
+    off = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('SUBTRACT', x, n.math('MULTIPLY', y, math.tan(math.radians(katona.SLANT)))), where))
+    soft, core = n.remap(off, 0, .20, .08, 0, smooth=True), n.remap(off, .030, .055, .15, 0, smooth=True)
+    b.inputs['Emission Color'].default_value = (.93, .96, 1, 1)
+    n.put(b.inputs['Emission Strength'], n.math('ADD', soft, core))
+    return m, where
 
 
 def scene(size, samples, **fabric):
@@ -74,7 +85,7 @@ def scene(size, samples, **fabric):
 
     cloth, ember = silk_material(**fabric)
     silk = Silk(cloth)
-    steel = black_steel()
+    steel, shine = black_steel()
     mark = add('jel', None)     # ez fogja össze a jel részeit, ennek a forgatásával dől meg az egész
     parts, hold = {'katona': [], 'C': [], 'S': []}, {}
     for name, x, y in (('katona', 252, 349), ('C', 134, 269), ('S', 366, 269)):  # részenként egy fogópont: e körül billen
@@ -114,7 +125,7 @@ def scene(size, samples, **fabric):
     # a sík lapokon ferde, puha fénysáv tükröződik (csak tükröződésben látszik, a színeket nem világosítja ki)
     glint = card((0, 0, 8.5), (0, 0, 0), (9, 9), lambda x, y: np.exp(-((x - .55 * y + 1.5) / .7) ** 2) * np.exp(-(y / 3.2) ** 4), GLOSS, over=True)
     glint[0].visible_diffuse = False
-    return dict(silk=silk, ember=ember, mark=mark, hold=hold, glint=glint)
+    return dict(silk=silk, ember=ember, mark=mark, hold=hold, shine=shine)
 
 
 def picture(render_size, size):
@@ -143,7 +154,7 @@ def icon():
 FPS, FRAMES = 20, 84
 SHOT = 22                                   # ebben a kockában sül el
 SPEED = 1.40                                # a lökéshullám sebessége (egység/mp; a kép 2 egység széles)
-GLINT = (46, 80)                            # ennyi kocka alatt ér körbe a fénysáv
+SHINE = (50, 76)                            # ennyi kocka alatt fut át a fénycsík a jelen
 
 
 def flash():
@@ -261,12 +272,9 @@ def move(stage, frame):
     hull.location = (x + .34 * q, y + 1.02 * q - 1.75 * q * q, FRONT + .05 + .42 * q)
     hull.rotation_euler = (math.radians(78 + 190 * q), math.radians(560 * q), math.radians(-70 - 420 * q))
 
-    # a fénysáv jobbra kiúszik, balról visszaér a nyugalmi helyére
-    g = min(1, max(0, (frame - GLINT[0]) / (GLINT[1] - GLINT[0])))
-    g = (g + g * g * (3 - 2 * g))               # 0–2; a két végén puhább
-    band, light = stage['glint']
-    band.location.x = 6 * g if g <= 1 else 6 * (g - 2)
-    light.default_value = GLOSS * (1 + 7 * math.sin(math.pi * g / 2) ** 2)
+    # a fénycsík balról jobbra átfut a jelen
+    g = min(1, max(0, (frame - SHINE[0]) / (SHINE[1] - SHINE[0])))
+    stage['shine'].default_value = AWAY + 2 * abs(AWAY) * (.6 * g + .4 * g * g * (3 - 2 * g))
 
 
 def gif(frames, out, step):

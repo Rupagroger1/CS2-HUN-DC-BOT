@@ -113,23 +113,15 @@ def _ember(n, uv, motif):
     """A lökéshullám gyűrűje, ami mögött aranyan felizzik a beleszőtt minta. Vissza: az izzás és a két állítható érték."""
     x, y = (n.remap(out, 0, 1, -HALF, HALF) for out in n.new('SeparateXYZ', Vector=uv).outputs[:2])
     radius, power, cx, cy = (n.new('Value') for _ in range(4))
-    dx, dy = _math(n, 'SUBTRACT', x, cx.outputs[0]), _math(n, 'SUBTRACT', y, cy.outputs[0])
-    away = _math(n, 'SQRT', _math(n, 'ADD', _math(n, 'MULTIPLY', dx, dx), _math(n, 'MULTIPLY', dy, dy)))
-    behind = _math(n, 'SUBTRACT', radius.outputs[0], away)                    # pozitív, ahol a hullám már átment
+    dx, dy = n.math('SUBTRACT', x, cx.outputs[0]), n.math('SUBTRACT', y, cy.outputs[0])
+    away = n.math('SQRT', n.math('ADD', n.math('MULTIPLY', dx, dx), n.math('MULTIPLY', dy, dy)))
+    behind = n.math('SUBTRACT', radius.outputs[0], away)                    # pozitív, ahol a hullám már átment
     rise = n.remap(behind, -.05, .03, 0, 1, smooth=True)
     fade = n.remap(behind, .06, .62, 1, 0, smooth=True)
-    glow = _math(n, 'MULTIPLY', _math(n, 'MULTIPLY', rise, fade), _math(n, 'MULTIPLY', motif, power.outputs[0]))
+    glow = n.math('MULTIPLY', n.math('MULTIPLY', rise, fade), n.math('MULTIPLY', motif, power.outputs[0]))
     for node in (radius, power, cx, cy):
         node.outputs[0].default_value = 0
     return glow, {'radius': radius.outputs[0], 'power': power.outputs[0], 'x': cx.outputs[0], 'y': cy.outputs[0]}
-
-
-def _math(n, operation, a, b=None):
-    node = n.new('Math', {'operation': operation})
-    n.put(node.inputs[0], a)
-    if b is not None:
-        n.put(node.inputs[1], b)
-    return node.outputs[0]
 
 
 def silk_material(red=(.41, .0032, .014), white=(.93, .935, .945), green=(.003, .255, .085), weave=.10):
@@ -144,8 +136,8 @@ def silk_material(red=(.41, .0032, .014), white=(.93, .935, .945), green=(.003, 
     split = n.new('SeparateColor', Color=draw)
     motif, seam = split.outputs[0], split.outputs[1]
     v = n.remap(n.new('SeparateXYZ', Vector=uv).outputs[1], 0, 1, -HALF, HALF)
-    colored = _math(n, 'GREATER_THAN', _math(n, 'ABSOLUTE', v), SEAM)
-    top = _math(n, 'GREATER_THAN', v, 0)
+    colored = n.math('GREATER_THAN', n.math('ABSOLUTE', v), SEAM)
+    top = n.math('GREATER_THAN', v, 0)
     tone = lambda c, k: (*(min(1, x * k) for x in c), 1)
     band = n.mix(top, n.mix(motif, tone(green, 1), tone(green, 1.32)), n.mix(motif, tone(red, 1), tone(red, 1.30)))
     color = n.mix(colored, tone(white, 1), band)
@@ -159,8 +151,8 @@ def silk_material(red=(.41, .0032, .014), white=(.93, .935, .945), green=(.003, 
     # a szövés szálai, a minta és a varrás domborulata
     pitch = 300 * 2 * math.pi
     axes = n.new('SeparateXYZ', Vector=uv)
-    thread = lambda out, k: _math(n, 'SINE', _math(n, 'MULTIPLY', out, pitch * k))
-    first = n.bump(_math(n, 'MULTIPLY', thread(axes.outputs[0], 1.0), thread(axes.outputs[1], .72)), weave, .0016)
+    thread = lambda out, k: n.math('SINE', n.math('MULTIPLY', out, pitch * k))
+    first = n.bump(n.math('MULTIPLY', thread(axes.outputs[0], 1.0), thread(axes.outputs[1], .72)), weave, .0016)
     second = n.new('Bump', Height=motif, Strength=.30, Distance=.0030, Normal=first).outputs[0]
     n.put(b.inputs['Normal'], n.new('Bump', Height=seam, Strength=.55, Distance=.0060, Normal=second).outputs[0])
     glow, controls = _ember(n, uv, motif)
