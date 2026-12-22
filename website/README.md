@@ -74,6 +74,11 @@ szív, kés), ott nincs is felirat. Az egér célkereszt lesz fölötte, kattint
   (`data-values`), a `text` + `data-text="week"` az év hetének számát.
 - Az élő adat a `data-count` / `data-values` / `data-filled` átírásával változtatja a képet, a pontok maguktól átrendeződnek.
 - Ha a pontok megálltak, a rajzolás leáll. Kikapcsolt vagy csökkentett mozgásnál és WebGL nélkül állókép készül.
+- Akadásmentesség (2026-12-22, mérve): az élő adat 30 másodpercenként ugyanazt az értéket is visszaírja; a pontok csak valódi
+  változásra mozdulnak (`MutationObserver` a régi értékkel vet össze, a `setCrowd` változatlan létszámnál nem csinál semmit,
+  a rács körüli kis eltérés pontonként állandó). A főoldal vászna nem ragad a képernyőhöz: 140% magas, a tartalommal görög
+  (a böngésző görgeti), és a `dots.js` csak akkor teszi arrébb, ha a képernyő a széléhez ér (`nextAnchor`). Így görgetés
+  közben nincs képkockánkénti újrarajzolás, és a pontok nem késnek a szöveg mögött. Ezt ne állítsd vissza `sticky`-re.
 
 ## Akadásmentesség: animációs szabályok
 
