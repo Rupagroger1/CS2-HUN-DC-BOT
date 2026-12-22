@@ -20,7 +20,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 from scipy.ndimage import distance_transform_edt  # noqa: E402
-from shapely.geometry import LineString, Polygon, box  # noqa: E402
+from shapely.geometry import box  # noqa: E402
 
 from blender3d import add, aim, area, finish, material, new_scene, render, shader  # noqa: E402
 from dombormu import card, metal, relief, smoothstep  # noqa: E402
@@ -42,21 +42,51 @@ def paint(name, color, rough=.24, metallic=.3, coat=.7):
     return m
 
 
-def squircle(x, y, a, b, n, count=240):
-    power = lambda v: math.copysign(abs(v) ** (2 / n), v)
-    return Polygon([(x + a * power(math.cos(t)), y + b * power(math.sin(t))) for t in np.linspace(0, 2 * math.pi, count, endpoint=False)])
+def smooth(name, rings, caps, mat):
+    """Sima felület egymás utáni, azonos pontszámú zárt gyűrűkből; caps: melyik gyűrűt zárja le lap."""
+    count, around = rings.shape[:2]
+    i = np.arange(count * around).reshape(count, around)
+    j = np.roll(i, -1, 1)
+    quads = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4).tolist()
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(((rings - (256, 256, 0)) * (UNIT, -UNIT, UNIT)).reshape(-1, 3).tolist(), [],
+                     quads + [i[k, ::-1 if k else 1].tolist() for k in caps])
+    mesh.polygons.foreach_set('use_smooth', np.ones(len(mesh.polygons), bool))
+    mesh.set_sharp_from_angle(angle=math.radians(50))
+    mesh.materials.append(mat)
+    return add(name, mesh)
 
 
-def pillow(shape, mat, z, wide, high):
-    """Párnásan lekerekített test: a pereme wide szélesen, negyed ellipszisben emelkedik high magasra."""
-    profile = [(0, 0)] + [(wide * (1 - math.cos(t)), high * math.sin(t)) for t in np.linspace(.10, math.pi / 2 - .05, 22)]
-    profile += [(wide + 2, high + .6), (wide + 8, high + 1.5)]
-    return relief('test', [list(shape.exterior.coords)[:-1]], profile, mat, UNIT, (-1, 1), z, depth=24)
+def pillow(x, y, a, b, n, mat, z, wide, high, crown=3):
+    """Párnás test szuperellipszis alappal: a pereme wide szélesen, negyed ellipszisben emelkedik, a közepe crown-nal domborodik."""
+    t = np.linspace(0, 2 * math.pi, 512, endpoint=False)
+    c, s = np.cos(t), np.sin(t)
+    # a pontok a sarkokban sűrűbbek: a sugár irányából számolt szuperellipszis
+    rings = [(0, 0, -24)]
+    rings += [(wide * (1 - math.cos(u)), 0, high * math.sin(u)) for u in np.linspace(0, math.pi / 2, 40)]
+    rings += [(wide, q, high + crown * (1 - (1 - q) ** 2) ** 2) for q in np.linspace(0, .98, 30)[1:]]
+    out = []
+    for inset, q, height in rings:
+        w, h = (a - inset) * (1 - q), (b - inset) * (1 - q)
+        r = (np.abs(c) ** n + np.abs(s) ** n) ** (-1 / n)
+        out.append(np.stack([x + w * r * c, y + h * r * s, np.full(512, z / UNIT + height)], -1))
+    return smooth('test', np.stack(out), [-1], mat)
 
 
-def arc(start, end, half):
-    points = [(CX + 212 * math.cos(math.radians(t)), CY - 10 - 222 * math.sin(math.radians(t))) for t in np.linspace(start, end, 90)]
-    return LineString(points).buffer(half, cap_style=2).buffer(-4).buffer(4, 10)
+def band(start, end, half, high, mat, z, bevel=0):
+    """A pánt egy szakasza: ellipszis keresztmetszet az ív mentén (fok), bevel sugárral lekerekített, sima végekkel."""
+    t = np.radians(np.linspace(start, end, 400))
+    x, y = CX + 212 * np.cos(t), CY - 10 - 222 * np.sin(t)
+    dx, dy = np.gradient(x), np.gradient(y)
+    step = np.hypot(dx, dy)
+    along = np.concatenate([[0], np.cumsum((step[1:] + step[:-1]) / 2)])
+    edge = np.minimum(along, along[-1] - along)
+    inset = bevel * (1 - np.sqrt(1 - np.clip(1 - edge / bevel, 0, 1) ** 2)) if bevel else np.zeros(400)
+    around = np.arange(96) * 2 * math.pi / 96
+    side = np.outer(half - inset, np.cos(around))
+    rings = np.stack([x[:, None] - side * (dy / step)[:, None], y[:, None] + side * (dx / step)[:, None],
+                      z / UNIT + np.outer(high - inset, np.sin(around))], -1)
+    return smooth('pant', rings, [0, -1], mat)
 
 
 def eye(x, y, mat):
@@ -85,12 +115,12 @@ def scene(size, samples):
 
     red, white, green = paint('piros', RED), paint('feher', WHITE, .26, 0, .8), paint('zold', GREEN)
     black, glass = paint('fekete', BLACK, .26, .75, .6), paint('uveg', (.004, .0045, .006), .12, 0, 1)
-    parts = [pillow(arc(-6, 186, 17), black, .03, 12, 18)]      # a sötét mag köti össze a pánt színes szakaszait
-    parts += [pillow(arc(a, b, 23), m, .05, 17, 26) for a, b, m in ((116.5, 186, red), (63.5, 116.5 - 1.6, white), (-6, 63.5 - 1.6, green))]
-    parts.append(pillow(squircle(CX, CY, 186, 160, 3), white, .12, 62, 66))
-    parts.append(pillow(squircle(CX, CY + 4, 150, 112, 3.4), black, .36, 14, 8))
-    parts.append(pillow(squircle(CX, CY + 4, 136, 98, 3.4), glass, .40, 10, 4))
-    parts += [pillow(squircle(CX + x, CY + 4, 42, 88, 3), m, .16, 24, 44) for x, m in ((-204, red), (204, green))]
+    parts = [band(-6, 186, 17, 19, black, .05)]     # a sötét mag köti össze a pánt színes szakaszait
+    parts += [band(a, b, 23, 27, m, .05, 9) for a, b, m in ((116.5, 186, red), (64.5, 115.5, white), (-6, 63.5, green))]
+    parts.append(pillow(CX, CY, 186, 160, 3, white, .12, 62, 66))
+    parts.append(pillow(CX, CY + 4, 150, 112, 3.4, black, .36, 14, 8))
+    parts.append(pillow(CX, CY + 4, 136, 98, 3.4, glass, .40, 10, 4))
+    parts += [pillow(CX + x, CY + 4, 42, 88, 3, m, .16, 24, 44) for x, m in ((-204, red), (204, green))]
     light = material('szem', (0, 0, 0), 0, .4)
     eyes = [eye(CX + x, CY + 4, light) for x in (-68, 68)]
     head = add('fej', None)
@@ -98,7 +128,7 @@ def scene(size, samples):
         part.parent = head
 
     sky = card((0, 0, 9), (0, 0, 0), (18, 18), lambda x, y: .12 + .95 * smoothstep(-2, 5, y - .45 * x)
-               + 1.5 * np.exp(-((x * .7 + y * .7 - 1.6) / .7) ** 2))
+               + 1.5 * np.exp(-((x * .7 + y * .7 - 1.6) / .7) ** 2), pixels=1024)
     sky[0].visible_camera = False
     area((-3.2, 4.4, 4.2), (0, 0, 0), 1.5, (1, .985, .96), 420)
     area((3.6, -2.6, 3), (0, 0, 0), 2, (.88, .93, 1), 90)
