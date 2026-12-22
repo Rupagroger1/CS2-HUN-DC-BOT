@@ -23,7 +23,8 @@ const {
   EmbedBuilder,
   MessageFlags,
 } = require('discord.js');
-const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { getCreditBalance } = require('../services/economy');
+const { openPot } = require('../services/stakeLedger');
 const { cardDisplayName } = require('../services/cardText');
 const { renderReflexCard, formatMs } = require('../services/reflexCard');
 const { formatNumber, loadAvatarImage } = require('../services/leaderboardCard');
@@ -33,34 +34,12 @@ const MIN_DELAY_MS = 2000;
 const MAX_DELAY_MS = 6000;
 const SHOOT_WINDOW_MS = 10_000;
 const AVATAR_TIMEOUT_MS = 2500;
-const GRANT_RETRY_DELAY_MS = 400;
 
 const busyUsers = new Set();
 
 function getMaxStake() {
   const parsed = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : Infinity;
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function grantCredits(guildId, userId, amount, context) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      const balance = await addCredits(guildId, userId, amount);
-      return { ok: true, balance };
-    } catch (error) {
-      if (attempt === 2) {
-        console.error(`Reflex: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
-        return { ok: false, balance: null };
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(GRANT_RETRY_DELAY_MS);
-    }
-  }
-  return { ok: false, balance: null };
 }
 
 // A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
@@ -171,8 +150,9 @@ module.exports = {
       busyUsers.delete(opponentUser.id);
     };
 
+    const pot = openPot({ guildId, game: 'Reflex' });
     try {
-      await removeCredits(guildId, challengerUser.id, stake);
+      await pot.stake(challengerUser.id, stake);
     } catch {
       release();
       const balance = await getCreditBalance(guildId, challengerUser.id).catch(() => null);
@@ -207,7 +187,7 @@ module.exports = {
       message = await interaction.fetchReply();
     } catch (error) {
       console.error(`Reflex: a kihívás nem küldhető el (${error.message}), a tét visszajár.`);
-      await grantCredits(guildId, challengerUser.id, stake, 'visszatérítés: a kihívás nem ment ki');
+      await pot.refund('visszatérítés: a kihívás nem ment ki');
       release();
       return;
     }
@@ -238,17 +218,16 @@ module.exports = {
     const acceptTimer = setTimeout(() => collector.stop('expired'), ACCEPT_TIMEOUT_MS);
 
     // Lezárás visszatérítéssel (elutasítás, visszavonás, lejárat, hiba, döntetlen).
-    const closeWithRefund = async (reason, { refundOpponent = false } = {}) => {
+    const closeWithRefund = async (reason) => {
       state.phase = 'over';
       clearTimeout(acceptTimer);
       clearTimeout(goTimer);
       clearTimeout(windowTimer);
-      const grants = [grantCredits(guildId, challengerUser.id, stake, `visszatérítés (${reason})`)];
-      if (refundOpponent) grants.push(grantCredits(guildId, opponentUser.id, stake, `visszatérítés (${reason})`));
-      const results = await Promise.all(grants);
+      // Minden bent lévő tét visszajár: elfogadás előtt csak a kihívóé, utána mindkettőjüké.
+      const refund = await pot.refund(`visszatérítés (${reason})`);
       release();
       const payload = await buildPayload(id, { ...baseView, phase: 'closed', reason }, (frameNo += 1));
-      if (results.some((result) => !result.ok)) payload.content = '⚠️ A tét visszatérítésénél hiba történt, kérlek jelezd egy adminnak!';
+      if (!refund.ok) payload.content = '⚠️ A tét visszatérítésénél hiba történt, kérlek jelezd egy adminnak!';
       await edit(payload);
       collector.stop('done');
     };
@@ -261,7 +240,7 @@ module.exports = {
       state.reason = reason;
       state.reactionMs = reactionMs;
       const winnerId = winnerSide === 'left' ? challengerUser.id : opponentUser.id;
-      const grant = await grantCredits(guildId, winnerId, stake * 2, `győzelem (${reason})`);
+      const grant = await pot.settle([{ userId: winnerId, amount: stake * 2 }], `győzelem (${reason})`);
       release();
       const payload = await buildPayload(id, {
         ...baseView, phase: 'result', winnerSide, reason, reactionMs,
@@ -287,7 +266,7 @@ module.exports = {
         // A lövési ablak attól indul, hogy a jel kint van.
         windowTimer = setTimeout(() => {
           if (state.phase !== 'go') return;
-          closeWithRefund('timeout', { refundOpponent: true }).catch((error) => console.error(`Reflex: lezárási hiba (${error.message})`));
+          closeWithRefund('timeout').catch((error) => console.error(`Reflex: lezárási hiba (${error.message})`));
         }, SHOOT_WINDOW_MS);
       }, delay);
     };
@@ -353,7 +332,7 @@ module.exports = {
         clearTimeout(acceptTimer);
         await btn.deferUpdate().catch(() => {});
         try {
-          await removeCredits(guildId, opponentUser.id, stake);
+          await pot.stake(opponentUser.id, stake);
         } catch {
           const balance = await getCreditBalance(guildId, opponentUser.id).catch(() => null);
           await btn.followUp({
@@ -374,7 +353,7 @@ module.exports = {
       } else if (state.phase === 'ready' || state.phase === 'go') {
         // A párbaj közben leállt (pl. törölték az üzenetet): döntetlen, mindkét tét visszajár.
         console.error(`Reflex: a párbaj félbeszakadt (${reason}), mindkét tét visszajár.`);
-        await closeWithRefund('timeout', { refundOpponent: true });
+        await closeWithRefund('timeout');
       }
     });
   },

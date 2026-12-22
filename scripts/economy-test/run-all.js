@@ -14,6 +14,8 @@ const FILES = [
   ['mines.js', '/aknamező'],
   ['crash.js', '/crash'],
   ['reflex.js', '/reflex'],
+  ['stakes.js', 'bent lévő tétek: újraindulás kör közben, elveszett válaszú véglegesítés'],
+  ['credit-payout.js', 'óránkénti kreditosztás (újraindulások, kiesés)'],
   ['skinquiz.js', '/skinkvíz'],
   ['roulette.js', '/rulett'],
   ['profile.js', '/profil kártya'],

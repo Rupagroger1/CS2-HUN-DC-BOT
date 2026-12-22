@@ -43,6 +43,7 @@ const FAST_REFRESH_DELAY_MS = 300;
 // utasítja el, amit a discord.js a végtelenségig újrapróbálna. Ezért egy próbát legfeljebb ennyi ideig
 // engedünk, utána szünet, és a következő próba már a friss résztvevőszámmal megy.
 const DEFAULT_EDIT_ATTEMPT_TIMEOUT_MS = 25_000;
+const IMAGE_FETCH_TIMEOUT_MS = 15_000;
 const DEFAULT_EDIT_RETRY_PAUSE_MS = 35_000;
 const EDIT_MIN_GAP_MS = 1_200;
 const MAX_FAILED_EDIT_ROUNDS = 400;
@@ -722,7 +723,7 @@ class GiveawayManager {
     }
 
     try {
-      const response = await globalThis.fetch(imageUrl);
+      const response = await globalThis.fetch(imageUrl, { signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS) });
       if (!response.ok) {
         return null;
       }

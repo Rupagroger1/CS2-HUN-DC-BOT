@@ -1,4 +1,4 @@
-﻿const { XP_TYPES, getUserStats } = require('../leveling');
+﻿const { getUserStats } = require('../leveling');
 
 const DEFAULT_LEVEL_UP_CHANNEL_ID = '1393913569992638525';
 const VIP_ROLE_ID = process.env.VIP_ROLE_ID ?? '1113267230549999666';

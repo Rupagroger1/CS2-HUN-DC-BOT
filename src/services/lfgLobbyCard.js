@@ -14,7 +14,6 @@ const {
   fitSize,
   centeredBaseline,
   drawBackground,
-  drawPanel,
 } = require('./flatCard');
 const { toRenderableText } = require('./cardText');
 const { premierTier } = require('./premierTiers');

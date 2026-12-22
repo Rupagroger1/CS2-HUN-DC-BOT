@@ -34,6 +34,9 @@ jobs:
       - name: Szintaxis-ellenőrzés
         run: find src scripts -name '*.js' -print0 | xargs -0 -n1 node --check
 
+      - name: Adatbázis-réteg (kamu MySQL – újrapróbálás, tranzakció, kapcsolathely, hiba utáni kétszeres írás)
+        run: node scripts/database-test/mysql.js
+
       # A kártyát rajzoló próbák (gazdasági, nyereményjáték, /stat, téli téma) alatt a kártyamérő csendben feljegyzi a
       # kártyák szövegeit és fényfoltjait; az értékelés a „Kártyák olvashatósága” lépés (scripts/card-test/check.js).
       - name: Gazdasági próbák
@@ -51,11 +54,23 @@ jobs:
       - name: Felfüggesztés feloldása ticket (privát üzenetből nyitható, rejtett kategória)
         run: node scripts/ticket-test/suspension.js
 
+      - name: Ticket lezárása (átirat és csatolmányok a naplóba, a csatorna csak utána törlődik)
+        run: node scripts/ticket-test/closing.js
+
+      - name: Hangszobás XP (kilépésig, némításig jár; nincs dupla elszámolás)
+        run: node scripts/voice-test/voice-xp.js
+
+      - name: Meghívók beazonosítása (egyszerre belépők, sikertelen lekérdezés)
+        run: node scripts/invite-test/invites.js
+
       - name: VIP hangszobák (VIP-zár, vezérlőpult, tulajdonjog, újraindítás)
         run: node scripts/tempvoice-test/vip.js
 
       - name: Figyelmeztetési lépcsők (1 óra, 8 óra, 1 nap timeout, kitiltás)
         run: node scripts/moderation-test/warn-policy.js
+
+      - name: Szerver-átvizsgálás (/admin csatorna átvizsgálás, kamu szerverrel; csak olvas)
+        run: node scripts/moderation-test/server-audit.js
 
       - name: /stat képes kártyák (kamu Steam- és FACEIT-adatokkal)
         run: node scripts/stat-test/stat.js
@@ -71,6 +86,9 @@ jobs:
 
       - name: Szöveges XP a teljes boton (a válasz-üzenet is számít, a rendszerüzenet nem)
         run: node scripts/boot-test/message-xp.js
+
+      - name: Újraindulás előtti üzenetek gombjai (érthető válasz)
+        run: node scripts/boot-test/stale-buttons.js
 
       - name: Téli-karácsonyi hangulat a boton (naptár, állapotsor, kártyák díszítése)
         run: node scripts/season-test/season.js
@@ -120,6 +138,26 @@ jobs:
       # PR-on: ha egy CSS/JS fájl változik, de a HTML-ek ujjlenyomata nem, a PR piros (javítás: cd website && node scripts/stamp-assets.mjs).
       - name: Weboldal-ellenőrzés
         run: node .github/scripts/website-check.mjs website
+
+  # A csapatkereső (a legtöbbet használt funkció) próbái: teljes folyamat, terhelés, hosszú futás. Kb. 1 perc, külön fut.
+  lfg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Csomagok telepítése
+        run: npm ci
+
+      - name: Csapatkereső
+        run: node scripts/lfg-test/run-all.js
 
   # A játékszerver-telepítő (.github/scripts/game-server-cybrancee.sh) próbája kamu Cybrancee-panellel. Ez a leghosszabb
   # próba (sok kamu újraindítás és várakozás; egymás után ~18 perc, a csoportok 4-esével párhuzamosan ~5 perc), ezért külön

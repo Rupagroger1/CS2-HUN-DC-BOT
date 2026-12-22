@@ -1,4 +1,4 @@
-const { initDatabase } = require('../database');
+const { initDatabase, withTransaction } = require('../database');
 const { resolvePrice } = require('./shopDeals');
 
 class ShopError extends Error {
@@ -129,12 +129,15 @@ async function purchaseCardTheme({ guildId, userId, themeId, expectedPrice = nul
   }
   purchaseLocks.add(lockKey);
 
-  const db = await initDatabase();
-  const itemId = toItemId(themeId);
-
   try {
-    await db.run('BEGIN');
-    try {
+    const db = await initDatabase();
+    const itemId = toItemId(themeId);
+    let purchaseId = null;
+    let purchasedAt = null;
+
+    // Egyetlen tranzakció (withTransaction): ha bármelyik lépés elakad, a levonás is visszagördül. A korábbi, kézzel kiadott
+    // BEGIN/COMMIT a MySQL-en nem fogta össze a lépéseket, és vásárlásonként egy adatbázis-kapcsolatot is lefoglalt.
+    await withTransaction('purchaseCardTheme', async () => {
       await ensureUserRow(db, guildId, userId);
 
       const [accountRow, existingPurchase] = await Promise.all([
@@ -215,31 +218,31 @@ async function purchaseCardTheme({ guildId, userId, themeId, expectedPrice = nul
         userId,
       );
 
-      await db.run('COMMIT');
+      purchaseId = insertResult?.lastID ?? null;
+      purchasedAt = now;
+    });
 
-      const balanceRow = await db.get(
-        `SELECT credit_balance as balance FROM user_stats WHERE guild_id = ? AND user_id = ?`,
-        guildId,
-        userId,
-      );
+    const balanceRow = await db.get(
+      `SELECT credit_balance as balance FROM user_stats WHERE guild_id = ? AND user_id = ?`,
+      guildId,
+      userId,
+    );
 
-      return {
-        purchaseId: insertResult?.lastID ?? null,
-        themeId: entry.themeId,
-        equippedThemeId: entry.themeId,
-        balanceAfter: Number(balanceRow?.balance ?? 0),
-        pricePaid: pricing.price,
-        basePrice: pricing.basePrice,
-        dealPercent: pricing.percent,
-        purchasedAt: now,
-      };
-    } catch (error) {
-      await db.run('ROLLBACK').catch(() => {});
-      if (error instanceof ShopError) {
-        throw error;
-      }
-      throw new ShopError(error.message ?? 'A vásárlás sikertelen.', 'purchase_failed');
+    return {
+      purchaseId,
+      themeId: entry.themeId,
+      equippedThemeId: entry.themeId,
+      balanceAfter: Number(balanceRow?.balance ?? 0),
+      pricePaid: pricing.price,
+      basePrice: pricing.basePrice,
+      dealPercent: pricing.percent,
+      purchasedAt,
+    };
+  } catch (error) {
+    if (error instanceof ShopError) {
+      throw error;
     }
+    throw new ShopError(error.message ?? 'A vásárlás sikertelen.', 'purchase_failed');
   } finally {
     purchaseLocks.delete(lockKey);
   }

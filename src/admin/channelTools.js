@@ -370,6 +370,7 @@ async function ticketClose(interaction, res) {
   if (!result.success && result.code !== 'already_closed') {
     actions.fail(result.message ?? 'Ehhez a csatornához nem tartozik ticket.');
   }
+  if (result.archiveError) actions.fail(manager.archiveErrorText(result.archiveError));
   // Ha a saját ticketcsatornájában zárta le, a csatorna (és vele ez az üzenet) pár másodperc múlva eltűnik.
   await res.show(ui.card({
     color: ui.COLORS.success,

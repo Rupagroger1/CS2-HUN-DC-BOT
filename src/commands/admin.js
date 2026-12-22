@@ -19,6 +19,7 @@ const usageTools = require('../admin/usageTools');
 const pingTools = require('../admin/pingTools');
 const modeSetupTools = require('../admin/modeSetupTools');
 const arenaTools = require('../admin/arenaTools');
+const auditTools = require('../admin/auditTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -35,12 +36,14 @@ const HANDLERS = {
   ...pingTools.handlers,
   ...modeSetupTools.handlers,
   ...arenaTools.handlers,
+  ...auditTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
 const LONG_TIMEOUTS = {
   ...previewTools.timeouts,
   ...modeSetupTools.timeouts,
+  ...auditTools.timeouts,
   torles: 2 * 60 * 1000,
   'csatorna zarolas': 60 * 1000,
   'csatorna feloldas': 60 * 1000,
@@ -309,7 +312,11 @@ const data = new SlashCommandBuilder()
       .addChannelOption((option) => option
         .setName('csatorna')
         .setDescription('Melyik csatornát? (alapból ezt)')
-        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum))))
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum)))
+    .addSubcommand((sub) => sub
+      .setName('atvizsgalas')
+      .setNameLocalization('hu', 'átvizsgálás')
+      .setDescription('A teljes szerver átvizsgálása: csatornák, rangok, jogok, kihasználatlan részek (csak olvas).')))
   // --- Ticket ---
   .addSubcommandGroup((group) => group
     .setName('ticket')
