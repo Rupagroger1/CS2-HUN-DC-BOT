@@ -292,6 +292,7 @@ ${JSON.stringify(jsonLd, null, 2)}
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/commands.css">
   <script src="/site.js" defer></script>
+  <link rel="prefetch" href="/dots-worker.js" data-dots-worker>
   <script src="/dots.js" defer></script>
   <script src="/commands.js" defer></script>
 </head>
