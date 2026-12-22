@@ -16,6 +16,16 @@ internal enum ShadowKeys : ushort
     Attack2 = 2,
     Duck = 4,
     Jump = 8,
+    // A mozgásgombok csak létrán kellenek: ott a játék ezekből és a nézésből számolja a mászást.
+    Forward = 16,
+    Back = 32,
+    Left = 64,
+    Right = 128,
+    Move = Forward | Back | Left | Right,
+    // Létrán van.
+    Ladder = 256,
+    // Az árnyék parancsában: engedje el a létrát (a felvétel íve szerint megy tovább).
+    Detach = 512,
 }
 
 internal enum ShadowWeapon
@@ -337,11 +347,31 @@ internal sealed class ShadowSkill
         MathF.Sqrt(-2f * MathF.Log(1f - rng.NextSingle())) * MathF.Cos(2f * MathF.PI * rng.NextSingle());
 }
 
+// Árnyék mindenkinek (2026-12-22, a tulajdonos: „Árnyék mindenkinek”): mikortól, és kinek a párbaját vesszük fel.
+internal static class ShadowRules
+{
+    // Ennyi párbajt veszünk fel egyszerre (képkockánként 64-szer olvassuk a játékosokat); akinek még alig van felvétele, az
+    // e fölött is belefér.
+    public const int MaxTakes = 8;
+    public const int MaxTakesNew = 12;
+
+    // ArenaConfig.ShadowsFrom: ettől az időponttól mindenkinek; üres vagy hibás érték: senkinek.
+    public static bool Started(string from, DateTimeOffset now) =>
+        DateTimeOffset.TryParse(from, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at) && now >= at;
+
+    public static bool Record(ShadowStore store, int activeTakes, Random rng) =>
+        activeTakes < (store.All.Count < 3 ? MaxTakesNew : MaxTakes) && store.WantsRecording(rng);
+}
+
 // Egy játékos felvételei egy pályán.
 internal sealed class ShadowStore
 {
     public const int PerSide = 3;
     public const int Max = 48;
+    // Összesen 5 percnyi (kb. 1 MB): a hosszú párbajok sem foglalnak többet.
+    public const int MaxFrames = 64 * 60 * 5;
+    // Ennyi felvétel (és EnoughArenas aréna) fölött már csak minden negyedik párbajt vesszük fel, frissítésnek.
+    public const int EnoughRecordings = 12;
     // Amíg ennél kevesebb arénából van felvétel, két árnyék-párbaj között egy sima jön: onnan lesz új felvétel, különben mindig
     // ugyanaz az aréna és fegyver ismétlődne (az első önellenőrzés, 2026-12-22).
     public const int EnoughArenas = 4;
@@ -354,8 +384,12 @@ internal sealed class ShadowStore
     public IReadOnlyList<ShadowRecording> All => _all;
 
     // Árnyék jöjjön-e, vagy egy sima párbaj, új felvételért (később is minden ötödik).
-    public bool Wants(bool lastWasShadow, Random rng) =>
-        !lastWasShadow || (_all.Select(r => r.Arena).Distinct().Count() >= EnoughArenas && rng.Next(5) > 0);
+    public bool Wants(bool lastWasShadow, Random rng) => !lastWasShadow || (Arenas >= EnoughArenas && rng.Next(5) > 0);
+
+    // Kell-e még felvétel ettől a játékostól (ha mindenkit felveszünk, ez és a ShadowRules.MaxTakes kíméli a szervert).
+    public bool WantsRecording(Random rng) => _all.Count < EnoughRecordings || Arenas < EnoughArenas || rng.Next(4) == 0;
+
+    private int Arenas => _all.Select(r => r.Arena).Distinct().Count();
 
     public void Add(ShadowRecording recording)
     {
@@ -364,7 +398,7 @@ internal sealed class ShadowStore
         // Arénánként és oldalanként a legutóbbi néhány marad.
         var same = _all.Where(r => r.Arena == recording.Arena && r.Ct == recording.Ct).ToList();
         if (same.Count > PerSide) _all.Remove(same[0]);
-        if (_all.Count > Max) _all.RemoveAt(0);
+        while (_all.Count > Max || (_all.Count > 1 && _all.Sum(r => r.Frames.Count) > MaxFrames)) _all.RemoveAt(0);
     }
 
     // Az árnyék felvétele: szabad arénában, engedélyezett körrel; lehetőleg olyan oldalról, hogy az élve maradt próbálónak ne

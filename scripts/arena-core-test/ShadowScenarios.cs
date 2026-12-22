@@ -21,6 +21,24 @@ internal static class ShadowScenarios
         // Fal: ezen az X-en és Y-on nem mehet túl.
         public float WallX = float.MaxValue;
         public float WallY = float.MaxValue;
+        // Létra: ezen az Y-on, minden magasságban. Mint a CS2-ben: aki itt mozgásgombot nyom, rákapaszkodik, és onnantól csak a
+        // gombok számítanak, a kért sebesség nem; leszállni ugrással lehet, vagy ha a játék leveszi róla.
+        public float LadderY = float.MaxValue;
+        public bool Hangs;
+        public float ClimbSpeed = 130f;
+
+        public bool Climb(ShadowKeys keys)
+        {
+            var move = keys & ShadowKeys.Move;
+            if (MathF.Abs(Position.Y - LadderY) > 4f || Position.Z > 200f) Hangs = false;
+            else if (move != 0) Hangs = true;
+            if (Hangs && (keys & ShadowKeys.Jump) != 0) Hangs = false;
+            if (!Hangs) return false;
+            Ground = false;
+            Velocity = new Vector3(0, 0, (keys & ShadowKeys.Forward) != 0 ? ClimbSpeed : (keys & ShadowKeys.Back) != 0 ? -ClimbSpeed : 0f);
+            Position += Velocity * Tick;
+            return true;
+        }
 
         public void Simulate(Vector2 wish)
         {
@@ -126,6 +144,57 @@ internal static class ShadowScenarios
         return new Outcome(pilot, pilot.DriftMax, contact, fire, shots, maxTurn, maxStep, phases, shots.Count > 0 ? speedSum / shots.Count : 0f, body);
     }
 
+    // Kamu ember a létrán: odafut (128 egység), 1,5 mp-ig mászik, közben fél másodpercre megáll, fent előrelép.
+    private static ShadowRecording Climber()
+    {
+        var recorder = new ShadowRecorder();
+        var body = new Body { Position = Vector3.Zero, Yaw = 90f, LadderY = 128f };
+        for (var t = 0; t < 260; t++)
+        {
+            var hung = body.Hangs;
+            var keys = hung && t is >= 90 and < 122 ? ShadowKeys.None : ShadowKeys.Forward;
+            recorder.Add(new ShadowFrame(body.Position, 0f, 90f, hung ? keys | ShadowKeys.Ladder : keys, body.Ground, 0f, false, Vector3.Zero, false), false, 0f, 0f);
+            // Fent a létra vége után a talajon megy tovább.
+            if (body.Position.Z > 200f) { body.Ground = true; body.Velocity.Z = 0f; }
+            if (!body.Climb(keys)) body.Simulate(new Vector2(0, 220));
+        }
+        return Finish(recorder);
+    }
+
+    // Az árnyék a létrán; a játékba kötés dolgát (Shadow.cs, OnLadder) is utánozza. climbSpeed: a játék a felvételnél lassabban
+    // vagy gyorsabban mászatja; keysWork: ha nem, a régi hiba (létrán nincsenek gombok).
+    private static (ShadowPilot Pilot, Body Body) PlayLadder(ShadowRecording recording, float climbSpeed, bool keysWork = true)
+    {
+        var pilot = new ShadowPilot(recording, new ShadowSkill(new[] { recording }, ShadowWeapon.Rifle), new Random(4));
+        var body = new Body { Position = recording.Frames[0].Position, Yaw = 90f, LadderY = 128f, ClimbSpeed = climbSpeed };
+        var free = 0;
+        for (var t = 0; t < recording.Frames.Count - 1; t++)
+        {
+            var order = pilot.Tick(new ShadowSense(body.Position, body.Velocity, body.Pitch, body.Yaw, 0f, body.Ground, false, false, new Vector3(0, 5000, 0), false, false, 0f, 0f));
+            if (!order.Control) break;
+            body.Velocity = new Vector3(order.Velocity, order.Vertical ?? body.Velocity.Z);
+            var keys = order.Keys;
+            if ((keys & ShadowKeys.Ladder) != 0) 
+            {
+                free = 0;
+                // Rákapaszkodott, de nem mozdul.
+                if (!keysWork) (body.Hangs, keys) = (true, keys & ~ShadowKeys.Move);
+            }
+            else
+            {
+                if (body.Hangs || (keys & ShadowKeys.Detach) != 0) { body.Hangs = false; free = 16; }
+                keys = free > 0 ? ShadowKeys.None : ShadowKeys.Forward;
+                free = Math.Max(0, free - 1);
+            }
+            if (body.Climb(keys)) continue;
+            // A levegőben a kért sebességgel megy, a talajon a kért irányba.
+            body.Ground = order.Vertical == 0f;
+            if (body.Ground) body.Simulate(order.Velocity);
+            else body.Position += body.Velocity * Tick;
+        }
+        return (pilot, body);
+    }
+
     private static ShadowRecording Finish(ShadowRecorder recorder, int arena = 3, bool ct = true) => recorder.Finish(arena, ct, 0, Round, Rifle)!;
 
     public static void Run(Action<string, bool, string> check)
@@ -198,6 +267,19 @@ internal static class ShadowScenarios
             && ahead.Pilot.LostAt < 0, $"{ahead.Pilot.Rejoined}, {ahead.Pilot.LeftBecause}");
         var stuck = Play(recording, skill, _ => null, 128, wallY: 30f);
         check("árnyék: ha elállják az útját, a játék botja veszi át", stuck.Pilot.Phase == ShadowPhase.Search && stuck.Pilot.LeftBecause.StartsWith("leszakadt") && stuck.Pilot.LostAt > 0, stuck.Pilot.LeftBecause);
+
+        // --- Létra (2026-12-22, a tulajdonos próbájának 18. párbaja: a létrán megállt) ---
+        var climb = Climber();
+        var top = climb.Frames.Max(f => f.Position.Z);
+        check("árnyék-felvétel: a létra és a gombok is megvannak", climb.Frames.Count(f => (f.Keys & ShadowKeys.Ladder) != 0) > 90 && top > 190f, $"{climb.Frames.Count(f => (f.Keys & ShadowKeys.Ladder) != 0)}, {top:0}");
+        var ladder = PlayLadder(climb, 130f);
+        check("árnyék: a létrán a felvétel gombjaival mászik fel, 8 egységen belül", ladder.Pilot.DriftMax < 8f && ladder.Pilot.LadderDropped == 0 && ladder.Pilot.LadderTicks > 90
+            && ladder.Body.Position.Z > 190f, $"eltérés {ladder.Pilot.DriftMax:0.0}, elengedve {ladder.Pilot.LadderDropped}, magasság {ladder.Body.Position.Z:0}");
+        foreach (var (name, slow) in new[] { ("ha a játék lassabban mászatja", PlayLadder(climb, 70f)), ("ha a gombok nem hatnak", PlayLadder(climb, 130f, keysWork: false)) })
+        {
+            check($"árnyék: {name}, elengedi a létrát, és a felvételen marad", slow.Pilot.LadderDropped == 1 && slow.Pilot.DriftMax < 20f && slow.Pilot.LostAt < 0
+                && slow.Body.Position.Z > 190f, $"eltérés {slow.Pilot.DriftMax:0.0}, elengedve {slow.Pilot.LadderDropped}, magasság {slow.Body.Position.Z:0}");
+        }
 
         // --- Észlelés és harc ---
         var foe = new Vector3(150, 1200, 0);
@@ -283,5 +365,21 @@ internal static class ShadowScenarios
         var often = Enumerable.Range(0, 1000).Count(_ => store.Wants(true, rng));
         check("árnyék-tár: elég arénánál csak minden ötödik sima", often is > 750 and < 850, $"{often}");
         check("árnyék-tár: a memóriában legfeljebb 48 felvétel", store.All.Count == ShadowStore.Max, $"{store.All.Count}");
+        for (var i = 0; i < 12; i++) store.Add(Finish(Human(22, 0, 0, ticks: 64 * 50), arena: 80 + i, ct: true));
+        check("árnyék-tár: hosszú párbajokból is legfeljebb 5 percnyi", store.All.Sum(r => r.Frames.Count) is <= ShadowStore.MaxFrames and > ShadowStore.MaxFrames * 3 / 4,
+            $"{store.All.Sum(r => r.Frames.Count) / 64} mp, {store.All.Count} felvétel");
+
+        // --- Mindenkinek ---
+        const string from = "2026-12-27T00:00:00+01:00";
+        check("árnyék mindenkinek: a beállítás alapértéke december 27., 0 óra (magyar idő)", new ArenaConfig().ShadowsFrom == from, new ArenaConfig().ShadowsFrom);
+        check("árnyék mindenkinek: a verseny végéig (dec. 26. 23:59) nem, utána igen", !ShadowRules.Started(from, DateTimeOffset.Parse("2026-12-26T23:59:59+01:00"))
+            && !ShadowRules.Started(from, DateTimeOffset.Parse("2026-12-26T22:59:59Z")) && ShadowRules.Started(from, DateTimeOffset.Parse("2026-12-26T23:00:00Z")), "");
+        check("árnyék mindenkinek: üres vagy hibás időpontnál senkinek", !ShadowRules.Started("", DateTimeOffset.MaxValue) && !ShadowRules.Started("holnap", DateTimeOffset.MaxValue), "");
+        var starter = new ShadowStore();
+        check("árnyék mindenkinek: az új játékost akkor is felveszi, ha már 8 párbaj felvétele megy, 12-nél már nem",
+            ShadowRules.Record(starter, 8, rng) && ShadowRules.Record(starter, 11, rng) && !ShadowRules.Record(starter, 12, rng), "");
+        for (var i = 0; i < 12; i++) starter.Add(Finish(Human(22, 0, 0, ticks: 140), arena: i % 6, ct: i < 6));
+        var kept = Enumerable.Range(0, 1000).Count(_ => ShadowRules.Record(starter, 0, rng));
+        check("árnyék mindenkinek: akiről már elég felvétel van, annak csak minden negyedik párbaja", kept is > 200 and < 300 && !ShadowRules.Record(starter, 8, rng), $"{kept}");
     }
 }

@@ -793,5 +793,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         if (caller is not { IsValid: true }) return;
         caller.PrintToChat(Msg("cs2hun.help_title"));
         foreach (var key in ArenaOn ? InstantCommandHelpKeys : CommandHelpKeys) caller.PrintToChat(Line(key));
+        if (ArenaOn && ShadowsForAll) caller.PrintToChat(Line("cs2hun.help.shadow"));
     }
 }
