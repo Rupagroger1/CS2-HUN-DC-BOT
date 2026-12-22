@@ -204,7 +204,24 @@ módnál. **Ebből a menetből a duplákról nem lehet következtetni.** Ami kid
 ### A harmadik menet: az éles szerveren, csak a tulajdonos párbajaiban
 
 A külső pluginokat nem kell kikapcsolni (nélkülük is előjött a dupla), így nem kell próbaablak. A próba annál fut, aki
-bekapcsolja: `!proba` (root admin), újra beírva vége. A többiek egymás elleni párbajai az éles úton mennek.
+bekapcsolja: `!proba` (root admin), újra beírva vége; kilépés és pályaváltás után folytatódik, a szerver újraindulásáig. A
+többiek egymás elleni párbajai az éles úton mennek.
+
+**Az első estéje (2026-12-22):** a tulajdonos kb. 30 párbajából kb. 3–5 volt dupla. A `!proba` nem indult el: a naplóban
+egyetlen sora sincs, valószínűleg mert a tulajdonosi jog hiányzott (a 2026-12-16-i adattörléssel a Steam-összekötés is törlődött, lásd
+`docs/1v1-szerver.md`, „Egy játékos adatainak törlése”; a `/párosítás` adja vissza). Mind a 30 párbaj tehát az éles úton
+ment. **Ez a mérce: 30-ból kb. 3–5**, a tulajdonos emlékezete szerint, jelzések nélkül.
+
+**A próba ezért kattintás nélkül megy:**
+
+- `!proba`: a tulajdonos minden párbaja a P módon indul. A végén elég megmondani, kb. hány dupla volt;
+- `!proba a`, `e`, `n` vagy `m`: ugyanígy, a megadott módon;
+- `!proba vegyes`: a módok véletlen sorrendben, és minden duplát jelezni kell.
+
+Ha a P-nél is 30-ból kb. 4 lenne a dupla, annak, hogy 30 párbajban egy se legyen, kb. 1–2% az esélye (30-ból 3-nál kb. 4%).
+A játékos tudja, melyik mód megy, ezért a jó eredményt élesítés előtt több este és más játékosok is megerősítik.
+
+A módok:
 
 - **A:** ahogy élesben, ez a mérce;
 - **P:** az újraélesztés és a fegyver a képkocka **elején**, a játék saját lépésén belül jön. A CounterStrikeSharp minden
@@ -216,28 +233,30 @@ bekapcsolja: `!proba` (root admin), újra beírva vége. A többiek egymás elle
   CounterStrikeSharp `Respawn`-ja előbb `SetPawn`-t hív), és a játékos `NextAttack` ideje nulla;
 - **M:** P, E és N együtt.
 
-**Kieséses.** Előbb A, P, M megy. Amelyik két duplát kap (az A kivételével), kiesik. Ha a P kiesik, de az M nem, jön az E
+A P-nél és az M-nél a kesztyű miatt később jövő fegyver is a képkocka elején jár.
+
+**A vegyes próba kieséses.** Előbb A, P, M megy. Amelyik két duplát kap (az A kivételével), kiesik. Ha a P kiesik, de az M nem, jön az E
 és az N is.
 
 A körös mód (K) kikerült: élesben mindenkit újraélesztene. A fegyver a `player_spawn` alatt sem jön már: a játékos gépe
 szempontjából ugyanaz a képkocka, a skinek visszaírását (`SpawnLook.cs`) viszont megelőzné.
 
-**Jelzés:** kattintás az egérgörgővel (alapból a jelölés gombja), `!dupla`, vagy `bind F6 css_dupla`. A számlálás csak egy
-próbakattintás után indul, és minden 10. párbajnál a chat kiírja, hány duplát jelzett. A jelzés a legutóbbi kiosztáshoz
-kerül; ha az 0,4 mp-nél frissebb, az előzőhöz.
+**Jelzés a vegyes próbánál:** kattintás az egérgörgővel (alapból a jelölés gombja), `!dupla`, vagy `bind F6 css_dupla`. A
+számlálás csak egy próbakattintás után indul, és minden 10. párbajnál a chat kiírja, hány duplát jelzett. A jelzés a
+legutóbbi kiosztáshoz kerül; ha az 0,4 mp-nél frissebb, az előzőhöz.
 
-**Nem számít** az a kiosztás, amelyiknél a kesztyű-skin átírása miatt a fegyver később jön, amelyiket javítani kellett,
+**A vegyes próbánál nem számít** az a kiosztás, amelyiknél a kesztyű-skin átírása miatt a fegyver később jön, amelyiket javítani kellett,
 és amelyik közvetlenül egy új kör után van.
 
 **Az eredmény** a `console` művelet „Dupla fegyverelővétel: próba” részében: az állás módonként, és kiosztásonként a mérés
-(a képkocka pontja, a fegyver elővételi állapota). Kb. 30 párbaj kell; nagyjából minden harmadikat veszítse el a játékos.
+(a képkocka pontja, a fegyver elővételi állapota). Módonként kb. 30 párbaj kell; nagyjából minden harmadikat veszítse el a
+játékos.
 
 Hogyan döntünk:
 
-- **A P dupla nélkül marad, az A-nál közben van:** a képkocka pontja az ok. A P lesz az éles út mindenkinek, a kesztyű
-  miatt később jövő fegyvereknél is.
-- **A P kiesik, az M nem:** az E és az N mutatja meg, melyik rész kell még.
-- **Az M is kiesik:** a kör újraindításának egy eddig nem utánzott része számít; a mérések alapján keressük tovább, és
+- **A P dupla nélkül marad:** a képkocka pontja az ok. A P lesz az éles út mindenkinek.
+- **A P-nél is előjön:** jön az M (`!proba m`). Ha annál nincs, az E és az N mutatja meg, melyik rész kell.
+- **Az M-nél is előjön:** a kör újraindításának egy eddig nem utánzott része számít; a mérések alapján keressük tovább, és
   jöhet a csupasz próba második köre.
 
 ## Visszaállítás

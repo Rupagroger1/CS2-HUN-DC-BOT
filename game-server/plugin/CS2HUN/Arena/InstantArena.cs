@@ -944,6 +944,8 @@ public sealed partial class CS2HUNPlugin
             After(left, () => ArenaSafely(() => GiveLoadout(player, duel, token, placedAt)));
             return;
         }
+        // A próba egyes módjainál (RoundTest.cs) a késve jövő fegyver is a képkocka elején jár; máskor rögtön.
+        if (GiveAtFrameStart(duel, () => GiveLoadout(player, duel, token, placedAt))) return;
         _equipToken.Remove(id);
         var loadout = duel.Loadout;
         // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
