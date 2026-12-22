@@ -18,7 +18,8 @@ const {
   EmbedBuilder,
   MessageFlags,
 } = require('discord.js');
-const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { getCreditBalance } = require('../services/economy');
+const { openPot } = require('../services/stakeLedger');
 const { cardDisplayName } = require('../services/cardText');
 const crash = require('../services/crashGame');
 const { renderCrashCard, formatMultiplier } = require('../services/crashCard');
@@ -31,7 +32,6 @@ const BUSY_FRAME_MS = 2400;
 const MAX_CONCURRENT_FLIGHTS = 6;
 const REPLAY_IDLE_MS = 60_000;
 const SESSION_MAX_MS = 20 * 60_000;
-const GRANT_RETRY_DELAY_MS = 400;
 
 const activeRounds = new Set();
 let flying = 0;
@@ -43,23 +43,6 @@ function getMaxStake() {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function grantCredits(guildId, userId, amount, context) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      const balance = await addCredits(guildId, userId, amount);
-      return { ok: true, balance };
-    } catch (error) {
-      if (attempt === 2) {
-        console.error(`Crash: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
-        return { ok: false, balance: null };
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(GRANT_RETRY_DELAY_MS);
-    }
-  }
-  return { ok: false, balance: null };
 }
 
 function altOf(view) {
@@ -177,8 +160,9 @@ module.exports = {
     };
     acquire();
 
+    let pot = openPot({ guildId, game: 'Crash' });
     try {
-      await removeCredits(guildId, userId, stake);
+      await pot.stake(userId, stake);
     } catch {
       release();
       const balance = await getCreditBalance(guildId, userId).catch(() => null);
@@ -233,7 +217,7 @@ module.exports = {
       round.settled = true;
       round.cashedAt = multiplier;
       round.payout = crash.payoutFor(round.stake, multiplier);
-      const grant = await grantCredits(guildId, userId, round.payout, `kiszállás ${multiplier} (${reason})`);
+      const grant = await pot.settle([{ userId, amount: round.payout }], `kiszállás ${multiplier} (${reason})`);
       round.balance = grant.balance;
       if (!grant.ok) round.notice = '⚠️ A nyeremény jóváírásánál hiba történt, kérlek jelezd egy adminnak!';
       return true;
@@ -272,6 +256,8 @@ module.exports = {
             current.over = true;
             if (!current.settled) {
               current.settled = true;
+              // eslint-disable-next-line no-await-in-loop
+              await pot.settle([], 'lezuhant');
               // eslint-disable-next-line no-await-in-loop
               current.balance = await getCreditBalance(guildId, userId).catch(() => null);
             } else if (current.balance == null) {
@@ -321,7 +307,7 @@ module.exports = {
       round.shownCountdown = true;
     } catch (error) {
       console.error(`Crash: az indító üzenet nem küldhető el (${error.message}), a tét visszajár.`);
-      await grantCredits(guildId, userId, stake, 'visszatérítés: nem indult el');
+      await pot.refund('visszatérítés: nem indult el');
       release();
       return;
     }
@@ -375,8 +361,9 @@ module.exports = {
           await btn.followUp({ content: 'Már repül egy másik rakétád. Várd meg a végét.', flags: MessageFlags.Ephemeral }).catch(() => {});
           return;
         }
+        const nextPot = openPot({ guildId, game: 'Crash' });
         try {
-          await removeCredits(guildId, userId, stake);
+          await nextPot.stake(userId, stake);
         } catch {
           release();
           const balance = await getCreditBalance(guildId, userId).catch(() => null);
@@ -387,6 +374,7 @@ module.exports = {
           return;
         }
         clearTimeout(replayTimer);
+        pot = nextPot;
         round = newRound();
         fly().catch((error) => console.error(`Crash: a kör hibával állt le (${error.message})`));
       } finally {

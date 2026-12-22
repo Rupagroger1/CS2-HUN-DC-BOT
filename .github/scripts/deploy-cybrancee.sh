@@ -5,7 +5,8 @@
 # Két mód:
 #   MODE=deploy (alap) - telepítés: a megváltozott src/ és package*.json fájlok feltöltése, a szerver src/ mappájának
 #                        egyeztetése (eltérő vagy hiányzó fájl újra fel, idegen fájl le), telepítési jegyzék
-#                        (deploy-manifest.json), újraindítás, végül ellenőrzés, hogy a bot tényleg elindult-e.
+#                        (deploy-manifest.json), újraindítás, végül ellenőrzés, hogy a bot tényleg elindult-e, és hogy a
+#                        szerver csomagjai (node_modules) a package-lock.json szerintiek-e.
 #   MODE=check         - csak az egyeztetés, újraindítás nélkül (az ütemezett ellenőrzés futtatja). Ha eltérést talált és
 #                        kijavított, a futás piros lesz, hogy a tulajdonos értesítést kapjon: valaki a GitHubot megkerülve
 #                        módosította a szerver fájljait.
@@ -139,6 +140,32 @@ write_manifest() {
     --data-binary "@${manifest}" > /dev/null
 }
 
+# A szerveren telepített csomagok összevetése a package-lock.json-nal (csak olvas). A szerver node_modules mappáját nem ez a
+# szkript frissíti, hanem a panel NPM INSTALL kapcsolója, ezért egy csomagfrissítés könnyen félbemarad: itt derül ki, ha a
+# szerver még a régi csomagokkal fut. Csak jelez, a futás ettől nem lesz piros. A napló nyilvános, ezért csak a darabszámot
+# írja ki, a verziókat nem.
+check_packages() {
+  local name wanted actual total=0 outdated=0 unreadable=0
+  while IFS=$'\t' read -r name wanted; do
+    total=$((total + 1))
+    actual="$(api GET "${API}/files/contents?file=$(uri "/node_modules/${name}/package.json")" 2>/dev/null \
+      | jq -r '.version // empty' 2>/dev/null || true)"
+    if [[ -z "$actual" ]]; then unreadable=$((unreadable + 1)); elif [[ "$actual" != "$wanted" ]]; then outdated=$((outdated + 1)); fi
+  done < <(git show "${AFTER}:package-lock.json" | jq -r '.packages as $all
+    | ((.packages[""].dependencies // {} | keys) + ["undici", "ws"]) | unique[]
+    | [., ($all["node_modules/" + .].version // empty)] | select(length == 2) | @tsv')
+
+  if (( total == unreadable )); then
+    echo "A szerver csomagjai nem ellenőrizhetők (a node_modules nem olvasható a panelen át)."
+  elif (( outdated + unreadable > 0 )); then
+    echo "::warning::A szerveren ${total} ellenőrzött csomagból $((outdated + unreadable)) nem a package-lock.json szerinti változat. Kapcsold be a panel Startup oldalán az NPM INSTALL-t, indítsd újra a botot, majd kapcsold vissza (docs/deploy-cybrancee.md)."
+    summary "- ⚠️ A szerver csomagjai nem frissek ($((outdated + unreadable)) / ${total}): NPM INSTALL kell egy indításra."
+  else
+    echo "A szerver csomagjai frissek (${total} ellenőrizve)."
+    summary "- ✅ A szerver csomagjai frissek (${total} ellenőrizve)."
+  fi
+}
+
 # A bot futási állapota (data/runtime-state.json); üres, ha nem olvasható.
 read_runtime_state() {
   api GET "${API}/files/contents?file=$(uri /data/runtime-state.json)" 2>/dev/null || true
@@ -239,6 +266,7 @@ if [[ "$MODE" == "check" ]]; then
     report_drift
   fi
   summary "- ✅ A szerver src/ mappája egyezik a GitHubbal."
+  check_packages || true
   exit 0
 fi
 
@@ -270,11 +298,9 @@ cat "$changes"
 
 uploaded=0
 deleted_files=()
-package_changed=false
 
 while IFS=$'\t' read -r status path; do
   [[ -z "$path" ]] && continue
-  [[ "$path" == package.json || "$path" == package-lock.json ]] && package_changed=true
   if [[ "$status" == D* ]]; then
     deleted_files+=("$path")
     continue
@@ -286,10 +312,6 @@ done < "$changes"
 delete_remote "${deleted_files[@]}"
 reconcile
 write_manifest
-
-if [[ "$package_changed" == "true" ]]; then
-  echo "::warning::A package.json / package-lock.json megváltozott. A szerveren az NPM INSTALL kapcsoló (Startup oldal) kikapcsolt, ezért az új csomagok nem települnek: ha új csomag került be, kapcsold be az NPM INSTALL-t, különben a bot hiányzó modul miatt leállhat."
-fi
 
 summary "- Feltöltött fájlok: **${uploaded}**"
 summary "- Törölt fájlok: **${#deleted_files[@]}**"
@@ -303,7 +325,11 @@ fi
 previous_session="$(session_id "$(read_runtime_state)")"
 echo "Bot újraindítása..."
 api POST "${API}/power" -H "Content-Type: application/json" -d '{"signal":"restart"}' > /dev/null
-verify_startup "$previous_session"
+# Ha a bot egy hiányzó csomag miatt nem indul el, a csomagok ellenőrzése ezt is megmutatja.
+started=true
+verify_startup "$previous_session" || started=false
+check_packages || true
+[[ "$started" == "true" ]] || exit 1
 print_command_usage || true
 if (( RECONCILED > 0 )); then
   report_drift

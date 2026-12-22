@@ -181,7 +181,33 @@ async function claimTicketRecord({ guildId, channelId, userId }) {
   return { claimedAt: now, changes: result?.changes ?? 0 };
 }
 
+// Az átvétel visszavonása: a ticket újra szabad.
+async function releaseTicketRecord({ guildId, channelId }) {
+  const db = await getDb();
+  const result = await db.run(
+    `
+      UPDATE tickets
+      SET claimed_by = NULL,
+          claimed_at = NULL
+      WHERE guild_id = ?
+        AND channel_id = ?
+        AND status = 'open'
+        AND claimed_by IS NOT NULL
+    `,
+    guildId,
+    channelId,
+  );
+  return { changes: result?.changes ?? 0 };
+}
+
+async function listOpenTickets(guildId) {
+  const db = await getDb();
+  return db.all("SELECT * FROM tickets WHERE guild_id = ? AND status = 'open' ORDER BY ticket_number", guildId);
+}
+
 module.exports = {
+  releaseTicketRecord,
+  listOpenTickets,
   createTicketRecord,
   closeTicketRecord,
   claimTicketRecord,

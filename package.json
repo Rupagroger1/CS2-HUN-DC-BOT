@@ -1,31 +1,31 @@
 {
   "name": "cs2-hun-dc-bot",
   "version": "1.0.0",
-  "description": "A CS2 HUN Discord-szerver botja: szintrendszer, kredit és játékok, csapatkereső, PUG, naplózás és védelem.",
+  "description": "A CS2 HUN Discord-szerver botja: szintrendszer, kredit és játékok, csapatkereső, naplózás és védelem.",
   "private": true,
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node scripts/economy-test/run-all.js && node scripts/pug-test/pug.js && node scripts/lfg-test/run-all.js && node scripts/boot-test/boot.js",
+    "test": "node scripts/economy-test/run-all.js && node scripts/lfg-test/run-all.js && node scripts/boot-test/boot.js",
     "test:osszevetes": "node scripts/boot-test/compare.js"
   },
   "license": "ISC",
   "type": "commonjs",
   "overrides": {
     "@discordjs/rest": {
-      "undici": "6.28.1"
+      "undici": "^6.29.2"
     },
     "discord.js": {
-      "undici": "6.28.1"
+      "undici": "^6.29.2"
     },
-    "ws": "^8.21.0"
+    "ws": "^8.23.4"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "@napi-rs/canvas": "~1.0.13",
-    "discord.js": "^14.26.4",
+    "discord.js": "^14.28.1",
     "dotenv": "^16.6.1",
-    "mysql2": "^3.22.6",
-    "sql.js": "^1.14.1"
+    "mysql2": "^3.27.0",
+    "sql.js": "^1.17.0"
   }
 }

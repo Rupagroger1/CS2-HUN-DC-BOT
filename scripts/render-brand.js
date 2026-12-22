@@ -26,7 +26,7 @@ const WEB_IMG = path.join(__dirname, '..', 'website', 'public', 'img');
 const PANEL_DIR = path.join(__dirname, '..', 'src', 'assets', 'panels');
 
 const PANELS = {
-  ticket: { title: 'TICKETNYITÁS', words: ['KÉRDÉS', 'JELENTÉS', 'PARTNERSÉG'], icon: 'ticket', output: 'ticket-banner.png' },
+  ticket: { title: 'TICKETNYITÁS', words: ['KÉRDÉS', 'JELENTÉS', 'ÖTLET', 'PARTNERSÉG'], icon: 'ticket', output: 'ticket-banner.png' },
   rangvalaszto: { title: 'RANGVÁLASZTÓ', words: ['JÁTÉKMÓDOK', 'RANGOK', 'ÉRTESÍTÉSEK'], icon: 'rank', output: 'rangvalaszto-banner.png' },
   szabalyzat: { title: 'SZABÁLYZAT', words: ['ÁLTALÁNOS', 'HANGSZOBÁK', 'FELTÉTELEK'], icon: 'book', output: 'szabalyzat-banner.png' },
 };

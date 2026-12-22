@@ -1,10 +1,10 @@
-﻿const { Collection } = require('discord.js');
+const { Collection } = require('discord.js');
 const {
   XP_TYPES,
   applyVoiceExperienceBatch,
 } = require('./leveling');
-const { getActiveEffect, EFFECT_TYPES } = require('./services/activeEffects');
-const { isDatabaseUnavailableError } = require('./database');
+const { getActiveEffect, getActiveEffectMap, EFFECT_TYPES } = require('./services/activeEffects');
+const { initDatabase, isDatabaseUnavailableError } = require('./database');
 
 const DEFAULT_CHANNEL_RESOLVE_TTL_MS = 60_000;
 
@@ -38,8 +38,8 @@ class VoiceTracker {
     // and, under the watchdog's MySQL-queue-pressure restart policy, could escalate into a
     // full self-restart. Routing every such transaction through this single FIFO queue makes
     // them run one at a time instead of bursting, without changing what XP is awarded or when
-    // it's computed (prepareSessionProgress still runs eagerly; only the DB commit + the
-    // resulting session.lastTick update are deferred to their turn in the queue).
+    // it's computed (prepareSessionProgress still runs eagerly and reserves the elapsed time;
+    // only the DB commit is deferred to its turn in the queue).
     this.voiceXpTaskQueue = Promise.resolve();
   }
 
@@ -79,6 +79,10 @@ class VoiceTracker {
         channelId: defaults.channelId ?? null,
         eligible: false,
         lastTick: Date.now(),
+        // Az elszámolt idő maradéka (30 mp alatti rész), vagy egy sikertelen mentés visszatett ideje.
+        carryMs: 0,
+        // Az utolsó ismert szorzó: kilépéskor, némításkor a szoba állása már más, ezzel számolunk.
+        multiplier: 1,
       });
     }
 
@@ -101,8 +105,9 @@ class VoiceTracker {
     if (!newState.channel) {
       // User left voice completely
       if (session) {
-        await this.commitSessionProgress(session, now);
+        // Előbb kikerül a nyilvántartásból: ha a mentés közben visszalép, új munkamenete indul, és azt nem törli ki ez a kilépés.
         this.sessions.delete(key);
+        await this.endSession(session, now);
       }
     } else {
       session = this.getOrCreateSession(guildId, userId, {
@@ -120,6 +125,14 @@ class VoiceTracker {
     }
   }
 
+  // Induláskor: akik már a hangszobákban ülnek, azoknak is számít az idő. (Állapotváltozás nélkül róluk nem jön esemény,
+  // ezért egy újraindulás után a csendben bent ülők nem kaptak hang-XP-t, amíg valaki be nem lépett vagy ki nem lépett.)
+  async syncGuild(guild) {
+    for (const channel of guild?.channels?.cache?.values?.() ?? []) {
+      if (channel?.isVoiceBased?.()) await this.syncChannel(channel);
+    }
+  }
+
   async syncChannel(channel, now = Date.now()) {
     if (!channel || !channel.isVoiceBased()) {
       return;
@@ -128,7 +141,6 @@ class VoiceTracker {
     const nonBotMembers = channel.members.filter((member) => !member.user.bot);
 
     for (const member of nonBotMembers.values()) {
-      const key = this.sessionKey(member.guild.id, member.id);
       const session = this.getOrCreateSession(member.guild.id, member.id, {
         channelId: channel.id,
       });
@@ -144,11 +156,19 @@ class VoiceTracker {
     if (eligible && !session.eligible) {
       session.eligible = true;
       session.lastTick = now;
+      session.multiplier = this.multiplierFor(voiceState.channel, session.channelId);
     } else if (!eligible && session.eligible) {
-      await this.commitSessionProgress(session, now);
-      session.eligible = false;
-      session.lastTick = now;
+      await this.endSession(session, now);
     }
+  }
+
+  // Vége a jogosult időnek (kilépés, némítás, egyedül maradt): az addig bent töltött idő még jár. Az idő lefoglalása és a
+  // jelző átállítása szinkron, így a közben lefutó percenkénti kör nem számolja el kétszer.
+  async endSession(session, now = Date.now()) {
+    const committing = this.commitSessionProgress(session, now, { ended: true });
+    session.eligible = false;
+    session.lastTick = now;
+    await committing;
   }
 
   isStateEligible(voiceState) {
@@ -219,42 +239,15 @@ class VoiceTracker {
     return Number.isFinite(raw) ? raw : 1;
   }
 
-  async resolveVoiceMultiplier(session) {
-    const baseMultiplier = this.getChannelMultiplier(session.channelId);
-    const fallbackMultiplier = Math.min(this.maxAwardMultiplier, Math.max(0.5, baseMultiplier));
-    const channel = await this.resolveSessionChannel(session.channelId);
-    if (!channel || !channel.isVoiceBased()) {
-      return {
-        multiplier: fallbackMultiplier,
-        channel: null,
-        eligible: false,
-        missingChannel: true,
-      };
-    }
-
-    const member = channel.members?.get(session.userId) ?? null;
-    if (!member || !this.isStateEligible(member.voice)) {
-      return {
-        multiplier: fallbackMultiplier,
-        channel,
-        eligible: false,
-        missingChannel: false,
-      };
-    }
-
-    const participantCount = channel.members.filter((memberItem) => !memberItem.user.bot).size;
+  // A szoba szorzója: a csatorna beállított szorzója, plusz a társaság mérete szerinti bónusz.
+  multiplierFor(channel, channelId = channel?.id ?? null) {
+    const participantCount = channel?.members?.filter?.((member) => !member.user.bot).size ?? 0;
     const participationBonus = participantCount >= 4
       ? this.groupBonusFourPlus
       : participantCount >= 3
         ? this.groupBonusThree
         : 0;
-
-    return {
-      multiplier: Math.min(this.maxAwardMultiplier, Math.max(0.5, baseMultiplier + participationBonus)),
-      channel,
-      eligible: true,
-      missingChannel: false,
-    };
+    return Math.min(this.maxAwardMultiplier, Math.max(0.5, this.getChannelMultiplier(channelId) + participationBonus));
   }
 
   async resolveSessionChannel(channelId) {
@@ -310,48 +303,75 @@ class VoiceTracker {
     return pending;
   }
 
-  async prepareSessionProgress(session, now = Date.now()) {
+  // A legutóbbi elszámolás óta jogosultan bent töltött idő jutalma (egész 30 mp-es egységekben). Az idő rögtön, az első
+  // várakozás előtt lefoglalódik; ha a mentés nem sikerül, a releaseAward visszateszi.
+  // ended: a munkamenet most ér véget (a szoba mostani állása már nem számít); boosts: a kör előre betöltött XP-boosterei.
+  async prepareSessionProgress(session, now = Date.now(), { ended = false, boosts = null } = {}) {
     if (!session.eligible) {
       session.lastTick = now;
       return null;
     }
 
-    const elapsedMs = now - session.lastTick;
-    const minutesElapsed = elapsedMs / 60_000;
+    const elapsedMs = Math.max(0, now - session.lastTick) + session.carryMs;
     const units = Math.floor(elapsedMs / this.minimumEligibleMs);
-    if (minutesElapsed < 0.5 || units <= 0) {
+    if (elapsedMs < 30_000 || units <= 0) {
+      if (ended) session.carryMs = 0;
       return null;
     }
+    const reservedMs = units * this.minimumEligibleMs;
+    session.lastTick = now;
+    session.carryMs = ended ? 0 : elapsedMs - reservedMs;
 
-    const secondsAwarded = (units * this.minimumEligibleMs) / 1000;
-    const minutesAwarded = secondsAwarded / 60;
-    const voiceContext = await this.resolveVoiceMultiplier(session);
-    if (voiceContext.missingChannel) {
-      this.sessions.delete(this.sessionKey(session.guildId, session.userId));
-      return null;
+    try {
+      if (!ended) {
+        const channel = await this.resolveSessionChannel(session.channelId);
+        const member = channel?.isVoiceBased() ? channel.members?.get(session.userId) ?? null : null;
+        if (member && this.isStateEligible(member.voice)) {
+          session.multiplier = this.multiplierFor(channel, session.channelId);
+        } else {
+          // Közben kilépett, némította magát vagy megszűnt a szoba: a lefoglalt idő még jár, a munkamenet véget ér.
+          session.eligible = false;
+          session.carryMs = 0;
+          if (!channel) this.sessions.delete(this.sessionKey(session.guildId, session.userId));
+        }
+      }
+      const boost = boosts
+        ? boosts.get(session.userId) ?? 0
+        : (await getActiveEffect(session.guildId, session.userId, EFFECT_TYPES.XP_BOOST))?.magnitude ?? 0;
+      const minutes = reservedMs / 60_000;
+      const { multiplier } = session;
+      return {
+        session,
+        guildId: session.guildId,
+        userId: session.userId,
+        amount: Math.max(1, Math.round(minutes * this.xpPerMinute * multiplier * (1 + boost))),
+        seconds: reservedMs / 1000,
+        minutes,
+        multiplier,
+        reservedMs,
+      };
+    } catch (error) {
+      session.carryMs += reservedMs;
+      throw error;
     }
+  }
 
-    if (!voiceContext.eligible) {
-      session.eligible = false;
-      session.lastTick = now;
-      return null;
+  // Sikertelen mentés: a lefoglalt idő visszakerül, a következő körben újra megpróbáljuk.
+  releaseAward(award) {
+    award.session.carryMs += award.reservedMs;
+  }
+
+  async saveAwards(guildId, awards) {
+    let results;
+    try {
+      results = await applyVoiceExperienceBatch(guildId, awards);
+    } catch (error) {
+      awards.forEach((award) => this.releaseAward(award));
+      throw error;
     }
-
-    const multiplier = voiceContext.multiplier;
-    const boostEffect = await getActiveEffect(session.guildId, session.userId, EFFECT_TYPES.XP_BOOST);
-    const boostMultiplier = boostEffect ? 1 + boostEffect.magnitude : 1;
-    const amount = Math.max(1, Math.round(minutesAwarded * this.xpPerMinute * multiplier * boostMultiplier));
-
-    return {
-      session,
-      guildId: session.guildId,
-      userId: session.userId,
-      amount,
-      seconds: secondsAwarded,
-      minutes: minutesAwarded,
-      multiplier,
-      units,
-    };
+    for (const award of awards) {
+      this.finishSessionProgress(award, results.get(award.userId));
+    }
   }
 
   finishSessionProgress(award, result) {
@@ -360,7 +380,6 @@ class VoiceTracker {
     }
 
     const { session } = award;
-    session.lastTick += award.units * this.minimumEligibleMs;
 
     this.onXpAward({
       guildId: award.guildId,
@@ -383,23 +402,31 @@ class VoiceTracker {
     }
   }
 
-  async commitSessionProgress(session, now = Date.now()) {
-    const award = await this.prepareSessionProgress(session, now);
+  async commitSessionProgress(session, now = Date.now(), options = {}) {
+    const award = await this.prepareSessionProgress(session, now, options);
     if (!award) {
       return;
     }
 
-    await this.queueVoiceXpTask(async () => {
-      const results = await applyVoiceExperienceBatch(award.guildId, [award]);
-      this.finishSessionProgress(award, results.get(award.userId));
-    });
+    await this.queueVoiceXpTask(() => this.saveAwards(award.guildId, [award]));
   }
 
   async processTick() {
     const now = Date.now();
+    const sessions = [...this.sessions.values()].filter((session) => session.eligible);
+    if (!sessions.length) {
+      return;
+    }
+    // Az aktív XP-boosterek szerverenként egy lekérdezéssel (nem tagonként egyel).
+    const db = await initDatabase();
+    const boostsByGuild = new Map();
+    for (const guildId of new Set(sessions.map((session) => session.guildId))) {
+      boostsByGuild.set(guildId, await getActiveEffectMap(db, guildId, EFFECT_TYPES.XP_BOOST));
+    }
+
     const awardsByGuild = new Map();
-    for (const session of this.sessions.values()) {
-      const award = await this.prepareSessionProgress(session, now);
+    for (const session of sessions) {
+      const award = await this.prepareSessionProgress(session, now, { boosts: boostsByGuild.get(session.guildId) });
       if (!award) {
         continue;
       }
@@ -410,12 +437,7 @@ class VoiceTracker {
     }
 
     for (const [guildId, awards] of awardsByGuild) {
-      await this.queueVoiceXpTask(async () => {
-        const results = await applyVoiceExperienceBatch(guildId, awards);
-        for (const award of awards) {
-          this.finishSessionProgress(award, results.get(award.userId));
-        }
-      });
+      await this.queueVoiceXpTask(() => this.saveAwards(guildId, awards));
     }
   }
 }

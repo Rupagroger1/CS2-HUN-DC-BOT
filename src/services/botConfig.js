@@ -16,7 +16,6 @@ const VOICE_MIN_ELIGIBLE_MS = Number.parseInt(process.env.VOICE_MIN_ELIGIBLE_MS 
 const AFK_CHANNEL_IDS = new Set(
   (process.env.AFK_CHANNEL_IDS ?? '')
     .split(',')
-    .concat('1434954629707206810')
     .map((id) => id.trim())
     .filter(Boolean),
 );

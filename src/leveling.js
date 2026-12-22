@@ -1,5 +1,5 @@
-const { initDatabase, getJsonState, setJsonState, withTransaction } = require('./database');
-const { computeLevel, computeProfileProgress } = require('./progression');
+const { initDatabase, getJsonState, withTransaction } = require('./database');
+const { computeProfileProgress } = require('./progression');
 
 const XP_TYPES = {
   TEXT: 'text',

@@ -23,7 +23,7 @@
 // Utána a játékos újra játszhat: új játékosként, 0 ELO-val, előzmények nélkül kezdi.
 const { getJsonState, initDatabase, setJsonState, withTransaction } = require('../database');
 const { removeLinkedSteamId } = require('./steamLinkService');
-const { refreshEverywhere } = require('./arenaLaunchReset');
+const { refreshEverywhere } = require('./arenaRefresh');
 const { ANONYMOUS_ID } = require('./arenaAnonymous');
 
 const ERASURE_KEY = 'arena_player_erasure';

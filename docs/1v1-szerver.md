@@ -122,8 +122,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - A dupla fegyverelővétel próbájához (`!proba`, `RoundTest.cs`) nem kell: az az éles szerveren fut, csak annak a
     párbajaiban, aki (root adminként) bekapcsolta. Az eredménye a `console` művelet „Dupla fegyverelővétel: próba”
     részében.
-- `shadow-test` (2026-12-22, lásd `docs/arnyek-proba.md`): az árnyék-próba önellenőrzése két bottal, `value` percig
-  (1–15, alapból 5). Csak üres szerveren, újraindítás nélkül; ha közben játékos lép be, a plugin azonnal abbahagyja.
+- `shadow-test` (2026-12-22, lásd `docs/arnyek-proba.md`): az árnyék önellenőrzése botokkal, `value` percig
+  (1–15, alapból 5), több bottal is, pl. `5x16` (ekkor a terhelést is méri). Csak üres szerveren, újraindítás nélkül; ha közben játékos lép be, a plugin azonnal abbahagyja.
 - `show-config`: csak lekérdezés: a `server.cfg`, a CounterStrikeSharp `core.json`-ja, az `admins.json` és a K4-Arenas
   beállításai, a pluginok és beállítómappák listája, a letöltött Workshop-pályák (azonosító → pályanév és méret), a
   CounterStrikeSharp .NET-futtatójának verziója és a lemezhasználat. A jelszavakat, tokeneket (a napló-továbbítás
@@ -1132,7 +1132,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       Az adatbázist a WeaponPaints beállításából olvassa (új titok nem kell). Hogy mit vitt már át, a
       `plugins/CS2HUN/skin-sync.json` őrzi, így újraindítás után sem írja felül újra a játékban azóta választottat. Ha a
       weboldal vagy az adatbázis nem érhető el, egyszer figyelmeztet a naplóban, és később újrapróbálja. A pluginnal
-      együtt a `MySqlConnector.dll` is felkerül (ugyanaz a változat, mint a WeaponPaints-é).
+      együtt a `MySqlConnector.dll` is felkerül (a WeaponPaints a sajátját hozza a saját mappájában, a kettő változata eltérhet).
     A bot olvasó végpontjáról kérdez (`GET /cs2-api/<ARENA_LOG_TOKEN>/players`, `/top`): ugyanaz a cím és kulcs, mint a
     napló-továbbításé, ezért az `install-addons` a `server.cfg` `logaddress_add_http` sorából írja be a plugin
     beállításába (`configs/plugins/CS2HUN/CS2HUN.json` → `ApiBase`; a kulcs nem kerül a kimenetbe). Ha nincs
@@ -1661,10 +1661,9 @@ a Részletesen rész”).
   másold át: a csatolmány nevében a kép ujjlenyomata van, így a kint lévő kártya a következő induláskor magától cserél.
 
 **A nyitási nullázás megtörtént magától** (a tulajdonos kérése, 2026-12-05: „mindenkinek nullázd az ELO-ját a toplistában
-mindenhol”): a bot a telepítés utáni első indulásakor egyszer lefuttatja (`src/services/arenaLaunchReset.js`, jelzője az
-`app_state` `arena_launch_reset:<szerver>` kulcsa), utána azonnal frissíti az állapotkártyát, a weboldal toplistáját és a
-profilokat. Ha előtte már volt kézi nullázás, kimarad. Az `/admin aréna elo-nullázás` ezután is használható, és ugyanígy
-mindenhol azonnal frissít.
+mindenhol”), a tesztidőszak törlése pedig 2026-12-10-én. Az ezeket végző, minden induláskor lefutó egyszeri kód
+2026-12-22-én kikerült: ha a „már lefutott” jelzője egyszer elveszne, újra nullázott volna mindenkit. Az `/admin aréna
+elo-nullázás` ezután is használható, és mindenhol azonnal frissít (`src/services/arenaRefresh.js`).
 
 ## 4. Kihívás (`/kihívás`)
 

@@ -97,7 +97,7 @@ const mysqlOperationQueue = [];
 const activeMysqlOperationRecords = new Map();
 let mysqlOperationRecordSeq = 0;
 // Purely a diagnostic tripwire for whether AsyncLocalStorage context is reaching COMMIT/ROLLBACK
-// calls at all - see the comment where this is read, in handleMysqlTransactionControl.
+// calls at all - only reported in the load snapshot (see withMysqlTransaction).
 let openMysqlTransactions = 0;
 const MYSQL_EVENT_TIMELINE_MAX = 60;
 const MYSQL_SLOW_CONNECT_WARN_MS = 1500;
@@ -347,6 +347,7 @@ function createMysqlOperationRecord(label) {
   activeMysqlOperationRecords.set(id, {
     id,
     label,
+    transaction: false,
     startedAt: Date.now(),
     connection: null,
     // Populated by touchMysqlTransactionStep() for transaction-scoped operations only, so a
@@ -370,10 +371,11 @@ function bindMysqlOperationRelease(recordId) {
 
 // Called once a slot-holder actually obtains a real connection, so a forced expiry (below) has
 // something to destroy() instead of only being able to free the accounting.
-function attachMysqlOperationConnection(releaseSlot, connection) {
+function attachMysqlOperationConnection(releaseSlot, connection, { transaction = false } = {}) {
   const record = activeMysqlOperationRecords.get(releaseSlot?.recordId);
   if (record) {
     record.connection = connection;
+    record.transaction = transaction;
   }
 }
 
@@ -437,15 +439,15 @@ function releaseMysqlOperationRecord(recordId) {
 // to respect MYSQL_TRANSACTION_TIMEOUT_MS (60s) even though nothing previously enforced that.
 // Anything older than that is proven-stuck, not just slow, so reclaiming it here can't cut off
 // real in-progress work - only work that our own timeouts should already have ended.
-function stuckMysqlOperationThreshold(label) {
-  return label === 'MySQL-tranzakció' ? MYSQL_TRANSACTION_TIMEOUT_MS : MYSQL_STUCK_OPERATION_MS;
+function stuckMysqlOperationThreshold(record) {
+  return record.transaction ? MYSQL_TRANSACTION_TIMEOUT_MS : MYSQL_STUCK_OPERATION_MS;
 }
 
 function sweepStuckMysqlOperations() {
   const now = Date.now();
   for (const record of [...activeMysqlOperationRecords.values()]) {
     const ageMs = now - record.startedAt;
-    if (ageMs < stuckMysqlOperationThreshold(record.label)) {
+    if (ageMs < stuckMysqlOperationThreshold(record)) {
       continue;
     }
 
@@ -472,9 +474,6 @@ function sweepStuckMysqlOperations() {
       } catch {
         // best effort - already in a last-resort cleanup path
       }
-    }
-    if (record.label === 'MySQL-tranzakció') {
-      openMysqlTransactions = Math.max(0, openMysqlTransactions - 1);
     }
     releaseMysqlOperationRecord(record.id);
   }
@@ -2247,7 +2246,7 @@ function runMysqlTransactionControlCommand(connection, commandSql) {
 
 // THE ACTUAL ROOT CAUSE, confirmed by direct reproduction outside this codebase: every
 // transaction here was built on mysqlTransactionStorage.enterWith(), called from deep inside
-// handleMysqlTransactionControl's BEGIN branch - itself only reached via a separately AWAITED
+// a (since removed) handler of the literal BEGIN statement - itself only reached via a separately AWAITED
 // "await db.run('BEGIN')" call from the application. AsyncLocalStorage's enterWith() only
 // affects "the remainder of the current synchronous execution and following asynchronous calls
 // FROM THAT POINT" - it does NOT retroactively reach a caller that is already suspended
@@ -2269,11 +2268,12 @@ async function withMysqlTransaction(label, callback) {
   }
 
   const releaseSlot = await acquireMysqlOperationSlot(label);
-  const pool = await getMysqlPool();
   let connection = null;
   try {
+    // A getMysqlPool() is a try-ban: ha hibát dob, a lefoglalt hely nem ragadhat bent.
+    const pool = await getMysqlPool();
     connection = await acquireMysqlConnection(pool, label);
-    attachMysqlOperationConnection(releaseSlot, connection);
+    attachMysqlOperationConnection(releaseSlot, connection, { transaction: true });
     touchMysqlTransactionStep(releaseSlot.recordId, 'START TRANSACTION', 'start');
     await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
     touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
@@ -2347,85 +2347,30 @@ async function withTransaction(label, callback) {
   }
 }
 
-async function handleMysqlTransactionControl(sql) {
-  if (isMysqlBegin(sql)) {
-    if (getMysqlTransactionStore()) {
-      throw new Error('Beágyazott MySQL-tranzakció nem támogatott.');
-    }
+// Egy utasítás akkor ismételhető vakon, ha kétszer lefuttatva is ugyanaz az eredménye. A relatív módosítás (egyenleg + X)
+// és a sima INSERT nem ilyen: ha a kapcsolat a küldés UTÁN szakadt meg, a szerver már végrehajthatta, és az ismétlés
+// duplán írna jóvá (vagy vonna le).
+function isRepeatableMysqlStatement(sql) {
+  const text = String(sql ?? '').trim();
+  if (/^(SELECT|SHOW|DELETE|CREATE|ALTER|DROP)\b/i.test(text)) return true;
+  const duplicateClause = text.match(/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b([\s\S]*)$/i);
+  if (/^INSERT\s+(?!IGNORE\b)/i.test(text) && !duplicateClause) return false;
+  // Csak az értékadó rész számít (a WHERE-ben lévő számolás nem módosít semmit).
+  const assignments = duplicateClause?.[1] ?? text.match(/\bSET\b([\s\S]*?)(?:\bWHERE\b|$)/i)?.[1] ?? '';
+  return !/[a-z_]\w*`?\s*[-+*/]\s*(?:\?|\d|CASE\b|VALUES\b|COALESCE\b)/i.test(assignments);
+}
 
-    const releaseSlot = await acquireMysqlOperationSlot('MySQL-tranzakció');
-    const pool = await getMysqlPool();
-    let connection = null;
-    try {
-      connection = await acquireMysqlConnection(pool, 'MySQL-tranzakció');
-      attachMysqlOperationConnection(releaseSlot, connection);
-      touchMysqlTransactionStep(releaseSlot.recordId, 'START TRANSACTION', 'start');
-      await runMysqlTransactionControlCommand(connection, 'START TRANSACTION');
-      touchMysqlTransactionStep(releaseSlot.recordId, null, 'done');
-      mysqlTransactionStorage.enterWith({ connection, releaseSlot, poisoned: false });
-      openMysqlTransactions += 1;
-      return { changes: 0, lastID: null };
-    } catch (error) {
-      if (error?.code === 'MYSQL_ACQUIRE_TIMEOUT') {
-        markConnectError(error);
-        await closeMysqlPool('acquire_timeout:MySQL-tranzakcio');
-      }
-      releaseOrDestroyMysqlConnection(connection, error);
-      releaseSlot();
-      throw error;
-    }
-  }
-
-  const store = getMysqlTransactionStore();
-  if (!store?.connection) {
-    // If this fires while a transaction is genuinely still open elsewhere (openMysqlTransactions
-    // > 0), it proves AsyncLocalStorage's context isn't reaching this specific call - the
-    // BEGIN'd transaction becomes permanently invisible to its own COMMIT/ROLLBACK, which then
-    // silently no-ops here instead of ever releasing that transaction's slot+connection. That
-    // would explain the forced-expiry evidence directly: completedSteps stuck at 1 (only BEGIN
-    // ever touched that record) with nothing after it, forever, on every occurrence so far.
-    if (openMysqlTransactions > 0) {
-      recordMysqlEvent('commit_or_rollback_no_context', { sql, openMysqlTransactions });
-    }
-    return { changes: 0, lastID: null };
-  }
-
-  let controlError = null;
-  try {
-    if (store.poisoned) {
-      // An earlier query inside this same transaction already hit a client-side timeout on
-      // this connection - it left a "ghost" command mysql2 is still waiting on a real server
-      // response for (see isConnectionStateUncertainError). Issuing COMMIT/ROLLBACK now would
-      // just silently queue behind that ghost, and mysql2 only starts a queued command's OWN
-      // timeout once it's actually dispatched - not while waiting its turn - so even our timed
-      // runMysqlTransactionControlCommand() would inherit an effectively unbounded wait (this is
-      // exactly what the forced-expiry backstop was catching, consistently at ~60-76s: the
-      // ghost's real server response arriving late, then ROLLBACK's own 15s only starting after
-      // that). Destroying the connection directly is instant and just as correct either way:
-      // MySQL auto-rolls-back any uncommitted transaction the instant its connection drops, so a
-      // COMMIT request on a poisoned connection can never safely succeed anyway.
-      throw Object.assign(
-        new Error('MySQL-tranzakció kapcsolata bizonytalan állapotú egy korábbi lekérdezés-időtúllépés miatt, kényszerített zárás.'),
-        { code: 'PROTOCOL_SEQUENCE_TIMEOUT' },
-      );
-    }
-    const controlSql = isMysqlCommit(sql) ? 'COMMIT' : 'ROLLBACK';
-    touchMysqlTransactionStep(store.releaseSlot?.recordId, controlSql, 'start');
-    await runMysqlTransactionControlCommand(store.connection, controlSql);
-    touchMysqlTransactionStep(store.releaseSlot?.recordId, null, 'done');
-  } catch (error) {
-    controlError = error;
-    throw error;
-  } finally {
-    releaseOrDestroyMysqlConnection(store.connection, controlError);
-    if (typeof store.releaseSlot === 'function') {
-      store.releaseSlot();
-    }
-    mysqlTransactionStorage.enterWith(null);
-    openMysqlTransactions = Math.max(0, openMysqlTransactions - 1);
-  }
-
-  return { changes: 0, lastID: null };
+// Ezeknél a hibáknál a szerver biztosan nem hajtotta végre az utasítást (nem jött létre kapcsolat, a küldés előtt derült
+// ki, vagy a szerver maga utasította el).
+function isMysqlStatementSurelyNotExecuted(error) {
+  return [
+    'ECONNREFUSED',
+    'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+    'PROTOCOL_ENQUEUE_AFTER_QUIT',
+    'ER_SERVER_SHUTDOWN',
+    'ER_CLIENT_INTERACTION_TIMEOUT',
+  ].includes(String(error?.code ?? '').trim().toUpperCase())
+    || String(error?.message ?? '').toLowerCase().includes('client was disconnected by the server because of inactivity');
 }
 
 async function executeMysqlQuery(sql, params, mode) {
@@ -2456,16 +2401,22 @@ async function executeMysqlQuery(sql, params, mode) {
   }
 
   if (isMysqlBegin(normalizedSql) || isMysqlCommit(normalizedSql) || isMysqlRollback(normalizedSql)) {
-    return handleMysqlTransactionControl(normalizedSql);
+    // A külön kiadott BEGIN / COMMIT a MySQL-en nem fogja össze a lépéseket (lásd withMysqlTransaction): csendes adathiba helyett
+    // inkább hangosan elhasal.
+    throw new Error('Kézi BEGIN/COMMIT/ROLLBACK a MySQL-en nem használható: withTransaction() kell helyette.');
   }
 
   const transformedSql = transformSqlForMysql(normalizedSql);
   const activeTransaction = getMysqlTransactionStore();
-  const runExecutor = async (executor) => executor.query({
-    sql: transformedSql,
-    timeout: MYSQL_QUERY_TIMEOUT_MS,
-    values: statementParams,
-  });
+  let statementSent = false;
+  const runExecutor = async (executor) => {
+    statementSent = true;
+    return executor.query({
+      sql: transformedSql,
+      timeout: MYSQL_QUERY_TIMEOUT_MS,
+      values: statementParams,
+    });
+  };
 
   try {
     let rowsOrResult;
@@ -2494,7 +2445,7 @@ async function executeMysqlQuery(sql, params, mode) {
   } catch (error) {
     if (activeTransaction && isConnectionStateUncertainError(error)) {
       // A query inside this transaction left a ghost command pending on the connection - mark
-      // the transaction so the eventual COMMIT/ROLLBACK (handleMysqlTransactionControl) knows to
+      // the transaction so the eventual COMMIT/ROLLBACK (withMysqlTransaction) knows to
       // destroy the connection outright instead of trying a graceful command that would just
       // silently queue behind the ghost with no effective timeout of its own.
       activeTransaction.poisoned = true;
@@ -2510,6 +2461,11 @@ async function executeMysqlQuery(sql, params, mode) {
         // connection.
       } else {
         await closeMysqlPool(`reconnectable_error:${error?.code ?? 'unknown'}`);
+      }
+      if (statementSent && !isMysqlStatementSurelyNotExecuted(error) && !isRepeatableMysqlStatement(transformedSql)) {
+        recordMysqlEvent('retry_skipped_uncertain_write', { code: error?.code ?? null, sql: transformedSql.trim().slice(0, 120) });
+        markQueryError(startedAt, error);
+        throw error;
       }
       const [rowsOrResult] = await runMysqlWithExecutor(`MySQL query retry (${mode})`, runExecutor);
       markQuerySuccess(startedAt);

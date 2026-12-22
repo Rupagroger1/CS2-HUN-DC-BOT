@@ -17,7 +17,6 @@ const path = require('node:path');
 const { ChannelType, Routes } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
 const { PROMPT_IDS } = require('./lfgRanks');
-const { MODES } = require('./lfgModes');
 
 // A Rush ikonja (a tulajdonos választása, 2026-11-29: piros csempe, fehér bástyatorony; scripts/render-selfroles-icons.js):
 // 256 px-es PNG, ebből lesz a szerver-emoji (bevezető, rangválasztó, csapatkereső) és a rang ikonja. Az src/ alatt van, mert a

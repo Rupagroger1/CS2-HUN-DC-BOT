@@ -226,6 +226,9 @@ const {
   getConcurrentCommandExecutionKey,
   validateCommandInput,
 } = require('./services/commandLimits');
+const { createGuildPolicy } = require('./services/homeGuild');
+const { recoverOpenStakes } = require('./services/stakeLedger');
+const { replyToStaleComponent } = require('./services/staleComponents');
 const { getCommandChannelError } = require('./services/commandChannels');
 const {
   isSpamFilterExempt,
@@ -341,10 +344,7 @@ function requestProcessRestart(reason, details = {}) {
     uptimeMs: process.uptime() * 1000,
   }).catch(() => {}) ?? Promise.resolve();
 
-  const flushPromise = flushDatabase()
-    .catch((error) => {
-      console.error(`Adatbázis flush sikertelen újraindítás előtt: ${error.message}`);
-    });
+  const flushPromise = flushBeforeExit();
 
   void Promise.allSettled([notifyPromise, flushPromise])
     .finally(() => {
@@ -642,6 +642,61 @@ function flushPendingLogData() {
   ]);
 }
 
+// Kilépés előtt minden memóriában gyűlt adat mentése. Időkorlátos: egy elérhetetlen adatbázis nem tarthatja fel a kilépést.
+async function flushBeforeExit() {
+  const save = async () => {
+    // Egymástól függetlenül: egyik hibája vagy lassúsága sem tarthatja vissza a többit.
+    await Promise.allSettled([
+      flushPendingLogData,
+      flushPendingStats,
+      () => arenaPresence.flush(),
+      () => {
+        // A hangszobákban ülők utolsó körük óta bent töltött ideje.
+        voiceTracker.stop();
+        return voiceTracker.runTick();
+      },
+      () => runtimeState?.writeNow(),
+    ].map(async (step) => step()));
+    await flushDatabase();
+  };
+  let timer;
+  await Promise.race([
+    save().catch((error) => console.error(`Mentés leállás előtt sikertelen: ${error.message}`)),
+    new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_FLUSH_TIMEOUT_MS); }),
+  ]);
+  clearTimeout(timer);
+}
+
+// Rendezett leállás (SIGTERM / SIGINT, pl. telepítéskor): az időzítők megállnak, minden adat mentődik, és a bot kilép. Kilépés
+// nélkül a szerverpanel várna, majd erővel állítaná le a folyamatot, akár mentés közben.
+let shutdownStarted = false;
+function shutdown(signal) {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  console.log(`Leállás (${signal}): mentés, majd kilépés.`);
+  stopRuntimeWatchdog();
+  databaseBackupService?.stop?.();
+  runtimeState?.stop(signal);
+  for (const service of [
+    activityStats, commandUsageLog, websiteSync, cardEditor, steamLinkRelay, arenaWebsite, arenaServer, arenaLogReceiver,
+    arenaPresence, arenaChallenges, lfgManager, raidGuard, nukeGuard, backupHealth,
+  ]) {
+    try {
+      service.stop();
+    } catch (error) {
+      console.error(`Egy szolgáltatás leállítása sikertelen: ${error.message}`);
+    }
+  }
+  arenaRatings.stopRetention();
+  arenaRatings.stopSeasonWatch();
+  // Ha a Discord-kapcsolat bontása elakadna, akkor is kilép.
+  setTimeout(() => process.exit(0), SHUTDOWN_FLUSH_TIMEOUT_MS + 3_000).unref();
+  void flushBeforeExit()
+    .then(() => client.destroy())
+    .catch(() => {})
+    .finally(() => process.exit(0));
+}
+
 function registerProcessGuards() {
   process.on('unhandledRejection', (reason) => {
     const message = reason instanceof Error ? reason.stack ?? reason.message : String(reason);
@@ -667,56 +722,8 @@ function registerProcessGuards() {
     requestProcessRestart(`uncaughtException: ${error.message}`, { stack: error?.stack ?? null });
   });
 
-  process.on('SIGTERM', () => {
-    stopRuntimeWatchdog();
-    databaseBackupService?.stop?.();
-    runtimeState?.stop('SIGTERM');
-    activityStats.stop();
-    commandUsageLog.stop();
-    websiteSync.stop();
-    cardEditor.stop();
-    steamLinkRelay.stop();
-    arenaWebsite.stop();
-    arenaServer.stop();
-    arenaLogReceiver.stop();
-    arenaPresence.stop();
-    arenaRatings.stopRetention();
-    arenaRatings.stopSeasonWatch();
-    arenaChallenges.stop();
-    lfgManager.stop();
-    raidGuard.stop();
-    nukeGuard.stop();
-    backupHealth.stop();
-    // Előbb a még nem mentett védelmi állapot, napló- és aktivitás-adatok, utána az adatbázis-flush.
-    void flushPendingLogData().then(() => flushPendingStats()).then(() => arenaPresence.flush()).then(() => flushDatabase()).catch((error) => {
-      console.error(`Adatbázis flush sikertelen SIGTERM alatt: ${error.message}`);
-    });
-  });
-
-  process.on('SIGINT', () => {
-    stopRuntimeWatchdog();
-    databaseBackupService?.stop?.();
-    runtimeState?.stop('SIGINT');
-    activityStats.stop();
-    commandUsageLog.stop();
-    websiteSync.stop();
-    cardEditor.stop();
-    steamLinkRelay.stop();
-    arenaWebsite.stop();
-    arenaServer.stop();
-    arenaLogReceiver.stop();
-    arenaPresence.stop();
-    arenaRatings.stopRetention();
-    arenaRatings.stopSeasonWatch();
-    arenaChallenges.stop();
-    lfgManager.stop();
-    raidGuard.stop();
-    nukeGuard.stop();
-    backupHealth.stop();
-    void flushPendingLogData().then(() => flushPendingStats()).then(() => arenaPresence.flush()).then(() => flushDatabase()).catch((error) => {
-      console.error(`Adatbázis flush sikertelen SIGINT alatt: ${error.message}`);
-    });
-  });
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 
   process.on('beforeExit', () => {
     databaseBackupService?.stop?.();
@@ -775,6 +782,9 @@ let lastMemoryWarningAt = 0;
 let lastMysqlRejectedOperations = 0;
 let lastMysqlForciblyExpiredOperations = 0;
 let restartScheduled = false;
+// Az ennél régebbi üzenetek gombjait az előző futás küldte (services/staleComponents.js).
+const PROCESS_STARTED_AT = Date.now() - process.uptime() * 1000;
+const SHUTDOWN_FLUSH_TIMEOUT_MS = 10_000;
 let loginTimeoutHandle = null;
 let runtimeState = null;
 let statusNotifier = null;
@@ -1777,16 +1787,9 @@ function loadCommands() {
     return;
   }
 
-  const disabledCommandNames = new Set(['akasztofa', 'szocsata']);
   const files = fs.readdirSync(commandsPath).filter((file) => file.endsWith('.js'));
   for (const file of files) {
     const command = require(path.join(commandsPath, file));
-    if (command?.legacyAdmin) {
-      continue;
-    }
-    if (disabledCommandNames.has(command?.data?.name)) {
-      continue;
-    }
     if (command?.data && command?.execute) {
       client.commands.set(command.data.name, command);
     } else {
@@ -1866,15 +1869,16 @@ async function registerSlashCommands() {
   await setJsonState(stateKey, { hash, registeredAt: Date.now() });
 }
 
+// Csak a saját szerveren dolgozik a bot (src/services/homeGuild.js): idegen szerverről a RESTRICT_GUILD_ID beállításnál ki
+// is lép, különben csak figyelmen kívül hagyja.
+const guildPolicy = createGuildPolicy({ restrictGuildId: RESTRICT_GUILD_ID, homeGuildId: process.env.GUILD_ID });
+
 function isAllowedGuildId(guildId) {
-  if (!RESTRICT_GUILD_ID) {
-    return true;
-  }
-  return guildId === RESTRICT_GUILD_ID;
+  return guildPolicy.isAllowed(guildId);
 }
 
 async function leaveIfNotAllowed(guild, reason = 'restricted') {
-  if (!guild || isAllowedGuildId(guild.id)) {
+  if (!guildPolicy.leavesForeignGuilds || !guild || isAllowedGuildId(guild.id)) {
     return false;
   }
   try {
@@ -1888,18 +1892,18 @@ async function leaveIfNotAllowed(guild, reason = 'restricted') {
 }
 
 async function enforceGuildRestriction(clientInstance) {
-  if (!RESTRICT_GUILD_ID || !clientInstance?.guilds?.cache) {
+  if (!clientInstance?.guilds?.cache) {
     return;
   }
-  const leaveTasks = [];
-  for (const guild of clientInstance.guilds.cache.values()) {
-    if (!isAllowedGuildId(guild.id)) {
-      leaveTasks.push(leaveIfNotAllowed(guild, 'startup-check'));
-    }
+  const foreign = [...clientInstance.guilds.cache.values()].filter((guild) => !isAllowedGuildId(guild.id));
+  if (!foreign.length) {
+    return;
   }
-  if (leaveTasks.length > 0) {
-    await Promise.all(leaveTasks);
+  if (!guildPolicy.leavesForeignGuilds) {
+    console.warn(`A bot ${foreign.length} idegen szerveren is bent van; ott semmit nem csinál (csak a GUILD_ID szerverén dolgozik).`);
+    return;
   }
+  await Promise.all(foreign.map((guild) => leaveIfNotAllowed(guild, 'startup-check')));
 }
 
 const voiceTracker = new VoiceTracker(client, {
@@ -2018,6 +2022,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   // A regisztráció a háttérben fut: a Discord lassú válasza nem akaszthatja meg a szolgáltatások indulását,
   // a korábban regisztrált parancsok közben is működnek.
   runStartupBackground('Slash parancsok', () => registerSlashCommands());
+  // Az előző futásban félbemaradt játékok tétjei visszajárnak.
+  runStartupBackground('Félbemaradt tétek', () => recoverOpenStakes());
   runStartupBackground('Invite tracker', () => inviteTracker.init());
   runStartupBackground('Temp voice', () => tempVoiceManager.init());
   runStartupBackground('Nyereményjáték-kezelő', () => giveawayManager.init());
@@ -2030,9 +2036,13 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Ládakonfiguráció', () => crateService.init());
   // A rangsorok (toplista, kredit rangsor, /rank helyezés) teljes taglistával szűrnek; előre betöltjük,
   // hogy az első parancs ne várjon rá.
-  runStartupBackground('Taglista', () => ensureMemberDirectory(
-    readyClient.guilds.cache.get(process.env.GUILD_ID ?? '') ?? readyClient.guilds.cache.first(),
-  ));
+  const homeGuild = readyClient.guilds.cache.get(process.env.GUILD_ID ?? '') ?? readyClient.guilds.cache.first();
+  runStartupBackground('Taglista', async () => {
+    // A már hangszobában ülők rögtön számítanak, és a teljes taglista betöltése után azok is, akiket addig nem ismertünk.
+    await voiceTracker.syncGuild(homeGuild);
+    await ensureMemberDirectory(homeGuild);
+    await voiceTracker.syncGuild(homeGuild);
+  });
   runStartupBackground('Kredit elszámolás', () => creditAllocator.init());
   runStartupBackground('Heti XP toplista', () => weeklyXpHighlightsService.init());
   runStartupBackground('Aktivitás-statisztika', () => activityStats.init());
@@ -2055,14 +2065,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
   runStartupBackground('1v1 heti királyok', () => arenaWeeklyKings.start());
-  // A nyilvános nyitás előtti ELO-nullázás, egyszer (services/arenaLaunchReset.js; a tulajdonos kérése, 2026-12-05).
-  runStartupBackground('1v1 nyitási ELO-nullázás', async () => {
-    const { status, result } = await require('./services/arenaLaunchReset').runLaunchResetOnce(readyClient);
-    if (status === 'skipped-manual') console.log('1v1: a nyitási nullázás kimarad, az /admin paranccsal már megtörtént.');
-    else if (status === 'reset') console.log(`1v1: nyitási ELO-nullázás kész (${result.players} játékos, mentés: ${result.backup}).`);
-    // A tesztidőszak törlése, egyszer (services/arenaTestPurge.js; a tulajdonos kérése, 2026-12-10).
-    await require('./services/arenaTestPurge').runTestPurgeOnce(readyClient);
-  });
   // Egy játékos 1v1-adatainak törlése, kérésenként egyszer (services/arenaPlayerErasure.js; a tulajdonos kérése, 2026-12-16).
   runStartupBackground('1v1 játékos adatainak törlése', () => require('./services/arenaPlayerErasure').runPlayerErasures(readyClient));
   // Az ELO-rendszer magyarázata a #1v1-szerver csatornában: egyszer kiküldi, változáskor újra kiküldi (nem szerkeszti;
@@ -2250,10 +2252,12 @@ client.on(Events.MessageUpdate, (oldMessage, newMessage) => {
 });
 
 client.on(Events.InviteCreate, async (invite) => {
+  if (!isAllowedGuildId(invite?.guild?.id)) return;
   await inviteTracker.handleInviteCreate(invite).catch(() => {});
 });
 
 client.on(Events.InviteDelete, async (invite) => {
+  if (!isAllowedGuildId(invite?.guild?.id)) return;
   await inviteTracker.handleInviteDelete(invite).catch(() => {});
 });
 
@@ -2432,7 +2436,7 @@ client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
 
 client.on(Events.GuildMemberRemove, async (member) => {
   try {
-    if (!member || !member.guild || member.user?.bot) return;
+    if (!member || !member.guild || member.user?.bot || !isAllowedGuildId(member.guild.id)) return;
     activityStats.recordMemberLeave(member);
     await inviteTracker.handleMemberRemove(member).catch(() => {});
   } catch (err) {
@@ -2441,6 +2445,7 @@ client.on(Events.GuildMemberRemove, async (member) => {
 });
 
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+  if (!isAllowedGuildId(newState?.guild?.id ?? oldState?.guild?.id)) return;
   try {
     activityStats.handleVoiceStateUpdate(oldState, newState);
   } catch (error) {
@@ -2465,6 +2470,15 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
 client.on(Events.ChannelDelete, (channel) => {
   tempVoiceManager.handleChannelDelete(channel).catch(() => {});
 });
+
+// Újraindulás előtti üzenet gombja vagy menüje, amit már senki nem figyel (services/staleComponents.js).
+async function answerStaleComponent(interaction) {
+  await replyToStaleComponent(interaction, { startedAt: PROCESS_STARTED_AT }).catch((error) => {
+    if (!isIgnorableInteractionError(error)) {
+      console.error(`Elavult gomb megválaszolása sikertelen: ${error.message}`);
+    }
+  });
+}
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
@@ -2639,19 +2653,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
         });
         return;
       }
+      await answerStaleComponent(interaction);
       return;
     }
 
-  if (interaction.isAnySelectMenu?.()) {
+  if (interaction.isAnySelectMenu()) {
     const handled = await tempVoiceManager.handleControlInteraction(interaction);
-    if (handled) {
-      return;
+    if (!handled) {
+      await answerStaleComponent(interaction);
     }
-  } else if (interaction.isStringSelectMenu()) {
-    const handled = await tempVoiceManager.handleControlInteraction(interaction);
-    if (handled) {
-      return;
-    }
+    return;
   }
 
   if (interaction.isAutocomplete()) {

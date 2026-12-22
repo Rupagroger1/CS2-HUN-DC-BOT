@@ -15,11 +15,8 @@ const {
   AttachmentBuilder,
   MessageFlags,
 } = require('discord.js');
-const {
-  addCredits,
-  removeCredits,
-  getCreditBalance,
-} = require('../services/economy');
+const { getCreditBalance } = require('../services/economy');
+const { openPot } = require('../services/stakeLedger');
 const { renderBlackjackTable } = require('../services/blackjackCard');
 const { cardDisplayName } = require('../services/cardText');
 
@@ -28,7 +25,6 @@ const SESSION_IDLE_MS = 120_000;
 const SESSION_MAX_MS = 30 * 60_000;
 const FINAL_STATE_VERIFY_DELAY_MS = 4_000;
 const DEALER_STEP_MS = 850;
-const GRANT_RETRY_DELAY_MS = 400;
 // Ha egyszerre sok asztalon húz az osztó, a köztes képkockákat kihagyjuk (Discord-szerkesztési limit védelme).
 const MAX_CONCURRENT_ANIMATIONS = 8;
 const PVP_TIMEOUT_MS = 120_000;
@@ -87,25 +83,6 @@ async function describeDebitFailure(guildId, userId, stake) {
   return balance !== null && balance < stake
     ? `Nincs elég egyenleged ehhez a téthez. Egyenleg: **${formatNumber(balance)}** kredit.`
     : 'Nem sikerült levonni a tétet. Próbáld meg újra kicsit később.';
-}
-
-// Jóváírás egyszeri újrapróbálással: a nyeremény elvesztése a legrosszabb hiba, hiszen a tét már levonódott.
-// Hibánál a konzolra ír, és a hívó becsületes üzenetet mutat (nem állítja, hogy kifizette).
-async function grantCredits(guildId, userId, amount, context) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      const balance = await addCredits(guildId, userId, amount);
-      return { ok: true, balance: Number.isFinite(balance) ? balance : null };
-    } catch (error) {
-      if (attempt === 2) {
-        console.error(`Blackjack: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
-        return { ok: false, balance: null };
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(GRANT_RETRY_DELAY_MS);
-    }
-  }
-  return { ok: false, balance: null };
 }
 
 async function resolveDisplayName(guild, user) {
@@ -649,7 +626,8 @@ async function publishFinalState(session, built, roundNo) {
 
 // --- Egyszemélyes kör: játékmenet --------------------------------------------------------------------
 
-function dealRound(session, stake) {
+// pot: a kör bent lévő tétjei (services/stakeLedger.js); a kör végén ebből lesz a kifizetés.
+function dealRound(session, stake, pot) {
   const shoe = createShoe();
   session.roundNo += 1;
   // Osztás sorrendje mint az asztalnál: játékos, osztó, játékos, osztó.
@@ -660,6 +638,7 @@ function dealRound(session, stake) {
   const round = {
     no: session.roundNo,
     shoe,
+    pot,
     stake,
     dealerCards: [dealerUp, dealerHole],
     hands: [{ cards: [first, second], stakeAmount: stake, baseStake: stake, busted: false, doubled: false }],
@@ -777,10 +756,13 @@ async function settleRound(session, round, { timedOut = false } = {}) {
   const snapshot = { balance: session.balance, net: session.net, streak: session.streak };
   let payoutFailed = false;
   let balance = null;
+  const settled = await round.pot.settle(
+    totalPayout > 0 ? [{ userId: session.userId, amount: totalPayout }] : [],
+    wasNatural ? 'természetes blackjack' : 'a kör vége',
+  );
   if (totalPayout > 0) {
-    const granted = await grantCredits(session.guildId, session.userId, totalPayout, wasNatural ? 'single-player natural' : 'single-player kifizetes');
-    payoutFailed = !granted.ok;
-    balance = granted.balance;
+    payoutFailed = !settled.ok;
+    balance = settled.balance;
   }
   if (balance === null) {
     balance = await getCreditBalance(session.guildId, session.userId).catch(() => null);
@@ -856,7 +838,7 @@ async function handlePlayAction(session, round, action, btn) {
   if (action === 'split') {
     if (!canSplitHand({ balance: null }, round)) return;
     try {
-      session.balance = await removeCredits(session.guildId, session.userId, hand.baseStake);
+      session.balance = await round.pot.stake(session.userId, hand.baseStake);
     } catch (error) {
       await btn.followUp({ content: 'Nem sikerült levonni a második tétet az osztáshoz.', flags: MessageFlags.Ephemeral }).catch(() => {});
       return;
@@ -891,7 +873,7 @@ async function handlePlayAction(session, round, action, btn) {
   if (action === 'double') {
     if (hand.cards.length !== 2 || hand.doubled) return;
     try {
-      session.balance = await removeCredits(session.guildId, session.userId, hand.baseStake);
+      session.balance = await round.pot.stake(session.userId, hand.baseStake);
       hand.stakeAmount += hand.baseStake;
       hand.doubled = true;
     } catch (error) {
@@ -917,8 +899,9 @@ async function handlePlayAction(session, round, action, btn) {
 
 async function startNextRound(session, btn) {
   const stake = session.stake;
+  const pot = openPot({ guildId: session.guildId, game: 'Blackjack' });
   try {
-    session.balance = await removeCredits(session.guildId, session.userId, stake);
+    session.balance = await pot.stake(session.userId, stake);
   } catch (error) {
     await btn.followUp({
       content: await describeDebitFailure(session.guildId, session.userId, stake),
@@ -929,7 +912,7 @@ async function startNextRound(session, btn) {
     await session.message.edit({ components: [buildNextButtons(session)] }).catch(() => {});
     return;
   }
-  const round = dealRound(session, stake);
+  const round = dealRound(session, stake, pot);
   const built = await buildSinglePayload(session, round, initialView(round));
   // Ha a kép nem kerül ki, a kör ettől még él: a lejárat lezárja, a tét tehát nem veszhet el.
   await session.message.edit(toEditPayload(built)).catch((error) => {
@@ -950,9 +933,10 @@ async function startSinglePlayer(interaction, stake) {
   const { guildId } = interaction;
   const userId = interaction.user.id;
 
+  const pot = openPot({ guildId, game: 'Blackjack' });
   let balance;
   try {
-    balance = await removeCredits(guildId, userId, stake);
+    balance = await pot.stake(userId, stake);
   } catch (error) {
     await interaction.reply({
       content: await describeDebitFailure(guildId, userId, stake),
@@ -981,7 +965,7 @@ async function startSinglePlayer(interaction, stake) {
 
   // A kártyák kiosztása és a kép tisztán helyi munka (nincs benne DB-hívás), ezért még az első válasz előtt megtörténhet.
   // A jóváírással járó DB-hívások csak az első válasz UTÁN indulnak, hogy a Discord 3 másodperces határidejét tartsuk.
-  const round = dealRound(session, stake);
+  const round = dealRound(session, stake, pot);
   try {
     const built = await buildSinglePayload(session, round, initialView(round));
     await interaction.reply(built.payload);
@@ -992,7 +976,7 @@ async function startSinglePlayer(interaction, stake) {
     console.error(`Blackjack: a kör üzenete nem küldhető el, a tét visszajár (userId=${userId}): ${error.message}`);
     round.phase = 'done';
     await interaction.deleteReply().catch(() => {});
-    await grantCredits(guildId, userId, stake, 'single-player visszaterites');
+    await pot.refund('visszatérítés: a kör nem ment ki');
     return;
   }
 
@@ -1272,8 +1256,9 @@ async function startPvp(interaction, stake, opponent) {
     return;
   }
 
+  const pot = openPot({ guildId: interaction.guildId, game: 'Blackjack' });
   try {
-    await removeCredits(interaction.guildId, challenger.id, stake);
+    await pot.stake(challenger.id, stake);
   } catch (error) {
     await interaction.reply({
       content: await describeDebitFailure(interaction.guildId, challenger.id, stake),
@@ -1312,7 +1297,7 @@ async function startPvp(interaction, stake, opponent) {
   } catch (error) {
     console.error(`Blackjack: a kihívás nem küldhető el, a tét visszajár (userId=${challenger.id}): ${error.message}`);
     await interaction.deleteReply().catch(() => {});
-    await grantCredits(interaction.guildId, challenger.id, stake, 'pvp kihivas visszaterites');
+    await pot.refund('visszatérítés: a kihívás nem ment ki');
     return;
   }
   const challengeLink = interaction.guildId
@@ -1347,7 +1332,7 @@ async function startPvp(interaction, stake, opponent) {
   const shoe = createShoe();
 
   const refundChallenger = async () => {
-    await grantCredits(interaction.guildId, challenger.id, stake, 'pvp kihivas visszaterites');
+    await pot.refund('visszatérítés: a párbaj nem indult el', challenger.id);
   };
 
   const collector = reply.createMessageComponentCollector({
@@ -1367,17 +1352,10 @@ async function startPvp(interaction, stake, opponent) {
   };
 
   const settlePvp = async (result) => {
-    if (result.result === 'push') {
-      const [firstOk, secondOk] = await Promise.all([
-        grantCredits(interaction.guildId, players[0].id, stake, 'pvp push visszaterites'),
-        grantCredits(interaction.guildId, players[1].id, stake, 'pvp push visszaterites'),
-      ]);
-      return firstOk.ok && secondOk.ok;
+    if (result.result !== 'push' && result.winner) {
+      return (await pot.settle([{ userId: result.winner.id, amount: stake * 2 }], 'a párbaj nyereménye')).ok;
     }
-    if (result.winner) {
-      return (await grantCredits(interaction.guildId, result.winner.id, stake * 2, 'pvp nyeremeny')).ok;
-    }
-    return true;
+    return (await pot.refund('döntetlen párbaj')).ok;
   };
 
   const finishPvp = async (result, statusText) => {
@@ -1444,7 +1422,7 @@ async function startPvp(interaction, stake, opponent) {
         if (btn.customId === acceptId) {
           await btn.deferUpdate();
           try {
-            await removeCredits(interaction.guildId, opponent.id, stake);
+            await pot.stake(opponent.id, stake);
           } catch (error) {
             await refundChallenger();
             await btn.followUp({

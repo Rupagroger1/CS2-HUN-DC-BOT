@@ -28,6 +28,7 @@ const LEVELS = Object.freeze({
   'csatorna lassitas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'csatorna zarolas': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'csatorna feloldas': STAFF_LEVELS.PROBAIDOS_ADMIN,
+  // 'csatorna atvizsgalas' (jogosultsági gyengeségeket is mutat): főadmin (alapértelmezés).
   'ticket panel': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'csapatkereso panel': STAFF_LEVELS.PROBAIDOS_ADMIN,
   'csapatkereso csatorna': STAFF_LEVELS.ADMIN,

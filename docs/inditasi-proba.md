@@ -20,6 +20,7 @@ adatbázis nem kell hozzá. Az index.js 102 élő (nem holt kódú) függvényé
 node scripts/boot-test/boot.js                    # füstpróba: betöltődik-e a bot, végigfut-e (a CI is ezt futtatja)
 node scripts/boot-test/compare.js [alap-ref]      # összevetés: ugyanazt teszi-e, mint az alap (alapból origin/audit)
 node scripts/boot-test/message-xp.js              # szöveges XP: a boot.js lefuttatása, majd az adatbázis ellenőrzése (a CI is)
+node scripts/boot-test/stale-buttons.js           # az újraindulás előtti üzenetek gombjai érthető választ adnak (a CI is)
 ```
 
 ## Szöveges XP (`message-xp.js`)

@@ -3,8 +3,10 @@
 //   A bot tartja karban (indításkor és 6 óránként): ha a tartalma változik vagy eltűnik, újat küld, a régit törli.
 // - Nyitás: kategóriánként rövid űrlap, utána privát csatorna (a nyitó + az adminisztrátorok), benne a nyitókártya az
 //   űrlap válaszaival, „Lezárás” és „Átveszem” gombbal.
-// - Lezárás megerősítéssel (az adminisztrátor indokot is adhat): a csatorna lezárul, pár másodperc múlva törlődik, a
-//   napló-csatornába összegző és a teljes átirat kerül.
+// - Lezárás megerősítéssel (az adminisztrátor indokot is adhat): a napló-csatornába összegző, a teljes átirat és a
+//   csatolmányok kerülnek, a csatorna pár másodperc múlva törlődik. Ha az átirat vagy egy csatolmány nem menthető, a csatorna
+//   megmarad, és a „Lezárás” gomb újra megpróbálja. Ha más zárta le, a nyitó privát üzenetben megkapja az eredményt.
+// - Emlékeztető: 24 óra után a stábnak, 48 óra után a tagnak, ha rajtuk a sor.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,17 +35,21 @@ const {
   createTicketRecord,
   closeTicketRecord,
   claimTicketRecord,
+  releaseTicketRecord,
+  listOpenTickets,
   peekNextTicketNumber,
   getTicketByChannel,
   getOpenTicketByUser,
   countOpenTicketsForUser,
 } = require('./tickets');
+const { archiveAttachments, planAttachments, withRetry } = require('./services/ticketArchive');
 
 const DEFAULT_CATEGORIES = [
   {
     id: 'general',
     label: 'Általános kérdés',
     emoji: '❔',
+    button: { label: 'Kérdezek', style: ButtonStyle.Primary },
     accent: 0x3b82f6,
     description: 'Segítség, információ vagy technikai gond a szerverrel kapcsolatban.',
     hint: 'Ha képernyőkép segít, küldd el ide. Az adminisztrátorok ebben a csatornában válaszolnak.',
@@ -70,9 +76,10 @@ const DEFAULT_CATEGORIES = [
     id: 'cheater-report',
     label: 'Játékos jelentése',
     emoji: '🚨',
+    button: { label: 'Jelentek', style: ButtonStyle.Danger },
     accent: 0xef4444,
     description: 'Csalás, szabálysértés vagy provokáció bejelentése, bizonyítékkal.',
-    hint: 'További bizonyítékot (videót, képet, üzenetlinket) ide tölthetsz fel.',
+    hint: 'A bizonyítékot (videót, képet, üzenetlinket) ide töltsd fel. Bizonyíték nélkül nem tudunk eljárni.',
     formFields: [
       {
         key: 'reportedPlayer',
@@ -90,20 +97,59 @@ const DEFAULT_CATEGORIES = [
       },
       {
         key: 'evidence',
-        label: 'Bizonyíték',
-        placeholder: 'Videó, képernyőkép vagy üzenetlink',
+        label: 'Bizonyíték linkje (ha van)',
+        placeholder: 'Videó vagy üzenet linkje. Képet, videófájlt a megnyíló csatornába tölthetsz fel.',
         style: 'paragraph',
         maxLength: 500,
+        required: false,
       },
     ],
     summaryLabels: { reportedPlayer: 'Jelentett játékos', incident: 'Mi történt', evidence: 'Bizonyíték' },
     primaryFieldKey: 'reportedPlayer',
   },
+  // Az #ötletek szoba helyett (2026-12-22, a tulajdonos kérése).
+  {
+    id: 'idea',
+    label: 'Ötlet, javaslat',
+    emoji: '💡',
+    button: { label: 'Ötletem van', style: ButtonStyle.Success },
+    accent: 0x22c55e,
+    description: 'Új funkció, event, csatorna vagy bármi, amitől jobb lenne a szerver.',
+    hint: 'Képet, példát ide küldhetsz. A döntést lezáráskor privát üzenetben is megkapod.',
+    closePlaceholder: 'Pl.: megvalósítjuk januárban / most nem fér bele, mert…',
+    formFields: [
+      {
+        key: 'idea',
+        label: 'Mi az ötleted?',
+        placeholder: 'Egy mondatban, pl.: havi 2v2 kupa',
+        style: 'short',
+        maxLength: 100,
+      },
+      {
+        key: 'details',
+        label: 'Hogyan működne?',
+        placeholder: 'Írd le, hogyan képzeled el',
+        style: 'paragraph',
+        maxLength: 1000,
+      },
+      {
+        key: 'benefit',
+        label: 'Miért lenne jó a közösségnek?',
+        placeholder: 'Kinek segítene, mit oldana meg? (nem kötelező)',
+        style: 'paragraph',
+        maxLength: 500,
+        required: false,
+      },
+    ],
+    summaryLabels: { idea: 'Ötlet', details: 'Hogyan működne', benefit: 'Miért lenne jó' },
+    primaryFieldKey: 'idea',
+  },
   {
     id: 'partnership',
     label: 'Partnerség',
     emoji: '🤝',
-    accent: 0x22c55e,
+    button: { label: 'Ajánlatom van', style: ButtonStyle.Secondary },
+    accent: 0x94a3b8,
     description: 'Szponzoráció, közös projekt vagy médiaajánlat.',
     hint: 'Ajánlati anyagot vagy médiakitet ide csatolhatsz.',
     formFields: [
@@ -172,6 +218,7 @@ const CLOSE_ID = `${PREFIX}close`;
 const CLOSE_CONFIRM_ID = `${PREFIX}close:confirm`;
 const CLOSE_CANCEL_ID = `${PREFIX}close:cancel`;
 const CLAIM_ID = `${PREFIX}claim`;
+const RELEASE_ID = `${PREFIX}release`;
 // A régi nyitókártyák „Lezárás” gombja: ugyanúgy a megerősítő lépéshez visz.
 const LEGACY_DELETE_ID = `${PREFIX}delete`;
 const CREATE_MODAL_PREFIX = `${PREFIX}modal:create:`;
@@ -180,20 +227,25 @@ const CLOSE_MODAL_ID = `${PREFIX}modal:close`;
 const SUSPENSION_TICKET_BUTTON_ID = `${CREATE_PREFIX}suspension`;
 
 const DEFAULT_PANEL_CHANNEL_ID = '1420889443518251068';
-// A panel a banner kék (CT) oldalának színét kapja; a rangválasztó a narancs (T) oldalét.
-const PANEL_ACCENT = 0x3d8bfd;
-const PANEL_VERSION = 1;
+// A banner trikolórjának zöldje.
+const PANEL_ACCENT = 0x2bae66;
+const PANEL_VERSION = 2;
 const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const PANEL_INTRO = 'Kérdésed van, jelentenél valakit, vagy együttműködést ajánlanál? Válaszd ki a témát, töltsd ki a rövid űrlapot, és nyílik egy privát csatorna, amelyet csak te és az adminisztrátorok láttok.';
-const PANEL_FOOTER = 'Egy ügyre egy ticketet nyiss · Egyszerre egy nyitott ticketed lehet · A válaszidő az adminisztrátorok elérhetőségétől függ';
+const PANEL_INTRO = '### Miben segíthetünk?\nVálaszd ki a témát, és töltsd ki a rövid űrlapot. Nyílik egy privát csatorna, amelyet csak te és az adminisztrátorok láttok.';
+const PANEL_FOOTER = 'Egyszerre egy nyitott ticketed lehet · Lezáráskor privát üzenetben megkapod az eredményt';
 // Előre renderelt fejléckép (scripts/render-brand.js panels); a src/ alatt van, hogy a telepítés felvigye.
 const BANNER_PATH = path.join(__dirname, 'assets', 'panels', 'ticket-banner.png');
 const CLOSED_ACCENT = 0x64748b;
 const CLOSE_DELETE_DELAY_MS = 8000;
+// Elfelejtett ticketek: óránként megnézzük, ki van soron. Ha a tag vár válaszra, a stáb kap jelzést a naplóban, ha a stáb
+// vár a tagra, ő kap a ticketben. Egy várakozásról egyszer szólunk; magától a bot nem zár le ticketet.
+const REMINDER_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const STAFF_REMINDER_AFTER_MS = 24 * 60 * 60 * 1000;
+const MEMBER_REMINDER_AFTER_MS = 48 * 60 * 60 * 1000;
 const MAX_MODAL_TITLE_LENGTH = 45;
 const MAX_CARD_VALUE_LENGTH = 1000;
 const MAX_LOG_VALUE_LENGTH = 300;
-const MAX_TRANSCRIPT_BATCHES = 10;
+const MAX_TRANSCRIPT_BATCHES = 30;
 
 const TIME_FORMATTER = new Intl.DateTimeFormat('hu-HU', {
   timeZone: 'Europe/Budapest',
@@ -309,7 +361,10 @@ class TicketManager {
     // átjutni a nyitott-ticket ellenőrzésen, mielőtt bármelyik bekerül az adatbázisba.
     this.ticketCreationLocks = new Map();
     this.panelTimer = null;
+    this.reminderTimer = null;
     this.panelInflight = null;
+    // Az éppen lezáruló ticketcsatornák: a második lezárás (pl. két admin egyszerre) nem törölheti a csatornát mentés közben.
+    this.closing = new Set();
   }
 
   isTicketButton(customId) {
@@ -361,11 +416,17 @@ class TicketManager {
       this.ensurePanel().catch((error) => console.warn(`Ticketpanel frissítése sikertelen: ${error.message}`));
     }, PANEL_CHECK_INTERVAL_MS);
     this.panelTimer.unref?.();
+    this.reminderTimer = setInterval(() => {
+      this.remindWaitingTickets().catch((error) => console.warn(`Ticket-emlékeztetők ellenőrzése sikertelen: ${error.message}`));
+    }, REMINDER_CHECK_INTERVAL_MS);
+    this.reminderTimer.unref?.();
   }
 
   stop() {
     if (this.panelTimer) clearInterval(this.panelTimer);
     this.panelTimer = null;
+    if (this.reminderTimer) clearInterval(this.reminderTimer);
+    this.reminderTimer = null;
   }
 
   buildPanelModel(banner) {
@@ -379,6 +440,7 @@ class TicketManager {
         emoji: category.emoji,
         label: category.label,
         description: category.description,
+        button: category.button,
       })),
     };
   }
@@ -395,8 +457,8 @@ class TicketManager {
         .addTextDisplayComponents(text(`${category.emoji} **${category.label}**\n-# ${category.description}`))
         .setButtonAccessory(new ButtonBuilder()
           .setCustomId(`${CREATE_PREFIX}${category.id}`)
-          .setStyle(ButtonStyle.Primary)
-          .setLabel('Megnyitás')));
+          .setStyle(category.button?.style ?? ButtonStyle.Primary)
+          .setLabel(category.button?.label ?? 'Megnyitás')));
     }
     container.addSeparatorComponents(separator(SeparatorSpacingSize.Large));
     container.addTextDisplayComponents(text(`-# ${model.footer}`));
@@ -479,6 +541,10 @@ class TicketManager {
     }
     if (customId === CLAIM_ID) {
       await this.handleClaim(interaction);
+      return;
+    }
+    if (customId === RELEASE_ID) {
+      await this.handleRelease(interaction);
     }
   }
 
@@ -687,9 +753,9 @@ class TicketManager {
 
     const container = new ContainerBuilder().setAccentColor(category?.accent ?? PANEL_ACCENT);
     container.addTextDisplayComponents(text(`## ${category?.emoji ?? '🎫'} ${category?.label ?? 'Ticket'}\n-# ${meta}`));
-    if (ticket.claimed_by) {
-      container.addTextDisplayComponents(text(`✋ Kezeli: <@${ticket.claimed_by}>`));
-    }
+    container.addTextDisplayComponents(text(ticket.claimed_by
+      ? `🟢 **Folyamatban** · kezeli: <@${ticket.claimed_by}>`
+      : '🟡 **Adminisztrátorra vár**'));
     container.addSeparatorComponents(separator());
     const answered = (fieldEntries ?? []).filter((entry) => entry.value && entry.value !== 'Nincs megadva');
     container.addTextDisplayComponents(answered.length
@@ -701,9 +767,9 @@ class TicketManager {
     const buttons = [
       new ButtonBuilder().setCustomId(CLOSE_ID).setStyle(ButtonStyle.Danger).setLabel('Lezárás').setEmoji('🔒'),
     ];
-    if (!ticket.claimed_by) {
-      buttons.push(new ButtonBuilder().setCustomId(CLAIM_ID).setStyle(ButtonStyle.Secondary).setLabel('Átveszem').setEmoji('✋'));
-    }
+    buttons.push(ticket.claimed_by
+      ? new ButtonBuilder().setCustomId(RELEASE_ID).setStyle(ButtonStyle.Secondary).setLabel('Leadom').setEmoji('↩️')
+      : new ButtonBuilder().setCustomId(CLAIM_ID).setStyle(ButtonStyle.Secondary).setLabel('Átveszem').setEmoji('✋'));
     container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
     return [container];
   }
@@ -739,6 +805,88 @@ class TicketManager {
     }).catch(() => {});
   }
 
+  // Az átvett ticket visszaadása (pl. ha a kezelője nem ér rá): bármelyik adminisztrátor megteheti.
+  async handleRelease(interaction) {
+    if (!interaction.guild) return;
+    if (!this.isStaff(interaction)) {
+      await interaction.reply({ content: 'A ticketet csak adminisztrátor adhatja le.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const { guild, channelId } = interaction;
+    const result = await releaseTicketRecord({ guildId: guild.id, channelId });
+    const ticket = await getTicketByChannel(guild.id, channelId);
+    if (!result.changes || !ticket) {
+      await interaction.reply({ content: 'Ezt a ticketet most senki nem kezeli, vagy már lezárult.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    await interaction.update({
+      components: this.buildTicketCard(ticket, parseTicketMetadata(ticket.metadata_json)?.fieldEntries),
+      allowedMentions: { parse: [] },
+    }).catch(() => {});
+  }
+
+  // --- Emlékeztetők ---
+
+  async remindWaitingTickets(now = Date.now()) {
+    const guild = this.client.guilds.cache.get(this.guildId);
+    if (!guild) return { staff: 0, members: 0 };
+    const stateKey = `ticket_reminders:${guild.id}`;
+    const previous = (await getJsonState(stateKey)) ?? {};
+    const next = {};
+    const result = { staff: 0, members: 0 };
+    for (const ticket of await listOpenTickets(guild.id)) {
+      const reminded = previous[ticket.channel_id];
+      if (reminded) next[ticket.channel_id] = reminded;
+      // eslint-disable-next-line no-await-in-loop
+      const channel = await this.resolveGuildChannel(guild, ticket.channel_id);
+      // eslint-disable-next-line no-await-in-loop
+      const recent = await channel?.messages?.fetch({ limit: 50 }).catch(() => null);
+      if (!recent) continue;
+      const last = [...recent.values()]
+        .filter((message) => !message.author?.bot)
+        .sort((a, b) => b.createdTimestamp - a.createdTimestamp)[0];
+      const waitsForStaff = !last || last.author.id === ticket.user_id;
+      const waitingSince = last?.createdTimestamp ?? Number(ticket.created_at);
+      const key = last?.id ?? 'nyitas';
+      if (reminded === key || now - waitingSince < (waitsForStaff ? STAFF_REMINDER_AFTER_MS : MEMBER_REMINDER_AFTER_MS)) continue;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const sent = waitsForStaff
+          ? await this.remindStaff({ guild, channel, ticket, waitingSince })
+          : await channel.send({
+            content: `<@${ticket.user_id}>, itt válaszra várunk tőled. Ha már nincs szükséged segítségre, a fenti **Lezárás** gombbal zárd le a ticketet.`,
+            allowedMentions: { users: [ticket.user_id], parse: [] },
+          });
+        if (!sent) continue;
+        next[ticket.channel_id] = key;
+        result[waitsForStaff ? 'staff' : 'members'] += 1;
+      } catch (error) {
+        console.warn(`Ticket-emlékeztető nem küldhető (${formatTicketId(ticket.ticket_number)}): ${error.message}`);
+      }
+    }
+    if (JSON.stringify(next) !== JSON.stringify(previous)) await setJsonState(stateKey, next);
+    return result;
+  }
+
+  async remindStaff({ guild, channel, ticket, waitingSince }) {
+    const logChannel = await this.resolveLogChannel(guild);
+    if (!logChannel) return null;
+    const category = this.categoryMap.get(ticket.category);
+    const mention = ticket.claimed_by ? `<@${ticket.claimed_by}>` : [...this.supportRoleIds].map((id) => `<@&${id}>`).join(' ');
+    return logChannel.send({
+      components: [
+        ...(mention ? [text(mention)] : []),
+        new ContainerBuilder().setAccentColor(0xf59e0b).addTextDisplayComponents(text([
+          `### ⏰ Válaszra vár · ${formatTicketId(ticket.ticket_number)}`,
+          `${category?.emoji ?? '🎫'} ${category?.label ?? ticket.category} · <#${channel.id}> · <@${ticket.user_id}>`,
+          `-# Utolsó üzenete: <t:${toUnixSeconds(waitingSince)}:R>`,
+        ].join('\n'))),
+      ],
+      allowedMentions: ticket.claimed_by ? { users: [ticket.claimed_by], parse: [] } : { roles: [...this.supportRoleIds], parse: [] },
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
   async handleCloseRequest(interaction) {
     const guild = interaction.guild;
     if (!guild) return;
@@ -749,7 +897,16 @@ class TicketManager {
       return;
     }
     if (ticket && ticket.status !== 'open') {
-      await interaction.reply({ content: 'Ez a ticket már lezárult, a csatorna hamarosan törlődik.', flags: MessageFlags.Ephemeral });
+      if (this.closing.has(interaction.channelId) || !this.isStaff(interaction)) {
+        await interaction.reply({ content: 'Ez a ticket már lezárult, a csatorna hamarosan törlődik.', flags: MessageFlags.Ephemeral });
+        return;
+      }
+      // Lezárt ticket megmaradt csatornája (sikertelen mentés, vagy közben újraindult a bot): újra mentjük, és törlődik.
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
+      const result = await this.closeTicket({ guild, channelId: interaction.channelId, closedBy: interaction.user });
+      await interaction.editReply({
+        content: result.archiveError ? this.archiveErrorText(result.archiveError) : 'Az átirat mentve, a csatorna pár másodperc múlva törlődik.',
+      }).catch(() => {});
       return;
     }
     await interaction.reply({
@@ -765,13 +922,15 @@ class TicketManager {
   // Az adminisztrátor indokot is adhat (a naplóba kerül); a nyitó egy kattintással zár.
   async handleCloseConfirm(interaction) {
     if (this.isStaff(interaction)) {
+      const ticket = await getTicketByChannel(interaction.guild.id, interaction.channelId).catch(() => null);
+      const placeholder = this.categoryMap.get(ticket?.category)?.closePlaceholder ?? 'Pl.: megoldva, a jelentett játékos kitiltva';
       await interaction.showModal(new ModalBuilder()
         .setCustomId(CLOSE_MODAL_ID)
         .setTitle('Ticket lezárása')
         .addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder()
           .setCustomId('ticket_close_reason')
-          .setLabel('Indok (nem kötelező)')
-          .setPlaceholder('Pl.: megoldva, a jelentett játékos kitiltva')
+          .setLabel('Eredmény (a tag is megkapja, nem kötelező)')
+          .setPlaceholder(placeholder)
           .setStyle(TextInputStyle.Paragraph)
           .setMaxLength(500)
           .setRequired(false))));
@@ -798,7 +957,9 @@ class TicketManager {
       closedBy: interaction.user,
       reason,
     });
-    if (!result.success && result.code !== 'already_closed') {
+    if (result.archiveError) {
+      await interaction.editReply({ content: this.archiveErrorText(result.archiveError) }).catch(() => {});
+    } else if (!result.success && result.code !== 'already_closed') {
       await interaction.editReply({ content: result.message ?? 'Nem sikerült lezárni a ticketet.' }).catch(() => {});
     }
   }
@@ -811,42 +972,99 @@ class TicketManager {
     if (!ticket) {
       return { success: false, code: 'not_found', message: 'Ehhez a csatornához nem tartozik ticket.', ticket: null, channel };
     }
-    if (ticket.status !== 'open') {
-      if (channel?.deletable) await channel.delete('Ticket törlése (már lezárva)').catch(() => {});
-      return { success: false, code: 'already_closed', message: 'Ez a ticket már lezárult.', ticket, channel, deleted: Boolean(channel?.deletable) };
-    }
+    const alreadyClosed = { success: false, code: 'already_closed', message: 'Ez a ticket már lezárult.', ticket, channel };
+    if (this.closing.has(channelId)) return alreadyClosed;
 
-    const updateResult = await closeTicketRecord({ guildId: guild.id, channelId, closedBy: closedBy?.id, reason });
-    if (!updateResult.changes) {
-      return { success: false, code: 'already_closed', message: 'Ez a ticket már lezárult.', ticket, channel };
-    }
-    const closed = { ...ticket, status: 'closed', closed_at: updateResult.closedAt, closed_by: closedBy?.id ?? null, close_reason: reason };
+    this.closing.add(channelId);
+    let deleting = false;
+    try {
+      if (ticket.status !== 'open') {
+        // Egy korábbi lezárásból itt maradt csatorna: a naplózást megismételjük, csak utána törlődhet.
+        if (!channel) return alreadyClosed;
+        const archiveError = await this.archiveTicket({ guild, channel, ticket });
+        if (!archiveError) deleting = this.scheduleDelete(channel, Date.now() + deleteDelayMs);
+        return { ...alreadyClosed, archiveError, deleted: deleting };
+      }
 
-    const deleteAt = Date.now() + deleteDelayMs;
-    if (channel) {
-      await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: false, AttachFiles: false }).catch(() => {});
-      const lines = [
-        '### 🔒 Ticket lezárva',
-        closedBy ? `Lezárta: <@${closedBy.id}>` : null,
-        reason ? `Indok: ${truncate(reason, 500)}` : null,
-        `-# A csatorna <t:${Math.ceil(deleteAt / 1000)}:R> törlődik.`,
-      ].filter(Boolean);
-      await channel.send({
-        components: [new ContainerBuilder().setAccentColor(CLOSED_ACCENT).addTextDisplayComponents(text(lines.join('\n')))],
-        allowedMentions: { parse: [] },
-        flags: MessageFlags.IsComponentsV2,
-      }).catch(() => {});
-      await this.logTicketClosed({ guild, channel, ticket: closed })
-        .catch((error) => console.error(`Ticket lezárás naplózása sikertelen (${formatTicketId(ticket.ticket_number)}): ${error.message}`));
-    }
+      const updateResult = await closeTicketRecord({ guildId: guild.id, channelId, closedBy: closedBy?.id, reason });
+      if (!updateResult.changes) return alreadyClosed;
+      const closed = { ...ticket, status: 'closed', closed_at: updateResult.closedAt, closed_by: closedBy?.id ?? null, close_reason: reason };
 
-    if (channel?.deletable) {
-      const wait = Math.max(0, deleteAt - Date.now());
-      setTimeout(() => {
-        channel.delete('Ticket lezárva').catch(() => {});
-      }, wait);
+      const deleteAt = Date.now() + deleteDelayMs;
+      let archiveError = null;
+      if (channel) {
+        await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: false, AttachFiles: false }).catch(() => {});
+        const lines = [
+          '### 🔒 Ticket lezárva',
+          closedBy ? `Lezárta: <@${closedBy.id}>` : null,
+          reason ? `Eredmény: ${truncate(reason, 500)}` : null,
+          '-# A beszélgetés mentése után a csatorna törlődik.',
+        ].filter(Boolean);
+        await channel.send({
+          components: [new ContainerBuilder().setAccentColor(CLOSED_ACCENT).addTextDisplayComponents(text(lines.join('\n')))],
+          allowedMentions: { parse: [] },
+          flags: MessageFlags.IsComponentsV2,
+        }).catch(() => {});
+        archiveError = await this.archiveTicket({ guild, channel, ticket: closed });
+        if (archiveError) {
+          await channel.send({ content: `⚠️ ${this.archiveErrorText(archiveError)}`, allowedMentions: { parse: [] } }).catch(() => {});
+        } else {
+          deleting = this.scheduleDelete(channel, deleteAt);
+        }
+      }
+      await this.notifyRequester({ guild, ticket: closed, closedBy });
+      return { success: true, code: 'closed', ticket: closed, channel, deleted: false, deleteAt: deleting ? deleteAt : null, archiveError };
+    } finally {
+      if (!deleting) this.closing.delete(channelId);
     }
-    return { success: true, code: 'closed', ticket: closed, channel, deleted: false, deleteAt };
+  }
+
+  // A csatorna pár másodperc múlva eltűnik, ezért a nyitó privát üzenetben is megkapja az eredményt. Ha ő maga zárta le, nem
+  // kell; ha zárva vannak a privát üzenetei, csendben kimarad.
+  async notifyRequester({ guild, ticket, closedBy }) {
+    if (!closedBy || closedBy.id === ticket.user_id) return false;
+    try {
+      const user = await this.client.users.fetch(ticket.user_id);
+      const category = this.categoryMap.get(ticket.category);
+      const container = new ContainerBuilder().setAccentColor(category?.accent ?? PANEL_ACCENT);
+      container.addTextDisplayComponents(text([
+        '### 🔒 A ticketed lezárult',
+        `${category?.emoji ?? '🎫'} ${category?.label ?? 'Ticket'} · ${formatTicketId(ticket.ticket_number)} · ${guild.name}`,
+      ].join('\n')));
+      if (ticket.subject) container.addTextDisplayComponents(text(`**Az ügyed**\n${quote(ticket.subject, MAX_LOG_VALUE_LENGTH)}`));
+      if (ticket.close_reason) container.addTextDisplayComponents(text(`**Eredmény**\n${quote(ticket.close_reason, 500)}`));
+      container.addActionRowComponents(new ActionRowBuilder().addComponents(new ButtonBuilder()
+        .setStyle(ButtonStyle.Link)
+        .setLabel('Új ticket nyitása')
+        .setURL(`https://discord.com/channels/${guild.id}/${this.panelChannelId}`)));
+      await user.send({ components: [container], allowedMentions: { parse: [] }, flags: MessageFlags.IsComponentsV2 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Az összegző, az átirat és a csatolmányok a naplóba. Hibánál a hibát adja vissza (nem dobja), a csatorna ilyenkor marad.
+  async archiveTicket({ guild, channel, ticket }) {
+    try {
+      await this.logTicketClosed({ guild, channel, ticket });
+      return null;
+    } catch (error) {
+      console.error(`Ticket lezárás naplózása sikertelen (${formatTicketId(ticket.ticket_number)}), a csatorna megmarad: ${error.message}`);
+      return error;
+    }
+  }
+
+  archiveErrorText(error) {
+    return `A ticket lezárult, de a beszélgetést nem sikerült a naplóba menteni (${truncate(error.message, 200)}), ezért a csatorna megmarad. Egy adminisztrátor a „Lezárás” gombbal újra megpróbálhatja.`;
+  }
+
+  scheduleDelete(channel, deleteAt) {
+    if (!channel?.deletable) return false;
+    setTimeout(() => {
+      channel.delete('Ticket lezárva').catch(() => {}).finally(() => this.closing.delete(channel.id));
+    }, Math.max(0, deleteAt - Date.now()));
+    return true;
   }
 
   async getCleanTicketState(guild, userId) {
@@ -913,8 +1131,9 @@ class TicketManager {
   }
 
   async logTicketClosed({ guild, channel, ticket }) {
+    if (!this.logChannelId) return;
     const logChannel = await this.resolveLogChannel(guild);
-    if (!logChannel) return;
+    if (!logChannel) throw new Error('a napló-csatorna nem érhető el');
 
     const category = this.categoryMap.get(ticket.category);
     const transcript = await this.buildTranscript({ channel, ticket, category });
@@ -934,27 +1153,32 @@ class TicketManager {
       `${category?.emoji ?? '🎫'} ${category?.label ?? ticket.category} · ${people.join(', ')}`,
       stats.join(' · '),
       ticket.close_reason ? `Indok: ${truncate(ticket.close_reason, 500)}` : null,
+      transcript.tooLarge ? `⚠️ ${transcript.tooLarge} túl nagy csatolmány nem fért fel a naplóba (a nevük az átiratban).` : null,
       openedAt && closedAt ? `-# Megnyitva <t:${openedAt}:f> · lezárva <t:${closedAt}:f>` : null,
     ].filter(Boolean);
 
     const container = new ContainerBuilder().setAccentColor(CLOSED_ACCENT);
     container.addTextDisplayComponents(text(lines.join('\n')));
     container.addFileComponents(new FileBuilder().setURL(`attachment://${fileName}`));
-    await logChannel.send({
+    // Előbb a csatolmányok: ha valamelyik nem menthető, a lezárás nem kerül készként a naplóba.
+    const label = `ticket ${formatTicketId(ticket.ticket_number)}`;
+    await archiveAttachments({ logChannel, label, plan: transcript.attachments });
+    await withRetry(() => logChannel.send({
       components: [container],
       files: [new AttachmentBuilder(Buffer.from(transcript.text, 'utf8'), { name: fileName })],
       allowedMentions: { parse: [] },
       flags: MessageFlags.IsComponentsV2,
-    });
+    }));
   }
 
   // Olvasható átirat: fejléc a ticket adataival, az űrlap válaszai, majd az üzenetek magyar idővel
-  // (dátum csak napváltáskor), a többsoros üzenetek behúzva, a csatolmányok linkjével.
+  // (dátum csak napváltáskor), a többsoros üzenetek behúzva, a csatolmányok nevével (a fájlok a naplóba kerülnek).
   async buildTranscript({ channel, ticket, category }) {
     const messages = [];
     let before;
     for (let batch = 0; batch < MAX_TRANSCRIPT_BATCHES; batch += 1) {
-      const page = await channel.messages.fetch({ limit: 100, before }).catch(() => null);
+      // Sikertelen lekérésnél hiba: egy csonka átirat után nem törlődhet a csatorna.
+      const page = await withRetry(() => channel.messages.fetch({ limit: 100, before }));
       if (!page?.size) break;
       messages.push(...page.values());
       before = page.last()?.id;
@@ -962,6 +1186,10 @@ class TicketManager {
     }
     messages.sort((a, b) => a.createdTimestamp - b.createdTimestamp || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
 
+    const attachmentPlan = planAttachments(
+      messages.filter((message) => message.author?.id !== this.client.user?.id),
+      { premiumTier: channel.guild?.premiumTier },
+    );
     const metadata = parseTicketMetadata(ticket.metadata_json);
     const names = new Map();
     const nameOf = (userId, fallback) => names.get(userId) ?? fallback ?? userId ?? 'ismeretlen';
@@ -1003,7 +1231,10 @@ class TicketManager {
       // A bot saját üzenetei (kártyák, értesítések) nem részei a beszélgetésnek; a lényegük a fejlécben van.
       if (message.author?.id === this.client.user?.id) continue;
       const content = readable((message.content ?? '').trim());
-      const attachments = [...message.attachments.values()].map((attachment) => attachment.url);
+      const attachments = [...message.attachments.values()].map((attachment) => {
+        const file = attachmentPlan.get(attachment.id ?? attachment.url);
+        return file.tooLarge ? `${file.name} (túl nagy, ${Math.round(file.size / 1024 / 1024)} MB: nincs elmentve)` : file.name;
+      });
       if (!content && !attachments.length) continue;
 
       const day = DATE_FORMATTER.format(new Date(message.createdTimestamp));
@@ -1016,7 +1247,7 @@ class TicketManager {
       const [first = '', ...rest] = content.split('\n');
       body.push(`[${time}] ${author}: ${first}`.trimEnd());
       for (const line of rest) body.push(`        ${line}`);
-      for (const url of attachments) body.push(`        📎 ${url}`);
+      for (const name of attachments) body.push(`        📎 ${name}`);
       messageCount += 1;
     }
     if (!messageCount) body.push('(A ticketben nem volt üzenet.)');
@@ -1024,6 +1255,8 @@ class TicketManager {
     return {
       text: [...header, '═'.repeat(48), '', ...body].join('\n'),
       messageCount,
+      attachments: attachmentPlan,
+      tooLarge: [...attachmentPlan.values()].filter((file) => file.tooLarge).length,
     };
   }
 }
